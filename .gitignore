@@ -1,0 +1,25 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Source files: too big for Git; backed up weekly instead (docs/TECH_ARCHITECTURE.md §2)
+/art_source/
+/audio_source/
+
+# Exported game builds
+/builds/
+
+# Blender / Krita backup and temp files
+*.blend1
+*.blend2
+*.kra~
+*.tmp
+
+# Operating system junk
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Secrets never go into Git
+.env
+*.env

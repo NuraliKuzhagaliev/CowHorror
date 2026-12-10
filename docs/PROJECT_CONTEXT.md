@@ -1,0 +1,76 @@
+# PROJECT_CONTEXT — memo for future chats (keep it to one page)
+
+Last updated: 2026-12-10 · **Current stage: Stage 0 in progress.** 0.1 tools: Git 2.55, Git LFS 3.7.1 and Godot 4.7.2 at `D:\godot\` are installed. 0.2 project: created; moved from `cow-horror\` into the root; folder tree, `.gdignore`, `.gitignore` and `.gitattributes` are done. 0.3 settings are done and verified headless: typed warnings, 60 Hz physics with interpolation, 1280×720, 34 input actions (physical keys). Next: reopen via Import → delete the empty `cow-horror\` → 0.4 Git (`git lfs install`, first commit).
+
+## What we're making
+
+**CowHorror** (working title) is a co-op first-person PS1-style horror game for Steam.
+
+| Item | Decision |
+|---|---|
+| Players | **1–4.** Solo = the host alone, same code. |
+| Length | 2–2.5 h, 5 chapters |
+| Price | **$2.99** |
+| Languages | EN + RU, text and voice |
+| Release | Full release, no public demo |
+| Setting | A fictional steppe, August 2006 |
+| Monsters | **Zorka** (the cow: hunts by ear, bell, can't fit through doors) and **the farmer** (a 2.5 m hulk: hunts by sight, opens doors) |
+| Characters | 4 playable (Timur, Alina, Danil, Kira) + NPC Arman (disappears in Ch1) |
+
+## Key technical decisions
+
+- **Engine:** Godot **4.7.2** Standard, GDScript static typing (untyped declaration = error), Forward+ / D3D12 (Vulkan if the Steam overlay fails), Jolt physics, physics interpolation on. **Don't upgrade to 4.8 mid-project.**
+- **Network:**
+  - Host-authoritative. Players own their own bodies (authority in `_enter_tree`); the host owns monsters, items, doors and puzzles.
+  - Transports: Offline (solo) / ENet (development) / `SteamMultiplayerPeer` (GodotSteam GDExtension ≥ 4.24, app 480 until our own ID).
+  - Levels swap inside a fixed `Main` scene through a `LevelSpawner`, with a ready handshake.
+- **Voice:** Steam Voice through GodotSteam, sent by RPC, played in 3D; the host measures loudness for the monsters. Fallback: TwoVoip.
+- **Look:** a SubViewport at 640×360 with integer scaling; one `psx_lit` shader (snap + UV affine); per-pixel lights; dither post-process in 2D; volumetric fog.
+- **Saves:** checkpoint snapshots of `stateful` nodes → `user://saves/save_1.json` (host). Continue = the last checkpoint. Chapters 4 and 5 share one level; items carry over between chapters through `CarryOver` nodes.
+- **Vehicles:** arcade first; physics only if it passes the Stage 8 test.
+- **Approved rules (2026-12-10):** doom when half the team is dead (2 players → 1 death, 3–4 → 2); solo has the same monster strength as a duo, fewer flares and more scares.
+
+## Developer profile
+
+- **Experience:** a beginner. Programming 0, Blender modeling 1, rigging 0, Krita 1, audio editing 2, music 2.
+- **Time:** 20+ h/week, sessions as long as needed.
+- **PC:** i7 13th gen, RTX 4060 8 GB, 16 GB RAM, Windows 11.
+- **Testing:** 1–3 friends available weekly. Has GitHub.
+- **Budget:** $0 except the $100 Steam fee. No AI-generated content in the game (and no AI translation or voice).
+
+## Working rules (from the developer)
+
+- **Language:** chat in **English**, with a **short Russian summary after each document**. Documents, code and comments in English. No jargon; exact click-by-click steps.
+- **Work style:** small pieces. After each step or stage: what you should see when you run it, and what to do if you don't.
+- **Honesty:** if unsure about Godot 4.7, check the docs and say so. Don't inflate the scope; warn when an extra would break the timeline.
+- **Records:** write every decision into the docs. All files live in `D:\CowHorror`.
+- **Git:** a branch per stage, Conventional Commits, no push or merge without the developer's OK. An independent review agent checks each stage.
+
+## Documents (in `docs/`)
+
+| File | Contents |
+|---|---|
+| `GDD.md` | Design, monsters, puzzles, difficulty, scope/MVP |
+| `SCRIPT.md` | Beats, dialogue, documents, endings |
+| `MOVEMENT_CONTROLS.md` | Player numbers, controls, network ownership |
+| `ART_AUDIO.md` | Look, assets, sound |
+| `TECH_ARCHITECTURE.md` | Code structure |
+| `ROADMAP.md` | Stages 0–21 with tasks |
+| `RISKS_BUDGET.md` | Risks, budget, **license table**, Steam checklist |
+| `RESEARCH.md` + `research/` | Sources |
+
+## Open items (waiting on the developer)
+
+1. **Steam payout country and route.** Must be confirmed **before** paying the $100 fee (target: Stage 9). See `RISKS_BUDGET.md` §2.
+2. Voice scope: about 200 lines per language, or the lean version (barks only).
+3. The final title (before Stage 13).
+4. Voice actors for EN and RU (before Stage 16).
+5. A short prologue demo only if wishlists stall below 3k. **This is the developer's call.**
+
+## Stage log
+
+| Date | Stage | Result |
+|---|---|---|
+| 2026-12-10 | Planning (Steps 1–5) | Docs v1.0 written; research saved |
+| 2026-12-10 | Step 5 review | Independent review found no blockers; its 19 findings were fixed in docs v1.1 |
+| 2026-12-10 | Decisions | The developer approved the four plan changes (Continue, doom for 3–4, vehicles, solo tuning) |
