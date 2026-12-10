@@ -6,7 +6,7 @@ Checked on **2026-12-10**. This is not legal advice. **Unconfirmed** means I cou
 
 - **Safest (CC0: commercial use OK, no credit needed):** Kenney, Quaternius, Poly Haven, ambientCG, and the MakeHuman/MPFB core assets. Build most of the game from these.
 - **OK with credit:** CC BY models on Poly Pizza, Incompetech music, Zapsplat (free tier) and CC BY sounds on freesound.
-- **Avoid:** BBC Sound Effects (non-commercial only), freesound CC BY-NC and Sampling+, CC BY-SA or GPL art (often found on OpenGameArt), and items labelled AI-generated.
+- **Avoid:** BBC Sound Effects (non-commercial only), freesound CC BY-NC and Sampling+, CC BY-SA or GPL art (often found on OpenGameArt).
 - **Mixamo:** free and royalty-free for commercial games. Needs a free Adobe account. You may not share the raw files, and it only rigs bipeds, so it cannot rig the cow.
 - **Godot:** ship the MIT license text plus the third-party notices. The engine can give you the text through code.
 
@@ -152,7 +152,7 @@ Checked on **2026-12-10**. This is not legal advice. **Unconfirmed** means I cou
 4. **Sound.** Use the Sonniss GDC bundles: the [2026 bundle](https://gdc.sonniss.com/) is 7.47 GB, and the archive of the previous years is over 200 GB. Add freesound **filtered to CC0**, plus your own recordings. Only use CC BY when a sound is special.
 5. **Music.** Compose it yourself (LMMS or Waveform Free, plus Vital Basic and Spitfire LABS). Do not use Incompetech for the main theme, because it is recognisable.
 6. **Fonts.** Use Google Fonts under OFL, and ship each font's OFL.txt.
-7. **Never use:** BBC SFX, NC or Sampling+ sounds, BY-SA or GPL art, or AI-labelled items.
+7. **Never use:** BBC SFX, NC or Sampling+ sounds, BY-SA or GPL art.
 8. **Repo.** Use a GitHub private repo with LFS only for game-ready binaries. Keep raw source art (.blend, .kra, WAV masters) backed up outside GitHub, or watch the 10 GiB limit.
 
 ## Confidence / open questions

@@ -1,0 +1,73 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/props/test_crate.png" id="1_aeb0d"]
+[ext_resource type="FontFile" path="res://assets/fonts/pt_sans/PT_Sans-Web-Regular.ttf" id="2_fbddm"]
+[ext_resource type="FontFile" path="res://assets/fonts/pt_mono/PTM55FT.ttf" id="3_kdvcc"]
+[ext_resource type="PackedScene" path="res://assets/models/props/test_cube.glb" id="4_kdvcc"]
+[ext_resource type="FontFile" path="res://assets/fonts/caveat/Caveat[wght].ttf" id="4_qw0qc"]
+
+[sub_resource type="Environment" id="Environment_du4wo"]
+background_mode = 1
+background_color = Color(0.12, 0.12, 0.15, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 1, 1, 1)
+ambient_light_energy = 0.4
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7dnxk"]
+albedo_texture = ExtResource("1_aeb0d")
+texture_filter = 2
+
+[node name="PipelineTest" type="Node3D" unique_id=634867119]
+
+[node name="Camera" type="Camera3D" parent="." unique_id=586885383]
+transform = Transform3D(0.76822126, -0.29182315, 0.5698029, 0, 0.89006054, 0.45584235, -0.6401844, -0.35018778, 0.68376344, 1.5, 1.2, 1.8)
+fov = 45.0
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1761059770]
+transform = Transform3D(0.9396926, -0.26200262, 0.21984631, 0, 0.64278764, 0.76604444, -0.34202012, -0.7198463, 0.6040228, 0, 0, 0)
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1661249466]
+environment = SubResource("Environment_du4wo")
+
+[node name="Greeting" type="Label" parent="." unique_id=1047939125]
+offset_left = 32.0
+offset_top = 24.0
+offset_right = 32.0
+offset_bottom = 24.0
+theme_override_fonts/font = ExtResource("2_fbddm")
+theme_override_font_sizes/font_size = 48
+text = "Привет, Zorka!"
+
+[node name="PtSansSample" type="Label" parent="." unique_id=744409178]
+offset_left = 32.0
+offset_top = 540.0
+offset_right = 32.0
+offset_bottom = 540.0
+theme_override_fonts/font = ExtResource("2_fbddm")
+theme_override_font_sizes/font_size = 28
+text = "PtSans: Съешь ещё этих мягких французских булок, ёж!"
+
+[node name="PtMonoSample" type="Label" parent="." unique_id=810154441]
+offset_left = 32.0
+offset_top = 592.0
+offset_right = 32.0
+offset_bottom = 592.0
+theme_override_fonts/font = ExtResource("3_kdvcc")
+theme_override_font_sizes/font_size = 28
+text = "PtMono: Съешь ещё этих мягких французских булок, ёж!"
+
+[node name="CaveatSample" type="Label" parent="." unique_id=1585389440]
+offset_left = 32.0
+offset_top = 644.0
+offset_right = 32.0
+offset_bottom = 644.0
+theme_override_fonts/font = ExtResource("4_qw0qc")
+theme_override_font_sizes/font_size = 28
+text = "Caveat: Съешь ещё этих мягких французских булок, ёж!"
+
+[node name="TestCubeModel" parent="." unique_id=439248380 instance=ExtResource("4_kdvcc")]
+
+[node name="TestCube" parent="TestCubeModel" index="0" unique_id=1713128191]
+material_override = SubResource("StandardMaterial3D_7dnxk")
+
+[editable path="TestCubeModel"]

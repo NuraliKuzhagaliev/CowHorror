@@ -215,7 +215,7 @@ Source: [Store Graphical Assets](https://partner.steamgames.com/doc/store/assets
    - A strong gameplay trailer.
    - Regular Shorts and TikToks of the monster and co-op reactions.
    - Reconsider a 10–15 min "prologue" demo if wishlists stall below about 3k.
-5. **Content:** answer the survey honestly (gore, cannibalism, non-sexual nudity). Keep capsules PG‑13, and don't tag gory screenshots or trailers as all-ages. Expect reduced reach in the UK, Australia and possibly Germany. No AI-made assets **and no AI translation or voice**, otherwise disclosure is required.
+5. **Content:** answer the survey honestly (gore, cannibalism, non-sexual nudity). Keep capsules PG‑13, and don't tag gory screenshots or trailers as all-ages. Expect reduced reach in the UK, Australia and possibly Germany. AI-made assets, translation and voice are allowed (2026-12-10) but must be declared.
 
 ### Release checklist outline (relative to launch day L; example L = Oct 2028)
 

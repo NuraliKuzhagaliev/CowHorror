@@ -34,7 +34,7 @@ Version 1.0 · 2026-12-10 · Working title: **CowHorror** (the final name is cho
 | Look | PS1-era retro (low poly, pixelated textures, vertex jitter, dithering, fog) with modern dynamic light, volumetric fog and restrained post-processing |
 | Content | Mature: frequent blood and gore, a cannibalism theme, non-sexual nudity (a monster with no genitals) |
 | Release model | Full release on Steam. **No public demo.** |
-| AI content | None in the shipped game: no AI art, sound, music, voice or translation. AI only helps write code and documents. |
+| AI content | AI-made content (art, sound, text, translation, voice) is allowed for now. The developer will say when a human takes over the work (changed 2026-12-10). Any AI-made content still in the shipped game or store page must be declared in Steam's content survey. |
 
 **Logline.** A group of friends ride their bikes deep into the steppe to watch the falling stars. One of them steps behind a tree and never comes back. On the old collective farm, something has been eating very well all summer.
 

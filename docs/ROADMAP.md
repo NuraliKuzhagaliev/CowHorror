@@ -92,7 +92,7 @@ Assumes 20+ h/week, about 7 sessions a week, plus about 30% buffer for learning,
 - **0.6 Pipeline test.**
   - In Blender: a 1 m cube with a bevel → export `.glb` to `assets\models\props\`.
   - In Krita: a 64×64 texture → `assets\textures\props\`.
-  - In Godot: set import Lossless, mipmaps on, filter Nearest; put the cube in a test scene with the texture.
+  - In Godot: set import Lossless and mipmaps on, and the material's texture filter to Nearest Mipmap (Godot 4 sets the filter on the material, not on import); put the cube in a test scene with the texture.
   - Download the PT Sans, PT Mono and Caveat fonts and check that Russian text shows correctly in a Label.
 
 **Done when (what you should see)**
@@ -535,7 +535,7 @@ Assumes 20+ h/week, about 7 sessions a week, plus about 30% buffer for learning,
 3. **At least 5 screenshots** at 1920×1080, gameplay only. Gory ones are not marked "all ages" (1).
 4. **A 30-second gameplay trailer** that shows first-person co-op horror in the first seconds (2).
 5. **Descriptions** in EN + RU (short and long), tags, system requirements (1).
-6. **Content survey:** gore, cannibalism, non-sexual nudity → ask Valve support about the monster. AI disclosure: none (1).
+6. **Content survey:** gore, cannibalism, non-sexual nudity → ask Valve support about the monster. AI disclosure: declare every AI-made item that ships (rule changed 2026-12-10) (1).
 7. **Submit for review** at least 3 weeks before the planned date, then make it public. Plan the clip schedule (1).
 8. **Test keys:** once we switch from app 480 to our own App ID, friends need keys for the unreleased game. Request test keys in Steamworks (Valve reviews key requests).
 

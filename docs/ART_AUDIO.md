@@ -245,7 +245,7 @@ Source key: **CC0** = no credit needed · **CC BY** = credit in the game's credi
 - **Setup:** a quiet room (closet with clothes = good), a USB mic or headset, the mic 15–20 cm from the mouth, a pop filter (a sock over a coat hanger works).
 - **Takes:** 3 takes per line; keep the best. Export a WAV named exactly after the final line ID (`SCRIPT.md` §2), e.g. `en/CH1_ARM_001_G.wav`.
 - **Radio effect** (Bekov, walkie-talkies), done in Audacity: band-pass filter 300–3,000 Hz, light distortion, a little noise, plus a click at the start and end.
-- **No AI voices and no AI translation** (Steam would require disclosure).
+- **AI content:** AI-made content (art, sound, text, translation, voice) is allowed for now. The developer will say when a human takes over the work (2026-12-10). Declare in Steam's content survey whatever ships.
 
 ---
 
@@ -268,7 +268,7 @@ Source key: **CC0** = no credit needed · **CC BY** = credit in the game's credi
 | S13 | Music | Own compositions | Own |
 | S14 | Dialogue | Own recordings (developer and friends) | Own; each actor signs a short consent note (template in `RISKS_BUDGET.md`) |
 
-**Never use:** BBC Sound Effects (non-commercial only), freesound CC BY-NC or Sampling+, music with Content ID, or anything labelled as AI-made.
+**Never use:** BBC Sound Effects (non-commercial only), freesound CC BY-NC or Sampling+, music with Content ID.
 
 ---
 

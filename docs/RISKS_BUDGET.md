@@ -30,7 +30,7 @@ Version 1.0 · 2026-12-10 · Research: `research/04_steam_business.md` and `rese
 | R18 | **Not enough testers for 3–4 player tests** | M | M | You can't gather 3 friends | Use 4 game windows on one PC for basic checks; Discord communities; Steam Playtest in the beta. |
 | R19 | **Poor performance on weak PCs** | M | M | Low fps in the Stage 19 min-spec test | Graphics presets; volumetric fog Low/Off; shadow limits; profiling at every content stage. |
 | R20 | **Mixamo access or terms change** | L | M | Adobe changes the service | Download all needed animations early (Stage 10). Alternative: the Quaternius Universal Animation Library (CC0). |
-| R21 | **An AI-made asset sneaks in** (forcing Steam disclosure) | L | M | Pixabay/itch items labelled AI, or of unclear origin | Use only the listed sources; skip anything labelled AI; avoid Pixabay for core assets. |
+| R21 | **AI-made content ships without being declared** to Steam | M | M | AI-made assets are allowed for now (2026-12-10) | Keep a list of AI-made files; declare what ships in the content survey, or replace it with human work first. |
 
 ## 2. Before paying the Steam fee: payout checklist (you)
 
@@ -101,10 +101,10 @@ Version 1.0 · 2026-12-10 · Research: `research/04_steam_business.md` and `rese
 | L03 | ENet, Jolt, mbedTLS, Basis Universal (inside Godot) | see Godot `COPYRIGHT.txt` | various | MIT / Apache-2.0 | Yes | Covered by `GODOT_COPYRIGHT.txt` | Yes | planned |
 | L04 | GodotSteam GDExtension ≥ 4.24 | codeberg.org/godotsteam | GodotSteam team | MIT | Yes | Include its license text | Yes | planned |
 | L05 | Steamworks SDK redistributable (`steam_api64.dll`) | partner.steamgames.com | Valve | Steamworks SDK Access Agreement §1.1(b) | Yes (with a Steam game) | Not seen as required | Yes | planned |
-| L06 | GUT 9.7.1 | github.com/bitwes/Gut | bitwes | MIT | — | — | **No** (excluded from exports) | planned |
-| L07 | PT Sans | Google Fonts | ParaType | OFL 1.1 | Yes | Ship `OFL.txt` | Yes | planned |
-| L08 | PT Mono | Google Fonts | ParaType | OFL 1.1 | Yes | Ship `OFL.txt` | Yes | planned |
-| L09 | Caveat | Google Fonts | Impallari Type | OFL 1.1 | Yes | Ship `OFL.txt` | Yes | planned |
+| L06 | GUT 9.7.1 | github.com/bitwes/Gut | bitwes | MIT | — | — | **No** (excluded from exports) | in use (license: `addons/gut/LICENSE.md`) |
+| L07 | PT Sans | Google Fonts | ParaType | OFL 1.1 | Yes | Ship `OFL.txt` | Yes | in use (downloaded 2026-12-10, `assets/fonts/`, proof in `docs/licenses/`) |
+| L08 | PT Mono | Google Fonts | ParaType | OFL 1.1 | Yes | Ship `OFL.txt` | Yes | in use (downloaded 2026-12-10, `assets/fonts/`, proof in `docs/licenses/`) |
+| L09 | Caveat | Google Fonts | Impallari Type | OFL 1.1 | Yes | Ship `OFL.txt` | Yes | in use (downloaded 2026-12-10, `assets/fonts/`, proof in `docs/licenses/`) |
 | L10 | TwoVoip (only if Steam Voice fails in Stage 3) | github.com/goatchurchprime/two-voip-godot-4 | goatchurchprime | MIT (bundles Opus, RNNoise, SpeexDSP: check their licenses too) | Yes | Include the license texts | Only if used | planned (fallback) |
 
 ### 4.2 Third-party assets
@@ -144,7 +144,7 @@ Version 1.0 · 2026-12-10 · Research: `research/04_steam_business.md` and `rese
 | Stage 13 | Capsules: header 920×430, small 462×174, main 1232×706, vertical 748×896; library: capsule 600×900, hero 3840×1240 (no text), logo (transparent PNG), library header 920×430. All PG-13, title text only. | ☐ |
 | Stage 13 | 5+ screenshots at 1920×1080 (gameplay; gore not marked "all ages") + a 30 s gameplay trailer | ☐ |
 | Stage 13 | Short and long descriptions in EN + RU, tags, system requirements | ☐ |
-| Stage 13 | Content survey (gore, cannibalism, non-sexual nudity), Germany rating answers; AI disclosure = none; ask Valve support about the naked monster | ☐ |
+| Stage 13 | Content survey (gore, cannibalism, non-sexual nudity), Germany rating answers; AI disclosure: declare every AI-made item that ships (rule changed 2026-12-10); ask Valve support about the naked monster | ☐ |
 | Stage 13 | Submit the store page ≥ 3 weeks before the wanted public date → **Coming Soon live** | ☐ |
 | Stage 13 | Request test keys in Steamworks for friend testers (needed once we leave app 480) | ☐ |
 | From Stage 13 | A clip every 1–2 weeks; devlog posts; Steam page update events | ☐ |

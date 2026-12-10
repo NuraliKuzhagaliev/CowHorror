@@ -82,7 +82,7 @@ Researched 2026-12-10. Full notes with every source link are in `docs/research/`
 - **Mixamo:** royalty-free in games; don't share the raw files; humanoids only.
 - **Sonniss GDC bundles:** royalty-free and commercial; no reselling the sounds as sounds; no AI training.
 - **freesound:** CC0 / CC BY only; **never NC or Sampling+**.
-- **Avoid:** BBC Sound Effects (non-commercial); CC BY-SA and GPL art on OpenGameArt; AI-labelled uploads.
+- **Avoid:** BBC Sound Effects (non-commercial); CC BY-SA and GPL art on OpenGameArt.
 - **Best finds:**
 
 | Need | Asset | License |

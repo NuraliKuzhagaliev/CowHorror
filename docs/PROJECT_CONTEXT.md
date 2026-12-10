@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT — memo for future chats (keep it to one page)
 
-Last updated: 2026-12-10 · **Current stage: Stage 0 (tools and project setup), in progress.**
+Last updated: 2026-12-10 · **Current stage: Stage 0 done; Stage 1 is next.**
 
 **Stage 0 status**
 - **0.1 Tools: done.** Git 2.55, Git LFS 3.7.1 and Godot 4.7.2 Standard. The console exe for headless checks is `D:\godot\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe`.
@@ -18,11 +18,9 @@ Last updated: 2026-12-10 · **Current stage: Stage 0 (tools and project setup), 
   - **GUT 9.7.1 is installed and enabled** (`addons/gut`, `[editor_plugins]` in `project.godot`).
   - First test `tests/test_sanity.gd`: 3/3 passed from the CLI and in the GUT panel, Output panel 0 errors / 0 warnings (2026-12-10).
   - Optional gdtoolkit: not installed (ask first: it's a pip install).
-- **0.6 Pipeline test: next.** Blender cube → `.glb`; Krita 64×64 texture; Nearest import; the PT Sans, PT Mono and Caveat fonts with a "Привет, Zorka!" label.
-- **Then:**
-  1. Check the Stage 0 "Done when" list (ROADMAP).
-  2. Ask to merge `stage-0-setup` into `main` and push.
-  3. Start Stage 1.
+- **0.6 Pipeline test: done.** `levels/test/pipeline_test.tscn` (the main scene) shows the Blender cube with the Krita 64×64 texture and Russian text in PT Sans, PT Mono and Caveat.
+- **Stage 0 check (2026-12-10):** independent review passed and its findings are fixed; `stage-0-setup` is merged into `main` and pushed.
+- **Next:** Stage 1 (player controller and low-res view), on a new branch.
 
 ## What we're making
 
@@ -58,11 +56,12 @@ Last updated: 2026-12-10 · **Current stage: Stage 0 (tools and project setup), 
 - **Time:** 20+ h/week, sessions as long as needed.
 - **PC:** i7 13th gen, RTX 4060 8 GB, 16 GB RAM, Windows 11.
 - **Testing:** 1–3 friends available weekly. Has GitHub.
-- **Budget:** $0 except the $100 Steam fee. No AI-generated content in the game (and no AI translation or voice).
+- **Budget:** $0 except the $100 Steam fee. AI-made content (art, sound, text, translation, voice) is allowed for now. The developer will say when a human takes over the work (changed 2026-12-10).
 
 ## Working rules (from the developer)
 
 - **Language:** chat in **English**, with a **short Russian summary after each document**. Documents, code and comments in English. No jargon; exact click-by-click steps.
+- **Who does the work (2026-12-10):** Claude does all the hands-on work (Blender, Krita, Godot) and reports the result; click steps only for what only the developer can do. Don't ask unnecessary questions; continue. Approvals for commit, push, merge, downloads and payments still apply.
 - **Work style:** small pieces. After each step or stage: what you should see when you run it, and what to do if you don't.
 - **Honesty:** if unsure about Godot 4.7, check the docs and say so. Don't inflate the scope; warn when an extra would break the timeline.
 - **Records:** write every decision into the docs. All files live in `D:\CowHorror`.
@@ -98,3 +97,4 @@ Last updated: 2026-12-10 · **Current stage: Stage 0 (tools and project setup), 
 | 2026-12-10 | Planning (Steps 1–5) | Docs v1.0 written; research saved |
 | 2026-12-10 | Step 5 review | Independent review found no blockers; its 19 findings were fixed in docs v1.1 |
 | 2026-12-10 | Decisions | The developer approved the four plan changes (Continue, doom for 3–4, vehicles, solo tuning) |
+| 2026-12-10 | Stage 0 | Done: project, Git, GUT, art pipeline test; review passed |

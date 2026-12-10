@@ -14,13 +14,13 @@ Design and plans live in [`docs/`](docs/). Start with [`docs/PROJECT_CONTEXT.md`
 
 1. Clone: `git clone https://github.com/NuraliKuzhagaliev/CowHorror.git` (the repo is private), then run `git lfs pull` inside the folder.
 2. Open Godot 4.7.2 → **Import** → choose `project.godot` in this folder → **Import & Edit**.
-3. Press **F5** to run. (There is no main scene yet: Stage 0.)
+3. Press **F5** to run. (For now it opens the Stage 0 pipeline test scene.)
 
 ## Tests
 
 GUT (Godot Unit Testing) runs the tests in `res://tests`. To run them:
 - **In the editor:** open the **GUT** panel at the bottom → **Run All**.
-- **From the command line** (Godot console executable):
+- **From the command line** (Godot console executable). On a fresh clone, open the project in the editor once first (or run the exe with `--headless --path . --import`):
 
   `Godot_v4.7.2-stable_win64_console.exe --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -gexit`
 
