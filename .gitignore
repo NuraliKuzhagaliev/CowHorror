@@ -2,7 +2,7 @@
 .godot/
 /android/
 
-# Source files: too big for Git; backed up weekly instead (docs/TECH_ARCHITECTURE.md §2)
+# Source files: too big for Git's free LFS quota (docs/TECH_ARCHITECTURE.md §2)
 /art_source/
 /audio_source/
 

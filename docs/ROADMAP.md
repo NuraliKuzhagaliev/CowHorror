@@ -54,7 +54,7 @@ Assumes 20+ h/week, about 7 sessions a week, plus about 30% buffer for learning,
 | 21 | After launch | — | ongoing |
 
 **Ongoing tracks:**
-- **Backups:** weekly, from Stage 0.
+- **Backups:** the project is backed up by pushing to GitHub. `art_source` / `audio_source`: no separate backup (developer's decision, 2026-12-10). If the disk fails, the editable originals are lost, but the game-ready exports survive on GitHub. Revisit when art work starts (Stage 6).
 - **Short clips:** one every 1–2 weeks, from Stage 6.
 - **License table:** a row added before each new asset, from Stage 0.
 - **PROJECT_CONTEXT.md:** updated at the end of every stage.
@@ -84,7 +84,6 @@ Assumes 20+ h/week, about 7 sessions a week, plus about 30% buffer for learning,
   - Write `.gitignore` and `.gitattributes` (LFS patterns) together.
   - Make the first commit.
   - Create a **private** repository on github.com, connect it and push.
-  - Set up the weekly backup of `art_source\` and `audio_source\` (an external drive, or a free cloud folder).
 - **0.5 Quality tools.**
   - Install GUT 9.7.1 from the AssetLib tab and run its sample test from the GUT panel.
   - Check the GUT command-line run.
@@ -103,7 +102,7 @@ Assumes 20+ h/week, about 7 sessions a week, plus about 30% buffer for learning,
 - The GUT sample test turns green.
 - On github.com you see the project files, and `docs` is **not** visible in Godot's FileSystem dock.
 
-**You provide:** about 1 hour of installs, a GitHub login, and a choice of backup place.
+**You provide:** about 1 hour of installs and a GitHub login.
 
 **Risks:**
 - Git LFS isn't set up before the first binary is committed. Fix: create `.gitattributes` before adding any image or model.

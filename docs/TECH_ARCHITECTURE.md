@@ -31,7 +31,7 @@ D:\CowHorror\
 ├─ docs\                        plans (this file). Contains .gdignore → Godot skips it
 │  ├─ research\                 research notes with sources
 │  └─ licenses\                 saved license pages and PDFs (proof)
-├─ art_source\                  .blend, .kra, raw downloads. .gdignore + NOT in Git (backed up separately)
+├─ art_source\                  .blend, .kra, raw downloads. .gdignore + NOT in Git (no separate backup)
 ├─ audio_source\                WAV masters, DAW projects, voice takes. .gdignore + NOT in Git
 ├─ builds\                      exported game builds. .gdignore + NOT in Git
 ├─ addons\                      godotsteam\, gut\ (dev only)
@@ -63,7 +63,7 @@ D:\CowHorror\
 └─ tools\                       editor scripts (import helpers, license check)
 ```
 
-**Why `art_source` and `audio_source` are not in Git:** GitHub's free plan gives 10 GiB of large-file storage and 10 GiB of download bandwidth per month. Source files (.blend, .kra, WAV masters) are big, so they stay in the project folder, are ignored by Git, and are **backed up weekly** to an external drive or free cloud storage (`ROADMAP.md` Stage 0).
+**Why `art_source` and `audio_source` are not in Git:** GitHub's free plan gives 10 GiB of large-file storage and 10 GiB of download bandwidth per month. Source files (.blend, .kra, WAV masters) are big, so they stay in the project folder and are ignored by Git. Backup: no separate backup (developer's decision, 2026-12-10). If the disk fails, the editable originals are lost, but the game-ready exports survive on GitHub. Revisit when art work starts (Stage 6).
 
 ## 3. Scene tree while the game runs
 

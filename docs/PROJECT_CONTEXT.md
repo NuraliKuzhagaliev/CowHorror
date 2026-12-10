@@ -1,6 +1,28 @@
 # PROJECT_CONTEXT — memo for future chats (keep it to one page)
 
-Last updated: 2026-12-10 · **Current stage: Stage 0 in progress.** 0.1 tools: Git 2.55, Git LFS 3.7.1 and Godot 4.7.2 at `D:\godot\` are installed. 0.2 project: created; moved from `cow-horror\` into the root; folder tree, `.gdignore`, `.gitignore` and `.gitattributes` are done. 0.3 settings are done and verified headless: typed warnings, 60 Hz physics with interpolation, 1280×720, 34 input actions (physical keys). Next: reopen via Import → delete the empty `cow-horror\` → 0.4 Git (`git lfs install`, first commit).
+Last updated: 2026-12-10 · **Current stage: Stage 0 (tools and project setup), in progress.**
+
+**Stage 0 status**
+- **0.1 Tools: done.** Git 2.55, Git LFS 3.7.1 and Godot 4.7.2 Standard. The console exe for headless checks is `D:\godot\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe`.
+- **0.2 Project: done.** `project.godot` is in `D:\CowHorror`, with the full folder tree from TECH §2. `.gdignore` is in `docs`, `art_source`, `audio_source` and `builds`.
+- **0.3 Settings: done and verified headless.**
+  - Typed warnings: untyped = Error.
+  - 60 Hz physics with interpolation; 1280×720.
+  - 34 input actions with physical keys.
+- **0.4 Git: done.**
+  - LFS is installed locally (`.gitattributes`).
+  - Commit `b6d3d4f` is on `main` and pushed to the private repo https://github.com/NuraliKuzhagaliev/CowHorror.
+  - **No backup of `art_source` / `audio_source`, by the developer's decision** (revisit at Stage 6).
+- **0.5: done, committed on branch `stage-0-setup` (not pushed).**
+  - `README.md` is written.
+  - **GUT 9.7.1 is installed and enabled** (`addons/gut`, `[editor_plugins]` in `project.godot`).
+  - First test `tests/test_sanity.gd`: 3/3 passed from the CLI and in the GUT panel, Output panel 0 errors / 0 warnings (2026-12-10).
+  - Optional gdtoolkit: not installed (ask first: it's a pip install).
+- **0.6 Pipeline test: next.** Blender cube → `.glb`; Krita 64×64 texture; Nearest import; the PT Sans, PT Mono and Caveat fonts with a "Привет, Zorka!" label.
+- **Then:**
+  1. Check the Stage 0 "Done when" list (ROADMAP).
+  2. Ask to merge `stage-0-setup` into `main` and push.
+  3. Start Stage 1.
 
 ## What we're making
 
@@ -44,7 +66,9 @@ Last updated: 2026-12-10 · **Current stage: Stage 0 in progress.** 0.1 tools: G
 - **Work style:** small pieces. After each step or stage: what you should see when you run it, and what to do if you don't.
 - **Honesty:** if unsure about Godot 4.7, check the docs and say so. Don't inflate the scope; warn when an extra would break the timeline.
 - **Records:** write every decision into the docs. All files live in `D:\CowHorror`.
-- **Git:** a branch per stage, Conventional Commits, no push or merge without the developer's OK. An independent review agent checks each stage.
+- **Git:** a branch per stage, Conventional Commits, no commit, push or merge without the developer's OK. An independent review agent checks each stage.
+- **Godot's editor is in Russian.** Name both versions: the plugins tab is «Модули», AssetLib is "Asset Store", Output is «Вывод». The developer sends screenshots; read them.
+- **Godot must be closed** before editing `project.godot` by hand.
 
 ## Documents (in `docs/`)
 
