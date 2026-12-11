@@ -20,13 +20,12 @@ const HARD_LANDING_HEIGHT: float = 2.0
 const LANDING_TRAUMA: float = 0.4
 const CLIMB_UP_SECONDS: float = 0.45
 const CLIMB_OVER_SECONDS: float = 0.25
-## Characters that have a model, by index. Not animated yet.
-const BODY_MODELS: Dictionary[int, PackedScene] = {
-	0: preload("res://assets/models/characters/timur.glb")
-}
-## PLACEHOLDER: capsule colours for the characters without a model (Stage 10).
-const BODY_COLORS: Array[Color] = [
-	Color(0.2, 0.4, 0.6), Color(0.65, 0.25, 0.3), Color(0.25, 0.5, 0.25), Color(0.75, 0.6, 0.2)
+## One model per entry of PlayerRegistry.CHARACTERS.
+const BODY_MODELS: Array[PackedScene] = [
+	preload("res://assets/models/characters/timur.glb"),
+	preload("res://assets/models/characters/alina.glb"),
+	preload("res://assets/models/characters/danil.glb"),
+	preload("res://assets/models/characters/kira.glb"),
 ]
 
 @export var walk_speed: float = 3.74
@@ -128,18 +127,9 @@ func _become_remote() -> void:
 	(%Interactor as Interactor).enabled = false
 	(%Body as Node3D).visible = true
 	(%NameTag as Label3D).text = PlayerRegistry.CHARACTERS[character]
-	var capsule: MeshInstance3D = %Body.get_node(^"Capsule")
-	var model: PackedScene = BODY_MODELS.get(character)
-	if model != null:
-		# The capsule and its facing marker give way to the model.
-		for placeholder: Node in %Body.get_children():
-			if placeholder is MeshInstance3D:
-				(placeholder as MeshInstance3D).visible = false
-		%Body.add_child(model.instantiate())
-		return
-	var paint: StandardMaterial3D = StandardMaterial3D.new()
-	paint.albedo_color = BODY_COLORS[character]
-	capsule.material_override = paint
+	var model: Node = BODY_MODELS[character].instantiate()
+	%Body.add_child(model)
+	(%Animator as CharacterAnimator).setup(model)
 
 
 ## Turns the body (left/right) and the head (up/down) by a mouse movement in pixels.

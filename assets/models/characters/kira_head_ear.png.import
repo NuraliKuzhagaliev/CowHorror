@@ -2,20 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://o0m6e8qnsd4m"
-path.s3tc="res://.godot/imported/timur_Image_0.png-6b450b2eb268a6a1389aa55e3d45fd89.s3tc.ctex"
+uid="uid://c5y8sf5k4jmvx"
+path.s3tc="res://.godot/imported/kira_head_ear.png-1aba5f4237c744ad3c0863d0aff7b228.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "fe3f19a19efaa8432d63960c7f88c488"
+"md5": "a76d0ddc5bbc59117c495c5589a7e4d1"
 }
 
 [deps]
 
-source_file="res://assets/models/characters/timur_Image_0.png"
-dest_files=["res://.godot/imported/timur_Image_0.png-6b450b2eb268a6a1389aa55e3d45fd89.s3tc.ctex"]
+source_file="res://assets/models/characters/kira_head_ear.png"
+dest_files=["res://.godot/imported/kira_head_ear.png-1aba5f4237c744ad3c0863d0aff7b228.s3tc.ctex"]
 
 [params]
 

@@ -8,22 +8,12 @@
 [ext_resource type="Script" path="res://game/player/flashlight.gd" id="7_flash"]
 [ext_resource type="Script" path="res://game/player/interactor.gd" id="8_use"]
 [ext_resource type="Script" path="res://game/player/player_sync.gd" id="9_sync"]
+[ext_resource type="Script" path="res://game/player/character_animator.gd" id="10_anim"]
 [ext_resource type="AudioStream" path="res://assets/audio/sfx/breathing_placeholder.wav" id="4_breath"]
 
 [sub_resource type="CapsuleShape3D" id="capsule"]
 radius = 0.3
 height = 1.75
-
-[sub_resource type="StandardMaterial3D" id="body_material"]
-albedo_color = Color(0.2, 0.4, 0.6, 1)
-
-[sub_resource type="CapsuleMesh" id="body_mesh"]
-material = SubResource("body_material")
-radius = 0.3
-height = 1.75
-
-[sub_resource type="BoxMesh" id="face_mesh"]
-size = Vector3(0.3, 0.1, 0.1)
 
 [sub_resource type="SceneReplicationConfig" id="replication"]
 properties/0/path = NodePath("Sync:net_position")
@@ -97,14 +87,6 @@ stamina = NodePath("../Stamina")
 unique_name_in_owner = true
 visible = false
 
-[node name="Capsule" type="MeshInstance3D" parent="Body"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.875, 0)
-mesh = SubResource("body_mesh")
-
-[node name="Face" type="MeshInstance3D" parent="Body"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, -0.3)
-mesh = SubResource("face_mesh")
-
 [node name="NameTag" type="Label3D" parent="Body"]
 unique_name_in_owner = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
@@ -112,11 +94,15 @@ billboard = 1
 font_size = 48
 outline_size = 12
 
-[node name="Sync" type="MultiplayerSynchronizer" parent="." node_paths=PackedStringArray("player", "visual", "head", "flashlight")]
+[node name="Animator" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("10_anim")
+
+[node name="Sync" type="MultiplayerSynchronizer" parent="." node_paths=PackedStringArray("player", "animator", "head", "flashlight")]
 replication_interval = 0.033
 replication_config = SubResource("replication")
 script = ExtResource("9_sync")
 player = NodePath("..")
-visual = NodePath("../Body")
+animator = NodePath("../Animator")
 head = NodePath("../Head")
 flashlight = NodePath("../Head/Camera/Flashlight")

@@ -101,3 +101,10 @@ Last updated: 2026-12-10 · **Current stage: Stage 1, in progress.**
 | 2026-12-10 | Step 5 review | Independent review found no blockers; its 19 findings were fixed in docs v1.1 |
 | 2026-12-10 | Decisions | The developer approved the four plan changes (Continue, doom for 3–4, vehicles, solo tuning) |
 | 2026-12-10 | Stage 0 | Done: project, Git, GUT, art pipeline test; review passed |
+
+## Player models (2026-12-11)
+
+- All four characters have their own low-poly model, skeleton and six animations (idle, walk, run, crouch_idle, crouch_walk, jump) in `assets/models/characters/`. No photographs are used. The developer approved Timur's face; the other three are waiting for their OK.
+- Built by `art_source/characters/lowpoly/` (`build_psx.py`, `head.py`, `cast.py`). Run in Blender: `blender -b -P art_source/characters/lowpoly/build_psx.py -- <render_dir> assets/models/characters`. `art_source/` is not in git, so these scripts exist only on this computer.
+- `game/player/character_animator.gd` picks the animation for other players' bodies. Checked with four copies on one computer.
+- Open: about 2,400-2,650 triangles and several textures per character (ART_AUDIO asks for 800-1,500 and one 256x256); no first-person hands.

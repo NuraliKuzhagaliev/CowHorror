@@ -4,9 +4,11 @@ extends MultiplayerSynchronizer
 
 ## Another player's flashlight casts shadows only this close to the viewer.
 const SHADOW_DISTANCE: float = 20.0
+## Moving further than this in one physics tick is not animated.
+const TELEPORT_METRES: float = 1.0
 
 @export var player: Player
-@export var visual: Node3D
+@export var animator: CharacterAnimator
 @export var head: Node3D
 @export var flashlight: Flashlight
 
@@ -27,13 +29,16 @@ func _ready() -> void:
 	synchronized.connect(_on_synchronized)
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if is_multiplayer_authority():
 		_publish()
 	elif _interpolator.sample(_now()):
+		var travelled: Vector3 = _interpolator.position - player.global_position
 		player.global_position = _interpolator.position
 		player.rotation.y = _interpolator.yaw
-		visual.scale.y = Stance.CROUCH_HEIGHT / Stance.STAND_HEIGHT if net_crouched else 1.0
+		# A jump of several metres is a respawn, not running.
+		var velocity: Vector3 = travelled / delta if travelled.length() < TELEPORT_METRES else Vector3.ZERO
+		animator.update(velocity, net_crouched)
 		_show_flashlight()
 
 
