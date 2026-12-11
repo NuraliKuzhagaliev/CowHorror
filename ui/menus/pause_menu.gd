@@ -1,0 +1,82 @@
+class_name PauseMenu
+extends Control
+## Esc frees the mouse and this appears, over the game (the game keeps running in co-op).
+## Resume, Settings, the temporary multiplayer tools, and Quit.
+
+## The development menu (host, join, debug buttons) shows only after "Multiplayer".
+static var dev_open: bool = false
+
+var _main_panel: PanelContainer
+var _settings: SettingsMenu
+
+
+func _ready() -> void:
+	anchor_right = 1.0
+	anchor_bottom = 1.0
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_main_panel = PanelContainer.new()
+	_main_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_main_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_main_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var box: VBoxContainer = VBoxContainer.new()
+	_main_panel.add_child(box)
+	for entry: Array in [
+		["UI_RESUME", _resume], ["UI_SETTINGS", _open_settings], ["UI_MULTIPLAYER", _toggle_dev], ["UI_QUIT", _quit],
+	]:
+		var button: Button = Button.new()
+		button.text = tr(entry[0])
+		button.custom_minimum_size = Vector2(260.0, 44.0)
+		button.pressed.connect(entry[1])
+		box.add_child(button)
+	add_child(_main_panel)
+	_settings = SettingsMenu.new()
+	_settings.set_anchors_preset(Control.PRESET_CENTER)
+	_settings.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_settings.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_settings.visible = false
+	_settings.closed.connect(_close_settings)
+	add_child(_settings)
+
+
+func _process(_delta: float) -> void:
+	var is_open: bool = _wants_to_show()
+	if is_open != visible:
+		visible = is_open
+		if not is_open:
+			_close_settings()
+
+
+## Whenever the mouse is free and nothing else (lobby, keypad, loading) has it.
+func _wants_to_show() -> bool:
+	if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+		return false
+	for sibling: String in ["Lobby", "Loading"]:
+		var other: Control = get_parent().get_node_or_null(sibling) as Control
+		if other != null and other.visible:
+			return false
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		if node.is_multiplayer_authority() and (node as Player).input_locked:
+			return false
+	return true
+
+
+func _resume() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _open_settings() -> void:
+	_main_panel.visible = false
+	_settings.visible = true
+
+
+func _close_settings() -> void:
+	_settings.visible = false
+	_main_panel.visible = true
+
+
+func _toggle_dev() -> void:
+	dev_open = not dev_open
+
+
+func _quit() -> void:
+	get_tree().quit()

@@ -37,7 +37,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	(%MicLevel as ProgressBar).value = VoiceChat.own_level
-	visible = Input.mouse_mode == Input.MOUSE_MODE_VISIBLE
+	visible = Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and PauseMenu.dev_open
 	(%NextLevel as Button).visible = Net.is_started and multiplayer.is_server()
 
 

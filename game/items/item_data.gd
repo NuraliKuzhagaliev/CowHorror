@@ -9,6 +9,13 @@ extends Resource
 ## A second player can take the other end; both then walk at full speed.
 @export var two_person: bool = false
 @export var is_throwable: bool = true
+## What the item does when used (the left mouse button).
+enum Tool { NONE, FLARE_PISTOL, FLARE_AMMO, FIRECRACKER }
+@export var tool: Tool = Tool.NONE
+## A firecracker goes off this many seconds after it leaves the hands (0 = never).
+@export var fuse_seconds: float = 0.0
+## How far the bang of a firecracker is heard, in metres.
+@export var burst_radius: float = 0.0
 ## A breakable item is gone after a hard hit.
 @export var breaks: bool = false
 ## How far monsters hear it land or smash, in metres.

@@ -18,6 +18,10 @@ const FAST_THROW: float = 13.5
 const THROW_LIFT: float = 0.12
 const DROP_FORWARD: float = 0.55
 const HEAVY_SPEED_FACTOR: float = 0.7
+## The flare pistol hits the first target on a straight line (docs/MOVEMENT_CONTROLS.md).
+const FLARE_RANGE: float = 25.0
+const FLARE_STUN_SECONDS: float = 5.0
+const FLARE_NOISE: float = 20.0
 
 @export var player: Player
 
@@ -55,8 +59,12 @@ func _process(delta: float) -> void:
 	elif _charge >= 0.0:
 		_charge += delta
 	if _charge >= 0.0 and Input.is_action_just_released(THROW_ACTION):
-		if _charge >= MIN_CHARGE:
-			_request_throw.rpc_id(1, _charge, -player.view_transform().basis.z)
+		var aim: Vector3 = -player.view_transform().basis.z
+		var held: WorldItem = held_item()
+		if held != null and held.data.tool == ItemData.Tool.FLARE_PISTOL:
+			_request_fire.rpc_id(1, aim)
+		elif _charge >= MIN_CHARGE:
+			_request_throw.rpc_id(1, _charge, aim)
 		_charge = -1.0
 
 
@@ -168,6 +176,46 @@ func _request_throw(charge: float, direction: Vector3) -> void:
 		return
 	var aim: Vector3 = (direction.normalized() + Vector3.UP * THROW_LIFT).normalized()
 	item.release(_clear_point(aim * DROP_FORWARD), aim * throw_speed(charge))
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _request_fire(direction: Vector3) -> void:
+	if not _is_from_owner() or not direction.is_finite() or direction.length() < 0.5:
+		return
+	var gun: WorldItem = held_item()
+	if gun == null or gun.data.tool != ItemData.Tool.FLARE_PISTOL:
+		return
+	var flare: WorldItem = _find_flare()
+	if flare == null:
+		player.show_message("MSG_NO_FLARES")
+		return
+	flare._apply_consumed.rpc()
+	var from: Vector3 = player.view_transform().origin
+	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+		from, from + direction.normalized() * FLARE_RANGE
+	)
+	ray.exclude = [player.get_rid()]
+	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(ray)
+	var target: Node = stunnable_of(hit.get("collider") as Node)
+	if target != null:
+		target.call(&"on_stunned", FLARE_STUN_SECONDS)
+	NoiseSystem.report(from, FLARE_NOISE, NoiseSystem.Kind.ITEM, player.get_multiplayer_authority())
+
+
+## What a flare hits, if it can be stunned: the object or one of its parents has on_stunned().
+static func stunnable_of(node: Node) -> Node:
+	while node != null:
+		if node.has_method(&"on_stunned"):
+			return node
+		node = node.get_parent()
+	return null
+
+
+func _find_flare() -> WorldItem:
+	for item: WorldItem in _items.values():
+		if item.data.tool == ItemData.Tool.FLARE_AMMO:
+			return item
+	return null
 
 
 @rpc("any_peer", "call_local", "reliable")

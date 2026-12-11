@@ -70,6 +70,12 @@ func read_note(player: Player, title_key: String, text_key: String, codes: Dicti
 		_open_reader.rpc_id(peer_id, entry)
 
 
+## Host only: a hint page, written without anybody reading it.
+func add_hint(title_key: String, text_key: String) -> void:
+	if not has_note(text_key):
+		_apply_note.rpc({"title": title_key, "text": text_key, "codes": {}})
+
+
 func has_note(text_key: String) -> bool:
 	for entry: Dictionary in entries:
 		if entry["text"] == text_key:

@@ -43,6 +43,7 @@ func _ready() -> void:
 	_speaker = AudioStreamPlayer3D.new()
 	_speaker.unit_size = 3.0
 	_speaker.max_distance = 25.0
+	_speaker.bus = Settings.BUS_SFX
 	player.add_child.call_deferred(_speaker)
 
 

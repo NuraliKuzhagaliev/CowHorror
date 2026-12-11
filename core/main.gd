@@ -25,6 +25,7 @@ var _level_index: int = 0
 var _restore_pending: Dictionary = {}
 var _checkpoints: CheckpointService
 var _deaths: DeathDirector
+var _hints: HintDirector
 
 
 func _ready() -> void:
@@ -33,6 +34,8 @@ func _ready() -> void:
 	add_child(DialogueDirector.new())
 	_checkpoints = CheckpointService.new()
 	add_child(_checkpoints)
+	_hints = HintDirector.new()
+	add_child(_hints)
 	_deaths = DeathDirector.new()
 	add_child(_deaths)
 	_deaths.restart_requested.connect(_restart_team)
@@ -305,6 +308,7 @@ func _reload_checkpoint() -> void:
 func _enter_saved_game(save: Dictionary) -> void:
 	if not multiplayer.is_server():
 		return
+	_hints.reset()
 	var index: int = int(save["level_index"])
 	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		_level_index = index

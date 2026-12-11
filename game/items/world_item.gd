@@ -53,6 +53,7 @@ func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	(get_node(^"Interactable") as Interactable).interacted.connect(_on_interacted)
 	multiplayer.peer_connected.connect(_send_state)
+	made_noise.connect(_report_noise)
 
 
 ## The carrier's inventory must not keep an item that left with its level.
@@ -122,6 +123,20 @@ func let_go_helper() -> void:
 ## Host only: back into the world, moving.
 func release(at: Vector3, velocity: Vector3) -> void:
 	_apply_released.rpc(at, velocity)
+	if data.fuse_seconds > 0.0:
+		get_tree().create_timer(data.fuse_seconds).timeout.connect(_burst)
+
+
+func _report_noise(radius: float) -> void:
+	NoiseSystem.report(global_position, radius, NoiseSystem.Kind.ITEM)
+
+
+## Host only: the fuse is out. Taken back into somebody's hands before that, it does not go off.
+func _burst() -> void:
+	if state != State.IN_WORLD:
+		return
+	NoiseSystem.report(global_position, data.burst_radius, NoiseSystem.Kind.ITEM)
+	_apply_consumed.rpc()
 
 
 func _on_interacted(player: Player) -> void:

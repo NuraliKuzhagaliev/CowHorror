@@ -1,11 +1,14 @@
 extends Node
 ## Player preferences, stored in user://settings.cfg (docs/TECH_ARCHITECTURE.md section 14).
-## The full settings menu comes in Stage 17.
+## The pause menu changes them; apply() puts them to work.
 
 enum VoiceMode { PUSH_TO_TALK, OPEN_MIC, OFF }
 
 const PATH: String = "user://settings.cfg"
 const SECTION: String = "player"
+const BUS_SFX: StringName = &"SFX"
+const BUS_VOICE: StringName = &"Voice"
+const BUS_MUSIC: StringName = &"Music"
 
 var field_of_view: float = 75.0
 var mouse_sensitivity: float = 2.0
@@ -16,42 +19,104 @@ var head_bob: bool = true
 var camera_shake: float = 1.0
 ## Subtitles for everything characters say.
 var subtitles: bool = true
+## Hint ladder (docs/GDD.md section 12): the team is nudged when stuck.
+var hints: bool = true
 var voice_mode: VoiceMode = VoiceMode.PUSH_TO_TALK
 ## With an open mic, sound quieter than this is not sent (0 to 1).
 var voice_gate: float = 0.02
 ## Whether monsters hear what the player says.
 var mic_detection: bool = true
+## Volumes from 0 to 1.
+var volume_master: float = 1.0
+var volume_sfx: float = 1.0
+var volume_voice: float = 1.0
+var volume_music: float = 1.0
+## PS1 look: 0 / 0.5 / 1 of the vertex jitter, then switches. The shaders read them as global
+## parameters (psx_*); until those shaders exist (Stage 10) they only change the stored values.
+var psx_jitter: float = 1.0
+var psx_affine: bool = true
+var psx_dither: bool = true
+var psx_vignette: bool = true
+
+## Every setting kept in the file.
+var _keys: PackedStringArray = [
+	"field_of_view", "mouse_sensitivity", "invert_y", "crouch_toggle", "head_bob", "camera_shake",
+	"subtitles", "hints", "voice_mode", "voice_gate", "mic_detection", "volume_master", "volume_sfx",
+	"volume_voice", "volume_music", "psx_jitter", "psx_affine", "psx_dither", "psx_vignette",
+]
 
 
 func _ready() -> void:
 	load_from_disk()
+	apply()
 
 
 func load_from_disk() -> void:
 	var config: ConfigFile = ConfigFile.new()
 	if config.load(PATH) != OK:
 		return
-	field_of_view = clampf(float(config.get_value(SECTION, "field_of_view", field_of_view)), 60.0, 100.0)
-	mouse_sensitivity = clampf(
-		float(config.get_value(SECTION, "mouse_sensitivity", mouse_sensitivity)), 0.1, 10.0
-	)
-	invert_y = bool(config.get_value(SECTION, "invert_y", invert_y))
-	crouch_toggle = bool(config.get_value(SECTION, "crouch_toggle", crouch_toggle))
-	head_bob = bool(config.get_value(SECTION, "head_bob", head_bob))
-	camera_shake = clampf(float(config.get_value(SECTION, "camera_shake", camera_shake)), 0.0, 1.0)
-	voice_mode = clampi(
-		int(config.get_value(SECTION, "voice_mode", voice_mode)), 0, VoiceMode.size() - 1
-	) as VoiceMode
-	voice_gate = clampf(float(config.get_value(SECTION, "voice_gate", voice_gate)), 0.0, 0.5)
-	mic_detection = bool(config.get_value(SECTION, "mic_detection", mic_detection))
-	subtitles = bool(config.get_value(SECTION, "subtitles", subtitles))
+	for key: String in _keys:
+		var value: Variant = config.get_value(SECTION, key, get(key))
+		if typeof(value) == typeof(get(key)) or (value is int and get(key) is float):
+			set(key, value)
+	field_of_view = clampf(field_of_view, 60.0, 100.0)
+	mouse_sensitivity = clampf(mouse_sensitivity, 0.1, 10.0)
+	camera_shake = clampf(camera_shake, 0.0, 1.0)
+	voice_gate = clampf(voice_gate, 0.0, 0.5)
+	voice_mode = clampi(int(voice_mode), 0, VoiceMode.size() - 1) as VoiceMode
+	for key: String in ["volume_master", "volume_sfx", "volume_voice", "volume_music", "psx_jitter"]:
+		set(key, clampf(float(get(key)), 0.0, 1.0))
 
 
-## Keeps the voice choices made in the menu.
-func save_voice() -> void:
+## Writes every setting, keeping what other parts of the file hold.
+func save() -> void:
 	var config: ConfigFile = ConfigFile.new()
 	config.load(PATH)
-	config.set_value(SECTION, "voice_mode", voice_mode)
-	config.set_value(SECTION, "voice_gate", voice_gate)
-	config.set_value(SECTION, "mic_detection", mic_detection)
+	for key: String in _keys:
+		config.set_value(SECTION, key, get(key))
 	config.save(PATH)
+
+
+## Kept for the temporary development menu.
+func save_voice() -> void:
+	save()
+
+
+## Puts the volumes and the PS1 switches to work.
+func apply() -> void:
+	_ensure_buses()
+	_set_volume(&"Master", volume_master)
+	_set_volume(BUS_SFX, volume_sfx)
+	_set_volume(BUS_VOICE, volume_voice)
+	_set_volume(BUS_MUSIC, volume_music)
+	_set_shader(&"psx_snap_grid", Vector2(320.0, 180.0) * (1.0 if psx_jitter > 0.0 else 0.0))
+	_set_shader(&"psx_jitter_strength", psx_jitter)
+	_set_shader(&"psx_affine_strength", 0.6 if psx_affine else 0.0)
+	_set_shader(&"psx_dither", 1.0 if psx_dither else 0.0)
+	_set_shader(&"psx_vignette", 0.3 if psx_vignette else 0.0)
+
+
+func _ensure_buses() -> void:
+	for bus_name: StringName in [BUS_SFX, BUS_VOICE, BUS_MUSIC]:
+		if AudioServer.get_bus_index(bus_name) < 0:
+			AudioServer.add_bus()
+			var index: int = AudioServer.bus_count - 1
+			AudioServer.set_bus_name(index, bus_name)
+			AudioServer.set_bus_send(index, &"Master")
+
+
+func _set_volume(bus_name: StringName, linear: float) -> void:
+	var index: int = AudioServer.get_bus_index(bus_name)
+	if index >= 0:
+		AudioServer.set_bus_volume_db(index, linear_to_db(maxf(linear, 0.0001)))
+		AudioServer.set_bus_mute(index, linear <= 0.0)
+
+
+func _set_shader(parameter: StringName, value: Variant) -> void:
+	if not RenderingServer.global_shader_parameter_get_list().has(parameter):
+		var kind: RenderingServer.GlobalShaderParameterType = (
+			RenderingServer.GLOBAL_VAR_TYPE_VEC2 if value is Vector2 else RenderingServer.GLOBAL_VAR_TYPE_FLOAT
+		)
+		RenderingServer.global_shader_parameter_add(parameter, kind, value)
+	else:
+		RenderingServer.global_shader_parameter_set(parameter, value)

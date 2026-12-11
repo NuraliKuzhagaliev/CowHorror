@@ -13,6 +13,8 @@ const UI_SCENE: PackedScene = preload("res://game/puzzles/code_lock_ui.tscn")
 @export var puzzle_id: StringName = &"lock"
 @export_range(3, 4) var digits: int = 4
 @export var door: Door
+## Three notebook texts, from a nudge to the plain answer (HintDirector).
+@export var hint_keys: PackedStringArray = []
 
 var is_solved: bool = false
 

@@ -80,6 +80,7 @@ func _play_sound(stream: AudioStream, speaker_peer: int) -> void:
 			var mouth: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
 			mouth.stream = stream
 			mouth.unit_size = 4.0
+			mouth.bus = Settings.BUS_VOICE
 			mouth.finished.connect(mouth.queue_free)
 			node.get_node(^"%Voice").add_child(mouth)
 			mouth.play()

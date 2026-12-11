@@ -85,3 +85,30 @@ MSG_NO_SAVE,No save yet.,Сохранения пока нет.
 MSG_SAVE_DAMAGED,Save damaged.,Сохранение повреждено.
 UI_SPECTATING,Watching %s   [LMB / RMB] switch,Вы смотрите глазами: %s   [ЛКМ / ПКМ] сменить
 MSG_DOOM,The farm turns on you...,Ферма идёт за вами...
+UI_SETTINGS,Settings,Настройки
+UI_BACK,Back,Назад
+UI_RESUME,Resume,Продолжить
+UI_MULTIPLAYER,Multiplayer (test tools),Мультиплеер (тестовое)
+UI_QUIT,Quit,Выйти из игры
+SET_VOLUME_MASTER,Master volume,Общая громкость
+SET_VOLUME_SFX,Effects volume,Громкость эффектов
+SET_VOLUME_VOICE,Voice volume,Громкость голоса
+SET_VOLUME_MUSIC,Music volume,Громкость музыки
+SET_MOUSE_SENSITIVITY,Mouse sensitivity,Чувствительность мыши
+SET_FIELD_OF_VIEW,Field of view,Поле зрения
+SET_INVERT_Y,Invert Y axis,Инвертировать ось Y
+SET_CROUCH_TOGGLE,Crouch toggles,Приседание по нажатию
+SET_HEAD_BOB,Head bob,Покачивание камеры
+SET_CAMERA_SHAKE,Camera shake,Тряска камеры
+SET_SUBTITLES,Subtitles,Субтитры
+SET_HINTS,Hints,Подсказки
+SET_PSX_JITTER,Vertex jitter,Дрожание вершин
+SET_PSX_AFFINE,Affine texture warp,Искажение текстур
+SET_PSX_DITHER,Dither,Дизеринг
+SET_PSX_VIGNETTE,Vignette,Виньетка
+NOTE_HINT_TITLE,A thought,Мысль
+MSG_HINT_NEW,A new thought in the notebook,Новая мысль в блокноте
+MSG_NO_FLARES,No flares left,Нет ракет
+HINT_LOCK_1,"The keypad wants a code. Somebody left it written down nearby.","Кодовому замку нужен код. Его кто-то записал неподалёку."
+HINT_LOCK_2,"Check the notes lying around the room: one of them has a number written on it.","Осмотрите записки в комнате: на одной из них записано число."
+HINT_LOCK_3,"Read the note in the room and type its four digits on the keypad by the locked door.","Прочтите записку в комнате и введите её четыре цифры на замке у запертой двери."

@@ -51,6 +51,7 @@ func _ready() -> void:
 	_speaker.stream = stream
 	_speaker.unit_size = NEAR_DISTANCE
 	_speaker.max_distance = MAX_DISTANCE
+	_speaker.bus = Settings.BUS_VOICE
 	add_child(_speaker)
 	_speaker.play()
 
