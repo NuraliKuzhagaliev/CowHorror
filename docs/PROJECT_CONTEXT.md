@@ -138,4 +138,9 @@ Last updated: 2026-12-10 · **Current stage: Stage 1, in progress.**
   - `Notebook` (team-wide, host fills it): objective + notes. Hold Tab to see it; E on a note (`NoteSheet`) opens a reader page, E or Esc closes it. A note may show a lock's code as {code}, taken from the seed (sandbox: the paper near the north door, code for the keypad).
   - `DialogueDirector` + `BarkLimiter`: one bark per 8 s per character, one per 3 s for the team, skipped while that player talks, solo/group and per-character line variants (`BARK_X_S`, `_G`, `_TIM`...). Subtitles show the speaker's name in colour (setting `Settings.subtitles`). No voice files yet: lines play `assets/audio/voice/<locale>/<id>.ogg` once they exist.
   - Lesson: two nodes with the same name under one parent crash the test run (I named a new sandbox node `Note1` next to an existing item `Note1`). Check names when adding nodes by hand.
-- Next: tasks 11-12 (checkpoints and loading), 13-14 (death and doom).
+- Tasks 11-12 done (2026-12-12), checked in two copies and across two solo launches:
+  - Everything that changes in play is in the group `stateful` with `get_state()` / `set_state()` (doors, world items, code lock, levers and switches). New stateful objects must do the same. Inventories are saved by character; the notebook and the seed too.
+  - `CheckpointService` + `Checkpoint` (an Area3D, sandbox south-west corner) write `user://saves/save_1.json` (temp file, then rename). `SaveData` checks the version and every field's type; a broken file gives "Save damaged" and never a crash.
+  - Temporary menu buttons: Continue (from the file) and Reload checkpoint (host). A reload puts the world back for every peer and places players at the checkpoint; items of a missing character are put down at the spawn.
+  - Not done: Chapter Select, monsters' start positions (no monsters yet), profile.json.
+- Next: tasks 13-14 (death, spectating, doom), then 15 (pause and settings menus).

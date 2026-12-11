@@ -38,6 +38,16 @@ text = "Leave"
 unique_name_in_owner = true
 text = "Next room"
 
+[node name="Continue" type="Button" parent="Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Continue"
+
+[node name="Reload" type="Button" parent="Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Reload checkpoint"
+
 [node name="VoiceMode" type="OptionButton" parent="Rows"]
 unique_name_in_owner = true
 layout_mode = 2

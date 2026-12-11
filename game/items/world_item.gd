@@ -41,6 +41,7 @@ var _was_moving: bool = false
 
 func _ready() -> void:
 	add_to_group(GROUP)
+	add_to_group(&"stateful")
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	collision_layer = LAYER
 	collision_mask = MASK
@@ -94,6 +95,20 @@ func _physics_process(_delta: float) -> void:
 	_was_moving = moving
 
 
+func get_state() -> Dictionary:
+	var at: Vector3 = global_position
+	return {"state": state, "pos": [at.x, at.y, at.z]}
+
+
+## Host only: a held item goes back to the world; the snapshot's inventories hand it out again.
+func set_state(snapshot: Dictionary) -> void:
+	if int(snapshot["state"]) == State.CONSUMED:
+		_apply_consumed.rpc()
+		return
+	var pos: Array = snapshot["pos"]
+	_apply_released.rpc(Vector3(pos[0], pos[1], pos[2]), Vector3.ZERO)
+
+
 ## Host only: into somebody's hands or pockets.
 func take(player: Player) -> void:
 	_apply_held.rpc(player.get_multiplayer_authority())
@@ -118,6 +133,7 @@ func _on_interacted(player: Player) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _apply_held(peer_id: int) -> void:
+	_leave_hands()
 	state = State.HELD
 	holder_id = peer_id
 	freeze = true

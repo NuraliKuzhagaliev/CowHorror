@@ -80,3 +80,6 @@ BARK_SANDBOX_TEST_TIM,Four numbers. Easy.,Четыре цифры. Легко.
 BARK_SANDBOX_TEST_ALI,I should write this down.,Надо это записать.
 BARK_SANDBOX_TEST_DAN,Okay. Remember that.,Ладно. Запоминаем.
 BARK_SANDBOX_TEST_KIR,A code. Of course.,Код. Ну конечно.
+MSG_CHECKPOINT,Checkpoint,Контрольная точка
+MSG_NO_SAVE,No save yet.,Сохранения пока нет.
+MSG_SAVE_DAMAGED,Save damaged.,Сохранение повреждено.

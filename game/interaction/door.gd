@@ -28,6 +28,7 @@ var _target_angle: float = 0.0
 
 func _ready() -> void:
 	_closed_angle = rotation.y
+	add_to_group(&"stateful")
 	_interactable.interacted.connect(_on_interacted)
 	_update_prompt()
 	multiplayer.peer_connected.connect(_send_state)
@@ -59,6 +60,21 @@ func _request_slam() -> void:
 			continue
 		if player.global_position.distance_to(_slam_zone.global_position) <= MAX_SLAM_DISTANCE:
 			_set_open(player, SLAM_SECONDS)
+
+
+func get_state() -> Dictionary:
+	return {"open": is_open, "locked": is_locked, "angle": _target_angle if is_open else _closed_angle}
+
+
+## Host only: every peer sets the door as the snapshot had it.
+func set_state(state: Dictionary) -> void:
+	_apply_locked.rpc(bool(state["locked"]))
+	_apply_state.rpc(bool(state["open"]), float(state["angle"]), 0.0)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_locked(locked: bool) -> void:
+	is_locked = locked
 
 
 ## Brings a newly connected peer up to date.

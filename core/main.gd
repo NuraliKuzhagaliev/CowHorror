@@ -21,12 +21,19 @@ const STEAM_CONNECT_SECONDS: float = 15.0
 @onready var _loading: Control = %Loading
 
 var _level_index: int = 0
+## Host only: a save to put back as soon as the next level is in place.
+var _restore_pending: Dictionary = {}
+var _checkpoints: CheckpointService
 
 
 func _ready() -> void:
 	$Screen/SubViewport.add_child(NoiseSystem.new())
 	add_child(Notebook.new())
 	add_child(DialogueDirector.new())
+	_checkpoints = CheckpointService.new()
+	add_child(_checkpoints)
+	_menu.connect(&"continue_requested", _continue)
+	_menu.connect(&"reload_requested", _reload_checkpoint)
 	_spawner.spawn_function = _create_player
 	_players.child_entered_tree.connect(_on_player_added)
 	_menu.connect(&"host_requested", _host)
@@ -242,6 +249,53 @@ func _spawn_everyone() -> void:
 			_spawn(peer_id, Net.registry.entries[peer_id]["character"])
 		else:
 			player.respawn.rpc_id(peer_id, _spawn_position(slot))
+	if not _restore_pending.is_empty():
+		var save: Dictionary = _restore_pending
+		_restore_pending = {}
+		_restore_when_bodies_are_there(save)
+
+
+## Host only: Continue, from the file written at the last checkpoint.
+func _continue() -> void:
+	var result: Dictionary = SaveData.load_save()
+	if not result["ok"]:
+		var key: String = result["error"]
+		_menu.call(&"show_status", tr(key))
+		_hud.show_message(tr(key))
+		return
+	_enter_saved_game(result["save"] as Dictionary)
+
+
+## Host only: everyone goes back to the last checkpoint.
+func _reload_checkpoint() -> void:
+	if _checkpoints.last.is_empty():
+		_hud.show_message(tr("MSG_NO_SAVE"))
+		return
+	_enter_saved_game(_checkpoints.last)
+
+
+func _enter_saved_game(save: Dictionary) -> void:
+	if not multiplayer.is_server():
+		return
+	var index: int = int(save["level_index"])
+	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		_level_index = index
+		_loader.show_level(load(LEVELS[index]) as PackedScene)
+		_restore_when_bodies_are_there(save)
+	elif Net.is_started:
+		_restore_pending = save
+		_change_level(index)
+	else:
+		# In the lobby: the game starts with this save when the host presses Start.
+		_restore_pending = save
+		_menu.call(&"show_status", "Save loaded: press Start")
+
+
+func _restore_when_bodies_are_there(save: Dictionary) -> void:
+	await get_tree().create_timer(0.6).timeout
+	var level: Node = $Screen/SubViewport.get_node_or_null(^"Level")
+	if level != null:
+		_checkpoints.restore(level, save)
 
 
 ## Bodies wait, without physics or input, while the floor under them is replaced.

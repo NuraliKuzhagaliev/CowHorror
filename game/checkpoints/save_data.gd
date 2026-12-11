@@ -1,0 +1,73 @@
+class_name SaveData
+extends RefCounted
+## The save file: one JSON file per host. Written safely, read with care
+## (docs/TECH_ARCHITECTURE.md section 10).
+
+const VERSION: int = 1
+const PATH: String = "user://saves/save_1.json"
+
+## The error message keys of a failed read.
+const NO_SAVE: String = "MSG_NO_SAVE"
+const DAMAGED: String = "MSG_SAVE_DAMAGED"
+
+
+static func exists(path: String = PATH) -> bool:
+	return FileAccess.file_exists(path)
+
+
+## Writes to a .tmp file first and renames it, so a crash cannot leave half a save.
+static func write(snapshot: Dictionary, path: String = PATH) -> bool:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var temp: String = path + ".tmp"
+	var file: FileAccess = FileAccess.open(temp, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(snapshot))
+	file.close()
+	return DirAccess.rename_absolute(temp, path) == OK
+
+
+## {"ok": true, "save": Dictionary} or {"ok": false, "error": message key}. Never throws.
+static func load_save(path: String = PATH) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {"ok": false, "error": NO_SAVE}
+	var json: JSON = JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary:
+		return {"ok": false, "error": DAMAGED}
+	var save: Dictionary = migrate(json.data as Dictionary)
+	if not is_valid(save):
+		return {"ok": false, "error": DAMAGED}
+	return {"ok": true, "save": save}
+
+
+## Brings an older save up to the current version. Version 1 is the first, so nothing to do yet.
+static func migrate(save: Dictionary) -> Dictionary:
+	return save
+
+
+## Every field is checked for its type, because the file may have been edited or cut short.
+static func is_valid(save: Dictionary) -> bool:
+	if not _is_number(save.get("save_version")) or int(save["save_version"]) != VERSION:
+		return false
+	for key: String in ["chapter", "seed", "play_time_s", "level_index"]:
+		if not _is_number(save.get(key)):
+			return false
+	if not save.get("checkpoint_id") is String:
+		return false
+	for key: String in ["world", "inventories", "flags", "notebook"]:
+		if not save.get(key) is Dictionary:
+			return false
+	var spawn: Variant = save.get("spawn")
+	if not spawn is Array or (spawn as Array).size() != 3:
+		return false
+	for part: Variant in spawn:
+		if not _is_number(part):
+			return false
+	for state: Variant in (save["world"] as Dictionary).values():
+		if not state is Dictionary:
+			return false
+	return true
+
+
+static func _is_number(value: Variant) -> bool:
+	return value is float or value is int

@@ -48,6 +48,7 @@
 [ext_resource type="Script" path="res://game/puzzles/hold_lever.gd" id="x_lv"]
 
 [ext_resource type="Script" path="res://game/notebook/note_sheet.gd" id="x_doc"]
+[ext_resource type="Script" path="res://game/checkpoints/checkpoint.gd" id="x_cp"]
 [sub_resource type="Image" id="Image_6idi3"]
 data = {
 "data": PackedByteArray(140, 140, 145, 114, 114, 119, 114, 114, 119, 140, 140, 145),
@@ -702,3 +703,8 @@ mesh = SubResource("x_note_mesh")
 [node name="Interactable" type="Node" parent="SandboxNote"]
 script = ExtResource("x_ia")
 prompt_key = "PROMPT_READ"
+
+[node name="Checkpoint1" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.0, 0, 9.0)
+script = ExtResource("x_cp")
+checkpoint_id = "cp1_1"

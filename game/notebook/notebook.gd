@@ -33,6 +33,26 @@ func _ready() -> void:
 	multiplayer.peer_connected.connect(_send_state)
 
 
+## Everything a save needs.
+func snapshot() -> Dictionary:
+	return {"objective": objective_key, "entries": entries.duplicate(true)}
+
+
+## Host only: every peer gets the saved pages.
+func restore(saved: Dictionary) -> void:
+	_apply_all.rpc(str(saved.get("objective", "")), saved.get("entries", []) as Array)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_all(objective: String, pages: Array) -> void:
+	objective_key = objective
+	entries.clear()
+	for page: Variant in pages:
+		if page is Dictionary:
+			entries.append(page as Dictionary)
+	changed.emit()
+
+
 ## Host only.
 func set_objective(key: String) -> void:
 	_apply_objective.rpc(key)

@@ -7,6 +7,8 @@ signal steam_host_requested
 signal join_requested(address: String)
 signal leave_requested
 signal next_level_requested
+signal continue_requested
+signal reload_requested
 
 @onready var _address: LineEdit = %Address
 @onready var _status: Label = %Status
@@ -19,6 +21,8 @@ func _ready() -> void:
 	(%Join as Button).pressed.connect(func() -> void: join_requested.emit(_address.text.strip_edges()))
 	(%Leave as Button).pressed.connect(leave_requested.emit)
 	(%NextLevel as Button).pressed.connect(next_level_requested.emit)
+	(%Continue as Button).pressed.connect(continue_requested.emit)
+	(%Reload as Button).pressed.connect(reload_requested.emit)
 	var mode: OptionButton = %VoiceMode
 	for title: String in ["Mic: hold V", "Mic: always open", "Mic: off"]:
 		mode.add_item(title)

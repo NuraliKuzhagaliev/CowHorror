@@ -111,6 +111,27 @@ func forget(item: WorldItem) -> void:
 			changed.emit()
 
 
+## The slots and the heavy item by their place in the level, for a save.
+func snapshot(level: Node) -> Dictionary:
+	var slots: Array = []
+	for path: String in model.slots:
+		var item: WorldItem = _items.get(path)
+		slots.append(str(level.get_path_to(item)) if item != null else "")
+	var heavy: WorldItem = _items.get(model.heavy)
+	return {"slots": slots, "heavy": str(level.get_path_to(heavy)) if heavy != null else ""}
+
+
+## Host only: takes the items a snapshot lists, if they are still there.
+func restore_from(level: Node, carried: Dictionary) -> void:
+	var paths: Array = (carried.get("slots", []) as Array) + [carried.get("heavy", "")]
+	for path: Variant in paths:
+		if str(path) == "":
+			continue
+		var item: WorldItem = level.get_node_or_null(NodePath(str(path))) as WorldItem
+		if item != null:
+			item.take(player)
+
+
 ## Host only: everything falls where the player stands.
 func drop_all() -> void:
 	for item: WorldItem in _items.values():

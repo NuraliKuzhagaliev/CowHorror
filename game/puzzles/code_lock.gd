@@ -17,12 +17,15 @@ const UI_SCENE: PackedScene = preload("res://game/puzzles/code_lock_ui.tscn")
 var is_solved: bool = false
 
 var _wrong: int = 0
+var _door_was_locked: bool = false
 var _locked_until: float = 0.0
 var _ui: CodeLockUi
 
 
 func _ready() -> void:
 	add_to_group(&"puzzles")
+	add_to_group(&"stateful")
+	_door_was_locked = door != null and door.is_locked
 	(get_node(^"Interactable") as Interactable).interacted.connect(_on_interacted)
 	multiplayer.peer_connected.connect(_send_state)
 	_update_prompt()
@@ -100,6 +103,27 @@ func _apply_solved() -> void:
 	solved_changed.emit(true)
 	if _ui != null:
 		_ui.show_result(&"solved")
+
+
+func get_state() -> Dictionary:
+	return {"solved": is_solved}
+
+
+func set_state(state: Dictionary) -> void:
+	_wrong = 0
+	if bool(state["solved"]):
+		_apply_solved.rpc()
+	else:
+		_apply_unsolved.rpc()
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_unsolved() -> void:
+	is_solved = false
+	if door != null:
+		door.is_locked = _door_was_locked
+	_update_prompt()
+	solved_changed.emit(false)
 
 
 func _send_state(peer_id: int) -> void:
