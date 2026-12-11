@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7kkf2mk7ronf"
-path="res://.godot/imported/note_note_atlas.png-8e3ae43611ebe3089b8dd0ed9c670cc8.ctex"
+path.s3tc="res://.godot/imported/note_note_atlas.png-8e3ae43611ebe3089b8dd0ed9c670cc8.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "eaa77953b47d26719e85c033e2d540a7"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/items/note_note_atlas.png"
-dest_files=["res://.godot/imported/note_note_atlas.png-8e3ae43611ebe3089b8dd0ed9c670cc8.ctex"]
+dest_files=["res://.godot/imported/note_note_atlas.png-8e3ae43611ebe3089b8dd0ed9c670cc8.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

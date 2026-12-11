@@ -60,3 +60,13 @@ ITEM_WRISTWATCH,Wristwatch,Наручные часы
 ITEM_STETHOSCOPE,Stethoscope,Стетоскоп
 ITEM_EARRING,Earring,Серьга
 ITEM_POLICE_BADGE,Police badge,Полицейский жетон
+PROMPT_HELP_CARRY,Take the other end,Взяться вдвоём
+PROMPT_HIDE,Hide,Спрятаться
+PROMPT_LEAVE_SPOT,[E] Leave   [Space] Hold breath,[E] Выйти   [Пробел] Задержать дыхание
+MSG_SPOT_FULL,No room here.,Здесь нет места.
+PROMPT_GIVE_BOOST,Give a boost,Подсадить
+PROMPT_ENTER_CODE,Enter code,Ввести код
+PROMPT_PULL,Pull the lever,Тянуть рычаг
+UI_CODE_OK,Unlocked,Открыто
+UI_CODE_WRONG,Wrong code,Неверный код
+UI_CODE_LOCKED,Too many tries. Wait.,Слишком много попыток. Подождите.

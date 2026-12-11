@@ -71,3 +71,16 @@ anchor_top = 0.92
 anchor_right = 1.0
 anchor_bottom = 0.98
 horizontal_alignment = 1
+
+[node name="HoldRing" type="ProgressBar" parent="."]
+unique_name_in_owner = true
+visible = false
+anchor_left = 0.4
+anchor_top = 0.69
+anchor_right = 0.6
+anchor_bottom = 0.7
+max_value = 1.0
+step = 0.01
+show_percentage = false
+mouse_filter = 2
+

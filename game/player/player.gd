@@ -44,8 +44,11 @@ var is_sprinting: bool = false
 var is_climbing: bool = false
 ## Index into PlayerRegistry.CHARACTERS.
 var character: int = 0
+## True while a menu such as the keypad has the player's attention.
+var input_locked: bool = false
 
 @onready var inventory: Inventory = %Inventory
+@onready var hiding: HideController = %Hiding
 
 var _pitch: float = 0.0
 var _fall_start_height: float = 0.0
@@ -100,10 +103,15 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if is_climbing:
 		return
+	if hiding.is_hidden():
+		velocity = Vector3.ZERO
+		is_sprinting = false
+		_stamina.tick(delta, false)
+		return
 	_stance.update(delta)
-	var input: Vector2 = Input.get_vector(
-		&"move_left", &"move_right", &"move_forward", &"move_back"
-	)
+	var input: Vector2 = Vector2.ZERO
+	if not input_locked:
+		input = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
 	is_sprinting = _wants_to_sprint(input)
 	_stamina.tick(delta, is_sprinting)
 	_apply_movement(input, delta)
@@ -157,13 +165,14 @@ func look(mouse_delta: Vector2) -> void:
 	var vertical: float = -mouse_delta.y if Settings.invert_y else mouse_delta.y
 	rotate_y(-mouse_delta.x * scale_factor)
 	_pitch = clampf(_pitch - vertical * scale_factor, -PITCH_LIMIT, PITCH_LIMIT)
+	hiding.limit_look()
 
 
 ## Shows a HUD line to whoever plays this body.
 func show_message(message_key: String) -> void:
 	if is_multiplayer_authority():
 		message_requested.emit(message_key)
-	else:
+	elif multiplayer.get_peers().has(get_multiplayer_authority()):
 		_receive_message.rpc_id(get_multiplayer_authority(), message_key)
 
 
@@ -171,6 +180,10 @@ func show_message(message_key: String) -> void:
 func _receive_message(message_key: String) -> void:
 	if multiplayer.get_remote_sender_id() == 1:
 		message_requested.emit(message_key)
+
+
+func set_pitch(value: float) -> void:
+	_pitch = value
 
 
 ## How far up or down the player looks, in radians.
@@ -190,6 +203,8 @@ func respawn(at: Vector3) -> void:
 	_step_debt = 0.0
 	_pitch = 0.0
 	rotation = Vector3.ZERO
+	hiding.reset()
+	input_locked = false
 	(%Animator as CharacterAnimator).face(0.0)
 	global_position = at
 	_fall_start_height = at.y
@@ -225,7 +240,7 @@ func _apply_jump_and_gravity(delta: float) -> void:
 		velocity += get_gravity() * delta
 		return
 	var can_jump: bool = not _stance.is_crouched and not _stamina.is_exhausted
-	if can_jump and Input.is_action_just_pressed(&"jump"):
+	if can_jump and not input_locked and Input.is_action_just_pressed(&"jump"):
 		velocity.y = sqrt(2.0 * get_gravity().length() * jump_height)
 		_stamina.spend(jump_stamina_cost)
 
@@ -241,7 +256,10 @@ func _track_fall(was_airborne: bool) -> void:
 
 func _update_head() -> void:
 	var feet: Vector3 = get_global_transform_interpolated().origin
-	_head.global_position = feet + Vector3.UP * _stance.eye_height
+	var eyes: Vector3 = feet + Vector3.UP * _stance.eye_height
+	if hiding.blend > 0.0 and hiding.spot != null:
+		eyes = eyes.lerp(hiding.spot.view_position(hiding.slot), hiding.blend)
+	_head.global_position = eyes
 	_head.global_rotation = Vector3(_pitch, global_rotation.y, 0.0)
 
 

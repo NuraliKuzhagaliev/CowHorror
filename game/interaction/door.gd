@@ -90,6 +90,7 @@ func _on_interacted(player: Player) -> void:
 		if _is_swing_blocked():
 			return
 		_apply_state.rpc(false, _closed_angle, OPEN_SECONDS)
+		_make_noise(NoiseSystem.DOOR_RADIUS)
 	else:
 		_set_open(player, OPEN_SECONDS)
 
@@ -127,6 +128,12 @@ func _set_open(player: Player, seconds: float) -> void:
 	var side: float = signf(_to_closed_space(player.global_position).z)
 	var angle: float = _closed_angle + OPEN_ANGLE * (side if side != 0.0 else 1.0)
 	_apply_state.rpc(true, angle, seconds)
+	var is_slam: bool = is_equal_approx(seconds, SLAM_SECONDS)
+	_make_noise(NoiseSystem.SLAM_RADIUS if is_slam else NoiseSystem.DOOR_RADIUS)
+
+
+func _make_noise(radius: float) -> void:
+	NoiseSystem.report(_slam_zone.global_position, radius, NoiseSystem.Kind.DOOR)
 
 
 func _update_prompt() -> void:

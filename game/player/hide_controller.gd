@@ -1,0 +1,156 @@
+class_name HideController
+extends Node
+## One player hiding in a spot (docs/MOVEMENT_CONTROLS.md section 9). The host decides who may enter;
+## the owner then moves into the spot, looks around within a limited arc and may hold their breath.
+
+signal state_changed
+
+const ENTER_SECONDS: float = 0.8
+const LEAVE_SECONDS: float = 0.6
+const LOOK_ARC: float = deg_to_rad(60.0)
+const PITCH_ARC: float = deg_to_rad(40.0)
+const BREATH_COST_PER_SECOND: float = 12.0
+const GASP_RADIUS: float = 6.0
+
+@export var player: Player
+@export var stamina: Stamina
+@export var flashlight: Flashlight
+
+## The spot this player is in, or null.
+var spot: HideSpot
+## 0 outside, 1 with the view at the spot's window; the camera moves between.
+var blend: float = 0.0
+## Which place of the spot this player has.
+var slot: int = 0
+var holding_breath: bool = false
+## Host only: heard or seen while hiding, so a monster may check the spot (docs/GDD.md section 9.7).
+var has_cue: bool = false
+
+var _tween: Tween
+var _is_leaving: bool = false
+
+
+func is_hidden() -> bool:
+	return spot != null
+
+
+## The owner can leave once the way in has finished.
+func can_leave() -> bool:
+	return spot != null and blend >= 1.0 and not _is_leaving
+
+
+func _ready() -> void:
+	stamina.exhausted.connect(_on_exhausted)
+
+
+func _exit_tree() -> void:
+	if spot != null:
+		spot.occupants.erase(player.get_multiplayer_authority())
+
+
+func _physics_process(delta: float) -> void:
+	if not player.is_multiplayer_authority() or spot == null:
+		return
+	var wants: bool = Input.is_action_pressed(&"hold_breath") and not stamina.is_exhausted and blend >= 1.0
+	if wants:
+		stamina.spend(BREATH_COST_PER_SECOND * delta)
+	if wants != holding_breath and not stamina.is_exhausted:
+		_set_breath.rpc(wants)
+	elif holding_breath and stamina.is_exhausted:
+		_set_breath.rpc(false)
+	if Input.is_action_just_pressed(&"interact") and can_leave():
+		spot.ask_leave()
+
+
+## Called on every peer when the host lets this player in.
+func begin(new_spot: HideSpot, place: int) -> void:
+	spot = new_spot
+	slot = place
+	_is_leaving = false
+	has_cue = false
+	if player.is_multiplayer_authority():
+		player.velocity = Vector3.ZERO
+		player.global_position = spot.slot_position(place)
+		player.rotation.y = spot.global_rotation.y
+		player.reset_physics_interpolation()
+		flashlight.set_on(false)
+		flashlight.locked_off = true
+		_fade(1.0, ENTER_SECONDS)
+	else:
+		blend = 1.0
+	state_changed.emit()
+
+
+## Called on every peer when the host lets this player out.
+func finish() -> void:
+	if spot == null:
+		return
+	_is_leaving = true
+	holding_breath = false
+	var leaving: HideSpot = spot
+	if player.is_multiplayer_authority():
+		_fade(0.0, LEAVE_SECONDS)
+		_tween.tween_callback(_put_out.bind(leaving))
+		return
+	spot = null
+	blend = 0.0
+	state_changed.emit()
+
+
+func _put_out(from: HideSpot) -> void:
+	flashlight.locked_off = false
+	player.global_position = from.exit_position()
+	player.reset_physics_interpolation()
+	spot = null
+	blend = 0.0
+	state_changed.emit()
+
+
+## Back to normal at once, for a respawn.
+func reset() -> void:
+	if _tween != null:
+		_tween.kill()
+	if spot != null:
+		spot.occupants.erase(player.get_multiplayer_authority())
+	spot = null
+	blend = 0.0
+	holding_breath = false
+	flashlight.locked_off = false
+	state_changed.emit()
+
+
+## Mouse look inside a spot is limited to an arc facing out of it.
+func limit_look() -> void:
+	if spot == null:
+		return
+	var centre: float = spot.global_rotation.y
+	player.rotation.y = centre + clampf(angle_difference(centre, player.rotation.y), -LOOK_ARC, LOOK_ARC)
+	player.set_pitch(clampf(player.get_pitch(), -PITCH_ARC, PITCH_ARC))
+
+
+func _fade(target: float, seconds: float) -> void:
+	if _tween != null:
+		_tween.kill()
+	_tween = create_tween()
+	_tween.tween_property(self, "blend", target, seconds)
+
+
+@rpc("authority", "call_local", "reliable")
+func _set_breath(is_on: bool) -> void:
+	holding_breath = is_on
+
+
+func _on_exhausted() -> void:
+	if spot == null or not player.is_multiplayer_authority():
+		return
+	# Out of breath while holding it: a gasp.
+	if holding_breath:
+		_gasp.rpc_id(1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _gasp() -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != player.get_multiplayer_authority():
+		return
+	has_cue = true
+	NoiseSystem.report(player.global_position, GASP_RADIUS, NoiseSystem.Kind.GASP, player.get_multiplayer_authority())

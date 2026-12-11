@@ -1,0 +1,130 @@
+class_name HideSpot
+extends StaticBody3D
+## A locker, a bed to crawl under or a pile of hay. E goes in, E comes out.
+## The node faces out of the spot: its -Z is the way the player looks.
+## The look is the placeholder boxes made from `size`; real models come in Stage 10.
+
+const MAX_DISTANCE: float = 3.5
+const WALL: float = 0.05
+const EXIT_DISTANCE: float = 0.9
+
+## Inside size in metres (width, height, depth).
+@export var size: Vector3 = Vector3(0.9, 1.9, 0.9)
+@export var capacity: int = 1
+## Height of the eyes inside: low for a bed.
+@export var eye_height: float = 1.55
+@export var colour: Color = Color(0.25, 0.2, 0.15)
+
+## Host and everyone: peer ids in the spot, in the order they entered.
+var occupants: Array[int] = []
+
+
+func _ready() -> void:
+	(get_node(^"Interactable") as Interactable).interacted.connect(_on_interacted)
+	multiplayer.peer_connected.connect(_send_state)
+	_build_look()
+	collision_layer = 4
+	_update_prompt()
+
+
+## Where the n-th player stands.
+func slot_position(slot: int) -> Vector3:
+	var spread: float = size.x / 2.0 - 0.3 if capacity > 1 else 0.0
+	var side: float = (slot - (capacity - 1) / 2.0) * spread * 2.0 / maxf(capacity - 1, 1)
+	return global_transform * Vector3(side, 0.05, 0.0)
+
+
+func exit_position() -> Vector3:
+	return global_transform * Vector3(0.0, 0.05, -(size.z / 2.0 + EXIT_DISTANCE))
+
+
+## The eyes of someone inside.
+func view_position(slot: int) -> Vector3:
+	return slot_position(slot) + Vector3.UP * (eye_height - 0.05)
+
+
+func ask_leave() -> void:
+	_request_leave.rpc_id(1)
+
+
+func _on_interacted(player: Player) -> void:
+	if player.hiding.is_hidden():
+		return
+	if occupants.size() >= capacity:
+		player.show_message("MSG_SPOT_FULL")
+		return
+	_apply_enter.rpc(player.get_multiplayer_authority())
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _request_leave() -> void:
+	if not multiplayer.is_server():
+		return
+	var sender: int = multiplayer.get_remote_sender_id()
+	var player: Player = _player_of(sender)
+	if player != null and occupants.has(sender) and player.hiding.can_leave():
+		_apply_leave.rpc(sender)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_enter(peer_id: int) -> void:
+	if occupants.has(peer_id):
+		return
+	occupants.append(peer_id)
+	var player: Player = _player_of(peer_id)
+	if player != null:
+		player.hiding.begin(self, occupants.size() - 1)
+	_update_prompt()
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_leave(peer_id: int) -> void:
+	occupants.erase(peer_id)
+	var player: Player = _player_of(peer_id)
+	if player != null:
+		player.hiding.finish()
+	_update_prompt()
+
+
+func _send_state(peer_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	for occupant: int in occupants:
+		_apply_enter.rpc_id(peer_id, occupant)
+
+
+func _update_prompt() -> void:
+	(get_node(^"Interactable") as Interactable).prompt_key = "PROMPT_HIDE"
+
+
+func _player_of(peer_id: int) -> Player:
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		if node.get_multiplayer_authority() == peer_id:
+			return node as Player
+	return null
+
+
+func _build_look() -> void:
+	var paint: StandardMaterial3D = StandardMaterial3D.new()
+	paint.albedo_color = colour
+	var parts: Array[Array] = [
+		[Vector3(0.0, size.y / 2.0, size.z / 2.0 + WALL / 2.0), Vector3(size.x + 2.0 * WALL, size.y, WALL)],
+		[Vector3(-size.x / 2.0 - WALL / 2.0, size.y / 2.0, 0.0), Vector3(WALL, size.y, size.z)],
+		[Vector3(size.x / 2.0 + WALL / 2.0, size.y / 2.0, 0.0), Vector3(WALL, size.y, size.z)],
+		[Vector3(0.0, size.y + WALL / 2.0, 0.0), Vector3(size.x + 2.0 * WALL, WALL, size.z + 2.0 * WALL)],
+	]
+	for part: Array in parts:
+		var mesh: BoxMesh = BoxMesh.new()
+		mesh.size = part[1]
+		mesh.material = paint
+		var wall: MeshInstance3D = MeshInstance3D.new()
+		wall.mesh = mesh
+		wall.position = part[0]
+		add_child(wall)
+	# The E ray finds the whole inside, from the open front.
+	var shape: BoxShape3D = BoxShape3D.new()
+	shape.size = size
+	var collision: CollisionShape3D = CollisionShape3D.new()
+	collision.shape = shape
+	collision.position = Vector3(0.0, size.y / 2.0, 0.0)
+	add_child(collision)

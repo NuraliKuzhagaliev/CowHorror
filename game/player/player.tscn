@@ -11,6 +11,8 @@
 [ext_resource type="Script" path="res://game/player/character_animator.gd" id="10_anim"]
 [ext_resource type="Script" path="res://game/player/voice_chat.gd" id="11_voice"]
 [ext_resource type="Script" path="res://game/items/inventory.gd" id="12_inv"]
+[ext_resource type="Script" path="res://game/player/footstep_emitter.gd" id="13_steps"]
+[ext_resource type="Script" path="res://game/player/hide_controller.gd" id="14_hide"]
 [ext_resource type="AudioStream" path="res://assets/audio/sfx/breathing_placeholder.wav" id="4_breath"]
 
 [sub_resource type="CapsuleShape3D" id="capsule"]
@@ -33,6 +35,9 @@ properties/3/replication_mode = 1
 properties/4/path = NodePath("Sync:net_flashlight")
 properties/4/spawn = true
 properties/4/replication_mode = 1
+properties/5/path = NodePath("Sync:net_sprinting")
+properties/5/spawn = true
+properties/5/replication_mode = 1
 
 [node name="Player" type="CharacterBody3D" groups=["players"]]
 collision_layer = 2
@@ -80,11 +85,12 @@ collision = NodePath("../CollisionShape3D")
 unique_name_in_owner = true
 script = ExtResource("2_stamina")
 
-[node name="Breathing" type="AudioStreamPlayer" parent="." node_paths=PackedStringArray("stamina")]
+[node name="Breathing" type="AudioStreamPlayer" parent="." node_paths=PackedStringArray("stamina", "hiding")]
 unique_name_in_owner = true
 stream = ExtResource("4_breath")
 script = ExtResource("3_breathing")
 stamina = NodePath("../Stamina")
+hiding = NodePath("../Hiding")
 
 [node name="Body" type="Node3D" parent="."]
 unique_name_in_owner = true
@@ -110,6 +116,18 @@ script = ExtResource("11_voice")
 unique_name_in_owner = true
 script = ExtResource("12_inv")
 player = NodePath("..")
+
+[node name="Footsteps" type="Node" parent="." node_paths=PackedStringArray("player")]
+unique_name_in_owner = true
+script = ExtResource("13_steps")
+player = NodePath("..")
+
+[node name="Hiding" type="Node" parent="." node_paths=PackedStringArray("player", "stamina", "flashlight")]
+unique_name_in_owner = true
+script = ExtResource("14_hide")
+player = NodePath("..")
+stamina = NodePath("../Stamina")
+flashlight = NodePath("../Head/Camera/Flashlight")
 
 [node name="Sync" type="MultiplayerSynchronizer" parent="." node_paths=PackedStringArray("player", "animator", "head", "flashlight")]
 replication_interval = 0.033

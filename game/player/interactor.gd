@@ -4,6 +4,8 @@ extends RayCast3D
 
 ## Empty string when there is nothing to use.
 signal prompt_changed(prompt_key: String)
+## How far a held action has come, from 0 to 1.
+signal hold_changed(progress: float)
 
 ## The ray length plus the size of the largest object, with some slack for lag.
 const MAX_REQUEST_DISTANCE: float = 3.5
@@ -13,16 +15,37 @@ const MAX_REQUEST_DISTANCE: float = 3.5
 var focus: Interactable
 
 var _prompt_key: String = ""
+var _holding: Interactable
+var _shown_progress: float = 0.0
+var _lit: Node3D
+var _glow: StandardMaterial3D = _make_glow()
 
 
 func _physics_process(_delta: float) -> void:
-	focus = _find_interactable()
+	var blocked: bool = player.is_climbing or player.input_locked or player.hiding.is_hidden()
+	focus = null if blocked else _find_interactable()
+	_highlight(focus.get_parent() as Node3D if focus != null else null)
 	var key: String = focus.prompt_key if focus != null else ""
 	if key != _prompt_key:
 		_prompt_key = key
 		prompt_changed.emit(key)
-	if focus != null and not player.is_climbing and Input.is_action_just_pressed(&"interact"):
-		_use(focus)
+	if _holding != null and _holding != focus:
+		_set_hold(_holding, false)
+		_holding = null
+	var progress: float = focus.progress if focus != null and focus.kind != Interactable.Kind.TAP else 0.0
+	if not is_equal_approx(progress, _shown_progress):
+		_shown_progress = progress
+		hold_changed.emit(progress)
+	if focus == null:
+		return
+	if focus.kind == Interactable.Kind.TAP:
+		if Input.is_action_just_pressed(&"interact"):
+			_use(focus)
+		return
+	var is_pressed: bool = Input.is_action_pressed(&"interact")
+	if is_pressed != (_holding == focus):
+		_holding = focus if is_pressed else null
+		_set_hold(focus, is_pressed)
 
 
 func _use(target: Interactable) -> void:
@@ -30,6 +53,24 @@ func _use(target: Interactable) -> void:
 		target.interact(player)
 	else:
 		_request_interact.rpc_id(1, target.get_path())
+
+
+func _set_hold(target: Interactable, is_holding: bool) -> void:
+	if not is_instance_valid(target):
+		return
+	if multiplayer.is_server():
+		target.set_holding(player, is_holding)
+	else:
+		_request_hold.rpc_id(1, target.get_path(), is_holding)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_hold(path: NodePath, is_holding: bool) -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != player.get_multiplayer_authority():
+		return
+	var target: Interactable = get_node_or_null(path) as Interactable
+	if target != null and not target.is_local:
+		target.set_holding(player, is_holding)
 
 
 ## Host side. Never trusts the request (docs/TECH_ARCHITECTURE.md section 5.4).
@@ -45,6 +86,27 @@ func _request_interact(path: NodePath) -> void:
 	var body: Node3D = target.get_parent() as Node3D
 	if player.global_position.distance_to(body.global_position) <= MAX_REQUEST_DISTANCE:
 		target.interact(player)
+
+
+## A faint glow over the object in view, so that small things can be found.
+func _highlight(body: Node3D) -> void:
+	if body == _lit:
+		return
+	for target: Node3D in [_lit, body]:
+		if not is_instance_valid(target):
+			continue
+		for mesh: Node in target.find_children("*", "MeshInstance3D", true, false):
+			(mesh as MeshInstance3D).material_overlay = _glow if target == body else null
+	_lit = body
+
+
+static func _make_glow() -> StandardMaterial3D:
+	var glow: StandardMaterial3D = StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.albedo_color = Color(1.0, 0.85, 0.4, 0.22)
+	return glow
 
 
 func _find_interactable() -> Interactable:

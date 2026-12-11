@@ -61,7 +61,11 @@ func _process(delta: float) -> void:
 
 
 func speed_factor() -> float:
-	return HEAVY_SPEED_FACTOR if model.heavy != "" else 1.0
+	if model.heavy == "":
+		return 1.0
+	# Shared between two, the load slows neither.
+	var item: WorldItem = held_item()
+	return 1.0 if item != null and item.helper_id != 0 else HEAVY_SPEED_FACTOR
 
 
 ## The item in the hands, or null.
@@ -92,6 +96,8 @@ func remember(item: WorldItem) -> void:
 	var path: String = String(item.get_path())
 	if model.add(path, item.data.is_heavy):
 		_items[path] = item
+		# The carried thing must not block the E ray.
+		_interactor().add_exception(item)
 		changed.emit()
 
 
@@ -101,13 +107,17 @@ func forget(item: WorldItem) -> void:
 		if _items[path] == item:
 			_items.erase(path)
 			model.remove(path)
+			_interactor().remove_exception(item)
 			changed.emit()
 
 
 ## Host only: everything falls where the player stands.
 func drop_all() -> void:
 	for item: WorldItem in _items.values():
-		item.release(player.global_position + Vector3.UP * 0.5, Vector3.ZERO)
+		if item.helper_id == player.get_multiplayer_authority():
+			item.let_go_helper()
+		else:
+			item.release(player.global_position + Vector3.UP * 0.5, Vector3.ZERO)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -121,7 +131,9 @@ func _request_drop() -> void:
 	if not _is_from_owner():
 		return
 	var item: WorldItem = held_item()
-	if item != null:
+	if item != null and item.helper_id == player.get_multiplayer_authority():
+		item.let_go_helper()
+	elif item != null:
 		var forward: Vector3 = -player.global_basis.z
 		item.release(_clear_point(forward * DROP_FORWARD), forward)
 
@@ -142,6 +154,10 @@ func _apply_select(slot: int) -> void:
 	if multiplayer.get_remote_sender_id() == 1:
 		model.select(slot)
 		changed.emit()
+
+
+func _interactor() -> RayCast3D:
+	return player.get_node(^"%Interactor") as RayCast3D
 
 
 ## Only the host acts on requests, and only on those of this player.

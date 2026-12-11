@@ -1,0 +1,115 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/puzzles/code_lock_ui.gd" id="1_ui"]
+[ext_resource type="FontFile" path="res://assets/fonts/pt_sans/PT_Sans-Web-Regular.ttf" id="2_font"]
+
+[sub_resource type="Theme" id="theme"]
+default_font = ExtResource("2_font")
+default_font_size = 28
+
+[node name="CodeLockUi" type="CanvasLayer"]
+script = ExtResource("1_ui")
+
+[node name="Panel" type="PanelContainer" parent="."]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -170.0
+offset_top = -250.0
+offset_right = 170.0
+offset_bottom = 250.0
+theme = SubResource("theme")
+
+[node name="Box" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Display" type="Label" parent="Panel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 44
+horizontal_alignment = 1
+
+[node name="Note" type="Label" parent="Panel/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="Pad" type="GridContainer" parent="Panel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+columns = 3
+
+[node name="D1" type="Button" parent="Panel/Box/Pad"]
+custom_minimum_size = Vector2(72, 56)
+layout_mode = 2
+text = "1"
+
+[node name="D2" type="Button" parent="Panel/Box/Pad"]
+custom_minimum_size = Vector2(72, 56)
+layout_mode = 2
+text = "2"
+
+[node name="D3" type="Button" parent="Panel/Box/Pad"]
+custom_minimum_size = Vector2(72, 56)
+layout_mode = 2
+text = "3"
+
+[node name="D4" type="Button" parent="Panel/Box/Pad"]
+custom_minimum_size = Vector2(72, 56)
+layout_mode = 2
+text = "4"
+
+[node name="D5" type="Button" parent="Panel/Box/Pad"]
+custom_minimum_size = Vector2(72, 56)
+layout_mode = 2
+text = "5"
+
+[node name="D6" type="Button" parent="Panel/Box/Pad"]
+custom_minimum_size = Vector2(72, 56)
+layout_mode = 2
+text = "6"
+
+[node name="D7" type="Button" parent="Panel/Box/Pad"]
+custom_minimum_size = Vector2(72, 56)
+layout_mode = 2
+text = "7"
+
+[node name="D8" type="Button" parent="Panel/Box/Pad"]
+custom_minimum_size = Vector2(72, 56)
+layout_mode = 2
+text = "8"
+
+[node name="D9" type="Button" parent="Panel/Box/Pad"]
+custom_minimum_size = Vector2(72, 56)
+layout_mode = 2
+text = "9"
+
+[node name="D0" type="Button" parent="Panel/Box/Pad"]
+custom_minimum_size = Vector2(72, 56)
+layout_mode = 2
+text = "0"
+
+[node name="Buttons" type="HBoxContainer" parent="Panel/Box"]
+layout_mode = 2
+
+[node name="Erase" type="Button" parent="Panel/Box/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "<"
+
+[node name="Send" type="Button" parent="Panel/Box/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "OK"
+
+[node name="Close" type="Button" parent="Panel/Box/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "X"

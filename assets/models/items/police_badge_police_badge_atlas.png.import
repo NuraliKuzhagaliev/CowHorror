@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b6fu45cmj4s55"
-path="res://.godot/imported/police_badge_police_badge_atlas.png-9b0a2d8455b7e67372004e5d5cea29b7.ctex"
+path.s3tc="res://.godot/imported/police_badge_police_badge_atlas.png-9b0a2d8455b7e67372004e5d5cea29b7.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e00814415cc2b1056617d349db30cb3e"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/items/police_badge_police_badge_atlas.png"
-dest_files=["res://.godot/imported/police_badge_police_badge_atlas.png-9b0a2d8455b7e67372004e5d5cea29b7.ctex"]
+dest_files=["res://.godot/imported/police_badge_police_badge_atlas.png-9b0a2d8455b7e67372004e5d5cea29b7.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

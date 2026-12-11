@@ -16,6 +16,8 @@ const FLICKERS_PER_SECOND: float = 14.0
 const MONSTER_GROUP: StringName = &"monsters"
 
 var is_on: bool = false
+## True while hiding: the light cannot be switched on.
+var locked_off: bool = false
 ## 1.0 is a full battery.
 var charge: float = 1.0
 
@@ -51,8 +53,8 @@ func _process(delta: float) -> void:
 
 
 func set_on(on: bool) -> void:
-	is_on = on
-	visible = on
+	is_on = on and not locked_off
+	visible = is_on
 
 
 func drain(seconds: float) -> void:

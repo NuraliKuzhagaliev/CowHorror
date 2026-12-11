@@ -7,6 +7,7 @@
 script = ExtResource("1")
 name_key = "ITEM_LADDER"
 is_heavy = true
+two_person = true
 is_throwable = false
 breaks = false
 noise_radius = 8.0

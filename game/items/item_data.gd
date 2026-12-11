@@ -6,6 +6,8 @@ extends Resource
 @export var name_key: String = ""
 ## Heavy items take both hands, no slot, and slow the carrier down.
 @export var is_heavy: bool = false
+## A second player can take the other end; both then walk at full speed.
+@export var two_person: bool = false
 @export var is_throwable: bool = true
 ## A breakable item is gone after a hard hit.
 @export var breaks: bool = false

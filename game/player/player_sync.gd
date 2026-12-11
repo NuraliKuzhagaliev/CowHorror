@@ -18,6 +18,7 @@ var net_yaw: float = 0.0
 var net_crouched: bool = false
 var net_pitch: float = 0.0
 var net_flashlight: bool = false
+var net_sprinting: bool = false
 
 var _interpolator: NetInterpolator = NetInterpolator.new()
 
@@ -49,6 +50,7 @@ func _publish() -> void:
 	net_crouched = (player.get_node(^"%Stance") as Stance).is_crouched
 	net_pitch = player.get_pitch()
 	net_flashlight = flashlight.is_on
+	net_sprinting = player.is_sprinting
 
 
 func _show_flashlight() -> void:

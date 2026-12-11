@@ -22,12 +22,17 @@ const SEND_EVERY_TICKS: int = 3
 ## Where a carried item sits, seen from the carrier's head.
 const HAND_OFFSET: Vector3 = Vector3(0.24, -0.26, -0.5)
 const HEAVY_OFFSET: Vector3 = Vector3(0.0, -0.55, -0.55)
+## Two carriers further apart than this lose each other's end.
+const CARRY_REACH: float = 3.0
+const CARRY_HEIGHT: float = 0.9
 
 @export var data: ItemData
 
 var state: State = State.IN_WORLD
 ## The peer id of the carrier, or 0.
 var holder_id: int = 0
+## The peer id of whoever holds the other end, or 0.
+var helper_id: int = 0
 
 var _speed_before_hit: float = 0.0
 var _ticks: int = 0
@@ -51,9 +56,7 @@ func _ready() -> void:
 
 ## The carrier's inventory must not keep an item that left with its level.
 func _exit_tree() -> void:
-	var carrier: Player = _holder()
-	if carrier != null:
-		carrier.inventory.forget(self)
+	_leave_hands()
 
 
 func _process(_delta: float) -> void:
@@ -63,6 +66,10 @@ func _process(_delta: float) -> void:
 	if carrier == null:
 		return
 	visible = carrier.inventory.model.held() == String(get_path())
+	var helper: Player = _player_of(helper_id)
+	if helper != null:
+		_hang_between(carrier, helper)
+		return
 	var offset: Vector3 = HEAVY_OFFSET if data.is_heavy else HAND_OFFSET
 	global_transform = (
 		carrier.view_transform().translated_local(offset)
@@ -71,7 +78,11 @@ func _process(_delta: float) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if not multiplayer.is_server() or state != State.IN_WORLD:
+	if not multiplayer.is_server():
+		return
+	if helper_id != 0:
+		_check_reach()
+	if state != State.IN_WORLD:
 		return
 	_speed_before_hit = linear_velocity.length()
 	_ticks += 1
@@ -88,6 +99,11 @@ func take(player: Player) -> void:
 	_apply_held.rpc(player.get_multiplayer_authority())
 
 
+## Host only: the second carrier puts their end down; the first keeps carrying.
+func let_go_helper() -> void:
+	_apply_helper.rpc(0)
+
+
 ## Host only: back into the world, moving.
 func release(at: Vector3, velocity: Vector3) -> void:
 	_apply_released.rpc(at, velocity)
@@ -96,6 +112,8 @@ func release(at: Vector3, velocity: Vector3) -> void:
 func _on_interacted(player: Player) -> void:
 	if state == State.IN_WORLD:
 		player.inventory.pick_up(self)
+	elif _can_help(player):
+		_apply_helper.rpc(player.get_multiplayer_authority())
 
 
 @rpc("authority", "call_local", "reliable")
@@ -103,8 +121,11 @@ func _apply_held(peer_id: int) -> void:
 	state = State.HELD
 	holder_id = peer_id
 	freeze = true
-	collision_layer = 0
+	# Something two people can carry stays visible to the E ray, for the second one.
+	collision_layer = LAYER if data.two_person else 0
 	collision_mask = 0
+	if data.two_person:
+		_set_prompt("PROMPT_HELP_CARRY")
 	var carrier: Player = _holder()
 	if carrier != null:
 		carrier.inventory.remember(self)
@@ -112,11 +133,11 @@ func _apply_held(peer_id: int) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _apply_released(at: Vector3, velocity: Vector3) -> void:
-	var carrier: Player = _holder()
-	if carrier != null:
-		carrier.inventory.forget(self)
+	_leave_hands()
 	state = State.IN_WORLD
 	holder_id = 0
+	helper_id = 0
+	_set_prompt("PROMPT_PICK_UP")
 	visible = true
 	collision_layer = LAYER
 	collision_mask = MASK
@@ -130,15 +151,25 @@ func _apply_released(at: Vector3, velocity: Vector3) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _apply_consumed() -> void:
-	var carrier: Player = _holder()
-	if carrier != null:
-		carrier.inventory.forget(self)
+	_leave_hands()
 	state = State.CONSUMED
 	holder_id = 0
+	helper_id = 0
 	visible = false
 	freeze = true
 	collision_layer = 0
 	collision_mask = 0
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_helper(peer_id: int) -> void:
+	var old: Player = _player_of(helper_id)
+	if old != null:
+		old.inventory.forget(self)
+	helper_id = peer_id
+	var helper: Player = _player_of(peer_id)
+	if helper != null:
+		helper.inventory.remember(self)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
@@ -173,15 +204,58 @@ func _send_state(peer_id: int) -> void:
 			_apply_rest.rpc_id(peer_id, global_transform)
 		State.HELD:
 			_apply_held.rpc_id(peer_id, holder_id)
+			if helper_id != 0:
+				_apply_helper.rpc_id(peer_id, helper_id)
 		State.CONSUMED:
 			_apply_consumed.rpc_id(peer_id)
 
 
+func _can_help(player: Player) -> bool:
+	return (
+		state == State.HELD and data.two_person and helper_id == 0
+		and player.get_multiplayer_authority() != holder_id and player.inventory.model.heavy == ""
+	)
+
+
+func _check_reach() -> void:
+	var carrier: Player = _holder()
+	var helper: Player = _player_of(helper_id)
+	if carrier == null or helper == null:
+		let_go_helper()
+	elif carrier.global_position.distance_to(helper.global_position) > CARRY_REACH:
+		let_go_helper()
+
+
+## Level with the hands, its long side running from one carrier to the other.
+func _hang_between(carrier: Player, helper: Player) -> void:
+	visible = true
+	var from: Vector3 = carrier.global_position
+	var to: Vector3 = helper.global_position
+	var along: Vector3 = Vector3(to.x - from.x, 0.0, to.z - from.z)
+	var facing: Basis = Basis.looking_at(along) if along.length() > 0.1 else carrier.global_basis
+	global_transform = Transform3D(facing, (from + to) / 2.0 + Vector3.UP * CARRY_HEIGHT)
+
+
+func _leave_hands() -> void:
+	for peer_id: int in [holder_id, helper_id]:
+		var carrier: Player = _player_of(peer_id)
+		if carrier != null:
+			carrier.inventory.forget(self)
+
+
+func _set_prompt(key: String) -> void:
+	(get_node(^"Interactable") as Interactable).prompt_key = key
+
+
 func _holder() -> Player:
-	if holder_id == 0 or not is_inside_tree():
+	return _player_of(holder_id)
+
+
+func _player_of(peer_id: int) -> Player:
+	if peer_id == 0 or not is_inside_tree():
 		return null
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
-		if node.get_multiplayer_authority() == holder_id:
+		if node.get_multiplayer_authority() == peer_id:
 			return node as Player
 	return null
 

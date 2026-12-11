@@ -120,7 +120,7 @@ func reject(peer_id: int, reason_key: String) -> void:
 func start_game() -> bool:
 	if not multiplayer.is_server() or is_started or not registry.can_start():
 		return false
-	_apply_start.rpc()
+	_apply_start.rpc(randi())
 	steam.close_lobby()
 	return true
 
@@ -145,7 +145,8 @@ func _apply_registry(entries: Dictionary) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _apply_start() -> void:
+func _apply_start(seed_value: int) -> void:
+	SeedService.seed_value = seed_value
 	is_started = true
 	started.emit()
 

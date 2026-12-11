@@ -38,6 +38,7 @@ var _window_packets: int = 0
 
 
 func _ready() -> void:
+	heard.connect(_on_heard)
 	if is_multiplayer_authority():
 		return
 	set_process(false)
@@ -106,6 +107,16 @@ static func noise_radius(level: float) -> float:
 		return TALK_RADIUS * level / TALK_LOUDNESS
 	var shout: float = clampf(inverse_lerp(TALK_LOUDNESS, SHOUT_LOUDNESS, level), 0.0, 1.0)
 	return lerpf(TALK_RADIUS, SHOUT_RADIUS, shout)
+
+
+func _on_heard(radius: float) -> void:
+	var hiding: HideController = (get_parent() as Player).hiding
+	if hiding.is_hidden():
+		# Holding the breath keeps a hidden player quiet; talking gives the spot away.
+		if hiding.holding_breath:
+			return
+		hiding.has_cue = true
+	NoiseSystem.report(global_position, radius, NoiseSystem.Kind.VOICE, get_multiplayer_authority())
 
 
 func _wants_to_record() -> bool:

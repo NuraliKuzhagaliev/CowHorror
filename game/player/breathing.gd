@@ -8,6 +8,7 @@ const QUIETEST_DB: float = -24.0
 const LOUDEST_DB: float = -4.0
 
 @export var stamina: Stamina
+@export var hiding: HideController
 
 
 func _ready() -> void:
@@ -15,6 +16,9 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if hiding.holding_breath:
+		stop()
+		return
 	var share: float = stamina.value / Stamina.MAXIMUM
 	var effort: float = clampf(1.0 - share / AUDIBLE_BELOW, 0.0, 1.0)
 	if stamina.is_exhausted:

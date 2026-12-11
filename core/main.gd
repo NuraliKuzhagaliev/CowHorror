@@ -24,6 +24,7 @@ var _level_index: int = 0
 
 
 func _ready() -> void:
+	$Screen/SubViewport.add_child(NoiseSystem.new())
 	_spawner.spawn_function = _create_player
 	_players.child_entered_tree.connect(_on_player_added)
 	_menu.connect(&"host_requested", _host)
