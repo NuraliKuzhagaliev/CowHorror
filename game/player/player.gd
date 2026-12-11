@@ -20,7 +20,11 @@ const HARD_LANDING_HEIGHT: float = 2.0
 const LANDING_TRAUMA: float = 0.4
 const CLIMB_UP_SECONDS: float = 0.45
 const CLIMB_OVER_SECONDS: float = 0.25
-## PLACEHOLDER: capsule colours until the characters are modelled (Stage 10).
+## Characters that have a model, by index. Not animated yet.
+const BODY_MODELS: Dictionary[int, PackedScene] = {
+	0: preload("res://assets/models/characters/timur.glb")
+}
+## PLACEHOLDER: capsule colours for the characters without a model (Stage 10).
 const BODY_COLORS: Array[Color] = [
 	Color(0.2, 0.4, 0.6), Color(0.65, 0.25, 0.3), Color(0.25, 0.5, 0.25), Color(0.75, 0.6, 0.2)
 ]
@@ -47,6 +51,7 @@ var _fall_start_height: float = 0.0
 ## Velocity before the last move was cut short by a collision.
 var _approach_velocity: Vector3 = Vector3.ZERO
 var _step_debt: float = 0.0
+var _climb: Tween
 
 @onready var _head: Node3D = %Head
 @onready var _stamina: Stamina = %Stamina
@@ -123,9 +128,18 @@ func _become_remote() -> void:
 	(%Interactor as Interactor).enabled = false
 	(%Body as Node3D).visible = true
 	(%NameTag as Label3D).text = PlayerRegistry.CHARACTERS[character]
+	var capsule: MeshInstance3D = %Body.get_node(^"Capsule")
+	var model: PackedScene = BODY_MODELS.get(character)
+	if model != null:
+		# The capsule and its facing marker give way to the model.
+		for placeholder: Node in %Body.get_children():
+			if placeholder is MeshInstance3D:
+				(placeholder as MeshInstance3D).visible = false
+		%Body.add_child(model.instantiate())
+		return
 	var paint: StandardMaterial3D = StandardMaterial3D.new()
 	paint.albedo_color = BODY_COLORS[character]
-	(%Body.get_node(^"Capsule") as MeshInstance3D).material_override = paint
+	capsule.material_override = paint
 
 
 ## Turns the body (left/right) and the head (up/down) by a mouse movement in pixels.
@@ -155,6 +169,23 @@ func get_pitch() -> float:
 	return _pitch
 
 
+## The host moves a player to a spawn point, for example in a new room.
+@rpc("any_peer", "call_local", "reliable")
+func respawn(at: Vector3) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	if _climb != null:
+		_climb.kill()
+	is_climbing = false
+	velocity = Vector3.ZERO
+	_step_debt = 0.0
+	_pitch = 0.0
+	rotation = Vector3.ZERO
+	global_position = at
+	_fall_start_height = at.y
+	reset_physics_interpolation()
+
+
 ## True if a standing body has room with its feet at this point.
 func fits_at(feet: Vector3) -> bool:
 	var shape: CapsuleShape3D = CapsuleShape3D.new()
@@ -172,11 +203,11 @@ func climb_to(target: Vector3) -> void:
 	is_climbing = true
 	is_sprinting = false
 	velocity = Vector3.ZERO
-	var tween: Tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	_climb = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	var above: Vector3 = Vector3(global_position.x, target.y + 0.05, global_position.z)
-	tween.tween_property(self, "global_position", above, CLIMB_UP_SECONDS)
-	tween.tween_property(self, "global_position", target + Vector3.UP * 0.05, CLIMB_OVER_SECONDS)
-	tween.tween_callback(func() -> void: is_climbing = false)
+	_climb.tween_property(self, "global_position", above, CLIMB_UP_SECONDS)
+	_climb.tween_property(self, "global_position", target + Vector3.UP * 0.05, CLIMB_OVER_SECONDS)
+	_climb.tween_callback(func() -> void: is_climbing = false)
 
 
 func _apply_jump_and_gravity(delta: float) -> void:

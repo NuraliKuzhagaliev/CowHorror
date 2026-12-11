@@ -39,6 +39,13 @@ func bind(player: Player) -> void:
 	player.message_requested.connect(_on_message_requested)
 
 
+## Forgets the player, who is about to be removed.
+func unbind() -> void:
+	_stamina = null
+	_prompt.text = ""
+	(_darkness.material as ShaderMaterial).set_shader_parameter(&"strength", 0.0)
+
+
 func _on_prompt_changed(prompt_key: String) -> void:
 	_prompt.text = "" if prompt_key.is_empty() else "[E] %s" % tr(prompt_key)
 

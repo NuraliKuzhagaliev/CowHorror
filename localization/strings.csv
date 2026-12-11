@@ -19,3 +19,7 @@ UI_LOADING,Loading...,Загрузка...
 MSG_HOST_LEFT,The host left.,Хост вышел из игры.
 MSG_CONNECT_FAILED,Could not connect.,Не удалось подключиться.
 MSG_PLAYER_LEFT,%s left.,%s — вышел из игры.
+MSG_FULL,The game is full (4 players).,Мест нет: уже 4 игрока.
+MSG_ALREADY_STARTED,The game has already started.,Игра уже началась.
+MSG_HOST_FAILED,Could not host. Is another copy already hosting?,"Не удалось создать игру. Может, хост уже открыт?"
+MSG_LOAD_TIMEOUT,Loading took too long.,Загрузка заняла слишком много времени.

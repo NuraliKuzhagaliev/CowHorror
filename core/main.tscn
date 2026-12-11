@@ -11,6 +11,8 @@
 [ext_resource type="Script" path="res://core/level_loader.gd" id="6_loader"]
 [ext_resource type="PackedScene" path="res://ui/loading/loading.tscn" id="7_loading"]
 
+[ext_resource type="PackedScene" path="res://ui/debug/debug_overlay.tscn" id="8_overlay"]
+
 [node name="Main" type="Node"]
 script = ExtResource("1_main")
 
@@ -51,6 +53,8 @@ unique_name_in_owner = true
 
 [node name="Loading" parent="UI" instance=ExtResource("7_loading")]
 unique_name_in_owner = true
+
+[node name="DebugOverlay" parent="UI" instance=ExtResource("8_overlay")]
 
 [node name="DevMenu" parent="UI" instance=ExtResource("4_menu")]
 unique_name_in_owner = true

@@ -30,8 +30,11 @@ func _ready() -> void:
 	_menu.connect(&"leave_requested", _return_to_solo.bind("Solo"))
 	Net.started.connect(_on_game_started)
 	Net.player_left.connect(_on_player_left)
+	# Deferred: the connection must not be closed while its own packet is being read.
+	Net.rejected.connect(_drop_to_solo, CONNECT_DEFERRED)
+	_loader.peer_timed_out.connect(Net.reject.bind("MSG_LOAD_TIMEOUT"))
 	_loader.level_ready.connect(_spawn_everyone)
-	_loader.loading_changed.connect(func(is_loading: bool) -> void: _loading.visible = is_loading)
+	_loader.loading_changed.connect(_on_loading_changed)
 	_menu.connect(&"next_level_requested", _next_level)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_menu.call.bind(&"show_status", "Connected"))
@@ -52,8 +55,10 @@ func _describe_connection() -> String:
 		return "NOT CONNECTED (Esc: Host or Join)"
 	if peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
 		return "CONNECTING..."
-	var role: String = "HOST" if multiplayer.is_server() else "JOINED"
-	return "%s, players: %d" % [role, Net.registry.entries.size()]
+	var count: int = Net.registry.entries.size()
+	if multiplayer.is_server():
+		return "HOST, players: %d" % count
+	return "JOINED, players: %d, ping: %d ms" % [count, Net.ping_ms(1)]
 
 
 ## Development shortcuts: --host, --join or --join=<address>.
@@ -68,24 +73,38 @@ func _apply_command_line() -> void:
 
 
 func _host() -> void:
+	if _is_in_session():
+		return
 	_return_to_solo("Solo")
 	var error: Error = Net.host()
 	if error != OK:
 		_menu.call(&"show_status", "Could not host: " + error_string(error))
+		_hud.show_message(tr("MSG_HOST_FAILED"))
 		return
 	_enter_lobby()
 	_menu.call(&"show_status", "Hosting")
 
 
 func _join(address: String) -> void:
+	if _is_in_session():
+		return
 	_return_to_solo("Solo")
 	var error: Error = Net.join(address)
 	if error != OK:
 		_menu.call(&"show_status", "Could not join: " + error_string(error))
+		_hud.show_message(tr("MSG_CONNECT_FAILED"))
 		return
 	# The host spawns everyone, including us, after the lobby.
 	_enter_lobby()
 	_menu.call(&"show_status", "Connecting...")
+
+
+## True while hosting or joined; the player has to press Leave first.
+func _is_in_session() -> bool:
+	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		return false
+	_menu.call(&"show_status", "Press Leave first")
+	return true
 
 
 func _return_to_solo(status: String) -> void:
@@ -112,12 +131,11 @@ func _on_game_started() -> void:
 		_change_level(0)
 
 
-## Host only: players leave the old room before it is swapped.
+## Host only. The bodies stay, so no synchronizer is torn down while packets are in flight.
 func _change_level(index: int) -> void:
 	if _loader.is_loading:
 		return
 	_level_index = index
-	_remove_players()
 	_loader.change_level(LEVELS[index])
 
 
@@ -129,8 +147,19 @@ func _next_level() -> void:
 func _spawn_everyone() -> void:
 	var peers: Array = Net.registry.entries.keys()
 	peers.sort()
-	for peer_id: int in peers:
-		_spawn(peer_id, Net.registry.entries[peer_id]["character"])
+	for slot: int in peers.size():
+		var peer_id: int = peers[slot]
+		var player: Player = _players.get_node_or_null(str(peer_id)) as Player
+		if player == null:
+			_spawn(peer_id, Net.registry.entries[peer_id]["character"])
+		else:
+			player.respawn.rpc_id(peer_id, _spawn_position(slot))
+
+
+## Bodies wait, without physics or input, while the floor under them is replaced.
+func _on_loading_changed(is_loading: bool) -> void:
+	_loading.visible = is_loading
+	_players.process_mode = Node.PROCESS_MODE_DISABLED if is_loading else Node.PROCESS_MODE_INHERIT
 
 
 func _drop_to_solo(message_key: String) -> void:
@@ -145,7 +174,11 @@ func _on_player_left(character: int) -> void:
 ## Host only: creates a player here and on every client.
 func _spawn(peer_id: int, character: int = 0) -> void:
 	var slot: int = _players.get_child_count()
-	_spawner.spawn([peer_id, SPAWN_POINT + Vector3.RIGHT * SPAWN_SPACING * slot, character])
+	_spawner.spawn([peer_id, _spawn_position(slot), character])
+
+
+func _spawn_position(slot: int) -> Vector3:
+	return SPAWN_POINT + Vector3.RIGHT * SPAWN_SPACING * slot
 
 
 ## Runs on every peer. The data carries the position, because the host does not own the body.
@@ -159,6 +192,7 @@ func _create_player(data: Array) -> Node:
 
 
 func _remove_players() -> void:
+	_hud.unbind()
 	for player: Node in _players.get_children():
 		# Freed at once so that the name is free for the next spawn.
 		_players.remove_child(player)

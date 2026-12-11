@@ -132,6 +132,7 @@ Version 1.0 · 2026-12-10 · Research: `research/04_steam_business.md` and `rese
 | A19 | Ultimate House Interior + Ultimate Furniture packs | assets/third_party/quaternius/interior/ | quaternius.com | Quaternius | CC0 or QAL (check the .txt) | Yes | Optional | Yes | — | — | planned |
 | A20 | Quaternius nature packs (trees, grass, rocks) | assets/third_party/quaternius/nature/ | quaternius.com | Quaternius | CC0 or QAL (check the .txt) | Yes | Optional | Yes | — | — | planned |
 | A21 | GGBot car sounds (.ogg in the PSX Style Cars pack) | assets/third_party/ggbot/psx_cars/ | ggbot.itch.io/psx-style-cars | GGBot | CC0 (check the pack text) | Yes | Optional | Maybe | — | — | planned |
+| A22 | Timur character (AI-generated) | assets/models/characters/timur.glb, timur_Image_0.png; source in art_source/characters/timur/ (not in Git) | meshy.ai | developer, with Meshy | Paid plan: own. Free plan: CC BY 4.0. **Plan used: to confirm** | Yes (with credit if free plan) | "Made with Meshy" if free plan | Yes (4,000 triangles, 512 px) | 2026-12-11 | to do: save terms screenshot | **prototype only**, to be replaced by our own low-poly model before release |
 
 **Own work** (models, textures, music, foley, voices) needs no row. Each voice actor signs the consent note (§6) and is credited.
 

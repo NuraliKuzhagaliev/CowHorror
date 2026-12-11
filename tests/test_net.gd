@@ -73,6 +73,43 @@ func test_nobody_can_join_after_start() -> void:
 	_new_end().call("join", "127.0.0.1", PORT)
 	await wait_seconds(1.0)
 	assert_true(host.multiplayer.get_peers().is_empty())
+	assert_eq(host.get("registry").entries.size(), 1)
+
+
+func test_a_late_joiner_is_told_why() -> void:
+	var host: Node = _new_end()
+	host.call("host", PORT)
+	assert_true(host.call("start_game"))
+	var client: Node = _new_end()
+	watch_signals(client)
+	client.call("join", "127.0.0.1", PORT)
+	await wait_for_signal(client.rejected, TIMEOUT_SECONDS)
+	assert_signal_emitted_with_parameters(client, "rejected", ["MSG_ALREADY_STARTED"])
+
+
+func test_a_fifth_player_is_told_the_game_is_full() -> void:
+	var host: Node = _new_end()
+	host.call("host", PORT)
+	for i: int in 3:
+		_new_end().call("join", "127.0.0.1", PORT)
+	await wait_until(func() -> bool: return host.get("registry").entries.size() == 4, TIMEOUT_SECONDS)
+	var fifth: Node = _new_end()
+	watch_signals(fifth)
+	fifth.call("join", "127.0.0.1", PORT)
+	await wait_for_signal(fifth.rejected, TIMEOUT_SECONDS)
+	assert_signal_emitted_with_parameters(fifth, "rejected", ["MSG_FULL"])
+
+
+func test_each_side_knows_its_ping() -> void:
+	var host: Node = _new_end()
+	host.call("host", PORT)
+	var client: Node = _new_end()
+	client.call("join", "127.0.0.1", PORT)
+	await wait_until(func() -> bool: return client.call("ping_ms", 1) >= 0, TIMEOUT_SECONDS)
+	await wait_until(func() -> bool: return host.multiplayer.get_peers().size() == 1, TIMEOUT_SECONDS)
+	assert_between(client.call("ping_ms", 1) as int, 0, 1000)
+	assert_between(host.call("ping_ms", client.multiplayer.get_unique_id()) as int, 0, 1000)
+	assert_eq(host.call("ping_ms", 999), -1)
 
 
 func _new_end() -> Node:

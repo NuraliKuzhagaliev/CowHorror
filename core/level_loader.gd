@@ -6,8 +6,10 @@ extends Node
 signal loading_changed(is_loading: bool)
 ## Host only: every peer has the new level, so players can be spawned.
 signal level_ready
+## Host only: a peer took too long and should be removed.
+signal peer_timed_out(peer_id: int)
 
-## A peer that is still not ready after this long is disconnected.
+## A peer that is still not ready after this long is given up on.
 const TIMEOUT_SECONDS: float = 60.0
 
 @export var container: Node
@@ -64,7 +66,7 @@ func _process(delta: float) -> void:
 		if _time_left <= 0.0:
 			for peer_id: int in _waiting.duplicate():
 				if peer_id != 1:
-					multiplayer.multiplayer_peer.disconnect_peer(peer_id)
+					peer_timed_out.emit(peer_id)
 					_stop_waiting_for(peer_id)
 
 

@@ -35,10 +35,13 @@ func _refresh() -> void:
 		var label: Label = _slots.get_child(slot)
 		label.text = _describe(peers[slot]) if slot < peers.size() else tr("UI_EMPTY_SLOT")
 	var me: int = multiplayer.get_unique_id()
+	# Until the host has given us a slot there is nothing to press.
+	var is_in: bool = registry.entries.has(me)
 	for character: int in PlayerRegistry.CHARACTERS.size():
 		var holder: int = registry.owner_of(character)
-		(_characters.get_child(character) as Button).disabled = holder != 0 and holder != me
+		(_characters.get_child(character) as Button).disabled = not is_in or (holder != 0 and holder != me)
 	_ready_button.visible = not multiplayer.is_server()
+	_ready_button.disabled = not is_in
 	_start_button.visible = multiplayer.is_server()
 	_start_button.disabled = not registry.can_start()
 

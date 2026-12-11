@@ -7,10 +7,19 @@ signal registry_changed
 signal started
 ## Someone else left; emitted on everyone who stays.
 signal player_left(character: int)
+## The host refused or removed us; the argument is a translation key.
+signal rejected(reason_key: String)
 
 const DEFAULT_PORT: int = 24680
 ## The host plus three clients: four players.
 const MAX_CLIENTS: int = 3
+## Extra connections, so that a refused joiner can be told why.
+const SPARE_SLOTS: int = 4
+## A refused peer that has not hung up by itself after this long is cut off.
+const REJECT_GRACE_SECONDS: float = 3.0
+## A silent connection counts as lost after this long, instead of ENet's default 30 s.
+const TIMEOUT_MIN_MSEC: int = 5000
+const TIMEOUT_MAX_MSEC: int = 10000
 
 var registry: PlayerRegistry = PlayerRegistry.new()
 var is_started: bool = false
@@ -23,7 +32,7 @@ func _ready() -> void:
 
 func host(port: int = DEFAULT_PORT) -> Error:
 	var peer: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
-	var error: Error = peer.create_server(port, MAX_CLIENTS)
+	var error: Error = peer.create_server(port, MAX_CLIENTS + SPARE_SLOTS)
 	if error == OK:
 		_reset()
 		multiplayer.multiplayer_peer = peer
@@ -49,20 +58,44 @@ func leave() -> void:
 	_reset()
 
 
+## Round trip to a connected peer in milliseconds, or -1 if unknown.
+## Clients only have a direct connection to the host (peer 1).
+func ping_ms(peer_id: int) -> int:
+	var connection: ENetPacketPeer = _connection_to(peer_id)
+	if connection == null:
+		return -1
+	return roundi(connection.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+
+
 ## Asks the host for a character.
 func choose_character(character: int) -> void:
+	if not _is_listed():
+		return
 	_request_character.rpc_id(1, character)
 
 
 func set_ready(is_ready: bool) -> void:
+	if not _is_listed():
+		return
 	_request_ready.rpc_id(1, is_ready)
 
 
-## Host only. Starts the game if everyone is ready and closes the door to newcomers.
+## Host only. Tells a peer why; the peer then hangs up, or is cut off after a grace period.
+## Cutting it off at once would make every packet already on its way to it an error.
+func reject(peer_id: int, reason_key: String) -> void:
+	if _connection_to(peer_id) == null:
+		return
+	_apply_rejected.rpc_id(peer_id, reason_key)
+	await get_tree().create_timer(REJECT_GRACE_SECONDS).timeout
+	var connection: ENetPacketPeer = _connection_to(peer_id)
+	if connection != null:
+		connection.peer_disconnect_later()
+
+
+## Host only. Starts the game if everyone is ready and no more players are let in.
 func start_game() -> bool:
 	if not multiplayer.is_server() or is_started or not registry.can_start():
 		return false
-	multiplayer.multiplayer_peer.refuse_new_connections = true
 	_apply_start.rpc()
 	return true
 
@@ -97,6 +130,27 @@ func _apply_player_left(character: int) -> void:
 	player_left.emit(character)
 
 
+func _connection_to(peer_id: int) -> ENetPacketPeer:
+	var peer: ENetMultiplayerPeer = multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if peer == null or not multiplayer.get_peers().has(peer_id):
+		return null
+	if not multiplayer.is_server() and peer_id != 1:
+		return null
+	return peer.get_peer(peer_id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _apply_rejected(reason_key: String) -> void:
+	rejected.emit(reason_key)
+	# Not now: this packet is still being read.
+	leave.call_deferred()
+
+
+## True once the host has put us in the registry.
+func _is_listed() -> bool:
+	return registry.entries.has(multiplayer.get_unique_id())
+
+
 ## The caller of the current RPC; the host's own calls count as peer 1.
 func _sender() -> int:
 	var sender: int = multiplayer.get_remote_sender_id()
@@ -114,10 +168,16 @@ func _reset() -> void:
 
 
 func _on_peer_connected(peer_id: int) -> void:
+	var connection: ENetPacketPeer = _connection_to(peer_id)
+	if connection != null:
+		connection.set_timeout(0, TIMEOUT_MIN_MSEC, TIMEOUT_MAX_MSEC)
 	if not multiplayer.is_server():
 		return
-	if is_started or not registry.add(peer_id):
-		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
+	if is_started:
+		reject(peer_id, "MSG_ALREADY_STARTED")
+		return
+	if not registry.add(peer_id):
+		reject(peer_id, "MSG_FULL")
 		return
 	_publish()
 
@@ -127,5 +187,11 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		return
 	var character: int = registry.entries[peer_id]["character"]
 	registry.remove(peer_id)
-	_publish()
-	_apply_player_left.rpc(character)
+	# Later in the frame: others may have left at the same moment and not be gone yet.
+	_announce_left.call_deferred(character)
+
+
+func _announce_left(character: int) -> void:
+	if multiplayer.is_server():
+		_publish()
+		_apply_player_left.rpc(character)
