@@ -113,7 +113,7 @@ func get_state() -> Dictionary:
 
 func set_state(state: Dictionary) -> void:
 	_wrong = 0
-	if bool(state["solved"]):
+	if str(state.get("solved", false)) == "true":
 		_apply_solved.rpc()
 	else:
 		_apply_unsolved.rpc()

@@ -96,6 +96,10 @@ func _physics_process(_delta: float) -> void:
 	_was_moving = moving
 
 
+## Which lit fuse counts; taking the item back or a second throw cancels the older one.
+var _fuse_id: int = 0
+
+
 func get_state() -> Dictionary:
 	var at: Vector3 = global_position
 	return {"state": state, "pos": [at.x, at.y, at.z]}
@@ -103,15 +107,18 @@ func get_state() -> Dictionary:
 
 ## Host only: a held item goes back to the world; the snapshot's inventories hand it out again.
 func set_state(snapshot: Dictionary) -> void:
-	if int(snapshot["state"]) == State.CONSUMED:
+	if int(snapshot.get("state", State.IN_WORLD)) == State.CONSUMED:
 		_apply_consumed.rpc()
 		return
-	var pos: Array = snapshot["pos"]
-	_apply_released.rpc(Vector3(pos[0], pos[1], pos[2]), Vector3.ZERO)
+	var pos: Variant = snapshot.get("pos")
+	if not pos is Array or (pos as Array).size() != 3:
+		return
+	_apply_released.rpc(Vector3(float(pos[0]), float(pos[1]), float(pos[2])), Vector3.ZERO)
 
 
 ## Host only: into somebody's hands or pockets.
 func take(player: Player) -> void:
+	_fuse_id += 1
 	_apply_held.rpc(player.get_multiplayer_authority())
 
 
@@ -123,8 +130,14 @@ func let_go_helper() -> void:
 ## Host only: back into the world, moving.
 func release(at: Vector3, velocity: Vector3) -> void:
 	_apply_released.rpc(at, velocity)
+
+
+## Host only: thrown. Only a throw lights a firecracker's fuse; dropping one is safe.
+func throw(at: Vector3, velocity: Vector3) -> void:
+	release(at, velocity)
 	if data.fuse_seconds > 0.0:
-		get_tree().create_timer(data.fuse_seconds).timeout.connect(_burst)
+		_fuse_id += 1
+		get_tree().create_timer(data.fuse_seconds).timeout.connect(_burst.bind(_fuse_id))
 
 
 func _report_noise(radius: float) -> void:
@@ -132,8 +145,8 @@ func _report_noise(radius: float) -> void:
 
 
 ## Host only: the fuse is out. Taken back into somebody's hands before that, it does not go off.
-func _burst() -> void:
-	if state != State.IN_WORLD:
+func _burst(fuse_id: int) -> void:
+	if state != State.IN_WORLD or fuse_id != _fuse_id:
 		return
 	NoiseSystem.report(global_position, data.burst_radius, NoiseSystem.Kind.ITEM)
 	_apply_consumed.rpc()

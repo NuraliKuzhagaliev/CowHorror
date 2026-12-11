@@ -27,6 +27,7 @@ static func doom_threshold(team_size: int) -> int:
 
 func _enter_tree() -> void:
 	current = self
+	multiplayer.peer_disconnected.connect(_on_peer_left)
 
 
 func _exit_tree() -> void:
@@ -49,8 +50,29 @@ func kill(peer_id: int) -> void:
 @rpc("any_peer", "call_local", "reliable")
 func request_kill(peer_id: int) -> void:
 	# Only for trying things out.
-	if OS.is_debug_build() and multiplayer.is_server():
+	# A client may only ask about itself, and only in a debug build.
+	if OS.is_debug_build() and multiplayer.is_server() and multiplayer.get_remote_sender_id() == peer_id:
 		kill(peer_id)
+
+
+## Host only: a reload of the world: nobody is dead and no doom is running.
+func reset() -> void:
+	if not multiplayer.is_server():
+		return
+	if is_doomed:
+		_cancel_doom()
+	for player: Player in _players():
+		if player.is_dead:
+			_apply_dead.rpc(player.get_multiplayer_authority(), false)
+
+
+## A smaller team may no longer be doomed.
+func _on_peer_left(_peer_id: int) -> void:
+	if not multiplayer.is_server() or not is_doomed:
+		return
+	await get_tree().create_timer(0.5).timeout
+	if is_doomed and dead_count() < doom_threshold(_players().size()):
+		_cancel_doom()
 
 
 ## Host only: a checkpoint was reached. The dead come back there, and a doom in progress is off.

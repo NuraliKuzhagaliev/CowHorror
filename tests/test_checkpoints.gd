@@ -114,3 +114,37 @@ func test_a_checkpoint_is_saved_once() -> void:
 	assert_signal_emit_count(_service, "reached", 1)
 	assert_eq(_service.last["checkpoint_id"], "cp1_1")
 	DirAccess.remove_absolute(SaveData.PATH)
+
+
+func test_a_hostile_save_is_refused() -> void:
+	var good: Dictionary = _snapshot()
+	var bad: Dictionary = good.duplicate(true)
+	bad["level_index"] = 99
+	assert_false(SaveData.is_valid(bad, 2))
+	bad = good.duplicate(true)
+	bad["level_index"] = -1
+	assert_false(SaveData.is_valid(bad, 2))
+	bad = good.duplicate(true)
+	bad["inventories"] = {"timur": 5}
+	assert_false(SaveData.is_valid(bad, 2))
+	bad = good.duplicate(true)
+	bad["spawn"] = [INF, 0.0, 0.0]
+	assert_false(SaveData.is_valid(bad, 2))
+	bad = good.duplicate(true)
+	bad["notebook"] = {"objective": "", "entries": [{"title": "x"}]}
+	assert_false(SaveData.is_valid(bad, 2))
+	assert_true(SaveData.is_valid(good, 2))
+
+
+func test_a_save_cannot_reach_outside_the_level() -> void:
+	assert_null(CheckpointService._inside(_level, "../Player"))
+	assert_null(CheckpointService._inside(_level, "/root"))
+	assert_not_null(CheckpointService._inside(_level, "Door"))
+
+
+func test_odd_world_states_do_not_crash() -> void:
+	var saved: Dictionary = _snapshot()
+	saved["world"] = {"Door": {}, "Bottle1": {"pos": "oops"}, "CodeLock1": {"solved": "x"}}
+	_service.restore(_level, saved)
+	await wait_physics_frames(2)
+	assert_not_null(_level)

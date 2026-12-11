@@ -22,6 +22,7 @@ const HEAVY_SPEED_FACTOR: float = 0.7
 const FLARE_RANGE: float = 25.0
 const FLARE_STUN_SECONDS: float = 5.0
 const FLARE_NOISE: float = 20.0
+const FIRE_COOLDOWN: float = 0.6
 
 @export var player: Player
 
@@ -30,6 +31,7 @@ var model: InventoryModel = InventoryModel.new()
 ## Node path of each carried item, by the same path text the model holds.
 var _items: Dictionary[String, WorldItem] = {}
 var _charge: float = -1.0
+var _next_shot: float = 0.0
 
 
 static func throw_speed(charge: float) -> float:
@@ -131,11 +133,11 @@ func snapshot(level: Node) -> Dictionary:
 
 ## Host only: takes the items a snapshot lists, if they are still there.
 func restore_from(level: Node, carried: Dictionary) -> void:
-	var paths: Array = (carried.get("slots", []) as Array) + [carried.get("heavy", "")]
+	var paths: Array = CheckpointService.item_paths(carried)
 	for path: Variant in paths:
 		if str(path) == "":
 			continue
-		var item: WorldItem = level.get_node_or_null(NodePath(str(path))) as WorldItem
+		var item: WorldItem = CheckpointService._inside(level, str(path)) as WorldItem
 		if item != null:
 			item.take(player)
 
@@ -175,7 +177,7 @@ func _request_throw(charge: float, direction: Vector3) -> void:
 	if item == null or not item.data.is_throwable or direction.length() < 0.5:
 		return
 	var aim: Vector3 = (direction.normalized() + Vector3.UP * THROW_LIFT).normalized()
-	item.release(_clear_point(aim * DROP_FORWARD), aim * throw_speed(charge))
+	item.throw(_clear_point(aim * DROP_FORWARD), aim * throw_speed(charge))
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -185,10 +187,14 @@ func _request_fire(direction: Vector3) -> void:
 	var gun: WorldItem = held_item()
 	if gun == null or gun.data.tool != ItemData.Tool.FLARE_PISTOL:
 		return
+	var now: float = Time.get_ticks_msec() / 1000.0
+	if now < _next_shot:
+		return
 	var flare: WorldItem = _find_flare()
 	if flare == null:
 		player.show_message("MSG_NO_FLARES")
 		return
+	_next_shot = now + FIRE_COOLDOWN
 	flare._apply_consumed.rpc()
 	var from: Vector3 = player.view_transform().origin
 	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
@@ -233,6 +239,7 @@ func _interactor() -> RayCast3D:
 func _is_from_owner() -> bool:
 	return (
 		multiplayer.is_server()
+		and not player.is_dead
 		and multiplayer.get_remote_sender_id() == player.get_multiplayer_authority()
 	)
 

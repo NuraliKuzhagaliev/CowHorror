@@ -115,3 +115,38 @@ func test_who_hears_whom() -> void:
 	assert_false(VoiceChat.can_hear(true, false), "the living never hear the dead")
 	assert_true(VoiceChat.can_hear(false, true), "the dead hear everybody")
 	assert_true(VoiceChat.can_hear(true, true))
+
+
+func test_a_reload_revives_the_dead_and_stops_the_doom() -> void:
+	await _team(2)
+	_director.kill(2)
+	assert_true(_director.is_doomed)
+	_director.reset()
+	assert_false(_director.is_doomed)
+	assert_eq(_director.dead_count(), 0)
+	await wait_seconds(DeathDirector.DOOM_SECONDS + 1.0)
+	assert_eq(_director.dead_count(), 0)
+
+
+func test_the_dead_cannot_fire_or_throw() -> void:
+	await _team(2)
+	_director.kill(1)
+	var gun: WorldItem = (load("res://game/items/world_item.tscn") as PackedScene).instantiate() as WorldItem
+	gun.data = load("res://game/items/data/flare_pistol.tres") as ItemData
+	gun.position = Vector3(0.0, 0.2, -1.0)
+	add_child_autofree(gun)
+	await wait_physics_frames(2)
+	_players[0].inventory._request_select.rpc_id(1, 0)
+	assert_false(_players[0].inventory._is_from_owner(), "a dead player is not served")
+
+
+func test_only_a_thrown_firecracker_is_lit() -> void:
+	await _team(1)
+	var cracker: WorldItem = (load("res://game/items/world_item.tscn") as PackedScene).instantiate() as WorldItem
+	cracker.data = load("res://game/items/data/firecrackers.tres") as ItemData
+	cracker.position = Vector3(3.0, 0.3, 3.0)
+	add_child_autofree(cracker)
+	await wait_physics_frames(2)
+	cracker.release(Vector3(3.0, 0.3, 3.0), Vector3.ZERO)
+	await wait_seconds(2.5)
+	assert_eq(cracker.state, WorldItem.State.IN_WORLD, "dropping does not light the fuse")

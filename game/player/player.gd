@@ -291,7 +291,8 @@ func _update_head() -> void:
 		_show_head_of(_spectated, true)
 		_show_head_of(watched, false)
 		_spectated = watched
-	_head.global_rotation = Vector3(_pitch, global_rotation.y, 0.0)
+	if watched == null:
+		_head.global_rotation = Vector3(_pitch, global_rotation.y, 0.0)
 
 
 ## Sprinting works forward and diagonally, and only while the body really moves.

@@ -59,6 +59,9 @@ func load_from_disk() -> void:
 		var value: Variant = config.get_value(SECTION, key, get(key))
 		if typeof(value) == typeof(get(key)) or (value is int and get(key) is float):
 			set(key, value)
+	for key: String in ["field_of_view", "mouse_sensitivity", "camera_shake", "voice_gate", "volume_master", "volume_sfx", "volume_voice", "volume_music", "psx_jitter"]:
+		if not is_finite(float(get(key))):
+			set(key, 1.0 if key.begins_with("volume") or key == "psx_jitter" else 75.0 if key == "field_of_view" else 2.0 if key == "mouse_sensitivity" else 0.02 if key == "voice_gate" else 1.0)
 	field_of_view = clampf(field_of_view, 60.0, 100.0)
 	mouse_sensitivity = clampf(mouse_sensitivity, 0.1, 10.0)
 	camera_shake = clampf(camera_shake, 0.0, 1.0)

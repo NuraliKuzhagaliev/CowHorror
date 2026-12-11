@@ -28,14 +28,14 @@ static func write(snapshot: Dictionary, path: String = PATH) -> bool:
 
 
 ## {"ok": true, "save": Dictionary} or {"ok": false, "error": message key}. Never throws.
-static func load_save(path: String = PATH) -> Dictionary:
+static func load_save(path: String = PATH, level_count: int = 1000) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {"ok": false, "error": NO_SAVE}
 	var json: JSON = JSON.new()
 	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary:
 		return {"ok": false, "error": DAMAGED}
 	var save: Dictionary = migrate(json.data as Dictionary)
-	if not is_valid(save):
+	if not is_valid(save, level_count):
 		return {"ok": false, "error": DAMAGED}
 	return {"ok": true, "save": save}
 
@@ -46,13 +46,15 @@ static func migrate(save: Dictionary) -> Dictionary:
 
 
 ## Every field is checked for its type, because the file may have been edited or cut short.
-static func is_valid(save: Dictionary) -> bool:
+static func is_valid(save: Dictionary, level_count: int = 1000) -> bool:
 	if not _is_number(save.get("save_version")) or int(save["save_version"]) != VERSION:
 		return false
 	for key: String in ["chapter", "seed", "play_time_s", "level_index"]:
 		if not _is_number(save.get(key)):
 			return false
 	if not save.get("checkpoint_id") is String:
+		return false
+	if int(save["level_index"]) < 0 or int(save["level_index"]) >= level_count:
 		return false
 	for key: String in ["world", "inventories", "flags", "notebook"]:
 		if not save.get(key) is Dictionary:
@@ -61,7 +63,16 @@ static func is_valid(save: Dictionary) -> bool:
 	if not spawn is Array or (spawn as Array).size() != 3:
 		return false
 	for part: Variant in spawn:
-		if not _is_number(part):
+		if not _is_number(part) or not is_finite(float(part)) or absf(float(part)) > 10000.0:
+			return false
+	for carried: Variant in (save["inventories"] as Dictionary).values():
+		if not carried is Dictionary:
+			return false
+	var pages: Variant = (save["notebook"] as Dictionary).get("entries", [])
+	if not pages is Array:
+		return false
+	for page: Variant in pages:
+		if not page is Dictionary or not (page as Dictionary).get("text") is String or not (page as Dictionary).get("title") is String:
 			return false
 	for state: Variant in (save["world"] as Dictionary).values():
 		if not state is Dictionary:

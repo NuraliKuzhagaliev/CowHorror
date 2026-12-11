@@ -138,7 +138,7 @@ func test_a_firecracker_bangs_after_its_fuse() -> void:
 	var cracker: WorldItem = _item("res://game/items/data/firecrackers.tres", Vector3(3.0, 0.3, 3.0))
 	await wait_physics_frames(2)
 	watch_signals(_noise)
-	cracker.release(Vector3(3.0, 0.3, 3.0), Vector3.ZERO)
+	cracker.throw(Vector3(3.0, 0.3, 3.0), Vector3.ZERO)
 	await wait_seconds(1.0)
 	assert_eq(cracker.state, WorldItem.State.IN_WORLD, "the fuse is still burning")
 	await wait_seconds(1.5)

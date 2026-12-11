@@ -20,7 +20,7 @@ func get_state() -> Dictionary:
 
 
 func set_state(state: Dictionary) -> void:
-	_apply_lamp.rpc(bool(state["lit"]))
+	_apply_lamp.rpc(str(state.get("lit", false)) == "true")
 
 
 func _send_state(peer_id: int) -> void:

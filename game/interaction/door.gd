@@ -68,8 +68,8 @@ func get_state() -> Dictionary:
 
 ## Host only: every peer sets the door as the snapshot had it.
 func set_state(state: Dictionary) -> void:
-	_apply_locked.rpc(bool(state["locked"]))
-	_apply_state.rpc(bool(state["open"]), float(state["angle"]), 0.0)
+	_apply_locked.rpc(str(state.get("locked", is_locked)) == "true")
+	_apply_state.rpc(str(state.get("open", false)) == "true", (float(state["angle"]) if state.get("angle") is float or state.get("angle") is int else _closed_angle), 0.0)
 
 
 @rpc("authority", "call_local", "reliable")

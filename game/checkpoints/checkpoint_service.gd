@@ -77,7 +77,7 @@ func restore(level: Node, save: Dictionary) -> void:
 	play_seconds = float(save["play_time_s"])
 	var world: Dictionary = save["world"]
 	for path: String in world:
-		var node: Node = level.get_node_or_null(NodePath(path))
+		var node: Node = _inside(level, path)
 		if node != null and node.has_method(&"set_state"):
 			node.call(&"set_state", world[path])
 	if Notebook.current != null:
@@ -108,11 +108,28 @@ func _place_players(level: Node, save: Dictionary) -> void:
 
 
 func _put_down(level: Node, carried: Dictionary, spawn: Vector3) -> void:
-	var paths: Array = (carried.get("slots", []) as Array) + [carried.get("heavy", "")]
+	var paths: Array = CheckpointService.item_paths(carried)
 	for path: Variant in paths:
-		var item: WorldItem = level.get_node_or_null(NodePath(str(path))) as WorldItem if str(path) != "" else null
+		var item: WorldItem = _inside(level, str(path)) as WorldItem
 		if item != null:
 			item.release(spawn + Vector3.UP * 0.5, Vector3.ZERO)
+
+
+## The item paths a saved inventory lists; anything of the wrong type is ignored.
+static func item_paths(carried: Dictionary) -> Array:
+	var paths: Array = []
+	var slots: Variant = carried.get("slots", [])
+	if slots is Array:
+		paths.append_array(slots as Array)
+	paths.append(carried.get("heavy", ""))
+	return paths
+
+
+## A node of this level by a path from a save file; paths that climb out of it are refused.
+static func _inside(level: Node, path: String) -> Node:
+	if path == "" or path.begins_with("/") or ".." in path:
+		return null
+	return level.get_node_or_null(NodePath(path))
 
 
 @rpc("authority", "call_local", "reliable")

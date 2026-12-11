@@ -288,7 +288,7 @@ func _restart_team() -> void:
 
 ## Host only: Continue, from the file written at the last checkpoint.
 func _continue() -> void:
-	var result: Dictionary = SaveData.load_save()
+	var result: Dictionary = SaveData.load_save(SaveData.PATH, LEVELS.size())
 	if not result["ok"]:
 		var key: String = result["error"]
 		_menu.call(&"show_status", tr(key))
@@ -309,6 +309,7 @@ func _enter_saved_game(save: Dictionary) -> void:
 	if not multiplayer.is_server():
 		return
 	_hints.reset()
+	_deaths.reset()
 	var index: int = int(save["level_index"])
 	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		_level_index = index
