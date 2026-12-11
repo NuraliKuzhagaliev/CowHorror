@@ -1,0 +1,441 @@
+class_name Zorka
+extends CharacterBody3D
+## The cow (docs/GDD.md section 9.2). The host thinks and moves her; clients only see her.
+## She hears noise events, sees in a cone, chases, charges in a straight line,
+## searches, gives up, and can be stunned by a flare. Placeholder body made of boxes.
+
+enum State { PATROL, ALERT, INVESTIGATE, CHASE, WINDUP, CHARGE, RECOVER, SEARCH, STUNNED, FLEE }
+
+const WALK_SPEED: float = 1.8
+const TROT_SPEED: float = 4.0
+const CHASE_SPEED: float = 4.8
+const CHARGE_SPEED: float = 8.5
+const CHARGE_MAX_SECONDS: float = 2.5
+const CHARGE_TURN: float = 0.5
+const TURN_RATE: float = 2.5
+const RECOVER_SECONDS: float = 2.0
+const WINDUP_SECONDS: float = 0.8
+const ALERT_SECONDS: float = 1.0
+const ATTACK_RANGE: float = 1.5
+const CHARGE_MIN_RANGE: float = 5.0
+const CHARGE_MAX_RANGE: float = 14.0
+const CHARGE_COOLDOWN: float = 6.0
+const SIGHT_HALF_ANGLE: float = deg_to_rad(50.0)
+const SIGHT_DARK: float = 10.0
+const SIGHT_LIT: float = 20.0
+const SIGHT_AROUND: float = 3.0
+const LOSE_SECONDS: float = 4.0
+const NOISE_ERROR_MIN: float = 2.0
+const NOISE_ERROR_MAX: float = 4.0
+const STUN_SECONDS: float = 5.0
+const FLEE_SECONDS: float = 10.0
+const IMMUNE_SECONDS: float = 30.0
+const GIVE_UP_PATROL_SECONDS: float = 60.0
+const HEAT_SECONDS: float = 3.0
+const SEND_EVERY_TICKS: int = 3
+const GRAVITY: float = 20.0
+
+var state: State = State.PATROL
+## The bell rings when she moves and is silent when she stops to listen.
+var bell_ringing: bool = false
+## 0 to 1: how much she has made out of what she is looking at.
+var sight_meter: float = 0.0
+var difficulty: DifficultyTable = DifficultyTable.for_players(1)
+var selector: TargetSelector = TargetSelector.new()
+
+var _timer: float = 0.0
+var _goal: Vector3 = Vector3.ZERO
+var _last_known: Vector3 = Vector3.ZERO
+var _lost_for: float = 0.0
+var _charge_direction: Vector3 = Vector3.FORWARD
+var _next_charge_at: float = 0.0
+var _immune_until: float = 0.0
+var _patrol_until: float = 0.0
+var _clock: float = 0.0
+var _heat: Dictionary[int, float] = {}
+var _next_rescore: float = 0.0
+var _ticks: int = 0
+var _agent: NavigationAgent3D
+var _label: Label3D
+var _target_pose: Transform3D
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+## Whether a point is inside her view cone: forward is where she faces.
+static func in_cone(forward: Vector3, to_target: Vector3, half_angle: float = SIGHT_HALF_ANGLE) -> bool:
+	var flat_forward: Vector3 = Vector3(forward.x, 0.0, forward.z).normalized()
+	var flat_to: Vector3 = Vector3(to_target.x, 0.0, to_target.z)
+	if flat_to.length() < 0.01:
+		return true
+	return flat_forward.angle_to(flat_to.normalized()) <= half_angle
+
+
+## How far she can see a player: 10 m in the dark, 20 m if lit.
+static func sight_range(is_lit: bool) -> float:
+	return SIGHT_LIT if is_lit else SIGHT_DARK
+
+
+## Whether a player at this offset is noticed, ignoring walls: the cone and the range,
+## or the small circle all around for somebody running.
+static func notices(forward: Vector3, to_target: Vector3, is_lit: bool, is_running: bool) -> bool:
+	var distance: float = to_target.length()
+	if is_running and distance <= SIGHT_AROUND:
+		return true
+	return distance <= sight_range(is_lit) and in_cone(forward, to_target)
+
+
+func _ready() -> void:
+	collision_layer = 1 << 3
+	collision_mask = 1
+	add_to_group(&"monsters")
+	_build_body()
+	_agent = NavigationAgent3D.new()
+	_agent.radius = 0.7
+	_agent.height = 1.9
+	_agent.path_desired_distance = 0.6
+	_agent.target_desired_distance = 1.0
+	add_child(_agent)
+	_target_pose = global_transform
+	_rng.randomize()
+	if multiplayer.is_server() and NoiseSystem.current != null:
+		NoiseSystem.current.noise_made.connect(_on_noise)
+	elif multiplayer.is_server():
+		# The system may be added a moment later.
+		get_tree().process_frame.connect(_find_noise_system, CONNECT_ONE_SHOT)
+	_pick_patrol_goal()
+
+
+func _find_noise_system() -> void:
+	if NoiseSystem.current != null:
+		NoiseSystem.current.noise_made.connect(_on_noise)
+
+
+func _physics_process(delta: float) -> void:
+	_clock += delta
+	if not multiplayer.is_server():
+		return
+	difficulty = DifficultyTable.for_players(get_tree().get_nodes_in_group(&"players").size())
+	_decay_heat(delta)
+	var candidates: Array[Dictionary] = _candidates()
+	_update_sight(candidates, delta)
+	_think(candidates, delta)
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	else:
+		velocity.y = -1.0
+	move_and_slide()
+	bell_ringing = _is_moving() and state not in [State.ALERT, State.SEARCH, State.STUNNED, State.RECOVER]
+	_ticks += 1
+	if _ticks % SEND_EVERY_TICKS == 0:
+		_apply_pose.rpc(global_transform, state, bell_ringing)
+	_update_label()
+
+
+func _process(delta: float) -> void:
+	if multiplayer.is_server():
+		return
+	global_transform = global_transform.interpolate_with(_target_pose, clampf(delta * 12.0, 0.0, 1.0))
+
+
+## Host only: a flare hits her. Stunned, then she flees, then she shrugs flares off for a while.
+func on_stunned(seconds: float) -> void:
+	if not multiplayer.is_server() or state in [State.STUNNED, State.FLEE] or _clock < _immune_until:
+		return
+	_enter(State.STUNNED, seconds)
+
+
+func _on_noise(at: Vector3, radius: float, _kind: int, source_peer: int) -> void:
+	if state in [State.STUNNED, State.FLEE]:
+		return
+	if global_position.distance_to(at) > radius * difficulty.hearing_multiplier:
+		return
+	if source_peer != 0:
+		_heat[source_peer] = HEAT_SECONDS
+	if state in [State.CHASE, State.WINDUP, State.CHARGE, State.RECOVER]:
+		return
+	var angle: float = _rng.randf() * TAU
+	var error: float = _rng.randf_range(NOISE_ERROR_MIN, NOISE_ERROR_MAX)
+	_goal = at + Vector3(cos(angle), 0.0, sin(angle)) * error
+	_enter(State.ALERT, ALERT_SECONDS)
+
+
+func _think(candidates: Array[Dictionary], delta: float) -> void:
+	_timer -= delta
+	velocity.x = 0.0
+	velocity.z = 0.0
+	match state:
+		State.PATROL:
+			_patrol(delta)
+		State.ALERT:
+			if _timer <= 0.0:
+				_enter(State.INVESTIGATE, 0.0)
+		State.INVESTIGATE:
+			_walk_to(_goal, TROT_SPEED, delta)
+			if _flat_distance(_goal) < 1.5:
+				_enter(State.SEARCH, difficulty.search_seconds)
+		State.CHASE:
+			_chase(candidates, delta)
+		State.WINDUP:
+			_face(_charge_direction, delta, TURN_RATE)
+			if _timer <= 0.0:
+				_enter(State.CHARGE, CHARGE_MAX_SECONDS)
+		State.CHARGE:
+			_charge(delta)
+		State.RECOVER:
+			if _timer <= 0.0:
+				_enter(State.CHASE, 0.0)
+		State.SEARCH:
+			_walk_to(_last_known if _flat_distance(_last_known) > 1.5 else global_position, TROT_SPEED, delta)
+			if _timer <= 0.0:
+				_enter(State.PATROL, GIVE_UP_PATROL_SECONDS)
+		State.STUNNED:
+			if _timer <= 0.0:
+				_enter(State.FLEE, FLEE_SECONDS)
+		State.FLEE:
+			_walk_to(_goal, TROT_SPEED, delta)
+			if _timer <= 0.0:
+				_immune_until = _clock + IMMUNE_SECONDS
+				_enter(State.PATROL, 0.0)
+
+
+func _enter(next: State, seconds: float) -> void:
+	state = next
+	_timer = seconds
+	match next:
+		State.PATROL:
+			_pick_patrol_goal()
+		State.CHASE:
+			_lost_for = 0.0
+		State.SEARCH:
+			pass
+		State.FLEE:
+			_goal = _farthest_patrol_point()
+
+
+func _patrol(delta: float) -> void:
+	if _clock < _patrol_until:
+		return
+	_walk_to(_goal, WALK_SPEED, delta)
+	if _flat_distance(_goal) < 1.5:
+		_patrol_until = _clock + 2.0
+		_pick_patrol_goal()
+
+
+func _chase(candidates: Array[Dictionary], delta: float) -> void:
+	if _clock >= _next_rescore:
+		_next_rescore = _clock + 0.5
+		selector.choose(candidates, _clock)
+	var target: Player = _player_of(selector.current)
+	var sees: bool = false
+	for candidate: Dictionary in candidates:
+		if candidate["id"] == selector.current and float(candidate["visible"]) > 0.0:
+			sees = true
+	if target != null and sees:
+		_last_known = target.global_position
+		_lost_for = 0.0
+	else:
+		_lost_for += delta
+		if _lost_for >= LOSE_SECONDS:
+			_enter(State.SEARCH, difficulty.search_seconds)
+			return
+	_walk_to(_last_known, CHASE_SPEED, delta)
+	if target != null and _flat_distance(target.global_position) <= ATTACK_RANGE:
+		_catch(target)
+		return
+	if target != null and sees and _clock >= _next_charge_at:
+		var gap: float = _flat_distance(target.global_position)
+		if gap >= CHARGE_MIN_RANGE and gap <= CHARGE_MAX_RANGE:
+			_charge_direction = (target.global_position - global_position) * Vector3(1.0, 0.0, 1.0)
+			_charge_direction = _charge_direction.normalized()
+			_next_charge_at = _clock + CHARGE_COOLDOWN
+			_enter(State.WINDUP, WINDUP_SECONDS)
+
+
+func _charge(delta: float) -> void:
+	_face(_charge_direction, delta, CHARGE_TURN)
+	var forward: Vector3 = -global_basis.z
+	velocity.x = forward.x * CHARGE_SPEED
+	velocity.z = forward.z * CHARGE_SPEED
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if not player.is_dead and _flat_distance(player.global_position) <= ATTACK_RANGE:
+			_catch(player)
+			return
+	if _timer <= 0.0 or is_on_wall():
+		_enter(State.RECOVER, RECOVER_SECONDS)
+
+
+func _catch(player: Player) -> void:
+	if DeathDirector.current != null:
+		DeathDirector.current.kill(player.get_multiplayer_authority())
+	_enter(State.SEARCH, difficulty.search_seconds)
+	_last_known = player.global_position
+
+
+## Who she can notice right now, with the inputs of the target score.
+func _candidates() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if player.is_dead:
+			continue
+		var peer: int = player.get_multiplayer_authority()
+		var offset: Vector3 = player.global_position - global_position
+		var lit: bool = (player.get_node(^"%Flashlight") as Flashlight).is_on
+		var visible_now: bool = (
+			not player.hiding.is_hidden()
+			and notices(-global_basis.z, offset, lit, player.is_sprinting)
+			and _has_line_of_sight(player)
+		)
+		list.append({
+			"id": peer, "visible": 1.0 if visible_now else 0.0, "in_light": 1.0 if lit else 0.0,
+			"noise": clampf(_heat.get(peer, 0.0) / HEAT_SECONDS, 0.0, 1.0),
+			"distance": offset.length(), "ignored": 0.0,
+		})
+	return list
+
+
+## The sight meter fills while somebody is seen and drains when not; full means she has them.
+func _update_sight(candidates: Array[Dictionary], delta: float) -> void:
+	var seen: bool = false
+	for candidate: Dictionary in candidates:
+		if float(candidate["visible"]) > 0.0:
+			seen = true
+	if seen:
+		sight_meter = minf(sight_meter + delta / difficulty.cow_sight_seconds, 1.0)
+	else:
+		sight_meter = maxf(sight_meter - delta / 2.0, 0.0)
+	if sight_meter >= 1.0 and state in [State.PATROL, State.ALERT, State.INVESTIGATE, State.SEARCH]:
+		selector.current = 0
+		selector.choose(candidates, _clock)
+		_enter(State.CHASE, 0.0)
+
+
+func _has_line_of_sight(player: Player) -> bool:
+	var from: Vector3 = global_position + Vector3.UP * 1.4
+	var to: Vector3 = player.global_position + Vector3.UP * 1.2
+	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to, 1)
+	ray.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _decay_heat(delta: float) -> void:
+	for peer: int in _heat.keys():
+		_heat[peer] -= delta
+		if _heat[peer] <= 0.0:
+			_heat.erase(peer)
+
+
+func _walk_to(goal: Vector3, speed: float, delta: float) -> void:
+	_agent.target_position = goal
+	var next: Vector3 = goal
+	# Without a navigation mesh (a bare test floor) she walks straight at the goal.
+	if _has_navigation() and not _agent.is_navigation_finished():
+		next = _agent.get_next_path_position()
+	var direction: Vector3 = (next - global_position) * Vector3(1.0, 0.0, 1.0)
+	if direction.length() < 0.05:
+		return
+	direction = direction.normalized()
+	_face(direction, delta, TURN_RATE)
+	# A wide turn: she does not corner sharply, she goes where she faces.
+	var forward: Vector3 = -global_basis.z
+	var alignment: float = maxf(forward.dot(direction), 0.0)
+	velocity.x = forward.x * speed * alignment
+	velocity.z = forward.z * speed * alignment
+
+
+func _has_navigation() -> bool:
+	return not NavigationServer3D.map_get_regions(_agent.get_navigation_map()).is_empty()
+
+
+func _face(direction: Vector3, delta: float, turn_rate: float) -> void:
+	if direction.length() < 0.01:
+		return
+	var wanted: float = atan2(-direction.x, -direction.z)
+	rotation.y = rotate_toward(rotation.y, wanted, turn_rate * delta)
+
+
+func _pick_patrol_goal() -> void:
+	var points: Array[Node] = get_tree().get_nodes_in_group(&"patrol_points")
+	if points.is_empty():
+		_goal = global_position
+		return
+	_goal = (points[_rng.randi() % points.size()] as Node3D).global_position
+
+
+func _farthest_patrol_point() -> Vector3:
+	var best: Vector3 = global_position
+	var best_gap: float = -1.0
+	for point: Node in get_tree().get_nodes_in_group(&"patrol_points"):
+		var spot: Vector3 = (point as Node3D).global_position
+		var gap: float = INF
+		for node: Node in get_tree().get_nodes_in_group(&"players"):
+			gap = minf(gap, spot.distance_to((node as Node3D).global_position))
+		if gap > best_gap:
+			best_gap = gap
+			best = spot
+	return best
+
+
+func _is_moving() -> bool:
+	return Vector2(velocity.x, velocity.z).length() > 0.2
+
+
+func _flat_distance(point: Vector3) -> float:
+	return Vector2(point.x - global_position.x, point.z - global_position.z).length()
+
+
+func _player_of(peer_id: int) -> Player:
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		if node.get_multiplayer_authority() == peer_id:
+			return node as Player
+	return null
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _apply_pose(where: Transform3D, new_state: int, bell: bool) -> void:
+	_target_pose = where
+	state = new_state as State
+	bell_ringing = bell
+
+
+func _update_label() -> void:
+	if _label != null:
+		_label.text = "%s  sight %.0f%%" % [State.keys()[state], sight_meter * 100.0]
+
+
+func _build_body() -> void:
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(1.3, 1.7, 2.8)
+	shape.shape = box
+	shape.position.y = 0.85
+	add_child(shape)
+	var white: StandardMaterial3D = StandardMaterial3D.new()
+	white.albedo_color = Color(0.88, 0.86, 0.82)
+	var black: StandardMaterial3D = StandardMaterial3D.new()
+	black.albedo_color = Color(0.1, 0.1, 0.1)
+	_add_box(Vector3(1.2, 1.1, 2.4), Vector3(0.0, 1.05, 0.0), white)
+	_add_box(Vector3(0.7, 0.7, 0.8), Vector3(0.0, 1.35, -1.5), white)
+	_add_box(Vector3(0.5, 0.35, 0.3), Vector3(0.0, 1.15, -1.95), black)
+	_add_box(Vector3(0.5, 0.5, 0.6), Vector3(0.35, 1.05, 0.3), black)
+	for x: float in [-0.4, 0.4]:
+		for z: float in [-0.9, 0.9]:
+			_add_box(Vector3(0.25, 0.6, 0.25), Vector3(x, 0.3, z), black)
+	if OS.is_debug_build():
+		_label = Label3D.new()
+		_label.position = Vector3(0.0, 2.6, 0.0)
+		_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_label.no_depth_test = true
+		_label.font_size = 48
+		add_child(_label)
+
+
+func _add_box(size: Vector3, at: Vector3, material: Material) -> void:
+	var mesh: MeshInstance3D = MeshInstance3D.new()
+	var box: BoxMesh = BoxMesh.new()
+	box.size = size
+	mesh.mesh = box
+	mesh.material_override = material
+	mesh.position = at
+	add_child(mesh)

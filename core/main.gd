@@ -5,7 +5,7 @@ extends Node
 
 const PLAYER_SCENE: PackedScene = preload("res://game/player/player.tscn")
 const LEVELS: Array[String] = [
-	"res://levels/sandbox/sandbox.tscn", "res://levels/sandbox/sandbox_b.tscn"
+	"res://levels/sandbox/sandbox.tscn", "res://levels/sandbox/sandbox_b.tscn", "res://levels/arena/arena.tscn"
 ]
 const SPAWN_POINT: Vector3 = Vector3(0.0, 0.0, 9.0)
 ## Side by side, so nobody appears inside another player.

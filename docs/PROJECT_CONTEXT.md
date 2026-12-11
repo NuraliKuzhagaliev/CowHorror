@@ -156,3 +156,13 @@ Last updated: 2026-12-10 · **Current stage: Stage 1, in progress.**
   saves are validated much harder (level range, finite spawn, inventory and notebook types, no `..` or absolute paths, `set_state` tolerates missing or wrong keys); Continue/Reload now revive the dead and cancel a doom; only a throw lights a firecracker (dropping or dying with one is safe, one fuse per item); the dead cannot use item RPCs and the pistol has a 0.6 s cooldown; `request_kill` only works on yourself (and in debug builds); doom is rechecked when a player leaves; spectators see the watched player's view direction; settings reject NaN.
   Still open (speculative, not seen in play): the reload waits a fixed 0.6 s for the new level instead of the loader's signal; a late joiner would not get doom/dead state (joining after Start is refused anyway).
 - Next: 18 (network test with friends, postponed to the end), then Stage 5 (cow AI, herd, Director).
+
+## Stage 5 progress (2026-12-12)
+- Done so far: tasks 1 (own box-built placeholder cow, no download, so no license to record), 2 (arena nav mesh baked at load, agent 0.7 / 1.9, patrol points in group `patrol_points`), 3, 4, 5, 6, 11, 14 and the base of 7, 10 and 15.
+  - `game/monsters/zorka.gd`: states PATROL, ALERT, INVESTIGATE, CHASE, WINDUP, CHARGE, RECOVER, SEARCH, STUNNED, FLEE. Host thinks; clients get the pose by unreliable RPC every 3 ticks and interpolate. Debug label over her head in debug builds.
+  - Hearing = `NoiseSystem.noise_made` x the table multiplier, investigates with a 2-4 m error. Sight = 100 deg cone, 10 m dark / 20 m lit, 3 m all around for runners, line of sight ray, meter fills in the table's cow time. Hidden or dead players are not seen.
+  - Chase 4.8 m/s, charge 8.5 m/s straight (0.8 s wind-up, 2.5 s max, wide turns, 2 s recovery, 6 s cooldown), kill within 1.5 m through `DeathDirector.kill`. Flare: stun 5 s, flee 10 s, immune 30 s.
+  - `TargetSelector` (score weights, +20% sticky, 15% lead for 1.5 s) and `DifficultyTable` (1-4 players) with unit tests.
+  - Test level `levels/arena/arena.tscn` (third entry of `Main.LEVELS`; wall with a 7 m gap and a 1 m gap).
+  - Checked: 13 unit tests; one solo run (she heard noise, went through the wide gap, charged, killed); two copies (client sees the same states and positions).
+- Not done yet: bell and bellow/breathing sounds (only the `bell_ringing` flag), backstage points, hiding checks and locker headbutt (tasks 8-9), distraction lures beyond plain noise, Director (12), herd cows (13), friends playtest (16).
