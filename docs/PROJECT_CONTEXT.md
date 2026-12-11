@@ -21,7 +21,9 @@ Last updated: 2026-12-10 · **Current stage: Stage 1, in progress.**
 - **0.6 Pipeline test: done.** `levels/test/pipeline_test.tscn` (the main scene) shows the Blender cube with the Krita 64×64 texture and Russian text in PT Sans, PT Mono and Caveat.
 - **Stage 0 check (2026-12-10):** independent review passed and its findings are fixed; `stage-0-setup` is merged into `main` and pushed.
 - **Stage 1: done** (2026-12-11), committed and pushed on `stage-1-player` (not merged into `main`). `core/main.tscn` is the main scene (640x360 SubViewport). Walk 3.74 m/s, jump 0.9 m after the developer's feel checks. Review findings fixed, GUT 43/43. Deferred: interaction outline and hold actions, noise events, dither/fog, settings menu.
-- **Stage 2: in progress** on `stage-2-network`.
+- **Stage 2: in progress** on `stage-2-network`. Done: `Net` autoload, spawning one player per peer, position/turn/crouch sync with `NetInterpolator`, a development Host/Join menu (shown after Esc), `--host` / `--join` arguments; checked with two processes on one PC, GUT 51/51 (uncommitted beyond `net.gd`). Doors, slam, the switch, locked-door messages and flashlights are shared (host decides), checked with two processes (2026-12-11); the developer confirmed movement sync works. Lobby (task 3) done: 4 character slots, Ready, host Start, no joining after Start; checked with two processes and real clicks, GUT 58/58 (2026-12-11). Level switching with a loading screen (task 9, two sandbox rooms, host's 'Next room' button) and leave messages (task 10) done, checked with two processes, GUT 59/59. Not yet: remote animation (task 6), ping and debug overlay (11), internet test (12), 4-player test (13), stage review (14).
+
+- **Outside help (2026-12-11):** a friend of the developer builds the Stage 6 art "Barn — East Wing" kit in Blender (no Godot), following `docs/briefs/barn_kit_brief_ru.md`. Deliveries are zips with `.glb`, `.png`, `.blend`, previews and `ASSETS.md`; check each against the brief. The friend's credit name and any AI or third-party sources go into the `RISKS_BUDGET.md` §4 license table.
 
 ## What we're making
 

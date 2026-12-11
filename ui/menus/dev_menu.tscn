@@ -1,0 +1,38 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/menus/dev_menu.gd" id="1_menu"]
+
+[node name="DevMenu" type="PanelContainer"]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -312.0
+offset_top = 12.0
+offset_right = -12.0
+grow_horizontal = 0
+script = ExtResource("1_menu")
+
+[node name="Rows" type="VBoxContainer" parent="."]
+
+[node name="Host" type="Button" parent="Rows"]
+unique_name_in_owner = true
+text = "Host"
+
+[node name="Address" type="LineEdit" parent="Rows"]
+unique_name_in_owner = true
+text = "127.0.0.1"
+
+[node name="Join" type="Button" parent="Rows"]
+unique_name_in_owner = true
+text = "Join"
+
+[node name="Leave" type="Button" parent="Rows"]
+unique_name_in_owner = true
+text = "Leave"
+
+[node name="NextLevel" type="Button" parent="Rows"]
+unique_name_in_owner = true
+text = "Next room"
+
+[node name="Status" type="Label" parent="Rows"]
+unique_name_in_owner = true
+text = "Solo"

@@ -2,6 +2,7 @@ class_name Door
 extends Node3D
 ## A hinged door: E opens and closes it, sprinting into it slams it open.
 ## The node's origin is the hinge; the panel extends along +X.
+## The host decides; every peer plays the same swing.
 
 const OPEN_ANGLE: float = deg_to_rad(100.0)
 const OPEN_SECONDS: float = 0.5
@@ -10,6 +11,8 @@ const SLAM_SECONDS: float = 0.15
 const SLAM_SPEED: float = 3.0
 const PANEL_LENGTH: float = 0.98
 const PLAYER_RADIUS: float = 0.3
+## A slam request from further away than this is ignored.
+const MAX_SLAM_DISTANCE: float = 3.0
 
 @export var is_locked: bool = false
 
@@ -17,6 +20,7 @@ var is_open: bool = false
 
 var _tween: Tween
 var _closed_angle: float = 0.0
+var _target_angle: float = 0.0
 
 @onready var _interactable: Interactable = %Interactable
 @onready var _slam_zone: Area3D = %SlamZone
@@ -26,6 +30,7 @@ func _ready() -> void:
 	_closed_angle = rotation.y
 	_interactable.interacted.connect(_on_interacted)
 	_update_prompt()
+	multiplayer.peer_connected.connect(_send_state)
 
 
 func _physics_process(_delta: float) -> void:
@@ -33,8 +38,48 @@ func _physics_process(_delta: float) -> void:
 		return
 	for body: Node3D in _slam_zone.get_overlapping_bodies():
 		var player: Player = body as Player
-		if player != null and player.is_sprinting and _is_running_at_door(player):
+		# Each peer watches its own player, so a slam does not wait for the network.
+		if player == null or not player.is_multiplayer_authority():
+			continue
+		if player.is_sprinting and _is_running_at_door(player):
+			if multiplayer.is_server():
+				_set_open(player, SLAM_SECONDS)
+			else:
+				_request_slam.rpc_id(1)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_slam() -> void:
+	if not multiplayer.is_server() or is_open or is_locked:
+		return
+	var sender: String = str(multiplayer.get_remote_sender_id())
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if str(player.name) != sender:
+			continue
+		if player.global_position.distance_to(_slam_zone.global_position) <= MAX_SLAM_DISTANCE:
 			_set_open(player, SLAM_SECONDS)
+
+
+## Brings a newly connected peer up to date.
+func _send_state(peer_id: int) -> void:
+	if multiplayer.is_server():
+		var angle: float = _target_angle if is_open else _closed_angle
+		_apply_state.rpc_id(peer_id, is_open, angle, 0.0)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_state(open: bool, angle: float, seconds: float) -> void:
+	is_open = open
+	_target_angle = angle
+	_update_prompt()
+	if _tween != null:
+		_tween.kill()
+	if is_zero_approx(seconds):
+		rotation.y = angle
+		return
+	_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	_tween.tween_property(self, "rotation:y", angle, seconds)
 
 
 func _on_interacted(player: Player) -> void:
@@ -44,9 +89,7 @@ func _on_interacted(player: Player) -> void:
 	if is_open:
 		if _is_swing_blocked():
 			return
-		is_open = false
-		_swing_to(_closed_angle, OPEN_SECONDS)
-		_update_prompt()
+		_apply_state.rpc(false, _closed_angle, OPEN_SECONDS)
 	else:
 		_set_open(player, OPEN_SECONDS)
 
@@ -82,16 +125,8 @@ func _is_swing_blocked() -> bool:
 ## Opens away from the player.
 func _set_open(player: Player, seconds: float) -> void:
 	var side: float = signf(_to_closed_space(player.global_position).z)
-	is_open = true
-	_swing_to(_closed_angle + OPEN_ANGLE * (side if side != 0.0 else 1.0), seconds)
-	_update_prompt()
-
-
-func _swing_to(angle: float, seconds: float) -> void:
-	if _tween != null:
-		_tween.kill()
-	_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	_tween.tween_property(self, "rotation:y", angle, seconds)
+	var angle: float = _closed_angle + OPEN_ANGLE * (side if side != 0.0 else 1.0)
+	_apply_state.rpc(true, angle, seconds)
 
 
 func _update_prompt() -> void:

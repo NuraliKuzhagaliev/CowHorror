@@ -49,10 +49,38 @@ func test_leaving_returns_to_solo_and_the_host_notices() -> void:
 	assert_true(client.multiplayer.is_server())
 
 
+func test_a_joiner_gets_a_character_and_the_host_cannot_start_until_ready() -> void:
+	var host: Node = _new_end()
+	host.call("host", PORT)
+	var client: Node = _new_end()
+	client.call("join", "127.0.0.1", PORT)
+	await wait_until(func() -> bool: return client.get("registry").entries.size() == 2, TIMEOUT_SECONDS)
+	assert_eq(client.get("registry").entries.size(), 2)
+	assert_false(host.call("start_game"))
+	client.call("choose_character", 3)
+	client.call("set_ready", true)
+	await wait_until(func() -> bool: return host.get("registry").can_start(), TIMEOUT_SECONDS)
+	assert_eq(host.get("registry").owner_of(3), client.multiplayer.get_unique_id())
+	assert_true(host.call("start_game"))
+	await wait_until(func() -> bool: return client.get("is_started"), TIMEOUT_SECONDS)
+	assert_true(client.get("is_started"))
+
+
+func test_nobody_can_join_after_start() -> void:
+	var host: Node = _new_end()
+	host.call("host", PORT)
+	assert_true(host.call("start_game"))
+	_new_end().call("join", "127.0.0.1", PORT)
+	await wait_seconds(1.0)
+	assert_true(host.multiplayer.get_peers().is_empty())
+
+
 func _new_end() -> Node:
 	var end: Node = NET.new()
 	end.name = "End%d" % _ends.size()
+	# The branch must exist before _ready() connects to its signals.
+	var path: NodePath = NodePath(str(get_path()) + "/" + end.name)
+	get_tree().set_multiplayer(MultiplayerAPI.create_default_interface(), path)
 	add_child(end)
-	get_tree().set_multiplayer(MultiplayerAPI.create_default_interface(), end.get_path())
 	_ends.append(end)
 	return end

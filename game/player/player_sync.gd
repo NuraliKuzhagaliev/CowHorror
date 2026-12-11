@@ -1,0 +1,64 @@
+class_name PlayerSync
+extends MultiplayerSynchronizer
+## The owner publishes where its body is; everyone else shows it, smoothed.
+
+## Another player's flashlight casts shadows only this close to the viewer.
+const SHADOW_DISTANCE: float = 20.0
+
+@export var player: Player
+@export var visual: Node3D
+@export var head: Node3D
+@export var flashlight: Flashlight
+
+## Replicated values.
+var net_position: Vector3 = Vector3.ZERO
+var net_yaw: float = 0.0
+var net_crouched: bool = false
+var net_pitch: float = 0.0
+var net_flashlight: bool = false
+
+var _interpolator: NetInterpolator = NetInterpolator.new()
+
+
+func _ready() -> void:
+	if is_multiplayer_authority():
+		_publish()
+		return
+	synchronized.connect(_on_synchronized)
+
+
+func _physics_process(_delta: float) -> void:
+	if is_multiplayer_authority():
+		_publish()
+	elif _interpolator.sample(_now()):
+		player.global_position = _interpolator.position
+		player.rotation.y = _interpolator.yaw
+		visual.scale.y = Stance.CROUCH_HEIGHT / Stance.STAND_HEIGHT if net_crouched else 1.0
+		_show_flashlight()
+
+
+func _publish() -> void:
+	net_position = player.global_position
+	net_yaw = player.rotation.y
+	net_crouched = (player.get_node(^"%Stance") as Stance).is_crouched
+	net_pitch = player.get_pitch()
+	net_flashlight = flashlight.is_on
+
+
+func _show_flashlight() -> void:
+	head.position.y = Stance.CROUCH_EYE if net_crouched else Stance.STAND_EYE
+	head.rotation.x = net_pitch
+	if flashlight.is_on != net_flashlight:
+		flashlight.set_on(net_flashlight)
+	var viewer: Camera3D = player.get_viewport().get_camera_3d()
+	if viewer != null:
+		var distance: float = viewer.global_position.distance_to(flashlight.global_position)
+		flashlight.shadow_enabled = distance <= SHADOW_DISTANCE
+
+
+func _on_synchronized() -> void:
+	_interpolator.push(_now(), net_position, net_yaw)
+
+
+func _now() -> float:
+	return Time.get_ticks_usec() / 1000000.0

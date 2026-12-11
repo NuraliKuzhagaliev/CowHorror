@@ -7,11 +7,40 @@
 [ext_resource type="Script" path="res://game/player/camera_feel.gd" id="6_camera"]
 [ext_resource type="Script" path="res://game/player/flashlight.gd" id="7_flash"]
 [ext_resource type="Script" path="res://game/player/interactor.gd" id="8_use"]
+[ext_resource type="Script" path="res://game/player/player_sync.gd" id="9_sync"]
 [ext_resource type="AudioStream" path="res://assets/audio/sfx/breathing_placeholder.wav" id="4_breath"]
 
 [sub_resource type="CapsuleShape3D" id="capsule"]
 radius = 0.3
 height = 1.75
+
+[sub_resource type="StandardMaterial3D" id="body_material"]
+albedo_color = Color(0.2, 0.4, 0.6, 1)
+
+[sub_resource type="CapsuleMesh" id="body_mesh"]
+material = SubResource("body_material")
+radius = 0.3
+height = 1.75
+
+[sub_resource type="BoxMesh" id="face_mesh"]
+size = Vector3(0.3, 0.1, 0.1)
+
+[sub_resource type="SceneReplicationConfig" id="replication"]
+properties/0/path = NodePath("Sync:net_position")
+properties/0/spawn = true
+properties/0/replication_mode = 1
+properties/1/path = NodePath("Sync:net_yaw")
+properties/1/spawn = true
+properties/1/replication_mode = 1
+properties/2/path = NodePath("Sync:net_crouched")
+properties/2/spawn = true
+properties/2/replication_mode = 1
+properties/3/path = NodePath("Sync:net_pitch")
+properties/3/spawn = true
+properties/3/replication_mode = 1
+properties/4/path = NodePath("Sync:net_flashlight")
+properties/4/spawn = true
+properties/4/replication_mode = 1
 
 [node name="Player" type="CharacterBody3D" groups=["players"]]
 collision_layer = 2
@@ -28,7 +57,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.62, 0)
 
 [node name="Camera" type="Camera3D" parent="Head" node_paths=PackedStringArray("player", "stamina")]
 unique_name_in_owner = true
-current = true
 fov = 75.0
 script = ExtResource("6_camera")
 player = NodePath("../..")
@@ -60,6 +88,35 @@ unique_name_in_owner = true
 script = ExtResource("2_stamina")
 
 [node name="Breathing" type="AudioStreamPlayer" parent="." node_paths=PackedStringArray("stamina")]
+unique_name_in_owner = true
 stream = ExtResource("4_breath")
 script = ExtResource("3_breathing")
 stamina = NodePath("../Stamina")
+
+[node name="Body" type="Node3D" parent="."]
+unique_name_in_owner = true
+visible = false
+
+[node name="Capsule" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.875, 0)
+mesh = SubResource("body_mesh")
+
+[node name="Face" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, -0.3)
+mesh = SubResource("face_mesh")
+
+[node name="NameTag" type="Label3D" parent="Body"]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
+billboard = 1
+font_size = 48
+outline_size = 12
+
+[node name="Sync" type="MultiplayerSynchronizer" parent="." node_paths=PackedStringArray("player", "visual", "head", "flashlight")]
+replication_interval = 0.033
+replication_config = SubResource("replication")
+script = ExtResource("9_sync")
+player = NodePath("..")
+visual = NodePath("../Body")
+head = NodePath("../Head")
+flashlight = NodePath("../Head/Camera/Flashlight")

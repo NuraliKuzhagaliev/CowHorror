@@ -182,6 +182,8 @@ If any check fails, the request is ignored. In development builds the failure is
    - **only then** starts the monsters, the Director and the timers;
    - hides the loading screen with RPC `apply_level_started()`.
 
+> **As built (2026-12-11):** `core/level_loader.gd` does these steps. Instead of a `LevelSpawner`, step 3 is an RPC and every peer instantiates the preloaded level itself; joining happens only in the lobby, so nobody needs a level replayed to them.
+
 ### 5.6 Smooth movement (interpolation)
 
 - Synced positions arrive irregularly; packets 2–4 frames apart are normal. Snapping to each packet looks jittery.

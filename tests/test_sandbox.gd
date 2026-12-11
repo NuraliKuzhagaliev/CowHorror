@@ -2,6 +2,7 @@ extends GutTest
 ## Walks the player over the sandbox obstacles, so level or movement changes can't break them.
 
 const SANDBOX: PackedScene = preload("res://levels/sandbox/sandbox.tscn")
+const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 
 var _player: Player
 
@@ -9,7 +10,8 @@ var _player: Player
 func before_each() -> void:
 	var level: Node = SANDBOX.instantiate()
 	add_child_autofree(level)
-	_player = level.get_node("Player")
+	_player = PLAYER.instantiate()
+	level.add_child(_player)
 
 
 func after_each() -> void:

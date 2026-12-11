@@ -20,6 +20,10 @@ const HARD_LANDING_HEIGHT: float = 2.0
 const LANDING_TRAUMA: float = 0.4
 const CLIMB_UP_SECONDS: float = 0.45
 const CLIMB_OVER_SECONDS: float = 0.25
+## PLACEHOLDER: capsule colours until the characters are modelled (Stage 10).
+const BODY_COLORS: Array[Color] = [
+	Color(0.2, 0.4, 0.6), Color(0.65, 0.25, 0.3), Color(0.25, 0.5, 0.25), Color(0.75, 0.6, 0.2)
+]
 
 @export var walk_speed: float = 3.74
 @export var sprint_speed: float = 5.2
@@ -35,6 +39,8 @@ const CLIMB_OVER_SECONDS: float = 0.25
 
 var is_sprinting: bool = false
 var is_climbing: bool = false
+## Index into PlayerRegistry.CHARACTERS.
+var character: int = 0
 
 var _pitch: float = 0.0
 var _fall_start_height: float = 0.0
@@ -48,7 +54,17 @@ var _step_debt: float = 0.0
 @onready var _camera: Camera3D = %Camera
 
 
+func _enter_tree() -> void:
+	# Spawned players are named after their peer id. This must happen before _ready().
+	if str(name).is_valid_int():
+		set_multiplayer_authority(str(name).to_int())
+
+
 func _ready() -> void:
+	if not is_multiplayer_authority():
+		_become_remote()
+		return
+	_camera.make_current()
 	# The head follows the body by hand so that looking around has no delay.
 	_head.top_level = true
 	_head.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -97,6 +113,21 @@ func _move(delta: float) -> void:
 	_try_step_up()
 
 
+## Another peer's body: no input, no camera, just something to see.
+func _become_remote() -> void:
+	set_physics_process(false)
+	set_process(false)
+	set_process_unhandled_input(false)
+	for part: Node in [_camera, %Flashlight, %Interactor, %Breathing]:
+		part.process_mode = Node.PROCESS_MODE_DISABLED
+	(%Interactor as Interactor).enabled = false
+	(%Body as Node3D).visible = true
+	(%NameTag as Label3D).text = PlayerRegistry.CHARACTERS[character]
+	var paint: StandardMaterial3D = StandardMaterial3D.new()
+	paint.albedo_color = BODY_COLORS[character]
+	(%Body.get_node(^"Capsule") as MeshInstance3D).material_override = paint
+
+
 ## Turns the body (left/right) and the head (up/down) by a mouse movement in pixels.
 func look(mouse_delta: Vector2) -> void:
 	var scale_factor: float = Settings.mouse_sensitivity * MOUSE_RADIANS_PER_PIXEL
@@ -105,8 +136,23 @@ func look(mouse_delta: Vector2) -> void:
 	_pitch = clampf(_pitch - vertical * scale_factor, -PITCH_LIMIT, PITCH_LIMIT)
 
 
+## Shows a HUD line to whoever plays this body.
 func show_message(message_key: String) -> void:
-	message_requested.emit(message_key)
+	if is_multiplayer_authority():
+		message_requested.emit(message_key)
+	else:
+		_receive_message.rpc_id(get_multiplayer_authority(), message_key)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _receive_message(message_key: String) -> void:
+	if multiplayer.get_remote_sender_id() == 1:
+		message_requested.emit(message_key)
+
+
+## How far up or down the player looks, in radians.
+func get_pitch() -> float:
+	return _pitch
 
 
 ## True if a standing body has room with its feet at this point.

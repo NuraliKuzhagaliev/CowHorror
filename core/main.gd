@@ -1,11 +1,178 @@
 extends Node
 ## The one scene the game always runs (docs/TECH_ARCHITECTURE.md section 3).
 ## The 3D world is drawn at low resolution; the UI stays sharp.
+## Solo starts at once; hosting or joining goes through the lobby first.
 
-@onready var _level: Node = %Level
+const PLAYER_SCENE: PackedScene = preload("res://game/player/player.tscn")
+const LEVELS: Array[String] = [
+	"res://levels/sandbox/sandbox.tscn", "res://levels/sandbox/sandbox_b.tscn"
+]
+const SPAWN_POINT: Vector3 = Vector3(0.0, 0.0, 9.0)
+## Side by side, so nobody appears inside another player.
+const SPAWN_SPACING: float = 1.0
+
+@onready var _players: Node = %Players
+@onready var _spawner: MultiplayerSpawner = %PlayerSpawner
 @onready var _hud: Hud = %Hud
+@onready var _menu: PanelContainer = %DevMenu
+@onready var _lobby: PanelContainer = %Lobby
+@onready var _loader: LevelLoader = %LevelLoader
+@onready var _loading: Control = %Loading
+
+var _level_index: int = 0
 
 
 func _ready() -> void:
-	var player: Player = _level.find_children("*", "CharacterBody3D", true, false)[0]
-	_hud.bind(player)
+	_spawner.spawn_function = _create_player
+	_players.child_entered_tree.connect(_on_player_added)
+	_menu.connect(&"host_requested", _host)
+	_menu.connect(&"join_requested", _join)
+	_menu.connect(&"leave_requested", _return_to_solo.bind("Solo"))
+	Net.started.connect(_on_game_started)
+	Net.player_left.connect(_on_player_left)
+	_loader.level_ready.connect(_spawn_everyone)
+	_loader.loading_changed.connect(func(is_loading: bool) -> void: _loading.visible = is_loading)
+	_menu.connect(&"next_level_requested", _next_level)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	multiplayer.connected_to_server.connect(_menu.call.bind(&"show_status", "Connected"))
+	multiplayer.connection_failed.connect(_drop_to_solo.bind("MSG_CONNECT_FAILED"))
+	multiplayer.server_disconnected.connect(_drop_to_solo.bind("MSG_HOST_LEFT"))
+	_spawn(1)
+	_apply_command_line()
+
+
+func _process(_delta: float) -> void:
+	_hud.show_connection(_describe_connection())
+
+
+## Two windows look alike, so each one always says what it is.
+func _describe_connection() -> String:
+	var peer: MultiplayerPeer = multiplayer.multiplayer_peer
+	if peer is OfflineMultiplayerPeer:
+		return "NOT CONNECTED (Esc: Host or Join)"
+	if peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return "CONNECTING..."
+	var role: String = "HOST" if multiplayer.is_server() else "JOINED"
+	return "%s, players: %d" % [role, Net.registry.entries.size()]
+
+
+## Development shortcuts: --host, --join or --join=<address>.
+func _apply_command_line() -> void:
+	for argument: String in OS.get_cmdline_args() + OS.get_cmdline_user_args():
+		if argument == "--host":
+			_host()
+		elif argument == "--join":
+			_join("127.0.0.1")
+		elif argument.begins_with("--join="):
+			_join(argument.trim_prefix("--join="))
+
+
+func _host() -> void:
+	_return_to_solo("Solo")
+	var error: Error = Net.host()
+	if error != OK:
+		_menu.call(&"show_status", "Could not host: " + error_string(error))
+		return
+	_enter_lobby()
+	_menu.call(&"show_status", "Hosting")
+
+
+func _join(address: String) -> void:
+	_return_to_solo("Solo")
+	var error: Error = Net.join(address)
+	if error != OK:
+		_menu.call(&"show_status", "Could not join: " + error_string(error))
+		return
+	# The host spawns everyone, including us, after the lobby.
+	_enter_lobby()
+	_menu.call(&"show_status", "Connecting...")
+
+
+func _return_to_solo(status: String) -> void:
+	Net.leave()
+	_lobby.visible = false
+	_remove_players()
+	_loader.cancel()
+	# A fresh room, so nothing from the session stays behind.
+	_level_index = 0
+	_loader.show_level(load(LEVELS[0]) as PackedScene)
+	_spawn(1)
+	_menu.call(&"show_status", status)
+
+
+func _enter_lobby() -> void:
+	_remove_players()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_lobby.call(&"open")
+
+
+func _on_game_started() -> void:
+	_lobby.visible = false
+	if multiplayer.is_server():
+		_change_level(0)
+
+
+## Host only: players leave the old room before it is swapped.
+func _change_level(index: int) -> void:
+	if _loader.is_loading:
+		return
+	_level_index = index
+	_remove_players()
+	_loader.change_level(LEVELS[index])
+
+
+func _next_level() -> void:
+	if multiplayer.is_server() and Net.is_started:
+		_change_level((_level_index + 1) % LEVELS.size())
+
+
+func _spawn_everyone() -> void:
+	var peers: Array = Net.registry.entries.keys()
+	peers.sort()
+	for peer_id: int in peers:
+		_spawn(peer_id, Net.registry.entries[peer_id]["character"])
+
+
+func _drop_to_solo(message_key: String) -> void:
+	_return_to_solo("Solo")
+	_hud.show_message(tr(message_key))
+
+
+func _on_player_left(character: int) -> void:
+	_hud.show_message(tr("MSG_PLAYER_LEFT") % tr(PlayerRegistry.CHARACTERS[character]))
+
+
+## Host only: creates a player here and on every client.
+func _spawn(peer_id: int, character: int = 0) -> void:
+	var slot: int = _players.get_child_count()
+	_spawner.spawn([peer_id, SPAWN_POINT + Vector3.RIGHT * SPAWN_SPACING * slot, character])
+
+
+## Runs on every peer. The data carries the position, because the host does not own the body.
+func _create_player(data: Array) -> Node:
+	var player: Player = PLAYER_SCENE.instantiate()
+	var peer_id: int = data[0]
+	player.name = str(peer_id)
+	player.position = data[1]
+	player.character = data[2]
+	return player
+
+
+func _remove_players() -> void:
+	for player: Node in _players.get_children():
+		# Freed at once so that the name is free for the next spawn.
+		_players.remove_child(player)
+		player.queue_free()
+
+
+func _on_peer_disconnected(peer_id: int) -> void:
+	var player: Node = _players.get_node_or_null(str(peer_id))
+	if multiplayer.is_server() and player != null:
+		player.queue_free()
+
+
+func _on_player_added(node: Node) -> void:
+	if not node.is_node_ready():
+		await node.ready
+	if node.is_multiplayer_authority():
+		_hud.bind(node as Player)

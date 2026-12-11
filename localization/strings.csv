@@ -4,3 +4,18 @@ PROMPT_CLOSE,Close,Закрыть
 PROMPT_CLIMB,Climb,Залезть
 PROMPT_SWITCH,Switch,Выключатель
 MSG_LOCKED,Locked. Needs a key.,Заперто. Нужен ключ.
+CHAR_TIMUR,Timur,Тимур
+CHAR_ALINA,Alina,Алина
+CHAR_DANIL,Danil,Данил
+CHAR_KIRA,Kira,Кира
+UI_EMPTY_SLOT,Empty slot,Свободно
+UI_YOU,you,вы
+UI_HOST,host,хост
+UI_READY,ready,готов
+UI_NOT_READY,not ready,не готов
+UI_READY_BUTTON,Ready,Готов
+UI_START,Start,Начать
+UI_LOADING,Loading...,Загрузка...
+MSG_HOST_LEFT,The host left.,Хост вышел из игры.
+MSG_CONNECT_FAILED,Could not connect.,Не удалось подключиться.
+MSG_PLAYER_LEFT,%s left.,%s — вышел из игры.

@@ -1,0 +1,269 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/interaction/climbable.gd" id="2_powch"]
+[ext_resource type="Script" path="res://game/interaction/interactable.gd" id="3_0psug"]
+[ext_resource type="PackedScene" path="res://game/interaction/door.tscn" id="4_hrvvi"]
+[ext_resource type="Script" path="res://game/interaction/light_switch.gd" id="5_2roq2"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/test_beep_placeholder.wav" id="6_fk1xc"]
+[ext_resource type="Script" path="res://game/interaction/test_beeper.gd" id="7_6fwow"]
+
+[sub_resource type="Image" id="Image_6idi3"]
+data = {
+"data": PackedByteArray(140, 140, 145, 114, 114, 119, 114, 114, 119, 140, 140, 145),
+"format": "RGB8",
+"height": 2,
+"mipmaps": false,
+"width": 2
+}
+
+[sub_resource type="ImageTexture" id="ImageTexture_oksox"]
+image = SubResource("Image_6idi3")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_s1ctw"]
+albedo_texture = SubResource("ImageTexture_oksox")
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+uv1_triplanar = true
+uv1_world_triplanar = true
+texture_filter = 0
+
+[sub_resource type="Environment" id="Environment_2va2y"]
+background_mode = 1
+background_color = Color(0.35, 0.16, 0.12, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 1, 1, 1)
+ambient_light_energy = 0.1
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_sh2xs"]
+size = Vector3(3, 1.2, 1.5)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tpfln"]
+albedo_color = Color(0.5, 0.42, 0.3, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_2218n"]
+material = SubResource("StandardMaterial3D_tpfln")
+size = Vector3(3, 1.2, 1.5)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_j0yby"]
+size = Vector3(0.2, 0.3, 0.1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_saigg"]
+albedo_color = Color(0.75, 0.74, 0.68, 1)
+
+[sub_resource type="StandardMaterial3D" id="switch_button"]
+albedo_color = Color(0.8, 0.2, 0.15, 1)
+
+[sub_resource type="BoxMesh" id="switch_button_mesh"]
+material = SubResource("switch_button")
+size = Vector3(0.05, 0.08, 0.03)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ia0wb"]
+material = SubResource("StandardMaterial3D_saigg")
+size = Vector3(0.16, 0.24, 0.04)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tx1dy"]
+albedo_color = Color(0.35, 0.05, 0.05, 1)
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_p1wtp"]
+material = SubResource("StandardMaterial3D_tx1dy")
+height = 2.2
+
+[node name="SandboxB" type="Node3D" unique_id=1004176248]
+
+[node name="Geometry" type="CSGCombiner3D" parent="." unique_id=1370496591]
+use_collision = true
+collision_mask = 0
+
+[node name="Floor" type="CSGBox3D" parent="Geometry" unique_id=1092982190]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+size = Vector3(24, 1, 24)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="WallNorth" type="CSGBox3D" parent="Geometry" unique_id=1281607042]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, -12.25)
+size = Vector3(24, 3.5, 0.5)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="WallSouth" type="CSGBox3D" parent="Geometry" unique_id=225238042]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, 12.25)
+size = Vector3(24, 3.5, 0.5)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="WallWest" type="CSGBox3D" parent="Geometry" unique_id=1261070428]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.25, 1.75, 0)
+size = Vector3(0.5, 3.5, 24)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="WallEast" type="CSGBox3D" parent="Geometry" unique_id=227875051]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.25, 1.75, 0)
+size = Vector3(0.5, 3.5, 24)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="Step1" type="CSGBox3D" parent="Geometry" unique_id=1290558631]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.1, 1)
+size = Vector3(2, 0.2, 0.35)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="Step2" type="CSGBox3D" parent="Geometry" unique_id=387419971]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.2, 0.65)
+size = Vector3(2, 0.4, 0.35)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="Step3" type="CSGBox3D" parent="Geometry" unique_id=235147752]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.3, 0.3)
+size = Vector3(2, 0.6, 0.35)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="Step4" type="CSGBox3D" parent="Geometry" unique_id=199634642]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.4, -0.05)
+size = Vector3(2, 0.8, 0.35)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="Step5" type="CSGBox3D" parent="Geometry" unique_id=1028573182]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.5, -0.4)
+size = Vector3(2, 1, 0.35)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="Step6" type="CSGBox3D" parent="Geometry" unique_id=202115676]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.6, -0.75)
+size = Vector3(2, 1.2, 0.35)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="Platform" type="CSGBox3D" parent="Geometry" unique_id=1147757607]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.6, -1.925)
+size = Vector3(2, 1.2, 2)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="Ramp30" type="CSGBox3D" parent="Geometry" unique_id=1511547934]
+transform = Transform3D(1, 0, 0, 0, 0.8660254, -0.5, 0, 0.5, 0.8660254, -4, 0.51339746, -0.08923042)
+size = Vector3(2, 0.2, 2.4)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="Ramp50" type="CSGBox3D" parent="Geometry" unique_id=878439534]
+transform = Transform3D(1, 0, 0, 0, 0.64278764, -0.76604444, 0, 0.76604444, 0.64278764, -0.5, 0.6857212, 0.29407084)
+size = Vector3(2, 0.2, 1.9581109)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="LowCeiling" type="CSGBox3D" parent="Geometry" unique_id=1087883144]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.475, -6)
+size = Vector3(3, 0.25, 3)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="LowWallLeft" type="CSGBox3D" parent="Geometry" unique_id=946606342]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.375, 0.675, -6)
+size = Vector3(0.25, 1.35, 3)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="LowWallRight" type="CSGBox3D" parent="Geometry" unique_id=2013511941]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.625, 0.675, -6)
+size = Vector3(0.25, 1.35, 3)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="DoorPostLeft" type="CSGBox3D" parent="Geometry" unique_id=1310237965]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.75, 1.3, 4)
+size = Vector3(1.5, 2.6, 0.2)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="DoorPostRight" type="CSGBox3D" parent="Geometry" unique_id=832508118]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.25, 1.3, 4)
+size = Vector3(1.5, 2.6, 0.2)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="DoorLintel" type="CSGBox3D" parent="Geometry" unique_id=403979664]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 2.35, 4)
+size = Vector3(1, 0.5, 0.2)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="CorridorLeft" type="CSGBox3D" parent="Geometry" unique_id=1360224792]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.125, 1.2, 5)
+size = Vector3(0.25, 2.4, 8)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="CorridorRight" type="CSGBox3D" parent="Geometry" unique_id=1066833541]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.875, 1.2, 5)
+size = Vector3(0.25, 2.4, 8)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="CorridorRoof" type="CSGBox3D" parent="Geometry" unique_id=1053001943]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 2.525, 5)
+size = Vector3(2, 0.25, 8)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="LockedPostLeft" type="CSGBox3D" parent="Geometry" unique_id=115681951]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.3, -9)
+size = Vector3(1, 2.6, 0.2)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="LockedPostRight" type="CSGBox3D" parent="Geometry" unique_id=2119295184]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 1.3, -9)
+size = Vector3(1, 2.6, 0.2)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="LockedLintel" type="CSGBox3D" parent="Geometry" unique_id=1772317065]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 2.35, -9)
+size = Vector3(1, 0.5, 0.2)
+material = SubResource("StandardMaterial3D_s1ctw")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1576520964]
+transform = Transform3D(0.81915206, -0.46984634, 0.32898995, 0, 0.57357645, 0.81915206, -0.57357645, -0.6710101, 0.46984634, 0, 0, 0)
+shadow_enabled = true
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=539511293]
+environment = SubResource("Environment_2va2y")
+
+[node name="Ledge" type="StaticBody3D" parent="." unique_id=1865715802]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.6, -2)
+script = ExtResource("2_powch")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ledge" unique_id=1016956137]
+shape = SubResource("BoxShape3D_sh2xs")
+
+[node name="Mesh" type="MeshInstance3D" parent="Ledge" unique_id=1247755864]
+mesh = SubResource("BoxMesh_2218n")
+
+[node name="Interactable" type="Node" parent="Ledge" unique_id=1129161444]
+script = ExtResource("3_0psug")
+prompt_key = "PROMPT_CLIMB"
+is_local = true
+
+[node name="Door" parent="." unique_id=38927159 instance=ExtResource("4_hrvvi")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0, 4)
+
+[node name="LockedDoor" parent="." unique_id=1588577274 instance=ExtResource("4_hrvvi")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0, -9)
+is_locked = true
+
+[node name="CorridorLamp" type="OmniLight3D" parent="." unique_id=628807652]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 2.1, 5)
+visible = false
+light_color = Color(1, 0.8, 0.5, 1)
+shadow_enabled = true
+
+[node name="LightSwitch" type="StaticBody3D" parent="." unique_id=1676941406 node_paths=PackedStringArray("lamp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.125, 1.3, 9.05)
+script = ExtResource("5_2roq2")
+lamp = NodePath("../CorridorLamp")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LightSwitch" unique_id=242611406]
+shape = SubResource("BoxShape3D_j0yby")
+
+[node name="Mesh" type="MeshInstance3D" parent="LightSwitch" unique_id=1976667119]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.03)
+mesh = SubResource("BoxMesh_ia0wb")
+
+[node name="Button" type="MeshInstance3D" parent="LightSwitch"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.005)
+mesh = SubResource("switch_button_mesh")
+
+[node name="Interactable" type="Node" parent="LightSwitch" unique_id=2066183036]
+script = ExtResource("3_0psug")
+prompt_key = "PROMPT_SWITCH"
+
+[node name="TestBeeper" type="AudioStreamPlayer3D" parent="." unique_id=2008473886]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, 1.2, 6)
+stream = ExtResource("6_fk1xc")
+unit_size = 4.0
+script = ExtResource("7_6fwow")
+
+[node name="MonsterDummy" type="MeshInstance3D" parent="." unique_id=1244074148 groups=["monsters"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 1.1, -10)
+mesh = SubResource("CapsuleMesh_p1wtp")

@@ -13,6 +13,7 @@ var _message_left: float = 0.0
 @onready var _prompt: Label = %Prompt
 @onready var _message: Label = %Message
 @onready var _fps: Label = %Fps
+@onready var _connection: Label = %Connection
 @onready var _darkness: ColorRect = %Darkness
 
 
@@ -24,6 +25,11 @@ func _process(delta: float) -> void:
 	if _stamina != null:
 		var tired: float = clampf(1.0 - _stamina.value / Stamina.MAXIMUM / DARKEN_BELOW, 0.0, 1.0)
 		(_darkness.material as ShaderMaterial).set_shader_parameter(&"strength", tired * DARKEN_STRENGTH)
+
+
+## The line under the FPS counter that says whether anyone is connected.
+func show_connection(text: String) -> void:
+	_connection.text = text
 
 
 ## Shows the prompts and messages of this player.
@@ -38,5 +44,10 @@ func _on_prompt_changed(prompt_key: String) -> void:
 
 
 func _on_message_requested(message_key: String) -> void:
-	_message.text = tr(message_key)
+	show_message(tr(message_key))
+
+
+## A short line in the lower part of the screen.
+func show_message(text: String) -> void:
+	_message.text = text
 	_message_left = MESSAGE_SECONDS

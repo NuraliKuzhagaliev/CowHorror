@@ -1,0 +1,42 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/lobby/lobby.gd" id="1_lobby"]
+[ext_resource type="FontFile" path="res://assets/fonts/pt_sans/PT_Sans-Web-Regular.ttf" id="2_font"]
+
+[sub_resource type="Theme" id="theme"]
+default_font = ExtResource("2_font")
+default_font_size = 24
+
+[node name="Lobby" type="PanelContainer"]
+visible = false
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -300.0
+offset_top = -140.0
+offset_right = 300.0
+offset_bottom = 140.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = SubResource("theme")
+script = ExtResource("1_lobby")
+
+[node name="Rows" type="VBoxContainer" parent="."]
+theme_override_constants/separation = 16
+
+[node name="Slots" type="VBoxContainer" parent="Rows"]
+unique_name_in_owner = true
+
+[node name="Characters" type="HBoxContainer" parent="Rows"]
+unique_name_in_owner = true
+alignment = 1
+
+[node name="Ready" type="Button" parent="Rows"]
+unique_name_in_owner = true
+toggle_mode = true
+text = "UI_READY_BUTTON"
+
+[node name="Start" type="Button" parent="Rows"]
+unique_name_in_owner = true
+text = "UI_START"

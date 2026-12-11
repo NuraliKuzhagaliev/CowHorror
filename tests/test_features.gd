@@ -2,6 +2,7 @@ extends GutTest
 ## Crouch, jump, climbing, doors, the switch, the flashlight and the main scene.
 
 const SANDBOX: PackedScene = preload("res://levels/sandbox/sandbox.tscn")
+const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 const MAIN: PackedScene = preload("res://core/main.tscn")
 ## Mouse pixels that tilt the view down enough to look at a ledge or a switch.
 const LOOK_DOWN_LEDGE: Vector2 = Vector2(0.0, 200.0)
@@ -14,7 +15,8 @@ var _player: Player
 func before_each() -> void:
 	_level = SANDBOX.instantiate()
 	add_child_autofree(_level)
-	_player = _level.get_node("Player")
+	_player = PLAYER.instantiate()
+	_level.add_child(_player)
 
 
 func after_each() -> void:
@@ -142,6 +144,17 @@ func test_main_scene_draws_at_half_size_and_passes_keys_to_the_player() -> void:
 	assert_true((viewport.find_child("Flashlight", true, false) as Flashlight).is_on)
 
 
+func test_another_peers_player_is_visible_and_ignores_local_input() -> void:
+	var remote: Player = PLAYER.instantiate()
+	remote.name = "99"
+	_level.add_child(remote)
+	await wait_physics_frames(2)
+	assert_true((remote.get_node("Body") as Node3D).visible)
+	assert_false(remote.is_physics_processing())
+	assert_false((remote.get_node("Head/Camera") as Camera3D).current)
+	assert_true((_player.get_node("Head/Camera") as Camera3D).current)
+
+
 func test_every_text_key_has_english_and_russian() -> void:
 	var file: FileAccess = FileAccess.open("res://localization/strings.csv", FileAccess.READ)
 	assert_eq(file.get_csv_line(), PackedStringArray(["keys", "en", "ru"]))
@@ -224,3 +237,18 @@ func _add_box(size: Vector3, center: Vector3) -> void:
 	body.add_child(collision)
 	body.position = center
 	_level.add_child(body)
+
+
+func test_the_loader_swaps_the_room_when_playing_alone() -> void:
+	_level.free()
+	var main: Node = MAIN.instantiate()
+	add_child_autofree(main)
+	await wait_process_frames(3)
+	var loader: LevelLoader = main.get_node("Screen/SubViewport/LevelLoader")
+	watch_signals(loader)
+	var old: Node = main.get_node("Screen/SubViewport/Level")
+	loader.change_level("res://levels/sandbox/sandbox_b.tscn")
+	await wait_for_signal(loader.level_ready, 5.0)
+	assert_signal_emitted(loader, "level_ready")
+	assert_false(loader.is_loading)
+	assert_ne(main.get_node("Screen/SubViewport/Level"), old)

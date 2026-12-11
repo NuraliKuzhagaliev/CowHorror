@@ -24,12 +24,13 @@ var _flicker_time: float = 0.0
 
 func _ready() -> void:
 	visible = false
+	# A teammate's flashlight never runs _process(), so it needs its brightness now.
+	light_energy = FULL_ENERGY
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"flashlight"):
-		is_on = not is_on
-		visible = is_on
+		set_on(not is_on)
 
 
 func _process(delta: float) -> void:
@@ -47,6 +48,11 @@ func _process(delta: float) -> void:
 	if charge < LOW_CHARGE or is_monster_near():
 		energy *= _flicker()
 	light_energy = energy
+
+
+func set_on(on: bool) -> void:
+	is_on = on
+	visible = on
 
 
 func drain(seconds: float) -> void:

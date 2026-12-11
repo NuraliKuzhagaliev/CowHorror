@@ -1,0 +1,53 @@
+extends PanelContainer
+## Four slots: pick a character, press Ready; the host presses Start.
+
+@onready var _slots: VBoxContainer = %Slots
+@onready var _characters: HBoxContainer = %Characters
+@onready var _ready_button: Button = %Ready
+@onready var _start_button: Button = %Start
+
+
+func _ready() -> void:
+	for character: int in PlayerRegistry.CHARACTERS.size():
+		var button: Button = Button.new()
+		button.text = PlayerRegistry.CHARACTERS[character]
+		button.pressed.connect(Net.choose_character.bind(character))
+		_characters.add_child(button)
+	for slot: int in PlayerRegistry.MAX_PLAYERS:
+		_slots.add_child(Label.new())
+	_ready_button.toggled.connect(Net.set_ready)
+	_start_button.pressed.connect(Net.start_game)
+	Net.registry_changed.connect(_refresh)
+
+
+## Shows the lobby from a clean state.
+func open() -> void:
+	_ready_button.set_pressed_no_signal(false)
+	visible = true
+	_refresh()
+
+
+func _refresh() -> void:
+	var registry: PlayerRegistry = Net.registry
+	var peers: Array = registry.entries.keys()
+	peers.sort()
+	for slot: int in PlayerRegistry.MAX_PLAYERS:
+		var label: Label = _slots.get_child(slot)
+		label.text = _describe(peers[slot]) if slot < peers.size() else tr("UI_EMPTY_SLOT")
+	var me: int = multiplayer.get_unique_id()
+	for character: int in PlayerRegistry.CHARACTERS.size():
+		var holder: int = registry.owner_of(character)
+		(_characters.get_child(character) as Button).disabled = holder != 0 and holder != me
+	_ready_button.visible = not multiplayer.is_server()
+	_start_button.visible = multiplayer.is_server()
+	_start_button.disabled = not registry.can_start()
+
+
+func _describe(peer_id: int) -> String:
+	var entry: Dictionary = Net.registry.entries[peer_id]
+	var text: String = tr(PlayerRegistry.CHARACTERS[entry["character"]])
+	if peer_id == multiplayer.get_unique_id():
+		text += " (%s)" % tr("UI_YOU")
+	if peer_id == 1:
+		return "%s — %s" % [text, tr("UI_HOST")]
+	return "%s — %s" % [text, tr("UI_READY") if entry["ready"] else tr("UI_NOT_READY")]

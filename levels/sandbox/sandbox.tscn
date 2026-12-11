@@ -1,6 +1,5 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://game/player/player.tscn" id="1_x002k"]
 [ext_resource type="Script" path="res://game/interaction/climbable.gd" id="2_powch"]
 [ext_resource type="Script" path="res://game/interaction/interactable.gd" id="3_0psug"]
 [ext_resource type="PackedScene" path="res://game/interaction/door.tscn" id="4_hrvvi"]
@@ -211,9 +210,6 @@ shadow_enabled = true
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=539511293]
 environment = SubResource("Environment_2va2y")
 
-[node name="Player" parent="." unique_id=164546238 instance=ExtResource("1_x002k")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 9)
-
 [node name="Ledge" type="StaticBody3D" parent="." unique_id=1865715802]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.6, -2)
 script = ExtResource("2_powch")
@@ -227,6 +223,7 @@ mesh = SubResource("BoxMesh_2218n")
 [node name="Interactable" type="Node" parent="Ledge" unique_id=1129161444]
 script = ExtResource("3_0psug")
 prompt_key = "PROMPT_CLIMB"
+is_local = true
 
 [node name="Door" parent="." unique_id=38927159 instance=ExtResource("4_hrvvi")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0, 4)
