@@ -48,6 +48,9 @@ func _ready() -> void:
 
 func _physics_process(_delta: float) -> void:
 	var here: Vector3 = player.global_position
+	if player.is_dead:
+		_last = here
+		return
 	var moved: Vector3 = here - _last
 	_last = here
 	if not moved.is_finite() or moved.length() > TELEPORT_METRES or player.is_climbing:

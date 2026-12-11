@@ -24,6 +24,7 @@ var _level_index: int = 0
 ## Host only: a save to put back as soon as the next level is in place.
 var _restore_pending: Dictionary = {}
 var _checkpoints: CheckpointService
+var _deaths: DeathDirector
 
 
 func _ready() -> void:
@@ -32,6 +33,11 @@ func _ready() -> void:
 	add_child(DialogueDirector.new())
 	_checkpoints = CheckpointService.new()
 	add_child(_checkpoints)
+	_deaths = DeathDirector.new()
+	add_child(_deaths)
+	_deaths.restart_requested.connect(_restart_team)
+	_checkpoints.reached.connect(_on_checkpoint_reached)
+	_menu.connect(&"kill_requested", _kill_me)
 	_menu.connect(&"continue_requested", _continue)
 	_menu.connect(&"reload_requested", _reload_checkpoint)
 	_spawner.spawn_function = _create_player
@@ -253,6 +259,28 @@ func _spawn_everyone() -> void:
 		var save: Dictionary = _restore_pending
 		_restore_pending = {}
 		_restore_when_bodies_are_there(save)
+
+
+func _kill_me() -> void:
+	_deaths.request_kill.rpc_id(1, multiplayer.get_unique_id())
+
+
+func _on_checkpoint_reached(_id: String) -> void:
+	var spawn: Array = _checkpoints.last["spawn"]
+	_deaths.on_checkpoint(Vector3(spawn[0], spawn[1], spawn[2]))
+
+
+## Host only: the team failed. Everyone gets up and goes back to the last checkpoint.
+func _restart_team() -> void:
+	_deaths.revive_all(SPAWN_POINT)
+	if not _checkpoints.last.is_empty():
+		_enter_saved_game(_checkpoints.last)
+	elif multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		_loader.show_level(load(LEVELS[_level_index]) as PackedScene)
+		for node: Node in get_tree().get_nodes_in_group(&"players"):
+			(node as Player).respawn.rpc_id(node.get_multiplayer_authority(), SPAWN_POINT)
+	else:
+		_change_level(_level_index)
 
 
 ## Host only: Continue, from the file written at the last checkpoint.

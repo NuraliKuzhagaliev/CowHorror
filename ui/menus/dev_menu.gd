@@ -9,6 +9,7 @@ signal leave_requested
 signal next_level_requested
 signal continue_requested
 signal reload_requested
+signal kill_requested
 
 @onready var _address: LineEdit = %Address
 @onready var _status: Label = %Status
@@ -23,6 +24,7 @@ func _ready() -> void:
 	(%NextLevel as Button).pressed.connect(next_level_requested.emit)
 	(%Continue as Button).pressed.connect(continue_requested.emit)
 	(%Reload as Button).pressed.connect(reload_requested.emit)
+	(%Kill as Button).pressed.connect(kill_requested.emit)
 	var mode: OptionButton = %VoiceMode
 	for title: String in ["Mic: hold V", "Mic: always open", "Mic: off"]:
 		mode.add_item(title)

@@ -46,9 +46,12 @@ var is_climbing: bool = false
 var character: int = 0
 ## True while a menu such as the keypad has the player's attention.
 var input_locked: bool = false
+## Caught: a spectator now, without a body that others can see or bump into.
+var is_dead: bool = false
 
 @onready var inventory: Inventory = %Inventory
 @onready var hiding: HideController = %Hiding
+@onready var spectator: Spectator = %Spectator
 
 var _pitch: float = 0.0
 var _fall_start_height: float = 0.0
@@ -56,6 +59,7 @@ var _fall_start_height: float = 0.0
 var _approach_velocity: Vector3 = Vector3.ZERO
 var _step_debt: float = 0.0
 var _climb: Tween
+var _spectated: Player
 
 @onready var _head: Node3D = %Head
 @onready var _stamina: Stamina = %Stamina
@@ -103,7 +107,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if is_climbing:
 		return
-	if hiding.is_hidden():
+	if hiding.is_hidden() or is_dead:
 		velocity = Vector3.ZERO
 		is_sprinting = false
 		_stamina.tick(delta, false)
@@ -150,6 +154,26 @@ func _add_model(is_own: bool) -> void:
 	var name_tag: Label3D = %NameTag
 	name_tag.text = PlayerRegistry.CHARACTERS[character]
 	name_tag.visible = not is_own
+
+
+func _show_head_of(other: Player, is_shown: bool) -> void:
+	if is_instance_valid(other):
+		(other.get_node(^"%Animator") as CharacterAnimator).show_head(is_shown)
+
+
+## Dies or comes back to life; on every peer.
+func set_dead(dead: bool) -> void:
+	is_dead = dead
+	collision_layer = 0 if dead else 2
+	(%Body as Node3D).visible = not dead
+	if dead:
+		hiding.reset()
+		var light: Flashlight = %Flashlight
+		light.set_on(false)
+		light.locked_off = true
+		velocity = Vector3.ZERO
+	else:
+		(%Flashlight as Flashlight).locked_off = false
 
 
 ## Where this player's eyes are and look: the camera for the owner, the head for others.
@@ -260,6 +284,13 @@ func _update_head() -> void:
 	if hiding.blend > 0.0 and hiding.spot != null:
 		eyes = eyes.lerp(hiding.spot.view_position(hiding.slot), hiding.blend)
 	_head.global_position = eyes
+	var watched: Player = spectator.target() if is_dead else null
+	if watched != null:
+		_head.global_transform = watched.view_transform()
+	if watched != _spectated:
+		_show_head_of(_spectated, true)
+		_show_head_of(watched, false)
+		_spectated = watched
 	_head.global_rotation = Vector3(_pitch, global_rotation.y, 0.0)
 
 

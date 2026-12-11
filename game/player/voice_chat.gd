@@ -94,6 +94,11 @@ static func pcm_to_frames(sound: PackedByteArray) -> PackedVector2Array:
 	return frames
 
 
+## The living never hear the dead; the dead hear everybody (docs/TECH_ARCHITECTURE.md section 9).
+static func can_hear(speaker_is_dead: bool, listener_is_dead: bool) -> bool:
+	return listener_is_dead or not speaker_is_dead
+
+
 ## Root mean square of 16-bit mono sound, from 0 to 1.
 static func loudness(sound: PackedByteArray) -> float:
 	var count: int = sound.size() / 2
@@ -116,7 +121,16 @@ static func noise_radius(level: float) -> float:
 	return lerpf(TALK_RADIUS, SHOUT_RADIUS, shout)
 
 
+func _local_player() -> Player:
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		if node.is_multiplayer_authority():
+			return node as Player
+	return null
+
+
 func _on_heard(radius: float) -> void:
+	if (get_parent() as Player).is_dead:
+		return
 	var hiding: HideController = (get_parent() as Player).hiding
 	if hiding.is_hidden():
 		# Holding the breath keeps a hidden player quiet; talking gives the spot away.
@@ -178,6 +192,9 @@ func _send() -> void:
 @rpc("authority", "call_remote", "unreliable_ordered", 2)
 func _receive(data: PackedByteArray, can_be_heard: bool) -> void:
 	if data.size() > MAX_PACKET or _speaker == null or _is_flooding():
+		return
+	var me: Player = _local_player()
+	if me != null and not can_hear((get_parent() as Player).is_dead, me.is_dead):
 		return
 	_heard_until = Time.get_ticks_msec() + int(TAIL_SECONDS * 1000.0)
 	var sound: PackedByteArray = Net.steam.decode_voice(data)

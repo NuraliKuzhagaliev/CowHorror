@@ -83,3 +83,5 @@ BARK_SANDBOX_TEST_KIR,A code. Of course.,Код. Ну конечно.
 MSG_CHECKPOINT,Checkpoint,Контрольная точка
 MSG_NO_SAVE,No save yet.,Сохранения пока нет.
 MSG_SAVE_DAMAGED,Save damaged.,Сохранение повреждено.
+UI_SPECTATING,Watching %s   [LMB / RMB] switch,Вы смотрите глазами: %s   [ЛКМ / ПКМ] сменить
+MSG_DOOM,The farm turns on you...,Ферма идёт за вами...

@@ -97,6 +97,16 @@ func _animate(velocity: Vector3, crouched: bool) -> void:
 		_player.play(wanted, BLEND_SECONDS)
 
 
+## A spectator's camera sits inside this head: hide it while keeping its shadow.
+func show_head(is_shown: bool) -> void:
+	for node: Node in _model.find_children("Head", "MeshInstance3D", true, false):
+		(node as MeshInstance3D).cast_shadow = (
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON if is_shown
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		)
+		(node as MeshInstance3D).visible = is_shown
+
+
 ## The camera sits inside the head: keep its shadow, never draw it.
 func _hide_own_head() -> void:
 	_model.position = OWN_STANDING_OFFSET

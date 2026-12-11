@@ -143,4 +143,8 @@ Last updated: 2026-12-10 · **Current stage: Stage 1, in progress.**
   - `CheckpointService` + `Checkpoint` (an Area3D, sandbox south-west corner) write `user://saves/save_1.json` (temp file, then rename). `SaveData` checks the version and every field's type; a broken file gives "Save damaged" and never a crash.
   - Temporary menu buttons: Continue (from the file) and Reload checkpoint (host). A reload puts the world back for every peer and places players at the checkpoint; items of a missing character are put down at the spawn.
   - Not done: Chapter Select, monsters' start positions (no monsters yet), profile.json.
-- Next: tasks 13-14 (death, spectating, doom), then 15 (pause and settings menus).
+- Tasks 13-14 done (2026-12-12), checked in two copies:
+  - `DeathDirector` (host decides) + `Spectator`: a dead player has no body or collision, drops what they carried, and sees through a living teammate's eyes (left/right mouse button switches). The dead hear everyone, the living never hear the dead, and dead players make no noise for monsters.
+  - Doom: dead players at least half of the team (2 -> 1, 3 -> 2, 4 -> 2). Placeholder sequence of 6 s with a message, then the survivors are caught, fade, and the last checkpoint is reloaded. Reaching a checkpoint first revives everyone and cancels the doom. Solo: death restarts at once. Temporary menu button "Kill me (debug)". No checkpoint yet means a restart of the level.
+  - Not done: the monsters' doom behaviour (bellow, ripped hiding spots), the first-person attack animation, a console command `kill`/`doom`.
+- Next: task 15 (pause and settings menus), 16 (hint ladder), 17 (flare pistol, firecrackers, bottles), 18-22 (tests, fixes, review).

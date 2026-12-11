@@ -38,7 +38,7 @@ func _ready() -> void:
 
 ## Only the player's own peer reads the controls.
 func _process(delta: float) -> void:
-	if not is_multiplayer_authority() or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if not is_multiplayer_authority() or player.is_dead or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		_charge = -1.0
 		return
 	for slot: int in SELECT_ACTIONS.size():

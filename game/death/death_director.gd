@@ -1,0 +1,152 @@
+class_name DeathDirector
+extends Node
+## Who is dead, when the team is doomed, and what happens next (docs/GDD.md section 13).
+## Host only decides; every peer shows the same fade and messages.
+
+signal doom_changed(is_doomed: bool)
+signal fade_changed(to_black: bool, seconds: float)
+## Host only: the team failed; main reloads the last checkpoint.
+signal restart_requested
+
+## The doom sequence is short and readable: 20 s at most. Placeholder until the monsters exist.
+const DOOM_SECONDS: float = 6.0
+const FADE_SECONDS: float = 0.8
+const SPAWN_SPACING: float = 1.0
+
+static var current: DeathDirector
+
+var is_doomed: bool = false
+
+var _doom_timer: SceneTreeTimer
+
+
+## The team is doomed when dead players are at least half of it: 2 players -> 1, 3 -> 2, 4 -> 2.
+static func doom_threshold(team_size: int) -> int:
+	return maxi(ceili(team_size / 2.0), 1)
+
+
+func _enter_tree() -> void:
+	current = self
+
+
+func _exit_tree() -> void:
+	if current == self:
+		current = null
+
+
+## Host only: this player is caught.
+func kill(peer_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var player: Player = _player_of(peer_id)
+	if player == null or player.is_dead:
+		return
+	player.inventory.drop_all()
+	_apply_dead.rpc(peer_id, true)
+	_check_doom()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func request_kill(peer_id: int) -> void:
+	# Only for trying things out.
+	if OS.is_debug_build() and multiplayer.is_server():
+		kill(peer_id)
+
+
+## Host only: a checkpoint was reached. The dead come back there, and a doom in progress is off.
+func on_checkpoint(spawn: Vector3) -> void:
+	if not multiplayer.is_server():
+		return
+	if is_doomed:
+		_cancel_doom()
+	revive_all(spawn)
+
+
+## Host only: every dead player gets up at the spawn point.
+func revive_all(spawn: Vector3) -> void:
+	var players: Array[Player] = _players()
+	for slot: int in players.size():
+		var player: Player = players[slot]
+		if player.is_dead:
+			_apply_dead.rpc(player.get_multiplayer_authority(), false)
+			player.respawn.rpc_id(player.get_multiplayer_authority(), spawn + Vector3.RIGHT * SPAWN_SPACING * slot)
+
+
+func dead_count() -> int:
+	var count: int = 0
+	for player: Player in _players():
+		if player.is_dead:
+			count += 1
+	return count
+
+
+func _check_doom() -> void:
+	var team: int = _players().size()
+	if team == 1:
+		_fail_team()
+	elif dead_count() >= doom_threshold(team) and not is_doomed:
+		_start_doom()
+
+
+func _start_doom() -> void:
+	_apply_doom.rpc(true)
+	_doom_timer = get_tree().create_timer(DOOM_SECONDS)
+	_doom_timer.timeout.connect(_finish_doom.bind(_doom_timer))
+
+
+func _cancel_doom() -> void:
+	_doom_timer = null
+	_apply_doom.rpc(false)
+
+
+## The survivors are caught too, and the team starts again.
+func _finish_doom(timer: SceneTreeTimer) -> void:
+	if timer != _doom_timer or not is_doomed:
+		return
+	_doom_timer = null
+	for player: Player in _players():
+		if not player.is_dead:
+			_apply_dead.rpc(player.get_multiplayer_authority(), true)
+	_apply_doom.rpc(false)
+	_fail_team()
+
+
+func _fail_team() -> void:
+	_apply_fade.rpc(true)
+	await get_tree().create_timer(FADE_SECONDS).timeout
+	restart_requested.emit()
+	await get_tree().create_timer(FADE_SECONDS * 2.0).timeout
+	_apply_fade.rpc(false)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_dead(peer_id: int, dead: bool) -> void:
+	var player: Player = _player_of(peer_id)
+	if player != null:
+		player.set_dead(dead)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_doom(on: bool) -> void:
+	is_doomed = on
+	doom_changed.emit(on)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_fade(to_black: bool) -> void:
+	fade_changed.emit(to_black, FADE_SECONDS)
+
+
+func _players() -> Array[Player]:
+	var players: Array[Player] = []
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		players.append(node as Player)
+	players.sort_custom(func(a: Player, b: Player) -> bool: return a.get_multiplayer_authority() < b.get_multiplayer_authority())
+	return players
+
+
+func _player_of(peer_id: int) -> Player:
+	for player: Player in _players():
+		if player.get_multiplayer_authority() == peer_id:
+			return player
+	return null

@@ -13,6 +13,7 @@ var _stamina: Stamina
 var _message_left: float = 0.0
 var _subtitle_left: float = 0.0
 var _watched: DialogueDirector
+var _watched_deaths: DeathDirector
 
 @onready var _prompt: Label = %Prompt
 @onready var _message: Label = %Message
@@ -22,6 +23,7 @@ var _watched: DialogueDirector
 @onready var _slots: Label = %Slots
 @onready var _ring: ProgressBar = %HoldRing
 @onready var _subtitle: RichTextLabel = %Subtitle
+@onready var _fade: ColorRect = %Fade
 
 var _player: Player
 
@@ -29,10 +31,14 @@ var _player: Player
 func _process(delta: float) -> void:
 	_fps.visible = OS.is_debug_build()
 	_fps.text = "%d FPS" % Engine.get_frames_per_second()
-	if _player != null and _player.hiding.is_hidden():
+	if _player != null and _player.is_dead:
+		var watched: Player = _player.spectator.target()
+		_prompt.text = tr("UI_SPECTATING") % (tr(PlayerRegistry.CHARACTERS[watched.character]) if watched != null else "-")
+	elif _player != null and _player.hiding.is_hidden():
 		_prompt.text = tr("PROMPT_LEAVE_SPOT") if _player.hiding.can_leave() else ""
 	_message_left = maxf(_message_left - delta, 0.0)
 	_watch_dialogue()
+	_watch_deaths()
 	_subtitle_left = maxf(_subtitle_left - delta, 0.0)
 	_subtitle.visible = _subtitle_left > 0.0 and Settings.subtitles
 	_message.visible = _message_left > 0.0
@@ -101,6 +107,22 @@ func _show_inventory(inventory: Inventory) -> void:
 func show_subtitle(speaker_name: String, text: String, colour: Color) -> void:
 	_subtitle.text = "[color=#%s]%s:[/color] %s" % [colour.to_html(false), speaker_name, text]
 	_subtitle_left = maxf(SUBTITLE_MIN_SECONDS, text.length() * SUBTITLE_SECONDS_PER_LETTER)
+
+
+func _watch_deaths() -> void:
+	if DeathDirector.current != _watched_deaths and DeathDirector.current != null:
+		_watched_deaths = DeathDirector.current
+		_watched_deaths.fade_changed.connect(_on_fade)
+		_watched_deaths.doom_changed.connect(_on_doom)
+
+
+func _on_fade(to_black: bool, seconds: float) -> void:
+	create_tween().tween_property(_fade, "color:a", 1.0 if to_black else 0.0, seconds)
+
+
+func _on_doom(is_doomed: bool) -> void:
+	if is_doomed:
+		show_message(tr("MSG_DOOM"))
 
 
 func _watch_dialogue() -> void:

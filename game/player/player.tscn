@@ -13,6 +13,7 @@
 [ext_resource type="Script" path="res://game/items/inventory.gd" id="12_inv"]
 [ext_resource type="Script" path="res://game/player/footstep_emitter.gd" id="13_steps"]
 [ext_resource type="Script" path="res://game/player/hide_controller.gd" id="14_hide"]
+[ext_resource type="Script" path="res://game/death/spectator.gd" id="15_spec"]
 [ext_resource type="AudioStream" path="res://assets/audio/sfx/breathing_placeholder.wav" id="4_breath"]
 
 [sub_resource type="CapsuleShape3D" id="capsule"]
@@ -128,6 +129,11 @@ script = ExtResource("14_hide")
 player = NodePath("..")
 stamina = NodePath("../Stamina")
 flashlight = NodePath("../Head/Camera/Flashlight")
+
+[node name="Spectator" type="Node" parent="." node_paths=PackedStringArray("player")]
+unique_name_in_owner = true
+script = ExtResource("15_spec")
+player = NodePath("..")
 
 [node name="Sync" type="MultiplayerSynchronizer" parent="." node_paths=PackedStringArray("player", "animator", "head", "flashlight")]
 replication_interval = 0.033

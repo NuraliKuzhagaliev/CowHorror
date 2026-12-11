@@ -48,6 +48,11 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Reload checkpoint"
 
+[node name="Kill" type="Button" parent="Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Kill me (debug)"
+
 [node name="VoiceMode" type="OptionButton" parent="Rows"]
 unique_name_in_owner = true
 layout_mode = 2
