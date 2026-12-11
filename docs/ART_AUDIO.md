@@ -99,7 +99,8 @@ A shared palette of 16–32 colours per texture, with no pure black and no pure 
 ### 4.3 Blender → Godot workflow (step by step comes in `ROADMAP.md` Stage 0)
 
 1. Blender scale: 1 unit = 1 metre; apply all transforms; −Y forward is fine (Godot converts glTF).
-2. Name objects clearly. A collision mesh gets the suffix `-col` (Godot creates collision automatically from that suffix).
+2. Name objects clearly (English snake_case; prefixes `barn_` for building modules and `prop_` for props). A separate simple collision mesh gets the suffix `-colonly`, and Godot turns it into invisible collision (`-col` instead adds collision to a visible mesh).
+2a. **Modular kits use a 2 m grid.** Wall and floor pivots sit at the bottom-left corner; props have their pivot at the bottom centre. Moving parts (doors, lids, dials) are separate objects with the pivot on the hinge or axis. The full external-artist brief is in `docs/briefs/barn_kit_brief_ru.md`.
 3. Export `.glb` into `res://assets/models/<category>/` (or save the `.blend` there and let Godot import it).
 4. In Godot's import dock: Extract Textures, set them to Lossless + mipmaps, and use a post-import script that swaps materials for our `psx_lit` material.
 
