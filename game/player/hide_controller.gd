@@ -11,6 +11,7 @@ const LOOK_ARC: float = deg_to_rad(60.0)
 const PITCH_ARC: float = deg_to_rad(40.0)
 const BREATH_COST_PER_SECOND: float = 12.0
 const GASP_RADIUS: float = 6.0
+const REPEAT_CUE: int = 3
 
 @export var player: Player
 @export var stamina: Stamina
@@ -27,6 +28,8 @@ var holding_breath: bool = false
 var has_cue: bool = false
 
 var _tween: Tween
+var _last_spot: HideSpot
+var _repeats: int = 0
 var _is_leaving: bool = false
 
 
@@ -68,6 +71,11 @@ func begin(new_spot: HideSpot, place: int) -> void:
 	slot = place
 	_is_leaving = false
 	has_cue = false
+	# The same spot three times in a row is a habit a monster can learn.
+	_repeats = _repeats + 1 if new_spot == _last_spot else 1
+	_last_spot = new_spot
+	if _repeats >= REPEAT_CUE:
+		has_cue = true
 	if player.is_multiplayer_authority():
 		player.velocity = Vector3.ZERO
 		player.global_position = spot.slot_position(place)

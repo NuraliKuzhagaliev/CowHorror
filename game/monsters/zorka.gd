@@ -4,7 +4,7 @@ extends CharacterBody3D
 ## She hears noise events, sees in a cone, chases, charges in a straight line,
 ## searches, gives up, and can be stunned by a flare. Placeholder body made of boxes.
 
-enum State { PATROL, ALERT, INVESTIGATE, CHASE, WINDUP, CHARGE, RECOVER, SEARCH, STUNNED, FLEE }
+enum State { PATROL, ALERT, INVESTIGATE, CHASE, WINDUP, CHARGE, RECOVER, SEARCH, STUNNED, FLEE, CHECK_SPOT, BACKSTAGE }
 
 const WALK_SPEED: float = 1.8
 const TROT_SPEED: float = 4.0
@@ -33,6 +33,10 @@ const IMMUNE_SECONDS: float = 30.0
 const GIVE_UP_PATROL_SECONDS: float = 60.0
 const HEAT_SECONDS: float = 3.0
 const SEND_EVERY_TICKS: int = 3
+const CHECK_REACH: float = 8.0
+const CHECK_SECONDS: float = 4.0
+const CHECK_AGAIN_SECONDS: float = 20.0
+const DISTRACTED_BY: float = 6.0
 const GRAVITY: float = 20.0
 
 var state: State = State.PATROL
@@ -40,6 +44,10 @@ var state: State = State.PATROL
 var bell_ringing: bool = false
 ## 0 to 1: how much she has made out of what she is looking at.
 var sight_meter: float = 0.0
+## Chapter 3 has no hiding-spot checks (docs/GDD.md section 9.2).
+var checks_enabled: bool = true
+## For tests: a fixed roll instead of a random one (0 to 1; negative = random).
+var roll_override: float = -1.0
 var difficulty: DifficultyTable = DifficultyTable.for_players(1)
 var selector: TargetSelector = TargetSelector.new()
 
@@ -53,6 +61,9 @@ var _immune_until: float = 0.0
 var _patrol_until: float = 0.0
 var _clock: float = 0.0
 var _heat: Dictionary[int, float] = {}
+var _could_see: Dictionary[int, bool] = {}
+var _rolled_at: Dictionary[int, float] = {}
+var _check_spot: HideSpot
 var _next_rescore: float = 0.0
 var _ticks: int = 0
 var _agent: NavigationAgent3D
@@ -145,12 +156,20 @@ func on_stunned(seconds: float) -> void:
 
 
 func _on_noise(at: Vector3, radius: float, _kind: int, source_peer: int) -> void:
-	if state in [State.STUNNED, State.FLEE]:
+	if state in [State.STUNNED, State.FLEE, State.BACKSTAGE]:
 		return
 	if global_position.distance_to(at) > radius * difficulty.hearing_multiplier:
 		return
 	if source_peer != 0:
 		_heat[source_peer] = HEAT_SECONDS
+		var maker: Player = _player_of(source_peer)
+		if maker != null and maker.hiding.is_hidden():
+			maker.hiding.has_cue = true
+	if state == State.CHECK_SPOT and _check_spot != null and at.distance_to(_check_spot.global_position) >= DISTRACTED_BY:
+		# A teammate made a noise elsewhere: she turns away from the spot.
+		_goal = at
+		_enter(State.ALERT, ALERT_SECONDS)
+		return
 	if state in [State.CHASE, State.WINDUP, State.CHARGE, State.RECOVER]:
 		return
 	var angle: float = _rng.randf() * TAU
@@ -170,6 +189,7 @@ func _think(candidates: Array[Dictionary], delta: float) -> void:
 			if _timer <= 0.0:
 				_enter(State.INVESTIGATE, 0.0)
 		State.INVESTIGATE:
+			_consider_checks()
 			_walk_to(_goal, TROT_SPEED, delta)
 			if _flat_distance(_goal) < 1.5:
 				_enter(State.SEARCH, difficulty.search_seconds)
@@ -184,7 +204,13 @@ func _think(candidates: Array[Dictionary], delta: float) -> void:
 		State.RECOVER:
 			if _timer <= 0.0:
 				_enter(State.CHASE, 0.0)
+		State.CHECK_SPOT:
+			_check(delta)
+		State.BACKSTAGE:
+			if _timer <= 0.0:
+				_return_from_backstage()
 		State.SEARCH:
+			_consider_checks()
 			_walk_to(_last_known if _flat_distance(_last_known) > 1.5 else global_position, TROT_SPEED, delta)
 			if _timer <= 0.0:
 				_enter(State.PATROL, GIVE_UP_PATROL_SECONDS)
@@ -265,6 +291,105 @@ func _charge(delta: float) -> void:
 		_enter(State.RECOVER, RECOVER_SECONDS)
 
 
+## Hiding spots near her with somebody inside who gave a cue: she may go and look.
+func _consider_checks() -> void:
+	if not checks_enabled:
+		return
+	for node: Node in get_tree().get_nodes_in_group(&"hide_spots"):
+		var spot: HideSpot = node as HideSpot
+		if spot.occupants.is_empty() or _flat_distance(spot.global_position) > CHECK_REACH:
+			continue
+		for peer: int in spot.occupants:
+			var player: Player = _player_of(peer)
+			if player == null or not player.hiding.has_cue or _clock - _rolled_at.get(peer, -999.0) < CHECK_AGAIN_SECONDS:
+				continue
+			_rolled_at[peer] = _clock
+			var roll: float = roll_override if roll_override >= 0.0 else _rng.randf()
+			if roll < difficulty.hide_check_chance:
+				_check_spot = spot
+				_enter(State.CHECK_SPOT, CHECK_SECONDS)
+				return
+
+
+func _check(delta: float) -> void:
+	if _check_spot == null or _check_spot.occupants.is_empty():
+		_enter(State.SEARCH, difficulty.search_seconds)
+		return
+	_walk_to(_check_spot.global_position, TROT_SPEED, delta)
+	if _flat_distance(_check_spot.global_position) <= ATTACK_RANGE + 0.8:
+		for peer: int in _check_spot.occupants.duplicate():
+			var victim: Player = _player_of(peer)
+			if victim != null:
+				_catch(victim)
+		_check_spot = null
+	elif _timer <= 0.0:
+		_enter(State.SEARCH, difficulty.search_seconds)
+
+
+## Whether she can see this player right now (for the Director's menace).
+func sees(peer_id: int) -> bool:
+	return _could_see.get(peer_id, false)
+
+
+## Host only: the Director sends her to look around the zone of this position: the patrol
+## point nearest to it, never the exact spot.
+func patrol_towards(position_hint: Vector3) -> void:
+	if state != State.PATROL:
+		return
+	var best: Vector3 = _goal
+	var best_gap: float = INF
+	for point: Node in get_tree().get_nodes_in_group(&"patrol_points"):
+		var spot: Vector3 = (point as Node3D).global_position
+		if spot.distance_to(position_hint) < best_gap:
+			best_gap = spot.distance_to(position_hint)
+			best = spot
+	_goal = best
+	_patrol_until = 0.0
+
+
+## Host only: the Director sends her out of sight for a while (a peak is over).
+func go_backstage(seconds: float) -> void:
+	if not multiplayer.is_server() or state == State.BACKSTAGE:
+		return
+	_enter(State.BACKSTAGE, seconds)
+	selector.current = 0
+	sight_meter = 0.0
+	visible = false
+	collision_layer = 0
+	var spot: Vector3 = _backstage_point()
+	global_position = spot
+	_target_pose = global_transform
+
+
+func _return_from_backstage() -> void:
+	visible = true
+	collision_layer = 1 << 3
+	_enter(State.PATROL, 0.0)
+
+
+## A backstage point no player can see right now, as far from them as possible.
+func _backstage_point() -> Vector3:
+	var best: Vector3 = global_position
+	var best_score: float = -INF
+	for point: Node in get_tree().get_nodes_in_group(&"backstage_points"):
+		var spot: Vector3 = (point as Node3D).global_position
+		var nearest: float = INF
+		var seen: bool = false
+		for node: Node in get_tree().get_nodes_in_group(&"players"):
+			var player: Node3D = node as Node3D
+			nearest = minf(nearest, spot.distance_to(player.global_position))
+			var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+				spot + Vector3.UP * 1.4, player.global_position + Vector3.UP * 1.2, 1
+			)
+			if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+				seen = true
+		var score: float = nearest - (1000.0 if seen else 0.0)
+		if score > best_score:
+			best_score = score
+			best = spot
+	return best
+
+
 func _catch(player: Player) -> void:
 	if DeathDirector.current != null:
 		DeathDirector.current.kill(player.get_multiplayer_authority())
@@ -282,11 +407,17 @@ func _candidates() -> Array[Dictionary]:
 		var peer: int = player.get_multiplayer_authority()
 		var offset: Vector3 = player.global_position - global_position
 		var lit: bool = (player.get_node(^"%Flashlight") as Flashlight).is_on
-		var visible_now: bool = (
-			not player.hiding.is_hidden()
+		var in_view: bool = (
+			state != State.BACKSTAGE
 			and notices(-global_basis.z, offset, lit, player.is_sprinting)
 			and _has_line_of_sight(player)
 		)
+		var hidden: bool = player.hiding.is_hidden()
+		# Seeing somebody go into a spot is a cue: that spot is not safe.
+		if hidden and _could_see.get(peer, false):
+			player.hiding.has_cue = true
+		_could_see[peer] = in_view and not hidden
+		var visible_now: bool = in_view and not hidden
 		list.append({
 			"id": peer, "visible": 1.0 if visible_now else 0.0, "in_light": 1.0 if lit else 0.0,
 			"noise": clampf(_heat.get(peer, 0.0) / HEAT_SECONDS, 0.0, 1.0),
@@ -397,6 +528,7 @@ func _apply_pose(where: Transform3D, new_state: int, bell: bool) -> void:
 	_target_pose = where
 	state = new_state as State
 	bell_ringing = bell
+	visible = state != State.BACKSTAGE
 
 
 func _update_label() -> void:

@@ -112,3 +112,6 @@ MSG_NO_FLARES,No flares left,Нет ракет
 HINT_LOCK_1,"The keypad wants a code. Somebody left it written down nearby.","Кодовому замку нужен код. Его кто-то записал неподалёку."
 HINT_LOCK_2,"Check the notes lying around the room: one of them has a number written on it.","Осмотрите записки в комнате: на одной из них записано число."
 HINT_LOCK_3,"Read the note in the room and type its four digits on the keypad by the locked door.","Прочтите записку в комнате и введите её четыре цифры на замке у запертой двери."
+SCARE_BELL_FAR,A bell rings far away...,Где-то далеко звенит колокольчик...
+SCARE_KNOCKING,Something knocks in the walls.,Что-то стучит в стенах.
+SCARE_SHADOW,A shadow slips past.,Мимо скользит тень.

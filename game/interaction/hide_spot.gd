@@ -20,6 +20,7 @@ var occupants: Array[int] = []
 
 
 func _ready() -> void:
+	add_to_group(&"hide_spots")
 	(get_node(^"Interactable") as Interactable).interacted.connect(_on_interacted)
 	multiplayer.peer_connected.connect(_send_state)
 	_build_look()

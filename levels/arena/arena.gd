@@ -37,6 +37,16 @@ func _ready() -> void:
 	light.rotation_degrees = Vector3(-60.0, 30.0, 0.0)
 	light.light_energy = 0.25
 	add_child(light)
+	for at: Vector2 in [Vector2(-30.0, -30.0), Vector2(30.0, 30.0)]:
+		var backstage: Marker3D = Marker3D.new()
+		backstage.position = Vector3(at.x, 0.0, at.y)
+		backstage.add_to_group(&"backstage_points")
+		add_child(backstage)
+	for i: int in 5:
+		var cow: HerdCow = HerdCow.new()
+		cow.ear_tag = 100 + i * 7
+		cow.position = Vector3(-30.0 + i * 3.5, 0.0, 36.0)
+		add_child(cow)
 	var zorka: Zorka = Zorka.new()
 	zorka.name = "Zorka"
 	zorka.position = ZORKA_START

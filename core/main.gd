@@ -26,6 +26,7 @@ var _restore_pending: Dictionary = {}
 var _checkpoints: CheckpointService
 var _deaths: DeathDirector
 var _hints: HintDirector
+var _monsters: MonsterDirector
 
 
 func _ready() -> void:
@@ -34,6 +35,8 @@ func _ready() -> void:
 	add_child(DialogueDirector.new())
 	_checkpoints = CheckpointService.new()
 	add_child(_checkpoints)
+	_monsters = MonsterDirector.new()
+	add_child(_monsters)
 	_hints = HintDirector.new()
 	add_child(_hints)
 	_deaths = DeathDirector.new()

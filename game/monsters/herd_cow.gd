@@ -1,0 +1,127 @@
+class_name HerdCow
+extends Node3D
+## One of the herd (docs/GDD.md section 9.4): stands in her stall, turns her head to follow
+## players within 8 m, and moos when a player within 4 m runs, shines a light in her face or
+## throws something near her. The moo is a 30 m noise that draws Zorka.
+
+const FOLLOW_RANGE: float = 8.0
+const ALARM_RANGE: float = 4.0
+const MOO_RADIUS: float = 30.0
+const MOO_COOLDOWN: float = 8.0
+const TURN_RATE: float = 2.0
+## Facing a flashlight: the beam points at her within this angle.
+const LIGHT_CONE: float = deg_to_rad(25.0)
+
+## The number on her ear tag (puzzle P7 reads it).
+@export var ear_tag: int = 0
+
+var _head: Node3D
+var _next_moo: float = 0.0
+var _clock: float = 0.0
+var _toss: float = 0.0
+
+
+## Whether this player alarms a cow; offset points from the player to the cow: close enough and doing something loud or rude.
+static func alarms(offset: Vector3, is_sprinting: bool, light_on: bool, light_direction: Vector3) -> bool:
+	if offset.length() > ALARM_RANGE:
+		return false
+	if is_sprinting:
+		return true
+	return light_on and light_direction.angle_to(offset) <= LIGHT_CONE
+
+
+func _ready() -> void:
+	add_to_group(&"herd_cows")
+	_build_body()
+	if multiplayer.is_server() and NoiseSystem.current != null:
+		NoiseSystem.current.noise_made.connect(_on_noise)
+
+
+func _process(delta: float) -> void:
+	_clock += delta
+	var nearest: Player = _nearest_player(FOLLOW_RANGE)
+	if nearest != null:
+		var to: Vector3 = nearest.global_position - _head.global_position
+		var wanted: float = clampf(angle_difference(global_rotation.y, atan2(-to.x, -to.z)), -1.2, 1.2)
+		_head.rotation.y = rotate_toward(_head.rotation.y, wanted, TURN_RATE * delta)
+	_toss = maxf(_toss - delta, 0.0)
+	_head.rotation.x = -0.5 * _toss
+	if multiplayer.is_server() and _clock >= _next_moo:
+		for node: Node in get_tree().get_nodes_in_group(&"players"):
+			var player: Player = node as Player
+			if player.is_dead:
+				continue
+			var flashlight: Flashlight = player.get_node(^"%Flashlight") as Flashlight
+			var beam: Vector3 = -player.view_transform().basis.z
+			if alarms(global_position - player.global_position, player.is_sprinting, flashlight.is_on, beam) and _is_nearest_cow_to(player):
+				_moo(player.get_multiplayer_authority())
+				break
+
+
+## A bottle or stone thrown near her counts as well.
+func _on_noise(at: Vector3, _radius: float, kind: int, source_peer: int) -> void:
+	if kind == NoiseSystem.Kind.ITEM and _clock >= _next_moo and global_position.distance_to(at) <= ALARM_RANGE:
+		_moo(source_peer)
+
+
+func _moo(source_peer: int) -> void:
+	_next_moo = _clock + MOO_COOLDOWN
+	_apply_moo.rpc()
+	NoiseSystem.report(global_position, MOO_RADIUS, NoiseSystem.Kind.HERD, source_peer)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_moo() -> void:
+	_toss = 0.8
+
+
+func _is_nearest_cow_to(player: Player) -> bool:
+	var mine: float = global_position.distance_to(player.global_position)
+	for node: Node in get_tree().get_nodes_in_group(&"herd_cows"):
+		if node != self and (node as Node3D).global_position.distance_to(player.global_position) < mine:
+			return false
+	return true
+
+
+func _nearest_player(within: float) -> Player:
+	var best: Player
+	var best_gap: float = within
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var gap: float = (node as Node3D).global_position.distance_to(global_position)
+		if gap < best_gap and not (node as Player).is_dead:
+			best_gap = gap
+			best = node as Player
+	return best
+
+
+func _build_body() -> void:
+	var body: StaticBody3D = StaticBody3D.new()
+	body.collision_layer = 1
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(1.2, 1.5, 2.4)
+	shape.shape = box
+	shape.position.y = 0.75
+	body.add_child(shape)
+	add_child(body)
+	var white: StandardMaterial3D = StandardMaterial3D.new()
+	white.albedo_color = Color(0.8, 0.76, 0.7)
+	var dark: StandardMaterial3D = StandardMaterial3D.new()
+	dark.albedo_color = Color(0.2, 0.15, 0.12)
+	_add_box(self, Vector3(1.1, 1.0, 2.2), Vector3(0.0, 0.95, 0.0), white)
+	_add_box(self, Vector3(0.45, 0.5, 0.5), Vector3(0.3, 1.0, 0.3), dark)
+	_head = Node3D.new()
+	_head.position = Vector3(0.0, 1.25, -1.15)
+	add_child(_head)
+	_add_box(_head, Vector3(0.6, 0.6, 0.7), Vector3(0.0, 0.0, -0.2), white)
+	_add_box(_head, Vector3(0.4, 0.3, 0.25), Vector3(0.0, -0.1, -0.6), dark)
+
+
+func _add_box(parent: Node3D, size: Vector3, at: Vector3, material: Material) -> void:
+	var mesh: MeshInstance3D = MeshInstance3D.new()
+	var box: BoxMesh = BoxMesh.new()
+	box.size = size
+	mesh.mesh = box
+	mesh.material_override = material
+	mesh.position = at
+	parent.add_child(mesh)

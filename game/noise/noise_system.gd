@@ -5,7 +5,7 @@ extends Node3D
 
 signal noise_made(at: Vector3, radius: float, kind: Kind, source_peer: int)
 
-enum Kind { FOOTSTEP, LANDING, DOOR, ITEM, VOICE, GASP }
+enum Kind { FOOTSTEP, LANDING, DOOR, ITEM, VOICE, GASP, HERD }
 
 ## F3 in debug builds shows each noise as a sphere of its radius.
 const DEBUG_KEY: Key = KEY_F3
