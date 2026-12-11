@@ -1,0 +1,67 @@
+class_name Flashlight
+extends SpotLight3D
+## Battery flashlight (docs/MOVEMENT_CONTROLS.md section 5).
+
+## Seconds of light from a full battery.
+const BATTERY_SECONDS: float = 480.0
+const LOW_CHARGE: float = 0.15
+const FULL_ENERGY: float = 4.0
+const LOW_ENERGY: float = 2.2
+const EMPTY_ENERGY: float = 1.2
+const FULL_RANGE: float = 18.0
+const EMPTY_RANGE: float = 4.0
+const MONSTER_WARNING_DISTANCE: float = 10.0
+const FLICKERS_PER_SECOND: float = 14.0
+## Anything in this group makes the beam flicker when close.
+const MONSTER_GROUP: StringName = &"monsters"
+
+var is_on: bool = false
+## 1.0 is a full battery.
+var charge: float = 1.0
+
+var _flicker_time: float = 0.0
+
+
+func _ready() -> void:
+	visible = false
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"flashlight"):
+		is_on = not is_on
+		visible = is_on
+
+
+func _process(delta: float) -> void:
+	if not is_on:
+		return
+	drain(delta)
+	_flicker_time += delta
+	var is_empty: bool = is_zero_approx(charge)
+	spot_range = EMPTY_RANGE if is_empty else FULL_RANGE
+	var energy: float = FULL_ENERGY
+	if is_empty:
+		energy = EMPTY_ENERGY
+	elif charge < LOW_CHARGE:
+		energy = LOW_ENERGY
+	if charge < LOW_CHARGE or is_monster_near():
+		energy *= _flicker()
+	light_energy = energy
+
+
+func drain(seconds: float) -> void:
+	charge = maxf(charge - seconds / BATTERY_SECONDS, 0.0)
+
+
+func is_monster_near() -> bool:
+	for node: Node in get_tree().get_nodes_in_group(MONSTER_GROUP):
+		var monster: Node3D = node as Node3D
+		if monster != null and global_position.distance_to(monster.global_position) <= MONSTER_WARNING_DISTANCE:
+			return true
+	return false
+
+
+## An uneven on/off pattern that changes several times a second.
+func _flicker() -> float:
+	var step: int = int(_flicker_time * FLICKERS_PER_SECOND)
+	return 0.25 if hash(step) % 3 == 0 else 1.0

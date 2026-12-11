@@ -1,0 +1,98 @@
+class_name Door
+extends Node3D
+## A hinged door: E opens and closes it, sprinting into it slams it open.
+## The node's origin is the hinge; the panel extends along +X.
+
+const OPEN_ANGLE: float = deg_to_rad(100.0)
+const OPEN_SECONDS: float = 0.5
+const SLAM_SECONDS: float = 0.15
+## Speed towards the door needed to slam it.
+const SLAM_SPEED: float = 3.0
+const PANEL_LENGTH: float = 0.98
+const PLAYER_RADIUS: float = 0.3
+
+@export var is_locked: bool = false
+
+var is_open: bool = false
+
+var _tween: Tween
+var _closed_angle: float = 0.0
+
+@onready var _interactable: Interactable = %Interactable
+@onready var _slam_zone: Area3D = %SlamZone
+
+
+func _ready() -> void:
+	_closed_angle = rotation.y
+	_interactable.interacted.connect(_on_interacted)
+	_update_prompt()
+
+
+func _physics_process(_delta: float) -> void:
+	if is_open or is_locked or (_tween != null and _tween.is_running()):
+		return
+	for body: Node3D in _slam_zone.get_overlapping_bodies():
+		var player: Player = body as Player
+		if player != null and player.is_sprinting and _is_running_at_door(player):
+			_set_open(player, SLAM_SECONDS)
+
+
+func _on_interacted(player: Player) -> void:
+	if is_locked:
+		player.show_message("MSG_LOCKED")
+		return
+	if is_open:
+		if _is_swing_blocked():
+			return
+		is_open = false
+		_swing_to(_closed_angle, OPEN_SECONDS)
+		_update_prompt()
+	else:
+		_set_open(player, OPEN_SECONDS)
+
+
+## A point in the closed door's own space: x along the panel, z through it.
+func _to_closed_space(point: Vector3) -> Vector3:
+	var closed: Transform3D = Transform3D(Basis(Vector3.UP, _closed_angle), position)
+	return closed.affine_inverse() * (get_parent() as Node3D).to_local(point)
+
+
+func _is_running_at_door(player: Player) -> bool:
+	var side: float = signf(_to_closed_space(player.global_position).z)
+	var through: Vector3 = Basis(Vector3.UP, _closed_angle) * Vector3.BACK
+	var normal: Vector3 = (get_parent() as Node3D).global_basis * through
+	return player.velocity.dot(-normal * side) > SLAM_SPEED
+
+
+## True if a player stands where the panel would sweep while closing.
+func _is_swing_blocked() -> bool:
+	var swung: float = angle_difference(_closed_angle, rotation.y)
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var local: Vector3 = _to_closed_space((node as Node3D).global_position)
+		var distance: float = Vector2(local.x, local.z).length()
+		if distance > PANEL_LENGTH + PLAYER_RADIUS:
+			continue
+		var margin: float = asin(minf(PLAYER_RADIUS / maxf(distance, 0.001), 1.0))
+		var angle: float = atan2(-local.z, local.x)
+		if angle >= minf(swung, 0.0) - margin and angle <= maxf(swung, 0.0) + margin:
+			return true
+	return false
+
+
+## Opens away from the player.
+func _set_open(player: Player, seconds: float) -> void:
+	var side: float = signf(_to_closed_space(player.global_position).z)
+	is_open = true
+	_swing_to(_closed_angle + OPEN_ANGLE * (side if side != 0.0 else 1.0), seconds)
+	_update_prompt()
+
+
+func _swing_to(angle: float, seconds: float) -> void:
+	if _tween != null:
+		_tween.kill()
+	_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	_tween.tween_property(self, "rotation:y", angle, seconds)
+
+
+func _update_prompt() -> void:
+	_interactable.prompt_key = "PROMPT_CLOSE" if is_open else "PROMPT_OPEN"

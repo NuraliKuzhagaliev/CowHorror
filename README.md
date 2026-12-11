@@ -14,7 +14,7 @@ Design and plans live in [`docs/`](docs/). Start with [`docs/PROJECT_CONTEXT.md`
 
 1. Clone: `git clone https://github.com/NuraliKuzhagaliev/CowHorror.git` (the repo is private), then run `git lfs pull` inside the folder.
 2. Open Godot 4.7.2 → **Import** → choose `project.godot` in this folder → **Import & Edit**.
-3. Press **F5** to run. (For now it opens the Stage 0 pipeline test scene.)
+3. Press **F5** to run. (For now it opens the sandbox test room: WASD walk, Shift sprint, Space jump, Ctrl/C crouch, E use or climb, F flashlight, Esc frees the mouse.)
 
 ## Tests
 

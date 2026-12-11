@@ -1,0 +1,65 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/player/player.gd" id="1_player"]
+[ext_resource type="Script" path="res://game/player/stamina.gd" id="2_stamina"]
+[ext_resource type="Script" path="res://game/player/breathing.gd" id="3_breathing"]
+[ext_resource type="Script" path="res://game/player/stance.gd" id="5_stance"]
+[ext_resource type="Script" path="res://game/player/camera_feel.gd" id="6_camera"]
+[ext_resource type="Script" path="res://game/player/flashlight.gd" id="7_flash"]
+[ext_resource type="Script" path="res://game/player/interactor.gd" id="8_use"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/breathing_placeholder.wav" id="4_breath"]
+
+[sub_resource type="CapsuleShape3D" id="capsule"]
+radius = 0.3
+height = 1.75
+
+[node name="Player" type="CharacterBody3D" groups=["players"]]
+collision_layer = 2
+floor_snap_length = 0.3
+script = ExtResource("1_player")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.875, 0)
+shape = SubResource("capsule")
+
+[node name="Head" type="Node3D" parent="."]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.62, 0)
+
+[node name="Camera" type="Camera3D" parent="Head" node_paths=PackedStringArray("player", "stamina")]
+unique_name_in_owner = true
+current = true
+fov = 75.0
+script = ExtResource("6_camera")
+player = NodePath("../..")
+stamina = NodePath("../../Stamina")
+
+[node name="Flashlight" type="SpotLight3D" parent="Head/Camera"]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, -0.18, 0)
+light_color = Color(1, 0.93, 0.8, 1)
+shadow_enabled = true
+spot_range = 18.0
+spot_angle = 30.0
+script = ExtResource("7_flash")
+
+[node name="Interactor" type="RayCast3D" parent="Head/Camera" node_paths=PackedStringArray("player")]
+unique_name_in_owner = true
+target_position = Vector3(0, 0, -2.2)
+script = ExtResource("8_use")
+player = NodePath("../../..")
+
+[node name="Stance" type="Node" parent="." node_paths=PackedStringArray("body", "collision")]
+unique_name_in_owner = true
+script = ExtResource("5_stance")
+body = NodePath("..")
+collision = NodePath("../CollisionShape3D")
+
+[node name="Stamina" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("2_stamina")
+
+[node name="Breathing" type="AudioStreamPlayer" parent="." node_paths=PackedStringArray("stamina")]
+stream = ExtResource("4_breath")
+script = ExtResource("3_breathing")
+stamina = NodePath("../Stamina")

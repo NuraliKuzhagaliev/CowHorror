@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT — memo for future chats (keep it to one page)
 
-Last updated: 2026-12-10 · **Current stage: Stage 0 done; Stage 1 is next.**
+Last updated: 2026-12-10 · **Current stage: Stage 1, in progress.**
 
 **Stage 0 status**
 - **0.1 Tools: done.** Git 2.55, Git LFS 3.7.1 and Godot 4.7.2 Standard. The console exe for headless checks is `D:\godot\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe`.
@@ -20,7 +20,8 @@ Last updated: 2026-12-10 · **Current stage: Stage 0 done; Stage 1 is next.**
   - Optional gdtoolkit: not installed (ask first: it's a pip install).
 - **0.6 Pipeline test: done.** `levels/test/pipeline_test.tscn` (the main scene) shows the Blender cube with the Krita 64×64 texture and Russian text in PT Sans, PT Mono and Caveat.
 - **Stage 0 check (2026-12-10):** independent review passed and its findings are fixed; `stage-0-setup` is merged into `main` and pushed.
-- **Next:** Stage 1 (player controller and low-res view), on a new branch.
+- **Stage 1: done** (2026-12-11), committed and pushed on `stage-1-player` (not merged into `main`). `core/main.tscn` is the main scene (640x360 SubViewport). Walk 3.74 m/s, jump 0.9 m after the developer's feel checks. Review findings fixed, GUT 43/43. Deferred: interaction outline and hold actions, noise events, dither/fog, settings menu.
+- **Stage 2: in progress** on `stage-2-network`.
 
 ## What we're making
 

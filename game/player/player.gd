@@ -1,0 +1,231 @@
+class_name Player
+extends CharacterBody3D
+## First-person body: mouse look, walking, sprinting, jumping, climbing and stepping up low ledges.
+## Numbers come from docs/MOVEMENT_CONTROLS.md sections 1-2 and 4.
+
+## A short line for the HUD, such as why a door will not open.
+signal message_requested(message_key: String)
+
+## Radians per pixel of mouse movement at sensitivity 1.0.
+const MOUSE_RADIANS_PER_PIXEL: float = 0.001
+const PITCH_LIMIT: float = deg_to_rad(85.0)
+## How far ahead to look for the top of a step.
+const STEP_PROBE_DISTANCE: float = 0.12
+const MIN_STEP_RISE: float = 0.02
+const STEP_TOLERANCE: float = 0.005
+## Pushing against a wall slower than this costs no stamina.
+const MIN_SPRINT_SPEED: float = 0.5
+## Falling further than this shakes the camera.
+const HARD_LANDING_HEIGHT: float = 2.0
+const LANDING_TRAUMA: float = 0.4
+const CLIMB_UP_SECONDS: float = 0.45
+const CLIMB_OVER_SECONDS: float = 0.25
+
+@export var walk_speed: float = 3.74
+@export var sprint_speed: float = 5.2
+@export var crouch_speed: float = 1.4
+@export var jump_height: float = 0.9
+@export var jump_stamina_cost: float = 10.0
+@export var backward_factor: float = 0.75
+@export var strafe_factor: float = 0.9
+@export var ground_acceleration: float = 12.0
+@export var ground_deceleration: float = 14.0
+@export var air_acceleration: float = 3.0
+@export var step_height: float = 0.3
+
+var is_sprinting: bool = false
+var is_climbing: bool = false
+
+var _pitch: float = 0.0
+var _fall_start_height: float = 0.0
+## Velocity before the last move was cut short by a collision.
+var _approach_velocity: Vector3 = Vector3.ZERO
+var _step_debt: float = 0.0
+
+@onready var _head: Node3D = %Head
+@onready var _stamina: Stamina = %Stamina
+@onready var _stance: Stance = %Stance
+@onready var _camera: Camera3D = %Camera
+
+
+func _ready() -> void:
+	# The head follows the body by hand so that looking around has no delay.
+	_head.top_level = true
+	_head.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_update_head()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _process(_delta: float) -> void:
+	_update_head()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var is_captured: bool = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var motion: InputEventMouseMotion = event as InputEventMouseMotion
+	if motion != null and is_captured:
+		look(motion.screen_relative)
+	# PLACEHOLDER: Esc frees the mouse until the pause menu exists.
+	elif event.is_action_pressed(&"pause"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event is InputEventMouseButton and event.is_pressed() and not is_captured:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _physics_process(delta: float) -> void:
+	if is_climbing:
+		return
+	_stance.update(delta)
+	var input: Vector2 = Input.get_vector(
+		&"move_left", &"move_right", &"move_forward", &"move_back"
+	)
+	is_sprinting = _wants_to_sprint(input)
+	_stamina.tick(delta, is_sprinting)
+	_apply_movement(input, delta)
+	_apply_jump_and_gravity(delta)
+	var was_airborne: bool = not is_on_floor()
+	_move(delta)
+	_track_fall(was_airborne)
+
+
+func _move(delta: float) -> void:
+	if _step_debt > 0.0:
+		_step_debt -= Vector2(velocity.x, velocity.z).length() * delta
+		return
+	_approach_velocity = velocity
+	move_and_slide()
+	_try_step_up()
+
+
+## Turns the body (left/right) and the head (up/down) by a mouse movement in pixels.
+func look(mouse_delta: Vector2) -> void:
+	var scale_factor: float = Settings.mouse_sensitivity * MOUSE_RADIANS_PER_PIXEL
+	var vertical: float = -mouse_delta.y if Settings.invert_y else mouse_delta.y
+	rotate_y(-mouse_delta.x * scale_factor)
+	_pitch = clampf(_pitch - vertical * scale_factor, -PITCH_LIMIT, PITCH_LIMIT)
+
+
+func show_message(message_key: String) -> void:
+	message_requested.emit(message_key)
+
+
+## True if a standing body has room with its feet at this point.
+func fits_at(feet: Vector3) -> bool:
+	var shape: CapsuleShape3D = CapsuleShape3D.new()
+	shape.radius = 0.3
+	shape.height = Stance.STAND_HEIGHT
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.collision_mask = collision_mask
+	query.transform = Transform3D(Basis(), feet + Vector3.UP * (Stance.STAND_HEIGHT / 2.0 + 0.05))
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+## Moves up and over a ledge. The caller has checked that the target is free.
+func climb_to(target: Vector3) -> void:
+	is_climbing = true
+	is_sprinting = false
+	velocity = Vector3.ZERO
+	var tween: Tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	var above: Vector3 = Vector3(global_position.x, target.y + 0.05, global_position.z)
+	tween.tween_property(self, "global_position", above, CLIMB_UP_SECONDS)
+	tween.tween_property(self, "global_position", target + Vector3.UP * 0.05, CLIMB_OVER_SECONDS)
+	tween.tween_callback(func() -> void: is_climbing = false)
+
+
+func _apply_jump_and_gravity(delta: float) -> void:
+	if not is_on_floor():
+		velocity += get_gravity() * delta
+		return
+	var can_jump: bool = not _stance.is_crouched and not _stamina.is_exhausted
+	if can_jump and Input.is_action_just_pressed(&"jump"):
+		velocity.y = sqrt(2.0 * get_gravity().length() * jump_height)
+		_stamina.spend(jump_stamina_cost)
+
+
+func _track_fall(was_airborne: bool) -> void:
+	if not is_on_floor():
+		_fall_start_height = maxf(_fall_start_height, global_position.y)
+		return
+	if was_airborne and _fall_start_height - global_position.y > HARD_LANDING_HEIGHT:
+		_camera.add_trauma(LANDING_TRAUMA)
+	_fall_start_height = global_position.y
+
+
+func _update_head() -> void:
+	var feet: Vector3 = get_global_transform_interpolated().origin
+	_head.global_position = feet + Vector3.UP * _stance.eye_height
+	_head.global_rotation = Vector3(_pitch, global_rotation.y, 0.0)
+
+
+## Sprinting works forward and diagonally, and only while the body really moves.
+func _wants_to_sprint(input: Vector2) -> bool:
+	if not Input.is_action_pressed(&"sprint") or input.y >= 0.0:
+		return false
+	if _stamina.is_exhausted or _stance.is_crouched:
+		return false
+	var real: Vector3 = get_real_velocity()
+	return Vector2(real.x, real.z).length() > MIN_SPRINT_SPEED
+
+
+func _target_velocity(input: Vector2) -> Vector3:
+	if is_sprinting:
+		var direction: Vector3 = Vector3(input.x, 0.0, input.y).normalized()
+		return global_basis * direction * sprint_speed
+	var forward_factor: float = backward_factor if input.y > 0.0 else 1.0
+	var local: Vector3 = Vector3(input.x * strafe_factor, 0.0, input.y * forward_factor)
+	return global_basis * local * (crouch_speed if _stance.is_crouched else walk_speed)
+
+
+func _apply_movement(input: Vector2, delta: float) -> void:
+	var target: Vector3 = _target_velocity(input)
+
+	var rate: float = air_acceleration
+	if is_on_floor():
+		rate = ground_deceleration if input.is_zero_approx() else ground_acceleration
+	var flat: Vector3 = Vector3(velocity.x, 0.0, velocity.z).move_toward(target, rate * delta)
+	velocity.x = flat.x
+	velocity.z = flat.z
+
+
+## Lifts the body onto a ledge no higher than step_height. Returns true if it stepped.
+## It looks at what the last move bumped into, so angled approaches and side walls work.
+func _try_step_up() -> bool:
+	var wish: Vector3 = Vector3(_approach_velocity.x, 0.0, _approach_velocity.z)
+	if not is_on_floor() or velocity.y > 0.0 or wish.is_zero_approx():
+		return false
+	for i: int in get_slide_collision_count():
+		var collision: KinematicCollision3D = get_slide_collision(i)
+		for j: int in collision.get_collision_count():
+			var normal: Vector3 = collision.get_normal(j)
+			# Floors and walkable slopes are already handled by move_and_slide().
+			if normal.angle_to(Vector3.UP) <= floor_max_angle:
+				continue
+			var into: Vector3 = -Vector3(normal.x, 0.0, normal.z).normalized()
+			if into.dot(wish) > 0.0 and _step_onto(into):
+				return true
+	return false
+
+
+func _step_onto(direction: Vector3) -> bool:
+	var lift: Vector3 = Vector3.UP * step_height
+	var probe: Vector3 = direction * STEP_PROBE_DISTANCE
+	var raised: Transform3D = global_transform.translated(lift)
+	if test_move(global_transform, lift) or test_move(raised, probe):
+		return false
+	var above: Transform3D = raised.translated(probe)
+	var landing: KinematicCollision3D = KinematicCollision3D.new()
+	if not test_move(above, -lift, landing):
+		return false
+	if landing.get_normal().angle_to(Vector3.UP) > floor_max_angle:
+		return false
+	var rise: float = landing.get_position().y - global_position.y
+	if rise < MIN_STEP_RISE or rise > step_height + STEP_TOLERANCE:
+		return false
+	global_position = above.origin + landing.get_travel()
+	apply_floor_snap()
+	# The step moved further than one tick of walking: wait out the difference.
+	velocity = Vector3(_approach_velocity.x, 0.0, _approach_velocity.z)
+	var tick_distance: float = velocity.length() / Engine.physics_ticks_per_second
+	_step_debt = maxf(STEP_PROBE_DISTANCE - tick_distance, 0.0)
+	return true

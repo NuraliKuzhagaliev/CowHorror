@@ -336,7 +336,7 @@ Beat-by-beat events and all dialogue are in `SCRIPT.md`. Target times are for a 
 | Aspect | Value / rule |
 |---|---|
 | Size | 2.5 m tall, but his collision body is a capsule 0.35 m in radius and only 1.9 m tall (his model leans forward). Ordinary doors (1.0 × 2.0 m) make him **duck and slow to 0.8 m/s**. He cannot enter crawlspaces, vents or under-floor gaps, and cannot reach under beds. |
-| Speeds | Walk 1.6 m/s · stalk 2.6 m/s · hurry 3.6 m/s · **lunge 6 m/s for 0.6 s within 3 m**. A walking player (2.8 m/s) slowly gains on a stalking farmer; a sprinting player escapes easily. His danger is ambushes, corners and guarded exits. |
+| Speeds | Walk 1.6 m/s · stalk 2.6 m/s · hurry 3.6 m/s · **lunge 6 m/s for 0.6 s within 3 m**. A walking player (3.74 m/s) slowly gains on a stalking farmer; a sprinting player escapes easily. His danger is ambushes, corners and guarded exits. |
 | Senses | **Sight (main):** 110° cone, 14 m in the dark, 30 m if the player is lit (a flashlight on, or a lit room). A sight meter fills in the §14 time (twice as fast within 5 m, half as fast at maximum range). **Hearing (secondary):** only loud events (sprinting, slammed doors, breaking glass, firecrackers, loud voice). **Memory:** keeps the last known position for 60 s. |
 | States | Chores/Backstage → Patrol → Investigate → Stalk → Hurry → Lunge → Search (checks hiding spots, **only with a cue**) → slow give-up → Backstage |
 | Doors | Opens normal doors. Breaks locked doors in 4 s (loud, so players hear it coming). |

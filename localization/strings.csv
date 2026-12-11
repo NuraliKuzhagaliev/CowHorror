@@ -1,0 +1,6 @@
+keys,en,ru
+PROMPT_OPEN,Open,Открыть
+PROMPT_CLOSE,Close,Закрыть
+PROMPT_CLIMB,Climb,Залезть
+PROMPT_SWITCH,Switch,Выключатель
+MSG_LOCKED,Locked. Needs a key.,Заперто. Нужен ключ.

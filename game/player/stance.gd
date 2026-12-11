@@ -1,0 +1,51 @@
+class_name Stance
+extends Node
+## Standing and crouching: capsule height, eye height and the ceiling check.
+
+const STAND_HEIGHT: float = 1.75
+const CROUCH_HEIGHT: float = 1.10
+const STAND_EYE: float = 1.62
+const CROUCH_EYE: float = 0.95
+const EYE_SPEED: float = 4.0
+
+@export var body: CharacterBody3D
+@export var collision: CollisionShape3D
+
+var is_crouched: bool = false
+var eye_height: float = STAND_EYE
+
+var _wants_crouch: bool = false
+var _capsule: CapsuleShape3D
+
+
+func _ready() -> void:
+	# Each player needs its own capsule, or crouching would shrink everyone.
+	_capsule = collision.shape.duplicate()
+	collision.shape = _capsule
+
+
+## Call once per physics frame.
+func update(delta: float) -> void:
+	if Settings.crouch_toggle:
+		if Input.is_action_just_pressed(&"crouch"):
+			_wants_crouch = not _wants_crouch
+	else:
+		_wants_crouch = Input.is_action_pressed(&"crouch")
+
+	if _wants_crouch and not is_crouched:
+		_set_crouched(true)
+	elif not _wants_crouch and is_crouched and _has_headroom():
+		_set_crouched(false)
+	var eye_target: float = CROUCH_EYE if is_crouched else STAND_EYE
+	eye_height = move_toward(eye_height, eye_target, EYE_SPEED * delta)
+
+
+func _has_headroom() -> bool:
+	var rise: Vector3 = Vector3.UP * (STAND_HEIGHT - CROUCH_HEIGHT)
+	return not body.test_move(body.global_transform, rise)
+
+
+func _set_crouched(crouched: bool) -> void:
+	is_crouched = crouched
+	_capsule.height = CROUCH_HEIGHT if crouched else STAND_HEIGHT
+	collision.position.y = _capsule.height / 2.0

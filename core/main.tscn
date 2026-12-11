@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://core/main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://levels/sandbox/sandbox.tscn" id="2_level"]
+[ext_resource type="PackedScene" path="res://ui/hud/hud.tscn" id="3_hud"]
+
+[node name="Main" type="Node"]
+script = ExtResource("1_main")
+
+[node name="Screen" type="SubViewportContainer" parent="."]
+texture_filter = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+stretch = true
+stretch_shrink = 2
+
+[node name="SubViewport" type="SubViewport" parent="Screen"]
+handle_input_locally = false
+audio_listener_enable_3d = true
+physics_object_picking = false
+
+[node name="Level" parent="Screen/SubViewport" instance=ExtResource("2_level")]
+unique_name_in_owner = true
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="Hud" parent="UI" instance=ExtResource("3_hud")]
+unique_name_in_owner = true

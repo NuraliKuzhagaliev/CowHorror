@@ -20,16 +20,16 @@ Version 1.0 · 2026-12-10 · All values are starting values: we tune them in pla
 
 | Action | Speed | Notes |
 |---|---|---|
-| Walk | 2.8 m/s | Default |
-| Walk backwards | 2.1 m/s (×0.75) | |
-| Strafe | 2.5 m/s (×0.9) | |
+| Walk | 3.74 m/s | Default. Raised from 2.8 on 2026-12-10 in two feel checks |
+| Walk backwards | 2.81 m/s (×0.75) | |
+| Strafe | 3.37 m/s (×0.9) | |
 | Sprint | 5.2 m/s | Hold. Forward and diagonal only. Uses stamina. |
 | Crouch walk | 1.4 m/s | Toggle or hold (setting). Quietest movement. |
 | Carrying a heavy item | ×0.7 of the above | No sprint, no jump |
 | In water or mud (canal) | ×0.6 | Splash noise |
 
 - **Acceleration** 12 m/s² on the ground and 3 m/s² in the air. **Deceleration** 14 m/s².
-- **Jump:** 0.45 m high, costs 10 stamina. You can't jump while crouched, carrying a heavy item or exhausted.
+- **Jump:** 0.9 m high (doubled from 0.45 after the 2026-12-11 feel check), costs 10 stamina. You can't jump while crouched, carrying a heavy item or exhausted.
 - **Climb (context action):** marked ledges up to 1.2 m (fences, window sills, crates) show "[E] Climb". The camera moves smoothly over the ledge in 0.7 s. It makes a 4 m noise.
 - **Fall:** landing after a fall over 2 m makes an 8 m noise. A fall over 5 m does not exist in our levels: they are designed so that you can't fall that far.
 
