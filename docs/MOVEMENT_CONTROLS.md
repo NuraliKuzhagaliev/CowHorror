@@ -59,7 +59,7 @@ Version 1.0 · 2026-12-10 · All values are starting values: we tune them in pla
 | Head bob | Small vertical bob tied to footsteps. Setting: On (default) / Off |
 | Camera shake | On roars, rams and falls. Setting: On / Reduced / Off |
 | Lean / peek | None |
-| Body visibility | **You see your own arms** (first-person arms model) holding the item. Teammates see your **full body**. |
+| Body visibility | **You see your own body and legs** when you look down (the same model, without the head). A separate arms model for held items comes later. Teammates see your **full body**; their view of your **head turns first, then the body**. |
 
 ## 5. Flashlight
 

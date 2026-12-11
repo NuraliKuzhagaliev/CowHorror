@@ -32,13 +32,14 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if is_multiplayer_authority():
 		_publish()
+		animator.update(player.velocity, net_crouched, net_yaw, net_pitch, delta)
 	elif _interpolator.sample(_now()):
 		var travelled: Vector3 = _interpolator.position - player.global_position
 		player.global_position = _interpolator.position
 		player.rotation.y = _interpolator.yaw
 		# A jump of several metres is a respawn, not running.
 		var velocity: Vector3 = travelled / delta if travelled.length() < TELEPORT_METRES else Vector3.ZERO
-		animator.update(velocity, net_crouched)
+		animator.update(velocity, net_crouched, player.rotation.y, net_pitch, delta)
 		_show_flashlight()
 
 

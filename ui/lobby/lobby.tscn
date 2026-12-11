@@ -40,3 +40,17 @@ text = "UI_READY_BUTTON"
 [node name="Start" type="Button" parent="Rows"]
 unique_name_in_owner = true
 text = "UI_START"
+
+[node name="Invite" type="Button" parent="Rows"]
+unique_name_in_owner = true
+visible = false
+text = "UI_INVITE"
+
+[node name="FriendsScroll" type="ScrollContainer" parent="Rows"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 150)
+
+[node name="Friends" type="VBoxContainer" parent="Rows/FriendsScroll"]
+unique_name_in_owner = true
+size_flags_horizontal = 3

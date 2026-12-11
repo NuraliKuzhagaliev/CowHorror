@@ -45,6 +45,8 @@ var is_climbing: bool = false
 ## Index into PlayerRegistry.CHARACTERS.
 var character: int = 0
 
+@onready var inventory: Inventory = %Inventory
+
 var _pitch: float = 0.0
 var _fall_start_height: float = 0.0
 ## Velocity before the last move was cut short by a collision.
@@ -68,6 +70,9 @@ func _ready() -> void:
 	if not is_multiplayer_authority():
 		_become_remote()
 		return
+	_add_model(true)
+	var flashlight: SpotLight3D = %Flashlight
+	flashlight.shadow_caster_mask &= ~CharacterAnimator.OWN_BODY_LAYER
 	_camera.make_current()
 	# The head follows the body by hand so that looking around has no delay.
 	_head.top_level = true
@@ -125,11 +130,25 @@ func _become_remote() -> void:
 	for part: Node in [_camera, %Flashlight, %Interactor, %Breathing]:
 		part.process_mode = Node.PROCESS_MODE_DISABLED
 	(%Interactor as Interactor).enabled = false
-	(%Body as Node3D).visible = true
-	(%NameTag as Label3D).text = PlayerRegistry.CHARACTERS[character]
-	var model: Node = BODY_MODELS[character].instantiate()
+	_add_model(false)
+
+
+## The same model for everyone; its owner sees it without the head.
+func _add_model(is_own: bool) -> void:
+	var model: Node3D = BODY_MODELS[character].instantiate()
 	%Body.add_child(model)
-	(%Animator as CharacterAnimator).setup(model)
+	(%Animator as CharacterAnimator).setup(model, is_own)
+	(%Body as Node3D).visible = true
+	var name_tag: Label3D = %NameTag
+	name_tag.text = PlayerRegistry.CHARACTERS[character]
+	name_tag.visible = not is_own
+
+
+## Where this player's eyes are and look: the camera for the owner, the head for others.
+func view_transform() -> Transform3D:
+	if is_multiplayer_authority():
+		return _camera.global_transform
+	return _head.global_transform
 
 
 ## Turns the body (left/right) and the head (up/down) by a mouse movement in pixels.
@@ -171,6 +190,7 @@ func respawn(at: Vector3) -> void:
 	_step_debt = 0.0
 	_pitch = 0.0
 	rotation = Vector3.ZERO
+	(%Animator as CharacterAnimator).face(0.0)
 	global_position = at
 	_fall_start_height = at.y
 	reset_physics_interpolation()
@@ -238,10 +258,11 @@ func _wants_to_sprint(input: Vector2) -> bool:
 func _target_velocity(input: Vector2) -> Vector3:
 	if is_sprinting:
 		var direction: Vector3 = Vector3(input.x, 0.0, input.y).normalized()
-		return global_basis * direction * sprint_speed
+		return global_basis * direction * sprint_speed * inventory.speed_factor()
 	var forward_factor: float = backward_factor if input.y > 0.0 else 1.0
 	var local: Vector3 = Vector3(input.x * strafe_factor, 0.0, input.y * forward_factor)
-	return global_basis * local * (crouch_speed if _stance.is_crouched else walk_speed)
+	var speed: float = crouch_speed if _stance.is_crouched else walk_speed
+	return global_basis * local * speed * inventory.speed_factor()
 
 
 func _apply_movement(input: Vector2, delta: float) -> void:

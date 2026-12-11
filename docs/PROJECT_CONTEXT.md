@@ -108,3 +108,23 @@ Last updated: 2026-12-10 · **Current stage: Stage 1, in progress.**
 - Built by `art_source/characters/lowpoly/` (`build_psx.py`, `head.py`, `cast.py`). Run in Blender: `blender -b -P art_source/characters/lowpoly/build_psx.py -- <render_dir> assets/models/characters`. `art_source/` is not in git, so these scripts exist only on this computer.
 - `game/player/character_animator.gd` picks the animation for other players' bodies. Checked with four copies on one computer.
 - Open: about 2,400-2,650 triangles and several textures per character (ART_AUDIO asks for 800-1,500 and one 256x256); no first-person hands.
+- Done (2026-12-11): own body and legs in first person (head hidden, its shadow kept); others see the head turn first and the body follow after 50 degrees (`body_turn.gd`, `head_look.gd`). Each model has a separate `Head` mesh.
+- Next: Stage 3 (Steam and voice). The developer's friend is building the map; the file is not here yet.
+
+## Stage 3 - Steam and voice (started 2026-12-11, branch `stage-3-steam`)
+
+- GodotSteam GDExtension 4.24 (MIT) in `addons/godotsteam/`, Windows 64-bit files only; its updater plugin is not installed. `steam_appid.txt` (480, development only) must never ship with a build.
+- Done: `autoload/steam_service.gd` (a child of `Net`, not its own autoload), friends-only lobby, invitations (overlay and an in-game friends list), `SteamMultiplayerPeer` transport, push-to-talk on V, 3D voice from the character (10 m to 30 m).
+- Checked on this PC only: lobby creation, hosting, starting and leaving through Steam; direct-IP play still works. 72 tests pass.
+- Not checked: a second person joining through Steam, hearing real voice (the microphone was never started), the overlay, bandwidth.
+- Later the same day: microphone modes (hold V / always open / off), mic meter and "Monsters hear me" in the temporary menu, voice loudness to a noise radius (`VoiceChat.heard`, not used until NoiseSystem). An independent review ran; its findings 1-6 are fixed.
+- Not done: dead/alive voice routing (needs Stage 4 death), the Steam Voice decision (needs a real call), a ping/bandwidth reading over Steam.
+- **Developer's decision (2026-12-11): tests with other people wait until the end.** Deferred: joining by invitation, hearing voice, the overlay, Steam host leaving, internet and bandwidth tests, export builds for a friend.
+
+## Stage 4 - Core gameplay systems (started 2026-12-11)
+
+- Tasks 1-3 done in the sandbox: `ItemData` and `WorldItem` (`game/items/`), four slots plus hands, drop (G) and throw (hold left mouse), heavy canister (speed x0.7), items fall where a leaving player stood. The host decides everything.
+- Item noise is emitted as `WorldItem.made_noise`; nothing listens until NoiseSystem (task 5).
+- Checked with two copies on one PC. 83 tests pass. In 1 of 7 runs the client's bottle slot stayed empty; not reproduced since, cause unknown.
+- Item models: all 31 carriable items and evidence E1-E7 have own scripted low-poly models (`art_source/items/build_items.py`, git-ignored; it writes `assets/models/items/*.glb` and `game/items/data/*.tres`). All lie in the sandbox for review. The flashlight, phone, flare pistol, matches and other items have a look only; their use is not implemented yet. The look outline from MOVEMENT_CONTROLS section 7 is not made, so tiny items are hard to spot.
+- Next: two-person carry (rest of task 4), footsteps and NoiseSystem (task 5).

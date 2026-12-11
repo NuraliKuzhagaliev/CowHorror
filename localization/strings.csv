@@ -23,3 +23,40 @@ MSG_FULL,The game is full (4 players).,Мест нет: уже 4 игрока.
 MSG_ALREADY_STARTED,The game has already started.,Игра уже началась.
 MSG_HOST_FAILED,Could not host. Is another copy already hosting?,"Не удалось создать игру. Может, хост уже открыт?"
 MSG_LOAD_TIMEOUT,Loading took too long.,Загрузка заняла слишком много времени.
+UI_INVITE,Invite friends,Пригласить друзей
+UI_NO_FRIENDS,No friends online.,Нет друзей в сети.
+MSG_STEAM_OFF,Steam is not running.,Steam не запущен.
+PROMPT_PICK_UP,Pick up,Взять
+ITEM_BOTTLE,Bottle,Бутылка
+ITEM_STONE,Stone,Камень
+ITEM_FUSE,Fuse,Предохранитель
+ITEM_CANISTER,Fuel canister,Канистра
+MSG_HANDS_FULL,No room.,Руки заняты.
+UI_LEAVE_FOR_INVITE,Leave this game and join your friend?,Выйти из этой игры и зайти к другу?
+ITEM_FLASHLIGHT,Flashlight,Фонарик
+ITEM_PHONE,Phone,Телефон
+ITEM_BATTERY,Spare battery,Запасная батарейка
+ITEM_MATCHES,Matches,Спички
+ITEM_FLARE_PISTOL,Flare pistol,Ракетница
+ITEM_FLARE_ROUND,Flare,Патрон ракетницы
+ITEM_FIRECRACKERS,Firecrackers,Петарды
+ITEM_ALARM_CLOCK,Alarm clock,Будильник
+ITEM_HAND_FLARE,Road flare,Фальшфейер
+ITEM_WALKIE_TALKIE,Walkie-talkie,Рация
+ITEM_DESK_KEY,Desk key,Ключ от стола
+ITEM_SHED_KEY,Shed key,Ключ от сарая
+ITEM_CAR_KEYS,Car keys,Ключи от машины
+ITEM_RADIO_FUSE,Radio fuse,Предохранитель рации
+ITEM_WIRE_CUTTERS,Wire cutters,Кусачки
+ITEM_SPARK_PLUG,Spark plug,Свеча зажигания
+ITEM_WRENCH,Wrench,Гаечный ключ
+ITEM_NOTE,Note,Записка
+ITEM_CAR_BATTERY,Car battery,Аккумулятор
+ITEM_LADDER,Ladder,Лестница
+ITEM_WHISTLE,Shepherd's whistle,Свисток пастуха
+ITEM_STUDENT_CARD,Student card,Студенческий билет
+ITEM_ARMAN_PHONE,Arman's phone,Телефон Армана
+ITEM_WRISTWATCH,Wristwatch,Наручные часы
+ITEM_STETHOSCOPE,Stethoscope,Стетоскоп
+ITEM_EARRING,Earring,Серьга
+ITEM_POLICE_BADGE,Police badge,Полицейский жетон

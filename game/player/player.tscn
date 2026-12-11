@@ -9,6 +9,8 @@
 [ext_resource type="Script" path="res://game/player/interactor.gd" id="8_use"]
 [ext_resource type="Script" path="res://game/player/player_sync.gd" id="9_sync"]
 [ext_resource type="Script" path="res://game/player/character_animator.gd" id="10_anim"]
+[ext_resource type="Script" path="res://game/player/voice_chat.gd" id="11_voice"]
+[ext_resource type="Script" path="res://game/items/inventory.gd" id="12_inv"]
 [ext_resource type="AudioStream" path="res://assets/audio/sfx/breathing_placeholder.wav" id="4_breath"]
 
 [sub_resource type="CapsuleShape3D" id="capsule"]
@@ -65,6 +67,7 @@ script = ExtResource("7_flash")
 unique_name_in_owner = true
 target_position = Vector3(0, 0, -2.2)
 script = ExtResource("8_use")
+collision_mask = 5
 player = NodePath("../../..")
 
 [node name="Stance" type="Node" parent="." node_paths=PackedStringArray("body", "collision")]
@@ -97,6 +100,16 @@ outline_size = 12
 [node name="Animator" type="Node" parent="."]
 unique_name_in_owner = true
 script = ExtResource("10_anim")
+
+[node name="Voice" type="Node3D" parent="."]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+script = ExtResource("11_voice")
+
+[node name="Inventory" type="Node" parent="." node_paths=PackedStringArray("player")]
+unique_name_in_owner = true
+script = ExtResource("12_inv")
+player = NodePath("..")
 
 [node name="Sync" type="MultiplayerSynchronizer" parent="." node_paths=PackedStringArray("player", "animator", "head", "flashlight")]
 replication_interval = 0.033

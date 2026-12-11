@@ -1,6 +1,6 @@
 extends Node
 ## The connection and the lobby (docs/TECH_ARCHITECTURE.md sections 5.2 and 5.4).
-## Direct IP (ENet) for development; Steam joins in Stage 3. Solo uses Godot's offline peer.
+## Direct IP (ENet) for development, Steam lobbies for real play. Solo uses Godot's offline peer.
 
 signal registry_changed
 ## The host pressed Start; emitted on every peer.
@@ -23,9 +23,12 @@ const TIMEOUT_MAX_MSEC: int = 10000
 
 var registry: PlayerRegistry = PlayerRegistry.new()
 var is_started: bool = false
+var steam: SteamService = SteamService.new()
 
 
 func _ready() -> void:
+	steam.name = "Steam"
+	add_child(steam)
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 
@@ -34,10 +37,26 @@ func host(port: int = DEFAULT_PORT) -> Error:
 	var peer: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
 	var error: Error = peer.create_server(port, MAX_CLIENTS + SPARE_SLOTS)
 	if error == OK:
+		_start_hosting(peer)
+	return error
+
+
+## Hosts on a Steam lobby we have just created.
+func host_steam(lobby_id: int) -> Error:
+	var peer: SteamMultiplayerPeer = SteamMultiplayerPeer.new()
+	var error: Error = peer.host_with_lobby(lobby_id) as Error
+	if error == OK:
+		_start_hosting(peer)
+	return error
+
+
+## Connects to the owner of a Steam lobby we have just joined.
+func join_steam(lobby_id: int) -> Error:
+	var peer: SteamMultiplayerPeer = SteamMultiplayerPeer.new()
+	var error: Error = peer.connect_to_lobby(lobby_id) as Error
+	if error == OK:
 		_reset()
 		multiplayer.multiplayer_peer = peer
-		registry.add(1)
-		registry_changed.emit()
 	return error
 
 
@@ -55,6 +74,7 @@ func leave() -> void:
 	if multiplayer.multiplayer_peer != null:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	steam.leave_lobby()
 	_reset()
 
 
@@ -83,13 +103,17 @@ func set_ready(is_ready: bool) -> void:
 ## Host only. Tells a peer why; the peer then hangs up, or is cut off after a grace period.
 ## Cutting it off at once would make every packet already on its way to it an error.
 func reject(peer_id: int, reason_key: String) -> void:
-	if _connection_to(peer_id) == null:
+	if not multiplayer.get_peers().has(peer_id):
 		return
 	_apply_rejected.rpc_id(peer_id, reason_key)
 	await get_tree().create_timer(REJECT_GRACE_SECONDS).timeout
+	if not multiplayer.get_peers().has(peer_id):
+		return
 	var connection: ENetPacketPeer = _connection_to(peer_id)
 	if connection != null:
 		connection.peer_disconnect_later()
+	else:
+		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
 
 
 ## Host only. Starts the game if everyone is ready and no more players are let in.
@@ -97,6 +121,7 @@ func start_game() -> bool:
 	if not multiplayer.is_server() or is_started or not registry.can_start():
 		return false
 	_apply_start.rpc()
+	steam.close_lobby()
 	return true
 
 
@@ -159,6 +184,13 @@ func _sender() -> int:
 
 func _publish() -> void:
 	_apply_registry.rpc(registry.entries)
+	registry_changed.emit()
+
+
+func _start_hosting(peer: MultiplayerPeer) -> void:
+	_reset()
+	multiplayer.multiplayer_peer = peer
+	registry.add(1)
 	registry_changed.emit()
 
 

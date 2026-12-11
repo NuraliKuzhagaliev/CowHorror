@@ -15,6 +15,7 @@ var _message_left: float = 0.0
 @onready var _fps: Label = %Fps
 @onready var _connection: Label = %Connection
 @onready var _darkness: ColorRect = %Darkness
+@onready var _slots: Label = %Slots
 
 
 func _process(delta: float) -> void:
@@ -37,12 +38,15 @@ func bind(player: Player) -> void:
 	_stamina = player.get_node(^"%Stamina")
 	(player.get_node(^"%Interactor") as Interactor).prompt_changed.connect(_on_prompt_changed)
 	player.message_requested.connect(_on_message_requested)
+	player.inventory.changed.connect(_show_inventory.bind(player.inventory))
+	_show_inventory(player.inventory)
 
 
 ## Forgets the player, who is about to be removed.
 func unbind() -> void:
 	_stamina = null
 	_prompt.text = ""
+	_slots.text = ""
 	(_darkness.material as ShaderMaterial).set_shader_parameter(&"strength", 0.0)
 
 
@@ -52,6 +56,23 @@ func _on_prompt_changed(prompt_key: String) -> void:
 
 func _on_message_requested(message_key: String) -> void:
 	show_message(tr(message_key))
+
+
+## The four slots, the chosen one in brackets; a heavy item replaces them.
+func _show_inventory(inventory: Inventory) -> void:
+	var model: InventoryModel = inventory.model
+	var item: WorldItem = inventory.held_item()
+	if model.heavy != "" and item != null:
+		_slots.text = tr(item.data.name_key)
+		return
+	var parts: PackedStringArray = []
+	for slot: int in InventoryModel.SLOTS:
+		var path: String = model.slots[slot]
+		var carried: WorldItem = get_node_or_null(path) as WorldItem if path != "" else null
+		var title: String = tr(carried.data.name_key) if carried != null else "—"
+		var text: String = "%d %s" % [slot + 1, title]
+		parts.append("[ %s ]" % text if slot == model.selected else text)
+	_slots.text = "    ".join(parts)
 
 
 ## A short line in the lower part of the screen.

@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/items/world_item.gd" id="1_item"]
+[ext_resource type="Script" path="res://game/interaction/interactable.gd" id="2_use"]
+[ext_resource type="Resource" path="res://game/items/data/stone.tres" id="3_data"]
+
+[node name="WorldItem" type="RigidBody3D"]
+script = ExtResource("1_item")
+data = ExtResource("3_data")
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+
+[node name="Interactable" type="Node" parent="."]
+script = ExtResource("2_use")
+prompt_key = "PROMPT_PICK_UP"

@@ -1,0 +1,172 @@
+class_name VoiceChat
+extends Node3D
+## A player's voice: the owner records (talk key or open mic), everyone else hears it from the
+## character's mouth, fading with distance. The host also works out how far a monster hears it.
+
+## Host only: this player was heard this far away, in metres. NoiseSystem will use it (Stage 4).
+signal heard(radius: float)
+
+const ACTION: StringName = &"push_to_talk"
+## Full volume up to here, silent from MAX_DISTANCE.
+const NEAR_DISTANCE: float = 10.0
+const MAX_DISTANCE: float = 30.0
+## Voice packets are small; anything bigger is not one.
+const MAX_PACKET: int = 8192
+const BUFFER_SECONDS: float = 0.5
+## Keep reading for a moment after the key is let go, so the last word is not cut.
+const TAIL_SECONDS: float = 0.3
+## Loudness (0 to 1) of normal talk and of a shout, and how far each carries.
+const TALK_LOUDNESS: float = 0.08
+const SHOUT_LOUDNESS: float = 0.35
+const TALK_RADIUS: float = 4.0
+const SHOUT_RADIUS: float = 12.0
+## More packets than this from one player in a second are dropped.
+const MAX_PACKETS_PER_SECOND: int = 40
+
+## The viewer's own microphone level, for the meter (0 to 1).
+static var own_level: float = 0.0
+
+var is_talking: bool = false
+
+var _is_recording: bool = false
+var _tail: float = 0.0
+## Open mic: how much longer to keep sending after the voice drops below the gate.
+var _gate_open: float = 0.0
+var _speaker: AudioStreamPlayer3D
+var _window_start: int = 0
+var _window_packets: int = 0
+
+
+func _ready() -> void:
+	if is_multiplayer_authority():
+		return
+	set_process(false)
+	_speaker = AudioStreamPlayer3D.new()
+	var stream: AudioStreamGenerator = AudioStreamGenerator.new()
+	stream.mix_rate = Net.steam.voice_rate
+	stream.buffer_length = BUFFER_SECONDS
+	_speaker.stream = stream
+	_speaker.unit_size = NEAR_DISTANCE
+	_speaker.max_distance = MAX_DISTANCE
+	add_child(_speaker)
+	_speaker.play()
+
+
+func _exit_tree() -> void:
+	_stop()
+
+
+## A loading screen stops processing: the microphone must not stay on through it.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DISABLED:
+		_stop()
+
+
+func _process(delta: float) -> void:
+	var wanted: bool = _wants_to_record()
+	if wanted and not _is_recording:
+		_is_recording = true
+		Net.steam.set_recording(true)
+	if not _is_recording:
+		return
+	_tail = TAIL_SECONDS if wanted else _tail - delta
+	_gate_open -= delta
+	_send()
+	if _tail <= 0.0:
+		_stop()
+
+
+## One stereo frame for each 16-bit mono sample.
+static func pcm_to_frames(sound: PackedByteArray) -> PackedVector2Array:
+	var frames: PackedVector2Array = PackedVector2Array()
+	frames.resize(sound.size() / 2)
+	for index: int in frames.size():
+		var value: float = sound.decode_s16(index * 2) / 32768.0
+		frames[index] = Vector2(value, value)
+	return frames
+
+
+## Root mean square of 16-bit mono sound, from 0 to 1.
+static func loudness(sound: PackedByteArray) -> float:
+	var count: int = sound.size() / 2
+	if count == 0:
+		return 0.0
+	var sum: float = 0.0
+	for index: int in count:
+		var value: float = sound.decode_s16(index * 2) / 32768.0
+		sum += value * value
+	return sqrt(sum / count)
+
+
+## How far a monster hears a voice this loud (docs/MOVEMENT_CONTROLS.md section 6).
+static func noise_radius(level: float) -> float:
+	if level <= 0.0:
+		return 0.0
+	if level <= TALK_LOUDNESS:
+		return TALK_RADIUS * level / TALK_LOUDNESS
+	var shout: float = clampf(inverse_lerp(TALK_LOUDNESS, SHOUT_LOUDNESS, level), 0.0, 1.0)
+	return lerpf(TALK_RADIUS, SHOUT_RADIUS, shout)
+
+
+func _wants_to_record() -> bool:
+	# Alone there is nobody to talk to, so the microphone stays off.
+	if multiplayer.get_peers().is_empty():
+		return false
+	match Settings.voice_mode:
+		Settings.VoiceMode.OPEN_MIC:
+			return true
+		Settings.VoiceMode.PUSH_TO_TALK:
+			return Input.is_action_pressed(ACTION)
+	return false
+
+
+func _is_flooding() -> bool:
+	var now: int = Time.get_ticks_msec()
+	if now - _window_start >= 1000:
+		_window_start = now
+		_window_packets = 0
+	_window_packets += 1
+	return _window_packets > MAX_PACKETS_PER_SECOND
+
+
+func _stop() -> void:
+	if _is_recording:
+		_is_recording = false
+		is_talking = false
+		own_level = 0.0
+		Net.steam.set_recording(false)
+
+
+func _send() -> void:
+	var data: PackedByteArray = Net.steam.read_voice()
+	if data.is_empty() or data.size() > MAX_PACKET or multiplayer.get_peers().is_empty():
+		is_talking = is_talking and _gate_open > 0.0
+		return
+	own_level = loudness(Net.steam.decode_voice(data))
+	if Settings.voice_mode == Settings.VoiceMode.OPEN_MIC:
+		if own_level >= Settings.voice_gate:
+			_gate_open = TAIL_SECONDS
+		if _gate_open <= 0.0:
+			is_talking = false
+			return
+	else:
+		_gate_open = TAIL_SECONDS
+	is_talking = true
+	_receive.rpc(data, Settings.mic_detection)
+	if multiplayer.is_server() and Settings.mic_detection:
+		heard.emit(noise_radius(own_level))
+
+
+@rpc("authority", "call_remote", "unreliable_ordered", 2)
+func _receive(data: PackedByteArray, can_be_heard: bool) -> void:
+	if data.size() > MAX_PACKET or _speaker == null or _is_flooding():
+		return
+	var sound: PackedByteArray = Net.steam.decode_voice(data)
+	var playback: AudioStreamGeneratorPlayback = (
+		_speaker.get_stream_playback() as AudioStreamGeneratorPlayback
+	)
+	var frames: PackedVector2Array = pcm_to_frames(sound)
+	if playback != null and not frames.is_empty():
+		playback.push_buffer(frames.slice(0, playback.get_frames_available()))
+	if multiplayer.is_server() and can_be_heard and not frames.is_empty():
+		heard.emit(noise_radius(loudness(sound)))

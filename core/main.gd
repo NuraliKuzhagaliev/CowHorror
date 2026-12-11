@@ -10,6 +10,7 @@ const LEVELS: Array[String] = [
 const SPAWN_POINT: Vector3 = Vector3(0.0, 0.0, 9.0)
 ## Side by side, so nobody appears inside another player.
 const SPAWN_SPACING: float = 1.0
+const STEAM_CONNECT_SECONDS: float = 15.0
 
 @onready var _players: Node = %Players
 @onready var _spawner: MultiplayerSpawner = %PlayerSpawner
@@ -27,6 +28,11 @@ func _ready() -> void:
 	_players.child_entered_tree.connect(_on_player_added)
 	_menu.connect(&"host_requested", _host)
 	_menu.connect(&"join_requested", _join)
+	_menu.connect(&"steam_host_requested", _host_steam)
+	Net.steam.lobby_created.connect(_on_lobby_created)
+	Net.steam.lobby_joined.connect(_on_lobby_joined)
+	Net.steam.invite_accepted.connect(_on_invite_accepted)
+	Net.steam.failed.connect(_drop_to_solo)
 	_menu.connect(&"leave_requested", _return_to_solo.bind("Solo"))
 	Net.started.connect(_on_game_started)
 	Net.player_left.connect(_on_player_left)
@@ -56,13 +62,31 @@ func _describe_connection() -> String:
 	if peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
 		return "CONNECTING..."
 	var count: int = Net.registry.entries.size()
-	if multiplayer.is_server():
-		return "HOST, players: %d" % count
-	return "JOINED, players: %d, ping: %d ms" % [count, Net.ping_ms(1)]
+	var text: String = "HOST, players: %d" % count
+	if not multiplayer.is_server():
+		text = "JOINED, players: %d" % count
+		# Steam does not report a ping.
+		var ping: int = Net.ping_ms(1)
+		if ping >= 0:
+			text += ", ping: %d ms" % ping
+	# Voices come from the characters, so there is none before the game starts.
+	if Net.steam.is_available and Net.is_started:
+		match Settings.voice_mode:
+			Settings.VoiceMode.PUSH_TO_TALK:
+				text += "  |  MIC ON" if Input.is_action_pressed(VoiceChat.ACTION) else "  |  hold V to talk"
+			Settings.VoiceMode.OPEN_MIC:
+				text += "  |  MIC OPEN"
+			Settings.VoiceMode.OFF:
+				text += "  |  mic off"
+	return text
 
 
-## Development shortcuts: --host, --join or --join=<address>.
+## Development shortcuts: --host, --join or --join=<address>. Steam adds +connect_lobby.
 func _apply_command_line() -> void:
+	var invited_to: int = SteamService.lobby_from_arguments(OS.get_cmdline_args())
+	if invited_to != 0:
+		_join_steam(invited_to)
+		return
 	for argument: String in OS.get_cmdline_args() + OS.get_cmdline_user_args():
 		if argument == "--host":
 			_host()
@@ -97,6 +121,67 @@ func _join(address: String) -> void:
 	# The host spawns everyone, including us, after the lobby.
 	_enter_lobby()
 	_menu.call(&"show_status", "Connecting...")
+
+
+## A Steam game starts in two steps: first Steam makes the lobby, then we host on it.
+func _host_steam() -> void:
+	if _is_in_session():
+		return
+	_return_to_solo("Solo")
+	_menu.call(&"show_status", "Creating a Steam lobby...")
+	Net.steam.create_lobby()
+
+
+func _on_lobby_created(lobby_id: int) -> void:
+	var error: Error = Net.host_steam(lobby_id)
+	if error != OK:
+		_drop_to_solo("MSG_HOST_FAILED")
+		return
+	_enter_lobby()
+	_menu.call(&"show_status", "Hosting on Steam")
+
+
+## Leaving a game ends it for everyone when we host, so ask first.
+func _on_invite_accepted(lobby_id: int) -> void:
+	if lobby_id == Net.steam.lobby_id:
+		return
+	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		_join_steam(lobby_id)
+		return
+	var question: ConfirmationDialog = ConfirmationDialog.new()
+	question.dialog_text = "UI_LEAVE_FOR_INVITE"
+	question.confirmed.connect(_join_steam.bind(lobby_id))
+	question.visibility_changed.connect(
+		func() -> void:
+			if not question.visible:
+				question.queue_free()
+	)
+	$UI.add_child(question)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	question.popup_centered()
+
+
+## An accepted invitation takes us out of whatever we were doing.
+func _join_steam(lobby_id: int) -> void:
+	_return_to_solo("Solo")
+	_menu.call(&"show_status", "Joining through Steam...")
+	Net.steam.join_lobby(lobby_id)
+
+
+func _on_lobby_joined(lobby_id: int) -> void:
+	if Net.join_steam(lobby_id) != OK:
+		_drop_to_solo("MSG_CONNECT_FAILED")
+		return
+	_enter_lobby()
+	_menu.call(&"show_status", "Connecting...")
+	# Steam does not give up by itself.
+	var attempt: MultiplayerPeer = multiplayer.multiplayer_peer
+	await get_tree().create_timer(STEAM_CONNECT_SECONDS).timeout
+	if (
+		multiplayer.multiplayer_peer == attempt
+		and attempt.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED
+	):
+		_drop_to_solo("MSG_CONNECT_FAILED")
 
 
 ## True while hosting or joined; the player has to press Leave first.
@@ -202,6 +287,8 @@ func _remove_players() -> void:
 func _on_peer_disconnected(peer_id: int) -> void:
 	var player: Node = _players.get_node_or_null(str(peer_id))
 	if multiplayer.is_server() and player != null:
+		# What they carried stays behind.
+		(player as Player).inventory.drop_all()
 		player.queue_free()
 
 

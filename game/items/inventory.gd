@@ -1,0 +1,186 @@
+class_name Inventory
+extends Node
+## A player's slots. The host changes what is in them; the owner only asks.
+
+signal changed
+
+const SELECT_ACTIONS: Array[StringName] = [&"slot_1", &"slot_2", &"slot_3", &"slot_4"]
+const NEXT_ACTION: StringName = &"slot_next"
+const PREVIOUS_ACTION: StringName = &"slot_previous"
+const DROP_ACTION: StringName = &"drop_item"
+const THROW_ACTION: StringName = &"throw_item"
+## Holding the button longer than MIN charges the throw; MAX is as far as it goes.
+const MIN_CHARGE: float = 0.2
+const MAX_CHARGE: float = 1.0
+## Metres per second: about 6 m and 18 m of range.
+const SLOW_THROW: float = 7.0
+const FAST_THROW: float = 13.5
+const THROW_LIFT: float = 0.12
+const DROP_FORWARD: float = 0.55
+const HEAVY_SPEED_FACTOR: float = 0.7
+
+@export var player: Player
+
+var model: InventoryModel = InventoryModel.new()
+
+## Node path of each carried item, by the same path text the model holds.
+var _items: Dictionary[String, WorldItem] = {}
+var _charge: float = -1.0
+
+
+static func throw_speed(charge: float) -> float:
+	return lerpf(SLOW_THROW, FAST_THROW, clampf(inverse_lerp(MIN_CHARGE, MAX_CHARGE, charge), 0.0, 1.0))
+
+
+func _ready() -> void:
+	_add_controls()
+
+
+## Only the player's own peer reads the controls.
+func _process(delta: float) -> void:
+	if not is_multiplayer_authority() or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		_charge = -1.0
+		return
+	for slot: int in SELECT_ACTIONS.size():
+		if Input.is_action_just_pressed(SELECT_ACTIONS[slot]):
+			ask_select(slot)
+	if Input.is_action_just_pressed(NEXT_ACTION):
+		ask_select(model.selected + 1)
+	if Input.is_action_just_pressed(PREVIOUS_ACTION):
+		ask_select(model.selected - 1)
+	if Input.is_action_just_pressed(DROP_ACTION):
+		_request_drop.rpc_id(1)
+	if Input.is_action_just_pressed(THROW_ACTION):
+		_charge = 0.0
+	elif _charge >= 0.0:
+		_charge += delta
+	if _charge >= 0.0 and Input.is_action_just_released(THROW_ACTION):
+		if _charge >= MIN_CHARGE:
+			_request_throw.rpc_id(1, _charge, -player.view_transform().basis.z)
+		_charge = -1.0
+
+
+func speed_factor() -> float:
+	return HEAVY_SPEED_FACTOR if model.heavy != "" else 1.0
+
+
+## The item in the hands, or null.
+func held_item() -> WorldItem:
+	return _items.get(model.held())
+
+
+func ask_select(slot: int) -> void:
+	_request_select.rpc_id(1, slot)
+
+
+## Host only.
+func pick_up(item: WorldItem) -> void:
+	var path: String = String(item.get_path())
+	# Tried on a copy, so that a refusal changes nothing.
+	var trial: InventoryModel = InventoryModel.new()
+	trial.slots = model.slots.duplicate()
+	trial.heavy = model.heavy
+	trial.selected = model.selected
+	if not trial.add(path, item.data.is_heavy):
+		player.show_message("MSG_HANDS_FULL")
+		return
+	item.take(player)
+
+
+## Every peer, when an item reaches this player.
+func remember(item: WorldItem) -> void:
+	var path: String = String(item.get_path())
+	if model.add(path, item.data.is_heavy):
+		_items[path] = item
+		changed.emit()
+
+
+## Every peer, when an item leaves this player.
+func forget(item: WorldItem) -> void:
+	for path: String in _items.keys():
+		if _items[path] == item:
+			_items.erase(path)
+			model.remove(path)
+			changed.emit()
+
+
+## Host only: everything falls where the player stands.
+func drop_all() -> void:
+	for item: WorldItem in _items.values():
+		item.release(player.global_position + Vector3.UP * 0.5, Vector3.ZERO)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _request_select(slot: int) -> void:
+	if _is_from_owner():
+		_apply_select.rpc(slot)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _request_drop() -> void:
+	if not _is_from_owner():
+		return
+	var item: WorldItem = held_item()
+	if item != null:
+		var forward: Vector3 = -player.global_basis.z
+		item.release(_clear_point(forward * DROP_FORWARD), forward)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _request_throw(charge: float, direction: Vector3) -> void:
+	if not _is_from_owner() or not direction.is_finite() or not is_finite(charge):
+		return
+	var item: WorldItem = held_item()
+	if item == null or not item.data.is_throwable or direction.length() < 0.5:
+		return
+	var aim: Vector3 = (direction.normalized() + Vector3.UP * THROW_LIFT).normalized()
+	item.release(_clear_point(aim * DROP_FORWARD), aim * throw_speed(charge))
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _apply_select(slot: int) -> void:
+	if multiplayer.get_remote_sender_id() == 1:
+		model.select(slot)
+		changed.emit()
+
+
+## Only the host acts on requests, and only on those of this player.
+func _is_from_owner() -> bool:
+	return (
+		multiplayer.is_server()
+		and multiplayer.get_remote_sender_id() == player.get_multiplayer_authority()
+	)
+
+
+## A point this far from the player's chest, kept on this side of any wall.
+func _clear_point(offset: Vector3) -> Vector3:
+	var from: Vector3 = player.view_transform().origin + Vector3.DOWN * 0.25
+	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + offset, 1)
+	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty():
+		return from + offset
+	return from.lerp(hit["position"] as Vector3, 0.7)
+
+
+## Added here until the settings menu owns the controls (project.godot has the older ones).
+func _add_controls() -> void:
+	var keys: Dictionary[StringName, Key] = {DROP_ACTION: KEY_G}
+	for slot: int in SELECT_ACTIONS.size():
+		keys[SELECT_ACTIONS[slot]] = KEY_1 + slot as Key
+	for action: StringName in keys:
+		if not InputMap.has_action(action):
+			var key: InputEventKey = InputEventKey.new()
+			key.physical_keycode = keys[action]
+			InputMap.add_action(action)
+			InputMap.action_add_event(action, key)
+	var buttons: Dictionary[StringName, MouseButton] = {
+		THROW_ACTION: MOUSE_BUTTON_LEFT,
+		NEXT_ACTION: MOUSE_BUTTON_WHEEL_DOWN,
+		PREVIOUS_ACTION: MOUSE_BUTTON_WHEEL_UP,
+	}
+	for action: StringName in buttons:
+		if not InputMap.has_action(action):
+			var click: InputEventMouseButton = InputEventMouseButton.new()
+			click.button_index = buttons[action]
+			InputMap.add_action(action)
+			InputMap.action_add_event(action, click)

@@ -5,6 +5,8 @@ extends PanelContainer
 @onready var _characters: HBoxContainer = %Characters
 @onready var _ready_button: Button = %Ready
 @onready var _start_button: Button = %Start
+@onready var _invite_button: Button = %Invite
+@onready var _friends: VBoxContainer = %Friends
 
 
 func _ready() -> void:
@@ -17,12 +19,14 @@ func _ready() -> void:
 		_slots.add_child(Label.new())
 	_ready_button.toggled.connect(Net.set_ready)
 	_start_button.pressed.connect(Net.start_game)
+	_invite_button.pressed.connect(_on_invite_pressed)
 	Net.registry_changed.connect(_refresh)
 
 
 ## Shows the lobby from a clean state.
 func open() -> void:
 	_ready_button.set_pressed_no_signal(false)
+	_clear_friends()
 	visible = true
 	_refresh()
 
@@ -44,6 +48,37 @@ func _refresh() -> void:
 	_ready_button.disabled = not is_in
 	_start_button.visible = multiplayer.is_server()
 	_start_button.disabled = not registry.can_start()
+	_invite_button.visible = Net.steam.lobby_id != 0
+
+
+func _on_invite_pressed() -> void:
+	if Net.steam.has_overlay():
+		Net.steam.open_invite_overlay()
+	_clear_friends()
+	var friends: Dictionary[int, String] = Net.steam.online_friends()
+	if friends.is_empty():
+		var nobody: Label = Label.new()
+		nobody.text = "UI_NO_FRIENDS"
+		_friends.add_child(nobody)
+	for id: int in friends:
+		var button: Button = Button.new()
+		button.text = friends[id]
+		# A friend's name is not a translation key.
+		button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		button.pressed.connect(_invite.bind(id, button))
+		_friends.add_child(button)
+	(%FriendsScroll as ScrollContainer).visible = true
+
+
+func _invite(friend_id: int, button: Button) -> void:
+	if Net.steam.invite(friend_id):
+		button.disabled = true
+
+
+func _clear_friends() -> void:
+	(%FriendsScroll as ScrollContainer).visible = false
+	for child: Node in _friends.get_children():
+		child.queue_free()
 
 
 func _describe(peer_id: int) -> String:

@@ -7,6 +7,39 @@
 [ext_resource type="AudioStream" path="res://assets/audio/sfx/test_beep_placeholder.wav" id="6_fk1xc"]
 [ext_resource type="Script" path="res://game/interaction/test_beeper.gd" id="7_6fwow"]
 
+[ext_resource type="PackedScene" path="res://game/items/world_item.tscn" id="item_scene"]
+[ext_resource type="Resource" path="res://game/items/data/flashlight.tres" id="item_flashlight"]
+[ext_resource type="Resource" path="res://game/items/data/phone.tres" id="item_phone"]
+[ext_resource type="Resource" path="res://game/items/data/battery.tres" id="item_battery"]
+[ext_resource type="Resource" path="res://game/items/data/matches.tres" id="item_matches"]
+[ext_resource type="Resource" path="res://game/items/data/flare_pistol.tres" id="item_flare_pistol"]
+[ext_resource type="Resource" path="res://game/items/data/flare_round.tres" id="item_flare_round"]
+[ext_resource type="Resource" path="res://game/items/data/firecrackers.tres" id="item_firecrackers"]
+[ext_resource type="Resource" path="res://game/items/data/stone.tres" id="item_stone"]
+[ext_resource type="Resource" path="res://game/items/data/alarm_clock.tres" id="item_alarm_clock"]
+[ext_resource type="Resource" path="res://game/items/data/hand_flare.tres" id="item_hand_flare"]
+[ext_resource type="Resource" path="res://game/items/data/walkie_talkie.tres" id="item_walkie_talkie"]
+[ext_resource type="Resource" path="res://game/items/data/desk_key.tres" id="item_desk_key"]
+[ext_resource type="Resource" path="res://game/items/data/shed_key.tres" id="item_shed_key"]
+[ext_resource type="Resource" path="res://game/items/data/car_keys.tres" id="item_car_keys"]
+[ext_resource type="Resource" path="res://game/items/data/radio_fuse.tres" id="item_radio_fuse"]
+[ext_resource type="Resource" path="res://game/items/data/wire_cutters.tres" id="item_wire_cutters"]
+[ext_resource type="Resource" path="res://game/items/data/spark_plug.tres" id="item_spark_plug"]
+[ext_resource type="Resource" path="res://game/items/data/wrench.tres" id="item_wrench"]
+[ext_resource type="Resource" path="res://game/items/data/note.tres" id="item_note"]
+[ext_resource type="Resource" path="res://game/items/data/car_battery.tres" id="item_car_battery"]
+[ext_resource type="Resource" path="res://game/items/data/ladder.tres" id="item_ladder"]
+[ext_resource type="Resource" path="res://game/items/data/whistle.tres" id="item_whistle"]
+[ext_resource type="Resource" path="res://game/items/data/student_card.tres" id="item_student_card"]
+[ext_resource type="Resource" path="res://game/items/data/arman_phone.tres" id="item_arman_phone"]
+[ext_resource type="Resource" path="res://game/items/data/wristwatch.tres" id="item_wristwatch"]
+[ext_resource type="Resource" path="res://game/items/data/stethoscope.tres" id="item_stethoscope"]
+[ext_resource type="Resource" path="res://game/items/data/earring.tres" id="item_earring"]
+[ext_resource type="Resource" path="res://game/items/data/police_badge.tres" id="item_police_badge"]
+[ext_resource type="Resource" path="res://game/items/data/bottle.tres" id="item_bottle"]
+[ext_resource type="Resource" path="res://game/items/data/fuse.tres" id="item_fuse"]
+[ext_resource type="Resource" path="res://game/items/data/canister.tres" id="item_canister"]
+
 [sub_resource type="Image" id="Image_6idi3"]
 data = {
 "data": PackedByteArray(140, 140, 145, 114, 114, 119, 114, 114, 119, 140, 140, 145),
@@ -267,3 +300,130 @@ script = ExtResource("7_6fwow")
 [node name="MonsterDummy" type="MeshInstance3D" parent="." unique_id=1244074148 groups=["monsters"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 1.1, -10)
 mesh = SubResource("CapsuleMesh_p1wtp")
+
+[node name="Stone1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.0, 0.1, 7.2)
+
+[node name="Bottle1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 0.2, 7.2)
+data = ExtResource("item_bottle")
+
+[node name="Bottle2" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.2, 7.2)
+data = ExtResource("item_bottle")
+
+[node name="Fuse1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 0.1, 7.2)
+data = ExtResource("item_fuse")
+
+[node name="Canister1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 0.25, 7.2)
+data = ExtResource("item_canister")
+
+[node name="Flashlight1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.80, 0.3, 6.40)
+data = ExtResource("item_flashlight")
+
+[node name="Phone1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.15, 0.3, 6.40)
+data = ExtResource("item_phone")
+
+[node name="Battery1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.50, 0.3, 6.40)
+data = ExtResource("item_battery")
+
+[node name="Matches1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.85, 0.3, 6.40)
+data = ExtResource("item_matches")
+
+[node name="FlarePistol1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.20, 0.3, 6.40)
+data = ExtResource("item_flare_pistol")
+
+[node name="FlareRound1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.45, 0.3, 6.40)
+data = ExtResource("item_flare_round")
+
+[node name="Firecrackers1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.10, 0.3, 6.40)
+data = ExtResource("item_firecrackers")
+
+[node name="AlarmClock1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.75, 0.3, 6.40)
+data = ExtResource("item_alarm_clock")
+
+[node name="HandFlare1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.40, 0.3, 6.40)
+data = ExtResource("item_hand_flare")
+
+[node name="WalkieTalkie1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.80, 0.3, 5.60)
+data = ExtResource("item_walkie_talkie")
+
+[node name="DeskKey1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.15, 0.3, 5.60)
+data = ExtResource("item_desk_key")
+
+[node name="ShedKey1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.50, 0.3, 5.60)
+data = ExtResource("item_shed_key")
+
+[node name="CarKeys1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.85, 0.3, 5.60)
+data = ExtResource("item_car_keys")
+
+[node name="RadioFuse1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.20, 0.3, 5.60)
+data = ExtResource("item_radio_fuse")
+
+[node name="WireCutters1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.45, 0.3, 5.60)
+data = ExtResource("item_wire_cutters")
+
+[node name="SparkPlug1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.10, 0.3, 5.60)
+data = ExtResource("item_spark_plug")
+
+[node name="Wrench1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.75, 0.3, 5.60)
+data = ExtResource("item_wrench")
+
+[node name="Note1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.40, 0.3, 5.60)
+data = ExtResource("item_note")
+
+[node name="CarBattery1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.80, 0.3, 4.80)
+data = ExtResource("item_car_battery")
+
+[node name="Ladder1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.20, 0.3, 6.00)
+data = ExtResource("item_ladder")
+
+[node name="Whistle1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.50, 0.3, 4.80)
+data = ExtResource("item_whistle")
+
+[node name="StudentCard1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.85, 0.3, 4.80)
+data = ExtResource("item_student_card")
+
+[node name="ArmanPhone1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.20, 0.3, 4.80)
+data = ExtResource("item_arman_phone")
+
+[node name="Wristwatch1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.45, 0.3, 4.80)
+data = ExtResource("item_wristwatch")
+
+[node name="Stethoscope1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.10, 0.3, 4.80)
+data = ExtResource("item_stethoscope")
+
+[node name="Earring1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.75, 0.3, 4.80)
+data = ExtResource("item_earring")
+
+[node name="PoliceBadge1" parent="." instance=ExtResource("item_scene")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.40, 0.3, 4.80)
+data = ExtResource("item_police_badge")
