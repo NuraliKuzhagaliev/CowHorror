@@ -70,3 +70,13 @@ PROMPT_PULL,Pull the lever,Тянуть рычаг
 UI_CODE_OK,Unlocked,Открыто
 UI_CODE_WRONG,Wrong code,Неверный код
 UI_CODE_LOCKED,Too many tries. Wait.,Слишком много попыток. Подождите.
+UI_OBJECTIVE,Objective,Задача
+UI_NOTEBOOK_EMPTY,Nothing written yet.,Пока ничего не записано.
+PROMPT_READ,Read,Прочитать
+OBJ_SANDBOX_TEST,Open the north door.,Открыть северную дверь.
+DOC_SANDBOX_NOTE_TITLE,A scrap of paper,Клочок бумаги
+DOC_SANDBOX_NOTE,"The key is lost, so I changed the lock. The code is {code}. Do not tell Kremen.","Ключ потерялся, поэтому я сменил замок. Код: {code}. Кремену не говори."
+BARK_SANDBOX_TEST_TIM,Four numbers. Easy.,Четыре цифры. Легко.
+BARK_SANDBOX_TEST_ALI,I should write this down.,Надо это записать.
+BARK_SANDBOX_TEST_DAN,Okay. Remember that.,Ладно. Запоминаем.
+BARK_SANDBOX_TEST_KIR,A code. Of course.,Код. Ну конечно.

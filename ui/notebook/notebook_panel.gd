@@ -1,0 +1,54 @@
+class_name NotebookPanel
+extends Control
+## Hold Tab to see the objective and every note; a note you just read opens full screen.
+
+@onready var _book: PanelContainer = %Book
+@onready var _book_text: RichTextLabel = %BookText
+@onready var _reader: PanelContainer = %Reader
+@onready var _reader_title: Label = %ReaderTitle
+@onready var _reader_text: RichTextLabel = %ReaderText
+
+## The E that closes a page must not also use what is behind it.
+const CLOSE_GRACE_MSEC: int = 300
+
+static var _reading: bool = false
+static var _closed_at: int = 0
+
+var _connected: Notebook
+
+
+static func blocks_interaction() -> bool:
+	return _reading or Time.get_ticks_msec() - _closed_at < CLOSE_GRACE_MSEC
+
+
+func _process(_delta: float) -> void:
+	if Notebook.current != _connected and Notebook.current != null:
+		_connected = Notebook.current
+		_connected.changed.connect(_refresh)
+		_connected.reader_requested.connect(_open_reader)
+		_refresh()
+	_book.visible = Input.is_action_pressed(&"notebook") and not _reader.visible
+
+
+func _input(event: InputEvent) -> void:
+	if _reader.visible and (event.is_action_pressed(&"interact") or event.is_action_pressed(&"pause")):
+		_reader.hide()
+		_reading = false
+		_closed_at = Time.get_ticks_msec()
+		get_viewport().set_input_as_handled()
+
+
+func _open_reader(entry: Dictionary) -> void:
+	_reader_title.text = tr(entry["title"])
+	_reader_text.text = Notebook.render(entry)
+	_reader.show()
+	_reading = true
+
+
+func _refresh() -> void:
+	var text: String = ""
+	if _connected.objective_key != "":
+		text += "[b]%s[/b]\n%s\n\n" % [tr("UI_OBJECTIVE"), tr(_connected.objective_key)]
+	for entry: Dictionary in _connected.entries:
+		text += "[b]%s[/b]\n%s\n\n" % [tr(entry["title"]), Notebook.render(entry)]
+	_book_text.text = text if text != "" else tr("UI_NOTEBOOK_EMPTY")

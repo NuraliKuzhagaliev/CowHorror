@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://ui/hud/hud.gd" id="1_hud"]
 [ext_resource type="Shader" path="res://ui/hud/darkness.gdshader" id="2_dark"]
+[ext_resource type="Script" path="res://ui/notebook/notebook_panel.gd" id="4_book"]
 [ext_resource type="FontFile" path="res://assets/fonts/pt_sans/PT_Sans-Web-Regular.ttf" id="3_font"]
 
 [sub_resource type="ShaderMaterial" id="dark"]
@@ -83,4 +84,79 @@ max_value = 1.0
 step = 0.01
 show_percentage = false
 mouse_filter = 2
+
+[node name="Subtitle" type="RichTextLabel" parent="."]
+unique_name_in_owner = true
+visible = false
+anchor_left = 0.2
+anchor_top = 0.8
+anchor_right = 0.8
+anchor_bottom = 0.9
+mouse_filter = 2
+bbcode_enabled = true
+fit_content = true
+horizontal_alignment = 1
+
+[node name="Notebook" type="Control" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("4_book")
+
+[node name="Book" type="PanelContainer" parent="Notebook"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -330.0
+offset_top = -260.0
+offset_right = 330.0
+offset_bottom = 260.0
+mouse_filter = 2
+
+[node name="BookText" type="RichTextLabel" parent="Notebook/Book"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+bbcode_enabled = true
+
+[node name="Reader" type="PanelContainer" parent="Notebook"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -380.0
+offset_top = -280.0
+offset_right = 380.0
+offset_bottom = 280.0
+mouse_filter = 2
+
+[node name="Page" type="VBoxContainer" parent="Notebook/Reader"]
+layout_mode = 2
+
+[node name="ReaderTitle" type="Label" parent="Notebook/Reader/Page"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 34
+
+[node name="ReaderText" type="RichTextLabel" parent="Notebook/Reader/Page"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+bbcode_enabled = true
+
+[node name="Close" type="Label" parent="Notebook/Reader/Page"]
+layout_mode = 2
+text = "[E]"
+horizontal_alignment = 2
 

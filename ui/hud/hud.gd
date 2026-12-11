@@ -6,9 +6,13 @@ extends Control
 const DARKEN_BELOW: float = 0.3
 const DARKEN_STRENGTH: float = 0.6
 const MESSAGE_SECONDS: float = 2.5
+const SUBTITLE_MIN_SECONDS: float = 2.0
+const SUBTITLE_SECONDS_PER_LETTER: float = 0.06
 
 var _stamina: Stamina
 var _message_left: float = 0.0
+var _subtitle_left: float = 0.0
+var _watched: DialogueDirector
 
 @onready var _prompt: Label = %Prompt
 @onready var _message: Label = %Message
@@ -17,6 +21,7 @@ var _message_left: float = 0.0
 @onready var _darkness: ColorRect = %Darkness
 @onready var _slots: Label = %Slots
 @onready var _ring: ProgressBar = %HoldRing
+@onready var _subtitle: RichTextLabel = %Subtitle
 
 var _player: Player
 
@@ -27,6 +32,9 @@ func _process(delta: float) -> void:
 	if _player != null and _player.hiding.is_hidden():
 		_prompt.text = tr("PROMPT_LEAVE_SPOT") if _player.hiding.can_leave() else ""
 	_message_left = maxf(_message_left - delta, 0.0)
+	_watch_dialogue()
+	_subtitle_left = maxf(_subtitle_left - delta, 0.0)
+	_subtitle.visible = _subtitle_left > 0.0 and Settings.subtitles
 	_message.visible = _message_left > 0.0
 	if _stamina != null:
 		var tired: float = clampf(1.0 - _stamina.value / Stamina.MAXIMUM / DARKEN_BELOW, 0.0, 1.0)
@@ -87,6 +95,18 @@ func _show_inventory(inventory: Inventory) -> void:
 		var text: String = "%d %s" % [slot + 1, title]
 		parts.append("[ %s ]" % text if slot == model.selected else text)
 	_slots.text = "    ".join(parts)
+
+
+## Subtitles of what characters say, with the speaker's name in their colour.
+func show_subtitle(speaker_name: String, text: String, colour: Color) -> void:
+	_subtitle.text = "[color=#%s]%s:[/color] %s" % [colour.to_html(false), speaker_name, text]
+	_subtitle_left = maxf(SUBTITLE_MIN_SECONDS, text.length() * SUBTITLE_SECONDS_PER_LETTER)
+
+
+func _watch_dialogue() -> void:
+	if DialogueDirector.current != _watched and DialogueDirector.current != null:
+		_watched = DialogueDirector.current
+		_watched.line_played.connect(show_subtitle)
 
 
 ## A short line in the lower part of the screen.

@@ -26,9 +26,11 @@ const MAX_PACKETS_PER_SECOND: int = 40
 ## The viewer's own microphone level, for the meter (0 to 1).
 static var own_level: float = 0.0
 
+## True while this player's voice is coming in or going out.
 var is_talking: bool = false
 
 var _is_recording: bool = false
+var _heard_until: int = 0
 var _tail: float = 0.0
 ## Open mic: how much longer to keep sending after the voice drops below the gate.
 var _gate_open: float = 0.0
@@ -51,6 +53,11 @@ func _ready() -> void:
 	_speaker.max_distance = MAX_DISTANCE
 	add_child(_speaker)
 	_speaker.play()
+
+
+## True while voice is going out or coming in, for a moment longer than the last packet.
+func is_speaking() -> bool:
+	return is_talking or Time.get_ticks_msec() < _heard_until
 
 
 func _exit_tree() -> void:
@@ -172,6 +179,7 @@ func _send() -> void:
 func _receive(data: PackedByteArray, can_be_heard: bool) -> void:
 	if data.size() > MAX_PACKET or _speaker == null or _is_flooding():
 		return
+	_heard_until = Time.get_ticks_msec() + int(TAIL_SECONDS * 1000.0)
 	var sound: PackedByteArray = Net.steam.decode_voice(data)
 	var playback: AudioStreamGeneratorPlayback = (
 		_speaker.get_stream_playback() as AudioStreamGeneratorPlayback

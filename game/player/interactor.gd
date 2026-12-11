@@ -22,7 +22,9 @@ var _glow: StandardMaterial3D = _make_glow()
 
 
 func _physics_process(_delta: float) -> void:
-	var blocked: bool = player.is_climbing or player.input_locked or player.hiding.is_hidden()
+	var blocked: bool = (
+		player.is_climbing or player.input_locked or player.hiding.is_hidden() or NotebookPanel.blocks_interaction()
+	)
 	focus = null if blocked else _find_interactable()
 	_highlight(focus.get_parent() as Node3D if focus != null else null)
 	var key: String = focus.prompt_key if focus != null else ""

@@ -47,6 +47,7 @@
 [ext_resource type="Script" path="res://game/puzzles/code_lock.gd" id="x_lk"]
 [ext_resource type="Script" path="res://game/puzzles/hold_lever.gd" id="x_lv"]
 
+[ext_resource type="Script" path="res://game/notebook/note_sheet.gd" id="x_doc"]
 [sub_resource type="Image" id="Image_6idi3"]
 data = {
 "data": PackedByteArray(140, 140, 145, 114, 114, 119, 114, 114, 119, 140, 140, 145),
@@ -175,6 +176,12 @@ size = Vector3(0.3, 0.4, 0.1)
 
 [sub_resource type="BoxMesh" id="x_lock_mesh"]
 size = Vector3(0.3, 0.4, 0.1)
+
+[sub_resource type="BoxShape3D" id="x_note_shape"]
+size = Vector3(0.3, 0.05, 0.4)
+
+[sub_resource type="BoxMesh" id="x_note_mesh"]
+size = Vector3(0.3, 0.02, 0.4)
 
 [node name="Sandbox" type="Node3D" unique_id=1004176248]
 
@@ -652,10 +659,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0.02, -4.4)
 script = ExtResource("x_bs")
 
 [node name="Shape" type="CollisionShape3D" parent="BoostPad"]
-shape = SubResource("x_pad_shape")
+shape = SubResource("x_note_shape")
 
 [node name="Mesh" type="MeshInstance3D" parent="BoostPad"]
-mesh = SubResource("x_pad_mesh")
+mesh = SubResource("x_note_mesh")
 
 [node name="Interactable" type="Node" parent="BoostPad"]
 script = ExtResource("x_ia")
@@ -676,3 +683,22 @@ mesh = SubResource("x_lock_mesh")
 [node name="Interactable" type="Node" parent="CodeLock1"]
 script = ExtResource("x_ia")
 prompt_key = "PROMPT_ENTER_CODE"
+
+[node name="SandboxNote" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0.03, -7.0)
+script = ExtResource("x_doc")
+lock_puzzle = &"sandbox_lock"
+title_key = "DOC_SANDBOX_NOTE_TITLE"
+text_key = "DOC_SANDBOX_NOTE"
+objective_key = "OBJ_SANDBOX_TEST"
+bark = "BARK_SANDBOX_TEST"
+
+[node name="Shape" type="CollisionShape3D" parent="SandboxNote"]
+shape = SubResource("x_note_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="SandboxNote"]
+mesh = SubResource("x_note_mesh")
+
+[node name="Interactable" type="Node" parent="SandboxNote"]
+script = ExtResource("x_ia")
+prompt_key = "PROMPT_READ"

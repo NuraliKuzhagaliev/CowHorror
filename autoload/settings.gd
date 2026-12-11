@@ -14,6 +14,8 @@ var crouch_toggle: bool = true
 var head_bob: bool = true
 ## 1.0 = on, 0.5 = reduced, 0.0 = off.
 var camera_shake: float = 1.0
+## Subtitles for everything characters say.
+var subtitles: bool = true
 var voice_mode: VoiceMode = VoiceMode.PUSH_TO_TALK
 ## With an open mic, sound quieter than this is not sent (0 to 1).
 var voice_gate: float = 0.02
@@ -42,6 +44,7 @@ func load_from_disk() -> void:
 	) as VoiceMode
 	voice_gate = clampf(float(config.get_value(SECTION, "voice_gate", voice_gate)), 0.0, 0.5)
 	mic_detection = bool(config.get_value(SECTION, "mic_detection", mic_detection))
+	subtitles = bool(config.get_value(SECTION, "subtitles", subtitles))
 
 
 ## Keeps the voice choices made in the menu.
