@@ -42,6 +42,9 @@ const CHECK_SECONDS: float = 4.0
 const CHECK_AGAIN_SECONDS: float = 20.0
 const DISTRACTED_BY: float = 6.0
 const GRAVITY: float = 20.0
+const BELL_EVERY: float = 0.5
+const BREATH_EVERY: float = 1.8
+const SOUND_PATH: String = "res://assets/audio/sfx/cow_%s.wav"
 
 var state: State = State.PATROL
 ## The bell rings when she moves and is silent when she stops to listen.
@@ -79,6 +82,12 @@ var _agent: NavigationAgent3D
 var _label: Label3D
 var _target_pose: Transform3D
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## Every sound she started, by name (for tests and the debug view).
+var sound_log: Array[String] = []
+var _sounds: Dictionary[String, AudioStreamPlayer3D] = {}
+var _audio_state: State = State.PATROL
+var _bell_clock: float = 0.0
+var _breath_clock: float = 0.0
 
 
 ## Whether a point is inside her view cone: forward is where she faces.
@@ -109,6 +118,8 @@ func _ready() -> void:
 	collision_mask = 1
 	add_to_group(&"monsters")
 	_build_body()
+	for sound: String in ["bell", "bellow", "breath"]:
+		_sounds[sound] = _make_player(sound)
 	_agent = NavigationAgent3D.new()
 	_agent.radius = 0.7
 	_agent.height = 1.9
@@ -156,9 +167,49 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_update_audio(delta)
 	if multiplayer.is_server():
 		return
 	global_transform = global_transform.interpolate_with(_target_pose, clampf(delta * 12.0, 0.0, 1.0))
+
+
+## Her voice, the same on every peer from the state: the bell rings while she moves and is
+## silent when she listens, she bellows when she is alerted and before a charge, and breathes
+## heavily while she hunts (docs/GDD.md section 9.2). Placeholder sounds made by tools/.
+func _update_audio(delta: float) -> void:
+	if state != _audio_state:
+		_audio_state = state
+		if state in [State.ALERT, State.WINDUP]:
+			_play("bellow")
+	if state == State.BACKSTAGE:
+		return
+	_bell_clock -= delta
+	if bell_ringing and _bell_clock <= 0.0:
+		_bell_clock = BELL_EVERY
+		_play("bell", _rng.randf_range(0.92, 1.08))
+	_breath_clock -= delta
+	if state in [State.CHASE, State.CHARGE, State.RECOVER, State.SEARCH] and _breath_clock <= 0.0:
+		_breath_clock = BREATH_EVERY
+		_play("breath")
+
+
+func _play(sound: String, pitch: float = 1.0) -> void:
+	sound_log.append(sound)
+	var player: AudioStreamPlayer3D = _sounds.get(sound)
+	if player != null:
+		player.pitch_scale = pitch
+		player.play()
+
+
+func _make_player(sound: String) -> AudioStreamPlayer3D:
+	var player: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+	player.stream = load(SOUND_PATH % sound) as AudioStream
+	player.bus = Settings.BUS_SFX
+	player.unit_size = 6.0
+	player.max_distance = 45.0
+	player.position = Vector3(0.0, 1.4, 0.0)
+	add_child(player)
+	return player
 
 
 ## Host only: a flare hits her. Stunned, then she flees, then she shrugs flares off for a while.

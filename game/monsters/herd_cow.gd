@@ -16,6 +16,9 @@ const LIGHT_CONE: float = deg_to_rad(25.0)
 @export var ear_tag: int = 0
 
 var _head: Node3D
+var _voice: AudioStreamPlayer3D
+## How many times she has mooed (for tests).
+var moo_count: int = 0
 var _next_moo: float = 0.0
 var _clock: float = 0.0
 var _toss: float = 0.0
@@ -33,6 +36,13 @@ static func alarms(offset: Vector3, is_sprinting: bool, light_on: bool, light_di
 func _ready() -> void:
 	add_to_group(&"herd_cows")
 	_build_body()
+	_voice = AudioStreamPlayer3D.new()
+	_voice.stream = load("res://assets/audio/sfx/cow_moo.wav") as AudioStream
+	_voice.bus = Settings.BUS_SFX
+	_voice.unit_size = 8.0
+	_voice.max_distance = 50.0
+	_voice.position = Vector3(0.0, 1.3, -1.2)
+	add_child(_voice)
 	if multiplayer.is_server() and NoiseSystem.current != null:
 		NoiseSystem.current.noise_made.connect(_on_noise)
 
@@ -73,6 +83,8 @@ func _moo(source_peer: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_moo() -> void:
 	_toss = 0.8
+	moo_count += 1
+	_voice.play()
 
 
 func _is_nearest_cow_to(point: Vector3) -> bool:

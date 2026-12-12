@@ -272,3 +272,42 @@ func test_she_leaves_for_backstage_only_when_unseen() -> void:
 	_player.global_position = Vector3(0.0, 0.05, 60.0)
 	await wait_physics_frames(3)
 	assert_eq(_zorka.state, Zorka.State.BACKSTAGE)
+
+
+func test_her_voice_follows_her_state() -> void:
+	_zorka._enter(Zorka.State.ALERT, 5.0)
+	await wait_physics_frames(2)
+	assert_true(_zorka.sound_log.has("bellow"), "a bellow when alerted")
+	_zorka.sound_log.clear()
+	_zorka._goal = Vector3(0.0, 0.0, -30.0)
+	_zorka._enter(Zorka.State.INVESTIGATE, 20.0)
+	await wait_seconds(1.5)
+	assert_true(_zorka.sound_log.has("bell"), "the bell rings while she walks")
+	_zorka._enter(Zorka.State.SEARCH, 5.0)
+	_zorka._last_known = _zorka.global_position
+	await wait_seconds(0.5)
+	assert_true(_zorka.sound_log.has("breath"), "heavy breathing while she hunts")
+	_zorka.sound_log.clear()
+	_zorka._enter(Zorka.State.STUNNED, 5.0)
+	await wait_seconds(1.0)
+	assert_false(_zorka.sound_log.has("bell"), "silent when she stands still")
+
+
+func test_the_bell_stops_when_she_stops_to_listen() -> void:
+	_zorka._enter(Zorka.State.PATROL, 0.0)
+	_zorka._patrol_until = 1000.0
+	await wait_seconds(1.0)
+	assert_false(_zorka.sound_log.has("bell"))
+
+
+func test_a_charge_is_announced_by_a_bellow() -> void:
+	_zorka._enter(Zorka.State.WINDUP, 1.0)
+	await wait_physics_frames(2)
+	assert_true(_zorka.sound_log.has("bellow"))
+
+
+func test_a_herd_cow_moo_sounds() -> void:
+	var cow: HerdCow = add_child_autofree(HerdCow.new())
+	await wait_physics_frames(2)
+	cow._moo(1)
+	assert_eq(cow.moo_count, 1)
