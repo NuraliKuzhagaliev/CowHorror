@@ -9,9 +9,10 @@ signal scare_event(key: String)
 const PEAK_MENACE: float = 85.0
 const LONG_CHASE_SECONDS: float = 40.0
 const CLOSE_RANGE: float = 15.0
-const RISE_SEEN: float = 15.0
-const RISE_CHASED: float = 30.0
-const FALL: float = 5.0
+## Per second. A chase of about half a minute reaches the peak of 85.
+const RISE_SEEN: float = 4.0
+const RISE_CHASED: float = 3.0
+const FALL: float = 2.0
 const DISPATCH_EVERY: float = 20.0
 const QUIET_MENACE: float = 20.0
 const SCARE_EVERY: float = 45.0
@@ -30,6 +31,7 @@ var _chase_seconds: float = 0.0
 var _next_dispatch: float = DISPATCH_EVERY
 var _next_scare: float = SCARE_EVERY
 var _used_scares: Array[String] = []
+var _players_counted: int = -1
 
 
 func _enter_tree() -> void:
@@ -53,7 +55,10 @@ func _physics_process(delta: float) -> void:
 		zorka = _find_zorka()
 		return
 	var players: Array[Player] = _living_players()
-	difficulty = DifficultyTable.for_players(get_tree().get_nodes_in_group(&"players").size())
+	var count: int = get_tree().get_nodes_in_group(&"players").size()
+	if count != _players_counted:
+		_players_counted = count
+		difficulty = DifficultyTable.for_players(count)
 	_update_menace(players, delta)
 	_apply_peak_rule(delta)
 	if zorka.state == Zorka.State.PATROL and _clock >= _next_dispatch:
@@ -64,13 +69,17 @@ func _physics_process(delta: float) -> void:
 
 ## Menace rises while she is near with a clear view or chasing, and falls slowly otherwise.
 func _update_menace(players: Array[Player], delta: float) -> void:
+	# The dead and the gone no longer count.
+	for peer: int in _menace.keys():
+		if not players.any(func(p: Player) -> bool: return p.get_multiplayer_authority() == peer):
+			_menace.erase(peer)
 	for player: Player in players:
 		var peer: int = player.get_multiplayer_authority()
 		var rise: float = 0.0
 		if zorka.state != Zorka.State.BACKSTAGE:
 			if zorka.selector.current == peer and zorka.state in [Zorka.State.CHASE, Zorka.State.WINDUP, Zorka.State.CHARGE, Zorka.State.RECOVER]:
 				rise = RISE_CHASED
-			elif player.global_position.distance_to(zorka.global_position) <= CLOSE_RANGE and zorka.sees(peer):
+			elif player.global_position.distance_to(zorka.global_position) <= CLOSE_RANGE or zorka.sees(peer):
 				rise = RISE_SEEN
 		var now: float = _menace.get(peer, 0.0)
 		_menace[peer] = clampf(now + (rise if rise > 0.0 else -FALL) * delta, 0.0, 100.0)

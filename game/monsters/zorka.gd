@@ -34,6 +34,10 @@ const GIVE_UP_PATROL_SECONDS: float = 60.0
 const HEAT_SECONDS: float = 3.0
 const SEND_EVERY_TICKS: int = 3
 const CHECK_REACH: float = 8.0
+const INVESTIGATE_SECONDS: float = 15.0
+const STUCK_SECONDS: float = 3.0
+const STUCK_DISTANCE: float = 0.4
+const MAX_HEIGHT_GAP: float = 1.5
 const CHECK_SECONDS: float = 4.0
 const CHECK_AGAIN_SECONDS: float = 20.0
 const DISTRACTED_BY: float = 6.0
@@ -64,6 +68,11 @@ var _heat: Dictionary[int, float] = {}
 var _could_see: Dictionary[int, bool] = {}
 var _rolled_at: Dictionary[int, float] = {}
 var _check_spot: HideSpot
+var _give_up_until: float = 0.0
+var _pending_backstage: float = 0.0
+var _players_counted: int = -1
+var _stuck_at: Vector3 = Vector3.ZERO
+var _stuck_timer: float = 0.0
 var _next_rescore: float = 0.0
 var _ticks: int = 0
 var _agent: NavigationAgent3D
@@ -125,8 +134,12 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	if not multiplayer.is_server():
 		return
-	difficulty = DifficultyTable.for_players(get_tree().get_nodes_in_group(&"players").size())
+	var count: int = get_tree().get_nodes_in_group(&"players").size()
+	if count != _players_counted:
+		_players_counted = count
+		difficulty = DifficultyTable.for_players(count)
 	_decay_heat(delta)
+	_try_pending_backstage()
 	var candidates: Array[Dictionary] = _candidates()
 	_update_sight(candidates, delta)
 	_think(candidates, delta)
@@ -152,6 +165,7 @@ func _process(delta: float) -> void:
 func on_stunned(seconds: float) -> void:
 	if not multiplayer.is_server() or state in [State.STUNNED, State.FLEE] or _clock < _immune_until:
 		return
+	sight_meter = 0.0
 	_enter(State.STUNNED, seconds)
 
 
@@ -165,10 +179,12 @@ func _on_noise(at: Vector3, radius: float, _kind: int, source_peer: int) -> void
 		var maker: Player = _player_of(source_peer)
 		if maker != null and maker.hiding.is_hidden():
 			maker.hiding.has_cue = true
-	if state == State.CHECK_SPOT and _check_spot != null and at.distance_to(_check_spot.global_position) >= DISTRACTED_BY:
-		# A teammate made a noise elsewhere: she turns away from the spot.
-		_goal = at
-		_enter(State.ALERT, ALERT_SECONDS)
+	if state == State.CHECK_SPOT and _check_spot != null:
+		if at.distance_to(_check_spot.global_position) >= DISTRACTED_BY:
+			# A teammate made a noise elsewhere: she turns away from the spot.
+			_goal = at
+			_enter(State.ALERT, ALERT_SECONDS)
+		# A noise at the spot itself only tells her she is right.
 		return
 	if state in [State.CHASE, State.WINDUP, State.CHARGE, State.RECOVER]:
 		return
@@ -187,11 +203,15 @@ func _think(candidates: Array[Dictionary], delta: float) -> void:
 			_patrol(delta)
 		State.ALERT:
 			if _timer <= 0.0:
-				_enter(State.INVESTIGATE, 0.0)
+				_enter(State.INVESTIGATE, INVESTIGATE_SECONDS)
 		State.INVESTIGATE:
 			_consider_checks()
+			if state != State.INVESTIGATE:
+				return
 			_walk_to(_goal, TROT_SPEED, delta)
-			if _flat_distance(_goal) < 1.5:
+			# Arrived, out of time, or stuck against a wall: she looks around here.
+			if _flat_distance(_goal) < 1.5 or _timer <= 0.0 or _is_stuck(delta):
+				_last_known = _goal
 				_enter(State.SEARCH, difficulty.search_seconds)
 		State.CHASE:
 			_chase(candidates, delta)
@@ -213,7 +233,10 @@ func _think(candidates: Array[Dictionary], delta: float) -> void:
 			_consider_checks()
 			_walk_to(_last_known if _flat_distance(_last_known) > 1.5 else global_position, TROT_SPEED, delta)
 			if _timer <= 0.0:
-				_enter(State.PATROL, GIVE_UP_PATROL_SECONDS)
+				# Gave up: she patrols the nearby zone for a minute, then rests backstage.
+				_enter(State.PATROL, 0.0)
+				patrol_towards(_last_known)
+				_give_up_until = _clock + GIVE_UP_PATROL_SECONDS
 		State.STUNNED:
 			if _timer <= 0.0:
 				_enter(State.FLEE, FLEE_SECONDS)
@@ -239,10 +262,14 @@ func _enter(next: State, seconds: float) -> void:
 
 
 func _patrol(delta: float) -> void:
+	if _give_up_until > 0.0 and _clock >= _give_up_until:
+		_give_up_until = 0.0
+		go_backstage(_rng.randf_range(difficulty.backstage_min, difficulty.backstage_max))
+		return
 	if _clock < _patrol_until:
 		return
 	_walk_to(_goal, WALK_SPEED, delta)
-	if _flat_distance(_goal) < 1.5:
+	if _flat_distance(_goal) < 1.5 or _is_stuck(delta):
 		_patrol_until = _clock + 2.0
 		_pick_patrol_goal()
 
@@ -265,7 +292,7 @@ func _chase(candidates: Array[Dictionary], delta: float) -> void:
 			_enter(State.SEARCH, difficulty.search_seconds)
 			return
 	_walk_to(_last_known, CHASE_SPEED, delta)
-	if target != null and _flat_distance(target.global_position) <= ATTACK_RANGE:
+	if target != null and _can_reach(target):
 		_catch(target)
 		return
 	if target != null and sees and _clock >= _next_charge_at:
@@ -284,7 +311,7 @@ func _charge(delta: float) -> void:
 	velocity.z = forward.z * CHARGE_SPEED
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
 		var player: Player = node as Player
-		if not player.is_dead and _flat_distance(player.global_position) <= ATTACK_RANGE:
+		if not player.is_dead and _can_reach(player):
 			_catch(player)
 			return
 	if _timer <= 0.0 or is_on_wall():
@@ -316,11 +343,11 @@ func _check(delta: float) -> void:
 		_enter(State.SEARCH, difficulty.search_seconds)
 		return
 	_walk_to(_check_spot.global_position, TROT_SPEED, delta)
-	if _flat_distance(_check_spot.global_position) <= ATTACK_RANGE + 0.8:
+	if _flat_distance(_check_spot.global_position) <= ATTACK_RANGE + 0.8 and absf(_check_spot.global_position.y - global_position.y) < MAX_HEIGHT_GAP:
 		for peer: int in _check_spot.occupants.duplicate():
 			var victim: Player = _player_of(peer)
 			if victim != null:
-				_catch(victim)
+				_catch(victim, true)
 		_check_spot = null
 	elif _timer <= 0.0:
 		_enter(State.SEARCH, difficulty.search_seconds)
@@ -351,14 +378,35 @@ func patrol_towards(position_hint: Vector3) -> void:
 func go_backstage(seconds: float) -> void:
 	if not multiplayer.is_server() or state == State.BACKSTAGE:
 		return
-	_enter(State.BACKSTAGE, seconds)
+	_pending_backstage = seconds
+	# She loses interest at once but only vanishes when nobody can see her (docs/GDD.md section 9.1).
+	if state in [State.CHASE, State.WINDUP, State.CHARGE, State.RECOVER]:
+		_enter(State.SEARCH, 2.0)
+	_try_pending_backstage()
+
+
+func _try_pending_backstage() -> void:
+	if _pending_backstage <= 0.0 or state == State.BACKSTAGE or _is_in_view_of_a_player():
+		return
+	_enter(State.BACKSTAGE, _pending_backstage)
+	_pending_backstage = 0.0
 	selector.current = 0
 	sight_meter = 0.0
 	visible = false
 	collision_layer = 0
-	var spot: Vector3 = _backstage_point()
-	global_position = spot
+	global_position = _backstage_point()
 	_target_pose = global_transform
+
+
+func _is_in_view_of_a_player() -> bool:
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if player.is_dead:
+			continue
+		var offset: Vector3 = global_position - player.global_position
+		if offset.length() < 40.0 and _has_line_of_sight(player):
+			return true
+	return false
 
 
 func _return_from_backstage() -> void:
@@ -390,7 +438,30 @@ func _backstage_point() -> Vector3:
 	return best
 
 
-func _catch(player: Player) -> void:
+## Within the gore range, on her level, with nothing solid between, and not hidden.
+func _can_reach(player: Player) -> bool:
+	if player.is_dead or player.hiding.is_hidden():
+		return false
+	if _flat_distance(player.global_position) > ATTACK_RANGE:
+		return false
+	if absf(player.global_position.y - global_position.y) >= MAX_HEIGHT_GAP:
+		return false
+	return _has_line_of_sight(player)
+
+
+## Whether she has hardly moved for a few seconds while trying to walk.
+func _is_stuck(delta: float) -> bool:
+	_stuck_timer += delta
+	if _stuck_timer < STUCK_SECONDS:
+		return false
+	var moved: float = global_position.distance_to(_stuck_at)
+	_stuck_timer = 0.0
+	_stuck_at = global_position
+	return moved < STUCK_DISTANCE
+
+
+func _catch(player: Player, _from_a_spot: bool = false) -> void:
+	sight_meter = 0.0
 	if DeathDirector.current != null:
 		DeathDirector.current.kill(player.get_multiplayer_authority())
 	_enter(State.SEARCH, difficulty.search_seconds)
@@ -418,6 +489,9 @@ func _candidates() -> Array[Dictionary]:
 			player.hiding.has_cue = true
 		_could_see[peer] = in_view and not hidden
 		var visible_now: bool = in_view and not hidden
+		if hidden:
+			# A silent hider is nobody's target (docs/GDD.md section 9.6).
+			continue
 		list.append({
 			"id": peer, "visible": 1.0 if visible_now else 0.0, "in_light": 1.0 if lit else 0.0,
 			"noise": clampf(_heat.get(peer, 0.0) / HEAT_SECONDS, 0.0, 1.0),
@@ -437,8 +511,14 @@ func _update_sight(candidates: Array[Dictionary], delta: float) -> void:
 	else:
 		sight_meter = maxf(sight_meter - delta / 2.0, 0.0)
 	if sight_meter >= 1.0 and state in [State.PATROL, State.ALERT, State.INVESTIGATE, State.SEARCH]:
+		var seen_list: Array[Dictionary] = candidates.filter(func(c: Dictionary) -> bool: return float(c["visible"]) > 0.0)
+		if seen_list.is_empty():
+			return
 		selector.current = 0
-		selector.choose(candidates, _clock)
+		var chosen: int = selector.choose(seen_list, _clock)
+		var seen_player: Player = _player_of(chosen)
+		if seen_player != null:
+			_last_known = seen_player.global_position
 		_enter(State.CHASE, 0.0)
 
 
@@ -539,7 +619,7 @@ func _update_label() -> void:
 func _build_body() -> void:
 	var shape: CollisionShape3D = CollisionShape3D.new()
 	var box: BoxShape3D = BoxShape3D.new()
-	box.size = Vector3(1.3, 1.7, 2.8)
+	box.size = Vector3(1.4, 1.7, 2.8)
 	shape.shape = box
 	shape.position.y = 0.85
 	add_child(shape)

@@ -53,14 +53,14 @@ func _process(delta: float) -> void:
 				continue
 			var flashlight: Flashlight = player.get_node(^"%Flashlight") as Flashlight
 			var beam: Vector3 = -player.view_transform().basis.z
-			if alarms(global_position - player.global_position, player.is_sprinting, flashlight.is_on, beam) and _is_nearest_cow_to(player):
+			if alarms(global_position - player.global_position, player.is_sprinting, flashlight.is_on, beam) and _is_nearest_cow_to(player.global_position):
 				_moo(player.get_multiplayer_authority())
 				break
 
 
 ## A bottle or stone thrown near her counts as well.
 func _on_noise(at: Vector3, _radius: float, kind: int, source_peer: int) -> void:
-	if kind == NoiseSystem.Kind.ITEM and _clock >= _next_moo and global_position.distance_to(at) <= ALARM_RANGE:
+	if kind == NoiseSystem.Kind.ITEM and _clock >= _next_moo and global_position.distance_to(at) <= ALARM_RANGE and _is_nearest_cow_to(at):
 		_moo(source_peer)
 
 
@@ -75,10 +75,10 @@ func _apply_moo() -> void:
 	_toss = 0.8
 
 
-func _is_nearest_cow_to(player: Player) -> bool:
-	var mine: float = global_position.distance_to(player.global_position)
+func _is_nearest_cow_to(point: Vector3) -> bool:
+	var mine: float = global_position.distance_to(point)
 	for node: Node in get_tree().get_nodes_in_group(&"herd_cows"):
-		if node != self and (node as Node3D).global_position.distance_to(player.global_position) < mine:
+		if node != self and (node as Node3D).global_position.distance_to(point) < mine:
 			return false
 	return true
 

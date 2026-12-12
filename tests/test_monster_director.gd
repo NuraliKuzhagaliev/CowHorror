@@ -156,8 +156,8 @@ func test_menace_rises_when_chased_and_falls_after() -> void:
 	director._update_menace(players, 1.0)
 	assert_eq(director.menace_of(1), MonsterDirector.RISE_CHASED)
 	_zorka._enter(Zorka.State.PATROL, 0.0)
-	director._update_menace(players, 2.0)
-	assert_eq(director.menace_of(1), MonsterDirector.RISE_CHASED - 2.0 * MonsterDirector.FALL)
+	director._update_menace(players, 1.0)
+	assert_eq(director.menace_of(1), MonsterDirector.RISE_CHASED - MonsterDirector.FALL)
 
 
 func test_the_idle_cow_is_sent_to_the_zone_not_the_spot() -> void:
@@ -186,3 +186,89 @@ func test_a_cow_moos_and_the_moo_is_heard() -> void:
 	assert_signal_emitted(_noise, "noise_made")
 	assert_eq(get_signal_parameters(_noise, "noise_made", 0)[1], HerdCow.MOO_RADIUS)
 	assert_eq(_zorka.state, Zorka.State.ALERT, "the moo draws Zorka")
+
+
+func test_a_hidden_player_is_not_caught_by_walking_up_to_the_spot() -> void:
+	await _hide(false)
+	_player.global_position = _spot.global_position
+	_zorka.global_position = _spot.global_position + Vector3(0.0, 0.0, 1.0)
+	_zorka._enter(Zorka.State.CHASE, 0.0)
+	_zorka._last_known = _spot.global_position
+	await wait_seconds(1.0)
+	assert_false(_player.is_dead)
+
+
+func test_a_player_above_her_is_out_of_reach() -> void:
+	_player.global_position = Vector3(0.0, 2.5, 0.5)
+	await wait_physics_frames(1)
+	assert_false(_zorka._can_reach(_player), "a hayloft above her is safe")
+	_player.global_position = Vector3(0.0, 0.05, 0.5)
+	await wait_physics_frames(1)
+	assert_true(_zorka._can_reach(_player))
+
+
+func test_a_wall_between_stops_the_gore() -> void:
+	var wall: StaticBody3D = add_child_autofree(StaticBody3D.new())
+	wall.collision_layer = 1
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(4.0, 3.0, 0.1)
+	shape.shape = box
+	wall.add_child(shape)
+	wall.position = Vector3(0.0, 1.5, 0.75)
+	_player.global_position = Vector3(0.0, 0.05, 1.2)
+	await wait_physics_frames(2)
+	assert_false(_zorka._can_reach(_player))
+
+
+func test_investigating_ends_even_if_the_goal_cannot_be_reached() -> void:
+	_zorka._goal = Vector3(0.0, 0.0, -90.0)
+	_zorka._enter(Zorka.State.INVESTIGATE, 0.3)
+	await wait_seconds(0.6)
+	assert_eq(_zorka.state, Zorka.State.SEARCH)
+	assert_eq(_zorka._last_known, Vector3(0.0, 0.0, -90.0), "she searches where the noise was")
+
+
+func test_a_noise_at_the_checked_spot_does_not_save_the_hider() -> void:
+	await _hide(true)
+	_zorka.roll_override = 0.0
+	_search_near_the_spot()
+	await wait_physics_frames(2)
+	assert_eq(_zorka.state, Zorka.State.CHECK_SPOT)
+	NoiseSystem.report(_spot.global_position, 30.0, NoiseSystem.Kind.GASP, 1)
+	assert_eq(_zorka.state, Zorka.State.CHECK_SPOT)
+
+
+func test_the_peak_comes_from_a_real_chase() -> void:
+	var director: MonsterDirector = add_child_autofree(MonsterDirector.new())
+	director.zorka = _zorka
+	_zorka._enter(Zorka.State.CHASE, 0.0)
+	_zorka.selector.current = 1
+	var players: Array[Player] = [_player]
+	var seconds: float = 0.0
+	while director.menace_of(1) <= MonsterDirector.PEAK_MENACE and seconds < 60.0:
+		director._update_menace(players, 0.5)
+		seconds += 0.5
+	assert_gt(seconds, 20.0, "a chase is not cut short at once")
+	assert_lt(seconds, 40.0, "but the peak comes before the long-chase limit")
+
+
+func test_menace_of_the_dead_is_forgotten() -> void:
+	var director: MonsterDirector = add_child_autofree(MonsterDirector.new())
+	director.zorka = _zorka
+	director._menace[7] = 90.0
+	director._update_menace([_player] as Array[Player], 0.1)
+	assert_false(director._menace.has(7))
+
+
+func test_she_leaves_for_backstage_only_when_unseen() -> void:
+	var backstage: Marker3D = add_child_autofree(Marker3D.new())
+	backstage.position = Vector3(-30.0, 0.0, -30.0)
+	backstage.add_to_group(&"backstage_points")
+	_player.global_position = Vector3(0.0, 0.05, 6.0)
+	await wait_physics_frames(2)
+	_zorka.go_backstage(30.0)
+	assert_ne(_zorka.state, Zorka.State.BACKSTAGE, "the player sees her")
+	_player.global_position = Vector3(0.0, 0.05, 60.0)
+	await wait_physics_frames(3)
+	assert_eq(_zorka.state, Zorka.State.BACKSTAGE)
