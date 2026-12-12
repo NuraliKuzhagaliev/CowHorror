@@ -42,9 +42,13 @@ const CHECK_SECONDS: float = 4.0
 const CHECK_AGAIN_SECONDS: float = 20.0
 const DISTRACTED_BY: float = 6.0
 const GRAVITY: float = 20.0
+## Share of a vehicle's speed she matches, and the most she ever runs.
+const VEHICLE_MATCH: float = 0.9
+const VEHICLE_MATCH_CAP: float = 12.5
 const BELL_EVERY: float = 0.5
 const BREATH_EVERY: float = 1.8
 const SOUND_PATH: String = "res://assets/audio/sfx/cow_%s.wav"
+const MODEL: PackedScene = preload("res://assets/models/creatures/zorka.glb")
 
 var state: State = State.PATROL
 ## Per-monster tuning: the farmer reuses this brain but is slower and lunges instead of charging.
@@ -347,7 +351,8 @@ func _chase(candidates: Array[Dictionary], delta: float) -> void:
 		if _lost_for >= LOSE_SECONDS:
 			_enter(State.SEARCH, difficulty.search_seconds)
 			return
-	_walk_to(_last_known, CHASE_SPEED * speed_scale, delta)
+	var ride: Vehicle = Vehicle.of_peer(selector.current, get_tree())
+	_walk_to(_last_known, chase_speed_for(CHASE_SPEED * speed_scale, ride.speed if ride != null else 0.0), delta)
 	if target != null and _can_reach(target):
 		_catch(target)
 		return
@@ -578,6 +583,12 @@ func _update_sight(candidates: Array[Dictionary], delta: float) -> void:
 		_enter(State.CHASE, 0.0)
 
 
+## Chasing somebody on wheels she runs nearly as fast as they drive, up to a cap, so a chase
+## stays a chase; on turns and against walls the vehicle still gains ground.
+static func chase_speed_for(base: float, vehicle_speed: float) -> float:
+	return maxf(base, minf(absf(vehicle_speed) * VEHICLE_MATCH, VEHICLE_MATCH_CAP))
+
+
 ## Only one monster hunts at a time: the Director holds the token.
 func _may_hunt() -> bool:
 	return MonsterDirector.current == null or MonsterDirector.current.may_hunt(self)
@@ -696,17 +707,7 @@ func _build_body() -> void:
 	shape.shape = box
 	shape.position.y = 0.85
 	add_child(shape)
-	var white: StandardMaterial3D = StandardMaterial3D.new()
-	white.albedo_color = Color(0.88, 0.86, 0.82)
-	var black: StandardMaterial3D = StandardMaterial3D.new()
-	black.albedo_color = Color(0.1, 0.1, 0.1)
-	_add_box(Vector3(1.2, 1.1, 2.4), Vector3(0.0, 1.05, 0.0), white)
-	_add_box(Vector3(0.7, 0.7, 0.8), Vector3(0.0, 1.35, -1.5), white)
-	_add_box(Vector3(0.5, 0.35, 0.3), Vector3(0.0, 1.15, -1.95), black)
-	_add_box(Vector3(0.5, 0.5, 0.6), Vector3(0.35, 1.05, 0.3), black)
-	for x: float in [-0.4, 0.4]:
-		for z: float in [-0.9, 0.9]:
-			_add_box(Vector3(0.25, 0.6, 0.25), Vector3(x, 0.3, z), black)
+	add_child(PsxMaterial.spawn(MODEL))
 	if OS.is_debug_build():
 		_label = Label3D.new()
 		_label.position = Vector3(0.0, 2.6, 0.0)
@@ -714,13 +715,3 @@ func _build_body() -> void:
 		_label.no_depth_test = true
 		_label.font_size = 48
 		add_child(_label)
-
-
-func _add_box(size: Vector3, at: Vector3, material: Material) -> void:
-	var mesh: MeshInstance3D = MeshInstance3D.new()
-	var box: BoxMesh = BoxMesh.new()
-	box.size = size
-	mesh.mesh = box
-	mesh.material_override = material
-	mesh.position = at
-	add_child(mesh)

@@ -12,6 +12,14 @@ const MAX_SNAPPED_SIZE: float = 6.0
 static var _cache: Dictionary[String, ShaderMaterial] = {}
 
 
+## A model from the game's own art, ready to add: PS1 materials, standing on its origin.
+static func spawn(scene: PackedScene, model_scale: float = 1.0) -> Node3D:
+	var model: Node3D = scene.instantiate() as Node3D
+	model.scale = Vector3.ONE * model_scale
+	apply_to(model)
+	return model
+
+
 ## Every mesh under this node gets PS1 materials, without touching the shared resources.
 static func apply_to(root: Node) -> void:
 	for node: Node in root.find_children("*", "MeshInstance3D", true, false):

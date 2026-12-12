@@ -185,7 +185,10 @@ func _request_throw(charge: float, direction: Vector3) -> void:
 	if item == null or not item.data.is_throwable or direction.length() < 0.5:
 		return
 	var aim: Vector3 = (direction.normalized() + Vector3.UP * THROW_LIFT).normalized()
-	item.throw(_clear_point(aim * DROP_FORWARD), aim * throw_speed(charge))
+	# From a moving vehicle the item keeps the vehicle's speed.
+	var ride: Vehicle = Vehicle.of_peer(player.get_multiplayer_authority(), get_tree())
+	var carried: Vector3 = (-ride.global_basis.z * ride.speed) if ride != null else Vector3.ZERO
+	item.throw(_clear_point(aim * DROP_FORWARD), aim * throw_speed(charge) + carried)
 
 
 @rpc("any_peer", "call_local", "reliable")

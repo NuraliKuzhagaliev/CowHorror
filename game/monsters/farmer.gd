@@ -4,6 +4,9 @@ extends Zorka
 ## cow's brain (sight, noise, chase, hiding checks) but is slow, lunges instead of charging,
 ## opens doors, breaks locked ones, and hums an old farm song while he walks.
 
+const FARMER_MODEL: PackedScene = preload("res://assets/models/creatures/farmer.glb")
+## The model is 2.58 m tall; he stands 2.5 m.
+const MODEL_SCALE: float = 0.97
 const FARMER_SPEED_SCALE: float = 0.6
 const LUNGE_MIN_RANGE: float = 1.8
 const LUNGE_MAX_RANGE: float = 4.5
@@ -16,6 +19,8 @@ const BREAK_SECONDS: float = 1.2
 const DUCK_SECONDS: float = 1.0
 const DUCK_SPEED: float = 0.5
 const HUM_EVERY: float = 7.0
+## Of the cow's flare stun, how much works on him.
+const FLARE_STUN_SHARE: float = 0.6
 const SOUND_FILES: Dictionary[String, String] = {
 	"bell": "res://assets/audio/sfx/farmer_hum.wav",
 	"bellow": "res://assets/audio/sfx/cow_bellow.wav",
@@ -37,6 +42,11 @@ func _ready() -> void:
 	super._ready()
 	_agent.radius = 0.5
 	_agent.height = 2.6
+
+
+## He shrugs a flare off sooner than the cow does.
+func on_stunned(seconds: float) -> void:
+	super.on_stunned(seconds * FLARE_STUN_SHARE)
 
 
 func _physics_process(delta: float) -> void:
@@ -105,16 +115,7 @@ func _build_body() -> void:
 	shape.shape = box
 	shape.position.y = 1.25
 	add_child(shape)
-	var skin: StandardMaterial3D = StandardMaterial3D.new()
-	skin.albedo_color = Color(0.58, 0.55, 0.52)
-	var milk: StandardMaterial3D = StandardMaterial3D.new()
-	milk.albedo_color = Color(0.85, 0.87, 0.82)
-	for side: float in [-1.0, 1.0]:
-		_add_box(Vector3(0.3, 1.2, 0.3), Vector3(side * 0.22, 0.6, 0.0), skin)
-		_add_box(Vector3(0.22, 1.4, 0.22), Vector3(side * 0.62, 1.45, -0.1), skin)
-		_add_box(Vector3(0.14, 0.14, 0.02), Vector3(side * 0.09, 2.2, -0.2), milk)
-	_add_box(Vector3(0.9, 1.0, 0.5), Vector3(0.0, 1.7, 0.0), skin)
-	_add_box(Vector3(0.38, 0.4, 0.38), Vector3(0.0, 2.3, -0.05), skin)
+	add_child(PsxMaterial.spawn(FARMER_MODEL, MODEL_SCALE))
 	if OS.is_debug_build():
 		_label = Label3D.new()
 		_label.position = Vector3(0.0, 3.0, 0.0)

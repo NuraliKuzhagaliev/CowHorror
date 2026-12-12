@@ -106,6 +106,27 @@ func _nearest_player(within: float) -> Player:
 	return best
 
 
+## The herd's models, one per coat; MODEL_SCALE makes them ordinary cow size.
+const MODELS: Array[PackedScene] = [
+	preload("res://assets/models/creatures/herd_cow_0.glb"), preload("res://assets/models/creatures/herd_cow_1.glb"),
+	preload("res://assets/models/creatures/herd_cow_2.glb"), preload("res://assets/models/creatures/herd_cow_3.glb"),
+	preload("res://assets/models/creatures/herd_cow_4.glb"),
+]
+const MODEL_SCALE: float = 0.85
+
+## Coat colours of the herd (the colours of the models, kept for reference and tests): white, cream, grey, brown, red-brown.
+const COATS: Array[Color] = [
+	Color(0.8, 0.76, 0.7), Color(0.78, 0.7, 0.52), Color(0.55, 0.55, 0.56), Color(0.42, 0.3, 0.22), Color(0.5, 0.24, 0.16),
+]
+
+## -1 picks a variant from the cow's name, so each cow keeps her colour on every peer.
+var variant: int = -1
+
+
+static func coat_colour(index: int) -> Color:
+	return COATS[absi(index) % COATS.size()]
+
+
 func _build_body() -> void:
 	var body: StaticBody3D = StaticBody3D.new()
 	body.collision_layer = 1
@@ -116,24 +137,15 @@ func _build_body() -> void:
 	shape.position.y = 0.75
 	body.add_child(shape)
 	add_child(body)
-	var white: StandardMaterial3D = StandardMaterial3D.new()
-	white.albedo_color = Color(0.8, 0.76, 0.7)
-	var dark: StandardMaterial3D = StandardMaterial3D.new()
-	dark.albedo_color = Color(0.2, 0.15, 0.12)
-	_add_box(self, Vector3(1.1, 1.0, 2.2), Vector3(0.0, 0.95, 0.0), white)
-	_add_box(self, Vector3(0.45, 0.5, 0.5), Vector3(0.3, 1.0, 0.3), dark)
+	var model: Node3D = PsxMaterial.spawn(MODELS[absi(variant if variant >= 0 else str(name).hash()) % MODELS.size()], MODEL_SCALE)
+	add_child(model)
+	# The head is its own node so it can turn to follow a player.
 	_head = Node3D.new()
-	_head.position = Vector3(0.0, 1.25, -1.15)
 	add_child(_head)
-	_add_box(_head, Vector3(0.6, 0.6, 0.7), Vector3(0.0, 0.0, -0.2), white)
-	_add_box(_head, Vector3(0.4, 0.3, 0.25), Vector3(0.0, -0.1, -0.6), dark)
-
-
-func _add_box(parent: Node3D, size: Vector3, at: Vector3, material: Material) -> void:
-	var mesh: MeshInstance3D = MeshInstance3D.new()
-	var box: BoxMesh = BoxMesh.new()
-	box.size = size
-	mesh.mesh = box
-	mesh.material_override = material
-	mesh.position = at
-	parent.add_child(mesh)
+	var head: Node3D = model.find_child("Head", true, false) as Node3D
+	if head != null:
+		_head.position = model.position + head.position * MODEL_SCALE
+		head.get_parent().remove_child(head)
+		head.position = Vector3.ZERO
+		head.scale = Vector3.ONE * MODEL_SCALE
+		_head.add_child(head)

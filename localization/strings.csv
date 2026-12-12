@@ -114,6 +114,11 @@ SET_PSX_VIGNETTE,Vignette,Виньетка
 PROMPT_RIDE,Ride,Сесть
 MSG_VEHICLE_FULL,No free seat,Нет свободного места
 MSG_CRASH,You crashed!,Вы разбились!
+PROMPT_GEN_FUEL,Fuel the generator,Заправить генератор
+PROMPT_GEN_CHOKE,Set the choke,Включить подсос
+PROMPT_GEN_CORD,Pull the cord,Дёрнуть шнур
+MSG_GEN_NEEDS_FUEL,It needs fuel first,Сначала нужно топливо
+MSG_GEN_COUGH,It coughs. The choke!,Кашляет. Нужен подсос!
 SET_QUALITY,Graphics (0 low / 1 medium / 2 high),Графика (0 низкая / 1 средняя / 2 высокая)
 NOTE_HINT_TITLE,A thought,Мысль
 MSG_HINT_NEW,A new thought in the notebook,Новая мысль в блокноте

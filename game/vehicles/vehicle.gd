@@ -7,6 +7,9 @@ extends CharacterBody3D
 
 enum Kind { BIKE, CAR }
 
+const BIKE_MODEL: PackedScene = preload("res://assets/models/vehicles/bicycle.glb")
+const CAR_MODEL: PackedScene = preload("res://assets/models/vehicles/car.glb")
+
 const GRAVITY: float = 20.0
 const SEND_EVERY_TICKS: int = 2
 const SMOOTHING: float = 12.0
@@ -14,6 +17,14 @@ const EXIT_DISTANCE: float = 1.7
 const NOISE_EVERY: float = 0.5
 ## Below this speed a head-on hit is only a bump.
 const CRASH_SPEED: float = 9.0
+## Running a monster down: above this speed a hit stuns it and dents the vehicle.
+const RAM_SPEED: float = 6.0
+const RAM_REACH: float = 2.3
+const RAM_STUN_SECONDS: float = 3.0
+const RAM_DAMAGE: float = 15.0
+const RAM_COOLDOWN: float = 3.0
+## Crash damage per m/s of speed lost against a wall.
+const CRASH_DAMAGE_PER_SPEED: float = 4.0
 
 @export var kind: Kind = Kind.BIKE
 @export var max_speed: float = 14.0
@@ -31,16 +42,22 @@ const CRASH_SPEED: float = 9.0
 var occupants: Array[int] = []
 var speed: float = 0.0
 var crashes: int = 0
+var max_health: float = 100.0
+var health: float = 100.0
+var is_wrecked: bool = false
 
 var _ticks: int = 0
 var _target_pose: Transform3D
 var _noise_clock: float = 0.0
+var _ram_clock: float = 0.0
 
 
 ## A ready bike (one seat) or car (four seats) with a placeholder body.
 static func create(vehicle_kind: Kind) -> Vehicle:
 	var vehicle: Vehicle = Vehicle.new()
 	vehicle.kind = vehicle_kind
+	vehicle.max_health = 40.0 if vehicle_kind == Kind.BIKE else 100.0
+	vehicle.health = vehicle.max_health
 	if vehicle_kind == Kind.CAR:
 		vehicle.max_speed = 17.0
 		vehicle.steer_rate = 1.4
@@ -105,6 +122,7 @@ func _physics_process(delta: float) -> void:
 		global_transform = global_transform.interpolate_with(_target_pose, clampf(delta * SMOOTHING, 0.0, 1.0))
 	if multiplayer.is_server():
 		_make_engine_noise(delta)
+		_ram_monsters(delta)
 
 
 ## Where this seat's feet are in the world.
@@ -131,7 +149,7 @@ func _simulate(delta: float) -> void:
 	var steer: float = 0.0
 	var brake: float = 0.0
 	var rider: Player = _local_rider()
-	if driver() != 0 and rider != null and seat_of(rider.get_multiplayer_authority()) == 0:
+	if not is_wrecked and driver() != 0 and rider != null and seat_of(rider.get_multiplayer_authority()) == 0:
 		throttle = Input.get_axis(&"move_back", &"move_forward")
 		steer = Input.get_axis(&"move_left", &"move_right")
 		brake = 1.0 if Input.is_action_pressed(&"jump") else 0.0
@@ -158,6 +176,11 @@ func _react_to_hit(speed_before: float) -> void:
 		if absf(speed_before) >= CRASH_SPEED and (-global_basis.z * signf(speed_before)).dot(hit.get_normal()) < -0.7:
 			speed = 0.0
 			crashes += 1
+			var damage: float = absf(speed_before) * CRASH_DAMAGE_PER_SPEED
+			if multiplayer.is_server():
+				hurt(damage)
+			else:
+				_report_crash.rpc_id(1, absf(speed_before))
 			if kind == Kind.BIKE and driver() != 0:
 				_throw_rider()
 			return
@@ -170,6 +193,62 @@ func _throw_rider() -> void:
 		_request_throw.rpc_id(1)
 
 
+## Host only: knocks health off; at zero the vehicle is wrecked and everybody is thrown out.
+func hurt(amount: float) -> void:
+	if not multiplayer.is_server() or is_wrecked or amount <= 0.0:
+		return
+	_apply_health.rpc(maxf(health - amount, 0.0))
+	if health <= 0.0:
+		_apply_wreck.rpc()
+		var empty: Array[int] = []
+		empty.resize(occupants.size())
+		empty.fill(0)
+		_apply_occupants.rpc(empty)
+
+
+## Host only: a fast vehicle that touches a monster stuns it, at a price.
+func _ram_monsters(delta: float) -> void:
+	_ram_clock = maxf(_ram_clock - delta, 0.0)
+	if is_wrecked or _ram_clock > 0.0 or absf(speed) < RAM_SPEED:
+		return
+	for node: Node in get_tree().get_nodes_in_group(&"monsters"):
+		var monster: Node3D = node as Node3D
+		if monster == null or not monster.visible or not monster.has_method(&"on_stunned"):
+			continue
+		var offset: Vector3 = monster.global_position - global_position
+		offset.y = 0.0
+		if offset.length() <= RAM_REACH:
+			monster.call(&"on_stunned", RAM_STUN_SECONDS)
+			_ram_clock = RAM_COOLDOWN
+			hurt(RAM_DAMAGE)
+			return
+
+
+## The vehicle a peer sits in, or null.
+static func of_peer(peer_id: int, tree: SceneTree) -> Vehicle:
+	for node: Node in tree.get_nodes_in_group(&"vehicles"):
+		if (node as Vehicle).occupants.has(peer_id):
+			return node as Vehicle
+	return null
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _report_crash(speed_before: float) -> void:
+	if multiplayer.is_server() and multiplayer.get_remote_sender_id() == driver() and is_finite(speed_before):
+		hurt(clampf(speed_before, 0.0, max_speed * 1.2) * CRASH_DAMAGE_PER_SPEED)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_health(value: float) -> void:
+	health = value
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_wreck() -> void:
+	is_wrecked = true
+	speed = 0.0
+
+
 func _local_rider() -> Player:
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
 		var player: Player = node as Player
@@ -180,7 +259,7 @@ func _local_rider() -> Player:
 
 ## Host only: a player used the vehicle.
 func _on_interacted(player: Player) -> void:
-	if not multiplayer.is_server() or player.is_dead:
+	if not multiplayer.is_server() or player.is_dead or is_wrecked:
 		return
 	var peer: int = player.get_multiplayer_authority()
 	if occupants.has(peer):
@@ -275,28 +354,4 @@ func _build_body() -> void:
 	shape.shape = box
 	shape.position.y = size.y / 2.0
 	add_child(shape)
-	var paint: StandardMaterial3D = StandardMaterial3D.new()
-	paint.albedo_color = Color(0.55, 0.12, 0.1) if kind == Kind.BIKE else Color(0.25, 0.32, 0.3)
-	var dark: StandardMaterial3D = StandardMaterial3D.new()
-	dark.albedo_color = Color(0.06, 0.06, 0.06)
-	if kind == Kind.BIKE:
-		_add_box(Vector3(0.12, 0.5, 1.7), Vector3(0.0, 0.55, 0.0), paint)
-		_add_box(Vector3(0.1, 0.7, 0.7), Vector3(0.0, 0.35, -0.6), dark)
-		_add_box(Vector3(0.1, 0.7, 0.7), Vector3(0.0, 0.35, 0.6), dark)
-		_add_box(Vector3(0.7, 0.06, 0.06), Vector3(0.0, 0.95, -0.7), dark)
-	else:
-		_add_box(Vector3(1.8, 0.7, 3.9), Vector3(0.0, 0.7, 0.0), paint)
-		_add_box(Vector3(1.6, 0.6, 2.0), Vector3(0.0, 1.3, 0.3), paint)
-		for x: float in [-0.9, 0.9]:
-			for z: float in [-1.3, 1.3]:
-				_add_box(Vector3(0.25, 0.6, 0.6), Vector3(x, 0.3, z), dark)
-
-
-func _add_box(size: Vector3, at: Vector3, material: Material) -> void:
-	var mesh: MeshInstance3D = MeshInstance3D.new()
-	var box: BoxMesh = BoxMesh.new()
-	box.size = size
-	mesh.mesh = box
-	mesh.material_override = material
-	mesh.position = at
-	add_child(mesh)
+	add_child(PsxMaterial.spawn(BIKE_MODEL if kind == Kind.BIKE else CAR_MODEL))
