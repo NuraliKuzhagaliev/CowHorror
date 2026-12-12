@@ -53,6 +53,11 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Kill me (debug)"
 
+[node name="Barn" type="Button" parent="Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Barn slice (East Wing)"
+
 [node name="VoiceMode" type="OptionButton" parent="Rows"]
 unique_name_in_owner = true
 layout_mode = 2

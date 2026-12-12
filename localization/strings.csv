@@ -115,3 +115,19 @@ HINT_LOCK_3,"Read the note in the room and type its four digits on the keypad by
 SCARE_BELL_FAR,A bell rings far away...,Где-то далеко звенит колокольчик...
 SCARE_KNOCKING,Something knocks in the walls.,Что-то стучит в стенах.
 SCARE_SHADOW,A shadow slips past.,Мимо скользит тень.
+PROMPT_PLACE,Place,Положить
+PROMPT_PLACE_LADDER,Lean the ladder here,Приставить лестницу
+PROMPT_INSERT_FUSE,Insert a fuse,Вставить предохранитель
+MSG_NOTHING_TO_PLACE,You have nothing for this.,У вас нечего сюда положить.
+MSG_NEED_LADDER,You need a ladder.,Нужна лестница.
+MSG_NEED_FUSE,You need a fuse.,Нужен предохранитель.
+MSG_POWER_ON,The power is on. The gate is opening!,Свет дали. Ворота открываются!
+OBJ_BARN_FUSES,Find two fuses and put them in the fuse box in the office.,Найдите два предохранителя и вставьте их в щиток в конторе.
+OBJ_BARN_TAGS,Read the ear tags of the cows on the board and open the fuse niche.,Прочтите бирки коров с доски и откройте нишу с предохранителем.
+DOC_MILK_TITLE,Milk record,Надои
+DOC_MILK_TEXT,"Best milkers this month: {a}, {b}, {c}. The valve code is their ear tags in this order.","Лучшие по надою за месяц: {a}, {b}, {c}. Код вентиля — их ушные бирки в этом порядке."
+HINT_BARN_1,The milk board names three cows. Their ear tags are the code.,На доске названы три коровы. Их бирки — это код.
+HINT_BARN_2,Walk along the stalls and read the ear tag of each named cow.,Пройдите вдоль стойл и прочтите бирку каждой названной коровы.
+HINT_BARN_3,Type the three tags in the order the board lists the cows.,Введите три бирки в том порядке коров как на доске.
+SLICE_TITLE,"THE BARN - EAST WING\nPut two fuses in the fuse box. Get out.","АМБАР - ВОСТОЧНОЕ КРЫЛО\nВставьте два предохранителя в щиток. Выберитесь."
+SLICE_WIN,"YOU ESCAPED\nTime %d:%02d","ВЫ ВЫБРАЛИСЬ\nВремя %d:%02d"

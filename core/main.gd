@@ -5,8 +5,10 @@ extends Node
 
 const PLAYER_SCENE: PackedScene = preload("res://game/player/player.tscn")
 const LEVELS: Array[String] = [
-	"res://levels/sandbox/sandbox.tscn", "res://levels/sandbox/sandbox_b.tscn", "res://levels/arena/arena.tscn"
+	"res://levels/sandbox/sandbox.tscn", "res://levels/sandbox/sandbox_b.tscn", "res://levels/arena/arena.tscn",
+	"res://levels/barn_east/barn_east.tscn",
 ]
+const BARN_LEVEL: int = 3
 const SPAWN_POINT: Vector3 = Vector3(0.0, 0.0, 9.0)
 ## Side by side, so nobody appears inside another player.
 const SPAWN_SPACING: float = 1.0
@@ -44,6 +46,7 @@ func _ready() -> void:
 	_deaths.restart_requested.connect(_restart_team)
 	_checkpoints.reached.connect(_on_checkpoint_reached)
 	_menu.connect(&"kill_requested", _kill_me)
+	_menu.connect(&"barn_requested", _go_to_level.bind(BARN_LEVEL))
 	_menu.connect(&"continue_requested", _continue)
 	_menu.connect(&"reload_requested", _reload_checkpoint)
 	_spawner.spawn_function = _create_player
@@ -244,6 +247,17 @@ func _change_level(index: int) -> void:
 		return
 	_level_index = index
 	_loader.change_level(LEVELS[index])
+
+
+## Solo or host: go straight to a level (the development menu).
+func _go_to_level(index: int) -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		_level_index = index
+		_loader.show_level(load(LEVELS[index]) as PackedScene)
+	elif Net.is_started:
+		_change_level(index)
 
 
 func _next_level() -> void:

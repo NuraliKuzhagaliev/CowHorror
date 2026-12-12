@@ -24,6 +24,9 @@ func _ready() -> void:
 	var mesh: NavigationMesh = NavigationMesh.new()
 	mesh.agent_radius = 0.7
 	mesh.agent_height = 1.9
+	mesh.cell_height = 0.1
+	mesh.cell_size = 0.35
+	mesh.agent_max_climb = 0.3
 	mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	mesh.geometry_collision_mask = 1
 	region.navigation_mesh = mesh

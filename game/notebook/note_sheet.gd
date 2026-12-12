@@ -11,6 +11,8 @@ extends StaticBody3D
 @export var objective_key: String = ""
 ## A line a character says after reading (DialogueDirector), if any.
 @export var bark: String = ""
+## More words to fill into the text, by name (a level sets them from the seed).
+var extra_codes: Dictionary = {}
 
 
 func _ready() -> void:
@@ -21,7 +23,7 @@ func _on_interacted(player: Player) -> void:
 	var book: Node = get_tree().get_first_node_in_group(&"notebook")
 	if book == null:
 		return
-	var codes: Dictionary = {}
+	var codes: Dictionary = extra_codes.duplicate()
 	for node: Node in get_tree().get_nodes_in_group(&"puzzles"):
 		if node.get(&"puzzle_id") == lock_puzzle:
 			codes["code"] = node.call(&"expected_code")

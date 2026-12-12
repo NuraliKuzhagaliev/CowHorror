@@ -78,6 +78,14 @@ func speed_factor() -> float:
 	return 1.0 if item != null and item.helper_id != 0 else HEAVY_SPEED_FACTOR
 
 
+## Any carried item of this kind, or null.
+func find_item(data: ItemData) -> WorldItem:
+	for item: WorldItem in _items.values():
+		if item.data == data:
+			return item
+	return null
+
+
 ## The item in the hands, or null.
 func held_item() -> WorldItem:
 	return _items.get(model.held())
