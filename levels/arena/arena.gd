@@ -58,6 +58,14 @@ func _ready() -> void:
 	zorka.name = "Zorka"
 	zorka.position = ZORKA_START
 	add_child(zorka)
+	var bike: Vehicle = Vehicle.create(Vehicle.Kind.BIKE)
+	bike.name = "Bike"
+	bike.position = Vector3(-10.0, 0.1, 10.0)
+	add_child(bike)
+	var car: Vehicle = Vehicle.create(Vehicle.Kind.CAR)
+	car.name = "Car"
+	car.position = Vector3(10.0, 0.1, 10.0)
+	add_child(car)
 	if with_farmer:
 		var farmer: Farmer = Farmer.new()
 		farmer.name = "Farmer"

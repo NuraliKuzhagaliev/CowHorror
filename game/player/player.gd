@@ -20,6 +20,8 @@ const HARD_LANDING_HEIGHT: float = 2.0
 const LANDING_TRAUMA: float = 0.4
 const CLIMB_UP_SECONDS: float = 0.45
 const CLIMB_OVER_SECONDS: float = 0.25
+## How far a rider can turn their head away from the direction of travel (radians).
+const RIDE_LOOK_LIMIT: float = 2.4
 ## One model per entry of PlayerRegistry.CHARACTERS.
 const BODY_MODELS: Array[PackedScene] = [
 	preload("res://assets/models/characters/timur.glb"),
@@ -48,12 +50,16 @@ var character: int = 0
 var input_locked: bool = false
 ## Caught: a spectator now, without a body that others can see or bump into.
 var is_dead: bool = false
+## The vehicle this player sits in, and the seat, or null. Only the owner's peer sets them.
+var vehicle: Vehicle
+var seat: int = 0
 
 @onready var inventory: Inventory = %Inventory
 @onready var hiding: HideController = %Hiding
 @onready var spectator: Spectator = %Spectator
 
 var _pitch: float = 0.0
+var _ride_look: float = 0.0
 var _fall_start_height: float = 0.0
 ## Velocity before the last move was cut short by a collision.
 var _approach_velocity: Vector3 = Vector3.ZERO
@@ -107,6 +113,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	if is_climbing:
+		return
+	if vehicle != null:
+		_ride()
 		return
 	if hiding.is_hidden() or is_dead:
 		velocity = Vector3.ZERO
@@ -203,7 +212,10 @@ func view_transform() -> Transform3D:
 func look(mouse_delta: Vector2) -> void:
 	var scale_factor: float = Settings.mouse_sensitivity * MOUSE_RADIANS_PER_PIXEL
 	var vertical: float = -mouse_delta.y if Settings.invert_y else mouse_delta.y
-	rotate_y(-mouse_delta.x * scale_factor)
+	if vehicle != null:
+		_ride_look = clampf(_ride_look - mouse_delta.x * scale_factor, -RIDE_LOOK_LIMIT, RIDE_LOOK_LIMIT)
+	else:
+		rotate_y(-mouse_delta.x * scale_factor)
 	_pitch = clampf(_pitch - vertical * scale_factor, -PITCH_LIMIT, PITCH_LIMIT)
 	hiding.limit_look()
 
@@ -220,6 +232,35 @@ func show_message(message_key: String) -> void:
 func _receive_message(message_key: String) -> void:
 	if multiplayer.get_remote_sender_id() == 1:
 		message_requested.emit(message_key)
+
+
+## Sits down in a vehicle: carried along by it, free to look around but not to walk.
+func board(ride: Vehicle, seat_index: int) -> void:
+	vehicle = ride
+	seat = seat_index
+	_ride_look = 0.0
+	input_locked = true
+	velocity = Vector3.ZERO
+	hiding.reset()
+
+
+## Gets off at a point beside the vehicle.
+func leave_vehicle(at: Vector3) -> void:
+	var ride: Vehicle = vehicle
+	vehicle = null
+	input_locked = false
+	if ride != null:
+		rotation.y = ride.rotation.y + _ride_look
+	global_position = at
+	velocity = Vector3.ZERO
+
+
+func _ride() -> void:
+	var where: Transform3D = vehicle.seat_transform(seat)
+	global_position = where.origin
+	rotation.y = vehicle.rotation.y + _ride_look
+	velocity = Vector3.ZERO
+	is_sprinting = false
 
 
 func set_pitch(value: float) -> void:

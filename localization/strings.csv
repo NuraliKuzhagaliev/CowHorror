@@ -111,6 +111,9 @@ SET_PSX_JITTER,Vertex jitter,Дрожание вершин
 SET_PSX_AFFINE,Affine texture warp,Искажение текстур
 SET_PSX_DITHER,Dither,Дизеринг
 SET_PSX_VIGNETTE,Vignette,Виньетка
+PROMPT_RIDE,Ride,Сесть
+MSG_VEHICLE_FULL,No free seat,Нет свободного места
+MSG_CRASH,You crashed!,Вы разбились!
 SET_QUALITY,Graphics (0 low / 1 medium / 2 high),Графика (0 низкая / 1 средняя / 2 высокая)
 NOTE_HINT_TITLE,A thought,Мысль
 MSG_HINT_NEW,A new thought in the notebook,Новая мысль в блокноте
