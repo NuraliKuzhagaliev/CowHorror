@@ -26,8 +26,14 @@ var _flicker_time: float = 0.0
 
 func _ready() -> void:
 	visible = false
+	_follow_quality()
+	Settings.applied.connect(_follow_quality)
 	# A teammate's flashlight never runs _process(), so it needs its brightness now.
 	light_energy = FULL_ENERGY
+
+
+func _follow_quality() -> void:
+	shadow_enabled = Settings.flashlight_shadows()
 
 
 func _unhandled_input(event: InputEvent) -> void:

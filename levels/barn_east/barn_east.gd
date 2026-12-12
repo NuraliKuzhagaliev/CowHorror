@@ -85,6 +85,7 @@ func _ready() -> void:
 	_build_interactives()
 	_build_monsters()
 	_build_atmosphere()
+	add_child(RoomReverb.new())
 	_refresh_seeded()
 	_build_overlay()
 	_start_clock = Time.get_ticks_msec() / 1000.0
@@ -289,6 +290,11 @@ func _build_atmosphere() -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.25, 0.28, 0.4)
 	environment.ambient_light_energy = 0.3
+	# Thin cold mist that swallows the far end of the yard and the barn, as in old games.
+	environment.fog_enabled = Settings.fog_enabled()
+	environment.fog_light_color = Color(0.05, 0.065, 0.1)
+	environment.fog_density = 0.03
+	environment.fog_aerial_perspective = 0.0
 	var world: WorldEnvironment = WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)

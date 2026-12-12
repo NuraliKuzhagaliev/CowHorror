@@ -44,6 +44,6 @@ func test_settings_survive_the_file() -> void:
 func test_the_menu_changes_a_setting() -> void:
 	var menu: SettingsMenu = add_child_autofree(SettingsMenu.new())
 	var sliders: Array[Node] = menu.find_children("*", "HSlider", true, false)
-	assert_eq(sliders.size(), 8)
+	assert_eq(sliders.size(), 9)
 	(sliders[0] as HSlider).value = 0.25
 	assert_eq(Settings.volume_master, 0.25)

@@ -33,6 +33,12 @@ var _monsters: MonsterDirector
 
 func _ready() -> void:
 	$Screen/SubViewport.add_child(NoiseSystem.new())
+	var post: ShaderMaterial = ShaderMaterial.new()
+	post.shader = preload("res://assets/shaders/psx_post.gdshader")
+	($Screen as CanvasItem).material = post
+	Settings.applied.connect(_follow_quality)
+	_follow_quality()
+	_show_main_menu()
 	add_child(Notebook.new())
 	add_child(DialogueDirector.new())
 	_checkpoints = CheckpointService.new()
@@ -243,6 +249,30 @@ func _on_game_started() -> void:
 
 
 ## Host only. The bodies stay, so no synchronizer is torn down while packets are in flight.
+## The first screen of a real launch. Scripted runs (tests, probes) start straight in the game.
+func _show_main_menu() -> void:
+	var arguments: PackedStringArray = OS.get_cmdline_args()
+	if arguments.has("-s") or arguments.has("--script") or DisplayServer.get_name() == "headless":
+		return
+	_build_main_menu()
+
+
+func _build_main_menu() -> void:
+	var menu: MainMenu = MainMenu.new()
+	$UI.add_child(menu)
+	$UI.move_child(menu, $UI.get_child_count() - 1)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	menu.solo_requested.connect(_go_to_level.bind(BARN_LEVEL))
+	menu.continue_requested.connect(_continue)
+	menu.steam_host_requested.connect(_host_steam)
+	menu.join_requested.connect(_join)
+
+
+## The low preset draws the picture at fewer pixels.
+func _follow_quality() -> void:
+	($Screen as SubViewportContainer).stretch_shrink = Settings.render_shrink()
+
+
 func _change_level(index: int) -> void:
 	if _loader.is_loading:
 		return

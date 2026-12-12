@@ -1,0 +1,118 @@
+class_name MainMenu
+extends Control
+## The first screen: Play solo, Continue, Host through Steam, Join by address, Settings, Quit.
+## It only says what the player chose; Main does the work.
+
+signal solo_requested
+signal continue_requested
+signal steam_host_requested
+signal join_requested(address: String)
+
+var _buttons: VBoxContainer
+var _join_line: HBoxContainer
+var _address: LineEdit
+var _settings: SettingsMenu
+
+
+func _ready() -> void:
+	anchor_right = 1.0
+	anchor_bottom = 1.0
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var backdrop: ColorRect = ColorRect.new()
+	backdrop.color = Color(0.02, 0.025, 0.04, 0.92)
+	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(backdrop)
+	var centre: CenterContainer = CenterContainer.new()
+	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(centre)
+	_buttons = VBoxContainer.new()
+	_buttons.add_theme_constant_override(&"separation", 10)
+	centre.add_child(_buttons)
+	var title: Label = Label.new()
+	title.text = "COWHORROR"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override(&"font_size", 56)
+	title.add_theme_color_override(&"font_color", Color(0.85, 0.2, 0.15))
+	_buttons.add_child(title)
+	for entry: Array in [
+		["MENU_SOLO", _on_solo], ["MENU_CONTINUE", _on_continue], ["MENU_HOST_STEAM", _on_host],
+		["MENU_JOIN", _show_join], ["UI_SETTINGS", _open_settings], ["UI_QUIT", _quit],
+	]:
+		_add_button(entry[0], entry[1])
+	_join_line = HBoxContainer.new()
+	_join_line.visible = false
+	_address = LineEdit.new()
+	_address.text = "127.0.0.1"
+	_address.custom_minimum_size = Vector2(170.0, 0.0)
+	_address.text_submitted.connect(func(_text: String) -> void: _on_join())
+	_join_line.add_child(_address)
+	var go: Button = Button.new()
+	go.text = tr("MENU_JOIN_GO")
+	go.pressed.connect(_on_join)
+	_join_line.add_child(go)
+	_buttons.add_child(_join_line)
+	_settings = SettingsMenu.new()
+	_settings.set_anchors_preset(Control.PRESET_CENTER)
+	_settings.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_settings.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_settings.visible = false
+	_settings.closed.connect(_close_settings)
+	add_child(_settings)
+	(_buttons.get_child(1) as Button).grab_focus()
+
+
+func _add_button(key: String, handler: Callable) -> void:
+	var button: Button = Button.new()
+	button.text = tr(key)
+	button.custom_minimum_size = Vector2(300.0, 46.0)
+	button.pressed.connect(handler)
+	_buttons.add_child(button)
+
+
+## Gone for good once the player has chosen how to play.
+func dismiss() -> void:
+	visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _on_solo() -> void:
+	solo_requested.emit()
+	dismiss()
+
+
+func _on_continue() -> void:
+	continue_requested.emit()
+	dismiss()
+
+
+func _on_host() -> void:
+	steam_host_requested.emit()
+	dismiss()
+
+
+func _show_join() -> void:
+	_join_line.visible = true
+	_address.grab_focus()
+
+
+func _on_join() -> void:
+	var address: String = _address.text.strip_edges()
+	if address.is_empty():
+		return
+	join_requested.emit(address)
+	dismiss()
+
+
+func _open_settings() -> void:
+	_buttons.get_parent().visible = false
+	_settings.visible = true
+
+
+func _close_settings() -> void:
+	_settings.visible = false
+	_buttons.get_parent().visible = true
+
+
+func _quit() -> void:
+	get_tree().quit()

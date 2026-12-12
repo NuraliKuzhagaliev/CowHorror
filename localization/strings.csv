@@ -90,6 +90,11 @@ UI_BACK,Back,Назад
 UI_RESUME,Resume,Продолжить
 UI_MULTIPLAYER,Multiplayer (test tools),Мультиплеер (тестовое)
 UI_QUIT,Quit,Выйти из игры
+MENU_SOLO,Play solo,Играть одному
+MENU_CONTINUE,Continue,Продолжить
+MENU_HOST_STEAM,Host through Steam,Создать игру в Steam
+MENU_JOIN,Join by address,Подключиться по адресу
+MENU_JOIN_GO,Join,Войти
 SET_VOLUME_MASTER,Master volume,Общая громкость
 SET_VOLUME_SFX,Effects volume,Громкость эффектов
 SET_VOLUME_VOICE,Voice volume,Громкость голоса
@@ -106,6 +111,7 @@ SET_PSX_JITTER,Vertex jitter,Дрожание вершин
 SET_PSX_AFFINE,Affine texture warp,Искажение текстур
 SET_PSX_DITHER,Dither,Дизеринг
 SET_PSX_VIGNETTE,Vignette,Виньетка
+SET_QUALITY,Graphics (0 low / 1 medium / 2 high),Графика (0 низкая / 1 средняя / 2 высокая)
 NOTE_HINT_TITLE,A thought,Мысль
 MSG_HINT_NEW,A new thought in the notebook,Новая мысль в блокноте
 MSG_NO_FLARES,No flares left,Нет ракет

@@ -60,3 +60,15 @@ func test_the_snap_parameters_are_set_from_the_settings() -> void:
 	Settings.psx_jitter = 1.0
 	Settings.psx_affine = true
 	Settings.apply()
+
+
+func test_quality_presets_change_the_cost_of_the_picture() -> void:
+	var keep: int = Settings.quality
+	Settings.quality = Settings.Quality.LOW
+	assert_eq(Settings.render_shrink(), 3)
+	assert_false(Settings.flashlight_shadows())
+	assert_false(Settings.fog_enabled())
+	Settings.quality = Settings.Quality.HIGH
+	assert_eq(Settings.render_shrink(), 2)
+	assert_true(Settings.flashlight_shadows())
+	Settings.quality = keep

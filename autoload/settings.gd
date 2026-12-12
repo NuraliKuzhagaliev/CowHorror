@@ -3,6 +3,11 @@ extends Node
 ## The pause menu changes them; apply() puts them to work.
 
 enum VoiceMode { PUSH_TO_TALK, OPEN_MIC, OFF }
+## Graphics presets: what the picture costs. See the helpers below for what each one changes.
+enum Quality { LOW, MEDIUM, HIGH }
+
+## Emitted after apply(), so screens can follow the quality preset.
+signal applied
 
 const PATH: String = "user://settings.cfg"
 const SECTION: String = "player"
@@ -37,6 +42,8 @@ var psx_jitter: float = 1.0
 var psx_affine: bool = true
 var psx_dither: bool = true
 var psx_vignette: bool = true
+## Graphics preset (a Quality value kept as a number so the menu slider can change it).
+var quality: int = Quality.MEDIUM
 
 ## The PS1 shader parameters this autoload has created.
 var _shader_parameters: Dictionary[StringName, Variant] = {}
@@ -45,7 +52,7 @@ var _shader_parameters: Dictionary[StringName, Variant] = {}
 var _keys: PackedStringArray = [
 	"field_of_view", "mouse_sensitivity", "invert_y", "crouch_toggle", "head_bob", "camera_shake",
 	"subtitles", "hints", "voice_mode", "voice_gate", "mic_detection", "volume_master", "volume_sfx",
-	"volume_voice", "volume_music", "psx_jitter", "psx_affine", "psx_dither", "psx_vignette",
+	"volume_voice", "volume_music", "psx_jitter", "psx_affine", "psx_dither", "psx_vignette", "quality",
 ]
 
 
@@ -70,6 +77,7 @@ func load_from_disk() -> void:
 	camera_shake = clampf(camera_shake, 0.0, 1.0)
 	voice_gate = clampf(voice_gate, 0.0, 0.5)
 	voice_mode = clampi(int(voice_mode), 0, VoiceMode.size() - 1) as VoiceMode
+	quality = clampi(quality, Quality.LOW, Quality.HIGH)
 	for key: String in ["volume_master", "volume_sfx", "volume_voice", "volume_music", "psx_jitter"]:
 		set(key, clampf(float(get(key)), 0.0, 1.0))
 
@@ -100,6 +108,22 @@ func apply() -> void:
 	_set_shader(&"psx_affine_strength", 0.6 if psx_affine else 0.0)
 	_set_shader(&"psx_dither", 1.0 if psx_dither else 0.0)
 	_set_shader(&"psx_vignette", 0.3 if psx_vignette else 0.0)
+	applied.emit()
+
+
+## How many screen pixels make one picture pixel: the low preset draws fewer.
+func render_shrink() -> int:
+	return 3 if quality == Quality.LOW else 2
+
+
+## Whether the flashlight casts shadows (the most expensive light of the game).
+func flashlight_shadows() -> bool:
+	return quality != Quality.LOW
+
+
+## Whether the mist is drawn.
+func fog_enabled() -> bool:
+	return quality != Quality.LOW
 
 
 func _ensure_buses() -> void:

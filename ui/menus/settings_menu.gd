@@ -20,6 +20,7 @@ const ROWS: Array[Array] = [
 	["SET_CAMERA_SHAKE", "camera_shake", Kind.SLIDER, 0.0, 1.0, 0.5],
 	["SET_SUBTITLES", "subtitles", Kind.CHECK],
 	["SET_HINTS", "hints", Kind.CHECK],
+	["SET_QUALITY", "quality", Kind.SLIDER, 0.0, 2.0, 1.0],
 	["SET_PSX_JITTER", "psx_jitter", Kind.SLIDER, 0.0, 1.0, 0.5],
 	["SET_PSX_AFFINE", "psx_affine", Kind.CHECK],
 	["SET_PSX_DITHER", "psx_dither", Kind.CHECK],
