@@ -81,6 +81,7 @@ func _ready() -> void:
 	var flashlight: SpotLight3D = %Flashlight
 	flashlight.shadow_caster_mask &= ~CharacterAnimator.OWN_BODY_LAYER
 	_camera.make_current()
+	add_child(ViewmodelArm.create(self))
 	# The head follows the body by hand so that looking around has no delay.
 	_head.top_level = true
 	_head.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -149,6 +150,7 @@ func _become_remote() -> void:
 func _add_model(is_own: bool) -> void:
 	var model: Node3D = BODY_MODELS[character].instantiate()
 	%Body.add_child(model)
+	PsxMaterial.apply_to(model)
 	(%Animator as CharacterAnimator).setup(model, is_own)
 	(%Body as Node3D).visible = true
 	var name_tag: Label3D = %NameTag
@@ -174,6 +176,20 @@ func set_dead(dead: bool) -> void:
 		velocity = Vector3.ZERO
 	else:
 		(%Flashlight as Flashlight).locked_off = false
+
+
+## Where the right hand is for the others to see: the hand of the model, or against the chest
+## for something heavy, carried in both arms.
+func hand_transform(heavy: bool) -> Transform3D:
+	var animator: CharacterAnimator = %Animator as CharacterAnimator
+	if heavy or animator.hand_point == null:
+		return Transform3D(global_basis, global_position + global_basis * Vector3(0.0, 1.05, -0.5))
+	return Transform3D(global_basis, animator.hand_point.global_position)
+
+
+## Where a pocketed item is for the others to see: at the hip.
+func pocket_transform() -> Transform3D:
+	return Transform3D(global_basis, global_position + global_basis * Vector3(0.25, 0.85, -0.05))
 
 
 ## Where this player's eyes are and look: the camera for the owner, the head for others.

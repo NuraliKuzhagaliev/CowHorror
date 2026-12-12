@@ -19,6 +19,9 @@ const OWN_STANDING_OFFSET: Vector3 = Vector3(0.0, 0.0, 0.2)
 ## A crouched body leans forward and is taller than the crouched camera.
 const OWN_CROUCHED_OFFSET: Vector3 = Vector3(0.0, -0.18, 0.40)
 const OFFSET_SPEED: float = 2.0
+const HAND_BONE: StringName = &"forearm.r"
+## The hand, seen from the forearm bone (which starts at the elbow and points up).
+const HAND_IN_BONE: Vector3 = Vector3(0.03, -0.33, 0.06)
 ## Looking down moves it further back still, or the chest would hide the legs.
 const LOOK_DOWN_EXTRA: float = 0.14
 const LOOK_DOWN_FULL: float = deg_to_rad(65.0)
@@ -28,6 +31,8 @@ var _model: Node3D
 var _head_look: HeadLook
 var _turn: BodyTurn = BodyTurn.new()
 var _is_own: bool = false
+## Where the right hand holds things, on the model's arm (null for the owner's own model).
+var hand_point: Node3D
 
 
 ## The animation for a body with this velocity.
@@ -60,6 +65,7 @@ func setup(model: Node3D, is_own: bool) -> void:
 		return
 	_head_look = HeadLook.new()
 	skeletons[0].add_child(_head_look)
+	_attach_hand(skeletons[0] as Skeleton3D)
 
 
 ## Call once per physics frame. Yaw and pitch are where the owner looks.
@@ -80,6 +86,18 @@ func update(
 		if not crouched:
 			offset.z += LOOK_DOWN_EXTRA * clampf(-look_pitch / LOOK_DOWN_FULL, 0.0, 1.0)
 		_model.position = _model.position.move_toward(offset, OFFSET_SPEED * delta)
+
+
+## A point at the right hand, which follows the arm through every animation.
+func _attach_hand(skeleton: Skeleton3D) -> void:
+	if skeleton.find_bone(HAND_BONE) < 0:
+		return
+	var attachment: BoneAttachment3D = BoneAttachment3D.new()
+	attachment.bone_name = HAND_BONE
+	skeleton.add_child(attachment)
+	hand_point = Node3D.new()
+	hand_point.position = HAND_IN_BONE
+	attachment.add_child(hand_point)
 
 
 ## Faces the body where the player looks, without turning there slowly.

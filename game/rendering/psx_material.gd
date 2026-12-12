@@ -1,0 +1,66 @@
+class_name PsxMaterial
+extends RefCounted
+## Swaps the plain materials of a scene for the PS1 material (assets/shaders/psx_lit.gdshader):
+## vertex snapping, affine texture warp, nearest filtering. Materials that need something the
+## shader does not do (see, glow, both-sided, tri-planar) stay as they are.
+
+const SHADER: Shader = preload("res://assets/shaders/psx_lit.gdshader")
+
+## Meshes longer than this (in metres) keep their vertices still.
+const MAX_SNAPPED_SIZE: float = 6.0
+
+static var _cache: Dictionary[String, ShaderMaterial] = {}
+
+
+## Every mesh under this node gets PS1 materials, without touching the shared resources.
+static func apply_to(root: Node) -> void:
+	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh: MeshInstance3D = node as MeshInstance3D
+		var over: StandardMaterial3D = mesh.material_override as StandardMaterial3D
+		var snaps: bool = mesh.get_aabb().get_longest_axis_size() <= MAX_SNAPPED_SIZE
+		if over != null:
+			var converted: ShaderMaterial = convert_material(over, snaps)
+			if converted != null:
+				mesh.material_override = converted
+			continue
+		if mesh.mesh == null:
+			continue
+		for surface: int in mesh.mesh.get_surface_count():
+			var source: StandardMaterial3D = mesh.get_active_material(surface) as StandardMaterial3D
+			if source == null:
+				continue
+			var swapped: ShaderMaterial = convert_material(source, snaps)
+			if swapped != null:
+				mesh.set_surface_override_material(surface, swapped)
+
+
+## The PS1 version of a material, or null if it cannot stand in for it.
+static func convert_material(source: StandardMaterial3D, snaps: bool = true) -> ShaderMaterial:
+	if not is_convertible(source):
+		return null
+	var key: String = "%d_%s" % [source.get_instance_id(), snaps]
+	if _cache.has(key) and is_instance_valid(_cache[key]):
+		return _cache[key]
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = SHADER
+	material.set_shader_parameter(&"albedo", source.albedo_color)
+	material.set_shader_parameter(&"snap_vertices", snaps)
+	material.set_shader_parameter(&"roughness", source.roughness)
+	material.set_shader_parameter(&"uv_scale", Vector2(source.uv1_scale.x, source.uv1_scale.y))
+	material.set_shader_parameter(&"use_vertex_color", source.vertex_color_use_as_albedo)
+	if source.albedo_texture != null:
+		material.set_shader_parameter(&"albedo_tex", source.albedo_texture)
+		material.set_shader_parameter(&"use_texture", true)
+	_cache[key] = material
+	return material
+
+
+static func is_convertible(source: StandardMaterial3D) -> bool:
+	return (
+		source.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
+		and source.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL
+		and source.cull_mode == BaseMaterial3D.CULL_BACK
+		and not source.emission_enabled
+		and not source.uv1_triplanar
+		and not source.normal_enabled
+	)

@@ -38,6 +38,9 @@ var psx_affine: bool = true
 var psx_dither: bool = true
 var psx_vignette: bool = true
 
+## The PS1 shader parameters this autoload has created.
+var _shader_parameters: Dictionary[StringName, Variant] = {}
+
 ## Every setting kept in the file.
 var _keys: PackedStringArray = [
 	"field_of_view", "mouse_sensitivity", "invert_y", "crouch_toggle", "head_bob", "camera_shake",
@@ -115,11 +118,18 @@ func _set_volume(bus_name: StringName, linear: float) -> void:
 		AudioServer.set_bus_mute(index, linear <= 0.0)
 
 
+## The value a PS1 shader parameter was last given (the renderer cannot be asked when headless).
+func shader_value(parameter: StringName) -> Variant:
+	return _shader_parameters.get(parameter)
+
+
 func _set_shader(parameter: StringName, value: Variant) -> void:
-	if not RenderingServer.global_shader_parameter_get_list().has(parameter):
+	# The list of existing parameters can only be asked in the editor, so we remember our own.
+	if not _shader_parameters.has(parameter):
 		var kind: RenderingServer.GlobalShaderParameterType = (
 			RenderingServer.GLOBAL_VAR_TYPE_VEC2 if value is Vector2 else RenderingServer.GLOBAL_VAR_TYPE_FLOAT
 		)
 		RenderingServer.global_shader_parameter_add(parameter, kind, value)
 	else:
 		RenderingServer.global_shader_parameter_set(parameter, value)
+	_shader_parameters[parameter] = value

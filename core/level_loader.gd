@@ -47,6 +47,7 @@ func show_level(scene: PackedScene) -> void:
 	level.name = "Level"
 	container.add_child(level)
 	container.move_child(level, 0)
+	PsxMaterial.apply_to(level)
 
 
 ## Drops any load in progress, for example when the connection closes.

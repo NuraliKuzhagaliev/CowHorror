@@ -19,9 +19,8 @@ const BREAK_SPEED: float = 6.0
 ## How far an item that is only put down is heard.
 const LANDING_RADIUS: float = 6.0
 const SEND_EVERY_TICKS: int = 3
-## Where a carried item sits, seen from the carrier's head.
-const HAND_OFFSET: Vector3 = Vector3(0.24, -0.26, -0.5)
-const HEAVY_OFFSET: Vector3 = Vector3(0.0, -0.55, -0.55)
+## Drawing it from the pocket and putting it back takes this long.
+const DRAW_SECONDS: float = 0.2
 ## Two carriers further apart than this lose each other's end.
 const CARRY_REACH: float = 3.0
 const CARRY_HEIGHT: float = 0.9
@@ -35,6 +34,8 @@ var holder_id: int = 0
 var helper_id: int = 0
 
 var _speed_before_hit: float = 0.0
+## 0 in the pocket, 1 in the hand.
+var _draw: float = 0.0
 var _ticks: int = 0
 var _was_moving: bool = false
 
@@ -61,22 +62,34 @@ func _exit_tree() -> void:
 	_leave_hands()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if state != State.HELD:
 		return
 	var carrier: Player = _holder()
 	if carrier == null:
 		return
-	visible = carrier.inventory.model.held() == String(get_path())
+	var selected: bool = carrier.inventory.model.held() == String(get_path())
 	var helper: Player = _player_of(helper_id)
 	if helper != null:
 		_hang_between(carrier, helper)
 		return
-	var offset: Vector3 = HEAVY_OFFSET if data.is_heavy else HAND_OFFSET
-	global_transform = (
-		carrier.view_transform().translated_local(offset)
-		* Transform3D(Basis(Vector3.UP, deg_to_rad(data.held_yaw_degrees)), Vector3.ZERO)
-	)
+	# Drawn from the pocket into the hand, or put back, over a fifth of a second.
+	_draw = move_toward(_draw, 1.0 if selected else 0.0, delta / DRAW_SECONDS)
+	visible = _draw > 0.02 and not carrier.is_dead
+	if not visible:
+		return
+	var turn: Transform3D = Transform3D(Basis(Vector3.UP, deg_to_rad(data.held_yaw_degrees)), Vector3.ZERO)
+	var hand: Transform3D
+	var pocket: Transform3D
+	if carrier.is_multiplayer_authority():
+		var view: Transform3D = carrier.view_transform()
+		hand = HeldPose.hand_transform(view, data.is_heavy)
+		pocket = HeldPose.pocket_transform(view)
+	else:
+		hand = carrier.hand_transform(data.is_heavy)
+		pocket = carrier.pocket_transform()
+	global_transform = pocket.interpolate_with(hand, ease(_draw, 0.6)) * turn
+	scale = Vector3.ONE * lerpf(0.4, 1.0, _draw)
 
 
 func _physics_process(_delta: float) -> void:
@@ -162,6 +175,7 @@ func _on_interacted(player: Player) -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_held(peer_id: int) -> void:
 	_leave_hands()
+	_draw = 0.0
 	state = State.HELD
 	holder_id = peer_id
 	freeze = true
