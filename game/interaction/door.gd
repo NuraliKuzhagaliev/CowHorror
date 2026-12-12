@@ -14,6 +14,8 @@ const PLAYER_RADIUS: float = 0.3
 ## A slam request from further away than this is ignored.
 const MAX_SLAM_DISTANCE: float = 3.0
 
+const GROUP: StringName = &"doors"
+
 @export var is_locked: bool = false
 
 var is_open: bool = false
@@ -29,6 +31,7 @@ var _target_angle: float = 0.0
 func _ready() -> void:
 	_closed_angle = rotation.y
 	add_to_group(&"stateful")
+	add_to_group(GROUP)
 	_interactable.interacted.connect(_on_interacted)
 	_update_prompt()
 	multiplayer.peer_connected.connect(_send_state)
@@ -139,9 +142,28 @@ func _is_swing_blocked() -> bool:
 	return false
 
 
+## Host only: a monster pushes the door open from where it stands. A locked door gives way only
+## to one that breaks doors, loudly. Returns whether the door is now open.
+func monster_open(from: Vector3, breaks: bool) -> bool:
+	if not multiplayer.is_server():
+		return false
+	if is_open:
+		return true
+	if is_locked and not breaks:
+		return false
+	if is_locked:
+		_apply_locked.rpc(false)
+	_open_away_from(from, SLAM_SECONDS)
+	return true
+
+
 ## Opens away from the player.
 func _set_open(player: Player, seconds: float) -> void:
-	var side: float = signf(_to_closed_space(player.global_position).z)
+	_open_away_from(player.global_position, seconds)
+
+
+func _open_away_from(point: Vector3, seconds: float) -> void:
+	var side: float = signf(_to_closed_space(point).z)
 	var angle: float = _closed_angle + OPEN_ANGLE * (side if side != 0.0 else 1.0)
 	_apply_state.rpc(true, angle, seconds)
 	var is_slam: bool = is_equal_approx(seconds, SLAM_SECONDS)

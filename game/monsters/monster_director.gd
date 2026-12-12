@@ -43,6 +43,15 @@ func _exit_tree() -> void:
 		current = null
 
 
+## The one-hunter rule: a monster may start hunting only when no other monster is hunting.
+func may_hunt(monster: Zorka) -> bool:
+	for node: Node in get_tree().get_nodes_in_group(&"monsters"):
+		var other: Zorka = node as Zorka
+		if other != null and other != monster and other.is_hunting():
+			return false
+	return true
+
+
 func menace_of(peer_id: int) -> float:
 	return _menace.get(peer_id, 0.0)
 
@@ -61,9 +70,11 @@ func _physics_process(delta: float) -> void:
 		difficulty = DifficultyTable.for_players(count)
 	_update_menace(players, delta)
 	_apply_peak_rule(delta)
+	_enforce_single_hunter()
 	if zorka.state == Zorka.State.PATROL and _clock >= _next_dispatch:
 		_next_dispatch = _clock + DISPATCH_EVERY
 		_dispatch(players)
+		_dispatch_farmers(players)
 	_play_scares(players)
 
 
@@ -114,6 +125,29 @@ func _dispatch(players: Array[Player]) -> void:
 	var target: Player = least_pressured(players)
 	if target != null:
 		zorka.patrol_towards(target.global_position)
+
+
+## No pincer: the farmer is sent to the zone of the most pressured player only while the cow is
+## idle, never towards somebody who is being hunted.
+func _dispatch_farmers(players: Array[Player]) -> void:
+	for node: Node in get_tree().get_nodes_in_group(&"monsters"):
+		var farmer: Farmer = node as Farmer
+		if farmer == null or farmer.state != Zorka.State.PATROL or zorka.is_hunting():
+			continue
+		var target: Player = least_pressured(players)
+		if target != null:
+			farmer.patrol_towards(target.global_position)
+
+
+## Safety net: if two monsters ever hunt at once, the one that started later gives up.
+func _enforce_single_hunter() -> void:
+	var hunters: Array[Zorka] = []
+	for node: Node in get_tree().get_nodes_in_group(&"monsters"):
+		var monster: Zorka = node as Zorka
+		if monster != null and monster.is_hunting():
+			hunters.append(monster)
+	for index: int in range(1, hunters.size()):
+		hunters[index].yield_hunt()
 
 
 func least_pressured(players: Array[Player]) -> Player:
@@ -167,8 +201,10 @@ func _living_players() -> Array[Player]:
 
 
 func _find_zorka() -> Zorka:
-	var found: Array[Node] = get_tree().get_nodes_in_group(&"monsters")
-	return found[0] as Zorka if not found.is_empty() else null
+	for node: Node in get_tree().get_nodes_in_group(&"monsters"):
+		if node is Zorka and not node is Farmer:
+			return node as Zorka
+	return null
 
 
 func _random() -> float:

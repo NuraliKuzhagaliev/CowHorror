@@ -4,6 +4,10 @@ extends Node3D
 
 const SIZE: float = 40.0
 const ZORKA_START: Vector3 = Vector3(0.0, 0.0, -14.0)
+const FARMER_START: Vector3 = Vector3(0.0, 0.0, 14.0)
+
+## The two-monster test: the farmer joins the cow.
+var with_farmer: bool = false
 
 
 func _ready() -> void:
@@ -54,6 +58,11 @@ func _ready() -> void:
 	zorka.name = "Zorka"
 	zorka.position = ZORKA_START
 	add_child(zorka)
+	if with_farmer:
+		var farmer: Farmer = Farmer.new()
+		farmer.name = "Farmer"
+		farmer.position = FARMER_START
+		add_child(farmer)
 
 
 func _box(parent: Node, size: Vector3, at: Vector3) -> void:

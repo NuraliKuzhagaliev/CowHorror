@@ -88,7 +88,25 @@ def barn():
     return out
 
 
+def farmer_hum():
+    # 6 s: an old collective-farm tune hummed low and a little flat: a slow minor phrase with vibrato.
+    notes = [(146.8, 0.75), (174.6, 0.5), (196.0, 0.5), (174.6, 0.75), (146.8, 0.5), (130.8, 0.5), (146.8, 1.0)]
+    out = []
+    phase = 0.0
+    for hz, beats in notes:
+        count = int(RATE * beats * 0.8)
+        for i in range(count):
+            t = i / RATE
+            vib = 1.0 + 0.012 * math.sin(math.tau * 5.5 * t)
+            phase += math.tau * hz * 0.97 * vib / RATE
+            tone = math.sin(phase) + 0.5 * math.sin(2 * phase) + 0.25 * math.sin(3 * phase)
+            env = min(i / 600, 1.0, (count - i) / 900)
+            out.append(tone * env)
+    return out
+
+
 if __name__ == "__main__":
+    save("assets/audio/sfx/farmer_hum.wav", farmer_hum(), 0.6)
     save("assets/audio/music/drone.wav", drone(), 0.8)
     save("assets/audio/music/chase.wav", chase(), 0.85)
     save("assets/audio/sfx/ambience_barn.wav", barn(), 0.7)

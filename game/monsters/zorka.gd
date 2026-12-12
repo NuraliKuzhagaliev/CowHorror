@@ -47,6 +47,11 @@ const BREATH_EVERY: float = 1.8
 const SOUND_PATH: String = "res://assets/audio/sfx/cow_%s.wav"
 
 var state: State = State.PATROL
+## Per-monster tuning: the farmer reuses this brain but is slower and lunges instead of charging.
+var speed_scale: float = 1.0
+var charge_min_range: float = CHARGE_MIN_RANGE
+var charge_max_range: float = CHARGE_MAX_RANGE
+var charge_speed: float = CHARGE_SPEED
 ## The bell rings when she moves and is silent when she stops to listen.
 var bell_ringing: bool = false
 ## 0 to 1: how much she has made out of what she is looking at.
@@ -259,7 +264,7 @@ func _think(candidates: Array[Dictionary], delta: float) -> void:
 			_consider_checks()
 			if state != State.INVESTIGATE:
 				return
-			_walk_to(_goal, TROT_SPEED, delta)
+			_walk_to(_goal, TROT_SPEED * speed_scale, delta)
 			# Arrived, out of time, or stuck against a wall: she looks around here.
 			if _flat_distance(_goal) < 1.5 or _timer <= 0.0 or _is_stuck(delta):
 				_last_known = _goal
@@ -282,7 +287,7 @@ func _think(candidates: Array[Dictionary], delta: float) -> void:
 				_return_from_backstage()
 		State.SEARCH:
 			_consider_checks()
-			_walk_to(_last_known if _flat_distance(_last_known) > 1.5 else global_position, TROT_SPEED, delta)
+			_walk_to(_last_known if _flat_distance(_last_known) > 1.5 else global_position, TROT_SPEED * speed_scale, delta)
 			if _timer <= 0.0:
 				# Gave up: she patrols the nearby zone for a minute, then rests backstage.
 				_enter(State.PATROL, 0.0)
@@ -292,7 +297,7 @@ func _think(candidates: Array[Dictionary], delta: float) -> void:
 			if _timer <= 0.0:
 				_enter(State.FLEE, FLEE_SECONDS)
 		State.FLEE:
-			_walk_to(_goal, TROT_SPEED, delta)
+			_walk_to(_goal, TROT_SPEED * speed_scale, delta)
 			if _timer <= 0.0:
 				_immune_until = _clock + IMMUNE_SECONDS
 				_enter(State.PATROL, 0.0)
@@ -319,7 +324,7 @@ func _patrol(delta: float) -> void:
 		return
 	if _clock < _patrol_until:
 		return
-	_walk_to(_goal, WALK_SPEED, delta)
+	_walk_to(_goal, WALK_SPEED * speed_scale, delta)
 	if _flat_distance(_goal) < 1.5 or _is_stuck(delta):
 		_patrol_until = _clock + 2.0
 		_pick_patrol_goal()
@@ -342,13 +347,13 @@ func _chase(candidates: Array[Dictionary], delta: float) -> void:
 		if _lost_for >= LOSE_SECONDS:
 			_enter(State.SEARCH, difficulty.search_seconds)
 			return
-	_walk_to(_last_known, CHASE_SPEED, delta)
+	_walk_to(_last_known, CHASE_SPEED * speed_scale, delta)
 	if target != null and _can_reach(target):
 		_catch(target)
 		return
 	if target != null and sees and _clock >= _next_charge_at:
 		var gap: float = _flat_distance(target.global_position)
-		if gap >= CHARGE_MIN_RANGE and gap <= CHARGE_MAX_RANGE:
+		if gap >= charge_min_range and gap <= charge_max_range:
 			_charge_direction = (target.global_position - global_position) * Vector3(1.0, 0.0, 1.0)
 			_charge_direction = _charge_direction.normalized()
 			_next_charge_at = _clock + CHARGE_COOLDOWN
@@ -358,8 +363,8 @@ func _chase(candidates: Array[Dictionary], delta: float) -> void:
 func _charge(delta: float) -> void:
 	_face(_charge_direction, delta, CHARGE_TURN)
 	var forward: Vector3 = -global_basis.z
-	velocity.x = forward.x * CHARGE_SPEED
-	velocity.z = forward.z * CHARGE_SPEED
+	velocity.x = forward.x * charge_speed
+	velocity.z = forward.z * charge_speed
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
 		var player: Player = node as Player
 		if not player.is_dead and _can_reach(player):
@@ -393,7 +398,7 @@ func _check(delta: float) -> void:
 	if _check_spot == null or _check_spot.occupants.is_empty():
 		_enter(State.SEARCH, difficulty.search_seconds)
 		return
-	_walk_to(_check_spot.global_position, TROT_SPEED, delta)
+	_walk_to(_check_spot.global_position, TROT_SPEED * speed_scale, delta)
 	if _flat_distance(_check_spot.global_position) <= ATTACK_RANGE + 0.8 and absf(_check_spot.global_position.y - global_position.y) < MAX_HEIGHT_GAP:
 		for peer: int in _check_spot.occupants.duplicate():
 			var victim: Player = _player_of(peer)
@@ -561,7 +566,7 @@ func _update_sight(candidates: Array[Dictionary], delta: float) -> void:
 		sight_meter = minf(sight_meter + delta / difficulty.cow_sight_seconds, 1.0)
 	else:
 		sight_meter = maxf(sight_meter - delta / 2.0, 0.0)
-	if sight_meter >= 1.0 and state in [State.PATROL, State.ALERT, State.INVESTIGATE, State.SEARCH]:
+	if sight_meter >= 1.0 and state in [State.PATROL, State.ALERT, State.INVESTIGATE, State.SEARCH] and _may_hunt():
 		var seen_list: Array[Dictionary] = candidates.filter(func(c: Dictionary) -> bool: return float(c["visible"]) > 0.0)
 		if seen_list.is_empty():
 			return
@@ -571,6 +576,23 @@ func _update_sight(candidates: Array[Dictionary], delta: float) -> void:
 		if seen_player != null:
 			_last_known = seen_player.global_position
 		_enter(State.CHASE, 0.0)
+
+
+## Only one monster hunts at a time: the Director holds the token.
+func _may_hunt() -> bool:
+	return MonsterDirector.current == null or MonsterDirector.current.may_hunt(self)
+
+
+## Host only: the Director took the hunt away; this monster drops back to looking around.
+func yield_hunt() -> void:
+	if not multiplayer.is_server() or not is_hunting():
+		return
+	sight_meter = 0.0
+	_enter(State.SEARCH, difficulty.search_seconds)
+
+
+func is_hunting() -> bool:
+	return state in [State.CHASE, State.WINDUP, State.CHARGE, State.RECOVER]
 
 
 func _has_line_of_sight(player: Player) -> bool:
