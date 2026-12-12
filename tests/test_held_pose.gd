@@ -30,3 +30,14 @@ func test_the_pocket_is_out_of_the_picture() -> void:
 	var view: Transform3D = _view(0.0)
 	var pocket: Vector3 = HeldPose.pocket_transform(view).origin
 	assert_lt(pocket.y, view.origin.y - 0.8, "far below the eyes")
+
+
+func test_hands_tuck_away_looking_steeply_down_or_at_a_wall() -> void:
+	var level: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0, 1.6, 0))
+	assert_eq(HeldPose.tuck(level, INF), 0.0)
+	assert_eq(HeldPose.tuck(level, 0.3), 1.0, "wall at arm's length")
+	assert_between(HeldPose.tuck(level, 0.7), 0.1, 0.9)
+	var down: Transform3D = Transform3D(Basis.from_euler(Vector3(-1.2, 0, 0)), Vector3(0, 1.6, 0))
+	assert_eq(HeldPose.tuck(down, INF), 1.0)
+	var slight: Transform3D = Transform3D(Basis.from_euler(Vector3(-0.2, 0, 0)), Vector3(0, 1.6, 0))
+	assert_eq(HeldPose.tuck(slight, INF), 0.0)

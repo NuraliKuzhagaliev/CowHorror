@@ -6,8 +6,8 @@ extends Node3D
 ## Only the owner has one: other players see the real arm of the model.
 
 const RAISE_SPEED: float = 4.0
-const SKIN: Color = Color(0.78, 0.6, 0.48)
-const SLEEVE: Color = Color(0.3, 0.34, 0.42)
+const SKIN: Color = Color(0.5, 0.38, 0.3)
+const SLEEVE: Color = Color(0.17, 0.2, 0.26)
 
 var player: Player
 
@@ -50,7 +50,8 @@ func _process(delta: float) -> void:
 		return
 	var heavy: bool = held != null and held.data.is_heavy
 	var view: Transform3D = player.view_transform()
-	global_transform = HeldPose.pocket_transform(view).interpolate_with(HeldPose.hand_transform(view, heavy), ease(_raise, 0.6))
+	var out: float = ease(_raise, 0.6) * (1.0 - HeldPose.tuck(view, HeldPose.wall_distance(player, view)))
+	global_transform = HeldPose.pocket_transform(view).interpolate_with(HeldPose.hand_transform(view, heavy), out)
 	_left.visible = heavy
 	_right.position.x = 0.0 if not heavy else 0.30
 	_left.position.x = -0.30
@@ -79,7 +80,7 @@ func _mesh(shape: Mesh, colour: Color) -> MeshInstance3D:
 	mesh.mesh = shape
 	var material: StandardMaterial3D = StandardMaterial3D.new()
 	material.albedo_color = colour
-	mesh.material_override = material
+	mesh.material_override = PsxMaterial.convert_material(material, false)
 	# Lit by the flashlight but casting no shadow of its own, and out of the body layer.
 	mesh.layers = CharacterAnimator.OWN_BODY_LAYER
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

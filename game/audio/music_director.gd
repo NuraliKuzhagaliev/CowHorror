@@ -1,0 +1,97 @@
+class_name MusicDirector
+extends Node
+## The score: a low drone that never stops, a chase layer that fades in as the cow closes in
+## or hunts the local player, and the barn's ambience. Every peer works out its own tension
+## from the cow's replicated state, so clients hear it too.
+
+const DRONE: AudioStreamWAV = preload("res://assets/audio/music/drone.wav")
+const CHASE: AudioStreamWAV = preload("res://assets/audio/music/chase.wav")
+const AMBIENCE: AudioStreamWAV = preload("res://assets/audio/sfx/ambience_barn.wav")
+
+## Beyond this distance (metres) the cow adds no tension.
+const FAR: float = 30.0
+## Inside this distance the tension is at its highest, even while she is only wandering.
+const NEAR: float = 6.0
+const FADE_PER_SECOND: float = 0.35
+const SILENT_DB: float = -60.0
+
+var tension: float = 0.0
+
+var _drone: AudioStreamPlayer
+var _chase: AudioStreamPlayer
+var _ambience: AudioStreamPlayer
+var _smooth: float = 0.0
+
+
+## 0 calm, 1 being hunted. `chasing` is the cow's hunting states; `distance` is metres to her (or INF).
+static func tension_for(distance: float, chasing: bool) -> float:
+	var closeness: float = clampf((FAR - distance) / (FAR - NEAR), 0.0, 1.0)
+	return maxf(closeness * (1.0 if chasing else 0.45), 0.0 if not chasing else 0.7)
+
+
+## How loud each layer is (linear 0..1) at this tension.
+static func layer_levels(value: float) -> Dictionary[StringName, float]:
+	return {
+		&"drone": lerpf(0.55, 1.0, value),
+		&"chase": clampf((value - 0.35) / 0.65, 0.0, 1.0) ** 1.5,
+		&"ambience": lerpf(1.0, 0.35, value),
+	}
+
+
+func _ready() -> void:
+	_drone = _make_player(DRONE, Settings.BUS_MUSIC)
+	_chase = _make_player(CHASE, Settings.BUS_MUSIC)
+	_ambience = _make_player(AMBIENCE, Settings.BUS_SFX)
+	_apply(0.0)
+
+
+func _process(delta: float) -> void:
+	_smooth = move_toward(_smooth, _measure(), FADE_PER_SECOND * delta)
+	tension = _smooth
+	_apply(_smooth)
+
+
+func _measure() -> float:
+	var me: Player = _local_player()
+	if me == null or me.is_dead:
+		return 0.0
+	var best: float = 0.0
+	for node: Node in get_tree().get_nodes_in_group(&"monsters"):
+		var cow: Zorka = node as Zorka
+		if cow == null or cow.state == Zorka.State.BACKSTAGE:
+			continue
+		var distance: float = me.global_position.distance_to(cow.global_position)
+		var hunting: bool = cow.state in [Zorka.State.CHASE, Zorka.State.WINDUP, Zorka.State.CHARGE, Zorka.State.RECOVER] and distance < FAR
+		best = maxf(best, tension_for(distance, hunting))
+	return best
+
+
+func _local_player() -> Player:
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		if node.is_multiplayer_authority():
+			return node as Player
+	return null
+
+
+func _apply(value: float) -> void:
+	var levels: Dictionary[StringName, float] = layer_levels(value)
+	_drone.volume_db = _to_db(levels[&"drone"] * 0.5)
+	_chase.volume_db = _to_db(levels[&"chase"] * 0.7)
+	_ambience.volume_db = _to_db(levels[&"ambience"] * 0.6)
+
+
+func _make_player(stream: AudioStreamWAV, bus: StringName) -> AudioStreamPlayer:
+	var looped: AudioStreamWAV = stream.duplicate() as AudioStreamWAV
+	looped.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	looped.loop_begin = 0
+	looped.loop_end = looped.data.size() / 2
+	var player: AudioStreamPlayer = AudioStreamPlayer.new()
+	player.stream = looped
+	player.bus = bus
+	add_child(player)
+	player.play()
+	return player
+
+
+static func _to_db(linear: float) -> float:
+	return SILENT_DB if linear <= 0.0001 else maxf(linear_to_db(linear), SILENT_DB)

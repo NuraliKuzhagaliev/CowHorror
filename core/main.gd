@@ -39,6 +39,7 @@ func _ready() -> void:
 	add_child(_checkpoints)
 	_monsters = MonsterDirector.new()
 	add_child(_monsters)
+	add_child(MusicDirector.new())
 	_hints = HintDirector.new()
 	add_child(_hints)
 	_deaths = DeathDirector.new()

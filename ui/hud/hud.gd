@@ -20,7 +20,7 @@ var _watched_deaths: DeathDirector
 @onready var _fps: Label = %Fps
 @onready var _connection: Label = %Connection
 @onready var _darkness: ColorRect = %Darkness
-@onready var _slots: Label = %Slots
+@onready var _slots: Hotbar = %Slots
 @onready var _ring: ProgressBar = %HoldRing
 @onready var _subtitle: RichTextLabel = %Subtitle
 @onready var _fade: ColorRect = %Fade
@@ -67,7 +67,7 @@ func bind(player: Player) -> void:
 func unbind() -> void:
 	_stamina = null
 	_prompt.text = ""
-	_slots.text = ""
+	_slots.show_slots(PackedStringArray(["", "", "", ""]), 0, "")
 	_player = null
 	_ring.visible = false
 	(_darkness.material as ShaderMaterial).set_shader_parameter(&"strength", 0.0)
@@ -86,21 +86,21 @@ func _on_message_requested(message_key: String) -> void:
 	show_message(tr(message_key))
 
 
-## The four slots, the chosen one in brackets; a heavy item replaces them.
+## The four slots with the chosen one raised; a heavy item replaces them with one wide slot.
 func _show_inventory(inventory: Inventory) -> void:
+	if not is_inside_tree():
+		return
 	var model: InventoryModel = inventory.model
 	var item: WorldItem = inventory.held_item()
 	if model.heavy != "" and item != null:
-		_slots.text = tr(item.data.name_key)
+		_slots.show_slots(PackedStringArray(["", "", "", ""]), 0, tr(item.data.name_key))
 		return
-	var parts: PackedStringArray = []
+	var names: PackedStringArray = []
 	for slot: int in InventoryModel.SLOTS:
 		var path: String = model.slots[slot]
 		var carried: WorldItem = get_node_or_null(path) as WorldItem if path != "" else null
-		var title: String = tr(carried.data.name_key) if carried != null else "—"
-		var text: String = "%d %s" % [slot + 1, title]
-		parts.append("[ %s ]" % text if slot == model.selected else text)
-	_slots.text = "    ".join(parts)
+		names.append(tr(carried.data.name_key) if carried != null else "")
+	_slots.show_slots(names, model.selected, "")
 
 
 ## Subtitles of what characters say, with the speaker's name in their colour.

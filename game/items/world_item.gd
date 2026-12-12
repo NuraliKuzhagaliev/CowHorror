@@ -88,8 +88,25 @@ func _process(delta: float) -> void:
 	else:
 		hand = carrier.hand_transform(data.is_heavy)
 		pocket = carrier.pocket_transform()
-	global_transform = pocket.interpolate_with(hand, ease(_draw, 0.6)) * turn
-	scale = Vector3.ONE * lerpf(0.4, 1.0, _draw)
+	var out: float = ease(_draw, 0.6)
+	var size: float = lerpf(0.4, 1.0, _draw)
+	if carrier.is_multiplayer_authority():
+		var view: Transform3D = carrier.view_transform()
+		out *= 1.0 - HeldPose.tuck(view, HeldPose.wall_distance(carrier, view))
+		if data.is_heavy:
+			turn = Transform3D.IDENTITY  # lengthways ahead, so it does not span the whole picture
+			size *= HeldPose.HEAVY_SCALE
+		_cast_shadows(false)
+	global_transform = pocket.interpolate_with(hand, out) * turn
+	scale = Vector3.ONE * size
+
+
+## The carrier's own copy casts no shadow: it would be a black blob under their flashlight.
+func _cast_shadows(on: bool) -> void:
+	for node: Node in find_children("*", "GeometryInstance3D", true, false):
+		(node as GeometryInstance3D).cast_shadow = (
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		)
 
 
 func _physics_process(_delta: float) -> void:
