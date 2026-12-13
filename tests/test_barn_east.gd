@@ -61,7 +61,7 @@ func test_the_cows_carry_the_tags_and_the_lock_wants_the_code() -> void:
 func test_a_new_seed_changes_the_tags() -> void:
 	var before: Array[int] = [(_level.get_node("Cow0") as HerdCow).ear_tag, (_level.get_node("Cow1") as HerdCow).ear_tag]
 	SeedService.seed_value = 31337
-	await wait_physics_frames(2)
+	await wait_frames(3)
 	var tags: Array[int] = _level.ear_tags(31337)
 	assert_eq((_level.get_node("Cow0") as HerdCow).ear_tag, tags[0])
 	assert_eq((_level.get_node("Cow1") as HerdCow).ear_tag, tags[1])
@@ -136,3 +136,18 @@ func test_the_state_survives_a_checkpoint_round_trip() -> void:
 	service.restore(_level, snapshot)
 	await wait_physics_frames(2)
 	assert_eq((_level.get_node("FuseBox") as ItemSocket).placed, 1)
+
+
+func test_the_ladder_ramp_climbs_towards_the_loft() -> void:
+	# The foot is in the aisle (east) and the top meets the loft edge (west).
+	var ramp: Node3D = _level.get_node("LadderRamp")
+	var west_end: Vector3 = ramp.global_transform * Vector3(-2.1, 0.0, 0.0)
+	var east_end: Vector3 = ramp.global_transform * Vector3(2.1, 0.0, 0.0)
+	assert_gt(west_end.y, east_end.y + 1.5, "the west end is the high one")
+	assert_almost_eq(west_end.y, 2.6, 0.2)
+
+
+func test_doors_take_their_closed_angle_from_where_they_were_turned() -> void:
+	for door_name: String in ["MilkingDoor", "OfficeDoor", "NicheDoor"]:
+		var door: Door = _level.get_node(door_name)
+		assert_almost_eq(door.get("_closed_angle"), deg_to_rad(90.0), 0.01, door_name)

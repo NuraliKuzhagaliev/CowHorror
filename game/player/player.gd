@@ -20,6 +20,8 @@ const HARD_LANDING_HEIGHT: float = 2.0
 const LANDING_TRAUMA: float = 0.4
 const CLIMB_UP_SECONDS: float = 0.45
 const CLIMB_OVER_SECONDS: float = 0.25
+## How fast the right stick turns the view at full tilt, in mouse pixels per second.
+const GAMEPAD_LOOK_PIXELS_PER_SECOND: float = 900.0
 ## How far a rider can turn their head away from the direction of travel (radians).
 const RIDE_LOOK_LIMIT: float = 2.4
 ## One model per entry of PlayerRegistry.CHARACTERS.
@@ -95,8 +97,12 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_update_head()
+	if is_multiplayer_authority() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not is_dead:
+		var stick: Vector2 = Input.get_vector(&"look_left", &"look_right", &"look_up", &"look_down")
+		if stick != Vector2.ZERO:
+			look(stick * GAMEPAD_LOOK_PIXELS_PER_SECOND * delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:

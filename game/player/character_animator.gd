@@ -11,7 +11,7 @@ const AIR_SPEED: float = 1.6
 const BLEND_SECONDS: float = 0.15
 ## The speed each moving animation was drawn for, in metres per second.
 const DRAWN_SPEED: Dictionary[StringName, float] = {&"walk": 3.74, &"run": 5.2, &"crouch_walk": 1.4}
-const LOOPED: Array[StringName] = [&"idle", &"walk", &"run", &"crouch_idle", &"crouch_walk"]
+const LOOPED: Array[StringName] = [&"idle", &"walk", &"run", &"crouch_idle", &"crouch_walk", &"sit", &"carry"]
 ## Visual layer of the viewer's own body, so their flashlight can ignore its shadow.
 const OWN_BODY_LAYER: int = 1 << 1
 ## The viewer's own body sits behind the camera, so that looking down shows the legs.
@@ -33,11 +33,18 @@ var _turn: BodyTurn = BodyTurn.new()
 var _is_own: bool = false
 ## Where the right hand holds things, on the model's arm (null for the owner's own model).
 var hand_point: Node3D
+## Set by the owner of the body before each update: in a vehicle seat, or hugging a heavy thing.
+var seated: bool = false
+var carrying: bool = false
 
 
 ## The animation for a body with this velocity.
-static func pick(velocity: Vector3, crouched: bool) -> StringName:
+static func pick(velocity: Vector3, crouched: bool, in_seat: bool = false, hugging: bool = false) -> StringName:
 	var speed: float = Vector2(velocity.x, velocity.z).length()
+	if in_seat:
+		return &"sit"
+	if hugging and not crouched and speed <= MOVING_SPEED and absf(velocity.y) <= AIR_SPEED:
+		return &"carry"
 	if crouched:
 		return &"crouch_walk" if speed > MOVING_SPEED else &"crouch_idle"
 	if absf(velocity.y) > AIR_SPEED:
@@ -106,7 +113,7 @@ func face(look_yaw: float) -> void:
 
 
 func _animate(velocity: Vector3, crouched: bool) -> void:
-	var wanted: StringName = pick(velocity, crouched)
+	var wanted: StringName = pick(velocity, crouched, seated, carrying)
 	var rate: float = 1.0
 	if DRAWN_SPEED.has(wanted):
 		rate = Vector2(velocity.x, velocity.z).length() / DRAWN_SPEED[wanted]

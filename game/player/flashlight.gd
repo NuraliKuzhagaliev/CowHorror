@@ -39,6 +39,8 @@ func _follow_quality() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"flashlight"):
 		set_on(not is_on)
+		if not locked_off:
+			Sfx.play_flat(self, "switch", -8.0)
 
 
 func _process(delta: float) -> void:

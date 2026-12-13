@@ -31,6 +31,15 @@ var _hints: HintDirector
 var _monsters: MonsterDirector
 
 
+## Every button in the game clicks, whichever menu made it.
+func _click_when_pressed(node: Node) -> void:
+	var button: BaseButton = node as BaseButton
+	if button == null or button.has_meta(&"clicks"):
+		return
+	button.set_meta(&"clicks", true)
+	button.pressed.connect(Sfx.play_flat.bind(self, "click", -6.0))
+
+
 func _ready() -> void:
 	$Screen/SubViewport.add_child(NoiseSystem.new())
 	var post: ShaderMaterial = ShaderMaterial.new()
@@ -38,6 +47,7 @@ func _ready() -> void:
 	($Screen as CanvasItem).material = post
 	Settings.applied.connect(_follow_quality)
 	_follow_quality()
+	get_tree().node_added.connect(_click_when_pressed)
 	_show_main_menu()
 	add_child(Notebook.new())
 	add_child(DialogueDirector.new())

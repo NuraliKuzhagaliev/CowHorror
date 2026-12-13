@@ -1,0 +1,20 @@
+[gd_resource type="AudioStreamRandomizer" format=3]
+
+[ext_resource type="AudioStreamWAV" path="res://assets/audio/sfx/synth/lamp/lamp_tick_01.wav" id="1_lamp_tick_01"]
+[ext_resource type="AudioStreamWAV" path="res://assets/audio/sfx/synth/lamp/lamp_tick_02.wav" id="2_lamp_tick_02"]
+[ext_resource type="AudioStreamWAV" path="res://assets/audio/sfx/synth/lamp/lamp_tick_03.wav" id="3_lamp_tick_03"]
+[ext_resource type="AudioStreamWAV" path="res://assets/audio/sfx/synth/lamp/lamp_tick_04.wav" id="4_lamp_tick_04"]
+
+[resource]
+playback_mode = 0
+random_pitch = 1.0
+random_volume_offset_db = 0.0
+streams_count = 4
+stream_0/stream = ExtResource("1_lamp_tick_01")
+stream_0/weight = 1.0
+stream_1/stream = ExtResource("2_lamp_tick_02")
+stream_1/weight = 1.0
+stream_2/stream = ExtResource("3_lamp_tick_03")
+stream_2/weight = 1.0
+stream_3/stream = ExtResource("4_lamp_tick_04")
+stream_3/weight = 1.0

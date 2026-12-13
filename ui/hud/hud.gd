@@ -105,7 +105,7 @@ func _show_inventory(inventory: Inventory) -> void:
 
 ## Subtitles of what characters say, with the speaker's name in their colour.
 func show_subtitle(speaker_name: String, text: String, colour: Color) -> void:
-	_subtitle.text = "[color=#%s]%s:[/color] %s" % [colour.to_html(false), speaker_name, text]
+	_subtitle.text = "[font_size=%d][color=#%s]%s:[/color] %s[/font_size]" % [roundi(16.0 * Settings.subtitle_size), colour.to_html(false), speaker_name, text]
 	_subtitle_left = maxf(SUBTITLE_MIN_SECONDS, text.length() * SUBTITLE_SECONDS_PER_LETTER)
 
 

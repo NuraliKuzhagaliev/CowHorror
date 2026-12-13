@@ -12,6 +12,8 @@ const LADDER: ItemData = preload("res://game/items/data/ladder.tres")
 const THICK: float = 0.4
 const HEIGHT: float = 5.0
 const LOFT_TOP: float = 2.6
+## The name this level is known by in the profile.
+const LEVEL_ID: String = "barn_east"
 const COW_NAMES: Array[String] = ["Malinka", "Zvezda", "Romashka", "Buryonka", "Dymka", "Pestraya"]
 const COW_Z: Array[float] = [-2.0, -6.0, -10.0, -14.0, -18.0, -22.0]
 const FUSE_B_SPOTS: Array[Vector3] = [Vector3(-12.0, 2.8, -28.0), Vector3(-9.0, 2.8, -25.0), Vector3(-12.0, 2.8, -22.5)]
@@ -137,7 +139,7 @@ func _bake_navigation() -> void:
 	var mesh: NavigationMesh = NavigationMesh.new()
 	mesh.agent_radius = 0.7
 	mesh.agent_height = 1.9
-	mesh.cell_height = 0.1
+	mesh.cell_height = 0.25
 	mesh.cell_size = 0.35
 	mesh.agent_max_climb = 0.3
 	mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
@@ -166,7 +168,8 @@ func _build_ramp() -> void:
 	mesh.material_override = _material(Color(0.45, 0.32, 0.18))
 	_ramp.add_child(mesh)
 	_ramp.position = Vector3(-4.25, LOFT_TOP / 2.0, -25.0)
-	_ramp.rotation.z = atan2(LOFT_TOP, 3.5)
+	# The foot is in the aisle to the east and the top meets the loft to the west.
+	_ramp.rotation.z = -atan2(LOFT_TOP, 3.5)
 	add_child(_ramp)
 
 
@@ -177,8 +180,6 @@ func _build_interactives() -> void:
 	var milking_door: Door = _door("MilkingDoor", Vector3(6.0, 0.0, -8.0), false)
 	var office_door: Door = _door("OfficeDoor", Vector3(6.0, 0.0, -21.0), false)
 	var niche_door: Door = _door("NicheDoor", Vector3(12.5, 0.0, -3.0), true)
-	for door: Door in [milking_door, office_door, niche_door]:
-		door.rotation_degrees.y = 90.0
 	# P7: the milk tank's valve lock; its code is the ear tags of the cows on the board.
 	_lock = CodeLock.new()
 	_lock.name = "TankLock"
@@ -200,7 +201,7 @@ func _build_interactives() -> void:
 	_add_interactable(_board)
 	add_child(_board)
 	# Fuse A sits in the niche.
-	_item("FuseA", FUSE, Vector3(13.4, 0.25, -3.5))
+	_item("FuseA", FUSE, Vector3(13.0, 0.3, -3.5))
 	# P8: the ladder lies in the west corridor; its place is at the foot of the loft.
 	_item("Ladder", LADDER, Vector3(-4.0, 0.3, -12.0))
 	_ladder_spot = ItemSocket.new()
@@ -284,6 +285,9 @@ func _build_monsters() -> void:
 
 
 func _build_atmosphere() -> void:
+	# Dust hangs in the aisle, which the flashlight beam picks out.
+	var dust: CPUParticles3D = Vfx.dust(self, Vector3(10.0, 1.5, 18.0), 90)
+	dust.position = Vector3(0.0, 1.8, -25.0)
 	var environment: Environment = Environment.new()
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color(0.03, 0.04, 0.07)
@@ -362,11 +366,19 @@ func _on_exit_entered(body: Node3D) -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_win(play_seconds: int) -> void:
 	has_won = true
+	_remember_escape(play_seconds)
 	_overlay.text = tr("SLICE_WIN") % [play_seconds / 60, play_seconds % 60]
 	_overlay.modulate.a = 0.0
 	_overlay.visible = true
 	create_tween().tween_property(_overlay, "modulate:a", 1.0, 1.5)
 	won.emit()
+
+
+## Each player keeps their own profile and their own achievements.
+func _remember_escape(play_seconds: int) -> void:
+	var first: bool = Profile.new().record_win(LEVEL_ID, play_seconds)
+	for achievement: String in Achievements.for_escape(LEVEL_ID, first):
+		Achievements.unlock(Net.steam, achievement)
 
 
 # ---- start card ---------------------------------------------------------------------------
@@ -454,6 +466,8 @@ func _door(node_name: String, at: Vector3, locked: bool) -> Door:
 	door.name = node_name
 	door.is_locked = locked
 	door.position = at
+	# Turned before it enters the tree: a door takes its closed angle from where it stands then.
+	door.rotation_degrees.y = 90.0
 	add_child(door)
 	return door
 

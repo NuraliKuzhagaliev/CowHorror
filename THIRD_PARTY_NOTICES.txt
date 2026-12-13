@@ -1,0 +1,33 @@
+COWHORROR - credits and third-party notices
+
+Made by Nurali Kuzhagaliev, with help from friends.
+All models, textures, sounds and music in the game were made for it (by scripts and by hand).
+No downloaded game assets are used.
+
+Software and fonts used:
+
+Godot Engine 4.x - MIT license - https://godotengine.org
+  Copyright (c) 2014-present Godot Engine contributors. Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.
+
+GUT (Godot Unit Test) 9.x - MIT license - https://github.com/bitwes/Gut
+  Used for development tests only; not shipped.
+
+GodotSteam - MIT license - https://godotsteam.com
+  Copyright (c) 2015-present GP Garcia, Chris Ridenour and contributors.
+
+Steamworks SDK - (c) Valve Corporation, used under the Steamworks SDK Access Agreement.
+
+PT Sans and PT Mono - SIL Open Font License 1.1
+  Copyright (c) 2010 ParaType Ltd. Full text: docs/licenses/OFL_pt_sans.txt, OFL_pt_mono.txt.
+
+Caveat - SIL Open Font License 1.1
+  Copyright (c) The Caveat Project Authors. Full text: docs/licenses/OFL_caveat.txt.
+
+AI disclosure: parts of the game's code, planning documents and placeholder art were made with
+the help of an AI assistant (Anthropic Claude); the developer reviewed and directs the project.
+
+Sound effects and music
+-----------------------
+Recordings from OpenGameArt.org released as CC0 (public domain): authors include rubberduck,
+TinyWorlds, Ogrebane, Kenney, congusbongus, Paul Wortmann and Joth. The full list with source
+pages is in assets/audio/CREDITS.md.

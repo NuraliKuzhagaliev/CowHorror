@@ -94,6 +94,16 @@ func close_lobby() -> void:
 
 
 ## The overlay is not always there (for example when started from the editor).
+## Unlocks a Steam achievement for this player and stores it. False without Steam.
+func unlock_achievement(achievement: String) -> bool:
+	if not is_available:
+		return false
+	var done: bool = Steam.setAchievement(achievement)
+	if done:
+		Steam.storeStats()
+	return done
+
+
 func has_overlay() -> bool:
 	return is_available and Steam.isOverlayEnabled()
 

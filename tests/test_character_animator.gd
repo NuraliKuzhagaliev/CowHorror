@@ -23,3 +23,9 @@ func test_every_character_has_every_animation() -> void:
 				player.has_animation(animation_name),
 				"%s lacks %s" % [scene.resource_path, animation_name]
 			)
+
+
+func test_a_seated_body_sits_and_a_hugging_one_carries() -> void:
+	assert_eq(CharacterAnimator.pick(Vector3(0, 0, -5), false, true, false), &"sit")
+	assert_eq(CharacterAnimator.pick(Vector3.ZERO, false, false, true), &"carry")
+	assert_eq(CharacterAnimator.pick(Vector3(0, 0, -3), false, false, true), &"walk", "walking, the arms swing")

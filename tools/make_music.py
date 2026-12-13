@@ -1,8 +1,8 @@
-"""Our own placeholder music and ambience, made from math (no downloads).
+"""Our own placeholder sounds, made from math (no downloads): the farmer's hum.
 
 Run from the repository root: python tools/make_music.py
-Writes assets/audio/music/drone.wav, chase.wav and assets/audio/sfx/ambience_barn.wav.
-All three loop seamlessly (every component repeats a whole number of times in the clip).
+Writes assets/audio/sfx/farmer_hum.wav (the music itself is CC0 recordings, see tools/import_sfx.py).
+The hum loops seamlessly (every component repeats a whole number of times in the clip).
 """
 import math
 import os
@@ -107,7 +107,4 @@ def farmer_hum():
 
 if __name__ == "__main__":
     save("assets/audio/sfx/farmer_hum.wav", farmer_hum(), 0.6)
-    save("assets/audio/music/drone.wav", drone(), 0.8)
-    save("assets/audio/music/chase.wav", chase(), 0.85)
-    save("assets/audio/sfx/ambience_barn.wav", barn(), 0.7)
     print("written")

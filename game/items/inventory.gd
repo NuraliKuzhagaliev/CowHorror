@@ -216,7 +216,34 @@ func _request_fire(direction: Vector3) -> void:
 	var target: Node = stunnable_of(hit.get("collider") as Node)
 	if target != null:
 		target.call(&"on_stunned", FLARE_STUN_SECONDS)
+	_apply_flare_shot.rpc(from, hit.get("position", from + direction.normalized() * FLARE_RANGE) as Vector3)
 	NoiseSystem.report(from, FLARE_NOISE, NoiseSystem.Kind.ITEM, player.get_multiplayer_authority())
+
+
+## Everybody sees the flare streak out and burst where it lands.
+@rpc("authority", "call_local", "reliable")
+func _apply_flare_shot(from: Vector3, to: Vector3) -> void:
+	Sfx.play_at(player, "bang", from, 0.0, 1.4, 60.0)
+	Vfx.flash(player, from, Color(1.0, 0.4, 0.25), 3.0, 6.0, 0.15)
+	var streak: Node3D = Node3D.new()
+	player.get_tree().root.add_child(streak)
+	streak.global_position = from
+	var glow: OmniLight3D = OmniLight3D.new()
+	glow.light_color = Color(1.0, 0.35, 0.2)
+	glow.light_energy = 2.5
+	glow.omni_range = 7.0
+	streak.add_child(glow)
+	var sparks: CPUParticles3D = Vfx.smoke(streak, Color(1.0, 0.6, 0.3, 0.9), 20, 0.1)
+	sparks.emitting = true
+	var tween: Tween = streak.create_tween()
+	tween.tween_property(streak, "global_position", to, maxf(from.distance_to(to) / 60.0, 0.05))
+	tween.tween_callback(func() -> void:
+		if not is_instance_valid(player):
+			streak.queue_free()
+			return
+		Vfx.burst(player, to, Color(1.0, 0.5, 0.25), 24, 6.0, 0.08)
+		Vfx.flash(player, to, Color(1.0, 0.4, 0.25), 4.0, 10.0, 1.2)
+		streak.queue_free())
 
 
 ## What a flare hits, if it can be stunned: the object or one of its parents has on_stunned().

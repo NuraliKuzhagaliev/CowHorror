@@ -179,6 +179,7 @@ func _burst(fuse_id: int) -> void:
 	if state != State.IN_WORLD or fuse_id != _fuse_id:
 		return
 	NoiseSystem.report(global_position, data.burst_radius, NoiseSystem.Kind.ITEM)
+	_apply_end_sound.rpc()
 	_apply_consumed.rpc()
 
 
@@ -193,6 +194,7 @@ func _on_interacted(player: Player) -> void:
 func _apply_held(peer_id: int) -> void:
 	_leave_hands()
 	_draw = 0.0
+	Sfx.play_at(self, "switch", global_position, -10.0, 1.0, 12.0)
 	state = State.HELD
 	holder_id = peer_id
 	freeze = true
@@ -259,14 +261,36 @@ func _apply_rest(where: Transform3D) -> void:
 		global_transform = where
 
 
+## A bang for a firecracker that went off, a smash for something fragile; heard by everybody.
+@rpc("authority", "call_local", "reliable")
+func _apply_end_sound() -> void:
+	if data.fuse_seconds > 0.0:
+		Sfx.play_at(self, "bang", global_position, 3.0, 1.0, 60.0)
+		Vfx.burst(self, global_position, Color(1.0, 0.75, 0.3), 28, 7.0, 0.09)
+		Vfx.flash(self, global_position + Vector3.UP * 0.3, Color(1.0, 0.8, 0.5), 4.0, 9.0, 0.25)
+	elif data.breaks:
+		Sfx.play_at(self, "glass_break", global_position, 0.0, 1.0, 40.0)
+		Vfx.burst(self, global_position, Color(0.75, 0.9, 0.95), 24, 3.5, 0.05, 9.0, 1.0)
+
+
+@rpc("authority", "call_local", "unreliable")
+func _apply_impact(loudness: float) -> void:
+	Sfx.play_at(self, data.impact_sound, global_position, linear_to_db(clampf(loudness, 0.1, 1.0)) - 3.0, 1.0, 25.0)
+	if loudness >= 1.0:
+		Vfx.burst(self, global_position, Color(0.7, 0.65, 0.55, 0.8), 8, 1.6, 0.07, 2.0, 0.6)
+
+
 func _on_body_entered(_body: Node) -> void:
 	if not multiplayer.is_server() or state != State.IN_WORLD or _speed_before_hit < HEARD_SPEED:
 		return
 	var is_hard: bool = _speed_before_hit >= BREAK_SPEED
 	_speed_before_hit = 0.0
 	made_noise.emit(data.noise_radius if is_hard else LANDING_RADIUS)
+	if not (is_hard and data.breaks):
+		_apply_impact.rpc(1.0 if is_hard else 0.5)
 	if is_hard and data.breaks:
 		# Not now: the physics step that reported the hit is still running.
+		_apply_end_sound.rpc.call_deferred()
 		_apply_consumed.rpc.call_deferred()
 
 

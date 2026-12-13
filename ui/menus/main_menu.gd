@@ -12,6 +12,7 @@ var _buttons: VBoxContainer
 var _join_line: HBoxContainer
 var _address: LineEdit
 var _settings: SettingsMenu
+var _credits: CreditsScreen
 
 
 func _ready() -> void:
@@ -19,7 +20,7 @@ func _ready() -> void:
 	anchor_bottom = 1.0
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var backdrop: ColorRect = ColorRect.new()
-	backdrop.color = Color(0.02, 0.025, 0.04, 0.92)
+	backdrop.color = Color(0.02, 0.025, 0.04, 1.0)
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
@@ -35,9 +36,16 @@ func _ready() -> void:
 	title.add_theme_font_size_override(&"font_size", 56)
 	title.add_theme_color_override(&"font_color", Color(0.85, 0.2, 0.15))
 	_buttons.add_child(title)
+	var best: int = Profile.new().best_seconds("barn_east")
+	if best >= 0:
+		var record: Label = Label.new()
+		record.text = tr("MENU_BEST") % [best / 60, best % 60]
+		record.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		record.add_theme_color_override(&"font_color", Color(0.7, 0.7, 0.7))
+		_buttons.add_child(record)
 	for entry: Array in [
 		["MENU_SOLO", _on_solo], ["MENU_CONTINUE", _on_continue], ["MENU_HOST_STEAM", _on_host],
-		["MENU_JOIN", _show_join], ["UI_SETTINGS", _open_settings], ["UI_QUIT", _quit],
+		["MENU_JOIN", _show_join], ["UI_SETTINGS", _open_settings], ["MENU_CREDITS", _open_credits], ["UI_QUIT", _quit],
 	]:
 		_add_button(entry[0], entry[1])
 	_join_line = HBoxContainer.new()
@@ -59,7 +67,18 @@ func _ready() -> void:
 	_settings.visible = false
 	_settings.closed.connect(_close_settings)
 	add_child(_settings)
-	(_buttons.get_child(1) as Button).grab_focus()
+	_credits = CreditsScreen.new()
+	_credits.set_anchors_preset(Control.PRESET_CENTER)
+	_credits.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_credits.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_credits.visible = false
+	_credits.closed.connect(_close_credits)
+	add_child(_credits)
+	# The first button takes the focus, so a gamepad or the keyboard can drive the menu at once.
+	for child: Node in _buttons.get_children():
+		if child is Button:
+			(child as Button).grab_focus()
+			break
 
 
 func _add_button(key: String, handler: Callable) -> void:
@@ -107,6 +126,16 @@ func _on_join() -> void:
 func _open_settings() -> void:
 	_buttons.get_parent().visible = false
 	_settings.visible = true
+
+
+func _open_credits() -> void:
+	_buttons.get_parent().visible = false
+	_credits.visible = true
+
+
+func _close_credits() -> void:
+	_credits.visible = false
+	_buttons.get_parent().visible = true
 
 
 func _close_settings() -> void:

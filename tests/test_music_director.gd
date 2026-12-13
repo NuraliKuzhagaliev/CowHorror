@@ -22,4 +22,4 @@ func test_loops_are_set_and_layers_play() -> void:
 	assert_eq(music.get_child_count(), 3)
 	for child: Node in music.get_children():
 		var player: AudioStreamPlayer = child as AudioStreamPlayer
-		assert_eq((player.stream as AudioStreamWAV).loop_mode, AudioStreamWAV.LOOP_FORWARD)
+		assert_true((player.stream as AudioStreamOggVorbis).loop)

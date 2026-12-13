@@ -42,6 +42,8 @@ var psx_jitter: float = 1.0
 var psx_affine: bool = true
 var psx_dither: bool = true
 var psx_vignette: bool = true
+## Subtitle text size: 1.0 is normal.
+var subtitle_size: float = 1.0
 ## Graphics preset (a Quality value kept as a number so the menu slider can change it).
 var quality: int = Quality.MEDIUM
 
@@ -52,11 +54,12 @@ var _shader_parameters: Dictionary[StringName, Variant] = {}
 var _keys: PackedStringArray = [
 	"field_of_view", "mouse_sensitivity", "invert_y", "crouch_toggle", "head_bob", "camera_shake",
 	"subtitles", "hints", "voice_mode", "voice_gate", "mic_detection", "volume_master", "volume_sfx",
-	"volume_voice", "volume_music", "psx_jitter", "psx_affine", "psx_dither", "psx_vignette", "quality",
+	"volume_voice", "volume_music", "psx_jitter", "psx_affine", "psx_dither", "psx_vignette", "quality", "subtitle_size",
 ]
 
 
 func _ready() -> void:
+	ControlBindings.setup()
 	load_from_disk()
 	apply()
 
@@ -78,6 +81,7 @@ func load_from_disk() -> void:
 	voice_gate = clampf(voice_gate, 0.0, 0.5)
 	voice_mode = clampi(int(voice_mode), 0, VoiceMode.size() - 1) as VoiceMode
 	quality = clampi(quality, Quality.LOW, Quality.HIGH)
+	subtitle_size = clampf(subtitle_size if is_finite(subtitle_size) else 1.0, 0.8, 1.8)
 	for key: String in ["volume_master", "volume_sfx", "volume_voice", "volume_music", "psx_jitter"]:
 		set(key, clampf(float(get(key)), 0.0, 1.0))
 
@@ -109,6 +113,20 @@ func apply() -> void:
 	_set_shader(&"psx_dither", 1.0 if psx_dither else 0.0)
 	_set_shader(&"psx_vignette", 0.3 if psx_vignette else 0.0)
 	applied.emit()
+
+
+## The "Clean" accessibility preset: no dither, vignette, wobble, shake or head bob.
+func apply_clean_preset() -> void:
+	psx_jitter = 0.0
+	psx_affine = false
+	psx_dither = false
+	psx_vignette = false
+	camera_shake = 0.0
+	head_bob = false
+	subtitles = true
+	subtitle_size = 1.4
+	apply()
+	save()
 
 
 ## How many screen pixels make one picture pixel: the low preset draws fewer.

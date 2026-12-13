@@ -119,6 +119,25 @@ PROMPT_GEN_CHOKE,Set the choke,Включить подсос
 PROMPT_GEN_CORD,Pull the cord,Дёрнуть шнур
 MSG_GEN_NEEDS_FUEL,It needs fuel first,Сначала нужно топливо
 MSG_GEN_COUGH,It coughs. The choke!,Кашляет. Нужен подсос!
+ACT_MOVE_FORWARD,Move forward,Вперёд
+ACT_MOVE_BACK,Move back,Назад
+ACT_MOVE_LEFT,Move left,Влево
+ACT_MOVE_RIGHT,Move right,Вправо
+ACT_SPRINT,Sprint,Бег
+ACT_CROUCH,Crouch,Присесть
+ACT_JUMP,Jump,Прыжок
+ACT_INTERACT,Use,Действие
+ACT_FLASHLIGHT,Flashlight,Фонарик
+ACT_DROP_ITEM,Drop item,Выбросить предмет
+ACT_NOTEBOOK,Notebook,Блокнот
+ACT_PHONE,Phone,Телефон
+ACT_PUSH_TO_TALK,Push to talk,Говорить
+UI_CONTROLS,Controls,Управление
+UI_PRESS_KEY,Press a key (Esc cancels),Нажмите клавишу (Esc - отмена)
+UI_RESET,Reset to defaults,Сбросить
+UI_CLEAN_PRESET,Clean preset (no effects),Чистая картинка (без эффектов)
+SET_SUBTITLE_SIZE,Subtitle size,Размер субтитров
+MENU_CREDITS,Credits,Титры
 SET_QUALITY,Graphics (0 low / 1 medium / 2 high),Графика (0 низкая / 1 средняя / 2 высокая)
 NOTE_HINT_TITLE,A thought,Мысль
 MSG_HINT_NEW,A new thought in the notebook,Новая мысль в блокноте
@@ -145,3 +164,6 @@ HINT_BARN_2,Walk along the stalls and read the ear tag of each named cow.,Про
 HINT_BARN_3,Type the three tags in the order the board lists the cows.,Введите три бирки в том порядке коров как на доске.
 SLICE_TITLE,"THE BARN - EAST WING\nPut two fuses in the fuse box. Get out.","АМБАР - ВОСТОЧНОЕ КРЫЛО\nВставьте два предохранителя в щиток. Выберитесь."
 SLICE_WIN,"YOU ESCAPED\nTime %d:%02d","ВЫ ВЫБРАЛИСЬ\nВремя %d:%02d"
+UI_ON,On,Вкл
+UI_OFF,Off,Выкл
+MENU_BEST,Best escape: %d:%02d,Лучший побег: %d:%02d

@@ -18,6 +18,8 @@ enum Tool { NONE, FLARE_PISTOL, FLARE_AMMO, FIRECRACKER }
 @export var burst_radius: float = 0.0
 ## A breakable item is gone after a hard hit.
 @export var breaks: bool = false
+## What it sounds like when it lands (a name from game/audio/sfx.gd).
+@export var impact_sound: String = "hit_wood"
 ## How far monsters hear it land or smash, in metres.
 @export var noise_radius: float = 6.0
 ## Collision box, in metres.

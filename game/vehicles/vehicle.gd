@@ -46,6 +46,9 @@ var max_health: float = 100.0
 var health: float = 100.0
 var is_wrecked: bool = false
 
+var _engine: AudioStreamPlayer3D
+var _exhaust: CPUParticles3D
+
 var _ticks: int = 0
 var _target_pose: Transform3D
 var _noise_clock: float = 0.0
@@ -56,7 +59,7 @@ var _ram_clock: float = 0.0
 static func create(vehicle_kind: Kind) -> Vehicle:
 	var vehicle: Vehicle = Vehicle.new()
 	vehicle.kind = vehicle_kind
-	vehicle.max_health = 40.0 if vehicle_kind == Kind.BIKE else 100.0
+	vehicle.max_health = 70.0 if vehicle_kind == Kind.BIKE else 100.0
 	vehicle.health = vehicle.max_health
 	if vehicle_kind == Kind.CAR:
 		vehicle.max_speed = 17.0
@@ -120,6 +123,7 @@ func _physics_process(delta: float) -> void:
 			_apply_pose.rpc(global_transform, speed)
 	else:
 		global_transform = global_transform.interpolate_with(_target_pose, clampf(delta * SMOOTHING, 0.0, 1.0))
+	_update_engine_sound()
 	if multiplayer.is_server():
 		_make_engine_noise(delta)
 		_ram_monsters(delta)
@@ -238,14 +242,34 @@ func _report_crash(speed_before: float) -> void:
 		hurt(clampf(speed_before, 0.0, max_speed * 1.2) * CRASH_DAMAGE_PER_SPEED)
 
 
+## The engine runs while somebody drives, and its pitch follows the speed.
+func _update_engine_sound() -> void:
+	if _engine == null:
+		return
+	var running: bool = driver() != 0 and not is_wrecked
+	if running and not _engine.playing:
+		_engine.play()
+	elif not running and _engine.playing:
+		_engine.stop()
+	_engine.pitch_scale = lerpf(0.75, 1.9, clampf(absf(speed) / max_speed, 0.0, 1.0))
+	# Exhaust while it is driven; a wreck smokes for good.
+	_exhaust.emitting = is_wrecked or (running and kind == Kind.CAR)
+
+
 @rpc("authority", "call_local", "reliable")
 func _apply_health(value: float) -> void:
+	if value < health:
+		Sfx.play_at(self, "hit_metal", global_position, 3.0, 0.8, 45.0)
+		Vfx.burst(self, global_position + Vector3.UP * 0.6, Color(1.0, 0.8, 0.4), 20, 5.0, 0.07)
 	health = value
 
 
 @rpc("authority", "call_local", "reliable")
 func _apply_wreck() -> void:
+	Sfx.play_at(self, "slam_metal", global_position, 3.0, 0.7, 50.0)
 	is_wrecked = true
+	if _exhaust != null:
+		_exhaust.emitting = true
 	speed = 0.0
 
 
@@ -354,4 +378,9 @@ func _build_body() -> void:
 	shape.shape = box
 	shape.position.y = size.y / 2.0
 	add_child(shape)
-	add_child(PsxMaterial.spawn(BIKE_MODEL if kind == Kind.BIKE else CAR_MODEL))
+	var model: Node3D = PsxMaterial.spawn(BIKE_MODEL if kind == Kind.BIKE else CAR_MODEL)
+	add_child(model)
+	LimbAnimator.attach(model, self, LimbAnimator.Kind.BICYCLE if kind == Kind.BIKE else LimbAnimator.Kind.CAR)
+	_exhaust = Vfx.smoke(self, Color(0.5, 0.5, 0.52, 0.6), 6, 0.3)
+	_exhaust.position = Vector3(0.0, 0.5, 1.9 if kind == Kind.CAR else 0.8)
+	_engine = Sfx.make_loop("engine_bike" if kind == Kind.BIKE else "engine_car", self, -6.0, 45.0)

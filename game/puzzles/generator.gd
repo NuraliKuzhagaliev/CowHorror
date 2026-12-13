@@ -23,6 +23,8 @@ var _fuel_spot: Interactable
 var _choke: Interactable
 var _cord: Interactable
 var _noise_clock: float = 0.0
+var _hum: AudioStreamPlayer3D
+var _smoke: CPUParticles3D
 
 
 func _ready() -> void:
@@ -92,17 +94,40 @@ func _on_cord(player: Player) -> void:
 
 ## Pulling the cord without the choke: it coughs and the whole farm hears.
 func _cough(player: Player) -> void:
+	_apply_cough.rpc()
 	player.show_message("MSG_GEN_COUGH")
 	NoiseSystem.report(global_position, COUGH_RADIUS, NoiseSystem.Kind.ENGINE, player.get_multiplayer_authority())
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_cough() -> void:
+	Sfx.play_at(self, "hit_metal", global_position, 0.0, 0.55, 35.0)
 
 
 @rpc("authority", "call_local", "reliable")
 func _apply_stage(next: int) -> void:
 	var was_running: bool = is_running()
 	stage = clampi(next, Stage.EMPTY, Stage.RUNNING) as Stage
+	_update_hum()
 	_update_prompts()
 	if is_running() != was_running:
 		running_changed.emit(is_running())
+
+
+## The motor is heard from far off while it runs.
+func _update_hum() -> void:
+	if _hum == null:
+		_hum = Sfx.make_loop("generator", self, 0.0, 45.0)
+	if _hum == null:
+		return
+	if _smoke == null:
+		_smoke = Vfx.smoke(self, Color(0.5, 0.5, 0.5, 0.6), 5, 0.2)
+		_smoke.position = Vector3(0.3, 0.9, 0.0)
+	_smoke.emitting = stage == Stage.RUNNING
+	if stage == Stage.RUNNING and not _hum.playing:
+		_hum.play()
+	elif stage != Stage.RUNNING and _hum.playing:
+		_hum.stop()
 
 
 func get_state() -> Dictionary:

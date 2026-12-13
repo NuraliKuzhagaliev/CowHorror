@@ -31,6 +31,9 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Only the owner's copy knows its vehicle; everybody else finds it from the seats.
+	animator.seated = player.vehicle != null or Vehicle.of_peer(player.get_multiplayer_authority(), get_tree()) != null
+	animator.carrying = player.inventory != null and player.inventory.model.heavy != ""
 	if is_multiplayer_authority():
 		_publish()
 		animator.update(player.velocity, net_crouched, net_yaw, net_pitch, delta)

@@ -17,6 +17,8 @@ const RECOVER_SECONDS: float = 2.0
 const WINDUP_SECONDS: float = 0.8
 const ALERT_SECONDS: float = 1.0
 const ATTACK_RANGE: float = 1.5
+## Extra reach (metres) towards a rider, because the vehicle's body keeps her away from the seat.
+const VEHICLE_REACH_BONUS: float = 2.3
 const CHARGE_MIN_RANGE: float = 5.0
 const CHARGE_MAX_RANGE: float = 14.0
 const CHARGE_COOLDOWN: float = 6.0
@@ -208,6 +210,9 @@ func _play(sound: String, pitch: float = 1.0) -> void:
 	if player != null:
 		player.pitch_scale = pitch
 		player.play()
+	if sound == "bellow":
+		# A recorded snarl under her own bellow, lowered to something the size of a cow.
+		Sfx.play_at(self, "monster_snarl", global_position + Vector3.UP * 1.4, -2.0, 0.55, 45.0)
 
 
 func _make_player(sound: String) -> AudioStreamPlayer3D:
@@ -503,7 +508,9 @@ func _backstage_point() -> Vector3:
 func _can_reach(player: Player) -> bool:
 	if player.is_dead or player.hiding.is_hidden():
 		return false
-	if _flat_distance(player.global_position) > ATTACK_RANGE:
+	# A car or bike is no shelter: she reaches whoever sits in it from beside the vehicle's body.
+	var reach: float = ATTACK_RANGE + (VEHICLE_REACH_BONUS if player.vehicle != null else 0.0)
+	if _flat_distance(player.global_position) > reach:
 		return false
 	if absf(player.global_position.y - global_position.y) >= MAX_HEIGHT_GAP:
 		return false
@@ -707,7 +714,9 @@ func _build_body() -> void:
 	shape.shape = box
 	shape.position.y = 0.85
 	add_child(shape)
-	add_child(PsxMaterial.spawn(MODEL))
+	var model: Node3D = PsxMaterial.spawn(MODEL)
+	add_child(model)
+	LimbAnimator.attach(model, self, LimbAnimator.Kind.QUADRUPED)
 	if OS.is_debug_build():
 		_label = Label3D.new()
 		_label.position = Vector3(0.0, 2.6, 0.0)

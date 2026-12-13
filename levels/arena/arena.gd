@@ -28,7 +28,7 @@ func _ready() -> void:
 	var mesh: NavigationMesh = NavigationMesh.new()
 	mesh.agent_radius = 0.7
 	mesh.agent_height = 1.9
-	mesh.cell_height = 0.1
+	mesh.cell_height = 0.25
 	mesh.cell_size = 0.35
 	mesh.agent_max_climb = 0.3
 	mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
@@ -64,7 +64,7 @@ func _ready() -> void:
 	add_child(bike)
 	var car: Vehicle = Vehicle.create(Vehicle.Kind.CAR)
 	car.name = "Car"
-	car.position = Vector3(10.0, 0.1, 10.0)
+	car.position = Vector3(8.0, 0.1, 6.0)
 	add_child(car)
 	if with_farmer:
 		var farmer: Farmer = Farmer.new()

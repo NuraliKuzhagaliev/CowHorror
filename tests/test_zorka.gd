@@ -165,3 +165,12 @@ func test_the_bell_is_silent_when_she_listens() -> void:
 	assert_false(_zorka.bell_ringing, "she stands still to listen")
 	await wait_seconds(1.8)
 	assert_true(_zorka.bell_ringing, "and rings while she walks")
+
+
+func test_a_rider_is_reached_from_beside_the_vehicle() -> void:
+	await _place_player(Vector3(0.0, 0.05, -2.4))
+	assert_false(_zorka._can_reach(_player), "on foot, 2.4 m is out of reach")
+	_player.vehicle = Vehicle.create(Vehicle.Kind.CAR)
+	assert_true(_zorka._can_reach(_player), "in a car the body keeps her away from the seat, so she reaches further")
+	_player.vehicle.free()
+	_player.vehicle = null

@@ -145,6 +145,8 @@ func _fail_team() -> void:
 func _apply_dead(peer_id: int, dead: bool) -> void:
 	var player: Player = _player_of(peer_id)
 	if player != null:
+		if dead and not player.is_dead:
+			Sfx.play_at(player, "hurt", player.global_position + Vector3.UP, 4.0, 1.0, 30.0)
 		player.set_dead(dead)
 
 

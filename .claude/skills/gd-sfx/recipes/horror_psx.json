@@ -1,0 +1,6532 @@
+{
+ "schema": "sound-effects/1",
+ "title": "CowHorror horror PS1 SFX",
+ "sounds": [
+  {
+   "id": "step_wood",
+   "category": "foley",
+   "notes": "One footstep on old plank flooring: dull board knock, low thump, a faint board creak and a heel scuff.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.2,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.2,
+       0
+      ]
+     ],
+     "gain_db": -1.0,
+     "pitch": [
+      [
+       0,
+       120,
+       "exp"
+      ],
+      [
+       0.05,
+       62
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 7.0,
+      "hardness": 0.35,
+      "detune_cents": 15.0,
+      "modes": 5
+     },
+     "start": 0.0,
+     "length": 0.22,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.154,
+       1,
+       "cos"
+      ],
+      [
+       0.22,
+       0
+      ]
+     ],
+     "gain_db": -3.0,
+     "pitch": 150
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.05,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.05,
+       0
+      ]
+     ],
+     "gain_db": 8.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 900,
+      "q": 0.9
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.045,
+     "length": 0.1,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.02,
+       1,
+       "db"
+      ],
+      [
+       0.1,
+       0
+      ]
+     ],
+     "gain_db": -3.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 1500,
+      "q": 0.7
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.03,
+     "length": 0.16,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.03,
+       1
+      ],
+      [
+       0.16,
+       0
+      ]
+     ],
+     "gain_db": -30.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 700,
+      "q": 4.0
+     },
+     "tremolo": {
+      "rate_hz": 50,
+      "depth": 0.8
+     },
+     "pitch": [
+      [
+       0,
+       330
+      ],
+      [
+       0.16,
+       270
+      ]
+     ]
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 60,
+     "high_cut_hz": 11000
+    }
+   },
+   "variants": 6,
+   "vary": {
+    "pitch_cents": 90,
+    "time_pct": 8,
+    "cutoff_cents": 160,
+    "gain_db": 1.5
+   },
+   "trim_db": -15.0,
+   "peak_at": 0.012,
+   "style": false
+  },
+  {
+   "id": "step_concrete",
+   "category": "foley",
+   "notes": "One footstep on bare concrete: hard heel tick, short dull knock, grit under the sole.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.006,
+     "env": [
+      [
+       0,
+       1,
+       "db"
+      ],
+      [
+       0.006,
+       0
+      ]
+     ],
+     "gain_db": -4.0,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 2200,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.035,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.035,
+       0
+      ]
+     ],
+     "gain_db": 9.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 1100,
+      "q": 1.0
+     }
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 5.0,
+      "hardness": 0.7,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.0,
+     "length": 0.16,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.11199999999999999,
+       1,
+       "cos"
+      ],
+      [
+       0.16,
+       0
+      ]
+     ],
+     "gain_db": -5.0,
+     "pitch": 230
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -8.0,
+     "pitch": [
+      [
+       0,
+       100,
+       "exp"
+      ],
+      [
+       0.04,
+       60
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.05,
+     "length": 0.08,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.012,
+       1,
+       "db"
+      ],
+      [
+       0.08,
+       0
+      ]
+     ],
+     "gain_db": -17.0,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 3200,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 60,
+     "high_cut_hz": 11000
+    }
+   },
+   "variants": 6,
+   "vary": {
+    "pitch_cents": 90,
+    "time_pct": 8,
+    "cutoff_cents": 160,
+    "gain_db": 1.5
+   },
+   "trim_db": -14.0,
+   "peak_at": 0.012,
+   "style": false
+  },
+  {
+   "id": "step_dirt",
+   "category": "foley",
+   "notes": "One footstep on packed dirt and straw: soft thud with a crunch of small grains.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.0,
+     "length": 0.11,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.006,
+       1,
+       "db"
+      ],
+      [
+       0.11,
+       0
+      ]
+     ],
+     "gain_db": 7.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 260,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.14,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.14,
+       0
+      ]
+     ],
+     "gain_db": -5.0,
+     "pitch": [
+      [
+       0,
+       85,
+       "exp"
+      ],
+      [
+       0.05,
+       55
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.14,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.01,
+       1,
+       "db"
+      ],
+      [
+       0.14,
+       0
+      ]
+     ],
+     "gain_db": 2.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 550,
+      "q": 0.6
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.012,
+     "length": 0.012,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.012,
+       0
+      ]
+     ],
+     "gain_db": -12.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 2600,
+      "q": 0.8
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.034,
+     "length": 0.01,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.01,
+       0
+      ]
+     ],
+     "gain_db": -14.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 3300,
+      "q": 0.8
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.061,
+     "length": 0.014,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.014,
+       0
+      ]
+     ],
+     "gain_db": -15.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 2100,
+      "q": 0.8
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.094,
+     "length": 0.01,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.01,
+       0
+      ]
+     ],
+     "gain_db": -18.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 3800,
+      "q": 0.8
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 50,
+     "high_cut_hz": 9000
+    }
+   },
+   "variants": 6,
+   "vary": {
+    "pitch_cents": 90,
+    "time_pct": 8,
+    "cutoff_cents": 160,
+    "gain_db": 1.5
+   },
+   "trim_db": -17.0,
+   "peak_at": 0.012,
+   "style": false,
+   "crackle": true
+  },
+  {
+   "id": "step_metal",
+   "category": "foley",
+   "notes": "One footstep on a steel grate or sheet: sharp heel clank, damped ring, low body thump.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.005,
+     "env": [
+      [
+       0,
+       1,
+       "db"
+      ],
+      [
+       0.005,
+       0
+      ]
+     ],
+     "gain_db": -5.0,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 3000,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 16.0,
+      "hardness": 0.8,
+      "detune_cents": 18.0,
+      "modes": 8
+     },
+     "start": 0.0,
+     "length": 0.45,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.315,
+       1,
+       "cos"
+      ],
+      [
+       0.45,
+       0
+      ]
+     ],
+     "gain_db": -3.0,
+     "pitch": 340
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 40.0,
+      "hardness": 0.9,
+      "detune_cents": 22.0,
+      "modes": 5
+     },
+     "start": 0.0,
+     "length": 0.3,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.21,
+       1,
+       "cos"
+      ],
+      [
+       0.3,
+       0
+      ]
+     ],
+     "gain_db": -14.0,
+     "pitch": 880
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.14,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.14,
+       0
+      ]
+     ],
+     "gain_db": -6.0,
+     "pitch": [
+      [
+       0,
+       140,
+       "exp"
+      ],
+      [
+       0.04,
+       70
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.05,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.05,
+       0
+      ]
+     ],
+     "gain_db": -4.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 2400,
+      "q": 0.8
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 70,
+     "high_cut_hz": 12000
+    },
+    "room": {
+     "size": 0.5,
+     "decay": 0.25,
+     "mix": 0.08
+    }
+   },
+   "variants": 6,
+   "vary": {
+    "pitch_cents": 90,
+    "time_pct": 8,
+    "cutoff_cents": 160,
+    "gain_db": 1.5
+   },
+   "trim_db": -13.0,
+   "peak_at": 0.012,
+   "style": false
+  },
+  {
+   "id": "door_creak",
+   "category": "impact",
+   "notes": "A heavy old door opening on a dry hinge: stick-slip squeal that rises, wood groan under it, latch tick at the start.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -12.0,
+     "pitch": [
+      [
+       0,
+       90,
+       "exp"
+      ],
+      [
+       0.08,
+       70
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 6.0,
+      "hardness": 0.6,
+      "detune_cents": 15.0,
+      "modes": 3
+     },
+     "start": 0.0,
+     "length": 0.1,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.06999999999999999,
+       1,
+       "cos"
+      ],
+      [
+       0.1,
+       0
+      ]
+     ],
+     "gain_db": -12.0,
+     "pitch": 520
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.1,
+     "length": 1.7,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.12,
+       1,
+       "cos"
+      ],
+      [
+       1.2,
+       0.9,
+       "cos"
+      ],
+      [
+       1.7,
+       0
+      ]
+     ],
+     "gain_db": -6.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        700,
+        "exp"
+       ],
+       [
+        0.8,
+        1500,
+        "exp"
+       ],
+       [
+        1.7,
+        900
+       ]
+      ],
+      "q": 6.0
+     },
+     "vibrato": {
+      "rate_hz": 3.1,
+      "depth_cents": 35
+     },
+     "tremolo": {
+      "rate_hz": 23,
+      "depth": 0.85
+     },
+     "pitch": [
+      [
+       0,
+       180,
+       "exp"
+      ],
+      [
+       0.5,
+       235,
+       "exp"
+      ],
+      [
+       1.1,
+       310,
+       "exp"
+      ],
+      [
+       1.7,
+       260
+      ]
+     ],
+     "drive": 0.25
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "pulse"
+     },
+     "start": 0.1,
+     "length": 1.7,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.2,
+       1,
+       "cos"
+      ],
+      [
+       1.0,
+       0.6,
+       "cos"
+      ],
+      [
+       1.7,
+       0
+      ]
+     ],
+     "gain_db": -16.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 1900,
+      "q": 8.0
+     },
+     "tremolo": {
+      "rate_hz": 31,
+      "depth": 0.9
+     },
+     "pitch": [
+      [
+       0,
+       365,
+       "exp"
+      ],
+      [
+       1.7,
+       520
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.1,
+     "length": 1.7,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.3,
+       1,
+       "cos"
+      ],
+      [
+       1.3,
+       0.8,
+       "cos"
+      ],
+      [
+       1.7,
+       0
+      ]
+     ],
+     "gain_db": -4.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 420,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 60,
+     "high_cut_hz": 9000
+    },
+    "room": {
+     "size": 0.9,
+     "decay": 0.7,
+     "mix": 0.14
+    }
+   },
+   "variants": 4,
+   "vary": {
+    "pitch_cents": 150,
+    "time_pct": 12,
+    "cutoff_cents": 200,
+    "gain_db": 2
+   },
+   "trim_db": -8.0,
+   "style": false
+  },
+  {
+   "id": "door_slam",
+   "category": "impact",
+   "notes": "A heavy wooden door slamming: low boom, board knock, rattling latch and a short echo in the barn.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.55,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.55,
+       0
+      ]
+     ],
+     "pitch": [
+      [
+       0,
+       110,
+       "exp"
+      ],
+      [
+       0.09,
+       38
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 6.0,
+      "hardness": 0.5,
+      "detune_cents": 10.0,
+      "modes": 6
+     },
+     "start": 0.0,
+     "length": 0.45,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.315,
+       1,
+       "cos"
+      ],
+      [
+       0.45,
+       0
+      ]
+     ],
+     "gain_db": -2.0,
+     "pitch": 95
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.08,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.08,
+       0
+      ]
+     ],
+     "gain_db": 9.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 800,
+      "q": 0.8
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.01,
+     "env": [
+      [
+       0,
+       1,
+       "db"
+      ],
+      [
+       0.01,
+       0
+      ]
+     ],
+     "gain_db": -9.0,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 2500,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 20.0,
+      "hardness": 0.8,
+      "detune_cents": 25.0,
+      "modes": 3
+     },
+     "start": 0.04,
+     "length": 0.25,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.175,
+       1,
+       "cos"
+      ],
+      [
+       0.25,
+       0
+      ]
+     ],
+     "gain_db": -18.0,
+     "pitch": 600
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 20.0,
+      "hardness": 0.7,
+      "detune_cents": 25.0,
+      "modes": 3
+     },
+     "start": 0.11,
+     "length": 0.18,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.126,
+       1,
+       "cos"
+      ],
+      [
+       0.18,
+       0
+      ]
+     ],
+     "gain_db": -22.0,
+     "pitch": 720
+    }
+   ],
+   "chain": {
+    "saturation": {
+     "drive": 0.3,
+     "mix": 0.4
+    },
+    "eq": {
+     "high_cut_hz": 10000
+    },
+    "room": {
+     "size": 1.3,
+     "decay": 1.0,
+     "mix": 0.2
+    }
+   },
+   "variants": 4,
+   "vary": {
+    "pitch_cents": 110,
+    "time_pct": 8,
+    "gain_db": 1.5
+   },
+   "trim_db": -4.0,
+   "peak_at": 0.01,
+   "style": false
+  },
+  {
+   "id": "flashlight_on",
+   "category": "foley",
+   "notes": "A plastic torch switch pressed on: click and the spring behind it.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.003,
+     "env": [
+      [
+       0,
+       1,
+       "db"
+      ],
+      [
+       0.003,
+       0
+      ]
+     ],
+     "gain_db": -3.0,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 3500,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 6.0,
+      "hardness": 0.9,
+      "detune_cents": 10.0,
+      "modes": 4
+     },
+     "start": 0.0,
+     "length": 0.05,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.034999999999999996,
+       1,
+       "cos"
+      ],
+      [
+       0.05,
+       0
+      ]
+     ],
+     "gain_db": -6.0,
+     "pitch": 1900
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.012,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0005,
+       1,
+       "db"
+      ],
+      [
+       0.012,
+       0
+      ]
+     ],
+     "gain_db": 2.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 2200,
+      "q": 1.2
+     }
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 14.0,
+      "hardness": 0.7,
+      "detune_cents": 14.0,
+      "modes": 3
+     },
+     "start": 0.035,
+     "length": 0.07,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.049,
+       1,
+       "cos"
+      ],
+      [
+       0.07,
+       0
+      ]
+     ],
+     "gain_db": -12.0,
+     "pitch": 1178.0
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.035,
+     "length": 0.003,
+     "env": [
+      [
+       0,
+       1,
+       "db"
+      ],
+      [
+       0.003,
+       0
+      ]
+     ],
+     "gain_db": -14.0,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 2600,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 200,
+     "high_cut_hz": 9000
+    }
+   },
+   "variants": 4,
+   "vary": {
+    "pitch_cents": 60,
+    "time_pct": 6,
+    "gain_db": 1.0
+   },
+   "trim_db": -16.0,
+   "peak_at": 0.002,
+   "style": false
+  },
+  {
+   "id": "flashlight_off",
+   "category": "foley",
+   "notes": "The same switch pressed off: a little lower and duller than the on click.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.003,
+     "env": [
+      [
+       0,
+       1,
+       "db"
+      ],
+      [
+       0.003,
+       0
+      ]
+     ],
+     "gain_db": -3.0,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 3500,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 6.0,
+      "hardness": 0.9,
+      "detune_cents": 10.0,
+      "modes": 4
+     },
+     "start": 0.0,
+     "length": 0.05,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.034999999999999996,
+       1,
+       "cos"
+      ],
+      [
+       0.05,
+       0
+      ]
+     ],
+     "gain_db": -6.0,
+     "pitch": 1500
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.012,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.0005,
+       1,
+       "db"
+      ],
+      [
+       0.012,
+       0
+      ]
+     ],
+     "gain_db": 2.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 2200,
+      "q": 1.2
+     }
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 14.0,
+      "hardness": 0.7,
+      "detune_cents": 14.0,
+      "modes": 3
+     },
+     "start": 0.035,
+     "length": 0.07,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.049,
+       1,
+       "cos"
+      ],
+      [
+       0.07,
+       0
+      ]
+     ],
+     "gain_db": -15.0,
+     "pitch": 930.0
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.035,
+     "length": 0.003,
+     "env": [
+      [
+       0,
+       1,
+       "db"
+      ],
+      [
+       0.003,
+       0
+      ]
+     ],
+     "gain_db": -14.0,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 2600,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 200,
+     "high_cut_hz": 9000
+    }
+   },
+   "variants": 4,
+   "vary": {
+    "pitch_cents": 60,
+    "time_pct": 6,
+    "gain_db": 1.0
+   },
+   "trim_db": -17.0,
+   "peak_at": 0.002,
+   "style": false
+  },
+  {
+   "id": "heartbeat_slow",
+   "category": "ambience",
+   "notes": "Resting heartbeat, 1.2 s a beat (50 bpm), lub-dub; one beat per loop.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.42,
+     "length": 0.17,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.17,
+       0
+      ]
+     ],
+     "pitch": [
+      [
+       0,
+       78.0,
+       "exp"
+      ],
+      [
+       0.04,
+       52
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.42,
+     "length": 0.102,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.004,
+       1,
+       "db"
+      ],
+      [
+       0.10200000000000001,
+       0
+      ]
+     ],
+     "gain_db": 3.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 180,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.69,
+     "length": 0.15,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.15,
+       0
+      ]
+     ],
+     "gain_db": -4.0,
+     "pitch": [
+      [
+       0,
+       69.0,
+       "exp"
+      ],
+      [
+       0.04,
+       46
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.69,
+     "length": 0.09,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.004,
+       1,
+       "db"
+      ],
+      [
+       0.09,
+       0
+      ]
+     ],
+     "gain_db": -1.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 180,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.42,
+     "length": 0.17,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.17,
+       0
+      ]
+     ],
+     "gain_db": -18.0,
+     "pitch": 104
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.69,
+     "length": 0.15,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.15,
+       0
+      ]
+     ],
+     "gain_db": -22.0,
+     "pitch": 92
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.0,
+     "length": 1.2,
+     "gain_db": -46.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 90,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "saturation": {
+     "drive": 0.35,
+     "mix": 0.35
+    },
+    "eq": {
+     "high_cut_hz": 700
+    }
+   },
+   "use": "loop",
+   "loop": {
+    "seconds": 1.2
+   },
+   "variants": 1,
+   "trim_db": -12.0,
+   "style": false,
+   "channels": 1
+  },
+  {
+   "id": "heartbeat_fast",
+   "category": "ambience",
+   "notes": "Panicked heartbeat, 0.5 s a beat (120 bpm); two beats per loop.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.13,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.13,
+       0
+      ]
+     ],
+     "pitch": [
+      [
+       0,
+       84.0,
+       "exp"
+      ],
+      [
+       0.04,
+       56
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.0,
+     "length": 0.078,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.004,
+       1,
+       "db"
+      ],
+      [
+       0.078,
+       0
+      ]
+     ],
+     "gain_db": 3.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 180,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.17,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -3.0,
+     "pitch": [
+      [
+       0,
+       75.0,
+       "exp"
+      ],
+      [
+       0.04,
+       50
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.17,
+     "length": 0.072,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.004,
+       1,
+       "db"
+      ],
+      [
+       0.072,
+       0
+      ]
+     ],
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 180,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.13,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.13,
+       0
+      ]
+     ],
+     "gain_db": -16.0,
+     "pitch": 112
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.17,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -19.0,
+     "pitch": 100
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.5,
+     "length": 0.13,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.13,
+       0
+      ]
+     ],
+     "pitch": [
+      [
+       0,
+       84.0,
+       "exp"
+      ],
+      [
+       0.04,
+       56
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.5,
+     "length": 0.078,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.004,
+       1,
+       "db"
+      ],
+      [
+       0.078,
+       0
+      ]
+     ],
+     "gain_db": 3.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 180,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.67,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -3.0,
+     "pitch": [
+      [
+       0,
+       75.0,
+       "exp"
+      ],
+      [
+       0.04,
+       50
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.67,
+     "length": 0.072,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.004,
+       1,
+       "db"
+      ],
+      [
+       0.072,
+       0
+      ]
+     ],
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 180,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.5,
+     "length": 0.13,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.13,
+       0
+      ]
+     ],
+     "gain_db": -16.0,
+     "pitch": 112
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.67,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -19.0,
+     "pitch": 100
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.0,
+     "length": 1.0,
+     "gain_db": -46.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 90,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "saturation": {
+     "drive": 0.4,
+     "mix": 0.4
+    },
+    "eq": {
+     "high_cut_hz": 800
+    }
+   },
+   "use": "loop",
+   "loop": {
+    "seconds": 1.0
+   },
+   "variants": 1,
+   "trim_db": -11.0,
+   "style": false,
+   "channels": 1
+  },
+  {
+   "id": "breath_calm",
+   "category": "foley",
+   "notes": "One calm breath in and out through the nose (2.2 s), for hiding and idle.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.8,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.44000000000000006,
+       1,
+       "cos"
+      ],
+      [
+       0.8,
+       0
+      ]
+     ],
+     "gain_db": 4.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        600,
+        "exp"
+       ],
+       [
+        0.8,
+        2200
+       ]
+      ],
+      "q": 1.1
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.9,
+     "length": 1.1,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.275,
+       1,
+       "cos"
+      ],
+      [
+       1.1,
+       0
+      ]
+     ],
+     "gain_db": 2.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        1500,
+        "exp"
+       ],
+       [
+        1.1,
+        500
+       ]
+      ],
+      "q": 1.0
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 200,
+     "high_cut_hz": 7000
+    }
+   },
+   "variants": 4,
+   "vary": {
+    "pitch_cents": 120,
+    "time_pct": 10,
+    "cutoff_cents": 250,
+    "gain_db": 1.5
+   },
+   "trim_db": -16.0,
+   "style": false
+  },
+  {
+   "id": "breath_panic",
+   "category": "foley",
+   "notes": "Two fast ragged breaths (1.5 s) for a player running or being hunted.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.32,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.17600000000000002,
+       1,
+       "cos"
+      ],
+      [
+       0.32,
+       0
+      ]
+     ],
+     "gain_db": 8.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        600,
+        "exp"
+       ],
+       [
+        0.32,
+        2800
+       ]
+      ],
+      "q": 1.1
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.35,
+     "length": 0.38,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.095,
+       1,
+       "cos"
+      ],
+      [
+       0.38,
+       0
+      ]
+     ],
+     "gain_db": 6.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        1900,
+        "exp"
+       ],
+       [
+        0.38,
+        500
+       ]
+      ],
+      "q": 1.0
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.78,
+     "length": 0.3,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.165,
+       1,
+       "cos"
+      ],
+      [
+       0.3,
+       0
+      ]
+     ],
+     "gain_db": 6.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        600,
+        "exp"
+       ],
+       [
+        0.3,
+        2800
+       ]
+      ],
+      "q": 1.1
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 1.11,
+     "length": 0.36,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.09,
+       1,
+       "cos"
+      ],
+      [
+       0.36,
+       0
+      ]
+     ],
+     "gain_db": 4.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        1900,
+        "exp"
+       ],
+       [
+        0.36,
+        500
+       ]
+      ],
+      "q": 1.0
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 250,
+     "high_cut_hz": 8000
+    },
+    "saturation": {
+     "drive": 0.2,
+     "mix": 0.3
+    }
+   },
+   "variants": 4,
+   "vary": {
+    "pitch_cents": 150,
+    "time_pct": 10,
+    "cutoff_cents": 250,
+    "gain_db": 1.5
+   },
+   "trim_db": -12.0,
+   "style": false
+  },
+  {
+   "id": "gasp",
+   "category": "foley",
+   "notes": "A sudden sharp intake of breath (0.45 s): a scare reaction or a held breath giving out.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.32,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.03,
+       1,
+       "cos"
+      ],
+      [
+       0.12,
+       0.8,
+       "cos"
+      ],
+      [
+       0.32,
+       0
+      ]
+     ],
+     "gain_db": 8.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        900,
+        "exp"
+       ],
+       [
+        0.1,
+        2600,
+        "exp"
+       ],
+       [
+        0.32,
+        1800
+       ]
+      ],
+      "q": 1.4
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.1,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.004,
+       1,
+       "db"
+      ],
+      [
+       0.1,
+       0
+      ]
+     ],
+     "gain_db": -10.0,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 3500,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.02,
+     "length": 0.28,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.04,
+       1
+      ],
+      [
+       0.28,
+       0
+      ]
+     ],
+     "gain_db": -26.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 1100,
+      "q": 3.0
+     },
+     "tremolo": {
+      "rate_hz": 45,
+      "depth": 0.6
+     },
+     "pitch": [
+      [
+       0,
+       520
+      ],
+      [
+       0.28,
+       430
+      ]
+     ]
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 250,
+     "high_cut_hz": 8000
+    }
+   },
+   "variants": 4,
+   "vary": {
+    "pitch_cents": 120,
+    "time_pct": 8,
+    "gain_db": 1.5
+   },
+   "trim_db": -10.0,
+   "style": false,
+   "peak_at": 0.05
+  },
+  {
+   "id": "growl_near",
+   "category": "creature",
+   "notes": "A low rough growl of something large, close (2.4 s): roughness flutter at 42-67 Hz over a chest-low saw.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.0,
+     "length": 2.4,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.48,
+       1,
+       "cos"
+      ],
+      [
+       1.68,
+       0.9,
+       "cos"
+      ],
+      [
+       2.4,
+       0
+      ]
+     ],
+     "gain_db": -2.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": [
+       [
+        0,
+        260,
+        "exp"
+       ],
+       [
+        0.96,
+        820,
+        "exp"
+       ],
+       [
+        2.4,
+        300
+       ]
+      ],
+      "q": 2.5
+     },
+     "vibrato": {
+      "rate_hz": 5.2,
+      "depth_cents": 30
+     },
+     "tremolo": {
+      "rate_hz": 42,
+      "depth": 0.75
+     },
+     "pitch": [
+      [
+       0,
+       66,
+       "exp"
+      ],
+      [
+       1.08,
+       73.92,
+       "exp"
+      ],
+      [
+       2.4,
+       48
+      ]
+     ],
+     "drive": 0.45
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "pulse"
+     },
+     "start": 0.0,
+     "length": 2.4,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.72,
+       1,
+       "cos"
+      ],
+      [
+       1.7999999999999998,
+       0.7,
+       "cos"
+      ],
+      [
+       2.4,
+       0
+      ]
+     ],
+     "gain_db": -10.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        380,
+        "exp"
+       ],
+       [
+        1.2,
+        720,
+        "exp"
+       ],
+       [
+        2.4,
+        420
+       ]
+      ],
+      "q": 5.0
+     },
+     "tremolo": {
+      "rate_hz": 67,
+      "depth": 0.8
+     },
+     "pitch": [
+      [
+       0,
+       133.32,
+       "exp"
+      ],
+      [
+       2.4,
+       93.6
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 2.4,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.72,
+       1,
+       "cos"
+      ],
+      [
+       1.92,
+       0.6,
+       "cos"
+      ],
+      [
+       2.4,
+       0
+      ]
+     ],
+     "gain_db": -9.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 650,
+      "q": 1.3
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 45,
+     "high_cut_hz": 6500
+    },
+    "saturation": {
+     "drive": 0.3,
+     "mix": 0.4
+    },
+    "room": {
+     "size": 0.8,
+     "decay": 0.5,
+     "mix": 0.1
+    }
+   },
+   "variants": 4,
+   "vary": {
+    "pitch_cents": 160,
+    "time_pct": 10,
+    "cutoff_cents": 250,
+    "gain_db": 2
+   },
+   "trim_db": -6.0,
+   "style": false
+  },
+  {
+   "id": "growl_distant",
+   "category": "creature",
+   "notes": "The same growl heard from far away (2.8 s): dark, low-passed, mostly room.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.0,
+     "length": 2.8,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.5599999999999999,
+       1,
+       "cos"
+      ],
+      [
+       1.9599999999999997,
+       0.9,
+       "cos"
+      ],
+      [
+       2.8,
+       0
+      ]
+     ],
+     "gain_db": -2.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": [
+       [
+        0,
+        260,
+        "exp"
+       ],
+       [
+        1.1199999999999999,
+        820,
+        "exp"
+       ],
+       [
+        2.8,
+        300
+       ]
+      ],
+      "q": 2.5
+     },
+     "vibrato": {
+      "rate_hz": 5.2,
+      "depth_cents": 30
+     },
+     "tremolo": {
+      "rate_hz": 42,
+      "depth": 0.75
+     },
+     "pitch": [
+      [
+       0,
+       62,
+       "exp"
+      ],
+      [
+       1.26,
+       69.44000000000001,
+       "exp"
+      ],
+      [
+       2.8,
+       46
+      ]
+     ],
+     "drive": 0.45
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "pulse"
+     },
+     "start": 0.0,
+     "length": 2.8,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.84,
+       1,
+       "cos"
+      ],
+      [
+       2.0999999999999996,
+       0.7,
+       "cos"
+      ],
+      [
+       2.8,
+       0
+      ]
+     ],
+     "gain_db": -10.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        380,
+        "exp"
+       ],
+       [
+        1.4,
+        720,
+        "exp"
+       ],
+       [
+        2.8,
+        420
+       ]
+      ],
+      "q": 5.0
+     },
+     "tremolo": {
+      "rate_hz": 67,
+      "depth": 0.8
+     },
+     "pitch": [
+      [
+       0,
+       125.24,
+       "exp"
+      ],
+      [
+       2.8,
+       89.7
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 2.8,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.84,
+       1,
+       "cos"
+      ],
+      [
+       2.2399999999999998,
+       0.6,
+       "cos"
+      ],
+      [
+       2.8,
+       0
+      ]
+     ],
+     "gain_db": -9.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 650,
+      "q": 1.3
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 40,
+     "high_cut_hz": 1400
+    },
+    "tilt": {
+     "db": -5.0
+    },
+    "room": {
+     "size": 2.2,
+     "decay": 2.0,
+     "mix": 0.45
+    }
+   },
+   "variants": 4,
+   "vary": {
+    "pitch_cents": 160,
+    "time_pct": 10,
+    "cutoff_cents": 250,
+    "gain_db": 2
+   },
+   "trim_db": -14.0,
+   "style": false
+  },
+  {
+   "id": "bellow_cow",
+   "category": "creature",
+   "notes": "A huge cow bellow (2.6 s), cracking into roughness at the end; the monster cow announcing itself.",
+   "layers": [
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 1.0,
+      "index": [
+       [
+        0,
+        1.2
+       ],
+       [
+        1.2,
+        2.2
+       ],
+       [
+        2.6,
+        3.4
+       ]
+      ]
+     },
+     "start": 0.0,
+     "length": 2.6,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.15,
+       1,
+       "cos"
+      ],
+      [
+       1.8,
+       0.9,
+       "cos"
+      ],
+      [
+       2.6,
+       0
+      ]
+     ],
+     "gain_db": -3.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        380,
+        "exp"
+       ],
+       [
+        0.8,
+        620,
+        "exp"
+       ],
+       [
+        2.6,
+        330
+       ]
+      ],
+      "q": 1.6
+     },
+     "pitch": [
+      [
+       0,
+       92,
+       "exp"
+      ],
+      [
+       0.5,
+       128,
+       "exp"
+      ],
+      [
+       1.5,
+       118,
+       "exp"
+      ],
+      [
+       2.6,
+       70
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.0,
+     "length": 2.6,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.2,
+       1,
+       "cos"
+      ],
+      [
+       1.8,
+       0.8,
+       "cos"
+      ],
+      [
+       2.6,
+       0
+      ]
+     ],
+     "gain_db": -6.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 900,
+      "q": 0.7071
+     },
+     "vibrato": {
+      "rate_hz": 4.6,
+      "depth_cents": 25
+     },
+     "tremolo": {
+      "rate_hz": 55,
+      "depth": 0.7
+     },
+     "pitch": [
+      [
+       0,
+       92,
+       "exp"
+      ],
+      [
+       0.5,
+       128,
+       "exp"
+      ],
+      [
+       1.5,
+       118,
+       "exp"
+      ],
+      [
+       2.6,
+       70
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 2.6,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.4,
+       1,
+       "cos"
+      ],
+      [
+       2.0,
+       0.6,
+       "cos"
+      ],
+      [
+       2.6,
+       0
+      ]
+     ],
+     "gain_db": -11.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 450,
+      "q": 1.2
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 40,
+     "high_cut_hz": 5500
+    },
+    "saturation": {
+     "drive": 0.25,
+     "mix": 0.3
+    },
+    "room": {
+     "size": 1.5,
+     "decay": 1.4,
+     "mix": 0.25
+    }
+   },
+   "variants": 3,
+   "vary": {
+    "pitch_cents": 130,
+    "time_pct": 8,
+    "gain_db": 2
+   },
+   "trim_db": -4.0,
+   "style": false
+  },
+  {
+   "id": "stinger_swell_hit",
+   "category": "stinger",
+   "notes": "A 3.4 s stinger: rising noise and a dissonant drone swell into a hit with a long dark tail.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 2.2,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       2.2,
+       1,
+       "db"
+      ]
+     ],
+     "gain_db": 1.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        250,
+        "exp"
+       ],
+       [
+        2.2,
+        3200
+       ]
+      ],
+      "q": 1.3
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 2.2,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       2.0,
+       1,
+       "cos"
+      ],
+      [
+       2.2,
+       0
+      ]
+     ],
+     "gain_db": -4.0,
+     "pitch": 55.0
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 2.2,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       2.0,
+       1,
+       "cos"
+      ],
+      [
+       2.2,
+       0
+      ]
+     ],
+     "gain_db": -4.0,
+     "pitch": 58.3
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.0,
+     "length": 2.2,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       2.0,
+       1,
+       "db"
+      ],
+      [
+       2.2,
+       0
+      ]
+     ],
+     "gain_db": -24.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": [
+       [
+        0,
+        500,
+        "exp"
+       ],
+       [
+        2.2,
+        2600
+       ]
+      ],
+      "q": 1.2
+     },
+     "tremolo": {
+      "rate_hz": 60,
+      "depth": 0.6
+     },
+     "pitch": [
+      [
+       0,
+       440,
+       "exp"
+      ],
+      [
+       2.2,
+       880
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 2.2,
+     "length": 1.3,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       1.3,
+       0
+      ]
+     ],
+     "pitch": [
+      [
+       0,
+       90,
+       "exp"
+      ],
+      [
+       0.12,
+       34
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 20.0,
+      "hardness": 0.8,
+      "detune_cents": 20.0,
+      "modes": 6
+     },
+     "start": 2.2,
+     "length": 1.2,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.84,
+       1,
+       "cos"
+      ],
+      [
+       1.2,
+       0
+      ]
+     ],
+     "gain_db": -6.0,
+     "pitch": 70
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 2.2,
+     "length": 0.35,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.35,
+       0
+      ]
+     ],
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 5000,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 2.2,
+     "length": 2.0,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.01,
+       1,
+       "db"
+      ],
+      [
+       2.0,
+       0
+      ]
+     ],
+     "gain_db": -3.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 140,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "saturation": {
+     "drive": 0.3,
+     "mix": 0.3
+    },
+    "room": {
+     "size": 2.0,
+     "decay": 2.0,
+     "mix": 0.3
+    },
+    "eq": {
+     "high_cut_hz": 9000
+    }
+   },
+   "variants": 2,
+   "vary": {
+    "pitch_cents": 100,
+    "gain_db": 1.0
+   },
+   "trim_db": -2.0,
+   "peak_at": 2.21,
+   "style": false
+  },
+  {
+   "id": "jumpscare_hit",
+   "category": "stinger",
+   "notes": "A jump-scare hit (1.7 s): full-band burst, sub boom, and a screech cluster roughened at 70 Hz. The loudest sound in the set.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.35,
+     "env": [
+      [
+       0,
+       1,
+       "db"
+      ],
+      [
+       0.35,
+       0
+      ]
+     ],
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 9000,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 1.1,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       1.1,
+       0
+      ]
+     ],
+     "gain_db": 2.0,
+     "pitch": [
+      [
+       0,
+       130,
+       "exp"
+      ],
+      [
+       0.1,
+       32
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 25.0,
+      "hardness": 0.9,
+      "detune_cents": 30.0,
+      "modes": 7
+     },
+     "start": 0.0,
+     "length": 0.9,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.63,
+       1,
+       "cos"
+      ],
+      [
+       0.9,
+       0
+      ]
+     ],
+     "gain_db": -6.0,
+     "pitch": 110
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.0,
+     "length": 0.9,
+     "env": [
+      [
+       0,
+       1,
+       "db"
+      ],
+      [
+       0.9,
+       0
+      ]
+     ],
+     "gain_db": -8.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 2200,
+      "q": 1.5
+     },
+     "tremolo": {
+      "rate_hz": 70,
+      "depth": 0.8
+     },
+     "pitch": [
+      [
+       0,
+       1250,
+       "exp"
+      ],
+      [
+       0.9,
+       1900
+      ]
+     ],
+     "drive": 0.3
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.0,
+     "length": 0.9,
+     "env": [
+      [
+       0,
+       1,
+       "db"
+      ],
+      [
+       0.9,
+       0
+      ]
+     ],
+     "gain_db": -9.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 2700,
+      "q": 1.5
+     },
+     "tremolo": {
+      "rate_hz": 55,
+      "depth": 0.8
+     },
+     "pitch": [
+      [
+       0,
+       1330,
+       "exp"
+      ],
+      [
+       0.9,
+       2050
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 1.41,
+      "index": [
+       [
+        0,
+        6.0
+       ],
+       [
+        1.2,
+        1.0
+       ]
+      ]
+     },
+     "start": 0.0,
+     "length": 1.2,
+     "env": [
+      [
+       0,
+       1,
+       "db"
+      ],
+      [
+       1.2,
+       0
+      ]
+     ],
+     "gain_db": -14.0,
+     "pitch": [
+      [
+       0,
+       700,
+       "exp"
+      ],
+      [
+       1.2,
+       500
+      ]
+     ]
+    }
+   ],
+   "chain": {
+    "saturation": {
+     "drive": 0.5,
+     "mix": 0.5
+    },
+    "compressor": {
+     "threshold_db": -18,
+     "ratio": 4,
+     "attack_ms": 12,
+     "release_ms": 120,
+     "makeup_db": 3
+    },
+    "room": {
+     "size": 1.2,
+     "decay": 1.2,
+     "mix": 0.2
+    }
+   },
+   "variants": 2,
+   "vary": {
+    "pitch_cents": 90,
+    "gain_db": 1.0
+   },
+   "trim_db": 0.0,
+   "peak_at": 0.01,
+   "style": false
+  },
+  {
+   "id": "glass_shatter",
+   "category": "impact",
+   "notes": "A bottle or window breaking (1.3 s): crack, bright ring, then shards tinkling down.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.012,
+     "env": [
+      [
+       0,
+       1,
+       "db"
+      ],
+      [
+       0.012,
+       0
+      ]
+     ],
+     "filter": {
+      "type": "highpass",
+      "cutoff": 3000,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.5,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.004,
+       1,
+       "db"
+      ],
+      [
+       0.5,
+       0
+      ]
+     ],
+     "gain_db": -6.0,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 4500,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 126.0,
+      "hardness": 0.95,
+      "detune_cents": 25.0,
+      "modes": 5
+     },
+     "start": 0.0,
+     "length": 0.8,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.5599999999999999,
+       1,
+       "cos"
+      ],
+      [
+       0.8,
+       0
+      ]
+     ],
+     "gain_db": -4.0,
+     "pitch": 2600
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 100.0,
+      "hardness": 0.9,
+      "detune_cents": 25.0,
+      "modes": 4
+     },
+     "start": 0.0,
+     "length": 0.5,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.35,
+       1,
+       "cos"
+      ],
+      [
+       0.5,
+       0
+      ]
+     ],
+     "gain_db": -9.0,
+     "pitch": 1700
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.1,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.1,
+       0
+      ]
+     ],
+     "gain_db": -12.0,
+     "pitch": [
+      [
+       0,
+       400,
+       "exp"
+      ],
+      [
+       0.03,
+       120
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 90.0,
+      "hardness": 0.9,
+      "detune_cents": 30.0,
+      "modes": 3
+     },
+     "start": 0.05,
+     "length": 0.35,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.24499999999999997,
+       1,
+       "cos"
+      ],
+      [
+       0.35,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "pitch": 3900
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 90.0,
+      "hardness": 0.9,
+      "detune_cents": 30.0,
+      "modes": 3
+     },
+     "start": 0.09,
+     "length": 0.35,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.24499999999999997,
+       1,
+       "cos"
+      ],
+      [
+       0.35,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "pitch": 5200
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 90.0,
+      "hardness": 0.9,
+      "detune_cents": 30.0,
+      "modes": 3
+     },
+     "start": 0.15,
+     "length": 0.35,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.24499999999999997,
+       1,
+       "cos"
+      ],
+      [
+       0.35,
+       0
+      ]
+     ],
+     "gain_db": -7,
+     "pitch": 4400
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 90.0,
+      "hardness": 0.9,
+      "detune_cents": 30.0,
+      "modes": 3
+     },
+     "start": 0.22,
+     "length": 0.35,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.24499999999999997,
+       1,
+       "cos"
+      ],
+      [
+       0.35,
+       0
+      ]
+     ],
+     "gain_db": -9,
+     "pitch": 6100
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 90.0,
+      "hardness": 0.9,
+      "detune_cents": 30.0,
+      "modes": 3
+     },
+     "start": 0.31,
+     "length": 0.35,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.24499999999999997,
+       1,
+       "cos"
+      ],
+      [
+       0.35,
+       0
+      ]
+     ],
+     "gain_db": -10,
+     "pitch": 3300
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 90.0,
+      "hardness": 0.9,
+      "detune_cents": 30.0,
+      "modes": 3
+     },
+     "start": 0.43,
+     "length": 0.35,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.24499999999999997,
+       1,
+       "cos"
+      ],
+      [
+       0.35,
+       0
+      ]
+     ],
+     "gain_db": -12,
+     "pitch": 5600
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 90.0,
+      "hardness": 0.9,
+      "detune_cents": 30.0,
+      "modes": 3
+     },
+     "start": 0.58,
+     "length": 0.35,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.24499999999999997,
+       1,
+       "cos"
+      ],
+      [
+       0.35,
+       0
+      ]
+     ],
+     "gain_db": -14,
+     "pitch": 4800
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 90.0,
+      "hardness": 0.9,
+      "detune_cents": 30.0,
+      "modes": 3
+     },
+     "start": 0.74,
+     "length": 0.35,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.24499999999999997,
+       1,
+       "cos"
+      ],
+      [
+       0.35,
+       0
+      ]
+     ],
+     "gain_db": -16,
+     "pitch": 3700
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 200,
+     "high_cut_hz": 14000
+    },
+    "room": {
+     "size": 0.9,
+     "decay": 0.6,
+     "mix": 0.15
+    }
+   },
+   "variants": 5,
+   "vary": {
+    "pitch_cents": 220,
+    "time_pct": 10,
+    "gain_db": 2
+   },
+   "trim_db": -6.0,
+   "peak_at": 0.01,
+   "style": false,
+   "crackle": true
+  },
+  {
+   "id": "thrown_wood",
+   "category": "impact",
+   "notes": "A wooden item (a crate, a plank) landing on the floor and skidding to rest.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.2,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.2,
+       0
+      ]
+     ],
+     "gain_db": -2.0,
+     "pitch": [
+      [
+       0,
+       150,
+       "exp"
+      ],
+      [
+       0.05,
+       70
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 6.0,
+      "hardness": 0.5,
+      "detune_cents": 14.0,
+      "modes": 5
+     },
+     "start": 0.0,
+     "length": 0.3,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.21,
+       1,
+       "cos"
+      ],
+      [
+       0.3,
+       0
+      ]
+     ],
+     "pitch": 180
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.03,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.03,
+       0
+      ]
+     ],
+     "gain_db": 9.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 1000,
+      "q": 0.9
+     }
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 5.0,
+      "hardness": 0.4,
+      "detune_cents": 14.0,
+      "modes": 4
+     },
+     "start": 0.11,
+     "length": 0.16,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.11199999999999999,
+       1,
+       "cos"
+      ],
+      [
+       0.16,
+       0
+      ]
+     ],
+     "gain_db": -9.0,
+     "pitch": 260
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 5.0,
+      "hardness": 0.3,
+      "detune_cents": 14.0,
+      "modes": 3
+     },
+     "start": 0.19,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.08399999999999999,
+       1,
+       "cos"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -15.0,
+     "pitch": 300
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 60,
+     "high_cut_hz": 10000
+    },
+    "room": {
+     "size": 0.8,
+     "decay": 0.4,
+     "mix": 0.1
+    }
+   },
+   "variants": 5,
+   "vary": {
+    "pitch_cents": 200,
+    "time_pct": 10,
+    "gain_db": 2
+   },
+   "trim_db": -12.0,
+   "peak_at": 0.006,
+   "style": false
+  },
+  {
+   "id": "thrown_metal",
+   "category": "impact",
+   "notes": "A metal item (a canister, a tool) hitting the floor: clank, ring and a bounce.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.005,
+     "env": [
+      [
+       0,
+       1,
+       "db"
+      ],
+      [
+       0.005,
+       0
+      ]
+     ],
+     "gain_db": -5.0,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 3000,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 14.0,
+      "hardness": 0.8,
+      "detune_cents": 18.0,
+      "modes": 8
+     },
+     "start": 0.0,
+     "length": 0.5,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.35,
+       1,
+       "cos"
+      ],
+      [
+       0.5,
+       0
+      ]
+     ],
+     "gain_db": -2.0,
+     "pitch": 520
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 60.0,
+      "hardness": 0.9,
+      "detune_cents": 25.0,
+      "modes": 4
+     },
+     "start": 0.0,
+     "length": 0.7,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.48999999999999994,
+       1,
+       "cos"
+      ],
+      [
+       0.7,
+       0
+      ]
+     ],
+     "gain_db": -17.0,
+     "pitch": 1440
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.15,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.15,
+       0
+      ]
+     ],
+     "gain_db": -5.0,
+     "pitch": [
+      [
+       0,
+       160,
+       "exp"
+      ],
+      [
+       0.04,
+       75
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 14.0,
+      "hardness": 0.6,
+      "detune_cents": 18.0,
+      "modes": 6
+     },
+     "start": 0.17,
+     "length": 0.3,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.21,
+       1,
+       "cos"
+      ],
+      [
+       0.3,
+       0
+      ]
+     ],
+     "gain_db": -12.0,
+     "pitch": 560
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 14.0,
+      "hardness": 0.5,
+      "detune_cents": 18.0,
+      "modes": 5
+     },
+     "start": 0.29,
+     "length": 0.2,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.13999999999999999,
+       1,
+       "cos"
+      ],
+      [
+       0.2,
+       0
+      ]
+     ],
+     "gain_db": -19.0,
+     "pitch": 600
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 80,
+     "high_cut_hz": 12000
+    },
+    "room": {
+     "size": 1.0,
+     "decay": 0.7,
+     "mix": 0.14
+    }
+   },
+   "variants": 5,
+   "vary": {
+    "pitch_cents": 220,
+    "time_pct": 10,
+    "gain_db": 2
+   },
+   "trim_db": -10.0,
+   "peak_at": 0.006,
+   "style": false
+  },
+  {
+   "id": "thrown_soft",
+   "category": "impact",
+   "notes": "A soft item (a sack, a cloth bundle) dropping on straw: low pat with a rustle.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.18,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.18,
+       0
+      ]
+     ],
+     "gain_db": -1.0,
+     "pitch": [
+      [
+       0,
+       90,
+       "exp"
+      ],
+      [
+       0.06,
+       52
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.0,
+     "length": 0.14,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.01,
+       1,
+       "db"
+      ],
+      [
+       0.14,
+       0
+      ]
+     ],
+     "gain_db": 6.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 320,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.01,
+     "length": 0.18,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.04,
+       1,
+       "cos"
+      ],
+      [
+       0.18,
+       0
+      ]
+     ],
+     "gain_db": -6.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 1400,
+      "q": 0.5
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 45,
+     "high_cut_hz": 7000
+    }
+   },
+   "variants": 5,
+   "vary": {
+    "pitch_cents": 200,
+    "time_pct": 12,
+    "gain_db": 2
+   },
+   "trim_db": -14.0,
+   "peak_at": 0.008,
+   "style": false
+  },
+  {
+   "id": "amb_barn_night",
+   "category": "ambience",
+   "notes": "Barn interior at night, 20 s loop, stereo: low air, wind through boards, a faint hiss, two timber creaks.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.0,
+     "length": 20.0,
+     "gain_db": -10.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 200,
+      "q": 0.7071
+     },
+     "spread": 1.0
+    },
+    {
+     "source": {
+      "type": "wind",
+      "band_hz": 90,
+      "turbulence": 0.35,
+      "gust_hz": 0.07
+     },
+     "start": 0.0,
+     "length": 20.0,
+     "gain_db": -8.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 1600,
+      "q": 0.7071
+     },
+     "spread": 1.0
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 20.0,
+     "gain_db": -26.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 2800,
+      "q": 0.7
+     },
+     "spread": 1.0
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 6.2,
+     "length": 0.9,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.25,
+       1,
+       "cos"
+      ],
+      [
+       0.9,
+       0
+      ]
+     ],
+     "gain_db": -10.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 520,
+      "q": 6.0
+     },
+     "tremolo": {
+      "rate_hz": 19,
+      "depth": 0.8
+     },
+     "pitch": [
+      [
+       0,
+       190,
+       "exp"
+      ],
+      [
+       0.9,
+       160
+      ]
+     ],
+     "pan": -0.4
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 14.1,
+     "length": 1.3,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.4,
+       1,
+       "cos"
+      ],
+      [
+       1.3,
+       0
+      ]
+     ],
+     "gain_db": -1.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 430,
+      "q": 6.0
+     },
+     "tremolo": {
+      "rate_hz": 16,
+      "depth": 0.8
+     },
+     "pitch": [
+      [
+       0,
+       140,
+       "exp"
+      ],
+      [
+       1.3,
+       170
+      ]
+     ],
+     "pan": 0.5
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 30,
+     "high_cut_hz": 9000
+    },
+    "room": {
+     "size": 1.6,
+     "decay": 1.2,
+     "mix": 0.2
+    }
+   },
+   "use": "loop",
+   "loop": {
+    "seconds": 20.0
+   },
+   "channels": 2,
+   "variants": 2,
+   "vary": {
+    "pitch_cents": 40,
+    "gain_db": 1.0,
+    "scatter_s": 3.0
+   },
+   "trim_db": -20.0,
+   "style": false
+  },
+  {
+   "id": "amb_room_hum",
+   "category": "ambience",
+   "notes": "Indoor room tone, 12 s loop: mains hum at 50 Hz and its harmonics with a quiet air bed; a flickering light would sit on it.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 12.0,
+     "gain_db": -6.0,
+     "pitch": 50.0
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 12.0,
+     "gain_db": -12.0,
+     "pitch": 100.0
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 12.0,
+     "gain_db": -20.0,
+     "pitch": 150.0
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 12.0,
+     "gain_db": -30.0,
+     "pitch": 250.0
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 12.0,
+     "gain_db": -18.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 700,
+      "q": 0.7071
+     },
+     "spread": 0.6
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.0,
+     "length": 12.0,
+     "gain_db": -10.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 120,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 30,
+     "high_cut_hz": 6000
+    }
+   },
+   "use": "loop",
+   "loop": {
+    "seconds": 12.0
+   },
+   "channels": 2,
+   "variants": 2,
+   "vary": {
+    "gain_db": 1.0
+   },
+   "trim_db": -22.0,
+   "style": false
+  },
+  {
+   "id": "amb_night_outside",
+   "category": "ambience",
+   "notes": "A night outside the barn, 18 s loop, stereo: steady low wind, hiss of grass, distant crickets in bursts.",
+   "layers": [
+    {
+     "source": {
+      "type": "wind",
+      "band_hz": 140,
+      "turbulence": 0.28,
+      "gust_hz": 0.09
+     },
+     "start": 0.0,
+     "length": 18.0,
+     "gain_db": -3.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 2400,
+      "q": 0.7071
+     },
+     "spread": 1.0
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 18.0,
+     "gain_db": -24.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 4500,
+      "q": 0.6
+     },
+     "spread": 1.0
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 1.0,
+     "length": 0.55,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.04,
+       1,
+       "cos"
+      ],
+      [
+       0.45,
+       0.8,
+       "cos"
+      ],
+      [
+       0.55,
+       0
+      ]
+     ],
+     "gain_db": -20.0,
+     "tremolo": {
+      "rate_hz": 36,
+      "depth": 1.0
+     },
+     "pitch": 4300,
+     "pan": -0.6
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 3.1,
+     "length": 0.55,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.04,
+       1,
+       "cos"
+      ],
+      [
+       0.45,
+       0.8,
+       "cos"
+      ],
+      [
+       0.55,
+       0
+      ]
+     ],
+     "gain_db": -20.0,
+     "tremolo": {
+      "rate_hz": 36,
+      "depth": 1.0
+     },
+     "pitch": 4450,
+     "pan": -0.6
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 5.6,
+     "length": 0.55,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.04,
+       1,
+       "cos"
+      ],
+      [
+       0.45,
+       0.8,
+       "cos"
+      ],
+      [
+       0.55,
+       0
+      ]
+     ],
+     "gain_db": -20.0,
+     "tremolo": {
+      "rate_hz": 36,
+      "depth": 1.0
+     },
+     "pitch": 4200,
+     "pan": -0.6
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 8.2,
+     "length": 0.55,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.04,
+       1,
+       "cos"
+      ],
+      [
+       0.45,
+       0.8,
+       "cos"
+      ],
+      [
+       0.55,
+       0
+      ]
+     ],
+     "gain_db": -20.0,
+     "tremolo": {
+      "rate_hz": 36,
+      "depth": 1.0
+     },
+     "pitch": 4500,
+     "pan": 0.6
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 10.7,
+     "length": 0.55,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.04,
+       1,
+       "cos"
+      ],
+      [
+       0.45,
+       0.8,
+       "cos"
+      ],
+      [
+       0.55,
+       0
+      ]
+     ],
+     "gain_db": -20.0,
+     "tremolo": {
+      "rate_hz": 36,
+      "depth": 1.0
+     },
+     "pitch": 4350,
+     "pan": 0.6
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 13.5,
+     "length": 0.55,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.04,
+       1,
+       "cos"
+      ],
+      [
+       0.45,
+       0.8,
+       "cos"
+      ],
+      [
+       0.55,
+       0
+      ]
+     ],
+     "gain_db": -20.0,
+     "tremolo": {
+      "rate_hz": 36,
+      "depth": 1.0
+     },
+     "pitch": 4250,
+     "pan": -0.6
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 16.0,
+     "length": 0.55,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.04,
+       1,
+       "cos"
+      ],
+      [
+       0.45,
+       0.8,
+       "cos"
+      ],
+      [
+       0.55,
+       0
+      ]
+     ],
+     "gain_db": -20.0,
+     "tremolo": {
+      "rate_hz": 36,
+      "depth": 1.0
+     },
+     "pitch": 4400,
+     "pan": 0.6
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 40,
+     "high_cut_hz": 10000
+    }
+   },
+   "use": "loop",
+   "loop": {
+    "seconds": 18.0
+   },
+   "channels": 2,
+   "variants": 2,
+   "vary": {
+    "gain_db": 1.0,
+    "scatter_s": 2.0
+   },
+   "trim_db": -20.0,
+   "style": false
+  },
+  {
+   "id": "step_wood_muffled",
+   "category": "foley",
+   "notes": "One footstep on old plank flooring: dull board knock, low thump, a faint board creak and a heel scuff. Muffled: high cut at 650 Hz.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.2,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.2,
+       0
+      ]
+     ],
+     "gain_db": -1.0,
+     "pitch": [
+      [
+       0,
+       120,
+       "exp"
+      ],
+      [
+       0.05,
+       62
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 7.0,
+      "hardness": 0.35,
+      "detune_cents": 15.0,
+      "modes": 5
+     },
+     "start": 0.0,
+     "length": 0.22,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.154,
+       1,
+       "cos"
+      ],
+      [
+       0.22,
+       0
+      ]
+     ],
+     "gain_db": -3.0,
+     "pitch": 150
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.05,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.05,
+       0
+      ]
+     ],
+     "gain_db": 8.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 900,
+      "q": 0.9
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.045,
+     "length": 0.1,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.02,
+       1,
+       "db"
+      ],
+      [
+       0.1,
+       0
+      ]
+     ],
+     "gain_db": -3.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 1500,
+      "q": 0.7
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.03,
+     "length": 0.16,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.03,
+       1
+      ],
+      [
+       0.16,
+       0
+      ]
+     ],
+     "gain_db": -30.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 700,
+      "q": 4.0
+     },
+     "tremolo": {
+      "rate_hz": 50,
+      "depth": 0.8
+     },
+     "pitch": [
+      [
+       0,
+       330
+      ],
+      [
+       0.16,
+       270
+      ]
+     ]
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 60,
+     "high_cut_hz": 650
+    },
+    "tilt": {
+     "db": -6.0
+    }
+   },
+   "variants": 6,
+   "vary": {
+    "pitch_cents": 90,
+    "time_pct": 8,
+    "cutoff_cents": 160,
+    "gain_db": 1.5
+   },
+   "trim_db": -18.0,
+   "peak_at": 0.012,
+   "style": false
+  },
+  {
+   "id": "step_concrete_muffled",
+   "category": "foley",
+   "notes": "One footstep on bare concrete: hard heel tick, short dull knock, grit under the sole. Muffled: high cut at 650 Hz.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.006,
+     "env": [
+      [
+       0,
+       1,
+       "db"
+      ],
+      [
+       0.006,
+       0
+      ]
+     ],
+     "gain_db": -4.0,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 2200,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.035,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.001,
+       1,
+       "db"
+      ],
+      [
+       0.035,
+       0
+      ]
+     ],
+     "gain_db": 9.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 1100,
+      "q": 1.0
+     }
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 5.0,
+      "hardness": 0.7,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.0,
+     "length": 0.16,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.11199999999999999,
+       1,
+       "cos"
+      ],
+      [
+       0.16,
+       0
+      ]
+     ],
+     "gain_db": -5.0,
+     "pitch": 230
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -8.0,
+     "pitch": [
+      [
+       0,
+       100,
+       "exp"
+      ],
+      [
+       0.04,
+       60
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.05,
+     "length": 0.08,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.012,
+       1,
+       "db"
+      ],
+      [
+       0.08,
+       0
+      ]
+     ],
+     "gain_db": -17.0,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 3200,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 60,
+     "high_cut_hz": 650
+    },
+    "tilt": {
+     "db": -6.0
+    }
+   },
+   "variants": 6,
+   "vary": {
+    "pitch_cents": 90,
+    "time_pct": 8,
+    "cutoff_cents": 160,
+    "gain_db": 1.5
+   },
+   "trim_db": -17.0,
+   "peak_at": 0.012,
+   "style": false
+  },
+  {
+   "id": "door_creak_muffled",
+   "category": "impact",
+   "notes": "A heavy old door opening on a dry hinge: stick-slip squeal that rises, wood groan under it, latch tick at the start. Muffled: high cut at 650 Hz.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -12.0,
+     "pitch": [
+      [
+       0,
+       90,
+       "exp"
+      ],
+      [
+       0.08,
+       70
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 6.0,
+      "hardness": 0.6,
+      "detune_cents": 15.0,
+      "modes": 3
+     },
+     "start": 0.0,
+     "length": 0.1,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.06999999999999999,
+       1,
+       "cos"
+      ],
+      [
+       0.1,
+       0
+      ]
+     ],
+     "gain_db": -12.0,
+     "pitch": 520
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.1,
+     "length": 1.7,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.12,
+       1,
+       "cos"
+      ],
+      [
+       1.2,
+       0.9,
+       "cos"
+      ],
+      [
+       1.7,
+       0
+      ]
+     ],
+     "gain_db": -6.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        700,
+        "exp"
+       ],
+       [
+        0.8,
+        1500,
+        "exp"
+       ],
+       [
+        1.7,
+        900
+       ]
+      ],
+      "q": 6.0
+     },
+     "vibrato": {
+      "rate_hz": 3.1,
+      "depth_cents": 35
+     },
+     "tremolo": {
+      "rate_hz": 23,
+      "depth": 0.85
+     },
+     "pitch": [
+      [
+       0,
+       180,
+       "exp"
+      ],
+      [
+       0.5,
+       235,
+       "exp"
+      ],
+      [
+       1.1,
+       310,
+       "exp"
+      ],
+      [
+       1.7,
+       260
+      ]
+     ],
+     "drive": 0.25
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "pulse"
+     },
+     "start": 0.1,
+     "length": 1.7,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.2,
+       1,
+       "cos"
+      ],
+      [
+       1.0,
+       0.6,
+       "cos"
+      ],
+      [
+       1.7,
+       0
+      ]
+     ],
+     "gain_db": -16.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 1900,
+      "q": 8.0
+     },
+     "tremolo": {
+      "rate_hz": 31,
+      "depth": 0.9
+     },
+     "pitch": [
+      [
+       0,
+       365,
+       "exp"
+      ],
+      [
+       1.7,
+       520
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.1,
+     "length": 1.7,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.3,
+       1,
+       "cos"
+      ],
+      [
+       1.3,
+       0.8,
+       "cos"
+      ],
+      [
+       1.7,
+       0
+      ]
+     ],
+     "gain_db": -4.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 420,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 60,
+     "high_cut_hz": 650
+    },
+    "room": {
+     "size": 0.9,
+     "decay": 0.7,
+     "mix": 0.14
+    },
+    "tilt": {
+     "db": -6.0
+    }
+   },
+   "variants": 4,
+   "vary": {
+    "pitch_cents": 150,
+    "time_pct": 12,
+    "cutoff_cents": 200,
+    "gain_db": 2
+   },
+   "trim_db": -11.0,
+   "style": false,
+   "crackle": true
+  },
+  {
+   "id": "growl_near_muffled",
+   "category": "creature",
+   "notes": "A low rough growl of something large, close (2.4 s): roughness flutter at 42-67 Hz over a chest-low saw. Muffled: high cut at 650 Hz.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.0,
+     "length": 2.4,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.48,
+       1,
+       "cos"
+      ],
+      [
+       1.68,
+       0.9,
+       "cos"
+      ],
+      [
+       2.4,
+       0
+      ]
+     ],
+     "gain_db": -2.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": [
+       [
+        0,
+        260,
+        "exp"
+       ],
+       [
+        0.96,
+        820,
+        "exp"
+       ],
+       [
+        2.4,
+        300
+       ]
+      ],
+      "q": 2.5
+     },
+     "vibrato": {
+      "rate_hz": 5.2,
+      "depth_cents": 30
+     },
+     "tremolo": {
+      "rate_hz": 42,
+      "depth": 0.75
+     },
+     "pitch": [
+      [
+       0,
+       66,
+       "exp"
+      ],
+      [
+       1.08,
+       73.92,
+       "exp"
+      ],
+      [
+       2.4,
+       48
+      ]
+     ],
+     "drive": 0.45
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "pulse"
+     },
+     "start": 0.0,
+     "length": 2.4,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.72,
+       1,
+       "cos"
+      ],
+      [
+       1.7999999999999998,
+       0.7,
+       "cos"
+      ],
+      [
+       2.4,
+       0
+      ]
+     ],
+     "gain_db": -10.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        380,
+        "exp"
+       ],
+       [
+        1.2,
+        720,
+        "exp"
+       ],
+       [
+        2.4,
+        420
+       ]
+      ],
+      "q": 5.0
+     },
+     "tremolo": {
+      "rate_hz": 67,
+      "depth": 0.8
+     },
+     "pitch": [
+      [
+       0,
+       133.32,
+       "exp"
+      ],
+      [
+       2.4,
+       93.6
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 2.4,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.72,
+       1,
+       "cos"
+      ],
+      [
+       1.92,
+       0.6,
+       "cos"
+      ],
+      [
+       2.4,
+       0
+      ]
+     ],
+     "gain_db": -9.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 650,
+      "q": 1.3
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 45,
+     "high_cut_hz": 650
+    },
+    "saturation": {
+     "drive": 0.3,
+     "mix": 0.4
+    },
+    "room": {
+     "size": 0.8,
+     "decay": 0.5,
+     "mix": 0.1
+    },
+    "tilt": {
+     "db": -6.0
+    }
+   },
+   "variants": 4,
+   "vary": {
+    "pitch_cents": 160,
+    "time_pct": 10,
+    "cutoff_cents": 250,
+    "gain_db": 2
+   },
+   "trim_db": -9.0,
+   "style": false
+  },
+  {
+   "id": "heartbeat_slow_muffled",
+   "category": "ambience",
+   "notes": "Resting heartbeat, 1.2 s a beat (50 bpm), lub-dub; one beat per loop. Muffled: high cut at 380 Hz.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.42,
+     "length": 0.17,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.17,
+       0
+      ]
+     ],
+     "pitch": [
+      [
+       0,
+       78.0,
+       "exp"
+      ],
+      [
+       0.04,
+       52
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.42,
+     "length": 0.102,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.004,
+       1,
+       "db"
+      ],
+      [
+       0.10200000000000001,
+       0
+      ]
+     ],
+     "gain_db": 3.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 180,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.69,
+     "length": 0.15,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.15,
+       0
+      ]
+     ],
+     "gain_db": -4.0,
+     "pitch": [
+      [
+       0,
+       69.0,
+       "exp"
+      ],
+      [
+       0.04,
+       46
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.69,
+     "length": 0.09,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.004,
+       1,
+       "db"
+      ],
+      [
+       0.09,
+       0
+      ]
+     ],
+     "gain_db": -1.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 180,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.42,
+     "length": 0.17,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.17,
+       0
+      ]
+     ],
+     "gain_db": -18.0,
+     "pitch": 104
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.69,
+     "length": 0.15,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.15,
+       0
+      ]
+     ],
+     "gain_db": -22.0,
+     "pitch": 92
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "brown"
+     },
+     "start": 0.0,
+     "length": 1.2,
+     "gain_db": -46.0,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 90,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "saturation": {
+     "drive": 0.35,
+     "mix": 0.35
+    },
+    "eq": {
+     "high_cut_hz": 380
+    },
+    "tilt": {
+     "db": -6.0
+    }
+   },
+   "use": "loop",
+   "loop": {
+    "seconds": 1.2
+   },
+   "variants": 1,
+   "trim_db": -15.0,
+   "style": false,
+   "channels": 1
+  },
+  {
+   "id": "breath_calm_muffled",
+   "category": "foley",
+   "notes": "One calm breath in and out through the nose (2.2 s), for hiding and idle. Muffled: high cut at 650 Hz.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.8,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.44000000000000006,
+       1,
+       "cos"
+      ],
+      [
+       0.8,
+       0
+      ]
+     ],
+     "gain_db": 4.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        600,
+        "exp"
+       ],
+       [
+        0.8,
+        2200
+       ]
+      ],
+      "q": 1.1
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.9,
+     "length": 1.1,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.275,
+       1,
+       "cos"
+      ],
+      [
+       1.1,
+       0
+      ]
+     ],
+     "gain_db": 2.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        1500,
+        "exp"
+       ],
+       [
+        1.1,
+        500
+       ]
+      ],
+      "q": 1.0
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 200,
+     "high_cut_hz": 650
+    },
+    "tilt": {
+     "db": -6.0
+    }
+   },
+   "variants": 4,
+   "vary": {
+    "pitch_cents": 120,
+    "time_pct": 10,
+    "cutoff_cents": 250,
+    "gain_db": 1.5
+   },
+   "trim_db": -19.0,
+   "style": false
+  },
+  {
+   "id": "breath_panic_muffled",
+   "category": "foley",
+   "notes": "Two fast ragged breaths (1.5 s) for a player running or being hunted. Muffled: high cut at 650 Hz.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.32,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.17600000000000002,
+       1,
+       "cos"
+      ],
+      [
+       0.32,
+       0
+      ]
+     ],
+     "gain_db": 8.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        600,
+        "exp"
+       ],
+       [
+        0.32,
+        2800
+       ]
+      ],
+      "q": 1.1
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.35,
+     "length": 0.38,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.095,
+       1,
+       "cos"
+      ],
+      [
+       0.38,
+       0
+      ]
+     ],
+     "gain_db": 6.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        1900,
+        "exp"
+       ],
+       [
+        0.38,
+        500
+       ]
+      ],
+      "q": 1.0
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.78,
+     "length": 0.3,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.165,
+       1,
+       "cos"
+      ],
+      [
+       0.3,
+       0
+      ]
+     ],
+     "gain_db": 6.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        600,
+        "exp"
+       ],
+       [
+        0.3,
+        2800
+       ]
+      ],
+      "q": 1.1
+     }
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 1.11,
+     "length": 0.36,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.09,
+       1,
+       "cos"
+      ],
+      [
+       0.36,
+       0
+      ]
+     ],
+     "gain_db": 4.0,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        1900,
+        "exp"
+       ],
+       [
+        0.36,
+        500
+       ]
+      ],
+      "q": 1.0
+     }
+    }
+   ],
+   "chain": {
+    "eq": {
+     "low_cut_hz": 250,
+     "high_cut_hz": 650
+    },
+    "saturation": {
+     "drive": 0.2,
+     "mix": 0.3
+    },
+    "tilt": {
+     "db": -6.0
+    }
+   },
+   "variants": 4,
+   "vary": {
+    "pitch_cents": 150,
+    "time_pct": 10,
+    "cutoff_cents": 250,
+    "gain_db": 1.5
+   },
+   "trim_db": -15.0,
+   "style": false
+  }
+ ],
+ "seed": 20060801,
+ "variants": 4,
+ "channels": 1,
+ "level": {
+  "mode": "match",
+  "target_lufs": -16.0,
+  "ceiling_dbtp": -1.0,
+  "limit_db": 6.0
+ },
+ "style": {
+  "tilt_db": -2.0
+ },
+ "notes": "Horror/PS1 set for a first-person co-op game: 6 variants for footsteps, 3 to 5 for most one-shots. Level mode \"match\" with target_lufs -16: a sound has -16 LUFS plus its trim_db (jumpscare_hit 0 = the loudest; one-shots by their loudest 200 ms, loops integrated), and its variants are matched to each other. Loops carry the loop in the WAV smpl chunk. Expected flags: buried_event on the heartbeats (the beats are the whole loop, each is background to the other)."
+}

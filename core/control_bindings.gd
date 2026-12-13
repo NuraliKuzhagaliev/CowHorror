@@ -1,0 +1,158 @@
+class_name ControlBindings
+extends RefCounted
+## Gamepad defaults and key rebinding. Keyboard defaults live in project.godot; the player's own
+## choices are kept in user://bindings.cfg and put over them at start. The gamepad is added in
+## code so the same actions work with an Xbox-style pad out of the box.
+
+const PATH: String = "user://bindings.cfg"
+const SECTION: String = "keys"
+## What the controls screen lets the player change.
+const REBINDABLE: Array[StringName] = [
+	&"move_forward", &"move_back", &"move_left", &"move_right", &"sprint", &"crouch", &"jump", &"interact",
+	&"flashlight", &"drop_item", &"notebook", &"phone", &"push_to_talk",
+]
+## Right stick looks around; these actions only exist for the pad.
+const LOOK_ACTIONS: Dictionary[StringName, Array] = {
+	&"look_left": [JOY_AXIS_RIGHT_X, -1.0], &"look_right": [JOY_AXIS_RIGHT_X, 1.0],
+	&"look_up": [JOY_AXIS_RIGHT_Y, -1.0], &"look_down": [JOY_AXIS_RIGHT_Y, 1.0],
+}
+## Pad buttons by action.
+const PAD_BUTTONS: Dictionary[StringName, JoyButton] = {
+	&"jump": JOY_BUTTON_A, &"crouch": JOY_BUTTON_B, &"interact": JOY_BUTTON_X, &"flashlight": JOY_BUTTON_Y,
+	&"sprint": JOY_BUTTON_LEFT_STICK, &"slot_next": JOY_BUTTON_RIGHT_SHOULDER, &"slot_prev": JOY_BUTTON_LEFT_SHOULDER,
+	&"drop_item": JOY_BUTTON_DPAD_DOWN, &"notebook": JOY_BUTTON_BACK, &"pause": JOY_BUTTON_START,
+	&"phone": JOY_BUTTON_DPAD_UP, &"use_item": JOY_BUTTON_RIGHT_STICK,
+}
+const PAD_AXES: Dictionary[StringName, Array] = {
+	&"move_left": [JOY_AXIS_LEFT_X, -1.0], &"move_right": [JOY_AXIS_LEFT_X, 1.0],
+	&"move_forward": [JOY_AXIS_LEFT_Y, -1.0], &"move_back": [JOY_AXIS_LEFT_Y, 1.0],
+	&"use_item": [JOY_AXIS_TRIGGER_RIGHT, 1.0],
+}
+const DEADZONE: float = 0.2
+
+
+## Adds the pad to every action that has none, then the player's saved keys.
+static func setup() -> void:
+	for action: StringName in LOOK_ACTIONS:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action, DEADZONE)
+		_add_axis(action, LOOK_ACTIONS[action])
+	for action: StringName in PAD_BUTTONS:
+		if InputMap.has_action(action) and not _has_pad_button(action):
+			var button: InputEventJoypadButton = InputEventJoypadButton.new()
+			button.button_index = PAD_BUTTONS[action]
+			InputMap.action_add_event(action, button)
+	for action: StringName in PAD_AXES:
+		if InputMap.has_action(action):
+			_add_axis(action, PAD_AXES[action])
+	load_saved()
+
+
+## The bound keyboard or mouse event of an action, or null.
+static func key_event(action: StringName) -> InputEvent:
+	for event: InputEvent in InputMap.action_get_events(action):
+		if event is InputEventKey or event is InputEventMouseButton:
+			return event
+	return null
+
+
+## Text for the controls screen: "W", "Space", "Mouse 1".
+static func label_of(action: StringName) -> String:
+	var event: InputEvent = key_event(action)
+	if event is InputEventKey:
+		var key: InputEventKey = event
+		var code: Key = key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
+		# The key's place on the keyboard, named by the layout in use when a window exists.
+		if DisplayServer.get_name() != "headless":
+			code = DisplayServer.keyboard_get_keycode_from_physical(code)
+		return OS.get_keycode_string(code)
+	if event is InputEventMouseButton:
+		return "Mouse %d" % (event as InputEventMouseButton).button_index
+	return "-"
+
+
+## Moves an action to a new key or mouse button. A key another action already uses is taken
+## from it (the other action becomes unbound; the screen shows "-").
+static func rebind(action: StringName, event: InputEvent) -> bool:
+	if not action in REBINDABLE or not (event is InputEventKey or event is InputEventMouseButton):
+		return false
+	if event is InputEventKey and (event as InputEventKey).physical_keycode in [KEY_ESCAPE, KEY_NONE]:
+		return false
+	for other: StringName in REBINDABLE:
+		if other == action:
+			continue
+		for existing: InputEvent in InputMap.action_get_events(other):
+			if (existing is InputEventKey or existing is InputEventMouseButton) and existing.is_match(event, true):
+				InputMap.action_erase_event(other, existing)
+	_clear_keys(action)
+	InputMap.action_add_event(action, event)
+	save()
+	return true
+
+
+## Back to the keys of project.godot.
+static func reset() -> void:
+	InputMap.load_from_project_settings()
+	DirAccess.remove_absolute(PATH)
+	setup()
+
+
+static func save() -> void:
+	var config: ConfigFile = ConfigFile.new()
+	for action: StringName in REBINDABLE:
+		var event: InputEvent = key_event(action)
+		if event is InputEventKey:
+			config.set_value(SECTION, action, ["key", (event as InputEventKey).physical_keycode])
+		elif event is InputEventMouseButton:
+			config.set_value(SECTION, action, ["mouse", (event as InputEventMouseButton).button_index])
+		else:
+			config.set_value(SECTION, action, ["none", 0])
+	config.save(PATH)
+
+
+static func load_saved() -> void:
+	var config: ConfigFile = ConfigFile.new()
+	if config.load(PATH) != OK:
+		return
+	for action: StringName in REBINDABLE:
+		var value: Variant = config.get_value(SECTION, action)
+		if not value is Array or (value as Array).size() != 2 or not (value as Array)[1] is int:
+			continue
+		var event: InputEvent = null
+		match str((value as Array)[0]):
+			"key":
+				var key: InputEventKey = InputEventKey.new()
+				key.physical_keycode = int((value as Array)[1]) as Key
+				event = key
+			"mouse":
+				var mouse: InputEventMouseButton = InputEventMouseButton.new()
+				mouse.button_index = int((value as Array)[1]) as MouseButton
+				event = mouse
+		_clear_keys(action)
+		if event != null:
+			InputMap.action_add_event(action, event)
+
+
+## Every keyboard and mouse binding of an action goes (some have two); the pad stays.
+static func _clear_keys(action: StringName) -> void:
+	for event: InputEvent in InputMap.action_get_events(action):
+		if event is InputEventKey or event is InputEventMouseButton:
+			InputMap.action_erase_event(action, event)
+
+
+static func _has_pad_button(action: StringName) -> bool:
+	for event: InputEvent in InputMap.action_get_events(action):
+		if event is InputEventJoypadButton:
+			return true
+	return false
+
+
+static func _add_axis(action: StringName, spec: Array) -> void:
+	for event: InputEvent in InputMap.action_get_events(action):
+		var motion: InputEventJoypadMotion = event as InputEventJoypadMotion
+		if motion != null and motion.axis == spec[0] and signf(motion.axis_value) == signf(float(spec[1])):
+			return
+	var axis: InputEventJoypadMotion = InputEventJoypadMotion.new()
+	axis.axis = spec[0] as JoyAxis
+	axis.axis_value = float(spec[1])
+	InputMap.action_add_event(action, axis)

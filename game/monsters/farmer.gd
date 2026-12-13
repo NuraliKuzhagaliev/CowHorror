@@ -115,7 +115,9 @@ func _build_body() -> void:
 	shape.shape = box
 	shape.position.y = 1.25
 	add_child(shape)
-	add_child(PsxMaterial.spawn(FARMER_MODEL, MODEL_SCALE))
+	var model: Node3D = PsxMaterial.spawn(FARMER_MODEL, MODEL_SCALE)
+	add_child(model)
+	LimbAnimator.attach(model, self, LimbAnimator.Kind.BIPED)
 	if OS.is_debug_build():
 		_label = Label3D.new()
 		_label.position = Vector3(0.0, 3.0, 0.0)

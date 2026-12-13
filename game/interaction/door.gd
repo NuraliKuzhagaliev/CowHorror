@@ -77,6 +77,8 @@ func set_state(state: Dictionary) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _apply_locked(locked: bool) -> void:
+	if is_locked and not locked:
+		Sfx.play_at(self, "door_unlock", _slam_zone.global_position, 0.0, 1.0, 20.0)
 	is_locked = locked
 
 
@@ -97,6 +99,7 @@ func _apply_state(open: bool, angle: float, seconds: float) -> void:
 	if is_zero_approx(seconds):
 		rotation.y = angle
 		return
+	_play_sound(open, seconds)
 	_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	_tween.tween_property(self, "rotation:y", angle, seconds)
 
@@ -104,6 +107,7 @@ func _apply_state(open: bool, angle: float, seconds: float) -> void:
 func _on_interacted(player: Player) -> void:
 	if is_locked:
 		player.show_message("MSG_LOCKED")
+		Sfx.play_at(self, "door_locked", _slam_zone.global_position, -4.0, 1.0, 14.0)
 		return
 	if is_open:
 		if _is_swing_blocked():
@@ -168,6 +172,16 @@ func _open_away_from(point: Vector3, seconds: float) -> void:
 	_apply_state.rpc(true, angle, seconds)
 	var is_slam: bool = is_equal_approx(seconds, SLAM_SECONDS)
 	_make_noise(NoiseSystem.SLAM_RADIUS if is_slam else NoiseSystem.DOOR_RADIUS)
+
+
+## The creak of a door that opens slowly, the crash of one that is thrown, the thud of a shut one.
+func _play_sound(opening: bool, seconds: float) -> void:
+	var sound: String = "door_close"
+	if is_equal_approx(seconds, SLAM_SECONDS):
+		sound = "slam_wood"
+	elif opening:
+		sound = "door_creak_open" if randf() < 0.5 else "door_open"
+	Sfx.play_at(self, sound, _slam_zone.global_position, 0.0, 1.0, 35.0)
 
 
 func _make_noise(radius: float) -> void:

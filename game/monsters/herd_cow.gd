@@ -139,6 +139,7 @@ func _build_body() -> void:
 	add_child(body)
 	var model: Node3D = PsxMaterial.spawn(MODELS[absi(variant if variant >= 0 else str(name).hash()) % MODELS.size()], MODEL_SCALE)
 	add_child(model)
+	LimbAnimator.attach(model, self, LimbAnimator.Kind.QUADRUPED)
 	# The head is its own node so it can turn to follow a player.
 	_head = Node3D.new()
 	add_child(_head)

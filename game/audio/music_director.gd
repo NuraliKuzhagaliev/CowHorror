@@ -4,9 +4,11 @@ extends Node
 ## or hunts the local player, and the barn's ambience. Every peer works out its own tension
 ## from the cow's replicated state, so clients hear it too.
 
-const DRONE: AudioStreamWAV = preload("res://assets/audio/music/drone.wav")
-const CHASE: AudioStreamWAV = preload("res://assets/audio/music/chase.wav")
-const AMBIENCE: AudioStreamWAV = preload("res://assets/audio/sfx/ambience_barn.wav")
+## CC0 recordings (assets/audio/CREDITS.md): a dark drone that never stops, a tense layer for
+## the chase and the hall's own ambience.
+const DRONE: AudioStreamOggVorbis = preload("res://assets/audio/music/lib/drone_cavern.ogg")
+const CHASE: AudioStreamOggVorbis = preload("res://assets/audio/music/lib/chase_infestation.ogg")
+const AMBIENCE: AudioStreamOggVorbis = preload("res://assets/audio/music/lib/ambience_hall.ogg")
 
 ## Beyond this distance (metres) the cow adds no tension.
 const FAR: float = 30.0
@@ -80,11 +82,9 @@ func _apply(value: float) -> void:
 	_ambience.volume_db = _to_db(levels[&"ambience"] * 0.6)
 
 
-func _make_player(stream: AudioStreamWAV, bus: StringName) -> AudioStreamPlayer:
-	var looped: AudioStreamWAV = stream.duplicate() as AudioStreamWAV
-	looped.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	looped.loop_begin = 0
-	looped.loop_end = looped.data.size() / 2
+func _make_player(stream: AudioStreamOggVorbis, bus: StringName) -> AudioStreamPlayer:
+	var looped: AudioStreamOggVorbis = stream.duplicate() as AudioStreamOggVorbis
+	looped.loop = true
 	var player: AudioStreamPlayer = AudioStreamPlayer.new()
 	player.stream = looped
 	player.bus = bus
