@@ -251,3 +251,6 @@ trigger: team reload at CP5.2. `barn_burned` is a flag of the run: set at igniti
   The caller must park the pursuer's own AI first (`process_mode = DISABLED` or `hold_at`).
 * The car is stateful (`Vehicle.get_state/set_state`, group `stateful` for named vehicles). On a CP5.2 reload `Ch5Car` rebuilds the vehicle and the checkpoint puts it back at the chase start,
   unseated, speed 0; `restore_health = false` on the chapter 5 car gives full health (and 0 rams) so a dented car is never reloaded.
+
+## As-built: one ram rule (F1, 2026-12-13)
+`Ch5Chase` no longer hurts the car itself. Its ram event calls `CarPursuit.ram(vehicle, cow)`, the same function the optional pursuit hook uses: allowed only when `MonsterDirector.rams_allowed()` (chapter 5; no Director or no story director means allowed), costs the car 25 % through `Vehicle.take_ram` (four rams wreck it), and slows it by `Ch5Rules.CHASE["ram_slow"]` through `Vehicle.shed_speed`. `DifficultyTable.rams_to_crash`, `Ch5Rules.ram_damage` and `Vehicle.RAM_DAMAGE/RAMS_TO_CRASH` are pinned equal by `tests/test_ram_rule.gd`. A flare hit makes her fall back 40 m (`Ch5ChaseModel.flare_hit`) in both. The scripted `Ch5ChaseCow` stays outside the `monsters` group; the Director's `scripted` flag is still not set in chapter 5 (the controller disables the monsters' processing).

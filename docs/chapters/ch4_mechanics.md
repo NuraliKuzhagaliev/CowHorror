@@ -218,3 +218,9 @@ Restore re-applies: phase flags, light state, grinder, monsters' zones and start
 - Power checks run at the end of the frame, so restoring a checkpoint node by node cannot trip the power-on.
 - The chapter ends when every living player stands in `YardExit` with the keys and the badge taken.
 - Not verified: real multiplayer, audio, the `farm_escape.gd` hook (builder D's file does not exist in this copy).
+
+## 10. As-built: weak barriers, breakable doors, lit places (F1, 2026-12-13)
+- **Weak barriers** (`WeakBarrier`): `BarnNorthPlanks` (the barn's north wall now has a 4.2 m gap closed by planks instead of a solid wall; the doors were never usable), `YardHayStack` (-19.5, 21), `GateCrates` (-12, 43). They are not in the navigation bake, so a monster may path into one and stand there; they break only in chapter 4 after 2 escapes in their zone (zone = nearest `zorka_points` marker), a charge at once, pushing 1.5 s. Saved in checkpoints (`broken`). None lies on a puzzle or exit path (test).
+- **Doors:** barn wing doors and hatch, the five inner house doors and the cold door are `breakable`; Niche, Back, Cellar, Closet and the generator shed door are puzzle doors and never break. No plain door starts locked, so the farmer's 4 s break is dormant in play until a door is locked by a script.
+- **Lit places:** `LitArea` per floodlight (7), the barn, the house and the cellar, lit only while their lamps are on (after power-on).
+- Not verified: how the cow and the farmer behave at the planks on the real navigation mesh (stuck handling, escalation timing), the sounds of a breaking barrier.

@@ -119,12 +119,18 @@ func _scene_args() -> Dictionary:
 
 func _finish() -> void:
 	running = false
-	# The cards take over; a scene still running (the host's clock ran out first) ends here.
-	if _cutscenes != null:
-		_cutscenes.cancel()
+	# The cards take over; a scene still running (the host's clock ran out first) ends on every peer.
+	_end_scene.rpc()
 	finished.emit()
 	if ChapterDirector.current != null:
 		ChapterDirector.current.finish_game()
+
+
+## Every peer drops the ending scene it is still playing (each runs it on its own clock, so it may lag).
+@rpc("authority", "call_local", "reliable")
+func _end_scene() -> void:
+	if _cutscenes != null:
+		_cutscenes.cancel()
 
 
 @rpc("authority", "call_local", "reliable")

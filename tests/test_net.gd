@@ -66,6 +66,22 @@ func test_a_joiner_gets_a_character_and_the_host_cannot_start_until_ready() -> v
 	assert_true(client.get("is_started"))
 
 
+func test_the_start_uses_the_seed_of_a_waiting_saved_game_once() -> void:
+	var host: Node = _new_end()
+	host.call("host", PORT)
+	var client: Node = _new_end()
+	client.call("join", "127.0.0.1", PORT)
+	await wait_until(func() -> bool: return client.get("registry").entries.size() == 2, TIMEOUT_SECONDS)
+	client.call("choose_character", 3)
+	client.call("set_ready", true)
+	await wait_until(func() -> bool: return host.get("registry").can_start(), TIMEOUT_SECONDS)
+	host.set("next_seed", 31)
+	assert_true(host.call("start_game"))
+	assert_eq(SeedService.seed_value, 31, "the host's start took the saved seed")
+	assert_eq(host.get("next_seed"), -1, "used once")
+	SeedService.seed_value = 1
+
+
 func test_nobody_can_join_after_start() -> void:
 	var host: Node = _new_end()
 	host.call("host", PORT)

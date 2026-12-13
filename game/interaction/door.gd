@@ -59,13 +59,21 @@ func _physics_process(_delta: float) -> void:
 func _request_slam() -> void:
 	if not multiplayer.is_server() or is_open or is_locked:
 		return
-	var sender: String = str(multiplayer.get_remote_sender_id())
+	var sender: int = multiplayer.get_remote_sender_id()
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
 		var player: Player = node as Player
-		if str(player.name) != sender:
+		if player == null or player.get_multiplayer_authority() != sender:
 			continue
-		if player.global_position.distance_to(_slam_zone.global_position) <= MAX_SLAM_DISTANCE:
+		if may_slam(player):
 			_set_open(player, SLAM_SECONDS)
+
+
+## Host: whether this player may slam this door now (MA-38): alive, really sprinting (the host copy
+## of the player carries the replicated flag), on foot and within reach of the door. Pure of RPC.
+func may_slam(player: Player) -> bool:
+	if player.is_dead or not player.is_sprinting or player.vehicle != null or player.hiding.is_in_spot():
+		return false
+	return player.global_position.distance_to(_slam_zone.global_position) <= MAX_SLAM_DISTANCE
 
 
 func get_state() -> Dictionary:
@@ -95,6 +103,7 @@ func _apply_locked(locked: bool) -> void:
 func _send_state(peer_id: int) -> void:
 	if multiplayer.is_server():
 		var angle: float = _target_angle if is_open else _closed_angle
+		_apply_locked_quietly.rpc_id(peer_id, is_locked)
 		_apply_state.rpc_id(peer_id, is_open, angle, 0.0)
 
 

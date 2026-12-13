@@ -28,6 +28,8 @@ var sockets: Array[ColourSocket] = []
 var labels: Array[MeshInstance3D] = []
 var lamps: Array[OmniLight3D] = []
 var hatch: Door
+## The planks over the barn's front doors: a weak barrier (chapter 4), nothing a player needs.
+var north_planks: WeakBarrier
 var grinder: Node3D
 
 var _b: GrayBuilder
@@ -75,18 +77,17 @@ func _build_walls() -> void:
 	_b.wall_height = HEIGHT
 	# South end: the far-end doorway, 2.4 m wide. North end: the front doors, shut for good since chapter 3.
 	_b.wall_x(-14.0, 14.0, 0.0, [Vector2(-1.2, 1.2)] as Array[Vector2])
-	_b.wall_x(-14.0, 14.0, -30.0, [] as Array[Vector2])
-	_b.box(s, Vector3(2.0, 3.4, 0.2), Vector3(-1.1, 1.7, -29.7), Color(0.3, 0.2, 0.12), "ShutDoorL")
-	_b.box(s, Vector3(2.0, 3.4, 0.2), Vector3(1.1, 1.7, -29.7), Color(0.3, 0.2, 0.12), "ShutDoorR")
+	_b.wall_x(-14.0, 14.0, -30.0, [Vector2(-2.1, 2.1)] as Array[Vector2])
+	north_planks = _b.weak_barrier("BarnNorthPlanks", Vector3(0.0, HEIGHT / 2.0, -30.0), Vector3(4.2, HEIGHT, 0.3), Color(0.3, 0.2, 0.12))
 	_b.wall_z(-30.0, 0.0, -14.0, [] as Array[Vector2])
 	# The hatch of the feed kitchen in the east wall.
 	_b.wall_z(-30.0, 0.0, 14.0, [Vector2(-9.5, -8.5)] as Array[Vector2])
-	hatch = _b.door("HatchDoor", Vector3(14.0, 0.0, -8.5), false)
+	hatch = _b.door("HatchDoor", Vector3(14.0, 0.0, -8.5), false, 90.0, true)
 	# The east wing: three rooms with 1 m doors (hinges at the far end of each gap).
 	_b.wall_z(-30.0, 0.0, 6.0, [Vector2(-21.0, -20.0), Vector2(-12.0, -11.0), Vector2(-5.0, -4.0)] as Array[Vector2])
-	_b.door("MilkingDoor", Vector3(6.0, 0.0, -20.0), false)
-	_b.door("KitchenDoor", Vector3(6.0, 0.0, -11.0), false)
-	_b.door("OfficeDoor", Vector3(6.0, 0.0, -4.0), false)
+	_b.door("MilkingDoor", Vector3(6.0, 0.0, -20.0), false, 90.0, true)
+	_b.door("KitchenDoor", Vector3(6.0, 0.0, -11.0), false, 90.0, true)
+	_b.door("OfficeDoor", Vector3(6.0, 0.0, -4.0), false, 90.0, true)
 	_b.wall_x(6.0, 14.0, -8.0, [] as Array[Vector2])
 	_b.wall_x(6.0, 14.0, -16.0, [] as Array[Vector2])
 	# The fuse niche in the milking room: a recess closed by a locked door.
@@ -234,6 +235,8 @@ func _cow(node_name: String, at: Vector3, yaw: float) -> HerdCow:
 func _build_lamps() -> void:
 	for at: Vector3 in [Vector3(0.0, 3.5, -4.0), Vector3(0.0, 3.5, -14.0), Vector3(0.0, 3.5, -24.0), Vector3(10.0, 3.0, -4.0), Vector3(10.0, 3.0, -12.0), Vector3(10.0, 3.0, -23.0)]:
 		lamps.append(_b.light(at, Color(1.0, 0.85, 0.6), 1.6, 9.0, false))
+	# The lit barn after power-on: everybody inside is seen from far off (the cow's 20 m, not 10 m).
+	_b.lit_area("BarnLit", Vector3(0.0, 2.5, -15.0), Vector3(28.0, 5.0, 30.0), lamps)
 
 
 # ---- the rules ----------------------------------------------------------------------------

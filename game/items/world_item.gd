@@ -9,6 +9,8 @@ signal made_noise(radius: float)
 enum State { IN_WORLD, HELD, CONSUMED }
 
 const GROUP: StringName = &"items"
+## A lit hand flare is in this group while it burns (host only): the monsters react to it (MA-32).
+const BURNING_GROUP: StringName = &"burning_flares"
 ## Items have their own physics layer, so players walk through them.
 const LAYER: int = 1 << 2
 const MASK: int = 1 | LAYER
@@ -119,9 +121,15 @@ func _cast_shadows(on: bool) -> void:
 		)
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if not multiplayer.is_server():
 		return
+	if is_burning():
+		_burn_left -= delta
+		if _burn_left <= 0.0:
+			extinguish()
+			_apply_consumed.rpc()
+			return
 	if helper_id != 0:
 		_check_reach()
 	if state != State.IN_WORLD:
@@ -147,6 +155,26 @@ func is_lost() -> bool:
 	return global_position.y < home.y - KILL_DEPTH or global_position.distance_to(home) > MAX_DISTANCE_FROM_HOME
 
 
+## Seconds of burning left (a lit hand flare), 0 when it is not lit.
+var _burn_left: float = 0.0
+
+
+func is_burning() -> bool:
+	return _burn_left > 0.0
+
+
+## Host only: a hand flare is lit (a throw lights it) and burns for `data.burn_seconds`.
+func ignite() -> void:
+	if multiplayer.is_server() and data.burn_seconds > 0.0 and state != State.CONSUMED:
+		_burn_left = data.burn_seconds
+		add_to_group(BURNING_GROUP)
+
+
+func extinguish() -> void:
+	_burn_left = 0.0
+	remove_from_group(BURNING_GROUP)
+
+
 ## Which lit fuse counts; taking the item back or a second throw cancels the older one.
 var _fuse_id: int = 0
 
@@ -158,8 +186,9 @@ func get_state() -> Dictionary:
 
 ## Host only: a held item goes back to the world; the snapshot's inventories hand it out again.
 func set_state(snapshot: Dictionary) -> void:
-	# A fuse lit after the checkpoint must not go off in the restored world.
+	# A fuse lit after the checkpoint must not go off in the restored world, nor a flare burn on.
 	_fuse_id += 1
+	extinguish()
 	if int(snapshot.get("state", State.IN_WORLD)) == State.CONSUMED:
 		_apply_consumed.rpc()
 		return
@@ -185,11 +214,36 @@ func let_go_helper() -> void:
 ## Host only: back into the world, moving.
 func release(at: Vector3, velocity: Vector3) -> void:
 	_apply_released.rpc(at, velocity)
+	if data.ring_delay > 0.0:
+		_start_alarm()
+
+
+## Host only: a placed alarm clock rings after its delay, a pulse of noise every second.
+## Taken back into somebody's hands, or placed again, the older ring stops.
+func _start_alarm() -> void:
+	_fuse_id += 1
+	var id: int = _fuse_id
+	get_tree().create_timer(data.ring_delay).timeout.connect(_ring.bind(id, data.ring_seconds))
+
+
+func _ring(id: int, seconds_left: float) -> void:
+	if state != State.IN_WORLD or id != _fuse_id or seconds_left <= 0.0:
+		return
+	NoiseSystem.report(global_position, data.ring_radius, NoiseSystem.Kind.ITEM)
+	_apply_ring_sound.rpc()
+	get_tree().create_timer(1.0).timeout.connect(_ring.bind(id, seconds_left - 1.0))
+
+
+## STUB sound (see docs/SOUND_TODO.md): a metal tick until a real bell is recorded.
+@rpc("authority", "call_local", "reliable")
+func _apply_ring_sound() -> void:
+	Sfx.play_at(self, "hit_metal", global_position, -2.0, 1.6, 30.0)
 
 
 ## Host only: thrown. Only a throw lights a firecracker's fuse; dropping one is safe.
 func throw(at: Vector3, velocity: Vector3) -> void:
 	release(at, velocity)
+	ignite()
 	if data.fuse_seconds > 0.0:
 		_fuse_id += 1
 		get_tree().create_timer(data.fuse_seconds).timeout.connect(_burst.bind(_fuse_id))
@@ -261,6 +315,7 @@ func _apply_released(at: Vector3, velocity: Vector3) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _apply_consumed() -> void:
+	extinguish()
 	_leave_hands()
 	state = State.CONSUMED
 	holder_id = 0

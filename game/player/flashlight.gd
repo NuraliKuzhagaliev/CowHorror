@@ -114,9 +114,19 @@ func drain(seconds: float) -> void:
 func is_monster_near() -> bool:
 	for node: Node in get_tree().get_nodes_in_group(MONSTER_GROUP):
 		var monster: Node3D = node as Node3D
-		if monster != null and global_position.distance_to(monster.global_position) <= MONSTER_WARNING_DISTANCE:
+		if monster == null or not _is_on_stage(monster):
+			continue
+		if global_position.distance_to(monster.global_position) <= MONSTER_WARNING_DISTANCE:
 			return true
 	return false
+
+
+## A monster waiting backstage is hidden and out of play: it must not make the beam flicker.
+func _is_on_stage(monster: Node3D) -> bool:
+	if not monster.is_visible_in_tree():
+		return false
+	var cow: Zorka = monster as Zorka
+	return cow == null or cow.state != Zorka.State.BACKSTAGE
 
 
 ## An uneven on/off pattern that changes several times a second.

@@ -52,6 +52,8 @@ const SOUND_FILES: Dictionary[String, String] = {
 var doors_broken: int = 0
 
 var _hurry_until: float = 0.0
+## The flare (instance id) he last went to look at.
+var _drawn_by: int = 0
 
 var _breaking: Door
 var _break_left: float = 0.0
@@ -81,6 +83,19 @@ func _ready() -> void:
 
 
 func is_farmer() -> bool:
+	return true
+
+
+## A burning hand flare draws him (GDD 9.3 [SHOULD]): when he is not hunting he goes to look at its light,
+## once per flare, and only inside his draw range.
+func _flare_drawn(flare: WorldItem) -> bool:
+	if is_hunting() or state in [State.STUNNED, State.FLEE, State.CHECK_SPOT]:
+		return true
+	var id: int = flare.get_instance_id()
+	if _drawn_by != id and _flat_distance(flare.global_position) <= HandFlares.FARMER_DRAW_RANGE:
+		_drawn_by = id
+		_goal = flare.global_position
+		_enter(State.INVESTIGATE, INVESTIGATE_SECONDS)
 	return true
 
 

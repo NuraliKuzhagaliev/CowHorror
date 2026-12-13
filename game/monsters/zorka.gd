@@ -60,6 +60,8 @@ const GRAVITY: float = 20.0
 ## Share of a vehicle's speed she matches, and the most she ever runs.
 const VEHICLE_MATCH: float = 0.9
 const VEHICLE_MATCH_CAP: float = 12.5
+## A burning flare is looked at from this far (the farmer is drawn from further, `HandFlares`).
+const FLARE_SEEN_RANGE: float = HandFlares.FARMER_DRAW_RANGE
 const BELL_EVERY: float = 0.5
 const BREATH_EVERY: float = 1.8
 const SOUND_PATH: String = "res://assets/audio/sfx/cow_%s.wav"
@@ -86,8 +88,20 @@ var lose_seconds: float = LOSE_SECONDS
 var min_noise_radius: float = 0.0
 ## The bell rings when she moves and is silent when she stops to listen.
 var bell_ringing: bool = false
-## 0 to 1: how much she has made out of what she is looking at.
-var sight_meter: float = 0.0
+## 0 to 1: how much she has made out of what she is looking at. One meter per player (MA-34): reading
+## gives the fullest, writing 0 empties them all (a flare, a catch), any other value sets them all.
+var sight_meter: float = 0.0:
+	get:
+		var fullest: float = 0.0
+		for value: float in _meters.values():
+			fullest = maxf(fullest, value)
+		return fullest
+	set(value):
+		if value <= 0.0:
+			_meters.clear()
+		else:
+			for peer: int in _meters.keys():
+				_meters[peer] = value
 ## Chapter 3 has no hiding-spot checks (docs/GDD.md section 9.2).
 var checks_enabled: bool = true
 ## Whether a checkpoint saves and restores this monster (levels that place their monsters
@@ -110,6 +124,8 @@ var _immune_until: float = 0.0
 var _patrol_until: float = 0.0
 var _clock: float = 0.0
 var _heat: Dictionary[int, float] = {}
+## Peer id -> that player's own sight meter.
+var _meters: Dictionary[int, float] = {}
 var _could_see: Dictionary[int, bool] = {}
 var _rolled_at: Dictionary[int, float] = {}
 var _check_spot: HideSpot
@@ -211,10 +227,7 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	if not multiplayer.is_server():
 		return
-	var count: int = get_tree().get_nodes_in_group(&"players").size()
-	if count != _players_counted:
-		_players_counted = count
-		difficulty = DifficultyTable.for_players(count)
+	_sync_difficulty()
 	_decay_heat(delta)
 	_try_pending_backstage()
 	var candidates: Array[Dictionary] = _candidates()
@@ -223,6 +236,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_update_sight(candidates, delta)
 		_think(candidates, delta)
+	_react_to_flares()
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	else:
@@ -233,6 +247,17 @@ func _physics_process(delta: float) -> void:
 	if _ticks % SEND_EVERY_TICKS == 0:
 		_apply_pose.rpc(global_transform, state, bell_ringing)
 	_update_label()
+
+
+## The numbers of the table for the team size. With a Director the table changes only at a checkpoint
+## (MA-37); without one (a bare test level) it follows the head count at once.
+func _sync_difficulty() -> void:
+	var count: int = get_tree().get_nodes_in_group(&"players").size()
+	if MonsterDirector.current != null:
+		difficulty = MonsterDirector.current.difficulty_for(count)
+	elif count != _players_counted:
+		_players_counted = count
+		difficulty = DifficultyTable.for_players(count)
 
 
 func _process(delta: float) -> void:
@@ -498,6 +523,25 @@ func is_farmer() -> bool:
 	return false
 
 
+## A burning hand flare (MA-32): the cow keeps 3 m from it, whatever she is doing; the farmer overrides
+## `_flare_drawn` to walk to it. Not during the doom sequence.
+func _react_to_flares() -> void:
+	if _is_doom() or state == State.BACKSTAGE:
+		return
+	var flare: WorldItem = HandFlares.nearest(get_tree(), global_position, FLARE_SEEN_RANGE)
+	if flare == null:
+		return
+	if _flare_drawn(flare):
+		return
+	var speed: float = maxf(trot_speed * speed_scale, walk_speed)
+	velocity = HandFlares.repelled_velocity(velocity, global_position, flare.global_position, speed)
+
+
+## Whether this monster goes to the flare instead of avoiding it. The cow never does.
+func _flare_drawn(_flare: WorldItem) -> bool:
+	return false
+
+
 ## The farmer overrides this: a weak cue is enough only after escalation (docs/GDD.md 9.3).
 func _may_use_weak_cue(_spot: HideSpot) -> bool:
 	return false
@@ -731,28 +775,36 @@ func _ignored_of(peer: int) -> float:
 	return MonsterDirector.current.ignored_of(peer) if MonsterDirector.current != null else 0.0
 
 
-## The sight meter fills while somebody is seen and drains when not; full means she has them.
+## Each player has a meter of their own: it fills while THAT player is seen and drains when not, so two
+## people glimpsed in turn do not add up. A full meter means she has that player (MA-34).
 func _update_sight(candidates: Array[Dictionary], delta: float) -> void:
-	var seen: bool = false
-	var nearest: float = INF
+	var present: Dictionary[int, bool] = {}
+	var full: Array[Dictionary] = []
 	for candidate: Dictionary in candidates:
+		var peer: int = int(candidate["id"])
+		present[peer] = true
+		var meter: float = _meters.get(peer, 0.0)
 		if float(candidate["visible"]) > 0.0:
-			seen = true
-			nearest = minf(nearest, float(candidate["distance"]))
-	if seen:
-		sight_meter = minf(sight_meter + delta * sight_rate(nearest) / sight_fill_seconds(), 1.0)
-	else:
-		sight_meter = maxf(sight_meter - delta / 2.0, 0.0)
-	if sight_meter >= 1.0 and state in [State.PATROL, State.ALERT, State.INVESTIGATE, State.SEARCH] and _may_hunt():
-		var seen_list: Array[Dictionary] = candidates.filter(func(c: Dictionary) -> bool: return float(c["visible"]) > 0.0)
-		if seen_list.is_empty():
-			return
-		selector.current = 0
-		var chosen: int = selector.choose(seen_list, _clock)
-		var seen_player: Player = _player_of(chosen)
-		if seen_player != null:
-			_last_known = seen_player.global_position
-		_enter(State.CHASE, 0.0)
+			meter = minf(meter + delta * sight_rate(float(candidate["distance"])) / sight_fill_seconds(), 1.0)
+		else:
+			meter = maxf(meter - delta / 2.0, 0.0)
+		_meters[peer] = meter
+		if meter >= 1.0 and float(candidate["visible"]) > 0.0:
+			full.append(candidate)
+	# Somebody who left the list (hidden, dead, gone) cools down and is forgotten.
+	for peer: int in _meters.keys():
+		if not present.has(peer):
+			_meters[peer] = maxf(_meters[peer] - delta / 2.0, 0.0)
+			if _meters[peer] <= 0.0:
+				_meters.erase(peer)
+	if full.is_empty() or state not in [State.PATROL, State.ALERT, State.INVESTIGATE, State.SEARCH] or not _may_hunt():
+		return
+	selector.current = 0
+	var chosen: int = selector.choose(full, _clock)
+	var seen_player: Player = _player_of(chosen)
+	if seen_player != null:
+		_last_known = seen_player.global_position
+	_enter(State.CHASE, 0.0)
 
 
 ## Chasing somebody on wheels she runs nearly as fast as they drive, up to a cap, so a chase
@@ -820,10 +872,20 @@ func _has_line_of_sight(player: Player) -> bool:
 	if ConcealVolume.hides(get_tree(), player, _flat_distance(player.global_position)):
 		return false
 	var from: Vector3 = global_position + Vector3.UP * 1.4
-	var to: Vector3 = player.global_position + Vector3.UP * 1.2
-	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to, 1)
-	ray.exclude = [get_rid()]
-	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+	for height: float in sight_heights(player):
+		var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, player.global_position + Vector3.UP * height, 1)
+		ray.exclude = [get_rid()]
+		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+			return true
+	return false
+
+
+## The three points she looks at: head, chest and feet (docs/TECH_ARCHITECTURE.md 7), lower if crouched.
+func sight_heights(player: Player) -> Array[float]:
+	var stance: Stance = player.get_node_or_null(^"%Stance") as Stance
+	if stance != null and stance.is_crouched:
+		return [0.9, 0.6, 0.25]
+	return [1.55, 1.1, 0.3]
 
 
 func _decay_heat(delta: float) -> void:

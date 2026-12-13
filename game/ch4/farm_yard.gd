@@ -11,6 +11,8 @@ const CELLAR_RECT: Rect2 = Rect2(24.0, -54.0, 20.0, 24.0)
 const CHUTE_RECT: Rect2 = Rect2(16.0, -51.0, 8.0, 2.0)
 
 var floodlights: Array[OmniLight3D] = []
+var hay_stack: WeakBarrier
+var crate_blockade: WeakBarrier
 var bell: FeedingBell
 var gate: StaticBody3D
 var car_note: NoteSheet
@@ -25,6 +27,7 @@ func build(builder: GrayBuilder) -> void:
 	_build_sheds()
 	_build_yard_things()
 	_build_lights()
+	_build_barriers()
 	_build_points()
 	_build_sky()
 
@@ -119,7 +122,19 @@ func _build_yard_things() -> void:
 func _build_lights() -> void:
 	for at: Vector3 in [Vector3(-20.0, 6.0, 10.0), Vector3(20.0, 6.0, 8.0), Vector3(0.0, 6.0, 30.0), Vector3(-32.0, 6.0, -14.0), Vector3(20.0, 6.0, -22.0), Vector3(46.0, 6.0, -28.0), Vector3(-36.0, 6.0, -20.0)]:
 		_b.box(_b.statics, Vector3(0.3, at.y, 0.3), Vector3(at.x, at.y / 2.0, at.z), Color(0.3, 0.3, 0.3))
-		floodlights.append(_b.light(at, Color(1.0, 0.95, 0.8), 2.4, 24.0, false))
+		var lamp: OmniLight3D = _b.light(at, Color(1.0, 0.95, 0.8), 2.4, 24.0, false)
+		floodlights.append(lamp)
+		# The pool of light under the lamp: 16 m across, from below the ground to the lamp.
+		var pool: Array[OmniLight3D] = [lamp]
+		_b.lit_area("FloodlightPool%d" % floodlights.size(), Vector3(at.x, 2.0, at.z), Vector3(16.0, 8.0, 16.0), pool)
+
+
+## Two weak barriers in the open yard (chapter 4): a hay stack between the water tower and Kremen's
+## truck, a crate blockade west of the gate. Both stand in open ground away from every item, door and
+## checkpoint, so walking round them is always possible.
+func _build_barriers() -> void:
+	hay_stack = _b.weak_barrier("YardHayStack", Vector3(-19.5, 1.0, 21.0), Vector3(4.0, 2.0, 1.6), Color(0.72, 0.6, 0.25))
+	crate_blockade = _b.weak_barrier("GateCrates", Vector3(-12.0, 0.9, 43.0), Vector3(3.0, 1.8, 1.4), Color(0.45, 0.32, 0.18))
 
 
 func _build_points() -> void:

@@ -24,6 +24,8 @@ var deaths: int = 0
 var ending: StringName = &""
 ## Where the player's profile (endings found) lives; tests point it somewhere else.
 var profile_path: String = Profile.PATH
+## The file Continue loads. A test points it at its own file; the real one is only touched on the real profile.
+var save_path: String = SaveData.PATH
 
 var _card: ChapterCard
 var _screen: EndingScreen
@@ -95,6 +97,8 @@ func complete_chapter(expected_chapter: int = 0) -> void:
 	_busy_until_msec = Time.get_ticks_msec() + cooldown_msec
 	if CheckpointService.current != null:
 		CheckpointService.current.last = {}
+	# The finished chapter's checkpoint must not come back with Continue (the real save only, as for an ending).
+	_forget_saved_file()
 	if chapter >= Chapters.count():
 		finish_game()
 		return
@@ -104,6 +108,12 @@ func complete_chapter(expected_chapter: int = 0) -> void:
 		level_requested.emit(Chapters.level_index(chapter))
 	else:
 		on_level_ready(Chapters.level_index(chapter))
+
+
+## Removes the save file, but never the player's real one from a test (a test has its own profile or save path).
+func _forget_saved_file() -> void:
+	if profile_path == Profile.PATH or save_path != SaveData.PATH:
+		SaveData.remove(save_path)
 
 
 ## Host only: a piece of evidence (E1..E7) is in the team's hands.
@@ -160,7 +170,9 @@ func snapshot() -> Dictionary:
 
 
 ## Host only: puts a saved run back and tells everyone. Anything of the wrong type is ignored.
-func restore(saved: Dictionary) -> void:
+## `seed_value` is the puzzle seed of the save (MA-43): it goes out with the state, so every peer has it
+## before the level that reads it in _ready is built.
+func restore(saved: Dictionary, seed_value: int = SeedService.seed_value) -> void:
 	if not multiplayer.is_server():
 		return
 	var restored: Array[StringName] = []
@@ -174,7 +186,7 @@ func restore(saved: Dictionary) -> void:
 	_card_shown_for = restored_chapter
 	# A team death counts even though the checkpoint was saved before it.
 	var kept_deaths: int = maxi(int(saved.get("deaths", 0)), deaths)
-	_apply_state.rpc(restored_chapter, restored, story if story is Dictionary else {}, kept_deaths, SeedService.seed_value)
+	_apply_state.rpc(restored_chapter, restored, story if story is Dictionary else {}, kept_deaths, seed_value)
 
 
 # ---- every peer ---------------------------------------------------------------------------
@@ -208,8 +220,8 @@ func _show_card(shown_chapter: int) -> void:
 func _apply_ending(picked: StringName, seconds: int) -> void:
 	ending = picked
 	# The run is over: Continue must not load the chase of chapter 5 again (the real save only).
-	if multiplayer.is_server() and profile_path == Profile.PATH:
-		SaveData.remove()
+	if multiplayer.is_server():
+		_forget_saved_file()
 	var profile: Profile = Profile.new(profile_path)
 	profile.record_ending(String(picked))
 	_screen = EndingScreen.show_on(_ui(), picked, {"seconds": seconds, "deaths": deaths, "evidence": evidence.size(), "endings": profile.endings_found(), "burned": bool(flag(&"barn_burned"))})

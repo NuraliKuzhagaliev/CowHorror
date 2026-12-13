@@ -104,10 +104,11 @@ func _build_rooms() -> void:
 	_b.wall_z(-54.0, -30.0, 32.0, [Vector2(-38.0, -36.5)] as Array[Vector2], BASE_Y)
 	_b.wall_x(24.0, 32.0, -46.0, [Vector2(27.0, 29.0)] as Array[Vector2], BASE_Y)
 	_b.wall_x(32.0, 44.0, -44.0, [Vector2(37.0, 38.0)] as Array[Vector2], BASE_Y)
-	cold_door = _b.door("ColdDoor", Vector3(37.0, BASE_Y, -44.0), false, 0.0)
+	cold_door = _b.door("ColdDoor", Vector3(37.0, BASE_Y, -44.0), false, 0.0, true)
 	_b.wall_z(-54.0, -44.0, 40.0, [Vector2(-51.0, -50.0)] as Array[Vector2], BASE_Y)
 	for at: Vector3 in [Vector3(28.0, BASE_Y + 3.0, -34.0), Vector3(28.0, BASE_Y + 3.0, -50.0), Vector3(38.0, BASE_Y + 3.0, -36.0), Vector3(36.0, BASE_Y + 3.0, -49.0), Vector3(42.0, BASE_Y + 3.0, -49.0)]:
 		lamps.append(_b.light(at, Color(1.0, 0.8, 0.5), 1.4, 8.0, false))
+	_b.lit_area("CellarLit", Vector3(34.0, BASE_Y + 2.0, -42.0), Vector3(20.0, 4.0, 24.0), lamps)
 	# The den: a filthy mattress, the second diary and the herd ledger.
 	_b.box(_b.root, Vector3(1.0, 0.3, 2.0), Vector3(26.0, BASE_Y + 0.15, -52.0), Color(0.3, 0.27, 0.22), "Mattress")
 	_b.note("DiaryTwo", Vector3(25.0, BASE_Y + 0.9, -48.5), "C4_D9_TITLE", "C4_D9_TEXT")

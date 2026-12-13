@@ -63,6 +63,9 @@ var _mp: MultiplayerAPI
 var _counted: bool = false
 ## What the host last told everybody about how many hold the skip key.
 var _holder_count: int = 0
+## Host: the peers that were told to start the running scene. A peer that joins later never got it,
+## so it does not count for the skip rule (empty when the scene was started locally).
+var _participants: Array[int] = []
 
 
 ## The level's CutscenePlayer, made on first use (the same name on every peer, so the rpcs match).
@@ -114,6 +117,7 @@ func _ready() -> void:
 func play(id: StringName, args: Dictionary = {}) -> bool:
 	if not multiplayer.is_server() or is_running or CutsceneLibrary.build(id, args) == null:
 		return false
+	_participants = _connected_peers()
 	_begin.rpc(String(id), args)
 	return true
 
@@ -217,6 +221,7 @@ func _teardown() -> void:
 		running_count = maxi(running_count - 1, 0)
 	remove_from_group(RUNNING_GROUP)
 	_holders.clear()
+	_participants.clear()
 	_holding = false
 	hold = 0.0
 
@@ -291,6 +296,22 @@ func everyone_holds() -> bool:
 
 
 func _everyone() -> Array[int]:
+	return skip_peers(_connected_peers(), _participants)
+
+
+## Who counts for the skip rule: the connected peers that were told to start the scene. A peer that
+## joined during the scene never got it, so it is not waited for. No list means a local scene: everyone.
+static func skip_peers(connected: Array[int], participants: Array[int]) -> Array[int]:
+	if participants.is_empty():
+		return connected
+	var counted: Array[int] = []
+	for peer: int in connected:
+		if participants.has(peer):
+			counted.append(peer)
+	return counted
+
+
+func _connected_peers() -> Array[int]:
 	var peers: Array[int] = [1]
 	for peer: int in _mp.get_peers():
 		peers.append(peer)
@@ -547,7 +568,7 @@ func _lock_players() -> void:
 		var player: Player = node as Player
 		if player == null:
 			continue
-		_locked[player.get_instance_id()] = [player.input_locked, player.rotation.y, player.get_pitch()]
+		_locked[player.get_instance_id()] = [player.input_locked, player.rotation.y, player.get_pitch(), player.vehicle != null]
 		player.input_locked = true
 
 
@@ -557,8 +578,11 @@ func _unlock_players() -> void:
 		if player == null or not is_instance_valid(player):
 			continue
 		var saved: Array = _locked[id]
-		player.input_locked = bool(saved[0]) if player.vehicle == null else player.input_locked
-		if player.is_multiplayer_authority() and player.vehicle == null:
+		var was_riding: bool = saved.size() > 3 and bool(saved[3])
+		if player.vehicle == null:
+			# A rider who got off during the scene is free (the lock was the seat's); everyone else gets back what they had.
+			player.input_locked = false if was_riding else bool(saved[0])
+		if player.is_multiplayer_authority() and player.vehicle == null and not was_riding:
 			player.rotation.y = float(saved[1])
 			player.set_pitch(float(saved[2]))
 	_locked.clear()

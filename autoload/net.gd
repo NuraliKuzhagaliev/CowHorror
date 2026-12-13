@@ -23,6 +23,8 @@ const TIMEOUT_MAX_MSEC: int = 10000
 
 var registry: PlayerRegistry = PlayerRegistry.new()
 var is_started: bool = false
+## Host: the puzzle seed of a saved game that is waiting for Start; -1 means a fresh random seed.
+var next_seed: int = -1
 var steam: SteamService = SteamService.new()
 
 
@@ -120,7 +122,8 @@ func reject(peer_id: int, reason_key: String) -> void:
 func start_game() -> bool:
 	if not multiplayer.is_server() or is_started or not registry.can_start():
 		return false
-	_apply_start.rpc(randi())
+	_apply_start.rpc(next_seed if next_seed >= 0 else randi())
+	next_seed = -1
 	steam.close_lobby()
 	return true
 
@@ -198,6 +201,7 @@ func _start_hosting(peer: MultiplayerPeer) -> void:
 func _reset() -> void:
 	registry = PlayerRegistry.new()
 	is_started = false
+	next_seed = -1
 
 
 func _on_peer_connected(peer_id: int) -> void:

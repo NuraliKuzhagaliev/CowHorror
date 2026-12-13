@@ -68,9 +68,14 @@ func _set_hold(target: Interactable, is_holding: bool) -> void:
 		_request_hold.rpc_id(1, target.get_path(), is_holding)
 
 
+## Host: a request counts only from the peer that owns this player, and not while the player is dead (MA-38).
+func accepts_request_from(sender: int) -> bool:
+	return multiplayer.is_server() and sender == player.get_multiplayer_authority() and not player.is_dead
+
+
 @rpc("any_peer", "call_remote", "reliable")
 func _request_hold(path: NodePath, is_holding: bool) -> void:
-	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != player.get_multiplayer_authority():
+	if not accepts_request_from(multiplayer.get_remote_sender_id()):
 		return
 	var target: Interactable = get_node_or_null(path) as Interactable
 	if target != null and not target.is_local:
@@ -80,9 +85,7 @@ func _request_hold(path: NodePath, is_holding: bool) -> void:
 ## Host side. Never trusts the request (docs/TECH_ARCHITECTURE.md section 5.4).
 @rpc("any_peer", "call_remote", "reliable")
 func _request_interact(path: NodePath) -> void:
-	if not multiplayer.is_server():
-		return
-	if multiplayer.get_remote_sender_id() != player.get_multiplayer_authority():
+	if not accepts_request_from(multiplayer.get_remote_sender_id()):
 		return
 	var target: Interactable = get_node_or_null(path) as Interactable
 	if target == null or target.is_local:

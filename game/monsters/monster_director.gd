@@ -21,7 +21,14 @@ const SCARE_EVERY: float = 45.0
 const IGNORED_FULL_SECONDS: float = 60.0
 ## Events from the chapter's list: a key each, played at most once per playthrough.
 const CHASING: Array = [Zorka.State.CHASE, Zorka.State.WINDUP, Zorka.State.CHARGE, Zorka.State.RECOVER]
+## The default list (chapter 3, and every level played without a story director).
 const SCARES: Array[String] = ["SCARE_BELL_FAR", "SCARE_KNOCKING", "SCARE_SHADOW"]
+## docs/GDD.md 9.5: a list of events for each chapter that has monsters (MA-36). Chapters 1 and 2 have none.
+const SCARES_BY_CHAPTER: Dictionary[int, Array] = {
+	3: ["SCARE_BELL_FAR", "SCARE_KNOCKING", "SCARE_SHADOW"],
+	4: ["SCARE_FARM_HOOVES", "SCARE_FARM_CHAIN", "SCARE_FARM_HUM"],
+	5: ["SCARE_ROAD_BELL", "SCARE_ROAD_BREATH", "SCARE_ROAD_DARK"],
+}
 
 static var current: MonsterDirector
 
@@ -30,6 +37,7 @@ static var current: MonsterDirector
 var scripted: bool = false
 
 var zorka: Zorka
+## The table in force. It follows the number of players only at the next checkpoint (MA-37).
 var difficulty: DifficultyTable = DifficultyTable.for_players(1)
 
 ## Escalation after escapes (docs/GDD.md 9.1 rule 5). Level hooks: `escalation.can_break_weak_barriers()`
@@ -47,7 +55,10 @@ var _hunt_started: Dictionary[int, float] = {}
 var _next_dispatch: float = DISPATCH_EVERY
 var _next_scare: float = SCARE_EVERY
 var _used_scares: Array[String] = []
-var _players_counted: int = -1
+## The player count `difficulty` was built for (-1 = not yet), and the count seen since.
+var _applied_count: int = -1
+var _pending_count: int = -1
+var _checkpoints: CheckpointService
 
 
 func _enter_tree() -> void:
@@ -70,12 +81,39 @@ func may_hunt(monster: Zorka) -> bool:
 
 ## Level hook: may a weak barrier break now? False without a Director.
 static func weak_barriers_breakable() -> bool:
-	return current != null and current.escalation.can_break_weak_barriers()
+	if current == null:
+		return false
+	current._sync_chapter()
+	return current.escalation.can_break_weak_barriers()
 
 
 ## Level hook: may the cow ram the car now?
 static func rams_allowed() -> bool:
-	return current != null and current.escalation.can_ram()
+	if current == null:
+		return false
+	current._sync_chapter()
+	return current.escalation.can_ram()
+
+
+## The table for this many players. The first call builds it; later a change of the head count (somebody
+## left) is only remembered, and `apply_pending_difficulty` (a checkpoint, a restore, a new chapter) puts it
+## in force, so the numbers never shift under a chase (docs/GDD.md 16, TECH_ARCHITECTURE 5.8).
+func difficulty_for(count: int) -> DifficultyTable:
+	if _applied_count < 0:
+		_applied_count = count
+		difficulty = DifficultyTable.for_players(count)
+	_pending_count = count
+	return difficulty
+
+
+func has_pending_difficulty() -> bool:
+	return _pending_count >= 0 and _pending_count != _applied_count
+
+
+func apply_pending_difficulty() -> void:
+	if has_pending_difficulty():
+		_applied_count = _pending_count
+		difficulty = DifficultyTable.for_players(_applied_count)
 
 
 ## 0 to 1: how long ago this player last felt the monsters (1 after a minute or never).
@@ -95,15 +133,13 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	if scripted:
 		return
+	_sync_chapter()
 	if zorka == null or not is_instance_valid(zorka):
 		zorka = _find_zorka()
 	if _all_monsters().is_empty():
 		return
 	var players: Array[Player] = _living_players()
-	var count: int = get_tree().get_nodes_in_group(&"players").size()
-	if count != _players_counted:
-		_players_counted = count
-		difficulty = DifficultyTable.for_players(count)
+	difficulty_for(get_tree().get_nodes_in_group(&"players").size())
 	_watch_escapes()
 	_update_menace(players, delta)
 	_apply_peak_rule(delta)
@@ -122,15 +158,30 @@ func _watch_escapes() -> void:
 		if not _watched.has(id):
 			_watched[id] = true
 			monster.chase_lost.connect(_on_chase_lost)
+	_sync_chapter()
+
+
+## Follows the story director: the chapter number and the checkpoints (once each).
+func _sync_chapter() -> void:
 	var story: ChapterDirector = ChapterDirector.current
 	if story != null and story != _chapter_source:
 		_chapter_source = story
 		escalation.chapter = story.chapter
 		story.chapter_changed.connect(_on_chapter_changed)
+	var service: CheckpointService = CheckpointService.current
+	if service != null and service != _checkpoints:
+		_checkpoints = service
+		service.reached.connect(_on_checkpoint)
 
 
 func _on_chapter_changed(chapter: int) -> void:
 	escalation.reset(chapter)
+	_used_scares.clear()
+	apply_pending_difficulty()
+
+
+func _on_checkpoint(_id: String) -> void:
+	apply_pending_difficulty()
 
 
 func _on_chase_lost(_target_peer: int, at: Vector3) -> void:
@@ -265,9 +316,34 @@ func _play_scares(players: Array[Player]) -> void:
 		_apply_scare.rpc(key)
 
 
-## The next unused event, or "" when all have played.
+## The events of the chapter being played: the story director's chapter, or the default list without one.
+func scares_for_now() -> Array[String]:
+	var chapter: int = ChapterDirector.current.chapter if ChapterDirector.current != null else 0
+	return scares_of_chapter(chapter)
+
+
+static func scares_of_chapter(chapter: int) -> Array[String]:
+	var list: Array[String] = []
+	if SCARES_BY_CHAPTER.has(chapter):
+		list.assign(SCARES_BY_CHAPTER[chapter])
+	elif chapter <= 0:
+		list.assign(SCARES)
+	return list
+
+
+## True when the key is an event of some chapter.
+static func is_scare_key(key: String) -> bool:
+	if SCARES.has(key):
+		return true
+	for chapter: int in SCARES_BY_CHAPTER:
+		if (SCARES_BY_CHAPTER[chapter] as Array).has(key):
+			return true
+	return false
+
+
+## The next unused event of this chapter's list, or "" when all have played.
 func next_scare() -> String:
-	for key: String in SCARES:
+	for key: String in scares_for_now():
 		if not _used_scares.has(key):
 			_used_scares.append(key)
 			return key
@@ -293,7 +369,7 @@ func set_state(saved: Dictionary) -> void:
 	var used: Variant = saved.get("used_scares", [])
 	if used is Array:
 		for key: Variant in used as Array:
-			if key is String and SCARES.has(key) and not _used_scares.has(key):
+			if key is String and is_scare_key(key) and not _used_scares.has(key):
 				_used_scares.append(key)
 	var wait: Variant = saved.get("next_scare_in", SCARE_EVERY)
 	_next_scare = _clock + (clampf(float(wait), 0.0, SCARE_EVERY * 2.0) if wait is float or wait is int else SCARE_EVERY)
@@ -303,6 +379,7 @@ func set_state(saved: Dictionary) -> void:
 	_hunt_started.clear()
 	_next_dispatch = _clock + DISPATCH_EVERY
 	escalation.reset(escalation.chapter)
+	apply_pending_difficulty()
 
 
 func _living_players() -> Array[Player]:

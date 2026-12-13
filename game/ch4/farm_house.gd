@@ -83,14 +83,14 @@ func _build_shell() -> void:
 func _build_rooms() -> void:
 	var none: Array[Vector2] = []
 	_b.wall_x(24.0, 44.0, -42.0, [Vector2(31.0, 32.0), Vector2(35.0, 36.0)] as Array[Vector2])
-	_b.door("KitchenHallDoor", Vector3(31.0, 0.0, -42.0), false, 0.0)
-	_b.door("LivingHallDoor", Vector3(35.0, 0.0, -42.0), false, 0.0)
+	_b.door("KitchenHallDoor", Vector3(31.0, 0.0, -42.0), false, 0.0, true)
+	_b.door("LivingHallDoor", Vector3(35.0, 0.0, -42.0), false, 0.0, true)
 	_b.wall_z(-54.0, -42.0, 30.0, [Vector2(-50.0, -49.0)] as Array[Vector2])
-	_b.door("BedroomDoor", Vector3(30.0, 0.0, -49.0), false)
+	_b.door("BedroomDoor", Vector3(30.0, 0.0, -49.0), false, 90.0, true)
 	_b.wall_z(-54.0, -42.0, 38.0, [Vector2(-50.0, -49.0)] as Array[Vector2])
-	_b.door("StudyDoor", Vector3(38.0, 0.0, -49.0), false)
+	_b.door("StudyDoor", Vector3(38.0, 0.0, -49.0), false, 90.0, true)
 	_b.wall_z(-42.0, -30.0, 34.0, [Vector2(-37.0, -36.0)] as Array[Vector2])
-	_b.door("KitchenLivingDoor", Vector3(34.0, 0.0, -36.0), false)
+	_b.door("KitchenLivingDoor", Vector3(34.0, 0.0, -36.0), false, 90.0, true)
 	# The stair shaft in the kitchen, closed at the front by the cellar door.
 	_b.wall_z(-42.0, -36.0, 27.2, none)
 	_b.wall_z(-42.0, -36.0, 28.8, none)
@@ -99,6 +99,7 @@ func _build_rooms() -> void:
 	_b.decor(_b.root, Vector3(0.9, 0.12, 0.05), Vector3(28.0, 1.1, -35.75), Color(0.45, 0.45, 0.45), "Chain")
 	for at: Vector3 in [Vector3(28.0, 3.2, -32.0), Vector3(39.0, 3.2, -36.0), Vector3(27.0, 3.2, -48.0), Vector3(34.0, 3.2, -48.0), Vector3(41.0, 3.2, -48.0)]:
 		lamps.append(_b.light(at, Color(1.0, 0.85, 0.6), 1.2, 8.0, false))
+	_b.lit_area("HouseLit", Vector3(34.0, 2.0, -42.0), Vector3(20.0, 4.0, 24.0), lamps)
 
 
 ## The window: a sill 1.9 m up, too high alone. A boost (two players) or the crate on its spot reaches it.
@@ -166,6 +167,8 @@ func _build_desk() -> void:
 	_b.make_interactable(desk_lock)
 	_b.root.add_child(desk_lock)
 	desk_lock.remove_from_group(&"puzzles")
+	# [SHOULD] the alarm clock (GDD 10): placed, it rings after 10 s for 15 s and lures a monster 20 m around.
+	_b.item("AlarmClock", load("res://game/items/data/alarm_clock.tres") as ItemData, Vector3(26.0, 0.9, -45.0))
 	shed_key = _b.item("ShedKey", SHED_KEY, Vector3(42.7, 0.3, -53.4))
 	fuse_c = _b.item("FuseC", FUSE_YELLOW, Vector3(43.3, 0.3, -53.4))
 	_b.note("DiaryOne", Vector3(43.0, 0.5, -53.7), "C4_D6_TITLE", "C4_D6_TEXT")

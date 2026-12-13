@@ -73,6 +73,29 @@ func test_it_flickers_when_a_monster_is_within_ten_metres_only() -> void:
 	assert_true(_light.is_monster_near())
 
 
+func test_a_monster_backstage_or_hidden_does_not_make_the_beam_flicker() -> void:
+	var cow: Zorka = Zorka.new()
+	add_child_autofree(cow)
+	cow.global_position = _light.global_position + Vector3(0.0, 0.0, 6.0)
+	cow.visible = true
+	assert_true(_light.is_monster_near(), "a cow on stage 6 m away")
+	cow._enter(Zorka.State.BACKSTAGE, 30.0)
+	assert_false(_light.is_monster_near(), "backstage state")
+	cow._enter(Zorka.State.PATROL, 0.0)
+	cow.visible = false
+	assert_false(_light.is_monster_near(), "hidden node")
+
+
+func test_a_teammates_low_battery_flickers_on_my_screen_from_the_synced_level() -> void:
+	_light.set_on(true)
+	_light._net_charge(0.05)
+	var seen: Array[float] = []
+	for i: int in 20:
+		_light._process(0.07)
+		seen.append(_light.light_energy)
+	assert_true(seen.min() < Flashlight.LOW_ENERGY * 0.5, "the flicker dips")
+
+
 func test_a_player_with_the_light_on_is_lit_for_monsters_and_hiding_puts_it_out() -> void:
 	var cow: Zorka = Zorka.new()
 	add_child_autofree(cow)

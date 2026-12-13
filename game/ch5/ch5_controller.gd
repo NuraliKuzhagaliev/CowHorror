@@ -177,6 +177,8 @@ func _build_items() -> void:
 	for index: int in ResourcePlanner.flares(5, 1):
 		_item("TrunkFlare_%d" % index, "flare_round", trunk.origin + Vector3(-0.8 + 0.4 * float(index), 0.5, 0.0))
 	_item("Matches", "matches", shed + Vector3(-0.8, 1.05, 0.0))
+	# [SHOULD] a hand flare (GDD 10): 60 s of light that keeps the cow away and draws the farmer.
+	_item("HandFlare", "hand_flare", shed + Vector3(-0.8, 1.05, 0.3))
 	ashes.canister_item = _item("Canister", "canister", FarmLayout.GENERATOR_SHED + Ch5Rules.CANISTER_OFFSET)
 	var team: int = clampi(Ch5World.team_size(get_tree()), 1, 4)
 	for index: int in ResourcePlanner.batteries(5, team):

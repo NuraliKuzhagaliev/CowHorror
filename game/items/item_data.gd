@@ -16,6 +16,12 @@ enum Tool { NONE, FLARE_PISTOL, FLARE_AMMO, FIRECRACKER, BATTERY }
 @export var fuse_seconds: float = 0.0
 ## How far the bang of a firecracker is heard, in metres.
 @export var burst_radius: float = 0.0
+## A thrown hand flare burns this long (GDD 12: 60 s) and keeps the cow 3 m away while it draws the farmer (0 = not a flare).
+@export var burn_seconds: float = 0.0
+## A placed alarm clock: rings after `ring_delay` s for `ring_seconds` s, heard `ring_radius` m (a lure, GDD 10).
+@export var ring_delay: float = 0.0
+@export var ring_seconds: float = 0.0
+@export var ring_radius: float = 0.0
 ## A breakable item is gone after a hard hit.
 @export var breaks: bool = false
 ## What it sounds like when it lands (a name from game/audio/sfx.gd).

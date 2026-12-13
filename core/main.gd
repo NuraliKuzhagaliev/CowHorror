@@ -274,8 +274,13 @@ func _enter_lobby() -> void:
 
 func _on_game_started() -> void:
 	_lobby.visible = false
-	if multiplayer.is_server():
+	if not multiplayer.is_server():
+		return
+	if _restore_pending.is_empty():
 		_start_story()
+	else:
+		# Continue from the lobby: the saved level and story, not a new run.
+		_enter_saved_game(_restore_pending)
 
 
 ## Host only. The bodies stay, so no synchronizer is torn down while packets are in flight.
@@ -424,14 +429,21 @@ func _kill_me() -> void:
 
 
 func _on_checkpoint_reached(_id: String) -> void:
-	var spawn: Array = _checkpoints.last["spawn"]
-	_deaths.on_checkpoint(Vector3(spawn[0], spawn[1], spawn[2]))
+	_deaths.on_checkpoint(CheckpointService.spawn_of(_checkpoints.last))
+
+
+## Where a failed team gets up: the last checkpoint's spawn; the level on screen may be the old one
+## (the saved level is built after this), so its own spawn is used only when there is no checkpoint (MA-45).
+func _restart_spawn() -> Vector3:
+	if not _checkpoints.last.is_empty():
+		return CheckpointService.spawn_of(_checkpoints.last)
+	return _level_spawn()
 
 
 ## Host only: the team failed. Everyone gets up and goes back to the last checkpoint.
 func _restart_team() -> void:
 	_chapters.record_team_death()
-	_deaths.revive_all(_level_spawn())
+	_deaths.revive_all(_restart_spawn())
 	if not _checkpoints.last.is_empty():
 		_enter_saved_game(_checkpoints.last)
 	elif multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
@@ -468,7 +480,9 @@ func _enter_saved_game(save: Dictionary) -> void:
 	_checkpoints.quiet_for(LOAD_QUIET_SECONDS)
 	_hints.reset()
 	_deaths.reset()
-	_chapters.restore(save["flags"] as Dictionary)
+	# MA-43: the saved seed goes out with the story state, before any level that reads it is built.
+	var saved_seed: int = CheckpointService.saved_seed(save)
+	_chapters.restore(save["flags"] as Dictionary, saved_seed)
 	var index: int = int(save["level_index"])
 	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		_level_index = index
@@ -478,7 +492,8 @@ func _enter_saved_game(save: Dictionary) -> void:
 		_restore_pending = save
 		_change_level(index)
 	else:
-		# In the lobby: the game starts with this save when the host presses Start.
+		# In the lobby: the game starts with this save (and its seed) when the host presses Start.
+		Net.next_seed = saved_seed
 		_restore_pending = save
 		_menu.call(&"show_status", "Save loaded: press Start")
 
@@ -487,7 +502,7 @@ func _restore_when_bodies_are_there(save: Dictionary) -> void:
 	await get_tree().create_timer(0.6).timeout
 	var level: Node = $Screen/SubViewport.get_node_or_null(^"Level")
 	if level != null:
-		_checkpoints.restore(level, save)
+		_checkpoints.restore(level, save, false)
 
 
 ## Bodies wait, without physics or input, while the floor under them is replaced.

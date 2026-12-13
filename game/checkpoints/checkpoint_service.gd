@@ -112,8 +112,24 @@ static func is_step_back(current: String, next: String) -> bool:
 	return int(b[1]) == 0 or LINEAR_CHAPTERS.has(int(a[0]))
 
 
-## Host only: puts the world and the players back as the snapshot had them.
-func restore(level: Node, save: Dictionary) -> void:
+## Where a save puts the team (the origin if the file has no usable spawn).
+static func spawn_of(save: Dictionary) -> Vector3:
+	var spawn: Variant = save.get("spawn")
+	if spawn is Array and (spawn as Array).size() == 3:
+		var parts: Array = spawn as Array
+		return Vector3(float(parts[0]), float(parts[1]), float(parts[2]))
+	return Vector3.ZERO
+
+
+## The puzzle seed a save carries (the current one if the file has none that fits).
+static func saved_seed(save: Dictionary) -> int:
+	var value: Variant = save.get("seed", SeedService.seed_value)
+	return int(value) if value is int or value is float else SeedService.seed_value
+
+
+## Host only: puts the world and the players back as the snapshot had them. `with_story` is false when the
+## caller already restored the chapter flags before the level was built (Main does), so they go out once.
+func restore(level: Node, save: Dictionary, with_story: bool = true) -> void:
 	if not multiplayer.is_server():
 		return
 	_apply_seed.rpc(int(save["seed"]))
@@ -127,8 +143,8 @@ func restore(level: Node, save: Dictionary) -> void:
 		MonsterDirector.current.set_state(save["director"] as Dictionary)
 	if Notebook.current != null:
 		Notebook.current.restore(save["notebook"])
-	if ChapterDirector.current != null:
-		ChapterDirector.current.restore(save["flags"] as Dictionary)
+	if with_story and ChapterDirector.current != null:
+		ChapterDirector.current.restore(save["flags"] as Dictionary, int(save["seed"]))
 	_place_players(level, save)
 	last = save
 

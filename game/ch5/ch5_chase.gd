@@ -129,7 +129,9 @@ func _on_event(event: StringName) -> void:
 		&"lunge_warn":
 			_bellow.rpc()
 		&"ram":
-			vehicle.hurt(Ch5Rules.ram_damage(vehicle.max_health, Ch5World.team_size(get_tree())))
+			# One ram rule for every chase: CarPursuit.ram (25 % a ram, four wreck the car, the car slows).
+			if not CarPursuit.ram(vehicle, cow):
+				return
 			_ram_fx.rpc()
 			if not _barked or model.rams == 2:
 				_barked = true
@@ -240,8 +242,6 @@ func _ram_fx() -> void:
 		return
 	Sfx.play_at(self, "slam_metal", ride.global_position, 4.0, 0.8, 50.0)
 	Vfx.burst(self, ride.global_position + Vector3.UP * 0.8, Color(1.0, 0.7, 0.3), 24, 5.0, 0.08)
-	if ride.is_multiplayer_authority():
-		ride.speed *= float(Ch5Rules.CHASE["ram_slow"])
 
 
 ## Solo driver (and everybody): hold look_back to look through the rear window.

@@ -5,24 +5,38 @@ extends RefCounted
 
 const VERSION: int = 1
 const PATH: String = "user://saves/save_1.json"
+## What a test run uses in place of PATH, so running the tests never touches a developer's real save.
+const TEST_PATH: String = "user://saves_test/save_1.json"
 
 ## The error message keys of a failed read.
 const NO_SAVE: String = "MSG_NO_SAVE"
 const DAMAGED: String = "MSG_SAVE_DAMAGED"
 
 
+## PATH, except under the GUT test runner.
+static func resolve(path: String) -> String:
+	if path != PATH:
+		return path
+	for argument: String in OS.get_cmdline_args():
+		if argument.contains("gut_cmdln"):
+			return TEST_PATH
+	return path
+
+
 ## Deletes the save file (the run is over).
 static func remove(path: String = PATH) -> void:
+	path = resolve(path)
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(path)
 
 
 static func exists(path: String = PATH) -> bool:
-	return FileAccess.file_exists(path)
+	return FileAccess.file_exists(resolve(path))
 
 
 ## Writes to a .tmp file first and renames it, so a crash cannot leave half a save.
 static func write(snapshot: Dictionary, path: String = PATH) -> bool:
+	path = resolve(path)
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var temp: String = path + ".tmp"
 	var file: FileAccess = FileAccess.open(temp, FileAccess.WRITE)
@@ -35,6 +49,7 @@ static func write(snapshot: Dictionary, path: String = PATH) -> bool:
 
 ## {"ok": true, "save": Dictionary} or {"ok": false, "error": message key}. Never throws.
 static func load_save(path: String = PATH, level_count: int = 1000) -> Dictionary:
+	path = resolve(path)
 	if not FileAccess.file_exists(path):
 		return {"ok": false, "error": NO_SAVE}
 	var json: JSON = JSON.new()

@@ -198,6 +198,29 @@ func marker(group: StringName, at: Vector3, zone: StringName) -> Marker3D:
 	return point
 
 
+## A marked weak barrier (planks, hay, crates): solid until a monster breaks it in chapter 4.
+func weak_barrier(node_name: String, at: Vector3, size: Vector3, colour: Color) -> WeakBarrier:
+	var made: WeakBarrier = WeakBarrier.new()
+	made.name = node_name
+	made.size = size
+	made.colour = colour
+	made.position = at
+	root.add_child(made)
+	return made
+
+
+## A lit place (docs/TECH_ARCHITECTURE.md 7): a player inside it is "lit" for the monsters while one of `lamps` is on.
+func lit_area(node_name: String, centre: Vector3, size: Vector3, lamps: Array[OmniLight3D]) -> LitArea:
+	var area: LitArea = LitArea.new()
+	area.name = node_name
+	area.position = centre
+	area.size = size
+	for lamp: OmniLight3D in lamps:
+		area.lamps.append(lamp)
+	root.add_child(area)
+	return area
+
+
 func light(at: Vector3, colour: Color, energy: float, reach: float, on: bool) -> OmniLight3D:
 	var lamp: OmniLight3D = OmniLight3D.new()
 	lamp.position = at

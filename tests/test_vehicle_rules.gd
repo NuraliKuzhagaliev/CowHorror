@@ -131,6 +131,63 @@ func test_driving_into_a_stunned_monster_does_not_dent_the_car() -> void:
 	assert_eq(bike.health, bike.max_health, "she shrugs it off, the bike pays nothing")
 
 
+func _farmer() -> Farmer:
+	var farmer: Farmer = Farmer.new()
+	add_child_autofree(farmer)
+	return farmer
+
+
+## A ram on a monster that cannot be stunned must neither hurt the car nor start the 3 s cooldown.
+func _assert_ram_is_free(car: Vehicle, monster: Zorka, message: String) -> void:
+	monster.global_position = car.global_position + Vector3(0.0, 0.0, 1.5)
+	car.speed = 12.0
+	car._ram_monsters(0.1)
+	assert_eq(car.health, car.max_health, message)
+	assert_eq(car._ram_clock, 0.0, "%s: no cooldown" % message)
+
+
+func test_a_ram_on_the_real_cow_states_that_shrug_it_off_costs_nothing() -> void:
+	var car: Vehicle = _vehicle(Vehicle.Kind.CAR)
+	var cow: Zorka = _cow()
+	cow.on_stunned(5.0)
+	_assert_ram_is_free(car, cow, "stunned cow")
+	cow._enter(Zorka.State.FLEE, 5.0)
+	_assert_ram_is_free(car, cow, "fleeing cow")
+	# After a flee ends she is flag-immune for a while (set by the real FLEE exit).
+	cow._enter(Zorka.State.FLEE, 0.0)
+	cow._physics_process(0.1)
+	assert_eq(cow.state, Zorka.State.PATROL)
+	_assert_ram_is_free(car, cow, "flare-immune cow")
+
+
+func test_a_ram_on_the_farmer_in_stun_hurry_and_immunity_costs_nothing_but_a_free_farmer_does() -> void:
+	var car: Vehicle = _vehicle(Vehicle.Kind.CAR)
+	var farmer: Farmer = _farmer()
+	farmer.global_position = Vector3(0.0, 0.0, 1.5)
+	car.speed = 12.0
+	car._ram_monsters(0.1)
+	assert_eq(farmer.state, Zorka.State.STUNNED, "a free farmer is stunned by the car")
+	assert_eq(car.health, car.max_health - Vehicle.RAM_DAMAGE, "and it costs a ram")
+	assert_gt(car._ram_clock, 0.0)
+	car._ram_clock = 0.0
+	car.health = car.max_health
+	_assert_ram_is_free(car, farmer, "stunned farmer")
+	# Let the stun run out: he hurries, immune to flares for the hurry and the 30 s after.
+	for _step: int in 8:
+		farmer._physics_process(0.5)
+	assert_ne(farmer.state, Zorka.State.STUNNED, "the stun is over, he hurries")
+	_assert_ram_is_free(car, farmer, "hurrying farmer")
+	for _step: int in 22:
+		farmer._physics_process(0.5)
+	_assert_ram_is_free(car, farmer, "farmer in the 30 s after the hurry")
+	for _step: int in 80:
+		farmer._physics_process(0.5)
+	farmer.global_position = car.global_position + Vector3(0.0, 0.0, 1.5)
+	car.speed = 12.0
+	car._ram_monsters(0.1)
+	assert_eq(car.health, car.max_health - Vehicle.RAM_DAMAGE, "the immunity is over: a ram counts again")
+
+
 func test_driving_into_a_free_monster_costs_a_ram() -> void:
 	var car: Vehicle = _vehicle(Vehicle.Kind.CAR)
 	var cow: Zorka = _cow()

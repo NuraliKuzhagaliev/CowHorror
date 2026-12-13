@@ -149,10 +149,29 @@ func _notice_flare() -> void:
 	_was_stunned = stunned
 
 
+## THE ram rule, used by every chase (this hook and chapter 5's own Ch5Chase): a ram is allowed only where
+## the Director says so (chapter 5; with no Director, anywhere), costs the vehicle 25 % through
+## `Vehicle.take_ram` (four rams wreck it, an immune monster costs nothing), and shakes it:
+## `Ch5Rules.CHASE["ram_slow"]` of the speed is kept. Host only. Returns true when the ram counted.
+## The numbers agree with the difficulty table (`DifficultyTable.rams_to_crash`, `Ch5Rules.ram_damage`), see the tests.
+static func ram(ride: Vehicle, rammer: Node) -> bool:
+	if ride == null or not ride.multiplayer.is_server() or not ram_allowed():
+		return false
+	if not ride.take_ram(rammer):
+		return false
+	ride.shed_speed(float(Ch5Rules.CHASE["ram_slow"]))
+	return true
+
+
+## Whether monsters may ram a vehicle now: chapter 5 only. Without a Director or without a story
+## director (a bare level, a dev scene) there is no chapter to say no, so rams are allowed.
+static func ram_allowed() -> bool:
+	return MonsterDirector.current == null or ChapterDirector.current == null or MonsterDirector.rams_allowed()
+
+
 func _on_ram() -> void:
-	if not vehicle.take_ram(pursuer):
+	if not ram(vehicle, pursuer):
 		return
-	vehicle.shed_speed(float(Ch5Rules.CHASE["ram_slow"]))
 	rammed.emit(vehicle.rams)
 	if vehicle.is_wrecked:
 		running = false

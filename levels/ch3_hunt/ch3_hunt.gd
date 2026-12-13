@@ -158,6 +158,9 @@ func _build_items() -> void:
 	guard.watch(watch, WATCH_AT)
 	for index: int in Ch3Rules.found_flares(team):
 		_item("FoundFlare%d" % index, "flare_round", Ch3Layout.FLARE_CRATE + Vector3(-0.4 + 0.4 * float(index), 0.7, 0.0))
+	# [SHOULD] hand flares (GDD 10): lit and thrown, 60 s of light that keeps the cow away.
+	for index: int in 2:
+		_item("HandFlare%d" % index, "hand_flare", Ch3Layout.FLARE_CRATE + Vector3(0.6 + 0.3 * float(index), 0.7, 0.4))
 	cutters = _item("WireCutters", "wire_cutters", Ch3Layout.TOOLBOX_SPOTS[0] + Vector3(0.0, 0.6, 0.0))
 
 
