@@ -18,6 +18,8 @@ const MIN_SPRINT_SPEED: float = 0.5
 ## Falling further than this shakes the camera.
 const HARD_LANDING_HEIGHT: float = 2.0
 const LANDING_TRAUMA: float = 0.4
+## Below this height a body is out of the world (the lowest floor of the game is the riverbed at -6 m).
+const VOID_Y: float = -50.0
 const CLIMB_UP_SECONDS: float = 0.45
 const CLIMB_OVER_SECONDS: float = 0.25
 ## A climb is heard this far (MOVEMENT_CONTROLS.md section 2).
@@ -69,6 +71,10 @@ var _fall_start_height: float = 0.0
 ## Velocity before the last move was cut short by a collision.
 var _approach_velocity: Vector3 = Vector3.ZERO
 var _step_debt: float = 0.0
+## Set when a vehicle seat is taken: the first ride tick moves the body to the seat in one jump.
+var _snap_to_seat: bool = false
+## The last place this body stood on a floor: where it is put back after falling out of the world.
+var _last_floor_point: Vector3 = Vector3.ZERO
 var _climb: Tween
 var _spectated: Player
 
@@ -88,6 +94,7 @@ func _ready() -> void:
 	if not is_multiplayer_authority():
 		_become_remote()
 		return
+	_last_floor_point = global_position
 	_add_model(true)
 	var flashlight: SpotLight3D = %Flashlight
 	flashlight.shadow_caster_mask &= ~CharacterAnimator.OWN_BODY_LAYER
@@ -146,6 +153,7 @@ func _physics_process(delta: float) -> void:
 	var was_airborne: bool = not is_on_floor()
 	_move(delta)
 	_track_fall(was_airborne)
+	_recover_from_the_void()
 
 
 func _move(delta: float) -> void:
@@ -251,6 +259,7 @@ func _receive_message(message_key: String) -> void:
 func board(ride: Vehicle, seat_index: int) -> void:
 	vehicle = ride
 	seat = seat_index
+	_snap_to_seat = true
 	_ride_look = 0.0
 	input_locked = true
 	velocity = Vector3.ZERO
@@ -266,6 +275,8 @@ func leave_vehicle(at: Vector3) -> void:
 		rotation.y = ride.rotation.y + _ride_look
 	global_position = at
 	velocity = Vector3.ZERO
+	# A jump from the seat to the ground, not a glide through the vehicle's wall.
+	reset_physics_interpolation()
 
 
 func _ride() -> void:
@@ -274,6 +285,9 @@ func _ride() -> void:
 	rotation.y = vehicle.rotation.y + _ride_look
 	velocity = Vector3.ZERO
 	is_sprinting = false
+	if _snap_to_seat:
+		_snap_to_seat = false
+		reset_physics_interpolation()
 
 
 func set_pitch(value: float) -> void:
@@ -302,6 +316,7 @@ func respawn(at: Vector3) -> void:
 	vehicle = null
 	(%Animator as CharacterAnimator).face(0.0)
 	global_position = at
+	_last_floor_point = at
 	_fall_start_height = at.y
 	reset_physics_interpolation()
 
@@ -354,6 +369,17 @@ func _apply_jump_and_gravity(delta: float) -> void:
 	if can_jump and not input_locked and Input.is_action_just_pressed(&"jump"):
 		velocity.y = sqrt(2.0 * get_gravity().length() * jump_height)
 		_stamina.spend(jump_stamina_cost)
+
+
+## A body that left the map (a gap in the level, the edge of the steppe) is put back where it last stood.
+func _recover_from_the_void() -> void:
+	if is_on_floor():
+		_last_floor_point = global_position
+	elif global_position.y < VOID_Y:
+		global_position = _last_floor_point + Vector3.UP * 0.3
+		velocity = Vector3.ZERO
+		_fall_start_height = global_position.y
+		reset_physics_interpolation()
 
 
 func _track_fall(was_airborne: bool) -> void:

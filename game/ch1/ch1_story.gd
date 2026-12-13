@@ -226,7 +226,7 @@ func _tick_delayed(delta: float) -> void:
 func _start_ride() -> void:
 	_ride_line = 0
 	_arman_body.position = Vector3(0.0, 0.1, 0.0)
-	_arman.start(Ch1Rules.ROAD_1, Ch1Rules.ARMAN_SPEED)
+	_arman.start(Ch1Rules.arman_route(), Ch1Rules.ARMAN_SPEED)
 	_later(1.0, func() -> void: narrator.message("C1_HINT_RIDE_E"))
 	_later(7.0, func() -> void: narrator.message("C1_HINT_RIDE_W"))
 
@@ -242,7 +242,7 @@ func _tick_ride() -> void:
 			_later(3.0, func() -> void: narrator.bark("C1_BARK_AGREE", _arman.global_position))
 	if phase_time >= Ch1Rules.RIDE_LIMIT:
 		# Watchdog: nobody can keep Arman from the camp for ever.
-		_arman.distance = PathWalker.length(Ch1Rules.ROAD_1)
+		_arman.distance = Ch1Rules.ride_1_length()
 
 
 func _ride_line_due(line: Dictionary) -> bool:
@@ -253,7 +253,7 @@ func _ride_line_due(line: Dictionary) -> bool:
 func _lag_of_rearmost() -> float:
 	var lag: float = -INF
 	for player: Player in Graybox.players(get_tree()):
-		lag = maxf(lag, _arman.distance - PathWalker.project(Ch1Rules.ROAD_1, player.global_position))
+		lag = maxf(lag, _arman.distance - PathWalker.project(Ch1Rules.arman_route(), player.global_position))
 	return 0.0 if lag == -INF else lag
 
 

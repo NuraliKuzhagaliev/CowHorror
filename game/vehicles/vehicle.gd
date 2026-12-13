@@ -11,6 +11,8 @@ const BIKE_MODEL: PackedScene = preload("res://assets/models/vehicles/bicycle.gl
 const CAR_MODEL: PackedScene = preload("res://assets/models/vehicles/car.glb")
 
 const GRAVITY: float = 20.0
+## Below this height a vehicle is out of the world and is put back where it last stood on a floor.
+const VOID_Y: float = -50.0
 const SEND_EVERY_TICKS: int = 2
 const SMOOTHING: float = 12.0
 const EXIT_DISTANCE: float = 1.7
@@ -88,6 +90,7 @@ var _ram_clock: float = 0.0
 var _crash_clock: float = 0.0
 var _signal_clock: float = 0.0
 var _probe_clock: float = 0.0
+var _last_floor_pose: Transform3D = Transform3D.IDENTITY
 
 
 ## A ready bike (one seat) or car (four seats) with a placeholder body.
@@ -233,6 +236,18 @@ func _simulate(delta: float) -> void:
 		speed = lerpf(speed, get_real_velocity().dot(forward), 0.5)
 	_react_to_hit(before)
 	_update_surface(delta)
+	_recover_from_the_void()
+
+
+## A vehicle that left the map (a gap in the level, the steppe's edge) comes back to where it last stood.
+func _recover_from_the_void() -> void:
+	if is_on_floor():
+		_last_floor_pose = global_transform
+	elif global_position.y < VOID_Y and _last_floor_pose != Transform3D.IDENTITY:
+		global_transform = _last_floor_pose.translated(Vector3.UP * 0.3)
+		velocity = Vector3.ZERO
+		speed = 0.0
+		reset_physics_interpolation()
 
 
 ## Looks at what the wheels are on: the probe if the level gave one, else the floor's "surface" metadata.

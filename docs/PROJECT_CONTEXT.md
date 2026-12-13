@@ -212,3 +212,14 @@ Last updated: 2026-12-10 · **Current stage: Stage 1, in progress.**
 ### Story integration review (2026-12-13)
 Independent review: `docs/STORY_REVIEW.md`. Fixed: SR-01..05, SR-06 (ch5 from the list), SR-07..09, SR-11, SR-13, SR-15 and the test gap SR-16 (a, partly). Decisions: bike stays arcade at 14 m/s; the start kit is on top of the flares found (GDD 10.1 note).
 SR-10, SR-12, SR-14 fixed afterwards (objective kept in the save, checkpoint order rule, ch2 menu check on own body). Still open: real two-peer tests, all sound by ear, PS1 look of the new levels.
+
+## Starting location: riverside (2026-12-13)
+
+The developer's friend delivered the riverside stretch (`assets/riverside/models/env_riverside_seg01.glb`, kit in the same folder,
+notes in `docs/ASSETS_riverside.md`, sources in `art_source/riverside/`). It is now the opening of chapter 1: the players start under
+the big bridge (`RiversideKit.SPAWN`), take the four bikes and ride Arman's bike path to the steppe road. Code: `game/riverside/`
+(`RiversideKit.place` turns the stretch a quarter and moves it so its bike path ends at the world origin, applies the PS1 material,
+hangs the lights on the model's `light_*` points, runs the bridge LED and the flickering lamps), `levels/ch1_steppe/ch1_steppe.gd`,
+`Ch1Rules.arman_route()` (river path + road 1). Known rough spots: the river ends in a straight cut where the stretch ends (z = 0),
+the first ride is now about 3.9 minutes instead of 3 (the GDD number), the stretch was not re-textured to the PS1 palette of the game.
+The barn kit in the same archive was not used (left to the friend's map work).

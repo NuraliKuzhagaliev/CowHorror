@@ -131,12 +131,16 @@ func test_a_key_item_that_falls_out_of_the_world_goes_home() -> void:
 	assert_true(item.is_lost())
 
 
-func test_an_ordinary_item_is_never_called_lost() -> void:
+func test_an_ordinary_item_is_lost_only_in_the_void() -> void:
 	var item: WorldItem = (preload("res://game/items/world_item.tscn")).instantiate() as WorldItem
 	item.data = load("res://game/items/data/bottle.tres") as ItemData
 	add_child_autofree(item)
+	item.global_position = Vector3(0.0, -40.0, 0.0)
+	assert_false(item.is_lost(), "an ordinary item deep in a pit is not called back (only key items are, 12 m below home)")
+	item.global_position = Vector3(5000.0, 1.0, 0.0)
+	assert_false(item.is_lost(), "and one thrown far away is not either")
 	item.global_position = Vector3(0.0, -90.0, 0.0)
-	assert_false(item.is_lost())
+	assert_true(item.is_lost(), "but one that fell out of the world goes home")
 
 
 func test_a_spare_battery_is_a_battery_tool() -> void:

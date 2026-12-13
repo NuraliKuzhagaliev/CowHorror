@@ -8,7 +8,8 @@ var _player: Player
 
 
 func before_each() -> void:
-	_add_box(Vector3(40.0, 1.0, 40.0), Vector3(0.0, -0.5, 0.0))
+	# Wide enough that nobody walks off the edge in the 8 s stamina test (a body below -50 m is put back).
+	_add_box(Vector3(200.0, 1.0, 200.0), Vector3(0.0, -0.5, 0.0))
 	_player = PLAYER_SCENE.instantiate()
 	add_child_autofree(_player)
 	await wait_physics_frames(10)

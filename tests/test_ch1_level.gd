@@ -86,7 +86,8 @@ func _walk_to_camp_and_light_the_fire() -> void:
 # ---- the level ----------------------------------------------------------------------------
 
 func test_the_level_has_what_the_story_needs() -> void:
-	assert_eq(_level.get("spawn_point"), Vector3(0.0, 0.5, 0.0))
+	assert_eq(_level.get("spawn_point"), RiversideKit.SPAWN + Vector3(0.0, 0.4, 0.0))
+	assert_not_null(_level.get_node("Riverside"), "the riverside stretch opens the chapter")
 	for index: int in 4:
 		assert_not_null(_level.get_node("Bike%d" % index) as Vehicle)
 	assert_not_null(_level.get_node("Checkpoint0") as Checkpoint)
@@ -141,7 +142,7 @@ func test_arman_slows_for_a_player_who_lags_but_keeps_moving() -> void:
 		_arman.advance(STEP)
 		_story.tick(STEP)
 		_player.global_position = _arman.global_position + Vector3(0.0, 0.5, 6.0)
-		slow.global_position = Vector3(0.0, 0.5, 0.0)
+		slow.global_position = _level.spawn_point
 	assert_eq(_arman.speed, Ch1Rules.ARMAN_FLOOR_SPEED, "he is at the floor speed with a player 100 m back")
 	assert_gt(_arman.distance, 100.0, "but he has not stopped")
 	assert_lt(_arman.distance, Ch1Rules.ARMAN_SPEED * 30.0)

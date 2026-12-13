@@ -15,7 +15,8 @@ const CONCRETE: Color = Color(0.5, 0.5, 0.48)
 ## Sunset turns into night over this many seconds of play (cosmetic, each peer on its own clock).
 const DUSK_SECONDS: float = 200.0
 
-var spawn_point: Vector3 = Vector3(0.0, 0.5, 0.0)
+## Under the bridge of the riverside stretch; the bike path leads from here to the steppe road.
+var spawn_point: Vector3 = RiversideKit.SPAWN + Vector3(0.0, 0.4, 0.0)
 var story: Ch1Story
 var narrator: StoryNarrator
 
@@ -28,6 +29,7 @@ var _clock: float = 0.0
 func _ready() -> void:
 	# Every peer needs the node that plays the story scenes (only the host starts them).
 	CutscenePlayer.ensure(self)
+	RiversideKit.place(self)
 	_build_ground()
 	_build_roads()
 	_build_camp()
@@ -52,7 +54,8 @@ func _process(delta: float) -> void:
 # ---- the world ----------------------------------------------------------------------------
 
 func _build_ground() -> void:
-	Graybox.box(self, Vector3(2400.0, 1.0, 1900.0), Vector3(500.0, -0.5, -700.0), GRASS)
+	# The steppe starts where the riverside stretch ends (z = 0), so the river is not covered.
+	Graybox.box(self, Vector3(2400.0, 1.0, 1654.0), Vector3(500.0, -0.5, -823.0), GRASS)
 
 
 func _build_roads() -> void:
@@ -177,7 +180,9 @@ func _build_bikes() -> void:
 	for index: int in 4:
 		var bike: Vehicle = Vehicle.create(Vehicle.Kind.BIKE)
 		bike.name = "Bike%d" % index
-		bike.position = Vector3(index * 1.2, 0.1, -4.0)
+		# Single file on the 3 m path, a few metres ahead of the spawn, nose along the path.
+		bike.position = Vector3(-20.9 - 0.2 * index, 0.1, spawn_point.z - 2.0 - 1.5 * index)
+		bike.rotation.y = RiversideKit.SPAWN_YAW
 		add_child(bike)
 		var lamp: SpotLight3D = SpotLight3D.new()
 		lamp.name = "Lamp"
@@ -192,7 +197,7 @@ func _build_bikes() -> void:
 func _build_arman() -> void:
 	var mover: ScriptedMover = ScriptedMover.new()
 	mover.name = "Arman"
-	mover.position = Ch1Rules.ROAD_1[0]
+	mover.position = Ch1Rules.arman_route()[0]
 	add_child(mover)
 	var bike: Node3D = PsxMaterial.spawn(Vehicle.BIKE_MODEL)
 	bike.name = "BikeModel"

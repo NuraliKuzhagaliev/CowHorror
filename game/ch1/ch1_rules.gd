@@ -88,8 +88,15 @@ static func branch_spots(seed_value: int) -> Array[int]:
 	return picked
 
 
+## Arman's whole first ride: the riverside bike path from the bridge, then the steppe road.
+static func arman_route() -> PackedVector3Array:
+	var route: PackedVector3Array = RiversideKit.ROUTE.duplicate()
+	route.append_array(ROAD_1)
+	return route
+
+
 static func ride_1_length() -> float:
-	return PathWalker.length(ROAD_1)
+	return PathWalker.length(arman_route())
 
 
 ## Seconds Arman needs for the first road at full speed.

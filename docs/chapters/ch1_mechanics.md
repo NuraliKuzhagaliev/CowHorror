@@ -12,11 +12,12 @@ Code: `levels/ch1_steppe/ch1_steppe.gd` (world), `game/ch1/ch1_story.gd` (host b
 | Arman's scripted speed | 8.0 m/s **[D]** | slower than top speed, so players can keep up and overtake |
 | Ride 1 target | 180 s (GDD "~3 min") | GDD 8 |
 | Road 1 length | 1434 m (`Ch1Rules.ROAD_1`) = 179 s at 8 m/s | built from the polyline |
+| Riverside start | about 430 m of bike path (`RiversideKit.ROUTE`) = 54 s at 8 m/s, then road 1: the whole first ride is 1864 m, about 233 s (3.9 min) **[D]** | the artist's stretch `env_riverside_seg01` (docs/ASSETS_riverside.md), turned so the bike path ends at the world origin where road 1 begins; it replaced the empty field at the start |
 | Ride 2 target | 120 s (GDD "~2 min") at a cruise of 10 m/s **[D]** | GDD 8 |
 | Road 2 length | 1200 m = 120 s at 10 m/s, 86 s flat out at 14 m/s | |
 | Fiction vs map | the fiction says 15 km; the map is compressed (1.4 km) **[D]** | graybox |
 
-Layout (x east, z south, metres; road 1 runs to -z): spawn (0, 0.5, 0); camp C = (0, 0, -1440); windbreak (tree line)
+Layout (x east, z south, metres; road 1 runs to -z): the riverside stretch fills z = 0..520 (spawn under the bridge at (-23, 0.1, 423), the bike path climbs a 2 m hill and reaches (0, 0, 0)); old spawn (0, 0.5, 0) is now the join; camp C = (0, 0, -1440); windbreak (tree line)
 along z = -1468 from x = -48 to 48 with gaps at x [-12,-8] and [20,24]; dry pond (32, -1445); well (14, -1425);
 kurgan centre (-180, -1360), 197 m from the camp, 9 m high, 13 degree slope, top zone radius 7; far ridge (-300, 10, -1500);
 road 2 from (6, -1440) to (1206, -1440); Sukhodol lights and the police post from x = 1150; end zone x >= 1190.

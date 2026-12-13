@@ -29,6 +29,9 @@ const CARRY_HEIGHT: float = 0.9
 ## A key item that falls this far below where it began, or is carried this far away, goes home.
 const KILL_DEPTH: float = 12.0
 const MAX_DISTANCE_FROM_HOME: float = 700.0
+## Any item, key or not, that sinks below this height is out of the world and goes home too
+## (the deepest floor of the game is the riverbed at -6 m); otherwise it would fall for ever.
+const VOID_Y: float = -50.0
 ## An item landing this close to the spot somebody hides in is their noise.
 const DROP_CUE_RANGE: float = 2.5
 
@@ -147,9 +150,12 @@ func _physics_process(delta: float) -> void:
 	_was_moving = moving
 
 
-## A key item that fell out of the world, or was carried (by a vehicle, a throw) far away.
-## Host only. The level's own checkpoint reload also puts items back where the snapshot had them.
+## An item that fell out of the world (any kind), or a key item that fell far below where it began
+## or was carried (by a vehicle, a throw) far away. Host only. The level's own checkpoint reload
+## also puts items back where the snapshot had them.
 func is_lost() -> bool:
+	if global_position.y < VOID_Y:
+		return true
 	if not (data.is_key or data.evidence_id != &"" or data.is_heavy):
 		return false
 	return global_position.y < home.y - KILL_DEPTH or global_position.distance_to(home) > MAX_DISTANCE_FROM_HOME

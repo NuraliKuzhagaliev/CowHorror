@@ -26,9 +26,18 @@ func test_the_same_seed_gives_the_same_spots_and_seeds_vary_them() -> void:
 	assert_gt(variants.size(), 5, "the choice really varies")
 
 
-func test_the_first_road_takes_about_three_minutes_at_armans_speed() -> void:
-	assert_between(Ch1Rules.ride_1_seconds(), 170.0, 190.0)
-	assert_between(Ch1Rules.ride_1_length(), 1400.0, 1500.0)
+func test_the_first_road_takes_about_four_minutes_at_armans_speed() -> void:
+	# The bike path along the river (about 430 m) comes before the 1434 m steppe road.
+	assert_between(Ch1Rules.ride_1_seconds(), 215.0, 245.0)
+	assert_between(Ch1Rules.ride_1_length(), 1800.0, 1950.0)
+
+
+func test_the_riverside_path_joins_the_steppe_road_without_a_gap() -> void:
+	var route: PackedVector3Array = RiversideKit.ROUTE
+	var end_of_river: Vector3 = RiversideKit.ROUTE[RiversideKit.ROUTE.size() - 1]
+	assert_lt(end_of_river.distance_to(Ch1Rules.ROAD_1[0]), 10.0)
+	for index: int in range(1, route.size()):
+		assert_lt(route[index - 1].distance_to(route[index]), 25.0, "no jump in the route at %d" % index)
 
 
 func test_the_second_road_takes_two_minutes_at_cruise_and_less_flat_out() -> void:
