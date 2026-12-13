@@ -31,6 +31,7 @@ var _peak: float = 0.0
 var _was_grounded: bool = true
 var _sounds: Dictionary[StringName, AudioStream] = {}
 var _speaker: AudioStreamPlayer3D
+var _breath: BreathNoise = BreathNoise.new()
 
 
 static func step_radius(gait: Gait, surface: StringName) -> float:
@@ -47,11 +48,13 @@ func _ready() -> void:
 	player.add_child.call_deferred(_speaker)
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	var here: Vector3 = player.global_position
 	if player.is_dead:
 		_last = here
+		_breath.tick(delta, false)
 		return
+	_breathe(delta)
 	var moved: Vector3 = here - _last
 	_last = here
 	if not moved.is_finite() or moved.length() > TELEPORT_METRES or player.is_climbing:
@@ -77,6 +80,19 @@ func _physics_process(_delta: float) -> void:
 	if _walked >= STRIDE[gait]:
 		_walked = 0.0
 		_step(surface, step_radius(gait, surface), NoiseSystem.Kind.FOOTSTEP)
+
+
+## Out of breath, a player pants: the host hears it from the owner's replicated state.
+func _breathe(delta: float) -> void:
+	if not _breath.tick(delta, _is_exhausted()):
+		return
+	NoiseSystem.report(player.global_position, BreathNoise.RADIUS, NoiseSystem.Kind.GASP, player.get_multiplayer_authority())
+
+
+func _is_exhausted() -> bool:
+	if player.is_multiplayer_authority():
+		return (player.get_node(^"%Stamina") as Stamina).is_exhausted
+	return (player.get_node(^"Sync") as PlayerSync).net_exhausted
 
 
 func _gait() -> Gait:

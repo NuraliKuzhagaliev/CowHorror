@@ -109,7 +109,7 @@ func test_a_spot_takes_only_its_capacity() -> void:
 	var spot: HideSpot = _spot(1)
 	var second: Player = _make_player(2, Vector3(1.0, 0.0, 0.0))
 	spot._apply_enter.rpc(1)
-	assert_true(_player.hiding.is_hidden())
+	assert_true(_player.hiding.is_in_spot())
 	spot._on_interacted(second)
 	assert_false(second.hiding.is_hidden())
 	assert_eq(spot.occupants, [1])
@@ -146,7 +146,11 @@ func test_running_out_of_breath_gasps() -> void:
 	_player.get_node(^"%Stamina").spend(200.0)
 	await wait_physics_frames(3)
 	assert_signal_emitted(noise, "noise_made")
-	assert_eq(get_signal_parameters(noise, "noise_made")[1], HideController.GASP_RADIUS)
+	# The out-of-breath panting (4 m) comes too; the hiding gasp is the 6 m one.
+	var radii: Array[float] = []
+	for index: int in get_signal_emit_count(noise, "noise_made"):
+		radii.append(float(get_signal_parameters(noise, "noise_made", index)[1]))
+	assert_true(radii.has(HideController.GASP_RADIUS), "the gasp of a hidden player")
 	assert_true(_player.hiding.has_cue)
 
 

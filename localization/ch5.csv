@@ -1,0 +1,30 @@
+keys,en,ru
+OBJ_C5_CHARGE,Carry the car battery to the machinery shed and charge it.,Отнести аккумулятор в мастерскую и зарядить.
+OBJ_C5_INSTALL,Put the charged battery in the police car.,Установить заряженный аккумулятор в полицейскую машину.
+OBJ_C5_START,Turn the key.,Повернуть ключ.
+OBJ_C5_GATE,Open the gate and drive out. (Or burn the barn first.),Открыть ворота и уехать. (Или сначала сжечь амбар.)
+OBJ_C5_DRIVE,Reach the bridge.,Доехать до моста.
+C5_PROMPT_BATTERY_IN,Put the battery in,Поставить аккумулятор
+C5_PROMPT_BATTERY_OUT,Take the battery out,Достать аккумулятор
+C5_PROMPT_SWITCH_ON,Switch on,Включить
+C5_PROMPT_SWITCH_OFF,Switch off,Выключить
+C5_PROMPT_INSTALL,Install the battery,Установить аккумулятор
+C5_PROMPT_TURN_KEY,Turn the key,Повернуть ключ
+C5_PROMPT_GATE_BUTTON,Press the gate button,Нажать кнопку ворот
+C5_PROMPT_POUR,Pour the fuel,Пролить топливо
+C5_PROMPT_LIGHT,Light it,Поджечь
+C5_MSG_NEED_BATTERY,You need the car battery.,Нужен аккумулятор.
+C5_MSG_BATTERY_DEAD,The battery is still dead. Charge it first.,Аккумулятор ещё разряжен. Сначала зарядите.
+C5_MSG_GATE_CAR_FIRST,The gate does nothing yet. Start the car first.,Пока рано. Сначала заведите машину.
+C5_MSG_NEED_CANISTER,You need the fuel canister in your hands.,Нужна канистра с топливом в руках.
+C5_MSG_CANISTER_EMPTY,The canister is empty.,Канистра пуста.
+C5_MSG_NEED_MATCHES,You need matches (or a flare).,Нужны спички (или ракета).
+C5_MSG_NOTHING_TO_BURN,There is nothing to burn here.,Здесь нечему гореть.
+C5_MSG_NOT_CATCHING,It does not catch. All three spots need fuel.,Не занимается. Нужно топливо во всех трёх местах.
+C5_MSG_BURNING,Get out of the fire!,Бегите из огня!
+BARK_CAR_FAIL,"Come on, come on... Again!","Ну же, ну же... Ещё раз!"
+BARK_CAR_CHASE,She is right behind us!,Она прямо за нами!
+CH5_GRP_050,Is she... is she gone?,Она... она исчезла?
+CH5_GRP_051,Drive. Just drive.,Езжай. Просто езжай.
+CH5_SOLO_050,Don't look back. Don't look back. Just drive.,Не оглядываться. Не оглядываться. Просто ехать.
+C5_END_C_2_BURNED,Grigory Kremen's remains were found in the burned barn.,Останки Григория Кремня нашли в сгоревшем амбаре.

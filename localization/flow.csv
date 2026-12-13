@@ -1,0 +1,44 @@
+keys,en,ru
+CH1_TITLE,Chapter 1: The Disappearance,Глава 1: Исчезновение
+CH1_SUB,12 August 2006. The steppe.,12 августа 2006 года. Степь.
+CH2_TITLE,Chapter 2: The Police Post,Глава 2: Опорный пункт
+CH2_SUB,Sukhodol. Nobody is on duty.,Суходол. Никого нет на дежурстве.
+CH3_TITLE,Chapter 3: The Hunt,Глава 3: Охота
+CH3_SUB,The road to Rassvet.,Дорога к «Рассвету».
+CH4_TITLE,Chapter 4: The Barn,Глава 4: Скотный двор
+CH4_SUB,The Rassvet farm.,Колхоз «Рассвет».
+CH5_TITLE,Chapter 5: The Escape,Глава 5: Побег
+CH5_SUB,The farm is awake.,Ферма проснулась.
+OBJ_CH1_START,Ride to the windbreak and make camp.,Доехать до лесополосы и разбить лагерь.
+OBJ_CH2_START,Find out what happened to the officer.,"Выяснить, что случилось с участковым."
+OBJ_CH3_START,Get to the Rassvet farm.,Добраться до фермы «Рассвет».
+OBJ_CH4_START,Bring the power back.,Вернуть на ферму электричество.
+OBJ_CH5_START,Fix the car and get out.,Починить машину и уехать.
+END_A_1,Dawn. The car dies on the highway.,Рассвет. Машина глохнет на шоссе.
+END_A_2,"A cattle truck stops. ""Rassvet? Kremen's farm? Best milk in the district.""","Останавливается скотовоз. «Рассвет? Ферма Кремня? Лучшее молоко в районе»."""
+END_A_3,"The truck is full of the Rassvet herd, going to the city.","Кузов полон коров «Рассвета», которых везут в город."
+END_B_1,The farm burned down. The fire could be seen for kilometres.,Ферма сгорела. Пламя было видно за километры.
+END_B_2,A news report: the remains of 14 people were found. The farmer is presumed dead.,Репортаж: найдены останки 14 человек. Фермер считается погибшим.
+END_B_3,"A large animal was never found. On the burial mound, a scorched cow stands and watches.",Крупное животное так и не нашли. На кургане стоит обгоревшая корова и смотрит.
+END_C_1,You lay the evidence on the desk of the district police.,Вы кладёте улики на стол районной полиции.
+END_C_2,"The farm is sealed and the herd culled: 47 head by the record, 46 carcasses.","Ферму опечатали, стадо уничтожили: 47 голов по документам, 46 туш."
+END_C_3,"Far away in the steppe, a cowbell rings.",Далеко в степи звонит колокольчик.
+END_STAT_TIME,Time,Время
+END_STAT_DEATHS,Team deaths,Гибель команды
+END_STAT_EVIDENCE,Evidence,Улики
+END_STAT_ENDINGS,Endings found,Найдено концовок
+END_TO_MENU,Main menu,В главное меню
+MENU_CHAPTERS,Chapters,Главы
+MSG_BATTERY_FULL,The flashlight is already full.,Фонарик уже заряжен.
+"CUT_SKIP_HINT","Hold [{key}] to skip (everyone must hold it)","Удерживайте [{key}], чтобы пропустить (должны все)"
+"CUT_CH1_CARD_01","12 August 2006. Sukhodol district.","12 августа 2006 года. Суходольский район."
+"CUT_CH1_CARD_02","The Perseids peak tonight. Up to a hundred falling stars an hour, far from any light.","Сегодня ночью пик Персеид. До ста падающих звёзд в час, вдали от любого света."
+"CUT_SPK_DRIVER","Driver","Водитель"
+"CUT_SPK_ANNOUNCER","Announcer","Диктор"
+"CUT_SPK_YOU","You","Вы"
+"CUT_END_A_DRV_01","You kids alright? Car trouble? Where're you coming from?","Ребята, вы как? Машина встала? Откуда едете?"
+"CUT_END_A_GRP_01","...Rassvet. The farm.","...«Рассвет». С фермы."
+"CUT_END_A_SOLO_01","...Rassvet. The farm.","...«Рассвет». С фермы."
+"CUT_END_A_DRV_02","Rassvet! Kremen's place? Best milk in the district. I'm taking his herd to the city today, sold the lot. Hop in, I'll drop you.","«Рассвет»! Ферма Кремня? Лучшее молоко в районе. Я как раз везу его стадо в город, всё распродал. Залезайте, подброшу."
+"CUT_END_B_TV_01","A fire last night at an abandoned livestock farm near Sukhodol. Investigators report human remains belonging to at least fourteen people. The owner, Grigory Kremen, is presumed dead.","Минувшей ночью пожар на заброшенной животноводческой ферме близ Суходола. Следователи сообщают об останках не менее четырнадцати человек. Владелец, Григорий Кремень, предположительно погиб."
+"CUT_END_B_TV_02","The remains of the herd were found in the barn. Police say one large animal is unaccounted for.","В коровнике найдены остатки стада. В полиции сообщают, что одно крупное животное не найдено."

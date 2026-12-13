@@ -1,0 +1,83 @@
+keys,en,ru
+C1_SPK_ARMAN,Arman,Арман
+C1_ITEM_BRANCH,Dry branch,Сухая ветка
+C1_PROMPT_ADD_BRANCH,Put a branch on the fire,Положить ветку в костёр
+C1_PROMPT_LIGHT_FIRE,Light the fire,Разжечь костёр
+C1_PROMPT_INSPECT,Look closer,Осмотреть
+C1_PROMPT_LOOK_DOWN,Look down the well,Заглянуть в колодец
+C1_MSG_NEED_BRANCH,You need a dry branch.,Нужна сухая ветка.
+C1_MSG_NEED_MATCHES,Matches are in Arman's backpack.,Спички в рюкзаке Армана.
+C1_MSG_NO_NETWORK,No network,Нет сети
+C1_MSG_ONE_BAR,One bar... flickering,Одно деление... мигает
+C1_MSG_DIALLING,Dialling 02...,Набираю 02...
+C1_MSG_CALL_FAILED,Call failed,Вызов не удался
+C1_MSG_NOT_YET,We can't leave yet.,Мы не можем уехать сейчас.
+C1_HINT_RIDE_E,[E] Get on the bike,[E] Сесть на велосипед
+C1_HINT_RIDE_W,[W] Pedal   [A] [D] Steer   [S] Brake,[W] Крутить педали   [A] [D] Руль   [S] Тормоз
+C1_HINT_HIGHER,Higher ground might help.,На возвышенности связь может появиться.
+C1_OBJ_BRANCHES,Collect 3 dry branches for the fire.,Собрать 3 сухие ветки для костра.
+C1_OBJ_FIRE,Light the fire. Matches are in Arman's backpack.,Разжечь костёр. Спички в рюкзаке Армана.
+C1_OBJ_FIND,Find Arman.,Найти Армана.
+C1_OBJ_CALL,Call for help.,Позвать на помощь.
+C1_OBJ_RIDE,Ride to the lights of Sukhodol.,Ехать к огням Суходола.
+C1_HINT_FIRE_1,A fire needs dry branches. There must be some lying around the camp.,Для костра нужны сухие ветки. Они должны валяться где-то вокруг лагеря.
+C1_HINT_FIRE_2,"Dry branches lie within about 45 metres of the camp, in the grass. Look around the pond and the well.",Сухие ветки лежат в траве в пределах 45 метров от лагеря. Посмотрите у пруда и у колодца.
+C1_HINT_FIRE_3,"Carry 3 branches to the fire pit, then use the matches that lie by Arman's backpack.","Отнесите 3 ветки к кострищу, затем используйте спички, что лежат у рюкзака Армана."
+C1_DOC_PLAN_TITLE,Arman's trip plan,План поездки Армана
+C1_DOC_PLAN_TEXT,"Perseids peak 12/08.
+Windbreak at dry pond: no lights for 15 km.
+Bring: seeds, blanket, matches, Danil (he'll whine).
+Back by 3. Don't tell mom.","Персеиды — пик 12.08.
+Лесополоса у сухого пруда: на 15 км ни огонька.
+Взять: семечки, одеяло, спички, Данила (будет ныть).
+Вернуться к трём. Маме не говорить."
+C1_ARM_001_G,"Come on, slowpokes! If we miss the stars because of you, I'm telling everyone you cried.","Давайте, тормоза! Если из-за вас мы пропустим звёзды, я всем расскажу, что вы ревели."
+C1_ARM_001_S,"Come on, slowpoke! If we miss the stars because of you, I'm telling everyone you cried.","Давай, тормоз! Если из-за тебя мы пропустим звёзды, я всем расскажу, что ты ревел."
+C1_ARM_002,"Fifteen kilometres. No parents, no village, no nothing. Just us and the sky.","Пятнадцать километров. Ни родителей, ни деревни, ничего. Только мы и небо."
+C1_ARM_003_G,"Danil, if you get a flat tyre again, we're leaving you for the wolves.","Данил, если опять проколешь колесо, оставим тебя волкам."
+C1_ARM_004,See that hill? The old kurgan. Grandpa said they buried a khan in it. Or a horse. Or a khan's horse.,"Видишь холм? Старый курган. Дед говорил, там похоронен хан. Или лошадь. Или лошадь хана."
+C1_ARM_005_G,Phones out? See any bars? Me neither. Beautiful.,Достаньте телефоны. Есть сеть? У меня тоже нет. Красота.
+C1_ARM_005_S,Check your phone. See any bars? Me neither. Beautiful.,Глянь в телефон. Есть сеть? У меня тоже нет. Красота.
+C1_ARM_010_G,"Here we are. Best view in the whole district. You guys get firewood: dry branches, three's enough. I'll do the blanket.","Приехали. Лучший вид во всём районе. Вы за дровами: сухие ветки, трёх хватит. Я займусь одеялом."
+C1_ARM_010_S,"Here we are. Best view in the whole district. Get some firewood: dry branches, three's enough. I'll do the blanket.","Приехали. Лучший вид во всём районе. Принеси дров: сухие ветки, трёх хватит. Я займусь одеялом."
+C1_ARM_011,"Look at that, a natural.","Ты смотри, прирождённый."
+C1_ARM_012,Matches are in my backpack. Front pocket.,Спички в моём рюкзаке. В переднем кармане.
+C1_ARM_013,Fire. Stars. Sunflower seeds. Life is good.,Огонь. Звёзды. Семечки. Жизнь удалась.
+C1_ARM_014,Don't fall in. I'm not climbing down there for you.,Не упади. Я за тобой туда не полезу.
+C1_ARM_015,Nature calls. Don't eat all the seeds.,Природа зовёт. Не съешьте все семечки.
+C1_ARM_016,...Huh. Somebody lost a cow.,...Хм. Кто-то корову потерял.
+C1_ARM_017,"Hey, girl. Where's your owner, huh? You're a big one...","Эй, красотка. А где твой хозяин, а? Ты ж огромная..."
+C1_GRP_020_G,"Arman? ...Arman, it's not funny!","Арман? ...Арман, это не смешно!"
+C1_GRP_020_S,"Arman? ...Arman, it's not funny.","Арман? ...Арман, это не смешно."
+C1_021_DAN,He wouldn't... he'd never leave his sneakers. They cost his mom a month's salary.,Он бы не... он бы никогда не бросил кроссовки. Они стоили его маме месячной зарплаты.
+C1_021_ALI,His sneakers. Laces still tied. That's not right.,Его кроссовки. Шнурки завязаны. Это неправильно.
+C1_021_TIM,Those are his sneakers. Why would he take off his shoes?,Это его кроссовки. Зачем ему снимать обувь?
+C1_021_KIR,Those are his sneakers. Why would he take off his shoes?,Это его кроссовки. Зачем ему снимать обувь?
+C1_SOLO_022,Okay. Okay. He's messing with me. He's hiding. Right?,Ладно. Ладно. Он меня разыгрывает. Он прячется. Да ведь?
+C1_GRP_030_G,"There, on the ridge. Do you see it?","Вон там, на гребне. Вы видите?"
+C1_GRP_031_G,The police post in Sukhodol. It's the closest. Let's go. Now.,Опорный пункт в Суходоле. Он ближайший. Поехали. Сейчас же.
+C1_SOLO_031,Sukhodol. The police post. I can make it. I can make it.,Суходол. Опорный пункт. Я доеду. Я доеду.
+C1_BARK_AGREE_TIM,Yeah.,Ага.
+C1_BARK_AGREE_ALI,Sure.,Конечно.
+C1_BARK_AGREE_DAN,Yeah yeah yeah.,Ага-ага-ага.
+C1_BARK_AGREE_KIR,Mm-hm.,Угу.
+C1_BARK_METEOR_TIM,There! See it?,Вон! Видели?
+C1_BARK_METEOR_ALI,Make a wish. Quick.,Загадывай. Быстрее.
+C1_BARK_METEOR_DAN,"Whoa, whoa, did you see that?","Ого, ого, вы видели?"
+C1_BARK_METEOR_KIR,...Beautiful.,...Красиво.
+C1_BARK_FIND_ARMAN_ITEM_TIM,That's Arman's.,Это Армана.
+C1_BARK_FIND_ARMAN_ITEM_ALI,That's his. Why is it here?,Это его. Почему оно здесь?
+C1_BARK_FIND_ARMAN_ITEM_DAN,That's Arman's! Arman!,Это Армана! Арман!
+C1_BARK_FIND_ARMAN_ITEM_KIR,He dropped it. He wouldn't drop it.,Он это обронил. Он бы не обронил.
+C1_BARK_NO_SIGNAL_TIM,Nothing. No signal.,Ничего. Сети нет.
+C1_BARK_NO_SIGNAL_ALI,Call failed. Of course.,Вызов не прошёл. Ну конечно.
+C1_BARK_NO_SIGNAL_DAN,"No-no-no, come ON.","Нет-нет-нет, ну давай же."
+C1_BARK_NO_SIGNAL_KIR,No network.,Нет сети.
+C1_BARK_ALONE_TIM,Just me. Just me now.,Только я. Теперь только я.
+C1_BARK_ALONE_ALI,"Talk to yourself, Alina. Keep talking.","Говори сама с собой, Алина. Не молчи."
+C1_BARK_ALONE_DAN,"Arman, if this is a joke, I swear...","Арман, если это шутка, клянусь..."
+C1_BARK_ALONE_KIR,Breathe. In. Out.,Дыши. Вдох. Выдох.
+C1_BARK_WELL_TIM,Something's breathing down there.,Там внизу кто-то дышит.
+C1_BARK_WELL_ALI,That's not an echo.,Это не эхо.
+C1_BARK_WELL_DAN,Nope. Nope nope nope.,Нет. Нет-нет-нет.
+C1_BARK_WELL_KIR,...It's very deep.,...Там очень глубоко.

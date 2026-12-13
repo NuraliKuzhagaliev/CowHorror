@@ -14,6 +14,9 @@ const MONSTER_WARNING_DISTANCE: float = 10.0
 const FLICKERS_PER_SECOND: float = 14.0
 ## Anything in this group makes the beam flicker when close.
 const MONSTER_GROUP: StringName = &"monsters"
+## The owner tells the other peers the battery level this often, when it changed (MC section 13).
+const SYNC_EVERY: float = 1.0
+const SYNC_STEP: float = 0.004
 
 var is_on: bool = false
 ## True while hiding: the light cannot be switched on.
@@ -22,6 +25,8 @@ var locked_off: bool = false
 var charge: float = 1.0
 
 var _flicker_time: float = 0.0
+var _sync_clock: float = 0.0
+var _synced_charge: float = 1.0
 
 
 func _ready() -> void:
@@ -44,6 +49,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	_publish_charge(delta)
 	if not is_on:
 		return
 	drain(delta)
@@ -58,6 +64,42 @@ func _process(delta: float) -> void:
 	if charge < LOW_CHARGE or is_monster_near():
 		energy *= _flicker()
 	light_energy = energy
+
+
+## The owner's battery level is the true one: it goes to the host (which saves it at a checkpoint) and the teammates.
+func _publish_charge(delta: float) -> void:
+	if not is_multiplayer_authority():
+		return
+	_sync_clock -= delta
+	if _sync_clock > 0.0 or absf(charge - _synced_charge) < SYNC_STEP:
+		return
+	_sync_clock = SYNC_EVERY
+	_synced_charge = charge
+	_net_charge.rpc(charge)
+
+
+@rpc("authority", "call_remote", "unreliable")
+func _net_charge(value: float) -> void:
+	if is_finite(value):
+		charge = clampf(value, 0.0, 1.0)
+		_synced_charge = charge
+
+
+## Host only (a checkpoint reload): puts the battery at a saved level, on the owner's peer and everywhere else.
+func restore_charge(value: float) -> void:
+	if not is_finite(value):
+		return
+	var level: float = clampf(value, 0.0, 1.0)
+	_apply_charge.rpc(level)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _apply_charge(value: float) -> void:
+	var sender: int = multiplayer.get_remote_sender_id()
+	if (sender != 0 and sender != 1) or not is_finite(value):
+		return
+	charge = clampf(value, 0.0, 1.0)
+	_synced_charge = charge
 
 
 func set_on(on: bool) -> void:

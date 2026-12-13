@@ -40,6 +40,7 @@ func test_the_difficulty_table_follows_the_design() -> void:
 	assert_eq(DifficultyTable.for_players(2).doom_deaths, 1)
 	assert_eq(DifficultyTable.for_players(4).hearing_multiplier, 1.15)
 	assert_eq(DifficultyTable.for_players(4).cow_sight_seconds, 1.1)
+	assert_eq(DifficultyTable.for_players(1).scare_multiplier, 1.0, "solo is not scarier: one difficulty, harder with more players")
 	assert_eq(DifficultyTable.for_players(1).flares_in_game, 6)
 	assert_eq(DifficultyTable.for_players(9).flares_in_game, 12, "more than four counts as four")
 	assert_eq(DifficultyTable.for_players(0).flares_in_game, 6)

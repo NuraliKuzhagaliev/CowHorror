@@ -1,0 +1,5 @@
+keys,en,ru
+SET_MIC_DETECTION,"Monsters hear my voice","Монстры слышат мой голос"
+SET_MIC_OFF,"Off","Выкл."
+SET_MIC_REDUCED,"Reduced","Ослаблено"
+SET_MIC_FULL,"Full","Полностью"

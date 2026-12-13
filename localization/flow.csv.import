@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://8lsrl0ch1acp"
+
+[deps]
+
+files=["res://localization/flow.en.translation", "res://localization/flow.ru.translation"]
+
+source_file="res://localization/flow.csv"
+dest_files=["res://localization/flow.en.translation", "res://localization/flow.ru.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

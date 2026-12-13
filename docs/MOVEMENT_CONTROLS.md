@@ -140,7 +140,7 @@ The controls and the numbers below are the same for both.
 | Property | Value |
 |---|---|
 | Get on / off | E near the bike (0.5 s) / E again |
-| Pedal | W. Top speed 6.5 m/s on the road, 4.0 m/s on grass or a field. |
+| Pedal | W. **Decision 2026-12-13:** the arcade bike (GDD 17.2, approved first) tops out at 14 m/s (`Vehicle.max_speed`); chapters 1 and 3 are tuned on it (ch3 slows it on grass/soft ground itself, `Ch3Rules.BIKE_SOFT_SPEED`). The 6.5 / 4.0 m/s figures belong to the physics bike, only if the Stage 8 test demands it. |
 | Pedal hard | Hold Shift. Top speed 8.0 m/s, uses stamina at 10/s. |
 | Brake / reverse walk | S |
 | Steer | A / D. It leans visually; **the bike can never tip over by itself.** |

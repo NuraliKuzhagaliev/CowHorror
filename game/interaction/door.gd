@@ -17,6 +17,9 @@ const MAX_SLAM_DISTANCE: float = 3.0
 const GROUP: StringName = &"doors"
 
 @export var is_locked: bool = false
+## Whether a monster that walks into this door when it is locked may break it. False for puzzle,
+## code-lock and key doors: the farmer must not bypass a puzzle (docs/MECHANICS_AUDIT.md MA-19).
+@export var breakable_by_monsters: bool = true
 
 var is_open: bool = false
 
@@ -71,8 +74,14 @@ func get_state() -> Dictionary:
 
 ## Host only: every peer sets the door as the snapshot had it.
 func set_state(state: Dictionary) -> void:
-	_apply_locked.rpc(str(state.get("locked", is_locked)) == "true")
+	_apply_locked_quietly.rpc(str(state.get("locked", is_locked)) == "true")
 	_apply_state.rpc(str(state.get("open", false)) == "true", (float(state["angle"]) if state.get("angle") is float or state.get("angle") is int else _closed_angle), 0.0)
+
+
+## A restored save puts the lock back without the click of a key turning.
+@rpc("authority", "call_local", "reliable")
+func _apply_locked_quietly(locked: bool) -> void:
+	is_locked = locked
 
 
 @rpc("authority", "call_local", "reliable")

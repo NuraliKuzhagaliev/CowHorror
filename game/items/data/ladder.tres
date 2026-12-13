@@ -15,3 +15,4 @@ size = Vector3(0.406, 0.062, 1.900)
 model = ExtResource("2")
 model_height = 0.062
 held_yaw_degrees = 90.0
+is_key = true

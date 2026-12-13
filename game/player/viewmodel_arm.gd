@@ -43,7 +43,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var held: WorldItem = player.inventory.held_item()
 	var light_on: bool = (player.get_node(^"%Flashlight") as Flashlight).is_on
-	var wanted: bool = (held != null or light_on) and not player.is_dead and not player.hiding.is_hidden()
+	var wanted: bool = (held != null or light_on) and not player.is_dead and not player.hiding.is_in_spot()
 	_raise = move_toward(_raise, 1.0 if wanted else 0.0, RAISE_SPEED * delta)
 	visible = _raise > 0.02
 	if not visible:

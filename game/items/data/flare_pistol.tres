@@ -14,3 +14,4 @@ size = Vector3(0.050, 0.132, 0.209)
 model = ExtResource("2")
 model_height = 0.132
 tool = 1
+is_key = true

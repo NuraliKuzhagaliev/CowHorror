@@ -1,0 +1,139 @@
+keys,en,ru
+C2_SIGN_POLICE,POLICE,ПОЛИЦИЯ
+C2_SPK_BEKOV,Sgt. Bekov,Сержант Беков
+C2_SPK_LOGGER,Logger,Магнитофон
+C2_SPK_RADIO,Sound,Звук
+C2_CAP_CHEW,[wet chewing],[влажное чавканье]
+C2_CAP_BELL,[cowbell],[колокольчик]
+C2_CAP_BREATH,"[heavy breathing, very close]",[тяжёлое дыхание у самого микрофона]
+C2_CAP_HUM,"[humming, getting closer]","[кто-то напевает, всё ближе]"
+C2_CAP_MOO,"[a long, low moo]",[долгое низкое мычание]
+C2_CAP_HOOVES,[heavy hoofbeats on the tin roof],[тяжёлый топот копыт по железной крыше]
+C2_PROMPT_USE_PHONE,Lift the receiver,Снять трубку
+C2_PROMPT_PLAY_TAPE,Play the tape,Включить плёнку
+C2_PROMPT_UNLOCK_DESK,Unlock the desk,Открыть стол
+C2_PROMPT_UNLOCK_PADLOCK,Open the padlock,Открыть замок
+C2_PROMPT_TUNE,Tune the radio,Настроить рацию
+C2_PROMPT_FIX_RADIO,Fix the radio,Починить рацию
+C2_PROMPT_RING_BELL,Ring the little bell,Позвонить в колокольчик
+C2_PROMPT_OPEN_FRIDGE,Open the fridge,Открыть холодильник
+C2_PROMPT_ANSWER,Pick up,Взять трубку
+C2_PROMPT_UNLOCK,Unlock,Открыть
+C2_MSG_LINE_DEAD,No dial tone. The line is dead.,Гудков нет. Линия мертва.
+C2_MSG_NEEDS_KEY,Locked. It needs the key.,Заперто. Нужен ключ.
+C2_MSG_RADIO_DEAD,The radio is dead: the fuse is blown.,Рация мертва: перегорел предохранитель.
+C2_MSG_NO_POWER,The power is out.,Нет электричества.
+C2_MSG_TAPE_PLAYING,The tape is already playing.,Плёнка уже играет.
+C2_MSG_NOT_YET,Not yet. We have to know what happened here.,"Рано. Сначала надо понять, что здесь случилось."
+C2_HINT_HIDE,Something is coming. HIDE. [E],Что-то идёт. ПРЯЧЬТЕСЬ. [E]
+C2_HINT_BREATH,Hold [Space] to hold your breath.,"Удерживайте [Пробел], чтобы задержать дыхание."
+C2_HINT_PISTOL,[LMB] Fire a flare: it stuns anything for a few seconds.,[ЛКМ] Выстрелить ракетой: на несколько секунд оглушает всё живое.
+C2_HINT_WALKIE,Hold [B] to talk on the radio. Radios crackle. Things may hear it.,"Удерживайте [B], чтобы говорить по рации. Рации трещат. Это могут услышать."
+C2_UI_RADIO_TITLE,Base radio: tuner,Базовая рация: настройка
+C2_UI_RADIO_NOTE,Listen only: the transmitter is broken.,Только приём: передатчик сломан.
+C2_UI_CLOSE,Close,Закрыть
+C2_OBJ_PHONE,Find someone. Use the phone.,Найти кого-нибудь. Позвонить по телефону.
+C2_OBJ_TAPE,Find out where the officer went.,"Выяснить, куда уехал участковый."
+C2_OBJ_RADIO,Get the radio working.,Починить рацию.
+C2_OBJ_SEARCH,Search the station.,Обыскать участок.
+C2_OBJ_FARM,Go to the Rassvet farm.,Ехать на ферму «Рассвет».
+C2_SPOT_JACKET,Bekov's jacket,куртка Бекова
+C2_SPOT_TRAY,the desk tray,лоток на столе
+C2_SPOT_KETTLE,the shelf behind the kettle,полка за чайником
+C2_HINT_KEY_1,The desk is locked. Officers leave keys where they can reach them.,"Стол заперт. Милиционеры оставляют ключи там, где до них легко дотянуться."
+C2_HINT_KEY_2,"Look at the jacket on the hook, the tray on the desk, and the shelf behind the kettle.","Посмотрите на куртку на крючке, лоток на столе и полку за чайником."
+C2_HINT_KEY_3,"The desk key is lying in one of three places: the jacket, the desk tray, or the kettle shelf. Check all three.","Ключ от стола лежит в одном из трёх мест: куртка, лоток или полка за чайником. Проверьте все три."
+C2_HINT_RADIO_1,The radio is dead. Something in it must be burnt out.,Рация мертва. В ней наверняка что-то перегорело.
+C2_HINT_RADIO_2,The spare fuse is in the storage room. Its padlock opens with the desk key.,Запасной предохранитель лежит на складе. Замок открывается ключом от стола.
+C2_HINT_RADIO_3,"Put the fuse in the radio, then tune it to the patrol channel written in the duty log in the desk.",Вставьте предохранитель в рацию и настройте её на патрульный канал из журнала дежурств в столе.
+C2_HINT_LOCKER_1,The duty locker wants a four-digit code.,Шкафчик дежурного просит четыре цифры.
+C2_HINT_LOCKER_2,A note in the chief's office names whose birthday it is. The roster on the wall lists the birthdays.,"Записка в кабинете начальника говорит, чей это день рождения. Дни рождения указаны в списке на стене."
+C2_HINT_LOCKER_3,"Take the birthday of the officer whose initial is on the note, written day then month: DDMM.","Возьмите день рождения того, чья буква стоит на записке: сначала день, потом месяц, ДДММ."
+C2_GRP_001_G,Hello? Anyone? We need help!,Эй? Кто-нибудь? Нам нужна помощь!
+C2_GRP_001_S,Hello? Is anyone here? Please.,Эй? Здесь кто-нибудь есть? Пожалуйста.
+C2_LOG_1,Twenty-one ten.,Двадцать один десять.
+C2_LOG_2,Twenty-one forty.,Двадцать один сорок.
+C2_LOG_3,Twenty-two oh five.,Двадцать два ноль пять.
+C2_BEK_001,"Base, Bekov. I'm at Rassvet. Kremen's not answering, the house is dark. Truck's here. I'm going to look around.","База, это Беков. Я в «Рассвете». Кремень не отвечает, в доме темно. Грузовик на месте. Пойду осмотрюсь."
+C2_BEK_002,"Base... the barn. The cows. They're... eating. Base, do you copy? They're eating something-","База... скотный двор. Коровы. Они... едят. База, приём? Они что-то едят..."
+C2_BEK_003,It's him. It's Kremen. God... he's so big. He's not... he's not wearing... Don't send anyone. Don't let anyone come out here. Don't-,Это он. Это Кремень. Боже... он такой огромный. Он не... на нём ничего нет... Никого не присылайте. Не пускайте сюда никого. Не...
+C2_BEK_004,...help... me...,...помогите... мне...
+C2_GRP_040_G,What. Was. That.,Что. Это. Было.
+C2_GRP_041_G,"Bekov's car is at the farm. And Arman... maybe Arman too. We go now, or we never go.","Машина Бекова на ферме. И Арман... может, и Арман там. Едем сейчас, или не поедем никогда."
+C2_SOLO_041,That was him. Kremen. ...The car's at the farm. It's the only way out of here.,Это был он. Кремень. ...Машина на ферме. Это единственный путь отсюда.
+C2_BARK_EMPTY_PLACE_TIM,"Nobody. Lights on, nobody.","Никого. Свет горит, а никого нет."
+C2_BARK_EMPTY_PLACE_ALI,Where is everyone?,Где все?
+C2_BARK_EMPTY_PLACE_DAN,"Okay, this is creepy, this is very creepy.","Так, это жутко, это очень жутко."
+C2_BARK_EMPTY_PLACE_KIR,It's like they just... left.,Как будто они просто... ушли.
+C2_BARK_PHONE_DEAD_TIM,Line's dead.,Линия мертва.
+C2_BARK_PHONE_DEAD_ALI,"Dead. Cut, maybe.","Мертва. Может, перерезана."
+C2_BARK_PHONE_DEAD_DAN,It's dead! The phone's dead!,Не работает! Телефон не работает!
+C2_BARK_PHONE_DEAD_KIR,No dial tone.,Гудка нет.
+C2_BARK_AFTER_TAPE_TIM,Kremen. Rassvet. Three kilometres.,Кремень. «Рассвет». Три километра.
+C2_BARK_AFTER_TAPE_ALI,Don't send anyone. He said it twice.,«Никого не присылайте». Он сказал это дважды.
+C2_BARK_AFTER_TAPE_DAN,Eating what? Eating WHAT?,Едят что? Едят ЧТО?
+C2_BARK_AFTER_TAPE_KIR,Kremen. The Rassvet farm. That's three kilometres from here.,Кремень. Ферма «Рассвет». Это в трёх километрах отсюда.
+C2_BARK_AFTER_RADIO_TIM,That was Bekov. He's alive?,Это был Беков. Он жив?
+C2_BARK_AFTER_RADIO_ALI,Someone was humming. Close to the mic.,Кто-то напевал. Прямо у микрофона.
+C2_BARK_AFTER_RADIO_DAN,"Turn it off, turn it off.","Выключи это, выключи."
+C2_BARK_AFTER_RADIO_KIR,He's still out there.,Он всё ещё там.
+C2_BARK_IMPOSSIBLE_TIM,That's... on the roof?,Это... на крыше?
+C2_BARK_IMPOSSIBLE_ALI,That's not possible.,Это невозможно.
+C2_BARK_IMPOSSIBLE_DAN,Is that on the ROOF?!,Это на КРЫШЕ?!
+C2_BARK_IMPOSSIBLE_KIR,...Something's up there.,...Там что-то есть.
+C2_BARK_GORE_MILD_TIM,Don't look.,Не смотрите.
+C2_BARK_GORE_MILD_ALI,That's... that's muscle tissue. Human.,Это... это мышечная ткань. Человеческая.
+C2_BARK_GORE_MILD_DAN,Is that meat? Why is that labelled?,Это мясо? Почему оно подписано?
+C2_BARK_GORE_MILD_KIR,Those are case numbers.,Это номера дел.
+C2_DOC_LOG_TITLE,Duty log,Журнал дежурств
+C2_DOC_LOG_TEXT,"...Lost goats at Dryagin's. Drunk tractor driver, released at 02:00. Mrs Rudenko's flyers about her daughter again.
+06: Base transmitter broken again - parts ordered in May.
+21:05 Bekov to Rassvet re complaints (smell, dogs). Patrol channel {freq}.","...Пропали козы у Дрягиных. Пьяный тракторист, отпущен в 02:00. Опять листовки госпожи Руденко о дочери.
+06: Передатчик базы снова сломан - запчасти заказаны в мае.
+21:05 Беков выехал в «Рассвет» по жалобам (запах, собаки). Патрульный канал {freq}."
+C2_DOC_ROSTER_TITLE,Duty roster,График дежурств
+C2_DOC_ROSTER_TEXT,"DUTY ROSTER, Sukhodol post
+Kasymov A. - born 14.03
+Mukanov R. - born 09.07
+Seitkali D. - born 22.10
+Sgt. Bekov is on call.","ГРАФИК ДЕЖУРСТВ, опорный пункт Суходол
+Касымов А. - родился 14.03
+Муканов Р. - родился 09.07
+Сейткали Д. - родился 22.10
+Сержант Беков на выезде."
+C2_DOC_LOCKNOTE_TITLE,Note on the chief's desk,Записка на столе начальника
+C2_DOC_LOCKNOTE_TEXT,"My locker = my birthday.
+- {initial}.","Мой шкафчик = мой день рождения.
+- {initial}."
+C2_DOC_MISSING_TITLE,Missing persons folder,Папка пропавших без вести
+C2_DOC_MISSING_TEXT,"Five cards with photographs:
+P. Gorin, shepherd, 09.2003
+D. Musina, student, 06.2004
+O. Vasko, combine driver, 08.2004
+M. Iskakov, vet, 03.2005
+S. Rudenko, saleswoman, 10.2005
+Each card says: last seen on the Rassvet road.","Пять карточек с фотографиями:
+П. Горин, пастух, 09.2003
+Д. Мусина, студентка, 06.2004
+О. Васько, комбайнёр, 08.2004
+М. Искаков, ветеринар, 03.2005
+С. Руденко, продавщица, 10.2005
+На каждой пометка: последний раз видели на дороге к «Рассвету»."
+C2_DOC_COMPLAINTS_TITLE,Complaint letters,Жалобы жителей
+C2_DOC_COMPLAINTS_TEXT,"1. The smell from Rassvet is unbearable, the whole east end smells of it.
+2. All the dogs are gone since June. Every one.
+3. Kremen's cows are fat as barrels and it hasn't rained since May. What does he feed them?","1. Вонь от «Рассвета» невыносима, весь восточный край ею пропах.
+2. С июня пропали все собаки. Все до одной.
+3. Коровы Кремня жирные, как бочки, а дождя нет с мая. Чем он их кормит?"
+C2_DOC_VET_TITLE,"Vet report, M. Iskakov, 02.2005","Отчёт ветеринара М. Искакова, 02.2005"
+C2_DOC_VET_TEXT,"Herd at Rassvet: unusual weight gain, aggression. Cow 'Zorka' (tag 1): pupils dilated, gums dark red, refused hay. Blood in milk. Recommend testing.
+Kremen refused access.","Стадо «Рассвета»: необычный набор веса, агрессия. Корова «Зорька» (бирка 1): зрачки расширены, дёсны тёмно-красные, отказывается от сена. Кровь в молоке. Рекомендую анализы.
+Кремень отказал в доступе."
+C2_DOC_NOTEBOOK_TITLE,Bekov's notebook,Блокнот Бекова
+C2_DOC_NOTEBOOK_TEXT,"Five people in three years on one road. Nobody looks, because nobody is from here.
+Kremen not seen in the village since spring. Buys nothing. Sells milk.
+Going tonight. If I'm wrong, I'll apologise.","Пятеро за три года на одной дороге. Никто не ищет, потому что они не местные.
+Кремня в деревне не видели с весны. Ничего не покупает. Продаёт молоко.
+Еду сегодня. Если ошибаюсь, извинюсь."
+C2_DOC_MAP_TITLE,District map,Карта района
+C2_DOC_MAP_TEXT,A hand-drawn map. Sukhodol - 3 km - Rassvet farm (circled in red pen) - 40 km - the highway.,"Карта, нарисованная от руки. Суходол - 3 км - ферма «Рассвет» (обведена красной ручкой) - 40 км - шоссе."

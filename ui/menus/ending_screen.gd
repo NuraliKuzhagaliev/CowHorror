@@ -1,0 +1,91 @@
+class_name EndingScreen
+extends Control
+## The ending: its text cards one after another, then the summary (time, deaths, evidence x/7,
+## endings found x/3) and a button back to the main menu (docs/GDD.md sections 13.6 and 15).
+
+signal closed
+
+const CARD_SECONDS: float = 6.0
+
+var ending: StringName = &"A"
+var stats: Dictionary = {}
+
+var _label: Label
+var _button: Button
+var _cards: Array = []
+var _next_card: int = 0
+
+
+static func show_on(parent: Node, picked: StringName, summary: Dictionary) -> EndingScreen:
+	var screen: EndingScreen = EndingScreen.new()
+	screen.ending = picked
+	screen.stats = summary
+	parent.add_child(screen)
+	return screen
+
+
+## The summary text; static so a test can read it without drawing anything.
+static func summary_text(summary: Dictionary, translate: Callable) -> String:
+	var seconds: int = int(summary.get("seconds", 0))
+	return (
+		"%s: %02d:%02d\n%s: %d\n%s: %d / 7\n%s: %d / 3"
+		% [
+			translate.call("END_STAT_TIME"), seconds / 60, seconds % 60,
+			translate.call("END_STAT_DEATHS"), int(summary.get("deaths", 0)),
+			translate.call("END_STAT_EVIDENCE"), int(summary.get("evidence", 0)),
+			translate.call("END_STAT_ENDINGS"), int(summary.get("endings", 0)),
+		]
+	)
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var backdrop: ColorRect = ColorRect.new()
+	backdrop.color = Color.BLACK
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(backdrop)
+	var centre: CenterContainer = CenterContainer.new()
+	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(centre)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.custom_minimum_size = Vector2(900.0, 0.0)
+	centre.add_child(column)
+	_label = Label.new()
+	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_label.custom_minimum_size = Vector2(900.0, 0.0)
+	_label.add_theme_font_size_override(&"font_size", 26)
+	column.add_child(_label)
+	_button = Button.new()
+	_button.text = tr("END_TO_MENU")
+	_button.visible = false
+	_button.pressed.connect(_close)
+	column.add_child(_button)
+	_cards = Chapters.ENDING_CARDS.get(ending, []) as Array
+	_show_next()
+
+
+func _show_next() -> void:
+	if _next_card < _cards.size():
+		var key: String = String(_cards[_next_card])
+		if key == "END_C_2" and bool(stats.get("burned", false)):
+			key = "C5_END_C_2_BURNED"
+		_label.text = tr(key)
+		_next_card += 1
+		_label.modulate.a = 0.0
+		var tween: Tween = create_tween()
+		tween.tween_property(_label, "modulate:a", 1.0, 0.8)
+		tween.tween_interval(CARD_SECONDS - 1.6)
+		tween.tween_property(_label, "modulate:a", 0.0, 0.8)
+		tween.tween_callback(_show_next)
+		return
+	_label.text = summary_text(stats, tr)
+	_label.modulate.a = 1.0
+	_button.visible = true
+
+
+func _close() -> void:
+	closed.emit()
+	queue_free()

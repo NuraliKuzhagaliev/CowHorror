@@ -28,13 +28,18 @@ var _watched_deaths: DeathDirector
 var _player: Player
 
 
+func _enter_tree() -> void:
+	# A cutscene hides everything in this group (and puts it back).
+	add_to_group(CutscenePlayer.HUD_GROUP)
+
+
 func _process(delta: float) -> void:
 	_fps.visible = OS.is_debug_build()
 	_fps.text = "%d FPS" % Engine.get_frames_per_second()
 	if _player != null and _player.is_dead:
 		var watched: Player = _player.spectator.target()
 		_prompt.text = tr("UI_SPECTATING") % (tr(PlayerRegistry.CHARACTERS[watched.character]) if watched != null else "-")
-	elif _player != null and _player.hiding.is_hidden():
+	elif _player != null and _player.hiding.is_in_spot():
 		_prompt.text = tr("PROMPT_LEAVE_SPOT") if _player.hiding.can_leave() else ""
 	_message_left = maxf(_message_left - delta, 0.0)
 	_watch_dialogue()

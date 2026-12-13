@@ -11,6 +11,12 @@ const NO_SAVE: String = "MSG_NO_SAVE"
 const DAMAGED: String = "MSG_SAVE_DAMAGED"
 
 
+## Deletes the save file (the run is over).
+static func remove(path: String = PATH) -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+
+
 static func exists(path: String = PATH) -> bool:
 	return FileAccess.file_exists(path)
 

@@ -7,12 +7,17 @@ const PLAYER_SCENE: PackedScene = preload("res://game/player/player.tscn")
 const LEVELS: Array[String] = [
 	"res://levels/sandbox/sandbox.tscn", "res://levels/sandbox/sandbox_b.tscn", "res://levels/arena/arena.tscn",
 	"res://levels/barn_east/barn_east.tscn",
+	# The story, in order (Chapters.TABLE says which chapter is in which level).
+	"res://levels/ch1_steppe/ch1_steppe.tscn", "res://levels/ch2_police/ch2_police.tscn",
+	"res://levels/ch3_hunt/ch3_hunt.tscn", "res://levels/farm/farm.tscn",
 ]
 const BARN_LEVEL: int = 3
 const SPAWN_POINT: Vector3 = Vector3(0.0, 0.0, 9.0)
 ## Side by side, so nobody appears inside another player.
 const SPAWN_SPACING: float = 1.0
 const STEAM_CONNECT_SECONDS: float = 15.0
+## No checkpoint is written this long after a reload begins (loading + restoring takes about 1 s).
+const LOAD_QUIET_SECONDS: float = 6.0
 
 @onready var _players: Node = %Players
 @onready var _spawner: MultiplayerSpawner = %PlayerSpawner
@@ -29,6 +34,11 @@ var _checkpoints: CheckpointService
 var _deaths: DeathDirector
 var _hints: HintDirector
 var _monsters: MonsterDirector
+var _chapters: ChapterDirector
+## A level asked for while another was still loading (-1 = none).
+var _pending_level: int = -1
+## False lets a test run the story on its own clock, without the cutscenes (docs/CUTSCENES.md).
+var play_scenes: bool = true
 
 
 ## Every button in the game clicks, whichever menu made it.
@@ -41,6 +51,8 @@ func _click_when_pressed(node: Node) -> void:
 
 
 func _ready() -> void:
+	# The real game plays its scripted scenes (a level built on its own, as in a test, does not).
+	CutscenePlayer.enabled = play_scenes
 	$Screen/SubViewport.add_child(NoiseSystem.new())
 	var post: ShaderMaterial = ShaderMaterial.new()
 	post.shader = preload("res://assets/shaders/psx_post.gdshader")
@@ -60,6 +72,10 @@ func _ready() -> void:
 	add_child(_hints)
 	_deaths = DeathDirector.new()
 	add_child(_deaths)
+	_chapters = ChapterDirector.new()
+	add_child(_chapters)
+	_chapters.level_requested.connect(_go_to_level)
+	_chapters.game_finished.connect(_back_to_main_menu)
 	_deaths.restart_requested.connect(_restart_team)
 	_checkpoints.reached.connect(_on_checkpoint_reached)
 	_menu.connect(&"kill_requested", _kill_me)
@@ -90,6 +106,10 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(_drop_to_solo.bind("MSG_HOST_LEFT"))
 	_spawn(1)
 	_apply_command_line()
+
+
+func _exit_tree() -> void:
+	CutscenePlayer.enabled = false
 
 
 func _process(_delta: float) -> void:
@@ -255,14 +275,26 @@ func _enter_lobby() -> void:
 func _on_game_started() -> void:
 	_lobby.visible = false
 	if multiplayer.is_server():
-		_change_level(0)
+		_start_story()
 
 
 ## Host only. The bodies stay, so no synchronizer is torn down while packets are in flight.
 ## The first screen of a real launch. Scripted runs (tests, probes) start straight in the game.
 func _show_main_menu() -> void:
+	if _is_scripted_run():
+		return
+	_build_main_menu()
+
+
+## Tests and probes run without a main menu.
+func _is_scripted_run() -> bool:
 	var arguments: PackedStringArray = OS.get_cmdline_args()
-	if arguments.has("-s") or arguments.has("--script") or DisplayServer.get_name() == "headless":
+	return arguments.has("-s") or arguments.has("--script") or DisplayServer.get_name() == "headless"
+
+
+## The menu again, unless it is already up (or this is a scripted run).
+func _ensure_main_menu() -> void:
+	if _is_scripted_run() or $UI.get_children().any(func(child: Node) -> bool: return child is MainMenu):
 		return
 	_build_main_menu()
 
@@ -272,7 +304,8 @@ func _build_main_menu() -> void:
 	$UI.add_child(menu)
 	$UI.move_child(menu, $UI.get_child_count() - 1)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	menu.solo_requested.connect(_go_to_level.bind(BARN_LEVEL))
+	menu.solo_requested.connect(_start_story)
+	menu.chapter_requested.connect(_start_chapter)
 	menu.continue_requested.connect(_continue)
 	menu.steam_host_requested.connect(_host_steam)
 	menu.join_requested.connect(_join)
@@ -283,8 +316,62 @@ func _follow_quality() -> void:
 	($Screen as SubViewportContainer).stretch_shrink = Settings.render_shrink()
 
 
+## Host or solo: a new run from chapter 1 (the main menu's Play and the lobby's Start).
+func _start_story() -> void:
+	if not multiplayer.is_server():
+		return
+	_forget_the_old_run()
+	_chapters.new_game()
+	_go_to_level(Chapters.level_index(1))
+
+
+## A new run starts clean: no save in memory, no old hints, notes, dead players or play time.
+func _forget_the_old_run() -> void:
+	_checkpoints.last = {}
+	_checkpoints.play_seconds = 0.0
+	_hints.reset()
+	_deaths.reset()
+	if Notebook.current != null:
+		Notebook.current.restore({"objective": "", "entries": []})
+
+
+## Host or solo: a chapter picked from the list, with the starting items and no earlier evidence.
+func _start_chapter(chapter: int) -> void:
+	if not multiplayer.is_server():
+		return
+	_forget_the_old_run()
+	_chapters.start_chapter(chapter)
+
+
+## The ending screen was closed.
+func _back_to_main_menu() -> void:
+	# The run is over: its save, hints and dead players must not leak into the next one.
+	if multiplayer.is_server():
+		_forget_the_old_run()
+	_return_to_solo("Solo")
+	_build_main_menu()
+
+
+## Where a level wants its players to start: its own spawn_point, else the old fixed point.
+## The direction the next players line up in (a level may set `spawn_step`, e.g. against a wall).
+func _level_step() -> Vector3:
+	var level: Node = $Screen/SubViewport.get_node_or_null(^"Level")
+	if level != null and level.get(&"spawn_step") is Vector3:
+		return level.get(&"spawn_step") as Vector3
+	return Vector3.RIGHT
+
+
+func _level_spawn() -> Vector3:
+	var level: Node = $Screen/SubViewport.get_node_or_null(^"Level")
+	if level != null and level.get(&"spawn_point") is Vector3:
+		return level.get(&"spawn_point") as Vector3
+	return SPAWN_POINT
+
+
 func _change_level(index: int) -> void:
 	if _loader.is_loading:
+		# Not lost: it runs as soon as the current load is over.
+		_pending_level = index
 		return
 	_level_index = index
 	_loader.change_level(LEVELS[index])
@@ -297,8 +384,17 @@ func _go_to_level(index: int) -> void:
 	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		_level_index = index
 		_loader.show_level(load(LEVELS[index]) as PackedScene)
+		_settle_offline_level()
 	elif Net.is_started:
 		_change_level(index)
+
+
+## Solo: the level is in place, so put the player at its start and let the story begin there.
+func _settle_offline_level() -> void:
+	await get_tree().physics_frame
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		(node as Player).respawn.rpc_id(node.get_multiplayer_authority(), _level_spawn())
+	_chapters.on_level_ready(_level_index)
 
 
 func _next_level() -> void:
@@ -307,6 +403,7 @@ func _next_level() -> void:
 
 
 func _spawn_everyone() -> void:
+	_chapters.on_level_ready(_level_index)
 	var peers: Array = Net.registry.entries.keys()
 	peers.sort()
 	for slot: int in peers.size():
@@ -333,13 +430,14 @@ func _on_checkpoint_reached(_id: String) -> void:
 
 ## Host only: the team failed. Everyone gets up and goes back to the last checkpoint.
 func _restart_team() -> void:
-	_deaths.revive_all(SPAWN_POINT)
+	_chapters.record_team_death()
+	_deaths.revive_all(_level_spawn())
 	if not _checkpoints.last.is_empty():
 		_enter_saved_game(_checkpoints.last)
 	elif multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		_loader.show_level(load(LEVELS[_level_index]) as PackedScene)
 		for node: Node in get_tree().get_nodes_in_group(&"players"):
-			(node as Player).respawn.rpc_id(node.get_multiplayer_authority(), SPAWN_POINT)
+			(node as Player).respawn.rpc_id(node.get_multiplayer_authority(), _level_spawn())
 	else:
 		_change_level(_level_index)
 
@@ -366,8 +464,11 @@ func _reload_checkpoint() -> void:
 func _enter_saved_game(save: Dictionary) -> void:
 	if not multiplayer.is_server():
 		return
+	# The level starts with players standing in its first checkpoint: that must not overwrite this save.
+	_checkpoints.quiet_for(LOAD_QUIET_SECONDS)
 	_hints.reset()
 	_deaths.reset()
+	_chapters.restore(save["flags"] as Dictionary)
 	var index: int = int(save["level_index"])
 	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		_level_index = index
@@ -391,12 +492,20 @@ func _restore_when_bodies_are_there(save: Dictionary) -> void:
 
 ## Bodies wait, without physics or input, while the floor under them is replaced.
 func _on_loading_changed(is_loading: bool) -> void:
+	if not is_loading and _pending_level >= 0:
+		var next: int = _pending_level
+		_pending_level = -1
+		_change_level.call_deferred(next)
 	_loading.visible = is_loading
 	_players.process_mode = Node.PROCESS_MODE_DISABLED if is_loading else Node.PROCESS_MODE_INHERIT
 
 
 func _drop_to_solo(message_key: String) -> void:
 	_return_to_solo("Solo")
+	if message_key == "MSG_HOST_LEFT":
+		# Clients go back to the menu, even from under an ending screen (GDD section 16).
+		_chapters.close_screens()
+		_ensure_main_menu()
 	_hud.show_message(tr(message_key))
 
 
@@ -411,7 +520,7 @@ func _spawn(peer_id: int, character: int = 0) -> void:
 
 
 func _spawn_position(slot: int) -> Vector3:
-	return SPAWN_POINT + Vector3.RIGHT * SPAWN_SPACING * slot
+	return _level_spawn() + _level_step() * SPAWN_SPACING * slot
 
 
 ## Runs on every peer. The data carries the position, because the host does not own the body.

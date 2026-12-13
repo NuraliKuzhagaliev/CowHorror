@@ -5,10 +5,13 @@ extends Control
 
 signal solo_requested
 signal continue_requested
+## The player picked a chapter from the list (only chapters already reached are offered).
+signal chapter_requested(chapter: int)
 signal steam_host_requested
 signal join_requested(address: String)
 
 var _buttons: VBoxContainer
+var _chapter_list: VBoxContainer
 var _join_line: HBoxContainer
 var _address: LineEdit
 var _settings: SettingsMenu
@@ -44,10 +47,13 @@ func _ready() -> void:
 		record.add_theme_color_override(&"font_color", Color(0.7, 0.7, 0.7))
 		_buttons.add_child(record)
 	for entry: Array in [
-		["MENU_SOLO", _on_solo], ["MENU_CONTINUE", _on_continue], ["MENU_HOST_STEAM", _on_host],
+		["MENU_SOLO", _on_solo], ["MENU_CONTINUE", _on_continue], ["MENU_CHAPTERS", _toggle_chapters], ["MENU_HOST_STEAM", _on_host],
 		["MENU_JOIN", _show_join], ["UI_SETTINGS", _open_settings], ["MENU_CREDITS", _open_credits], ["UI_QUIT", _quit],
 	]:
 		_add_button(entry[0], entry[1])
+	_chapter_list = VBoxContainer.new()
+	_chapter_list.visible = false
+	_buttons.add_child(_chapter_list)
 	_join_line = HBoxContainer.new()
 	_join_line.visible = false
 	_address = LineEdit.new()
@@ -107,6 +113,26 @@ func _on_continue() -> void:
 
 func _on_host() -> void:
 	steam_host_requested.emit()
+	dismiss()
+
+
+## Lists the chapters this player has reached; a chapter started from here has no earlier evidence.
+func _toggle_chapters() -> void:
+	_chapter_list.visible = not _chapter_list.visible
+	for child: Node in _chapter_list.get_children():
+		child.queue_free()
+	if not _chapter_list.visible:
+		return
+	var reached: int = Profile.new().reached_chapter()
+	for chapter: int in range(1, reached + 1):
+		var button: Button = Button.new()
+		button.text = "%d. %s" % [chapter, tr(String(Chapters.info(chapter)["title"]))]
+		button.pressed.connect(_on_chapter.bind(chapter))
+		_chapter_list.add_child(button)
+
+
+func _on_chapter(chapter: int) -> void:
+	chapter_requested.emit(chapter)
 	dismiss()
 
 

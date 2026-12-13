@@ -61,7 +61,7 @@ func test_the_cows_carry_the_tags_and_the_lock_wants_the_code() -> void:
 func test_a_new_seed_changes_the_tags() -> void:
 	var before: Array[int] = [(_level.get_node("Cow0") as HerdCow).ear_tag, (_level.get_node("Cow1") as HerdCow).ear_tag]
 	SeedService.seed_value = 31337
-	await wait_frames(3)
+	await wait_process_frames(3)
 	var tags: Array[int] = _level.ear_tags(31337)
 	assert_eq((_level.get_node("Cow0") as HerdCow).ear_tag, tags[0])
 	assert_eq((_level.get_node("Cow1") as HerdCow).ear_tag, tags[1])

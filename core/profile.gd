@@ -34,5 +34,28 @@ func best_seconds(level: String) -> int:
 	return int(_file.get_value(SECTION, level, -1))
 
 
+## Notes that the story reached this chapter (the main menu's chapter list unlocks up to it).
+func record_chapter(chapter: int) -> void:
+	if chapter > reached_chapter():
+		_file.set_value("story", "reached", clampi(chapter, 1, Chapters.count()))
+		_file.save(_path)
+
+
+## The furthest chapter this player has reached (1 to 5).
+func reached_chapter() -> int:
+	return clampi(int(_file.get_value("story", "reached", 1)), 1, Chapters.count())
+
+
 func levels_won() -> int:
 	return _file.get_section_keys(SECTION).size() if _file.has_section(SECTION) else 0
+
+
+## Remembers that this player has seen an ending ("A", "B" or "C").
+func record_ending(ending: String) -> void:
+	_file.set_value("endings", ending, true)
+	_file.save(_path)
+
+
+## How many of the three endings were seen (0 to 3).
+func endings_found() -> int:
+	return _file.get_section_keys("endings").size() if _file.has_section("endings") else 0

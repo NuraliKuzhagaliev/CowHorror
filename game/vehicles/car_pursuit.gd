@@ -1,0 +1,159 @@
+class_name CarPursuit
+extends Node
+## Optional hook (host only): a monster chases a vehicle from behind (GDD 9.2 "In the car chase").
+## It keeps 10-25 m behind on the road the car actually drove, closes in when the car slows, falls back
+## 40 m after a flare, and rams: every ram costs the vehicle 25 % (`Vehicle.take_ram`), four wreck it.
+## The numbers are Ch5Rules.CHASE and the maths is Ch5ChaseModel with the car's odometer as the track
+## length, so any level (not only chapter 5's fixed road) can use it. Chapter 5 keeps its own director
+## (Ch5Chase); see docs/chapters/ch5_mechanics.md, "As-built: the optional pursuit hook".
+##
+## Use: add this node, call `begin(vehicle, pursuer)`. The pursuer is a Node3D that this node moves, so
+## its own AI must be parked first (a real Zorka: process_mode DISABLED, or hold_at()). A flare that stuns a
+## real Zorka is noticed by itself; for anything else call `flare_hit()`.
+
+## The monster reached the car: `count` rams so far.
+signal rammed(count: int)
+## Four rams: the vehicle is wrecked (the caller decides what a crash means).
+signal crashed
+
+## One crumb of the road behind the car every this many metres.
+const CRUMB_STEP: float = 1.0
+## How much of the trail is kept behind the car.
+const TRAIL_KEEP: float = 90.0
+
+var model: Ch5ChaseModel = Ch5ChaseModel.new()
+var vehicle: Vehicle
+var pursuer: Node3D
+var running: bool = false
+## Metres the vehicle has driven since `begin`.
+var odometer: float = 0.0
+
+## Where the vehicle has been: Vector4(x, y, z, odometer at that point), oldest first.
+var _trail: Array[Vector4] = []
+var _last_position: Vector3 = Vector3.ZERO
+var _was_stunned: bool = false
+
+
+## Pure: the point on the trail `distance` (odometer value) and which way it was heading there.
+## Before the oldest crumb the trail continues straight back along its first leg.
+static func point_on_trail(trail: Array[Vector4], at: float) -> Transform3D:
+	if trail.size() < 2:
+		return Transform3D.IDENTITY
+	var first: Vector4 = trail[0]
+	var second: Vector4 = trail[1]
+	if at <= first.w:
+		var back: Vector3 = Vector3(second.x - first.x, second.y - first.y, second.z - first.z).normalized()
+		var spot: Vector3 = Vector3(first.x, first.y, first.z) + back * (at - first.w)
+		return _facing(spot, back)
+	for index: int in range(1, trail.size()):
+		var next: Vector4 = trail[index]
+		if at <= next.w:
+			var previous: Vector4 = trail[index - 1]
+			var span: float = maxf(next.w - previous.w, 0.0001)
+			var along: Vector3 = Vector3(next.x - previous.x, next.y - previous.y, next.z - previous.z)
+			var spot: Vector3 = Vector3(previous.x, previous.y, previous.z) + along * ((at - previous.w) / span)
+			return _facing(spot, along.normalized())
+	var last: Vector4 = trail[trail.size() - 1]
+	var before: Vector4 = trail[trail.size() - 2]
+	var heading: Vector3 = Vector3(last.x - before.x, last.y - before.y, last.z - before.z).normalized()
+	return _facing(Vector3(last.x, last.y, last.z), heading)
+
+
+static func _facing(spot: Vector3, heading: Vector3) -> Transform3D:
+	var flat: Vector3 = Vector3(heading.x, 0.0, heading.z)
+	if flat.length() < 0.001:
+		return Transform3D(Basis.IDENTITY, spot)
+	return Transform3D(Basis.looking_at(flat.normalized(), Vector3.UP), spot)
+
+
+## Host only: the pursuer starts 30 m behind the vehicle (Ch5Rules.CHASE["start_gap"]).
+func begin(ride: Vehicle, monster: Node3D) -> void:
+	if not multiplayer.is_server() or ride == null or monster == null:
+		return
+	vehicle = ride
+	pursuer = monster
+	model = Ch5ChaseModel.new()
+	odometer = 0.0
+	_trail.clear()
+	_was_stunned = false
+	var behind: Vector3 = ride.global_basis.z
+	behind.y = 0.0
+	behind = behind.normalized()
+	# The road behind the car is taken as straight: the monster starts on it.
+	var start_back: float = float(Ch5Rules.CHASE["start_gap"]) + 10.0
+	var steps: int = int(start_back / CRUMB_STEP)
+	for index: int in range(steps, -1, -1):
+		var spot: Vector3 = ride.global_position + behind * (float(index) * CRUMB_STEP)
+		_trail.append(Vector4(spot.x, spot.y, spot.z, start_back - float(index) * CRUMB_STEP))
+	odometer = start_back
+	_last_position = ride.global_position
+	model.start(odometer)
+	pursuer.global_transform = point_on_trail(_trail, model.s_cow)
+	running = true
+
+
+func stop() -> void:
+	running = false
+
+
+## A flare hit the pursuer: it falls back 40 m (not again while it is flare-immune). True when it counted.
+func flare_hit() -> bool:
+	return running and model.flare_hit()
+
+
+func _physics_process(delta: float) -> void:
+	step(delta)
+
+
+## One tick (public so tests can drive it). Host only.
+func step(delta: float) -> void:
+	if not running or not multiplayer.is_server() or not is_instance_valid(vehicle) or not is_instance_valid(pursuer):
+		return
+	if vehicle.is_wrecked:
+		running = false
+		return
+	_drop_crumb()
+	_notice_flare()
+	for event: StringName in model.step(delta, odometer, absf(vehicle.speed)):
+		if event == &"ram":
+			_on_ram()
+	if not running:
+		return
+	var spot: Transform3D = point_on_trail(_trail, model.s_cow)
+	pursuer.global_transform = pursuer.global_transform.interpolate_with(spot, clampf(delta * 14.0, 0.0, 1.0))
+
+
+func _drop_crumb() -> void:
+	var here: Vector3 = vehicle.global_position
+	var moved: float = here.distance_to(_last_position)
+	if moved < 0.001 or moved > 50.0:
+		_last_position = here
+		return
+	if moved < CRUMB_STEP:
+		return
+	odometer += moved
+	_last_position = here
+	_trail.append(Vector4(here.x, here.y, here.z, odometer))
+	while _trail.size() > 2 and odometer - _trail[1].w > TRAIL_KEEP:
+		_trail.remove_at(0)
+
+
+## A real Zorka that a flare stunned falls back like the scripted one does.
+func _notice_flare() -> void:
+	var cow: Zorka = pursuer as Zorka
+	if cow == null:
+		return
+	var stunned: bool = cow.state == Zorka.State.STUNNED
+	if stunned and not _was_stunned:
+		model.flare_hit()
+	_was_stunned = stunned
+
+
+func _on_ram() -> void:
+	if not vehicle.take_ram(pursuer):
+		return
+	vehicle.shed_speed(float(Ch5Rules.CHASE["ram_slow"]))
+	rammed.emit(vehicle.rams)
+	if vehicle.is_wrecked:
+		running = false
+		crashed.emit()

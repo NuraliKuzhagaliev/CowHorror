@@ -4,8 +4,16 @@ extends CharacterBody3D
 ## She hears noise events, sees in a cone, chases, charges in a straight line,
 ## searches, gives up, and can be stunned by a flare. Placeholder body made of boxes.
 
+## Host: a chase ended because she lost the target (or the Director sent her away) while the
+## target is alive: an "escape" for the escalation (docs/GDD.md 9.1 rule 5). `at` is where it ended.
+signal chase_lost(target_peer: int, at: Vector3)
+
 enum State { PATROL, ALERT, INVESTIGATE, CHASE, WINDUP, CHARGE, RECOVER, SEARCH, STUNNED, FLEE, CHECK_SPOT, BACKSTAGE }
 
+## While searching on the spot she turns this fast (radians per second), so nobody stands unseen behind her.
+## Noise this much further from where she is already heading makes her stop and bellow again.
+const NEW_ALERT_DISTANCE: float = 8.0
+const SEARCH_TURN_SPEED: float = 1.1
 const WALK_SPEED: float = 1.8
 const TROT_SPEED: float = 4.0
 const CHASE_SPEED: float = 4.8
@@ -27,6 +35,9 @@ const SIGHT_DARK: float = 10.0
 const SIGHT_LIT: float = 20.0
 const SIGHT_AROUND: float = 3.0
 const LOSE_SECONDS: float = 4.0
+const DOOM_SPEED_FACTOR: float = 1.3
+## A hidden return point is "in view" when a player has a clear line to it within this distance.
+const BACKSTAGE_SEEN_RANGE: float = 40.0
 const NOISE_ERROR_MIN: float = 2.0
 const NOISE_ERROR_MAX: float = 4.0
 const STUN_SECONDS: float = 5.0
@@ -34,6 +45,8 @@ const FLEE_SECONDS: float = 10.0
 const IMMUNE_SECONDS: float = 30.0
 const GIVE_UP_PATROL_SECONDS: float = 60.0
 const HEAT_SECONDS: float = 3.0
+## A hunt in progress at a checkpoint is saved as this pause backstage.
+const BACKSTAGE_SAVED_PAUSE: float = 20.0
 const SEND_EVERY_TICKS: int = 3
 const CHECK_REACH: float = 8.0
 const INVESTIGATE_SECONDS: float = 15.0
@@ -58,15 +71,33 @@ var speed_scale: float = 1.0
 var charge_min_range: float = CHARGE_MIN_RANGE
 var charge_max_range: float = CHARGE_MAX_RANGE
 var charge_speed: float = CHARGE_SPEED
+var walk_speed: float = WALK_SPEED
+var trot_speed: float = TROT_SPEED
+var chase_speed: float = CHASE_SPEED
+var charge_seconds: float = CHARGE_MAX_SECONDS
+var recover_seconds: float = RECOVER_SECONDS
+var attack_range: float = ATTACK_RANGE
+var sight_half_angle: float = SIGHT_HALF_ANGLE
+var sight_dark: float = SIGHT_DARK
+var sight_lit: float = SIGHT_LIT
+## How long she keeps chasing a player she can no longer see.
+var lose_seconds: float = LOSE_SECONDS
+## Noises with a smaller radius than this are not heard at all (the farmer only hears loud events).
+var min_noise_radius: float = 0.0
 ## The bell rings when she moves and is silent when she stops to listen.
 var bell_ringing: bool = false
 ## 0 to 1: how much she has made out of what she is looking at.
 var sight_meter: float = 0.0
 ## Chapter 3 has no hiding-spot checks (docs/GDD.md section 9.2).
 var checks_enabled: bool = true
+## Whether a checkpoint saves and restores this monster (levels that place their monsters
+## themselves on a restore, the farm and chapter 3, turn it off).
+var saves_in_checkpoint: bool = true
 ## For tests: a fixed roll instead of a random one (0 to 1; negative = random).
 var roll_override: float = -1.0
 var difficulty: DifficultyTable = DifficultyTable.for_players(1)
+## A story event that makes her hear further (chapter 5 enrage); survives the table being rebuilt.
+var hearing_bonus: float = 1.0
 var selector: TargetSelector = TargetSelector.new()
 
 var _timer: float = 0.0
@@ -82,6 +113,10 @@ var _heat: Dictionary[int, float] = {}
 var _could_see: Dictionary[int, bool] = {}
 var _rolled_at: Dictionary[int, float] = {}
 var _check_spot: HideSpot
+## Peer id -> the spot this monster saw that player go into (for the escalation headbutt).
+var _saw_enter_spot: Dictionary[int, HideSpot] = {}
+## The farmer's one weak-cue check per search has been used.
+var _weak_check_used: bool = false
 var _give_up_until: float = 0.0
 var _pending_backstage: float = 0.0
 var _players_counted: int = -1
@@ -124,10 +159,30 @@ static func notices(forward: Vector3, to_target: Vector3, is_lit: bool, is_runni
 	return distance <= sight_range(is_lit) and in_cone(forward, to_target)
 
 
+## Whether a player at this offset is noticed by THIS monster (its own cone and ranges).
+func sees_player(offset: Vector3, is_lit: bool, is_running: bool) -> bool:
+	var distance: float = offset.length()
+	if is_running and distance <= SIGHT_AROUND:
+		return true
+	return distance <= (sight_lit if is_lit else sight_dark) and in_cone(-global_basis.z, offset, sight_half_angle)
+
+
+## How fast the sight meter fills at this distance (1 = the table's time). The cow: always 1.
+func sight_rate(_distance: float) -> float:
+	return 1.0
+
+
+## Seconds the sight meter needs to fill, from the difficulty table (the farmer's own column).
+func sight_fill_seconds() -> float:
+	return difficulty.cow_sight_seconds
+
+
 func _ready() -> void:
 	collision_layer = 1 << 3
 	collision_mask = 1
 	add_to_group(&"monsters")
+	if saves_in_checkpoint:
+		add_to_group(&"stateful")
 	_build_body()
 	for sound: String in ["bell", "bellow", "breath"]:
 		_sounds[sound] = _make_player(sound)
@@ -163,8 +218,11 @@ func _physics_process(delta: float) -> void:
 	_decay_heat(delta)
 	_try_pending_backstage()
 	var candidates: Array[Dictionary] = _candidates()
-	_update_sight(candidates, delta)
-	_think(candidates, delta)
+	if _is_doom():
+		_doom_hunt(delta)
+	else:
+		_update_sight(candidates, delta)
+		_think(candidates, delta)
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	else:
@@ -228,6 +286,9 @@ func _make_player(sound: String) -> AudioStreamPlayer3D:
 
 ## Host only: a flare hits her. Stunned, then she flees, then she shrugs flares off for a while.
 func on_stunned(seconds: float) -> void:
+	# Flares have no effect during the doom sequence.
+	if _is_doom():
+		return
 	if not multiplayer.is_server() or state in [State.STUNNED, State.FLEE] or _clock < _immune_until:
 		return
 	sight_meter = 0.0
@@ -237,12 +298,12 @@ func on_stunned(seconds: float) -> void:
 func _on_noise(at: Vector3, radius: float, _kind: int, source_peer: int) -> void:
 	if state in [State.STUNNED, State.FLEE, State.BACKSTAGE]:
 		return
-	if global_position.distance_to(at) > radius * difficulty.hearing_multiplier:
+	if radius < min_noise_radius or global_position.distance_to(at) > radius * difficulty.hearing_multiplier * hearing_bonus:
 		return
 	if source_peer != 0:
 		_heat[source_peer] = HEAT_SECONDS
 		var maker: Player = _player_of(source_peer)
-		if maker != null and maker.hiding.is_hidden():
+		if maker != null and maker.hiding.is_in_spot():
 			maker.hiding.has_cue = true
 	if state == State.CHECK_SPOT and _check_spot != null:
 		if at.distance_to(_check_spot.global_position) >= DISTRACTED_BY:
@@ -255,7 +316,13 @@ func _on_noise(at: Vector3, radius: float, _kind: int, source_peer: int) -> void
 		return
 	var angle: float = _rng.randf() * TAU
 	var error: float = _rng.randf_range(NOISE_ERROR_MIN, NOISE_ERROR_MAX)
-	_goal = at + Vector3(cos(angle), 0.0, sin(angle)) * error
+	var heard_at: Vector3 = at + Vector3(cos(angle), 0.0, sin(angle)) * error
+	# Footsteps arrive every quarter second: more noise while she is already alert or on her way
+	# only moves her goal; it does not freeze her in a new bellow each time.
+	if state == State.ALERT or (state == State.INVESTIGATE and _goal.distance_to(heard_at) < NEW_ALERT_DISTANCE):
+		_goal = heard_at
+		return
+	_goal = heard_at
 	_enter(State.ALERT, ALERT_SECONDS)
 
 
@@ -273,7 +340,7 @@ func _think(candidates: Array[Dictionary], delta: float) -> void:
 			_consider_checks()
 			if state != State.INVESTIGATE:
 				return
-			_walk_to(_goal, TROT_SPEED * speed_scale, delta)
+			_walk_to(_goal, trot_speed * speed_scale, delta)
 			# Arrived, out of time, or stuck against a wall: she looks around here.
 			if _flat_distance(_goal) < 1.5 or _timer <= 0.0 or _is_stuck(delta):
 				_last_known = _goal
@@ -283,7 +350,7 @@ func _think(candidates: Array[Dictionary], delta: float) -> void:
 		State.WINDUP:
 			_face(_charge_direction, delta, TURN_RATE)
 			if _timer <= 0.0:
-				_enter(State.CHARGE, CHARGE_MAX_SECONDS)
+				_enter(State.CHARGE, charge_seconds)
 		State.CHARGE:
 			_charge(delta)
 		State.RECOVER:
@@ -296,7 +363,11 @@ func _think(candidates: Array[Dictionary], delta: float) -> void:
 				_return_from_backstage()
 		State.SEARCH:
 			_consider_checks()
-			_walk_to(_last_known if _flat_distance(_last_known) > 1.5 else global_position, TROT_SPEED * speed_scale, delta)
+			if _flat_distance(_last_known) > 1.5:
+				_walk_to(_last_known, trot_speed * speed_scale, delta)
+			else:
+				# Sniffing in place: she turns slowly, so the sight cone sweeps round her.
+				rotation.y += SEARCH_TURN_SPEED * delta
 			if _timer <= 0.0:
 				# Gave up: she patrols the nearby zone for a minute, then rests backstage.
 				_enter(State.PATROL, 0.0)
@@ -304,12 +375,17 @@ func _think(candidates: Array[Dictionary], delta: float) -> void:
 				_give_up_until = _clock + GIVE_UP_PATROL_SECONDS
 		State.STUNNED:
 			if _timer <= 0.0:
-				_enter(State.FLEE, FLEE_SECONDS)
+				_after_stun()
 		State.FLEE:
-			_walk_to(_goal, TROT_SPEED * speed_scale, delta)
+			_walk_to(_goal, trot_speed * speed_scale, delta)
 			if _timer <= 0.0:
 				_immune_until = _clock + IMMUNE_SECONDS
 				_enter(State.PATROL, 0.0)
+
+
+## What follows a flare stun. The cow flees for 10 s; the farmer overrides this (he hurries).
+func _after_stun() -> void:
+	_enter(State.FLEE, FLEE_SECONDS)
 
 
 func _enter(next: State, seconds: float) -> void:
@@ -321,7 +397,7 @@ func _enter(next: State, seconds: float) -> void:
 		State.CHASE:
 			_lost_for = 0.0
 		State.SEARCH:
-			pass
+			_weak_check_used = false
 		State.FLEE:
 			_goal = _farthest_patrol_point()
 
@@ -333,7 +409,7 @@ func _patrol(delta: float) -> void:
 		return
 	if _clock < _patrol_until:
 		return
-	_walk_to(_goal, WALK_SPEED * speed_scale, delta)
+	_walk_to(_goal, walk_speed * speed_scale, delta)
 	if _flat_distance(_goal) < 1.5 or _is_stuck(delta):
 		_patrol_until = _clock + 2.0
 		_pick_patrol_goal()
@@ -353,11 +429,12 @@ func _chase(candidates: Array[Dictionary], delta: float) -> void:
 		_lost_for = 0.0
 	else:
 		_lost_for += delta
-		if _lost_for >= LOSE_SECONDS:
+		if _lost_for >= lose_seconds:
+			_emit_chase_lost()
 			_enter(State.SEARCH, difficulty.search_seconds)
 			return
 	var ride: Vehicle = Vehicle.of_peer(selector.current, get_tree())
-	_walk_to(_last_known, chase_speed_for(CHASE_SPEED * speed_scale, ride.speed if ride != null else 0.0), delta)
+	_walk_to(_last_known, chase_speed_for(chase_speed * speed_scale, ride.speed if ride != null else 0.0), delta)
 	if target != null and _can_reach(target):
 		_catch(target)
 		return
@@ -381,10 +458,12 @@ func _charge(delta: float) -> void:
 			_catch(player)
 			return
 	if _timer <= 0.0 or is_on_wall():
-		_enter(State.RECOVER, RECOVER_SECONDS)
+		_enter(State.RECOVER, recover_seconds)
 
 
-## Hiding spots near her with somebody inside who gave a cue: she may go and look.
+## Hiding spots near her with somebody inside who gave a cue: she may go and look. What counts as
+## a cue for her depends on the kind of spot (`HidingRules`); the farmer may check one spot per
+## search on a weak (stale) cue once the escalation allows it.
 func _consider_checks() -> void:
 	if not checks_enabled:
 		return
@@ -394,21 +473,73 @@ func _consider_checks() -> void:
 			continue
 		for peer: int in spot.occupants:
 			var player: Player = _player_of(peer)
-			if player == null or not player.hiding.has_cue or _clock - _rolled_at.get(peer, -999.0) < CHECK_AGAIN_SECONDS:
+			if player == null or _clock - _rolled_at.get(peer, -999.0) < CHECK_AGAIN_SECONDS:
+				continue
+			var hiding: HideController = player.hiding
+			var strong: bool = HidingRules.may_check(
+				spot.kind, is_farmer(), hiding.was_seen_by(get_instance_id()), hiding.cue_noise or hiding.cue_habit
+			)
+			var weak: bool = not strong and hiding.weak_cue and _may_use_weak_cue(spot)
+			if not strong and not weak:
 				continue
 			_rolled_at[peer] = _clock
 			var roll: float = roll_override if roll_override >= 0.0 else _rng.randf()
 			if roll < difficulty.hide_check_chance:
+				if weak:
+					_weak_check_used = true
+					_commit_weak_check()
 				_check_spot = spot
 				_enter(State.CHECK_SPOT, CHECK_SECONDS)
 				return
+
+
+## The farmer overrides this (his rules differ, `HidingRules`).
+func is_farmer() -> bool:
+	return false
+
+
+## The farmer overrides this: a weak cue is enough only after escalation (docs/GDD.md 9.3).
+func _may_use_weak_cue(_spot: HideSpot) -> bool:
+	return false
+
+
+## The farmer overrides this: the weak check was spent.
+func _commit_weak_check() -> void:
+	pass
+
+
+## Host: the escalation has her go and headbutt the spot she saw a player enter (GDD 9.2).
+## Returns the spot, or null when she saw nobody go in who is still inside.
+func seen_spot_with_occupant() -> HideSpot:
+	for peer: int in _saw_enter_spot.keys():
+		var spot: HideSpot = _saw_enter_spot[peer]
+		if is_instance_valid(spot) and spot.occupants.has(peer):
+			return spot
+	return null
+
+
+## Host: checks this spot now, whatever the cue and the roll. False when she cannot (no checks, wrong state).
+func force_check(spot: HideSpot) -> bool:
+	if not multiplayer.is_server() or not checks_enabled or spot == null or spot.occupants.is_empty():
+		return false
+	if state in [State.STUNNED, State.FLEE, State.BACKSTAGE] or is_hunting():
+		return false
+	_check_spot = spot
+	_enter(State.CHECK_SPOT, CHECK_SECONDS)
+	return true
+
+
+func _emit_chase_lost() -> void:
+	var target: Player = _player_of(selector.current)
+	if target != null and not target.is_dead:
+		chase_lost.emit(selector.current, target.global_position)
 
 
 func _check(delta: float) -> void:
 	if _check_spot == null or _check_spot.occupants.is_empty():
 		_enter(State.SEARCH, difficulty.search_seconds)
 		return
-	_walk_to(_check_spot.global_position, TROT_SPEED * speed_scale, delta)
+	_walk_to(_check_spot.global_position, trot_speed * speed_scale, delta)
 	if _flat_distance(_check_spot.global_position) <= ATTACK_RANGE + 0.8 and absf(_check_spot.global_position.y - global_position.y) < MAX_HEIGHT_GAP:
 		for peer: int in _check_spot.occupants.duplicate():
 			var victim: Player = _player_of(peer)
@@ -447,6 +578,7 @@ func go_backstage(seconds: float) -> void:
 	_pending_backstage = seconds
 	# She loses interest at once but only vanishes when nobody can see her (docs/GDD.md section 9.1).
 	if state in [State.CHASE, State.WINDUP, State.CHARGE, State.RECOVER]:
+		_emit_chase_lost()
 		_enter(State.SEARCH, 2.0)
 	_try_pending_backstage()
 
@@ -476,9 +608,27 @@ func _is_in_view_of_a_player() -> bool:
 
 
 func _return_from_backstage() -> void:
+	# Never pop up in front of somebody: wait until nobody can see this spot.
+	if _seen_by_a_player(global_position):
+		_timer = 2.0
+		return
 	visible = true
 	collision_layer = 1 << 3
 	_enter(State.PATROL, 0.0)
+
+
+## True when a living player has a clear line to this point.
+func _seen_by_a_player(spot: Vector3) -> bool:
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if player.is_dead:
+			continue
+		var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+			spot + Vector3.UP * 1.4, player.global_position + Vector3.UP * 1.2, 1
+		)
+		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty() and spot.distance_to(player.global_position) < BACKSTAGE_SEEN_RANGE:
+			return true
+	return false
 
 
 ## A backstage point no player can see right now, as far from them as possible.
@@ -509,7 +659,7 @@ func _can_reach(player: Player) -> bool:
 	if player.is_dead or player.hiding.is_hidden():
 		return false
 	# A car or bike is no shelter: she reaches whoever sits in it from beside the vehicle's body.
-	var reach: float = ATTACK_RANGE + (VEHICLE_REACH_BONUS if player.vehicle != null else 0.0)
+	var reach: float = attack_range + (VEHICLE_REACH_BONUS if player.is_riding() else 0.0)
 	if _flat_distance(player.global_position) > reach:
 		return false
 	if absf(player.global_position.y - global_position.y) >= MAX_HEIGHT_GAP:
@@ -545,16 +695,16 @@ func _candidates() -> Array[Dictionary]:
 			continue
 		var peer: int = player.get_multiplayer_authority()
 		var offset: Vector3 = player.global_position - global_position
-		var lit: bool = (player.get_node(^"%Flashlight") as Flashlight).is_on
+		var lit: bool = (player.get_node(^"%Flashlight") as Flashlight).is_on or LitArea.any_contains(get_tree(), player.global_position + Vector3.UP)
 		var in_view: bool = (
 			state != State.BACKSTAGE
-			and notices(-global_basis.z, offset, lit, player.is_sprinting)
+			and sees_player(offset, lit, player.is_sprinting)
 			and _has_line_of_sight(player)
 		)
 		var hidden: bool = player.hiding.is_hidden()
-		# Seeing somebody go into a spot is a cue: that spot is not safe.
-		if hidden and _could_see.get(peer, false):
-			player.hiding.has_cue = true
+		# Seeing somebody go into a spot (the 0.8 s they are still visible) is a cue for HER.
+		if (hidden and _could_see.get(peer, false)) or (player.hiding.is_entering() and in_view):
+			_note_saw_enter(player)
 		_could_see[peer] = in_view and not hidden
 		var visible_now: bool = in_view and not hidden
 		if hidden:
@@ -563,19 +713,34 @@ func _candidates() -> Array[Dictionary]:
 		list.append({
 			"id": peer, "visible": 1.0 if visible_now else 0.0, "in_light": 1.0 if lit else 0.0,
 			"noise": clampf(_heat.get(peer, 0.0) / HEAT_SECONDS, 0.0, 1.0),
-			"distance": offset.length(), "ignored": 0.0,
+			"distance": offset.length(), "ignored": _ignored_of(peer),
 		})
 	return list
+
+
+func _note_saw_enter(player: Player) -> void:
+	var spot: HideSpot = player.hiding.spot
+	if spot == null:
+		return
+	player.hiding.mark_seen_by(get_instance_id())
+	_saw_enter_spot[player.get_multiplayer_authority()] = spot
+
+
+## 0 to 1: how long the Director has left this player alone (the 10 % "recently ignored" weight).
+func _ignored_of(peer: int) -> float:
+	return MonsterDirector.current.ignored_of(peer) if MonsterDirector.current != null else 0.0
 
 
 ## The sight meter fills while somebody is seen and drains when not; full means she has them.
 func _update_sight(candidates: Array[Dictionary], delta: float) -> void:
 	var seen: bool = false
+	var nearest: float = INF
 	for candidate: Dictionary in candidates:
 		if float(candidate["visible"]) > 0.0:
 			seen = true
+			nearest = minf(nearest, float(candidate["distance"]))
 	if seen:
-		sight_meter = minf(sight_meter + delta / difficulty.cow_sight_seconds, 1.0)
+		sight_meter = minf(sight_meter + delta * sight_rate(nearest) / sight_fill_seconds(), 1.0)
 	else:
 		sight_meter = maxf(sight_meter - delta / 2.0, 0.0)
 	if sight_meter >= 1.0 and state in [State.PATROL, State.ALERT, State.INVESTIGATE, State.SEARCH] and _may_hunt():
@@ -602,6 +767,43 @@ func _may_hunt() -> bool:
 
 
 ## Host only: the Director took the hunt away; this monster drops back to looking around.
+## The doom sequence (docs/GDD.md section 13.3): both monsters go straight for the nearest survivor,
+## hidden or not, faster, and nothing stops them.
+func _is_doom() -> bool:
+	return DeathDirector.current != null and DeathDirector.current.is_doomed and state != State.BACKSTAGE
+
+
+func _doom_hunt(delta: float) -> void:
+	var prey: Player = null
+	var nearest: float = INF
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if player.is_dead:
+			continue
+		var gap: float = _flat_distance(player.global_position)
+		if gap < nearest:
+			nearest = gap
+			prey = player
+	velocity.x = 0.0
+	velocity.z = 0.0
+	if prey == null:
+		return
+	if not is_hunting():
+		_enter(State.CHASE, 0.0)
+	_last_known = prey.global_position
+	_walk_to(_last_known, chase_speed * DOOM_SPEED_FACTOR, delta)
+	if nearest <= attack_range + (VEHICLE_REACH_BONUS if prey.is_riding() else 0.0):
+		_catch(prey)
+
+
+## Host only: a scripted sequence sends her to look at a place (as if she had heard a noise there).
+func investigate(at: Vector3) -> void:
+	if not multiplayer.is_server() or state in [State.STUNNED, State.FLEE, State.BACKSTAGE] or is_hunting():
+		return
+	_goal = at
+	_enter(State.ALERT, ALERT_SECONDS)
+
+
 func yield_hunt() -> void:
 	if not multiplayer.is_server() or not is_hunting():
 		return
@@ -614,6 +816,9 @@ func is_hunting() -> bool:
 
 
 func _has_line_of_sight(player: Player) -> bool:
+	# Crouching in tall plants hides from eyes (GDD 9.2), not from ears.
+	if ConcealVolume.hides(get_tree(), player, _flat_distance(player.global_position)):
+		return false
 	var from: Vector3 = global_position + Vector3.UP * 1.4
 	var to: Vector3 = player.global_position + Vector3.UP * 1.2
 	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to, 1)
@@ -700,6 +905,61 @@ func _apply_pose(where: Transform3D, new_state: int, bell: bool) -> void:
 	state = new_state as State
 	bell_ringing = bell
 	visible = state != State.BACKSTAGE
+
+
+# ---- checkpoints (docs/GDD.md 13.4: the monsters' starting positions) -----------------------
+
+## What a checkpoint stores: where she is and PATROL or BACKSTAGE. A hunt in progress is saved as a
+## pause backstage, so a reload never puts a hunter next to the players.
+func get_state() -> Dictionary:
+	var pause: float = _timer if state == State.BACKSTAGE else (BACKSTAGE_SAVED_PAUSE if is_hunting() else 0.0)
+	var saved_state: State = State.BACKSTAGE if pause > 0.0 else State.PATROL
+	return {
+		"pos": [global_position.x, global_position.y, global_position.z], "yaw": rotation.y,
+		"state": State.keys()[saved_state], "pause": pause,
+	}
+
+
+## Host only: puts her back (an unknown or broken entry changes nothing).
+func set_state(saved: Dictionary) -> void:
+	if not multiplayer.is_server() or not saved.get("pos") is Array or (saved["pos"] as Array).size() != 3:
+		return
+	for part: Variant in saved["pos"] as Array:
+		if not (part is float or part is int) or not is_finite(float(part)):
+			return
+	var at: Array = saved["pos"]
+	global_position = Vector3(float(at[0]), float(at[1]), float(at[2]))
+	var yaw: Variant = saved.get("yaw", 0.0)
+	rotation.y = float(yaw) if (yaw is float or yaw is int) and is_finite(float(yaw)) else 0.0
+	velocity = Vector3.ZERO
+	_target_pose = global_transform
+	reset_physics_interpolation()
+	_reset_brain()
+	var pause: Variant = saved.get("pause", 0.0)
+	if str(saved.get("state", "PATROL")) == "BACKSTAGE" and (pause is float or pause is int) and float(pause) > 0.0:
+		_enter(State.BACKSTAGE, float(pause))
+		visible = false
+		collision_layer = 0
+	else:
+		visible = true
+		collision_layer = 1 << 3
+		_enter(State.PATROL, 0.0)
+	_apply_pose.rpc(global_transform, state, false)
+
+
+## Forget the chase, the checks and the timers: a restored monster starts calm.
+func _reset_brain() -> void:
+	selector.current = 0
+	sight_meter = 0.0
+	_heat.clear()
+	_could_see.clear()
+	_rolled_at.clear()
+	_saw_enter_spot.clear()
+	_check_spot = null
+	_pending_backstage = 0.0
+	_give_up_until = 0.0
+	_lost_for = 0.0
+	_patrol_until = 0.0
 
 
 func _update_label() -> void:

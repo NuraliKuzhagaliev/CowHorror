@@ -1,0 +1,236 @@
+class_name ChapterDirector
+extends Node
+## Runs the story from chapter 1 to an ending (docs/GDD.md sections 8, 13 and 15). Host-driven:
+## the host changes the state and tells every peer, so a title card or an ending shows for all.
+## Levels talk to it through ChapterDirector.current: collect_evidence(), set_flag(), complete_chapter().
+
+## The host asks Main to load this level (an index in Main.LEVELS).
+signal level_requested(level_index: int)
+signal chapter_changed(chapter: int)
+signal evidence_changed
+signal flags_changed
+## The ending screen was closed: back to the main menu.
+signal game_finished
+
+const CARD_SECONDS: float = 4.5
+
+
+static var current: ChapterDirector
+
+var chapter: int = 1
+var evidence: Array[StringName] = []
+var flags: Dictionary = {}
+var deaths: int = 0
+var ending: StringName = &""
+## Where the player's profile (endings found) lives; tests point it somewhere else.
+var profile_path: String = Profile.PATH
+
+var _card: ChapterCard
+var _screen: EndingScreen
+## The chapter whose title card was already shown, so a reload of a checkpoint does not repeat it.
+var _card_shown_for: int = 0
+var _busy_until_msec: int = 0
+## complete_chapter() calls closer together than this are one call (tests set it to 0).
+var cooldown_msec: int = 2500
+
+
+func _enter_tree() -> void:
+	current = self
+
+
+func _exit_tree() -> void:
+	if current == self:
+		current = null
+
+
+# ---- host: the run ------------------------------------------------------------------------
+
+## Host only: a new run from chapter 1, with a fresh seed.
+func new_game(seed_value: int = -1) -> void:
+	if not multiplayer.is_server():
+		return
+	_card_shown_for = 0
+	var picked: int = seed_value if seed_value >= 0 else randi() % 1000000
+	_apply_state.rpc(1, [], {}, 0, picked)
+
+
+## Host only: start a later chapter from the chapter list (no evidence from before, GDD 13.5).
+func start_chapter(target: int) -> void:
+	if not multiplayer.is_server():
+		return
+	_card_shown_for = 0
+	_apply_state.rpc(clampi(target, 1, Chapters.count()), [], {}, 0, randi() % 1000000)
+	level_requested.emit(Chapters.level_index(clampi(target, 1, Chapters.count())))
+
+
+## Host only: the level of this chapter is in place. Shows the title card once and sets the
+## objective. Called by Main when the level is ready.
+func on_level_ready(level_index: int) -> void:
+	if not multiplayer.is_server():
+		return
+	if level_index != Chapters.level_index(chapter):
+		return
+	if _card_shown_for == chapter:
+		return
+	_card_shown_for = chapter
+	Profile.new(profile_path).record_chapter(chapter)
+	_show_card.rpc(chapter)
+	if Notebook.current != null:
+		Notebook.current.set_objective(String(Chapters.info(chapter)["objective"]))
+
+
+## Host only: this chapter is done. Loads the next level, or just the next title card when the
+## level is shared (4 to 5), or ends the game after chapter 5.
+func complete_chapter(expected_chapter: int = 0) -> void:
+	if not multiplayer.is_server() or ending != &"":
+		return
+	# Two players in the exit at once, or a re-entry during the load, must not skip a chapter.
+	if (expected_chapter != 0 and expected_chapter != chapter) or Time.get_ticks_msec() < _busy_until_msec:
+		return
+	# The story cannot go on without its required evidence (GDD section 15).
+	var missing: Array[StringName] = Chapters.missing_evidence(chapter, evidence)
+	if not missing.is_empty():
+		push_warning("ChapterDirector: chapter %d cannot end without %s" % [chapter, missing])
+		return
+	_busy_until_msec = Time.get_ticks_msec() + cooldown_msec
+	if CheckpointService.current != null:
+		CheckpointService.current.last = {}
+	if chapter >= Chapters.count():
+		finish_game()
+		return
+	var needs_level: bool = Chapters.needs_new_level(chapter)
+	_apply_state.rpc(chapter + 1, evidence, flags, deaths, SeedService.seed_value)
+	if needs_level:
+		level_requested.emit(Chapters.level_index(chapter))
+	else:
+		on_level_ready(Chapters.level_index(chapter))
+
+
+## Host only: a piece of evidence (E1..E7) is in the team's hands.
+func collect_evidence(id: StringName) -> void:
+	if not multiplayer.is_server() or not Chapters.is_known_evidence(id) or evidence.has(id):
+		return
+	var next: Array[StringName] = evidence.duplicate()
+	next.append(id)
+	_apply_state.rpc(chapter, next, flags, deaths, SeedService.seed_value)
+
+
+func has_evidence(id: StringName) -> bool:
+	return evidence.has(id)
+
+
+## Host only: a story fact, for example "barn_burned".
+func set_flag(flag_name: StringName, value: Variant = true) -> void:
+	if not multiplayer.is_server() or flags.get(String(flag_name)) == value:
+		return
+	var next: Dictionary = flags.duplicate()
+	next[String(flag_name)] = value
+	_apply_state.rpc(chapter, evidence, next, deaths, SeedService.seed_value)
+
+
+func flag(flag_name: StringName, default: Variant = false) -> Variant:
+	return flags.get(String(flag_name), default)
+
+
+## Host only: the whole team failed once.
+func record_team_death() -> void:
+	if multiplayer.is_server():
+		_apply_state.rpc(chapter, evidence, flags, deaths + 1, SeedService.seed_value)
+
+
+## Host only: the escape is over. Picks the ending by the rules and shows it to everyone.
+func finish_game(forced: StringName = &"") -> void:
+	if not multiplayer.is_server() or ending != &"":
+		return
+	var picked: StringName = forced
+	if picked == &"":
+		picked = Chapters.ending_for(evidence, bool(flag(&"barn_burned")))
+	var seconds: int = int(CheckpointService.current.play_seconds) if CheckpointService.current != null else 0
+	_apply_ending.rpc(picked, seconds)
+
+
+# ---- saves --------------------------------------------------------------------------------
+
+## What goes into a checkpoint's "flags".
+func snapshot() -> Dictionary:
+	var ids: Array = []
+	for id: StringName in evidence:
+		ids.append(String(id))
+	return {"chapter": chapter, "evidence": ids, "story": flags.duplicate(), "deaths": deaths}
+
+
+## Host only: puts a saved run back and tells everyone. Anything of the wrong type is ignored.
+func restore(saved: Dictionary) -> void:
+	if not multiplayer.is_server():
+		return
+	var restored: Array[StringName] = []
+	var listed: Variant = saved.get("evidence", [])
+	if listed is Array:
+		for id: Variant in listed as Array:
+			if id is String and Chapters.is_known_evidence(StringName(id)) and not restored.has(StringName(id)):
+				restored.append(StringName(id))
+	var story: Variant = saved.get("story", {})
+	var restored_chapter: int = clampi(int(saved.get("chapter", 1)), 1, Chapters.count())
+	_card_shown_for = restored_chapter
+	# A team death counts even though the checkpoint was saved before it.
+	var kept_deaths: int = maxi(int(saved.get("deaths", 0)), deaths)
+	_apply_state.rpc(restored_chapter, restored, story if story is Dictionary else {}, kept_deaths, SeedService.seed_value)
+
+
+# ---- every peer ---------------------------------------------------------------------------
+
+@rpc("authority", "call_local", "reliable")
+func _apply_state(new_chapter: int, new_evidence: Array, new_flags: Dictionary, new_deaths: int, seed_value: int) -> void:
+	var moved: bool = new_chapter != chapter
+	var evidence_moved: bool = new_evidence.size() != evidence.size()
+	chapter = new_chapter
+	evidence.assign(new_evidence)
+	flags = new_flags.duplicate()
+	deaths = new_deaths
+	ending = &""
+	SeedService.seed_value = seed_value
+	flags_changed.emit()
+	if evidence_moved:
+		evidence_changed.emit()
+	if moved:
+		chapter_changed.emit(chapter)
+
+
+@rpc("authority", "call_local", "reliable")
+func _show_card(shown_chapter: int) -> void:
+	if _card != null and is_instance_valid(_card):
+		_card.queue_free()
+	var entry: Dictionary = Chapters.info(shown_chapter)
+	_card = ChapterCard.show_on(_ui(), tr(String(entry["title"])), tr(String(entry["subtitle"])), CARD_SECONDS)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_ending(picked: StringName, seconds: int) -> void:
+	ending = picked
+	# The run is over: Continue must not load the chase of chapter 5 again (the real save only).
+	if multiplayer.is_server() and profile_path == Profile.PATH:
+		SaveData.remove()
+	var profile: Profile = Profile.new(profile_path)
+	profile.record_ending(String(picked))
+	_screen = EndingScreen.show_on(_ui(), picked, {"seconds": seconds, "deaths": deaths, "evidence": evidence.size(), "endings": profile.endings_found(), "burned": bool(flag(&"barn_burned"))})
+	_screen.closed.connect(_on_screen_closed)
+
+
+func _on_screen_closed() -> void:
+	ending = &""
+	game_finished.emit()
+
+
+## Takes down an open ending screen or title card: the session is over (the host left).
+func close_screens() -> void:
+	for screen: Node in [_screen, _card]:
+		if screen != null and is_instance_valid(screen):
+			screen.queue_free()
+	_screen = null
+	_card = null
+	ending = &""
+
+
+func _ui() -> Node:
+	var ui: Node = get_parent().get_node_or_null(^"UI")
+	return ui if ui != null else self

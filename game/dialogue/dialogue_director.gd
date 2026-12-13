@@ -59,6 +59,27 @@ func bark(base_id: String, near: Player) -> void:
 			_play_line.rpc(line, speaker.character, speaker.get_multiplayer_authority())
 
 
+## Host only: a scripted remark (the hint ladder's first rung) from any living player who is not
+## talking; unlike a bark it needs no event nearby and the team limiter does not hold it back.
+func say(base_id: String) -> bool:
+	if not multiplayer.is_server():
+		return false
+	var speakers: Array[Player] = []
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if not player.is_dead and not _is_talking(player):
+			speakers.append(player)
+	if speakers.is_empty():
+		return false
+	var speaker: Player = speakers[randi() % speakers.size()]
+	var is_solo: bool = get_tree().get_nodes_in_group(&"players").size() == 1
+	var line: String = resolve(base_id, speaker.character, is_solo)
+	if line == "":
+		return false
+	_play_line.rpc(line, speaker.character, speaker.get_multiplayer_authority())
+	return true
+
+
 func _is_talking(player: Player) -> bool:
 	return (player.get_node(^"%Voice") as VoiceChat).is_speaking()
 

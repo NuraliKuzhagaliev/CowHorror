@@ -23,6 +23,8 @@ const FLARE_RANGE: float = 25.0
 const FLARE_STUN_SECONDS: float = 5.0
 const FLARE_NOISE: float = 20.0
 const FIRE_COOLDOWN: float = 0.6
+## A spare battery gives the flashlight half a charge back (docs/GDD.md section 10).
+const BATTERY_REFILL: float = 0.5
 
 @export var player: Player
 
@@ -63,10 +65,13 @@ func _process(delta: float) -> void:
 	if _charge >= 0.0 and Input.is_action_just_released(THROW_ACTION):
 		var aim: Vector3 = -player.view_transform().basis.z
 		var held: WorldItem = held_item()
-		if held != null and held.data.tool == ItemData.Tool.FLARE_PISTOL:
+		if held != null and held.data.tool == ItemData.Tool.BATTERY:
+			_request_battery.rpc_id(1)
+		elif held != null and held.data.tool == ItemData.Tool.FLARE_PISTOL:
 			_request_fire.rpc_id(1, aim)
 		elif _charge >= MIN_CHARGE:
 			_request_throw.rpc_id(1, _charge, aim)
+			(player.get_node(^"Sync") as PlayerSync).gesture(&"throw")
 		_charge = -1.0
 
 
@@ -136,11 +141,12 @@ func snapshot(level: Node) -> Dictionary:
 		var item: WorldItem = _items.get(path)
 		slots.append(str(level.get_path_to(item)) if item != null else "")
 	var heavy: WorldItem = _items.get(model.heavy)
-	return {"slots": slots, "heavy": str(level.get_path_to(heavy)) if heavy != null else ""}
+	return {"slots": slots, "heavy": str(level.get_path_to(heavy)) if heavy != null else "", "flashlight": _flashlight_charge()}
 
 
 ## Host only: takes the items a snapshot lists, if they are still there.
 func restore_from(level: Node, carried: Dictionary) -> void:
+	_restore_flashlight(carried)
 	var paths: Array = CheckpointService.item_paths(carried)
 	for path: Variant in paths:
 		if str(path) == "":
@@ -148,6 +154,20 @@ func restore_from(level: Node, carried: Dictionary) -> void:
 		var item: WorldItem = CheckpointService._inside(level, str(path)) as WorldItem
 		if item != null:
 			item.take(player)
+
+
+## The battery level of this player's flashlight (1.0 when it cannot be found), for the checkpoint save.
+func _flashlight_charge() -> float:
+	var light: Flashlight = player.get_node_or_null(^"%Flashlight") as Flashlight
+	return light.charge if light != null else 1.0
+
+
+## Host only: a reload puts the battery back where the checkpoint had it, so a failed attempt does not burn the 8 minutes.
+func _restore_flashlight(carried: Dictionary) -> void:
+	var saved: Variant = carried.get("flashlight")
+	var light: Flashlight = player.get_node_or_null(^"%Flashlight") as Flashlight
+	if light != null and (saved is float or saved is int):
+		light.restore_charge(float(saved))
 
 
 ## Host only: everything falls where the player stands.
@@ -218,6 +238,33 @@ func _request_fire(direction: Vector3) -> void:
 		target.call(&"on_stunned", FLARE_STUN_SECONDS)
 	_apply_flare_shot.rpc(from, hit.get("position", from + direction.normalized() * FLARE_RANGE) as Vector3)
 	NoiseSystem.report(from, FLARE_NOISE, NoiseSystem.Kind.ITEM, player.get_multiplayer_authority())
+
+
+## Host only: the owner uses the battery in their hands on their own flashlight.
+@rpc("any_peer", "call_local", "reliable")
+func _request_battery() -> void:
+	if not _is_from_owner():
+		return
+	var cell: WorldItem = held_item()
+	var light: Flashlight = player.get_node(^"%Flashlight") as Flashlight
+	if cell == null or cell.data.tool != ItemData.Tool.BATTERY:
+		return
+	if light.charge >= 0.999 and player.get_multiplayer_authority() == multiplayer.get_unique_id():
+		player.show_message("MSG_BATTERY_FULL")
+		return
+	cell._apply_consumed.rpc()
+	_apply_recharge.rpc_id(player.get_multiplayer_authority(), BATTERY_REFILL)
+
+
+## The host tells the owner's flashlight to take the charge.
+@rpc("any_peer", "call_local", "reliable")
+func _apply_recharge(amount: float) -> void:
+	var from: int = multiplayer.get_remote_sender_id()
+	if from != 0 and from != 1:
+		return
+	var light: Flashlight = player.get_node(^"%Flashlight") as Flashlight
+	light.charge = minf(light.charge + clampf(amount, 0.0, 1.0), 1.0)
+	Sfx.play_flat(player, "click", -2.0)
 
 
 ## Everybody sees the flare streak out and burst where it lands.

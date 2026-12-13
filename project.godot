@@ -216,7 +216,7 @@ pause={
 
 [internationalization]
 
-locale/translations=PackedStringArray("res://localization/strings.en.translation", "res://localization/strings.ru.translation")
+locale/translations=PackedStringArray("res://localization/strings.en.translation", "res://localization/strings.ru.translation", "res://localization/flow.en.translation", "res://localization/flow.ru.translation", "res://localization/ch1.en.translation", "res://localization/ch1.ru.translation", "res://localization/ch2.en.translation", "res://localization/ch2.ru.translation", "res://localization/ch3.en.translation", "res://localization/ch3.ru.translation", "res://localization/ch4.en.translation", "res://localization/ch4.ru.translation", "res://localization/ch5.en.translation", "res://localization/ch5.ru.translation", "res://localization/audit.en.translation", "res://localization/audit.ru.translation")
 
 [layer_names]
 

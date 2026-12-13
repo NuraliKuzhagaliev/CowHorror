@@ -20,6 +20,8 @@ const HARD_LANDING_HEIGHT: float = 2.0
 const LANDING_TRAUMA: float = 0.4
 const CLIMB_UP_SECONDS: float = 0.45
 const CLIMB_OVER_SECONDS: float = 0.25
+## A climb is heard this far (MOVEMENT_CONTROLS.md section 2).
+const CLIMB_NOISE_RADIUS: float = 4.0
 ## How fast the right stick turns the view at full tilt, in mouse pixels per second.
 const GAMEPAD_LOOK_PIXELS_PER_SECOND: float = 900.0
 ## How far a rider can turn their head away from the direction of travel (radians).
@@ -45,6 +47,7 @@ const BODY_MODELS: Array[PackedScene] = [
 @export var step_height: float = 0.3
 
 var is_sprinting: bool = false
+
 var is_climbing: bool = false
 ## Index into PlayerRegistry.CHARACTERS.
 var character: int = 0
@@ -121,9 +124,13 @@ func _physics_process(delta: float) -> void:
 	if is_climbing:
 		return
 	if vehicle != null:
-		_ride()
-		return
-	if hiding.is_hidden() or is_dead:
+		if is_instance_valid(vehicle) and vehicle.is_inside_tree():
+			_ride()
+			return
+		# The level was swapped under a rider (a chapter ends on the bike): the seat is gone, so stand up.
+		vehicle = null
+		input_locked = false
+	if hiding.is_in_spot() or is_dead:
 		velocity = Vector3.ZERO
 		is_sprinting = false
 		_stamina.tick(delta, false)
@@ -292,6 +299,7 @@ func respawn(at: Vector3) -> void:
 	rotation = Vector3.ZERO
 	hiding.reset()
 	input_locked = false
+	vehicle = null
 	(%Animator as CharacterAnimator).face(0.0)
 	global_position = at
 	_fall_start_height = at.y
@@ -312,6 +320,8 @@ func fits_at(feet: Vector3) -> bool:
 
 ## Moves up and over a ledge. The caller has checked that the target is free.
 func climb_to(target: Vector3) -> void:
+	# Scrambling over a ledge makes a small noise at the start (MOVEMENT_CONTROLS.md section 2).
+	_report_climb()
 	is_climbing = true
 	is_sprinting = false
 	velocity = Vector3.ZERO
@@ -320,6 +330,20 @@ func climb_to(target: Vector3) -> void:
 	_climb.tween_property(self, "global_position", above, CLIMB_UP_SECONDS)
 	_climb.tween_property(self, "global_position", target + Vector3.UP * 0.05, CLIMB_OVER_SECONDS)
 	_climb.tween_callback(func() -> void: is_climbing = false)
+
+
+func _report_climb() -> void:
+	if multiplayer.is_server():
+		NoiseSystem.report(global_position, CLIMB_NOISE_RADIUS, NoiseSystem.Kind.CLIMB, get_multiplayer_authority())
+	elif is_multiplayer_authority():
+		_climb_noise.rpc_id(1, global_position)
+
+
+## Host: a client scrambled over a ledge (the noise is made where the host sees the body, never where the client says).
+@rpc("any_peer", "call_remote", "reliable")
+func _climb_noise(_at: Vector3) -> void:
+	if multiplayer.is_server() and multiplayer.get_remote_sender_id() == get_multiplayer_authority():
+		NoiseSystem.report(global_position, CLIMB_NOISE_RADIUS, NoiseSystem.Kind.CLIMB, get_multiplayer_authority())
 
 
 func _apply_jump_and_gravity(delta: float) -> void:
@@ -430,3 +454,8 @@ func _step_onto(direction: Vector3) -> bool:
 	var tick_distance: float = velocity.length() / Engine.physics_ticks_per_second
 	_step_debt = maxf(STEP_PROBE_DISTANCE - tick_distance, 0.0)
 	return true
+
+
+## True in a vehicle seat; works for remote players too (their seat is found from the vehicles).
+func is_riding() -> bool:
+	return vehicle != null or Vehicle.of_peer(get_multiplayer_authority(), get_tree()) != null

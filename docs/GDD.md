@@ -78,7 +78,7 @@ Version 1.0 · 2026-12-10 · Working title: **CowHorror** (the final name is cho
 3. **Proximity voice.** Monsters hear loud talking. Walkie-talkies let you talk across the map, but the radio crackle makes noise.
 4. **A rare setting.** The 2000s steppe: button phones with no signal, collective-farm ruins, a village police post, a burial mound on the horizon.
 5. **Shared fate.** In co-op, if half the team dies, the rest are doomed. You protect each other.
-6. **Solo is the "true" horror.** You lose your only companion in Chapter 1. Solo has extra scares and no co-op shortcuts.
+6. **Solo is the "true" horror in story, not in numbers.** You lose your only companion in Chapter 1 and get a few solo-only lines and the dead phone ringing for you. Difficulty numbers are the gentlest for one player (decision 2026-12-13, section 14).
 7. **Replay value.** Randomized codes and item spots, 3 endings, 7 pieces of evidence for the secret ending, and 4 characters with their own voices.
 
 ---
@@ -439,6 +439,8 @@ Each player has **4 inventory slots** plus their hands. Heavy items take both ha
 
 ### 10.1 Resource placement
 
+> **Decision 2026-12-13:** the flare counts below are flares *found* in the levels. The 13.5 start kit (decision 2026-12-13: pistol + 2 flares in chapter 3, pistol + 1 flare in chapters 4-5) is on top of them, because players do not carry items between levels (the kit is how the pistol travels). Chapters 4 and 5 share one level, so the kit is placed once. Revisit after the first playtest if the game feels too generous.
+
 | Resource | Ch1 | Ch2 | Ch3 | Ch4 | Ch5 | Total |
 |---|---|---|---|---|---|---|
 | Flares (1 / 2 / 3 / 4 players) | 0 | 3 (with the pistol) | 0 / 1 / 2 / 3 | 1 / 2 / 3 / 4 | 2 (box in the car trunk, always) | 6 / 8 / 10 / 12 |
@@ -538,9 +540,9 @@ All codes and some item spots come from a **random seed** the host picks when a 
 |---|---|---|
 | 1 | Flashlight (100%), phone | — (matches are in Arman's backpack) |
 | 2 | Flashlight, phone | — |
-| 3 | Flashlight, phone | Flare pistol + 3 flares; walkie-talkies [SHOULD] |
-| 4 | Flashlight, phone | Flare pistol + 3 flares; Arman's phone (E3) |
-| 5 | Flashlight, phone | Flare pistol + 3 flares; car keys; Bekov's badge (E7) |
+| 3 | Flashlight, phone | Flare pistol + 2 flares; walkie-talkies [SHOULD] |
+| 4 | Flashlight, phone | Flare pistol + 1 flare; Arman's phone (E3) |
+| 5 | Flashlight, phone | Flare pistol + 1 flare; car keys; Bekov's badge (E7) |
 
 - **Group changes:** joining players may be different people from last time. Items held by an absent character are placed at the checkpoint's spawn point.
 - **Per-player profile:** endings found (0/3) and settings.
@@ -555,19 +557,19 @@ All codes and some item spots come from a **random seed** the host picks when a 
 
 ## 14. Difficulty for 1 / 2 / 3 / 4 players
 
-There is one difficulty, scaled by player count. The developer's goal: **solo is scarier and harder to get through.**
-- **Harder:** a solo player faces monsters exactly as strong as against a duo, but has nobody to distract them, keep watch or take a co-op shortcut, and gets fewer flares.
-- **Scarier:** 1.5× the non-lethal scare events, plus solo-only lines.
+There is one difficulty, scaled by player count. **Decision 2026-12-13 (developer): the more players, the harder; there are no difficulty levels, and solo is the gentlest.** This replaces the earlier goal "solo is scarier"; the first bullets below describe the old plan and are superseded by the table.
+- **Harder with more players:** every column of the table grows with the team (hearing, sight speed, hiding checks, search time, scare events, fewer flares per head). A solo player has nobody to share with, but meets the gentlest numbers.
+- **Scares:** ×1.0 solo up to ×1.4 with four players; solo-only lines stay (story, not numbers).
 - *Note (approved 2026-12-10):* research (03 §2) suggests making solo slightly *easier* in numbers so it stays fair. We follow your goal instead; if the Stage 7 playtests show solo is unfair, we soften the 1-player column first.
 
 | Parameter | 1 player | 2 players | 3 players | 4 players |
 |---|---|---|---|---|
-| Monster hearing multiplier | 1.05 | 1.05 | 1.10 | 1.15 |
-| Sight meter fill time (farmer / cow) | 1.0 s / 1.3 s | 1.0 / 1.3 | 0.9 / 1.2 | 0.8 / 1.1 |
-| Backstage pause after a peak | 40–75 s | 40–75 s | 35–60 s | 30–50 s |
-| Chance to check a hiding spot (with a cue) | 70% | 70% | 80% | 90% |
-| Search time before giving up | 15 s | 15 s | 18 s | 20 s |
-| Non-lethal scare events | ×1.5 | ×1.0 | ×1.0 | ×0.8 |
+| Monster hearing multiplier | 1.00 | 1.05 | 1.10 | 1.15 |
+| Sight meter fill time (farmer / cow) | 1.1 s / 1.4 s | 1.0 / 1.3 | 0.9 / 1.2 | 0.8 / 1.1 |
+| Backstage pause after a peak | 45–80 s | 40–70 s | 35–60 s | 30–50 s |
+| Chance to check a hiding spot (with a cue) | 60% | 70% | 80% | 90% |
+| Search time before giving up | 15 s | 16 s | 18 s | 20 s |
+| Non-lethal scare events | ×1.0 | ×1.1 | ×1.25 | ×1.4 |
 | Flares in the whole game (§10.1) | 6 | 8 | 10 | 12 |
 | Battery hold-out (P13) | 75 s | 75 s | 90 s | 90 s |
 | Car rams to crash (Ch5) | 4 | 4 | 4 | 4 |

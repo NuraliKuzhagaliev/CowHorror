@@ -33,7 +33,7 @@ func _ready() -> void:
 	mode.selected = Settings.voice_mode
 	mode.item_selected.connect(_on_voice_mode)
 	var detection: CheckBox = %MicDetection
-	detection.button_pressed = Settings.mic_detection
+	detection.button_pressed = Settings.mic_detection != Settings.MicDetection.OFF
 	detection.toggled.connect(_on_mic_detection)
 
 
@@ -49,7 +49,7 @@ func _on_voice_mode(index: int) -> void:
 
 
 func _on_mic_detection(is_on: bool) -> void:
-	Settings.mic_detection = is_on
+	Settings.mic_detection = Settings.MicDetection.REDUCED if is_on else Settings.MicDetection.OFF
 	Settings.save_voice()
 
 

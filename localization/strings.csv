@@ -113,6 +113,7 @@ SET_PSX_DITHER,Dither,Дизеринг
 SET_PSX_VIGNETTE,Vignette,Виньетка
 PROMPT_RIDE,Ride,Сесть
 MSG_VEHICLE_FULL,No free seat,Нет свободного места
+MSG_VEHICLE_MOVING,Stop the car first,Сначала остановите машину
 MSG_CRASH,You crashed!,Вы разбились!
 PROMPT_GEN_FUEL,Fuel the generator,Заправить генератор
 PROMPT_GEN_CHOKE,Set the choke,Включить подсос

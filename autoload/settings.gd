@@ -3,6 +3,9 @@ extends Node
 ## The pause menu changes them; apply() puts them to work.
 
 enum VoiceMode { PUSH_TO_TALK, OPEN_MIC, OFF }
+## Whether monsters hear the voice chat (docs/GDD.md section 9.8): not at all, at half the radius
+## (the default), or at the full radius.
+enum MicDetection { OFF, REDUCED, FULL }
 ## Graphics presets: what the picture costs. See the helpers below for what each one changes.
 enum Quality { LOW, MEDIUM, HIGH }
 
@@ -29,8 +32,8 @@ var hints: bool = true
 var voice_mode: VoiceMode = VoiceMode.PUSH_TO_TALK
 ## With an open mic, sound quieter than this is not sent (0 to 1).
 var voice_gate: float = 0.02
-## Whether monsters hear what the player says.
-var mic_detection: bool = true
+## Whether monsters hear what the player says. The file once held a bool under this name.
+var mic_detection: MicDetection = MicDetection.REDUCED
 ## Volumes from 0 to 1.
 var volume_master: float = 1.0
 var volume_sfx: float = 1.0
@@ -72,6 +75,7 @@ func load_from_disk() -> void:
 		var value: Variant = config.get_value(SECTION, key, get(key))
 		if typeof(value) == typeof(get(key)) or (value is int and get(key) is float):
 			set(key, value)
+	mic_detection = migrate_mic_detection(config.get_value(SECTION, "mic_detection", mic_detection))
 	for key: String in ["field_of_view", "mouse_sensitivity", "camera_shake", "voice_gate", "volume_master", "volume_sfx", "volume_voice", "volume_music", "psx_jitter"]:
 		if not is_finite(float(get(key))):
 			set(key, 1.0 if key.begins_with("volume") or key == "psx_jitter" else 75.0 if key == "field_of_view" else 2.0 if key == "mouse_sensitivity" else 0.02 if key == "voice_gate" else 1.0)
@@ -84,6 +88,17 @@ func load_from_disk() -> void:
 	subtitle_size = clampf(subtitle_size if is_finite(subtitle_size) else 1.0, 0.8, 1.8)
 	for key: String in ["volume_master", "volume_sfx", "volume_voice", "volume_music", "psx_jitter"]:
 		set(key, clampf(float(get(key)), 0.0, 1.0))
+
+
+## The stored value of the mic detection setting as an enum. Old files hold a bool: on was the
+## only way to be heard, so it becomes the new default (Reduced), off stays Off. Anything else
+## unknown becomes the default.
+static func migrate_mic_detection(stored: Variant) -> MicDetection:
+	if stored is bool:
+		return MicDetection.REDUCED if stored else MicDetection.OFF
+	if stored is int and int(stored) >= MicDetection.OFF and int(stored) <= MicDetection.FULL:
+		return int(stored) as MicDetection
+	return MicDetection.REDUCED
 
 
 ## Writes every setting, keeping what other parts of the file hold.

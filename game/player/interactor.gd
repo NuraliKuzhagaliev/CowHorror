@@ -23,7 +23,7 @@ var _glow: StandardMaterial3D = _make_glow()
 
 func _physics_process(_delta: float) -> void:
 	var blocked: bool = (
-		player.is_climbing or player.input_locked or player.is_dead or player.hiding.is_hidden()
+		player.is_climbing or player.input_locked or player.is_dead or player.hiding.is_in_spot()
 		or NotebookPanel.blocks_interaction()
 	)
 	focus = null if blocked else _find_interactable()
@@ -52,6 +52,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _use(target: Interactable) -> void:
+	(player.get_node(^"Sync") as PlayerSync).gesture(&"interact")
 	if target.is_local or multiplayer.is_server():
 		target.interact(player)
 	else:

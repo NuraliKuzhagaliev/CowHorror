@@ -10,7 +10,7 @@ extends Resource
 @export var two_person: bool = false
 @export var is_throwable: bool = true
 ## What the item does when used (the left mouse button).
-enum Tool { NONE, FLARE_PISTOL, FLARE_AMMO, FIRECRACKER }
+enum Tool { NONE, FLARE_PISTOL, FLARE_AMMO, FIRECRACKER, BATTERY }
 @export var tool: Tool = Tool.NONE
 ## A firecracker goes off this many seconds after it leaves the hands (0 = never).
 @export var fuse_seconds: float = 0.0
@@ -29,3 +29,7 @@ enum Tool { NONE, FLARE_PISTOL, FLARE_AMMO, FIRECRACKER }
 @export var model_height: float = 0.2
 ## How the item is turned while carried.
 @export var held_yaw_degrees: float = 0.0
+## Story items (keys, fuses, the ladder...) can never be lost: out of the world they go back home.
+@export var is_key: bool = false
+## "E1".."E7" when picking the item up counts as evidence for the team (docs/GDD.md section 15).
+@export var evidence_id: StringName = &""

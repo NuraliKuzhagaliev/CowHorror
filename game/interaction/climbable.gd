@@ -14,7 +14,10 @@ const LANDING_INSET: float = 0.3
 
 
 func _ready() -> void:
-	(get_node(^"Interactable") as Interactable).interacted.connect(_on_interacted)
+	var interactable: Interactable = get_node(^"Interactable") as Interactable
+	# The climber moves their own body; a client must not ask the host to move a copy of it.
+	interactable.is_local = true
+	interactable.interacted.connect(_on_interacted)
 
 
 func _on_interacted(player: Player) -> void:

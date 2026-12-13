@@ -24,15 +24,24 @@ const DRAW_SECONDS: float = 0.2
 ## Two carriers further apart than this lose each other's end.
 const CARRY_REACH: float = 3.0
 const CARRY_HEIGHT: float = 0.9
+## A key item that falls this far below where it began, or is carried this far away, goes home.
+const KILL_DEPTH: float = 12.0
+const MAX_DISTANCE_FROM_HOME: float = 700.0
+## An item landing this close to the spot somebody hides in is their noise.
+const DROP_CUE_RANGE: float = 2.5
 
 @export var data: ItemData
 
 var state: State = State.IN_WORLD
 ## The peer id of the carrier, or 0.
 var holder_id: int = 0
+## Who held it last (kept after a drop, for the hiding-spot cue).
+var last_holder_id: int = 0
 ## The peer id of whoever holds the other end, or 0.
 var helper_id: int = 0
 
+## Where the item was put when the level was built: where a lost key item returns to.
+var home: Vector3 = Vector3.ZERO
 var _speed_before_hit: float = 0.0
 ## 0 in the pocket, 1 in the hand.
 var _draw: float = 0.0
@@ -41,6 +50,7 @@ var _was_moving: bool = false
 
 
 func _ready() -> void:
+	home = position
 	add_to_group(GROUP)
 	add_to_group(&"stateful")
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -116,6 +126,9 @@ func _physics_process(_delta: float) -> void:
 		_check_reach()
 	if state != State.IN_WORLD:
 		return
+	if is_lost():
+		_apply_released.rpc(home, Vector3.ZERO)
+		return
 	_speed_before_hit = linear_velocity.length()
 	_ticks += 1
 	var moving: bool = not sleeping and linear_velocity.length_squared() > 0.0025
@@ -124,6 +137,14 @@ func _physics_process(_delta: float) -> void:
 	elif _was_moving and not moving:
 		_apply_rest.rpc(global_transform)
 	_was_moving = moving
+
+
+## A key item that fell out of the world, or was carried (by a vehicle, a throw) far away.
+## Host only. The level's own checkpoint reload also puts items back where the snapshot had them.
+func is_lost() -> bool:
+	if not (data.is_key or data.evidence_id != &"" or data.is_heavy):
+		return false
+	return global_position.y < home.y - KILL_DEPTH or global_position.distance_to(home) > MAX_DISTANCE_FROM_HOME
 
 
 ## Which lit fuse counts; taking the item back or a second throw cancels the older one.
@@ -137,6 +158,8 @@ func get_state() -> Dictionary:
 
 ## Host only: a held item goes back to the world; the snapshot's inventories hand it out again.
 func set_state(snapshot: Dictionary) -> void:
+	# A fuse lit after the checkpoint must not go off in the restored world.
+	_fuse_id += 1
 	if int(snapshot.get("state", State.IN_WORLD)) == State.CONSUMED:
 		_apply_consumed.rpc()
 		return
@@ -148,6 +171,8 @@ func set_state(snapshot: Dictionary) -> void:
 
 ## Host only: into somebody's hands or pockets.
 func take(player: Player) -> void:
+	if data.evidence_id != &"" and ChapterDirector.current != null:
+		ChapterDirector.current.collect_evidence(data.evidence_id)
 	_fuse_id += 1
 	_apply_held.rpc(player.get_multiplayer_authority())
 
@@ -170,8 +195,14 @@ func throw(at: Vector3, velocity: Vector3) -> void:
 		get_tree().create_timer(data.fuse_seconds).timeout.connect(_burst.bind(_fuse_id))
 
 
+## An item that falls where the one who dropped it is hiding gives that player away: the noise is
+## attributed to them, so a monster that hears it gets a cue for the spot (docs/GDD.md 9.7).
 func _report_noise(radius: float) -> void:
-	NoiseSystem.report(global_position, radius, NoiseSystem.Kind.ITEM)
+	var dropper: Player = _player_of(last_holder_id)
+	var source: int = 0
+	if dropper != null and dropper.hiding.spot != null and dropper.hiding.spot.global_position.distance_to(global_position) <= DROP_CUE_RANGE:
+		source = last_holder_id
+	NoiseSystem.report(global_position, radius, NoiseSystem.Kind.ITEM, source)
 
 
 ## Host only: the fuse is out. Taken back into somebody's hands before that, it does not go off.
@@ -212,6 +243,8 @@ func _apply_held(peer_id: int) -> void:
 func _apply_released(at: Vector3, velocity: Vector3) -> void:
 	_leave_hands()
 	state = State.IN_WORLD
+	if holder_id != 0:
+		last_holder_id = holder_id
 	holder_id = 0
 	helper_id = 0
 	_set_prompt("PROMPT_PICK_UP")

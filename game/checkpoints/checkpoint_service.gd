@@ -16,6 +16,8 @@ static var current: CheckpointService
 ## The latest snapshot: what a reload goes back to.
 var last: Dictionary = {}
 var play_seconds: float = 0.0
+## While a reload is putting the world back, the start-of-level checkpoint must not overwrite the save.
+var _quiet_until_msec: int = 0
 
 
 func _enter_tree() -> void:
@@ -32,6 +34,11 @@ func _process(delta: float) -> void:
 		play_seconds += delta
 
 
+## The chapter being played; 1 when there is no story director (tests of single levels).
+func chapter_now() -> int:
+	return ChapterDirector.current.chapter if ChapterDirector.current != null else CHAPTER
+
+
 ## A snapshot of this level now.
 func snapshot(level: Node, checkpoint_id: String, spawn: Vector3, level_index: int) -> Dictionary:
 	var world: Dictionary = {}
@@ -45,28 +52,64 @@ func snapshot(level: Node, checkpoint_id: String, spawn: Vector3, level_index: i
 	var book: Notebook = Notebook.current
 	return {
 		"save_version": SaveData.VERSION,
-		"chapter": CHAPTER,
+		"chapter": chapter_now(),
 		"level_index": level_index,
 		"checkpoint_id": checkpoint_id,
 		"seed": SeedService.seed_value,
 		"spawn": [spawn.x, spawn.y, spawn.z],
 		"world": world,
+		# MA-22: the Director lives in Main, not in the level, so it is saved by hand.
+		"director": MonsterDirector.current.get_state() if MonsterDirector.current != null else {},
 		"inventories": inventories,
 		"notebook": book.snapshot() if book != null else {},
-		"flags": {},
+		"flags": ChapterDirector.current.snapshot() if ChapterDirector.current != null else {},
 		"play_time_s": int(play_seconds),
 	}
 
 
+## Host only: for the next few seconds no checkpoint counts (a level is loading and restoring).
+func quiet_for(seconds: float) -> void:
+	_quiet_until_msec = Time.get_ticks_msec() + int(seconds * 1000.0)
+
+
+func is_quiet() -> bool:
+	return Time.get_ticks_msec() < _quiet_until_msec
+
+
 ## Host only: a player reached a checkpoint. Takes the snapshot and writes it to disk.
 func reach(level: Node, checkpoint_id: String, spawn: Vector3, level_index: int) -> void:
-	if not multiplayer.is_server() or last.get("checkpoint_id", "") == checkpoint_id:
+	if not multiplayer.is_server() or is_quiet() or last.get("checkpoint_id", "") == checkpoint_id:
+		return
+	if is_step_back(str(last.get("checkpoint_id", "")), checkpoint_id):
 		return
 	last = snapshot(level, checkpoint_id, spawn, level_index)
 	SaveData.write(last)
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
 		(node as Player).show_message("MSG_CHECKPOINT")
 	reached.emit(checkpoint_id)
+	# Listeners (a new objective line) have run: keep what they changed in the save too.
+	var book: Notebook = Notebook.current
+	if book != null:
+		last["notebook"] = book.snapshot()
+		SaveData.write(last)
+
+
+## Chapters whose checkpoints lie in one order (chapter 4 is a hub, so only its start is checked).
+const LINEAR_CHAPTERS: Array[int] = [3, 5]
+
+
+## True when `next` is an earlier point of the same chapter than `current` ("cp3_2" then "cp3_1"):
+## a late visit must not send the team back. The first point of a chapter (_0) never replaces a later one.
+static func is_step_back(current: String, next: String) -> bool:
+	var a: PackedStringArray = current.trim_prefix("cp").split("_")
+	var b: PackedStringArray = next.trim_prefix("cp").split("_")
+	if a.size() != 2 or b.size() != 2 or not a[0].is_valid_int() or a[0] != b[0]:
+		return false
+	if not (a[1].is_valid_int() and b[1].is_valid_int()):
+		return false
+	if int(b[1]) >= int(a[1]):
+		return false
+	return int(b[1]) == 0 or LINEAR_CHAPTERS.has(int(a[0]))
 
 
 ## Host only: puts the world and the players back as the snapshot had them.
@@ -80,8 +123,12 @@ func restore(level: Node, save: Dictionary) -> void:
 		var node: Node = _inside(level, path)
 		if node != null and node.has_method(&"set_state"):
 			node.call(&"set_state", world[path])
+	if MonsterDirector.current != null and save.get("director") is Dictionary:
+		MonsterDirector.current.set_state(save["director"] as Dictionary)
 	if Notebook.current != null:
 		Notebook.current.restore(save["notebook"])
+	if ChapterDirector.current != null:
+		ChapterDirector.current.restore(save["flags"] as Dictionary)
 	_place_players(level, save)
 	last = save
 

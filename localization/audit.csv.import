@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://7k0x0qc4tp35"
+
+[deps]
+
+files=["res://localization/audit.en.translation", "res://localization/audit.ru.translation"]
+
+source_file="res://localization/audit.csv"
+dest_files=["res://localization/audit.en.translation", "res://localization/audit.ru.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

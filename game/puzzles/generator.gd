@@ -10,7 +10,10 @@ enum Stage { EMPTY, FUELED, CHOKED, RUNNING }
 
 const MODEL: PackedScene = preload("res://assets/models/props/generator.glb")
 const COUGH_RADIUS: float = 22.0
-const RUN_NOISE_RADIUS: float = 35.0
+## GDD section 11 P10: the running engine is heard 25 m around, continuously.
+const RUN_NOISE_RADIUS: float = 25.0
+## The pull that starts the engine is as loud as the engine itself.
+const START_NOISE_RADIUS: float = RUN_NOISE_RADIUS
 const RUN_NOISE_EVERY: float = 2.0
 const CORD_SECONDS: float = 1.5
 
@@ -89,7 +92,13 @@ func _on_cord(player: Player) -> void:
 		Stage.FUELED:
 			_cough(player)
 		Stage.CHOKED:
-			_apply_stage.rpc(Stage.RUNNING)
+			_start(player)
+
+
+## Host only: the engine catches. The start is loud too.
+func _start(player: Player) -> void:
+	_apply_stage.rpc(Stage.RUNNING)
+	NoiseSystem.report(global_position, START_NOISE_RADIUS, NoiseSystem.Kind.ENGINE, player.get_multiplayer_authority())
 
 
 ## Pulling the cord without the choke: it coughs and the whole farm hears.

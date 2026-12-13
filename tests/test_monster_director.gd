@@ -190,6 +190,7 @@ func test_a_cow_moos_and_the_moo_is_heard() -> void:
 
 func test_a_hidden_player_is_not_caught_by_walking_up_to_the_spot() -> void:
 	await _hide(false)
+	await wait_seconds(HideController.ENTER_SECONDS + 0.1)
 	_player.global_position = _spot.global_position
 	_zorka.global_position = _spot.global_position + Vector3(0.0, 0.0, 1.0)
 	_zorka._enter(Zorka.State.CHASE, 0.0)
@@ -311,3 +312,45 @@ func test_a_herd_cow_moo_sounds() -> void:
 	await wait_physics_frames(2)
 	cow._moo(1)
 	assert_eq(cow.moo_count, 1)
+
+
+func test_the_director_also_pressures_and_limits_the_farmer() -> void:
+	_zorka.queue_free()
+	await wait_physics_frames(2)
+	var director: MonsterDirector = add_child_autofree(MonsterDirector.new())
+	var farmer: Farmer = Farmer.new()
+	farmer.position = Vector3(0.0, 0.05, 36.0)
+	add_child_autofree(farmer)
+	await wait_physics_frames(2)
+	var players: Array[Player] = [_player] as Array[Player]
+	director._update_menace(players, 1.0)
+	assert_gt(director.menace_of(_player.get_multiplayer_authority()), 0.0, "the farmer 4 m away builds menace")
+	farmer.state = Zorka.State.CHASE
+	director._apply_peak_rule(MonsterDirector.LONG_CHASE_SECONDS + 1.0)
+	assert_false(farmer.is_hunting(), "a long chase ends for him too (backstage once nobody watches)")
+
+
+func test_the_monster_that_started_hunting_later_yields() -> void:
+	var director: MonsterDirector = add_child_autofree(MonsterDirector.new())
+	var farmer: Farmer = Farmer.new()
+	farmer.position = Vector3(30.0, 0.05, 0.0)
+	add_child_autofree(farmer)
+	await wait_physics_frames(2)
+	_zorka.state = Zorka.State.CHASE
+	director._enforce_single_hunter()
+	farmer.state = Zorka.State.CHASE
+	director._clock = 5.0
+	director._enforce_single_hunter()
+	assert_true(_zorka.is_hunting(), "the cow began first and keeps the hunt")
+	assert_false(farmer.is_hunting())
+
+
+func test_doom_sends_the_monster_after_the_survivor_and_flares_do_nothing() -> void:
+	_deaths.is_doomed = true
+	assert_true(_zorka._is_doom())
+	_zorka._doom_hunt(0.1)
+	assert_true(_zorka.is_hunting(), "she hunts the nearest survivor at once")
+	_zorka.on_stunned(5.0)
+	assert_ne(_zorka.state, Zorka.State.STUNNED, "a flare does nothing in the doom sequence")
+	_deaths.is_doomed = false
+	assert_false(_zorka._is_doom())

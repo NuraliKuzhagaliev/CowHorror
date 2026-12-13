@@ -36,6 +36,8 @@ var hand_point: Node3D
 ## Set by the owner of the body before each update: in a vehicle seat, or hugging a heavy thing.
 var seated: bool = false
 var carrying: bool = false
+## Seconds left of a one-shot gesture (a throw, a press); the movement animation waits for it.
+var _gesture_left: float = 0.0
 
 
 ## The animation for a body with this velocity.
@@ -81,7 +83,9 @@ func update(
 ) -> void:
 	if _player == null:
 		return
-	_animate(velocity, crouched)
+	_gesture_left = maxf(_gesture_left - delta, 0.0)
+	if _gesture_left <= 0.0:
+		_animate(velocity, crouched)
 	var moving: bool = Vector2(velocity.x, velocity.z).length() > MOVING_SPEED
 	var twist: float = _turn.step(look_yaw, moving, delta)
 	_model.rotation.y = -twist
@@ -93,6 +97,16 @@ func update(
 		if not crouched:
 			offset.z += LOOK_DOWN_EXTRA * clampf(-look_pitch / LOOK_DOWN_FULL, 0.0, 1.0)
 		_model.position = _model.position.move_toward(offset, OFFSET_SPEED * delta)
+
+
+## A one-shot animation on top of walking: &"throw" or &"interact". Ignored in a seat or when the
+## model has no such clip.
+func gesture(clip: StringName) -> void:
+	if _player == null or seated or not _player.has_animation(clip):
+		return
+	_gesture_left = _player.get_animation(clip).length
+	_player.speed_scale = 1.0
+	_player.play(clip, 0.05)
 
 
 ## A point at the right hand, which follows the arm through every animation.

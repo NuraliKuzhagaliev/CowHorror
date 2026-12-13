@@ -21,10 +21,29 @@ const CRASH_SPEED: float = 9.0
 const RAM_SPEED: float = 6.0
 const RAM_REACH: float = 2.3
 const RAM_STUN_SECONDS: float = 3.0
-const RAM_DAMAGE: float = 15.0
+## MC section 10.2: each Zorka ram costs a quarter of the car; four rams are a crash.
+const RAM_DAMAGE: float = 25.0
+const RAMS_TO_CRASH: int = 4
 const RAM_COOLDOWN: float = 3.0
-## Crash damage per m/s of speed lost against a wall.
-const CRASH_DAMAGE_PER_SPEED: float = 4.0
+## MC section 10.2: a hard crash into an obstacle costs a tenth of the vehicle.
+const CRASH_DAMAGE: float = 10.0
+## A client's crash report is believed only above this speed and not twice within this many seconds.
+const CRASH_REPORT_COOLDOWN: float = 1.0
+## MC section 10.2: 70 km/h on the road, 40 km/h off it; leave only below 5 km/h.
+const CAR_ROAD_SPEED: float = 70.0 / 3.6
+const CAR_OFFROAD_SPEED: float = 40.0 / 3.6
+const EXIT_MAX_SPEED: float = 5.0 / 3.6
+## Surfaces (floor metadata "surface") a car slows down on.
+const OFFROAD_SURFACES: Array[StringName] = [&"grass", &"hay"]
+## How fast a car that rolls onto soft ground sheds the speed above the cap.
+const OFFROAD_DECEL: float = 6.0
+## MC section 6: noise radii of the car (engine, horn) and the bike bell.
+const CAR_ENGINE_RADIUS: float = 20.0
+const HORN_RADIUS: float = 60.0
+const BELL_RADIUS: float = 25.0
+const SIGNAL_COOLDOWN: float = 1.0
+## How often the surface under the vehicle is looked up through `surface_probe`.
+const PROBE_EVERY: float = 0.25
 
 @export var kind: Kind = Kind.BIKE
 @export var max_speed: float = 14.0
@@ -34,7 +53,8 @@ const CRASH_DAMAGE_PER_SPEED: float = 4.0
 @export var drag: float = 3.0
 ## Radians per second at full steering and speed.
 @export var steer_rate: float = 1.9
-@export var engine_noise_radius: float = 30.0
+## A bike has no engine (0): only its bell makes noise.
+@export var engine_noise_radius: float = 0.0
 ## Where each seat's feet go, in the vehicle's own space. Seat 0 is the driver.
 @export var seat_offsets: Array[Vector3] = [Vector3(0.0, 0.1, 0.0)]
 
@@ -45,6 +65,18 @@ var crashes: int = 0
 var max_health: float = 100.0
 var health: float = 100.0
 var is_wrecked: bool = false
+## Host only: how many times a monster rammed this vehicle. RAMS_TO_CRASH of them wreck it.
+var rams: int = 0
+## What the vehicle drives on now ("road" unless the floor says otherwise).
+var surface: StringName = &"road"
+## False: a checkpoint restore keeps the position but gives the vehicle its full health back (chapter 5's car:
+## a reload at CP5.2 must not hand the team a dented car again and again).
+var restore_health: bool = true
+## Optional: Callable(world_position: Vector3) -> StringName for levels whose floor has no metadata.
+var surface_probe: Callable = Callable()
+
+## Host: a monster rammed the vehicle and it cost health (rams so far).
+signal rammed(count: int)
 
 var _engine: AudioStreamPlayer3D
 var _exhaust: CPUParticles3D
@@ -53,6 +85,9 @@ var _ticks: int = 0
 var _target_pose: Transform3D
 var _noise_clock: float = 0.0
 var _ram_clock: float = 0.0
+var _crash_clock: float = 0.0
+var _signal_clock: float = 0.0
+var _probe_clock: float = 0.0
 
 
 ## A ready bike (one seat) or car (four seats) with a placeholder body.
@@ -62,9 +97,9 @@ static func create(vehicle_kind: Kind) -> Vehicle:
 	vehicle.max_health = 70.0 if vehicle_kind == Kind.BIKE else 100.0
 	vehicle.health = vehicle.max_health
 	if vehicle_kind == Kind.CAR:
-		vehicle.max_speed = 17.0
+		vehicle.max_speed = CAR_ROAD_SPEED
 		vehicle.steer_rate = 1.4
-		vehicle.engine_noise_radius = 38.0
+		vehicle.engine_noise_radius = CAR_ENGINE_RADIUS
 		vehicle.seat_offsets = [Vector3(-0.4, 0.1, -0.2), Vector3(0.4, 0.1, -0.2), Vector3(-0.4, 0.1, 1.0), Vector3(0.4, 0.1, 1.0)]
 	return vehicle
 
@@ -89,6 +124,20 @@ static func yaw_change(steer: float, current_speed: float, top: float, rate: flo
 	return -steer * rate * factor * signf(current_speed) * delta
 
 
+## The top speed on a surface: a car is limited to 40 km/h on grass and hay, a bike keeps its own top speed.
+static func surface_speed_cap(vehicle_kind: Kind, floor_surface: StringName, top: float) -> float:
+	if vehicle_kind == Kind.CAR and OFFROAD_SURFACES.has(floor_surface):
+		return minf(top, CAR_OFFROAD_SPEED)
+	return top
+
+
+## Speed above a cap fades towards it instead of snapping (rolling from the road onto the grass).
+static func cap_speed(current: float, cap: float, delta: float) -> float:
+	if absf(current) <= cap:
+		return current
+	return move_toward(current, signf(current) * cap, OFFROAD_DECEL * delta)
+
+
 func _ready() -> void:
 	collision_layer = 1
 	collision_mask = 1
@@ -96,6 +145,9 @@ func _ready() -> void:
 	occupants.fill(0)
 	_target_pose = global_transform
 	add_to_group(&"vehicles")
+	# Only vehicles with a fixed name can be found again by a checkpoint restore.
+	if not str(name).begins_with("@"):
+		add_to_group(&"stateful")
 	_build_body()
 	var interactable: Interactable = Interactable.new()
 	interactable.name = "Interactable"
@@ -107,16 +159,26 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"interact") and _local_rider() != null:
+	var rider: Player = _local_rider()
+	if rider == null:
+		return
+	if event.is_action_pressed(&"interact"):
 		get_viewport().set_input_as_handled()
 		if multiplayer.is_server():
-			_free_seat_of(multiplayer.get_unique_id())
+			_try_exit(multiplayer.get_unique_id())
 		else:
 			_request_exit.rpc_id(1)
+	elif event.is_action_pressed(&"horn" if kind == Kind.CAR else &"bike_bell") and seat_of(rider.get_multiplayer_authority()) == 0:
+		if multiplayer.is_server():
+			_sound_signal(multiplayer.get_unique_id())
+		else:
+			_request_signal.rpc_id(1)
 
 
 func _physics_process(delta: float) -> void:
 	_ticks += 1
+	_crash_clock = maxf(_crash_clock - delta, 0.0)
+	_signal_clock = maxf(_signal_clock - delta, 0.0)
 	if is_multiplayer_authority():
 		_simulate(delta)
 		if _ticks % SEND_EVERY_TICKS == 0:
@@ -153,12 +215,13 @@ func _simulate(delta: float) -> void:
 	var steer: float = 0.0
 	var brake: float = 0.0
 	var rider: Player = _local_rider()
-	if not is_wrecked and driver() != 0 and rider != null and seat_of(rider.get_multiplayer_authority()) == 0:
+	if not is_wrecked and driver() != 0 and rider != null and not rider.is_dead and seat_of(rider.get_multiplayer_authority()) == 0:
 		throttle = Input.get_axis(&"move_back", &"move_forward")
 		steer = Input.get_axis(&"move_left", &"move_right")
 		brake = 1.0 if Input.is_action_pressed(&"jump") else 0.0
 	var before: float = speed
 	speed = next_speed(speed, throttle, brake, delta, acceleration, max_speed, reverse_speed, braking, drag)
+	speed = cap_speed(speed, surface_speed_cap(kind, surface, max_speed), delta)
 	rotate_y(yaw_change(steer, speed, max_speed, steer_rate, delta))
 	var forward: Vector3 = -global_basis.z
 	velocity.x = forward.x * speed
@@ -169,6 +232,26 @@ func _simulate(delta: float) -> void:
 		# Pushing against something: the speed is what actually got through.
 		speed = lerpf(speed, get_real_velocity().dot(forward), 0.5)
 	_react_to_hit(before)
+	_update_surface(delta)
+
+
+## Looks at what the wheels are on: the probe if the level gave one, else the floor's "surface" metadata.
+func _update_surface(delta: float) -> void:
+	_probe_clock -= delta
+	if _probe_clock > 0.0:
+		return
+	_probe_clock = PROBE_EVERY
+	if surface_probe.is_valid():
+		surface = surface_probe.call(global_position)
+		return
+	for index: int in get_slide_collision_count():
+		var hit: KinematicCollision3D = get_slide_collision(index)
+		var floor_body: Object = hit.get_collider()
+		if hit.get_normal().y > 0.7 and floor_body is Node and (floor_body as Node).has_meta(&"surface"):
+			surface = (floor_body as Node).get_meta(&"surface")
+			return
+	if surface_probe.is_null():
+		surface = &"road"
 
 
 ## A hard head-on hit stops the vehicle; a bike also throws its rider off.
@@ -180,9 +263,8 @@ func _react_to_hit(speed_before: float) -> void:
 		if absf(speed_before) >= CRASH_SPEED and (-global_basis.z * signf(speed_before)).dot(hit.get_normal()) < -0.7:
 			speed = 0.0
 			crashes += 1
-			var damage: float = absf(speed_before) * CRASH_DAMAGE_PER_SPEED
 			if multiplayer.is_server():
-				hurt(damage)
+				_crash_damage()
 			else:
 				_report_crash.rpc_id(1, absf(speed_before))
 			if kind == Kind.BIKE and driver() != 0:
@@ -217,7 +299,7 @@ func _ram_monsters(delta: float) -> void:
 		return
 	for node: Node in get_tree().get_nodes_in_group(&"monsters"):
 		var monster: Node3D = node as Node3D
-		if monster == null or not monster.visible or not monster.has_method(&"on_stunned"):
+		if monster == null or not monster.visible or not monster.has_method(&"on_stunned") or _is_stun_immune(monster):
 			continue
 		var offset: Vector3 = monster.global_position - global_position
 		offset.y = 0.0
@@ -226,6 +308,53 @@ func _ram_monsters(delta: float) -> void:
 			_ram_clock = RAM_COOLDOWN
 			hurt(RAM_DAMAGE)
 			return
+
+
+## A monster that shrugs the hit off (stunned, fleeing, flare-immune) neither feels nor costs a ram.
+## A monster class may answer with its own `is_stun_immune()`; Zorka (and the farmer) are read from her state.
+static func _is_stun_immune(monster: Node) -> bool:
+	if monster.has_method(&"is_stun_immune"):
+		return bool(monster.call(&"is_stun_immune"))
+	var cow: Zorka = monster as Zorka
+	if cow == null:
+		return false
+	return cow.state in [Zorka.State.STUNNED, Zorka.State.FLEE] or float(cow.get(&"_clock")) < float(cow.get(&"_immune_until")) or bool(cow.call(&"_is_doom"))
+
+
+## Host only: a monster rams the vehicle (the cow in the chase). Costs RAM_DAMAGE; the RAMS_TO_CRASH-th
+## ram is a crash and wrecks it. An immune monster (`by`) costs nothing. Returns true when it counted.
+func take_ram(by: Node = null) -> bool:
+	if not multiplayer.is_server() or is_wrecked:
+		return false
+	if by != null and _is_stun_immune(by):
+		return false
+	rams += 1
+	hurt(RAM_DAMAGE)
+	if rams >= RAMS_TO_CRASH and not is_wrecked:
+		hurt(health)
+	rammed.emit(rams)
+	return true
+
+
+## Host only: the vehicle loses speed (a ram shakes it). The peer that simulates it applies the factor.
+func shed_speed(factor: float) -> void:
+	if multiplayer.is_server() and is_finite(factor):
+		_apply_shed.rpc(clampf(factor, 0.0, 1.0))
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _apply_shed(factor: float) -> void:
+	var sender: int = multiplayer.get_remote_sender_id()
+	if (sender == 0 or sender == 1) and is_finite(factor) and is_multiplayer_authority():
+		speed *= clampf(factor, 0.0, 1.0)
+
+
+## Host only: a hard crash costs CRASH_DAMAGE.
+func _crash_damage() -> void:
+	if _crash_clock > 0.0:
+		return
+	_crash_clock = CRASH_REPORT_COOLDOWN
+	hurt(CRASH_DAMAGE)
 
 
 ## The vehicle a peer sits in, or null.
@@ -238,8 +367,9 @@ static func of_peer(peer_id: int, tree: SceneTree) -> Vehicle:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _report_crash(speed_before: float) -> void:
-	if multiplayer.is_server() and multiplayer.get_remote_sender_id() == driver() and is_finite(speed_before):
-		hurt(clampf(speed_before, 0.0, max_speed * 1.2) * CRASH_DAMAGE_PER_SPEED)
+	if multiplayer.is_server() and multiplayer.get_remote_sender_id() == driver():
+		if is_finite(speed_before) and speed_before >= CRASH_SPEED * 0.9:
+			_crash_damage()
 
 
 ## The engine runs while somebody drives, and its pitch follows the speed.
@@ -287,7 +417,7 @@ func _on_interacted(player: Player) -> void:
 		return
 	var peer: int = player.get_multiplayer_authority()
 	if occupants.has(peer):
-		_free_seat(seat_of(peer))
+		_try_exit(peer, player)
 		return
 	var free: int = occupants.find(0)
 	if free < 0:
@@ -296,6 +426,33 @@ func _on_interacted(player: Player) -> void:
 	var next: Array[int] = occupants.duplicate()
 	next[free] = peer
 	_apply_occupants.rpc(next)
+
+
+## Host only: this peer leaves the vehicle (dead, or gone).
+func release_rider(peer: int) -> void:
+	_free_seat_of(peer)
+
+
+## Whether a rider may get off now: a car only below 5 km/h (MC section 10.2), a bike any time.
+func can_exit() -> bool:
+	return kind == Kind.BIKE or absf(speed) <= EXIT_MAX_SPEED
+
+
+## Host only: a rider asked to get off. A moving car says no.
+func _try_exit(peer: int, player: Player = null) -> void:
+	if not can_exit():
+		var rider: Player = player if player != null else _player_of(peer)
+		if rider != null:
+			rider.show_message("MSG_VEHICLE_MOVING")
+		return
+	_free_seat_of(peer)
+
+
+func _player_of(peer: int) -> Player:
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		if node.get_multiplayer_authority() == peer:
+			return node as Player
+	return null
 
 
 func _free_seat_of(peer: int) -> void:
@@ -323,7 +480,7 @@ func _on_peer_left(peer_id: int) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _request_exit() -> void:
 	if multiplayer.is_server():
-		_free_seat_of(multiplayer.get_remote_sender_id())
+		_try_exit(multiplayer.get_remote_sender_id())
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -362,12 +519,92 @@ func _send_state(peer_id: int) -> void:
 		_apply_occupants.rpc_id(peer_id, occupants)
 
 
+## A running car is heard 20 m around for as long as it is driven; a bike makes no engine noise.
 func _make_engine_noise(delta: float) -> void:
 	_noise_clock -= delta
-	if _noise_clock > 0.0 or absf(speed) < 1.0:
+	if _noise_clock > 0.0 or engine_noise_radius <= 0.0 or driver() == 0 or is_wrecked:
 		return
 	_noise_clock = NOISE_EVERY
-	NoiseSystem.report(global_position, engine_noise_radius * clampf(absf(speed) / max_speed, 0.2, 1.0), NoiseSystem.Kind.ENGINE, driver())
+	NoiseSystem.report(global_position, engine_noise_radius, NoiseSystem.Kind.ENGINE, driver())
+
+
+## Host only: the driver honks (car, 60 m) or rings the bell (bike, 25 m).
+func _sound_signal(peer: int) -> void:
+	if not multiplayer.is_server() or _signal_clock > 0.0 or is_wrecked or peer != driver():
+		return
+	_signal_clock = SIGNAL_COOLDOWN
+	var radius: float = HORN_RADIUS if kind == Kind.CAR else BELL_RADIUS
+	NoiseSystem.report(global_position, radius, NoiseSystem.Kind.ENGINE, peer)
+	_play_signal.rpc()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_signal() -> void:
+	if multiplayer.is_server():
+		_sound_signal(multiplayer.get_remote_sender_id())
+
+
+@rpc("authority", "call_local", "reliable")
+func _play_signal() -> void:
+	Sfx.play_at(self, "hit_metal", global_position, 2.0, 1.6 if kind == Kind.BIKE else 0.6, 70.0)
+
+
+## Checkpoint save (TA section 10): where the vehicle stands and what is left of it. Nobody is aboard on a restore.
+func get_state() -> Dictionary:
+	return {
+		"at": [global_position.x, global_position.y, global_position.z], "yaw": rotation.y,
+		"health": health, "wrecked": is_wrecked, "rams": rams,
+	}
+
+
+## Host only. A wreck stays a wreck: restoring never repairs or moves one that is already down.
+func set_state(state: Dictionary) -> void:
+	if not multiplayer.is_server():
+		return
+	var saved_at: Variant = state.get("at")
+	var at: Vector3 = global_position
+	if saved_at is Array and (saved_at as Array).size() == 3 and not is_wrecked:
+		var parts: Array = saved_at as Array
+		var valid: bool = true
+		for part: Variant in parts:
+			valid = valid and (part is float or part is int) and is_finite(float(part)) and absf(float(part)) < 100000.0
+		if valid:
+			at = Vector3(float(parts[0]), float(parts[1]), float(parts[2]))
+	var saved_health: Variant = state.get("health", health)
+	var wanted: float = clampf(float(saved_health), 0.0, max_health) if (saved_health is float or saved_health is int) else health
+	if not restore_health and not is_wrecked:
+		wanted = max_health
+	var saved_yaw: Variant = state.get("yaw", rotation.y)
+	var yaw: float = float(saved_yaw) if (saved_yaw is float or saved_yaw is int) and is_finite(float(saved_yaw)) else rotation.y
+	if restore_health:
+		wanted = minf(wanted, health)
+	var saved_wreck: Variant = state.get("wrecked", false)
+	var wrecked: bool = restore_health and (is_wrecked or (saved_wreck is bool and saved_wreck))
+	var ram_count: int = int(state.get("rams", 0)) if restore_health and (state.get("rams", 0) is int or state.get("rams", 0) is float) else 0
+	_restore.rpc(at, yaw, wanted, wrecked, ram_count)
+
+
+## The host's restore, sent to everybody. The driver may hold the authority, so any peer may receive it, from the host only.
+@rpc("any_peer", "call_local", "reliable")
+func _restore(at: Vector3, yaw: float, new_health: float, wrecked: bool, ram_count: int) -> void:
+	var sender: int = multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
+	if not is_wrecked:
+		global_position = at
+		rotation = Vector3(0.0, yaw, 0.0)
+		reset_physics_interpolation()
+	_target_pose = global_transform
+	velocity = Vector3.ZERO
+	speed = 0.0
+	health = 0.0 if is_wrecked else new_health
+	rams = ram_count
+	var empty: Array[int] = []
+	empty.resize(occupants.size())
+	empty.fill(0)
+	_apply_occupants(empty)
+	if wrecked and not is_wrecked:
+		_apply_wreck()
 
 
 func _build_body() -> void:

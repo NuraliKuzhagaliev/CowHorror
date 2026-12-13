@@ -29,3 +29,33 @@ func test_a_seated_body_sits_and_a_hugging_one_carries() -> void:
 	assert_eq(CharacterAnimator.pick(Vector3(0, 0, -5), false, true, false), &"sit")
 	assert_eq(CharacterAnimator.pick(Vector3.ZERO, false, false, true), &"carry")
 	assert_eq(CharacterAnimator.pick(Vector3(0, 0, -3), false, false, true), &"walk", "walking, the arms swing")
+
+
+func test_a_gesture_plays_once_then_walking_resumes() -> void:
+	var model: Node3D = add_child_autofree((Player.BODY_MODELS[0] as PackedScene).instantiate()) as Node3D
+	var animator: CharacterAnimator = CharacterAnimator.new()
+	add_child_autofree(animator)
+	animator.setup(model, false)
+	var clips: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	for clip: StringName in [&"throw", &"interact"]:
+		assert_true(clips.has_animation(clip), "model lacks %s" % clip)
+	animator.update(Vector3.ZERO, false, 0.0, 0.0, 0.016)
+	animator.gesture(&"throw")
+	animator.update(Vector3.ZERO, false, 0.0, 0.0, 0.016)
+	assert_eq(clips.assigned_animation, &"throw")
+	animator.update(Vector3.ZERO, false, 0.0, 0.0, 2.0)
+	animator.update(Vector3.ZERO, false, 0.0, 0.0, 0.016)
+	assert_eq(clips.assigned_animation, &"idle")
+
+
+func test_no_gesture_while_seated() -> void:
+	var model: Node3D = add_child_autofree((Player.BODY_MODELS[0] as PackedScene).instantiate()) as Node3D
+	var animator: CharacterAnimator = CharacterAnimator.new()
+	add_child_autofree(animator)
+	animator.setup(model, false)
+	animator.seated = true
+	animator.update(Vector3.ZERO, false, 0.0, 0.0, 0.016)
+	animator.gesture(&"interact")
+	animator.update(Vector3.ZERO, false, 0.0, 0.0, 0.016)
+	var clips: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	assert_eq(clips.assigned_animation, &"sit")

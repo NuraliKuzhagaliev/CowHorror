@@ -148,3 +148,12 @@ func test_odd_world_states_do_not_crash() -> void:
 	_service.restore(_level, saved)
 	await wait_physics_frames(2)
 	assert_not_null(_level)
+
+
+func test_a_late_visit_to_an_earlier_point_does_not_send_the_team_back() -> void:
+	assert_true(CheckpointService.is_step_back("cp3_2", "cp3_1"))
+	assert_true(CheckpointService.is_step_back("cp4_3", "cp4_0"), "the first point never replaces a later one")
+	assert_false(CheckpointService.is_step_back("cp4_5", "cp4_3"), "chapter 4 is a hub")
+	assert_false(CheckpointService.is_step_back("cp3_1", "cp3_2"))
+	assert_false(CheckpointService.is_step_back("", "cp1_0"))
+	assert_false(CheckpointService.is_step_back("cp3_2", "cp4_0"), "another chapter")

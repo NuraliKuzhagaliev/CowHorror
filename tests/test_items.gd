@@ -117,3 +117,29 @@ func test_every_item_has_a_model_and_a_name() -> void:
 		count += 1
 	assert_eq(count, 31)
 
+
+
+func test_a_key_item_that_falls_out_of_the_world_goes_home() -> void:
+	var item: WorldItem = (preload("res://game/items/world_item.tscn")).instantiate() as WorldItem
+	item.data = load("res://game/items/data/desk_key.tres") as ItemData
+	item.position = Vector3(2.0, 1.0, 3.0)
+	add_child_autofree(item)
+	assert_false(item.is_lost())
+	item.global_position = Vector3(2.0, -40.0, 3.0)
+	assert_true(item.is_lost())
+	item.global_position = Vector3(5000.0, 1.0, 3.0)
+	assert_true(item.is_lost())
+
+
+func test_an_ordinary_item_is_never_called_lost() -> void:
+	var item: WorldItem = (preload("res://game/items/world_item.tscn")).instantiate() as WorldItem
+	item.data = load("res://game/items/data/bottle.tres") as ItemData
+	add_child_autofree(item)
+	item.global_position = Vector3(0.0, -90.0, 0.0)
+	assert_false(item.is_lost())
+
+
+func test_a_spare_battery_is_a_battery_tool() -> void:
+	var cell: ItemData = load("res://game/items/data/battery.tres") as ItemData
+	assert_eq(cell.tool, ItemData.Tool.BATTERY)
+	assert_almost_eq(Inventory.BATTERY_REFILL, 0.5, 0.001)

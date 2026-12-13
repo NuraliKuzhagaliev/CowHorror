@@ -4,9 +4,10 @@ extends PanelContainer
 
 signal closed
 
-enum Kind { SLIDER, CHECK }
+enum Kind { SLIDER, CHECK, CHOICE }
 
-## Each row: translation key, setting name, kind, minimum, maximum, step.
+## Each row: translation key, setting name, kind, then minimum, maximum, step (a slider) or the
+## translation keys of the choices in order (a choice: the setting holds the chosen index).
 const ROWS: Array[Array] = [
 	["SET_VOLUME_MASTER", "volume_master", Kind.SLIDER, 0.0, 1.0, 0.05],
 	["SET_VOLUME_SFX", "volume_sfx", Kind.SLIDER, 0.0, 1.0, 0.05],
@@ -21,6 +22,7 @@ const ROWS: Array[Array] = [
 	["SET_SUBTITLES", "subtitles", Kind.CHECK],
 	["SET_SUBTITLE_SIZE", "subtitle_size", Kind.SLIDER, 0.8, 1.8, 0.2],
 	["SET_HINTS", "hints", Kind.CHECK],
+	["SET_MIC_DETECTION", "mic_detection", Kind.CHOICE, ["SET_MIC_OFF", "SET_MIC_REDUCED", "SET_MIC_FULL"]],
 	["SET_QUALITY", "quality", Kind.SLIDER, 0.0, 2.0, 1.0],
 	["SET_PSX_JITTER", "psx_jitter", Kind.SLIDER, 0.0, 1.0, 0.5],
 	["SET_PSX_AFFINE", "psx_affine", Kind.CHECK],
@@ -83,6 +85,7 @@ func _hide_controls() -> void:
 
 func _make_row(row: Array) -> Control:
 	var line: HBoxContainer = HBoxContainer.new()
+	line.add_theme_constant_override(&"separation", 16)
 	var label: Label = Label.new()
 	label.text = tr(row[0])
 	label.custom_minimum_size = Vector2(340.0, 0.0)
@@ -98,6 +101,14 @@ func _make_row(row: Array) -> Control:
 		check.text = tr("UI_ON") if check.button_pressed else tr("UI_OFF")
 		check.toggled.connect(_toggled.bind(setting, check))
 		line.add_child(check)
+	elif row[2] == Kind.CHOICE:
+		var choice: OptionButton = OptionButton.new()
+		choice.custom_minimum_size = Vector2(220.0, 0.0)
+		for key: String in row[3]:
+			choice.add_item(tr(key))
+		choice.selected = clampi(int(Settings.get(setting)), 0, choice.item_count - 1)
+		choice.item_selected.connect(_changed.bind(setting))
+		line.add_child(choice)
 	else:
 		var slider: HSlider = HSlider.new()
 		slider.min_value = row[3]

@@ -19,6 +19,8 @@ var net_crouched: bool = false
 var net_pitch: float = 0.0
 var net_flashlight: bool = false
 var net_sprinting: bool = false
+## Out of breath: the host makes the heavy-breathing noise of a client (MOVEMENT_CONTROLS.md sections 3 and 13).
+var net_exhausted: bool = false
 
 var _interpolator: NetInterpolator = NetInterpolator.new()
 
@@ -39,12 +41,26 @@ func _physics_process(delta: float) -> void:
 		animator.update(player.velocity, net_crouched, net_yaw, net_pitch, delta)
 	elif _interpolator.sample(_now()):
 		var travelled: Vector3 = _interpolator.position - player.global_position
+		# The host's copy of a client's body must know what the owner is doing (monsters read it).
+		player.is_sprinting = net_sprinting
 		player.global_position = _interpolator.position
 		player.rotation.y = _interpolator.yaw
 		# A jump of several metres is a respawn, not running.
 		var velocity: Vector3 = travelled / delta if travelled.length() < TELEPORT_METRES else Vector3.ZERO
 		animator.update(velocity, net_crouched, player.rotation.y, net_pitch, delta)
 		_show_flashlight()
+
+
+## The owner did something with its hands: everyone sees the clip on this body.
+func gesture(clip: StringName) -> void:
+	if is_multiplayer_authority():
+		_apply_gesture.rpc(clip)
+
+
+@rpc("authority", "call_local", "unreliable")
+func _apply_gesture(clip: StringName) -> void:
+	if clip in [&"throw", &"interact"]:
+		animator.gesture(clip)
 
 
 func _publish() -> void:
@@ -54,6 +70,7 @@ func _publish() -> void:
 	net_pitch = player.get_pitch()
 	net_flashlight = flashlight.is_on
 	net_sprinting = player.is_sprinting
+	net_exhausted = (player.get_node(^"%Stamina") as Stamina).is_exhausted
 
 
 func _show_flashlight() -> void:

@@ -23,6 +23,8 @@ var _drone: AudioStreamPlayer
 var _chase: AudioStreamPlayer
 var _ambience: AudioStreamPlayer
 var _smooth: float = 0.0
+## 1 inside a level that says `ambience_hall = true` (the barn), 0 outdoors; follows without a pop.
+var _hall: float = 0.0
 
 
 ## 0 calm, 1 being hunted. `chasing` is the cow's hunting states; `distance` is metres to her (or INF).
@@ -50,7 +52,14 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_smooth = move_toward(_smooth, _measure(), FADE_PER_SECOND * delta)
 	tension = _smooth
+	_hall = move_toward(_hall, 1.0 if in_hall() else 0.0, FADE_PER_SECOND * 2.0 * delta)
 	_apply(_smooth)
+
+
+## True when the level that is loaded wants the echoing hall ambience (levels set `ambience_hall`).
+func in_hall() -> bool:
+	var level: Node = get_node_or_null(^"../Screen/SubViewport/Level")
+	return level != null and level.get(&"ambience_hall") == true
 
 
 func _measure() -> float:
@@ -79,7 +88,7 @@ func _apply(value: float) -> void:
 	var levels: Dictionary[StringName, float] = layer_levels(value)
 	_drone.volume_db = _to_db(levels[&"drone"] * 0.5)
 	_chase.volume_db = _to_db(levels[&"chase"] * 0.7)
-	_ambience.volume_db = _to_db(levels[&"ambience"] * 0.6)
+	_ambience.volume_db = _to_db(levels[&"ambience"] * 0.6 * _hall)
 
 
 func _make_player(stream: AudioStreamOggVorbis, bus: StringName) -> AudioStreamPlayer:

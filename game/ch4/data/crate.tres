@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://game/items/item_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://game/ch4/data/crate_model.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+name_key = "ITEM_CRATE"
+is_heavy = true
+two_person = true
+is_throwable = false
+breaks = false
+noise_radius = 8.0
+size = Vector3(0.6, 0.5, 0.6)
+model = ExtResource("2")
+model_height = 0.5
+impact_sound = "hit_wood"

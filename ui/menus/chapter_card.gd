@@ -1,0 +1,57 @@
+class_name ChapterCard
+extends Control
+## A black card with the chapter title and subtitle that fades in and out ("Chapter 4: The Barn").
+## It never blocks input for long: it ignores the mouse and goes away by itself.
+
+var _title: Label
+var _subtitle: Label
+
+
+static func show_on(parent: Node, title: String, subtitle: String, seconds: float) -> ChapterCard:
+	var card: ChapterCard = ChapterCard.new()
+	parent.add_child(card)
+	card.play(title, subtitle, seconds)
+	return card
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var backdrop: ColorRect = ColorRect.new()
+	backdrop.color = Color.BLACK
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(backdrop)
+	var centre: CenterContainer = CenterContainer.new()
+	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(centre)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	centre.add_child(column)
+	_title = _make_label(column, 44, Color(0.85, 0.2, 0.15))
+	_subtitle = _make_label(column, 22, Color(0.75, 0.75, 0.75))
+	modulate.a = 0.0
+
+
+func _make_label(parent: Node, size: int, colour: Color) -> Label:
+	var label: Label = Label.new()
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override(&"font_size", size)
+	label.add_theme_color_override(&"font_color", colour)
+	label.custom_minimum_size = Vector2(900.0, 0.0)
+	parent.add_child(label)
+	return label
+
+
+func play(title: String, subtitle: String, seconds: float) -> void:
+	if _title == null:
+		await ready
+	_title.text = title
+	_subtitle.text = subtitle
+	var fade: float = minf(0.8, seconds * 0.25)
+	var tween: Tween = create_tween()
+	tween.tween_property(self, "modulate:a", 1.0, fade)
+	tween.tween_interval(maxf(seconds - fade * 2.0, 0.0))
+	tween.tween_property(self, "modulate:a", 0.0, fade)
+	tween.tween_callback(queue_free)

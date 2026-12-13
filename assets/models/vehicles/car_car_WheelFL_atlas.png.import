@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cbg4ljfeh5gbj"
-path="res://.godot/imported/car_car_WheelFL_atlas.png-d8d80bc2cc6889f1839fa7ed0a69221f.ctex"
+path.s3tc="res://.godot/imported/car_car_WheelFL_atlas.png-d8d80bc2cc6889f1839fa7ed0a69221f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b88d5719c3250de3d82214d3ef34022c"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/vehicles/car_car_WheelFL_atlas.png"
-dest_files=["res://.godot/imported/car_car_WheelFL_atlas.png-d8d80bc2cc6889f1839fa7ed0a69221f.ctex"]
+dest_files=["res://.godot/imported/car_car_WheelFL_atlas.png-d8d80bc2cc6889f1839fa7ed0a69221f.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

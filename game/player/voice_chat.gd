@@ -20,6 +20,8 @@ const TALK_LOUDNESS: float = 0.08
 const SHOUT_LOUDNESS: float = 0.35
 const TALK_RADIUS: float = 4.0
 const SHOUT_RADIUS: float = 12.0
+## "Reduced" mic detection: monsters hear a voice from half as far.
+const REDUCED_SCALE: float = 0.5
 ## More packets than this from one player in a second are dropped.
 const MAX_PACKETS_PER_SECOND: int = 40
 
@@ -112,6 +114,17 @@ static func loudness(sound: PackedByteArray) -> float:
 	return sqrt(sum / count)
 
 
+## How much of the voice's radius a monster hears with this mic detection setting (GDD section 9.8).
+## An unknown value counts as the default, Reduced.
+static func detection_scale(mode: int) -> float:
+	match mode:
+		Settings.MicDetection.OFF:
+			return 0.0
+		Settings.MicDetection.FULL:
+			return 1.0
+	return REDUCED_SCALE
+
+
 ## How far a monster hears a voice this loud (docs/MOVEMENT_CONTROLS.md section 6).
 static func noise_radius(level: float) -> float:
 	if level <= 0.0:
@@ -185,13 +198,13 @@ func _send() -> void:
 	else:
 		_gate_open = TAIL_SECONDS
 	is_talking = true
-	_receive.rpc(data, Settings.mic_detection)
-	if multiplayer.is_server() and Settings.mic_detection:
-		heard.emit(noise_radius(own_level))
+	_receive.rpc(data, int(Settings.mic_detection))
+	if multiplayer.is_server() and Settings.mic_detection != Settings.MicDetection.OFF:
+		heard.emit(noise_radius(own_level) * detection_scale(Settings.mic_detection))
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 2)
-func _receive(data: PackedByteArray, can_be_heard: bool) -> void:
+func _receive(data: PackedByteArray, detection: int) -> void:
 	if data.size() > MAX_PACKET or _speaker == null or _is_flooding():
 		return
 	var me: Player = _local_player()
@@ -205,5 +218,5 @@ func _receive(data: PackedByteArray, can_be_heard: bool) -> void:
 	var frames: PackedVector2Array = pcm_to_frames(sound)
 	if playback != null and not frames.is_empty():
 		playback.push_buffer(frames.slice(0, playback.get_frames_available()))
-	if multiplayer.is_server() and can_be_heard and not frames.is_empty():
-		heard.emit(noise_radius(loudness(sound)))
+	if multiplayer.is_server() and detection != Settings.MicDetection.OFF and not frames.is_empty():
+		heard.emit(noise_radius(loudness(sound)) * detection_scale(detection))

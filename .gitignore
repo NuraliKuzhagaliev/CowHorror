@@ -23,3 +23,7 @@ desktop.ini
 # Secrets never go into Git
 .env
 *.env
+
+# gd-capture output
+captures/
+__pycache__/

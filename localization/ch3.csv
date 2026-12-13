@@ -1,0 +1,31 @@
+keys,en,ru
+C3_PROMPT_PUSH,Push the door,Толкать дверь
+C3_PROMPT_HORN,Honk the horn,Посигналить
+C3_PROMPT_CUT,Cut the wire,Перекусить проволоку
+C3_PROMPT_LATCH,Lift the latch,Поднять засов
+C3_MSG_PHONE_BUZZ,Something is buzzing back down the road. It sounds like a phone.,Что-то жужжит позади на дороге. Похоже на телефон.
+C3_MSG_TRAMPLED,Trampled stalks. Nothing else. Whatever it was is gone.,Примятые стебли. Больше ничего. Что бы это ни было — оно ушло.
+C3_MSG_NEED_CUTTERS,You need wire cutters.,Нужны кусачки.
+C3_MSG_LATCH_INSIDE,The latch is on the other side of the fence.,Засов с другой стороны забора.
+C3_MSG_HORN_COOLDOWN,The horn is still ringing out. Wait.,Гудок ещё не стих. Подождите.
+C3_MSG_NEED_PHONE,Arman's phone. We can't leave without it.,Телефон Армана. Без него мы не уйдём.
+C3_MSG_RUSTLE,The stalks are rustling. Something is coming.,Стебли шуршат. Что-то приближается.
+C3_HINT_BELL,"When the bell stops, she is listening. Stay quiet.","Когда колокольчик смолкает — она слушает. Не шумите."
+C3_HINT_FENCE_1,"The fence is solid. Look along it: a wire panel, a low wall, a gate.","Забор сплошной. Осмотрите его: проволочная секция, низкая стена, калитка."
+C3_HINT_FENCE_2,"Wire cutters lie in a toolbox in the machinery yard. Or boost a friend over the low wall: they can open the gate.","Кусачки лежат в ящике на машинном дворе. Или подсадите друга на низкую стену: он откроет калитку."
+C3_HINT_FENCE_3,"Check both toolboxes. Or: one gives a boost at the yellow mark, the other climbs and lifts the latch of the gate.","Проверьте оба ящика. Или: один подсаживает на жёлтой метке, другой лезет и поднимает засов калитки."
+C3_OBJ_PHONE,Find the phone that is buzzing behind you.,"Найдите телефон, который жужжит позади."
+C3_OBJ_RIDE,Ride on towards the farm lights.,Езжайте дальше к огням фермы.
+C3_OBJ_CANAL,Get under the bridge. Stay quiet.,Спрячьтесь под мостом. Тише.
+C3_OBJ_FIELD,Cross the sunflower field. Crouch.,Пересеките подсолнечное поле. Пригнитесь.
+C3_OBJ_YARD,Find a way through the farm fence.,Найдите проход через забор фермы.
+C3_OBJ_BARN,Run to the barn and shut the doors.,Бегите к амбару и закройте двери.
+C3_BARK_ARMAN_PHONE_TIM,That's Arman's.,Это Армана.
+C3_BARK_ARMAN_PHONE_ALI,That's his. Why is it here?,Это его. Почему он здесь?
+C3_BARK_ARMAN_PHONE_DAN,That's his. That's Arman's phone. Arman's wallpaper. That's us.,Это его. Это телефон Армана. Его обои. Это же мы.
+C3_BARK_ARMAN_PHONE_KIR,He dropped it. He wouldn't drop it.,Он выронил его. Он бы его не выронил.
+C3_BARK_SEE_COW,That's... that's a COW?,Это... это КОРОВА?
+C3_CRASH_G,Everyone okay? Get up. GET UP. Under the bridge!,Все целы? Вставайте. ВСТАВАЙТЕ. Под мост!
+C3_CRASH_S,Up. Get up. Move.,Вставай. Вставай. Двигайся.
+C3_BARN_WHISPER_G,They're... just cows. Right? Just normal cows.,Это... просто коровы. Да? Обычные коровы.
+C3_BARN_WHISPER_S,Just cows. Just normal cows.,Просто коровы. Обычные коровы.

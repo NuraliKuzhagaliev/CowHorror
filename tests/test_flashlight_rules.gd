@@ -1,0 +1,158 @@
+extends GutTest
+## MA-22 (flashlight part) and the flashlight rules of GDD 10 / MOVEMENT_CONTROLS 5: charge drain, the
+## battery refill, the low-charge dim and flicker, the last-ditch beam, lit detection, hiding, and the
+## battery level that a checkpoint saves and a reload puts back.
+
+const PLAYER: PackedScene = preload("res://game/player/player.tscn")
+const SANDBOX: PackedScene = preload("res://levels/sandbox/sandbox.tscn")
+const ITEM: PackedScene = preload("res://game/items/world_item.tscn")
+const BATTERY: ItemData = preload("res://game/items/data/battery.tres")
+
+var _player: Player
+var _light: Flashlight
+
+
+func before_each() -> void:
+	SeedService.seed_value = 99
+	_player = PLAYER.instantiate() as Player
+	_player.name = "1"
+	add_child_autofree(_player)
+	_light = _player.get_node(^"%Flashlight") as Flashlight
+	await wait_physics_frames(2)
+
+
+func test_the_beam_is_18_m_and_30_degrees_and_a_battery_lasts_eight_minutes() -> void:
+	assert_eq(_light.spot_range, 18.0)
+	assert_eq(_light.spot_angle, 30.0)
+	assert_eq(Flashlight.BATTERY_SECONDS, 480.0)
+	assert_true(_light.shadow_enabled or not Settings.flashlight_shadows(), "it casts shadows when the quality allows")
+
+
+func test_it_only_drains_while_on_and_never_recharges_by_itself() -> void:
+	_light.set_on(false)
+	_light._process(30.0)
+	assert_eq(_light.charge, 1.0, "off: no drain")
+	_light.set_on(true)
+	_light._process(48.0)
+	assert_almost_eq(_light.charge, 0.9, 0.001)
+	_light.set_on(false)
+	_light._process(600.0)
+	assert_almost_eq(_light.charge, 0.9, 0.001, "switched off it never refills by waiting")
+
+
+func test_below_15_percent_it_dims_and_flickers_and_at_zero_a_4_m_beam_remains() -> void:
+	_light.set_on(true)
+	_light.charge = 0.5
+	_light._process(0.01)
+	assert_eq(_light.light_energy, Flashlight.FULL_ENERGY)
+	assert_eq(_light.spot_range, Flashlight.FULL_RANGE)
+	_light.charge = 0.14
+	var seen: Dictionary = {}
+	for tick: int in 60:
+		_light._process(0.05)
+		seen[snappedf(_light.light_energy, 0.01)] = true
+	assert_gt(seen.size(), 1, "the dim beam flickers")
+	for energy: float in seen:
+		assert_lte(energy, Flashlight.LOW_ENERGY + 0.001)
+	_light.charge = 0.0
+	_light._process(0.05)
+	assert_eq(_light.spot_range, 4.0, "the last-ditch beam")
+	assert_gt(_light.light_energy, 0.0, "never total darkness")
+	_light.drain(100.0)
+	assert_eq(_light.charge, 0.0, "the charge never goes below zero")
+
+
+func test_it_flickers_when_a_monster_is_within_ten_metres_only() -> void:
+	var monster: Node3D = Node3D.new()
+	monster.add_to_group(Flashlight.MONSTER_GROUP)
+	add_child_autofree(monster)
+	_light.set_on(true)
+	monster.global_position = _light.global_position + Vector3(0.0, 0.0, 14.0)
+	assert_false(_light.is_monster_near())
+	monster.global_position = _light.global_position + Vector3(0.0, 0.0, 9.0)
+	assert_true(_light.is_monster_near())
+
+
+func test_a_player_with_the_light_on_is_lit_for_monsters_and_hiding_puts_it_out() -> void:
+	var cow: Zorka = Zorka.new()
+	add_child_autofree(cow)
+	var offset: Vector3 = Vector3(0.0, 0.0, -15.0)
+	assert_false(cow.sees_player(offset, false, false), "15 m in the dark is beyond her 10 m")
+	assert_true(cow.sees_player(offset, true, false), "lit, she sees 20 m")
+	_light.set_on(true)
+	assert_true(_light.is_on)
+	_light.locked_off = true
+	_light.set_on(true)
+	assert_false(_light.is_on, "locked off while hiding: not lit")
+
+
+func test_a_dead_player_has_no_light() -> void:
+	_light.set_on(true)
+	_player.set_dead(true)
+	assert_false(_light.is_on)
+	_light.set_on(true)
+	assert_false(_light.is_on)
+
+
+func test_a_spare_battery_adds_half_and_never_more_than_full() -> void:
+	_light.charge = 0.2
+	_player.inventory._apply_recharge(Inventory.BATTERY_REFILL)
+	assert_almost_eq(_light.charge, 0.7, 0.001)
+	_player.inventory._apply_recharge(Inventory.BATTERY_REFILL)
+	assert_eq(_light.charge, 1.0)
+
+
+func test_the_charge_is_part_of_the_inventory_snapshot() -> void:
+	_light.charge = 0.37
+	var snapshot: Dictionary = _player.inventory.snapshot(self)
+	assert_almost_eq(float(snapshot["flashlight"]), 0.37, 0.0001)
+	var through_json: Dictionary = JSON.parse_string(JSON.stringify(snapshot)) as Dictionary
+	_light.charge = 0.0
+	_player.inventory.restore_from(self, through_json)
+	assert_almost_eq(_light.charge, 0.37, 0.001, "a reload gives back what the checkpoint had")
+
+
+func test_a_damaged_save_cannot_break_the_restore() -> void:
+	_light.charge = 0.6
+	for junk: Variant in ["full", [], null, INF, NAN, -3.0, 7.0]:
+		_player.inventory.restore_from(self, {"slots": [], "heavy": "", "flashlight": junk})
+	assert_between(_light.charge, 0.0, 1.0)
+	_light.charge = 0.6
+	_player.inventory.restore_from(self, {"slots": [], "heavy": ""})
+	assert_eq(_light.charge, 0.6, "an old save without the key leaves the battery alone")
+
+
+func test_a_failed_attempt_does_not_burn_the_budget_with_a_real_checkpoint() -> void:
+	var service: CheckpointService = add_child_autofree(CheckpointService.new())
+	add_child_autofree(Notebook.new())
+	var level: Node = add_child_autofree(SANDBOX.instantiate())
+	await wait_physics_frames(2)
+	_light.charge = 0.8
+	var snapshot: Dictionary = service.snapshot(level, "cp1_1", Vector3(0.0, 0.0, 9.0), 0)
+	assert_true(SaveData.is_valid(snapshot))
+	_light.set_on(true)
+	_light._process(240.0)
+	assert_almost_eq(_light.charge, 0.3, 0.001, "half the battery burnt in the failed attempt")
+	service.restore(level, JSON.parse_string(JSON.stringify(snapshot)) as Dictionary)
+	await wait_physics_frames(2)
+	assert_almost_eq(_light.charge, 0.8, 0.001)
+
+
+func test_the_owner_publishes_the_level_only_when_it_changed_enough() -> void:
+	_light._synced_charge = 1.0
+	_light._sync_clock = 0.0
+	_light.charge = 0.9995
+	_light._publish_charge(0.1)
+	assert_eq(_light._synced_charge, 1.0, "a tiny change is not sent")
+	_light.charge = 0.8
+	_light._publish_charge(0.1)
+	assert_eq(_light._synced_charge, 0.8)
+
+
+func test_a_level_from_the_network_is_clamped_and_junk_is_ignored() -> void:
+	_light._net_charge(0.42)
+	assert_almost_eq(_light.charge, 0.42, 0.0001)
+	_light._net_charge(NAN)
+	assert_almost_eq(_light.charge, 0.42, 0.0001)
+	_light._net_charge(5.0)
+	assert_eq(_light.charge, 1.0)

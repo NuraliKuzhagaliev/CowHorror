@@ -1,0 +1,103 @@
+keys,en,ru
+CH4_FILE_OK,ok,ок
+ITEM_FUSE_RED,Fuse (red),Предохранитель (красный)
+ITEM_FUSE_BLUE,Fuse (blue),Предохранитель (синий)
+ITEM_FUSE_YELLOW,Fuse (yellow),Предохранитель (жёлтый)
+ITEM_CRATE,Crate,Ящик
+C4_PROMPT_UNLOCK,Unlock with the key,Отпереть ключом
+C4_PROMPT_PLUG_HOLD,Hold to unscrew the spark plug,Удерживать: выкрутить свечу
+C4_PROMPT_RING_BELL,Ring the bell,Позвонить в колокол
+C4_PROMPT_HOLD_CHOKE,Hold the choke,Держать подсос
+C4_PROMPT_WEDGE,Wedge the choke with the wrench,Заклинить подсос ключом
+C4_PROMPT_PLUG,Fit the spark plug,Вставить свечу
+C4_PROMPT_EXAMINE,Look closer,Присмотреться
+C4_PROMPT_BOLT,Slide the bolt,Отодвинуть засов
+C4_PROMPT_PLACE_CRATE,Put the crate here,Поставить ящик сюда
+C4_PROMPT_HOIST,Hold the lever,Удерживать рычаг
+C4_PROMPT_HOIST_DEAD,The lever is dead,Рычаг мёртв
+C4_MSG_FUSE_WRONG_SLOT,Wrong colour. The label says another fuse.,Не тот цвет. На табличке другой предохранитель.
+C4_MSG_GEN_NO_PLUG,"It cranks, but nothing sparks.","Крутится, но искры нет."
+C4_MSG_GEN_SPUTTERS,It sputters. Again!,Чихает. Ещё раз!
+C4_MSG_NEED_WRENCH,"You need a wrench, or a friend to hold it.","Нужен гаечный ключ или друг, чтобы держать."
+C4_MSG_NEED_PLUG,You need a spark plug.,Нужна свеча зажигания.
+C4_MSG_NEED_CRATE,You need something to stand on.,Нужно на что-то встать.
+C4_MSG_NO_POWER,There is no power.,Нет питания.
+C4_TV_AD,"TV: ""Rassvet: milk from the heart of the steppe!""",Телевизор: «Рассвет: молоко из сердца степи!»
+C4_TV_STATIC,The picture dissolves into static.,Картинка рассыпается помехами.
+C4_OBJ_FUSES,Find the missing fuses. Two are in the barn.,Найти недостающие предохранители. Два в коровнике.
+C4_OBJ_HATCH,Leave the barn through the feed-kitchen hatch.,Выйти из коровника через люк кормокухни.
+C4_OBJ_HOUSE,Get into the farmhouse. The front door is nailed shut.,Попасть в дом. Парадная дверь заколочена.
+C4_OBJ_KEY,Find the generator shed key.,Найти ключ от сарая с генератором.
+C4_OBJ_ESCAPE,Get out of the house!,Выбраться из дома!
+C4_OBJ_GEN,Start the generator.,Запустить генератор.
+C4_OBJ_FUSEBOX,Put the three fuses in the box in the barn office.,Вставить три предохранителя в щиток в конторе.
+C4_OBJ_KEYS,Find the police car keys.,Найти ключи от полицейской машины.
+C4_OBJ_YARD,"Get out of the cellar, back to the yard.",Выбраться из подвала во двор.
+C4_D1_TITLE,Note on the fuse box,Записка на щитке
+C4_D1_TEXT,"Do not touch. - Admin. Rassvet.
+Scrawled underneath: Hungry at night when it's bright. Keep it dark.","Не трогать. - Администрация колхоза «Рассвет».
+Под этим нацарапано: Голодна, когда ночью светло. Держите в темноте."
+C4_D3_TITLE,"Photo: Zorka, champion","Фото: Зорька, чемпионка"
+C4_D3_TEXT,"Kremen, smiling, with a cow and a ribbon: District champion. On the back, in pencil: {date}.","Кремень, улыбается, рядом корова с лентой: «Чемпионка района». На обороте карандашом: {date}."
+C4_D4_TITLE,Wall calendar,Настенный календарь
+C4_D4_TEXT,August 2006. One day is circled in red and labelled: Zorka's day. It is the {day}th.,Август 2006. Один день обведён красным: «День Зорьки». Это {day}-е число.
+C4_D5_TITLE,Kremen's note,Записка Кремня
+C4_D5_RIBBON,The day that matters is not the day she first ate. It is the day they gave us the ribbon.,"Важен не день, когда она впервые поела. Важен день, когда нам дали ленту."
+C4_D5_ATE,The day that matters is not the day they gave us the ribbon. It is the day she first ate.,"Важен не день, когда нам дали ленту. Важен день, когда она впервые поела."
+C4_D6_TITLE,"Kremen's diary, part 1","Дневник Кремня, часть 1"
+C4_D6_TEXT,"2001. Anna is gone. The drought. The herd is starving.
+2003. The boy on the road was already dead. I did not kill him. The cows did not mind.
+They are strong again. Zorka is the strongest.","2001. Анны нет. Засуха. Стадо голодает.
+2003. Мальчик на дороге был уже мёртв. Я не убивал его. Коровы не возражали.
+Они снова сильны. Зорька сильнее всех."
+C4_D7_TITLE,Feed instructions,Инструкция по кормам
+C4_D7_TEXT,"Special feed: numbers and times, grinder setting 4. ""Bones separately"" is crossed out.","Особый корм: цифры и время, режим мясорубки 4. «Кости отдельно» зачёркнуто."
+C4_D8_TITLE,Bekov's note in the car,Записка Бекова в машине
+C4_D8_TEXT,Battery dead again. Kremen has a charger in his shed. Keys stay on me.,Аккумулятор сел опять. У Кремня в сарае есть зарядник. Ключи остаются при мне.
+C4_D9_TITLE,"Kremen's diary, part 2","Дневник Кремня, часть 2"
+C4_D9_TEXT,"2004-2006. I eat with them now. I am not hungry any more, I am only hungry.
+My clothes do not fit. Nothing fits.
+The mound answers when Zorka goes out at night.
+The last pages are only the notes of a song.","2004-2006. Я ем с ними. Я больше не голоден, я просто голоден.
+Одежда не налезает. Ничего не налезает.
+Курган отвечает, когда Зорька выходит ночью.
+На последних страницах только ноты песни."
+C4_D10_TITLE,Herd ledger,Книга учёта стада
+C4_D10_TEXT,"Rassvet herd: 47 head. Columns of rising weights.
+The last line: Zorka - 1,140 kg.","Стадо «Рассвета»: 47 голов. Столбцы растущих весов.
+Последняя строка: Зорька - 1140 кг."
+C4_D11_TITLE,Newspaper clipping,Газетная вырезка
+C4_D11_TEXT,"Rassvet's Zorka - district champion, 1999. A younger, smiling Kremen stands with the cow.","Зорька из «Рассвета» - чемпионка района, 1999. Молодой улыбающийся Кремень рядом с коровой."
+C4_D12_TITLE,Note on the shed door,Записка на двери сарая
+C4_D12_TEXT,Key in the house. - G.K.,Ключ в доме. - Г.К.
+C4_PANTRY_TITLE,The pantry,Кладовая
+C4_PANTRY_TEXT,A jacket on a hook. The sleeve is torn. Arman's.,Куртка на крюке. Рукав разорван. Куртка Армана.
+C4_BARK_FUSES_G,Three fuses. Somebody took them out on purpose.,Три предохранителя. Кто-то вынул их нарочно.
+C4_BARK_FUSES_S,Three fuses. Of course. Of course it's three.,"Три предохранителя. Конечно. Конечно, три."
+C4_BARK_GORE,That is fresh blood in the hopper.,В бункере свежая кровь.
+C4_BARK_SEE_FARMER,"Oh God. Oh God, that's a PERSON.","О боже. Боже, это ЧЕЛОВЕК."
+C4_BARK_ESCAPED_G,That was Kremen. That's what Bekov saw.,Это был Кремень. Вот что видел Беков.
+C4_BARK_ESCAPED_S,That's Kremen. That's what's left of him.,Это Кремень. Вот что от него осталось.
+C4_BARK_POWER_G,"Lights! We have lights... oh no. Oh no, everything's on.","Свет! У нас есть свет... ой. Ой, всё включилось."
+C4_BARK_POWER_S,Lights. Finally. ...Why is everything on?,Свет. Наконец-то. ...Почему всё включилось?
+C4_PANTRY_DAN,That's his jacket. That's... Arman. ARMAN.,Это его куртка. Это... Арман. АРМАН.
+C4_PANTRY_G,That's Arman's jacket. ...I'm sorry. I'm so sorry.,Это куртка Армана. ...Прости. Прости меня.
+C4_PANTRY_S,Arman. ...I'm sorry. I'm getting out. I'm getting out of here for you.,Арман. ...Прости. Я выберусь. Я выберусь отсюда ради тебя.
+C4_HINT_LOFT_1,The hayloft is above the northern stalls. Something may be up there.,Сеновал над северными стойлами. Там что-то может лежать.
+C4_HINT_LOFT_2,There is a ladder lying in the west aisle. Carry it to the foot of the loft.,В западном проходе лежит лестница. Отнесите её к сеновалу.
+C4_HINT_LOFT_3,"Lean the ladder at the loft, or climb the hay bale while a friend gives you a boost. The fuse lies on the loft.","Приставьте лестницу к сеновалу или залезьте на тюк, пока друг подсаживает. Предохранитель лежит на сеновале."
+C4_HINT_WINDOW_1,The front door is nailed. Is there another way in?,Парадная дверь заколочена. Нет ли другого входа?
+C4_HINT_WINDOW_2,The back window is too high. A crate in the yard could be a step.,Окно сзади слишком высоко. Ящик во дворе мог бы стать ступенькой.
+C4_HINT_WINDOW_3,"Carry the crate to the marked spot under the back window, or give a friend a boost.",Принесите ящик к отметке под задним окном или подсадите друга.
+C4_HINT_DESK_1,The desk closet has a date lock.,Шкафчик стола закрыт на кодовый замок с датой.
+C4_HINT_DESK_2,"The photo, the calendar and a note decide which date matters.","Фото, календарь и записка подсказывают, какая дата важна."
+C4_HINT_DESK_3,"Read the note in the bedroom: it names the day. Then type it as day and month, four digits.","Прочитайте записку в спальне: в ней назван день. Введите его: день и месяц, четыре цифры."
+C4_HINT_BOX_1,"Three fuses, three coloured labels.","Три предохранителя, три цветные таблички."
+C4_HINT_BOX_2,Each slot takes only the fuse of its label's colour.,Каждое гнездо принимает только предохранитель цвета своей таблички.
+C4_HINT_BOX_3,"Red, blue and yellow fuses go into the slot with the same colour label. The generator must be running.","Красный, синий и жёлтый предохранители идут в гнездо с табличкой того же цвета. Генератор должен работать."
+C4_HINT_HOIST_1,Bekov's keys stay on him. The hoist could lower him.,Ключи Бекова остались при нём. Подъёмник мог бы его опустить.
+C4_HINT_HOIST_2,"The hoist lever is in the cold room, behind the slaughter room.",Рычаг подъёмника в холодильной комнате за разделочной.
+C4_HINT_HOIST_3,"Hold the lever for eight seconds. It is loud, so keep watch.","Удерживайте рычаг восемь секунд. Это громко, так что кто-то должен следить."
+C4_HINT_GEN_1,"The generator needs fuel, a spark plug, and a hand on the choke.","Генератору нужны топливо, свеча и рука на подсосе."
+C4_HINT_GEN_2,"The canister is in the machinery shed, the spark plug on the tractor, the wrench on the workbench.","Канистра в сарае с техникой, свеча на тракторе, ключ на верстаке."
+C4_HINT_GEN_3,Hold the choke (or wedge it with the wrench) and pull the cord three times.,Держите подсос (или заклиньте ключом) и дёрните шнур три раза.

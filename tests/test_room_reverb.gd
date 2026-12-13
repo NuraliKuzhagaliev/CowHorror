@@ -9,5 +9,5 @@ func test_reverb_is_added_and_removed_with_the_node() -> void:
 	add_child(room)
 	assert_eq(AudioServer.get_bus_effect_count(bus), before + 1)
 	room.queue_free()
-	await wait_frames(2)
+	await wait_process_frames(2)
 	assert_eq(AudioServer.get_bus_effect_count(bus), before)

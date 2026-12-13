@@ -25,6 +25,8 @@ const WIN_DELAY: float = 0.5
 signal power_changed(is_on: bool)
 signal won
 
+## The music director plays the echoing hall ambience only in levels that say so.
+var ambience_hall: bool = true
 var is_powered: bool = false
 var has_won: bool = false
 
@@ -465,6 +467,8 @@ func _door(node_name: String, at: Vector3, locked: bool) -> Door:
 	var door: Door = DOOR.instantiate() as Door
 	door.name = node_name
 	door.is_locked = locked
+	# The locked door here is the fuse niche puzzle: the farmer must not bypass it.
+	door.breakable_by_monsters = false
 	door.position = at
 	# Turned before it enters the tree: a door takes its closed angle from where it stands then.
 	door.rotation_degrees.y = 90.0

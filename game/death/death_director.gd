@@ -43,6 +43,10 @@ func kill(peer_id: int) -> void:
 	if player == null or player.is_dead:
 		return
 	player.inventory.drop_all()
+	# A dead driver must not keep steering, and the seat is free for the living.
+	var ride: Vehicle = Vehicle.of_peer(peer_id, get_tree())
+	if ride != null:
+		ride.release_rider(peer_id)
 	_apply_dead.rpc(peer_id, true)
 	_check_doom()
 
@@ -68,11 +72,18 @@ func reset() -> void:
 
 ## A smaller team may no longer be doomed.
 func _on_peer_left(_peer_id: int) -> void:
-	if not multiplayer.is_server() or not is_doomed:
+	if not multiplayer.is_server():
 		return
 	await get_tree().create_timer(0.5).timeout
-	if is_doomed and dead_count() < doom_threshold(_players().size()):
+	var team: int = _players().size()
+	if is_doomed and dead_count() < doom_threshold(team):
 		_cancel_doom()
+	elif team > 0 and not is_doomed:
+		# A smaller team has a lower doom bar: three with one dead is fine, two with one dead is not.
+		if dead_count() >= team:
+			_fail_team()
+		else:
+			_check_doom()
 
 
 ## Host only: a checkpoint was reached. The dead come back there, and a doom in progress is off.

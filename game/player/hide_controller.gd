@@ -12,6 +12,8 @@ const PITCH_ARC: float = deg_to_rad(40.0)
 const BREATH_COST_PER_SECOND: float = 12.0
 const GASP_RADIUS: float = 6.0
 const REPEAT_CUE: int = 3
+## A noise cue with no new noise for this long is forgotten: nobody was near enough to use it.
+const CUE_QUIET_SECONDS: float = 8.0
 
 @export var player: Player
 @export var stamina: Stamina
@@ -24,17 +26,59 @@ var blend: float = 0.0
 ## Which place of the spot this player has.
 var slot: int = 0
 var holding_breath: bool = false
-## Host only: heard or seen while hiding, so a monster may check the spot (docs/GDD.md section 9.7).
-var has_cue: bool = false
+## Host only: some cue makes the spot unsafe (docs/GDD.md section 9.7). Reading is "any cue".
+## Assigning true is a noise cue (it fades after a quiet period); assigning false clears every cue.
+var has_cue: bool:
+	get:
+		return cue_noise or cue_habit or not cue_seen_by.is_empty()
+	set(value):
+		cue_noise = value
+		_cue_age = 0.0
+		if value:
+			weak_cue = false
+		else:
+			cue_habit = false
+			cue_seen_by.clear()
+## A noise was made inside and heard (a stale one becomes a weak cue after the quiet period).
+var cue_noise: bool = false
+## The same spot three times in a row.
+var cue_habit: bool = false
+## Instance ids of the monsters that saw this player go in.
+var cue_seen_by: Dictionary[int, bool] = {}
+## A noise cue that faded: the farmer may still check it once his escalation allows (GDD 9.3).
+var weak_cue: bool = false
 
 var _tween: Tween
+var _enter_left: float = 0.0
+var _cue_age: float = 0.0
 var _last_spot: HideSpot
 var _repeats: int = 0
 var _is_leaving: bool = false
 
 
+## Protected from the monsters: in the spot and past the way in. While going in (0.8 s) the
+## player is `is_entering()` and still catchable and visible.
 func is_hidden() -> bool:
+	return spot != null and _enter_left <= 0.0
+
+
+func is_entering() -> bool:
+	return spot != null and _enter_left > 0.0
+
+
+## In a spot at all, going in or hidden (movement, interaction and the HUD care about this).
+func is_in_spot() -> bool:
 	return spot != null
+
+
+## Host: this monster saw the player go in.
+func mark_seen_by(monster_id: int) -> void:
+	cue_seen_by[monster_id] = true
+	weak_cue = false
+
+
+func was_seen_by(monster_id: int) -> bool:
+	return cue_seen_by.has(monster_id)
 
 
 ## The owner can leave once the way in has finished.
@@ -52,6 +96,8 @@ func _exit_tree() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_enter_left = maxf(_enter_left - delta, 0.0)
+	_age_cue(delta)
 	if not player.is_multiplayer_authority() or spot == null:
 		return
 	var wants: bool = Input.is_action_pressed(&"hold_breath") and not stamina.is_exhausted and blend >= 1.0
@@ -65,17 +111,29 @@ func _physics_process(delta: float) -> void:
 		spot.ask_leave()
 
 
+## A noise cue nobody used goes stale: the spot is safe again (GDD 9.7), but remembered as weak.
+func _age_cue(delta: float) -> void:
+	if not cue_noise:
+		return
+	_cue_age += delta
+	if _cue_age >= CUE_QUIET_SECONDS:
+		cue_noise = false
+		weak_cue = spot != null
+
+
 ## Called on every peer when the host lets this player in.
 func begin(new_spot: HideSpot, place: int) -> void:
 	spot = new_spot
 	slot = place
 	_is_leaving = false
+	_enter_left = ENTER_SECONDS
 	has_cue = false
+	weak_cue = false
 	# The same spot three times in a row is a habit a monster can learn.
 	_repeats = _repeats + 1 if new_spot == _last_spot else 1
 	_last_spot = new_spot
 	if _repeats >= REPEAT_CUE:
-		has_cue = true
+		cue_habit = true
 	if player.is_multiplayer_authority():
 		player.velocity = Vector3.ZERO
 		player.global_position = spot.slot_position(place)
@@ -122,7 +180,10 @@ func reset() -> void:
 		spot.occupants.erase(player.get_multiplayer_authority())
 	spot = null
 	blend = 0.0
+	_enter_left = 0.0
 	holding_breath = false
+	has_cue = false
+	weak_cue = false
 	flashlight.locked_off = false
 	state_changed.emit()
 

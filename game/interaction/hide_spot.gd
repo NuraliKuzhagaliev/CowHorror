@@ -8,6 +8,10 @@ const MAX_DISTANCE: float = 3.5
 const WALL: float = 0.05
 const EXIT_DISTANCE: float = 0.9
 
+## What the spot is, for the per-monster rules (`HidingRules`, docs/GDD.md section 9.7).
+enum Kind { OTHER, LOCKER, UNDER_BED, DESK, HAY, TALL_GRASS }
+
+@export var kind: Kind = Kind.OTHER
 ## Inside size in metres (width, height, depth).
 @export var size: Vector3 = Vector3(0.9, 1.9, 0.9)
 @export var capacity: int = 1
@@ -19,7 +23,23 @@ const EXIT_DISTANCE: float = 0.9
 var occupants: Array[int] = []
 
 
+## The kind a spot gets when the level did not say: the names the graybox levels use.
+static func kind_from_name(spot_name: String) -> Kind:
+	var lowered: String = spot_name.to_lower()
+	if lowered.contains("locker") or lowered.contains("wardrobe"):
+		return Kind.LOCKER
+	if lowered.contains("hay") or lowered.contains("straw"):
+		return Kind.HAY if lowered.contains("hay") else Kind.UNDER_BED
+	if lowered.contains("bed"):
+		return Kind.UNDER_BED
+	if lowered.contains("desk"):
+		return Kind.DESK
+	return Kind.OTHER
+
+
 func _ready() -> void:
+	if kind == Kind.OTHER:
+		kind = kind_from_name(String(name))
 	add_to_group(&"hide_spots")
 	(get_node(^"Interactable") as Interactable).interacted.connect(_on_interacted)
 	multiplayer.peer_connected.connect(_send_state)
@@ -49,7 +69,7 @@ func ask_leave() -> void:
 
 
 func _on_interacted(player: Player) -> void:
-	if player.hiding.is_hidden():
+	if player.hiding.is_in_spot():
 		return
 	if occupants.size() >= capacity:
 		player.show_message("MSG_SPOT_FULL")
