@@ -337,6 +337,7 @@ func fits_at(feet: Vector3) -> bool:
 func climb_to(target: Vector3) -> void:
 	# Scrambling over a ledge makes a small noise at the start (MOVEMENT_CONTROLS.md section 2).
 	_report_climb()
+	(get_node(^"Sync") as PlayerSync).gesture(&"climb", target)
 	is_climbing = true
 	is_sprinting = false
 	velocity = Vector3.ZERO
@@ -394,6 +395,11 @@ func _track_fall(was_airborne: bool) -> void:
 func _update_head() -> void:
 	var feet: Vector3 = get_global_transform_interpolated().origin
 	var eyes: Vector3 = feet + Vector3.UP * _stance.eye_height
+	var animator: CharacterAnimator = %Animator as CharacterAnimator
+	var riding: float = animator.eye_weight()
+	if riding > 0.0:
+		# On a bike or in a seat the eyes are the rider's real head, not a standing person's.
+		eyes = (eyes + animator.ride_slide()).lerp(animator.ride_eye(), riding)
 	if hiding.blend > 0.0 and hiding.spot != null:
 		eyes = eyes.lerp(hiding.spot.view_position(hiding.slot), hiding.blend)
 	_head.global_position = eyes

@@ -1,0 +1,90 @@
+[
+ {
+  "name": "p0_timur",
+  "who": 0,
+  "mode": "bike",
+  "cam": "side",
+  "speed": 0,
+  "frames": 30,
+  "phase": 0.0,
+  "zoom": 0.75,
+  "look_y": 0.1
+ },
+ {
+  "name": "p1_timur",
+  "who": 0,
+  "mode": "bike",
+  "cam": "side",
+  "speed": 0,
+  "frames": 30,
+  "phase": 1.5708,
+  "zoom": 0.75,
+  "look_y": 0.1
+ },
+ {
+  "name": "p2_timur",
+  "who": 0,
+  "mode": "bike",
+  "cam": "side",
+  "speed": 0,
+  "frames": 30,
+  "phase": 3.1416,
+  "zoom": 0.75,
+  "look_y": 0.1
+ },
+ {
+  "name": "p3_timur",
+  "who": 0,
+  "mode": "bike",
+  "cam": "side",
+  "speed": 0,
+  "frames": 30,
+  "phase": 4.7124,
+  "zoom": 0.75,
+  "look_y": 0.1
+ },
+ {
+  "name": "k_timur",
+  "who": 0,
+  "mode": "bike",
+  "cam": "side",
+  "speed": 0,
+  "frames": 30,
+  "phase": 2.0,
+  "zoom": 0.75,
+  "look_y": 0.1
+ },
+ {
+  "name": "k_alina",
+  "who": 1,
+  "mode": "bike",
+  "cam": "side",
+  "speed": 0,
+  "frames": 30,
+  "phase": 2.0,
+  "zoom": 0.75,
+  "look_y": 0.1
+ },
+ {
+  "name": "k_danil",
+  "who": 2,
+  "mode": "bike",
+  "cam": "side",
+  "speed": 0,
+  "frames": 30,
+  "phase": 2.0,
+  "zoom": 0.75,
+  "look_y": 0.1
+ },
+ {
+  "name": "k_kira",
+  "who": 3,
+  "mode": "bike",
+  "cam": "side",
+  "speed": 0,
+  "frames": 30,
+  "phase": 2.0,
+  "zoom": 0.75,
+  "look_y": 0.1
+ }
+]

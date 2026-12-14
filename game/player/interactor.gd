@@ -52,7 +52,8 @@ func _physics_process(_delta: float) -> void:
 
 
 func _use(target: Interactable) -> void:
-	(player.get_node(^"Sync") as PlayerSync).gesture(&"interact")
+	var reached: Vector3 = get_collision_point() if is_colliding() else (target.get_parent() as Node3D).global_position
+	(player.get_node(^"Sync") as PlayerSync).gesture(&"interact", reached)
 	if target.is_local or multiplayer.is_server():
 		target.interact(player)
 	else:

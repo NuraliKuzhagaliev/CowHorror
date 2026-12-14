@@ -1,0 +1,434 @@
+extends GutTest
+## The interaction layer: crank, state selection, and that hands and feet can reach what they are given
+## for every character at the bike's real dimensions.
+
+const CHARACTER_PATHS: Array[String] = [
+	"res://assets/models/characters/timur.glb", "res://assets/models/characters/alina.glb",
+	"res://assets/models/characters/danil.glb", "res://assets/models/characters/kira.glb",
+]
+
+
+func _rig(index: int) -> RigMeasure:
+	var model: Node3D = add_child_autofree((load(CHARACTER_PATHS[index]) as PackedScene).instantiate()) as Node3D
+	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	return RigMeasure.from_skeleton(skeleton)
+
+
+func _bike() -> Vehicle:
+	var bike: Vehicle = Vehicle.create(Vehicle.Kind.BIKE)
+	bike.name = "TestBike"
+	add_child_autofree(bike)
+	return bike
+
+
+## Bike markers in the bike's own space (the bike stands at the origin, unrotated).
+func _bike_points(bike: Vehicle, phase: float) -> Dictionary:
+	var axle: Node3D = RideMarkers.find(bike, RideMarkers.CRANK)
+	return {
+		"saddle": RideMarkers.find(bike, RideMarkers.SADDLE).global_position,
+		"grips": [RideMarkers.find(bike, RideMarkers.GRIP_LEFT).global_position, RideMarkers.find(bike, RideMarkers.GRIP_RIGHT).global_position],
+		"pedals": [
+			axle.global_transform * BikeCrank.pedal_offset(phase, RigMeasure.LEFT),
+			axle.global_transform * BikeCrank.pedal_offset(phase, RigMeasure.RIGHT),
+		],
+	}
+
+
+func test_rig_measure_scales_with_each_character() -> void:
+	var tall: RigMeasure = _rig(0)
+	assert_true(tall.valid)
+	assert_almost_eq(tall.scale, 1.0, 0.001)
+	for index: int in range(1, 4):
+		var rig: RigMeasure = _rig(index)
+		assert_true(rig.valid, CHARACTER_PATHS[index])
+		assert_lt(rig.scale, 1.0)
+		assert_almost_eq(rig.leg_length() / rig.scale, tall.leg_length(), 0.005, "legs scale with the body")
+		assert_almost_eq(rig.arm_length() / rig.scale, tall.arm_length(), 0.005, "arms scale with the body")
+
+
+func test_bike_markers_sit_where_the_model_has_its_parts() -> void:
+	var bike: Vehicle = _bike()
+	var points: Dictionary = _bike_points(bike, 0.0)
+	var grips: Array = points["grips"]
+	assert_almost_eq((grips[0] as Vector3).x, -0.25, 0.01)
+	assert_almost_eq((grips[1] as Vector3).x, 0.25, 0.01)
+	assert_between((grips[1] as Vector3).y, 0.9, 1.0)
+	var saddle: Vector3 = points["saddle"]
+	assert_between(saddle.y, 0.88, 0.95)
+	assert_between(saddle.z, 0.1, 0.4)
+
+
+func test_grips_follow_the_steering_fork() -> void:
+	var bike: Vehicle = _bike()
+	var front: Node3D = bike.find_child("Front", true, false) as Node3D
+	var before: Vector3 = RideMarkers.find(bike, RideMarkers.GRIP_RIGHT).global_position
+	front.basis = Basis(Vector3.UP, 0.4)
+	var after: Vector3 = RideMarkers.find(bike, RideMarkers.GRIP_RIGHT).global_position
+	assert_gt(before.distance_to(after), 0.05, "a turned fork moves the grips")
+
+
+func test_every_character_reaches_grips_and_pedals_on_the_bike() -> void:
+	var bike: Vehicle = _bike()
+	for index: int in 4:
+		var rig: RigMeasure = _rig(index)
+		for step: int in 8:
+			var points: Dictionary = _bike_points(bike, TAU * float(step) / 8.0)
+			var grips: Array[Vector3] = [(points["grips"] as Array)[0], (points["grips"] as Array)[1]]
+			var pedals: Array[Vector3] = [(points["pedals"] as Array)[0], (points["pedals"] as Array)[1]]
+			var targets: PoseTargets = PosePlanner.bike(rig, points["saddle"], grips, pedals, 0.0)
+			for side: int in 2:
+				var shoulder: Vector3 = PosePlanner.shoulder_position(rig, targets.hips_position, targets.hips_pitch, targets.spine_pitch, side)
+				var arm: TwoBoneIk.Solution = TwoBoneIk.solve(
+					shoulder, targets.arm_target[side], rig.upper_arm_vec[side].length(), rig.forearm_vec[side].length(), targets.arm_pole[side]
+				)
+				assert_true(arm.reached, "%s arm %d phase %d" % [CHARACTER_PATHS[index], side, step])
+				var hip: Vector3 = targets.hips_position + (rig.hip_joint_rest[side] - rig.hips_rest)
+				var leg: TwoBoneIk.Solution = TwoBoneIk.solve(
+					hip, targets.leg_target[side], rig.thigh_vec[side].length(), rig.shin_vec[side].length(), targets.leg_pole[side]
+				)
+				assert_true(leg.reached, "%s leg %d phase %d" % [CHARACTER_PATHS[index], side, step])
+
+
+func test_pelvis_sits_on_the_saddle_for_every_character() -> void:
+	var bike: Vehicle = _bike()
+	var points: Dictionary = _bike_points(bike, 0.0)
+	for index: int in 4:
+		var rig: RigMeasure = _rig(index)
+		var grips: Array[Vector3] = [(points["grips"] as Array)[0], (points["grips"] as Array)[1]]
+		var pedals: Array[Vector3] = [(points["pedals"] as Array)[0], (points["pedals"] as Array)[1]]
+		var targets: PoseTargets = PosePlanner.bike(rig, points["saddle"], grips, pedals, 0.0)
+		var saddle: Vector3 = points["saddle"]
+		var buttocks: float = targets.hips_position.y - rig.seat_depth()
+		assert_between(buttocks, saddle.y - 0.10, saddle.y + 0.001, "%s sits on the saddle, not above it or deep inside" % CHARACTER_PATHS[index])
+		assert_between(targets.hips_pitch + targets.spine_pitch, PosePlanner.BIKE_LEAN_MIN, PosePlanner.BIKE_LEAN_MAX)
+
+
+func test_crank_cadence_is_capped_and_never_backwards() -> void:
+	assert_almost_eq(BikeCrank.cadence(0.0), 0.0, 0.0001)
+	assert_almost_eq(BikeCrank.cadence(-3.0), 0.0, 0.0001)
+	assert_almost_eq(BikeCrank.cadence(2.0), 0.5, 0.0001)
+	assert_almost_eq(BikeCrank.cadence(14.0), BikeCrank.MAX_TURNS_PER_SECOND, 0.0001)
+
+
+func test_crank_turns_when_riding_and_stops_level_when_coasting() -> void:
+	var crank: BikeCrank = BikeCrank.new()
+	for i: int in 30:
+		crank.step(5.0, 0.0, 0.05)
+	assert_false(crank.coasting)
+	var moved: float = crank.phase
+	assert_gt(moved, 0.1)
+	for i: int in 200:
+		crank.step(5.0, -4.0, 0.05)
+	assert_true(crank.coasting, "braking hard means coasting")
+	assert_almost_eq(fposmod(crank.phase - PI * 0.5, PI), 0.0, 0.01, "pedals level (3 and 9 o'clock)")
+	var level: float = crank.phase
+	crank.step(0.0, 0.0, 0.05)
+	assert_almost_eq(crank.phase, level, 0.0001, "standing still keeps them put")
+
+
+func test_pedals_are_opposite_and_on_the_circle() -> void:
+	var left: Vector3 = BikeCrank.pedal_offset(0.7, RigMeasure.LEFT)
+	var right: Vector3 = BikeCrank.pedal_offset(0.7, RigMeasure.RIGHT)
+	assert_almost_eq(Vector2(left.y, left.z).length(), BikeCrank.RADIUS, 0.0001)
+	assert_almost_eq(left.y, -right.y, 0.0001)
+	assert_almost_eq(left.z, -right.z, 0.0001)
+	assert_almost_eq(BikeCrank.pedal_offset(0.0, RigMeasure.RIGHT).y, BikeCrank.RADIUS, 0.0001, "phase 0: right pedal on top")
+
+
+func test_state_selection_picks_the_pose_for_the_seat() -> void:
+	var bike: Vehicle = Vehicle.create(Vehicle.Kind.BIKE)
+	var car: Vehicle = Vehicle.create(Vehicle.Kind.CAR)
+	add_child_autofree(bike)
+	add_child_autofree(car)
+	assert_eq(InteractionDriver.mode_for(null, 0), InteractionDriver.Mode.NONE)
+	assert_eq(InteractionDriver.mode_for(bike, 0), InteractionDriver.Mode.BIKE)
+	assert_eq(InteractionDriver.mode_for(car, 0), InteractionDriver.Mode.CAR_DRIVER)
+	for seat: int in range(1, 4):
+		assert_eq(InteractionDriver.mode_for(car, seat), InteractionDriver.Mode.CAR_PASSENGER)
+	assert_eq(car.seat_offsets.size(), 4)
+
+
+func test_arm_layer_selection() -> void:
+	assert_eq(InteractionDriver.base_for(false, false, false), InteractionDriver.Base.NONE)
+	assert_eq(InteractionDriver.base_for(true, false, true), InteractionDriver.Base.CARRY)
+	assert_eq(InteractionDriver.base_for(false, true, true), InteractionDriver.Base.HOLD)
+	assert_eq(InteractionDriver.base_for(false, false, true), InteractionDriver.Base.LIGHT)
+
+
+func test_gesture_selection() -> void:
+	assert_eq(InteractionDriver.gesture_for(&"throw", false, false), InteractionDriver.Gesture.THROW)
+	assert_eq(InteractionDriver.gesture_for(&"climb", false, true), InteractionDriver.Gesture.CLIMB)
+	assert_eq(InteractionDriver.gesture_for(&"interact", false, true), InteractionDriver.Gesture.REACH)
+	assert_eq(InteractionDriver.gesture_for(&"interact", true, true), InteractionDriver.Gesture.PICKUP)
+	assert_eq(InteractionDriver.gesture_for(&"interact", true, false), InteractionDriver.Gesture.NONE, "no known point, no reach")
+	assert_eq(InteractionDriver.gesture_for(&"wave", false, true), InteractionDriver.Gesture.NONE)
+
+
+func test_arm_direction_keeps_the_arm_in_front_of_the_body() -> void:
+	var behind: Vector3 = PosePlanner.arm_direction(Vector3.BACK)
+	assert_lt(behind.z, 0.0, "never points backwards")
+	var left: Vector3 = PosePlanner.arm_direction(Vector3.LEFT)
+	assert_gt(left.x, -0.5, "never across the chest")
+	assert_almost_eq(PosePlanner.arm_direction(Vector3.FORWARD), Vector3.FORWARD, Vector3.ONE * 0.001)
+
+
+func test_car_wheel_hands_turn_with_the_wheel() -> void:
+	var rig: RigMeasure = _rig(0)
+	var wheel: Transform3D = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-30.0)), Vector3(0.0, 1.0, -0.6))
+	var straight: PoseTargets = PosePlanner.car_driver(rig, wheel, 0.0, 0.0, 0.0)
+	var left: PoseTargets = PosePlanner.car_driver(rig, wheel, 1.0, 0.0, 0.0)
+	var right: PoseTargets = PosePlanner.car_driver(rig, wheel, -1.0, 0.0, 0.0)
+	assert_gt(straight.arm_target[RigMeasure.RIGHT].x, 0.0)
+	assert_gt(straight.arm_target[RigMeasure.LEFT].x, -1.0)
+	assert_gt(left.arm_target[RigMeasure.RIGHT].y, straight.arm_target[RigMeasure.RIGHT].y, "turning left lifts the right hand")
+	assert_lt(right.arm_target[RigMeasure.RIGHT].y, straight.arm_target[RigMeasure.RIGHT].y, "turning right lowers it")
+	for side: int in 2:
+		var distance: float = straight.arm_target[side].distance_to(wheel.origin)
+		assert_almost_eq(distance, PosePlanner.WHEEL_RADIUS, 0.001)
+
+
+## A rider built the way the game builds one: a model with a CharacterAnimator on a vehicle seat.
+func _rider(index: int, vehicle: Vehicle, seat: int) -> Dictionary:
+	var holder: Node3D = add_child_autofree(Node3D.new()) as Node3D
+	holder.global_transform = vehicle.seat_transform(seat)
+	var model: Node3D = (Player.BODY_MODELS[index] as PackedScene).instantiate() as Node3D
+	holder.add_child(model)
+	var animator: CharacterAnimator = CharacterAnimator.new()
+	holder.add_child(animator)
+	animator.setup(model, false)
+	animator.ride = vehicle
+	animator.ride_seat = seat
+	animator.seated = true
+	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	return {"animator": animator, "skeleton": skeleton, "model": model}
+
+
+func _run_rider(animator: CharacterAnimator, frames: int) -> void:
+	for i: int in frames:
+		animator.update(Vector3.ZERO, false, 0.0, 0.0, 1.0 / 60.0)
+		await wait_process_frames(1)
+
+
+func _hand(rider: Dictionary, side: int) -> Vector3:
+	var skeleton: Skeleton3D = rider["skeleton"]
+	var modifier: InteractionPose = skeleton.find_children("*", "InteractionPose", false, false)[0] as InteractionPose
+	return skeleton.global_transform * modifier.hand_position[side]
+
+
+func test_hands_end_up_on_the_grips_for_every_character() -> void:
+	var bike: Vehicle = _bike()
+	bike.set_physics_process(false)
+	for index: int in 4:
+		var rider: Dictionary = _rider(index, bike, 0)
+		await _run_rider(rider["animator"], 30)
+		for side: int in 2:
+			var grip: Node3D = RideMarkers.find(bike, RideMarkers.GRIP_LEFT if side == RigMeasure.LEFT else RideMarkers.GRIP_RIGHT)
+			var gap: float = _hand(rider, side).distance_to(grip.global_position)
+			assert_lt(gap, 0.03, "%s hand %d is %.3f m off its grip" % [CHARACTER_PATHS[index], side, gap])
+
+
+func test_feet_follow_the_pedals() -> void:
+	var bike: Vehicle = _bike()
+	bike.set_physics_process(false)
+	var rider: Dictionary = _rider(0, bike, 0)
+	var animator: CharacterAnimator = rider["animator"]
+	var skeleton: Skeleton3D = rider["skeleton"]
+	var modifier: InteractionPose = skeleton.find_children("*", "InteractionPose", false, false)[0] as InteractionPose
+	var rig: RigMeasure = RigMeasure.from_skeleton(skeleton)
+	await _run_rider(animator, 30)
+	for phase: float in [0.0, 1.6, 3.2, 4.7]:
+		animator.set_crank_phase(phase)
+		bike.speed = 0.0
+		await _run_rider(animator, 3)
+		var axle: Node3D = RideMarkers.find(bike, RideMarkers.CRANK)
+		for side: int in 2:
+			var pedal: Vector3 = axle.global_transform * BikeCrank.pedal_offset(animator._driver.crank.phase, side)
+			var ankle: Vector3 = skeleton.global_transform * modifier.foot_position[side]
+			var wanted: Vector3 = pedal + Vector3(0.0, rig.ankle_drop() + 0.02, rig.ball_ahead())
+			assert_lt(ankle.distance_to(wanted), 0.04, "foot %d at phase %.1f" % [side, phase])
+
+
+func test_ride_blends_in_and_out_instead_of_popping() -> void:
+	var bike: Vehicle = _bike()
+	bike.set_physics_process(false)
+	var rider: Dictionary = _rider(0, bike, 0)
+	var animator: CharacterAnimator = rider["animator"]
+	await _run_rider(animator, 3)
+	var early: float = animator.ride_weight()
+	assert_between(early, 0.01, 0.5, "mounting starts gently")
+	await _run_rider(animator, 40)
+	assert_almost_eq(animator.ride_weight(), 1.0, 0.001)
+	animator.ride = null
+	animator.seated = false
+	await _run_rider(animator, 3)
+	assert_between(animator.ride_weight(), 0.5, 0.99, "dismounting fades out, it does not jump")
+	await _run_rider(animator, 40)
+	assert_almost_eq(animator.ride_weight(), 0.0, 0.001)
+
+
+func test_driver_hands_land_on_the_wheel_in_a_car() -> void:
+	var car: Vehicle = Vehicle.create(Vehicle.Kind.CAR)
+	car.name = "TestCarDrive"
+	add_child_autofree(car)
+	car.set_physics_process(false)
+	var wheel: Node3D = RideMarkers.find(car, RideMarkers.WHEEL)
+	assert_not_null(wheel)
+	for index: int in 4:
+		var rider: Dictionary = _rider(index, car, 0)
+		await _run_rider(rider["animator"], 30)
+		for side: int in 2:
+			var distance: float = _hand(rider, side).distance_to(wheel.global_position)
+			assert_between(distance, PosePlanner.WHEEL_RADIUS - 0.045, PosePlanner.WHEEL_RADIUS + 0.045, "%s hand %d on the rim" % [CHARACTER_PATHS[index], side])
+
+
+func test_passengers_use_the_seated_pose_without_hands_on_a_wheel() -> void:
+	var car: Vehicle = Vehicle.create(Vehicle.Kind.CAR)
+	car.name = "TestCarPassengers"
+	add_child_autofree(car)
+	car.set_physics_process(false)
+	var wheel: Node3D = RideMarkers.find(car, RideMarkers.WHEEL)
+	for seat: int in range(1, 4):
+		var rider: Dictionary = _rider(1, car, seat)
+		await _run_rider(rider["animator"], 30)
+		var animator: CharacterAnimator = rider["animator"]
+		assert_eq(animator._driver.mode, InteractionDriver.Mode.CAR_PASSENGER)
+		for side: int in 2:
+			assert_gt(_hand(rider, side).distance_to(wheel.global_position), 0.35, "a passenger is not holding the wheel")
+
+
+func test_front_fork_steers_the_way_the_bike_turns() -> void:
+	var bike: Vehicle = _bike()
+	bike.set_physics_process(false)
+	var front: Node3D = bike.find_child("Front", true, false) as Node3D
+	for i: int in 40:
+		bike.rotation.y += 0.02
+		bike.global_position += -bike.global_basis.z * 0.1
+		bike.limb._process(1.0 / 60.0)
+	# Turning left (counter-clockwise from above) must point the wheel to the left.
+	assert_gt(front.rotation.y, 0.0, "left turn, wheel to the left")
+
+
+## A standing body (no vehicle) with the same wiring.
+func _walker(index: int) -> Dictionary:
+	var holder: Node3D = add_child_autofree(Node3D.new()) as Node3D
+	var model: Node3D = (Player.BODY_MODELS[index] as PackedScene).instantiate() as Node3D
+	holder.add_child(model)
+	var animator: CharacterAnimator = CharacterAnimator.new()
+	holder.add_child(animator)
+	animator.setup(model, false)
+	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	return {"animator": animator, "skeleton": skeleton, "holder": holder}
+
+
+func test_standing_arm_poses_are_within_reach_for_every_character() -> void:
+	for index: int in 4:
+		var rig: RigMeasure = _rig(index)
+		var poses: Array[PoseTargets] = []
+		var carry: PoseTargets = PoseTargets.new()
+		PosePlanner.carry(rig, carry)
+		poses.append(carry)
+		var hold: PoseTargets = PoseTargets.new()
+		PosePlanner.hold_item(rig, hold)
+		poses.append(hold)
+		for look: Vector3 in [Vector3.FORWARD, Vector3(0.0, 0.7, -0.7), Vector3(0.0, -0.7, -0.7), Vector3(0.6, 0.0, -0.8)]:
+			var light: PoseTargets = PoseTargets.new()
+			PosePlanner.flashlight(rig, PosePlanner.arm_direction(look.normalized()), light)
+			poses.append(light)
+		for pose: PoseTargets in poses:
+			for side: int in 2:
+				if pose.arm_weight[side] <= 0.0:
+					continue
+				var shoulder: Vector3 = rig.shoulder_rest[side]
+				var arm: TwoBoneIk.Solution = TwoBoneIk.solve(shoulder, pose.arm_target[side], rig.upper_arm_vec[side].length(), rig.forearm_vec[side].length(), pose.arm_pole[side])
+				assert_true(arm.reached, "%s arm %d" % [CHARACTER_PATHS[index], side])
+
+
+func test_carrying_puts_both_hands_in_front_of_the_chest() -> void:
+	for index: int in 4:
+		var walker: Dictionary = _walker(index)
+		var animator: CharacterAnimator = walker["animator"]
+		animator.carrying = true
+		for i: int in 30:
+			animator.update(Vector3.ZERO, false, 0.0, 0.0, 1.0 / 60.0)
+			await wait_process_frames(1)
+		var skeleton: Skeleton3D = walker["skeleton"]
+		var rig: RigMeasure = RigMeasure.from_skeleton(skeleton)
+		for side: int in 2:
+			var hand: Vector3 = _hand(walker, side) - (walker["holder"] as Node3D).global_position
+			assert_lt(hand.z, -0.2 * rig.scale, "%s hand %d is held out in front" % [CHARACTER_PATHS[index], side])
+			assert_between(hand.y, 0.8 * rig.scale, 1.25 * rig.scale, "%s hand %d is at chest height" % [CHARACTER_PATHS[index], side])
+
+
+func test_flashlight_arm_rises_with_the_look_pitch() -> void:
+	var walker: Dictionary = _walker(0)
+	var animator: CharacterAnimator = walker["animator"]
+	animator.light_on = true
+	var heights: Array[float] = []
+	for pitch: float in [-0.7, 0.0, 0.7]:
+		for i: int in 25:
+			animator.update(Vector3.ZERO, false, 0.0, pitch, 1.0 / 60.0)
+			await wait_process_frames(1)
+		heights.append(_hand(walker, RigMeasure.RIGHT).y)
+	assert_lt(heights[0], heights[1])
+	assert_lt(heights[1], heights[2])
+
+
+func test_throw_whips_the_hand_past_the_release_point_and_ends() -> void:
+	var rig: RigMeasure = _rig(0)
+	var look: Vector3 = Vector3.FORWARD
+	var early: PoseTargets = PoseTargets.new()
+	PosePlanner.throw_arm(rig, look, 0.02, early)
+	var release: PoseTargets = PoseTargets.new()
+	PosePlanner.throw_arm(rig, look, PosePlanner.THROW_RELEASE, release)
+	var late: PoseTargets = PoseTargets.new()
+	PosePlanner.throw_arm(rig, look, PosePlanner.THROW_SECONDS - 0.01, late)
+	assert_gt(early.arm_target[RigMeasure.RIGHT].z, release.arm_target[RigMeasure.RIGHT].z + 0.4, "cocked back first, then forward")
+	assert_almost_eq(release.arm_weight[RigMeasure.RIGHT], 1.0, 0.01)
+	assert_lt(late.arm_weight[RigMeasure.RIGHT], 0.05, "the arm is released back to the animation")
+	assert_lt(release.arm_target[RigMeasure.RIGHT].z, -0.5, "at release the hand is out in front")
+
+
+func test_gesture_runs_for_its_length_then_stops() -> void:
+	var walker: Dictionary = _walker(0)
+	var animator: CharacterAnimator = walker["animator"]
+	animator.update(Vector3.ZERO, false, 0.0, 0.0, 1.0 / 60.0)
+	animator.gesture(&"interact", (walker["holder"] as Node3D).global_position + Vector3(0.0, 1.2, -1.5))
+	assert_eq(animator._driver.gesture_kind, InteractionDriver.Gesture.REACH)
+	animator.update(Vector3.ZERO, false, 0.0, 0.0, 0.3)
+	assert_eq(animator._driver.gesture_kind, InteractionDriver.Gesture.REACH)
+	animator.update(Vector3.ZERO, false, 0.0, 0.0, 0.6)
+	assert_eq(animator._driver.gesture_kind, InteractionDriver.Gesture.NONE)
+
+
+func test_a_low_point_is_a_pickup_and_bends_the_body() -> void:
+	var walker: Dictionary = _walker(0)
+	var animator: CharacterAnimator = walker["animator"]
+	var holder: Node3D = walker["holder"]
+	animator.update(Vector3.ZERO, false, 0.0, 0.0, 1.0 / 60.0)
+	animator.gesture(&"interact", holder.global_position + Vector3(0.0, 0.05, -0.5))
+	assert_eq(animator._driver.gesture_kind, InteractionDriver.Gesture.PICKUP)
+	for i: int in 21:
+		animator.update(Vector3.ZERO, false, 0.0, 0.0, 1.0 / 60.0)
+		await wait_process_frames(1)
+	var skeleton: Skeleton3D = walker["skeleton"]
+	var rig: RigMeasure = RigMeasure.from_skeleton(skeleton)
+	var modifier: InteractionPose = skeleton.find_children("*", "InteractionPose", false, false)[0] as InteractionPose
+	assert_lt(modifier.hips_out.y, rig.hips_rest.y - 0.15, "the knees bend")
+	assert_lt(_hand(walker, RigMeasure.RIGHT).y, 0.7, "the hand goes down towards the item")
+
+
+func test_climbing_puts_both_hands_on_the_ledge_edge() -> void:
+	var walker: Dictionary = _walker(0)
+	var animator: CharacterAnimator = walker["animator"]
+	var holder: Node3D = walker["holder"]
+	animator.update(Vector3.ZERO, false, 0.0, 0.0, 1.0 / 60.0)
+	var landing: Vector3 = Vector3(0.0, 1.05, -0.75)
+	animator.gesture(&"climb", landing)
+	assert_eq(animator._driver.gesture_kind, InteractionDriver.Gesture.CLIMB)
+	for i: int in 15:
+		animator.update(Vector3.ZERO, false, 0.0, 0.0, 1.0 / 60.0)
+		await wait_process_frames(1)
+	var edge: Vector3 = landing - Vector3(0.0, 0.0, -1.0) * 0.3
+	for side: int in 2:
+		var expected: Vector3 = edge + Vector3(0.18 if side == RigMeasure.RIGHT else -0.18, 0.0, 0.0)
+		assert_lt(_hand(walker, side).distance_to(expected), 0.06, "hand %d on the ledge edge" % side)

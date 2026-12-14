@@ -1,0 +1,14 @@
+[
+ {"name":"carry_front34","who":0,"mode":"stand","action":"carry","cam":"front34","frames":30,"look_y":0.0},
+ {"name":"carry_side","who":2,"mode":"stand","action":"carry","cam":"side","frames":30},
+ {"name":"hold_front34","who":0,"mode":"stand","action":"hold","cam":"front34","frames":30},
+ {"name":"light_side_up","who":0,"mode":"stand","action":"light","cam":"side","frames":30,"pitch":0.5},
+ {"name":"light_side_flat","who":1,"mode":"stand","action":"light","cam":"side","frames":30,"pitch":0.0},
+ {"name":"throw_a","who":0,"mode":"stand","action":"throw","cam":"side","frames":9},
+ {"name":"throw_b","who":0,"mode":"stand","action":"throw","cam":"side","frames":13},
+ {"name":"throw_c","who":0,"mode":"stand","action":"throw","cam":"side","frames":19},
+ {"name":"pickup_mid","who":0,"mode":"stand","action":"pickup","cam":"side","frames":21,"point":[0.1,0.05,-0.55]},
+ {"name":"interact_mid","who":0,"mode":"stand","action":"interact","cam":"side","frames":18,"point":[0.1,1.2,-1.6]},
+ {"name":"climb_a","who":0,"mode":"stand","action":"climb","cam":"side","frames":20},
+ {"name":"climb_b","who":0,"mode":"stand","action":"climb","cam":"side","frames":29}
+]

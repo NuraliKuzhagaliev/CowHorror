@@ -1,0 +1,5 @@
+[
+ {"name":"car_ortho_side_x","who":0,"mode":"car","seat":0,"cam":"car_side","speed":0,"frames":20,"xray":0.2,"ortho":5.0,"zoom":2.0},
+ {"name":"car_ortho_top","who":0,"mode":"car","seat":0,"cam":"car_top","speed":0,"frames":20,"xray":0.2,"ortho":5.0},
+ {"name":"car_ortho_front","who":0,"mode":"car","seat":0,"cam":"front","speed":0,"frames":20,"xray":0.2,"ortho":3.0}
+]

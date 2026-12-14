@@ -1,0 +1,350 @@
+class_name InteractionDriver
+extends RefCounted
+## Decides which interaction a body is in and drives the InteractionPose modifier: it finds the targets
+## (grips, pedals, wheel, seat, the point being reached for), asks PosePlanner for the pose, blends it in and
+## out and keeps the little state that needs time (crank phase, lean, gesture clock). It runs on every peer
+## from locally measured data, so nothing here is replicated.
+
+enum Mode { NONE, BIKE, CAR_DRIVER, CAR_PASSENGER }
+enum Gesture { NONE, THROW, REACH, PICKUP, CLIMB }
+## What the arms do when nothing else asks for them.
+enum Base { NONE, CARRY, HOLD, LIGHT, HIDE }
+
+## Seconds to blend a ride pose in (mounting) and out (dismounting).
+const BLEND_IN: float = 0.35
+const BLEND_OUT: float = 0.30
+## A mount or dismount hops this high on the way (metres).
+const HOP_HEIGHT: float = 0.10
+const ROLL_SMOOTHING: float = 4.0
+const BASE_BLEND_SECONDS: float = 0.25
+## A mount or dismount further than this is a teleport (a respawn), not a step onto a seat.
+const MAX_SLIDE: float = 4.0
+
+var rig: RigMeasure
+var modifier: InteractionPose
+var mode: Mode = Mode.NONE
+## 0 outside any ride, 1 fully in a ride pose.
+var ride_weight: float = 0.0
+var crank: BikeCrank = BikeCrank.new()
+var gesture_kind: Gesture = Gesture.NONE
+
+var _skeleton: Skeleton3D
+var _vehicle: Vehicle
+var _seat: int = 0
+var _roll: float = 0.0
+var _last_speed: float = 0.0
+var _acceleration: float = 0.0
+var _last_body: Vector3 = Vector3.ZERO
+var _was_seated: bool = false
+var _slide: Vector3 = Vector3.ZERO
+var _slide_left: float = 0.0
+var _slide_total: float = 0.0
+var _hips_height: float = INF
+var _current: PoseTargets = PoseTargets.new()
+var _gesture_time: float = 0.0
+var _gesture_point: Vector3 = Vector3.ZERO
+var _gesture_forward: Vector3 = Vector3.FORWARD
+var _base_shown: Base = Base.NONE
+var _base_weight: float = 0.0
+
+
+## Which interaction a seat is: a bike rider, a car's driver, or a car's passenger.
+static func mode_for(vehicle: Vehicle, seat: int) -> Mode:
+	if vehicle == null:
+		return Mode.NONE
+	if vehicle.kind == Vehicle.Kind.BIKE:
+		return Mode.BIKE
+	return Mode.CAR_DRIVER if seat == 0 else Mode.CAR_PASSENGER
+
+
+## A vehicle that can still be asked for its transform (not freed, not taken out of the tree).
+static func is_alive(vehicle: Variant) -> bool:
+	return is_instance_valid(vehicle) and (vehicle as Node).is_inside_tree()
+
+
+## What the arms do while standing: hug a heavy thing, hold a small item, or hold the flashlight.
+static func base_for(carrying: bool, holding: bool, light_on: bool, hiding: bool = false) -> Base:
+	if hiding:
+		return Base.HIDE
+	if carrying:
+		return Base.CARRY
+	if holding:
+		return Base.HOLD
+	if light_on:
+		return Base.LIGHT
+	return Base.NONE
+
+
+## The gesture for a baked clip name and the point it is aimed at (INF: no point known).
+static func gesture_for(clip: StringName, point_is_low: bool, has_point: bool) -> Gesture:
+	match clip:
+		&"throw":
+			return Gesture.THROW
+		&"climb":
+			return Gesture.CLIMB
+		&"interact":
+			if not has_point:
+				return Gesture.NONE
+			return Gesture.PICKUP if point_is_low else Gesture.REACH
+	return Gesture.NONE
+
+
+static func gesture_seconds(kind: Gesture) -> float:
+	match kind:
+		Gesture.THROW:
+			return PosePlanner.THROW_SECONDS
+		Gesture.REACH:
+			return PosePlanner.REACH_SECONDS
+		Gesture.PICKUP:
+			return PosePlanner.PICKUP_SECONDS
+		Gesture.CLIMB:
+			return PosePlanner.CLIMB_SECONDS
+	return 0.0
+
+
+func setup(skeleton: Skeleton3D) -> void:
+	_skeleton = skeleton
+	rig = RigMeasure.from_skeleton(skeleton)
+	modifier = InteractionPose.new()
+	modifier.name = "InteractionPose"
+	modifier.rig = rig
+	skeleton.add_child(modifier)
+
+
+## True while a ride pose is (even partly) on the body.
+func is_riding() -> bool:
+	return ride_weight > 0.001
+
+
+## The world-space slide that hides the snap onto a seat or off it: add it to where the body is drawn.
+func slide() -> Vector3:
+	if _slide_left <= 0.0 or _slide_total <= 0.0:
+		return Vector3.ZERO
+	var done: float = 1.0 - _slide_left / _slide_total
+	var remaining: float = 1.0 - done * done * (3.0 - 2.0 * done)
+	return _slide * remaining + Vector3.UP * HOP_HEIGHT * sin(PI * done)
+
+
+## How much the eyes follow the rider's real head: on a bike, whose rider leans forward and low. A car's cabin
+## is closed and the view is meant to be over its roof, so a driver keeps the standing eye height.
+func eye_weight() -> float:
+	return ride_weight if mode == Mode.BIKE or (mode == Mode.NONE and _vehicle != null and _vehicle.kind == Vehicle.Kind.BIKE) else 0.0
+
+
+## Where the eyes are in the world with the ride pose, valid while `eye_weight()` is above 0.
+func eye_world() -> Vector3:
+	var head: Transform3D = _skeleton.get_bone_global_pose(rig.head)
+	return _skeleton.global_transform * (head * (PosePlanner.EYE_IN_HEAD * rig.scale))
+
+
+## What the head must add to the look pitch to keep looking where the player looks.
+func head_pitch_comp() -> float:
+	return _current.head_pitch_comp * ride_weight
+
+
+func current_targets() -> PoseTargets:
+	return _current
+
+
+## A one-shot hand action starts. `world_point` is what is reached for or climbed to (INF: unknown);
+## `forward` is the way the body faces.
+func start_gesture(clip: StringName, world_point: Vector3, forward: Vector3) -> void:
+	if rig == null or not rig.valid:
+		return
+	var has_point: bool = world_point.is_finite()
+	var low: bool = false
+	if has_point:
+		low = (_skeleton.global_transform.affine_inverse() * world_point).y < rig.hips_rest.y - 0.25 * rig.scale
+	var kind: Gesture = gesture_for(clip, low, has_point)
+	if kind == Gesture.NONE:
+		return
+	gesture_kind = kind
+	_gesture_time = 0.0
+	_gesture_point = world_point if has_point else Vector3.ZERO
+	_gesture_forward = forward
+
+
+func update(ctx: InteractionContext, delta: float) -> void:
+	if rig == null or not rig.valid:
+		return
+	var seated_now: bool = is_alive(ctx.vehicle)
+	if not seated_now and ride_weight <= 0.0:
+		_hips_height = INF
+	_track_ride(ctx, seated_now, delta)
+	var planned: PoseTargets = PoseTargets.new()
+	if ride_weight > 0.0 and is_alive(_vehicle):
+		mode = mode_for(_vehicle, _seat)
+		planned = _plan_ride(delta)
+		_scale_weights(planned, ride_weight)
+		_base_weight = 0.0
+	else:
+		mode = Mode.NONE
+		_plan_base(ctx, planned, delta)
+	_plan_gesture(ctx, planned, delta)
+	_current = planned
+	modifier.targets = planned
+
+
+func _track_ride(ctx: InteractionContext, seated_now: bool, delta: float) -> void:
+	if seated_now != _was_seated:
+		# Boarding or leaving: the body jumped between the ground spot and the seat; slide it across.
+		var jump: Vector3 = _last_body - ctx.body_world
+		if jump.length() <= MAX_SLIDE:
+			_slide = jump
+			_slide_total = BLEND_IN if seated_now else BLEND_OUT
+			_slide_left = _slide_total
+		else:
+			_slide_left = 0.0
+		_was_seated = seated_now
+	if seated_now:
+		_vehicle = ctx.vehicle
+		_seat = ctx.seat
+	var rate: float = (1.0 / BLEND_IN) if seated_now else (1.0 / BLEND_OUT)
+	ride_weight = move_toward(ride_weight, 1.0 if seated_now else 0.0, rate * delta)
+	_slide_left = maxf(_slide_left - delta, 0.0)
+	_last_body = ctx.body_world
+
+
+func _scale_weights(targets: PoseTargets, weight: float) -> void:
+	targets.hips_weight *= weight
+	targets.spine_weight *= weight
+	for side: int in 2:
+		targets.arm_weight[side] *= weight
+		targets.leg_weight[side] *= weight
+
+
+func _plan_ride(delta: float) -> PoseTargets:
+	match mode:
+		Mode.BIKE:
+			return _plan_bike(delta)
+		Mode.CAR_DRIVER:
+			return _plan_car_driver(delta)
+		Mode.CAR_PASSENGER:
+			var side: float = signf(_vehicle.seat_offsets[_seat].x) if _seat < _vehicle.seat_offsets.size() else 1.0
+			return PosePlanner.car_passenger(rig, side)
+	return PoseTargets.new()
+
+
+func _measure_motion(delta: float) -> void:
+	var speed: float = _vehicle.speed
+	_acceleration = lerpf(_acceleration, (speed - _last_speed) / maxf(delta, 0.0001), clampf(delta * 6.0, 0.0, 1.0))
+	_last_speed = speed
+
+
+func _turn_amount() -> float:
+	var steer: float = _vehicle.limb.steer if _vehicle.limb != null else 0.0
+	return clampf(steer / LimbAnimator.MAX_STEER, -1.0, 1.0)
+
+
+func _plan_bike(delta: float) -> PoseTargets:
+	var to_model: Transform3D = _skeleton.global_transform.affine_inverse()
+	_measure_motion(delta)
+	var speed: float = _vehicle.speed
+	crank.step(speed, _acceleration, delta)
+	var roll_goal: float = -_turn_amount() * clampf(absf(speed) / 6.0, 0.0, 1.0) * PosePlanner.MAX_ROLL
+	_roll = lerpf(_roll, roll_goal, clampf(delta * ROLL_SMOOTHING, 0.0, 1.0))
+	var grip_l: Node3D = RideMarkers.find(_vehicle, RideMarkers.GRIP_LEFT)
+	var grip_r: Node3D = RideMarkers.find(_vehicle, RideMarkers.GRIP_RIGHT)
+	var saddle: Node3D = RideMarkers.find(_vehicle, RideMarkers.SADDLE)
+	var axle: Node3D = RideMarkers.find(_vehicle, RideMarkers.CRANK)
+	if grip_l == null or grip_r == null or saddle == null or axle == null:
+		return PoseTargets.new()
+	var grips: Array[Vector3] = [to_model * grip_l.global_position, to_model * grip_r.global_position]
+	var pedals: Array[Vector3] = [
+		to_model * (axle.global_transform * BikeCrank.pedal_offset(crank.phase, RigMeasure.LEFT)),
+		to_model * (axle.global_transform * BikeCrank.pedal_offset(crank.phase, RigMeasure.RIGHT)),
+	]
+	var planned: PoseTargets = PosePlanner.bike(rig, to_model * saddle.global_position, grips, pedals, _roll)
+	# A short rider's pelvis would bob with every pedal stroke: smooth it, so the camera does not.
+	_hips_height = planned.hips_position.y if is_inf(_hips_height) else lerpf(_hips_height, planned.hips_position.y, clampf(delta * 8.0, 0.0, 1.0))
+	planned.hips_position.y = _hips_height
+	return planned
+
+
+func _plan_car_driver(delta: float) -> PoseTargets:
+	var wheel: Node3D = RideMarkers.find(_vehicle, RideMarkers.WHEEL)
+	if wheel == null:
+		return PoseTargets.new()
+	_measure_motion(delta)
+	var gas: float = clampf(_acceleration / 3.0, 0.0, 1.0) if _vehicle.speed >= 0.0 else 0.0
+	var brake: float = clampf(-_acceleration / 6.0, 0.0, 1.0) if _vehicle.speed > 0.3 else 0.0
+	var to_model: Transform3D = _skeleton.global_transform.affine_inverse()
+	return PosePlanner.car_driver(rig, to_model * wheel.global_transform, _turn_amount(), gas, brake)
+
+
+## The arms while standing: hugging, holding, or aiming the flashlight, crossfaded when it changes.
+func _plan_base(ctx: InteractionContext, out: PoseTargets, delta: float) -> void:
+	var wanted: Base = base_for(ctx.carrying, ctx.holding, ctx.light_on, ctx.hiding)
+	var rate: float = delta / BASE_BLEND_SECONDS
+	if wanted == _base_shown:
+		_base_weight = move_toward(_base_weight, 1.0 if wanted != Base.NONE else 0.0, rate)
+	else:
+		_base_weight = move_toward(_base_weight, 0.0, rate)
+		if _base_weight <= 0.0:
+			_base_shown = wanted
+	match _base_shown:
+		Base.CARRY:
+			PosePlanner.carry(rig, out)
+		Base.HOLD:
+			PosePlanner.hold_item(rig, out)
+		Base.LIGHT:
+			PosePlanner.flashlight(rig, _look_in_model(ctx), out)
+		Base.HIDE:
+			PosePlanner.cower(rig, out)
+	for side: int in 2:
+		out.arm_weight[side] *= _base_weight
+
+
+func _look_in_model(ctx: InteractionContext) -> Vector3:
+	var world: Vector3 = Basis(Vector3.UP, ctx.look_yaw) * Basis(Vector3.RIGHT, ctx.look_pitch) * Vector3.FORWARD
+	var local: Vector3 = (_skeleton.global_transform.basis.inverse() * world).normalized()
+	return PosePlanner.arm_direction(local)
+
+
+## A throw, a reach, a pick-up or a climb on top of everything else; it ends by itself.
+func _plan_gesture(ctx: InteractionContext, out: PoseTargets, delta: float) -> void:
+	if gesture_kind == Gesture.NONE:
+		return
+	_gesture_time += delta
+	if _gesture_time >= gesture_seconds(gesture_kind) or ride_weight > 0.0:
+		gesture_kind = Gesture.NONE
+		return
+	var to_model: Transform3D = _skeleton.global_transform.affine_inverse()
+	var gesture: PoseTargets = PoseTargets.new()
+	match gesture_kind:
+		Gesture.THROW:
+			PosePlanner.throw_arm(rig, _look_in_model(ctx), _gesture_time, gesture)
+		Gesture.REACH:
+			PosePlanner.reach(rig, to_model * _gesture_point, _gesture_time, gesture)
+		Gesture.PICKUP:
+			PosePlanner.pickup(rig, to_model * _gesture_point, _gesture_time, gesture)
+		Gesture.CLIMB:
+			var forward: Vector3 = Vector3(_gesture_forward.x, 0.0, _gesture_forward.z).normalized()
+			var across: Vector3 = forward.cross(Vector3.UP) * 0.18
+			var edge: Vector3 = _gesture_point - forward * 0.3
+			gesture.arm_in_spine = [false, false]
+			PosePlanner.climb(rig, to_model * (edge - across), to_model * (edge + across), _gesture_time, gesture)
+	_overlay(out, gesture)
+
+
+## Parts of `gesture` with weight replace the same parts of `base`.
+func _overlay(base: PoseTargets, gesture: PoseTargets) -> void:
+	if gesture.hips_weight > base.hips_weight:
+		base.hips_weight = gesture.hips_weight
+		base.hips_position = gesture.hips_position
+		base.hips_pitch = gesture.hips_pitch
+		base.hips_roll = gesture.hips_roll
+	if gesture.spine_weight > base.spine_weight:
+		base.spine_weight = gesture.spine_weight
+		base.spine_pitch = gesture.spine_pitch
+		base.spine_roll = gesture.spine_roll
+	for side: int in 2:
+		if gesture.arm_weight[side] > 0.0:
+			base.arm_weight[side] = maxf(gesture.arm_weight[side], base.arm_weight[side] if base.arm_in_spine[side] == gesture.arm_in_spine[side] else 0.0)
+			base.arm_target[side] = gesture.arm_target[side]
+			base.arm_pole[side] = gesture.arm_pole[side]
+			base.arm_in_spine[side] = gesture.arm_in_spine[side]
+		if gesture.leg_weight[side] > 0.0:
+			base.leg_weight[side] = gesture.leg_weight[side]
+			base.leg_target[side] = gesture.leg_target[side]
+			base.leg_pole[side] = gesture.leg_pole[side]

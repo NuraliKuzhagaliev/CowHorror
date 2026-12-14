@@ -36,8 +36,20 @@ var hand_point: Node3D
 ## Set by the owner of the body before each update: in a vehicle seat, or hugging a heavy thing.
 var seated: bool = false
 var carrying: bool = false
+## The vehicle and seat this body rides; the interaction layer puts hands on the bars and feet on the pedals.
+var ride: Vehicle
+var ride_seat: int = 0
+## A small item in the right hand, and the flashlight burning in it.
+var holding: bool = false
+var light_on: bool = false
+## Cowering in a hiding place (known on the owner's and the host's copy of the body).
+var hiding: bool = false
 ## Seconds left of a one-shot gesture (a throw, a press); the movement animation waits for it.
 var _gesture_left: float = 0.0
+var _driver: InteractionDriver = InteractionDriver.new()
+var _context: InteractionContext = InteractionContext.new()
+## Where the model stands inside its Body node, before the mount slide.
+var _offset_now: Vector3 = Vector3.ZERO
 
 
 ## The animation for a body with this velocity.
@@ -69,6 +81,7 @@ func setup(model: Node3D, is_own: bool) -> void:
 	for animation_name: StringName in LOOPED:
 		_player.get_animation(animation_name).loop_mode = Animation.LOOP_LINEAR
 	_player.play(&"idle")
+	_driver.setup(skeletons[0] as Skeleton3D)
 	if is_own:
 		_hide_own_head()
 		return
@@ -86,23 +99,85 @@ func update(
 	_gesture_left = maxf(_gesture_left - delta, 0.0)
 	if _gesture_left <= 0.0:
 		_animate(velocity, crouched)
+	_update_interaction(velocity, crouched, look_yaw, look_pitch, delta)
 	var moving: bool = Vector2(velocity.x, velocity.z).length() > MOVING_SPEED
-	var twist: float = _turn.step(look_yaw, moving, delta)
-	_model.rotation.y = -twist
+	var body_offset: float = 0.0
+	var twist: float = 0.0
+	if _driver.is_riding() and InteractionDriver.is_alive(ride):
+		# A rider faces where the vehicle goes; only the head follows the look.
+		_turn.reset(ride.global_rotation.y)
+		body_offset = angle_difference(look_yaw, _turn.yaw)
+		twist = clampf(-body_offset, -BodyTurn.MAX_TWIST, BodyTurn.MAX_TWIST)
+	else:
+		twist = _turn.step(look_yaw, moving, delta)
+		body_offset = -twist
+	_model.rotation.y = body_offset
 	if _head_look != null:
 		_head_look.twist = twist
-		_head_look.pitch = look_pitch
+		_head_look.pitch = look_pitch + _driver.head_pitch_comp()
 	if _is_own:
 		var offset: Vector3 = OWN_CROUCHED_OFFSET if crouched else OWN_STANDING_OFFSET
 		if not crouched:
 			offset.z += LOOK_DOWN_EXTRA * clampf(-look_pitch / LOOK_DOWN_FULL, 0.0, 1.0)
-		_model.position = _model.position.move_toward(offset, OFFSET_SPEED * delta)
+		if _driver.is_riding():
+			offset = Vector3.ZERO
+		_offset_now = _offset_now.move_toward(offset, OFFSET_SPEED * delta)
+	var parent: Node3D = _model.get_parent() as Node3D
+	var slide: Vector3 = parent.global_basis.inverse() * _driver.slide() if parent != null and _driver.is_riding() else Vector3.ZERO
+	_model.position = _offset_now + slide
 
 
-## A one-shot animation on top of walking: &"throw" or &"interact". Ignored in a seat or when the
-## model has no such clip.
-func gesture(clip: StringName) -> void:
-	if _player == null or seated or not _player.has_animation(clip):
+## Puts the synthetic bike crank at an angle (tests and the capture stage).
+func set_crank_phase(phase: float) -> void:
+	_driver.crank.phase = phase
+
+
+## How far the body is in a ride pose, 0 to 1.
+func ride_weight() -> float:
+	return _driver.ride_weight
+
+
+## How far the owner's camera follows the rider's head instead of a standing person's eye height.
+func eye_weight() -> float:
+	return _driver.eye_weight()
+
+
+## Where the eyes sit in the world while riding (the view of the owner's own camera).
+func ride_eye() -> Vector3:
+	return _driver.eye_world()
+
+
+## The mount or dismount slide, for the owner's camera to follow.
+func ride_slide() -> Vector3:
+	return _driver.slide() if _driver.is_riding() else Vector3.ZERO
+
+
+func _update_interaction(velocity: Vector3, crouched: bool, look_yaw: float, look_pitch: float, delta: float) -> void:
+	var anchor: Node3D = get_parent() as Node3D
+	_context.vehicle = ride if InteractionDriver.is_alive(ride) else null
+	_context.seat = ride_seat
+	_context.body_world = anchor.global_position if anchor != null else Vector3.ZERO
+	_context.look_yaw = look_yaw
+	_context.look_pitch = look_pitch
+	_context.velocity = velocity
+	_context.crouched = crouched
+	_context.carrying = carrying
+	_context.holding = holding
+	_context.light_on = light_on
+	_context.hiding = hiding
+	_driver.update(_context, delta)
+
+
+## A one-shot animation on top of walking: &"throw", &"interact" or &"climb". `point` is what the hand
+## reaches for or the ledge climbed to (Vector3.INF: not known). Ignored in a seat; a clip the model has
+## no baked animation for only moves the arms.
+func gesture(clip: StringName, point: Vector3 = Vector3.INF) -> void:
+	if _player == null or seated:
+		return
+	var anchor: Node3D = get_parent() as Node3D
+	var forward: Vector3 = -anchor.global_basis.z if anchor != null else Vector3.FORWARD
+	_driver.start_gesture(clip, point, forward)
+	if not _player.has_animation(clip):
 		return
 	_gesture_left = _player.get_animation(clip).length
 	_player.speed_scale = 1.0
@@ -148,6 +223,7 @@ func show_head(is_shown: bool) -> void:
 
 ## The camera sits inside the head: keep its shadow, never draw it.
 func _hide_own_head() -> void:
+	_offset_now = OWN_STANDING_OFFSET
 	_model.position = OWN_STANDING_OFFSET
 	for node: Node in _model.find_children("*", "MeshInstance3D", true, false):
 		var mesh: MeshInstance3D = node as MeshInstance3D

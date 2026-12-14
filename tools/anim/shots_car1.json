@@ -1,0 +1,6 @@
+[
+ {"name":"car_drv_side","who":0,"mode":"car","seat":0,"cam":"car_side","speed":4,"frames":40,"zoom":0.55,"look_y":0.3},
+ {"name":"car_drv_front34","who":0,"mode":"car","seat":0,"cam":"front34","speed":4,"frames":40,"zoom":1.2,"look_y":0.4},
+ {"name":"car_rear_side","who":2,"mode":"car","seat":2,"cam":"car_side","speed":4,"frames":40,"zoom":0.55,"look_y":0.3},
+ {"name":"car_rear_front34","who":2,"mode":"car","seat":3,"cam":"front34","speed":4,"frames":40,"zoom":1.5,"look_y":0.4}
+]

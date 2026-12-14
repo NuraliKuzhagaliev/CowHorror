@@ -115,7 +115,8 @@ func _roll(delta: float) -> void:
 	var radius: float = WHEEL_RADIUS if kind == Kind.CAR else BICYCLE_WHEEL_RADIUS
 	# Forward is -Z: a wheel rolling that way turns negatively about its X axis.
 	_spin -= speed * delta / radius
-	var turn: Basis = Basis(Vector3.UP, -steer)
+	# `steer` is positive for a left turn, and a positive turn about Y is to the left: the wheels point where the vehicle goes.
+	var turn: Basis = Basis(Vector3.UP, steer)
 	var rolling: Basis = Basis(Vector3.RIGHT, _spin)
 	if kind == Kind.CAR:
 		for wheel_name: String in ["WheelFL", "WheelFR"]:

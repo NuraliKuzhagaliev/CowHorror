@@ -1,0 +1,88 @@
+[
+ {
+  "name": "fp_bike_fwd",
+  "who": 0,
+  "mode": "bike",
+  "own": true,
+  "speed": 5,
+  "frames": 50,
+  "pitch": 0.0
+ },
+ {
+  "name": "fp_bike_down",
+  "who": 0,
+  "mode": "bike",
+  "own": true,
+  "speed": 5,
+  "frames": 50,
+  "pitch": -0.95
+ },
+ {
+  "name": "fp_bike_downkira",
+  "who": 3,
+  "mode": "bike",
+  "own": true,
+  "speed": 5,
+  "frames": 50,
+  "pitch": -0.7
+ },
+ {
+  "name": "fp_bike_left",
+  "who": 1,
+  "mode": "bike",
+  "own": true,
+  "speed": 5,
+  "yaw_rate": 0.9,
+  "frames": 60,
+  "pitch": -0.5
+ },
+ {
+  "name": "fp_car_fwd",
+  "who": 0,
+  "mode": "car",
+  "seat": 0,
+  "own": true,
+  "speed": 4,
+  "frames": 50,
+  "pitch": 0.0
+ },
+ {
+  "name": "fp_car_down",
+  "who": 0,
+  "mode": "car",
+  "seat": 0,
+  "own": true,
+  "speed": 4,
+  "frames": 50,
+  "pitch": -0.6
+ },
+ {
+  "name": "fp_car_turn",
+  "who": 2,
+  "mode": "car",
+  "seat": 0,
+  "own": true,
+  "speed": 4,
+  "yaw_rate": 0.5,
+  "frames": 60,
+  "pitch": -0.45
+ },
+ {
+  "name": "fp_car_rear",
+  "who": 2,
+  "mode": "car",
+  "seat": 2,
+  "own": true,
+  "speed": 4,
+  "frames": 50,
+  "pitch": -0.5
+ },
+ {
+  "name": "hide_front34",
+  "who": 0,
+  "mode": "stand",
+  "action": "hide",
+  "cam": "front34",
+  "frames": 30
+ }
+]

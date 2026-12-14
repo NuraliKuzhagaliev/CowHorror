@@ -1,0 +1,38 @@
+[
+ {
+  "name": "mount_0",
+  "who": 0,
+  "mode": "bike",
+  "cam": "front34",
+  "speed": 0,
+  "frames": 5,
+  "mount_at": 10
+ },
+ {
+  "name": "mount_1",
+  "who": 0,
+  "mode": "bike",
+  "cam": "front34",
+  "speed": 0,
+  "frames": 7,
+  "mount_at": 10
+ },
+ {
+  "name": "mount_2",
+  "who": 0,
+  "mode": "bike",
+  "cam": "front34",
+  "speed": 0,
+  "frames": 9,
+  "mount_at": 10
+ },
+ {
+  "name": "mount_3",
+  "who": 0,
+  "mode": "bike",
+  "cam": "front34",
+  "speed": 0,
+  "frames": 12,
+  "mount_at": 10
+ }
+]

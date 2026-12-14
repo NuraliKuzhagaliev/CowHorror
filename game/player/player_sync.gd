@@ -4,6 +4,8 @@ extends MultiplayerSynchronizer
 
 ## Another player's flashlight casts shadows only this close to the viewer.
 const SHADOW_DISTANCE: float = 20.0
+## A gesture's target point further than this from the body is ignored.
+const MAX_GESTURE_POINT_DISTANCE: float = 8.0
 ## Moving further than this in one physics tick is not animated.
 const TELEPORT_METRES: float = 1.0
 
@@ -34,8 +36,15 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	# Only the owner's copy knows its vehicle; everybody else finds it from the seats.
-	animator.seated = player.vehicle != null or Vehicle.of_peer(player.get_multiplayer_authority(), get_tree()) != null
+	var peer: int = player.get_multiplayer_authority()
+	var ridden: Vehicle = player.vehicle if is_instance_valid(player.vehicle) else Vehicle.of_peer(peer, get_tree())
+	animator.ride = ridden
+	animator.ride_seat = maxi(ridden.seat_of(peer), 0) if ridden != null else 0
+	animator.seated = ridden != null
 	animator.carrying = player.inventory != null and player.inventory.model.heavy != ""
+	animator.holding = player.inventory != null and not animator.carrying and player.inventory.held_item() != null
+	animator.light_on = flashlight != null and flashlight.is_on
+	animator.hiding = player.hiding != null and player.hiding.is_in_spot()
 	if is_multiplayer_authority():
 		_publish()
 		animator.update(player.velocity, net_crouched, net_yaw, net_pitch, delta)
@@ -51,16 +60,20 @@ func _physics_process(delta: float) -> void:
 		_show_flashlight()
 
 
-## The owner did something with its hands: everyone sees the clip on this body.
-func gesture(clip: StringName) -> void:
+## The owner did something with its hands: everyone sees the clip on this body. `point` is what the hand
+## reaches for or climbs to, so that the other peers can aim the arm (INF when there is none).
+func gesture(clip: StringName, point: Vector3 = Vector3.INF) -> void:
 	if is_multiplayer_authority():
-		_apply_gesture.rpc(clip)
+		_apply_gesture.rpc(clip, point)
 
 
 @rpc("authority", "call_local", "unreliable")
-func _apply_gesture(clip: StringName) -> void:
-	if clip in [&"throw", &"interact"]:
-		animator.gesture(clip)
+func _apply_gesture(clip: StringName, point: Vector3) -> void:
+	if clip not in [&"throw", &"interact", &"climb"]:
+		return
+	# A point is only believed when it is finite and near the body.
+	var near: bool = point.is_finite() and point.distance_to(player.global_position) <= MAX_GESTURE_POINT_DISTANCE
+	animator.gesture(clip, point if near else Vector3.INF)
 
 
 func _publish() -> void:
@@ -75,6 +88,8 @@ func _publish() -> void:
 
 func _show_flashlight() -> void:
 	head.position.y = Stance.CROUCH_EYE if net_crouched else Stance.STAND_EYE
+	if animator.eye_weight() > 0.0:
+		head.global_position = head.global_position.lerp(animator.ride_eye(), animator.eye_weight())
 	head.rotation.x = net_pitch
 	if flashlight.is_on != net_flashlight:
 		flashlight.set_on(net_flashlight)

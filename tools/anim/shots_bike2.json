@@ -1,0 +1,152 @@
+[
+ {
+  "name": "bike_timur_side",
+  "who": 0,
+  "mode": "bike",
+  "cam": "close_side",
+  "speed": 0,
+  "frames": 30,
+  "phase": 0.0,
+  "look_y": 0.15
+ },
+ {
+  "name": "bike_alina_side",
+  "who": 1,
+  "mode": "bike",
+  "cam": "close_side",
+  "speed": 0,
+  "frames": 30,
+  "phase": 0.0,
+  "look_y": 0.15
+ },
+ {
+  "name": "bike_danil_side",
+  "who": 2,
+  "mode": "bike",
+  "cam": "close_side",
+  "speed": 0,
+  "frames": 30,
+  "phase": 0.0,
+  "look_y": 0.15
+ },
+ {
+  "name": "bike_kira_side",
+  "who": 3,
+  "mode": "bike",
+  "cam": "close_side",
+  "speed": 0,
+  "frames": 30,
+  "phase": 0.0,
+  "look_y": 0.15
+ },
+ {
+  "name": "bike_timur_phase0",
+  "who": 0,
+  "mode": "bike",
+  "cam": "close_side",
+  "speed": 0,
+  "frames": 30,
+  "phase": 0.0,
+  "look_y": 0.15
+ },
+ {
+  "name": "bike_timur_phase1",
+  "who": 0,
+  "mode": "bike",
+  "cam": "close_side",
+  "speed": 0,
+  "frames": 30,
+  "phase": 1.5708,
+  "look_y": 0.15
+ },
+ {
+  "name": "bike_timur_phase2",
+  "who": 0,
+  "mode": "bike",
+  "cam": "close_side",
+  "speed": 0,
+  "frames": 30,
+  "phase": 3.1416,
+  "look_y": 0.15
+ },
+ {
+  "name": "bike_timur_phase3",
+  "who": 0,
+  "mode": "bike",
+  "cam": "close_side",
+  "speed": 0,
+  "frames": 30,
+  "phase": 4.7124,
+  "look_y": 0.15
+ },
+ {
+  "name": "bike_timur_front34",
+  "who": 0,
+  "mode": "bike",
+  "cam": "close_front34",
+  "speed": 0,
+  "frames": 30,
+  "phase": 1.0,
+  "look_y": 0.15
+ },
+ {
+  "name": "bike_alina_front34",
+  "who": 1,
+  "mode": "bike",
+  "cam": "close_front34",
+  "speed": 0,
+  "frames": 30,
+  "phase": 1.0,
+  "look_y": 0.15
+ },
+ {
+  "name": "bike_danil_front34",
+  "who": 2,
+  "mode": "bike",
+  "cam": "close_front34",
+  "speed": 0,
+  "frames": 30,
+  "phase": 1.0,
+  "look_y": 0.15
+ },
+ {
+  "name": "bike_kira_front34",
+  "who": 3,
+  "mode": "bike",
+  "cam": "close_front34",
+  "speed": 0,
+  "frames": 30,
+  "phase": 1.0,
+  "look_y": 0.15
+ },
+ {
+  "name": "bike_turn_left",
+  "who": 0,
+  "mode": "bike",
+  "cam": "front34",
+  "speed": 6,
+  "yaw_rate": 0.9,
+  "frames": 70,
+  "look_y": 0.15
+ },
+ {
+  "name": "bike_turn_right",
+  "who": 0,
+  "mode": "bike",
+  "cam": "front34",
+  "speed": 6,
+  "yaw_rate": -0.9,
+  "frames": 70,
+  "look_y": 0.15
+ },
+ {
+  "name": "bike_back_left",
+  "who": 2,
+  "mode": "bike",
+  "cam": "back",
+  "speed": 6,
+  "yaw_rate": 0.9,
+  "frames": 70,
+  "look_y": 0.15
+ }
+]

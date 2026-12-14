@@ -1,0 +1,6 @@
+[
+ {"name":"bike_side_still","who":0,"mode":"bike","cam":"side","speed":0,"frames":30},
+ {"name":"bike_side_ride","who":0,"mode":"bike","cam":"side","speed":6,"frames":60},
+ {"name":"bike_back","who":0,"mode":"bike","cam":"back","speed":6,"frames":60},
+ {"name":"bike_kira_side","who":3,"mode":"bike","cam":"side","speed":6,"frames":60}
+]

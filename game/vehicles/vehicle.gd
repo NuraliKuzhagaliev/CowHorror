@@ -80,6 +80,9 @@ var surface_probe: Callable = Callable()
 ## Host: a monster rammed the vehicle and it cost health (rams so far).
 signal rammed(count: int)
 
+## Moves the wheels and the front fork; its measured steering also drives the rider's lean.
+var limb: LimbAnimator
+
 var _engine: AudioStreamPlayer3D
 var _exhaust: CPUParticles3D
 
@@ -632,7 +635,11 @@ func _build_body() -> void:
 	add_child(shape)
 	var model: Node3D = PsxMaterial.spawn(BIKE_MODEL if kind == Kind.BIKE else CAR_MODEL)
 	add_child(model)
-	LimbAnimator.attach(model, self, LimbAnimator.Kind.BICYCLE if kind == Kind.BIKE else LimbAnimator.Kind.CAR)
+	limb = LimbAnimator.attach(model, self, LimbAnimator.Kind.BICYCLE if kind == Kind.BIKE else LimbAnimator.Kind.CAR)
+	if kind == Kind.BIKE:
+		RideMarkers.add_bike(model)
+	else:
+		RideMarkers.add_car(model)
 	_exhaust = Vfx.smoke(self, Color(0.5, 0.5, 0.52, 0.6), 6, 0.3)
 	_exhaust.position = Vector3(0.0, 0.5, 1.9 if kind == Kind.CAR else 0.8)
 	_engine = Sfx.make_loop("engine_bike" if kind == Kind.BIKE else "engine_car", self, -6.0, 45.0)

@@ -1,0 +1,7 @@
+[
+ {"name":"fp_bike_fwd","who":0,"mode":"bike","own":true,"speed":5,"frames":50,"pitch":0.0},
+ {"name":"fp_bike_down","who":0,"mode":"bike","own":true,"speed":5,"frames":50,"pitch":-0.95},
+ {"name":"fp_bike_downkira","who":3,"mode":"bike","own":true,"speed":5,"frames":50,"pitch":-0.8},
+ {"name":"fp_car_fwd","who":0,"mode":"car","seat":0,"own":true,"speed":4,"frames":50,"pitch":0.0},
+ {"name":"fp_car_down","who":0,"mode":"car","seat":0,"own":true,"speed":4,"frames":50,"pitch":-0.8}
+]
