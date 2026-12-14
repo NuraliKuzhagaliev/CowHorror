@@ -30,7 +30,7 @@ const GAMEPAD_LOOK_PIXELS_PER_SECOND: float = 900.0
 const RIDE_LOOK_LIMIT: float = 2.4
 ## One model per entry of PlayerRegistry.CHARACTERS.
 const BODY_MODELS: Array[PackedScene] = [
-	preload("res://assets/models/characters/timur.glb"),
+	preload("res://assets/models/characters/timur_skater/timur_skater.glb"),
 	preload("res://assets/models/characters/alina.glb"),
 	preload("res://assets/models/characters/danil.glb"),
 	preload("res://assets/models/characters/kira.glb"),

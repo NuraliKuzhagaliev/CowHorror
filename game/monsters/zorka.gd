@@ -89,7 +89,6 @@ const RING_STARE_MIN: float = 40.0
 const RING_STARE_MAX: float = 60.0
 const RING_BELLOW_EVERY: float = 60.0
 const SOUND_PATH: String = "res://assets/audio/sfx/cow_%s.wav"
-const MODEL: PackedScene = preload("res://assets/models/creatures/zorka.glb")
 
 var state: State = State.PATROL
 ## Per-monster tuning: the farmer reuses this brain but is slower and lunges instead of charging.
@@ -182,6 +181,15 @@ var _breath_clock: float = 0.0
 ## What the chapter and the team size change (`CowTable`); the neutral table when there is no Director.
 var _table: CowTable = CowTable.for_chapter(0, 1)
 var _cow_model: Node3D
+## Her body: one of five stages (S0 normal to S4 biped, `ZorkaClips.Stage`), drawn by `ZorkaForm`. The host decides the stage,
+## everybody draws it. `auto_form` lets the chapter of the story choose it (`ZorkaClips.CHAPTER_STAGE`).
+var form: ZorkaForm
+var form_stage: int = ZorkaClips.Stage.S0
+var auto_form: bool = true
+var _body_shape: CollisionShape3D
+var _form_chapter: int = 0
+var _form_state: State = State.PATROL
+var _attack_until: float = 0.0
 var _flinch_tween: Tween
 ## Seconds left of a shotgun stagger, and until when another hit does nothing.
 var _staggered_left: float = 0.0
@@ -286,7 +294,10 @@ func _physics_process(delta: float) -> void:
 	_sync_difficulty()
 	_decay_heat(delta)
 	_try_pending_backstage()
-	if _script_phase != ScriptPhase.NONE:
+	if form != null and form.is_busy():
+		velocity.x = 0.0
+		velocity.z = 0.0
+	elif _script_phase != ScriptPhase.NONE:
 		_script_think(delta)
 	elif _staggered_left > 0.0:
 		_staggered_left -= delta
@@ -311,6 +322,7 @@ func _physics_process(delta: float) -> void:
 	_ticks += 1
 	if _ticks % SEND_EVERY_TICKS == 0:
 		_apply_pose.rpc(global_transform, state, bell_ringing)
+		_apply_form_sync.rpc(form_stage)
 	_update_label()
 
 
@@ -321,6 +333,7 @@ func _sync_difficulty() -> void:
 	if MonsterDirector.current != null:
 		difficulty = MonsterDirector.current.difficulty_for(count)
 		_table = MonsterDirector.current.cow_table()
+		_form_from_chapter()
 	elif count != _players_counted:
 		_players_counted = count
 		difficulty = DifficultyTable.for_players(count)
@@ -328,6 +341,7 @@ func _sync_difficulty() -> void:
 
 func _process(delta: float) -> void:
 	_update_audio(delta)
+	_update_form()
 	if multiplayer.is_server():
 		return
 	global_transform = global_transform.interpolate_with(_target_pose, clampf(delta * 12.0, 0.0, 1.0))
@@ -490,6 +504,8 @@ func _apply_flinch(from: Vector3) -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_bellow() -> void:
 	_play("bellow")
+	if form != null:
+		form.cue(ZorkaClips.Intent.SCREAM)
 
 
 ## A scripted move: the AI is parked; the host runs the bellow, the straight run and the hold.
@@ -1072,6 +1088,7 @@ func _is_stuck(delta: float) -> bool:
 
 func _catch(player: Player, _from_a_spot: bool = false) -> void:
 	sight_meter = 0.0
+	_apply_cue.rpc(ZorkaClips.Intent.ATTACK)
 	if DeathDirector.current != null:
 		DeathDirector.current.kill(player.get_multiplayer_authority())
 	_enter(State.SEARCH, difficulty.search_seconds)
@@ -1321,6 +1338,78 @@ func _player_of(peer_id: int) -> Player:
 	return null
 
 
+# ---- the five bodies (docs/ZORKA_FORMS.md) --------------------------------------------------------
+
+## Host: puts her into a stage. S2 to S3 with `animated` plays the transformation (she stands still for 3.6 s).
+func set_form(stage: int, animated: bool = true) -> void:
+	if not multiplayer.is_server() or not ZorkaClips.is_valid_stage(stage):
+		return
+	_apply_form.rpc(stage, animated)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_form(stage: int, animated: bool) -> void:
+	if not ZorkaClips.is_valid_stage(stage):
+		return
+	form_stage = stage
+	if form != null:
+		form.set_stage(stage, animated)
+
+
+## The stage again, a few times a second, for a peer that joined late or lost the reliable call.
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _apply_form_sync(stage: int) -> void:
+	if ZorkaClips.is_valid_stage(stage) and stage != form_stage:
+		_apply_form(stage, false)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_cue(intent: int) -> void:
+	if form == null or intent < 0 or intent > int(ZorkaClips.Intent.TRANSFORM):
+		return
+	if intent == int(ZorkaClips.Intent.ATTACK):
+		_attack_until = _clock + ZorkaClips.seconds_of("attack")
+	form.cue(intent as ZorkaClips.Intent)
+
+
+func _on_box_changed(size: Vector3, centre_y: float) -> void:
+	if _body_shape == null:
+		return
+	(_body_shape.shape as BoxShape3D).size = size
+	_body_shape.position.y = centre_y
+
+
+## The chapter of the story picks the body (host only; it is sent to the others by `set_form`).
+func _form_from_chapter() -> void:
+	if not auto_form or not multiplayer.is_server() or _table.chapter <= 0 or _table.chapter == _form_chapter:
+		return
+	_form_chapter = _table.chapter
+	var stage: int = ZorkaClips.stage_for_chapter(_form_chapter)
+	if stage != form_stage:
+		set_form(stage, false)
+
+
+## Every peer: what the body should do from her state and the cues of the changes of state.
+func _update_form() -> void:
+	if form == null:
+		return
+	var attentive: bool = state in [State.ALERT, State.CHASE, State.CHARGE, State.WINDUP, State.SEARCH, State.INVESTIGATE, State.CHECK_SPOT, State.STUNNED]
+	form.set_intent(ZorkaClips.Intent.STARE if attentive and form.speed < ZorkaClips.STILL_SPEED else ZorkaClips.Intent.MOVE)
+	if state == _form_state:
+		return
+	var before: State = _form_state
+	_form_state = state
+	if _clock < _attack_until:
+		return
+	match state:
+		State.ALERT:
+			form.cue(ZorkaClips.Intent.ALERT)
+		State.WINDUP:
+			form.cue(ZorkaClips.Intent.SCREAM)
+		State.SEARCH:
+			form.cue(ZorkaClips.Intent.LOSE_TARGET if before in [State.CHASE, State.CHARGE] else ZorkaClips.Intent.SNIFF)
+
+
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _apply_pose(where: Transform3D, new_state: int, bell: bool) -> void:
 	_target_pose = where
@@ -1338,7 +1427,7 @@ func get_state() -> Dictionary:
 	var saved_state: State = State.BACKSTAGE if pause > 0.0 else State.PATROL
 	return {
 		"pos": [global_position.x, global_position.y, global_position.z], "yaw": rotation.y,
-		"state": State.keys()[saved_state], "pause": pause,
+		"state": State.keys()[saved_state], "pause": pause, "form": form_stage,
 	}
 
 
@@ -1357,6 +1446,10 @@ func set_state(saved: Dictionary) -> void:
 	_target_pose = global_transform
 	reset_physics_interpolation()
 	_reset_brain()
+	var saved_form: Variant = saved.get("form", null)
+	if saved_form is int or saved_form is float:
+		if ZorkaClips.is_valid_stage(int(saved_form)):
+			set_form(int(saved_form), false)
 	var pause: Variant = saved.get("pause", 0.0)
 	if str(saved.get("state", "PATROL")) == "BACKSTAGE" and (pause is float or pause is int) and float(pause) > 0.0:
 		_enter(State.BACKSTAGE, float(pause))
@@ -1390,16 +1483,14 @@ func _update_label() -> void:
 
 
 func _build_body() -> void:
-	var shape: CollisionShape3D = CollisionShape3D.new()
-	var box: BoxShape3D = BoxShape3D.new()
-	box.size = Vector3(1.4, 1.7, 2.8)
-	shape.shape = box
-	shape.position.y = 0.85
-	add_child(shape)
-	var model: Node3D = PsxMaterial.spawn(MODEL)
-	add_child(model)
-	_cow_model = model
-	LimbAnimator.attach(model, self, LimbAnimator.Kind.QUADRUPED)
+	_body_shape = CollisionShape3D.new()
+	_body_shape.shape = BoxShape3D.new()
+	add_child(_body_shape)
+	form = ZorkaForm.new()
+	add_child(form)
+	form.box_changed.connect(_on_box_changed)
+	form.setup(form_stage)
+	_cow_model = form
 	if OS.is_debug_build():
 		_label = Label3D.new()
 		_label.position = Vector3(0.0, 2.6, 0.0)

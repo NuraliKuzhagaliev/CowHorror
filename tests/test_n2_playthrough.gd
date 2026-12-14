@@ -6,10 +6,12 @@ const LEVEL: PackedScene = preload("res://levels/n2_farm/n2_farm.tscn")
 
 var _level: Node3D
 var _player: Player
+var _scenes_before: bool = false
 
 
 func before_each() -> void:
 	SeedService.seed_value = 4242
+	_scenes_before = CutscenePlayer.enabled
 	CutscenePlayer.enabled = false
 	add_child_autofree(NoiseSystem.new())
 	add_child_autofree(DeathDirector.new())
@@ -22,7 +24,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
-	CutscenePlayer.enabled = true
+	CutscenePlayer.enabled = _scenes_before
 
 
 func _repair_everything() -> void:
