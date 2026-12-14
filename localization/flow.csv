@@ -42,3 +42,26 @@ MSG_BATTERY_FULL,The flashlight is already full.,Фонарик уже заря�
 "CUT_END_A_DRV_02","Rassvet! Kremen's place? Best milk in the district. I'm taking his herd to the city today, sold the lot. Hop in, I'll drop you.","«Рассвет»! Ферма Кремня? Лучшее молоко в районе. Я как раз везу его стадо в город, всё распродал. Залезайте, подброшу."
 "CUT_END_B_TV_01","A fire last night at an abandoned livestock farm near Sukhodol. Investigators report human remains belonging to at least fourteen people. The owner, Grigory Kremen, is presumed dead.","Минувшей ночью пожар на заброшенной животноводческой ферме близ Суходола. Следователи сообщают об останках не менее четырнадцати человек. Владелец, Григорий Кремень, предположительно погиб."
 "CUT_END_B_TV_02","The remains of the herd were found in the barn. Police say one large animal is unaccounted for.","В коровнике найдены остатки стада. В полиции сообщают, что одно крупное животное не найдено."
+N1_TITLE,Chapter 1: The Station,Глава 1: АЗС
+N1_SUB,August 2006. The old district road.,Август 2006 года. Старая районная дорога.
+N2_TITLE,Chapter 2: The Farm,Глава 2: Ферма
+N2_SUB,Rassvet. Nobody answers.,«Рассвет». Никто не отвечает.
+N3_TITLE,Chapter 3: The Village,Глава 3: Село
+N3_SUB,Karaagash. The tank is empty.,Карагаш. Бак пуст.
+N4_TITLE,Chapter 4: The Forest,Глава 4: Лес
+N4_SUB,The fire-lookout tower.,Пожарная вышка.
+N1_OBJ_RIDE,Follow Arman.,Ехать за Арманом.
+N2_OBJ_HELP,Find someone at the farm.,Найти людей на ферме.
+N3_OBJ_FUEL,Find petrol (6 litres).,Найти бензин (6 литров).
+N4_OBJ_TRAIL,Follow the trail.,Идти по тропе.
+END_SIGNAL_1,"The lights hold. The radio is alive, and somewhere an officer is watching your recordings.","Свет не гаснет. Рация жива, и где-то офицер смотрит ваши записи."
+END_SIGNAL_2,"A helicopter at first light. Until then, stay in the light.",Вертолёт будет на рассвете. А до него не выходить из света.
+END_SIGNAL_3,Beyond the trees a cowbell rings once and goes quiet.,За деревьями раз звякнул колокольчик и стих.
+END_STATIC_1,The floodlights burn on over the clearing. Nobody is left to see them.,Прожекторы всё горят над поляной. Смотреть на них некому.
+END_STATIC_2,"On the radio, only static. The recordings never left the tower.",В рации только шум. Записи так и не ушли с вышки.
+END_STATIC_3,"In the morning the forest is quiet. Far away, a cowbell.",Утром в лесу тихо. Далеко звенит колокольчик.
+END_TO_BE_CONTINUED,To be continued...,Продолжение следует...
+END_STAT_SURVIVORS,Survivors,Выжившие
+END_STAT_CLIPS,Clips filmed,Снято записей
+END_STAT_BEST_CLIP,Best clip,Лучшая запись
+MENU_ENDINGS,Endings found: %d / %d,Найдено концовок: %d / %d

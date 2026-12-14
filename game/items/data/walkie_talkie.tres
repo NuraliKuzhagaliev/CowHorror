@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("1")
 name_key = "ITEM_WALKIE_TALKIE"
+tool = 8
 is_heavy = false
 is_throwable = false
 breaks = false

@@ -1,0 +1,35 @@
+keys,en,ru
+VEHICLES_FILE,Strings of vehicles,Строки vehicles
+VEH_PROMPT_START,Hold to start the engine,"Удерживайте, чтобы завести двигатель"
+VEH_PROMPT_HOOD,Hood,Капот
+VEH_PROMPT_TRUNK,Trunk,Багажник
+VEH_PROMPT_GLOVEBOX,Glovebox,Бардачок
+VEH_MSG_COUGH,It coughs and dies. Again.,Прокашлялся и заглох. Ещё раз.
+VEH_MSG_NO_FUEL,No petrol.,Бензина нет.
+VEH_MSG_WONT_START,It will not start. Something is missing.,Не заводится. Чего-то не хватает.
+VEH_MSG_NEED_ITEM,You need something for this.,Для этого нужна вещь.
+VEH_MSG_TRUNK_FULL,The trunk is full.,Багажник полон.
+VEH_MSG_TRUNK_EMPTY,The trunk is empty.,Багажник пуст.
+VEH_MSG_TRUNK_SHARED,"Put it down first, it takes two.","Сначала поставьте, его несут вдвоём."
+VEH_DASH_LITRES,L,л
+VEH_DASH_OFF,OFF,ВЫКЛ
+VEH_DASH_CRANK,CRANK,СТАРТЕР
+VEH_DASH_RUN,RUN,РАБОТАЕТ
+VEH_DASH_STALL,STALLED,ЗАГЛОХ
+VEH_ITEM_JACK,Jack,Домкрат
+VEH_ITEM_LUG_WRENCH,Lug wrench,Баллонный ключ
+VEH_ITEM_WHEEL,UAZ wheel,Колесо УАЗа
+VEH_ITEM_ROTOR,Distributor rotor,Бегунок трамблёра
+FUEL_PROMPT_POUR,Fill the tank,Залить в бак
+FUEL_PROMPT_SIPHON,Siphon the petrol,Слить бензин
+FUEL_MSG_NEED_CAN,Hold a can with petrol.,Возьмите в руки канистру с бензином.
+FUEL_MSG_CAN_EMPTY,The can is empty.,Канистра пуста.
+FUEL_MSG_TANK_FULL,The tank is full.,Бак полон.
+FUEL_MSG_NEED_HOSE,You need a hose.,Нужен шланг.
+FUEL_MSG_NEED_EMPTY,You need an empty canister.,Нужна пустая канистра.
+FUEL_MSG_DRY,Nothing left to siphon.,Сливать больше нечего.
+FUEL_ITEM_PETROL_CAN,Can of petrol,Бидон с бензином
+FUEL_ITEM_CANISTER_EMPTY,Empty canister,Пустая канистра
+FUEL_ITEM_HOSE,Hose,Шланг
+GUN_ITEM_SHOTGUN,Shotgun,Двустволка
+GUN_ITEM_SHELL,Shotgun shell,Патрон 12 калибра

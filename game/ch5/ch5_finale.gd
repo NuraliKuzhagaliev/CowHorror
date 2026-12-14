@@ -99,7 +99,7 @@ func _end_beat_seconds() -> float:
 func _picked_ending() -> StringName:
 	if ChapterDirector.current == null:
 		return &"A"
-	return Chapters.ending_for(ChapterDirector.current.evidence, bool(ChapterDirector.current.flag(&"barn_burned")))
+	return Chapters.legacy_ending_for(ChapterDirector.current.evidence, bool(ChapterDirector.current.flag(&"barn_burned")))
 
 
 ## What the ending scenes need from this peer's world: where the car stands and who speaks.
@@ -216,7 +216,7 @@ func _show_crack() -> void:
 func _play_end_beat() -> void:
 	var picked: StringName = &"A"
 	if ChapterDirector.current != null:
-		picked = Chapters.ending_for(ChapterDirector.current.evidence, bool(ChapterDirector.current.flag(&"barn_burned")))
+		picked = Chapters.legacy_ending_for(ChapterDirector.current.evidence, bool(ChapterDirector.current.flag(&"barn_burned")))
 	beat_kind = picked
 	match picked:
 		&"A":

@@ -1,0 +1,41 @@
+keys,en,ru
+N3_FILE,Strings of n3,Строки n3
+N3_SIGN_GARAGE,GARAGE,ГАРАЖ
+N3_SIGN_SHOP,SHOP,МАГАЗИН
+N3_SIGN_POLICE,POLICE,ПОЛИЦИЯ
+N3_PROMPT_BREAK,Smash the window,Разбить окно
+N3_PROMPT_TALK,Talk,Поговорить
+N3_MSG_NEED_ITEM,Something solid in your hands would do it.,Нужно что-то твёрдое в руках.
+N3_SPK_BEKOV,Sgt. Bekov,Сержант Беков
+N3_SPK_SADYKOV,Sgt. Sadykov,Сержант Садыков
+N3_OBJ_POST,Drive to the police post by the forest.,Доехать до поста полиции у леса.
+N3_OBJ_SHOW,"Show the recording (camcorder in hands, hold E at the TV).","Показать запись (камера в руках, удерживайте E у телевизора)."
+N3_OBJ_FOLLOW,Follow the sergeant.,Идти за сержантом.
+N3_OBJ_RUN,Run to the forest!,Бежать в лес!
+N3_GRP_001_G,We need petrol. There must be some in the village.,Нужен бензин. В деревне он должен быть.
+N3_GRP_001_S,I need petrol. There must be some in the village.,Мне нужен бензин. В деревне он должен быть.
+N3_GRP_002_G,That bell... she's here.,Этот колокольчик... она здесь.
+N3_GRP_002_S,That bell... she's here.,Этот колокольчик... она здесь.
+N3_GRP_010_G,Something took our friend. And the cow killed a man at Rassvet.,Нашего друга кто-то забрал. А на Рассвете корова убила человека.
+N3_GRP_010_S,Something took my friend. And a cow killed a man at Rassvet.,Моего друга кто-то забрал. А на Рассвете корова убила человека.
+N3_BARK_FUEL_OK_TIM,That's enough. Let's go.,Хватит. Поехали.
+N3_BARK_FUEL_OK_ALI,Six litres. We can make it.,Шесть литров. Доедем.
+N3_BARK_FUEL_OK_DAN,"Tank's got some. Go, go, go!","В баке есть. Едем, едем, едем!"
+N3_BARK_FUEL_OK_KIR,That should reach the post.,До поста хватит.
+N3_HINT_FUEL_1_TIM,Sheds and garages. People keep petrol there.,Сараи и гаражи. Там люди хранят бензин.
+N3_HINT_FUEL_1_ALI,Check the sheds. And the garage.,Проверим сараи. И гараж.
+N3_HINT_FUEL_1_DAN,Somebody must have a can in a shed!,У кого-то в сарае точно стоит канистра!
+N3_HINT_FUEL_1_KIR,"Sheds, garages. Let's look.","Сараи, гаражи. Давайте посмотрим."
+N3_HINT_FUEL_2,Petrol can also be siphoned from the old Moskvich in the west yard: a hose and an empty canister are needed. The garage may have both.,"Бензин можно слить из старого Москвича на западном дворе: нужны шланг и пустая канистра. Возможно, они в гараже."
+N3_BEK_001,What are you kids doing out at this hour?,"Что вы тут делаете, детишки, среди ночи?"
+N3_BEK_003,Kremen? Old Kremen from Rassvet? Nonsense.,Кремень? Старый Кремень с Рассвета? Чепуха.
+N3_SAD_004,"Drunk students, Sergeant.","Пьяные студенты, сержант."
+N3_BEK_005,"You filmed it, you say? Show me. There's a VCR.","Говорите, вы снимали? Покажите. Вот магнитофон."
+N3_BEK_006,Well? Nothing to show?,Ну что? Показать нечего?
+N3_BEK_007,Show me the tape on the TV.,Покажите запись на телевизоре.
+N3_SAD_007,"The TV is over there, by the wall.","Телевизор вон там, у стены."
+N3_BEK_010,"Hm. Daulet, the flare pistol and the shells from the safe. Give them to the kids.","Хм. Даулет, ракетницу и патроны из сейфа. Отдай ребятам."
+N3_BEK_020,"Cows. Kremen. You and your video tricks. Fine, I'll drive you to the district.","Коровы. Кремень. Вы и ваши видеофокусы. Ладно, отвезу вас в район."
+N3_BEK_030,Come. To the car.,Пойдёмте. К машине.
+N3_SAD_040,"Sergeant, what is that?","Сержант, что это?"
+N3_BEK_042,RUN! Into the forest!,БЕГИТЕ! В лес!

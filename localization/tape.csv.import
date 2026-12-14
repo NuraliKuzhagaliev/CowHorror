@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://di6uy5sd2fcyn"
+
+[deps]
+
+files=["res://localization/tape.en.translation", "res://localization/tape.ru.translation"]
+
+source_file="res://localization/tape.csv"
+dest_files=["res://localization/tape.en.translation", "res://localization/tape.ru.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

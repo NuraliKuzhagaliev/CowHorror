@@ -80,12 +80,51 @@ var surface_probe: Callable = Callable()
 ## Host: a monster rammed the vehicle and it cost health (rams so far).
 signal rammed(count: int)
 
+## The engine of a car (docs/story/NEW_MECHANICS.md M10). With `ignition_required` the car drives only while RUNNING;
+## the driver holds E to crank (1.5 s). Without it (the old levels) the car drives whenever somebody sits in seat 0.
+enum EngineState { OFF, CRANKING, RUNNING, STALLED }
+## A start needs this to return true (`func() -> bool`: battery, rotor, wheels ...). Invalid = no condition. Fuel is
+## checked by the vehicle itself.
+var can_start: Callable = Callable()
+var engine: EngineState = EngineState.OFF
+signal engine_changed(state: int)
+## True for a car that needs its ignition (the UAZ): fuel is burnt, the engine must be cranked, it can stall.
+@export var ignition_required: bool = false
+## Cranks that only cough before the engine runs (the first start after a repair: 1, then the second crank runs).
+var coughs_left: int = 0
+var lights_on: bool = false
+var hood_open: bool = false
+var glovebox_opened: bool = false
+var cabin_searched: bool = false
+## Names (inside the vehicle's parent) of dormant items hidden in the glovebox and under the rear seat.
+var glovebox_items: Array[String] = []
+var cabin_items: Array[String] = []
+## Owner side: how far the seat action (crank, glovebox, search) is, 0 to 1, for the dash ring.
+var seat_hold_progress: float = 0.0
+## Host: a rider asked to get off while the engine ran and was refused or the like (kept for tests).
+signal seat_action_done(action: int, player: Player)
+## The tank and the trunk of a car; null for a bike.
+var fuel: FuelTank
+var storage: VehicleStorage
+
 ## Moves the wheels and the front fork; its measured steering also drives the rider's lean.
 var limb: LimbAnimator
 
 var _engine: AudioStreamPlayer3D
 var _exhaust: CPUParticles3D
 
+var _lights: Array[SpotLight3D] = []
+var _lit_area: LitArea
+var _hood_lid: MeshInstance3D
+var _sputter: float = 0.0
+var _sputter_host: float = 0.0
+var _crank_left: float = 0.0
+## Host: seconds each peer has held its seat action.
+var _seat_holds: Dictionary[int, float] = {}
+var _hold_active: bool = false
+var _hold_time: float = 0.0
+var _filler: RepairPoint
+var _corn_clock: float = 0.0
 var _ticks: int = 0
 var _target_pose: Transform3D
 var _noise_clock: float = 0.0
@@ -96,18 +135,59 @@ var _probe_clock: float = 0.0
 var _last_floor_pose: Transform3D = Transform3D.IDENTITY
 
 
+## A person on a bike needs a few seconds to get up to speed (14 m/s in about 4.4 s), not under two.
+const BIKE_ACCELERATION: float = 3.2
+
+
 ## A ready bike (one seat) or car (four seats) with a placeholder body.
-static func create(vehicle_kind: Kind) -> Vehicle:
+static func create(vehicle_kind: Kind, needs_ignition: bool = false) -> Vehicle:
 	var vehicle: Vehicle = Vehicle.new()
 	vehicle.kind = vehicle_kind
+	vehicle.ignition_required = needs_ignition and vehicle_kind == Kind.CAR
 	vehicle.max_health = 70.0 if vehicle_kind == Kind.BIKE else 100.0
 	vehicle.health = vehicle.max_health
+	if vehicle_kind == Kind.BIKE:
+		vehicle.acceleration = BIKE_ACCELERATION
 	if vehicle_kind == Kind.CAR:
 		vehicle.max_speed = CAR_ROAD_SPEED
 		vehicle.steer_rate = 1.4
 		vehicle.engine_noise_radius = CAR_ENGINE_RADIUS
 		vehicle.seat_offsets = [Vector3(-0.4, 0.1, -0.2), Vector3(0.4, 0.1, -0.2), Vector3(-0.4, 0.1, 1.0), Vector3(0.4, 0.1, 1.0)]
+		vehicle.fuel = FuelTank.new()
+		vehicle.fuel.name = "Fuel"
+		vehicle.add_child(vehicle.fuel)
+		vehicle.storage = VehicleStorage.new()
+		vehicle.storage.name = "Storage"
+		vehicle.add_child(vehicle.storage)
 	return vehicle
+
+
+## Headlights on or off (key L, the driver). The host decides and tells everybody; a client asks. A wreck has none.
+func set_headlights(on: bool) -> void:
+	if kind != Kind.CAR:
+		return
+	if multiplayer.is_server():
+		_apply_lights.rpc(on and not is_wrecked)
+	else:
+		_request_lights.rpc_id(1, on)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_lights(on: bool) -> void:
+	if multiplayer.is_server() and multiplayer.get_remote_sender_id() == driver():
+		_apply_lights.rpc(on and not is_wrecked)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _apply_lights(on: bool) -> void:
+	var sender: int = multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
+	lights_on = on
+	for lamp: SpotLight3D in _lights:
+		lamp.visible = on
+	if is_inside_tree():
+		VehSfx.play_at(self, "dry_click", global_position, -6.0, 1.4, 10.0)
 
 
 ## Speed after one tick: throttle in -1..1 (negative reverses), brake in 0..1.
@@ -130,8 +210,11 @@ static func yaw_change(steer: float, current_speed: float, top: float, rate: flo
 	return -steer * rate * factor * signf(current_speed) * delta
 
 
-## The top speed on a surface: a car is limited to 40 km/h on grass and hay, a bike keeps its own top speed.
+## The top speed on a surface: a car is limited to 40 km/h on grass and hay; a bike has its own caps (M9: ruts 9,
+## corn 3.5, grass 8, dirt 12 m/s).
 static func surface_speed_cap(vehicle_kind: Kind, floor_surface: StringName, top: float) -> float:
+	if vehicle_kind == Kind.BIKE:
+		return VehicleRules.bike_cap(floor_surface, top)
 	if vehicle_kind == Kind.CAR and OFFROAD_SURFACES.has(floor_surface):
 		return minf(top, CAR_OFFROAD_SPEED)
 	return top
@@ -162,23 +245,99 @@ func _ready() -> void:
 	interactable.interacted.connect(_on_interacted)
 	multiplayer.peer_connected.connect(_send_state)
 	multiplayer.peer_disconnected.connect(_on_peer_left)
+	VehItems.ensure_hook(get_tree())
+	if fuel != null:
+		fuel.emptied.connect(_on_fuel_empty)
+	if kind == Kind.CAR:
+		_build_parts()
+		var dash: VehicleDash = VehicleDash.new()
+		dash.name = "Dash"
+		dash.vehicle = self
+		add_child(dash)
+
+
+func _exit_tree() -> void:
+	var rider: Player = _local_rider()
+	if rider != null:
+		rider.view_yaw_offset = 0.0
+
+
+## True when the car must be cranked before it drives and the engine is not running.
+func engine_off() -> bool:
+	return engine == EngineState.OFF or engine == EngineState.STALLED
+
+
+## True when the vehicle may be driven now: always for an old-style car and a bike, RUNNING for the rest.
+func engine_ok() -> bool:
+	return not ignition_required or engine == EngineState.RUNNING
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	var rider: Player = _local_rider()
 	if rider == null:
 		return
+	var seat_now: int = seat_of(rider.get_multiplayer_authority())
 	if event.is_action_pressed(&"interact"):
 		get_viewport().set_input_as_handled()
-		if multiplayer.is_server():
-			_try_exit(multiplayer.get_unique_id())
-		else:
-			_request_exit.rpc_id(1)
-	elif event.is_action_pressed(&"horn" if kind == Kind.CAR else &"bike_bell") and seat_of(rider.get_multiplayer_authority()) == 0:
+		if _seat_action(seat_now) == VehicleRules.SeatAction.NONE:
+			if multiplayer.is_server():
+				_try_exit(multiplayer.get_unique_id())
+			else:
+				_request_exit.rpc_id(1)
+			return
+		_hold_active = true
+		_hold_time = 0.0
+		_send_hold(true)
+	elif event.is_action_released(&"interact") and _hold_active:
+		_hold_active = false
+		seat_hold_progress = 0.0
+		_send_hold(false)
+		if _hold_time < VehicleRules.TAP_MAX:
+			if multiplayer.is_server():
+				_try_exit(multiplayer.get_unique_id())
+			else:
+				_request_exit.rpc_id(1)
+	elif event.is_action_pressed(&"horn" if kind == Kind.CAR else &"bike_bell") and seat_now == 0:
 		if multiplayer.is_server():
 			_sound_signal(multiplayer.get_unique_id())
 		else:
 			_request_signal.rpc_id(1)
+	elif kind == Kind.CAR and event.is_action_pressed(&"headlights") and seat_now == 0:
+		set_headlights(not lights_on)
+	elif kind == Kind.CAR and event.is_action_pressed(&"crouch"):
+		_ask_cycle()
+
+
+## Owner side each frame: the seat-action hold ring and the driver's look back.
+func _process(delta: float) -> void:
+	var rider: Player = _local_rider()
+	if rider == null:
+		_hold_active = false
+		seat_hold_progress = 0.0
+		return
+	var seat_now: int = seat_of(rider.get_multiplayer_authority())
+	if _hold_active:
+		_hold_time += delta
+		var action: VehicleRules.SeatAction = _seat_action(seat_now)
+		var needed: float = VehicleRules.hold_seconds(action)
+		seat_hold_progress = clampf(_hold_time / needed, 0.0, 1.0) if needed > 0.0 and _hold_time >= VehicleRules.TAP_MAX else 0.0
+	if kind == Kind.CAR:
+		var back: bool = seat_now == 0 and InputMap.has_action(&"look_back") and Input.is_action_pressed(&"look_back")
+		rider.view_yaw_offset = PI if back else 0.0
+
+
+## What holding E does in this seat now.
+func _seat_action(seat_index: int) -> VehicleRules.SeatAction:
+	if kind != Kind.CAR or seat_index < 0:
+		return VehicleRules.SeatAction.NONE
+	return VehicleRules.seat_action(seat_index, engine_off(), ignition_required, speed)
+
+
+func _send_hold(on: bool) -> void:
+	if multiplayer.is_server():
+		_request_seat_hold(on)
+	else:
+		_request_seat_hold.rpc_id(1, on)
 
 
 func _physics_process(delta: float) -> void:
@@ -191,8 +350,12 @@ func _physics_process(delta: float) -> void:
 			_apply_pose.rpc(global_transform, speed)
 	else:
 		global_transform = global_transform.interpolate_with(_target_pose, clampf(delta * SMOOTHING, 0.0, 1.0))
+	_sputter = maxf(_sputter - delta, 0.0)
+	if not is_multiplayer_authority():
+		_sample_surface(delta)
 	_update_engine_sound()
 	if multiplayer.is_server():
+		_tick_host(delta)
 		_make_engine_noise(delta)
 		_ram_monsters(delta)
 
@@ -222,12 +385,20 @@ func _simulate(delta: float) -> void:
 	var brake: float = 0.0
 	var rider: Player = _local_rider()
 	if not is_wrecked and driver() != 0 and rider != null and not rider.is_dead and seat_of(rider.get_multiplayer_authority()) == 0:
-		throttle = Input.get_axis(&"move_back", &"move_forward")
+		throttle = Input.get_axis(&"move_back", &"move_forward") if engine_ok() and _sputter <= 0.0 else 0.0
 		steer = Input.get_axis(&"move_left", &"move_right")
 		brake = 1.0 if Input.is_action_pressed(&"jump") else 0.0
+		if kind == Kind.BIKE:
+			steer *= VehicleRules.bike_steer_factor(surface)
+		elif rider.view_yaw_offset != 0.0 and rider.inventory.held_item() != null and ItemTools.handler_of(rider.inventory.held_item()) != null:
+			# The solo driver who looks back to shoot steers at half strength (M12.6).
+			steer *= 0.5
 	var before: float = speed
 	speed = next_speed(speed, throttle, brake, delta, acceleration, max_speed, reverse_speed, braking, drag)
 	speed = cap_speed(speed, surface_speed_cap(kind, surface, max_speed), delta)
+	if _sputter > 0.0:
+		# The engine coughs its last: the speed fades to nothing.
+		speed = cap_speed(speed, 0.0, delta)
 	rotate_y(yaw_change(steer, speed, max_speed, steer_rate, delta))
 	var forward: Vector3 = -global_basis.z
 	velocity.x = forward.x * speed
@@ -251,6 +422,22 @@ func _recover_from_the_void() -> void:
 		velocity = Vector3.ZERO
 		speed = 0.0
 		reset_physics_interpolation()
+
+
+## A peer that does not simulate the vehicle (the host with a client driving) finds the surface by a ray down.
+func _sample_surface(delta: float) -> void:
+	_probe_clock -= delta
+	if _probe_clock > 0.0:
+		return
+	_probe_clock = PROBE_EVERY
+	if surface_probe.is_valid():
+		surface = surface_probe.call(global_position)
+		return
+	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.5, global_position + Vector3.DOWN * 2.0, 1)
+	ray.exclude = [get_rid()]
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(ray)
+	var floor_body: Node = hit.get("collider") as Node
+	surface = (floor_body.get_meta(&"surface") as StringName) if floor_body != null and floor_body.has_meta(&"surface") else &"road"
 
 
 ## Looks at what the wheels are on: the probe if the level gave one, else the floor's "surface" metadata.
@@ -278,6 +465,11 @@ func _react_to_hit(speed_before: float) -> void:
 		var hit: KinematicCollision3D = get_slide_collision(index)
 		if absf(hit.get_normal().y) > 0.7:
 			continue
+		var gate: VehicleBreakable = hit.get_collider() as VehicleBreakable
+		if gate != null and absf(speed_before) >= gate.min_speed:
+			_on_gate_hit(gate, absf(speed_before))
+			speed = speed_before * VehicleBreakable.SPEED_KEPT
+			return
 		if absf(speed_before) >= CRASH_SPEED and (-global_basis.z * signf(speed_before)).dot(hit.get_normal()) < -0.7:
 			speed = 0.0
 			crashes += 1
@@ -394,14 +586,15 @@ func _report_crash(speed_before: float) -> void:
 func _update_engine_sound() -> void:
 	if _engine == null:
 		return
-	var running: bool = driver() != 0 and not is_wrecked
+	var running: bool = (engine == EngineState.RUNNING or engine == EngineState.CRANKING) if ignition_required else driver() != 0
+	running = running and not is_wrecked
 	if running and not _engine.playing:
 		_engine.play()
 	elif not running and _engine.playing:
 		_engine.stop()
 	_engine.pitch_scale = lerpf(0.75, 1.9, clampf(absf(speed) / max_speed, 0.0, 1.0))
 	# Exhaust while it is driven; a wreck smokes for good.
-	_exhaust.emitting = is_wrecked or (running and kind == Kind.CAR)
+	_exhaust.emitting = is_wrecked or (running and kind == Kind.CAR and (engine == EngineState.RUNNING or not ignition_required))
 
 
 @rpc("authority", "call_local", "reliable")
@@ -416,6 +609,12 @@ func _apply_health(value: float) -> void:
 func _apply_wreck() -> void:
 	Sfx.play_at(self, "slam_metal", global_position, 3.0, 0.7, 50.0)
 	is_wrecked = true
+	for lamp: SpotLight3D in _lights:
+		lamp.visible = false
+	lights_on = false
+	if engine != EngineState.OFF:
+		engine = EngineState.OFF
+		engine_changed.emit(int(engine))
 	if _exhaust != null:
 		_exhaust.emitting = true
 	speed = 0.0
@@ -522,8 +721,13 @@ func _apply_occupants(next: Array[int]) -> void:
 		var now_in: int = occupants.find(peer)
 		if now_in >= 0 and was_in < 0:
 			player.board(self, now_in)
+		elif now_in >= 0 and was_in != now_in:
+			player.board(self, now_in)
 		elif now_in < 0 and was_in >= 0:
+			player.view_yaw_offset = 0.0
 			player.leave_vehicle(exit_point(was_in))
+	if driver() == 0 and multiplayer.is_server():
+		_seat_holds.clear()
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
@@ -540,10 +744,27 @@ func _send_state(peer_id: int) -> void:
 ## A running car is heard 20 m around for as long as it is driven; a bike makes no engine noise.
 func _make_engine_noise(delta: float) -> void:
 	_noise_clock -= delta
-	if _noise_clock > 0.0 or engine_noise_radius <= 0.0 or driver() == 0 or is_wrecked:
+	if kind == Kind.BIKE:
+		_make_corn_noise(delta)
+	if _noise_clock > 0.0 or engine_noise_radius <= 0.0 or is_wrecked:
+		return
+	# A car that needs its ignition is heard while the engine RUNS (even with nobody in it); an old-style car while driven.
+	if ignition_required:
+		if engine != EngineState.RUNNING:
+			return
+	elif driver() == 0:
 		return
 	_noise_clock = NOISE_EVERY
 	NoiseSystem.report(global_position, engine_noise_radius, NoiseSystem.Kind.ENGINE, driver())
+
+
+## A bike in the corn rustles: 10 m every 0.5 s above 2 m/s.
+func _make_corn_noise(delta: float) -> void:
+	_corn_clock -= delta
+	if _corn_clock > 0.0 or surface != &"corn" or absf(speed) < VehicleRules.CORN_NOISE_MIN_SPEED or driver() == 0:
+		return
+	_corn_clock = NOISE_EVERY
+	NoiseSystem.report(global_position, VehicleRules.CORN_NOISE_RADIUS, NoiseSystem.Kind.ENGINE, driver())
 
 
 ## Host only: the driver honks (car, 60 m) or rings the bell (bike, 25 m).
@@ -569,10 +790,16 @@ func _play_signal() -> void:
 
 ## Checkpoint save (TA section 10): where the vehicle stands and what is left of it. Nobody is aboard on a restore.
 func get_state() -> Dictionary:
-	return {
+	var state: Dictionary = {
 		"at": [global_position.x, global_position.y, global_position.z], "yaw": rotation.y,
 		"health": health, "wrecked": is_wrecked, "rams": rams,
+		"hood": hood_open, "glovebox": glovebox_opened, "cabin": cabin_searched, "coughs": coughs_left,
 	}
+	if fuel != null:
+		state["fuel"] = fuel.get_state()
+	if storage != null:
+		state["storage"] = storage.get_state()
+	return state
 
 
 ## Host only. A wreck stays a wreck: restoring never repairs or moves one that is already down.
@@ -600,6 +827,18 @@ func set_state(state: Dictionary) -> void:
 	var wrecked: bool = restore_health and (is_wrecked or (saved_wreck is bool and saved_wreck))
 	var ram_count: int = int(state.get("rams", 0)) if restore_health and (state.get("rams", 0) is int or state.get("rams", 0) is float) else 0
 	_restore.rpc(at, yaw, wanted, wrecked, ram_count)
+	_restore_extras(state)
+
+
+## Host: fuel, trunk, hood, glovebox and the cough counter come back as the save had them; the engine is off.
+func _restore_extras(state: Dictionary) -> void:
+	if fuel != null and state.get("fuel") is Dictionary:
+		fuel.set_state(state["fuel"] as Dictionary)
+	if storage != null and state.get("storage") is Dictionary:
+		storage.set_state(state["storage"] as Dictionary)
+	coughs_left = clampi(int(state.get("coughs", coughs_left)) if (state.get("coughs", 0) is int or state.get("coughs", 0) is float) else coughs_left, 0, 4)
+	_apply_parts.rpc(str(state.get("hood", false)) == "true", str(state.get("glovebox", false)) == "true", str(state.get("cabin", false)) == "true")
+	_apply_lights.rpc(false)
 
 
 ## The host's restore, sent to everybody. The driver may hold the authority, so any peer may receive it, from the host only.
@@ -621,8 +860,337 @@ func _restore(at: Vector3, yaw: float, new_health: float, wrecked: bool, ram_cou
 	empty.resize(occupants.size())
 	empty.fill(0)
 	_apply_occupants(empty)
+	_sputter = 0.0
+	_crank_left = 0.0
+	_seat_holds.clear()
+	if engine != EngineState.OFF:
+		engine = EngineState.OFF
+		engine_changed.emit(int(engine))
 	if wrecked and not is_wrecked:
 		_apply_wreck()
+
+
+# ---- engine, fuel, seat actions (host decides, M10 / M13) -------------------------------------------
+
+## Host: the chapter calls this when the last repair is done: the next crank only coughs, the one after runs.
+func note_repaired() -> void:
+	coughs_left = VehicleRules.COUGH_ATTEMPTS - 1
+
+
+## Host: the engine goes to `state` on every peer.
+func set_engine(state: EngineState) -> void:
+	if multiplayer.is_server() and state != engine:
+		_apply_engine.rpc(int(state))
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _apply_engine(state: int) -> void:
+	var sender: int = multiplayer.get_remote_sender_id()
+	if (sender != 0 and sender != 1) or state < 0 or state > int(EngineState.STALLED):
+		return
+	engine = state as EngineState
+	engine_changed.emit(state)
+
+
+func _tick_host(delta: float) -> void:
+	_tick_seat_holds(delta)
+	if not ignition_required or is_wrecked:
+		return
+	if engine == EngineState.CRANKING:
+		_crank_left -= delta
+		if _crank_left <= 0.0:
+			_finish_crank()
+	elif engine == EngineState.RUNNING and fuel != null:
+		fuel.burn(VehicleRules.burn(surface, speed, delta))
+	if _sputter_host > 0.0:
+		_sputter_host -= delta
+		if _sputter_host <= 0.0 and engine == EngineState.RUNNING:
+			set_engine(EngineState.STALLED)
+
+
+## The tank ran dry: the engine sputters for 2 s (the speed fades), then stalls.
+func _on_fuel_empty() -> void:
+	if multiplayer.is_server() and ignition_required and engine == EngineState.RUNNING:
+		_sputter_host = VehicleRules.SPUTTER_SECONDS
+		_apply_sputter.rpc(VehicleRules.SPUTTER_SECONDS)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _apply_sputter(seconds: float) -> void:
+	var sender: int = multiplayer.get_remote_sender_id()
+	if sender == 0 or sender == 1:
+		_sputter = clampf(seconds, 0.0, 5.0)
+		VehSfx.play_at(self, "cough", global_position, 0.0, 0.9, 30.0)
+
+
+func _begin_crank() -> void:
+	if not engine_off() or is_wrecked:
+		return
+	set_engine(EngineState.CRANKING)
+	_crank_left = VehicleRules.CRANK_SECONDS
+	NoiseSystem.report(global_position, VehicleRules.CRANK_NOISE, NoiseSystem.Kind.ENGINE, driver())
+	_apply_crank_sound.rpc("crank")
+
+
+func _finish_crank() -> void:
+	var has_fuel: bool = fuel == null or fuel.litres > 0.0
+	var ok: bool = not can_start.is_valid() or bool(can_start.call())
+	var result: StringName = VehicleRules.crank_result(has_fuel, ok, coughs_left)
+	var who: Player = _player_of(driver())
+	match result:
+		&"run":
+			_sputter_host = 0.0
+			set_engine(EngineState.RUNNING)
+		&"cough":
+			coughs_left -= 1
+			set_engine(EngineState.OFF)
+			NoiseSystem.report(global_position, VehicleRules.CRANK_NOISE, NoiseSystem.Kind.ENGINE, driver())
+			_apply_crank_sound.rpc("cough")
+			if who != null:
+				who.show_message("VEH_MSG_COUGH")
+		_:
+			set_engine(EngineState.OFF)
+			if who != null:
+				who.show_message("VEH_MSG_NO_FUEL" if not has_fuel else "VEH_MSG_WONT_START")
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _apply_crank_sound(sound: String) -> void:
+	var sender: int = multiplayer.get_remote_sender_id()
+	if sender == 0 or sender == 1:
+		VehSfx.play_at(self, sound, global_position, 0.0, 1.0, 40.0)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_seat_hold(on: bool) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender: int = multiplayer.get_remote_sender_id()
+	if sender == 0:
+		sender = multiplayer.get_unique_id()
+	if not occupants.has(sender):
+		return
+	if on:
+		_seat_holds[sender] = 0.0
+	else:
+		_seat_holds.erase(sender)
+
+
+func _tick_seat_holds(delta: float) -> void:
+	for peer: int in _seat_holds.keys():
+		var seat_index: int = seat_of(peer)
+		var action: VehicleRules.SeatAction = _seat_action(seat_index)
+		var player: Player = _player_of(peer)
+		if seat_index < 0 or action == VehicleRules.SeatAction.NONE or player == null or player.is_dead or is_wrecked:
+			_seat_holds.erase(peer)
+			continue
+		_seat_holds[peer] = float(_seat_holds[peer]) + delta
+		if float(_seat_holds[peer]) >= VehicleRules.hold_seconds(action):
+			_seat_holds.erase(peer)
+			_perform(action, player)
+
+
+func _perform(action: VehicleRules.SeatAction, player: Player) -> void:
+	match action:
+		VehicleRules.SeatAction.CRANK:
+			_begin_crank()
+		VehicleRules.SeatAction.GLOVEBOX:
+			open_glovebox(player)
+		VehicleRules.SeatAction.SEARCH:
+			search_cabin(player)
+	seat_action_done.emit(int(action), player)
+
+
+## Hides a dormant item in the glovebox / under the rear seat (call on every peer, in the level's `_ready`).
+func stash_in_glovebox(item: WorldItem) -> void:
+	item.set_dormant(true)
+	glovebox_items.append(item.name)
+
+
+func stash_in_cabin(item: WorldItem) -> void:
+	item.set_dormant(true)
+	cabin_items.append(item.name)
+
+
+## Host: opens the glovebox: its items drop beside the car (once).
+func open_glovebox(player: Player) -> void:
+	if not multiplayer.is_server() or player.is_dead:
+		return
+	if glovebox_opened or glovebox_items.is_empty():
+		_apply_parts.rpc(hood_open, true, cabin_searched)
+		player.show_message("MSG_NOTHING_HERE")
+		return
+	_apply_parts.rpc(hood_open, true, cabin_searched)
+	_reveal(glovebox_items)
+
+
+## Host: the rear-seat search (hold 2 s): the items under the seat drop beside the car (once).
+func search_cabin(player: Player) -> void:
+	if not multiplayer.is_server() or player.is_dead:
+		return
+	if cabin_searched or cabin_items.is_empty():
+		_apply_parts.rpc(hood_open, glovebox_opened, true)
+		player.show_message("MSG_NOTHING_HERE")
+		return
+	_apply_parts.rpc(hood_open, glovebox_opened, true)
+	_reveal(cabin_items)
+
+
+func _reveal(names: Array[String]) -> void:
+	var index: int = 0
+	for item_name: String in names:
+		var item: WorldItem = get_parent().get_node_or_null(item_name) as WorldItem
+		if item == null or not item.dormant:
+			continue
+		var at: Vector3 = global_position + global_basis.x * 1.7 + global_basis.z * (0.3 * float(index)) + Vector3.UP * 0.8
+		_apply_reveal.rpc(item.get_path())
+		item.release(at, Vector3.ZERO)
+		index += 1
+	VehSfx.play_at(self, "rummage", global_position, 0.0, 1.0, 15.0)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _apply_reveal(path: NodePath) -> void:
+	var sender: int = multiplayer.get_remote_sender_id()
+	var item: WorldItem = get_node_or_null(path) as WorldItem
+	if (sender == 0 or sender == 1) and item != null:
+		item.set_dormant(false)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _apply_parts(hood: bool, glovebox: bool, cabin: bool) -> void:
+	var sender: int = multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != 1:
+		return
+	if hood != hood_open and _hood_lid != null:
+		create_tween().tween_property(_hood_lid, "rotation:x", deg_to_rad(55.0) if hood else 0.0, 0.25)
+		if is_inside_tree():
+			Sfx.play_at(self, "slam_metal", _hood_lid.global_position, -6.0, 1.3, 25.0)
+	hood_open = hood
+	if _hood_lid != null:
+		_hood_lid.visible = hood
+	glovebox_opened = glovebox
+	cabin_searched = cabin
+
+
+# ---- seat cycling ----------------------------------------------------------------------------------
+
+func _ask_cycle() -> void:
+	if multiplayer.is_server():
+		_request_cycle()
+	else:
+		_request_cycle.rpc_id(1)
+
+
+## A seated rider asks to move to the next free seat. The driver leaves seat 0 only below 5 km/h.
+@rpc("any_peer", "call_remote", "reliable")
+func _request_cycle() -> void:
+	if not multiplayer.is_server() or is_wrecked:
+		return
+	var sender: int = multiplayer.get_remote_sender_id()
+	if sender == 0:
+		sender = multiplayer.get_unique_id()
+	var from: int = seat_of(sender)
+	if from < 0:
+		return
+	var target: int = VehicleRules.next_seat(occupants, from, can_exit())
+	if target < 0:
+		var rider: Player = _player_of(sender)
+		if rider != null:
+			rider.show_message("MSG_VEHICLE_MOVING" if from == 0 and not can_exit() else "MSG_VEHICLE_FULL")
+		return
+	var next: Array[int] = occupants.duplicate()
+	next[from] = 0
+	next[target] = sender
+	_apply_occupants.rpc(next)
+
+
+# ---- trunk, hood, filler -----------------------------------------------------------------------------
+
+func _build_parts() -> void:
+	VehicleParts.tap_pad(self, "HoodPad", VehicleParts.HOOD_SIZE, VehicleParts.HOOD_AT, "VEH_PROMPT_HOOD", _on_hood_pad)
+	VehicleParts.tap_pad(self, "TrunkPad", VehicleParts.TRUNK_SIZE, VehicleParts.TRUNK_AT, "VEH_PROMPT_TRUNK", _on_trunk_pad)
+	VehicleParts.tap_pad(self, "GloveboxPad", VehicleParts.GLOVEBOX_SIZE, VehicleParts.GLOVEBOX_AT, "VEH_PROMPT_GLOVEBOX", _on_glovebox_pad)
+	var search: RepairPoint = VehicleParts.hold_pad(self, "SearchPad", VehicleParts.SEARCH_SIZE, VehicleParts.SEARCH_AT, "PROMPT_SEARCH", VehicleRules.SEARCH_HOLD, search_cabin)
+	search.noise_radius = 4.0
+	_filler = VehicleParts.hold_pad(self, "FillerPad", VehicleParts.FILLER_SIZE, VehicleParts.FILLER_AT, "FUEL_PROMPT_POUR", VehicleRules.POUR_MIN_SECONDS, _on_pour_done)
+	_filler.may_start = _may_pour
+	_filler.noise_radius = 4.0
+	_filler.noise_every = 1.0
+	_filler.step_sound = "glug"
+
+
+func _on_hood_pad(player: Player) -> void:
+	if multiplayer.is_server() and not player.is_dead and not is_wrecked:
+		_apply_parts.rpc(not hood_open, glovebox_opened, cabin_searched)
+
+
+func _on_glovebox_pad(player: Player) -> void:
+	open_glovebox(player)
+
+
+func _on_trunk_pad(player: Player) -> void:
+	if not multiplayer.is_server() or storage == null or is_wrecked:
+		return
+	var at: Vector3 = global_position + global_basis.z * (2.0 + VehicleStorage.TAKE_OUT_DISTANCE) + Vector3.UP * 0.5
+	var message: String = storage.use(player, at)
+	if message != "":
+		player.show_message(message)
+	else:
+		Sfx.play_at(self, "door_open", global_position + global_basis.z * 2.0, -4.0, 1.0, 20.0)
+
+
+## The hold on the filler cap may start with a can that has petrol in the hands; its length follows the litres.
+func _may_pour(player: Player) -> bool:
+	var can: WorldItem = player.inventory.held_item()
+	if can == null or not FuelCan.is_can(can) or fuel == null:
+		player.show_message("FUEL_MSG_NEED_CAN")
+		return false
+	var litres: float = FuelCan.litres_of(can)
+	if litres <= 0.0:
+		player.show_message("FUEL_MSG_CAN_EMPTY")
+		return false
+	if fuel.litres >= fuel.capacity - 0.001:
+		player.show_message("FUEL_MSG_TANK_FULL")
+		return false
+	_filler.seconds = VehicleRules.pour_seconds(litres)
+	return true
+
+
+## Host: the pour hold ran out. All or nothing: what fits goes in, the rest stays in the can.
+func _on_pour_done(player: Player) -> void:
+	var can: WorldItem = player.inventory.held_item()
+	if can == null or not FuelCan.is_can(can) or fuel == null:
+		return
+	var holder: FuelCan = FuelCan.of(can)
+	var left: float = fuel.add(holder.litres)
+	holder.set_litres(left)
+	if _filler != null:
+		_filler.seconds = VehicleRules.POUR_MIN_SECONDS
+
+
+# ---- gates -----------------------------------------------------------------------------------------
+
+## The driver's peer saw a gate and was fast enough: the host decides whether it broke.
+func _on_gate_hit(gate: VehicleBreakable, hit_speed: float) -> void:
+	if multiplayer.is_server():
+		_smash(gate, hit_speed)
+	else:
+		_report_gate.rpc_id(1, gate.get_path(), hit_speed)
+
+
+func _smash(gate: VehicleBreakable, hit_speed: float) -> void:
+	if gate.try_break(hit_speed):
+		hurt(gate.damage)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _report_gate(path: NodePath, hit_speed: float) -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != driver() or not is_finite(hit_speed):
+		return
+	var gate: VehicleBreakable = get_node_or_null(path) as VehicleBreakable
+	if gate != null and global_position.distance_to(gate.global_position) < 12.0 and hit_speed >= gate.min_speed * 0.9:
+		_smash(gate, maxf(hit_speed, gate.min_speed))
 
 
 func _build_body() -> void:
@@ -640,6 +1208,34 @@ func _build_body() -> void:
 		RideMarkers.add_bike(model)
 	else:
 		RideMarkers.add_car(model)
+	if kind == Kind.CAR:
+		_build_lights()
+		_hood_lid = Graybox.visual(self, Vector3(1.5, 0.05, 0.9), Vector3(0.0, 1.1, -1.45), Color(0.3, 0.3, 0.2))
+		_hood_lid.visible = false
 	_exhaust = Vfx.smoke(self, Color(0.5, 0.5, 0.52, 0.6), 6, 0.3)
 	_exhaust.position = Vector3(0.0, 0.5, 1.9 if kind == Kind.CAR else 0.8)
 	_engine = Sfx.make_loop("engine_bike" if kind == Kind.BIKE else "engine_car", self, -6.0, 45.0)
+
+
+## Two headlamps (35 m, 40 degree cone) and a lit box around the car: its occupants count as lit for monster eyes.
+func _build_lights() -> void:
+	for side: float in [-0.6, 0.6]:
+		var lamp: SpotLight3D = SpotLight3D.new()
+		lamp.name = "Headlight%s" % ("L" if side < 0.0 else "R")
+		lamp.position = Vector3(side, 0.8, -2.0)
+		lamp.spot_range = VehicleRules.HEADLIGHT_RANGE
+		lamp.spot_angle = VehicleRules.HEADLIGHT_CONE_DEG / 2.0
+		lamp.light_energy = 9.0
+		lamp.light_color = Color(1.0, 0.95, 0.8)
+		lamp.shadow_enabled = false
+		lamp.visible = false
+		add_child(lamp)
+		_lights.append(lamp)
+	_lit_area = LitArea.new()
+	_lit_area.name = "HeadlightGlow"
+	_lit_area.size = Vector3(3.5, 3.0, 6.0)
+	_lit_area.position = Vector3(0.0, 1.0, 0.0)
+	var lamps: Array[Light3D] = []
+	lamps.assign(_lights)
+	_lit_area.lamps = lamps
+	add_child(_lit_area)

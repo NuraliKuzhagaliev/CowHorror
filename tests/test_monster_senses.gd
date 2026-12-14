@@ -204,7 +204,7 @@ func test_a_restore_applies_the_pending_table_and_the_cow_follows_the_director()
 
 func test_every_chapter_with_monsters_has_its_own_list_and_translated_keys() -> void:
 	var seen: Array[String] = []
-	for chapter: int in [3, 4, 5]:
+	for chapter: int in [3, 4]:
 		var list: Array[String] = MonsterDirector.scares_of_chapter(chapter)
 		assert_eq(list.size(), 3, "chapter %d" % chapter)
 		for key: String in list:
@@ -216,17 +216,19 @@ func test_every_chapter_with_monsters_has_its_own_list_and_translated_keys() -> 
 				assert_ne(TranslationServer.translate(key), key, "%s has a %s text" % [key, locale])
 	TranslationServer.set_locale("en")
 	assert_true(MonsterDirector.scares_of_chapter(1).is_empty(), "chapter 1 has no monsters")
+	assert_true(MonsterDirector.scares_of_chapter(2).is_empty(), "chapter 2 has a scripted monster, no scare list")
+	assert_true(MonsterDirector.is_scare_key("SCARE_FARM_HOOVES"), "the retired lists still count")
 	assert_false(MonsterDirector.is_scare_key("NOT_A_SCARE"))
 
 
 func test_the_director_plays_the_list_of_the_chapter_being_played() -> void:
 	var chapters: ChapterDirector = add_child_autofree(ChapterDirector.new())
 	var director: MonsterDirector = add_child_autofree(MonsterDirector.new())
+	chapters.chapter = 3
+	assert_eq(director.next_scare(), MonsterDirector.SCARES_BY_CHAPTER[3][0])
 	chapters.chapter = 4
-	assert_eq(director.next_scare(), MonsterDirector.SCARES_BY_CHAPTER[4][0])
-	chapters.chapter = 5
-	director._on_chapter_changed(5)
-	assert_eq(director.next_scare(), MonsterDirector.SCARES_BY_CHAPTER[5][0], "the used list starts again in a new chapter")
+	director._on_chapter_changed(4)
+	assert_eq(director.next_scare(), MonsterDirector.SCARES_BY_CHAPTER[4][0], "the used list starts again in a new chapter")
 
 
 # ---- MA-30: lit places ---------------------------------------------------------------------------

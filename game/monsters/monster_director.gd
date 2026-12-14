@@ -21,14 +21,18 @@ const SCARE_EVERY: float = 45.0
 const IGNORED_FULL_SECONDS: float = 60.0
 ## Events from the chapter's list: a key each, played at most once per playthrough.
 const CHASING: Array = [Zorka.State.CHASE, Zorka.State.WINDUP, Zorka.State.CHARGE, Zorka.State.RECOVER]
-## The default list (chapter 3, and every level played without a story director).
+## The default list (every level played without a story director).
 const SCARES: Array[String] = ["SCARE_BELL_FAR", "SCARE_KNOCKING", "SCARE_SHADOW"]
-## docs/GDD.md 9.5: a list of events for each chapter that has monsters (MA-36). Chapters 1 and 2 have none.
+## docs/GDD.md 9.5: a list of events for each chapter that has the Director's cow (MA-36). Chapters 1 and 2 have none
+## (their cow is scripted). The keys are translation keys in localization/strings.csv.
 const SCARES_BY_CHAPTER: Dictionary[int, Array] = {
-	3: ["SCARE_BELL_FAR", "SCARE_KNOCKING", "SCARE_SHADOW"],
-	4: ["SCARE_FARM_HOOVES", "SCARE_FARM_CHAIN", "SCARE_FARM_HUM"],
-	5: ["SCARE_ROAD_BELL", "SCARE_ROAD_BREATH", "SCARE_ROAD_DARK"],
+	3: ["SCARE_DOG_CHAIN", "SCARE_WINDOW_LIGHT", "SCARE_GATE_CREAK"],
+	4: ["SCARE_BRANCH_SNAP", "SCARE_BELL_CIRCLE", "SCARE_WALKIE_BREATH"],
 }
+## The events of the retired story's chapters 4 and 5: still valid keys of an old save.
+const LEGACY_SCARES: Array[String] = [
+	"SCARE_FARM_HOOVES", "SCARE_FARM_CHAIN", "SCARE_FARM_HUM", "SCARE_ROAD_BELL", "SCARE_ROAD_BREATH", "SCARE_ROAD_DARK",
+]
 
 static var current: MonsterDirector
 
@@ -41,7 +45,7 @@ var zorka: Zorka
 var difficulty: DifficultyTable = DifficultyTable.for_players(1)
 
 ## Escalation after escapes (docs/GDD.md 9.1 rule 5). Level hooks: `escalation.can_break_weak_barriers()`
-## (chapter 4 only), `escalation.can_ram()` (chapter 5 only), `escalation.zone_resolver`.
+## (chapter 3 only), `escalation.can_ram()` (chapter 2 only), `escalation.zone_resolver`.
 var escalation: EscalationTracker = EscalationTracker.new()
 
 var _menace: Dictionary[int, float] = {}
@@ -59,6 +63,7 @@ var _used_scares: Array[String] = []
 var _applied_count: int = -1
 var _pending_count: int = -1
 var _checkpoints: CheckpointService
+var _table: CowTable
 
 
 func _enter_tree() -> void:
@@ -106,6 +111,15 @@ func difficulty_for(count: int) -> DifficultyTable:
 	return difficulty
 
 
+## What the chapter being played changes for this team size, on top of `difficulty` (the same moments as the table:
+## the head count follows only at a checkpoint).
+func cow_table() -> CowTable:
+	var count: int = clampi(_applied_count if _applied_count > 0 else 1, 1, 4)
+	if _table == null or _table.chapter != escalation.chapter or _table.players != count:
+		_table = CowTable.for_chapter(escalation.chapter, count)
+	return _table
+
+
 func has_pending_difficulty() -> bool:
 	return _pending_count >= 0 and _pending_count != _applied_count
 
@@ -146,7 +160,7 @@ func _physics_process(delta: float) -> void:
 	_apply_escalation()
 	_enforce_single_hunter()
 	if _clock >= _next_dispatch and _all_monsters().any(func(m: Zorka) -> bool: return m.state == Zorka.State.PATROL):
-		_next_dispatch = _clock + DISPATCH_EVERY
+		_next_dispatch = _clock + cow_table().dispatch_every
 		_dispatch(players)
 	_play_scares(players)
 
@@ -254,7 +268,7 @@ func _apply_peak_rule(delta: float) -> void:
 
 ## How long a pause lasts for a roll from 0 to 1.
 func pause_seconds(roll: float) -> float:
-	return lerpf(difficulty.backstage_min, difficulty.backstage_max, clampf(roll, 0.0, 1.0))
+	return lerpf(difficulty.backstage_min, difficulty.backstage_max, clampf(roll, 0.0, 1.0)) * cow_table().pause_scale
 
 
 ## Sends every idle monster to the zone of the least recently pressured player: the patrol point
@@ -333,7 +347,7 @@ static func scares_of_chapter(chapter: int) -> Array[String]:
 
 ## True when the key is an event of some chapter.
 static func is_scare_key(key: String) -> bool:
-	if SCARES.has(key):
+	if SCARES.has(key) or LEGACY_SCARES.has(key):
 		return true
 	for chapter: int in SCARES_BY_CHAPTER:
 		if (SCARES_BY_CHAPTER[chapter] as Array).has(key):

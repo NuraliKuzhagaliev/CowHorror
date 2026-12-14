@@ -32,6 +32,15 @@ func tick(delta: float, is_draining: bool) -> void:
 		is_exhausted = false
 
 
+## Gives stamina back at once (a hot coffee). Lifts the exhausted state when the pool is above the recovery bar.
+func add(amount: float) -> void:
+	if amount <= 0.0 or not is_finite(amount):
+		return
+	value = minf(value + amount, MAXIMUM)
+	if value >= recovery_threshold:
+		is_exhausted = false
+
+
 ## Takes a one-off cost, such as a jump.
 func spend(amount: float) -> void:
 	_since_last_use = 0.0

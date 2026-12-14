@@ -9,13 +9,19 @@ const DATA_DIR: String = "res://game/items/data/"
 const SPACING: float = 0.35
 
 
-## Puts the kit of `chapter` in a row starting at `at`. Returns the items for the caller's own use.
+## Puts the kit of `chapter` in a row starting at `at`. Counts follow the story flags (Chapters.kit_for). An item
+## whose data file does not exist yet (the package that owns it has not landed) is skipped with a warning.
+## Returns the items for the caller's own use.
 static func place(level: Node3D, at: Vector3, chapter: int) -> Array[WorldItem]:
 	var placed: Array[WorldItem] = []
-	var kit: Array = Chapters.info(chapter)["kit"]
+	var flags: Dictionary = ChapterDirector.current.flags if ChapterDirector.current != null else {}
 	var index: int = 0
-	for entry: Array in kit:
-		var data: ItemData = load(DATA_DIR + str(entry[0]) + ".tres") as ItemData
+	for entry: Array in Chapters.kit_for(chapter, flags):
+		var path: String = DATA_DIR + str(entry[0]) + ".tres"
+		if not ResourceLoader.exists(path):
+			push_warning("StartKit: no item data %s yet" % path)
+			continue
+		var data: ItemData = load(path) as ItemData
 		for n: int in int(entry[1]):
 			var item: WorldItem = WORLD_ITEM.instantiate() as WorldItem
 			item.name = "Kit_%s_%d" % [entry[0], n]

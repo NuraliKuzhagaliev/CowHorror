@@ -54,7 +54,7 @@ func test_a_missing_or_broken_save_is_refused_not_crashed_on() -> void:
 	file.close()
 	assert_eq(SaveData.load_save(TEST_PATH)["error"], SaveData.DAMAGED)
 	file = FileAccess.open(TEST_PATH, FileAccess.WRITE)
-	file.store_string('{"save_version": 1, "seed": "oops"}')
+	file.store_string('{"save_version": %d, "seed": "oops"}' % SaveData.VERSION)
 	file.close()
 	assert_eq(SaveData.load_save(TEST_PATH)["error"], SaveData.DAMAGED)
 
@@ -153,7 +153,8 @@ func test_odd_world_states_do_not_crash() -> void:
 func test_a_late_visit_to_an_earlier_point_does_not_send_the_team_back() -> void:
 	assert_true(CheckpointService.is_step_back("cp3_2", "cp3_1"))
 	assert_true(CheckpointService.is_step_back("cp4_3", "cp4_0"), "the first point never replaces a later one")
-	assert_false(CheckpointService.is_step_back("cp4_5", "cp4_3"), "chapter 4 is a hub")
+	assert_false(CheckpointService.is_step_back("cp2_5", "cp2_3"), "chapter 2 is a hub")
+	assert_true(CheckpointService.is_step_back("cp4_3", "cp4_2"), "the forest is linear")
 	assert_false(CheckpointService.is_step_back("cp3_1", "cp3_2"))
 	assert_false(CheckpointService.is_step_back("", "cp1_0"))
 	assert_false(CheckpointService.is_step_back("cp3_2", "cp4_0"), "another chapter")

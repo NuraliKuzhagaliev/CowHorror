@@ -26,6 +26,7 @@ func before_each() -> void:
 	add_child_autofree(Notebook.new())
 	add_child_autofree(DialogueDirector.new())
 	_director = add_child_autofree(ChapterDirector.new())
+	_director.profile_path = "user://test_cutscene_story_profile.cfg"  # never the real profile
 	_director.level_requested.connect(func(index: int) -> void: _requested.append(index))
 	_level = add_child_autofree(LEVEL.instantiate())
 	_story = _level.get("story") as Ch1Story
@@ -35,6 +36,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	DirAccess.remove_absolute("user://test_cutscene_story_profile.cfg")
 	CutscenePlayer.enabled = false
 	if _cutscenes != null and is_instance_valid(_cutscenes):
 		_cutscenes.cancel()

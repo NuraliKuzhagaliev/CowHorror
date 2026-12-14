@@ -1,0 +1,20 @@
+keys,en,ru
+RADIO_FILE,Strings of radio,Строки radio
+RADIO_SPEAKER,Radio,Рация
+RADIO_HUD_CHANNEL,CH %d,К %d
+RADIO_HUD_TX,TX,ПЕР
+RADIO_HUD_RX,RX,ПРМ
+RADIO_HUD_IDLE,--,--
+PANEL_PROMPT_OPEN,Open the panel,Открыть щиток
+PANEL_PROMPT_CLOSE,Close the panel,Закрыть щиток
+PANEL_PROMPT_SWITCH,Throw the switch,Включить рубильник
+PANEL_PROMPT_RELAY,Set the time relay,Настроить реле времени
+PANEL_PROMPT_RELAY_STOP,Stop the relay,Остановить реле
+PANEL_MSG_OPEN_FIRST,Open the panel first.,Сначала откройте щиток.
+PANEL_MSG_ALREADY_ON,Already on.,Уже включено.
+PANEL_MSG_RESET,The breaker is resetting. Wait.,Автомат взводится. Подождите.
+PANEL_DIAL_TITLE,Panel %s: time relay,Щиток %s: реле времени
+PANEL_DIAL_LINE,Line monitor,Монитор линии
+PANEL_DIAL_HELP,"Wheel or A / D: 5 s. Q / E: 30 s. Enter: start. Esc: close.","Колесо или A / D: 5 с. Q / E: 30 с. Enter: пуск. Esc: закрыть."
+PANEL_DIAL_START,Start,Пуск
+PANEL_DIAL_CLOSE,Close,Закрыть

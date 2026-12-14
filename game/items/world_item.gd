@@ -47,6 +47,9 @@ var helper_id: int = 0
 
 ## Where the item was put when the level was built: where a lost key item returns to.
 var home: Vector3 = Vector3.ZERO
+## True while the item is shut away in a `SearchSpot`: invisible, out of reach, not simulated. On every peer.
+var dormant: bool = false
+var _dormant_snapshot: Dictionary = {}
 var _speed_before_hit: float = 0.0
 ## 0 in the pocket, 1 in the hand.
 var _draw: float = 0.0
@@ -190,8 +193,40 @@ func get_state() -> Dictionary:
 	return {"state": state, "pos": [at.x, at.y, at.z]}
 
 
+## Shuts the item away (a search spot that was not searched yet) or lets it out. A snapshot restored while it was
+## shut away is kept and applied when it comes out (host).
+func set_dormant(on: bool) -> void:
+	if on == dormant:
+		return
+	dormant = on
+	if on:
+		_leave_hands()
+		state = State.IN_WORLD
+		holder_id = 0
+		helper_id = 0
+		visible = false
+		freeze = true
+		collision_layer = 0
+		collision_mask = 0
+		process_mode = Node.PROCESS_MODE_DISABLED
+		return
+	process_mode = Node.PROCESS_MODE_INHERIT
+	visible = true
+	collision_layer = LAYER
+	collision_mask = MASK
+	freeze = not multiplayer.is_server()
+	sleeping = false
+	if multiplayer.is_server() and not _dormant_snapshot.is_empty():
+		var kept: Dictionary = _dormant_snapshot
+		_dormant_snapshot = {}
+		set_state(kept)
+
+
 ## Host only: a held item goes back to the world; the snapshot's inventories hand it out again.
 func set_state(snapshot: Dictionary) -> void:
+	if dormant:
+		_dormant_snapshot = snapshot
+		return
 	# A fuse lit after the checkpoint must not go off in the restored world, nor a flare burn on.
 	_fuse_id += 1
 	extinguish()

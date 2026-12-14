@@ -51,6 +51,7 @@ const CHASE: Dictionary = {
 	"first_lunge": 20.0, "lunge_every": 25.0, "lunge_warn": 1.2, "lunge_seconds": 2.5, "lunge_bonus": 4.0,
 	"ram_gap": 4.0, "ram_cooldown": 2.5, "ram_recoil_gap": 12.0, "ram_slow": 0.6,
 	"flare_fall_back": 40.0, "flare_immune": 8.0, "retreat_speed": 26.7,
+	"shot_fall_back": 15.0, "shot_immune": 4.0, "road_top_speed": 15.0, "give_up_gap": 60.0, "chase_fuel_floor": 0.05,
 	"bang_fall_back": 12.0, "bottle_fall_back": 5.0, "startle_cooldown": 3.0,
 	"bang_radius": 30.0, "bottle_radius": 19.0,
 	"obstacle_damage": 10.0, "ditch_speed_cap": 9.0,

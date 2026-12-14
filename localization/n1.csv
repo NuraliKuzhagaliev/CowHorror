@@ -1,0 +1,61 @@
+keys,en,ru
+N1_SPK_ARMAN,Arman,Арман
+N1_CARD_01,August 2006.,Август 2006 года.
+N1_CARD_02,They wanted proof.,Им нужны были доказательства.
+N1_ARM_001,"Tonight we film the Rassvet cow. Fifty thousand views, easy!","Сегодня снимаем корову из «Рассвета». Пятьдесят тысяч просмотров, легко!"
+N1_ARM_002,Old men at the bazaar say something eats dogs out by the old farm.,"Старики на базаре говорят, что у старой фермы кто-то жрёт собак."
+N1_ARM_003,"Danil, keep up! Your bike's older than you are.","Данил, не отставай! Твой велик старше тебя."
+N1_ARM_004,"Old petrol station ahead. Pit stop, nature calls.","Впереди старая заправка. Остановка, природа зовёт."
+N1_ARM_010,Nobody's been here since the nineties. Look around. I'm off to the... facilities.,Здесь никого не было с девяностых. Осмотритесь. А я пошёл в... удобства.
+N1_ARM_011,Occupied! Go away!,Занято! Идите отсюда!
+N1_ARM_012,There's something in there. In the hole. It breathed at me!,Там что-то есть. В яме. Оно на меня дышало!
+N1_ARM_012b,"Go on, look! I'm not going back in there.",Ну посмотрите! Я туда больше не пойду.
+N1_ARM_014,Then you use it. I'll go behind that tree.,Ну тогда сами идите. А я схожу вон за то дерево.
+N1_ARM_015,Do you mind? Turn around!,Вы чего? Отвернитесь!
+N1_ARM_016,Fine. Further. Perverts.,Ладно. Дальше пойду. Извращенцы.
+N1_ARM_IDLE_1,Did you see the sky? Not a single light for twenty kilometres.,Видели небо? На двадцать километров ни одного огонька.
+N1_ARM_IDLE_2,"If this cow is real, we're rich.","Если эта корова существует, мы богачи."
+N1_ARM_IDLE_3,Battery's at half. I have to save it for the cow.,Батарея наполовину. Надо беречь для коровы.
+N1_ARM_IDLE_4,My cousin swears he saw it. He doesn't lie. Much.,"Мой двоюродный брат клянётся, что видел. Он не врёт. Почти."
+N1_ARM_IDLE_5,Stop staring. I'm not going anywhere.,Хватит пялиться. Никуда я не денусь.
+N1_ARM_IDLE_6,Mom thinks I'm at a sleepover. Don't tell her.,"Мама думает, что я с ночёвкой. Только не говорите ей."
+N1_GRP_013,"Nothing in here, Arman.","Здесь ничего нет, Арман."
+N1_GRP_020,Arman?! ARMAN!,Арман?! АРМАН!
+N1_GRP_021,That's his jacket. That's blood.,Это его куртка. Это кровь.
+N1_GRP_022,His camera. It was still recording.,Его камера. Она ещё записывала.
+N1_GRP_023,Over by the tree!,"Там, у дерева!"
+N1_GRP_030_G,Guys... a cow. On the road.,Ребята... корова. На дороге.
+N1_GRP_030_S,A cow. On the road.,Корова. На дороге.
+N1_GRP_031,It's covered in blood.,Она вся в крови.
+N1_GRP_032_G,To the bikes! Now!,К великам! Быстро!
+N1_GRP_032_S,To the bike! Now!,К велику! Быстро!
+N1_TAPE_001,"Live from the finest restroom of the steppe! Danil, you'll thank me for this footage.","Прямой эфир из лучшего туалета степи! Данил, ты ещё скажешь мне спасибо за этот кадр."
+N1_TAPE_002,"Hello? Danil, that's not funny.","Эй? Данил, это не смешно."
+N1_HINT_RIDE_E,E: get on a bike.,E: сесть на велосипед.
+N1_HINT_RIDE_W,W: pedal. Follow Arman.,W: крутить педали. Следуйте за Арманом.
+N1_HINT_PLAY_TAPE,The recording will play in a moment.,Сейчас начнётся последняя запись.
+N1_HINT_STUCK,She can't get in... but we can't stay here.,Ей сюда не войти... но и оставаться здесь нельзя.
+N1_HINT_DETOUR,The road's gone. Follow the detour into the field!,Дороги нет. Объезд через поле!
+N1_HINT_RUTS,Stay in the ruts!,Держитесь колеи!
+N1_HINT_KEEP_MOVING,She hears us. Keep moving!,Она нас слышит. Не останавливайтесь!
+N1_OBJ_STATION,Look around the station.,Осмотреть заправку.
+N1_OBJ_TOILET,Check the toilet.,Проверить туалет.
+N1_OBJ_WAIT,Wait for Arman.,Подождать Армана.
+N1_OBJ_FIND,Find Arman.,Найти Армана.
+N1_OBJ_TAPE,Watch the recording.,Посмотреть запись.
+N1_OBJ_FLEE,Get to the bikes!,К великам!
+N1_OBJ_CORN,Get through the field.,Проехать через поле.
+N1_OBJ_FARM,Get to the farm.,Добраться до фермы.
+N1_PROMPT_INSPECT,Inspect,Осмотреть
+N1_PROMPT_LOOK,Look down,Заглянуть вниз
+N1_PROMPT_REGISTER,Open the register,Открыть кассу
+N1_PROMPT_TALK,Talk,Поговорить
+N1_BARK_REGISTER,Three old coins. Better than nothing.,"Три старые монеты. Лучше, чем ничего."
+N1_BARK_FRIDGE,Ugh. Something died in there. A long time ago.,Фу. Там что-то сдохло. Давным-давно.
+N1_DOC_MAP_TITLE,District road map,Карта района
+N1_DOC_MAP_TEXT,"A road map of the district, 1998. The old road runs north past this station. Marked in pencil: the collective farm ""Rassvet"", the village of Karaagash, the forestry.","Дорожная карта района, 1998 год. Старая дорога идёт на север мимо этой заправки. Карандашом отмечены: совхоз «Рассвет», село Карагаш, лесхоз."
+N1_ITEM_CAMCORDER,Video camera,Видеокамера
+N1_SIGN_STATION,PETROL No. 7,АЗС № 7
+N1_SIGN_SHOP,SHOP,МАГАЗИН
+N1_SIGN_DETOUR,DETOUR ->,ОБЪЕЗД ->
+N1_SIGN_FARM,RASSVET,РАССВЕТ

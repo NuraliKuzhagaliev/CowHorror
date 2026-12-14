@@ -9,7 +9,7 @@ const SECTION: String = "keys"
 ## What the controls screen lets the player change.
 const REBINDABLE: Array[StringName] = [
 	&"move_forward", &"move_back", &"move_left", &"move_right", &"sprint", &"crouch", &"jump", &"interact",
-	&"flashlight", &"drop_item", &"notebook", &"phone", &"push_to_talk",
+	&"flashlight", &"drop_item", &"notebook", &"phone", &"push_to_talk", &"aim", &"reload", &"camera_mode",
 ]
 ## Right stick looks around; these actions only exist for the pad.
 const LOOK_ACTIONS: Dictionary[StringName, Array] = {
@@ -22,11 +22,13 @@ const PAD_BUTTONS: Dictionary[StringName, JoyButton] = {
 	&"sprint": JOY_BUTTON_LEFT_STICK, &"slot_next": JOY_BUTTON_RIGHT_SHOULDER, &"slot_prev": JOY_BUTTON_LEFT_SHOULDER,
 	&"drop_item": JOY_BUTTON_DPAD_DOWN, &"notebook": JOY_BUTTON_BACK, &"pause": JOY_BUTTON_START,
 	&"phone": JOY_BUTTON_DPAD_UP, &"use_item": JOY_BUTTON_RIGHT_STICK,
+	# D-pad up is the phone, so NightShot and reload take the other two D-pad directions.
+	&"camera_mode": JOY_BUTTON_DPAD_RIGHT, &"reload": JOY_BUTTON_DPAD_LEFT,
 }
 const PAD_AXES: Dictionary[StringName, Array] = {
 	&"move_left": [JOY_AXIS_LEFT_X, -1.0], &"move_right": [JOY_AXIS_LEFT_X, 1.0],
 	&"move_forward": [JOY_AXIS_LEFT_Y, -1.0], &"move_back": [JOY_AXIS_LEFT_Y, 1.0],
-	&"use_item": [JOY_AXIS_TRIGGER_RIGHT, 1.0],
+	&"use_item": [JOY_AXIS_TRIGGER_RIGHT, 1.0], &"aim": [JOY_AXIS_TRIGGER_LEFT, 1.0],
 }
 const DEADZONE: float = 0.2
 

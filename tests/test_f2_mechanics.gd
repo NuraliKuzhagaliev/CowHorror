@@ -6,6 +6,8 @@ extends GutTest
 
 const MAIN: PackedScene = preload("res://core/main.tscn")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
+## The retired story's chapter 1 level (Main.LEVELS index 4): this test needs its branch puzzle.
+const OLD_CH1_LEVEL: int = 4
 const PROFILE: String = "user://test_f2_profile.cfg"
 const SAVE: String = "user://test_f2_save.json"
 
@@ -32,7 +34,7 @@ func after_each() -> void:
 
 func _save_of_chapter_one(seed_value: int) -> Dictionary:
 	return {
-		"save_version": SaveData.VERSION, "chapter": 1, "level_index": Chapters.level_index(1), "checkpoint_id": "cp1_0",
+		"save_version": SaveData.VERSION, "chapter": 1, "level_index": OLD_CH1_LEVEL, "checkpoint_id": "cp1_0",
 		"seed": seed_value, "spawn": [4.0, 0.0, -9.0], "world": {}, "director": {}, "inventories": {},
 		"notebook": {"objective": "", "entries": []},
 		"flags": {"chapter": 1, "evidence": [], "story": {}, "deaths": 0}, "play_time_s": 12,

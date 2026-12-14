@@ -59,9 +59,9 @@ func test_two_escapes_in_one_zone_escalate_it_and_other_zones_stay_calm() -> voi
 	assert_false(tracker.is_escalated("barn"))
 
 
-func test_nothing_escalates_before_chapter_four() -> void:
+func test_nothing_escalates_before_chapter_three() -> void:
 	var tracker: EscalationTracker = EscalationTracker.new()
-	tracker.reset(3)
+	tracker.reset(2)
 	tracker.record_escape("z")
 	tracker.record_escape("z")
 	assert_false(tracker.is_escalated("z"))
@@ -93,12 +93,12 @@ func test_a_chapter_change_resets_everything() -> void:
 	assert_eq(tracker.chapter, 5)
 
 
-func test_weak_barriers_break_only_in_chapter_four_and_rams_only_in_chapter_five() -> void:
+func test_weak_barriers_break_only_in_chapter_three_and_rams_only_in_chapter_two() -> void:
 	var tracker: EscalationTracker = EscalationTracker.new()
-	for chapter: int in [1, 2, 3, 4, 5]:
+	for chapter: int in [1, 2, 3, 4]:
 		tracker.reset(chapter)
-		assert_eq(tracker.can_break_weak_barriers(), chapter == 4, "barrier in %d" % chapter)
-		assert_eq(tracker.can_ram(), chapter == 5, "ram in %d" % chapter)
+		assert_eq(tracker.can_break_weak_barriers(), chapter == 3, "barrier in %d" % chapter)
+		assert_eq(tracker.can_ram(), chapter == 2, "ram in %d" % chapter)
 
 
 func test_zones_come_from_the_nearest_patrol_point_or_a_grid() -> void:
@@ -168,7 +168,7 @@ func test_a_chapter_change_from_the_story_resets_the_counters() -> void:
 	_escape(2, Vector3.ZERO)
 	var zone: String = _director.escalation.zone_of(get_tree(), Vector3.ZERO)
 	assert_eq(_director.escalation.escapes_in(zone), 2)
-	story.chapter_changed.emit(5)
+	story.chapter_changed.emit(2)
 	assert_eq(_director.escalation.escapes_in(zone), 0)
 	assert_true(MonsterDirector.rams_allowed())
 	assert_false(MonsterDirector.weak_barriers_breakable())

@@ -25,6 +25,10 @@ const FLARE_NOISE: float = 20.0
 const FIRE_COOLDOWN: float = 0.6
 ## A spare battery gives the flashlight half a charge back (docs/GDD.md section 10).
 const BATTERY_REFILL: float = 0.5
+## The right mouse button, R and N while an item with an `ItemTools` handler is in the hands (project.godot).
+const AIM_ACTION: StringName = &"aim"
+const RELOAD_ACTION: StringName = &"reload"
+const CAMERA_MODE_ACTION: StringName = &"camera_mode"
 
 @export var player: Player
 
@@ -34,6 +38,9 @@ var model: InventoryModel = InventoryModel.new()
 var _items: Dictionary[String, WorldItem] = {}
 var _charge: float = -1.0
 var _next_shot: float = 0.0
+## The item and handler that got `aim_changed(true)` and are waiting for the false (owner's peer only).
+var _aim_item: WorldItem
+var _aim_handler: ItemTools.Handler
 
 
 static func throw_speed(charge: float) -> float:
@@ -48,16 +55,27 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not is_multiplayer_authority() or player.is_dead or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		_charge = -1.0
+		tool_aim(false)
 		return
+	_update_tool_aim()
 	for slot: int in SELECT_ACTIONS.size():
-		if Input.is_action_just_pressed(SELECT_ACTIONS[slot]):
+		if Input.is_action_just_pressed(SELECT_ACTIONS[slot]) and not is_aiming():
 			ask_select(slot)
 	if Input.is_action_just_pressed(NEXT_ACTION):
-		ask_select(model.selected + 1)
+		_wheel(ItemTools.ZOOM_OUT, model.selected + 1)
 	if Input.is_action_just_pressed(PREVIOUS_ACTION):
-		ask_select(model.selected - 1)
+		_wheel(ItemTools.ZOOM_IN, model.selected - 1)
 	if Input.is_action_just_pressed(DROP_ACTION):
 		_request_drop.rpc_id(1)
+	_tool_keys()
+	if ItemTools.handler_of(held_item()) != null:
+		# A camcorder, a shotgun, a walkie: the left button belongs to the tool, not to the throw.
+		_charge = -1.0
+		if Input.is_action_just_pressed(THROW_ACTION):
+			tool_use(true)
+		elif Input.is_action_just_released(THROW_ACTION):
+			tool_use(false)
+		return
 	if Input.is_action_just_pressed(THROW_ACTION):
 		_charge = 0.0
 	elif _charge >= 0.0:
@@ -73,6 +91,83 @@ func _process(delta: float) -> void:
 			_request_throw.rpc_id(1, _charge, aim)
 			(player.get_node(^"Sync") as PlayerSync).gesture(&"throw")
 		_charge = -1.0
+
+
+# ---- tools with a handler (ItemTools) -------------------------------------------------------------
+
+## The use button went down (true) or up (false) with the item in the hands. True when a handler took it.
+func tool_use(pressed: bool) -> bool:
+	var item: WorldItem = held_item()
+	var handler: ItemTools.Handler = ItemTools.handler_of(item)
+	if handler == null:
+		return false
+	if pressed:
+		handler.use_pressed(player, item)
+	else:
+		handler.use_released(player, item)
+	return true
+
+
+## The aim button went down or up. Aiming ends by itself when the item leaves the hands. True when a handler took it.
+func tool_aim(on: bool) -> bool:
+	if not on:
+		if _aim_handler == null:
+			return false
+		var handler: ItemTools.Handler = _aim_handler
+		var item: WorldItem = _aim_item if is_instance_valid(_aim_item) else null
+		_aim_handler = null
+		_aim_item = null
+		handler.aim_changed(player, item, false)
+		return true
+	var held: WorldItem = held_item()
+	var wanted: ItemTools.Handler = ItemTools.handler_of(held)
+	if wanted == null or (_aim_handler != null and _aim_item == held):
+		return wanted != null
+	tool_aim(false)
+	_aim_handler = wanted
+	_aim_item = held
+	wanted.aim_changed(player, held, true)
+	return true
+
+
+func is_aiming() -> bool:
+	return _aim_handler != null
+
+
+## ZOOM_IN, ZOOM_OUT, RELOAD or CAMERA_MODE for the held item's handler. True when a handler took it.
+func tool_secondary(action: StringName) -> bool:
+	var item: WorldItem = held_item()
+	var handler: ItemTools.Handler = ItemTools.handler_of(item)
+	if handler == null:
+		return false
+	handler.secondary(player, item, action)
+	return true
+
+
+## Follows the aim button; changing the held item ends the aim of the old one.
+func _update_tool_aim() -> void:
+	var held: WorldItem = held_item()
+	if _aim_handler != null and (held != _aim_item or not Input.is_action_pressed(AIM_ACTION)):
+		tool_aim(false)
+	if _aim_handler == null and Input.is_action_pressed(AIM_ACTION):
+		tool_aim(true)
+
+
+## The mouse wheel zooms while aiming, otherwise it changes the slot.
+func _wheel(zoom: StringName, slot: int) -> void:
+	if is_aiming():
+		tool_secondary(zoom)
+	else:
+		ask_select(slot)
+
+
+## R and N. R is the bike's bell while riding a bike, so it is the tool's only when not on one.
+func _tool_keys() -> void:
+	var on_bike: bool = player.vehicle != null and is_instance_valid(player.vehicle) and player.vehicle.kind == Vehicle.Kind.BIKE
+	if InputMap.has_action(RELOAD_ACTION) and Input.is_action_just_pressed(RELOAD_ACTION) and not on_bike:
+		tool_secondary(ItemTools.RELOAD)
+	if InputMap.has_action(CAMERA_MODE_ACTION) and Input.is_action_just_pressed(CAMERA_MODE_ACTION):
+		tool_secondary(ItemTools.CAMERA_MODE)
 
 
 func speed_factor() -> float:

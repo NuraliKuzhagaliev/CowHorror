@@ -70,6 +70,23 @@ func read_note(player: Player, title_key: String, text_key: String, codes: Dicti
 		_open_reader.rpc_id(peer_id, entry)
 
 
+## Host only: a page that is kept up to date under an `id` (the repair checklist): the first call adds it, every later
+## call replaces its text in place (same position in the notebook). `codes` fill {placeholders} of the text.
+func set_page(id: String, title_key: String, text_key: String, codes: Dictionary = {}) -> void:
+	if id == "":
+		push_error("Notebook.set_page: an id is needed")
+		return
+	_apply_page.rpc({"id": id, "title": title_key, "text": text_key, "codes": codes})
+
+
+## The page set with `set_page`, or {}.
+func page(id: String) -> Dictionary:
+	for entry: Dictionary in entries:
+		if entry.get("id", "") == id:
+			return entry
+	return {}
+
+
 ## Host only: a hint page, written without anybody reading it.
 func add_hint(title_key: String, text_key: String) -> void:
 	if not has_note(text_key):
@@ -81,6 +98,17 @@ func has_note(text_key: String) -> bool:
 		if entry["text"] == text_key:
 			return true
 	return false
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_page(entry: Dictionary) -> void:
+	for index: int in entries.size():
+		if entries[index].get("id", "") == entry["id"]:
+			entries[index] = entry
+			changed.emit()
+			return
+	entries.append(entry)
+	changed.emit()
 
 
 @rpc("authority", "call_local", "reliable")

@@ -1,0 +1,52 @@
+keys,en,ru
+N4_FILE,Strings of n4,Строки n4
+N4_PROMPT_RADIO,Use the radio,Включить рацию
+N4_PROMPT_WATCH,Look at the monitor,Посмотреть на монитор
+N4_PROMPT_COFFEE,Pour hot coffee,Налить горячий кофе
+N4_PROMPT_INSPECT,Look,Осмотреть
+N4_LABEL_DIAGRAM,LINE DIAGRAM,СХЕМА ЛИНИИ
+N4_LABEL_CCTV,CCTV,КАМЕРА
+N4_MSG_DEAD,Dead. No power.,Мёртвая. Нет питания.
+N4_MSG_STATIC,Only static.,Один шум.
+N4_MSG_LINE_OPEN,The line is open. Send the recordings from the PC.,Связь есть. Отправьте записи с компьютера.
+N4_MSG_COFFEE,Hot coffee. You feel steadier.,Горячий кофе. Стало спокойнее.
+N4_MSG_CCTV,The monitor shows the door and the clearing. Nobody there.,На мониторе дверь и поляна. Никого.
+N4_OBJ_TOWER,Get inside the tower.,Зайти в вышку.
+N4_OBJ_RADIO,Call for help on the radio.,Позвать на помощь по рации.
+N4_OBJ_WAIT,Wait for Stepanych.,Подождать Степаныча.
+N4_OBJ_PANELS,Restore the power: read the diagram.,Вернуть свет: прочитать схему.
+N4_OBJ_SYNC,Switch all three panels at once.,Включить все три щитка одновременно.
+N4_OBJ_RETURN,"Back to the tower, into the light.","Назад к вышке, в круг света."
+N4_OBJ_UPLOAD,Send the recordings from the PC.,Отправить записи с компьютера.
+N4_OBJ_FILM,Film the cow clearly from the light.,Снять корову чётко из круга света.
+N4_SPK_STEPANYCH,Stepanych,Степаныч
+N4_SPK_KORDON,Kordon,Кордон
+N4_SPK_HINT,You think,Мысль
+N4_STE_001,Whoa! Who are you? Scared me half to death.,Ой! Вы кто? Чуть до смерти не напугали.
+N4_GRP_001_G,"Sorry! Please, we need help.","Простите! Пожалуйста, нам нужна помощь."
+N4_GRP_001_S,"Sorry! Please, I need help.","Простите! Пожалуйста, мне нужна помощь."
+N4_GRP_002_G,There's a cow... it killed the police!,Там корова... она убила полицейских!
+N4_GRP_002_S,There's a cow... it killed the police!,Там корова... она убила полицейских!
+N4_STE_003,"A cow. Right. Sit down, have some tea, you're shaking.","Корова. Ну да. Присядьте, выпейте чаю, вас трясёт."
+N4_STE_004,Use the radio if you like. Channel three is the district.,"Рация там, если хотите. Третий канал это район."
+N4_STE_005,Nobody at night. Odd.,Ночью никого. Странно.
+N4_STE_010,"Again. The line trips every week. Stay inside, I'll reset the panel.","Опять. Линия выбивает каждую неделю. Сидите тут, я схожу к щитку."
+N4_STE_RADIO,...the panel's fine... hold on... something big in the trees-,...щиток в порядке... погодите... что-то большое в деревьях-
+N4_GRP_020_G,It's Stepanych... oh god.,Это Степаныч... боже.
+N4_GRP_020_S,It's Stepanych... oh god.,Это Степаныч... боже.
+N4_GRP_030_G,A cow. A huge one. We're at the Karaagash forest tower.,Корова. Огромная. Мы на вышке Карагашского леса.
+N4_GRP_030_S,A cow. A huge one. I'm at the Karaagash forest tower.,Корова. Огромная. Я на вышке Карагашского леса.
+N4_KOR_001,"Kordon, duty officer. Identify yourself.","Кордон, дежурный. Назовитесь."
+N4_KOR_002,"A cow. ...If you have footage, send it to our duty mail. The forestry PC has a satellite link.","Корова. ...Если есть съёмка, отправьте на нашу дежурную почту. У лесничества на компьютере спутниковая связь."
+N4_KOR_010,...Copy. Stay in the light. A helicopter at first light. Kordon out.,"...Принято. Оставайтесь на свету. Вертолёт на рассвете. Кордон, конец связи."
+N4_KOR_020,Can't make anything out. We need a clear shot of the animal.,Ничего не разобрать. Нужен чёткий кадр животного.
+N4_BARK_POWER,The lights! Back to the tower!,Свет! Назад к вышке!
+N4_HINT_SYNC_1,"We have to throw them together, on a count.","Их надо включить вместе, по счёту."
+N4_HINT_SYNC_2,Each panel has a time relay: set them so they all finish together.,"На каждом щитке есть реле времени: выставьте их так, чтобы все сработали вместе."
+N4_HINT_SYNC_3,"Throw all three switches within 2 seconds: count down on the walkies, or set the relays so they run out together (the first one longest, then each next one to what is left; the shortest round is A, then C, then B).","Включите все три рубильника в пределах 2 секунд: считайте по рациям или выставьте реле так, чтобы они сработали вместе (первое самое длинное, каждое следующее на оставшееся время; короче всего обойти A, потом C, потом B)."
+N4_HINT_COUNTDOWN,...three... two... one... now. Together.,...три... два... один... сейчас. Вместе.
+N4_HINT_ZOOM,Zoom in. Hold still.,Приблизьте. Не двигайтесь.
+N4_NOTE_LINE_TITLE,Line diagram,Схема линии
+N4_DOC_LINE,"LINE 6 KV, THREE PHASES. Panels A, B, C close the line only together: all three switches must be thrown within 2 seconds, otherwise the breaker trips and resets for 10 seconds. Each panel has a time relay (10-240 s): it throws the switch by itself when it runs out. Set the relays to finish together.","ЛИНИЯ 6 кВ, ТРИ ФАЗЫ. Щитки A, B, C замыкают линию только вместе: все три рубильника надо включить в пределах 2 секунд, иначе автомат выбьет и будет сбрасываться 10 секунд. На каждом щитке есть реле времени (10-240 с): когда оно выйдет, оно само включит рубильник. Выставьте реле так, чтобы они закончились вместе."
+N4_END_SIGNAL_LINE,Stay in the light. Morning is coming.,Оставайтесь на свету. Скоро утро.
+N4_END_STATIC_LINE,...hello? ...is anyone there?...,...алло? ...кто-нибудь?...

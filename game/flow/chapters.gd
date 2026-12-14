@@ -1,41 +1,54 @@
 class_name Chapters
 extends RefCounted
-## The story in order (docs/GDD.md section 8). Pure data and rules, no nodes, so it is easy to test.
-## Chapters 4 and 5 share one level (the farm): chapter 5 starts with a title card, not a loading screen.
+## The story in order: the four chapters of the first act (docs/story/NEW_STORY_SPEC.md section 0.1). Pure data and
+## rules, no nodes, so it is easy to test. Every chapter has its own level (Main.LEVELS 8-11).
+## The old five-chapter story (levels 4-7) is no longer reachable from here; its files stay in the repository.
 
-const ENDING_A: StringName = &"A"
-const ENDING_B: StringName = &"B"
-const ENDING_C: StringName = &"C"
-const EVIDENCE: Array[StringName] = [&"E1", &"E2", &"E3", &"E4", &"E5", &"E6", &"E7"]
-## Without these the story cannot go on (GDD section 15); the other five only count for ending C.
-const REQUIRED_EVIDENCE: Array[StringName] = [&"E3", &"E7"]
+## The two endings of the first act.
+const ENDING_SIGNAL: StringName = &"SIGNAL"
+const ENDING_STATIC: StringName = &"STATIC"
+const ENDINGS: Array[StringName] = [ENDING_SIGNAL, ENDING_STATIC]
+## Evidence items E1-E7 belong to the retired story: the ids are only kept so that old saves and levels still load.
+const LEGACY_EVIDENCE: Array[StringName] = [&"E1", &"E2", &"E3", &"E4", &"E5", &"E6", &"E7"]
 
-## `level` is the index in Main.LEVELS. `kit` lists what the team starts with: [item file, count].
+## `level` is the index in Main.LEVELS. `kit` lists what the team starts with, one entry per item:
+## [item file, count, condition flag (optional)]. A count is an int or "flag:<name>" (read from the story flags); a
+## condition names a bool flag that must be true. See `kit_for`.
 const TABLE: Array[Dictionary] = [
 	{
-		"id": 1, "level": 4, "title": "CH1_TITLE", "subtitle": "CH1_SUB", "objective": "OBJ_CH1_START",
-		"checkpoint": "cp1_0", "kit": [],
+		"id": 1, "level": 8, "title": "N1_TITLE", "subtitle": "N1_SUB", "objective": "N1_OBJ_RIDE",
+		"checkpoint": "cp1_0", "kit": [], "permadeath": false,
 	},
 	{
-		"id": 2, "level": 5, "title": "CH2_TITLE", "subtitle": "CH2_SUB", "objective": "OBJ_CH2_START",
-		"checkpoint": "cp2_0", "kit": [],
+		"id": 2, "level": 9, "title": "N2_TITLE", "subtitle": "N2_SUB", "objective": "N2_OBJ_HELP",
+		"checkpoint": "cp2_0", "kit": [["camcorder", 1]], "permadeath": false,
 	},
 	{
-		"id": 3, "level": 6, "title": "CH3_TITLE", "subtitle": "CH3_SUB", "objective": "OBJ_CH3_START",
-		"checkpoint": "cp3_0", "kit": [["flare_pistol", 1], ["flare_round", 2]],
+		"id": 3, "level": 10, "title": "N3_TITLE", "subtitle": "N3_SUB", "objective": "N3_OBJ_FUEL",
+		"checkpoint": "cp3_0", "permadeath": false,
+		"kit": [["camcorder", 1], ["shotgun", 1, "has_shotgun"], ["shell", "flag:shells"]],
 	},
 	{
-		"id": 4, "level": 7, "title": "CH4_TITLE", "subtitle": "CH4_SUB", "objective": "OBJ_CH4_START",
-		"checkpoint": "cp4_0", "kit": [["flare_pistol", 1], ["flare_round", 1]],
-	},
-	{
-		"id": 5, "level": 7, "title": "CH5_TITLE", "subtitle": "CH5_SUB", "objective": "OBJ_CH5_START",
-		"checkpoint": "cp5_0", "kit": [["flare_pistol", 1], ["flare_round", 1]],
+		"id": 4, "level": 11, "title": "N4_TITLE", "subtitle": "N4_SUB", "objective": "N4_OBJ_TRAIL",
+		"checkpoint": "cp4_0", "permadeath": true,
+		"kit": [
+			["camcorder", 1], ["shotgun", 1, "has_shotgun"], ["shell", "flag:shells"],
+			["flare_pistol", 1, "police_believed"], ["flare_round", "flag:flares", "police_believed"],
+		],
 	},
 ]
 
+## What a chapter picked from the chapter list starts with (no earlier chapter wrote the flags): M18.4.
+const KIT_DEFAULTS: Dictionary[int, Dictionary] = {
+	3: {"has_shotgun": true, "shells": 4},
+	4: {"has_shotgun": true, "shells": 2},
+}
+
 ## The ending texts, one card each, in order (the keys live in localization/flow.csv).
 const ENDING_CARDS: Dictionary = {
+	&"SIGNAL": ["END_SIGNAL_1", "END_SIGNAL_2", "END_SIGNAL_3", "END_TO_BE_CONTINUED"],
+	&"STATIC": ["END_STATIC_1", "END_STATIC_2", "END_STATIC_3", "END_TO_BE_CONTINUED"],
+	# The retired story's endings (the old levels still end with them).
 	&"A": ["END_A_1", "END_A_2", "END_A_3"],
 	&"B": ["END_B_1", "END_B_2", "END_B_3"],
 	&"C": ["END_C_1", "END_C_2", "END_C_3"],
@@ -55,7 +68,12 @@ static func level_index(chapter: int) -> int:
 	return int(info(chapter)["level"])
 
 
-## True when going from this chapter to the next needs a new level (4 to 5 does not).
+## True when a dead player stays dead in this chapter (no doom, no revive at a checkpoint).
+static func is_permadeath(chapter: int) -> bool:
+	return bool(info(chapter).get("permadeath", false))
+
+
+## True when going from this chapter to the next needs a new level (every chapter has its own).
 static func needs_new_level(chapter: int) -> bool:
 	if chapter >= TABLE.size():
 		return false
@@ -63,6 +81,7 @@ static func needs_new_level(chapter: int) -> bool:
 
 
 ## The chapter whose level this is, for a save that only knows the level (the first one in it).
+## 1 when no chapter is played there (a sandbox, an old level).
 static func first_chapter_in(level: int) -> int:
 	for entry: Dictionary in TABLE:
 		if int(entry["level"]) == level:
@@ -70,29 +89,55 @@ static func first_chapter_in(level: int) -> int:
 	return 1
 
 
-## C beats B beats A (GDD section 15): every piece of evidence wins; otherwise a burned barn.
-static func ending_for(evidence: Array, barn_burned: bool) -> StringName:
+## SIGNAL when the military were convinced (flag `military_convinced`), else STATIC.
+static func ending_for(flags: Dictionary) -> StringName:
+	var convinced: Variant = flags.get("military_convinced", false)
+	return ENDING_SIGNAL if convinced is bool and convinced else ENDING_STATIC
+
+
+## The ending ending the run of the retired story (kept for the old levels): C beats B beats A.
+static func legacy_ending_for(evidence: Array, barn_burned: bool) -> StringName:
 	var all_found: bool = true
-	for id: StringName in EVIDENCE:
+	for id: StringName in LEGACY_EVIDENCE:
 		if not evidence.has(id):
 			all_found = false
 	if all_found:
-		return ENDING_C
-	return ENDING_B if barn_burned else ENDING_A
+		return &"C"
+	return &"B" if barn_burned else &"A"
 
 
-## The required evidence a chapter must have produced before it may end: Arman's phone (E3) in
-## chapter 3, Bekov's badge (E7) in chapter 4, where it lies in the cellar (GDD section 15).
-const REQUIRED_BY_CHAPTER: Dictionary[int, StringName] = {3: &"E3", 4: &"E7"}
-
-
-## What is still missing for this chapter to end: empty when the team may go on.
-static func missing_evidence(chapter: int, collected: Array) -> Array[StringName]:
-	var missing: Array[StringName] = []
-	if REQUIRED_BY_CHAPTER.has(chapter) and not collected.has(REQUIRED_BY_CHAPTER[chapter]):
-		missing.append(REQUIRED_BY_CHAPTER[chapter])
-	return missing
+## The new story has no required evidence: video clips replace it. Kept for callers; always empty.
+static func missing_evidence(_chapter: int, _collected: Array) -> Array[StringName]:
+	return []
 
 
 static func is_known_evidence(id: StringName) -> bool:
-	return EVIDENCE.has(id)
+	return LEGACY_EVIDENCE.has(id)
+
+
+static func is_known_ending(ending: StringName) -> bool:
+	return ENDINGS.has(ending)
+
+
+## What the team starts `chapter` with: [[item file, count], ...], counts resolved against the story `flags`.
+## A flag that is not in `flags` at all takes its value from KIT_DEFAULTS (a chapter picked from the list).
+static func kit_for(chapter: int, flags: Dictionary) -> Array[Array]:
+	var resolved: Array[Array] = []
+	var defaults: Dictionary = KIT_DEFAULTS.get(chapter, {}) as Dictionary
+	for entry: Array in info(chapter)["kit"]:
+		if entry.size() > 2 and not bool(_flag(flags, defaults, str(entry[2]))):
+			continue
+		var amount: int = 0
+		if entry[1] is String:
+			amount = int(_flag(flags, defaults, String(entry[1]).trim_prefix("flag:")))
+		else:
+			amount = int(entry[1])
+		if amount > 0:
+			resolved.append([str(entry[0]), amount])
+	return resolved
+
+
+static func _flag(flags: Dictionary, defaults: Dictionary, flag_name: String) -> Variant:
+	if flags.has(flag_name):
+		return flags[flag_name]
+	return defaults.get(flag_name, 0)

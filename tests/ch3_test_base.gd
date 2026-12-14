@@ -18,12 +18,15 @@ var _chapters: ChapterDirector
 var _messages: Array[String] = []
 var _noises: Array[Dictionary] = []
 var _toggle_before: bool = true
+var _toggle_saved: bool = false
 
 
 ## Builds the world: `count` players (the first is the local one), then the level.
 func _start(count: int = 1) -> void:
 	TranslationServer.set_locale("en")
-	_toggle_before = Settings.crouch_toggle
+	if not _toggle_saved:
+		_toggle_before = Settings.crouch_toggle
+		_toggle_saved = true
 	Settings.crouch_toggle = false
 	Engine.physics_ticks_per_second = TICKS * SPEED_UP
 	Engine.time_scale = float(SPEED_UP)
@@ -57,6 +60,7 @@ func after_each() -> void:
 	Engine.physics_ticks_per_second = TICKS
 	Input.action_release(&"crouch")
 	Settings.crouch_toggle = _toggle_before
+	_toggle_saved = false
 	_players.clear()
 
 

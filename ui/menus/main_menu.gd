@@ -12,6 +12,7 @@ signal join_requested(address: String)
 
 var _buttons: VBoxContainer
 var _chapter_list: VBoxContainer
+var _header: Array[Control] = []
 var _join_line: HBoxContainer
 var _address: LineEdit
 var _settings: SettingsMenu
@@ -39,6 +40,7 @@ func _ready() -> void:
 	title.add_theme_font_size_override(&"font_size", 56)
 	title.add_theme_color_override(&"font_color", Color(0.85, 0.2, 0.15))
 	_buttons.add_child(title)
+	_header.append(title)
 	var best: int = Profile.new().best_seconds("barn_east")
 	if best >= 0:
 		var record: Label = Label.new()
@@ -46,6 +48,15 @@ func _ready() -> void:
 		record.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		record.add_theme_color_override(&"font_color", Color(0.7, 0.7, 0.7))
 		_buttons.add_child(record)
+		_header.append(record)
+	var endings: int = Profile.new().endings_found()
+	if endings > 0:
+		var seen: Label = Label.new()
+		seen.text = tr("MENU_ENDINGS") % [endings, Profile.ENDINGS_TOTAL]
+		seen.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		seen.add_theme_color_override(&"font_color", Color(0.7, 0.7, 0.7))
+		_buttons.add_child(seen)
+		_header.append(seen)
 	for entry: Array in [
 		["MENU_SOLO", _on_solo], ["MENU_CONTINUE", _on_continue], ["MENU_CHAPTERS", _toggle_chapters], ["MENU_HOST_STEAM", _on_host],
 		["MENU_JOIN", _show_join], ["UI_SETTINGS", _open_settings], ["MENU_CREDITS", _open_credits], ["UI_QUIT", _quit],
@@ -80,6 +91,16 @@ func _ready() -> void:
 	_credits.visible = false
 	_credits.closed.connect(_close_credits)
 	add_child(_credits)
+	# A save of the retired story cannot be continued: the button is hidden and a line says why.
+	if SaveData.is_old_version():
+		for child: Node in _buttons.get_children():
+			if child is Button and (child as Button).text == tr("MENU_CONTINUE"):
+				child.visible = false
+		var old: Label = Label.new()
+		old.text = tr("MSG_SAVE_OLD")
+		old.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		old.add_theme_color_override(&"font_color", Color(0.8, 0.5, 0.3))
+		_buttons.add_child(old)
 	# The first button takes the focus, so a gamepad or the keyboard can drive the menu at once.
 	for child: Node in _buttons.get_children():
 		if child is Button:
@@ -119,6 +140,9 @@ func _on_host() -> void:
 ## Lists the chapters this player has reached; a chapter started from here has no earlier evidence.
 func _toggle_chapters() -> void:
 	_chapter_list.visible = not _chapter_list.visible
+	# The open list needs the room of the title lines to fit a 720 px window.
+	for line: Control in _header:
+		line.visible = not _chapter_list.visible
 	for child: Node in _chapter_list.get_children():
 		child.queue_free()
 	if not _chapter_list.visible:
@@ -126,7 +150,8 @@ func _toggle_chapters() -> void:
 	var reached: int = Profile.new().reached_chapter()
 	for chapter: int in range(1, reached + 1):
 		var button: Button = Button.new()
-		button.text = "%d. %s" % [chapter, tr(String(Chapters.info(chapter)["title"]))]
+		button.text = tr(String(Chapters.info(chapter)["title"]))
+		button.custom_minimum_size = Vector2(300.0, 34.0)
 		button.pressed.connect(_on_chapter.bind(chapter))
 		_chapter_list.add_child(button)
 

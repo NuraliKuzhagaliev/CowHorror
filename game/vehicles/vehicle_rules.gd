@@ -1,0 +1,106 @@
+class_name VehicleRules
+extends RefCounted
+## The pure rules of vehicles, fuel and seat actions (docs/story/NEW_MECHANICS.md M9, M10, M13). No nodes: tests read these.
+
+# ---- M9: bike caps per surface -------------------------------------------------------------------
+const BIKE_CAPS: Dictionary[StringName, float] = {&"ruts": 9.0, &"corn": 3.5, &"grass": 8.0, &"dirt": 12.0}
+## Steering strength on a surface (the corn is thick).
+const BIKE_STEER: Dictionary[StringName, float] = {&"corn": 0.6}
+## Corn rustle: heard this far, no more often than this, only above this speed.
+const CORN_NOISE_RADIUS: float = 10.0
+const CORN_NOISE_MIN_SPEED: float = 2.0
+
+# ---- M13: fuel -----------------------------------------------------------------------------------
+const BURN_ROAD_PER_KM: float = 0.18
+const BURN_OFFROAD_PER_KM: float = 0.25
+const BURN_IDLE_PER_HOUR: float = 0.8
+const IDLE_SPEED: float = 1.0
+const SPUTTER_SECONDS: float = 2.0
+const ROAD_SURFACES: Array[StringName] = [&"road", &"asphalt", &"concrete"]
+## Pouring speed of a can into a tank.
+const POUR_LITRES_PER_SECOND: float = 2.0
+const POUR_MIN_SECONDS: float = 1.5
+const RESERVE_LITRES: float = 5.0
+
+# ---- M10: seat actions ---------------------------------------------------------------------------
+## Holding E shorter than this is a tap (get off); longer is the seat's action.
+const TAP_MAX: float = 0.3
+const CRANK_HOLD: float = 1.5
+const CRANK_SECONDS: float = 1.2
+const COUGH_ATTEMPTS: int = 2
+const GLOVEBOX_HOLD: float = 0.6
+const SEARCH_HOLD: float = 2.0
+const GLOVEBOX_MAX_SPEED: float = 2.0
+const CRANK_NOISE: float = 20.0
+const HEADLIGHT_RANGE: float = 35.0
+const HEADLIGHT_CONE_DEG: float = 40.0
+
+enum SeatAction { NONE, CRANK, GLOVEBOX, SEARCH }
+
+
+static func is_road(surface: StringName) -> bool:
+	return ROAD_SURFACES.has(surface)
+
+
+## Litres burnt in `delta` seconds by a running engine at `speed` on `surface`.
+static func burn(surface: StringName, speed: float, delta: float) -> float:
+	if absf(speed) < IDLE_SPEED:
+		return BURN_IDLE_PER_HOUR / 3600.0 * delta
+	var per_km: float = BURN_ROAD_PER_KM if is_road(surface) else BURN_OFFROAD_PER_KM
+	return per_km / 1000.0 * absf(speed) * delta
+
+
+## The bike's top speed on a surface (a faster top speed than the cap is cut down, a slower one is kept).
+static func bike_cap(surface: StringName, top: float) -> float:
+	return minf(top, BIKE_CAPS.get(surface, top))
+
+
+static func bike_steer_factor(surface: StringName) -> float:
+	return BIKE_STEER.get(surface, 1.0)
+
+
+## Which action holding E gives in a seat.
+static func seat_action(seat: int, engine_off: bool, ignition_required: bool, speed: float) -> SeatAction:
+	if seat == 0:
+		if ignition_required and engine_off:
+			return SeatAction.CRANK
+		return SeatAction.GLOVEBOX if absf(speed) < GLOVEBOX_MAX_SPEED else SeatAction.NONE
+	if seat == 1:
+		return SeatAction.GLOVEBOX
+	return SeatAction.SEARCH
+
+
+static func hold_seconds(action: SeatAction) -> float:
+	match action:
+		SeatAction.CRANK:
+			return CRANK_HOLD
+		SeatAction.GLOVEBOX:
+			return GLOVEBOX_HOLD
+		SeatAction.SEARCH:
+			return SEARCH_HOLD
+	return 0.0
+
+
+## The seat a rider moves to when cycling: the next free one after `from`, or -1. The driver's seat (0) is left only
+## when `may_leave_driver` and is never taken by cycling from another seat unless it is empty and `may_take_driver`.
+static func next_seat(occupants: Array[int], from: int, may_leave_driver: bool) -> int:
+	if from == 0 and not may_leave_driver:
+		return -1
+	var count: int = occupants.size()
+	for step: int in range(1, count):
+		var seat: int = (from + step) % count
+		if occupants[seat] == 0:
+			return seat
+	return -1
+
+
+## Seconds a pour takes: litres / 2 per second, at least 1.5 s.
+static func pour_seconds(litres: float) -> float:
+	return maxf(litres / POUR_LITRES_PER_SECOND, POUR_MIN_SECONDS)
+
+
+## A crank outcome: &"run", &"cough" (first start after a repair) or &"fail" (no fuel or `can_start` says no).
+static func crank_result(has_fuel: bool, can_start_ok: bool, coughs_left: int) -> StringName:
+	if not has_fuel or not can_start_ok:
+		return &"fail"
+	return &"cough" if coughs_left > 0 else &"run"

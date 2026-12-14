@@ -18,7 +18,7 @@ var _sway_time: float = 0.0
 
 
 func _process(delta: float) -> void:
-	fov = Settings.field_of_view
+	fov = player.fov_override if player.fov_override > 0.0 else Settings.field_of_view
 	_update_bob(delta)
 	_update_shake(delta)
 	_sway_time += delta

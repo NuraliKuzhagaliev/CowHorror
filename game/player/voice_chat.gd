@@ -7,6 +7,8 @@ extends Node3D
 signal heard(radius: float)
 
 const ACTION: StringName = &"push_to_talk"
+## The walkie-talkie key (B): talks through the handset in any slot (docs/story/NEW_MECHANICS.md M14).
+const WALKIE_ACTION: StringName = &"walkie_talkie"
 ## Full volume up to here, silent from MAX_DISTANCE.
 const NEAR_DISTANCE: float = 10.0
 const MAX_DISTANCE: float = 30.0
@@ -39,11 +41,16 @@ var _gate_open: float = 0.0
 var _speaker: AudioStreamPlayer3D
 var _window_start: int = 0
 var _window_packets: int = 0
+var _walkie_down: bool = false
 
 
 func _ready() -> void:
 	heard.connect(_on_heard)
+	WalkieHub.ensure(get_tree())
 	if is_multiplayer_authority():
+		var display: WalkieHud = WalkieHud.new()
+		display.name = "WalkieHud"
+		add_child(display)
 		return
 	set_process(false)
 	_speaker = AudioStreamPlayer3D.new()
@@ -74,6 +81,7 @@ func _notification(what: int) -> void:
 
 
 func _process(delta: float) -> void:
+	_follow_walkie_key()
 	var wanted: bool = _wants_to_record()
 	if wanted and not _is_recording:
 		_is_recording = true
@@ -154,10 +162,29 @@ func _on_heard(radius: float) -> void:
 	NoiseSystem.report(global_position, radius, NoiseSystem.Kind.VOICE, get_multiplayer_authority())
 
 
+## B went down or up: the host is asked to open or close the handset (it keeps the battery and the crackle noise).
+func _follow_walkie_key() -> void:
+	var down: bool = Input.is_action_pressed(WALKIE_ACTION) and _can_use_walkie()
+	if down == _walkie_down:
+		return
+	_walkie_down = down
+	WalkieHub.ensure(get_tree()).ask_transmit(down)
+
+
+## Whether this player has a handset to talk through and a mic to talk with.
+func _can_use_walkie() -> bool:
+	var me: Player = get_parent() as Player
+	if me == null or me.is_dead or multiplayer.get_peers().is_empty() or Settings.voice_mode == Settings.VoiceMode.OFF:
+		return false
+	return WalkieHub.handset_of(get_tree(), get_multiplayer_authority()) != null
+
+
 func _wants_to_record() -> bool:
 	# Alone there is nobody to talk to, so the microphone stays off.
 	if multiplayer.get_peers().is_empty():
 		return false
+	if _walkie_down:
+		return true
 	match Settings.voice_mode:
 		Settings.VoiceMode.OPEN_MIC:
 			return true
@@ -218,5 +245,7 @@ func _receive(data: PackedByteArray, detection: int) -> void:
 	var frames: PackedVector2Array = pcm_to_frames(sound)
 	if playback != null and not frames.is_empty():
 		playback.push_buffer(frames.slice(0, playback.get_frames_available()))
+	if not frames.is_empty():
+		WalkieHub.ensure(get_tree()).deliver_voice(get_multiplayer_authority(), global_position, frames)
 	if multiplayer.is_server() and detection != Settings.MicDetection.OFF and not frames.is_empty():
 		heard.emit(noise_radius(loudness(sound)) * detection_scale(detection))

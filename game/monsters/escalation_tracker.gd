@@ -4,15 +4,15 @@ extends RefCounted
 ## (a chase that ended by give-up while the target is alive), never deaths, per zone:
 ##   - after 2 escapes in the same zone the cow headbutts a hiding spot she SAW a player enter;
 ##   - after 2 escapes the farmer checks one spot per search even on a weak (stale) cue;
-##   - weak barriers break only in chapter 4, rams of the car happen only in chapter 5.
+##   - weak barriers break only in chapter 3 (the village), rams of the car happen only in chapter 2 (the chase).
 ## Everything is capped per chapter and reset when the chapter changes. Pure data, host only.
 
 const ESCAPES_FOR_ESCALATION: int = 2
 const MAX_HEADBUTTS_PER_CHAPTER: int = 3
 const MAX_WEAK_CHECKS_PER_CHAPTER: int = 3
-const FIRST_ESCALATION_CHAPTER: int = 4
-const BARRIER_CHAPTER: int = 4
-const RAM_CHAPTER: int = 5
+const FIRST_ESCALATION_CHAPTER: int = 3
+const BARRIER_CHAPTER: int = 3
+const RAM_CHAPTER: int = 2
 ## Zones of the default grid when a level gives no patrol points (metres).
 const GRID_SIZE: float = 30.0
 
@@ -80,12 +80,12 @@ func commit_weak_check() -> void:
 	weak_checks_used += 1
 
 
-## Level hook: whether a marked weak barrier gives way to the cow now (chapter 4 only).
+## Level hook: whether a marked weak barrier gives way to the cow now (chapter 3 only).
 func can_break_weak_barriers() -> bool:
 	return chapter == BARRIER_CHAPTER
 
 
-## Level hook: whether the cow rams the car (chapter 5 only).
+## Level hook: whether the cow rams the car (chapter 2 only).
 func can_ram() -> bool:
 	return chapter == RAM_CHAPTER
 

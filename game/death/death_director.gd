@@ -7,6 +7,8 @@ signal doom_changed(is_doomed: bool)
 signal fade_changed(to_black: bool, seconds: float)
 ## Host only: the team failed; main reloads the last checkpoint.
 signal restart_requested
+## Host only, permanent death only: every player is dead. The chapter plays its ending (STATIC) and finishes the game.
+signal team_wiped
 
 ## The doom sequence is short and readable: 20 s at most. Placeholder until the monsters exist.
 const DOOM_SECONDS: float = 6.0
@@ -16,6 +18,11 @@ const SPAWN_SPACING: float = 1.0
 static var current: DeathDirector
 
 var is_doomed: bool = false
+## Permanent death (the forest, docs/story/NEW_MECHANICS.md M16.2): no doom, a checkpoint revives nobody, the dead stay
+## dead (and are written to the save as `dead_chars`). `ChapterDirector` sets it from `Chapters.is_permadeath`.
+var permanent: bool = false
+
+var _wiped: bool = false
 
 var _doom_timer: SceneTreeTimer
 
@@ -48,7 +55,11 @@ func kill(peer_id: int) -> void:
 	if ride != null:
 		ride.release_rider(peer_id)
 	_apply_dead.rpc(peer_id, true)
-	_check_doom()
+	if permanent:
+		_record_dead(player)
+		_check_wipe()
+	else:
+		_check_doom()
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -63,6 +74,7 @@ func request_kill(peer_id: int) -> void:
 func reset() -> void:
 	if not multiplayer.is_server():
 		return
+	_wiped = false
 	if is_doomed:
 		_cancel_doom()
 	for player: Player in _players():
@@ -76,7 +88,9 @@ func _on_peer_left(_peer_id: int) -> void:
 		return
 	await get_tree().create_timer(0.5).timeout
 	var team: int = _players().size()
-	if is_doomed and dead_count() < doom_threshold(team):
+	if permanent:
+		_check_wipe()
+	elif is_doomed and dead_count() < doom_threshold(team):
 		_cancel_doom()
 	elif team > 0 and not is_doomed:
 		# A smaller team has a lower doom bar: three with one dead is fine, two with one dead is not.
@@ -88,7 +102,7 @@ func _on_peer_left(_peer_id: int) -> void:
 
 ## Host only: a checkpoint was reached. The dead come back there, and a doom in progress is off.
 func on_checkpoint(spawn: Vector3) -> void:
-	if not multiplayer.is_server():
+	if not multiplayer.is_server() or permanent:
 		return
 	if is_doomed:
 		_cancel_doom()
@@ -111,6 +125,47 @@ func dead_count() -> int:
 		if player.is_dead:
 			count += 1
 	return count
+
+
+## Host only: puts the dead of a saved run back to death (a restore in a chapter with permanent death).
+func apply_saved_dead() -> void:
+	if not multiplayer.is_server() or ChapterDirector.current == null:
+		return
+	var dead: Variant = ChapterDirector.current.flag(&"dead_chars", [])
+	if not dead is Array:
+		return
+	for player: Player in _players():
+		if not player.is_dead and (dead as Array).has(PlayerRegistry.CHARACTERS[player.character]):
+			player.inventory.drop_all()
+			_apply_dead.rpc(player.get_multiplayer_authority(), true)
+	if permanent:
+		_check_wipe()
+
+
+## Adds the character to the story flag `dead_chars` and to the save file at once, so quitting does not undo it.
+func _record_dead(player: Player) -> void:
+	var director: ChapterDirector = ChapterDirector.current
+	if director == null:
+		return
+	var key: String = PlayerRegistry.CHARACTERS[player.character]
+	var dead: Array = []
+	var stored: Variant = director.flag(&"dead_chars", [])
+	if stored is Array:
+		dead = (stored as Array).duplicate()
+	if dead.has(key):
+		return
+	dead.append(key)
+	director.set_flag(&"dead_chars", dead)
+	if CheckpointService.current != null:
+		CheckpointService.current.record_dead_chars(dead)
+
+
+## Host only: nobody is left alive (a smaller team counts too): the wipe is announced once.
+func _check_wipe() -> void:
+	var team: int = _players().size()
+	if team > 0 and not _wiped and dead_count() >= team:
+		_wiped = true
+		team_wiped.emit()
 
 
 func _check_doom() -> void:

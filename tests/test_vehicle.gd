@@ -76,3 +76,14 @@ func test_a_rider_follows_the_seat_and_gets_off_beside_it() -> void:
 	assert_false(player.input_locked)
 	assert_null(player.vehicle)
 	assert_gt(player.global_position.distance_to(bike.global_position), 1.0)
+
+
+func test_a_bike_takes_several_seconds_to_reach_top_speed_and_a_car_is_quicker() -> void:
+	var bike: Vehicle = autofree(Vehicle.create(Vehicle.Kind.BIKE))
+	var speed: float = 0.0
+	var seconds: float = 0.0
+	while speed < bike.max_speed - 0.01 and seconds < 20.0:
+		speed = Vehicle.next_speed(speed, 1.0, 0.0, 1.0 / 60.0, bike.acceleration, bike.max_speed, bike.reverse_speed, bike.braking, bike.drag)
+		seconds += 1.0 / 60.0
+	assert_between(seconds, 3.5, 6.0, "about 4.4 s from standing to 14 m/s")
+	assert_gt(autofree(Vehicle.create(Vehicle.Kind.CAR)).acceleration, bike.acceleration)

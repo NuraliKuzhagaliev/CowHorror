@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://game/items/item_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://game/items/data/models/lug_wrench.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+name_key = "VEH_ITEM_LUG_WRENCH"
+is_key = true
+impact_sound = "hit_metal"
+noise_radius = 6.0
+size = Vector3(0.1, 0.04, 0.38)
+model = ExtResource("2")
+model_height = 0.04

@@ -21,8 +21,31 @@ const ANNOUNCER_COLOUR: Color = Color(0.75, 0.8, 0.85)
 const STAGE_LIFT: Vector3 = Vector3(0.0, 800.0, 0.0)
 
 
+## Scenes registered by the chapters (`register`): id -> builder `func(args: Dictionary) -> CutsceneScript`.
+static var _registered: Dictionary[StringName, Callable] = {}
+
+
+## Adds (or replaces) a scene. Every chapter registers its own from its level's `_ready()` on every peer; registering
+## the same builder again is harmless. A built-in id cannot be taken over.
+static func register(id: StringName, builder: Callable) -> void:
+	if IDS.has(id) or not builder.is_valid():
+		push_error("CutsceneLibrary.register: %s is a built-in scene or the builder is invalid" % id)
+		return
+	_registered[id] = builder
+
+
+static func unregister(id: StringName) -> void:
+	_registered.erase(id)
+
+
+static func is_registered(id: StringName) -> bool:
+	return _registered.has(id)
+
+
 ## The scene `id`, or null if there is none.
 static func build(id: StringName, args: Dictionary = {}) -> CutsceneScript:
+	if _registered.has(id):
+		return _registered[id].call(args) as CutsceneScript
 	match id:
 		CH1_OPENING:
 			return _ch1_opening()

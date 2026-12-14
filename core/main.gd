@@ -7,9 +7,12 @@ const PLAYER_SCENE: PackedScene = preload("res://game/player/player.tscn")
 const LEVELS: Array[String] = [
 	"res://levels/sandbox/sandbox.tscn", "res://levels/sandbox/sandbox_b.tscn", "res://levels/arena/arena.tscn",
 	"res://levels/barn_east/barn_east.tscn",
-	# The story, in order (Chapters.TABLE says which chapter is in which level).
+	# The retired five-chapter story (indices 4-7); the new story is appended below.
 	"res://levels/ch1_steppe/ch1_steppe.tscn", "res://levels/ch2_police/ch2_police.tscn",
 	"res://levels/ch3_hunt/ch3_hunt.tscn", "res://levels/farm/farm.tscn",
+	# The four chapters of the first act (indices 8-11; Chapters.TABLE).
+	"res://levels/n1_station/n1_station.tscn", "res://levels/n2_farm/n2_farm.tscn",
+	"res://levels/n3_village/n3_village.tscn", "res://levels/n4_forest/n4_forest.tscn",
 ]
 const BARN_LEVEL: int = 3
 const SPAWN_POINT: Vector3 = Vector3(0.0, 0.0, 9.0)
@@ -62,6 +65,8 @@ func _ready() -> void:
 	get_tree().node_added.connect(_click_when_pressed)
 	_show_main_menu()
 	add_child(Notebook.new())
+	add_child(TapeLog.new())
+	ItemTools.register_defaults()
 	add_child(DialogueDirector.new())
 	_checkpoints = CheckpointService.new()
 	add_child(_checkpoints)

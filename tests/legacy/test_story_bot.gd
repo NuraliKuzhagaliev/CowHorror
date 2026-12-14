@@ -1,4 +1,4 @@
-extends "res://tests/story_bot_steps.gd"
+extends "res://tests/legacy/story_bot_steps.gd"
 ## The story bot: one automated run of the whole game through the real Main scene (see story_bot_steps.gd).
 
 

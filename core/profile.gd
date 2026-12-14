@@ -5,6 +5,8 @@ extends RefCounted
 
 const PATH: String = "user://profile.cfg"
 const SECTION: String = "escaped"
+## The endings of the first act (Chapters.ENDINGS): the main menu and the ending screen count "x / 2".
+const ENDINGS_TOTAL: int = 2
 
 var _path: String
 var _file: ConfigFile = ConfigFile.new()
@@ -35,27 +37,32 @@ func best_seconds(level: String) -> int:
 
 
 ## Notes that the story reached this chapter (the main menu's chapter list unlocks up to it).
+## The key is new with the four-chapter story: progress in the retired five chapters unlocks nothing.
 func record_chapter(chapter: int) -> void:
 	if chapter > reached_chapter():
-		_file.set_value("story", "reached", clampi(chapter, 1, Chapters.count()))
+		_file.set_value("story", "reached_v2", clampi(chapter, 1, Chapters.count()))
 		_file.save(_path)
 
 
-## The furthest chapter this player has reached (1 to 5).
+## The furthest chapter this player has reached (1 to 4).
 func reached_chapter() -> int:
-	return clampi(int(_file.get_value("story", "reached", 1)), 1, Chapters.count())
+	return clampi(int(_file.get_value("story", "reached_v2", 1)), 1, Chapters.count())
 
 
 func levels_won() -> int:
 	return _file.get_section_keys(SECTION).size() if _file.has_section(SECTION) else 0
 
 
-## Remembers that this player has seen an ending ("A", "B" or "C").
+## Remembers that this player has seen an ending ("SIGNAL" or "STATIC").
 func record_ending(ending: String) -> void:
 	_file.set_value("endings", ending, true)
 	_file.save(_path)
 
 
-## How many of the three endings were seen (0 to 3).
+## How many of the two endings were seen (0 to 2); the retired story's A, B, C are not counted.
 func endings_found() -> int:
-	return _file.get_section_keys("endings").size() if _file.has_section("endings") else 0
+	var found: int = 0
+	for ending: StringName in Chapters.ENDINGS:
+		if _file.has_section_key("endings", String(ending)):
+			found += 1
+	return found

@@ -49,6 +49,11 @@ const BODY_MODELS: Array[PackedScene] = [
 @export var step_height: float = 0.3
 
 var is_sprinting: bool = false
+## Turns the view away from the body's direction, in radians, on the owner's peer only (the driver's look back is PI).
+## 0 = the camera looks where the body looks.
+var view_yaw_offset: float = 0.0
+## Field of view in degrees that replaces the setting while above 0 (the camcorder zoom); 0 = the setting rules.
+var fov_override: float = 0.0
 
 var is_climbing: bool = false
 ## Index into PlayerRegistry.CHARACTERS.
@@ -411,7 +416,7 @@ func _update_head() -> void:
 		_show_head_of(watched, false)
 		_spectated = watched
 	if watched == null:
-		_head.global_rotation = Vector3(_pitch, global_rotation.y, 0.0)
+		_head.global_rotation = Vector3(_pitch, global_rotation.y + view_yaw_offset, 0.0)
 
 
 ## Sprinting works forward and diagonally, and only while the body really moves.

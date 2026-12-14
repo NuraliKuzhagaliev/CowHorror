@@ -1,0 +1,40 @@
+keys,en,ru
+TAPE_FILE,Strings of tape,Строки tape
+ITEM_CAMCORDER,Arman's camcorder,Видеокамера Армана
+TAPE_PROMPT_CONNECT,Connect the camera,Подключить камеру
+TAPE_MSG_NO_BATTERY,The camcorder battery is dead.,Батарея видеокамеры села.
+TAPE_MSG_FULL,The tape is full.,Кассета заполнена.
+TAPE_MSG_PHONE_FULL,This phone has no room for more videos.,В телефоне нет места для новых видео.
+TAPE_MSG_DRIVING,You cannot film while driving.,За рулём снимать нельзя.
+TAPE_MSG_EMPTY,Nothing worth keeping on that recording.,На этой записи нет ничего стоящего.
+TAPE_MSG_NOT_HELD,Take the camera in your hands first.,Сначала возьмите камеру в руки.
+TAPE_HINT_CLOSER,"Too far or too dark. Get closer, zoom in, hold still.","Слишком далеко или темно. Подойдите ближе, приблизьте, не трясите."
+TAPE_MSG_BUSY,The screen is busy.,Экран занят.
+TAPE_MSG_NEED_CAMERA,Hold the camera in your hands.,Возьмите камеру в руки.
+TAPE_MSG_EMPTY_TAPE,There is nothing on the tape yet.,На плёнке пока ничего нет.
+TAPE_MSG_NO_POWER,The screen has no power.,На экран не подаётся питание.
+TAPE_UI_REC,REC,ЗАП
+TAPE_UI_STBY,STBY,ОЖИД
+TAPE_UI_NIGHTSHOT,NIGHTSHOT,НОЧНАЯ СЪЁМКА
+TAPE_UI_LOW_LIGHT,LOW LIGHT,МАЛО СВЕТА
+TAPE_UI_CLIP,CLIP,КЛИП
+TAPE_UI_CAM,CAM,КАМЕРА
+TAPE_UI_PHONE,PHONE,ТЕЛЕФОН
+TAPE_UI_CHAPTER,ch.,гл.
+TAPE_UI_NO_SIGNAL,NO SIGNAL,НЕТ СИГНАЛА
+TAPE_UI_UPLOADING,UPLOADING,ОТПРАВКА
+TAPE_GALLERY_EMPTY,The tape is empty.,Кассета пуста.
+TAPE_GALLERY_HINT,A / D: clip   hold click: delete   click or Esc: close,A / D: клип   удерживать клик: удалить   клик или Esc: закрыть
+TAPE_GALLERY_CONFIRM,Delete this clip? Hold click again. Tap to cancel.,Удалить клип? Удерживайте клик ещё раз. Короткий клик отменяет.
+TAPE_PLAY_START,PLAY,ВОСПР
+TAPE_PLAY_END,END,КОНЕЦ
+TAPE_UPLOAD_TITLE,SEND RECORDINGS,ОТПРАВКА ЗАПИСЕЙ
+TAPE_UPLOAD_HELP,W / S: move   Space: tick (up to %d)   Enter: send   Esc: close,W / S: выбор   Пробел: отметить (до %d)   Enter: отправить   Esc: закрыть
+TAPE_UPLOAD_SEND,"Send %d clip(s), about %d s","Отправить клипов: %d, примерно %d с"
+TAPE_UPLOAD_NONE,Tick at least one clip,Отметьте хотя бы один клип
+TAPE_CAT_ARMAN_TAPE,Arman's last recording,Последняя запись Армана
+TAPE_CAT_ZORKA,The animal,Животное
+TAPE_CAT_ZORKA_ATTACK,The attack,Нападение
+TAPE_CAT_FARMER,The farmer,Фермер
+TAPE_CAT_REMAINS,Remains,Следы
+TAPE_CAT_WRECK,Wreckage,Обломки

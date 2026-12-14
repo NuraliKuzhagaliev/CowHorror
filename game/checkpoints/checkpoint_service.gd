@@ -67,6 +67,27 @@ func snapshot(level: Node, checkpoint_id: String, spawn: Vector3, level_index: i
 	}
 
 
+## Host only: a player died for good (permanent death): the list goes into the last checkpoint and into the save file
+## right away (written through a temp file, like every save). The world part of the save stays the checkpoint's.
+func record_dead_chars(dead: Array) -> void:
+	if not multiplayer.is_server():
+		return
+	if last.get("flags") is Dictionary:
+		var flags: Dictionary = last["flags"] as Dictionary
+		var story: Dictionary = (flags.get("story", {}) as Dictionary) if flags.get("story") is Dictionary else {}
+		story["dead_chars"] = dead.duplicate()
+		flags["story"] = story
+	var loaded: Dictionary = SaveData.load_save(SaveData.PATH)
+	if not loaded["ok"]:
+		return
+	var save: Dictionary = loaded["save"] as Dictionary
+	var flags_on_disk: Dictionary = save["flags"] as Dictionary
+	var story_on_disk: Dictionary = (flags_on_disk.get("story", {}) as Dictionary) if flags_on_disk.get("story") is Dictionary else {}
+	story_on_disk["dead_chars"] = dead.duplicate()
+	flags_on_disk["story"] = story_on_disk
+	SaveData.write(save)
+
+
 ## Host only: for the next few seconds no checkpoint counts (a level is loading and restoring).
 func quiet_for(seconds: float) -> void:
 	_quiet_until_msec = Time.get_ticks_msec() + int(seconds * 1000.0)
@@ -94,8 +115,8 @@ func reach(level: Node, checkpoint_id: String, spawn: Vector3, level_index: int)
 		SaveData.write(last)
 
 
-## Chapters whose checkpoints lie in one order (chapter 4 is a hub, so only its start is checked).
-const LINEAR_CHAPTERS: Array[int] = [3, 5]
+## Chapters whose checkpoints lie in one order (chapter 2, the repair, is a hub, so only its start is checked).
+const LINEAR_CHAPTERS: Array[int] = [1, 3, 4]
 
 
 ## True when `next` is an earlier point of the same chapter than `current` ("cp3_2" then "cp3_1"):
@@ -147,6 +168,8 @@ func restore(level: Node, save: Dictionary, with_story: bool = true) -> void:
 		ChapterDirector.current.restore(save["flags"] as Dictionary, int(save["seed"]))
 	_place_players(level, save)
 	last = save
+	if DeathDirector.current != null:
+		DeathDirector.current.apply_saved_dead()
 
 
 func _place_players(level: Node, save: Dictionary) -> void:

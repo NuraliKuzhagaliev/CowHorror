@@ -1,0 +1,83 @@
+keys,en,ru
+N2_FILE,Strings of n2,Строки n2
+N2_PROMPT_UNBOLT,Unbolt the battery,Отвинтить аккумулятор
+N2_PROMPT_SHIRT,Look at the shirt,Осмотреть рубашку
+N2_PROMPT_TROUGH,Look into the trough,Заглянуть в корыто
+N2_PROMPT_PANTRY,Look at the shelves,Осмотреть полки
+N2_PROMPT_JACK_UP,Jack up the car,Поднять машину домкратом
+N2_PROMPT_BLOCK,Pull out the block,Выдернуть колодку
+N2_PROMPT_WHEEL,Put on the wheel,Поставить колесо
+N2_PROMPT_NUTS,Tighten the nuts,Затянуть гайки
+N2_PROMPT_JACK_DOWN,Lower the car,Опустить машину
+N2_PROMPT_BATTERY,Install the battery,Поставить аккумулятор
+N2_PROMPT_ROTOR,Install the rotor,Поставить бегунок
+N2_PROMPT_PETROL,Pour in the petrol,Залить бензин
+N2_PROMPT_HOOD,Open or close the hood,Открыть или закрыть капот
+N2_PROMPT_START,Turn the key (hold),Повернуть ключ (удерживать)
+N2_PROMPT_CAB,Search the cab,Обыскать кабину
+N2_MSG_NEED_JACK,Jack the car up first.,Сначала поднимите машину домкратом.
+N2_MSG_NEED_BLOCK,Pull out the block first.,Сначала выдерните колодку.
+N2_MSG_NEED_WHEEL_FIRST,Put the wheel on first.,Сначала поставьте колесо.
+N2_MSG_NEED_NUTS_FIRST,Tighten the nuts first.,Сначала затяните гайки.
+N2_MSG_HOOD_CLOSED,The hood is shut.,Капот закрыт.
+N2_MSG_ALREADY_DONE,Already done.,Уже сделано.
+N2_MSG_ALREADY_RUNNING,The engine is running.,Двигатель уже работает.
+N2_MSG_NOT_READY,The car is not ready: parts or petrol are missing.,Машина не готова: не хватает деталей или бензина.
+N2_MSG_NEED_TOOL,You need the right tool in your slots.,Нужен подходящий инструмент в слотах.
+N2_MSG_NEED_IN_HANDS,Hold the part in your hands.,Возьмите деталь в руки.
+N2_MSG_NOT_NOW,Not now.,Сейчас нельзя.
+N2_MSG_ALL_IN,Everybody get in the car!,Все в машину!
+N2_BARK_STALL,Somebody lived here. Not long ago.,Здесь кто-то жил. Недавно.
+N2_BARK_FARMER,He is awake. Hide!,Он проснулся. Прячьтесь!
+N2_BARK_PART,One part done.,Одна деталь на месте.
+N2_BARK_GUN,A shotgun. And shells.,Ружьё. И патроны.
+N2_BARK_START2,It runs! Everybody in!,Завёлся! Все в машину!
+N2_GRP_001_S,A farm. Maybe someone is here.,"Ферма. Может, здесь кто-то есть."
+N2_GRP_001_G,A farm. Maybe someone is here.,"Ферма. Может, здесь кто-то есть."
+N2_GRP_010_S,"An old UAZ. If I fix it, we can leave.","Старый УАЗ. Если починить, можно уехать."
+N2_GRP_010_G,"An old UAZ. If we fix it, we can leave.","Старый УАЗ. Если починим, сможем уехать."
+N2_GRP_020_S,She killed him...,Она убила его...
+N2_GRP_020_G,She killed him...,Она убила его...
+N2_GRP_030_S,She stopped. She is falling behind.,Она остановилась. Отстаёт.
+N2_GRP_030_G,She stopped. She is falling behind.,Она остановилась. Отстаёт.
+N2_GRP_040_S,"No, no, not now... the petrol!","Нет, только не сейчас... бензин!"
+N2_GRP_040_G,"No, no, not now... the petrol!","Нет, только не сейчас... бензин!"
+N2_GRP_041_S,The village. We can walk from here.,Деревня. Отсюда дойдём пешком.
+N2_GRP_041_G,The village. We can walk from here.,Деревня. Отсюда дойдём пешком.
+N2_OBJ_HIDE,Hide from the farmer.,Спрятаться от фермера.
+N2_OBJ_CAR,Find a way out: the old UAZ.,Найти путь отсюда: старый УАЗ.
+N2_OBJ_PARTS,"Repair the UAZ: wheel, battery, rotor, petrol.","Починить УАЗ: колесо, аккумулятор, бегунок, бензин."
+N2_OBJ_START,Start the engine.,Завести двигатель.
+N2_OBJ_GATE,Everybody into the car. Break through the gate.,Все в машину. Выбить ворота.
+N2_OBJ_DRIVE,Drive. Do not stop.,Ехать. Не останавливаться.
+N2_OBJ_ROAD,Follow the road to the village.,Ехать по дороге к деревне.
+N2_HINT_TITLE,A thought,Мысль
+N2_HINT_DARK,It is dark. The flashlight helps.,Темно. Поможет фонарик.
+N2_HINT_GUN,Something in the cab could stun her.,"В кабине может найтись то, что её оглушит."
+N2_HINT_GATE,The gate will not open. Ram it with speed.,Ворота не открыть. Выбейте их скоростью.
+N2_HINT_START,Everything is in. Turn the key.,Всё на месте. Поверните ключ.
+N2_NOTE_CAR_TITLE,The UAZ,УАЗ
+N2_NOTE_CAR_TEXT,"Repair list:
+{wheel} wheel (jack, wrench)
+{battery} battery (tractor)
+{rotor} rotor (desk closet)
+{petrol} petrol (barn)","Список ремонта:
+{wheel} колесо (домкрат, ключ)
+{battery} аккумулятор (трактор)
+{rotor} бегунок (шкафчик в столе)
+{petrol} бензин (хлев)"
+N2_DOC_DIARY_TITLE,Kremen's diary,Дневник Кремня
+N2_DOC_DIARY_TEXT,"She is not the cow I bought. The car is in the shed, but the rotor is locked in the desk. I keep the date in my head.","Это не та корова, что я покупал. Машина в сарае, а бегунок заперт в столе. Дату я храню в голове."
+N2_SIGN_VILLAGE,VILLAGE,ДЕРЕВНЯ
+N2_HINT_WHEEL_0,We still need the wheel.,Нам всё ещё нужен: колесо.
+N2_HINT_WHEEL_1,Look around the farm for the wheel.,Поищите на ферме: колесо.
+N2_HINT_WHEEL_2,Listen: something clinks near the wheel.,"Прислушайтесь: что-то звякает рядом, где колесо."
+N2_HINT_BATTERY_0,We still need a battery.,Нам всё ещё нужен: аккумулятор.
+N2_HINT_BATTERY_1,Look around the farm for a battery.,Поищите на ферме: аккумулятор.
+N2_HINT_BATTERY_2,Listen: something clinks near a battery.,"Прислушайтесь: что-то звякает рядом, где аккумулятор."
+N2_HINT_ROTOR_0,We still need the rotor.,Нам всё ещё нужен: бегунок.
+N2_HINT_ROTOR_1,Look around the farm for the rotor.,Поищите на ферме: бегунок.
+N2_HINT_ROTOR_2,Listen: something clinks near the rotor.,"Прислушайтесь: что-то звякает рядом, где бегунок."
+N2_HINT_PETROL_0,We still need petrol.,Нам всё ещё нужен: бензин.
+N2_HINT_PETROL_1,Look around the farm for petrol.,Поищите на ферме: бензин.
+N2_HINT_PETROL_2,Listen: something clinks near petrol.,"Прислушайтесь: что-то звякает рядом, где бензин."

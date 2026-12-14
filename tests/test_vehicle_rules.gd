@@ -45,7 +45,8 @@ func test_a_car_is_held_to_40_kmh_on_soft_ground_a_bike_is_not() -> void:
 	assert_eq(Vehicle.surface_speed_cap(Vehicle.Kind.CAR, &"hay", 30.0), Vehicle.CAR_OFFROAD_SPEED)
 	assert_eq(Vehicle.surface_speed_cap(Vehicle.Kind.CAR, &"road", Vehicle.CAR_ROAD_SPEED), Vehicle.CAR_ROAD_SPEED)
 	assert_eq(Vehicle.surface_speed_cap(Vehicle.Kind.CAR, &"concrete", Vehicle.CAR_ROAD_SPEED), Vehicle.CAR_ROAD_SPEED)
-	assert_eq(Vehicle.surface_speed_cap(Vehicle.Kind.BIKE, &"grass", 14.0), 14.0)
+	assert_eq(Vehicle.surface_speed_cap(Vehicle.Kind.BIKE, &"grass", 14.0), 8.0, "M9: a bike is slower on grass (8 m/s)")
+	assert_eq(Vehicle.surface_speed_cap(Vehicle.Kind.BIKE, &"road", 14.0), 14.0)
 	assert_eq(Vehicle.surface_speed_cap(Vehicle.Kind.CAR, &"grass", 8.0), 8.0, "never raises a slower top speed")
 
 
@@ -382,6 +383,8 @@ func test_the_pursuer_starts_30_m_behind_and_settles_between_10_and_25_m() -> vo
 	var pursuer: Node3D = add_child_autofree(Node3D.new())
 	var pursuit: CarPursuit = _pursuit(car, pursuer)
 	assert_almost_eq(pursuer.global_position.z, 30.0, 0.5, "behind = +Z when the car faces -Z")
+	# Off the road her top speed is the chase's 21 m/s; on asphalt it is 15 (M10.10, tests/test_veh_pursuit.gd).
+	car.surface = &"grass"
 	_drive(pursuit, car, 15.0, 20.0)
 	var gap: float = pursuit.model.gap(pursuit.odometer)
 	assert_between(gap, 10.0, 25.0)

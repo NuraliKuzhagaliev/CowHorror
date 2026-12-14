@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://game/items/item_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://game/items/data/models/uaz_wheel.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+name_key = "VEH_ITEM_WHEEL"
+is_heavy = true
+two_person = true
+is_throwable = false
+is_key = true
+impact_sound = "hit_metal"
+noise_radius = 6.0
+size = Vector3(0.68, 0.22, 0.68)
+model = ExtResource("2")
+model_height = 0.22

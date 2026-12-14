@@ -7,8 +7,12 @@ extends CharacterBody3D
 ## Host: a chase ended because she lost the target (or the Director sent her away) while the
 ## target is alive: an "escape" for the escalation (docs/GDD.md 9.1 rule 5). `at` is where it ended.
 signal chase_lost(target_peer: int, at: Vector3)
+## A scripted charge or walk (`scripted_charge`) reached its point (docs/story/NEW_MECHANICS.md M8.6).
+signal script_reached
 
 enum State { PATROL, ALERT, INVESTIGATE, CHASE, WINDUP, CHARGE, RECOVER, SEARCH, STUNNED, FLEE, CHECK_SPOT, BACKSTAGE }
+## A scripted move (`scripted_charge`): the bellow, the straight run, and standing there until `release_script`.
+enum ScriptPhase { NONE, WINDUP, GO, HOLD }
 
 ## While searching on the spot she turns this fast (radians per second), so nobody stands unseen behind her.
 ## Noise this much further from where she is already heading makes her stop and bellow again.
@@ -64,6 +68,26 @@ const VEHICLE_MATCH_CAP: float = 12.5
 const FLARE_SEEN_RANGE: float = HandFlares.FARMER_DRAW_RANGE
 const BELL_EVERY: float = 0.5
 const BREATH_EVERY: float = 1.8
+## A shotgun hit (M12): she is staggered this long and then goes on as before; a second hit inside the immune time does nothing.
+const SHOT_STAGGER_SECONDS: float = 2.0
+const SHOT_IMMUNE_SECONDS: float = 8.0
+## A scripted charge (M8.6): the bellow before the run, how close counts as arrived, and the shove of a player in the way.
+const SCRIPT_WINDUP_SECONDS: float = 0.8
+const SCRIPT_REACH: float = 0.6
+const SCRIPT_TURN: float = 6.0
+const SHOVE_RADIUS: float = 1.2
+const SHOVE_TRIGGER_DISTANCE: float = 3.0
+const SHOVE_DISTANCE: float = 2.0
+const SHOVE_LOCK_SECONDS: float = 1.0
+const SHOVE_TRAUMA: float = 0.6
+const SHOVE_COOLDOWN: float = 2.0
+## The edge patrol (M17.4): a ring of this much give or take round the tower, a 6 s stare every 40 to 60 s, a bellow a minute.
+const RING_JITTER: float = 3.0
+const RING_STEP_METRES: float = 9.0
+const RING_STARE_SECONDS: float = 6.0
+const RING_STARE_MIN: float = 40.0
+const RING_STARE_MAX: float = 60.0
+const RING_BELLOW_EVERY: float = 60.0
 const SOUND_PATH: String = "res://assets/audio/sfx/cow_%s.wav"
 const MODEL: PackedScene = preload("res://assets/models/creatures/zorka.glb")
 
@@ -115,8 +139,13 @@ var hearing_bonus: float = 1.0
 var selector: TargetSelector = TargetSelector.new()
 
 var _timer: float = 0.0
-var _goal: Vector3 = Vector3.ZERO
-var _last_known: Vector3 = Vector3.ZERO
+## Where she is heading. A point inside the light of the tower is moved to its edge (docs/story/NEW_MECHANICS.md M17).
+var _goal: Vector3 = Vector3.ZERO:
+	set(value):
+		_goal = _outside_the_light(value)
+var _last_known: Vector3 = Vector3.ZERO:
+	set(value):
+		_last_known = _outside_the_light(value)
 var _lost_for: float = 0.0
 var _charge_direction: Vector3 = Vector3.FORWARD
 var _next_charge_at: float = 0.0
@@ -150,6 +179,33 @@ var _sounds: Dictionary[String, AudioStreamPlayer3D] = {}
 var _audio_state: State = State.PATROL
 var _bell_clock: float = 0.0
 var _breath_clock: float = 0.0
+## What the chapter and the team size change (`CowTable`); the neutral table when there is no Director.
+var _table: CowTable = CowTable.for_chapter(0, 1)
+var _cow_model: Node3D
+var _flinch_tween: Tween
+## Seconds left of a shotgun stagger, and until when another hit does nothing.
+var _staggered_left: float = 0.0
+var _shot_immune_until: float = 0.0
+## Shotgun hits that counted (for tests and the debug view).
+var shots_taken: int = 0
+## A scripted move in progress.
+var _script_phase: ScriptPhase = ScriptPhase.NONE
+var _script_point: Vector3 = Vector3.ZERO
+var _script_speed: float = 0.0
+var _script_ignores_players: bool = true
+var _script_elapsed: float = 0.0
+var _script_timeout: float = 0.0
+var _shoved_until: Dictionary[int, float] = {}
+## The edge patrol: 0 radius = off.
+var _ring_centre: Vector3 = Vector3.ZERO
+var _ring_radius: float = 0.0
+var _ring_angle: float = 0.0
+var _ring_direction: float = 1.0
+var _ring_stare_at: float = 0.0
+var _ring_stare_left: float = 0.0
+var _ring_bellow_at: float = 0.0
+## She is leaving the light because it just came on round her.
+var _driven_out: bool = false
 
 
 ## Whether a point is inside her view cone: forward is where she faces.
@@ -230,13 +286,22 @@ func _physics_process(delta: float) -> void:
 	_sync_difficulty()
 	_decay_heat(delta)
 	_try_pending_backstage()
-	var candidates: Array[Dictionary] = _candidates()
-	if _is_doom():
-		_doom_hunt(delta)
+	if _script_phase != ScriptPhase.NONE:
+		_script_think(delta)
+	elif _staggered_left > 0.0:
+		_staggered_left -= delta
+		velocity.x = 0.0
+		velocity.z = 0.0
 	else:
-		_update_sight(candidates, delta)
-		_think(candidates, delta)
-	_react_to_flares()
+		_drive_out_of_the_light()
+		var candidates: Array[Dictionary] = _candidates()
+		if _is_doom():
+			_doom_hunt(delta)
+		else:
+			_update_sight(candidates, delta)
+			_think(candidates, delta)
+		_react_to_flares()
+	_keep_out_of_the_light(delta)
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	else:
@@ -255,6 +320,7 @@ func _sync_difficulty() -> void:
 	var count: int = get_tree().get_nodes_in_group(&"players").size()
 	if MonsterDirector.current != null:
 		difficulty = MonsterDirector.current.difficulty_for(count)
+		_table = MonsterDirector.current.cow_table()
 	elif count != _players_counted:
 		_players_counted = count
 		difficulty = DifficultyTable.for_players(count)
@@ -309,21 +375,273 @@ func _make_player(sound: String) -> AudioStreamPlayer3D:
 	return player
 
 
+## Host only: a shotgun hit her from `from` (docs/story/NEW_MECHANICS.md M12). She is staggered for 2 s without
+## fleeing and then goes on as she was; for the next 8 s a hit does nothing. A scripted move only flinches
+## (the timeline does not change). Flares are stronger (`on_stunned`).
+func on_shot(from: Vector3) -> void:
+	if not multiplayer.is_server() or _clock < _shot_immune_until or _is_doom() or state == State.BACKSTAGE:
+		return
+	_shot_immune_until = _clock + SHOT_IMMUNE_SECONDS
+	shots_taken += 1
+	_apply_flinch.rpc(from)
+	if _script_phase != ScriptPhase.NONE or state in [State.STUNNED, State.FLEE]:
+		return
+	_staggered_left = SHOT_STAGGER_SECONDS
+
+
+## True while a shotgun hit holds her still.
+func is_staggered() -> bool:
+	return _staggered_left > 0.0
+
+
+## True while a scripted move (`scripted_charge`) owns her.
+func is_scripted() -> bool:
+	return _script_phase != ScriptPhase.NONE
+
+
+## Host only: parks her AI and sends her to `point` in a straight line: a bellow, then the run at `speed` (a speed
+## below her chase speed is a walk without the bellow). While `ignore_players` is set she shoves a player in her
+## way aside (2 m, input locked for a second, a camera shake) and never kills; otherwise she kills what she reaches.
+## At the point she stands and breathes, and `script_reached` is emitted; she is held there until `release_script`.
+func scripted_charge(point: Vector3, speed: float, ignore_players: bool) -> void:
+	if not multiplayer.is_server() or speed <= 0.0 or not point.is_finite():
+		return
+	_script_point = Vector3(point.x, global_position.y, point.z)
+	_script_speed = speed
+	_script_ignores_players = ignore_players
+	_script_elapsed = 0.0
+	_script_timeout = _flat_distance(_script_point) / speed * 1.6 + 2.0 + SCRIPT_WINDUP_SECONDS
+	_staggered_left = 0.0
+	_pending_backstage = 0.0
+	_driven_out = false
+	selector.current = 0
+	sight_meter = 0.0
+	if state == State.BACKSTAGE:
+		visible = true
+		collision_layer = 1 << 3
+	if speed >= chase_speed:
+		_script_phase = ScriptPhase.WINDUP
+		_enter(State.WINDUP, SCRIPT_WINDUP_SECONDS)
+	else:
+		_script_phase = ScriptPhase.GO
+		_enter(State.CHARGE, _script_timeout)
+
+
+## Host only: gives her AI back after a scripted move; she looks towards the nearest living player.
+func release_script() -> void:
+	if not multiplayer.is_server() or _script_phase == ScriptPhase.NONE:
+		return
+	_script_phase = ScriptPhase.NONE
+	velocity.x = 0.0
+	velocity.z = 0.0
+	var prey: Player = _nearest_living_player()
+	if prey == null:
+		_enter(State.PATROL, 0.0)
+		return
+	_goal = prey.global_position
+	_last_known = prey.global_position
+	_enter(State.ALERT, ALERT_SECONDS)
+
+
+## Host only: she walks a ring of `radius` metres (give or take 3) round `centre` at walking speed, stops every 40 to
+## 60 s to stare at the nearest player for 6 s and bellows once a minute (the edge patrol of the light, M17.4). She stays
+## a hunter outside the light. A radius of 0 or less puts her back on the patrol points.
+func patrol_ring(centre: Vector3, radius: float) -> void:
+	if not multiplayer.is_server():
+		return
+	_ring_radius = maxf(radius, 0.0) if is_finite(radius) else 0.0
+	if _ring_radius <= 0.0:
+		_ring_stare_left = 0.0
+		return
+	_ring_centre = centre
+	_ring_angle = atan2(global_position.z - centre.z, global_position.x - centre.x)
+	_ring_direction = 1.0 if _rng.randf() < 0.5 else -1.0
+	_ring_stare_at = _clock + _rng.randf_range(RING_STARE_MIN, RING_STARE_MAX)
+	_ring_stare_left = 0.0
+	_ring_bellow_at = _clock + RING_BELLOW_EVERY
+	if state == State.PATROL:
+		_pick_patrol_goal()
+
+
+## True while the edge patrol is on.
+func is_ring_patrolling() -> bool:
+	return _ring_radius > 0.0
+
+
+## The state of the edge patrol for tests: the next stare in seconds of her clock.
+func ring_stare_at() -> float:
+	return _ring_stare_at
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_flinch(from: Vector3) -> void:
+	_play("breath", 0.8)
+	if _cow_model == null:
+		return
+	if _flinch_tween != null and _flinch_tween.is_valid():
+		_flinch_tween.kill()
+	var away: Vector3 = (global_position - from) * Vector3(1.0, 0.0, 1.0)
+	var lean: float = deg_to_rad(14.0)
+	_flinch_tween = create_tween()
+	_flinch_tween.tween_property(_cow_model, "rotation:x", lean if away.length() > 0.01 else 0.0, 0.08)
+	_flinch_tween.tween_property(_cow_model, "rotation:x", 0.0, 0.5)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_bellow() -> void:
+	_play("bellow")
+
+
+## A scripted move: the AI is parked; the host runs the bellow, the straight run and the hold.
+func _script_think(delta: float) -> void:
+	_script_elapsed += delta
+	velocity.x = 0.0
+	velocity.z = 0.0
+	var to_point: Vector3 = (_script_point - global_position) * Vector3(1.0, 0.0, 1.0)
+	match _script_phase:
+		ScriptPhase.WINDUP:
+			_face(to_point.normalized(), delta, SCRIPT_TURN)
+			if _script_elapsed >= SCRIPT_WINDUP_SECONDS:
+				_script_phase = ScriptPhase.GO
+				_enter(State.CHARGE, _script_timeout)
+		ScriptPhase.GO:
+			if to_point.length() <= SCRIPT_REACH or _script_elapsed > _script_timeout:
+				_script_phase = ScriptPhase.HOLD
+				_enter(State.RECOVER, 0.0)
+				script_reached.emit()
+				return
+			var direction: Vector3 = to_point.normalized()
+			_face(direction, delta, SCRIPT_TURN)
+			velocity.x = direction.x * _script_speed
+			velocity.z = direction.z * _script_speed
+			if _script_ignores_players:
+				_shove_players_in_the_way(direction)
+			else:
+				_gore_players_in_reach()
+		ScriptPhase.HOLD:
+			pass
+
+
+## A living player within 1.2 m of her path and about to be run over is shoved aside, never hurt.
+func _shove_players_in_the_way(direction: Vector3) -> void:
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if player.is_dead:
+			continue
+		var peer: int = player.get_multiplayer_authority()
+		var offset: Vector3 = (player.global_position - global_position) * Vector3(1.0, 0.0, 1.0)
+		var along: float = offset.dot(direction)
+		var side_offset: float = offset.dot(direction.cross(Vector3.UP))
+		if along < -0.5 or offset.length() > SHOVE_TRIGGER_DISTANCE or absf(side_offset) > SHOVE_RADIUS:
+			continue
+		if _clock < _shoved_until.get(peer, 0.0):
+			continue
+		_shoved_until[peer] = _clock + SHOVE_COOLDOWN
+		var side: Vector3 = direction.cross(Vector3.UP) * (1.0 if side_offset >= 0.0 else -1.0)
+		_apply_shove.rpc(peer, side * SHOVE_DISTANCE)
+
+
+## The owner of the shoved player moves him aside, locks his input for a second and shakes his camera.
+@rpc("authority", "call_local", "reliable")
+func _apply_shove(peer: int, shove: Vector3) -> void:
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if player.get_multiplayer_authority() != peer or not player.is_multiplayer_authority():
+			continue
+		if player.fits_at(player.global_position + shove):
+			player.global_position += shove
+			player.reset_physics_interpolation()
+		var camera: Camera3D = player.get_node_or_null(^"Head/Camera") as Camera3D
+		if camera != null and camera.has_method(&"add_trauma"):
+			camera.call(&"add_trauma", SHOVE_TRAUMA)
+		player.input_locked = true
+		get_tree().create_timer(SHOVE_LOCK_SECONDS).timeout.connect(_unlock_after_shove.bind(player))
+
+
+func _unlock_after_shove(player: Player) -> void:
+	if is_instance_valid(player):
+		player.input_locked = false
+
+
+func _gore_players_in_reach() -> void:
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if not player.is_dead and _can_reach(player):
+			_catch(player)
+			_enter(State.CHARGE, _script_timeout)
+			return
+
+
+func _nearest_living_player() -> Player:
+	var best: Player = null
+	var best_gap: float = INF
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if player.is_dead:
+			continue
+		var gap: float = _flat_distance(player.global_position)
+		if gap < best_gap:
+			best_gap = gap
+			best = player
+	return best
+
+
+# ---- the light of the tower (docs/story/NEW_MECHANICS.md M17) ---------------------------------------
+
+## `point` itself, or the edge of the light it is in (the cow never aims inside).
+func _outside_the_light(point: Vector3) -> Vector3:
+	if not is_inside_tree():
+		return point
+	return LightFearZone.project(get_tree(), point)
+
+
+## The light came on round her: she trots out to 40 m from its centre.
+func _drive_out_of_the_light() -> void:
+	if state == State.BACKSTAGE or _driven_out or not LightFearZone.blocks(get_tree(), global_position):
+		return
+	var way_out: Vector3 = LightFearZone.flee_point(get_tree(), global_position)
+	_driven_out = true
+	sight_meter = 0.0
+	selector.current = 0
+	_enter(State.FLEE, _flat_distance(way_out) / maxf(trot_speed * speed_scale, 0.5) + 2.0)
+	_goal = way_out
+
+
+## She never walks into the light: whatever carries her inward is taken away, along the edge she slides.
+func _keep_out_of_the_light(delta: float) -> void:
+	if velocity.x == 0.0 and velocity.z == 0.0:
+		return
+	var tree: SceneTree = get_tree()
+	var ahead: Vector3 = global_position + Vector3(velocity.x, 0.0, velocity.z) * delta * 2.0
+	if LightFearZone.blocks(tree, global_position) or not LightFearZone.blocks(tree, ahead):
+		return
+	var zone: LightFearZone = LightFearZone.zone_at(tree, ahead)
+	var radial: Vector3 = (global_position - zone.global_position) * Vector3(1.0, 0.0, 1.0)
+	if radial.length() < 0.01:
+		return
+	radial = radial.normalized()
+	var inward: float = velocity.dot(radial)
+	if inward < 0.0:
+		velocity.x -= radial.x * inward
+		velocity.z -= radial.z * inward
+
+
 ## Host only: a flare hits her. Stunned, then she flees, then she shrugs flares off for a while.
 func on_stunned(seconds: float) -> void:
 	# Flares have no effect during the doom sequence.
 	if _is_doom():
 		return
-	if not multiplayer.is_server() or state in [State.STUNNED, State.FLEE] or _clock < _immune_until:
+	if not multiplayer.is_server() or state in [State.STUNNED, State.FLEE] or _clock < _immune_until or _script_phase != ScriptPhase.NONE:
 		return
 	sight_meter = 0.0
+	_staggered_left = 0.0
 	_enter(State.STUNNED, seconds)
 
 
 func _on_noise(at: Vector3, radius: float, _kind: int, source_peer: int) -> void:
 	if state in [State.STUNNED, State.FLEE, State.BACKSTAGE]:
 		return
-	if radius < min_noise_radius or global_position.distance_to(at) > radius * difficulty.hearing_multiplier * hearing_bonus:
+	if radius < min_noise_radius or global_position.distance_to(at) > radius * difficulty.hearing_multiplier * hearing_bonus * _table.hearing_scale:
 		return
 	if source_peer != 0:
 		_heat[source_peer] = HEAT_SECONDS
@@ -403,9 +721,30 @@ func _think(candidates: Array[Dictionary], delta: float) -> void:
 				_after_stun()
 		State.FLEE:
 			_walk_to(_goal, trot_speed * speed_scale, delta)
-			if _timer <= 0.0:
-				_immune_until = _clock + IMMUNE_SECONDS
+			if _timer <= 0.0 or (_driven_out and not LightFearZone.blocks(get_tree(), global_position) and _flat_distance(_goal) < 1.5):
+				# Out of the light is not a flare: no immunity from it.
+				if not _driven_out:
+					_immune_until = _clock + IMMUNE_SECONDS
+				_driven_out = false
 				_enter(State.PATROL, 0.0)
+
+
+## The edge patrol's extras: the stare and the bellow. True while she stands staring (nothing else this tick).
+func _ring_patrol(delta: float) -> bool:
+	if _clock >= _ring_bellow_at:
+		_ring_bellow_at = _clock + RING_BELLOW_EVERY
+		_apply_bellow.rpc()
+	if _ring_stare_left > 0.0:
+		_ring_stare_left -= delta
+		var prey: Player = _nearest_living_player()
+		if prey != null:
+			_face((prey.global_position - global_position) * Vector3(1.0, 0.0, 1.0), delta, TURN_RATE)
+		return true
+	if _clock >= _ring_stare_at:
+		_ring_stare_left = RING_STARE_SECONDS
+		_ring_stare_at = _clock + RING_STARE_SECONDS + _rng.randf_range(RING_STARE_MIN, RING_STARE_MAX)
+		return true
+	return false
 
 
 ## What follows a flare stun. The cow flees for 10 s; the farmer overrides this (he hurries).
@@ -428,9 +767,12 @@ func _enter(next: State, seconds: float) -> void:
 
 
 func _patrol(delta: float) -> void:
+	if _ring_radius > 0.0 and _ring_patrol(delta):
+		return
 	if _give_up_until > 0.0 and _clock >= _give_up_until:
 		_give_up_until = 0.0
-		go_backstage(_rng.randf_range(difficulty.backstage_min, difficulty.backstage_max))
+		if _ring_radius <= 0.0:
+			go_backstage(_rng.randf_range(difficulty.backstage_min, difficulty.backstage_max) * _table.pause_scale)
 		return
 	if _clock < _patrol_until:
 		return
@@ -441,6 +783,12 @@ func _patrol(delta: float) -> void:
 
 
 func _chase(candidates: Array[Dictionary], delta: float) -> void:
+	# He ran into the light: the chase is over (the selector would forget him, as the zone hides him from the candidates).
+	var hunted: Player = _player_of(selector.current)
+	if hunted != null and LightFearZone.blocks(get_tree(), hunted.global_position):
+		_emit_chase_lost()
+		_enter(State.SEARCH, difficulty.search_seconds)
+		return
 	if _clock >= _next_rescore:
 		_next_rescore = _clock + 0.5
 		selector.choose(candidates, _clock)
@@ -602,7 +950,7 @@ func sees(peer_id: int) -> bool:
 ## Host only: the Director sends her to look around the zone of this position: the patrol
 ## point nearest to it, never the exact spot.
 func patrol_towards(position_hint: Vector3) -> void:
-	if state != State.PATROL:
+	if state != State.PATROL or _ring_radius > 0.0:
 		return
 	var best: Vector3 = _goal
 	var best_gap: float = INF
@@ -617,7 +965,7 @@ func patrol_towards(position_hint: Vector3) -> void:
 
 ## Host only: the Director sends her out of sight for a while (a peak is over).
 func go_backstage(seconds: float) -> void:
-	if not multiplayer.is_server() or state == State.BACKSTAGE:
+	if not multiplayer.is_server() or state == State.BACKSTAGE or _script_phase != ScriptPhase.NONE:
 		return
 	_pending_backstage = seconds
 	# She loses interest at once but only vanishes when nobody can see her (docs/GDD.md section 9.1).
@@ -700,7 +1048,7 @@ func _backstage_point() -> Vector3:
 
 ## Within the gore range, on her level, with nothing solid between, and not hidden.
 func _can_reach(player: Player) -> bool:
-	if player.is_dead or player.hiding.is_hidden():
+	if player.is_dead or player.hiding.is_hidden() or LightFearZone.blocks(get_tree(), player.global_position):
 		return false
 	# A car or bike is no shelter: she reaches whoever sits in it from beside the vehicle's body.
 	var reach: float = attack_range + (VEHICLE_REACH_BONUS if player.is_riding() else 0.0)
@@ -735,7 +1083,7 @@ func _candidates() -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
 		var player: Player = node as Player
-		if player.is_dead:
+		if player.is_dead or LightFearZone.blocks(get_tree(), player.global_position):
 			continue
 		var peer: int = player.get_multiplayer_authority()
 		var offset: Vector3 = player.global_position - global_position
@@ -850,14 +1198,14 @@ func _doom_hunt(delta: float) -> void:
 
 ## Host only: a scripted sequence sends her to look at a place (as if she had heard a noise there).
 func investigate(at: Vector3) -> void:
-	if not multiplayer.is_server() or state in [State.STUNNED, State.FLEE, State.BACKSTAGE] or is_hunting():
+	if not multiplayer.is_server() or state in [State.STUNNED, State.FLEE, State.BACKSTAGE] or is_hunting() or _script_phase != ScriptPhase.NONE:
 		return
 	_goal = at
 	_enter(State.ALERT, ALERT_SECONDS)
 
 
 func yield_hunt() -> void:
-	if not multiplayer.is_server() or not is_hunting():
+	if not multiplayer.is_server() or not is_hunting() or _script_phase != ScriptPhase.NONE:
 		return
 	sight_meter = 0.0
 	_enter(State.SEARCH, difficulty.search_seconds)
@@ -895,7 +1243,9 @@ func _decay_heat(delta: float) -> void:
 			_heat.erase(peer)
 
 
-func _walk_to(goal: Vector3, speed: float, delta: float) -> void:
+func _walk_to(wanted_goal: Vector3, wanted_speed: float, delta: float) -> void:
+	var goal: Vector3 = _outside_the_light(wanted_goal)
+	var speed: float = wanted_speed * _table.pace_scale
 	_agent.target_position = goal
 	var next: Vector3 = goal
 	# Without a navigation mesh (a bare test floor) she walks straight at the goal.
@@ -925,11 +1275,21 @@ func _face(direction: Vector3, delta: float, turn_rate: float) -> void:
 
 
 func _pick_patrol_goal() -> void:
+	if _ring_radius > 0.0:
+		_goal = _next_ring_point()
+		return
 	var points: Array[Node] = get_tree().get_nodes_in_group(&"patrol_points")
 	if points.is_empty():
 		_goal = global_position
 		return
 	_goal = (points[_rng.randi() % points.size()] as Node3D).global_position
+
+
+## The next point of the edge patrol: a few metres further round the ring, its radius a little different each time.
+func _next_ring_point() -> Vector3:
+	_ring_angle += _ring_direction * RING_STEP_METRES / maxf(_ring_radius, 1.0)
+	var radius: float = _ring_radius + _rng.randf_range(-RING_JITTER, RING_JITTER)
+	return _ring_centre + Vector3(cos(_ring_angle), 0.0, sin(_ring_angle)) * radius
 
 
 func _farthest_patrol_point() -> Vector3:
@@ -1038,6 +1398,7 @@ func _build_body() -> void:
 	add_child(shape)
 	var model: Node3D = PsxMaterial.spawn(MODEL)
 	add_child(model)
+	_cow_model = model
 	LimbAnimator.attach(model, self, LimbAnimator.Kind.QUADRUPED)
 	if OS.is_debug_build():
 		_label = Label3D.new()

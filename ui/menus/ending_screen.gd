@@ -1,7 +1,7 @@
 class_name EndingScreen
 extends Control
-## The ending: its text cards one after another, then the summary (time, deaths, evidence x/7,
-## endings found x/3) and a button back to the main menu (docs/GDD.md sections 13.6 and 15).
+## The ending: its text cards one after another (the last says the story goes on), then the summary (time, team
+## deaths, survivors, clips filmed, best clip, endings found x/2) and a button back to the main menu.
 
 signal closed
 
@@ -28,12 +28,14 @@ static func show_on(parent: Node, picked: StringName, summary: Dictionary) -> En
 static func summary_text(summary: Dictionary, translate: Callable) -> String:
 	var seconds: int = int(summary.get("seconds", 0))
 	return (
-		"%s: %02d:%02d\n%s: %d\n%s: %d / 7\n%s: %d / 3"
+		"%s: %02d:%02d\n%s: %d\n%s: %d / %d\n%s: %d\n%s: %d\n%s: %d / %d"
 		% [
 			translate.call("END_STAT_TIME"), seconds / 60, seconds % 60,
 			translate.call("END_STAT_DEATHS"), int(summary.get("deaths", 0)),
-			translate.call("END_STAT_EVIDENCE"), int(summary.get("evidence", 0)),
-			translate.call("END_STAT_ENDINGS"), int(summary.get("endings", 0)),
+			translate.call("END_STAT_SURVIVORS"), int(summary.get("survivors", 1)), int(summary.get("team", 1)),
+			translate.call("END_STAT_CLIPS"), int(summary.get("clips", 0)),
+			translate.call("END_STAT_BEST_CLIP"), int(summary.get("best", 0)),
+			translate.call("END_STAT_ENDINGS"), int(summary.get("endings", 0)), Profile.ENDINGS_TOTAL,
 		]
 	)
 

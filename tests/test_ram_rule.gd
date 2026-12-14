@@ -41,17 +41,17 @@ func test_four_rams_wreck_the_car() -> void:
 	assert_false(CarPursuit.ram(car, null), "a wreck is not rammed again")
 
 
-func test_the_director_allows_rams_in_chapter_five_only() -> void:
+func test_the_director_allows_rams_in_chapter_two_only() -> void:
 	var chapters: ChapterDirector = add_child_autofree(ChapterDirector.new())
 	var director: MonsterDirector = add_child_autofree(MonsterDirector.new())
 	var car: Vehicle = _car()
-	chapters.chapter = 4
-	director.escalation.chapter = 4
+	chapters.chapter = 3
+	director.escalation.chapter = 3
 	assert_false(MonsterDirector.rams_allowed())
-	assert_false(CarPursuit.ram(car, null), "chapter 4: the cow does not ram")
+	assert_false(CarPursuit.ram(car, null), "chapter 3: the cow does not ram")
 	assert_eq(car.rams, 0)
-	chapters.chapter = 5
-	director._on_chapter_changed(5)
+	chapters.chapter = 2
+	director._on_chapter_changed(2)
 	assert_true(MonsterDirector.rams_allowed())
 	assert_true(CarPursuit.ram(car, null))
 	assert_eq(car.rams, 1)

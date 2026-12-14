@@ -1,10 +1,10 @@
 extends GutTest
-## The whole run through the real Main scene, solo: new story -> chapter 1 level -> ... -> chapter 5 ->
-## an ending -> back to a fresh menu. Levels are whatever sits in Main.LEVELS (stubs or the real maps).
+## The whole run through the real Main scene, solo: New Game -> placeholder N1 -> N2 -> N3 -> N4 -> an ending
+## -> back to a fresh menu. Every chapter is left through the debug zone of its placeholder level.
 
 const MAIN: PackedScene = preload("res://core/main.tscn")
-
 const TEST_PROFILE: String = "user://test_story_profile.cfg"
+const LEVELS: Array[String] = ["n1_station", "n2_farm", "n3_village", "n4_forest"]
 
 var _main: Node
 var _director: ChapterDirector
@@ -18,105 +18,127 @@ func before_each() -> void:
 	_director = ChapterDirector.current
 	_director.profile_path = TEST_PROFILE
 	_director.cooldown_msec = 0
+	SaveData.remove(SaveData.PATH)
 
 
 func after_each() -> void:
 	DirAccess.remove_absolute(TEST_PROFILE)
+	SaveData.remove(SaveData.PATH)
+
+
+func _level() -> Node:
+	return _main.get_node_or_null(^"Screen/SubViewport/Level")
 
 
 func _level_script_path() -> String:
-	var level: Node = _main.get_node_or_null(^"Screen/SubViewport/Level")
+	var level: Node = _level()
 	return level.get_script().resource_path if level != null and level.get_script() != null else ""
 
 
-func test_a_new_story_starts_in_chapter_one_level() -> void:
+func _player() -> Player:
+	return get_tree().get_nodes_in_group(&"players")[0] as Player
+
+
+## Waits until the level of this chapter is in place and the story is on this chapter.
+func _arrive(chapter: int) -> void:
+	await wait_until(func() -> bool: return _director.chapter == chapter and _level_script_path().contains(LEVELS[chapter - 1]) and _level().is_node_ready(), 5.0)
+	await wait_physics_frames(6)
+
+
+## Ends the chapter the way the level lets it: a placeholder level has a debug zone to walk into; a
+## built chapter is ended through the director (its own story is tested in its own files).
+func _walk_into_the_zone(chapter: int = 0) -> void:
+	var zone: Area3D = _level().get_node_or_null("DebugCompleteZone") as Area3D
+	if zone != null:
+		_player().global_position = zone.global_position - Vector3(0.0, 1.0, 0.0)
+	elif chapter == 4:
+		_director.finish_game(Chapters.ENDING_SIGNAL)
+	else:
+		_director.complete_chapter(chapter)
+	await wait_physics_frames(6)
+
+
+func test_a_new_story_starts_in_the_first_placeholder() -> void:
 	_main.call(&"_start_story")
-	await wait_physics_frames(4)
+	await _arrive(1)
 	assert_eq(_director.chapter, 1)
-	assert_string_contains(_level_script_path(), "ch1_steppe")
-
-
-func test_completing_chapters_walks_through_the_levels_in_order() -> void:
-	_main.call(&"_start_story")
-	await wait_physics_frames(4)
-	# The phone (E3) and the badge (E7) are what lets chapters 3 and 4 end.
-	_director.collect_evidence(&"E3")
-	_director.collect_evidence(&"E7")
-	var expected: Array[String] = ["ch2_police", "ch3_hunt", "farm"]
-	for name_part: String in expected:
-		_director.complete_chapter()
-		await wait_physics_frames(4)
-		assert_string_contains(_level_script_path(), name_part)
-	# 4 to 5 stays in the farm.
-	var before: Node = _main.get_node_or_null(^"Screen/SubViewport/Level")
-	_director.complete_chapter()
-	await wait_physics_frames(4)
-	assert_eq(_director.chapter, 5)
-	assert_same(_main.get_node_or_null(^"Screen/SubViewport/Level"), before, "chapter 5 reuses the farm level")
-
-
-func test_the_last_chapter_ends_with_an_ending_by_the_rules() -> void:
-	_main.call(&"_start_story")
-	await wait_physics_frames(2)
-	_director.collect_evidence(&"E3")
-	_director.collect_evidence(&"E7")
-	for i: int in 4:
-		_director.complete_chapter()
-		await wait_physics_frames(3)
-	_director.set_flag(&"barn_burned")
-	_director.complete_chapter()
-	await wait_physics_frames(2)
-	assert_eq(_director.ending, Chapters.ENDING_B)
+	assert_string_contains(_level_script_path(), "n1_station")
 
 
 func test_players_stand_at_the_level_spawn() -> void:
 	_main.call(&"_start_story")
-	await wait_physics_frames(6)
-	var level: Node = _main.get_node_or_null(^"Screen/SubViewport/Level")
-	var player: Player = get_tree().get_nodes_in_group(&"players")[0] as Player
-	var wanted: Vector3 = level.get(&"spawn_point") as Vector3
-	assert_lt(player.global_position.distance_to(wanted), 3.0)
+	await _arrive(1)
+	var wanted: Vector3 = _level().get(&"spawn_point") as Vector3
+	assert_lt(_player().global_position.distance_to(wanted), 3.0)
 
 
-func test_a_checkpoint_keeps_chapter_and_evidence() -> void:
+func test_every_placeholder_level_has_what_a_chapter_needs() -> void:
+	for index: int in 4:
+		_main.call(&"_start_chapter", index + 1)
+		await _arrive(index + 1)
+		var level: Node = _level()
+		assert_true(level.get(&"spawn_point") is Vector3, LEVELS[index])
+		assert_not_null(level.get_node_or_null("Checkpoint0"), LEVELS[index])
+		assert_eq((level.get_node("Checkpoint0") as Checkpoint).checkpoint_id, "cp%d_0" % (index + 1))
+
+
+func test_new_game_walks_n1_to_n4_and_ends_with_signal() -> void:
 	_main.call(&"_start_story")
-	await wait_physics_frames(2)
-	_director.complete_chapter()
-	await wait_physics_frames(3)
-	_director.collect_evidence(&"E1")
-	var service: CheckpointService = CheckpointService.current
-	var level: Node = _main.get_node_or_null(^"Screen/SubViewport/Level")
-	var save: Dictionary = service.snapshot(level, "cp2_test", Vector3.ZERO, 5)
-	assert_eq(int(save["chapter"]), 2)
-	assert_eq(save["flags"]["evidence"], ["E1"])
+	for chapter: int in range(1, 4):
+		await _arrive(chapter)
+		await _walk_into_the_zone(chapter)
+	await _arrive(4)
+	assert_eq(_director.ending, &"")
+	await _walk_into_the_zone(4)
+	assert_eq(_director.ending, Chapters.ENDING_SIGNAL)
+	var screens: Array[Node] = _main.get_node(^"UI").get_children().filter(func(c: Node) -> bool: return c is EndingScreen)
+	assert_eq(screens.size(), 1, "the ending screen is up")
+	assert_eq(Profile.new(TEST_PROFILE).endings_found(), 1)
 
 
-func test_the_live_switch_to_chapter_five_on_the_real_farm() -> void:
+func test_the_chapters_complete_in_order_by_the_director_too() -> void:
 	_main.call(&"_start_story")
-	await wait_physics_frames(2)
-	_director.collect_evidence(&"E3")
-	_director.collect_evidence(&"E7")
-	for i: int in 3:
+	await _arrive(1)
+	for chapter: int in range(2, 5):
 		_director.complete_chapter()
-		await wait_physics_frames(4)
+		await _arrive(chapter)
 	_director.complete_chapter()
-	await wait_physics_frames(6)
-	var farm: Node = _main.get_node_or_null(^"Screen/SubViewport/Level")
-	var controller: Node = farm.get_node_or_null(^"Ch5")
-	assert_not_null(controller, "FarmEscape.attach ran on the real farm")
-	assert_eq(int(controller.get(&"stage")), Ch5Rules.Stage.CHARGE, "chapter 5 is on")
-	assert_not_null(Ch5World.monsters_of(get_tree())["cow"], "the real cow is found")
-	var pistols: int = 0
-	for child: Node in farm.get_children():
-		if String(child.name).begins_with("Kit_flare_pistol"):
-			pistols += 1
-	assert_eq(pistols, 1, "one start kit, not two")
+	await wait_physics_frames(2)
+	assert_eq(_director.ending, Chapters.ENDING_STATIC, "no military_convinced flag: STATIC")
 
 
-func test_a_burned_barn_changes_the_epilogue_line_of_ending_c() -> void:
-	var screen: EndingScreen = EndingScreen.show_on(_main, &"C", {"burned": true})
-	await wait_process_frames(2)
-	assert_string_contains(screen._label.text, tr("END_C_1"))
-	screen._next_card = 1
-	screen._show_next()
-	assert_eq(screen._label.text, tr("C5_END_C_2_BURNED"))
+func test_the_ending_screen_closes_to_a_fresh_menu() -> void:
+	_main.call(&"_start_story")
+	await _arrive(1)
+	_director.finish_game(Chapters.ENDING_SIGNAL)
+	var screen: EndingScreen = _main.get_node(^"UI").get_children().filter(func(c: Node) -> bool: return c is EndingScreen)[0] as EndingScreen
+	screen._close()
+	await wait_physics_frames(3)
+	assert_eq(_director.ending, &"")
+
+
+func test_a_checkpoint_keeps_chapter_and_flags() -> void:
+	_main.call(&"_start_story")
+	await _arrive(1)
+	_director.complete_chapter()
+	await _arrive(2)
+	_director.set_flag(&"has_shotgun", true)
+	var service: CheckpointService = CheckpointService.current
+	var save: Dictionary = service.snapshot(_level(), "cp2_test", Vector3.ZERO, 9)
+	assert_eq(int(save["chapter"]), 2)
+	assert_eq(save["save_version"], 2)
+	assert_true(save["flags"]["story"]["has_shotgun"])
+
+
+func test_a_chapter_picked_from_the_list_starts_there_with_the_default_kit_flags() -> void:
+	_main.call(&"_start_chapter", 3)
+	await _arrive(3)
+	assert_eq(_director.chapter, 3)
+	assert_eq(_director.flags, {})
+	assert_eq(Chapters.kit_for(3, _director.flags).size(), 3, "camcorder, shotgun, shells")
+
+
+func test_the_tape_log_lives_in_main_and_the_new_inputs_exist() -> void:
+	assert_not_null(TapeLog.current)
+	assert_true(TapeLog.current.get_parent() == _main)
+	assert_true(ItemTools.has_handler(ItemData.Tool.SHOTGUN))

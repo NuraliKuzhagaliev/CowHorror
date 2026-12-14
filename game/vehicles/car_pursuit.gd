@@ -15,6 +15,8 @@ extends Node
 signal rammed(count: int)
 ## Four rams: the vehicle is wrecked (the caller decides what a crash means).
 signal crashed
+## On asphalt the gap grew to `give_up_gap`: she stops and turns back (docs/story/NEW_MECHANICS.md M10.10).
+signal gave_up
 
 ## One crumb of the road behind the car every this many metres.
 const CRUMB_STEP: float = 1.0
@@ -25,6 +27,10 @@ var model: Ch5ChaseModel = Ch5ChaseModel.new()
 var vehicle: Vehicle
 var pursuer: Node3D
 var running: bool = false
+## While the vehicle's `surface` is "road" the pursuer tops out at this speed, and a gap of `give_up_gap` ends the
+## chase (`gave_up`) (docs/story/NEW_MECHANICS.md M10.10).
+var road_top_speed: float = float(Ch5Rules.CHASE["road_top_speed"])
+var give_up_gap: float = float(Ch5Rules.CHASE["give_up_gap"])
 ## Metres the vehicle has driven since `begin`.
 var odometer: float = 0.0
 
@@ -66,8 +72,11 @@ static func _facing(spot: Vector3, heading: Vector3) -> Transform3D:
 	return Transform3D(Basis.looking_at(flat.normalized(), Vector3.UP), spot)
 
 
-## Host only: the pursuer starts 30 m behind the vehicle (Ch5Rules.CHASE["start_gap"]).
-func begin(ride: Vehicle, monster: Node3D) -> void:
+## Host only: the pursuer starts 30 m behind the vehicle (Ch5Rules.CHASE["start_gap"]). With `keep_position` the
+## trail starts from the monster's real place: the gap is the distance she really has, and she is not moved (at least
+## the ram gap + 1 m, so she does not ram at once). While the pursuit runs the tank keeps 0.05 L (the stall happens at
+## the village sign, not on the road).
+func begin(ride: Vehicle, monster: Node3D, keep_position: bool = false) -> void:
 	if not multiplayer.is_server() or ride == null or monster == null:
 		return
 	vehicle = ride
@@ -76,24 +85,69 @@ func begin(ride: Vehicle, monster: Node3D) -> void:
 	odometer = 0.0
 	_trail.clear()
 	_was_stunned = false
+	_last_position = ride.global_position
+	if keep_position:
+		_seed_trail_from(ride.global_position, monster.global_position)
+	else:
+		_seed_trail_behind(ride)
+	model.s_cow = odometer - _start_gap
+	model.set_surface(VehicleRules.is_road(ride.surface), road_top_speed)
+	if not keep_position:
+		pursuer.global_transform = point_on_trail(_trail, model.s_cow)
+	if ride.fuel != null:
+		ride.fuel.floor_litres = maxf(ride.fuel.floor_litres, float(Ch5Rules.CHASE["chase_fuel_floor"]))
+	add_to_group(&"car_pursuits")
+	running = true
+
+
+var _start_gap: float = 30.0
+
+
+func _seed_trail_behind(ride: Vehicle) -> void:
 	var behind: Vector3 = ride.global_basis.z
 	behind.y = 0.0
 	behind = behind.normalized()
 	# The road behind the car is taken as straight: the monster starts on it.
-	var start_back: float = float(Ch5Rules.CHASE["start_gap"]) + 10.0
+	_start_gap = float(Ch5Rules.CHASE["start_gap"])
+	var start_back: float = _start_gap + 10.0
 	var steps: int = int(start_back / CRUMB_STEP)
 	for index: int in range(steps, -1, -1):
 		var spot: Vector3 = ride.global_position + behind * (float(index) * CRUMB_STEP)
 		_trail.append(Vector4(spot.x, spot.y, spot.z, start_back - float(index) * CRUMB_STEP))
 	odometer = start_back
-	_last_position = ride.global_position
-	model.start(odometer)
-	pursuer.global_transform = point_on_trail(_trail, model.s_cow)
-	running = true
+
+
+## The trail runs in a straight line from the monster to the car (the road between is unknown).
+func _seed_trail_from(car_at: Vector3, monster_at: Vector3) -> void:
+	var line: Vector3 = monster_at - car_at
+	line.y = 0.0
+	var distance: float = maxf(line.length(), float(Ch5Rules.CHASE["ram_gap"]) + 1.0)
+	var away: Vector3 = line.normalized() if line.length() > 0.01 else vehicle.global_basis.z
+	_start_gap = distance
+	var total: float = distance + 10.0
+	var steps: int = int(total / CRUMB_STEP)
+	for index: int in range(steps, -1, -1):
+		var spot: Vector3 = car_at + away * (float(index) * CRUMB_STEP)
+		if index * CRUMB_STEP <= distance:
+			spot.y = lerpf(car_at.y, monster_at.y, float(index) * CRUMB_STEP / distance)
+		_trail.append(Vector4(spot.x, spot.y, spot.z, total - float(index) * CRUMB_STEP))
+	odometer = total
 
 
 func stop() -> void:
 	running = false
+	remove_from_group(&"car_pursuits")
+	_release_fuel_floor()
+
+
+func _release_fuel_floor() -> void:
+	if is_instance_valid(vehicle) and vehicle.fuel != null:
+		vehicle.fuel.floor_litres = 0.0
+
+
+## A shotgun shot hit the pursuer: she falls back 15 m and shrugs the next shot off for 4 s. True when it counted.
+func shot_hit() -> bool:
+	return running and model.shot_hit()
 
 
 ## A flare hit the pursuer: it falls back 40 m (not again while it is flare-immune). True when it counted.
@@ -110,14 +164,20 @@ func step(delta: float) -> void:
 	if not running or not multiplayer.is_server() or not is_instance_valid(vehicle) or not is_instance_valid(pursuer):
 		return
 	if vehicle.is_wrecked:
-		running = false
+		stop()
 		return
 	_drop_crumb()
+	var on_road: bool = VehicleRules.is_road(vehicle.surface)
+	model.set_surface(on_road, road_top_speed)
 	_notice_flare()
 	for event: StringName in model.step(delta, odometer, absf(vehicle.speed)):
 		if event == &"ram":
 			_on_ram()
 	if not running:
+		return
+	if on_road and model.gap(odometer) >= give_up_gap:
+		stop()
+		gave_up.emit()
 		return
 	var spot: Transform3D = point_on_trail(_trail, model.s_cow)
 	pursuer.global_transform = pursuer.global_transform.interpolate_with(spot, clampf(delta * 14.0, 0.0, 1.0))
@@ -174,5 +234,5 @@ func _on_ram() -> void:
 		return
 	rammed.emit(vehicle.rams)
 	if vehicle.is_wrecked:
-		running = false
+		stop()
 		crashed.emit()

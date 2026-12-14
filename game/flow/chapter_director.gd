@@ -81,18 +81,13 @@ func on_level_ready(level_index: int) -> void:
 		Notebook.current.set_objective(String(Chapters.info(chapter)["objective"]))
 
 
-## Host only: this chapter is done. Loads the next level, or just the next title card when the
-## level is shared (4 to 5), or ends the game after chapter 5.
+## Host only: this chapter is done. Loads the next level, or ends the first act after the last chapter
+## (the ending then follows the story flags: SIGNAL when the military were convinced, else STATIC).
 func complete_chapter(expected_chapter: int = 0) -> void:
 	if not multiplayer.is_server() or ending != &"":
 		return
 	# Two players in the exit at once, or a re-entry during the load, must not skip a chapter.
 	if (expected_chapter != 0 and expected_chapter != chapter) or Time.get_ticks_msec() < _busy_until_msec:
-		return
-	# The story cannot go on without its required evidence (GDD section 15).
-	var missing: Array[StringName] = Chapters.missing_evidence(chapter, evidence)
-	if not missing.is_empty():
-		push_warning("ChapterDirector: chapter %d cannot end without %s" % [chapter, missing])
 		return
 	_busy_until_msec = Time.get_ticks_msec() + cooldown_msec
 	if CheckpointService.current != null:
@@ -116,7 +111,7 @@ func _forget_saved_file() -> void:
 		SaveData.remove(save_path)
 
 
-## Host only: a piece of evidence (E1..E7) is in the team's hands.
+## Host only: a piece of evidence of the retired story (E1..E7). The new story never calls it; clips are in `TapeLog`.
 func collect_evidence(id: StringName) -> void:
 	if not multiplayer.is_server() or not Chapters.is_known_evidence(id) or evidence.has(id):
 		return
@@ -131,7 +126,11 @@ func has_evidence(id: StringName) -> bool:
 
 ## Host only: a story fact, for example "barn_burned".
 func set_flag(flag_name: StringName, value: Variant = true) -> void:
-	if not multiplayer.is_server() or flags.get(String(flag_name)) == value:
+	if not multiplayer.is_server():
+		return
+	# Compare only values of one type: GDScript raises an error for "text" == [array] (a flag may change type).
+	var old: Variant = flags.get(String(flag_name))
+	if typeof(old) == typeof(value) and old == value:
 		return
 	var next: Dictionary = flags.duplicate()
 	next[String(flag_name)] = value
@@ -154,7 +153,7 @@ func finish_game(forced: StringName = &"") -> void:
 		return
 	var picked: StringName = forced
 	if picked == &"":
-		picked = Chapters.ending_for(evidence, bool(flag(&"barn_burned")))
+		picked = Chapters.ending_for(flags)
 	var seconds: int = int(CheckpointService.current.play_seconds) if CheckpointService.current != null else 0
 	_apply_ending.rpc(picked, seconds)
 
@@ -201,6 +200,9 @@ func _apply_state(new_chapter: int, new_evidence: Array, new_flags: Dictionary, 
 	deaths = new_deaths
 	ending = &""
 	SeedService.seed_value = seed_value
+	# A chapter with permanent death (the forest) turns the rule on for every peer, any other turns it off.
+	if DeathDirector.current != null:
+		DeathDirector.current.permanent = Chapters.is_permadeath(chapter)
 	flags_changed.emit()
 	if evidence_moved:
 		evidence_changed.emit()
@@ -224,8 +226,29 @@ func _apply_ending(picked: StringName, seconds: int) -> void:
 		_forget_saved_file()
 	var profile: Profile = Profile.new(profile_path)
 	profile.record_ending(String(picked))
-	_screen = EndingScreen.show_on(_ui(), picked, {"seconds": seconds, "deaths": deaths, "evidence": evidence.size(), "endings": profile.endings_found(), "burned": bool(flag(&"barn_burned"))})
+	if multiplayer.is_server():
+		for achievement: String in Achievements.for_ending(picked):
+			Achievements.unlock(Net.steam, achievement)
+	_screen = EndingScreen.show_on(_ui(), picked, ending_summary(seconds, profile.endings_found()))
 	_screen.closed.connect(_on_screen_closed)
+
+
+## The numbers of the ending screen: time, team deaths, survivors, clips filmed, the best clip, endings found.
+func ending_summary(seconds: int, endings_found: int) -> Dictionary:
+	var team: int = maxi(Net.registry.entries.size(), 1)
+	var dead: Variant = flag(&"dead_chars", [])
+	var clips: Variant = flag(&"tape", [])
+	var best: int = 0
+	if clips is Array:
+		for clip: Variant in clips as Array:
+			if clip is Dictionary:
+				best = maxi(best, int((clip as Dictionary).get("quality", 0)))
+	return {
+		"seconds": seconds, "deaths": deaths, "team": team,
+		"survivors": maxi(team - ((dead as Array).size() if dead is Array else 0), 0),
+		"clips": (clips as Array).size() if clips is Array else 0, "best": best, "endings": endings_found,
+		"burned": bool(flag(&"barn_burned")),
+	}
 
 
 func _on_screen_closed() -> void:
