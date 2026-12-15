@@ -690,7 +690,7 @@ func on_stunned(seconds: float) -> void:
 
 
 func _on_noise(at: Vector3, radius: float, _kind: int, source_peer: int) -> void:
-	if state in [State.STUNNED, State.FLEE, State.BACKSTAGE]:
+	if state in [State.STUNNED, State.FLEE, State.BACKSTAGE, State.HOLD]:
 		return
 	if radius < min_noise_radius or global_position.distance_to(at) > radius * difficulty.hearing_multiplier * hearing_bonus * _table.hearing_scale:
 		return
@@ -1128,6 +1128,8 @@ func _is_stuck(delta: float) -> bool:
 
 
 func _catch(player: Player, _from_a_spot: bool = false) -> void:
+	if state == State.HOLD:
+		return
 	if combat and _script_phase == ScriptPhase.NONE:
 		var from: Vector3 = (global_position - player.global_position) * Vector3(1.0, 0.0, 1.0)
 		var direction: Vector3 = from.normalized() if from.length() > 0.01 else -player.global_basis.z
@@ -1605,6 +1607,12 @@ func _hold_caught(delta: float) -> void:
 		_face((held.global_position - global_position) * Vector3(1.0, 0.0, 1.0), delta, TURN_RATE)
 	if _timer <= 0.0 or held == null or held.is_dead:
 		release_hold()
+
+
+## Host: the kill scene needs her to keep holding for at least `seconds` more (game/kill/kill_director.gd).
+func extend_hold(seconds: float) -> void:
+	if state == State.HOLD:
+		_timer = maxf(_timer, seconds)
 
 
 ## Host: the kill scene is done with her (or the hold timed out): she lets go and looks around.

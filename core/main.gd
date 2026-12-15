@@ -77,6 +77,7 @@ func _ready() -> void:
 	add_child(_hints)
 	_deaths = DeathDirector.new()
 	add_child(_deaths)
+	add_child(KillDirector.new())
 	_chapters = ChapterDirector.new()
 	add_child(_chapters)
 	_chapters.level_requested.connect(_go_to_level)
