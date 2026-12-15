@@ -64,6 +64,12 @@ are sent. Unused on purpose: `graze` and `bash_door` (call `form.cue(Intent.BASH
 - `ZorkaForm.stride(touch)` reports the foot falls of the spider (0 and 0.2 s of a cycle, folded 0 and 0.267 s). Nothing
   plays a sound or shakes the camera on it yet.
 
+## Combat form (2026-12-16)
+A hunting cow (S0-S2) decays within 10 m of her prey on one 5.6 s timeline (`zorka_combat.gd`): S0->S1 tear, S1->S2 skull
+(her face falls off as a `ZorkaHead` prop and stays), spine, then the S3 spider model unfolds its legs. She trots meanwhile,
+stands for the legs, then runs at `DifficultyTable.combat_chase_speed`. Alone (25 m) for 4 s she regenerates back (4 s, the
+face melts). Hooks: `Zorka.caught_player`, `reach_for`/`retract` (S3 leg bones), `release_hold`. Tests: `test_zorka_combat*.gd`.
+
 ## Not done or not checked
 
 - Chapter 5's chase cow (`Ch5ChaseCow`) and the herd cows still use the old models; the farmer is untouched.

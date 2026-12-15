@@ -9,8 +9,13 @@ extends CharacterBody3D
 signal chase_lost(target_peer: int, at: Vector3)
 ## A scripted charge or walk (`scripted_charge`) reached its point (docs/story/NEW_MECHANICS.md M8.6).
 signal script_reached
+## Host: in the combat form she reached a player. `from_direction` is the flat direction from the player to her (where
+## the attack comes from). The kill scene connects here; while nothing is connected the old kill runs as before.
+signal caught_player(player: Player, from_direction: Vector3)
 
-enum State { PATROL, ALERT, INVESTIGATE, CHASE, WINDUP, CHARGE, RECOVER, SEARCH, STUNNED, FLEE, CHECK_SPOT, BACKSTAGE }
+## HOLD (last, so saved numbers stay the same): she stands at the player she caught in the combat form and waits for
+## the kill scene (`release_hold`) or for `HOLD_SECONDS`.
+enum State { PATROL, ALERT, INVESTIGATE, CHASE, WINDUP, CHARGE, RECOVER, SEARCH, STUNNED, FLEE, CHECK_SPOT, BACKSTAGE, HOLD }
 ## A scripted move (`scripted_charge`): the bellow, the straight run, and standing there until `release_script`.
 enum ScriptPhase { NONE, WINDUP, GO, HOLD }
 
@@ -89,6 +94,13 @@ const RING_STARE_MIN: float = 40.0
 const RING_STARE_MAX: float = 60.0
 const RING_BELLOW_EVERY: float = 60.0
 const SOUND_PATH: String = "res://assets/audio/sfx/cow_%s.wav"
+## Seconds she stands at a caught player when the kill scene does not release her sooner.
+const HOLD_SECONDS: float = 4.0
+## A client whose combat form disagrees with the host's regular sync for this long jumps to the host's (lost message,
+## late joiner).
+const SYNC_REPAIR_SECONDS: float = 0.5
+## Seconds of the decay timeline a client may be off before the host's moment replaces its own.
+const DECAY_TOLERANCE: float = 0.25
 
 var state: State = State.PATROL
 ## Per-monster tuning: the farmer reuses this brain but is slower and lunges instead of charging.
@@ -186,6 +198,14 @@ var _cow_model: Node3D
 var form: ZorkaForm
 var form_stage: int = ZorkaClips.Stage.S0
 var auto_form: bool = true
+## The combat form (docs/ZORKA_FORMS.md, `ZorkaCombat`): on every peer from the host. A chapter or a script can switch
+## the rule off with `combat_enabled = false` (she stays a cow and chases at her old chase speed).
+var combat: bool = false
+var combat_enabled: bool = true
+var _hold_peer: int = 0
+var _combat_mismatch_since: float = -1.0
+var _alone_for: float = 0.0
+var _fallen: ZorkaHead
 var _body_shape: CollisionShape3D
 var _form_chapter: int = 0
 var _form_state: State = State.PATROL
@@ -257,6 +277,12 @@ func sight_fill_seconds() -> float:
 	return difficulty.cow_sight_seconds
 
 
+func _notification(what: int) -> void:
+	# The fallen face lies in the level, not under her: it goes when she does.
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_fallen):
+		_fallen.queue_free()
+
+
 func _ready() -> void:
 	collision_layer = 1 << 3
 	collision_mask = 1
@@ -313,6 +339,7 @@ func _physics_process(delta: float) -> void:
 			_think(candidates, delta)
 		_react_to_flares()
 	_keep_out_of_the_light(delta)
+	_update_combat(delta)
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	else:
@@ -322,7 +349,12 @@ func _physics_process(delta: float) -> void:
 	_ticks += 1
 	if _ticks % SEND_EVERY_TICKS == 0:
 		_apply_pose.rpc(global_transform, state, bell_ringing)
-		_apply_form_sync.rpc(form_stage)
+		var face: ZorkaHead = fallen_face()
+		# The farmer has no form: he sends a plain body.
+		_apply_form_sync.rpc(
+			form_stage, form.decay_time if form != null else 0.0, form.decay_direction() if form != null else 0,
+			face != null, face.global_transform if face != null else Transform3D.IDENTITY
+		)
 	_update_label()
 
 
@@ -345,6 +377,9 @@ func _process(delta: float) -> void:
 	if multiplayer.is_server():
 		return
 	global_transform = global_transform.interpolate_with(_target_pose, clampf(delta * 12.0, 0.0, 1.0))
+	# The client's body plays the decay by itself; the face on the ground melts with it.
+	combat = form != null and form.is_combat()
+	_update_face()
 
 
 ## Her voice, the same on every peer from the state: the bell rings while she moves and is
@@ -735,6 +770,8 @@ func _think(candidates: Array[Dictionary], delta: float) -> void:
 		State.STUNNED:
 			if _timer <= 0.0:
 				_after_stun()
+		State.HOLD:
+			_hold_caught(delta)
 		State.FLEE:
 			_walk_to(_goal, trot_speed * speed_scale, delta)
 			if _timer <= 0.0 or (_driven_out and not LightFearZone.blocks(get_tree(), global_position) and _flat_distance(_goal) < 1.5):
@@ -769,6 +806,10 @@ func _after_stun() -> void:
 
 
 func _enter(next: State, seconds: float) -> void:
+	if state == State.HOLD and next != State.HOLD:
+		# Whatever ends the hold (a flare, the Director, backstage, a script), the grab lets go on every peer.
+		_hold_peer = 0
+		retract()
 	state = next
 	_timer = seconds
 	match next:
@@ -823,13 +864,13 @@ func _chase(candidates: Array[Dictionary], delta: float) -> void:
 			_enter(State.SEARCH, difficulty.search_seconds)
 			return
 	var ride: Vehicle = Vehicle.of_peer(selector.current, get_tree())
-	_walk_to(_last_known, chase_speed_for(chase_speed * speed_scale, ride.speed if ride != null else 0.0), delta)
+	_walk_to(_last_known, chase_speed_for(hunt_speed() * speed_scale, ride.speed if ride != null else 0.0), delta)
 	if target != null and _can_reach(target):
 		_catch(target)
 		return
 	if target != null and sees and _clock >= _next_charge_at:
 		var gap: float = _flat_distance(target.global_position)
-		if gap >= charge_min_range and gap <= charge_max_range:
+		if gap >= charge_min_range and gap <= charge_max_range and not _decay_blocks_charge(gap):
 			_charge_direction = (target.global_position - global_position) * Vector3(1.0, 0.0, 1.0)
 			_charge_direction = _charge_direction.normalized()
 			_next_charge_at = _clock + CHARGE_COOLDOWN
@@ -985,7 +1026,7 @@ func go_backstage(seconds: float) -> void:
 		return
 	_pending_backstage = seconds
 	# She loses interest at once but only vanishes when nobody can see her (docs/GDD.md section 9.1).
-	if state in [State.CHASE, State.WINDUP, State.CHARGE, State.RECOVER]:
+	if is_hunting():
 		_emit_chase_lost()
 		_enter(State.SEARCH, 2.0)
 	_try_pending_backstage()
@@ -1087,12 +1128,24 @@ func _is_stuck(delta: float) -> bool:
 
 
 func _catch(player: Player, _from_a_spot: bool = false) -> void:
+	if combat and _script_phase == ScriptPhase.NONE:
+		var from: Vector3 = (global_position - player.global_position) * Vector3(1.0, 0.0, 1.0)
+		var direction: Vector3 = from.normalized() if from.length() > 0.01 else -player.global_basis.z
+		if not caught_player.get_connections().is_empty():
+			# The kill scene has her now: she stops at the player and waits (`release_hold`). HOLD comes first, so a
+			# handler may release her at once.
+			sight_meter = 0.0
+			_last_known = player.global_position
+			_enter(State.HOLD, HOLD_SECONDS)
+			_hold_peer = player.get_multiplayer_authority()
+			caught_player.emit(player, direction)
+			return
+		caught_player.emit(player, direction)
 	sight_meter = 0.0
 	_apply_cue.rpc(ZorkaClips.Intent.ATTACK)
 	if DeathDirector.current != null:
 		DeathDirector.current.kill(player.get_multiplayer_authority())
-	_enter(State.SEARCH, difficulty.search_seconds)
-	_last_known = player.global_position
+	_after_kill(player.global_position)
 
 
 ## Who she can notice right now, with the inputs of the target score.
@@ -1229,7 +1282,7 @@ func yield_hunt() -> void:
 
 
 func is_hunting() -> bool:
-	return state in [State.CHASE, State.WINDUP, State.CHARGE, State.RECOVER]
+	return state in [State.CHASE, State.WINDUP, State.CHARGE, State.RECOVER, State.HOLD]
 
 
 func _has_line_of_sight(player: Player) -> bool:
@@ -1356,11 +1409,242 @@ func _apply_form(stage: int, animated: bool) -> void:
 		form.set_stage(stage, animated)
 
 
-## The stage again, a few times a second, for a peer that joined late or lost the reliable call.
+## The stage, the decay and the fallen face again, a few times a second, for a peer that joined late or lost a
+## reliable call. The decay is repaired only when it stays off for `SYNC_REPAIR_SECONDS` (the two kinds of message are
+## not ordered, and a sync that overtakes the start must not skip the change).
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _apply_form_sync(stage: int) -> void:
+func _apply_form_sync(stage: int, time: float, direction: int, face_down: bool, face_pose: Transform3D) -> void:
 	if ZorkaClips.is_valid_stage(stage) and stage != form_stage:
 		_apply_form(stage, false)
+	if form == null or not is_finite(time):
+		return
+	_follow_face(face_down, face_pose)
+	var off: bool = form.decay_direction() != signi(direction) or absf(form.decay_time - time) > DECAY_TOLERANCE
+	if not off:
+		_combat_mismatch_since = -1.0
+	elif _combat_mismatch_since < 0.0:
+		_combat_mismatch_since = _clock
+	elif _clock - _combat_mismatch_since >= SYNC_REPAIR_SECONDS:
+		_combat_mismatch_since = -1.0
+		_set_decay_here(time, direction)
+
+
+# ---- the decay into the tentacle form and the regeneration (ZorkaCombat) ------------------------------------
+
+## Whether this monster ever decays now (never the farmer, never the spider or the biped).
+func takes_combat_form() -> bool:
+	return combat_enabled and not is_farmer() and ZorkaClips.kind_of(form_stage) == ZorkaClips.Kind.QUADRUPED
+
+
+func is_in_tentacle_form() -> bool:
+	return form != null and form.is_in_tentacle_form()
+
+
+func is_regenerating() -> bool:
+	return form != null and form.is_regenerating()
+
+
+## Her speed in a chase. In the tentacle form she sprints at the table's `combat_chase_speed`; while she decays she
+## keeps coming at her trot (she stops while the legs unfold); a whole cow keeps the old `chase_speed`.
+func hunt_speed() -> float:
+	if not takes_combat_form() or not combat:
+		return chase_speed
+	return difficulty.combat_chase_speed if is_in_tentacle_form() else trot_speed
+
+
+## Host: start the decay (`on`) or the regeneration, on every peer at the same moment. Not `animated` jumps to the end.
+func set_combat(on: bool, animated: bool = true) -> void:
+	if not multiplayer.is_server() or (on and not takes_combat_form()) or form == null:
+		return
+	var time: float = form.decay_time
+	if not animated:
+		time = ZorkaCombat.TOTAL if on else ZorkaCombat.start_of(form_stage)
+	_apply_decay.rpc(time, (1 if on else -1) if animated else 0)
+
+
+## Every peer: the host's moment of the decay and its direction.
+@rpc("authority", "call_local", "reliable")
+func _apply_decay(time: float, direction: int) -> void:
+	if not is_finite(time):
+		return
+	_set_decay_here(time, direction)
+
+
+func _set_decay_here(time: float, direction: int) -> void:
+	if form == null:
+		return
+	if absf(form.decay_time - time) > DECAY_TOLERANCE or direction == 0:
+		form.set_decay(time, direction)
+	if direction > 0:
+		form.start_decay()
+	elif direction < 0:
+		form.start_regen()
+	combat = form.is_combat()
+
+
+## Host, every tick: decay when the one she hunts comes within 10 m; after a hunt, regenerate once nobody alive has
+## been within 25 m for 4 s. Backstage, the spider, the biped and a switched-off rule make her her own body at once.
+func _update_combat(delta: float) -> void:
+	combat = form != null and form.is_combat()
+	var allowed: bool = takes_combat_form() and state != State.BACKSTAGE
+	if not allowed:
+		if combat:
+			set_combat(false, false)
+			_free_face()
+		return
+	var hunting: bool = is_hunting() or _is_doom()
+	var nearest: float = _nearest_gap()
+	_alone_for = _alone_for + delta if nearest > ZorkaCombat.REGEN_RADIUS else 0.0
+	# A charge runs to its end first (the decay would turn it into a sprint).
+	var charging: bool = state in [State.WINDUP, State.CHARGE]
+	if form.decay_direction() <= 0 and ZorkaCombat.should_transform(hunting, _prey_gap()) and _script_phase == ScriptPhase.NONE and not charging:
+		set_combat(true, true)
+	elif combat and form.decay_direction() >= 0 and ZorkaCombat.should_regenerate(hunting, _alone_for):
+		set_combat(false, true)
+	_update_face()
+
+
+## No charge while the cow body decays, nor once the prey is close enough to start the decay: she keeps coming at her
+## trot and sprints only in the tentacle form (where her charge is back).
+func _decay_blocks_charge(gap: float) -> bool:
+	if not takes_combat_form() or is_in_tentacle_form():
+		return false
+	return combat or gap <= ZorkaCombat.TRANSFORM_RANGE
+
+
+## After a kill: anybody alive within the chase radius is hunted at once (she keeps the form); otherwise she searches.
+func _after_kill(at: Vector3) -> void:
+	var next: Player = _nearest_living_player()
+	if combat and next != null and ZorkaCombat.should_keep_hunting(_flat_distance(next.global_position)):
+		selector.current = next.get_multiplayer_authority()
+		_last_known = next.global_position
+		_enter(State.CHASE, 0.0)
+		return
+	_enter(State.SEARCH, difficulty.search_seconds)
+	_last_known = at
+
+
+## Flat distance to the one she hunts (the nearest living player when she has no target).
+func _prey_gap() -> float:
+	var hunted: Player = _player_of(selector.current)
+	if hunted != null and not hunted.is_dead:
+		return _flat_distance(hunted.global_position)
+	return _nearest_gap()
+
+
+func _nearest_gap() -> float:
+	var nearest: float = INF
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if not player.is_dead:
+			nearest = minf(nearest, _flat_distance(player.global_position))
+	return nearest
+
+
+# ---- the fallen face (ZorkaHead) -------------------------------------------------------------------
+
+## The prop on the ground, or null.
+func fallen_face() -> ZorkaHead:
+	return _fallen if is_instance_valid(_fallen) else null
+
+
+## Host: the face came off; it falls here and on every peer (one reliable event, then its pose in the sync).
+func _on_face_fell() -> void:
+	if not multiplayer.is_server() or form == null:
+		return
+	_spawn_face.rpc(form.face_rest_to_world())
+
+
+@rpc("authority", "call_local", "reliable")
+func _spawn_face(rest_to_world: Transform3D) -> void:
+	_free_face()
+	var face: MeshInstance3D = form.face_mesh() if form != null else null
+	var parent: Node = get_parent()
+	if face == null or parent == null:
+		return
+	var material: ShaderMaterial = face.get_surface_override_material(0) as ShaderMaterial
+	if material == null:
+		return
+	_fallen = ZorkaHead.make(face.mesh, material, rest_to_world, multiplayer.is_server())
+	_fallen.set_melt(0.0)
+	parent.add_child(_fallen)
+
+
+## Client: the host's face lies here (a late joiner makes it from this).
+func _follow_face(face_down: bool, pose: Transform3D) -> void:
+	if not face_down:
+		return
+	if fallen_face() == null:
+		if form.is_regenerating() and ZorkaCombat.head_melt(form.decay_time) <= 0.0:
+			return  # it melted away here a frame before it did on the host
+		_spawn_face(form.face_rest_to_world())
+	if fallen_face() != null:
+		_fallen.follow(pose)
+
+
+## Every peer: on the way back the face melts into the ground while it grows on her again, then it is gone.
+func _update_face() -> void:
+	if fallen_face() == null or form == null:
+		return
+	if form.is_regenerating() or not form.is_combat():
+		var melt: float = 1.0 - ZorkaCombat.head_melt(form.decay_time)
+		_fallen.set_melt(melt)
+		if melt >= 1.0 or not form.is_combat():
+			_free_face()
+
+
+func _free_face() -> void:
+	if fallen_face() != null:
+		_fallen.queue_free()
+	_fallen = null
+
+
+func _hold_caught(delta: float) -> void:
+	var held: Player = _player_of(_hold_peer)
+	if held != null:
+		_face((held.global_position - global_position) * Vector3(1.0, 0.0, 1.0), delta, TURN_RATE)
+	if _timer <= 0.0 or held == null or held.is_dead:
+		release_hold()
+
+
+## Host: the kill scene is done with her (or the hold timed out): she lets go and looks around.
+func release_hold() -> void:
+	if not multiplayer.is_server() or state != State.HOLD:
+		return
+	var held: Player = _player_of(_hold_peer)
+	_hold_peer = 0
+	retract()
+	_after_kill(held.global_position if held != null else _last_known)
+
+
+## The front pair of her flesh legs grabs at `target` (for the kill scene; it shows in the tentacle form). Called on the host it shows on every peer
+## (the target travels as a node path, the same on every peer); called on a client it shows only there.
+func reach_for(target: Node3D) -> void:
+	if target == null or not target.is_inside_tree():
+		return
+	if multiplayer.is_server():
+		_apply_reach.rpc(get_path_to(target))
+	elif form != null:
+		form.reach_for(target)
+
+
+## Brings the grabbing tentacles back (every peer when called on the host).
+func retract() -> void:
+	if multiplayer.is_server():
+		_apply_reach.rpc(NodePath(""))
+	elif form != null:
+		form.retract()
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_reach(path: NodePath) -> void:
+	if form == null:
+		return
+	var target: Node3D = get_node_or_null(path) as Node3D if not path.is_empty() else null
+	if target != null:
+		form.reach_for(target)
+	else:
+		form.retract()
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1393,7 +1677,7 @@ func _form_from_chapter() -> void:
 func _update_form() -> void:
 	if form == null:
 		return
-	var attentive: bool = state in [State.ALERT, State.CHASE, State.CHARGE, State.WINDUP, State.SEARCH, State.INVESTIGATE, State.CHECK_SPOT, State.STUNNED]
+	var attentive: bool = state in [State.ALERT, State.CHASE, State.CHARGE, State.WINDUP, State.SEARCH, State.INVESTIGATE, State.CHECK_SPOT, State.STUNNED, State.HOLD]
 	form.set_intent(ZorkaClips.Intent.STARE if attentive and form.speed < ZorkaClips.STILL_SPEED else ZorkaClips.Intent.MOVE)
 	if state == _form_state:
 		return
@@ -1446,6 +1730,8 @@ func set_state(saved: Dictionary) -> void:
 	_target_pose = global_transform
 	reset_physics_interpolation()
 	_reset_brain()
+	set_combat(false, false)
+	_free_face()
 	var saved_form: Variant = saved.get("form", null)
 	if saved_form is int or saved_form is float:
 		if ZorkaClips.is_valid_stage(int(saved_form)):
@@ -1471,6 +1757,7 @@ func _reset_brain() -> void:
 	_rolled_at.clear()
 	_saw_enter_spot.clear()
 	_check_spot = null
+	_hold_peer = 0
 	_pending_backstage = 0.0
 	_give_up_until = 0.0
 	_lost_for = 0.0
@@ -1489,6 +1776,7 @@ func _build_body() -> void:
 	form = ZorkaForm.new()
 	add_child(form)
 	form.box_changed.connect(_on_box_changed)
+	form.face_fell.connect(_on_face_fell)
 	form.setup(form_stage)
 	_cow_model = form
 	if OS.is_debug_build():
