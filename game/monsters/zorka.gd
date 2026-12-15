@@ -344,7 +344,13 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 	else:
 		velocity.y = -1.0
+	# She does not walk into players: she slides off them (BodySeparation), never pushing anyone, and not while held.
+	var push: Vector3 = Vector3.ZERO
+	if state != State.HOLD and _script_phase == ScriptPhase.NONE:
+		push = BodySeparation.keep_monster_off_players(self, velocity, delta) - velocity
+	velocity += push
 	move_and_slide()
+	velocity -= Vector3(push.x, 0.0, push.z)
 	bell_ringing = _is_moving() and state not in [State.ALERT, State.SEARCH, State.STUNNED, State.RECOVER]
 	_ticks += 1
 	if _ticks % SEND_EVERY_TICKS == 0:

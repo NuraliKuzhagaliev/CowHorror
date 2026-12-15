@@ -6,6 +6,11 @@ extends CharacterBody3D
 ## A short line for the HUD, such as why a door will not open.
 signal message_requested(message_key: String)
 
+## Layer 2 "player": what triggers, monsters and the host read to find players.
+const PLAYER_LAYER: int = 1 << 1
+## Layer 5 "player_bodies": a standing, living player's body, solid only to the other players (their capsules meet
+## and slide off each other). Off while hidden, riding, climbing or dead, so nobody bumps into a body that is not there.
+const BODY_LAYER: int = 1 << 4
 ## Radians per pixel of mouse movement at sensitivity 1.0.
 const MOUSE_RADIANS_PER_PIXEL: float = 0.001
 const PITCH_LIMIT: float = deg_to_rad(85.0)
@@ -96,6 +101,8 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	collision_layer = PLAYER_LAYER | BODY_LAYER
+	collision_mask |= BODY_LAYER
 	if not is_multiplayer_authority():
 		_become_remote()
 		return
@@ -165,7 +172,13 @@ func _move(delta: float) -> void:
 		_step_debt -= Vector2(velocity.x, velocity.z).length() * delta
 		return
 	_approach_velocity = velocity
+	# A cow or the farmer is not walked into: the part of the move into one is dropped and the body slides back out
+	# (BodySeparation). Only for this move: the push does not stay in the velocity.
+	var own: Vector3 = velocity
+	velocity = BodySeparation.keep_player_off_monsters(self, velocity, delta)
+	var push: Vector3 = velocity - own
 	move_and_slide()
+	velocity -= Vector3(push.x, 0.0, push.z)
 	_try_step_up()
 
 
@@ -211,7 +224,8 @@ func _show_head_of(other: Player, is_shown: bool) -> void:
 ## Dies or comes back to life; on every peer.
 func set_dead(dead: bool) -> void:
 	is_dead = dead
-	collision_layer = 0 if dead else 2
+	collision_layer = 0 if dead else PLAYER_LAYER | BODY_LAYER
+	refresh_solid()
 	(%Body as Node3D).visible = not dead
 	if dead:
 		hiding.reset()
@@ -493,3 +507,10 @@ func _step_onto(direction: Vector3) -> bool:
 ## True in a vehicle seat; works for remote players too (their seat is found from the vehicles).
 func is_riding() -> bool:
 	return vehicle != null or Vehicle.of_peer(get_multiplayer_authority(), get_tree()) != null
+
+
+## On every peer, each tick: whether this body is solid to the other players (see BODY_LAYER).
+func refresh_solid() -> void:
+	var solid: bool = collision_layer != 0 and not is_dead and not is_climbing and not hiding.is_in_spot() and not is_riding()
+	if get_collision_layer_value(5) != solid:
+		set_collision_layer_value(5, solid)

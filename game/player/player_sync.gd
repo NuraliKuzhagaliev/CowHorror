@@ -41,6 +41,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	player.refresh_solid()
 	# Only the owner's copy knows its vehicle; everybody else finds it from the seats.
 	var peer: int = player.get_multiplayer_authority()
 	var ridden: Vehicle = player.vehicle if is_instance_valid(player.vehicle) else Vehicle.of_peer(peer, get_tree())

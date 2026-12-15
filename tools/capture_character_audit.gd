@@ -51,6 +51,13 @@ const STATES: Array[Dictionary] = [
 	{"name": "36_walk_light_burst", "light": true, "speed": 3.74, "burst": 3},
 	{"name": "37_bike_look_down", "bike": true, "pitch": -50.0},
 	{"name": "38_bike_down_left", "bike": true, "turn": 1.2, "pitch": -50.0},
+	# Bodies touching: a still cow 0.5 m and 1 m in front (her flank, centre distance), walking into her head-on,
+	# walking into a standing teammate, and a teammate put half inside the own body.
+	{"name": "40_cow_flank_05", "cow": Vector3(0.0, 0.0, -0.5), "cow_yaw": 90.0, "view_own": true},
+	{"name": "41_cow_flank_10", "cow": Vector3(0.0, 0.0, -1.0), "cow_yaw": 90.0, "view_own": true},
+	{"name": "42_walk_into_cow", "cow": Vector3(0.0, 0.0, -3.5), "speed": 3.74, "view_own": true, "settle": 150},
+	{"name": "43_walk_into_player", "other_at": Vector3(0.0, 0.0, -2.5), "still_other": true, "speed": 3.74, "view_own": true, "settle": 150},
+	{"name": "44_side_by_side", "other_at": Vector3(0.35, 0.0, -0.1), "still_other": true, "view_own": true},
 ]
 ## Frames between the pictures of a burst.
 const BURST_FRAMES: int = 4
@@ -72,6 +79,7 @@ var _marks: Array[Node3D] = []
 var _bikes: Array[Vehicle] = []
 var _burst_left: int = 0
 var _burst_index: int = 0
+var _cow: Zorka
 
 
 func _ready() -> void:
@@ -150,6 +158,9 @@ func _begin_state() -> void:
 	if _step != null:
 		_step.free()
 		_step = null
+	if _cow != null:
+		_cow.free()
+		_cow = null
 	for mark: Node3D in _marks:
 		mark.free()
 	_marks.clear()
@@ -173,7 +184,7 @@ func _begin_state() -> void:
 	_own.rotation = Vector3.ZERO
 	_own.velocity = Vector3.ZERO
 	_own.reset_physics_interpolation()
-	_remote_position = Vector3(3.0, 0.0, 0.0)
+	_remote_position = s.get("other_at", Vector3(3.0, 0.0, 0.0)) as Vector3
 	(_other.get_node(^"Sync") as PlayerSync).set(&"_interpolator", NetInterpolator.new())
 	_other.global_position = _remote_position
 	(_own.get_node(^"%Animator") as CharacterAnimator).face(0.0)
@@ -195,6 +206,13 @@ func _begin_state() -> void:
 		_step = _box(Vector3(3.25, 0.09, -0.05), Vector3(0.4, 0.18, 0.7))
 	if bool(s.get("bike", false)):
 		_seat_on_bikes()
+	if s.has("cow"):
+		# A still cow: placed, then not thinking (no chase, no catch), so only the bodies' own rules act.
+		_cow = Zorka.new()
+		_cow.position = s["cow"] as Vector3
+		_cow.rotation.y = deg_to_rad(float(s.get("cow_yaw", 0.0)))
+		add_child(_cow)
+		_cow.process_mode = Node.PROCESS_MODE_DISABLED
 	(_own.get_node(^"Sync") as PlayerSync).net_throw_ready = bool(s.get("ready", false))
 	(_other.get_node(^"Sync") as PlayerSync).net_throw_ready = bool(s.get("ready", false))
 	var item_name: String = String(s.get("item", ""))
@@ -236,7 +254,8 @@ func _physics_process(delta: float) -> void:
 		# The throw button held down on the own body (Inventory reads the mouse only while it is captured).
 		_own.inventory.set(&"_charge", 0.5)
 	var speed: float = float(s.get("speed", 0.0))
-	_remote_position += Vector3(0.0, 0.0, -speed * delta)
+	if not bool(s.get("still_other", false)):
+		_remote_position += Vector3(0.0, 0.0, -speed * delta)
 	var sync: PlayerSync = _other.get_node(^"Sync") as PlayerSync
 	var interpolator: NetInterpolator = sync.get(&"_interpolator") as NetInterpolator
 	interpolator.push(Time.get_ticks_usec() / 1000000.0, _remote_position, 0.0)
@@ -247,16 +266,17 @@ func _process(_delta: float) -> void:
 		return
 	var s: Dictionary = STATES[_state]
 	_frame += 1
+	var settle: int = int(s.get("settle", SETTLE_FRAMES))
 	var gesture: StringName = s.get("gesture", &"") as StringName
-	var shoot_now: bool = _frame == SETTLE_FRAMES and gesture == &""
-	if _burst_left > 0 and _frame == SETTLE_FRAMES + _burst_index * BURST_FRAMES:
+	var shoot_now: bool = _frame == settle and gesture == &""
+	if _burst_left > 0 and _frame == settle + _burst_index * BURST_FRAMES:
 		shoot_now = true
 	if gesture != &"":
-		if _gesture_started >= 0 and _frame > SETTLE_FRAMES:
+		if _gesture_started >= 0 and _frame > settle:
 			shoot_now = Time.get_ticks_msec() - _gesture_started >= int(GESTURE_SHOT[gesture] * 1000.0) and _gesture_started != -2
 			if shoot_now:
 				_gesture_started = -2
-		if _frame == SETTLE_FRAMES:
+		if _frame == settle:
 			_gesture_started = Time.get_ticks_msec()
 			var point: Vector3 = Vector3.INF
 			if gesture == &"interact":
@@ -303,6 +323,10 @@ func _mark(at: Vector3) -> void:
 func _place_side_camera(side: bool, close: bool = false) -> void:
 	var target: Vector3 = _other.global_position + Vector3(0.0, 1.0, 0.0)
 	var offset: Vector3 = Vector3(2.6, 0.5, 0.0) if side else Vector3(1.4, 0.45, -2.4)
+	if bool(STATES[_state].get("view_own", false)):
+		# From the side and above, onto the own body and whatever it touches.
+		target = _own.global_position + Vector3(0.0, 0.9, -0.4)
+		offset = Vector3(3.2, 1.6, 0.6)
 	if close:
 		# Close to the hands, from the front and a little to the side: the grip itself.
 		target = _other.global_position + Vector3(0.15, 1.25, -0.3)
