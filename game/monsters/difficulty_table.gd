@@ -17,6 +17,11 @@ var doom_deaths: int
 var holdout_seconds: float
 ## Chapter 5 car chase: this many rams wreck the car (GDD section 14); each ram is 25 % of its health.
 var rams_to_crash: int
+## Zorka's chase speed in the combat form (m/s), index = players - 1. It is the old chase speed (`Zorka.CHASE_SPEED`)
+## moved to the new body, the same for every team size, so the change kept the balance. Raise it here (and only here)
+## to make the combat form faster than the cow; that is a balance decision for playtests.
+const COMBAT_CHASE_SPEED: Array[float] = [4.8, 4.8, 4.8, 4.8]
+var combat_chase_speed: float
 
 
 ## Players are 1 to 4; anything else is clamped.
@@ -31,6 +36,7 @@ static func for_players(count: int) -> DifficultyTable:
 			table._fill(1.10, 1.2, 0.9, 35.0, 60.0, 0.8, 18.0, 1.25, 10, 2, 90.0, 4)
 		4:
 			table._fill(1.15, 1.1, 0.8, 30.0, 50.0, 0.9, 20.0, 1.4, 12, 2, 90.0, 4)
+	table.combat_chase_speed = COMBAT_CHASE_SPEED[clampi(count, 1, 4) - 1]
 	return table
 
 

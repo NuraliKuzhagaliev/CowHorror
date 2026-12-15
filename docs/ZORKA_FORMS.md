@@ -64,6 +64,12 @@ are sent. Unused on purpose: `graze` and `bash_door` (call `form.cue(Intent.BASH
 - `ZorkaForm.stride(touch)` reports the foot falls of the spider (0 and 0.2 s of a cycle, folded 0 and 0.267 s). Nothing
   plays a sound or shakes the camera on it yet.
 
+## Combat form (2026-12-16)
+A hunting cow (S0-S2) changes within 10 m of her prey (1.3 s: red eyes and mouth, swelling, red tentacles, lift) and runs
+on eight code-built tentacles at `DifficultyTable.combat_chase_speed` (the old chase speed); in the cow body she trots.
+Back to a cow when not hunting and nobody is within 40 m. Scheme: header of `zorka_form.gd`; rules `zorka_combat.gd`;
+kill-scene hooks `Zorka.caught_player`, `reach_for`, `retract`, `release_hold`. Tests: `test_zorka_combat*.gd`.
+
 ## Not done or not checked
 
 - Chapter 5's chase cow (`Ch5ChaseCow`) and the herd cows still use the old models; the farmer is untouched.
