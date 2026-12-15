@@ -148,13 +148,18 @@ func test_the_torch_stays_in_the_palm_when_the_hips_come_down_for_both_rigs() ->
 		var measure: Callable = func() -> void:
 			var palm: Vector3 = skeleton.get_bone_global_pose(rig.hand_item[side]).origin if rig.human \
 				else skeleton.get_bone_global_pose(rig.forearm[side]) * rig.forearm_vec[side]
-			seen.append((torch.global_transform * grip.palm).distance_to(skeleton.global_transform * palm))
+			var local: Vector3 = torch.global_transform.affine_inverse() * (RigMeasure.shown(skeleton) * palm)
+			# The human rig's palm lies on the torch's skin, the old rig's palm point at its grip point.
+			seen.append(grip.surface_distance(local) if rig.human else 0.0)
+			seen.append(local.distance_to(grip.palm))
 		skeleton.skeleton_updated.connect(measure)
 		await wait_process_frames(3)
 		skeleton.skeleton_updated.disconnect(measure)
-		assert_false(seen.is_empty())
-		if not seen.is_empty():
-			assert_lt(seen.back(), 0.03, "%s: the torch sits in the final palm" % path.get_file())
+		assert_gt(seen.size(), 1)
+		if seen.size() > 1:
+			var thickness: float = minf(grip.bounds.size.x, minf(grip.bounds.size.y, grip.bounds.size.z))
+			assert_lt(absf(seen[-2]), 0.015, "%s: the torch's skin touches the final palm" % path.get_file())
+			assert_lt(seen[-1], (thickness / 2.0 + 0.03) if rig.human else 0.015, "%s: at the torch's grip" % path.get_file())
 
 
 ## A rider's head takes the whole turn and the chest stays with the seat, so the two never add up past the neck.

@@ -31,6 +31,12 @@ var arm_pole: Array[Vector3] = [Vector3(-0.5, -1.0, 0.3), Vector3(0.5, -1.0, 0.3
 ## True: the arm target is a point of the rest-pose body that rides with the spine bone (carrying, holding,
 ## the flashlight: the hands move with the torso). False: a point in model space (grips, a door, a ledge).
 var arm_in_spine: Array[bool] = [false, false]
+## How much each hand is turned to grip something (bars, a wheel): its palm faces `hand_normal` and its thumb points
+## along `hand_thumb` (canonical unit vectors), the fingers and thumb bent by `hand_curl` (radians). Human rig only.
+var hand_weight: Array[float] = [0.0, 0.0]
+var hand_normal: Array[Vector3] = [Vector3.DOWN, Vector3.DOWN]
+var hand_thumb: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT]
+var hand_curl: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 var leg_weight: Array[float] = [0.0, 0.0]
 var leg_target: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var leg_pole: Array[Vector3] = [Vector3(0.0, 0.0, -1.0), Vector3(0.0, 0.0, -1.0)]
@@ -60,6 +66,18 @@ func blend_towards(other: PoseTargets, amount: float) -> void:
 		arm_target[side] = arm_target[side].lerp(other.arm_target[side], amount)
 		arm_in_spine[side] = other.arm_in_spine[side]
 		arm_pole[side] = arm_pole[side].lerp(other.arm_pole[side], amount)
+		hand_weight[side] = lerpf(hand_weight[side], other.hand_weight[side], amount)
+		hand_normal[side] = _blend_direction(hand_normal[side], other.hand_normal[side], amount)
+		hand_thumb[side] = _blend_direction(hand_thumb[side], other.hand_thumb[side], amount)
+		hand_curl[side] = hand_curl[side].lerp(other.hand_curl[side], amount)
 		leg_weight[side] = lerpf(leg_weight[side], other.leg_weight[side], amount)
 		leg_target[side] = leg_target[side].lerp(other.leg_target[side], amount)
 		leg_pole[side] = leg_pole[side].lerp(other.leg_pole[side], amount)
+
+
+## A unit direction part way from `from` to `to`; opposite ones (no way between) jump at the half.
+static func _blend_direction(from: Vector3, to: Vector3, amount: float) -> Vector3:
+	var mixed: Vector3 = from.lerp(to, amount)
+	if mixed.length() < 0.001:
+		return to if amount >= 0.5 else from
+	return mixed.normalized()

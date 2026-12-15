@@ -34,6 +34,13 @@ const SLOPE_LEAN: float = 0.35
 const LEAN_SMOOTHING: float = 6.0
 ## Crouched bodies lean less.
 const CROUCH_LEAN_SCALE: float = 0.5
+## A palm on a bar lies this far above the bar's middle (the bar's radius and the palm's skin).
+const BAR_PALM_LIFT: float = 0.02
+## The most a clip-seated rider leans forward on top of the clip to reach the bars (radians): the clip already sits
+## on the saddle, so the planner's lean for a body built from rest would fold it in half.
+const CLIP_RIDER_LEAN: float = deg_to_rad(42.0)
+## Fingers and thumb round a handlebar grip or a steering wheel's rim.
+const BAR_CURL: Vector2 = Vector2(deg_to_rad(95.0), deg_to_rad(50.0))
 
 var rig: RigMeasure
 var modifier: InteractionPose
@@ -57,6 +64,8 @@ var _slide: Vector3 = Vector3.ZERO
 var _slide_left: float = 0.0
 var _slide_total: float = 0.0
 var _hips_height: float = INF
+## How far a human-rig rider's hands are on the bars or the wheel (its body rides on baked clips).
+var _ride_hands: float = 0.0
 var _current: PoseTargets = PoseTargets.new()
 var _gesture_time: float = 0.0
 var _gesture_point: Vector3 = Vector3.ZERO
@@ -201,6 +210,8 @@ func update(ctx: InteractionContext, delta: float) -> void:
 		mode = Mode.NONE
 		_plan_base(ctx, planned, delta)
 		_plan_motion(ctx, planned, delta)
+		if not rides:
+			_plan_ride_hands(ctx, planned, delta)
 	_plan_gesture(ctx, planned, delta)
 	_current = planned
 	modifier.targets = planned
@@ -231,6 +242,7 @@ func _scale_weights(targets: PoseTargets, weight: float) -> void:
 	targets.spine_weight *= weight
 	for side: int in 2:
 		targets.arm_weight[side] *= weight
+		targets.hand_weight[side] *= weight
 		targets.leg_weight[side] *= weight
 
 
@@ -270,7 +282,10 @@ func _plan_bike(delta: float) -> PoseTargets:
 	var axle: Node3D = RideMarkers.find(_vehicle, RideMarkers.CRANK)
 	if grip_l == null or grip_r == null or saddle == null or axle == null:
 		return PoseTargets.new()
-	var grips: Array[Vector3] = [to_model * grip_l.global_position, to_model * grip_r.global_position]
+	# The palms lie on top of the bars, turned with the steering.
+	var bar_up: Vector3 = grip_r.global_basis.y.normalized()
+	var lift: Vector3 = bar_up * BAR_PALM_LIFT if rig.has_hands() else Vector3.ZERO
+	var grips: Array[Vector3] = [to_model * (grip_l.global_position + lift), to_model * (grip_r.global_position + lift)]
 	var pedals: Array[Vector3] = [
 		to_model * (axle.global_transform * BikeCrank.pedal_offset(crank.phase, RigMeasure.LEFT)),
 		to_model * (axle.global_transform * BikeCrank.pedal_offset(crank.phase, RigMeasure.RIGHT)),
@@ -279,6 +294,13 @@ func _plan_bike(delta: float) -> PoseTargets:
 	# A short rider's pelvis would bob with every pedal stroke: smooth it, so the camera does not.
 	_hips_height = planned.hips_position.y if is_inf(_hips_height) else lerpf(_hips_height, planned.hips_position.y, clampf(delta * 8.0, 0.0, 1.0))
 	planned.hips_position.y = _hips_height
+	for side: int in 2:
+		# Palm down on the grip, the thumb on the inside towards the stem, the fingers wrapped round the bar.
+		var inward: Vector3 = -grip_r.global_basis.x if side == RigMeasure.RIGHT else grip_r.global_basis.x
+		planned.hand_weight[side] = 1.0
+		planned.hand_normal[side] = (to_model.basis * -bar_up).normalized()
+		planned.hand_thumb[side] = (to_model.basis * inward).normalized()
+		planned.hand_curl[side] = BAR_CURL
 	return planned
 
 
@@ -291,6 +313,39 @@ func _plan_car_driver(delta: float) -> PoseTargets:
 	var brake: float = clampf(-_acceleration / 6.0, 0.0, 1.0) if _vehicle.speed > 0.3 else 0.0
 	var to_model: Transform3D = rig.world_to_canon(_skeleton)
 	return PosePlanner.car_driver(rig, to_model * wheel.global_transform, _turn_amount(), gas, brake)
+
+
+## A human-rig rider: the body is a baked clip, but the hands go onto the bike's grips (and the wheel of a car the
+## rider drives), turned with the steering. Blended in and out like a ride.
+func _plan_ride_hands(ctx: InteractionContext, out: PoseTargets, delta: float) -> void:
+	var seated_now: bool = is_alive(ctx.vehicle)
+	_ride_hands = move_toward(_ride_hands, 1.0 if seated_now else 0.0, delta / (BLEND_IN if seated_now else BLEND_OUT))
+	if seated_now:
+		_vehicle = ctx.vehicle
+		_seat = ctx.seat
+	if _ride_hands <= 0.0 or not is_alive(_vehicle):
+		return
+	var ride: PoseTargets
+	match mode_for(_vehicle, _seat):
+		Mode.BIKE:
+			ride = _plan_bike(delta)
+		Mode.CAR_DRIVER:
+			ride = _plan_car_driver(delta)
+		_:
+			return
+	# The baked clip sits up straight; the trunk leans on top of it as far as the planner leans a rider to reach.
+	out.lean_pitch += minf(ride.hips_pitch + ride.spine_pitch, CLIP_RIDER_LEAN) * _ride_hands
+	for side: int in 2:
+		if ride.arm_weight[side] <= 0.0:
+			continue
+		out.arm_weight[side] = ride.arm_weight[side] * _ride_hands
+		out.arm_target[side] = ride.arm_target[side]
+		out.arm_pole[side] = ride.arm_pole[side]
+		out.arm_in_spine[side] = ride.arm_in_spine[side]
+		out.hand_weight[side] = ride.hand_weight[side]
+		out.hand_normal[side] = ride.hand_normal[side]
+		out.hand_thumb[side] = ride.hand_thumb[side]
+		out.hand_curl[side] = ride.hand_curl[side]
 
 
 ## The arms while standing: cowering in a hiding place or a throw held ready, crossfaded when it changes.

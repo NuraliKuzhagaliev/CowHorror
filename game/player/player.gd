@@ -223,11 +223,12 @@ func set_dead(dead: bool) -> void:
 		(%Flashlight as Flashlight).locked_off = false
 
 
-## Where this player's eyes are and look: the camera for the owner, the head for others.
+## Where this player's eyes are and look: the camera for the owner, the head for others (where it is drawn between
+## physics ticks, so what is placed from it each frame keeps step with the drawn body).
 func view_transform() -> Transform3D:
 	if is_multiplayer_authority():
 		return _camera.global_transform
-	return _head.global_transform
+	return RigMeasure.shown(_head)
 
 
 ## Turns the body (left/right) and the head (up/down) by a mouse movement in pixels.

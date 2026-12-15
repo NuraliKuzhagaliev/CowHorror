@@ -10,7 +10,8 @@ const SETTLE_FRAMES: int = 50
 ## Seconds after a gesture starts at which it is photographed (the throw just past its release, the hand at the button).
 const GESTURE_SHOT: Dictionary[StringName, float] = {&"throw": 0.2, &"interact": 0.35}
 
-## name, forward speed (m/s), crouch, flashlight, item, pitch (degrees), gesture, third-person camera side.
+## name, forward speed (m/s), crouch, flashlight, item, pitch (degrees), gesture, third-person camera side, a bike
+## (turning at "turn" rad/s), a burst of more pictures every few frames (the rhythm of a run).
 const STATES: Array[Dictionary] = [
 	{"name": "01_stand"},
 	{"name": "02_walk", "speed": 3.74},
@@ -30,7 +31,29 @@ const STATES: Array[Dictionary] = [
 	{"name": "16_side_flashlight", "light": true, "side": true},
 	{"name": "17_step", "step": true},
 	{"name": "18_throw_ready", "item": "bottle", "ready": true},
+	{"name": "19_matches", "item": "matches"},
+	{"name": "20_phone", "item": "phone"},
+	{"name": "21_walkie", "item": "walkie_talkie"},
+	{"name": "22_flashlight_item", "item": "flashlight"},
+	{"name": "23_note", "item": "note"},
+	{"name": "24_car_keys", "item": "car_keys"},
+	{"name": "25_battery", "item": "battery"},
+	{"name": "26_wrench", "item": "wrench"},
+	{"name": "27_run_burst", "speed": 5.2, "burst": 6},
+	{"name": "28_run_down_burst", "speed": 5.2, "pitch": -45.0, "burst": 6},
+	{"name": "29_bike", "bike": true, "pitch": -20.0},
+	{"name": "30_bike_left", "bike": true, "turn": 1.2, "pitch": -20.0},
+	{"name": "31_bike_right", "bike": true, "turn": -1.2, "pitch": -20.0},
+	{"name": "32_bike_side", "bike": true, "side": true},
+	{"name": "33_run_bottle_burst", "item": "bottle", "speed": 5.2, "burst": 6},
+	{"name": "34_run_bottle_down_burst", "item": "bottle", "speed": 5.2, "pitch": -45.0, "burst": 6},
+	{"name": "35_crouch_bottle_burst", "item": "bottle", "crouch": true, "speed": 1.4, "pitch": -25.0, "burst": 3},
+	{"name": "36_walk_light_burst", "light": true, "speed": 3.74, "burst": 3},
+	{"name": "37_bike_look_down", "bike": true, "pitch": -50.0},
+	{"name": "38_bike_down_left", "bike": true, "turn": 1.2, "pitch": -50.0},
 ]
+## Frames between the pictures of a burst.
+const BURST_FRAMES: int = 4
 
 var _out: String = ""
 var _character: int = 0
@@ -46,6 +69,9 @@ var _remote_position: Vector3 = Vector3.ZERO
 var _gesture_started: int = -1
 var _step: StaticBody3D
 var _marks: Array[Node3D] = []
+var _bikes: Array[Vehicle] = []
+var _burst_left: int = 0
+var _burst_index: int = 0
 
 
 func _ready() -> void:
@@ -127,6 +153,11 @@ func _begin_state() -> void:
 	for mark: Node3D in _marks:
 		mark.free()
 	_marks.clear()
+	if _own.vehicle != null:
+		_own.leave_vehicle(Vector3.ZERO)
+	for bike: Vehicle in _bikes:
+		bike.free()
+	_bikes.clear()
 	for item: WorldItem in _items:
 		# Out of the hands at once, so the next item lands in the selected slot.
 		remove_child(item)
@@ -162,6 +193,8 @@ func _begin_state() -> void:
 		Input.action_press(&"crouch")
 	if bool(s.get("step", false)):
 		_step = _box(Vector3(3.25, 0.09, -0.05), Vector3(0.4, 0.18, 0.7))
+	if bool(s.get("bike", false)):
+		_seat_on_bikes()
 	(_own.get_node(^"Sync") as PlayerSync).net_throw_ready = bool(s.get("ready", false))
 	(_other.get_node(^"Sync") as PlayerSync).net_throw_ready = bool(s.get("ready", false))
 	var item_name: String = String(s.get("item", ""))
@@ -176,10 +209,29 @@ func _begin_state() -> void:
 			_items.append(item)
 
 
+## A bike under each body: the own player boards it, the teammate is seated on the other (as the host would).
+func _seat_on_bikes() -> void:
+	for peer: int in [1, 2]:
+		var bike: Vehicle = Vehicle.create(Vehicle.Kind.BIKE)
+		bike.name = "Bike%d" % peer
+		add_child(bike)
+		bike.global_position = Vector3.ZERO if peer == 1 else _remote_position
+		bike.occupants[0] = peer
+		_bikes.append(bike)
+	_own.board(_bikes[0], 0)
+
+
 func _physics_process(delta: float) -> void:
 	if _state >= STATES.size():
 		return
 	var s: Dictionary = STATES[_state]
+	if not _bikes.is_empty():
+		for bike: Vehicle in _bikes:
+			bike.rotation.y += float(s.get("turn", 0.0)) * delta
+		var seat: Transform3D = _bikes[1].seat_transform(0)
+		var held: NetInterpolator = (_other.get_node(^"Sync") as PlayerSync).get(&"_interpolator") as NetInterpolator
+		held.push(Time.get_ticks_usec() / 1000000.0, seat.origin, _bikes[1].rotation.y)
+		return
 	if bool(s.get("ready", false)):
 		# The throw button held down on the own body (Inventory reads the mouse only while it is captured).
 		_own.inventory.set(&"_charge", 0.5)
@@ -197,6 +249,8 @@ func _process(_delta: float) -> void:
 	_frame += 1
 	var gesture: StringName = s.get("gesture", &"") as StringName
 	var shoot_now: bool = _frame == SETTLE_FRAMES and gesture == &""
+	if _burst_left > 0 and _frame == SETTLE_FRAMES + _burst_index * BURST_FRAMES:
+		shoot_now = true
 	if gesture != &"":
 		if _gesture_started >= 0 and _frame > SETTLE_FRAMES:
 			shoot_now = Time.get_ticks_msec() - _gesture_started >= int(GESTURE_SHOT[gesture] * 1000.0) and _gesture_started != -2
@@ -212,7 +266,7 @@ func _process(_delta: float) -> void:
 			(_own.get_node(^"Sync") as PlayerSync)._apply_gesture(gesture, point)
 			var other_point: Vector3 = Vector3.INF if not point.is_finite() else point + _other.global_position - _own.global_position
 			(_other.get_node(^"Sync") as PlayerSync)._apply_gesture(gesture, other_point)
-	_place_side_camera(bool(s.get("side", false)))
+	_place_side_camera(bool(s.get("side", false)), s.has("item") and not s.has("speed") and not s.has("gesture"))
 	if shoot_now:
 		_shoot.call_deferred(String(s["name"]))
 
@@ -246,19 +300,31 @@ func _mark(at: Vector3) -> void:
 	_marks.append(box)
 
 
-func _place_side_camera(side: bool) -> void:
+func _place_side_camera(side: bool, close: bool = false) -> void:
 	var target: Vector3 = _other.global_position + Vector3(0.0, 1.0, 0.0)
 	var offset: Vector3 = Vector3(2.6, 0.5, 0.0) if side else Vector3(1.4, 0.45, -2.4)
+	if close:
+		# Close to the hands, from the front and a little to the side: the grip itself.
+		target = _other.global_position + Vector3(0.15, 1.25, -0.3)
+		offset = Vector3(0.35, 0.05, -0.85)
 	_side_camera.global_position = target + offset
 	_side_camera.look_at(target, Vector3.UP)
 
 
 func _shoot(state_name: String) -> void:
 	await RenderingServer.frame_post_draw
+	var burst: int = int(STATES[_state].get("burst", 0))
+	var suffix: String = "" if burst == 0 else "_%d" % _burst_index
 	var first: Image = get_viewport().get_texture().get_image()
-	first.save_png("%s/%s_fp.png" % [_out, state_name])
+	first.save_png("%s/%s%s_fp.png" % [_out, state_name, suffix])
 	var third: Image = _side_view.get_texture().get_image()
-	third.save_png("%s/%s_tp.png" % [_out, state_name])
+	third.save_png("%s/%s%s_tp.png" % [_out, state_name, suffix])
+	if burst > 0 and _burst_index + 1 < burst:
+		_burst_index += 1
+		_burst_left = burst - _burst_index
+		return
+	_burst_left = 0
+	_burst_index = 0
 	if _only != "":
 		get_tree().quit()
 		return

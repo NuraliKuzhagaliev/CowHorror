@@ -106,3 +106,29 @@ The skeleton keeps clear limb names; cut at these bones (a cut takes the bone an
   `test_a_firecracker_bangs_after_its_fuse` fails only after other files (a tween lambda of a freed `Theme` script) and
   passes alone (15/15); not touched here.
 - Not checked: two real game processes or Steam, a human playing it, any sound (no sound was changed).
+
+## First-person hands, bike grips, own neck, bob, texture crawl (2026-12-16, branch fix/first-person-hands)
+
+Pictures: `docs/images/first_person_hands/` (top row before, bottom row after; character 1, Alina, rig_human).
+Captured with `tools/capture_character_audit.tscn` (new states 19-38: eight more items, run and crouch bursts, the bike
+straight, steering, from the side and looking down at the bars).
+
+| # | Problem | Cause | Fix |
+|---|---|---|---|
+| 1 | The hand floated over the held thing; a fist beside the item | The hand kept the clip's turn; the item's middle sat on the palm bone | `ItemGrip.hand_axes`: from the item's shape a fist round its long side (palm from the hand's own side, knuckles along it), a flat hand under flat things, a pinch for small ones, a hook for a carried handle. `RigMeasure.hand_basis` turns the hand bone so the palm faces the thing, the forearm takes 70 % of the roll, the arm is re-solved so the palm (not the wrist) lands on the target, and the thing touches the palm at its own surface (`ItemGrip.contact`, 8 mm skin). Fingers and thumb bend per grip (`fingers`/`thumb` bones) |
+| 2 | Hands above the bike's bars (human rig) | Its rides are baked clips; the bar IK ran only for the old rig | `InteractionDriver._plan_ride_hands`: the arms go to the grip markers (palm 2 cm above the bar, palm down, thumb inside, fingers round), turning with the steering; the trunk leans up to 42 deg on top of the clip to reach |
+| 3 | Own chin, neck, headphones and shoulders at the bottom of the view when running or looking down | The camera sits inside the head; the clip's bounce and lean bring the neck into view | The own body (only the viewer's, only while its own camera is on) draws with a copy of the PS1 shader made at run time (`OwnBodyLook`) that skips fragments inside a ball round the posed neck (0.20 m, 0.13 m riding), moved every posed frame; the shadow stays. The world shader itself is unchanged (no `discard` for level meshes) |
+| 4 | Camera jolting at a run | Head bob 0.035 m either way (7 cm peak to peak) at every speed, rate-limited with `move_toward` | `BOB_HEIGHT` 0.015 m walking down to `RUN_BOB_HEIGHT` 0.006 m sprinting (1.2 cm peak to peak), followed smoothly; still off with the "head bob" setting |
+| 5 | Body and held item "stepping" while moving | Physics interpolation: the body is drawn between ticks, but the arm and item were placed from `global_transform` (the newer tick), up to 5.1 cm a frame off in the view at a sprint (measured, `test_viewmodel_steady`); the held item itself was interpolated though placed every frame | `RigMeasure.shown` (the drawn transform) for every per-frame placement, on the owner and for other peers' bodies (`Player.view_transform` of a remote player is its drawn head); the hand torch is not interpolated (placed every frame). The PS1 vertex snap and affine warp already fade out within 1-2.5 m of the camera, so they were not the cause |
+
+Numbers: the drawn palm and bottle move 0.0 mm a frame in the view at a sprint (was up to 51 mm for the palm); on
+another peer, against the drawn body, 0.0 mm (was 76 mm);
+rider palms within 5 cm of the grips for characters 1-3, also with the bars turned.
+
+Still not good:
+- Timur (old 11-bone rig) has no hand, finger or thumb bones: his hand is not turned onto items and does not close.
+  The bike IK holds his bars as before. Needs the rig rebuild (see above).
+- One bone for all four fingers: a fist is one curl, no separate finger tips.
+- Flat holds put the thumb on the face of a phone or a note (as people hold them); a car's steering wheel gets hands but
+  no hand turn or finger curl yet.
+- The neck ball is a sphere: cut edges of the collar can show for a frame in extreme poses (not seen in the captures).
