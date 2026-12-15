@@ -214,6 +214,8 @@ func test_a_car_can_only_be_left_below_5_kmh() -> void:
 	assert_eq(car.driver(), 1)
 	car.speed = Vehicle.EXIT_MAX_SPEED - 0.1
 	car._on_interacted(player)
+	assert_eq(car.driver(), 1, "E on the vehicle never gets a rider off (a late repeat of the boarding press)")
+	car._try_exit(1)
 	assert_eq(car.driver(), 0, "slow enough: out")
 
 

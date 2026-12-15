@@ -3,7 +3,9 @@ extends CharacterBody3D
 ## An arcade bike or car (docs/ROADMAP.md Stage 8): no wheel physics, just speed, steering and
 ## gravity, so it behaves the same everywhere. The driver's peer is the authority and sends the
 ## pose; everyone else smooths it. Passengers are carried by their own peer, seat by seat.
-## E on it sits you in the first free seat; E again, or Interact while riding, gets you off.
+## E on it sits you in the first free seat; Interact while riding gets you off.
+## Seats belong to the host alone: a peer asks, the host decides and tells everybody, and every peer
+## makes its own rider agree with the host's list (a rider the list does not name stands up).
 
 enum Kind { BIKE, CAR }
 
@@ -46,6 +48,13 @@ const BELL_RADIUS: float = 25.0
 const SIGNAL_COOLDOWN: float = 1.0
 ## How often the surface under the vehicle is looked up through `surface_probe`.
 const PROBE_EVERY: float = 0.25
+## How often a rider's peer checks its seat against the host's list (and a client asks the host for it).
+const SEAT_AUDIT_SECONDS: float = 1.0
+## The host answers a peer's seat question no more often than this.
+const SEAT_STATE_MIN_INTERVAL_MS: int = 250
+## A seat is freed on its holder's word ("I am not aboard") while the car moves only if the host sees that
+## body at least this far from the seat (it was sent to a spawn point), so nobody steps out of a moving car.
+const RELEASE_DISTANCE: float = 3.0
 
 @export var kind: Kind = Kind.BIKE
 @export var max_speed: float = 14.0
@@ -133,6 +142,15 @@ var _crash_clock: float = 0.0
 var _signal_clock: float = 0.0
 var _probe_clock: float = 0.0
 var _last_floor_pose: Transform3D = Transform3D.IDENTITY
+var _audit_clock: float = 0.0
+## Bumped by the host with every change of the seats; every peer keeps the last one it was told.
+var seat_revision: int = 0
+## Peers of this peer's own players that a seat list sat down here (only those may ask to be released).
+var _seated_here: Dictionary[int, bool] = {}
+## The seat revision a release was last asked for, so that one list gets at most one request.
+var _release_asked_for: int = -1
+## Host: when each peer last had the seat list sent on request (milliseconds).
+var _state_sent_ms: Dictionary[int, int] = {}
 
 
 ## A person on a bike needs a few seconds to get up to speed (14 m/s in about 4.4 s), not under two.
@@ -280,10 +298,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"interact"):
 		get_viewport().set_input_as_handled()
 		if _seat_action(seat_now) == VehicleRules.SeatAction.NONE:
-			if multiplayer.is_server():
-				_try_exit(multiplayer.get_unique_id())
-			else:
-				_request_exit.rpc_id(1)
+			request_exit()
 			return
 		_hold_active = true
 		_hold_time = 0.0
@@ -293,10 +308,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		seat_hold_progress = 0.0
 		_send_hold(false)
 		if _hold_time < VehicleRules.TAP_MAX:
-			if multiplayer.is_server():
-				_try_exit(multiplayer.get_unique_id())
-			else:
-				_request_exit.rpc_id(1)
+			request_exit()
 	elif event.is_action_pressed(&"horn" if kind == Kind.CAR else &"bike_bell") and seat_now == 0:
 		if multiplayer.is_server():
 			_sound_signal(multiplayer.get_unique_id())
@@ -354,6 +366,7 @@ func _physics_process(delta: float) -> void:
 	if not is_multiplayer_authority():
 		_sample_surface(delta)
 	_update_engine_sound()
+	_audit_seats(delta)
 	if multiplayer.is_server():
 		_tick_host(delta)
 		_make_engine_noise(delta)
@@ -499,7 +512,7 @@ func hurt(amount: float) -> void:
 		var empty: Array[int] = []
 		empty.resize(occupants.size())
 		empty.fill(0)
-		_apply_occupants.rpc(empty)
+		_broadcast_seats(empty)
 
 
 ## Host only: a fast vehicle that touches a monster stuns it, at a price.
@@ -597,16 +610,21 @@ func _update_engine_sound() -> void:
 	_exhaust.emitting = is_wrecked or (running and kind == Kind.CAR and (engine == EngineState.RUNNING or not ignition_required))
 
 
-@rpc("authority", "call_local", "reliable")
+## Host to everybody. The driver may hold the vehicle's authority, so the host's word is checked by sender.
+@rpc("any_peer", "call_local", "reliable")
 func _apply_health(value: float) -> void:
+	if not _from_host() or not is_finite(value):
+		return
 	if value < health:
 		Sfx.play_at(self, "hit_metal", global_position, 3.0, 0.8, 45.0)
 		Vfx.burst(self, global_position + Vector3.UP * 0.6, Color(1.0, 0.8, 0.4), 20, 5.0, 0.07)
 	health = value
 
 
-@rpc("authority", "call_local", "reliable")
+@rpc("any_peer", "call_local", "reliable")
 func _apply_wreck() -> void:
+	if not _from_host():
+		return
 	Sfx.play_at(self, "slam_metal", global_position, 3.0, 0.7, 50.0)
 	is_wrecked = true
 	for lamp: SpotLight3D in _lights:
@@ -621,20 +639,37 @@ func _apply_wreck() -> void:
 
 
 func _local_rider() -> Player:
-	for node: Node in get_tree().get_nodes_in_group(&"players"):
-		var player: Player = node as Player
+	for player: Player in _players():
 		if player.is_multiplayer_authority() and player.vehicle == self:
 			return player
 	return null
 
 
-## Host only: a player used the vehicle.
+## The players of this vehicle's session (tests run a host and a client in one tree, each with its own API).
+func _players() -> Array[Player]:
+	var found: Array[Player] = []
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if player != null and player.multiplayer == multiplayer:
+			found.append(player)
+	return found
+
+
+## True inside an RPC that the host sent, or for a local call.
+func _from_host() -> bool:
+	var sender: int = multiplayer.get_remote_sender_id()
+	return sender == 0 or sender == 1
+
+
+## Host only: a player used the vehicle (E on it while standing). A rider gets off through `request_exit`.
 func _on_interacted(player: Player) -> void:
 	if not multiplayer.is_server() or player.is_dead or is_wrecked:
 		return
 	var peer: int = player.get_multiplayer_authority()
 	if occupants.has(peer):
-		_try_exit(peer, player)
+		# A second press that left before the first was answered: the seat is theirs already, so the
+		# answer is repeated, never turned into getting off.
+		_send_state(peer)
 		return
 	var free: int = occupants.find(0)
 	if free < 0:
@@ -642,7 +677,16 @@ func _on_interacted(player: Player) -> void:
 		return
 	var next: Array[int] = occupants.duplicate()
 	next[free] = peer
-	_apply_occupants.rpc(next)
+	_broadcast_seats(next)
+
+
+## The local rider asks to get off (Interact while riding). The host decides; a peer the host does not
+## seat at all is told so and stands up, so the button always gets a desynced rider off.
+func request_exit() -> void:
+	if multiplayer.is_server():
+		_try_exit(multiplayer.get_unique_id())
+	else:
+		_request_exit.rpc_id(1)
 
 
 ## Host only: this peer leaves the vehicle (dead, or gone).
@@ -657,6 +701,9 @@ func can_exit() -> bool:
 
 ## Host only: a rider asked to get off. A moving car says no.
 func _try_exit(peer: int, player: Player = null) -> void:
+	if seat_of(peer) < 0:
+		_send_state(peer)
+		return
 	if not can_exit():
 		var rider: Player = player if player != null else _player_of(peer)
 		if rider != null:
@@ -666,9 +713,9 @@ func _try_exit(peer: int, player: Player = null) -> void:
 
 
 func _player_of(peer: int) -> Player:
-	for node: Node in get_tree().get_nodes_in_group(&"players"):
-		if node.get_multiplayer_authority() == peer:
-			return node as Player
+	for player: Player in _players():
+		if player.get_multiplayer_authority() == peer:
+			return player
 	return null
 
 
@@ -682,14 +729,15 @@ func _free_seat(seat: int, message: String = "") -> void:
 	var peer: int = occupants[seat]
 	var next: Array[int] = occupants.duplicate()
 	next[seat] = 0
-	_apply_occupants.rpc(next)
+	_broadcast_seats(next)
 	if message != "" and peer != 0:
-		for node: Node in get_tree().get_nodes_in_group(&"players"):
-			if node.get_multiplayer_authority() == peer:
-				(node as Player).show_message(message)
+		var rider: Player = _player_of(peer)
+		if rider != null:
+			rider.show_message(message)
 
 
 func _on_peer_left(peer_id: int) -> void:
+	_state_sent_ms.erase(peer_id)
 	if multiplayer.is_server():
 		_free_seat_of(peer_id)
 
@@ -706,39 +754,151 @@ func _request_throw() -> void:
 		_free_seat(0, "MSG_CRASH")
 
 
-@rpc("authority", "call_local", "reliable")
-func _apply_occupants(next: Array[int]) -> void:
+## The host's seat list, sent to everybody (or to one peer). It is "any_peer" on purpose: the driver holds
+## the vehicle's authority, and an "authority" RPC from the host would then be refused on every client,
+## leaving a rider seated on their own screen only. Only the host's word is taken.
+@rpc("any_peer", "call_local", "reliable")
+## `revision` -1 (story scripts that set seats directly) counts as the next revision on every peer.
+func _apply_occupants(next: Array[int], revision: int = -1) -> void:
+	if not _from_host() or not VehicleRules.valid_occupants(next, seat_offsets.size()):
+		return
 	var before: Array[int] = occupants.duplicate()
 	occupants = next
-	# The driver simulates; with nobody driving the host looks after the empty vehicle.
-	set_multiplayer_authority(driver() if driver() != 0 else 1)
-	for node: Node in get_tree().get_nodes_in_group(&"players"):
-		var player: Player = node as Player
-		if not player.is_multiplayer_authority():
-			continue
-		var peer: int = player.get_multiplayer_authority()
-		var was_in: int = before.find(peer)
-		var now_in: int = occupants.find(peer)
-		if now_in >= 0 and was_in < 0:
-			player.board(self, now_in)
-		elif now_in >= 0 and was_in != now_in:
-			player.board(self, now_in)
-		elif now_in < 0 and was_in >= 0:
-			player.view_yaw_offset = 0.0
-			player.leave_vehicle(exit_point(was_in))
+	seat_revision = revision if revision >= 0 else seat_revision + 1
+	# The driver simulates; with nobody driving the host looks after the empty vehicle. Only the body:
+	# its pads and parts stay the host's, so their own host RPCs keep working.
+	set_multiplayer_authority(driver() if driver() != 0 else 1, false)
+	if driver() != (before[0] if not before.is_empty() else 0):
+		# A new simulator starts from where this copy shows the vehicle now.
+		_target_pose = global_transform
+	_reconcile_riders(before)
 	if driver() == 0 and multiplayer.is_server():
 		_seat_holds.clear()
 
 
-@rpc("authority", "call_remote", "unreliable_ordered")
+## Makes this peer's own players agree with the seat list: a newly named player sits down, a rider the list
+## does not name (or names in another seat) gets off or moves. A player the list names who is not aboard
+## (sent to a spawn point, for example) asks the host to free the seat.
+func _reconcile_riders(before: Array[int]) -> void:
+	for player: Player in _players():
+		if not player.is_multiplayer_authority():
+			continue
+		var peer: int = player.get_multiplayer_authority()
+		var now_in: int = occupants.find(peer)
+		var aboard: bool = player.vehicle == self
+		if now_in < 0:
+			_seated_here.erase(peer)
+		if now_in >= 0 and aboard and player.seat != now_in:
+			player.board(self, now_in)
+		elif now_in >= 0 and not aboard and before.find(peer) != now_in and not player.is_dead:
+			player.board(self, now_in)
+			_seated_here[peer] = true
+		elif now_in < 0 and aboard:
+			_stand_up(player)
+		elif now_in >= 0 and not aboard:
+			_ask_release(peer)
+
+
+func _stand_up(player: Player) -> void:
+	var from_seat: int = clampi(player.seat, 0, seat_offsets.size() - 1)
+	player.view_yaw_offset = 0.0
+	player.leave_vehicle(exit_point(from_seat))
+
+
+## Every SEAT_AUDIT_SECONDS a client whose player rides here, or is listed here, asks the host for the list:
+## the answer makes the rider agree with the host (see _reconcile_riders), so a disagreement heals within
+## about a second. A player this peer seated who is no longer aboard (sent to a spawn point) asks to be released.
+func _audit_seats(delta: float) -> void:
+	_audit_clock -= delta
+	if _audit_clock > 0.0:
+		return
+	_audit_clock = SEAT_AUDIT_SECONDS
+	var asks: bool = false
+	for player: Player in _players():
+		if not player.is_multiplayer_authority():
+			continue
+		var peer: int = player.get_multiplayer_authority()
+		var aboard: bool = player.vehicle == self
+		var listed: int = seat_of(peer)
+		if listed >= 0 and not aboard:
+			_ask_release(peer)
+		asks = asks or aboard or listed >= 0
+	if asks and not multiplayer.is_server():
+		_request_seat_state.rpc_id(1)
+
+
+## This peer's player is in the list but not aboard: the host frees that seat. Only for a player a list sat
+## down here (a seat written by hand, as test harnesses do, is left alone), once per seat list.
+func _ask_release(peer: int) -> void:
+	if not _seated_here.has(peer) or _release_asked_for == seat_revision:
+		return
+	_release_asked_for = seat_revision
+	if multiplayer.is_server():
+		_release_unseated(peer, seat_revision)
+	else:
+		_request_release.rpc_id(1, seat_revision)
+
+
+## Host: a peer says it is not aboard although it holds a seat (it was moved to a spawn point). Only its own
+## seat, only for the current seat list (a late request must not throw off a rider who just sat down again),
+## and from a moving car only if its body is really elsewhere.
+func _release_unseated(peer: int, revision: int) -> void:
+	if not multiplayer.is_server() or revision != seat_revision:
+		return
+	var seat_index: int = seat_of(peer)
+	if seat_index < 0:
+		return
+	var player: Player = _player_of(peer)
+	if player != null and player.is_multiplayer_authority() and player.vehicle == self:
+		return
+	if not can_exit() and player != null and player.global_position.distance_to(seat_transform(seat_index).origin) < RELEASE_DISTANCE:
+		return
+	_free_seat(seat_index)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_release(revision: int) -> void:
+	if multiplayer.is_server():
+		_release_unseated(multiplayer.get_remote_sender_id(), revision)
+
+
+## Host: a peer asks for the seat list (its rider audit). Answered to that peer only, at most every 250 ms.
+@rpc("any_peer", "call_remote", "reliable")
+func _request_seat_state() -> void:
+	if not multiplayer.is_server():
+		return
+	var sender: int = multiplayer.get_remote_sender_id()
+	var now: int = Time.get_ticks_msec()
+	if now - int(_state_sent_ms.get(sender, -SEAT_STATE_MIN_INTERVAL_MS)) < SEAT_STATE_MIN_INTERVAL_MS:
+		return
+	_state_sent_ms[sender] = now
+	_send_state(sender)
+
+
+## The simulating peer's pose. Checked by sender, not by RPC mode: while a seat change travels, peers
+## briefly disagree about who simulates, and a stray pose is then dropped quietly.
+@rpc("any_peer", "call_remote", "unreliable_ordered")
 func _apply_pose(where: Transform3D, new_speed: float) -> void:
+	var sender: int = multiplayer.get_remote_sender_id()
+	if sender != get_multiplayer_authority() or is_multiplayer_authority() or not is_finite(new_speed):
+		return
 	_target_pose = where
 	speed = new_speed
 
 
 func _send_state(peer_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	if peer_id == multiplayer.get_unique_id():
+		_apply_occupants(occupants, seat_revision)
+	elif multiplayer.get_peers().has(peer_id):
+		_apply_occupants.rpc_id(peer_id, occupants, seat_revision)
+
+
+## Host: a change of the seats, to everybody, under the next revision.
+func _broadcast_seats(next: Array[int]) -> void:
 	if multiplayer.is_server():
-		_apply_occupants.rpc_id(peer_id, occupants)
+		_apply_occupants.rpc(next, seat_revision + 1)
 
 
 ## A running car is heard 20 m around for as long as it is driven; a bike makes no engine noise.
@@ -783,8 +943,10 @@ func _request_signal() -> void:
 		_sound_signal(multiplayer.get_remote_sender_id())
 
 
-@rpc("authority", "call_local", "reliable")
+@rpc("any_peer", "call_local", "reliable")
 func _play_signal() -> void:
+	if not _from_host():
+		return
 	Sfx.play_at(self, "hit_metal", global_position, 2.0, 1.6 if kind == Kind.BIKE else 0.6, 70.0)
 
 
@@ -859,7 +1021,7 @@ func _restore(at: Vector3, yaw: float, new_health: float, wrecked: bool, ram_cou
 	var empty: Array[int] = []
 	empty.resize(occupants.size())
 	empty.fill(0)
-	_apply_occupants(empty)
+	_apply_occupants(empty, seat_revision + 1)
 	_sputter = 0.0
 	_crank_left = 0.0
 	_seat_holds.clear()
@@ -1102,7 +1264,7 @@ func _request_cycle() -> void:
 	var next: Array[int] = occupants.duplicate()
 	next[from] = 0
 	next[target] = sender
-	_apply_occupants.rpc(next)
+	_broadcast_seats(next)
 
 
 # ---- trunk, hood, filler -----------------------------------------------------------------------------
