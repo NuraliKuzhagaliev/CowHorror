@@ -2,6 +2,11 @@ extends GutTest
 ## The interaction layer: crank, state selection, and that hands and feet can reach what they are given
 ## for every character at the bike's real dimensions.
 
+## The models of the old 11-bone rig that the game still uses (the first one is the skater Timur).
+const RIDER_PATHS: Array[String] = [
+	"res://assets/models/characters/timur_skater/timur_skater.glb", "res://assets/models/characters/alina.glb",
+	"res://assets/models/characters/danil.glb", "res://assets/models/characters/kira.glb",
+]
 const CHARACTER_PATHS: Array[String] = [
 	"res://assets/models/characters/timur.glb", "res://assets/models/characters/alina.glb",
 	"res://assets/models/characters/danil.glb", "res://assets/models/characters/kira.glb",
@@ -191,7 +196,7 @@ func test_car_wheel_hands_turn_with_the_wheel() -> void:
 func _rider(index: int, vehicle: Vehicle, seat: int) -> Dictionary:
 	var holder: Node3D = add_child_autofree(Node3D.new()) as Node3D
 	holder.global_transform = vehicle.seat_transform(seat)
-	var model: Node3D = (Player.BODY_MODELS[index] as PackedScene).instantiate() as Node3D
+	var model: Node3D = (load(RIDER_PATHS[index]) as PackedScene).instantiate() as Node3D
 	holder.add_child(model)
 	var animator: CharacterAnimator = CharacterAnimator.new()
 	holder.add_child(animator)
@@ -311,7 +316,7 @@ func test_front_fork_steers_the_way_the_bike_turns() -> void:
 ## A standing body (no vehicle) with the same wiring.
 func _walker(index: int) -> Dictionary:
 	var holder: Node3D = add_child_autofree(Node3D.new()) as Node3D
-	var model: Node3D = (Player.BODY_MODELS[index] as PackedScene).instantiate() as Node3D
+	var model: Node3D = (load(RIDER_PATHS[index]) as PackedScene).instantiate() as Node3D
 	holder.add_child(model)
 	var animator: CharacterAnimator = CharacterAnimator.new()
 	holder.add_child(animator)

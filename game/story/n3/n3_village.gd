@@ -53,6 +53,7 @@ static func _ground(level: Node3D) -> void:
 		var a: Vector3 = N3Rules.POST_ROAD[index]
 		var b: Vector3 = N3Rules.POST_ROAD[index + 1]
 		Graybox.strip(level, Vector2(a.x, a.z), Vector2(b.x, b.z), 6.0, DIRT, 0.04)
+	N3Roadside.build(level)
 	# Invisible walls around the map, so that nobody walks off the ground.
 	for side: Array in [[Vector3(700.0, 6.0, 1.0), Vector3(0.0, 3.0, 60.0)], [Vector3(700.0, 6.0, 1.0), Vector3(0.0, 3.0, -720.0)],
 			[Vector3(1.0, 6.0, 780.0), Vector3(-350.0, 3.0, -330.0)], [Vector3(1.0, 6.0, 780.0), Vector3(350.0, 3.0, -330.0)]]:

@@ -22,6 +22,7 @@ const CREEK_SAFE_SPOT: Vector3 = Vector3(30.0, 0.5, -1280.0)
 static func build_all(level: Node3D) -> void:
 	build_ground(level)
 	build_road(level)
+	N1Roadside.build(level)
 	build_station(level)
 	build_elm(level)
 	build_barrier(level)

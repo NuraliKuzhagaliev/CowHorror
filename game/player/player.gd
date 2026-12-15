@@ -31,9 +31,9 @@ const RIDE_LOOK_LIMIT: float = 2.4
 ## One model per entry of PlayerRegistry.CHARACTERS.
 const BODY_MODELS: Array[PackedScene] = [
 	preload("res://assets/models/characters/timur_skater/timur_skater.glb"),
-	preload("res://assets/models/characters/alina.glb"),
-	preload("res://assets/models/characters/danil.glb"),
-	preload("res://assets/models/characters/kira.glb"),
+	preload("res://assets/models/characters/p2/char_p2.glb"),
+	preload("res://assets/models/characters/p3/char_p3.glb"),
+	preload("res://assets/models/characters/p4/char_p4.glb"),
 ]
 
 @export var walk_speed: float = 3.74
@@ -184,9 +184,20 @@ func _become_remote() -> void:
 ## The same model for everyone; its owner sees it without the head.
 func _add_model(is_own: bool) -> void:
 	var model: Node3D = BODY_MODELS[character].instantiate()
-	%Body.add_child(model)
-	PsxMaterial.apply_to(model)
-	(%Animator as CharacterAnimator).setup(model, is_own)
+	if model.find_children("*", "Skeleton3D", true, false).size() > 0 and HumanRig.is_human(model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D):
+		# The human rig faces +Z: it stands in a holder the animator turns and moves, half a turn inside it.
+		HumanRig.prepare(model)
+		model.rotation.y = HumanRig.MODEL_YAW
+		var holder: Node3D = Node3D.new()
+		holder.name = "Model"
+		holder.add_child(model)
+		%Body.add_child(holder)
+		PsxMaterial.apply_to(holder)
+		(%Animator as CharacterAnimator).setup(holder, is_own)
+	else:
+		%Body.add_child(model)
+		PsxMaterial.apply_to(model)
+		(%Animator as CharacterAnimator).setup(model, is_own)
 	(%Body as Node3D).visible = true
 	var name_tag: Label3D = %NameTag
 	name_tag.text = PlayerRegistry.CHARACTERS[character]

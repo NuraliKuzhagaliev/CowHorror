@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dn14pc557kdhh"
-path.s3tc="res://.godot/imported/timur_skater_Character.png-0bc6d78987c8b93eeb57dfd3d32aa87e.s3tc.ctex"
+path="res://.godot/imported/timur_skater_Character.png-0bc6d78987c8b93eeb57dfd3d32aa87e.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "42385e0b428c078a6053323a66b7cdd4"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/characters/timur_skater/timur_skater_Character.png"
-dest_files=["res://.godot/imported/timur_skater_Character.png-0bc6d78987c8b93eeb57dfd3d32aa87e.s3tc.ctex"]
+dest_files=["res://.godot/imported/timur_skater_Character.png-0bc6d78987c8b93eeb57dfd3d32aa87e.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

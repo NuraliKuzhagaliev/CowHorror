@@ -525,8 +525,10 @@ func _show_own_head(local: Player) -> void:
 	var body: Node = local.get_node_or_null(^"%Body")
 	if body == null:
 		return
-	for node: Node in body.find_children("Head", "MeshInstance3D", true, false):
+	for node: Node in body.find_children("*", "MeshInstance3D", true, false):
 		var mesh: MeshInstance3D = node as MeshInstance3D
+		if not HumanRig.is_head_mesh(String(mesh.name)):
+			continue
 		_heads[mesh.get_instance_id()] = [mesh.visible, int(mesh.cast_shadow)]
 		mesh.visible = true
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON

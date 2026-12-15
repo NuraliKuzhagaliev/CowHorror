@@ -9,6 +9,8 @@ const HEAD_BONE: StringName = &"head"
 ## Relative to the body, in radians.
 var twist: float = 0.0
 var pitch: float = 0.0
+## The model sits turned half a turn in its holder, so the sideways axis of its skeleton points the other way.
+var flip_pitch: bool = false
 
 
 func _process_modification_with_delta(_delta: float) -> void:
@@ -17,6 +19,6 @@ func _process_modification_with_delta(_delta: float) -> void:
 	if bone < 0:
 		return
 	var pose: Transform3D = skeleton.get_bone_global_pose(bone)
-	var tilt: Basis = Basis(Vector3.RIGHT, clampf(pitch, -PITCH_LIMIT, PITCH_LIMIT))
+	var tilt: Basis = Basis(Vector3.RIGHT, clampf(-pitch if flip_pitch else pitch, -PITCH_LIMIT, PITCH_LIMIT))
 	pose.basis = Basis(Vector3.UP, twist) * tilt * pose.basis
 	skeleton.set_bone_global_pose(bone, pose)

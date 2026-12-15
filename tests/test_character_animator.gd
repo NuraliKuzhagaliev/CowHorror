@@ -18,7 +18,8 @@ func test_every_character_has_every_animation() -> void:
 		var player: AnimationPlayer = (
 			model.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 		)
-		for animation_name: StringName in CharacterAnimator.LOOPED + [&"jump"]:
+		var wanted: Array = HumanRig.CLIPS.keys() if player.has_animation(&"bike_ride") else CharacterAnimator.LOOPED + [&"jump"]
+		for animation_name: StringName in wanted:
 			assert_true(
 				player.has_animation(animation_name),
 				"%s lacks %s" % [scene.resource_path, animation_name]

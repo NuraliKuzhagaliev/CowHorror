@@ -40,7 +40,7 @@ func _ready() -> void:
 		{"name": "08_car_wheel", "at": Vector3(-43.5, 0.5, -33.8), "yaw": 150.0},
 		{"name": "09_car_hood", "at": Vector3(-39.5, 0.5, -30), "yaw": 90.0, "hood": true},
 		{"name": "10_kill", "at": Vector3(-30, 0.5, -48), "yaw": -127.0, "cow": true},
-		{"name": "11_field_dark", "at": Vector3(100, 0.5, 300), "yaw": 180.0},
+		{"name": "11_field_dark", "at": Vector3(60, 0.5, 120), "yaw": 180.0},
 		{"name": "12_road", "at": Vector3(640, 0.5, 820), "yaw": -90.0},
 		{"name": "13_sign", "at": Vector3(1682, 0.5, 822), "yaw": -90.0},
 		{"name": "14_village", "at": Vector3(1800, 0.5, 822), "yaw": -90.0},
@@ -56,8 +56,6 @@ func _physics_process(_delta: float) -> void:
 		_player.global_position = shot["at"]
 		_player.velocity = Vector3.ZERO
 		_player.rotation.y = deg_to_rad(float(shot["yaw"]))
-		if shot.has("hood"):
-			_level.repair._apply_hood(true)
 		if shot.has("cow"):
 			_level.monsters.cow.appear_at(Vector3(-22, 0, -42), Vector3(0, 0, 1))
 	_wait += 1

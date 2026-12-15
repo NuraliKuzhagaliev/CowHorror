@@ -28,6 +28,7 @@ func build(level: Node3D, builder: GrayBuilder) -> void:
 	_build_stubble_field()
 	_build_road()
 	_build_village()
+	N2Roadside.build(level)
 
 
 func _build_ground() -> void:

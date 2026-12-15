@@ -44,6 +44,8 @@ func _physics_process(delta: float) -> void:
 	animator.carrying = player.inventory != null and player.inventory.model.heavy != ""
 	animator.holding = player.inventory != null and not animator.carrying and player.inventory.held_item() != null
 	animator.light_on = flashlight != null and flashlight.is_on
+	animator.held_phone = animator.holding and player.inventory.held_item().data != null and player.inventory.held_item().data.tool == ItemData.Tool.PHONE
+	animator.hiding_kind = player.hiding.spot.kind if player.hiding != null and player.hiding.spot != null else -1
 	animator.hiding = player.hiding != null and player.hiding.is_in_spot()
 	if is_multiplayer_authority():
 		_publish()
