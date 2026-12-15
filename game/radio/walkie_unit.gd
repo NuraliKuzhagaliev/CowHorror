@@ -26,6 +26,8 @@ var docked: bool = false
 var item: WorldItem
 
 var _speaker: AudioStreamPlayer3D
+## Makes the voice sound like a walkie-talkie (level, soft clip, hiss); the Radio bus does the rest (AudioMix).
+var _radio_fx: RadioVoiceFx = RadioVoiceFx.new()
 var _playback: AudioStreamGeneratorPlayback
 var _last_rx_msec: int = 0
 
@@ -99,7 +101,8 @@ func play_voice(frames: PackedVector2Array) -> void:
 	if _playback == null or frames.is_empty():
 		return
 	_last_rx_msec = Time.get_ticks_msec()
-	_playback.push_buffer(frames.slice(0, _playback.get_frames_available()))
+	var heard: PackedVector2Array = _radio_fx.process(frames, (_speaker.stream as AudioStreamGenerator).mix_rate)
+	_playback.push_buffer(heard.slice(0, _playback.get_frames_available()))
 
 
 ## True for a moment after voice came in (the HUD lights "RX").

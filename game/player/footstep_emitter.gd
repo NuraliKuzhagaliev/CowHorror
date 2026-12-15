@@ -1,7 +1,9 @@
 class_name FootstepEmitter
 extends Node
 ## Footsteps and landings of one player, on every peer, from where its body really is. So nobody
-## sends their own steps over the network; the host also turns them into noise.
+## sends their own steps over the network; the host also turns them into noise. A step plays each time the body
+## has walked one stride (distance, not a timer), so steps follow the real pace. What it sounds like and how loud
+## it is lives in FootstepBank; the noise radii here are gameplay (what monsters hear), not loudness.
 
 enum Gait { CROUCH, WALK, SPRINT }
 
@@ -21,7 +23,6 @@ const LANDING_HEIGHT: float = 0.45
 const GROUND_REACH: float = 0.2
 ## Moving further than this in one tick is a respawn, not a step.
 const TELEPORT_METRES: float = 1.0
-const OWN_VOLUME_DB: float = -12.0
 
 @export var player: Player
 
@@ -29,8 +30,11 @@ var _last: Vector3 = Vector3.INF
 var _walked: float = 0.0
 var _peak: float = 0.0
 var _was_grounded: bool = true
-var _sounds: Dictionary[StringName, AudioStream] = {}
-var _speaker: AudioStreamPlayer3D
+var _last_variant: Dictionary[StringName, int] = {}
+## Two players taking turns: a quick step starts on the other one, so the last step rings out instead of being cut
+## (changing a player's stream stops what it plays).
+var _speakers: Array[AudioStreamPlayer3D] = []
+var _next_speaker: int = 0
 var _breath: BreathNoise = BreathNoise.new()
 
 
@@ -39,13 +43,14 @@ static func step_radius(gait: Gait, surface: StringName) -> float:
 
 
 func _ready() -> void:
-	for surface: StringName in SURFACE_FACTOR:
-		_sounds[surface] = load("res://assets/audio/sfx/step_%s.wav" % surface) as AudioStream
-	_speaker = AudioStreamPlayer3D.new()
-	_speaker.unit_size = 3.0
-	_speaker.max_distance = 25.0
-	_speaker.bus = Settings.BUS_SFX
-	player.add_child.call_deferred(_speaker)
+	for _index: int in 2:
+		var speaker: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+		speaker.unit_size = FootstepBank.UNIT_SIZE
+		speaker.max_db = 0.0
+		speaker.max_distance = FootstepBank.REACH[Gait.WALK]
+		speaker.bus = Settings.BUS_SFX
+		_speakers.append(speaker)
+		player.add_child.call_deferred(speaker)
 
 
 func _physics_process(delta: float) -> void:
@@ -72,14 +77,17 @@ func _physics_process(delta: float) -> void:
 		_was_grounded = true
 		var drop: float = _peak - here.y
 		if drop >= LANDING_HEIGHT:
-			var radius: float = FALL_RADIUS if drop > FALL_HEIGHT else LANDING_RADIUS
-			_step(surface, radius, NoiseSystem.Kind.LANDING)
+			var is_fall: bool = drop > FALL_HEIGHT
+			var radius: float = FALL_RADIUS if is_fall else LANDING_RADIUS
+			var level: float = FootstepBank.landing_db(is_fall, player.is_multiplayer_authority(), randf_range(-1.0, 1.0))
+			_step(surface, radius, NoiseSystem.Kind.LANDING, level, FootstepBank.LANDING_PITCH, FootstepBank.LANDING_REACH)
 		return
 	_walked += Vector2(moved.x, moved.z).length()
 	var gait: Gait = _gait()
 	if _walked >= STRIDE[gait]:
 		_walked = 0.0
-		_step(surface, step_radius(gait, surface), NoiseSystem.Kind.FOOTSTEP)
+		var level: float = FootstepBank.volume_db(gait, player.is_multiplayer_authority(), randf_range(-1.0, 1.0))
+		_step(surface, step_radius(gait, surface), NoiseSystem.Kind.FOOTSTEP, level, 1.0, FootstepBank.REACH[gait])
 
 
 ## Out of breath, a player pants: the host hears it from the owner's replicated state.
@@ -122,13 +130,16 @@ func _surface(floor_node: Node) -> StringName:
 	return surface if SURFACE_FACTOR.has(surface) else DEFAULT_SURFACE
 
 
-func _step(surface: StringName, radius: float, kind: NoiseSystem.Kind) -> void:
-	_speaker.stream = _sounds[surface]
-	_speaker.pitch_scale = randf_range(0.88, 1.12)
-	# Louder noise, louder sound; your own steps stay in the background.
-	_speaker.volume_db = linear_to_db(clampf(radius / RADIUS[Gait.WALK], 0.25, 2.0))
-	if player.is_multiplayer_authority():
-		_speaker.volume_db += OWN_VOLUME_DB
-	_speaker.global_position = player.global_position
-	_speaker.play()
+func _step(surface: StringName, radius: float, kind: NoiseSystem.Kind, level_db: float, pitch: float, reach: float) -> void:
+	var previous: int = _last_variant[surface] if _last_variant.has(surface) else 0
+	var variant: int = FootstepBank.pick(FootstepBank.VARIANTS, previous, randf())
+	_last_variant[surface] = variant
+	var speaker: AudioStreamPlayer3D = _speakers[_next_speaker]
+	_next_speaker = (_next_speaker + 1) % _speakers.size()
+	speaker.stream = FootstepBank.stream(surface, variant)
+	speaker.pitch_scale = pitch * FootstepBank.pitch(randf_range(-1.0, 1.0))
+	speaker.volume_db = level_db
+	speaker.max_distance = reach
+	speaker.global_position = player.global_position
+	speaker.play()
 	NoiseSystem.report(player.global_position, radius, kind, player.get_multiplayer_authority())

@@ -13,6 +13,7 @@ const ROWS: Array[Array] = [
 	["SET_VOLUME_SFX", "volume_sfx", Kind.SLIDER, 0.0, 1.0, 0.05],
 	["SET_VOLUME_VOICE", "volume_voice", Kind.SLIDER, 0.0, 1.0, 0.05],
 	["SET_VOLUME_MUSIC", "volume_music", Kind.SLIDER, 0.0, 1.0, 0.05],
+	["SET_VOLUME_AMBIENCE", "volume_ambience", Kind.SLIDER, 0.0, 1.0, 0.05],
 	["SET_MOUSE_SENSITIVITY", "mouse_sensitivity", Kind.SLIDER, 0.1, 10.0, 0.1],
 	["SET_FIELD_OF_VIEW", "field_of_view", Kind.SLIDER, 60.0, 100.0, 1.0],
 	["SET_INVERT_Y", "invert_y", Kind.CHECK],

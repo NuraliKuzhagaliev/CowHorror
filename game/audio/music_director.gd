@@ -45,7 +45,7 @@ static func layer_levels(value: float) -> Dictionary[StringName, float]:
 func _ready() -> void:
 	_drone = _make_player(DRONE, Settings.BUS_MUSIC)
 	_chase = _make_player(CHASE, Settings.BUS_MUSIC)
-	_ambience = _make_player(AMBIENCE, Settings.BUS_SFX)
+	_ambience = _make_player(AMBIENCE, Settings.BUS_AMBIENCE)
 	_apply(0.0)
 
 

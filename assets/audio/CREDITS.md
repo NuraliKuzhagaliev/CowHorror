@@ -11,7 +11,6 @@ downloaded on 2026-12-12. Credit is not required; it is given anyway. The files 
 | hit_wood, hit_metal, keys, slam_wood, slam_metal | 100-cc0-metal-and-wood-sfx | rubberduck |
 | glass_break | glass-break | TinyWorlds |
 | engine_car | racing-car-engine-sound-loops | see page |
-| engine_bike | motor-sound-effect | see page |
 | generator | generator-loop | see page |
 | monster_snarl | monster-sound-effects-pack | Ogrebane |
 | hurt | hurt-sound-effects | see page |
@@ -22,6 +21,25 @@ downloaded on 2026-12-12. Credit is not required; it is given anyway. The files 
 | music/lib/chase_infestation | ambience-pack-1-sci-fi-horror ("Infestation in the Control Room") | Joth |
 
 Where the table says "see page", the page lists the uploader; the licence line there read CC0.
+
+Downloaded on 2026-12-16 for the audio pass (docs/AUDIO_PASS.md), CC0 as stated on each page:
+
+| Used as | Source page | Author |
+|---|---|---|
+| sfx/steps (all surfaces, layered), cow alert and kill hit thuds | https://kenney.nl/assets/impact-sounds ("Impact Sounds", CC0) | Kenney |
+| sfx/steps (wood, concrete, grass, gravel, hay, water layers) | https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud | TinyWorlds |
+
+The Kenney files were taken from a CC0-1.0 mirror of that pack (github.com/Boyquotes/kenney-impact-sounds-for-godot,
+file names unchanged), because kenney.nl only offers the zip behind a button. Before release, download the original
+zip from kenney.nl once and check the files match (same names; the licence is CC0 either way).
+
+`assets/audio/SOURCES.csv` holds one row per shipped file (licence, author, source, date, what was done); check it with
+`python -I .claude/skills/gd-sfx-licensing/scripts/ship_gate.py assets/audio/SOURCES.csv --audio-dir assets/audio`.
+
+Own work, synthesised by `tools/make_audio_pass.py`: the bicycle (`sfx/vehicles/bike_*`: tyres, freewheel, chain, creaks,
+rattles), the splash of the water steps, and the cow monster (`sfx/cow/`), whose layers also use the CC0 `monster_snarl`
+(Ogrebane) and Kenney thuds listed above.
+
 The farmer's hum and the cow sounds are our own, made by `tools/make_music.py` and
 `tools/make_cow_sounds.py`.
 

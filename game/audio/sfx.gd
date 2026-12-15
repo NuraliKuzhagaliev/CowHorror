@@ -18,8 +18,10 @@ const VARIANTS: Dictionary[String, int] = {
 ## Sounds that are one recording.
 const SINGLE: Array[String] = [
 	"door_open", "door_close", "door_creak_open", "door_creak_close", "door_locked", "door_unlock",
-	"slam_wood", "slam_metal", "glass_break", "engine_car", "engine_bike", "generator",
+	"slam_wood", "slam_metal", "glass_break", "engine_car", "generator",
 ]
+## Loops that are a whole layered ride sound (VehicleRideSound), not one file.
+const RIDE_LOOPS: Array[String] = ["engine_bike", "engine_car"]
 
 static var _cache: Dictionary[String, AudioStream] = {}
 
@@ -88,7 +90,12 @@ static func play_flat(anchor: Node, sound: String, volume_db: float = 0.0) -> Au
 
 
 ## A looping machine sound that follows its parent; pitch and loudness are set by the caller.
+## "engine_bike" and "engine_car" give a VehicleRideSound instead: a bicycle has no motor (tyres, freewheel, chain),
+## a car's engine gets tyres under it, and both set their own pitch and levels from the vehicle's speed, so
+## `volume_db` is not used for them.
 static func make_loop(sound: String, parent: Node3D, volume_db: float, reach: float = 40.0) -> AudioStreamPlayer3D:
+	if RIDE_LOOPS.has(sound):
+		return _make_ride_sound(sound, parent, reach)
 	var heard: AudioStream = stream(sound)
 	if heard == null:
 		return null
@@ -102,3 +109,19 @@ static func make_loop(sound: String, parent: Node3D, volume_db: float, reach: fl
 	speaker.bus = Settings.BUS_SFX
 	parent.add_child(speaker)
 	return speaker
+
+
+static func _make_ride_sound(sound: String, parent: Node3D, reach: float) -> VehicleRideSound:
+	var engine: AudioStream = null
+	if sound == "engine_car":
+		engine = stream("engine_car")
+		if engine is AudioStreamOggVorbis:
+			(engine as AudioStreamOggVorbis).loop = true
+	var ride: VehicleRideSound = VehicleRideSound.create(
+		VehicleRideSound.Kind.BIKE if sound == "engine_bike" else VehicleRideSound.Kind.CAR, engine
+	)
+	ride.max_distance = reach
+	ride.unit_size = 5.0
+	ride.bus = Settings.BUS_SFX
+	parent.add_child(ride)
+	return ride

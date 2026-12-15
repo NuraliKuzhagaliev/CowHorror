@@ -30,7 +30,6 @@ SFX = {
     "slam_wood": ("100-cc0-metal-and-wood-sfx", "wood_slam_01.ogg", None, 0.8, False),
     "slam_metal": ("100-cc0-metal-and-wood-sfx", "metal_slam_01.ogg", None, 0.8, False),
     "engine_car": ("racing-car-engine-sound-loops", "loop_1_0.wav", None, 0.6, True),
-    "engine_bike": ("motor-sound-effect", "motor_looping.mp3", None, 0.6, True),
     "generator": ("generator-loop", "loop_generator_1.mp3", None, 0.6, True),
     "keys_1": ("100-cc0-metal-and-wood-sfx", "keys_01.ogg", None, 0.5, False),
     "keys_2": ("100-cc0-metal-and-wood-sfx", "keys_02.ogg", None, 0.5, False),
