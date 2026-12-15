@@ -89,9 +89,30 @@ func test_old_settings_files_keep_their_choice() -> void:
 	assert_eq(Settings.migrate_psx_effect(null, 0.0), PsxMaterial.Effect.OFF)
 	assert_eq(Settings.migrate_psx_effect(null, 0.5), PsxMaterial.Effect.WEAK)
 	assert_eq(Settings.migrate_psx_effect(null, 1.0), PsxMaterial.Effect.DEFAULT)
+	assert_eq(Settings.migrate_psx_effect(null, 1.0, false), PsxMaterial.Effect.WEAK, "warp switched off")
+	assert_eq(Settings.migrate_psx_effect(null, 0.0, false), PsxMaterial.Effect.OFF)
 	assert_eq(Settings.migrate_psx_effect(PsxMaterial.Effect.STRONG, 0.0), PsxMaterial.Effect.STRONG)
 	assert_eq(Settings.migrate_psx_effect(42, 1.0), PsxMaterial.Effect.DEFAULT)
 	assert_eq(Settings.migrate_psx_effect("strong", 1.0), PsxMaterial.Effect.DEFAULT)
+
+
+func test_the_menu_row_changes_the_ps1_effect() -> void:
+	var keep: PsxMaterial.Effect = Settings.psx_effect
+	var menu: SettingsMenu = add_child_autofree(SettingsMenu.new())
+	var row: OptionButton = null
+	for choice: Node in menu.find_children("*", "OptionButton", true, false):
+		if (choice as OptionButton).item_count == PsxMaterial.Effect.size():
+			row = choice as OptionButton
+	assert_not_null(row, "the PS1 effect row is a choice with one item per Effect")
+	if row != null:
+		assert_eq(row.selected, int(keep))
+		row.select(PsxMaterial.Effect.STRONG)
+		row.item_selected.emit(PsxMaterial.Effect.STRONG)
+		assert_eq(Settings.psx_effect, PsxMaterial.Effect.STRONG)
+		assert_eq(Settings.shader_value(&"psx_affine_pixels"), PsxMaterial.globals_for(PsxMaterial.Effect.STRONG)[&"psx_affine_pixels"])
+	Settings.psx_effect = keep
+	Settings.apply()
+	Settings.save()
 
 
 func test_the_menu_names_every_ps1_choice_in_both_languages() -> void:

@@ -76,7 +76,7 @@ func load_from_disk() -> void:
 			set(key, value)
 	mic_detection = migrate_mic_detection(config.get_value(SECTION, "mic_detection", mic_detection))
 	var stored_effect: Variant = config.get_value(SECTION, "psx_effect") if config.has_section_key(SECTION, "psx_effect") else null
-	psx_effect = migrate_psx_effect(stored_effect, config.get_value(SECTION, "psx_jitter", 1.0))
+	psx_effect = migrate_psx_effect(stored_effect, config.get_value(SECTION, "psx_jitter", 1.0), config.get_value(SECTION, "psx_affine", true))
 	for key: String in ["field_of_view", "mouse_sensitivity", "camera_shake", "voice_gate", "volume_master", "volume_sfx", "volume_voice", "volume_music"]:
 		if not is_finite(float(get(key))):
 			set(key, 1.0 if key.begins_with("volume") else 75.0 if key == "field_of_view" else 2.0 if key == "mouse_sensitivity" else 0.02 if key == "voice_gate" else 1.0)
@@ -102,15 +102,16 @@ static func migrate_mic_detection(stored: Variant) -> MicDetection:
 	return MicDetection.REDUCED
 
 
-## The stored "PS1 effect" as an Effect. Files from before it held a jitter slider (0 / 0.5 / 1):
-## off stays off, half becomes weak, anything else the default.
-static func migrate_psx_effect(stored: Variant, old_jitter: Variant) -> PsxMaterial.Effect:
+## The stored "PS1 effect" as an Effect. Files from before it held a jitter slider (0 / 0.5 / 1)
+## and a texture warp switch: jitter off stays off, half jitter or the warp switched off becomes
+## weak, anything else the default.
+static func migrate_psx_effect(stored: Variant, old_jitter: Variant, old_affine: Variant = true) -> PsxMaterial.Effect:
 	if stored is int and int(stored) >= PsxMaterial.Effect.OFF and int(stored) <= PsxMaterial.Effect.STRONG:
 		return int(stored) as PsxMaterial.Effect
 	if stored == null and (old_jitter is float or old_jitter is int):
 		if float(old_jitter) <= 0.0:
 			return PsxMaterial.Effect.OFF
-		if float(old_jitter) < 1.0:
+		if float(old_jitter) < 1.0 or (old_affine is bool and not old_affine):
 			return PsxMaterial.Effect.WEAK
 	return PsxMaterial.Effect.DEFAULT
 

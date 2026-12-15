@@ -62,13 +62,15 @@ void fragment() {
 			vec2 texels = vec2(textureSize(albedo_tex, 0));
 			mat2 texels_per_pixel = mat2(dFdx(uv * texels), dFdy(uv * texels));
 			float area = determinant(texels_per_pixel);
-			float amount = psx_affine_strength * affine_scale * smoothstep(psx_affine_fade.x, psx_affine_fade.y, -VERTEX.z);
+			float amount = psx_affine_strength * smoothstep(psx_affine_fade.x, psx_affine_fade.y, -VERTEX.z);
 			if (amount > 0.0 && abs(area) > 1e-6) {
 				// The warp turned into screen pixels and capped there, so a long triangle wobbles
-				// by a pixel or two instead of stretching its texture.
+				// by a pixel or two instead of stretching its texture. affine_scale shrinks the cap
+				// too: on large faces the raw warp is always over the cap.
 				vec2 warp = (uv_affine / clip_w - uv) * texels;
-				vec2 pixels = inverse(texels_per_pixel) * warp * amount;
-				pixels *= min(1.0, psx_affine_pixels / max(length(pixels), 0.0001));
+				vec2 pixels = inverse(texels_per_pixel) * warp * amount * affine_scale;
+				float cap = psx_affine_pixels * affine_scale;
+				pixels *= min(1.0, cap / max(length(pixels), 0.0001));
 				uv += texels_per_pixel * pixels / texels;
 			}
 		}
