@@ -58,7 +58,9 @@ func test_riding_fills_seats_in_order_and_a_full_car_refuses() -> void:
 	assert_eq(car.driver(), 11)
 	assert_eq(car.seat_of(13), 2)
 	car._on_interacted(players[1])
-	assert_eq(car.occupants[1], 0, "using it again gets you off")
+	assert_eq(car.occupants[1], 12, "a repeated E (sent before the answer came) keeps the seat")
+	car._try_exit(12)
+	assert_eq(car.occupants[1], 0, "the exit request gets you off")
 
 
 func test_a_rider_follows_the_seat_and_gets_off_beside_it() -> void:

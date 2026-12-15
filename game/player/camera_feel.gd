@@ -1,5 +1,12 @@
 extends Camera3D
-## Field of view, head bob, camera shake and the exhausted sway (MOVEMENT_CONTROLS section 4).
+## Field of view, head bob, camera shake and the exhausted sway (MOVEMENT_CONTROLS section 4), and the
+## steady view of a rider.
+##
+## A rider's eye comes from the animated head bone, which is posed once per physics tick (60 Hz) and wobbles
+## with the pedalling and the handlebar IK; the rider's heading also changes once per tick. Followed directly,
+## the view stood still for a frame and then jumped (23 cm a tick at 14 m/s) on any screen faster than 60 Hz.
+## While riding, the camera instead rides on the vehicle's interpolated transform: the eye's place on the
+## vehicle is low-passed (it follows a lean or a mount, not the wobble), then a gentle pedalling bob is added.
 
 const BOB_HEIGHT: float = 0.035
 ## Radians of bob phase per metre walked: about one step every 0.8 m.
@@ -8,6 +15,18 @@ const SHAKE_OFFSET: float = 0.12
 const SHAKE_DECAY: float = 1.5
 const SWAY_ROLL: float = deg_to_rad(1.2)
 const SWAY_SPEED: float = 4.0
+## How fast the rider's eye follows its place on the vehicle, in seconds (a low-pass filter).
+const RIDE_EYE_SMOOTHING: float = 0.15
+## How fast the rider's view follows the vehicle up and down, in seconds: small bumps of the road are
+## absorbed (a rider's arms and legs do that), hills and drops are followed.
+const RIDE_HEIGHT_SMOOTHING: float = 0.1
+## The smoothed height never trails the vehicle by more than this (a drop off a ledge).
+const RIDE_HEIGHT_MAX_LAG: float = 0.2
+## Pedalling bob on a bike: up to this height (metres) at top speed, once per crank turn.
+const RIDE_BOB_HEIGHT: float = 0.008
+## An optional, barely noticeable road buzz on a bike (metres at top speed), e.g. 0.0015; 0 = off (default).
+const RIDE_VIBRATION: float = 0.0
+const RIDE_VIBRATION_HZ: float = 9.0
 
 @export var player: Player
 @export var stamina: Stamina
@@ -15,6 +34,13 @@ const SWAY_SPEED: float = 4.0
 var _bob_phase: float = 0.0
 var _trauma: float = 0.0
 var _sway_time: float = 0.0
+var _ride_phase: float = 0.0
+var _ride_time: float = 0.0
+## The rider's eye in the vehicle's own space, low-passed; INF while not riding.
+var _ride_eye_local: Vector3 = Vector3.INF
+var _riding: bool = false
+## The vehicle's low-passed height while riding a bike; INF while not riding.
+var _ride_height: float = INF
 
 
 func _process(delta: float) -> void:
@@ -24,6 +50,7 @@ func _process(delta: float) -> void:
 	_sway_time += delta
 	var is_swaying: bool = stamina.is_exhausted and Settings.camera_shake > 0.0
 	rotation.z = sin(_sway_time * SWAY_SPEED) * SWAY_ROLL if is_swaying else 0.0
+	_update_ride(delta)
 
 
 ## Shakes the camera: 0.3 for a hard landing, 1.0 for something huge.
@@ -45,3 +72,72 @@ func _update_shake(delta: float) -> void:
 	var strength: float = _trauma * _trauma * SHAKE_OFFSET * Settings.camera_shake
 	h_offset = randf_range(-strength, strength)
 	v_offset = randf_range(-strength, strength)
+
+
+## While riding: the view turns with the vehicle's interpolated heading and, on a bike, sits on its
+## interpolated body. Off the vehicle the camera goes back to its place in the head.
+func _update_ride(delta: float) -> void:
+	var ride: Vehicle = player.vehicle
+	if ride == null or not is_instance_valid(ride) or not ride.is_inside_tree() or player.is_dead:
+		if _riding:
+			_riding = false
+			_ride_eye_local = Vector3.INF
+			_ride_height = INF
+			position = Vector3.ZERO
+			rotation = Vector3(0.0, 0.0, rotation.z)
+		return
+	_riding = true
+	var head: Node3D = get_parent() as Node3D
+	var smooth: Transform3D = ride.get_global_transform_interpolated()
+	# The look relative to the vehicle changes on physics ticks together with the body; the vehicle's own
+	# heading is taken interpolated, so steering turns the view smoothly.
+	var look: float = angle_difference(ride.global_rotation.y, head.global_rotation.y)
+	var yaw: float = smooth.basis.get_euler().y + look
+	var eye: Vector3 = head.global_position
+	var weight: float = _ride_eye_weight()
+	if weight > 0.0:
+		eye = eye.lerp(_steady_eye(ride, smooth, head.global_position, delta), weight)
+	else:
+		_ride_eye_local = Vector3.INF
+		_ride_height = INF
+	global_transform = Transform3D(Basis.from_euler(Vector3(head.global_rotation.x, yaw, rotation.z)), eye)
+
+
+## Where the eye goes on a bike: its low-passed place on the vehicle, carried by the interpolated
+## transform, plus the pedalling bob and the optional buzz.
+func _steady_eye(ride: Vehicle, smooth: Transform3D, head_eye: Vector3, delta: float) -> Vector3:
+	var measured: Vector3 = ride.global_transform.affine_inverse() * head_eye
+	if _ride_eye_local == Vector3.INF:
+		_ride_eye_local = measured
+	else:
+		_ride_eye_local = _ride_eye_local.lerp(measured, 1.0 - exp(-delta / RIDE_EYE_SMOOTHING))
+	var pace: float = clampf(absf(ride.speed) / maxf(ride.max_speed, 0.01), 0.0, 1.0)
+	_ride_phase = fmod(_ride_phase + TAU * BikeCrank.cadence(absf(ride.speed)) * delta, TAU)
+	_ride_time += delta
+	var lift: float = ride_vibration(_ride_time, pace) * Settings.camera_shake
+	if Settings.head_bob:
+		lift += sin(_ride_phase) * RIDE_BOB_HEIGHT * pace
+	_ride_height = steady_height(_ride_height, smooth.origin.y, delta)
+	return smooth * _ride_eye_local + Vector3.UP * (lift + _ride_height - smooth.origin.y)
+
+
+## One frame of the low-passed vehicle height: follows `target` with RIDE_HEIGHT_SMOOTHING, never more than
+## RIDE_HEIGHT_MAX_LAG behind; `previous` INF starts at the target.
+static func steady_height(previous: float, target: float, delta: float) -> float:
+	if previous == INF:
+		return target
+	var eased: float = lerpf(previous, target, 1.0 - exp(-delta / RIDE_HEIGHT_SMOOTHING))
+	return clampf(eased, target - RIDE_HEIGHT_MAX_LAG, target + RIDE_HEIGHT_MAX_LAG)
+
+
+## How much of the view is the rider's own head (0 standing, 1 seated on a bike; a car keeps the
+## standing eye height, which is already smooth).
+func _ride_eye_weight() -> float:
+	var animator: CharacterAnimator = player.get_node_or_null(^"%Animator") as CharacterAnimator
+	return animator.eye_weight() if animator != null else 0.0
+
+
+## The road buzz at a moment: two out-of-step sines, at most RIDE_VIBRATION at full speed.
+static func ride_vibration(time: float, pace: float) -> float:
+	var wave: float = sin(TAU * RIDE_VIBRATION_HZ * time) * 0.6 + sin(TAU * RIDE_VIBRATION_HZ * 1.73 * time) * 0.4
+	return wave * RIDE_VIBRATION * pace

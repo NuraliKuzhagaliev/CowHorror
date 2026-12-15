@@ -94,6 +94,18 @@ static func next_seat(occupants: Array[int], from: int, may_leave_driver: bool) 
 	return -1
 
 
+## A seat list from the network is believed only if it has one entry per seat, no negative ids and nobody twice.
+static func valid_occupants(next: Array[int], seat_count: int) -> bool:
+	if next.size() != seat_count:
+		return false
+	var seen: Array[int] = []
+	for peer: int in next:
+		if peer < 0 or (peer != 0 and seen.has(peer)):
+			return false
+		seen.append(peer)
+	return true
+
+
 ## Seconds a pour takes: litres / 2 per second, at least 1.5 s.
 static func pour_seconds(litres: float) -> float:
 	return maxf(litres / POUR_LITRES_PER_SECOND, POUR_MIN_SECONDS)
