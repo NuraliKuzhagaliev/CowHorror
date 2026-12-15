@@ -231,3 +231,36 @@ func test_the_chapter_waits_in_the_shop_pacing_not_chasing() -> void:
 	assert_eq(_story.chase.stage, N1Chase.Stage.APPROACH, "she paces outside")
 	assert_lt(cow.global_position.distance_to(N1Rules.SHOP_DOOR + Vector3(-20.0, 0.0, 0.0)), 6.0)
 	assert_false(_players[0].is_dead)
+
+
+func test_he_walks_to_the_tree_with_the_walk_away_clip_and_stops_at_the_trunk() -> void:
+	await _team(1)
+	var mover: ScriptedMover = _level.get_node("Arman") as ScriptedMover
+	var body: ArmanNpc = mover.get_node("Body") as ArmanNpc
+	mover.place(N1Rules.SCARED_SPOT, 0.0)
+	_story._apply_dismount()
+	await wait_seconds(0.2)
+	_force(N1Story.Phase.TREE)
+	_story._start_tree()
+	assert_eq(body.current_clip(), ArmanNpc.CLIP_WALK_AWAY)
+	_players[0].global_position = N1Rules.CHECKPOINT_SPAWN
+	for i: int in int(1.0 / STEP):
+		_advance(STEP)
+	assert_almost_eq(mover.speed, ArmanNpc.WALK_AWAY_SPEED, 0.001)
+	for i: int in int(ArmanNpc.WALK_AWAY_SECONDS / STEP):
+		_advance(STEP)
+	assert_almost_eq(mover.speed, N1Rules.ARMAN_WALK_SPEED, 0.001, "after the one cycle he walks on")
+	for i: int in int(40.0 / STEP):
+		if not mover.is_moving:
+			break
+		_advance(STEP)
+	assert_false(mover.is_moving)
+	assert_eq(body.current_clip(), ArmanNpc.CLIP_AT_TREE)
+	var heading: Vector3 = (N1Rules.ABDUCTION - N1Rules.SCARED_SPOT).normalized()
+	var forward: Vector3 = -mover.global_basis.z
+	assert_gt(forward.dot(heading), 0.99, "he faces the way he walked: at the trunk")
+	var trunks: int = 0
+	for child: Node in _level.get_children():
+		if child.name.begins_with("Trunk"):
+			trunks += 1
+	assert_eq(trunks, 2)

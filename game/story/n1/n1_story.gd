@@ -20,6 +20,8 @@ const OBJECTIVES: Dictionary[int, String] = {
 }
 const CAMCORDER_PATH: String = "res://game/items/data/camcorder.tres"
 const IDLE_LINES: int = 6
+## How long his hands talk while a line is spoken.
+const RIDE_TALK_SECONDS: float = 4.0
 ## Where the camcorder lies, a step from the abduction point (in the grass, blinking).
 const CAMCORDER_SPOT: Vector3 = Vector3(102.2, 0.12, -987.0)
 const JACKET_SPOT: Vector3 = Vector3(100.4, 0.08, -989.2)
@@ -60,6 +62,8 @@ var _opening_played: bool = false
 var _tree_total: float = 0.0
 var _tree_spot: float = 0.0
 var _tree_arrived: bool = false
+## Seconds since he set off for the tree: the first ones are the walk-away clip (1.02 m/s).
+var _walk_away_clock: float = 0.0
 var _hover_clock: float = 0.0
 var _occupied_clock: float = -100.0
 var _scared_nudged: bool = false
@@ -298,6 +302,7 @@ func _tick_ride() -> void:
 		_ride_line += 1
 		if N1Rules.ride_line_applies(id, _characters()):
 			narrator.say("N1_SPK_ARMAN", id)
+			_apply_talk.rpc(RIDE_TALK_SECONDS)
 	if phase_time >= N1Rules.RIDE_LIMIT:
 		# Watchdog: nobody can keep Arman from the station for ever.
 		_arman.distance = N1Rules.ride_length()
@@ -330,6 +335,7 @@ func _start_station() -> void:
 	_forecourt_checkpoint.monitoring = true
 	_park_bikes()
 	narrator.say("N1_SPK_ARMAN", "N1_ARM_010")
+	_apply_talk.rpc(RIDE_TALK_SECONDS)
 
 
 func _tick_station() -> void:
@@ -395,15 +401,20 @@ func _start_tree() -> void:
 	_tree_arrived = false
 	moved_on = false
 	_hover_clock = 0.0
-	_apply_anim.rpc(&"walk")
+	_walk_away_clock = 0.0
+	_apply_walk_away.rpc()
+	_apply_talk.rpc(3.0)
 	_later(1.5, func() -> void: narrator.say("N1_SPK_ARMAN", "N1_ARM_014"))
-	_arman.start(PackedVector3Array([_arman.global_position, N1Rules.ABDUCTION]), N1Rules.ARMAN_WALK_SPEED)
+	_arman.start(PackedVector3Array([_arman.global_position, N1Rules.ABDUCTION]), ArmanNpc.WALK_AWAY_SPEED)
 
 
 func _tick_tree(delta: float) -> void:
+	if _arman.is_moving and not moved_on:
+		_walk_away_clock += delta
+		_arman.speed = ArmanNpc.WALK_AWAY_SPEED if _walk_away_clock < ArmanNpc.WALK_AWAY_SECONDS else N1Rules.ARMAN_WALK_SPEED
 	if not _arman.is_moving and not _tree_arrived:
 		_tree_arrived = true
-		_apply_anim.rpc(&"idle")
+		_apply_anim.rpc(ArmanNpc.CLIP_AT_TREE)
 	if not _tree_arrived:
 		return
 	_tree_total += delta
@@ -589,6 +600,7 @@ func _on_talk(_prop: StoryProp) -> void:
 		return
 	talks += 1
 	narrator.say("N1_SPK_ARMAN", "N1_ARM_IDLE_%d" % ((talks - 1) % IDLE_LINES + 1))
+	_apply_talk.rpc(RIDE_TALK_SECONDS)
 
 
 # ---- keeping things playable ------------------------------------------------------------------------
@@ -710,6 +722,17 @@ func _apply_undismount() -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_anim(animation: StringName) -> void:
 	_arman_body.play(animation)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_walk_away() -> void:
+	_arman_body.walk_away()
+
+
+## His hands talk for a few seconds (on the bike or standing).
+@rpc("authority", "call_local", "reliable")
+func _apply_talk(seconds: float) -> void:
+	_arman_body.talk_for(seconds)
 
 
 @rpc("authority", "call_local", "reliable")

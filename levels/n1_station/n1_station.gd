@@ -11,6 +11,12 @@ const DUSK_SECONDS: float = 120.0
 ## Fog inside the corn is this much thicker than outside.
 const CORN_FOG_FACTOR: float = 1.5
 const CORN_FOG_BLEND: float = 2.0
+## How far ahead of him the trunk he stops at stands (m).
+const TRUNK_AHEAD: float = 0.8
+## The visible trunk of those two trees (m): the poplar model's own trunk is a thin line, too thin to lean against.
+const TRUNK_RADIUS: float = 0.24
+const TRUNK_HEIGHT: float = 4.0
+const BARK: Color = Color(0.3, 0.22, 0.16)
 const COW_MODEL_HEIGHT: float = 2.2
 
 ## Under the bridge of the riverside stretch; the bike path leads from here to the steppe road.
@@ -38,6 +44,7 @@ func _ready() -> void:
 	_build_bikes()
 	_build_arman()
 	_build_finds()
+	_build_trunks()
 	_build_cow()
 	_build_zones()
 	_build_atmosphere()
@@ -116,6 +123,33 @@ func _build_arman() -> void:
 	Graybox.add_parts(talk, Vector3(0.5, 1.7, 0.5), Color(0.0, 0.0, 0.0))
 	(talk.get_node(^"Mesh") as MeshInstance3D).visible = false
 	mover.add_child(talk)
+
+
+## The two trunks he stands facing when he stops (the first spot, and the one he moves on to): a metre ahead of him
+## along the way he walked, so the last pose of the story has a trunk to stand against.
+func _build_trunks() -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 1988
+	var ways: Array[Array] = [[N1Rules.SCARED_SPOT, N1Rules.ABDUCTION], [N1Rules.ABDUCTION, N1Rules.ABDUCTION_2]]
+	for way: Array in ways:
+		var from: Vector3 = way[0]
+		var to: Vector3 = way[1]
+		var at: Vector3 = to + (to - from).normalized() * TRUNK_AHEAD
+		RoadDressing.tree(self, at, rng)
+		var cylinder: CylinderMesh = CylinderMesh.new()
+		cylinder.top_radius = TRUNK_RADIUS
+		cylinder.bottom_radius = TRUNK_RADIUS
+		cylinder.height = TRUNK_HEIGHT
+		cylinder.radial_segments = 8
+		var bark: StandardMaterial3D = StandardMaterial3D.new()
+		bark.albedo_color = BARK
+		cylinder.material = bark
+		var trunk: MeshInstance3D = MeshInstance3D.new()
+		trunk.name = "Trunk%d" % get_child_count()
+		trunk.mesh = cylinder
+		trunk.position = at + Vector3(0.0, TRUNK_HEIGHT / 2.0, 0.0)
+		add_child(trunk)
+		PsxMaterial.apply_to(trunk)
 
 
 ## What the tree gives up after the scream: the torn jacket, the blood trail, the camcorder. Shut away until then.
