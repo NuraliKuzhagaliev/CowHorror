@@ -4,9 +4,15 @@ extends Zorka
 ## cow's brain (sight, noise, chase, hiding checks) but is slow, lunges instead of charging,
 ## opens doors, breaks locked ones, and hums an old farm song while he walks.
 
-const FARMER_MODEL: PackedScene = preload("res://assets/models/creatures/farmer.glb")
-## The model is 2.58 m tall; he stands 2.5 m.
-const MODEL_SCALE: float = 0.97
+const FARMER_MODEL: PackedScene = preload("res://assets/models/farmer/char_farmer.glb")
+## The model is 2.18 m to the top of the hat and used as it is (1 unit = 1 m).
+const MODEL_SCALE: float = 1.0
+## The model faces +Z; monsters face -Z.
+const MODEL_YAW: float = PI
+## The box of his body: width, depth and the standing height (the height follows the pose, see FarmerRig).
+const BODY_WIDTH: float = 0.9
+## A ceiling closer than his standing height above the floor makes him stoop too.
+const CEILING_PROBE_AHEAD: float = 0.9
 ## docs/GDD.md section 9.3: walk 1.6, stalk 2.6, hurry 3.6, lunge 6 m/s for 0.6 s within 3 m.
 const WALK: float = 1.6
 const STALK: float = 2.6
@@ -60,6 +66,10 @@ var _break_left: float = 0.0
 var _break_noise_in: float = 0.0
 var _ducking: float = 0.0
 var _hum_clock: float = 0.0
+var _rig: FarmerRig
+var _body_box: BoxShape3D
+var _last_position: Vector3 = Vector3.ZERO
+var _ground_speed: float = 0.0
 
 
 func _ready() -> void:
@@ -131,6 +141,7 @@ func on_stunned(seconds: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_ducking = maxf(_ducking - delta, 0.0)
+	_update_rig(delta)
 	if multiplayer.is_server() and state != State.BACKSTAGE:
 		if _breaking != null:
 			_continue_break(delta)
@@ -155,7 +166,8 @@ func _walk_to(goal: Vector3, speed: float, delta: float) -> void:
 	if _breaking != null:
 		return
 	var pace: float = maxf(speed, HURRY) if _clock < _hurry_until else speed
-	super._walk_to(goal, minf(pace, DUCK_SPEED) if _ducking > 0.0 else pace, delta)
+	var stooping: bool = _ducking > 0.0 or (_rig != null and _rig.is_leaning())
+	super._walk_to(goal, minf(pace, DUCK_SPEED) if stooping else pace, delta)
 
 
 ## Opens the closed door he is walking into. A locked one he breaks only if the level allows it
@@ -249,15 +261,18 @@ func _make_player(sound: String) -> AudioStreamPlayer3D:
 
 
 func _build_body() -> void:
-	var shape: CollisionShape3D = CollisionShape3D.new()
-	var box: BoxShape3D = BoxShape3D.new()
-	box.size = Vector3(0.9, 2.5, 0.9)
-	shape.shape = box
-	shape.position.y = 1.25
-	add_child(shape)
+	_body_shape = CollisionShape3D.new()
+	_body_box = BoxShape3D.new()
+	_body_box.size = Vector3(BODY_WIDTH, FarmerRig.STAND_HEIGHT, BODY_WIDTH)
+	_body_shape.shape = _body_box
+	_body_shape.position.y = FarmerRig.STAND_HEIGHT / 2.0
+	add_child(_body_shape)
 	var model: Node3D = PsxMaterial.spawn(FARMER_MODEL, MODEL_SCALE)
+	model.rotation.y = MODEL_YAW
 	add_child(model)
-	LimbAnimator.attach(model, self, LimbAnimator.Kind.BIPED)
+	_rig = FarmerRig.new()
+	add_child(_rig)
+	_rig.setup(model)
 	if OS.is_debug_build():
 		_label = Label3D.new()
 		_label.position = Vector3(0.0, 3.0, 0.0)
@@ -265,3 +280,38 @@ func _build_body() -> void:
 		_label.no_depth_test = true
 		_label.font_size = 48
 		add_child(_label)
+
+
+## Every peer: the clip follows his real ground speed and a doorway or a low ceiling ahead; on the
+## host the collision box takes the height of the pose, so he fits the frame only while he stoops.
+func _update_rig(delta: float) -> void:
+	if _rig == null or delta <= 0.0:
+		return
+	var flat: Vector3 = Vector3(global_position.x - _last_position.x, 0.0, global_position.z - _last_position.z)
+	_last_position = global_position
+	_ground_speed = lerpf(_ground_speed, flat.length() / delta, clampf(delta * 8.0, 0.0, 1.0))
+	_rig.update(_ground_speed, _must_stoop())
+	if multiplayer.is_server():
+		var height: float = _rig.body_height(global_position.y)
+		if absf(height - _body_box.size.y) > 0.02:
+			_body_box.size.y = height
+			_body_shape.position.y = height / 2.0
+
+
+## A doorway straight ahead, or a ceiling lower than he stands.
+func _must_stoop() -> bool:
+	var points: Array[Vector3] = []
+	for node: Node in get_tree().get_nodes_in_group(Door.GROUP):
+		points.append((node as Node3D).global_position)
+	if FarmerRig.door_ahead(global_position, -global_basis.z, points):
+		return true
+	return _ceiling_below(FarmerRig.STAND_HEIGHT)
+
+
+## Whether something solid hangs lower than `height` above the floor just ahead of him.
+func _ceiling_below(height: float) -> bool:
+	if not is_inside_tree():
+		return false
+	var start: Vector3 = global_position + Vector3.UP * 0.3 - global_basis.z * CEILING_PROBE_AHEAD
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(start, start + Vector3.UP * (height - 0.25), 1)
+	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
