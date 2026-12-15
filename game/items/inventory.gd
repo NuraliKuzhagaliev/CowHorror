@@ -16,6 +16,8 @@ const MAX_CHARGE: float = 1.0
 const SLOW_THROW: float = 7.0
 const FAST_THROW: float = 13.5
 const THROW_LIFT: float = 0.12
+## A hand further than this from the eyes at the release is not believed (metres).
+const MAX_RELEASE_REACH: float = 1.2
 const DROP_FORWARD: float = 0.55
 const HEAVY_SPEED_FACTOR: float = 0.7
 ## The flare pistol hits the first target on a straight line (docs/MOVEMENT_CONTROLS.md).
@@ -37,6 +39,8 @@ var model: InventoryModel = InventoryModel.new()
 ## Node path of each carried item, by the same path text the model holds.
 var _items: Dictionary[String, WorldItem] = {}
 var _charge: float = -1.0
+## Host only: a throw was asked for and the arm is swinging; the item leaves the hand at the release moment.
+var _throw_pending: bool = false
 var _next_shot: float = 0.0
 ## The item and handler that got `aim_changed(true)` and are waiting for the false (owner's peer only).
 var _aim_item: WorldItem
@@ -81,16 +85,30 @@ func _process(delta: float) -> void:
 	elif _charge >= 0.0:
 		_charge += delta
 	if _charge >= 0.0 and Input.is_action_just_released(THROW_ACTION):
-		var aim: Vector3 = -player.view_transform().basis.z
-		var held: WorldItem = held_item()
-		if held != null and held.data.tool == ItemData.Tool.BATTERY:
-			_request_battery.rpc_id(1)
-		elif held != null and held.data.tool == ItemData.Tool.FLARE_PISTOL:
-			_request_fire.rpc_id(1, aim)
-		elif _charge >= MIN_CHARGE:
-			_request_throw.rpc_id(1, _charge, aim)
-			(player.get_node(^"Sync") as PlayerSync).gesture(&"throw")
+		use_held(_charge)
 		_charge = -1.0
+
+
+## The use button was let go after `charge` seconds (owner's peer): a battery goes into the flashlight, the flare
+## pistol fires, anything throwable is thrown where the player looks, up and down included.
+func use_held(charge: float) -> void:
+	var aim: Vector3 = -player.view_transform().basis.z
+	var held: WorldItem = held_item()
+	if held == null:
+		return
+	if held.data.tool == ItemData.Tool.BATTERY:
+		_request_battery.rpc_id(1)
+	elif held.data.tool == ItemData.Tool.FLARE_PISTOL:
+		_request_fire.rpc_id(1, aim)
+	elif charge >= MIN_CHARGE and held.data.is_throwable:
+		_request_throw.rpc_id(1, charge, aim)
+		(player.get_node(^"Sync") as PlayerSync).gesture(&"throw")
+
+
+## The throw button is held down with something throwable in the hands (owner's peer): the arm waits cocked back.
+func is_charging_throw() -> bool:
+	var held: WorldItem = held_item()
+	return _charge >= 0.0 and held != null and held.data.is_throwable and ItemTools.handler_of(held) == null
 
 
 # ---- tools with a handler (ItemTools) -------------------------------------------------------------
@@ -292,18 +310,48 @@ func _request_drop() -> void:
 		item.release(_clear_point(forward * DROP_FORWARD), forward)
 
 
+## Host: the owner let go of a charged throw. The arm swings on every peer (PlayerSync gesture) and the item leaves
+## the hand at the swing's release moment, from where the hand is, along the owner's look (up and down included).
 @rpc("any_peer", "call_local", "reliable")
 func _request_throw(charge: float, direction: Vector3) -> void:
-	if not _is_from_owner() or not direction.is_finite() or not is_finite(charge):
+	if not _is_from_owner() or not direction.is_finite() or not is_finite(charge) or _throw_pending:
 		return
 	var item: WorldItem = held_item()
 	if item == null or not item.data.is_throwable or direction.length() < 0.5:
 		return
-	var aim: Vector3 = (direction.normalized() + Vector3.UP * THROW_LIFT).normalized()
+	_throw_pending = true
+	var aim: Vector3 = throw_direction(direction)
+	var timer: SceneTreeTimer = get_tree().create_timer(PosePlanner.THROW_RELEASE, false, true)
+	timer.timeout.connect(_release_throw.bind(item, aim, throw_speed(charge)))
+
+
+## Where a throw goes for a look direction: along it, lifted a little.
+static func throw_direction(look: Vector3) -> Vector3:
+	return (look.normalized() + Vector3.UP * THROW_LIFT).normalized()
+
+
+## Host: the release moment of a throw. Nothing happens if the item left the hands in the meantime.
+func _release_throw(item: WorldItem, aim: Vector3, speed: float) -> void:
+	_throw_pending = false
+	if not is_instance_valid(item) or item.state != WorldItem.State.HELD or player.is_dead:
+		return
+	if item.holder_id != player.get_multiplayer_authority() or held_item() != item:
+		return
 	# From a moving vehicle the item keeps the vehicle's speed.
 	var ride: Vehicle = Vehicle.of_peer(player.get_multiplayer_authority(), get_tree())
 	var carried: Vector3 = (-ride.global_basis.z * ride.speed) if ride != null else Vector3.ZERO
-	item.throw(_clear_point(aim * DROP_FORWARD), aim * throw_speed(charge) + carried)
+	item.throw(release_point(item.global_position), aim * speed + carried)
+
+
+## Host: where a thrown item leaves the hand: the hand itself, kept on this side of any wall and never far from the
+## eyes (a body whose skeleton is not posed falls back to a point ahead of the chest).
+func release_point(hand: Vector3) -> Vector3:
+	var eyes: Vector3 = player.view_transform().origin
+	if not hand.is_finite() or hand.distance_to(eyes) > MAX_RELEASE_REACH:
+		return _clear_point(-player.view_transform().basis.z * DROP_FORWARD)
+	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eyes, hand, 1)
+	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(ray)
+	return hand if hit.is_empty() else eyes.lerp(hit["position"] as Vector3, 0.7)
 
 
 @rpc("any_peer", "call_local", "reliable")

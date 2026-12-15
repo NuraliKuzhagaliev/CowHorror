@@ -55,6 +55,8 @@ var _speed_before_hit: float = 0.0
 var _draw: float = 0.0
 var _ticks: int = 0
 var _was_moving: bool = false
+var _look: Node3D
+var _grip: ItemGrip
 
 
 func _ready() -> void:
@@ -91,32 +93,42 @@ func _process(delta: float) -> void:
 	if helper != null:
 		_hang_between(carrier, helper)
 		return
-	# Drawn from the pocket into the hand, or put back, over a fifth of a second.
-	_draw = move_toward(_draw, 1.0 if selected else 0.0, delta / DRAW_SECONDS)
+	# Drawn from the pocket into the hand, or put back, over a fifth of a second. Hiding or riding, the hands are
+	# busy and the item stays in the pocket.
+	var animator: CharacterAnimator = carrier.get_node_or_null(^"%Animator") as CharacterAnimator
+	var hands_free: bool = animator == null or animator.hands_free()
+	_draw = move_toward(_draw, 1.0 if selected and hands_free else 0.0, delta / DRAW_SECONDS)
 	visible = _draw > 0.02 and not carrier.is_dead
 	if not visible:
 		return
-	var turn: Transform3D = Transform3D(Basis(Vector3.UP, deg_to_rad(data.held_yaw_degrees)), Vector3.ZERO)
-	var hand: Transform3D
-	var pocket: Transform3D
 	if carrier.is_multiplayer_authority():
-		var view: Transform3D = carrier.view_transform()
-		hand = HeldPose.hand_transform(view, data.is_heavy)
-		pocket = HeldPose.pocket_transform(view)
-	else:
-		hand = carrier.hand_transform(data.is_heavy)
-		pocket = carrier.pocket_transform()
-	var out: float = ease(_draw, 0.6)
-	var size: float = lerpf(0.4, 1.0, _draw)
-	if carrier.is_multiplayer_authority():
-		var view: Transform3D = carrier.view_transform()
-		out *= 1.0 - HeldPose.tuck(view, HeldPose.wall_distance(carrier, view))
-		if data.is_heavy:
-			turn = Transform3D.IDENTITY  # lengthways ahead, so it does not span the whole picture
-			size *= HeldPose.HEAVY_SCALE
 		_cast_shadows(false)
-	global_transform = pocket.interpolate_with(hand, out) * turn
-	scale = Vector3.ONE * size
+	# Where the view says the hand is; the carrier's skeleton then puts it exactly in the palm (HeldHands).
+	var view: Transform3D = carrier.view_transform()
+	var in_hand: Transform3D = HeldPose.pocket_transform(view)
+	var grip: ItemGrip = hold_grip()
+	if grip.in_view():
+		in_hand = HeldPose.item_from_palm(HeldPose.palm_frame(view, grip, RigMeasure.RIGHT, 0.0), grip)
+	global_transform = HeldPose.pocket_transform(view).interpolate_with(in_hand, ease(_draw, 0.6))
+
+
+## 0 in the pocket, 1 in the hand.
+func draw_amount() -> float:
+	return _draw
+
+
+## How a hand holds this item (ItemGrip), worked out once.
+func hold_grip() -> ItemGrip:
+	if _grip == null:
+		_grip = ItemGrip.of_item(self)
+	return _grip
+
+
+## The bounds of the item's model in the item's own space.
+func model_bounds() -> AABB:
+	if _look == null:
+		return AABB(-data.size / 2.0, data.size)
+	return _look.transform * ItemGrip.bounds_of(_look)
 
 
 ## The carrier's own copy casts no shadow: it would be a black blob under their flashlight.
@@ -483,7 +495,8 @@ func _player_of(peer_id: int) -> Player:
 	if peer_id == 0 or not is_inside_tree():
 		return null
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
-		if node.get_multiplayer_authority() == peer_id:
+		# The same session only (a test runs a host and a client side by side in one tree).
+		if node.get_multiplayer_authority() == peer_id and node.multiplayer == multiplayer:
 			return node as Player
 	return null
 
@@ -492,7 +505,7 @@ func _build_look() -> void:
 	var box: BoxShape3D = BoxShape3D.new()
 	box.size = data.size
 	(get_node(^"Shape") as CollisionShape3D).shape = box
-	var look: Node3D = data.model.instantiate() as Node3D
+	_look = data.model.instantiate() as Node3D
 	# The model rests on the bottom of the box.
-	look.position.y = (data.model_height - data.size.y) / 2.0
-	add_child(look)
+	_look.position.y = (data.model_height - data.size.y) / 2.0
+	add_child(_look)

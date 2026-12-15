@@ -147,33 +147,17 @@ static func cower(rig: RigMeasure, out: PoseTargets) -> void:
 		out.arm_pole[side] = Vector3(_side_sign(side) * 0.4, -1.0, 0.2)
 
 
-## A heavy thing hugged in both arms against the chest.
-static func carry(rig: RigMeasure, out: PoseTargets) -> void:
-	var scale: float = rig.scale
-	for side: int in 2:
-		out.arm_weight[side] = 1.0
-		out.arm_in_spine[side] = true
-		out.arm_target[side] = Vector3(_side_sign(side) * 0.26 * scale, 1.02 * scale, -0.40 * scale)
-		out.arm_pole[side] = Vector3(_side_sign(side) * 0.7, -1.0, 0.4)
-
-
-## A small item in the right hand: the forearm angled up in front of the chest, the elbow relaxed.
-static func hold_item(rig: RigMeasure, out: PoseTargets) -> void:
-	var scale: float = rig.scale
+## A throw held ready: the right hand cocked back over the shoulder, waiting for the button to be let go.
+static func throw_ready(rig: RigMeasure, out: PoseTargets) -> void:
 	out.arm_weight[RIGHT] = 1.0
 	out.arm_in_spine[RIGHT] = true
-	out.arm_target[RIGHT] = Vector3(0.27 * scale, 1.12 * scale, -0.32 * scale)
-	out.arm_pole[RIGHT] = Vector3(0.5, -1.0, 0.6)
+	out.arm_target[RIGHT] = _cocked(rig)
+	out.arm_pole[RIGHT] = THROW_POLE
 
 
-## The right arm raised and pointing along the view: a flashlight held out. `look` is a unit direction in
-## model space (already limited so the arm never crosses the body).
-static func flashlight(rig: RigMeasure, look: Vector3, out: PoseTargets) -> void:
-	var shoulder: Vector3 = rig.shoulder_rest[RIGHT]
-	out.arm_weight[RIGHT] = 1.0
-	out.arm_in_spine[RIGHT] = true
-	out.arm_target[RIGHT] = shoulder + look * rig.arm_length() * 0.74 + Vector3(0.03, -0.02, 0.0) * rig.scale
-	out.arm_pole[RIGHT] = Vector3(0.7, -0.9, 0.3)
+## Where the throwing hand is drawn back to, behind and above the right shoulder.
+static func _cocked(rig: RigMeasure) -> Vector3:
+	return rig.shoulder_rest[RIGHT] + Vector3(0.30, 0.42, 0.62) * rig.arm_length()
 
 
 ## Limits a look direction (model space) so that an arm following it stays in front of the body.
@@ -188,6 +172,8 @@ static func arm_direction(look: Vector3) -> Vector3:
 # ---------------------------------------------------------------- one-shot gestures
 
 const THROW_SECONDS: float = 0.5
+## The throwing elbow points out to the side and a little up.
+const THROW_POLE: Vector3 = Vector3(0.8, 0.3, 0.4)
 ## The hand passes the release point this many seconds after the throw starts.
 const THROW_RELEASE: float = 0.22
 const REACH_SECONDS: float = 0.7
@@ -199,7 +185,7 @@ const CLIMB_SECONDS: float = 0.7
 static func throw_arm(rig: RigMeasure, look: Vector3, seconds: float, out: PoseTargets) -> void:
 	var length: float = rig.arm_length()
 	var shoulder: Vector3 = rig.shoulder_rest[RIGHT]
-	var cocked: Vector3 = shoulder + Vector3(0.30, 0.42, 0.62) * length
+	var cocked: Vector3 = _cocked(rig)
 	var release: Vector3 = shoulder + look * length * 0.97 + Vector3(0.0, 0.12, 0.0) * length
 	var follow: Vector3 = shoulder + Vector3(-0.10, -0.55, -0.62) * length
 	var target: Vector3
@@ -212,7 +198,7 @@ static func throw_arm(rig: RigMeasure, look: Vector3, seconds: float, out: PoseT
 	out.arm_weight[RIGHT] = _smooth(seconds / 0.08) * (1.0 - _smooth((seconds - 0.34) / 0.16))
 	out.arm_in_spine[RIGHT] = true
 	out.arm_target[RIGHT] = target
-	out.arm_pole[RIGHT] = Vector3(0.8, 0.3, 0.4)
+	out.arm_pole[RIGHT] = THROW_POLE
 
 
 ## Reaching for a button or a door handle: the right hand goes to the point (model space), stays, comes back.

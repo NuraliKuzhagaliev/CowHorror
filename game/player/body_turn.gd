@@ -23,10 +23,11 @@ func reset(look_yaw: float) -> void:
 	_following = false
 
 
-## Returns the head's twist: look direction minus body direction.
-func step(look_yaw: float, moving: bool, delta: float) -> float:
+## Returns the head's twist: look direction minus body direction. `start` is how far the head turns alone before
+## the body follows (less while something is held up in front, so the arm never reaches across the chest).
+func step(look_yaw: float, moving: bool, delta: float, start: float = START_ANGLE) -> float:
 	var twist: float = angle_difference(yaw, look_yaw)
-	if moving or absf(twist) > START_ANGLE:
+	if moving or absf(twist) > start:
 		_following = true
 	if _following:
 		var speed: float = MOVING_SPEED if moving else STANDING_SPEED

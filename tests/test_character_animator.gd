@@ -41,12 +41,25 @@ func test_a_gesture_plays_once_then_walking_resumes() -> void:
 	for clip: StringName in [&"throw", &"interact"]:
 		assert_true(clips.has_animation(clip), "model lacks %s" % clip)
 	animator.update(Vector3.ZERO, false, 0.0, 0.0, 0.016)
-	animator.gesture(&"throw")
+	animator.gesture(&"interact")
 	animator.update(Vector3.ZERO, false, 0.0, 0.0, 0.016)
-	assert_eq(clips.assigned_animation, &"throw")
+	assert_eq(clips.assigned_animation, &"interact")
 	animator.update(Vector3.ZERO, false, 0.0, 0.0, 2.0)
 	animator.update(Vector3.ZERO, false, 0.0, 0.0, 0.016)
 	assert_eq(clips.assigned_animation, &"idle")
+
+
+func test_a_throw_swings_the_arm_and_the_legs_keep_walking() -> void:
+	var model: Node3D = add_child_autofree((Player.BODY_MODELS[0] as PackedScene).instantiate()) as Node3D
+	var animator: CharacterAnimator = CharacterAnimator.new()
+	add_child_autofree(animator)
+	animator.setup(model, false)
+	var clips: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	animator.update(Vector3(0, 0, -3.74), false, 0.0, 0.0, 0.016)
+	animator.gesture(&"throw")
+	animator.update(Vector3(0, 0, -3.74), false, 0.0, 0.0, 0.016)
+	assert_eq(clips.assigned_animation, &"walk", "the legs go on walking")
+	assert_eq(animator.current_targets().arm_weight[RigMeasure.RIGHT] > 0.0, true, "the arm is posed by the throw")
 
 
 func test_no_gesture_while_seated() -> void:

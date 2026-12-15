@@ -23,11 +23,17 @@ var net_flashlight: bool = false
 var net_sprinting: bool = false
 ## Out of breath: the host makes the heavy-breathing noise of a client (MOVEMENT_CONTROLS.md sections 3 and 13).
 var net_exhausted: bool = false
+## The throw button is held down: everyone sees the arm cocked back.
+var net_throw_ready: bool = false
 
 var _interpolator: NetInterpolator = NetInterpolator.new()
+## Where the flashlight sits under the head when it is not shining from a torch in the hand.
+var _light_rest: Transform3D = Transform3D.IDENTITY
 
 
 func _ready() -> void:
+	animator.view_source = player.view_transform
+	_light_rest = flashlight.transform
 	if is_multiplayer_authority():
 		_publish()
 		return
@@ -41,14 +47,16 @@ func _physics_process(delta: float) -> void:
 	animator.ride = ridden
 	animator.ride_seat = maxi(ridden.seat_of(peer), 0) if ridden != null else 0
 	animator.seated = ridden != null
-	animator.carrying = player.inventory != null and player.inventory.model.heavy != ""
-	animator.holding = player.inventory != null and not animator.carrying and player.inventory.held_item() != null
-	animator.light_on = flashlight != null and flashlight.is_on
-	animator.held_phone = animator.holding and player.inventory.held_item().data != null and player.inventory.held_item().data.tool == ItemData.Tool.PHONE
+	animator.held = _held_item()
+	# The older rig's baked "carry" clip hugs: only for something hugged, not for a canister hanging from one hand.
+	animator.carrying = animator.held != null and animator.held.hold_grip().style == ItemGrip.Style.HUG
+	animator.light_on = flashlight != null and flashlight.is_on and not player.is_dead
+	animator.tuck = HeldPose.tuck(player.view_transform(), HeldPose.wall_distance(player, player.view_transform()))
 	animator.hiding_kind = player.hiding.spot.kind if player.hiding != null and player.hiding.spot != null else -1
 	animator.hiding = player.hiding != null and player.hiding.is_in_spot()
 	if is_multiplayer_authority():
 		_publish()
+		animator.throw_ready = net_throw_ready
 		animator.update(player.velocity, net_crouched, net_yaw, net_pitch, delta)
 	elif _interpolator.sample(_now()):
 		var travelled: Vector3 = _interpolator.position - player.global_position
@@ -58,6 +66,7 @@ func _physics_process(delta: float) -> void:
 		player.rotation.y = _interpolator.yaw
 		# A jump of several metres is a respawn, not running.
 		var velocity: Vector3 = travelled / delta if travelled.length() < TELEPORT_METRES else Vector3.ZERO
+		animator.throw_ready = net_throw_ready
 		animator.update(velocity, net_crouched, player.rotation.y, net_pitch, delta)
 		_show_flashlight()
 
@@ -86,6 +95,15 @@ func _publish() -> void:
 	net_flashlight = flashlight.is_on
 	net_sprinting = player.is_sprinting
 	net_exhausted = (player.get_node(^"%Stamina") as Stamina).is_exhausted
+	net_throw_ready = player.inventory != null and player.inventory.is_charging_throw()
+
+
+## The item in this player's hands for the animator: not one carried between two (it hangs between them).
+func _held_item() -> WorldItem:
+	if player.inventory == null or player.is_dead:
+		return null
+	var item: WorldItem = player.inventory.held_item()
+	return item if item != null and item.helper_id == 0 else null
 
 
 func _show_flashlight() -> void:
@@ -95,6 +113,10 @@ func _show_flashlight() -> void:
 	head.rotation.x = net_pitch
 	if flashlight.is_on != net_flashlight:
 		flashlight.set_on(net_flashlight)
+	flashlight.transform = _light_rest
+	if animator.torch_in_hand():
+		# Another player's beam starts at the torch in their hand but keeps shining where they look.
+		flashlight.global_position = animator.torch_tip().origin
 	var viewer: Camera3D = player.get_viewport().get_camera_3d()
 	if viewer != null:
 		var distance: float = viewer.global_position.distance_to(flashlight.global_position)

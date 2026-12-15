@@ -44,8 +44,6 @@ func _ready() -> void:
 			animator.setup(holder, side == "first" and col == 0)
 			var s: Dictionary = STATES[col]
 			animator.light_on = s.get("light", false)
-			animator.holding = s.get("phone", false)
-			animator.held_phone = s.get("phone", false)
 			animator.hiding = s.has("hide")
 			animator.hiding_kind = s.get("hide", -1)
 			if side == "back":
