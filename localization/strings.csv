@@ -107,8 +107,11 @@ SET_HEAD_BOB,Head bob,Покачивание камеры
 SET_CAMERA_SHAKE,Camera shake,Тряска камеры
 SET_SUBTITLES,Subtitles,Субтитры
 SET_HINTS,Hints,Подсказки
-SET_PSX_JITTER,Vertex jitter,Дрожание вершин
-SET_PSX_AFFINE,Affine texture warp,Искажение текстур
+SET_PSX_EFFECT,PS1 effect,Эффект PS1
+SET_PSX_OFF,Off,Выкл.
+SET_PSX_WEAK,Weak,Слабо
+SET_PSX_DEFAULT,Default,По умолчанию
+SET_PSX_STRONG,Strong,Сильно
 SET_PSX_DITHER,Dither,Дизеринг
 SET_PSX_VIGNETTE,Vignette,Виньетка
 PROMPT_RIDE,Ride,Сесть

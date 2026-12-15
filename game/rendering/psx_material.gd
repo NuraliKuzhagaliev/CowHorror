@@ -2,14 +2,52 @@ class_name PsxMaterial
 extends RefCounted
 ## Swaps the plain materials of a scene for the PS1 material (assets/shaders/psx_lit.gdshader):
 ## vertex snapping, affine texture warp, nearest filtering. Materials that need something the
-## shader does not do (see, glow, both-sided, tri-planar) stay as they are.
+## shader does not do (see, glow, both-sided, tri-planar) stay as they are. Also holds the strength
+## of the effect for each "PS1 effect" setting (globals_for).
+
+## The "PS1 effect" setting, from none to the full wobble.
+enum Effect { OFF, WEAK, DEFAULT, STRONG }
 
 const SHADER: Shader = preload("res://assets/shaders/psx_lit.gdshader")
 
 ## Meshes longer than this (in metres) keep their vertices still.
 const MAX_SNAPPED_SIZE: float = 6.0
+## Share of the texture warp left on those large meshes: their triangles are the longest.
+const LARGE_AFFINE_SCALE: float = 0.5
+## The vertex snap grid in screen cells: half the 640x360 picture, two pixels a cell.
+const SNAP_GRID: Vector2 = Vector2(320.0, 180.0)
+
+## Global shader parameters per Effect. Snap and warp fade in between the two distances (metres),
+## so nothing within arm's reach moves; the warp is capped to psx_affine_pixels of the 640x360
+## picture, and a snapped vertex moves at most psx_jitter_strength pixels.
+const PRESETS: Array[Dictionary] = [
+	{
+		&"psx_jitter_strength": 0.0, &"psx_snap_fade": Vector2(1000.0, 1001.0),
+		&"psx_affine_strength": 0.0, &"psx_affine_pixels": 0.0, &"psx_affine_fade": Vector2(1000.0, 1001.0),
+	},
+	{
+		&"psx_jitter_strength": 0.35, &"psx_snap_fade": Vector2(4.0, 12.0),
+		&"psx_affine_strength": 1.0, &"psx_affine_pixels": 0.5, &"psx_affine_fade": Vector2(3.0, 8.0),
+	},
+	{
+		&"psx_jitter_strength": 0.6, &"psx_snap_fade": Vector2(2.5, 8.0),
+		&"psx_affine_strength": 1.0, &"psx_affine_pixels": 1.0, &"psx_affine_fade": Vector2(2.0, 6.0),
+	},
+	{
+		&"psx_jitter_strength": 1.0, &"psx_snap_fade": Vector2(1.0, 4.0),
+		&"psx_affine_strength": 1.0, &"psx_affine_pixels": 3.0, &"psx_affine_fade": Vector2(1.2, 4.0),
+	},
+]
 
 static var _cache: Dictionary[String, ShaderMaterial] = {}
+
+
+## The global shader parameters of one "PS1 effect" setting (an Effect value; out of range = default).
+static func globals_for(effect: int) -> Dictionary[StringName, Variant]:
+	var values: Dictionary[StringName, Variant] = {}
+	values.assign(PRESETS[effect if effect >= Effect.OFF and effect <= Effect.STRONG else Effect.DEFAULT])
+	values[&"psx_snap_grid"] = SNAP_GRID if effect != Effect.OFF else Vector2.ZERO
+	return values
 
 
 ## A model from the game's own art, ready to add: PS1 materials, standing on its origin.
@@ -53,6 +91,7 @@ static func convert_material(source: StandardMaterial3D, snaps: bool = true) -> 
 	material.shader = SHADER
 	material.set_shader_parameter(&"albedo", source.albedo_color)
 	material.set_shader_parameter(&"snap_vertices", snaps)
+	material.set_shader_parameter(&"affine_scale", 1.0 if snaps else LARGE_AFFINE_SCALE)
 	material.set_shader_parameter(&"roughness", source.roughness)
 	material.set_shader_parameter(&"uv_scale", Vector2(source.uv1_scale.x, source.uv1_scale.y))
 	material.set_shader_parameter(&"use_vertex_color", source.vertex_color_use_as_albedo)
