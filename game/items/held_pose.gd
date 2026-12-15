@@ -1,25 +1,23 @@
 class_name HeldPose
 extends RefCounted
-## Where a carried item sits for the one who carries it. It is held in front of the body, not
-## glued to the camera: looking down only tilts it a little, so it never sinks into the legs
-## or the lap, and with nothing in the hands the arms are out of sight.
+## Where a hand holds an item up in front of the eyes. It is held in front of the body, not glued to the camera:
+## looking down only tilts it a little, so it never sinks into the legs, and a wall or a steep look down lowers the
+## hand. The same numbers serve the carrier (from the camera) and everyone watching (from the replicated head), so
+## an item and the arm holding it look the same on every screen. Pure functions of the view: no scene reads here
+## except the wall probe.
 
 ## How much of the look-up/down angle the hands follow.
 const PITCH_FOLLOW: float = 0.3
-## Seen from the eyes: right and low in front, for one hand.
-const HAND: Vector3 = Vector3(0.34, -0.28, -0.58)
-## Both hands, against the chest and lower.
-const HEAVY: Vector3 = Vector3(0.0, -0.50, -0.62)
-## Below the picture, where the hand is when it is empty.
-const POCKET: Vector3 = Vector3(0.24, -1.0, -0.2)
-## Looking down further than this (radians) lowers the hands out of the picture.
+## Where a lowered hand rests, seen from the eyes along the body's heading: low in front of the hip.
+const LOWERED: Vector3 = Vector3(0.16, -0.78, -0.2)
+## Where a pocketed item is drawn from, seen the same way: by the hip.
+const POCKET: Vector3 = Vector3(0.24, -0.8, 0.02)
+## Looking down further than this (radians) lowers the hands.
 const LOWER_FROM_PITCH: float = 0.35
 const LOWER_RANGE: float = 0.5
-## A wall nearer than this (metres) pushes the hands back out of the way.
+## A wall nearer than this (metres) pushes the hands back down out of the way.
 const WALL_NEAR: float = 0.45
 const WALL_FAR: float = 1.0
-## A heavy item is shown smaller to its carrier, so it does not fill the picture.
-const HEAVY_SCALE: float = 0.45
 
 
 ## The view turned the way the hands follow it: all of the turning, a part of the tilt.
@@ -28,12 +26,17 @@ static func steady_basis(view: Transform3D) -> Basis:
 	return Basis.from_euler(Vector3(angles.x * PITCH_FOLLOW, angles.y, 0.0), EULER_ORDER_YXZ)
 
 
-static func hand_transform(view: Transform3D, heavy: bool) -> Transform3D:
-	var basis: Basis = steady_basis(view)
-	return Transform3D(basis, view.origin + basis * (HEAVY if heavy else HAND))
+## The view's heading and all of its tilt, without roll: where a torch or a gun points.
+static func aim_basis(view: Transform3D) -> Basis:
+	var angles: Vector3 = view.basis.get_euler(EULER_ORDER_YXZ)
+	return Basis.from_euler(Vector3(angles.x, angles.y, 0.0), EULER_ORDER_YXZ)
 
 
-## 0 hands fully out, 1 fully tucked away: from looking steeply down, or a wall right ahead.
+static func heading_basis(view: Transform3D) -> Basis:
+	return Basis(Vector3.UP, view.basis.get_euler(EULER_ORDER_YXZ).y)
+
+
+## 0 hands fully up, 1 fully lowered: from looking steeply down, or a wall right ahead.
 static func tuck(view: Transform3D, wall_distance: float) -> float:
 	var pitch: float = -view.basis.get_euler(EULER_ORDER_YXZ).x
 	var from_pitch: float = clampf((pitch - LOWER_FROM_PITCH) / LOWER_RANGE, 0.0, 1.0)
@@ -50,6 +53,28 @@ static func wall_distance(player: Player, view: Transform3D) -> float:
 	return INF if hit.is_empty() else view.origin.distance_to(hit.position)
 
 
+## A point seen from the eyes for one hand: the right hand's numbers, mirrored for the left one.
+static func side_point(point: Vector3, side: int) -> Vector3:
+	return point if side == RigMeasure.RIGHT else Vector3(-point.x, point.y, point.z)
+
+
+## Where the palm is and how the item in it is turned, in the world. `tuck` lowers the hand (0 up, 1 down).
+static func palm_frame(view: Transform3D, grip: ItemGrip, side: int, tuck_amount: float) -> Transform3D:
+	var steady: Basis = steady_basis(view)
+	var up: Vector3 = view.origin + steady * side_point(grip.hold, side)
+	var down: Vector3 = view.origin + heading_basis(view) * side_point(LOWERED, side)
+	var lowered: float = smoothstep(0.0, 1.0, tuck_amount)
+	var turned: Basis = (aim_basis(view) if grip.aims else steady) * grip.turn
+	return Transform3D(turned.slerp(heading_basis(view) * grip.turn, lowered), up.lerp(down, lowered))
+
+
+## The item's transform when its palm point is at the palm frame's origin.
+static func item_from_palm(palm: Transform3D, grip: ItemGrip, point: Vector3 = Vector3.INF) -> Transform3D:
+	var at: Vector3 = grip.palm if not point.is_finite() else point
+	return Transform3D(palm.basis, palm.origin - palm.basis * at)
+
+
+## Where an item rests in the pocket, for the draw from it.
 static func pocket_transform(view: Transform3D) -> Transform3D:
-	var basis: Basis = steady_basis(view)
-	return Transform3D(basis, view.origin + basis * POCKET)
+	var heading: Basis = heading_basis(view)
+	return Transform3D(heading, view.origin + heading * POCKET)

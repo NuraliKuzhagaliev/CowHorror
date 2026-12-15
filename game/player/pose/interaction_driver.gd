@@ -7,8 +7,8 @@ extends RefCounted
 
 enum Mode { NONE, BIKE, CAR_DRIVER, CAR_PASSENGER }
 enum Gesture { NONE, THROW, REACH, PICKUP, CLIMB }
-## What the arms do when nothing else asks for them.
-enum Base { NONE, CARRY, HOLD, LIGHT, HIDE }
+## What the arms do when nothing else asks for them (held items and the torch are HeldHands' job).
+enum Base { NONE, HIDE, THROW_READY }
 
 ## Seconds to blend a ride pose in (mounting) and out (dismounting).
 const BLEND_IN: float = 0.35
@@ -19,9 +19,26 @@ const ROLL_SMOOTHING: float = 4.0
 const BASE_BLEND_SECONDS: float = 0.25
 ## A mount or dismount further than this is a teleport (a respawn), not a step onto a seat.
 const MAX_SLIDE: float = 4.0
+## The chest takes this share of the head's turn away from the body; the head the rest.
+const SPINE_TWIST_SHARE: float = 0.35
+## Forward lean at a sprint, and per m/s² of speeding up (slowing down leans back), radians.
+const RUN_LEAN: float = deg_to_rad(7.0)
+const SPRINT_SPEED: float = 5.2
+const ACCEL_LEAN: float = 0.018
+const MAX_ACCEL_LEAN: float = deg_to_rad(9.0)
+## Leaning into a turn: radians per (rad/s of turning x m/s of speed).
+const TURN_LEAN: float = 0.03
+const MAX_TURN_LEAN: float = deg_to_rad(8.0)
+## Walking up or down a slope leans into it by this share of the slope's angle.
+const SLOPE_LEAN: float = 0.35
+const LEAN_SMOOTHING: float = 6.0
+## Crouched bodies lean less.
+const CROUCH_LEAN_SCALE: float = 0.5
 
 var rig: RigMeasure
 var modifier: InteractionPose
+## False for the human rig, whose rides are baked clips: only gestures, the hide pose and the trunk are planned for it.
+var rides: bool = true
 var mode: Mode = Mode.NONE
 ## 0 outside any ride, 1 fully in a ride pose.
 var ride_weight: float = 0.0
@@ -46,6 +63,12 @@ var _gesture_point: Vector3 = Vector3.ZERO
 var _gesture_forward: Vector3 = Vector3.FORWARD
 var _base_shown: Base = Base.NONE
 var _base_weight: float = 0.0
+## The lean of the trunk while moving, smoothed (radians), and what it was measured from.
+var _lean_pitch: float = 0.0
+var _lean_roll: float = 0.0
+var _last_velocity: Vector3 = Vector3.ZERO
+var _last_yaw: float = 0.0
+var _has_last: bool = false
 
 
 ## Which interaction a seat is: a bike rider, a car's driver, or a car's passenger.
@@ -62,16 +85,12 @@ static func is_alive(vehicle: Variant) -> bool:
 	return is_instance_valid(vehicle) and (vehicle as Node).is_inside_tree()
 
 
-## What the arms do while standing: hug a heavy thing, hold a small item, or hold the flashlight.
-static func base_for(carrying: bool, holding: bool, light_on: bool, hiding: bool = false) -> Base:
+## What the arms do while standing when no gesture runs: cower in a hiding place, or hold a throw ready.
+static func base_for(hiding: bool, throw_ready: bool) -> Base:
 	if hiding:
 		return Base.HIDE
-	if carrying:
-		return Base.CARRY
-	if holding:
-		return Base.HOLD
-	if light_on:
-		return Base.LIGHT
+	if throw_ready:
+		return Base.THROW_READY
 	return Base.NONE
 
 
@@ -102,8 +121,9 @@ static func gesture_seconds(kind: Gesture) -> float:
 	return 0.0
 
 
-func setup(skeleton: Skeleton3D) -> void:
+func setup(skeleton: Skeleton3D, with_rides: bool = true) -> void:
 	_skeleton = skeleton
+	rides = with_rides
 	rig = RigMeasure.from_skeleton(skeleton)
 	modifier = InteractionPose.new()
 	modifier.name = "InteractionPose"
@@ -134,7 +154,7 @@ func eye_weight() -> float:
 ## Where the eyes are in the world with the ride pose, valid while `eye_weight()` is above 0.
 func eye_world() -> Vector3:
 	var head: Transform3D = _skeleton.get_bone_global_pose(rig.head)
-	return _skeleton.global_transform * (head * (PosePlanner.EYE_IN_HEAD * rig.scale))
+	return _skeleton.global_transform * (head * rig.to_skeleton(PosePlanner.EYE_IN_HEAD * rig.scale))
 
 
 ## What the head must add to the look pitch to keep looking where the player looks.
@@ -154,7 +174,7 @@ func start_gesture(clip: StringName, world_point: Vector3, forward: Vector3) -> 
 	var has_point: bool = world_point.is_finite()
 	var low: bool = false
 	if has_point:
-		low = (_skeleton.global_transform.affine_inverse() * world_point).y < rig.hips_rest.y - 0.25 * rig.scale
+		low = (rig.world_to_canon(_skeleton) * world_point).y < rig.hips_rest.y - 0.25 * rig.scale
 	var kind: Gesture = gesture_for(clip, low, has_point)
 	if kind == Gesture.NONE:
 		return
@@ -167,7 +187,7 @@ func start_gesture(clip: StringName, world_point: Vector3, forward: Vector3) -> 
 func update(ctx: InteractionContext, delta: float) -> void:
 	if rig == null or not rig.valid:
 		return
-	var seated_now: bool = is_alive(ctx.vehicle)
+	var seated_now: bool = rides and is_alive(ctx.vehicle)
 	if not seated_now and ride_weight <= 0.0:
 		_hips_height = INF
 	_track_ride(ctx, seated_now, delta)
@@ -180,6 +200,7 @@ func update(ctx: InteractionContext, delta: float) -> void:
 	else:
 		mode = Mode.NONE
 		_plan_base(ctx, planned, delta)
+		_plan_motion(ctx, planned, delta)
 	_plan_gesture(ctx, planned, delta)
 	_current = planned
 	modifier.targets = planned
@@ -237,7 +258,7 @@ func _turn_amount() -> float:
 
 
 func _plan_bike(delta: float) -> PoseTargets:
-	var to_model: Transform3D = _skeleton.global_transform.affine_inverse()
+	var to_model: Transform3D = rig.world_to_canon(_skeleton)
 	_measure_motion(delta)
 	var speed: float = _vehicle.speed
 	crank.step(speed, _acceleration, delta)
@@ -268,36 +289,71 @@ func _plan_car_driver(delta: float) -> PoseTargets:
 	_measure_motion(delta)
 	var gas: float = clampf(_acceleration / 3.0, 0.0, 1.0) if _vehicle.speed >= 0.0 else 0.0
 	var brake: float = clampf(-_acceleration / 6.0, 0.0, 1.0) if _vehicle.speed > 0.3 else 0.0
-	var to_model: Transform3D = _skeleton.global_transform.affine_inverse()
+	var to_model: Transform3D = rig.world_to_canon(_skeleton)
 	return PosePlanner.car_driver(rig, to_model * wheel.global_transform, _turn_amount(), gas, brake)
 
 
-## The arms while standing: hugging, holding, or aiming the flashlight, crossfaded when it changes.
+## The arms while standing: cowering in a hiding place or a throw held ready, crossfaded when it changes.
 func _plan_base(ctx: InteractionContext, out: PoseTargets, delta: float) -> void:
-	var wanted: Base = base_for(ctx.carrying, ctx.holding, ctx.light_on, ctx.hiding)
+	var wanted: Base = base_for(ctx.hiding, ctx.throw_ready)
 	var rate: float = delta / BASE_BLEND_SECONDS
 	if wanted == _base_shown:
 		_base_weight = move_toward(_base_weight, 1.0 if wanted != Base.NONE else 0.0, rate)
 	else:
-		_base_weight = move_toward(_base_weight, 0.0, rate)
+		_base_weight = move_toward(_base_weight, 0.0, rate * 2.0)
 		if _base_weight <= 0.0:
 			_base_shown = wanted
 	match _base_shown:
-		Base.CARRY:
-			PosePlanner.carry(rig, out)
-		Base.HOLD:
-			PosePlanner.hold_item(rig, out)
-		Base.LIGHT:
-			PosePlanner.flashlight(rig, _look_in_model(ctx), out)
 		Base.HIDE:
 			PosePlanner.cower(rig, out)
+		Base.THROW_READY:
+			PosePlanner.throw_ready(rig, out)
 	for side: int in 2:
 		out.arm_weight[side] *= _base_weight
 
 
+## The trunk while moving: the chest turns after the head, and the body leans into speeding up, slopes and turns and
+## back when braking. Measured from the same replicated movement on every peer.
+func _plan_motion(ctx: InteractionContext, out: PoseTargets, delta: float) -> void:
+	if ctx.vehicle != null:
+		# A rider's head takes the whole turn (CharacterAnimator) and the seat leans the body.
+		_lean_pitch = 0.0
+		_lean_roll = 0.0
+		_has_last = false
+		return
+	out.spine_yaw = ctx.twist * SPINE_TWIST_SHARE
+	if delta <= 0.0:
+		return
+	var heading: Basis = Basis(Vector3.UP, ctx.body_yaw)
+	var flat: Vector3 = Vector3(ctx.velocity.x, 0.0, ctx.velocity.z)
+	var forward_speed: float = (heading.inverse() * flat).z * -1.0
+	var pitch_goal: float = 0.0
+	var roll_goal: float = 0.0
+	if _has_last and ctx.grounded:
+		var last_flat: Vector3 = Vector3(_last_velocity.x, 0.0, _last_velocity.z)
+		var accel: float = ((heading.inverse() * (flat - last_flat)).z * -1.0) / delta
+		var turn_rate: float = angle_difference(_last_yaw, ctx.body_yaw) / delta
+		var speed: float = flat.length()
+		var slope: float = atan2(ctx.velocity.y, maxf(speed, 0.5)) if speed > 0.4 else 0.0
+		pitch_goal = RUN_LEAN * clampf(forward_speed / SPRINT_SPEED, -0.5, 1.0) \
+			+ clampf(accel * ACCEL_LEAN, -MAX_ACCEL_LEAN, MAX_ACCEL_LEAN) + slope * SLOPE_LEAN
+		roll_goal = clampf(-turn_rate * speed * TURN_LEAN, -MAX_TURN_LEAN, MAX_TURN_LEAN)
+		if ctx.crouched:
+			pitch_goal *= CROUCH_LEAN_SCALE
+			roll_goal *= CROUCH_LEAN_SCALE
+	var follow: float = clampf(delta * LEAN_SMOOTHING, 0.0, 1.0)
+	_lean_pitch = lerpf(_lean_pitch, pitch_goal, follow)
+	_lean_roll = lerpf(_lean_roll, roll_goal, follow)
+	out.lean_pitch = _lean_pitch
+	out.lean_roll = _lean_roll
+	_last_velocity = ctx.velocity
+	_last_yaw = ctx.body_yaw
+	_has_last = true
+
+
 func _look_in_model(ctx: InteractionContext) -> Vector3:
 	var world: Vector3 = Basis(Vector3.UP, ctx.look_yaw) * Basis(Vector3.RIGHT, ctx.look_pitch) * Vector3.FORWARD
-	var local: Vector3 = (_skeleton.global_transform.basis.inverse() * world).normalized()
+	var local: Vector3 = (rig.canon * (_skeleton.global_transform.basis.inverse() * world)).normalized()
 	return PosePlanner.arm_direction(local)
 
 
@@ -309,7 +365,7 @@ func _plan_gesture(ctx: InteractionContext, out: PoseTargets, delta: float) -> v
 	if _gesture_time >= gesture_seconds(gesture_kind) or ride_weight > 0.0:
 		gesture_kind = Gesture.NONE
 		return
-	var to_model: Transform3D = _skeleton.global_transform.affine_inverse()
+	var to_model: Transform3D = rig.world_to_canon(_skeleton)
 	var gesture: PoseTargets = PoseTargets.new()
 	match gesture_kind:
 		Gesture.THROW:

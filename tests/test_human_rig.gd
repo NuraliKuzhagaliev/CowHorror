@@ -108,22 +108,32 @@ func test_the_loops_follow_the_art_notes() -> void:
 		assert_eq(clips.get_animation(clip).loop_mode == Animation.LOOP_LINEAR, loops, str(clip))
 
 
-func test_the_flashlight_and_the_phone_play_over_the_legs() -> void:
-	var player: Player = _make_player(2, false)
+func test_the_flashlight_is_a_torch_in_the_right_palm_and_one_arm_holds_it() -> void:
+	var player: Player = _make_player(2, true)
 	await wait_physics_frames(2)
 	var animator: CharacterAnimator = player.get_node(^"%Animator") as CharacterAnimator
-	animator.light_on = true
-	animator.update(Vector3(0, 0, -3.0), false, 0.0, 0.0, 0.016)
-	var layer: UpperBodyLayer = _skeleton(player.get_node(^"%Body")).get_node(^"UpperBodyLayer") as UpperBodyLayer
-	assert_not_null(layer.hold.animation)
-	assert_eq(layer.hold.animation, animator._player.get_animation(&"hold_flashlight"))
-	var arms: Array[String] = layer.active_bones(layer.hold.animation)
-	assert_true(arms.has("upper_arm.R") or arms.has("forearm.R") or arms.has("hand.R"), str(arms))
-	assert_false(arms.has("thigh.L"))
-	assert_eq(animator._player.assigned_animation, &"run")
-	animator.light_on = false
-	animator.update(Vector3.ZERO, false, 0.0, 0.0, 0.016)
-	assert_eq(layer.hold.goal, 0.0)
+	(player.get_node(^"%Flashlight") as Flashlight).set_on(true)
+	await wait_physics_frames(30)
+	await wait_process_frames(2)
+	assert_true(animator.torch_in_hand(), "the torch came up into the hand")
+	var skeleton: Skeleton3D = _skeleton(player.get_node(^"%Body"))
+	var torch: Node3D = animator.get_node(^"HandTorch") as Node3D
+	var grip: ItemGrip = ItemGrip.torch(ItemGrip.bounds_of(torch))
+	# The posed bones are only readable while the skeleton reports its final pose.
+	var seen: Array[float] = []
+	var measure: Callable = func() -> void:
+		var palm: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(&"hand_item.R")).origin
+		seen.append((torch.global_transform * grip.palm).distance_to(palm))
+	skeleton.skeleton_updated.connect(measure)
+	await wait_process_frames(3)
+	skeleton.skeleton_updated.disconnect(measure)
+	assert_false(seen.is_empty())
+	assert_lt(seen.back(), 0.03, "the torch sits in the model's own right palm")
+	assert_null(player.get_node_or_null(^"ViewmodelArm"), "no second, floating arm")
+	(player.get_node(^"%Flashlight") as Flashlight).set_on(false)
+	await wait_physics_frames(30)
+	await wait_process_frames(2)
+	assert_false(torch.visible, "put away with the light off")
 
 
 func test_a_rider_is_seated_with_the_hips_on_the_saddle() -> void:

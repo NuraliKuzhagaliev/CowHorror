@@ -184,7 +184,7 @@ func _apply_action(animator: CharacterAnimator, frame: int) -> void:
 		"carry":
 			animator.carrying = true
 		"hold":
-			animator.holding = true
+			pass  # Held items are real WorldItems in the palm now (HeldHands): no pose without an item.
 		"light":
 			animator.light_on = true
 		"hide":

@@ -34,8 +34,6 @@ enum Tool { NONE, FLARE_PISTOL, FLARE_AMMO, FIRECRACKER, BATTERY, CAMCORDER, SHO
 @export var model: PackedScene
 ## Height of the model itself; the box of a flat item is taller, so that it can be aimed at.
 @export var model_height: float = 0.2
-## How the item is turned while carried.
-@export var held_yaw_degrees: float = 0.0
 ## Story items (keys, fuses, the ladder...) can never be lost: out of the world they go back home.
 @export var is_key: bool = false
 ## "E1".."E7" when picking the item up counts as evidence for the team (docs/GDD.md section 15).

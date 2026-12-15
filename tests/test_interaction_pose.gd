@@ -154,10 +154,9 @@ func test_state_selection_picks_the_pose_for_the_seat() -> void:
 
 
 func test_arm_layer_selection() -> void:
-	assert_eq(InteractionDriver.base_for(false, false, false), InteractionDriver.Base.NONE)
-	assert_eq(InteractionDriver.base_for(true, false, true), InteractionDriver.Base.CARRY)
-	assert_eq(InteractionDriver.base_for(false, true, true), InteractionDriver.Base.HOLD)
-	assert_eq(InteractionDriver.base_for(false, false, true), InteractionDriver.Base.LIGHT)
+	assert_eq(InteractionDriver.base_for(false, false), InteractionDriver.Base.NONE)
+	assert_eq(InteractionDriver.base_for(true, true), InteractionDriver.Base.HIDE, "hiding wins")
+	assert_eq(InteractionDriver.base_for(false, true), InteractionDriver.Base.THROW_READY)
 
 
 func test_gesture_selection() -> void:
@@ -217,7 +216,7 @@ func _run_rider(animator: CharacterAnimator, frames: int) -> void:
 func _hand(rider: Dictionary, side: int) -> Vector3:
 	var skeleton: Skeleton3D = rider["skeleton"]
 	var modifier: InteractionPose = skeleton.find_children("*", "InteractionPose", false, false)[0] as InteractionPose
-	return skeleton.global_transform * modifier.hand_position[side]
+	return skeleton.global_transform * modifier.rig.to_skeleton(modifier.hand_position[side])
 
 
 func test_hands_end_up_on_the_grips_for_every_character() -> void:
@@ -325,51 +324,102 @@ func _walker(index: int) -> Dictionary:
 	return {"animator": animator, "skeleton": skeleton, "holder": holder}
 
 
-func test_standing_arm_poses_are_within_reach_for_every_character() -> void:
-	for index: int in 4:
-		var rig: RigMeasure = _rig(index)
-		var poses: Array[PoseTargets] = []
-		var carry: PoseTargets = PoseTargets.new()
-		PosePlanner.carry(rig, carry)
-		poses.append(carry)
-		var hold: PoseTargets = PoseTargets.new()
-		PosePlanner.hold_item(rig, hold)
-		poses.append(hold)
-		for look: Vector3 in [Vector3.FORWARD, Vector3(0.0, 0.7, -0.7), Vector3(0.0, -0.7, -0.7), Vector3(0.6, 0.0, -0.8)]:
-			var light: PoseTargets = PoseTargets.new()
-			PosePlanner.flashlight(rig, PosePlanner.arm_direction(look.normalized()), light)
-			poses.append(light)
-		for pose: PoseTargets in poses:
-			for side: int in 2:
-				if pose.arm_weight[side] <= 0.0:
-					continue
-				var shoulder: Vector3 = rig.shoulder_rest[side]
-				var arm: TwoBoneIk.Solution = TwoBoneIk.solve(shoulder, pose.arm_target[side], rig.upper_arm_vec[side].length(), rig.forearm_vec[side].length(), pose.arm_pole[side])
-				assert_true(arm.reached, "%s arm %d" % [CHARACTER_PATHS[index], side])
+## The models of every rig in the game: the old-rig ones and the human-rig ones the game plays (P2-P4).
+const ALL_BODIES: Array[String] = [
+	"res://assets/models/characters/timur_skater/timur_skater.glb", "res://assets/models/characters/alina.glb",
+	"res://assets/models/characters/danil.glb", "res://assets/models/characters/kira.glb",
+	"res://assets/models/characters/p2/char_p2.glb", "res://assets/models/characters/p3/char_p3.glb",
+	"res://assets/models/characters/p4/char_p4.glb",
+]
 
 
-func test_carrying_puts_both_hands_in_front_of_the_chest() -> void:
-	for index: int in 4:
+func _grip(kind: StringName) -> ItemGrip:
+	var data: ItemData = load("res://game/items/data/%s.tres" % kind) as ItemData
+	var model: Node3D = data.model.instantiate() as Node3D
+	var bounds: AABB = ItemGrip.bounds_of(model)
+	model.free()
+	return ItemGrip.make(kind, bounds)
+
+
+func _rig_of(path: String) -> RigMeasure:
+	var model: Node3D = add_child_autofree((load(path) as PackedScene).instantiate()) as Node3D
+	return RigMeasure.from_skeleton(model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D)
+
+
+## A palm held up in front of the eyes is within an arm's reach for every body, seen by others (the body under the
+## eyes) and by its owner (the body a little behind the camera).
+func test_every_held_item_is_within_reach_for_every_character() -> void:
+	var eyes: Vector3 = Vector3(0.0, Stance.STAND_EYE, 0.0)
+	for path: String in ALL_BODIES:
+		var rig: RigMeasure = _rig_of(path)
+		assert_true(rig.valid, path)
+		for kind: StringName in [&"bottle", &"flashlight", &"shotgun", &"camcorder", &"phone", &"walkie_talkie"]:
+			var grip: ItemGrip = _grip(kind)
+			for pitch: float in [-30.0, 0.0, 30.0]:
+				var view: Transform3D = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(pitch)), eyes)
+				var frame: Transform3D = HeldPose.palm_frame(view, grip, RigMeasure.RIGHT, 0.0)
+				var palms: Array[Vector3] = [Vector3.INF, frame.origin]
+				if grip.style == ItemGrip.Style.TWO_HANDS:
+					palms[RigMeasure.LEFT] = HeldPose.item_from_palm(frame, grip) * grip.palm_left
+				for back: float in [0.0, CharacterAnimator.OWN_HOLDING_OFFSET.z]:
+					for side: int in 2:
+						if not palms[side].is_finite():
+							continue
+						var shoulder: Vector3 = rig.shoulder_rest[side] + Vector3(0.0, 0.0, back)
+						var reach: float = TwoBoneIk.max_reach(rig.upper_arm_vec[side].length(), rig.forearm_vec[side].length())
+						assert_lt(shoulder.distance_to(palms[side]), reach, "%s %s pitch %d hand %d" % [path.get_file(), kind, pitch, side])
+
+
+func test_both_rigs_measure_the_same_way_round() -> void:
+	var old: RigMeasure = _rig_of(ALL_BODIES[0])
+	var human: RigMeasure = _rig_of(ALL_BODIES[4])
+	assert_false(old.human)
+	assert_true(human.human)
+	for rig: RigMeasure in [old, human]:
+		assert_gt(rig.shoulder_rest[RigMeasure.RIGHT].x, 0.1, "the right shoulder is on +X")
+		assert_lt(rig.shoulder_rest[RigMeasure.LEFT].x, -0.1, "the left shoulder is on -X")
+		assert_between(rig.arm_length(), 0.5, 0.75)
+		assert_between(rig.leg_length(), 0.75, 0.95)
+
+
+func test_a_hugged_item_sits_between_both_hands_in_front_of_the_belly() -> void:
+	for index: int in [0, 1]:
 		var walker: Dictionary = _walker(index)
 		var animator: CharacterAnimator = walker["animator"]
-		animator.carrying = true
+		var holder: Node3D = walker["holder"]
+		var item: WorldItem = (load("res://game/items/world_item.tscn") as PackedScene).instantiate() as WorldItem
+		item.data = load("res://game/items/data/car_battery.tres") as ItemData
+		add_child_autofree(item)
+		item.freeze = true
+		item.set(&"_draw", 1.0)
+		item.state = WorldItem.State.HELD
+		animator.held = item
+		animator.view_source = func() -> Transform3D: return Transform3D(Basis.IDENTITY, holder.global_position + Vector3.UP * Stance.STAND_EYE)
 		for i: int in 30:
 			animator.update(Vector3.ZERO, false, 0.0, 0.0, 1.0 / 60.0)
 			await wait_process_frames(1)
-		var skeleton: Skeleton3D = walker["skeleton"]
-		var rig: RigMeasure = RigMeasure.from_skeleton(skeleton)
+		var rig: RigMeasure = (walker["skeleton"] as Skeleton3D).find_children("*", "InteractionPose", false, false)[0].get(&"rig") as RigMeasure
 		for side: int in 2:
-			var hand: Vector3 = _hand(walker, side) - (walker["holder"] as Node3D).global_position
-			assert_lt(hand.z, -0.2 * rig.scale, "%s hand %d is held out in front" % [CHARACTER_PATHS[index], side])
-			assert_between(hand.y, 0.8 * rig.scale, 1.25 * rig.scale, "%s hand %d is at chest height" % [CHARACTER_PATHS[index], side])
+			var hand: Vector3 = _hand(walker, side) - holder.global_position
+			assert_lt(hand.z, -0.15 * rig.scale, "hand %d is in front" % side)
+			assert_between(hand.y, 0.75 * rig.scale, 1.25 * rig.scale, "hand %d at the belly" % side)
+		var middle: Vector3 = (_hand(walker, 0) + _hand(walker, 1)) / 2.0
+		var grip: ItemGrip = item.hold_grip()
+		var palms_on_item: Vector3 = item.global_transform * ((grip.palm + grip.palm_left) / 2.0)
+		assert_lt(palms_on_item.distance_to(middle), 0.01, "the item sits between the palms")
 
 
-func test_flashlight_arm_rises_with_the_look_pitch() -> void:
+func test_the_torch_hand_rises_with_the_look_pitch() -> void:
 	var walker: Dictionary = _walker(0)
 	var animator: CharacterAnimator = walker["animator"]
+	var holder: Node3D = walker["holder"]
+	var look: Array[float] = [0.0]
+	animator.view_source = func() -> Transform3D:
+		return Transform3D(Basis(Vector3.RIGHT, look[0]), holder.global_position + Vector3.UP * Stance.STAND_EYE)
 	animator.light_on = true
 	var heights: Array[float] = []
 	for pitch: float in [-0.7, 0.0, 0.7]:
+		look[0] = pitch
 		for i: int in 25:
 			animator.update(Vector3.ZERO, false, 0.0, pitch, 1.0 / 60.0)
 			await wait_process_frames(1)

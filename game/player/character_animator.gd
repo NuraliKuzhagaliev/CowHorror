@@ -1,6 +1,7 @@
 class_name CharacterAnimator
 extends Node
-## Drives a character model from its body: animation, body turning and head look.
+## Drives a character model from its body: animation, body turning, head look, what the hands hold and the feet on
+## the ground. Everything here runs on every peer from replicated state, so a body looks the same on every screen.
 
 ## Slower than this counts as standing still.
 const MOVING_SPEED: float = 0.4
@@ -16,48 +17,58 @@ const LOOPED: Array[StringName] = [&"idle", &"walk", &"run", &"crouch_idle", &"c
 const OWN_BODY_LAYER: int = 1 << 1
 ## The viewer's own body sits behind the camera, so that looking down shows the legs.
 const OWN_STANDING_OFFSET: Vector3 = Vector3(0.0, 0.0, 0.2)
+## With something held up in front of the eyes the body comes forward, so that the real arm reaches it.
+const OWN_HOLDING_OFFSET: Vector3 = Vector3(0.0, 0.0, 0.06)
 ## A crouched body leans forward and is taller than the crouched camera.
 const OWN_CROUCHED_OFFSET: Vector3 = Vector3(0.0, -0.18, 0.40)
 const OFFSET_SPEED: float = 2.0
-const HAND_BONE: StringName = &"forearm.r"
-## The hand, seen from the forearm bone (which starts at the elbow and points up).
-const HAND_IN_BONE: Vector3 = Vector3(0.03, -0.33, 0.06)
 ## Looking down moves it further back still, or the chest would hide the legs.
 const LOOK_DOWN_EXTRA: float = 0.14
 const LOOK_DOWN_FULL: float = deg_to_rad(65.0)
+## Seconds for the torch to come up into the hand or go back.
+const TORCH_SECONDS: float = 0.25
+## Holding something up, the body turns after the look this early (radians), so the arm never reaches across it.
+const HOLDING_TURN_START: float = deg_to_rad(15.0)
 
-## Held in the right hand: the phone has its own clip (any other item leaves the arm at the side).
-var held_phone: bool = false
 ## The kind (HideSpot.Kind) of the spot a hiding body is in: hay and grass use another clip than a locker.
 var hiding_kind: int = -1
 
 var _player: AnimationPlayer
 var _model: Node3D
-## The characters of the shared rig_human (HumanRig) play baked clips; the older ones are posed by the interaction layer.
+## The characters of the shared rig_human (HumanRig) play baked clips for the legs and rides; both rigs get the
+## interaction layer (gestures, holds, trunk) and the feet on the ground.
 var _human: bool = false
 var _skeleton: Skeleton3D
-var _layer: UpperBodyLayer
 var _human_ride: float = 0.0
 var _head_look: HeadLook
+var _feet: FootPlanter
 var _turn: BodyTurn = BodyTurn.new()
 var _is_own: bool = false
-## Where the right hand holds things, on the model's arm (null for the owner's own model).
-var hand_point: Node3D
 ## Set by the owner of the body before each update: in a vehicle seat, or hugging a heavy thing.
 var seated: bool = false
 var carrying: bool = false
 ## The vehicle and seat this body rides; the interaction layer puts hands on the bars and feet on the pedals.
 var ride: Vehicle
 var ride_seat: int = 0
-## A small item in the right hand, and the flashlight burning in it.
-var holding: bool = false
+## The item in the hands (or null) and the flashlight burning.
+var held: WorldItem
 var light_on: bool = false
+## The throw button is held down: the arm waits cocked back.
+var throw_ready: bool = false
+## 0 hands up in front of the eyes, 1 lowered (a wall ahead, a steep look down).
+var tuck: float = 0.0
+## Returns the world transform of the eyes this body looks from (set by its PlayerSync).
+var view_source: Callable
 ## Cowering in a hiding place (known on the owner's and the host's copy of the body).
 var hiding: bool = false
 ## Seconds left of a one-shot gesture (a throw, a press); the movement animation waits for it.
 var _gesture_left: float = 0.0
 var _driver: InteractionDriver = InteractionDriver.new()
 var _context: InteractionContext = InteractionContext.new()
+var _hands: HeldHands = HeldHands.new()
+var _torch: Node3D
+## The torch's lens in its own space (the middle of its front face).
+var _torch_lens: Vector3 = Vector3.ZERO
 ## Where the model stands inside its Body node, before the mount slide.
 var _offset_now: Vector3 = Vector3.ZERO
 
@@ -92,14 +103,20 @@ func setup(model: Node3D, is_own: bool) -> void:
 	_human = HumanRig.is_human(_skeleton)
 	if _human:
 		HumanRig.set_loops(_player)
-		_layer = UpperBodyLayer.new()
-		_layer.name = "UpperBodyLayer"
-		_skeleton.add_child(_layer)
 	else:
 		for animation_name: StringName in LOOPED:
 			_player.get_animation(animation_name).loop_mode = Animation.LOOP_LINEAR
 	_player.play(&"idle")
-	_driver.setup(_skeleton)
+	# Modifiers run in child order: the feet first (they lower the hips onto a step), then the interaction layer
+	# (so the hands and what they hold follow the lowered body), then the head.
+	_driver.setup(_skeleton, not _human)
+	_driver.modifier.hands = _hands
+	_feet = FootPlanter.new()
+	_feet.name = "FootPlanter"
+	_feet.rig = _driver.rig
+	_skeleton.add_child(_feet)
+	_skeleton.move_child(_feet, _driver.modifier.get_index())
+	_build_torch()
 	if is_own:
 		_hide_own_head()
 		return
@@ -107,7 +124,47 @@ func setup(model: Node3D, is_own: bool) -> void:
 	# The human models face +Z inside a holder turned half a turn: their pitch axis points the other way.
 	_head_look.flip_pitch = _human
 	_skeleton.add_child(_head_look)
-	_attach_hand(_skeleton)
+
+
+## A torch made this frame is added to the tree only later: free it with the animator if it never got there.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_torch) and _torch.get_parent() == null:
+		_torch.free()
+
+
+## The torch of the innate flashlight: a real model in the hand, on every peer.
+func _build_torch() -> void:
+	_torch = ItemGrip.TORCH_MODEL.instantiate() as Node3D
+	_torch.name = "HandTorch"
+	_torch.top_level = true
+	_torch.visible = false
+	add_child.call_deferred(_torch)
+	PsxMaterial.apply_to(_torch)
+	_hands.torch = _torch
+	var bounds: AABB = ItemGrip.bounds_of(_torch)
+	_hands.torch_grip = ItemGrip.torch(bounds)
+	_torch_lens = Vector3(bounds.get_center().x, bounds.get_center().y, bounds.position.z)
+	for node: Node in _torch.find_children("*", "GeometryInstance3D", true, false):
+		var mesh: GeometryInstance3D = node as GeometryInstance3D
+		if _is_own:
+			# Lit by the flashlight but no shadow of its own (it would be a black blob in the beam).
+			mesh.layers = OWN_BODY_LAYER
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## False in a seat or a hiding place: the hands hold the bars or the body cowers, and items stay in the pocket.
+func hands_free() -> bool:
+	return not seated and not hiding
+
+
+## True while the torch is up in a hand.
+func torch_in_hand() -> bool:
+	return _torch != null and _torch.visible and _hands.torch_amount >= 1.0
+
+
+## Where the torch's lens is and which way it points (its front is -Z), for another player's light to shine from it.
+func torch_tip() -> Transform3D:
+	return Transform3D(_torch.global_basis, _torch.global_transform * _torch_lens)
 
 
 ## Call once per physics frame. Yaw and pitch are where the owner looks.
@@ -119,24 +176,30 @@ func update(
 	_gesture_left = maxf(_gesture_left - delta, 0.0)
 	if _gesture_left <= 0.0:
 		_animate(velocity, crouched)
-	_update_interaction(velocity, crouched, look_yaw, look_pitch, delta)
+	_update_hands(delta)
 	var moving: bool = Vector2(velocity.x, velocity.z).length() > MOVING_SPEED
 	var body_offset: float = 0.0
 	var twist: float = 0.0
-	if _is_riding() and InteractionDriver.is_alive(ride):
+	var riding: bool = _is_riding() and InteractionDriver.is_alive(ride)
+	if riding:
 		# A rider faces where the vehicle goes; only the head follows the look.
 		_turn.reset(ride.global_rotation.y)
 		body_offset = angle_difference(look_yaw, _turn.yaw)
 		twist = clampf(-body_offset, -BodyTurn.MAX_TWIST, BodyTurn.MAX_TWIST)
 	else:
-		twist = _turn.step(look_yaw, moving, delta)
+		var start: float = HOLDING_TURN_START if _holds_up() else BodyTurn.START_ANGLE
+		twist = _turn.step(look_yaw, moving, delta, start)
 		body_offset = -twist
+	_update_interaction(velocity, crouched, look_yaw, look_pitch, twist, delta)
 	_model.rotation.y = body_offset
 	if _head_look != null:
-		_head_look.twist = twist
+		# Standing, the chest takes a share of the turn (InteractionDriver) and the head the rest.
+		_head_look.twist = twist if riding else twist * (1.0 - InteractionDriver.SPINE_TWIST_SHARE)
 		_head_look.pitch = look_pitch + _driver.head_pitch_comp()
 	if _is_own:
 		var offset: Vector3 = OWN_CROUCHED_OFFSET if crouched else OWN_STANDING_OFFSET
+		if not crouched and _holds_up():
+			offset = OWN_HOLDING_OFFSET
 		if not crouched:
 			offset.z += LOOK_DOWN_EXTRA * clampf(-look_pitch / LOOK_DOWN_FULL, 0.0, 1.0)
 		if _is_riding():
@@ -145,8 +208,33 @@ func update(
 	var parent: Node3D = _model.get_parent() as Node3D
 	var slide: Vector3 = parent.global_basis.inverse() * _driver.slide() if parent != null and _driver.is_riding() else Vector3.ZERO
 	_model.position = _offset_now + slide
+	if _feet != null:
+		var climbing: bool = _driver.gesture_kind == InteractionDriver.Gesture.CLIMB
+		_feet.grounded = not seated and not hiding and not climbing and _gesture_left <= 0.0 \
+			and absf(velocity.y) <= AIR_SPEED
+		_feet.floor_height = (get_parent() as Node3D).global_position.y if get_parent() is Node3D else 0.0
 	if _human:
 		_seat_human(parent, delta)
+
+
+## Something is held up in front of the eyes (an item or the torch): the body follows the look early, and the
+## owner's body comes forward so the arm can reach.
+func _holds_up() -> bool:
+	if _hands.torch_amount > 0.5:
+		return true
+	return is_instance_valid(held) and _hands.grip != null and _hands.grip.in_view()
+
+
+func _update_hands(delta: float) -> void:
+	var in_hands: WorldItem = held if is_instance_valid(held) and hands_free() else null
+	if in_hands != _hands.item:
+		_hands.item = in_hands
+		_hands.grip = in_hands.hold_grip() if in_hands != null else null
+	_hands.draw = in_hands.draw_amount() if in_hands != null else 0.0
+	var torch_wanted: bool = light_on and hands_free()
+	_hands.torch_amount = move_toward(_hands.torch_amount, 1.0 if torch_wanted else 0.0, delta / TORCH_SECONDS)
+	_hands.tuck_amount = tuck
+	_hands.view = view_source
 
 
 ## Puts the synthetic bike crank at an angle (tests and the capture stage).
@@ -178,6 +266,16 @@ func ride_slide() -> Vector3:
 	return _driver.slide() if _driver.is_riding() else Vector3.ZERO
 
 
+## The pose the interaction layer asked for last (tests).
+func current_targets() -> PoseTargets:
+	return _driver.current_targets()
+
+
+## The interaction layer's modifier (tests read where the palms ended up).
+func pose_modifier() -> InteractionPose:
+	return _driver.modifier
+
+
 ## True while the body is on a seat (the older rig blends into it, the human rig is moved onto it).
 func _is_riding() -> bool:
 	return _driver.is_riding() or (_human and _human_ride > 0.001)
@@ -201,7 +299,9 @@ func _seat_human(parent: Node3D, delta: float) -> void:
 	_model.position = _model.position.lerp(goal, smoothstep(0.0, 1.0, _human_ride))
 
 
-func _update_interaction(velocity: Vector3, crouched: bool, look_yaw: float, look_pitch: float, delta: float) -> void:
+func _update_interaction(
+	velocity: Vector3, crouched: bool, look_yaw: float, look_pitch: float, twist: float, delta: float
+) -> void:
 	var anchor: Node3D = get_parent() as Node3D
 	_context.vehicle = ride if InteractionDriver.is_alive(ride) else null
 	_context.seat = ride_seat
@@ -210,62 +310,34 @@ func _update_interaction(velocity: Vector3, crouched: bool, look_yaw: float, loo
 	_context.look_pitch = look_pitch
 	_context.velocity = velocity
 	_context.crouched = crouched
-	_context.carrying = carrying
-	_context.holding = holding
-	_context.light_on = light_on
 	_context.hiding = hiding
+	_context.throw_ready = throw_ready and not seated and not hiding
+	_context.body_yaw = look_yaw - twist
+	_context.twist = twist
+	_context.grounded = absf(velocity.y) <= AIR_SPEED
 	_driver.update(_context, delta)
 
 
 ## A one-shot animation on top of walking: &"throw", &"interact" or &"climb". `point` is what the hand
-## reaches for or the ledge climbed to (Vector3.INF: not known). Ignored in a seat; a clip the model has
-## no baked animation for only moves the arms.
+## reaches for or the ledge climbed to (Vector3.INF: not known). Ignored in a seat. The hands are posed by the
+## interaction layer on both rigs; the human rig climbs with its baked clip.
 func gesture(clip: StringName, point: Vector3 = Vector3.INF) -> void:
 	if _player == null or seated:
 		return
-	if _human:
-		_gesture_human(clip)
+	if _human and clip == &"climb":
+		if _player.has_animation(&"climb_ledge"):
+			_gesture_left = _player.get_animation(&"climb_ledge").length
+			_player.speed_scale = 1.0
+			_player.play(&"climb_ledge", 0.08)
 		return
 	var anchor: Node3D = get_parent() as Node3D
 	var forward: Vector3 = -anchor.global_basis.z if anchor != null else Vector3.FORWARD
 	_driver.start_gesture(clip, point, forward)
-	if not _player.has_animation(clip):
+	if _human or not _player.has_animation(clip) or clip == &"throw":
 		return
 	_gesture_left = _player.get_animation(clip).length
 	_player.speed_scale = 1.0
 	_player.play(clip, 0.05)
-
-
-## The one-shot clips of a human model: the hands over the walk, the climb over everything.
-func _gesture_human(clip: StringName) -> void:
-	match clip:
-		&"interact", &"throw":
-			if _player.has_animation(&"interact"):
-				_layer.play_gesture(_player.get_animation(&"interact"))
-		&"climb":
-			if _player.has_animation(&"climb_ledge"):
-				_gesture_left = _player.get_animation(&"climb_ledge").length
-				_player.speed_scale = 1.0
-				_player.play(&"climb_ledge", 0.08)
-
-
-## A point at the right hand, which follows the arm through every animation.
-func _attach_hand(skeleton: Skeleton3D) -> void:
-	if _human:
-		var item_bone: BoneAttachment3D = BoneAttachment3D.new()
-		item_bone.bone_name = HumanRig.HAND_ITEM_RIGHT
-		skeleton.add_child(item_bone)
-		hand_point = Node3D.new()
-		item_bone.add_child(hand_point)
-		return
-	if skeleton.find_bone(HAND_BONE) < 0:
-		return
-	var attachment: BoneAttachment3D = BoneAttachment3D.new()
-	attachment.bone_name = HAND_BONE
-	skeleton.add_child(attachment)
-	hand_point = Node3D.new()
-	hand_point.position = HAND_IN_BONE
-	attachment.add_child(hand_point)
 
 
 ## Faces the body where the player looks, without turning there slowly.
@@ -303,19 +375,6 @@ func _animate_human(velocity: Vector3, crouched: bool) -> void:
 	_player.speed_scale = rate
 	if _player.assigned_animation != wanted:
 		_player.play(wanted, BLEND_SECONDS)
-	_layer.set_hold(_hold_clip())
-
-
-## What the hands do on top of the legs: the flashlight, then the phone.
-func _hold_clip() -> Animation:
-	if seated or hiding or carrying:
-		return null
-	var clip: StringName = &""
-	if light_on:
-		clip = &"hold_flashlight"
-	elif holding and held_phone:
-		clip = &"hold_phone"
-	return _player.get_animation(clip) if clip != &"" and _player.has_animation(clip) else null
 
 
 ## A spectator's camera sits inside this head: hide it while keeping its shadow.

@@ -1,0 +1,166 @@
+extends GutTest
+## A host and a client in one process (each its own branch with its own SceneMultiplayer, ENet over localhost and its
+## own World3D), so the hands are checked through real replication: what the client holds, the host sees held the
+## same way; the client's flashlight is a torch in the hand on the host's screen too; a throw swings the arm on both
+## and leaves the hand at the release moment, along the client's look, up included.
+
+const PLAYER_SCENE: PackedScene = preload("res://game/player/player.tscn")
+const ITEM_SCENE: PackedScene = preload("res://game/items/world_item.tscn")
+## Looking up this far (radians) before the throw.
+const LOOK_UP: float = 0.5
+
+var _host: SubViewport
+var _client: SubViewport
+var _host_api: SceneMultiplayer
+var _client_api: SceneMultiplayer
+var _client_id: int = 0
+
+
+func before_each() -> void:
+	_host = _session("Host")
+	_client = _session("Client")
+	var port: int = 20000 + randi() % 9000
+	var server: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
+	assert_eq(server.create_server(port, 4), OK)
+	_host_api = SceneMultiplayer.new()
+	_host_api.multiplayer_peer = server
+	get_tree().set_multiplayer(_host_api, _host.get_path())
+	var joiner: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
+	assert_eq(joiner.create_client("127.0.0.1", port), OK)
+	_client_api = SceneMultiplayer.new()
+	_client_api.multiplayer_peer = joiner
+	get_tree().set_multiplayer(_client_api, _client.get_path())
+	await wait_until(func() -> bool: return _client_api.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED, 5.0)
+	_client_id = _client_api.get_unique_id()
+	for side: SubViewport in [_host, _client]:
+		_build_world(side)
+
+
+func after_each() -> void:
+	# The bodies leave while their sessions still run, so each synchronizer is let go by its own session.
+	var paths: Array[NodePath] = []
+	for side: SubViewport in [_client, _host]:
+		if is_instance_valid(side):
+			paths.append(side.get_path())
+			side.get_parent().remove_child(side)
+			side.free()
+	await wait_process_frames(1)
+	for path: NodePath in paths:
+		get_tree().set_multiplayer(null, path)
+	for api: SceneMultiplayer in [_client_api, _host_api]:
+		if api != null and api.multiplayer_peer != null:
+			api.multiplayer_peer.close()
+	await wait_process_frames(2)
+
+
+## A branch with its own physics world.
+func _session(session_name: String) -> SubViewport:
+	var view: SubViewport = SubViewport.new()
+	view.name = session_name
+	view.own_world_3d = true
+	view.size = Vector2i(64, 64)
+	add_child(view)
+	return view
+
+
+func _build_world(side: SubViewport) -> void:
+	var ground: StaticBody3D = StaticBody3D.new()
+	ground.name = "Ground"
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(60.0, 1.0, 60.0)
+	shape.shape = box
+	shape.position.y = -0.5
+	ground.add_child(shape)
+	side.add_child(ground)
+	for peer: int in [1, _client_id]:
+		var player: Player = PLAYER_SCENE.instantiate() as Player
+		player.name = str(peer)
+		player.character = 1
+		side.add_child(player)
+		player.global_position = Vector3(0.0 if peer == 1 else 2.0, 0.0, 0.0)
+	var item: WorldItem = ITEM_SCENE.instantiate() as WorldItem
+	item.name = "Bottle"
+	item.data = load("res://game/items/data/bottle.tres") as ItemData
+	side.add_child(item)
+	item.global_position = Vector3(5.0, 0.2, 5.0)
+
+
+func _player(side: SubViewport, peer: int) -> Player:
+	return side.get_node(str(peer)) as Player
+
+
+func _bottle(side: SubViewport) -> WorldItem:
+	return side.get_node(^"Bottle") as WorldItem
+
+
+## The client picks the bottle up (the host decides) and looks up.
+func _hold_and_look_up() -> void:
+	_bottle(_host).take(_player(_host, _client_id))
+	_player(_client, _client_id).set_pitch(LOOK_UP)
+	await wait_seconds(0.8)
+
+
+func test_the_host_sees_the_bottle_held_the_way_the_client_holds_it() -> void:
+	await _hold_and_look_up()
+	var own: WorldItem = _bottle(_client)
+	var seen: WorldItem = _bottle(_host)
+	assert_eq(own.state, WorldItem.State.HELD)
+	assert_eq(seen.state, WorldItem.State.HELD)
+	assert_almost_eq(own.draw_amount(), 1.0, 0.01)
+	assert_almost_eq(seen.draw_amount(), 1.0, 0.01)
+	assert_lt(own.global_position.distance_to(seen.global_position), 0.08, "the same place in the hand on both screens")
+	assert_lt(rad_to_deg(own.global_basis.y.angle_to(seen.global_basis.y)), 6.0, "turned the same way")
+	var eyes: Vector3 = _player(_host, _client_id).view_transform().origin
+	assert_between(seen.global_position.distance_to(eyes), 0.25, 0.75, "held up in front, not at the hip")
+
+
+func test_the_clients_flashlight_is_a_torch_in_the_hand_on_the_hosts_screen() -> void:
+	await _hold_and_look_up()
+	(_player(_client, _client_id).get_node(^"%Flashlight") as Flashlight).set_on(true)
+	await wait_seconds(0.8)
+	var seen: CharacterAnimator = _player(_host, _client_id).get_node(^"%Animator") as CharacterAnimator
+	var own: CharacterAnimator = _player(_client, _client_id).get_node(^"%Animator") as CharacterAnimator
+	assert_true(seen.torch_in_hand(), "the host sees the torch")
+	assert_true(own.torch_in_hand(), "the client holds the torch")
+	var seen_torch: Node3D = seen.get_node(^"HandTorch") as Node3D
+	var own_torch: Node3D = own.get_node(^"HandTorch") as Node3D
+	assert_lt(seen_torch.global_position.distance_to(own_torch.global_position), 0.1, "the same hand on both screens")
+	var beam: SpotLight3D = _player(_host, _client_id).get_node(^"%Flashlight") as SpotLight3D
+	assert_true(beam.visible, "the beam is on")
+	assert_lt(beam.global_position.distance_to(seen.torch_tip().origin), 0.01, "the beam comes out of the torch")
+	var look: Vector3 = -_player(_host, _client_id).view_transform().basis.z
+	assert_lt(rad_to_deg((-beam.global_basis.z).angle_to(look)), 10.0, "and shines where the client looks")
+	var right_hand_item: Vector3 = _bottle(_host).global_position
+	assert_gt(seen_torch.global_position.distance_to(right_hand_item), 0.2, "the bottle keeps the right hand, the torch the left")
+
+
+func test_a_throw_swings_the_arm_then_leaves_the_hand_along_the_look() -> void:
+	await _hold_and_look_up()
+	var host_copy: Player = _player(_host, _client_id)
+	(_player(_client, _client_id).inventory as Inventory).use_held(0.6)
+	await wait_seconds(0.08)
+	var seen: CharacterAnimator = host_copy.get_node(^"%Animator") as CharacterAnimator
+	assert_eq(seen.get(&"_driver").get(&"gesture_kind"), InteractionDriver.Gesture.THROW, "the host sees the arm swing")
+	assert_eq(_bottle(_host).state, WorldItem.State.HELD, "still in the hand before the release moment")
+	var thrown: WorldItem = _bottle(_host)
+	var waited: float = 0.08
+	var last_held: Vector3 = thrown.global_position
+	while thrown.state == WorldItem.State.HELD and waited < 1.0:
+		last_held = thrown.global_position
+		await wait_physics_frames(1)
+		waited += 1.0 / Engine.physics_ticks_per_second
+	assert_eq(thrown.state, WorldItem.State.IN_WORLD, "released")
+	# It left from the palm where the host last showed it (a frame of flight may already be behind it).
+	var step: Vector3 = thrown.linear_velocity / Engine.physics_ticks_per_second
+	var gap: float = minf(thrown.global_position.distance_to(last_held), (thrown.global_position - step).distance_to(last_held))
+	assert_lt(gap, 0.15, "released from the hand the host showed, not from the eyes")
+	assert_almost_eq(waited, PosePlanner.THROW_RELEASE, 0.06, "at the release moment of the swing")
+	var direction: Vector3 = thrown.linear_velocity.normalized()
+	assert_gt(direction.y, 0.35, "thrown upwards, the way the client looked")
+	assert_lt(direction.z, -0.5, "and ahead")
+	var eyes: Vector3 = host_copy.view_transform().origin
+	assert_between(thrown.global_position.distance_to(eyes), 0.15, Inventory.MAX_RELEASE_REACH + 0.2, "it left from the hand")
+	await wait_seconds(0.15)
+	assert_eq(_bottle(_client).state, WorldItem.State.IN_WORLD, "the client sees it fly too")
+	assert_lt(_bottle(_client).global_position.distance_to(_bottle(_host).global_position), 0.5, "in the same place")
