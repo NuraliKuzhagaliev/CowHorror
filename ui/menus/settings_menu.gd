@@ -24,8 +24,7 @@ const ROWS: Array[Array] = [
 	["SET_HINTS", "hints", Kind.CHECK],
 	["SET_MIC_DETECTION", "mic_detection", Kind.CHOICE, ["SET_MIC_OFF", "SET_MIC_REDUCED", "SET_MIC_FULL"]],
 	["SET_QUALITY", "quality", Kind.SLIDER, 0.0, 2.0, 1.0],
-	["SET_PSX_JITTER", "psx_jitter", Kind.SLIDER, 0.0, 1.0, 0.5],
-	["SET_PSX_AFFINE", "psx_affine", Kind.CHECK],
+	["SET_PSX_EFFECT", "psx_effect", Kind.CHOICE, ["SET_PSX_OFF", "SET_PSX_WEAK", "SET_PSX_DEFAULT", "SET_PSX_STRONG"]],
 	["SET_PSX_DITHER", "psx_dither", Kind.CHECK],
 	["SET_PSX_VIGNETTE", "psx_vignette", Kind.CHECK],
 ]

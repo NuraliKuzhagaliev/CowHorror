@@ -39,10 +39,9 @@ var volume_master: float = 1.0
 var volume_sfx: float = 1.0
 var volume_voice: float = 1.0
 var volume_music: float = 1.0
-## PS1 look: 0 / 0.5 / 1 of the vertex jitter, then switches. The shaders read them as global
-## parameters (psx_*); until those shaders exist (Stage 10) they only change the stored values.
-var psx_jitter: float = 1.0
-var psx_affine: bool = true
+## PS1 look: how much vertices jitter and textures warp (PsxMaterial.globals_for), then switches.
+## The shaders read them as global parameters (psx_*).
+var psx_effect: PsxMaterial.Effect = PsxMaterial.Effect.DEFAULT
 var psx_dither: bool = true
 var psx_vignette: bool = true
 ## Subtitle text size: 1.0 is normal.
@@ -57,7 +56,7 @@ var _shader_parameters: Dictionary[StringName, Variant] = {}
 var _keys: PackedStringArray = [
 	"field_of_view", "mouse_sensitivity", "invert_y", "crouch_toggle", "head_bob", "camera_shake",
 	"subtitles", "hints", "voice_mode", "voice_gate", "mic_detection", "volume_master", "volume_sfx",
-	"volume_voice", "volume_music", "psx_jitter", "psx_affine", "psx_dither", "psx_vignette", "quality", "subtitle_size",
+	"volume_voice", "volume_music", "psx_effect", "psx_dither", "psx_vignette", "quality", "subtitle_size",
 ]
 
 
@@ -76,9 +75,11 @@ func load_from_disk() -> void:
 		if typeof(value) == typeof(get(key)) or (value is int and get(key) is float):
 			set(key, value)
 	mic_detection = migrate_mic_detection(config.get_value(SECTION, "mic_detection", mic_detection))
-	for key: String in ["field_of_view", "mouse_sensitivity", "camera_shake", "voice_gate", "volume_master", "volume_sfx", "volume_voice", "volume_music", "psx_jitter"]:
+	var stored_effect: Variant = config.get_value(SECTION, "psx_effect") if config.has_section_key(SECTION, "psx_effect") else null
+	psx_effect = migrate_psx_effect(stored_effect, config.get_value(SECTION, "psx_jitter", 1.0))
+	for key: String in ["field_of_view", "mouse_sensitivity", "camera_shake", "voice_gate", "volume_master", "volume_sfx", "volume_voice", "volume_music"]:
 		if not is_finite(float(get(key))):
-			set(key, 1.0 if key.begins_with("volume") or key == "psx_jitter" else 75.0 if key == "field_of_view" else 2.0 if key == "mouse_sensitivity" else 0.02 if key == "voice_gate" else 1.0)
+			set(key, 1.0 if key.begins_with("volume") else 75.0 if key == "field_of_view" else 2.0 if key == "mouse_sensitivity" else 0.02 if key == "voice_gate" else 1.0)
 	field_of_view = clampf(field_of_view, 60.0, 100.0)
 	mouse_sensitivity = clampf(mouse_sensitivity, 0.1, 10.0)
 	camera_shake = clampf(camera_shake, 0.0, 1.0)
@@ -86,7 +87,7 @@ func load_from_disk() -> void:
 	voice_mode = clampi(int(voice_mode), 0, VoiceMode.size() - 1) as VoiceMode
 	quality = clampi(quality, Quality.LOW, Quality.HIGH)
 	subtitle_size = clampf(subtitle_size if is_finite(subtitle_size) else 1.0, 0.8, 1.8)
-	for key: String in ["volume_master", "volume_sfx", "volume_voice", "volume_music", "psx_jitter"]:
+	for key: String in ["volume_master", "volume_sfx", "volume_voice", "volume_music"]:
 		set(key, clampf(float(get(key)), 0.0, 1.0))
 
 
@@ -99,6 +100,19 @@ static func migrate_mic_detection(stored: Variant) -> MicDetection:
 	if stored is int and int(stored) >= MicDetection.OFF and int(stored) <= MicDetection.FULL:
 		return int(stored) as MicDetection
 	return MicDetection.REDUCED
+
+
+## The stored "PS1 effect" as an Effect. Files from before it held a jitter slider (0 / 0.5 / 1):
+## off stays off, half becomes weak, anything else the default.
+static func migrate_psx_effect(stored: Variant, old_jitter: Variant) -> PsxMaterial.Effect:
+	if stored is int and int(stored) >= PsxMaterial.Effect.OFF and int(stored) <= PsxMaterial.Effect.STRONG:
+		return int(stored) as PsxMaterial.Effect
+	if stored == null and (old_jitter is float or old_jitter is int):
+		if float(old_jitter) <= 0.0:
+			return PsxMaterial.Effect.OFF
+		if float(old_jitter) < 1.0:
+			return PsxMaterial.Effect.WEAK
+	return PsxMaterial.Effect.DEFAULT
 
 
 ## Writes every setting, keeping what other parts of the file hold.
@@ -122,9 +136,9 @@ func apply() -> void:
 	_set_volume(BUS_SFX, volume_sfx)
 	_set_volume(BUS_VOICE, volume_voice)
 	_set_volume(BUS_MUSIC, volume_music)
-	_set_shader(&"psx_snap_grid", Vector2(320.0, 180.0) * (1.0 if psx_jitter > 0.0 else 0.0))
-	_set_shader(&"psx_jitter_strength", psx_jitter)
-	_set_shader(&"psx_affine_strength", 0.6 if psx_affine else 0.0)
+	var psx: Dictionary[StringName, Variant] = PsxMaterial.globals_for(psx_effect)
+	for parameter: StringName in psx:
+		_set_shader(parameter, psx[parameter])
 	_set_shader(&"psx_dither", 1.0 if psx_dither else 0.0)
 	_set_shader(&"psx_vignette", 0.3 if psx_vignette else 0.0)
 	applied.emit()
@@ -132,8 +146,7 @@ func apply() -> void:
 
 ## The "Clean" accessibility preset: no dither, vignette, wobble, shake or head bob.
 func apply_clean_preset() -> void:
-	psx_jitter = 0.0
-	psx_affine = false
+	psx_effect = PsxMaterial.Effect.OFF
 	psx_dither = false
 	psx_vignette = false
 	camera_shake = 0.0

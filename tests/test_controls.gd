@@ -53,13 +53,13 @@ func test_bindings_survive_a_restart_and_reset_clears_them() -> void:
 
 
 func test_the_clean_preset_turns_the_effects_off() -> void:
-	var keep: Dictionary = {"j": Settings.psx_jitter, "d": Settings.psx_dither, "s": Settings.camera_shake, "z": Settings.subtitle_size}
+	var keep: Dictionary = {"j": Settings.psx_effect, "d": Settings.psx_dither, "s": Settings.camera_shake, "z": Settings.subtitle_size}
 	Settings.apply_clean_preset()
-	assert_eq(Settings.psx_jitter, 0.0)
+	assert_eq(Settings.psx_effect, PsxMaterial.Effect.OFF)
 	assert_false(Settings.psx_dither)
 	assert_eq(Settings.camera_shake, 0.0)
 	assert_gt(Settings.subtitle_size, 1.0)
-	Settings.psx_jitter = keep["j"]
+	Settings.psx_effect = keep["j"]
 	Settings.psx_dither = keep["d"]
 	Settings.camera_shake = keep["s"]
 	Settings.subtitle_size = keep["z"]
