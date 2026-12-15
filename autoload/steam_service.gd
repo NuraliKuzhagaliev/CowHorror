@@ -85,6 +85,15 @@ func leave_lobby() -> void:
 	if is_available and lobby_id != 0:
 		Steam.leaveLobby(lobby_id)
 	lobby_id = 0
+	if is_available:
+		Steam.clearRichPresence()
+
+
+## Tells the friends' lists where we are: a friend running the game can right-click and choose "Join Game"
+## (Steam turns "+connect_lobby <id>" into the same request as an accepted invitation).
+func _announce(id: int) -> void:
+	Steam.setRichPresence("connect", "+connect_lobby %d" % id)
+	Steam.setRichPresence("status", "CowHorror: in a lobby")
 
 
 ## A started game takes nobody else.
@@ -182,6 +191,7 @@ func _on_lobby_created(result: int, id: int) -> void:
 		return
 	lobby_id = id
 	Steam.setLobbyData(id, LOBBY_KEY, LOBBY_VALUE)
+	_announce(id)
 	lobby_created.emit(id)
 
 
@@ -200,6 +210,7 @@ func _on_lobby_joined(id: int, _permissions: int, _locked: bool, response: int) 
 		failed.emit("MSG_CONNECT_FAILED")
 		return
 	lobby_id = id
+	_announce(id)
 	lobby_joined.emit(id)
 
 

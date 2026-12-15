@@ -92,6 +92,8 @@ func _ready() -> void:
 	_menu.connect(&"host_requested", _host)
 	_menu.connect(&"join_requested", _join)
 	_menu.connect(&"steam_host_requested", _host_steam)
+	if _menu.has_signal(&"lobby_code_requested"):
+		_menu.connect(&"lobby_code_requested", _join_steam)
 	Net.steam.lobby_created.connect(_on_lobby_created)
 	Net.steam.lobby_joined.connect(_on_lobby_joined)
 	Net.steam.invite_accepted.connect(_on_invite_accepted)

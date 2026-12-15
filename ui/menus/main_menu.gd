@@ -9,12 +9,16 @@ signal continue_requested
 signal chapter_requested(chapter: int)
 signal steam_host_requested
 signal join_requested(address: String)
+## A Steam lobby code typed by hand (when no invitation arrives).
+signal lobby_code_requested(lobby_id: int)
 
 var _buttons: VBoxContainer
 var _chapter_list: VBoxContainer
 var _header: Array[Control] = []
 var _join_line: HBoxContainer
 var _address: LineEdit
+var _code: LineEdit
+var _code_widgets: Array[Control] = []
 var _settings: SettingsMenu
 var _credits: CreditsScreen
 
@@ -77,6 +81,18 @@ func _ready() -> void:
 	go.pressed.connect(_on_join)
 	_join_line.add_child(go)
 	_buttons.add_child(_join_line)
+	_code = LineEdit.new()
+	_code.placeholder_text = tr("MENU_CODE_HINT")
+	_code.custom_minimum_size = Vector2(170.0, 0.0)
+	_code.visible = false
+	_code.text_submitted.connect(func(_text: String) -> void: _on_join_code())
+	_join_line.add_child(_code)
+	var go_code: Button = Button.new()
+	go_code.text = tr("MENU_JOIN_GO")
+	go_code.pressed.connect(_on_join_code)
+	go_code.visible = false
+	_join_line.add_child(go_code)
+	_code_widgets = [_code, go_code]
 	_settings = SettingsMenu.new()
 	_settings.set_anchors_preset(Control.PRESET_CENTER)
 	_settings.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -163,6 +179,8 @@ func _on_chapter(chapter: int) -> void:
 
 func _show_join() -> void:
 	_join_line.visible = true
+	for widget: Control in _code_widgets:
+		widget.visible = true
 	_address.grab_focus()
 
 
@@ -171,6 +189,14 @@ func _on_join() -> void:
 	if address.is_empty():
 		return
 	join_requested.emit(address)
+	dismiss()
+
+
+func _on_join_code() -> void:
+	var text: String = _code.text.strip_edges()
+	if not text.is_valid_int() or text.to_int() <= 0:
+		return
+	lobby_code_requested.emit(text.to_int())
 	dismiss()
 
 

@@ -7,6 +7,7 @@ extends PanelContainer
 @onready var _start_button: Button = %Start
 @onready var _invite_button: Button = %Invite
 @onready var _friends: VBoxContainer = %Friends
+var _code_label: Label
 
 
 func _ready() -> void:
@@ -21,6 +22,9 @@ func _ready() -> void:
 	_start_button.pressed.connect(Net.start_game)
 	_invite_button.pressed.connect(_on_invite_pressed)
 	Net.registry_changed.connect(_refresh)
+	_code_label = Label.new()
+	_code_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_invite_button.get_parent().add_child(_code_label)
 
 
 ## Shows the lobby from a clean state.
@@ -49,6 +53,8 @@ func _refresh() -> void:
 	_start_button.visible = multiplayer.is_server()
 	_start_button.disabled = not registry.can_start()
 	_invite_button.visible = Net.steam.lobby_id != 0
+	_code_label.visible = Net.steam.lobby_id != 0
+	_code_label.text = tr("UI_LOBBY_CODE") % Net.steam.lobby_id
 
 
 func _on_invite_pressed() -> void:

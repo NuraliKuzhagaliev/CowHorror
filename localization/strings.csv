@@ -181,3 +181,5 @@ SCARE_GATE_CREAK,A gate creaks open behind you.,Позади скрипит ка
 SCARE_BRANCH_SNAP,A branch snaps close by.,Совсем рядом хрустит ветка.
 SCARE_BELL_CIRCLE,The bell circles you in the dark.,Колокольчик кружит вокруг в темноте.
 SCARE_WALKIE_BREATH,Something breathes on the radio.,В рации кто-то дышит.
+MENU_CODE_HINT,Lobby code,Код лобби
+UI_LOBBY_CODE,Lobby code: %s,Код лобби: %s
