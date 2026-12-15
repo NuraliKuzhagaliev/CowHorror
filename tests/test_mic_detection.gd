@@ -73,8 +73,9 @@ func test_no_file_entry_keeps_the_current_value() -> void:
 
 func test_the_settings_menu_has_a_row_with_three_choices_that_changes_the_setting() -> void:
 	var menu: SettingsMenu = add_child_autofree(SettingsMenu.new())
-	var choices: Array[Node] = menu.find_children("*", "OptionButton", true, false)
-	assert_eq(choices.size(), 1)
+	var choices: Array[Node] = menu.find_children("*", "OptionButton", true, false).filter(
+		func(node: Node) -> bool: return (node as OptionButton).item_count == 3)
+	assert_eq(choices.size(), 1, "one row has the three mic choices (the PS1 effect row has four)")
 	var choice: OptionButton = choices[0] as OptionButton
 	assert_eq(choice.item_count, 3)
 	assert_eq(choice.selected, int(Settings.mic_detection))
