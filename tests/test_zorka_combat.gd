@@ -332,7 +332,8 @@ func test_a_hunt_within_ten_metres_starts_the_decay_and_she_keeps_coming() -> vo
 	assert_gt(decaying.size(), 20, "she chased while she decayed")
 	assert_almost_eq(decaying.max(), zorka.trot_speed, 0.15)
 	assert_gt(still.size(), 30, "she stood while the legs unfolded")
-	assert_lt(still.max(), 0.05)
+	# The first samples of the still window can carry the velocity of the tick before it began.
+	assert_lt(still.slice(2).max(), 0.05)
 	assert_gt(sprint.size(), 30, "and ran after")
 	assert_almost_eq(sprint.max(), zorka.difficulty.combat_chase_speed, 0.15)
 
