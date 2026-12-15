@@ -6,16 +6,11 @@ extends Node3D
 ## `Zorka`, which gives this node an intent (`ZorkaClips.Intent`) and listens to `box_changed`. The numbers are in
 ## `ZorkaClips`. Every peer runs its own copy from the replicated stage and her replicated position.
 ##
-## The combat form (on top of the cow stages S0 to S2; numbers in `ZorkaCombat`, tentacles in `ZorkaTentacles`):
-##   cow, hunting --(the one she hunts within TRANSFORM_RANGE 10 m; host decides, reliable RPC)--> TRANSFORM 1.3 s
-##     0.00-0.35  the eyes and the open mouth start to glow red, the body shudders and throbs (swells in bursts)
-##     0.18-0.60  red tentacles tear out of the flanks and the back (blood spray at 0.22), flailing in the air
-##     0.30-0.80  the cow's own legs fold up under the belly; 0.40-0.92 the tentacles lift the body 0.55 m
-##     0.72-1.00  eight tips plant on the ground, two whips stay up and wave; a scream plays from the start
-##   COMBAT: she runs on the tentacles (procedural steps from her real speed on every peer, like `LimbAnimator`);
-##     the brain gives her `DifficultyTable.combat_chase_speed` (the old chase speed) instead of a cow's trot
-##   COMBAT, not hunting and nobody alive within REVERT_RANGE 40 m --> REVERT 1.0 s (the same, backwards) --> cow
-## Progress 0 to 1 drives every part through pure functions, so all peers draw the same picture at the same moment.
+## The decay (`ZorkaCombat`, the timeline and its numbers): when she closes on her prey the body runs forward along
+## S0 -> S1 -> S2 -> S3 with torn blotches spreading over the atlas and the parts dissolving in or out (shader
+## `zorka_decay.gdshader`), the flesh of the face falling off (`face_fell`, `Zorka` makes the prop), the spine coming
+## through, and the spider model taking over with its own `transform` clip. The regeneration plays it backwards. The host
+## sends the time and the direction; every peer draws the same frame of it.
 
 ## The collision of the body changed (stage or folded legs): size and the height of its centre.
 signal box_changed(size: Vector3, centre_y: float)
@@ -25,9 +20,14 @@ signal transform_finished
 ## A foot of the spider touched the ground (0 or 1 = which of the two touches of the cycle): sound and shake hook here.
 ## In the combat form a tentacle tip touched the ground (0 or 1 = its group).
 signal stride(touch: int)
-## The combat form started to come (true) or to go (false), and finished coming or going.
+## The decay started (true) or the regeneration started (false); and either reached its end.
 signal combat_started(on: bool)
 signal combat_finished(on: bool)
+## Going forwards, the flesh of her face came off the skull (the host makes the fallen prop).
+signal face_fell
+
+const DECAY_SHADER: Shader = preload("res://game/monsters/zorka_decay.gdshader")
+const DECAY_PARTS_SHADER: Shader = preload("res://game/monsters/zorka_decay_parts.gdshader")
 
 const BLEND_SECONDS: float = 0.15
 const SPEED_SMOOTH: float = 8.0
@@ -51,21 +51,20 @@ var _one_shot: String = ""
 var _transforming: bool = false
 var _last_phase: float = 0.0
 var _pop_tween: Tween
-## 0 = the plain cow, 1 = the full combat form; it runs towards `_combat_target` at the speed of the change.
-var combat_progress: float = 0.0
-var _combat_target: float = 0.0
-var _combat_clock: float = 0.0
-var tentacles: ZorkaTentacles
-var _combat_pose: ZorkaCombatPose
-var _glow_eyes: Array[MeshInstance3D] = []
-var _glow_material: StandardMaterial3D
-var _mouth_light: OmniLight3D
+## Seconds along the decay timeline (`ZorkaCombat`): the start time of her stage when she is herself.
+var decay_time: float = 0.0
+var _decay_dir: int = 0
+var _decay_clock: float = 0.0
+var _leg_reach: ZorkaLegReach
+var _eyes_material: StandardMaterial3D
+var _eyes_energy: float = 1.0
 static var _textures: Dictionary[String, Texture2D] = {}
 
 
 ## Builds the body of a stage (the models are made when first needed). Safe to call again.
 func setup(first_stage: int = ZorkaClips.Stage.S0) -> void:
 	stage = clampi(first_stage, ZorkaClips.Stage.S0, ZorkaClips.Stage.S4)
+	decay_time = _floor()
 	_show_stage(false)
 
 
@@ -73,9 +72,10 @@ func is_transforming() -> bool:
 	return _transforming
 
 
-## True while a clip that must not be cut (the transformation) is running: the body should stand still.
+## True while a clip that must not be cut (the transformation, the legs unfolding, the regeneration) is running: the
+## body should stand still.
 func is_busy() -> bool:
-	return _transforming
+	return _transforming or (_decay_dir < 0) or (is_combat() and ZorkaCombat.is_still(decay_time))
 
 
 ## Changes the stage. S2 to S3 plays the transformation when `animated`; anything else swaps at once.
@@ -84,8 +84,12 @@ func set_stage(new_stage: int, animated: bool = true) -> void:
 	if new_stage == stage and not _transforming:
 		return
 	var from: int = stage
-	if not ZorkaCombat.allowed_for_stage(new_stage):
-		set_combat(false, false)
+	if is_combat():
+		# The story changed her body: the decay is dropped and she is that body at once.
+		_decay_dir = 0
+		decay_time = ZorkaCombat.start_of(new_stage)
+		_end_decay_look()
+	decay_time = ZorkaCombat.start_of(new_stage) if ZorkaCombat.allowed_for_stage(new_stage) else 0.0
 	if _transforming and new_stage != ZorkaClips.Stage.S3:
 		_transforming = false
 	stage = new_stage
@@ -104,7 +108,7 @@ func set_stage(new_stage: int, animated: bool = true) -> void:
 func cue(intent: ZorkaClips.Intent) -> void:
 	if _transforming:
 		return
-	var clip: String = ZorkaClips.clip_for(stage, intent, speed, folded)
+	var clip: String = ZorkaClips.clip_for(_clip_stage(), intent, speed, folded)
 	if ZorkaClips.is_loop(clip) and intent != ZorkaClips.Intent.BASH_DOOR:
 		return
 	_one_shot = clip
@@ -142,8 +146,8 @@ func part(mesh_name: String) -> MeshInstance3D:
 
 func _process(delta: float) -> void:
 	_measure_speed(delta)
-	_advance_combat(delta)
-	if _transforming:
+	_advance_decay(delta)
+	if _transforming or (is_combat() and decay_time < ZorkaCombat.TOTAL and decay_time >= ZorkaCombat.LEGS_START):
 		return
 	if _one_shot != "":
 		var ap: AnimationPlayer = player_node()
@@ -176,11 +180,14 @@ func _play_loop_for_intent(force: bool) -> void:
 	_play(clip, ZorkaClips.pace_for(clip, speed))
 
 
-## The loop of the intent; carried by the tentacles, the cow holds her stare instead of galloping in the air.
+## The loop of the intent for the body she shows now (in the decay: the stage of the moment).
 func _loop_clip() -> String:
-	if ZorkaCombat.plant(combat_progress) >= 0.5 and current_intent in [ZorkaClips.Intent.MOVE, ZorkaClips.Intent.STARE]:
-		return "idle_stare"
-	return ZorkaClips.clip_for(stage, current_intent, speed, folded)
+	return ZorkaClips.clip_for(_clip_stage(), current_intent, speed, folded)
+
+
+## The stage whose clips play: her own, or during the decay the one of the moment.
+func _clip_stage() -> int:
+	return ZorkaCombat.display_stage(decay_time) if is_combat() else stage
 
 
 func _plain(clip: String) -> String:
@@ -218,149 +225,241 @@ func _emit_strides() -> void:
 	_last_phase = phase
 
 
-# ---- the combat form (ZorkaCombat) ----------------------------------------------------------------
+# ---- the decay and the regeneration (ZorkaCombat) ---------------------------------------------------
 
-## Into the combat form (`on`) or back. `animated` plays the change; otherwise it jumps (checkpoints, late joiners).
-## Only the cow stages take it; anything else is ignored.
-func set_combat(on: bool, animated: bool = true) -> void:
-	if on and not ZorkaCombat.allowed_for_stage(stage):
+## Starts the decay towards the tentacle form (from wherever she is on the timeline; it also turns a regeneration
+## round). Only the cow stages decay; anything else is ignored.
+func start_decay() -> void:
+	if not ZorkaCombat.allowed_for_stage(stage) or _decay_dir > 0:
 		return
-	var target: float = 1.0 if on else 0.0
-	if is_equal_approx(target, _combat_target) and (animated or is_equal_approx(combat_progress, target)):
-		return
-	_combat_target = target
-	combat_started.emit(on)
-	if not animated:
-		combat_progress = target
-		_apply_combat()
-		combat_finished.emit(on)
-		return
-	if on:
-		_combat_clock = 0.0
-		cue(ZorkaClips.Intent.SCREAM)
+	if not is_combat():
+		_ensure_spider()
+		combat_started.emit(true)
+	_decay_dir = 1
 
 
+## Starts the regeneration back to her own stage.
+func start_regen() -> void:
+	if _decay_dir < 0 or decay_time <= _floor() + 0.001:
+		return
+	_decay_dir = -1
+	combat_started.emit(false)
+
+
+## Puts her at a moment of the timeline going a way (+1, -1 or 0): checkpoints, late joiners, host corrections.
+func set_decay(time: float, direction: int) -> void:
+	if not ZorkaCombat.allowed_for_stage(stage):
+		time = _floor()
+		direction = 0
+	var was_decayed: bool = is_combat()
+	decay_time = clampf(time, _floor(), ZorkaCombat.TOTAL)
+	_decay_dir = signi(direction)
+	if decay_time > _floor() + 0.001:
+		_ensure_spider()
+	_apply_decay()
+	if was_decayed and not is_combat():
+		_end_decay_look()
+
+
+## True from the start of the decay until she has fully regenerated.
 func is_combat() -> bool:
-	return _combat_target > 0.0
+	return _decay_dir > 0 or decay_time > _floor() + 0.001
 
 
-## True while the change is under way (either way).
-func is_changing() -> bool:
-	return not is_equal_approx(combat_progress, _combat_target)
+func is_in_tentacle_form() -> bool:
+	return decay_time >= ZorkaCombat.TOTAL - 0.001
 
 
-## The whips and the two front tentacles grab at `target` (visual only; the caller decides who is caught).
+func is_regenerating() -> bool:
+	return _decay_dir < 0
+
+
+func decay_direction() -> int:
+	return _decay_dir
+
+
+## The flesh legs of the spider grab at `target` (visual only; the caller decides who is caught).
 func reach_for(target: Node3D) -> void:
-	if tentacles != null:
-		tentacles.reach_for(target)
+	_ensure_spider()
+	if _leg_reach != null:
+		_leg_reach.target = target
 
 
 func retract() -> void:
-	if tentacles != null:
-		tentacles.retract()
+	if _leg_reach != null:
+		_leg_reach.target = null
 
 
-func _advance_combat(delta: float) -> void:
-	_combat_clock += delta
-	if is_changing():
-		var before: float = combat_progress
-		var seconds: float = ZorkaCombat.TRANSFORM_SECONDS if _combat_target > combat_progress else ZorkaCombat.REVERT_SECONDS
-		combat_progress = move_toward(combat_progress, _combat_target, delta / seconds)
-		if before < ZorkaCombat.BURST_AT and combat_progress >= ZorkaCombat.BURST_AT and _combat_target > 0.0:
-			_spray_blood()
-		if not is_changing():
-			combat_finished.emit(_combat_target > 0.0)
-	_apply_combat()
+func is_reaching() -> bool:
+	return _leg_reach != null and _leg_reach.is_reaching()
 
 
-## Puts the whole picture of the progress on the model: swell, shudder, lift, folded legs, jaw, glow, tentacles.
-func _apply_combat() -> void:
+## Where the rest-pose vertices of her face are in the world right now (for the fallen face prop).
+func face_rest_to_world() -> Transform3D:
 	var model: Node3D = _models.get(ZorkaClips.Kind.QUADRUPED) as Node3D
-	if model == null:
-		return
-	var p: float = combat_progress
-	var shake: Vector3 = ZorkaCombat.shudder(p, _combat_clock)
-	model.position = Vector3(0.0, ZorkaCombat.lift(p), 0.0)
-	model.rotation = Vector3(shake.x, MODEL_YAW + shake.y, shake.z)
-	var grow: float = ZorkaCombat.swell(p)
-	# Swelling is mostly round the belly: wider and deeper more than longer.
-	model.scale = Vector3(grow * 1.06 - 0.06, grow, grow * 0.97 + 0.03)
-	if _combat_pose != null:
-		_combat_pose.active = p > 0.0
-		_combat_pose.fold = ZorkaCombat.leg_fold(p)
-		_combat_pose.jaw_open = ZorkaCombat.jaw(p)
-	var glow: float = ZorkaCombat.eye_glow(p)
-	for eye: MeshInstance3D in _glow_eyes:
-		eye.visible = glow > 0.01
-	if _glow_material != null:
-		_glow_material.albedo_color = Color(ZorkaCombat.GLOW_COLOR, glow)
-		_glow_material.emission_energy_multiplier = 3.0 * glow
-	if _mouth_light != null:
-		_mouth_light.visible = glow > 0.01
-		# A slow throb, so the light seems to breathe out of her.
-		_mouth_light.light_energy = ZorkaCombat.GLOW_LIGHT_ENERGY * glow * (0.8 + 0.2 * sin(_combat_clock * 7.0))
-	if tentacles != null:
-		tentacles.progress = p if _active_kind == ZorkaClips.Kind.QUADRUPED else 0.0
-		tentacles.body = model.transform
-		tentacles.clock = _combat_clock
-
-
-func _spray_blood() -> void:
-	if not is_inside_tree():
-		return
-	var belly: Vector3 = global_transform * Vector3(0.0, 0.9 + ZorkaCombat.LIFT * 0.3, 0.0)
-	Vfx.burst(self, belly, Color(0.45, 0.02, 0.03), 26, 3.6, 0.07, 9.0, 0.9)
-
-
-## The glowing eyes, the light in her mouth, the leg fold and the tentacles: built once with the quadruped model.
-func _build_combat(model: Node3D) -> void:
-	var skeleton: Skeleton3D = model.find_child("Skeleton3D", true, false) as Skeleton3D
+	var skeleton: Skeleton3D = model.find_child("Skeleton3D", true, false) as Skeleton3D if model != null else null
 	if skeleton == null:
-		return
-	_combat_pose = ZorkaCombatPose.new()
-	_combat_pose.name = "CombatPose"
-	_combat_pose.active = false
-	skeleton.add_child(_combat_pose)
+		return global_transform
 	var head: int = skeleton.find_bone("head")
-	if head >= 0:
-		var attachment: BoneAttachment3D = BoneAttachment3D.new()
-		attachment.name = "CombatGlow"
-		skeleton.add_child(attachment)
-		attachment.bone_name = "head"
-		var rest: Transform3D = skeleton.get_bone_global_rest(head)
-		_glow_material = StandardMaterial3D.new()
-		_glow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_glow_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_glow_material.emission_enabled = true
-		_glow_material.emission = ZorkaCombat.GLOW_COLOR
-		var eye_mesh: SphereMesh = SphereMesh.new()
-		eye_mesh.radius = 0.065
-		eye_mesh.height = 0.1
-		eye_mesh.radial_segments = 6
-		eye_mesh.rings = 3
-		for side: float in [1.0, -1.0]:
-			var eye: MeshInstance3D = MeshInstance3D.new()
-			eye.name = "GlowEyeL" if side > 0.0 else "GlowEyeR"
-			eye.mesh = eye_mesh
-			eye.material_override = _glow_material
-			eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			# The model's eyes sit at x 0.17, y 1.40, z 1.15 of the model; the attachment follows the head bone.
-			eye.position = rest.affine_inverse() * Vector3(0.17 * side, 1.405, 1.16)
-			eye.visible = false
-			attachment.add_child(eye)
-			_glow_eyes.append(eye)
-		_mouth_light = OmniLight3D.new()
-		_mouth_light.name = "MouthGlow"
-		_mouth_light.light_color = ZorkaCombat.GLOW_COLOR
-		_mouth_light.omni_range = ZorkaCombat.GLOW_LIGHT_RANGE
-		_mouth_light.shadow_enabled = false
-		_mouth_light.position = rest.affine_inverse() * Vector3(0.0, 1.2, 1.3)
-		_mouth_light.visible = false
-		attachment.add_child(_mouth_light)
-	tentacles = ZorkaTentacles.new()
-	tentacles.name = "Tentacles"
-	add_child(tentacles)
-	tentacles.planted.connect(func(_index: int, group: int) -> void: stride.emit(group))
+	return skeleton.global_transform * skeleton.get_bone_global_pose(head) * skeleton.get_bone_global_rest(head).affine_inverse()
+
+
+func face_mesh() -> MeshInstance3D:
+	var model: Node3D = _models.get(ZorkaClips.Kind.QUADRUPED) as Node3D
+	return model.find_child("zorka_hide_face", true, false) as MeshInstance3D if model != null else null
+
+
+func _floor() -> float:
+	return ZorkaCombat.start_of(stage) if ZorkaCombat.allowed_for_stage(stage) else 0.0
+
+
+func _advance_decay(delta: float) -> void:
+	_decay_clock += delta
+	if _decay_dir == 0:
+		return
+	var before: float = decay_time
+	var rate: float = 1.0 if _decay_dir > 0 else ZorkaCombat.REGEN_RATE
+	decay_time = clampf(decay_time + float(_decay_dir) * delta * rate, _floor(), ZorkaCombat.TOTAL)
+	if _decay_dir > 0:
+		if before < ZorkaCombat.HEAD_DROP_AT and decay_time >= ZorkaCombat.HEAD_DROP_AT:
+			face_fell.emit()
+		if before < ZorkaCombat.SCREAM_AT and decay_time >= ZorkaCombat.SCREAM_AT:
+			_one_shot = ""
+			cue(ZorkaClips.Intent.SCREAM)
+		if before < ZorkaCombat.SETTLE_AT and decay_time >= ZorkaCombat.SETTLE_AT:
+			_one_shot = ""
+			var ap: AnimationPlayer = _players.get(ZorkaClips.Kind.QUADRUPED) as AnimationPlayer
+			if ap != null:
+				current_clip = "idle"
+				ap.speed_scale = 1.0
+				ap.play("idle", ZorkaCombat.LEGS_START - ZorkaCombat.SETTLE_AT - 0.05)
+		if decay_time >= ZorkaCombat.TOTAL:
+			_decay_dir = 0
+			combat_finished.emit(true)
+	elif decay_time <= _floor():
+		_decay_dir = 0
+		_apply_decay()
+		_end_decay_look()
+		combat_finished.emit(false)
+		return
+	_apply_decay()
+
+
+## The whole picture of the moment `decay_time` on both models: atlases, parts, the swap, the legs, the eyes.
+func _apply_decay() -> void:
+	if not is_combat():
+		return
+	var t: float = decay_time
+	var quad: Node3D = _models.get(ZorkaClips.Kind.QUADRUPED) as Node3D
+	var quad_shown: float = ZorkaCombat.quadruped_reveal(t)
+	if quad != null:
+		quad.visible = quad_shown > 0.0
+		var pair: Array = ZorkaCombat.body_blend(t)
+		var shake: Vector3 = ZorkaCombat.shudder(t, _decay_clock)
+		quad.rotation = Vector3(shake.x, MODEL_YAW + shake.y, shake.z)
+		for node: Node in quad.find_children("*", "MeshInstance3D", true, false):
+			var mesh: MeshInstance3D = node as MeshInstance3D
+			var reveal: float = _part_reveal(mesh.name, t) * quad_shown
+			mesh.visible = reveal > 0.0
+			var material: ShaderMaterial = mesh.get_surface_override_material(0) as ShaderMaterial
+			if material == null:
+				continue
+			material.set_shader_parameter(&"reveal", reveal)
+			if _is_parts(material):
+				continue
+			if ZorkaCombat.NATIVE_STAGE.has(mesh.name):
+				material.set_shader_parameter(&"albedo_tex", body_texture(ZorkaCombat.NATIVE_STAGE[mesh.name]))
+				material.set_shader_parameter(&"blend", 0.0)
+			else:
+				material.set_shader_parameter(&"albedo_tex", body_texture(int(pair[0])))
+				material.set_shader_parameter(&"albedo_tex_b", body_texture(int(pair[1])))
+				material.set_shader_parameter(&"blend", float(pair[2]))
+	if _eyes_material != null:
+		_eyes_material.emission_energy_multiplier = _eyes_energy * ZorkaCombat.eye_glow(t)
+	var spider: Node3D = _models.get(ZorkaClips.Kind.SPIDER) as Node3D
+	if spider != null:
+		var spider_shown: float = ZorkaCombat.spider_reveal(t)
+		spider.visible = spider_shown > 0.0
+		for node: Node in spider.find_children("*", "MeshInstance3D", true, false):
+			var material: ShaderMaterial = (node as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial
+			if material != null:
+				material.set_shader_parameter(&"reveal", spider_shown)
+	var kind: int = ZorkaClips.Kind.SPIDER if t >= ZorkaCombat.LEGS_START + ZorkaCombat.SWAP_SECONDS * 0.5 else ZorkaClips.Kind.QUADRUPED
+	if kind != _active_kind:
+		_active_kind = kind
+		current_clip = ""
+		_one_shot = ""
+	_pose_legs(t)
+
+
+## The quadruped part at `t`: the face falls at once on the way there and grows back on the way back.
+func _part_reveal(mesh_name: String, t: float) -> float:
+	if mesh_name in ["zorka_hide_face", "zorka_hide_glint"] and _decay_dir >= 0:
+		return ZorkaCombat.face_reveal_forward(t)
+	return ZorkaCombat.part_reveal(mesh_name, t)
+
+
+## While the legs unfold or fold, the spider holds the frame of its `transform` clip that belongs to `t`.
+func _pose_legs(t: float) -> void:
+	var ap: AnimationPlayer = _players.get(ZorkaClips.Kind.SPIDER) as AnimationPlayer
+	if ap == null:
+		return
+	if t < ZorkaCombat.TOTAL - 0.001:
+		if ap.current_animation != "transform":
+			ap.play("transform", 0.0)
+		ap.speed_scale = 0.0
+		ap.seek(ZorkaCombat.legs_clip_time(t), true)
+		if _active_kind == ZorkaClips.Kind.SPIDER:
+			current_clip = "transform"
+	elif ap.current_animation == "transform" and _active_kind == ZorkaClips.Kind.SPIDER:
+		ap.speed_scale = 1.0
+		current_clip = ""
+
+
+## Back to the plain body of her stage, the way `_show_stage` draws it.
+func _end_decay_look() -> void:
+	for kind: int in [ZorkaClips.Kind.QUADRUPED, ZorkaClips.Kind.SPIDER]:
+		var model: Node3D = _models.get(kind) as Node3D
+		if model == null:
+			continue
+		model.rotation = Vector3(0.0, MODEL_YAW, 0.0)
+		for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+			var material: ShaderMaterial = (node as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial
+			if material != null:
+				material.set_shader_parameter(&"reveal", 1.0)
+				material.set_shader_parameter(&"blend", 0.0)
+	if _eyes_material != null:
+		_eyes_material.emission_energy_multiplier = _eyes_energy
+	retract()
+	_show_stage(false)
+
+
+## The spider model is built when the decay first starts, so the swap later costs nothing.
+func _ensure_spider() -> void:
+	if not _models.has(ZorkaClips.Kind.SPIDER):
+		_build(ZorkaClips.Kind.SPIDER)
+		_models[ZorkaClips.Kind.SPIDER].visible = _active_kind == ZorkaClips.Kind.SPIDER
+		_apply_textures(_models[ZorkaClips.Kind.SPIDER], ZorkaClips.Stage.S3)
+
+
+## Every mesh of a model gets the decay shader (the PS1 surface plus blend and dissolve); the glowing eyes keep theirs.
+func _use_decay_materials(model: Node3D) -> void:
+	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh: MeshInstance3D = node as MeshInstance3D
+		var source: Material = mesh.get_surface_override_material(0)
+		if source == null or (source is StandardMaterial3D and (source as StandardMaterial3D).emission_enabled):
+			if source is StandardMaterial3D and mesh.name == "zorka_eyes" and _eyes_material == null:
+				_eyes_material = source as StandardMaterial3D
+				_eyes_energy = _eyes_material.emission_energy_multiplier
+			continue
+		var parts: bool = _is_parts(source)
+		var material: ShaderMaterial = ShaderMaterial.new()
+		material.shader = DECAY_PARTS_SHADER if parts else DECAY_SHADER
+		material.resource_name = source.resource_name
+		material.set_shader_parameter(&"use_texture", true)
+		material.set_shader_parameter(&"alpha_cut", 0.5 if parts else 0.0)
+		for surface: int in mesh.mesh.get_surface_count():
+			mesh.set_surface_override_material(surface, material)
 
 
 # ---- stages and the transformation ---------------------------------------------------------------
@@ -445,13 +544,21 @@ func _build(kind: int) -> void:
 			mesh.set_surface_override_material(surface, own)
 	PsxMaterial.apply_to(model)
 	_pixelate_the_rest(model)
+	# Before the model enters the tree, so the renderer never holds the PS1 materials these replace.
+	if kind in [ZorkaClips.Kind.QUADRUPED, ZorkaClips.Kind.SPIDER]:
+		_use_decay_materials(model)
 	add_child(model)
 	_models[kind] = model
 	var ap: AnimationPlayer = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	_players[kind] = ap
 	_set_loops(ap, kind)
-	if kind == ZorkaClips.Kind.QUADRUPED:
-		_build_combat(model)
+	if kind == ZorkaClips.Kind.SPIDER:
+		var skeleton: Skeleton3D = model.find_child("Skeleton3D", true, false) as Skeleton3D
+		if skeleton != null:
+			_leg_reach = ZorkaLegReach.new()
+			_leg_reach.name = "LegReach"
+			_leg_reach.active = false
+			skeleton.add_child(_leg_reach)
 
 
 ## Materials the PS1 shader cannot stand in for (glowing eyes, the cut-out small parts) still look at their pixels.
@@ -488,8 +595,8 @@ func _apply_quadruped_parts() -> void:
 		node.visible = ZorkaClips.part_shown(node.name, stage)
 
 
-func _apply_textures(model: Node3D) -> void:
-	var body: Texture2D = _texture(ZorkaClips.BODY_TEXTURE[stage])
+func _apply_textures(model: Node3D, for_stage: int = -1) -> void:
+	var body: Texture2D = _texture(ZorkaClips.BODY_TEXTURE[stage if for_stage < 0 else for_stage])
 	var parts: Texture2D = _texture(ZorkaClips.PARTS_TEXTURE)
 	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh: MeshInstance3D = node as MeshInstance3D
@@ -501,6 +608,11 @@ func _apply_textures(model: Node3D) -> void:
 			(material as ShaderMaterial).set_shader_parameter(&"use_texture", true)
 		elif material is StandardMaterial3D:
 			(material as StandardMaterial3D).albedo_texture = texture
+
+
+## The body atlas of a stage.
+static func body_texture(of_stage: int) -> Texture2D:
+	return _texture(ZorkaClips.BODY_TEXTURE[clampi(of_stage, ZorkaClips.Stage.S0, ZorkaClips.Stage.S4)])
 
 
 func _is_parts(material: Material) -> bool:

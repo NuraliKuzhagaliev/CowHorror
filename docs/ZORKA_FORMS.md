@@ -65,10 +65,10 @@ are sent. Unused on purpose: `graze` and `bash_door` (call `form.cue(Intent.BASH
   plays a sound or shakes the camera on it yet.
 
 ## Combat form (2026-12-16)
-A hunting cow (S0-S2) changes within 10 m of her prey (1.3 s: red eyes and mouth, swelling, red tentacles, lift) and runs
-on eight code-built tentacles at `DifficultyTable.combat_chase_speed` (the old chase speed); in the cow body she trots.
-Back to a cow when not hunting and nobody is within 40 m. Scheme: header of `zorka_form.gd`; rules `zorka_combat.gd`;
-kill-scene hooks `Zorka.caught_player`, `reach_for`, `retract`, `release_hold`. Tests: `test_zorka_combat*.gd`.
+A hunting cow (S0-S2) decays within 10 m of her prey on one 5.6 s timeline (`zorka_combat.gd`): S0->S1 tear, S1->S2 skull
+(her face falls off as a `ZorkaHead` prop and stays), spine, then the S3 spider model unfolds its legs. She trots meanwhile,
+stands for the legs, then runs at `DifficultyTable.combat_chase_speed`. Alone (25 m) for 4 s she regenerates back (4 s, the
+face melts). Hooks: `Zorka.caught_player`, `reach_for`/`retract` (S3 leg bones), `release_hold`. Tests: `test_zorka_combat*.gd`.
 
 ## Not done or not checked
 

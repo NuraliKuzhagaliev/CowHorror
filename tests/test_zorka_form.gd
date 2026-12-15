@@ -152,8 +152,10 @@ func test_the_body_keeps_the_ps1_look() -> void:
 	var glow: StandardMaterial3D = eyes.get_surface_override_material(0) as StandardMaterial3D
 	assert_not_null(glow)
 	assert_eq(glow.texture_filter, BaseMaterial3D.TEXTURE_FILTER_NEAREST, "the glowing eyes keep their pixels")
-	var rim: StandardMaterial3D = form.part("zorka_face_rim_s2").get_surface_override_material(0) as StandardMaterial3D
-	assert_eq(rim.texture_filter, BaseMaterial3D.TEXTURE_FILTER_NEAREST, "so do the cut-out small parts")
+	# The cut-out small parts wear the decay shader for parts (nearest filter, alpha cut, both faces).
+	var rim: ShaderMaterial = form.part("zorka_face_rim_s2").get_surface_override_material(0) as ShaderMaterial
+	assert_eq(rim.shader, ZorkaForm.DECAY_PARTS_SHADER, "so do the cut-out small parts")
+	assert_eq(rim.get_shader_parameter(&"alpha_cut"), 0.5)
 
 
 func test_the_model_looks_down_minus_z() -> void:
