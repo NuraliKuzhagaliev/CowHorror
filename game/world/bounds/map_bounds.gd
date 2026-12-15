@@ -1,0 +1,480 @@
+class_name MapBounds
+extends Node3D
+## Keeps a level impossible to break by walking (docs/MAP_RULES.md). Added by every level with `add_to`.
+## Every peer builds the same invisible walls; the host alone watches players, vehicles and items and brings back
+## whatever left the map, went into deep water or got stuck. Each peer shows its own player a hint near the edge.
+
+## Host: a body was brought back, with the message key that was shown.
+signal returned(body: Node3D, message_key: String)
+
+const GROUP: StringName = &"map_bounds"
+const NODE_NAME: String = "MapBounds"
+const MSG_OUT: String = "MSG_OUT_OF_BOUNDS"
+const MSG_WATER: String = "MSG_DEEP_WATER"
+const MSG_STUCK: String = "MSG_UNSTUCK"
+const HINT_KEY: String = "MSG_BOUNDS_EDGE"
+## The host looks this often.
+const CHECK_EVERY: float = 0.25
+## After a return nothing is judged this long (the new pose has to arrive from its owner).
+const GRACE_SECONDS: float = 2.0
+## Nothing is judged this long after the level appears (bodies are still being moved to the spawn).
+const START_QUIET_SECONDS: float = 1.0
+## Inside solid geometry this long = stuck.
+const EMBEDDED_SECONDS: float = 2.0
+## Remembered safe spots keep this far from the wall, from each other, and this many are kept.
+const SAFE_EDGE: float = 1.5
+const SAFE_SPACING: float = 2.0
+const SAFE_HISTORY: int = 8
+## A body that moved less than this while pushing has not got anywhere.
+const STUCK_RADIUS: float = 0.35
+const PUSH_EVERY: float = 0.4
+const PUSH_TIMEOUT: float = 1.0
+const BOXED_DIRECTIONS: int = 8
+## Moved further than this between two looks = put there by the game (reload, story): old safe spots are dropped.
+const JUMP: float = 20.0
+
+@export var config: MapBoundsConfig
+
+## The corners of the wall ring (world x, z).
+var ring: PackedVector2Array = PackedVector2Array()
+var body: StaticBody3D
+
+var _check_clock: float = 0.0
+var _quiet: float = START_QUIET_SECONDS
+## By instance id of the player, vehicle or item.
+var _grace: Dictionary[int, float] = {}
+var _safe: Dictionary[int, Array] = {}
+var _embedded: Dictionary[int, float] = {}
+var _seen: Dictionary[int, Vector3] = {}
+## Host, by peer id: seconds since that owner said it is pushing, and for how long it has stayed on one spot.
+var _push_age: Dictionary[int, float] = {}
+var _anchor: Dictionary[int, Vector3] = {}
+var _anchor_time: Dictionary[int, float] = {}
+var _push_clock: float = 0.0
+var _hint: CanvasLayer
+var _hint_shade: ColorRect
+var _hint_label: Label
+
+
+## The one line a level needs, at the end of its `_ready`.
+static func add_to(level: Node, bounds_config: MapBoundsConfig) -> MapBounds:
+	var made: MapBounds = MapBounds.new()
+	made.name = NODE_NAME
+	made.config = bounds_config
+	level.add_child(made)
+	return made
+
+
+func _ready() -> void:
+	add_to_group(GROUP)
+	if config == null or config.outline.size() < 3:
+		push_error("MapBounds: no outline in %s" % get_path())
+		set_physics_process(false)
+		return
+	ring = config.ring()
+	_build_walls()
+
+
+# ---- questions ----------------------------------------------------------------------------
+
+func contains(point: Vector3) -> bool:
+	return Geometry2D.is_point_in_polygon(Vector2(point.x, point.z), ring)
+
+
+## Flat distance from a point to the wall.
+func edge_distance(point: Vector3) -> float:
+	var flat: Vector2 = Vector2(point.x, point.z)
+	var best: float = INF
+	for index: int in ring.size():
+		var near: Vector2 = Geometry2D.get_closest_point_to_segment(flat, ring[index], ring[(index + 1) % ring.size()])
+		best = minf(best, flat.distance_to(near))
+	return best
+
+
+func is_out(point: Vector3) -> bool:
+	return point.y < config.kill_y or not contains(point)
+
+
+func deep_water_at(point: Vector3) -> MapWaterZone:
+	for zone: MapWaterZone in config.water:
+		if zone.is_too_deep(point):
+			return zone
+	return null
+
+
+func _is_wet(point: Vector3) -> bool:
+	for zone: MapWaterZone in config.water:
+		if zone.is_wet(point):
+			return true
+	return false
+
+
+# ---- walls --------------------------------------------------------------------------------
+
+## One static body with a box per edge: its inner face is the ring, its thickness is outside.
+func _build_walls() -> void:
+	body = StaticBody3D.new()
+	body.name = "Walls"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.add_to_group(GROUP)
+	add_child(body)
+	var bottom: float = config.kill_y - 2.0
+	var height: float = config.wall_top - bottom
+	var thick: float = config.wall_thickness
+	for index: int in ring.size():
+		var from: Vector2 = ring[index]
+		var to: Vector2 = ring[(index + 1) % ring.size()]
+		var along: Vector2 = (to - from).normalized()
+		var out: Vector2 = Vector2(-along.y, along.x)
+		if Geometry2D.is_point_in_polygon((from + to) / 2.0 + out * 0.05, ring):
+			out = -out
+		# Only outward corners get longer boxes: at an inward corner the extra would stick into the map.
+		var head: float = _corner_extra(index)
+		var tail: float = _corner_extra((index + 1) % ring.size())
+		var centre: Vector2 = (from + to) / 2.0 + along * (tail - head) / 2.0 + out * thick / 2.0
+		var shape: CollisionShape3D = CollisionShape3D.new()
+		var box: BoxShape3D = BoxShape3D.new()
+		box.size = Vector3(from.distance_to(to) + head + tail, height, thick)
+		shape.shape = box
+		shape.position = Vector3(centre.x, bottom + height / 2.0, centre.y)
+		shape.rotation.y = atan2(-along.y, along.x)
+		body.add_child(shape)
+
+
+func _corner_extra(corner: int) -> float:
+	var here: Vector2 = ring[corner]
+	var before: Vector2 = ring[(corner - 1 + ring.size()) % ring.size()]
+	var after: Vector2 = ring[(corner + 1) % ring.size()]
+	var turn: float = (here - before).angle_to(after - here)
+	# Turning the same way as the ring runs: the corner points outwards.
+	if turn * _signed_area() <= 0.0:
+		return 0.0
+	return minf(config.wall_thickness * tan(absf(turn) / 2.0), config.wall_thickness * 3.0)
+
+
+func _signed_area() -> float:
+	var sum: float = 0.0
+	for index: int in ring.size():
+		sum += ring[index].cross(ring[(index + 1) % ring.size()])
+	return sum / 2.0
+
+
+# ---- every tick ---------------------------------------------------------------------------
+
+func _physics_process(delta: float) -> void:
+	_own_player_tick(delta)
+	if not multiplayer.is_server():
+		return
+	for peer: int in _push_age:
+		_push_age[peer] += delta
+	_quiet = maxf(_quiet - delta, 0.0)
+	_check_clock += delta
+	if _check_clock < CHECK_EVERY:
+		return
+	var passed: float = _check_clock
+	_check_clock = 0.0
+	for id: int in _grace.keys():
+		_grace[id] -= passed
+		if _grace[id] <= 0.0:
+			_grace.erase(id)
+	if _quiet > 0.0:
+		return
+	_watch_players(passed)
+	_watch_vehicles()
+	_watch_items()
+
+
+func _mine(group: StringName) -> Array[Node]:
+	var found: Array[Node] = []
+	for node: Node in get_tree().get_nodes_in_group(group):
+		# The same session only (a test runs a host and a client side by side in one tree).
+		if node.multiplayer == multiplayer:
+			found.append(node)
+	return found
+
+
+func _space() -> PhysicsDirectSpaceState3D:
+	return get_world_3d().direct_space_state
+
+
+## The level of the same session that the body is in, or null.
+static func of(node: Node) -> MapBounds:
+	for found: Node in node.get_tree().get_nodes_in_group(GROUP):
+		if found is MapBounds and found.multiplayer == node.multiplayer:
+			return found as MapBounds
+	return null
+
+
+## A body that the game itself moved far (to a checkpoint, by a story beat) starts its memory anew.
+func _note_jump(id: int, at: Vector3) -> void:
+	if _seen.has(id) and _seen[id].distance_to(at) > JUMP and not is_out(at) and deep_water_at(at) == null:
+		_safe.erase(id)
+	_seen[id] = at
+
+
+# ---- players ------------------------------------------------------------------------------
+
+func _watch_players(passed: float) -> void:
+	if CutscenePlayer.is_any_running():
+		_anchor.clear()
+		_embedded.clear()
+		return
+	for node: Node in _mine(&"players"):
+		var player: Player = node as Player
+		if player == null or not player.is_inside_tree():
+			continue
+		var peer: int = player.get_multiplayer_authority()
+		var id: int = player.get_instance_id()
+		var ride: Vehicle = Vehicle.of_peer(peer, get_tree())
+		if ride != null:
+			# Getting off later, the nearest safe place is where the vehicle last was, not where they got on.
+			var driven: Array = _safe.get(ride.get_instance_id(), [])
+			if not driven.is_empty():
+				_remember(id, driven.back() as Vector3)
+			_seen[id] = player.global_position
+		if _grace.has(id) or player.is_dead or ride != null or player.is_riding() or player.hiding.is_in_spot() or player.is_climbing:
+			_anchor.erase(peer)
+			_embedded.erase(id)
+			continue
+		var at: Vector3 = player.global_position
+		_note_jump(id, at)
+		var zone: MapWaterZone = deep_water_at(at)
+		if is_out(at):
+			_return_player(player, MSG_OUT, _safe_spot(player, 0.0))
+		elif zone != null:
+			_return_player(player, MSG_WATER, zone.return_to if zone.has_return_point else _safe_spot(player, 0.0))
+		elif _stuck_inside(player, id, passed) or _stuck_pushing(player, peer, passed):
+			_return_player(player, MSG_STUCK, _safe_spot(player, SAFE_SPACING * 0.75))
+		elif _is_safe_footing(at, SAFE_EDGE) and player.fits_at(at):
+			_remember(id, at)
+
+
+func _return_player(player: Player, message_key: String, to: Vector3) -> void:
+	var peer: int = player.get_multiplayer_authority()
+	if peer != multiplayer.get_unique_id() and not multiplayer.get_peers().has(peer):
+		return
+	_grace[player.get_instance_id()] = GRACE_SECONDS
+	_anchor.erase(peer)
+	_embedded.erase(player.get_instance_id())
+	player.respawn.rpc_id(peer, to)
+	player.show_message(message_key)
+	returned.emit(player, message_key)
+
+
+## The newest remembered spot at least `away` metres from the body, else where the level starts.
+func _safe_spot(player: Player, away: float) -> Vector3:
+	var history: Array = _safe.get(player.get_instance_id(), [])
+	for index: int in range(history.size() - 1, -1, -1):
+		var spot: Vector3 = history[index]
+		if spot.distance_to(player.global_position) >= away and player.fits_at(spot):
+			return spot + Vector3.UP * 0.1
+	return spawn_spot()
+
+
+func spawn_spot() -> Vector3:
+	var level: Node = get_parent()
+	if level != null and level.get(&"spawn_point") is Vector3:
+		return level.get(&"spawn_point") as Vector3
+	return config.fallback_spawn
+
+
+func _remember(id: int, at: Vector3) -> void:
+	var history: Array = _safe.get_or_add(id, [])
+	if not history.is_empty() and (history.back() as Vector3).distance_to(at) < SAFE_SPACING:
+		return
+	history.append(at)
+	if history.size() > SAFE_HISTORY:
+		history.pop_front()
+
+
+## Solid level ground right under the feet, inside the walls with room to spare, and dry.
+func _is_safe_footing(at: Vector3, edge: float) -> bool:
+	if not contains(at) or at.y < config.kill_y or _is_wet(at) or edge_distance(at) < edge:
+		return false
+	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.4, at + Vector3.DOWN * 0.4, 1)
+	var hit: Dictionary = _space().intersect_ray(ray)
+	if hit.is_empty() or (hit["normal"] as Vector3).y < 0.7:
+		return false
+	var floor_body: Object = hit["collider"]
+	return floor_body is StaticBody3D and not floor_body is AnimatableBody3D
+
+
+## The body's lower half overlaps fixed level geometry and stays there.
+func _stuck_inside(player: Player, id: int, passed: float) -> bool:
+	var probe: CapsuleShape3D = CapsuleShape3D.new()
+	probe.radius = 0.15
+	probe.height = 0.5
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	query.shape = probe
+	query.collision_mask = 1
+	query.transform = Transform3D(Basis(), player.global_position + Vector3.UP * 0.6)
+	var inside: bool = false
+	for hit: Dictionary in _space().intersect_shape(query, 8):
+		var found: Object = hit["collider"]
+		# Doors and vehicles move and push bodies themselves.
+		if found is StaticBody3D and not found is AnimatableBody3D:
+			inside = true
+	if not inside:
+		_embedded.erase(id)
+		return false
+	_embedded[id] = float(_embedded.get(id, 0.0)) + passed
+	return _embedded[id] >= EMBEDDED_SECONDS
+
+
+## The owner keeps pushing, the body keeps its place, and it is boxed in or hanging over nothing.
+func _stuck_pushing(player: Player, peer: int, passed: float) -> bool:
+	if float(_push_age.get(peer, INF)) > PUSH_TIMEOUT:
+		_anchor.erase(peer)
+		return false
+	var at: Vector3 = player.global_position
+	if not _anchor.has(peer) or _anchor[peer].distance_to(at) > STUCK_RADIUS:
+		_anchor[peer] = at
+		_anchor_time[peer] = 0.0
+		return false
+	_anchor_time[peer] += passed
+	return _anchor_time[peer] >= config.stuck_seconds and is_wedged(player)
+
+
+## Walking into a wall or a dead end is not being stuck: every direction has to be shut, or there is no ground.
+func is_wedged(player: Player) -> bool:
+	var at: Vector3 = player.global_position
+	# A teammate under the feet (layer 2) is ground too.
+	var down: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.4, at + Vector3.DOWN * 0.4, 3, [player.get_rid()])
+	if _space().intersect_ray(down).is_empty():
+		return true
+	var from: Transform3D = player.global_transform
+	var step: Vector3 = Vector3.UP * player.step_height
+	if not player.test_move(from, step):
+		from = from.translated(step)
+	var shut: int = 0
+	for index: int in 8:
+		var way: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, TAU * index / 8.0) * STUCK_RADIUS
+		if player.test_move(from, way):
+			shut += 1
+	return shut >= BOXED_DIRECTIONS
+
+
+# ---- the owner's side ---------------------------------------------------------------------
+
+func _own_player_tick(delta: float) -> void:
+	var own: Player = null
+	for node: Node in _mine(&"players"):
+		if node is Player and node.is_multiplayer_authority() and not (node as Player).is_dead:
+			own = node as Player
+	_update_hint(own)
+	_push_clock -= delta
+	if own == null or _push_clock > 0.0 or own.input_locked or own.vehicle != null or own.hiding.is_in_spot():
+		return
+	if Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back").is_zero_approx():
+		return
+	_push_clock = PUSH_EVERY
+	report_push()
+
+
+## Says that this peer's player is pressing a movement key (the host cannot see the keys).
+func report_push() -> void:
+	if multiplayer.is_server():
+		_push_age[multiplayer.get_unique_id()] = 0.0
+	else:
+		_receive_push.rpc_id(1)
+
+
+@rpc("any_peer", "call_remote", "unreliable")
+func _receive_push() -> void:
+	if multiplayer.is_server():
+		_push_age[multiplayer.get_remote_sender_id()] = 0.0
+
+
+## 0 far from the wall, 1 against it.
+func hint_strength(point: Vector3) -> float:
+	if config.edge_warning <= 0.0:
+		return 0.0
+	return clampf(1.0 - edge_distance(point) / config.edge_warning, 0.0, 1.0)
+
+
+func _update_hint(own: Player) -> void:
+	var strength: float = 0.0 if own == null else hint_strength(own.global_position)
+	if _hint == null:
+		if strength <= 0.0:
+			return
+		_build_hint()
+	_hint.visible = strength > 0.0
+	_hint_shade.color.a = strength * 0.55
+	_hint_label.modulate.a = clampf(strength * 2.0, 0.0, 1.0)
+
+
+func _build_hint() -> void:
+	_hint = CanvasLayer.new()
+	_hint.name = "EdgeHint"
+	add_child(_hint)
+	_hint_shade = ColorRect.new()
+	_hint_shade.color = Color(0.0, 0.0, 0.0, 0.0)
+	_hint_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hint.add_child(_hint_shade)
+	_hint_label = Label.new()
+	_hint_label.text = HINT_KEY
+	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Below the crosshair, above the item bar.
+	_hint_label.anchor_top = 0.55
+	_hint_label.anchor_bottom = 0.8
+	_hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hint_label.add_theme_constant_override(&"outline_size", 4)
+	_hint_label.add_theme_color_override(&"font_outline_color", Color.BLACK)
+	_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.add_child(_hint_label)
+
+
+# ---- vehicles and items -------------------------------------------------------------------
+
+func _watch_vehicles() -> void:
+	for node: Node in _mine(&"vehicles"):
+		var ride: Vehicle = node as Vehicle
+		if ride == null or not ride.is_inside_tree() or ride.is_wrecked or _grace.has(ride.get_instance_id()):
+			continue
+		var id: int = ride.get_instance_id()
+		var at: Vector3 = ride.global_position
+		_note_jump(id, at)
+		var zone: MapWaterZone = deep_water_at(at)
+		if not is_out(at) and zone == null:
+			# The first look keeps where the level put it.
+			if not _safe.has(id) or _is_safe_footing(at, SAFE_EDGE * 2.0):
+				_remember(id, at)
+			continue
+		var history: Array = _safe.get(id, [])
+		var to: Vector3 = history.back() if not history.is_empty() else spawn_spot()
+		if zone != null and zone.has_return_point:
+			to = zone.return_to
+		_grace[id] = GRACE_SECONDS
+		var riders: Array[int] = ride.occupants.duplicate()
+		# A client's body is still out there for a moment after its seat is taken away: do not judge it.
+		for player: Node in _mine(&"players"):
+			if riders.has(player.get_multiplayer_authority()):
+				_grace[player.get_instance_id()] = GRACE_SECONDS
+		ride.return_to(to + Vector3.UP * 0.3)
+		for player: Node in _mine(&"players"):
+			if riders.has(player.get_multiplayer_authority()):
+				(player as Player).show_message(MSG_WATER if zone != null else MSG_OUT)
+		returned.emit(ride, MSG_WATER if zone != null else MSG_OUT)
+
+
+func _watch_items() -> void:
+	for node: Node in _mine(WorldItem.GROUP):
+		var item: WorldItem = node as WorldItem
+		if item == null or item.state != WorldItem.State.IN_WORLD or item.dormant:
+			continue
+		var id: int = item.get_instance_id()
+		var at: Vector3 = item.global_position
+		_note_jump(id, at)
+		if not is_out(at) and deep_water_at(at) == null:
+			if item.linear_velocity.length_squared() < 0.04 and not _is_wet(at):
+				_safe[id] = [at]
+			continue
+		var history: Array = _safe.get(id, [])
+		var to: Vector3 = history[0] if not history.is_empty() else item.home
+		if is_out(to) or deep_water_at(to) != null:
+			to = spawn_spot()
+		item.put_back(to + Vector3.UP * 0.2)
+		returned.emit(item, MSG_OUT)

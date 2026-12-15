@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://game/world/bounds/map_bounds.gd" id="bounds_script"]
+[ext_resource type="Resource" path="res://levels/sandbox/bounds.tres" id="bounds_cfg"]
 [ext_resource type="Script" path="res://game/interaction/climbable.gd" id="2_powch"]
 [ext_resource type="Script" path="res://game/interaction/interactable.gd" id="3_0psug"]
 [ext_resource type="PackedScene" path="res://game/interaction/door.tscn" id="4_hrvvi"]
@@ -267,3 +269,7 @@ script = ExtResource("7_6fwow")
 [node name="MonsterDummy" type="MeshInstance3D" parent="." unique_id=1244074148 groups=["monsters"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 1.1, -10)
 mesh = SubResource("CapsuleMesh_p1wtp")
+
+[node name="MapBounds" type="Node3D" parent="."]
+script = ExtResource("bounds_script")
+config = ExtResource("bounds_cfg")

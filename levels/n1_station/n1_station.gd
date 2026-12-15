@@ -51,6 +51,7 @@ func _ready() -> void:
 	_build_checkpoints()
 	StartKit.place(self, spawn_point + Vector3(2.0, 0.0, 0.0), CHAPTER)
 	_build_story()
+	MapBounds.add_to(self, preload("res://levels/n1_station/bounds.tres"))
 	# The cow here is the story's own: the Director neither sends nor recalls her (it is a shared node of Main).
 	if MonsterDirector.current != null:
 		_was_scripted = MonsterDirector.current.scripted

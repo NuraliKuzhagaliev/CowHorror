@@ -43,6 +43,7 @@ func _ready() -> void:
 	_build_atmosphere()
 	StartKit.place(self, spawn_point + Vector3(2.0, 0.0, 0.0), 2)
 	_build_story()
+	MapBounds.add_to(self, preload("res://levels/ch2_police/bounds.tres"))
 
 
 # ---- shell --------------------------------------------------------------------------------

@@ -15,6 +15,8 @@ const CAR_MODEL: PackedScene = preload("res://assets/models/vehicles/car.glb")
 const GRAVITY: float = 20.0
 ## Below this height a vehicle is out of the world and is put back where it last stood on a floor.
 const VOID_Y: float = -50.0
+## A head-on hit on the invisible map wall throws the vehicle back with this share of its speed.
+const BOUNDS_BOUNCE: float = 0.2
 const SEND_EVERY_TICKS: int = 2
 const SMOOTHING: float = 12.0
 const EXIT_DISTANCE: float = 1.7
@@ -381,7 +383,12 @@ func seat_transform(seat: int) -> Transform3D:
 ## Where a rider who gets off lands: beside the vehicle.
 func exit_point(seat: int) -> Vector3:
 	var side: float = -1.0 if seat_offsets[seat].x <= 0.0 else 1.0
-	return global_position + global_basis.x * side * EXIT_DISTANCE + Vector3.UP * 0.2
+	var beside: Vector3 = global_basis.x * side * EXIT_DISTANCE
+	var bounds: MapBounds = MapBounds.of(self) if is_inside_tree() else null
+	if bounds != null and not bounds.contains(global_position + beside):
+		# Parked along the edge of the map: the other side, else on the spot.
+		beside = -beside if bounds.contains(global_position - beside) else Vector3.ZERO
+	return global_position + beside + Vector3.UP * 0.2
 
 
 func driver() -> int:
@@ -424,6 +431,12 @@ func _simulate(delta: float) -> void:
 	_react_to_hit(before)
 	_update_surface(delta)
 	_recover_from_the_void()
+
+
+## Host only: brings the vehicle back to `at`, empty (MapBounds).
+func return_to(at: Vector3) -> void:
+	if multiplayer.is_server():
+		_restore.rpc(at, rotation.y, health, is_wrecked, rams)
 
 
 ## A vehicle that left the map (a gap in the level, the steppe's edge) comes back to where it last stood.
@@ -477,6 +490,13 @@ func _react_to_hit(speed_before: float) -> void:
 	for index: int in get_slide_collision_count():
 		var hit: KinematicCollision3D = get_slide_collision(index)
 		if absf(hit.get_normal().y) > 0.7:
+			continue
+		var wall: Node = hit.get_collider() as Node
+		if wall != null and wall.is_in_group(MapBounds.GROUP):
+			# The edge of the map never crashes or throws a rider: a head-on hit only pushes back.
+			if absf(speed_before) > 2.0 and (-global_basis.z * signf(speed_before)).dot(hit.get_normal()) < -0.5:
+				speed = -speed_before * BOUNDS_BOUNCE
+				return
 			continue
 		var gate: VehicleBreakable = hit.get_collider() as VehicleBreakable
 		if gate != null and absf(speed_before) >= gate.min_speed:

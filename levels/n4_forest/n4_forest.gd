@@ -43,6 +43,7 @@ func _ready() -> void:
 	story.name = "Story"
 	add_child(story)
 	story.setup(self, narrator)
+	MapBounds.add_to(self, preload("res://levels/n4_forest/bounds.tres"))
 	if multiplayer.is_server():
 		forest.bake_navigation()
 

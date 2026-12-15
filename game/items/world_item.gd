@@ -293,6 +293,12 @@ func _apply_ring_sound() -> void:
 	Sfx.play_at(self, "hit_metal", global_position, -2.0, 1.6, 30.0)
 
 
+## Host only: an item that left the map lies down again at a safe spot (MapBounds).
+func put_back(at: Vector3) -> void:
+	if multiplayer.is_server() and state == State.IN_WORLD:
+		_apply_released.rpc(at, Vector3.ZERO)
+
+
 ## Host only: thrown. Only a throw lights a firecracker's fuse; dropping one is safe.
 func throw(at: Vector3, velocity: Vector3) -> void:
 	release(at, velocity)

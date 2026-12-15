@@ -67,6 +67,7 @@ func _ready() -> void:
 	_guard_key_items()
 	StartKit.place(self, spawn_point + Vector3(2.0, 0.0, 0.0), CHAPTER)
 	add_child(RoomReverb.new())
+	MapBounds.add_to(self, preload("res://levels/n2_farm/bounds.tres"))
 
 
 func _module(node: Node, node_name: String) -> Variant:
