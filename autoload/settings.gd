@@ -17,6 +17,7 @@ const SECTION: String = "player"
 const BUS_SFX: StringName = &"SFX"
 const BUS_VOICE: StringName = &"Voice"
 const BUS_MUSIC: StringName = &"Music"
+const BUS_AMBIENCE: StringName = &"Ambience"
 
 var field_of_view: float = 75.0
 var mouse_sensitivity: float = 2.0
@@ -39,6 +40,7 @@ var volume_master: float = 1.0
 var volume_sfx: float = 1.0
 var volume_voice: float = 1.0
 var volume_music: float = 1.0
+var volume_ambience: float = 1.0
 ## PS1 look: how much vertices jitter and textures warp (PsxMaterial.globals_for), then switches.
 ## The shaders read them as global parameters (psx_*).
 var psx_effect: PsxMaterial.Effect = PsxMaterial.Effect.DEFAULT
@@ -57,6 +59,7 @@ var _keys: PackedStringArray = [
 	"field_of_view", "mouse_sensitivity", "invert_y", "crouch_toggle", "head_bob", "camera_shake",
 	"subtitles", "hints", "voice_mode", "voice_gate", "mic_detection", "volume_master", "volume_sfx",
 	"volume_voice", "volume_music", "psx_effect", "psx_dither", "psx_vignette", "quality", "subtitle_size",
+	"volume_ambience",
 ]
 
 
@@ -77,7 +80,7 @@ func load_from_disk() -> void:
 	mic_detection = migrate_mic_detection(config.get_value(SECTION, "mic_detection", mic_detection))
 	var stored_effect: Variant = config.get_value(SECTION, "psx_effect") if config.has_section_key(SECTION, "psx_effect") else null
 	psx_effect = migrate_psx_effect(stored_effect, config.get_value(SECTION, "psx_jitter", 1.0), config.get_value(SECTION, "psx_affine", true))
-	for key: String in ["field_of_view", "mouse_sensitivity", "camera_shake", "voice_gate", "volume_master", "volume_sfx", "volume_voice", "volume_music"]:
+	for key: String in ["field_of_view", "mouse_sensitivity", "camera_shake", "voice_gate", "volume_master", "volume_sfx", "volume_voice", "volume_music", "volume_ambience"]:
 		if not is_finite(float(get(key))):
 			set(key, 1.0 if key.begins_with("volume") else 75.0 if key == "field_of_view" else 2.0 if key == "mouse_sensitivity" else 0.02 if key == "voice_gate" else 1.0)
 	field_of_view = clampf(field_of_view, 60.0, 100.0)
@@ -87,7 +90,7 @@ func load_from_disk() -> void:
 	voice_mode = clampi(int(voice_mode), 0, VoiceMode.size() - 1) as VoiceMode
 	quality = clampi(quality, Quality.LOW, Quality.HIGH)
 	subtitle_size = clampf(subtitle_size if is_finite(subtitle_size) else 1.0, 0.8, 1.8)
-	for key: String in ["volume_master", "volume_sfx", "volume_voice", "volume_music"]:
+	for key: String in ["volume_master", "volume_sfx", "volume_voice", "volume_music", "volume_ambience"]:
 		set(key, clampf(float(get(key)), 0.0, 1.0))
 
 
@@ -130,13 +133,14 @@ func save_voice() -> void:
 	save()
 
 
-## Puts the volumes and the PS1 switches to work.
+## Puts the volumes and the PS1 switches to work. The buses, their effects and base levels are AudioMix's.
 func apply() -> void:
-	_ensure_buses()
-	_set_volume(&"Master", volume_master)
-	_set_volume(BUS_SFX, volume_sfx)
-	_set_volume(BUS_VOICE, volume_voice)
-	_set_volume(BUS_MUSIC, volume_music)
+	AudioMix.ensure_buses()
+	AudioMix.set_volume(AudioMix.MASTER, volume_master)
+	AudioMix.set_volume(BUS_SFX, volume_sfx)
+	AudioMix.set_volume(BUS_VOICE, volume_voice)
+	AudioMix.set_volume(BUS_MUSIC, volume_music)
+	AudioMix.set_volume(BUS_AMBIENCE, volume_ambience)
 	var psx: Dictionary[StringName, Variant] = PsxMaterial.globals_for(psx_effect)
 	for parameter: StringName in psx:
 		_set_shader(parameter, psx[parameter])
@@ -171,22 +175,6 @@ func flashlight_shadows() -> bool:
 ## Whether the mist is drawn.
 func fog_enabled() -> bool:
 	return quality != Quality.LOW
-
-
-func _ensure_buses() -> void:
-	for bus_name: StringName in [BUS_SFX, BUS_VOICE, BUS_MUSIC]:
-		if AudioServer.get_bus_index(bus_name) < 0:
-			AudioServer.add_bus()
-			var index: int = AudioServer.bus_count - 1
-			AudioServer.set_bus_name(index, bus_name)
-			AudioServer.set_bus_send(index, &"Master")
-
-
-func _set_volume(bus_name: StringName, linear: float) -> void:
-	var index: int = AudioServer.get_bus_index(bus_name)
-	if index >= 0:
-		AudioServer.set_bus_volume_db(index, linear_to_db(maxf(linear, 0.0001)))
-		AudioServer.set_bus_mute(index, linear <= 0.0)
 
 
 ## The value a PS1 shader parameter was last given (the renderer cannot be asked when headless).

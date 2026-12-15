@@ -99,6 +99,7 @@ SET_VOLUME_MASTER,Master volume,Общая громкость
 SET_VOLUME_SFX,Effects volume,Громкость эффектов
 SET_VOLUME_VOICE,Voice volume,Громкость голоса
 SET_VOLUME_MUSIC,Music volume,Громкость музыки
+SET_VOLUME_AMBIENCE,Ambience volume,Громкость окружения
 SET_MOUSE_SENSITIVITY,Mouse sensitivity,Чувствительность мыши
 SET_FIELD_OF_VIEW,Field of view,Поле зрения
 SET_INVERT_Y,Invert Y axis,Инвертировать ось Y

@@ -1,0 +1,150 @@
+file,licence,author,source_url,retrieved,notes
+music/lib/ambience_hall.ogg,cc0,congusbongus,https://opengameart.org/content/abandoned-passages-horror-ambience-loop,2026-12-12,converted by tools/import_sfx.py
+music/lib/chase_infestation.ogg,cc0,Joth,https://opengameart.org/content/ambience-pack-1-sci-fi-horror,2026-12-12,converted by tools/import_sfx.py
+music/lib/drone_cavern.ogg,cc0,Paul Wortmann,https://opengameart.org/content/dark-cavern-ambient,2026-12-12,converted by tools/import_sfx.py
+sfx/breathing_placeholder.wav,own,CowHorror,,2026-12-12,generated placeholder
+sfx/cow/cow_alert_1.wav,cc0,own; Ogrebane; Kenney,https://opengameart.org/content/monster-sound-effects-pack ; https://kenney.nl/assets/impact-sounds,2026-12-16,own growl and snort + monster_snarl pitched down (Ogrebane) + impact_punch_heavy (Kenney) + own cow_moo
+sfx/cow/cow_alert_2.wav,cc0,own; Ogrebane; Kenney,https://opengameart.org/content/monster-sound-effects-pack ; https://kenney.nl/assets/impact-sounds,2026-12-16,own growl and snort + monster_snarl pitched down (Ogrebane) + impact_punch_heavy (Kenney) + own cow_moo
+sfx/cow/cow_alert_3.wav,cc0,own; Ogrebane; Kenney,https://opengameart.org/content/monster-sound-effects-pack ; https://kenney.nl/assets/impact-sounds,2026-12-16,own growl and snort + monster_snarl pitched down (Ogrebane) + impact_punch_heavy (Kenney) + own cow_moo
+sfx/cow/cow_chase_loop.wav,own,CowHorror,,2026-12-16,"own synthesis (breaths, growl bed, sub throb, scrape, chewing), seamless loop"
+sfx/cow/cow_idle_1.wav,own,CowHorror,,2026-12-16,"own synthesis (growl, breath, chewing, sub throb) by tools/make_audio_pass.py"
+sfx/cow/cow_idle_2.wav,own,CowHorror,,2026-12-16,"own synthesis (growl, breath, chewing, sub throb) by tools/make_audio_pass.py"
+sfx/cow/cow_idle_3.wav,own,CowHorror,,2026-12-16,"own synthesis (growl, breath, chewing, sub throb) by tools/make_audio_pass.py"
+sfx/cow/cow_idle_4.wav,own,CowHorror,,2026-12-16,"own synthesis (growl, breath, chewing, sub throb) by tools/make_audio_pass.py"
+sfx/cow/cow_kill_hit_1.wav,cc0,own; Ogrebane; Kenney,https://opengameart.org/content/monster-sound-effects-pack ; https://kenney.nl/assets/impact-sounds,2026-12-16,impact_punch_heavy + impact_soft_heavy (Kenney) + own crunch and bite + monster_snarl (Ogrebane)
+sfx/cow/cow_kill_hit_2.wav,cc0,own; Ogrebane; Kenney,https://opengameart.org/content/monster-sound-effects-pack ; https://kenney.nl/assets/impact-sounds,2026-12-16,impact_punch_heavy + impact_soft_heavy (Kenney) + own crunch and bite + monster_snarl (Ogrebane)
+sfx/cow/cow_kill_hit_3.wav,cc0,own; Ogrebane; Kenney,https://opengameart.org/content/monster-sound-effects-pack ; https://kenney.nl/assets/impact-sounds,2026-12-16,impact_punch_heavy + impact_soft_heavy (Kenney) + own crunch and bite + monster_snarl (Ogrebane)
+sfx/cow/cow_roar_1.wav,cc0,own; Ogrebane,https://opengameart.org/content/monster-sound-effects-pack,2026-12-16,own growl and sub + monster_snarl pitched down (Ogrebane)
+sfx/cow/cow_roar_2.wav,cc0,own; Ogrebane,https://opengameart.org/content/monster-sound-effects-pack,2026-12-16,own growl and sub + monster_snarl pitched down (Ogrebane)
+sfx/cow/cow_roar_3.wav,cc0,own; Ogrebane,https://opengameart.org/content/monster-sound-effects-pack,2026-12-16,own growl and sub + monster_snarl pitched down (Ogrebane)
+sfx/cow/cow_transform_1.wav,own,CowHorror,,2026-12-16,"own synthesis (cracks, tearing, growl, sub throb, chewing) + own cow_bellow pitched down"
+sfx/cow/cow_transform_2.wav,own,CowHorror,,2026-12-16,"own synthesis (cracks, tearing, growl, sub throb, chewing) + own cow_bellow pitched down"
+sfx/cow_bell.wav,own,CowHorror,,2026-12-12,tools/make_cow_sounds.py
+sfx/cow_bellow.wav,own,CowHorror,,2026-12-12,tools/make_cow_sounds.py
+sfx/cow_breath.wav,own,CowHorror,,2026-12-12,tools/make_cow_sounds.py
+sfx/cow_moo.wav,own,CowHorror,,2026-12-12,tools/make_cow_sounds.py
+sfx/farmer_hum.wav,own,CowHorror,,2026-12-12,tools/make_music.py
+sfx/lib/bang_1.ogg,cc0,rubberduck,https://opengameart.org/content/25-cc0-bang-firework-sfx,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/bang_2.ogg,cc0,rubberduck,https://opengameart.org/content/25-cc0-bang-firework-sfx,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/bang_3.ogg,cc0,rubberduck,https://opengameart.org/content/25-cc0-bang-firework-sfx,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/bang_4.ogg,cc0,rubberduck,https://opengameart.org/content/25-cc0-bang-firework-sfx,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/click_1.ogg,cc0,Kenney,https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/click_2.ogg,cc0,Kenney,https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/click_3.ogg,cc0,Kenney,https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/door_close.ogg,cc0,see page,https://opengameart.org/content/various-sound-effects,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/door_creak_close.ogg,cc0,see page,https://opengameart.org/content/various-sound-effects,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/door_creak_open.ogg,cc0,see page,https://opengameart.org/content/various-sound-effects,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/door_locked.ogg,cc0,see page,https://opengameart.org/content/door-lock-sounds,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/door_open.ogg,cc0,see page,https://opengameart.org/content/various-sound-effects,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/door_unlock.ogg,cc0,see page,https://opengameart.org/content/door-lock-sounds,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/engine_car.ogg,cc0,see page,https://opengameart.org/content/racing-car-engine-sound-loops,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/generator.ogg,cc0,see page,https://opengameart.org/content/generator-loop,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/glass_break.ogg,cc0,TinyWorlds,https://opengameart.org/content/glass-break,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/hit_metal_1.ogg,cc0,rubberduck,https://opengameart.org/content/100-cc0-metal-and-wood-sfx,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/hit_metal_2.ogg,cc0,rubberduck,https://opengameart.org/content/100-cc0-metal-and-wood-sfx,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/hit_metal_3.ogg,cc0,rubberduck,https://opengameart.org/content/100-cc0-metal-and-wood-sfx,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/hit_wood_1.ogg,cc0,rubberduck,https://opengameart.org/content/100-cc0-metal-and-wood-sfx,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/hit_wood_2.ogg,cc0,rubberduck,https://opengameart.org/content/100-cc0-metal-and-wood-sfx,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/hit_wood_3.ogg,cc0,rubberduck,https://opengameart.org/content/100-cc0-metal-and-wood-sfx,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/hit_wood_4.ogg,cc0,rubberduck,https://opengameart.org/content/100-cc0-metal-and-wood-sfx,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/hurt_1.ogg,cc0,see page,https://opengameart.org/content/hurt-sound-effects,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/hurt_2.ogg,cc0,see page,https://opengameart.org/content/hurt-sound-effects,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/hurt_3.ogg,cc0,see page,https://opengameart.org/content/hurt-sound-effects,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/hurt_4.ogg,cc0,see page,https://opengameart.org/content/hurt-sound-effects,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/keys_1.ogg,cc0,rubberduck,https://opengameart.org/content/100-cc0-metal-and-wood-sfx,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/keys_2.ogg,cc0,rubberduck,https://opengameart.org/content/100-cc0-metal-and-wood-sfx,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/keys_3.ogg,cc0,rubberduck,https://opengameart.org/content/100-cc0-metal-and-wood-sfx,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/monster_snarl_1.ogg,cc0,Ogrebane,https://opengameart.org/content/monster-sound-effects-pack,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/monster_snarl_2.ogg,cc0,Ogrebane,https://opengameart.org/content/monster-sound-effects-pack,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/monster_snarl_3.ogg,cc0,Ogrebane,https://opengameart.org/content/monster-sound-effects-pack,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/monster_snarl_4.ogg,cc0,Ogrebane,https://opengameart.org/content/monster-sound-effects-pack,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/monster_snarl_5.ogg,cc0,Ogrebane,https://opengameart.org/content/monster-sound-effects-pack,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/monster_snarl_6.ogg,cc0,Ogrebane,https://opengameart.org/content/monster-sound-effects-pack,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/slam_metal.ogg,cc0,rubberduck,https://opengameart.org/content/100-cc0-metal-and-wood-sfx,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/slam_wood.ogg,cc0,rubberduck,https://opengameart.org/content/100-cc0-metal-and-wood-sfx,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/switch_1.ogg,cc0,Kenney,https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/switch_2.ogg,cc0,Kenney,https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/lib/switch_3.ogg,cc0,Kenney,https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks,2026-12-12,"converted by tools/import_sfx.py (mono, Ogg, normalised)"
+sfx/radio/arc.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
+sfx/radio/crackle.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
+sfx/radio/dial_click.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
+sfx/radio/relay_tick.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
+sfx/radio/squelch_off.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
+sfx/radio/squelch_on.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
+sfx/radio/static_burst.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
+sfx/radio/switch_clack.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
+sfx/radio/trip_buzz.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
+sfx/steps/step_concrete_1.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_concrete_000-004 (Kenney Impact Sounds); variant 6 from stone01 (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_concrete_2.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_concrete_000-004 (Kenney Impact Sounds); variant 6 from stone01 (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_concrete_3.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_concrete_000-004 (Kenney Impact Sounds); variant 6 from stone01 (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_concrete_4.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_concrete_000-004 (Kenney Impact Sounds); variant 6 from stone01 (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_concrete_5.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_concrete_000-004 (Kenney Impact Sounds); variant 6 from stone01 (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_concrete_6.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_concrete_000-004 (Kenney Impact Sounds); variant 6 from stone01 (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_grass_1.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_grass_000-004 (Kenney); variant 6 with leaves02 (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_grass_2.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_grass_000-004 (Kenney); variant 6 with leaves02 (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_grass_3.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_grass_000-004 (Kenney); variant 6 with leaves02 (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_grass_4.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_grass_000-004 (Kenney); variant 6 with leaves02 (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_grass_5.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_grass_000-004 (Kenney); variant 6 with leaves02 (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_grass_6.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_grass_000-004 (Kenney); variant 6 with leaves02 (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_gravel_1.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_concrete + footstep_snow (Kenney) + slices of gravel.ogg (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_gravel_2.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_concrete + footstep_snow (Kenney) + slices of gravel.ogg (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_gravel_3.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_concrete + footstep_snow (Kenney) + slices of gravel.ogg (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_gravel_4.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_concrete + footstep_snow (Kenney) + slices of gravel.ogg (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_gravel_5.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_concrete + footstep_snow (Kenney) + slices of gravel.ogg (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_gravel_6.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_concrete + footstep_snow (Kenney) + slices of gravel.ogg (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_hay_1.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_carpet + footstep_snow low-passed (Kenney) + leaves (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_hay_2.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_carpet + footstep_snow low-passed (Kenney) + leaves (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_hay_3.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_carpet + footstep_snow low-passed (Kenney) + leaves (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_hay_4.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_carpet + footstep_snow low-passed (Kenney) + leaves (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_hay_5.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_carpet + footstep_snow low-passed (Kenney) + leaves (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_hay_6.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_carpet + footstep_snow low-passed (Kenney) + leaves (TinyWorlds); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_metal_1.wav,cc0,Kenney,https://kenney.nl/assets/impact-sounds,2026-12-16,"footstep_concrete + impact_tin_medium + impact_metal_light (Kenney); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_metal_2.wav,cc0,Kenney,https://kenney.nl/assets/impact-sounds,2026-12-16,"footstep_concrete + impact_tin_medium + impact_metal_light (Kenney); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_metal_3.wav,cc0,Kenney,https://kenney.nl/assets/impact-sounds,2026-12-16,"footstep_concrete + impact_tin_medium + impact_metal_light (Kenney); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_metal_4.wav,cc0,Kenney,https://kenney.nl/assets/impact-sounds,2026-12-16,"footstep_concrete + impact_tin_medium + impact_metal_light (Kenney); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_metal_5.wav,cc0,Kenney,https://kenney.nl/assets/impact-sounds,2026-12-16,"footstep_concrete + impact_tin_medium + impact_metal_light (Kenney); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_metal_6.wav,cc0,Kenney,https://kenney.nl/assets/impact-sounds,2026-12-16,"footstep_concrete + impact_tin_medium + impact_metal_light (Kenney); layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_water_1.wav,cc0,Kenney; TinyWorlds; own,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_grass (Kenney) + mud02 (TinyWorlds) + own synthesised splash and bubbles; layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_water_2.wav,cc0,Kenney; TinyWorlds; own,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_grass (Kenney) + mud02 (TinyWorlds) + own synthesised splash and bubbles; layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_water_3.wav,cc0,Kenney; TinyWorlds; own,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_grass (Kenney) + mud02 (TinyWorlds) + own synthesised splash and bubbles; layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_water_4.wav,cc0,Kenney; TinyWorlds; own,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_grass (Kenney) + mud02 (TinyWorlds) + own synthesised splash and bubbles; layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_water_5.wav,cc0,Kenney; TinyWorlds; own,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_grass (Kenney) + mud02 (TinyWorlds) + own synthesised splash and bubbles; layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_water_6.wav,cc0,Kenney; TinyWorlds; own,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_grass (Kenney) + mud02 (TinyWorlds) + own synthesised splash and bubbles; layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_wood_1.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_wood_000-004 (Kenney) with wood01-03 (TinyWorlds) layered quietly; layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_wood_2.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_wood_000-004 (Kenney) with wood01-03 (TinyWorlds) layered quietly; layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_wood_3.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_wood_000-004 (Kenney) with wood01-03 (TinyWorlds) layered quietly; layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_wood_4.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_wood_000-004 (Kenney) with wood01-03 (TinyWorlds) layered quietly; layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_wood_5.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_wood_000-004 (Kenney) with wood01-03 (TinyWorlds) layered quietly; layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/steps/step_wood_6.wav,cc0,Kenney; TinyWorlds,https://kenney.nl/assets/impact-sounds ; https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud,2026-12-16,"footstep_wood_000-004 (Kenney) with wood01-03 (TinyWorlds) layered quietly; layered, trimmed, levelled by tools/make_audio_pass.py"
+sfx/synth/lamp/lamp_buzz_01.wav,own,CowHorror,,2026-12-13,"gd-sfx synthesis, JSON in audio_source/lamp"
+sfx/synth/lamp/lamp_die_01.wav,own,CowHorror,,2026-12-13,"gd-sfx synthesis, JSON in audio_source/lamp"
+sfx/synth/lamp/lamp_die_02.wav,own,CowHorror,,2026-12-13,"gd-sfx synthesis, JSON in audio_source/lamp"
+sfx/synth/lamp/lamp_stutter_01.wav,own,CowHorror,,2026-12-13,"gd-sfx synthesis, JSON in audio_source/lamp"
+sfx/synth/lamp/lamp_stutter_02.wav,own,CowHorror,,2026-12-13,"gd-sfx synthesis, JSON in audio_source/lamp"
+sfx/synth/lamp/lamp_stutter_03.wav,own,CowHorror,,2026-12-13,"gd-sfx synthesis, JSON in audio_source/lamp"
+sfx/synth/lamp/lamp_stutter_04.wav,own,CowHorror,,2026-12-13,"gd-sfx synthesis, JSON in audio_source/lamp"
+sfx/synth/lamp/lamp_tick_01.wav,own,CowHorror,,2026-12-13,"gd-sfx synthesis, JSON in audio_source/lamp"
+sfx/synth/lamp/lamp_tick_02.wav,own,CowHorror,,2026-12-13,"gd-sfx synthesis, JSON in audio_source/lamp"
+sfx/synth/lamp/lamp_tick_03.wav,own,CowHorror,,2026-12-13,"gd-sfx synthesis, JSON in audio_source/lamp"
+sfx/synth/lamp/lamp_tick_04.wav,own,CowHorror,,2026-12-13,"gd-sfx synthesis, JSON in audio_source/lamp"
+sfx/test_beep_placeholder.wav,own,CowHorror,,2026-12-12,generated placeholder
+sfx/vehicles/bike_chain_loop.wav,own,CowHorror,,2026-12-16,synthesised by tools/make_audio_pass.py
+sfx/vehicles/bike_creak_1.wav,own,CowHorror,,2026-12-16,synthesised by tools/make_audio_pass.py
+sfx/vehicles/bike_creak_2.wav,own,CowHorror,,2026-12-16,synthesised by tools/make_audio_pass.py
+sfx/vehicles/bike_creak_3.wav,own,CowHorror,,2026-12-16,synthesised by tools/make_audio_pass.py
+sfx/vehicles/bike_creak_4.wav,own,CowHorror,,2026-12-16,synthesised by tools/make_audio_pass.py
+sfx/vehicles/bike_freewheel_loop.wav,own,CowHorror,,2026-12-16,synthesised by tools/make_audio_pass.py
+sfx/vehicles/bike_rattle_1.wav,own,CowHorror,,2026-12-16,synthesised by tools/make_audio_pass.py
+sfx/vehicles/bike_rattle_2.wav,own,CowHorror,,2026-12-16,synthesised by tools/make_audio_pass.py
+sfx/vehicles/bike_rattle_3.wav,own,CowHorror,,2026-12-16,synthesised by tools/make_audio_pass.py
+sfx/vehicles/bike_tyres_loop.wav,own,CowHorror,,2026-12-16,synthesised by tools/make_audio_pass.py
+sfx/vehicles/cough.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
+sfx/vehicles/crank.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
+sfx/vehicles/dry_click.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
+sfx/vehicles/glug.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
+sfx/vehicles/jack.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
+sfx/vehicles/ratchet.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
+sfx/vehicles/reload.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
+sfx/vehicles/rummage.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
+sfx/vehicles/shot.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
+sfx/vehicles/slurp.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
