@@ -54,6 +54,11 @@ func test_his_ways_go_through_no_wall() -> void:
 
 
 func test_the_ride_the_station_and_the_scare() -> void:
+	await wait_seconds(4.0)
+	assert_eq(_story.phase, RiversideStory.Phase.GATHER, "nobody is on a bike yet: he waits")
+	var bike: Vehicle = _level.get_node(^"Bike0") as Vehicle
+	bike.seat(_player)
+	await _wait_for(RiversideStory.Phase.RIDE, 3.0)
 	var from: Vector3 = _story.friend.global_position
 	await wait_seconds(2.0)
 	assert_gt(_story.friend.global_position.distance_to(from), 3.0, "he rides ahead")
@@ -61,8 +66,13 @@ func test_the_ride_the_station_and_the_scare() -> void:
 	await wait_seconds(3.0)
 	assert_eq(_story.phase, RiversideStory.Phase.FAR_RIDE)
 	_story.friend.distance = 10000.0
+	_player.global_position = RiversideKit.to_world(RiversideStory.PARKING) + Vector3.UP * 0.3
 	await _wait_for(RiversideStory.Phase.SHOPPING, 3.0)
 	assert_false(_story.friend.is_riding, "he left the bike at the station")
+	var ridden: Vehicle = Vehicle.of_peer(1, get_tree())
+	assert_not_null(ridden, "the team arrives in the saddle")
+	ridden.request_exit()
+	await wait_physics_frames(6)
 	var door: Door = _level.get_node(RiversideStory.DOOR_PATH) as Door
 	_story.inside_seconds = 3.0
 	_player.global_position = RiversideKit.to_world(RiversideStory.COUNTER) + Vector3.UP * 0.2

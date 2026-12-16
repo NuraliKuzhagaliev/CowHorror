@@ -57,7 +57,8 @@ func test_the_cut_takes_the_bikes_to_location_two() -> void:
 	assert_true(_level.is_night, "evening after the time skip")
 	for index: int in _level.BIKE_COUNT:
 		var bike: Vehicle = _level.get_node("Bike%d" % index) as Vehicle
-		assert_lt(bike.global_position.distance_to(_level.far_spot(index)), 2.0, bike.name)
+		# Nobody rides them here, so they are left on the grass beside the riders' file.
+		assert_lt(bike.global_position.distance_to(_level.far_spot(index) + _level.SPARE_BIKES), 2.0, bike.name)
 
 
 ## Riding along either road must never count as leaving the map.

@@ -31,8 +31,16 @@ const CRUMB: float = 1.5
 ## Her speed against the bike's top: far behind, in the middle, close. Ahead of a runner even when close.
 const FAR_GAP: float = 35.0
 const NEAR_GAP: float = 14.0
-const SPEEDS: Vector3 = Vector3(1.1, 0.85, 0.68)
+const SPEEDS: Vector3 = Vector3(1.25, 1.0, 0.9)
 const WALK: float = 1.6
+## Having lost them in the corn she prowls at its edge; whoever comes this near again is hunted again.
+const NOTICE: float = 15.0
+const EDGE: Vector3 = Vector3(1890.0, 0.1, 97.0)
+const MOO_EVERY: float = 9.0
+const BLOCK_PATIENCE: float = 10.0
+## Hardly moving for this long while driving: she is stuck and is put on the next point of the way.
+const STUCK_SECONDS: float = 1.5
+const STUCK_MOVE: float = 0.4
 ## The black card after the kill scene, until it starts again.
 const CAUGHT_SECONDS: float = 4.0
 ## A kill scene that never reports back is given up on after this long.
@@ -51,6 +59,11 @@ var _trails: Dictionary[int, PackedVector3Array] = {}
 var _lamp: SpotLight3D
 var _bell_clock: float = 0.0
 var _bells: int = 0
+## Host: she has lost the team and waits at the edge of the field.
+var _lost: bool = false
+var _moo_clock: float = 0.0
+var _stuck_clock: float = 0.0
+var _stuck_from: Vector3 = Vector3.ZERO
 ## Seconds of stage time when the card went up (INF while the kill scene plays).
 var _card_at: float = INF
 ## On every peer: the local rider is led through the corn.
@@ -97,7 +110,11 @@ static func to_model(world: Vector3) -> Vector3:
 func begin() -> void:
 	if not multiplayer.is_server():
 		return
+	# She walks through parked and ridden bikes alike: a bicycle never holds a cow up.
+	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
+		cow.add_collision_exception_with(node as PhysicsBody3D)
 	_trails.clear()
+	_lost = false
 	cow.set_combat(false, false)
 	_stand(FIRST_SEEN, FIRST_SEEN.direction_to(WAIT_SPOT))
 	_apply_scene.rpc(true, true, false)
@@ -155,6 +172,9 @@ func _physics_process(delta: float) -> void:
 			if spots.any(func(at: Vector3) -> bool: return at.x > BLOCK_X and at.z >= OFF_ROAD_Z):
 				_apply_scene.rpc(true, false, false)
 				_enter(Stage.OFF_ROAD)
+			elif stage_time >= BLOCK_PATIENCE:
+				# Nobody takes the turn: she does not stand there for ever.
+				_follow(team)
 		Stage.OFF_ROAD:
 			_follow(team)
 			if spots.any(func(at: Vector3) -> bool: return at.x > BLOCK_X and at.z > CORN_Z):
@@ -190,6 +210,19 @@ func _follow(team: Array[Player]) -> void:
 			nearest = index
 	var goal: Vector3 = trail[nearest + 2] if nearest + 2 < trail.size() else prey.global_position
 	cow.drive_to(goal, speed_for(prey.global_position.distance_to(cow.global_position), _bike_top()))
+	_unstick(goal)
+
+
+## A fence post or a corner never holds her for good.
+func _unstick(goal: Vector3) -> void:
+	_stuck_clock += get_physics_process_delta_time()
+	if _stuck_clock < STUCK_SECONDS:
+		return
+	_stuck_clock = 0.0
+	if cow.global_position.distance_to(_stuck_from) < STUCK_MOVE and cow.global_position.distance_to(goal) > 1.0:
+		var way: Vector3 = goal - cow.global_position
+		cow.place(goal + Vector3.UP * 0.2, atan2(-way.x, -way.z))
+	_stuck_from = cow.global_position
 
 
 static func speed_for(gap: float, bike_top: float) -> float:
@@ -203,12 +236,17 @@ func _bike_top() -> float:
 
 
 func _corn(team: Array[Player], spots: Array[Vector3], delta: float) -> void:
-	if cow.visible:
-		if spots.any(func(at: Vector3) -> bool: return at.z > LOST_Z):
-			_apply_scene.rpc(false, false, true)
-			cow.go_away()
-		else:
-			_follow(team)
+	var near: bool = team.any(
+		func(player: Player) -> bool: return player.global_position.distance_to(cow.global_position) < NOTICE)
+	if not _lost and spots.all(func(at: Vector3) -> bool: return at.z > LOST_Z) and not near:
+		_lost = true
+	elif _lost and near:
+		_lost = false
+		_narrator.cue("monster_snarl", cow.global_position + Vector3.UP, 4.0, 0.7, 100.0)
+	if _lost:
+		_prowl(delta)
+	else:
+		_follow(team)
 	_bell_clock += delta
 	if _bell_clock >= BELL_EVERY:
 		_bell_clock = 0.0
@@ -225,6 +263,20 @@ func _corn(team: Array[Player], spots: Array[Vector3], delta: float) -> void:
 
 
 ## She has somebody: the kill scene plays with him (docs/KILL_SCENE.md), and then the team starts again by the tree.
+## She walks to the edge of the field and stands there listening, lowing now and then: the way back is hers.
+func _prowl(delta: float) -> void:
+	var edge: Vector3 = RiversideKit.to_world(EDGE)
+	if Vector2(cow.global_position.x - edge.x, cow.global_position.z - edge.z).length() > 1.0:
+		cow.drive_to(edge, WALK)
+		_unstick(edge)
+	else:
+		cow.hold()
+	_moo_clock += delta
+	if _moo_clock >= MOO_EVERY:
+		_moo_clock = 0.0
+		_narrator.cue(StoryNarrator.MOO, cow.global_position + Vector3.UP, 2.0, 0.8, 90.0)
+
+
 func _catch(team: Array[Player]) -> void:
 	for player: Player in team:
 		var apart: Vector3 = player.global_position - cow.global_position

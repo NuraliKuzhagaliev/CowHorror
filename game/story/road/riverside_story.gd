@@ -4,7 +4,7 @@ extends Node
 ## the ride with the friend, the petrol station, and the scare in the toilet that only he sees.
 
 enum Phase {
-	RIDE, FAR_RIDE, SHOPPING, GOING_IN, INSIDE, COMING_OUT, CHECK, LEAVE,
+	GATHER, RIDE, FAR_RIDE, SHOPPING, TO_DOOR, AT_DOOR, GOING_IN, INSIDE, COMING_OUT, CHECK, LEAVE,
 	TO_BRIDGE, CROSSING, TO_TREE, AT_TREE, BEHIND_TREE, SILENCE, FIND, TAPE, TAKEN,
 }
 
@@ -38,7 +38,7 @@ const COUNTER: Vector3 = Vector3(1579.8, 9.2, -100.2)
 const CASHIER_AT: Vector3 = Vector3(1581.76, 9.19, -100.02)
 const CASHIER_YAW: float = -0.147
 ## The toilet room in model coordinates (x and z).
-const TOILET: Rect2 = Rect2(1580.7, -106.6, 5.6, 5.3)
+const TOILET: Rect2 = Rect2(1580.35, -106.6, 5.95, 5.45)
 ## Back to the bridge, over it on foot, and on to the lone tree (model coordinates).
 const ROUTE_BACK: PackedVector3Array = [
 	Vector3(1565.5, 9.2, -96.0), Vector3(1560.0, 9.4, -80.0), Vector3(1553.2, 9.6, -58.2), Vector3(1530.0, 9.6, -59.0),
@@ -60,14 +60,28 @@ const LEAVE_SECONDS: float = 5.0
 ## Somebody has to be this near before he goes on to the next thing.
 const NEAR_TEAM: float = 18.0
 ## He waits on the bridge when the last one is this far behind (metres along the way).
-const WAIT_LAG: float = 14.0
+## Leading, he stands when somebody is this far behind and goes on when they are this near (metres of the way).
+const WAIT_AT: float = 16.0
+const GO_AT: float = 10.0
+const HURRY_EVERY: float = 11.0
+## Going with the team he stays this little way in front of the foremost (so no bike ever rolls into him), and may
+## go a little faster than a bike to get there.
+const KEEP_AHEAD: float = 4.5
+const CATCH_GAIN: float = 3.0
+const CATCH_UP: float = 1.2
+## The toilet door (model coordinates): he reaches for it, then it swings.
+const WC_DOOR: Vector3 = Vector3(1580.45, 10.2, -102.8)
+const REACH_SECONDS: float = 0.7
+const OPEN_AFTER: float = 1.4
+## The moment he stands frozen in the doorway before he runs.
+const FRIGHT_SECONDS: float = 0.5
 ## After the recording, this long until somebody looks back up the road.
 const LOOK_BACK_SECONDS: float = 6.0
 ## Behind the tree: silence, the whistle, the cry.
 const SILENCE_SECONDS: float = 12.0
 const DOOR_PATH: NodePath = ^"RiversideFar/DoorWc"
 
-var phase: Phase = Phase.RIDE
+var phase: Phase = Phase.GATHER
 var phase_time: float = 0.0
 ## Seconds he stays inside; tests shorten it.
 var inside_seconds: float = INSIDE_SECONDS
@@ -85,6 +99,8 @@ var _line: int = 0
 var _route: PackedVector3Array
 var _busy_clock: float = -100.0
 var _cue: int = 0
+var _holding: bool = false
+var _hurry_clock: float = 0.0
 
 
 static func create(level: Node3D) -> RiversideStory:
@@ -96,7 +112,8 @@ static func create(level: Node3D) -> RiversideStory:
 	level.add_child(story.narrator)
 	story.friend = RoadFriend.new()
 	story.friend.name = "Friend"
-	story.friend.position = RiversideKit.ROUTE[1]
+	story.friend.position = RiversideKit.ROUTE[0]
+	story.friend.rotation.y = PathWalker.yaw_of(RiversideKit.ROUTE[1] - RiversideKit.ROUTE[0])
 	level.add_child(story.friend)
 	level.add_child(story)
 	# A weak lamp over the bike rack: without it the station's yard is black and the bikes cannot be found.
@@ -141,19 +158,29 @@ func tick(delta: float) -> void:
 		return
 	phase_time += delta
 	match phase:
+		Phase.GATHER:
+			_gather(team, delta)
 		Phase.RIDE:
-			_ride(team, true)
+			_ride(team, delta)
 		Phase.FAR_RIDE:
-			_ride(team, false)
+			_far_ride(team, delta)
 		Phase.SHOPPING:
 			_shopping(team)
+		Phase.TO_DOOR:
+			if not friend.is_moving:
+				_enter(Phase.AT_DOOR)
+		Phase.AT_DOOR:
+			_at_door()
 		Phase.GOING_IN:
 			_going_in()
 		Phase.INSIDE:
 			if phase_time >= inside_seconds:
 				_scare()
 		Phase.COMING_OUT:
-			if not friend.is_moving:
+			if friend.speed <= 0.0:
+				if phase_time >= FRIGHT_SECONDS:
+					friend.speed = FLEE_SPEED
+			elif not friend.is_moving:
 				narrator.say(SPEAKER, "FR_OUT_2")
 				_enter(Phase.CHECK)
 		Phase.CHECK:
@@ -167,20 +194,20 @@ func tick(delta: float) -> void:
 				friend.mount()
 				_go(ROUTE_BACK, RIDE_SPEED, Phase.TO_BRIDGE)
 		Phase.TO_BRIDGE:
-			_keep_pace(team, RIDE_SPEED)
-			if not friend.is_moving and _anyone_within(team, friend.global_position, NEAR_TEAM):
+			_follow(team, delta, RIDE_SPEED)
+			if not friend.is_moving and _all_within(team, friend.global_position, NEAR_TEAM):
 				friend.walk_bike(true)
 				narrator.say(SPEAKER, "FR_WALK")
 				_go(ROUTE_OVER, PUSH_SPEED, Phase.CROSSING)
 		Phase.CROSSING:
-			friend.speed = 0.0 if _lag(team) > WAIT_LAG else PUSH_SPEED
+			_follow(team, delta, PUSH_SPEED)
 			if not friend.is_moving:
 				friend.mount()
 				narrator.say(SPEAKER, "FR_ON")
 				_go(ROUTE_ROAD, RIDE_SPEED, Phase.TO_TREE)
 		Phase.TO_TREE:
-			_keep_pace(team, RIDE_SPEED)
-			if not friend.is_moving and _anyone_within(team, friend.global_position, NEAR_TEAM):
+			_follow(team, delta, RIDE_SPEED)
+			if not friend.is_moving and _all_within(team, friend.global_position, NEAR_TEAM):
 				friend.dismount(Transform3D(Basis(Vector3.UP, friend.rotation.y), friend.global_position + friend.global_basis.x))
 				narrator.say(SPEAKER, "FR_TREE")
 				_enter(Phase.AT_TREE)
@@ -204,7 +231,8 @@ func on_time_skip() -> void:
 	if not multiplayer.is_server():
 		return
 	_route = on_ground(ROUTE_FAR)
-	friend.start(_route, RIDE_SPEED)
+	friend.mount()
+	friend.start(_route, 0.0)
 	_enter(Phase.FAR_RIDE)
 	narrator.say(SPEAKER, "FR_FAR_1")
 
@@ -212,26 +240,80 @@ func on_time_skip() -> void:
 func _enter(next: Phase) -> void:
 	phase = next
 	phase_time = 0.0
+	_holding = false
+	_hurry_clock = 0.0
 
 
-## He rides his route and slows for whoever is furthest behind.
-func _ride(team: Array[Player], first: bool) -> void:
-	if _route.is_empty():
-		_route = on_ground(RiversideKit.ROUTE.slice(1), false)
-		friend.start(_route, RIDE_SPEED)
-	var lag: float = -INF
+## The chapter starts with him waiting by the bikes: nobody rides off until everybody is in a saddle.
+func _gather(team: Array[Player], delta: float) -> void:
+	if _line == 0 and phase_time >= 1.0:
+		_line = 1
+		narrator.say(SPEAKER, "FR_GATHER")
+	var ready: bool = team.all(
+		func(player: Player) -> bool: return Vehicle.of_peer(player.get_multiplayer_authority(), get_tree()) != null)
+	if ready and phase_time >= 3.0:
+		narrator.say(SPEAKER, "FR_START")
+		_line = 0
+		_go(RiversideKit.ROUTE, RIDE_SPEED, Phase.RIDE, false)
+	elif phase_time > HURRY_EVERY:
+		_nag(delta)
+
+
+## The first evening: he leads, and stands for whoever falls behind.
+func _ride(team: Array[Player], delta: float) -> void:
+	var behind: float = _furthest_behind(team)
+	_holding = behind > (GO_AT if _holding else WAIT_AT)
+	if _holding:
+		friend.speed = 0.0
+		_nag(delta)
+	else:
+		friend.speed = PathWalker.follow_speed(behind, RIDE_SPEED, WAIT_SPEED, LAG_FROM, LAG_SPAN)
+	while _line < RIDE_LINES.size() and friend.distance >= float(RIDE_LINES[_line][0]):
+		narrator.say(SPEAKER, str(RIDE_LINES[_line][1]))
+		_line += 1
+
+
+func _far_ride(team: Array[Player], delta: float) -> void:
+	_follow(team, delta, RIDE_SPEED)
+	if friend.is_moving:
+		return
+	var spot: Transform3D = Transform3D(Basis(Vector3.UP, friend.rotation.y), on_ground([PARKING])[0])
+	friend.dismount(spot)
+	narrator.say(SPEAKER, "FR_PARK")
+	_enter(Phase.SHOPPING)
+
+
+## The second location: he goes with them, beside their pace, and is never far ahead or left behind.
+func _follow(team: Array[Player], delta: float, full: float) -> void:
+	var lead: float = 0.0
+	var near: bool = false
 	for player: Player in team:
-		lag = maxf(lag, friend.distance - PathWalker.project(_route, player.global_position))
-	friend.speed = PathWalker.follow_speed(lag, RIDE_SPEED, WAIT_SPEED, LAG_FROM, LAG_SPAN)
-	if first:
-		while _line < RIDE_LINES.size() and friend.distance >= float(RIDE_LINES[_line][0]):
-			narrator.say(SPEAKER, str(RIDE_LINES[_line][1]))
-			_line += 1
-	elif not friend.is_moving:
-		var spot: Transform3D = Transform3D(Basis(Vector3.UP, friend.rotation.y), on_ground([PARKING])[0])
-		friend.dismount(spot)
-		narrator.say(SPEAKER, "FR_PARK")
-		_enter(Phase.SHOPPING)
+		lead = maxf(lead, PathWalker.project(_route, player.global_position))
+		near = near or player.global_position.distance_to(friend.global_position) < NEAR_TEAM
+	var total: float = PathWalker.length(_route)
+	var goal: float = total if lead > total - 8.0 else lead + KEEP_AHEAD
+	friend.speed = clampf((goal - friend.distance) * CATCH_GAIN, 0.0, full * CATCH_UP)
+	if friend.speed <= 0.0 and not near:
+		_nag(delta)
+
+
+func _nag(delta: float) -> void:
+	_hurry_clock -= delta
+	if _hurry_clock <= 0.0:
+		_hurry_clock = HURRY_EVERY
+		narrator.say(SPEAKER, "FR_HURRY")
+
+
+## How far the one furthest behind is from him along the way; someone who has not reached its start counts from
+## where they stand.
+func _furthest_behind(team: Array[Player]) -> float:
+	var behind: float = -INF
+	for player: Player in team:
+		var along: float = PathWalker.project(_route, player.global_position)
+		if along <= 0.01:
+			along = -Vector2(player.global_position.x - _route[0].x, player.global_position.z - _route[0].z).length()
+		behind = maxf(behind, friend.distance - along)
+	return behind
 
 
 func _shopping(team: Array[Player]) -> void:
@@ -239,33 +321,48 @@ func _shopping(team: Array[Player]) -> void:
 	var at_counter: bool = team.any(func(player: Player) -> bool: return player.global_position.distance_to(counter) < 3.5)
 	if phase_time < 3.0 or not (at_counter or phase_time >= SHOP_SECONDS):
 		return
+	_go(WAY_IN.slice(0, 4), WALK_SPEED, Phase.TO_DOOR)
+
+
+## He takes the handle himself. With somebody already in there he waits outside and says so.
+func _at_door() -> void:
 	var door: Door = _level.get_node(DOOR_PATH) as Door
-	door.swing(true, friend.global_position)
-	friend.start(on_ground(WAY_IN), WALK_SPEED)
-	_enter(Phase.GOING_IN)
+	var occupied: bool = Graybox.players(get_tree()).any(
+		func(player: Player) -> bool: return is_in_toilet(player.global_position))
+	if occupied:
+		phase_time = 0.0
+		_tell_busy()
+		return
+	if not door.is_open and phase_time >= REACH_SECONDS:
+		friend.reach_for(RiversideKit.to_world(WC_DOOR))
+		door.swing(true, friend.global_position)
+	elif not door.is_open and phase_time > 0.0:
+		friend.reach_for(RiversideKit.to_world(WC_DOOR))
+	if phase_time >= OPEN_AFTER:
+		friend.reach_for(Vector3.INF)
+		_go(WAY_IN.slice(3), WALK_SPEED, Phase.GOING_IN)
+
+
+func _tell_busy() -> void:
+	var now: float = Time.get_ticks_msec() / 1000.0
+	if now - _busy_clock > 8.0:
+		_busy_clock = now
+		narrator.say(SPEAKER, "FR_BUSY")
 
 
 func _going_in() -> void:
 	var door: Door = _level.get_node(DOOR_PATH) as Door
-	# The door opens ahead of him whoever closed it meanwhile.
-	if friend.remaining() < 4.0 and not door.is_open:
-		door.swing(true, friend.global_position)
 	if friend.is_moving:
 		return
-	var inside: bool = Graybox.players(get_tree()).any(
-		func(player: Player) -> bool: return is_in_toilet(player.global_position))
-	if inside:
-		if phase_time - _busy_clock > 8.0:
-			_busy_clock = phase_time
-			narrator.say(SPEAKER, "FR_BUSY")
+	if Graybox.players(get_tree()).any(func(player: Player) -> bool: return is_in_toilet(player.global_position)):
+		_tell_busy()
 		return
 	door.swing(false, friend.global_position)
 	door.lock(true)
 	_enter(Phase.INSIDE)
 
 
-## What he saw stays with him: the others only hear him shout and watch him run for the bikes. The door is
-## left standing open.
+## What he saw stays with him: the others only hear him shout and watch him burst out and run for the bikes.
 func _scare() -> void:
 	var door: Door = _level.get_node(DOOR_PATH) as Door
 	narrator.cue("hurt", friend.global_position + Vector3.UP * 1.4, 2.0, 1.5, 60.0, 1.6)
@@ -273,7 +370,7 @@ func _scare() -> void:
 	door.swing(true, friend.global_position, Door.SLAM_SECONDS)
 	var way: PackedVector3Array = on_ground(WAY_IN)
 	way.reverse()
-	friend.start(way, FLEE_SPEED)
+	friend.start(way, 0.0)
 	narrator.say(SPEAKER, "FR_OUT_1")
 	_enter(Phase.COMING_OUT)
 
@@ -318,26 +415,14 @@ func _tape_over() -> void:
 	_enter(Phase.TAKEN)
 
 
-func _go(route: PackedVector3Array, speed: float, next: Phase) -> void:
-	_route = on_ground(route)
+func _go(route: PackedVector3Array, speed: float, next: Phase, local: bool = true) -> void:
+	_route = on_ground(route, local)
 	friend.start(_route, speed)
 	_enter(next)
 
 
-func _anyone_within(team: Array[Player], at: Vector3, reach: float) -> bool:
-	return team.any(func(player: Player) -> bool: return player.global_position.distance_to(at) < reach)
-
-
-## How far the one furthest behind is from him along the way.
-func _lag(team: Array[Player]) -> float:
-	var lag: float = -INF
-	for player: Player in team:
-		lag = maxf(lag, friend.distance - PathWalker.project(_route, player.global_position))
-	return lag
-
-
-func _keep_pace(team: Array[Player], speed: float) -> void:
-	friend.speed = PathWalker.follow_speed(_lag(team), speed, WAIT_SPEED, LAG_FROM, LAG_SPAN)
+func _all_within(team: Array[Player], at: Vector3, reach: float) -> bool:
+	return team.all(func(player: Player) -> bool: return player.global_position.distance_to(at) < reach)
 
 
 func _leave() -> void:
