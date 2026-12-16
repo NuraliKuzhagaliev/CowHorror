@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://8i7t1pnverns"
-path.s3tc="res://.godot/imported/env_riverside_seg01_tex_bridge_concrete.png-fa2c5616d4882f169410415496acb2eb.s3tc.ctex"
+path="res://.godot/imported/env_riverside_seg01_tex_bridge_concrete.png-fa2c5616d4882f169410415496acb2eb.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "b24eef37b6a39b379896d5406a64e6df"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/riverside/models/env_riverside_seg01_tex_bridge_concrete.png"
-dest_files=["res://.godot/imported/env_riverside_seg01_tex_bridge_concrete.png-fa2c5616d4882f169410415496acb2eb.s3tc.ctex"]
+dest_files=["res://.godot/imported/env_riverside_seg01_tex_bridge_concrete.png-fa2c5616d4882f169410415496acb2eb.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

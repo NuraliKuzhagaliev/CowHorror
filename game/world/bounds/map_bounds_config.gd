@@ -4,6 +4,8 @@ extends Resource
 
 ## The drawn map seen from above, as (world x, world z) corners in order (either way round). A loose outline.
 @export var outline: PackedVector2Array = PackedVector2Array()
+## Further playable areas with no ground between them and the first (a level with a cut from one place to another).
+@export var extra_outlines: Array[PackedVector2Array] = []
 ## Extra room added around the outline (metres).
 @export var margin: float = 0.0
 ## Anything below this height has left the map (the lowest floor of the game is the riverbed at -6 m).

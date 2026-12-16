@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7fdq0h6uabdj"
-path.s3tc="res://.godot/imported/env_riverside_seg01_tex_prop_street_lamp.png-2bf3ed12da3fd5cecd07ff5e8facbab2.s3tc.ctex"
+path="res://.godot/imported/env_riverside_seg01_tex_prop_street_lamp.png-2bf3ed12da3fd5cecd07ff5e8facbab2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "4334249b7ed56ebd72c0ad9fb11ea3c8"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/riverside/models/env_riverside_seg01_tex_prop_street_lamp.png"
-dest_files=["res://.godot/imported/env_riverside_seg01_tex_prop_street_lamp.png-2bf3ed12da3fd5cecd07ff5e8facbab2.s3tc.ctex"]
+dest_files=["res://.godot/imported/env_riverside_seg01_tex_prop_street_lamp.png-2bf3ed12da3fd5cecd07ff5e8facbab2.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

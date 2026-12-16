@@ -37,7 +37,7 @@ func _ready() -> void:
 	N1Scenes.register_all()
 	# Every peer needs the node that plays the story scenes (only the host starts them).
 	CutscenePlayer.ensure(self)
-	RiversideKit.place(self)
+	RiversideKit.place(self, true)
 	N1World.build_all(self)
 	N1Shop.build(self, Net.registry.entries.size())
 	corn = N1Corn.build(self)

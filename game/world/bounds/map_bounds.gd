@@ -37,6 +37,8 @@ const JUMP: float = 20.0
 
 ## The corners of the wall ring (world x, z).
 var ring: PackedVector2Array = PackedVector2Array()
+## The first ring and those of `extra_outlines`: a point is on the map when any of them holds it.
+var rings: Array[PackedVector2Array] = []
 var body: StaticBody3D
 
 var _check_clock: float = 0.0
@@ -72,22 +74,26 @@ func _ready() -> void:
 		set_physics_process(false)
 		return
 	ring = config.ring()
+	rings = [ring]
+	rings.append_array(config.extra_outlines)
 	_build_walls()
 
 
 # ---- questions ----------------------------------------------------------------------------
 
 func contains(point: Vector3) -> bool:
-	return Geometry2D.is_point_in_polygon(Vector2(point.x, point.z), ring)
+	var flat: Vector2 = Vector2(point.x, point.z)
+	return rings.any(func(one: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(flat, one))
 
 
-## Flat distance from a point to the wall.
+## Flat distance from a point to the nearest wall.
 func edge_distance(point: Vector3) -> float:
 	var flat: Vector2 = Vector2(point.x, point.z)
 	var best: float = INF
-	for index: int in ring.size():
-		var near: Vector2 = Geometry2D.get_closest_point_to_segment(flat, ring[index], ring[(index + 1) % ring.size()])
-		best = minf(best, flat.distance_to(near))
+	for one: PackedVector2Array in rings:
+		for index: int in one.size():
+			var near: Vector2 = Geometry2D.get_closest_point_to_segment(flat, one[index], one[(index + 1) % one.size()])
+			best = minf(best, flat.distance_to(near))
 	return best
 
 
@@ -122,16 +128,21 @@ func _build_walls() -> void:
 	var bottom: float = config.kill_y - 2.0
 	var height: float = config.wall_top - bottom
 	var thick: float = config.wall_thickness
-	for index: int in ring.size():
-		var from: Vector2 = ring[index]
-		var to: Vector2 = ring[(index + 1) % ring.size()]
+	for one: PackedVector2Array in rings:
+		_wall_ring(one, bottom, height, thick)
+
+
+func _wall_ring(ring_points: PackedVector2Array, bottom: float, height: float, thick: float) -> void:
+	for index: int in ring_points.size():
+		var from: Vector2 = ring_points[index]
+		var to: Vector2 = ring_points[(index + 1) % ring_points.size()]
 		var along: Vector2 = (to - from).normalized()
 		var out: Vector2 = Vector2(-along.y, along.x)
-		if Geometry2D.is_point_in_polygon((from + to) / 2.0 + out * 0.05, ring):
+		if Geometry2D.is_point_in_polygon((from + to) / 2.0 + out * 0.05, ring_points):
 			out = -out
 		# Only outward corners get longer boxes: at an inward corner the extra would stick into the map.
-		var head: float = _corner_extra(index)
-		var tail: float = _corner_extra((index + 1) % ring.size())
+		var head: float = _corner_extra(ring_points, index)
+		var tail: float = _corner_extra(ring_points, (index + 1) % ring_points.size())
 		var centre: Vector2 = (from + to) / 2.0 + along * (tail - head) / 2.0 + out * thick / 2.0
 		var shape: CollisionShape3D = CollisionShape3D.new()
 		var box: BoxShape3D = BoxShape3D.new()
@@ -142,21 +153,21 @@ func _build_walls() -> void:
 		body.add_child(shape)
 
 
-func _corner_extra(corner: int) -> float:
-	var here: Vector2 = ring[corner]
-	var before: Vector2 = ring[(corner - 1 + ring.size()) % ring.size()]
-	var after: Vector2 = ring[(corner + 1) % ring.size()]
+func _corner_extra(points: PackedVector2Array, corner: int) -> float:
+	var here: Vector2 = points[corner]
+	var before: Vector2 = points[(corner - 1 + points.size()) % points.size()]
+	var after: Vector2 = points[(corner + 1) % points.size()]
 	var turn: float = (here - before).angle_to(after - here)
 	# Turning the same way as the ring runs: the corner points outwards.
-	if turn * _signed_area() <= 0.0:
+	if turn * _signed_area(points) <= 0.0:
 		return 0.0
 	return minf(config.wall_thickness * tan(absf(turn) / 2.0), config.wall_thickness * 3.0)
 
 
-func _signed_area() -> float:
+func _signed_area(points: PackedVector2Array) -> float:
 	var sum: float = 0.0
-	for index: int in ring.size():
-		sum += ring[index].cross(ring[(index + 1) % ring.size()])
+	for index: int in points.size():
+		sum += points[index].cross(points[(index + 1) % points.size()])
 	return sum / 2.0
 
 

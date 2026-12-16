@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cchome186orri"
-path.s3tc="res://.godot/imported/env_riverside_seg01_tex_house_wall.png-04e3577ed5366531bad7b542a32745eb.s3tc.ctex"
+path="res://.godot/imported/env_riverside_seg01_tex_house_wall.png-04e3577ed5366531bad7b542a32745eb.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "efac7f8634f6a1c58916944702965cc2"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/riverside/models/env_riverside_seg01_tex_house_wall.png"
-dest_files=["res://.godot/imported/env_riverside_seg01_tex_house_wall.png-04e3577ed5366531bad7b542a32745eb.s3tc.ctex"]
+dest_files=["res://.godot/imported/env_riverside_seg01_tex_house_wall.png-04e3577ed5366531bad7b542a32745eb.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

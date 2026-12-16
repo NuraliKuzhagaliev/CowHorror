@@ -9,7 +9,7 @@ metadata={
 "vram_texture": true
 }
 generator_parameters={
-"md5": "47fde6010f441cd4b3e95c15f0b2ed98"
+"md5": "7c1901d912bc4b37a1d3906ecd3cb672"
 }
 
 [deps]
@@ -19,7 +19,7 @@ dest_files=["res://.godot/imported/env_riverside_seg01_tex_fence_concrete.png-06
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

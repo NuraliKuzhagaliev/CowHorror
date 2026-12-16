@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://diifpdgl1v8uy"
-path.s3tc="res://.godot/imported/env_riverside_seg01_tex_bikepath_rubber.png-f4fd54ea0067a97235d5da7d5a55b3c8.s3tc.ctex"
+path="res://.godot/imported/env_riverside_seg01_tex_bikepath_rubber.png-f4fd54ea0067a97235d5da7d5a55b3c8.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "dab2557d48505b707c1b1b4908e1c477"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/riverside/models/env_riverside_seg01_tex_bikepath_rubber.png"
-dest_files=["res://.godot/imported/env_riverside_seg01_tex_bikepath_rubber.png-f4fd54ea0067a97235d5da7d5a55b3c8.s3tc.ctex"]
+dest_files=["res://.godot/imported/env_riverside_seg01_tex_bikepath_rubber.png-f4fd54ea0067a97235d5da7d5a55b3c8.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

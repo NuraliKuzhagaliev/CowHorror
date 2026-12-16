@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dni778hyph5wh"
-path.s3tc="res://.godot/imported/env_riverside_seg01_tex_bridge_pipe_graffiti.png-46c0428a1971294120559fe061524964.s3tc.ctex"
+path="res://.godot/imported/env_riverside_seg01_tex_bridge_pipe_graffiti.png-46c0428a1971294120559fe061524964.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "29ef036203699247983d21db3427f17f"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/riverside/models/env_riverside_seg01_tex_bridge_pipe_graffiti.png"
-dest_files=["res://.godot/imported/env_riverside_seg01_tex_bridge_pipe_graffiti.png-46c0428a1971294120559fe061524964.s3tc.ctex"]
+dest_files=["res://.godot/imported/env_riverside_seg01_tex_bridge_pipe_graffiti.png-46c0428a1971294120559fe061524964.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

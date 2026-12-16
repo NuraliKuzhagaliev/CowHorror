@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://taody77ukmkm"
-path.s3tc="res://.godot/imported/env_riverside_seg01_tex_bikepath_tear.png-2bafd560300cb69ac5223eb4edef0e4d.s3tc.ctex"
+path="res://.godot/imported/env_riverside_seg01_tex_bikepath_tear.png-2bafd560300cb69ac5223eb4edef0e4d.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "a8d078c5011012ecc05767a795f95421"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/riverside/models/env_riverside_seg01_tex_bikepath_tear.png"
-dest_files=["res://.godot/imported/env_riverside_seg01_tex_bikepath_tear.png-2bafd560300cb69ac5223eb4edef0e4d.s3tc.ctex"]
+dest_files=["res://.godot/imported/env_riverside_seg01_tex_bikepath_tear.png-2bafd560300cb69ac5223eb4edef0e4d.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
