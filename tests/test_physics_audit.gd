@@ -556,7 +556,8 @@ func test_the_four_physics_layers_have_names_and_the_code_agrees_with_them() -> 
 	assert_eq(names, ["world", "player", "items_and_interactables", "monsters"] as Array[String])
 	assert_eq(WorldItem.LAYER, 1 << 2, "items are on layer 3")
 	assert_eq(Ch5World.PROP_LAYER, WorldItem.LAYER, "chapter 5's props share the interactables layer")
-	assert_eq(ProjectSettings.get_setting("layer_names/3d_physics/layer_5", ""), "", "no fifth layer is in use")
+	assert_eq(ProjectSettings.get_setting("layer_names/3d_physics/layer_5", ""), "player_bodies", "the fifth layer: players' bodies")
+	assert_eq(Player.BODY_LAYER, 1 << 4, "players are solid to each other on layer 5")
 
 
 func _gd_files(path: String) -> Array[String]:

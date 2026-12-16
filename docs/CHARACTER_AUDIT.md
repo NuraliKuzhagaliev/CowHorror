@@ -139,20 +139,25 @@ Pictures: `docs/images/body_collision/` (top row before, bottom after): a still 
 into her end-on, walking into a standing teammate, a teammate put half inside the own body.
 
 - **Player vs player: hard collision.** A standing, living player's body is also on layer 5 `player_bodies`, which only
-  players scan: capsules (radius 0.3) meet at 0.6 m and slide off each other (capsules are round: nobody sticks). The
-  layer is off while hidden, riding, climbing or dead (`Player.refresh_solid`, every tick on every peer); layer 2 stays
-  for triggers and monsters. Other peers' bodies are moved by snapshots, so the local player collides with their copy;
-  checked with a host and a client over ENet (`test_body_collision_two_peers`).
+  players scan: capsules (radius 0.3) meet at 0.6 m and slide off each other at any angle (`wall_min_slide_angle` 0).
+  Whether a body is solid is the owner's word (`Player.wants_solid`, sent as `PlayerSync.net_solid`): off while hidden
+  (including the last moment in the slot), riding, climbing or dead, so every peer agrees; layer 2 stays for triggers
+  and monsters. Bodies put on one spot (spawn, revive, the shared exit of a hiding place) are not shoved: each owner
+  passes through and eases its own body out at 1 m/s. A player hemmed in at both sides (a teammate standing in a
+  doorway) who keeps pressing for 0.5 s passes through; in the open he walks round. Checked with a host and a client
+  over ENet (`test_body_collision_two_peers`).
 - **Cow and farmer vs player: soft separation (`BodySeparation`), not hard collision.** Two kinematic bodies colliding
-  can trap one against a wall, and a hard box the size of the cow (2.8 m long) would keep players out of her 1.5 m gore
-  range. Each body slides itself out on the peer that moves it (the monster on the host, the player on its owner): the
-  move into the other is dropped and a capped push (3 m/s) takes it out; nobody is pushed, so nobody goes through a
-  wall. The zone is the monster's box footprint plus the player's radius, capped at the catch range minus 5 cm, so the
-  catch still happens at its normal distance (cow 1.5 m, farmer 2 m). Off while the cow holds a caught player (the kill
-  scene) or runs a scripted move.
-- **Camera:** near plane 0.05 -> 0.03 m. The closest a body can come to the eye is a cow's nose or tail at the edge of
-  her catch zone (about 5 cm, because her body is longer than her reach); teammates stay 0.3 m off. Models keep back-face
-  culling: the see-through came from the eye being inside a mesh, which no longer happens.
+  can trap one against a wall. Each body slides itself out on the peer that moves it (the monster on the host, the
+  player on its owner): the move into the other is dropped (already 3 cm before the edge, so nobody jitters in and
+  out), a capped push (3 m/s) takes it out, and afterwards it keeps what it wanted, slid along what it hit. Nobody is
+  pushed, so nobody goes through a wall. The zone is her box footprint plus the player's radius, so the eye never gets
+  inside her. While she hunts (chase, wind-up, charge) it is also cut to a circle 5 cm inside her catch range, so the
+  catch fires at its normal distance from any side (a sidestep does not dodge a charge); only then can a player stand a
+  few centimetres inside the ends of her longest boxes (S2, S3), and only where she can catch him. Not for a player on
+  another floor (height gap 1.5 m, as the catch), and off while she holds a caught player (the kill scene) or runs a
+  scripted move.
+- **Camera:** near plane 0.05 -> 0.03 m (the kill scene's own camera is not touched). Models keep back-face culling:
+  the see-through came from the eye being inside a mesh.
 
-Edits outside game/player and game/items: `game/monsters/zorka.gd` (+6 lines before `move_and_slide`),
-`project.godot` (layer 5 name).
+Edits outside game/player and game/items: `game/monsters/zorka.gd` (+7/-1 lines around `move_and_slide`),
+`project.godot` (layer 5 name), `tests/test_physics_audit.gd` (the layer audit now expects layer 5).
