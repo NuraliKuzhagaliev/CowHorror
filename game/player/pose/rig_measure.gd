@@ -80,7 +80,7 @@ var torso_rest: Transform3D = Transform3D.IDENTITY
 
 static func from_skeleton(skeleton: Skeleton3D) -> RigMeasure:
 	var rig: RigMeasure = RigMeasure.new()
-	rig.human = skeleton.find_bone(HAND_ITEM_BONES[RIGHT]) >= 0
+	rig.human = skeleton.find_bone(FOOT_BONES[RIGHT]) >= 0
 	rig.canon = Basis(Vector3.UP, PI) if rig.human else Basis.IDENTITY
 	rig.hips = skeleton.find_bone(&"hips")
 	rig.spine = skeleton.find_bone(&"spine")
@@ -92,7 +92,7 @@ static func from_skeleton(skeleton: Skeleton3D) -> RigMeasure:
 		rig.thigh[side] = _side_bone(skeleton, "thigh", side)
 		rig.shin[side] = _side_bone(skeleton, "shin", side)
 		rig.foot[side] = skeleton.find_bone(FOOT_BONES[side]) if rig.human else -1
-		rig.hand_item[side] = skeleton.find_bone(HAND_ITEM_BONES[side]) if rig.human else -1
+		rig.hand_item[side] = skeleton.find_bone(HAND_ITEM_BONES[side])
 	var all: Array[int] = [rig.hips, rig.spine, rig.head, rig.torso]
 	all.append_array(rig.upper_arm)
 	all.append_array(rig.forearm)
@@ -111,15 +111,18 @@ static func from_skeleton(skeleton: Skeleton3D) -> RigMeasure:
 	for side: int in 2:
 		rig.upper_arm_vec[side] = skeleton.get_bone_rest(rig.forearm[side]).origin
 		rig.thigh_vec[side] = skeleton.get_bone_rest(rig.shin[side]).origin
-		if rig.human:
+		# Hand bones: the human rig, and the skater (the older rig with hands added).
+		if rig.hand_item[side] >= 0:
 			var forearm_rest: Transform3D = skeleton.get_bone_global_rest(rig.forearm[side])
 			var palm: Vector3 = skeleton.get_bone_global_rest(rig.hand_item[side]).origin
 			rig.forearm_vec[side] = forearm_rest.affine_inverse() * palm
-			var shin_rest: Transform3D = skeleton.get_bone_global_rest(rig.shin[side])
-			rig.shin_vec[side] = shin_rest.affine_inverse() * skeleton.get_bone_global_rest(rig.foot[side]).origin
 			rig._measure_hand(skeleton, side)
 		else:
 			rig.forearm_vec[side] = _mirror(HAND_IN_FOREARM, side) * rig.scale
+		if rig.human:
+			var shin_rest: Transform3D = skeleton.get_bone_global_rest(rig.shin[side])
+			rig.shin_vec[side] = shin_rest.affine_inverse() * skeleton.get_bone_global_rest(rig.foot[side]).origin
+		else:
 			rig.shin_vec[side] = ANKLE_IN_SHIN * rig.scale
 		rig.shoulder_rest[side] = rig.canon * skeleton.get_bone_global_rest(rig.upper_arm[side]).origin
 		rig.hip_joint_rest[side] = rig.canon * skeleton.get_bone_global_rest(rig.thigh[side]).origin
@@ -178,7 +181,7 @@ func hand_basis(side: int, normal: Vector3, thumb_way: Vector3) -> Basis:
 
 ## True for a rig whose hands can turn and close (the human rig).
 func has_hands() -> bool:
-	return human and hand[RIGHT] >= 0 and hand[LEFT] >= 0
+	return hand[RIGHT] >= 0 and hand[LEFT] >= 0
 
 
 ## `upper_arm.r` on the old rig, `upper_arm.R` on the human one.

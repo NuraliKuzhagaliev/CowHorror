@@ -3,7 +3,10 @@ extends Node
 ## Chapter 1 on the new riverside maps, the host's side (docs/story/SCRIPT_2026-12-16.md), as far as it is built:
 ## the ride with the friend, the petrol station, and the scare in the toilet that only he sees.
 
-enum Phase { RIDE, FAR_RIDE, SHOPPING, GOING_IN, INSIDE, COMING_OUT, CHECK, LEAVE }
+enum Phase {
+	RIDE, FAR_RIDE, SHOPPING, GOING_IN, INSIDE, COMING_OUT, CHECK, LEAVE,
+	TO_BRIDGE, CROSSING, TO_TREE, AT_TREE, BEHIND_TREE, SILENCE, FIND, TAPE, TAKEN,
+}
 
 const SPEAKER: String = "N1_SPK_ARMAN"
 ## His bike speed, and the slowest he waits at; he slows when the last player falls behind.
@@ -33,6 +36,30 @@ const WAY_IN: PackedVector3Array = [
 const COUNTER: Vector3 = Vector3(1579.8, 9.2, -100.2)
 ## The toilet room in model coordinates (x and z).
 const TOILET: Rect2 = Rect2(1580.7, -106.6, 5.6, 5.3)
+## Back to the bridge, over it on foot, and on to the lone tree (model coordinates).
+const ROUTE_BACK: PackedVector3Array = [
+	Vector3(1565.5, 9.2, -96.0), Vector3(1560.0, 9.4, -80.0), Vector3(1553.2, 9.6, -58.2), Vector3(1530.0, 9.6, -59.0),
+	Vector3(1505.9, 9.6, -59.0),
+]
+const ROUTE_OVER: PackedVector3Array = [
+	Vector3(1505.9, 9.6, -59.0), Vector3(1505.9, 10.4, -41.0), Vector3(1506.0, 10.8, -24.8), Vector3(1506.0, 10.7, -20.0),
+	Vector3(1503.9, 9.6, -3.9), Vector3(1503.0, 9.0, 3.0), Vector3(1495.9, 5.3, 24.6), Vector3(1492.4, 0.1, 51.2),
+]
+const ROUTE_ROAD: PackedVector3Array = [
+	Vector3(1492.4, 0.1, 51.2), Vector3(1521.7, 0.1, 55.5), Vector3(1600.0, 0.1, 66.0), Vector3(1691.2, 0.1, 76.8),
+	Vector3(1745.6, 0.1, 82.3),
+]
+const ROUTE_TREE: PackedVector3Array = [Vector3(1745.6, 0.1, 82.3), Vector3(1748.0, 0.1, 94.0), Vector3(1751.6, 0.8, 101.8)]
+const WAIT_SPOT: Vector3 = Vector3(1745.6, 0.1, 82.3)
+const PUSH_SPEED: float = 1.5
+## After the station he sets off this long after the last words, so nobody is left putting their bike away.
+const LEAVE_SECONDS: float = 5.0
+## Somebody has to be this near before he goes on to the next thing.
+const NEAR_TEAM: float = 18.0
+## He waits on the bridge when the last one is this far behind (metres along the way).
+const WAIT_LAG: float = 14.0
+## Behind the tree: silence, the whistle, the cry.
+const SILENCE_SECONDS: float = 12.0
 const DOOR_PATH: NodePath = ^"RiversideFar/DoorWc"
 
 var phase: Phase = Phase.RIDE
@@ -42,11 +69,15 @@ var inside_seconds: float = INSIDE_SECONDS
 
 var friend: RoadFriend
 var narrator: StoryNarrator
+var clues: RoadClues
+## Seconds of silence behind the tree; tests shorten it.
+var silence_seconds: float = SILENCE_SECONDS
 
 var _level: Node3D
 var _line: int = 0
 var _route: PackedVector3Array
 var _busy_clock: float = -100.0
+var _cue: int = 0
 
 
 static func create(level: Node3D) -> RiversideStory:
@@ -75,11 +106,16 @@ static func create(level: Node3D) -> RiversideStory:
 func _ready() -> void:
 	set_physics_process(multiplayer.is_server())
 	multiplayer.peer_connected.connect(_on_peer)
+	RoadScenes.register()
+	clues = RoadClues.create(_level)
+	clues.camera_taken.connect(_on_camera_taken)
 
 
 func _on_peer(peer_id: int) -> void:
 	if multiplayer.is_server():
 		friend.send_state(peer_id)
+		clues.send_state(peer_id)
+		_apply_hidden.rpc_id(peer_id, not friend.visible)
 
 
 func _physics_process(delta: float) -> void:
@@ -114,6 +150,38 @@ func tick(delta: float) -> void:
 				_leave()
 			elif phase_time > CHECK_TIMEOUT:
 				_leave()
+		Phase.LEAVE:
+			if phase_time >= LEAVE_SECONDS:
+				friend.mount()
+				_go(ROUTE_BACK, RIDE_SPEED, Phase.TO_BRIDGE)
+		Phase.TO_BRIDGE:
+			_keep_pace(team, RIDE_SPEED)
+			if not friend.is_moving and _anyone_within(team, friend.global_position, NEAR_TEAM):
+				friend.walk_bike(true)
+				narrator.say(SPEAKER, "FR_WALK")
+				_go(ROUTE_OVER, PUSH_SPEED, Phase.CROSSING)
+		Phase.CROSSING:
+			friend.speed = 0.0 if _lag(team) > WAIT_LAG else PUSH_SPEED
+			if not friend.is_moving:
+				friend.mount()
+				narrator.say(SPEAKER, "FR_ON")
+				_go(ROUTE_ROAD, RIDE_SPEED, Phase.TO_TREE)
+		Phase.TO_TREE:
+			_keep_pace(team, RIDE_SPEED)
+			if not friend.is_moving and _anyone_within(team, friend.global_position, NEAR_TEAM):
+				friend.dismount(Transform3D(Basis(Vector3.UP, friend.rotation.y), friend.global_position + friend.global_basis.x))
+				narrator.say(SPEAKER, "FR_TREE")
+				_enter(Phase.AT_TREE)
+		Phase.AT_TREE:
+			if phase_time >= 4.0:
+				_go(ROUTE_TREE, WALK_SPEED, Phase.BEHIND_TREE)
+		Phase.BEHIND_TREE:
+			if not friend.is_moving:
+				_apply_hidden.rpc(true)
+				_cue = 0
+				_enter(Phase.SILENCE)
+		Phase.SILENCE:
+			_silence()
 
 
 ## The level moved everyone to the second location.
@@ -193,6 +261,68 @@ func _scare() -> void:
 	friend.start(way, FLEE_SPEED)
 	narrator.say(SPEAKER, "FR_OUT_1")
 	_enter(Phase.COMING_OUT)
+
+
+## Nothing, then somebody whistling, then his cry cut short.
+func _silence() -> void:
+	var tree: Vector3 = RiversideKit.to_world(ROUTE_TREE[2])
+	if _cue == 0 and phase_time >= silence_seconds:
+		_cue = 1
+		narrator.cue(RoadScenes.WHISTLE, tree + Vector3(3.0, 1.0, 0.0), 2.0, 1.0, 90.0)
+	elif _cue == 1 and phase_time >= silence_seconds + 3.4:
+		_cue = 2
+		narrator.cue("hurt", tree + Vector3.UP, 4.0, 1.35, 90.0, 1.1)
+	elif _cue == 2 and phase_time >= silence_seconds + 5.4:
+		clues.show_clues()
+		narrator.player_line("FR_WHERE", tree)
+		_enter(Phase.FIND)
+
+
+## He is gone: nobody sees or bumps into him any more.
+@rpc("authority", "call_local", "reliable")
+func _apply_hidden(is_hidden: bool) -> void:
+	friend.visible = not is_hidden
+	if is_hidden:
+		(friend.get_node(^"Solid") as AnimatableBody3D).collision_layer = 0
+
+
+func _on_camera_taken(player: Player) -> void:
+	if phase != Phase.FIND:
+		return
+	_enter(Phase.TAPE)
+	narrator.player_line("FR_CAMERA", player.global_position)
+	var scene: CutscenePlayer = CutscenePlayer.play_story_scene(_level, RoadScenes.TAPE)
+	if scene == null:
+		_tape_over()
+	else:
+		scene.finished.connect(func(_id: StringName, _skipped: bool) -> void: _tape_over(), CONNECT_ONE_SHOT)
+
+
+func _tape_over() -> void:
+	narrator.player_line("FR_TAKEN", friend.global_position)
+	_enter(Phase.TAKEN)
+
+
+func _go(route: PackedVector3Array, speed: float, next: Phase) -> void:
+	_route = on_ground(route)
+	friend.start(_route, speed)
+	_enter(next)
+
+
+func _anyone_within(team: Array[Player], at: Vector3, reach: float) -> bool:
+	return team.any(func(player: Player) -> bool: return player.global_position.distance_to(at) < reach)
+
+
+## How far the one furthest behind is from him along the way.
+func _lag(team: Array[Player]) -> float:
+	var lag: float = -INF
+	for player: Player in team:
+		lag = maxf(lag, friend.distance - PathWalker.project(_route, player.global_position))
+	return lag
+
+
+func _keep_pace(team: Array[Player], speed: float) -> void:
+	friend.speed = PathWalker.follow_speed(_lag(team), speed, WAIT_SPEED, LAG_FROM, LAG_SPAN)
 
 
 func _leave() -> void:

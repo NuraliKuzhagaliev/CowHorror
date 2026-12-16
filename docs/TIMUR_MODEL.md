@@ -38,7 +38,13 @@ person). Files in the project: `assets/models/characters/timur_skater/`
   one 256 atlas. Kept as the artist made it; it will cost on four players plus the cow. A cut-down version would need
   a decision (lower the polys, resample the scan, or both).
 - Whole-limb skinning with eleven bones: the baggy sleeves and trousers bend as a tube, the jacket hem and the pouch follow the
-  hips. Fingers are rigid with the hand.
+  hips. The four fingers bend as one.
 - The tattoo is on his right forearm and the bag on his right hip as in the art; the sleeve of the left arm is long over the hand.
-- Not checked: all clips played in a real chase, remote players, the hands carrying items (the hold point is the forearm bone,
-  the hand mesh is a little different from the old one), frames per second with four of them, sound.
+- Not checked: all clips played in a real chase, remote players, frames per second with four of them, sound.
+
+## Hands (added 2026-12-16)
+
+The scan's palms, fingers and thumbs are separate parts, so the model now also has the other characters' hand bones
+(`hand`, `fingers`, `thumb`, `hand_item`, `.L` and `.R`; 19 bones in all). `RigMeasure` turns and closes them as on the
+human rig, so the torch, items and the handlebar sit in a closed hand instead of beside a flat one.
+

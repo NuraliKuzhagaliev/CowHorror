@@ -103,3 +103,75 @@ func test_he_goes_round_a_player_in_his_way() -> void:
 	_player.set_physics_process(true)
 	_story.set_physics_process(true)
 	assert_gt(nearest, 0.65, "closest their middles came, metres")
+
+
+## Every new way of his goes through open air: back to the bridge, over it, down the road and behind the tree.
+func test_the_ways_to_the_tree_go_through_no_wall() -> void:
+	var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
+	var skip: Array[RID] = [_player.get_rid(), (_story.friend.get_node(^"Solid") as AnimatableBody3D).get_rid()]
+	for node: Node in _level.find_children("Bike*", "", false, false):
+		skip.append((node as CollisionObject3D).get_rid())
+	for named: Array in [["back", RiversideStory.ROUTE_BACK], ["over", RiversideStory.ROUTE_OVER],
+			["road", RiversideStory.ROUTE_ROAD], ["tree", RiversideStory.ROUTE_TREE]]:
+		var way: PackedVector3Array = _story.on_ground(named[1])
+		var hits: PackedStringArray = []
+		for index: int in way.size() - 1:
+			var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+				way[index] + Vector3.UP * 0.8, way[index + 1] + Vector3.UP * 0.8, 1)
+			query.exclude = skip
+			var hit: Dictionary = space.intersect_ray(query)
+			if not hit.is_empty():
+				hits.append("%s %s" % [hit["position"], (hit["collider"] as Node).name])
+			assert_lt(absf(way[index + 1].y - way[index].y), 0.9, "%s way: no jump in height at %s" % [named[0], way[index]])
+		assert_eq(hits.size(), 0, "%s way: %s" % [named[0], "; ".join(hits.slice(0, 4))])
+
+
+func test_over_the_bridge_to_the_tree_and_the_recording() -> void:
+	_player.set_physics_process(false)
+	_story.silence_seconds = 1.0
+	_story.friend.mount()
+	_story.set("phase", RiversideStory.Phase.LEAVE)
+	_story.set("phase_time", 100.0)
+	var friend: RoadFriend = _story.friend
+	var saw_walking: bool = false
+	for tick: int in 60 * 60:
+		if _story.phase == RiversideStory.Phase.SILENCE:
+			break
+		# The team keeps right behind him, and his rides are hurried along.
+		_player.global_position = friend.global_position + Vector3(0.0, 0.2, 0.0) + friend.global_basis.z * 1.5
+		if friend.is_riding and friend.is_moving:
+			friend.distance += 1.5
+		if friend.is_walking_bike:
+			if not saw_walking:
+				saw_walking = true
+				await wait_seconds(1.0)
+				var pose: InteractionPose = friend.body.find_children("InteractionPose", "", true, false)[0] as InteractionPose
+				var skeleton: Skeleton3D = pose.get_skeleton()
+				var bike: Node3D = friend.get_node(RoadFriend.WALKED_NODE) as Node3D
+				var left: Vector3 = RideMarkers.find(bike, RideMarkers.GRIP_LEFT).global_position
+				var right: Vector3 = RideMarkers.find(bike, RideMarkers.GRIP_RIGHT).global_position
+				for side: int in 2:
+					var palm: Vector3 = skeleton.global_transform * pose.rig.to_skeleton(pose.hand_position[side])
+					assert_lt(palm.distance_to(Geometry3D.get_closest_point_to_segment(palm, left, right)), 0.07,
+						"his hand %d is on the handlebar" % side)
+			friend.distance += 0.2
+		await wait_physics_frames(1)
+	assert_true(saw_walking, "he walked his bike over the bridge")
+	assert_eq(_story.phase, RiversideStory.Phase.SILENCE, "he went behind the tree")
+	assert_false(friend.visible, "and is gone")
+	await _wait_for(RiversideStory.Phase.FIND, 12.0)
+	assert_true(_story.clues.shown, "what is left of him shows")
+	var camera: Node3D = _story.clues.get_node(^"CameraZone") as Node3D
+	_player.global_position = camera.global_position + Vector3(0.0, 0.0, 1.0)
+	var scenes_on: bool = CutscenePlayer.enabled
+	CutscenePlayer.enabled = true
+	(camera.get_node(^"Interactable") as Interactable).interact(_player)
+	await wait_physics_frames(5)
+	assert_true(CutscenePlayer.is_any_running(), "the recording is on screen")
+	assert_eq(_story.phase, RiversideStory.Phase.TAPE)
+	await _wait_for(RiversideStory.Phase.TAKEN, RoadScenes.TAPE_SECONDS + 5.0)
+	assert_eq(_story.phase, RiversideStory.Phase.TAKEN, "the recording played to its end")
+	CutscenePlayer.enabled = scenes_on
+	_player.set_physics_process(true)
+	for key: String in ["FR_WALK", "FR_TREE", "FR_WHERE", "FR_CAMERA", "FR_TAKEN"]:
+		assert_has(_story.narrator.heard, key)
