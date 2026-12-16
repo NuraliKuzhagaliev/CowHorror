@@ -67,9 +67,15 @@ static func is_solid_player(player: Player) -> bool:
 	return is_instance_valid(player) and not player.is_dead and not player.hiding.is_in_spot() and not player.is_riding()
 
 
+## Whether a monster keeps players off at all: not while it holds a caught player (the kill scene brings the two
+## together on purpose) and not while it is out of the world.
+static func is_solid_monster(monster: Zorka) -> bool:
+	return monster != null and monster.is_inside_tree() and monster.collision_layer != 0 and monster.state != Zorka.State.HOLD
+
+
 ## Host: the monster's velocity with every solid player's zone respected (the monster slides off them).
 static func keep_monster_off_players(monster: Zorka, velocity: Vector3, delta: float) -> Vector3:
-	if monster.collision_layer == 0:
+	if not is_solid_monster(monster):
 		return velocity
 	var half: Vector2 = footprint(monster)
 	for node: Node in monster.get_tree().get_nodes_in_group(&"players"):
@@ -85,7 +91,7 @@ static func keep_monster_off_players(monster: Zorka, velocity: Vector3, delta: f
 static func keep_player_off_monsters(player: Player, velocity: Vector3, delta: float) -> Vector3:
 	for node: Node in player.get_tree().get_nodes_in_group(&"monsters"):
 		var monster: Zorka = node as Zorka
-		if monster == null or monster.collision_layer == 0 or not monster.is_inside_tree() or monster.state == Zorka.State.HOLD:
+		if not is_solid_monster(monster):
 			continue
 		if _flat(player.global_position - monster.global_position) > NEAR:
 			continue

@@ -152,3 +152,19 @@ func test_the_camera_near_plane_is_closer_than_any_body_can_come() -> void:
 	var closest_cow: float = BodySeparation.CATCH_MARGIN
 	assert_lt(camera.near, closest_cow, "the near plane is inside the closest gap")
 	assert_gte(camera.near, 0.02, "and not so close that depth precision suffers")
+
+
+## The kill scene: the cow holds the caught player (State.HOLD) right against him; neither is pushed apart.
+func test_a_monster_holding_a_caught_player_stays_where_it_is_next_to_him() -> void:
+	_floor()
+	var cow: Zorka = _still_cow(Vector3(0.0, 0.0, -0.4), 0.0)
+	cow.state = Zorka.State.HOLD
+	var player: Player = _player(1, Vector3.ZERO)
+	var stand: Vector3 = player.global_position
+	assert_eq(BodySeparation.keep_monster_off_players(cow, Vector3.ZERO, 1.0 / 60.0), Vector3.ZERO, "she is not pushed off him")
+	await wait_physics_frames(30)
+	assert_almost_eq(_flat(player.global_position, stand), 0.0, 0.01, "he is not pushed out of her")
+	assert_almost_eq(cow.global_position, Vector3(0.0, 0.0, -0.4), Vector3.ONE * 0.001, "she stays put")
+	cow.state = Zorka.State.CHASE
+	await wait_physics_frames(30)
+	assert_gt(_flat(player.global_position, cow.global_position), 0.8, "once she lets go, they come apart again")
