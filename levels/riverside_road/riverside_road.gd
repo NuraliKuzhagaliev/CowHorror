@@ -34,6 +34,9 @@ const SKY: Color = Color(0.039, 0.051, 0.078)
 const AMBIENT: Color = Color(0.11, 0.133, 0.188)
 const FOG: Color = Color(0.078, 0.102, 0.141)
 
+## The story of this level; a test may free it to have the place to itself.
+var story: RiversideStory
+
 var spawn_point: Vector3 = RiversideKit.SPAWN + Vector3(0.0, 0.4, 0.0)
 
 ## False near sunset at the start, true after the time skip.
@@ -58,6 +61,7 @@ func _ready() -> void:
 	_build_bikes()
 	_build_sky()
 	multiplayer.peer_connected.connect(_send_time)
+	story = RiversideStory.create(self)
 	MapBounds.add_to(self, preload("res://levels/riverside_road/bounds.tres"))
 
 
@@ -91,6 +95,8 @@ func cut_to_far() -> void:
 	if not is_inside_tree():
 		return
 	_move_team()
+	if is_instance_valid(story):
+		story.on_time_skip()
 	_come_back_at_night.rpc()
 
 
