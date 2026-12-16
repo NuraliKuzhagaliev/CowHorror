@@ -62,6 +62,13 @@ func kill(peer_id: int) -> void:
 		_check_doom()
 
 
+## Host only: this player goes down without counting towards doom or a restart: a story that puts the team back
+## itself (it raises them again with `revive_all`).
+func fall(peer_id: int) -> void:
+	if multiplayer.is_server() and _player_of(peer_id) != null:
+		_apply_dead.rpc(peer_id, true)
+
+
 @rpc("any_peer", "call_local", "reliable")
 func request_kill(peer_id: int) -> void:
 	# Only for trying things out.

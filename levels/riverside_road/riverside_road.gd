@@ -139,6 +139,39 @@ func _come_back_at_night() -> void:
 	tween.tween_property(_black, "color:a", 0.0, FADE_SECONDS)
 
 
+## Every peer: the screen goes black with a line on it, and comes back unless `stays`.
+@rpc("authority", "call_local", "reliable")
+func card(key: String, stays: bool) -> void:
+	_title.text = tr(key)
+	var tween: Tween = create_tween()
+	tween.tween_property(_black, "color:a", 1.0, FADE_SECONDS)
+	tween.tween_property(_title, "modulate:a", 1.0, 0.3)
+	if stays:
+		return
+	tween.tween_interval(BLACK_SECONDS)
+	tween.tween_property(_title, "modulate:a", 0.0, 0.3)
+	tween.tween_property(_black, "color:a", 0.0, FADE_SECONDS)
+
+
+## Host: the whole team and every bike back to one place on the second map (model coordinates), in a row.
+func back_to(spot: Vector3) -> void:
+	var at: Vector3 = RiversideKit.to_world(spot) + Vector3.UP * 0.3
+	var index: int = 0
+	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
+		var ride: Vehicle = node as Vehicle
+		if ride != null and is_ancestor_of(ride):
+			ride.return_to(at + Vector3(0.0, 0.0, -1.6 * index))
+			ride.rotation.y = -PI / 2.0
+			index += 1
+	index = 0
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if player != null and not player.is_dead:
+			var peer: int = player.get_multiplayer_authority()
+			player.respawn.rpc_id(peer, at + Vector3(1.2, 0.0, -1.6 * index))
+			index += 1
+
+
 func _send_time(peer_id: int) -> void:
 	if multiplayer.is_server() and is_night:
 		_set_night_remote.rpc_id(peer_id)

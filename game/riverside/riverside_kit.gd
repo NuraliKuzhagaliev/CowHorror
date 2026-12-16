@@ -31,6 +31,8 @@ const ROUTE: PackedVector3Array = [
 ## The way the start faces (the path leads this way at the spawn), as a yaw about Y.
 const SPAWN_YAW: float = 0.3
 
+const CORN_GONE: float = 1.3
+const CORN_WHOLE: float = 3.5
 const DOOR: PackedScene = preload("res://game/interaction/door.tscn")
 ## The model's door leaves and how far to turn each so that it runs along +X from its hinge, as `Door` expects.
 const DOORS: Dictionary[String, float] = {
@@ -75,9 +77,28 @@ static func place_far(parent: Node3D) -> Node3D:
 	for node: Node in holder.find_children("event_tree_*", "", true, false):
 		(node as Node3D).visible = false
 	_open_bridge_exit(holder)
+	_thin_near_corn(holder)
 	for door_name: String in DOORS:
 		_hang_door(holder, door_name, DOORS[door_name])
 	return holder
+
+
+## Stalks right in front of the eyes dither away, so riding through the corn never puts the view inside a leaf.
+## (The artist's note for the field; Godot's own distance fade, so this mesh goes without the PS1 wobble.)
+static func _thin_near_corn(holder: Node3D) -> void:
+	for node: Node in holder.find_children("env_cornfield*", "MeshInstance3D", true, false):
+		var corn: MeshInstance3D = node as MeshInstance3D
+		for surface: int in corn.mesh.get_surface_count():
+			var source: StandardMaterial3D = corn.mesh.surface_get_material(surface) as StandardMaterial3D
+			if source == null:
+				continue
+			var thin: StandardMaterial3D = source.duplicate() as StandardMaterial3D
+			thin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			thin.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+			# Gone this near, whole from this far (metres).
+			thin.distance_fade_min_distance = CORN_GONE
+			thin.distance_fade_max_distance = CORN_WHOLE
+			corn.set_surface_override_material(surface, thin)
 
 
 ## Turns a fixed leaf of the model into a `Door` (E to open) that keeps the artist's mesh.
