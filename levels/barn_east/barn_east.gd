@@ -93,6 +93,7 @@ func _ready() -> void:
 	_refresh_seeded()
 	_build_overlay()
 	_start_clock = Time.get_ticks_msec() / 1000.0
+	MapBounds.add_to(self, preload("res://levels/barn_east/bounds.tres"))
 	if multiplayer.is_server():
 		_announce_objective.call_deferred()
 

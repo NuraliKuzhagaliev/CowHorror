@@ -1,0 +1,115 @@
+extends GutTest
+## A host and a client in one process (ENet over localhost, each with its own World3D): both build the same walls,
+## the host alone brings the client's player back, and the client's "I am pushing" reaches the host.
+
+const PLAYER_SCENE: PackedScene = preload("res://game/player/player.tscn")
+
+var _host: SubViewport
+var _client: SubViewport
+var _host_api: SceneMultiplayer
+var _client_api: SceneMultiplayer
+var _client_id: int = 0
+
+
+func before_each() -> void:
+	_host = _session("Host")
+	_client = _session("Client")
+	var port: int = 20000 + randi() % 9000
+	var server: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
+	assert_eq(server.create_server(port, 4), OK)
+	_host_api = SceneMultiplayer.new()
+	_host_api.multiplayer_peer = server
+	get_tree().set_multiplayer(_host_api, _host.get_path())
+	var joiner: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
+	assert_eq(joiner.create_client("127.0.0.1", port), OK)
+	_client_api = SceneMultiplayer.new()
+	_client_api.multiplayer_peer = joiner
+	get_tree().set_multiplayer(_client_api, _client.get_path())
+	await wait_until(func() -> bool: return _client_api.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED, 5.0)
+	_client_id = _client_api.get_unique_id()
+	for side: SubViewport in [_host, _client]:
+		_build(side)
+
+
+func after_each() -> void:
+	var paths: Array[NodePath] = []
+	for side: SubViewport in [_client, _host]:
+		if is_instance_valid(side):
+			paths.append(side.get_path())
+			side.get_parent().remove_child(side)
+			side.free()
+	await wait_process_frames(1)
+	for path: NodePath in paths:
+		get_tree().set_multiplayer(null, path)
+	for api: SceneMultiplayer in [_client_api, _host_api]:
+		if api != null and api.multiplayer_peer != null:
+			api.multiplayer_peer.close()
+	await wait_process_frames(2)
+
+
+func _session(session_name: String) -> SubViewport:
+	var view: SubViewport = SubViewport.new()
+	view.name = session_name
+	view.own_world_3d = true
+	view.size = Vector2i(64, 64)
+	add_child(view)
+	return view
+
+
+func _build(side: SubViewport) -> void:
+	var level: Node3D = Node3D.new()
+	level.name = "Level"
+	side.add_child(level)
+	var ground: StaticBody3D = StaticBody3D.new()
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(40.0, 1.0, 40.0)
+	shape.shape = box
+	shape.position.y = -0.5
+	ground.add_child(shape)
+	level.add_child(ground)
+	var config: MapBoundsConfig = MapBoundsConfig.new()
+	config.outline = PackedVector2Array([Vector2(-20.0, -20.0), Vector2(20.0, -20.0), Vector2(20.0, 20.0), Vector2(-20.0, 20.0)])
+	config.fallback_spawn = Vector3(0.0, 0.1, 0.0)
+	MapBounds.add_to(level, config)
+	for peer: int in [1, _client_id]:
+		var player: Player = PLAYER_SCENE.instantiate() as Player
+		player.name = str(peer)
+		player.character = 1
+		player.position = Vector3(0.0 if peer == 1 else 2.0, 0.1, 0.0)
+		side.add_child(player)
+
+
+func _player(side: SubViewport, peer: int) -> Player:
+	return side.get_node(str(peer)) as Player
+
+
+func _bounds(side: SubViewport) -> MapBounds:
+	return side.get_node(^"Level/MapBounds") as MapBounds
+
+
+func test_both_peers_build_the_same_walls() -> void:
+	assert_eq(_bounds(_host).ring, _bounds(_client).ring)
+	assert_eq(_bounds(_host).body.get_child_count(), _bounds(_client).body.get_child_count())
+
+
+func test_the_host_brings_back_a_client_that_left_the_map() -> void:
+	await wait_seconds(MapBounds.START_QUIET_SECONDS + 1.0)
+	var own: Player = _player(_client, _client_id)
+	own.global_position = Vector3(-6.0, 0.05, 4.0)
+	await wait_seconds(1.0)
+	watch_signals(own)
+	own.global_position = Vector3(-6.0, -30.0, 4.0)
+	await wait_seconds(1.5)
+	assert_signal_emitted_with_parameters(own, "message_requested", [MapBounds.MSG_OUT])
+	assert_lt(own.global_position.distance_to(Vector3(-6.0, 0.0, 4.0)), 1.0, "the client's own body is back")
+	assert_lt(_player(_host, _client_id).global_position.distance_to(own.global_position), 0.5, "and the host sees it there")
+
+
+func test_the_clients_pushing_reaches_the_host_only_as_the_sender() -> void:
+	await wait_seconds(0.5)
+	_bounds(_client).report_push()
+	await wait_seconds(0.5)
+	var seen: Dictionary = _bounds(_host).get(&"_push_age") as Dictionary
+	assert_true(seen.has(_client_id))
+	assert_false(seen.has(1), "nothing for the host's own player")

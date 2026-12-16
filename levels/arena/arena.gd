@@ -58,6 +58,7 @@ func _ready() -> void:
 	zorka.name = "Zorka"
 	zorka.position = ZORKA_START
 	add_child(zorka)
+	MapBounds.add_to(self, preload("res://levels/arena/bounds.tres"))
 	var bike: Vehicle = Vehicle.create(Vehicle.Kind.BIKE)
 	bike.name = "Bike"
 	bike.position = Vector3(-10.0, 0.1, 10.0)

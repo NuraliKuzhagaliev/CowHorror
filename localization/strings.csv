@@ -187,3 +187,7 @@ SCARE_BELL_CIRCLE,The bell circles you in the dark.,Колокольчик кр�
 SCARE_WALKIE_BREATH,Something breathes on the radio.,В рации кто-то дышит.
 MENU_CODE_HINT,Lobby code,Код лобби
 UI_LOBBY_CODE,Lobby code: %s,Код лобби: %s
+MSG_OUT_OF_BOUNDS,There is nothing out there. You turn back.,Там ничего нет. Вы возвращаетесь.
+MSG_DEEP_WATER,The water is too deep. You get back to the shore.,Слишком глубоко. Вы выбираетесь на берег.
+MSG_UNSTUCK,You wriggle free.,Вы выбираетесь из тесноты.
+MSG_BOUNDS_EDGE,There is nothing out there.,Там ничего нет.

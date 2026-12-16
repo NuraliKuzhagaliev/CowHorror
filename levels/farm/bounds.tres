@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MapBoundsConfig" format=3]
+
+[ext_resource type="Script" path="res://game/world/bounds/map_bounds_config.gd" id="1"]
+[ext_resource type="Script" path="res://game/world/bounds/map_water_zone.gd" id="2"]
+
+[sub_resource type="Resource" id="water0"]
+script = ExtResource("2")
+area = Rect2(-380, 628, 760, 24)
+surface_y = -3.2
+wade_depth = 0.3
+
+[resource]
+script = ExtResource("1")
+outline = PackedVector2Array(-60, -60, 60, -60, 60, 50, 230, 120, 230, 560, 60, 600, 60, 800, -60, 800, -60, 600, -230, 560, -230, 120, -60, 50)
+water = Array[ExtResource("2")]([SubResource("water0")])

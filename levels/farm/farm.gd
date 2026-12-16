@@ -71,6 +71,7 @@ func _ready() -> void:
 	progress.restored.connect(_arm_checkpoints)
 	_arm_checkpoints()
 	_attach_escape()
+	MapBounds.add_to(self, preload("res://levels/farm/bounds.tres"))
 
 
 ## Every module learns of a change in the facts: lights, locks, checkpoints.

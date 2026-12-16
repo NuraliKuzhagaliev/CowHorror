@@ -68,6 +68,7 @@ func _ready() -> void:
 	_build_monster_and_story()
 	StartKit.place(self, spawn_point + Vector3(2.0, 0.0, 0.0), CHAPTER)
 	_refresh_seeded()
+	MapBounds.add_to(self, preload("res://levels/ch3_hunt/bounds.tres"))
 
 
 func _exit_tree() -> void:

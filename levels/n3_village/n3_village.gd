@@ -34,6 +34,7 @@ func _ready() -> void:
 	StartKit.place(self, spawn_point + Vector3(2.0, 0.0, 0.0), CHAPTER)
 	_bake_navigation()
 	_build_story()
+	MapBounds.add_to(self, preload("res://levels/n3_village/bounds.tres"))
 
 
 func _exit_tree() -> void:

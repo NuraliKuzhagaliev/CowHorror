@@ -11,7 +11,7 @@ const SPAWN_CH4: Vector3 = Vector3(0.0, 0.5, -26.0)
 ## Chapter 5 continues in the same world; the team stands at the fuse box door of the barn office.
 ## Players after the first stand along this step (the fuse room is 8 m wide; x grows into the wall).
 const SPAWN_STEP_CH5: Vector3 = Vector3(-1.2, 0.0, 0.0)
-const SPAWN_CH5: Vector3 = Vector3(13.0, 0.5, -3.0)
+const SPAWN_CH5: Vector3 = Vector3(11.0, 0.5, -3.0)
 
 # ---- compound ----
 const FENCE_X: float = 60.0

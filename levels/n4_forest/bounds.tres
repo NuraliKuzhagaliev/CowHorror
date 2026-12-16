@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="MapBoundsConfig" format=3]
+
+[ext_resource type="Script" path="res://game/world/bounds/map_bounds_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+outline = PackedVector2Array(-318, -618, 318, -618, 318, 58, -318, 58)
