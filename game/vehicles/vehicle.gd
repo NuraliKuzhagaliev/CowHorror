@@ -260,9 +260,13 @@ func _ready() -> void:
 	_build_body()
 	var interactable: Interactable = Interactable.new()
 	interactable.name = "Interactable"
-	interactable.prompt_key = "PROMPT_RIDE"
+	interactable.prompt_key = "PROMPT_RIDE_BIKE" if kind == Kind.BIKE else "PROMPT_RIDE"
 	add_child(interactable)
 	interactable.interacted.connect(_on_interacted)
+	if kind == Kind.BIKE:
+		var push: BikePush = BikePush.new()
+		push.name = BikePush.NODE_NAME
+		add_child(push)
 	multiplayer.peer_connected.connect(_send_state)
 	multiplayer.peer_disconnected.connect(_on_peer_left)
 	VehItems.ensure_hook(get_tree())
@@ -358,6 +362,10 @@ func _physics_process(delta: float) -> void:
 	_ticks += 1
 	_crash_clock = maxf(_crash_clock - delta, 0.0)
 	_signal_clock = maxf(_signal_clock - delta, 0.0)
+	if is_pushed():
+		# Someone walks it: BikePush places it.
+		_update_engine_sound()
+		return
 	if is_multiplayer_authority():
 		_simulate(delta)
 		if _ticks % SEND_EVERY_TICKS == 0:
@@ -433,9 +441,35 @@ func _simulate(delta: float) -> void:
 	_recover_from_the_void()
 
 
+## True while somebody walks this bike.
+func is_pushed() -> bool:
+	var push: BikePush = get_node_or_null(BikePush.NODE_NAME) as BikePush
+	return push != null and push.pusher != 0
+
+
+## Host only: this rider gets off and takes the bike by the handlebar, both where the bike was.
+func dismount_to_walk(peer: int) -> void:
+	if not multiplayer.is_server() or not occupants.has(peer):
+		return
+	var at: Vector3 = global_position
+	var next: Array[int] = occupants.duplicate()
+	next[occupants.find(peer)] = 0
+	_broadcast_seats(next)
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if player != null and player.get_multiplayer_authority() == peer:
+			# Stand up on the left of the bike, as one gets off a bicycle, not a long step to the side.
+			player.stand_at.rpc_id(peer, at - global_basis.x * BikePush.SIDE)
+			player.global_position = at - global_basis.x * BikePush.SIDE
+			(get_node(BikePush.NODE_NAME) as BikePush).take(player)
+
+
 ## Host only: brings the vehicle back to `at`, empty (MapBounds).
 func return_to(at: Vector3) -> void:
 	if multiplayer.is_server():
+		var push: BikePush = get_node_or_null(BikePush.NODE_NAME) as BikePush
+		if push != null:
+			push.release()
 		_restore.rpc(at, rotation.y, health, is_wrecked, rams)
 
 
@@ -683,9 +717,14 @@ func _from_host() -> bool:
 
 ## Host only: a player used the vehicle (E on it while standing). A rider gets off through `request_exit`.
 func _on_interacted(player: Player) -> void:
-	if not multiplayer.is_server() or player.is_dead or is_wrecked:
+	if not multiplayer.is_server() or player.is_dead or is_wrecked or is_pushed():
+		return
+	if kind == Kind.BIKE and WalkBikeZone.covers(get_tree(), global_position):
+		(get_node(BikePush.NODE_NAME) as BikePush).take(player)
 		return
 	var peer: int = player.get_multiplayer_authority()
+	if BikePush.of_peer(peer, get_tree()) != null:
+		return
 	if occupants.has(peer):
 		# A second press that left before the first was answered: the seat is theirs already, so the
 		# answer is repeated, never turned into getting off.

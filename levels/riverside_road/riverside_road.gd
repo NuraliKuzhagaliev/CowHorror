@@ -9,7 +9,26 @@ const CUT_Z: float = 22.0
 ## The cut only looks at this band of z, so nobody in location 2 (far negative z) sets it off.
 const CUT_BAND: float = 200.0
 const CUT_COOLDOWN: float = 4.0
+## World x/z of the two areas of the map (the same as the outlines in bounds.tres).
+const FLOORS: Array[Rect2] = [Rect2(-159.0, -10.0, 329.0, 652.0), Rect2(-148.0, -1594.0, 419.0, 640.0)]
+## The two places where the model still lets a walker out (into the river by the broken bridge, and through a
+## crack in the field's ground): world centre and size of an invisible block for each. `test_riverside_road` walks
+## the whole map and fails when a new one appears.
+const PLUGS: Array[AABB] = [
+	AABB(Vector3(62.0, -6.0, -1107.5), Vector3(3.0, 9.0, 3.0)), AABB(Vector3(125.0, -2.0, -1371.5), Vector3(3.0, 5.0, 3.0)),
+]
+## The broken bridge and its approach (world): bikes are only walked here.
+const BRIDGE_WALK: AABB = AABB(Vector3(-22.0, 3.0, -1107.0), Vector3(86.0, 9.0, 24.0))
 const MSG_CUT: String = "MSG_MAP_CUT"
+## The fade of the time skip: into black, the pause in black (when everyone is moved), out again.
+const FADE_SECONDS: float = 1.2
+const BLACK_SECONDS: float = 1.8
+## The start: the sun almost down.
+const DUSK_SKY_TOP: Color = Color(0.22, 0.27, 0.45)
+const DUSK_HORIZON: Color = Color(0.9, 0.52, 0.32)
+const DUSK_AMBIENT: Color = Color(0.55, 0.47, 0.46)
+const DUSK_FOG: Color = Color(0.6, 0.42, 0.35)
+const DUSK_SUN: Color = Color(1.0, 0.62, 0.36)
 ## Night as in the artist's demo scene.
 const SKY: Color = Color(0.039, 0.051, 0.078)
 const AMBIENT: Color = Color(0.11, 0.133, 0.188)
@@ -17,14 +36,28 @@ const FOG: Color = Color(0.078, 0.102, 0.141)
 
 var spawn_point: Vector3 = RiversideKit.SPAWN + Vector3(0.0, 0.4, 0.0)
 
+## False near sunset at the start, true after the time skip.
+var is_night: bool = false
+
 var _quiet: float = 1.0
+var _environment: Environment
+var _sun: DirectionalLight3D
+var _black: ColorRect
+var _title: Label
 
 
 func _ready() -> void:
 	RiversideKit.place(self)
 	RiversideKit.place_far(self)
+	_build_safety_floors()
+	_build_plugs()
+	var walk: WalkBikeZone = WalkBikeZone.new()
+	walk.name = "BridgeWalk"
+	walk.box = BRIDGE_WALK
+	add_child(walk)
 	_build_bikes()
-	_build_night()
+	_build_sky()
+	multiplayer.peer_connected.connect(_send_time)
 	MapBounds.add_to(self, preload("res://levels/riverside_road/bounds.tres"))
 
 
@@ -49,9 +82,19 @@ func _physics_process(delta: float) -> void:
 			return
 
 
-## Host: the whole team and every bike go to the start of location 2.
+## Host: the time skip. The screen goes black, the whole team and every bike go to the start of location 2, and
+## the picture comes back in the evening.
 func cut_to_far() -> void:
-	_quiet = CUT_COOLDOWN
+	_quiet = CUT_COOLDOWN + FADE_SECONDS
+	_fade_to_black.rpc()
+	await get_tree().create_timer(FADE_SECONDS + 0.1).timeout
+	if not is_inside_tree():
+		return
+	_move_team()
+	_come_back_at_night.rpc()
+
+
+func _move_team() -> void:
 	var riding: Array[int] = []
 	var index: int = 0
 	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
@@ -70,7 +113,59 @@ func cut_to_far() -> void:
 		if not riding.has(peer):
 			player.respawn.rpc_id(peer, far_spot(index) + Vector3(1.0, 0.0, 0.0))
 			index += 1
-		player.show_message(MSG_CUT)
+
+
+@rpc("authority", "call_local", "reliable")
+func _fade_to_black() -> void:
+	create_tween().tween_property(_black, "color:a", 1.0, FADE_SECONDS)
+
+
+@rpc("authority", "call_local", "reliable")
+func _come_back_at_night() -> void:
+	set_night(true)
+	_title.text = tr(MSG_CUT)
+	var tween: Tween = create_tween()
+	tween.tween_property(_title, "modulate:a", 1.0, 0.3)
+	tween.tween_interval(BLACK_SECONDS)
+	tween.tween_property(_title, "modulate:a", 0.0, 0.3)
+	tween.tween_property(_black, "color:a", 0.0, FADE_SECONDS)
+
+
+func _send_time(peer_id: int) -> void:
+	if multiplayer.is_server() and is_night:
+		_set_night_remote.rpc_id(peer_id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _set_night_remote() -> void:
+	set_night(true)
+
+
+## The artist's walls stop a rider; this floor, under each whole area, only catches what gets past them.
+func _build_safety_floors() -> void:
+	var body: StaticBody3D = StaticBody3D.new()
+	body.name = "SafetyFloor"
+	for area: Rect2 in FLOORS:
+		var box: BoxShape3D = BoxShape3D.new()
+		box.size = Vector3(area.size.x, 0.4, area.size.y)
+		var shape: CollisionShape3D = CollisionShape3D.new()
+		shape.shape = box
+		shape.position = Vector3(area.get_center().x, -12.7, area.get_center().y)
+		body.add_child(shape)
+	add_child(body)
+
+
+func _build_plugs() -> void:
+	var body: StaticBody3D = StaticBody3D.new()
+	body.name = "Plugs"
+	for plug: AABB in PLUGS:
+		var box: BoxShape3D = BoxShape3D.new()
+		box.size = plug.size
+		var shape: CollisionShape3D = CollisionShape3D.new()
+		shape.shape = box
+		shape.position = plug.get_center()
+		body.add_child(shape)
+	add_child(body)
 
 
 func _build_bikes() -> void:
@@ -90,27 +185,56 @@ func _build_bikes() -> void:
 		bike.add_child(lamp)
 
 
-func _build_night() -> void:
-	var environment: Environment = Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = SKY
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = AMBIENT
-	environment.ambient_light_energy = 0.35
-	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.fog_enabled = true
-	environment.fog_light_color = FOG
-	environment.fog_density = 0.02
-	environment.volumetric_fog_enabled = true
-	environment.volumetric_fog_density = 0.035
-	environment.volumetric_fog_albedo = Color(0.54, 0.576, 0.65)
-	environment.volumetric_fog_length = 80.0
+## The environment, the low sun (the moon at night) and the black screen of the time skip.
+func _build_sky() -> void:
+	_environment = Environment.new()
+	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	_environment.fog_enabled = true
+	_environment.volumetric_fog_length = 80.0
+	var sky_material: ProceduralSkyMaterial = ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = DUSK_SKY_TOP
+	sky_material.sky_horizon_color = DUSK_HORIZON
+	sky_material.ground_horizon_color = DUSK_HORIZON
+	sky_material.ground_bottom_color = DUSK_FOG
+	var sky: Sky = Sky.new()
+	sky.sky_material = sky_material
+	_environment.sky = sky
 	var world: WorldEnvironment = WorldEnvironment.new()
-	world.environment = environment
+	world.environment = _environment
 	add_child(world)
-	var moon: DirectionalLight3D = DirectionalLight3D.new()
-	moon.name = "Moon"
-	moon.rotation_degrees = Vector3(-55.0, -140.0, 0.0)
-	moon.light_color = Color(0.56, 0.64, 0.84)
-	moon.light_energy = 0.08
-	add_child(moon)
+	_sun = DirectionalLight3D.new()
+	_sun.name = "Sun"
+	add_child(_sun)
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.name = "TimeSkip"
+	add_child(layer)
+	_black = ColorRect.new()
+	_black.color = Color(0.0, 0.0, 0.0, 0.0)
+	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(_black)
+	_title = Label.new()
+	_title.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_title.modulate.a = 0.0
+	layer.add_child(_title)
+	set_night(false)
+
+
+func set_night(night: bool) -> void:
+	is_night = night
+	_environment.background_mode = Environment.BG_COLOR if night else Environment.BG_SKY
+	_environment.background_color = SKY
+	_environment.ambient_light_color = AMBIENT if night else DUSK_AMBIENT
+	_environment.ambient_light_energy = 0.35 if night else 0.8
+	_environment.fog_light_color = FOG if night else DUSK_FOG
+	_environment.fog_density = 0.02 if night else 0.004
+	_environment.fog_sky_affect = 1.0 if night else 0.25
+	_environment.volumetric_fog_enabled = night
+	_environment.volumetric_fog_density = 0.035
+	_environment.volumetric_fog_albedo = Color(0.54, 0.576, 0.65)
+	_sun.rotation_degrees = Vector3(-55.0, -140.0, 0.0) if night else Vector3(-9.0, 75.0, 0.0)
+	_sun.light_color = Color(0.56, 0.64, 0.84) if night else DUSK_SUN
+	_sun.light_energy = 0.08 if night else 0.9

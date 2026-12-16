@@ -129,10 +129,6 @@ sfx/synth/lamp/lamp_tick_03.wav,own,CowHorror,,2026-12-13,"gd-sfx synthesis, JSO
 sfx/synth/lamp/lamp_tick_04.wav,own,CowHorror,,2026-12-13,"gd-sfx synthesis, JSON in audio_source/lamp"
 sfx/test_beep_placeholder.wav,own,CowHorror,,2026-12-12,generated placeholder
 sfx/vehicles/bike_chain_loop.wav,own,CowHorror,,2026-12-16,synthesised by tools/make_audio_pass.py
-sfx/vehicles/bike_creak_1.wav,own,CowHorror,,2026-12-16,synthesised by tools/make_audio_pass.py
-sfx/vehicles/bike_creak_2.wav,own,CowHorror,,2026-12-16,synthesised by tools/make_audio_pass.py
-sfx/vehicles/bike_creak_3.wav,own,CowHorror,,2026-12-16,synthesised by tools/make_audio_pass.py
-sfx/vehicles/bike_creak_4.wav,own,CowHorror,,2026-12-16,synthesised by tools/make_audio_pass.py
 sfx/vehicles/bike_freewheel_loop.wav,own,CowHorror,,2026-12-16,synthesised by tools/make_audio_pass.py
 sfx/vehicles/bike_rattle_1.wav,own,CowHorror,,2026-12-16,synthesised by tools/make_audio_pass.py
 sfx/vehicles/bike_rattle_2.wav,own,CowHorror,,2026-12-16,synthesised by tools/make_audio_pass.py

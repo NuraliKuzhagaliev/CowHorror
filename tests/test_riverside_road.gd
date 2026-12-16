@@ -50,10 +50,33 @@ func test_only_the_end_of_location_one_sets_off_the_cut() -> void:
 
 
 func test_the_cut_takes_the_bikes_to_location_two() -> void:
+	assert_false(_level.is_night, "the ride starts near sunset")
 	_level.cut_to_far()
-	await wait_physics_frames(3)
-	var bike: Vehicle = _level.get_node(^"Bike0") as Vehicle
-	assert_lt(bike.global_position.distance_to(_level.far_spot(0)), 2.0)
+	# Long enough for the bounds watcher to have looked several times: it must leave them there.
+	await wait_seconds(4.0)
+	assert_true(_level.is_night, "evening after the time skip")
+	for index: int in _level.BIKE_COUNT:
+		var bike: Vehicle = _level.get_node("Bike%d" % index) as Vehicle
+		assert_lt(bike.global_position.distance_to(_level.far_spot(index)), 2.0, bike.name)
+
+
+## Riding along either road must never count as leaving the map.
+func test_the_roads_and_paths_lie_inside_the_bounds() -> void:
+	var bounds: MapBounds = _level.get_node(MapBounds.NODE_NAME) as MapBounds
+	var outside: int = 0
+	var seen: int = 0
+	for pattern: String in ["*_road", "*_bikepath", "env_seg02_road_old", "env_seg02_dirt_track"]:
+		for node: Node in _level.find_children(pattern, "MeshInstance3D", true, false):
+			var mesh: MeshInstance3D = node as MeshInstance3D
+			# The city's flat ground is scenery far behind the walls.
+			if String(mesh.name).contains("city"):
+				continue
+			for vertex: Vector3 in mesh.mesh.get_faces():
+				seen += 1
+				if not bounds.contains(mesh.global_transform * vertex):
+					outside += 1
+	assert_gt(seen, 0)
+	assert_eq(outside, 0, "road and path corners outside the walls")
 
 
 func test_the_start_stretch_of_chapter_one_is_open_at_the_far_end() -> void:
@@ -97,3 +120,29 @@ func test_the_three_toilet_doors_open() -> void:
 		await wait_seconds(Door.OPEN_SECONDS + 0.2)
 		assert_true(door.is_open, door_name)
 		assert_true(space.intersect_ray(query).is_empty(), "%s lets through when open" % door_name)
+
+
+## The whole map on foot: nothing leads out of it, and every place the story needs can be reached.
+func test_a_walk_over_the_whole_map_finds_no_way_out_and_no_closed_passage() -> void:
+	var bounds: MapBounds = _level.get_node(MapBounds.NODE_NAME) as MapBounds
+	var from_first: PackedVector3Array = []
+	var from_far: PackedVector3Array = []
+	var out: PackedVector3Array = WalkFlood.leaks(bounds, [_level.spawn_point], -4.4, from_first)
+	out.append_array(WalkFlood.leaks(bounds, [_level.far_spot(0)], -4.4, from_far))
+	assert_eq(out.size(), 0, "ways out of the map, by 20 m square: %s" % WalkFlood.summary(out))
+	assert_true(_reaches(from_first, Vector3(0.0, 0.0, 15.0)), "the end of location 1, where the cut is")
+	# Model coordinates of the artist's markers.
+	var places: Dictionary = {
+		"bridge view": Vector3(1434.7, 9.6, -70.6), "bridge far end": Vector3(1495.9, 5.5, 23.8),
+		"shop entrance": Vector3(1576.5, 9.2, -96.7), "lone tree": Vector3(1745.6, 0.1, 82.3),
+		"cow block": Vector3(1913.2, 0.1, 58.5), "corn to the farm": Vector3(1917.0, 0.1, 170.3),
+	}
+	for place: String in places:
+		assert_true(_reaches(from_far, RiversideKit.to_world(places[place])), "%s is reachable" % place)
+
+
+func _reaches(walked: PackedVector3Array, place: Vector3) -> bool:
+	for at: Vector3 in walked:
+		if at.distance_to(place) < 2.5:
+			return true
+	return false

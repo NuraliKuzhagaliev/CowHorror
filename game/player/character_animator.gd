@@ -18,6 +18,8 @@ const OWN_BODY_LAYER: int = 1 << 1
 ## The viewer's own body sits behind the camera, so that looking down shows the legs.
 const OWN_STANDING_OFFSET: Vector3 = Vector3(0.0, 0.0, 0.2)
 ## With something held up in front of the eyes the body comes forward, so that the real arm reaches it.
+## Walking a bike the body stands a little further forward than usual, or the arms would not reach the bar.
+const OWN_PUSHING_OFFSET: Vector3 = Vector3(0.0, 0.0, 0.1)
 const OWN_HOLDING_OFFSET: Vector3 = Vector3(0.0, 0.0, 0.06)
 ## The own body is not drawn inside a ball round its neck (metres, for a character of scale 1): the neck, the collar,
 ## the headphones and the tops of the shoulders the camera sits among. It follows the posed neck every frame, so the
@@ -72,6 +74,10 @@ var hiding: bool = false
 ## Seconds left of a one-shot gesture (a throw, a press); the movement animation waits for it.
 var _gesture_left: float = 0.0
 var _driver: InteractionDriver = InteractionDriver.new()
+## The bike this body walks by the handlebar, and on which side of it the bike is (+1 right).
+var pushed: Vehicle
+var pushed_side: int = 1
+
 var _context: InteractionContext = InteractionContext.new()
 var _hands: HeldHands = HeldHands.new()
 var _torch: Node3D
@@ -166,7 +172,7 @@ func _build_torch() -> void:
 
 ## False in a seat or a hiding place: the hands hold the bars or the body cowers, and items stay in the pocket.
 func hands_free() -> bool:
-	return not seated and not hiding
+	return not seated and not hiding and pushed == null
 
 
 ## True while the torch is up in a hand.
@@ -214,6 +220,8 @@ func update(
 			offset = OWN_HOLDING_OFFSET
 		if not crouched:
 			offset.z += LOOK_DOWN_EXTRA * clampf(-look_pitch / LOOK_DOWN_FULL, 0.0, 1.0)
+		if pushed != null:
+			offset = OWN_PUSHING_OFFSET
 		if _is_riding():
 			offset = Vector3.ZERO
 		_offset_now = _offset_now.move_toward(offset, OFFSET_SPEED * delta)
@@ -316,6 +324,9 @@ func _update_interaction(
 ) -> void:
 	var anchor: Node3D = get_parent() as Node3D
 	_context.vehicle = ride if InteractionDriver.is_alive(ride) else null
+	_context.pushed = pushed if InteractionDriver.is_alive(pushed) else null
+	_context.push_side = pushed_side
+	_context.own = _is_own
 	_context.seat = ride_seat
 	_context.body_world = anchor.global_position if anchor != null else Vector3.ZERO
 	_context.look_yaw = look_yaw
@@ -424,7 +435,7 @@ func _hide_own_neck() -> void:
 		OwnBodyLook.hide_sphere(_own_meshes, Vector3.ZERO, 0.0)
 		return
 	var head: Vector3 = RigMeasure.shown(_skeleton) * _skeleton.get_bone_global_pose(rig.head).origin
-	var radius: float = OWN_NECK_HIDE_RIDING if _is_riding() else OWN_NECK_HIDE
+	var radius: float = OWN_NECK_HIDE_RIDING if _is_riding() or pushed != null else OWN_NECK_HIDE
 	OwnBodyLook.hide_sphere(_own_meshes, head + Vector3.DOWN * OWN_NECK_DROP * rig.scale, radius * rig.scale)
 
 

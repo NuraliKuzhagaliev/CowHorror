@@ -6,6 +6,11 @@ extends RefCounted
 
 var vehicle: Vehicle
 var seat: int = 0
+## A bike walked by the handlebar, and the side it is on (+1 right of the body, -1 left).
+var pushed: Vehicle
+var push_side: int = 1
+## The body is the viewer's own: it does not lean into its own eyes.
+var own: bool = false
 ## Where the body stands in the world.
 var body_world: Vector3 = Vector3.ZERO
 var look_yaw: float = 0.0

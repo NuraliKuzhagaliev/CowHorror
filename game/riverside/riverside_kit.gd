@@ -36,6 +36,11 @@ const DOOR: PackedScene = preload("res://game/interaction/door.tscn")
 const DOORS: Dictionary[String, float] = {
 	"azs_door_wc": PI / 2.0, "azs_wc_stall_door_1": 0.0, "azs_wc_stall_door_2": 0.0,
 }
+## The artist's wall along the water runs straight across the far end of the broken bridge. Above this height and
+## between these model X positions it is cut away (the deck has its own side walls).
+const BRIDGE_EXIT_WALL: String = "env_seg02_bounds_river_s"
+const BRIDGE_EXIT_X: Vector2 = Vector2(1491.0, 1502.0)
+const BRIDGE_EXIT_FLOOR_Y: float = 4.0
 const FLICKER: Script = preload("res://game/riverside/lamp_flicker.gd")
 const SODIUM: Color = Color("d9893a")
 const PARK: Color = Color("e8b070")
@@ -69,6 +74,7 @@ static func place_far(parent: Node3D) -> Node3D:
 	var holder: Node3D = _place_model(parent, FAR_MODEL, "RiversideFar")
 	for node: Node in holder.find_children("event_tree_*", "", true, false):
 		(node as Node3D).visible = false
+	_open_bridge_exit(holder)
 	for door_name: String in DOORS:
 		_hang_door(holder, door_name, DOORS[door_name])
 	return holder
@@ -80,11 +86,7 @@ static func _hang_door(holder: Node3D, leaf_name: String, turn: float) -> void:
 	if leaf == null:
 		push_error("RiversideKit: no door '%s' in the model" % leaf_name)
 		return
-	var at: Transform3D = leaf.transform
-	var up: Node = leaf.get_parent()
-	while up != holder:
-		at = (up as Node3D).transform * at
-		up = up.get_parent()
+	var at: Transform3D = _in_holder(leaf, holder)
 	# The leaf's box as seen from the door (x from the hinge, y up, z through).
 	var box: AABB = Transform3D(Basis(Vector3.UP, -turn), Vector3.ZERO) * leaf.get_aabb()
 	var door: Door = DOOR.instantiate() as Door
@@ -122,6 +124,59 @@ static func _place_model(parent: Node3D, scene: PackedScene, holder_name: String
 	_build_lights_and_led(holder)
 	parent.add_child(holder)
 	return holder
+
+
+## A node's transform in the holder's frame (the model's own coordinates), before anything is in the tree.
+static func _in_holder(node: Node3D, holder: Node3D) -> Transform3D:
+	var at: Transform3D = node.transform
+	var up: Node = node.get_parent()
+	while up != holder:
+		at = (up as Node3D).transform * at
+		up = up.get_parent()
+	return at
+
+
+static func _open_bridge_exit(holder: Node3D) -> void:
+	var wall: Node = holder.find_child(BRIDGE_EXIT_WALL, true, false)
+	var shapes: Array[Node] = [] if wall == null else wall.find_children("*", "CollisionShape3D", true, false)
+	if shapes.is_empty():
+		push_error("RiversideKit: no wall '%s' in the model" % BRIDGE_EXIT_WALL)
+		return
+	for node: Node in shapes:
+		var collision: CollisionShape3D = node as CollisionShape3D
+		var at: Transform3D = _in_holder(collision, holder)
+		var shape: ConcavePolygonShape3D = (collision.shape as ConcavePolygonShape3D).duplicate()
+		var faces: PackedVector3Array = shape.get_faces()
+		var kept: PackedVector3Array = []
+		for index: int in range(0, faces.size(), 3):
+			var triangle: PackedVector3Array = [at * faces[index], at * faces[index + 1], at * faces[index + 2]]
+			var span: PackedVector3Array = _clip(_clip(triangle, Vector3.RIGHT, BRIDGE_EXIT_X.y), Vector3.LEFT, -BRIDGE_EXIT_X.x)
+			# What is left of the triangle: before the opening, after it, and under the deck.
+			for part: PackedVector3Array in [
+				_clip(triangle, Vector3.RIGHT, BRIDGE_EXIT_X.x),
+				_clip(triangle, Vector3.LEFT, -BRIDGE_EXIT_X.y),
+				_clip(span, Vector3.UP, BRIDGE_EXIT_FLOOR_Y),
+			]:
+				for corner: int in range(1, part.size() - 1):
+					for point: Vector3 in [part[0], part[corner], part[corner + 1]]:
+						kept.append(at.affine_inverse() * point)
+		shape.set_faces(kept)
+		collision.shape = shape
+
+
+## The part of a convex polygon with `normal.dot(point) <= limit`.
+static func _clip(polygon: PackedVector3Array, normal: Vector3, limit: float) -> PackedVector3Array:
+	var out: PackedVector3Array = []
+	for index: int in polygon.size():
+		var from: Vector3 = polygon[index]
+		var to: Vector3 = polygon[(index + 1) % polygon.size()]
+		var a: float = normal.dot(from) - limit
+		var b: float = normal.dot(to) - limit
+		if a <= 0.0:
+			out.append(from)
+		if a * b < 0.0:
+			out.append(from.lerp(to, a / (a - b)))
+	return out
 
 
 ## Collision from a glb is one sided: without this the invisible walls can be walked into from behind.

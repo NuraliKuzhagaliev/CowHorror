@@ -18,6 +18,10 @@ var _wants_crouch: bool = false
 var _capsule: CapsuleShape3D
 
 
+## Set while the hands are on a walked bike: it gets the body up and keeps it up.
+var stand_only: bool = false
+
+
 func _ready() -> void:
 	# Each player needs its own capsule, or crouching would shrink everyone.
 	_capsule = collision.shape.duplicate()
@@ -31,6 +35,8 @@ func update(delta: float) -> void:
 			_wants_crouch = not _wants_crouch
 	else:
 		_wants_crouch = Input.is_action_pressed(&"crouch")
+	if stand_only:
+		_wants_crouch = false
 
 	if _wants_crouch and not is_crouched:
 		_set_crouched(true)

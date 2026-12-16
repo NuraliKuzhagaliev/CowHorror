@@ -443,7 +443,7 @@ func _build_hint() -> void:
 func _watch_vehicles() -> void:
 	for node: Node in _mine(&"vehicles"):
 		var ride: Vehicle = node as Vehicle
-		if ride == null or not ride.is_inside_tree() or ride.is_wrecked or _grace.has(ride.get_instance_id()):
+		if ride == null or not ride.is_inside_tree() or ride.is_wrecked or ride.is_pushed() or _grace.has(ride.get_instance_id()):
 			continue
 		var id: int = ride.get_instance_id()
 		var at: Vector3 = ride.global_position
