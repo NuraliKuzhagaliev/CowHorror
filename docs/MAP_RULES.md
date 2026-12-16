@@ -22,6 +22,21 @@ interactable, item, vehicle, checkpoint or monster marker outside the walls; an 
 into the map; a hole in the ground (a ray from 2.5 m finds nothing, on a 3 m grid). It also prints narrow gaps
 between fixed boxes (`MAPCHECK` lines). A hole smaller than the 3 m grid can slip through.
 
+## The edge of a real map (the owner's rule, 2026-12-16)
+
+**Коротко:** невидимая стена стоит только там, где человек объективно уходит за карту. Он в неё упирается и не идёт
+дальше. Возврат на место («там ничего нет») в обычной игре не должен срабатывать никогда: это только страховка.
+
+- The edge is collision (a wall the body stops at), placed where the drawn map really ends. Never a teleport.
+- `bounds.tres` is the safety net outside those walls. Its outline encloses every wall, road and path with room to
+  spare, and `edge_warning = 0` when the walls come before it.
+- Water, pits and cracks get a wall or a plug, not a return.
+- Passages the story uses (a bridge, a door, a gap in a fence) must stay open: a wall across one is a bug.
+- Every new or extended map gets a walk test with `WalkFlood` (`game/world/bounds/walk_flood.gd`): it walks the
+  level on foot from the spawn, fails on any way out, and checks that the story's places are reachable. See
+  `tests/test_riverside_road.gd`. To find where the problems are: run `tools/maps/find_leaks.tscn` headless.
+- Limits of the walk: 0.5 m grid, no jumping, no vehicles.
+
 ## Rules
 
 | Rule | Value | Where to change it |

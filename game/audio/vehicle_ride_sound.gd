@@ -6,7 +6,7 @@ extends AudioStreamPlayer3D
 ## the pitch and every layer itself, from the parent's `speed` (or from how fast it moved, if it has none).
 ##
 ## Bicycle (no motor at all): the tyres rolling (this player; louder and a little higher with speed), the freewheel
-## ticking while coasting, the chain and pedal knock while pedalling, a creak now and then per crank turn, a rattle
+## ticking while coasting, the chain and pedal knock while pedalling, a rattle
 ## on a bump. Car: the engine loop with a narrow pitch range (it never screams), plus the tyres.
 
 enum Kind { BIKE, CAR }
@@ -14,9 +14,7 @@ enum Kind { BIKE, CAR }
 const TYRES_PATH: String = "res://assets/audio/sfx/vehicles/bike_tyres_loop.wav"
 const FREEWHEEL_PATH: String = "res://assets/audio/sfx/vehicles/bike_freewheel_loop.wav"
 const CHAIN_PATH: String = "res://assets/audio/sfx/vehicles/bike_chain_loop.wav"
-const CREAK_PATH: String = "res://assets/audio/sfx/vehicles/bike_creak_%d.wav"
 const RATTLE_PATH: String = "res://assets/audio/sfx/vehicles/bike_rattle_%d.wav"
-const CREAKS: int = 4
 const RATTLES: int = 3
 
 ## Below this a layer is off (dB); levels move toward their target at FADE_DB_PER_SECOND, so nothing clicks.
@@ -38,8 +36,6 @@ const CRANK_TURNS_PER_METRE: float = 1.0 / 5.5
 ## the top; letting go, drag and brakes make it fall, which is coasting and the freewheel ticks.
 const PEDAL_ACCEL: float = -0.15
 const PEDAL_SMOOTHING: float = 6.0
-## Each crank turn creaks with this chance.
-const CREAK_CHANCE: float = 0.18
 ## Moving further than this in one tick is a respawn or reset, not riding: no speed, no bump.
 const TELEPORT_METRES: float = 5.0
 ## A vertical jolt above this (m/s change in one tick, scaled to 60 Hz) rattles the bike, at most every RATTLE_COOLDOWN s.
@@ -58,15 +54,12 @@ const CAR_TYRES_PITCH: Vector2 = Vector2(0.6, 0.85)
 var _layers: Dictionary[StringName, AudioStreamPlayer3D] = {}
 var _levels: Dictionary[StringName, float] = {}
 var _one_shot: AudioStreamPlayer3D
-var _creaks: Array[AudioStream] = []
 var _rattles: Array[AudioStream] = []
 var _speed: float = 0.0
 var _accel: float = 0.0
-var _crank: float = 0.0
 var _last_position: Vector3 = Vector3.INF
 var _last_vertical: float = 0.0
 var _rattle_clock: float = 0.0
-var _last_creak: int = 0
 var _last_rattle: int = 0
 
 
@@ -138,8 +131,6 @@ func _ready() -> void:
 		_one_shot.max_distance = max_distance
 		_one_shot.max_polyphony = 2
 		add_child(_one_shot)
-		for index: int in range(1, CREAKS + 1):
-			_creaks.append(load(CREAK_PATH % index) as AudioStream)
 		for index: int in range(1, RATTLES + 1):
 			_rattles.append(load(RATTLE_PATH % index) as AudioStream)
 	else:
@@ -219,13 +210,6 @@ func _mix_bike(delta: float) -> void:
 	_set_layer(&"freewheel", wheel.x, wheel.y, delta)
 	var drive: Vector2 = chain(_speed, top_speed, pedalling)
 	_set_layer(&"chain", drive.x, drive.y, delta)
-	if pedalling and _speed > ROLL_MIN_SPEED:
-		_crank += _speed * delta * CRANK_TURNS_PER_METRE
-		if _crank >= 1.0:
-			_crank -= floorf(_crank)
-			if randf() < CREAK_CHANCE:
-				_last_creak = FootstepBank.pick(CREAKS, _last_creak, randf())
-				_play_one_shot(_creaks[_last_creak - 1], randf_range(-8.0, -3.0))
 
 
 func _mix_car(delta: float) -> void:

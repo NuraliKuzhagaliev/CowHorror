@@ -36,7 +36,7 @@ zip from kenney.nl once and check the files match (same names; the licence is CC
 `assets/audio/SOURCES.csv` holds one row per shipped file (licence, author, source, date, what was done); check it with
 `python -I .claude/skills/gd-sfx-licensing/scripts/ship_gate.py assets/audio/SOURCES.csv --audio-dir assets/audio`.
 
-Own work, synthesised by `tools/make_audio_pass.py`: the bicycle (`sfx/vehicles/bike_*`: tyres, freewheel, chain, creaks,
+Own work, synthesised by `tools/make_audio_pass.py`: the bicycle (`sfx/vehicles/bike_*`: tyres, freewheel, chain,
 rattles), the splash of the water steps, and the cow monster (`sfx/cow/`), whose layers also use the CC0 `monster_snarl`
 (Ogrebane) and Kenney thuds listed above.
 

@@ -59,9 +59,15 @@ func _physics_process(delta: float) -> void:
 	animator.tuck = HeldPose.tuck(player.view_transform(), HeldPose.wall_distance(player, player.view_transform()))
 	animator.hiding_kind = player.hiding.spot.kind if player.hiding != null and player.hiding.spot != null else -1
 	animator.hiding = player.hiding != null and player.hiding.is_in_spot()
+	var push: BikePush = BikePush.of_peer(peer, get_tree())
+	animator.pushed = push.bike if push != null else null
+	animator.pushed_side = push.side if push != null else 1
 	if is_multiplayer_authority():
 		_publish()
 		animator.throw_ready = net_throw_ready
+		if push != null:
+			# Placed now, before the hands are posed on it.
+			push.place(player)
 		animator.update(player.velocity, net_crouched, net_yaw, net_pitch, delta)
 	elif _interpolator.sample(_now()):
 		var travelled: Vector3 = _interpolator.position - player.global_position
@@ -72,6 +78,8 @@ func _physics_process(delta: float) -> void:
 		# A jump of several metres is a respawn, not running.
 		var velocity: Vector3 = travelled / delta if travelled.length() < TELEPORT_METRES else Vector3.ZERO
 		animator.throw_ready = net_throw_ready
+		if push != null:
+			push.place(player)
 		animator.update(velocity, net_crouched, player.rotation.y, net_pitch, delta)
 		_show_flashlight()
 

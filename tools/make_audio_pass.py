@@ -299,17 +299,6 @@ def build_bike(out: Path) -> list[Path]:
     chain += periodic_noise(rng, length, 900.0, 5000.0, -3.0) * 0.05
     chain = filt(chain, "lowpass", 6500.0, 2)
     files["bike_chain_loop"] = chain
-    # Creaks: stick-slip of a dry saddle spring or pedal bearing (a pulse train at 70-140 Hz through a few resonances).
-    for v in range(1, 5):
-        dur = rng.uniform(0.22, 0.4)
-        n = seconds(dur)
-        rate = np.interp(np.arange(n), [0, n - 1], [rng.uniform(70.0, 110.0), rng.uniform(95.0, 140.0)])
-        phase = np.cumsum(rate * (1.0 + 0.08 * rng.standard_normal(n)) / RATE)
-        pulses = np.diff(np.floor(phase), prepend=0.0) * rng.uniform(0.6, 1.0, n)
-        body = sum(resonator(pulses, f * rng.uniform(0.95, 1.05), 0.012) * g
-                   for f, g in ((520.0, 1.0), (1150.0, 0.6), (2300.0, 0.3)))
-        swell = np.sin(np.pi * np.arange(n) / n) ** 0.7
-        files[f"bike_creak_{v}"] = fade(filt(body * swell, "highpass", 200.0, 2), 0.01, 0.04)
     # Bump rattle: the mudguard and chain slap after a hole in the road.
     for v in range(1, 4):
         rattle = np.zeros(seconds(0.35))

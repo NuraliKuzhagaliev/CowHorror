@@ -156,6 +156,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not is_multiplayer_authority() or vehicle != null or is_dead or input_locked or is_pushing():
+		return
+	if event.is_action_pressed(BikePush.ACTION):
+		var push: BikePush = BikePush.nearest_free(self)
+		if push != null:
+			get_viewport().set_input_as_handled()
+			push.request_take.rpc_id(1)
+
+
 func _physics_process(delta: float) -> void:
 	if is_climbing:
 		return
@@ -171,6 +181,7 @@ func _physics_process(delta: float) -> void:
 		is_sprinting = false
 		_stamina.tick(delta, false)
 		return
+	_stance.stand_only = is_pushing()
 	_stance.update(delta)
 	var input: Vector2 = Vector2.ZERO
 	if not input_locked:
@@ -408,7 +419,7 @@ func _apply_jump_and_gravity(delta: float) -> void:
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 		return
-	var can_jump: bool = not _stance.is_crouched and not _stamina.is_exhausted
+	var can_jump: bool = not _stance.is_crouched and not _stamina.is_exhausted and not is_pushing()
 	if can_jump and not input_locked and Input.is_action_just_pressed(&"jump"):
 		velocity.y = sqrt(2.0 * get_gravity().length() * jump_height)
 		_stamina.spend(jump_stamina_cost)
@@ -434,6 +445,9 @@ func _track_fall(was_airborne: bool) -> void:
 	_fall_start_height = global_position.y
 
 
+var _push_eye: float = 0.0
+
+
 func _update_head() -> void:
 	var feet: Vector3 = get_global_transform_interpolated().origin
 	var eyes: Vector3 = feet + Vector3.UP * _stance.eye_height
@@ -444,6 +458,10 @@ func _update_head() -> void:
 		eyes = (eyes + animator.ride_slide()).lerp(animator.ride_eye(), riding)
 	if hiding.blend > 0.0 and hiding.spot != null:
 		eyes = eyes.lerp(hiding.spot.view_position(hiding.slot), hiding.blend)
+	# Walking a bike the eyes come forward over the handlebar, so they are not inside the own chest. Still well
+	# within the body's capsule, so no wall is nearer to them than before.
+	_push_eye = move_toward(_push_eye, BikePush.EYE_FORWARD if is_pushing() else 0.0, get_process_delta_time())
+	eyes -= global_basis.z * _push_eye
 	_head.global_position = eyes
 	var watched: Player = spectator.target() if is_dead else null
 	if watched != null:
@@ -460,7 +478,7 @@ func _update_head() -> void:
 func _wants_to_sprint(input: Vector2) -> bool:
 	if not Input.is_action_pressed(&"sprint") or input.y >= 0.0:
 		return false
-	if _stamina.is_exhausted or _stance.is_crouched:
+	if _stamina.is_exhausted or _stance.is_crouched or is_pushing():
 		return false
 	var real: Vector3 = get_real_velocity()
 	return Vector2(real.x, real.z).length() > MIN_SPRINT_SPEED
@@ -473,6 +491,8 @@ func _target_velocity(input: Vector2) -> Vector3:
 	var forward_factor: float = backward_factor if input.y > 0.0 else 1.0
 	var local: Vector3 = Vector3(input.x * strafe_factor, 0.0, input.y * forward_factor)
 	var speed: float = crouch_speed if _stance.is_crouched else walk_speed
+	if is_pushing():
+		speed *= BikePush.PACE
 	return global_basis * local * speed * inventory.speed_factor()
 
 
@@ -485,6 +505,21 @@ func _apply_movement(input: Vector2, delta: float) -> void:
 	var flat: Vector3 = Vector3(velocity.x, 0.0, velocity.z).move_toward(target, rate * delta)
 	velocity.x = flat.x
 	velocity.z = flat.z
+
+
+## True while this player walks a bike by the handlebar.
+func is_pushing() -> bool:
+	return is_inside_tree() and BikePush.of_peer(get_multiplayer_authority(), get_tree()) != null
+
+
+## The host puts this player on their feet at a spot (getting off a bike to walk it).
+@rpc("any_peer", "call_local", "reliable")
+func stand_at(at: Vector3) -> void:
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	global_position = at
+	velocity = Vector3.ZERO
+	reset_physics_interpolation()
 
 
 ## Lifts the body onto a ledge no higher than step_height. Returns true if it stepped.

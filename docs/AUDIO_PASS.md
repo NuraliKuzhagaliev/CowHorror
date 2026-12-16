@@ -81,7 +81,6 @@ vehicle's `speed` and `max_speed` (or from its own movement).
 | `bike_tyres_loop` (2 s, dark rumble 50 Hz-4 kHz + grit) | rolling > 0.3 m/s | -26 → -6 dB with speed | 0.85 → 1.2 |
 | `bike_freewheel_loop` (1 s, 20 pawl ticks, modes 3.3/5.2/7.6 kHz) | coasting (speed falling) | -20 → -9 dB | speed / 5 m/s, 0.45-1.6 (9-32 ticks/s) |
 | `bike_chain_loop` (1 s, chain patter + pedal knock twice per turn) | pedalling (speed not falling) | -22 → -12 dB | crank turns per second (one per 5.5 m) |
-| `bike_creak_1..4` (stick-slip saddle/bearing) | 18 % of crank turns | -8 to -3 dB | ±5 % |
 | `bike_rattle_1..3` (mudguard and chain slap) | vertical jolt on a bump, every ≥ 0.35 s | -4 to 0 dB | ±5 % |
 
 Levels move at most 90 dB/s (no clicks); after `stop()` the ride sound is silent, so a restart fades in. Pedalling is
@@ -179,8 +178,7 @@ to base level + slider (`linear_to_db`, 0 = muted). A new **Ambience volume** sl
 
 1. **Footsteps** on every surface, walking, sprinting, crouching, your own and a friend's: are they natural, quiet
    enough, still clear enough? Gravel, hay and water are layered (most likely to sound odd). Water's splash is synthetic.
-2. **The bicycle**: rolling, coasting (freewheel ticks), pedalling (chain), creaks (are they too frequent at 18 % of
-   crank turns?), bump rattles. Is it a bicycle now?
+2. **The bicycle**: rolling, coasting (freewheel ticks), pedalling (chain), bump rattles. Is it a bicycle now?
 3. **The car** at idle and top speed (pitch range 0.8-1.35).
 4. **Walkie-talkie** with a friend: does it sound like a radio, not a tin can? Is the static between words right (it
    is `WalkieNet.with_static`)? Are the crackles too frequent (`RadioVoiceFx.CRACKLE_PER_SECOND`)?

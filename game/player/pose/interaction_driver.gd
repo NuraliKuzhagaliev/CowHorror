@@ -41,6 +41,12 @@ const BAR_PALM_LIFT: float = 0.02
 const CLIP_RIDER_LEAN: float = deg_to_rad(42.0)
 ## Fingers and thumb round a handlebar grip or a steering wheel's rim.
 const BAR_CURL: Vector2 = Vector2(deg_to_rad(95.0), deg_to_rad(50.0))
+## Walking a bike: how far the chest turns to it and the trunk leans (radians), and how far the hand on the far
+## grip comes in along the bar towards the stem (share of the bar between the grips).
+const PUSH_TWIST: float = deg_to_rad(18.0)
+const PUSH_LEAN: float = deg_to_rad(12.0)
+const PUSH_ROLL: float = deg_to_rad(5.0)
+const PUSH_FAR_GRIP_IN: float = 0.16
 
 var rig: RigMeasure
 var modifier: InteractionPose
@@ -67,6 +73,9 @@ var _hips_height: float = INF
 ## How far a human-rig rider's hands are on the bars or the wheel (its body rides on baked clips).
 var _ride_hands: float = 0.0
 var _current: PoseTargets = PoseTargets.new()
+var _push_weight: float = 0.0
+var _pushed: Vehicle
+var _push_side: int = 1
 var _gesture_time: float = 0.0
 var _gesture_point: Vector3 = Vector3.ZERO
 var _gesture_forward: Vector3 = Vector3.FORWARD
@@ -212,6 +221,7 @@ func update(ctx: InteractionContext, delta: float) -> void:
 		_plan_motion(ctx, planned, delta)
 		if not rides:
 			_plan_ride_hands(ctx, planned, delta)
+		_plan_push(ctx, planned, delta)
 	_plan_gesture(ctx, planned, delta)
 	_current = planned
 	modifier.targets = planned
@@ -346,6 +356,43 @@ func _plan_ride_hands(ctx: InteractionContext, out: PoseTargets, delta: float) -
 		out.hand_normal[side] = ride.hand_normal[side]
 		out.hand_thumb[side] = ride.hand_thumb[side]
 		out.hand_curl[side] = ride.hand_curl[side]
+
+
+## Walking a bike: both hands on its handlebar (left hand on the left grip, right on the right, on whichever side
+## of the body the bike is), the chest turned a little towards it and leaning into the push.
+func _plan_push(ctx: InteractionContext, out: PoseTargets, delta: float) -> void:
+	_push_weight = move_toward(_push_weight, 1.0 if ctx.pushed != null else 0.0, delta / BLEND_IN)
+	if ctx.pushed != null:
+		_pushed = ctx.pushed
+		_push_side = ctx.push_side
+	if _push_weight <= 0.0 or not is_alive(_pushed):
+		return
+	var grip_l: Node3D = RideMarkers.find(_pushed, RideMarkers.GRIP_LEFT)
+	var grip_r: Node3D = RideMarkers.find(_pushed, RideMarkers.GRIP_RIGHT)
+	if grip_l == null or grip_r == null:
+		return
+	var to_model: Transform3D = rig.world_to_canon(_skeleton)
+	var bar_up: Vector3 = grip_r.global_basis.y.normalized()
+	var lift: Vector3 = bar_up * BAR_PALM_LIFT if rig.has_hands() else Vector3.ZERO
+	var points: Array[Vector3] = [grip_l.global_position, grip_r.global_position]
+	# The hand across from the bike reaches furthest, so it holds nearer the stem.
+	var far: int = RigMeasure.RIGHT if _push_side > 0 else RigMeasure.LEFT
+	points[far] = points[far].lerp(points[1 - far], PUSH_FAR_GRIP_IN)
+	for side: int in 2:
+		var inward: Vector3 = -grip_r.global_basis.x if side == RigMeasure.RIGHT else grip_r.global_basis.x
+		out.arm_weight[side] = _push_weight
+		out.arm_target[side] = to_model * (points[side] + lift)
+		out.arm_pole[side] = Vector3(-0.6 if side == RigMeasure.LEFT else 0.6, -0.8, 0.5)
+		out.arm_in_spine[side] = false
+		out.hand_weight[side] = _push_weight
+		out.hand_normal[side] = (to_model.basis * -bar_up).normalized()
+		out.hand_thumb[side] = (to_model.basis * inward).normalized()
+		out.hand_curl[side] = BAR_CURL
+	# The own chest stays upright and straight: leaning it would put it in front of the eyes.
+	var others: float = 0.0 if ctx.own else 1.0
+	out.spine_yaw = lerpf(out.spine_yaw, -_push_side * PUSH_TWIST * others, _push_weight)
+	out.lean_pitch = lerpf(out.lean_pitch, PUSH_LEAN * others, _push_weight)
+	out.lean_roll = lerpf(out.lean_roll, _push_side * PUSH_ROLL * others, _push_weight)
 
 
 ## The arms while standing: cowering in a hiding place or a throw held ready, crossfaded when it changes.
