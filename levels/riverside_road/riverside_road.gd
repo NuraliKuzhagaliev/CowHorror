@@ -36,6 +36,7 @@ const FOG: Color = Color(0.078, 0.102, 0.141)
 
 ## The story of this level; a test may free it to have the place to itself.
 var story: RiversideStory
+var collapse: BridgeCollapse
 
 var spawn_point: Vector3 = RiversideKit.SPAWN + Vector3(0.0, 0.4, 0.0)
 
@@ -62,6 +63,7 @@ func _ready() -> void:
 	_build_sky()
 	multiplayer.peer_connected.connect(_send_time)
 	story = RiversideStory.create(self)
+	collapse = BridgeCollapse.create(self, story.narrator)
 	MapBounds.add_to(self, preload("res://levels/riverside_road/bounds.tres"))
 
 
