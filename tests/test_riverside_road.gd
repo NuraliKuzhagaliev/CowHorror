@@ -75,3 +75,25 @@ func test_the_menu_button_takes_the_player_there() -> void:
 	assert_eq(level.scene_file_path, "res://levels/riverside_road/riverside_road.tscn")
 	var player: Player = get_tree().get_first_node_in_group(&"players") as Player
 	assert_lt(player.global_position.distance_to(level.spawn_point), 3.0, "the player stands at the start")
+
+
+func test_the_three_toilet_doors_open() -> void:
+	for door_name: String in ["DoorWc", "WcStallDoor1", "WcStallDoor2"]:
+		var door: Door = _level.get_node_or_null("RiversideFar/" + door_name) as Door
+		assert_not_null(door, door_name)
+		if door == null:
+			continue
+		var panel: Node3D = door.get_node(^"Panel") as Node3D
+		var middle: Vector3 = panel.global_position
+		var through: Vector3 = panel.global_basis.z
+		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+			middle + through * 0.25, middle - through * 0.25, 1)
+		var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
+		assert_false(space.intersect_ray(query).is_empty(), "%s blocks the way when closed" % door_name)
+		var player: Player = add_child_autofree((load("res://game/player/player.tscn") as PackedScene).instantiate())
+		player.global_position = middle + through * 0.8
+		(panel.get_node(^"Interactable") as Interactable).interact(player)
+		player.global_position = Vector3(0.0, 50.0, 0.0)
+		await wait_seconds(Door.OPEN_SECONDS + 0.2)
+		assert_true(door.is_open, door_name)
+		assert_true(space.intersect_ray(query).is_empty(), "%s lets through when open" % door_name)

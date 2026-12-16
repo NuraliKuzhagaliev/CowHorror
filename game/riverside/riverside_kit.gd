@@ -31,6 +31,11 @@ const ROUTE: PackedVector3Array = [
 ## The way the start faces (the path leads this way at the spawn), as a yaw about Y.
 const SPAWN_YAW: float = 0.3
 
+const DOOR: PackedScene = preload("res://game/interaction/door.tscn")
+## The model's door leaves and how far to turn each so that it runs along +X from its hinge, as `Door` expects.
+const DOORS: Dictionary[String, float] = {
+	"azs_door_wc": PI / 2.0, "azs_wc_stall_door_1": 0.0, "azs_wc_stall_door_2": 0.0,
+}
 const FLICKER: Script = preload("res://game/riverside/lamp_flicker.gd")
 const SODIUM: Color = Color("d9893a")
 const PARK: Color = Color("e8b070")
@@ -64,7 +69,46 @@ static func place_far(parent: Node3D) -> Node3D:
 	var holder: Node3D = _place_model(parent, FAR_MODEL, "RiversideFar")
 	for node: Node in holder.find_children("event_tree_*", "", true, false):
 		(node as Node3D).visible = false
+	for door_name: String in DOORS:
+		_hang_door(holder, door_name, DOORS[door_name])
 	return holder
+
+
+## Turns a fixed leaf of the model into a `Door` (E to open) that keeps the artist's mesh.
+static func _hang_door(holder: Node3D, leaf_name: String, turn: float) -> void:
+	var leaf: MeshInstance3D = holder.find_child(leaf_name, true, false) as MeshInstance3D
+	if leaf == null:
+		push_error("RiversideKit: no door '%s' in the model" % leaf_name)
+		return
+	var at: Transform3D = leaf.transform
+	var up: Node = leaf.get_parent()
+	while up != holder:
+		at = (up as Node3D).transform * at
+		up = up.get_parent()
+	# The leaf's box as seen from the door (x from the hinge, y up, z through).
+	var box: AABB = Transform3D(Basis(Vector3.UP, -turn), Vector3.ZERO) * leaf.get_aabb()
+	var door: Door = DOOR.instantiate() as Door
+	door.name = leaf_name.trim_prefix("azs_").to_pascal_case()
+	door.transform = at * Transform3D(Basis(Vector3.UP, turn), Vector3.ZERO)
+	var panel: Node3D = door.get_node(^"Panel") as Node3D
+	panel.position = box.get_center()
+	var shape: BoxShape3D = BoxShape3D.new()
+	shape.size = box.size
+	(panel.get_node(^"CollisionShape3D") as CollisionShape3D).shape = shape
+	var flat: MeshInstance3D = panel.get_node(^"Mesh") as MeshInstance3D
+	var skin: MeshInstance3D = MeshInstance3D.new()
+	skin.name = "Skin"
+	skin.mesh = leaf.mesh
+	for surface: int in leaf.mesh.get_surface_count():
+		skin.set_surface_override_material(surface, leaf.get_surface_override_material(surface))
+	skin.material_override = leaf.material_override
+	skin.transform = Transform3D(Basis(Vector3.UP, -turn), -panel.position)
+	panel.remove_child(flat)
+	flat.free()
+	panel.add_child(skin)
+	leaf.get_parent().remove_child(leaf)
+	leaf.free()
+	holder.add_child(door)
 
 
 static func _place_model(parent: Node3D, scene: PackedScene, holder_name: String) -> Node3D:
