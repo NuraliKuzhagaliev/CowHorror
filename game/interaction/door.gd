@@ -164,6 +164,22 @@ func _is_swing_blocked() -> bool:
 	return false
 
 
+## Host only: a story opens or shuts the door, swinging away from `from`.
+func swing(open: bool, from: Vector3, seconds: float = OPEN_SECONDS) -> void:
+	if not multiplayer.is_server() or open == is_open:
+		return
+	if open:
+		_open_away_from(from, seconds)
+	else:
+		_apply_state.rpc(false, _closed_angle, seconds)
+
+
+## Host only: a story locks the door against the players, or lets them in again.
+func lock(on: bool) -> void:
+	if multiplayer.is_server():
+		_apply_locked_quietly.rpc(on)
+
+
 ## Host only: a monster pushes the door open from where it stands. A locked door gives way only
 ## to one that breaks doors, loudly. Returns whether the door is now open.
 func monster_open(from: Vector3, breaks: bool) -> bool:
