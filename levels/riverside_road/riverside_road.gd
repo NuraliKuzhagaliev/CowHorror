@@ -9,6 +9,11 @@ const CUT_Z: float = 22.0
 ## The cut only looks at this band of z, so nobody in location 2 (far negative z) sets it off.
 const CUT_BAND: float = 200.0
 const CUT_COOLDOWN: float = 4.0
+const SPARE_BIKES: Vector3 = Vector3(-2.2, 0.0, 0.0)
+## Where the land is mirrored past an open end (world z). The model's edge is ragged, so the mirror stands a little
+## inside it, leaving no slit.
+const PAST_EVENING_Z: float = 2.0
+const PAST_NIGHT_Z: float = -956.5
 ## World x/z of the two areas of the map (the same as the outlines in bounds.tres).
 const FLOORS: Array[Rect2] = [Rect2(-159.0, -10.0, 329.0, 652.0), Rect2(-148.0, -1594.0, 419.0, 640.0)]
 ## The two places where the model still lets a walker out (into the river by the broken bridge, and through a
@@ -18,7 +23,7 @@ const PLUGS: Array[AABB] = [
 	AABB(Vector3(62.0, -6.0, -1107.5), Vector3(3.0, 9.0, 3.0)), AABB(Vector3(125.0, -2.0, -1371.5), Vector3(3.0, 5.0, 3.0)),
 ]
 ## The broken bridge and its approach (world): bikes are only walked here.
-const BRIDGE_WALK: AABB = AABB(Vector3(-22.0, 3.0, -1107.0), Vector3(86.0, 9.0, 24.0))
+const BRIDGE_WALK: AABB = AABB(Vector3(-17.3, 3.0, -1107.0), Vector3(81.3, 9.0, 24.0))
 const MSG_CUT: String = "MSG_MAP_CUT"
 ## The fade of the time skip: into black, the pause in black (when everyone is moved), out again.
 const FADE_SECONDS: float = 1.2
@@ -37,6 +42,11 @@ const FOG: Color = Color(0.078, 0.102, 0.141)
 ## The story of this level; a test may free it to have the place to itself.
 var story: RiversideStory
 var collapse: BridgeCollapse
+## The team agrees before the jump to the second location.
+var vote: TeamVote
+
+var _past_evening: Node3D
+var _past_night: Node3D
 
 var spawn_point: Vector3 = RiversideKit.SPAWN + Vector3(0.0, 0.4, 0.0)
 
@@ -51,8 +61,11 @@ var _title: Label
 
 
 func _ready() -> void:
-	RiversideKit.place(self)
-	RiversideKit.place_far(self)
+	var near: Node3D = RiversideKit.place(self)
+	var far: Node3D = RiversideKit.place_far(self)
+	# The two open ends of the road, where the walls stand: the evening one ahead, the night one behind.
+	_past_evening = RiversideKit.continue_past(near, PAST_EVENING_Z, "PastEvening")
+	_past_night = RiversideKit.continue_past(far, PAST_NIGHT_Z, "PastNight")
 	_build_safety_floors()
 	_build_plugs()
 	var walk: WalkBikeZone = WalkBikeZone.new()
@@ -63,6 +76,9 @@ func _ready() -> void:
 	_build_sky()
 	multiplayer.peer_connected.connect(_send_time)
 	story = RiversideStory.create(self)
+	vote = TeamVote.new()
+	vote.passed.connect(cut_to_far)
+	add_child(vote)
 	collapse = BridgeCollapse.create(self, story.narrator)
 	MapBounds.add_to(self, preload("res://levels/riverside_road/bounds.tres"))
 
@@ -84,7 +100,7 @@ func _physics_process(delta: float) -> void:
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
 		var player: Player = node as Player
 		if player != null and not player.is_dead and is_past_the_end(player.global_position):
-			cut_to_far()
+			vote.propose(player.get_multiplayer_authority())
 			return
 
 
@@ -100,27 +116,40 @@ func cut_to_far() -> void:
 	if is_instance_valid(story):
 		story.on_time_skip()
 	_come_back_at_night.rpc()
+	# The picture comes back with the team already on the move.
+	await get_tree().create_timer(BLACK_SECONDS).timeout
+	if not is_inside_tree():
+		return
+	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
+		if is_ancestor_of(node):
+			(node as Vehicle).roll(RiversideStory.RIDE_SPEED)
 
 
 func _move_team() -> void:
-	var riding: Array[int] = []
-	var index: int = 0
+	var bikes: Array[Vehicle] = []
 	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
 		var ride: Vehicle = node as Vehicle
-		if ride == null or not is_ancestor_of(ride):
-			continue
-		riding.append_array(ride.occupants)
-		ride.return_to(far_spot(index))
-		ride.rotation.y = 0.0
-		index += 1
+		if ride != null and is_ancestor_of(ride):
+			bikes.append(ride)
+	# Everybody arrives in the saddle, one bike each, in a file; spare bikes are left on the grass beside it, never
+	# in the way of a rider.
+	var riders: int = Graybox.players(get_tree()).size()
+	for number: int in bikes.size():
+		var spot: Vector3 = far_spot(number) if number < riders else far_spot(number - riders) + SPARE_BIKES
+		bikes[number].return_to(spot)
+		bikes[number].rotation.y = 0.0
+	var index: int = 0
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
 		var player: Player = node as Player
 		if player == null or player.is_dead:
 			continue
 		var peer: int = player.get_multiplayer_authority()
-		if not riding.has(peer):
+		if index < bikes.size():
+			player.respawn.rpc_id(peer, far_spot(index))
+			bikes[index].seat(player)
+		else:
 			player.respawn.rpc_id(peer, far_spot(index) + Vector3(1.0, 0.0, 0.0))
-			index += 1
+		index += 1
 
 
 @rpc("authority", "call_local", "reliable")
@@ -215,6 +244,8 @@ func _build_bikes() -> void:
 		bike.name = "Bike%d" % index
 		bike.position = Vector3(-20.9 - 0.2 * index, 0.1, spawn_point.z - 2.0 - 1.5 * index)
 		bike.rotation.y = RiversideKit.SPAWN_YAW
+		# The group rides together: a bike is no faster than the friend they ride with.
+		bike.max_speed = RiversideStory.RIDE_SPEED
 		add_child(bike)
 		var lamp: SpotLight3D = SpotLight3D.new()
 		lamp.name = "Lamp"
@@ -266,6 +297,8 @@ func _build_sky() -> void:
 
 func set_night(night: bool) -> void:
 	is_night = night
+	_past_evening.visible = not night
+	_past_night.visible = night
 	_environment.background_mode = Environment.BG_COLOR if night else Environment.BG_SKY
 	_environment.background_color = SKY
 	_environment.ambient_light_color = AMBIENT if night else DUSK_AMBIENT

@@ -226,3 +226,8 @@ CS_1,"Evening. Riding far on those bikes?","Добрый вечер. Далек�
 CS_2,"Get home before dark. The old road has no lamps.","До темноты доберитесь. На старой дороге фонари не горят."
 CS_3,"Toilet is behind me. The light there is playing up.","Туалет за кассой. Свет там барахлит."
 FR_THANKS,"Thanks. We will be going.","Спасибо. Мы поедем."
+MSG_WALK_BIKE,"Too broken to ride. Get off and walk the bike.","Тут не проехать. Ведите велик за руль пешком."
+FR_GATHER,"There you are. Grab your bikes, we ride together.","Ну наконец-то. Садитесь на велики, едем вместе."
+FR_START,"All set? Let us go. Do not fall behind.","Все готовы? Погнали. Не отставайте."
+FR_HURRY,"Hey! Come on, keep up!","Эй! Давайте побыстрее!"
+UI_VOTE_NEXT,"Ride on to the next place?  %d/%d    [Y] yes   [N] no","Ехать дальше?  %d/%d    [Y] да   [N] нет"

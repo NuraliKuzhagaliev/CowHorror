@@ -29,3 +29,13 @@ func _physics_process(_delta: float) -> void:
 		for peer: int in bike.occupants.duplicate():
 			if peer != 0:
 				bike.dismount_to_walk(peer)
+				_tell.rpc_id(peer)
+
+
+## The rider's own screen says why they are suddenly on foot.
+@rpc("authority", "call_local", "reliable")
+func _tell() -> void:
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if player.is_multiplayer_authority():
+			player.message_requested.emit("MSG_WALK_BIKE")

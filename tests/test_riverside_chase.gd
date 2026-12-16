@@ -88,7 +88,7 @@ func test_off_the_road_and_into_the_corn_to_the_end() -> void:
 	await _wait_stage(RoadChase.Stage.CORN, 2.0)
 	_put(Vector3(1903.0, 0.1, 122.0))
 	await wait_physics_frames(5)
-	assert_false(_chase.cow.visible, "lost her in the corn")
+	assert_true(_chase.cow.visible, "she does not vanish: she waits where they went in")
 	_put(Vector3(1914.0, 0.3, 153.0))
 	await _wait_stage(RoadChase.Stage.ENDED, 2.0)
 	assert_eq(_chase.stage, RoadChase.Stage.ENDED)

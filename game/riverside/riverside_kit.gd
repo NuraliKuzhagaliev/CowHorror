@@ -101,6 +101,27 @@ static func _thin_near_corn(holder: Node3D) -> void:
 			corn.set_surface_override_material(surface, thin)
 
 
+## The land goes on past an open end of a location: the same meshes mirrored in the plane z = `plane`, only to be
+## looked at. Nothing there is solid (the level's walls stop everybody at the plane) and the fog swallows its far side.
+static func continue_past(holder: Node3D, plane: float, holder_name: String) -> Node3D:
+	var copy: Node3D = Node3D.new()
+	copy.name = holder_name
+	holder.get_parent().add_child(copy)
+	var mirror: Transform3D = Transform3D(Basis.from_scale(Vector3(1.0, 1.0, -1.0)), Vector3(0.0, 0.0, 2.0 * plane))
+	for node: Node in holder.find_children("*", "MeshInstance3D", true, false):
+		var source: MeshInstance3D = node as MeshInstance3D
+		if source.mesh == null or not source.visible:
+			continue
+		var twin: MeshInstance3D = MeshInstance3D.new()
+		twin.mesh = source.mesh
+		twin.material_override = source.material_override
+		for surface: int in source.mesh.get_surface_count():
+			twin.set_surface_override_material(surface, source.get_surface_override_material(surface))
+		copy.add_child(twin)
+		twin.global_transform = mirror * source.global_transform
+	return copy
+
+
 ## Turns a fixed leaf of the model into a `Door` (E to open) that keeps the artist's mesh.
 static func _hang_door(holder: Node3D, leaf_name: String, turn: float) -> void:
 	var leaf: MeshInstance3D = holder.find_child(leaf_name, true, false) as MeshInstance3D

@@ -23,6 +23,10 @@ const EXIT_DISTANCE: float = 1.7
 const NOISE_EVERY: float = 0.5
 ## Below this speed a head-on hit is only a bump.
 const CRASH_SPEED: float = 9.0
+## A bike rolls up anything this low (a kerb, the lip of a slab) instead of hitting it, and loses a little speed.
+const STEP_HEIGHT: float = 0.3
+const STEP_PROBE: float = 0.2
+const STEP_SPEED_KEPT: float = 0.93
 ## Running a monster down: above this speed a hit stuns it and dents the vehicle.
 const RAM_SPEED: float = 6.0
 const RAM_REACH: float = 2.3
@@ -432,6 +436,8 @@ func _simulate(delta: float) -> void:
 	velocity.x = forward.x * speed
 	velocity.z = forward.z * speed
 	velocity.y = -1.0 if is_on_floor() else velocity.y - GRAVITY * delta
+	if kind == Kind.BIKE:
+		_step_up(forward * signf(speed) * maxf(absf(speed) * delta, STEP_PROBE))
 	move_and_slide()
 	if get_slide_collision_count() > 0:
 		# Pushing against something: the speed is what actually got through.
@@ -439,6 +445,45 @@ func _simulate(delta: float) -> void:
 	_react_to_hit(before)
 	_update_surface(delta)
 	_recover_from_the_void()
+
+
+## The wheel hops onto a low obstacle: when the way ahead is blocked at floor level but free a step higher, the
+## bike is lifted by the height of what is there before it moves on.
+func _step_up(ahead: Vector3) -> void:
+	if not is_on_floor() or absf(speed) < 0.2 or not test_move(global_transform, ahead):
+		return
+	var rise: Vector3 = Vector3.UP * STEP_HEIGHT
+	var raised: Transform3D = global_transform.translated(rise)
+	if test_move(global_transform, rise) or test_move(raised, ahead):
+		return
+	var landing: KinematicCollision3D = KinematicCollision3D.new()
+	if not test_move(raised.translated(ahead), -rise, landing):
+		return
+	var height: float = STEP_HEIGHT + landing.get_travel().y
+	if height > 0.01:
+		global_position.y += height + 0.01
+		speed *= STEP_SPEED_KEPT
+
+
+## Host: puts this player in the saddle of an empty vehicle.
+func seat(player: Player) -> void:
+	if not multiplayer.is_server() or is_wrecked or occupants[0] != 0:
+		return
+	var next: Array[int] = occupants.duplicate()
+	next[0] = player.get_multiplayer_authority()
+	_broadcast_seats(next)
+
+
+## Host: the vehicle is already rolling at `at_speed` (the simulating peer takes it over).
+func roll(at_speed: float) -> void:
+	if multiplayer.is_server() and driver() != 0:
+		_set_rolling.rpc_id(driver(), at_speed)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _set_rolling(at_speed: float) -> void:
+	if multiplayer.get_remote_sender_id() in [0, 1] and is_finite(at_speed):
+		speed = clampf(at_speed, 0.0, max_speed)
 
 
 ## True while somebody walks this bike.

@@ -22,6 +22,9 @@ var is_riding: bool = true
 ## On foot, rolling his bike by the handlebar.
 var is_walking_bike: bool = false
 
+## Where his right hand goes (a door's handle), in the world; INF: nowhere.
+var reach: Vector3 = Vector3.INF
+
 var _walked: Node3D
 var _walked_box: CollisionShape3D
 var _pose: InteractionPose
@@ -89,6 +92,11 @@ func _process(delta: float) -> void:
 	if is_riding:
 		return
 	var targets: PoseTargets = PoseTargets.new()
+	if reach.is_finite():
+		var to_model: Transform3D = _pose.rig.world_to_canon(_skeleton)
+		targets.arm_weight[PoseTargets.RIGHT] = 1.0
+		targets.arm_target[PoseTargets.RIGHT] = to_model * reach
+		targets.arm_in_spine[PoseTargets.RIGHT] = false
 	if is_walking_bike:
 		InteractionDriver.hold_handlebar(_pose.rig, _skeleton, _walked, WALKED_SIDE, 1.0, targets)
 	else:
@@ -141,6 +149,17 @@ func _is_walled(reach: Vector3) -> bool:
 		skip.append(player.get_rid())
 	query.exclude = skip
 	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
+## Host: he stretches his right hand to a point (Vector3.INF lets it fall).
+func reach_for(point: Vector3) -> void:
+	if point != reach:
+		_apply_reach.rpc(point)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_reach(point: Vector3) -> void:
+	reach = point
 
 
 ## Host: gets off and leaves the bike standing at `at`.
