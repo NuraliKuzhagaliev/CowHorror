@@ -44,3 +44,5 @@ The farmer's hum and the cow sounds are our own, made by `tools/make_music.py` a
 `tools/make_cow_sounds.py`.
 
 The flickering lamp sounds (`sfx/synth/lamp/`: buzz loop, stutter, tick, dying) are our own, synthesised from the JSON in `audio_source/lamp/` with the gd-sfx tool (no third-party recordings).
+
+`sfx/whistle.wav`: the friend's tune behind the tree, synthesized for this project (2026-12-16); no third-party source.

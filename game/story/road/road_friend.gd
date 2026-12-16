@@ -13,8 +13,19 @@ const BODY_HEIGHT: float = 1.7
 ## On foot his body never comes nearer to a player's middle than this (metres): arms are wider than capsules.
 const CLEAR: float = 0.75
 
+const WALKED_NODE: String = "WalkedBike"
+## The side of him the walked bike is on (+1 his right).
+const WALKED_SIDE: int = 1
+
 var body: ArmanNpc
 var is_riding: bool = true
+## On foot, rolling his bike by the handlebar.
+var is_walking_bike: bool = false
+
+var _walked: Node3D
+var _walked_box: CollisionShape3D
+var _pose: InteractionPose
+var _skeleton: Skeleton3D
 
 var _bike: Node3D
 var _solid: CollisionShape3D
@@ -43,7 +54,28 @@ func _ready() -> void:
 	_solid.position.y = BODY_HEIGHT / 2.0
 	_solid.disabled = true
 	solid.add_child(_solid)
+	_walked_box = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = BikePush.BOX_SIZE
+	_walked_box.shape = box
+	_walked_box.position = Vector3(WALKED_SIDE * BikePush.SIDE, BikePush.BOX_HEIGHT, BikePush.ALONG)
+	_walked_box.disabled = true
+	solid.add_child(_walked_box)
 	add_child(solid)
+	_walked = PsxMaterial.spawn(Vehicle.BIKE_MODEL)
+	_walked.name = WALKED_NODE
+	_walked.position = Vector3(WALKED_SIDE * BikePush.SIDE, 0.0, BikePush.ALONG)
+	_walked.rotation.z = WALKED_SIDE * BikePush.LEAN
+	_walked.visible = false
+	add_child(_walked)
+	RideMarkers.add_bike(_walked)
+	LimbAnimator.attach(_walked, self, LimbAnimator.Kind.BICYCLE)
+	# His hands go onto the handlebar the way a player's do.
+	_skeleton = body.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	_pose = InteractionPose.new()
+	_pose.name = "InteractionPose"
+	_pose.rig = RigMeasure.from_skeleton(_skeleton)
+	_skeleton.add_child(_pose)
 	_last = global_position
 
 
@@ -56,7 +88,13 @@ func _process(delta: float) -> void:
 	_pace = lerpf(_pace, moved if moved < 12.0 else 0.0, clampf(delta * 8.0, 0.0, 1.0))
 	if is_riding:
 		return
-	_step_around()
+	var targets: PoseTargets = PoseTargets.new()
+	if is_walking_bike:
+		InteractionDriver.hold_handlebar(_pose.rig, _skeleton, _walked, WALKED_SIDE, 1.0, targets)
+	else:
+		# Rolling a bike he is not stepped aside: the bike and his hands stay together.
+		_step_around()
+	_pose.targets = targets
 	var clip: StringName = &"idle"
 	if _pace > RUN_FROM:
 		clip = &"run"
@@ -110,6 +148,11 @@ func dismount(at: Transform3D) -> void:
 	_apply_dismount.rpc(at)
 
 
+## Host: off the saddle, the bike rolled alongside (or `false`: let go of it).
+func walk_bike(on: bool) -> void:
+	_apply_walk_bike.rpc(on)
+
+
 ## Host: back on the bike (the parked one is gone).
 func mount() -> void:
 	_apply_mount.rpc()
@@ -130,11 +173,31 @@ func _apply_dismount(at: Transform3D) -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_mount() -> void:
 	is_riding = true
+	_set_walking(false)
+	_pose.targets = PoseTargets.new()
 	body.position = Vector3.ZERO
 	_solid.position = Vector3(0.0, BODY_HEIGHT / 2.0, 0.0)
 	_bike.visible = true
 	_solid.disabled = true
 	_drop_parked()
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_walk_bike(on: bool) -> void:
+	if on:
+		is_riding = false
+		_bike.visible = false
+		_solid.disabled = false
+		_solid.position = Vector3(0.0, BODY_HEIGHT / 2.0, 0.0)
+		body.position = Vector3.ZERO
+		_drop_parked()
+	_set_walking(on)
+
+
+func _set_walking(on: bool) -> void:
+	is_walking_bike = on
+	_walked.visible = on
+	_walked_box.disabled = not on
 
 
 func _drop_parked() -> void:
@@ -147,6 +210,8 @@ func _drop_parked() -> void:
 ## Brings a newly connected peer up to date.
 func send_state(peer_id: int) -> void:
 	_teleport.rpc_id(peer_id, transform)
+	if is_walking_bike:
+		_apply_walk_bike.rpc_id(peer_id, true)
 	var parked: Node3D = get_parent().get_node_or_null(PARKED_NODE) as Node3D
 	if not is_riding and parked != null:
 		_apply_dismount.rpc_id(peer_id, parked.global_transform)

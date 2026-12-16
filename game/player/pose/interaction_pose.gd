@@ -118,7 +118,7 @@ func _measure(skeleton: Skeleton3D) -> void:
 	hips_out = rig.to_canon(skeleton.get_bone_global_pose(rig.hips).origin)
 	for side: int in 2:
 		# The human rig's palm bone also moves with the wrist of the animation; the old rig has no hand bone.
-		var palm: Vector3 = skeleton.get_bone_global_pose(rig.hand_item[side]).origin if rig.human \
+		var palm: Vector3 = skeleton.get_bone_global_pose(rig.hand_item[side]).origin if rig.hand_item[side] >= 0 \
 			else skeleton.get_bone_global_pose(rig.forearm[side]) * rig.forearm_vec[side]
 		hand_position[side] = rig.to_canon(palm)
 		var shin: Transform3D = skeleton.get_bone_global_pose(rig.shin[side])

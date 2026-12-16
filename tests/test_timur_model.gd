@@ -6,7 +6,7 @@ extends GutTest
 const MODEL: PackedScene = preload("res://assets/models/characters/timur_skater/timur_skater.glb")
 const SOURCE: PackedScene = preload("res://assets/models/characters/timur_skater/skater.glb")
 const ALINA: PackedScene = preload("res://assets/models/characters/alina.glb")
-const BONES: Array[String] = ["hips", "spine", "head", "upper_arm.l", "forearm.l", "upper_arm.r", "forearm.r", "thigh.l", "shin.l", "thigh.r", "shin.r"]
+const BONES: Array[String] = ["hips", "spine", "head", "upper_arm.l", "forearm.l", "upper_arm.r", "forearm.r", "thigh.l", "shin.l", "thigh.r", "shin.r", "hand.L", "fingers.L", "thumb.L", "hand_item.L", "hand.R", "fingers.R", "thumb.R", "hand_item.R"]
 const CLIPS: Array[String] = ["carry", "crouch_idle", "crouch_walk", "idle", "interact", "jump", "run", "sit", "throw", "walk"]
 
 
@@ -22,6 +22,7 @@ func test_it_has_the_skeleton_the_game_calls_by_name() -> void:
 		assert_gte(skeleton.find_bone(bone), 0, "bone %s" % bone)
 	var rig: RigMeasure = RigMeasure.from_skeleton(skeleton)
 	assert_true(rig.valid)
+	assert_true(rig.has_hands(), "his fingers close round what he holds")
 	assert_almost_eq(rig.scale, 1.0, 0.001, "he is the tallest of the four, as before")
 
 
@@ -32,7 +33,13 @@ func test_it_has_the_ten_clips_with_every_bone_animated() -> void:
 	for clip: String in CLIPS:
 		assert_true(ap.has_animation(clip), clip)
 		assert_almost_eq(ap.get_animation(clip).length, donor_ap.get_animation(clip).length, 0.01, "%s lasts as in the game" % clip)
-		assert_eq(ap.get_animation(clip).get_track_count(), donor_ap.get_animation(clip).get_track_count(), "%s moves the same bones" % clip)
+		# His own hand bones may carry a track at rest; the body's bones are exactly the donor's.
+		var moved: int = 0
+		for track: int in ap.get_animation(clip).get_track_count():
+			var bone: String = ap.get_animation(clip).track_get_path(track).get_concatenated_subnames()
+			if BONES.find(bone) < 11:
+				moved += 1
+		assert_eq(moved, donor_ap.get_animation(clip).get_track_count(), "%s moves the same bones" % clip)
 
 
 func test_the_body_and_the_head_are_two_skinned_meshes_so_the_head_can_be_hidden() -> void:
