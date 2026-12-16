@@ -122,7 +122,8 @@ func _show_flashlight() -> void:
 	if animator.torch_in_hand():
 		# Another player's beam starts at the torch in their hand but keeps shining where they look.
 		flashlight.global_position = animator.torch_tip().origin
-	var viewer: Camera3D = player.get_viewport().get_camera_3d()
+	# A pose can still arrive while the level is being left, when the player has no viewport any more.
+	var viewer: Camera3D = player.get_viewport().get_camera_3d() if player.is_inside_tree() else null
 	if viewer != null:
 		var distance: float = viewer.global_position.distance_to(flashlight.global_position)
 		flashlight.shadow_enabled = distance <= SHADOW_DISTANCE

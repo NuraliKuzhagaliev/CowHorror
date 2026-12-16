@@ -417,7 +417,7 @@ func _hide_own_head() -> void:
 ## shows the view: a cutscene or a security camera sees the whole body.
 func _hide_own_neck() -> void:
 	var rig: RigMeasure = _driver.rig
-	if rig == null or not rig.valid:
+	if rig == null or not rig.valid or not is_inside_tree():
 		return
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera == null or not get_parent().is_ancestor_of(camera):
