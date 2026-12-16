@@ -448,6 +448,11 @@ func _track_fall(was_airborne: bool) -> void:
 var _push_eye: float = 0.0
 
 
+## A jolt of this player's own camera (something heavy hits or breaks near them).
+func shake(amount: float) -> void:
+	_camera.add_trauma(amount)
+
+
 func _update_head() -> void:
 	var feet: Vector3 = get_global_transform_interpolated().origin
 	var eyes: Vector3 = feet + Vector3.UP * _stance.eye_height
