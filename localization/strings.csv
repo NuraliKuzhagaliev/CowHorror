@@ -215,3 +215,8 @@ FR_CAMERA,"His camera. It was still recording.","Его камера. Она е�
 FR_TAKEN,"Somebody took him. We have to get out of here.","Его кто-то утащил. Надо валить отсюда."
 FR_TAPE_1,"Nothing but field out here. Not even a dog.","Тут одно поле. Даже собак нет."
 FR_TAPE_2,"Guys? Is that you?","Ребят? Это вы?"
+FR_COW,"Back there... under the lamp. A cow. It took him.","Там... под фонарём. Корова. Это она его утащила."
+FR_RUN,"Bikes! Go, go, GO!","На велики! Гони, гони!"
+FR_AHEAD,"She is ahead of us! Turn off, right, onto the track!","Она впереди! Сворачивай направо, на грунтовку!"
+MSG_CAUGHT,"She caught up with you. Again.","Она догнала. Ещё раз."
+MSG_CHAPTER_END,"End of chapter. To be continued.","Конец главы. Продолжение следует."

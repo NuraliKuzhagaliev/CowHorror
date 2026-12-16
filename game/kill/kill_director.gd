@@ -15,6 +15,8 @@ extends Node
 const NODE_NAME: String = "KillDirector"
 ## She is kept holding this much longer than the scene, so the host's end comes first.
 const HOLD_MARGIN: float = 3.0
+## Meta of a cow: a Callable(victim_peer, kill_id) run at the end of her kill instead of `DeathDirector.kill`.
+const HANDLER: StringName = &"kill_handler"
 
 static var current: KillDirector
 
@@ -176,6 +178,11 @@ func _on_scene_finished(scene: KillScene) -> void:
 	if not multiplayer.is_server():
 		return
 	if scene.ending == KillScene.Ending.COMPLETE:
+		# A story that runs the scene again from a checkpoint of its own takes the death itself.
+		if cow != null and is_instance_valid(cow) and (cow as Node).has_meta(HANDLER):
+			((cow as Node).get_meta(HANDLER) as Callable).call(scene.event.victim_peer, id)
+			(cow as Zorka).release_hold()
+			return
 		var director: DeathDirector = deaths if deaths != null else DeathDirector.current
 		if director != null:
 			director.kill(scene.event.victim_peer)

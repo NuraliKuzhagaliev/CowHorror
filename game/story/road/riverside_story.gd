@@ -58,6 +58,8 @@ const LEAVE_SECONDS: float = 5.0
 const NEAR_TEAM: float = 18.0
 ## He waits on the bridge when the last one is this far behind (metres along the way).
 const WAIT_LAG: float = 14.0
+## After the recording, this long until somebody looks back up the road.
+const LOOK_BACK_SECONDS: float = 6.0
 ## Behind the tree: silence, the whistle, the cry.
 const SILENCE_SECONDS: float = 12.0
 const DOOR_PATH: NodePath = ^"RiversideFar/DoorWc"
@@ -70,6 +72,7 @@ var inside_seconds: float = INSIDE_SECONDS
 var friend: RoadFriend
 var narrator: StoryNarrator
 var clues: RoadClues
+var chase: RoadChase
 ## Seconds of silence behind the tree; tests shorten it.
 var silence_seconds: float = SILENCE_SECONDS
 
@@ -109,6 +112,7 @@ func _ready() -> void:
 	RoadScenes.register()
 	clues = RoadClues.create(_level)
 	clues.camera_taken.connect(_on_camera_taken)
+	chase = RoadChase.create(_level, narrator)
 
 
 func _on_peer(peer_id: int) -> void:
@@ -182,6 +186,9 @@ func tick(delta: float) -> void:
 				_enter(Phase.SILENCE)
 		Phase.SILENCE:
 			_silence()
+		Phase.TAKEN:
+			if phase_time >= LOOK_BACK_SECONDS and chase.stage == RoadChase.Stage.IDLE:
+				chase.begin()
 
 
 ## The level moved everyone to the second location.
