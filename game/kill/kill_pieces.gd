@@ -1,18 +1,20 @@
 class_name KillPieces
 extends RefCounted
 ## Cuts a limb out of a character's own skinned mesh (docs/KILL_SCENE.md): the triangles whose corners are carried mostly by
-## the limb's bones, in the model's rest pose, as a plain mesh with the model's own materials. The torn arm that flies and
-## stays is this mesh, so it looks like the victim's sleeve and hand on every rig. Cached per character and side.
+## the limb's bones, skinned into the arm's bent pose (`KillPose.bent_arm`: the elbow and wrist bent, the upper arm at
+## rest), as a plain mesh with the model's own materials. The torn arm that flies and stays is this mesh, so it looks like
+## the victim's sleeve and hand on every rig, and like the arm the body held out just before. Cached per character and side.
+## Points are in the skeleton's space.
 
 ## A corner belongs to the limb when the limb's bones carry at least this much of it.
 const LIMB_WEIGHT: float = 0.5
 
-## Key "character:side" -> [ArrayMesh, root (the shoulder joint, mesh space), centre (mesh space)].
+## Key "character:side" -> [ArrayMesh, shoulder joint, centre, elbow joint, the far end of the hand].
 static var _cache: Dictionary[String, Array] = {}
 
 
-## The arm of `body`'s character (`side` 0 right, 1 left): [mesh, shoulder, centre], both points in the mesh's space,
-## or an empty array when the rig has no such arm.
+## The arm of `body`'s character (`side` 0 right, 1 left): [mesh, shoulder, centre, elbow, hand end], the points in the
+## skeleton's space, or an empty array when the rig has no such arm.
 static func arm_of(body: KillBody, side: int) -> Array:
 	var key: String = "%d:%d" % [body.character, side]
 	if _cache.has(key):
@@ -31,37 +33,42 @@ static func _cut_arm(body: KillBody, side: int) -> Array:
 		return []
 	var limb: Dictionary[int, bool] = {}
 	_collect(body.skeleton, root, limb)
+	var bent: Dictionary = body.pose.bent_arm(body.skeleton, side)
 	var mesh: ArrayMesh = ArrayMesh.new()
 	var all_points: PackedVector3Array = PackedVector3Array()
-	var source: MeshInstance3D = null
 	for candidate: MeshInstance3D in body.meshes():
 		if HumanRig.is_head_mesh(candidate.name):
 			continue
-		var before: int = mesh.get_surface_count()
-		_cut_mesh(candidate, body.skeleton, limb, mesh, all_points)
-		if mesh.get_surface_count() > before:
-			source = candidate
-	if mesh.get_surface_count() == 0 or source == null:
+		if not _skinned_at_skeleton(candidate, body.skeleton):
+			push_warning("KillPieces: %s is not at its skeleton's origin; the torn arm may sit off" % candidate.name)
+		_cut_mesh(candidate, body.skeleton, limb, bent, mesh, all_points)
+	if mesh.get_surface_count() == 0 or all_points.is_empty():
 		return []
-	# The skeleton's rest space -> the mesh's space (the same in these models, but not assumed).
-	var to_mesh: Transform3D = _to_root(source, body).affine_inverse() * _to_root(body.skeleton, body)
-	var shoulder: Vector3 = to_mesh * body.skeleton.get_bone_global_rest(root).origin
+	var shoulder: Vector3 = body.skeleton.get_bone_global_rest(root).origin
+	var forearm: int = body.pose.bone(StringName("forearm." + ("r" if side == 0 else "l")))
+	var elbow: Vector3 = (bent[forearm] as Transform3D).origin if bent.has(forearm) else shoulder
 	var centre: Vector3 = Vector3.ZERO
+	var hand_end: Vector3 = elbow
 	for point: Vector3 in all_points:
 		centre += point
+		if point.distance_squared_to(elbow) > hand_end.distance_squared_to(elbow) and point.distance_squared_to(shoulder) > elbow.distance_squared_to(shoulder):
+			hand_end = point
 	centre /= float(all_points.size())
-	return [mesh, shoulder, centre]
+	return [mesh, shoulder, centre, elbow, hand_end]
 
 
-## A node's transform relative to `root` (works outside the scene tree, where `global_transform` does not).
-static func _to_root(node: Node3D, root: Node) -> Transform3D:
-	var result: Transform3D = Transform3D.IDENTITY
-	var walk: Node = node
-	while walk != null and walk != root:
+## The piece is built in the skeleton's space, which is where a skinned mesh draws when it sits at the skeleton (all of
+## the player rigs do).
+static func _skinned_at_skeleton(mesh: MeshInstance3D, skeleton: Skeleton3D) -> bool:
+	var relative: Transform3D = Transform3D.IDENTITY
+	var walk: Node = mesh
+	while walk != null and walk != skeleton:
 		if walk is Node3D:
-			result = (walk as Node3D).transform * result
+			relative = (walk as Node3D).transform * relative
 		walk = walk.get_parent()
-	return result
+	if walk == null:
+		return true
+	return relative.is_equal_approx(Transform3D.IDENTITY)
 
 
 static func _collect(skeleton: Skeleton3D, bone: int, into: Dictionary[int, bool]) -> void:
@@ -71,8 +78,16 @@ static func _collect(skeleton: Skeleton3D, bone: int, into: Dictionary[int, bool
 
 
 ## Adds one surface per source surface that has limb triangles.
-static func _cut_mesh(source: MeshInstance3D, skeleton: Skeleton3D, limb: Dictionary[int, bool], into: ArrayMesh, points: PackedVector3Array) -> void:
+static func _cut_mesh(source: MeshInstance3D, skeleton: Skeleton3D, limb: Dictionary[int, bool], bent: Dictionary, into: ArrayMesh, points: PackedVector3Array) -> void:
 	var binds: PackedInt32Array = _bind_bones(source.skin, skeleton)
+	# Each bind's skinning matrix in the bent pose (the bone's pose times its bind), as the renderer would skin it.
+	var skinning: Array[Transform3D] = []
+	for bind: int in binds.size():
+		var bone_index: int = binds[bind]
+		var placed: Transform3D = Transform3D.IDENTITY
+		if bone_index >= 0:
+			placed = (bent[bone_index] as Transform3D) if bent.has(bone_index) else skeleton.get_bone_global_rest(bone_index)
+		skinning.append(placed * source.skin.get_bind_pose(bind))
 	for surface: int in source.mesh.get_surface_count():
 		var arrays: Array = source.mesh.surface_get_arrays(surface)
 		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -107,10 +122,12 @@ static func _cut_mesh(source: MeshInstance3D, skeleton: Skeleton3D, limb: Dictio
 			if in_limb[a] == 0 or in_limb[b] == 0 or in_limb[c] == 0:
 				continue
 			for vertex: int in [a, b, c]:
-				out_vertices.append(vertices[vertex])
-				points.append(vertices[vertex])
+				var skinned: Transform3D = _blend(skinning, bones, weights, vertex, per)
+				var at: Vector3 = skinned * vertices[vertex]
+				out_vertices.append(at)
+				points.append(at)
 				if not normals.is_empty():
-					out_normals.append(normals[vertex])
+					out_normals.append((skinned.basis * normals[vertex]).normalized())
 				if not uvs.is_empty():
 					out_uvs.append(uvs[vertex])
 		if out_vertices.is_empty():
@@ -124,6 +141,25 @@ static func _cut_mesh(source: MeshInstance3D, skeleton: Skeleton3D, limb: Dictio
 			out[Mesh.ARRAY_TEX_UV] = out_uvs
 		into.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
 		into.surface_set_material(into.get_surface_count() - 1, source.get_active_material(surface))
+
+
+## The weighted sum of a vertex's skinning matrices.
+static func _blend(skinning: Array[Transform3D], bones: PackedInt32Array, weights: PackedFloat32Array, vertex: int, per: int) -> Transform3D:
+	var basis_sum: Basis = Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
+	var origin_sum: Vector3 = Vector3.ZERO
+	var total: float = 0.0
+	for slot: int in per:
+		var bind: int = bones[vertex * per + slot]
+		var weight: float = weights[vertex * per + slot]
+		if weight <= 0.0 or bind < 0 or bind >= skinning.size():
+			continue
+		var matrix: Transform3D = skinning[bind]
+		basis_sum = Basis(basis_sum.x + matrix.basis.x * weight, basis_sum.y + matrix.basis.y * weight, basis_sum.z + matrix.basis.z * weight)
+		origin_sum += matrix.origin * weight
+		total += weight
+	if total <= 0.0:
+		return Transform3D.IDENTITY
+	return Transform3D(Basis(basis_sum.x / total, basis_sum.y / total, basis_sum.z / total), origin_sum / total)
 
 
 ## Skin bind index -> skeleton bone index (by the bind's bone, or its name).

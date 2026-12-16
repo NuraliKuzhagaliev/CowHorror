@@ -51,8 +51,8 @@ func _ready() -> void:
 	_player.rotation.y = PI * 0.5
 	_observer = Camera3D.new()
 	_view.add_child(_observer)
-	_observer.global_position = Vector3(4.2, 1.7, -3.4)
-	_observer.look_at(Vector3(0.0, 1.0, -1.2))
+	_observer.global_position = Vector3(4.3, 2.0, -1.4)
+	_observer.look_at(Vector3(0.0, 1.2, -1.3))
 	_observer.fov = 60.0
 	if _watch_from_side:
 		_observer.make_current()
