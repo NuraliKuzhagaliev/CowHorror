@@ -34,6 +34,9 @@ const WAY_IN: PackedVector3Array = [
 	Vector3(1579.6, 9.2, -102.8), Vector3(1582.4, 9.2, -102.9),
 ]
 const COUNTER: Vector3 = Vector3(1579.8, 9.2, -100.2)
+## Where the senior man stands behind the counter (model coordinates), turned to the customer's side of it.
+const CASHIER_AT: Vector3 = Vector3(1581.76, 9.19, -100.02)
+const CASHIER_YAW: float = -0.147
 ## The toilet room in model coordinates (x and z).
 const TOILET: Rect2 = Rect2(1580.7, -106.6, 5.6, 5.3)
 ## Back to the bridge, over it on foot, and on to the lone tree (model coordinates).
@@ -73,6 +76,7 @@ var friend: RoadFriend
 var narrator: StoryNarrator
 var clues: RoadClues
 var chase: RoadChase
+var cashier: CashierNpc
 ## Seconds of silence behind the tree; tests shorten it.
 var silence_seconds: float = SILENCE_SECONDS
 
@@ -113,6 +117,10 @@ func _ready() -> void:
 	clues = RoadClues.create(_level)
 	clues.camera_taken.connect(_on_camera_taken)
 	chase = RoadChase.create(_level, narrator)
+	var station: Node3D = _level.get_node(^"RiversideFar") as Node3D
+	(station.find_child("npc_cashier_placeholder", true, false) as Node3D).visible = false
+	cashier = CashierNpc.create(station, narrator, CASHIER_AT, CASHIER_YAW)
+	cashier.take_register(station)
 
 
 func _on_peer(peer_id: int) -> void:
