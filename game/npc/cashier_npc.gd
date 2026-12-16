@@ -1,0 +1,183 @@
+class_name CashierNpc
+extends StaticBody3D
+## The senior man of the station's shift, behind the counter (assets/models/characters/cashier). E on him: he says
+## his next line with his hands; after the last one he rings the till. The host decides, every peer plays.
+
+const MODEL: PackedScene = preload("res://assets/models/characters/cashier/char_cashier.glb")
+const SPEAKER: String = "SPK_CASHIER"
+const COLOUR: Color = Color(0.72, 0.78, 0.55)
+const LINES: PackedStringArray = ["CS_1", "CS_2", "CS_3"]
+const CLIP_IDLE: StringName = &"cashier_idle"
+const CLIP_TALK: StringName = &"cashier_talk"
+const CLIP_COUNTER: StringName = &"cashier_counter"
+const BLEND: float = 0.2
+## Seconds into the counter clip when the finger is on the key.
+const PRESS_AT: float = 1.2
+## Where his right hand presses, from his feet, in his own space (measured on the clip; he faces +Z).
+const PRESS_POINT: Vector3 = Vector3(-0.22, 1.035, 0.61)
+## He stands on a board, so that his finger comes to the top of the till on the counter.
+const STEP: float = 0.235
+## Where the till stands in the map's model, and how far past the finger its middle goes.
+const TILL_AT: AABB = AABB(Vector3(1581.2, 10.2, -99.4), Vector3(0.75, 0.3, 0.65))
+const TILL_PAST: float = 0.16
+
+var animation: AnimationPlayer
+var next_line: int = 0
+var register: MeshInstance3D
+
+var _narrator: StoryNarrator
+
+
+## `floor_point` is where the floor under him is, in `parent`'s space; `yaw` turns his +Z to the customer.
+static func create(parent: Node3D, narrator: StoryNarrator, floor_point: Vector3, yaw: float) -> CashierNpc:
+	var made: CashierNpc = CashierNpc.new()
+	made.name = "Cashier"
+	made._narrator = narrator
+	made.position = floor_point + Vector3.UP * STEP
+	made.rotation.y = yaw
+	parent.add_child(made)
+	return made
+
+
+func _ready() -> void:
+	collision_layer = 1
+	collision_mask = 0
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var capsule: CapsuleShape3D = CapsuleShape3D.new()
+	capsule.radius = 0.28
+	capsule.height = 1.75
+	shape.shape = capsule
+	shape.position.y = capsule.height / 2.0
+	add_child(shape)
+	var model: Node3D = MODEL.instantiate() as Node3D
+	model.name = "Model"
+	add_child(model)
+	PsxMaterial.apply_to(model)
+	animation = model.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	animation.get_animation(CLIP_IDLE).loop_mode = Animation.LOOP_LINEAR
+	animation.get_animation(CLIP_TALK).loop_mode = Animation.LOOP_NONE
+	animation.get_animation(CLIP_COUNTER).loop_mode = Animation.LOOP_NONE
+	animation.animation_finished.connect(func(_clip: StringName) -> void: animation.play(CLIP_IDLE, BLEND))
+	animation.play(CLIP_IDLE)
+	_add_board()
+	_add_lamp()
+	Graybox.add_interactable(self, "PROMPT_TALK").interacted.connect(_on_used)
+
+
+func is_busy() -> bool:
+	return animation.current_animation != CLIP_IDLE
+
+
+## Host.
+func _on_used(player: Player) -> void:
+	if not multiplayer.is_server() or is_busy():
+		return
+	if next_line < LINES.size():
+		_narrator.say(SPEAKER, LINES[next_line], COLOUR)
+		next_line += 1
+		_apply_clip.rpc(CLIP_TALK)
+	else:
+		next_line = 0
+		_narrator.player_line("FR_THANKS", player.global_position)
+		ring_up()
+
+
+## Host: one press of a key on the till.
+func ring_up() -> void:
+	_apply_clip.rpc(CLIP_COUNTER)
+	await get_tree().create_timer(PRESS_AT).timeout
+	if is_inside_tree():
+		_narrator.cue("click", to_global(PRESS_POINT), 0.0, 0.8, 15.0)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_clip(clip: StringName) -> void:
+	animation.play(clip, BLEND)
+
+
+func _add_board() -> void:
+	var box: BoxMesh = BoxMesh.new()
+	box.size = Vector3(0.7, STEP, 0.55)
+	var material: StandardMaterial3D = StandardMaterial3D.new()
+	material.albedo_color = Color(0.22, 0.15, 0.09)
+	box.material = material
+	var board: MeshInstance3D = MeshInstance3D.new()
+	board.name = "Board"
+	board.mesh = box
+	board.position.y = -STEP / 2.0
+	add_child(board)
+
+
+## A soft lamp over the counter, so that his face is seen in the dim shop.
+func _add_lamp() -> void:
+	var lamp: OmniLight3D = OmniLight3D.new()
+	lamp.name = "CounterLamp"
+	lamp.position = Vector3(0.35, 1.9, 0.75)
+	lamp.omni_range = 2.4
+	lamp.light_energy = 0.7
+	lamp.light_color = Color(1.0, 0.86, 0.62)
+	add_child(lamp)
+
+
+## The map's own till (a box inside the mesh of the shop's things) is cut out of that mesh and set down where his
+## right hand presses. `station` is the space of the map's model.
+func take_register(station: Node3D) -> void:
+	var props: MeshInstance3D = station.find_child("azs_interior_props*", true, false) as MeshInstance3D
+	var to_station: Transform3D = station.global_transform.affine_inverse() * props.global_transform
+	var rest: ArrayMesh = ArrayMesh.new()
+	var till: ArrayMesh = ArrayMesh.new()
+	var box: AABB = AABB()
+	var taken_points: int = 0
+	for surface: int in props.mesh.get_surface_count():
+		var arrays: Array = props.mesh.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var kept: SurfaceTool = SurfaceTool.new()
+		var taken: SurfaceTool = SurfaceTool.new()
+		kept.begin(Mesh.PRIMITIVE_TRIANGLES)
+		taken.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var here: int = 0
+		for first: int in range(0, order.size(), 3):
+			var corners: PackedInt32Array = order.slice(first, first + 3)
+			var is_till: bool = (TILL_AT.has_point(to_station * points[corners[0]])
+				and TILL_AT.has_point(to_station * points[corners[1]]) and TILL_AT.has_point(to_station * points[corners[2]]))
+			var tool: SurfaceTool = taken if is_till else kept
+			for index: int in corners:
+				tool.set_normal(normals[index])
+				tool.set_uv(uvs[index])
+				tool.add_vertex(points[index])
+				if is_till:
+					var at: Vector3 = to_station * points[index]
+					box = AABB(at, Vector3.ZERO) if taken_points == 0 else box.expand(at)
+					taken_points += 1
+					here += 1
+		var material: Material = props.get_active_material(surface)
+		kept.commit(rest)
+		rest.surface_set_material(rest.get_surface_count() - 1, material)
+		if here > 0:
+			taken.commit(till)
+			till.surface_set_material(till.get_surface_count() - 1, material)
+	if taken_points == 0:
+		push_error("CashierNpc: the map's till is not where it was")
+		return
+	props.mesh = rest
+	for surface: int in rest.get_surface_count():
+		props.set_surface_override_material(surface, null)
+	for shape: Node in props.find_children("*", "CollisionShape3D", true, false):
+		(shape as CollisionShape3D).shape = rest.create_trimesh_shape()
+	register = MeshInstance3D.new()
+	register.name = "Register"
+	register.mesh = till
+	add_child(register)
+	# Its bottom stays on the counter; its middle goes a little past the finger, towards the customer.
+	var goal: Vector3 = station.to_local(to_global(Vector3(PRESS_POINT.x, 0.0, PRESS_POINT.z + TILL_PAST)))
+	var from: Vector3 = box.get_center()
+	goal.y = from.y
+	register.global_transform = station.global_transform * Transform3D(Basis.IDENTITY, goal - from) * to_station
+	var solid: StaticBody3D = StaticBody3D.new()
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	shape.shape = till.create_trimesh_shape()
+	solid.add_child(shape)
+	register.add_child(solid)
