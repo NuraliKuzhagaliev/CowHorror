@@ -9,7 +9,7 @@ metadata={
 "vram_texture": true
 }
 generator_parameters={
-"md5": "4a40da4fd9bbe8f695f6be2675332354"
+"md5": "a85643700403cd9405d6b5bd9fdb9a76"
 }
 
 [deps]
@@ -19,7 +19,7 @@ dest_files=["res://.godot/imported/env_riverside_seg01_tex_bridge_pier_graffiti_
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

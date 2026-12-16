@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://nsl82di4y7nn"
-path.s3tc="res://.godot/imported/env_riverside_seg01_tex_bridge_led.png-7f42dc8be5f661f3a2fe07f6e14a974d.s3tc.ctex"
+path="res://.godot/imported/env_riverside_seg01_tex_bridge_led.png-7f42dc8be5f661f3a2fe07f6e14a974d.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "2171ff415c0d18e6f09b83edf2cf9e79"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/riverside/models/env_riverside_seg01_tex_bridge_led.png"
-dest_files=["res://.godot/imported/env_riverside_seg01_tex_bridge_led.png-7f42dc8be5f661f3a2fe07f6e14a974d.s3tc.ctex"]
+dest_files=["res://.godot/imported/env_riverside_seg01_tex_bridge_led.png-7f42dc8be5f661f3a2fe07f6e14a974d.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

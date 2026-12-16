@@ -13,8 +13,11 @@ const LEVELS: Array[String] = [
 	# The four chapters of the first act (indices 8-11; Chapters.TABLE).
 	"res://levels/n1_station/n1_station.tscn", "res://levels/n2_farm/n2_farm.tscn",
 	"res://levels/n3_village/n3_village.tscn", "res://levels/n4_forest/n4_forest.tscn",
+	# The artist's two riverside locations, free to walk and ride (index 12; not a chapter yet).
+	"res://levels/riverside_road/riverside_road.tscn",
 ]
 const BARN_LEVEL: int = 3
+const NEW_MAPS_LEVEL: int = 12
 const SPAWN_POINT: Vector3 = Vector3(0.0, 0.0, 9.0)
 ## Side by side, so nobody appears inside another player.
 const SPAWN_SPACING: float = 1.0
@@ -319,6 +322,7 @@ func _build_main_menu() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	menu.solo_requested.connect(_start_story)
 	menu.chapter_requested.connect(_start_chapter)
+	menu.maps_requested.connect(_go_to_level.bind(NEW_MAPS_LEVEL))
 	menu.continue_requested.connect(_continue)
 	menu.steam_host_requested.connect(_host_steam)
 	menu.join_requested.connect(_join)

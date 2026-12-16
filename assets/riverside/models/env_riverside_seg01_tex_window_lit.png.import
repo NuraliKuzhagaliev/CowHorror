@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bdfmys78uf8wd"
-path.s3tc="res://.godot/imported/env_riverside_seg01_tex_window_lit.png-63e7a03e4ba45961e388b216f81129f2.s3tc.ctex"
+path="res://.godot/imported/env_riverside_seg01_tex_window_lit.png-63e7a03e4ba45961e388b216f81129f2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "a63be6f83b88c1c1ec8b8ac715bbebc1"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/riverside/models/env_riverside_seg01_tex_window_lit.png"
-dest_files=["res://.godot/imported/env_riverside_seg01_tex_window_lit.png-63e7a03e4ba45961e388b216f81129f2.s3tc.ctex"]
+dest_files=["res://.godot/imported/env_riverside_seg01_tex_window_lit.png-63e7a03e4ba45961e388b216f81129f2.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

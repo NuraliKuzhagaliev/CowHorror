@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d126x4x3vtvnk"
-path.s3tc="res://.godot/imported/env_riverside_seg01_tex_road_marking.png-11d1a37137215f8ffc390b870a59cbb5.s3tc.ctex"
+path="res://.godot/imported/env_riverside_seg01_tex_road_marking.png-11d1a37137215f8ffc390b870a59cbb5.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "ee9c73332e24dc5f254244e9436aba51"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/riverside/models/env_riverside_seg01_tex_road_marking.png"
-dest_files=["res://.godot/imported/env_riverside_seg01_tex_road_marking.png-11d1a37137215f8ffc390b870a59cbb5.s3tc.ctex"]
+dest_files=["res://.godot/imported/env_riverside_seg01_tex_road_marking.png-11d1a37137215f8ffc390b870a59cbb5.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://o4hqli74kl17"
-path.s3tc="res://.godot/imported/env_riverside_seg01_tex_env_fence_chainlink.png-7154ca7f46863685cf50511f3b717278.s3tc.ctex"
+path="res://.godot/imported/env_riverside_seg01_tex_env_fence_chainlink.png-7154ca7f46863685cf50511f3b717278.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "2fa96c87eff0f7f1884ed6acbda9c45b"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/riverside/models/env_riverside_seg01_tex_env_fence_chainlink.png"
-dest_files=["res://.godot/imported/env_riverside_seg01_tex_env_fence_chainlink.png-7154ca7f46863685cf50511f3b717278.s3tc.ctex"]
+dest_files=["res://.godot/imported/env_riverside_seg01_tex_env_fence_chainlink.png-7154ca7f46863685cf50511f3b717278.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

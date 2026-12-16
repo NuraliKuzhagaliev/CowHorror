@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bor6gj4feggc"
-path.s3tc="res://.godot/imported/env_riverside_seg01_tex_env_fence_decorative.png-f9462e3e154cb2ef9e564a17cc8abf8b.s3tc.ctex"
+path="res://.godot/imported/env_riverside_seg01_tex_env_fence_decorative.png-f9462e3e154cb2ef9e564a17cc8abf8b.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "2b5cc5d4c0003dedd1d73eeee37f40f8"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/riverside/models/env_riverside_seg01_tex_env_fence_decorative.png"
-dest_files=["res://.godot/imported/env_riverside_seg01_tex_env_fence_decorative.png-f9462e3e154cb2ef9e564a17cc8abf8b.s3tc.ctex"]
+dest_files=["res://.godot/imported/env_riverside_seg01_tex_env_fence_decorative.png-f9462e3e154cb2ef9e564a17cc8abf8b.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

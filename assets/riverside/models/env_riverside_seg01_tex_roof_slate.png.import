@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://2eg2xuhk6wes"
-path.s3tc="res://.godot/imported/env_riverside_seg01_tex_roof_slate.png-86385cc2826797932023e3e095b737d2.s3tc.ctex"
+path="res://.godot/imported/env_riverside_seg01_tex_roof_slate.png-86385cc2826797932023e3e095b737d2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "c8a4b9ce01007068f93c89f6933494d8"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/riverside/models/env_riverside_seg01_tex_roof_slate.png"
-dest_files=["res://.godot/imported/env_riverside_seg01_tex_roof_slate.png-86385cc2826797932023e3e095b737d2.s3tc.ctex"]
+dest_files=["res://.godot/imported/env_riverside_seg01_tex_roof_slate.png-86385cc2826797932023e3e095b737d2.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

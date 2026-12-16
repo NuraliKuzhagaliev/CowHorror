@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dc6y6i2xgn40m"
-path.s3tc="res://.godot/imported/env_riverside_seg01_tex_env_guardrail.png-f7ff5c8875708e2d889de99ba42fa702.s3tc.ctex"
+path="res://.godot/imported/env_riverside_seg01_tex_env_guardrail.png-f7ff5c8875708e2d889de99ba42fa702.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "58ef31b91d1ff5b27a652161559b64dd"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/riverside/models/env_riverside_seg01_tex_env_guardrail.png"
-dest_files=["res://.godot/imported/env_riverside_seg01_tex_env_guardrail.png-f7ff5c8875708e2d889de99ba42fa702.s3tc.ctex"]
+dest_files=["res://.godot/imported/env_riverside_seg01_tex_env_guardrail.png-f7ff5c8875708e2d889de99ba42fa702.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

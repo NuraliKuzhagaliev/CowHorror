@@ -69,25 +69,26 @@ func _key_points() -> Dictionary:
 
 
 func _holes() -> PackedVector2Array:
-	var box: Rect2 = Rect2(_bounds.ring[0], Vector2.ZERO)
-	for corner: Vector2 in _bounds.ring:
-		box = box.expand(corner)
 	var holes: PackedVector2Array = PackedVector2Array()
 	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 	ray.collision_mask = 1
 	ray.exclude = [_bounds.body.get_rid()]
-	var x: float = box.position.x + 0.37
-	while x < box.end.x:
-		var z: float = box.position.y + 0.41
-		while z < box.end.y:
-			var at: Vector3 = Vector3(x, 0.0, z)
-			if _bounds.contains(at) and _bounds.edge_distance(at) > 0.6:
-				ray.from = Vector3(x, 2.5, z)
-				ray.to = Vector3(x, _bounds.config.kill_y, z)
-				if _space().intersect_ray(ray).is_empty():
-					holes.append(Vector2(x, z))
-			z += HOLE_STEP
-		x += HOLE_STEP
+	for one: PackedVector2Array in _bounds.rings:
+		var box: Rect2 = Rect2(one[0], Vector2.ZERO)
+		for corner: Vector2 in one:
+			box = box.expand(corner)
+		var x: float = box.position.x + 0.37
+		while x < box.end.x:
+			var z: float = box.position.y + 0.41
+			while z < box.end.y:
+				var at: Vector3 = Vector3(x, 0.0, z)
+				if _bounds.contains(at) and _bounds.edge_distance(at) > 0.6:
+					ray.from = Vector3(x, 2.5, z)
+					ray.to = Vector3(x, _bounds.config.kill_y, z)
+					if _space().intersect_ray(ray).is_empty():
+						holes.append(Vector2(x, z))
+				z += HOLE_STEP
+			x += HOLE_STEP
 	return holes
 
 
@@ -104,7 +105,12 @@ func _in_wall(at: Vector3) -> bool:
 ## Samples along the ring that are not backed by a wall, or where the wall sticks into the map.
 func _ring_faults() -> PackedStringArray:
 	var faults: PackedStringArray = PackedStringArray()
-	var ring: PackedVector2Array = _bounds.ring
+	for ring: PackedVector2Array in _bounds.rings:
+		_faults_of(ring, faults)
+	return faults
+
+
+func _faults_of(ring: PackedVector2Array, faults: PackedStringArray) -> void:
 	for index: int in ring.size():
 		var from: Vector2 = ring[index]
 		var to: Vector2 = ring[(index + 1) % ring.size()]
@@ -122,7 +128,6 @@ func _ring_faults() -> PackedStringArray:
 			if _bounds.edge_distance(Vector3(inner.x, 0.0, inner.y)) > 0.25 and _in_wall(Vector3(inner.x, 1.0, inner.y)):
 				faults.append("wall sticks in at %s" % inner)
 			walked += RING_STEP
-	return faults
 
 
 func _narrow_gaps() -> PackedStringArray:
