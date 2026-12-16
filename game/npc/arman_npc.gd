@@ -18,6 +18,11 @@ const DEAD_TEXTURE: Texture2D = preload("res://assets/models/characters/p5/tex_p
 const CLIP_WALK_AWAY: StringName = &"p5_walk_away"
 const CLIP_AT_TREE: StringName = &"p5_at_tree"
 const CLIP_DEAD: StringName = &"p5_dead"
+## His flight: a clip of his own in a file of its own (art_source/animations/build_panic_run.py).
+const CLIP_PANIC: StringName = &"p5_panic_run"
+const PANIC_FILE: PackedScene = preload("res://assets/models/characters/p5/p5_panic_run.glb")
+## The ground speed the panic clip was keyed for (m/s).
+const PANIC_PACE: float = 4.8
 const BIKE_NODE: StringName = &"BikeModel"
 
 const VARIANT_ALIVE: StringName = &"alive"
@@ -67,6 +72,7 @@ func _ready() -> void:
 	_player = _rig.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if _player != null:
 		HumanRig.set_loops(_player)
+		_add_panic_run()
 		_set_own_loops()
 		_player.animation_finished.connect(_on_clip_finished)
 	_last_position = global_position
@@ -180,7 +186,10 @@ func _process(delta: float) -> void:
 	else:
 		if talk_left <= 0.0 and _clip == &"talk":
 			_start(&"idle")
-		_player.speed_scale = HumanRig.pace(_clip, _speed) if _clip == &"walk" or _clip == &"run" else 1.0
+		if _clip == CLIP_PANIC:
+			_player.speed_scale = clampf(_speed / PANIC_PACE, 0.8, 1.2)
+		else:
+			_player.speed_scale = HumanRig.pace(_clip, _speed) if _clip == &"walk" or _clip == &"run" else 1.0
 
 
 ## The bike is a sibling under the same mover; a model with no such sibling never rides.
@@ -238,6 +247,17 @@ func _start(animation: StringName) -> void:
 func _on_clip_finished(animation: StringName) -> void:
 	if animation == CLIP_WALK_AWAY and not _dead_pose and not _riding and not is_dead:
 		_start(&"walk")
+
+
+func _add_panic_run() -> void:
+	var source: Node = PANIC_FILE.instantiate()
+	var from: AnimationPlayer = source.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	var clip: Animation = from.get_animation(from.get_animation_list()[0])
+	clip.loop_mode = Animation.LOOP_LINEAR
+	var library: AnimationLibrary = _player.get_animation_library(&"")
+	if not library.has_animation(CLIP_PANIC):
+		library.add_animation(CLIP_PANIC, clip)
+	source.free()
 
 
 ## The loops of his own clips: the tree loop repeats, the walk-away is played once, the last pose is held.

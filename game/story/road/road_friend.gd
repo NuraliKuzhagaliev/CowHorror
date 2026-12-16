@@ -105,7 +105,8 @@ func _process(delta: float) -> void:
 	_pose.targets = targets
 	var clip: StringName = &"idle"
 	if _pace > RUN_FROM:
-		clip = &"run"
+		# On foot he only ever runs from something.
+		clip = ArmanNpc.CLIP_PANIC
 	elif _pace > 0.25:
 		clip = &"walk"
 	if body.current_clip() != clip and (clip != &"idle" or body.current_clip() != &"talk"):
