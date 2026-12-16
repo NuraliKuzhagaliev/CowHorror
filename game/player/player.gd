@@ -6,6 +6,23 @@ extends CharacterBody3D
 ## A short line for the HUD, such as why a door will not open.
 signal message_requested(message_key: String)
 
+## Layer 2 "player": what triggers, monsters and the host read to find players.
+const PLAYER_LAYER: int = 1 << 1
+## Layer 5 "player_bodies": a standing, living player's body, solid only to the other players (their capsules meet
+## and slide off each other). Off while hidden, riding, climbing or dead, so nobody bumps into a body that is not there.
+const BODY_LAYER: int = 1 << 4
+## Pressing into another player this long while hemmed in at both sides (a teammate standing in a doorway) lets the
+## body through it. In the open it walks round instead.
+const PASS_THROUGH_AFTER: float = 0.5
+## Hemmed in: something solid this close on both sides of the way it is going.
+const HEMMED_IN: float = 0.3
+## A body passing through another stays so this long after it is clear of every other player.
+const PASS_THROUGH_TAIL: float = 0.3
+## Bodies closer than this (metres between their middles) are inside each other (spawned, revived or let out of a
+## hiding place on the same spot): both pass through until apart, instead of being shoved out.
+const INSIDE_ANOTHER: float = 0.45
+## How fast a body inside another eases itself out (m/s); each owner moves only its own body, so both drift apart.
+const EASE_APART_SPEED: float = 1.0
 ## Radians per pixel of mouse movement at sensitivity 1.0.
 const MOUSE_RADIANS_PER_PIXEL: float = 0.001
 const PITCH_LIMIT: float = deg_to_rad(85.0)
@@ -56,6 +73,10 @@ var view_yaw_offset: float = 0.0
 var fov_override: float = 0.0
 
 var is_climbing: bool = false
+## How long the body has pressed into another player, and how long it still passes through other players.
+var _blocked_for: float = 0.0
+var _passing_left: float = 0.0
+var _inside_query: PhysicsShapeQueryParameters3D
 ## Index into PlayerRegistry.CHARACTERS.
 var character: int = 0
 ## True while a menu such as the keypad has the player's attention.
@@ -96,6 +117,10 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	collision_layer = PLAYER_LAYER | BODY_LAYER
+	collision_mask |= BODY_LAYER
+	# Slide along whatever is in the way at any angle: a teammate's round body is met almost head-on.
+	wall_min_slide_angle = 0.0
 	if not is_multiplayer_authority():
 		_become_remote()
 		return
@@ -165,7 +190,20 @@ func _move(delta: float) -> void:
 		_step_debt -= Vector2(velocity.x, velocity.z).length() * delta
 		return
 	_approach_velocity = velocity
+	# A cow or the farmer is not walked into: the part of the move into one is dropped and the body slides back out
+	# (BodySeparation). Only for this move: afterwards the body keeps what it wanted, slid along what it hit.
+	var own: Vector3 = velocity
+	velocity = BodySeparation.keep_player_off_monsters(self, velocity, delta)
+	var inside: Vector3 = _update_passing(delta)
+	if inside.is_finite():
+		var away: Vector3 = Vector3(global_position.x - inside.x, 0.0, global_position.z - inside.z)
+		# Exactly on one spot: each peer's own way out, turned by its id, so two bodies never pick the same one.
+		var own_way: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, float(get_multiplayer_authority()) * 2.4)
+		velocity += (away.normalized() if away.length() > 0.01 else own_way) * EASE_APART_SPEED
+	var separated: bool = velocity != own
 	move_and_slide()
+	if separated:
+		velocity = BodySeparation.after_move(self, own)
 	_try_step_up()
 
 
@@ -211,7 +249,8 @@ func _show_head_of(other: Player, is_shown: bool) -> void:
 ## Dies or comes back to life; on every peer.
 func set_dead(dead: bool) -> void:
 	is_dead = dead
-	collision_layer = 0 if dead else 2
+	collision_layer = 0 if dead else PLAYER_LAYER | BODY_LAYER
+	apply_solid(wants_solid())
 	(%Body as Node3D).visible = not dead
 	if dead:
 		hiding.reset()
@@ -223,11 +262,12 @@ func set_dead(dead: bool) -> void:
 		(%Flashlight as Flashlight).locked_off = false
 
 
-## Where this player's eyes are and look: the camera for the owner, the head for others.
+## Where this player's eyes are and look: the camera for the owner, the head for others (where it is drawn between
+## physics ticks, so what is placed from it each frame keeps step with the drawn body).
 func view_transform() -> Transform3D:
 	if is_multiplayer_authority():
 		return _camera.global_transform
-	return _head.global_transform
+	return RigMeasure.shown(_head)
 
 
 ## Turns the body (left/right) and the head (up/down) by a mouse movement in pixels.
@@ -330,6 +370,7 @@ func fits_at(feet: Vector3) -> bool:
 	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	query.shape = shape
 	query.collision_mask = collision_mask
+	query.exclude = [get_rid()]
 	query.transform = Transform3D(Basis(), feet + Vector3.UP * (Stance.STAND_HEIGHT / 2.0 + 0.05))
 	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
@@ -492,3 +533,60 @@ func _step_onto(direction: Vector3) -> bool:
 ## True in a vehicle seat; works for remote players too (their seat is found from the vehicles).
 func is_riding() -> bool:
 	return vehicle != null or Vehicle.of_peer(get_multiplayer_authority(), get_tree()) != null
+
+
+## The owner's word on whether this body is solid to the other players now (see BODY_LAYER); PlayerSync sends it, so
+## every peer agrees (climbing and the last moment in a hiding place are only known to the owner).
+func wants_solid() -> bool:
+	return not is_dead and not is_climbing and not hiding.is_in_spot() and not is_riding() and _passing_left <= 0.0
+
+
+## On every peer, each tick: the body is solid to the other players as its owner says (never while dead).
+func apply_solid(solid: bool) -> void:
+	var on: bool = solid and collision_layer != 0
+	if get_collision_layer_value(5) != on:
+		set_collision_layer_value(5, on)
+
+
+## Owner, before each move: lets the body through other players while it is inside one or has pressed into one (on
+## the last moves) for a while, and solid again once it is clear.
+func _update_passing(delta: float) -> Vector3:
+	var pressing: bool = false
+	for i: int in get_slide_collision_count():
+		var hit: KinematicCollision3D = get_slide_collision(i)
+		# Still trying to go into the other one (the slide leaves little speed, so any push in counts).
+		pressing = pressing or (hit.get_collider() is Player and _approach_velocity.dot(-hit.get_normal()) > 0.05)
+	pressing = pressing and _is_hemmed_in()
+	_blocked_for = _blocked_for + delta if pressing else maxf(_blocked_for - delta * 0.5, 0.0)
+	var inside: Vector3 = _inside_another_player()
+	if _blocked_for >= PASS_THROUGH_AFTER or inside.is_finite():
+		_passing_left = PASS_THROUGH_TAIL
+	elif _passing_left > 0.0:
+		_passing_left -= delta
+	if get_collision_mask_value(5) != (_passing_left <= 0.0):
+		set_collision_mask_value(5, _passing_left <= 0.0)
+	return inside
+
+
+## Whether the body has no room to step aside: something solid within HEMMED_IN on both sides of its way.
+func _is_hemmed_in() -> bool:
+	var way: Vector3 = Vector3(_approach_velocity.x, 0.0, _approach_velocity.z)
+	if way.length() < 0.01:
+		return false
+	var side: Vector3 = way.normalized().cross(Vector3.UP) * HEMMED_IN
+	return test_move(global_transform, side) and test_move(global_transform, -side)
+
+
+## Where the middle of another player this body is inside of stands, or INF.
+func _inside_another_player() -> Vector3:
+	if _inside_query == null:
+		var probe: SphereShape3D = SphereShape3D.new()
+		probe.radius = INSIDE_ANOTHER - 0.3
+		_inside_query = PhysicsShapeQueryParameters3D.new()
+		_inside_query.shape = probe
+		_inside_query.collision_mask = BODY_LAYER
+	_inside_query.exclude = [get_rid()]
+	# A ball at chest height: it touches another capsule (radius 0.3) only when the middles are this close.
+	_inside_query.transform = Transform3D(Basis(), global_position + Vector3.UP * 1.0)
+	var hits: Array[Dictionary] = get_world_3d().direct_space_state.intersect_shape(_inside_query, 1)
+	return (hits[0]["collider"] as Node3D).global_position if not hits.is_empty() else Vector3.INF

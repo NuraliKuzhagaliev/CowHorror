@@ -122,13 +122,19 @@ func test_the_flashlight_is_a_torch_in_the_right_palm_and_one_arm_holds_it() -> 
 	# The posed bones are only readable while the skeleton reports its final pose.
 	var seen: Array[float] = []
 	var measure: Callable = func() -> void:
-		var palm: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(&"hand_item.R")).origin
-		seen.append((torch.global_transform * grip.palm).distance_to(palm))
+		var palm: Vector3 = RigMeasure.shown(skeleton) * skeleton.get_bone_global_pose(skeleton.find_bone(&"hand_item.R")).origin
+		# The palm lies on the torch's skin (not inside it) and at its grip, not its far end.
+		var local: Vector3 = torch.global_transform.affine_inverse() * palm
+		seen.append(grip.surface_distance(local))
+		seen.append(local.distance_to(grip.palm))
 	skeleton.skeleton_updated.connect(measure)
 	await wait_process_frames(3)
 	skeleton.skeleton_updated.disconnect(measure)
-	assert_false(seen.is_empty())
-	assert_lt(seen.back(), 0.03, "the torch sits in the model's own right palm")
+	assert_gt(seen.size(), 1)
+	if seen.size() > 1:
+		var thickness: float = minf(grip.bounds.size.x, minf(grip.bounds.size.y, grip.bounds.size.z))
+		assert_lt(absf(seen[-2]), 0.015, "the torch's skin touches the model's own right palm, not buried in it")
+		assert_lt(seen[-1], thickness / 2.0 + 0.03, "the palm is at the torch's grip")
 	assert_null(player.get_node_or_null(^"ViewmodelArm"), "no second, floating arm")
 	(player.get_node(^"%Flashlight") as Flashlight).set_on(false)
 	await wait_physics_frames(30)
@@ -155,3 +161,21 @@ func test_a_rider_is_seated_with_the_hips_on_the_saddle() -> void:
 	var saddle: Node3D = RideMarkers.find(bike, RideMarkers.SADDLE)
 	assert_not_null(saddle, "the bike has a saddle marker")
 	assert_lt(seat.distance_to(saddle.global_position - Vector3.UP * HumanRig.SADDLE_SINK), 0.05)
+
+
+## A turned hand of the human rig: the palm faces where it is asked and the thumb lies on the asked side.
+func test_a_hand_turns_its_palm_and_thumb_where_asked() -> void:
+	var model: Node = (load("res://assets/models/characters/p2/char_p2.glb") as PackedScene).instantiate()
+	var rig: RigMeasure = RigMeasure.from_skeleton(_skeleton(model))
+	assert_true(rig.has_hands())
+	for side: int in 2:
+		assert_eq(absf(rig.handed[side]), 1.0)
+		var normal: Vector3 = Vector3(0.3, -1.0, 0.2).normalized()
+		var thumb: Vector3 = Vector3(1.0, 0.3, 0.0).normalized()
+		var hand: Basis = rig.hand_basis(side, normal, thumb)
+		assert_almost_eq(hand.determinant(), 1.0, 0.001, "a rotation")
+		assert_gt((hand * rig.palm_normal[side]).dot(normal), 0.999, "side %d: the palm faces the way asked" % side)
+		var across: Vector3 = (thumb - normal * thumb.dot(normal)).normalized()
+		assert_gt((hand * rig.thumb_side[side]).dot(across), 0.999, "side %d: the thumb on the asked side" % side)
+	assert_ne(rig.handed[RigMeasure.LEFT], rig.handed[RigMeasure.RIGHT], "the two hands are mirror images")
+	model.free()

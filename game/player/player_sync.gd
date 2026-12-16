@@ -25,6 +25,8 @@ var net_sprinting: bool = false
 var net_exhausted: bool = false
 ## The throw button is held down: everyone sees the arm cocked back.
 var net_throw_ready: bool = false
+## The owner's word on whether the body is solid to the other players (Player.wants_solid).
+var net_solid: bool = true
 
 var _interpolator: NetInterpolator = NetInterpolator.new()
 ## Where the flashlight sits under the head when it is not shining from a torch in the hand.
@@ -41,6 +43,9 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if is_multiplayer_authority():
+		net_solid = player.wants_solid()
+	player.apply_solid(net_solid)
 	# Only the owner's copy knows its vehicle; everybody else finds it from the seats.
 	var peer: int = player.get_multiplayer_authority()
 	var ridden: Vehicle = player.vehicle if is_instance_valid(player.vehicle) else Vehicle.of_peer(peer, get_tree())

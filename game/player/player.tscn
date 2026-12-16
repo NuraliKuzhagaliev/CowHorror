@@ -45,6 +45,9 @@ properties/6/replication_mode = 1
 properties/7/path = NodePath("Sync:net_throw_ready")
 properties/7/spawn = true
 properties/7/replication_mode = 1
+properties/8/path = NodePath("Sync:net_solid")
+properties/8/spawn = true
+properties/8/replication_mode = 1
 
 [node name="Player" type="CharacterBody3D" groups=["players"]]
 collision_layer = 2
@@ -62,6 +65,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.62, 0)
 [node name="Camera" type="Camera3D" parent="Head" node_paths=PackedStringArray("player", "stamina")]
 unique_name_in_owner = true
 fov = 75.0
+near = 0.03
 script = ExtResource("6_camera")
 player = NodePath("../..")
 stamina = NodePath("../../Stamina")

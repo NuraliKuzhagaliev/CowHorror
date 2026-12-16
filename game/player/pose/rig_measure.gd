@@ -22,6 +22,9 @@ const BALL_AHEAD: float = 0.13
 ## The human rig's palm bones (where an item sits) and feet.
 const HAND_ITEM_BONES: Array[StringName] = [&"hand_item.L", &"hand_item.R"]
 const FOOT_BONES: Array[StringName] = [&"foot.L", &"foot.R"]
+const HAND_BONES: Array[StringName] = [&"hand.L", &"hand.R"]
+const FINGER_BONES: Array[StringName] = [&"fingers.L", &"fingers.R"]
+const THUMB_BONES: Array[StringName] = [&"thumb.L", &"thumb.R"]
 
 var valid: bool = false
 ## True for the shared rig_human (hands, feet, item bones).
@@ -42,6 +45,23 @@ var shin: Array[int] = [-1, -1]
 ## The human rig's foot bones and palm (item) bones (-1 on the old rig).
 var foot: Array[int] = [-1, -1]
 var hand_item: Array[int] = [-1, -1]
+## The human rig's hand, the four fingers (one bone) and the thumb (-1 on the old rig).
+var hand: Array[int] = [-1, -1]
+var fingers: Array[int] = [-1, -1]
+var thumb: Array[int] = [-1, -1]
+## The hand bone's origin in the forearm's frame (the wrist): a solve that turns the hand aims the forearm here.
+var wrist_vec: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+## The palm point (item bone) in the hand's frame.
+var palm_in_hand: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+## The hand's own axes, unit vectors in the hand bone's frame: where the palm faces, where the straight fingers point
+## (the bone's +Y) and the thumb's side across the palm. `handed` is +1 or -1: which way round those three are.
+var palm_normal: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var finger_dir: Array[Vector3] = [Vector3.UP, Vector3.UP]
+var thumb_side: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var handed: Array[float] = [1.0, 1.0]
+## The fingers bend round this axis (in the fingers bone's frame) towards the palm, the thumb round its own.
+var finger_curl_axis: Array[Vector3] = [Vector3.RIGHT, Vector3.RIGHT]
+var thumb_curl_axis: Array[Vector3] = [Vector3.RIGHT, Vector3.RIGHT]
 ## The segment from a bone's origin to its child joint, in the bone's own frame. The forearm's segment ends in the
 ## palm (the item bone on the human rig), so a solve puts the palm on its target; the shin's ends in the ankle.
 var upper_arm_vec: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
@@ -97,6 +117,7 @@ static func from_skeleton(skeleton: Skeleton3D) -> RigMeasure:
 			rig.forearm_vec[side] = forearm_rest.affine_inverse() * palm
 			var shin_rest: Transform3D = skeleton.get_bone_global_rest(rig.shin[side])
 			rig.shin_vec[side] = shin_rest.affine_inverse() * skeleton.get_bone_global_rest(rig.foot[side]).origin
+			rig._measure_hand(skeleton, side)
 		else:
 			rig.forearm_vec[side] = _mirror(HAND_IN_FOREARM, side) * rig.scale
 			rig.shin_vec[side] = ANKLE_IN_SHIN * rig.scale
@@ -104,6 +125,60 @@ static func from_skeleton(skeleton: Skeleton3D) -> RigMeasure:
 		rig.hip_joint_rest[side] = rig.canon * skeleton.get_bone_global_rest(rig.thigh[side]).origin
 	rig.valid = true
 	return rig
+
+
+## The hand of the human rig: where its palm faces and its thumb sits, measured from the item bone and the thumb.
+func _measure_hand(skeleton: Skeleton3D, side: int) -> void:
+	hand[side] = skeleton.find_bone(HAND_BONES[side])
+	fingers[side] = skeleton.find_bone(FINGER_BONES[side])
+	thumb[side] = skeleton.find_bone(THUMB_BONES[side])
+	if hand[side] < 0:
+		return
+	var forearm_rest: Transform3D = skeleton.get_bone_global_rest(forearm[side])
+	var hand_rest: Transform3D = skeleton.get_bone_global_rest(hand[side])
+	wrist_vec[side] = forearm_rest.affine_inverse() * hand_rest.origin
+	palm_in_hand[side] = hand_rest.affine_inverse() * skeleton.get_bone_global_rest(hand_item[side]).origin
+	var along: Vector3 = Vector3.UP
+	var out: Vector3 = palm_in_hand[side] - along * palm_in_hand[side].dot(along)
+	palm_normal[side] = out.normalized() if out.length() > 0.001 else Vector3.BACK
+	finger_dir[side] = along
+	var across: Vector3 = palm_normal[side].cross(along).normalized()
+	if thumb[side] >= 0:
+		# The thumb leaves the hand towards its own side of the palm.
+		var thumb_rest: Transform3D = skeleton.get_bone_global_rest(thumb[side])
+		var thumb_tip: Vector3 = hand_rest.affine_inverse() * (thumb_rest * Vector3(0.0, 0.05, 0.0))
+		if (thumb_tip - palm_in_hand[side]).dot(across) < 0.0:
+			across = -across
+		var thumb_way: Vector3 = (hand_rest.basis.inverse() * thumb_rest.basis.y).normalized()
+		var thumb_axis: Vector3 = thumb_way.cross(palm_normal[side])
+		thumb_curl_axis[side] = (thumb_rest.basis.inverse() * hand_rest.basis * thumb_axis).normalized() \
+			if thumb_axis.length() > 0.001 else Vector3.RIGHT
+	thumb_side[side] = across
+	handed[side] = signf(across.dot(along.cross(palm_normal[side])))
+	if fingers[side] >= 0:
+		# Turning about (fingers x palm) bends the fingers towards the palm.
+		var fingers_rest: Transform3D = skeleton.get_bone_global_rest(fingers[side])
+		var curl: Vector3 = hand_rest.basis * along.cross(palm_normal[side])
+		finger_curl_axis[side] = (fingers_rest.basis.inverse() * curl).normalized()
+
+
+## The hand's rotation (skeleton space) whose palm faces `normal` and whose thumb side is `thumb_way` (unit, skeleton
+## space; `thumb_way` is made square to `normal`). The fingers then point where this hand's build sends them.
+func hand_basis(side: int, normal: Vector3, thumb_way: Vector3) -> Basis:
+	var n: Vector3 = normal.normalized()
+	var u: Vector3 = (thumb_way - n * thumb_way.dot(n)).normalized()
+	if u.length() < 0.001:
+		u = n.cross(Vector3.UP).normalized()
+	# (u, f, n) keeps the hand's own handedness: f = handed * (n x u).
+	var f: Vector3 = n.cross(u) * handed[side]
+	var wanted: Basis = Basis(u, f, n)
+	var local: Basis = Basis(thumb_side[side], finger_dir[side], palm_normal[side])
+	return (wanted * local.inverse()).orthonormalized()
+
+
+## True for a rig whose hands can turn and close (the human rig).
+func has_hands() -> bool:
+	return human and hand[RIGHT] >= 0 and hand[LEFT] >= 0
 
 
 ## `upper_arm.r` on the old rig, `upper_arm.R` on the human one.
@@ -129,6 +204,16 @@ func to_canon(skeleton_space: Vector3) -> Vector3:
 ## A rotation written in canonical space, as the same rotation of skeleton space.
 func basis_to_skeleton(canonical: Basis) -> Basis:
 	return canon.inverse() * canonical * canon
+
+
+## Where a node is drawn this frame. With physics interpolation on, a body moved on physics ticks is drawn between two
+## ticks, and its `global_transform` read outside a tick is the newer tick, up to a tick's travel ahead of the picture:
+## anything placed from it each frame (a hand on a camera-driven target, an item in that hand) stutters at the beat of
+## the two rates. Inside a physics tick both are the same.
+static func shown(node: Node3D) -> Transform3D:
+	if node.is_inside_tree() and not Engine.is_in_physics_frame() and node.is_physics_interpolated_and_enabled():
+		return node.get_global_transform_interpolated()
+	return node.global_transform
 
 
 ## World space to canonical space, for a skeleton placed in the world.

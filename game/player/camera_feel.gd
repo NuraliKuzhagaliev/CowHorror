@@ -8,9 +8,16 @@ extends Camera3D
 ## While riding, the camera instead rides on the vehicle's interpolated transform: the eye's place on the
 ## vehicle is low-passed (it follows a lean or a mount, not the wobble), then a gentle pedalling bob is added.
 
-const BOB_HEIGHT: float = 0.035
+## Head bob up and down (metres, either way of the middle) at a walk, shrinking to RUN_BOB_HEIGHT at a sprint: a
+## running eye steadies itself, and a big bob at speed read as the camera jolting. Was 0.035 at every speed.
+const BOB_HEIGHT: float = 0.015
+const RUN_BOB_HEIGHT: float = 0.006
+const WALK_SPEED: float = 3.74
+const SPRINT_SPEED: float = 5.2
 ## Radians of bob phase per metre walked: about one step every 0.8 m.
 const BOB_PER_METRE: float = 4.0
+## How fast the bob follows its wave and settles when stopping (per second): smooth, never a step.
+const BOB_FOLLOW: float = 14.0
 const SHAKE_OFFSET: float = 0.12
 const SHAKE_DECAY: float = 1.5
 const SWAY_ROLL: float = deg_to_rad(1.2)
@@ -63,8 +70,13 @@ func _update_bob(delta: float) -> void:
 	var target: float = 0.0
 	if Settings.head_bob and player.is_on_floor() and speed > 0.5:
 		_bob_phase = fmod(_bob_phase + speed * delta * BOB_PER_METRE, TAU)
-		target = sin(_bob_phase) * BOB_HEIGHT
-	position.y = move_toward(position.y, target, delta)
+		target = sin(_bob_phase) * bob_height(speed)
+	position.y = lerpf(position.y, target, 1.0 - exp(-BOB_FOLLOW * delta))
+
+
+## How far the head bobs either way at a speed (m/s): BOB_HEIGHT walking, down to RUN_BOB_HEIGHT sprinting.
+static func bob_height(speed: float) -> float:
+	return lerpf(BOB_HEIGHT, RUN_BOB_HEIGHT, clampf((speed - WALK_SPEED) / (SPRINT_SPEED - WALK_SPEED), 0.0, 1.0))
 
 
 func _update_shake(delta: float) -> void:

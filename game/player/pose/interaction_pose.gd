@@ -16,6 +16,9 @@ var foot_position: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## Where the hips ended up (canonical).
 var hips_out: Vector3 = Vector3.ZERO
 
+## Share of a hand's turn about the forearm that the forearm takes (a real forearm rolls, the wrist only bends).
+const FOREARM_TWIST_SHARE: float = 0.7
+
 
 func _process_modification_with_delta(_delta: float) -> void:
 	var skeleton: Skeleton3D = get_skeleton()
@@ -26,11 +29,15 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var holding: bool = hands != null and hands.any()
 	if targets.any_weight() or holding:
 		_apply_trunk(skeleton)
-		var to_skeleton: Transform3D = skeleton.global_transform.affine_inverse()
+		var to_skeleton: Transform3D = RigMeasure.shown(skeleton).affine_inverse()
 		for side: int in 2:
 			var weight: float = targets.arm_weight[side]
 			var goal: Vector3 = rig.to_skeleton(targets.arm_target[side])
 			var pole: Vector3 = rig.to_skeleton(targets.arm_pole[side])
+			var turn: float = targets.hand_weight[side] * weight
+			var palm_normal: Vector3 = rig.to_skeleton(targets.hand_normal[side])
+			var thumb_way: Vector3 = rig.to_skeleton(targets.hand_thumb[side])
+			var curl: Vector2 = targets.hand_curl[side]
 			if weight > 0.001 and targets.arm_in_spine[side]:
 				var moved: Transform3D = skeleton.get_bone_global_pose(rig.torso) * rig.torso_rest.affine_inverse()
 				goal = moved * goal
@@ -41,9 +48,18 @@ func _process_modification_with_delta(_delta: float) -> void:
 				var hold_pole: Vector3 = rig.to_skeleton(HeldPose.side_point(HeldHands.ARM_POLE, side))
 				goal = hold_goal.lerp(goal, weight) if weight > 0.001 else hold_goal
 				pole = hold_pole.lerp(pole, weight) if weight > 0.001 else hold_pole
+				var held_turn: float = hands.oriented[side] * (1.0 - weight)
+				if held_turn > turn:
+					turn = held_turn
+					palm_normal = to_skeleton.basis * hands.normal[side]
+					thumb_way = to_skeleton.basis * hands.thumb[side]
+					curl = hands.curl[side]
 				weight = maxf(weight, hands.weight[side])
 			if weight > 0.001:
 				solve_limb(skeleton, rig.upper_arm[side], rig.forearm[side], rig.upper_arm_vec[side], rig.forearm_vec[side], goal, pole, weight)
+				if turn > 0.001 and rig.has_hands():
+					_turn_hand(skeleton, side, goal, pole, weight, rig.hand_basis(side, palm_normal, thumb_way), turn)
+					_close_fingers(skeleton, side, curl, turn)
 			if targets.leg_weight[side] > 0.001:
 				solve_limb(
 					skeleton, rig.thigh[side], rig.shin[side], rig.thigh_vec[side], rig.shin_vec[side],
@@ -52,6 +68,49 @@ func _process_modification_with_delta(_delta: float) -> void:
 	_measure(skeleton)
 	if hands != null:
 		hands.place(rig, skeleton, hand_position)
+
+
+## Turns the hand to `wanted` (skeleton space; blended in by `amount`) and moves the arm so that the palm, not the
+## wrist, stays on `goal`: the wrist goes to the palm point minus the turned hand's own palm offset. The forearm rolls
+## with most of the turn about its length, so the wrist only bends.
+func _turn_hand(
+	skeleton: Skeleton3D, side: int, goal: Vector3, pole: Vector3, weight: float, wanted: Basis, amount: float
+) -> void:
+	var hand_bone: int = rig.hand[side]
+	var now: Basis = skeleton.get_bone_global_pose(hand_bone).basis.orthonormalized()
+	var turned: Basis = Basis(now.get_rotation_quaternion().slerp(wanted.get_rotation_quaternion(), amount))
+	var wrist: Vector3 = goal - turned * rig.palm_in_hand[side]
+	solve_limb(skeleton, rig.upper_arm[side], rig.forearm[side], rig.upper_arm_vec[side], rig.wrist_vec[side], wrist, pole, weight)
+	var forearm_bone: int = rig.forearm[side]
+	var forearm: Basis = skeleton.get_bone_global_pose(forearm_bone).basis.orthonormalized()
+	var axis: Vector3 = rig.wrist_vec[side].normalized()
+	var relative: Quaternion = (forearm.inverse() * turned).get_rotation_quaternion()
+	# Only the change of twist the turn asks for, not the rest's or the clip's own, so nothing jumps at weight 0.
+	var change: float = _twist_about(relative, axis) - _twist_about(skeleton.get_bone_pose_rotation(hand_bone), axis)
+	var roll: float = wrapf(change, -PI, PI) * FOREARM_TWIST_SHARE
+	var rolled: Quaternion = skeleton.get_bone_pose_rotation(forearm_bone) * Quaternion(axis, roll)
+	skeleton.set_bone_pose_rotation(forearm_bone, rolled.normalized())
+	forearm = skeleton.get_bone_global_pose(forearm_bone).basis.orthonormalized()
+	skeleton.set_bone_pose_rotation(hand_bone, (forearm.inverse() * turned).get_rotation_quaternion())
+
+
+## Bends the fingers and the thumb towards the palm (radians), blended in by `amount`, from their rest.
+func _close_fingers(skeleton: Skeleton3D, side: int, curl: Vector2, amount: float) -> void:
+	var bones: Array[int] = [rig.fingers[side], rig.thumb[side]]
+	var axes: Array[Vector3] = [rig.finger_curl_axis[side], rig.thumb_curl_axis[side]]
+	var angles: Array[float] = [curl.x, curl.y]
+	for i: int in 2:
+		if bones[i] < 0:
+			continue
+		var rest: Quaternion = skeleton.get_bone_rest(bones[i]).basis.get_rotation_quaternion()
+		var bent: Quaternion = rest * Quaternion(axes[i], angles[i])
+		skeleton.set_bone_pose_rotation(bones[i], skeleton.get_bone_pose_rotation(bones[i]).slerp(bent, amount))
+
+
+## The angle (radians) of a rotation's twist about a unit axis (swing-twist split).
+static func _twist_about(rotation: Quaternion, axis: Vector3) -> float:
+	var along: float = Vector3(rotation.x, rotation.y, rotation.z).dot(axis)
+	return wrapf(2.0 * atan2(along, rotation.w), -PI, PI)
 
 
 ## Where the palms, ankles and hips are now, whether or not this node moved them.

@@ -19,6 +19,14 @@ const OWN_BODY_LAYER: int = 1 << 1
 const OWN_STANDING_OFFSET: Vector3 = Vector3(0.0, 0.0, 0.2)
 ## With something held up in front of the eyes the body comes forward, so that the real arm reaches it.
 const OWN_HOLDING_OFFSET: Vector3 = Vector3(0.0, 0.0, 0.06)
+## The own body is not drawn inside a ball round its neck (metres, for a character of scale 1): the neck, the collar,
+## the headphones and the tops of the shoulders the camera sits among. It follows the posed neck every frame, so the
+## clip's bounce, a crouch or a rider's lean never brings them into view; the hands and held things are further out.
+const OWN_NECK_HIDE: float = 0.2
+## A rider's arms reach forward close under the neck: only the neck and collar go.
+const OWN_NECK_HIDE_RIDING: float = 0.13
+## The ball's centre is this far below the head bone (the middle of the neck).
+const OWN_NECK_DROP: float = 0.07
 ## A crouched body leans forward and is taller than the crouched camera.
 const OWN_CROUCHED_OFFSET: Vector3 = Vector3(0.0, -0.18, 0.40)
 const OFFSET_SPEED: float = 2.0
@@ -69,6 +77,8 @@ var _hands: HeldHands = HeldHands.new()
 var _torch: Node3D
 ## The torch's lens in its own space (the middle of its front face).
 var _torch_lens: Vector3 = Vector3.ZERO
+## The own body's meshes, which hide the ball round the neck.
+var _own_meshes: Array[GeometryInstance3D] = []
 ## Where the model stands inside its Body node, before the mount slide.
 var _offset_now: Vector3 = Vector3.ZERO
 
@@ -138,6 +148,8 @@ func _build_torch() -> void:
 	_torch.name = "HandTorch"
 	_torch.top_level = true
 	_torch.visible = false
+	# Placed by the hand every frame (InteractionPose), so it is drawn where it is put.
+	_torch.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child.call_deferred(_torch)
 	PsxMaterial.apply_to(_torch)
 	_hands.torch = _torch
@@ -396,6 +408,24 @@ func _hide_own_head() -> void:
 		mesh.layers = OWN_BODY_LAYER
 		if HumanRig.is_head_mesh(String(mesh.name)):
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		_own_meshes.append(mesh)
+		OwnBodyLook.apply(mesh)
+	_skeleton.skeleton_updated.connect(_hide_own_neck)
+
+
+## Every posed frame: the ball round the own neck goes where the neck is drawn. Only while the player's own camera
+## shows the view: a cutscene or a security camera sees the whole body.
+func _hide_own_neck() -> void:
+	var rig: RigMeasure = _driver.rig
+	if rig == null or not rig.valid:
+		return
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null or not get_parent().is_ancestor_of(camera):
+		OwnBodyLook.hide_sphere(_own_meshes, Vector3.ZERO, 0.0)
+		return
+	var head: Vector3 = RigMeasure.shown(_skeleton) * _skeleton.get_bone_global_pose(rig.head).origin
+	var radius: float = OWN_NECK_HIDE_RIDING if _is_riding() else OWN_NECK_HIDE
+	OwnBodyLook.hide_sphere(_own_meshes, head + Vector3.DOWN * OWN_NECK_DROP * rig.scale, radius * rig.scale)
 
 
 ## The head of the model: "Head" of the older ones, "p2_head", "p3_head" or "p4_head" of the human rig.

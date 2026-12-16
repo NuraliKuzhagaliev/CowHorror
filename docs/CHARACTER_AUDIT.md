@@ -106,3 +106,58 @@ The skeleton keeps clear limb names; cut at these bones (a cut takes the bone an
   `test_a_firecracker_bangs_after_its_fuse` fails only after other files (a tween lambda of a freed `Theme` script) and
   passes alone (15/15); not touched here.
 - Not checked: two real game processes or Steam, a human playing it, any sound (no sound was changed).
+
+## First-person hands, bike grips, own neck, bob, texture crawl (2026-12-16, branch fix/first-person-hands)
+
+Pictures: `docs/images/first_person_hands/` (top row before, bottom row after; character 1, Alina, rig_human).
+Captured with `tools/capture_character_audit.tscn` (new states 19-38: eight more items, run and crouch bursts, the bike
+straight, steering, from the side and looking down at the bars).
+
+| # | Problem | Cause | Fix |
+|---|---|---|---|
+| 1 | The hand floated over the held thing; a fist beside the item | The hand kept the clip's turn; the item's middle sat on the palm bone | `ItemGrip.hand_axes`: from the item's shape a fist round its long side (palm from the hand's own side, knuckles along it), a flat hand under flat things, a pinch for small ones, a hook for a carried handle. `RigMeasure.hand_basis` turns the hand bone so the palm faces the thing, the forearm takes 70 % of the roll, the arm is re-solved so the palm (not the wrist) lands on the target, and the thing touches the palm at its own surface (`ItemGrip.contact`, 8 mm skin). Fingers and thumb bend per grip (`fingers`/`thumb` bones) |
+| 2 | Hands above the bike's bars (human rig) | Its rides are baked clips; the bar IK ran only for the old rig | `InteractionDriver._plan_ride_hands`: the arms go to the grip markers (palm 2 cm above the bar, palm down, thumb inside, fingers round), turning with the steering; the trunk leans up to 42 deg on top of the clip to reach |
+| 3 | Own chin, neck, headphones and shoulders at the bottom of the view when running or looking down | The camera sits inside the head; the clip's bounce and lean bring the neck into view | The own body (only the viewer's, only while its own camera is on) draws with a copy of the PS1 shader made at run time (`OwnBodyLook`) that skips fragments inside a ball round the posed neck (0.20 m, 0.13 m riding), moved every posed frame; the shadow stays. The world shader itself is unchanged (no `discard` for level meshes) |
+| 4 | Camera jolting at a run | Head bob 0.035 m either way (7 cm peak to peak) at every speed, rate-limited with `move_toward` | `BOB_HEIGHT` 0.015 m walking down to `RUN_BOB_HEIGHT` 0.006 m sprinting (1.2 cm peak to peak), followed smoothly; still off with the "head bob" setting |
+| 5 | Body and held item "stepping" while moving | Physics interpolation: the body is drawn between ticks, but the arm and item were placed from `global_transform` (the newer tick), up to 5.1 cm a frame off in the view at a sprint (measured, `test_viewmodel_steady`); the held item itself was interpolated though placed every frame | `RigMeasure.shown` (the drawn transform) for every per-frame placement, on the owner and for other peers' bodies (`Player.view_transform` of a remote player is its drawn head); the hand torch is not interpolated (placed every frame). The PS1 vertex snap and affine warp already fade out within 1-2.5 m of the camera, so they were not the cause |
+
+Numbers: the drawn palm and bottle move 0.0 mm a frame in the view at a sprint (was up to 51 mm for the palm); on
+another peer, against the drawn body, 0.0 mm (was 76 mm);
+rider palms within 5 cm of the grips for characters 1-3, also with the bars turned.
+
+Still not good:
+- Timur (old 11-bone rig) has no hand, finger or thumb bones: his hand is not turned onto items and does not close.
+  The bike IK holds his bars as before. Needs the rig rebuild (see above).
+- One bone for all four fingers: a fist is one curl, no separate finger tips.
+- Flat holds put the thumb on the face of a phone or a note (as people hold them); a car's steering wheel gets hands but
+  no hand turn or finger curl yet.
+- The neck ball is a sphere: cut edges of the collar can show for a frame in extreme poses (not seen in the captures).
+
+## Bodies passing through each other (2026-12-16, branch fix/first-person-hands)
+
+Pictures: `docs/images/body_collision/` (top row before, bottom after): a still cow 0.5 m and 1 m in front (flank), walking
+into her end-on, walking into a standing teammate, a teammate put half inside the own body.
+
+- **Player vs player: hard collision.** A standing, living player's body is also on layer 5 `player_bodies`, which only
+  players scan: capsules (radius 0.3) meet at 0.6 m and slide off each other at any angle (`wall_min_slide_angle` 0).
+  Whether a body is solid is the owner's word (`Player.wants_solid`, sent as `PlayerSync.net_solid`): off while hidden
+  (including the last moment in the slot), riding, climbing or dead, so every peer agrees; layer 2 stays for triggers
+  and monsters. Bodies put on one spot (spawn, revive, the shared exit of a hiding place) are not shoved: each owner
+  passes through and eases its own body out at 1 m/s. A player hemmed in at both sides (a teammate standing in a
+  doorway) who keeps pressing for 0.5 s passes through; in the open he walks round. Checked with a host and a client
+  over ENet (`test_body_collision_two_peers`).
+- **Cow and farmer vs player: soft separation (`BodySeparation`), not hard collision.** Two kinematic bodies colliding
+  can trap one against a wall. Each body slides itself out on the peer that moves it (the monster on the host, the
+  player on its owner): the move into the other is dropped (already 3 cm before the edge, so nobody jitters in and
+  out), a capped push (3 m/s) takes it out, and afterwards it keeps what it wanted, slid along what it hit. Nobody is
+  pushed, so nobody goes through a wall. The zone is her box footprint plus the player's radius, so the eye never gets
+  inside her. While she hunts (chase, wind-up, charge) it is also cut to a circle 5 cm inside her catch range, so the
+  catch fires at its normal distance from any side (a sidestep does not dodge a charge); only then can a player stand a
+  few centimetres inside the ends of her longest boxes (S2, S3), and only where she can catch him. Not for a player on
+  another floor (height gap 1.5 m, as the catch), and off while she holds a caught player (the kill scene) or runs a
+  scripted move.
+- **Camera:** near plane 0.05 -> 0.03 m (the kill scene's own camera is not touched). Models keep back-face culling:
+  the see-through came from the eye being inside a mesh.
+
+Edits outside game/player and game/items: `game/monsters/zorka.gd` (+7/-1 lines around `move_and_slide`),
+`project.godot` (layer 5 name), `tests/test_physics_audit.gd` (the layer audit now expects layer 5).

@@ -4,6 +4,8 @@ extends RefCounted
 ## goes to the left hand when the right one is busy). Asked by InteractionPose while it solves, so the hands follow
 ## the newest view, and again after the solve, so the item and the torch sit exactly in the palms that were posed.
 ## Same inputs on every peer (the replicated view, the item, the light), so everybody sees the same hold.
+## On the human rig each hand is also turned so its palm lies on the thing and its fingers close round it (ItemGrip):
+## the thing touches the palm's skin at its own surface, not the hand's middle.
 
 const RIGHT: int = RigMeasure.RIGHT
 const LEFT: int = RigMeasure.LEFT
@@ -30,6 +32,15 @@ var tuck_amount: float = 0.0
 ## Where each hand goes (world) and how much (0 leaves the arm to the animation), after `plan`.
 var target: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var weight: Array[float] = [0.0, 0.0]
+## How each hand is turned (world unit vectors: where the palm faces, where the thumb points), how much (0 leaves the
+## hand to the animation) and how far its fingers and thumb close (radians). Only on rigs with hands.
+var normal: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var thumb: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var oriented: Array[float] = [0.0, 0.0]
+var curl: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
+## The point of the item (item space) in each palm, and of the torch.
+var _contact: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _torch_contact: Vector3 = Vector3.ZERO
 
 
 ## The hand the torch is in: the right one when it is free, else the left one, none when both are busy (-1).
@@ -45,28 +56,55 @@ func any() -> bool:
 	return weight[RIGHT] > 0.001 or weight[LEFT] > 0.001
 
 
-## Fills `target` and `weight` for this frame.
+## Fills `target`, `weight` and the hands' turn for this frame.
 func plan(rig: RigMeasure, skeleton: Skeleton3D) -> void:
 	weight = [0.0, 0.0]
+	oriented = [0.0, 0.0]
 	if not view.is_valid():
 		return
 	var eyes: Transform3D = view.call() as Transform3D
+	var hands: bool = rig.has_hands()
 	if _has_item():
 		match grip.style:
 			ItemGrip.Style.ONE_HAND, ItemGrip.Style.TWO_HANDS:
 				var frame: Transform3D = HeldPose.palm_frame(eyes, grip, RIGHT, tuck_amount)
+				_contact[RIGHT] = _grip_hand(hands, RIGHT, grip, grip.palm, frame.basis, eyes, draw)
 				_aim_hand(RIGHT, frame.origin, draw)
 				if grip.style == ItemGrip.Style.TWO_HANDS:
-					_aim_hand(LEFT, HeldPose.item_from_palm(frame, grip) * grip.palm_left, draw)
+					var placed: Transform3D = HeldPose.item_from_palm(frame, grip, _contact[RIGHT])
+					_contact[LEFT] = _grip_hand(hands, LEFT, grip, grip.palm_left, frame.basis, eyes, draw)
+					_aim_hand(LEFT, placed * _contact[LEFT], draw)
 			ItemGrip.Style.HANG:
+				var body: Basis = _body_basis(rig, skeleton) * grip.turn
+				_contact[RIGHT] = _grip_hand(hands, RIGHT, grip, grip.palm, body, eyes, draw)
 				_aim_hand(RIGHT, _body_point(rig, skeleton, _hang_point(rig)), draw)
 			ItemGrip.Style.HUG:
 				var origin: Vector3 = _hug_origin(rig)
+				var hugged: Basis = _body_basis(rig, skeleton) * grip.turn
+				_contact[RIGHT] = _grip_hand(hands, RIGHT, grip, grip.palm, hugged, eyes, draw)
+				_contact[LEFT] = _grip_hand(hands, LEFT, grip, grip.palm_left, hugged, eyes, draw)
 				_aim_hand(RIGHT, _body_point(rig, skeleton, origin + grip.turn * grip.palm), draw)
 				_aim_hand(LEFT, _body_point(rig, skeleton, origin + grip.turn * grip.palm_left), draw)
 	var side: int = torch_side()
 	if torch != null and torch_grip != null and side >= 0 and torch_amount > 0.0:
-		_aim_hand(side, HeldPose.palm_frame(eyes, torch_grip, side, tuck_amount).origin, torch_amount)
+		var lit: Transform3D = HeldPose.palm_frame(eyes, torch_grip, side, tuck_amount)
+		_torch_contact = _grip_hand(hands, side, torch_grip, torch_grip.palm, lit.basis, eyes, torch_amount)
+		_aim_hand(side, lit.origin, torch_amount)
+
+
+## Turns one hand onto a held thing (rigs with hands) and returns the thing's point that sits in the palm: on its
+## surface for a turned hand, its grip point for the older rig's flat hand.
+func _grip_hand(
+	hands: bool, side: int, held_grip: ItemGrip, at: Vector3, held: Basis, eyes: Transform3D, amount: float
+) -> Vector3:
+	if not hands:
+		return at
+	var axes: Array[Vector3] = held_grip.hand_axes(side, held, eyes.basis)
+	normal[side] = axes[0]
+	thumb[side] = axes[1]
+	oriented[side] = clampf(amount, 0.0, 1.0)
+	curl[side] = held_grip.curl()
+	return held_grip.contact(at, (held.inverse() * axes[0]).normalized())
 
 
 ## Puts the item and the torch in the palms where the solve left them (`palms` canonical).
@@ -74,21 +112,20 @@ func place(rig: RigMeasure, skeleton: Skeleton3D, palms: Array[Vector3]) -> void
 	if not view.is_valid():
 		return
 	var eyes: Transform3D = view.call() as Transform3D
-	var world_palm: Array[Vector3] = [
-		skeleton.global_transform * rig.to_skeleton(palms[LEFT]), skeleton.global_transform * rig.to_skeleton(palms[RIGHT]),
-	]
+	var shown: Transform3D = RigMeasure.shown(skeleton)
+	var world_palm: Array[Vector3] = [shown * rig.to_skeleton(palms[LEFT]), shown * rig.to_skeleton(palms[RIGHT])]
 	var body: Basis = _body_basis(rig, skeleton)
 	if _has_item():
 		var in_hand: Transform3D
 		match grip.style:
 			ItemGrip.Style.ONE_HAND, ItemGrip.Style.TWO_HANDS:
 				var turned: Basis = HeldPose.palm_frame(eyes, grip, RIGHT, tuck_amount).basis
-				in_hand = HeldPose.item_from_palm(Transform3D(turned, world_palm[RIGHT]), grip)
+				in_hand = HeldPose.item_from_palm(Transform3D(turned, world_palm[RIGHT]), grip, _contact[RIGHT])
 			ItemGrip.Style.HANG:
-				in_hand = HeldPose.item_from_palm(Transform3D(body * grip.turn, world_palm[RIGHT]), grip)
+				in_hand = HeldPose.item_from_palm(Transform3D(body * grip.turn, world_palm[RIGHT]), grip, _contact[RIGHT])
 			ItemGrip.Style.HUG:
 				var middle: Vector3 = (world_palm[RIGHT] + world_palm[LEFT]) / 2.0
-				in_hand = HeldPose.item_from_palm(Transform3D(body * grip.turn, middle), grip, (grip.palm + grip.palm_left) / 2.0)
+				in_hand = HeldPose.item_from_palm(Transform3D(body * grip.turn, middle), grip, (_contact[RIGHT] + _contact[LEFT]) / 2.0)
 		var pocket: Transform3D = HeldPose.pocket_transform(eyes)
 		item.global_transform = pocket.interpolate_with(in_hand, ease(clampf(draw, 0.0, 1.0), 0.6))
 	var side: int = torch_side()
@@ -96,7 +133,7 @@ func place(rig: RigMeasure, skeleton: Skeleton3D, palms: Array[Vector3]) -> void
 		torch.visible = side >= 0 and torch_amount > 0.02
 		if torch.visible:
 			var frame: Transform3D = HeldPose.palm_frame(eyes, torch_grip, side, tuck_amount)
-			var held: Transform3D = HeldPose.item_from_palm(Transform3D(frame.basis, world_palm[side]), torch_grip)
+			var held: Transform3D = HeldPose.item_from_palm(Transform3D(frame.basis, world_palm[side]), torch_grip, _torch_contact)
 			torch.global_transform = HeldPose.pocket_transform(eyes).interpolate_with(held, ease(torch_amount, 0.6))
 
 
@@ -125,11 +162,11 @@ func _hug_origin(rig: RigMeasure) -> Vector3:
 ## A canonical rest-body point, carried along by the torso as the animation moves it, in the world.
 static func _body_point(rig: RigMeasure, skeleton: Skeleton3D, canonical: Vector3) -> Vector3:
 	var moved: Transform3D = skeleton.get_bone_global_pose(rig.torso) * rig.torso_rest.affine_inverse()
-	return skeleton.global_transform * (moved * rig.to_skeleton(canonical))
+	return RigMeasure.shown(skeleton) * (moved * rig.to_skeleton(canonical))
 
 
 ## Which way the body faces in the world (canonical axes), level.
 static func _body_basis(rig: RigMeasure, skeleton: Skeleton3D) -> Basis:
-	var facing: Basis = (skeleton.global_basis * rig.canon.inverse()).orthonormalized()
+	var facing: Basis = (RigMeasure.shown(skeleton).basis * rig.canon.inverse()).orthonormalized()
 	var forward: Vector3 = -facing.z
 	return Basis(Vector3.UP, atan2(-forward.x, -forward.z))
