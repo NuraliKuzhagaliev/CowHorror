@@ -25,6 +25,8 @@ const SETTLE_SECONDS: float = 6.0
 ## The host sends a moving arm's pose every this many physics ticks (20 per second at 60 Hz).
 const SEND_EVERY_TICKS: int = 3
 const ARM_MASS: float = 3.5
+## The torn arm's collision capsules.
+const ARM_RADIUS: float = 0.05
 ## Clients ease a moving arm toward the host's newest pose this fast.
 const FOLLOW_RATE: float = 18.0
 const ARM_SPLAT_RADIUS: float = 0.35
@@ -288,13 +290,22 @@ func _build_arm(entry: Dictionary) -> Node3D:
 	look.mesh = mesh
 	look.position = -centre
 	body.add_child(look)
-	var shape: CollisionShape3D = CollisionShape3D.new()
-	var box: BoxShape3D = BoxShape3D.new()
-	var bounds: AABB = mesh.get_aabb()
-	box.size = Vector3(maxf(bounds.size.x, 0.06), maxf(bounds.size.y, 0.06), maxf(bounds.size.z, 0.06)) * 0.8
-	shape.shape = box
-	shape.position = bounds.get_center() - centre
-	body.add_child(shape)
+	# Two capsules, upper arm and forearm with the hand, so the bent arm lies on the floor the way it looks.
+	var elbow: Vector3 = piece[3]
+	var hand_end: Vector3 = piece[4]
+	for segment: Array in [[shoulder, elbow], [elbow, hand_end]]:
+		var from: Vector3 = (segment[0] as Vector3) - centre
+		var to: Vector3 = (segment[1] as Vector3) - centre
+		if from.distance_to(to) < 0.05:
+			continue
+		var shape: CollisionShape3D = CollisionShape3D.new()
+		var capsule: CapsuleShape3D = CapsuleShape3D.new()
+		capsule.radius = ARM_RADIUS
+		capsule.height = from.distance_to(to) + ARM_RADIUS * 2.0
+		shape.shape = capsule
+		shape.position = (from + to) * 0.5
+		shape.basis = Basis(Quaternion(Vector3.UP, (to - from).normalized()))
+		body.add_child(shape)
 	var cap: MeshInstance3D = MeshInstance3D.new()
 	cap.name = "Stump"
 	var cap_mesh: BoxMesh = BoxMesh.new()
@@ -308,14 +319,14 @@ func _build_arm(entry: Dictionary) -> Node3D:
 	return body
 
 
-## Where a fresh arm's mesh space is (the world transform of the body's skinned mesh) and where its centre will be.
+## Where a fresh arm goes in the world: the cut mesh (skeleton space, upper arm at rest) moved with the body's upper arm
+## as it is now, so the piece starts exactly where the arm was. Its origin is the piece's centre.
 static func arm_transform_from(body: KillBody, side: int) -> Transform3D:
 	var piece: Array = KillPieces.arm_of(body, side)
 	var space: Transform3D = body.skeleton.global_transform
-	for mesh: MeshInstance3D in body.meshes():
-		if not HumanRig.is_head_mesh(mesh.name):
-			space = mesh.global_transform
-			break
+	var upper: int = body.pose.part_bone(KillPose.arm_part(side)) if body.pose != null else -1
+	if upper >= 0:
+		space = space * body.pose.final_pose(body.skeleton, upper) * body.skeleton.get_bone_global_rest(upper).affine_inverse()
 	if piece.is_empty():
 		return space
 	return space * Transform3D(Basis.IDENTITY, piece[2] as Vector3)

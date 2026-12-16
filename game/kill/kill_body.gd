@@ -4,7 +4,7 @@ extends Node3D
 ## where the victim died. Each peer builds its own from the character index, so no bone is ever sent over the network:
 ## the player's real body is hidden while this one plays. The model stands in `pivot`, which tips over when the body falls.
 ##
-## Children: `Pivot` (lean and fall) > the model (the human rig turned half a turn, as in `Player._add_model`).
+## Children: `Pivot` (the fall) > the model (the human rig turned half a turn, as in `Player._add_model`).
 
 ## A dead body lies on its back this high (the thickness of the torso), feet towards where it stood.
 const LIE_HEIGHT: float = 0.12
@@ -136,28 +136,27 @@ func has_part(part: StringName) -> bool:
 	return pose == null or not pose.gone.has(part)
 
 
-## 0 standing, 1 lying on the back (tipped backwards about the body's right side), with the limbs gone limp. `lean`
-## tips it forward instead (radians, toward what it faces: held out to her mouth); the two add up while it falls.
-func set_lying(amount: float, lean: float = 0.0) -> void:
+## 0 standing, 1 lying on the back (tipped backwards about the body's right side), with the limbs gone limp.
+func set_lying(amount: float) -> void:
 	var t: float = clampf(amount, 0.0, 1.0)
-	pivot.rotation.x = t * PI * 0.5 - lean
+	pivot.rotation.x = t * PI * 0.5
 	pivot.position.y = t * LIE_HEIGHT
 	if pose != null:
 		pose.limp = t
 
 
-## Where a bone is in the world (its joint), or this body's origin when the rig has no such bone.
+## Where a bone is in the world (its joint, as last drawn), or this body's origin when the rig has no such bone.
 func bone_position(key: StringName) -> Vector3:
 	if pose == null or pose.bone(key) < 0:
 		return global_position
-	return skeleton.global_transform * skeleton.get_bone_global_pose(pose.bone(key)).origin
+	return skeleton.global_transform * pose.final_pose(skeleton, pose.bone(key)).origin
 
 
 ## Where a part is: the shoulder of an arm, the neck joint of the head.
 func part_position(part: StringName) -> Vector3:
 	if pose == null or pose.part_bone(part) < 0:
 		return global_position + Vector3.UP * 1.4
-	return skeleton.global_transform * skeleton.get_bone_global_pose(pose.part_bone(part)).origin
+	return skeleton.global_transform * pose.final_pose(skeleton, pose.part_bone(part)).origin
 
 
 ## Chest and belly heights above the feet of a standing body.

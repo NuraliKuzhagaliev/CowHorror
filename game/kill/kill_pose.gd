@@ -20,6 +20,9 @@ const FLAIL_RATE: float = 11.0
 const LIMP_ARM_OUT: float = 1.15
 const LIMP_THIGH: float = 0.5
 const LIMP_SHIN: float = 0.9
+## The torn arm's own pose (`bent_arm`): the elbow bent forward (the rigs have no hand bones). The pulled arm takes it
+## before the rip and the torn piece is cut in it, so the arm that flies off is the arm that was on the body.
+const ELBOW_BEND: float = 1.1
 
 ## 1.0 pulls the upper arm of `pull_side` (0 right, 1 left) along `pull_toward` (a world direction).
 var pull: float = 0.0
@@ -38,12 +41,17 @@ var gone: Array[StringName] = []
 
 var _forward: Vector3 = Vector3.BACK
 var _bones: Dictionary[StringName, int] = {}
+## Side -> bone -> skeleton-space transform of the arm in its bent pose, its upper arm at rest (`bent_arm`).
+var _bent: Dictionary[int, Dictionary] = {}
+## The bones' poses after this pose was applied (the skeleton's own getters return them before the modifiers).
+var _final: Dictionary[int, Transform3D] = {}
 
 
 ## Reads the rig: which way it faces in its own space and where its named bones are.
 func setup(skeleton: Skeleton3D, faces_back: bool) -> void:
 	_forward = Vector3.BACK if faces_back else Vector3.FORWARD
 	_bones.clear()
+	_bent.clear()
 	var names: Dictionary[String, int] = {}
 	for index: int in skeleton.get_bone_count():
 		names[skeleton.get_bone_name(index).to_lower()] = index
@@ -71,6 +79,37 @@ func part_bone(part: StringName) -> int:
 
 static func arm_part(side: int) -> StringName:
 	return ARM_LEFT if side == 1 else ARM_RIGHT
+
+
+## The bones of the arm on `side` below its upper arm, in the arm's bent pose: bone -> skeleton-space transform, with
+## the upper arm itself at rest. The same numbers on every peer (only the rig's rest pose goes in).
+func bent_arm(skeleton: Skeleton3D, side: int) -> Dictionary:
+	if _bent.has(side):
+		return _bent[side]
+	var made: Dictionary = {}
+	var upper: int = part_bone(arm_part(side))
+	if upper >= 0:
+		var tag: String = "r" if side == 0 else "l"
+		var bends: Dictionary[int, float] = {}
+		if bone(StringName("forearm." + tag)) >= 0:
+			bends[bone(StringName("forearm." + tag))] = ELBOW_BEND
+		made[upper] = skeleton.get_bone_global_rest(upper)
+		var queue: Array[int] = [upper]
+		while not queue.is_empty():
+			var parent: int = queue.pop_front()
+			for child: int in skeleton.get_bone_children(parent):
+				var placed: Transform3D = (made[parent] as Transform3D) * skeleton.get_bone_rest(child)
+				if bends.has(child):
+					# Bent about the line across the bone and the body's forward: the far end swings forward.
+					var along: Vector3 = (made[parent] as Transform3D).basis * skeleton.get_bone_rest(child).basis * Vector3.UP
+					var axis: Vector3 = along.normalized().cross(_forward)
+					if axis.length() > 0.01:
+						placed.basis = Basis(axis.normalized(), bends[child]) * placed.basis
+				made[child] = placed
+				queue.append(child)
+		made.erase(upper)
+	_bent[side] = made
+	return made
 
 
 func remove_part(part: StringName) -> void:
@@ -104,6 +143,15 @@ func _process_modification_with_delta(_delta: float) -> void:
 		_turn(skeleton, StringName("shin." + tag), bend_axis, limp * LIMP_SHIN * (1.0 if side == 0 else 0.5))
 	if pull > 0.0:
 		_aim_arm(skeleton, pull_side)
+	for index: int in skeleton.get_bone_count():
+		_final[index] = skeleton.get_bone_global_pose(index)
+
+
+## A bone's skeleton-space pose as last drawn, with this pose on it (before the first frame: the skeleton's own).
+func final_pose(skeleton: Skeleton3D, index: int) -> Transform3D:
+	if _final.has(index):
+		return _final[index]
+	return skeleton.get_bone_global_pose(index)
 
 
 func _turn(skeleton: Skeleton3D, key: StringName, axis: Vector3, angle: float) -> void:
@@ -115,22 +163,35 @@ func _turn(skeleton: Skeleton3D, key: StringName, axis: Vector3, angle: float) -
 	skeleton.set_bone_global_pose(index, pose)
 
 
-## The upper arm swings toward `pull_toward` and the forearm straightens along it.
+## The upper arm swings toward `pull_toward` and the rest of the arm takes its bent pose (`bent_arm`).
 func _aim_arm(skeleton: Skeleton3D, side: int) -> void:
 	var tag: String = "r" if side == 0 else "l"
 	var upper: int = bone(StringName("upper_arm." + tag))
 	var lower: int = bone(StringName("forearm." + tag))
 	if upper < 0 or lower < 0:
 		return
+	var weight: float = clampf(pull, 0.0, 1.0)
 	var wanted: Vector3 = (skeleton.global_basis.inverse() * pull_toward).normalized()
 	if wanted.length() < 0.01:
 		return
-	for index: int in [upper, lower]:
-		var pose: Transform3D = skeleton.get_bone_global_pose(index)
-		var child: int = lower if index == upper else -1
-		var along: Vector3 = (skeleton.get_bone_global_pose(child).origin - pose.origin) if child >= 0 else pose.basis.y
-		if along.length() < 0.001:
+	var pose: Transform3D = skeleton.get_bone_global_pose(upper)
+	var along: Vector3 = skeleton.get_bone_global_pose(lower).origin - pose.origin
+	if along.length() > 0.001:
+		pose.basis = Basis(Quaternion.IDENTITY.slerp(Quaternion(along.normalized(), wanted), weight)) * pose.basis
+		skeleton.set_bone_global_pose(upper, pose)
+	# The arm below follows the upper arm as the bent pose has it, so at full pull it is exactly the torn piece.
+	var moved: Transform3D = pose * skeleton.get_bone_global_rest(upper).affine_inverse()
+	var bent: Dictionary = bent_arm(skeleton, side)
+	var order: Array[int] = []
+	var queue: Array[int] = [upper]
+	while not queue.is_empty():
+		var parent: int = queue.pop_front()
+		for child: int in skeleton.get_bone_children(parent):
+			order.append(child)
+			queue.append(child)
+	for child: int in order:
+		if not bent.has(child):
 			continue
-		var turn: Quaternion = Quaternion.IDENTITY.slerp(Quaternion(along.normalized(), wanted), clampf(pull, 0.0, 1.0))
-		pose.basis = Basis(turn) * pose.basis
-		skeleton.set_bone_global_pose(index, pose)
+		var target: Transform3D = moved * (bent[child] as Transform3D)
+		var now: Transform3D = skeleton.get_bone_global_pose(child)
+		skeleton.set_bone_global_pose(child, now.interpolate_with(target, weight))

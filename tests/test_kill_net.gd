@@ -44,7 +44,7 @@ func after_each() -> void:
 			paths.append(side.get_path())
 			side.get_parent().remove_child(side)
 			side.free()
-	await wait_process_frames(1)
+	# At once, before the next poll: a packet still on its way would otherwise land on a freed world.
 	for path: NodePath in paths:
 		get_tree().set_multiplayer(null, path)
 	for api: SceneMultiplayer in [_client_api, _host_api]:
@@ -198,7 +198,7 @@ func test_the_victim_leaving_cancels_the_scene() -> void:
 	_client.get_parent().remove_child(_client)
 	_client.free()
 	_client = null
-	await wait_process_frames(1)
+	# At once, before the next poll: a packet still on its way would otherwise land on the freed world.
 	get_tree().set_multiplayer(null, client_path)
 	_client_api.multiplayer_peer.close()
 	await wait_until(func() -> bool: return not endings.is_empty(), 3.0)
