@@ -66,6 +66,7 @@ func _ready() -> void:
 	# The two open ends of the road, where the walls stand: the evening one ahead, the night one behind.
 	_past_evening = RiversideKit.continue_past(near, PAST_EVENING_Z, "PastEvening")
 	_past_night = RiversideKit.continue_past(far, PAST_NIGHT_Z, "PastNight")
+	YardProps.add_to(far)
 	_build_safety_floors()
 	_build_plugs()
 	var walk: WalkBikeZone = WalkBikeZone.new()
