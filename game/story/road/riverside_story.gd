@@ -69,6 +69,10 @@ const HURRY_EVERY: float = 11.0
 const KEEP_AHEAD: float = 4.5
 const CATCH_GAIN: float = 3.0
 const CATCH_UP: float = 1.2
+## On the last stretch he never crawls slower than this: easing off all the way he would never quite arrive.
+const ARRIVE_SPEED: float = 1.5
+## Somebody this near the end of the way (metres, flat) has arrived there: he finishes it and waits for them.
+const ARRIVE_NEAR: float = 25.0
 ## The toilet door (model coordinates): he reaches for it, then it swings.
 const WC_DOOR: Vector3 = Vector3(1580.45, 10.2, -102.8)
 const REACH_SECONDS: float = 0.7
@@ -287,12 +291,18 @@ func _far_ride(team: Array[Player], delta: float) -> void:
 func _follow(team: Array[Player], delta: float, full: float) -> void:
 	var lead: float = 0.0
 	var near: bool = false
+	var end: Vector3 = _route[_route.size() - 1]
+	var at_end: bool = false
 	for player: Player in team:
 		lead = maxf(lead, PathWalker.project(_route, player.global_position))
 		near = near or player.global_position.distance_to(friend.global_position) < NEAR_TEAM
+		at_end = at_end or Vector2(player.global_position.x - end.x, player.global_position.z - end.z).length() < ARRIVE_NEAR
 	var total: float = PathWalker.length(_route)
-	var goal: float = total if lead > total - 8.0 else lead + KEEP_AHEAD
+	var finishing: bool = at_end or lead > total - 8.0
+	var goal: float = total if finishing else lead + KEEP_AHEAD
 	friend.speed = clampf((goal - friend.distance) * CATCH_GAIN, 0.0, full * CATCH_UP)
+	if finishing and friend.is_moving:
+		friend.speed = maxf(friend.speed, ARRIVE_SPEED)
 	if friend.speed <= 0.0 and not near:
 		_nag(delta)
 
