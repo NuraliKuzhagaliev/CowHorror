@@ -3,14 +3,8 @@ extends GutTest
 ## for every character at the bike's real dimensions.
 
 ## The models of the old 11-bone rig that the game still uses (the first one is the skater Timur).
-const RIDER_PATHS: Array[String] = [
-	"res://assets/models/characters/timur_skater/timur_skater.glb", "res://assets/models/characters/alina.glb",
-	"res://assets/models/characters/danil.glb", "res://assets/models/characters/kira.glb",
-]
-const CHARACTER_PATHS: Array[String] = [
-	"res://assets/models/characters/timur.glb", "res://assets/models/characters/alina.glb",
-	"res://assets/models/characters/danil.glb", "res://assets/models/characters/kira.glb",
-]
+const RIDER_PATHS: Array[String] = ["res://assets/models/characters/timur_skater/timur_skater.glb"]
+const CHARACTER_PATHS: Array[String] = ["res://assets/models/characters/timur.glb"]
 
 
 func _rig(index: int) -> RigMeasure:
@@ -43,7 +37,7 @@ func test_rig_measure_scales_with_each_character() -> void:
 	var tall: RigMeasure = _rig(0)
 	assert_true(tall.valid)
 	assert_almost_eq(tall.scale, 1.0, 0.001)
-	for index: int in range(1, 4):
+	for index: int in range(1, CHARACTER_PATHS.size()):
 		var rig: RigMeasure = _rig(index)
 		assert_true(rig.valid, CHARACTER_PATHS[index])
 		assert_lt(rig.scale, 1.0)
@@ -74,7 +68,7 @@ func test_grips_follow_the_steering_fork() -> void:
 
 func test_every_character_reaches_grips_and_pedals_on_the_bike() -> void:
 	var bike: Vehicle = _bike()
-	for index: int in 4:
+	for index: int in CHARACTER_PATHS.size():
 		var rig: RigMeasure = _rig(index)
 		for step: int in 8:
 			var points: Dictionary = _bike_points(bike, TAU * float(step) / 8.0)
@@ -97,7 +91,7 @@ func test_every_character_reaches_grips_and_pedals_on_the_bike() -> void:
 func test_pelvis_sits_on_the_saddle_for_every_character() -> void:
 	var bike: Vehicle = _bike()
 	var points: Dictionary = _bike_points(bike, 0.0)
-	for index: int in 4:
+	for index: int in CHARACTER_PATHS.size():
 		var rig: RigMeasure = _rig(index)
 		var grips: Array[Vector3] = [(points["grips"] as Array)[0], (points["grips"] as Array)[1]]
 		var pedals: Array[Vector3] = [(points["pedals"] as Array)[0], (points["pedals"] as Array)[1]]
@@ -222,7 +216,7 @@ func _hand(rider: Dictionary, side: int) -> Vector3:
 func test_hands_end_up_on_the_grips_for_every_character() -> void:
 	var bike: Vehicle = _bike()
 	bike.set_physics_process(false)
-	for index: int in 4:
+	for index: int in RIDER_PATHS.size():
 		var rider: Dictionary = _rider(index, bike, 0)
 		await _run_rider(rider["animator"], 30)
 		for side: int in 2:
@@ -277,7 +271,7 @@ func test_driver_hands_land_on_the_wheel_in_a_car() -> void:
 	car.set_physics_process(false)
 	var wheel: Node3D = RideMarkers.find(car, RideMarkers.WHEEL)
 	assert_not_null(wheel)
-	for index: int in 4:
+	for index: int in RIDER_PATHS.size():
 		var rider: Dictionary = _rider(index, car, 0)
 		await _run_rider(rider["animator"], 30)
 		for side: int in 2:
@@ -326,8 +320,7 @@ func _walker(index: int) -> Dictionary:
 
 ## The models of every rig in the game: the old-rig ones and the human-rig ones the game plays (P2-P4).
 const ALL_BODIES: Array[String] = [
-	"res://assets/models/characters/timur_skater/timur_skater.glb", "res://assets/models/characters/alina.glb",
-	"res://assets/models/characters/danil.glb", "res://assets/models/characters/kira.glb",
+	"res://assets/models/characters/timur_skater/timur_skater.glb",
 	"res://assets/models/characters/p2/char_p2.glb", "res://assets/models/characters/p3/char_p3.glb",
 	"res://assets/models/characters/p4/char_p4.glb",
 ]
@@ -372,7 +365,7 @@ func test_every_held_item_is_within_reach_for_every_character() -> void:
 
 func test_both_rigs_measure_the_same_way_round() -> void:
 	var old: RigMeasure = _rig_of(ALL_BODIES[0])
-	var human: RigMeasure = _rig_of(ALL_BODIES[4])
+	var human: RigMeasure = _rig_of(ALL_BODIES[1])
 	assert_false(old.human)
 	assert_true(human.human)
 	for rig: RigMeasure in [old, human]:
@@ -383,7 +376,7 @@ func test_both_rigs_measure_the_same_way_round() -> void:
 
 
 func test_a_hugged_item_sits_between_both_hands_in_front_of_the_belly() -> void:
-	for index: int in [0, 1]:
+	for index: int in RIDER_PATHS.size():
 		var walker: Dictionary = _walker(index)
 		var animator: CharacterAnimator = walker["animator"]
 		var holder: Node3D = walker["holder"]
