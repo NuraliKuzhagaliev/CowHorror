@@ -286,7 +286,7 @@ func test_passengers_use_the_seated_pose_without_hands_on_a_wheel() -> void:
 	car.set_physics_process(false)
 	var wheel: Node3D = RideMarkers.find(car, RideMarkers.WHEEL)
 	for seat: int in range(1, 4):
-		var rider: Dictionary = _rider(1, car, seat)
+		var rider: Dictionary = _rider(0, car, seat)
 		await _run_rider(rider["animator"], 30)
 		var animator: CharacterAnimator = rider["animator"]
 		assert_eq(animator._driver.mode, InteractionDriver.Mode.CAR_PASSENGER)
