@@ -10,10 +10,11 @@ signal said(speaker: String, text_key: String)
 const ARMAN_COLOUR: Color = Color(1.0, 0.78, 0.42)
 const BEKOV_COLOUR: Color = Color(0.7, 0.85, 0.7)
 const NARRATOR_COLOUR: Color = Color(0.8, 0.8, 0.85)
-const BELL: String = "res://assets/audio/sfx/cow_bell.wav"
+## The cow bell and her far call are generated sets (AiSfx): every cue picks one of their takes.
+const BELL: String = "ai:cow_bell"
 const BREATH: String = "res://assets/audio/sfx/cow_breath.wav"
 const HUM: String = "res://assets/audio/sfx/farmer_hum.wav"
-const MOO: String = "res://assets/audio/sfx/cow_bellow.wav"
+const MOO: String = "ai:cow_far"
 
 ## Every text key played so far (tests read it).
 var heard: Array[String] = []
@@ -57,11 +58,11 @@ func message(key: String) -> void:
 		_apply_message.rpc(key)
 
 
-## Host: a sound at a place, for every peer. `source` is "res://..." or a name from the SFX library
-## or "synth:<name>"; `seconds` > 0 cuts it off after that long.
+## Host: a sound at a place, for every peer. `source` is "res://...", a name from the SFX library, "synth:<name>"
+## or "ai:<set>" (the host picks the take, so every peer hears the same one); `seconds` > 0 cuts it off after that long.
 func cue(source: String, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0, reach: float = 60.0, seconds: float = 0.0) -> void:
 	if multiplayer.is_server():
-		_apply_cue.rpc(source, at, volume_db, pitch, reach, seconds)
+		_apply_cue.rpc(AiSfx.path(source) if AiSfx.is_ai(source) else source, at, volume_db, pitch, reach, seconds)
 
 
 func is_solo() -> bool:
@@ -129,6 +130,8 @@ func make_speaker(source: String, volume_db: float, pitch: float, reach: float) 
 	var stream: AudioStream = null
 	if source.begins_with("synth:"):
 		stream = SynthSounds.get_sound(source.trim_prefix("synth:"))
+	elif AiSfx.is_ai(source):
+		stream = AiSfx.stream(source)
 	elif source.begins_with("res://"):
 		stream = load(source) as AudioStream
 	else:

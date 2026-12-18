@@ -27,11 +27,14 @@ const BIKE_TYRES_DB: Vector2 = Vector2(-26.0, -6.0)
 const BIKE_TYRES_PITCH: Vector2 = Vector2(0.85, 1.2)
 const FREEWHEEL_DB: Vector2 = Vector2(-20.0, -9.0)
 const CHAIN_DB: Vector2 = Vector2(-22.0, -12.0)
-## Freewheel: 20 ticks a second at pitch 1 (the loop); at this many m/s it plays at pitch 1.
-const FREEWHEEL_SPEED_AT_PITCH_1: float = 5.0
+## Freewheel: the generated loop ticks 21.3 times a second at pitch 1 (measured); 20 ticks a second are right at
+## 5 m/s, so it plays at pitch 1 at this many m/s.
+const FREEWHEEL_SPEED_AT_PITCH_1: float = 4.7
 const FREEWHEEL_PITCH: Vector2 = Vector2(0.45, 1.6)
 ## Crank turns per metre: a 2.1 m wheel and a 2.6 gear, so one turn every 5.5 m.
 const CRANK_TURNS_PER_METRE: float = 1.0 / 5.5
+## The generated chain loop has 2.3 pedal strokes a second (measured), two strokes a crank turn.
+const CHAIN_TURNS_AT_PITCH_1: float = 1.15
 ## The rider pedals while the speed is not falling (smoothed, m/s per second): holding forward keeps it rising or at
 ## the top; letting go, drag and brakes make it fall, which is coasting and the freewheel ticks.
 const PEDAL_ACCEL: float = -0.15
@@ -41,6 +44,11 @@ const TELEPORT_METRES: float = 5.0
 ## A vertical jolt above this (m/s change in one tick, scaled to 60 Hz) rattles the bike, at most every RATTLE_COOLDOWN s.
 const BUMP_JOLT: float = 0.9
 const RATTLE_COOLDOWN: float = 0.35
+## Braking hard (the smoothed speed falls faster than this, m/s per second) above BRAKE_MIN_SPEED squeals the rim brakes,
+## at most every BRAKE_COOLDOWN s. Coasting and drag lose about 3 m/s a second, the brakes 16.
+const BRAKE_DECEL: float = 8.0
+const BRAKE_MIN_SPEED: float = 2.5
+const BRAKE_COOLDOWN: float = 1.5
 ## Car: engine pitch from idle to top speed, its level, and the tyres under it.
 const CAR_ENGINE_PITCH: Vector2 = Vector2(0.8, 1.35)
 const CAR_ENGINE_DB: Vector2 = Vector2(-8.0, -2.0)
@@ -60,6 +68,7 @@ var _accel: float = 0.0
 var _last_position: Vector3 = Vector3.INF
 var _last_vertical: float = 0.0
 var _rattle_clock: float = 0.0
+var _brake_clock: float = 0.0
 var _last_rattle: int = 0
 
 
@@ -88,9 +97,10 @@ static func freewheel(speed: float, top: float, pedalling: bool) -> Vector2:
 	return Vector2(lerpf(FREEWHEEL_DB.x, FREEWHEEL_DB.y, t), pitch)
 
 
-## Chain level (dB) and pitch: only while pedalling; the pitch is the crank speed (one turn a second at pitch 1).
+## Chain level (dB) and pitch: only while pedalling; the pitch follows the crank speed (the loop's own pedalling rate
+## at pitch 1).
 static func chain(speed: float, top: float, pedalling: bool) -> Vector2:
-	var pitch: float = clampf(speed * CRANK_TURNS_PER_METRE, 0.5, 1.6)
+	var pitch: float = clampf(speed * CRANK_TURNS_PER_METRE / CHAIN_TURNS_AT_PITCH_1, 0.5, 1.6)
 	if not pedalling or speed < ROLL_MIN_SPEED:
 		return Vector2(SILENT_DB, pitch)
 	var t: float = clampf(speed / maxf(top, 0.1), 0.0, 1.0)
@@ -200,6 +210,15 @@ func _sample_motion(delta: float) -> void:
 		_rattle_clock = RATTLE_COOLDOWN
 		_last_rattle = FootstepBank.pick(RATTLES, _last_rattle, randf())
 		_play_one_shot(_rattles[_last_rattle - 1], randf_range(-4.0, 0.0))
+	_brake_clock = maxf(_brake_clock - delta, 0.0)
+	if kind == Kind.BIKE and playing and is_braking_hard(_accel, _speed) and _brake_clock <= 0.0:
+		_brake_clock = BRAKE_COOLDOWN
+		_play_one_shot(AiSfx.stream("bike_brake"), randf_range(-6.0, -3.0))
+
+
+## True when the smoothed speed change (m/s per second) at this speed is a hard stop on the brakes, not coasting.
+static func is_braking_hard(accel: float, speed: float) -> bool:
+	return accel < -BRAKE_DECEL and speed > BRAKE_MIN_SPEED
 
 
 func _mix_bike(delta: float) -> void:

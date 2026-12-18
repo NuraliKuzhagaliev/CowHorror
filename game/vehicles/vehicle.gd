@@ -1051,7 +1051,10 @@ func _request_signal() -> void:
 func _play_signal() -> void:
 	if not _from_host():
 		return
-	Sfx.play_at(self, "hit_metal", global_position, 2.0, 1.6 if kind == Kind.BIKE else 0.6, 70.0)
+	if kind == Kind.BIKE:
+		AiSfx.play_at(self, "bike_bell", global_position, 0.0, 40.0)
+	else:
+		Sfx.play_at(self, "hit_metal", global_position, 2.0, 0.6, 70.0)
 
 
 ## Checkpoint save (TA section 10): where the vehicle stands and what is left of it. Nobody is aboard on a restore.

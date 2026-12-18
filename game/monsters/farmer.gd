@@ -254,6 +254,11 @@ func _update_audio(delta: float) -> void:
 		_play("breath", 0.7)
 
 
+## He keeps his own hum, bellow and breath (the cow's generated takes are hers).
+func _voice_take(_sound: String) -> AudioStream:
+	return null
+
+
 func _make_player(sound: String) -> AudioStreamPlayer3D:
 	var player: AudioStreamPlayer3D = super._make_player(sound)
 	player.stream = load(SOUND_FILES[sound]) as AudioStream

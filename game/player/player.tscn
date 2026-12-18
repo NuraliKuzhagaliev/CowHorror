@@ -14,7 +14,6 @@
 [ext_resource type="Script" path="res://game/player/footstep_emitter.gd" id="13_steps"]
 [ext_resource type="Script" path="res://game/player/hide_controller.gd" id="14_hide"]
 [ext_resource type="Script" path="res://game/death/spectator.gd" id="15_spec"]
-[ext_resource type="AudioStream" path="res://assets/audio/sfx/breathing_placeholder.wav" id="4_breath"]
 
 [sub_resource type="CapsuleShape3D" id="capsule"]
 radius = 0.3
@@ -98,7 +97,6 @@ script = ExtResource("2_stamina")
 
 [node name="Breathing" type="AudioStreamPlayer" parent="." node_paths=PackedStringArray("stamina", "hiding")]
 unique_name_in_owner = true
-stream = ExtResource("4_breath")
 script = ExtResource("3_breathing")
 stamina = NodePath("../Stamina")
 hiding = NodePath("../Hiding")

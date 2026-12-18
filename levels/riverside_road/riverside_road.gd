@@ -81,6 +81,9 @@ func _ready() -> void:
 	vote.passed.connect(cut_to_far)
 	add_child(vote)
 	collapse = BridgeCollapse.create(self, story.narrator)
+	# The bed of sound (every peer) and the far sounds in the dark (the host picks them).
+	RiversideAmbience.create(self)
+	DreadDirector.create(self, story)
 	MapBounds.add_to(self, preload("res://levels/riverside_road/bounds.tres"))
 
 

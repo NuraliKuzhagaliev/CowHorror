@@ -375,7 +375,7 @@ func _going_in() -> void:
 ## What he saw stays with him: the others only hear him shout and watch him burst out and run for the bikes.
 func _scare() -> void:
 	var door: Door = _level.get_node(DOOR_PATH) as Door
-	narrator.cue("hurt", friend.global_position + Vector3.UP * 1.4, 2.0, 1.5, 60.0, 1.6)
+	narrator.cue(AiSfx.file("scream_toilet"), friend.global_position + Vector3.UP * 1.4, 0.0, 1.0, 60.0)
 	door.lock(false)
 	door.swing(true, friend.global_position, Door.SLAM_SECONDS)
 	var way: PackedVector3Array = on_ground(WAY_IN)
@@ -393,7 +393,7 @@ func _silence() -> void:
 		narrator.cue(RoadScenes.WHISTLE, tree + Vector3(3.0, 1.0, 0.0), 2.0, 1.0, 90.0)
 	elif _cue == 1 and phase_time >= silence_seconds + 3.4:
 		_cue = 2
-		narrator.cue("hurt", tree + Vector3.UP, 4.0, 1.35, 90.0, 1.1)
+		narrator.cue(AiSfx.file("scream_far"), tree + Vector3.UP, 4.0, 1.0, 120.0)
 	elif _cue == 2 and phase_time >= silence_seconds + 5.4:
 		clues.show_clues()
 		narrator.player_line("FR_WHERE", tree)

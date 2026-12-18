@@ -73,6 +73,12 @@ const VEHICLE_MATCH_CAP: float = 12.5
 const FLARE_SEEN_RANGE: float = HandFlares.FARMER_DRAW_RANGE
 const BELL_EVERY: float = 0.5
 const BREATH_EVERY: float = 1.8
+## Her chase loop level, the gallop level and how fast it fades (dB a second), and the speed that counts as a gallop.
+const CHASE_LOOP_DB: float = 0.0
+const HOOVES_DB: float = 2.0
+const HOOVES_FADE_DB: float = 60.0
+const GALLOP_SPEED: float = 3.0
+const SILENT_DB: float = -60.0
 ## A shotgun hit (M12): she is staggered this long and then goes on as before; a second hit inside the immune time does nothing.
 const SHOT_STAGGER_SECONDS: float = 2.0
 const SHOT_IMMUNE_SECONDS: float = 8.0
@@ -188,7 +194,14 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var sound_log: Array[String] = []
 var _sounds: Dictionary[String, AudioStreamPlayer3D] = {}
 var _audio_state: State = State.PATROL
+## True while her chase breathing loop plays; the hooves loop while she gallops.
+var _chase_audio: bool = false
+var _hooves: AudioStreamPlayer3D
+## Where she was at the last audio tick: clients only get her pose, so the gallop is judged from how far she moved.
+var _audio_position: Vector3 = Vector3.INF
 var _bell_clock: float = 0.0
+## The farmer's breathing clock (Farmer._update_audio); the cow breathes through her chase loop instead.
+@warning_ignore("unused_private_class_variable")
 var _breath_clock: float = 0.0
 ## What the chapter and the team size change (`CowTable`); the neutral table when there is no Director.
 var _table: CowTable = CowTable.for_chapter(0, 1)
@@ -390,42 +403,88 @@ func _process(delta: float) -> void:
 
 
 ## Her voice, the same on every peer from the state: the bell rings while she moves and is
-## silent when she listens, she bellows when she is alerted and before a charge, and breathes
-## heavily while she hunts (docs/GDD.md section 9.2). Placeholder sounds made by tools/.
+## silent when she listens, she bellows when she is alerted and before a charge, and while she hunts her ragged
+## breathing and growling follows her, with the gallop of her hooves while she runs (docs/GDD.md section 9.2).
+## Generated sounds (AiSfx, CowSfx.CHASE_LOOP).
 func _update_audio(delta: float) -> void:
 	if state != _audio_state:
 		_audio_state = state
 		if state in [State.ALERT, State.WINDUP]:
 			_play("bellow")
+	var hunting: bool = state in [State.CHASE, State.CHARGE, State.RECOVER, State.SEARCH]
+	if hunting != _chase_audio:
+		_chase_audio = hunting
+		if hunting:
+			# The loop is her heavy breathing and growling while she hunts.
+			sound_log.append("breath")
+			CowSfx.play_chase_loop(self, CHASE_LOOP_DB)
+		else:
+			CowSfx.stop_chase_loop(self)
+	var moved: Vector3 = Vector3.ZERO if not _audio_position.is_finite() else global_position - _audio_position
+	_audio_position = global_position
+	var ground_speed: float = Vector2(moved.x, moved.z).length() / maxf(delta, 0.001)
+	_update_hooves(state in [State.CHASE, State.CHARGE] and ground_speed > GALLOP_SPEED, delta)
 	if state == State.BACKSTAGE:
 		return
 	_bell_clock -= delta
 	if bell_ringing and _bell_clock <= 0.0:
 		_bell_clock = BELL_EVERY
 		_play("bell", _rng.randf_range(0.92, 1.08))
-	_breath_clock -= delta
-	if state in [State.CHASE, State.CHARGE, State.RECOVER, State.SEARCH] and _breath_clock <= 0.0:
-		_breath_clock = BREATH_EVERY
-		_play("breath")
+
+
+## The gallop loop follows her and fades with her speed; it is made once, the first time she runs.
+func _update_hooves(galloping: bool, delta: float) -> void:
+	if _hooves == null:
+		if not galloping:
+			return
+		_hooves = AudioStreamPlayer3D.new()
+		_hooves.name = "Hooves"
+		_hooves.stream = AiSfx.loop("cow_hooves_loop")
+		_hooves.bus = Settings.BUS_SFX
+		_hooves.unit_size = 6.0
+		_hooves.max_distance = 50.0
+		_hooves.area_mask = 1
+		_hooves.volume_db = SILENT_DB
+		add_child(_hooves)
+	var target: float = HOOVES_DB if galloping else SILENT_DB
+	_hooves.volume_db = move_toward(_hooves.volume_db, target, HOOVES_FADE_DB * delta)
+	if galloping and not _hooves.playing:
+		_hooves.play()
+	elif not galloping and _hooves.playing and _hooves.volume_db <= SILENT_DB:
+		_hooves.stop()
 
 
 func _play(sound: String, pitch: float = 1.0) -> void:
 	sound_log.append(sound)
 	var player: AudioStreamPlayer3D = _sounds.get(sound)
-	if player != null:
-		player.pitch_scale = pitch
-		player.play()
-	if sound == "bellow":
-		# A recorded snarl under her own bellow, lowered to something the size of a cow.
-		Sfx.play_at(self, "monster_snarl", global_position + Vector3.UP * 1.4, -2.0, 0.55, 45.0)
+	if player == null:
+		return
+	var take: AudioStream = _voice_take(sound)
+	if take != null:
+		player.stream = take
+	player.pitch_scale = pitch
+	player.play()
+
+
+## A fresh take for a sound that has several (null keeps the player's own stream). The cow's bell and bellow are
+## generated sets, a new take each time, never the same twice running; the farmer keeps his own voice.
+func _voice_take(sound: String) -> AudioStream:
+	match sound:
+		"bell":
+			return AiSfx.stream("cow_bell")
+		"bellow":
+			return AiSfx.stream("cow_alert")
+	return null
 
 
 func _make_player(sound: String) -> AudioStreamPlayer3D:
 	var player: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
 	player.stream = load(SOUND_PATH % sound) as AudioStream
 	player.bus = Settings.BUS_SFX
-	player.unit_size = 6.0
-	player.max_distance = 45.0
+	# Her bellow carries across the fields; the bell and her breath stay near her.
+	player.unit_size = 10.0 if sound == "bellow" else 6.0
+	player.max_distance = 120.0 if sound == "bellow" else 45.0
+	player.area_mask = 1
 	player.position = Vector3(0.0, 1.4, 0.0)
 	add_child(player)
 	return player
