@@ -61,8 +61,7 @@ func _physics_process(_delta: float) -> void:
 		if at.y > DECK_Y and at.x > TRIGGER_X.x and at.x < TRIGGER_X.y and at.z > TRIGGER_Z.x and at.z < TRIGGER_Z.y:
 			var edge: Vector3 = _chunks[_chunks.size() / 2].global_position
 			_apply_fall.rpc()
-			_narrator.cue("bang", edge, 6.0, 0.55, 80.0)
-			_narrator.cue("hit_wood", edge + Vector3.DOWN * 8.0, 4.0, 0.5, 80.0)
+			_narrator.cue(AiSfx.file("bridge_break"), edge + Vector3.DOWN * 3.0, 6.0, 1.0, 100.0)
 			_narrator.player_line("FR_BRIDGE", player.global_position)
 			return
 

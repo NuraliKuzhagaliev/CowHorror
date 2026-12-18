@@ -46,6 +46,10 @@ const CAUGHT_SECONDS: float = 4.0
 ## A kill scene that never reports back is given up on after this long.
 const SCENE_LIMIT: float = 45.0
 const BELL_EVERY: float = 3.5
+## Her voices (generated sets, AiSfx): the plain moo of the first sight, the bellow that starts the chase, the growl.
+const COW_MOO: String = "ai:cow_moo"
+const COW_ALERT: String = "ai:cow_alert"
+const COW_GROWL: String = "ai:cow_growl"
 ## How fast a bike in the corn is turned towards the way out (radians per second).
 const LEAD_RATE: float = 0.55
 
@@ -120,6 +124,8 @@ func begin() -> void:
 	_apply_scene.rpc(true, true, false)
 	_enter(Stage.SEEN)
 	_narrator.cue(StoryNarrator.BELL, cow.global_position + Vector3.UP, 4.0, 1.0, 120.0)
+	# Still only a cow standing on the road: a plain, low moo (the monster is heard later).
+	_narrator.cue(COW_MOO, cow.global_position + Vector3.UP, 4.0, 1.0, 150.0)
 	_narrator.player_line("FR_COW", cow.global_position)
 
 
@@ -158,13 +164,13 @@ func _physics_process(delta: float) -> void:
 		Stage.SEEN:
 			if spots.any(func(at: Vector3) -> bool: return at.x > CHASE_X) or stage_time >= PATIENCE:
 				_narrator.player_line("FR_RUN", team[0].global_position)
-				_narrator.cue("monster_snarl", cow.global_position + Vector3.UP, 4.0, 0.7, 120.0)
+				_narrator.cue(COW_ALERT, cow.global_position + Vector3.UP, 6.0, 1.0, 150.0)
 				_enter(Stage.FOLLOW)
 		Stage.FOLLOW:
 			_follow(team)
 			if spots.any(func(at: Vector3) -> bool: return at.x > BLOCK_X and at.z < OFF_ROAD_Z):
 				_stand(BLOCK_SPOT, Vector3.LEFT)
-				_narrator.cue(StoryNarrator.MOO, cow.global_position + Vector3.UP, 6.0, 0.8, 150.0)
+				_narrator.cue(StoryNarrator.MOO, cow.global_position + Vector3.UP, 6.0, 1.0, 150.0)
 				_narrator.player_line("FR_AHEAD", cow.global_position)
 				_apply_scene.rpc(true, true, false)
 				_enter(Stage.BLOCK)
@@ -242,7 +248,7 @@ func _corn(team: Array[Player], spots: Array[Vector3], delta: float) -> void:
 		_lost = true
 	elif _lost and near:
 		_lost = false
-		_narrator.cue("monster_snarl", cow.global_position + Vector3.UP, 4.0, 0.7, 100.0)
+		_narrator.cue(COW_GROWL, cow.global_position + Vector3.UP, 4.0, 1.0, 100.0)
 	if _lost:
 		_prowl(delta)
 	else:
@@ -274,7 +280,7 @@ func _prowl(delta: float) -> void:
 	_moo_clock += delta
 	if _moo_clock >= MOO_EVERY:
 		_moo_clock = 0.0
-		_narrator.cue(StoryNarrator.MOO, cow.global_position + Vector3.UP, 2.0, 0.8, 90.0)
+		_narrator.cue(StoryNarrator.MOO, cow.global_position + Vector3.UP, 2.0, 1.0, 90.0)
 
 
 func _catch(team: Array[Player]) -> void:
@@ -294,7 +300,7 @@ func _catch(team: Array[Player]) -> void:
 				cow.catch_player(player)
 		if director == null or not director.is_running_for(player.get_multiplayer_authority()):
 			# No kill scenes in this session (a level on its own, in a tool): the card alone.
-			_narrator.cue("monster_snarl", cow.global_position + Vector3.UP, 8.0, 0.55, 80.0)
+			_narrator.cue(COW_GROWL, cow.global_position + Vector3.UP, 8.0, 1.0, 80.0)
 			_start_over(0, "")
 		return
 
@@ -327,6 +333,11 @@ func _clear_remains(kill_id: String) -> void:
 	var store: KillRemains = KillRemains.ensure_in(_level)
 	store.discard(kill_id + "_arm")
 	store.discard(kill_id + "_body")
+
+
+## On every peer: true while the team is being led through the corn (the ambience plays the stalks around the rider).
+func is_leading() -> bool:
+	return _leading
 
 
 ## Every peer: whether she is there, her lamp, and whether the local rider is led.

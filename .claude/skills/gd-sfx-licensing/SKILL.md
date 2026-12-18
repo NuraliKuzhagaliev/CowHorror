@@ -19,7 +19,7 @@ terms change: write down the date you read them. Needs no network and no keys.
 | CC-BY-NC, "Sampling+" (old Freesound) | NO | never use in a game sold for money |
 | No licence shown, "free to use", ripped from a game or film, BBC Sound Effects archive | NO | treat as unknown: replace it |
 | Sonniss GDC bundles and paid packs | per EULA | read it: usually fine in a game, not for re-sale as sounds |
-| AI-generated audio | check | Steam wants disclosure of pre-generated AI content that ships; procedural synth is not AI |
+| AI-generated audio | check | Steam wants disclosure of pre-generated AI content that ships; procedural synth is not AI. ElevenLabs on a paid plan (Starter and up include commercial use, read 2026-12-18): row licence `ai-elevenlabs`, the gate lists it under "disclosure owed" |
 
 - A re-encoded, trimmed, layered or pitched copy is still a derivative: the source licence and credit carry through.
 - Prefer CC0, so no credit page is needed. Take CC-BY only for a sound you cannot find as CC0.

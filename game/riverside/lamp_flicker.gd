@@ -1,7 +1,15 @@
 class_name LampFlicker
 extends Light3D
 ## A broken street lamp: short ragged flashes and long dark gaps. The lamp shade (surface 1 of
-## its mesh, emissive) goes dark with the light.
+## its mesh, emissive) goes dark with the light, and its buzz (a generated loop, AiSfx) drops out with it.
+
+## The buzz: level while lit (dB), how near it is full and how far it carries (m).
+const BUZZ_DB: float = -4.0
+const BUZZ_UNIT: float = 2.0
+const BUZZ_REACH: float = 16.0
+const SILENT_DB: float = -60.0
+## The buzz follows the light this fast (dB a second): a 60 ms ramp, so a flash never clicks.
+const BUZZ_RAMP_DB: float = 900.0
 
 @export var lamp_mesh: MeshInstance3D
 ## The share of the time the lamp is lit.
@@ -11,11 +19,22 @@ var _base: float = 0.0
 var _left: float = 0.0
 var _shade: StandardMaterial3D
 var _random: RandomNumberGenerator = RandomNumberGenerator.new()
+var _buzz: AudioStreamPlayer3D
+var _buzz_target: float = BUZZ_DB
 
 
 func _ready() -> void:
 	_base = light_energy
 	_random.randomize()
+	_buzz = AudioStreamPlayer3D.new()
+	_buzz.name = "Buzz"
+	_buzz.stream = AiSfx.loop("lamp_buzz_loop")
+	_buzz.bus = Settings.BUS_SFX
+	_buzz.unit_size = BUZZ_UNIT
+	_buzz.max_distance = BUZZ_REACH
+	_buzz.area_mask = 1
+	_buzz.autoplay = true
+	add_child(_buzz)
 	if lamp_mesh != null and lamp_mesh.mesh != null and lamp_mesh.mesh.get_surface_count() > 1:
 		var source: StandardMaterial3D = lamp_mesh.get_active_material(1) as StandardMaterial3D
 		if source != null:
@@ -24,11 +43,13 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_buzz.volume_db = move_toward(_buzz.volume_db, _buzz_target, BUZZ_RAMP_DB * delta)
 	_left -= delta
 	if _left > 0.0:
 		return
 	var lit: bool = _random.randf() < on_chance
 	_left = _random.randf_range(0.03, 0.12) if _random.randf() < 0.7 else _random.randf_range(0.4, 2.0)
 	light_energy = _base * (_random.randf_range(0.6, 1.0) if lit else 0.0)
+	_buzz_target = BUZZ_DB if lit else SILENT_DB
 	if _shade != null:
 		_shade.emission_energy_multiplier = 1.0 if lit else 0.05

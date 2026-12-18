@@ -39,9 +39,8 @@ static func tape(_args: Dictionary = {}) -> CutsceneScript:
 	s.at(7.2).camera(eye, behind, 1.4, 58.0)
 	s.at(9.2).sound("bang", spot, -10.0, 0.6, 20.0)
 	s.at(9.2).camera(ground, sky, 0.3, 70.0)
-	s.at(10.6).sound("hit_wood", spot + Vector3(1.0, 0.0, 1.0), -12.0, 0.45, 20.0)
-	s.at(11.4).sound("hit_wood", spot + Vector3(2.0, 0.0, 3.0), -15.0, 0.45, 20.0)
-	s.at(12.2).sound("hit_wood", spot + Vector3(3.0, 0.0, 5.0), -18.0, 0.45, 20.0)
+	# Something heavy dragged away through the thorns, past the fallen camera.
+	s.at(10.4).sound(AiSfx.file("drag"), spot + Vector3(2.0, 0.2, 3.0), -2.0, 1.0, 20.0)
 	s.at(13.6).sound(WHISTLE, spot + Vector3(4.0, 1.0, 7.0), -8.0, 1.0, 40.0)
 	s.at(17.6).fade(1.0, 0.6)
 	s.at(18.3).camera_back(0.0)

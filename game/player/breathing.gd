@@ -1,31 +1,85 @@
 extends AudioStreamPlayer
 ## The player's own breathing: louder as stamina runs low. It replaces a stamina bar.
-## PLACEHOLDER: assets/audio/sfx/breathing_placeholder.wav is generated noise.
+## Two generated loops per voice (AiSfx: a boy's or a girl's, from the character): heavy breathing that grows with the
+## effort, and ragged gasping that comes in on top of it as stamina runs out.
 
 ## Breathing is silent above this share of stamina.
 const AUDIBLE_BELOW: float = 0.7
 const QUIETEST_DB: float = -24.0
 const LOUDEST_DB: float = -4.0
+## The gasping layer starts at this effort and is at full level when exhausted.
+const GASP_FROM: float = 0.55
+## The gasping layer's level when it starts (dB): low enough that it fades in rather than jumps.
+const GASP_START_DB: float = -40.0
+const SILENT_DB: float = -60.0
+## Characters with a girl's voice (indexes into PlayerRegistry.CHARACTERS: Alina, Kira).
+const GIRLS: Array[int] = [1, 3]
 
 @export var stamina: Stamina
 @export var hiding: HideController
 
+var _gasp: AudioStreamPlayer
+var _voice: String = ""
+
 
 func _ready() -> void:
-	finished.connect(play)
+	_gasp = AudioStreamPlayer.new()
+	_gasp.name = "Gasp"
+	_gasp.bus = bus
+	_gasp.volume_db = SILENT_DB
+	add_child(_gasp)
+
+
+## The loudness of the two layers (dB) at an effort from 0 (rested) to 1 (exhausted).
+static func levels(effort: float) -> Vector2:
+	var heavy: float = lerpf(QUIETEST_DB, LOUDEST_DB, effort)
+	var share: float = clampf((effort - GASP_FROM) / (1.0 - GASP_FROM), 0.0, 1.0)
+	var gasp: float = SILENT_DB if is_zero_approx(share) else lerpf(GASP_START_DB, LOUDEST_DB, share)
+	return Vector2(heavy, gasp)
+
+
+## "male" or "female" for a character index.
+static func voice_of(character: int) -> String:
+	return "female" if GIRLS.has(character) else "male"
 
 
 func _process(_delta: float) -> void:
 	if hiding.holding_breath:
-		stop()
+		_stop_all()
 		return
 	var share: float = stamina.value / Stamina.MAXIMUM
 	var effort: float = clampf(1.0 - share / AUDIBLE_BELOW, 0.0, 1.0)
 	if stamina.is_exhausted:
 		effort = 1.0
 	if is_zero_approx(effort):
-		stop()
+		_stop_all()
 		return
-	volume_db = lerpf(QUIETEST_DB, LOUDEST_DB, effort)
+	_pick_voice()
+	var level: Vector2 = levels(effort)
+	volume_db = level.x
+	_gasp.volume_db = level.y
 	if not playing:
 		play()
+	if level.y > SILENT_DB and not _gasp.playing:
+		_gasp.play()
+	elif level.y <= SILENT_DB and _gasp.playing:
+		_gasp.stop()
+
+
+## The streams follow the character (it can be picked after this node is ready).
+func _pick_voice() -> void:
+	var body: Node = get_parent()
+	var character: Variant = body.get(&"character") if body != null else null
+	var index: int = int(character) if character is int else 0
+	var voice: String = voice_of(index)
+	if voice == _voice:
+		return
+	_voice = voice
+	stream = AiSfx.loop("breath_%s_heavy" % voice)
+	_gasp.stream = AiSfx.loop("breath_%s_exhausted" % voice)
+
+
+func _stop_all() -> void:
+	stop()
+	if _gasp != null:
+		_gasp.stop()

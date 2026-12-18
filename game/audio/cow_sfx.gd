@@ -1,7 +1,8 @@
 class_name CowSfx
 extends RefCounted
-## The sounds of the cow monster (Zorka and her kind): docs/AUDIO_PASS.md section 5. Not wired into the monster code yet
-## (the monster chat does that). Every call is local presentation: the host sends the event, each peer plays it.
+## The sounds of the cow monster (Zorka and her kind): docs/AUDIO_PASS.md section 5. Zorka plays the chase loop
+## (a generated take, docs/AI_SOUNDS_CH1.md) while she hunts. Every call is local presentation: the host sends the
+## event, each peer plays it.
 ##
 ##   CowSfx.play_idle(pos)            a wet huff and a low grumble, close and quiet (4 variants)
 ##   CowSfx.play_alert(pos)           a snort and a rising, choking bellow: she noticed something (3 variants)
