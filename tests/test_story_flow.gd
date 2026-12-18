@@ -1,10 +1,11 @@
 extends GutTest
-## The whole run through the real Main scene, solo: New Game -> placeholder N1 -> N2 -> N3 -> N4 -> an ending
+## The whole run through the real Main scene, solo: New Game -> riverside maps (N1) -> N2 -> N3 -> N4 -> an ending
 ## -> back to a fresh menu. Every chapter is left through the debug zone of its placeholder level.
 
 const MAIN: PackedScene = preload("res://core/main.tscn")
 const TEST_PROFILE: String = "user://test_story_profile.cfg"
-const LEVELS: Array[String] = ["n1_station", "n2_farm", "n3_village", "n4_forest"]
+## Chapter 1 is the artist's riverside maps; chapters 2-4 are still placeholder levels.
+const LEVELS: Array[String] = ["riverside_road", "n2_farm", "n3_village", "n4_forest"]
 
 var _main: Node
 var _director: ChapterDirector
@@ -58,11 +59,11 @@ func _walk_into_the_zone(chapter: int = 0) -> void:
 	await wait_physics_frames(6)
 
 
-func test_a_new_story_starts_in_the_first_placeholder() -> void:
+func test_a_new_story_starts_on_the_riverside_maps() -> void:
 	_main.call(&"_start_story")
 	await _arrive(1)
 	assert_eq(_director.chapter, 1)
-	assert_string_contains(_level_script_path(), "n1_station")
+	assert_string_contains(_level_script_path(), "riverside_road")
 
 
 func test_players_stand_at_the_level_spawn() -> void:
@@ -78,6 +79,9 @@ func test_every_placeholder_level_has_what_a_chapter_needs() -> void:
 		await _arrive(index + 1)
 		var level: Node = _level()
 		assert_true(level.get(&"spawn_point") is Vector3, LEVELS[index])
+		if index == 0:
+			# The riverside maps keep their progress in their own story, not in a checkpoint marker.
+			continue
 		assert_not_null(level.get_node_or_null("Checkpoint0"), LEVELS[index])
 		assert_eq((level.get_node("Checkpoint0") as Checkpoint).checkpoint_id, "cp%d_0" % (index + 1))
 

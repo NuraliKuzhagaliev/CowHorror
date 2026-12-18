@@ -191,7 +191,6 @@ MSG_OUT_OF_BOUNDS,There is nothing out there. You turn back.,Там ничего
 MSG_DEEP_WATER,The water is too deep. You get back to the shore.,Слишком глубоко. Вы выбираетесь на берег.
 MSG_UNSTUCK,You wriggle free.,Вы выбираетесь из тесноты.
 MSG_BOUNDS_EDGE,There is nothing out there.,Там ничего нет.
-MENU_NEW_MAPS,New maps (test),Новые карты (тест)
 MSG_MAP_CUT,Evening...,Вечер...
 PROMPT_RIDE_BIKE,Ride  (T: walk it),Сесть  (T — вести рядом)
 MSG_BIKE_TAKEN,You walk the bike. T: let go.,Вы ведёте велосипед. T — отпустить.

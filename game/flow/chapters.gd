@@ -1,7 +1,8 @@
 class_name Chapters
 extends RefCounted
 ## The story in order: the four chapters of the first act (docs/story/NEW_STORY_SPEC.md section 0.1). Pure data and
-## rules, no nodes, so it is easy to test. Every chapter has its own level (Main.LEVELS 8-11).
+## rules, no nodes, so it is easy to test. Every chapter has its own level: chapter 1 is played on the artist's riverside
+## maps (Main.LEVELS 12), chapters 2-4 in Main.LEVELS 9-11 (the station level 8 is no longer reached from here).
 ## The old five-chapter story (levels 4-7) is no longer reachable from here; its files stay in the repository.
 
 ## The two endings of the first act.
@@ -16,7 +17,7 @@ const LEGACY_EVIDENCE: Array[StringName] = [&"E1", &"E2", &"E3", &"E4", &"E5", &
 ## condition names a bool flag that must be true. See `kit_for`.
 const TABLE: Array[Dictionary] = [
 	{
-		"id": 1, "level": 8, "title": "N1_TITLE", "subtitle": "N1_SUB", "objective": "N1_OBJ_RIDE",
+		"id": 1, "level": 12, "title": "N1_TITLE", "subtitle": "N1_SUB", "objective": "N1_OBJ_RIDE",
 		"checkpoint": "cp1_0", "kit": [], "permadeath": false,
 	},
 	{
