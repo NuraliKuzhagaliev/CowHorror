@@ -38,6 +38,11 @@ const DUSK_SUN: Color = Color(1.0, 0.62, 0.36)
 const SKY: Color = Color(0.039, 0.051, 0.078)
 const AMBIENT: Color = Color(0.11, 0.133, 0.188)
 const FOG: Color = Color(0.078, 0.102, 0.141)
+## The night sky: the top is much darker than the horizon, the clouds are a little paler than the sky near them.
+const NIGHT_SKY_TOP: Color = Color(0.012, 0.017, 0.042)
+const NIGHT_CLOUD: Color = Color(0.17, 0.2, 0.31)
+const NIGHT_MOON: Color = Color(0.75, 0.82, 1.0)
+const DUSK_CLOUD: Color = Color(0.55, 0.34, 0.3)
 
 ## The story of this level; a test may free it to have the place to itself.
 var story: RiversideStory
@@ -55,6 +60,7 @@ var is_night: bool = false
 
 var _quiet: float = 1.0
 var _environment: Environment
+var _sky_material: ShaderMaterial
 var _sun: DirectionalLight3D
 var _black: ColorRect
 var _title: Label
@@ -268,14 +274,9 @@ func _build_sky() -> void:
 	_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_environment.fog_enabled = true
 	_environment.volumetric_fog_length = 80.0
-	var sky_material: ProceduralSkyMaterial = ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = DUSK_SKY_TOP
-	sky_material.sky_horizon_color = DUSK_HORIZON
-	sky_material.ground_horizon_color = DUSK_HORIZON
-	sky_material.ground_bottom_color = DUSK_FOG
-	var sky: Sky = Sky.new()
-	sky.sky_material = sky_material
-	_environment.sky = sky
+	# The same sky shader serves the dusk (a low sun, pink clouds) and the night (stars, small clouds, the moon).
+	_sky_material = NightSky.make_material(DUSK_SKY_TOP, DUSK_HORIZON, DUSK_FOG, 0.0, 0.45, DUSK_CLOUD, 1.0)
+	NightSky.attach(_environment, _sky_material)
 	var world: WorldEnvironment = WorldEnvironment.new()
 	world.environment = _environment
 	add_child(world)
@@ -303,13 +304,21 @@ func set_night(night: bool) -> void:
 	is_night = night
 	_past_evening.visible = not night
 	_past_night.visible = night
-	_environment.background_mode = Environment.BG_COLOR if night else Environment.BG_SKY
 	_environment.background_color = SKY
+	if night:
+		NightSky.look(_sky_material, NIGHT_SKY_TOP, FOG, FOG * 0.4, 1.0, 0.5, NIGHT_CLOUD, 1.0)
+		_sky_material.set_shader_parameter(&"moon_color", NIGHT_MOON)
+		_sky_material.set_shader_parameter(&"moon_size", 0.034)
+	else:
+		NightSky.look(_sky_material, DUSK_SKY_TOP, DUSK_HORIZON, DUSK_FOG, 0.0, 0.45, DUSK_CLOUD, 0.9)
+		_sky_material.set_shader_parameter(&"moon_color", DUSK_SUN)
+		_sky_material.set_shader_parameter(&"moon_size", 0.05)
 	_environment.ambient_light_color = AMBIENT if night else DUSK_AMBIENT
 	_environment.ambient_light_energy = 0.35 if night else 0.8
 	_environment.fog_light_color = FOG if night else DUSK_FOG
 	_environment.fog_density = 0.02 if night else 0.004
-	_environment.fog_sky_affect = 1.0 if night else 0.25
+	# The mist must not wipe the stars out: at night it only tints the sky near the horizon.
+	_environment.fog_sky_affect = 0.12 if night else 0.25
 	_environment.volumetric_fog_enabled = night
 	_environment.volumetric_fog_density = 0.035
 	_environment.volumetric_fog_albedo = Color(0.54, 0.576, 0.65)

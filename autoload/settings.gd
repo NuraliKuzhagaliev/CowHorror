@@ -67,6 +67,14 @@ func _ready() -> void:
 	ControlBindings.setup()
 	load_from_disk()
 	apply()
+	# The wind of the open maps: the shaders read two global parameters that this node keeps moving.
+	add_child(WindField.new())
+
+
+## The wind the plants and the clouds follow (WindField calls this every frame).
+func set_wind(strength: float, direction: Vector2) -> void:
+	_set_shader(&"wind_strength", strength)
+	_set_shader(&"wind_dir", direction)
 
 
 func load_from_disk() -> void:
@@ -146,6 +154,7 @@ func apply() -> void:
 		_set_shader(parameter, psx[parameter])
 	_set_shader(&"psx_dither", 1.0 if psx_dither else 0.0)
 	_set_shader(&"psx_vignette", 0.3 if psx_vignette else 0.0)
+	set_wind(WindField.strength_now(), WindField.DIRECTION)
 	applied.emit()
 
 
