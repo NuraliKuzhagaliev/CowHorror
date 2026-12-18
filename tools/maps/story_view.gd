@@ -49,7 +49,9 @@ func _ready() -> void:
 	while _story.phase != RiversideStory.Phase.INSIDE:
 		await _wait(0.2)
 	await _wait(1.5)
-	await _shot("e_locked", _at(Vector3(1578.0, 10.9, -99.0)), _at(Vector3(1580.5, 10.0, -102.6)))
+	await _shot("e_locked", _at(Vector3(1576.0, 10.9, -100.0)), _at(Vector3(1572.4, 10.0, -104.2)))
+	# What he sees in the window, from inside the room (the door is shut: only this camera sees it).
+	await _shot("e2_vent", _at(Vector3(1572.3, 10.7, -104.9)), _at(Vector3(1571.8, 11.3, -107.2)))
 	while _story.phase != RiversideStory.Phase.COMING_OUT:
 		await _wait(0.1)
 	while friend.global_position.distance_to(mate.global_position) > 0.45 and friend.is_moving:

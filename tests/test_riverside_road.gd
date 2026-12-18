@@ -24,14 +24,14 @@ func _ground_under(point: Vector3) -> float:
 	return (hit["position"] as Vector3).y if not hit.is_empty() else -999.0
 
 
-func test_both_pieces_stand_and_the_clues_are_hidden() -> void:
+func test_both_pieces_stand_and_what_is_in_the_toilet_window_is_hidden() -> void:
 	assert_not_null(_level.get_node_or_null(^"Riverside"))
 	var far: Node = _level.get_node_or_null(^"RiversideFar")
 	assert_not_null(far)
-	var clues: Array[Node] = far.find_children("event_tree_*", "", true, false)
-	assert_gt(clues.size(), 0)
-	for clue: Node in clues:
-		assert_false((clue as Node3D).visible, String(clue.name))
+	var tentacles: Node3D = far.find_child("event_wc_tentacles", true, false) as Node3D
+	assert_not_null(tentacles)
+	assert_false(tentacles.visible, "nothing is in the window until he is in the room")
+	assert_eq(tentacles.get_child_count(), 5, "five tentacles hang from the window")
 
 
 func test_there_is_ground_at_both_starts_and_along_the_first_path() -> void:
@@ -100,8 +100,8 @@ func test_a_new_game_starts_on_these_maps() -> void:
 	assert_lt(player.global_position.distance_to(level.spawn_point), 3.0, "the player stands at the start")
 
 
-func test_the_three_toilet_doors_open() -> void:
-	for door_name: String in ["DoorWc", "WcStallDoor1", "WcStallDoor2"]:
+func test_the_toilet_door_opens() -> void:
+	for door_name: String in ["DoorWc"]:
 		var door: Door = _level.get_node_or_null("RiversideFar/" + door_name) as Door
 		assert_not_null(door, door_name)
 		if door == null:

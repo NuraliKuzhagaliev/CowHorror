@@ -5,7 +5,9 @@ extends Node
 ## the corn close by. The owner's brief: the cow is often not seen and not hunting, and these sounds still keep the
 ## night grim. The host picks when, what and where, and sends one cue, so every peer hears the same thing.
 ##
-## Never during the hunt (the cow is shown), after the chase, the silence behind the tree, or the camcorder tape.
+## Never during the hunt (the cow is shown) or while the story keeps a scripted quiet (the camcorder tape, a scare).
+## The story it serves (RiversideStory, SteppeStory) answers three questions: `dread_cow_shown()`, `dread_quiet()` and
+## `dread_corn()` (does corn grow near, so something can push through it).
 
 enum Kind { FAR_CALL, WIND, STALKER }
 
@@ -20,20 +22,16 @@ const SPECS: Dictionary[Kind, Dictionary] = {
 	Kind.WIND: {"near": 20.0, "far": 35.0, "db": 8.0, "reach": 80.0, "set": "ai:wind_gust", "height": 2.0},
 	Kind.STALKER: {"near": 16.0, "far": 28.0, "db": 6.0, "reach": 60.0, "set": "ai:corn_stalker", "height": 0.8},
 }
-## Story phases with no dread sounds: the scripted silence and the tape.
-const QUIET_PHASES: Array[RiversideStory.Phase] = [
-	RiversideStory.Phase.BEHIND_TREE, RiversideStory.Phase.SILENCE, RiversideStory.Phase.TAPE,
-]
 
 var _level: Node
-var _story: RiversideStory
+var _story: Node
 var _clock: float = FIRST_GAP
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Every kind played so far (tests and the debug view).
 var played: Array[Kind] = []
 
 
-static func create(level: Node, story: RiversideStory) -> DreadDirector:
+static func create(level: Node, story: Node) -> DreadDirector:
 	var made: DreadDirector = DreadDirector.new()
 	made.name = "DreadDirector"
 	made._level = level
@@ -43,13 +41,8 @@ static func create(level: Node, story: RiversideStory) -> DreadDirector:
 
 
 ## True when a dread sound may play: night, the cow not out hunting, and no scripted quiet.
-static func is_allowed(night: bool, cow_shown: bool, phase: RiversideStory.Phase) -> bool:
-	return night and not cow_shown and not QUIET_PHASES.has(phase)
-
-
-## The stalker belongs to the corn: from the walk to the lone tree on (the far bank of the river).
-static func corn_near(phase: RiversideStory.Phase) -> bool:
-	return phase >= RiversideStory.Phase.TO_TREE
+static func is_allowed(night: bool, cow_shown: bool, quiet: bool) -> bool:
+	return night and not cow_shown and not quiet
 
 
 ## Which sound for a roll in [0, 1).
@@ -89,12 +82,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(_story):
 		return
-	var chase: RoadChase = _story.chase
-	# The cow out on the road, or the chase already over (the end card, a catch): no dread sounds.
-	var busy: bool = chase != null and (
-		(chase.cow != null and chase.cow.visible) or chase.stage in [RoadChase.Stage.ENDED, RoadChase.Stage.CAUGHT]
-	)
-	if not is_allowed(bool(_level.get(&"is_night")), busy, _story.phase):
+	if not is_allowed(bool(_level.get(&"is_night")), bool(_story.call(&"dread_cow_shown")), bool(_story.call(&"dread_quiet"))):
 		_clock = maxf(_clock, FIRST_GAP * 0.5)
 		return
 	_clock -= delta
@@ -108,8 +96,8 @@ func _physics_process(delta: float) -> void:
 	for player: Player in team:
 		centre += player.global_position
 	centre /= float(team.size())
-	var kind: Kind = pick(_rng.randf(), corn_near(_story.phase))
+	var kind: Kind = pick(_rng.randf(), bool(_story.call(&"dread_corn")))
 	var spec: Dictionary = SPECS[kind]
 	var at: Vector3 = centre + offset(kind, _rng.randf_range(0.0, TAU), _rng.randf())
 	played.append(kind)
-	_story.narrator.cue(String(spec["set"]), at, float(spec["db"]), 1.0, float(spec["reach"]))
+	(_story.get(&"narrator") as StoryNarrator).cue(String(spec["set"]), at, float(spec["db"]), 1.0, float(spec["reach"]))

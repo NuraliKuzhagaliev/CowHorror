@@ -88,11 +88,7 @@ func _process(delta: float) -> void:
 
 
 func _in_corn() -> bool:
-	var story: Variant = _level.get(&"story")
-	if not is_instance_valid(story) or not story is RiversideStory:
-		return false
-	var chase: RoadChase = (story as RiversideStory).chase
-	return chase != null and chase.is_leading()
+	return _level.has_method(&"is_leading_through_corn") and bool(_level.call(&"is_leading_through_corn"))
 
 
 func _local_player() -> Player:

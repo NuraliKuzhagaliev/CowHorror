@@ -16,9 +16,11 @@ const PRESS_AT: float = 1.2
 ## Where his right hand presses, from his feet, in his own space (measured on the clip; he faces +Z).
 const PRESS_POINT: Vector3 = Vector3(-0.22, 1.035, 0.61)
 ## He stands on a board, so that his finger comes to the top of the till on the counter.
-const STEP: float = 0.235
+const STEP: float = 0.315
 ## Where the till stands in the map's model, and how far past the finger its middle goes.
-const TILL_AT: AABB = AABB(Vector3(1581.2, 10.2, -99.4), Vector3(0.75, 0.3, 0.65))
+const TILL_AT: AABB = AABB(Vector3(1581.25, 10.15, -99.9), Vector3(0.75, 0.45, 0.58))
+## The till is made of the material of the shop's small things, not of the iron box beside it.
+const TILL_MATERIAL: String = "mat_azs_misc"
 const TILL_PAST: float = 0.16
 
 var animation: AnimationPlayer
@@ -139,9 +141,11 @@ func take_register(station: Node3D) -> void:
 		kept.begin(Mesh.PRIMITIVE_TRIANGLES)
 		taken.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var here: int = 0
+		var source: Material = props.mesh.surface_get_material(surface)
+		var till_surface: bool = source != null and source.resource_name == TILL_MATERIAL
 		for first: int in range(0, order.size(), 3):
 			var corners: PackedInt32Array = order.slice(first, first + 3)
-			var is_till: bool = (TILL_AT.has_point(to_station * points[corners[0]])
+			var is_till: bool = till_surface and (TILL_AT.has_point(to_station * points[corners[0]])
 				and TILL_AT.has_point(to_station * points[corners[1]]) and TILL_AT.has_point(to_station * points[corners[2]]))
 			var tool: SurfaceTool = taken if is_till else kept
 			for index: int in corners:

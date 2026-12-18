@@ -1,11 +1,12 @@
 class_name RiversideStory
 extends Node
-## Chapter 1 on the new riverside maps, the host's side (docs/story/SCRIPT_2026-12-16.md), as far as it is built:
-## the ride with the friend, the petrol station, and the scare in the toilet that only he sees.
+## Chapter 1 on the riverside maps, the host's side (docs/story/SCRIPT_2026-12-16.md and the owner's script of
+## 2026-12-18): the ride with the friend, the petrol station, the scare in the toilet that only he sees, the walk over the
+## broken bridge, and the ride down the road to the time skip, after which the story goes on in the steppe (SteppeStory).
 
 enum Phase {
 	GATHER, RIDE, FAR_RIDE, SHOPPING, TO_DOOR, AT_DOOR, GOING_IN, INSIDE, COMING_OUT, CHECK, LEAVE,
-	TO_BRIDGE, CROSSING, TO_TREE, AT_TREE, BEHIND_TREE, SILENCE, FIND, TAPE, TAKEN,
+	TO_BRIDGE, CROSSING, TO_SKIP, SKIP,
 }
 
 const SPEAKER: String = "N1_SPK_ARMAN"
@@ -29,17 +30,20 @@ const ROUTE_FAR: PackedVector3Array = [
 	Vector3(1553.2, 9.6, -58.2), Vector3(1560.0, 9.4, -80.0), Vector3(1565.5, 9.2, -96.0),
 ]
 const PARKING: Vector3 = Vector3(1565.5, 9.2, -97.3)
+## Into the shop and down the hall to the toilet door: the way in from the bike rack, then the way through the door.
 const WAY_IN: PackedVector3Array = [
-	Vector3(1565.5, 9.2, -96.0), Vector3(1576.5, 9.2, -96.7), Vector3(1578.6, 9.2, -100.4),
-	Vector3(1579.6, 9.2, -102.8), Vector3(1582.4, 9.2, -102.9),
+	Vector3(1565.5, 9.2, -96.0), Vector3(1576.5, 9.2, -96.7), Vector3(1576.7, 9.2, -102.9), Vector3(1574.5, 9.2, -103.2),
+	Vector3(1572.4, 9.2, -103.5), Vector3(1572.27, 9.2, -105.5),
 ]
+## The way to the door ends here (index into WAY_IN: marker_azs_toilet_door_out), and the toilet starts after it.
+const AT_DOOR_INDEX: int = 4
 const COUNTER: Vector3 = Vector3(1579.8, 9.2, -100.2)
 ## Where the senior man stands behind the counter (model coordinates), turned to the customer's side of it.
 const CASHIER_AT: Vector3 = Vector3(1581.76, 9.19, -100.02)
 const CASHIER_YAW: float = -0.147
-## The toilet room in model coordinates (x and z).
-const TOILET: Rect2 = Rect2(1580.35, -106.6, 5.95, 5.45)
-## Back to the bridge, over it on foot, and on to the lone tree (model coordinates).
+## The toilet room in model coordinates (x and z): the artist's 2.7 x 2.9 m room in the far left corner of the hall.
+const TOILET: Rect2 = Rect2(1570.9, -107.5, 3.0, 3.1)
+## Back to the bridge, over it on foot, and on down the road to the time skip (model coordinates).
 const ROUTE_BACK: PackedVector3Array = [
 	Vector3(1565.5, 9.2, -96.0), Vector3(1560.0, 9.4, -80.0), Vector3(1553.2, 9.6, -58.2), Vector3(1530.0, 9.6, -59.0),
 	Vector3(1505.9, 9.6, -59.0),
@@ -48,12 +52,10 @@ const ROUTE_OVER: PackedVector3Array = [
 	Vector3(1505.9, 9.6, -59.0), Vector3(1505.9, 10.4, -41.0), Vector3(1506.0, 10.8, -24.8), Vector3(1506.0, 10.7, -20.0),
 	Vector3(1503.9, 9.6, -3.9), Vector3(1503.0, 9.0, 3.0), Vector3(1495.9, 5.3, 24.6), Vector3(1492.4, 0.1, 51.2),
 ]
+## From the hill below the bridge to trigger_timeskip, where the picture cuts to the evening on the river road.
 const ROUTE_ROAD: PackedVector3Array = [
-	Vector3(1492.4, 0.1, 51.2), Vector3(1521.7, 0.1, 55.5), Vector3(1600.0, 0.1, 66.0), Vector3(1691.2, 0.1, 76.8),
-	Vector3(1745.6, 0.1, 82.3),
+	Vector3(1492.4, 0.1, 51.2), Vector3(1521.7, 0.1, 55.5), Vector3(1600.0, 0.1, 66.0), Vector3(1680.4, 0.1, 75.3),
 ]
-const ROUTE_TREE: PackedVector3Array = [Vector3(1745.6, 0.1, 82.3), Vector3(1748.0, 0.1, 94.0), Vector3(1751.6, 0.8, 101.8)]
-const WAIT_SPOT: Vector3 = Vector3(1745.6, 0.1, 82.3)
 const PUSH_SPEED: float = 1.5
 ## After the station he sets off this long after the last words, so nobody is left putting their bike away.
 const LEAVE_SECONDS: float = 5.0
@@ -74,15 +76,15 @@ const ARRIVE_SPEED: float = 1.5
 ## Somebody this near the end of the way (metres, flat) has arrived there: he finishes it and waits for them.
 const ARRIVE_NEAR: float = 25.0
 ## The toilet door (model coordinates): he reaches for it, then it swings.
-const WC_DOOR: Vector3 = Vector3(1580.45, 10.2, -102.8)
+const WC_DOOR: Vector3 = Vector3(1572.77, 10.2, -104.46)
+## The creature shows in the window this long before he runs out.
+const TENTACLES_BEFORE: float = 6.0
+## After his last word on the road, this long until the picture cuts to the evening.
+const SKIP_AFTER_SECONDS: float = 3.0
 const REACH_SECONDS: float = 0.7
 const OPEN_AFTER: float = 1.4
 ## The moment he stands frozen in the doorway before he runs.
 const FRIGHT_SECONDS: float = 0.5
-## After the recording, this long until somebody looks back up the road.
-const LOOK_BACK_SECONDS: float = 6.0
-## Behind the tree: silence, the whistle, the cry.
-const SILENCE_SECONDS: float = 12.0
 const DOOR_PATH: NodePath = ^"RiversideFar/DoorWc"
 
 var phase: Phase = Phase.GATHER
@@ -92,17 +94,13 @@ var inside_seconds: float = INSIDE_SECONDS
 
 var friend: RoadFriend
 var narrator: StoryNarrator
-var clues: RoadClues
-var chase: RoadChase
 var cashier: CashierNpc
-## Seconds of silence behind the tree; tests shorten it.
-var silence_seconds: float = SILENCE_SECONDS
 
 var _level: Node3D
 var _line: int = 0
 var _route: PackedVector3Array
 var _busy_clock: float = -100.0
-var _cue: int = 0
+var _tentacles: Node3D
 var _holding: bool = false
 var _hurry_clock: float = 0.0
 
@@ -135,20 +133,19 @@ func _ready() -> void:
 	set_physics_process(multiplayer.is_server())
 	multiplayer.peer_connected.connect(_on_peer)
 	RoadScenes.register()
-	clues = RoadClues.create(_level)
-	clues.camera_taken.connect(_on_camera_taken)
-	chase = RoadChase.create(_level, narrator)
 	var station: Node3D = _level.get_node(^"RiversideFar") as Node3D
 	(station.find_child("npc_cashier_placeholder", true, false) as Node3D).visible = false
 	cashier = CashierNpc.create(station, narrator, CASHIER_AT, CASHIER_YAW)
 	cashier.take_register(station)
+	# What is in the window of the toilet is only there while he is in the room (the door is shut).
+	_tentacles = station.find_child("event_wc_tentacles", true, false) as Node3D
+	if _tentacles != null:
+		_tentacles.visible = false
 
 
 func _on_peer(peer_id: int) -> void:
 	if multiplayer.is_server():
 		friend.send_state(peer_id)
-		clues.send_state(peer_id)
-		_apply_hidden.rpc_id(peer_id, not friend.visible)
 
 
 func _physics_process(delta: float) -> void:
@@ -178,6 +175,8 @@ func tick(delta: float) -> void:
 		Phase.GOING_IN:
 			_going_in()
 		Phase.INSIDE:
+			if _tentacles != null and phase_time >= inside_seconds - TENTACLES_BEFORE:
+				_tentacles.visible = true
 			if phase_time >= inside_seconds:
 				_scare()
 		Phase.COMING_OUT:
@@ -208,26 +207,29 @@ func tick(delta: float) -> void:
 			if not friend.is_moving:
 				friend.mount()
 				narrator.say(SPEAKER, "FR_ON")
-				_go(ROUTE_ROAD, RIDE_SPEED, Phase.TO_TREE)
-		Phase.TO_TREE:
+				_go(ROUTE_ROAD, RIDE_SPEED, Phase.TO_SKIP)
+		Phase.TO_SKIP:
 			_follow(team, delta, RIDE_SPEED)
 			if not friend.is_moving and _all_within(team, friend.global_position, NEAR_TEAM):
-				friend.dismount(Transform3D(Basis(Vector3.UP, friend.rotation.y), friend.global_position + friend.global_basis.x))
-				narrator.say(SPEAKER, "FR_TREE")
-				_enter(Phase.AT_TREE)
-		Phase.AT_TREE:
-			if phase_time >= 4.0:
-				_go(ROUTE_TREE, WALK_SPEED, Phase.BEHIND_TREE)
-		Phase.BEHIND_TREE:
-			if not friend.is_moving:
-				_apply_hidden.rpc(true)
-				_cue = 0
-				_enter(Phase.SILENCE)
-		Phase.SILENCE:
-			_silence()
-		Phase.TAKEN:
-			if phase_time >= LOOK_BACK_SECONDS and chase.stage == RoadChase.Stage.IDLE:
-				chase.begin()
+				narrator.say(SPEAKER, "FR_DUSK")
+				_enter(Phase.SKIP)
+		Phase.SKIP:
+			if phase_time >= SKIP_AFTER_SECONDS and _level.has_method(&"cut_to_steppe"):
+				phase_time = -INF
+				_level.call(&"cut_to_steppe")
+
+
+## What DreadDirector asks: the cow is never shown on these maps, nothing is scripted silent, no corn grows near yet.
+func dread_cow_shown() -> bool:
+	return false
+
+
+func dread_quiet() -> bool:
+	return false
+
+
+func dread_corn() -> bool:
+	return false
 
 
 ## The level moved everyone to the second location.
@@ -331,7 +333,7 @@ func _shopping(team: Array[Player]) -> void:
 	var at_counter: bool = team.any(func(player: Player) -> bool: return player.global_position.distance_to(counter) < 3.5)
 	if phase_time < 3.0 or not (at_counter or phase_time >= SHOP_SECONDS):
 		return
-	_go(WAY_IN.slice(0, 4), WALK_SPEED, Phase.TO_DOOR)
+	_go(WAY_IN.slice(0, AT_DOOR_INDEX + 1), WALK_SPEED, Phase.TO_DOOR)
 
 
 ## He takes the handle himself. With somebody already in there he waits outside and says so.
@@ -350,7 +352,7 @@ func _at_door() -> void:
 		friend.reach_for(RiversideKit.to_world(WC_DOOR))
 	if phase_time >= OPEN_AFTER:
 		friend.reach_for(Vector3.INF)
-		_go(WAY_IN.slice(3), WALK_SPEED, Phase.GOING_IN)
+		_go(WAY_IN.slice(AT_DOOR_INDEX), WALK_SPEED, Phase.GOING_IN)
 
 
 func _tell_busy() -> void:
@@ -376,6 +378,8 @@ func _going_in() -> void:
 func _scare() -> void:
 	var door: Door = _level.get_node(DOOR_PATH) as Door
 	narrator.cue(AiSfx.file("scream_toilet"), friend.global_position + Vector3.UP * 1.4, 0.0, 1.0, 60.0)
+	if _tentacles != null:
+		_tentacles.visible = false
 	door.lock(false)
 	door.swing(true, friend.global_position, Door.SLAM_SECONDS)
 	var way: PackedVector3Array = on_ground(WAY_IN)
@@ -383,46 +387,6 @@ func _scare() -> void:
 	friend.start(way, 0.0)
 	narrator.say(SPEAKER, "FR_OUT_1")
 	_enter(Phase.COMING_OUT)
-
-
-## Nothing, then somebody whistling, then his cry cut short.
-func _silence() -> void:
-	var tree: Vector3 = RiversideKit.to_world(ROUTE_TREE[2])
-	if _cue == 0 and phase_time >= silence_seconds:
-		_cue = 1
-		narrator.cue(RoadScenes.WHISTLE, tree + Vector3(3.0, 1.0, 0.0), 2.0, 1.0, 90.0)
-	elif _cue == 1 and phase_time >= silence_seconds + 3.4:
-		_cue = 2
-		narrator.cue(AiSfx.file("scream_far"), tree + Vector3.UP, 4.0, 1.0, 120.0)
-	elif _cue == 2 and phase_time >= silence_seconds + 5.4:
-		clues.show_clues()
-		narrator.player_line("FR_WHERE", tree)
-		_enter(Phase.FIND)
-
-
-## He is gone: nobody sees or bumps into him any more.
-@rpc("authority", "call_local", "reliable")
-func _apply_hidden(is_hidden: bool) -> void:
-	friend.visible = not is_hidden
-	if is_hidden:
-		(friend.get_node(^"Solid") as AnimatableBody3D).collision_layer = 0
-
-
-func _on_camera_taken(player: Player) -> void:
-	if phase != Phase.FIND:
-		return
-	_enter(Phase.TAPE)
-	narrator.player_line("FR_CAMERA", player.global_position)
-	var scene: CutscenePlayer = CutscenePlayer.play_story_scene(_level, RoadScenes.TAPE)
-	if scene == null:
-		_tape_over()
-	else:
-		scene.finished.connect(func(_id: StringName, _skipped: bool) -> void: _tape_over(), CONNECT_ONE_SHOT)
-
-
-func _tape_over() -> void:
-	narrator.player_line("FR_TAKEN", friend.global_position)
-	_enter(Phase.TAKEN)
 
 
 func _go(route: PackedVector3Array, speed: float, next: Phase, local: bool = true) -> void:
