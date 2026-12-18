@@ -10,23 +10,24 @@ const COLOUR: Color = Color(1.0, 0.78, 0.42)
 const WHISTLE: String = "res://assets/audio/sfx/whistle.wav"
 const HUM: String = "res://assets/audio/sfx/farmer_hum.wav"
 const TAPE_SECONDS: float = 19.0
-## Where he stood (model coordinates).
-const SPOT: Vector3 = Vector3(1750.3, 0.8, 101.4)
 
 
 static func register() -> void:
 	CutsceneLibrary.register(TAPE, RoadScenes.tape)
 
 
-static func tape(_args: Dictionary = {}) -> CutsceneScript:
-	var spot: Vector3 = RiversideKit.to_world(SPOT)
+## `args`: "spot" (world: where he stood) and "away" (the horizontal direction from the road into the field behind him).
+static func tape(args: Dictionary = {}) -> CutsceneScript:
+	var spot: Vector3 = args.get("spot", Vector3.ZERO) as Vector3
+	var away: Vector3 = (args.get("away", Vector3.BACK) as Vector3) * Vector3(1.0, 0.0, 1.0)
+	away = away.normalized() if away.length() > 0.01 else Vector3.BACK
+	var side: Vector3 = away.cross(Vector3.UP)
 	var eye: Vector3 = spot + Vector3.UP * 1.55
-	# Away from the road: the model's +Z is the field behind the tree.
-	var field: Vector3 = RiversideKit.to_world(SPOT + Vector3(-9.0, 1.2, 14.0))
-	var further: Vector3 = RiversideKit.to_world(SPOT + Vector3(8.0, 1.0, 15.0))
-	var behind: Vector3 = RiversideKit.to_world(SPOT + Vector3(-2.0, 1.3, -6.0))
+	var field: Vector3 = spot + away * 14.0 + side * -9.0 + Vector3.UP * 1.2
+	var further: Vector3 = spot + away * 15.0 + side * 8.0 + Vector3.UP * 1.0
+	var behind: Vector3 = spot - away * 6.0 + side * -2.0 + Vector3.UP * 1.3
 	var ground: Vector3 = spot + Vector3.UP * 0.18
-	var sky: Vector3 = RiversideKit.to_world(SPOT + Vector3(0.6, 6.0, 1.2))
+	var sky: Vector3 = spot + away * 1.2 + side * 0.6 + Vector3.UP * 6.0
 	var s: CutsceneScript = CutsceneScript.new(TAPE)
 	s.fade(0.0, 0.0)
 	s.camera(eye, field, 0.0, 58.0)

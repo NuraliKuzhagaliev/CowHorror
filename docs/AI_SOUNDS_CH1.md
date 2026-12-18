@@ -36,9 +36,9 @@ WAV where an old WAV path is kept, Ogg Vorbis q6 for new files.
 | Sound | File(s) | Played by |
 |---|---|---|
 | Far call of the cow (B style) | `sfx/ai/cow_far_1..3.ogg` | `StoryNarrator.MOO` ("ai:cow_far"): cow blocking the road, prowling the corn edge; `DreadDirector` far calls |
-| Plain moo (A style) | `sfx/ai/cow_moo_1..2.ogg`, `sfx/cow_moo.wav` | `RoadChase` first sight under the lamp; herd cows |
-| Bellow before the charge | `sfx/ai/cow_alert_1..2.ogg` | `Zorka` bellow (ALERT, WINDUP) for every cow monster; `RoadChase` chase start |
-| Close growl | `sfx/ai/cow_growl_1..3.ogg` | `RoadChase` (noticed again in the corn, caught without a kill scene) |
+| Plain moo (A style) | `sfx/ai/cow_moo_1..2.ogg`, `sfx/cow_moo.wav` | `SteppeStory` cow at the bikes and on the hill; herd cows |
+| Bellow before the charge | `sfx/ai/cow_alert_1..2.ogg` | `Zorka` bellow (ALERT, WINDUP) for every cow monster; `SteppeStory` the cow shown at the bikes |
+| Close growl | `sfx/ai/cow_growl_1..3.ogg` | `SteppeStory` (breaking the bikes, the charge, caught without a kill scene) |
 | Cow bell | `sfx/ai/cow_bell_1..4.ogg`, `sfx/cow_bell.wav` | `Zorka` bell, `StoryNarrator.BELL` ("ai:cow_bell"); older scenes keep the single WAV |
 | Chase breathing and growl (loop) | `sfx/cow/cow_chase_loop.wav` | `Zorka` while hunting (CHASE, CHARGE, RECOVER, SEARCH) via `CowSfx` |
 | Gallop (loop) | `sfx/ai/cow_hooves_loop.ogg` | `Zorka` while she runs faster than 3 m/s |

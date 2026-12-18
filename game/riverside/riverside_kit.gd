@@ -150,12 +150,12 @@ static func _place_model(parent: Node3D, scene: PackedScene, holder_name: String
 	holder.transform = Transform3D(Basis(Vector3.UP, TURN), OFFSET)
 	var model: Node3D = scene.instantiate() as Node3D
 	holder.add_child(model)
-	_two_sided_collision(model)
+	two_sided_collision(model)
 	PsxMaterial.apply_to(model)
 	# Grass, reeds, bushes, tree crowns and the fields move in the wind; stalks right in front of the eyes dither away,
 	# so riding through the corn never puts the view inside a leaf (the artist's note for the field).
 	WindSway.apply_to(model, Vector2(CORN_GONE, CORN_WHOLE))
-	_build_lights_and_led(holder)
+	build_lights_and_led(holder)
 	parent.add_child(holder)
 	return holder
 
@@ -214,14 +214,14 @@ static func _clip(polygon: PackedVector3Array, normal: Vector3, limit: float) ->
 
 
 ## Collision from a glb is one sided: without this the invisible walls can be walked into from behind.
-static func _two_sided_collision(model: Node3D) -> void:
+static func two_sided_collision(model: Node3D) -> void:
 	for node: Node in model.find_children("*", "CollisionShape3D", true, false):
 		var shape: ConcavePolygonShape3D = (node as CollisionShape3D).shape as ConcavePolygonShape3D
 		if shape != null:
 			shape.backface_collision = true
 
 
-static func _build_lights_and_led(holder: Node3D) -> void:
+static func build_lights_and_led(holder: Node3D) -> void:
 	var segments: Array[MeshInstance3D] = []
 	var anchors: Array[Node3D] = []
 	for node: Node in holder.find_children("*", "", true, false):

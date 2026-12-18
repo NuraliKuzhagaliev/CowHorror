@@ -27,7 +27,7 @@ const BRIDGE_WALK: AABB = AABB(Vector3(-17.3, 3.0, -1107.0), Vector3(81.3, 9.0, 
 const MSG_CUT: String = "MSG_MAP_CUT"
 ## The second cut, after the bridge: the story goes on in the steppe level (Main.LEVELS), at night.
 const MSG_LATER: String = "MSG_MAP_LATER"
-const STEPPE_LEVEL: int = 13
+const STEPPE_LEVEL: int = SteppeStory.LEVEL_INDEX
 ## The black screen with its line holds this long before the next level is asked for.
 const STEPPE_CUT_SECONDS: float = 2.2
 ## The fade of the time skip: into black, the pause in black (when everyone is moved), out again.
