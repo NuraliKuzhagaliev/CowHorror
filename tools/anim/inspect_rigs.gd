@@ -1,7 +1,7 @@
 extends SceneTree
 
 func _init() -> void:
-	for path: String in ["res://assets/models/characters/timur.glb", "res://assets/models/characters/alina.glb", "res://assets/models/characters/danil.glb", "res://assets/models/characters/kira.glb"]:
+	for path: String in ["res://assets/models/characters/timur.glb"]:
 		var m: Node3D = (load(path) as PackedScene).instantiate()
 		root.add_child(m)
 		print("== ", path, " scale ", m.scale, " rot ", m.rotation_degrees)
