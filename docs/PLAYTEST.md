@@ -1,26 +1,93 @@
-# Playtest with friends (development build)
+# Playtest with friends
 
-Status 2026-12-15: all four chapters are playable from the main menu (Chapters list or Continue). Real two-PC play has NOT been done yet.
+Branch to test: `stage-3-steam`. Everyone needs the same version of the branch (same last commit), otherwise the
+game can behave differently on different machines.
 
-## What every player needs
-- Windows, Godot 4.7.2 (Standard, not .NET) and a copy of the project folder (git clone of the private repo, `git lfs pull`), OR the exported .exe when one exists
-  (none yet: export templates are not installed on the developer PC).
-- For the Steam route: Steam running and signed in, the players are Steam friends. The game uses app id 480 (Spacewar) from `steam_appid.txt`
-  next to the project / exe; it is for development only and must never ship.
+## 0. What the host (the developer) does once
 
-## Route A: Steam (recommended)
-1. Everybody starts the game (F5 in the editor, or the exe).
-2. The host presses "Host through Steam" in the main menu; the lobby opens.
-3. The host presses "Invite friends" and picks each friend (or uses the Steam overlay: Shift+Tab, friends list, Invite to game).
-4. Friends accept the invitation (a Steam notification) and land in the lobby.
-5. Everybody picks a free character slot (Timur, Alina, Danil, Kira) and presses "Ready"; the host presses "Start".
-6. The chapter chosen in the host's menu loads (chapter 1 "The Station" begins at the riverside bridge).
+1. GitHub -> the CowHorror repository -> Settings -> Collaborators -> Add people: add every friend by GitHub name.
+   The repository is private; without this nobody can clone it. Each friend accepts the invitation by email/GitHub.
+2. Before every playtest make sure the latest work is pushed:
+   ```powershell
+   cd D:\CowHorror
+   git status
+   git push origin stage-3-steam
+   ```
+3. Tell the friends the last commit (short id) so they can compare: `git log --oneline -1`.
 
-## Route B: direct address (no Steam)
-1. The host starts the game, then Esc, Multiplayer (test tools), Host (port 24680, UDP). Or run `godot --path . -- --host`.
-2. Friends type the host's address in "Join by address" and press Join (or `--join ADDRESS`).
-3. Same network: the host's local IP (ipconfig). Over the internet: a VPN such as ZeroTier or Radmin on every PC, or forward UDP 24680 on the host's router.
+## 1. New friend: first install
 
-## What to watch
-- F3 shows FPS and ping. Write down where somebody falls through the ground, gets stuck, or where nothing is placed.
-- Checkpoints save on the host; "Continue" resumes the last one.
+Install (once):
+- Godot **4.7.2 stable**, the standard build (not .NET): https://godotengine.org/download/archive/
+- Git for Windows (it brings Git LFS): https://git-scm.com/download/win
+- Steam (running and logged in) if you play through Steam.
+
+Then in PowerShell, in the folder where the game should live:
+```powershell
+git lfs install
+git clone -b stage-3-steam https://github.com/NuraliKuzhagaliev/CowHorror.git
+cd CowHorror
+git lfs pull
+```
+Open Godot 4.7.2 -> Import -> pick `CowHorror\project.godot` -> Import & Edit. The first import takes several
+minutes (models and sounds); wait until the progress bar at the top right ends. Press **F5** to run.
+
+## 2. Friend with an old copy: update
+
+Close Godot first. In PowerShell, in the game folder:
+```powershell
+git status
+```
+- Nothing listed (or only "untracked" files): go on.
+- Files listed as `modified` that you did not change on purpose: `git restore .` (throws away your edits to
+  tracked files; untracked files stay).
+
+```powershell
+git fetch origin
+git checkout stage-3-steam
+git pull origin stage-3-steam
+git lfs pull
+```
+Open the project in Godot 4.7.2 and wait for the re-import (a few minutes after big updates). If something is
+broken after an update and `git status` is clean, delete the hidden folder `.godot` inside the game folder and open
+the project again (it is rebuilt, takes longer). If nothing helps: delete the whole folder and do step 1 again.
+
+Check you have the same version as the host:
+```powershell
+git log --oneline -1
+```
+
+## 3. Playing together
+
+Start the game with F5 in Godot. Main menu buttons: **Play solo**, **Continue**, **Host through Steam**,
+**Join by address**, join by **Lobby code**, **Chapters**.
+
+### Way A: Steam (the app id is the test one, 480)
+1. Everybody runs Steam. The host and the friends are friends in Steam.
+2. Host: **Host through Steam**. In the lobby screen press Invite and pick the friend, or give them the lobby code.
+3. Friend: accept the Steam invite, or enter the lobby code in the code field and press Join.
+4. In the lobby everybody picks a character, presses Ready, the host presses Start.
+
+### Way B: by IP (if Steam does not connect)
+The game port is **24680** (TCP/UDP). The easiest way over the internet is a virtual network:
+1. Everybody installs Radmin VPN (https://www.radmin-vpn.com), the host creates a network, friends join it.
+2. The host shows their Radmin address (looks like `26.x.x.x`).
+3. Host starts a game as host. Friends: **Join by address**, type the Radmin address of the host, press Join.
+(Without a VPN the host must forward port 24680 on the router and give the friends the public IP.)
+
+## 4. Starting at the right place
+
+- **Chapters** in the main menu starts a chapter directly; chapter 1 is the new one (station, bridge, steppe).
+- The host chooses; the others follow into the same level.
+
+## 5. What to report
+
+Send the host: what you did before it broke, the chapter and place, a screenshot or a short video, and if the game
+printed errors, the log. Where the log is: in Godot at the bottom, the **Output** tab (copy all). Also say how many
+players were in the game and who was the host.
+
+## Known limits of this test build
+
+- Chapter 1 ends at the field before the farm; the next chapter still uses the old level.
+- Two-player (network) play was not yet verified by the developer: expect bugs and report them.
+- Sounds were generated and not checked by ear by the developer: tell what sounds wrong.
