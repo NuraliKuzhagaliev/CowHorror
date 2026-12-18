@@ -89,7 +89,7 @@ func test_the_ride_the_station_and_the_scare() -> void:
 	assert_true(door.is_open and not door.is_locked, "he leaves the door standing open")
 	var bikes: Vector3 = RiversideKit.to_world(RiversideStory.PARKING)
 	assert_lt(_story.friend.global_position.distance_to(bikes), 2.5, "he runs all the way back to the bikes")
-	_player.global_position = RiversideKit.to_world(Vector3(1582.5, 9.4, -102.8))
+	_player.global_position = RiversideKit.to_world(Vector3(1572.0, 9.4, -106.0))
 	await _wait_for(RiversideStory.Phase.LEAVE, 6.0)
 	assert_eq(_story.phase, RiversideStory.Phase.LEAVE)
 	for key: String in ["FR_PARK", "FR_OUT_1", "FR_NOTHING", "FR_GO"]:
@@ -119,14 +119,14 @@ func test_he_goes_round_a_player_in_his_way() -> void:
 	assert_gt(nearest, 0.65, "closest their middles came, metres")
 
 
-## Every new way of his goes through open air: back to the bridge, over it, down the road and behind the tree.
-func test_the_ways_to_the_tree_go_through_no_wall() -> void:
+## Every new way of his goes through open air: back to the bridge, over it and down the road to the time skip.
+func test_the_ways_to_the_time_skip_go_through_no_wall() -> void:
 	var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
 	var skip: Array[RID] = [_player.get_rid(), (_story.friend.get_node(^"Solid") as AnimatableBody3D).get_rid()]
 	for node: Node in _level.find_children("Bike*", "", false, false):
 		skip.append((node as CollisionObject3D).get_rid())
 	for named: Array in [["back", RiversideStory.ROUTE_BACK], ["over", RiversideStory.ROUTE_OVER],
-			["road", RiversideStory.ROUTE_ROAD], ["tree", RiversideStory.ROUTE_TREE]]:
+			["road", RiversideStory.ROUTE_ROAD]]:
 		var way: PackedVector3Array = _story.on_ground(named[1])
 		var hits: PackedStringArray = []
 		for index: int in way.size() - 1:
@@ -140,16 +140,15 @@ func test_the_ways_to_the_tree_go_through_no_wall() -> void:
 		assert_eq(hits.size(), 0, "%s way: %s" % [named[0], "; ".join(hits.slice(0, 4))])
 
 
-func test_over_the_bridge_to_the_tree_and_the_recording() -> void:
+func test_over_the_bridge_and_down_the_road_to_the_time_skip() -> void:
 	_player.set_physics_process(false)
-	_story.silence_seconds = 1.0
 	_story.friend.mount()
 	_story.set("phase", RiversideStory.Phase.LEAVE)
 	_story.set("phase_time", 100.0)
 	var friend: RoadFriend = _story.friend
 	var saw_walking: bool = false
 	for tick: int in 60 * 60:
-		if _story.phase == RiversideStory.Phase.SILENCE:
+		if _story.phase == RiversideStory.Phase.SKIP:
 			break
 		# The team keeps right behind him, and his rides are hurried along.
 		_player.global_position = friend.global_position + Vector3(0.0, 0.2, 0.0) + friend.global_basis.z * 1.5
@@ -171,21 +170,7 @@ func test_over_the_bridge_to_the_tree_and_the_recording() -> void:
 			friend.distance += 0.2
 		await wait_physics_frames(1)
 	assert_true(saw_walking, "he walked his bike over the bridge")
-	assert_eq(_story.phase, RiversideStory.Phase.SILENCE, "he went behind the tree")
-	assert_false(friend.visible, "and is gone")
-	await _wait_for(RiversideStory.Phase.FIND, 12.0)
-	assert_true(_story.clues.shown, "what is left of him shows")
-	var camera: Node3D = _story.clues.get_node(^"CameraZone") as Node3D
-	_player.global_position = camera.global_position + Vector3(0.0, 0.0, 1.0)
-	var scenes_on: bool = CutscenePlayer.enabled
-	CutscenePlayer.enabled = true
-	(camera.get_node(^"Interactable") as Interactable).interact(_player)
-	await wait_physics_frames(5)
-	assert_true(CutscenePlayer.is_any_running(), "the recording is on screen")
-	assert_eq(_story.phase, RiversideStory.Phase.TAPE)
-	await _wait_for(RiversideStory.Phase.TAKEN, RoadScenes.TAPE_SECONDS + 5.0)
-	assert_eq(_story.phase, RiversideStory.Phase.TAKEN, "the recording played to its end")
-	CutscenePlayer.enabled = scenes_on
+	assert_eq(_story.phase, RiversideStory.Phase.SKIP, "they reached the place of the time skip")
 	_player.set_physics_process(true)
-	for key: String in ["FR_WALK", "FR_TREE", "FR_WHERE", "FR_CAMERA", "FR_TAKEN"]:
+	for key: String in ["FR_WALK", "FR_ON", "FR_DUSK"]:
 		assert_has(_story.narrator.heard, key)

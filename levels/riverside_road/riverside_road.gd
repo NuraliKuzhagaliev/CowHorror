@@ -25,6 +25,11 @@ const PLUGS: Array[AABB] = [
 ## The broken bridge and its approach (world): bikes are only walked here.
 const BRIDGE_WALK: AABB = AABB(Vector3(-17.3, 3.0, -1107.0), Vector3(81.3, 9.0, 24.0))
 const MSG_CUT: String = "MSG_MAP_CUT"
+## The second cut, after the bridge: the story goes on in the steppe level (Main.LEVELS), at night.
+const MSG_LATER: String = "MSG_MAP_LATER"
+const STEPPE_LEVEL: int = SteppeStory.LEVEL_INDEX
+## The black screen with its line holds this long before the next level is asked for.
+const STEPPE_CUT_SECONDS: float = 2.2
 ## The fade of the time skip: into black, the pause in black (when everyone is moved), out again.
 const FADE_SECONDS: float = 1.2
 const BLACK_SECONDS: float = 1.8
@@ -133,6 +138,16 @@ func cut_to_far() -> void:
 	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
 		if is_ancestor_of(node):
 			(node as Vehicle).roll(RiversideStory.RIDE_SPEED)
+
+
+## Host: the time skip after the bridge. The picture fades out with a line and the story goes on in the steppe level.
+func cut_to_steppe() -> void:
+	if not multiplayer.is_server():
+		return
+	card.rpc(MSG_LATER, true)
+	await get_tree().create_timer(FADE_SECONDS + STEPPE_CUT_SECONDS).timeout
+	if is_inside_tree() and ChapterDirector.current != null:
+		ChapterDirector.current.level_requested.emit(STEPPE_LEVEL)
 
 
 func _move_team() -> void:

@@ -192,6 +192,7 @@ MSG_DEEP_WATER,The water is too deep. You get back to the shore.,Слишком 
 MSG_UNSTUCK,You wriggle free.,Вы выбираетесь из тесноты.
 MSG_BOUNDS_EDGE,There is nothing out there.,Там ничего нет.
 MSG_MAP_CUT,Evening...,Вечер...
+MSG_MAP_LATER,Later...,Позже...
 PROMPT_RIDE_BIKE,Ride  (T: walk it),Сесть  (T — вести рядом)
 MSG_BIKE_TAKEN,You walk the bike. T: let go.,Вы ведёте велосипед. T — отпустить.
 FR_RIDE_1,"Nice evening. We will be in the village before dark.","Хороший вечер. До темноты будем в деревне."
@@ -209,6 +210,13 @@ PROMPT_WATCH_TAPE,"Watch the recording","Посмотреть запись"
 FR_WALK,"Off the bikes. Walk them, and stay away from the edge.","Слезаем. Велики ведём в руках, к краю не подходим."
 FR_ON,"Over. Down the old road, away from the city.","Перебрались. Дальше по старой дороге, от города."
 FR_TREE,"Hang on, I need to go. Wait here, I will be quick.","Стойте, мне надо. Подождите тут, я быстро."
+FR_DUSK,"Keep going. The village is still far.","Едем дальше. До деревни ещё далеко."
+FR_STOP,"Stop! Bikes on the roadside. I cannot hold it any longer.","Стой! Велики на обочину. Я больше не могу терпеть."
+FR_RESIST,"No. I am not going back there. Not toward that.","Нет. Я туда не пойду. Не к этому."
+FR_HERD,"Do not go in among them. Something is wrong with that herd.","Не лезьте к ним. С этим стадом что-то не так."
+FR_FIELD,"The path is trampled. Into the corn, run!","Тропа вытоптана. В кукурузу, бегом!"
+FR_LOOKED,"It is gone. It was standing right there.","Её нет. Она же только что стояла."
+FR_FARM,"A light! There is a farm ahead!","Свет! Впереди ферма!"
 FR_WHERE,"Arman?! ARMAN!","Арман?! АРМАН!"
 FR_CAMERA,"His camera. It was still recording.","Его камера. Она ещё писала."
 FR_TAKEN,"Somebody took him. We have to get out of here.","Его кто-то утащил. Надо валить отсюда."

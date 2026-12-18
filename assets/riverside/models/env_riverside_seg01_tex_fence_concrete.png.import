@@ -3,19 +3,18 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://oij0ki2w5b7i"
-path.s3tc="res://.godot/imported/env_riverside_seg01_tex_fence_concrete.png-065d015099e6085eadb1ec808b095d5c.s3tc.ctex"
+path="res://.godot/imported/env_riverside_seg01_tex_fence_concrete.png-065d015099e6085eadb1ec808b095d5c.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "7c1901d912bc4b37a1d3906ecd3cb672"
+"md5": "f3623718f1cb37ab5cc4cb06f1e81947"
 }
 
 [deps]
 
 source_file="res://assets/riverside/models/env_riverside_seg01_tex_fence_concrete.png"
-dest_files=["res://.godot/imported/env_riverside_seg01_tex_fence_concrete.png-065d015099e6085eadb1ec808b095d5c.s3tc.ctex"]
+dest_files=["res://.godot/imported/env_riverside_seg01_tex_fence_concrete.png-065d015099e6085eadb1ec808b095d5c.ctex"]
 
 [params]
 

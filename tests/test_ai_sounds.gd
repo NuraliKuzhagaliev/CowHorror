@@ -49,16 +49,13 @@ func test_the_narrator_turns_a_set_into_a_speaker() -> void:
 # ---------------------------------------------------------------- dread sounds
 
 func test_dread_sounds_only_at_night_with_the_cow_out_of_sight_and_no_scripted_quiet() -> void:
-	assert_true(DreadDirector.is_allowed(true, false, RiversideStory.Phase.SHOPPING))
-	assert_false(DreadDirector.is_allowed(false, false, RiversideStory.Phase.SHOPPING), "evening")
-	assert_false(DreadDirector.is_allowed(true, true, RiversideStory.Phase.TAKEN), "she is hunting")
-	for phase: RiversideStory.Phase in DreadDirector.QUIET_PHASES:
-		assert_false(DreadDirector.is_allowed(true, false, phase), "quiet phase %d" % phase)
+	assert_true(DreadDirector.is_allowed(true, false, false))
+	assert_false(DreadDirector.is_allowed(false, false, false), "evening")
+	assert_false(DreadDirector.is_allowed(true, true, false), "she is hunting")
+	assert_false(DreadDirector.is_allowed(true, false, true), "a scripted quiet")
 
 
 func test_the_stalker_only_where_the_corn_grows() -> void:
-	assert_false(DreadDirector.corn_near(RiversideStory.Phase.CROSSING))
-	assert_true(DreadDirector.corn_near(RiversideStory.Phase.TO_TREE))
 	for step: int in range(100):
 		assert_ne(DreadDirector.pick(step / 100.0, false), DreadDirector.Kind.STALKER)
 

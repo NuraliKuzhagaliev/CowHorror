@@ -6,7 +6,7 @@ extends RefCounted
 ## until the end of its bike path meets the first steppe road at the world origin.
 
 const MODEL: PackedScene = preload("res://assets/riverside/models/env_riverside_seg01.glb")
-## Location 2 (petrol station, broken bridge, lone tree, corn): the artist's one piece, X 1360..1960 in the same frame.
+## Location 2 (petrol station, broken bridge, the road after it): the artist's one piece, X 1360..1960 in the same frame.
 const FAR_MODEL: PackedScene = preload("res://assets/riverside/models/env_riverside_seg02.glb")
 ## Where the artist's `spawn_seg02` stands (model coordinates).
 const FAR_SPAWN_LOCAL: Vector3 = Vector3(1368.5, 9.6, -78.6)
@@ -36,7 +36,7 @@ const CORN_WHOLE: float = 3.5
 const DOOR: PackedScene = preload("res://game/interaction/door.tscn")
 ## The model's door leaves and how far to turn each so that it runs along +X from its hinge, as `Door` expects.
 const DOORS: Dictionary[String, float] = {
-	"azs_door_wc": PI / 2.0, "azs_wc_stall_door_1": 0.0, "azs_wc_stall_door_2": 0.0,
+	"azs_door_wc": 0.0,
 }
 ## The artist's wall along the water runs straight across the far end of the broken bridge. Above this height and
 ## between these model X positions it is cut away (the deck has its own side walls).
@@ -55,6 +55,11 @@ const SODIUM_ENERGY: float = 2.5
 const PARK_ENERGY: float = 1.6
 
 
+## A world point in the model's own coordinates (the inverse of to_world).
+static func to_model(world: Vector3) -> Vector3:
+	return Transform3D(Basis(Vector3.UP, TURN), OFFSET).affine_inverse() * world
+
+
 ## A point of the model in the world: both pieces share one frame.
 static func to_world(local: Vector3) -> Vector3:
 	return Transform3D(Basis(Vector3.UP, TURN), OFFSET) * local
@@ -71,11 +76,9 @@ static func place(parent: Node3D, open_far_end: bool = false) -> Node3D:
 	return holder
 
 
-## Puts location 2 under `parent`. The clues behind the lone tree stay hidden until the story shows them.
+## Puts location 2 (the petrol station, the broken bridge, the road after it) under `parent`.
 static func place_far(parent: Node3D) -> Node3D:
 	var holder: Node3D = _place_model(parent, FAR_MODEL, "RiversideFar")
-	for node: Node in holder.find_children("event_tree_*", "", true, false):
-		(node as Node3D).visible = false
 	_open_bridge_exit(holder)
 	for door_name: String in DOORS:
 		_hang_door(holder, door_name, DOORS[door_name])
@@ -147,12 +150,12 @@ static func _place_model(parent: Node3D, scene: PackedScene, holder_name: String
 	holder.transform = Transform3D(Basis(Vector3.UP, TURN), OFFSET)
 	var model: Node3D = scene.instantiate() as Node3D
 	holder.add_child(model)
-	_two_sided_collision(model)
+	two_sided_collision(model)
 	PsxMaterial.apply_to(model)
 	# Grass, reeds, bushes, tree crowns and the fields move in the wind; stalks right in front of the eyes dither away,
 	# so riding through the corn never puts the view inside a leaf (the artist's note for the field).
 	WindSway.apply_to(model, Vector2(CORN_GONE, CORN_WHOLE))
-	_build_lights_and_led(holder)
+	build_lights_and_led(holder)
 	parent.add_child(holder)
 	return holder
 
@@ -211,14 +214,14 @@ static func _clip(polygon: PackedVector3Array, normal: Vector3, limit: float) ->
 
 
 ## Collision from a glb is one sided: without this the invisible walls can be walked into from behind.
-static func _two_sided_collision(model: Node3D) -> void:
+static func two_sided_collision(model: Node3D) -> void:
 	for node: Node in model.find_children("*", "CollisionShape3D", true, false):
 		var shape: ConcavePolygonShape3D = (node as CollisionShape3D).shape as ConcavePolygonShape3D
 		if shape != null:
 			shape.backface_collision = true
 
 
-static func _build_lights_and_led(holder: Node3D) -> void:
+static func build_lights_and_led(holder: Node3D) -> void:
 	var segments: Array[MeshInstance3D] = []
 	var anchors: Array[Node3D] = []
 	for node: Node in holder.find_children("*", "", true, false):

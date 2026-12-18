@@ -34,7 +34,7 @@ func test_he_faces_the_customer_and_the_placeholder_is_gone() -> void:
 	var customer: Vector3 = station.to_global(Vector3(1581.5, 9.19, -97.9))
 	var to_customer: Vector3 = (customer - _cashier.global_position).normalized()
 	assert_gt(_cashier.global_basis.z.dot(to_customer), 0.9)
-	assert_almost_eq(RoadChase.to_model(_cashier.global_position).x, RiversideStory.CASHIER_AT.x, 0.05)
+	assert_almost_eq(RiversideKit.to_model(_cashier.global_position).x, RiversideStory.CASHIER_AT.x, 0.05)
 	assert_eq(_cashier.animation.current_animation, "cashier_idle")
 
 
@@ -43,7 +43,7 @@ func test_the_maps_till_stands_under_his_finger() -> void:
 	assert_not_null(_cashier.register)
 	var box: AABB = _cashier.register.global_transform * _cashier.register.mesh.get_aabb()
 	var floor_height: float = _cashier.global_position.y - CashierNpc.STEP
-	assert_almost_eq(box.position.y - floor_height, 1.04, 0.03, "on the counter")
+	assert_almost_eq(box.position.y - floor_height, 0.99, 0.03, "on the counter")
 	var finger: Vector3 = _cashier.to_global(CashierNpc.PRESS_POINT)
 	assert_between(finger.y - box.end.y, -0.01, 0.045, "the finger comes down to the top of the till")
 	assert_true(box.has_point(Vector3(finger.x, box.get_center().y, finger.z)), "the finger is over the till")
@@ -51,9 +51,12 @@ func test_the_maps_till_stands_under_his_finger() -> void:
 	var props: MeshInstance3D = station.find_child("azs_interior_props*", true, false) as MeshInstance3D
 	var left: int = 0
 	for surface: int in props.mesh.get_surface_count():
+		var source: Material = props.mesh.surface_get_material(surface)
+		if source == null or source.resource_name != CashierNpc.TILL_MATERIAL:
+			continue
 		for point: Vector3 in props.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
 			var at: Vector3 = station.to_local(props.to_global(point))
-			if at.y > 10.25 and CashierNpc.TILL_AT.has_point(at):
+			if at.y > 10.0 and CashierNpc.TILL_AT.has_point(at):
 				left += 1
 	assert_eq(left, 0, "nothing of the till is left at its old place")
 

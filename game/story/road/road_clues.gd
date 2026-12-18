@@ -6,11 +6,11 @@ extends Node
 signal camera_taken(player: Player)
 
 const PATTERN: String = "event_tree_*"
-## The camera in model coordinates.
-const CAMERA_AT: Vector3 = Vector3(1750.1, 0.7, 102.3)
 const PROMPT: String = "PROMPT_WATCH_TAPE"
 
 var shown: bool = false
+## Where the camera lies (world).
+var camera_at: Vector3 = Vector3.ZERO
 
 var _pieces: Array[Node3D] = []
 var _camera: StaticBody3D
@@ -18,10 +18,12 @@ var _camera: StaticBody3D
 var _lamp: OmniLight3D
 
 
-static func create(level: Node3D) -> RoadClues:
+## `root` holds the model with the `event_tree_*` pieces; `camera_world` is where the camera lies.
+static func create(level: Node3D, root: Node3D, camera_world: Vector3) -> RoadClues:
 	var made: RoadClues = RoadClues.new()
 	made.name = "Clues"
-	for node: Node in (level.get_node(^"RiversideFar") as Node3D).find_children(PATTERN, "", true, false):
+	made.camera_at = camera_world
+	for node: Node in root.find_children(PATTERN, "", true, false):
 		made._pieces.append(node as Node3D)
 	level.add_child(made)
 	return made
@@ -45,7 +47,7 @@ func _ready() -> void:
 			camera_taken.emit(player))
 	_camera.add_child(use)
 	add_child(_camera)
-	_camera.global_position = RiversideKit.to_world(CAMERA_AT)
+	_camera.global_position = camera_at
 	_lamp = OmniLight3D.new()
 	_lamp.name = "CamcorderLamp"
 	_lamp.omni_range = 16.0
@@ -53,7 +55,7 @@ func _ready() -> void:
 	_lamp.light_energy = 1.6
 	_lamp.visible = false
 	add_child(_lamp)
-	_lamp.global_position = RiversideKit.to_world(CAMERA_AT + Vector3(0.0, 2.2, 1.5))
+	_lamp.global_position = camera_at + Vector3(0.0, 2.2, 1.5)
 
 
 ## The recording is from before: nothing of what was left is in it, and it has its own light.

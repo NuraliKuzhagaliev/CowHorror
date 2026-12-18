@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dd5p1ufja2mak"
-path.s3tc="res://.godot/imported/env_riverside_seg01_tex_bridge_pier_graffiti_a.png-ffd8c8e4de95b212fcbebf4ec2f1e3a4.s3tc.ctex"
+path="res://.godot/imported/env_riverside_seg01_tex_bridge_pier_graffiti_a.png-ffd8c8e4de95b212fcbebf4ec2f1e3a4.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "f10b2e646615dfdcb7ab5dfdfdcec8a6"
@@ -15,7 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/riverside/models/env_riverside_seg01_tex_bridge_pier_graffiti_a.png"
-dest_files=["res://.godot/imported/env_riverside_seg01_tex_bridge_pier_graffiti_a.png-ffd8c8e4de95b212fcbebf4ec2f1e3a4.s3tc.ctex"]
+dest_files=["res://.godot/imported/env_riverside_seg01_tex_bridge_pier_graffiti_a.png-ffd8c8e4de95b212fcbebf4ec2f1e3a4.ctex"]
 
 [params]
 
