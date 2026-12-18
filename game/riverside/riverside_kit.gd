@@ -77,28 +77,9 @@ static func place_far(parent: Node3D) -> Node3D:
 	for node: Node in holder.find_children("event_tree_*", "", true, false):
 		(node as Node3D).visible = false
 	_open_bridge_exit(holder)
-	_thin_near_corn(holder)
 	for door_name: String in DOORS:
 		_hang_door(holder, door_name, DOORS[door_name])
 	return holder
-
-
-## Stalks right in front of the eyes dither away, so riding through the corn never puts the view inside a leaf.
-## (The artist's note for the field; Godot's own distance fade, so this mesh goes without the PS1 wobble.)
-static func _thin_near_corn(holder: Node3D) -> void:
-	for node: Node in holder.find_children("env_cornfield*", "MeshInstance3D", true, false):
-		var corn: MeshInstance3D = node as MeshInstance3D
-		for surface: int in corn.mesh.get_surface_count():
-			var source: StandardMaterial3D = corn.mesh.surface_get_material(surface) as StandardMaterial3D
-			if source == null:
-				continue
-			var thin: StandardMaterial3D = source.duplicate() as StandardMaterial3D
-			thin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-			thin.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
-			# Gone this near, whole from this far (metres).
-			thin.distance_fade_min_distance = CORN_GONE
-			thin.distance_fade_max_distance = CORN_WHOLE
-			corn.set_surface_override_material(surface, thin)
 
 
 ## The land goes on past an open end of a location: the same meshes mirrored in the plane z = `plane`, only to be
@@ -117,6 +98,11 @@ static func continue_past(holder: Node3D, plane: float, holder_name: String) -> 
 		twin.material_override = source.material_override
 		for surface: int in source.mesh.get_surface_count():
 			twin.set_surface_override_material(surface, source.get_surface_override_material(surface))
+		# The plants of the copy bend from their own roots too (WindSway's per-mesh base and height).
+		for parameter: StringName in [&"base_y", &"height"]:
+			var value: Variant = source.get_instance_shader_parameter(parameter)
+			if value != null:
+				twin.set_instance_shader_parameter(parameter, value)
 		copy.add_child(twin)
 		twin.global_transform = mirror * source.global_transform
 	return copy
@@ -163,6 +149,9 @@ static func _place_model(parent: Node3D, scene: PackedScene, holder_name: String
 	holder.add_child(model)
 	_two_sided_collision(model)
 	PsxMaterial.apply_to(model)
+	# Grass, reeds, bushes, tree crowns and the fields move in the wind; stalks right in front of the eyes dither away,
+	# so riding through the corn never puts the view inside a leaf (the artist's note for the field).
+	WindSway.apply_to(model, Vector2(CORN_GONE, CORN_WHOLE))
 	_build_lights_and_led(holder)
 	parent.add_child(holder)
 	return holder

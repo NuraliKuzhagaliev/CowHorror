@@ -19,7 +19,7 @@ const SETS: Dictionary[String, int] = {
 }
 ## Loops (one file each, played with loop on).
 const LOOPS: Array[String] = [
-	"cow_hooves_loop", "amb_night_field", "amb_dusk_river", "amb_corn_ride", "lamp_buzz_loop",
+	"cow_hooves_loop", "amb_night_field", "amb_dusk_river", "amb_corn_ride", "amb_wind_gusts", "lamp_buzz_loop",
 	"breath_male_heavy", "breath_male_exhausted", "breath_female_heavy", "breath_female_exhausted",
 ]
 

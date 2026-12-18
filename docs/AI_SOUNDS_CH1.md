@@ -43,6 +43,7 @@ WAV where an old WAV path is kept, Ogg Vorbis q6 for new files.
 | Chase breathing and growl (loop) | `sfx/cow/cow_chase_loop.wav` | `Zorka` while hunting (CHASE, CHARGE, RECOVER, SEARCH) via `CowSfx` |
 | Gallop (loop) | `sfx/ai/cow_hooves_loop.ogg` | `Zorka` while she runs faster than 3 m/s |
 | Night field, evening river (loops) | `sfx/ai/amb_night_field.ogg`, `amb_dusk_river.ogg` | `RiversideAmbience` (Ambience bus), dusk before the time skip, night after |
+| Wind gusts (loop) | `sfx/ai/amb_wind_gusts.ogg` | `RiversideAmbience`, level follows `WindField.strength_now()` (the same curve bends corn, grass and trees) |
 | Corn rustle (loop) | `sfx/ai/amb_corn_ride.ogg` | `RiversideAmbience` while the team is led through the corn, level and pitch from the rider's speed |
 | Wind gust (test C) | `sfx/ai/wind_gust_1.ogg` | `DreadDirector` |
 | Something in the corn | `sfx/ai/corn_stalker_1.ogg` | `DreadDirector`, only from the walk to the tree on |
@@ -126,3 +127,11 @@ in one request where variants are needed.
 Новый «режиссёр страха» ночью раз в 45–110 с включает далёкий крик, порыв ветра или шорох в кукурузе. Звуки я не
 слышал, их должен прослушать владелец. Старые скрипты `tools/make_audio_pass.py` и `tools/make_cow_sounds.py`
 перезапишут новые файлы, если их запустить.
+
+## Added later (2026-12-18, wind)
+
+| set | seconds | influence | loop | prompt |
+|---|---|---|---|---|
+| amb_wind_gusts | 16 | 0.55 | yes | Cold night wind moving over an open dry steppe and cornfields. A steady low airy rush with long gusts that swell slowly, peak and fade away, dry corn leaves and tall grass hissing and rustling in each gust, a soft hollow rumble underneath, lonely and uneasy, continuous from the first second to the last. |
+
+Cost 160 credits (10 a second). The file holds one swell; the in-game level follows the wind curve. Unheard.

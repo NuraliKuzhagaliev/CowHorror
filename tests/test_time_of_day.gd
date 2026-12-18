@@ -38,7 +38,10 @@ func test_every_night_preset_is_dark_with_a_cool_moon_and_fog_that_follows_the_s
 		var holder: Node3D = add_child_autofree(Node3D.new())
 		var world: WorldEnvironment = TimeOfDay.build_night(holder, preset as TimeOfDay.Preset)
 		var environment: Environment = world.environment
-		assert_eq(environment.background_mode, Environment.BG_COLOR)
+		assert_eq(environment.background_mode, Environment.BG_SKY, "a sky with stars, not a flat colour")
+		var sky: ShaderMaterial = environment.sky.sky_material as ShaderMaterial
+		assert_almost_eq(float(sky.get_shader_parameter(&"star_amount")), 1.0, 0.001, "the stars are out")
+		assert_lt(environment.fog_sky_affect, 0.3, "the mist leaves the stars visible")
 		assert_lt(_brightness(environment.background_color), 0.06, "a night sky is dark")
 		assert_eq(environment.fog_enabled, Settings.fog_enabled())
 		assert_gt(environment.fog_density, 0.0)

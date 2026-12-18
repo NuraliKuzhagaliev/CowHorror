@@ -28,6 +28,8 @@ const NIGHTS: Dictionary[Preset, Dictionary] = {
 	},
 }
 const MOON_COLOUR: Color = Color(0.6, 0.7, 1.0)
+## How much of the mist's colour the night sky takes: little, so the stars show through even a foggy night.
+const FOG_SKY_AFFECT: float = 0.12
 
 # Chapter 1: a sunset that turns into night.
 const SUNSET_HORIZON: Color = Color(0.85, 0.42, 0.22)
@@ -48,8 +50,11 @@ const DAWN_FOG: Color = Color(0.6, 0.55, 0.5)
 static func build_night(parent: Node, preset: Preset, world_name: String = "WorldEnvironment", moon_name: String = "Moon") -> WorldEnvironment:
 	var look: Dictionary = NIGHTS[preset]
 	var environment: Environment = Environment.new()
-	environment.background_mode = Environment.BG_COLOR
+	# The sky has stars and a few small clouds drifting with the wind; the background colour stays as the base
+	# of the look (and what the dawn blends from).
 	environment.background_color = look["background"]
+	NightSky.attach(environment, _night_sky(look, 1.0))
+	environment.fog_sky_affect = FOG_SKY_AFFECT
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = look["ambient"]
 	environment.ambient_light_energy = look["ambient_energy"]
@@ -108,12 +113,24 @@ static func apply_dusk(sky: ProceduralSkyMaterial, environment: Environment, sun
 	sun.light_color = SUN_COLOUR.lerp(MOON_COLOUR, night)
 
 
+## The sky of a night preset: dark at the top, the colour of the mist at the horizon. `stars` is 0..1.
+static func _night_sky(look: Dictionary, stars: float) -> ShaderMaterial:
+	var base: Color = look["background"]
+	return NightSky.make_material(base * 0.45, look["fog"], base, stars, 0.4, (look["fog"] as Color).lightened(0.12), 1.0)
+
+
 ## Chapter 5, ending A: the night environment turns toward dawn. 0 leaves it as it is, 1 is the
 ## morning (a pale background, warm ambient light, light fog).
 static func blend_to_dawn(environment: Environment, from: Preset, amount: float) -> void:
 	var look: Dictionary = NIGHTS[from]
 	var t: float = clampf(amount, 0.0, 1.0)
 	environment.background_color = (look["background"] as Color).lerp(DAWN_BACKGROUND, t)
+	var sky: ShaderMaterial = null if environment.sky == null else environment.sky.sky_material as ShaderMaterial
+	if sky != null:
+		var base: Color = look["background"]
+		var horizon: Color = (look["fog"] as Color).lerp(DAWN_FOG, t)
+		NightSky.look(sky, (base * 0.45).lerp(DAWN_BACKGROUND, t), horizon, base.lerp(DAWN_BACKGROUND, t), 1.0 - t, 0.4,
+			(look["fog"] as Color).lightened(0.12).lerp(DAWN_AMBIENT, t), 1.0 - t)
 	environment.ambient_light_color = (look["ambient"] as Color).lerp(DAWN_AMBIENT, t)
 	environment.ambient_light_energy = lerpf(float(look["ambient_energy"]), 0.8, t)
 	environment.fog_light_color = (look["fog"] as Color).lerp(DAWN_FOG, t)
