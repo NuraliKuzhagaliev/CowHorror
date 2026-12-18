@@ -66,19 +66,21 @@ Start the game with F5 in Godot. Main menu buttons: **Play solo**, **Continue**,
 1. Everybody runs Steam. The host and the friends are friends in Steam.
 2. Host: **Host through Steam**. In the lobby screen press Invite and pick the friend, or give them the lobby code.
 3. Friend: accept the Steam invite, or enter the lobby code in the code field and press Join.
-4. In the lobby everybody picks a character, presses Ready, the host presses Start.
+4. In the lobby everybody picks a free character (Timur, Alina, Danil, Kira) and presses Ready; the host presses Start.
 
 ### Way B: by IP (if Steam does not connect)
-The game port is **24680** (TCP/UDP). The easiest way over the internet is a virtual network:
+The game port is **24680 (UDP)**. The easiest way over the internet is a virtual network:
 1. Everybody installs Radmin VPN (https://www.radmin-vpn.com), the host creates a network, friends join it.
 2. The host shows their Radmin address (looks like `26.x.x.x`).
-3. Host starts a game as host. Friends: **Join by address**, type the Radmin address of the host, press Join.
-(Without a VPN the host must forward port 24680 on the router and give the friends the public IP.)
+3. Host: in the game press Esc -> Multiplayer (test tools) -> Host (port 24680). Friends: **Join by address**, type the Radmin address of the host, press Join.
+(Same home network: the host address is the local IP from `ipconfig`. Without a VPN the host must forward UDP 24680 on the router and give the friends the public IP.)
 
 ## 4. Starting at the right place
 
 - **Chapters** in the main menu starts a chapter directly; chapter 1 is the new one (station, bridge, steppe).
 - The host chooses; the others follow into the same level.
+
+- F3 shows FPS and ping. Checkpoints are saved on the host; Continue resumes the last one.
 
 ## 5. What to report
 
