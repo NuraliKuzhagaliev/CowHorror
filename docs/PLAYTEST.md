@@ -5,8 +5,7 @@ game can behave differently on different machines.
 
 ## 0. What the host (the developer) does once
 
-1. GitHub -> the CowHorror repository -> Settings -> Collaborators -> Add people: add every friend by GitHub name.
-   The repository is private; without this nobody can clone it. Each friend accepts the invitation by email/GitHub.
+1. The repository is public: friends do not need an invitation or a GitHub account to clone it.
 2. Before every playtest make sure the latest work is pushed:
    ```powershell
    cd D:\CowHorror
