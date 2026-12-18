@@ -59,6 +59,8 @@ func _ready() -> void:
 	# The real game plays its scripted scenes (a level built on its own, as in a test, does not).
 	CutscenePlayer.enabled = play_scenes
 	$Screen/SubViewport.add_child(NoiseSystem.new())
+	if OS.is_debug_build():
+		add_child(DevFlyCam.create($Screen/SubViewport))
 	var post: ShaderMaterial = ShaderMaterial.new()
 	post.shader = preload("res://assets/shaders/psx_post.gdshader")
 	($Screen as CanvasItem).material = post
