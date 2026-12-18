@@ -88,13 +88,12 @@ func test_the_start_stretch_of_chapter_one_is_open_at_the_far_end() -> void:
 	assert_gt(closed.find_children("env_seg01_bounds_e*", "", true, false).size(), 0)
 
 
-func test_the_menu_button_takes_the_player_there() -> void:
+func test_a_new_game_starts_on_these_maps() -> void:
 	var main: Node = add_child_autofree((load("res://core/main.tscn") as PackedScene).instantiate())
+	main.set("play_scenes", false)
 	await wait_physics_frames(3)
-	var menu: MainMenu = add_child_autofree(MainMenu.new())
-	menu.maps_requested.connect(main._go_to_level.bind(main.NEW_MAPS_LEVEL))
-	menu.maps_requested.emit()
-	await wait_physics_frames(6)
+	main.call(&"_start_story")
+	await wait_physics_frames(8)
 	var level: Node = main.get_node(^"Screen/SubViewport/Level")
 	assert_eq(level.scene_file_path, "res://levels/riverside_road/riverside_road.tscn")
 	var player: Player = get_tree().get_first_node_in_group(&"players") as Player

@@ -7,7 +7,10 @@ func test_four_chapters_each_in_its_own_level_after_the_old_ones() -> void:
 	assert_eq(Chapters.count(), 4)
 	var levels: Array = load("res://core/main.gd").LEVELS
 	assert_eq(levels.size(), 13)
-	for chapter: int in range(1, 5):
+	# Chapter 1 is on the riverside maps (the last level); chapters 2-4 follow the old ones.
+	assert_eq(Chapters.level_index(1), 12)
+	assert_eq(Chapters.first_chapter_in(12), 1)
+	for chapter: int in range(2, 5):
 		assert_eq(Chapters.level_index(chapter), 7 + chapter, "chapter %d is level %d" % [chapter, 7 + chapter])
 		assert_eq(Chapters.first_chapter_in(7 + chapter), chapter)
 	for chapter: int in [1, 2, 3]:

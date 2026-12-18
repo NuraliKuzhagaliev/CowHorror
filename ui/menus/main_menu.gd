@@ -6,7 +6,6 @@ extends Control
 signal solo_requested
 signal continue_requested
 ## Walk and ride the two new locations (no story).
-signal maps_requested
 ## The player picked a chapter from the list (only chapters already reached are offered).
 signal chapter_requested(chapter: int)
 signal steam_host_requested
@@ -64,7 +63,7 @@ func _ready() -> void:
 		_buttons.add_child(seen)
 		_header.append(seen)
 	for entry: Array in [
-		["MENU_SOLO", _on_solo], ["MENU_CONTINUE", _on_continue], ["MENU_CHAPTERS", _toggle_chapters], ["MENU_NEW_MAPS", _on_maps], ["MENU_HOST_STEAM", _on_host],
+		["MENU_SOLO", _on_solo], ["MENU_CONTINUE", _on_continue], ["MENU_CHAPTERS", _toggle_chapters], ["MENU_HOST_STEAM", _on_host],
 		["MENU_JOIN", _show_join], ["UI_SETTINGS", _open_settings], ["MENU_CREDITS", _open_credits], ["UI_QUIT", _quit],
 	]:
 		_add_button(entry[0], entry[1])
@@ -142,11 +141,6 @@ func dismiss() -> void:
 
 func _on_solo() -> void:
 	solo_requested.emit()
-	dismiss()
-
-
-func _on_maps() -> void:
-	maps_requested.emit()
 	dismiss()
 
 
