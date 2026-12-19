@@ -57,8 +57,15 @@ const AFTER_LIMIT: float = 40.0
 const COW_SPEED: float = 13.0
 const CATCH_REACH: float = 1.7
 const TRIGGER_REACH: float = 3.5
+## The farm begins in the middle of the corn, before the field ends in a bare hill: near this marker, when the first has
+## been here so long and the others are near, or after a longer wait without them.
+const FARM_MARK: String = "path_field_guide_05"
 const FARM_REACH: float = 9.0
 const FARM_AFTER: float = 2.5
+const FARM_TEAM: float = 14.0
+const FARM_WAIT: float = 12.0
+## She pushes through the corn behind them when they come there, so far back.
+const FARM_COW_BEHIND: float = 14.0
 const RETRY_AFTER: float = 1.4
 ## After a death nothing hunts anybody until every peer has moved its player back.
 const CALM_AFTER_RETRY: float = 1.5
@@ -155,7 +162,7 @@ func _ready() -> void:
 			"marker_field_to_farm", "marker_slide_down_04", "marker_slide_bottom_04", "marker_tree_friend_goes",
 			"trigger_cow_resist", "trigger_cow_kill", "trigger_herd_warn", "trigger_herd_kill", "trigger_field_enter",
 			"event_tree_camcorder", "marker_cow_watch_01", "marker_cow_watch_02", "marker_cow_watch_03",
-			"marker_cow_watch_04", "trigger_camlock_02", "trigger_camlock_03", "trigger_camlock_04", "path_swath_01"]:
+			"marker_cow_watch_04", "trigger_camlock_02", "trigger_camlock_03", "trigger_camlock_04", "path_swath_01", FARM_MARK]:
 		_marks[point] = SteppeKit.marker(_steppe, point)
 	clues = RoadClues.create(_level, _steppe, _marks["event_tree_camcorder"])
 	clues.camera_taken.connect(_on_camera_taken)
@@ -533,6 +540,8 @@ func _walk(team: Array[Player], delta: float) -> void:
 		_enter(Phase.FIELD)
 		_retry_at = _marks["path_swath_01"]
 		narrator.player_line("FR_FIELD", _marks["trigger_field_enter"])
+		if ChapterDirector.current != null:
+			ChapterDirector.current.expect_next_level(1)
 		return
 	_charge_step(team, delta)
 	if _charging or _restarting:
@@ -574,15 +583,24 @@ func _field(team: Array[Player], delta: float) -> void:
 		_show_watch(_marks["marker_cow_watch_04"])
 	elif _watch_point.is_finite():
 		_watch_over(team, delta)
-	_farm_clock = _farm_clock + delta if _any_within(team, _marks["marker_field_to_farm"], FARM_REACH) else 0.0
+	var mark: Vector3 = _marks[FARM_MARK]
+	# On foot through the corn one may pass the marker at a distance: past it counts as well.
+	if _farm_clock > 0.0 or _any_within(team, mark, FARM_REACH) or team.any(func(player: Player) -> bool: return player.global_position.z > mark.z):
+		_farm_clock += delta
 	if _farm_clock > 0.0 and not _field_said:
 		_field_said = true
-		narrator.player_line("FR_FARM", _marks["marker_field_to_farm"])
-	if _field_said and _farm_clock >= FARM_AFTER:
+		narrator.player_line("FR_FARM", mark)
+		narrator.cue("ai:corn_stalker", mark - _level.get(&"exit_travel") as Vector3 * (FARM_REACH + FARM_COW_BEHIND), 6.0, 1.0, 60.0)
+	if _farm_clock >= FARM_AFTER and (_all_within(team, _leader(team).global_position, FARM_TEAM) or _farm_clock >= FARM_WAIT):
 		_enter(Phase.DONE)
 		_hide_cow()
 		if ChapterDirector.current != null:
-			ChapterDirector.current.complete_chapter(1)
+			ChapterDirector.current.complete_chapter(1, true)
+
+
+## The one who is farthest through the corn.
+func _leader(team: Array[Player]) -> Player:
+	return team.reduce(func(best: Player, player: Player) -> Player: return player if player.global_position.z > best.global_position.z else best)
 
 
 # ---- the cow ------------------------------------------------------------------------------------------

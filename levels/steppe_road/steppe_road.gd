@@ -17,6 +17,8 @@ var spawn_point: Vector3 = Vector3(2.0, 6.9, -2.3)
 var spawn_step: Vector3 = Vector3(0.0, 0.0, 1.0)
 ## Always night here.
 var is_night: bool = true
+## The way the team walks out of the corn (SeamlessCut turns the farm to it).
+var exit_travel: Vector3 = Vector3.BACK
 
 var _black: ColorRect
 var _title: Label
@@ -26,6 +28,9 @@ func _ready() -> void:
 	steppe = SteppeKit.place(self)
 	# Four players side by side across the road (the guardrails stand at its edges).
 	spawn_point = SteppeKit.marker(steppe, "spawn_loc03") + Vector3(0.0, 0.3, -1.3)
+	var out: PackedVector3Array = SteppeKit.markers(steppe, "path_field_guide_").slice(-2)
+	exit_travel = ((out[1] - out[0]) * Vector3(1.0, 0.0, 1.0)).normalized()
+	CornTurning.apply_to(steppe)
 	_build_safety_floor()
 	SteppeNight.build(self)
 	_build_card()

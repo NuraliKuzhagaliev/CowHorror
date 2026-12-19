@@ -97,7 +97,7 @@ const DOOR_PATH: NodePath = ^"RiversideFar/DoorWc"
 const LEVEL_INDEX: int = 12
 const CHECKPOINT: String = "cp1_1"
 ## Before the bridge: a fall off it kills, so nobody rides to the station again for it. The team gets up on the road
-## before the blocks, a good way from any edge (model coordinates). The id counts as later than cp1_1, earlier than cp1_2.
+## before the blocks, a good way from any edge (model coordinates).
 const BRIDGE_CHECKPOINT: String = "cp1_1_b"
 const BEFORE_BRIDGE: Vector3 = Vector3(1508.0, 9.6, -66.0)
 ## Somebody who stands in the toilet for this long while he waits for it is put outside its door.

@@ -5,7 +5,7 @@ extends Node
 ## godot --path . --resolution 960x540 res://tools/maps/farm_cut.tscn -- OUT_PREFIX
 
 const MAIN: PackedScene = preload("res://core/main.tscn")
-const SECONDS_AFTER: float = 4.0
+const SECONDS_AFTER: float = 8.0
 
 var _main: Node
 var _prefix: String
@@ -39,10 +39,10 @@ func _ready() -> void:
 	story.set(&"phase", SteppeStory.Phase.WALK)
 	var steppe: Node3D = story.get(&"_steppe") as Node3D
 	player.respawn.rpc_id(1, SteppeKit.marker(steppe, "trigger_field_enter") + Vector3.UP * 0.3)
-	# The walk through the corn takes about this long.
+	# The walk through the corn takes longer than this.
 	await _wait(8.0)
-	var out: Vector3 = SteppeKit.marker(steppe, "marker_field_to_farm")
-	var from: Vector3 = SteppeKit.marker(steppe, "path_field_guide_05")
+	var out: Vector3 = SteppeKit.marker(steppe, SteppeStory.FARM_MARK)
+	var from: Vector3 = SteppeKit.marker(steppe, "path_field_guide_04")
 	player.respawn.rpc_id(1, from + Vector3.UP * 0.3)
 	player.rotation.y = PathWalker.yaw_of(out - from)
 	await _wait(0.5)
@@ -54,9 +54,9 @@ func _ready() -> void:
 	var shot: int = 0
 	var after: float = 0.0
 	while after < SECONDS_AFTER:
-		await _wait(0.25)
+		await _wait(0.2)
 		if _arrived >= 0.0:
-			after += 0.25
+			after += 0.2
 		if _since() > 25.0:
 			break
 		_grab("f%03d_%05.2f" % [shot, _since()])
@@ -64,6 +64,7 @@ func _ready() -> void:
 	Input.action_release(&"move_forward")
 	Input.action_release(&"sprint")
 	print("CUT phase ", story.phase if is_instance_valid(story) else -1, " at ", player.global_position)
+	print("CUT yaw %.1f, pitch %.2f, checkpoint %s" % [rad_to_deg(player.rotation.y), player.get_pitch(), (_main.get(&"_checkpoints") as CheckpointService).last.get("checkpoint_id", "")])
 	print("CUT longest frame %.0f ms, covered %.2f s, farm after %.2f s" % [_longest, _covered, _arrived])
 	for line: String in _long:
 		print("  ", line)
@@ -76,7 +77,8 @@ func _process(_delta: float) -> void:
 	var now: int = Time.get_ticks_usec()
 	var took: float = (now - _last) / 1000.0
 	_last = now
-	var loading: bool = (_main.get_node(^"%Loading") as Control).visible
+	# The loading screen, or the last picture of the old level that stands for it.
+	var loading: bool = (_main.get_node(^"%Loading") as Control).visible or (_main.get(&"_cut") as SeamlessCut).is_covering
 	if loading:
 		_covered += took / 1000.0
 	if _arrived < 0.0 and _story() is FarmsteadStory and not loading:

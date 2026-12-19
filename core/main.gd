@@ -46,6 +46,7 @@ var _deaths: DeathDirector
 var _hints: HintDirector
 var _monsters: MonsterDirector
 var _chapters: ChapterDirector
+var _cut: SeamlessCut
 ## A level asked for while another was still loading (-1 = none).
 var _pending_level: int = -1
 ## Counts the levels loaded alone: only the latest one opens the screen.
@@ -92,7 +93,10 @@ func _ready() -> void:
 	add_child(KillDirector.new())
 	_chapters = ChapterDirector.new()
 	add_child(_chapters)
+	_cut = SeamlessCut.create($Screen as SubViewportContainer)
+	add_child(_cut)
 	_chapters.level_requested.connect(_go_to_level)
+	_chapters.level_expected.connect(func(index: int) -> void: _loader.preload_level(LEVELS[index]))
 	_chapters.game_finished.connect(_back_to_main_menu)
 	_deaths.restart_requested.connect(_restart_team)
 	_checkpoints.reached.connect(_on_checkpoint_reached)
@@ -119,6 +123,7 @@ func _ready() -> void:
 	_loader.peer_timed_out.connect(Net.reject.bind("MSG_LOAD_TIMEOUT"))
 	_loader.level_ready.connect(_spawn_everyone)
 	_loader.loading_changed.connect(_on_loading_changed)
+	_loader.swapping.connect(_on_swapping)
 	_menu.connect(&"next_level_requested", _next_level)
 	(%PauseMenu as PauseMenu).main_menu_requested.connect(_leave_to_main_menu)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
@@ -285,6 +290,7 @@ func _return_to_solo(status: String) -> void:
 	_lobby.visible = false
 	_remove_players()
 	_loader.cancel()
+	_cut.abandon()
 	_pending_level = -1
 	# A level loaded alone has its own loading screen, which nobody else would close.
 	_on_loading_changed(false)
@@ -423,13 +429,13 @@ func _level_spawn() -> Vector3:
 	return SPAWN_POINT
 
 
-func _change_level(index: int) -> void:
+func _change_level(index: int, seamless: bool = false) -> void:
 	if _loader.is_loading:
 		# Not lost: it runs as soon as the current load is over.
 		_pending_level = index
 		return
 	_level_index = index
-	_loader.change_level(LEVELS[index])
+	_loader.change_level(LEVELS[index], seamless)
 
 
 ## Solo or host: go straight to a level (the development menu).
@@ -438,21 +444,25 @@ func _go_to_level(index: int) -> void:
 		return
 	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		_level_index = index
-		if await _show_alone(index):
+		if await _show_alone(index, _chapters.is_seamless):
 			_settle_offline_level()
 	elif Net.is_started:
-		_change_level(index)
+		_change_level(index, _chapters.is_seamless)
 
 
 ## Solo: the level is read in the background and built under the loading screen, and the first pictures of it (the slow
 ## ones) are drawn before the screen opens. False when another level was asked for meanwhile.
-func _show_alone(index: int) -> bool:
+## A seamless change is played on until the level is read; then the last picture stays instead of the loading screen.
+func _show_alone(index: int, seamless: bool = false) -> bool:
 	if _is_scripted_run():
-		_loader.show_level(load(LEVELS[index]) as PackedScene)
+		_put_level(load(LEVELS[index]) as PackedScene, seamless)
+		if seamless:
+			_open_after_first_frames(_solo_load)
 		return true
 	_solo_load += 1
 	var mine: int = _solo_load
-	_on_loading_changed(true)
+	if not seamless:
+		_on_loading_changed(true)
 	ResourceLoader.load_threaded_request(LEVELS[index])
 	await get_tree().process_frame
 	while ResourceLoader.load_threaded_get_status(LEVELS[index]) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
@@ -464,9 +474,27 @@ func _show_alone(index: int) -> bool:
 		push_error("Could not load " + LEVELS[index])
 		_drop_to_solo("MSG_LEVEL_FAILED")
 		return false
-	_loader.show_level(scene)
+	_put_level(scene, seamless)
 	_open_after_first_frames(mine)
 	return true
+
+
+func _put_level(scene: PackedScene, seamless: bool) -> void:
+	if seamless:
+		_on_swapping(false)
+	_loader.show_level(scene)
+	if seamless:
+		_on_swapping(true)
+
+
+## Every peer: a seamless change of level, just before the old one goes and as soon as the new one stands.
+func _on_swapping(is_in_place: bool) -> void:
+	var level: Node = $Screen/SubViewport.get_node_or_null(^"Level")
+	if is_in_place:
+		_cut.arrive(level)
+	else:
+		_cut.leave(level)
+		_players.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 func _open_after_first_frames(mine: int) -> void:
@@ -479,8 +507,9 @@ func _open_after_first_frames(mine: int) -> void:
 ## Solo: the level is in place, so put the player at its start and let the story begin there.
 func _settle_offline_level() -> void:
 	await get_tree().physics_frame
-	for node: Node in get_tree().get_nodes_in_group(&"players"):
-		(node as Player).respawn.rpc_id(node.get_multiplayer_authority(), _level_spawn())
+	if not _cut.place_team($Screen/SubViewport.get_node_or_null(^"Level") as Node3D, _level_spawn()):
+		for node: Node in get_tree().get_nodes_in_group(&"players"):
+			(node as Player).respawn.rpc_id(node.get_multiplayer_authority(), _level_spawn())
 	_chapters.on_level_ready(_level_index)
 
 
@@ -491,6 +520,7 @@ func _next_level() -> void:
 
 func _spawn_everyone() -> void:
 	_chapters.on_level_ready(_level_index)
+	var is_placed: bool = _cut.place_team($Screen/SubViewport.get_node_or_null(^"Level") as Node3D, _level_spawn())
 	var peers: Array = Net.registry.entries.keys()
 	peers.sort()
 	for slot: int in peers.size():
@@ -498,7 +528,7 @@ func _spawn_everyone() -> void:
 		var player: Player = _players.get_node_or_null(str(peer_id)) as Player
 		if player == null:
 			_spawn(peer_id, Net.registry.entries[peer_id]["character"])
-		else:
+		elif not is_placed:
 			player.respawn.rpc_id(peer_id, _spawn_position(slot))
 	if not _restore_pending.is_empty():
 		var save: Dictionary = _restore_pending
@@ -596,6 +626,10 @@ func _on_loading_changed(is_loading: bool) -> void:
 		_pending_level = -1
 		_change_level.call_deferred(next)
 	_loading.visible = is_loading
+	if is_loading:
+		_cut.abandon()
+	else:
+		_cut.open()
 	_players.process_mode = Node.PROCESS_MODE_DISABLED if is_loading else Node.PROCESS_MODE_INHERIT
 
 

@@ -8,6 +8,8 @@ signal loading_changed(is_loading: bool)
 signal level_ready
 ## Host only: a peer took too long and should be removed.
 signal peer_timed_out(peer_id: int)
+## Every peer, only a seamless change: the old level is about to go (false), the new one stands (true).
+signal swapping(is_in_place: bool)
 
 ## A peer that is still not ready after this long is given up on.
 const TIMEOUT_SECONDS: float = 60.0
@@ -23,6 +25,11 @@ var _waiting: Array[int] = []
 var _is_swapping: bool = false
 var _time_left: float = 0.0
 var _is_preloading: bool = false
+## Nobody is to notice this change: no loading screen, the old level is played on until every peer has read the new one.
+var _is_seamless: bool = false
+## A level read long before it is needed, and the level itself once it is there (kept, so that it is not read again).
+var _ahead_path: String = ""
+var _ahead: PackedScene
 
 
 func _ready() -> void:
@@ -30,12 +37,24 @@ func _ready() -> void:
 
 
 ## Host only (solo counts as host). Does nothing while a load is already running.
-func change_level(path: String) -> void:
+func change_level(path: String, seamless: bool = false) -> void:
 	if not multiplayer.is_server() or is_loading:
 		return
 	_is_swapping = false
 	_wait_for_everyone()
-	_apply_prepare.rpc(path)
+	_apply_prepare.rpc(path, seamless)
+
+
+## Host only: every peer begins to read this level now, in the background; it will be asked for soon.
+func preload_level(path: String) -> void:
+	if multiplayer.is_server() and _ahead_path != path:
+		_apply_ahead.rpc(path)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_ahead(path: String) -> void:
+	_ahead = null
+	_ahead_path = path if ResourceLoader.load_threaded_request(path) == OK else ""
 
 
 ## Puts a level in place on this peer only.
@@ -49,16 +68,30 @@ func show_level(scene: PackedScene) -> void:
 	container.add_child(level)
 	container.move_child(level, 0)
 	PsxMaterial.apply_to(level)
+	if scene.resource_path == _ahead_path:
+		_forget_ahead()
 
 
 ## Drops any load in progress, for example when the connection closes.
 func cancel() -> void:
 	_waiting.clear()
 	_is_preloading = false
+	_forget_ahead()
 	_finish()
 
 
+func _forget_ahead() -> void:
+	_ahead_path = ""
+	_ahead = null
+
+
 func _process(delta: float) -> void:
+	if _ahead_path != "" and _ahead == null:
+		match ResourceLoader.load_threaded_get_status(_ahead_path):
+			ResourceLoader.THREAD_LOAD_LOADED:
+				_ahead = ResourceLoader.load_threaded_get(_ahead_path) as PackedScene
+			ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+				_forget_ahead()
 	if _is_preloading:
 		if ResourceLoader.load_threaded_get_status(_path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_is_preloading = false
@@ -78,10 +111,12 @@ func _wait_for_everyone() -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _apply_prepare(path: String) -> void:
+func _apply_prepare(path: String, seamless: bool) -> void:
 	_path = path
 	is_loading = true
-	loading_changed.emit(true)
+	_is_seamless = seamless
+	if not seamless:
+		loading_changed.emit(true)
 	ResourceLoader.load_threaded_request(path)
 	_is_preloading = true
 
@@ -94,7 +129,11 @@ func _request_preloaded() -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _apply_swap() -> void:
+	if _is_seamless:
+		swapping.emit(false)
 	show_level(ResourceLoader.load_threaded_get(_path) as PackedScene)
+	if _is_seamless:
+		swapping.emit(true)
 	# Let the new level run its _ready() calls and physics once.
 	await get_tree().physics_frame
 	# And draw its first pictures, the slow ones, while the loading screen is still up.
