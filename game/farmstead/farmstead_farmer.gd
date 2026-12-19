@@ -64,7 +64,7 @@ const FLOOR_APART: float = 0.9
 
 ## Takes people away; without it he kills like the farmer of the old chapters.
 var carry: FarmCarry
-var voice: FarmVoice
+var throat: FarmVoice
 ## func(peer: int) -> bool: true for a player he does not see.
 var is_out_of_play: Callable = Callable()
 ## 0 to 1: bent down to somebody (FarmCarry).
@@ -105,10 +105,10 @@ func _ready() -> void:
 	_agent.path_desired_distance = WAY_POINT_REACH
 	# The way lies up to 0.6 m over the ground beside a sill; with less he would stand under such a point for ever.
 	_agent.path_height_offset = WAY_ABOVE_GROUND
-	voice = FarmVoice.new()
-	voice.name = "Voice"
-	voice.farmer = self
-	add_child(voice)
+	throat = FarmVoice.new()
+	throat.name = "Voice"
+	throat.farmer = self
+	add_child(throat)
 
 
 ## Woken anew (the search begins, a checkpoint was loaded): nothing of the last time is left.

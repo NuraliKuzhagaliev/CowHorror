@@ -73,13 +73,16 @@ const VEHICLE_MATCH: float = 0.9
 const VEHICLE_MATCH_CAP: float = 12.5
 ## A burning flare is looked at from this far (the farmer is drawn from further, `HandFlares`).
 const FLARE_SEEN_RANGE: float = HandFlares.FARMER_DRAW_RANGE
-const BELL_EVERY: float = 0.5
+const BELL_EVERY: float = 1.1
 const BREATH_EVERY: float = 1.8
 ## Her chase loop level, the gallop level and how fast it fades (dB a second), and the speed that counts as a gallop.
-const CHASE_LOOP_DB: float = 0.0
-const HOOVES_DB: float = 2.0
+const CHASE_LOOP_DB: float = 6.0
+const HOOVES_DB: float = 12.0
+const HOOVES_MAX_DB: float = 6.0
 const HOOVES_FADE_DB: float = 60.0
 const GALLOP_SPEED: float = 3.0
+## So fast she gallops whatever she is about (she runs off).
+const RUN_SPEED: float = 6.0
 const SILENT_DB: float = -60.0
 ## A shotgun hit (M12): she is staggered this long and then goes on as before; a second hit inside the immune time does nothing.
 const SHOT_STAGGER_SECONDS: float = 2.0
@@ -204,8 +207,8 @@ var _audio_state: State = State.PATROL
 ## True while her chase breathing loop plays; the hooves loop while she gallops.
 var _chase_audio: bool = false
 var _hooves: AudioStreamPlayer3D
-## Where she was at the last audio tick: clients only get her pose, so the gallop is judged from how far she moved.
-var _audio_position: Vector3 = Vector3.INF
+## What she says and when (the farmer has none).
+var voice: CowVoice
 var _bell_clock: float = 0.0
 ## The farmer's breathing clock (Farmer._update_audio); the cow breathes through her chase loop instead.
 @warning_ignore("unused_private_class_variable")
@@ -312,6 +315,10 @@ func _ready() -> void:
 	_build_body()
 	for sound: String in ["bell", "bellow", "breath"]:
 		_sounds[sound] = _make_player(sound)
+	if not is_farmer():
+		voice = CowVoice.create(self)
+		voice.tune(_sounds["bell"], &"cow_bell")
+		voice.tune(_sounds["bellow"], &"cow_alert")
 	_agent = NavigationAgent3D.new()
 	_agent.radius = 0.7
 	_agent.height = 1.9
@@ -409,8 +416,8 @@ func _process(delta: float) -> void:
 	_update_face()
 
 
-## Her voice, the same on every peer from the state: the bell rings while she moves and is
-## silent when she listens, she bellows when she is alerted and before a charge, and while she hunts her ragged
+## Her sounds that follow the state, the same on every peer (what she says between them is `CowVoice`): the bell rings
+## while she moves, is silent when she listens and from the moment she hunts, she bellows when she is alerted and before a charge, and while she hunts her ragged
 ## breathing and growling follows her, with the gallop of her hooves while she runs (docs/GDD.md section 9.2).
 ## Generated sounds (AiSfx, CowSfx.CHASE_LOOP).
 func _update_audio(delta: float) -> void:
@@ -427,15 +434,13 @@ func _update_audio(delta: float) -> void:
 			CowSfx.play_chase_loop(self, CHASE_LOOP_DB)
 		else:
 			CowSfx.stop_chase_loop(self)
-	var moved: Vector3 = Vector3.ZERO if not _audio_position.is_finite() else global_position - _audio_position
-	_audio_position = global_position
-	var ground_speed: float = Vector2(moved.x, moved.z).length() / maxf(delta, 0.001)
-	_update_hooves(state in [State.CHASE, State.CHARGE] and ground_speed > GALLOP_SPEED, delta)
+	var gallops: bool = voice.pace > (GALLOP_SPEED if state in [State.CHASE, State.CHARGE] else RUN_SPEED)
+	_update_hooves(gallops and visible, delta)
 	if state == State.BACKSTAGE:
 		return
 	_bell_clock -= delta
-	if bell_ringing and _bell_clock <= 0.0:
-		_bell_clock = BELL_EVERY
+	if bell_ringing and visible and not is_hunting() and _bell_clock <= 0.0:
+		_bell_clock = BELL_EVERY * _rng.randf_range(0.75, 1.3)
 		_play("bell", _rng.randf_range(0.92, 1.08))
 
 
@@ -448,8 +453,9 @@ func _update_hooves(galloping: bool, delta: float) -> void:
 		_hooves.name = "Hooves"
 		_hooves.stream = AiSfx.loop("cow_hooves_loop")
 		_hooves.bus = Settings.BUS_SFX
-		_hooves.unit_size = 6.0
-		_hooves.max_distance = 50.0
+		_hooves.unit_size = 14.0
+		_hooves.max_db = HOOVES_MAX_DB
+		_hooves.max_distance = 160.0
 		_hooves.area_mask = 1
 		_hooves.volume_db = SILENT_DB
 		add_child(_hooves)
@@ -1553,6 +1559,8 @@ func _set_decay_here(time: float, direction: int) -> void:
 	if absf(form.decay_time - time) > DECAY_TOLERANCE or direction == 0:
 		form.set_decay(time, direction)
 	if direction > 0:
+		if form.decay_direction() <= 0:
+			CowSfx.play_transform(global_position + Vector3.UP, 3.0)
 		form.start_decay()
 	elif direction < 0:
 		form.start_regen()
@@ -1779,11 +1787,24 @@ func _update_form() -> void:
 
 ## Every peer: a story keeps her out of sight whatever her state says.
 var is_kept_hidden: bool = false
+## A client: poses sent before she was put somewhere else may still arrive for so long (milliseconds).
+const STALE_POSE_MSEC: int = 200
+var _poses_from: int = 0
+
+
+## A client: she is here from now on, without a glide from where she was.
+func snap_to(at: Vector3, yaw: float) -> void:
+	global_position = at
+	rotation.y = yaw
+	_target_pose = global_transform
+	_poses_from = Time.get_ticks_msec() + STALE_POSE_MSEC
+	reset_physics_interpolation()
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _apply_pose(where: Transform3D, new_state: int, bell: bool) -> void:
-	_target_pose = where
+	if Time.get_ticks_msec() >= _poses_from:
+		_target_pose = where
 	state = new_state as State
 	bell_ringing = bell
 	visible = state != State.BACKSTAGE and not is_kept_hidden

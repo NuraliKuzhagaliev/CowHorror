@@ -42,9 +42,12 @@ const THICKET: Vector3 = Vector3(17.0, 0.0, -13.0)
 const TRUNK: Vector3 = Vector3(-1.0, 0.0, -4.5)
 ## Behind the trunk and out on the side of the thicket, so the trunk hides the blow from nobody on the road.
 const BEHIND_TRUNK: Vector3 = Vector3(1.5, 0.0, 1.0)
-## From the moment he is gone until the cow breaks the bikes, and how long she is seen there.
+## From the moment he is gone until the cow comes for the bikes; how long she stands there before they break and after it.
+## She may have to run to them out of the dark: after ATTACK_LIMIT they break without her.
 const ATTACK_AFTER: float = 2.5
-const ATTACK_SECONDS: float = 2.4
+const ATTACK_BREAK: float = 0.9
+const ATTACK_SECONDS: float = 1.5
+const ATTACK_LIMIT: float = 15.0
 const FOUND_REACH: float = 4.5
 const CAMLOCK_REACH: float = 7.0
 ## She is looked at while the view is within this angle of her; unseen for this long she is gone.
@@ -64,13 +67,19 @@ const RETRY_AFTER: float = 1.4
 const CALM_AFTER_RETRY: float = 1.5
 ## A kill scene that never reports back is given up on.
 const KILL_LIMIT: float = 20.0
-## She cannot get to them (something is in the way): the charge is over.
+## She cannot get to them (something is in the way): the charge is over, and for so long she makes off instead of trying
+## again from the same place.
 const CHARGE_LIMIT: float = 8.0
+const CHARGE_REST: float = 5.0
 ## Where she shows herself at a watch point: this far from the one who sees her, in the direction of the point. Farther
 ## off she is a few dark pixels.
 const WATCH_DISTANCES: Array[float] = [20.0, 23.0, 18.0, 27.0, 33.0]
 const THICKET_HIDES: float = 6.0
-const WATCH_TURNS: Array[float] = [0.0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8]
+## She is never put where somebody looks, so the way to her is the first of these turns that is out of every view.
+const WATCH_TURNS: Array[float] = [0.0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.1, -1.1, 1.4, -1.4, 1.8, -1.8, 2.2, -2.2, 2.7, -2.7]
+## A herd cow this near to the burst, and no nearer to the team, may turn out to be her.
+const HERD_REACH: float = 45.0
+const HERD_GAP: float = 6.0
 ## The line of the notebook for each part.
 const OBJECTIVES: Dictionary[Phase, String] = {
 	Phase.RIDE: "N1_OBJ_RIDE", Phase.LEAVES: "N1_OBJ_WAIT", Phase.SEARCH: "N1_OBJ_FIND", Phase.AFTER: "FR_OBJ_ROAD",
@@ -85,6 +94,8 @@ var narrator: StoryNarrator
 var clues: RoadClues
 var taking: TreeTaking
 var cow: N1Zorka
+## How she comes and goes: never in anybody's view.
+var stage: CowStage
 var herd: Array[HerdCow] = []
 ## The camera of the tree is watched.
 var tape_seen: bool = false
@@ -95,6 +106,9 @@ var _route: PackedVector3Array
 var _line: int = 0
 var _holding: bool = false
 var _attack: int = 0
+var _attack_at: float = 0.0
+## One of the herd is about to turn on them.
+var _bursting: bool = false
 var _calls: int = 0
 var _first_near: float = -1.0
 var _take_line: int = 0
@@ -108,6 +122,7 @@ var _watch_seen: float = 0.0
 var _unseen: float = 0.0
 var _charging: bool = false
 var _charge_clock: float = 0.0
+var _rest: float = 0.0
 ## From the catch until the team stands at the retry point again.
 var _restarting: bool = false
 var _calm: float = 0.0
@@ -163,6 +178,8 @@ func _ready() -> void:
 	clues.leave_out("event_tree_blood")
 	_let_her_through_the_herd()
 	_build_rim()
+	stage = CowStage.new(cow, func(shown: bool, at: Vector3, yaw: float) -> void: _apply_cow.rpc(shown, at, yaw))
+	stage.cover = _hidden_by_the_thicket
 	add_to_group(&"stateful")
 	_build_taking()
 	_build_herd()
@@ -251,6 +268,7 @@ func tick(delta: float) -> void:
 	if not multiplayer.is_server() or team.is_empty() or taking == null:
 		return
 	phase_time += delta
+	stage.tick(delta, team)
 	match phase:
 		Phase.SEAT:
 			_seat(team)
@@ -468,17 +486,20 @@ func _scream_step() -> void:
 	if _attack == 0 and since >= ATTACK_AFTER:
 		_attack = 1
 		var at: Vector3 = _marks["marker_bikes_cow_attack"]
-		_show_cow(at, _marks["marker_bikes_parked"])
-		narrator.cue("ai:cow_alert", at + Vector3.UP, 2.0, 1.0, 120.0)
-	elif _attack == 1 and since >= ATTACK_AFTER + 0.9:
+		stage.appear(at, _marks["marker_bikes_parked"], CowStage.RUN)
+		cow.voice.speak(&"cow_alert", at + Vector3.UP)
+	elif _attack == 1 and (stage.phase == CowStage.Phase.SHOWN or since >= ATTACK_AFTER + ATTACK_LIMIT):
 		_attack = 2
+		_attack_at = since
+	elif _attack == 2 and since >= _attack_at + ATTACK_BREAK:
+		_attack = 3
 		for bike: Vehicle in _bikes():
 			bike.hurt(1000.0)
 		friend.wreck_parked()
-		narrator.cue("ai:cow_growl", _marks["marker_bikes_cow_attack"] + Vector3.UP, 4.0, 0.9, 120.0)
-	elif _attack == 2 and since >= ATTACK_AFTER + ATTACK_SECONDS:
-		_attack = 3
-		_hide_cow()
+		cow.voice.speak(&"cow_roar", _marks["marker_bikes_cow_attack"] + Vector3.UP)
+	elif _attack == 3 and since >= _attack_at + ATTACK_BREAK + ATTACK_SECONDS:
+		_attack = 4
+		stage.leave()
 		clues.show_clues()
 		_enter(Phase.SEARCH)
 
@@ -503,8 +524,8 @@ func _on_camera_taken(player: Player) -> void:
 func _tape_over() -> void:
 	tape_seen = true
 	narrator.player_line("FR_TAKEN", _marks["marker_tree_evidence"])
-	narrator.cue("ai:cow_growl", _marks["marker_cow_watch_01"], 6.0, 0.8, 200.0)
 	_show_watch(_marks["marker_cow_watch_01"])
+	cow.voice.speak(&"cow_moo", _watch_point + Vector3.UP)
 	_enter(Phase.AFTER)
 	_checkpoint("cp1_4", _marks["marker_tree_evidence"])
 
@@ -521,15 +542,17 @@ func _after(team: Array[Player], delta: float) -> void:
 
 ## The cow stands far behind, in the dark: nobody goes towards her, and whoever does not stop is torn apart.
 func _show_silhouette() -> void:
-	_show_cow(_marks["marker_cow_silhouette"], _marks["marker_bikes_parked"])
+	_watch_point = Vector3.INF
+	stage.appear(_marks["marker_cow_silhouette"], _marks["marker_bikes_parked"])
 
 
 func _walk(team: Array[Player], delta: float) -> void:
 	_calm = maxf(_calm - delta, 0.0)
+	_rest = maxf(_rest - delta, 0.0)
 	if _restarting or _calm > 0.0:
 		return
 	if _any_within(team, _marks["trigger_field_enter"], TRIGGER_REACH):
-		_hide_cow()
+		_let_her_go()
 		_enter(Phase.FIELD)
 		_retry_at = _marks["path_swath_01"]
 		narrator.player_line("FR_FIELD", _marks["trigger_field_enter"])
@@ -540,7 +563,7 @@ func _walk(team: Array[Player], delta: float) -> void:
 	var resist: Vector3 = _marks["trigger_cow_resist"]
 	var kill: Vector3 = _marks["trigger_cow_kill"]
 	var hit: Array[Player] = team.filter(func(player: Player) -> bool: return player.global_position.x <= kill.x + 1.0)
-	if not hit.is_empty() and cow.visible:
+	if not hit.is_empty() and cow.visible and _rest <= 0.0:
 		_begin_charge(hit[0])
 		return
 	if not _resisted and _any_below(team, resist.x):
@@ -550,8 +573,12 @@ func _walk(team: Array[Player], delta: float) -> void:
 	if not _warned and _any_within(team, _marks["trigger_herd_warn"], TRIGGER_REACH * 3.0):
 		_warned = true
 		narrator.player_line("FR_HERD", _marks["trigger_herd_warn"])
-	if _any_within(team, _marks["trigger_herd_kill"], TRIGGER_REACH):
+	if _any_within(team, _marks["trigger_herd_kill"], TRIGGER_REACH) and _rest <= 0.0:
 		_herd_kills(team)
+	elif _bursting and not stage.is_there():
+		# They turned back before she came.
+		_bursting = false
+		stage.leave()
 
 
 ## The cow of the camera locks: stand at the point and she is on the rise, look away and she is gone, to be there
@@ -563,7 +590,7 @@ func _camlock_watchers(team: Array[Player], delta: float) -> void:
 		if _any_within(team, _marks["trigger_camlock_" + number], CAMLOCK_REACH):
 			_watched[number] = true
 			_show_watch(_marks["marker_cow_watch_" + number])
-			narrator.cue("ai:cow_far", _marks["marker_cow_watch_" + number], 4.0, 0.9, 200.0)
+			cow.voice.speak(&"cow_moo", _watch_point + Vector3.UP)
 	if _watch_point.is_finite() and _watch_over(team, delta):
 		narrator.player_line("FR_LOOKED", _watch_point)
 
@@ -580,27 +607,40 @@ func _field(team: Array[Player], delta: float) -> void:
 		narrator.player_line("FR_FARM", _marks["marker_field_to_farm"])
 	if _field_said and _farm_clock >= FARM_AFTER:
 		_enter(Phase.DONE)
-		_hide_cow()
+		_let_her_go()
 		if ChapterDirector.current != null:
 			ChapterDirector.current.complete_chapter(1)
 
 
 # ---- the cow ------------------------------------------------------------------------------------------
 
-## Host: she stands at `at`, facing `towards`, for every peer.
+## Host: she stands at `at`, facing `towards`, for every peer, at once: for a black screen, a tool or a test.
 func _show_cow(at: Vector3, towards: Vector3) -> void:
-	var way: Vector3 = (towards - at) * Vector3(1.0, 0.0, 1.0)
-	var yaw: float = atan2(-way.x, -way.z)
-	cow.hold()
-	cow.place(at + Vector3.UP * 0.15, yaw)
-	_apply_cow.rpc(true, at + Vector3.UP * 0.15, yaw)
+	stage.cut_to(at, towards)
 
 
+## Host: she is gone at once (as above). In the game she goes by `_let_her_go`.
 func _hide_cow() -> void:
+	_forget_the_hunt()
+	stage.cut()
+
+
+## Host: she goes, unseen or on her own legs.
+func _let_her_go() -> void:
+	_forget_the_hunt()
+	stage.leave()
+
+
+func _forget_the_hunt() -> void:
 	_watch_point = Vector3.INF
 	_charging = false
+	_bursting = false
 	cow.hold()
-	_apply_cow.rpc(false, cow.global_position, cow.rotation.y)
+
+
+## The thicket of the limb is not solid, but it hides her all the same.
+func _hidden_by_the_thicket(eye: Vector3, point: Vector3) -> bool:
+	return taking != null and Geometry3D.get_closest_point_to_segment(taking.mouth, eye, point).distance_to(taking.mouth) < THICKET_HIDES * 0.5
 
 
 @rpc("authority", "call_local", "reliable")
@@ -612,8 +652,7 @@ func _apply_cow(shown: bool, at: Vector3, yaw: float) -> void:
 	cow.is_kept_hidden = not shown
 	cow.collision_layer = 1 << 3 if shown else 0
 	if not multiplayer.is_server():
-		cow.global_position = at
-		cow.rotation.y = yaw
+		cow.snap_to(at, yaw)
 
 
 ## She stands at a watch point, facing the team.
@@ -627,10 +666,11 @@ func _show_watch(at: Vector3) -> void:
 	_watch_point = stand
 	_watch_seen = 0.0
 	_unseen = 0.0
-	_show_cow(stand, gaze)
+	stage.appear(stand, gaze)
 
 
-## A place in the direction of `point` where this player really sees her: near enough, and with nothing in between.
+## A place in the direction of `point` where this player will see her when he turns: near enough, with nothing in between,
+## and at this moment in nobody's view.
 func _in_sight_of(player: Player, point: Vector3) -> Vector3:
 	var eye: Vector3 = player.global_position + Vector3.UP * 1.6
 	var way: Vector3 = (point - player.global_position) * Vector3(1.0, 0.0, 1.0)
@@ -652,9 +692,7 @@ func _in_sight_of(player: Player, point: Vector3) -> Vector3:
 			# The thicket of the limb is not solid, but it hides her all the same.
 			if Geometry3D.get_closest_point_to_segment(taking.mouth, eye, stand).distance_to(taking.mouth) < THICKET_HIDES:
 				continue
-			var look: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye, stand + Vector3.UP * 1.0, 1)
-			look.exclude = skip
-			if space.intersect_ray(look).is_empty():
+			if CowSight.is_clear(space, eye, stand + Vector3.UP, skip) and not stage.is_watched(Graybox.players(get_tree()), stand):
 				return stand
 	return point
 
@@ -663,12 +701,18 @@ func _in_sight_of(player: Player, point: Vector3) -> Vector3:
 func _watch_over(team: Array[Player], delta: float) -> bool:
 	if not _watch_point.is_finite():
 		return false
-	var looked: bool = team.any(func(player: Player) -> bool: return _is_looking(player, _watch_point))
-	# Only the time somebody really looks at her counts: she never vanishes unseen.
+	if not stage.phase in [CowStage.Phase.COMING, CowStage.Phase.SHOWN]:
+		# Looks at her as she leaves the last place do not count for this one.
+		_watch_seen = 0.0
+		_unseen = 0.0
+		return false
+	var in_view: bool = stage.is_watched(team, cow.global_position)
+	var looked: bool = in_view and team.any(func(player: Player) -> bool: return _is_looking(player, cow.global_position))
+	# Only the time somebody really looks at her counts: she never vanishes unseen. At the edge of a view she is seen too.
 	_watch_seen += delta if looked else 0.0
-	_unseen = 0.0 if looked else _unseen + delta
+	_unseen = 0.0 if in_view else _unseen + delta
 	if _watch_seen >= SEEN_AT_LEAST and _unseen >= GONE_AFTER:
-		_hide_cow()
+		_let_her_go()
 		return true
 	return false
 
@@ -681,18 +725,40 @@ func _is_looking(player: Player, point: Vector3) -> bool:
 	return to_point.length() < LOOK_RANGE and forward.angle_to(to_point) <= LOOK_HALF_ANGLE
 
 
-## The herd in the way: whoever steps in among them, one of the cows is no cow any more.
+## The herd in the way: whoever steps in among them, one of the cows is no cow any more. The one that is she stands where
+## nobody looks; when every one of them is watched she comes running from behind them.
 func _herd_kills(team: Array[Player]) -> void:
+	var victim: Player = _nearest(team, _marks["trigger_herd_kill"])
+	if _bursting:
+		if stage.phase in [CowStage.Phase.COMING, CowStage.Phase.SHOWN]:
+			_bursting = false
+			_begin_charge(victim)
+		return
+	if cow.visible and stage.is_watched(team, cow.global_position):
+		_begin_charge(victim)
+		return
+	var she: HerdCow = _one_of_the_herd(team)
+	if she == null:
+		_bursting = true
+		stage.appear(_marks["marker_herd_transform"], victim.global_position, CowStage.RUN)
+		return
+	_hide_herd_cow.rpc(she.get_path())
+	stage.cut_to(she.global_position, victim.global_position)
+	_begin_charge(victim)
+
+
+## The herd cow nearest to the burst that nobody sees now; null when there is none.
+func _one_of_the_herd(team: Array[Player]) -> HerdCow:
 	var spot: Vector3 = _marks["marker_herd_transform"]
-	var nearest: HerdCow = null
+	var best: HerdCow = null
 	for one: HerdCow in herd:
-		if nearest == null or one.global_position.distance_to(spot) < nearest.global_position.distance_to(spot):
-			nearest = one
-	if nearest != null:
-		_hide_herd_cow.rpc(nearest.get_path())
-	_show_cow(spot, team[0].global_position)
-	narrator.cue("ai:cow_growl", spot + Vector3.UP, 6.0, 0.85, 150.0)
-	_begin_charge(team[0])
+		var gap: float = one.global_position.distance_to(spot)
+		if not one.visible or gap > HERD_REACH or best != null and gap > best.global_position.distance_to(spot):
+			continue
+		if _any_within(team, one.global_position, HERD_GAP) or stage.is_watched(team, one.global_position):
+			continue
+		best = one
+	return best
 
 
 @rpc("authority", "call_local", "reliable")
@@ -703,8 +769,9 @@ func _hide_herd_cow(path: NodePath) -> void:
 func _begin_charge(player: Player) -> void:
 	_charging = true
 	_charge_clock = 0.0
+	stage.let_go()
 	cow.collision_layer = 1 << 3
-	narrator.cue("ai:cow_growl", cow.global_position + Vector3.UP, 6.0, 0.85, 150.0)
+	cow.voice.speak(&"cow_roar")
 	cow.drive_to(player.global_position, COW_SPEED)
 
 
@@ -713,7 +780,8 @@ func _charge_step(team: Array[Player], delta: float) -> void:
 		return
 	_charge_clock += delta
 	if _charge_clock >= CHARGE_LIMIT:
-		_hide_cow()
+		_forget_the_hunt()
+		_rest = CHARGE_REST
 		_show_silhouette()
 		return
 	var victim: Player = _nearest(team, cow.global_position)
@@ -738,7 +806,7 @@ func _caught(player: Player) -> void:
 		if cow.combat:
 			cow.catch_player(player)
 	if director == null or not director.is_running_for(player.get_multiplayer_authority()):
-		narrator.cue("ai:cow_growl", cow.global_position + Vector3.UP, 8.0, 1.0, 80.0)
+		cow.voice.speak(&"cow_roar")
 		_start_over(0, "")
 
 
@@ -772,7 +840,8 @@ func _start_over(victim_peer: int, _kill_id: String) -> void:
 	_restarting = false
 	_calm = CALM_AFTER_RETRY
 	if phase == Phase.WALK:
-		_show_silhouette()
+		# The card is still black.
+		_show_cow(_marks["marker_cow_silhouette"], _marks["marker_bikes_parked"])
 
 
 @rpc("authority", "call_local", "reliable")

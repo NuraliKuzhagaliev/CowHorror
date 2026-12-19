@@ -231,6 +231,24 @@ func test_the_corn_warns_and_then_she_kills() -> void:
 	assert_true(_player.is_dead)
 
 
+## At every side and corner of the field she finds a place nobody sees, with a way to the player.
+func test_she_can_come_for_somebody_all_round_the_farm() -> void:
+	_story().set_physics_process(false)
+	var hunters: FarmHunters = _level.hunters
+	var team: Array[Player] = [_player]
+	for spot: Vector3 in [Vector3(76.0, 0.6, 27.0), Vector3(167.0, 0.6, -60.0), Vector3(76.0, 0.6, -137.0), Vector3(-27.0, 0.6, -60.0),
+			Vector3(167.0, 0.6, 27.0), Vector3(-27.0, 0.6, -137.0)]:
+		_player.global_position = spot
+		for turn: int in 4:
+			_player.rotation.y = turn * PI / 2.0
+			_player.reset_physics_interpolation()
+			await wait_physics_frames(2)
+			var at: Vector3 = hunters._out_of_the_corn(_player, team)
+			assert_true(at.is_finite(), "at %s looking %d" % [spot, turn * 90])
+			if at.is_finite():
+				assert_false(hunters.stage.is_watched(team, at), "at %s looking %d: %s" % [spot, turn * 90, at])
+
+
 func test_a_checkpoint_puts_the_repair_back_and_frees_everybody() -> void:
 	_story()._begin_search(FarmHunters.REST_AT)
 	_level.pickup._apply_uncovered()

@@ -71,7 +71,7 @@ func _ready() -> void:
 	hunters = FarmHunters.create(self, farm, FarmPickup.AT)
 	cages = FarmCages.create(self, farm)
 	carry = FarmCarry.create(self, hunters.farmer, cages, narrator)
-	hunters.farmer.voice.watch_lamps(farm)
+	hunters.farmer.throat.watch_lamps(farm)
 	heads = CarcassHeads.create(self, farm)
 	walk = SackWalk.new()
 	walk.name = "SackWalk"

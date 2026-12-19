@@ -145,7 +145,7 @@ func test_the_fourth_time_he_says_one_thing_and_kills() -> void:
 	_farmer._catch(_player)
 	assert_eq(_level.carry.phase, FarmCarry.Phase.WORDS)
 	await wait_seconds(FarmCarry.WORDS_AFTER + 0.3)
-	assert_has(_farmer.voice.heard, "words")
+	assert_has(_farmer.throat.heard, "words")
 	assert_false(_player.is_dead, "he has not finished")
 	await wait_seconds(FarmCarry.WORDS_SECONDS - FarmCarry.WORDS_AFTER + 0.2)
 	assert_true(_player.is_dead)
@@ -174,14 +174,14 @@ func test_a_friend_who_leaves_on_his_shoulder_leaves_his_hands_empty() -> void:
 
 
 func test_the_whistle_breaks_off_when_he_hears_something() -> void:
-	_farmer.voice._tune_in = 0.0
+	_farmer.throat._tune_in = 0.0
 	_player.global_position = Vector3(80.0, 0.2, 5.0)
 	_farmer._enter(Zorka.State.PATROL, 0.0)
 	await wait_process_frames(3)
-	assert_has(_farmer.voice.heard, "whistle")
+	assert_has(_farmer.throat.heard, "whistle")
 	_farmer._enter(Zorka.State.ALERT, 1.0)
 	await wait_process_frames(2)
-	assert_has(_farmer.voice.heard, "silence")
+	assert_has(_farmer.throat.heard, "silence")
 
 
 func test_the_last_words_are_there_in_both_languages() -> void:

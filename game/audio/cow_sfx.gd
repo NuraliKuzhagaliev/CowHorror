@@ -32,8 +32,9 @@ const EVENTS: Dictionary[String, Array] = {
 	"roar": [3, 12.0, 70.0, 0.03],
 	"kill_hit": [3, 4.0, 25.0, 0.03],
 }
-const CHASE_UNIT_SIZE: float = 8.0
-const CHASE_REACH: float = 40.0
+## Heard over the night from 25 m on (docs/COW_VOICE.md).
+const CHASE_UNIT_SIZE: float = 12.0
+const CHASE_REACH: float = 120.0
 
 static var _last: Dictionary[String, int] = {}
 static var _cache: Dictionary[String, AudioStream] = {}

@@ -101,7 +101,7 @@ func _apply_taken(who: int, into: int, last: bool, at: Transform3D) -> void:
 	if player == null:
 		return
 	player.be_carried(seat)
-	_farmer.voice.grab()
+	_farmer.throat.grab()
 	Sfx.play_at(self, "hurt", at.origin + Vector3.UP, 2.0, 0.9, 30.0)
 	if player.is_multiplayer_authority():
 		player.shake(0.9)
@@ -183,7 +183,7 @@ func _decide() -> void:
 			if not _said and _clock >= WORDS_AFTER:
 				_said = true
 				_narrator.say("F2_FARMER", LAST_WORDS, FarmVoice.COLOUR)
-				_farmer.voice.say_last_words.rpc()
+				_farmer.throat.say_last_words.rpc()
 			if _clock >= WORDS_SECONDS:
 				var who: int = peer
 				drop()

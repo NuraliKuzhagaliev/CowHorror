@@ -25,6 +25,9 @@ const WIND_DB: Vector2 = Vector2(-40.0, -3.0)
 const WIND_FROM: float = 0.35
 ## How fast levels move (dB a second): beds swap over a few seconds, the rustle follows the rider quickly.
 const BED_FADE_DB: float = 15.0
+## The night holds its breath: with the cow this near to the local player the beds sink by so much.
+const HUSH_FROM: float = 30.0
+const HUSH_DB: float = -7.0
 const CORN_FADE_DB: float = 60.0
 
 var _level: Node
@@ -74,6 +77,9 @@ func _process(delta: float) -> void:
 			speed = absf(bike.speed)
 	var wanted: Dictionary[String, float] = targets(night, _in_corn(), speed)
 	wanted[WIND] = wind_db(WindField.strength_now())
+	if rider != null and _cow_is_near(rider.global_position):
+		for bed: String in [DUSK, NIGHT, WIND]:
+			wanted[bed] = maxf(wanted[bed] + HUSH_DB, SILENT_DB)
 	for loop_name: String in _players:
 		var player: AudioStreamPlayer = _players[loop_name]
 		var fade: float = CORN_FADE_DB if loop_name == CORN else BED_FADE_DB
@@ -89,6 +95,15 @@ func _process(delta: float) -> void:
 
 func _in_corn() -> bool:
 	return _level.has_method(&"is_leading_through_corn") and bool(_level.call(&"is_leading_through_corn"))
+
+
+## A cow monster that is there (not the farmer) within `HUSH_FROM` metres.
+func _cow_is_near(ear: Vector3) -> bool:
+	for node: Node in get_tree().get_nodes_in_group(&"monsters"):
+		var cow: Zorka = node as Zorka
+		if cow != null and cow.voice != null and cow.visible and cow.global_position.distance_to(ear) <= HUSH_FROM:
+			return true
+	return false
 
 
 func _local_player() -> Player:

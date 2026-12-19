@@ -135,3 +135,8 @@ in one request where variants are needed.
 | amb_wind_gusts | 16 | 0.55 | yes | Cold night wind moving over an open dry steppe and cornfields. A steady low airy rush with long gusts that swell slowly, peak and fade away, dry corn leaves and tall grass hissing and rustling in each gust, a soft hollow rumble underneath, lonely and uneasy, continuous from the first second to the last. |
 
 Cost 160 credits (10 a second). The file holds one swell; the in-game level follows the wind curve. Unheard.
+
+## Added later (2026-12-20, the cow)
+
+The cow's voice is now `CowVoice`, with new takes and other levels: see `docs/COW_VOICE.md`. Where it differs from the
+table above (who plays the far call, the bell, the growl, the dread gaps), that file is right.

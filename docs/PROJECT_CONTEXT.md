@@ -305,3 +305,13 @@ The barn kit in the same archive was not used (left to the friend's map work).
 - A packed array inside a `const` typed Dictionary stays a plain Array, and reading it as packed gives zeros. Use one flat packed array.
 - Bone poses after the modifiers can be read only during `Skeleton3D.skeleton_updated`.
 - In a shader with `cull_disabled` the engine turns the normal of back faces itself: never flip it again.
+
+## The cow's voice, entrances and exits (2026-12-20, branch `claude/cow-sounds-a9b16c`)
+
+- `docs/COW_VOICE.md` is the authority: the layers of `CowVoice`, why she was never heard, the levels at the ear.
+- **Never show or hide her by hand**: `CowStage.appear` / `leave` (the host asks `CowSight` whether anybody sees the place). `cut`
+  and `cut_to` are for a black screen only. On clients a cow is moved with `Zorka.snap_to`, or she glides there in view.
+- `StoryNarrator.cue` speakers are at full level at 4 m: a sound meant for 100 m needs about +25 dB. Check with
+  `CowVoice.speaker_gain` or `tools/audio/cow_levels.py` against the night bed (-29 LUFS).
+- Measure a body's speed over 0.1 s, not from frame to frame: between two physics steps it does not move.
+- Invisible walls (map bounds, barriers) block rays: a sight check must skip them (`CowSight.is_clear`).

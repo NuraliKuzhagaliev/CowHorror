@@ -8,15 +8,31 @@ enum Mode { HOLD, DRIVE }
 
 ## Facing speed while driven (rad/s): she turns quickly enough to follow a rider round a bend.
 const DRIVE_TURN: float = 6.0
+## A leap over something low in her way (a guardrail): how far, how high, how long, and what she leaps: solid at the
+## height of the knee and open at the height of her back.
+const VAULT_METRES: float = 4.2
+const VAULT_HEIGHT: float = 1.1
+const VAULT_SECONDS: float = 0.55
+const VAULT_KNEE: float = 0.5
+const VAULT_BACK: float = 1.7
+const VAULT_DROP: float = 3.5
 
 var mode: Mode = Mode.HOLD
 ## Where and how fast she goes while `mode` is DRIVE.
 var drive_goal: Vector3 = Vector3.ZERO
 var drive_speed: float = 0.0
+## A run that is no hunt (she makes off): no chase breathing, no roars.
+var is_calm: bool = false
+## Whether she leaps over what is low and in her way (`CowStage` lets her).
+var can_vault: bool = false
 ## She never goes east of this x (the corn edge).
 var x_limit: float = INF
 ## For tests and the probe: the speed she really had in the last tick.
 var last_speed: float = 0.0
+
+var _vault_time: float = -1.0
+var _vault_from: Vector3
+var _vault_to: Vector3
 
 
 func _ready() -> void:
@@ -25,11 +41,58 @@ func _ready() -> void:
 	super._ready()
 
 
+func _physics_process(delta: float) -> void:
+	if _vault_time >= 0.0 and multiplayer.is_server():
+		_vault_step(delta)
+		return
+	super._physics_process(delta)
+	if can_vault and mode == Mode.DRIVE and multiplayer.is_server() and is_on_wall() and last_speed > 0.5 and get_real_velocity().length() < 1.0:
+		_try_vault()
+
+
+## Something low bars the way she is driven: over it, if there is ground behind.
+func _try_vault() -> void:
+	var ahead: Vector3 = -global_basis.z
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var low: PhysicsRayQueryParameters3D = _ray(global_position + Vector3.UP * VAULT_KNEE, ahead * VAULT_METRES * 0.7)
+	var high: PhysicsRayQueryParameters3D = _ray(global_position + Vector3.UP * VAULT_BACK, ahead * (VAULT_METRES + 1.2))
+	if space.intersect_ray(low).is_empty() or not space.intersect_ray(high).is_empty():
+		return
+	var ground: Dictionary = space.intersect_ray(_ray(global_position + ahead * VAULT_METRES + Vector3.UP * VAULT_BACK, Vector3.DOWN * (VAULT_BACK + VAULT_DROP)))
+	if ground.is_empty() or (ground["normal"] as Vector3).y < 0.7:
+		return
+	_vault_from = global_position
+	_vault_to = (ground["position"] as Vector3) + Vector3.UP * 0.1
+	_vault_time = 0.0
+
+
+func _vault_step(delta: float) -> void:
+	_vault_time += delta
+	var part: float = minf(_vault_time / VAULT_SECONDS, 1.0)
+	global_position = _vault_from.lerp(_vault_to, part) + Vector3.UP * sin(part * PI) * VAULT_HEIGHT
+	if part >= 1.0:
+		_vault_time = -1.0
+		velocity = Vector3.ZERO
+	_ticks += 1
+	if _ticks % SEND_EVERY_TICKS == 0:
+		_apply_pose.rpc(global_transform, state, false)
+
+
+func _ray(from: Vector3, way: Vector3) -> PhysicsRayQueryParameters3D:
+	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + way, 1)
+	var ignored: Array[RID] = [get_rid()]
+	for body: PhysicsBody3D in get_collision_exceptions():
+		ignored.append(body.get_rid())
+	ray.exclude = ignored
+	return ray
+
+
 ## Stand still here, facing `yaw`, visible and solid.
 func place(at: Vector3, yaw: float) -> void:
 	global_position = at
 	rotation.y = yaw
 	velocity = Vector3.ZERO
+	_vault_time = -1.0
 	_target_pose = global_transform
 	visible = true
 	collision_layer = 1 << 3
@@ -59,17 +122,20 @@ func bellow() -> void:
 		_enter(State.WINDUP, 1.0)
 
 
-## Out of sight and out of reach for good (the edge of the corn, the end of the chapter).
+## Out of sight and out of reach at once (the edge of the corn, the end of the chapter). Whoever looks at her would see
+## her vanish: a story takes her off through `CowStage`.
 func go_away() -> void:
 	mode = Mode.HOLD
 	visible = false
 	collision_layer = 0
+	_vault_time = -1.0
 	velocity = Vector3.ZERO
 	_enter(State.BACKSTAGE, 0.0)
 
 
 ## The kill (Zorka._catch): the Director's `DeathDirector.kill` of the player.
 func catch_player(player: Player) -> void:
+	_vault_time = -1.0
 	_catch(player)
 
 
@@ -103,7 +169,7 @@ func _think(candidates: Array[Dictionary], delta: float) -> void:
 	if mode != Mode.DRIVE:
 		return
 	# Breathing and the bell follow the state: a run is a CHASE, a walk is a PATROL.
-	var wanted: State = State.CHASE if drive_speed > TROT_SPEED + 0.5 else State.PATROL
+	var wanted: State = State.CHASE if drive_speed > TROT_SPEED + 0.5 and not is_calm else State.PATROL
 	if state != wanted:
 		_enter(wanted, 0.0)
 	var direction: Vector3 = (drive_goal - global_position) * Vector3(1.0, 0.0, 1.0)

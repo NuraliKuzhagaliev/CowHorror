@@ -13,7 +13,7 @@ const LOOP_FOLDER: String = "res://assets/audio/sfx/ai/%s.ogg"
 
 ## Set -> how many takes (files are <set>_1 ... <set>_N).
 const SETS: Dictionary[String, int] = {
-	"cow_far": 3, "cow_moo": 2, "cow_alert": 2, "cow_growl": 3, "cow_bell": 4,
+	"cow_far": 4, "cow_moo": 5, "cow_alert": 2, "cow_growl": 3, "cow_bell": 4, "cow_roar": 3, "cow_breath": 2, "cow_step": 5,
 	"wind_gust": 1, "corn_stalker": 1, "bridge_break": 1, "scream_toilet": 1, "scream_far": 1, "drag": 1,
 	"bike_bell": 1, "bike_brake": 1,
 }
@@ -52,6 +52,11 @@ static func file(set_name: String) -> String:
 ## A take of a set as a stream (cached).
 static func stream(set_name: String) -> AudioStream:
 	return _load(path(set_name))
+
+
+## A take by its path, as `path` gives it (the host picks, the other peers are told); null when it is no such file.
+static func stream_at(take: String) -> AudioStream:
+	return _load(take) if take.begins_with(FOLDER.get_base_dir()) and ResourceLoader.exists(take) else null
 
 
 ## A loop's stream with looping switched on (cached, so every user shares one).
