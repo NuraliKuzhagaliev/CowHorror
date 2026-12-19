@@ -24,7 +24,7 @@ func test_arman_is_the_fifth_character_with_his_own_clips() -> void:
 	var arman: ArmanNpc = add_child_autofree(ArmanNpc.new())
 	for clip: StringName in [&"bike_ride", &"bike_ride_talk", &"talk", ArmanNpc.CLIP_WALK_AWAY, ArmanNpc.CLIP_AT_TREE, ArmanNpc.CLIP_DEAD]:
 		assert_true(arman._player.has_animation(clip), "has %s" % clip)
-	assert_eq(arman._skeleton.get_bone_count(), 30)
+	assert_eq(arman._skeleton.get_bone_count(), 62)
 	var names: Array[String] = []
 	for node: Node in arman._model.find_children("*", "MeshInstance3D", true, false):
 		names.append(node.name)

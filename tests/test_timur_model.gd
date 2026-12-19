@@ -16,7 +16,7 @@ func _skeleton(model: Node) -> Skeleton3D:
 func test_it_has_the_skeleton_the_game_calls_by_name() -> void:
 	var model: Node3D = add_child_autofree(MODEL.instantiate()) as Node3D
 	var skeleton: Skeleton3D = _skeleton(model)
-	assert_eq(skeleton.get_bone_count(), BONES.size())
+	assert_eq(skeleton.get_bone_count(), BONES.size() + HandRig.PALM_BONES.size() + 2 * HandRig.DIGITS.size() * HandRig.JOINTS)
 	for bone: String in BONES:
 		assert_gte(skeleton.find_bone(bone), 0, "bone %s" % bone)
 	var rig: RigMeasure = RigMeasure.from_skeleton(skeleton)

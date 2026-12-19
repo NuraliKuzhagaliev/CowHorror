@@ -221,7 +221,9 @@ func test_hands_end_up_on_the_grips_for_every_character() -> void:
 		await _run_rider(rider["animator"], 30)
 		for side: int in 2:
 			var grip: Node3D = RideMarkers.find(bike, RideMarkers.GRIP_LEFT if side == RigMeasure.LEFT else RideMarkers.GRIP_RIGHT)
-			var gap: float = _hand(rider, side).distance_to(grip.global_position)
+			# The palm lies on the rubber where the hand was worked out, not on the marker in its middle.
+			var place: Vector3 = grip.global_transform * HandGrip.of(RideMarkers.BAR, side).contact
+			var gap: float = _hand(rider, side).distance_to(place)
 			assert_lt(gap, 0.03, "%s hand %d is %.3f m off its grip" % [CHARACTER_PATHS[index], side, gap])
 
 
@@ -398,7 +400,7 @@ func test_a_hugged_item_sits_between_both_hands_in_front_of_the_belly() -> void:
 			assert_between(hand.y, 0.75 * rig.scale, 1.25 * rig.scale, "hand %d at the belly" % side)
 		var middle: Vector3 = (_hand(walker, 0) + _hand(walker, 1)) / 2.0
 		var grip: ItemGrip = item.hold_grip()
-		var palms_on_item: Vector3 = item.global_transform * ((grip.palm + grip.palm_left) / 2.0)
+		var palms_on_item: Vector3 = item.global_transform * ((grip.hand_grip(0).contact + grip.hand_grip(1).contact) / 2.0)
 		assert_lt(palms_on_item.distance_to(middle), 0.01, "the item sits between the palms")
 
 

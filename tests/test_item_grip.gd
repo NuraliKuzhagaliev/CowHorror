@@ -73,30 +73,59 @@ func test_the_fingers_close_the_way_the_shape_asks() -> void:
 	assert_eq(_grip("phone").fingers, ItemGrip.Fingers.FLAT, "a phone lies on the palm")
 	assert_eq(_grip("note").fingers, ItemGrip.Fingers.FLAT, "a note lies on the palm")
 	assert_eq(_grip("canister").fingers, ItemGrip.Fingers.HOOK, "a canister hangs from hooked fingers")
-	var fist: Vector2 = _grip("bottle").curl()
-	var flat: Vector2 = _grip("phone").curl()
-	assert_gt(fist.x, flat.x + deg_to_rad(30.0), "a fist closes much more than a flat hand")
 
 
-## The palm touches the thing's surface on the palm's side, a skin away, not its middle.
-func test_the_palm_touches_the_surface_on_its_own_side() -> void:
-	for kind: String in ["bottle", "flashlight", "phone", "walkie_talkie", "battery", "matches"]:
-		var grip: ItemGrip = _grip(kind)
-		var view: Basis = Basis.IDENTITY
-		var axes: Array[Vector3] = grip.hand_axes(RigMeasure.RIGHT, grip.turn, view)
-		var normal: Vector3 = grip.turn.inverse() * axes[0]
-		assert_almost_eq(axes[0].dot(axes[1]), 0.0, 0.001, "%s: the thumb lies across the palm" % kind)
-		var touch: Vector3 = grip.contact(grip.palm, normal)
-		var surface: Vector3 = touch + normal * ItemGrip.SKIN
-		var gap: float = (surface - surface.clamp(grip.bounds.position, grip.bounds.end)).length()
-		assert_lt(gap, 0.002, "%s: a skin away from its box" % kind)
-		assert_lt((touch - grip.bounds.get_center()).dot(normal), 0.0, "%s: on the palm's side of the middle" % kind)
+## Every item that is carried has a hand worked out on its real model, for each hand that holds it.
+func test_every_item_has_a_baked_hand() -> void:
+	for data: ItemData in _all_items():
+		var kind: StringName = ItemGrip.kind_of(data)
+		var grip: ItemGrip = ItemGrip.make(kind, _bounds(data))
+		for side: int in ([0, 1] if grip.two_handed() else [1]):
+			var hand: HandGrip = HandGrip.of(kind, side)
+			assert_not_null(hand, "%s side %d: run tools/hands/bake_grips.tscn" % [kind, side])
+			if hand == null:
+				continue
+			assert_eq(hand.shape.size(), HandRig.COUNT)
+			assert_almost_eq(hand.normal.dot(hand.thumb), 0.0, 0.01, "%s: the thumb lies across the palm" % kind)
+			for angle: float in hand.shape:
+				assert_between(angle, deg_to_rad(-40.0), deg_to_rad(125.0), "%s: no joint bends the wrong way" % kind)
+
+
+func test_bars_rims_and_grips_have_baked_hands() -> void:
+	for thing: StringName in [DoorHandle.LEVEL_BAR, DoorHandle.UPRIGHT_BAR, RideMarkers.BAR, RideMarkers.RIM]:
+		for side: int in 2:
+			assert_not_null(HandGrip.of(thing, side), "%s side %d" % [thing, side])
+
+
+## The palm touches the thing itself, not the air next to it.
+func test_the_palm_lies_on_the_item() -> void:
+	for data: ItemData in _all_items():
+		var kind: StringName = ItemGrip.kind_of(data)
+		var lift: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0.0, data.model_lift(), 0.0))
+		var grip: ItemGrip = ItemGrip.make(kind, lift * _bounds(data))
+		var hand: HandGrip = grip.hand_grip(RigMeasure.RIGHT)
+		# What is pinched is between the finger tips, the palm behind it.
+		var most: float = 0.06 if grip.fingers == ItemGrip.Fingers.PINCH else 0.045
+		assert_lt(grip.surface_distance(hand.contact), most, "%s: the palm is at its box" % kind)
+
+
+func test_a_fist_closes_more_than_a_flat_hand() -> void:
+	assert_gt(_closed("flashlight"), _closed("note") + deg_to_rad(40.0))
+
+
+## How far the four fingers are closed on average (radians over the three joints of each).
+func _closed(kind: String) -> float:
+	var shape: PackedFloat32Array = _grip(kind).hand_grip(RigMeasure.RIGHT).shape
+	var sum: float = 0.0
+	for joint: int in range(3, HandRig.THUMB_SWING):
+		sum += shape[joint]
+	return sum / 4.0
 
 
 func test_a_fist_comes_from_the_hands_own_side() -> void:
 	var grip: ItemGrip = _grip("bottle")
-	var right: Array[Vector3] = grip.hand_axes(RigMeasure.RIGHT, grip.turn, Basis.IDENTITY)
-	var left: Array[Vector3] = grip.hand_axes(RigMeasure.LEFT, grip.turn, Basis.IDENTITY)
+	var right: Array[Vector3] = grip.hand_axes(RigMeasure.RIGHT)
+	var left: Array[Vector3] = grip.hand_axes(RigMeasure.LEFT)
 	assert_lt(right[0].x, -0.5, "the right palm pushes left, from the right side")
 	assert_gt(left[0].x, 0.5, "the left palm pushes right")
 	assert_gt(right[1].y, 0.5, "the thumb is at the top of an upright bottle")

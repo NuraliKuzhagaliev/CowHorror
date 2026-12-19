@@ -26,10 +26,10 @@ func test_every_model_has_the_shared_rig_and_all_24_clips() -> void:
 
 func test_the_third_girl_keeps_her_two_hair_bones() -> void:
 	var skeleton: Skeleton3D = _skeleton(add_child_autofree((Player.BODY_MODELS[3] as PackedScene).instantiate()))
-	assert_eq(skeleton.get_bone_count(), 32)
+	assert_eq(skeleton.get_bone_count(), 64)
 	assert_gt(skeleton.find_bone(&"hair_01"), -1)
 	assert_gt(skeleton.find_bone(&"hair_02"), -1)
-	assert_eq(_skeleton(add_child_autofree((Player.BODY_MODELS[1] as PackedScene).instantiate())).get_bone_count(), 30)
+	assert_eq(_skeleton(add_child_autofree((Player.BODY_MODELS[1] as PackedScene).instantiate())).get_bone_count(), 62)
 
 
 func test_the_head_is_its_own_mesh_and_the_camera_bone_is_at_the_eyes() -> void:
