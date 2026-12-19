@@ -14,7 +14,10 @@ Mark **[D]** = a decision where the script or the map is silent, or where the tw
 | `game/farmstead/farmstead_kit.gd` | places the artist's models, hangs the doors, takes pieces out of the map |
 | `game/farmstead/farmstead_rules.gd` | pure numbers and rules (tests read these) |
 | `game/farmstead/farm_pickup.gd` | the truck: tarp, seven steps, four parts, shotgun under the seat |
-| `game/farmstead/farmstead_farmer.gd` | the farmer: lantern, whistle, steps and doors of this house, grab instead of kill |
+| `game/farmstead/farmstead_farmer.gd` | the farmer: his speeds and senses, steps and doors of this house, the search, whom he takes |
+| `game/farmstead/giant_rig.gd`, `giant_stride.gd` | his body: 1.5 times the model, walk, run, stoop and hands made in code |
+| `game/farmstead/farm_carry.gd`, `carry_seat.gd`, `carried_pose.gd` | from the catch to the cage, and the one on his shoulder |
+| `game/farmstead/farm_voice.gd` | everything that is heard of him, and the lamps that falter near him |
 | `game/farmstead/farm_hunters.gd` | his navigation mesh, his points, Zorka in the corn |
 | `game/farmstead/farm_cages.gd` | the three cages of the barn |
 | `game/farmstead/sack_walk.gd` | the man with the sack (first meeting) |
@@ -26,7 +29,7 @@ Mark **[D]** = a decision where the script or the map is silent, or where the tw
 | Phase | Starts | What happens |
 |---|---|---|
 | ARRIVE | level ready | out of the corn at the hole in the fence; a bell behind the team after 2 s |
-| MEETING | somebody inside the yard (z < -1.5) | a lantern crosses the yard: the farmer carries a sack to the barn and whistles (about 43 s). After 9 s: "That whistle was on the recording". Coming nearer than 6 m ends it at once and he hunts |
+| MEETING | somebody inside the yard (z < -1.5) | a lantern crosses the yard: the farmer carries a sack to the barn and whistles (about 45 s). After 9 s: "That whistle was on the recording". Coming nearer than 6 m ends it at once and he hunts |
 | SEARCH | he has put the sack down | he walks his round. The truck under the tarp, then the parts in any order |
 | START | four parts in | the engine coughs twice and runs at the third try; every try is heard everywhere and brings him |
 | ESCAPE | engine runs | through the chained gate; the farmer comes for the truck every 5 s; past x = 146 with everybody alive aboard the chapter ends. A wrecked truck or an empty tank: back to the checkpoint |
@@ -50,12 +53,33 @@ Every part is a checkpoint (`cp2_1` to `cp2_4`, beside the truck). With every pa
 
 ## Being caught
 
-- First time: dark for a few seconds, the player wakes in a cage of the barn, what they carried lies where they were
-  caught. The farmer does not break his cages. From outside the bolt opens quickly, once the prisoner is awake; from inside it can be worked loose alone, slowly and loudly.
-- Second time: death. A checkpoint load forgets who was caught.
+Changed after the owner's playtest of 2026-12-20:
+
+- He lifts whom he gets onto his shoulder and runs to the barn (10.8 m/s, three times his old run), puts them into the
+  emptiest cage and bolts it. No darkness: the carried one looks back over the yard. What they carried lies where they were
+  caught. Then he runs off and for 16 s does not mind noise from the barn.
+- A prisoner cannot get out: a friend opens the bolt from outside (3 s). Only when nobody is free any more (alone, or
+  everybody caught) can it be worked loose from inside, 12 s and loud **[D: else a solo game would be stuck]**.
+- The fourth time (per player, since the last checkpoint) he holds them up, says "This time… no resurrections" and kills.
+  The voice is our own generated one, not an imitation of an actor **[D]**.
+- A flare or a shot while he carries somebody makes him drop them free **[D]**.
+- Whoever is out of the cage, by whatever way, is prey again and can do everything (`FarmCages._let_go_of_those_outside`).
 - Beyond the fence he does not follow. In the corn the bell goes quiet (a warning), farther out Zorka runs the player
   down and kills.
 - The calf pen of the map is not used as a cage: a carcass fills the stall behind its door **[D]**.
+
+## The farmer in numbers
+
+3.2 m tall (1.5 times), folds down to 1.78 m under ceilings and is slower folded (0.55). Walk 2.4, search 3.9, run 5.4, lunge
+8 m/s: all 1.5 times the farmer of the old chapters. Sees 28 m in the dark, 55 m a lit torch, 70 degrees to each side; feels
+somebody 4 m behind him (12 m if they run). Out of sight for 5 s he goes to where he saw them last, then through four places
+near it, then on his round, mostly towards places near free players. He never vanishes: `go_backstage` does nothing here, the
+first walk starts inside the slaughterhouse, and at the end he runs to the gate.
+
+His collision body stays 1.65 m high, see `TALL`. Look at the gait with `tools/farmer/capture_giant.tscn` (`held=shoulder`).
+
+His sounds were generated (ElevenLabs, 2026-12-20, 348 credits) and cut by `tools/farmer/make_sounds.py`; the drone is
+computed there. Nobody has heard them in the game yet.
 
 ## Movement facts worth knowing
 
@@ -72,10 +96,10 @@ Every part is a checkpoint (`cp2_1` to `cp2_4`, beside the truck). With every pa
 
 `tests/test_farmstead_story.gd`, `tests/test_farmstead_level.gd`; the bot plays it with real keys
 (`tools/qa/qa_bot.tscn`): `run=farm`, `farm_house`, `farm_gate`, `farm_cage`, `farm_corn`, `farm_hunted`, and with two
-copies `net_farm` and `net_farm_leave`.
+copies `net_farm`, `net_farm_leave` and `net_farm_freed`. `tests/test_farm_giant.gd`: his size, senses and the whole way
+from the catch to the cage.
 
 ## Not built
 
 - The four dreams of the script: whoever is stunned sees only darkness.
-- The farmer carrying a stunned player is not shown.
 - Voices for the new lines: subtitles only.

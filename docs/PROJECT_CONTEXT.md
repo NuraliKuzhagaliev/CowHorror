@@ -285,7 +285,10 @@ The barn kit in the same archive was not used (left to the friend's map work).
 - `docs/chapters/ch2_farmstead.md` is the authority. Level index 14, `Chapters.TABLE` id 2. The old chapter (`n2`, level 9) stays in
   the repository, retired.
 - Decided where the script and the map disagree: the truck stands outside by the garage, the jack lies in the slaughterhouse, the
-  calf pen is not a cage. Not built: the four dreams (only darkness), the farmer carrying a player, voices of the new lines.
+  calf pen is not a cage. Not built: the four dreams (only darkness), voices of the new lines.
+- **Changed after the playtest of 2026-12-20** (branch `feat/farm-playtest`): the farmer is a 3.2 m giant, 1.5 times as fast,
+  never vanishes, carries the caught to a cage on his shoulder; only a friend lets them out; the fourth catch kills. Numbers and
+  decisions: `docs/chapters/ch2_farmstead.md`. `Player.be_carried` / `put_down` is the way to take a player off their feet.
 - **Monsters and thresholds**: the farmer is the first monster that steps up (`FarmsteadFarmer._step_up`) and keeps his way
   (`Zorka.keeps_way`): setting the goal of a `NavigationAgent3D` every tick asks for a new way every tick, and between two equally
   long ways he stood still for ever. The other monsters still work the old way.
