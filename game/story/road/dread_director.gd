@@ -5,22 +5,25 @@ extends Node
 ## the corn close by. The owner's brief: the cow is often not seen and not hunting, and these sounds still keep the
 ## night grim. The host picks when, what and where, and sends one cue, so every peer hears the same thing.
 ##
-## Never during the hunt (the cow is shown) or while the story keeps a scripted quiet (the camcorder tape, a scare).
+## Never while the cow is shown (then she has a voice of her own, `CowVoice`) or while the story keeps a scripted quiet (the camcorder tape, a scare).
 ## The story it serves (RiversideStory, SteppeStory) answers three questions: `dread_cow_shown()`, `dread_quiet()` and
 ## `dread_corn()` (does corn grow near, so something can push through it).
 
 enum Kind { FAR_CALL, WIND, STALKER }
 
 ## Seconds between two sounds (random in this range) and before the first one once night has fallen.
-const GAP: Vector2 = Vector2(45.0, 110.0)
-const FIRST_GAP: float = 30.0
+const GAP: Vector2 = Vector2(35.0, 80.0)
+const FIRST_GAP: float = 20.0
+## So many sounds that are not her call in a row at the most: the far call is what the night is about.
+const OTHERS_IN_A_ROW: int = 1
 ## How likely each sound is (the stalker only where corn grows, past the bridge; its share then goes to the call).
-const WEIGHTS: Dictionary[Kind, float] = {Kind.FAR_CALL: 0.45, Kind.WIND: 0.3, Kind.STALKER: 0.25}
-## Distance from the team (metres), level (dB on the speaker), reach (m) and the set to play.
+const WEIGHTS: Dictionary[Kind, float] = {Kind.FAR_CALL: 0.5, Kind.WIND: 0.25, Kind.STALKER: 0.25}
+## Distance from the team (metres), level (dB on the speaker), reach (m) and the set to play. The narrator's speakers are at
+## full level at 4 m only, hence the high levels: at the ear each of these stands over the night bed (docs/COW_VOICE.md).
 const SPECS: Dictionary[Kind, Dictionary] = {
-	Kind.FAR_CALL: {"near": 90.0, "far": 160.0, "db": 10.0, "reach": 260.0, "set": "ai:cow_far", "height": 1.5},
-	Kind.WIND: {"near": 20.0, "far": 35.0, "db": 8.0, "reach": 80.0, "set": "ai:wind_gust", "height": 2.0},
-	Kind.STALKER: {"near": 16.0, "far": 28.0, "db": 6.0, "reach": 60.0, "set": "ai:corn_stalker", "height": 0.8},
+	Kind.FAR_CALL: {"near": 90.0, "far": 160.0, "db": 25.0, "reach": 500.0, "set": "ai:cow_far", "height": 1.5},
+	Kind.WIND: {"near": 20.0, "far": 35.0, "db": 18.0, "reach": 160.0, "set": "ai:wind_gust", "height": 2.0},
+	Kind.STALKER: {"near": 16.0, "far": 28.0, "db": 17.0, "reach": 120.0, "set": "ai:corn_stalker", "height": 0.8},
 }
 
 var _level: Node
@@ -96,8 +99,32 @@ func _physics_process(delta: float) -> void:
 	for player: Player in team:
 		centre += player.global_position
 	centre /= float(team.size())
-	var kind: Kind = pick(_rng.randf(), bool(_story.call(&"dread_corn")))
+	var kind: Kind = next_kind(_rng.randf(), bool(_story.call(&"dread_corn")))
 	var spec: Dictionary = SPECS[kind]
-	var at: Vector3 = centre + offset(kind, _rng.randf_range(0.0, TAU), _rng.randf())
+	var angle: float = _rng.randf_range(0.0, TAU)
+	var cow_at: Vector3 = _unseen_cow()
+	if kind == Kind.FAR_CALL and cow_at.is_finite():
+		# There is one cow: the call comes from the side she walks on.
+		angle = atan2(cow_at.z - centre.z, cow_at.x - centre.x)
+	var at: Vector3 = centre + offset(kind, angle, _rng.randf())
 	played.append(kind)
 	(_story.get(&"narrator") as StoryNarrator).cue(String(spec["set"]), at, float(spec["db"]), 1.0, float(spec["reach"]))
+
+
+## The next sound for a roll, with her call after `OTHERS_IN_A_ROW` other sounds at the latest.
+func next_kind(roll: float, with_stalker: bool) -> Kind:
+	var others: int = 0
+	for index: int in range(played.size() - 1, -1, -1):
+		if played[index] == Kind.FAR_CALL:
+			break
+		others += 1
+	return Kind.FAR_CALL if others >= OTHERS_IN_A_ROW else pick(roll, with_stalker)
+
+
+## Where a cow walks unseen on this level (`CowVoice.ghost`), INF when nowhere.
+func _unseen_cow() -> Vector3:
+	for node: Node in get_tree().get_nodes_in_group(&"monsters"):
+		var cow: Zorka = node as Zorka
+		if cow != null and cow.voice != null and cow.voice.ghost.is_finite():
+			return cow.voice.ghost
+	return Vector3.INF
