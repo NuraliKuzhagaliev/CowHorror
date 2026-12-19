@@ -92,6 +92,10 @@ const TABLE: Dictionary[StringName, Dictionary] = {
 	&"canister_empty": {"style": Style.HANG, "palm": Vector3(0.5, 0.965, 0.61)},
 	&"ladder": {"style": Style.HANG, "fingers": Fingers.FIST, "palm": Vector3(0.05, 0.5, 0.48)},
 	&"car_battery": {"style": Style.HUG, "palm": Vector3(1.0, 0.55, 0.5), "left": Vector3(0.0, 0.55, 0.5)},
+	&"pickup_battery": {"style": Style.HUG, "palm": Vector3(1.0, 0.45, 0.5), "left": Vector3(0.0, 0.45, 0.5)},
+	&"pickup_wheel": {"style": Style.HUG, "palm": Vector3(1.0, 0.5, 0.5), "left": Vector3(0.0, 0.5, 0.5), "turn": Vector3(90.0, 0.0, 0.0)},
+	&"pickup_jack": {"fingers": Fingers.FIST, "palm": Vector3(0.5, 0.5, 0.5), "turn": Vector3(0.0, 90.0, 0.0), "hold": Vector3(0.2, -0.33, -0.42)},
+	&"pickup_belt": {"fingers": Fingers.FIST, "palm": Vector3(0.5, 0.5, 0.97), "turn": Vector3(40.0, 0.0, 0.0)},
 	&"uaz_wheel": {"style": Style.HUG, "palm": Vector3(1.0, 0.5, 0.5), "left": Vector3(0.0, 0.5, 0.5), "turn": Vector3(90.0, 0.0, 0.0)},
 }
 ## Small flat things (keys, notes, cards) are held face up, tipped towards the eyes as if being looked at.
