@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://tahxaoalwwhg"
-path="res://.godot/imported/env_steppe_loc03_tex_l3_embank.png-9f7137aff89e4f362c0ab38389abe4dc.ctex"
+path.s3tc="res://.godot/imported/env_steppe_loc03_tex_l3_embank.png-9f7137aff89e4f362c0ab38389abe4dc.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "56fe74c389a2df614b2461ad068fe903"
+"md5": "195cf58b961dbda2aa771be737f35046"
 }
 
 [deps]
 
 source_file="res://assets/steppe/models/env_steppe_loc03_tex_l3_embank.png"
-dest_files=["res://.godot/imported/env_steppe_loc03_tex_l3_embank.png-9f7137aff89e4f362c0ab38389abe4dc.ctex"]
+dest_files=["res://.godot/imported/env_steppe_loc03_tex_l3_embank.png-9f7137aff89e4f362c0ab38389abe4dc.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

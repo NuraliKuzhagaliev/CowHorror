@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bhv1m4p2y8mas"
-path="res://.godot/imported/env_steppe_loc03_tex_camcorder.png-4178a1e01ab3d7814404633c6ea7c7ff.ctex"
+path.s3tc="res://.godot/imported/env_steppe_loc03_tex_camcorder.png-4178a1e01ab3d7814404633c6ea7c7ff.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0c8f05bf524e9a93153c09ebb7c9146b"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/steppe/models/env_steppe_loc03_tex_camcorder.png"
-dest_files=["res://.godot/imported/env_steppe_loc03_tex_camcorder.png-4178a1e01ab3d7814404633c6ea7c7ff.ctex"]
+dest_files=["res://.godot/imported/env_steppe_loc03_tex_camcorder.png-4178a1e01ab3d7814404633c6ea7c7ff.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

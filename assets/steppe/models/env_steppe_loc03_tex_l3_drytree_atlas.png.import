@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bp7njljup18xq"
-path="res://.godot/imported/env_steppe_loc03_tex_l3_drytree_atlas.png-027d4f50bd3f576ae26a095a54042eeb.ctex"
+path.s3tc="res://.godot/imported/env_steppe_loc03_tex_l3_drytree_atlas.png-027d4f50bd3f576ae26a095a54042eeb.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "f4ec9d62536d37b0fb49b354122ed847"
+"md5": "cc64b6cc910dd60db63a25067b158247"
 }
 
 [deps]
 
 source_file="res://assets/steppe/models/env_steppe_loc03_tex_l3_drytree_atlas.png"
-dest_files=["res://.godot/imported/env_steppe_loc03_tex_l3_drytree_atlas.png-027d4f50bd3f576ae26a095a54042eeb.ctex"]
+dest_files=["res://.godot/imported/env_steppe_loc03_tex_l3_drytree_atlas.png-027d4f50bd3f576ae26a095a54042eeb.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

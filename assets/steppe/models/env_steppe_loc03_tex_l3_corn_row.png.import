@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://4ydvhnry46cc"
-path="res://.godot/imported/env_steppe_loc03_tex_l3_corn_row.png-459fb6647a1f8c4fc35ff07ef7069596.ctex"
+path.s3tc="res://.godot/imported/env_steppe_loc03_tex_l3_corn_row.png-459fb6647a1f8c4fc35ff07ef7069596.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "e786bc033cdd491151d6fac0537c640e"
+"md5": "c27dabd9964d1a8a579a6122aa9b4c97"
 }
 
 [deps]
 
 source_file="res://assets/steppe/models/env_steppe_loc03_tex_l3_corn_row.png"
-dest_files=["res://.godot/imported/env_steppe_loc03_tex_l3_corn_row.png-459fb6647a1f8c4fc35ff07ef7069596.ctex"]
+dest_files=["res://.godot/imported/env_steppe_loc03_tex_l3_corn_row.png-459fb6647a1f8c4fc35ff07ef7069596.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

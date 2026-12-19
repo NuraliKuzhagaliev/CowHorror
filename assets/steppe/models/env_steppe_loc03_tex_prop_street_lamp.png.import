@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://doxswejw1d3ta"
-path="res://.godot/imported/env_steppe_loc03_tex_prop_street_lamp.png-132060b5294bdccf68096b24a1b5f058.ctex"
+path.s3tc="res://.godot/imported/env_steppe_loc03_tex_prop_street_lamp.png-132060b5294bdccf68096b24a1b5f058.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "a84f7f2aef37b1b402b25d6369aa773e"
+"md5": "6b67144cb96fef666d969209f5f32910"
 }
 
 [deps]
 
 source_file="res://assets/steppe/models/env_steppe_loc03_tex_prop_street_lamp.png"
-dest_files=["res://.godot/imported/env_steppe_loc03_tex_prop_street_lamp.png-132060b5294bdccf68096b24a1b5f058.ctex"]
+dest_files=["res://.godot/imported/env_steppe_loc03_tex_prop_street_lamp.png-132060b5294bdccf68096b24a1b5f058.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

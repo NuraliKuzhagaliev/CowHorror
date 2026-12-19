@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://wpa3e7ibrqu3"
-path="res://.godot/imported/env_steppe_loc03_tex_l3_grass.png-a99d8171a7ecba369289d3a122faa9e6.ctex"
+path.s3tc="res://.godot/imported/env_steppe_loc03_tex_l3_grass.png-a99d8171a7ecba369289d3a122faa9e6.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "3f9a55276f0f93461120d6434c5f8097"
+"md5": "380dc8a32afb6bdbee8c4f69661a9fc8"
 }
 
 [deps]
 
 source_file="res://assets/steppe/models/env_steppe_loc03_tex_l3_grass.png"
-dest_files=["res://.godot/imported/env_steppe_loc03_tex_l3_grass.png-a99d8171a7ecba369289d3a122faa9e6.ctex"]
+dest_files=["res://.godot/imported/env_steppe_loc03_tex_l3_grass.png-a99d8171a7ecba369289d3a122faa9e6.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

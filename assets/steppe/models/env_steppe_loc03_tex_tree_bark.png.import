@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dl6qhcshbiboc"
-path="res://.godot/imported/env_steppe_loc03_tex_tree_bark.png-5bcaca16d82d4f400640c76da2b06ddb.ctex"
+path.s3tc="res://.godot/imported/env_steppe_loc03_tex_tree_bark.png-5bcaca16d82d4f400640c76da2b06ddb.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "ee051930f646c57241ff9ae9821dd37d"
+"md5": "57b9a54aa728bb8643e9ed7621998d75"
 }
 
 [deps]
 
 source_file="res://assets/steppe/models/env_steppe_loc03_tex_tree_bark.png"
-dest_files=["res://.godot/imported/env_steppe_loc03_tex_tree_bark.png-5bcaca16d82d4f400640c76da2b06ddb.ctex"]
+dest_files=["res://.godot/imported/env_steppe_loc03_tex_tree_bark.png-5bcaca16d82d4f400640c76da2b06ddb.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

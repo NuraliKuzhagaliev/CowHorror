@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dffmnbomepc8u"
-path="res://.godot/imported/env_riverside_seg02_tex_azs_goods.png-d653575934eff21833313fd660a837a7.ctex"
+path.s3tc="res://.godot/imported/env_riverside_seg02_tex_azs_goods.png-d653575934eff21833313fd660a837a7.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "e233264fe78e27d929c61f0ab6e2dbe1"
+"md5": "f8ef3a5ef5412bce58cad60aeb8ed97b"
 }
 
 [deps]
 
 source_file="res://assets/riverside/models/env_riverside_seg02_tex_azs_goods.png"
-dest_files=["res://.godot/imported/env_riverside_seg02_tex_azs_goods.png-d653575934eff21833313fd660a837a7.ctex"]
+dest_files=["res://.godot/imported/env_riverside_seg02_tex_azs_goods.png-d653575934eff21833313fd660a837a7.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

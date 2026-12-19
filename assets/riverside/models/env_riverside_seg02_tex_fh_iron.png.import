@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dyh6y40sj0log"
-path="res://.godot/imported/env_riverside_seg02_tex_fh_iron.png-b4da5615a659a53dbe48c8d2d243a8b6.ctex"
+path.s3tc="res://.godot/imported/env_riverside_seg02_tex_fh_iron.png-b4da5615a659a53dbe48c8d2d243a8b6.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "5b2202e1c01dee893c1e42ff085fa3ff"
+"md5": "214bce02d9415d5a651f86bfc3b0502b"
 }
 
 [deps]
 
 source_file="res://assets/riverside/models/env_riverside_seg02_tex_fh_iron.png"
-dest_files=["res://.godot/imported/env_riverside_seg02_tex_fh_iron.png-b4da5615a659a53dbe48c8d2d243a8b6.ctex"]
+dest_files=["res://.godot/imported/env_riverside_seg02_tex_fh_iron.png-b4da5615a659a53dbe48c8d2d243a8b6.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

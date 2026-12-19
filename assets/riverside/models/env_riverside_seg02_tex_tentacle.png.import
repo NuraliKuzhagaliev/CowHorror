@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cubq1kaq7aiw7"
-path="res://.godot/imported/env_riverside_seg02_tex_tentacle.png-bf506a723d7631d7b960910b97387771.ctex"
+path.s3tc="res://.godot/imported/env_riverside_seg02_tex_tentacle.png-bf506a723d7631d7b960910b97387771.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "1bb5359c14533457311a545c2fdd923a"
+"md5": "3a58d93d46b3f09b04bed3543fb04190"
 }
 
 [deps]
 
 source_file="res://assets/riverside/models/env_riverside_seg02_tex_tentacle.png"
-dest_files=["res://.godot/imported/env_riverside_seg02_tex_tentacle.png-bf506a723d7631d7b960910b97387771.ctex"]
+dest_files=["res://.godot/imported/env_riverside_seg02_tex_tentacle.png-bf506a723d7631d7b960910b97387771.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
