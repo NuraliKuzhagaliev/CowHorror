@@ -24,6 +24,11 @@ uniform vec2 fade_range = vec2(0.0);
 instance uniform float base_y = 0.0;
 instance uniform float height = 1.0;
 
+// What a card's light depends on: its own side, the sky above, the eye (shares).
+const float CARD_SHARE = 0.35;
+const float UP_SHARE = 0.7;
+const float EYE_SHARE = 0.35;
+
 void vertex() {
 	float rise = clamp((VERTEX.y - base_y) / max(height, 0.05), 0.0, 1.0);
 	float weight = rise * rise;
@@ -55,7 +60,9 @@ void fragment() {
 	ALPHA = texel.a * albedo.a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 	ROUGHNESS = 1.0;
-	if (!FRONT_FACING) {
-		NORMAL = -NORMAL;
-	}
+	// The engine has already turned the normal of a back face towards the eye (cull_disabled): turning it once more lit
+	// half of the cards from behind, black in a torch's beam next to burning ones. Leaning every card's normal up and
+	// towards the eye lights the crossed cards of one tuft nearly alike.
+	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+	NORMAL = normalize(NORMAL * CARD_SHARE + up * UP_SHARE + VIEW * EYE_SHARE);
 }
