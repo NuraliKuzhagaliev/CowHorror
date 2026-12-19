@@ -1,8 +1,8 @@
 class_name FarmPickup
 extends Node3D
 ## The farmer's truck of chapter 2 (docs/story/SCRIPT_2026-12-16.md): under a tarp by the garage, without a battery, a
-## belt and the keys and with a flat tyre. The team lifts the tarp, sees what is missing and puts the parts in, in any
-## order. It is a `Vehicle` (seats, ignition, petrol) in the artist's body; the host decides every step.
+## belt, the keys and a rear wheel. The team lifts the tarp, sees what is missing and puts the parts in, in any order; each
+## of them shows up in its place on the truck. It is a `PickupTruck`; the host decides every step.
 
 signal uncovered
 signal part_installed(part: StringName)
@@ -12,33 +12,28 @@ signal cranked
 ## Beside the garage on the gravel, nose to the gate (the map has it inside, the script wants it seen from the yard).
 const AT: Vector3 = Vector3(105.5, 0.05, -70.0)
 const YAW: float = -PI / 2.0
-## The roof of the cab is at 1.95 m: without this the driver looks out over it.
-const EYE_DROP: float = 0.25
 const DEEP_RUTS_X: float = 140.0
-const SIZE: Vector3 = Vector3(2.1, 1.3, 4.9)
-## Two in the cab, two in the open back.
-const SEATS: Array[Vector3] = [Vector3(-0.45, 0.35, -0.25), Vector3(0.45, 0.35, -0.25), Vector3(-0.5, 0.75, 1.5), Vector3(0.5, 0.75, 1.5)]
+## Where each part goes in: under the bonnet, at the empty hub and the jacking point beside it, at the driver's window.
 const POINTS: Dictionary[int, Vector3] = {
-	FarmsteadRules.Step.JACK_UP: Vector3(-1.2, 0.35, -0.95), FarmsteadRules.Step.WHEEL_OFF: Vector3(-1.2, 0.45, -1.7),
-	FarmsteadRules.Step.WHEEL_ON: Vector3(-1.2, 0.45, -1.7), FarmsteadRules.Step.JACK_DOWN: Vector3(-1.2, 0.35, -0.95),
-	FarmsteadRules.Step.BATTERY: Vector3(0.5, 1.0, -2.55), FarmsteadRules.Step.BELT: Vector3(-0.4, 1.0, -2.55),
-	FarmsteadRules.Step.KEYS: Vector3(-1.2, 1.25, -0.1),
+	FarmsteadRules.Step.JACK_UP: Vector3(1.05, 0.3, 1.3), FarmsteadRules.Step.WHEEL_ON: Vector3(1.05, 0.4, 1.77),
+	FarmsteadRules.Step.JACK_DOWN: Vector3(1.05, 0.3, 1.3), FarmsteadRules.Step.BATTERY: Vector3(-0.44, 0.95, -2.6),
+	FarmsteadRules.Step.BELT: Vector3(0.1, 0.95, -2.6), FarmsteadRules.Step.KEYS: Vector3(-1.0, 1.25, -0.2),
 }
 const PROMPTS: Dictionary[int, String] = {
-	FarmsteadRules.Step.JACK_UP: "N2_PROMPT_JACK_UP", FarmsteadRules.Step.WHEEL_OFF: "F2_PROMPT_WHEEL_OFF",
+	FarmsteadRules.Step.JACK_UP: "N2_PROMPT_JACK_UP",
 	FarmsteadRules.Step.WHEEL_ON: "N2_PROMPT_WHEEL", FarmsteadRules.Step.JACK_DOWN: "N2_PROMPT_JACK_DOWN",
 	FarmsteadRules.Step.BATTERY: "N2_PROMPT_BATTERY", FarmsteadRules.Step.BELT: "F2_PROMPT_BELT", FarmsteadRules.Step.KEYS: "F2_PROMPT_KEYS",
 }
 const TARP_SECONDS: float = 1.5
 ## The tarp along the truck: z and how high it lies there.
 const TARP_LINE: Array[Vector2] = [
-	Vector2(-2.7, 1.3), Vector2(-1.35, 1.42), Vector2(-0.85, 2.4), Vector2(0.75, 2.42), Vector2(1.0, 1.5), Vector2(2.7, 1.35),
+	Vector2(-2.95, 1.16), Vector2(-1.35, 1.34), Vector2(-0.65, 2.16), Vector2(1.1, 2.16), Vector2(1.4, 1.32), Vector2(2.85, 1.24),
 ]
-const TARP_HALF: float = 1.2
-const TARP_FLARE: float = 1.45
+const TARP_HALF: float = 1.08
+const TARP_FLARE: float = 1.35
 const TARP_HEM: float = 0.22
 
-var vehicle: Vehicle
+var vehicle: PickupTruck
 var done: Dictionary = {}
 var is_covered: bool = true
 var shotgun: WorldItem
@@ -51,30 +46,22 @@ var _search: RepairPoint
 var _level: Node3D
 
 
-static func create(level: Node3D, body: MeshInstance3D, cloth: Material) -> FarmPickup:
+static func create(level: Node3D, cloth: Material) -> FarmPickup:
 	var pickup: FarmPickup = FarmPickup.new()
 	pickup.name = "Pickup"
 	pickup._level = level
 	level.add_child(pickup)
-	pickup._build(body, cloth)
+	pickup._build(cloth)
 	return pickup
 
 
-func _build(body: MeshInstance3D, cloth: Material) -> void:
+func _build(cloth: Material) -> void:
 	add_to_group(&"stateful")
 	multiplayer.peer_connected.connect(_send_state)
-	vehicle = Vehicle.create(Vehicle.Kind.CAR, true)
+	vehicle = PickupTruck.make()
 	vehicle.name = "Truck"
-	vehicle.own_body = Node3D.new()
-	vehicle.own_body.add_child(body)
-	# The artist's front is +X, a vehicle's is -Z.
-	body.rotation.y = PI / 2.0
-	_clear_the_glass(body)
-	vehicle.own_size = SIZE
-	vehicle.cab_eye_drop = EYE_DROP
 	# The smoke is not lit: light grey would glow at night.
 	vehicle.exhaust_color = Color(0.1, 0.1, 0.12, 0.5)
-	vehicle.seat_offsets = SEATS.duplicate()
 	vehicle.transform = Transform3D(Basis(Vector3.UP, YAW), AT)
 	# Past the gate the ruts are deep: the last look back has time before the ground ends.
 	vehicle.surface_probe = func(at: Vector3) -> StringName: return &"deep_ruts" if at.x > DEEP_RUTS_X else &"grass"
@@ -90,20 +77,21 @@ func _build(body: MeshInstance3D, cloth: Material) -> void:
 	_tarp.mesh = _tarp_mesh()
 	_tarp.material_override = cloth
 	vehicle.add_child(_tarp)
-	_tarp_point = VehicleParts.hold_pad(vehicle, "TarpPad", Vector3(3.0, 1.6, 5.5), Vector3(0.0, 1.0, 0.0), "F2_PROMPT_TARP", TARP_SECONDS,
+	_tarp_point = VehicleParts.hold_pad(vehicle, "TarpPad", Vector3(2.7, 1.6, 6.0), Vector3(0.0, 1.0, 0.0), "F2_PROMPT_TARP", TARP_SECONDS,
 		func(_player: Player) -> void: _apply_uncovered.rpc())
 	for step: int in POINTS:
 		_build_point(step)
-	_search = VehicleParts.hold_pad(vehicle, "SearchPad", Vector3(0.4, 0.5, 0.6), Vector3(1.2, 1.25, -0.1), "PROMPT_SEARCH",
+	_search = VehicleParts.hold_pad(vehicle, "SearchPad", Vector3(0.45, 0.6, 0.7), Vector3(1.0, 1.25, 0.72), "PROMPT_SEARCH",
 		VehicleRules.SEARCH_HOLD, vehicle.search_cabin)
 	_stash()
 	_refresh()
+	vehicle.body.settle()
 
 
 func _build_point(step: int) -> void:
 	var point: RepairPoint = VehicleParts.hold_pad(vehicle, "Step%d" % step, Vector3(0.45, 0.6, 0.7), POINTS[step], PROMPTS[step],
 		FarmsteadRules.HOLD_SECONDS[step as FarmsteadRules.Step], complete_step.bind(step))
-	point.assisted = step in [FarmsteadRules.Step.WHEEL_OFF, FarmsteadRules.Step.WHEEL_ON]
+	point.assisted = step == FarmsteadRules.Step.WHEEL_ON
 	point.noise_radius = FarmsteadRules.STEP_NOISE[step as FarmsteadRules.Step]
 	point.needs_message = "F2_MSG_NEED"
 	point.may_start = _may_start.bind(step)
@@ -113,17 +101,6 @@ func _build_point(step: int) -> void:
 	else:
 		point.needs_in_slots = needed
 	_points[step] = point
-
-
-## The cut-out glass of the map is a chequered wall from the driver's seat: here it is thin and clear.
-static func _clear_the_glass(body: MeshInstance3D) -> void:
-	var clear: StandardMaterial3D = StandardMaterial3D.new()
-	clear.albedo_color = Color(0.55, 0.66, 0.7, 0.1)
-	clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	clear.roughness = 1.0
-	for surface: int in body.mesh.get_surface_count():
-		if body.mesh.surface_get_material(surface).resource_name.contains("glass"):
-			body.set_surface_override_material(surface, clear)
 
 
 ## The farmer's shotgun under the seat, with shells: what the next chapters start with, if it was found.
@@ -155,16 +132,16 @@ func spare_shells() -> int:
 ## What a step needs: in the hands if it is heavy, else in a pocket. Null: nothing.
 static func item_for(step: int) -> ItemData:
 	match step:
-		FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.JACK_DOWN:
-			return N2Items.data("jack")
+		FarmsteadRules.Step.JACK_UP:
+			return N2Items.data("pickup_jack")
 		FarmsteadRules.Step.WHEEL_ON:
-			return N2Items.data("uaz_wheel")
+			return N2Items.data("pickup_wheel")
 		FarmsteadRules.Step.BATTERY:
-			return N2Items.data("car_battery")
+			return N2Items.data("pickup_battery")
 		FarmsteadRules.Step.BELT:
-			return N2Items.data("fan_belt")
+			return N2Items.data("pickup_belt")
 		FarmsteadRules.Step.KEYS:
-			return N2Items.data("car_keys")
+			return N2Items.data("pickup_keys")
 	return null
 
 
@@ -179,7 +156,7 @@ func _may_start(player: Player, step: int) -> bool:
 	return why == ""
 
 
-## Host: a hold ran out. The part is used up, the jack is not.
+## Host: a hold ran out. The part is on the truck now (the jack under it), and no longer in anybody's hands.
 func complete_step(player: Player, step: int) -> void:
 	if not multiplayer.is_server() or is_covered or FarmsteadRules.refusal(step as FarmsteadRules.Step, done) != "":
 		return
@@ -189,8 +166,7 @@ func complete_step(player: Player, step: int) -> void:
 		if item == null:
 			player.show_message("F2_MSG_NEED")
 			return
-		if not step in [FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.JACK_DOWN]:
-			item._apply_consumed.rpc()
+		item._apply_consumed.rpc()
 	_apply_step.rpc(step)
 
 
@@ -236,6 +212,19 @@ func _refresh() -> void:
 		var place: int = FarmsteadRules.WHEEL_STEPS.find(step)
 		var is_next: bool = place <= 0 or done.has(int(FarmsteadRules.WHEEL_STEPS[place - 1]))
 		_enable(_points[step], not is_covered and is_next and not done.has(step))
+	_show_parts()
+
+
+## What is in, as it looks on the truck. The bonnet stands open until there is nothing more to do under it.
+func _show_parts() -> void:
+	var body: TruckBody = vehicle.body
+	body.show_part(&"battery", done.has(FarmsteadRules.Step.BATTERY))
+	body.show_part(&"belt", done.has(FarmsteadRules.Step.BELT))
+	body.show_part(&"keys", done.has(FarmsteadRules.Step.KEYS))
+	body.set_corner(done.has(FarmsteadRules.Step.WHEEL_ON), done.has(FarmsteadRules.Step.JACK_UP) and not done.has(FarmsteadRules.Step.JACK_DOWN))
+	var under_the_bonnet: bool = done.has(FarmsteadRules.Step.BATTERY) and done.has(FarmsteadRules.Step.BELT)
+	body.hood_wanted = 0.0 if is_covered or under_the_bonnet else 1.0
+	vehicle.set_boardable(not is_covered)
 
 
 static func _enable(point: RepairPoint, on: bool) -> void:
@@ -300,5 +289,7 @@ func _apply_all(covered: bool, steps: Array) -> void:
 	is_covered = covered
 	done.clear()
 	for step: Variant in steps:
-		done[int(step)] = true
+		if FarmsteadRules.Step.values().has(int(step)):
+			done[int(step)] = true
 	_refresh()
+	vehicle.body.settle()

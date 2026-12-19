@@ -125,7 +125,7 @@ func _shoot(player: Player, direction: Vector3, moving: bool) -> void:
 	var excluded: Array[RID] = [player.get_rid()]
 	var solo_driver: bool = false
 	if ride != null:
-		var seat: int = ride.seat_of(peer)
+		var seat: int = maxi(ride.shown_seat(peer), 0)
 		var side: float = -1.0 if ride.seat_offsets[seat].x <= 0.0 else 1.0
 		excluded.append(ride.get_rid())
 		solo_driver = seat == 0

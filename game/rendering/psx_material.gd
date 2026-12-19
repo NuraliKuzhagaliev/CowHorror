@@ -40,6 +40,7 @@ const PRESETS: Array[Dictionary] = [
 ]
 
 static var _cache: Dictionary[String, ShaderMaterial] = {}
+static var _two_sided_shader: Shader
 
 
 ## The global shader parameters of one "PS1 effect" setting (an Effect value; out of range = default).
@@ -100,6 +101,18 @@ static func convert_material(source: StandardMaterial3D, snaps: bool = true) -> 
 		material.set_shader_parameter(&"use_texture", true)
 	_cache[key] = material
 	return material
+
+
+## The same material seen from both sides: for thin sheets (a bonnet, a mudguard) that have no inner faces of their own.
+static func two_sided(material: ShaderMaterial) -> ShaderMaterial:
+	if _two_sided_shader == null:
+		_two_sided_shader = Shader.new()
+		_two_sided_shader.code = SHADER.code.replace("render_mode ", "render_mode cull_disabled, ")
+	var key: String = "two_%d" % material.get_instance_id()
+	if not _cache.has(key) or not is_instance_valid(_cache[key]):
+		_cache[key] = material.duplicate() as ShaderMaterial
+		_cache[key].shader = _two_sided_shader
+	return _cache[key]
 
 
 static func is_convertible(source: StandardMaterial3D) -> bool:

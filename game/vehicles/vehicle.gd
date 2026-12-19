@@ -145,6 +145,12 @@ var exhaust_color: Color = Color(0.5, 0.5, 0.52, 0.6)
 ## Moves the wheels and the front fork; its measured steering also drives the rider's lean.
 var limb: LimbAnimator
 
+## What the driver does with it, as everybody sees it: the steering wheel (-1 to 1, left positive), the gas and the brake
+## (0 to 1). The peer that simulates it sends it along with the pose.
+var controls: Vector3 = Vector3.ZERO
+## True while a checkpoint puts everybody on their feet: nobody climbs out then.
+var seats_at_once: bool = false
+
 var _engine: AudioStreamPlayer3D
 var _exhaust: CPUParticles3D
 
@@ -193,24 +199,29 @@ const BIKE_ACCELERATION: float = 3.2
 ## A ready bike (one seat) or car (four seats) with a placeholder body.
 static func create(vehicle_kind: Kind, needs_ignition: bool = false) -> Vehicle:
 	var vehicle: Vehicle = Vehicle.new()
-	vehicle.kind = vehicle_kind
-	vehicle.ignition_required = needs_ignition and vehicle_kind == Kind.CAR
-	vehicle.max_health = 70.0 if vehicle_kind == Kind.BIKE else 100.0
-	vehicle.health = vehicle.max_health
-	if vehicle_kind == Kind.BIKE:
-		vehicle.acceleration = BIKE_ACCELERATION
-	if vehicle_kind == Kind.CAR:
-		vehicle.max_speed = CAR_ROAD_SPEED
-		vehicle.steer_rate = 1.4
-		vehicle.engine_noise_radius = CAR_ENGINE_RADIUS
-		vehicle.seat_offsets = [Vector3(-0.4, 0.1, -0.2), Vector3(0.4, 0.1, -0.2), Vector3(-0.4, 0.1, 1.0), Vector3(0.4, 0.1, 1.0)]
-		vehicle.fuel = FuelTank.new()
-		vehicle.fuel.name = "Fuel"
-		vehicle.add_child(vehicle.fuel)
-		vehicle.storage = VehicleStorage.new()
-		vehicle.storage.name = "Storage"
-		vehicle.add_child(vehicle.storage)
+	vehicle.configure(vehicle_kind, needs_ignition)
 	return vehicle
+
+
+## The numbers and the parts of its kind, before it enters the tree.
+func configure(vehicle_kind: Kind, needs_ignition: bool = false) -> void:
+	kind = vehicle_kind
+	ignition_required = needs_ignition and vehicle_kind == Kind.CAR
+	max_health = 70.0 if vehicle_kind == Kind.BIKE else 100.0
+	health = max_health
+	if vehicle_kind == Kind.BIKE:
+		acceleration = BIKE_ACCELERATION
+	if vehicle_kind == Kind.CAR:
+		max_speed = CAR_ROAD_SPEED
+		steer_rate = 1.4
+		engine_noise_radius = CAR_ENGINE_RADIUS
+		seat_offsets = [Vector3(-0.4, 0.1, -0.2), Vector3(0.4, 0.1, -0.2), Vector3(-0.4, 0.1, 1.0), Vector3(0.4, 0.1, 1.0)]
+		fuel = FuelTank.new()
+		fuel.name = "Fuel"
+		add_child(fuel)
+		storage = VehicleStorage.new()
+		storage.name = "Storage"
+		add_child(storage)
 
 
 ## Headlights on or off (key L, the driver). The host decides and tells everybody; a client asks. A wreck has none.
@@ -306,7 +317,7 @@ func _ready() -> void:
 	if fuel != null:
 		fuel.emptied.connect(_on_fuel_empty)
 	if kind == Kind.CAR:
-		if own_body == null:
+		if _has_usual_parts():
 			_build_parts()
 		var dash: VehicleDash = VehicleDash.new()
 		dash.name = "Dash"
@@ -404,7 +415,7 @@ func _physics_process(delta: float) -> void:
 	if is_multiplayer_authority():
 		_simulate(delta)
 		if _ticks % SEND_EVERY_TICKS == 0:
-			_apply_pose.rpc(global_transform, speed)
+			_apply_pose.rpc(global_transform, speed, controls)
 	else:
 		global_transform = global_transform.interpolate_with(_target_pose, clampf(delta * SMOOTHING, 0.0, 1.0))
 	_sputter = maxf(_sputter - delta, 0.0)
@@ -425,6 +436,78 @@ func _physics_process(delta: float) -> void:
 ## Where this seat's feet are in the world.
 func seat_transform(seat: int) -> Transform3D:
 	return global_transform * Transform3D(Basis.IDENTITY, seat_offsets[seat])
+
+
+# What a vehicle with its own way of seating people changes (PickupTruck).
+
+func _has_usual_parts() -> bool:
+	return own_body == null
+
+
+## True while this peer sits in it or is still climbing out of it.
+func carries(peer_id: int) -> bool:
+	return occupants.has(peer_id)
+
+
+## The seat a peer is drawn in (-1: none), also while it climbs out of it.
+func shown_seat(peer_id: int) -> int:
+	return seat_of(peer_id)
+
+
+## Which way a seat looks, against the vehicle's own nose (radians).
+func seat_yaw(_seat: int) -> float:
+	return 0.0
+
+
+## Whether it says on every peer where its riders' bodies are, sooner than their owners could.
+func places_riders() -> bool:
+	return false
+
+
+## Where the feet of a rider are in the world.
+func place_of(player: Player) -> Vector3:
+	return seat_transform(player.seat).origin
+
+
+## Whether a rider looking to the side puts the head out past the shoulder: not where there is a window.
+func leans_out() -> bool:
+	return true
+
+
+## The rider's look against the seat's own way: when they take the seat, and a tick later.
+func first_look(_player: Player, _seat: int) -> float:
+	return 0.0
+
+
+func ease_look(_player: Player, look: float, _delta: float) -> float:
+	return look
+
+
+func _may_drive() -> bool:
+	return true
+
+
+## The change of the heading this tick (radians).
+func _turn_step(steer: float, delta: float) -> float:
+	return yaw_change(steer, speed, max_speed, steer_rate, delta) + balance.yaw_rate() * delta
+
+
+## How far behind its middle the point is that it turns about (metres).
+func _turns_about() -> float:
+	return 0.0
+
+
+## How far the steering wheel is round, -1 to 1 (left positive), and how far from its middle the hands hold it.
+func wheel_turn() -> float:
+	return clampf(limb.steer / LimbAnimator.MAX_STEER, -1.0, 1.0) if limb != null else 0.0
+
+
+func wheel_radius() -> float:
+	return PosePlanner.WHEEL_RADIUS
+
+
+func _seats_changed(_before: Array[int]) -> void:
+	pass
 
 
 ## Where a rider who gets off lands: beside the vehicle.
@@ -469,16 +552,24 @@ func _simulate(delta: float) -> void:
 		if balance.foot_left > 0.0:
 			throttle = 0.0
 			brake = maxf(brake, BikeBalance.FOOT_BRAKE)
+	if not _may_drive():
+		throttle = 0.0
+		brake = 1.0
+	var against: bool = throttle * speed < 0.0 and absf(speed) > 0.3
+	controls.y = 0.0 if against else absf(throttle)
+	controls.z = maxf(brake, absf(throttle) if against else 0.0)
 	var before: float = speed
 	speed = next_speed(speed, throttle, brake, delta, acceleration, max_speed, reverse_speed, braking, drag)
 	speed = cap_speed(speed, surface_speed_cap(kind, surface, max_speed * (BikeBalance.PACE if one_handed else 1.0)), delta)
 	if _sputter > 0.0:
 		# The engine coughs its last: the speed fades to nothing.
 		speed = cap_speed(speed, 0.0, delta)
-	rotate_y(yaw_change(steer, speed, max_speed, steer_rate, delta) + balance.yaw_rate() * delta)
+	var turned: float = _turn_step(steer, delta)
+	rotate_y(turned)
 	var forward: Vector3 = -global_basis.z
-	velocity.x = forward.x * speed
-	velocity.z = forward.z * speed
+	var along: Vector3 = forward * speed - global_basis.x * (turned / delta * _turns_about())
+	velocity.x = along.x
+	velocity.z = along.z
 	velocity.y = -1.0 if is_on_floor() else velocity.y - GRAVITY * delta
 	# A car with a body of its own drives on ground with low ledges too (the artist's farm).
 	if kind == Kind.BIKE or own_size != Vector3.ZERO:
@@ -728,7 +819,7 @@ func _crash_damage() -> void:
 ## The vehicle a peer sits in, or null.
 static func of_peer(peer_id: int, tree: SceneTree) -> Vehicle:
 	for node: Node in tree.get_nodes_in_group(&"vehicles"):
-		if (node as Vehicle).occupants.has(peer_id):
+		if (node as Vehicle).carries(peer_id):
 			return node as Vehicle
 	return null
 
@@ -978,6 +1069,7 @@ func _apply_occupants(next: Array[int], revision: int = -1) -> void:
 	if driver() != (before[0] if not before.is_empty() else 0):
 		# A new simulator starts from where this copy shows the vehicle now.
 		_target_pose = global_transform
+	_seats_changed(before)
 	_reconcile_riders(before)
 	if driver() == 0 and multiplayer.is_server():
 		_seat_holds.clear()
@@ -1085,12 +1177,13 @@ func _request_seat_state() -> void:
 ## The simulating peer's pose. Checked by sender, not by RPC mode: while a seat change travels, peers
 ## briefly disagree about who simulates, and a stray pose is then dropped quietly.
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func _apply_pose(where: Transform3D, new_speed: float) -> void:
+func _apply_pose(where: Transform3D, new_speed: float, new_controls: Vector3 = Vector3.ZERO) -> void:
 	var sender: int = multiplayer.get_remote_sender_id()
-	if sender != get_multiplayer_authority() or is_multiplayer_authority() or not is_finite(new_speed):
+	if sender != get_multiplayer_authority() or is_multiplayer_authority() or not is_finite(new_speed) or not new_controls.is_finite():
 		return
 	_target_pose = where
 	speed = new_speed
+	controls = new_controls.clamp(Vector3(-1.0, 0.0, 0.0), Vector3.ONE)
 
 
 func _send_state(peer_id: int) -> void:
@@ -1243,7 +1336,9 @@ func _restore(at: Vector3, yaw: float, new_health: float, wrecked: bool, ram_cou
 	var empty: Array[int] = []
 	empty.resize(occupants.size())
 	empty.fill(0)
+	seats_at_once = true
 	_apply_occupants(empty, seat_revision + 1)
+	seats_at_once = false
 	_sputter = 0.0
 	_crank_left = 0.0
 	_seat_holds.clear()
@@ -1579,6 +1674,17 @@ func _report_gate(path: NodePath, hit_speed: float) -> void:
 
 
 func _build_body() -> void:
+	_build_shapes()
+	_bike_look = _build_look()
+	if kind == Kind.CAR:
+		_build_lights()
+	_exhaust = Vfx.smoke(self, exhaust_color, 6, 0.3)
+	_exhaust.position = Vector3(0.0, 0.5, 1.9 if kind == Kind.CAR else 0.8)
+	_engine = Sfx.make_loop("engine_bike" if kind == Kind.BIKE else "engine_car", self, -6.0, 45.0)
+
+
+## What it is solid with.
+func _build_shapes() -> void:
 	var size: Vector3 = Vector3(0.5, 1.0, 1.9) if kind == Kind.BIKE else Vector3(1.9, 1.1, 4.0)
 	if own_size != Vector3.ZERO:
 		size = own_size
@@ -1588,9 +1694,12 @@ func _build_body() -> void:
 	shape.shape = box
 	shape.position.y = size.y / 2.0
 	add_child(shape)
+
+
+## What it looks like, in the tree and moving by itself; returns the model.
+func _build_look() -> Node3D:
 	var model: Node3D = own_body if own_body != null else PsxMaterial.spawn(BIKE_MODEL if kind == Kind.BIKE else CAR_MODEL)
 	add_child(model)
-	_bike_look = model
 	if kind == Kind.BIKE:
 		RideMarkers.add_bike(model)
 		lamp = BikeLamp.add_to(model)
@@ -1598,12 +1707,9 @@ func _build_body() -> void:
 		RideMarkers.add_car(model)
 	limb = LimbAnimator.attach(model, self, LimbAnimator.Kind.BICYCLE if kind == Kind.BIKE else LimbAnimator.Kind.CAR)
 	if kind == Kind.CAR:
-		_build_lights()
 		_hood_lid = Graybox.visual(self, Vector3(1.5, 0.05, 0.9), Vector3(0.0, 1.1, -1.45), Color(0.3, 0.3, 0.2))
 		_hood_lid.visible = false
-	_exhaust = Vfx.smoke(self, exhaust_color, 6, 0.3)
-	_exhaust.position = Vector3(0.0, 0.5, 1.9 if kind == Kind.CAR else 0.8)
-	_engine = Sfx.make_loop("engine_bike" if kind == Kind.BIKE else "engine_car", self, -6.0, 45.0)
+	return model
 
 
 ## Two headlamps (35 m, 40 degree cone) and a lit box around the car: its occupants count as lit for monster eyes.

@@ -59,9 +59,7 @@ func _ready() -> void:
 
 ## The farm's truck, its tarp off.
 func _truck(branch: Node3D) -> Vehicle:
-	var farm: Node3D = FarmsteadKit.MODEL.instantiate() as Node3D
-	var pickup: FarmPickup = FarmPickup.create(branch, FarmsteadKit.take(farm, "vehicle_pickup_placeholder"), StandardMaterial3D.new())
-	farm.free()
+	var pickup: FarmPickup = FarmPickup.create(branch, StandardMaterial3D.new())
 	(pickup.get(&"_tarp") as Node3D).hide()
 	pickup.vehicle.transform = Transform3D.IDENTITY
 	return pickup.vehicle

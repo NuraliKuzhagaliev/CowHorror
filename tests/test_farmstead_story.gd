@@ -43,7 +43,8 @@ func _install(step: FarmsteadRules.Step) -> void:
 
 func test_the_rules_of_the_repair() -> void:
 	var step: Dictionary = FarmsteadRules.Step
-	assert_eq(FarmsteadRules.refusal(step.WHEEL_ON, {step.JACK_UP: true}), "F2_MSG_OFF_FIRST")
+	assert_eq(FarmsteadRules.refusal(step.WHEEL_ON, {}), "F2_MSG_JACK_FIRST")
+	assert_eq(FarmsteadRules.refusal(step.JACK_DOWN, {step.JACK_UP: true}), "F2_MSG_ON_FIRST")
 	assert_eq(FarmsteadRules.refusal(step.BELT, {}), "", "the parts go in in any order")
 	assert_eq(FarmsteadRules.parts_in({step.WHEEL_ON: true}).size(), 0, "a wheel on the jack is not in yet")
 	assert_eq(FarmsteadRules.corn_at(_level.spawn_point), FarmsteadRules.Corn.SAFE)
@@ -122,13 +123,16 @@ func test_the_whole_repair_the_third_crank_and_the_gate_end_the_chapter() -> voi
 	_player.global_position = FarmPickup.AT + Vector3(0.0, 0.3, 3.0)
 	_level.pickup._apply_uncovered()
 	for step: FarmsteadRules.Step in [FarmsteadRules.Step.BELT, FarmsteadRules.Step.KEYS, FarmsteadRules.Step.BATTERY,
-			FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.WHEEL_OFF, FarmsteadRules.Step.WHEEL_ON, FarmsteadRules.Step.JACK_DOWN]:
+			FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.WHEEL_ON, FarmsteadRules.Step.JACK_DOWN]:
 		await _install(step)
 	assert_eq(_level.pickup.parts(), 4)
 	assert_eq(_story().phase, FarmsteadStory.Phase.START)
-	var truck: Vehicle = _level.pickup.vehicle
+	var truck: PickupTruck = _level.pickup.vehicle
+	_player.global_position = truck.to_global(Vector3(-1.6, 0.2, -0.1))
+	await wait_physics_frames(2)
 	truck._on_interacted(_player)
 	assert_eq(_player.vehicle, truck, "he sits in it")
+	await wait_until(func() -> bool: return truck.moves.is_empty(), 5.0)
 	for attempt: int in 3:
 		assert_eq(_story().phase, FarmsteadStory.Phase.START, "try %d" % (attempt + 1))
 		truck._begin_crank()
@@ -143,8 +147,9 @@ func test_the_whole_repair_the_third_crank_and_the_gate_end_the_chapter() -> voi
 	truck.release_rider(1)
 	await wait_physics_frames(3)
 	assert_false(farmer.is_at_the_last(), "somebody got out: he hunts again")
+	await wait_until(func() -> bool: return truck.moves.is_empty(), 5.0)
 	truck._on_interacted(_player)
-	await wait_physics_frames(3)
+	await wait_until(func() -> bool: return truck.moves.is_empty(), 5.0)
 	truck.global_position = Vector3(154.0, 0.3, -71.5)
 	await wait_seconds(FarmsteadStory.END_AFTER + 0.4)
 	assert_eq(_story().phase, FarmsteadStory.Phase.DONE)
@@ -209,15 +214,18 @@ func test_the_shotgun_found_before_the_save_is_there_after_the_load() -> void:
 
 
 func test_the_driver_looks_out_under_the_roof_of_the_cab() -> void:
-	var truck: Vehicle = _level.pickup.vehicle
+	var truck: PickupTruck = _level.pickup.vehicle
+	truck._on_interacted(_player)
+	assert_null(_player.vehicle, "not through the tarp")
 	_level.pickup._apply_uncovered()
-	_player.global_position = FarmPickup.AT + Vector3(0.0, 0.3, 3.0)
+	_player.global_position = truck.to_global(Vector3(-1.6, 0.2, -0.1))
 	await wait_physics_frames(2)
 	truck._on_interacted(_player)
-	await wait_seconds(0.8)
+	await wait_until(func() -> bool: return truck.moves.is_empty(), 5.0)
+	await wait_seconds(0.5)
 	var camera: Camera3D = _player.find_children("*", "Camera3D", true, false)[0] as Camera3D
 	var eye: float = camera.global_position.y - truck.global_position.y
-	assert_between(eye, 1.5, 1.85)
+	assert_between(eye, 1.55, 1.95)
 
 
 func test_the_corn_warns_and_then_she_kills() -> void:

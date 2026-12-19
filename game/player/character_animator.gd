@@ -63,6 +63,9 @@ var carrying: bool = false
 ## The vehicle and seat this body rides; the interaction layer puts hands on the bars and feet on the pedals.
 var ride: Vehicle
 var ride_seat: int = 0
+## Whose body this is and which of the characters: what the pickup asks to seat it.
+var ride_peer: int = 0
+var character: int = 0
 ## The item in the hands (or null) and the flashlight burning.
 var held: WorldItem
 var light_on: bool = false
@@ -77,6 +80,7 @@ var hiding: bool = false
 ## Seconds left of a one-shot gesture (a throw, a press); the movement animation waits for it.
 var _gesture_left: float = 0.0
 var _driver: InteractionDriver = InteractionDriver.new()
+var _truck: TruckRider = TruckRider.new()
 ## The bike this body walks by the handlebar, and on which side of it the bike is (+1 right).
 var pushed: Vehicle
 var pushed_side: int = 1
@@ -229,6 +233,11 @@ func update(
 	if _player == null:
 		return
 	_gesture_left = maxf(_gesture_left - delta, 0.0)
+	var truck: PickupTruck = ride as PickupTruck if InteractionDriver.is_alive(ride) else null
+	if truck != null and truck.shown_seat(ride_peer) >= 0:
+		_update_in_truck(truck, look_yaw, look_pitch, delta)
+		return
+	_leave_truck(delta)
 	if _gesture_left <= 0.0:
 		_animate(velocity, crouched)
 	_update_hands(delta)
@@ -276,6 +285,46 @@ func update(
 		_seat_human(parent, delta)
 
 
+## In the pickup, or on the way into it or out of it: the truck says where the body is, the clip of the seat how it sits,
+## and the hands of the driver are on the wheel once he is in.
+func _update_in_truck(truck: PickupTruck, look_yaw: float, look_pitch: float, delta: float) -> void:
+	_gesture_left = 0.0
+	_human_ride = 0.0
+	TruckClips.add_to(_player, character)
+	_truck.update(truck, ride_peer, character, _model, delta)
+	if _truck.is_on_foot():
+		_animate_walk(_truck.pace)
+	else:
+		_truck.play(_player)
+	_update_hands(delta)
+	_turn.reset(_truck.body_yaw)
+	var twist: float = clampf(angle_difference(_truck.body_yaw, look_yaw), -BodyTurn.MAX_TWIST, BodyTurn.MAX_TWIST) * _truck.settled
+	_update_interaction(Vector3.ZERO, false, look_yaw, look_pitch, 0.0, delta)
+	if _head_look != null:
+		_head_look.facing = angle_difference(truck.global_rotation.y, _truck.body_yaw) if not _truck.is_on_foot() else 0.0
+		_head_look.twist = twist
+		_head_look.pitch = look_pitch * maxf(_truck.settled, 1.0 if _truck.is_on_foot() else 0.0)
+	_offset_now = Vector3.ZERO
+	if _feet != null:
+		_feet.grounded = false
+
+
+func _leave_truck(delta: float) -> void:
+	if _truck.leave(delta):
+		_model.rotation = Vector3.ZERO
+		if _head_look != null:
+			_head_look.facing = 0.0
+
+
+## The walk to the door (metres a second; backwards below 0).
+func _animate_walk(pace: float) -> void:
+	var clip: StringName = HumanRig.pick(absf(pace), false, false) if _human else pick(Vector3(0.0, 0.0, pace), false)
+	var rate: float = HumanRig.pace(clip, absf(pace)) if _human else absf(pace) / DRAWN_SPEED.get(clip, absf(pace)) as float
+	_player.speed_scale = rate * (-1.0 if pace < 0.0 else 1.0)
+	if _player.assigned_animation != clip:
+		_player.play(clip, BLEND_SECONDS)
+
+
 ## Something is held up in front of the eyes (an item or the torch): the body follows the look early, and the
 ## owner's body comes forward so the arm can reach.
 func _holds_up() -> bool:
@@ -314,11 +363,15 @@ func set_crank_phase(phase: float) -> void:
 
 ## How far the body is in a ride pose, 0 to 1.
 func ride_weight() -> float:
+	if _truck.is_aboard():
+		return 1.0
 	return maxf(_driver.ride_weight, _human_ride)
 
 
 ## How far the owner's camera follows the rider's head instead of a standing person's eye height.
 func eye_weight() -> float:
+	if _truck.eyes > 0.0:
+		return smoothstep(0.0, 1.0, _truck.eyes)
 	if _human:
 		return _human_ride if ride != null and ride.kind == Vehicle.Kind.BIKE else 0.0
 	return _driver.eye_weight()
@@ -326,6 +379,11 @@ func eye_weight() -> float:
 
 ## Where the eyes sit in the world while riding (the view of the owner's own camera).
 func ride_eye() -> Vector3:
+	if _truck.is_aboard():
+		# Drawn between two ticks, like the truck round it.
+		var bone: int = _skeleton.find_bone(HumanRig.CAMERA_BONE) if _human else _driver.rig.head
+		var in_bone: Vector3 = Vector3.ZERO if _human else _driver.rig.to_skeleton(PosePlanner.EYE_IN_HEAD * _driver.rig.scale)
+		return RigMeasure.shown(_skeleton) * (_skeleton.get_bone_global_pose(bone) * in_bone)
 	if _human:
 		return _skeleton.global_transform * _skeleton.get_bone_global_pose(_skeleton.find_bone(HumanRig.CAMERA_BONE)).origin
 	return _driver.eye_world()
@@ -348,7 +406,7 @@ func pose_modifier() -> InteractionPose:
 
 ## True while the body is on a seat (the older rig blends into it, the human rig is moved onto it).
 func _is_riding() -> bool:
-	return _driver.is_riding() or (_human and _human_ride > 0.001)
+	return _driver.is_riding() or _truck.is_aboard() or (_human and _human_ride > 0.001)
 
 
 ## Puts the bone `bike_seat` of a human model on the saddle (or the car seat) while seated, blended in and out.
@@ -378,6 +436,8 @@ func _update_interaction(
 	_context.push_side = pushed_side
 	_context.own = _is_own
 	_context.seat = ride_seat
+	_context.clip_ride = _truck.is_aboard()
+	_context.hands_on = not _context.clip_ride or _truck.is_seated()
 	_context.body_world = anchor.global_position if anchor != null else Vector3.ZERO
 	_context.look_yaw = look_yaw
 	_context.look_pitch = look_pitch

@@ -63,6 +63,9 @@ const PUSH_TWIST: float = deg_to_rad(18.0)
 const PUSH_LEAN: float = deg_to_rad(12.0)
 const PUSH_ROLL: float = deg_to_rad(5.0)
 const PUSH_FAR_GRIP_IN: float = 0.16
+## From the gas pedal to the brake in the pickup (right, up, back), and how long the foot takes.
+const GAS_TO_BRAKE: Vector3 = Vector3(-0.115, 0.015, 0.0)
+const BRAKE_FOOT_SECONDS: float = 0.16
 
 var rig: RigMeasure
 var modifier: InteractionPose
@@ -88,6 +91,10 @@ var _slide_total: float = 0.0
 var _hips_height: float = INF
 ## How far a human-rig rider's hands are on the bars or the wheel (its body rides on baked clips).
 var _ride_hands: float = 0.0
+var _clip_ride: bool = false
+var _braking: float = 0.0
+var _foot_on_gas: Vector3 = Vector3.ZERO
+var _knee_way: Vector3 = Vector3.ZERO
 var _current: PoseTargets = PoseTargets.new()
 var _push_weight: float = 0.0
 var _pushed: Vehicle
@@ -274,7 +281,7 @@ func needs_torch_hand() -> bool:
 func update(ctx: InteractionContext, delta: float) -> void:
 	if rig == null or not rig.valid:
 		return
-	var seated_now: bool = rides and is_alive(ctx.vehicle)
+	var seated_now: bool = rides and is_alive(ctx.vehicle) and not ctx.clip_ride
 	if not seated_now and ride_weight <= 0.0:
 		_hips_height = INF
 	_track_ride(ctx, seated_now, delta)
@@ -290,7 +297,7 @@ func update(ctx: InteractionContext, delta: float) -> void:
 		mode = Mode.NONE
 		_plan_base(ctx, planned, delta)
 		_plan_motion(ctx, planned, delta)
-		if not rides:
+		if not rides or ctx.clip_ride or _clip_ride:
 			_plan_ride_hands(ctx, planned, delta)
 		_plan_push(ctx, planned, delta)
 	_plan_gesture(ctx, planned, delta)
@@ -346,8 +353,7 @@ func _measure_motion(delta: float) -> void:
 
 
 func _turn_amount() -> float:
-	var steer: float = _vehicle.limb.steer if _vehicle.limb != null else 0.0
-	return clampf(steer / LimbAnimator.MAX_STEER, -1.0, 1.0)
+	return _vehicle.wheel_turn()
 
 
 func _plan_bike(delta: float) -> PoseTargets:
@@ -393,7 +399,7 @@ func _plan_car_driver(delta: float) -> PoseTargets:
 	var planned: PoseTargets = PosePlanner.car_driver(rig, to_model * wheel.global_transform, _turn_amount(), gas, brake)
 	if rig.has_hands():
 		for side: int in 2:
-			var rim: Transform3D = to_model * wheel.global_transform * PosePlanner.rim_frame(rig, side, _turn_amount())
+			var rim: Transform3D = to_model * wheel.global_transform * PosePlanner.rim_frame(rig, side, _turn_amount(), _vehicle.wheel_radius())
 			var hold: HandGrip = HandGrip.of(RideMarkers.RIM, side)
 			planned.put_hand(side, rim * hold.contact, rim.basis, hold)
 	return planned
@@ -402,12 +408,15 @@ func _plan_car_driver(delta: float) -> PoseTargets:
 ## A human-rig rider: the body is a baked clip, but the hands go onto the bike's grips (and the wheel of a car the
 ## rider drives), turned with the steering. Blended in and out like a ride.
 func _plan_ride_hands(ctx: InteractionContext, out: PoseTargets, delta: float) -> void:
-	var seated_now: bool = is_alive(ctx.vehicle)
+	var seated_now: bool = is_alive(ctx.vehicle) and ctx.hands_on
 	_ride_hands = move_toward(_ride_hands, 1.0 if seated_now else 0.0, delta / (BLEND_IN if seated_now else BLEND_OUT))
 	if seated_now:
 		_vehicle = ctx.vehicle
 		_seat = ctx.seat
+		_clip_ride = ctx.clip_ride
 	if _ride_hands <= 0.0 or not is_alive(_vehicle):
+		_clip_ride = false
+		_braking = 0.0
 		return
 	var ride: PoseTargets
 	match mode_for(_vehicle, _seat):
@@ -418,7 +427,10 @@ func _plan_ride_hands(ctx: InteractionContext, out: PoseTargets, delta: float) -
 		_:
 			return
 	# The baked clip sits up straight; the trunk leans on top of it as far as the planner leans a rider to reach.
-	out.lean_pitch += minf(ride.hips_pitch + ride.spine_pitch, CLIP_RIDER_LEAN) * _ride_hands
+	if not _clip_ride:
+		out.lean_pitch += minf(ride.hips_pitch + ride.spine_pitch, CLIP_RIDER_LEAN) * _ride_hands
+	else:
+		_plan_pedals(out, delta)
 	for side: int in 2:
 		if ride.arm_weight[side] <= 0.0:
 			continue
@@ -431,6 +443,20 @@ func _plan_ride_hands(ctx: InteractionContext, out: PoseTargets, delta: float) -
 		out.hand_normal[side] = ride.hand_normal[side]
 		out.hand_thumb[side] = ride.hand_thumb[side]
 		out.hand_shape[side] = ride.hand_shape[side]
+
+
+## The driver's right foot goes from the gas, where the clip has it, over to the brake; the knee stays on its side.
+func _plan_pedals(out: PoseTargets, delta: float) -> void:
+	var right: int = RigMeasure.RIGHT
+	if _braking <= 0.0:
+		_foot_on_gas = modifier.foot_position[right]
+		_knee_way = modifier.knee_position[right] - (modifier.foot_position[right] + modifier.hip_position[right]) / 2.0
+	_braking = move_toward(_braking, _vehicle.controls.z * _ride_hands, delta / BRAKE_FOOT_SECONDS)
+	if _braking <= 0.0 or _knee_way.length_squared() < 0.0001:
+		return
+	out.leg_weight[right] = 1.0
+	out.leg_target[right] = _foot_on_gas + GAS_TO_BRAKE * smoothstep(0.0, 1.0, _braking)
+	out.leg_pole[right] = _knee_way
 
 
 ## How far this hand has gone from its grip to the torch (0 to 1).

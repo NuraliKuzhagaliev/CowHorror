@@ -1396,16 +1396,21 @@ func _open_door_ahead() -> bool:
 	return false
 
 
+## Nothing in view but a seat of a vehicle.
+static func _is_only_a_seat(prompt: String) -> bool:
+	return prompt in ["-", "PROMPT_RIDE"] or prompt.begins_with("TRUCK_PROMPT_")
+
+
 ## Looks at a point and holds E until `done` (or too long).
 func _farm_use(what: String, at: Vector3, done: Callable, seconds: float) -> bool:
 	await bot.wait(0.6)
 	for height: float in [0.0, 0.08, -0.08, 0.2, -0.2]:
 		bot.look_at_point(at + Vector3.UP * height)
 		await bot.wait(0.3)
-		if not bot._prompt() in ["-", "PROMPT_RIDE"]:
+		if not _is_only_a_seat(bot._prompt()):
 			break
 	bot.log_("%s: prompt %s" % [what, bot._prompt()])
-	if bot._prompt() in ["-", "PROMPT_RIDE"]:
+	if _is_only_a_seat(bot._prompt()):
 		bot.shot("no_prompt_" + what.to_snake_case())
 		return false
 	bot.key(&"interact", true)
@@ -1454,10 +1459,9 @@ func farm() -> void:
 	await _farm_go(Vector3(106.5, 0.1, -67.6), 0.6)
 	await _farm_use("tarp", pickup.vehicle.global_position + Vector3.UP, func() -> bool: return not pickup.is_covered, 4.0)
 	bot.shot("truck")
-	await _farm_fetch("jack", Vector3(88.1, 0.1, -95.2))
+	await _farm_fetch("pickup_jack", Vector3(88.1, 0.1, -95.2))
 	await _farm_step(FarmsteadRules.Step.JACK_UP)
-	await _farm_step(FarmsteadRules.Step.WHEEL_OFF)
-	await _farm_fetch("uaz_wheel", Vector3(13.2, 0.1, -29.4))
+	await _farm_fetch("pickup_wheel", Vector3(13.2, 0.1, -29.4))
 	await _farm_step(FarmsteadRules.Step.WHEEL_ON)
 	await _farm_step(FarmsteadRules.Step.JACK_DOWN)
 	bot.log_("parts in: %d, checkpoint %s" % [pickup.parts(), CheckpointService.current.last.get("checkpoint_id", "")])
@@ -1473,13 +1477,13 @@ func farm_house() -> void:
 	for step: FarmsteadRules.Step in FarmsteadRules.WHEEL_STEPS:
 		pickup._apply_step(step)
 	bot.teleport(Vector3(78.0, 0.3, -38.0))
-	await _farm_fetch("car_keys", Vector3(64.4, 3.6, -40.3))
-	await _farm_fetch("car_battery", Vector3(63.7, -1.8, -42.9))
+	await _farm_fetch("pickup_keys", Vector3(64.4, 3.6, -40.3))
+	await _farm_fetch("pickup_battery", Vector3(63.7, -1.8, -42.9))
 	# Up the middle of the cellar stairs.
 	bot.log_("out of the cellar: %s" % await bot.go([Vector3(65.0, 0.0, -43.6), Vector3(65.0, 0.0, -44.6), Vector3(60.4, 0.0, -44.6)], 0.4, false, Callable(), 4.0))
 	await _farm_step(FarmsteadRules.Step.KEYS)
 	await _farm_step(FarmsteadRules.Step.BATTERY)
-	await _farm_fetch("fan_belt", Vector3(41.5, 0.1, -5.9))
+	await _farm_fetch("pickup_belt", Vector3(41.5, 0.1, -5.9))
 	await _farm_step(FarmsteadRules.Step.BELT)
 	bot.log_("parts in: %d, checkpoint %s" % [pickup.parts(), CheckpointService.current.last.get("checkpoint_id", "")])
 	await _farm_drive(pickup, story)
@@ -1499,20 +1503,24 @@ func farm_gate() -> void:
 	pickup._apply_uncovered()
 	for step: int in FarmPickup.POINTS:
 		pickup._apply_step(step)
-	bot.teleport(pickup.vehicle.global_position + Vector3(-0.6, 0.3, 3.0))
+	bot.teleport(pickup.vehicle.to_global(Vector3(-2.2, 0.3, 0.2)))
 	await _farm_drive(pickup, story)
 
 
 func _farm_drive(pickup: FarmPickup, story: FarmsteadStory) -> void:
-	var truck: Vehicle = pickup.vehicle
-	await _farm_go(truck.global_position + Vector3(-0.6, 0.0, 2.2), 0.7)
-	for height: float in [0.5, 0.9, 0.3, 1.1]:
-		bot.look_at_point(truck.global_position + Vector3(-1.2, height, 0.6))
+	var truck: PickupTruck = pickup.vehicle
+	await _farm_go(truck.to_global(Vector3(-1.9, 0.0, 0.1)) * Vector3(1.0, 0.0, 1.0), 0.4)
+	for height: float in [0.9, 0.7, 1.1, 0.5]:
+		bot.look_at_point(truck.to_global(Vector3(-0.9, height, 0.0)))
 		await bot.wait(0.2)
+		bot.log_("at the door: %s" % bot._prompt())
 		await bot.tap(&"interact")
 		if bot.player().vehicle == truck:
 			break
-	bot.log_("in the truck: %s, prompt %s" % [bot.player().vehicle == truck, bot._prompt()])
+	bot.shot("getting_in")
+	await bot.wait_for(func() -> bool: return truck.moves.is_empty(), 8.0, "everybody sits")
+	bot.log_("in the truck: %s on seat %d" % [bot.player().vehicle == truck, truck.seat_of(bot.player().get_multiplayer_authority())])
+	bot.shot("behind_the_wheel")
 	for attempt: int in 4:
 		if story.phase >= FarmsteadStory.Phase.ESCAPE:
 			break
@@ -1532,7 +1540,7 @@ func _farm_drive(pickup: FarmPickup, story: FarmsteadStory) -> void:
 	bot.shot("headlights")
 	await bot.go([Vector3(125.0, 0.0, -70.5), Vector3(139.0, 0.0, -70.5), Vector3(147.5, 0.0, -71.0)], 2.5)
 	bot.log_("gate broken: %s, truck at %s" % [(bot.level().get(&"gate") as VehicleBreakable).is_broken, truck.global_position])
-	bot.player().set(&"_ride_look", PI)
+	bot.player().set(&"_ride_look", 2.4)
 	await bot.wait(0.4)
 	bot.shot("look_back")
 	await bot.wait_for(func() -> bool: return bot.story() is N3Story, 60.0, "chapter 3")
@@ -1628,7 +1636,7 @@ func net_farm() -> void:
 	if not is_host:
 		bot.teleport(Vector3(41.5, 0.3, -6.0))
 		await bot.wait(0.5)
-		await _farm_fetch("fan_belt", Vector3(41.5, 0.1, -5.9))
+		await _farm_fetch("pickup_belt", Vector3(41.5, 0.1, -5.9))
 		bot.teleport(Vector3(109.2, 0.3, -70.4))
 		await bot.wait(0.5)
 		await _farm_step(FarmsteadRules.Step.BELT)
@@ -1657,15 +1665,22 @@ func net_farm() -> void:
 	await bot.wait(1.0)
 	bot.log_("parts %d phase %d" % [pickup.parts(), story.phase])
 	if is_host:
-		bot.teleport(pickup.vehicle.global_position + Vector3(-0.6, 0.3, 3.0))
+		bot.teleport(pickup.vehicle.to_global(Vector3(-2.2, 0.3, 0.2)))
 		await _farm_drive(pickup, story)
 	else:
-		bot.teleport(pickup.vehicle.global_position + Vector3(-0.6, 0.3, -2.6))
-		await bot.wait_for(func() -> bool: return pickup.vehicle.driver() == 1, 30.0, "the host drives")
-		bot.look_at_point(pickup.vehicle.global_position + Vector3(-1.4, 0.7, -0.6))
-		await bot.wait(0.3)
-		await bot.tap(&"interact")
-		await bot.wait(1.0)
+		var truck: PickupTruck = pickup.vehicle
+		bot.teleport(truck.to_global(Vector3(0.4, 0.3, 4.2)))
+		await bot.wait_for(func() -> bool: return truck.driver() == 1, 30.0, "the host drives")
+		bot.shot("the_host_gets_in")
+		for height: float in [0.9, 0.7, 1.1]:
+			bot.look_at_point(truck.to_global(Vector3(0.3, height, 2.7)))
+			await bot.wait(0.3)
+			bot.log_("at the tail gate: %s" % bot._prompt())
+			await bot.tap(&"interact")
+			await bot.wait(0.4)
+			if bot.player().vehicle != null:
+				break
+		await bot.wait_for(func() -> bool: return truck.moves.is_empty(), 8.0, "sits in the bed")
 		bot.log_("client aboard: %s seat %d" % [bot.player().vehicle != null, pickup.vehicle.seat_of(bot.player().get_multiplayer_authority())])
 		bot.shot("client_seat")
 		await bot.wait_for(func() -> bool: return bot.story() is N3Story, 60.0, "chapter 3")
@@ -2108,7 +2123,7 @@ func net_farm_freed() -> void:
 		return
 	bot.teleport(Vector3(41.5, 0.3, -6.0))
 	await bot.wait(0.5)
-	await _farm_fetch("fan_belt", Vector3(41.5, 0.1, -5.9))
+	await _farm_fetch("pickup_belt", Vector3(41.5, 0.1, -5.9))
 	bot.log_("belt taken: %s" % (bot.player().inventory.held_item() != null))
 	bot.teleport(Vector3(60.0, 0.3, -12.0))
 	await bot.wait(9.0)

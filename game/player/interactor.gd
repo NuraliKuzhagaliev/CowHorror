@@ -116,8 +116,19 @@ func _request_interact(path: NodePath) -> void:
 	if target == null or target.is_local:
 		return
 	var body: Node3D = target.get_parent() as Node3D
-	if player.global_position.distance_to(body.global_position) <= MAX_REQUEST_DISTANCE:
+	if _distance_to(body) <= MAX_REQUEST_DISTANCE:
 		target.interact(player)
+
+
+## From the player's feet to a thing: to the middle of it, or to the nearest side of a vehicle longer than an arm's reach.
+func _distance_to(body: Node3D) -> float:
+	var at: Vector3 = player.global_position
+	var car: Vehicle = body as Vehicle
+	if car == null or car.own_size == Vector3.ZERO:
+		return at.distance_to(body.global_position)
+	var inside: Vector3 = car.to_local(at)
+	var half: Vector3 = car.own_size / 2.0
+	return inside.distance_to(inside.clamp(Vector3(-half.x, 0.0, -half.z), Vector3(half.x, car.own_size.y, half.z)))
 
 
 ## What glows for this target. A whole car would turn into one yellow block at night, and it is not hard to find; so

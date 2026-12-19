@@ -25,8 +25,8 @@ const HIDES: Dictionary[String, Vector2] = {
 }
 ## Pieces of the map that are things of the game: the item lies where the artist put the piece.
 const PARTS: Dictionary[String, String] = {
-	"item_battery": "car_battery", "item_spare_wheel_spot": "uaz_wheel", "item_jack": "jack", "item_fanbelt": "fan_belt",
-	"item_keyring": "car_keys",
+	"item_battery": "pickup_battery", "item_spare_wheel_spot": "pickup_wheel", "item_jack": "pickup_jack",
+	"item_fanbelt": "pickup_belt", "item_keyring": "pickup_keys",
 }
 const ITEM_LIFT: float = 0.12
 ## The keys hang by the bedroom door: a peg in the wall holds them (and holds them again after a checkpoint).
@@ -63,7 +63,8 @@ func _ready() -> void:
 	narrator = StoryNarrator.new()
 	narrator.name = "Narrator"
 	add_child(narrator)
-	pickup = FarmPickup.create(self, FarmsteadKit.take(farm, "vehicle_pickup_placeholder"), cloth)
+	FarmsteadKit.take(farm, "vehicle_pickup_placeholder").free()
+	pickup = FarmPickup.create(self, cloth)
 	_build_parts()
 	_build_gate()
 	_build_hides()

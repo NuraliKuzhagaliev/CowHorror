@@ -82,7 +82,10 @@ N2_HINT_PETROL_0,We still need petrol.,Нам всё ещё нужен: бенз
 N2_HINT_PETROL_1,Look around the farm for petrol.,Поищите на ферме: бензин.
 N2_HINT_PETROL_2,Listen: something clinks near petrol.,"Прислушайтесь: что-то звякает рядом, где бензин."
 F2_PROMPT_TARP,Lift the tarp,Поднять брезент
-F2_PROMPT_WHEEL_OFF,Take off the flat wheel,Снять спущенное колесо
+TRUCK_PROMPT_DRIVE,Get in behind the wheel,Сесть за руль
+TRUCK_PROMPT_CAB,Get in the cab,Сесть в кабину
+TRUCK_PROMPT_BED,Climb into the bed,Залезть в кузов
+F2_ITEM_WHEEL,Spare wheel,Запасное колесо
 F2_PROMPT_BELT,Fit the fan belt,Надеть ремень генератора
 F2_PROMPT_KEYS,Put the key in,Вставить ключ
 F2_PROMPT_SACK,Lift the sackcloth,Поднять мешковину
@@ -91,7 +94,6 @@ F2_PROMPT_PRY,Work the bolt loose,Расшатать засов
 F2_ITEM_BELT,Fan belt,Ремень генератора
 F2_MSG_NEED,You do not have what it takes.,Нужной вещи у вас нет.
 F2_MSG_JACK_FIRST,Jack it up first.,Сначала поднимите домкратом.
-F2_MSG_OFF_FIRST,Take the flat wheel off first.,Сначала снимите спущенное колесо.
 F2_MSG_ON_FIRST,There is no wheel on it yet.,Колесо ещё не стоит.
 F2_MSG_CORN,The bell has gone quiet. Go back.,Колокольчик стих. Вернитесь.
 F2_MSG_TRUCK_LOST,The truck will not go any further.,Пикап дальше не поедет.

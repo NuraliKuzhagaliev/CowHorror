@@ -178,7 +178,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if vehicle != null:
 		if is_instance_valid(vehicle) and vehicle.is_inside_tree():
-			_ride()
+			_ride(delta)
 			return
 		# The level was swapped under a rider (a chapter ends on the bike): the seat is gone, so stand up.
 		vehicle = null
@@ -296,7 +296,9 @@ func look(mouse_delta: Vector2) -> void:
 	var scale_factor: float = Settings.mouse_sensitivity * MOUSE_RADIANS_PER_PIXEL
 	var vertical: float = -mouse_delta.y if Settings.invert_y else mouse_delta.y
 	if vehicle != null or carrier != null:
-		_ride_look = clampf(_ride_look - mouse_delta.x * scale_factor, -RIDE_LOOK_LIMIT, RIDE_LOOK_LIMIT)
+		# Somebody who has just turned to a seat may still look further back than a seated one can.
+		var limit: float = maxf(RIDE_LOOK_LIMIT, absf(_ride_look))
+		_ride_look = clampf(_ride_look - mouse_delta.x * scale_factor, -limit, limit)
 	else:
 		rotate_y(-mouse_delta.x * scale_factor)
 	_pitch = clampf(_pitch - vertical * scale_factor, -PITCH_LIMIT, PITCH_LIMIT)
@@ -322,7 +324,7 @@ func board(ride: Vehicle, seat_index: int) -> void:
 	vehicle = ride
 	seat = seat_index
 	_snap_to_seat = true
-	_ride_look = 0.0
+	_ride_look = ride.first_look(self, seat_index)
 	input_locked = true
 	velocity = Vector3.ZERO
 	hiding.reset()
@@ -334,17 +336,17 @@ func leave_vehicle(at: Vector3) -> void:
 	vehicle = null
 	input_locked = false
 	if ride != null:
-		rotation.y = ride.rotation.y + _ride_look
+		rotation.y = ride.rotation.y + ride.seat_yaw(seat) + _ride_look
 	global_position = at
 	velocity = Vector3.ZERO
 	# A jump from the seat to the ground, not a glide through the vehicle's wall.
 	reset_physics_interpolation()
 
 
-func _ride() -> void:
-	var where: Transform3D = vehicle.seat_transform(seat)
-	global_position = where.origin
-	rotation.y = vehicle.rotation.y + _ride_look
+func _ride(delta: float) -> void:
+	_ride_look = vehicle.ease_look(self, _ride_look, delta)
+	global_position = vehicle.place_of(self)
+	rotation.y = vehicle.rotation.y + vehicle.seat_yaw(seat) + _ride_look
 	velocity = Vector3.ZERO
 	is_sprinting = false
 	if _snap_to_seat:

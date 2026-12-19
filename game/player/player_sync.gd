@@ -52,7 +52,9 @@ func _physics_process(delta: float) -> void:
 	var peer: int = player.get_multiplayer_authority()
 	var ridden: Vehicle = player.vehicle if is_instance_valid(player.vehicle) else Vehicle.of_peer(peer, get_tree())
 	animator.ride = ridden
-	animator.ride_seat = maxi(ridden.seat_of(peer), 0) if ridden != null else 0
+	animator.ride_seat = maxi(ridden.shown_seat(peer), 0) if ridden != null else 0
+	animator.ride_peer = peer
+	animator.character = player.character
 	animator.seated = ridden != null
 	animator.held = _held_item()
 	# The older rig's baked "carry" clip hugs: only for something hugged, not for a canister hanging from one hand.
@@ -82,6 +84,10 @@ func _physics_process(delta: float) -> void:
 		player.is_sprinting = net_sprinting
 		player.global_position = _interpolator.position
 		player.rotation.y = _interpolator.yaw
+		if ridden != null and ridden.places_riders():
+			# In the truck with everybody else in it, not where its owner saw it a moment ago.
+			player.global_position = ridden.place_of(player)
+			travelled = Vector3.ZERO
 		# A jump of several metres is a respawn, not running.
 		var velocity: Vector3 = travelled / delta if travelled.length() < TELEPORT_METRES else Vector3.ZERO
 		animator.throw_ready = net_throw_ready

@@ -72,7 +72,7 @@ func test_a_rider_follows_the_seat_and_gets_off_beside_it() -> void:
 	player.board(bike, 0)
 	assert_true(player.input_locked)
 	bike.global_position = Vector3(8.0, 0.0, 5.0)
-	player._ride()
+	player._ride(0.1)
 	assert_almost_eq(player.global_position.x, 8.0, 0.01)
 	player.leave_vehicle(bike.exit_point(0))
 	assert_false(player.input_locked)

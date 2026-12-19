@@ -30,6 +30,10 @@ const SIDE_LOOK_OUT: float = 0.2
 const SIDE_LOOK_UP: float = 0.09
 const SIDE_LOOK_FROM: float = 0.6
 const SIDE_LOOK_FULL: float = 1.3
+## In a seat with a window beside it: from where on (radians) the eyes go round the neck, and how far they are from it.
+const BACK_LOOK_FROM: float = 1.1
+const BACK_LOOK_FULL: float = 2.2
+const BACK_LOOK_NECK: float = 0.08
 const SWAY_SPEED: float = 4.0
 ## How fast the rider's eye follows its place on the vehicle, in seconds (a low-pass filter).
 const RIDE_EYE_SMOOTHING: float = 0.15
@@ -120,13 +124,24 @@ func _update_ride(delta: float) -> void:
 	var weight: float = _ride_eye_weight()
 	if weight > 0.0:
 		eye = eye.lerp(_steady_eye(ride, smooth, head.global_position, delta), weight)
-		eye += (Basis(Vector3.UP, yaw) * Vector3.FORWARD * SIDE_LOOK_OUT + Vector3.UP * SIDE_LOOK_UP) * smoothstep(SIDE_LOOK_FROM, SIDE_LOOK_FULL, absf(look)) * weight
+		if ride.leans_out():
+			eye += (Basis(Vector3.UP, yaw) * Vector3.FORWARD * SIDE_LOOK_OUT + Vector3.UP * SIDE_LOOK_UP) * smoothstep(SIDE_LOOK_FROM, SIDE_LOOK_FULL, absf(angle_difference(ride.seat_yaw(player.seat), look))) * weight
+		else:
+			eye += back_look(ride.seat_yaw(player.seat), look, smooth.basis.get_euler().y) * weight
 	else:
 		_ride_eye_local = Vector3.INF
 		_ride_height = INF
 		if player.seat < 2:
 			eye.y -= ride.cab_eye_drop
 	global_transform = Transform3D(Basis.from_euler(Vector3(head.global_rotation.x, yaw, rotation.z)), eye)
+
+
+## Looking back over the shoulder turns the eyes round the neck, or the rim of one's own neck would stand in the view.
+static func back_look(seat_yaw: float, look: float, ride_yaw: float) -> Vector3:
+	var turned: float = smoothstep(BACK_LOOK_FROM, BACK_LOOK_FULL, absf(angle_difference(seat_yaw, look)))
+	var ahead: Vector3 = Basis(Vector3.UP, ride_yaw + seat_yaw) * Vector3.FORWARD
+	var there: Vector3 = Basis(Vector3.UP, ride_yaw + look) * Vector3.FORWARD
+	return (there - ahead) * BACK_LOOK_NECK * turned
 
 
 ## The view tips a little with a bike that is losing its balance.

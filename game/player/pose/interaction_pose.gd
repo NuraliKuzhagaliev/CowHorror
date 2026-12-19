@@ -13,6 +13,8 @@ var hands: HeldHands
 ## Canonical position of each palm and ankle after the last update (for items, tests and debugging).
 var hand_position: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var foot_position: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var knee_position: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var hip_position: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## Where the hips ended up (canonical).
 var hips_out: Vector3 = Vector3.ZERO
 
@@ -144,6 +146,8 @@ func _measure(skeleton: Skeleton3D) -> void:
 		hand_position[side] = rig.to_canon(palm)
 		var shin: Transform3D = skeleton.get_bone_global_pose(rig.shin[side])
 		foot_position[side] = rig.to_canon(shin * rig.shin_vec[side])
+		knee_position[side] = rig.to_canon(shin.origin)
+		hip_position[side] = rig.to_canon(skeleton.get_bone_global_pose(rig.thigh[side]).origin)
 
 
 func _apply_trunk(skeleton: Skeleton3D) -> void:
