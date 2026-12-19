@@ -141,10 +141,11 @@ func test_the_bike_and_its_walker_fit_through_the_barrier() -> void:
 		player.free()
 
 
-## The whole narrow edge past the hole, with the pieces falling under the walker's feet on the way.
+## The whole narrow edge past the hole, with the pieces falling under the walker's feet on the way, and the jump down
+## onto the sunken span at its end.
 func test_the_bike_gets_along_the_narrow_edge_while_it_breaks() -> void:
 	var from: Vector3 = RiversideKit.to_world(Vector3(1505.6, 10.7, -18.9))
-	var to: Vector3 = RiversideKit.to_world(Vector3(1502.9, 8.9, 2.0))
+	var to: Vector3 = RiversideKit.to_world(Vector3(1503.6, 9.4, -2.6))
 	var way: Vector3 = to - from
 	way = Vector3(way.x, 0.0, way.z).normalized()
 	var across: Vector3 = way.cross(Vector3.UP)
@@ -152,10 +153,12 @@ func test_the_bike_gets_along_the_narrow_edge_while_it_breaks() -> void:
 		var player: Player = _player(0)
 		await wait_physics_frames(3)
 		_take(player, on)
-		var route: Array[Vector3] = _route(from, way, across, _push(0).side, 84)
+		var route: Array[Vector3] = _route(from, way, across, _push(0).side, 64)
 		assert_gt(route.size(), 0, "a way along with the bike on side %d" % _push(0).side)
 		if route.is_empty():
 			return
+		route.append(RiversideKit.to_world(Vector3(1502.6, 7.1, 0.6)))
+		route.append(RiversideKit.to_world(Vector3(1500.0, 6.8, 5.0)))
 		player.global_position = route[0] + Vector3.UP * 0.3
 		player.rotation.y = atan2(-way.x, -way.z)
 		await wait_seconds(0.5)

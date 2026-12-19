@@ -128,6 +128,10 @@ func test_the_ways_to_the_time_skip_go_through_no_wall() -> void:
 	for named: Array in [["back", RiversideStory.ROUTE_BACK], ["over", RiversideStory.ROUTE_OVER],
 			["road", RiversideStory.ROUTE_ROAD]]:
 		var way: PackedVector3Array = _story.on_ground(named[1])
+		if named[0] == "over":
+			way = RiversideStory.with_hop(way)
+			var hop: Vector2 = RiversideStory.hop_span(way)
+			assert_between(hop.y - hop.x, 2.0, 6.0, "one jump, down to the sunken span")
 		var hits: PackedStringArray = []
 		for index: int in way.size() - 1:
 			var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(

@@ -257,7 +257,7 @@ static func cap_speed(current: float, cap: float, delta: float) -> float:
 
 func _ready() -> void:
 	collision_layer = 1
-	collision_mask = 1
+	collision_mask = 1 | CityTraffic.CAR_LAYER
 	occupants.resize(seat_offsets.size())
 	occupants.fill(0)
 	_target_pose = global_transform

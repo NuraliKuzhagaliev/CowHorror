@@ -46,12 +46,19 @@ const TOILET: Rect2 = Rect2(1570.9, -107.5, 3.0, 3.1)
 ## Back to the bridge, over it on foot, and on down the road to the time skip (model coordinates).
 const ROUTE_BACK: PackedVector3Array = [
 	Vector3(1565.5, 9.2, -96.0), Vector3(1560.0, 9.4, -80.0), Vector3(1553.2, 9.6, -58.2), Vector3(1530.0, 9.6, -59.0),
-	Vector3(1505.9, 9.6, -59.0),
+	Vector3(1505.6, 9.6, -59.0),
 ]
 const ROUTE_OVER: PackedVector3Array = [
-	Vector3(1505.9, 9.6, -59.0), Vector3(1505.9, 10.4, -41.0), Vector3(1506.0, 10.8, -24.8), Vector3(1506.0, 10.7, -20.0),
-	Vector3(1503.9, 9.6, -3.9), Vector3(1503.0, 9.0, 3.0), Vector3(1495.9, 5.3, 24.6), Vector3(1492.4, 0.1, 51.2),
+	Vector3(1505.6, 9.6, -59.0), Vector3(1505.6, 9.7, -53.0), Vector3(1505.9, 10.4, -41.0), Vector3(1506.0, 10.8, -24.8),
+	Vector3(1505.75, 10.7, -19.5), Vector3(1504.65, 10.2, -10.9), Vector3(1503.6, 9.4, -2.4), Vector3(1502.6, 7.1, 0.6),
+	Vector3(1500.0, 6.8, 5.0), Vector3(1498.0, 6.3, 12.0), Vector3(1495.9, 5.3, 24.6), Vector3(1492.4, 0.1, 51.2),
 ]
+## The narrow edge ends over the sunken far span: a drop bigger than this on his way is jumped, this far forward and
+## this high over the edge, no slower than HOP_SPEED (metres, metres a second).
+const DROP: float = 1.0
+const HOP_REACH: float = 1.9
+const HOP_RISE: float = 0.3
+const HOP_SPEED: float = 4.5
 ## From the hill below the bridge to trigger_timeskip, where the picture cuts to the evening on the river road.
 const ROUTE_ROAD: PackedVector3Array = [
 	Vector3(1492.4, 0.1, 51.2), Vector3(1521.7, 0.1, 55.5), Vector3(1600.0, 0.1, 66.0), Vector3(1680.4, 0.1, 75.3),
@@ -108,6 +115,8 @@ var cashier: CashierNpc
 
 var _level: Node3D
 var _line: int = 0
+## Metres of the way over the bridge where he is in the air.
+var _hop: Vector2 = Vector2(INF, INF)
 var _route: PackedVector3Array
 var _busy_clock: float = -100.0
 var _tentacles: Node3D
@@ -361,6 +370,8 @@ func _follow(team: Array[Player], delta: float, full: float) -> void:
 	friend.speed = clampf((goal - friend.distance) * CATCH_GAIN, 0.0, full * CATCH_UP)
 	if finishing and friend.is_moving:
 		friend.speed = maxf(friend.speed, ARRIVE_SPEED)
+	if phase == Phase.CROSSING and friend.distance >= _hop.x and friend.distance < _hop.y:
+		friend.speed = maxf(friend.speed, HOP_SPEED)
 	if friend.speed <= 0.0 and not near:
 		_nag(delta)
 
@@ -457,6 +468,9 @@ func _scare() -> void:
 
 func _go(route: PackedVector3Array, speed: float, next: Phase, local: bool = true) -> void:
 	_route = on_ground(route, local)
+	if next == Phase.CROSSING:
+		_route = with_hop(_route)
+		_hop = hop_span(_route)
 	friend.start(_route, speed)
 	_enter(next)
 
@@ -464,6 +478,39 @@ func _go(route: PackedVector3Array, speed: float, next: Phase, local: bool = tru
 func _leave() -> void:
 	narrator.say(SPEAKER, "FR_GO")
 	_enter(Phase.LEAVE)
+
+
+## The way with the fall at a drop turned into a jump: off the edge in an arc, down to the first point it reaches.
+static func with_hop(way: PackedVector3Array) -> PackedVector3Array:
+	for edge: int in way.size() - 1:
+		if way[edge].y - way[edge + 1].y < DROP:
+			continue
+		var land: int = edge + 1
+		while land < way.size() - 1 and Vector2(way[land].x - way[edge].x, way[land].z - way[edge].z).length() < HOP_REACH:
+			land += 1
+		var out: PackedVector3Array = way.slice(0, edge + 1)
+		for step: int in range(1, 8):
+			var t: float = step / 8.0
+			var at: Vector3 = way[edge].lerp(way[land], t)
+			# Up a little, then faster and faster down.
+			at.y = way[edge].y + HOP_RISE * 4.0 * t * (1.0 - t) - (way[edge].y - way[land].y) * t * t
+			out.append(at)
+		out.append_array(way.slice(land))
+		return out
+	return way
+
+
+## From where to where (metres of the way) he jumps: the steepest stretch of it; INF when there is none.
+static func hop_span(way: PackedVector3Array) -> Vector2:
+	var walked: float = 0.0
+	var span: Vector2 = Vector2(INF, INF)
+	for index: int in way.size() - 1:
+		var step: float = way[index].distance_to(way[index + 1])
+		if absf(way[index].y - way[index + 1].y) > step * 0.6:
+			span.x = minf(span.x, walked)
+			span.y = walked + step
+		walked += step
+	return span if span.x == INF else Vector2(maxf(span.x - 0.8, 0.0), span.y)
 
 
 static func is_in_toilet(world: Vector3) -> bool:

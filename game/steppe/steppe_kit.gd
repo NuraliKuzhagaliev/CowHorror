@@ -8,7 +8,20 @@ const MODEL: PackedScene = preload("res://assets/steppe/models/env_steppe_loc03.
 ## Stalks right in front of the eyes dither away (metres gone, metres whole), as in the riverside fields.
 const CORN_FADE: Vector2 = Vector2(0.6, 3.0)
 ## The ground overlays (sand, embankment, soil, trampled grass) are drawn over the grass in this order.
-const BLEND_ORDER: Array[String] = ["mat_blend_l3_embank", "mat_blend_l3_sand", "mat_blend_l3_soil", "mat_blend_l3_trampled"]
+const BLEND_ORDER: Array[String] = ["mat_blend_l3_embank", "mat_blend_l3_sand", "mat_blend_l3_soil", "mat_blend_l3_wheatfloor", "mat_blend_l3_trampled"]
+
+## Things of the artist's v8.1 chase that the story does not play (the ball of darkness round the dead lamp, the bikes
+## laid down at the roadside: the players' own lie there).
+const NOT_PLAYED: Array[String] = ["fx_darkness_void_*", "prop_bike_hero_*"]
+## Points of the story as it is played now that the artist took out of the model in v8.1 (where they stood in v6).
+const OWN_MARKS: Dictionary[String, Vector3] = {
+	"marker_bikes_cow_attack": Vector3(151, 6.69, -3.44),
+	"marker_cow_silhouette": Vector3(70, 7.18, -4.8),
+	"trigger_cow_resist": Vector3(102, 6.95, -4.26),
+	"trigger_cow_kill": Vector3(86, 7.08, -4.6),
+}
+## Where the river flows (world x and z): along the road, the way the team rides.
+const RIVER_FLOW: Vector2 = Vector2(1.0, 0.0)
 
 
 static func place(parent: Node3D) -> Node3D:
@@ -17,7 +30,18 @@ static func place(parent: Node3D) -> Node3D:
 	var model: Node3D = MODEL.instantiate() as Node3D
 	holder.add_child(model)
 	RiversideKit.two_sided_collision(model)
+	for pattern: String in NOT_PLAYED:
+		for node: Node in model.find_children(pattern, "", true, false):
+			node.get_parent().remove_child(node)
+			node.free()
+	for mark: String in OWN_MARKS:
+		if model.find_child(mark, true, false) == null:
+			var point: Marker3D = Marker3D.new()
+			point.name = mark
+			point.position = OWN_MARKS[mark]
+			model.add_child(point)
 	_dress_materials(model)
+	RiverWater.apply_to(model, RIVER_FLOW)
 	PsxMaterial.apply_to(model)
 	WindSway.apply_to(model, CORN_FADE)
 	RiversideKit.build_lights_and_led(holder)

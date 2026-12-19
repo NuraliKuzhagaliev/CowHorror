@@ -4,6 +4,7 @@ extends ScriptedMover
 ## moves him (ScriptedMover); every peer picks his clip from how fast he is seen to move. On foot he is solid, so
 ## nobody stands inside him.
 
+const GROUP: StringName = &"road_friends"
 const BIKE_NODE: String = "BikeModel"
 const PARKED_NODE: String = "ParkedBike"
 ## Above this he runs (m/s).
@@ -44,6 +45,7 @@ var _pace: float = 0.0
 
 func _ready() -> void:
 	super()
+	add_to_group(GROUP)
 	_bike = PsxMaterial.spawn(Vehicle.BIKE_MODEL)
 	_bike.name = BIKE_NODE
 	add_child(_bike)

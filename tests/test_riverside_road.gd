@@ -69,8 +69,8 @@ func test_the_roads_and_paths_lie_inside_the_bounds() -> void:
 	for pattern: String in ["*_road", "*_bikepath", "env_seg02_road_old", "env_seg02_dirt_track"]:
 		for node: Node in _level.find_children(pattern, "MeshInstance3D", true, false):
 			var mesh: MeshInstance3D = node as MeshInstance3D
-			# The city's flat ground is scenery far behind the walls.
-			if String(mesh.name).contains("city"):
+			# The city's flat ground and the land past both ends of the map are scenery behind the walls.
+			if String(mesh.name).contains("city") or String(mesh.name).contains("_ground_"):
 				continue
 			for vertex: Vector3 in mesh.mesh.get_faces():
 				seen += 1
@@ -127,8 +127,9 @@ func test_a_walk_over_the_whole_map_finds_no_way_out_and_no_closed_passage() -> 
 	var bounds: MapBounds = _level.get_node(MapBounds.NODE_NAME) as MapBounds
 	var from_first: PackedVector3Array = []
 	var from_far: PackedVector3Array = []
-	var out: PackedVector3Array = WalkFlood.leaks(bounds, [_level.spawn_point], -4.4, from_first)
+	var out: PackedVector3Array = WalkFlood.leaks(bounds, [RiversideKit.SPAWN + Vector3.UP * 0.4], -4.4, from_first)
 	out.append_array(WalkFlood.leaks(bounds, [_level.far_spot(0)], -4.4, from_far))
+	assert_eq(_level.spawn_point, _level.far_spot(0), "after the cut whoever leaves the map comes back on the night half")
 	assert_eq(out.size(), 0, "ways out of the map, by 20 m square: %s" % WalkFlood.summary(out))
 	assert_true(_reaches(from_first, Vector3(0.0, 0.0, 15.0)), "the end of location 1, where the cut is")
 	# Model coordinates of the artist's markers.
@@ -139,6 +140,35 @@ func test_a_walk_over_the_whole_map_finds_no_way_out_and_no_closed_passage() -> 
 	}
 	for place: String in places:
 		assert_true(_reaches(from_far, RiversideKit.to_world(places[place])), "%s is reachable" % place)
+
+
+## A handlebar used to catch on our invisible wall where it stuck out of the concrete block: the gap is the blocks only.
+func test_a_bike_in_hand_does_not_catch_on_the_gap_between_the_blocks() -> void:
+	await wait_physics_frames(2)
+	var ahead: Vector3 = RiversideKit.to_world(Vector3(1505.6, 9.5, -53.0)) - RiversideKit.to_world(Vector3(1505.6, 9.5, -59.0))
+	var turn: Basis = Basis(Vector3.UP, atan2(-ahead.x, -ahead.z))
+	var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
+	var caught: int = 0
+	var stopped_by_block: bool = false
+	# From the middle of the gap towards the left block, until the frame of the bike touches the block itself.
+	for step: int in 30:
+		var at: Vector3 = Vector3(1505.6 - step * 0.05, 9.52, -55.5)
+		stopped_by_block = not _touched(space, BikePush.BOX_SIZE, turn, at + Vector3.UP * BikePush.BOX_HEIGHT).is_empty()
+		if stopped_by_block:
+			break
+		caught += _touched(space, BikePush.BAR_SIZE, turn, at + Vector3.UP * BikePush.BAR_HEIGHT).size()
+	assert_true(stopped_by_block, "the block is there")
+	assert_eq(caught, 0, "the handlebar meets nothing before the frame meets the block")
+
+
+func _touched(space: PhysicsDirectSpaceState3D, size: Vector3, turn: Basis, at: Vector3) -> Array[Dictionary]:
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = size
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	query.shape = box
+	query.collision_mask = 1
+	query.transform = Transform3D(turn, RiversideKit.to_world(at))
+	return space.intersect_shape(query)
 
 
 func _reaches(walked: PackedVector3Array, place: Vector3) -> bool:

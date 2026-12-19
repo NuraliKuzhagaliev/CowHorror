@@ -8,12 +8,9 @@ extends RefCounted
 const MODEL: PackedScene = preload("res://assets/riverside/models/env_riverside_seg01.glb")
 ## Location 2 (petrol station, broken bridge, the road after it): the artist's one piece, X 1360..1960 in the same frame.
 const FAR_MODEL: PackedScene = preload("res://assets/riverside/models/env_riverside_seg02.glb")
-## Where the artist's `spawn_seg02` stands (model coordinates).
 ## The toilet, where the ceiling of the shop has a gap (model coordinates).
 const CEILING_GAP: AABB = AABB(Vector3(1570.75, 12.2, -107.6), Vector3(3.3, 0.0, 3.4))
-## In the mirrored road: things smaller than this (metres) are drawn only up to this many times their size.
-const TWIN_SMALL: float = 14.0
-const TWIN_SIGHT: float = 14.0
+## Where the artist's `spawn_seg02` stands (model coordinates).
 const FAR_SPAWN_LOCAL: Vector3 = Vector3(1368.5, 9.6, -78.6)
 ## Local (x, z) of the bike path's end and the height of its surface (the model's own numbers).
 const PATH_END_LOCAL: Vector3 = Vector3(404.0, 0.54, -40.5)
@@ -48,6 +45,21 @@ const DOORS: Dictionary[String, float] = {
 const BRIDGE_EXIT_WALL: String = "env_seg02_bounds_river_s"
 const BRIDGE_EXIT_X: Vector2 = Vector2(1491.0, 1502.0)
 const BRIDGE_EXIT_FLOOR_Y: float = 4.0
+## The wall that keeps walkers off the holes of the near span runs slantwise through the gap between the concrete
+## blocks: too narrow for a bike on one side, open to the holes on the other. Its first stretch (before this model Z)
+## is taken out and led between the way and the holes instead, from the blocks to a hand past where the rest of it begins.
+const BRIDGE_SIDE_WALL: String = "bridge2_walls_edge_l"
+const BRIDGE_SIDE_WALL_END_Z: float = -21.7
+const BRIDGE_SIDE_WAY: PackedVector2Array = [
+	Vector2(1504.1, -55.6), Vector2(1504.75, -48.2), Vector2(1503.45, -40.5), Vector2(1503.3, -35.0), Vector2(1502.8, -26.5),
+	Vector2(1501.45, -21.5),
+]
+## Past the left end of the blocks.
+const BRIDGE_BLOCKS_WAY: PackedVector2Array = [Vector2(1500.6, -57.6), Vector2(1502.0, -55.8)]
+## Bottom and top of both (model Y).
+const BRIDGE_SIDE_Y: Vector2 = Vector2(8.0, 13.5)
+## Where the river flows, in the world (along the road, the way the story rides).
+const RIVER_FLOW: Vector2 = Vector2(0.0, -1.0)
 const FLICKER: Script = preload("res://game/riverside/lamp_flicker.gd")
 const SODIUM: Color = Color("d9893a")
 const PARK: Color = Color("e8b070")
@@ -56,6 +68,13 @@ const DIM: Color = Color("e0a050")
 ## Light starts to fade this far away: the stretch has about fifty light points.
 const FADE_BEGIN: float = 70.0
 const FADE_LENGTH: float = 15.0
+## The colour is the third part of the name of a sign's light (`light_n_red_10`).
+const NEON: Dictionary[String, Color] = {
+	"white": Color("e8f0ff"), "red": Color("ff2a3a"), "blue": Color("3a6aff"), "pink": Color("ff4ab8"), "cyan": Color("3ae8ff"),
+	"yellow": Color("ffe23a"), "amber": Color("ffa22a"), "green": Color("3aff6a"), "orange": Color("ff7a2a"),
+}
+## The signs of the model glow three times over: from outside they were white blobs without a colour.
+const NEON_GLOW: float = 1.1
 const SODIUM_ENERGY: float = 2.5
 const PARK_ENERGY: float = 1.6
 
@@ -85,6 +104,7 @@ static func place(parent: Node3D, open_far_end: bool = false) -> Node3D:
 static func place_far(parent: Node3D) -> Node3D:
 	var holder: Node3D = _place_model(parent, FAR_MODEL, "RiversideFar")
 	_open_bridge_exit(holder)
+	_lead_wall_round_the_holes(holder)
 	for door_name: String in DOORS:
 		_hang_door(holder, door_name, DOORS[door_name])
 	_close_shop_ceiling(holder)
@@ -107,36 +127,6 @@ static func _close_shop_ceiling(holder: Node3D) -> void:
 	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	patch.position = CEILING_GAP.get_center()
 	holder.add_child(patch)
-
-
-## The land goes on past an open end of a location: the same meshes mirrored in the plane z = `plane`, only to be
-## looked at. Nothing there is solid (the level's walls stop everybody at the plane) and the fog swallows its far side.
-static func continue_past(holder: Node3D, plane: float, holder_name: String) -> Node3D:
-	var copy: Node3D = Node3D.new()
-	copy.name = holder_name
-	holder.get_parent().add_child(copy)
-	var mirror: Transform3D = Transform3D(Basis.from_scale(Vector3(1.0, 1.0, -1.0)), Vector3(0.0, 0.0, 2.0 * plane))
-	for node: Node in holder.find_children("*", "MeshInstance3D", true, false):
-		var source: MeshInstance3D = node as MeshInstance3D
-		if source.mesh == null or not source.visible:
-			continue
-		var twin: MeshInstance3D = MeshInstance3D.new()
-		twin.mesh = source.mesh
-		twin.material_override = source.material_override
-		for surface: int in source.mesh.get_surface_count():
-			twin.set_surface_override_material(surface, source.get_surface_override_material(surface))
-		# The plants of the copy bend from their own roots too (WindSway's per-mesh base and height).
-		for parameter: StringName in [&"base_y", &"height"]:
-			var value: Variant = source.get_instance_shader_parameter(parameter)
-			if value != null:
-				twin.set_instance_shader_parameter(parameter, value)
-		# Nobody gets near it: the small things in it are drawn only while they are more than a few pixels.
-		var size: float = source.get_aabb().size.length()
-		if size < TWIN_SMALL:
-			twin.visibility_range_end = maxf(size * TWIN_SIGHT, 40.0)
-		copy.add_child(twin)
-		twin.global_transform = mirror * source.global_transform
-	return copy
 
 
 ## Turns a fixed leaf of the model into a `Door` (E to open) that keeps the artist's mesh.
@@ -179,6 +169,8 @@ static func _place_model(parent: Node3D, scene: PackedScene, holder_name: String
 	var model: Node3D = scene.instantiate() as Node3D
 	holder.add_child(model)
 	two_sided_collision(model)
+	_calm_neon(model)
+	RiverWater.apply_to(model, RIVER_FLOW)
 	PsxMaterial.apply_to(model)
 	# Grass, reeds, bushes, tree crowns and the fields move in the wind; stalks right in front of the eyes dither away,
 	# so riding through the corn never puts the view inside a leaf (the artist's note for the field).
@@ -196,6 +188,50 @@ static func _in_holder(node: Node3D, holder: Node3D) -> Transform3D:
 		at = (up as Node3D).transform * at
 		up = up.get_parent()
 	return at
+
+
+static func _calm_neon(model: Node3D) -> void:
+	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh: MeshInstance3D = node as MeshInstance3D
+		for surface: int in mesh.mesh.get_surface_count():
+			var material: StandardMaterial3D = mesh.get_active_material(surface) as StandardMaterial3D
+			if material != null and material.emission_enabled and material.emission_energy_multiplier > NEON_GLOW:
+				material.emission_energy_multiplier = NEON_GLOW
+
+
+static func _lead_wall_round_the_holes(holder: Node3D) -> void:
+	var wall: Node = holder.find_child(BRIDGE_SIDE_WALL, true, false)
+	var shapes: Array[Node] = [] if wall == null else wall.find_children("*", "CollisionShape3D", true, false)
+	if shapes.is_empty():
+		push_error("RiversideKit: no wall '%s' in the model" % BRIDGE_SIDE_WALL)
+		return
+	for node: Node in shapes:
+		var collision: CollisionShape3D = node as CollisionShape3D
+		var at: Transform3D = _in_holder(collision, holder)
+		var shape: ConcavePolygonShape3D = (collision.shape as ConcavePolygonShape3D).duplicate()
+		var faces: PackedVector3Array = shape.get_faces()
+		var kept: PackedVector3Array = []
+		for index: int in range(0, faces.size(), 3):
+			if minf(minf((at * faces[index]).z, (at * faces[index + 1]).z), (at * faces[index + 2]).z) > BRIDGE_SIDE_WALL_END_Z - 0.5:
+				kept.append_array(faces.slice(index, index + 3))
+		shape.set_faces(kept)
+		collision.shape = shape
+	var body: StaticBody3D = StaticBody3D.new()
+	body.name = "BridgeSide"
+	for line: PackedVector2Array in [BRIDGE_SIDE_WAY, BRIDGE_BLOCKS_WAY]:
+		var curtain: PackedVector3Array = []
+		for index: int in line.size() - 1:
+			var low_a: Vector3 = Vector3(line[index].x, BRIDGE_SIDE_Y.x, line[index].y)
+			var low_b: Vector3 = Vector3(line[index + 1].x, BRIDGE_SIDE_Y.x, line[index + 1].y)
+			var up: Vector3 = Vector3.UP * (BRIDGE_SIDE_Y.y - BRIDGE_SIDE_Y.x)
+			curtain.append_array([low_a, low_b, low_b + up, low_a, low_b + up, low_a + up])
+		var sheet: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
+		sheet.backface_collision = true
+		sheet.set_faces(curtain)
+		var holds: CollisionShape3D = CollisionShape3D.new()
+		holds.shape = sheet
+		body.add_child(holds)
+	holder.add_child(body)
 
 
 static func _open_bridge_exit(holder: Node3D) -> void:
@@ -270,7 +306,13 @@ static func build_lights_and_led(holder: Node3D) -> void:
 static func _add_light(anchor: Node3D) -> void:
 	var item_name: String = String(anchor.name)
 	var light: Light3D
-	if item_name.begins_with("light_d_"):
+	if item_name.begins_with("light_n_"):
+		var tube: OmniLight3D = OmniLight3D.new()
+		tube.omni_range = 3.5
+		tube.light_color = NEON.get(item_name.get_slice("_", 2), NEON["white"])
+		tube.light_energy = 0.7
+		light = tube
+	elif item_name.begins_with("light_d_"):
 		var bulb: OmniLight3D = OmniLight3D.new()
 		bulb.omni_range = 4.5
 		bulb.light_color = DIM

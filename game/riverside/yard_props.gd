@@ -18,8 +18,8 @@ const WALL_FRONT: float = 4.49
 const PLACES: Array[Array] = [
 	# The east end, where things were unloaded: fuel barrels, a can, old tyres, a crate on its pallet.
 	["barrel_rust", "east", 0.0, 3.7, 0.0, 0.0, 0.06], ["barrel_blue", "east", 0.0, 3.0, 40.0, 0.0, 0.06],
-	["barrel_rust", "east", 0.0, 3.35, 110.0, 0.0, 0.7], ["jerrycan", "east", 0.0, 2.35, 90.0, 0.0, 0.08],
-	["tyres", "east", 0.0, 0.9, 90.0, 0.0, 0.06],
+	["barrel_rust", "east", 0.0, 3.35, 110.0, 0.0, 0.7], ["jerrycan", "east", 0.0, 2.35, 90.0, 0.06, 0.08],
+	["tyres", "east", 0.0, 0.9, 90.0, 0.06, 0.06],
 	["pallet", "east", 0.0, -1.7, 0.0, 0.0, 0.06], ["crate", "east", 0.0, -1.75, 4.0, 0.12, 0.3],
 	# Behind the shop: the empties and the rubbish, all against the wall.
 	["crate", "back", 5.6, 0.0, 0.0, 0.0, 0.06], ["crate", "back", 5.6, 0.0, 5.0, 0.62, 0.06],

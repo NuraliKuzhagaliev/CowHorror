@@ -10,17 +10,18 @@ const CUT_Z: float = 22.0
 const CUT_BAND: float = 200.0
 const CUT_COOLDOWN: float = 4.0
 const SPARE_BIKES: Vector3 = Vector3(-2.2, 0.0, 0.0)
-## Where the land is mirrored past an open end (world z). The model's edge is ragged, so the mirror stands a little
-## inside it, leaving no slit.
-const PAST_EVENING_Z: float = 2.0
-const PAST_NIGHT_Z: float = -956.5
+## Cars on each lane of the road, in the evening town and at night by the petrol station.
+const EVENING_CARS: int = 6
+const NIGHT_CARS: int = 5
 ## World x/z of the two areas of the map (the same as the outlines in bounds.tres).
 const FLOORS: Array[Rect2] = [Rect2(-159.0, -10.0, 329.0, 652.0), Rect2(-148.0, -1594.0, 419.0, 640.0)]
-## The two places where the model still lets a walker out (into the river by the broken bridge, and through a
-## crack in the field's ground): world centre and size of an invisible block for each. `test_riverside_road` walks
+## The places where the model still lets a walker out (into the river by the broken bridge, and through cracks in the
+## ground of the field, of the start and under the jump off the narrow edge): world centre and size of an invisible block for each. `test_riverside_road` walks
 ## the whole map and fails when a new one appears.
 const PLUGS: Array[AABB] = [
 	AABB(Vector3(62.0, -6.0, -1107.5), Vector3(3.0, 9.0, 3.0)), AABB(Vector3(125.0, -2.0, -1371.5), Vector3(3.0, 5.0, 3.0)),
+	AABB(Vector3(-6.2, -1.0, 451.3), Vector3(1.4, 0.68, 1.4)), AABB(Vector3(38.6, 5.7, -1101.3), Vector3(1.3, 0.76, 3.4)),
+	AABB(Vector3(38.0, 5.0, -1101.3), Vector3(0.6, 2.4, 3.4)),
 ]
 ## The broken bridge and its approach (world): bikes are only walked here.
 const BRIDGE_WALK: AABB = AABB(Vector3(-17.3, 3.0, -1107.0), Vector3(81.3, 9.0, 24.0))
@@ -61,8 +62,8 @@ var collapse: BridgeCollapse
 ## The team agrees before the jump to the second location.
 var vote: TeamVote
 
-var _past_evening: Node3D
-var _past_night: Node3D
+var _evening_traffic: CityTraffic
+var _night_traffic: CityTraffic
 
 var spawn_point: Vector3 = RiversideKit.SPAWN + Vector3(0.0, 0.4, 0.0)
 
@@ -80,9 +81,8 @@ var _title: Label
 func _ready() -> void:
 	var near: Node3D = RiversideKit.place(self)
 	var far: Node3D = RiversideKit.place_far(self)
-	# The two open ends of the road, where the walls stand: the evening one ahead, the night one behind.
-	_past_evening = RiversideKit.continue_past(near, PAST_EVENING_Z, "PastEvening")
-	_past_night = RiversideKit.continue_past(far, PAST_NIGHT_Z, "PastNight")
+	_evening_traffic = CityTraffic.create(near, false, EVENING_CARS)
+	_night_traffic = CityTraffic.create(far, true, NIGHT_CARS)
 	YardProps.add_to(far)
 	_build_safety_floors()
 	_build_plugs()
@@ -99,7 +99,9 @@ func _ready() -> void:
 	vote = TeamVote.new()
 	vote.passed.connect(cut_to_far)
 	add_child(vote)
-	collapse = BridgeCollapse.create(self, story.narrator)
+	collapse = BridgeCollapse.create(self, story.narrator, story.friend)
+	# Past the bridge there is not a soul: the last cars drive away.
+	collapse.way_back_gone.connect(_night_traffic.run_dry)
 	# The bed of sound (every peer) and the far sounds in the dark (the host picks them).
 	RiversideAmbience.create(self)
 	DreadDirector.create(self, story)
@@ -193,6 +195,8 @@ func _fade_to_black() -> void:
 @rpc("authority", "call_local", "reliable")
 func _come_back_at_night() -> void:
 	set_night(true)
+	# Whoever leaves the map from now on is put back on this half of it.
+	spawn_point = far_spot(0)
 	_title.text = tr(MSG_CUT)
 	var tween: Tween = create_tween()
 	tween.tween_property(_title, "modulate:a", 1.0, 0.3)
@@ -326,8 +330,8 @@ func _build_sky() -> void:
 
 func set_night(night: bool) -> void:
 	is_night = night
-	_past_evening.visible = not night
-	_past_night.visible = night
+	_evening_traffic.set_running(not night)
+	_night_traffic.set_running(night)
 	_environment.background_color = SKY
 	if night:
 		NightSky.look(_sky_material, NIGHT_SKY_TOP, FOG, FOG * 0.4, 1.0, 0.5, NIGHT_CLOUD, 1.0)

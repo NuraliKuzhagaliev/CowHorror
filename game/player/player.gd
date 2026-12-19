@@ -118,7 +118,7 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	collision_layer = PLAYER_LAYER | BODY_LAYER
-	collision_mask |= BODY_LAYER
+	collision_mask |= BODY_LAYER | CityTraffic.CAR_LAYER
 	# Slide along whatever is in the way at any angle: a teammate's round body is met almost head-on.
 	wall_min_slide_angle = 0.0
 	if not is_multiplayer_authority():
