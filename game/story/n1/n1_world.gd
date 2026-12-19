@@ -96,7 +96,7 @@ static func build_station(level: Node3D) -> void:
 		pump.name = "Pump%d" % int(absf(at.z))
 	var sign_post: StaticBody3D = Graybox.box(level, Vector3(0.3, 6.0, 0.3), Vector3(34.0, 3.0, -930.0), STEEL)
 	sign_post.name = "StationPost"
-	var sign: Label3D = Graybox.label(level, TranslationServer.translate("N1_SIGN_STATION"), Vector3(34.0, 6.4, -930.0), 120)
+	var sign: Label3D = Graybox.label(level, "N1_SIGN_STATION", Vector3(34.0, 6.4, -930.0), 120)
 	sign.name = "StationSign"
 	sign.rotation.y = -PI / 2.0
 	# The outhouse stands at the east end of the yard, and the rack of bikes by the road.
@@ -142,7 +142,7 @@ static func build_barrier(level: Node3D) -> void:
 	bar.name = "Barrier"
 	for side: float in [-3.6, 3.6]:
 		Graybox.box(level, Vector3(0.3, 1.3, 0.3), at + Vector3(side, 0.65, 0.0), STEEL)
-	var sign_label: Label3D = Graybox.label(level, TranslationServer.translate("N1_SIGN_DETOUR"), at + Vector3(5.5, 1.8, 0.0), 100)
+	var sign_label: Label3D = Graybox.label(level, "N1_SIGN_DETOUR", at + Vector3(5.5, 1.8, 0.0), 100)
 	sign_label.name = "DetourSign"
 	sign_label.rotation.y = 0.0
 	Graybox.box(level, Vector3(0.2, 2.2, 0.2), at + Vector3(5.5, 1.1, 0.0), STEEL).name = "DetourPost"
@@ -178,6 +178,6 @@ static func build_farm_backdrop(level: Node3D) -> void:
 	glow.light_energy = 2.5
 	glow.light_color = Color(0.9, 0.75, 0.45)
 	level.add_child(glow)
-	var gate_sign: Label3D = Graybox.label(level, TranslationServer.translate("N1_SIGN_FARM"), Vector3(lerpf(N1Rules.EDGE_X, N1Rules.FARM_FENCE_X, 0.5), 2.6, -1600.0), 100)
+	var gate_sign: Label3D = Graybox.label(level, "N1_SIGN_FARM", Vector3(lerpf(N1Rules.EDGE_X, N1Rules.FARM_FENCE_X, 0.5), 2.6, -1600.0), 100)
 	gate_sign.name = "FarmSign"
 	gate_sign.rotation.y = -PI / 2.0

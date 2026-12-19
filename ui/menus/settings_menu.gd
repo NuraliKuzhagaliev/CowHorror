@@ -31,29 +31,51 @@ const ROWS: Array[Array] = [
 ]
 
 
+## Kept free above and below the panel; the title and the three buttons stay in sight while the rows scroll.
+const SCREEN_MARGIN: float = 24.0
+const BACK: Color = Color(0.05, 0.05, 0.06, 0.94)
+const PADDING: float = 16.0
+## Wide enough for "Full screen: 2560 × 1600" in Russian.
+const CONTROL_WIDTH: float = 300.0
+
+var _scroll: ScrollContainer
+var _rows: VBoxContainer
 var _box: VBoxContainer
 var _controls: ControlsMenu
 
 
 func _ready() -> void:
+	var back_style: StyleBoxFlat = StyleBoxFlat.new()
+	back_style.bg_color = BACK
+	back_style.set_content_margin_all(PADDING)
+	add_theme_stylebox_override(&"panel", back_style)
 	var box: VBoxContainer = VBoxContainer.new()
 	add_child(box)
 	var title: Label = Label.new()
-	title.text = tr("UI_SETTINGS")
+	title.text = "UI_SETTINGS"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	box.add_child(_scroll)
+	_rows = VBoxContainer.new()
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_rows)
+	_rows.add_child(_make_language_row())
+	_rows.add_child(_make_screen_row())
 	for row: Array in ROWS:
-		box.add_child(_make_row(row))
+		_rows.add_child(_make_row(row))
 	var clean: Button = Button.new()
-	clean.text = tr("UI_CLEAN_PRESET")
+	clean.text = "UI_CLEAN_PRESET"
 	clean.pressed.connect(_clean_preset)
 	box.add_child(clean)
 	var controls: Button = Button.new()
-	controls.text = tr("UI_CONTROLS")
+	controls.text = "UI_CONTROLS"
 	controls.pressed.connect(_show_controls)
 	box.add_child(controls)
 	var back: Button = Button.new()
-	back.text = tr("UI_BACK")
+	back.text = "UI_BACK"
 	back.pressed.connect(closed.emit)
 	box.add_child(back)
 	_box = box
@@ -61,6 +83,18 @@ func _ready() -> void:
 	_controls.visible = false
 	_controls.closed.connect(_hide_controls)
 	add_child(_controls)
+	if not get_viewport().size_changed.is_connected(_fit_to_screen):
+		get_viewport().size_changed.connect(_fit_to_screen)
+	_fit_to_screen()
+
+
+## The rows are as tall as they need, or as the window lets them.
+func _fit_to_screen() -> void:
+	var wanted: float = _rows.get_combined_minimum_size().y
+	_scroll.custom_minimum_size.y = 0.0
+	var others: float = _box.get_combined_minimum_size().y + PADDING * 2.0
+	var room: float = get_viewport_rect().size.y - SCREEN_MARGIN * 2.0 - others
+	_scroll.custom_minimum_size.y = maxf(minf(wanted, room), 0.0)
 
 
 func _clean_preset() -> void:
@@ -83,14 +117,45 @@ func _hide_controls() -> void:
 	_box.visible = true
 
 
-func _make_row(row: Array) -> Control:
+func _make_line(key: String) -> HBoxContainer:
 	var line: HBoxContainer = HBoxContainer.new()
 	line.add_theme_constant_override(&"separation", 16)
 	var label: Label = Label.new()
-	label.text = tr(row[0])
+	# A key, not words: the label follows a change of the language by itself.
+	label.text = key
 	label.custom_minimum_size = Vector2(340.0, 0.0)
 	label.clip_text = true
 	line.add_child(label)
+	return line
+
+
+## Each language under its own name, so it can be found from any other one.
+func _make_language_row() -> Control:
+	var line: HBoxContainer = _make_line("SET_LANGUAGE")
+	var choice: OptionButton = OptionButton.new()
+	choice.name = "Language"
+	choice.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	choice.custom_minimum_size = Vector2(CONTROL_WIDTH, 0.0)
+	var codes: Array[String] = Settings.LANGUAGES.keys()
+	for code: String in codes:
+		choice.add_item(Settings.LANGUAGES[code])
+	choice.selected = codes.find(Settings.current_language())
+	choice.item_selected.connect(func(index: int) -> void: Settings.choose_language(codes[index]))
+	line.add_child(choice)
+	return line
+
+
+func _make_screen_row() -> Control:
+	var line: HBoxContainer = _make_line("SET_SCREEN")
+	var choice: ScreenChoice = ScreenChoice.new()
+	choice.name = "Screen"
+	choice.custom_minimum_size = Vector2(CONTROL_WIDTH, 0.0)
+	line.add_child(choice)
+	return line
+
+
+func _make_row(row: Array) -> Control:
+	var line: HBoxContainer = _make_line(row[0])
 	var setting: String = row[1]
 	if row[2] == Kind.CHECK:
 		# A toggle button that says On or Off: the default check box is invisible when unchecked.
@@ -98,14 +163,14 @@ func _make_row(row: Array) -> Control:
 		check.toggle_mode = true
 		check.custom_minimum_size = Vector2(80.0, 0.0)
 		check.button_pressed = bool(Settings.get(setting))
-		check.text = tr("UI_ON") if check.button_pressed else tr("UI_OFF")
+		check.text = "UI_ON" if check.button_pressed else "UI_OFF"
 		check.toggled.connect(_toggled.bind(setting, check))
 		line.add_child(check)
 	elif row[2] == Kind.CHOICE:
 		var choice: OptionButton = OptionButton.new()
-		choice.custom_minimum_size = Vector2(220.0, 0.0)
+		choice.custom_minimum_size = Vector2(CONTROL_WIDTH, 0.0)
 		for key: String in row[3]:
-			choice.add_item(tr(key))
+			choice.add_item(key)
 		choice.selected = clampi(int(Settings.get(setting)), 0, choice.item_count - 1)
 		choice.item_selected.connect(_changed.bind(setting))
 		line.add_child(choice)
@@ -115,7 +180,7 @@ func _make_row(row: Array) -> Control:
 		slider.max_value = row[4]
 		slider.step = row[5]
 		slider.value = float(Settings.get(setting))
-		slider.custom_minimum_size = Vector2(220.0, 0.0)
+		slider.custom_minimum_size = Vector2(CONTROL_WIDTH, 0.0)
 		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		slider.value_changed.connect(_changed.bind(setting))
 		line.add_child(slider)
@@ -123,7 +188,7 @@ func _make_row(row: Array) -> Control:
 
 
 func _toggled(value: bool, setting: String, button: Button) -> void:
-	button.text = tr("UI_ON") if value else tr("UI_OFF")
+	button.text = "UI_ON" if value else "UI_OFF"
 	_changed(value, setting)
 
 

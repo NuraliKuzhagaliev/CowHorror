@@ -28,7 +28,7 @@ func _ready() -> void:
 	(%Kill as Button).pressed.connect(kill_requested.emit)
 	(%Barn as Button).pressed.connect(barn_requested.emit)
 	var mode: OptionButton = %VoiceMode
-	for title: String in ["Mic: hold V", "Mic: always open", "Mic: off"]:
+	for title: String in ["DEV_MIC_HOLD", "DEV_MIC_OPEN", "DEV_MIC_OFF"]:
 		mode.add_item(title)
 	mode.selected = Settings.voice_mode
 	mode.item_selected.connect(_on_voice_mode)

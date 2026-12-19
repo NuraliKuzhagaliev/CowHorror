@@ -85,7 +85,7 @@ func _build_furniture() -> void:
 	register.bark_id = "N1_BARK_REGISTER"
 	fridge = _prop("Fridge", Vector3(0.8, 1.8, 0.7), Vector3(55.2, 0.9, -953.3), Color(0.75, 0.75, 0.72), "PROMPT_OPEN")
 	fridge.bark_id = "N1_BARK_FRIDGE"
-	Graybox.label(self, tr("N1_SIGN_SHOP"), Vector3(53.7, 2.6, -950.0), 60).rotation.y = -PI / 2.0
+	Graybox.label(self, "N1_SIGN_SHOP", Vector3(53.7, 2.6, -950.0), 60).rotation.y = -PI / 2.0
 
 
 func _prop(node_name: String, size: Vector3, at: Vector3, colour: Color, prompt: String) -> StoryProp:

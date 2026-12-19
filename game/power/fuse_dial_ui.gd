@@ -109,7 +109,7 @@ func _start() -> void:
 
 
 func _refresh() -> void:
-	_value.text = "%d s" % roundi(_seconds)
+	_value.text = tr("UI_SECONDS") % roundi(_seconds)
 
 
 func _build() -> void:

@@ -1711,7 +1711,7 @@ func net_goals() -> void:
 	await bot.wait_for(func() -> bool: return (hud.get_node(^"%Message") as Label).text == bot.tr("MSG_HINT_NEW"), 5.0, "story message")
 	_check("message", (hud.get_node(^"%Message") as Label).text == bot.tr("MSG_HINT_NEW"))
 	await bot.wait_for(func() -> bool: return not heard.is_empty(), 5.0, "spoken line")
-	_check("subtitle", not heard.is_empty(), " | ".join(heard))
+	_check("subtitle", not heard.is_empty(), (hud.get_node(^"%Subtitle") as RichTextLabel).get_parsed_text())
 	if bot.role == "host":
 		bot.main.call(&"_start_chapter", 2)
 	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory and bot.player() != null, 60.0, "farm on both")
@@ -1728,6 +1728,153 @@ func net_goals() -> void:
 	await bot.wait(8.0)
 	await _compare_goals("checkpoint")
 	_check("rpc_paths", _unnamed_rpc_nodes(bot.main).is_empty(), ", ".join(_unnamed_rpc_nodes(bot.main)))
+	if bot.role == "host":
+		await bot.wait(7.0)
+		return
+	# Out, and back in the middle of the chapter: refused with a reason, and nothing of the old game is left over.
+	bot.main.call(&"_leave_to_main_menu")
+	_check("left", Notebook.current.objective_key == "" and Notebook.current.entries.is_empty())
+	await bot.wait(1.0)
+	var reasons: PackedStringArray = []
+	Net.rejected.connect(func(key: String) -> void: reasons.append(key))
+	bot.call(&"_connect")
+	await bot.wait_for(func() -> bool: return not reasons.is_empty(), 4.0, "the refusal")
+	_check("join_mid_chapter", reasons == PackedStringArray(["MSG_ALREADY_STARTED"]), ", ".join(reasons))
+	await bot.wait(0.5)
+	bot.shot("refused")
+
+
+## Pictures of the menus and the HUD in both languages; the language changes in the settings while everything is open.
+func language() -> void:
+	var menu: MainMenu = bot.main.find_children("*", "MainMenu", true, false)[0] as MainMenu
+	menu._open_settings()
+	for code: String in ["ru", "en"]:
+		_pick_language(menu._settings, code)
+		await bot.wait(0.3)
+		bot.shot("settings_" + code)
+		menu._close_settings()
+		await bot.wait(0.3)
+		bot.shot("menu_" + code)
+		menu._open_settings()
+	menu._settings._show_controls()
+	await bot.wait(0.3)
+	bot.shot("controls_en")
+	menu._settings._hide_controls()
+	menu._close_settings()
+	bot.click("MENU_SOLO")
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 30.0, "riverside")
+	await bot.wait(5.0)
+	var hud: Hud = bot.main.get_node(^"%Hud") as Hud
+	var card: GoalHint = hud.get_node(^"%GoalHint") as GoalHint
+	card.waited = GoalHint.WAIT
+	await bot.wait(0.8)
+	hud.show_message("MSG_PLAYER_LEFT", [PlayerRegistry.CHARACTERS[1]])
+	DialogueDirector.current.say("BARK_SANDBOX_TEST")
+	hud._on_prompt_changed("PROMPT_OPEN")
+	for code: String in ["en", "ru"]:
+		Settings.choose_language(code)
+		await bot.wait(0.2)
+		bot.shot("hud_" + code)
+	bot.key(&"notebook", true)
+	for code: String in ["ru", "en"]:
+		Settings.choose_language(code)
+		await bot.wait(0.2)
+		bot.shot("notebook_" + code)
+	bot.key(&"notebook", false)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	await bot.wait(0.3)
+	var pause: PauseMenu = bot.main.get_node(^"%PauseMenu") as PauseMenu
+	pause._open_settings()
+	_pick_language(pause._settings, "ru")
+	await bot.wait(0.2)
+	bot.shot("pause_settings_ru")
+	pause._close_settings()
+	PauseMenu.dev_open = true
+	await bot.wait(0.2)
+	bot.shot("pause_ru")
+
+
+## Every size of the window and the full screen, chosen in the settings as a player does: the picture fills all of it.
+func screens() -> void:
+	bot.click("MENU_SOLO")
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 30.0, "riverside")
+	await bot.wait(3.0)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	await bot.wait(0.2)
+	var settings: SettingsMenu = (bot.main.get_node(^"%PauseMenu") as PauseMenu)._settings
+	(bot.main.get_node(^"%PauseMenu") as PauseMenu)._open_settings()
+	var row: ScreenChoice = settings.find_child("Screen", true, false) as ScreenChoice
+	var window: Window = bot.get_window()
+	var wanted: Array[String] = []
+	wanted.assign(row._choices.filter(func(choice: String) -> bool: return choice != ""))
+	wanted.reverse()
+	for choice: String in wanted:
+		row.item_selected.emit(row._choices.find(choice))
+		await bot.wait(0.8)
+		var filled: Vector2 = window.get_visible_rect().size * window.get_screen_transform().get_scale()
+		_check("screen " + choice, filled.distance_to(Vector2(window.size)) < 2.0 and window.get_screen_transform().origin.length() < 2.0,
+			"window %s, picture %s, shown as '%s'" % [window.size, window.get_visible_rect().size, row.text])
+		bot.shot("screen_" + choice)
+	for expected: bool in [false, true]:
+		await bot.tap_key(KEY_F11)
+		await bot.wait(0.8)
+		_check("F11", Settings.screen_mode.is_full() == expected, Settings.screen)
+	window.mode = Window.MODE_WINDOWED
+	await bot.wait(0.5)
+	for odd: Vector2i in [Vector2i(1024, 768), Vector2i(2000, 800)]:
+		window.size = odd
+		await bot.wait(0.5)
+		_check("odd", window.get_screen_transform().origin.length() < 2.0, "%s shown as '%s'" % [window.size, row.text])
+		bot.shot("odd_%d" % odd.x)
+
+
+func _pick_language(menu: SettingsMenu, code: String) -> void:
+	var row: OptionButton = menu.find_child("Language", true, false) as OptionButton
+	var index: int = Settings.LANGUAGES.keys().find(code)
+	row.select(index)
+	row.item_selected.emit(index)
+
+
+## Two players on the farm: the client is caught. Both see the body go down, the doom, the black screen, and both stand at
+## the checkpoint again, alive, with the goal.
+func net_caught() -> void:
+	if not await bot.wait_for(func() -> bool: return Net.registry.entries.size() == 2, 20.0, "two players in the lobby"):
+		return
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 30.0, "riverside on both")
+	await bot.wait(1.0)
+	var is_host: bool = bot.role == "host"
+	if is_host:
+		bot.main.call(&"_start_chapter", 2)
+	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory and bot.player() != null, 30.0, "farm on both")
+	await bot.wait(4.0)
+	var hud: Hud = bot.main.get_node(^"%Hud") as Hud
+	var fade: ColorRect = hud.get_node(^"%Fade") as ColorRect
+	var client: Callable = func() -> Player:
+		for node: Node in bot.get_tree().get_nodes_in_group(&"players"):
+			if node.get_multiplayer_authority() != 1:
+				return node as Player
+		return null
+	var victim: int = (client.call() as Player).get_multiplayer_authority()
+	if is_host:
+		await bot.wait(1.0)
+		DeathDirector.current.kill(victim)
+	_check("dead", await bot.wait_for(func() -> bool: return (client.call() as Player).is_dead, 8.0, "death"))
+	await bot.wait(0.3)
+	_check("doom", DeathDirector.current.is_doomed and (hud.get_node(^"%Message") as Label).text == bot.tr("MSG_DOOM"))
+	if not is_host:
+		var prompt: String = (hud.get_node(^"%Prompt") as Label).text
+		_check("spectating", prompt == bot.tr("UI_SPECTATING") % bot.tr(PlayerRegistry.CHARACTERS[bot.player().spectator.target().character]), prompt)
+	bot.shot("dead")
+	_check("fade", await bot.wait_for(func() -> bool: return fade.color.a > 0.9, 12.0, "black screen"))
+	_check("alive", await bot.wait_for(func() -> bool: return client.call() != null and not (client.call() as Player).is_dead and not bot.player().is_dead, 10.0, "revived"))
+	await bot.wait(4.0)
+	_check("picture_back", fade.color.a < 0.05 and not DeathDirector.current.is_doomed)
+	_check("goal_kept", Notebook.current.objective_key != "", Notebook.current.objective_key)
+	var at: Vector3 = bot.player().global_position
+	await bot.go([at + Vector3(0.0, 0.0, -2.5)], 0.8, false, Callable(), 3.0)
+	_check("walks", bot.player().global_position.distance_to(at) > 1.0, "%s -> %s" % [at, bot.player().global_position])
+	bot.shot("alive")
 	await bot.wait(2.0)
 
 

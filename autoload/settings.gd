@@ -19,6 +19,14 @@ const BUS_VOICE: StringName = &"Voice"
 const BUS_MUSIC: StringName = &"Music"
 const BUS_AMBIENCE: StringName = &"Ambience"
 
+## The languages of the game and what each calls itself.
+const LANGUAGES: Dictionary[String, String] = {"en": "English", "ru": "Русский"}
+const FALLBACK_LANGUAGE: String = "en"
+
+## The chosen language (a key of LANGUAGES); empty until the player picks one: the language of the system.
+var language: String = ""
+## Full screen or the size of the window (ScreenMode); empty until the player picks one.
+var screen: String = ""
 var field_of_view: float = 75.0
 var mouse_sensitivity: float = 2.0
 var invert_y: bool = false
@@ -51,12 +59,16 @@ var subtitle_size: float = 1.0
 ## Graphics preset (a Quality value kept as a number so the menu slider can change it).
 var quality: int = Quality.MEDIUM
 
+var screen_mode: ScreenMode = ScreenMode.new()
+
+## What the system (or --language) asked for when the game started.
+var _system_locale: String = ""
 ## The PS1 shader parameters this autoload has created.
 var _shader_parameters: Dictionary[StringName, Variant] = {}
 
 ## Every setting kept in the file.
 var _keys: PackedStringArray = [
-	"field_of_view", "mouse_sensitivity", "invert_y", "crouch_toggle", "head_bob", "camera_shake",
+	"language", "screen", "field_of_view", "mouse_sensitivity", "invert_y", "crouch_toggle", "head_bob", "camera_shake",
 	"subtitles", "hints", "voice_mode", "voice_gate", "mic_detection", "volume_master", "volume_sfx",
 	"volume_voice", "volume_music", "psx_effect", "psx_dither", "psx_vignette", "quality", "subtitle_size",
 	"volume_ambience",
@@ -64,11 +76,50 @@ var _keys: PackedStringArray = [
 
 
 func _ready() -> void:
+	_system_locale = TranslationServer.get_locale()
 	ControlBindings.setup()
 	load_from_disk()
+	apply_language()
 	apply()
+	screen_mode.name = "ScreenMode"
+	add_child(screen_mode)
 	# The wind of the open maps: the shaders read two global parameters that this node keeps moving.
 	add_child(WindField.new())
+
+
+## The language the game speaks: the stored choice, else the system's, else English.
+static func language_for(stored: String, system_locale: String) -> String:
+	if LANGUAGES.has(stored):
+		return stored
+	var system_language: String = system_locale.left(2)
+	return system_language if LANGUAGES.has(system_language) else FALLBACK_LANGUAGE
+
+
+func current_language() -> String:
+	return language_for(language, _system_locale)
+
+
+## Everything on screen changes at once: controls translate their keys again, the rest listens to
+## NOTIFICATION_TRANSLATION_CHANGED. Only this player's copy of the game: keys go over the network, never words.
+func choose_language(code: String) -> void:
+	if not LANGUAGES.has(code):
+		return
+	language = code
+	apply_language()
+	save()
+
+
+## Not a part of apply(): moving a volume slider must not undo a language set by a test or a capture tool.
+func apply_language() -> void:
+	TranslationServer.set_locale(current_language())
+
+
+func choose_screen(choice: String) -> void:
+	if not ScreenMode.is_choice(choice):
+		return
+	screen = choice
+	save()
+	screen_mode.apply(choice)
 
 
 ## The wind the plants follow (WindField calls this every frame). `travel` is how far its waves have gone so far.
@@ -86,6 +137,8 @@ func load_from_disk() -> void:
 		var value: Variant = config.get_value(SECTION, key, get(key))
 		if typeof(value) == typeof(get(key)) or (value is int and get(key) is float):
 			set(key, value)
+	if not ScreenMode.is_choice(screen):
+		screen = ""
 	mic_detection = migrate_mic_detection(config.get_value(SECTION, "mic_detection", mic_detection))
 	var stored_effect: Variant = config.get_value(SECTION, "psx_effect") if config.has_section_key(SECTION, "psx_effect") else null
 	psx_effect = migrate_psx_effect(stored_effect, config.get_value(SECTION, "psx_jitter", 1.0), config.get_value(SECTION, "psx_affine", true))

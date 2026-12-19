@@ -18,7 +18,7 @@ UI_START,Start,Начать
 UI_LOADING,Loading...,Загрузка...
 MSG_HOST_LEFT,The host left.,Хост вышел из игры.
 MSG_CONNECT_FAILED,Could not connect.,Не удалось подключиться.
-MSG_PLAYER_LEFT,%s left.,%s — вышел из игры.
+MSG_PLAYER_LEFT,%s left.,%s больше не в игре.
 MSG_FULL,The game is full (4 players).,Мест нет: уже 4 игрока.
 MSG_ALREADY_STARTED,The game has already started.,Игра уже началась.
 MSG_HOST_FAILED,Could not host. Is another copy already hosting?,"Не удалось создать игру. Может, хост уже открыт?"
@@ -143,7 +143,7 @@ UI_RESET,Reset to defaults,Сбросить
 UI_CLEAN_PRESET,Clean preset (no effects),Чистая картинка (без эффектов)
 SET_SUBTITLE_SIZE,Subtitle size,Размер субтитров
 MENU_CREDITS,Credits,Титры
-SET_QUALITY,Graphics (0 low / 1 medium / 2 high),Графика (0 низкая / 1 средняя / 2 высокая)
+SET_QUALITY,Graphics (0 low / 1 medium / 2 high),Графика (0 низ. / 1 сред. / 2 выс.)
 NOTE_HINT_TITLE,A thought,Мысль
 MSG_HINT_NEW,A new thought in the notebook,Новая мысль в блокноте
 MSG_NO_FLARES,No flares left,Нет ракет
@@ -250,3 +250,37 @@ FR_OBJ_FIELD,"Get through the corn.","Пройти через кукурузу."
 HINT_GOALS,"Press [%s] to see your current objective.","Нажмите [%s], чтобы увидеть текущие цели."
 MSG_BIKE_ONE_HAND,"One hand on the bars: steer against the wobble with [{left}] and [{right}].","Одна рука на руле: держите равновесие, подруливая [{left}] и [{right}]."
 MSG_BIKE_FOOT_DOWN,"You lost your balance.","Вы потеряли равновесие."
+SET_LANGUAGE,Language / Язык,Язык / Language
+NET_OFFLINE,Not connected (host or join),Нет подключения (создайте игру или войдите)
+NET_CONNECTING,Connecting...,Подключение...
+NET_CONNECTED,Connected,Подключено
+NET_HOSTING,Hosting,Игра создана
+NET_HOSTING_STEAM,Hosting on Steam,Игра создана в Steam
+NET_STEAM_LOBBY,Creating a Steam lobby...,Создаём лобби Steam...
+NET_STEAM_JOINING,Joining through Steam...,Входим через Steam...
+NET_LEAVE_FIRST,Press Leave first,Сначала нажмите «Отключиться»
+NET_SAVE_LOADED,Save loaded: press Start,Сохранение загружено: нажмите «Начать»
+NET_HOST_LINE,"Host, players: %d","Хост, игроков: %d"
+NET_JOINED_LINE,"Joined, players: %d","В игре, игроков: %d"
+NET_PING,", ping: %d ms",", пинг: %d мс"
+NET_MIC_ON,MIC ON,МИКРОФОН ВКЛ
+NET_MIC_HOLD,hold %s to talk,говорить: удерживайте %s
+NET_MIC_OPEN,MIC OPEN,МИКРОФОН ОТКРЫТ
+NET_MIC_OFF,mic off,микрофон выключен
+DEV_SOLO,Solo,Одиночная игра
+DEV_HOST,Host,Создать игру
+DEV_LEAVE,Leave,Отключиться
+DEV_NEXT_ROOM,Next room,Следующая комната
+DEV_RELOAD,Reload checkpoint,Загрузить контрольную точку
+DEV_KILL,Kill me (debug),Убить меня (отладка)
+DEV_BARN,Barn slice (East Wing),Сарай (восточное крыло)
+DEV_MONSTERS_HEAR,Monsters hear me,Монстры меня слышат
+DEV_MIC_HOLD,Mic: hold the key,Микрофон: по кнопке
+DEV_MIC_OPEN,Mic: always open,Микрофон: всегда включён
+DEV_MIC_OFF,Mic: off,Микрофон: выключен
+UI_MOUSE_BUTTON,Mouse %d,Мышь %d
+UI_SECONDS,%d s,%d с
+SET_SCREEN,Screen (F11),Экран (F11)
+SCREEN_FULL,Full screen: %s,Полный экран: %s
+SCREEN_WINDOW,Window: %s,Окно: %s
+SCREEN_EDITOR,Set by the Godot editor,Задаёт редактор Godot

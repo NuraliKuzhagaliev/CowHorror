@@ -3,7 +3,7 @@ extends Node
 ## (keys pressed through Input.parse_input_event), logging phases, stuck spots, frame spikes and screenshots.
 ##   godot --path . res://tools/qa/qa_bot.tscn -- out=<folder> run=<scenario> [speed=3] [host|join]
 ## Two copies: add host or join, and port=<number> so that tests running side by side do not join each other.
-## Scenarios: see `_run()`.
+## size=1920x1080 sets the window. Scenarios: see `_run()`.
 
 const MAIN: PackedScene = preload("res://core/main.tscn")
 const KEYS: Dictionary[StringName, Key] = {
@@ -11,6 +11,7 @@ const KEYS: Dictionary[StringName, Key] = {
 	&"jump": KEY_SPACE, &"interact": KEY_E, &"flashlight": KEY_F, &"notebook": KEY_TAB, &"headlights": KEY_L, &"pause": KEY_ESCAPE,
 }
 const SPIKE_MS: float = 25.0
+const EXTRA_NODES: int = 37
 
 var out: String = "user://qa"
 var scenario: String = "story"
@@ -50,6 +51,9 @@ func _ready() -> void:
 			until = arg.trim_prefix("until=")
 		elif arg.begins_with("save="):
 			save_from = arg.trim_prefix("save=")
+		elif arg.begins_with("size="):
+			var sides: PackedStringArray = arg.trim_prefix("size=").split("x")
+			get_window().size = Vector2i(int(sides[0]), int(sides[1]))
 		elif arg.begins_with("port="):
 			port = arg.trim_prefix("port=").to_int()
 		elif arg in ["host", "join"]:
@@ -64,13 +68,19 @@ func _ready() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	process_priority = 1000
 	_set_speed(speed)
+	if role == "join":
+		# Two real players never build the same number of nodes before they meet, so made-up names (@Node@12) differ.
+		for index: int in EXTRA_NODES:
+			var extra: Node = Node.new()
+			add_child(extra)
+			extra.queue_free()
 	main = MAIN.instantiate()
 	main.name = "Main"
 	get_tree().root.add_child.call_deferred(main)
 	await frames_(30)
 	if port > 0 and role != "":
 		_connect()
-	log_("boot done; scenario %s" % scenario)
+	log_("boot done; scenario %s, window %s, picture %s, screen %s" % [scenario, get_window().size, get_viewport().get_visible_rect().size, DisplayServer.screen_get_size()])
 	await _run()
 	_finish()
 

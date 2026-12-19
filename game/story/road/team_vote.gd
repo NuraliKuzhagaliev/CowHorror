@@ -15,6 +15,8 @@ var is_open: bool = false
 var agreed: Dictionary[int, bool] = {}
 
 var _label: Label
+## Who said yes, of how many.
+var _votes: Array[int] = [0, 0]
 var _quiet: float = 0.0
 var _open_for: float = 0.0
 var _answered: bool = false
@@ -103,8 +105,18 @@ func _show(yes: int, total: int, asked_by: int) -> void:
 	is_open = true
 	if asked_by == multiplayer.get_unique_id():
 		_answered = true
-	_label.text = tr("UI_VOTE_NEXT") % [yes, total]
+	_votes = [yes, total]
+	_write()
 	_label.visible = total > 1
+
+
+func _write() -> void:
+	_label.text = tr("UI_VOTE_NEXT") % _votes
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_open:
+		_write()
 
 
 @rpc("authority", "call_local", "reliable")

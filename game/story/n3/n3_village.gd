@@ -161,7 +161,7 @@ static func _garage(level: Node3D) -> void:
 	var bench: Vector3 = Vector3(c.x + 1.2, 0.95, c.z - 1.5)
 	Graybox.item(level, "Hose", N3Items.data("hose"), bench + Vector3(-0.6, 0.0, 0.0))
 	Graybox.item(level, "CanisterEmpty", N3Items.data("canister_empty"), bench + Vector3(0.6, 0.0, 0.0))
-	Graybox.label(level, TranslationServer.translate("N3_SIGN_GARAGE"), Vector3(c.x - 3.2, 3.3, c.z), 56).rotation.y = -PI / 2.0
+	Graybox.label(level, "N3_SIGN_GARAGE", Vector3(c.x - 3.2, 3.3, c.z), 56).rotation.y = -PI / 2.0
 	var lamp: OmniLight3D = OmniLight3D.new()
 	lamp.name = "GarageLamp"
 	lamp.position = Vector3(c.x, 2.8, c.z)
@@ -199,7 +199,7 @@ static func _shop(level: Node3D, team: int) -> void:
 	pane.position = Vector3(c.x - 5.0, 1.1, (window_gap.x + window_gap.y) / 2.0)
 	Graybox.add_parts(pane, Vector3(0.08, 2.2, window_gap.y - window_gap.x), Color(0.5, 0.7, 0.85))
 	level.add_child(pane)
-	Graybox.label(level, TranslationServer.translate("N3_SIGN_SHOP"), Vector3(c.x - 5.3, 3.3, c.z), 56).rotation.y = -PI / 2.0
+	Graybox.label(level, "N3_SIGN_SHOP", Vector3(c.x - 5.3, 3.3, c.z), 56).rotation.y = -PI / 2.0
 	Graybox.box(level, Vector3(0.5, 1.8, 4.0), Vector3(c.x + 3.0, 0.9, c.z), WOOD)
 	Graybox.box(level, Vector3(2.4, 1.0, 0.7), Vector3(c.x - 1.0, 0.5, c.z - 2.4), WOOD)
 	Graybox.item(level, "ShopShell0", N3Items.data("shell"), Vector3(c.x - 1.4, 1.15, c.z - 2.4))

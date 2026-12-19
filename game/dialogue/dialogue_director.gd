@@ -4,7 +4,8 @@ extends Node
 ## A line id is a translation key: the subtitle is tr(id), and the sound, when it exists, is
 ## assets/audio/voice/<locale>/<id>.ogg (English if the language has none).
 
-signal line_played(speaker_name: String, text: String, colour: Color)
+## Both are translation keys: whoever shows them translates.
+signal line_played(speaker_key: String, line_key: String, colour: Color)
 
 const SUFFIXES: Array[String] = ["_TIM", "_ALI", "_DAN", "_KIR"]
 const COLOURS: Array[Color] = [
@@ -86,7 +87,7 @@ func _is_talking(player: Player) -> bool:
 
 @rpc("authority", "call_local", "reliable")
 func _play_line(line_id: String, character: int, speaker_peer: int) -> void:
-	line_played.emit(tr(PlayerRegistry.CHARACTERS[character]), tr(line_id), COLOURS[character])
+	line_played.emit(PlayerRegistry.CHARACTERS[character], line_id, COLOURS[character])
 	var folder: String = TranslationServer.get_locale().left(2)
 	for locale: String in [folder, "en"]:
 		var path: String = VOICE_FOLDER % [locale, line_id]

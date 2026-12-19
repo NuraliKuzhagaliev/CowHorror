@@ -15,6 +15,7 @@ static var _reading: bool = false
 static var _closed_at: int = 0
 
 var _connected: Notebook
+var _open_entry: Dictionary = {}
 
 
 static func blocks_interaction() -> bool:
@@ -30,6 +31,14 @@ func _process(_delta: float) -> void:
 	_book.visible = Input.is_action_pressed(&"notebook") and not _reader.visible
 
 
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_TRANSLATION_CHANGED or _connected == null:
+		return
+	_refresh()
+	if _reader.visible:
+		_write_reader()
+
+
 func _input(event: InputEvent) -> void:
 	if _reader.visible and (event.is_action_pressed(&"interact") or event.is_action_pressed(&"pause")):
 		_reader.hide()
@@ -39,10 +48,15 @@ func _input(event: InputEvent) -> void:
 
 
 func _open_reader(entry: Dictionary) -> void:
-	_reader_title.text = tr(entry["title"])
-	_reader_text.text = Notebook.render(entry)
+	_open_entry = entry
+	_write_reader()
 	_reader.show()
 	_reading = true
+
+
+func _write_reader() -> void:
+	_reader_title.text = tr(_open_entry["title"])
+	_reader_text.text = Notebook.render(_open_entry)
 
 
 func _refresh() -> void:

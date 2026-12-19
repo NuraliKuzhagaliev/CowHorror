@@ -27,6 +27,11 @@ func _ready() -> void:
 	_invite_button.get_parent().add_child(_code_label)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_refresh()
+
+
 ## Shows the lobby from a clean state.
 func open() -> void:
 	_ready_button.set_pressed_no_signal(false)

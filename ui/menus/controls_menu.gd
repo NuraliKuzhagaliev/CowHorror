@@ -13,13 +13,13 @@ func _ready() -> void:
 	var box: VBoxContainer = VBoxContainer.new()
 	add_child(box)
 	var title: Label = Label.new()
-	title.text = tr("UI_CONTROLS")
+	title.text = "UI_CONTROLS"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	for action: StringName in ControlBindings.REBINDABLE:
 		var line: HBoxContainer = HBoxContainer.new()
 		var label: Label = Label.new()
-		label.text = tr("ACT_" + String(action).to_upper())
+		label.text = "ACT_" + String(action).to_upper()
 		label.custom_minimum_size = Vector2(240.0, 0.0)
 		line.add_child(label)
 		var button: Button = Button.new()
@@ -31,14 +31,19 @@ func _ready() -> void:
 	_hint = Label.new()
 	box.add_child(_hint)
 	var reset: Button = Button.new()
-	reset.text = tr("UI_RESET")
+	reset.text = "UI_RESET"
 	reset.pressed.connect(_reset)
 	box.add_child(reset)
 	var back: Button = Button.new()
-	back.text = tr("UI_BACK")
+	back.text = "UI_BACK"
 	back.pressed.connect(_close)
 	box.add_child(back)
 	_refresh()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_refresh()
 
 
 func _input(event: InputEvent) -> void:
@@ -59,7 +64,7 @@ func _input(event: InputEvent) -> void:
 
 func _start_waiting(action: StringName) -> void:
 	_waiting = action
-	_hint.text = tr("UI_PRESS_KEY")
+	_hint.text = "UI_PRESS_KEY"
 	_refresh()
 
 

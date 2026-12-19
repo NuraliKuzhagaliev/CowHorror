@@ -120,7 +120,7 @@ func _build_radio_room() -> void:
 	Graybox.add_parts(diagram, Vector3(1.2, 0.9, 0.05), Color(0.8, 0.78, 0.7))
 	Graybox.add_interactable(diagram, "PROMPT_READ")
 	add_child(diagram)
-	Graybox.label(self, tr("N4_LABEL_DIAGRAM"), Vector3(-3.4, 2.4, -265.6), 24)
+	Graybox.label(self, "N4_LABEL_DIAGRAM", Vector3(-3.4, 2.4, -265.6), 24)
 
 
 func _build_pc() -> void:
@@ -178,7 +178,7 @@ func _build_monitor() -> void:
 	for part: Array in [[Vector3(0.6, 0.9, 0.3), 1.15], [Vector3(0.26, 0.28, 0.26), 1.75], [Vector3(0.25, 0.8, 0.25), 0.4]]:
 		var mesh: MeshInstance3D = Graybox.visual(silhouette, part[0] as Vector3, Vector3(0.0, float(part[1]), 0.0), Color(0.0, 0.0, 0.0), true)
 		mesh.layers = SILHOUETTE_LAYER
-	Graybox.label(self, tr("N4_LABEL_CCTV"), Vector3(-5.3, 1.65, -261.3), 20)
+	Graybox.label(self, "N4_LABEL_CCTV", Vector3(-5.3, 1.65, -261.3), 20)
 
 
 func _build_kitchen() -> void:

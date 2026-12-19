@@ -277,7 +277,7 @@ func _apply_line(item_path: String, line_id: String) -> void:
 
 func _show_line(line_id: String) -> void:
 	if DialogueDirector.current != null:
-		DialogueDirector.current.line_played.emit(tr("RADIO_SPEAKER"), tr(line_id), Color(0.75, 0.95, 0.75))
+		DialogueDirector.current.line_played.emit("RADIO_SPEAKER", line_id, Color(0.75, 0.95, 0.75))
 	else:
 		var me: Player = _local_player()
 		if me != null:

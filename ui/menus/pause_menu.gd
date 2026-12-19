@@ -27,7 +27,7 @@ func _ready() -> void:
 		["UI_MAIN_MENU", _to_main_menu], ["UI_QUIT", _quit],
 	]:
 		var button: Button = Button.new()
-		button.text = tr(entry[0])
+		button.text = entry[0]
 		button.custom_minimum_size = Vector2(260.0, 44.0)
 		button.pressed.connect(entry[1])
 		box.add_child(button)

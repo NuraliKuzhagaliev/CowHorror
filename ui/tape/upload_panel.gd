@@ -143,5 +143,5 @@ func _draw_row(box: Rect2, row: int, line: int, size: int, green: Color) -> void
 	var mark: Rect2 = Rect2(box.position + Vector2(size, y - box.position.y - size), Vector2(size, size))
 	_view.draw_rect(mark, green, str(clip["uid"]) in ticked)
 	_view.draw_rect(mark, green, false, 2.0)
-	var label: String = "%s   ch.%d   %s   %s" % [tr("TAPE_CAT_" + str(clip.get("best", ""))), int(clip.get("chapter", 1)), TapeDraw.clock(float(clip.get("duration", 0.0))), "*".repeat(TapeGallery.stars_for(int(clip.get("quality", 0))))]
+	var label: String = "%s   %s %d   %s   %s" % [tr("TAPE_CAT_" + str(clip.get("best", ""))), tr("TAPE_UI_CHAPTER"), int(clip.get("chapter", 1)), TapeDraw.clock(float(clip.get("duration", 0.0))), "*".repeat(TapeGallery.stars_for(int(clip.get("quality", 0))))]
 	TapeDraw.text(_view, Vector2(box.position.x + size * 3.0, y), label, size, green if row == cursor else TapeDraw.INK)

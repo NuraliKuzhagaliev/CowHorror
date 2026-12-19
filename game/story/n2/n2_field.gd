@@ -105,7 +105,7 @@ func _build_village() -> void:
 	var at: Vector3 = N2Rules.SIGN_AT
 	sign_body = _b.box(statics, Vector3(0.2, 3.0, 0.2), at + Vector3(0.0, 1.5, 0.0), Color(0.35, 0.3, 0.25), "SignPost")
 	_b.decor(sign_body, Vector3(2.6, 1.0, 0.1), Vector3(0.0, 1.0, 0.0), Color(0.12, 0.35, 0.2), "SignBoard")
-	Graybox.label(sign_body, tr("N2_SIGN_VILLAGE"), Vector3(0.0, 1.0, 0.08), 48)
+	Graybox.label(sign_body, "N2_SIGN_VILLAGE", Vector3(0.0, 1.0, 0.08), 48)
 	Graybox.strip(statics, Vector2(at.x, N2Rules.ROAD_Z - N2Rules.ROAD_HALF_WIDTH), Vector2(at.x, 700.0), 5.0, Color(0.2, 0.17, 0.12))
 	var random: RandomNumberGenerator = RandomNumberGenerator.new()
 	random.seed = 1999

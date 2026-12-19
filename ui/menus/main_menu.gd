@@ -23,6 +23,8 @@ var _code_widgets: Array[Control] = []
 var _settings: SettingsMenu
 var _credits: CreditsScreen
 var _status: Label
+## Lines with numbers in them: label -> [key, numbers].
+var _counted: Dictionary[Label, Array] = {}
 
 
 func _ready() -> void:
@@ -50,7 +52,7 @@ func _ready() -> void:
 	var best: int = Profile.new().best_seconds("barn_east")
 	if best >= 0:
 		var record: Label = Label.new()
-		record.text = tr("MENU_BEST") % [best / 60, best % 60]
+		_counted[record] = ["MENU_BEST", [best / 60, best % 60]]
 		record.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		record.add_theme_color_override(&"font_color", Color(0.7, 0.7, 0.7))
 		_buttons.add_child(record)
@@ -58,7 +60,7 @@ func _ready() -> void:
 	var endings: int = Profile.new().endings_found()
 	if endings > 0:
 		var seen: Label = Label.new()
-		seen.text = tr("MENU_ENDINGS") % [endings, Profile.ENDINGS_TOTAL]
+		_counted[seen] = ["MENU_ENDINGS", [endings, Profile.ENDINGS_TOTAL]]
 		seen.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		seen.add_theme_color_override(&"font_color", Color(0.7, 0.7, 0.7))
 		_buttons.add_child(seen)
@@ -79,18 +81,18 @@ func _ready() -> void:
 	_address.text_submitted.connect(func(_text: String) -> void: _on_join())
 	_join_line.add_child(_address)
 	var go: Button = Button.new()
-	go.text = tr("MENU_JOIN_GO")
+	go.text = "MENU_JOIN_GO"
 	go.pressed.connect(_on_join)
 	_join_line.add_child(go)
 	_buttons.add_child(_join_line)
 	_code = LineEdit.new()
-	_code.placeholder_text = tr("MENU_CODE_HINT")
+	_code.placeholder_text = "MENU_CODE_HINT"
 	_code.custom_minimum_size = Vector2(170.0, 0.0)
 	_code.visible = false
 	_code.text_submitted.connect(func(_text: String) -> void: _on_join_code())
 	_join_line.add_child(_code)
 	var go_code: Button = Button.new()
-	go_code.text = tr("MENU_JOIN_GO")
+	go_code.text = "MENU_JOIN_GO"
 	go_code.pressed.connect(_on_join_code)
 	go_code.visible = false
 	_join_line.add_child(go_code)
@@ -112,13 +114,14 @@ func _ready() -> void:
 	# A save of the retired story cannot be continued: the button is hidden and a line says why.
 	if SaveData.is_old_version():
 		for child: Node in _buttons.get_children():
-			if child is Button and (child as Button).text == tr("MENU_CONTINUE"):
+			if child is Button and (child as Button).text == "MENU_CONTINUE":
 				child.visible = false
 		var old: Label = Label.new()
-		old.text = tr("MSG_SAVE_OLD")
+		old.text = "MSG_SAVE_OLD"
 		old.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		old.add_theme_color_override(&"font_color", Color(0.8, 0.5, 0.3))
 		_buttons.add_child(old)
+	_write_counted()
 	# The first button takes the focus, so a gamepad or the keyboard can drive the menu at once.
 	for child: Node in _buttons.get_children():
 		if child is Button:
@@ -126,23 +129,33 @@ func _ready() -> void:
 			break
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_write_counted()
+
+
+func _write_counted() -> void:
+	for label: Label in _counted:
+		label.text = tr(_counted[label][0]) % _counted[label][1]
+
+
 func _add_button(key: String, handler: Callable) -> void:
 	var button: Button = Button.new()
-	button.text = tr(key)
+	button.text = key
 	button.custom_minimum_size = Vector2(300.0, 46.0)
 	button.pressed.connect(handler)
 	_buttons.add_child(button)
 
 
-## Why the player is back here (no save, the host left, nobody answered).
-func show_status(text: String) -> void:
+## Why the player is back here (no save, the host left, nobody answered), as a translation key.
+func show_status(key: String) -> void:
 	if _status == null:
 		_status = Label.new()
 		_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_status.add_theme_color_override(&"font_color", Color(0.9, 0.6, 0.35))
 		_buttons.add_child(_status)
 		_buttons.move_child(_status, 1)
-	_status.text = text
+	_status.text = key
 
 
 ## Out of the way once the player has chosen how to play (Main builds a new one when it is needed again).
@@ -179,7 +192,7 @@ func _toggle_chapters() -> void:
 	var reached: int = Profile.new().reached_chapter()
 	for chapter: int in range(1, reached + 1):
 		var button: Button = Button.new()
-		button.text = tr(String(Chapters.info(chapter)["title"]))
+		button.text = String(Chapters.info(chapter)["title"])
 		button.custom_minimum_size = Vector2(300.0, 34.0)
 		button.pressed.connect(_on_chapter.bind(chapter))
 		_chapter_list.add_child(button)
