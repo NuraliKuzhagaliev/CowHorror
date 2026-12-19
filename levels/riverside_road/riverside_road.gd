@@ -4,8 +4,9 @@ extends Node3D
 ## start of location 2, about a kilometre further along the same frame.
 
 const BIKE_COUNT: int = 4
-## World z past which location 1 is over (its end wall stands just beyond).
-const CUT_Z: float = 22.0
+## World z past which location 1 is over. Its end wall is 48 m further on: while the others answer the vote nobody runs
+## into it, they ride on towards the town that is drawn behind it (TownAhead).
+const CUT_Z: float = 60.0
 ## The cut only looks at this band of z, so nobody in location 2 (far negative z) sets it off.
 const CUT_BAND: float = 200.0
 const CUT_COOLDOWN: float = 4.0
@@ -63,6 +64,7 @@ var collapse: BridgeCollapse
 var vote: TeamVote
 
 var _evening_traffic: CityTraffic
+var _town_ahead: TownAhead
 var _night_traffic: CityTraffic
 
 var spawn_point: Vector3 = RiversideKit.SPAWN + Vector3(0.0, 0.4, 0.0)
@@ -84,6 +86,7 @@ func _ready() -> void:
 	_evening_traffic = CityTraffic.create(near, false, EVENING_CARS)
 	_night_traffic = CityTraffic.create(far, true, NIGHT_CARS)
 	YardProps.add_to(far)
+	_town_ahead = TownAhead.create(self, near)
 	_build_safety_floors()
 	_build_plugs()
 	var walk: WalkBikeZone = WalkBikeZone.new()
@@ -324,6 +327,7 @@ func set_night(night: bool) -> void:
 	is_night = night
 	_evening_traffic.set_running(not night)
 	_night_traffic.set_running(night)
+	_town_ahead.visible = not night
 	_environment.background_color = SKY
 	if night:
 		NightSky.look(_sky_material, NIGHT_SKY_TOP, FOG, FOG * 0.4, 1.0, 0.5, NIGHT_CLOUD, 1.0)
