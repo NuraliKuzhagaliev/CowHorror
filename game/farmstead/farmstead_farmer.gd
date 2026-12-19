@@ -1,13 +1,54 @@
 class_name FarmsteadFarmer
 extends FarmFarmer
-## The farmer of chapter 2: he walks his round with a lantern and whistles the tune of the tape. The first time he gets
-## somebody he does not kill: `on_grab` (the cages) takes the player away. Whoever sits in a cage is left alone.
+## The farmer of chapter 2: three metres tall, with a lantern, whistling the tune of the tape. He sees and hears far, runs
+## a little faster than anybody sprints and folds himself under ceilings, where he is slower. He is always somewhere on
+## the farm: he never leaves the world and comes back elsewhere. When he loses somebody he walks from place to place
+## looking for them and for the others. Whom he gets he carries to a cage (`FarmCarry`).
+
+## Half as fast again as the farmer of the old chapters.
+const PACE: float = 1.5
+## With somebody on his shoulder: three times the old run.
+const CARRY_SPEED: float = HURRY * 3.0
+const LUNGE: float = 8.0
+const LUNGE_RANGE: Vector2 = Vector2(1.6, 4.2)
+const ARMS: float = 2.3
+## Folded as low as he goes he moves at this share of his pace.
+const FOLDED_PACE: float = 0.55
+const SPEED_UP: float = 9.0
+const TURN_WALKING: float = 3.0
+const TURN_RUNNING: float = 8.0
+const EYES_DARK: float = 28.0
+const EYES_LIT: float = 55.0
+const EYES_HALF: float = deg_to_rad(70.0)
+## So near he notices anybody who is not crouched or hidden, also behind his back; somebody running from further off.
+const FEELS: float = 4.0
+const FEELS_RUNNING: float = 12.0
+const HEARS_FROM: float = 6.0
+const HEARING: float = 1.4
+## Out of sight for so long: he stops running to where he saw them last and looks round.
+const LOSES_AFTER: float = 5.0
+## He looks in so many places near the last one, each for a moment.
+const PLACES_TO_LOOK: int = 4
+const LOOK_WITHIN: float = 26.0
+const LOOK_SECONDS: float = 1.3
+const SEARCH_LIMIT: float = 45.0
+## Walking his round he heads for where people are so often, but to a place this far from them.
+const DRAWN_TO_PEOPLE: float = 0.6
+const NEAR_PEOPLE: Vector2 = Vector2(9.0, 34.0)
+## From a cage he has just shut he goes at least this far.
+const LEAVES_CAGE: float = 45.0
+## He runs off for so long, and does not mind what rattles in there for a while.
+const RUNS_OFF_SECONDS: float = 7.0
+const DEAF_SECONDS: float = 16.0
+const DEAF_WITHIN: float = 16.0
+const CLEARANCE_AHEAD: Array[float] = [-0.35, 0.35, 0.9, 1.6, 2.4]
+const CLEARANCE_FROM: float = 1.0
+const CLEARANCE_TO: float = 3.4
 
 const WHISTLE: AudioStream = preload("res://assets/audio/sfx/whistle.wav")
-const LANTERN_AT: Vector3 = Vector3(0.42, 0.95, -0.25)
 ## The doors and breaches of this house are 1.1 m wide, its thresholds and stairs up to 0.4 m high.
 const GIRTH: float = 0.44
-## The model stoops under a lintel by itself; the body that is stopped by walls never reaches up to one, or he would
+## The model folds under a lintel by itself; the body that is stopped by walls never reaches up to one, or he would
 ## straighten up in front of a threshold and stand there for ever.
 const TALL: float = 1.65
 const STEP_RISES: Array[float] = [0.22, 0.42, 0.62]
@@ -21,23 +62,64 @@ const STUCK_MOVE: float = 0.15
 ## A place this much higher or lower is on another floor.
 const FLOOR_APART: float = 0.9
 
-## func(player: Player) -> bool: true when the player was carried off and is not to be killed.
-var on_grab: Callable = Callable()
+## Takes people away; without it he kills like the farmer of the old chapters.
+var carry: FarmCarry
+var voice: FarmVoice
 ## func(peer: int) -> bool: true for a player he does not see.
 var is_out_of_play: Callable = Callable()
+## 0 to 1: bent down to somebody (FarmCarry).
+var bend: float = 0.0
 
 ## Door leaves that stand open and do not stop him.
 var _passing: Dictionary[Door, bool] = {}
 var _look_in: float = 0.0
 var _looked_at: Vector3 = Vector3.INF
+var _going_at: float = 0.0
+var _went: bool = false
+var _clear: float = CLEARANCE_TO
+var _places: Array[Vector3] = []
+var _looking_for: float = 0.0
+var _deaf_until: float = 0.0
+var _deaf_at: Vector3 = Vector3.INF
+## The place he runs to at the end and stands still at, and what he looks at from there.
+var _last_stand: Vector3 = Vector3.INF
+var _last_look: Node3D
 
 
 func _ready() -> void:
 	super._ready()
+	walk_speed = WALK * PACE
+	trot_speed = STALK * PACE
+	chase_speed = HURRY * PACE
+	charge_speed = LUNGE
+	charge_min_range = LUNGE_RANGE.x
+	charge_max_range = LUNGE_RANGE.y
+	attack_range = ARMS
+	sight_dark = EYES_DARK
+	sight_lit = EYES_LIT
+	sight_half_angle = EYES_HALF
+	lose_seconds = LOSES_AFTER
+	min_noise_radius = HEARS_FROM
+	hearing_bonus = HEARING
 	keeps_way = true
 	_agent.path_desired_distance = WAY_POINT_REACH
 	# The way lies up to 0.6 m over the ground beside a sill; with less he would stand under such a point for ever.
 	_agent.path_height_offset = WAY_ABOVE_GROUND
+	voice = FarmVoice.new()
+	voice.name = "Voice"
+	voice.farmer = self
+	add_child(voice)
+
+
+## Woken anew (the search begins, a checkpoint was loaded): nothing of the last time is left.
+func activate(at: Vector3) -> void:
+	_last_stand = Vector3.INF
+	_deaf_until = 0.0
+	super.activate(at)
+
+
+func rig() -> GiantRig:
+	return _rig as GiantRig
 
 
 ## His body is narrower than his shoulders, so that he passes the doors of the house.
@@ -56,17 +138,17 @@ func _build_body() -> void:
 
 
 ## His model with the lantern under `parent` (also used for the man with the sack). Returns the rig that moves him.
-static func dress(parent: Node3D) -> FarmerRig:
-	var model: Node3D = PsxMaterial.spawn(Farmer.FARMER_MODEL, Farmer.MODEL_SCALE)
+static func dress(parent: Node3D) -> GiantRig:
+	var model: Node3D = PsxMaterial.spawn(Farmer.FARMER_MODEL, GiantRig.SCALE)
 	model.rotation.y = Farmer.MODEL_YAW
 	parent.add_child(model)
-	var rig: FarmerRig = FarmerRig.new()
+	var rig: GiantRig = GiantRig.new()
 	parent.add_child(rig)
 	rig.setup(model)
 	var lantern: MeshInstance3D = MeshInstance3D.new()
 	lantern.name = "Lantern"
 	var glass: BoxMesh = BoxMesh.new()
-	glass.size = Vector3(0.12, 0.2, 0.12)
+	glass.size = Vector3(0.16, 0.27, 0.16)
 	var glow: StandardMaterial3D = StandardMaterial3D.new()
 	glow.albedo_color = Color(1.0, 0.72, 0.36)
 	glow.emission_enabled = true
@@ -75,13 +157,28 @@ static func dress(parent: Node3D) -> FarmerRig:
 	glass.material = glow
 	lantern.mesh = glass
 	lantern.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	lantern.position = LANTERN_AT
+	# The rig hangs it from the hand every frame.
+	lantern.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	parent.add_child(lantern)
+	# Lid, foot and the wire it hangs by.
+	for part: Array in [[Vector3(0.2, 0.05, 0.2), 0.155], [Vector3(0.2, 0.04, 0.2), -0.15], [Vector3(0.015, 0.14, 0.015), 0.24]]:
+		var iron: MeshInstance3D = MeshInstance3D.new()
+		var box: BoxMesh = BoxMesh.new()
+		box.size = part[0]
+		var rust: StandardMaterial3D = StandardMaterial3D.new()
+		rust.albedo_color = Color(0.16, 0.12, 0.1)
+		box.material = rust
+		iron.mesh = box
+		iron.position.y = part[1]
+		iron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lantern.add_child(iron)
 	var light: OmniLight3D = OmniLight3D.new()
+	light.name = "Light"
 	light.light_color = Color(1.0, 0.68, 0.34)
-	light.light_energy = 1.6
-	light.omni_range = 8.0
+	light.light_energy = 2.0
+	light.omni_range = 11.0
 	lantern.add_child(light)
+	rig.lantern = lantern
 	return rig
 
 
@@ -105,19 +202,98 @@ func _handle_doors() -> void:
 			remove_collision_exception_with(leaf)
 
 
+## Every peer: the pose follows his real speed and the free height over him.
 func _update_rig(delta: float) -> void:
-	super._update_rig(delta)
-	_body_shape.position.y = TALL / 2.0
+	if _rig == null or delta <= 0.0:
+		return
+	var flat: Vector3 = Vector3(global_position.x - _last_position.x, 0.0, global_position.z - _last_position.z)
+	_last_position = global_position
+	# A jump (he wakes somewhere else) is no step.
+	if flat.length() < 1.5:
+		_ground_speed = lerpf(_ground_speed, flat.length() / delta, 1.0 - exp(-10.0 * delta))
+	_clear = minf(_free_height(), lerpf(GiantRig.TALL + 0.2, GiantRig.FOLDED, bend))
+	rig().effort = 1.0 if is_hunting() else 0.0
+	rig().look_at = _stares_at()
+	rig().drive(delta, _ground_speed, _clear)
+	if not _went:
+		_going_at = move_toward(_going_at, 0.0, SPEED_UP * 2.0 * delta)
+	_went = false
 
 
+func _free_height() -> float:
+	return free_height(self, [get_rid()]) if is_inside_tree() else CLEARANCE_TO
+
+
+## The lowest thing over the few steps ahead of a body and over its back, up to the next wall.
+static func free_height(body: Node3D, without: Array[RID]) -> float:
+	var space: PhysicsDirectSpaceState3D = body.get_world_3d().direct_space_state
+	var feet: Vector3 = body.global_position
+	var ahead: Vector3 = -body.global_basis.z
+	var from: Vector3 = feet + Vector3.UP * CLEARANCE_FROM
+	var wall: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + ahead * CLEARANCE_AHEAD[-1], 1, without))
+	var reach: float = CLEARANCE_AHEAD[-1]
+	if not wall.is_empty() and not _is_door(wall["collider"] as Node):
+		reach = from.distance_to(wall["position"]) - 0.05
+	var lowest: float = CLEARANCE_TO
+	for along: float in CLEARANCE_AHEAD:
+		if along > reach:
+			break
+		var up: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from + ahead * along, feet + ahead * along + Vector3.UP * CLEARANCE_TO, 1, without)
+		var hit: Dictionary = space.intersect_ray(up)
+		if not hit.is_empty() and not _is_door(hit["collider"] as Node):
+			lowest = minf(lowest, (hit["position"] as Vector3).y - feet.y)
+	return lowest
+
+
+static func _is_door(body: Node) -> bool:
+	return body != null and body.get_parent() is Door
+
+
+## Hunting he does not take his eyes off the nearest one; whom he holds up he looks in the face.
+func _stares_at() -> Vector3:
+	if carry != null and carry.phase == FarmCarry.Phase.WORDS:
+		return carry.seat.eye_place()
+	if not is_hunting() or (carry != null and carry.is_on()):
+		return Vector3.INF
+	var prey: Player = null
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if player.is_dead or _is_left_alone(player.get_multiplayer_authority()) or player.hiding.is_hidden():
+			continue
+		if prey == null or global_position.distance_to(player.global_position) < global_position.distance_to(prey.global_position):
+			prey = player
+	return prey.global_position + Vector3.UP * 1.4 if prey != null else Vector3.INF
+
+
+## On the ground he goes where he faces and picks up speed; folded under a ceiling he is slower.
 func _walk_to(goal: Vector3, speed: float, delta: float) -> void:
+	if _breaking != null:
+		return
 	_look_in -= delta
 	if _look_in <= 0.0:
 		_look_in = STUCK_LOOK
 		if global_position.distance_to(_looked_at) < STUCK_MOVE:
 			_way_to = Vector3.INF
 		_looked_at = global_position
-	super._walk_to(goal, speed, delta)
+	if goal.distance_to(_way_to) > WAY_SHIFT:
+		_way_to = goal
+		_agent.target_position = goal
+	var next: Vector3 = goal
+	if _has_navigation() and not _agent.is_navigation_finished():
+		next = _agent.get_next_path_position()
+	var way: Vector3 = (next - global_position) * Vector3(1.0, 0.0, 1.0)
+	if way.length() < 0.05:
+		return
+	way = way.normalized()
+	var pace: float = (maxf(speed, HURRY * PACE) if _clock < _hurry_until else speed) * _table.pace_scale
+	pace *= lerpf(1.0, FOLDED_PACE, rig().stoop())
+	_went = true
+	_going_at = move_toward(_going_at, pace, SPEED_UP * (1.0 if pace > _going_at else 2.5) * delta)
+	_face(way, delta, lerpf(TURN_WALKING, TURN_RUNNING, clampf(_going_at / (HURRY * PACE), 0.0, 1.0)))
+	var forward: Vector3 = -global_basis.z
+	var straight: float = maxf(forward.dot(way), 0.0)
+	velocity.x = forward.x * _going_at * straight * straight
+	velocity.z = forward.z * _going_at * straight * straight
 	var flat: Vector3 = Vector3(velocity.x, 0.0, velocity.z)
 	if is_on_floor() and flat.length() > 0.1:
 		_step_up(flat.normalized() * STEP_AHEAD)
@@ -138,11 +314,43 @@ func _step_up(ahead: Vector3) -> void:
 			return
 
 
-func _make_player(sound: String) -> AudioStreamPlayer3D:
-	var player: AudioStreamPlayer3D = super._make_player(sound)
-	if sound == "bell":
-		player.stream = WHISTLE
-	return player
+## His sounds are all in `FarmVoice`.
+func _update_audio(_delta: float) -> void:
+	pass
+
+
+# ---- what he notices -----------------------------------------------------------------------------------------
+
+func sees_player(offset: Vector3, is_lit: bool, is_running: bool) -> bool:
+	return offset.length() <= (FEELS_RUNNING if is_running else FEELS) or super.sees_player(offset, is_lit, is_running)
+
+
+## Right after he has shut a cage nothing from in there brings him back.
+func _on_noise(at: Vector3, radius: float, kind: int, source_peer: int) -> void:
+	if _last_stand.is_finite() or (_clock < _deaf_until and at.distance_to(_deaf_at) < DEAF_WITHIN):
+		return
+	super._on_noise(at, radius, kind, source_peer)
+
+
+## At once when near, and still soon at the edge of what he sees.
+func sight_rate(distance: float) -> float:
+	return lerpf(2.4, 0.9, clampf((distance - CLOSE_SIGHT) / (EYES_DARK - CLOSE_SIGHT), 0.0, 1.0))
+
+
+## From his own height he looks over what hides somebody from a man, and under it as well.
+func _has_line_of_sight(player: Player) -> bool:
+	# Somebody behind him is only felt, and not if they creep.
+	var to: Vector3 = ((player.global_position - global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
+	if (-global_basis.z).dot(to) < cos(EYES_HALF) and (player.get_node(^"%Stance") as Stance).is_crouched:
+		return false
+	if super._has_line_of_sight(player):
+		return true
+	if ConcealVolume.hides(get_tree(), player, _flat_distance(player.global_position)):
+		return false
+	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+		to_global(rig().face()), player.global_position + Vector3.UP * sight_heights(player)[0], 1, [get_rid()]
+	)
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
 func _candidates() -> Array[Dictionary]:
@@ -153,13 +361,192 @@ func _can_reach(player: Player) -> bool:
 	return not _is_left_alone(player.get_multiplayer_authority()) and super._can_reach(player)
 
 
+## In a cage or on his shoulder.
 func _is_left_alone(peer: int) -> bool:
-	return is_out_of_play.is_valid() and bool(is_out_of_play.call(peer))
+	return (carry != null and carry.holds(peer)) or (is_out_of_play.is_valid() and bool(is_out_of_play.call(peer)))
 
+
+# ---- where he goes -------------------------------------------------------------------------------------------
+
+## He has no "backstage": he is seen to go and to come, always.
+func go_backstage(_seconds: float) -> void:
+	pass
+
+
+func _enter(next: State, seconds: float) -> void:
+	var had_somebody: bool = state == State.HOLD and next != State.HOLD and carry != null and carry.is_on()
+	super._enter(next, SEARCH_LIMIT if next == State.SEARCH else seconds)
+	if next == State.SEARCH:
+		_places.clear()
+		_looking_for = LOOK_SECONDS
+	if had_somebody:
+		# A flare, a shot, the end of the world: whatever made him stop, he lets go of them.
+		carry.drop()
+
+
+## Host: whatever he was at, he runs there as fast as he can and stands looking after this body.
+func run_and_stand(at: Vector3, looking_at: Node3D) -> void:
+	_last_stand = at
+	_last_look = looking_at
+	if state != State.HOLD:
+		_enter(State.PATROL, 0.0)
+
+
+## Host: somebody got out again: he hunts as before.
+func hunt_again() -> void:
+	_last_stand = Vector3.INF
+
+
+func is_at_the_last() -> bool:
+	return _last_stand.is_finite()
+
+
+func _stand_at_the_last(delta: float) -> void:
+	velocity.x = 0.0
+	velocity.z = 0.0
+	if _flat_distance(_last_stand) > 0.6:
+		_walk_to(_last_stand, CARRY_SPEED, delta)
+	elif is_instance_valid(_last_look):
+		_face((_last_look.global_position - global_position) * Vector3(1.0, 0.0, 1.0), delta, TURN_RUNNING)
+
+
+func _think(candidates: Array[Dictionary], delta: float) -> void:
+	if _last_stand.is_finite() and state != State.HOLD:
+		_stand_at_the_last(delta)
+		return
+	if state != State.SEARCH:
+		super._think(candidates, delta)
+		return
+	_timer -= delta
+	velocity.x = 0.0
+	velocity.z = 0.0
+	_consider_checks()
+	if state == State.SEARCH:
+		_look_round(delta)
+
+
+## First to where he saw or heard them last, then from place to place near it, at a quick walk.
+func _look_round(delta: float) -> void:
+	if _places.is_empty():
+		_places = _places_near(_last_known)
+	if _looking_for > 0.0 and _flat_distance(_last_known) <= 1.6:
+		_looking_for -= delta
+		rotation.y += SEARCH_TURN_SPEED * 1.6 * delta * (1.0 if _places.size() % 2 == 0 else -1.0)
+		return
+	if _flat_distance(_last_known) > 1.5 and not _is_stuck(delta):
+		_walk_to(_last_known, trot_speed * speed_scale, delta)
+	elif _places.size() > 1:
+		_last_known = _places.pop_front()
+		_looking_for = LOOK_SECONDS
+	else:
+		_timer = 0.0
+	if _timer <= 0.0:
+		_enter(State.PATROL, 0.0)
+
+
+func _places_near(at: Vector3) -> Array[Vector3]:
+	var near: Array[Vector3] = []
+	for point: Node3D in ZoneRoute.points(get_tree(), POINTS, zones):
+		if point.global_position.distance_to(at) < LOOK_WITHIN:
+			near.append(point.global_position)
+	for node: Node in get_tree().get_nodes_in_group(&"hide_spots"):
+		var spot: Node3D = node as Node3D
+		if spot.global_position.distance_to(at) < LOOK_WITHIN * 0.6:
+			near.append(spot.global_position + spot.global_basis.z * -1.2)
+	for index: int in range(near.size() - 1, 0, -1):
+		var other: int = _rng.randi() % (index + 1)
+		var kept: Vector3 = near[index]
+		near[index] = near[other]
+		near[other] = kept
+	return near.slice(0, PLACES_TO_LOOK)
+
+
+## Mostly to a place near somebody who is free, never straight to them.
+func _pick_patrol_goal() -> void:
+	super._pick_patrol_goal()
+	if _rng.randf() > DRAWN_TO_PEOPLE:
+		return
+	var free: Array[Player] = []
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if not player.is_dead and not _is_left_alone(player.get_multiplayer_authority()):
+			free.append(player)
+	if free.is_empty():
+		return
+	var one: Vector3 = free[_rng.randi() % free.size()].global_position
+	var near: Array[Vector3] = []
+	for point: Node3D in ZoneRoute.points(get_tree(), POINTS, zones):
+		var gap: float = point.global_position.distance_to(one)
+		if gap >= NEAR_PEOPLE.x and gap <= NEAR_PEOPLE.y:
+			near.append(point.global_position)
+	if not near.is_empty():
+		_goal = near[_rng.randi() % near.size()]
+
+
+# ---- whom he gets --------------------------------------------------------------------------------------------
 
 func _catch(player: Player, from_a_spot: bool = false) -> void:
-	if not _is_doom() and on_grab.is_valid() and bool(on_grab.call(player)):
-		sight_meter = 0.0
-		_after_kill(player.global_position)
+	if carry == null or _is_doom():
+		super._catch(player, from_a_spot)
 		return
-	super._catch(player, from_a_spot)
+	if carry.is_on():
+		return
+	sight_meter = 0.0
+	_last_known = player.global_position
+	_enter(State.HOLD, INF)
+	carry.take(player)
+
+
+## With his hands full nothing else counts, not even the end of the team.
+func _is_doom() -> bool:
+	return super._is_doom() and not (carry != null and carry.is_on())
+
+
+## Host, every tick he has somebody: he stands, or runs to the cage.
+func _hold_caught(delta: float) -> void:
+	if carry == null or not carry.is_on():
+		super._hold_caught(delta)
+		return
+	var to: Vector3 = carry.seat.ground.origin
+	match carry.phase:
+		FarmCarry.Phase.RUN:
+			if _flat_distance(carry.gate_point()) > 1.4:
+				_walk_to(carry.gate_point(), CARRY_SPEED, delta)
+				return
+			# The last steps straight to the door, turning to it.
+			var left: Vector3 = (carry.gate_point() - global_position) * Vector3(1.0, 0.0, 1.0)
+			velocity.x = left.x * 4.0
+			velocity.z = left.z * 4.0
+			to = carry.gate_point() + Vector3.FORWARD * 3.0
+		FarmCarry.Phase.PUT, FarmCarry.Phase.SHUT:
+			to = global_position + Vector3.FORWARD
+	_face((to - global_position) * Vector3(1.0, 0.0, 1.0), delta, TURN_RUNNING)
+
+
+func is_at(point: Vector3) -> bool:
+	return _flat_distance(point) < FarmCarry.CLOSE_ENOUGH and (-global_basis.z).dot(Vector3.FORWARD) > 0.9
+
+
+## Host: his hands are empty. He goes off, away from the cage, to look for the others.
+func let_go() -> void:
+	var from: Vector3 = global_position
+	sight_meter = 0.0
+	selector.current = 0
+	_enter(State.PATROL, 0.0)
+	var far: Array[Vector3] = []
+	for point: Node3D in ZoneRoute.points(get_tree(), POINTS, zones):
+		if point.global_position.distance_to(from) >= LEAVES_CAGE:
+			far.append(point.global_position)
+	if far.is_empty():
+		return
+	_goal = far[_rng.randi() % far.size()]
+	_hurry_until = _clock + RUNS_OFF_SECONDS
+	_deaf_until = _clock + DEAF_SECONDS
+	_deaf_at = from
+
+
+## A shot makes him drop whom he carries.
+func on_shot(from: Vector3) -> void:
+	super.on_shot(from)
+	if is_staggered() and carry != null and carry.is_on():
+		carry.drop()

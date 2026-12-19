@@ -1,0 +1,241 @@
+class_name FarmVoice
+extends Node3D
+## Everything that is heard of the farmer of chapter 2, on every peer, from his state and his real steps. Far away it is
+## the tune he whistles and now and then a cough; when it breaks off in the middle he has heard something. Nearer come
+## the bare feet, the breath, the creak of the lantern and a drone that is felt more than heard; hunting he roars, pants
+## and his running feet carry over the yard. Near him the lamps of the farm falter.
+
+const COLOUR: Color = Color(0.85, 0.35, 0.28)
+const FOLDER: String = "res://assets/audio/sfx/farmer/%s.ogg"
+const WORDS_FOLDER: String = "res://assets/audio/voice/%s/farmer_no_more.ogg"
+const WORDS_LANGUAGES: Array[String] = ["en", "ru"]
+const MOUTH: float = 2.75
+## How far each thing is heard (metres), and its level (dB).
+const WHISTLE: Vector2 = Vector2(75.0, 0.0)
+const TALK: Vector2 = Vector2(38.0, 0.0)
+const ROAR: Vector2 = Vector2(110.0, 6.0)
+const WORDS: Vector2 = Vector2(45.0, 8.0)
+const BREATH_CALM: Vector2 = Vector2(14.0, -4.0)
+const BREATH_RUN: Vector2 = Vector2(34.0, 3.0)
+const PRESENCE: Vector2 = Vector2(30.0, -2.0)
+const STEP_WALK: Vector2 = Vector2(26.0, -5.0)
+const STEP_RUN: Vector2 = Vector2(60.0, 4.0)
+const SQUEAK: Vector2 = Vector2(16.0, -6.0)
+## Between two sounds of his throat: hunting, and walking about.
+const PANT_EVERY: Vector2 = Vector2(3.5, 6.5)
+const MURMUR_EVERY: Vector2 = Vector2(11.0, 24.0)
+const SQUEAK_EVERY: int = 3
+const LAMP_REACH: float = 13.0
+
+var farmer: FarmsteadFarmer
+## Every sound he started, by name (tests read it).
+var heard: Array[String] = []
+
+var _tune: AudioStreamPlayer3D
+var _mouth: AudioStreamPlayer3D
+var _lungs: AudioStreamPlayer3D
+var _drone: AudioStreamPlayer3D
+var _lantern: AudioStreamPlayer3D
+var _feet: Array[AudioStreamPlayer3D] = []
+var _thuds: Array[AudioStreamPlayer3D] = []
+var _state: Zorka.State = Zorka.State.PATROL
+var _tune_in: float = 2.0
+var _throat_in: float = 8.0
+var _steps: int = 0
+var _last_step: int = 0
+var _lamps: Dictionary[Light3D, float] = {}
+var _clock: float = 0.0
+
+
+func _ready() -> void:
+	_tune = _speaker(WHISTLE, MOUTH)
+	_tune.stream = FarmsteadFarmer.WHISTLE
+	_mouth = _speaker(TALK, MOUTH)
+	_lungs = _speaker(BREATH_CALM, MOUTH)
+	_drone = _speaker(PRESENCE, 1.5)
+	_drone.stream = _loop("presence")
+	_lantern = _speaker(SQUEAK, 1.4)
+	for index: int in 2:
+		_feet.append(_speaker(STEP_WALK, 0.1))
+		_thuds.append(_speaker(STEP_WALK, 0.1))
+	farmer.rig().stepped.connect(_on_step)
+
+
+func _process(delta: float) -> void:
+	_clock += delta
+	var there: bool = farmer.visible and farmer.is_active
+	_keep(_drone, there)
+	_keep(_lungs, there)
+	if not there:
+		_tune.stop()
+		return
+	if farmer.state != _state:
+		_on_state(_state, farmer.state)
+		_state = farmer.state
+	var busy: bool = farmer.is_hunting()
+	_breathe(busy)
+	_flicker()
+	_tune_in -= delta
+	_throat_in -= delta
+	if busy:
+		if _throat_in <= 0.0 and not _mouth.playing:
+			_throat_in = randf_range(PANT_EVERY.x, PANT_EVERY.y)
+			_say("grunt" if randf() < 0.7 else "chuckle", TALK)
+		return
+	if _state not in [Zorka.State.PATROL, Zorka.State.SEARCH, Zorka.State.INVESTIGATE]:
+		return
+	if _state == Zorka.State.PATROL and _tune_in <= 0.0 and not _mouth.playing:
+		_tune_in = farmer.hum_every + _length(_tune)
+		_tune.volume_db = WHISTLE.y
+		_tune.play()
+		heard.append("whistle")
+	elif _throat_in <= 0.0 and not _tune.playing:
+		_throat_in = randf_range(MURMUR_EVERY.x, MURMUR_EVERY.y)
+		_say(["cough", "mutter", "mutter", "sniff"][randi() % 4], TALK)
+
+
+func _on_state(before: Zorka.State, now: Zorka.State) -> void:
+	if now != Zorka.State.PATROL and _tune.playing:
+		# In the middle of the tune.
+		create_tween().tween_property(_tune, "volume_db", -60.0, 0.06)
+		get_tree().create_timer(0.08).timeout.connect(_tune.stop)
+		heard.append("silence")
+	var hunted: bool = before in [Zorka.State.CHASE, Zorka.State.WINDUP, Zorka.State.CHARGE, Zorka.State.RECOVER, Zorka.State.HOLD]
+	match now:
+		Zorka.State.ALERT:
+			_say("sniff", TALK)
+			_throat_in = MURMUR_EVERY.x
+		Zorka.State.CHASE, Zorka.State.WINDUP:
+			if not hunted:
+				_say("roar_%d" % randi_range(1, 2), ROAR)
+				_throat_in = PANT_EVERY.y
+		Zorka.State.STUNNED:
+			_say("roar_2", ROAR)
+		Zorka.State.PATROL:
+			_tune_in = 4.0 if not hunted else 9.0
+
+
+## He has somebody by the waist.
+func grab() -> void:
+	_say("grunt", ROAR)
+	_throat_in = 2.2
+
+
+## The fourth time, in the language of whoever listens.
+@rpc("authority", "call_local", "reliable")
+func say_last_words() -> void:
+	var language: String = TranslationServer.get_locale().left(2)
+	_lungs.stop()
+	_mouth.stream = load(WORDS_FOLDER % (language if language in WORDS_LANGUAGES else "en")) as AudioStream
+	_mouth.volume_db = WORDS.y
+	_mouth.max_distance = WORDS.x
+	_mouth.pitch_scale = 1.0
+	_mouth.play()
+	_throat_in = 60.0
+	heard.append("words")
+
+
+func _say(sound: String, how: Vector2) -> void:
+	_mouth.stream = load(FOLDER % sound) as AudioStream
+	_mouth.volume_db = how.y
+	_mouth.max_distance = how.x
+	_mouth.pitch_scale = randf_range(0.94, 1.05)
+	_mouth.play()
+	heard.append(sound)
+
+
+func _breathe(busy: bool) -> void:
+	var wanted: AudioStream = _loop("breath_run" if busy else "breath_calm")
+	if _lungs.stream == wanted:
+		return
+	var how: Vector2 = BREATH_RUN if busy else BREATH_CALM
+	_lungs.stream = wanted
+	_lungs.max_distance = how.x
+	_lungs.volume_db = how.y
+	_lungs.play()
+
+
+func _on_step(at: Vector3, running: float) -> void:
+	if not farmer.is_active:
+		return
+	_steps += 1
+	var how: Vector2 = STEP_WALK.lerp(STEP_RUN, running)
+	var index: int = _steps % 2
+	_last_step = FootstepBank.pick(FootstepBank.VARIANTS, _last_step, randf())
+	_put(_feet[index], FootstepBank.stream(_ground(at), _last_step), at, Vector2(how.x * 0.7, how.y - 2.0), randf_range(0.62, 0.72))
+	_put(_thuds[index], load(FOLDER % ("stomp_%d" % randi_range(1, 3))) as AudioStream, at, how, randf_range(0.85, 1.0))
+	if _steps % SQUEAK_EVERY == 0:
+		_lantern.stream = load(FOLDER % "squeak") as AudioStream
+		_lantern.pitch_scale = randf_range(0.85, 1.15)
+		_lantern.play()
+
+
+func _put(speaker: AudioStreamPlayer3D, stream: AudioStream, at: Vector3, how: Vector2, pitch: float) -> void:
+	speaker.stream = stream
+	speaker.global_position = at
+	speaker.max_distance = how.x
+	speaker.volume_db = how.y
+	speaker.pitch_scale = pitch
+	speaker.play()
+
+
+func _ground(at: Vector3) -> StringName:
+	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.6, at + Vector3.DOWN * 0.6, 1, [farmer.get_rid()])
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(ray)
+	var floor_body: Node = hit.get("collider") as Node
+	return floor_body.get_meta(&"surface") if floor_body != null and floor_body.has_meta(&"surface") else &"gravel"
+
+
+## The lamps of the farm near him: each remembers the light it had.
+func _flicker() -> void:
+	for lamp: Light3D in _lamps:
+		if not is_instance_valid(lamp):
+			continue
+		var gap: float = lamp.global_position.distance_to(farmer.global_position)
+		var near: float = 1.0 - smoothstep(LAMP_REACH * 0.45, LAMP_REACH, gap)
+		if near <= 0.0 and not lamp.has_meta(&"faltering"):
+			continue
+		var beat: float = sin(_clock * 23.0 + gap) * sin(_clock * 7.3) * sin(_clock * 41.0)
+		lamp.light_energy = _lamps[lamp] * (1.0 - near * clampf(0.45 + beat, 0.0, 0.95))
+		if near > 0.0:
+			lamp.set_meta(&"faltering", true)
+		else:
+			lamp.remove_meta(&"faltering")
+
+
+## The lamps that falter (lights that flicker by themselves stay as they are).
+func watch_lamps(farm: Node3D) -> void:
+	for node: Node in farm.find_children("light_*", "Node3D", true, false):
+		var lamp: Light3D = node.get_node_or_null(^"Light") as Light3D
+		if lamp != null and not String(node.name).contains("flicker"):
+			_lamps[lamp] = lamp.light_energy
+
+
+func _keep(speaker: AudioStreamPlayer3D, on: bool) -> void:
+	if on and not speaker.playing and speaker.stream != null:
+		speaker.play()
+	elif not on and speaker.playing:
+		speaker.stop()
+
+
+static func _loop(sound: String) -> AudioStream:
+	var stream: AudioStream = load(FOLDER % sound) as AudioStream
+	if stream is AudioStreamOggVorbis:
+		(stream as AudioStreamOggVorbis).loop = true
+	return stream
+
+
+static func _length(speaker: AudioStreamPlayer3D) -> float:
+	return speaker.stream.get_length() if speaker.stream != null else 0.0
+
+
+func _speaker(how: Vector2, height: float) -> AudioStreamPlayer3D:
+	var speaker: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+	speaker.bus = Settings.BUS_SFX
+	speaker.max_distance = how.x
+	speaker.volume_db = how.y
+	speaker.unit_size = 5.0
+	speaker.area_mask = 1
+	speaker.position.y = height
+	add_child(speaker)
+	return speaker

@@ -1,0 +1,122 @@
+class_name GiantRig
+extends FarmerRig
+## The body of the giant of chapter 2: the farmer's model one and a half times as big, moved by `GiantStride` instead of
+## the baked clips. It smooths what the walk, the ceiling and the hands ask for, carries the lantern and tells where the
+## one on his shoulder lies. Runs on every peer from what each of them sees.
+
+## A foot came down here (the world): the sound of it belongs to whoever owns him.
+signal stepped(at: Vector3, running: float)
+
+const SCALE: float = 1.5
+## To the top of the hat, upright and folded as low as he goes (measured: tests/test_farm_giant.gd).
+const TALL: float = 3.2
+const FOLDED: float = 1.78
+## He keeps this much air between the hat and a ceiling.
+const AIR: float = 0.08
+const STOOP_RATE: float = 2.6
+const HAT: float = 0.2
+const LANTERN_DROP: float = 0.26
+
+var stride: GiantStride
+var carry: float = 0.0
+var reach: float = 0.0
+## Where the hands go (the world) while `reach` is above 0.
+var reach_to: Vector3 = Vector3.ZERO
+var one_hand: bool = false
+## A point he looks at, or INF for straight ahead.
+var look_at: Vector3 = Vector3.INF
+var effort: float = 0.0
+var lantern: Node3D
+
+var _model: Node3D
+var _stoop: float = 0.0
+
+
+func setup(model: Node3D) -> void:
+	super.setup(model)
+	_model = model
+	if _player != null:
+		_player.stop()
+	stride = GiantStride.new()
+	stride.name = "Stride"
+	_skeleton.add_child(stride)
+	stride.foot_down.connect(_on_foot_down)
+
+
+## For a body without a world of its own (the man with the sack).
+func update(speed: float, _wants_lean: bool) -> void:
+	drive(get_physics_process_delta_time(), speed, INF)
+
+
+## Each physics tick: his ground speed (m/s) and the free height above his floor.
+func drive(delta: float, speed: float, clearance: float) -> void:
+	var wanted: float = stoop_for(clearance)
+	# Down quickly, up again slowly: he never straightens up into a lintel.
+	_stoop = move_toward(_stoop, wanted, STOOP_RATE * (1.0 if wanted > _stoop else 0.45) * delta)
+	stride.speed = speed / SCALE
+	stride.stoop = _stoop
+	stride.carry = carry
+	stride.reach = reach
+	stride.one_hand = one_hand
+	stride.effort = move_toward(stride.effort, effort, delta * 0.5)
+	if reach > 0.0:
+		stride.reach_at = _into_model(reach_to)
+	var yaw: float = 0.0
+	var pitch: float = 0.0
+	if look_at.is_finite():
+		var to: Vector3 = _into_model(look_at) - stride.head_out
+		yaw = clampf(atan2(to.x, to.z), -1.1, 1.1)
+		pitch = clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.9, 0.5)
+	stride.look_yaw = lerpf(stride.look_yaw, yaw, 1.0 - exp(-6.0 * delta))
+	stride.look_pitch = lerpf(stride.look_pitch, pitch, 1.0 - exp(-6.0 * delta))
+
+
+## How far he folds to pass under something at this height.
+static func stoop_for(clearance: float) -> float:
+	return clampf(inverse_lerp(TALL + AIR, FOLDED + AIR, clearance), 0.0, 1.0)
+
+
+func stoop() -> float:
+	return _stoop
+
+
+## The collision body does not follow the pose, and the walk is slowed by `stoop()`: nothing of the old lean is left.
+func is_leaning() -> bool:
+	return false
+
+
+func top_height(_floor_y: float) -> float:
+	return (stride.head_out.y + HAT) * SCALE
+
+
+## The middle of somebody on his left shoulder, in the space of the node the model stands in (-Z forward).
+func shoulder() -> Vector3:
+	return _model.transform * stride.seat_out
+
+
+## A hand in the same space: 0 left, 1 right.
+func hand(side: int) -> Vector3:
+	return _model.transform * stride.hand_out[side]
+
+
+func face() -> Vector3:
+	return _model.transform * stride.head_out
+
+
+func _into_model(point: Vector3) -> Vector3:
+	return _skeleton.global_transform.affine_inverse() * point
+
+
+func _process(_delta: float) -> void:
+	if lantern == null or stride == null:
+		return
+	# It hangs from the hand and swings with the steps.
+	var beat: float = TAU * stride.phase
+	var swing: float = clampf(stride.speed / 3.0, 0.0, 1.0) * 0.4
+	var hang: Basis = Basis(Vector3.RIGHT, sin(beat * 2.0) * swing) * Basis(Vector3.BACK, cos(beat) * swing * 0.6)
+	lantern.transform = Transform3D(hang, hand(GiantStride.RIGHT) + hang * Vector3.DOWN * LANTERN_DROP)
+
+
+func _on_foot_down(side: int) -> void:
+	var out: float = 1.0 if side == GiantStride.LEFT else -1.0
+	stepped.emit(_skeleton.global_transform * Vector3(out * 0.1, 0.0, 0.5), stride.run_share())

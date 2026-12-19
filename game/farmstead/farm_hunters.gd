@@ -24,7 +24,6 @@ const NARROW_WAY_Y: float = 0.125
 ## Where he is out of the world until the story wakes him.
 const REST_AT: Vector3 = Vector3(15.3, 0.05, -66.0)
 const HOUSE_POINTS: Array[String] = ["marker_bedroom_door", "marker_cellar_hatch", "marker_house_main_door"]
-const BACKSTAGE_MARKS: Array[String] = ["farmer_patrol_05", "farmer_patrol_07", "farmer_patrol_09", "farmer_patrol_13"]
 const COW_SPEED: float = 13.0
 const CATCH_REACH: float = 1.7
 ## She comes out of the corn this far from the player and gives up after so many seconds.
@@ -129,8 +128,6 @@ func _mark(level: Node3D, farm: Node3D) -> void:
 		_point(level, FarmFarmer.POINTS, at, &"yard")
 	for mark: String in HOUSE_POINTS:
 		_point(level, FarmFarmer.POINTS, SteppeKit.marker(farm, mark), &"house")
-	for mark: String in BACKSTAGE_MARKS:
-		_point(level, FarmFarmer.BACKSTAGE, SteppeKit.marker(farm, mark), &"yard")
 
 
 func _point(level: Node3D, group: StringName, at: Vector3, zone: StringName) -> void:

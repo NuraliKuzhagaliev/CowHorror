@@ -1,0 +1,289 @@
+class_name FarmCarry
+extends Node
+## The farmer takes somebody (docs/chapters/ch2_farmstead.md, "Being caught"): he bends, lifts them onto his shoulder,
+## runs with them to a cage of the barn, puts them in and bolts it himself. Nothing goes dark: whoever is carried looks
+## back over the yard, everybody else sees and hears where he goes. The fourth time he holds them up to his face, says
+## one thing and kills. The host decides the steps, every peer moves the two by the same clock.
+
+## Host: he is done with this player (in the cage, or dead).
+signal finished(peer: int)
+
+enum Phase { NONE, GRAB, RUN, PUT, SHUT, WORDS }
+
+const GRAB_SECONDS: float = 1.15
+## He first bends and takes hold, then lifts.
+const LIFT_AFTER: float = 0.35
+const PUT_SECONDS: float = 1.1
+const SHUT_SECONDS: float = 0.9
+const WORDS_SECONDS: float = 5.2
+## The line starts when they hang before his face.
+const WORDS_AFTER: float = 1.0
+## Where he stands to put somebody in: before the door, from its hinge (the cages lie north of their doors).
+const BEFORE_DOOR: Vector3 = Vector3(0.5, 0.1, 1.15)
+const CLOSE_ENOUGH: float = 0.45
+## Something is in his way for so long: they are in the cage all the same.
+const RUN_LIMIT: float = 30.0
+## Where the one he talks to hangs, in his space (-Z forward): the middle of the body.
+const BEFORE_FACE: Vector3 = Vector3(-0.15, 1.95, -1.15)
+const LAST_WORDS: String = "F2_IT_NO_MORE"
+
+var phase: Phase = Phase.NONE
+var peer: int = 0
+var cage: int = 0
+var seat: CarrySeat
+
+var _clock: float = 0.0
+var _farmer: FarmsteadFarmer
+var _cages: FarmCages
+var _narrator: StoryNarrator
+var _said: bool = false
+
+
+static func create(level: Node3D, farmer: FarmsteadFarmer, cages: FarmCages, narrator: StoryNarrator) -> FarmCarry:
+	var carry: FarmCarry = FarmCarry.new()
+	carry.name = "Carry"
+	carry._farmer = farmer
+	carry._cages = cages
+	carry._narrator = narrator
+	carry.seat = CarrySeat.new()
+	carry.seat.name = "Seat"
+	carry.seat.giant = farmer
+	carry.add_child(carry.seat)
+	level.add_child(carry)
+	farmer.carry = carry
+	return carry
+
+
+func _ready() -> void:
+	# Before the players, so that a body follows him in the same tick.
+	process_physics_priority = -5
+	multiplayer.peer_disconnected.connect(_on_peer_left)
+	multiplayer.peer_connected.connect(_send_state)
+
+
+## Every peer: the level goes (a checkpoint, the next chapter) while he has somebody. The player stays, the seat does not.
+func _exit_tree() -> void:
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if player.carrier == seat and player.is_inside_tree():
+			player.put_down(player.global_position, player.rotation.y)
+
+
+func is_on() -> bool:
+	return phase != Phase.NONE
+
+
+func holds(who: int) -> bool:
+	return is_on() and peer == who
+
+
+## Host: he has this player now. The fourth time he does not bring them to a cage any more.
+func take(player: Player) -> void:
+	var who: int = player.get_multiplayer_authority()
+	var last: bool = _cages.count_catch(who)
+	player.inventory.drop_all()
+	var ride: Vehicle = Vehicle.of_peer(who, get_tree())
+	if ride != null:
+		ride.release_rider(who)
+	_apply_taken.rpc(who, 0 if last else _cages.emptiest(), last, player.global_transform)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_taken(who: int, into: int, last: bool, at: Transform3D) -> void:
+	peer = who
+	cage = into
+	_said = false
+	seat.ground = at
+	seat.up = 0.0
+	seat.pose = CarrySeat.Pose.HELD_UP if last else CarrySeat.Pose.SHOULDER
+	_set_phase(Phase.WORDS if last else Phase.GRAB)
+	var player: Player = captive()
+	if player == null:
+		return
+	player.be_carried(seat)
+	_farmer.voice.grab()
+	Sfx.play_at(self, "hurt", at.origin + Vector3.UP, 2.0, 0.9, 30.0)
+	if player.is_multiplayer_authority():
+		player.shake(0.9)
+
+
+func _set_phase(next: Phase) -> void:
+	phase = next
+	_clock = 0.0
+
+
+func captive() -> Player:
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		if node.get_multiplayer_authority() == peer:
+			return node as Player
+	return null
+
+
+func _physics_process(delta: float) -> void:
+	if phase == Phase.NONE:
+		return
+	_clock += delta
+	_pose()
+	if multiplayer.is_server():
+		_decide()
+
+
+## Every peer: where the body is between the ground and the shoulder, and what his hands do.
+func _pose() -> void:
+	var rig: GiantRig = _farmer.rig()
+	var hold: float = 0.0
+	match phase:
+		Phase.GRAB:
+			seat.up = smoothstep(LIFT_AFTER, GRAB_SECONDS, _clock)
+			hold = smoothstep(0.0, LIFT_AFTER, _clock) * (1.0 - smoothstep(0.75, 1.0, seat.up))
+		Phase.RUN:
+			seat.up = 1.0
+		Phase.PUT:
+			seat.up = 1.0 - smoothstep(0.15, PUT_SECONDS, _clock)
+			hold = smoothstep(0.1, 0.4, _clock)
+		Phase.SHUT:
+			hold = 1.0 - smoothstep(0.35, SHUT_SECONDS, _clock)
+		Phase.WORDS:
+			seat.up = smoothstep(LIFT_AFTER, WORDS_AFTER, _clock)
+			hold = smoothstep(0.0, LIFT_AFTER, _clock)
+	var facing: bool = phase == Phase.WORDS
+	seat.shoulder = BEFORE_FACE if facing else rig.shoulder()
+	rig.carry = smoothstep(0.5, 1.0, seat.up) if not facing and phase != Phase.SHUT else 0.0
+	rig.one_hand = facing
+	rig.reach = hold
+	if phase == Phase.SHUT:
+		rig.reach_to = _cages.door_at(cage) + Vector3(0.9, 1.1, 0.3)
+	else:
+		# By the waist; by the neck when he talks to them.
+		rig.reach_to = seat.body_place().origin + Vector3.UP * (1.42 if facing else 1.0)
+	_farmer.bend = hold * (0.25 if phase == Phase.SHUT else (1.0 - seat.up) * 0.75)
+
+
+func _decide() -> void:
+	var player: Player = captive()
+	if player == null or player.is_dead or _farmer.state != Zorka.State.HOLD:
+		drop()
+		return
+	match phase:
+		Phase.GRAB:
+			if _clock >= GRAB_SECONDS:
+				_apply_phase.rpc(Phase.RUN)
+		Phase.RUN:
+			if _farmer.is_at(gate_point()) or _clock >= RUN_LIMIT:
+				_cages.open_for(cage)
+				_apply_put.rpc(_cages.bed(cage))
+		Phase.PUT:
+			if _clock >= PUT_SECONDS:
+				_apply_put_down.rpc(_cages.bed(cage))
+				_cages.shut_in(peer, cage)
+		Phase.SHUT:
+			if _clock >= SHUT_SECONDS:
+				_end()
+		Phase.WORDS:
+			if not _said and _clock >= WORDS_AFTER:
+				_said = true
+				_narrator.say("F2_FARMER", LAST_WORDS, FarmVoice.COLOUR)
+				_farmer.voice.say_last_words.rpc()
+			if _clock >= WORDS_SECONDS:
+				var who: int = peer
+				drop()
+				if DeathDirector.current != null:
+					DeathDirector.current.kill(who)
+
+
+## The place he runs to with them.
+func gate_point() -> Vector3:
+	return _cages.door_at(cage) + BEFORE_DOOR
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_phase(next: Phase) -> void:
+	_set_phase(next)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_put(bed: Vector3) -> void:
+	seat.ground = Transform3D(Basis(Vector3.UP, PI), bed)
+	_set_phase(Phase.PUT)
+
+
+## In the cage and on their own feet, looking at him as he bolts it.
+@rpc("authority", "call_local", "reliable")
+func _apply_put_down(bed: Vector3) -> void:
+	_set_phase(Phase.SHUT)
+	var player: Player = captive()
+	if player != null and player.carrier == seat:
+		player.put_down(bed, PI)
+
+
+## Host: his hands are empty, however it ended. Somebody still on the shoulder stands free beside him.
+func drop() -> void:
+	if not is_on():
+		return
+	var player: Player = captive()
+	if player != null and player.carrier == seat:
+		_apply_dropped.rpc(_free_spot(player))
+	_end()
+
+
+func _end() -> void:
+	var who: int = peer
+	_apply_ended.rpc()
+	if _farmer.state == Zorka.State.HOLD:
+		_farmer.let_go()
+	finished.emit(who)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_dropped(at: Vector3) -> void:
+	var player: Player = captive()
+	if player != null and player.carrier == seat:
+		player.put_down(at, player.rotation.y)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_ended() -> void:
+	var player: Player = captive()
+	# Nobody is left hanging, whatever went missing on the way.
+	if player != null and player.carrier == seat:
+		player.put_down(_farmer.global_position + Vector3.UP * 0.2, player.rotation.y)
+	_set_phase(Phase.NONE)
+	peer = 0
+	var rig: GiantRig = _farmer.rig()
+	rig.carry = 0.0
+	rig.reach = 0.0
+	rig.one_hand = false
+	_farmer.bend = 0.0
+
+
+## Beside him where a body fits, or where he stands.
+func _free_spot(player: Player) -> Vector3:
+	for way: Vector3 in [Vector3(0.0, 0.1, 1.1), Vector3(-1.1, 0.1, 0.0), Vector3(1.1, 0.1, 0.0), Vector3(0.0, 0.1, -1.1)]:
+		var at: Vector3 = _farmer.global_transform * way
+		var between: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(_farmer.global_position + Vector3.UP, at + Vector3.UP, 1, [_farmer.get_rid()])
+		if player.fits_at(at) and player.get_world_3d().direct_space_state.intersect_ray(between).is_empty():
+			return at
+	return _farmer.global_position + Vector3.UP * 0.1
+
+
+func _on_peer_left(who: int) -> void:
+	if holds(who) and multiplayer.is_server():
+		_end()
+
+
+func _send_state(to: int) -> void:
+	if multiplayer.is_server() and is_on() and captive() != null:
+		_apply_late.rpc_id(to, peer, cage, int(phase), seat.ground, seat.pose == CarrySeat.Pose.HELD_UP)
+
+
+## Somebody who joins in the middle of it.
+@rpc("authority", "reliable")
+func _apply_late(who: int, into: int, now: int, ground: Transform3D, facing: bool) -> void:
+	peer = who
+	cage = into
+	seat.ground = ground
+	seat.pose = CarrySeat.Pose.HELD_UP if facing else CarrySeat.Pose.SHOULDER
+	_set_phase(now as Phase)
+	var player: Player = captive()
+	if player != null and phase != Phase.SHUT:
+		player.be_carried(seat)

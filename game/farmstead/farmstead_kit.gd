@@ -21,6 +21,11 @@ const DOORS: Dictionary[String, Array] = {
 ## the stall behind it.)
 const LOCKED: Array[String] = ["BasementDoor"]
 
+## A ring of plaster chips in the living room of the house that belongs to no wall: it hung in the air in the middle of
+## the room. Its place in the model (metres).
+const LOOSE_PLASTER: AABB = AABB(Vector3(53.9, 1.6, -38.75), Vector3(1.2, 1.15, 0.32))
+const PLASTER_MESH: String = "farm_house_decals"
+
 ## The garage is an open workshop: the truck stands outside (the owner's script), the leaves are swung wide.
 const GARAGE_LEAVES: Array[String] = ["farm_garage_gate_left", "farm_garage_gate_right"]
 
@@ -31,6 +36,9 @@ static func place(parent: Node3D) -> Node3D:
 	for scene: PackedScene in [MODEL, GORE] as Array[PackedScene]:
 		var model: Node3D = scene.instantiate() as Node3D
 		holder.add_child(model)
+		var plaster: MeshInstance3D = model.find_child(PLASTER_MESH, true, false) as MeshInstance3D
+		if plaster != null:
+			plaster.mesh = without_inside(plaster.mesh, plaster.transform.affine_inverse() * LOOSE_PLASTER)
 		RiversideKit.two_sided_collision(model)
 		PsxMaterial.apply_to(model)
 		WindSway.apply_to(model, CORN_FADE)
@@ -44,6 +52,28 @@ static func place(parent: Node3D) -> Node3D:
 	RiversideKit.build_lights_and_led(holder)
 	parent.add_child(holder)
 	return holder
+
+
+## A copy of the mesh without the triangles that lie wholly in the box (the mesh's own space).
+static func without_inside(mesh: Mesh, box: AABB) -> ArrayMesh:
+	var kept: ArrayMesh = ArrayMesh.new()
+	for surface: int in mesh.get_surface_count():
+		var arrays: Array = mesh.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var left: PackedInt32Array = PackedInt32Array()
+		for first: int in range(0, corners.size(), 3):
+			var inside: bool = true
+			for corner: int in 3:
+				inside = inside and box.has_point(points[corners[first + corner]])
+			if not inside:
+				left.append_array(corners.slice(first, first + 3))
+		if left.is_empty():
+			continue
+		arrays[Mesh.ARRAY_INDEX] = left
+		kept.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		kept.surface_set_material(kept.get_surface_count() - 1, mesh.surface_get_material(surface))
+	return kept
 
 
 ## Takes a piece of the map out of it, without its fixed collision, for a thing that moves in the game (the truck, the

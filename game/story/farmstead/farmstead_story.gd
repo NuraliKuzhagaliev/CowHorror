@@ -42,6 +42,7 @@ var _level: Node3D
 var _pickup: FarmPickup
 var _hunters: FarmHunters
 var _cages: FarmCages
+var _carry: FarmCarry
 var _walk: SackWalk
 var _gate: VehicleBreakable
 var _arrive_said: bool = false
@@ -61,10 +62,10 @@ func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> v
 	_pickup = parts["pickup"] as FarmPickup
 	_hunters = parts["hunters"] as FarmHunters
 	_cages = parts["cages"] as FarmCages
+	_carry = parts["carry"] as FarmCarry
 	_walk = parts["walk"] as SackWalk
 	_gate = parts["gate"] as VehicleBreakable
 	add_to_group(&"stateful")
-	_hunters.farmer.on_grab = _cages.imprison
 	_hunters.farmer.is_out_of_play = _cages.is_held
 	_hunters.corn_warned.connect(_on_corn)
 	_cages.woke.connect(_on_woke)
@@ -104,7 +105,7 @@ func tick(delta: float) -> void:
 		return
 	phase_time += delta
 	_hunters.tick(delta, team, func(player: Player) -> bool:
-		return phase >= Phase.ESCAPE or _cages.is_held(player.get_multiplayer_authority()))
+		return phase >= Phase.ESCAPE or _is_taken(player.get_multiplayer_authority()))
 	match phase:
 		Phase.ARRIVE:
 			_arrive(team)
@@ -233,8 +234,17 @@ func find_body(at: Vector3) -> void:
 	narrator.player_line("F2_GRP_FRIEND", at)
 
 
+## In a cage or on the farmer's shoulder: nobody else's prey.
+func _is_taken(peer: int) -> bool:
+	return _cages.is_held(peer) or _carry.holds(peer)
+
+
 func _on_woke(player: Player) -> void:
-	player.show_message("F2_MSG_CAGE")
+	var somebody_free: bool = _cages.is_anybody_free()
+	player.show_message("F2_MSG_CAGE_WAIT" if somebody_free else "F2_MSG_CAGE")
+	for friend: Player in Graybox.players(get_tree()):
+		if friend != player and not _is_taken(friend.get_multiplayer_authority()):
+			friend.show_message("F2_MSG_FRIEND_CAGED")
 	if not body_found:
 		body_found = true
 		narrator.player_line("F2_GRP_FRIEND_CAGE", player.global_position)
@@ -255,15 +265,16 @@ func _on_corn(player: Player) -> void:
 func _escape(team: Array[Player], delta: float) -> void:
 	var truck: Vehicle = _pickup.vehicle
 	_comes_in -= delta
-	if _comes_in <= 0.0 and _out_for < 0.0:
+	if _comes_in <= 0.0 and _out_for < 0.0 and not _hunters.farmer.is_at_the_last():
 		_comes_in = COMES_EVERY
 		_hunters.farmer.investigate(truck.global_position)
 	if _out_for < 0.0 and _is_lost(truck, delta):
 		return
-	if truck.global_position.x < OUT_X:
-		return
 	# By the seats, which the host keeps: `Player.vehicle` is only set on the machine of that player.
 	var aboard: int = team.filter(func(player: Player) -> bool: return truck.occupants.has(player.get_multiplayer_authority())).size()
+	_see_them_off(aboard == team.size())
+	if truck.global_position.x < OUT_X:
+		return
 	if aboard < team.size():
 		_all_in -= delta
 		if _all_in <= 0.0:
@@ -292,26 +303,35 @@ func _is_lost(truck: Vehicle, delta: float) -> bool:
 	return true
 
 
+## The gate is down and everybody is in the truck: he runs after them and is in it when they look back. Somebody who gets
+## out again is hunted as before.
+func _see_them_off(all_aboard: bool) -> void:
+	var farmer: FarmsteadFarmer = _hunters.farmer
+	if all_aboard and _gate.is_broken:
+		if not farmer.is_at_the_last():
+			farmer.run_and_stand(_in_the_gate(), _pickup.vehicle)
+	elif farmer.is_at_the_last():
+		farmer.hunt_again()
+
+
+func _in_the_gate() -> Vector3:
+	return _gate.global_position * Vector3(1.0, 0.0, 1.0)
+
+
 ## The last look: he stands in the broken gate with his lantern and beside him in the dark a bell rings.
 func _look_back() -> void:
-	var gate: Vector3 = _gate.global_position * Vector3(1.0, 0.0, 1.0)
-	_stand_in_the_gate.rpc(gate)
+	_raise_the_lantern.rpc()
 	narrator.player_line("F2_GRP_MIRROR", _pickup.vehicle.global_position)
-	narrator.cue("ai:cow_bell", gate + Vector3(1.0, 1.0, 3.0), 6.0, 0.9, 90.0)
+	narrator.cue("ai:cow_bell", _in_the_gate() + Vector3(1.0, 1.0, 3.0), 6.0, 0.9, 90.0)
 
 
+## Seen from a truck that drives off: the lantern shines on him and into the gateway.
 @rpc("authority", "call_local", "reliable")
-func _stand_in_the_gate(at: Vector3) -> void:
-	var farmer: FarmsteadFarmer = _hunters.farmer
-	farmer.visible = true
-	farmer.process_mode = Node.PROCESS_MODE_DISABLED
-	farmer.global_position = at
-	farmer.rotation.y = -PI / 2.0
-	farmer.reset_physics_interpolation()
-	# Seen from a truck that drives off: the lantern shines on him and into the gateway.
-	var lantern: OmniLight3D = farmer.get_node(^"Lantern").get_child(0) as OmniLight3D
-	lantern.light_energy = LAST_LIGHT
-	lantern.omni_range = LAST_LIGHT_REACH
+func _raise_the_lantern() -> void:
+	var lantern: OmniLight3D = _hunters.farmer.get_node(^"Lantern/Light") as OmniLight3D
+	var tween: Tween = create_tween().set_parallel()
+	tween.tween_property(lantern, "light_energy", LAST_LIGHT, 0.8)
+	tween.tween_property(lantern, "omni_range", LAST_LIGHT_REACH, 0.8)
 
 
 func _finish() -> void:
@@ -359,6 +379,7 @@ func set_state(state: Dictionary) -> void:
 	_whistle_said = back_to > Phase.MEETING
 	_arrive_said = back_to > Phase.ARRIVE
 	_stop_walk.rpc()
+	_carry.drop()
 	_cages.reset()
 	_hunters.reset()
 	if back_to <= Phase.MEETING:

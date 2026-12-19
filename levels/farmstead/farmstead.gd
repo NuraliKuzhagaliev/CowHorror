@@ -34,7 +34,6 @@ const PEG: Vector3 = Vector3(0.16, 0.02, 0.14)
 const GATE_WIDTH: float = 6.0
 ## The threshold of the house is 0.4 m, more than anybody steps over: a board lies before it.
 const DOOR_STEP: AABB = AABB(Vector3(73.2, 0.1, -40.5), Vector3(0.45, 0.3, 1.4))
-const FADE_SECONDS: float = 0.4
 
 var farm: Node3D
 var spawn_point: Vector3 = Vector3(76.0, 0.4, 9.0)
@@ -45,14 +44,12 @@ var narrator: StoryNarrator
 var pickup: FarmPickup
 var hunters: FarmHunters
 var cages: FarmCages
+var carry: FarmCarry
 var walk: SackWalk
 var heads: CarcassHeads
 var gate: VehicleBreakable
 var story: FarmsteadStory
 var parts: Dictionary[String, WorldItem] = {}
-
-var _black: ColorRect
-var _title: Label
 
 
 func _ready() -> void:
@@ -63,7 +60,6 @@ func _ready() -> void:
 	_build_slabs()
 	_build_door_step()
 	SteppeNight.build(self)
-	_build_card()
 	narrator = StoryNarrator.new()
 	narrator.name = "Narrator"
 	add_child(narrator)
@@ -74,6 +70,8 @@ func _ready() -> void:
 	_build_body_of_the_friend()
 	hunters = FarmHunters.create(self, farm, FarmPickup.AT)
 	cages = FarmCages.create(self, farm)
+	carry = FarmCarry.create(self, hunters.farmer, cages, narrator)
+	hunters.farmer.voice.watch_lamps(farm)
 	heads = CarcassHeads.create(self, farm)
 	walk = SackWalk.new()
 	walk.name = "SackWalk"
@@ -83,7 +81,7 @@ func _ready() -> void:
 	story.name = "Story"
 	add_child(story)
 	story.setup(self, narrator, {
-		"pickup": pickup, "hunters": hunters, "cages": cages, "walk": walk, "heads": heads, "gate": gate,
+		"pickup": pickup, "hunters": hunters, "cages": cages, "carry": carry, "walk": walk, "heads": heads, "gate": gate,
 	})
 	_build_first_checkpoint()
 	StartKit.place(self, spawn_point + Vector3(2.0, 0.0, -1.0), CHAPTER)
@@ -212,33 +210,3 @@ func _build_first_checkpoint() -> void:
 	point.size = Vector3(7.0, 2.0, 5.0)
 	point.position = spawn_point
 	add_child(point)
-
-
-# ---- the dark ------------------------------------------------------------------------------------------------
-
-func _build_card() -> void:
-	var layer: CanvasLayer = CanvasLayer.new()
-	layer.name = "Card"
-	add_child(layer)
-	_black = ColorRect.new()
-	_black.color = Color(0.0, 0.0, 0.0, 0.0)
-	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_black.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(_black)
-	_title = Label.new()
-	_title.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_title.modulate.a = 0.0
-	layer.add_child(_title)
-
-
-## This peer only: the screen is black for `seconds` with a line on it, then comes back.
-func blackout(key: String, seconds: float) -> void:
-	_title.text = tr(key)
-	var tween: Tween = create_tween()
-	tween.tween_property(_black, "color:a", 1.0, FADE_SECONDS)
-	tween.tween_property(_title, "modulate:a", 1.0, 0.3)
-	tween.tween_interval(maxf(seconds - FADE_SECONDS, 0.1))
-	tween.tween_property(_title, "modulate:a", 0.0, 0.3)
-	tween.tween_property(_black, "color:a", 0.0, 1.2)

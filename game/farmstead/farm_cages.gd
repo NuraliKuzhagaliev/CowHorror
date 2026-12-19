@@ -1,31 +1,37 @@
 class_name FarmCages
 extends Node
-## The cages in the barn (docs/story/SCRIPT_2026-12-16.md): whoever the farmer gets the first time wakes up in one. A
-## friend opens it from outside quickly; from inside the bolt is worked loose slowly and loudly. The second time he
-## kills. The dreams of the script are not built yet: there is only the dark between the blow and the cage.
+## The cages in the barn (docs/chapters/ch2_farmstead.md, "Being caught"). The farmer puts people in and bolts the door;
+## a prisoner cannot get out, a friend opens it from outside. Only when nobody is left free can the bolt be worked loose
+## from inside, slowly and loudly. Whoever is out of a cage, by whatever way, is free: nothing of it stays with them.
 
 signal woke(player: Player)
 
 const COUNT: int = 3
-const DARK_SECONDS: float = 4.0
 const OPEN_SECONDS: float = 3.0
 const PRY_SECONDS: float = 12.0
 const PRY_NOISE: float = 12.0
+## The fourth time he gets somebody there is no cage.
+const CATCHES: int = 3
 const STAND: Vector3 = Vector3(0.0, 0.15, 0.0)
+## Half of a cage (the artist's are 3.4 m wide and 2.8 m deep): further from its middle than this is outside.
+const HALF: Vector3 = Vector3(1.75, 1.8, 1.5)
+const LOOK_EVERY: float = 0.5
+## A friend's machine hears of the cage a moment later than the host: nobody counts as outside before that.
+const SETTLE_MSEC: int = 2000
 
-## Peers that were in a cage once: there is no second time.
-var taken: Dictionary[int, bool] = {}
+## Peer -> how often he got them since the last checkpoint.
+var catches: Dictionary[int, int] = {}
 ## Peer -> cage, while the cage is shut.
 var inside: Dictionary[int, int] = {}
-## Peers in the dark between the blow and the cage: they cannot move yet, so nobody hunts them and no bolt works for them.
-var asleep: Dictionary[int, bool] = {}
 
 var _level: Node3D
 var _doors: Array[Door] = []
 var _at: PackedVector3Array = []
 ## Two for each cage: the bolt from outside, the bolt from inside.
 var _bolts: Array[RepairPoint] = []
-var _run: int = 0
+var _look_in: float = 0.0
+## Peer -> when they were put in (the host's clock).
+var _since: Dictionary[int, int] = {}
 
 
 static func create(level: Node3D, farm: Node3D) -> FarmCages:
@@ -66,26 +72,26 @@ func _build(farm: Node3D, index: int) -> void:
 
 
 func is_held(peer: int) -> bool:
-	return inside.has(peer) or asleep.has(peer)
+	return inside.has(peer)
 
 
-## Host: the farmer has this player. False when it was their second time (then he kills).
-func imprison(player: Player) -> bool:
-	var peer: int = player.get_multiplayer_authority()
-	if not multiplayer.is_server() or taken.has(peer):
-		return is_held(peer)
-	var cage: int = _emptiest()
-	player.inventory.drop_all()
-	var ride: Vehicle = Vehicle.of_peer(peer, get_tree())
-	if ride != null:
-		ride.release_rider(peer)
-	taken[peer] = true
-	_apply_taken.rpc(peer, cage)
-	_wake_later(peer, cage, _run)
-	return true
+## The hinge of a cage's door, on the ground.
+func door_at(cage: int) -> Vector3:
+	return _doors[cage].global_position
 
 
-func _emptiest() -> int:
+## Where the next one is put down in this cage: beside those who are in it already.
+func bed(cage: int) -> Vector3:
+	return _at[cage] + STAND + Vector3(0.9 * inside.values().count(cage), 0.0, 0.0)
+
+
+## Host: he got this player once more. True when it was one time too many.
+func count_catch(peer: int) -> bool:
+	catches[peer] = int(catches.get(peer, 0)) + 1
+	return catches[peer] > CATCHES
+
+
+func emptiest() -> int:
 	var held: Array = inside.values()
 	var best: int = 0
 	for cage: int in COUNT:
@@ -94,42 +100,38 @@ func _emptiest() -> int:
 	return best
 
 
-func _wake_later(peer: int, cage: int, run: int) -> void:
-	await get_tree().create_timer(DARK_SECONDS).timeout
-	if not is_inside_tree() or run != _run:
+## Host: he stands before it with somebody on his shoulder. Who sits in it already stays a prisoner.
+func open_for(cage: int) -> void:
+	_doors[cage].unbolt()
+
+
+## Host: the door falls shut behind this player.
+func shut_in(peer: int, cage: int) -> void:
+	if not multiplayer.is_server():
 		return
+	_doors[cage].shut()
+	_lock_up(peer, cage)
+	# Whoever else stands in there (a friend who was just being let out) is a prisoner too.
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var other: Player = node as Player
+		var who: int = other.get_multiplayer_authority()
+		if not other.is_dead and other.carrier == null and not inside.has(who) and not is_outside(other.global_position, cage):
+			_lock_up(who, cage)
 	var player: Player = _player_of(peer)
-	_apply_awake.rpc(peer)
-	if player == null or player.is_dead:
-		return
-	# Also when a friend has opened the cage meanwhile: then they wake behind an open door.
-	var beside: float = 0.9 * maxi(inside.values().count(cage) - 1, 0)
-	player.respawn.rpc_id(peer, _at[cage] + STAND + Vector3(beside, 0.0, 0.0))
-	woke.emit(player)
+	if player != null:
+		woke.emit(player)
+
+
+func _lock_up(peer: int, cage: int) -> void:
+	_since[peer] = Time.get_ticks_msec()
+	_apply_shut_in.rpc(peer, cage)
 
 
 @rpc("authority", "call_local", "reliable")
-func _apply_taken(peer: int, cage: int) -> void:
+func _apply_shut_in(peer: int, cage: int) -> void:
 	inside[peer] = cage
-	asleep[peer] = true
 	_show_bolts()
-	if multiplayer.is_server():
-		_doors[cage].shut()
-	var player: Player = _player_of(peer)
-	if player == null:
-		return
-	Sfx.play_at(self, "hurt", player.global_position + Vector3.UP, 2.0, 0.9, 25.0)
-	# On every peer: the host asks its own copy whether somebody is hidden.
-	player.hiding.reset()
-	if player.is_multiplayer_authority():
-		player.input_locked = true
-		_level.call(&"blackout", "F2_CARD_TAKEN", DARK_SECONDS)
-
-
-@rpc("authority", "call_local", "reliable")
-func _apply_awake(peer: int) -> void:
-	asleep.erase(peer)
-	_show_bolts()
+	Sfx.play_at(self, "slam_metal", door_at(cage) + Vector3(0.5, 1.2, 0.0), 3.0, 0.9, 45.0)
 
 
 ## Host: the cage is open and whoever was in it is free.
@@ -147,21 +149,61 @@ func _apply_opened(cage: int) -> void:
 	_show_bolts()
 
 
+@rpc("authority", "call_local", "reliable")
+func _apply_out(peer: int) -> void:
+	inside.erase(peer)
+	_show_bolts()
+
+
+func _physics_process(delta: float) -> void:
+	_look_in -= delta
+	if _look_in > 0.0:
+		return
+	_look_in = LOOK_EVERY
+	# Who is free changes without a word from here: the last friend is caught, dies or leaves.
+	_show_bolts()
+	if multiplayer.is_server():
+		_let_go_of_those_outside()
+
+
+## A prisoner who is not in the cage any more (pushed through, moved by the story, dead) is nobody's prisoner.
+func _let_go_of_those_outside() -> void:
+	for peer: int in inside.keys():
+		if Time.get_ticks_msec() - int(_since.get(peer, 0)) < SETTLE_MSEC:
+			continue
+		var player: Player = _player_of(peer)
+		if player == null or player.is_dead or is_outside(player.global_position, inside[peer]):
+			var cage: int = inside[peer]
+			_apply_out.rpc(peer)
+			if not inside.values().has(cage):
+				open(cage)
+
+
+func is_outside(point: Vector3, cage: int) -> bool:
+	var off: Vector3 = (point - _at[cage]).abs()
+	return off.x > HALF.x or off.y > HALF.y or off.z > HALF.z
+
+
+## Whether somebody could come and open: alive, in no cage and not on his shoulder.
+func is_anybody_free() -> bool:
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if not player.is_dead and player.carrier == null and not inside.has(player.get_multiplayer_authority()):
+			return true
+	return false
+
+
 func _show_bolts() -> void:
-	var held: Array = []
-	for peer: int in inside:
-		if not asleep.has(peer):
-			held.append(inside[peer])
+	var nobody: bool = not is_anybody_free()
 	for index: int in _bolts.size():
-		_bolts[index].collision_layer = VehicleParts.LAYER if held.has(floori(index / 2.0)) else 0
+		var from_inside: bool = index % 2 == 1
+		var shown: bool = inside.values().has(floori(index / 2.0)) and (nobody or not from_inside)
+		_bolts[index].collision_layer = VehicleParts.LAYER if shown else 0
 
 
 ## Host: a checkpoint was loaded: nobody is held and nobody was caught yet.
 func reset() -> void:
-	_run += 1
-	taken.clear()
-	for peer: int in asleep.keys():
-		_apply_awake.rpc(peer)
+	catches.clear()
 	# All of them: the save may have been made while one was shut.
 	for cage: int in COUNT:
 		if inside.values().has(cage) or _doors[cage].is_locked:
@@ -171,8 +213,7 @@ func reset() -> void:
 func _on_peer_left(peer: int) -> void:
 	var cage: int = inside.get(peer, -1)
 	inside.erase(peer)
-	asleep.erase(peer)
-	taken.erase(peer)
+	catches.erase(peer)
 	_show_bolts()
 	# Nobody is left in it to work the bolt; a friend may stand inside.
 	if cage >= 0 and not inside.values().has(cage):
@@ -181,13 +222,12 @@ func _on_peer_left(peer: int) -> void:
 
 func _send_state(peer: int) -> void:
 	if multiplayer.is_server():
-		_apply_all.rpc_id(peer, inside, asleep)
+		_apply_all.rpc_id(peer, inside)
 
 
 @rpc("authority", "reliable")
-func _apply_all(held: Dictionary, sleeping: Dictionary) -> void:
+func _apply_all(held: Dictionary) -> void:
 	inside.assign(held)
-	asleep.assign(sleeping)
 	_show_bolts()
 
 
