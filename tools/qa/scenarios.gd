@@ -1546,16 +1546,23 @@ func farm_cage() -> void:
 	var level: Node3D = bot.level() as Node3D
 	var story: FarmsteadStory = bot.story() as FarmsteadStory
 	var cages: FarmCages = level.get(&"cages") as FarmCages
+	var carry: FarmCarry = level.get(&"carry") as FarmCarry
 	story._begin_search(Vector3(60.0, 0.1, -20.0))
 	bot.teleport(Vector3(60.0, 0.3, -12.0))
 	await bot.wait(0.3)
 	bot.look_at_point(Vector3(60.0, 1.4, -20.0))
 	bot.shot("before_the_farmer")
-	await bot.wait_for(func() -> bool: return cages.is_held(1), 40.0, "caught")
+	await bot.wait_for(func() -> bool: return carry.holds(1), 40.0, "caught")
+	var since: int = Time.get_ticks_msec()
+	await bot.wait(0.6)
 	bot.shot("caught")
-	await bot.wait(1.5)
-	bot.shot("dark")
-	await bot.wait(FarmCages.DARK_SECONDS + 1.5)
+	for index: int in 4:
+		await bot.wait(0.9)
+		bot.shot("carried_%d" % index)
+	await bot.wait_for(func() -> bool: return cages.is_held(1), 40.0, "in the cage")
+	bot.log_("in the cage after %.1f s" % ((Time.get_ticks_msec() - since) / 1000.0))
+	bot.shot("he_bolts_it")
+	await bot.wait(2.5)
 	bot.look_at_point(Vector3(12.6, 1.1, -69.7))
 	await bot.wait(0.3)
 	bot.shot("in_the_cage")
@@ -1633,7 +1640,8 @@ func net_farm() -> void:
 				hunters.farmer._catch(node as Player)
 	await bot.wait(1.2)
 	bot.shot("client_taken")
-	await bot.wait(FarmCages.DARK_SECONDS + 1.5)
+	await bot.wait_for(func() -> bool: return not cages.inside.is_empty(), 40.0, "in the cage on this side")
+	await bot.wait(1.5)
 	bot.log_("held: me=%s at %s dead=%s locked=%s" % [cages.is_held(bot.player().get_multiplayer_authority()), bot._where(), bot.player().is_dead, bot.player().input_locked])
 	var door: Door = level.get(&"farm").get_node(^"BarnCage1") as Door
 	if is_host:
@@ -1800,3 +1808,73 @@ func _keep_straight(bike: Vehicle, friend: RoadFriend, seconds: float, against: 
 		clock += bot.get_process_delta_time()
 	bot.key(&"move_left", false)
 	bot.key(&"move_right", false)
+
+
+## Two players: the client is caught and let out by the host. Then everything must work for them as before: take an
+## item, open a door, be seen and hunted by the farmer.
+func net_farm_freed() -> void:
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 30.0, "riverside on both")
+	await bot.wait(1.0)
+	var is_host: bool = bot.role == "host"
+	if is_host:
+		bot.main.call(&"_start_chapter", 2)
+	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory and bot.player() != null, 30.0, "farm on both")
+	await bot.wait(3.0)
+	var level: Node3D = bot.level() as Node3D
+	var story: FarmsteadStory = bot.story() as FarmsteadStory
+	var cages: FarmCages = level.get(&"cages") as FarmCages
+	var farmer: FarmsteadFarmer = (level.get(&"hunters") as FarmHunters).farmer
+	var mate: Player = null
+	for node: Node in bot.get_tree().get_nodes_in_group(&"players"):
+		if node != bot.player():
+			mate = node as Player
+	var caught: Player = mate if is_host else bot.player()
+	var peer: int = caught.get_multiplayer_authority()
+	if is_host:
+		bot.teleport(Vector3(12.6, 0.3, -67.6))
+		story._begin_search(Vector3(60.0, 0.1, -20.0))
+	else:
+		bot.teleport(Vector3(60.0, 0.3, -12.0))
+	await bot.wait(1.0)
+	if is_host:
+		# The one who helps is not to be caught as well.
+		var carry: FarmCarry = level.get(&"carry") as FarmCarry
+		farmer.is_out_of_play = func(who: int) -> bool: return who == 1 or cages.is_held(who) or carry.holds(who)
+		farmer._catch(caught)
+	await bot.wait_for(func() -> bool: return caught.carrier != null, 6.0, "caught")
+	await bot.wait(1.5)
+	if is_host:
+		bot.look_at_point(farmer.global_position + Vector3.UP * 2.0)
+	bot.shot("caught")
+	await bot.wait_for(func() -> bool: return cages.is_held(peer), 40.0, "in the cage")
+	bot.shot("bolted")
+	await bot.wait(1.0)
+	bot.log_("in: dead=%s locked=%s at %s" % [caught.is_dead, caught.input_locked, caught.global_position.snapped(Vector3.ONE * 0.1)])
+	if is_host:
+		var cage: int = cages.inside.get(peer, 0)
+		var door: Door = level.get(&"farm").get_node("BarnCage%d" % (cage + 1)) as Door
+		bot.teleport(door.global_position + Vector3(0.5, 0.3, 1.3))
+		await bot.wait(0.4)
+		await _farm_use("unbolt", door.global_position + Vector3(0.5, 1.1, 0.26), func() -> bool: return not cages.is_held(peer), 6.0)
+	await bot.wait_for(func() -> bool: return not cages.is_held(peer), 20.0, "let out")
+	bot.log_("out: dead=%s locked=%s spot=%s vehicle=%s" % [caught.is_dead, caught.input_locked, caught.hiding.spot, caught.vehicle])
+	if is_host:
+		farmer.process_mode = Node.PROCESS_MODE_DISABLED
+		await bot.wait(6.0)
+		farmer.process_mode = Node.PROCESS_MODE_INHERIT
+		farmer.global_position = Vector3(60.0, 0.1, -20.0)
+		farmer.rotation.y = PI
+		for index: int in 6:
+			await bot.wait(1.0)
+			if not is_instance_valid(caught):
+				return
+			bot.log_("farmer %s sees=%s held=%s mate at %s" % [Zorka.State.keys()[farmer.state], farmer.sees(peer), cages.is_held(peer), caught.global_position.snapped(Vector3.ONE * 0.1)])
+		return
+	bot.teleport(Vector3(41.5, 0.3, -6.0))
+	await bot.wait(0.5)
+	await _farm_fetch("fan_belt", Vector3(41.5, 0.1, -5.9))
+	bot.log_("belt taken: %s" % (bot.player().inventory.held_item() != null))
+	bot.teleport(Vector3(60.0, 0.3, -12.0))
+	await bot.wait(9.0)
+	bot.log_("end: held=%s at %s" % [cages.is_held(peer), bot._where()])

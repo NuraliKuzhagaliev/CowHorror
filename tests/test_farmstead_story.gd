@@ -56,7 +56,7 @@ func test_every_text_of_the_chapter_is_translated() -> void:
 	var before: String = TranslationServer.get_locale()
 	for locale: String in ["en", "ru"]:
 		TranslationServer.set_locale(locale)
-		for key: String in ["F2_GRP_IN_BATTERY", "F2_GRP_IN_WHEEL", "F2_GRP_IN_BELT", "F2_GRP_IN_KEYS", "F2_NOTE_TEXT", "F2_CARD_TAKEN", "F2_MSG_CORN"]:
+		for key: String in ["F2_GRP_IN_BATTERY", "F2_GRP_IN_WHEEL", "F2_GRP_IN_BELT", "F2_GRP_IN_KEYS", "F2_NOTE_TEXT", "F2_MSG_CAGE", "F2_MSG_CAGE_WAIT", "F2_MSG_FRIEND_CAGED", "F2_FARMER", "F2_IT_NO_MORE", "F2_MSG_CORN"]:
 			assert_ne(tr(key), key, "%s %s" % [locale, key])
 	TranslationServer.set_locale(before)
 
@@ -118,7 +118,7 @@ func test_the_farmer_gets_over_the_threshold_into_the_house() -> void:
 
 func test_the_whole_repair_the_third_crank_and_the_gate_end_the_chapter() -> void:
 	_story()._begin_search(FarmHunters.REST_AT)
-	_level.hunters.farmer.on_grab = func(_who: Player) -> bool: return true
+	_level.hunters.farmer.is_out_of_play = func(_who: int) -> bool: return true
 	_player.global_position = FarmPickup.AT + Vector3(0.0, 0.3, 3.0)
 	_level.pickup._apply_uncovered()
 	for step: FarmsteadRules.Step in [FarmsteadRules.Step.BELT, FarmsteadRules.Step.KEYS, FarmsteadRules.Step.BATTERY,
@@ -134,46 +134,28 @@ func test_the_whole_repair_the_third_crank_and_the_gate_end_the_chapter() -> voi
 		truck._begin_crank()
 		await wait_seconds(VehicleRules.CRANK_SECONDS + 0.2)
 	assert_eq(_story().phase, FarmsteadStory.Phase.ESCAPE, "it runs at the third try")
+	var farmer: FarmsteadFarmer = _level.hunters.farmer
+	farmer.global_position = FarmPickup.AT + Vector3(0.0, 0.1, 6.0)
+	await wait_physics_frames(2)
 	assert_true(_level.gate.try_break(9.0), "the gate gives way")
+	await wait_seconds(2.0)
+	assert_gt(farmer.global_position.x, FarmPickup.AT.x + 5.0, "he runs after them, nobody puts him there")
+	truck.release_rider(1)
+	await wait_physics_frames(3)
+	assert_false(farmer.is_at_the_last(), "somebody got out: he hunts again")
+	truck._on_interacted(_player)
+	await wait_physics_frames(3)
 	truck.global_position = Vector3(154.0, 0.3, -71.5)
 	await wait_seconds(FarmsteadStory.END_AFTER + 0.4)
 	assert_eq(_story().phase, FarmsteadStory.Phase.DONE)
-	assert_almost_eq(_level.hunters.farmer.global_position.x, _level.gate.global_position.x, 0.5, "he stands in the gate")
-
-
-func test_the_first_time_he_puts_you_in_a_cage_and_the_second_time_he_kills() -> void:
-	_level.hunters.wake_farmer(Vector3(60.0, 0.1, -60.0))
-	_player.global_position = Vector3(62.0, 0.2, -60.0)
-	await wait_physics_frames(2)
-	_level.hunters.farmer._catch(_player)
-	assert_false(_player.is_dead)
-	assert_true(_level.cages.is_held(1))
-	await wait_seconds(FarmCages.DARK_SECONDS + 0.3)
-	assert_lt(_player.global_position.distance_to(SteppeKit.marker(_level.farm, "cage_barn_01")), 1.0, "he wakes in the cage")
-	assert_false(_player.input_locked)
-	var door: Door = _level.farm.get_node(^"BarnCage1") as Door
-	assert_true(door.is_locked and not door.is_open)
-	_level.cages.open(0)
-	await wait_seconds(0.7)
-	assert_true(door.is_open)
-	assert_false(_level.cages.is_held(1))
-	_level.hunters.farmer._catch(_player)
-	assert_true(_player.is_dead)
-
-
-func test_a_cage_opened_in_the_dark_does_not_leave_the_player_frozen() -> void:
-	_level.cages.imprison(_player)
-	var bolts: Array[RepairPoint] = _level.cages._bolts
-	assert_eq(bolts[0].collision_layer, 0, "no bolt works before the prisoner wakes")
-	_level.cages.open(0)
-	assert_true(_level.cages.is_held(1), "nobody hunts a player who cannot move")
-	await wait_seconds(FarmCages.DARK_SECONDS + 0.3)
-	assert_false(_player.input_locked)
-	assert_false(_level.cages.is_held(1))
+	assert_almost_eq(farmer.global_position.x, _level.gate.global_position.x, 0.8, "he stands in the gate")
+	assert_gt((-farmer.global_basis.z).x, 0.9, "looking after them")
 
 
 func test_the_farmer_does_not_break_a_cage() -> void:
-	_level.cages.imprison(_player)
+	_player.global_position = _level.cages.bed(0)
+	_level.cages.shut_in(1, 0)
+	await wait_physics_frames(4)
 	var door: Door = _level.farm.get_node(^"BarnCage1") as Door
 	var farmer: FarmsteadFarmer = _level.hunters.farmer
 	_level.hunters.wake_farmer(door.global_position + Vector3(0.5, 0.1, 1.1))
@@ -184,23 +166,8 @@ func test_the_farmer_does_not_break_a_cage() -> void:
 	assert_true(door.is_locked and not door.is_open)
 
 
-func test_whoever_is_taken_out_of_a_hiding_place_is_not_hidden_on_any_machine() -> void:
-	# On the host the body of a friend: not its own authority.
-	var friend: Player = PLAYER.instantiate()
-	friend.name = "7"
-	friend.set_multiplayer_authority(7)
-	add_child_autofree(friend)
-	var spot: HideSpot = _level.get_tree().get_first_node_in_group(&"hide_spots") as HideSpot
-	assert_not_null(spot)
-	friend.hiding.spot = spot
-	spot.occupants.append(7)
-	_level.cages._apply_taken(7, 1)
-	assert_false(friend.hiding.is_hidden())
-	assert_false(spot.occupants.has(7))
-
-
 func test_a_prisoner_who_leaves_the_game_leaves_an_open_cage() -> void:
-	_level.cages._apply_taken(7, 1)
+	_level.cages.shut_in(7, 1)
 	var door: Door = _level.farm.get_node(^"BarnCage2") as Door
 	assert_true(door.is_locked)
 	_level.cages._on_peer_left(7)
@@ -218,7 +185,7 @@ func test_a_wrecked_truck_sends_the_team_back_to_the_checkpoint() -> void:
 
 func test_he_comes_for_the_truck_while_the_team_drives_off() -> void:
 	var farmer: FarmsteadFarmer = _level.hunters.farmer
-	farmer.on_grab = func(_who: Player) -> bool: return true
+	farmer.is_out_of_play = func(_who: int) -> bool: return true
 	_story()._begin_search(Vector3(80.0, 0.1, -60.0))
 	_story()._enter(FarmsteadStory.Phase.ESCAPE)
 	var before: float = farmer.global_position.distance_to(FarmPickup.AT)
@@ -271,13 +238,15 @@ func test_a_checkpoint_puts_the_repair_back_and_frees_everybody() -> void:
 	var pickup_state: Dictionary = _level.pickup.get_state()
 	var story_state: Dictionary = _story().get_state()
 	_level.pickup._apply_step(FarmsteadRules.Step.KEYS)
-	_level.cages.imprison(_player)
+	_level.cages.count_catch(1)
+	_level.cages.shut_in(1, 0)
 	_level.pickup.set_state(pickup_state)
 	_story().set_state(story_state)
 	assert_eq(_level.pickup.parts(), 1)
 	assert_false(_level.pickup.is_covered)
 	assert_eq(_story().phase, FarmsteadStory.Phase.SEARCH)
 	assert_false(_level.cages.is_held(1))
+	assert_true(_level.cages.catches.is_empty(), "he begins to count again")
 
 
 func test_the_dead_cows_turn_their_heads() -> void:
