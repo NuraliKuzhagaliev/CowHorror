@@ -133,6 +133,50 @@ Still not good:
   no hand turn or finger curl yet.
 - The neck ball is a sphere: cut edges of the collar can show for a frame in extreme poses (not seen in the captures).
 
+## Five-finger hands that hold things (2026-12-19, branch feat/hands)
+
+Replaces rows 1 and 2 of the table above and the first three "still not good" points.
+
+- **Model.** `art_source/characters/hands/build_hands.py` puts the same low-poly hand (five digits of three bones, a palm bone)
+  on all six characters, welded to the old wrist, in that character's skin colour. It can be run again on its own output.
+- **Grips are worked out once, not while playing.** `tools/hands/bake_grips.tscn` lays the hand on the real mesh of every item,
+  the bike's bar, a wheel's rim, a level and an upright bar, closes each finger joint until it touches and writes
+  `game/items/grip_book.tres` (`HandGrip`: contact point, palm, thumb, 16 angles). **Run it after changing an item's model, its
+  line in `ItemGrip.TABLE` or the hands**: everything about a minute, `-- bottle` only that one. A thing that is not in the book gets
+  a plain guess, and `test_item_grip` fails.
+- **Holding:** `HandRig` sets the finger bones, `PoseTargets.put_hand` places a palm on a thing, `InteractionPose` turns the wrist.
+- **Doors.** Every door has a `DoorHandle` on both faces (lever, pull, or the cage's own bar; `MapDoors.handle_kind` by the leaf's
+  name). The hand closes on it, rides along and lets go; a door opened by a player waits 0.16 s for the hand. Nobody who
+  stands still can follow a leaf a metre wide all the way, so `Door.swing_share` moves it slowly where the hand holds it (the first
+  part of opening, the last part of shutting) and quickly where it goes by itself. Out of reach the open palm goes out to meet it.
+  The gesture is `&"door"` (`Interactor.gesture_of`): a note beside a door is touched, not the handle.
+- **Reaching further than the arm** (`InteractionDriver._come_closer`): a teammate's body leans, goes ahead and puts the shoulder
+  out; the viewer's own body hardly moves (its chest would come into view), only the shoulder, which is out of sight, goes ahead.
+- **Busy hand:** with a torch or an item in the right hand the left one opens doors, takes and works; it puts the torch away for
+  that or leaves the barrel of a long gun. Both arms round one thing: no gesture. The item never leaves the right hand.
+- **Lowered hand** (looking down, a wall ahead): the item tips with the forearm (`HeldPose.LOWERED_TILT`), wrist 13 to 62 degrees.
+- **What the viewer holds** is on their own body's light layer, so it is lit like the hand, not black or burnt.
+- **Steering wheel:** no car model had one; `RideMarkers.add_car` builds it, it turns with the steering.
+- **Torch:** the own beam leaves out the own body (it burnt the hand white); a weak light by the eyes shows the hands instead.
+- **Patches in the beam on grass** were a shader error, not shadows: `psx_foliage` turned the normal of back faces a second time
+  (the engine already does it), so half of the cards were lit from behind. Their normals now also lean up and to the eye.
+- To look at it: `tools/capture_hands` (grips close up), `capture_holds` (items in game, wrist bend in degrees), `capture_doors`,
+  `capture_rides` (bike, car, truck), `capture_gestures`; QA bot scenario `beam`.
+
+### The bike at night (2026-12-20)
+
+- **Headlamp** (`BikeLamp`, on every bike, Arman's too): a housing with a glowing glass on the stem; the light comes out of the glass
+  and turns with the bars. Levels no longer hang a light in the air. Off on a wreck and on Arman's parked bike.
+- **One hand for the torch.** With the torch on, a rider's right hand leaves the bars for it, on every peer. `BikeBalance` (driver's
+  peer): the bike leans, turns that way and has to be steered against; 93% of the speed (Arman's pace), 75% of the steering; left alone for a few
+  seconds the rider puts a foot down. Both hands back: steady at once.
+- **Speed:** players' bikes are 8% faster than Arman (`VehicleRules.FRIEND_LEAD`; 6.48 against 6.0 m/s); on his bike he never goes over 6.
+- **Looking aside on a bike** the eye goes out over the shoulder (`CameraFeel.SIDE_LOOK_*`), else the own shoulder filled the view.
+- **Goal card** (`GoalHint`): 120 s on one objective without opening the notebook, then every 240 s, for 9 s; off with the hints setting.
+- To look at it: `tools/capture_bike_torch`, `capture_friend`; QA bot scenario `one_hand`.
+
+Still not good: the wrist of a hand on a low bar or a pistol bends up to about 55 degrees; the farmer and the cows have no new hands.
+
 ## Bodies passing through each other (2026-12-16, branch fix/first-person-hands)
 
 Pictures: `docs/images/body_collision/` (top row before, bottom after): a still cow 0.5 m and 1 m in front (flank), walking

@@ -292,3 +292,13 @@ The barn kit in the same archive was not used (left to the friend's map work).
 - **`Player.vehicle` is only set on that player's own machine.** On the host ask `Vehicle.occupants` or `Vehicle.of_peer`.
 - **Fixed for every chapter**: when a partner left and one living player remained, the host was thrown back to the checkpoint
   (`DeathDirector._on_peer_left`).
+
+## Hands (2026-12-19, branch `feat/hands`)
+
+- All six characters have five-finger hands; grips are baked (`game/items/grip_book.tres`). After changing an item's model or its line in
+  `ItemGrip.TABLE` run `godot --headless --path . res://tools/hands/bake_grips.tscn -- <item>`. How it works: `docs/CHARACTER_AUDIT.md`.
+- Bikes: the torch takes one hand off the bars and the bike must be balanced (`BikeBalance`); the headlamp is `BikeLamp`, never a loose
+  light; players ride 8% faster than Arman (`VehicleRules.FRIEND_LEAD`). After 2 minutes on one goal a card says which key shows it.
+- A packed array inside a `const` typed Dictionary stays a plain Array, and reading it as packed gives zeros. Use one flat packed array.
+- Bone poses after the modifiers can be read only during `Skeleton3D.skeleton_updated`.
+- In a shader with `cull_disabled` the engine turns the normal of back faces itself: never flip it again.
