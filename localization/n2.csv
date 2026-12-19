@@ -81,3 +81,41 @@ N2_HINT_ROTOR_2,Listen: something clinks near the rotor.,"Прислушайте
 N2_HINT_PETROL_0,We still need petrol.,Нам всё ещё нужен: бензин.
 N2_HINT_PETROL_1,Look around the farm for petrol.,Поищите на ферме: бензин.
 N2_HINT_PETROL_2,Listen: something clinks near petrol.,"Прислушайтесь: что-то звякает рядом, где бензин."
+F2_PROMPT_TARP,Lift the tarp,Поднять брезент
+F2_PROMPT_WHEEL_OFF,Take off the flat wheel,Снять спущенное колесо
+F2_PROMPT_BELT,Fit the fan belt,Надеть ремень генератора
+F2_PROMPT_KEYS,Put the key in,Вставить ключ
+F2_PROMPT_SACK,Lift the sackcloth,Поднять мешковину
+F2_PROMPT_UNBOLT,Open the cage,Открыть клетку
+F2_PROMPT_PRY,Work the bolt loose,Расшатать засов
+F2_ITEM_BELT,Fan belt,Ремень генератора
+F2_MSG_NEED,You do not have what it takes.,Нужной вещи у вас нет.
+F2_MSG_JACK_FIRST,Jack it up first.,Сначала поднимите домкратом.
+F2_MSG_OFF_FIRST,Take the flat wheel off first.,Сначала снимите спущенное колесо.
+F2_MSG_ON_FIRST,There is no wheel on it yet.,Колесо ещё не стоит.
+F2_MSG_CORN,The bell has gone quiet. Go back.,Колокольчик стих. Вернитесь.
+F2_MSG_TRUCK_LOST,The truck will not go any further.,Пикап дальше не поедет.
+F2_MSG_LIGHTS,L: headlights,L: фары
+F2_MSG_CAGE,You are locked in. The bolt is loose.,Вы заперты. Засов болтается.
+F2_CARD_TAKEN,Dark. Somebody is dragging you.,Темнота. Кто-то вас тащит.
+F2_OBJ_TRUCK,Repair the farmer's truck by the garage,Почините пикап фермера у гаража
+F2_OBJ_GATE,"Everybody in the truck, through the gate",Все в пикап и через ворота
+F2_NOTE_TITLE,The truck,Пикап
+F2_NOTE_TEXT,"{battery} battery
+{wheel} wheel, the tyre is flat
+{belt} fan belt, torn
+{keys} keys","{battery} аккумулятор
+{wheel} колесо спущено
+{belt} ремень порван
+{keys} ключи"
+F2_GRP_BACK,"The bell. It is behind us, in the corn. No way back.","Колокольчик. Он за нами, в кукурузе. Назад нельзя."
+F2_GRP_WHISTLE,That whistle was on the recording.,Этот свист был на записи.
+F2_GRP_TRUCK,"No battery, a flat tyre, the belt is torn. And no keys.","Аккумулятора нет, колесо спущено, ремень порван. И ключей нет."
+F2_GRP_IN_BATTERY,The battery is in.,Аккумулятор на месте.
+F2_GRP_IN_WHEEL,The wheel holds.,Колесо держится.
+F2_GRP_IN_BELT,The belt is on.,Ремень надет.
+F2_GRP_IN_KEYS,The key turns.,Ключ поворачивается.
+F2_GRP_FRIEND,It is Arman. He is dead. These are the wounds of an animal.,Это Арман. Он мёртв. Раны как от зверя.
+F2_GRP_FRIEND_CAGE,There is somebody under the sackcloth. It is Arman.,Там кто-то под мешковиной. Это Арман.
+F2_GRP_RUNS,It runs! Get in!,Завелась! Садитесь!
+F2_GRP_MIRROR,He is standing in the gate. Do you hear the bell beside him?,Он стоит в воротах. Слышите колокольчик рядом с ним?

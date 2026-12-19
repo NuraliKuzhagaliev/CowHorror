@@ -44,6 +44,7 @@ const CRASH_REPORT_COOLDOWN: float = 1.0
 ## MC section 10.2: 70 km/h on the road, 40 km/h off it; leave only below 5 km/h.
 const CAR_ROAD_SPEED: float = 70.0 / 3.6
 const CAR_OFFROAD_SPEED: float = 40.0 / 3.6
+const CAR_RUTS_SPEED: float = 18.0 / 3.6
 const EXIT_MAX_SPEED: float = 5.0 / 3.6
 ## Surfaces (floor metadata "surface") a car slows down on.
 const OFFROAD_SURFACES: Array[StringName] = [&"grass", &"hay"]
@@ -107,6 +108,8 @@ enum EngineState { OFF, CRANKING, RUNNING, STALLED }
 var can_start: Callable = Callable()
 var engine: EngineState = EngineState.OFF
 signal engine_changed(state: int)
+## On every peer: the hood, the glovebox or the cabin search changed.
+signal parts_changed
 ## True for a car that needs its ignition (the UAZ): fuel is burnt, the engine must be cranked, it can stall.
 @export var ignition_required: bool = false
 ## Cranks that only cough before the engine runs (the first start after a repair: 1, then the second crank runs).
@@ -125,6 +128,14 @@ signal seat_action_done(action: int, player: Player)
 ## The tank and the trunk of a car; null for a bike.
 var fuel: FuelTank
 var storage: VehicleStorage
+
+## A level's own car (set before it enters the tree): its body in place of the usual one (front to -Z), the size of the
+## solid box, and no pads of the usual car (hood, trunk, glovebox, filler).
+var own_body: Node3D
+var own_size: Vector3 = Vector3.ZERO
+## A rider keeps the eye height of somebody standing; under a low cab roof the two in front look from this much lower.
+var cab_eye_drop: float = 0.0
+var exhaust_color: Color = Color(0.5, 0.5, 0.52, 0.6)
 
 ## Moves the wheels and the front fork; its measured steering also drives the rider's lean.
 var limb: LimbAnimator
@@ -245,6 +256,8 @@ static func surface_speed_cap(vehicle_kind: Kind, floor_surface: StringName, top
 		return VehicleRules.bike_cap(floor_surface, top)
 	if vehicle_kind == Kind.CAR and OFFROAD_SURFACES.has(floor_surface):
 		return minf(top, CAR_OFFROAD_SPEED)
+	if vehicle_kind == Kind.CAR and floor_surface == &"deep_ruts":
+		return minf(top, CAR_RUTS_SPEED)
 	return top
 
 
@@ -281,7 +294,8 @@ func _ready() -> void:
 	if fuel != null:
 		fuel.emptied.connect(_on_fuel_empty)
 	if kind == Kind.CAR:
-		_build_parts()
+		if own_body == null:
+			_build_parts()
 		var dash: VehicleDash = VehicleDash.new()
 		dash.name = "Dash"
 		dash.vehicle = self
@@ -440,7 +454,8 @@ func _simulate(delta: float) -> void:
 	velocity.x = forward.x * speed
 	velocity.z = forward.z * speed
 	velocity.y = -1.0 if is_on_floor() else velocity.y - GRAVITY * delta
-	if kind == Kind.BIKE:
+	# A car with a body of its own drives on ground with low ledges too (the artist's farm).
+	if kind == Kind.BIKE or own_size != Vector3.ZERO:
 		_step_up(forward * signf(speed) * maxf(absf(speed) * delta, STEP_PROBE))
 	move_and_slide()
 	if get_slide_collision_count() > 0:
@@ -466,7 +481,8 @@ func _step_up(ahead: Vector3) -> void:
 	var height: float = STEP_HEIGHT + landing.get_travel().y
 	if height > 0.01:
 		global_position.y += height + 0.01
-		speed *= STEP_SPEED_KEPT
+		if kind == Kind.BIKE:
+			speed *= STEP_SPEED_KEPT
 
 
 ## Host: puts this player in the saddle of an empty vehicle.
@@ -1130,6 +1146,18 @@ func _restore_extras(state: Dictionary) -> void:
 	coughs_left = clampi(int(state.get("coughs", coughs_left)) if (state.get("coughs", 0) is int or state.get("coughs", 0) is float) else coughs_left, 0, 4)
 	_apply_parts.rpc(str(state.get("hood", false)) == "true", str(state.get("glovebox", false)) == "true", str(state.get("cabin", false)) == "true")
 	_apply_lights.rpc(false)
+	# What was found before the save is out of its hiding place again; where it lies or who has it, it tells itself.
+	if glovebox_opened:
+		_let_out(glovebox_items)
+	if cabin_searched:
+		_let_out(cabin_items)
+
+
+func _let_out(names: Array[String]) -> void:
+	for item_name: String in names:
+		var item: WorldItem = get_parent().get_node_or_null(item_name) as WorldItem
+		if item != null and item.dormant:
+			_apply_reveal.rpc(item.get_path())
 
 
 ## The host's restore, sent to everybody. The driver may hold the authority, so any peer may receive it, from the host only.
@@ -1362,6 +1390,7 @@ func _apply_parts(hood: bool, glovebox: bool, cabin: bool) -> void:
 		_hood_lid.visible = hood
 	glovebox_opened = glovebox
 	cabin_searched = cabin
+	parts_changed.emit()
 
 
 # ---- seat cycling ----------------------------------------------------------------------------------
@@ -1486,13 +1515,15 @@ func _report_gate(path: NodePath, hit_speed: float) -> void:
 
 func _build_body() -> void:
 	var size: Vector3 = Vector3(0.5, 1.0, 1.9) if kind == Kind.BIKE else Vector3(1.9, 1.1, 4.0)
+	if own_size != Vector3.ZERO:
+		size = own_size
 	var shape: CollisionShape3D = CollisionShape3D.new()
 	var box: BoxShape3D = BoxShape3D.new()
 	box.size = size
 	shape.shape = box
 	shape.position.y = size.y / 2.0
 	add_child(shape)
-	var model: Node3D = PsxMaterial.spawn(BIKE_MODEL if kind == Kind.BIKE else CAR_MODEL)
+	var model: Node3D = own_body if own_body != null else PsxMaterial.spawn(BIKE_MODEL if kind == Kind.BIKE else CAR_MODEL)
 	add_child(model)
 	_bike_look = model
 	limb = LimbAnimator.attach(model, self, LimbAnimator.Kind.BICYCLE if kind == Kind.BIKE else LimbAnimator.Kind.CAR)
@@ -1504,7 +1535,7 @@ func _build_body() -> void:
 		_build_lights()
 		_hood_lid = Graybox.visual(self, Vector3(1.5, 0.05, 0.9), Vector3(0.0, 1.1, -1.45), Color(0.3, 0.3, 0.2))
 		_hood_lid.visible = false
-	_exhaust = Vfx.smoke(self, Color(0.5, 0.5, 0.52, 0.6), 6, 0.3)
+	_exhaust = Vfx.smoke(self, exhaust_color, 6, 0.3)
 	_exhaust.position = Vector3(0.0, 0.5, 1.9 if kind == Kind.CAR else 0.8)
 	_engine = Sfx.make_loop("engine_bike" if kind == Kind.BIKE else "engine_car", self, -6.0, 45.0)
 
@@ -1523,6 +1554,19 @@ func _build_lights() -> void:
 		lamp.visible = false
 		add_child(lamp)
 		_lights.append(lamp)
+	# The lamps sit so low that they only graze the ground: this one, over the bonnet, shows what the wheels come to.
+	var wash: SpotLight3D = SpotLight3D.new()
+	wash.name = "HeadlightGround"
+	wash.position = Vector3(0.0, 1.9, -2.4)
+	wash.rotation.x = deg_to_rad(-28.0)
+	wash.spot_range = 20.0
+	wash.spot_angle = 42.0
+	wash.light_energy = 3.0
+	wash.light_color = Color(1.0, 0.95, 0.8)
+	wash.shadow_enabled = false
+	wash.visible = false
+	add_child(wash)
+	_lights.append(wash)
 	_lit_area = LitArea.new()
 	_lit_area.name = "HeadlightGlow"
 	_lit_area.size = Vector3(3.5, 3.0, 6.0)

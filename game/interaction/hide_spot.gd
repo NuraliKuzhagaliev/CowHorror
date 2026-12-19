@@ -17,6 +17,8 @@ enum Kind { OTHER, LOCKER, UNDER_BED, DESK, HAY, TALL_GRASS }
 @export var capacity: int = 1
 ## Height of the eyes inside: low for a bed.
 @export var eye_height: float = 1.55
+## The place is part of the map already: nothing is drawn for it.
+@export var bare: bool = false
 @export var colour: Color = Color(0.25, 0.2, 0.15)
 
 ## Host and everyone: peer ids in the spot, in the order they entered.
@@ -134,6 +136,8 @@ func _build_look() -> void:
 		[Vector3(size.x / 2.0 + WALL / 2.0, size.y / 2.0, 0.0), Vector3(WALL, size.y, size.z)],
 		[Vector3(0.0, size.y + WALL / 2.0, 0.0), Vector3(size.x + 2.0 * WALL, WALL, size.z + 2.0 * WALL)],
 	]
+	if bare:
+		parts.clear()
 	for part: Array in parts:
 		var mesh: BoxMesh = BoxMesh.new()
 		mesh.size = part[1]

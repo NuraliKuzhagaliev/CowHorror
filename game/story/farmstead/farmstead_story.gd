@@ -1,0 +1,370 @@
+class_name FarmsteadStory
+extends Node
+## Chapter 2 on the artist's farm (docs/story/SCRIPT_2026-12-16.md, docs/chapters/ch2_farmstead.md): out of the corn, the
+## farmer with the sack, the truck under the tarp, four parts in any order (each one a checkpoint), the engine that
+## starts at the third try, the gate. Every decision is the host's.
+
+signal phase_changed(phase: Phase)
+
+enum Phase { ARRIVE, MEETING, SEARCH, START, ESCAPE, DONE }
+
+const LEVEL_INDEX: int = 14
+const OBJECTIVES: Dictionary[Phase, String] = {
+	Phase.ARRIVE: "N2_OBJ_HELP", Phase.MEETING: "N2_OBJ_HIDE", Phase.SEARCH: "F2_OBJ_TRUCK", Phase.START: "N2_OBJ_START",
+	Phase.ESCAPE: "F2_OBJ_GATE",
+}
+## The man with the sack sets off when somebody is this far inside the fence (z), and drops it all if one comes near.
+const YARD_Z: float = -1.5
+const SEEN_BY_HIM: float = 6.0
+const WHISTLE_LINE_AFTER: float = 9.0
+const CRANK_PULLS: float = 60.0
+const ALL_IN_EVERY: float = 12.0
+## The truck is out of the farm this far east.
+const OUT_X: float = 146.0
+const END_AFTER: float = 3.0
+## While the team drives off he sets out for the truck again this often (a new call makes him stop and listen first).
+const COMES_EVERY: float = 5.0
+## The line comes when the title card is gone.
+const ARRIVE_LINE_AFTER: float = 5.0
+## A wreck or an empty tank: so long to see it, then back to the checkpoint.
+const LOST_AFTER: float = 3.0
+const LAST_LIGHT: float = 5.0
+const LAST_LIGHT_REACH: float = 14.0
+const SPAWN_BY_TRUCK: Vector3 = Vector3(104.0, 0.35, -65.0)
+const BELL_AT: Vector3 = Vector3(84.0, 1.2, 26.0)
+
+var phase: Phase = Phase.ARRIVE
+var phase_time: float = 0.0
+var narrator: StoryNarrator
+var body_found: bool = false
+
+var _level: Node3D
+var _pickup: FarmPickup
+var _hunters: FarmHunters
+var _cages: FarmCages
+var _walk: SackWalk
+var _gate: VehicleBreakable
+var _arrive_said: bool = false
+var _whistle_said: bool = false
+var _look_in: float = 0.0
+var _all_in: float = 0.0
+var _out_for: float = -1.0
+var _comes_in: float = 0.0
+var _lost_for: float = 0.0
+var _health_out: float = 0.0
+var _is_finished: bool = false
+
+
+func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> void:
+	_level = level
+	narrator = story_narrator
+	_pickup = parts["pickup"] as FarmPickup
+	_hunters = parts["hunters"] as FarmHunters
+	_cages = parts["cages"] as FarmCages
+	_walk = parts["walk"] as SackWalk
+	_gate = parts["gate"] as VehicleBreakable
+	add_to_group(&"stateful")
+	_hunters.farmer.on_grab = _cages.imprison
+	_hunters.farmer.is_out_of_play = _cages.is_held
+	_hunters.corn_warned.connect(_on_corn)
+	_cages.woke.connect(_on_woke)
+	_walk.finished.connect(_on_sack_delivered)
+	(parts["heads"] as CarcassHeads).mooed.connect(_on_moo)
+	_pickup.uncovered.connect(_on_uncovered)
+	_pickup.part_installed.connect(_on_part)
+	_pickup.cranked.connect(_on_crank)
+	_pickup.engine_started.connect(_on_engine)
+
+
+func _ready() -> void:
+	set_physics_process(multiplayer.is_server())
+
+
+func _physics_process(delta: float) -> void:
+	tick(delta)
+
+
+## What DreadDirector asks of a story.
+func dread_cow_shown() -> bool:
+	return _hunters.cow.visible
+
+
+func dread_quiet() -> bool:
+	return phase == Phase.MEETING or phase >= Phase.ESCAPE
+
+
+func dread_corn() -> bool:
+	return false
+
+
+## Host: one step of the story. With nobody in the world nothing moves.
+func tick(delta: float) -> void:
+	var team: Array[Player] = Graybox.players(get_tree())
+	if not multiplayer.is_server() or team.is_empty() or _is_finished:
+		return
+	phase_time += delta
+	_hunters.tick(delta, team, func(player: Player) -> bool:
+		return phase >= Phase.ESCAPE or _cages.is_held(player.get_multiplayer_authority()))
+	match phase:
+		Phase.ARRIVE:
+			_arrive(team)
+		Phase.MEETING:
+			_meet(team)
+		Phase.SEARCH, Phase.START:
+			_keep_an_eye_on_the_truck(delta)
+		Phase.ESCAPE:
+			_escape(team, delta)
+
+
+func _enter(next: Phase) -> void:
+	phase = next
+	phase_time = 0.0
+	if OBJECTIVES.has(next) and Notebook.current != null:
+		Notebook.current.set_objective(OBJECTIVES[next])
+	phase_changed.emit(next)
+
+
+# ---- the corn and the man with the sack ----------------------------------------------------------------
+
+func _arrive(team: Array[Player]) -> void:
+	if not _arrive_said and phase_time >= ARRIVE_LINE_AFTER:
+		_arrive_said = true
+		narrator.cue("ai:cow_bell", BELL_AT, 0.0, 0.9, 60.0)
+		narrator.player_line("F2_GRP_BACK", team[0].global_position)
+	for player: Player in team:
+		if player.global_position.z < YARD_Z:
+			_enter(Phase.MEETING)
+			_play_walk.rpc()
+			return
+
+
+@rpc("authority", "call_local", "reliable")
+func _play_walk() -> void:
+	_walk.play()
+
+
+@rpc("authority", "call_local", "reliable")
+func _stop_walk() -> void:
+	_walk.stop()
+
+
+func _meet(team: Array[Player]) -> void:
+	if not _whistle_said and phase_time >= WHISTLE_LINE_AFTER:
+		_whistle_said = true
+		narrator.player_line("F2_GRP_WHISTLE", _walk.global_position)
+	if not _walk.is_playing:
+		return
+	for player: Player in team:
+		if player.global_position.distance_to(_walk.global_position) <= SEEN_BY_HIM and not player.hiding.is_hidden():
+			var at: Vector3 = _walk.global_position
+			_stop_walk.rpc()
+			_begin_search(at)
+			return
+
+
+## On every peer (each walks him itself); the host goes on with the story.
+func _on_sack_delivered() -> void:
+	if multiplayer.is_server() and phase == Phase.MEETING:
+		_begin_search(FarmHunters.REST_AT)
+
+
+func _begin_search(farmer_at: Vector3) -> void:
+	_hunters.wake_farmer(farmer_at)
+	_hunters.tune(_pickup.parts())
+	_look_in = FarmsteadRules.by_parts(FarmsteadRules.LOOK_EVERY, _pickup.parts())
+	_enter(Phase.SEARCH)
+
+
+# ---- the truck -------------------------------------------------------------------------------------------
+
+func _on_uncovered() -> void:
+	if multiplayer.is_server():
+		narrator.player_line("F2_GRP_TRUCK", _pickup.vehicle.global_position)
+		_write_checklist()
+
+
+func _write_checklist() -> void:
+	if Notebook.current != null:
+		Notebook.current.set_page("f2_truck", "F2_NOTE_TITLE", "F2_NOTE_TEXT", _pickup.checklist())
+
+
+## The farmer comes to look at the truck, the more often the more is in it.
+func _keep_an_eye_on_the_truck(delta: float) -> void:
+	_look_in -= delta
+	if _look_in <= 0.0:
+		_look_in = FarmsteadRules.by_parts(FarmsteadRules.LOOK_EVERY, _pickup.parts())
+		_hunters.farmer.patrol_towards(_pickup.vehicle.global_position)
+
+
+func _on_part(part: StringName) -> void:
+	if not multiplayer.is_server():
+		return
+	var parts: int = _pickup.parts()
+	narrator.player_line("F2_GRP_IN_%s" % String(part).to_upper(), _pickup.vehicle.global_position)
+	_hunters.tune(parts)
+	_write_checklist()
+	if parts == FarmsteadRules.PARTS.size() and phase < Phase.START:
+		_enter(Phase.START)
+	if CheckpointService.current != null:
+		CheckpointService.current.reach(_level, "cp2_%d" % parts, SPAWN_BY_TRUCK, LEVEL_INDEX)
+
+
+## Every try of the starter is heard all over the farm.
+func _on_crank() -> void:
+	if multiplayer.is_server() and phase < Phase.ESCAPE:
+		NoiseSystem.report(_pickup.vehicle.global_position, CRANK_PULLS, NoiseSystem.Kind.ENGINE)
+		_hunters.farmer.investigate(_pickup.vehicle.global_position)
+
+
+func _on_engine() -> void:
+	if multiplayer.is_server() and phase < Phase.ESCAPE:
+		narrator.player_line("F2_GRP_RUNS", _pickup.vehicle.global_position)
+		_enter(Phase.ESCAPE)
+		narrator.message("F2_MSG_LIGHTS")
+
+
+# ---- what is found, who is caught ------------------------------------------------------------------------
+
+## Host: somebody lifted the sackcloth in the barn (the level's interactable).
+func find_body(at: Vector3) -> void:
+	if not multiplayer.is_server() or body_found:
+		return
+	body_found = true
+	narrator.player_line("F2_GRP_FRIEND", at)
+
+
+func _on_woke(player: Player) -> void:
+	player.show_message("F2_MSG_CAGE")
+	if not body_found:
+		body_found = true
+		narrator.player_line("F2_GRP_FRIEND_CAGE", player.global_position)
+
+
+func _on_moo(at: Vector3) -> void:
+	narrator.cue("ai:cow_far", at + Vector3.UP, 4.0, 0.8, 70.0)
+	_hunters.farmer.investigate(at)
+
+
+func _on_corn(player: Player) -> void:
+	player.show_message("F2_MSG_CORN")
+	narrator.cue("ai:cow_bell", player.global_position + Vector3(6.0, 1.0, 6.0), 2.0, 0.8, 40.0)
+
+
+# ---- the way out -----------------------------------------------------------------------------------------
+
+func _escape(team: Array[Player], delta: float) -> void:
+	var truck: Vehicle = _pickup.vehicle
+	_comes_in -= delta
+	if _comes_in <= 0.0 and _out_for < 0.0:
+		_comes_in = COMES_EVERY
+		_hunters.farmer.investigate(truck.global_position)
+	if _out_for < 0.0 and _is_lost(truck, delta):
+		return
+	if truck.global_position.x < OUT_X:
+		return
+	# By the seats, which the host keeps: `Player.vehicle` is only set on the machine of that player.
+	var aboard: int = team.filter(func(player: Player) -> bool: return truck.occupants.has(player.get_multiplayer_authority())).size()
+	if aboard < team.size():
+		_all_in -= delta
+		if _all_in <= 0.0:
+			_all_in = ALL_IN_EVERY
+			narrator.message("N2_MSG_ALL_IN")
+		return
+	if _out_for < 0.0:
+		_out_for = 0.0
+		_health_out = truck.health
+		_look_back()
+	_out_for += delta
+	if _out_for >= END_AFTER:
+		_finish()
+
+
+## Without the truck there is no way out: the team starts again from the last part.
+func _is_lost(truck: Vehicle, delta: float) -> bool:
+	if not truck.is_wrecked and truck.fuel.litres > 0.0:
+		return false
+	if _lost_for == 0.0:
+		narrator.message("F2_MSG_TRUCK_LOST")
+	var before: float = _lost_for
+	_lost_for += delta
+	if before < LOST_AFTER and _lost_for >= LOST_AFTER and DeathDirector.current != null:
+		DeathDirector.current.start_again()
+	return true
+
+
+## The last look: he stands in the broken gate with his lantern and beside him in the dark a bell rings.
+func _look_back() -> void:
+	var gate: Vector3 = _gate.global_position * Vector3(1.0, 0.0, 1.0)
+	_stand_in_the_gate.rpc(gate)
+	narrator.player_line("F2_GRP_MIRROR", _pickup.vehicle.global_position)
+	narrator.cue("ai:cow_bell", gate + Vector3(1.0, 1.0, 3.0), 6.0, 0.9, 90.0)
+
+
+@rpc("authority", "call_local", "reliable")
+func _stand_in_the_gate(at: Vector3) -> void:
+	var farmer: FarmsteadFarmer = _hunters.farmer
+	farmer.visible = true
+	farmer.process_mode = Node.PROCESS_MODE_DISABLED
+	farmer.global_position = at
+	farmer.rotation.y = -PI / 2.0
+	farmer.reset_physics_interpolation()
+	# Seen from a truck that drives off: the lantern shines on him and into the gateway.
+	var lantern: OmniLight3D = farmer.get_node(^"Lantern").get_child(0) as OmniLight3D
+	lantern.light_energy = LAST_LIGHT
+	lantern.omni_range = LAST_LIGHT_REACH
+
+
+func _finish() -> void:
+	_is_finished = true
+	var director: ChapterDirector = ChapterDirector.current
+	if director != null:
+		director.set_flag(&"car_health", _health_out)
+		director.set_flag(&"has_shotgun", _pickup.vehicle.cabin_searched)
+		director.set_flag(&"shells", _pickup.spare_shells())
+	_enter(Phase.DONE)
+	var scene: CutscenePlayer = CutscenePlayer.play_story_scene(_level, FarmsteadScenes.TO_VILLAGE, {"origin": _pickup.vehicle.global_position})
+	if scene != null:
+		scene.finished.connect(_complete.unbind(2), CONNECT_ONE_SHOT)
+	else:
+		_complete()
+
+
+func _complete() -> void:
+	if ChapterDirector.current != null:
+		_complete_deferred.call_deferred()
+
+
+func _complete_deferred() -> void:
+	ChapterDirector.current.complete_chapter(FarmsteadRules.CHAPTER)
+
+
+# ---- checkpoints -----------------------------------------------------------------------------------------
+
+func get_state() -> Dictionary:
+	return {"phase": int(phase), "body_found": body_found}
+
+
+## Host (a checkpoint reload). The meeting is played once; after it he walks his round, far from where they get up.
+func set_state(state: Dictionary) -> void:
+	if not multiplayer.is_server():
+		return
+	var saved: Variant = state.get("phase", 0)
+	var back_to: int = clampi(int(saved), 0, Phase.START) if saved is int or saved is float else 0
+	body_found = str(state.get("body_found", false)) == "true"
+	_is_finished = false
+	_out_for = -1.0
+	_lost_for = 0.0
+	_comes_in = 0.0
+	_all_in = 0.0
+	_whistle_said = back_to > Phase.MEETING
+	_arrive_said = back_to > Phase.ARRIVE
+	_stop_walk.rpc()
+	_cages.reset()
+	_hunters.reset()
+	if back_to <= Phase.MEETING:
+		_hunters.rest_farmer()
+		_enter(Phase.ARRIVE)
+		return
+	_begin_search(FarmHunters.REST_AT)
+	if back_to == Phase.START:
+		_enter(Phase.START)

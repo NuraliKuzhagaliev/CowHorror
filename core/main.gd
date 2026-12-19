@@ -19,6 +19,8 @@ const LEVELS: Array[String] = [
 	"res://levels/riverside_road/riverside_road.tscn",
 	# Chapter 1 after the time skip: the embankment road, the lone tree, the herd and the corn (index 13).
 	"res://levels/steppe_road/steppe_road.tscn",
+	# The artist's farm: chapter 2 is played here (index 14; Chapters.TABLE).
+	"res://levels/farmstead/farmstead.tscn",
 ]
 const BARN_LEVEL: int = 3
 const SPAWN_POINT: Vector3 = Vector3(0.0, 0.0, 9.0)

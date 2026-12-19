@@ -155,7 +155,7 @@ func test_headlights_are_a_state_with_two_cones_and_a_lit_box() -> void:
 	for node: Node in car.get_children():
 		if node is SpotLight3D:
 			lamps.append(node as SpotLight3D)
-	assert_eq(lamps.size(), 2)
+	assert_eq(lamps.size(), 3)
 	assert_almost_eq(lamps[0].spot_range, 35.0, 0.01)
 	assert_almost_eq(lamps[0].spot_angle, 20.0, 0.01, "a 40 degree cone is a 20 degree half angle")
 	assert_false(car.lights_on)

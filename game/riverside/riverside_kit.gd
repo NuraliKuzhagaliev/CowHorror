@@ -35,7 +35,6 @@ const SPAWN_YAW: float = 0.3
 
 const CORN_GONE: float = 1.3
 const CORN_WHOLE: float = 3.5
-const DOOR: PackedScene = preload("res://game/interaction/door.tscn")
 ## The model's door leaves and how far to turn each so that it runs along +X from its hinge, as `Door` expects.
 const DOORS: Dictionary[String, float] = {
 	"azs_door_wc": 0.0,
@@ -106,7 +105,7 @@ static func place_far(parent: Node3D) -> Node3D:
 	_open_bridge_exit(holder)
 	_lead_wall_round_the_holes(holder)
 	for door_name: String in DOORS:
-		_hang_door(holder, door_name, DOORS[door_name])
+		MapDoors.hang(holder, door_name, door_name.trim_prefix("azs_").to_pascal_case(), DOORS[door_name])
 	_close_shop_ceiling(holder)
 	return holder
 
@@ -129,39 +128,6 @@ static func _close_shop_ceiling(holder: Node3D) -> void:
 	holder.add_child(patch)
 
 
-## Turns a fixed leaf of the model into a `Door` (E to open) that keeps the artist's mesh.
-static func _hang_door(holder: Node3D, leaf_name: String, turn: float) -> void:
-	var leaf: MeshInstance3D = holder.find_child(leaf_name, true, false) as MeshInstance3D
-	if leaf == null:
-		push_error("RiversideKit: no door '%s' in the model" % leaf_name)
-		return
-	var at: Transform3D = _in_holder(leaf, holder)
-	# The leaf's box as seen from the door (x from the hinge, y up, z through).
-	var box: AABB = Transform3D(Basis(Vector3.UP, -turn), Vector3.ZERO) * leaf.get_aabb()
-	var door: Door = DOOR.instantiate() as Door
-	door.name = leaf_name.trim_prefix("azs_").to_pascal_case()
-	door.transform = at * Transform3D(Basis(Vector3.UP, turn), Vector3.ZERO)
-	var panel: Node3D = door.get_node(^"Panel") as Node3D
-	panel.position = box.get_center()
-	var shape: BoxShape3D = BoxShape3D.new()
-	shape.size = box.size
-	(panel.get_node(^"CollisionShape3D") as CollisionShape3D).shape = shape
-	var flat: MeshInstance3D = panel.get_node(^"Mesh") as MeshInstance3D
-	var skin: MeshInstance3D = MeshInstance3D.new()
-	skin.name = "Skin"
-	skin.mesh = leaf.mesh
-	for surface: int in leaf.mesh.get_surface_count():
-		skin.set_surface_override_material(surface, leaf.get_surface_override_material(surface))
-	skin.material_override = leaf.material_override
-	skin.transform = Transform3D(Basis(Vector3.UP, -turn), -panel.position)
-	panel.remove_child(flat)
-	flat.free()
-	panel.add_child(skin)
-	leaf.get_parent().remove_child(leaf)
-	leaf.free()
-	holder.add_child(door)
-
-
 static func _place_model(parent: Node3D, scene: PackedScene, holder_name: String) -> Node3D:
 	var holder: Node3D = Node3D.new()
 	holder.name = holder_name
@@ -178,16 +144,6 @@ static func _place_model(parent: Node3D, scene: PackedScene, holder_name: String
 	build_lights_and_led(holder)
 	parent.add_child(holder)
 	return holder
-
-
-## A node's transform in the holder's frame (the model's own coordinates), before anything is in the tree.
-static func _in_holder(node: Node3D, holder: Node3D) -> Transform3D:
-	var at: Transform3D = node.transform
-	var up: Node = node.get_parent()
-	while up != holder:
-		at = (up as Node3D).transform * at
-		up = up.get_parent()
-	return at
 
 
 static func _calm_neon(model: Node3D) -> void:
@@ -207,7 +163,7 @@ static func _lead_wall_round_the_holes(holder: Node3D) -> void:
 		return
 	for node: Node in shapes:
 		var collision: CollisionShape3D = node as CollisionShape3D
-		var at: Transform3D = _in_holder(collision, holder)
+		var at: Transform3D = MapDoors.in_holder(collision, holder)
 		var shape: ConcavePolygonShape3D = (collision.shape as ConcavePolygonShape3D).duplicate()
 		var faces: PackedVector3Array = shape.get_faces()
 		var kept: PackedVector3Array = []
@@ -242,7 +198,7 @@ static func _open_bridge_exit(holder: Node3D) -> void:
 		return
 	for node: Node in shapes:
 		var collision: CollisionShape3D = node as CollisionShape3D
-		var at: Transform3D = _in_holder(collision, holder)
+		var at: Transform3D = MapDoors.in_holder(collision, holder)
 		var shape: ConcavePolygonShape3D = (collision.shape as ConcavePolygonShape3D).duplicate()
 		var faces: PackedVector3Array = shape.get_faces()
 		var kept: PackedVector3Array = []

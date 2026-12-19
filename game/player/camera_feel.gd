@@ -112,6 +112,8 @@ func _update_ride(delta: float) -> void:
 	else:
 		_ride_eye_local = Vector3.INF
 		_ride_height = INF
+		if player.seat < 2:
+			eye.y -= ride.cab_eye_drop
 	global_transform = Transform3D(Basis.from_euler(Vector3(head.global_rotation.x, yaw, rotation.z)), eye)
 
 

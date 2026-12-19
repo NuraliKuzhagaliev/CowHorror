@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3]
+
+[sub_resource type="TorusMesh" id="m0"]
+inner_radius = 0.15
+outer_radius = 0.18
+rings = 14
+ring_segments = 4
+
+[sub_resource type="StandardMaterial3D" id="c0"]
+albedo_color = Color(0.07, 0.07, 0.075, 1)
+
+[node name="Model" type="Node3D"]
+
+[node name="P0" type="MeshInstance3D" parent="."]
+transform = Transform3D(1.2, 0, 0, 0, 1, 0, 0, 0, 0.8, 0, 0.02, 0)
+mesh = SubResource("m0")
+surface_material_override/0 = SubResource("c0")

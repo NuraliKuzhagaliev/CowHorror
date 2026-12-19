@@ -9,13 +9,6 @@ const FLOOR_FROM: Vector2 = Vector2(-62.0, -70.0)
 const FLOOR_SIZE: Vector2 = Vector2(584.0, 270.0)
 const FADE_SECONDS: float = 1.2
 const BLACK_SECONDS: float = 1.8
-## The night as in the riverside level.
-const SKY: Color = Color(0.039, 0.051, 0.078)
-const AMBIENT: Color = Color(0.11, 0.133, 0.188)
-const FOG: Color = Color(0.078, 0.102, 0.141)
-const NIGHT_SKY_TOP: Color = Color(0.012, 0.017, 0.042)
-const NIGHT_CLOUD: Color = Color(0.17, 0.2, 0.31)
-const NIGHT_MOON: Color = Color(0.75, 0.82, 1.0)
 
 var story: SteppeStory
 var steppe: Node3D
@@ -25,8 +18,6 @@ var spawn_step: Vector3 = Vector3(0.0, 0.0, 1.0)
 ## Always night here.
 var is_night: bool = true
 
-var _environment: Environment
-var _sky_material: ShaderMaterial
 var _black: ColorRect
 var _title: Label
 
@@ -36,7 +27,7 @@ func _ready() -> void:
 	# Four players side by side across the road (the guardrails stand at its edges).
 	spawn_point = SteppeKit.marker(steppe, "spawn_loc03") + Vector3(0.0, 0.3, -1.3)
 	_build_safety_floor()
-	_build_sky()
+	SteppeNight.build(self)
 	_build_card()
 	_build_bikes()
 	story = SteppeStory.create(self)
@@ -126,30 +117,3 @@ func _build_bikes() -> void:
 		lamp.light_energy = 2.2
 		lamp.light_color = Color(1.0, 0.95, 0.8)
 		bike.add_child(lamp)
-
-
-func _build_sky() -> void:
-	_environment = Environment.new()
-	_environment.background_color = SKY
-	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_environment.ambient_light_color = AMBIENT
-	# The moon is only seen; what lights the way is the bike's lamp and the flashlight.
-	_environment.ambient_light_energy = 0.42
-	_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	_environment.fog_enabled = true
-	_environment.fog_light_color = FOG
-	_environment.fog_density = 0.012
-	_environment.fog_sky_affect = 0.12
-	_sky_material = NightSky.make_material(NIGHT_SKY_TOP, FOG, FOG * 0.4, 1.0, 0.5, NIGHT_CLOUD, 1.0)
-	_sky_material.set_shader_parameter(&"moon_color", NIGHT_MOON)
-	_sky_material.set_shader_parameter(&"moon_size", 0.034)
-	NightSky.attach(_environment, _sky_material)
-	var world: WorldEnvironment = WorldEnvironment.new()
-	world.environment = _environment
-	add_child(world)
-	var moon: DirectionalLight3D = DirectionalLight3D.new()
-	moon.name = "Moon"
-	moon.light_color = Color(0.56, 0.64, 0.84)
-	moon.light_energy = 0.03
-	moon.rotation_degrees = Vector3(-38.0, 40.0, 0.0)
-	add_child(moon)

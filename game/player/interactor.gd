@@ -27,7 +27,7 @@ func _physics_process(_delta: float) -> void:
 		or NotebookPanel.blocks_interaction()
 	)
 	focus = null if blocked else _find_interactable()
-	_highlight(focus.get_parent() as Node3D if focus != null else null)
+	_highlight(_glowing(focus))
 	var key: String = focus.prompt_key if focus != null else ""
 	if key != _prompt_key:
 		_prompt_key = key
@@ -94,6 +94,13 @@ func _request_interact(path: NodePath) -> void:
 	var body: Node3D = target.get_parent() as Node3D
 	if player.global_position.distance_to(body.global_position) <= MAX_REQUEST_DISTANCE:
 		target.interact(player)
+
+
+## What glows for this target. A whole car would turn into one yellow block at night, and it is not hard to find.
+static func _glowing(target: Interactable) -> Node3D:
+	var body: Node3D = target.get_parent() as Node3D if target != null else null
+	var car: Vehicle = body as Vehicle
+	return null if car != null and car.kind == Vehicle.Kind.CAR else body
 
 
 ## A faint glow over the object in view, so that small things can be found.

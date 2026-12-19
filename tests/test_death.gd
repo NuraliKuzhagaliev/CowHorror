@@ -36,6 +36,14 @@ func test_the_doom_threshold_is_half_the_team() -> void:
 	assert_eq(DeathDirector.doom_threshold(4), 2)
 
 
+func test_the_last_living_player_goes_on_when_a_partner_leaves() -> void:
+	await _team(1)
+	watch_signals(_director)
+	_director._on_peer_left(2)
+	await wait_seconds(0.7)
+	assert_signal_not_emitted(_director, "restart_requested", "nobody died: no way back to the checkpoint")
+
+
 func test_a_dead_player_is_out_of_the_way() -> void:
 	await _team(2)
 	_director.kill(1)

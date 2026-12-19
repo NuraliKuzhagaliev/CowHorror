@@ -56,12 +56,16 @@ const SOUND_FILES: Dictionary[String, String] = {
 }
 
 var doors_broken: int = 0
+## Seconds between two of his hums.
+var hum_every: float = HUM_EVERY
 
 var _hurry_until: float = 0.0
 ## The flare (instance id) he last went to look at.
 var _drawn_by: int = 0
 
 var _breaking: Door
+## The bang of the door he throws open himself is no reason to go and look.
+var _own_noise: bool = false
 var _break_left: float = 0.0
 var _break_noise_in: float = 0.0
 var _ducking: float = 0.0
@@ -184,7 +188,10 @@ func _handle_doors() -> void:
 		if offset.length() > DOOR_REACH or offset.normalized().dot(forward) < 0.2:
 			continue
 		if not door.is_locked:
-			if door.monster_open(global_position, true):
+			_own_noise = true
+			var opened: bool = door.monster_open(global_position, true)
+			_own_noise = false
+			if opened:
 				_ducking = DUCK_SECONDS
 			return
 		if door.breakable_by_monsters and is_on_path_to_goal(door.global_position):
@@ -209,7 +216,7 @@ func is_on_path_to_goal(point: Vector3) -> bool:
 
 ## Busy with a door he ignores noise (most of it is his own banging).
 func _on_noise(at: Vector3, radius: float, kind: int, source_peer: int) -> void:
-	if _breaking != null:
+	if _breaking != null or _own_noise:
 		return
 	super._on_noise(at, radius, kind, source_peer)
 
@@ -246,7 +253,7 @@ func _update_audio(delta: float) -> void:
 		return
 	_hum_clock -= delta
 	if state in [State.PATROL, State.INVESTIGATE, State.SEARCH] and _hum_clock <= 0.0:
-		_hum_clock = HUM_EVERY
+		_hum_clock = hum_every
 		_play("bell")
 	_breath_clock -= delta
 	if is_hunting() and _breath_clock <= 0.0:

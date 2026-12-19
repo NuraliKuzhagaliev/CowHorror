@@ -10,6 +10,9 @@ const BELOW: float = -8.0
 const CELLAR: AABB = AABB(Vector3(23.0, -6.0, -55.0), Vector3(22.0, 8.0, 26.0))
 const CHUTE: AABB = AABB(Vector3(15.0, -6.0, -52.0), Vector3(10.0, 8.0, 4.0))
 
+## Set by a level with another map: func(at: Vector3) -> bool in place of `is_out_of_reach`.
+var out_of_reach: Callable = Callable()
+
 ## item -> [home position, seconds out of reach]
 var _homes: Dictionary[WorldItem, Array] = {}
 var _clock: float = 0.0
@@ -26,6 +29,10 @@ static func is_out_of_reach(at: Vector3) -> bool:
 		return false
 	var beyond: bool = absf(at.x) > FarmLayout.FENCE_X + 2.0 or at.z < FarmLayout.FENCE_Z_NORTH - 2.0 or at.z > FarmLayout.FENCE_Z_SOUTH + 40.0
 	return at.y < BELOW or beyond
+
+
+func _is_lost(at: Vector3) -> bool:
+	return bool(out_of_reach.call(at)) if out_of_reach.is_valid() else is_out_of_reach(at)
 
 
 func _physics_process(delta: float) -> void:
@@ -45,7 +52,7 @@ func home_of(item: WorldItem) -> Vector3:
 
 
 func _check(item: WorldItem, seconds: float) -> void:
-	if not is_instance_valid(item) or item.state != WorldItem.State.IN_WORLD or not is_out_of_reach(item.global_position):
+	if not is_instance_valid(item) or item.state != WorldItem.State.IN_WORLD or not _is_lost(item.global_position):
 		if _homes.has(item):
 			_homes[item][1] = 0.0
 		return

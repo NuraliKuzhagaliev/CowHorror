@@ -114,7 +114,8 @@ func _on_peer_left(_peer_id: int) -> void:
 		# A smaller team has a lower doom bar: three with one dead is fine, two with one dead is not.
 		if dead_count() >= team:
 			_fail_team()
-		else:
+		elif team > 1:
+			# Not for a single living player: `_check_doom` takes a team of one for a death.
 			_check_doom()
 
 
@@ -215,6 +216,12 @@ func _finish_doom(timer: SceneTreeTimer) -> void:
 			_apply_dead.rpc(player.get_multiplayer_authority(), true)
 	_apply_doom.rpc(false)
 	_fail_team()
+
+
+## Host only: the story cannot go on (the only truck is a wreck): back to the checkpoint, though nobody died.
+func start_again() -> void:
+	if multiplayer.is_server():
+		_fail_team()
 
 
 func _fail_team() -> void:

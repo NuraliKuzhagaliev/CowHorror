@@ -122,6 +122,20 @@ func _apply_state(open: bool, angle: float, seconds: float) -> void:
 	_tween.tween_property(self, "rotation:y", angle, seconds)
 
 
+## Host: closes the door and bolts it (a cage).
+func shut() -> void:
+	if multiplayer.is_server():
+		_apply_state.rpc(false, _closed_angle, OPEN_SECONDS if is_open else 0.0)
+		_apply_locked.rpc(true)
+
+
+## Host: draws the bolt and swings the door open towards its +Z side.
+func unbolt() -> void:
+	if multiplayer.is_server():
+		_apply_locked.rpc(false)
+		_apply_state.rpc(true, _closed_angle - OPEN_ANGLE, OPEN_SECONDS)
+
+
 func _on_interacted(player: Player) -> void:
 	if is_locked:
 		player.show_message("MSG_LOCKED")

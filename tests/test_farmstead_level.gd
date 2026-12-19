@@ -1,0 +1,61 @@
+extends GutTest
+## The artist's farm as a level: closed, every place of chapter 2 can be reached, and its doors work.
+
+const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
+const LEVEL_INDEX: int = 14
+## Where the story of the chapter sends players on foot.
+const PLACES: Array[String] = [
+	"marker_farm_bikes", "marker_farm_fence_hole", "marker_farmer_first_seen", "marker_farmer_spawn", "marker_house_main_door",
+	"marker_bedroom_door", "marker_cellar_hatch", "marker_friend_body", "marker_garage_gate", "marker_gate_lock",
+	"item_battery", "item_spare_wheel_spot", "item_jack", "item_fanbelt", "trigger_chapter_end", "trigger_cowshed_heads",
+	"cage_barn_01", "cage_barn_02", "cage_barn_03",
+]
+
+var _level: Node3D
+
+
+func before_all() -> void:
+	_level = LEVEL.instantiate() as Node3D
+	add_child(_level)
+	await wait_physics_frames(4)
+
+
+func after_all() -> void:
+	_level.free()
+
+
+func test_it_is_in_the_list_of_levels() -> void:
+	var levels: Array = (load("res://core/main.gd") as Script).get_script_constant_map()["LEVELS"]
+	assert_eq(levels[LEVEL_INDEX], LEVEL.resource_path)
+
+
+func test_the_doors_of_the_map_are_hung() -> void:
+	var farm: Node3D = _level.get(&"farm") as Node3D
+	for entry: Array in FarmsteadKit.DOORS.values():
+		var door: Door = farm.get_node_or_null(NodePath(String(entry[0]))) as Door
+		assert_not_null(door, entry[0])
+		if door != null:
+			assert_eq(door.is_locked, String(entry[0]) in FarmsteadKit.LOCKED, entry[0])
+
+
+## Runs last: the doors are taken out of the way for it.
+func test_a_walk_over_the_farm_finds_no_way_out_and_reaches_every_place() -> void:
+	var farm: Node3D = _level.get(&"farm") as Node3D
+	for entry: Array in FarmsteadKit.DOORS.values():
+		if not String(entry[0]) in FarmsteadKit.LOCKED:
+			(farm.get_node(NodePath(String(entry[0]))) as Door).free()
+	await wait_physics_frames(3)
+	var bounds: MapBounds = _level.get_node(MapBounds.NODE_NAME) as MapBounds
+	var reached: PackedVector3Array = []
+	var out: PackedVector3Array = WalkFlood.leaks(bounds, [_level.get(&"spawn_point") as Vector3], -4.4, reached)
+	assert_eq(out.size(), 0, "ways out of the map, by 20 m square: %s" % WalkFlood.summary(out))
+	for place: String in PLACES:
+		var at: Vector3 = SteppeKit.marker(farm, place)
+		var best: float = INF
+		for step: Vector3 in reached:
+			best = minf(best, step.distance_to(at))
+		assert_lt(best, 1.6, "%s is reachable" % place)
+	for step: Vector3 in reached:
+		if step.y < -2.0 and step.x > 78.0 and step.z < -82.0:
+			fail_test("the basement is open at %s" % step)
+			break

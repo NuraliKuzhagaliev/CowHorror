@@ -4,8 +4,8 @@ extends GutTest
 
 const MAIN: PackedScene = preload("res://core/main.tscn")
 const TEST_PROFILE: String = "user://test_story_profile.cfg"
-## Chapter 1 is the artist's riverside maps; chapters 2-4 are still placeholder levels.
-const LEVELS: Array[String] = ["riverside_road", "n2_farm", "n3_village", "n4_forest"]
+## Chapters 1 and 2 are the artist's maps; chapters 3-4 are still placeholder levels.
+const LEVELS: Array[String] = ["riverside_road", "farmstead", "n3_village", "n4_forest"]
 
 var _main: Node
 var _director: ChapterDirector

@@ -33,6 +33,8 @@ const TURN_RATE: float = 2.5
 const RECOVER_SECONDS: float = 2.0
 const WINDUP_SECONDS: float = 0.8
 const ALERT_SECONDS: float = 1.0
+## With `keeps_way` a new way is asked for when the goal has moved this far (metres).
+const WAY_SHIFT: float = 0.3
 const ATTACK_RANGE: float = 1.5
 ## Extra reach (metres) towards a rider, because the vehicle's body keeps her away from the seat.
 const VEHICLE_REACH_BONUS: float = 2.3
@@ -155,6 +157,11 @@ var difficulty: DifficultyTable = DifficultyTable.for_players(1)
 var hearing_bonus: float = 1.0
 var selector: TargetSelector = TargetSelector.new()
 
+## Setting the agent's goal asks for a new way, and that every tick: between two equally long ways she may then turn back
+## and forth for ever. With this the way is kept until the goal moves. (Off: the older maps are tuned without it.)
+var keeps_way: bool = false
+
+var _way_to: Vector3 = Vector3.INF
 var _timer: float = 0.0
 ## Where she is heading. A point inside the light of the tower is moved to its edge (docs/story/NEW_MECHANICS.md M17).
 var _goal: Vector3 = Vector3.ZERO:
@@ -1384,7 +1391,9 @@ func _decay_heat(delta: float) -> void:
 func _walk_to(wanted_goal: Vector3, wanted_speed: float, delta: float) -> void:
 	var goal: Vector3 = _outside_the_light(wanted_goal)
 	var speed: float = wanted_speed * _table.pace_scale
-	_agent.target_position = goal
+	if not keeps_way or goal.distance_to(_way_to) > WAY_SHIFT:
+		_way_to = goal
+		_agent.target_position = goal
 	var next: Vector3 = goal
 	# Without a navigation mesh (a bare test floor) she walks straight at the goal.
 	if _has_navigation() and not _agent.is_navigation_finished():
