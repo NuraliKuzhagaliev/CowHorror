@@ -1689,6 +1689,94 @@ func net_farm_leave() -> void:
 		bot.log_("alone=%s at %s parts %d phase %d story same=%s" % [bot.get_tree().get_nodes_in_group(&"players").size() == 1, bot._where(), pickup.parts() if is_instance_valid(pickup) else -1, (bot.story() as FarmsteadStory).phase, story == bot.story()])
 
 
+## Two players: the goal, the notebook, the Tab card and the story's messages reach the client. The two copies should run
+## with different profiles (APPDATA), as two real players have: their main menus are built differently. Prints CHECK lines.
+func net_goals() -> void:
+	var peers: Callable = func() -> bool: return Net.registry.entries.size() == 2
+	if not await bot.wait_for(peers, 20.0, "two players in the lobby"):
+		return
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 30.0, "riverside on both")
+	await bot.wait(3.0)
+	await _compare_goals("new_game")
+	await _goal_card()
+	if bot.role == "host":
+		(bot.story().get(&"narrator") as StoryNarrator).message("MSG_HINT_NEW")
+	var heard: PackedStringArray = []
+	DialogueDirector.current.line_played.connect(func(_who: String, text: String, _colour: Color) -> void: heard.append(text))
+	await bot.wait(1.0)
+	if bot.role == "host":
+		DialogueDirector.current.say("BARK_SANDBOX_TEST")
+	var hud: Hud = bot.main.get_node(^"%Hud") as Hud
+	await bot.wait_for(func() -> bool: return (hud.get_node(^"%Message") as Label).text == bot.tr("MSG_HINT_NEW"), 5.0, "story message")
+	_check("message", (hud.get_node(^"%Message") as Label).text == bot.tr("MSG_HINT_NEW"))
+	await bot.wait_for(func() -> bool: return not heard.is_empty(), 5.0, "spoken line")
+	_check("subtitle", not heard.is_empty(), " | ".join(heard))
+	if bot.role == "host":
+		bot.main.call(&"_start_chapter", 2)
+	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory and bot.player() != null, 60.0, "farm on both")
+	await bot.wait(4.0)
+	await _compare_goals("chapter_2")
+	if bot.role == "host":
+		Notebook.current.set_page("f2_truck", "F2_NOTE_TITLE", "F2_NOTE_TEXT", (bot.level().get(&"pickup") as FarmPickup).checklist())
+		CheckpointService.current.reach(bot.level(), "qa_goals", bot.player().global_position, 14)
+	await bot.wait(1.0)
+	await _compare_goals("page")
+	if bot.role == "host":
+		Notebook.current.set_objective("")
+		bot.main.call(&"_reload_checkpoint")
+	await bot.wait(8.0)
+	await _compare_goals("checkpoint")
+	_check("rpc_paths", _unnamed_rpc_nodes(bot.main).is_empty(), ", ".join(_unnamed_rpc_nodes(bot.main)))
+	await bot.wait(2.0)
+
+
+func _check(what: String, is_ok: bool, detail: String = "") -> void:
+	bot.log_("CHECK %s %s %s" % ["ok  " if is_ok else "FAIL", what, detail])
+
+
+## The host writes what it sees on the board, the client compares it with its own notebook.
+func _compare_goals(step: String) -> void:
+	var book: Notebook = Notebook.current
+	var mine: Array = [book.objective_key, JSON.stringify(book.entries)]
+	if bot.role == "host":
+		_post({"step": step, "goal": mine[0], "pages": mine[1]})
+		_check(step, mine[0] != "", mine[0])
+		await bot.wait(2.0)
+		return
+	await bot.wait_for(func() -> bool: return _read_board().get("step", "") == step, 8.0, "the host's board " + step)
+	await bot.wait(0.5)
+	mine = [book.objective_key, JSON.stringify(book.entries)]
+	var theirs: Dictionary = _read_board()
+	_check(step, mine[0] != "" and mine[0] == theirs.get("goal") and mine[1] == theirs.get("pages"), "'%s' vs '%s', %d pages" % [mine[0], theirs.get("goal"), book.entries.size()])
+	if mine[1] != theirs.get("pages"):
+		bot.log_("pages here %s, pages of the host %s" % [mine[1], theirs.get("pages")])
+
+
+## Two minutes on one goal bring the Tab card; the wait is cut short here.
+func _goal_card() -> void:
+	var card: GoalHint = bot.main.get_node(^"%Hud").get_node(^"%GoalHint") as GoalHint
+	card.waited = GoalHint.WAIT - 0.5
+	await bot.wait_for(func() -> bool: return card.is_called(), 4.0, "goal card")
+	_check("goal_card", card.is_called())
+	await bot.wait(0.8)
+	bot.shot("goal_card")
+	bot.key(&"notebook", true)
+	await bot.wait(0.4)
+	bot.shot("notebook")
+	bot.key(&"notebook", false)
+
+
+## Nodes that send messages but have a made-up name (@Node@12): the name differs between two copies, so nothing arrives.
+func _unnamed_rpc_nodes(root: Node) -> PackedStringArray:
+	var found: PackedStringArray = []
+	for node: Node in root.find_children("*", "", true, false):
+		var script: Script = node.get_script() as Script
+		if script != null and not (script.get_rpc_config() as Dictionary).is_empty() and str(root.get_path_to(node)).contains("@"):
+			found.append("%s (%s)" % [root.get_path_to(node), script.resource_path.get_file()])
+	return found
+
+
 ## The farmer as he is: he hears a noise upstairs in the house, comes through the doors and takes the player.
 func farm_hunted() -> void:
 	await _farm_begin()

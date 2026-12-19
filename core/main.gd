@@ -76,22 +76,22 @@ func _ready() -> void:
 	_follow_quality()
 	get_tree().node_added.connect(_click_when_pressed)
 	_show_main_menu()
-	add_child(Notebook.new())
+	_add_system(Notebook.new(), "Notebook")
 	add_child(TapeLog.new())
 	ItemTools.register_defaults()
-	add_child(DialogueDirector.new())
+	_add_system(DialogueDirector.new(), "DialogueDirector")
 	_checkpoints = CheckpointService.new()
-	add_child(_checkpoints)
+	_add_system(_checkpoints, "CheckpointService")
 	_monsters = MonsterDirector.new()
-	add_child(_monsters)
-	add_child(MusicDirector.new())
+	_add_system(_monsters, "MonsterDirector")
+	_add_system(MusicDirector.new(), "MusicDirector")
 	_hints = HintDirector.new()
-	add_child(_hints)
+	_add_system(_hints, "HintDirector")
 	_deaths = DeathDirector.new()
-	add_child(_deaths)
+	_add_system(_deaths, "DeathDirector")
 	add_child(KillDirector.new())
 	_chapters = ChapterDirector.new()
-	add_child(_chapters)
+	_add_system(_chapters, "ChapterDirector")
 	_chapters.level_requested.connect(_go_to_level)
 	_chapters.game_finished.connect(_back_to_main_menu)
 	_deaths.restart_requested.connect(_restart_team)
@@ -127,6 +127,13 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(_drop_to_solo.bind("MSG_HOST_LEFT"))
 	_spawn(1)
 	_apply_command_line()
+
+
+## A node that talks to the other peers needs the same path on every peer. Without a name Godot makes one up from a counter
+## (@Node@382), which depends on how many buttons the main menu had, and then nothing the host sends arrives.
+func _add_system(system: Node, system_name: String) -> void:
+	system.name = system_name
+	add_child(system)
 
 
 func _exit_tree() -> void:
@@ -282,6 +289,7 @@ func _return_to_solo(status: String) -> void:
 	_solo_load += 1
 	Net.leave()
 	_deaths.abandon()
+	Notebook.current.clear()
 	_lobby.visible = false
 	_remove_players()
 	_loader.cancel()

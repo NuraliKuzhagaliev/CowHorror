@@ -2,6 +2,7 @@ extends Node
 ## QA playtest bot (not shipped). Boots the real Main scene in a real window and plays chapter 1 with real input
 ## (keys pressed through Input.parse_input_event), logging phases, stuck spots, frame spikes and screenshots.
 ##   godot --path . res://tools/qa/qa_bot.tscn -- out=<folder> run=<scenario> [speed=3] [host|join]
+## Two copies: add host or join, and port=<number> so that tests running side by side do not join each other.
 ## Scenarios: see `_run()`.
 
 const MAIN: PackedScene = preload("res://core/main.tscn")
@@ -16,6 +17,8 @@ var scenario: String = "story"
 var speed: float = 1.0
 var role: String = ""
 var until: String = ""
+## Two copies only: the port of this pair (0 = the game's own --host and --join arguments did the connecting).
+var port: int = 0
 var main: Node
 var _t0: int = 0
 var _last_usec: int = 0
@@ -47,6 +50,8 @@ func _ready() -> void:
 			until = arg.trim_prefix("until=")
 		elif arg.begins_with("save="):
 			save_from = arg.trim_prefix("save=")
+		elif arg.begins_with("port="):
+			port = arg.trim_prefix("port=").to_int()
 		elif arg in ["host", "join"]:
 			role = arg
 	DirAccess.make_dir_recursive_absolute(out)
@@ -63,9 +68,20 @@ func _ready() -> void:
 	main.name = "Main"
 	get_tree().root.add_child.call_deferred(main)
 	await frames_(30)
+	if port > 0 and role != "":
+		_connect()
 	log_("boot done; scenario %s" % scenario)
 	await _run()
 	_finish()
+
+
+## What the menu's host and join do, on our own port.
+func _connect() -> void:
+	main.call(&"_return_to_solo", "Solo")
+	var error: Error = Net.host(port) if role == "host" else Net.join("127.0.0.1", port)
+	if error != OK:
+		log_("NO CONNECTION on port %d: %s" % [port, error_string(error)])
+	main.call(&"_enter_lobby")
 
 
 func _set_speed(value: float) -> void:
