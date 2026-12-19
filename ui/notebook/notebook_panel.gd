@@ -13,12 +13,20 @@ const CLOSE_GRACE_MSEC: int = 300
 
 static var _reading: bool = false
 static var _closed_at: int = 0
+static var _open: NotebookPanel
 
 var _connected: Notebook
 
 
 static func blocks_interaction() -> bool:
 	return _reading or Time.get_ticks_msec() - _closed_at < CLOSE_GRACE_MSEC
+
+
+## The page being read closes (the reader was taken away from it).
+static func close_page() -> void:
+	if _reading and is_instance_valid(_open):
+		_open._reader.hide()
+	_reading = false
 
 
 func _process(_delta: float) -> void:
@@ -42,6 +50,7 @@ func _open_reader(entry: Dictionary) -> void:
 	_reader_title.text = tr(entry["title"])
 	_reader_text.text = Notebook.render(entry)
 	_reader.show()
+	_open = self
 	_reading = true
 
 

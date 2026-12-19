@@ -60,6 +60,7 @@ func _physics_process(delta: float) -> void:
 	animator.light_on = flashlight != null and flashlight.is_on and not player.is_dead
 	animator.tuck = HeldPose.tuck(player.view_transform(), HeldPose.wall_distance(player, player.view_transform()))
 	animator.hiding_kind = player.hiding.spot.kind if player.hiding != null and player.hiding.spot != null else -1
+	animator.carried_by = player.carrier
 	animator.hiding = player.hiding != null and player.hiding.is_in_spot()
 	var push: BikePush = BikePush.of_peer(peer, get_tree())
 	animator.pushed = push.bike if push != null else null
@@ -71,6 +72,10 @@ func _physics_process(delta: float) -> void:
 			# Placed now, before the hands are posed on it.
 			push.place(player)
 		animator.update(player.velocity, net_crouched, net_yaw, net_pitch, delta)
+	elif player.carrier != null:
+		# Every peer sees the one who carries them: no waiting for word from the owner.
+		player.hang()
+		animator.update(Vector3.ZERO, false, player.rotation.y, 0.0, delta)
 	elif _interpolator.sample(_now()):
 		var travelled: Vector3 = _interpolator.position - player.global_position
 		# The host's copy of a client's body must know what the owner is doing (monsters read it).

@@ -62,7 +62,7 @@ func _physics_process(delta: float) -> void:
 	_breathe(delta)
 	var moved: Vector3 = here - _last
 	_last = here
-	if not moved.is_finite() or moved.length() > TELEPORT_METRES or player.is_climbing:
+	if not moved.is_finite() or moved.length() > TELEPORT_METRES or player.is_climbing or player.carrier != null:
 		_walked = 0.0
 		_peak = here.y
 		_was_grounded = true

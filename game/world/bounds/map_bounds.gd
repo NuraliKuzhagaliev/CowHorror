@@ -244,7 +244,7 @@ func _watch_players(passed: float) -> void:
 			if not driven.is_empty():
 				_remember(id, driven.back() as Vector3)
 			_seen[id] = player.global_position
-		if _grace.has(id) or player.is_dead or ride != null or player.is_riding() or player.hiding.is_in_spot() or player.is_climbing:
+		if _grace.has(id) or player.is_dead or ride != null or player.is_riding() or player.hiding.is_in_spot() or player.is_climbing or player.carrier != null:
 			_anchor.erase(peer)
 			_embedded.erase(id)
 			continue

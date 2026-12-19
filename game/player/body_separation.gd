@@ -102,7 +102,7 @@ static func is_solid_monster(monster: Zorka) -> bool:
 ## True for a player a monster keeps off: alive, standing in the world (not hidden, climbing or in a vehicle).
 static func is_solid_player(player: Player) -> bool:
 	return (
-		is_instance_valid(player) and not player.is_dead and not player.is_climbing
+		is_instance_valid(player) and not player.is_dead and player.carrier == null and not player.is_climbing
 		and not player.hiding.is_in_spot() and not player.is_riding()
 	)
 

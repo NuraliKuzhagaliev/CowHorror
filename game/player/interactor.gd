@@ -92,9 +92,10 @@ func _set_hold(target: Interactable, is_holding: bool) -> void:
 		_request_hold.rpc_id(1, target.get_path(), is_holding)
 
 
-## Host: a request counts only from the peer that owns this player, and not while the player is dead (MA-38).
+## Host: a request counts only from the peer that owns this player, and not while the player is dead (MA-38) or in the
+## farmer's hands: pressed a moment before he took them, it arrives after.
 func accepts_request_from(sender: int) -> bool:
-	return multiplayer.is_server() and sender == player.get_multiplayer_authority() and not player.is_dead
+	return multiplayer.is_server() and sender == player.get_multiplayer_authority() and not player.is_dead and player.carrier == null
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -119,11 +120,15 @@ func _request_interact(path: NodePath) -> void:
 		target.interact(player)
 
 
-## What glows for this target. A whole car would turn into one yellow block at night, and it is not hard to find.
+## What glows for this target. A whole car would turn into one yellow block at night, and it is not hard to find; so
+## would a barred door, whose bars are cut out of a plain card.
 static func _glowing(target: Interactable) -> Node3D:
 	var body: Node3D = target.get_parent() as Node3D if target != null else null
 	var car: Vehicle = body as Vehicle
-	return null if car != null and car.kind == Vehicle.Kind.CAR else body
+	var door: Door = body.get_parent() as Door if body != null else null
+	if (car != null and car.kind == Vehicle.Kind.CAR) or (door != null and door.handles == DoorHandle.Kind.BAR):
+		return null
+	return body
 
 
 ## A faint glow over the object in view, so that small things can be found.

@@ -44,6 +44,8 @@ const CLIMB_NOISE_RADIUS: float = 4.0
 ## How fast the right stick turns the view at full tilt, in mouse pixels per second.
 const GAMEPAD_LOOK_PIXELS_PER_SECOND: float = 900.0
 ## How far a rider can turn their head away from the direction of travel (radians).
+## Over a shoulder one looks down his back, at his heels.
+const CARRIED_PITCH: float = -0.42
 const RIDE_LOOK_LIMIT: float = 2.4
 ## One model per entry of PlayerRegistry.CHARACTERS.
 const BODY_MODELS: Array[PackedScene] = [
@@ -86,6 +88,9 @@ var is_dead: bool = false
 ## The vehicle this player sits in, and the seat, or null. Only the owner's peer sets them.
 var vehicle: Vehicle
 var seat: int = 0
+## Set on every peer while the farmer has this player in his hands (game/farmstead/farm_carry.gd): the body goes where
+## he takes it and the player can only look about.
+var carrier: CarrySeat
 
 @onready var inventory: Inventory = %Inventory
 @onready var hiding: HideController = %Hiding
@@ -166,6 +171,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if carrier != null:
+		hang()
+		return
 	if is_climbing:
 		return
 	if vehicle != null:
@@ -277,14 +285,17 @@ func set_dead(dead: bool) -> void:
 func view_transform() -> Transform3D:
 	if is_multiplayer_authority():
 		return _camera.global_transform
-	return RigMeasure.shown(_head)
+	var shown: Transform3D = RigMeasure.shown(_head)
+	if carrier != null:
+		shown.origin = carrier.eye_place()
+	return shown
 
 
 ## Turns the body (left/right) and the head (up/down) by a mouse movement in pixels.
 func look(mouse_delta: Vector2) -> void:
 	var scale_factor: float = Settings.mouse_sensitivity * MOUSE_RADIANS_PER_PIXEL
 	var vertical: float = -mouse_delta.y if Settings.invert_y else mouse_delta.y
-	if vehicle != null:
+	if vehicle != null or carrier != null:
 		_ride_look = clampf(_ride_look - mouse_delta.x * scale_factor, -RIDE_LOOK_LIMIT, RIDE_LOOK_LIMIT)
 	else:
 		rotate_y(-mouse_delta.x * scale_factor)
@@ -350,6 +361,56 @@ func get_pitch() -> float:
 	return _pitch
 
 
+## Every peer: somebody takes this player off their feet. Whatever they were doing ends here: a climb, a hiding place, a
+## seat, a page they were reading.
+func be_carried(by: CarrySeat) -> void:
+	if _climb != null:
+		_climb.kill()
+	is_climbing = false
+	is_sprinting = false
+	vehicle = null
+	velocity = Vector3.ZERO
+	hiding.reset()
+	carrier = by
+	_ride_look = 0.0
+	collision_layer = 0
+	apply_solid(false)
+	var light: Flashlight = %Flashlight
+	light.set_on(false)
+	light.locked_off = true
+	if is_multiplayer_authority():
+		input_locked = true
+		if by.pose == CarrySeat.Pose.SHOULDER:
+			_pitch = CARRIED_PITCH
+		NotebookPanel.close_page()
+
+
+## Every peer: the body where the one who carries it has it now.
+func hang() -> void:
+	global_transform = carrier.body_place()
+	velocity = Vector3.ZERO
+	_last_floor_point = global_position
+
+
+## Every peer: back on their own feet at a spot, with everything a free player can do.
+func put_down(at: Vector3, yaw: float) -> void:
+	carrier = null
+	input_locked = false
+	velocity = Vector3.ZERO
+	_step_debt = 0.0
+	_ride_look = 0.0
+	_pitch = 0.0
+	global_transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	_last_floor_point = at
+	_fall_start_height = at.y
+	(%Flashlight as Flashlight).locked_off = is_dead
+	hiding.reset()
+	if not is_dead:
+		collision_layer = PLAYER_LAYER | BODY_LAYER
+	(%Animator as CharacterAnimator).face(yaw)
+	reset_physics_interpolation()
+
+
 ## The host moves a player to a spawn point, for example in a new room.
 @rpc("any_peer", "call_local", "reliable")
 func respawn(at: Vector3) -> void:
@@ -364,6 +425,8 @@ func respawn(at: Vector3) -> void:
 	rotation = Vector3.ZERO
 	hiding.reset()
 	input_locked = false
+	if carrier != null:
+		put_down(at, 0.0)
 	vehicle = null
 	(%Animator as CharacterAnimator).face(0.0)
 	global_position = at
@@ -467,6 +530,8 @@ func _update_head() -> void:
 	_push_eye = move_toward(_push_eye, BikePush.EYE_FORWARD if is_pushing() else 0.0, get_process_delta_time())
 	eyes -= global_basis.z * _push_eye
 	_head.global_position = eyes
+	if carrier != null:
+		_head.global_position = carrier.eye_place()
 	var watched: Player = spectator.target() if is_dead else null
 	if watched != null:
 		_head.global_transform = watched.view_transform()
@@ -475,7 +540,7 @@ func _update_head() -> void:
 		_show_head_of(watched, false)
 		_spectated = watched
 	if watched == null:
-		_head.global_rotation = Vector3(_pitch, global_rotation.y + view_yaw_offset, 0.0)
+		_head.global_rotation = Vector3(_pitch, global_rotation.y + view_yaw_offset + (_ride_look if carrier != null else 0.0), 0.0)
 
 
 ## Sprinting works forward and diagonally, and only while the body really moves.
@@ -577,7 +642,7 @@ func is_riding() -> bool:
 ## The owner's word on whether this body is solid to the other players now (see BODY_LAYER); PlayerSync sends it, so
 ## every peer agrees (climbing and the last moment in a hiding place are only known to the owner).
 func wants_solid() -> bool:
-	return not is_dead and not is_climbing and not hiding.is_in_spot() and not is_riding() and _passing_left <= 0.0
+	return not is_dead and carrier == null and not is_climbing and not hiding.is_in_spot() and not is_riding() and _passing_left <= 0.0
 
 
 ## On every peer, each tick: the body is solid to the other players as its owner says (never while dead).

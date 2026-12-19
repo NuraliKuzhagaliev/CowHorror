@@ -80,6 +80,9 @@ var _driver: InteractionDriver = InteractionDriver.new()
 ## The bike this body walks by the handlebar, and on which side of it the bike is (+1 right).
 var pushed: Vehicle
 var pushed_side: int = 1
+## Who has this body in his hands, or null.
+var carried_by: CarrySeat
+var _carried: CarriedPose
 
 var _context: InteractionContext = InteractionContext.new()
 var _hands: HeldHands = HeldHands.new()
@@ -144,6 +147,19 @@ func setup(model: Node3D, is_own: bool) -> void:
 	# The human models face +Z inside a holder turned half a turn: their pitch axis points the other way.
 	_head_look.flip_pitch = _human
 	_skeleton.add_child(_head_look)
+
+
+## Lifted off the ground by somebody: the pose is made the first time it is needed.
+func _pose_carried() -> void:
+	if carried_by == null and _carried == null:
+		return
+	if _carried == null:
+		_carried = CarriedPose.new()
+		_carried.name = "CarriedPose"
+		_skeleton.add_child(_carried)
+		_carried.setup(_skeleton, _human)
+	_carried.fold = carried_by.fold() if carried_by != null else 0.0
+	_carried.held_up = smoothstep(0.2, 0.9, carried_by.up) if carried_by != null and carried_by.pose == CarrySeat.Pose.HELD_UP else 0.0
 
 
 ## A torch made this frame is added to the tree only later: free it with the animator if it never got there.
@@ -216,6 +232,7 @@ func update(
 	if _gesture_left <= 0.0:
 		_animate(velocity, crouched)
 	_update_hands(delta)
+	_pose_carried()
 	var moving: bool = Vector2(velocity.x, velocity.z).length() > MOVING_SPEED
 	var body_offset: float = 0.0
 	var twist: float = 0.0
@@ -252,7 +269,7 @@ func update(
 	_model.position = _offset_now + slide + Basis(Vector3.UP, body_offset) * Vector3.FORWARD * _driver.reach_slide
 	if _feet != null:
 		var climbing: bool = _driver.gesture_kind == InteractionDriver.Gesture.CLIMB
-		_feet.grounded = not seated and not hiding and not climbing and _gesture_left <= 0.0 \
+		_feet.grounded = carried_by == null and not seated and not hiding and not climbing and _gesture_left <= 0.0 \
 			and absf(velocity.y) <= AIR_SPEED
 		_feet.floor_height = (get_parent() as Node3D).global_position.y if get_parent() is Node3D else 0.0
 	if _human:
