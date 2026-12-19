@@ -121,7 +121,9 @@ func test_the_story_from_the_stop_to_the_farm() -> void:
 	_tick(story, 0.2)
 	story._on_camera_taken(player)
 	assert_eq(story.phase, SteppeStory.Phase.AFTER, "the recording is over (no scene in a test)")
+	_tick(story, 0.3)
 	assert_true(story.cow.visible, "a cow on the hill")
+	assert_false(story.stage.is_watched([player] as Array[Player], story.cow.global_position), "where he does not look")
 	# She is looked at while somebody looks and gone a moment after everybody turns away.
 	assert_lt(story.cow.global_position.distance_to(player.global_position), 40.0, "near enough to be more than a dark dot")
 	player.global_position = story.cow.global_position + Vector3(0.0, 0.0, -20.0)
@@ -133,8 +135,11 @@ func test_the_story_from_the_stop_to_the_farm() -> void:
 	await wait_seconds(0.4)
 	_tick(story, SteppeStory.GONE_AFTER + 0.5)
 	assert_eq(story.phase, SteppeStory.Phase.WALK, "nobody looks: she is gone and the road goes on")
+	_tick(story, 1.0)
 	assert_true(story.cow.visible, "the dark cow stands far behind, on the road")
-	assert_true(story.cow.global_position.distance_to(_mark("marker_cow_silhouette")) < 1.0)
+	# The player looks that way now, so she is on her way to the place out of the dark.
+	assert_almost_eq(story.stage._at, _mark("marker_cow_silhouette"), Vector3.ONE * 0.1)
+	assert_true(story.stage.phase in [CowStage.Phase.COMING, CowStage.Phase.SHOWN])
 	# Forward: the cow at the herd, then the corn.
 	player.global_position = _mark("trigger_herd_warn")
 	_tick(story, 0.2)
@@ -152,6 +157,7 @@ func test_the_cow_behind_kills_whoever_walks_to_her() -> void:
 	await wait_physics_frames(4)
 	var story: SteppeStory = _story()
 	story.enter_walk_for_test()
+	_tick(story, 0.1)
 	assert_true(story.cow.visible)
 	player.global_position = _mark("trigger_cow_resist") + Vector3(-1.0, 0.3, 0.0)
 	_tick(story, 0.2)
@@ -235,3 +241,69 @@ func test_the_bike_he_left_is_broken_with_the_others() -> void:
 	story.friend.wreck_parked()
 	assert_lt(parked.global_basis.y.y, 0.5, "it lies on its side")
 	assert_almost_eq(parked.global_position.distance_to(_mark("marker_bikes_parked")), 0.48, 0.05, "and was laid down once")
+
+
+## The herd (scene 21): the cow that turns on them is one nobody looks at, and no cow vanishes before anybody's eyes.
+func test_she_comes_out_of_the_herd_unseen() -> void:
+	var player: Player = _player_at(_mark("trigger_herd_kill") + Vector3(0.0, 0.3, 0.0))
+	await wait_physics_frames(4)
+	var story: SteppeStory = _story()
+	story._hide_cow()
+	var team: Array[Player] = [player]
+	for look: float in [0.0, PI / 2.0, -PI / 2.0, PI]:
+		player.rotation.y = look
+		player.reset_physics_interpolation()
+		await wait_process_frames(2)
+		var she: HerdCow = story._one_of_the_herd(team)
+		if she != null:
+			assert_false(story.stage.is_watched(team, she.global_position), "looking %.1f" % look)
+			assert_gt(she.global_position.distance_to(player.global_position), SteppeStory.HERD_GAP)
+	assert_not_null(story._one_of_the_herd(team), "looking back along the road, the herd is behind him")
+
+
+## A death puts her back on the road behind the black card; every other change goes through the stage.
+func test_the_cow_at_the_bikes_comes_running_when_they_are_watched() -> void:
+	var player: Player = _player_at(_mark("marker_bikes_parked") + Vector3(18.0, 0.5, 0.0))
+	await wait_physics_frames(4)
+	var story: SteppeStory = _story()
+	var place: Vector3 = _mark("marker_bikes_cow_attack")
+	player.look_at(Vector3(place.x, player.global_position.y, place.z), Vector3.UP)
+	player.reset_physics_interpolation()
+	await wait_process_frames(2)
+	var team: Array[Player] = [player]
+	assert_true(story.stage.is_watched(team, place))
+	story.stage.appear(place, player.global_position, CowStage.RUN)
+	story.stage.tick(0.05, team)
+	assert_true(story.cow.visible)
+	assert_false(story.stage.is_watched(team, story.cow.global_position), "she starts where he cannot see her")
+
+
+## Looks at her as she leaves one watch point do not dismiss her from the next.
+func test_every_watch_point_is_looked_at_for_itself() -> void:
+	var player: Player = _player_at(_mark("trigger_camlock_03") + Vector3(0.0, 0.5, 0.0))
+	await wait_physics_frames(4)
+	var story: SteppeStory = _story()
+	var team: Array[Player] = [player]
+	story._show_watch(_mark("marker_cow_watch_03"))
+	story.stage.tick(0.05, team)
+	story._watch_seen = 5.0
+	story._unseen = 5.0
+	story.stage.phase = CowStage.Phase.LEAVING
+	assert_false(story._watch_over(team, 0.1))
+	story.stage.phase = CowStage.Phase.SHOWN
+	assert_false(story._watch_over(team, 0.7), "she has not been looked at here yet")
+
+
+## A charge that gets nowhere is not begun again from the same place at once.
+func test_a_barred_charge_gives_up_for_a_while() -> void:
+	var player: Player = _player_at(_mark("trigger_cow_kill") + Vector3(-1.0, 0.3, 0.0))
+	await wait_physics_frames(4)
+	var story: SteppeStory = _story()
+	story.enter_walk_for_test()
+	_tick(story, 0.2)
+	if not story._charging:
+		story._begin_charge(player)
+	story._charge_clock = SteppeStory.CHARGE_LIMIT
+	_tick(story, 0.2)
+	assert_false(story._charging)
+	assert_gt(story._rest, 4.0)

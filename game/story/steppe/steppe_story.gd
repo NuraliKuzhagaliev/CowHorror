@@ -67,8 +67,10 @@ const RETRY_AFTER: float = 1.4
 const CALM_AFTER_RETRY: float = 1.5
 ## A kill scene that never reports back is given up on.
 const KILL_LIMIT: float = 20.0
-## She cannot get to them (something is in the way): the charge is over.
+## She cannot get to them (something is in the way): the charge is over, and for so long she makes off instead of trying
+## again from the same place.
 const CHARGE_LIMIT: float = 8.0
+const CHARGE_REST: float = 5.0
 ## Where she shows herself at a watch point: this far from the one who sees her, in the direction of the point. Farther
 ## off she is a few dark pixels.
 const WATCH_DISTANCES: Array[float] = [20.0, 23.0, 18.0, 27.0, 33.0]
@@ -120,6 +122,7 @@ var _watch_seen: float = 0.0
 var _unseen: float = 0.0
 var _charging: bool = false
 var _charge_clock: float = 0.0
+var _rest: float = 0.0
 ## From the catch until the team stands at the retry point again.
 var _restarting: bool = false
 var _calm: float = 0.0
@@ -545,6 +548,7 @@ func _show_silhouette() -> void:
 
 func _walk(team: Array[Player], delta: float) -> void:
 	_calm = maxf(_calm - delta, 0.0)
+	_rest = maxf(_rest - delta, 0.0)
 	if _restarting or _calm > 0.0:
 		return
 	if _any_within(team, _marks["trigger_field_enter"], TRIGGER_REACH):
@@ -559,7 +563,7 @@ func _walk(team: Array[Player], delta: float) -> void:
 	var resist: Vector3 = _marks["trigger_cow_resist"]
 	var kill: Vector3 = _marks["trigger_cow_kill"]
 	var hit: Array[Player] = team.filter(func(player: Player) -> bool: return player.global_position.x <= kill.x + 1.0)
-	if not hit.is_empty() and cow.visible:
+	if not hit.is_empty() and cow.visible and _rest <= 0.0:
 		_begin_charge(hit[0])
 		return
 	if not _resisted and _any_below(team, resist.x):
@@ -569,7 +573,7 @@ func _walk(team: Array[Player], delta: float) -> void:
 	if not _warned and _any_within(team, _marks["trigger_herd_warn"], TRIGGER_REACH * 3.0):
 		_warned = true
 		narrator.player_line("FR_HERD", _marks["trigger_herd_warn"])
-	if _any_within(team, _marks["trigger_herd_kill"], TRIGGER_REACH):
+	if _any_within(team, _marks["trigger_herd_kill"], TRIGGER_REACH) and _rest <= 0.0:
 		_herd_kills(team)
 	elif _bursting and not stage.is_there():
 		# They turned back before she came.
@@ -648,8 +652,7 @@ func _apply_cow(shown: bool, at: Vector3, yaw: float) -> void:
 	cow.is_kept_hidden = not shown
 	cow.collision_layer = 1 << 3 if shown else 0
 	if not multiplayer.is_server():
-		cow.global_position = at
-		cow.rotation.y = yaw
+		cow.snap_to(at, yaw)
 
 
 ## She stands at a watch point, facing the team.
@@ -696,7 +699,12 @@ func _in_sight_of(player: Player, point: Vector3) -> Vector3:
 
 ## True the moment she is gone: she was seen, and for a moment nobody looked.
 func _watch_over(team: Array[Player], delta: float) -> bool:
-	if not _watch_point.is_finite() or not cow.visible:
+	if not _watch_point.is_finite():
+		return false
+	if not stage.phase in [CowStage.Phase.COMING, CowStage.Phase.SHOWN]:
+		# Looks at her as she leaves the last place do not count for this one.
+		_watch_seen = 0.0
+		_unseen = 0.0
 		return false
 	var in_view: bool = stage.is_watched(team, cow.global_position)
 	var looked: bool = in_view and team.any(func(player: Player) -> bool: return _is_looking(player, cow.global_position))
@@ -773,6 +781,7 @@ func _charge_step(team: Array[Player], delta: float) -> void:
 	_charge_clock += delta
 	if _charge_clock >= CHARGE_LIMIT:
 		_forget_the_hunt()
+		_rest = CHARGE_REST
 		_show_silhouette()
 		return
 	var victim: Player = _nearest(team, cow.global_position)

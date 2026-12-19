@@ -14,6 +14,8 @@ const BODY: Array[Vector2] = [Vector2(0.0, 0.3), Vector2(0.0, 1.1), Vector2(0.0,
 
 ## No more invisible walls than this stand one behind the other.
 const UNSEEN_WALLS: int = 8
+## Parts of the names of solid bodies that nobody sees: the model's edges and barriers, the farm's slabs and track end.
+const UNSEEN_NAMES: Array[String] = ["bounds", "barrier", "Slabs"]
 
 
 ## `cover` (optional) is a Callable(eye, point) -> bool for what hides her and is not solid, such as corn.
@@ -64,4 +66,6 @@ static func is_clear(space: PhysicsDirectSpaceState3D, eye: Vector3, point: Vect
 
 
 static func is_unseen_wall(body: Node) -> bool:
-	return body != null and (body.is_in_group(MapBounds.GROUP) or body.name.contains("bounds") or body.name.contains("barrier"))
+	if body == null:
+		return false
+	return body.is_in_group(MapBounds.GROUP) or UNSEEN_NAMES.any(func(part: String) -> bool: return body.name.contains(part))

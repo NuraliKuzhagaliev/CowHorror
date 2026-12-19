@@ -1787,11 +1787,24 @@ func _update_form() -> void:
 
 ## Every peer: a story keeps her out of sight whatever her state says.
 var is_kept_hidden: bool = false
+## A client: poses sent before she was put somewhere else may still arrive for so long (milliseconds).
+const STALE_POSE_MSEC: int = 200
+var _poses_from: int = 0
+
+
+## A client: she is here from now on, without a glide from where she was.
+func snap_to(at: Vector3, yaw: float) -> void:
+	global_position = at
+	rotation.y = yaw
+	_target_pose = global_transform
+	_poses_from = Time.get_ticks_msec() + STALE_POSE_MSEC
+	reset_physics_interpolation()
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _apply_pose(where: Transform3D, new_state: int, bell: bool) -> void:
-	_target_pose = where
+	if Time.get_ticks_msec() >= _poses_from:
+		_target_pose = where
 	state = new_state as State
 	bell_ringing = bell
 	visible = state != State.BACKSTAGE and not is_kept_hidden

@@ -135,6 +135,7 @@ func go_away() -> void:
 
 ## The kill (Zorka._catch): the Director's `DeathDirector.kill` of the player.
 func catch_player(player: Player) -> void:
+	_vault_time = -1.0
 	_catch(player)
 
 

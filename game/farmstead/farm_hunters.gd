@@ -42,6 +42,9 @@ const PROWL_SPEED: float = 2.2
 const PROWL_SPAN: float = 45.0
 const PROWL_LOOK_EVERY: float = 2.0
 const CHARGE_LIMIT: float = 9.0
+## Between two searches for a place for her, and after a run that came to nothing.
+const LOOK_AGAIN: float = 0.25
+const CHARGE_REST: float = 4.0
 const AFTER_KILL: float = 16.0
 const WARN_EVERY: float = 12.0
 
@@ -56,6 +59,7 @@ var _prey: Player
 var _charge: float = 0.0
 var _after_kill: float = 0.0
 var _warn_in: float = 0.0
+var _rest: float = 0.0
 ## Her way round the farm, in metres along the ring, and which way she goes.
 var _prowled: float = 0.0
 var _prowl_way: float = 1.0
@@ -72,6 +76,12 @@ static func create(level: Node3D, farm: Node3D, truck_at: Vector3) -> FarmHunter
 	hunters._mark(level, farm)
 	hunters._build(level, farm)
 	return hunters
+
+
+func _ready() -> void:
+	multiplayer.peer_connected.connect(func(peer_id: int) -> void:
+		if multiplayer.is_server() and cow != null:
+			_show_cow.rpc_id(peer_id, cow.visible, cow.global_position, cow.rotation.y))
 
 
 func _exit_tree() -> void:
@@ -206,6 +216,7 @@ func tune(parts: int) -> void:
 ## Host: one step of the guard round the farm. `is_exempt` tells who is not hers (in a cage, in the truck).
 func tick(delta: float, team: Array[Player], is_exempt: Callable) -> void:
 	_warn_in = maxf(_warn_in - delta, 0.0)
+	_rest = maxf(_rest - delta, 0.0)
 	stage.tick(delta, team)
 	_prowl(delta, team)
 	if _after_kill > 0.0:
@@ -225,7 +236,7 @@ func tick(delta: float, team: Array[Player], is_exempt: Callable) -> void:
 					_warn_in = WARN_EVERY
 					corn_warned.emit(player)
 			FarmsteadRules.Corn.DEADLY:
-				if _come_for(player, team):
+				if _rest <= 0.0 and _come_for(player, team):
 					return
 
 
@@ -234,6 +245,7 @@ func _come_for(player: Player, team: Array[Player]) -> bool:
 	if not stage.is_there():
 		var at: Vector3 = _out_of_the_corn(player, team)
 		if not at.is_finite():
+			_rest = LOOK_AGAIN
 			return false
 		stage.cut_to(at, player.global_position)
 	stage.let_go()
@@ -247,9 +259,12 @@ func _out_of_the_corn(player: Player, team: Array[Player]) -> Vector3:
 	var middle: Vector2 = FarmsteadRules.SAFE.get_center()
 	var outwards: Vector3 = ((player.global_position - Vector3(middle.x, 0.0, middle.y)) * Vector3(1.0, 0.0, 1.0)).normalized()
 	for distance: float in COMES_FROM:
-		for turn: float in [PI / 2.0, -PI / 2.0, 1.1, -1.1, 0.6, -0.6, 0.0]:
+		for turn: float in [PI / 2.0, -PI / 2.0, 1.1, -1.1, 2.0, -2.0, 2.36, -2.36, 0.6, -0.6, 0.0]:
 			var at: Vector3 = stage.ground_at(player.global_position + outwards.rotated(Vector3.UP, turn) * distance)
-			if at.is_finite() and FarmsteadRules.corn_at(at) != FarmsteadRules.Corn.SAFE and not stage.is_watched(team, at):
+			if not at.is_finite() or FarmsteadRules.corn_at(at) == FarmsteadRules.Corn.SAFE or stage.is_watched(team, at):
+				continue
+			# Not from behind the walls at the edge of the map.
+			if stage.is_walkable(player.global_position, at):
 				return at
 	return Vector3.INF
 
@@ -321,6 +336,7 @@ func _run_down(delta: float) -> void:
 	_charge += delta
 	if not is_instance_valid(_prey) or _prey.is_dead or _charge >= CHARGE_LIMIT \
 			or FarmsteadRules.corn_at(_prey.global_position) == FarmsteadRules.Corn.SAFE:
+		_rest = CHARGE_REST
 		_leave()
 		return
 	cow.drive_to(_prey.global_position, COW_SPEED)
@@ -337,13 +353,13 @@ func _run_down(delta: float) -> void:
 func _leave() -> void:
 	_prey = null
 	_after_kill = 0.0
-	cow.set_combat(false, false)
 	stage.leave()
 
 
 ## Host: a checkpoint was loaded (behind a black screen).
 func reset() -> void:
 	_warn_in = 0.0
+	_rest = 0.0
 	_leave()
 	stage.cut()
 
@@ -354,5 +370,4 @@ func _show_cow(shown: bool, at: Vector3, yaw: float) -> void:
 	cow.is_kept_hidden = not shown
 	cow.collision_layer = 1 << 3 if shown else 0
 	if not multiplayer.is_server():
-		cow.global_position = at
-		cow.rotation.y = yaw
+		cow.snap_to(at, yaw)

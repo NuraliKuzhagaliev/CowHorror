@@ -195,6 +195,8 @@ func _vanish() -> void:
 	cow._vault_time = -1.0
 	cow.is_calm = false
 	_apply.call(false, cow.global_position, cow.rotation.y)
+	# Her own body again, now that nobody sees the change.
+	cow.set_combat(false, false)
 	phase = Phase.WAITING if _has_wish else Phase.GONE
 	_think_in = 0.0
 

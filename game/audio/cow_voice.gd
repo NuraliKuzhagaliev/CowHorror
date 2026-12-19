@@ -58,6 +58,8 @@ const PACE_LIMIT: float = 30.0
 
 ## Host: where a cow nobody sees walks and is heard (INF = nowhere).
 var ghost: Vector3 = Vector3.INF
+## Host: the story keeps a quiet (`DreadDirector`): the cow nobody sees holds her tongue.
+var is_hushed: bool = false
 ## Every set said so far, on every peer (tests and the debug view).
 var said: Array[StringName] = []
 var layer: Layer = Layer.SILENT
@@ -164,7 +166,7 @@ func _layer_now() -> Layer:
 func _source() -> Vector3:
 	if _cow.visible and _cow.state != Zorka.State.BACKSTAGE:
 		return _cow.global_position
-	return ghost
+	return Vector3.INF if is_hushed else ghost
 
 
 ## Host: she says one of `set_name` now; `at` is a place in the world, or INF for her own mouth.
@@ -189,7 +191,8 @@ func _bell(delta: float) -> void:
 		return
 	if _cow.visible:
 		_bell_clock = _rng.randf_range(STANDING_BELL.x, STANDING_BELL.y)
-		if _cow.bell_ringing:
+		# Ringing as she walks already, or standing still to listen.
+		if _cow.bell_ringing or _cow.state != Zorka.State.PATROL:
 			return
 	else:
 		_clanks_left -= 1

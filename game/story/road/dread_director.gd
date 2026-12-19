@@ -85,7 +85,9 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(_story):
 		return
-	if not is_allowed(bool(_level.get(&"is_night")), bool(_story.call(&"dread_cow_shown")), bool(_story.call(&"dread_quiet"))):
+	var quiet: bool = bool(_story.call(&"dread_quiet"))
+	_hush_the_cow(quiet)
+	if not is_allowed(bool(_level.get(&"is_night")), bool(_story.call(&"dread_cow_shown")), quiet):
 		_clock = maxf(_clock, FIRST_GAP * 0.5)
 		return
 	_clock -= delta
@@ -119,6 +121,13 @@ func next_kind(roll: float, with_stalker: bool) -> Kind:
 			break
 		others += 1
 	return Kind.FAR_CALL if others >= OTHERS_IN_A_ROW else pick(roll, with_stalker)
+
+
+func _hush_the_cow(quiet: bool) -> void:
+	for node: Node in get_tree().get_nodes_in_group(&"monsters"):
+		var cow: Zorka = node as Zorka
+		if cow != null and cow.voice != null:
+			cow.voice.is_hushed = quiet
 
 
 ## Where a cow walks unseen on this level (`CowVoice.ghost`), INF when nowhere.
