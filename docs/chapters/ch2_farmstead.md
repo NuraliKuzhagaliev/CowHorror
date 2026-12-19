@@ -13,7 +13,7 @@ Mark **[D]** = a decision where the script or the map is silent, or where the tw
 | `levels/farmstead/farmstead.gd` | builds the level on every peer: map, night, slabs under the ground, items, gate, hiding places |
 | `game/farmstead/farmstead_kit.gd` | places the artist's models, hangs the doors, takes pieces out of the map |
 | `game/farmstead/farmstead_rules.gd` | pure numbers and rules (tests read these) |
-| `game/farmstead/farm_pickup.gd` | the truck: tarp, seven steps, four parts, shotgun under the seat |
+| `game/farmstead/farm_pickup.gd` | the truck: tarp, six steps, five things to find, shotgun under the seat (`docs/PICKUP_TRUCK.md`) |
 | `game/farmstead/farmstead_farmer.gd` | the farmer: his speeds and senses, steps and doors of this house, the search, whom he takes |
 | `game/farmstead/giant_rig.gd`, `giant_stride.gd` | his body: 1.5 times the model, walk, run, stoop and hands made in code |
 | `game/farmstead/farm_carry.gd`, `carry_seat.gd`, `carried_pose.gd` | from the catch to the cage, and the one on his shoulder |
@@ -38,11 +38,11 @@ Mark **[D]** = a decision where the script or the map is silent, or where the tw
 ## The truck
 
 It stands by the garage, nose to the gate **[D: the map has it inside the garage, the script wants it found in the
-yard]**.
+yard]**. The model, the seats and the driving: `docs/PICKUP_TRUCK.md`.
 
 | Part | Where | Steps (hold E) |
 |---|---|---|
-| wheel | hay barn (wheel), slaughterhouse (jack) **[D: the script has the jack in the garage]** | jack up 4 s, off 7 s, on 7 s, jack down 3 s; two players halve the two long ones |
+| wheel | hay barn (wheel), slaughterhouse (jack) **[D: the script has the jack in the garage]** | jack up 4 s, on 7 s, jack down 3 s; two players halve the long one. The rear right wheel is missing, so there is none to take off |
 | battery | cellar of the house, heavy | 4 s |
 | belt | workbench in the cowshed | 4 s |
 | keys | peg by the bedroom door, second floor | 1 s |

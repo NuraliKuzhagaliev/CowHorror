@@ -343,3 +343,11 @@ The barn kit in the same archive was not used (left to the friend's map work).
   exactly 2 x 1280x720, 1920x1080 is 1.5 x and stayed at 1280x720. `ScreenMode` sets fractional scaling when the game starts.
 - The choice is applied only when `main.tscn` is the running scene, so tools, tests and the QA bot keep their own windows. In the game
   panel of the Godot editor the editor sets the size and the row says so (the game must run in its own window).
+
+## The old pickup (2026-12-20, branch `feat/pickup`)
+
+- `docs/PICKUP_TRUCK.md` is the authority: the owner's model, repair, eight seats (four in the cab, four in the bed), getting in and out by the
+  doors and the tail gate, driving, the Blender scripts of the clips.
+- It is the first vehicle whose riders are placed by it (`Vehicle.places_riders`) and who need time to get in and out: after a request to get
+  out `occupants` is free at once, `Vehicle.carries` and `Player.vehicle` only when the feet are on the ground. In a test wait for
+  `PickupTruck.moves.is_empty()`.
