@@ -1,8 +1,9 @@
 class_name FarmHunters
 extends Node
 ## Who hunts on the farm: the farmer inside the fence (on a navigation mesh baked from the artist's solid geometry when
-## the level is built) and Zorka in the corn round it. She is not seen from the yard; whoever walks too far into the
-## corn is run down and killed (docs/story/SCRIPT_2026-12-16.md). The host decides.
+## the level is built) and Zorka in the corn round it. She is not seen from the yard, but her bell is heard going along
+## the fence (`CowVoice.ghost`); whoever walks too far into the corn hears it stop and is run down and killed
+## (docs/story/SCRIPT_2026-12-16.md). The host decides.
 
 ## Host: somebody stands in the strip where the corn begins to rustle.
 signal corn_warned(player: Player)
@@ -27,14 +28,27 @@ const HOUSE_POINTS: Array[String] = ["marker_bedroom_door", "marker_cellar_hatch
 const BACKSTAGE_MARKS: Array[String] = ["farmer_patrol_05", "farmer_patrol_07", "farmer_patrol_09", "farmer_patrol_13"]
 const COW_SPEED: float = 13.0
 const CATCH_REACH: float = 1.7
-## She comes out of the corn this far from the player and gives up after so many seconds.
-const COMES_FROM: float = 22.0
+## She comes out of the corn about this far from the player, where nobody sees her, and gives up after so many seconds.
+const COMES_FROM: Array[float] = [22.0, 18.0, 27.0, 33.0, 40.0]
+## Between two rows the eye reaches far: along them only so many metres of corn (and the dark) hide her, across them a few
+## rows are enough. The rows lie along one of the map's axes. The stalks are so high.
+const CORN_HIDES: float = 20.0
+const CORN_HIDES_ACROSS: float = 4.0
+const CORN_HEIGHT: float = 2.3
+## Unseen she walks in the corn this far outside the fence strip, at this pace, along the side where the team is and so
+## far to either side of it before she turns round.
+const PROWL_OUT: float = 6.0
+const PROWL_SPEED: float = 2.2
+const PROWL_SPAN: float = 45.0
+const PROWL_LOOK_EVERY: float = 2.0
 const CHARGE_LIMIT: float = 9.0
 const AFTER_KILL: float = 16.0
 const WARN_EVERY: float = 12.0
 
 var farmer: FarmsteadFarmer
 var cow: N1Zorka
+## How she comes and goes: never in anybody's view.
+var stage: CowStage
 var farmer_map: RID
 var region: NavigationRegion3D
 
@@ -42,6 +56,12 @@ var _prey: Player
 var _charge: float = 0.0
 var _after_kill: float = 0.0
 var _warn_in: float = 0.0
+## Her way round the farm, in metres along the ring, and which way she goes.
+var _prowled: float = 0.0
+var _prowl_way: float = 1.0
+## The place on the ring nearest to the team, looked up now and then.
+var _prowl_by: float = -1.0
+var _prowl_look: float = 0.0
 
 
 static func create(level: Node3D, farm: Node3D, truck_at: Vector3) -> FarmHunters:
@@ -156,6 +176,8 @@ func _build(level: Node3D, farm: Node3D) -> void:
 	cow.collision_layer = 0
 	level.add_child(cow)
 	_show_cow(false, cow.position, 0.0)
+	stage = CowStage.new(cow, func(shown: bool, at: Vector3, yaw: float) -> void: _show_cow.rpc(shown, at, yaw))
+	stage.cover = hidden_by_corn
 	for body: Node in [farmer, cow]:
 		for label: Node in body.find_children("*", "Label3D", true, false):
 			(label as Label3D).visible = false
@@ -184,6 +206,8 @@ func tune(parts: int) -> void:
 ## Host: one step of the guard round the farm. `is_exempt` tells who is not hers (in a cage, in the truck).
 func tick(delta: float, team: Array[Player], is_exempt: Callable) -> void:
 	_warn_in = maxf(_warn_in - delta, 0.0)
+	stage.tick(delta, team)
+	_prowl(delta, team)
 	if _after_kill > 0.0:
 		_after_kill -= delta
 		if _after_kill <= 0.0:
@@ -201,22 +225,96 @@ func tick(delta: float, team: Array[Player], is_exempt: Callable) -> void:
 					_warn_in = WARN_EVERY
 					corn_warned.emit(player)
 			FarmsteadRules.Corn.DEADLY:
-				_come_for(player)
-				return
+				if _come_for(player, team):
+					return
 
 
-func _come_for(player: Player) -> void:
+## False while there is no place for her that nobody sees (the next tick asks again).
+func _come_for(player: Player, team: Array[Player]) -> bool:
+	if not stage.is_there():
+		var at: Vector3 = _out_of_the_corn(player, team)
+		if not at.is_finite():
+			return false
+		stage.cut_to(at, player.global_position)
+	stage.let_go()
 	_prey = player
 	_charge = 0.0
-	# From the corn farther out, so that she comes at the player and not from the yard.
-	var outwards: Vector3 = (player.global_position - Vector3(FarmsteadRules.SAFE.get_center().x, 0.0, FarmsteadRules.SAFE.get_center().y))
-	outwards.y = 0.0
-	var side: Vector3 = outwards.normalized().cross(Vector3.UP)
-	var at: Vector3 = player.global_position + side * COMES_FROM
-	at.y = player.global_position.y + 0.3
-	var towards: Vector3 = player.global_position - at
-	cow.place(at, atan2(-towards.x, -towards.z))
-	_show_cow.rpc(true, at, cow.rotation.y)
+	return true
+
+
+## From the corn beside or beyond the player, so that she comes at the player and not from the yard.
+func _out_of_the_corn(player: Player, team: Array[Player]) -> Vector3:
+	var middle: Vector2 = FarmsteadRules.SAFE.get_center()
+	var outwards: Vector3 = ((player.global_position - Vector3(middle.x, 0.0, middle.y)) * Vector3(1.0, 0.0, 1.0)).normalized()
+	for distance: float in COMES_FROM:
+		for turn: float in [PI / 2.0, -PI / 2.0, 1.1, -1.1, 0.6, -0.6, 0.0]:
+			var at: Vector3 = stage.ground_at(player.global_position + outwards.rotated(Vector3.UP, turn) * distance)
+			if at.is_finite() and FarmsteadRules.corn_at(at) != FarmsteadRules.Corn.SAFE and not stage.is_watched(team, at):
+				return at
+	return Vector3.INF
+
+
+## Whether the corn round the yard stands between an eye and a point: enough of the line runs through it below its tops.
+static func hidden_by_corn(eye: Vector3, point: Vector3) -> bool:
+	var length: float = eye.distance_to(point)
+	var through: float = 0.0
+	var steps: int = maxi(ceili(length), 1)
+	var slant: float = minf(absf(point.x - eye.x), absf(point.z - eye.z)) / maxf(length, 0.01)
+	for step: int in steps:
+		var at: Vector3 = eye.lerp(point, (step + 0.5) / steps)
+		if at.y < CORN_HEIGHT and FarmsteadRules.corn_at(at) != FarmsteadRules.Corn.SAFE:
+			through += length / steps
+	return through >= CORN_HIDES or through * slant >= CORN_HIDES_ACROSS
+
+
+## Nobody sees her, everybody hears her: she goes to and fro in the corn along the side of the farm the team is on.
+func _prowl(delta: float, team: Array[Player]) -> void:
+	if stage.is_there() or _prey != null:
+		cow.voice.ghost = Vector3.INF
+		return
+	var ring: Rect2 = FarmsteadRules.WARNING.grow(PROWL_OUT)
+	_prowl_look -= delta
+	if _prowl_look <= 0.0:
+		_prowl_look = PROWL_LOOK_EVERY
+		var middle: Vector3 = Vector3.ZERO
+		for player: Player in team:
+			middle += player.global_position / team.size()
+		var first: bool = _prowl_by < 0.0
+		_prowl_by = ring_distance(ring, Vector2(middle.x, middle.z))
+		if first:
+			_prowled = wrapf(_prowl_by - PROWL_SPAN, 0.0, ring_length(ring))
+	var away: float = wrapf(_prowled - _prowl_by, -ring_length(ring) / 2.0, ring_length(ring) / 2.0)
+	if absf(away) > PROWL_SPAN:
+		_prowl_way = -signf(away)
+	_prowled = wrapf(_prowled + _prowl_way * PROWL_SPEED * delta, 0.0, ring_length(ring))
+	var at: Vector2 = ring_point(ring, _prowled)
+	cow.voice.ghost = Vector3(at.x, 0.3, at.y)
+
+
+static func ring_length(ring: Rect2) -> float:
+	return 2.0 * (ring.size.x + ring.size.y)
+
+
+## The point so many metres along the edge of `ring`, from its first corner.
+static func ring_point(ring: Rect2, along: float) -> Vector2:
+	if along < ring.size.x:
+		return ring.position + Vector2(along, 0.0)
+	along -= ring.size.x
+	if along < ring.size.y:
+		return ring.position + Vector2(ring.size.x, along)
+	along -= ring.size.y
+	if along < ring.size.x:
+		return ring.end - Vector2(along, 0.0)
+	return ring.position + Vector2(0.0, ring.size.y - (along - ring.size.x))
+
+
+## How far along the edge the point nearest to `to` lies (to the metre).
+static func ring_distance(ring: Rect2, to: Vector2) -> float:
+	var best: float = 0.0
+	for along: int in int(ring_length(ring)):
+		if ring_point(ring, along).distance_squared_to(to) < ring_point(ring, best).distance_squared_to(to):
+			best = along
+	return best
 
 
 func _run_down(delta: float) -> void:
@@ -240,14 +338,14 @@ func _leave() -> void:
 	_prey = null
 	_after_kill = 0.0
 	cow.set_combat(false, false)
-	cow.go_away()
-	_show_cow.rpc(false, cow.global_position, cow.rotation.y)
+	stage.leave()
 
 
-## Host: a checkpoint was loaded.
+## Host: a checkpoint was loaded (behind a black screen).
 func reset() -> void:
 	_warn_in = 0.0
 	_leave()
+	stage.cut()
 
 
 @rpc("authority", "call_local", "reliable")
