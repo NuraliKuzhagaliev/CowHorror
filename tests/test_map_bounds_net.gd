@@ -113,3 +113,26 @@ func test_the_clients_pushing_reaches_the_host_only_as_the_sender() -> void:
 	var seen: Dictionary = _bounds(_host).get(&"_push_age") as Dictionary
 	assert_true(seen.has(_client_id))
 	assert_false(seen.has(1), "nothing for the host's own player")
+
+
+func test_the_host_alone_judges_a_clients_fall() -> void:
+	for side: SubViewport in [_host, _client]:
+		var falls: FallWatch = FallWatch.new()
+		falls.config = _bounds(side).config
+		falls.config.lethal_fall = 5.0
+		side.add_child(falls)
+		watch_signals(falls)
+		falls.name = "Falls"
+	var own: Player = _player(_client, _client_id)
+	for fall: Vector2 in [Vector2(4.0, 0.0), Vector2(7.0, 1.0)]:
+		# Held in the air until the judge has got used to the new place.
+		own.set_physics_process(false)
+		own.global_position = Vector3(-6.0, fall.x, 4.0)
+		await wait_seconds(1.2)
+		own.velocity = Vector3.ZERO
+		own.set_physics_process(true)
+		await wait_seconds(2.0)
+		assert_signal_emit_count(_host.get_node(^"Falls"), "fell", int(fall.y), "from %d m" % int(fall.x))
+	assert_signal_not_emitted(_client.get_node(^"Falls"), "fell")
+	var parameters: Array = get_signal_parameters(_host.get_node(^"Falls"), "fell")
+	assert_eq(parameters[0], _player(_host, _client_id))

@@ -96,6 +96,10 @@ const DOOR_PATH: NodePath = ^"RiversideFar/DoorWc"
 ## This level's index in Main.LEVELS, and the checkpoint after the first time skip.
 const LEVEL_INDEX: int = 12
 const CHECKPOINT: String = "cp1_1"
+## Before the bridge: a fall off it kills, so nobody rides to the station again for it. The team gets up on the road
+## before the blocks, a good way from any edge (model coordinates).
+const BRIDGE_CHECKPOINT: String = "cp1_1_b"
+const BEFORE_BRIDGE: Vector3 = Vector3(1508.0, 9.6, -66.0)
 ## Somebody who stands in the toilet for this long while he waits for it is put outside its door.
 const BUSY_LIMIT: float = 40.0
 ## The line of the notebook for each part.
@@ -221,9 +225,7 @@ func tick(delta: float) -> void:
 		Phase.TO_BRIDGE:
 			_follow(team, delta, RIDE_SPEED)
 			if not friend.is_moving and _patience.is_ready(team, friend.global_position, NEAR_TEAM, delta):
-				friend.walk_bike(true)
-				narrator.say(SPEAKER, "FR_WALK")
-				_go(ROUTE_OVER, PUSH_SPEED, Phase.CROSSING)
+				_cross()
 		Phase.CROSSING:
 			_follow(team, delta, PUSH_SPEED)
 			if not friend.is_moving:
@@ -279,11 +281,32 @@ func set_state(state: Dictionary) -> void:
 	var saved: Variant = state.get("phase")
 	if not multiplayer.is_server() or not (saved is int or saved is float):
 		return
-	if int(saved) >= Phase.FAR_RIDE and _level.has_method(&"cut_to_far"):
+	if int(saved) >= Phase.CROSSING:
+		_resume_at_the_bridge()
+	elif int(saved) >= Phase.FAR_RIDE and _level.has_method(&"cut_to_far"):
 		# Nothing of the first evening is said or ridden meanwhile.
 		_enter(Phase.GATHER)
 		_line = 1
 		_level.call(&"cut_to_far")
+
+
+## Night again, everybody and every bike on the road before the bridge, and he sets off over it.
+func _resume_at_the_bridge() -> void:
+	_line = 1
+	_level.call(&"begin_at_night")
+	_level.call(&"back_to", BEFORE_BRIDGE)
+	friend.mount()
+	friend.place(RiversideKit.to_world(ROUTE_OVER[0]), 0.0)
+	_cross()
+
+
+func _cross() -> void:
+	friend.walk_bike(true)
+	narrator.say(SPEAKER, "FR_WALK")
+	_go(ROUTE_OVER, PUSH_SPEED, Phase.CROSSING)
+	var service: CheckpointService = CheckpointService.current
+	if service != null:
+		service.reach(_level, BRIDGE_CHECKPOINT, RiversideKit.to_world(BEFORE_BRIDGE + Vector3(-2.5, 0.4, -2.0)), LEVEL_INDEX)
 
 
 func _enter(next: Phase) -> void:

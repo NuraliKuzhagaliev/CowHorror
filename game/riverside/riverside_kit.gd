@@ -44,19 +44,21 @@ const DOORS: Dictionary[String, float] = {
 const BRIDGE_EXIT_WALL: String = "env_seg02_bounds_river_s"
 const BRIDGE_EXIT_X: Vector2 = Vector2(1491.0, 1502.0)
 const BRIDGE_EXIT_FLOOR_Y: float = 4.0
-## The wall that keeps walkers off the holes of the near span runs slantwise through the gap between the concrete
-## blocks: too narrow for a bike on one side, open to the holes on the other. Its first stretch (before this model Z)
-## is taken out and led between the way and the holes instead, from the blocks to a hand past where the rest of it begins.
-const BRIDGE_SIDE_WALL: String = "bridge2_walls_edge_l"
-const BRIDGE_SIDE_WALL_END_Z: float = -21.7
-const BRIDGE_SIDE_WAY: PackedVector2Array = [
-	Vector2(1504.1, -55.6), Vector2(1504.75, -48.2), Vector2(1503.45, -40.5), Vector2(1503.3, -35.0), Vector2(1502.8, -26.5),
-	Vector2(1501.45, -21.5),
+## The artist's invisible walls along the bridge: taken out, whoever steps over its edge falls (MapBoundsConfig.deadly).
+const BRIDGE_SIDE_WALLS: String = "bridge2_walls_edge_*"
+## Without them one steps off the first metres of the bridge onto the river bank and walks out of the map along it. The
+## fence of the walkway goes on there instead, post by post, to where it is a long way down (its feet, model coordinates).
+const CORNER_FENCE_LEFT: PackedVector3Array = [
+	Vector3(1498.83, 9.36, -58.16), Vector3(1501.35, 9.3, -57.45), Vector3(1500.98, 9.66, -54.95), Vector3(1500.66, 9.84, -52.45),
+	Vector3(1500.36, 10.02, -49.95),
 ]
-## Past the left end of the blocks.
-const BRIDGE_BLOCKS_WAY: PackedVector2Array = [Vector2(1500.6, -57.6), Vector2(1502.0, -55.8)]
-## Bottom and top of both (model Y).
-const BRIDGE_SIDE_Y: Vector2 = Vector2(8.0, 13.5)
+const CORNER_FENCE_RIGHT: PackedVector3Array = [
+	Vector3(1511.95, 9.3, -56.85), Vector3(1511.05, 9.66, -54.5), Vector3(1510.7, 9.84, -52.05), Vector3(1510.35, 10.02, -49.6),
+]
+const CORNER_FENCE_MODEL: String = "fence_deco_w_055"
+const CORNER_FENCE_LENGTH: float = 2.5
+## As high as the artist's walls over the same fence elsewhere.
+const CORNER_FENCE_WALL: float = 4.0
 ## Where the river flows, in the world (along the road, the way the story rides).
 const RIVER_FLOW: Vector2 = Vector2(0.0, -1.0)
 const FLICKER: Script = preload("res://game/riverside/lamp_flicker.gd")
@@ -103,7 +105,7 @@ static func place(parent: Node3D, open_far_end: bool = false) -> Node3D:
 static func place_far(parent: Node3D) -> Node3D:
 	var holder: Node3D = _place_model(parent, FAR_MODEL, "RiversideFar")
 	_open_bridge_exit(holder)
-	_lead_wall_round_the_holes(holder)
+	_open_bridge_sides(holder)
 	for door_name: String in DOORS:
 		MapDoors.hang(holder, door_name, door_name.trim_prefix("azs_").to_pascal_case(), DOORS[door_name])
 	_close_shop_ceiling(holder)
@@ -155,38 +157,31 @@ static func _calm_neon(model: Node3D) -> void:
 				material.emission_energy_multiplier = NEON_GLOW
 
 
-static func _lead_wall_round_the_holes(holder: Node3D) -> void:
-	var wall: Node = holder.find_child(BRIDGE_SIDE_WALL, true, false)
-	var shapes: Array[Node] = [] if wall == null else wall.find_children("*", "CollisionShape3D", true, false)
-	if shapes.is_empty():
-		push_error("RiversideKit: no wall '%s' in the model" % BRIDGE_SIDE_WALL)
+static func _open_bridge_sides(holder: Node3D) -> void:
+	for wall: Node in holder.find_children(BRIDGE_SIDE_WALLS, "", true, false):
+		wall.get_parent().remove_child(wall)
+		wall.free()
+	var model: MeshInstance3D = holder.find_child(CORNER_FENCE_MODEL, true, false) as MeshInstance3D
+	if model == null:
+		push_error("RiversideKit: no fence '%s' in the model" % CORNER_FENCE_MODEL)
 		return
-	for node: Node in shapes:
-		var collision: CollisionShape3D = node as CollisionShape3D
-		var at: Transform3D = MapDoors.in_holder(collision, holder)
-		var shape: ConcavePolygonShape3D = (collision.shape as ConcavePolygonShape3D).duplicate()
-		var faces: PackedVector3Array = shape.get_faces()
-		var kept: PackedVector3Array = []
-		for index: int in range(0, faces.size(), 3):
-			if minf(minf((at * faces[index]).z, (at * faces[index + 1]).z), (at * faces[index + 2]).z) > BRIDGE_SIDE_WALL_END_Z - 0.5:
-				kept.append_array(faces.slice(index, index + 3))
-		shape.set_faces(kept)
-		collision.shape = shape
 	var body: StaticBody3D = StaticBody3D.new()
-	body.name = "BridgeSide"
-	for line: PackedVector2Array in [BRIDGE_SIDE_WAY, BRIDGE_BLOCKS_WAY]:
-		var curtain: PackedVector3Array = []
+	body.name = "CornerFence"
+	for line: PackedVector3Array in [CORNER_FENCE_LEFT, CORNER_FENCE_RIGHT]:
 		for index: int in line.size() - 1:
-			var low_a: Vector3 = Vector3(line[index].x, BRIDGE_SIDE_Y.x, line[index].y)
-			var low_b: Vector3 = Vector3(line[index + 1].x, BRIDGE_SIDE_Y.x, line[index + 1].y)
-			var up: Vector3 = Vector3.UP * (BRIDGE_SIDE_Y.y - BRIDGE_SIDE_Y.x)
-			curtain.append_array([low_a, low_b, low_b + up, low_a, low_b + up, low_a + up])
-		var sheet: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
-		sheet.backface_collision = true
-		sheet.set_faces(curtain)
-		var holds: CollisionShape3D = CollisionShape3D.new()
-		holds.shape = sheet
-		body.add_child(holds)
+			var from: Vector3 = line[index]
+			var along: Vector3 = line[index + 1] - from
+			var side: Vector3 = along.cross(Vector3.UP).normalized()
+			var panel: MeshInstance3D = MeshInstance3D.new()
+			panel.mesh = model.mesh
+			panel.transform = Transform3D(Basis(along / CORNER_FENCE_LENGTH, Vector3.UP, side), from)
+			body.add_child(panel)
+			var box: BoxShape3D = BoxShape3D.new()
+			box.size = Vector3(along.length(), CORNER_FENCE_WALL, 0.08)
+			var holds: CollisionShape3D = CollisionShape3D.new()
+			holds.shape = box
+			holds.transform = Transform3D(Basis(along.normalized(), side.cross(along.normalized()), side), from + along * 0.5 + Vector3.UP * CORNER_FENCE_WALL * 0.45)
+			body.add_child(holds)
 	holder.add_child(body)
 
 

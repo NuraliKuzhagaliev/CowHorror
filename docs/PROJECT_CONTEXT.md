@@ -272,10 +272,10 @@ The barn kit in the same archive was not used (left to the friend's map work).
   keep to the lights, keep their distance and brake for players, bikes and Arman. They are solid for players and bikes only
   (physics layer 6, `CityTraffic.CAR_LAYER`) and stop dead before a body, so they never push or pin anybody.
 - **The bridge** (`game/story/road/bridge_collapse.gd`): Arman hops down onto the sunken span, and so do the players. When everybody is
-  over, the edge behind them falls and the way back is closed (the host decides); bikes still missing after 25 s, and any bike
+  over, the edge behind them falls (the host decides); whoever falls off the bridge dies (`docs/MAP_EDGES.md`); bikes still missing after 25 s, and any bike
   left on the falling edge, are put at the foot of the hill.
-- **The author's invisible wall on the bridge** ran slantwise through the gap between the concrete blocks and left the holes open.
-  `RiversideKit.BRIDGE_SIDE_WAY` leads it round the holes. It must start behind the block: where it stuck out it caught the handlebar.
+- **There are no invisible walls on the bridge.** Falls, the checkpoint before it, what is seen past each cut and the change from the
+  field to the farm without a loading screen: `docs/MAP_EDGES.md`.
 - **Small cracks in the ground** are closed by `PLUGS` in `riverside_road.gd`; the flood test of the map finds new ones.
 - **The river** flows (`RiverWater`, `psx_water.gdshader`). The signs of the model glow three times over; `NEON_GLOW` calms them.
 - The QA bot has `bridge` (only the crossing) and `gap` (the blocks from six sides, on foot and with the bike in hand).

@@ -6,6 +6,8 @@ extends Node
 
 ## The host asks Main to load this level (an index in Main.LEVELS).
 signal level_requested(level_index: int)
+## Host only: this level is the next one, soon: it can be read in the background already.
+signal level_expected(level_index: int)
 signal chapter_changed(chapter: int)
 signal evidence_changed
 signal flags_changed
@@ -13,6 +15,8 @@ signal flags_changed
 signal game_finished
 
 const CARD_SECONDS: float = 4.5
+## After a seamless change of level the title waits until the team has gone on a little, and stands over the picture.
+const CARD_AFTER_SEAMLESS: float = 5.0
 
 
 static var current: ChapterDirector
@@ -26,6 +30,9 @@ var ending: StringName = &""
 var profile_path: String = Profile.PATH
 ## The file Continue loads. A test points it at its own file; the real one is only touched on the real profile.
 var save_path: String = SaveData.PATH
+
+## Host: the level asked for last is to take the place of the old one unnoticed (SeamlessCut).
+var is_seamless: bool = false
 
 var _card: ChapterCard
 var _screen: EndingScreen
@@ -61,6 +68,7 @@ func start_chapter(target: int) -> void:
 	if not multiplayer.is_server():
 		return
 	_card_shown_for = 0
+	is_seamless = false
 	_apply_state.rpc(clampi(target, 1, Chapters.count()), [], {}, 0, randi() % 1000000)
 	level_requested.emit(Chapters.level_index(clampi(target, 1, Chapters.count())))
 
@@ -76,14 +84,31 @@ func on_level_ready(level_index: int) -> void:
 		return
 	_card_shown_for = chapter
 	Profile.new(profile_path).record_chapter(chapter)
-	_show_card.rpc(chapter)
 	if Notebook.current != null:
 		Notebook.current.set_objective(String(Chapters.info(chapter)["objective"]))
+	if is_seamless:
+		is_seamless = false
+		_show_card_later(chapter)
+	else:
+		_show_card.rpc(chapter, true)
+
+
+func _show_card_later(shown_chapter: int) -> void:
+	await get_tree().create_timer(CARD_AFTER_SEAMLESS).timeout
+	if is_inside_tree() and chapter == shown_chapter and _card_shown_for == shown_chapter:
+		_show_card.rpc(shown_chapter, false)
+
+
+## Host only: chapter `expected_chapter` will be over soon.
+func expect_next_level(expected_chapter: int) -> void:
+	if multiplayer.is_server() and expected_chapter == chapter and chapter < Chapters.count() and Chapters.needs_new_level(chapter):
+		level_expected.emit(Chapters.level_index(chapter + 1))
 
 
 ## Host only: this chapter is done. Loads the next level, or ends the first act after the last chapter
 ## (the ending then follows the story flags: SIGNAL when the military were convinced, else STATIC).
-func complete_chapter(expected_chapter: int = 0) -> void:
+## `seamless`: the next level takes the place of this one unnoticed.
+func complete_chapter(expected_chapter: int = 0, seamless: bool = false) -> void:
 	if not multiplayer.is_server() or ending != &"":
 		return
 	# Two players in the exit at once, or a re-entry during the load, must not skip a chapter.
@@ -99,6 +124,7 @@ func complete_chapter(expected_chapter: int = 0) -> void:
 		return
 	var needs_level: bool = Chapters.needs_new_level(chapter)
 	_apply_state.rpc(chapter + 1, evidence, flags, deaths, SeedService.seed_value)
+	is_seamless = seamless and needs_level
 	if needs_level:
 		level_requested.emit(Chapters.level_index(chapter))
 	else:
@@ -183,6 +209,7 @@ func restore(saved: Dictionary, seed_value: int = SeedService.seed_value) -> voi
 	var story: Variant = saved.get("story", {})
 	var restored_chapter: int = clampi(int(saved.get("chapter", 1)), 1, Chapters.count())
 	_card_shown_for = restored_chapter
+	is_seamless = false
 	# A team death counts even though the checkpoint was saved before it.
 	var kept_deaths: int = maxi(int(saved.get("deaths", 0)), deaths)
 	_apply_state.rpc(restored_chapter, restored, story if story is Dictionary else {}, kept_deaths, seed_value)
@@ -211,11 +238,14 @@ func _apply_state(new_chapter: int, new_evidence: Array, new_flags: Dictionary, 
 
 
 @rpc("authority", "call_local", "reliable")
-func _show_card(shown_chapter: int) -> void:
+func _show_card(shown_chapter: int, on_black: bool) -> void:
 	if _card != null and is_instance_valid(_card):
 		_card.queue_free()
 	var entry: Dictionary = Chapters.info(shown_chapter)
 	_card = ChapterCard.show_on(_ui(), String(entry["title"]), String(entry["subtitle"]), CARD_SECONDS)
+	if not on_black:
+		# The black sheet is the first thing on the card.
+		(_card.get_child(0) as CanvasItem).visible = false
 
 
 @rpc("authority", "call_local", "reliable")

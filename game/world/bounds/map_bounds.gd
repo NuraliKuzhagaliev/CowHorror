@@ -40,6 +40,8 @@ var ring: PackedVector2Array = PackedVector2Array()
 ## The first ring and those of `extra_outlines`: a point is on the map when any of them holds it.
 var rings: Array[PackedVector2Array] = []
 var body: StaticBody3D
+## Null on a map where falls are harmless.
+var falls: FallWatch
 
 var _check_clock: float = 0.0
 var _quiet: float = START_QUIET_SECONDS
@@ -77,6 +79,11 @@ func _ready() -> void:
 	rings = [ring]
 	rings.append_array(config.extra_outlines)
 	_build_walls()
+	if config.lethal_fall > 0.0 or not config.deadly.is_empty():
+		falls = FallWatch.new()
+		falls.name = "FallWatch"
+		falls.config = config
+		add_child(falls)
 
 
 # ---- questions ----------------------------------------------------------------------------
@@ -98,7 +105,7 @@ func edge_distance(point: Vector3) -> float:
 
 
 func is_out(point: Vector3) -> bool:
-	return point.y < config.kill_y or not contains(point)
+	return point.y < config.kill_y or not contains(point) or config.is_deadly(point)
 
 
 func deep_water_at(point: Vector3) -> MapWaterZone:
@@ -251,6 +258,8 @@ func _watch_players(passed: float) -> void:
 		var at: Vector3 = player.global_position
 		_note_jump(id, at)
 		var zone: MapWaterZone = deep_water_at(at)
+		if config.is_deadly(at):
+			continue
 		if is_out(at):
 			_return_player(player, MSG_OUT, _safe_spot(player, 0.0))
 		elif zone != null:
@@ -303,6 +312,10 @@ func _remember(id: int, at: Vector3) -> void:
 func _is_safe_footing(at: Vector3, edge: float) -> bool:
 	if not contains(at) or at.y < config.kill_y or _is_wet(at) or edge_distance(at) < edge:
 		return false
+	return _has_ground(at)
+
+
+func _has_ground(at: Vector3) -> bool:
 	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.4, at + Vector3.DOWN * 0.4, 1)
 	var hit: Dictionary = _space().intersect_ray(ray)
 	if hit.is_empty() or (hit["normal"] as Vector3).y < 0.7:
@@ -455,6 +468,9 @@ func _watch_vehicles() -> void:
 				_remember(id, at)
 			continue
 		var history: Array = _safe.get(id, [])
+		# The ground of the newest place may have fallen in meanwhile.
+		while history.size() > 1 and not _has_ground(history.back() as Vector3):
+			history.pop_back()
 		var to: Vector3 = history.back() if not history.is_empty() else spawn_spot()
 		if zone != null and zone.has_return_point:
 			to = zone.return_to

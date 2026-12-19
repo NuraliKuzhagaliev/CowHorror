@@ -4,8 +4,9 @@ extends Node3D
 ## start of location 2, about a kilometre further along the same frame.
 
 const BIKE_COUNT: int = 4
-## World z past which location 1 is over (its end wall stands just beyond).
-const CUT_Z: float = 22.0
+## World z past which location 1 is over. Its end wall is 48 m further on: while the others answer the vote nobody runs
+## into it, they ride on towards the town that is drawn behind it (TownAhead).
+const CUT_Z: float = 60.0
 ## The cut only looks at this band of z, so nobody in location 2 (far negative z) sets it off.
 const CUT_BAND: float = 200.0
 const CUT_COOLDOWN: float = 4.0
@@ -15,13 +16,11 @@ const EVENING_CARS: int = 6
 const NIGHT_CARS: int = 5
 ## World x/z of the two areas of the map (the same as the outlines in bounds.tres).
 const FLOORS: Array[Rect2] = [Rect2(-159.0, -10.0, 329.0, 652.0), Rect2(-148.0, -1594.0, 419.0, 640.0)]
-## The places where the model still lets a walker out (into the river by the broken bridge, and through cracks in the
-## ground of the field, of the start and under the jump off the narrow edge): world centre and size of an invisible block for each. `test_riverside_road` walks
-## the whole map and fails when a new one appears.
+## The places where the model still lets a walker out (cracks in the ground of the field and of the start): world corner
+## and size of an invisible block for each, flush with the ground. None is on the bridge: there one falls, and dies
+## (`deadly` in bounds.tres). `test_riverside_road` walks the whole map and fails when a new one appears.
 const PLUGS: Array[AABB] = [
-	AABB(Vector3(62.0, -6.0, -1107.5), Vector3(3.0, 9.0, 3.0)), AABB(Vector3(125.0, -2.0, -1371.5), Vector3(3.0, 5.0, 3.0)),
-	AABB(Vector3(-6.2, -1.0, 451.3), Vector3(1.4, 0.68, 1.4)), AABB(Vector3(38.6, 5.7, -1101.3), Vector3(1.3, 0.76, 3.4)),
-	AABB(Vector3(38.0, 5.0, -1101.3), Vector3(0.6, 2.4, 3.4)),
+	AABB(Vector3(125.0, -2.0, -1371.5), Vector3(3.0, 5.0, 3.0)), AABB(Vector3(-6.2, -1.0, 451.3), Vector3(1.4, 0.68, 1.4)),
 ]
 ## The broken bridge and its approach (world): bikes are only walked here.
 const BRIDGE_WALK: AABB = AABB(Vector3(-17.3, 3.0, -1107.0), Vector3(81.3, 9.0, 24.0))
@@ -63,6 +62,7 @@ var collapse: BridgeCollapse
 var vote: TeamVote
 
 var _evening_traffic: CityTraffic
+var _town_ahead: TownAhead
 var _night_traffic: CityTraffic
 
 var spawn_point: Vector3 = RiversideKit.SPAWN + Vector3(0.0, 0.4, 0.0)
@@ -84,6 +84,7 @@ func _ready() -> void:
 	_evening_traffic = CityTraffic.create(near, false, EVENING_CARS)
 	_night_traffic = CityTraffic.create(far, true, NIGHT_CARS)
 	YardProps.add_to(far)
+	_town_ahead = TownAhead.create(self, near)
 	_build_safety_floors()
 	_build_plugs()
 	var walk: WalkBikeZone = WalkBikeZone.new()
@@ -238,6 +239,18 @@ func back_to(spot: Vector3) -> void:
 			index += 1
 
 
+## Host: the night half at once, for every peer (a game saved there goes on).
+func begin_at_night() -> void:
+	_quiet = CUT_COOLDOWN
+	_begin_at_night.rpc()
+
+
+@rpc("authority", "call_local", "reliable")
+func _begin_at_night() -> void:
+	set_night(true)
+	spawn_point = far_spot(0)
+
+
 func _send_time(peer_id: int) -> void:
 	if multiplayer.is_server() and is_night:
 		_set_night_remote.rpc_id(peer_id)
@@ -324,6 +337,7 @@ func set_night(night: bool) -> void:
 	is_night = night
 	_evening_traffic.set_running(not night)
 	_night_traffic.set_running(night)
+	_town_ahead.visible = not night
 	_environment.background_color = SKY
 	if night:
 		NightSky.look(_sky_material, NIGHT_SKY_TOP, FOG, FOG * 0.4, 1.0, 0.5, NIGHT_CLOUD, 1.0)

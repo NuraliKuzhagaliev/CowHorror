@@ -72,6 +72,3 @@ func test_the_edge_falls_behind_the_team_once_all_have_jumped() -> void:
 	var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
 	var edge: Vector3 = RiversideKit.to_world(Vector3(1504.4, 10.8, -9.7))
 	assert_true(space.intersect_ray(PhysicsRayQueryParameters3D.create(edge, edge + Vector3.DOWN * 3.0, 1)).is_empty(), "nothing to stand on")
-	var down: Vector3 = RiversideKit.to_world(Vector3(1503.2, 8.0, 0.2))
-	assert_false(space.intersect_ray(PhysicsRayQueryParameters3D.create(down, down + Vector3(-3.0, 0.0, 0.0), 1)).is_empty(),
-		"nobody steps back off the far span")

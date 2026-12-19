@@ -2,7 +2,7 @@ class_name WalkFlood
 extends RefCounted
 ## Walks a whole built level on a grid from its starting points, the way a player could (no jumping, any drop),
 ## and reports where that walk ends up somewhere it never should: under the map, in deep water or at the outer
-## safety ring. A map is closed when nothing is reported (docs/MAP_RULES.md).
+## safety ring. A fall that kills ends the walk. A map is closed when nothing is reported (docs/MAP_RULES.md).
 
 const CELL: float = 0.5
 ## What a body steps up without jumping, per cell (slopes included).
@@ -54,6 +54,9 @@ static func leaks(
 			if blocked:
 				continue
 			seen[key] = true
+			# Dead there: the walk ends, and the checkpoint is no way out.
+			if bounds.config.is_deadly(next) or bounds.config.lethal_fall > 0.0 and at.y - height > bounds.config.lethal_fall:
+				continue
 			reached.append(next)
 			if height < water_y or not bounds.contains(next) or bounds.edge_distance(next) < RING_CLEARANCE:
 				found.append(next)

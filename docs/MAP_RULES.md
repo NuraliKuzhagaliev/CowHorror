@@ -30,7 +30,8 @@ between fixed boxes (`MAPCHECK` lines). A hole smaller than the 3 m grid can sli
 - The edge is collision (a wall the body stops at), placed where the drawn map really ends. Never a teleport.
 - `bounds.tres` is the safety net outside those walls. Its outline encloses every wall, road and path with room to
   spare, and `edge_warning = 0` when the walls come before it.
-- Water, pits and cracks get a wall or a plug, not a return.
+- Water, pits and cracks get a wall or a plug, not a return. A place one visibly falls from gets neither: one dies there
+  (`deadly`, `lethal_fall`, see `docs/MAP_EDGES.md`).
 - Passages the story uses (a bridge, a door, a gap in a fence) must stay open: a wall across one is a bug.
 - Every new or extended map gets a walk test with `WalkFlood` (`game/world/bounds/walk_flood.gd`): it walks the
   level on foot from the spawn, fails on any way out, and checks that the story's places are reachable. See
@@ -43,6 +44,7 @@ between fixed boxes (`MAPCHECK` lines). A hole smaller than the 3 m grid can sli
 |---|---|---|
 | Invisible wall: inner face on the outline, 4 m thick outwards, from `kill_y - 2` to 60 m, layer 1 | | `wall_thickness`, `wall_top`, `margin` |
 | Kill height | -12 m | `kill_y` |
+| A fall that kills (0 = off) and places that kill | riverside: 5 m | `lethal_fall`, `deadly` |
 | Edge hint: the screen darkens and "There is nothing out there" | from 8 m | `edge_warning` (0 = off) |
 | Deep water: feet deeper than 0.3 m under the surface go back to the shore | per zone | `water` (`MapWaterZone`) |
 | Stuck: inside solid geometry for 2 s | | `MapBounds.EMBEDDED_SECONDS` |
