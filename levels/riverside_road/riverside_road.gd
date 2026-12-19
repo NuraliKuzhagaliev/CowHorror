@@ -16,13 +16,11 @@ const EVENING_CARS: int = 6
 const NIGHT_CARS: int = 5
 ## World x/z of the two areas of the map (the same as the outlines in bounds.tres).
 const FLOORS: Array[Rect2] = [Rect2(-159.0, -10.0, 329.0, 652.0), Rect2(-148.0, -1594.0, 419.0, 640.0)]
-## The places where the model still lets a walker out (into the river by the broken bridge, and through cracks in the
-## ground of the field, of the start and under the jump off the narrow edge): world centre and size of an invisible block for each. `test_riverside_road` walks
-## the whole map and fails when a new one appears.
+## The places where the model still lets a walker out (cracks in the ground of the field and of the start): world corner
+## and size of an invisible block for each, flush with the ground. None is on the bridge: there one falls, and dies
+## (`deadly` in bounds.tres). `test_riverside_road` walks the whole map and fails when a new one appears.
 const PLUGS: Array[AABB] = [
-	AABB(Vector3(62.0, -6.0, -1107.5), Vector3(3.0, 9.0, 3.0)), AABB(Vector3(125.0, -2.0, -1371.5), Vector3(3.0, 5.0, 3.0)),
-	AABB(Vector3(-6.2, -1.0, 451.3), Vector3(1.4, 0.68, 1.4)), AABB(Vector3(38.6, 5.7, -1101.3), Vector3(1.3, 0.76, 3.4)),
-	AABB(Vector3(38.0, 5.0, -1101.3), Vector3(0.6, 2.4, 3.4)),
+	AABB(Vector3(125.0, -2.0, -1371.5), Vector3(3.0, 5.0, 3.0)), AABB(Vector3(-6.2, -1.0, 451.3), Vector3(1.4, 0.68, 1.4)),
 ]
 ## The broken bridge and its approach (world): bikes are only walked here.
 const BRIDGE_WALK: AABB = AABB(Vector3(-17.3, 3.0, -1107.0), Vector3(81.3, 9.0, 24.0))
@@ -239,6 +237,18 @@ func back_to(spot: Vector3) -> void:
 			var peer: int = player.get_multiplayer_authority()
 			player.respawn.rpc_id(peer, at + Vector3(1.2, 0.0, -1.6 * index))
 			index += 1
+
+
+## Host: the night half at once, for every peer (a game saved there goes on).
+func begin_at_night() -> void:
+	_quiet = CUT_COOLDOWN
+	_begin_at_night.rpc()
+
+
+@rpc("authority", "call_local", "reliable")
+func _begin_at_night() -> void:
+	set_night(true)
+	spawn_point = far_spot(0)
 
 
 func _send_time(peer_id: int) -> void:

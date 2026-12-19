@@ -3,7 +3,8 @@ extends Node
 ## The narrow edge of the broken bridge. As the first one walks along it, a few crumbs of it break off and fall into
 ## the river, with dust, a crash and a jolt of the camera for whoever is close. When the whole team has jumped down to
 ## the sunken far span, the edge itself falls piece by piece, from the jump back to their own bank: there is no way back.
-## Nobody can die of it: the crumbs carry nothing, and the edge waits until nobody is on it. The host decides; all show it.
+## The collapse itself kills nobody: the crumbs carry nothing, and the edge waits until nobody is on it. Stepping off the
+## bridge does (FallWatch), and no invisible wall stops anybody from it. The host decides; all show it.
 
 signal collapsed
 ## The narrow edge is falling: nobody can go back.
@@ -30,8 +31,6 @@ const OVER_X: Vector2 = Vector2(1400.0, 1990.0)
 ## All of them down there for this long before it falls. A bike somebody left behind is waited for a little longer.
 const LANDED_SECONDS: float = 1.2
 const BIKE_SECONDS: float = 25.0
-## Where the edge was, once it is gone: an invisible stop for whoever would step back off the far span (model coordinates).
-const GATE: AABB = AABB(Vector3(1502.3, 6.6, -1.75), Vector3(2.6, 4.0, 0.2))
 ## The bikes they are still short of then are found at the foot of the hill (model coordinates).
 const HILL_FOOT: Vector3 = Vector3(1494.5, 0.1, 50.0)
 ## The night is too dark to see the edge go: while it falls a weak moonlight reaches its pieces only (model coordinates).
@@ -54,7 +53,6 @@ var _middles: Array[Vector3] = []
 var _dust: Array[CPUParticles3D] = []
 var _narrator: StoryNarrator
 var _friend: Node3D
-var _gate: CollisionShape3D
 var _fill: OmniLight3D
 var _clock: float = 0.0
 var _piece_clock: float = INF
@@ -85,7 +83,6 @@ func _ready() -> void:
 	set_process(false)
 	for number: int in maxi(_chunks.size(), _pieces.size()):
 		_dust.append(_make_dust())
-	_build_gate()
 	_build_fill()
 	set_physics_process(multiplayer.is_server())
 	multiplayer.peer_connected.connect(_on_peer)
@@ -189,19 +186,6 @@ func _apply_way_back_gone() -> void:
 	way_back_gone.emit()
 
 
-func _build_gate() -> void:
-	_gate = CollisionShape3D.new()
-	var box: BoxShape3D = BoxShape3D.new()
-	box.size = GATE.size
-	_gate.shape = box
-	_gate.disabled = true
-	var body: StaticBody3D = StaticBody3D.new()
-	body.name = "Gate"
-	body.add_child(_gate)
-	add_child(body)
-	body.global_transform = Transform3D(Basis(Vector3.UP, RiversideKit.TURN), RiversideKit.to_world(GATE.get_center()))
-
-
 func _build_fill() -> void:
 	_fill = OmniLight3D.new()
 	_fill.name = "MoonFill"
@@ -218,7 +202,6 @@ func _build_fill() -> void:
 
 
 func _set_edge_solid(solid: bool) -> void:
-	_gate.set_deferred(&"disabled", solid)
 	for piece: Node3D in _pieces:
 		for node: Node in piece.find_children("*", "CollisionShape3D", true, false):
 			(node as CollisionShape3D).set_deferred(&"disabled", not solid)

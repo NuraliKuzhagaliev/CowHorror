@@ -21,6 +21,15 @@ extends Resource
 ## Used when the level has no `spawn_point` and nothing safe is remembered yet.
 @export var fallback_spawn: Vector3 = Vector3(0.0, 0.5, 9.0)
 @export var water: Array[MapWaterZone] = []
+## A landing after a fall of more than this many metres kills (0 = falls are harmless on this map).
+@export var lethal_fall: float = 0.0
+## Places one only gets to by falling and never gets out of (under a bridge): who is in one is dead at once, a bicycle
+## or an item in one comes back to where it last stood.
+@export var deadly: Array[AABB] = []
+
+
+func is_deadly(point: Vector3) -> bool:
+	return deadly.any(func(place: AABB) -> bool: return place.has_point(point))
 
 
 ## The line the invisible walls stand on.
