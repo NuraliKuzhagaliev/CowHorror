@@ -3,6 +3,8 @@ extends Node
 ## The 3D world is drawn at low resolution; the UI stays sharp.
 ## Solo starts at once; hosting or joining goes through the lobby first.
 
+## Pictures of a new level drawn before the loading screen opens.
+const FRAMES_UNDER_COVER: int = 6
 const PLAYER_SCENE: PackedScene = preload("res://game/player/player.tscn")
 const LEVELS: Array[String] = [
 	"res://levels/sandbox/sandbox.tscn", "res://levels/sandbox/sandbox_b.tscn", "res://levels/arena/arena.tscn",
@@ -44,6 +46,8 @@ var _monsters: MonsterDirector
 var _chapters: ChapterDirector
 ## A level asked for while another was still loading (-1 = none).
 var _pending_level: int = -1
+## Counts the levels loaded alone: only the latest one opens the screen.
+var _solo_load: int = 0
 ## False lets a test run the story on its own clock, without the cutscenes (docs/CUTSCENES.md).
 var play_scenes: bool = true
 
@@ -114,6 +118,7 @@ func _ready() -> void:
 	_loader.level_ready.connect(_spawn_everyone)
 	_loader.loading_changed.connect(_on_loading_changed)
 	_menu.connect(&"next_level_requested", _next_level)
+	(%PauseMenu as PauseMenu).main_menu_requested.connect(_leave_to_main_menu)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_menu.call.bind(&"show_status", "Connected"))
 	multiplayer.connection_failed.connect(_drop_to_solo.bind("MSG_CONNECT_FAILED"))
@@ -134,7 +139,8 @@ func _process(_delta: float) -> void:
 func _describe_connection() -> String:
 	var peer: MultiplayerPeer = multiplayer.multiplayer_peer
 	if peer is OfflineMultiplayerPeer:
-		return "NOT CONNECTED (Esc: Host or Join)"
+		# Playing alone there is nothing to say; the words are for the development menu.
+		return "NOT CONNECTED (Host or Join)" if PauseMenu.dev_open else ""
 	if peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
 		return "CONNECTING..."
 	var count: int = Net.registry.entries.size()
@@ -180,6 +186,7 @@ func _host() -> void:
 	if error != OK:
 		_menu.call(&"show_status", "Could not host: " + error_string(error))
 		_hud.show_message(tr("MSG_HOST_FAILED"))
+		_back_to_menu_because.call_deferred(tr("MSG_HOST_FAILED"))
 		return
 	_enter_lobby()
 	_menu.call(&"show_status", "Hosting")
@@ -193,6 +200,7 @@ func _join(address: String) -> void:
 	if error != OK:
 		_menu.call(&"show_status", "Could not join: " + error_string(error))
 		_hud.show_message(tr("MSG_CONNECT_FAILED"))
+		_back_to_menu_because.call_deferred(tr("MSG_CONNECT_FAILED"))
 		return
 	# The host spawns everyone, including us, after the lobby.
 	_enter_lobby()
@@ -269,10 +277,15 @@ func _is_in_session() -> bool:
 
 
 func _return_to_solo(status: String) -> void:
+	_solo_load += 1
 	Net.leave()
+	_deaths.abandon()
 	_lobby.visible = false
 	_remove_players()
 	_loader.cancel()
+	_pending_level = -1
+	# A level loaded alone has its own loading screen, which nobody else would close.
+	_on_loading_changed(false)
 	# A fresh room, so nothing from the session stays behind.
 	_level_index = 0
 	_loader.show_level(load(LEVELS[0]) as PackedScene)
@@ -313,9 +326,29 @@ func _is_scripted_run() -> bool:
 
 ## The menu again, unless it is already up (or this is a scripted run).
 func _ensure_main_menu() -> void:
-	if _is_scripted_run() or $UI.get_children().any(func(child: Node) -> bool: return child is MainMenu):
+	if _is_scripted_run():
 		return
+	for child: Node in $UI.get_children():
+		if child is MainMenu:
+			if (child as MainMenu).visible:
+				return
+			child.queue_free()
 	_build_main_menu()
+
+
+## The player is back at the first screen, with the reason on it. Deferred: the old menu may be closing right now.
+func _back_to_menu_because(text: String) -> void:
+	_ensure_main_menu()
+	for child: Node in $UI.get_children():
+		if child is MainMenu and (child as MainMenu).visible:
+			(child as MainMenu).show_status(text)
+
+
+## The pause menu's way out: the session is over, the save stays.
+func _leave_to_main_menu() -> void:
+	_chapters.close_screens()
+	_return_to_solo("Solo")
+	_ensure_main_menu()
 
 
 func _build_main_menu() -> void:
@@ -328,6 +361,7 @@ func _build_main_menu() -> void:
 	menu.continue_requested.connect(_continue)
 	menu.steam_host_requested.connect(_host_steam)
 	menu.join_requested.connect(_join)
+	menu.lobby_code_requested.connect(_join_steam)
 
 
 ## The low preset draws the picture at fewer pixels.
@@ -402,10 +436,42 @@ func _go_to_level(index: int) -> void:
 		return
 	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		_level_index = index
-		_loader.show_level(load(LEVELS[index]) as PackedScene)
-		_settle_offline_level()
+		if await _show_alone(index):
+			_settle_offline_level()
 	elif Net.is_started:
 		_change_level(index)
+
+
+## Solo: the level is read in the background and built under the loading screen, and the first pictures of it (the slow
+## ones) are drawn before the screen opens. False when another level was asked for meanwhile.
+func _show_alone(index: int) -> bool:
+	if _is_scripted_run():
+		_loader.show_level(load(LEVELS[index]) as PackedScene)
+		return true
+	_solo_load += 1
+	var mine: int = _solo_load
+	_on_loading_changed(true)
+	ResourceLoader.load_threaded_request(LEVELS[index])
+	await get_tree().process_frame
+	while ResourceLoader.load_threaded_get_status(LEVELS[index]) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await get_tree().process_frame
+	var scene: PackedScene = ResourceLoader.load_threaded_get(LEVELS[index]) as PackedScene
+	if mine != _solo_load:
+		return false
+	if scene == null:
+		push_error("Could not load " + LEVELS[index])
+		_drop_to_solo("MSG_LEVEL_FAILED")
+		return false
+	_loader.show_level(scene)
+	_open_after_first_frames(mine)
+	return true
+
+
+func _open_after_first_frames(mine: int) -> void:
+	for frame: int in FRAMES_UNDER_COVER:
+		await get_tree().process_frame
+	if mine == _solo_load:
+		_on_loading_changed(false)
 
 
 ## Solo: the level is in place, so put the player at its start and let the story begin there.
@@ -475,6 +541,8 @@ func _continue() -> void:
 		var key: String = result["error"]
 		_menu.call(&"show_status", tr(key))
 		_hud.show_message(tr(key))
+		if multiplayer.multiplayer_peer is OfflineMultiplayerPeer and _level_index == 0:
+			_back_to_menu_because.call_deferred(tr(key))
 		return
 	_enter_saved_game(result["save"] as Dictionary)
 
@@ -500,8 +568,8 @@ func _enter_saved_game(save: Dictionary) -> void:
 	var index: int = int(save["level_index"])
 	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		_level_index = index
-		_loader.show_level(load(LEVELS[index]) as PackedScene)
-		_restore_when_bodies_are_there(save)
+		if await _show_alone(index):
+			_restore_when_bodies_are_there(save)
 	elif Net.is_started:
 		_restore_pending = save
 		_change_level(index)
@@ -531,10 +599,9 @@ func _on_loading_changed(is_loading: bool) -> void:
 
 func _drop_to_solo(message_key: String) -> void:
 	_return_to_solo("Solo")
-	if message_key == "MSG_HOST_LEFT":
-		# Clients go back to the menu, even from under an ending screen (GDD section 16).
-		_chapters.close_screens()
-		_ensure_main_menu()
+	# Everybody goes back to the menu, even from under an ending screen (GDD section 16).
+	_chapters.close_screens()
+	_back_to_menu_because.call_deferred(tr(message_key))
 	_hud.show_message(tr(message_key))
 
 

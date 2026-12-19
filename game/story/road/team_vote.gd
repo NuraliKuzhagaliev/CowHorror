@@ -1,12 +1,14 @@
 class_name TeamVote
 extends CanvasLayer
 ## "Go on?" for the whole team before a jump to the next place: whoever asks counts as yes, the others answer
-## with Y or N, and everybody sees how many have agreed. A single refusal calls it off. The host decides.
+## with Y or N, and everybody sees how many have agreed. A single refusal calls it off; whoever says nothing for
+## ANSWER_SECONDS goes along, so a player away from the keyboard does not hold the others. The host decides.
 
 signal passed
 
 ## After a refusal nobody is asked again for this long.
 const COOLDOWN: float = 8.0
+const ANSWER_SECONDS: float = 20.0
 
 var is_open: bool = false
 ## Host: peers that said yes.
@@ -14,6 +16,7 @@ var agreed: Dictionary[int, bool] = {}
 
 var _label: Label
 var _quiet: float = 0.0
+var _open_for: float = 0.0
 var _answered: bool = false
 
 
@@ -34,6 +37,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_quiet = maxf(_quiet - delta, 0.0)
 	if is_open and multiplayer.is_server():
+		_open_for += delta
 		# Somebody left or fell meanwhile: the rest may now be everybody.
 		_check()
 
@@ -44,6 +48,7 @@ func propose(peer: int) -> void:
 		return
 	agreed = {peer: true}
 	is_open = true
+	_open_for = 0.0
 	_show.rpc(agreed.size(), _voters().size(), peer)
 	_check()
 
@@ -58,7 +63,7 @@ func _voters() -> Array[int]:
 func _check() -> void:
 	var voters: Array[int] = _voters()
 	var yes: int = voters.filter(func(peer: int) -> bool: return agreed.has(peer)).size()
-	if not voters.is_empty() and yes >= voters.size():
+	if not voters.is_empty() and (yes >= voters.size() or _open_for >= ANSWER_SECONDS):
 		_close.rpc()
 		passed.emit()
 

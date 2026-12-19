@@ -12,19 +12,19 @@ const NIGHTS: Dictionary[Preset, Dictionary] = {
 	Preset.POLICE_NIGHT: {
 		"background": Color(0.02, 0.025, 0.05), "ambient": Color(0.3, 0.32, 0.45), "ambient_energy": 0.4,
 		"fog": Color(0.04, 0.045, 0.08), "fog_density": 0.01,
-		"moon_rotation": Vector3(-50.0, 30.0, 0.0), "moon_energy": 0.12,
+		"moon_rotation": Vector3(-50.0, 30.0, 0.0), "moon_energy": 0.05,
 	},
-	# Chapter 3 is the foggy one, and its moon is brighter so the long road stays readable (graybox).
+	# Chapter 3 is the foggy one. In every night the moon is seen but lights next to nothing: the flashlight matters.
 	Preset.ROAD_NIGHT: {
-		"background": Color(0.02, 0.03, 0.05), "ambient": Color(0.2, 0.24, 0.35), "ambient_energy": 1.0,
+		"background": Color(0.02, 0.03, 0.05), "ambient": Color(0.2, 0.24, 0.35), "ambient_energy": 0.5,
 		"fog": Color(0.1, 0.13, 0.2), "fog_density": 0.012,
-		"moon_rotation": Vector3(-50.0, 20.0, 0.0), "moon_energy": 0.9,
+		"moon_rotation": Vector3(-50.0, 20.0, 0.0), "moon_energy": 0.12,
 	},
 	# The farm of chapters 4 and 5: dark, thick fog, a dim moon.
 	Preset.FARM_NIGHT: {
 		"background": Color(0.03, 0.04, 0.07), "ambient": Color(0.25, 0.28, 0.4), "ambient_energy": 0.3,
 		"fog": Color(0.05, 0.065, 0.1), "fog_density": 0.02,
-		"moon_rotation": Vector3(-50.0, 20.0, 0.0), "moon_energy": 0.08,
+		"moon_rotation": Vector3(-50.0, 20.0, 0.0), "moon_energy": 0.04,
 	},
 }
 const MOON_COLOUR: Color = Color(0.6, 0.7, 1.0)

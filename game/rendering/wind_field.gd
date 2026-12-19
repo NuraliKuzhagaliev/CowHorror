@@ -1,8 +1,8 @@
 class_name WindField
 extends Node
 ## The wind of the open-air maps: one strength curve (slow gusts over a steady breeze) that moves the grass, corn and
-## trees (assets/shaders/psx_foliage.gdshader reads the two global parameters this node sets every frame), the clouds
-## of the sky, and the gust layer of the wind sound (RiversideAmbience). Cosmetic: every peer runs its own, nothing
+## trees (assets/shaders/psx_foliage.gdshader reads the global parameters this node sets every frame) and the gust
+## layer of the wind sound (RiversideAmbience). The clouds do not follow it: they creep at a speed of their own. Cosmetic: every peer runs its own, nothing
 ## is sent. The curve depends on the clock only, so the picture and the sound always agree.
 
 ## The way the wind blows (x, z on the map), a gentle cross wind over the road along the river.
@@ -10,6 +10,15 @@ const DIRECTION: Vector2 = Vector2(0.94, 0.34)
 ## The breeze that is always there, and how strong the strongest gust gets (0..1 of the full wind).
 const BREEZE: float = 0.4
 const PEAK: float = 1.0
+## How fast the waves run over the plants: in the breeze, and what the full wind adds (radians a second).
+const WAVE_SPEED: float = 0.9
+const WAVE_GAIN: float = 1.3
+## After this long without a frame (a loading screen) the waves go on from where they were.
+const LONGEST_STEP: float = 0.25
+
+## The distance the waves have gone and the clock it was summed up to.
+static var _travel: float = 0.0
+static var _summed_to: float = -1.0
 
 
 ## The wind strength (0..1) at `seconds` on the clock: a breeze with a gust every 8 to 20 seconds.
@@ -25,6 +34,19 @@ static func strength_now() -> float:
 	return strength_at(Time.get_ticks_msec() * 0.001)
 
 
+## How far the waves have run until now. Summed step by step, so a gust speeds them up and never throws them.
+static func travel_now() -> float:
+	var now: float = Time.get_ticks_msec() * 0.001
+	if _summed_to >= 0.0:
+		_travel += clampf(now - _summed_to, 0.0, LONGEST_STEP) * wave_speed(strength_at(now))
+	_summed_to = now
+	return _travel
+
+
+static func wave_speed(strength: float) -> float:
+	return WAVE_SPEED + WAVE_GAIN * strength
+
+
 func _ready() -> void:
 	name = "WindDriver"
 	_push()
@@ -35,4 +57,4 @@ func _process(_delta: float) -> void:
 
 
 func _push() -> void:
-	Settings.set_wind(strength_now(), DIRECTION)
+	Settings.set_wind(strength_now(), DIRECTION, travel_now())

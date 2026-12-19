@@ -246,6 +246,8 @@ func _watch_skip(delta: float) -> void:
 
 func _hint_text() -> String:
 	var key: String = ControlBindings.label_of(SKIP_ACTION)
+	if _mp.get_peers().is_empty():
+		return tr("CUT_SKIP_HINT_SOLO").format({"key": key})
 	var text: String = tr("CUT_SKIP_HINT").format({"key": key})
 	if _mp.get_peers().size() > 0:
 		text += " (%d/%d)" % [_holder_count, _everyone().size()]

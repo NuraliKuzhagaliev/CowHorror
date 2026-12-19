@@ -71,9 +71,10 @@ func _ready() -> void:
 	add_child(WindField.new())
 
 
-## The wind the plants and the clouds follow (WindField calls this every frame).
-func set_wind(strength: float, direction: Vector2) -> void:
+## The wind the plants follow (WindField calls this every frame). `travel` is how far its waves have gone so far.
+func set_wind(strength: float, direction: Vector2, travel: float) -> void:
 	_set_shader(&"wind_strength", strength)
+	_set_shader(&"wind_travel", travel)
 	_set_shader(&"wind_dir", direction)
 
 
@@ -154,7 +155,7 @@ func apply() -> void:
 		_set_shader(parameter, psx[parameter])
 	_set_shader(&"psx_dither", 1.0 if psx_dither else 0.0)
 	_set_shader(&"psx_vignette", 0.3 if psx_vignette else 0.0)
-	set_wind(WindField.strength_now(), WindField.DIRECTION)
+	set_wind(WindField.strength_now(), WindField.DIRECTION, WindField.travel_now())
 	applied.emit()
 
 

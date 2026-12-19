@@ -65,3 +65,6 @@ END_STAT_SURVIVORS,Survivors,Выжившие
 END_STAT_CLIPS,Clips filmed,Снято записей
 END_STAT_BEST_CLIP,Best clip,Лучшая запись
 MENU_ENDINGS,Endings found: %d / %d,Найдено концовок: %d / %d
+"CUT_SKIP_HINT_SOLO","Hold [{key}] to skip","Удерживайте [{key}], чтобы пропустить"
+UI_MAIN_MENU,Main menu,В главное меню
+MSG_LEVEL_FAILED,The level could not be loaded.,Не удалось загрузить уровень.

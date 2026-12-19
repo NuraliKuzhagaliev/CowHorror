@@ -1768,12 +1768,16 @@ func _update_form() -> void:
 			form.cue(ZorkaClips.Intent.LOSE_TARGET if before in [State.CHASE, State.CHARGE] else ZorkaClips.Intent.SNIFF)
 
 
+## Every peer: a story keeps her out of sight whatever her state says.
+var is_kept_hidden: bool = false
+
+
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _apply_pose(where: Transform3D, new_state: int, bell: bool) -> void:
 	_target_pose = where
 	state = new_state as State
 	bell_ringing = bell
-	visible = state != State.BACKSTAGE
+	visible = state != State.BACKSTAGE and not is_kept_hidden
 
 
 # ---- checkpoints (docs/GDD.md 13.4: the monsters' starting positions) -----------------------

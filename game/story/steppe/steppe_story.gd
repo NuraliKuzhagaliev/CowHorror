@@ -1,7 +1,8 @@
 class_name SteppeStory
 extends Node
 ## Chapter 1 after the time skip (docs/story/SCRIPT_2026-12-16.md, location 3). The team rides along the embankment road,
-## Arman has to go and walks down to the lone tree, there is a scream, the bikes are broken, only his camera is left,
+## Arman has to go and walks down to the lone tree, calls the others over, and is taken before their eyes (TreeTaking);
+## the bikes are broken, only his camera is left,
 ## a cow stands on the road behind, a herd blocks the way ahead and the only way leads through the corn to the farm.
 ## Every decision is the host's; the other peers get the sounds, lines and the cow's presence by RPC.
 
@@ -14,32 +15,67 @@ const RIDE_SPEED: float = 6.0
 const WAIT_SPEED: float = 1.5
 const LAG_FROM: float = 8.0
 const LAG_SPAN: float = 20.0
-const WALK_SPEED: float = 1.7
+const WALK_SPEED: float = 2.4
 const NEAR_TEAM: float = 18.0
 const HOLD_AT: float = 16.0
 const GO_AT: float = 10.0
 const SEAT_DELAY: float = 1.5
 ## Seconds after the stop until those who still sit on a bike are put on their feet.
 const DISMOUNT_AFTER: float = 7.0
-const WAIT_SECONDS: float = 28.0
-## From the scream until the cow breaks the bikes, and how long she is seen there.
-const ATTACK_AFTER: float = 4.0
+## He calls the others this long after he got to the tree, and again after every CALL_AGAIN while nobody comes.
+const CALL_AFTER: float = 5.0
+const CALL_AGAIN: float = 14.0
+## It comes for him when somebody is near enough to see it and looks, or is very near; the rest of the team get a few
+## seconds to come up. With nobody near it comes after WAIT_SECONDS: his voice and his lamp carry to the road.
+const ALONE_SECONDS: float = 3.0
+const TAKE_NEAR: float = 18.0
+const TAKE_CLOSE: float = 10.0
+const TAKE_TEAM: float = 45.0
+const TEAM_SECONDS: float = 6.0
+const WAIT_SECONDS: float = 42.0
+## What he says during it: seconds into TreeTaking, and the key.
+const TAKE_LINES: Array = [[4.6, "FR_TAKE_NOTICE"], [7.4, "FR_TAKE_RUN"], [9.5, "FR_TAKE_DRAG_1"], [12.2, "FR_TAKE_DRAG_2"]]
+## The thicket the limb comes out of, from the tree: to the side and on the slope that faces the road, so he is dragged
+## across the view and not behind the top of the hill.
+const THICKET: Vector3 = Vector3(17.0, 0.0, -13.0)
+## The trunk, from the marker behind it.
+const TRUNK: Vector3 = Vector3(-1.0, 0.0, -4.5)
+## Behind the trunk and out on the side of the thicket, so the trunk hides the blow from nobody on the road.
+const BEHIND_TRUNK: Vector3 = Vector3(1.5, 0.0, 1.0)
+## From the moment he is gone until the cow breaks the bikes, and how long she is seen there.
+const ATTACK_AFTER: float = 2.5
 const ATTACK_SECONDS: float = 2.4
 const FOUND_REACH: float = 4.5
-## How far short of the tree he is gone.
-const TREE_STOP_BEFORE: float = 7.0
 const CAMLOCK_REACH: float = 7.0
 ## She is looked at while the view is within this angle of her; unseen for this long she is gone.
 const LOOK_HALF_ANGLE: float = deg_to_rad(38.0)
 const LOOK_RANGE: float = 170.0
 const SEEN_AT_LEAST: float = 1.6
 const GONE_AFTER: float = 0.6
+## Nobody ever turned to her: the road goes on without it.
+const AFTER_LIMIT: float = 40.0
 const COW_SPEED: float = 13.0
 const CATCH_REACH: float = 1.7
 const TRIGGER_REACH: float = 3.5
 const FARM_REACH: float = 9.0
 const FARM_AFTER: float = 2.5
 const RETRY_AFTER: float = 1.4
+## After a death nothing hunts anybody until every peer has moved its player back.
+const CALM_AFTER_RETRY: float = 1.5
+## A kill scene that never reports back is given up on.
+const KILL_LIMIT: float = 20.0
+## She cannot get to them (something is in the way): the charge is over.
+const CHARGE_LIMIT: float = 8.0
+## Where she shows herself at a watch point: this far from the one who sees her, in the direction of the point. Farther
+## off she is a few dark pixels.
+const WATCH_DISTANCES: Array[float] = [20.0, 23.0, 18.0, 27.0, 33.0]
+const THICKET_HIDES: float = 6.0
+const WATCH_TURNS: Array[float] = [0.0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8]
+## The line of the notebook for each part.
+const OBJECTIVES: Dictionary[Phase, String] = {
+	Phase.RIDE: "N1_OBJ_RIDE", Phase.LEAVES: "N1_OBJ_WAIT", Phase.SEARCH: "N1_OBJ_FIND", Phase.AFTER: "FR_OBJ_ROAD",
+	Phase.WALK: "FR_OBJ_ROAD", Phase.FIELD: "FR_OBJ_FIELD",
+}
 const HERD_YAWS: Array[float] = [0.4, 2.1, -1.3, 3.0, -0.2, 1.1]
 
 var phase: Phase = Phase.SEAT
@@ -47,6 +83,7 @@ var phase_time: float = 0.0
 var friend: RoadFriend
 var narrator: StoryNarrator
 var clues: RoadClues
+var taking: TreeTaking
 var cow: N1Zorka
 var herd: Array[HerdCow] = []
 ## The camera of the tree is watched.
@@ -58,6 +95,10 @@ var _route: PackedVector3Array
 var _line: int = 0
 var _holding: bool = false
 var _attack: int = 0
+var _calls: int = 0
+var _first_near: float = -1.0
+var _take_line: int = 0
+var _taken_at: float = -1.0
 var _resisted: bool = false
 var _warned: bool = false
 var _field_said: bool = false
@@ -66,9 +107,17 @@ var _watch_point: Vector3 = Vector3.INF
 var _watch_seen: float = 0.0
 var _unseen: float = 0.0
 var _charging: bool = false
+var _charge_clock: float = 0.0
+## From the catch until the team stands at the retry point again.
+var _restarting: bool = false
+var _calm: float = 0.0
+var _kills: int = 0
+var _rim: OmniLight3D
 var _retry_at: Vector3 = Vector3.INF
 var _farm_clock: float = 0.0
 var _marks: Dictionary[String, Vector3] = {}
+var _saved: Dictionary = {}
+var _patience: TeamPatience = TeamPatience.new()
 
 
 static func create(level: Node3D) -> SteppeStory:
@@ -110,8 +159,51 @@ func _ready() -> void:
 		_marks[point] = SteppeKit.marker(_steppe, point)
 	clues = RoadClues.create(_level, _steppe, _marks["event_tree_camcorder"])
 	clues.camera_taken.connect(_on_camera_taken)
+	# The trail of the model runs away from the road; he is dragged along it now (TreeTakingStage leaves the blood).
+	clues.leave_out("event_tree_blood")
+	_let_her_through_the_herd()
+	_build_rim()
+	add_to_group(&"stateful")
+	_build_taking()
 	_build_herd()
 	_retry_at = _marks["marker_group_wait"]
+
+
+func _build_taking() -> void:
+	# The ground is asked from the physics, which knows the new level only after its first step.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not is_inside_tree():
+		return
+	var goes: Vector3 = _marks["marker_tree_friend_goes"]
+	var trunk: Vector3 = goes + TRUNK
+	var points: PackedVector3Array = ground_route([goes + THICKET])
+	var run: PackedVector3Array = ground_route([tree_spot(), trunk + Vector3(1.9, 0.0, -0.8), trunk + Vector3(0.8, 0.0, -4.4),
+		trunk + Vector3(-0.2, 0.0, -7.4)])
+	taking = TreeTaking.create(_level, friend, points[0], ground_route([tree_spot()])[0], run)
+	taking.stage.rest_lamp_at(_marks["event_tree_camcorder"])
+	taking.finished.connect(_on_taken)
+	if not _saved.is_empty():
+		set_state(_saved)
+
+
+## The herd is closed off for the players by an invisible wall; she comes through it.
+func _let_her_through_the_herd() -> void:
+	for node: Node in _steppe.find_children("*herd_barrier*", "PhysicsBody3D", true, false):
+		cow.add_collision_exception_with(node)
+
+
+## A weak cold light beside and above her, on her alone, so that her shape stands out from the dark.
+func _build_rim() -> void:
+	_rim = OmniLight3D.new()
+	_rim.name = "Rim"
+	_rim.light_color = Color(0.6, 0.72, 1.0)
+	_rim.light_energy = 5.0
+	FigureLight.limit(_rim)
+	_rim.light_specular = 0.0
+	_rim.omni_range = 9.0
+	_rim.position = Vector3(2.4, 3.2, -1.6)
+	cow.add_child(_rim)
 
 
 ## The herd of ordinary cows: they stand and chew and turn their heads after those who come near.
@@ -131,6 +223,8 @@ func _on_peer(peer_id: int) -> void:
 	if multiplayer.is_server():
 		friend.send_state(peer_id)
 		clues.send_state(peer_id)
+		if taking != null:
+			taking.send_state(peer_id)
 		_apply_cow.rpc_id(peer_id, cow.visible, cow.global_position, cow.rotation.y)
 
 
@@ -144,7 +238,7 @@ func dread_cow_shown() -> bool:
 
 
 func dread_quiet() -> bool:
-	return phase == Phase.WAIT
+	return phase == Phase.WAIT or phase == Phase.SCREAM
 
 
 func dread_corn() -> bool:
@@ -154,7 +248,7 @@ func dread_corn() -> bool:
 ## Host: one step of the story. With nobody in the world nothing moves.
 func tick(delta: float) -> void:
 	var team: Array[Player] = Graybox.players(get_tree())
-	if not multiplayer.is_server() or team.is_empty():
+	if not multiplayer.is_server() or team.is_empty() or taking == null:
 		return
 	phase_time += delta
 	match phase:
@@ -162,17 +256,19 @@ func tick(delta: float) -> void:
 			_seat(team)
 		Phase.RIDE:
 			_follow(team, delta, RIDE_SPEED)
-			if not friend.is_moving and _all_within(team, friend.global_position, NEAR_TEAM):
+			if _holding:
+				_patience.wait_for(team, team.filter(func(player: Player) -> bool: return _behind(player) > GO_AT), delta)
+			elif friend.is_moving:
+				_patience.waited = 0.0
+			elif _patience.is_ready(team, friend.global_position, NEAR_TEAM, delta):
 				_stop()
 		Phase.STOP:
 			_stopped(team)
 		Phase.LEAVES:
 			if not friend.is_moving:
-				_apply_hidden.rpc(true)
-				_enter(Phase.WAIT)
+				_at_the_tree()
 		Phase.WAIT:
-			if phase_time >= WAIT_SECONDS:
-				_scream()
+			_wait(team)
 		Phase.SCREAM:
 			_scream_step()
 		Phase.SEARCH:
@@ -194,6 +290,48 @@ func _enter(next: Phase) -> void:
 	phase_time = 0.0
 	_line = 0
 	_holding = false
+	if OBJECTIVES.has(next):
+		_objective(OBJECTIVES[next])
+
+
+func _objective(key: String) -> void:
+	if Notebook.current != null:
+		Notebook.current.set_objective(key)
+
+
+# ---- a saved game -------------------------------------------------------------------------------------
+
+func get_state() -> Dictionary:
+	return {"phase": int(phase)}
+
+
+## Host: the story goes on from the checkpoint (they are taken as he walks off and after the recording), not from the
+## start of the ride. Anything else in the save starts the ride again.
+func set_state(state: Dictionary) -> void:
+	if taking == null:
+		# The level is still being built: as soon as it stands.
+		_saved = state
+		return
+	var saved: Variant = state.get("phase")
+	if not multiplayer.is_server() or not (saved is int or saved is float):
+		return
+	if int(saved) == Phase.LEAVES:
+		friend.halt()
+		friend.place(_marks["marker_friend_leaves_bike"], 0.0)
+		friend.dismount(Transform3D(Basis(Vector3.UP, -PI / 2.0), ground_route([_marks["marker_bikes_parked"]])[0]))
+		_walk_off()
+	elif int(saved) == Phase.AFTER:
+		friend.halt()
+		friend.dismount(Transform3D(Basis(Vector3.UP, -PI / 2.0), ground_route([_marks["marker_bikes_parked"]])[0]))
+		taking.skip_to_end()
+		clues.show_clues()
+		clues.put_away()
+		for bike: Vehicle in _bikes():
+			bike.hurt(1000.0)
+		friend.wreck_parked()
+		tape_seen = true
+		_show_watch(_marks["marker_cow_watch_01"])
+		_enter(Phase.AFTER)
 
 
 # ---- the ride and the stop ---------------------------------------------------------------------------
@@ -216,12 +354,19 @@ func _seat(team: Array[Player]) -> void:
 	_checkpoint("cp1_2", _marks["spawn_loc03"])
 
 
-## Where he stops on his way to the tree: a few metres short of it, on the side he comes from (the trunk is in the
-## way of the straight line, and in the dark, at 80 m, nobody sees where exactly he is gone).
-func tree_side_stop() -> Vector3:
-	var goes: Vector3 = _marks["marker_tree_friend_goes"]
-	var from: Vector3 = SteppeKit.marker(_steppe, "marker_friend_path_03")
-	return goes + (from - goes).normalized() * TREE_STOP_BEFORE
+## Where he stands: behind the trunk, as the road sees it.
+func tree_spot() -> Vector3:
+	return _marks["marker_tree_friend_goes"] + TRUNK + BEHIND_TRUNK
+
+
+## His way from the road down the slope and round the trunk.
+func tree_way() -> PackedVector3Array:
+	var trunk: Vector3 = _marks["marker_tree_friend_goes"] + TRUNK
+	return ground_route([
+		_marks["marker_friend_leaves_bike"], _marks["marker_slide_down_04"], _marks["marker_slide_bottom_04"],
+		SteppeKit.marker(_steppe, "marker_friend_path_01"), SteppeKit.marker(_steppe, "marker_friend_path_02"),
+		SteppeKit.marker(_steppe, "marker_friend_path_03"), trunk + Vector3(-3.2, 0.0, -1.5), trunk + Vector3(-2.4, 0.0, 2.2),
+		tree_spot()])
 
 
 ## For a test: the stop, without riding there first.
@@ -250,44 +395,91 @@ func _stopped(team: Array[Player]) -> void:
 			for player: Player in riding:
 				var ride: Vehicle = Vehicle.of_peer(player.get_multiplayer_authority(), get_tree())
 				ride.dismount_to_walk(player.get_multiplayer_authority())
+				# Off it for good: the bike stays where it is and nobody is left holding it.
+				(ride.get_node(BikePush.NODE_NAME) as BikePush).release()
 		return
 	if phase_time < 1.2:
 		return
-	narrator.say(SPEAKER, "FR_TREE")
-	var way: PackedVector3Array = ground_route([
-		_marks["marker_friend_leaves_bike"], _marks["marker_slide_down_04"], _marks["marker_slide_bottom_04"],
-		SteppeKit.marker(_steppe, "marker_friend_path_01"), SteppeKit.marker(_steppe, "marker_friend_path_02"),
-		SteppeKit.marker(_steppe, "marker_friend_path_03"), tree_side_stop()])
-	_route = way
-	friend.start(way, WALK_SPEED)
-	_enter(Phase.LEAVES)
+	_walk_off()
 	_checkpoint("cp1_3", _marks["marker_group_wait"])
+
+
+func _walk_off() -> void:
+	narrator.say(SPEAKER, "FR_TREE")
+	_route = tree_way()
+	friend.start(_route, WALK_SPEED)
+	taking.set_lamp(true)
+	_enter(Phase.LEAVES)
+
+
+func _at_the_tree() -> void:
+	var trunk: Vector3 = _marks["marker_tree_friend_goes"] + TRUNK
+	friend.place(friend.position, PathWalker.yaw_of(trunk - friend.position))
+	friend.stand_with(ArmanNpc.CLIP_AT_TREE)
+	_calls = 0
+	_first_near = -1.0
+	_enter(Phase.WAIT)
+
+
+## He is behind the tree. He hears something and calls them; it comes when they are there to see it.
+func _wait(team: Array[Player]) -> void:
+	var nearest: float = _nearest(team, friend.global_position).global_position.distance_to(friend.global_position)
+	if nearest > TAKE_NEAR and phase_time >= CALL_AFTER + _calls * CALL_AGAIN:
+		_calls += 1
+		narrator.say(SPEAKER, "FR_TAKE_CALL")
+		taking.call_out()
+		_objective("FR_OBJ_COME")
+	var seen: bool = nearest <= TAKE_CLOSE or nearest <= TAKE_NEAR and team.any(
+		func(player: Player) -> bool: return _is_looking(player, friend.global_position))
+	if seen and _first_near < 0.0:
+		_first_near = phase_time
+	var all_here: bool = _all_within(team, friend.global_position, TAKE_TEAM)
+	var here: bool = _first_near >= 0.0 and (all_here or phase_time - _first_near >= TEAM_SECONDS)
+	if phase_time >= ALONE_SECONDS and here or phase_time >= WAIT_SECONDS:
+		_take()
 
 
 # ---- the scream, the bikes, the camera ---------------------------------------------------------------
 
-func _scream() -> void:
-	narrator.cue(AiSfx.file("scream_far"), _marks["marker_tree_scream_source"] + Vector3.UP, 4.0, 1.0, 140.0)
-	clues.show_clues()
+func _take() -> void:
 	_attack = 0
+	_take_line = 0
+	_taken_at = -1.0
 	_enter(Phase.SCREAM)
+	taking.begin()
 
 
-## While they run to the tree a cow in the dark breaks the bikes: whoever looks back may see it.
+## He is in the mist: what he had on him is all that is left.
+func _on_taken() -> void:
+	if not multiplayer.is_server() or phase != Phase.SCREAM:
+		return
+	_taken_at = phase_time
+	narrator.player_line("FR_SEEN", _marks["marker_tree_evidence"])
+
+
+## When he is gone and it is quiet again, a cow in the dark breaks the bikes: whoever looks back may see it.
 func _scream_step() -> void:
-	if _attack == 0 and phase_time >= ATTACK_AFTER:
+	while _take_line < TAKE_LINES.size() and phase_time >= float(TAKE_LINES[_take_line][0]):
+		narrator.say(SPEAKER, str(TAKE_LINES[_take_line][1]))
+		_take_line += 1
+	if _taken_at < 0.0:
+		return
+	var since: float = phase_time - _taken_at
+	if _attack == 0 and since >= ATTACK_AFTER:
 		_attack = 1
 		var at: Vector3 = _marks["marker_bikes_cow_attack"]
 		_show_cow(at, _marks["marker_bikes_parked"])
 		narrator.cue("ai:cow_alert", at + Vector3.UP, 2.0, 1.0, 120.0)
-	elif _attack == 1 and phase_time >= ATTACK_AFTER + 0.9:
+	elif _attack == 1 and since >= ATTACK_AFTER + 0.9:
 		_attack = 2
 		for bike: Vehicle in _bikes():
 			bike.hurt(1000.0)
+		friend.wreck_parked()
 		narrator.cue("ai:cow_growl", _marks["marker_bikes_cow_attack"] + Vector3.UP, 4.0, 0.9, 120.0)
-	elif _attack == 2 and phase_time >= ATTACK_AFTER + ATTACK_SECONDS:
+	elif _attack == 2 and since >= ATTACK_AFTER + ATTACK_SECONDS:
 		_attack = 3
 		_hide_cow()
+		clues.show_clues()
 		_enter(Phase.SEARCH)
 
 
@@ -295,6 +487,8 @@ func _on_camera_taken(player: Player) -> void:
 	if phase != Phase.SEARCH or not multiplayer.is_server():
 		return
 	_enter(Phase.TAPE)
+	clues.put_away()
+	taking.set_lamp(false)
 	narrator.player_line("FR_CAMERA", player.global_position)
 	var spot: Vector3 = _marks["marker_tree_evidence"]
 	var away: Vector3 = (spot - _marks["marker_bikes_parked"]) * Vector3(1.0, 0.0, 1.0)
@@ -316,7 +510,7 @@ func _tape_over() -> void:
 
 
 func _after(team: Array[Player], delta: float) -> void:
-	if _watch_over(team, delta):
+	if _watch_over(team, delta) or phase_time >= AFTER_LIMIT:
 		narrator.player_line("FR_LOOKED", _marks["marker_tree_evidence"])
 		_retry_at = _marks["marker_bikes_parked"]
 		_show_silhouette()
@@ -331,8 +525,17 @@ func _show_silhouette() -> void:
 
 
 func _walk(team: Array[Player], delta: float) -> void:
-	_charge_step(team)
-	if _charging:
+	_calm = maxf(_calm - delta, 0.0)
+	if _restarting or _calm > 0.0:
+		return
+	if _any_within(team, _marks["trigger_field_enter"], TRIGGER_REACH):
+		_hide_cow()
+		_enter(Phase.FIELD)
+		_retry_at = _marks["path_swath_01"]
+		narrator.player_line("FR_FIELD", _marks["trigger_field_enter"])
+		return
+	_charge_step(team, delta)
+	if _charging or _restarting:
 		return
 	var resist: Vector3 = _marks["trigger_cow_resist"]
 	var kill: Vector3 = _marks["trigger_cow_kill"]
@@ -349,12 +552,6 @@ func _walk(team: Array[Player], delta: float) -> void:
 		narrator.player_line("FR_HERD", _marks["trigger_herd_warn"])
 	if _any_within(team, _marks["trigger_herd_kill"], TRIGGER_REACH):
 		_herd_kills(team)
-		return
-	if _any_within(team, _marks["trigger_field_enter"], TRIGGER_REACH):
-		_hide_cow()
-		_enter(Phase.FIELD)
-		_retry_at = _marks["path_swath_01"]
-		narrator.player_line("FR_FIELD", _marks["trigger_field_enter"])
 
 
 ## The cow of the camera locks: stand at the point and she is on the rise, look away and she is gone, to be there
@@ -409,37 +606,66 @@ func _hide_cow() -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_cow(shown: bool, at: Vector3, yaw: float) -> void:
 	cow.visible = shown
+	if shown:
+		FigureLight.mark(cow)
+	# Her own pose updates would show her again on the other peers.
+	cow.is_kept_hidden = not shown
 	cow.collision_layer = 1 << 3 if shown else 0
 	if not multiplayer.is_server():
 		cow.global_position = at
 		cow.rotation.y = yaw
 
 
-@rpc("authority", "call_local", "reliable")
-func _apply_hidden(is_hidden: bool) -> void:
-	friend.visible = not is_hidden
-	if is_hidden:
-		(friend.get_node(^"Solid") as AnimatableBody3D).collision_layer = 0
-
-
 ## She stands at a watch point, facing the team.
 func _show_watch(at: Vector3) -> void:
 	var gaze: Vector3 = _marks["marker_bikes_parked"]
-	var living: Array[Player] = Graybox.players(get_tree())
-	if not living.is_empty():
-		gaze = living[0].global_position
-	_watch_point = at
+	var stand: Vector3 = at
+	var watcher: Player = _nearest(Graybox.players(get_tree()), at)
+	if watcher != null:
+		gaze = watcher.global_position
+		stand = _in_sight_of(watcher, at)
+	_watch_point = stand
 	_watch_seen = 0.0
 	_unseen = 0.0
-	_show_cow(at, gaze)
+	_show_cow(stand, gaze)
+
+
+## A place in the direction of `point` where this player really sees her: near enough, and with nothing in between.
+func _in_sight_of(player: Player, point: Vector3) -> Vector3:
+	var eye: Vector3 = player.global_position + Vector3.UP * 1.6
+	var way: Vector3 = (point - player.global_position) * Vector3(1.0, 0.0, 1.0)
+	if way.length() <= WATCH_DISTANCES[0]:
+		return point
+	var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
+	var skip: Array[RID] = [cow.get_rid()]
+	for one: Player in Graybox.players(get_tree()):
+		skip.append(one.get_rid())
+	for distance: float in WATCH_DISTANCES:
+		for turn: float in WATCH_TURNS:
+			var at: Vector3 = player.global_position + way.normalized().rotated(Vector3.UP, turn) * distance
+			var down: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at + Vector3.UP * 25.0, at + Vector3.DOWN * 25.0, 1)
+			down.exclude = skip
+			var ground: Dictionary = space.intersect_ray(down)
+			if ground.is_empty() or (ground["normal"] as Vector3).y < 0.8:
+				continue
+			var stand: Vector3 = ground["position"]
+			# The thicket of the limb is not solid, but it hides her all the same.
+			if Geometry3D.get_closest_point_to_segment(taking.mouth, eye, stand).distance_to(taking.mouth) < THICKET_HIDES:
+				continue
+			var look: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye, stand + Vector3.UP * 1.0, 1)
+			look.exclude = skip
+			if space.intersect_ray(look).is_empty():
+				return stand
+	return point
 
 
 ## True the moment she is gone: she was seen, and for a moment nobody looked.
 func _watch_over(team: Array[Player], delta: float) -> bool:
 	if not _watch_point.is_finite():
 		return false
-	_watch_seen += delta
 	var looked: bool = team.any(func(player: Player) -> bool: return _is_looking(player, _watch_point))
+	# Only the time somebody really looks at her counts: she never vanishes unseen.
+	_watch_seen += delta if looked else 0.0
 	_unseen = 0.0 if looked else _unseen + delta
 	if _watch_seen >= SEEN_AT_LEAST and _unseen >= GONE_AFTER:
 		_hide_cow()
@@ -447,15 +673,11 @@ func _watch_over(team: Array[Player], delta: float) -> bool:
 	return false
 
 
-## Whether the view of a player is on the point (the camera's own direction).
+## Whether the view of a player is on the point (where the eyes look, up and down too).
 func _is_looking(player: Player, point: Vector3) -> bool:
-	var camera: Camera3D = player.get_node_or_null(^"Head/Camera3D") as Camera3D
-	var forward: Vector3 = -player.global_transform.basis.z
-	var eye: Vector3 = player.global_position + Vector3.UP * 1.6
-	if camera != null:
-		forward = -camera.global_transform.basis.z
-		eye = camera.global_position
-	var to_point: Vector3 = point + Vector3.UP * 1.2 - eye
+	var view: Transform3D = player.view_transform()
+	var to_point: Vector3 = point + Vector3.UP * 1.2 - view.origin
+	var forward: Vector3 = -view.basis.z
 	return to_point.length() < LOOK_RANGE and forward.angle_to(to_point) <= LOOK_HALF_ANGLE
 
 
@@ -475,20 +697,24 @@ func _herd_kills(team: Array[Player]) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _hide_herd_cow(path: NodePath) -> void:
-	var one: Node3D = get_node_or_null(path) as Node3D
-	if one != null:
-		one.visible = false
+	_set_herd_cow(path, false)
 
 
 func _begin_charge(player: Player) -> void:
 	_charging = true
+	_charge_clock = 0.0
 	cow.collision_layer = 1 << 3
 	narrator.cue("ai:cow_growl", cow.global_position + Vector3.UP, 6.0, 0.85, 150.0)
 	cow.drive_to(player.global_position, COW_SPEED)
 
 
-func _charge_step(team: Array[Player]) -> void:
+func _charge_step(team: Array[Player], delta: float) -> void:
 	if not _charging:
+		return
+	_charge_clock += delta
+	if _charge_clock >= CHARGE_LIMIT:
+		_hide_cow()
+		_show_silhouette()
 		return
 	var victim: Player = _nearest(team, cow.global_position)
 	if victim == null:
@@ -502,6 +728,8 @@ func _charge_step(team: Array[Player]) -> void:
 ## She has him. The kill scene plays when the session has a director; else the card alone.
 func _caught(player: Player) -> void:
 	_charging = false
+	_restarting = true
+	_give_up_on_the_kill()
 	cow.hold()
 	var director: KillDirector = KillDirector.current
 	if director != null:
@@ -511,6 +739,15 @@ func _caught(player: Player) -> void:
 			cow.catch_player(player)
 	if director == null or not director.is_running_for(player.get_multiplayer_authority()):
 		narrator.cue("ai:cow_growl", cow.global_position + Vector3.UP, 8.0, 1.0, 80.0)
+		_start_over(0, "")
+
+
+## The kill scene reports its end (`_start_over`); should it ever not, the story does not wait for it.
+func _give_up_on_the_kill() -> void:
+	_kills += 1
+	var mine: int = _kills
+	await get_tree().create_timer(KILL_LIMIT).timeout
+	if is_inside_tree() and _restarting and mine == _kills:
 		_start_over(0, "")
 
 
@@ -532,15 +769,25 @@ func _start_over(victim_peer: int, _kill_id: String) -> void:
 	_level.call(&"back_to", _retry_at)
 	_resisted = false
 	_warned = false
+	_restarting = false
+	_calm = CALM_AFTER_RETRY
 	if phase == Phase.WALK:
 		_show_silhouette()
 
 
 @rpc("authority", "call_local", "reliable")
 func _show_herd_cow(path: NodePath) -> void:
-	var one: Node3D = get_node_or_null(path) as Node3D
-	if one != null:
-		one.visible = true
+	_set_herd_cow(path, true)
+
+
+## One of the herd is there, or is neither seen nor bumped into.
+func _set_herd_cow(path: NodePath, there: bool) -> void:
+	var one: HerdCow = get_node_or_null(path) as HerdCow
+	if one == null:
+		return
+	one.visible = there
+	for node: Node in one.find_children("*", "CollisionShape3D", true, false):
+		(node as CollisionShape3D).set_deferred(&"disabled", not there)
 
 
 # ---- helpers ------------------------------------------------------------------------------------------
@@ -582,10 +829,15 @@ func _nearest(team: Array[Player], at: Vector3) -> Player:
 ## Arman rides beside the team's pace: he waits for whoever falls behind and is never left behind himself.
 func _follow(team: Array[Player], _delta: float, full: float) -> void:
 	var behind: float = 0.0
-	for player: Player in team:
-		behind = maxf(behind, friend.distance - PathWalker.project(_route, player.global_position))
+	for player: Player in _patience.awake(team):
+		behind = maxf(behind, _behind(player))
 	_holding = behind > (GO_AT if _holding else HOLD_AT)
 	friend.speed = 0.0 if _holding else PathWalker.follow_speed(behind, full, WAIT_SPEED, LAG_FROM, LAG_SPAN)
+
+
+## How far this player is behind him along the way.
+func _behind(player: Player) -> float:
+	return friend.distance - PathWalker.project(_route, player.global_position)
 
 
 ## A way laid onto the ground, a point every metre and a half (world positions in, world positions out).

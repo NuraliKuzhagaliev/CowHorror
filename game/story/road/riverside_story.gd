@@ -86,6 +86,16 @@ const OPEN_AFTER: float = 1.4
 ## The moment he stands frozen in the doorway before he runs.
 const FRIGHT_SECONDS: float = 0.5
 const DOOR_PATH: NodePath = ^"RiversideFar/DoorWc"
+## This level's index in Main.LEVELS, and the checkpoint after the first time skip.
+const LEVEL_INDEX: int = 12
+const CHECKPOINT: String = "cp1_1"
+## Somebody who stands in the toilet for this long while he waits for it is put outside its door.
+const BUSY_LIMIT: float = 40.0
+## The line of the notebook for each part.
+const OBJECTIVES: Dictionary[Phase, String] = {
+	Phase.RIDE: "N1_OBJ_RIDE", Phase.FAR_RIDE: "N1_OBJ_RIDE", Phase.SHOPPING: "N1_OBJ_STATION", Phase.INSIDE: "N1_OBJ_WAIT",
+	Phase.CHECK: "N1_OBJ_TOILET", Phase.LEAVE: "N1_OBJ_RIDE",
+}
 
 var phase: Phase = Phase.GATHER
 var phase_time: float = 0.0
@@ -103,6 +113,8 @@ var _busy_clock: float = -100.0
 var _tentacles: Node3D
 var _holding: bool = false
 var _hurry_clock: float = 0.0
+var _patience: TeamPatience = TeamPatience.new()
+var _blocked_for: float = 0.0
 
 
 static func create(level: Node3D) -> RiversideStory:
@@ -131,6 +143,7 @@ static func create(level: Node3D) -> RiversideStory:
 
 func _ready() -> void:
 	set_physics_process(multiplayer.is_server())
+	add_to_group(&"stateful")
 	multiplayer.peer_connected.connect(_on_peer)
 	RoadScenes.register()
 	var station: Node3D = _level.get_node(^"RiversideFar") as Node3D
@@ -171,9 +184,9 @@ func tick(delta: float) -> void:
 			if not friend.is_moving:
 				_enter(Phase.AT_DOOR)
 		Phase.AT_DOOR:
-			_at_door()
+			_at_door(delta)
 		Phase.GOING_IN:
-			_going_in()
+			_going_in(delta)
 		Phase.INSIDE:
 			if _tentacles != null and phase_time >= inside_seconds - TENTACLES_BEFORE:
 				_tentacles.visible = true
@@ -198,7 +211,7 @@ func tick(delta: float) -> void:
 				_go(ROUTE_BACK, RIDE_SPEED, Phase.TO_BRIDGE)
 		Phase.TO_BRIDGE:
 			_follow(team, delta, RIDE_SPEED)
-			if not friend.is_moving and _all_within(team, friend.global_position, NEAR_TEAM):
+			if not friend.is_moving and _patience.is_ready(team, friend.global_position, NEAR_TEAM, delta):
 				friend.walk_bike(true)
 				narrator.say(SPEAKER, "FR_WALK")
 				_go(ROUTE_OVER, PUSH_SPEED, Phase.CROSSING)
@@ -210,7 +223,7 @@ func tick(delta: float) -> void:
 				_go(ROUTE_ROAD, RIDE_SPEED, Phase.TO_SKIP)
 		Phase.TO_SKIP:
 			_follow(team, delta, RIDE_SPEED)
-			if not friend.is_moving and _all_within(team, friend.global_position, NEAR_TEAM):
+			if not friend.is_moving and _patience.is_ready(team, friend.global_position, NEAR_TEAM, delta):
 				narrator.say(SPEAKER, "FR_DUSK")
 				_enter(Phase.SKIP)
 		Phase.SKIP:
@@ -241,6 +254,27 @@ func on_time_skip() -> void:
 	friend.start(_route, 0.0)
 	_enter(Phase.FAR_RIDE)
 	narrator.say(SPEAKER, "FR_FAR_1")
+	var service: CheckpointService = CheckpointService.current
+	if service != null:
+		service.reach(_level, CHECKPOINT, RiversideKit.to_world(RiversideKit.FAR_SPAWN_LOCAL) + Vector3.UP * 0.4, LEVEL_INDEX)
+
+
+# ---- a saved game -------------------------------------------------------------------------------------
+
+func get_state() -> Dictionary:
+	return {"phase": int(phase)}
+
+
+## Host: a save taken after the first time skip goes on there (the skip is played again); any other starts the level.
+func set_state(state: Dictionary) -> void:
+	var saved: Variant = state.get("phase")
+	if not multiplayer.is_server() or not (saved is int or saved is float):
+		return
+	if int(saved) >= Phase.FAR_RIDE and _level.has_method(&"cut_to_far"):
+		# Nothing of the first evening is said or ridden meanwhile.
+		_enter(Phase.GATHER)
+		_line = 1
+		_level.call(&"cut_to_far")
 
 
 func _enter(next: Phase) -> void:
@@ -248,6 +282,10 @@ func _enter(next: Phase) -> void:
 	phase_time = 0.0
 	_holding = false
 	_hurry_clock = 0.0
+	_blocked_for = 0.0
+	_patience.waited = 0.0
+	if OBJECTIVES.has(next) and Notebook.current != null:
+		Notebook.current.set_objective(OBJECTIVES[next])
 
 
 ## The chapter starts with him waiting by the bikes: nobody rides off until everybody is in a saddle.
@@ -257,6 +295,8 @@ func _gather(team: Array[Player], delta: float) -> void:
 		narrator.say(SPEAKER, "FR_GATHER")
 	var ready: bool = team.all(
 		func(player: Player) -> bool: return Vehicle.of_peer(player.get_multiplayer_authority(), get_tree()) != null)
+	if not ready and phase_time >= TeamPatience.SECONDS:
+		_seat_the_rest(team)
 	if ready and phase_time >= 3.0:
 		narrator.say(SPEAKER, "FR_START")
 		_line = 0
@@ -265,14 +305,30 @@ func _gather(team: Array[Player], delta: float) -> void:
 		_nag(delta)
 
 
+## Somebody sits ready and somebody does not come: the others are put in a saddle too.
+func _seat_the_rest(team: Array[Player]) -> void:
+	var on_foot: Array[Player] = team.filter(
+		func(player: Player) -> bool: return Vehicle.of_peer(player.get_multiplayer_authority(), get_tree()) == null)
+	if on_foot.size() == team.size():
+		return
+	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
+		var bike: Vehicle = node as Vehicle
+		if on_foot.is_empty():
+			return
+		if bike != null and _level.is_ancestor_of(bike) and bike.driver() == 0:
+			bike.seat(on_foot.pop_back())
+
+
 ## The first evening: he leads, and stands for whoever falls behind.
 func _ride(team: Array[Player], delta: float) -> void:
-	var behind: float = _furthest_behind(team)
+	var behind: float = _furthest_behind(_patience.awake(team))
 	_holding = behind > (GO_AT if _holding else WAIT_AT)
 	if _holding:
 		friend.speed = 0.0
 		_nag(delta)
+		_patience.wait_for(team, team.filter(func(player: Player) -> bool: return _behind(player) > GO_AT), delta)
 	else:
+		_patience.waited = 0.0
 		friend.speed = PathWalker.follow_speed(behind, RIDE_SPEED, WAIT_SPEED, LAG_FROM, LAG_SPAN)
 	while _line < RIDE_LINES.size() and friend.distance >= float(RIDE_LINES[_line][0]):
 		narrator.say(SPEAKER, str(RIDE_LINES[_line][1]))
@@ -321,11 +377,15 @@ func _nag(delta: float) -> void:
 func _furthest_behind(team: Array[Player]) -> float:
 	var behind: float = -INF
 	for player: Player in team:
-		var along: float = PathWalker.project(_route, player.global_position)
-		if along <= 0.01:
-			along = -Vector2(player.global_position.x - _route[0].x, player.global_position.z - _route[0].z).length()
-		behind = maxf(behind, friend.distance - along)
+		behind = maxf(behind, _behind(player))
 	return behind
+
+
+func _behind(player: Player) -> float:
+	var along: float = PathWalker.project(_route, player.global_position)
+	if along <= 0.01:
+		along = -Vector2(player.global_position.x - _route[0].x, player.global_position.z - _route[0].z).length()
+	return friend.distance - along
 
 
 func _shopping(team: Array[Player]) -> void:
@@ -337,13 +397,13 @@ func _shopping(team: Array[Player]) -> void:
 
 
 ## He takes the handle himself. With somebody already in there he waits outside and says so.
-func _at_door() -> void:
+func _at_door(delta: float) -> void:
 	var door: Door = _level.get_node(DOOR_PATH) as Door
 	var occupied: bool = Graybox.players(get_tree()).any(
 		func(player: Player) -> bool: return is_in_toilet(player.global_position))
 	if occupied:
 		phase_time = 0.0
-		_tell_busy()
+		_tell_busy(delta)
 		return
 	if not door.is_open and phase_time >= REACH_SECONDS:
 		friend.reach_for(RiversideKit.to_world(WC_DOOR))
@@ -355,19 +415,25 @@ func _at_door() -> void:
 		_go(WAY_IN.slice(AT_DOOR_INDEX), WALK_SPEED, Phase.GOING_IN)
 
 
-func _tell_busy() -> void:
+func _tell_busy(delta: float) -> void:
+	_blocked_for += delta
+	if _blocked_for >= BUSY_LIMIT:
+		_blocked_for = 0.0
+		for player: Player in Graybox.players(get_tree()):
+			if is_in_toilet(player.global_position):
+				TeamPatience.bring(player, RiversideKit.to_world(WAY_IN[AT_DOOR_INDEX - 2]), player.global_rotation.y)
 	var now: float = Time.get_ticks_msec() / 1000.0
 	if now - _busy_clock > 8.0:
 		_busy_clock = now
 		narrator.say(SPEAKER, "FR_BUSY")
 
 
-func _going_in() -> void:
+func _going_in(delta: float) -> void:
 	var door: Door = _level.get_node(DOOR_PATH) as Door
 	if friend.is_moving:
 		return
 	if Graybox.players(get_tree()).any(func(player: Player) -> bool: return is_in_toilet(player.global_position)):
-		_tell_busy()
+		_tell_busy(delta)
 		return
 	door.swing(false, friend.global_position)
 	door.lock(true)
@@ -393,10 +459,6 @@ func _go(route: PackedVector3Array, speed: float, next: Phase, local: bool = tru
 	_route = on_ground(route, local)
 	friend.start(_route, speed)
 	_enter(next)
-
-
-func _all_within(team: Array[Player], at: Vector3, reach: float) -> bool:
-	return team.all(func(player: Player) -> bool: return player.global_position.distance_to(at) < reach)
 
 
 func _leave() -> void:

@@ -3,6 +3,8 @@ extends Control
 ## Esc frees the mouse and this appears, over the game (the game keeps running in co-op).
 ## Resume, Settings, the temporary multiplayer tools, and Quit.
 
+signal main_menu_requested
+
 ## The development menu (host, join, debug buttons) shows only after "Multiplayer".
 static var dev_open: bool = false
 
@@ -21,7 +23,8 @@ func _ready() -> void:
 	var box: VBoxContainer = VBoxContainer.new()
 	_main_panel.add_child(box)
 	for entry: Array in [
-		["UI_RESUME", _resume], ["UI_SETTINGS", _open_settings], ["UI_MULTIPLAYER", _toggle_dev], ["UI_QUIT", _quit],
+		["UI_RESUME", _resume], ["UI_SETTINGS", _open_settings], ["UI_MULTIPLAYER", _toggle_dev],
+		["UI_MAIN_MENU", _to_main_menu], ["UI_QUIT", _quit],
 	]:
 		var button: Button = Button.new()
 		button.text = tr(entry[0])
@@ -55,9 +58,18 @@ func _wants_to_show() -> bool:
 		if other != null and other.visible:
 			return false
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
-		if node.is_multiplayer_authority() and (node as Player).input_locked:
+		# Sitting on a bike locks the walking, not the menu.
+		var player: Player = node as Player
+		if player.is_multiplayer_authority() and player.input_locked and player.vehicle == null:
+			return false
+	for child: Node in get_parent().get_children():
+		if child is MainMenu and (child as MainMenu).visible:
 			return false
 	return true
+
+
+func _to_main_menu() -> void:
+	main_menu_requested.emit()
 
 
 func _resume() -> void:

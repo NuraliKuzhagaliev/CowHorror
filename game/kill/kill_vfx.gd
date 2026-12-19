@@ -149,6 +149,15 @@ func _spawn(at: Vector3, velocity: Vector3) -> void:
 	_ages.append(0.0)
 
 
+## One speck of each colour under `holder`, so that they are ready before the first wound.
+static func warm_up(holder: Node3D) -> void:
+	for index: int in COLORS.size():
+		var speck: MeshInstance3D = MeshInstance3D.new()
+		speck.mesh = _speck_mesh()
+		speck.material_override = _materials[index]
+		holder.add_child(speck)
+
+
 static func _speck_mesh() -> BoxMesh:
 	if _mesh == null:
 		_mesh = BoxMesh.new()

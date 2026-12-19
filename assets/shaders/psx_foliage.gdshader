@@ -7,6 +7,8 @@ render_mode cull_disabled, specular_disabled;
 
 global uniform float wind_strength;
 global uniform vec2 wind_dir;
+// How far the waves have travelled (the wind's speed summed over time, WindField): TIME * wind_strength would jump.
+global uniform float wind_travel;
 
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D albedo_tex : source_color, filter_nearest, repeat_enable;
@@ -27,7 +29,7 @@ void vertex() {
 	float weight = rise * rise;
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec2 dir = normalize(wind_dir + vec2(0.0001, 0.0));
-	float travel = dot(world.xz, dir) * 0.11 - TIME * (0.9 + 1.3 * wind_strength);
+	float travel = dot(world.xz, dir) * 0.11 - wind_travel;
 	float wave = 0.6 * sin(travel) + 0.4 * sin(travel * 2.3 + 1.3);
 	float lean = (0.55 + 0.45 * wave) * wind_strength;
 	float flick = sin(TIME * 6.5 + world.x * 1.7 + world.z * 2.3) * flutter * wind_strength;

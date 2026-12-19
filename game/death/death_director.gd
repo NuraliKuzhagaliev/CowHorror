@@ -21,6 +21,8 @@ var is_doomed: bool = false
 ## Permanent death (the forest, docs/story/NEW_MECHANICS.md M16.2): no doom, a checkpoint revives nobody, the dead stay
 ## dead (and are written to the save as `dead_chars`). `ChapterDirector` sets it from `Chapters.is_permadeath`.
 var permanent: bool = false
+## Counts the sessions, so that nothing of an old one reaches a new one.
+var _session: int = 0
 
 var _wiped: bool = false
 
@@ -87,6 +89,15 @@ func reset() -> void:
 	for player: Player in _players():
 		if player.is_dead:
 			_apply_dead.rpc(player.get_multiplayer_authority(), false)
+
+
+## The session is over (back to the menu, a new game): a doom or a restart still on its way no longer counts.
+func abandon() -> void:
+	_session += 1
+	_doom_timer = null
+	_wiped = false
+	_apply_doom(false)
+	_apply_fade(false)
 
 
 ## A smaller team may no longer be doomed.
@@ -207,11 +218,15 @@ func _finish_doom(timer: SceneTreeTimer) -> void:
 
 
 func _fail_team() -> void:
+	var session: int = _session
 	_apply_fade.rpc(true)
 	await get_tree().create_timer(FADE_SECONDS).timeout
+	if session != _session:
+		return
 	restart_requested.emit()
 	await get_tree().create_timer(FADE_SECONDS * 2.0).timeout
-	_apply_fade.rpc(false)
+	if session == _session:
+		_apply_fade.rpc(false)
 
 
 @rpc("authority", "call_local", "reliable")

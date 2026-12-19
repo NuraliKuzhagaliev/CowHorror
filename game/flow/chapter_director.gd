@@ -258,9 +258,10 @@ func _on_screen_closed() -> void:
 
 ## Takes down an open ending screen or title card: the session is over (the host left).
 func close_screens() -> void:
-	for screen: Node in [_screen, _card]:
-		if screen != null and is_instance_valid(screen):
-			screen.queue_free()
+	if is_instance_valid(_screen):
+		_screen.queue_free()
+	if is_instance_valid(_card):
+		_card.queue_free()
 	_screen = null
 	_card = null
 	ending = &""

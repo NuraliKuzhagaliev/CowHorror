@@ -21,6 +21,12 @@ var body: ArmanNpc
 var is_riding: bool = true
 ## On foot, rolling his bike by the handlebar.
 var is_walking_bike: bool = false
+var is_parked_wrecked: bool = false
+
+## A scene moves and poses him now (TreeTaking): he no longer follows his path, his pace or the players around him.
+var is_taken: bool = false
+## What he does while he stands (a clip of `ArmanNpc`).
+var idle_clip: StringName = &"idle"
 
 ## Where his right hand goes (a door's handle), in the world; INF: nowhere.
 var reach: Vector3 = Vector3.INF
@@ -82,8 +88,13 @@ func _ready() -> void:
 	_last = global_position
 
 
+func _physics_process(delta: float) -> void:
+	if not is_taken:
+		super(delta)
+
+
 func _process(delta: float) -> void:
-	if delta <= 0.0:
+	if delta <= 0.0 or is_taken:
 		return
 	var moved: float = (global_position - _last).length() / delta
 	_last = global_position
@@ -103,13 +114,13 @@ func _process(delta: float) -> void:
 		# Rolling a bike he is not stepped aside: the bike and his hands stay together.
 		_step_around()
 	_pose.targets = targets
-	var clip: StringName = &"idle"
+	var clip: StringName = idle_clip
 	if _pace > RUN_FROM:
 		# On foot he only ever runs from something.
 		clip = ArmanNpc.CLIP_PANIC
 	elif _pace > 0.25:
 		clip = &"walk"
-	if body.current_clip() != clip and (clip != &"idle" or body.current_clip() != &"talk"):
+	if body.current_clip() != clip and (clip != idle_clip or body.current_clip() != &"talk"):
 		body.play(clip)
 
 
@@ -163,6 +174,25 @@ func _apply_reach(point: Vector3) -> void:
 	reach = point
 
 
+## Every peer: from now on a scene moves and poses him, every frame and not every physics tick.
+func give_to_scene() -> void:
+	is_taken = true
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	body.position = Vector3.ZERO
+	_solid.disabled = true
+	_pose.targets = PoseTargets.new()
+
+
+## Host: what he does while he stands.
+func stand_with(clip: StringName) -> void:
+	_apply_idle.rpc(clip)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_idle(clip: StringName) -> void:
+	idle_clip = clip
+
+
 ## Host: gets off and leaves the bike standing at `at`.
 func dismount(at: Transform3D) -> void:
 	_apply_dismount.rpc(at)
@@ -171,6 +201,19 @@ func dismount(at: Transform3D) -> void:
 ## Host: off the saddle, the bike rolled alongside (or `false`: let go of it).
 func walk_bike(on: bool) -> void:
 	_apply_walk_bike.rpc(on)
+
+
+## Host: she broke the bike he left.
+func wreck_parked() -> void:
+	_apply_wreck_parked.rpc()
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_wreck_parked() -> void:
+	var parked: Node3D = get_parent().get_node_or_null(NodePath(PARKED_NODE)) as Node3D
+	if parked != null and not is_parked_wrecked:
+		is_parked_wrecked = true
+		Vehicle.lay_down(parked)
 
 
 ## Host: back on the bike (the parked one is gone).
@@ -221,6 +264,7 @@ func _set_walking(on: bool) -> void:
 
 
 func _drop_parked() -> void:
+	is_parked_wrecked = false
 	var parked: Node = get_parent().get_node_or_null(PARKED_NODE)
 	if parked != null:
 		get_parent().remove_child(parked)

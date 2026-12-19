@@ -21,6 +21,7 @@ const SHAKE: float = 0.7
 var has_fallen: bool = false
 
 var _chunks: Array[Node3D] = []
+var _dust: Array[CPUParticles3D] = []
 var _narrator: StoryNarrator
 var _clock: float = 0.0
 
@@ -39,6 +40,8 @@ static func create(level: Node3D, narrator: StoryNarrator) -> BridgeCollapse:
 
 func _ready() -> void:
 	set_process(false)
+	for chunk: Node3D in _chunks:
+		_dust.append(_make_dust())
 	set_physics_process(multiplayer.is_server())
 	multiplayer.peer_connected.connect(_on_peer)
 
@@ -97,7 +100,8 @@ func _process(delta: float) -> void:
 		if now <= 0.0 or not chunk.visible:
 			continue
 		if before - index * STAGGER <= 0.0:
-			_puff(chunk.global_position)
+			_dust[index].global_position = chunk.global_position
+			_dust[index].emitting = true
 		var step: float = now - maxf(before - index * STAGGER, 0.0)
 		# Down, out over the hole (towards -X of the model) and turning over.
 		chunk.global_position += (Vector3.DOWN * GRAVITY * now + Vector3.LEFT.rotated(Vector3.UP, RiversideKit.TURN) * 0.6) * step
@@ -107,8 +111,9 @@ func _process(delta: float) -> void:
 		set_process(false)
 
 
-## A short burst of concrete dust where a piece broke off.
-func _puff(at: Vector3) -> void:
+## A short burst of concrete dust where a piece broke off: one for each piece, made with the level (making the first one
+## in the middle of the fall froze the picture).
+func _make_dust() -> CPUParticles3D:
 	var dust: CPUParticles3D = CPUParticles3D.new()
 	var grain: QuadMesh = QuadMesh.new()
 	grain.size = Vector2(0.14, 0.14)
@@ -128,7 +133,6 @@ func _puff(at: Vector3) -> void:
 	dust.initial_velocity_min = 0.4
 	dust.initial_velocity_max = 1.6
 	dust.gravity = Vector3(0.0, -2.5, 0.0)
-	dust.finished.connect(dust.queue_free)
+	dust.emitting = false
 	add_child(dust)
-	dust.global_position = at
-	dust.emitting = true
+	return dust

@@ -11,6 +11,7 @@ signal peer_timed_out(peer_id: int)
 
 ## A peer that is still not ready after this long is given up on.
 const TIMEOUT_SECONDS: float = 60.0
+const COVERED_FRAMES: int = 4
 
 @export var container: Node
 
@@ -96,6 +97,9 @@ func _apply_swap() -> void:
 	show_level(ResourceLoader.load_threaded_get(_path) as PackedScene)
 	# Let the new level run its _ready() calls and physics once.
 	await get_tree().physics_frame
+	# And draw its first pictures, the slow ones, while the loading screen is still up.
+	for frame: int in COVERED_FRAMES:
+		await get_tree().process_frame
 	if is_loading:
 		_request_ready.rpc_id(1)
 

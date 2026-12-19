@@ -14,6 +14,8 @@ const LEAN: Dictionary[String, float] = {
 }
 ## Plants too short to bend much and bushes keep a smaller flutter.
 const DEFAULT_LEAN: float = 0.15
+## Meshes of plants larger than this (metres: whole fields and lawns, not one tree or bush) throw no shadow.
+const NO_SHADOW_SIZE: float = 25.0
 
 static var _cache: Dictionary[String, ShaderMaterial] = {}
 
@@ -50,6 +52,9 @@ static func apply_to(root: Node, fade: Vector2 = Vector2.ZERO) -> int:
 			changed += 1
 			touched = true
 		if touched:
+			# Cut-out leaves in a shadow map cost more than anything else here, and their shadows flicker in the wind.
+			if mesh.get_aabb().size.length() > NO_SHADOW_SIZE:
+				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mesh.set_instance_shader_parameter(&"base_y", box.position.y)
 			mesh.set_instance_shader_parameter(&"height", maxf(box.size.y, 0.1))
 	return changed

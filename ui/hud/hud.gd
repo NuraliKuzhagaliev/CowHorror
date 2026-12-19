@@ -26,6 +26,7 @@ var _watched_deaths: DeathDirector
 @onready var _fade: ColorRect = %Fade
 
 var _player: Player
+var _was_dead: bool = false
 
 
 func _enter_tree() -> void:
@@ -36,7 +37,11 @@ func _enter_tree() -> void:
 func _process(delta: float) -> void:
 	_fps.visible = OS.is_debug_build()
 	_fps.text = "%d FPS" % Engine.get_frames_per_second()
-	if _player != null and _player.is_dead:
+	var is_dead: bool = _player != null and _player.is_dead
+	if _was_dead and not is_dead:
+		_prompt.text = ""
+	_was_dead = is_dead
+	if is_dead:
 		var watched: Player = _player.spectator.target()
 		_prompt.text = tr("UI_SPECTATING") % (tr(PlayerRegistry.CHARACTERS[watched.character]) if watched != null else "-")
 	elif _player != null and _player.hiding.is_in_spot():

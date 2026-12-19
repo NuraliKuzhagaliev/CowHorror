@@ -9,6 +9,8 @@ const ALARM_RANGE: float = 4.0
 const MOO_RADIUS: float = 30.0
 const MOO_COOLDOWN: float = 8.0
 const TURN_RATE: float = 2.0
+const FAR_RANGE: float = 30.0
+const FAR_LOOK_SECONDS: float = 0.4
 ## Facing a flashlight: the beam points at her within this angle.
 const LIGHT_CONE: float = deg_to_rad(25.0)
 
@@ -22,6 +24,7 @@ var moo_count: int = 0
 var _next_moo: float = 0.0
 var _clock: float = 0.0
 var _toss: float = 0.0
+var _next_look: float = 0.0
 
 
 ## Whether this player alarms a cow; offset points from the player to the cow: close enough and doing something loud or rude.
@@ -49,6 +52,13 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	_next_look -= delta
+	if _next_look > 0.0:
+		return
+	# With nobody anywhere near she only looks up now and then.
+	if _toss <= 0.0 and _nearest_player(FAR_RANGE) == null:
+		_next_look = FAR_LOOK_SECONDS
+		return
 	var nearest: Player = _nearest_player(FOLLOW_RANGE)
 	if nearest != null:
 		var to: Vector3 = nearest.global_position - _head.global_position

@@ -40,6 +40,8 @@ func _ready() -> void:
 	_build_card()
 	_build_bikes()
 	story = SteppeStory.create(self)
+	# On every peer from the start: the host's call to play a recording must find it (as M-01 in MECHANICS_REVIEW_2).
+	CutscenePlayer.ensure(self)
 	RiversideAmbience.create(self)
 	DreadDirector.create(self, story)
 	MapBounds.add_to(self, preload("res://levels/steppe_road/bounds.tres"))
@@ -131,7 +133,8 @@ func _build_sky() -> void:
 	_environment.background_color = SKY
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_environment.ambient_light_color = AMBIENT
-	_environment.ambient_light_energy = 0.9
+	# The moon is only seen; what lights the way is the bike's lamp and the flashlight.
+	_environment.ambient_light_energy = 0.42
 	_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_environment.fog_enabled = true
 	_environment.fog_light_color = FOG
@@ -147,6 +150,6 @@ func _build_sky() -> void:
 	var moon: DirectionalLight3D = DirectionalLight3D.new()
 	moon.name = "Moon"
 	moon.light_color = Color(0.56, 0.64, 0.84)
-	moon.light_energy = 0.12
+	moon.light_energy = 0.03
 	moon.rotation_degrees = Vector3(-38.0, 40.0, 0.0)
 	add_child(moon)

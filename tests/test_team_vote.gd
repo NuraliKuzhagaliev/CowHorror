@@ -42,3 +42,14 @@ func test_one_refusal_calls_it_off_for_a_while() -> void:
 	_vote.propose(1)
 	assert_false(_vote.is_open, "not asked again at once")
 	assert_signal_not_emitted(_vote, "passed")
+
+
+## Somebody away from the keyboard does not hold the others for ever.
+func test_silence_goes_along_after_a_while() -> void:
+	_player(1)
+	_player(2)
+	_vote.propose(1)
+	_vote._process(TeamVote.ANSWER_SECONDS - 1.0)
+	assert_signal_not_emitted(_vote, "passed")
+	_vote._process(1.5)
+	assert_signal_emitted(_vote, "passed")

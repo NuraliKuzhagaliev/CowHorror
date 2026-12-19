@@ -47,13 +47,14 @@ func _ready() -> void:
 	_subtitle.offset_bottom = 0.0
 	_subtitle.add_theme_color_override(&"font_outline_color", Color.BLACK)
 	_subtitle.add_theme_constant_override(&"outline_size", 8)
-	_hint = _make_label(18, Control.PRESET_BOTTOM_RIGHT)
+	# In the top corner: the subtitles are at the bottom.
+	_hint = _make_label(18, Control.PRESET_TOP_RIGHT)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_hint.anchor_left = 0.5
+	_hint.anchor_left = 0.2
 	_hint.anchor_right = 0.98
-	_hint.anchor_top = 0.985
-	_hint.anchor_bottom = 0.985
-	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hint.anchor_top = 0.02
+	_hint.anchor_bottom = 0.02
+	_hint.grow_vertical = Control.GROW_DIRECTION_END
 	_hint.offset_left = 0.0
 	_hint.offset_right = 0.0
 	_hint.offset_top = 0.0

@@ -16,6 +16,8 @@ const STUMP_COLOR: Color = Color(0.32, 0.02, 0.02)
 const STUMP_SIZE: Vector3 = Vector3(0.11, 0.05, 0.11)
 
 var character: int = 0
+## The model when it is not a player's (`create_from`).
+var source: PackedScene
 var pivot: Node3D
 var model: Node3D
 var skeleton: Skeleton3D
@@ -31,6 +33,17 @@ var _frozen: bool = false
 static func create(character_index: int) -> KillBody:
 	var body: KillBody = KillBody.new()
 	body.character = clampi(character_index, 0, Player.BODY_MODELS.size() - 1)
+	body.name = "KillBody"
+	body._build()
+	return body
+
+
+## A body made from any model on `rig_human` that is no player's (the friend). `key` stands in for the character index
+## (below zero, one per model), so the pieces cut from it are cached apart from the players'.
+static func create_from(scene: PackedScene, key: int) -> KillBody:
+	var body: KillBody = KillBody.new()
+	body.character = key
+	body.source = scene
 	body.name = "KillBody"
 	body._build()
 	return body
@@ -52,7 +65,7 @@ func _build() -> void:
 	pivot = Node3D.new()
 	pivot.name = "Pivot"
 	add_child(pivot)
-	model = Player.BODY_MODELS[character].instantiate() as Node3D
+	model = (source if source != null else Player.BODY_MODELS[character]).instantiate() as Node3D
 	var skeletons: Array[Node] = model.find_children("*", "Skeleton3D", true, false)
 	skeleton = skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
 	human = HumanRig.is_human(skeleton)

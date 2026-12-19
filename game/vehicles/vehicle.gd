@@ -9,6 +9,8 @@ extends CharacterBody3D
 
 enum Kind { BIKE, CAR }
 
+## A broken bike lies on its side: the turn of its model (radians).
+const LIE_ANGLE: float = 1.35
 const BIKE_MODEL: PackedScene = preload("res://assets/models/vehicles/bicycle.glb")
 const CAR_MODEL: PackedScene = preload("res://assets/models/vehicles/car.glb")
 
@@ -82,6 +84,8 @@ var crashes: int = 0
 var max_health: float = 100.0
 var health: float = 100.0
 var is_wrecked: bool = false
+## The model under the body.
+var _bike_look: Node3D
 ## Host only: how many times a monster rammed this vehicle. RAMS_TO_CRASH of them wreck it.
 var rams: int = 0
 ## What the vehicle drives on now ("road" unless the floor says otherwise).
@@ -705,8 +709,8 @@ func _update_engine_sound() -> void:
 	elif not running and _engine.playing:
 		_engine.stop()
 	_engine.pitch_scale = lerpf(0.75, 1.9, clampf(absf(speed) / max_speed, 0.0, 1.0))
-	# Exhaust while it is driven; a wreck smokes for good.
-	_exhaust.emitting = is_wrecked or (running and kind == Kind.CAR and (engine == EngineState.RUNNING or not ignition_required))
+	# Exhaust while it is driven; a wrecked car smokes for good. A bicycle has nothing to smoke.
+	_exhaust.emitting = kind == Kind.CAR and (is_wrecked or running and (engine == EngineState.RUNNING or not ignition_required))
 
 
 ## Host to everybody. The driver may hold the vehicle's authority, so the host's word is checked by sender.
@@ -726,6 +730,8 @@ func _apply_wreck() -> void:
 		return
 	Sfx.play_at(self, "slam_metal", global_position, 3.0, 0.7, 50.0)
 	is_wrecked = true
+	if kind == Kind.BIKE:
+		_fall_over()
 	for lamp: SpotLight3D in _lights:
 		lamp.visible = false
 	lights_on = false
@@ -733,8 +739,24 @@ func _apply_wreck() -> void:
 		engine = EngineState.OFF
 		engine_changed.emit(int(engine))
 	if _exhaust != null:
-		_exhaust.emitting = true
+		_exhaust.emitting = kind == Kind.CAR
 	speed = 0.0
+
+
+## A broken bike lies on its side with the front wheel bent.
+func _fall_over() -> void:
+	if multiplayer.is_server():
+		(get_node(BikePush.NODE_NAME) as BikePush).release()
+	limb.set_process(false)
+	lay_down(_bike_look)
+
+
+## The model of a bike as it lies after she broke it (also Arman's, which is no vehicle).
+static func lay_down(look: Node3D) -> void:
+	look.transform = look.transform * Transform3D(Basis(Vector3.BACK, LIE_ANGLE), Vector3(0.45, 0.16, 0.0))
+	var wheel: Node3D = look.find_child("WheelF*", true, false) as Node3D
+	if wheel != null:
+		wheel.rotation.y += 0.9
 
 
 func _local_rider() -> Player:
@@ -1472,6 +1494,7 @@ func _build_body() -> void:
 	add_child(shape)
 	var model: Node3D = PsxMaterial.spawn(BIKE_MODEL if kind == Kind.BIKE else CAR_MODEL)
 	add_child(model)
+	_bike_look = model
 	limb = LimbAnimator.attach(model, self, LimbAnimator.Kind.BICYCLE if kind == Kind.BIKE else LimbAnimator.Kind.CAR)
 	if kind == Kind.BIKE:
 		RideMarkers.add_bike(model)

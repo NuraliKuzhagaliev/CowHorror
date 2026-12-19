@@ -12,9 +12,9 @@ const CHECKPOINTS: Array[Dictionary] = [
 	{"id": "cp2_3", "at": Vector3(-40.0, 0.0, -24.0), "size": Vector3(26.0, 2.0, 22.0)},
 ]
 
-const NIGHT_AMBIENT: float = 0.9
+const NIGHT_AMBIENT: float = 0.5
 const NIGHT_FOG: float = 0.006
-const NIGHT_MOON: float = 0.7
+const NIGHT_MOON: float = 0.1
 
 ## Where the first player stands; the others stand 1 m to the right (Main does that).
 var spawn_point: Vector3 = N2Rules.SPAWN
@@ -97,8 +97,8 @@ func _guard_key_items() -> void:
 	keeper.guard(get_node(^"TractorBattery") as WorldItem)
 
 
-## The farm's night is made for a flashlight; this chapter also drives a car across open fields, so the moon is
-## brighter and the fog thinner (graybox readability, like the road of chapter 3).
+## The farm's night is made for a flashlight; this chapter also drives a car across open fields, so the ambient light
+## is a little brighter and the fog thinner (graybox readability, like the road of chapter 3).
 func _tune_night() -> void:
 	var sky: WorldEnvironment = get_node_or_null("Sky") as WorldEnvironment
 	if sky != null and sky.environment != null:

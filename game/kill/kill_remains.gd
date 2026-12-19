@@ -60,7 +60,8 @@ static func ensure_in(level: Node) -> KillRemains:
 
 func _ready() -> void:
 	add_to_group(&"stateful")
-	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+	var peer: MultiplayerPeer = multiplayer.multiplayer_peer
+	if peer != null and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and not multiplayer.is_server():
 		# A level that is new here (a reload, a late joiner): the host has the list.
 		_request_all.rpc_id(1)
 

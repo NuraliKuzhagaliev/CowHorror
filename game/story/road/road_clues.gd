@@ -16,6 +16,8 @@ var _pieces: Array[Node3D] = []
 var _camera: StaticBody3D
 ## The camcorder's own lamp, lit while its recording is on screen.
 var _lamp: OmniLight3D
+var _was_playing: bool = false
+var _seen_before: Dictionary[int, bool] = {}
 
 
 ## `root` holds the model with the `event_tree_*` pieces; `camera_world` is where the camera lies.
@@ -61,9 +63,52 @@ func _ready() -> void:
 ## The recording is from before: nothing of what was left is in it, and it has its own light.
 func _process(_delta: float) -> void:
 	var playing: bool = CutscenePlayer.is_any_running()
+	if playing != _was_playing:
+		_was_playing = playing
+		_hide_players(playing)
 	_lamp.visible = shown and playing
 	for piece: Node3D in _pieces:
 		piece.visible = shown and not playing
+
+
+## Nobody of the team is in the recording.
+func _hide_players(hide: bool) -> void:
+	if hide and not shown:
+		return
+	# The dead too: whoever dies meanwhile must be seen again when they are back.
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		var id: int = player.get_instance_id()
+		if hide:
+			_seen_before[id] = player.visible
+			player.visible = false
+		elif _seen_before.has(id):
+			player.visible = _seen_before[id]
+	if not hide:
+		_seen_before.clear()
+
+
+## The level may go away in the middle of a recording; the players stay.
+func _exit_tree() -> void:
+	_hide_players(false)
+
+
+## The camera is watched once: no prompt over it any more.
+func put_away() -> void:
+	_apply_put_away.rpc()
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_put_away() -> void:
+	_camera.collision_layer = 0
+
+
+## A piece of the model that the story no longer uses (it is never shown).
+func leave_out(piece_name: String) -> void:
+	for piece: Node3D in _pieces.duplicate():
+		if String(piece.name).begins_with(piece_name):
+			piece.visible = false
+			_pieces.erase(piece)
 
 
 ## Host.

@@ -9,6 +9,11 @@ const MODEL: PackedScene = preload("res://assets/riverside/models/env_riverside_
 ## Location 2 (petrol station, broken bridge, the road after it): the artist's one piece, X 1360..1960 in the same frame.
 const FAR_MODEL: PackedScene = preload("res://assets/riverside/models/env_riverside_seg02.glb")
 ## Where the artist's `spawn_seg02` stands (model coordinates).
+## The toilet, where the ceiling of the shop has a gap (model coordinates).
+const CEILING_GAP: AABB = AABB(Vector3(1570.75, 12.2, -107.6), Vector3(3.3, 0.0, 3.4))
+## In the mirrored road: things smaller than this (metres) are drawn only up to this many times their size.
+const TWIN_SMALL: float = 14.0
+const TWIN_SIGHT: float = 14.0
 const FAR_SPAWN_LOCAL: Vector3 = Vector3(1368.5, 9.6, -78.6)
 ## Local (x, z) of the bike path's end and the height of its surface (the model's own numbers).
 const PATH_END_LOCAL: Vector3 = Vector3(404.0, 0.54, -40.5)
@@ -82,7 +87,26 @@ static func place_far(parent: Node3D) -> Node3D:
 	_open_bridge_exit(holder)
 	for door_name: String in DOORS:
 		_hang_door(holder, door_name, DOORS[door_name])
+	_close_shop_ceiling(holder)
 	return holder
+
+
+## The ceiling of the shop ends a metre before its far wall: in the toilet the sky was seen through the gap.
+static func _close_shop_ceiling(holder: Node3D) -> void:
+	var ceiling: MeshInstance3D = holder.find_child("azs_shop_ceiling", true, false) as MeshInstance3D
+	if ceiling == null:
+		return
+	var patch: MeshInstance3D = MeshInstance3D.new()
+	patch.name = "CeilingPatch"
+	var sheet: PlaneMesh = PlaneMesh.new()
+	sheet.size = Vector2(CEILING_GAP.size.x, CEILING_GAP.size.z)
+	patch.mesh = sheet
+	# Face down.
+	patch.rotation.x = PI
+	patch.material_override = ceiling.get_active_material(0)
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	patch.position = CEILING_GAP.get_center()
+	holder.add_child(patch)
 
 
 ## The land goes on past an open end of a location: the same meshes mirrored in the plane z = `plane`, only to be
@@ -106,6 +130,10 @@ static func continue_past(holder: Node3D, plane: float, holder_name: String) -> 
 			var value: Variant = source.get_instance_shader_parameter(parameter)
 			if value != null:
 				twin.set_instance_shader_parameter(parameter, value)
+		# Nobody gets near it: the small things in it are drawn only while they are more than a few pixels.
+		var size: float = source.get_aabb().size.length()
+		if size < TWIN_SMALL:
+			twin.visibility_range_end = maxf(size * TWIN_SIGHT, 40.0)
 		copy.add_child(twin)
 		twin.global_transform = mirror * source.global_transform
 	return copy

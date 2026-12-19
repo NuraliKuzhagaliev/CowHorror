@@ -22,6 +22,7 @@ var _code: LineEdit
 var _code_widgets: Array[Control] = []
 var _settings: SettingsMenu
 var _credits: CreditsScreen
+var _status: Label
 
 
 func _ready() -> void:
@@ -133,7 +134,18 @@ func _add_button(key: String, handler: Callable) -> void:
 	_buttons.add_child(button)
 
 
-## Gone for good once the player has chosen how to play.
+## Why the player is back here (no save, the host left, nobody answered).
+func show_status(text: String) -> void:
+	if _status == null:
+		_status = Label.new()
+		_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_status.add_theme_color_override(&"font_color", Color(0.9, 0.6, 0.35))
+		_buttons.add_child(_status)
+		_buttons.move_child(_status, 1)
+	_status.text = text
+
+
+## Out of the way once the player has chosen how to play (Main builds a new one when it is needed again).
 func dismiss() -> void:
 	visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

@@ -21,10 +21,10 @@ var line_sync: LineSync
 func _ready() -> void:
 	N4Scenes.register_all()
 	var sky: WorldEnvironment = TimeOfDay.build_night(self, TimeOfDay.Preset.FARM_NIGHT)
-	# A forest under pines is darker than the farm: a brighter ambient and moon keep the trail readable (graybox pass).
-	sky.environment.ambient_light_energy = 0.6
+	# A forest under pines is darker than the farm: a brighter ambient keeps the trail readable (graybox pass).
+	sky.environment.ambient_light_energy = 0.75
 	sky.environment.fog_density = 0.012
-	(get_node(^"Moon") as DirectionalLight3D).light_energy = 0.45
+	(get_node(^"Moon") as DirectionalLight3D).light_energy = 0.1
 	forest = N4Forest.new(self)
 	forest.build()
 	station = N4Station.new()
