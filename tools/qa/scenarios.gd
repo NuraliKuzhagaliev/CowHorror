@@ -621,7 +621,8 @@ func _report_states() -> void:
 		var s: Node = bot.story()
 		if s != null:
 			var f: RoadFriend = s.get(&"friend") as RoadFriend
-			parts.append("friend=%s vis=%s riding=%s clip=%s" % [f.global_position.snapped(Vector3.ONE * 0.1), f.visible, f.is_riding, f.body.current_clip()])
+			if f != null:
+				parts.append("friend=%s vis=%s riding=%s clip=%s" % [f.global_position.snapped(Vector3.ONE * 0.1), f.visible, f.is_riding, f.body.current_clip()])
 		if s is SteppeStory:
 			var st: SteppeStory = s as SteppeStory
 			parts.append("cow=%s vis=%s state=%d" % [st.cow.global_position.snapped(Vector3.ONE * 0.1), st.cow.visible, st.cow.state])
@@ -734,7 +735,7 @@ func net_steppe() -> void:
 		await net_death(s)
 		return
 	await bot.go([Vector3(220, 7.1, side - 1.0), Vector3(286, 6.7, side - 1.0), Vector3(295.5, 6.7, -3.0)] + _m(["path_swath_01", "path_swath_02", "path_swath_03", "path_swath_04", "path_field_guide_01", "path_field_guide_02", "path_field_guide_03", "path_field_guide_04", "path_field_guide_05", "path_field_guide_06", "marker_field_to_farm"]), 2.0, true)
-	await bot.wait_for(func() -> bool: return bot.level() != null and bot.level().scene_file_path.contains("n2_farm"), 60.0, "farm on both")
+	await bot.wait_for(func() -> bool: return bot.level() != null and bot.level().scene_file_path.contains("farmstead"), 60.0, "farm on both")
 	await bot.wait(6.0)
 	bot.shot("farm")
 
@@ -1349,3 +1350,359 @@ func _look_round(name_: String, turn: float, up: float) -> void:
 	bot.look_at_point(bot.player().global_position + Vector3.UP * 1.6 + way * 30.0)
 	await bot.wait(0.5)
 	bot.shot("%s_%03d" % [name_, int(turn)])
+
+
+# ---- chapter 2: the farm --------------------------------------------------------------------------------
+
+func _farm_begin() -> void:
+	await bot.click("MENU_SOLO")
+	await bot.wait(1.0)
+	bot.main.call(&"_start_chapter", 2)
+	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory, 60.0, "farm level")
+	await bot.wait(3.0)
+	bot.shot("farm_start")
+
+
+## Walks by the farmer's navigation mesh, as a player who knows the way, and opens the doors that are in it.
+func _farm_go(to: Vector3, reach: float = 0.9) -> bool:
+	var map: RID = (bot.level().get(&"hunters") as FarmHunters).farmer_map
+	var near: Callable = func() -> bool: return bot.player().global_position.distance_to(to) < reach
+	var there: bool = false
+	for attempt: int in 4:
+		var way: PackedVector3Array = NavigationServer3D.map_get_path(map, bot.player().global_position, to, true)
+		var points: Array = Array(way.slice(1))
+		# The mesh ends at the yard: the last steps are straight.
+		if points.is_empty() or (points[points.size() - 1] as Vector3).distance_to(to) > reach:
+			points.append(to)
+		there = await bot.go(points, 0.35 if points.size() > 1 else reach, false, near, 2.5)
+		if there or not await _open_door_ahead():
+			break
+	bot.log_("walk to %s: %s, now %s" % [to.snapped(Vector3.ONE * 0.1), there, bot._where()])
+	return there
+
+
+func _open_door_ahead() -> bool:
+	for node: Node in bot.level().find_children("*", "Door", true, false):
+		var door: Door = node as Door
+		var shape: CollisionShape3D = door.find_children("*", "CollisionShape3D", true, false)[0] as CollisionShape3D
+		if door.is_open or door.is_locked or shape.global_position.distance_to(bot.player().global_position) > 2.4:
+			continue
+		bot.look_at_point(shape.global_position)
+		await bot.wait(0.3)
+		bot.log_("door %s: prompt %s" % [door.name, bot._prompt()])
+		await bot.tap(&"interact")
+		await bot.wait(1.2)
+		return door.is_open
+	return false
+
+
+## Looks at a point and holds E until `done` (or too long).
+func _farm_use(what: String, at: Vector3, done: Callable, seconds: float) -> bool:
+	await bot.wait(0.6)
+	for height: float in [0.0, 0.08, -0.08, 0.2, -0.2]:
+		bot.look_at_point(at + Vector3.UP * height)
+		await bot.wait(0.3)
+		if not bot._prompt() in ["-", "PROMPT_RIDE"]:
+			break
+	bot.log_("%s: prompt %s" % [what, bot._prompt()])
+	if bot._prompt() in ["-", "PROMPT_RIDE"]:
+		bot.shot("no_prompt_" + what.to_snake_case())
+		return false
+	bot.key(&"interact", true)
+	var ok: bool = await bot.wait_for(done, seconds, what)
+	bot.key(&"interact", false)
+	await bot.wait(0.3)
+	if not ok:
+		bot.shot("failed_" + what.to_snake_case())
+	return ok
+
+
+func _farm_fetch(part: String, stand: Vector3) -> void:
+	var item: WorldItem = bot.level().parts[part] as WorldItem
+	await _farm_go(stand, 0.6)
+	bot.shot("at_" + part)
+	var taken: Callable = func() -> bool: return bot.player().inventory.find_item(item.data) != null
+	if not await _farm_use("take " + part, item.global_position, taken, 2.0):
+		await bot.tap(&"interact")
+
+
+func _farm_step(step: int) -> void:
+	var pickup: FarmPickup = bot.level().get(&"pickup") as FarmPickup
+	var at: Vector3 = pickup.vehicle.global_transform * (FarmPickup.POINTS[step] as Vector3)
+	var out: Vector3 = (at - pickup.vehicle.global_position) * Vector3(1.0, 0.0, 1.0)
+	var side: Vector3 = pickup.vehicle.global_basis.z * -1.0 if absf((FarmPickup.POINTS[step] as Vector3).z) > 2.0 else pickup.vehicle.global_basis.x * signf((FarmPickup.POINTS[step] as Vector3).x)
+	await _farm_go(Vector3(at.x, 0.1, at.z) + side * 1.1, 0.5)
+	await _farm_use("step %d (out %.1f)" % [step, out.length()], at, func() -> bool: return pickup.done.has(step), FarmsteadRules.HOLD_SECONDS[step as FarmsteadRules.Step] + 3.0)
+
+
+## The chapter on foot with the keys a player has, in two halves that can run side by side: the meeting, the tarp and
+## the wheel; then the keys, the belt, the battery and the way out. The farmer walks but sees nobody.
+func farm() -> void:
+	await _farm_begin()
+	var level: Node3D = bot.level() as Node3D
+	var story: FarmsteadStory = bot.story() as FarmsteadStory
+	var pickup: FarmPickup = level.get(&"pickup") as FarmPickup
+	_blind_farmer()
+	await bot.go([Vector3(76.0, 0.0, 2.0), Vector3(76.0, 0.0, -4.0)], 0.8)
+	await bot.wait_for(func() -> bool: return story.phase == FarmsteadStory.Phase.MEETING, 5.0, "MEETING")
+	for index: int in 3:
+		bot.look_at_point((level.get(&"walk") as Node3D).global_position + Vector3.UP * 1.2)
+		await bot.wait(0.3)
+		bot.shot("meeting_%d" % index)
+		await bot.wait(9.0)
+	await bot.wait_for(func() -> bool: return story.phase == FarmsteadStory.Phase.SEARCH, 60.0, "SEARCH")
+	await _farm_go(Vector3(106.5, 0.1, -67.6), 0.6)
+	await _farm_use("tarp", pickup.vehicle.global_position + Vector3.UP, func() -> bool: return not pickup.is_covered, 4.0)
+	bot.shot("truck")
+	await _farm_fetch("jack", Vector3(88.1, 0.1, -95.2))
+	await _farm_step(FarmsteadRules.Step.JACK_UP)
+	await _farm_step(FarmsteadRules.Step.WHEEL_OFF)
+	await _farm_fetch("uaz_wheel", Vector3(13.2, 0.1, -29.4))
+	await _farm_step(FarmsteadRules.Step.WHEEL_ON)
+	await _farm_step(FarmsteadRules.Step.JACK_DOWN)
+	bot.log_("parts in: %d, checkpoint %s" % [pickup.parts(), CheckpointService.current.last.get("checkpoint_id", "")])
+
+
+func farm_house() -> void:
+	await _farm_begin()
+	var story: FarmsteadStory = bot.story() as FarmsteadStory
+	var pickup: FarmPickup = bot.level().get(&"pickup") as FarmPickup
+	_blind_farmer()
+	story._begin_search(FarmHunters.REST_AT)
+	pickup._apply_uncovered()
+	for step: FarmsteadRules.Step in FarmsteadRules.WHEEL_STEPS:
+		pickup._apply_step(step)
+	bot.teleport(Vector3(78.0, 0.3, -38.0))
+	await _farm_fetch("car_keys", Vector3(64.4, 3.6, -40.3))
+	await _farm_fetch("car_battery", Vector3(63.7, -1.8, -42.9))
+	# Up the middle of the cellar stairs.
+	bot.log_("out of the cellar: %s" % await bot.go([Vector3(65.0, 0.0, -43.6), Vector3(65.0, 0.0, -44.6), Vector3(60.4, 0.0, -44.6)], 0.4, false, Callable(), 4.0))
+	await _farm_step(FarmsteadRules.Step.KEYS)
+	await _farm_step(FarmsteadRules.Step.BATTERY)
+	await _farm_fetch("fan_belt", Vector3(41.5, 0.1, -5.9))
+	await _farm_step(FarmsteadRules.Step.BELT)
+	bot.log_("parts in: %d, checkpoint %s" % [pickup.parts(), CheckpointService.current.last.get("checkpoint_id", "")])
+	await _farm_drive(pickup, story)
+
+
+func _blind_farmer() -> void:
+	(bot.level().get(&"hunters") as FarmHunters).farmer.is_out_of_play = func(_peer: int) -> bool: return true
+
+
+## Only the way out, everything already repaired.
+func farm_gate() -> void:
+	await _farm_begin()
+	var story: FarmsteadStory = bot.story() as FarmsteadStory
+	var pickup: FarmPickup = bot.level().get(&"pickup") as FarmPickup
+	_blind_farmer()
+	story._begin_search(FarmHunters.REST_AT)
+	pickup._apply_uncovered()
+	for step: int in FarmPickup.POINTS:
+		pickup._apply_step(step)
+	bot.teleport(pickup.vehicle.global_position + Vector3(-0.6, 0.3, 3.0))
+	await _farm_drive(pickup, story)
+
+
+func _farm_drive(pickup: FarmPickup, story: FarmsteadStory) -> void:
+	var truck: Vehicle = pickup.vehicle
+	await _farm_go(truck.global_position + Vector3(-0.6, 0.0, 2.2), 0.7)
+	for height: float in [0.5, 0.9, 0.3, 1.1]:
+		bot.look_at_point(truck.global_position + Vector3(-1.2, height, 0.6))
+		await bot.wait(0.2)
+		await bot.tap(&"interact")
+		if bot.player().vehicle == truck:
+			break
+	bot.log_("in the truck: %s, prompt %s" % [bot.player().vehicle == truck, bot._prompt()])
+	for attempt: int in 4:
+		if story.phase >= FarmsteadStory.Phase.ESCAPE:
+			break
+		bot.key(&"interact", true)
+		await bot.wait(2.6)
+		bot.key(&"interact", false)
+		await bot.wait(1.2)
+		bot.log_("crank %d: engine %d phase %d" % [attempt + 1, truck.engine, story.phase])
+	bot.shot("engine_runs")
+	bot.key(&"headlights", true)
+	await bot.wait(0.15)
+	bot.key(&"headlights", false)
+	bot.player().set_pitch(0.0)
+	await bot.wait(0.4)
+	var eye: Camera3D = bot.get_viewport().get_camera_3d() if bot.player().get_viewport() == null else bot.player().get_viewport().get_camera_3d()
+	bot.log_("eye over the truck: %s" % (truck.global_transform.affine_inverse() * eye.global_position))
+	bot.shot("headlights")
+	await bot.go([Vector3(125.0, 0.0, -70.5), Vector3(139.0, 0.0, -70.5), Vector3(147.5, 0.0, -71.0)], 2.5)
+	bot.log_("gate broken: %s, truck at %s" % [(bot.level().get(&"gate") as VehicleBreakable).is_broken, truck.global_position])
+	bot.player().set(&"_ride_look", PI)
+	await bot.wait(0.4)
+	bot.shot("look_back")
+	await bot.wait_for(func() -> bool: return bot.story() is N3Story, 60.0, "chapter 3")
+	await bot.wait(3.0)
+	bot.shot("village")
+
+
+## Walks up to the farmer, is caught, gets out of the cage alone.
+func farm_cage() -> void:
+	await _farm_begin()
+	var level: Node3D = bot.level() as Node3D
+	var story: FarmsteadStory = bot.story() as FarmsteadStory
+	var cages: FarmCages = level.get(&"cages") as FarmCages
+	story._begin_search(Vector3(60.0, 0.1, -20.0))
+	bot.teleport(Vector3(60.0, 0.3, -12.0))
+	await bot.wait(0.3)
+	bot.look_at_point(Vector3(60.0, 1.4, -20.0))
+	bot.shot("before_the_farmer")
+	await bot.wait_for(func() -> bool: return cages.is_held(1), 40.0, "caught")
+	bot.shot("caught")
+	await bot.wait(1.5)
+	bot.shot("dark")
+	await bot.wait(FarmCages.DARK_SECONDS + 1.5)
+	bot.look_at_point(Vector3(12.6, 1.1, -69.7))
+	await bot.wait(0.3)
+	bot.shot("in_the_cage")
+	bot.log_("cage: at %s held %s" % [bot._where(), cages.is_held(1)])
+	await _farm_use("pry", Vector3(12.6, 1.1, -69.75), func() -> bool: return not cages.is_held(1), FarmCages.PRY_SECONDS + 4.0)
+	await bot.wait(1.0)
+	var out: bool = await bot.go([Vector3(12.6, 0.0, -70.4), Vector3(12.6, 0.0, -68.6), Vector3(14.0, 0.0, -67.0)], 0.5, false, Callable(), 5.0)
+	bot.shot("out_of_the_cage")
+	bot.look_at_point(Vector3(11.2, 0.25, -65.4))
+	await bot.go([Vector3(12.9, 0.0, -66.4)], 0.5, false, Callable(), 4.0)
+	await _farm_use("sack", Vector3(11.2, 0.25, -65.4), func() -> bool: return story.body_found, 1.0)
+	bot.log_("out %s, body found %s" % [out, story.body_found])
+
+
+## Into the corn until she comes.
+func farm_corn() -> void:
+	await _farm_begin()
+	bot.look_at_point(Vector3(84.0, 1.5, 60.0))
+	await bot.go([Vector3(78.0, 0.0, 18.0)], 1.0)
+	bot.shot("corn_warning")
+	await bot.go([Vector3(80.0, 0.0, 38.0)], 1.0, false, func() -> bool: return (bot.level().get(&"hunters") as FarmHunters).cow.visible)
+	bot.shot("she_comes")
+	for index: int in 6:
+		await bot.wait(1.0)
+		bot.shot("kill_%d" % index)
+	await bot.wait(14.0)
+	bot.log_("after: dead %s phase %s at %s" % [bot.player().is_dead, bot.story().get(&"phase"), bot._where()])
+	bot.shot("after_the_kill")
+
+
+## Two players: the client lifts the tarp, fits the belt, is put in a cage; the host opens it; both drive out.
+func net_farm() -> void:
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside on both")
+	await bot.wait(2.0)
+	var is_host: bool = bot.role == "host"
+	if is_host:
+		bot.main.call(&"_start_chapter", 2)
+	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory and bot.player() != null, 60.0, "farm on both")
+	await bot.wait(5.0)
+	var level: Node3D = bot.level() as Node3D
+	var story: FarmsteadStory = bot.story() as FarmsteadStory
+	var pickup: FarmPickup = level.get(&"pickup") as FarmPickup
+	var cages: FarmCages = level.get(&"cages") as FarmCages
+	var hunters: FarmHunters = level.get(&"hunters") as FarmHunters
+	var walk: SackWalk = level.get(&"walk") as SackWalk
+	if is_host:
+		_blind_farmer()
+		await bot.go([Vector3(76.0, 0.0, -4.0)], 0.8)
+	await bot.wait_for(func() -> bool: return walk.is_playing, 20.0, "the sack walk")
+	await bot.wait(4.0)
+	bot.log_("walk at %s" % walk.global_position.snapped(Vector3.ONE * 0.1))
+	if is_host:
+		story._begin_search(Vector3(60.0, 0.1, -60.0))
+		story._stop_walk.rpc()
+	await bot.wait(1.0)
+	bot.log_("farmer visible=%s at %s, walk=%s" % [hunters.farmer.visible, hunters.farmer.global_position.snapped(Vector3.ONE * 0.1), walk.visible])
+	if not is_host:
+		bot.teleport(Vector3(106.5, 0.3, -67.2))
+		await bot.wait(0.5)
+		await _farm_use("tarp", pickup.vehicle.global_position + Vector3.UP, func() -> bool: return not pickup.is_covered, 5.0)
+	await bot.wait_for(func() -> bool: return not pickup.is_covered, 20.0, "uncovered on this side")
+	if not is_host:
+		bot.teleport(Vector3(41.5, 0.3, -6.0))
+		await bot.wait(0.5)
+		await _farm_fetch("fan_belt", Vector3(41.5, 0.1, -5.9))
+		bot.teleport(Vector3(109.2, 0.3, -70.4))
+		await bot.wait(0.5)
+		await _farm_step(FarmsteadRules.Step.BELT)
+	await bot.wait_for(func() -> bool: return pickup.parts() == 1, 40.0, "belt in on this side")
+	await bot.wait(2.0)
+	if is_host:
+		for node: Node in bot.get_tree().get_nodes_in_group(&"players"):
+			if node != bot.player():
+				hunters.farmer._catch(node as Player)
+	await bot.wait(1.2)
+	bot.shot("client_taken")
+	await bot.wait(FarmCages.DARK_SECONDS + 1.5)
+	bot.log_("held: me=%s at %s dead=%s locked=%s" % [cages.is_held(bot.player().get_multiplayer_authority()), bot._where(), bot.player().is_dead, bot.player().input_locked])
+	var door: Door = level.get(&"farm").get_node(^"BarnCage1") as Door
+	if is_host:
+		bot.teleport(Vector3(12.6, 0.3, -68.6))
+		await bot.wait(0.5)
+		await _farm_use("unbolt", Vector3(12.6, 1.1, -69.65), func() -> bool: return door.is_open, 6.0)
+	await bot.wait_for(func() -> bool: return door.is_open, 20.0, "cage open on this side")
+	bot.shot("cage_open")
+	if is_host:
+		for step: int in FarmPickup.POINTS:
+			if not pickup.done.has(step):
+				pickup._apply_step.rpc(step)
+	await bot.wait(1.0)
+	bot.log_("parts %d phase %d" % [pickup.parts(), story.phase])
+	if is_host:
+		bot.teleport(pickup.vehicle.global_position + Vector3(-0.6, 0.3, 3.0))
+		await _farm_drive(pickup, story)
+	else:
+		bot.teleport(pickup.vehicle.global_position + Vector3(-0.6, 0.3, -2.6))
+		await bot.wait_for(func() -> bool: return pickup.vehicle.driver() == 1, 30.0, "the host drives")
+		bot.look_at_point(pickup.vehicle.global_position + Vector3(-1.4, 0.7, -0.6))
+		await bot.wait(0.3)
+		await bot.tap(&"interact")
+		await bot.wait(1.0)
+		bot.log_("client aboard: %s seat %d" % [bot.player().vehicle != null, pickup.vehicle.seat_of(bot.player().get_multiplayer_authority())])
+		bot.shot("client_seat")
+		await bot.wait_for(func() -> bool: return bot.story() is N3Story, 60.0, "chapter 3")
+		bot.log_("client in: %s" % bot.level().scene_file_path.get_file())
+
+
+## The client quits in the middle of the farm: the host must go on where they were.
+func net_farm_leave() -> void:
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside on both")
+	await bot.wait(2.0)
+	if bot.role == "host":
+		bot.main.call(&"_start_chapter", 2)
+	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory and bot.player() != null, 60.0, "farm on both")
+	await bot.wait(5.0)
+	if bot.role != "host":
+		bot.teleport(Vector3(90.0, 0.3, -60.0))
+		await bot.wait(6.0)
+		return
+	var story: FarmsteadStory = bot.story() as FarmsteadStory
+	var pickup: FarmPickup = bot.level().get(&"pickup") as FarmPickup
+	_blind_farmer()
+	story._begin_search(FarmHunters.REST_AT)
+	pickup._apply_uncovered.rpc()
+	pickup._apply_step.rpc(FarmsteadRules.Step.BELT)
+	bot.teleport(Vector3(100.0, 0.3, -62.0))
+	for index: int in 10:
+		await bot.wait(1.5)
+		bot.log_("alone=%s at %s parts %d phase %d story same=%s" % [bot.get_tree().get_nodes_in_group(&"players").size() == 1, bot._where(), pickup.parts() if is_instance_valid(pickup) else -1, (bot.story() as FarmsteadStory).phase, story == bot.story()])
+
+
+## The farmer as he is: he hears a noise upstairs in the house, comes through the doors and takes the player.
+func farm_hunted() -> void:
+	await _farm_begin()
+	var level: Node3D = bot.level() as Node3D
+	var farmer: FarmsteadFarmer = (level.get(&"hunters") as FarmHunters).farmer
+	(bot.story() as FarmsteadStory)._begin_search(Vector3(84.0, 0.1, -36.0))
+	bot.teleport(SteppeKit.marker(level.get(&"farm") as Node3D, "item_keyring") + Vector3(-0.3, 0.2, 1.2))
+	await bot.wait(0.5)
+	for index: int in 45:
+		if index % 6 == 0:
+			NoiseSystem.report(bot.player().global_position, 60.0, NoiseSystem.Kind.ENGINE)
+		await bot.wait(1.0)
+		bot.log_("farmer %s state %s, %.1f m away, me %s" % [farmer.global_position.snapped(Vector3.ONE * 0.1), farmer.get(&"state"), farmer.global_position.distance_to(bot.player().global_position), bot._where()])
+		if (level.get(&"cages") as FarmCages).is_held(1):
+			bot.log_("TAKEN after %d s" % index)
+			break
+	bot.shot("hunted")
