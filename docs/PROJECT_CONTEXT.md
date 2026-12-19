@@ -223,3 +223,40 @@ hangs the lights on the model's `light_*` points, runs the bridge LED and the fl
 `Ch1Rules.arman_route()` (river path + road 1). Known rough spots: the river ends in a straight cut where the stretch ends (z = 0),
 the first ride is now about 3.9 minutes instead of 3 (the GDD number), the stretch was not re-textured to the PS1 palette of the game.
 The barn kit in the same archive was not used (left to the friend's map work).
+
+## Arman is taken at the tree, the sky, waiting for players (2026-12-19)
+
+- **The scene** (`game/story/steppe/tree_taking.gd`, look and sound in `tree_taking_stage.gd`): the host says `begin`, every
+  peer plays the same seconds by itself. The limb is `FleshTentacle` (`game/monsters/flesh_tentacle.gd`): the cow's own spider
+  leg cut into pieces, the middle one repeated until it reaches from the thicket to him. `TakenPose` poses him. The arm, the
+  pool and the smears stay; the old blood mesh of the model is hidden. The camera is never taken from a player.
+- **When**: he calls from the tree; it begins when a player within 18 m looks at him (or anyone is within 10 m) and the others
+  had 6 s to come up, or after 42 s whatever happens. The bikes are broken 2.5 s after he is gone.
+- **His voice** is made with ElevenLabs (`assets/audio/voice/{ru,en}/arman_take_*.ogg`, sources in `assets/audio/SOURCES.csv`).
+- **Clouds and grass jumped** because the shaders multiplied TIME by the wind strength. Never do that: the clouds have one
+  constant drift, the waves use `wind_travel`, summed step by step in `WindField`.
+- **Nobody holds up the chapter**: `TeamPatience` brings missing players over after 45 s (still in the saddle; until
+  they move by themselves nobody waits for them again), a vote takes silence for a yes after
+  20 s, whoever stands in the toilet for 40 s is put outside, the cow on the hill is given up after 40 s.
+- **Continue** goes on in the story: `cp1_1` (after the time skip), `cp1_3` (he walks to the tree), `cp1_4` (after the tape).
+  `RiversideStory` and `SteppeStory` are in the group `stateful`. `cp1_2` starts the steppe ride again.
+- **Both road levels call `CutscenePlayer.ensure`**; without it only the host saw the camcorder tape.
+- F3 shows the longest frame and the shaders compiled while drawing. `tools/maps/taking_view.tscn` and `sky_still.tscn` film
+  the scene and the sky. Research behind this: `docs/research/06_methods_and_gap_analysis.md`.
+- **The cow in the steppe**: the host hides her through `Zorka.is_kept_hidden` (her own pose updates used to show her again on
+  clients). She passes the invisible wall of the herd, a charge ends after 8 s, the corn is always the way out, and nothing
+  hunts anybody from a catch until 1.5 s after the team stands at the retry point. At a watch point she stands 18-33 m from
+  the nearest player, where that player can really see her.
+- **Menu**: a hidden `MainMenu` is replaced by a new one; "Continue" without a save, a lost host and a failed join come back to
+  it with the reason on it. The pause menu has "Main menu" and opens on a bike.
+- **Loading alone** goes through the loading screen: read in the background, then 6 frames are drawn under cover
+  (`Main._show_alone`); a joined game draws 4 (`LevelLoader.COVERED_FRAMES`). Scripted runs still load at once.
+- **The QA bot** (`tools/qa/qa_bot.tscn`, not shipped) plays the real game with real key presses and logs phases, long frames and
+  screenshots: `godot --path . res://tools/qa/qa_bot.tscn -- out=<folder> run=<scenario> speed=1`, scenarios are the functions of
+  `tools/qa/scenarios.gd` (`story`, `steppe_only`, `herd_lock`, `deaths`, `continue_from save=<json>`, `menus`, `esc`). Two players:
+  one process with `host --host`, one with `join --join` (`net_take`, `net_tape`, `net_jump`).
+- **Light (the developer's word, 2026-12-19)**: the first location is just after sunset as in his photo (pink, lavender on one side,
+  long peach veils, dusty mauve horizon, no sun disc): `DUSK_*` in `riverside_road.gd`, `dusk_amount` in `night_sky.gdshader`. At
+  night the moon is seen but lights next to nothing (0.03-0.12), the ambient light is about half of what it was, so the
+  flashlight matters. A figure that must be seen in the dark gets `FigureLight`: a light that reaches only it, never the ground.
+  `run=looks` of the QA bot photographs the sunset and every night.
