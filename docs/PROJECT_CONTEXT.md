@@ -264,7 +264,7 @@ The barn kit in the same archive was not used (left to the friend's map work).
 ## Maps v8.1 of the map author (2026-12-19, branch `feat/maps-v8`)
 
 - **In the game**: the start, the station with the broken bridge, the steppe with the river, the barn kit, 12 vehicles. The author's
-  notes: `docs/ASSETS_riverside.md`, `ASSETS_steppe.md`, `ASSETS_vehicles.md`. **Not in the game**: the farm (location 4, chapter 2).
+  notes: `docs/ASSETS_riverside.md`, `ASSETS_steppe.md`, `ASSETS_vehicles.md`. The farm (location 4) is chapter 2, see below.
 - **The author wrote for another script** (points 13-23: a ball of darkness, bursting lamps, a stress effect) that the project does not
   have. The maps stand under the story as it is; `SteppeKit.NOT_PLAYED` takes the props of that script out, `OWN_MARKS` puts back four
   markers the author removed and the story uses.
@@ -279,3 +279,16 @@ The barn kit in the same archive was not used (left to the friend's map work).
 - **Small cracks in the ground** are closed by `PLUGS` in `riverside_road.gd`; the flood test of the map finds new ones.
 - **The river** flows (`RiverWater`, `psx_water.gdshader`). The signs of the model glow three times over; `NEON_GLOW` calms them.
 - The QA bot has `bridge` (only the crossing) and `gap` (the blocks from six sides, on foot and with the bike in hand).
+
+## Chapter 2 on the author's farm (2026-12-19, branch `feat/farm-v8`)
+
+- `docs/chapters/ch2_farmstead.md` is the authority. Level index 14, `Chapters.TABLE` id 2. The old chapter (`n2`, level 9) stays in
+  the repository, retired.
+- Decided where the script and the map disagree: the truck stands outside by the garage, the jack lies in the slaughterhouse, the
+  calf pen is not a cage. Not built: the four dreams (only darkness), the farmer carrying a player, voices of the new lines.
+- **Monsters and thresholds**: the farmer is the first monster that steps up (`FarmsteadFarmer._step_up`) and keeps his way
+  (`Zorka.keeps_way`): setting the goal of a `NavigationAgent3D` every tick asks for a new way every tick, and between two equally
+  long ways he stood still for ever. The other monsters still work the old way.
+- **`Player.vehicle` is only set on that player's own machine.** On the host ask `Vehicle.occupants` or `Vehicle.of_peer`.
+- **Fixed for every chapter**: when a partner left and one living player remained, the host was thrown back to the checkpoint
+  (`DeathDirector._on_peer_left`).

@@ -1,5 +1,7 @@
 # Chapter 2 "The Farm": mechanics (WP-F)
 
+> Retired 2026-12-19: the game plays `ch2_farmstead.md` instead. The code and the level stay in the repository.
+
 RU summary: глава 2 построена как серый блок целиком в коде (`levels/n2_farm`, классы `N2*` в `game/story/n2`).
 Игроки выходят из кукурузы на ферму, фермер просыпается, команда вместе чинит УАЗ (4 детали), заводит, корова
 убивает фермера, погоня (поле, затем асфальт), на указателе деревни кончается бензин. Всё хост-авторитетно.
