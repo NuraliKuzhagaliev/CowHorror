@@ -18,7 +18,6 @@ const WRECK_TRAUMA: float = 0.9
 const BIKE_SPACING: float = 1.0
 const BIKE_Z: float = -2.5
 const FIELD_ZORKA_AT: Vector3 = Vector3(-40.0, 0.0, -1262.0)
-const LAMP_RANGE: float = 35.0
 
 var stage: Ch3Rules.Stage = Ch3Rules.Stage.ROAD
 var zorka: Ch3Zorka
@@ -50,13 +49,6 @@ func setup(parent: Node3D, team: int) -> void:
 		bike.position = Vector3(BIKE_SPACING * index, 0.05, BIKE_Z)
 		parent.add_child(bike)
 		bikes.append(bike)
-		var lamp: SpotLight3D = SpotLight3D.new()
-		lamp.name = "Lamp"
-		lamp.position = Vector3(0.0, 1.1, -0.9)
-		lamp.spot_range = LAMP_RANGE
-		lamp.spot_angle = 32.0
-		lamp.light_energy = 3.0
-		bike.add_child(lamp)
 	_build_gate(parent)
 	if zorka != null:
 		zorka.chase_arrived.connect(_on_chase_arrived)

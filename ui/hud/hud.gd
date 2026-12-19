@@ -24,6 +24,7 @@ var _watched_deaths: DeathDirector
 @onready var _ring: ProgressBar = %HoldRing
 @onready var _subtitle: RichTextLabel = %Subtitle
 @onready var _fade: ColorRect = %Fade
+@onready var _goal_hint: GoalHint = %GoalHint
 
 var _player: Player
 var _was_dead: bool = false
@@ -47,6 +48,9 @@ func _process(delta: float) -> void:
 	elif _player != null and _player.hiding.is_in_spot():
 		_prompt.text = tr("PROMPT_LEAVE_SPOT") if _player.hiding.can_leave() else ""
 	_message_left = maxf(_message_left - delta, 0.0)
+	var objective: String = Notebook.current.objective_key if Notebook.current != null else ""
+	_goal_hint.advance(delta, objective, _player != null and not is_dead and is_visible_in_tree() and not NotebookPanel.blocks_interaction(),
+		Input.is_action_pressed(&"notebook"))
 	_watch_dialogue()
 	_watch_deaths()
 	_subtitle_left = maxf(_subtitle_left - delta, 0.0)
@@ -93,7 +97,8 @@ func _on_prompt_changed(prompt_key: String) -> void:
 
 
 func _on_message_requested(message_key: String) -> void:
-	show_message(tr(message_key))
+	# A message may name the steering keys, whatever they are bound to.
+	show_message(tr(message_key).format({"left": ControlBindings.label_of(&"move_left"), "right": ControlBindings.label_of(&"move_right")}))
 
 
 ## The four slots with the chosen one raised; a heavy item replaces them with one wide slot.

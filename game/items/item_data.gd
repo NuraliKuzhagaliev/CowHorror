@@ -38,3 +38,8 @@ enum Tool { NONE, FLARE_PISTOL, FLARE_AMMO, FIRECRACKER, BATTERY, CAMCORDER, SHO
 @export var is_key: bool = false
 ## "E1".."E7" when picking the item up counts as evidence for the team (docs/GDD.md section 15).
 @export var evidence_id: StringName = &""
+
+
+## How far the model is moved up from the item's middle: it rests on the bottom of the item's box.
+func model_lift() -> float:
+	return (model_height - size.y) / 2.0

@@ -37,6 +37,9 @@ const LOOK_DOWN_EXTRA: float = 0.14
 const LOOK_DOWN_FULL: float = deg_to_rad(65.0)
 ## Seconds for the torch to come up into the hand or go back.
 const TORCH_SECONDS: float = 0.25
+## A rider's torch arm goes this far round from straight ahead, and this far down (radians).
+const TORCH_TURN: float = deg_to_rad(50.0)
+const TORCH_DOWN: float = deg_to_rad(35.0)
 ## Holding something up, the body turns after the look this early (radians), so the arm never reaches across it.
 const HOLDING_TURN_START: float = deg_to_rad(15.0)
 
@@ -127,6 +130,7 @@ func setup(model: Node3D, is_own: bool) -> void:
 	# (so the hands and what they hold follow the lowered body), then the head.
 	_driver.setup(_skeleton, not _human)
 	_driver.modifier.hands = _hands
+	_driver.is_own = is_own
 	_feet = FootPlanter.new()
 	_feet.name = "FootPlanter"
 	_feet.rig = _driver.rig
@@ -175,6 +179,23 @@ func hands_free() -> bool:
 	return not seated and not hiding and pushed == null
 
 
+## On a bike one hand can leave the bars for the torch (Vehicle: the balance suffers).
+func _rides_bike() -> bool:
+	return seated and not hiding and InteractionDriver.is_alive(ride) and ride.kind == Vehicle.Kind.BIKE and ride_seat == 0
+
+
+## Where a rider holds the torch: before the eyes, but never further round than the arm goes from a body that faces the bars.
+func _ride_view() -> Transform3D:
+	var eyes: Transform3D = view_source.call() as Transform3D
+	if not InteractionDriver.is_alive(ride):
+		# The level went with the bike since the last update.
+		return eyes
+	var ahead: float = ride.global_rotation.y
+	var look: Vector3 = eyes.basis.get_euler()
+	var turn: float = clampf(angle_difference(ahead, look.y), -TORCH_TURN, TORCH_TURN)
+	return Transform3D(Basis.from_euler(Vector3(maxf(look.x, -TORCH_DOWN), ahead + turn, 0.0)), eyes.origin)
+
+
 ## True while the torch is up in a hand.
 func torch_in_hand() -> bool:
 	return _torch != null and _torch.visible and _hands.torch_amount >= 1.0
@@ -216,7 +237,7 @@ func update(
 		_head_look.pitch = look_pitch + _driver.head_pitch_comp()
 	if _is_own:
 		var offset: Vector3 = OWN_CROUCHED_OFFSET if crouched else OWN_STANDING_OFFSET
-		if not crouched and _holds_up():
+		if not crouched and (_holds_up() or _driver.is_reaching()):
 			offset = OWN_HOLDING_OFFSET
 		if not crouched:
 			offset.z += LOOK_DOWN_EXTRA * clampf(-look_pitch / LOOK_DOWN_FULL, 0.0, 1.0)
@@ -227,7 +248,8 @@ func update(
 		_offset_now = _offset_now.move_toward(offset, OFFSET_SPEED * delta)
 	var parent: Node3D = _model.get_parent() as Node3D
 	var slide: Vector3 = parent.global_basis.inverse() * _driver.slide() if parent != null and _driver.is_riding() else Vector3.ZERO
-	_model.position = _offset_now + slide
+	# Reaching for something a little too far, the body goes ahead with the hand.
+	_model.position = _offset_now + slide + Basis(Vector3.UP, body_offset) * Vector3.FORWARD * _driver.reach_slide
 	if _feet != null:
 		var climbing: bool = _driver.gesture_kind == InteractionDriver.Gesture.CLIMB
 		_feet.grounded = not seated and not hiding and not climbing and _gesture_left <= 0.0 \
@@ -248,13 +270,24 @@ func _holds_up() -> bool:
 func _update_hands(delta: float) -> void:
 	var in_hands: WorldItem = held if is_instance_valid(held) and hands_free() else null
 	if in_hands != _hands.item:
+		if _is_own:
+			if is_instance_valid(_hands.item):
+				_light_as_own(_hands.item, false)
+			if in_hands != null:
+				_light_as_own(in_hands, true)
 		_hands.item = in_hands
 		_hands.grip = in_hands.hold_grip() if in_hands != null else null
 	_hands.draw = in_hands.draw_amount() if in_hands != null else 0.0
-	var torch_wanted: bool = light_on and hands_free()
+	var torch_wanted: bool = light_on and (hands_free() or _rides_bike()) and not _driver.needs_torch_hand()
 	_hands.torch_amount = move_toward(_hands.torch_amount, 1.0 if torch_wanted else 0.0, delta / TORCH_SECONDS)
 	_hands.tuck_amount = tuck
-	_hands.view = view_source
+	_hands.view = _ride_view if _rides_bike() and view_source.is_valid() else view_source
+
+
+## What the viewer holds is lit like their hands: not by their own beam, which starts behind it (Flashlight.spare_own_body).
+static func _light_as_own(item: WorldItem, is_own: bool) -> void:
+	for node: Node in item.find_children("*", "GeometryInstance3D", true, false):
+		(node as GeometryInstance3D).layers = OWN_BODY_LAYER if is_own else 1
 
 
 ## Puts the synthetic bike crank at an angle (tests and the capture stage).
@@ -341,7 +374,7 @@ func _update_interaction(
 	_driver.update(_context, delta)
 
 
-## A one-shot animation on top of walking: &"throw", &"interact" or &"climb". `point` is what the hand
+## A one-shot animation on top of walking: &"throw", &"interact", &"take", &"work" (goes on while repeated) or &"climb". `point` is what the hand
 ## reaches for or the ledge climbed to (Vector3.INF: not known). Ignored in a seat. The hands are posed by the
 ## interaction layer on both rigs; the human rig climbs with its baked clip.
 func gesture(clip: StringName, point: Vector3 = Vector3.INF) -> void:

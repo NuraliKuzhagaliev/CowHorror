@@ -32,14 +32,27 @@ var arm_pole: Array[Vector3] = [Vector3(-0.5, -1.0, 0.3), Vector3(0.5, -1.0, 0.3
 ## the flashlight: the hands move with the torso). False: a point in model space (grips, a door, a ledge).
 var arm_in_spine: Array[bool] = [false, false]
 ## How much each hand is turned to grip something (bars, a wheel): its palm faces `hand_normal` and its thumb points
-## along `hand_thumb` (canonical unit vectors), the fingers and thumb bent by `hand_curl` (radians). Human rig only.
+## along `hand_thumb` (canonical unit vectors), the fingers bent as `hand_shape` says (HandRig; empty: loose).
 var hand_weight: Array[float] = [0.0, 0.0]
 var hand_normal: Array[Vector3] = [Vector3.DOWN, Vector3.DOWN]
 var hand_thumb: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT]
-var hand_curl: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
+## How far a shoulder may move out to let the hand reach its target (metres).
+var shoulder_shift: Array[float] = [0.0, 0.0]
+var hand_shape: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array()]
 var leg_weight: Array[float] = [0.0, 0.0]
 var leg_target: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var leg_pole: Array[Vector3] = [Vector3(0.0, 0.0, -1.0), Vector3(0.0, 0.0, -1.0)]
+
+
+## One hand on a thing: its palm at `at`, turned and closed as `grip` says, the thing's axes being `basis` (canonical).
+func put_hand(side: int, at: Vector3, basis: Basis, grip: HandGrip, weight: float = 1.0) -> void:
+	arm_target[side] = at
+	arm_weight[side] = weight
+	arm_in_spine[side] = false
+	hand_weight[side] = 1.0
+	hand_normal[side] = (basis * grip.normal).normalized()
+	hand_thumb[side] = (basis * grip.thumb).normalized()
+	hand_shape[side] = grip.shape
 
 
 func any_weight() -> bool:
@@ -69,7 +82,7 @@ func blend_towards(other: PoseTargets, amount: float) -> void:
 		hand_weight[side] = lerpf(hand_weight[side], other.hand_weight[side], amount)
 		hand_normal[side] = _blend_direction(hand_normal[side], other.hand_normal[side], amount)
 		hand_thumb[side] = _blend_direction(hand_thumb[side], other.hand_thumb[side], amount)
-		hand_curl[side] = hand_curl[side].lerp(other.hand_curl[side], amount)
+		hand_shape[side] = HandRig.blend(hand_shape[side], other.hand_shape[side], amount)
 		leg_weight[side] = lerpf(leg_weight[side], other.leg_weight[side], amount)
 		leg_target[side] = leg_target[side].lerp(other.leg_target[side], amount)
 		leg_pole[side] = leg_pole[side].lerp(other.leg_pole[side], amount)

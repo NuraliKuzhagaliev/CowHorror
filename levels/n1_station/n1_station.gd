@@ -85,14 +85,6 @@ func _build_bikes() -> void:
 			bike.position = N1Rules.ARMAN_BIKE_SPOT
 			bike.rotation = Vector3(0.0, 1.2, deg_to_rad(12.0))
 		add_child(bike)
-		var lamp: SpotLight3D = SpotLight3D.new()
-		lamp.name = "Lamp"
-		lamp.position = Vector3(0.0, 1.0, -0.8)
-		lamp.spot_range = 28.0
-		lamp.spot_angle = 38.0
-		lamp.light_energy = 2.2
-		lamp.light_color = Color(1.0, 0.95, 0.8)
-		bike.add_child(lamp)
 
 
 func _build_arman() -> void:

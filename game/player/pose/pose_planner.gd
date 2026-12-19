@@ -83,12 +83,20 @@ static func shoulder_position(rig: RigMeasure, hips: Vector3, hips_pitch: float,
 
 # ---------------------------------------------------------------- car
 
-## Radius of the (invisible) steering wheel, where the hands go.
+## Radius of the steering wheel, where the hands go.
 const WHEEL_RADIUS: float = 0.19
 ## Where on the wheel the hands rest, as an angle from 3 o'clock (counter-clockwise, seen by the driver).
 const WHEEL_HAND_ANGLE: float = deg_to_rad(18.0)
 ## A full turn of the wheel is this many radians at full steering.
 const WHEEL_LOCK: float = 1.4
+
+
+## The frame of the rim under a hand, in the wheel's space: +Y up along the rim, +Z towards the driver, +X to the right.
+static func rim_frame(rig: RigMeasure, side: int, turn: float) -> Transform3D:
+	var angle: float = (WHEEL_HAND_ANGLE if side == RIGHT else PI - WHEEL_HAND_ANGLE) + turn * WHEEL_LOCK
+	var radial: Vector3 = Vector3(cos(angle), sin(angle), 0.0)
+	var right: Vector3 = radial if side == RIGHT else -radial
+	return Transform3D(Basis(right, Vector3.BACK.cross(right), Vector3.BACK), radial * WHEEL_RADIUS)
 
 
 ## The driver: both hands on the wheel (`wheel` is the marker's transform in model space: +Y up along
@@ -98,7 +106,7 @@ static func car_driver(rig: RigMeasure, wheel: Transform3D, turn: float, gas: fl
 	var turned: float = turn * WHEEL_LOCK
 	for side: int in 2:
 		var angle: float = (WHEEL_HAND_ANGLE if side == RIGHT else PI - WHEEL_HAND_ANGLE) + turned
-		var on_wheel: Vector3 = Vector3(cos(angle), sin(angle), 0.0) * WHEEL_RADIUS * minf(rig.scale + 0.05, 1.0)
+		var on_wheel: Vector3 = Vector3(cos(angle), sin(angle), 0.0) * WHEEL_RADIUS
 		var sign: float = 1.0 if side == RIGHT else -1.0
 		out.arm_weight[side] = 1.0
 		out.arm_target[side] = wheel * on_wheel
@@ -145,6 +153,8 @@ static func cower(rig: RigMeasure, out: PoseTargets) -> void:
 		out.arm_in_spine[side] = true
 		out.arm_target[side] = Vector3(_side_sign(side) * 0.13 * scale, 1.50 * scale, -0.16 * scale)
 		out.arm_pole[side] = Vector3(_side_sign(side) * 0.4, -1.0, 0.2)
+		# The palms to the head, the fingers up and over.
+		_turn_palm(out, side, Vector3(-_side_sign(side), 0.0, 0.35), Vector3(0.0, 0.8, 0.6), HandRig.cupped())
 
 
 ## A throw held ready: the right hand cocked back over the shoulder, waiting for the button to be let go.
@@ -201,15 +211,100 @@ static func throw_arm(rig: RigMeasure, look: Vector3, seconds: float, out: PoseT
 	out.arm_pole[RIGHT] = THROW_POLE
 
 
-## Reaching for a button or a door handle: the right hand goes to the point (model space), stays, comes back.
-static func reach(rig: RigMeasure, point: Vector3, seconds: float, out: PoseTargets) -> void:
-	out.arm_weight[RIGHT] = _smooth(seconds / 0.22) * (1.0 - _smooth((seconds - 0.42) / 0.26))
-	out.arm_target[RIGHT] = point
-	out.arm_pole[RIGHT] = Vector3(0.5, -1.0, 0.3)
+const HANDLE_SECONDS: float = 1.08
+const HANDLE_IN: float = 0.17
+const HANDLE_OUT: float = 0.22
+## Seconds for a working hand to get there, and its small round (metres, rounds per second).
+const WORK_IN: float = 0.2
+const WORK_ROUND: float = 0.012
+const WORK_RATE: float = 1.6
+## From the middle of the palm to the tip of the pointing finger, and to the middle of a cupped hand's hollow.
+const FINGERTIP: float = 0.105
+const HOLLOW: float = 0.06
 
 
-## Picking something up from low down: bend the knees and the back, plant the feet, reach down with the hand.
-static func pickup(rig: RigMeasure, point: Vector3, seconds: float, out: PoseTargets) -> void:
+## Turns a hand: the palm's way and where the fingers point (both canonical), with a shape.
+static func _turn_palm(out: PoseTargets, side: int, normal: Vector3, fingers: Vector3, shape: PackedFloat32Array) -> void:
+	var palm: Vector3 = normal.normalized()
+	var ahead: Vector3 = (fingers - palm * fingers.dot(palm)).normalized()
+	out.hand_weight[side] = 1.0
+	out.hand_normal[side] = palm
+	# The right hand's thumb side is (fingers x palm); the left one's is the other way round.
+	out.hand_thumb[side] = ahead.cross(palm) * _side_sign(side)
+	out.hand_shape[side] = shape
+
+
+static func _arm_to(out: PoseTargets, side: int, point: Vector3, weight: float) -> void:
+	out.arm_weight[side] = weight
+	out.arm_target[side] = point
+	out.arm_pole[side] = Vector3(_side_sign(side) * 0.5, -1.0, 0.3)
+
+
+## The way from a shoulder to a point.
+static func _way(rig: RigMeasure, side: int, point: Vector3) -> Vector3:
+	var way: Vector3 = point - rig.shoulder_rest[side]
+	return way.normalized() if way.length() > 0.05 else Vector3.FORWARD
+
+
+## Pressing something: the pointing finger goes to the point (model space), stays, comes back.
+static func reach(rig: RigMeasure, point: Vector3, seconds: float, out: PoseTargets, side: int = RIGHT) -> void:
+	var weight: float = reach_weight(seconds)
+	var way: Vector3 = _way(rig, side, point)
+	_arm_to(out, side, point - way * (FINGERTIP if rig.has_hands() else 0.0), weight)
+	_turn_palm(out, side, Vector3(-_side_sign(side) * 0.35, -1.0, 0.0), way, HandRig.pointing())
+
+
+## Taking something at hand: the cupped hand goes to it and closes.
+static func take(rig: RigMeasure, point: Vector3, seconds: float, out: PoseTargets, side: int = RIGHT) -> void:
+	var weight: float = reach_weight(seconds)
+	var way: Vector3 = _way(rig, side, point)
+	_arm_to(out, side, point - way * (HOLLOW if rig.has_hands() else 0.0), weight)
+	_turn_palm(out, side, Vector3(-_side_sign(side) * 0.6, -0.8, 0.0), way, _closing(seconds, 0.22, 0.38))
+
+
+## Working at something while the use button is held: the hand stays at it and goes round a little.
+static func work(rig: RigMeasure, point: Vector3, seconds: float, length: float, clock: float, out: PoseTargets, side: int = RIGHT) -> void:
+	var weight: float = work_weight(seconds, length)
+	var way: Vector3 = _way(rig, side, point)
+	var turn: float = clock * TAU * WORK_RATE
+	var round_: Vector3 = Vector3(cos(turn), sin(turn), 0.0) * WORK_ROUND
+	_arm_to(out, side, point - way * (HOLLOW if rig.has_hands() else 0.0) + round_, weight)
+	_turn_palm(out, side, Vector3(-_side_sign(side) * 0.6, -0.8, 0.0), way, HandRig.shape(Vector3(42.0, 55.0, 30.0), Vector3(14.0, 24.0, 24.0)))
+
+
+## How far a hand is at what it presses or takes: there, a moment, back.
+static func reach_weight(seconds: float) -> float:
+	return _smooth(seconds / 0.22) * (1.0 - _smooth((seconds - 0.42) / 0.26))
+
+
+static func work_weight(seconds: float, length: float) -> float:
+	return _smooth(seconds / WORK_IN) * (1.0 - _smooth((seconds - length + 0.25) / 0.25))
+
+
+## How far a hand is on a door's handle: there quickly, along with the swing, away.
+static func handle_weight(seconds: float) -> float:
+	return _smooth(seconds / HANDLE_IN) * (1.0 - _smooth((seconds - HANDLE_SECONDS + HANDLE_OUT) / HANDLE_OUT))
+
+
+## The moment of a gesture at which its hand has come `weight` of the way (the quickest of them): where a repeated
+## gesture goes on from.
+static func reached_at(weight: float) -> float:
+	return HANDLE_IN * (0.5 - sin(asin(1.0 - 2.0 * clampf(weight, 0.0, 1.0)) / 3.0))
+
+
+## A cupped hand that closes between two moments.
+static func _closing(seconds: float, from: float, to: float) -> PackedFloat32Array:
+	return HandRig.blend(HandRig.cupped(), HandRig.shape(Vector3(62.0, 72.0, 40.0), Vector3(14.0, 30.0, 30.0)), smoothstep(from, to, seconds))
+
+
+## How far the back bends to pick something up: at least, at most (radians) and the step it is looked for in.
+const PICKUP_BACK: Vector2 = Vector2(deg_to_rad(32.0), deg_to_rad(68.0))
+const PICKUP_BACK_STEP: float = deg_to_rad(6.0)
+
+
+## Picking something up from low down: bend the knees and the back, plant the feet, reach down with the hand. The back
+## bends as far as the hand needs to get there (`may_stoop`; the viewer's own chest must stay out of the view).
+static func pickup(rig: RigMeasure, point: Vector3, seconds: float, out: PoseTargets, side: int = RIGHT, may_stoop: bool = true) -> void:
 	var bend: float = sin(PI * clampf(seconds / PICKUP_SECONDS, 0.0, 1.0))
 	bend = pow(bend, 0.7)
 	var scale: float = rig.scale
@@ -218,14 +313,18 @@ static func pickup(rig: RigMeasure, point: Vector3, seconds: float, out: PoseTar
 	out.hips_position = Vector3(0.0, lerpf(rig.hips_rest.y, drop, 1.0), 0.14 * scale)
 	out.hips_pitch = deg_to_rad(18.0)
 	out.spine_weight = bend
-	out.spine_pitch = deg_to_rad(32.0)
-	for side: int in 2:
-		out.leg_weight[side] = bend
-		out.leg_target[side] = Vector3(_side_sign(side) * 0.10 * scale, rig.ankle_drop(), -0.05 * scale)
-		out.leg_pole[side] = Vector3(_side_sign(side) * 0.2, 0.3, -1.0)
-	out.arm_weight[RIGHT] = _smooth(seconds / 0.25) * (1.0 - _smooth((seconds - 0.46) / 0.24))
-	out.arm_target[RIGHT] = point
-	out.arm_pole[RIGHT] = Vector3(0.6, -0.6, 0.6)
+	out.spine_pitch = PICKUP_BACK.x
+	while may_stoop and out.spine_pitch < PICKUP_BACK.y \
+			and shoulder_position(rig, out.hips_position, out.hips_pitch, out.spine_pitch, side).distance_to(point) > rig.arm_length(side) * 0.95:
+		out.spine_pitch += PICKUP_BACK_STEP
+	for leg: int in 2:
+		out.leg_weight[leg] = bend
+		out.leg_target[leg] = Vector3(_side_sign(leg) * 0.10 * scale, rig.ankle_drop(), -0.05 * scale)
+		out.leg_pole[leg] = Vector3(_side_sign(leg) * 0.2, 0.3, -1.0)
+	out.arm_weight[side] = _smooth(seconds / 0.25) * (1.0 - _smooth((seconds - 0.46) / 0.24))
+	out.arm_target[side] = point + Vector3(0.0, HOLLOW if rig.has_hands() else 0.0, 0.0)
+	out.arm_pole[side] = Vector3(_side_sign(side) * 0.6, -0.6, 0.6)
+	_turn_palm(out, side, Vector3(-_side_sign(side) * 0.35, -1.0, 0.1), Vector3(0.0, -0.35, -1.0), _closing(seconds, 0.24, 0.42))
 
 
 ## Scrambling over a ledge: both hands on its edge (model-space points), trunk leaned in, one knee up.
@@ -235,6 +334,9 @@ static func climb(rig: RigMeasure, edge_left: Vector3, edge_right: Vector3, seco
 	out.arm_weight = [grip, grip]
 	out.arm_target = [edge_left, edge_right]
 	out.arm_pole = [Vector3(-0.8, -0.5, 0.6), Vector3(0.8, -0.5, 0.6)]
+	for side: int in 2:
+		# Palms on the top, the fingers over it.
+		_turn_palm(out, side, Vector3(0.0, -1.0, 0.0), Vector3(-_side_sign(side) * 0.2, 0.0, -1.0), HandRig.shape(Vector3(10.0, 22.0, 16.0), Vector3(-5.0, 8.0, 8.0)))
 	var lean: float = sin(PI * clampf((seconds - 0.1) / 0.55, 0.0, 1.0))
 	out.spine_weight = lean
 	out.spine_pitch = deg_to_rad(28.0)

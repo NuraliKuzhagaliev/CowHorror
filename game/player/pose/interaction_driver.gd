@@ -6,7 +6,8 @@ extends RefCounted
 ## from locally measured data, so nothing here is replicated.
 
 enum Mode { NONE, BIKE, CAR_DRIVER, CAR_PASSENGER }
-enum Gesture { NONE, THROW, REACH, PICKUP, CLIMB }
+## REACH presses something, TAKE grabs an item, HANDLE works a door, WORK goes on while the use button is held.
+enum Gesture { NONE, THROW, REACH, PICKUP, CLIMB, TAKE, HANDLE, WORK }
 ## What the arms do when nothing else asks for them (held items and the torch are HeldHands' job).
 enum Base { NONE, HIDE, THROW_READY }
 
@@ -34,13 +35,28 @@ const SLOPE_LEAN: float = 0.35
 const LEAN_SMOOTHING: float = 6.0
 ## Crouched bodies lean less.
 const CROUCH_LEAN_SCALE: float = 0.5
-## A palm on a bar lies this far above the bar's middle (the bar's radius and the palm's skin).
-const BAR_PALM_LIFT: float = 0.02
 ## The most a clip-seated rider leans forward on top of the clip to reach the bars (radians): the clip already sits
 ## on the saddle, so the planner's lean for a body built from rest would fold it in half.
 const CLIP_RIDER_LEAN: float = deg_to_rad(42.0)
-## Fingers and thumb round a handlebar grip or a steering wheel's rim.
-const BAR_CURL: Vector2 = Vector2(deg_to_rad(95.0), deg_to_rad(50.0))
+## Reaching for something further than the arm is long, the trunk leans this far (radians), the body goes this far ahead
+## (metres) and the shoulder comes out this far (metres), as much of each as is needed.
+const REACH_LEAN: float = deg_to_rad(20.0)
+const REACH_SLIDE: float = 0.5
+const REACH_SHOULDER: float = 0.07
+## The viewer's own body stays behind its camera: it hardly moves, but its shoulder, out of sight, goes ahead with the
+## arm.
+const OWN_REACH_SLIDE: float = 0.1
+const OWN_REACH_SHOULDER: float = 0.5
+## The shoulder comes out no further than this for something far out of reach (metres).
+const FAR_SHOULDER: float = 0.12
+## The body goes ahead and comes back no faster than this (metres a second), also when one gesture cuts off another.
+const SLIDE_SPEED: float = 3.0
+## A bent arm reaches this share of its length without any of that.
+const EASY_REACH: float = 0.9
+## A hand that works (the use button held) is done this long after the first word of it: each further one (Interactor
+## sends them every WORK_EVERY) puts the clock back to WORK_IN, well before the hand starts to leave, with time to spare
+## for a slow network.
+const WORK_SECONDS: float = 1.1
 ## Walking a bike: how far the chest turns to it and the trunk leans (radians), and how far the hand on the far
 ## grip comes in along the bar towards the stem (share of the bar between the grips).
 const PUSH_TWIST: float = deg_to_rad(18.0)
@@ -79,6 +95,17 @@ var _push_side: int = 1
 var _gesture_time: float = 0.0
 var _gesture_point: Vector3 = Vector3.ZERO
 var _gesture_forward: Vector3 = Vector3.FORWARD
+## The hand that does it (the left one while the right one is full) and the door handle it is on.
+var _gesture_side: int = RigMeasure.RIGHT
+var _gesture_handle: DoorHandle
+var _handle_held: bool = false
+## How far the body has gone ahead to reach (metres, along its own facing). CharacterAnimator moves the model.
+var reach_slide: float = 0.0
+var _slide_wanted: float = 0.0
+## How far the gesture's hand is at what it reaches for (0 to 1).
+var _gesture_weight: float = 0.0
+## True for the body its viewer plays.
+var is_own: bool = false
 var _base_shown: Base = Base.NONE
 var _base_weight: float = 0.0
 ## The lean of the trunk while moving, smoothed (radians), and what it was measured from.
@@ -119,10 +146,16 @@ static func gesture_for(clip: StringName, point_is_low: bool, has_point: bool) -
 			return Gesture.THROW
 		&"climb":
 			return Gesture.CLIMB
-		&"interact":
+		&"interact", &"door":
 			if not has_point:
 				return Gesture.NONE
 			return Gesture.PICKUP if point_is_low else Gesture.REACH
+		&"take":
+			if not has_point:
+				return Gesture.NONE
+			return Gesture.PICKUP if point_is_low else Gesture.TAKE
+		&"work":
+			return Gesture.WORK if has_point else Gesture.NONE
 	return Gesture.NONE
 
 
@@ -130,8 +163,12 @@ static func gesture_seconds(kind: Gesture) -> float:
 	match kind:
 		Gesture.THROW:
 			return PosePlanner.THROW_SECONDS
-		Gesture.REACH:
+		Gesture.REACH, Gesture.TAKE:
 			return PosePlanner.REACH_SECONDS
+		Gesture.HANDLE:
+			return PosePlanner.HANDLE_SECONDS
+		Gesture.WORK:
+			return WORK_SECONDS
 		Gesture.PICKUP:
 			return PosePlanner.PICKUP_SECONDS
 		Gesture.CLIMB:
@@ -196,10 +233,42 @@ func start_gesture(clip: StringName, world_point: Vector3, forward: Vector3) -> 
 	var kind: Gesture = gesture_for(clip, low, has_point)
 	if kind == Gesture.NONE:
 		return
+	if kind == Gesture.WORK and gesture_kind == Gesture.WORK:
+		# Still at it: the hand stays, only the end moves on.
+		_gesture_time = minf(_gesture_time, PosePlanner.WORK_IN)
+		_gesture_point = world_point
+		return
+	var side: int = _free_side(kind)
+	_gesture_handle = null
+	if clip == &"door":
+		_gesture_handle = DoorHandle.nearest(_skeleton.get_tree(), world_point, _skeleton.global_position)
+		if _gesture_handle != null:
+			kind = Gesture.HANDLE
+			_gesture_handle.press()
+	if side < 0:
+		# Both arms are round something big: whatever it is, it is done without a hand.
+		return
+	# The same hand sent again goes on from where it is.
+	_gesture_time = PosePlanner.reached_at(_gesture_weight) if is_reaching() and side == _gesture_side else 0.0
+	_gesture_side = side
 	gesture_kind = kind
-	_gesture_time = 0.0
+	_handle_held = false
 	_gesture_point = world_point if has_point else Vector3.ZERO
 	_gesture_forward = forward
+
+
+## The hand that does it: the right one, unless it holds something; then the left one, which puts the torch away for it
+## or leaves the barrel of a long gun. -1: both arms hug one thing.
+func _free_side(kind: Gesture) -> int:
+	var hands: HeldHands = modifier.hands
+	if hands == null or not hands.is_busy(RigMeasure.RIGHT) or kind == Gesture.THROW or kind == Gesture.CLIMB:
+		return RigMeasure.RIGHT
+	return -1 if hands.is_hugging() else RigMeasure.LEFT
+
+
+## True while a gesture needs the hand that has the torch.
+func needs_torch_hand() -> bool:
+	return uses_a_hand() and modifier.hands != null and modifier.hands.torch_side() == _gesture_side
 
 
 func update(ctx: InteractionContext, delta: float) -> void:
@@ -214,6 +283,8 @@ func update(ctx: InteractionContext, delta: float) -> void:
 		mode = mode_for(_vehicle, _seat)
 		planned = _plan_ride(delta)
 		_scale_weights(planned, ride_weight)
+		for side: int in 2:
+			planned.arm_weight[side] *= 1.0 - _torch_share(side)
 		_base_weight = 0.0
 	else:
 		mode = Mode.NONE
@@ -292,10 +363,11 @@ func _plan_bike(delta: float) -> PoseTargets:
 	var axle: Node3D = RideMarkers.find(_vehicle, RideMarkers.CRANK)
 	if grip_l == null or grip_r == null or saddle == null or axle == null:
 		return PoseTargets.new()
-	# The palms lie on top of the bars, turned with the steering.
-	var bar_up: Vector3 = grip_r.global_basis.y.normalized()
-	var lift: Vector3 = bar_up * BAR_PALM_LIFT if rig.has_hands() else Vector3.ZERO
-	var grips: Array[Vector3] = [to_model * (grip_l.global_position + lift), to_model * (grip_r.global_position + lift)]
+	var markers: Array[Node3D] = [grip_l, grip_r]
+	var holds: Array[HandGrip] = [HandGrip.of(RideMarkers.BAR, RigMeasure.LEFT), HandGrip.of(RideMarkers.BAR, RigMeasure.RIGHT)]
+	var grips: Array[Vector3] = []
+	for side: int in 2:
+		grips.append(to_model * (markers[side].global_transform * holds[side].contact) if rig.has_hands() else to_model * markers[side].global_position)
 	var pedals: Array[Vector3] = [
 		to_model * (axle.global_transform * BikeCrank.pedal_offset(crank.phase, RigMeasure.LEFT)),
 		to_model * (axle.global_transform * BikeCrank.pedal_offset(crank.phase, RigMeasure.RIGHT)),
@@ -305,12 +377,8 @@ func _plan_bike(delta: float) -> PoseTargets:
 	_hips_height = planned.hips_position.y if is_inf(_hips_height) else lerpf(_hips_height, planned.hips_position.y, clampf(delta * 8.0, 0.0, 1.0))
 	planned.hips_position.y = _hips_height
 	for side: int in 2:
-		# Palm down on the grip, the thumb on the inside towards the stem, the fingers wrapped round the bar.
-		var inward: Vector3 = -grip_r.global_basis.x if side == RigMeasure.RIGHT else grip_r.global_basis.x
-		planned.hand_weight[side] = 1.0
-		planned.hand_normal[side] = (to_model.basis * -bar_up).normalized()
-		planned.hand_thumb[side] = (to_model.basis * inward).normalized()
-		planned.hand_curl[side] = BAR_CURL
+		# The hand sits on the grip as it was baked, turning with the steering.
+		planned.put_hand(side, grips[side], to_model.basis * markers[side].global_basis, holds[side])
 	return planned
 
 
@@ -322,7 +390,13 @@ func _plan_car_driver(delta: float) -> PoseTargets:
 	var gas: float = clampf(_acceleration / 3.0, 0.0, 1.0) if _vehicle.speed >= 0.0 else 0.0
 	var brake: float = clampf(-_acceleration / 6.0, 0.0, 1.0) if _vehicle.speed > 0.3 else 0.0
 	var to_model: Transform3D = rig.world_to_canon(_skeleton)
-	return PosePlanner.car_driver(rig, to_model * wheel.global_transform, _turn_amount(), gas, brake)
+	var planned: PoseTargets = PosePlanner.car_driver(rig, to_model * wheel.global_transform, _turn_amount(), gas, brake)
+	if rig.has_hands():
+		for side: int in 2:
+			var rim: Transform3D = to_model * wheel.global_transform * PosePlanner.rim_frame(rig, side, _turn_amount())
+			var hold: HandGrip = HandGrip.of(RideMarkers.RIM, side)
+			planned.put_hand(side, rim * hold.contact, rim.basis, hold)
+	return planned
 
 
 ## A human-rig rider: the body is a baked clip, but the hands go onto the bike's grips (and the wheel of a car the
@@ -348,20 +422,26 @@ func _plan_ride_hands(ctx: InteractionContext, out: PoseTargets, delta: float) -
 	for side: int in 2:
 		if ride.arm_weight[side] <= 0.0:
 			continue
-		out.arm_weight[side] = ride.arm_weight[side] * _ride_hands
+		# The hand that has the torch lets go of the bars as it comes up.
+		out.arm_weight[side] = ride.arm_weight[side] * _ride_hands * (1.0 - _torch_share(side))
 		out.arm_target[side] = ride.arm_target[side]
 		out.arm_pole[side] = ride.arm_pole[side]
 		out.arm_in_spine[side] = ride.arm_in_spine[side]
 		out.hand_weight[side] = ride.hand_weight[side]
 		out.hand_normal[side] = ride.hand_normal[side]
 		out.hand_thumb[side] = ride.hand_thumb[side]
-		out.hand_curl[side] = ride.hand_curl[side]
+		out.hand_shape[side] = ride.hand_shape[side]
 
 
-## Walking a bike: both hands on its handlebar (left hand on the left grip, right on the right, on whichever side
-## of the body the bike is), the chest turned a little towards it and leaning into the push.
-## The arms of anybody walking a bike by its handlebar (a player, the friend): both palms on the bar, the bike on
-## `bike_side` (+1 right of the body).
+## How far this hand has gone from its grip to the torch (0 to 1).
+func _torch_share(side: int) -> float:
+	if modifier.hands == null or modifier.hands.torch_side() != side:
+		return 0.0
+	return smoothstep(0.0, 1.0, modifier.hands.torch_amount)
+
+
+## The arms of anybody walking a bike by its handlebar (a player, the friend): the left hand on the left grip, the right
+## one on the right, the bike on `bike_side` (+1 right of the body, 0 under a rider).
 static func hold_handlebar(
 	measured: RigMeasure, skeleton: Skeleton3D, bike: Node3D, bike_side: int, amount: float, out: PoseTargets
 ) -> void:
@@ -370,22 +450,22 @@ static func hold_handlebar(
 	if grip_l == null or grip_r == null:
 		return
 	var to_model: Transform3D = measured.world_to_canon(skeleton)
-	var bar_up: Vector3 = grip_r.global_basis.y.normalized()
-	var lift: Vector3 = bar_up * BAR_PALM_LIFT if measured.has_hands() else Vector3.ZERO
-	var points: Array[Vector3] = [grip_l.global_position, grip_r.global_position]
-	# The hand across from the bike reaches furthest, so it holds nearer the stem.
-	var far: int = RigMeasure.RIGHT if bike_side > 0 else RigMeasure.LEFT
-	points[far] = points[far].lerp(points[1 - far], PUSH_FAR_GRIP_IN)
+	var markers: Array[Node3D] = [grip_l, grip_r]
 	for side: int in 2:
-		var inward: Vector3 = -grip_r.global_basis.x if side == RigMeasure.RIGHT else grip_r.global_basis.x
-		out.arm_weight[side] = amount
-		out.arm_target[side] = to_model * (points[side] + lift)
 		out.arm_pole[side] = Vector3(-0.6 if side == RigMeasure.LEFT else 0.6, -0.8, 0.5)
-		out.arm_in_spine[side] = false
-		out.hand_weight[side] = amount
-		out.hand_normal[side] = (to_model.basis * -bar_up).normalized()
-		out.hand_thumb[side] = (to_model.basis * inward).normalized()
-		out.hand_curl[side] = BAR_CURL
+		if measured.has_hands():
+			var hold: HandGrip = HandGrip.of(RideMarkers.BAR, side)
+			out.put_hand(side, to_model * (markers[side].global_transform * hold.contact), to_model.basis * markers[side].global_basis, hold, amount)
+			out.hand_weight[side] = amount
+			# The hand across from the bike reaches furthest: it must be on the rubber, so its shoulder comes out a little.
+			out.shoulder_shift[side] = REACH_SHOULDER
+		else:
+			# A flat hand across from the bike holds nearer the stem instead.
+			var is_far: bool = bike_side != 0 and side == (RigMeasure.RIGHT if bike_side > 0 else RigMeasure.LEFT)
+			var inwards: Vector3 = markers[1 - side].global_position - markers[side].global_position
+			out.arm_weight[side] = amount
+			out.arm_target[side] = to_model * (markers[side].global_position + inwards * (PUSH_FAR_GRIP_IN if is_far else 0.0))
+			out.arm_in_spine[side] = false
 
 
 func _plan_push(ctx: InteractionContext, out: PoseTargets, delta: float) -> void:
@@ -469,28 +549,100 @@ func _look_in_model(ctx: InteractionContext) -> Vector3:
 
 ## A throw, a reach, a pick-up or a climb on top of everything else; it ends by itself.
 func _plan_gesture(ctx: InteractionContext, out: PoseTargets, delta: float) -> void:
-	if gesture_kind == Gesture.NONE:
-		return
-	_gesture_time += delta
-	if _gesture_time >= gesture_seconds(gesture_kind) or ride_weight > 0.0:
-		gesture_kind = Gesture.NONE
-		return
+	_gesture_weight = 0.0
+	_slide_wanted = 0.0
+	if gesture_kind != Gesture.NONE:
+		_gesture_time += delta
+		if _gesture_time >= gesture_seconds(gesture_kind) or ride_weight > 0.0:
+			gesture_kind = Gesture.NONE
+		else:
+			_shape_gesture(ctx, out)
+	reach_slide = move_toward(reach_slide, _slide_wanted, SLIDE_SPEED * delta)
+
+
+func _shape_gesture(ctx: InteractionContext, out: PoseTargets) -> void:
 	var to_model: Transform3D = rig.world_to_canon(_skeleton)
 	var gesture: PoseTargets = PoseTargets.new()
 	match gesture_kind:
 		Gesture.THROW:
 			PosePlanner.throw_arm(rig, _look_in_model(ctx), _gesture_time, gesture)
 		Gesture.REACH:
-			PosePlanner.reach(rig, to_model * _gesture_point, _gesture_time, gesture)
+			_come_closer(to_model * _gesture_point, PosePlanner.reach_weight(_gesture_time), gesture)
+			PosePlanner.reach(rig, to_model * _gesture_point, _gesture_time, gesture, _gesture_side)
+		Gesture.TAKE:
+			_come_closer(to_model * _gesture_point, PosePlanner.reach_weight(_gesture_time), gesture)
+			PosePlanner.take(rig, to_model * _gesture_point, _gesture_time, gesture, _gesture_side)
+		Gesture.WORK:
+			_come_closer(to_model * _gesture_point, PosePlanner.work_weight(_gesture_time, WORK_SECONDS), gesture)
+			PosePlanner.work(rig, to_model * _gesture_point, _gesture_time, WORK_SECONDS, Time.get_ticks_msec() * 0.001, gesture, _gesture_side)
+		Gesture.HANDLE:
+			if not is_instance_valid(_gesture_handle) or not _gesture_handle.is_inside_tree():
+				gesture_kind = Gesture.NONE
+				return
+			_plan_handle(to_model, gesture)
 		Gesture.PICKUP:
-			PosePlanner.pickup(rig, to_model * _gesture_point, _gesture_time, gesture)
+			PosePlanner.pickup(rig, to_model * _gesture_point, _gesture_time, gesture, _gesture_side, not is_own)
+			gesture.shoulder_shift[_gesture_side] = OWN_REACH_SHOULDER if is_own else REACH_SHOULDER
 		Gesture.CLIMB:
 			var forward: Vector3 = Vector3(_gesture_forward.x, 0.0, _gesture_forward.z).normalized()
 			var across: Vector3 = forward.cross(Vector3.UP) * 0.18
 			var edge: Vector3 = _gesture_point - forward * 0.3
 			gesture.arm_in_spine = [false, false]
 			PosePlanner.climb(rig, to_model * (edge - across), to_model * (edge + across), _gesture_time, gesture)
+	_gesture_weight = gesture.arm_weight[_gesture_side]
 	_overlay(out, gesture)
+
+
+## The hand on a door's handle: it closes round it, rides along as the door swings and lets go, sooner when the handle
+## gets out of reach. While the handle is still too far off the open palm goes out to meet it, and takes it when it comes.
+func _plan_handle(to_model: Transform3D, gesture: PoseTargets) -> void:
+	var side: int = _gesture_side
+	var place: Transform3D = to_model * _gesture_handle.global_transform.orthonormalized()
+	var hold: HandGrip = _gesture_handle.grip(side) if rig.has_hands() else null
+	if hold == null:
+		PosePlanner.take(rig, place.origin, _gesture_time, gesture, side)
+		return
+	var weight: float = PosePlanner.handle_weight(_gesture_time)
+	var target: Vector3 = place * hold.contact
+	var out_of_reach: float = _come_closer(target, weight, gesture)
+	_handle_held = _handle_held or (weight > 0.8 and out_of_reach <= 0.0)
+	if _handle_held:
+		weight *= 1.0 - smoothstep(0.0, 0.12, out_of_reach)
+	gesture.put_hand(side, target, place.basis, hold, weight)
+	var closed: float = smoothstep(0.55, 1.0, weight) * (1.0 - smoothstep(0.0, 0.1, out_of_reach))
+	gesture.hand_shape[side] = HandRig.blend(HandRig.open_palm(), hold.shape, closed)
+	gesture.arm_pole[side] = HeldPose.side_point(Vector3(0.6, -1.0, 0.35), side)
+
+
+## Brings the body to something the arm alone does not reach: leans, goes ahead and puts the shoulder out, each a little.
+## Returns how far out of reach the point stays (metres; 0 when the hand gets there).
+func _come_closer(target: Vector3, weight: float, gesture: PoseTargets) -> float:
+	var side: int = _gesture_side
+	var shoulder: Vector3 = rig.shoulder_rest[side]
+	# As seen from where the body stands, not from where it has already leaned to.
+	var from_here: Vector3 = target + Vector3.FORWARD * reach_slide - shoulder
+	var arm: float = rig.arm_length(side)
+	var missing: float = maxf(from_here.length() - arm * EASY_REACH, 0.0)
+	var leaning: float = 0.0 if is_own else REACH_LEAN * clampf(missing / 0.25, 0.0, 1.0)
+	var farthest: float = OWN_REACH_SLIDE if is_own else REACH_SLIDE
+	var shoulder_out: float = OWN_REACH_SHOULDER if is_own else REACH_SHOULDER
+	gesture.lean_pitch = leaning * weight
+	missing -= sin(leaning) * (shoulder.y - rig.spine_rest.y)
+	_slide_wanted = clampf(missing, 0.0, farthest) * weight
+	var out_of_reach: float = maxf(missing - farthest - shoulder_out - arm * (InteractionPose.STRAIGHT_ARM - EASY_REACH), 0.0)
+	# Where the hand does not get anyway the shoulder stays back: pushed right out, its end would come into the viewer's sight.
+	gesture.shoulder_shift[side] = lerpf(shoulder_out, minf(shoulder_out, FAR_SHOULDER), smoothstep(0.0, 0.3, out_of_reach))
+	return out_of_reach
+
+
+## A hand reaches for something (the body comes forward for it).
+func is_reaching() -> bool:
+	return gesture_kind in [Gesture.REACH, Gesture.TAKE, Gesture.HANDLE, Gesture.WORK]
+
+
+## True for every gesture that takes a hand somewhere.
+func uses_a_hand() -> bool:
+	return is_reaching() or gesture_kind == Gesture.PICKUP
 
 
 ## Parts of `gesture` with weight replace the same parts of `base`.
@@ -500,6 +652,7 @@ func _overlay(base: PoseTargets, gesture: PoseTargets) -> void:
 		base.hips_position = gesture.hips_position
 		base.hips_pitch = gesture.hips_pitch
 		base.hips_roll = gesture.hips_roll
+	base.lean_pitch += gesture.lean_pitch
 	if gesture.spine_weight > base.spine_weight:
 		base.spine_weight = gesture.spine_weight
 		base.spine_pitch = gesture.spine_pitch
@@ -510,6 +663,12 @@ func _overlay(base: PoseTargets, gesture: PoseTargets) -> void:
 			base.arm_target[side] = gesture.arm_target[side]
 			base.arm_pole[side] = gesture.arm_pole[side]
 			base.arm_in_spine[side] = gesture.arm_in_spine[side]
+			base.shoulder_shift[side] = gesture.shoulder_shift[side]
+			if gesture.hand_weight[side] > 0.0:
+				base.hand_weight[side] = gesture.hand_weight[side]
+				base.hand_normal[side] = gesture.hand_normal[side]
+				base.hand_thumb[side] = gesture.hand_thumb[side]
+				base.hand_shape[side] = gesture.hand_shape[side]
 		if gesture.leg_weight[side] > 0.0:
 			base.leg_weight[side] = gesture.leg_weight[side]
 			base.leg_target[side] = gesture.leg_target[side]

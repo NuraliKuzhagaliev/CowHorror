@@ -17,6 +17,8 @@ const CLEAR: float = 0.75
 const WALKED_NODE: String = "WalkedBike"
 ## The side of him the walked bike is on (+1 his right).
 const WALKED_SIDE: int = 1
+## The riding clip sits upright: leaning this far (radians) his hands get to the bars.
+const RIDE_LEAN: float = deg_to_rad(20.0)
 
 var body: ArmanNpc
 var is_riding: bool = true
@@ -49,6 +51,8 @@ func _ready() -> void:
 	_bike = PsxMaterial.spawn(Vehicle.BIKE_MODEL)
 	_bike.name = BIKE_NODE
 	add_child(_bike)
+	RideMarkers.add_bike(_bike)
+	BikeLamp.add_to(_bike)
 	LimbAnimator.attach(_bike, self, LimbAnimator.Kind.BICYCLE)
 	body = ArmanNpc.new()
 	body.name = "Body"
@@ -80,6 +84,7 @@ func _ready() -> void:
 	_walked.visible = false
 	add_child(_walked)
 	RideMarkers.add_bike(_walked)
+	BikeLamp.add_to(_walked)
 	LimbAnimator.attach(_walked, self, LimbAnimator.Kind.BICYCLE)
 	# His hands go onto the handlebar the way a player's do.
 	_skeleton = body.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
@@ -102,9 +107,14 @@ func _process(delta: float) -> void:
 	_last = global_position
 	# A jump is a placement, not a step.
 	_pace = lerpf(_pace, moved if moved < 12.0 else 0.0, clampf(delta * 8.0, 0.0, 1.0))
-	if is_riding:
-		return
 	var targets: PoseTargets = PoseTargets.new()
+	if is_riding:
+		# The clip leaves his hands over the bars: they take hold of the grips.
+		InteractionDriver.hold_handlebar(_pose.rig, _skeleton, _bike, 0, 1.0, targets)
+		targets.lean_pitch = RIDE_LEAN
+		targets.shoulder_shift = [InteractionDriver.REACH_SHOULDER, InteractionDriver.REACH_SHOULDER]
+		_pose.targets = targets
+		return
 	if reach.is_finite():
 		var to_model: Transform3D = _pose.rig.world_to_canon(_skeleton)
 		targets.arm_weight[PoseTargets.RIGHT] = 1.0
@@ -230,6 +240,7 @@ func _apply_dismount(at: Transform3D) -> void:
 	_solid.disabled = false
 	_drop_parked()
 	var parked: Node3D = PsxMaterial.spawn(Vehicle.BIKE_MODEL)
+	BikeLamp.add_to(parked, false)
 	parked.name = PARKED_NODE
 	get_parent().add_child(parked)
 	parked.global_transform = at

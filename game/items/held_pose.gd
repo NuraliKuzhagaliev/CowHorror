@@ -10,6 +10,8 @@ extends RefCounted
 const PITCH_FOLLOW: float = 0.3
 ## Where a lowered hand rests, seen from the eyes along the body's heading: low in front of the hip.
 const LOWERED: Vector3 = Vector3(0.16, -0.78, -0.2)
+## A lowered hand hangs from the forearm: what it holds tips this far forward and down with it (radians).
+const LOWERED_TILT: float = deg_to_rad(60.0)
 ## Where a pocketed item is drawn from, seen the same way: by the hip.
 const POCKET: Vector3 = Vector3(0.24, -0.8, 0.02)
 ## Looking down further than this (radians) lowers the hands.
@@ -65,7 +67,8 @@ static func palm_frame(view: Transform3D, grip: ItemGrip, side: int, tuck_amount
 	var down: Vector3 = view.origin + heading_basis(view) * side_point(LOWERED, side)
 	var lowered: float = smoothstep(0.0, 1.0, tuck_amount)
 	var turned: Basis = (aim_basis(view) if grip.aims else steady) * grip.turn
-	return Transform3D(turned.slerp(heading_basis(view) * grip.turn, lowered), up.lerp(down, lowered))
+	var hanging: Basis = heading_basis(view) * Basis(Vector3.RIGHT, -LOWERED_TILT) * grip.turn
+	return Transform3D(turned.slerp(hanging, lowered), up.lerp(down, lowered))
 
 
 ## The item's transform when its palm point is at the palm frame's origin.

@@ -7,6 +7,16 @@ extends Node3D
 const OPEN_ANGLE: float = deg_to_rad(100.0)
 const OPEN_SECONDS: float = 0.5
 const SLAM_SECONDS: float = 0.15
+## A hand needs this long to take the handle before the door moves.
+const HAND_SECONDS: float = 0.16
+## A door worked by hand: how long it swings, and how far it has come (shares) after the slow part, while the hand is on
+## the handle. The rest, where nobody standing there could reach the handle, goes by itself and faster.
+const BY_HAND_SECONDS: float = 0.66
+const HAND_SHARE: float = 0.22
+const HAND_TIME: float = 0.52
+## The middle of a handle's bar from the door's free edge, and its height.
+const HANDLE_IN: float = 0.14
+const HANDLE_HEIGHT: float = 1.0
 ## Speed towards the door needed to slam it.
 const SLAM_SPEED: float = 3.0
 const PANEL_LENGTH: float = 0.98
@@ -20,6 +30,9 @@ const GROUP: StringName = &"doors"
 ## Whether a monster that walks into this door when it is locked may break it. False for puzzle,
 ## code-lock and key doors: the farmer must not bypass a puzzle (docs/MECHANICS_AUDIT.md MA-19).
 @export var breakable_by_monsters: bool = true
+
+## What a hand takes this door by. Doors hung from a map get theirs from MapDoors.
+@export var handles: DoorHandle.Kind = DoorHandle.Kind.LEVER
 
 var is_open: bool = false
 
@@ -36,8 +49,26 @@ func _ready() -> void:
 	add_to_group(&"stateful")
 	add_to_group(GROUP)
 	_interactable.interacted.connect(_on_interacted)
+	if find_children("*", "DoorHandle", true, false).is_empty():
+		var half: float = ((get_node(^"Panel/CollisionShape3D") as CollisionShape3D).shape as BoxShape3D).size.z / 2.0
+		add_handles(Vector3(PANEL_LENGTH - HANDLE_IN, HANDLE_HEIGHT, 0.0), half, half)
 	_update_prompt()
 	multiplayer.peer_connected.connect(_send_state)
+
+
+## A handle on each side of the panel: `at` in the door's own space (x from the hinge), the panel's faces `front` (+Z) and
+## `back` (-Z) of it.
+func add_handles(at: Vector3, front: float, back: float) -> void:
+	var panel: Node3D = get_node(^"Panel") as Node3D
+	var off: float = DoorHandle.STAND_OFF if handles != DoorHandle.Kind.BAR else 0.0
+	for way: float in [1.0, -1.0]:
+		# The hinge lies towards -X of the door: on the far side, turned about, towards the handle's +X.
+		var handle: DoorHandle = DoorHandle.make(handles, -way)
+		handle.name = "HandleFront" if way > 0.0 else "HandleBack"
+		var out: float = front + off if way > 0.0 else -back - off
+		handle.transform = Transform3D(Basis(Vector3.UP, 0.0 if way > 0.0 else PI), at + Vector3(0.0, 0.0, out) - panel.position)
+		panel.add_child(handle)
+		PsxMaterial.apply_to(handle)
 
 
 func _physics_process(_delta: float) -> void:
@@ -108,7 +139,7 @@ func _send_state(peer_id: int) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _apply_state(open: bool, angle: float, seconds: float) -> void:
+func _apply_state(open: bool, angle: float, seconds: float, by_hand: bool = false) -> void:
 	is_open = open
 	_target_angle = angle
 	_update_prompt()
@@ -117,9 +148,36 @@ func _apply_state(open: bool, angle: float, seconds: float) -> void:
 	if is_zero_approx(seconds):
 		rotation.y = angle
 		return
-	_play_sound(open, seconds)
 	_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	if by_hand:
+		_tween.tween_interval(HAND_SECONDS)
+		_tween.tween_callback(_play_sound.bind(open, seconds))
+		var from: float = rotation.y
+		_tween.tween_method(func(time: float) -> void: rotation.y = lerpf(from, angle, swing_share(time, open)), 0.0, 1.0, BY_HAND_SECONDS)
+		return
+	_play_sound(open, seconds)
 	_tween.tween_property(self, "rotation:y", angle, seconds)
+
+
+## How far a door worked by hand has swung (0 to 1) at a share of its time: pushed slowly and then let go when it opens;
+## when it shuts it comes quickly to where the hand catches it and is drawn shut slowly.
+static func swing_share(time: float, opening: bool) -> float:
+	if not opening:
+		return 1.0 - swing_share(1.0 - time, true)
+	if time <= HAND_TIME:
+		return HAND_SHARE * pow(time / HAND_TIME, 2.0)
+	# On at the same speed, to a soft stop.
+	var rest: float = 1.0 - HAND_TIME
+	var speed: float = 2.0 * HAND_SHARE / HAND_TIME * rest
+	var part: float = (time - HAND_TIME) / rest
+	return hermite(HAND_SHARE, speed, 1.0, 0.0, part)
+
+
+## A curve from `a` to `b` with the slopes `out` and `into` at its ends.
+static func hermite(a: float, out: float, b: float, into: float, t: float) -> float:
+	var t2: float = t * t
+	var t3: float = t2 * t
+	return a * (2.0 * t3 - 3.0 * t2 + 1.0) + out * (t3 - 2.0 * t2 + t) + b * (3.0 * t2 - 2.0 * t3) + into * (t3 - t2)
 
 
 ## Host: closes the door and bolts it (a cage).
@@ -144,10 +202,10 @@ func _on_interacted(player: Player) -> void:
 	if is_open:
 		if _is_swing_blocked():
 			return
-		_apply_state.rpc(false, _closed_angle, OPEN_SECONDS)
+		_apply_state.rpc(false, _closed_angle, OPEN_SECONDS, true)
 		_make_noise(NoiseSystem.DOOR_RADIUS)
 	else:
-		_set_open(player, OPEN_SECONDS)
+		_open_away_from(player.global_position, OPEN_SECONDS, true)
 
 
 ## A point in the closed door's own space: x along the panel, z through it.
@@ -214,10 +272,10 @@ func _set_open(player: Player, seconds: float) -> void:
 	_open_away_from(player.global_position, seconds)
 
 
-func _open_away_from(point: Vector3, seconds: float) -> void:
+func _open_away_from(point: Vector3, seconds: float, by_hand: bool = false) -> void:
 	var side: float = signf(_to_closed_space(point).z)
 	var angle: float = _closed_angle + OPEN_ANGLE * (side if side != 0.0 else 1.0)
-	_apply_state.rpc(true, angle, seconds)
+	_apply_state.rpc(true, angle, seconds, by_hand)
 	var is_slam: bool = is_equal_approx(seconds, SLAM_SECONDS)
 	_make_noise(NoiseSystem.SLAM_RADIUS if is_slam else NoiseSystem.DOOR_RADIUS)
 

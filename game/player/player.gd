@@ -126,8 +126,7 @@ func _ready() -> void:
 		return
 	_last_floor_point = global_position
 	_add_model(true)
-	var flashlight: SpotLight3D = %Flashlight
-	flashlight.shadow_caster_mask &= ~CharacterAnimator.OWN_BODY_LAYER
+	(%Flashlight as Flashlight).spare_own_body(CharacterAnimator.OWN_BODY_LAYER)
 	_camera.make_current()
 	# The head follows the body by hand so that looking around has no delay.
 	_head.top_level = true

@@ -281,17 +281,9 @@ func _build_bikes() -> void:
 		bike.name = "Bike%d" % index
 		bike.position = Vector3(-20.9 - 0.2 * index, 0.1, spawn_point.z - 2.0 - 1.5 * index)
 		bike.rotation.y = RiversideKit.SPAWN_YAW
-		# The group rides together: a bike is no faster than the friend they ride with.
-		bike.max_speed = RiversideStory.RIDE_SPEED
+		# The group rides together: a bike is only a little faster than the friend they ride with.
+		bike.max_speed = RiversideStory.RIDE_SPEED * VehicleRules.FRIEND_LEAD
 		add_child(bike)
-		var lamp: SpotLight3D = SpotLight3D.new()
-		lamp.name = "Lamp"
-		lamp.position = Vector3(0.0, 1.0, -0.8)
-		lamp.spot_range = 28.0
-		lamp.spot_angle = 38.0
-		lamp.light_energy = 2.2
-		lamp.light_color = Color(1.0, 0.95, 0.8)
-		bike.add_child(lamp)
 
 
 ## The environment, the low sun (the moon at night) and the black screen of the time skip.

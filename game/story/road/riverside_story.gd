@@ -367,7 +367,8 @@ func _follow(team: Array[Player], delta: float, full: float) -> void:
 	var total: float = PathWalker.length(_route)
 	var finishing: bool = at_end or lead > total - 8.0
 	var goal: float = total if finishing else lead + KEEP_AHEAD
-	friend.speed = clampf((goal - friend.distance) * CATCH_GAIN, 0.0, full * CATCH_UP)
+	# On his bike he is never faster than the players can ride; on foot he may hurry.
+	friend.speed = clampf((goal - friend.distance) * CATCH_GAIN, 0.0, full if friend.is_riding else full * CATCH_UP)
 	if finishing and friend.is_moving:
 		friend.speed = maxf(friend.speed, ARRIVE_SPEED)
 	if phase == Phase.CROSSING and friend.distance >= _hop.x and friend.distance < _hop.y:

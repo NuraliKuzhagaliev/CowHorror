@@ -107,13 +107,5 @@ func _build_bikes() -> void:
 		bike.name = "Bike%d" % index
 		bike.position = (starts[index] if index < starts.size() else spawn_point) + Vector3(0.0, 0.2, 0.0)
 		bike.rotation.y = -PI / 2.0
-		bike.max_speed = SteppeStory.RIDE_SPEED
+		bike.max_speed = SteppeStory.RIDE_SPEED * VehicleRules.FRIEND_LEAD
 		add_child(bike)
-		var lamp: SpotLight3D = SpotLight3D.new()
-		lamp.name = "Lamp"
-		lamp.position = Vector3(0.0, 1.0, -0.8)
-		lamp.spot_range = 28.0
-		lamp.spot_angle = 38.0
-		lamp.light_energy = 2.2
-		lamp.light_color = Color(1.0, 0.95, 0.8)
-		bike.add_child(lamp)

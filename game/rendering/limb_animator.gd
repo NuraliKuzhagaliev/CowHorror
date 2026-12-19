@@ -54,7 +54,7 @@ func setup(model: Node3D, mover: Node3D, animator_kind: Kind) -> void:
 		Kind.BIPED:
 			names = ["LegL", "LegR", "ArmL", "ArmR"]
 		Kind.CAR:
-			names = ["WheelFL", "WheelFR", "WheelBL", "WheelBR"]
+			names = ["WheelFL", "WheelFR", "WheelBL", "WheelBR", RideMarkers.WHEEL_RIM]
 		Kind.BICYCLE:
 			names = ["WheelF", "WheelR", "Front"]
 	for limb_name: String in names:
@@ -123,6 +123,8 @@ func _roll(delta: float) -> void:
 			_orient(wheel_name, turn * rolling)
 		for wheel_name: String in ["WheelBL", "WheelBR"]:
 			_orient(wheel_name, rolling)
+		# The driver's wheel goes round with the hands on it.
+		_orient(RideMarkers.WHEEL_RIM, Basis(Vector3.BACK, steer / MAX_STEER * PosePlanner.WHEEL_LOCK))
 	else:
 		_orient("WheelF", turn * rolling)
 		_orient("WheelR", rolling)

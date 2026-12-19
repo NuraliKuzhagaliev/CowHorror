@@ -513,5 +513,5 @@ func _build_look() -> void:
 	(get_node(^"Shape") as CollisionShape3D).shape = box
 	_look = data.model.instantiate() as Node3D
 	# The model rests on the bottom of the box.
-	_look.position.y = (data.model_height - data.size.y) / 2.0
+	_look.position.y = data.model_lift()
 	add_child(_look)

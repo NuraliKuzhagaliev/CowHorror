@@ -17,6 +17,10 @@ const MONSTER_GROUP: StringName = &"monsters"
 ## The owner tells the other peers the battery level this often, when it changed (MC section 13).
 const SYNC_EVERY: float = 1.0
 const SYNC_STEP: float = 0.004
+## The light on the owner's hands: where it stands from the beam's start (near the eyes: no finger they see is black), how bright and how far.
+const SPILL_AT: Vector3 = Vector3(-0.2, 0.3, -0.3)
+const SPILL_ENERGY: float = 0.55
+const SPILL_RANGE: float = 1.6
 
 var is_on: bool = false
 ## True while hiding: the light cannot be switched on.
@@ -25,6 +29,8 @@ var locked_off: bool = false
 var charge: float = 1.0
 
 var _flicker_time: float = 0.0
+## The little light that comes back from what the beam hits: the only light of this torch on its owner's hands.
+var _spill: OmniLight3D
 var _sync_clock: float = 0.0
 var _synced_charge: float = 1.0
 
@@ -35,6 +41,22 @@ func _ready() -> void:
 	Settings.applied.connect(_follow_quality)
 	# A teammate's flashlight never runs _process(), so it needs its brightness now.
 	light_energy = FULL_ENERGY
+
+
+## The beam starts behind the owner's own hands, where it would burn them white. It leaves out everything on `layer` (the
+## viewer's own body); a weak light near the eyes (SPILL_AT) shows the hands instead.
+func spare_own_body(layer: int) -> void:
+	light_cull_mask &= ~layer
+	shadow_caster_mask &= ~layer
+	_spill = OmniLight3D.new()
+	_spill.name = "Spill"
+	_spill.position = SPILL_AT
+	_spill.light_color = light_color
+	_spill.light_energy = SPILL_ENERGY
+	_spill.light_cull_mask = layer
+	_spill.omni_range = SPILL_RANGE
+	_spill.shadow_enabled = false
+	add_child(_spill)
 
 
 func _follow_quality() -> void:
@@ -64,6 +86,8 @@ func _process(delta: float) -> void:
 	if charge < LOW_CHARGE or is_monster_near():
 		energy *= _flicker()
 	light_energy = energy
+	if _spill != null:
+		_spill.light_energy = SPILL_ENERGY * energy / FULL_ENERGY
 
 
 ## The owner's battery level is the true one: it goes to the host (which saves it at a checkpoint) and the teammates.

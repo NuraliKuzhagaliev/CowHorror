@@ -4,6 +4,8 @@ extends RefCounted
 
 # ---- M9: bike caps per surface -------------------------------------------------------------------
 const BIKE_CAPS: Dictionary[StringName, float] = {&"ruts": 9.0, &"corn": 3.5, &"grass": 8.0, &"dirt": 12.0}
+## Where a friend leads the way the players' bikes are this much faster than theirs, so nobody is left behind.
+const FRIEND_LEAD: float = 1.08
 ## Steering strength on a surface (the corn is thick).
 const BIKE_STEER: Dictionary[StringName, float] = {&"corn": 0.6}
 ## Corn rustle: heard this far, no more often than this, only above this speed.

@@ -21,6 +21,15 @@ const BOB_FOLLOW: float = 14.0
 const SHAKE_OFFSET: float = 0.12
 const SHAKE_DECAY: float = 1.5
 const SWAY_ROLL: float = deg_to_rad(1.2)
+## The view's roll on a bike at the limit of its balance (radians).
+const RIDE_ROLL: float = deg_to_rad(5.0)
+const RIDE_ROLL_FOLLOW: float = 8.0
+## Looking aside on a bike the head goes over the shoulder, out and up (metres), from one turn of the look to another
+## (radians); else the own shoulder would fill the view.
+const SIDE_LOOK_OUT: float = 0.2
+const SIDE_LOOK_UP: float = 0.09
+const SIDE_LOOK_FROM: float = 0.6
+const SIDE_LOOK_FULL: float = 1.3
 const SWAY_SPEED: float = 4.0
 ## How fast the rider's eye follows its place on the vehicle, in seconds (a low-pass filter).
 const RIDE_EYE_SMOOTHING: float = 0.15
@@ -48,6 +57,7 @@ var _ride_eye_local: Vector3 = Vector3.INF
 var _riding: bool = false
 ## The vehicle's low-passed height while riding a bike; INF while not riding.
 var _ride_height: float = INF
+var _roll_now: float = 0.0
 
 
 func _process(delta: float) -> void:
@@ -57,6 +67,7 @@ func _process(delta: float) -> void:
 	_sway_time += delta
 	var is_swaying: bool = stamina.is_exhausted and Settings.camera_shake > 0.0
 	rotation.z = sin(_sway_time * SWAY_SPEED) * SWAY_ROLL if is_swaying else 0.0
+	rotation.z += _ride_roll(delta)
 	_update_ride(delta)
 
 
@@ -109,12 +120,21 @@ func _update_ride(delta: float) -> void:
 	var weight: float = _ride_eye_weight()
 	if weight > 0.0:
 		eye = eye.lerp(_steady_eye(ride, smooth, head.global_position, delta), weight)
+		eye += (Basis(Vector3.UP, yaw) * Vector3.FORWARD * SIDE_LOOK_OUT + Vector3.UP * SIDE_LOOK_UP) * smoothstep(SIDE_LOOK_FROM, SIDE_LOOK_FULL, absf(look)) * weight
 	else:
 		_ride_eye_local = Vector3.INF
 		_ride_height = INF
 		if player.seat < 2:
 			eye.y -= ride.cab_eye_drop
 	global_transform = Transform3D(Basis.from_euler(Vector3(head.global_rotation.x, yaw, rotation.z)), eye)
+
+
+## The view tips a little with a bike that is losing its balance.
+func _ride_roll(delta: float) -> float:
+	var ride: Vehicle = player.vehicle
+	var lean: float = ride.balance.lean if ride != null and is_instance_valid(ride) and not player.is_dead else 0.0
+	_roll_now = lerpf(_roll_now, -lean * RIDE_ROLL * Settings.camera_shake, 1.0 - exp(-RIDE_ROLL_FOLLOW * delta))
+	return _roll_now
 
 
 ## Where the eye goes on a bike: its low-passed place on the vehicle, carried by the interpolated

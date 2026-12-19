@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://ui/hud/hotbar.gd" id="5_hotbar"]
 [ext_resource type="Shader" path="res://ui/hud/darkness.gdshader" id="2_dark"]
 [ext_resource type="Script" path="res://ui/notebook/notebook_panel.gd" id="4_book"]
+[ext_resource type="Script" path="res://ui/hud/goal_hint.gd" id="6_goal"]
 [ext_resource type="FontFile" path="res://assets/fonts/pt_sans/PT_Sans-Web-Regular.ttf" id="3_font"]
 
 [sub_resource type="ShaderMaterial" id="dark"]
@@ -99,6 +100,12 @@ mouse_filter = 2
 bbcode_enabled = true
 fit_content = true
 horizontal_alignment = 1
+
+[node name="GoalHint" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+mouse_filter = 2
+script = ExtResource("6_goal")
 
 [node name="Notebook" type="Control" parent="."]
 anchors_preset = 15

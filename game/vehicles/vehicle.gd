@@ -87,6 +87,11 @@ var health: float = 100.0
 var is_wrecked: bool = false
 ## The model under the body.
 var _bike_look: Node3D
+## A bike's headlamp, and its balance when one hand is off the bars.
+var lamp: BikeLamp
+var balance: BikeBalance = BikeBalance.new(randf() * 60.0)
+var _one_hand_told: bool = false
+var _is_spared: bool = false
 ## Host only: how many times a monster rammed this vehicle. RAMS_TO_CRASH of them wreck it.
 var rams: int = 0
 ## What the vehicle drives on now ("road" unless the floor says otherwise).
@@ -172,6 +177,13 @@ var _seated_here: Dictionary[int, bool] = {}
 var _release_asked_for: int = -1
 ## Host: when each peer last had the seat list sent on request (milliseconds).
 var _state_sent_ms: Dictionary[int, int] = {}
+
+
+## How far a bike tips over at the limit of its balance (radians), and the steering (LimbAnimator) that means the same
+## to the other players.
+const BIKE_TILT: float = deg_to_rad(9.0)
+const SEEN_STEER: float = 0.2
+const TILT_SMOOTHING: float = 8.0
 
 
 ## A person on a bike needs a few seconds to get up to speed (14 m/s in about 4.4 s), not under two.
@@ -386,6 +398,7 @@ func _physics_process(delta: float) -> void:
 	_signal_clock = maxf(_signal_clock - delta, 0.0)
 	if is_pushed():
 		# Someone walks it: BikePush places it.
+		_bike_look.rotation.z = 0.0
 		_update_engine_sound()
 		return
 	if is_multiplayer_authority():
@@ -395,6 +408,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		global_transform = global_transform.interpolate_with(_target_pose, clampf(delta * SMOOTHING, 0.0, 1.0))
 	_sputter = maxf(_sputter - delta, 0.0)
+	if kind == Kind.BIKE:
+		_spare_from_torch(not is_wrecked and _local_rider() != null)
+		if not is_wrecked:
+			_tilt_bike(delta)
 	if not is_multiplayer_authority():
 		_sample_surface(delta)
 	_update_engine_sound()
@@ -433,6 +450,7 @@ func _simulate(delta: float) -> void:
 	var throttle: float = 0.0
 	var steer: float = 0.0
 	var brake: float = 0.0
+	var one_handed: bool = false
 	var rider: Player = _local_rider()
 	if not is_wrecked and driver() != 0 and rider != null and not rider.is_dead and seat_of(rider.get_multiplayer_authority()) == 0:
 		throttle = Input.get_axis(&"move_back", &"move_forward") if engine_ok() and _sputter <= 0.0 else 0.0
@@ -440,16 +458,24 @@ func _simulate(delta: float) -> void:
 		brake = 1.0 if Input.is_action_pressed(&"jump") else 0.0
 		if kind == Kind.BIKE:
 			steer *= VehicleRules.bike_steer_factor(surface)
+			one_handed = holds_torch(rider)
 		elif rider.view_yaw_offset != 0.0 and rider.inventory.held_item() != null and ItemTools.handler_of(rider.inventory.held_item()) != null:
 			# The solo driver who looks back to shoot steers at half strength (M12.6).
 			steer *= 0.5
+	if kind == Kind.BIKE:
+		_balance(one_handed, steer, delta, rider)
+		if one_handed:
+			steer *= BikeBalance.STEER
+		if balance.foot_left > 0.0:
+			throttle = 0.0
+			brake = maxf(brake, BikeBalance.FOOT_BRAKE)
 	var before: float = speed
 	speed = next_speed(speed, throttle, brake, delta, acceleration, max_speed, reverse_speed, braking, drag)
-	speed = cap_speed(speed, surface_speed_cap(kind, surface, max_speed), delta)
+	speed = cap_speed(speed, surface_speed_cap(kind, surface, max_speed * (BikeBalance.PACE if one_handed else 1.0)), delta)
 	if _sputter > 0.0:
 		# The engine coughs its last: the speed fades to nothing.
 		speed = cap_speed(speed, 0.0, delta)
-	rotate_y(yaw_change(steer, speed, max_speed, steer_rate, delta))
+	rotate_y(yaw_change(steer, speed, max_speed, steer_rate, delta) + balance.yaw_rate() * delta)
 	var forward: Vector3 = -global_basis.z
 	velocity.x = forward.x * speed
 	velocity.z = forward.z * speed
@@ -748,6 +774,8 @@ func _apply_wreck() -> void:
 	is_wrecked = true
 	if kind == Kind.BIKE:
 		_fall_over()
+		if lamp != null:
+			lamp.set_lit(false)
 	for lamp: SpotLight3D in _lights:
 		lamp.visible = false
 	lights_on = false
@@ -765,6 +793,43 @@ func _fall_over() -> void:
 		(get_node(BikePush.NODE_NAME) as BikePush).release()
 	limb.set_process(false)
 	lay_down(_bike_look)
+
+
+## True when a rider has the torch in one hand, so only the other one holds the bars. Known on every peer.
+static func holds_torch(rider: Player) -> bool:
+	return (rider.get_node(^"%Animator") as CharacterAnimator).light_on
+
+
+## One tick of the balance on the rider's own peer.
+func _balance(one_handed: bool, steer: float, delta: float, rider: Player) -> void:
+	var lost: bool = balance.step(one_handed, speed, steer, delta)
+	if one_handed and not _one_hand_told and speed > BikeBalance.MIN_SPEED:
+		_one_hand_told = true
+		rider.show_message("MSG_BIKE_ONE_HAND")
+	if lost:
+		rider.show_message("MSG_BIKE_FOOT_DOWN")
+
+
+## A bike held with one hand leans as it wobbles: the rider's peer knows the lean, the others read it off its turning.
+func _tilt_bike(delta: float) -> void:
+	var lean: float = 0.0
+	if is_multiplayer_authority():
+		lean = balance.lean
+	elif driver() != 0:
+		for player: Player in _players():
+			if player.get_multiplayer_authority() == driver() and holds_torch(player):
+				lean = clampf(-limb.steer / SEEN_STEER, -1.0, 1.0)
+	_bike_look.rotation.z = lerpf(_bike_look.rotation.z, -lean * BIKE_TILT, clampf(delta * TILT_SMOOTHING, 0.0, 1.0))
+
+
+## The viewer's own torch starts right above their bars and would burn them white: their bike is lit like their own
+## hands, by what comes back of the beam (Flashlight.spare_own_body).
+func _spare_from_torch(is_own: bool) -> void:
+	if is_own == _is_spared:
+		return
+	_is_spared = is_own
+	for node: Node in _bike_look.find_children("*", "GeometryInstance3D", true, false):
+		(node as GeometryInstance3D).layers = CharacterAnimator.OWN_BODY_LAYER if is_own else 1
 
 
 ## The model of a bike as it lies after she broke it (also Arman's, which is no vehicle).
@@ -1526,11 +1591,12 @@ func _build_body() -> void:
 	var model: Node3D = own_body if own_body != null else PsxMaterial.spawn(BIKE_MODEL if kind == Kind.BIKE else CAR_MODEL)
 	add_child(model)
 	_bike_look = model
-	limb = LimbAnimator.attach(model, self, LimbAnimator.Kind.BICYCLE if kind == Kind.BIKE else LimbAnimator.Kind.CAR)
 	if kind == Kind.BIKE:
 		RideMarkers.add_bike(model)
+		lamp = BikeLamp.add_to(model)
 	else:
 		RideMarkers.add_car(model)
+	limb = LimbAnimator.attach(model, self, LimbAnimator.Kind.BICYCLE if kind == Kind.BIKE else LimbAnimator.Kind.CAR)
 	if kind == Kind.CAR:
 		_build_lights()
 		_hood_lid = Graybox.visual(self, Vector3(1.5, 0.05, 0.9), Vector3(0.0, 1.1, -1.45), Color(0.3, 0.3, 0.2))

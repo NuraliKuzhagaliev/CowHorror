@@ -10,18 +10,22 @@ signal hold_changed(progress: float)
 ## The ray length plus the size of the largest object, with some slack for lag.
 const MAX_REQUEST_DISTANCE: float = 3.5
 
+## While the use button is held, everybody hears this often that the hand is still at it (seconds).
+const WORK_EVERY: float = 0.4
+
 @export var player: Player
 
 var focus: Interactable
 
 var _prompt_key: String = ""
 var _holding: Interactable
+var _work_clock: float = 0.0
 var _shown_progress: float = 0.0
 var _lit: Node3D
 var _glow: StandardMaterial3D = _make_glow()
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	var blocked: bool = (
 		player.is_climbing or player.input_locked or player.is_dead or player.hiding.is_in_spot()
 		or NotebookPanel.blocks_interaction()
@@ -49,15 +53,34 @@ func _physics_process(_delta: float) -> void:
 	if is_pressed != (_holding == focus):
 		_holding = focus if is_pressed else null
 		_set_hold(focus, is_pressed)
+		_work_clock = 0.0
+	if is_pressed:
+		# The hand works at it for as long as the button is held: everybody is told now and then.
+		_work_clock -= delta
+		if _work_clock <= 0.0 and is_colliding():
+			_work_clock = WORK_EVERY
+			(player.get_node(^"Sync") as PlayerSync).gesture(&"work", get_collision_point())
 
 
 func _use(target: Interactable) -> void:
 	var reached: Vector3 = get_collision_point() if is_colliding() else (target.get_parent() as Node3D).global_position
-	(player.get_node(^"Sync") as PlayerSync).gesture(&"interact", reached)
+	(player.get_node(^"Sync") as PlayerSync).gesture(gesture_of(target), reached)
 	if target.is_local or multiplayer.is_server():
 		target.interact(player)
 	else:
 		_request_interact.rpc_id(1, target.get_path())
+
+
+## What the hand does for this: takes an item, works a door by its handle, or just touches it.
+static func gesture_of(target: Interactable) -> StringName:
+	if target.get_parent() is WorldItem:
+		return &"take"
+	var node: Node = target.get_parent()
+	while node != null and node is Node3D:
+		if node is Door:
+			return &"door"
+		node = node.get_parent()
+	return &"interact"
 
 
 func _set_hold(target: Interactable, is_holding: bool) -> void:

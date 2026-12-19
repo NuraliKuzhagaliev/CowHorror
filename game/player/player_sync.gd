@@ -4,6 +4,8 @@ extends MultiplayerSynchronizer
 
 ## Another player's flashlight casts shadows only this close to the viewer.
 const SHADOW_DISTANCE: float = 20.0
+## What a body may be told to do with its hands.
+const GESTURES: Array[StringName] = [&"throw", &"interact", &"door", &"take", &"work", &"climb"]
 ## A gesture's target point further than this from the body is ignored.
 const MAX_GESTURE_POINT_DISTANCE: float = 8.0
 ## Moving further than this in one physics tick is not animated.
@@ -93,7 +95,7 @@ func gesture(clip: StringName, point: Vector3 = Vector3.INF) -> void:
 
 @rpc("authority", "call_local", "unreliable")
 func _apply_gesture(clip: StringName, point: Vector3) -> void:
-	if clip not in [&"throw", &"interact", &"climb"]:
+	if clip not in GESTURES:
 		return
 	# A point is only believed when it is finite and near the body.
 	var near: bool = point.is_finite() and point.distance_to(player.global_position) <= MAX_GESTURE_POINT_DISTANCE
