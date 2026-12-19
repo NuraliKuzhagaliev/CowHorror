@@ -69,7 +69,7 @@ static func label_of(action: StringName) -> String:
 			code = DisplayServer.keyboard_get_keycode_from_physical(code)
 		return OS.get_keycode_string(code)
 	if event is InputEventMouseButton:
-		return "Mouse %d" % (event as InputEventMouseButton).button_index
+		return TranslationServer.translate(&"UI_MOUSE_BUTTON") % (event as InputEventMouseButton).button_index
 	return "-"
 
 

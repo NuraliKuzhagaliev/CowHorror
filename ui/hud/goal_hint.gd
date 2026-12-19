@@ -43,6 +43,15 @@ func _ready() -> void:
 	_place()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and _label != null:
+		_write()
+
+
+func _write() -> void:
+	_label.text = tr("HINT_GOALS") % ControlBindings.label_of(&"notebook")
+
+
 ## True while the card is called in.
 func is_called() -> bool:
 	return _left > 0.0
@@ -64,7 +73,7 @@ func advance(delta: float, objective: String, may_show: bool, book_open: bool) -
 		if waited >= _next:
 			_rest(AGAIN)
 			_left = SHOWN
-			_label.text = tr("HINT_GOALS") % ControlBindings.label_of(&"notebook")
+			_write()
 	_out = move_toward(_out, 1.0 if _left > 0.0 else 0.0, delta / SLIDE)
 	_place()
 

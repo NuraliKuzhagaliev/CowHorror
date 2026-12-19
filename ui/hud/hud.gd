@@ -28,6 +28,11 @@ var _watched_deaths: DeathDirector
 
 var _player: Player
 var _was_dead: bool = false
+## What is on screen, as keys: the words are written again when the language changes.
+var _prompt_key: String = ""
+var _message_key: String = ""
+var _message_names: Array = []
+var _line: Dictionary = {}
 
 
 func _enter_tree() -> void:
@@ -35,12 +40,22 @@ func _enter_tree() -> void:
 	add_to_group(CutscenePlayer.HUD_GROUP)
 
 
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_TRANSLATION_CHANGED or not is_node_ready():
+		return
+	_write_prompt()
+	_write_message()
+	_write_subtitle()
+	if _player != null:
+		_show_inventory(_player.inventory)
+
+
 func _process(delta: float) -> void:
 	_fps.visible = OS.is_debug_build()
 	_fps.text = "%d FPS" % Engine.get_frames_per_second()
 	var is_dead: bool = _player != null and _player.is_dead
 	if _was_dead and not is_dead:
-		_prompt.text = ""
+		_on_prompt_changed("")
 	_was_dead = is_dead
 	if is_dead:
 		var watched: Player = _player.spectator.target()
@@ -80,7 +95,7 @@ func bind(player: Player) -> void:
 ## Forgets the player, who is about to be removed.
 func unbind() -> void:
 	_stamina = null
-	_prompt.text = ""
+	_on_prompt_changed("")
 	_slots.show_slots(PackedStringArray(["", "", "", ""]), 0, "")
 	_player = null
 	_ring.visible = false
@@ -93,12 +108,16 @@ func _on_hold_changed(progress: float) -> void:
 
 
 func _on_prompt_changed(prompt_key: String) -> void:
-	_prompt.text = "" if prompt_key.is_empty() else "[E] %s" % tr(prompt_key)
+	_prompt_key = prompt_key
+	_write_prompt()
+
+
+func _write_prompt() -> void:
+	_prompt.text = "" if _prompt_key.is_empty() else "[E] %s" % tr(_prompt_key)
 
 
 func _on_message_requested(message_key: String) -> void:
-	# A message may name the steering keys, whatever they are bound to.
-	show_message(tr(message_key).format({"left": ControlBindings.label_of(&"move_left"), "right": ControlBindings.label_of(&"move_right")}))
+	show_message(message_key)
 
 
 ## The four slots with the chosen one raised; a heavy item replaces them with one wide slot.
@@ -118,10 +137,17 @@ func _show_inventory(inventory: Inventory) -> void:
 	_slots.show_slots(names, model.selected, "")
 
 
-## Subtitles of what characters say, with the speaker's name in their colour.
-func show_subtitle(speaker_name: String, text: String, colour: Color) -> void:
-	_subtitle.text = "[font_size=%d][color=#%s]%s:[/color] %s[/font_size]" % [roundi(16.0 * Settings.subtitle_size), colour.to_html(false), speaker_name, text]
-	_subtitle_left = maxf(SUBTITLE_MIN_SECONDS, text.length() * SUBTITLE_SECONDS_PER_LETTER)
+## Subtitles of what characters say, with the speaker's name in their colour. Both are translation keys.
+func show_subtitle(speaker_key: String, line_key: String, colour: Color) -> void:
+	_line = {"speaker": speaker_key, "text": line_key, "colour": colour}
+	_write_subtitle()
+	_subtitle_left = maxf(SUBTITLE_MIN_SECONDS, tr(line_key).length() * SUBTITLE_SECONDS_PER_LETTER)
+
+
+func _write_subtitle() -> void:
+	if _line.is_empty():
+		return
+	_subtitle.text = "[font_size=%d][color=#%s]%s:[/color] %s[/font_size]" % [roundi(16.0 * Settings.subtitle_size), (_line["colour"] as Color).to_html(false), tr(_line["speaker"]), tr(_line["text"])]
 
 
 func _watch_deaths() -> void:
@@ -137,7 +163,7 @@ func _on_fade(to_black: bool, seconds: float) -> void:
 
 func _on_doom(is_doomed: bool) -> void:
 	if is_doomed:
-		show_message(tr("MSG_DOOM"))
+		show_message("MSG_DOOM")
 
 
 func _watch_dialogue() -> void:
@@ -146,7 +172,15 @@ func _watch_dialogue() -> void:
 		_watched.line_played.connect(show_subtitle)
 
 
-## A short line in the lower part of the screen.
-func show_message(text: String) -> void:
-	_message.text = text
+## A short line in the lower part of the screen: a translation key, and the keys of the names it mentions (%s).
+func show_message(key: String, names: Array = []) -> void:
+	_message_key = key
+	_message_names = names
+	_write_message()
 	_message_left = MESSAGE_SECONDS
+
+
+func _write_message() -> void:
+	# A message may name the steering keys, whatever they are bound to.
+	var text: String = tr(_message_key).format({"left": ControlBindings.label_of(&"move_left"), "right": ControlBindings.label_of(&"move_right")})
+	_message.text = text if _message_names.is_empty() else text % _message_names.map(tr)

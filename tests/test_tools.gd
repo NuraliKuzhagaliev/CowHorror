@@ -100,7 +100,7 @@ func test_the_first_rung_is_spoken_by_a_living_player() -> void:
 	hints.advance(0.0)
 	hints.advance(181.0)
 	assert_eq(heard.size(), 1, "one subtitle")
-	assert_eq(heard[0], tr("HINT_LOCK_1"))
+	assert_eq(heard[0], "HINT_LOCK_1", "a key: every player reads it in their own language")
 
 
 func test_progress_resets_the_clock() -> void:

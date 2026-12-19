@@ -14,6 +14,7 @@ var _label: Label
 var _button: Button
 var _cards: Array = []
 var _next_card: int = 0
+var _is_summary: bool = false
 
 
 static func show_on(parent: Node, picked: StringName, summary: Dictionary) -> EndingScreen:
@@ -61,7 +62,7 @@ func _ready() -> void:
 	_label.add_theme_font_size_override(&"font_size", 26)
 	column.add_child(_label)
 	_button = Button.new()
-	_button.text = tr("END_TO_MENU")
+	_button.text = "END_TO_MENU"
 	_button.visible = false
 	_button.pressed.connect(_close)
 	column.add_child(_button)
@@ -69,12 +70,17 @@ func _ready() -> void:
 	_show_next()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and _is_summary:
+		_label.text = summary_text(stats, tr)
+
+
 func _show_next() -> void:
 	if _next_card < _cards.size():
 		var key: String = String(_cards[_next_card])
 		if key == "END_C_2" and bool(stats.get("burned", false)):
 			key = "C5_END_C_2_BURNED"
-		_label.text = tr(key)
+		_label.text = key
 		_next_card += 1
 		_label.modulate.a = 0.0
 		var tween: Tween = create_tween()
@@ -83,6 +89,7 @@ func _show_next() -> void:
 		tween.tween_property(_label, "modulate:a", 0.0, 0.8)
 		tween.tween_callback(_show_next)
 		return
+	_is_summary = true
 	_label.text = summary_text(stats, tr)
 	_label.modulate.a = 1.0
 	_button.visible = true

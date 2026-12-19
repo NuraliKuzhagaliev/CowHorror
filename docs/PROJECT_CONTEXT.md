@@ -315,3 +315,31 @@ The barn kit in the same archive was not used (left to the friend's map work).
   `CowVoice.speaker_gain` or `tools/audio/cow_levels.py` against the night bed (-29 LUFS).
 - Measure a body's speed over 0.1 s, not from frame to frame: between two physics steps it does not move.
 - Invisible walls (map bounds, barriers) block rays: a sight check must skip them (`CowSight.is_clear`).
+
+## Language setting and goals for every player (2026-12-20, branch `claude/ui-language-goals-a3eabe`)
+
+- **Why friends saw no goals**: `Main` added its directors (`Notebook`, `DialogueDirector`, `CheckpointService`, `MonsterDirector`,
+  `HintDirector`, `DeathDirector`, `ChapterDirector`) without names. Godot then makes up `@Node@382` from a counter that depends on
+  everything built before, for example the "Endings found" line of the main menu. Two players with different profiles got different
+  paths, so nothing these nodes sent arrived: goals, notebook, hint pages, barks, title cards, death fades, story flags, the seed.
+  Two copies started by a test with one profile have equal counters, which is why tests never saw it.
+- **Rule**: a node with `@rpc` methods that is added from code always gets a name first (`Main._add_system`).
+  `tests/test_goals_two_peers.gd` fails when one in `Main` has none; the levels of all four chapters were checked by hand.
+- A joiner takes the host's notebook whole; leaving a session empties it. Joining after Start stays refused (`MSG_ALREADY_STARTED`).
+- **Language**: `Settings.language` ("" = never chosen: the system's, else English), `Settings.choose_language("ru")`, first row of the
+  settings menu, so in the main menu and in the pause menu. It is each player's own.
+- **Keys, not words**: over the network, in signals and in controls. `DialogueDirector.line_played`, `Hud.show_message`,
+  `MainMenu.show_status` and `ChapterCard` take translation keys. A text with numbers in it is written again on
+  `NOTIFICATION_TRANSLATION_CHANGED`. `tests/test_language.gd` also checks that every CSV row has both languages and equal blanks.
+- The rows of the settings menu scroll, so that its title and buttons stay on screen at 1280x720.
+- QA bot: `run=net_goals` (two copies; give them different `APPDATA` folders) and `run=language` (pictures). Use `port=<number>` with
+  plain `host` / `join`: without it a copy joins whatever else hosts on 24680 on this computer.
+- `run=net_caught` (two copies): the client dies; body, doom, black screen, revival at the checkpoint and walking are checked on both
+  sides. The joining copy builds 37 extra nodes first, so made-up names differ even with equal profiles.
+- **Screen** (`core/screen_mode.gd`, `ui/menus/screen_choice.gd`, second row of the settings): full screen or a window that fits on the
+  player's screen, 960x540 to 4K; F11 and Alt+Enter switch. Full screen always uses the size of the desktop: the world is drawn
+  at about 640x360 whatever the screen, so a lower size there would only blur the interface.
+- Why a friend's maximised window kept black borders: the project scales in whole steps (`stretch/scale_mode="integer"`): 2560x1440 is
+  exactly 2 x 1280x720, 1920x1080 is 1.5 x and stayed at 1280x720. `ScreenMode` sets fractional scaling when the game starts.
+- The choice is applied only when `main.tscn` is the running scene, so tools, tests and the QA bot keep their own windows. In the game
+  panel of the Godot editor the editor sets the size and the row says so (the game must run in its own window).

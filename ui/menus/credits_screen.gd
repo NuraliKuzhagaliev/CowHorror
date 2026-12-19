@@ -13,7 +13,7 @@ func _ready() -> void:
 	var box: VBoxContainer = VBoxContainer.new()
 	add_child(box)
 	var title: Label = Label.new()
-	title.text = tr("MENU_CREDITS")
+	title.text = "MENU_CREDITS"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	var text: RichTextLabel = RichTextLabel.new()
@@ -22,7 +22,7 @@ func _ready() -> void:
 	text.text = notices_text()
 	box.add_child(text)
 	var back: Button = Button.new()
-	back.text = tr("UI_BACK")
+	back.text = "UI_BACK"
 	back.pressed.connect(closed.emit)
 	box.add_child(back)
 

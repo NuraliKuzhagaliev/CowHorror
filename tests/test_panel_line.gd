@@ -381,7 +381,7 @@ func test_the_dial_opens_at_the_time_left_on_the_longest_other_relay() -> void:
 	dial.setup(_b, _player)
 	add_child_autofree(dial)
 	assert_eq(dial._seconds, 145.0, "snapped to the 5 s step of what is left")
-	assert_eq(dial._value.text, "145 s")
+	assert_eq(dial._value.text, tr("UI_SECONDS") % 145)
 	dial._change(1000.0)
 	assert_eq(dial._seconds, 240.0)
 	dial._change(-1000.0)

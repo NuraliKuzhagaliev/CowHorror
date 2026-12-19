@@ -51,7 +51,7 @@ static func _shell(level: Node3D) -> void:
 	Graybox.visual(level, Vector3(21.0, 0.15, 13.0), c + Vector3(0.0, HEIGHT + 0.3, 0.0), Color(0.45, 0.47, 0.5))
 	for side: Vector3 in [Vector3(0.0, 1.5, 6.18), Vector3(0.0, 1.5, -6.18)]:
 		Graybox.visual(level, Vector3(20.4, 0.5, 0.06), c + side, BLUE)
-	Graybox.label(level, TranslationServer.translate("N3_SIGN_POLICE"), c + Vector3(-4.5, 3.0, 6.25), 96)
+	Graybox.label(level, "N3_SIGN_POLICE", c + Vector3(-4.5, 3.0, 6.25), 96)
 
 
 static func _doors(level: Node3D) -> void:

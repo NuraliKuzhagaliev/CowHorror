@@ -5,7 +5,7 @@ var _backup: Dictionary = {}
 
 
 func before_each() -> void:
-	for key: String in ["volume_master", "volume_sfx", "mouse_sensitivity", "psx_dither", "hints"]:
+	for key: String in ["language", "volume_master", "volume_sfx", "mouse_sensitivity", "psx_dither", "hints"]:
 		_backup[key] = Settings.get(key)
 
 

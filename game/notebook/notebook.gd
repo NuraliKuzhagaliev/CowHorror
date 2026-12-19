@@ -53,6 +53,11 @@ func _apply_all(objective: String, pages: Array) -> void:
 	changed.emit()
 
 
+## This peer only: an empty notebook, when a session is over.
+func clear() -> void:
+	_apply_all("", [])
+
+
 ## Host only.
 func set_objective(key: String) -> void:
 	_apply_objective.rpc(key)
@@ -131,6 +136,5 @@ func _open_reader(entry: Dictionary) -> void:
 func _send_state(peer_id: int) -> void:
 	if not multiplayer.is_server():
 		return
-	_apply_objective.rpc_id(peer_id, objective_key)
-	for entry: Dictionary in entries:
-		_apply_note.rpc_id(peer_id, entry)
+	# All of it at once: whatever the joiner had written down in a game of their own goes away.
+	_apply_all.rpc_id(peer_id, objective_key, entries)

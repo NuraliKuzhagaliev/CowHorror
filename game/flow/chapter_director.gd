@@ -215,7 +215,7 @@ func _show_card(shown_chapter: int) -> void:
 	if _card != null and is_instance_valid(_card):
 		_card.queue_free()
 	var entry: Dictionary = Chapters.info(shown_chapter)
-	_card = ChapterCard.show_on(_ui(), tr(String(entry["title"])), tr(String(entry["subtitle"])), CARD_SECONDS)
+	_card = ChapterCard.show_on(_ui(), String(entry["title"]), String(entry["subtitle"]), CARD_SECONDS)
 
 
 @rpc("authority", "call_local", "reliable")

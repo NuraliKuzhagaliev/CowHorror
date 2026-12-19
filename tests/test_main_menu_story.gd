@@ -18,13 +18,13 @@ func after_each() -> void:
 func _labels() -> Array[String]:
 	var found: Array[String] = []
 	for node: Node in _menu.find_children("*", "Label", true, false):
-		found.append((node as Label).text)
+		found.append(tr((node as Label).text))
 	return found
 
 
 func _button(text_key: String) -> Button:
 	for node: Node in _menu.find_children("*", "Button", true, false):
-		if (node as Button).text == tr(text_key):
+		if tr((node as Button).text) == tr(text_key):
 			return node as Button
 	return null
 

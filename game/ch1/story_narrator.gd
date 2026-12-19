@@ -102,7 +102,7 @@ func _apply_line(speaker_key: String, text_key: String, colour: Color) -> void:
 	heard.append(text_key)
 	said.emit(speaker_key, text_key)
 	if DialogueDirector.current != null:
-		DialogueDirector.current.line_played.emit(tr(speaker_key), tr(text_key), colour)
+		DialogueDirector.current.line_played.emit(speaker_key, text_key, colour)
 
 
 @rpc("authority", "call_local", "reliable")

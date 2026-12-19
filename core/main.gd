@@ -66,7 +66,12 @@ func _click_when_pressed(node: Node) -> void:
 func _ready() -> void:
 	# The real game plays its scripted scenes (a level built on its own, as in a test, does not).
 	CutscenePlayer.enabled = play_scenes
-	$Screen/SubViewport.add_child(NoiseSystem.new())
+	# Only the real game: a tool or a test that builds this scene keeps the window it asked for.
+	if get_tree().current_scene == self:
+		Settings.screen_mode.apply(Settings.screen)
+	var noises: NoiseSystem = NoiseSystem.new()
+	noises.name = "NoiseSystem"
+	$Screen/SubViewport.add_child(noises)
 	if OS.is_debug_build():
 		add_child(DevFlyCam.create($Screen/SubViewport))
 	var post: ShaderMaterial = ShaderMaterial.new()
@@ -76,22 +81,22 @@ func _ready() -> void:
 	_follow_quality()
 	get_tree().node_added.connect(_click_when_pressed)
 	_show_main_menu()
-	add_child(Notebook.new())
+	_add_system(Notebook.new(), "Notebook")
 	add_child(TapeLog.new())
 	ItemTools.register_defaults()
-	add_child(DialogueDirector.new())
+	_add_system(DialogueDirector.new(), "DialogueDirector")
 	_checkpoints = CheckpointService.new()
-	add_child(_checkpoints)
+	_add_system(_checkpoints, "CheckpointService")
 	_monsters = MonsterDirector.new()
-	add_child(_monsters)
-	add_child(MusicDirector.new())
+	_add_system(_monsters, "MonsterDirector")
+	_add_system(MusicDirector.new(), "MusicDirector")
 	_hints = HintDirector.new()
-	add_child(_hints)
+	_add_system(_hints, "HintDirector")
 	_deaths = DeathDirector.new()
-	add_child(_deaths)
+	_add_system(_deaths, "DeathDirector")
 	add_child(KillDirector.new())
 	_chapters = ChapterDirector.new()
-	add_child(_chapters)
+	_add_system(_chapters, "ChapterDirector")
 	_chapters.level_requested.connect(_go_to_level)
 	_chapters.game_finished.connect(_back_to_main_menu)
 	_deaths.restart_requested.connect(_restart_team)
@@ -111,7 +116,7 @@ func _ready() -> void:
 	Net.steam.lobby_joined.connect(_on_lobby_joined)
 	Net.steam.invite_accepted.connect(_on_invite_accepted)
 	Net.steam.failed.connect(_drop_to_solo)
-	_menu.connect(&"leave_requested", _return_to_solo.bind("Solo"))
+	_menu.connect(&"leave_requested", _return_to_solo.bind("DEV_SOLO"))
 	Net.started.connect(_on_game_started)
 	Net.player_left.connect(_on_player_left)
 	# Deferred: the connection must not be closed while its own packet is being read.
@@ -122,11 +127,18 @@ func _ready() -> void:
 	_menu.connect(&"next_level_requested", _next_level)
 	(%PauseMenu as PauseMenu).main_menu_requested.connect(_leave_to_main_menu)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
-	multiplayer.connected_to_server.connect(_menu.call.bind(&"show_status", "Connected"))
+	multiplayer.connected_to_server.connect(_menu.call.bind(&"show_status", "NET_CONNECTED"))
 	multiplayer.connection_failed.connect(_drop_to_solo.bind("MSG_CONNECT_FAILED"))
 	multiplayer.server_disconnected.connect(_drop_to_solo.bind("MSG_HOST_LEFT"))
 	_spawn(1)
 	_apply_command_line()
+
+
+## A node that talks to the other peers needs the same path on every peer. Without a name Godot makes one up from a counter
+## (@Node@382), which depends on how many buttons the main menu had, and then nothing the host sends arrives.
+func _add_system(system: Node, system_name: String) -> void:
+	system.name = system_name
+	add_child(system)
 
 
 func _exit_tree() -> void:
@@ -142,26 +154,26 @@ func _describe_connection() -> String:
 	var peer: MultiplayerPeer = multiplayer.multiplayer_peer
 	if peer is OfflineMultiplayerPeer:
 		# Playing alone there is nothing to say; the words are for the development menu.
-		return "NOT CONNECTED (Host or Join)" if PauseMenu.dev_open else ""
+		return tr("NET_OFFLINE") if PauseMenu.dev_open else ""
 	if peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
-		return "CONNECTING..."
+		return tr("NET_CONNECTING")
 	var count: int = Net.registry.entries.size()
-	var text: String = "HOST, players: %d" % count
+	var text: String = tr("NET_HOST_LINE") % count
 	if not multiplayer.is_server():
-		text = "JOINED, players: %d" % count
+		text = tr("NET_JOINED_LINE") % count
 		# Steam does not report a ping.
 		var ping: int = Net.ping_ms(1)
 		if ping >= 0:
-			text += ", ping: %d ms" % ping
+			text += tr("NET_PING") % ping
 	# Voices come from the characters, so there is none before the game starts.
 	if Net.steam.is_available and Net.is_started:
 		match Settings.voice_mode:
 			Settings.VoiceMode.PUSH_TO_TALK:
-				text += "  |  MIC ON" if Input.is_action_pressed(VoiceChat.ACTION) else "  |  hold V to talk"
+				text += "  |  " + (tr("NET_MIC_ON") if Input.is_action_pressed(VoiceChat.ACTION) else tr("NET_MIC_HOLD") % ControlBindings.label_of(VoiceChat.ACTION))
 			Settings.VoiceMode.OPEN_MIC:
-				text += "  |  MIC OPEN"
+				text += "  |  " + tr("NET_MIC_OPEN")
 			Settings.VoiceMode.OFF:
-				text += "  |  mic off"
+				text += "  |  " + tr("NET_MIC_OFF")
 	return text
 
 
@@ -183,38 +195,38 @@ func _apply_command_line() -> void:
 func _host() -> void:
 	if _is_in_session():
 		return
-	_return_to_solo("Solo")
+	_return_to_solo("DEV_SOLO")
 	var error: Error = Net.host()
 	if error != OK:
-		_menu.call(&"show_status", "Could not host: " + error_string(error))
-		_hud.show_message(tr("MSG_HOST_FAILED"))
-		_back_to_menu_because.call_deferred(tr("MSG_HOST_FAILED"))
+		_menu.call(&"show_status", "MSG_HOST_FAILED")
+		_hud.show_message("MSG_HOST_FAILED")
+		_back_to_menu_because.call_deferred("MSG_HOST_FAILED")
 		return
 	_enter_lobby()
-	_menu.call(&"show_status", "Hosting")
+	_menu.call(&"show_status", "NET_HOSTING")
 
 
 func _join(address: String) -> void:
 	if _is_in_session():
 		return
-	_return_to_solo("Solo")
+	_return_to_solo("DEV_SOLO")
 	var error: Error = Net.join(address)
 	if error != OK:
-		_menu.call(&"show_status", "Could not join: " + error_string(error))
-		_hud.show_message(tr("MSG_CONNECT_FAILED"))
-		_back_to_menu_because.call_deferred(tr("MSG_CONNECT_FAILED"))
+		_menu.call(&"show_status", "MSG_CONNECT_FAILED")
+		_hud.show_message("MSG_CONNECT_FAILED")
+		_back_to_menu_because.call_deferred("MSG_CONNECT_FAILED")
 		return
 	# The host spawns everyone, including us, after the lobby.
 	_enter_lobby()
-	_menu.call(&"show_status", "Connecting...")
+	_menu.call(&"show_status", "NET_CONNECTING")
 
 
 ## A Steam game starts in two steps: first Steam makes the lobby, then we host on it.
 func _host_steam() -> void:
 	if _is_in_session():
 		return
-	_return_to_solo("Solo")
-	_menu.call(&"show_status", "Creating a Steam lobby...")
+	_return_to_solo("DEV_SOLO")
+	_menu.call(&"show_status", "NET_STEAM_LOBBY")
 	Net.steam.create_lobby()
 
 
@@ -224,7 +236,7 @@ func _on_lobby_created(lobby_id: int) -> void:
 		_drop_to_solo("MSG_HOST_FAILED")
 		return
 	_enter_lobby()
-	_menu.call(&"show_status", "Hosting on Steam")
+	_menu.call(&"show_status", "NET_HOSTING_STEAM")
 
 
 ## Leaving a game ends it for everyone when we host, so ask first.
@@ -249,8 +261,8 @@ func _on_invite_accepted(lobby_id: int) -> void:
 
 ## An accepted invitation takes us out of whatever we were doing.
 func _join_steam(lobby_id: int) -> void:
-	_return_to_solo("Solo")
-	_menu.call(&"show_status", "Joining through Steam...")
+	_return_to_solo("DEV_SOLO")
+	_menu.call(&"show_status", "NET_STEAM_JOINING")
 	Net.steam.join_lobby(lobby_id)
 
 
@@ -259,7 +271,7 @@ func _on_lobby_joined(lobby_id: int) -> void:
 		_drop_to_solo("MSG_CONNECT_FAILED")
 		return
 	_enter_lobby()
-	_menu.call(&"show_status", "Connecting...")
+	_menu.call(&"show_status", "NET_CONNECTING")
 	# Steam does not give up by itself.
 	var attempt: MultiplayerPeer = multiplayer.multiplayer_peer
 	await get_tree().create_timer(STEAM_CONNECT_SECONDS).timeout
@@ -274,7 +286,7 @@ func _on_lobby_joined(lobby_id: int) -> void:
 func _is_in_session() -> bool:
 	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		return false
-	_menu.call(&"show_status", "Press Leave first")
+	_menu.call(&"show_status", "NET_LEAVE_FIRST")
 	return true
 
 
@@ -282,6 +294,7 @@ func _return_to_solo(status: String) -> void:
 	_solo_load += 1
 	Net.leave()
 	_deaths.abandon()
+	Notebook.current.clear()
 	_lobby.visible = false
 	_remove_players()
 	_loader.cancel()
@@ -339,17 +352,17 @@ func _ensure_main_menu() -> void:
 
 
 ## The player is back at the first screen, with the reason on it. Deferred: the old menu may be closing right now.
-func _back_to_menu_because(text: String) -> void:
+func _back_to_menu_because(key: String) -> void:
 	_ensure_main_menu()
 	for child: Node in $UI.get_children():
 		if child is MainMenu and (child as MainMenu).visible:
-			(child as MainMenu).show_status(text)
+			(child as MainMenu).show_status(key)
 
 
 ## The pause menu's way out: the session is over, the save stays.
 func _leave_to_main_menu() -> void:
 	_chapters.close_screens()
-	_return_to_solo("Solo")
+	_return_to_solo("DEV_SOLO")
 	_ensure_main_menu()
 
 
@@ -403,7 +416,7 @@ func _back_to_main_menu() -> void:
 	# The run is over: its save, hints and dead players must not leak into the next one.
 	if multiplayer.is_server():
 		_forget_the_old_run()
-	_return_to_solo("Solo")
+	_return_to_solo("DEV_SOLO")
 	_build_main_menu()
 
 
@@ -541,10 +554,10 @@ func _continue() -> void:
 	var result: Dictionary = SaveData.load_save(SaveData.PATH, LEVELS.size())
 	if not result["ok"]:
 		var key: String = result["error"]
-		_menu.call(&"show_status", tr(key))
-		_hud.show_message(tr(key))
+		_menu.call(&"show_status", key)
+		_hud.show_message(key)
 		if multiplayer.multiplayer_peer is OfflineMultiplayerPeer and _level_index == 0:
-			_back_to_menu_because.call_deferred(tr(key))
+			_back_to_menu_because.call_deferred(key)
 		return
 	_enter_saved_game(result["save"] as Dictionary)
 
@@ -552,7 +565,7 @@ func _continue() -> void:
 ## Host only: everyone goes back to the last checkpoint.
 func _reload_checkpoint() -> void:
 	if _checkpoints.last.is_empty():
-		_hud.show_message(tr("MSG_NO_SAVE"))
+		_hud.show_message("MSG_NO_SAVE")
 		return
 	_enter_saved_game(_checkpoints.last)
 
@@ -579,7 +592,7 @@ func _enter_saved_game(save: Dictionary) -> void:
 		# In the lobby: the game starts with this save (and its seed) when the host presses Start.
 		Net.next_seed = saved_seed
 		_restore_pending = save
-		_menu.call(&"show_status", "Save loaded: press Start")
+		_menu.call(&"show_status", "NET_SAVE_LOADED")
 
 
 func _restore_when_bodies_are_there(save: Dictionary) -> void:
@@ -600,15 +613,15 @@ func _on_loading_changed(is_loading: bool) -> void:
 
 
 func _drop_to_solo(message_key: String) -> void:
-	_return_to_solo("Solo")
+	_return_to_solo("DEV_SOLO")
 	# Everybody goes back to the menu, even from under an ending screen (GDD section 16).
 	_chapters.close_screens()
-	_back_to_menu_because.call_deferred(tr(message_key))
-	_hud.show_message(tr(message_key))
+	_back_to_menu_because.call_deferred(message_key)
+	_hud.show_message(message_key)
 
 
 func _on_player_left(character: int) -> void:
-	_hud.show_message(tr("MSG_PLAYER_LEFT") % tr(PlayerRegistry.CHARACTERS[character]))
+	_hud.show_message("MSG_PLAYER_LEFT", [PlayerRegistry.CHARACTERS[character]])
 
 
 ## Host only: creates a player here and on every client.
