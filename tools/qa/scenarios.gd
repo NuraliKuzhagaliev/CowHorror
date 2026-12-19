@@ -1706,3 +1706,97 @@ func farm_hunted() -> void:
 			bot.log_("TAKEN after %d s" % index)
 			break
 	bot.shot("hunted")
+
+
+## The torch's beam on the steppe's ground at night, and what is in the hand: level, down, with and without its shadow.
+func beam() -> void:
+	await bot.click("MENU_SOLO")
+	await bot.wait(1.0)
+	bot.main.call(&"_go_to_level", 13)
+	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe level")
+	await bot.wait(3.0)
+	bot.story().set_physics_process(false)
+	if bot.player().vehicle != null:
+		bot.player().vehicle.request_exit()
+	await bot.wait(1.0)
+	await bot.tap(&"flashlight")
+	var torch: Light3D = bot.player().get_node(^"%Flashlight") as Light3D
+	for place: Vector3 in _m([bot.until if bot.until != "" else "marker_slide_bottom_04"]):
+		bot.teleport(place + Vector3.UP * 0.3)
+		await bot.wait(1.0)
+		for up: float in [-6.0, -18.0, -35.0]:
+			torch.shadow_enabled = true
+			await _look_round("beam%d" % int(-up), 60.0, up)
+		torch.shadow_enabled = false
+		await _look_round("beam18_no_shadow", 60.0, -18.0)
+
+
+## Riding in the steppe: both hands, then the torch in one of them with nobody steering, then with somebody who does; the
+## top speed beside the friend's, the lost balance and the card that tells of the goals.
+func one_hand() -> void:
+	await bot.click("MENU_SOLO")
+	await bot.wait(1.0)
+	bot.main.call(&"_go_to_level", 13)
+	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe level")
+	await bot.wait(3.0)
+	var me: Player = bot.player()
+	if me.vehicle == null:
+		await bot.mount()
+	var bike: Vehicle = me.vehicle
+	if bike == null:
+		bot.log_("no bike under the rider")
+		return
+	var friend: RoadFriend = (bot.story() as SteppeStory).friend
+	var torch: Flashlight = me.get_node(^"%Flashlight") as Flashlight
+	if torch.is_on:
+		await bot.tap(&"flashlight")
+	await bot.shot("seat")
+	bot.key(&"move_forward", true)
+	var fastest: Vector2 = Vector2.ZERO
+	for i: int in 12:
+		await _keep_straight(bike, friend, 0.5, 1.0)
+		fastest = fastest.max(Vector2(absf(bike.speed), friend.speed))
+	bot.log_("two hands: bike %.2f, friend %.2f m/s, lean %.2f" % [fastest.x, fastest.y, bike.balance.lean])
+	await bot.shot("two_hands")
+	await bot.tap(&"flashlight")
+	await _keep_straight(bike, friend, 1.0, 0.0)
+	await bot.shot("torch_out")
+	var clock: float = 0.0
+	while bike.balance.foot_left <= 0.0 and clock < 15.0:
+		await bot.frames_(1)
+		clock += bot.get_process_delta_time()
+	bot.log_("nobody steers: foot down %s after %.1f s, lean %.2f" % [bike.balance.foot_left > 0.0, clock, bike.balance.lean])
+	await bot.wait(0.4)
+	await bot.shot("foot_down")
+	bot.log_("speed after it: %.2f" % bike.speed)
+	var lost: int = 0
+	fastest = Vector2.ZERO
+	for i: int in 40:
+		await _keep_straight(bike, friend, 0.4, 1.0)
+		fastest = fastest.max(Vector2(absf(bike.speed), friend.speed))
+		lost += 1 if bike.balance.foot_left > 0.0 else 0
+	bot.log_("16 s of steering against it: lost %d times, fastest %.2f" % [lost, fastest.x])
+	bot.key(&"move_forward", false)
+	var card: GoalHint = bot.get_tree().root.find_child("GoalHint", true, false) as GoalHint
+	card.waited = GoalHint.WAIT - 0.5
+	await bot.wait(1.5)
+	await bot.shot("goal_card")
+	bot.key(&"notebook", true)
+	await bot.wait(0.7)
+	await bot.shot("goal_open")
+	bot.key(&"notebook", false)
+
+
+## Holds a bike behind the friend: steers for the way the friend goes and, with `against` 1, also against its own lean.
+func _keep_straight(bike: Vehicle, friend: RoadFriend, seconds: float, against: float) -> void:
+	var clock: float = 0.0
+	while clock < seconds:
+		var to: Vector3 = friend.global_position - friend.global_basis.z * 6.0 - bike.global_position
+		var off: float = angle_difference(bike.global_rotation.y, atan2(-to.x, -to.z))
+		var wish: float = (-off * 2.0 - bike.balance.lean * 1.5) * against
+		bot.key(&"move_left", wish < -0.2)
+		bot.key(&"move_right", wish > 0.2)
+		await bot.frames_(1)
+		clock += bot.get_process_delta_time()
+	bot.key(&"move_left", false)
+	bot.key(&"move_right", false)

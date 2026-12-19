@@ -7,7 +7,7 @@ extends Node
 const MAIN: PackedScene = preload("res://core/main.tscn")
 const KEYS: Dictionary[StringName, Key] = {
 	&"move_forward": KEY_W, &"move_back": KEY_S, &"move_left": KEY_A, &"move_right": KEY_D, &"sprint": KEY_SHIFT,
-	&"jump": KEY_SPACE, &"interact": KEY_E, &"flashlight": KEY_F, &"headlights": KEY_L, &"pause": KEY_ESCAPE,
+	&"jump": KEY_SPACE, &"interact": KEY_E, &"flashlight": KEY_F, &"notebook": KEY_TAB, &"headlights": KEY_L, &"pause": KEY_ESCAPE,
 }
 const SPIKE_MS: float = 25.0
 
