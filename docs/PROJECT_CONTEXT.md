@@ -260,3 +260,22 @@ The barn kit in the same archive was not used (left to the friend's map work).
   night the moon is seen but lights next to nothing (0.03-0.12), the ambient light is about half of what it was, so the
   flashlight matters. A figure that must be seen in the dark gets `FigureLight`: a light that reaches only it, never the ground.
   `run=looks` of the QA bot photographs the sunset and every night.
+
+## Maps v8.1 of the map author (2026-12-19, branch `feat/maps-v8`)
+
+- **In the game**: the start, the station with the broken bridge, the steppe with the river, the barn kit, 12 vehicles. The author's
+  notes: `docs/ASSETS_riverside.md`, `ASSETS_steppe.md`, `ASSETS_vehicles.md`. **Not in the game**: the farm (location 4, chapter 2).
+- **The author wrote for another script** (points 13-23: a ball of darkness, bursting lamps, a stress effect) that the project does not
+  have. The maps stand under the story as it is; `SteppeKit.NOT_PLAYED` takes the props of that script out, `OWN_MARKS` puts back four
+  markers the author removed and the story uses.
+- **Cars** (`game/riverside/city_traffic.gd`): scenery that every peer drives by itself, so two players may see different cars. They
+  keep to the lights, keep their distance and brake for players, bikes and Arman. They are solid for players and bikes only
+  (physics layer 6, `CityTraffic.CAR_LAYER`) and stop dead before a body, so they never push or pin anybody.
+- **The bridge** (`game/story/road/bridge_collapse.gd`): Arman hops down onto the sunken span, and so do the players. When everybody is
+  over, the edge behind them falls and the way back is closed (the host decides); bikes still missing after 25 s, and any bike
+  left on the falling edge, are put at the foot of the hill.
+- **The author's invisible wall on the bridge** ran slantwise through the gap between the concrete blocks and left the holes open.
+  `RiversideKit.BRIDGE_SIDE_WAY` leads it round the holes. It must start behind the block: where it stuck out it caught the handlebar.
+- **Small cracks in the ground** are closed by `PLUGS` in `riverside_road.gd`; the flood test of the map finds new ones.
+- **The river** flows (`RiverWater`, `psx_water.gdshader`). The signs of the model glow three times over; `NEON_GLOW` calms them.
+- The QA bot has `bridge` (only the crossing) and `gap` (the blocks from six sides, on foot and with the bike in hand).

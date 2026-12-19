@@ -61,20 +61,7 @@ func riverside() -> void:
 	await _back_out()
 	await bot.mount()
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.TO_BRIDGE, 20.0, "TO_BRIDGE")
-	await bot.go(_world(RiversideStory.ROUTE_BACK), 2.5, false, func() -> bool: return bot.player().vehicle == null)
-	bot.log_("at the bridge, pushing: %s" % bot.player().is_pushing())
-	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(4)), 2.0)
-	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CROSSING, 40.0, "CROSSING")
-	bot.look_at_point(ride.friend.global_position + Vector3.UP)
-	await bot.wait(0.3)
-	bot.shot("bridge_start")
-	_shots_while(ride, RiversideStory.Phase.CROSSING, 12.0, "bridge")
-	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(1)), 1.5)
-	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.TO_SKIP, 60.0, "TO_SKIP")
-	if bot.player().is_pushing():
-		await bot.tap_key(_key_of(&"push_bike"))
-	bot.log_("pushing after the bridge: %s" % bot.player().is_pushing())
-	await bot.mount()
+	await _over_the_bridge(ride)
 	_shots_while(ride, RiversideStory.Phase.TO_SKIP, 8.0, "to_skip")
 	await bot.go(_world(RiversideStory.ROUTE_ROAD.slice(1)), 2.5, false, func() -> bool: return ride.phase == RiversideStory.Phase.SKIP)
 	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 30.0, "steppe level")
@@ -91,6 +78,87 @@ func _key_of(action: StringName) -> Key:
 		if event is InputEventKey:
 			return (event as InputEventKey).physical_keycode
 	return KEY_NONE
+
+
+## From the road by the station over the broken bridge, down to the far bank and onto the bike again.
+func _over_the_bridge(ride: RiversideStory) -> void:
+	await bot.go(_world(RiversideStory.ROUTE_BACK), 2.5, false, func() -> bool: return bot.player().vehicle == null)
+	bot.log_("at the bridge, pushing: %s" % bot.player().is_pushing())
+	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(4)), 2.0)
+	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CROSSING, 40.0, "CROSSING")
+	bot.look_at_point(ride.friend.global_position + Vector3.UP)
+	await bot.wait(0.3)
+	bot.shot("bridge_start")
+	_shots_while(ride, RiversideStory.Phase.CROSSING, 12.0, "bridge")
+	# With a bike in hand he has to come at the gap between the blocks straight.
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(0, 1)), 0.3)
+	bot.log_("at the gap, pushing: %s" % bot.player().is_pushing())
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(1, 2)), 0.6)
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2)), 1.5)
+	bot.look_at_point(RiversideKit.to_world(Vector3(1503.8, 9.5, -7.0)))
+	var collapse: BridgeCollapse = bot.level().get(&"collapse")
+	await bot.wait_for(func() -> bool: return collapse.is_way_back_gone, 40.0, "the way back falls")
+	for i: int in 5:
+		await bot.wait(0.6)
+		bot.shot("bridge_falls")
+	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.TO_SKIP, 60.0, "TO_SKIP")
+	bot.log_("pushing after the bridge: %s" % bot.player().is_pushing())
+	if bot.player().is_pushing():
+		await bot.tap_key(_key_of(&"push_bike"))
+	await bot.mount()
+
+
+## Only the bridge: the station is skipped.
+func bridge() -> void:
+	await menu_solo()
+	await bot.wait(5.0)
+	bot.level().call(&"cut_to_far")
+	await bot.wait(5.0)
+	var ride: RiversideStory = bot.story() as RiversideStory
+	var start: Vector3 = RiversideKit.to_world(RiversideStory.ROUTE_BACK[2]) + Vector3.UP * 0.3
+	var bike: Vehicle = bot.level().get_node(^"Bike0") as Vehicle
+	bike.release_rider(1)
+	bike.return_to(start)
+	bike.rotation.y = PI
+	bike.seat(bot.player())
+	ride.friend.mount()
+	ride._go(RiversideStory.ROUTE_BACK.slice(3), RiversideStory.RIDE_SPEED, RiversideStory.Phase.TO_BRIDGE)
+	await _over_the_bridge(ride)
+	bot.log_("bike under him: %s, phase %s" % [bot.player().vehicle != null, RiversideStory.Phase.keys()[ride.phase]])
+
+
+## The gap between the blocks on the bridge from several sides, on foot and with the bike in hand: what stops him?
+func gap() -> void:
+	await menu_solo()
+	await bot.wait(4.0)
+	bot.level().call(&"cut_to_far")
+	await bot.wait(4.0)
+	bot.story().set_physics_process(false)
+	var me: Player = bot.player()
+	var bike: Vehicle = bot.level().get_node(^"Bike0") as Vehicle
+	var push: BikePush = bike.get_node(NodePath(BikePush.NODE_NAME)) as BikePush
+	bike.release_rider(1)
+	await bot.wait(0.5)
+	var through: Vector3 = RiversideKit.to_world(Vector3(1505.6, 9.7, -53.0))
+	for with_bike: bool in [false, true]:
+		for x: float in [1503.6, 1504.6, 1505.2, 1505.6, 1506.2, 1507.2]:
+			push.release()
+			bike.return_to(RiversideKit.to_world(Vector3(1509.0, 9.6, -62.0)) + Vector3.UP * 0.3)
+			var from: Vector3 = RiversideKit.to_world(Vector3(x, 9.5, -58.5)) + Vector3.UP * 0.3
+			bot.teleport(from)
+			me.rotation.y = atan2(-(through - from).x, -(through - from).z)
+			await bot.wait(0.3)
+			if with_bike:
+				bike.return_to(from + me.global_basis.x * 0.8)
+				await bot.wait(0.2)
+				bot.log_("took the bike: %s" % push.take(me))
+			var passed: bool = await bot.go([through], 0.6, false, Callable(), 2.5)
+			var held_by: Array = []
+			for index: int in me.get_slide_collision_count():
+				var hit: KinematicCollision3D = me.get_slide_collision(index)
+				var body: Node = hit.get_collider() as Node
+				held_by.append("%s/%s by %s normal %s" % [body.get_parent().name, body.name, (hit.get_local_shape() as Node).name, hit.get_normal().snapped(Vector3.ONE * 0.1)])
+			bot.log_("GAP x %.1f bike %s: %s at %s %s" % [x, with_bike, "through" if passed else "STOPPED", RiversideKit.to_model(me.global_position).snapped(Vector3.ONE * 0.01), [] if passed else held_by])
 
 
 func _world(points: Variant) -> Array:
@@ -836,12 +904,6 @@ func _ablate(name_: String) -> void:
 	say.call("sky", await _measure("  no sky", 1.2))
 	env.background_mode = mode
 	env.sky = sky
-	for holder: String in ["PastEvening", "PastNight"]:
-		var copy: Node3D = root.get_node_or_null(holder) as Node3D
-		if copy != null and copy.visible:
-			copy.visible = false
-			say.call(holder + " mirror", await _measure("  no " + holder, 1.2))
-			copy.visible = true
 
 
 func perf_riverside() -> void:
@@ -967,6 +1029,48 @@ func _fan(spot: Array) -> void:
 		bot.look_at_point(p.global_position + way * 10.0 + Vector3.UP * 1.2)
 		await bot.wait(0.2)
 		bot.shot("fan_%s_%d" % [spot[0], i * 45])
+
+
+## Two players over the broken bridge: the edge may fall only when both are down, and it has to fall on both screens.
+func net_bridge() -> void:
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside on both")
+	await bot.wait(4.0)
+	if bot.role == "host":
+		bot.level().call(&"cut_to_far")
+	await bot.wait_for(func() -> bool: return bool(bot.level().get(&"is_night")), 20.0, "night")
+	await bot.wait(5.0)
+	var ride: RiversideStory = bot.story() as RiversideStory
+	if bot.role == "host":
+		for node: Node in bot.get_tree().get_nodes_in_group(&"vehicles"):
+			for peer: int in (node as Vehicle).occupants:
+				if peer != 0:
+					(node as Vehicle).release_rider(peer)
+		ride._go(RiversideStory.ROUTE_OVER, RiversideStory.PUSH_SPEED, RiversideStory.Phase.CROSSING)
+	await bot.wait(1.0)
+	bot.teleport(RiversideKit.to_world(Vector3(1505.6, 9.8, -59.0 if bot.role == "host" else -62.0)))
+	await bot.wait(0.5)
+	var collapse: BridgeCollapse = bot.level().get(&"collapse")
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(0, 2)), 0.6)
+	if bot.role == "join":
+		# He dawdles on the narrow edge: it must hold.
+		await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2, 6)), 1.2)
+		await bot.wait(12.0)
+		bot.log_("waited on the edge: way back gone %s, at %s" % [collapse.is_way_back_gone, RiversideKit.to_model(bot.player().global_position)])
+		await bot.go(_world(RiversideStory.ROUTE_OVER.slice(6, 10)), 1.5)
+	else:
+		await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2, 10)), 1.5)
+		bot.log_("host is over: way back gone %s" % collapse.is_way_back_gone)
+	bot.look_at_point(RiversideKit.to_world(Vector3(1503.8, 9.5, -7.0)))
+	await bot.wait_for(func() -> bool: return collapse.is_way_back_gone, 70.0, "the way back falls")
+	await bot.wait(4.0)
+	bot.shot("net_bridge")
+	var shown: int = collapse.pieces().filter(func(piece: Node3D) -> bool: return piece.visible).size()
+	var near: int = 0
+	for node: Node in bot.get_tree().get_nodes_in_group(&"vehicles"):
+		near += 1 if RiversideKit.to_model((node as Node3D).global_position).z > 10.0 else 0
+	bot.log_("BRIDGE %s: gone %s, pieces still shown %d of %d, bikes on this side %d" % [bot.role, collapse.is_way_back_gone, shown, collapse.pieces().size(), near])
+	await bot.wait(4.0)
 
 
 ## Two players straight into the steppe: who may take the camera, and both killed by the cow behind.
