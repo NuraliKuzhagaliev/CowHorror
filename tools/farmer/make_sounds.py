@@ -1,6 +1,6 @@
 """Cuts, deepens and levels the generated takes of the giant farmer (chapter 2) into the game's files.
 
-    python tools/farmer/make_sounds.py RAW_FOLDER
+    python tools/farmer/make_sounds.py RAW_FOLDER [last]      (last: only the sounds of his last grip)
 
 RAW_FOLDER holds the mp3 takes named in TAKES (prompts: docs/chapters/ch2_farmstead.md). Needs ffmpeg and numpy.
 """
@@ -19,6 +19,11 @@ TAKES = {
     "cough": ("cough", 0.84, -15, False), "mutter": ("mutter", 0.85, -18, False),
     "chuckle": ("chuckle", 0.84, -15, False), "grunt": ("grunt", 0.82, -14, False),
     "sniff": ("sniff", 0.88, -16, False), "squeak": ("squeak", 0.95, -22, False),
+}
+# The last time he gets somebody (game/farmstead/farm_choke.gd): name -> takes laid over each other, pitch factor, level
+LAST = {
+    "choke_male": (("choke_male",), 1.0, -15), "choke_female": (("choke_female",), 1.0, -15),
+    "neck_snap": (("neck_1", "neck_2"), 0.92, -9), "body_drop": (("drop",), 0.9, -12),
 }
 VOICE = {"ru": ("ru_v3", 0.84), "en": ("en_v3", 0.9)}
 
@@ -86,6 +91,22 @@ def presence() -> np.ndarray:
     return (tone * 0.4 + air * 0.5 * swell) * (0.75 + 0.25 * np.sin(2 * np.pi * 0.375 * time))
 
 
+def struck(path: str, factor: float) -> np.ndarray:
+    """A take from its loudest blow on (20 ms before it)."""
+    sound = load(path, factor)
+    return trim(sound[max(int(np.argmax(np.abs(sound))) - RATE // 50, 0):])
+
+
+def last_time(raw: str) -> None:
+    for name, (takes, factor, level) in LAST.items():
+        paths = [os.path.join(raw, take + ".mp3") for take in takes]
+        parts = [trim(load(path, factor)) if name.startswith("choke") else struck(path, factor) for path in paths]
+        mixed = np.zeros(max(len(part) for part in parts))
+        for part in parts:
+            mixed[: len(part)] += part / np.abs(part).max()
+        save(f"{SFX}/{name}.ogg", levelled(mixed, level))
+
+
 def save(path: str, sound: np.ndarray) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-", "-c:a", "libvorbis", "-q:a", "4", path],
@@ -95,6 +116,9 @@ def save(path: str, sound: np.ndarray) -> None:
 
 def main() -> None:
     raw = sys.argv[1]
+    if "last" in sys.argv[2:]:
+        last_time(raw)
+        return
     for name, (take, factor, level, loops) in TAKES.items():
         sound = load(os.path.join(raw, take + ".mp3"), factor)
         save(f"{SFX}/{name}.ogg", levelled(seamless(sound) if loops else trim(sound), level))
