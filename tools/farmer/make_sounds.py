@@ -1,6 +1,6 @@
 """Cuts, deepens and levels the generated takes of the giant farmer (chapter 2) into the game's files.
 
-    python tools/farmer/make_sounds.py RAW_FOLDER [last]      (last: only the sounds of his last grip)
+    python tools/farmer/make_sounds.py RAW_FOLDER [last|voice]   (last: only the sounds of his last grip; voice: only his words)
 
 RAW_FOLDER holds the mp3 takes named in TAKES (prompts: docs/chapters/ch2_farmstead.md). Needs ffmpeg and numpy.
 """
@@ -25,7 +25,9 @@ LAST = {
     "choke_male": (("choke_male",), 1.0, -15), "choke_female": (("choke_female",), 1.0, -15),
     "neck_snap": (("neck_1", "neck_2"), 0.92, -9), "body_drop": (("drop",), 0.9, -12),
 }
-VOICE = {"ru": ("ru_v3", 0.84), "en": ("en_v3", 0.9)}
+# His sentence: language -> take, pitch factor, second where it starts in the take. A voice of our own, designed from a
+# description (docs/chapters/ch2_farmstead.md), never a copy of an actor.
+VOICE = {"ru": ("design_3", 0.96, 16.55), "en": ("en_a", 0.96, 0.0)}
 
 
 def load(path: str, factor: float) -> np.ndarray:
@@ -107,6 +109,12 @@ def last_time(raw: str) -> None:
         save(f"{SFX}/{name}.ogg", levelled(mixed, level))
 
 
+def voice(raw: str) -> None:
+    for language, (take, factor, start) in VOICE.items():
+        words = load(os.path.join(raw, take + ".mp3"), factor)[int(start / factor * RATE):]
+        save(f"assets/audio/voice/{language}/farmer_no_more.ogg", levelled(in_a_room(trim(words)), -13))
+
+
 def save(path: str, sound: np.ndarray) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-", "-c:a", "libvorbis", "-q:a", "4", path],
@@ -118,6 +126,9 @@ def main() -> None:
     raw = sys.argv[1]
     if "last" in sys.argv[2:]:
         last_time(raw)
+        return
+    if "voice" in sys.argv[2:]:
+        voice(raw)
         return
     for name, (take, factor, level, loops) in TAKES.items():
         sound = load(os.path.join(raw, take + ".mp3"), factor)
@@ -134,8 +145,7 @@ def main() -> None:
     for number, start in enumerate(sorted(starts), 1):
         save(f"{SFX}/stomp_{number}.ogg", levelled(trim(steps[max(start - 3, 0) * size: (start + 24) * size]), -12))
     save(f"{SFX}/presence.ogg", levelled(presence(), -18))
-    for language, (take, factor) in VOICE.items():
-        save(f"assets/audio/voice/{language}/farmer_no_more.ogg", levelled(in_a_room(trim(load(os.path.join(raw, take + ".mp3"), factor))), -13))
+    voice(raw)
 
 
 if __name__ == "__main__":
