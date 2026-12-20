@@ -29,6 +29,11 @@ const STAND: Vector3 = Vector3(-0.24, 0.0, -1.2)
 ## The throat above the feet, and the top of the head above the throat.
 const NECK: float = 1.42
 const HEAD_ABOVE: float = 0.42
+const HEAD_ROOM: float = 0.25
+const CEILING_REACH: float = 4.5
+## Lower than this over his floor the lantern stays down.
+const ROOM_FOR_LIGHT: float = 4.0
+const LOW_LIGHT: float = 0.3
 ## The arm goes up by this angle (from level) and a little outwards.
 const ARM_UP: float = deg_to_rad(44.0)
 const ARM_OUT: float = deg_to_rad(6.0)
@@ -43,6 +48,7 @@ const LOWEST: float = 1.6
 const HANDS_DOWN: float = 0.14
 const BLUE_FROM: float = 0.12
 const CORPSE_LENGTH: float = 2.0
+const CORPSE_WIDE: float = 0.35
 const GRAVITY: float = 9.8
 ## The victim sees him with their own eyes until so far into LIFT; then the view leaves them.
 const VIEW_LEAVES: float = 0.55
@@ -68,7 +74,8 @@ var heard: Array[String] = []
 var _starts: PackedFloat32Array = []
 var _ground: Transform3D
 var _skins: Array[ShaderMaterial] = []
-var _ceiling: float = INF
+## Under a ceiling he has no room to hold the lantern up, nor the picture to show it.
+var _is_low: bool = false
 var _gasp: AudioStreamPlayer3D
 var _fall_from: Transform3D
 var _floor_y: float = 0.0
@@ -81,9 +88,10 @@ var _landed: bool = false
 var _snapped: bool = false
 var _holds: bool = true
 var _since_death: float = 0.0
+var _head_shown: bool = true
 
 
-static func begin(level: Node, who: Player, by: FarmsteadFarmer, at_seat: CarrySeat, from: Transform3D, skip: float = 0.0) -> FarmChoke:
+static func begin(level: Node, who: Player, by: FarmsteadFarmer, at_seat: CarrySeat, from: Transform3D, with_turn: bool, skip: float = 0.0) -> FarmChoke:
 	var choke: FarmChoke = FarmChoke.new()
 	choke.name = "Choke"
 	choke.victim = who
@@ -92,7 +100,7 @@ static func begin(level: Node, who: Player, by: FarmsteadFarmer, at_seat: CarryS
 	choke._ground = from
 	choke.top_level = true
 	choke.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	choke._starts = schedule(needs_turn(from, by.global_position))
+	choke._starts = schedule(with_turn)
 	choke.clock = skip
 	level.add_child(choke, true)
 	return choke
@@ -112,10 +120,7 @@ static func needs_turn(from: Transform3D, his: Vector3) -> bool:
 
 
 func _ready() -> void:
-	var up: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(_ground.origin + Vector3.UP, _ground.origin + Vector3.UP * 5.5, 1)
-	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(up)
-	if not hit.is_empty():
-		_ceiling = (hit["position"] as Vector3).y
+	_is_low = _ceiling_over(giant.global_position) < _ground.origin.y + ROOM_FOR_LIGHT
 	body = KillBody.create(victim.character)
 	body.top_level = true
 	add_child(body)
@@ -129,10 +134,14 @@ func _ready() -> void:
 		if HumanRig.is_head_mesh(mesh.name):
 			_skins.append_array(PsxMaterial.drain_skin(mesh))
 	(victim.get_node(^"%Body") as Node3D).visible = false
-	_show_head(not victim.is_multiplayer_authority())
+	_show_head(not _is_my_view())
 	_gasp = _speaker(VOICES[victim.character], 3.0, 32.0)
 	# After his hand is posed: what hangs from it is put there in the same frame.
 	giant.rig().stride.get_skeleton().skeleton_updated.connect(_follow_hand)
+
+
+func has_turn() -> bool:
+	return _starts[Stage.SEIZE] > 0.0
 
 
 func starts_at(stage: Stage) -> float:
@@ -171,6 +180,9 @@ func wants_words() -> bool:
 
 ## Every peer: he opens the hand now, if he has not yet.
 func let_fall() -> void:
+	if not _snapped:
+		# This peer was a moment behind: the break is heard all the same.
+		_break_neck()
 	clock = maxf(clock, _starts[Stage.FALL])
 
 
@@ -217,7 +229,7 @@ func _drive_giant() -> void:
 	rig.upright = lift * (1.0 - lower)
 	rig.one_hand = true
 	# The lantern goes up to their face: he wants to see it.
-	rig.show_light = smoothstep(0.0, 0.25, share(Stage.CHOKE)) * (1.0 - 0.55 * smoothstep(0.0, 0.12, share(Stage.WORDS))) * (1.0 - smoothstep(0.0, 0.25, share(Stage.FALL)))
+	rig.show_light = smoothstep(0.0, 0.25, share(Stage.CHOKE)) * (1.0 - 0.55 * smoothstep(0.0, 0.12, share(Stage.WORDS))) * (1.0 - smoothstep(0.0, 0.25, share(Stage.FALL))) * (LOW_LIGHT if _is_low else 1.0)
 	# Before the throat the hand takes the shoulder and wrenches them round.
 	var turning: bool = stage() == Stage.TURN
 	rig.reach = smoothstep(0.0, 0.35, share(Stage.TURN)) if turning else 1.0 - seize
@@ -239,9 +251,17 @@ func _throat_goal(lift: float) -> Vector3:
 	var high: Vector3 = giant.global_transform * (rig.arm_root() + way * rig.arm_length())
 	# Neither through a wall behind them nor through the ceiling, but never lower than they stood.
 	high = _before_the_wall(high)
-	high.y = clampf(high.y, _ground.origin.y + LOWEST, maxf(_ceiling - HEAD_ABOVE, _ground.origin.y + LOWEST))
+	var behind: Vector3 = -giant.global_basis.z * HEAD_ROOM
+	var ceiling: float = minf(_ceiling_over(high), minf(_ceiling_over(high + behind), _ceiling_over(high - behind)))
+	high.y = clampf(high.y, _ground.origin.y + LOWEST, maxf(ceiling - HEAD_ABOVE, _ground.origin.y + LOWEST))
 	# Close to him first, then out and up.
 	return low.lerp(high, lift)
+
+
+## The height of what is over this place; nothing is over it out of doors.
+func _ceiling_over(at: Vector3) -> float:
+	var from: Vector3 = Vector3(at.x, _ground.origin.y + 1.0, at.z)
+	return from.y + _clear_way(from, Vector3.UP, CEILING_REACH) if _clear_way(from, Vector3.UP, CEILING_REACH) < CEILING_REACH else INF
 
 
 ## A place before him, nearer if a wall is in the way.
@@ -387,11 +407,18 @@ func _free_shot(at: Vector3) -> Vector3:
 
 ## They fall on their back, away from him, or beside a wall if there is one.
 func _free_way(at: Vector3, yaw: float) -> float:
-	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5]:
+	var best: float = yaw
+	var most: float = 0.0
+	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.2, -2.2, PI]:
 		var back: Vector3 = Vector3.BACK.rotated(Vector3.UP, yaw + turn)
-		if _clear_way(at + Vector3.UP * 0.35, back, CORPSE_LENGTH) >= CORPSE_LENGTH:
-			return yaw + turn
-	return yaw
+		var aside: Vector3 = back.cross(Vector3.UP) * CORPSE_WIDE
+		var clear: float = CORPSE_LENGTH
+		for from: Vector3 in [at, at + aside, at - aside]:
+			clear = minf(clear, _clear_way(from + Vector3.UP * 0.35, back, CORPSE_LENGTH))
+		if clear > most + 0.05:
+			most = clear
+			best = yaw + turn
+	return best
 
 
 func _process(delta: float) -> void:
@@ -428,13 +455,15 @@ func _fall() -> void:
 func _turn_eyes(delta: float) -> void:
 	if not is_instance_valid(victim) or not victim.is_multiplayer_authority():
 		return
-	if _starts[Stage.SEIZE] > 0.0 and share(Stage.TURN) < 0.5:
+	if has_turn() and share(Stage.TURN) < 0.5:
 		return
 	var to: Vector3 = giant.global_transform * giant.rig().face() - seat.eye_place()
 	victim.set_pitch(lerpf(victim.get_pitch(), atan2(to.y, Vector2(to.x, to.z).length()), 1.0 - exp(-5.0 * delta)))
+	victim.ease_ride_look(1.0 - exp(-5.0 * delta))
 
 
 func _show_head(is_shown: bool) -> void:
+	_head_shown = is_shown
 	for mesh: MeshInstance3D in body.meshes():
 		if HumanRig.is_head_mesh(mesh.name):
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if is_shown else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
@@ -443,7 +472,10 @@ func _show_head(is_shown: bool) -> void:
 ## The victim (and whoever is dead and looks through their eyes) sees it from outside once they hang.
 func _look(_delta: float) -> void:
 	if camera == null:
-		if share(Stage.LIFT) < VIEW_LEAVES or _since_death > 0.0 or not _is_my_view():
+		var is_mine: bool = _since_death <= 0.0 and _is_my_view()
+		if _head_shown == is_mine:
+			_show_head(not is_mine)
+		if share(Stage.LIFT) < VIEW_LEAVES or not is_mine:
 			return
 		camera = KillCamera.new()
 		camera.name = "ChokeCamera"
@@ -453,10 +485,18 @@ func _look(_delta: float) -> void:
 		_show_head(true)
 		return
 	_frame()
+	if _since_death <= 0.0 and not _is_my_view():
+		# A dead friend has turned to somebody else.
+		_give_back_camera()
+		return
 	if _since_death > LINGER_SECONDS and is_instance_valid(victim) and (not victim.is_multiplayer_authority() or victim.spectator.target() != null):
-		camera.give_back()
-		camera.queue_free()
-		camera = null
+		_give_back_camera()
+
+
+func _give_back_camera() -> void:
+	camera.give_back()
+	camera.queue_free()
+	camera = null
 
 
 func _is_my_view() -> bool:
@@ -510,11 +550,16 @@ func _sounds() -> void:
 	elif not chokes and _gasp.playing:
 		_gasp.stop()
 	if not _snapped and into(Stage.SNAP) >= SNAP_AT - 0.03:
-		_snapped = true
 		if now == Stage.SNAP:
-			_once("neck_snap", throat_place(), 8.0, 45.0)
-			if camera != null:
-				camera.add_trauma(0.6)
+			_break_neck()
+		_snapped = true
+
+
+func _break_neck() -> void:
+	_snapped = true
+	_once("neck_snap", throat_place(), 8.0, 45.0)
+	if camera != null:
+		camera.add_trauma(0.6)
 
 
 func _once(sound: String, at: Vector3, level: float, reach: float) -> void:

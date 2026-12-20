@@ -60,7 +60,7 @@ Changed after the owner's playtest of 2026-12-20:
   caught. Then he runs off and for 16 s does not mind noise from the barn.
 - A prisoner cannot get out: a friend opens the bolt from outside (3 s). Only when nobody is free any more (alone, or
   everybody caught) can it be worked loose from inside, 12 s and loud **[D: else a solo game would be stuck]**.
-- The third time (per player, since the last checkpoint) he kills, see "The last time". The voice of his one sentence is our
+- The third time (per player; whoever dies starts from nothing, so does a loaded checkpoint) he kills, see "The last time". The voice of his one sentence is our
   own generated one, not an imitation of an actor **[D]**.
 - A flare or a shot while he carries somebody makes him drop them free **[D]**.
 - Whoever is out of the cage, by whatever way, is prey again and can do everything (`FarmCages._let_go_of_those_outside`).
@@ -85,7 +85,8 @@ Changed after the owner's playtest of 2026-12-20:
 
 - The victim sees him with their own eyes until they hang, then the picture leaves them: alone, too, one sees the face and
   the neck **[D]**.
-- A flare or a shot saves them until the neck breaks; after it he only drops the body **[D]**.
+- A flare or a shot saves them until the neck breaks; after it he only drops the body **[D]**. All of him can be hit
+  (`FarmsteadFarmer._upper`). As everywhere, a farmer who was just stunned shakes off the next one.
 - Under a ceiling and before a wall the arm stays as high and as far as there is room.
 - The body lies there until a checkpoint raises the player.
 - Look at it with `tools/farmer/capture_choke.tscn`.

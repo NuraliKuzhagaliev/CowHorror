@@ -358,6 +358,11 @@ func set_pitch(value: float) -> void:
 	_pitch = value
 
 
+## Carried: the eyes are drawn back to straight ahead (a share of the way).
+func ease_ride_look(share: float) -> void:
+	_ride_look = lerpf(_ride_look, 0.0, share)
+
+
 ## How far up or down the player looks, in radians.
 func get_pitch() -> float:
 	return _pitch
@@ -405,8 +410,8 @@ func put_down(at: Vector3, yaw: float) -> void:
 	global_transform = Transform3D(Basis(Vector3.UP, yaw), at)
 	_last_floor_point = at
 	_fall_start_height = at.y
-	(%Flashlight as Flashlight).locked_off = is_dead
 	hiding.reset()
+	(%Flashlight as Flashlight).locked_off = is_dead
 	if not is_dead:
 		collision_layer = PLAYER_LAYER | BODY_LAYER
 	(%Animator as CharacterAnimator).face(yaw)

@@ -232,6 +232,42 @@ func test_a_shot_saves_them_only_before_the_neck_breaks() -> void:
 	assert_true(_player.get_viewport().get_camera_3d() == _player.get_node(^"%Camera"), "their own eyes again")
 
 
+func test_every_height_of_him_can_be_shot_at() -> void:
+	var choke: FarmChoke = _last_catch(_player)
+	_jump_to(choke, FarmChoke.Stage.CHOKE, 0.5)
+	await wait_seconds(2.0)
+	var face: Vector3 = _farmer.global_transform * _farmer.rig().face()
+	for height: float in [0.6, 1.4, 1.9, 2.3, face.y - _farmer.global_position.y]:
+		var at: Vector3 = _farmer.global_position.lerp(Vector3(face.x, _farmer.global_position.y, face.z), 0.7 if height > 1.65 else 0.0) + Vector3.UP * height
+		var from: Vector3 = at + _farmer.global_basis.x * 6.0
+		var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + (at - from) * 1.5)
+		var hit: Dictionary = _farmer.get_world_3d().direct_space_state.intersect_ray(ray)
+		assert_eq(Inventory.stunnable_of(hit.get("collider") as Node), _farmer, "at %.1f m" % height)
+	_farmer.on_stunned(3.0)
+	await wait_physics_frames(3)
+	assert_false(_level.carry.is_on(), "what the flare and the shotgun really do")
+	assert_false(_player.is_dead)
+	assert_false(is_instance_valid(choke))
+
+
+func test_who_was_killed_starts_from_nothing() -> void:
+	var choke: FarmChoke = _last_catch(_player)
+	_jump_to(choke, FarmChoke.Stage.FALL, FarmChoke.FALL_SECONDS)
+	await wait_seconds(0.8)
+	assert_true(_player.is_dead)
+	assert_true((_player.get_node(^"%Flashlight") as Flashlight).locked_off, "the dead light no torch")
+	_player.set_dead(false)
+	assert_false(_level.cages.count_catch(1), "a cage again")
+
+
+func test_another_hunter_does_not_take_them_out_of_his_hand() -> void:
+	_last_catch(_player)
+	await wait_physics_frames(2)
+	_farmer.yield_hunt()
+	await wait_physics_frames(3)
+	assert_true(_level.carry.is_choking())
+
+
 func test_after_the_neck_a_shot_only_makes_him_drop_the_body() -> void:
 	var choke: FarmChoke = _last_catch(_player)
 	_jump_to(choke, FarmChoke.Stage.WORDS)

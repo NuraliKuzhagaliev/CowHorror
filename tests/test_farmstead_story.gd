@@ -157,6 +157,14 @@ func test_the_whole_repair_the_third_crank_and_the_gate_end_the_chapter() -> voi
 	assert_gt((-farmer.global_basis.z).x, 0.9, "looking after them")
 
 
+func test_the_lantern_stays_bright_in_the_last_look_back() -> void:
+	_level.hunters.wake_farmer(Vector3(60.0, 0.1, -60.0))
+	_story()._raise_the_lantern()
+	await wait_seconds(1.3)
+	var light: OmniLight3D = _level.hunters.farmer.get_node(^"Lantern/Light") as OmniLight3D
+	assert_almost_eq(light.light_energy, FarmsteadStory.LAST_LIGHT, 0.05)
+
+
 func test_the_farmer_does_not_break_a_cage() -> void:
 	_player.global_position = _level.cages.bed(0)
 	_level.cages.shut_in(1, 0)

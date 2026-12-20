@@ -89,11 +89,13 @@ func take(player: Player) -> void:
 	var ride: Vehicle = Vehicle.of_peer(who, get_tree())
 	if ride != null:
 		ride.release_rider(who)
-	_apply_taken.rpc(who, 0 if last else _cages.emptiest(), last, player.global_transform)
+	# The host decides whether he has to turn them: on another peer he may stand a little elsewhere.
+	var turns: bool = last and FarmChoke.needs_turn(player.global_transform, _farmer.global_position)
+	_apply_taken.rpc(who, 0 if last else _cages.emptiest(), last, turns, player.global_transform)
 
 
 @rpc("authority", "call_local", "reliable")
-func _apply_taken(who: int, into: int, last: bool, at: Transform3D) -> void:
+func _apply_taken(who: int, into: int, last: bool, turns: bool, at: Transform3D) -> void:
 	peer = who
 	cage = into
 	_said = false
@@ -105,7 +107,7 @@ func _apply_taken(who: int, into: int, last: bool, at: Transform3D) -> void:
 	var player: Player = captive()
 	if player == null:
 		return
-	_hold(player, 0.0)
+	_hold(player, turns, 0.0)
 	_farmer.throat.grab()
 	Sfx.play_at(self, "hurt", at.origin + Vector3.UP, 2.0, 0.9, 30.0)
 	if player.is_multiplayer_authority():
@@ -113,12 +115,12 @@ func _apply_taken(who: int, into: int, last: bool, at: Transform3D) -> void:
 
 
 ## Every peer: the player is in his hands; the last time the scene of it begins, so many seconds in.
-func _hold(player: Player, since: float) -> void:
+func _hold(player: Player, turns: bool, since: float) -> void:
 	if phase == Phase.CHOKE:
 		seat.held = seat.ground
 	player.be_carried(seat)
 	if phase == Phase.CHOKE:
-		choke = FarmChoke.begin(get_parent(), player, _farmer, seat, seat.ground, since)
+		choke = FarmChoke.begin(get_parent(), player, _farmer, seat, seat.ground, turns, since)
 
 
 func _set_phase(next: Phase) -> void:
@@ -317,12 +319,12 @@ func _on_peer_left(who: int) -> void:
 
 func _send_state(to: int) -> void:
 	if multiplayer.is_server() and is_on() and captive() != null:
-		_apply_late.rpc_id(to, peer, cage, int(phase), seat.ground, choke.clock if is_choking() else 0.0)
+		_apply_late.rpc_id(to, peer, cage, int(phase), seat.ground, is_choking() and choke.has_turn(), choke.clock if is_choking() else 0.0)
 
 
 ## Somebody who joins in the middle of it.
 @rpc("authority", "reliable")
-func _apply_late(who: int, into: int, now: int, ground: Transform3D, since: float) -> void:
+func _apply_late(who: int, into: int, now: int, ground: Transform3D, turns: bool, since: float) -> void:
 	peer = who
 	cage = into
 	seat.ground = ground
@@ -330,4 +332,4 @@ func _apply_late(who: int, into: int, now: int, ground: Transform3D, since: floa
 	_set_phase(now as Phase)
 	var player: Player = captive()
 	if player != null and phase != Phase.SHUT:
-		_hold(player, since)
+		_hold(player, turns, since)

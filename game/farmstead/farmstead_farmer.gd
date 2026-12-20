@@ -51,6 +51,9 @@ const GIRTH: float = 0.44
 ## The model folds under a lintel by itself; the body that is stopped by walls never reaches up to one, or he would
 ## straighten up in front of a threshold and stand there for ever.
 const TALL: float = 1.65
+## What a shot can hit above that body: his chest, neck and head. It stops nobody.
+const CHEST_GIRTH: float = 0.5
+const MONSTER_LAYER: int = 1 << 3
 const STEP_RISES: Array[float] = [0.22, 0.42, 0.62]
 const STEP_AHEAD: float = 0.14
 const WAY_ABOVE_GROUND: float = 0.2
@@ -77,6 +80,8 @@ var _looked_at: Vector3 = Vector3.INF
 var _going_at: float = 0.0
 var _went: bool = false
 var _clear: float = CLEARANCE_TO
+var _upper: AnimatableBody3D
+var _upper_shape: CylinderShape3D
 var _places: Array[Vector3] = []
 var _looking_for: float = 0.0
 var _deaf_until: float = 0.0
@@ -135,6 +140,32 @@ func _build_body() -> void:
 	_body_shape.position.y = TALL / 2.0
 	add_child(_body_shape)
 	_rig = dress(self)
+	_upper_shape = CylinderShape3D.new()
+	_upper_shape.radius = CHEST_GIRTH / 2.0
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	shape.shape = _upper_shape
+	_upper = AnimatableBody3D.new()
+	_upper.name = "Upper"
+	_upper.sync_to_physics = false
+	_upper.collision_layer = 0
+	_upper.collision_mask = 0
+	_upper.add_child(shape)
+	add_child(_upper)
+
+
+## The upper body to shoot at goes with the pose: from the top of the body to his hat.
+func _place_upper() -> void:
+	var face: Vector3 = rig().face()
+	var above: float = face.y + 0.15 - TALL
+	_upper.collision_layer = collision_layer & MONSTER_LAYER if above > 0.1 else 0
+	_upper_shape.height = maxf(above, 0.1)
+	_upper.position = Vector3(face.x * 0.7, TALL + above / 2.0, face.z * 0.7)
+
+
+## Somebody is in his hands: another hunter does not make him give them up.
+func yield_hunt() -> void:
+	if carry == null or not carry.is_on():
+		super.yield_hunt()
 
 
 ## His model with the lantern under `parent` (also used for the man with the sack). Returns the rig that moves him.
@@ -215,6 +246,7 @@ func _update_rig(delta: float) -> void:
 	rig().effort = 1.0 if is_hunting() else 0.0
 	rig().look_at = _stares_at()
 	rig().drive(delta, _ground_speed, _clear)
+	_place_upper()
 	if not _went:
 		_going_at = move_toward(_going_at, 0.0, SPEED_UP * 2.0 * delta)
 	_went = false

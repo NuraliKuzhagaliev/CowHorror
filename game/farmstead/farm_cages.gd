@@ -85,7 +85,7 @@ func bed(cage: int) -> Vector3:
 	return _at[cage] + STAND + Vector3(0.9 * inside.values().count(cage), 0.0, 0.0)
 
 
-## Host: he got this player once more. True when it was one time too many.
+## Host: he got this player once more (since they last died or a checkpoint was loaded). True when it was one time too many.
 func count_catch(peer: int) -> bool:
 	catches[peer] = int(catches.get(peer, 0)) + 1
 	return catches[peer] > CATCHES
@@ -164,6 +164,14 @@ func _physics_process(delta: float) -> void:
 	_show_bolts()
 	if multiplayer.is_server():
 		_let_go_of_those_outside()
+		_forgive_the_dead()
+
+
+## Who has died and is raised again starts from nothing.
+func _forgive_the_dead() -> void:
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		if (node as Player).is_dead:
+			catches.erase(node.get_multiplayer_authority())
 
 
 ## A prisoner who is not in the cage any more (pushed through, moved by the story, dead) is nobody's prisoner.

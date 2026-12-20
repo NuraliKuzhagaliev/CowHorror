@@ -330,7 +330,7 @@ func _look_back() -> void:
 func _raise_the_lantern() -> void:
 	var lantern: OmniLight3D = _hunters.farmer.get_node(^"Lantern/Light") as OmniLight3D
 	var tween: Tween = create_tween().set_parallel()
-	tween.tween_property(lantern, "light_energy", LAST_LIGHT, 0.8)
+	tween.tween_property(_hunters.farmer.rig(), "lantern_light", LAST_LIGHT, 0.8)
 	tween.tween_property(lantern, "omni_range", LAST_LIGHT_REACH, 0.8)
 
 

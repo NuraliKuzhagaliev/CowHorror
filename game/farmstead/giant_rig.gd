@@ -34,6 +34,8 @@ var choke_open: float = 0.0
 var choke_squeeze: float = 0.0
 ## 0 to 1: the lantern is held up.
 var show_light: float = 0.0
+## How bright the lantern is while it hangs.
+var lantern_light: float = LIGHT
 ## 0 to 1: nothing of his hunch is left.
 var upright: float = 0.0
 ## A point he looks at, or INF for straight ahead.
@@ -162,7 +164,7 @@ func _process(_delta: float) -> void:
 	# It hangs from the hand and swings with the steps.
 	var beat: float = TAU * stride.phase
 	var swing: float = clampf(stride.speed / 3.0, 0.0, 1.0) * 0.4
-	(lantern.get_node(^"Light") as Light3D).light_energy = LIGHT * lerpf(1.0, 1.9, stride.show_light)
+	(lantern.get_node(^"Light") as Light3D).light_energy = lantern_light * lerpf(1.0, 1.9, stride.show_light)
 	var hang: Basis = Basis(Vector3.RIGHT, sin(beat * 2.0) * swing) * Basis(Vector3.BACK, cos(beat) * swing * 0.6)
 	lantern.transform = Transform3D(hang, hand(GiantStride.RIGHT) + hang * Vector3.DOWN * LANTERN_DROP)
 
