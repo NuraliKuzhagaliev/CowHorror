@@ -139,17 +139,122 @@ func test_whoever_is_let_out_is_prey_again() -> void:
 	assert_false((_player.get_node(^"%Flashlight") as Flashlight).locked_off)
 
 
-func test_the_fourth_time_he_says_one_thing_and_kills() -> void:
+func _last_catch(player: Player) -> FarmChoke:
 	for time: int in FarmCages.CATCHES:
-		assert_false(_level.cages.count_catch(1), "time %d" % (time + 1))
-	_farmer._catch(_player)
-	assert_eq(_level.carry.phase, FarmCarry.Phase.WORDS)
-	await wait_seconds(FarmCarry.WORDS_AFTER + 0.3)
-	assert_has(_farmer.throat.heard, "words")
-	assert_false(_player.is_dead, "he has not finished")
-	await wait_seconds(FarmCarry.WORDS_SECONDS - FarmCarry.WORDS_AFTER + 0.2)
+		assert_false(_level.cages.count_catch(player.get_multiplayer_authority()), "time %d" % (time + 1))
+	_farmer._catch(player)
+	return _level.carry.choke
+
+
+## The scene goes on from here: nobody waits ten seconds for a test.
+func _jump_to(choke: FarmChoke, stage: FarmChoke.Stage, seconds: float = 0.0) -> void:
+	choke.clock = maxf(choke.clock, choke.starts_at(stage) + seconds)
+
+
+func test_the_third_time_he_kills_with_one_hand() -> void:
+	assert_eq(FarmCages.CATCHES, 2, "twice a cage, then no more")
+	_farmer.rotation.y = -PI / 2.0
+	_player.rotation.y = -PI / 2.0
+	var choke: FarmChoke = _last_catch(_player)
+	assert_eq(_level.carry.phase, FarmCarry.Phase.CHOKE)
+	assert_eq(choke.stage(), FarmChoke.Stage.TURN, "with their back to him")
+	assert_true(_player.input_locked)
+	await wait_seconds(FarmChoke.TURN_SECONDS + FarmChoke.SEIZE_SECONDS)
+	assert_gt((-choke.body.global_basis.z).dot((_farmer.global_position - choke.body.global_position).normalized()), 0.9, "turned to him")
+	_jump_to(choke, FarmChoke.Stage.CHOKE, 0.5)
+	await wait_seconds(1.6)
+	assert_gt(_farmer.rig().top_height(0.0), 3.0, "he stands upright")
+	assert_gt(choke.body.global_position.y - _farmer.global_position.y, 1.5, "their feet are far off the ground")
+	var arm: float = (_farmer.global_transform * _farmer.rig().arm_root()).distance_to(choke.throat_place())
+	assert_between(arm, 1.0, 1.35, "at the end of his arm")
+	assert_gt(choke.throat_place().y, (_farmer.global_transform * _farmer.rig().arm_root()).y + 0.5, "and up")
+	assert_has(choke.heard, "choke")
+	_jump_to(choke, FarmChoke.Stage.CHOKE, FarmChoke.CHOKE_SECONDS - 0.1)
+	await wait_process_frames(3)
+	assert_gt(float(choke._skins[0].get_shader_parameter(&"drained")), 0.9, "the face is dark blue")
+	assert_false(choke.is_committed())
+	await wait_seconds(0.5)
+	assert_has(choke.heard, "neck_snap")
+	assert_true(choke.is_committed())
+	assert_false(_player.is_dead, "he has not said it yet")
+	assert_does_not_have(_farmer.throat.heard, "words")
+	_jump_to(choke, FarmChoke.Stage.WORDS)
+	await wait_seconds(FarmChoke.SPEAK_AT + 0.2)
+	assert_has(_farmer.throat.heard, "words", "after the neck, not before")
+	_jump_to(choke, FarmChoke.Stage.FALL)
+	await wait_seconds(FarmChoke.FALL_SECONDS + 0.2)
 	assert_true(_player.is_dead)
 	assert_null(_player.carrier)
+	assert_false(_level.carry.is_on())
+	assert_has(choke.heard, "body_drop")
+	assert_almost_eq(choke.body.global_position.y, _farmer.global_position.y, 0.25, "on the ground")
+	assert_eq(_farmer.rig().choke, 0.0, "his hand is his own again")
+	_player.set_dead(false)
+	await wait_process_frames(3)
+	assert_false(is_instance_valid(choke), "a checkpoint raises them: no second body")
+
+
+func test_he_says_it_to_whoever_stands_near() -> void:
+	var friend: Player = _friend(YARD + Vector3(6.0, 0.1, 6.0))
+	await wait_physics_frames(2)
+	var choke: FarmChoke = _last_catch(_player)
+	_jump_to(choke, FarmChoke.Stage.WORDS)
+	await wait_seconds(2.5)
+	assert_eq(choke.listener, FRIEND)
+	var head: Skeleton3D = _farmer.rig().stride.get_skeleton()
+	var looks: Vector3 = head.global_basis * _farmer.rig().stride._turn[head.find_bone("head")] * Vector3.BACK
+	var to: Vector3 = friend.global_position - _farmer.global_position
+	assert_lt((looks * Vector3(1.0, 0.0, 1.0)).angle_to(to * Vector3(1.0, 0.0, 1.0)), 0.45, "his face is turned to the friend")
+
+
+func test_nobody_near_nobody_is_spoken_to() -> void:
+	_friend(YARD + Vector3(FarmCarry.LISTENS_WITHIN + 8.0, 0.1, 0.0))
+	await wait_physics_frames(2)
+	var choke: FarmChoke = _last_catch(_player)
+	_jump_to(choke, FarmChoke.Stage.WORDS)
+	await wait_seconds(FarmChoke.SPEAK_AT + 0.2)
+	assert_eq(choke.listener, 0)
+	assert_has(_farmer.throat.heard, "words")
+
+
+func test_a_shot_saves_them_only_before_the_neck_breaks() -> void:
+	var choke: FarmChoke = _last_catch(_player)
+	_jump_to(choke, FarmChoke.Stage.CHOKE, 2.0)
+	await wait_seconds(0.3)
+	_farmer.on_shot(_farmer.global_position + Vector3(0.0, 0.0, 5.0))
+	await wait_process_frames(2)
+	assert_false(_level.carry.is_on())
+	assert_false(_player.is_dead)
+	assert_false(_player.input_locked)
+	assert_null(_player.carrier)
+	assert_true((_player.get_node(^"%Body") as Node3D).visible)
+	assert_false(is_instance_valid(choke))
+	assert_true(_player.get_viewport().get_camera_3d() == _player.get_node(^"%Camera"), "their own eyes again")
+
+
+func test_after_the_neck_a_shot_only_makes_him_drop_the_body() -> void:
+	var choke: FarmChoke = _last_catch(_player)
+	_jump_to(choke, FarmChoke.Stage.WORDS)
+	await wait_seconds(0.2)
+	_farmer.on_shot(_farmer.global_position + Vector3(0.0, 0.0, 5.0))
+	assert_true(_player.is_dead)
+	assert_false(_level.carry.is_on())
+	await wait_seconds(1.2)
+	assert_has(choke.heard, "body_drop")
+
+
+func test_a_friend_who_leaves_in_his_hand_takes_the_scene_with_them() -> void:
+	var friend: Player = _friend(YARD + Vector3(0.0, 0.1, 2.0))
+	await wait_physics_frames(2)
+	var choke: FarmChoke = _last_catch(friend)
+	_jump_to(choke, FarmChoke.Stage.CHOKE, 1.0)
+	await wait_seconds(0.2)
+	friend.remove_from_group(&"players")
+	_level.carry._on_peer_left(FRIEND)
+	await wait_process_frames(2)
+	assert_false(is_instance_valid(choke))
+	assert_eq(_farmer.rig().choke, 0.0)
+	assert_eq(_farmer.state, Zorka.State.PATROL)
 
 
 func test_a_shot_makes_him_drop_whom_he_carries() -> void:

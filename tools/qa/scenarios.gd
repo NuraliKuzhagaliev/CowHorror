@@ -2062,6 +2062,67 @@ func _keep_straight(bike: Vehicle, friend: RoadFriend, seconds: float, against: 
 	bot.key(&"move_right", false)
 
 
+## Two players: the last time the farmer gets somebody, the client (or, `net_choke_host`, the host); the other stands near
+## and is spoken to. Both print what their copy of the scene did. Prints CHECK lines.
+func net_choke() -> void:
+	await _net_choke(false)
+
+
+func net_choke_host() -> void:
+	await _net_choke(true)
+
+
+func _net_choke(host_is_caught: bool) -> void:
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 30.0, "riverside on both")
+	await bot.wait(1.0)
+	var is_host: bool = bot.role == "host"
+	if is_host:
+		bot.main.call(&"_start_chapter", 2)
+	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory and bot.player() != null, 60.0, "farm on both")
+	await bot.wait(2.0)
+	var caught: bool = is_host == host_is_caught
+	var carry: FarmCarry = bot.level().get(&"carry") as FarmCarry
+	var farmer: FarmsteadFarmer = (bot.level().get(&"hunters") as FarmHunters).farmer
+	if is_host:
+		_blind_farmer()
+		(bot.story() as FarmsteadStory)._begin_search(Vector3(60.0, 0.1, -60.0))
+	bot.teleport(Vector3(60.0, 0.3, -62.5) if caught else Vector3(64.0, 0.3, -64.0))
+	await bot.wait(1.5)
+	if is_host:
+		for node: Node in bot.get_tree().get_nodes_in_group(&"players"):
+			if (node == bot.player()) == host_is_caught:
+				(bot.level().get(&"cages") as FarmCages).catches[node.get_multiplayer_authority()] = FarmCages.CATCHES
+				farmer._catch(node as Player)
+	if not await bot.wait_for(func() -> bool: return carry.is_choking(), 10.0, "the scene on this side"):
+		return
+	var choke: FarmChoke = carry.choke
+	if not caught:
+		var to: Vector3 = farmer.global_position - bot.player().global_position
+		bot.player().rotation.y = atan2(-to.x, -to.z)
+		bot.player().set_pitch(0.25)
+	await bot.wait_for(func() -> bool: return choke.share(FarmChoke.Stage.CHOKE) > 0.8, 15.0, "blue")
+	bot.shot("blue")
+	_check("drained", float(choke._skins[0].get_shader_parameter(&"drained")) > 0.6)
+	_check("in_the_hand", choke.throat_place().distance_to(farmer.global_transform * farmer.rig().throat()) < 0.15, "%.2f" % choke.throat_place().distance_to(farmer.global_transform * farmer.rig().throat()))
+	await bot.wait_for(func() -> bool: return choke.into(FarmChoke.Stage.WORDS) > 2.0, 15.0, "words")
+	bot.shot("words")
+	_check("listener", choke.listener == (1 if not host_is_caught else Net.registry.entries.keys().filter(func(id: int) -> bool: return id != 1)[0]), str(choke.listener))
+	_check("said", farmer.throat.heard.has("words"), str(farmer.throat.heard))
+	await bot.wait_for(func() -> bool: return not carry.is_on(), 15.0, "over")
+	await bot.wait(0.2)
+	# Two players: half the team is dead, so the other one follows soon (`DeathDirector`).
+	_check("dead", bot.player().is_dead == caught)
+	await bot.wait(0.8)
+	bot.shot("after")
+	_check("heard", ", ".join(choke.heard) == "choke, neck_snap, body_drop", str(choke.heard))
+	_check("on_the_ground", absf(choke.body.global_position.y - farmer.global_position.y) < 0.3, "%.2f" % choke.body.global_position.y)
+	_check("his_hand", farmer.rig().choke == 0.0)
+	await bot.wait(3.0)
+	_check("camera", is_instance_valid(choke) and (choke.camera != null) == caught, "nobody is left to watch")
+	bot.shot("later")
+
+
 ## Two players: the client is caught and let out by the host. Then everything must work for them as before: take an
 ## item, open a door, be seen and hunted by the farmer.
 func net_farm_freed() -> void:

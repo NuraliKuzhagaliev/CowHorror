@@ -1,6 +1,7 @@
 extends Node3D
 ## Capture helper (not shipped): eight giants side by side, each an eighth of a cycle further, for judging his gait.
-## `-- OUT.png speed=5.4 clear=9 carry=0 reach=0 view=side|front held=shoulder|neck|lift`: `held` gives him somebody.
+## `-- OUT.png speed=5.4 clear=9 carry=0 reach=0 view=side|front held=shoulder|lift`: `held` gives him somebody.
+## The throat grip has its own: `capture_choke.tscn`.
 
 const COUNT: int = 8
 
@@ -68,19 +69,13 @@ func _hold(body: Node3D, rig: GiantRig, index: int) -> void:
 	var seat: CarrySeat = CarrySeat.new()
 	seat.giant = body
 	seat.ground = body.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.0, -1.2))
-	var neck: bool = _args["held"] == "neck"
-	seat.pose = CarrySeat.Pose.HELD_UP if neck else CarrySeat.Pose.SHOULDER
-	seat.shoulder = FarmCarry.BEFORE_FACE if neck else rig.shoulder()
+	seat.pose = CarrySeat.Pose.SHOULDER
+	seat.shoulder = rig.shoulder()
 	# Lifting: each of the eight a little further up.
 	seat.up = float(index) / (COUNT - 1) if _args["held"] == "lift" else 1.0
 	add_child(seat)
 	_seats.append(seat)
-	if neck:
-		rig.one_hand = true
-		rig.reach = 1.0
-		rig.reach_to = seat.body_place().origin + Vector3.UP * 1.42
-	else:
-		rig.carry = smoothstep(0.5, 1.0, seat.up)
+	rig.carry = smoothstep(0.5, 1.0, seat.up)
 	for tick: int in 30:
 		rig.drive(0.05, float(_args.get("speed", "2.4")), 9.0)
 	var friend: Player = PLAYER.instantiate()
