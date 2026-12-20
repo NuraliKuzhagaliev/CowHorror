@@ -60,13 +60,35 @@ Changed after the owner's playtest of 2026-12-20:
   caught. Then he runs off and for 16 s does not mind noise from the barn.
 - A prisoner cannot get out: a friend opens the bolt from outside (3 s). Only when nobody is free any more (alone, or
   everybody caught) can it be worked loose from inside, 12 s and loud **[D: else a solo game would be stuck]**.
-- The fourth time (per player, since the last checkpoint) he holds them up, says "This time… no resurrections" and kills.
-  The voice is our own generated one, not an imitation of an actor **[D]**.
+- The third time (per player, since the last checkpoint) he kills, see "The last time". The voice of his one sentence is our
+  own generated one, not an imitation of an actor **[D]**.
 - A flare or a shot while he carries somebody makes him drop them free **[D]**.
 - Whoever is out of the cage, by whatever way, is prey again and can do everything (`FarmCages._let_go_of_those_outside`).
 - Beyond the fence he does not follow. In the corn the bell goes quiet (a warning), farther out Zorka runs the player
   down and kills.
 - The calf pen of the map is not used as a cage: a carcass fills the stall behind its door **[D]**.
+
+## The last time
+
+`FarmChoke` (the scene, its clock and camera), `ChokePose` (the victim's body), `GiantRig.choke*` (his arm). Owner's wish of
+2026-12-20, after a well-known film scene; the timing is ours. Every peer plays it from one start, the host ends it.
+
+| Stage | Seconds | What happens |
+|---|---|---|
+| TURN | 0.8 | only if they do not face him (35 degrees): the hand takes the shoulder and wrenches them round |
+| SEIZE | 0.65 | the left hand closes on the throat |
+| LIFT | 1.9 | he straightens to his full height, the arm goes up as far as it reaches; they kick and hold his wrist |
+| CHOKE | 5.4 | the lantern is held up to the face, the skin goes dark blue (`PsxMaterial.drain_skin`), the struggle dies down |
+| SNAP | 1.3 | the neck breaks with its sound 0.22 s in |
+| WORDS | 5.2 | the body still in his hand, he turns his head to the nearest living player within 30 m who is not hidden and says "This time… no resurrections"; with nobody near he goes on looking at the dead one |
+| FALL | 1.8 | he opens the hand |
+
+- The victim sees him with their own eyes until they hang, then the picture leaves them: alone, too, one sees the face and
+  the neck **[D]**.
+- A flare or a shot saves them until the neck breaks; after it he only drops the body **[D]**.
+- Under a ceiling and before a wall the arm stays as high and as far as there is room.
+- The body lies there until a checkpoint raises the player.
+- Look at it with `tools/farmer/capture_choke.tscn`.
 
 ## The farmer in numbers
 
