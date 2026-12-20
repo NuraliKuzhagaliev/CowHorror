@@ -178,12 +178,14 @@ func wants_words() -> bool:
 	return into(Stage.WORDS) >= 0.0
 
 
-## Every peer: he opens the hand now, if he has not yet.
+## Every peer: he opens the hand now, if he has not yet. They fall from where they hang: his arm is down the next moment.
 func let_fall() -> void:
 	if not _snapped:
 		# This peer was a moment behind: the break is heard all the same.
 		_break_neck()
-	clock = maxf(clock, _starts[Stage.FALL])
+	clock = maxf(clock, _starts[Stage.FALL] + OPEN_SECONDS)
+	if not _falling:
+		_start_fall()
 
 
 ## Every peer: somebody made him let go in time. They are themselves again.
@@ -390,18 +392,26 @@ func _start_fall() -> void:
 	var down: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 8.0, 1)
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(down)
 	_floor_y = (hit["position"] as Vector3).y if not hit.is_empty() else _ground.origin.y
-	_last_shot = _free_shot(Vector3(_fall_from.origin.x, _floor_y, _fall_from.origin.z))
-	_fall_yaw = _free_way(Vector3(_fall_from.origin.x, _floor_y, _fall_from.origin.z), _fall_from.basis.get_euler().y)
+	var at: Vector3 = Vector3(_fall_from.origin.x, _floor_y, _fall_from.origin.z)
+	_fall_yaw = _free_way(at, _fall_from.basis.get_euler().y)
+	_last_shot = _free_shot(at, at + Vector3.BACK.rotated(Vector3.UP, _fall_yaw) * CORPSE_LENGTH * 0.7)
 
 
 ## From where the last picture is taken: before him and to his right, or where there is the most room.
-func _free_shot(at: Vector3) -> Vector3:
+## The chest of the lying body has to be in sight from there.
+func _free_shot(at: Vector3, chest: Vector3) -> Vector3:
 	var best: Vector3 = Vector3.ZERO
+	var most: float = 0.0
 	for turn: float in [-0.8, 0.8, -1.5, 1.5, 0.0, -2.2, 2.2]:
 		var way: Vector3 = (_fall_from.basis.z * Vector3(1.0, 0.0, 1.0)).normalized().rotated(Vector3.UP, turn) * 3.0 + Vector3.UP * 0.6
 		var clear: float = _clear_way(at + Vector3.UP * 0.5, way.normalized(), way.length())
-		if clear > best.length() + 0.3:
-			best = way.normalized() * maxf(clear - 0.25, 0.3)
+		var place: Vector3 = way.normalized() * maxf(clear - 0.25, 0.3)
+		var eye: Vector3 = at + Vector3.UP * 0.5 + place
+		var sight: Vector3 = chest + Vector3.UP * 0.3 - eye
+		var room: float = place.length() if _clear_way(eye, sight.normalized(), sight.length()) >= sight.length() else place.length() * 0.3
+		if room > most + 0.3:
+			most = room
+			best = place
 	return at + Vector3.UP * 0.5 + best
 
 
@@ -485,7 +495,7 @@ func _look(_delta: float) -> void:
 		_show_head(true)
 		return
 	_frame()
-	if _since_death <= 0.0 and not _is_my_view():
+	if _since_death <= 0.0 and is_instance_valid(victim) and not victim.is_dead and not _is_my_view():
 		# A dead friend has turned to somebody else.
 		_give_back_camera()
 		return

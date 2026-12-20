@@ -85,8 +85,8 @@ Changed after the owner's playtest of 2026-12-20:
 
 - The victim sees him with their own eyes until they hang, then the picture leaves them: alone, too, one sees the face and
   the neck **[D]**.
-- A flare or a shot saves them until the neck breaks; after it he only drops the body **[D]**. All of him can be hit
-  (`FarmsteadFarmer._upper`). As everywhere, a farmer who was just stunned shakes off the next one.
+- A flare or a shot saves them until the neck breaks; after it he only drops the body **[D]**. He can be hit
+  from his feet to his hat (`FarmsteadFarmer._upper`), not in the raised arm. As everywhere, a farmer who was just stunned shakes off the next one.
 - Under a ceiling and before a wall the arm stays as high and as far as there is room.
 - The body lies there until a checkpoint raises the player.
 - Look at it with `tools/farmer/capture_choke.tscn`.

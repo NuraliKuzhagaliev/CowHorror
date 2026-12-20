@@ -227,6 +227,7 @@ func _finish_kill() -> void:
 	var who: int = peer
 	if DeathDirector.current != null:
 		DeathDirector.current.kill(who)
+	_cages.catches.erase(who)
 	_end(true)
 
 

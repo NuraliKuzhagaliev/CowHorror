@@ -275,6 +275,10 @@ func test_after_the_neck_a_shot_only_makes_him_drop_the_body() -> void:
 	_farmer.on_shot(_farmer.global_position + Vector3(0.0, 0.0, 5.0))
 	assert_true(_player.is_dead)
 	assert_false(_level.carry.is_on())
+	assert_false(_level.cages.catches.has(1), "raised at once, they start from nothing")
+	await wait_physics_frames(4)
+	await wait_process_frames(2)
+	assert_gt(choke.body.global_position.y - _farmer.global_position.y, 1.0, "they fall, they are not put down")
 	await wait_seconds(1.2)
 	assert_has(choke.heard, "body_drop")
 
