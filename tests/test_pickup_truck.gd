@@ -73,7 +73,7 @@ func test_the_way_to_a_door_goes_round_the_truck() -> void:
 		var spot: Vector3 = TruckClips.spot(0, seat)
 		var side: float = signf(TruckLayout.SEATS[seat].x)
 		var starts: Array = [Vector3(0.6 * side, 0.0, 3.6), Vector3(1.6 * side, 0.0, 2.0)] if TruckLayout.is_bed(seat) \
-			else [Vector3(1.4 * side, 0.0, TruckLayout.HINGE_Z[seat] + 0.2), Vector3(2.4 * side, 0.0, 0.3), Vector3(1.5 * side, 0.0, 1.4)]
+			else [Vector3(1.4 * side, 0.0, TruckLayout.HINGE_Z[seat] + 0.2), Vector3(2.4 * side, 0.0, 0.3), Vector3(1.5 * side, 0.0, 1.4), Vector3(0.2 * side, 0.0, -3.2), Vector3(0.9 * side, 0.0, -3.0)]
 		for from: Vector3 in starts:
 			var way: PackedVector3Array = TruckLayout.way_in(from, seat, spot)
 			assert_almost_eq(way[way.size() - 1], spot, Vector3.ONE * 0.001)
@@ -151,7 +151,7 @@ func test_it_turns_about_its_rear_axle_and_not_on_the_spot() -> void:
 	Input.action_press(&"move_left")
 	await wait_seconds(0.6)
 	assert_almost_eq(_truck.rotation.y, 0.0, 0.01, "standing, only the wheels turn")
-	assert_gt(_truck.wheel_turn(), 0.7, "to the left")
+	assert_gt(_truck.wheel_turn(), 0.7 * TruckBody.RIM_SHARE, "to the left")
 	Input.action_press(&"move_forward")
 	await wait_seconds(0.8)
 	var rear: Vector3 = _truck.to_global(Vector3(0.0, 0.0, TruckBody.HUBS[2].z))
@@ -216,6 +216,57 @@ func test_a_checkpoint_puts_a_rider_on_the_ground_at_once() -> void:
 	_truck.set_state(_truck.get_state())
 	assert_null(_player.vehicle)
 	assert_true(_truck.moves.is_empty())
+
+
+## From the bonnet or out of the bed there is no way on foot, and with a wall at the tail gate none round it.
+func test_without_a_way_to_the_door_one_sits_at_once() -> void:
+	await _add_player(Vector3(0.2, 0.85, 1.9))
+	_truck._on_interacted(_player)
+	assert_eq(_truck.seat_of(1), 5)
+	assert_true(_truck.moves.is_empty(), "not down through the floor of the bed")
+	await wait_physics_frames(2)
+	assert_almost_eq(_truck.to_local(_player.global_position), _truck.seat_offsets[5], Vector3.ONE * 0.05)
+
+
+func test_a_wall_behind_the_tail_gate_is_not_walked_through() -> void:
+	_block(Vector3(8.0, 2.0, 0.2), Vector3(0.0, 1.0, 3.35))
+	await _add_player(Vector3(1.5, 0.05, 2.0))
+	_truck._on_interacted(_player)
+	assert_between(_truck.seat_of(1), 4, 7)
+	assert_true(_truck.moves.is_empty())
+
+
+func test_who_sits_at_once_looks_the_way_of_the_seat() -> void:
+	await _add_player(Vector3(0.2, 0.85, 1.9))
+	_player.rotation.y = 2.0
+	_truck._on_interacted(_player)
+	await wait_physics_frames(2)
+	assert_almost_eq(angle_difference(_player.rotation.y, _truck.rotation.y + _truck.seat_yaw(5)), 0.0, 0.01)
+
+
+func test_nobody_climbs_from_seat_to_seat() -> void:
+	await _get_in(Vector3(1.9, 0.1, -0.2))
+	assert_eq(_truck.seat_of(1), 1)
+	_truck._request_cycle()
+	assert_eq(_truck.seat_of(1), 1, "not even when a client asks the host past its own copy")
+
+
+func test_the_wheel_and_the_left_elbow_stay_inside_the_glass() -> void:
+	await _get_in(Vector3(-1.9, 0.1, -0.2))
+	var rim: Transform3D = _truck.body.frame().affine_inverse() * _truck.body.steer_marker.global_transform
+	for angle: float in [0.0, 0.5, 1.0, PI / 2.0, 2.1, 2.6, PI]:
+		var at: Vector3 = rim * (Vector3(cos(angle), sin(angle), 0.0) * 0.18)
+		# The windscreen goes from (y 1.199, z -0.776) to (y 1.943, z -0.421).
+		assert_gt(at.z, remap(at.y, 1.199, 1.943, -0.776, -0.421) + 0.03, "the rim at %.1f" % angle)
+	var pose: InteractionPose = _player.find_children("*", "InteractionPose", true, false)[0] as InteractionPose
+	for key: StringName in [&"move_left", &"move_right"]:
+		Input.action_press(key)
+		await wait_physics_frames(60)
+		var skeleton: Skeleton3D = pose.get_skeleton()
+		await skeleton.skeleton_updated
+		var elbow: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(pose.rig.forearm[0]).origin
+		assert_gt((_truck.body.frame().affine_inverse() * elbow).x, -0.76, "the elbow beside the window")
+		Input.action_release(key)
 
 
 func test_the_hands_of_the_driver_stay_on_the_wheel() -> void:

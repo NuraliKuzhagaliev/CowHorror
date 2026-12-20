@@ -95,6 +95,24 @@ func test_the_client_gets_out_for_everybody() -> void:
 	assert_lt(on_client.distance_to(on_host), 0.15, "in the same place for both")
 
 
+## Sent to a spawn point half way out: the host does not keep the body at the truck until the clip would be over.
+func test_a_respawn_while_getting_out_is_seen_at_once() -> void:
+	var sides: Array[TruckSide] = await _session(Vector3(8.0, 0.05, 8.0), Vector3(0.4, 0.05, 3.9))
+	var host: TruckSide = sides[0]
+	var client: TruckSide = sides[1]
+	_client_presses_e(client, host)
+	await wait_until(func() -> bool: return client.client_player.vehicle == client.truck, TIMEOUT_SECONDS)
+	await _all_sit(sides)
+	client.truck.request_exit()
+	await wait_until(func() -> bool: return host.truck.moves.has(_client_id), TIMEOUT_SECONDS)
+	await wait_seconds(0.4)
+	host.client_player.respawn.rpc_id(_client_id, Vector3(-30.0, 0.1, 0.0))
+	await wait_seconds(0.5)
+	assert_false(host.truck.carries(_client_id))
+	assert_lt(host.client_player.global_position.x, -25.0, "the host has the body where it is")
+	assert_false(client.client_player.input_locked)
+
+
 ## The truck is longer than an arm's reach: the host measures to its nearest side, not to its middle.
 func test_a_client_at_the_tail_is_near_enough() -> void:
 	var sides: Array[TruckSide] = await _session(Vector3(8.0, 0.05, 8.0), Vector3(0.4, 0.05, 3.9))

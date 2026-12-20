@@ -25,11 +25,16 @@ const STEER_HOME: float = 2.2
 const FAST: float = 16.0
 const FAST_SHARE: float = 0.28
 const WHEEL_RADIUS_HELD: float = 0.168
+## Low on the wheel, so that neither hand comes to its top, where the windscreen is near.
+const HANDS_AT: float = deg_to_rad(4.0)
 const PROMPT_DRIVE: String = "TRUCK_PROMPT_DRIVE"
 const PROMPT_CAB: String = "TRUCK_PROMPT_CAB"
 const PROMPT_BED: String = "TRUCK_PROMPT_BED"
+const MSG_DOOR_BUSY: String = "TRUCK_MSG_DOOR_BUSY"
 const FIT_RADIUS: float = 0.3
 const ALREADY_IN: float = 0.4
+## No place of a rider or beside a door is this far from the middle of the truck.
+const ELSEWHERE: float = 8.0
 
 var body: TruckBody
 var moves: Dictionary[int, TruckMove] = {}
@@ -151,6 +156,10 @@ func wheel_radius() -> float:
 	return WHEEL_RADIUS_HELD
 
 
+func hands_at() -> float:
+	return HANDS_AT
+
+
 # ---- getting in and out ------------------------------------------------------------------------------
 
 func carries(peer_id: int) -> bool:
@@ -185,8 +194,10 @@ func place_of(player: Player) -> Vector3:
 	return to_global(move.stand().lerp(seat_offsets[seat], smoothstep(0.3, 0.9, move.seated())))
 
 
-## The look swings round to the seat's own way while getting in.
+## The look swings round to the seat's own way while getting in; who is in the seat at once looks that way at once.
 func first_look(player: Player, seat: int) -> float:
+	if not moves.has(player.get_multiplayer_authority()):
+		return 0.0
 	return angle_difference(global_rotation.y + seat_yaw(seat), player.global_rotation.y)
 
 
@@ -237,6 +248,7 @@ func _take_seat(player: Player, at: Vector3) -> void:
 		player.show_message("MSG_VEHICLE_FULL")
 		return
 	if is_door_busy(TruckLayout.door_of(seat)):
+		player.show_message(MSG_DOOR_BUSY)
 		return
 	var next: Array[int] = occupants.duplicate()
 	next[seat] = peer
@@ -245,14 +257,19 @@ func _take_seat(player: Player, at: Vector3) -> void:
 
 func _try_exit(peer: int, player: Player = null) -> void:
 	var seat: int = seat_of(peer)
-	if seat >= 0 and (moves.has(peer) or is_door_busy(TruckLayout.door_of(seat))):
+	if seat >= 0 and moves.has(peer):
+		return
+	if seat >= 0 and is_door_busy(TruckLayout.door_of(seat)):
+		var rider: Player = player if player != null else _player_of(peer)
+		if rider != null:
+			rider.show_message(MSG_DOOR_BUSY)
 		return
 	super(peer, player)
 
 
 ## Climbing from seat to seat would go through the people in between: here one gets out and in again.
-func _ask_cycle() -> void:
-	pass
+func allows_cycle() -> bool:
+	return false
 
 
 ## The petrol can and the glovebox belong to the cab.
@@ -263,6 +280,10 @@ func _seat_action(seat_index: int) -> VehicleRules.SeatAction:
 
 
 func _seats_changed(before: Array[int]) -> void:
+	if seats_at_once:
+		# A checkpoint: who was half way out stands on the ground now, before they are put elsewhere.
+		for peer: int in moves.keys():
+			_drop(moves[peer], _player_of(peer))
 	for seat: int in occupants.size():
 		var was: int = before[seat] if seat < before.size() else 0
 		if occupants[seat] != 0 and occupants[seat] != was:
@@ -281,7 +302,7 @@ func _begin_in(peer: int, seat: int) -> void:
 		# Somebody who joined the session finds them in their seats.
 		return
 	var spot: Vector3 = TruckClips.spot(player.character, seat)
-	if from.distance_to(spot) > TruckLayout.WALK_FAR:
+	if from.distance_to(spot) > TruckLayout.WALK_FAR or TruckLayout.is_on_it(from) or not _has_room(seat):
 		return
 	moves[peer] = TruckMove.entering(peer, seat, from, angle_difference(global_rotation.y, player.global_rotation.y), spot)
 
@@ -319,12 +340,20 @@ func _run_moves(delta: float) -> void:
 			_drop(move, player)
 			continue
 		move.time += delta
-		if move.phase() == TruckMove.Phase.DONE:
+		if move.phase() == TruckMove.Phase.DONE or (move.leaving and _is_elsewhere(player)):
 			_drop(move, player)
 			continue
 		if move.wants_door():
 			doors[move.door()] = 1.0
 	body.door_wanted = doors
+
+
+## Somebody else's body whose owner says it is nowhere near: sent to a spawn point half way out.
+func _is_elsewhere(player: Player) -> bool:
+	if player.is_multiplayer_authority():
+		return false
+	var told: Vector3 = (player.get_node(^"Sync") as PlayerSync).net_position
+	return told.distance_to(global_position) > ELSEWHERE
 
 
 ## The move is over (or cut short): whoever was getting out stands on the ground.

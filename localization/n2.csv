@@ -85,6 +85,7 @@ F2_PROMPT_TARP,Lift the tarp,Поднять брезент
 TRUCK_PROMPT_DRIVE,Get in behind the wheel,Сесть за руль
 TRUCK_PROMPT_CAB,Get in the cab,Сесть в кабину
 TRUCK_PROMPT_BED,Climb into the bed,Залезть в кузов
+TRUCK_MSG_DOOR_BUSY,Somebody is at this door,У этой двери кто-то есть
 F2_ITEM_WHEEL,Spare wheel,Запасное колесо
 F2_PROMPT_BELT,Fit the fan belt,Надеть ремень генератора
 F2_PROMPT_KEYS,Put the key in,Вставить ключ

@@ -438,6 +438,10 @@ func _update_interaction(
 	_context.seat = ride_seat
 	_context.clip_ride = _truck.is_aboard()
 	_context.hands_on = not _context.clip_ride or _truck.is_seated()
+	var pickup: PickupTruck = ride as PickupTruck if _context.vehicle != null else null
+	if pickup != null:
+		_context.gas_ankle = pickup.body.frame() * TruckClips.gas_ankle(character)
+		_context.knee_way = pickup.body.frame().basis * TruckClips.KNEE_WAY
 	_context.body_world = anchor.global_position if anchor != null else Vector3.ZERO
 	_context.look_yaw = look_yaw
 	_context.look_pitch = look_pitch

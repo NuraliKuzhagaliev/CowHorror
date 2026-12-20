@@ -33,6 +33,9 @@ const HINGE_X: float = 0.837
 const SIDE_X: float = 1.3
 const DETOUR_X: float = 1.95
 const CORNER_Z: float = 3.2
+## Its nose, and whatever is higher than this over its footprint stands on it (in the bed, on the bonnet).
+const NOSE_Z: float = -2.75
+const ON_TOP: float = 0.3
 ## Behind the swing of a door (along the truck, from its hinge) and behind the lowered tail gate.
 const BEHIND_HINGE: float = 1.17
 const BEHIND_GATE: float = 3.75
@@ -100,6 +103,11 @@ static func clear_spot(seat: int) -> Vector3:
 	return Vector3(SIDE_X * signf(SEATS[seat].x), 0.0, HINGE_Z[seat] + BEHIND_HINGE)
 
 
+## Whether somebody stands on the truck already: there is no way on foot from there to a door.
+static func is_on_it(from: Vector3) -> bool:
+	return from.y > ON_TOP and absf(from.x) < WALL_X and absf(from.z) < absf(NOSE_Z)
+
+
 ## The way on foot from `from` to the spot where the clip of this seat starts: round the corner of the truck or the open
 ## door, behind the door, then up to the sill. On the ground (y = 0).
 static func way_in(from: Vector3, seat: int, spot: Vector3) -> PackedVector3Array:
@@ -111,6 +119,9 @@ static func way_in(from: Vector3, seat: int, spot: Vector3) -> PackedVector3Arra
 			way.append(Vector3(maxf(absf(flat.x), SIDE_X) * signf(flat.x), 0.0, CORNER_Z))
 		way.append(clear)
 	elif flat.z < clear.z - 0.35:
+		if flat.z < NOSE_Z and absf(flat.x) < SIDE_X:
+			# From before the bonnet: round the corner of the nose.
+			way.append(Vector3(SIDE_X * signf(clear.x), 0.0, minf(flat.z, -CORNER_Z)))
 		# In front of the door's edge: out of its way first.
 		way.append(Vector3(DETOUR_X * signf(clear.x), 0.0, maxf(flat.z, HINGE_Z[seat] + 0.2)))
 		way.append(clear)

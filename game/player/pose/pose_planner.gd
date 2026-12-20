@@ -92,8 +92,8 @@ const WHEEL_LOCK: float = 1.4
 
 
 ## The frame of the rim under a hand, in the wheel's space: +Y up along the rim, +Z towards the driver, +X to the right.
-static func rim_frame(_rig: RigMeasure, side: int, turn: float, radius: float = WHEEL_RADIUS) -> Transform3D:
-	var angle: float = (WHEEL_HAND_ANGLE if side == RIGHT else PI - WHEEL_HAND_ANGLE) + turn * WHEEL_LOCK
+static func rim_frame(_rig: RigMeasure, side: int, turn: float, radius: float = WHEEL_RADIUS, rest: float = WHEEL_HAND_ANGLE) -> Transform3D:
+	var angle: float = (rest if side == RIGHT else PI - rest) + turn * WHEEL_LOCK
 	var radial: Vector3 = Vector3(cos(angle), sin(angle), 0.0)
 	var right: Vector3 = radial if side == RIGHT else -radial
 	return Transform3D(Basis(right, Vector3.BACK.cross(right), Vector3.BACK), radial * radius)

@@ -506,6 +506,11 @@ func wheel_radius() -> float:
 	return PosePlanner.WHEEL_RADIUS
 
 
+## Where on the steering wheel the driver's hands rest, as an angle above 3 and 9 o'clock.
+func hands_at() -> float:
+	return PosePlanner.WHEEL_HAND_ANGLE
+
+
 func _seats_changed(_before: Array[int]) -> void:
 	pass
 
@@ -1555,7 +1560,14 @@ func _apply_parts(hood: bool, glovebox: bool, cabin: bool) -> void:
 
 # ---- seat cycling ----------------------------------------------------------------------------------
 
+## Whether riders may climb from seat to seat without getting out.
+func allows_cycle() -> bool:
+	return true
+
+
 func _ask_cycle() -> void:
+	if not allows_cycle():
+		return
 	if multiplayer.is_server():
 		_request_cycle()
 	else:
@@ -1565,7 +1577,7 @@ func _ask_cycle() -> void:
 ## A seated rider asks to move to the next free seat. The driver leaves seat 0 only below 5 km/h.
 @rpc("any_peer", "call_remote", "reliable")
 func _request_cycle() -> void:
-	if not multiplayer.is_server() or is_wrecked:
+	if not multiplayer.is_server() or is_wrecked or not allows_cycle():
 		return
 	var sender: int = multiplayer.get_remote_sender_id()
 	if sender == 0:

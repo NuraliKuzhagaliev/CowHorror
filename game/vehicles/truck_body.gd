@@ -45,6 +45,8 @@ const JACKED: float = 0.045
 const CORNER_SPEED: float = 0.12
 const SHAKE: float = 0.0022
 const MAX_STEER: float = 0.56
+## The steering wheel turns this much of what other cars have: a hand that goes over its top would meet the windscreen.
+const RIM_SHARE: float = 0.45
 
 var sprung: Node3D
 var steer_marker: Marker3D
@@ -310,7 +312,7 @@ var _pedal_rest: float = 0.5
 
 ## How far the steering wheel is round, -1 to 1 (left positive).
 func steer_share() -> float:
-	return clampf(steer / MAX_STEER, -1.0, 1.0)
+	return clampf(steer / MAX_STEER, -1.0, 1.0) * RIM_SHARE
 
 
 func _hear_door(index: int) -> void:

@@ -1374,7 +1374,7 @@ func _farm_go(to: Vector3, reach: float = 0.9) -> bool:
 		# The mesh ends at the yard: the last steps are straight.
 		if points.is_empty() or (points[points.size() - 1] as Vector3).distance_to(to) > reach:
 			points.append(to)
-		there = await bot.go(points, 0.35 if points.size() > 1 else reach, false, near, 2.5)
+		there = await bot.go(points, 0.45 if points.size() > 1 else reach, false, near, 2.5)
 		if there or not await _open_door_ahead():
 			break
 	bot.log_("walk to %s: %s, now %s" % [to.snapped(Vector3.ONE * 0.1), there, bot._where()])
@@ -1510,6 +1510,8 @@ func farm_gate() -> void:
 func _farm_drive(pickup: FarmPickup, story: FarmsteadStory) -> void:
 	var truck: PickupTruck = pickup.vehicle
 	await _farm_go(truck.to_global(Vector3(-1.9, 0.0, 0.1)) * Vector3(1.0, 0.0, 1.0), 0.4)
+	# It slides on a little after the walk: only then is it clear which door is before it.
+	await bot.wait(0.5)
 	for height: float in [0.9, 0.7, 1.1, 0.5]:
 		bot.look_at_point(truck.to_global(Vector3(-0.9, height, 0.0)))
 		await bot.wait(0.2)

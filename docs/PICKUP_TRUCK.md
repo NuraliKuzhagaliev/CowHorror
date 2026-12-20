@@ -58,12 +58,19 @@ State on 2026-12-20:
 
 - Seated, nobody goes through anybody else, on any pair of seats, whoever sits there. In the bed nobody touches the truck.
 - Timur, the broadest, presses about 1 cm into the cushion of the cab. Fingers close round the steering wheel.
-- On the way in there are touches of one to four frames (a shin at the edge of a seat or a door, Timur's cap at the roof).
+- The driver, all four, at any turn of the wheel: nothing through the windscreen or the door (measured on the skinned mesh in the game).
+- On the way in there are touches of one to four frames (a shin at the edge of a seat or a door); Timur's knee
+  brushes the lower edge of the steering wheel for 0.2 s.
 - **Whoever climbs to the cab past two people who already sit at the tail gate brushes their arms with the legs** for about 0.15 s: the bed is
   too narrow for three.
 
 ## Things to know
 
+- **The steering wheel** of the original reached through the windscreen. `build_pickup.py` moves it 5.5 cm to the driver and straightens
+  it by 14 degrees. It turns less than in other cars (`TruckBody.RIM_SHARE`) and the hands rest low on it (`HANDS_AT`), so that no hand comes to
+  its top; the left elbow stays by the body (`ELBOW_AT_DOOR`). The way of the driver past it is tuned apart (`--tune drive`).
+- The right foot is put at the pedals in the game (`TruckClips.GAS_ANKLE`), not by the clip.
+- Who stands on the truck (in the bed, on the bonnet) or has a wall at the door sits down at once, without the way in.
 - The steering is a bicycle model about the rear axle: standing still only the wheels turn.
 - The sheet metal has one layer. `PsxMaterial.two_sided` shows its back (open bonnet, inside of the mudguards).
 - The import of `pickup.glb` has `use_node_type_suffixes` off: Godot would cut `_wheel` off the node names. The clips keep their

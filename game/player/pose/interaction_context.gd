@@ -9,6 +9,9 @@ var seat: int = 0
 ## The legs and the trunk of the ride come from a clip on either rig; the hands go to the wheel once it is over.
 var clip_ride: bool = false
 var hands_on: bool = true
+## Where the right ankle of a driver belongs at the gas pedal, and the knee from the middle of that leg (the world).
+var gas_ankle: Vector3 = Vector3.ZERO
+var knee_way: Vector3 = Vector3.ZERO
 ## A bike walked by the handlebar, and the side it is on (+1 right of the body, -1 left).
 var pushed: Vehicle
 var push_side: int = 1
