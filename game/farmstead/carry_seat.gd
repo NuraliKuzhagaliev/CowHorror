@@ -1,7 +1,8 @@
 class_name CarrySeat
 extends Node
-## Where the one the farmer has in his hands hangs, the same on every peer: on his shoulder, or held up before his face.
-## `GiantRig` moves the shoulder, `FarmCarry` says where between the ground and the shoulder the body is.
+## Where the one the farmer has in his hands hangs, the same on every peer: on his shoulder, or by the neck from his hand.
+## `GiantRig` moves the shoulder, `FarmCarry` says where between the ground and the shoulder the body is; `FarmChoke` says
+## where the one in his hand is.
 
 enum Pose { SHOULDER, HELD_UP }
 
@@ -20,21 +21,23 @@ var shoulder: Vector3 = Vector3(-0.25, 2.8, 0.0)
 ## 0: at `ground` (the world), 1: up on him.
 var up: float = 0.0
 var ground: Transform3D = Transform3D.IDENTITY
+## HELD_UP: the feet of the one who hangs from his hand.
+var held: Transform3D = Transform3D.IDENTITY
 
 var _calm: Vector3 = Vector3.INF
 
 
 ## Where the body's feet would be and which way it faces, in the world. Its model folds over the shoulder from there.
 func body_place() -> Transform3D:
-	return _between(giant.global_transform)
+	return held if pose == Pose.HELD_UP else _between(giant.global_transform)
 
 
 ## The eyes of the carried one, for a view that does not shake with every step.
 func eye_place() -> Vector3:
+	if pose == Pose.HELD_UP:
+		return held * (Vector3.UP * EYES_STANDING)
 	var his: Transform3D = giant.get_global_transform_interpolated() if giant.is_inside_tree() else giant.global_transform
 	var standing: Vector3 = _between(his).origin + Vector3.UP * EYES_STANDING
-	if pose == Pose.HELD_UP:
-		return standing
 	var calm: Vector3 = shoulder if not _calm.is_finite() else _calm + (shoulder - _calm) * EYE_BOB
 	return standing.lerp(his * (calm + EYES_BEHIND), smoothstep(0.35, 1.0, up))
 

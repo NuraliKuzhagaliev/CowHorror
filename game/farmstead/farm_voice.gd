@@ -121,7 +121,7 @@ func grab() -> void:
 	_throat_in = 2.2
 
 
-## The fourth time, in the language of whoever listens.
+## The last time, in the language of whoever listens.
 @rpc("authority", "call_local", "reliable")
 func say_last_words() -> void:
 	var language: String = TranslationServer.get_locale().left(2)

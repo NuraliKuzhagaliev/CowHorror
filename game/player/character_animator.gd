@@ -163,7 +163,6 @@ func _pose_carried() -> void:
 		_skeleton.add_child(_carried)
 		_carried.setup(_skeleton, _human)
 	_carried.fold = carried_by.fold() if carried_by != null else 0.0
-	_carried.held_up = smoothstep(0.2, 0.9, carried_by.up) if carried_by != null and carried_by.pose == CarrySeat.Pose.HELD_UP else 0.0
 
 
 ## A torch made this frame is added to the tree only later: free it with the animator if it never got there.

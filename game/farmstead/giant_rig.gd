@@ -16,6 +16,10 @@ const AIR: float = 0.08
 const STOOP_RATE: float = 2.6
 const HAT: float = 0.2
 const LANTERN_DROP: float = 0.26
+## The lantern's light; held up to a face it shines brighter.
+const LIGHT: float = 2.0
+## So far to each side his head turns (radians).
+const HEAD_TURN: float = 1.1
 
 var stride: GiantStride
 var carry: float = 0.0
@@ -23,6 +27,15 @@ var reach: float = 0.0
 ## Where the hands go (the world) while `reach` is above 0.
 var reach_to: Vector3 = Vector3.ZERO
 var one_hand: bool = false
+## 0 to 1: the left hand is round a throat at `choke_at` (the world), and how far it is open and how hard it presses.
+var choke: float = 0.0
+var choke_at: Vector3 = Vector3.ZERO
+var choke_open: float = 0.0
+var choke_squeeze: float = 0.0
+## 0 to 1: the lantern is held up.
+var show_light: float = 0.0
+## 0 to 1: nothing of his hunch is left.
+var upright: float = 0.0
 ## A point he looks at, or INF for straight ahead.
 var look_at: Vector3 = Vector3.INF
 var effort: float = 0.0
@@ -58,6 +71,13 @@ func drive(delta: float, speed: float, clearance: float) -> void:
 	stride.carry = carry
 	stride.reach = reach
 	stride.one_hand = one_hand
+	stride.upright = upright
+	stride.show_light = show_light
+	stride.choke = choke
+	stride.choke_open = choke_open
+	stride.choke_squeeze = choke_squeeze
+	if choke > 0.0:
+		stride.choke_at = _into_model(choke_at)
 	stride.effort = move_toward(stride.effort, effort, delta * 0.5)
 	if reach > 0.0:
 		stride.reach_at = _into_model(reach_to)
@@ -65,7 +85,7 @@ func drive(delta: float, speed: float, clearance: float) -> void:
 	var pitch: float = 0.0
 	if look_at.is_finite():
 		var to: Vector3 = _into_model(look_at) - stride.head_out
-		yaw = clampf(atan2(to.x, to.z), -1.1, 1.1)
+		yaw = clampf(atan2(to.x, to.z), -HEAD_TURN, HEAD_TURN)
 		pitch = clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.9, 0.5)
 	stride.look_yaw = lerpf(stride.look_yaw, yaw, 1.0 - exp(-6.0 * delta))
 	stride.look_pitch = lerpf(stride.look_pitch, pitch, 1.0 - exp(-6.0 * delta))
@@ -99,6 +119,35 @@ func hand(side: int) -> Vector3:
 	return _model.transform * stride.hand_out[side]
 
 
+## The joint of his left arm, how far from it a throat in his hand can be, and where it is now.
+func arm_root() -> Vector3:
+	return _model.transform * stride.arm_out
+
+
+func arm_length() -> float:
+	return stride.throat_reach() * SCALE
+
+
+func throat() -> Vector3:
+	return _model.transform * stride.throat_out
+
+
+func wrist() -> Vector3:
+	return _model.transform * stride.wrist_out
+
+
+## Both hands are his own again.
+func rest_hands() -> void:
+	carry = 0.0
+	reach = 0.0
+	choke = 0.0
+	choke_open = 0.0
+	choke_squeeze = 0.0
+	upright = 0.0
+	show_light = 0.0
+	one_hand = false
+
+
 func face() -> Vector3:
 	return _model.transform * stride.head_out
 
@@ -113,6 +162,7 @@ func _process(_delta: float) -> void:
 	# It hangs from the hand and swings with the steps.
 	var beat: float = TAU * stride.phase
 	var swing: float = clampf(stride.speed / 3.0, 0.0, 1.0) * 0.4
+	(lantern.get_node(^"Light") as Light3D).light_energy = LIGHT * lerpf(1.0, 1.9, stride.show_light)
 	var hang: Basis = Basis(Vector3.RIGHT, sin(beat * 2.0) * swing) * Basis(Vector3.BACK, cos(beat) * swing * 0.6)
 	lantern.transform = Transform3D(hang, hand(GiantStride.RIGHT) + hang * Vector3.DOWN * LANTERN_DROP)
 

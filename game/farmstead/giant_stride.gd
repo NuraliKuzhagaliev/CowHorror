@@ -30,6 +30,14 @@ const FOOT_APART: float = 0.1
 const ANKLE: float = 0.088
 ## The middle of the shoulder somebody lies on, above the joint.
 const SEAT_ABOVE: Vector3 = Vector3(-0.02, 0.15, -0.02)
+## A throat in his left hand: this far from the wrist, along the fingers and out of the palm.
+const THROAT_ALONG: float = 0.1
+const THROAT_OUT: float = 0.045
+## The hand round it: where the fingers and the thumb point (his left, up, away from him). The palm looks to his right.
+## The hand with the lantern held up, from its shoulder.
+const LIGHT_AT: Vector3 = Vector3(-0.2, 0.42, 0.42)
+const GRIP_FINGERS: Vector3 = Vector3(0.1, 0.25, 1.0)
+const GRIP_THUMB: Vector3 = Vector3(-0.45, 1.0, -0.2)
 
 var speed: float = 0.0
 ## 0 upright, 1 folded as low as he goes.
@@ -40,6 +48,15 @@ var carry: float = 0.0
 var reach: float = 0.0
 var reach_at: Vector3 = Vector3(0.0, 1.0, 0.6)
 var one_hand: bool = false
+## 0 to 1: the left hand is round a throat at `choke_at`; 1 open fingers; 1 pressed shut.
+var choke: float = 0.0
+var choke_at: Vector3 = Vector3(0.2, 2.0, 0.6)
+var choke_open: float = 0.0
+var choke_squeeze: float = 0.0
+## 0 to 1: he holds the lantern up to whoever is in his left hand.
+var show_light: float = 0.0
+## 0 to 1: he stands as tall as he is, the left shoulder goes up with the arm.
+var upright: float = 0.0
 ## Where he looks, away from straight ahead (radians).
 var look_yaw: float = 0.0
 var look_pitch: float = 0.0
@@ -52,6 +69,10 @@ var phase: float = 0.0
 var seat_out: Vector3 = Vector3(0.15, 1.85, 0.0)
 var hand_out: Array[Vector3] = [Vector3(0.42, 1.05, 0.02), Vector3(-0.42, 1.05, 0.02)]
 var head_out: Vector3 = Vector3(0.0, 1.93, 0.0)
+## The left arm's joint and wrist, and the throat its hand closes round.
+var arm_out: Vector3 = Vector3(0.18, 1.68, 0.0)
+var wrist_out: Vector3 = Vector3(0.42, 1.1, 0.02)
+var throat_out: Vector3 = Vector3(0.42, 1.0, 0.1)
 
 var _time: float = 0.0
 var _bones: Dictionary[StringName, int] = {}
@@ -145,7 +166,7 @@ func _pose_trunk(going: float, run: float, over_left: float, breath: float) -> v
 		Basis(Vector3.UP, hip_turn) * Basis(Vector3.BACK, hip_drop) * Basis(Vector3.RIGHT, lean)
 	)
 	# He walks hunched; the shoulders turn against the hips.
-	var hunch: float = lerpf(0.1, 0.13, run) + effort * 0.05 + reach * 0.08
+	var hunch: float = (lerpf(0.1, 0.13, run) + effort * 0.05 + reach * 0.08) * (1.0 - upright) - 0.05 * upright
 	var counter: float = step * lerpf(0.13, 0.2, run) + step * 0.14 * run
 	_bend("spine", Basis(Vector3.UP, counter * 0.5) * Basis(Vector3.BACK, -hip_drop * 0.6) * Basis(Vector3.RIGHT, hunch + stoop * 0.42))
 	_bend("chest", Basis(Vector3.UP, counter * 0.6 - carry * 0.1) * Basis(Vector3.BACK, -hip_drop * 0.6 - carry * 0.07) * Basis(Vector3.RIGHT, hunch + breath * 0.025 * (1.0 + effort) + stoop * 0.4))
@@ -211,7 +232,7 @@ func _pose_arm(side: int, going: float, run: float, breath: float) -> void:
 	var fore: int = _bones[StringName("forearm." + tag)]
 	var hand: int = _bones[StringName("hand." + tag)]
 	_follow(shoulder)
-	_turn[shoulder] = Basis(Vector3.BACK, out * (0.05 + breath * 0.02 + carry * (0.12 if side == LEFT else 0.0))) * _turn[shoulder]
+	_turn[shoulder] = Basis(Vector3.BACK, out * (0.05 + breath * 0.02 + (carry * 0.12 + upright * 0.3 if side == LEFT else 0.0))) * _turn[shoulder]
 	_follow(upper)
 	var chest: Basis = _turn[_bones[&"chest"]]
 	# Against the leg of the same side, a moment late.
@@ -236,19 +257,63 @@ func _pose_arm(side: int, going: float, run: float, breath: float) -> void:
 	if reach > 0.0 and (side == LEFT or not one_hand):
 		wrist = wrist.lerp(reach_at + Vector3(out * 0.12, 0.0, 0.0), reach)
 		elbow = elbow.lerp(_at[upper].lerp(reach_at, 0.5) + Vector3(out * 0.2, -0.15, 0.0), reach)
+	if side == RIGHT and show_light > 0.0:
+		wrist = wrist.lerp(_at[upper] + LIGHT_AT, show_light)
+		elbow = elbow.lerp(_at[upper] + Vector3(-0.2, -0.25, 0.1), show_light)
+	var throttles: bool = side == LEFT and choke > 0.0
+	var grip: Basis = _grip_basis() if throttles else Basis.IDENTITY
+	if throttles:
+		wrist = wrist.lerp(choke_at - grip * _throat_in_hand(), choke)
+		elbow = elbow.lerp(_at[upper].lerp(wrist, 0.5) + Vector3(0.22, -0.2, 0.0), choke)
 	var joint: Vector3 = solve(_at[upper], wrist, elbow - (_at[upper] + wrist) / 2.0, _length(upper, fore), _length(fore, hand))
 	_aim(upper, fore, joint)
 	_aim(fore, hand, wrist)
 	_follow(hand)
 	# The wrist trails; big hands half open, the one with the lantern shut.
 	_turn[hand] = Basis(_turn[fore].x.normalized(), -0.15 * beat) * _turn[fore]
+	if throttles:
+		_turn[hand] = Basis(_turn[hand].get_rotation_quaternion().slerp((grip * _hand_rest().transposed()).get_rotation_quaternion(), choke))
 	var curl: float = 1.15 if side == RIGHT else lerpf(0.5, 0.9, maxf(maxf(reach, carry), run))
+	if throttles:
+		curl = lerpf(curl, lerpf(1.35 + 0.25 * choke_squeeze, 0.1, choke_open), choke)
 	for finger: String in ["fingers.", "thumb."]:
 		var index: int = _bones[StringName(finger + tag)]
 		_follow(index)
 		var axis: Vector3 = _turn[hand] * Vector3.BACK
 		_turn[index] = Basis(axis.normalized(), -out * curl * (1.0 if finger == "fingers." else -0.35)) * _turn[hand]
+	if side == LEFT:
+		arm_out = _at[upper]
+		wrist_out = _at[hand]
+		throat_out = _at[hand] + _turn[hand] * _hand_rest() * _throat_in_hand()
 	hand_out[side] = _at[hand].lerp(_at[_bones[StringName("fingers." + tag)]], 1.2)
+
+
+## How far from the arm's joint a throat can be held.
+func throat_reach() -> float:
+	if _rest.is_empty():
+		return 0.8
+	return _length(_bones[&"upper_arm.L"], _bones[&"forearm.L"]) + _length(_bones[&"forearm.L"], _bones[&"hand.L"]) + THROAT_ALONG * 0.9
+
+
+## A hand as three axes: x out of the palm, y along the fingers, z to the thumb. The left one at rest, and round a throat.
+func _hand_rest() -> Basis:
+	var along: Vector3 = (_rest[_bones[&"fingers.L"]].origin - _rest[_bones[&"hand.L"]].origin).normalized()
+	return _hand_axes(along, Vector3.BACK)
+
+
+func _grip_basis() -> Basis:
+	var ahead: Vector3 = ((choke_at - _joint("upper_arm.L")) * Vector3(1.0, 0.0, 1.0)).normalized()
+	var arm: Basis = Basis(Vector3.UP.cross(ahead), Vector3.UP, ahead)
+	return _hand_axes((arm * GRIP_FINGERS).normalized(), arm * GRIP_THUMB)
+
+
+static func _hand_axes(along: Vector3, to_thumb: Vector3) -> Basis:
+	var palm: Vector3 = along.cross(to_thumb).normalized()
+	return Basis(palm, along, palm.cross(along))
+
+
+static func _throat_in_hand() -> Vector3:
+	return Vector3(THROAT_OUT, THROAT_ALONG, 0.0)
 
 
 # ---- bones -----------------------------------------------------------------------------------------------------

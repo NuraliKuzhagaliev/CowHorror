@@ -39,8 +39,14 @@ const PRESETS: Array[Dictionary] = [
 	},
 ]
 
+const DRAIN: String = """	float light = dot(colour, vec3(0.35, 0.5, 0.15));
+	float skin = smoothstep(0.02, 0.1, colour.r - colour.b) * smoothstep(-0.02, 0.02, colour.g - colour.b * 0.92);
+	// Very blue, because the light it is seen by is a lantern's.
+	colour = mix(colour, vec3(0.05, 0.11, 0.8) * (light * 0.6 + 0.09), drained * skin * 0.92);
+"""
 static var _cache: Dictionary[String, ShaderMaterial] = {}
 static var _two_sided_shader: Shader
+static var _drained_shader: Shader
 
 
 ## The global shader parameters of one "PS1 effect" setting (an Effect value; out of range = default).
@@ -113,6 +119,25 @@ static func two_sided(material: ShaderMaterial) -> ShaderMaterial:
 		_cache[key] = material.duplicate() as ShaderMaterial
 		_cache[key].shader = _two_sided_shader
 	return _cache[key]
+
+
+## The skin of a mesh can lose its blood: gives the mesh materials of its own with a parameter `drained` (0 as it was,
+## 1 dark blue). Only warm colours change, so hair and the white of the eyes stay. Returns the new materials.
+static func drain_skin(mesh: MeshInstance3D) -> Array[ShaderMaterial]:
+	if _drained_shader == null:
+		_drained_shader = Shader.new()
+		_drained_shader.code = SHADER.code.replace("varying vec2 uv_affine;", "uniform float drained : hint_range(0.0, 1.0) = 0.0;\nvarying vec2 uv_affine;") \
+			.replace("	ALBEDO = colour;", DRAIN + "	ALBEDO = colour;")
+	var own: Array[ShaderMaterial] = []
+	for surface: int in mesh.mesh.get_surface_count():
+		var source: ShaderMaterial = mesh.get_active_material(surface) as ShaderMaterial
+		if source == null or source.shader != SHADER:
+			continue
+		var material: ShaderMaterial = source.duplicate() as ShaderMaterial
+		material.shader = _drained_shader
+		mesh.set_surface_override_material(surface, material)
+		own.append(material)
+	return own
 
 
 static func is_convertible(source: StandardMaterial3D) -> bool:

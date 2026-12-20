@@ -175,7 +175,7 @@ static func dress(parent: Node3D) -> GiantRig:
 	var light: OmniLight3D = OmniLight3D.new()
 	light.name = "Light"
 	light.light_color = Color(1.0, 0.68, 0.34)
-	light.light_energy = 2.0
+	light.light_energy = GiantRig.LIGHT
 	light.omni_range = 11.0
 	lantern.add_child(light)
 	rig.lantern = lantern
@@ -251,8 +251,8 @@ static func _is_door(body: Node) -> bool:
 
 ## Hunting he does not take his eyes off the nearest one; whom he holds up he looks in the face.
 func _stares_at() -> Vector3:
-	if carry != null and carry.phase == FarmCarry.Phase.WORDS:
-		return carry.seat.eye_place()
+	if carry != null and carry.is_choking():
+		return carry.choke.gaze()
 	if not is_hunting() or (carry != null and carry.is_on()):
 		return Vector3.INF
 	var prey: Player = null
@@ -506,6 +506,9 @@ func _is_doom() -> bool:
 func _hold_caught(delta: float) -> void:
 	if carry == null or not carry.is_on():
 		super._hold_caught(delta)
+		return
+	if carry.is_choking():
+		_face(carry.choke.front() * Vector3(1.0, 0.0, 1.0), delta, TURN_WALKING if carry.choke.wants_words() else TURN_RUNNING)
 		return
 	var to: Vector3 = carry.seat.ground.origin
 	match carry.phase:

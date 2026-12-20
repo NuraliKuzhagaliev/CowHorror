@@ -10,8 +10,8 @@ const COUNT: int = 3
 const OPEN_SECONDS: float = 3.0
 const PRY_SECONDS: float = 12.0
 const PRY_NOISE: float = 12.0
-## The fourth time he gets somebody there is no cage.
-const CATCHES: int = 3
+## The third time he gets somebody there is no cage.
+const CATCHES: int = 2
 const STAND: Vector3 = Vector3(0.0, 0.15, 0.0)
 ## Half of a cage (the artist's are 3.4 m wide and 2.8 m deep): further from its middle than this is outside.
 const HALF: Vector3 = Vector3(1.75, 1.8, 1.5)

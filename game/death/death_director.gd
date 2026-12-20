@@ -240,7 +240,8 @@ func _fail_team() -> void:
 func _apply_dead(peer_id: int, dead: bool) -> void:
 	var player: Player = _player_of(peer_id)
 	if player != null:
-		if dead and not player.is_dead:
+		# Whose neck the farmer has broken makes no sound any more.
+		if dead and not player.is_dead and not (player.carrier != null and player.carrier.pose == CarrySeat.Pose.HELD_UP):
 			Sfx.play_at(player, "hurt", player.global_position + Vector3.UP, 4.0, 1.0, 30.0)
 		player.set_dead(dead)
 
