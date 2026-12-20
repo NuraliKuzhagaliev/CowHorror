@@ -198,6 +198,11 @@ MSG_BIKE_TAKEN,You walk the bike. T: let go.,Вы ведёте велосипе�
 FR_RIDE_1,"Nice evening. We will be in the village before dark.","Хороший вечер. До темноты будем в деревне."
 FR_RIDE_2,"Seen the cow painted on the pier? City legend. Moooo.","Видели корову на опоре? Городская легенда. Му-у-у."
 FR_RIDE_3,"Last one to the village buys the sunflower seeds.","Кто последний до деревни — покупает семечки."
+SPK_BATARKHAN,Batarkhan,Батархан
+SPK_KARINA,Karina,Карина
+BC_AGAIN,"So, Karina... shall we do it again?","Ну что, Карина, может, повторим?"
+BC_LATER,"No. Let us wait until these people are gone.","Нет, давай, когда люди уедут."
+BC_WONDER,"I wonder what those two are up to.","Интересно, что же они задумали?"
 FR_FAR_1,"Dark already... We will have to cross that bridge. The station first.","Уже стемнело... Придётся идти по тому мосту. Но сначала заправка."
 FR_PARK,"Leave the bikes here. Get something, I need the toilet.","Велики ставим тут. Купите что-нибудь, а мне в туалет."
 FR_BUSY,"Come out first. I am not doing it with you in there.","Сначала выйди. Я при тебе не буду."

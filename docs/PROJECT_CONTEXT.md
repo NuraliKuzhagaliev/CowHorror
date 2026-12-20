@@ -224,6 +224,15 @@ hangs the lights on the model's `light_*` points, runs the bridge LED and the fl
 the first ride is now about 3.9 minutes instead of 3 (the GDD number), the stretch was not re-textured to the PS1 palette of the game.
 The barn kit in the same archive was not used (left to the friend's map work).
 
+## The two on the bench (2026-12-20, branch `feat/bench-couple`)
+
+- Batarkhan and Karina sit on a bench on the grass left of the first ride, halfway to the time skip, hold hands and look at each other
+  (`game/npc/bench_couple.gd`, the pose in `sitting_pose.gd`). Two lines of theirs and a remark of Timur, Alina or Danil
+  (Kira only when none of them is near): `BC_AGAIN`, `BC_LATER`, `BC_WONDER`, subtitles only, started by the host when somebody is within 28 m.
+- Their models are put together in the game from the friends' (the body of one, the head of another, one shared skeleton) with atlases
+  painted by `tools/riverside/paint_couple.py`. They are there only in the evening half.
+- See them: `tools/riverside/couple_view.tscn`; ride past them: QA bot `run=bench`, two players `run=net_bench`.
+
 ## Arman is taken at the tree, the sky, waiting for players (2026-12-19)
 
 - **The scene** (`game/story/steppe/tree_taking.gd`, look and sound in `tree_taking_stage.gd`): the host says `begin`, every

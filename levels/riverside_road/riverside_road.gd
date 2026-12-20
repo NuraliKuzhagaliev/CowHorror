@@ -58,6 +58,8 @@ const DUSK_CLOUD: Color = Color(0.48, 0.34, 0.44)
 ## The story of this level; a test may free it to have the place to itself.
 var story: RiversideStory
 var collapse: BridgeCollapse
+## The two on the bench, in the evening half.
+var couple: BenchCouple
 ## The team agrees before the jump to the second location.
 var vote: TeamVote
 
@@ -95,6 +97,8 @@ func _ready() -> void:
 	_build_sky()
 	multiplayer.peer_connected.connect(_send_time)
 	story = RiversideStory.create(self)
+	couple = BenchCouple.create(self, near, story.narrator)
+	story.couple = couple
 	# On every peer from the start: the host's call to play a recording must find it (as M-01 in MECHANICS_REVIEW_2).
 	CutscenePlayer.ensure(self)
 	vote = TeamVote.new()
@@ -338,6 +342,8 @@ func set_night(night: bool) -> void:
 	_evening_traffic.set_running(not night)
 	_night_traffic.set_running(night)
 	_town_ahead.visible = not night
+	if couple != null:
+		couple.set_shown(not night)
 	_environment.background_color = SKY
 	if night:
 		NightSky.look(_sky_material, NIGHT_SKY_TOP, FOG, FOG * 0.4, 1.0, 0.5, NIGHT_CLOUD, 1.0)

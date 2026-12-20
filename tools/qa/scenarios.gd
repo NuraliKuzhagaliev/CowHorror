@@ -1209,6 +1209,66 @@ func net_tape() -> void:
 			bot.shot("net_tape")
 
 
+## Alone past the two on the bench, with a picture after each of the three lines.
+func bench() -> void:
+	await menu_solo()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory, 60.0, "riverside level")
+	await bot.wait(5.0)
+	await bot.mount()
+	var ride: RiversideStory = bot.story() as RiversideStory
+	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.RIDE, 20.0, "RIDE")
+	_shots_of_the_bench(ride)
+	_look_at_the_bench(ride)
+	var past: Array = Array(RiversideKit.ROUTE).filter(func(at: Vector3) -> bool: return at.z > 150.0)
+	await bot.go(past, 2.5, false, func() -> bool: return ride.phase != RiversideStory.Phase.RIDE)
+	_check("the three lines were said in order", _bench_lines(ride) == ["BC_AGAIN", "BC_LATER", "BC_WONDER"], str(ride.narrator.heard))
+
+
+## The rider turns their head to the two while they pass.
+func _look_at_the_bench(ride: RiversideStory) -> void:
+	while is_instance_valid(ride) and ride.phase <= RiversideStory.Phase.RIDE:
+		await bot.get_tree().process_frame
+		var me: Player = bot.player()
+		if me == null or me.vehicle == null or not is_instance_valid(ride):
+			continue
+		var to: Vector3 = ride.couple.global_position - me.global_position
+		if to.length() < 26.0 and to.z < 6.0:
+			me.set(&"_ride_look", clampf(wrapf(atan2(-to.x, -to.z) - me.vehicle.rotation.y, -PI, PI), -1.7, 1.7))
+
+
+## Two players ride past the bench: both hear the same three lines. arg role=host|join.
+func net_bench() -> void:
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside on both")
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	await bot.wait(5.0 if bot.role == "host" else 7.0)
+	await bot.mount()
+	await _until("R:RIDE", 60.0)
+	var ride: RiversideStory = bot.story() as RiversideStory
+	var aside: Vector3 = Vector3(0.9 if bot.role == "join" else -0.6, 0.0, 0.0)
+	var way: Array = Array(RiversideKit.ROUTE).filter(func(at: Vector3) -> bool: return at.z > 170.0 and at.z < 400.0).map(func(p: Vector3) -> Vector3: return p + aside)
+	await bot.go(way, 3.0, false, func() -> bool: return _bench_lines(ride).size() >= 3)
+	_check("the three lines were heard in order", _bench_lines(ride) == ["BC_AGAIN", "BC_LATER", "BC_WONDER"], str(ride.narrator.heard))
+	_check("the two sit there", ride.couple != null or (bot.level().get(&"couple") as BenchCouple).visible)
+	await bot.wait(2.0)
+
+
+## A picture a moment after each of the lines.
+func _shots_of_the_bench(ride: RiversideStory) -> void:
+	for number: int in 3:
+		while is_instance_valid(ride) and ride.couple.said <= number:
+			await bot.get_tree().process_frame
+		if not is_instance_valid(ride):
+			return
+		bot.log_("line %d at %.1f m from the bench" % [number, bot.player().global_position.distance_to(ride.couple.global_position)])
+		await bot.wait(0.4)
+		bot.shot("bench_line_%d" % number)
+
+
+static func _bench_lines(ride: RiversideStory) -> Array:
+	return ride.narrator.heard.filter(func(key: String) -> bool: return key.begins_with("BC_"))
+
+
 ## Looks up and around in the toilet and the shop (holes in ceilings), and at the farm after the cut.
 func look_rooms() -> void:
 	await menu_solo()

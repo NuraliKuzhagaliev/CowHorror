@@ -22,8 +22,8 @@ const INSIDE_SECONDS: float = 25.0
 ## He goes in once somebody is at the counter, or after this long with the team at the station.
 const SHOP_SECONDS: float = 40.0
 const CHECK_TIMEOUT: float = 40.0
-## Lines of the first ride: metres of his route, and the key.
-const RIDE_LINES: Array = [[12.0, "FR_RIDE_1"], [90.0, "FR_RIDE_2"], [220.0, "FR_RIDE_3"]]
+## Lines of the first ride: metres of his route, and the key. Between the last two the team passes the bench (BenchCouple).
+const RIDE_LINES: Array = [[12.0, "FR_RIDE_1"], [90.0, "FR_RIDE_2"], [265.0, "FR_RIDE_3"]]
 ## His way in the model's own coordinates (both locations share one frame).
 const ROUTE_FAR: PackedVector3Array = [
 	Vector3(1376.0, 9.6, -78.6), Vector3(1434.7, 9.6, -70.6), Vector3(1480.0, 9.6, -66.0), Vector3(1520.0, 9.6, -60.0),
@@ -116,6 +116,8 @@ var inside_seconds: float = INSIDE_SECONDS
 var friend: RoadFriend
 var narrator: StoryNarrator
 var cashier: CashierNpc
+## The two on the bench by the first ride; none in a test that has the story alone.
+var couple: BenchCouple
 
 var _level: Node3D
 var _line: int = 0
@@ -184,6 +186,8 @@ func tick(delta: float) -> void:
 	if not multiplayer.is_server() or team.is_empty():
 		return
 	phase_time += delta
+	if couple != null and phase in [Phase.GATHER, Phase.RIDE]:
+		couple.overhear(team, narrator, delta)
 	match phase:
 		Phase.GATHER:
 			_gather(team, delta)
@@ -402,7 +406,7 @@ func _follow(team: Array[Player], delta: float, full: float) -> void:
 
 func _nag(delta: float) -> void:
 	_hurry_clock -= delta
-	if _hurry_clock <= 0.0:
+	if _hurry_clock <= 0.0 and not (couple != null and couple.is_heard()):
 		_hurry_clock = HURRY_EVERY
 		narrator.say(SPEAKER, "FR_HURRY")
 
