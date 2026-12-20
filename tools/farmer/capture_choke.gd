@@ -45,6 +45,8 @@ func _ready() -> void:
 	for tick: int in 4:
 		await get_tree().physics_frame
 	(_level.get(&"story") as Node).set_physics_process(false)
+	# The chapter's first scene would go on behind it, whistle and all.
+	(_level.get(&"walk") as SackWalk).stop()
 	_level.get(&"hunters").wake_farmer(at)
 	for tick: int in 4:
 		await get_tree().physics_frame

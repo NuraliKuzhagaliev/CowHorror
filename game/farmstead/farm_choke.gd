@@ -13,7 +13,7 @@ const SEIZE_SECONDS: float = 0.65
 const LIFT_SECONDS: float = 1.9
 const CHOKE_SECONDS: float = 5.4
 const SNAP_SECONDS: float = 1.3
-const WORDS_SECONDS: float = 5.2
+const WORDS_SECONDS: float = 6.0
 const FALL_SECONDS: float = 1.8
 ## Into SNAP: the bone goes, and from here nobody can save them.
 const SNAP_AT: float = 0.22
@@ -120,6 +120,7 @@ static func needs_turn(from: Transform3D, his: Vector3) -> bool:
 
 
 func _ready() -> void:
+	add_to_group(MusicDirector.QUIET)
 	_is_low = _ceiling_over(giant.global_position) < _ground.origin.y + ROOM_FOR_LIGHT
 	body = KillBody.create(victim.character)
 	body.top_level = true
@@ -434,6 +435,8 @@ func _free_way(at: Vector3, yaw: float) -> float:
 func _process(delta: float) -> void:
 	if _falling:
 		_fall()
+	if is_over() and is_in_group(MusicDirector.QUIET):
+		remove_from_group(MusicDirector.QUIET)
 	_look(delta)
 	if _falling and is_instance_valid(victim):
 		if victim.is_dead:

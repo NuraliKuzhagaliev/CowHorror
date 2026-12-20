@@ -18,6 +18,9 @@ const WORDS: Vector2 = Vector2(45.0, 8.0)
 const BREATH_CALM: Vector2 = Vector2(14.0, -4.0)
 const BREATH_RUN: Vector2 = Vector2(34.0, 3.0)
 const PRESENCE: Vector2 = Vector2(30.0, -2.0)
+## While he kills the drone goes down by this much (dB) under the choking and his words.
+const PRESENCE_HUSH: float = -14.0
+const HUSH_PER_SECOND: float = 20.0
 const STEP_WALK: Vector2 = Vector2(26.0, -5.0)
 const STEP_RUN: Vector2 = Vector2(60.0, 4.0)
 const SQUEAK: Vector2 = Vector2(16.0, -6.0)
@@ -65,7 +68,9 @@ func _process(delta: float) -> void:
 	_clock += delta
 	var there: bool = farmer.visible and farmer.is_active
 	_keep(_drone, there)
-	_keep(_lungs, there)
+	var kills: bool = farmer.carry != null and farmer.carry.is_choking()
+	_drone.volume_db = move_toward(_drone.volume_db, PRESENCE.y + (PRESENCE_HUSH if kills else 0.0), HUSH_PER_SECOND * delta)
+	_keep(_lungs, there and not _is_speaking())
 	if not there:
 		_tune.stop()
 		return
@@ -73,7 +78,8 @@ func _process(delta: float) -> void:
 		_on_state(_state, farmer.state)
 		_state = farmer.state
 	var busy: bool = farmer.is_hunting()
-	_breathe(busy)
+	# Killing he stands still: he does not pant as if he ran.
+	_breathe(busy and not kills)
 	_flicker()
 	_tune_in -= delta
 	_throat_in -= delta
@@ -133,6 +139,10 @@ func say_last_words() -> void:
 	_mouth.play()
 	_throat_in = 60.0
 	heard.append("words")
+
+
+func _is_speaking() -> bool:
+	return _mouth.playing and _mouth.stream != null and _mouth.stream.resource_path.ends_with(WORDS_FOLDER.get_file())
 
 
 func _say(sound: String, how: Vector2) -> void:

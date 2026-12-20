@@ -80,7 +80,7 @@ Changed after the owner's playtest of 2026-12-20:
 | LIFT | 1.9 | he straightens to his full height, the arm goes up as far as it reaches; they kick and hold his wrist |
 | CHOKE | 5.4 | the lantern is held up to the face, the skin goes dark blue (`PsxMaterial.drain_skin`), the struggle dies down |
 | SNAP | 1.3 | the neck breaks with its sound 0.22 s in |
-| WORDS | 5.2 | the body still in his hand, he turns his head to the nearest living player within 30 m who is not hidden and says "This time… no resurrections"; with nobody near he goes on looking at the dead one |
+| WORDS | 6.0 | the body still in his hand, he turns his head to the nearest living player within 30 m who is not hidden and says "This time… no resurrections"; with nobody near he goes on looking at the dead one |
 | FALL | 1.8 | he opens the hand |
 
 - The victim sees him with their own eyes until they hang, then the picture leaves them: alone, too, one sees the face and
@@ -89,6 +89,12 @@ Changed after the owner's playtest of 2026-12-20:
   from his feet to his hat (`FarmsteadFarmer._upper`), not in the raised arm. As everywhere, a farmer who was just stunned shakes off the next one.
 - Under a ceiling and before a wall the arm stays as high and as far as there is room.
 - The body lies there until a checkpoint raises the player.
+- **The background keeps quiet** (owner, 2026-12-20: the tune was too loud): the scene is in the group `MusicDirector.QUIET` (score at
+  a quarter), the drone round him goes down 14 dB, he breathes calmly and not at all while he speaks. The whistle of the first
+  meeting (`SackWalk`, a quiet scene too) is 10 dB lower than his whistle later in the chapter, which stays: it tells where he is.
+- **His voice** was designed from a description (ElevenLabs voice design: an old giant, very low, slow, calm, weary), saved in the
+  developer's library as "CowHorror Farmer". The owner asked for the voice of a film's Russian dub: a real actor's voice is not
+  copied without their consent. `tools/farmer/make_sounds.py RAW voice` cuts the line.
 - Look at it with `tools/farmer/capture_choke.tscn`.
 
 ## The farmer in numbers

@@ -172,6 +172,8 @@ func test_the_third_time_he_kills_with_one_hand() -> void:
 	_jump_to(choke, FarmChoke.Stage.CHOKE, FarmChoke.CHOKE_SECONDS - 0.1)
 	await wait_process_frames(3)
 	assert_gt(float(choke._skins[0].get_shader_parameter(&"drained")), 0.9, "the face is dark blue")
+	assert_true(choke.is_in_group(MusicDirector.QUIET), "the score keeps quiet")
+	assert_lt(_farmer.throat._drone.volume_db, FarmVoice.PRESENCE.y - 6.0, "and so does the drone round him")
 	assert_false(choke.is_committed())
 	await wait_seconds(0.5)
 	assert_has(choke.heard, "neck_snap")
@@ -187,6 +189,7 @@ func test_the_third_time_he_kills_with_one_hand() -> void:
 	assert_null(_player.carrier)
 	assert_false(_level.carry.is_on())
 	assert_has(choke.heard, "body_drop")
+	assert_false(choke.is_in_group(MusicDirector.QUIET), "the body that stays keeps nothing quiet")
 	assert_almost_eq(choke.body.global_position.y, _farmer.global_position.y, 0.25, "on the ground")
 	assert_eq(_farmer.rig().choke, 0.0, "his hand is his own again")
 	_player.set_dead(false)
@@ -331,7 +334,9 @@ func test_the_whistle_breaks_off_when_he_hears_something() -> void:
 
 func test_the_last_words_are_there_in_both_languages() -> void:
 	for language: String in FarmVoice.WORDS_LANGUAGES:
-		assert_true(ResourceLoader.exists(FarmVoice.WORDS_FOLDER % language), language)
+		var words: AudioStream = load(FarmVoice.WORDS_FOLDER % language) as AudioStream
+		assert_not_null(words, language)
+		assert_lt(FarmChoke.SPEAK_AT + words.get_length(), FarmChoke.WORDS_SECONDS + 0.1, "said to the end before he lets go")
 
 
 func test_a_level_that_goes_while_he_carries_somebody_leaves_them_whole() -> void:

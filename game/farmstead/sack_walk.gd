@@ -13,6 +13,8 @@ const WAY: Array[Vector3] = [
 	Vector3(15.3, 0.0, -61.0), Vector3(15.3, 0.0, -66.0),
 ]
 const WHISTLE_EVERY: float = 7.0
+## Half as loud to the ear as when he is met later (dB): the tune lies under the scene, not over it.
+const WHISTLE_LEVEL: float = -10.0
 
 var is_playing: bool = false
 
@@ -29,6 +31,7 @@ func _ready() -> void:
 	_rig = FarmsteadFarmer.dress(self)
 	_voice = AudioStreamPlayer3D.new()
 	_voice.stream = FarmsteadFarmer.WHISTLE
+	_voice.volume_db = WHISTLE_LEVEL
 	_voice.max_distance = 70.0
 	_voice.unit_size = 5.0
 	_voice.bus = Settings.BUS_SFX
@@ -76,6 +79,7 @@ func play() -> void:
 	_walked = 0.0
 	is_playing = true
 	visible = true
+	add_to_group(MusicDirector.QUIET)
 	_place()
 	reset_physics_interpolation()
 
@@ -83,6 +87,8 @@ func play() -> void:
 func stop() -> void:
 	is_playing = false
 	visible = false
+	if is_in_group(MusicDirector.QUIET):
+		remove_from_group(MusicDirector.QUIET)
 	_voice.stop()
 
 

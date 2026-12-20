@@ -23,3 +23,17 @@ func test_loops_are_set_and_layers_play() -> void:
 	for child: Node in music.get_children():
 		var player: AudioStreamPlayer = child as AudioStreamPlayer
 		assert_true((player.stream as AudioStreamOggVorbis).loop)
+
+
+func test_a_quiet_scene_turns_the_score_down() -> void:
+	var music: MusicDirector = add_child_autofree(MusicDirector.new())
+	await wait_process_frames(2)
+	var usual: float = music._drone.volume_db
+	var scene: Node = autofree(Node.new())
+	scene.add_to_group(MusicDirector.QUIET)
+	add_child(scene)
+	await wait_seconds(1.2)
+	assert_almost_eq(music._drone.volume_db, usual + linear_to_db(MusicDirector.QUIET_LEVEL), 0.5)
+	scene.remove_from_group(MusicDirector.QUIET)
+	await wait_seconds(1.2)
+	assert_almost_eq(music._drone.volume_db, usual, 0.5)

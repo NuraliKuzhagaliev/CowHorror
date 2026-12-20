@@ -16,6 +16,9 @@ const FAR: float = 30.0
 const NEAR: float = 6.0
 const FADE_PER_SECOND: float = 0.35
 const SILENT_DB: float = -60.0
+## A scene in this group is played almost without music: the score goes down to QUIET_LEVEL (linear) while it lasts.
+const QUIET: StringName = &"quiet_scene"
+const QUIET_LEVEL: float = 0.25
 
 var tension: float = 0.0
 
@@ -25,6 +28,8 @@ var _ambience: AudioStreamPlayer
 var _smooth: float = 0.0
 ## 1 inside a level that says `ambience_hall = true` (the barn), 0 outdoors; follows without a pop.
 var _hall: float = 0.0
+## 1 the score as it is, QUIET_LEVEL in a quiet scene.
+var _score: float = 1.0
 
 
 ## 0 calm, 1 being hunted. `chasing` is the cow's hunting states; `distance` is metres to her (or INF).
@@ -53,6 +58,7 @@ func _process(delta: float) -> void:
 	_smooth = move_toward(_smooth, _measure(), FADE_PER_SECOND * delta)
 	tension = _smooth
 	_hall = move_toward(_hall, 1.0 if in_hall() else 0.0, FADE_PER_SECOND * 2.0 * delta)
+	_score = move_toward(_score, QUIET_LEVEL if get_tree().get_first_node_in_group(QUIET) != null else 1.0, delta)
 	_apply(_smooth)
 
 
@@ -86,8 +92,8 @@ func _local_player() -> Player:
 
 func _apply(value: float) -> void:
 	var levels: Dictionary[StringName, float] = layer_levels(value)
-	_drone.volume_db = _to_db(levels[&"drone"] * 0.5)
-	_chase.volume_db = _to_db(levels[&"chase"] * 0.7)
+	_drone.volume_db = _to_db(levels[&"drone"] * 0.5 * _score)
+	_chase.volume_db = _to_db(levels[&"chase"] * 0.7 * _score)
 	_ambience.volume_db = _to_db(levels[&"ambience"] * 0.6 * _hall)
 
 
