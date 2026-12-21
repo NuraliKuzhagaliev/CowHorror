@@ -105,6 +105,23 @@ somebody 4 m behind him (12 m if they run). Out of sight for 5 s he goes to wher
 near it, then on his round, mostly towards places near free players. He never vanishes: `go_backstage` does nothing here, the
 first walk starts inside the slaughterhouse, and at the end he runs to the gate.
 
+**These numbers are for four players** (owner, 2026-12-21). The host counts the living players and, between two hunts
+(never under a chase), tunes him for that many: speed x0.75 / 0.84 / 0.92 / 1.0 and sight (range, angle, feel) x0.65 /
+0.76 / 0.88 / 1.0 for 1 / 2 / 3 / 4 (`DifficultyTable.pace_for`, `sight_for`, `FarmsteadFarmer.tune_for_team`). Solo he hunts
+at 4.05 m/s: slower than a sprint (5.2), faster than a walk (3.74). Carrying somebody he is as fast for every team.
+
+**In a chase he never stands** (fixed 2026-12-21 after the owner's playtest: "he stops without catching me, then runs again"):
+- The lunge is a burst on the run (8 m/s x pace for 0.6 s within 1.6-4.2 m, every 2.5 s, solo every 4 s). It used to stand
+  0.8 s for a wind-up and 1 s to recover: the runner got 4 m away during the wind-up, the lunge missed, then he stood again.
+- Out of sight he still knows for 1.5 s where they ran (`HUNCH_SECONDS`); where he lost them he starts to look round at once
+  instead of standing out the 5 s.
+- Stepping up (`_step_up`) only lifts him: it also put him 0.14 m ahead every tick, and every bump of the ground counted as a
+  step, so over uneven ground he ran up to 14.6 m/s and through the edges of things.
+- Clients show him (and every cow) as the players are shown: 0.1 s late, blended between two poses in the physics step
+  (`Zorka._follow_poses`). Chasing the newest pose in `_process` cut corners through walls and stuttered.
+- `tools/qa/farmer_chase.tscn` (headless, about 20 s for 8 chases) counts stalls, stuck seconds, overlaps with the walls and
+  speed above his lunge: `godot --headless --fixed-fps 60 --path . res://tools/qa/farmer_chase.tscn -- runs=8 players=1`.
+
 His collision body stays 1.65 m high, see `TALL`. Look at the gait with `tools/farmer/capture_giant.tscn` (`held=shoulder`).
 
 His sounds were generated (ElevenLabs, 2026-12-20, 348 credits) and cut by `tools/farmer/make_sounds.py`; the drone is

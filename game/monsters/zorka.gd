@@ -343,6 +343,7 @@ func _find_noise_system() -> void:
 func _physics_process(delta: float) -> void:
 	_clock += delta
 	if not multiplayer.is_server():
+		_follow_poses()
 		return
 	_sync_difficulty()
 	_decay_heat(delta)
@@ -410,7 +411,6 @@ func _process(delta: float) -> void:
 	_update_form()
 	if multiplayer.is_server():
 		return
-	global_transform = global_transform.interpolate_with(_target_pose, clampf(delta * 12.0, 0.0, 1.0))
 	# The client's body plays the decay by itself; the face on the ground melts with it.
 	combat = form != null and form.is_combat()
 	_update_face()
@@ -943,17 +943,30 @@ func _chase(candidates: Array[Dictionary], delta: float) -> void:
 			_enter(State.SEARCH, difficulty.search_seconds)
 			return
 	var ride: Vehicle = Vehicle.of_peer(selector.current, get_tree())
-	_walk_to(_last_known, chase_speed_for(hunt_speed() * speed_scale, ride.speed if ride != null else 0.0), delta)
+	var goal: Vector3 = _chase_goal(target, sees)
+	if state != State.CHASE:
+		return
+	_walk_to(goal, chase_speed_for(hunt_speed() * speed_scale, ride.speed if ride != null else 0.0), delta)
 	if target != null and _can_reach(target):
 		_catch(target)
 		return
 	if target != null and sees and _clock >= _next_charge_at:
-		var gap: float = _flat_distance(target.global_position)
-		if gap >= charge_min_range and gap <= charge_max_range and not _decay_blocks_charge(gap):
-			_charge_direction = (target.global_position - global_position) * Vector3(1.0, 0.0, 1.0)
-			_charge_direction = _charge_direction.normalized()
-			_next_charge_at = _clock + CHARGE_COOLDOWN
-			_enter(State.WINDUP, WINDUP_SECONDS)
+		_consider_charge(target)
+
+
+## Where the chase runs to this tick: where the hunted one was last seen. A monster may know better (the farmer).
+func _chase_goal(_target: Player, _sees: bool) -> Vector3:
+	return _last_known
+
+
+## Seen and near enough: she lowers her head for the charge.
+func _consider_charge(target: Player) -> void:
+	var gap: float = _flat_distance(target.global_position)
+	if gap >= charge_min_range and gap <= charge_max_range and not _decay_blocks_charge(gap):
+		_charge_direction = (target.global_position - global_position) * Vector3(1.0, 0.0, 1.0)
+		_charge_direction = _charge_direction.normalized()
+		_next_charge_at = _clock + CHARGE_COOLDOWN
+		_enter(State.WINDUP, WINDUP_SECONDS)
 
 
 func _charge(delta: float) -> void:
@@ -1792,6 +1805,49 @@ const STALE_POSE_MSEC: int = 200
 var _poses_from: int = 0
 
 
+## A client: the poses of the host are shown a moment late, blended between the two around that moment, in the physics
+## step (so that physics interpolation smooths the frames between). Chasing the newest pose instead cut every corner
+## through the wall beside it and stuttered (docs/TECH_ARCHITECTURE.md 5.6, the players do the same).
+const POSE_DELAY: float = 0.1
+## Farther than this between two poses is a jump to another place, not a step.
+const POSE_JUMP: float = 4.0
+var _pose_times: PackedFloat64Array = []
+var _poses: Array[Transform3D] = []
+var _pose_pushed: Transform3D = Transform3D.IDENTITY
+
+
+func _push_pose(where: Transform3D) -> void:
+	if not _poses.is_empty() and _poses[-1].origin.distance_to(where.origin) > POSE_JUMP:
+		_pose_times.clear()
+		_poses.clear()
+	_pose_times.append(Time.get_ticks_usec() / 1000000.0)
+	_poses.append(where)
+	_pose_pushed = where
+
+
+## A client, every physics step: where the host had her a moment ago. A pose set by hand (`snap_to`, a level that
+## places her) is taken at once.
+func _follow_poses() -> void:
+	if _target_pose != _pose_pushed:
+		_pose_times.clear()
+		_poses.clear()
+		_pose_pushed = _target_pose
+		global_transform = _target_pose
+		reset_physics_interpolation()
+		return
+	if _poses.is_empty():
+		return
+	var shown: float = Time.get_ticks_usec() / 1000000.0 - POSE_DELAY
+	while _poses.size() > 2 and _pose_times[1] <= shown:
+		_pose_times.remove_at(0)
+		_poses.remove_at(0)
+	if _poses.size() == 1:
+		global_transform = _poses[0]
+		return
+	var weight: float = clampf(inverse_lerp(_pose_times[0], _pose_times[1], shown), 0.0, 1.0)
+	global_transform = _poses[0].interpolate_with(_poses[1], weight)
+
+
 ## A client: she is here from now on, without a glide from where she was.
 func snap_to(at: Vector3, yaw: float) -> void:
 	global_position = at
@@ -1805,6 +1861,7 @@ func snap_to(at: Vector3, yaw: float) -> void:
 func _apply_pose(where: Transform3D, new_state: int, bell: bool) -> void:
 	if Time.get_ticks_msec() >= _poses_from:
 		_target_pose = where
+		_push_pose(where)
 	state = new_state as State
 	bell_ringing = bell
 	visible = state != State.BACKSTAGE and not is_kept_hidden
