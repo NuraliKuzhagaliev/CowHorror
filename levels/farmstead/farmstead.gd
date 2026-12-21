@@ -29,6 +29,8 @@ const PARTS: Dictionary[String, String] = {
 	"item_fanbelt": "pickup_belt", "item_keyring": "pickup_keys",
 }
 const ITEM_LIFT: float = 0.12
+## Arman lying, feet to the top of his head.
+const FRIEND_LENGTH: float = 1.8
 ## The keys hang by the bedroom door: a peg in the wall holds them (and holds them again after a checkpoint).
 const PEG: Vector3 = Vector3(0.16, 0.02, 0.14)
 const GATE_WIDTH: float = 6.0
@@ -47,6 +49,8 @@ var cages: FarmCages
 var carry: FarmCarry
 var walk: SackWalk
 var heads: CarcassHeads
+## Arman's body in the barn.
+var arman: ArmanRemains
 var gate: VehicleBreakable
 var story: FarmsteadStory
 var parts: Dictionary[String, WorldItem] = {}
@@ -187,20 +191,19 @@ func _build_hides() -> void:
 		add_child(spot)
 
 
-## Arman under the sackcloth, in the barn with the cages.
+## Arman, dead, lying in the barn where the artist laid his body under the sackcloth (the owner, 2026-12-22: no cloth,
+## the body torn open for all to see). The cloth goes; its material stays in use for the sacks and the pickup.
 func _build_body_of_the_friend() -> void:
+	var sack: MeshInstance3D = farm.find_child("prop_friend_body_covered", true, false) as MeshInstance3D
+	var box: AABB = sack.global_transform * sack.get_aabb()
+	sack.get_parent().remove_child(sack)
+	sack.queue_free()
 	var at: Vector3 = SteppeKit.marker(farm, "marker_friend_body")
-	var body: StaticBody3D = StaticBody3D.new()
-	body.name = "FriendBody"
-	body.collision_layer = VehicleParts.LAYER
-	body.position = at + Vector3.UP * 0.25
-	var shape: CollisionShape3D = CollisionShape3D.new()
-	var box: BoxShape3D = BoxShape3D.new()
-	box.size = Vector3(1.9, 0.5, 0.9)
-	shape.shape = box
-	body.add_child(shape)
-	add_child(body)
-	Graybox.add_interactable(body, "F2_PROMPT_SACK").interacted.connect(func(_player: Player) -> void: story.find_body(at))
+	# Along the long side of the cloth, the head towards its far end.
+	var along: Vector3 = Vector3.RIGHT if box.size.x >= box.size.z else Vector3.BACK
+	var feet: Vector3 = Vector3(box.get_center().x, at.y, box.get_center().z) - along * FRIEND_LENGTH / 2.0
+	arman = ArmanRemains.create(self, feet, atan2(along.x, along.z))
+	arman.looked_at.connect(func(_player: Player) -> void: story.find_body(arman.body.bone_position(&"chest")))
 
 
 func _build_first_checkpoint() -> void:

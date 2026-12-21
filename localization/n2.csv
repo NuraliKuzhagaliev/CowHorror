@@ -92,6 +92,7 @@ F2_PROMPT_KEYS,Put the key in,Вставить ключ
 F2_PROMPT_SACK,Lift the sackcloth,Поднять мешковину
 F2_PROMPT_UNBOLT,Open the cage,Открыть клетку
 F2_PROMPT_PRY,Work the bolt loose,Расшатать засов
+F2_PROMPT_LOOK_ARMAN,Look at him,Посмотреть на него
 F2_ITEM_BELT,Fan belt,Ремень генератора
 F2_MSG_NEED,You do not have what it takes.,Нужной вещи у вас нет.
 F2_MSG_JACK_FIRST,Jack it up first.,Сначала поднимите домкратом.
@@ -122,7 +123,7 @@ F2_GRP_IN_WHEEL,The wheel holds.,Колесо держится.
 F2_GRP_IN_BELT,The belt is on.,Ремень надет.
 F2_GRP_IN_KEYS,The key turns.,Ключ поворачивается.
 F2_GRP_FRIEND,It is Arman. He is dead. These are the wounds of an animal.,Это Арман. Он мёртв. Раны как от зверя.
-F2_GRP_FRIEND_CAGE,There is somebody under the sackcloth. It is Arman.,Там кто-то под мешковиной. Это Арман.
+F2_GRP_FRIEND_CAGE,"Somebody is lying there, torn open. It is Arman.","Там кто-то лежит, весь разорванный. Это Арман."
 F2_GRP_RUNS,It runs! Get in!,Завелась! Садитесь!
 F2_GRP_MIRROR,He is standing in the gate. Do you hear the bell beside him?,Он стоит в воротах. Слышите колокольчик рядом с ним?
 F2_HINT_TARP,The farmer's truck stands under a tarp by the garage. Lift the tarp.,Пикап фермера стоит под брезентом у гаража. Поднимите брезент.
