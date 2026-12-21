@@ -81,3 +81,5 @@ C1_BARK_WELL_TIM,Something's breathing down there.,Там внизу кто-то
 C1_BARK_WELL_ALI,That's not an echo.,Это не эхо.
 C1_BARK_WELL_DAN,Nope. Nope nope nope.,Нет. Нет-нет-нет.
 C1_BARK_WELL_KIR,...It's very deep.,...Там очень глубоко.
+DOG_PROMPT_FEED,Feed the dog,Покормить собаку
+DOG_MSG_NEED_FOOD,"It is asleep. Maybe food would wake it: the shop sells dog food.","Спит. Может, проснётся от еды: в магазине есть корм для собак."
