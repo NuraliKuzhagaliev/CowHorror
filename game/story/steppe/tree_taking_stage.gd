@@ -26,6 +26,7 @@ const REACH: float = 300.0
 var mist: MistBank
 ## The lamp with its bulb: in his hand, later on the ground.
 var lamp: Node3D
+var lamp_on: bool = false
 
 var _scene: TreeTaking
 var _pose: TakenPose
@@ -33,6 +34,9 @@ var _arm: Node3D
 var _fill: OmniLight3D
 var _arm_from: Transform3D
 var _lamp_rest: Transform3D
+## Knocked out of his hand (at the blow), and where it was then.
+var _dropped: bool = false
+var _drop_from: Transform3D
 var _stains: Array[Texture2D] = []
 var _stained: int = 0
 var _heights: Dictionary[Vector2i, float] = {}
@@ -59,12 +63,6 @@ func _ready() -> void:
 		var sample: Decal = KillVfx.pool(self, Vector3.ZERO, 0.5, 0.0, 91 + index)
 		_stains.append(sample.texture_albedo)
 		sample.free()
-
-
-## The lamp follows his hand while he walks; during the scene `TreeTaking` moves it.
-func _process(_delta: float) -> void:
-	if lamp.visible and not _scene.is_running and not _scene.is_done:
-		move_lamp()
 
 
 # ---- what stays -----------------------------------------------------------------------------------------------------
@@ -148,26 +146,55 @@ func _put(stain: Decal, at: Vector3) -> void:
 
 # ---- the lamp -------------------------------------------------------------------------------------------------------
 
-## In his hand until the blow, then on the ground, pointing at the thicket.
+## On or off. In his hand (the hand places it, and it is seen only while lit) until the blow; afterwards it lies.
+func set_lamp(on: bool) -> void:
+	lamp_on = on
+	if _dropped:
+		lamp.visible = on
+	else:
+		_scene.friend.hold_torch(lamp if on else null)
+		lamp.visible = on
+
+
+## In his hand until the blow, then knocked out of it: a short arc to the ground, pointing at the thicket.
 func move_lamp() -> void:
-	var hand: Transform3D = _scene.friend.global_transform * Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(0.28, 1.25, -0.4))
-	if _scene.is_running and _scene.clock >= TreeTaking.HIT_AT:
-		var t: float = clampf((_scene.clock - TreeTaking.HIT_AT) / 0.55, 0.0, 1.0)
-		var facing: Basis = Basis(Vector3.UP, PathWalker.yaw_of(_scene.mouth - _scene.spot))
-		hand = Transform3D(facing, _scene.spot + Vector3.UP * 1.25).interpolate_with(_lamp_rest, t)
-		hand.origin.y += sin(t * PI) * 0.35
-	lamp.global_transform = hand
+	if not _scene.is_running or _scene.clock < TreeTaking.HIT_AT:
+		return
+	if not _dropped:
+		_dropped = true
+		_drop_from = lamp.global_transform
+		_scene.friend.hold_torch(null)
+		lamp.visible = lamp_on
+	var t: float = clampf((_scene.clock - TreeTaking.HIT_AT) / 0.55, 0.0, 1.0)
+	var flying: Transform3D = _drop_from.interpolate_with(_lamp_rest, t)
+	flying.origin.y += sin(t * PI) * 0.35
+	lamp.global_transform = flying
 
 
-## The lamp of his camcorder: the only light out there, so the road sees where he is, and sees what happens in it.
+## Where it lies when the scene is over (a peer that comes late, a checkpoint after it).
+func rest_lamp() -> void:
+	_dropped = true
+	_scene.friend.hold_torch(null)
+	lamp.global_transform = _lamp_rest
+	lamp.visible = lamp_on
+
+
+## The camcorder's lamp is a torch of the same make as the players' own: the model with its light coming out of its
+## glass, and a bright little bulb in it to be seen from the road.
 func _build_lamp() -> void:
-	lamp = Node3D.new()
+	lamp = ItemGrip.TORCH_MODEL.instantiate() as Node3D
 	lamp.name = "CamcorderLampInHand"
 	lamp.visible = false
+	lamp.top_level = true
+	# Placed by his hand every frame (InteractionPose), so it is drawn where it is put.
 	lamp.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	PsxMaterial.apply_to(lamp)
 	add_child(lamp)
+	var bounds: AABB = ItemGrip.bounds_of(lamp)
+	var lens: Vector3 = Vector3(bounds.get_center().x, bounds.get_center().y, bounds.position.z)
 	var beam: SpotLight3D = SpotLight3D.new()
 	beam.name = "Beam"
+	beam.position = lens
 	beam.light_color = Color(0.92, 0.95, 1.0)
 	beam.light_energy = 5.0
 	beam.spot_range = 34.0
@@ -175,19 +202,23 @@ func _build_lamp() -> void:
 	beam.spot_attenuation = 0.7
 	beam.shadow_enabled = true
 	lamp.add_child(beam)
-	# The bulb itself, to be seen from the road.
-	var ball: SphereMesh = SphereMesh.new()
-	ball.radius = 0.05
-	ball.height = 0.1
-	ball.radial_segments = 6
-	ball.rings = 3
+	# The glass itself glows, to be seen from the road; just in front of it, so the torch's own front never covers it.
+	var disc: CylinderMesh = CylinderMesh.new()
+	disc.top_radius = minf(bounds.size.x, bounds.size.y) * 0.42
+	disc.bottom_radius = disc.top_radius
+	disc.height = 0.004
+	disc.radial_segments = 8
+	disc.rings = 1
 	var glow: StandardMaterial3D = StandardMaterial3D.new()
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow.albedo_color = Color(0.95, 0.97, 1.0)
-	ball.material = glow
+	disc.material = glow
 	var bulb: MeshInstance3D = MeshInstance3D.new()
-	bulb.mesh = ball
+	bulb.name = "Glass"
+	bulb.mesh = disc
 	bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bulb.rotation.x = PI / 2.0
+	bulb.position = lens + Vector3(0.0, 0.0, -0.003)
 	lamp.add_child(bulb)
 
 
