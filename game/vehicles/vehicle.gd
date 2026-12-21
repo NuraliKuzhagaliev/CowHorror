@@ -105,6 +105,10 @@ var lamp: BikeLamp
 var balance: BikeBalance = BikeBalance.new(randf() * 60.0)
 var _one_hand_told: bool = false
 var _bump_clock: float = 0.0
+## The fastest this vehicle went lately, as this peer saw it (fades at RECENT_FADE m/s²): what the host checks a claimed
+## hit against, since a pose sent after the hit may arrive before the word of it.
+var recent_speed: float = 0.0
+const RECENT_FADE: float = 4.0
 var _pass_clock: float = 0.0
 var _passing: Array[Node3D] = []
 ## Host: when each pair of bodies last bumped (both drivers report the same hit), by their instance ids.
@@ -432,6 +436,7 @@ func _physics_process(delta: float) -> void:
 	_ticks += 1
 	_crash_clock = maxf(_crash_clock - delta, 0.0)
 	_bump_clock = maxf(_bump_clock - delta, 0.0)
+	recent_speed = maxf(absf(speed), recent_speed - RECENT_FADE * delta)
 	if _pass_clock > 0.0:
 		_pass_clock -= delta
 		if _pass_clock <= 0.0:
@@ -823,16 +828,17 @@ func _feel_bumps(moving: Vector3) -> bool:
 		if not RideBump.is_hit(closing):
 			continue
 		_bump_clock = BUMP_COOLDOWN
-		var lost: float = RideBump.change(closing, RideBump.RIDER_MASS, other_mass)
-		speed = signf(speed) * maxf(absf(speed) - lost, 0.0)
 		add_collision_exception_with(other)
 		_passing.append(other)
 		_pass_clock = BUMP_PASS_SECONDS
+		# Told with the speed it hit at (the host checks the claim against it), and only then slowed by the hit.
 		if multiplayer.is_server():
 			# The host simulates only what it drives itself or what nobody drives: the driver is its own word.
 			_on_bump(driver(), other, closing)
 		else:
 			_report_bump.rpc_id(1, get_path_to(other), closing)
+		var lost: float = RideBump.change(closing, RideBump.RIDER_MASS, other_mass)
+		speed = signf(speed) * maxf(absf(speed) - lost, 0.0)
 		return true
 	return false
 
@@ -880,7 +886,10 @@ func _on_bump(sender: int, other: Node3D, closing: float) -> void:
 	if _bumped_ms.size() > 64:
 		_bumped_ms.clear()
 	_bumped_ms[pair] = now
-	closing = clampf(closing, 0.0, max_speed * 2.0 + 4.0)
+	# Never faster than the two move on the host's own screen, whatever was claimed (a walker counts as standing, as
+	# the driver's peer counts them).
+	var other_speed: float = (other as Vehicle).recent_speed if other is Vehicle else 0.0
+	closing = clampf(closing, 0.0, maxf(recent_speed, absf(speed)) + other_speed + RideBump.CLOSING_SLACK)
 	var heading: Vector3 = -global_basis.z * (-1.0 if speed < 0.0 else 1.0)
 	var way: Vector3 = RideBump.push_way(global_position, other.global_position, heading)
 	var pushed: float = RideBump.change(closing, other_mass, RideBump.RIDER_MASS)

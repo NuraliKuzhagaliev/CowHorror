@@ -410,13 +410,16 @@ func _follow(team: Array[Player], delta: float, full: float) -> void:
 	var goal: float = total if finishing else lead + KEEP_AHEAD
 	var behind: float = friend.distance - rear
 	_holding = behind > (GO_AT if _holding else WAIT_AT)
+	# At the end of the way the stop itself waits (_ready_here): the clock is counted once, and never reset here.
 	if _holding:
 		goal = friend.distance
-		_patience.wait_for(team, awake.filter(
-			func(player: Player) -> bool: return friend.distance - PathWalker.project(_route, player.global_position) > GO_AT), delta,
-			friend.global_position)
+		if friend.is_moving:
+			_patience.wait_for(team, awake.filter(
+				func(player: Player) -> bool: return friend.distance - PathWalker.project(_route, player.global_position) > GO_AT),
+				delta, friend.global_position)
 	else:
-		_patience.waited = 0.0
+		if friend.is_moving:
+			_patience.waited = 0.0
 		goal = minf(goal, rear + WAIT_AT)
 	# On his bike he is never faster than the players can ride; on foot he may hurry.
 	friend.speed = clampf((goal - friend.distance) * CATCH_GAIN, 0.0, full if friend.is_riding else full * CATCH_UP)

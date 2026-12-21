@@ -143,10 +143,12 @@ func test_a_hard_hit_between_bikes_throws_both_riders() -> void:
 	await wait_physics_frames(3)
 	# Only one rider may be the host's own seated player at a time here: the other bike's rider is put on by the list.
 	bikes[1].occupants = [1] as Array[int]
+	bikes[0].speed = 6.5
 	bikes[0]._on_bump(1, bikes[1], 9.0)
 	assert_eq(bikes[0].driver(), 0, "the one who rode in went over the bars")
 	assert_eq(bikes[1].driver(), 0, "the one hit came off")
 	assert_gt(riders[0].down_left, 0.0, "and lies on the ground")
+	bikes[0].speed = 6.5
 	bikes[0]._on_bump(1, bikes[1], 9.0)
 	assert_eq(bikes[1].driver(), 0, "a second report of the same hit changes nothing")
 
@@ -242,3 +244,44 @@ func test_somebody_ahead_is_never_waited_for() -> void:
 	patience.waited = TeamPatience.SECONDS
 	assert_true(patience.is_ready_on(team, route, 50.0, at, 18.0, 1.0), "after the wait the late one is brought")
 	assert_lt(team[2].global_position.distance_to(team[1].global_position), 3.0, "to the one beside him, not the one far ahead")
+
+
+## (Found by the QA review.) Knocked down, then straight onto a bike: the "down" time freezes while riding, the view stays rolled on the bike.
+func test_a_knocked_player_who_mounts_rides_upright() -> void:
+	var world: Node3D = _flat_world()
+	var bike: Vehicle = Vehicle.create(Vehicle.Kind.BIKE)
+	bike.name = "Bike"
+	world.add_child(bike)
+	var player: Player = PLAYER.instantiate() as Player
+	player.name = "1"
+	world.add_child(player)
+	player.global_position = Vector3(1.0, 0.1, 0.0)
+	await wait_physics_frames(3)
+	player.knock.rpc_id(1, Vector3.ZERO, 3.0)
+	assert_gt(player.down_left, 2.9, "knocked")
+	bike._on_interacted(player)
+	await wait_physics_frames(10)
+	assert_eq(player.vehicle, bike, "mounted while lying on the ground")
+	await wait_seconds(4.0)
+	var head: Node3D = player.get(&"_head") as Node3D
+	gut.p("down_left after 4 s riding: %.2f, head roll: %.3f" % [player.down_left, head.global_rotation.z])
+	assert_eq(player.down_left, 0.0, "down time should have run out (it froze while riding)")
+	assert_almost_eq(head.global_rotation.z, 0.0, 0.05, "the rider's view should not be rolled")
+
+
+## (Found by the QA review.) A driver's word on `closing` is not checked against the bike's real speed: a parked bike knocks a friend down hard.
+func test_a_standing_bike_cannot_claim_a_hard_hit() -> void:
+	var world: Node3D = _flat_world()
+	var bike: Vehicle = Vehicle.create(Vehicle.Kind.BIKE)
+	bike.name = "Bike"
+	world.add_child(bike)
+	var walker: Player = PLAYER.instantiate() as Player
+	walker.name = "1"
+	world.add_child(walker)
+	walker.global_position = Vector3(0.0, 0.1, -2.0)
+	await wait_physics_frames(3)
+	bike.occupants = [7] as Array[int]
+	bike.speed = 0.0
+	bike._on_bump(7, walker, 1000.0)
+	gut.p("down %.2f velocity %s" % [walker.down_left, walker.velocity])
+	assert_eq(walker.down_left, 0.0, "a standing bike should not knock anyone down")

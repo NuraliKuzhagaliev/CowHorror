@@ -214,3 +214,38 @@ func test_he_waits_for_those_behind_and_not_for_one_far_ahead() -> void:
 	assert_eq(_story.phase, RiversideStory.Phase.SKIP, "with nobody behind, the one far ahead is not waited for")
 	_player.set_physics_process(true)
 
+
+## (Found by the QA review.) Somebody off to the side, a little behind him at the end of the way, is brought after
+## the wait: the wait is not reset while he stands there.
+func test_one_off_to_the_side_a_little_behind_is_brought_after_the_wait() -> void:
+	_player.set_physics_process(false)
+	var friend: RoadFriend = _story.friend
+	friend.mount()
+	_story._go(RiversideStory.ROUTE_ROAD, RiversideStory.RIDE_SPEED, RiversideStory.Phase.TO_SKIP)
+	var road: PackedVector3Array = _story.on_ground(RiversideStory.ROUTE_ROAD)
+	var total: float = PathWalker.length(road)
+	var end: Vector3 = road[road.size() - 1]
+	var onward: Vector3 = (end - road[road.size() - 2]).normalized()
+	var side: Vector3 = onward.cross(Vector3.UP).normalized()
+	var late: Player = PLAYER.instantiate() as Player
+	late.name = "2"
+	add_child(late)
+	late.global_position = end - onward * 12.0 + side * 20.0 + Vector3.UP * 0.3
+	await wait_physics_frames(2)
+	late.set_physics_process(false)
+	gut.p("total %.1f, late along %.1f" % [total, PathWalker.project(road, late.global_position)])
+	var skipped: bool = false
+	for tick: int in 60 * 60:
+		if _story.phase == RiversideStory.Phase.SKIP:
+			skipped = true
+			break
+		_player.global_position = friend.global_position + Vector3(0.0, 0.2, 0.0) + friend.global_basis.z * 1.5
+		if friend.is_moving:
+			friend.distance += 0.5
+		await wait_physics_frames(1)
+	gut.p("friend %.1f/%.1f moving %s holding %s waited %.2f late dist %.1f phase %d" % [friend.distance, total,
+		friend.is_moving, _story.get(&"_holding"), _story.get(&"_patience").waited,
+		late.global_position.distance_to(friend.global_position), _story.phase])
+	assert_true(skipped, "after the 45 s wait the one standing aside should be brought and the story go on")
+	late.free()
+	_player.set_physics_process(true)

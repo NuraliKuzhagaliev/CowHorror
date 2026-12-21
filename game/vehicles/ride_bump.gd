@@ -19,6 +19,9 @@ const THROW_CHANGE: float = 3.0
 const DOWN_SECONDS: float = 1.4
 const DOWN_PER_SPEED: float = 0.35
 const DOWN_MAX: float = 3.0
+## The host believes a closing speed only up to the speeds it sees, and this much more for the time a pose takes to
+## arrive (m/s).
+const CLOSING_SLACK: float = 1.5
 ## A push is never more than this (m/s), whatever a peer claims.
 const MAX_CHANGE: float = 12.0
 

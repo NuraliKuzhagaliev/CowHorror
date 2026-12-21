@@ -183,6 +183,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Knocked down: the time on the ground runs out whatever the body does meanwhile.
+	down_left = maxf(down_left - delta, 0.0)
+	_shove_left = maxf(_shove_left - delta, 0.0)
 	if carrier != null:
 		hang()
 		return
@@ -201,8 +204,6 @@ func _physics_process(delta: float) -> void:
 		_stamina.tick(delta, false)
 		return
 	_stance.stand_only = is_pushing()
-	down_left = maxf(down_left - delta, 0.0)
-	_shove_left = maxf(_shove_left - delta, 0.0)
 	_stance.is_down = down_left > 0.0
 	_stance.update(delta)
 	var input: Vector2 = Vector2.ZERO
@@ -338,6 +339,9 @@ func _receive_message(message_key: String) -> void:
 func board(ride: Vehicle, seat_index: int) -> void:
 	vehicle = ride
 	seat = seat_index
+	# Back in a saddle is back on one's feet.
+	down_left = 0.0
+	_shove_left = 0.0
 	_snap_to_seat = true
 	_ride_look = ride.first_look(self, seat_index)
 	input_locked = true
