@@ -125,3 +125,17 @@ F2_GRP_FRIEND,It is Arman. He is dead. These are the wounds of an animal.,Это
 F2_GRP_FRIEND_CAGE,There is somebody under the sackcloth. It is Arman.,Там кто-то под мешковиной. Это Арман.
 F2_GRP_RUNS,It runs! Get in!,Завелась! Садитесь!
 F2_GRP_MIRROR,He is standing in the gate. Do you hear the bell beside him?,Он стоит в воротах. Слышите колокольчик рядом с ним?
+F2_HINT_TARP,The farmer's truck stands under a tarp by the garage. Lift the tarp.,Пикап фермера стоит под брезентом у гаража. Поднимите брезент.
+F2_HINT_WHEEL_ON,The truck is up on the jack. Bring the spare wheel and put it on.,Пикап поднят домкратом. Принесите запасное колесо и поставьте его.
+F2_HINT_JACK_DOWN,"The wheel is on, but the truck still stands on the jack. Lower it and take the jack away.","Колесо стоит, но пикап всё ещё на домкрате. Опустите машину и уберите домкрат."
+F2_HINT_FIND_WHEEL,"A rear wheel is missing. Find the jack, and the spare wheel in the hay barn.","Не хватает заднего колеса. Найдите домкрат, а запасное колесо лежит в сарае с сеном."
+F2_HINT_FIND_BATTERY,The battery is still missing. Look in the cellar of the house.,Ещё нет аккумулятора. Поищите в подвале дома.
+F2_HINT_FIND_BELT,The fan belt is still missing. Look at the workbench in the cowshed.,Ещё нет ремня генератора. Посмотрите на верстаке в коровнике.
+F2_HINT_FIND_KEYS,"The keys are still missing. Look upstairs in the house, by the bedroom door.","Ещё нет ключей. Поищите на втором этаже дома, у двери спальни."
+F2_HINT_CRANK,Everything is in. Sit at the wheel and hold [E]: it starts at the third try.,Всё на месте. Сядьте за руль и держите [E]: заведётся с третьего раза.
+F2_HINT_GATE,Drive east and ram the gate.,Езжайте на восток и тараньте ворота.
+F2_WONT_JACK,It will not start: the truck is still on the jack. Lower it.,Не заводится: машина ещё на домкрате. Опустите её.
+F2_WONT_WHEEL,It will not start: a rear wheel is missing.,Не заводится: нет заднего колеса.
+F2_WONT_BATTERY,It will not start: there is no battery.,Не заводится: нет аккумулятора.
+F2_WONT_BELT,It will not start: the fan belt is missing.,Не заводится: нет ремня генератора.
+F2_WONT_KEYS,It will not start: there is no key in the lock.,Не заводится: ключа в замке нет.

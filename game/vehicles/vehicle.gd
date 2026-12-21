@@ -111,6 +111,9 @@ enum EngineState { OFF, CRANKING, RUNNING, STALLED }
 ## A start needs this to return true (`func() -> bool`: battery, rotor, wheels ...). Invalid = no condition. Fuel is
 ## checked by the vehicle itself.
 var can_start: Callable = Callable()
+## What the driver is told when `can_start` says no (`func() -> String`, a message key): what is still missing.
+## Invalid = the general "something is missing".
+var wont_start_message: Callable = Callable()
 var engine: EngineState = EngineState.OFF
 signal engine_changed(state: int)
 ## On every peer: the hood, the glovebox or the cabin search changed.
@@ -1435,7 +1438,11 @@ func _finish_crank() -> void:
 		_:
 			set_engine(EngineState.OFF)
 			if who != null:
-				who.show_message("VEH_MSG_NO_FUEL" if not has_fuel else "VEH_MSG_WONT_START")
+				who.show_message("VEH_MSG_NO_FUEL" if not has_fuel else _wont_start_key())
+
+
+func _wont_start_key() -> String:
+	return str(wont_start_message.call()) if wont_start_message.is_valid() else "VEH_MSG_WONT_START"
 
 
 @rpc("any_peer", "call_local", "reliable")

@@ -66,6 +66,7 @@ func _build(cloth: Material) -> void:
 	# Past the gate the ruts are deep: the last look back has time before the ground ends.
 	vehicle.surface_probe = func(at: Vector3) -> StringName: return &"deep_ruts" if at.x > DEEP_RUTS_X else &"grass"
 	vehicle.can_start = func() -> bool: return FarmsteadRules.is_complete(done)
+	vehicle.wont_start_message = func() -> String: return FarmsteadRules.wont_start(done)
 	_level.add_child(vehicle)
 	vehicle.set_multiplayer_authority(1)
 	vehicle.fuel.litres = FarmsteadRules.PETROL_LITRES
@@ -143,6 +144,11 @@ static func item_for(step: int) -> ItemData:
 		FarmsteadRules.Step.KEYS:
 			return N2Items.data("pickup_keys")
 	return null
+
+
+## The hint for a team that has been stuck on the truck for long (`FarmsteadRules.stuck_hint`).
+func stuck_hint() -> String:
+	return FarmsteadRules.stuck_hint(done, is_covered)
 
 
 func parts() -> int:

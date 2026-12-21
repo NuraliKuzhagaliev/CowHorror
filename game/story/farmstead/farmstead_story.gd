@@ -32,11 +32,15 @@ const LAST_LIGHT: float = 5.0
 const LAST_LIGHT_REACH: float = 14.0
 const SPAWN_BY_TRUCK: Vector3 = Vector3(104.0, 0.35, -65.0)
 const BELL_AT: Vector3 = Vector3(84.0, 1.2, 26.0)
+## With every part in, the way to start it is told sooner than the usual ten minutes of a step.
+const CRANK_HINT_AFTER: float = 180.0
 
 var phase: Phase = Phase.ARRIVE
 var phase_time: float = 0.0
 var narrator: StoryNarrator
 var body_found: bool = false
+## Host: a hint for a team stuck on one step of the truck or the gate.
+var hints: StepHints = StepHints.new()
 
 var _level: Node3D
 var _pickup: FarmPickup
@@ -115,6 +119,7 @@ func tick(delta: float) -> void:
 			_keep_an_eye_on_the_truck(delta)
 		Phase.ESCAPE:
 			_escape(team, delta)
+	_hint_if_stuck(delta)
 
 
 func _enter(next: Phase) -> void:
@@ -222,6 +227,24 @@ func _on_engine() -> void:
 		narrator.player_line("F2_GRP_RUNS", _pickup.vehicle.global_position)
 		_enter(Phase.ESCAPE)
 		narrator.message("F2_MSG_LIGHTS")
+
+
+## Host: on the same step of the truck (or before the gate) for too long, the team is told what to do next.
+func _hint_if_stuck(delta: float) -> void:
+	var key: String = stuck_hint()
+	var step: String = "" if key == "" else "%s:%d" % [key, _pickup.done.size()]
+	if hints.advance(delta, step, CRANK_HINT_AFTER if key == "F2_HINT_CRANK" else StepHints.WAIT) and Notebook.current != null:
+		Notebook.current.give_hint(key)
+
+
+## The hint for where the team is now, "" when there is nothing to hint at.
+func stuck_hint() -> String:
+	match phase:
+		Phase.SEARCH, Phase.START:
+			return _pickup.stuck_hint()
+		Phase.ESCAPE:
+			return "F2_HINT_GATE" if not _gate.is_broken and _pickup.vehicle.engine == Vehicle.EngineState.RUNNING else ""
+	return ""
 
 
 # ---- what is found, who is caught ------------------------------------------------------------------------
@@ -371,6 +394,7 @@ func set_state(state: Dictionary) -> void:
 	var saved: Variant = state.get("phase", 0)
 	var back_to: int = clampi(int(saved), 0, Phase.START) if saved is int or saved is float else 0
 	body_found = str(state.get("body_found", false)) == "true"
+	hints.reset()
 	_is_finished = false
 	_out_for = -1.0
 	_lost_for = 0.0

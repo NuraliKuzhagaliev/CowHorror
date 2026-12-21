@@ -63,3 +63,30 @@ static func refusal(step: Step, done: Dictionary) -> String:
 ## A value of one of the tables above for this many parts.
 static func by_parts(table: Array[float], parts: int) -> float:
 	return table[clampi(parts, 0, table.size() - 1)]
+
+
+## What the team is told when it has been stuck on the truck for a long time (`StepHints`): the step that is next, as a
+## hint key. With everything in, how to start it.
+static func stuck_hint(done: Dictionary, covered: bool) -> String:
+	if covered:
+		return "F2_HINT_TARP"
+	if done.has(int(Step.JACK_UP)) and not done.has(int(Step.JACK_DOWN)):
+		return "F2_HINT_JACK_DOWN" if done.has(int(Step.WHEEL_ON)) else "F2_HINT_WHEEL_ON"
+	var missing: StringName = first_missing(done)
+	return "F2_HINT_CRANK" if missing == &"" else "F2_HINT_FIND_%s" % String(missing).to_upper()
+
+
+## Why a crank with not all of it in does not start it, as a message key: the jack left under the truck first.
+static func wont_start(done: Dictionary) -> String:
+	if done.has(int(Step.JACK_UP)) and not done.has(int(Step.JACK_DOWN)):
+		return "F2_WONT_JACK" if done.has(int(Step.WHEEL_ON)) else "F2_WONT_WHEEL"
+	var missing: StringName = first_missing(done)
+	return "VEH_MSG_WONT_START" if missing == &"" else "F2_WONT_%s" % String(missing).to_upper()
+
+
+## The first part that is not in yet, in the order of `PARTS`; &"" when all are.
+static func first_missing(done: Dictionary) -> StringName:
+	for part: StringName in PARTS:
+		if not done.has(int(PARTS[part])):
+			return part
+	return &""
