@@ -6,8 +6,8 @@ extends Node3D
 const MODEL: PackedScene = preload("res://game/evidence/camcorder_model.tscn")
 ## The front of the lens in the model (its front is -Z).
 const LENS: Vector3 = Vector3(0.0, -0.005, -0.152)
-## The video light sits on top of the body, a little behind the lens.
-const LIGHT_AT: Vector3 = Vector3(0.0, 0.036, -0.03)
+## The video light sits over the front of the lens: nothing of the hand that holds it is between it and the picture.
+const LIGHT_AT: Vector3 = Vector3(0.0, 0.04, -0.16)
 const LIGHT_ENERGY: float = 4.0
 const LIGHT_RANGE: float = 30.0
 const LIGHT_ANGLE: float = 38.0

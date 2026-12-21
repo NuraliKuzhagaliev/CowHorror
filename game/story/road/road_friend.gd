@@ -29,6 +29,8 @@ const FILM_TURN: float = 1.75
 const FILM_SWEEP: float = 1.1
 const FILM_SWEEP_RATE: float = 0.45
 const FILM_FOLLOW: float = 2.5
+## Riding, the camcorder stands on the rear rack of his bike, its lens back at those who ride behind him.
+const REAR_MOUNT: Transform3D = Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, 0.06), Vector3(0.0, 0.81, 0.58))
 
 var body: ArmanNpc
 var is_riding: bool = true
@@ -44,6 +46,8 @@ var idle_clip: StringName = &"idle"
 var reach: Vector3 = Vector3.INF
 ## He films with the camcorder in his hand (every peer turns it the same way from what it sees).
 var films: bool = false
+## The camcorder he films with (`carry_camera`): in his right hand on foot, on the rear rack while he rides.
+var camcorder: Node3D
 
 var _walked: Node3D
 var _walked_box: CollisionShape3D
@@ -118,6 +122,7 @@ func _process(delta: float) -> void:
 	if delta <= 0.0 or is_taken:
 		return
 	_aim_camera(delta)
+	_place_camera()
 	var moved: float = (global_position - _last).length() / delta
 	_last = global_position
 	# A jump is a placement, not a step.
@@ -202,6 +207,27 @@ func hold_torch(torch: Node3D) -> void:
 	hands.torch_amount = 1.0
 	hands.view = _torch_view
 	_pose.hands = hands
+
+
+## Every peer: he has this camcorder with him from now on (null: it is no longer his to place).
+func carry_camera(held: Node3D) -> void:
+	if held == null and camcorder != null:
+		_pose.hands = null
+	camcorder = held
+	_place_camera()
+
+
+func _place_camera() -> void:
+	if camcorder == null:
+		return
+	var in_hand: bool = _pose.hands != null and _pose.hands.torch == camcorder
+	if is_riding:
+		if in_hand:
+			_pose.hands = null
+		camcorder.visible = true
+		camcorder.global_transform = _bike.global_transform * REAR_MOUNT
+	elif not in_hand:
+		hold_torch(camcorder)
 
 
 ## Where his eyes are and look, for the torch in his hand: ahead of him and a little down, at the ground he walks on.

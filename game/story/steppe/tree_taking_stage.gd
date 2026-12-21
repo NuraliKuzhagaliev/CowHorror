@@ -6,12 +6,18 @@ extends Node3D
 
 ## The right arm (`KillPose.arm_part`): the hand with the camcorder.
 const ARM_SIDE: int = 0
-## The camcorder lies on its side in the grass where the arm fell, its lens turned to where he is dragged.
-const CAMERA_ROLL: float = 1.2
-const CAMERA_HEIGHT: float = 0.05
-## What it looks at: this far from where he lies down towards the mist, so high.
-const CAMERA_LOOK_ALONG: float = 0.35
-const CAMERA_LOOK_UP: float = 0.5
+## The camcorder lies tipped on its side on the torn arm, its lens turned to where he is dragged.
+const CAMERA_ROLL: float = 0.45
+const CAMERA_HEIGHT: float = 0.12
+## It looks halfway between where he falls and the mist (so high over them): the whole drag is in its picture.
+const CAMERA_LOOK_UP: float = 0.6
+## The blow flings the arm towards where he falls: it lands this far to the side of the way he is dragged and this far
+## behind where he falls, so he is pulled away from the lens into the mist.
+const CAMERA_FROM_DRAG: float = 2.5
+const CAMERA_BEHIND: float = 2.0
+## How long the arm flies, and how high.
+const FLIGHT_SECONDS: float = 0.9
+const FLIGHT_HEIGHT: float = 1.4
 ## Stands in for a character index in the cache of cut pieces (`KillBody.create_from`).
 const PIECE_KEY: int = -5
 const HIT_SOUND: String = "res://assets/audio/sfx/cow/cow_kill_hit_%d.wav"
@@ -42,6 +48,7 @@ var _fill: OmniLight3D
 var _arm_from: Transform3D
 ## The torn hand's point in the arm's own space (the camcorder sits there).
 var _hand_in_arm: Vector3 = Vector3.ZERO
+var _shoulder_in_arm: Vector3 = Vector3.ZERO
 ## Torn off with the arm (at the blow), and where it was then.
 var _dropped: bool = false
 var _drop_from: Transform3D
@@ -108,32 +115,38 @@ func leave_remains(fresh: bool) -> void:
 	_put(pool, grounded(_scene.spot + TreeTaking.flat(_scene.mouth - _scene.spot) * 0.5))
 
 
-## The arm lies flat, its hand under the camcorder.
+## The arm lies flat behind the camcorder (never in its picture), the hand under it.
 func _arm_rest() -> Transform3D:
-	var lying: Basis = Basis(Vector3.UP, 0.9) * Basis(Vector3.RIGHT, PI * 0.5)
-	var hand: Vector3 = camera_rest().origin - lying * _hand_in_arm
+	var rest: Transform3D = camera_rest()
+	var behind: Vector3 = TreeTaking.flat(rest.basis.z)
+	var along: Vector3 = (_shoulder_in_arm - _hand_in_arm).normalized()
+	var lying: Basis = Basis(Quaternion(along, behind)) if along.length() > 0.01 else Basis.IDENTITY
+	var hand: Vector3 = rest.origin - lying * _hand_in_arm
 	return Transform3D(lying, Vector3(hand.x, grounded(hand).y + 0.07, hand.z))
 
 
 ## Where the camcorder lies when it has fallen: beside the tree, on its side, filming the way he is dragged.
 func camera_rest() -> Transform3D:
-	var way: Vector3 = TreeTaking.flat(_scene.mouth - _scene.spot)
-	var at: Vector3 = grounded(_scene.spot + way * 0.95 - way.cross(Vector3.UP) * 0.55) + Vector3.UP * CAMERA_HEIGHT
-	var lies_down: Vector3 = _scene.run_way[_scene.run_way.size() - 1]
-	var look: Vector3 = grounded(lies_down.lerp(_scene.mouth, CAMERA_LOOK_ALONG)) + Vector3.UP * CAMERA_LOOK_UP
-	var facing: Transform3D = Transform3D(Basis.IDENTITY, at).looking_at(look, Vector3.UP)
+	var falls_at: Vector3 = _scene.run_way[_scene.run_way.size() - 1]
+	var drag: Vector3 = TreeTaking.flat(_scene.mouth - falls_at)
+	var out: Vector3 = TreeTaking.flat(_scene.spot - falls_at)
+	out = (out - drag * out.dot(drag)).normalized()
+	var at: Vector3 = grounded(falls_at + out * CAMERA_FROM_DRAG - drag * CAMERA_BEHIND) + Vector3.UP * CAMERA_HEIGHT
+	var falls: Vector3 = (grounded(_scene.run_way[_scene.run_way.size() - 1]) + Vector3.UP * CAMERA_LOOK_UP - at).normalized()
+	var mist: Vector3 = (grounded(_scene.mouth) + Vector3.UP * CAMERA_LOOK_UP - at).normalized()
+	var facing: Transform3D = Transform3D(Basis.IDENTITY, at).looking_at(at + falls + mist, Vector3.UP)
 	facing.basis = facing.basis * Basis(Vector3.FORWARD, CAMERA_ROLL)
 	return facing
 
 
 ## It flies a short arc and lies; `since` is the time from the blow.
 func move_arm(since: float) -> void:
-	if since < 0.0 or since > 0.8:
+	if since < 0.0 or since > FLIGHT_SECONDS + 0.2:
 		return
-	var t: float = minf(since / 0.6, 1.0)
+	var t: float = minf(since / FLIGHT_SECONDS, 1.0)
 	var flying: Transform3D = _arm_from.interpolate_with(_arm_rest(), t)
 	flying.basis = flying.basis * Basis(Vector3.FORWARD, (1.0 - t) * 9.0)
-	flying.origin.y += sin(t * PI) * 0.8
+	flying.origin.y += sin(t * PI) * FLIGHT_HEIGHT
 	_arm.global_transform = flying
 
 
@@ -179,18 +192,18 @@ func move_lamp() -> void:
 	if not _dropped:
 		_dropped = true
 		_drop_from = camcorder.global_transform
-		_scene.friend.hold_torch(null)
-	var t: float = clampf((_scene.clock - TreeTaking.HIT_AT) / 0.6, 0.0, 1.0)
+		_scene.friend.carry_camera(null)
+	var t: float = clampf((_scene.clock - TreeTaking.HIT_AT) / FLIGHT_SECONDS, 0.0, 1.0)
 	var flying: Transform3D = _drop_from.interpolate_with(camera_rest(), t)
 	flying.basis = flying.basis * Basis(Vector3.RIGHT, (1.0 - t) * 7.0)
-	flying.origin.y += sin(t * PI) * 0.8
+	flying.origin.y += sin(t * PI) * FLIGHT_HEIGHT
 	camcorder.global_transform = flying
 
 
 ## Where it lies when the scene is over (a peer that comes late, a checkpoint after it).
 func rest_lamp() -> void:
 	_dropped = true
-	_scene.friend.hold_torch(null)
+	_scene.friend.carry_camera(null)
 	camcorder.global_transform = camera_rest()
 
 
@@ -205,7 +218,7 @@ func _build_camcorder() -> void:
 	camcorder = ArmanCamcorder.new()
 	camcorder.name = "Camcorder"
 	add_child(camcorder)
-	_scene.friend.hold_torch(camcorder)
+	_scene.friend.carry_camera(camcorder)
 
 
 ## One of everything that first appears at the blow is already there, under the ground of the thicket: the graphics card
@@ -264,6 +277,7 @@ func _build_arm() -> void:
 	cap.position = (piece[1] as Vector3) - (piece[2] as Vector3)
 	_arm.add_child(cap)
 	_hand_in_arm = (piece[4] as Vector3) - (piece[2] as Vector3)
+	_shoulder_in_arm = (piece[1] as Vector3) - (piece[2] as Vector3)
 
 
 ## The raw flesh where an arm was.

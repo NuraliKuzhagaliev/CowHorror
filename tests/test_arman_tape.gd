@@ -138,11 +138,14 @@ func test_the_camcorder_falls_with_his_right_arm_and_films_the_drag() -> void:
 	var arm: Node3D = taking.stage.get_node(^"TornArm") as Node3D
 	assert_lt(arm.global_position.distance_to(rest.origin), 1.0, "beside the torn arm")
 	var lens: Transform3D = camcorder.lens()
-	var drag: Vector3 = taking.run_way[taking.run_way.size() - 1].lerp(taking.mouth, 0.35)
-	var to_drag: Vector3 = ((drag - lens.origin) * Vector3(1.0, 0.0, 1.0)).normalized()
-	var looks: Vector3 = (-lens.basis.z * Vector3(1.0, 0.0, 1.0)).normalized()
-	assert_gt(looks.dot(to_drag), 0.95, "its lens looks where he is dragged")
-	assert_gt(absf(lens.basis.x.y), 0.5, "on its side: the picture is tilted")
+	var team: Array[Player] = []
+	for at: Vector3 in [taking.run_way[taking.run_way.size() - 1], taking.mouth + TreeTaking.flat(taking.spot - taking.mouth) * 2.0]:
+		var stand_in: Player = (load("res://game/player/player.tscn") as PackedScene).instantiate() as Player
+		add_child_autofree(stand_in)
+		stand_in.global_position = taking.stage.grounded(at) + Vector3.DOWN * 0.6
+		team.append(stand_in)
+	assert_eq(ArmanFootage.count_in_frame(lens, team), 2, "where he falls and the mist he is dragged into are in its picture")
+	assert_gt(absf(lens.basis.x.y), 0.3, "tipped over: the picture is tilted")
 	assert_lt(rest.origin.distance_to(_story.clues.camera_at), 0.01, "the tape is watched where it lies")
 
 

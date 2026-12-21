@@ -76,7 +76,7 @@ func test_he_ends_in_the_mist_and_his_arm_stays() -> void:
 	assert_false(_limb(taking).visible)
 	var arm: Node3D = taking.stage.get_node(^"TornArm") as Node3D
 	assert_true(arm.visible, "the torn arm stays")
-	assert_lt(arm.global_position.distance_to(taking.spot), 2.5)
+	assert_lt(arm.global_position.distance_to(taking.stage.camera_rest().origin), 1.0, "flung off with his camcorder still in its hand")
 	assert_not_null(arm.get_node_or_null(^"Mesh"), "it is his own arm, cut from his model")
 	assert_gt(taking.stage.find_children("*", "Decal", true, false).size(), 10, "blood where he stood and all the way")
 

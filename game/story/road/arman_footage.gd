@@ -16,8 +16,10 @@ const KEEP: Array[int] = [14, 16, 40]
 const EVERY: Array[float] = [0.5, 0.5, 0.25]
 ## A ride frame that shows nobody is kept only while the part has fewer than this.
 const EMPTY_KEPT: int = 4
-const FOV: float = 62.0
-const NEAR: float = 0.05
+## A wide lens, as camcorders of the time had at their widest.
+const FOV: float = 70.0
+## Nearer than this is his own hand, or the arm it lies in: never in the picture.
+const NEAR: float = 0.15
 const FAR: float = 120.0
 ## Somebody this near and inside the picture is "in frame".
 const REACH: float = 40.0
