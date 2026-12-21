@@ -3,7 +3,7 @@ extends SpotLight3D
 ## Battery flashlight (docs/MOVEMENT_CONTROLS.md section 5).
 
 ## Seconds of light from a full battery.
-const BATTERY_SECONDS: float = 480.0
+const BATTERY_SECONDS: float = 720.0
 const LOW_CHARGE: float = 0.15
 const FULL_ENERGY: float = 4.0
 const LOW_ENERGY: float = 2.2

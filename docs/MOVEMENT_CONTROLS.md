@@ -67,7 +67,7 @@ Version 1.0 · 2026-12-10 · All values are starting values: we tune them in pla
 | Property | Value |
 |---|---|
 | Light | `SpotLight3D`, **casts shadows**. Range 18 m, angle 30°, warm white. |
-| Battery | 100% = 8 minutes switched on. It only drains: it never recharges by itself. Each spare battery adds 50%. At 0% a dim, flickering last-ditch beam (4 m) remains, so you're never in total darkness. |
+| Battery | 100% = 12 minutes switched on (x1.5 since 2026-12-22). It only drains: it never recharges by itself. Each spare battery adds 50%. At 0% a dim, flickering last-ditch beam (4 m) remains, so you're never in total darkness. |
 | Low battery | Below 15% the beam dims and flickers |
 | Monster warning | Flickers when a monster is within 10 m (diegetic warning) |
 | Detection | While on, you count as "lit" for monster sight (`GDD.md` §9.2–9.3). Pointing it at the herd makes them moo. |

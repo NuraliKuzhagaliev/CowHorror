@@ -21,10 +21,10 @@ func before_each() -> void:
 	await wait_physics_frames(2)
 
 
-func test_the_beam_is_18_m_and_30_degrees_and_a_battery_lasts_eight_minutes() -> void:
+func test_the_beam_is_18_m_and_30_degrees_and_a_battery_lasts_twelve_minutes() -> void:
 	assert_eq(_light.spot_range, 18.0)
 	assert_eq(_light.spot_angle, 30.0)
-	assert_eq(Flashlight.BATTERY_SECONDS, 480.0)
+	assert_eq(Flashlight.BATTERY_SECONDS, 720.0)
 	assert_true(_light.shadow_enabled or not Settings.flashlight_shadows(), "it casts shadows when the quality allows")
 
 
@@ -33,7 +33,7 @@ func test_it_only_drains_while_on_and_never_recharges_by_itself() -> void:
 	_light._process(30.0)
 	assert_eq(_light.charge, 1.0, "off: no drain")
 	_light.set_on(true)
-	_light._process(48.0)
+	_light._process(Flashlight.BATTERY_SECONDS * 0.1)
 	assert_almost_eq(_light.charge, 0.9, 0.001)
 	_light.set_on(false)
 	_light._process(600.0)
@@ -154,7 +154,7 @@ func test_a_failed_attempt_does_not_burn_the_budget_with_a_real_checkpoint() -> 
 	var snapshot: Dictionary = service.snapshot(level, "cp1_1", Vector3(0.0, 0.0, 9.0), 0)
 	assert_true(SaveData.is_valid(snapshot))
 	_light.set_on(true)
-	_light._process(240.0)
+	_light._process(Flashlight.BATTERY_SECONDS * 0.5)
 	assert_almost_eq(_light.charge, 0.3, 0.001, "half the battery burnt in the failed attempt")
 	service.restore(level, JSON.parse_string(JSON.stringify(snapshot)) as Dictionary)
 	await wait_physics_frames(2)
