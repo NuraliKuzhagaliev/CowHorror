@@ -14,6 +14,7 @@ var _message_left: float = 0.0
 var _subtitle_left: float = 0.0
 var _watched: DialogueDirector
 var _watched_deaths: DeathDirector
+var _watched_notebook: Notebook
 
 @onready var _prompt: Label = %Prompt
 @onready var _message: Label = %Message
@@ -25,6 +26,7 @@ var _watched_deaths: DeathDirector
 @onready var _subtitle: RichTextLabel = %Subtitle
 @onready var _fade: ColorRect = %Fade
 @onready var _goal_hint: GoalHint = %GoalHint
+@onready var _notice: HudNotice = %Notice
 
 var _player: Player
 var _was_dead: bool = false
@@ -68,12 +70,26 @@ func _process(delta: float) -> void:
 		Input.is_action_pressed(&"notebook"))
 	_watch_dialogue()
 	_watch_deaths()
+	_advance_notice(delta, objective, is_dead)
 	_subtitle_left = maxf(_subtitle_left - delta, 0.0)
 	_subtitle.visible = _subtitle_left > 0.0 and Settings.subtitles
 	_message.visible = _message_left > 0.0
 	if _stamina != null:
 		var tired: float = clampf(1.0 - _stamina.value / Stamina.MAXIMUM / DARKEN_BELOW, 0.0, 1.0)
 		(_darkness.material as ShaderMaterial).set_shader_parameter(&"strength", tired * DARKEN_STRENGTH)
+
+
+## A card at the top of the screen (`HudNotice`): "objective updated" or a hint. Both are translation keys.
+func show_notice(key: String, is_hint: bool = true) -> void:
+	_notice.push(HudNotice.Kind.HINT if is_hint else HudNotice.Kind.OBJECTIVE, key)
+
+
+func _advance_notice(delta: float, objective: String, is_dead: bool) -> void:
+	if Notebook.current != _watched_notebook and Notebook.current != null:
+		_watched_notebook = Notebook.current
+		_watched_notebook.hint_given.connect(show_notice)
+	_notice.watch_objective(objective)
+	_notice.advance(delta, _player != null and not is_dead and is_visible_in_tree(), Input.is_action_pressed(&"notebook"))
 
 
 ## The line under the FPS counter that says whether anyone is connected.

@@ -6,6 +6,8 @@ extends Node
 signal changed
 ## Someone read a note: only on the peer of the player who did.
 signal reader_requested(entry: Dictionary)
+## The host gives the team a hint (a translation key): every peer shows it on the HUD.
+signal hint_given(key: String)
 
 static var current: Notebook
 
@@ -103,6 +105,17 @@ func has_note(text_key: String) -> bool:
 		if entry["text"] == text_key:
 			return true
 	return false
+
+
+## Host only: a hint for everybody, shown for a while on the HUD (the team is stuck on a step, see `StepHints`).
+func give_hint(key: String) -> void:
+	_apply_hint.rpc(key)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_hint(key: String) -> void:
+	if key.length() <= 64:
+		hint_given.emit(key)
 
 
 @rpc("authority", "call_local", "reliable")

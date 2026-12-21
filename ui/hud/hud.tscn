@@ -5,6 +5,7 @@
 [ext_resource type="Shader" path="res://ui/hud/darkness.gdshader" id="2_dark"]
 [ext_resource type="Script" path="res://ui/notebook/notebook_panel.gd" id="4_book"]
 [ext_resource type="Script" path="res://ui/hud/goal_hint.gd" id="6_goal"]
+[ext_resource type="Script" path="res://ui/hud/hud_notice.gd" id="7_notice"]
 [ext_resource type="FontFile" path="res://assets/fonts/pt_sans/PT_Sans-Web-Regular.ttf" id="3_font"]
 
 [sub_resource type="ShaderMaterial" id="dark"]
@@ -106,6 +107,12 @@ unique_name_in_owner = true
 visible = false
 mouse_filter = 2
 script = ExtResource("6_goal")
+
+[node name="Notice" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+mouse_filter = 2
+script = ExtResource("7_notice")
 
 [node name="Notebook" type="Control" parent="."]
 anchors_preset = 15

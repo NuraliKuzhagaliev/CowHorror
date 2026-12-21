@@ -1,0 +1,137 @@
+class_name HudNotice
+extends PanelContainer
+## A short card at the top of the screen, clear of the subtitles and messages at the bottom: "Objective updated" with the
+## new objective when the notebook's objective changes, and the hints the host gives a stuck team (`Notebook.give_hint`).
+## One card at a time, the rest wait; the same words do not come again within `REPEAT_AFTER` seconds, and of several
+## objectives in a row only the last is shown. While the player cannot read it (a scene, dead) the cards wait.
+
+const OBJECTIVE_SECONDS: float = 5.0
+const HINT_SECONDS: float = 9.0
+const REPEAT_AFTER: float = 60.0
+const MAX_WAITING: int = 3
+const FADE: float = 0.25
+const WIDTH: float = 520.0
+const TOP: float = 0.06
+const BACK: Color = Color(0.05, 0.05, 0.06, 0.86)
+const ACCENT: Color = Color(0.86, 0.68, 0.36)
+
+enum Kind { OBJECTIVE, HINT }
+
+## The card on screen: {"kind": Kind, "text": key}, or {}.
+var current: Dictionary = {}
+## Cards that wait for their turn, oldest first.
+var waiting: Array[Dictionary] = []
+
+var _objective: String = ""
+var _left: float = 0.0
+var _clock: float = 0.0
+var _shown_at: Dictionary[String, float] = {}
+var _title: Label
+var _text: Label
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = BACK
+	box.border_color = ACCENT
+	box.border_width_top = 3
+	box.set_content_margin_all(12.0)
+	add_theme_stylebox_override(&"panel", box)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(column)
+	_title = _line(column, 20, ACCENT)
+	_text = _line(column, 22, Color(0.93, 0.92, 0.88))
+	anchor_left = 0.5
+	anchor_right = 0.5
+	anchor_top = TOP
+	anchor_bottom = TOP
+	offset_left = -WIDTH * 0.5
+	offset_right = WIDTH * 0.5
+	grow_vertical = Control.GROW_DIRECTION_END
+	modulate.a = 0.0
+	visible = false
+
+
+static func _line(column: VBoxContainer, size: int, colour: Color) -> Label:
+	var label: Label = Label.new()
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override(&"font_size", size)
+	label.add_theme_color_override(&"font_color", colour)
+	label.add_theme_color_override(&"font_outline_color", Color.BLACK)
+	label.add_theme_constant_override(&"outline_size", 4)
+	column.add_child(label)
+	return label
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and _text != null:
+		_write()
+
+
+## The notebook's objective, every frame: a change (to something) is a card.
+func watch_objective(key: String) -> void:
+	if key == _objective:
+		return
+	_objective = key
+	if key != "":
+		push(Kind.OBJECTIVE, key)
+
+
+## Asks for a card. False when the same words were shown a moment ago or are already waiting.
+func push(kind: Kind, key: String) -> bool:
+	if key == "" or current.get("text", "") == key:
+		return false
+	if _shown_at.has(key) and _clock - _shown_at[key] < REPEAT_AFTER:
+		return false
+	for card: Dictionary in waiting:
+		if card["text"] == key:
+			return false
+	if kind == Kind.OBJECTIVE:
+		# An objective that was overtaken before it was shown is old news.
+		waiting = waiting.filter(func(card: Dictionary) -> bool: return card["kind"] != Kind.OBJECTIVE)
+	waiting.append({"kind": kind, "text": key})
+	while waiting.size() > MAX_WAITING:
+		waiting.pop_front()
+	return true
+
+
+## `may_show` false while the player cannot read it; `book_open` while the notebook is held open (it says the same).
+func advance(delta: float, may_show: bool, book_open: bool) -> void:
+	_clock += delta
+	if book_open:
+		waiting = waiting.filter(func(card: Dictionary) -> bool: return card["kind"] != Kind.OBJECTIVE)
+		if current.get("kind", -1) == Kind.OBJECTIVE:
+			_left = 0.0
+	if not current.is_empty():
+		if may_show:
+			_left -= delta
+		if _left <= 0.0:
+			current = {}
+	# The next card comes when the last one has faded out.
+	if current.is_empty() and may_show and not waiting.is_empty() and modulate.a <= 0.0:
+		current = waiting.pop_front()
+		_left = OBJECTIVE_SECONDS if current["kind"] == Kind.OBJECTIVE else HINT_SECONDS
+		_shown_at[str(current["text"])] = _clock
+		_write()
+	var wanted: float = 1.0 if not current.is_empty() and may_show else 0.0
+	modulate.a = move_toward(modulate.a, wanted, delta / FADE)
+	visible = modulate.a > 0.0
+
+
+## True while a card is on screen (or fading in).
+func is_showing() -> bool:
+	return not current.is_empty()
+
+
+func _write() -> void:
+	if current.is_empty():
+		return
+	if current["kind"] == Kind.OBJECTIVE:
+		_title.text = tr("HUD_OBJ_UPDATED") % ControlBindings.label_of(&"notebook")
+	else:
+		_title.text = tr("HUD_HINT")
+	_text.text = tr(str(current["text"]))
