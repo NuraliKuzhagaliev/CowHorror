@@ -29,7 +29,7 @@ const LIGHT_MIN_ENERGY: float = 0.2
 const SUN_MIN_ENERGY: float = 0.3
 ## How often the dark and the lights are looked at, and the lamps of the level listed again (seconds).
 const LOOK_EVERY: float = 0.5
-const LIGHTS_EVERY: float = 5.0
+const LIGHTS_EVERY: float = 15.0
 ## How often each owner is told their stress.
 const SEND_EVERY: float = 0.1
 ## Frights of the steppe story, by phase entered: amount and reach (metres from the tree / the team).
