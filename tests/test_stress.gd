@@ -64,13 +64,32 @@ func test_a_shield_takes_a_share_off_every_fright_for_a_while() -> void:
 	assert_almost_eq(meter.value - before, 10.0, 0.01, "and frights count in full again")
 
 
-func test_shields_do_not_add_up() -> void:
+func test_a_shield_ending_inside_a_tick_covers_only_its_part() -> void:
+	var meter: StressMeter = StressMeter.new()
+	meter.shield(0.5, 1.0)
+	meter.tick(10.0, 1.0)
+	assert_almost_eq(meter.value, 9.5, 0.01)
+
+
+func test_shields_do_not_add_up_or_mix() -> void:
 	var meter: StressMeter = StressMeter.new()
 	meter.shield(0.15, 60.0)
+	meter.tick(20.0, 0.0)
 	meter.shield(0.15, 60.0)
+	assert_almost_eq(meter.shield_left, 60.0, 0.001, "the same snack again renews the time, no more")
 	meter.shield(0.1, 90.0)
-	assert_almost_eq(meter.shield_share, 0.15, 0.001, "the stronger share stays")
-	assert_almost_eq(meter.shield_left, 90.0, 0.001, "the longer time stays")
+	assert_almost_eq(meter.shield_share, 0.15, 0.001, "a weaker snack does nothing while a stronger one lasts")
+	assert_almost_eq(meter.shield_left, 60.0, 0.001)
+	meter.shield(0.3, 30.0)
+	assert_almost_eq(meter.shield_share, 0.3, 0.001, "a stronger one takes over")
+	assert_almost_eq(meter.shield_left, 30.0, 0.001, "with its own time")
+	# QA 2026-12-22: cheap seeds must not stretch an energy drink's shield.
+	var drink: StressMeter = StressMeter.new()
+	drink.shield(0.3, 90.0)
+	drink.tick(80.0, 0.0)
+	drink.shield(0.1, 60.0)
+	drink.tick(30.0, 0.0)
+	assert_false(drink.is_shielded(), "the drink's shield ran out on time")
 	meter.shield(5.0, 1.0e6)
 	assert_almost_eq(meter.shield_share, StressMeter.SHIELD_MAX, 0.001)
 	assert_almost_eq(meter.shield_left, StressMeter.SHIELD_MAX_SECONDS, 0.001)

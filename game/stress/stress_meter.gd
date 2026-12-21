@@ -65,12 +65,14 @@ func add(amount: float) -> void:
 func tick(delta: float, pressure: float) -> bool:
 	if failed or delta <= 0.0:
 		return false
-	var share: float = shield_share
+	# Only the part of the tick the shield still covers counts less.
+	var covered: float = minf(delta, shield_left)
+	var felt_seconds: float = delta - covered * shield_share
 	shield_left = maxf(shield_left - delta, 0.0)
 	if shield_left <= 0.0:
 		shield_share = 0.0
 	if pressure > 0.0 and is_finite(pressure):
-		value = minf(value + pressure * (1.0 - share) * delta, MAXIMUM)
+		value = minf(value + pressure * felt_seconds, MAXIMUM)
 		_since_fright = 0.0
 	else:
 		_since_fright += delta
@@ -86,13 +88,19 @@ func tick(delta: float, pressure: float) -> bool:
 	return false
 
 
-## For `seconds`, every fright adds `share` (0 to 1) less. Shields do not add up: the stronger share and the longer
-## time win, so eating three bars in a row is no better than one bar for the longest of them.
+## For `seconds`, every fright adds `share` (0 to 1) less. Shields do not add up and never mix: a stronger one
+## replaces the one in force, one as strong renews its time, a weaker one does nothing while a stronger one lasts
+## (cheap seeds cannot stretch an energy drink's shield).
 func shield(share: float, seconds: float) -> void:
 	if not is_finite(share) or not is_finite(seconds) or share <= 0.0 or seconds <= 0.0 or failed:
 		return
-	shield_share = maxf(shield_share, minf(share, SHIELD_MAX))
-	shield_left = maxf(shield_left, minf(seconds, SHIELD_MAX_SECONDS))
+	var new_share: float = minf(share, SHIELD_MAX)
+	var new_left: float = minf(seconds, SHIELD_MAX_SECONDS)
+	if not is_shielded() or new_share > shield_share + 0.0001:
+		shield_share = new_share
+		shield_left = new_left
+	elif new_share >= shield_share - 0.0001:
+		shield_left = maxf(shield_left, new_left)
 
 
 func is_shielded() -> bool:

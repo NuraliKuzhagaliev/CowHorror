@@ -15,7 +15,7 @@ The developer's list of 2026-12-21, and the notes of 2026-12-22 (more goods, fea
 | Ebb | 2.4/s (twice the first 1.2, 2026-12-22), starting 4 s after the last fright or pressure. |
 | Bands | below 30: nothing; 30-70: light camera shake and a haze; above 70: sway, double vision, a red pulse at the edges and a heartbeat. |
 | Heart attack | 12 s at 100 (it drains back twice as fast below the top): `heart_attack` signal, "Your heart gave out", `DeathDirector.kill`. |
-| Snacks | Eating or drinking (left mouse button, `ItemData.Tool.EAT`, `EatTool`): `calm` points off at once, then for `shield_seconds` every fright and every second of steady fear counts `shield` less (`StressMeter.shield`); `energy` stamina back. See the table below. Shields do not add up: the stronger share and the longer time win (at most 50 %, 300 s). Relief is never cut. While shielded the bar's frame turns blue. Eaten while the fear is off (riverside), a snack does nothing to it. |
+| Snacks | Eating or drinking (left mouse button, `ItemData.Tool.EAT`, `EatTool`): `calm` points off at once, then for `shield_seconds` every fright and every second of steady fear counts `shield` less (`StressMeter.shield`); `energy` stamina back. See the table below. Shields do not add up or mix: a stronger one replaces the one in force, the same one again renews its time, a weaker one does nothing while a stronger one lasts (at most 50 %, 300 s). Relief is never cut. While shielded the bar's frame and the caption turn blue. Eaten while the fear is off (riverside), a snack does nothing to it. |
 | On screen | `StressFx`: `stress_screen.gdshader` over the world (under the HUD), camera offsets and roll added after `CameraFeel`, a 150 px bar with the caption "Fear" bottom left, a synthesised heartbeat. Camera effects follow the camera-shake setting. |
 | Monster files | Not touched: the monsters are read through their group only. |
 
@@ -68,5 +68,5 @@ Prices against the money: the poorest (Danil, 250) can still buy a snack and a p
 
 Обновление 2026-12-22: страх спадает вдвое быстрее (2,4 в секунду). Еда и напитки сразу снимают страх и на время
 дают защиту: семечки −5 и 10 % на 60 с, батончик −10 и 15 % на 60 с, газировка −15 и 20 % на 75 с, энергетик −25
-и 30 % на 90 с (защиты не складываются, рамка шкалы голубая). Новые товары: семечки, петарды (бросок — хлопок и
+и 30 % на 90 с (защиты не складываются: действует самая сильная; рамка и подпись шкалы голубые). Новые товары: семечки, петарды (бросок — хлопок и
 вспышка, монстры идут на звук), собачий корм (для собаки на заправке), фальшфейер.

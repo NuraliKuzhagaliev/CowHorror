@@ -24,9 +24,10 @@ const BEAT_FAST: float = 150.0
 const FOLLOW: float = 4.0
 ## The HUD bar: size in pixels and the colours from calm to panic.
 const BAR_SIZE: Vector2 = Vector2(150.0, 5.0)
-## The bar's frame, and its colour while a snack shields the player (a cool blue, a little thicker look).
+## The bar's frame, and its colour while a snack shields the player (a cool blue, thicker, the caption blue too).
 const FRAME_COLOUR: Color = Color(0.82, 0.78, 0.68, 0.5)
 const SHIELD_COLOUR: Color = Color(0.45, 0.78, 1.0, 0.95)
+const CAPTION_COLOUR: Color = Color(0.86, 0.82, 0.72, 0.9)
 const CALM_COLOUR: Color = Color(0.82, 0.78, 0.68, 0.55)
 const UNEASY_COLOUR: Color = Color(0.86, 0.6, 0.26, 0.8)
 const PANIC_COLOUR: Color = Color(0.75, 0.08, 0.06, 0.95)
@@ -209,7 +210,7 @@ func _build_bar(hud: Control) -> void:
 	_label.text = "HUD_STRESS"
 	_label.position = Vector2(0.0, -22.0)
 	_label.add_theme_font_size_override(&"font_size", 17)
-	_label.add_theme_color_override(&"font_color", Color(0.86, 0.82, 0.72, 0.9))
+	_label.add_theme_color_override(&"font_color", CAPTION_COLOUR)
 	_label.add_theme_color_override(&"font_shadow_color", Color(0.0, 0.0, 0.0, 0.8))
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar.add_child(_label)
@@ -232,6 +233,9 @@ func _update_bar(on: bool, throb: float, shielded: bool) -> void:
 	if not on:
 		return
 	_frame.color = SHIELD_COLOUR if shielded else FRAME_COLOUR
+	_frame.size = BAR_SIZE + (Vector2(4.0, 4.0) if shielded else Vector2(2.0, 2.0))
+	_frame.position = Vector2(-2.0, -2.0) if shielded else Vector2(-1.0, -1.0)
+	_label.add_theme_color_override(&"font_color", SHIELD_COLOUR if shielded else CAPTION_COLOUR)
 	var colour: Color = bar_colour(shown)
 	# At panic the bar beats with the heart.
 	colour = colour.lightened(throb * panic_of(shown) * 0.35)
