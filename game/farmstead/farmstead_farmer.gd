@@ -142,7 +142,13 @@ func tune_for_team(count: int) -> void:
 ## Host, every tick: the team is counted again; a new count is taken only between two hunts, never under a chase.
 func _sync_difficulty() -> void:
 	super._sync_difficulty()
-	var count: int = clampi(DifficultyTable.living_players(get_tree()), 1, 4)
+	# Whoever is in a cage or on his shoulder is no prey: the free ones meet a farmer tuned for them.
+	var count: int = 0
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if player != null and not player.is_dead and not _is_left_alone(player.get_multiplayer_authority()):
+			count += 1
+	count = clampi(count, 1, 4)
 	if count != team and (team == 0 or not is_hunting()):
 		tune_for_team(count)
 

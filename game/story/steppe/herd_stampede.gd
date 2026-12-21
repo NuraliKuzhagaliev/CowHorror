@@ -12,8 +12,9 @@ signal caught(player: Player)
 
 enum Phase { READY, TURNING, RUNNING, DONE }
 
-## Full speed for four living players (m/s); a smaller team meets her at `DifficultyTable.pace_for` of it.
-const SPEED: float = 7.0
+## Full speed for four living players (m/s); a smaller team meets her at `DifficultyTable.pace_for` of it: solo 5.1,
+## just under a sprint (5.2).
+const SPEED: float = 6.8
 ## The herd cow that turns out to be her flickers this long before she breaks out.
 const TURN_SECONDS: float = 1.4
 ## She picks the herd cow on the road at least this far from the team and at most this far.
@@ -36,6 +37,11 @@ const SHY_REACH: float = 9.0
 const SHY_METRES: float = 3.5
 const SHY_SECONDS: float = 1.3
 const CATCH_REACH: float = 1.7
+## Running and not this far on in so long: she is held by something and gives up.
+const STUCK_SECONDS: float = 4.0
+const STUCK_METRES: float = 2.0
+## From the edge of the field the herd on the road is farther off.
+const FROM_FIELD: float = 80.0
 ## She gives up when the one she runs after is this far into the corn (z of the world), or after so long.
 const RUN_LIMIT: float = 40.0
 ## Flicker at a watch point: after she was looked at so long; blinks over so many seconds.
@@ -60,6 +66,8 @@ var _clock: float = 0.0
 var _done_with: Dictionary[HerdCow, bool] = {}
 var _homes: Dictionary[NodePath, Transform3D] = {}
 var _pace: float = 1.0
+var _stuck_for: float = 0.0
+var _stuck_at: Vector3 = Vector3.ZERO
 
 
 static func create(parent: Node, the_cow: N1Zorka, the_stage: CowStage, the_herd: Array[HerdCow]) -> HerdStampede:
@@ -79,14 +87,14 @@ func is_on() -> bool:
 
 ## Host: the herd cow that is her: one on the road, not too near the team and not too far, with as many cows as can be
 ## between her and them (she comes out of the herd, through it); of those the nearest. Null when there is none.
-func pick(team: Array[Player]) -> HerdCow:
+func pick(team: Array[Player], farthest: float = FROM_FAR) -> HerdCow:
 	var best: HerdCow = null
 	var best_score: float = -INF
 	for one: HerdCow in herd:
 		if not one.visible or one.global_position.y < ROAD_HEIGHT:
 			continue
 		var gap: float = _gap(team, one.global_position)
-		if gap < FROM_NEAR or gap > FROM_FAR:
+		if gap < FROM_NEAR or gap > farthest:
 			continue
 		var nearest: Player = _nearest(team, one.global_position)
 		var score: float = in_the_way(one.global_position, nearest.global_position, one) * 100.0 - gap
@@ -111,15 +119,17 @@ func in_the_way(from: Vector3, to: Vector3, but: HerdCow = null) -> int:
 
 
 ## Host: it begins. False when no cow of the herd stands where she can come from.
-func begin(team: Array[Player]) -> bool:
+func begin(team: Array[Player], farthest: float = FROM_FAR) -> bool:
 	if phase != Phase.READY or team.is_empty():
 		return false
-	var she: HerdCow = pick(team)
+	var she: HerdCow = pick(team, farthest)
 	if she == null:
 		return false
 	_she = she
 	_pace = DifficultyTable.pace_for(DifficultyTable.living_players(get_tree()))
 	_clock = 0.0
+	_stuck_for = 0.0
+	_stuck_at = she.global_position
 	thrown = 0
 	shied = 0
 	run_time = 0.0
@@ -169,6 +179,14 @@ func _run(delta: float, team: Array[Player]) -> void:
 		return
 	cow.drive_to(prey.global_position, SPEED * _pace)
 	_throw_the_herd()
+	# Something holds her (a ledge she cannot leap): she gives up rather than stand there and hold the story up.
+	_stuck_for += delta
+	if _stuck_for >= STUCK_SECONDS:
+		if cow.global_position.distance_to(_stuck_at) < STUCK_METRES:
+			end()
+			return
+		_stuck_for = 0.0
+		_stuck_at = cow.global_position
 	var apart: Vector3 = prey.global_position - cow.global_position
 	if Vector2(apart.x, apart.z).length() < CATCH_REACH and absf(apart.y) < 2.0:
 		phase = Phase.DONE
@@ -226,8 +244,9 @@ func _throw_the_herd() -> void:
 func flicker_away() -> void:
 	_flicker.rpc()
 	await get_tree().create_timer(FLICKER_SECONDS).timeout
+	# A wish made meanwhile (the story wants her somewhere else now) stays: she comes there unseen.
 	if is_inside_tree() and phase != Phase.RUNNING:
-		stage.cut()
+		stage.vanish()
 
 
 @rpc("authority", "call_local", "reliable")

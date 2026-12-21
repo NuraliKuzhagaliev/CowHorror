@@ -454,3 +454,14 @@ func test_creeping_behind_him_goes_unnoticed() -> void:
 	assert_true(_farmer._has_line_of_sight(_player))
 	(_player.get_node(^"%Stance") as Stance).is_crouched = true
 	assert_false(_farmer._has_line_of_sight(_player))
+
+
+## Whoever is in a cage is no prey: the one left free meets a farmer tuned for one.
+func test_the_caged_do_not_count() -> void:
+	var friend: Player = _friend(YARD + Vector3(-30.0, 0.1, 0.0))
+	await wait_physics_frames(2)
+	assert_eq(_farmer.team, 2)
+	_farmer.is_out_of_play = func(peer: int) -> bool: return peer == FRIEND
+	await wait_physics_frames(2)
+	assert_eq(_farmer.team, 1, "the friend is caged")
+	friend.queue_free()

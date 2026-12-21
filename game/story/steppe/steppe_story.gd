@@ -624,8 +624,8 @@ func _camlock_watchers(team: Array[Player], delta: float) -> void:
 
 func _field(team: Array[Player], delta: float) -> void:
 	if stampede.phase == HerdStampede.Phase.READY and not _restarting and phase_time > 1.0:
-		# They came down to the field some other way: she comes for them all the same.
-		_begin_stampede(team)
+		# They came down to the field some other way: she comes for them all the same, from farther off.
+		_begin_stampede(team, HerdStampede.FROM_FIELD)
 	if stampede.is_on():
 		stampede.tick(delta, team)
 	if _restarting:
@@ -685,15 +685,15 @@ func _herd_is_near(team: Array[Player]) -> bool:
 		or _any_within(team, _marks["trigger_herd_warn"], STAMPEDE_REACH)
 
 
-func _begin_stampede(team: Array[Player]) -> void:
+func _begin_stampede(team: Array[Player], farthest: float = HerdStampede.FROM_FAR) -> void:
+	if not stampede.begin(team, farthest):
+		return
 	# Whatever she was doing at a watch point, that is over; the strip and the field see her come.
 	_watch_point = Vector3.INF
 	_watched["03"] = true
 	_watched["04"] = true
 	_charging = false
 	_bursting = false
-	if not stampede.begin(team):
-		return
 	# Caught in this run they start again on the road a little before the turn.
 	_retry_at = _marks["trigger_camlock_03"] + STAMPEDE_RETRY
 	if not _warned:

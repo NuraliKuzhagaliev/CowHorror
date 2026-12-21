@@ -85,7 +85,7 @@ func test_her_speed_follows_the_living_team() -> void:
 	story.enter_walk_for_test()
 	_tick(story, HerdStampede.TURN_SECONDS + 0.2)
 	assert_almost_eq(story.cow.drive_speed, HerdStampede.SPEED * DifficultyTable.pace_for(1), 0.01, "solo")
-	assert_lt(story.cow.drive_speed, 5.4, "solo she is no faster than a sprint")
+	assert_lt(story.cow.drive_speed, 5.2, "solo she is a little slower than a sprint")
 	story.stampede.reset()
 	for peer: int in [2, 3, 4]:
 		_player_at(_mark("trigger_camlock_03") + Vector3(-30.0, 0.3, peer), peer)
@@ -156,3 +156,16 @@ func test_at_a_watch_point_she_flickers_out_before_their_eyes() -> void:
 	await wait_seconds(HerdStampede.FLICKER_SECONDS)
 	assert_false(story.cow.visible, "and is gone")
 	assert_true(story.cow.form.visible, "her body is whole again for the next time")
+
+
+## She flickers out while the story already wants her elsewhere (the silhouette after the tape): she comes there.
+func test_a_flicker_keeps_the_next_wish() -> void:
+	var player: Player = _player_at(_mark("trigger_camlock_02") + Vector3(0.0, 0.3, 0.0))
+	await wait_physics_frames(4)
+	var story: SteppeStory = _story()
+	story.set_physics_process(false)
+	story.stage.cut_to(player.global_position + Vector3(0.0, 0.0, -20.0), player.global_position)
+	story.stampede.flicker_away()
+	story.stage.appear(_mark("marker_cow_silhouette"), _mark("marker_bikes_parked"))
+	await wait_seconds(HerdStampede.FLICKER_SECONDS + 0.2)
+	assert_ne(story.stage.phase, CowStage.Phase.GONE, "the silhouette is still wanted")

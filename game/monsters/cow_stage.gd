@@ -95,6 +95,11 @@ func let_go() -> void:
 	phase = Phase.SHOWN
 
 
+## Gone at once, wherever she is: the story's own effect (a flicker) has shown it. A wish to be somewhere stays.
+func vanish() -> void:
+	_vanish()
+
+
 func is_there() -> bool:
 	return phase in [Phase.COMING, Phase.SHOWN, Phase.LEAVING]
 

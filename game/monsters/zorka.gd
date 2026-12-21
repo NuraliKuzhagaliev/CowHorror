@@ -343,7 +343,6 @@ func _find_noise_system() -> void:
 func _physics_process(delta: float) -> void:
 	_clock += delta
 	if not multiplayer.is_server():
-		_follow_host_poses()
 		return
 	_sync_difficulty()
 	_decay_heat(delta)
@@ -411,6 +410,7 @@ func _process(delta: float) -> void:
 	_update_form()
 	if multiplayer.is_server():
 		return
+	_follow_host_poses()
 	# The client's body plays the decay by itself; the face on the ground melts with it.
 	combat = form != null and form.is_combat()
 	_update_face()
@@ -1805,9 +1805,11 @@ const STALE_POSE_MSEC: int = 200
 var _poses_from: int = 0
 
 
-## A client: the poses of the host are shown a moment late, blended between the two around that moment, in the physics
-## step (so that physics interpolation smooths the frames between). Chasing the newest pose instead cut every corner
-## through the wall beside it and stuttered (docs/TECH_ARCHITECTURE.md 5.6, the players do the same).
+## A client: the poses of the host are shown a moment late, blended between the two around that moment, every frame.
+## Chasing the newest pose instead cut every corner through the wall beside it and stuttered (docs/TECH_ARCHITECTURE.md
+## 5.6, the players do the same). It runs in `_process`, never in the physics step: a story may switch a monster's physics
+## off on every peer (chapter 4 parks her so) and she must still follow the host. The body is placed by hand every frame,
+## so physics interpolation is off for it on a client.
 const HOST_POSE_DELAY: float = 0.1
 ## Farther than this between two poses is a jump to another place, not a step.
 const HOST_POSE_JUMP: float = 4.0
@@ -1828,6 +1830,8 @@ func _buffer_pose(where: Transform3D) -> void:
 ## A client, every physics step: where the host had her a moment ago. A pose set by hand (`snap_to`, a level that
 ## places her) is taken at once.
 func _follow_host_poses() -> void:
+	if physics_interpolation_mode != Node.PHYSICS_INTERPOLATION_MODE_OFF:
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if _target_pose != _host_pose_last:
 		_host_pose_times.clear()
 		_host_poses.clear()

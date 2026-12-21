@@ -10,13 +10,13 @@ Code: `game/story/steppe/herd_stampede.gd` (`HerdStampede`, node `Story/Stampede
 | Beat | What happens |
 |---|---|
 | Watch points (camlock 02, 03) | as before she stands where they will see her; looked at for 2.6 s she flickers (eight blinks in 0.9 s) and is gone before their eyes |
-| The turn (anyone within 8 m of `trigger_herd_cow_burst`, `trigger_turn_right_field` or `trigger_herd_warn`) | one cow of the herd on the road, 22-48 m away and with as many cows as possible between it and the team, twitches and flickers for 1.4 s with her call; then it is gone and she is there |
+| The turn (anyone within 8 m of `trigger_herd_cow_burst`, `trigger_turn_right_field` or `trigger_herd_warn`) | one cow of the herd on the road, 22-48 m away (up to 80 m when the team is already in the field) and with as many cows as possible between it and the team, twitches and flickers for 1.4 s with her call; then it is gone and she is there |
 | The run | she runs at the nearest living player (`N1Zorka.drive_to`, the run clip, roar, breathing, hooves). Cows in her way (2.4 m of her line, 3.2 m ahead) are thrown 4.5 m aside and 1.3 m up, land on their side with a thud and a moo, lie 3 s and get up; cows within 9 m shy away at a trot |
-| The corn | when the one she runs after is past `path_field_guide_03` (deep in the corn), or after 40 s, she runs off |
+| The corn | when the one she runs after is past `path_field_guide_03` (deep in the corn), after 40 s, or when she has made less than 2 m in 4 s (stuck on something), she runs off |
 | A catch | three or four players with nobody dead yet: that one dies (the kill scene), she stays 9 s and goes, the others go on; the dead are raised at the next checkpoint. Solo, two players, or a death that would doom the team: everybody starts again on the road 24 m before the turn and the herd stands as it stood |
 
-**Her speed** is 7 m/s for four living players and `DifficultyTable.pace_for` of it for fewer: solo 5.25 m/s, about a sprint
-(5.2). A sprint runs out after about 7 s, so whoever runs at once and keeps to the strip gets into the corn with her a few
+**Her speed** is 6.8 m/s for four living players and `DifficultyTable.pace_for` of it for fewer: solo 5.1 m/s, a little
+under a sprint (5.2). A sprint runs out after about 7 s, so whoever runs at once and keeps to the strip gets into the corn with her a few
 metres behind; whoever stares at her for a few seconds is caught.
 
 **QA bot** (`tools/qa/qa_bot.tscn`, `run=stampede`): `until=dawdle` stares for 4 s first, `until=film` adds a camera over the
@@ -33,3 +33,6 @@ fall clip of their own (they are turned onto their side as a whole); nobody has 
 вытоптанную полосу в кукурузу. Глубоко в кукурузе она теряет игроков. Скорость зависит от числа живых игроков: соло примерно как
 бег игрока. Кто побежал сразу, тот уходит; кто засмотрелся на неё секунды на четыре, того она ловит. На точках, где она стоит и
 смотрит, она теперь мерцает и пропадает прямо на глазах.
+
+**Flicker out**: stared at for 2.6 s in plain view she blinks for 0.9 s and is gone (`CowStage.vanish`), keeping whatever
+the story wants of her next (the silhouette after the tape still comes).
