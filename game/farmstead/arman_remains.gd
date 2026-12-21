@@ -63,12 +63,15 @@ func _put_on_dead_texture() -> void:
 func _hang_gore() -> void:
 	var gore: Node3D = GORE.instantiate() as Node3D
 	# The imported material ignores the vertex colours, which are all the gore's colour.
+	# On copies: the imported material belongs to the cached scene.
 	for node: Node in gore.find_children("*", "MeshInstance3D", true, false):
-		var mesh: Mesh = (node as MeshInstance3D).mesh
-		for surface: int in mesh.get_surface_count():
-			var material: StandardMaterial3D = mesh.surface_get_material(surface) as StandardMaterial3D
+		var mesh: MeshInstance3D = node as MeshInstance3D
+		for surface: int in mesh.mesh.get_surface_count():
+			var material: StandardMaterial3D = mesh.mesh.surface_get_material(surface) as StandardMaterial3D
 			if material != null:
-				material.vertex_color_use_as_albedo = true
+				var own: StandardMaterial3D = material.duplicate() as StandardMaterial3D
+				own.vertex_color_use_as_albedo = true
+				mesh.set_surface_override_material(surface, own)
 	PsxMaterial.apply_to(gore)
 	var skeleton: Skeleton3D = body.skeleton
 	var rig: Transform3D = MapDoors.in_holder(skeleton, body.model)

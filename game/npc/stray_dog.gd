@@ -29,6 +29,12 @@ const TURN_RATE: float = 6.0
 const ACCELERATION: float = 8.0
 const SEND_EVERY: float = 0.1
 const GROUND_MASK: int = 1
+## What it does not walk through (the map, the shop, the pumps), felt a stride ahead at the height of its chest; the
+## turns it tries round it (radians), the straight way first.
+const BLOCK_MASK: int = 1
+const CHEST: float = 0.35
+const LOOK_AHEAD: float = 0.6
+const WAY_TURNS: Array[float] = [0.0, 0.6, -0.6, 1.2, -1.2, 1.7, -1.7]
 ## Leg swing (radians) and steps per metre.
 const SWING: float = 0.55
 const STRIDE: float = 1.6
@@ -103,7 +109,10 @@ static func _paint(mesh: MeshInstance3D) -> void:
 	for surface: int in mesh.mesh.get_surface_count():
 		var material: ShaderMaterial = mesh.get_active_material(surface) as ShaderMaterial
 		if material != null:
-			material.set_shader_parameter(&"use_vertex_color", true)
+			# A copy: PsxMaterial hands out one cached material for every mesh of the same source.
+			var own: ShaderMaterial = material.duplicate() as ShaderMaterial
+			own.set_shader_parameter(&"use_vertex_color", true)
+			mesh.set_surface_override_material(surface, own)
 
 
 ## Host: what is in this player's hands is dog food. Says so when it is not.
@@ -158,11 +167,10 @@ func _physics_process(delta: float) -> void:
 			_send = SEND_EVERY
 			_apply_pose.rpc(global_position, rotation.y, _speed, _sitting)
 	else:
+		# The pace comes from the host with the pose: the legs swing by it.
 		var keep: float = 1.0 - exp(-12.0 * delta)
-		var before: Vector3 = global_position
 		global_position = global_position.lerp(_target_position, keep)
 		rotation.y = lerp_angle(rotation.y, _target_yaw, keep)
-		_speed = lerpf(_speed, before.distance_to(global_position) / maxf(delta, 0.001), 0.2)
 	_animate(delta)
 
 
@@ -179,17 +187,36 @@ func _host_step(delta: float) -> void:
 		to = target.global_position - global_position
 		to.y = 0.0
 		wanted = pace_for(to.length())
-	var step: Vector3 = to.normalized() * _speed * delta if to.length() > 0.01 else Vector3.ZERO
+	var way: Vector3 = _way_round(to.normalized()) if to.length() > 0.01 else Vector3.ZERO
+	var step: Vector3 = way * _speed * delta
 	if stay_out.has_volume() and stay_out.has_point(global_position + step + Vector3.UP * 0.5):
 		wanted = 0.0
 		step = Vector3.ZERO
 	_speed = move_toward(_speed, wanted, ACCELERATION * delta)
 	_sitting = wanted == 0.0 and _speed < 0.2 and (target == null or to.length() > HEEL * 2.0)
-	if to.length() > 0.01:
-		rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(TURN_RATE * delta, 1.0))
+	if way != Vector3.ZERO:
+		rotation.y = lerp_angle(rotation.y, atan2(way.x, way.z), minf(TURN_RATE * delta, 1.0))
+	elif to.length() > 0.01:
+		# Nothing but walls that way: it stands and looks at them.
+		wanted = 0.0
+		_speed = move_toward(_speed, 0.0, ACCELERATION * delta)
 	var next: Vector3 = global_position + step
 	next.y = _ground_under(next, global_position.y)
 	global_position = next
+
+
+## Straight to them, or round what stands in the way (a wall, a pump, a bike): the first of a few turns that is clear
+## for a stride at the height of its chest. Zero when every way is shut.
+func _way_round(ahead: Vector3) -> Vector3:
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var from: Vector3 = global_position + Vector3.UP * CHEST
+	for turn: float in WAY_TURNS:
+		var way: Vector3 = ahead.rotated(Vector3.UP, turn)
+		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + way * LOOK_AHEAD, BLOCK_MASK)
+		query.exclude = [_feed.get_rid()]
+		if space.intersect_ray(query).is_empty():
+			return way
+	return Vector3.ZERO
 
 
 ## How fast it goes to close `distance` (m) to the one it follows (pure).
