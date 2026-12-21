@@ -14,6 +14,8 @@ const SWAPS: Dictionary[String, String] = {
 	"prop_dog_stray_sleeping": "prop_dog_stray_sleeping",
 	"prop_flower_vase": "prop_flower_vase",
 }
+## Our whole props that get a box to bump into (the artist's had none; nobody walks through a concrete vase).
+const SOLID: Array[String] = ["prop_flower_vase"]
 ## Node name (the artist's, without the -col suffix), the box of the old prop in that node's mesh space, our model
 ## and where its origin goes in the same space. The old washbasin is a box with a flat bowl on a pole under the
 ## mirror; the old baskets are six solid boxes by the shop door.
@@ -42,11 +44,15 @@ static func apply_to(model: Node3D) -> int:
 		var own: String = swap_for(mesh.mesh.resource_name if mesh.mesh != null else "")
 		if not own.is_empty():
 			mesh.mesh = own_mesh(own)
+			if own in SOLID:
+				_make_solid(mesh)
 			changed += 1
 	for cut: Dictionary in CUTS:
 		var holder: MeshInstance3D = model.find_child(str(cut[&"node"]) + "*", true, false) as MeshInstance3D
 		if holder == null:
-			# Not every map has it (the town has no petrol station); test_map_prop_fixes checks the one that does.
+			# The town has no petrol station; a station without the node means the artist renamed it.
+			if model.find_child("azs_*", true, false) != null:
+				push_warning("MapPropFixes: no %s in the map, the old prop stays" % cut[&"node"])
 			continue
 		var box: AABB = cut[&"box"]
 		var at: Vector3 = cut[&"at"]

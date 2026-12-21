@@ -58,6 +58,17 @@ func test_the_station_gets_all_four() -> void:
 			.vertex_color_use_as_albedo, "our colours are in the vertices")
 
 
+func test_vases_are_solid_and_ours() -> void:
+	var model: Node3D = FAR.instantiate() as Node3D
+	add_child_autofree(model)
+	MapPropFixes.apply_to(model)
+	var vases: Array[Node] = model.find_children("vase_*", "MeshInstance3D", true, false)
+	assert_eq(vases.size(), 2)
+	for node: Node in vases:
+		assert_string_contains((node as MeshInstance3D).mesh.resource_path, "riverside_fixes")
+		assert_not_null(node.find_child("Solid", false, false), "nobody walks through a vase")
+
+
 func test_the_town_vases_are_swapped_too() -> void:
 	var model: Node3D = NEAR.instantiate() as Node3D
 	add_child_autofree(model)

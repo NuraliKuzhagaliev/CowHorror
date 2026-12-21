@@ -204,32 +204,21 @@ def dog():
             (Vector((0.44, side * 0.065, 0.028)), 0.03, 0.024),
         ], 6, floor=0.0, name="front_leg")
         paint(leg, dog_colour)
-    # The hind legs folded on the side it leans to (+Y): a thigh, the hock behind, the paw tucked forward.
+    # The hind legs folded under: a wide thigh on the side it leans to (+Y), both hind paws tucked along the belly.
     thigh = loft([
-        (Vector((-0.36, 0.10, 0.13)), 0.04, 0.05),
-        (Vector((-0.30, 0.15, 0.12)), 0.075, 0.09),
-        (Vector((-0.18, 0.16, 0.08)), 0.055, 0.06),
-        (Vector((-0.12, 0.15, 0.05)), 0.03, 0.035),
+        (Vector((-0.37, 0.09, 0.13)), 0.05, 0.06),
+        (Vector((-0.30, 0.13, 0.13)), 0.09, 0.1),
+        (Vector((-0.19, 0.14, 0.09)), 0.07, 0.07),
+        (Vector((-0.12, 0.13, 0.05)), 0.035, 0.035),
     ], 6, floor=0.0, name="thigh")
     paint(thigh, dog_colour)
-    hock = loft([
-        (Vector((-0.13, 0.16, 0.045)), 0.03, 0.03),
-        (Vector((-0.33, 0.21, 0.035)), 0.03, 0.03),
-        (Vector((-0.38, 0.21, 0.03)), 0.025, 0.025),
-    ], 6, floor=0.0, name="hock")
-    paint(hock, dog_colour)
-    paw = loft([
-        (Vector((-0.36, 0.22, 0.03)), 0.028, 0.028),
-        (Vector((-0.22, 0.25, 0.025)), 0.03, 0.025),
-        (Vector((-0.18, 0.25, 0.022)), 0.025, 0.02),
-    ], 6, floor=0.0, name="hind_paw")
-    paint(paw, flat(FUR_LIGHT))
-    other = loft([
-        (Vector((-0.30, -0.12, 0.05)), 0.04, 0.045),
-        (Vector((-0.20, -0.16, 0.035)), 0.03, 0.03),
-        (Vector((-0.12, -0.17, 0.028)), 0.03, 0.026),
-    ], 6, floor=0.0, name="hind_paw_b")
-    paint(other, dog_colour)
+    for side, start in ((1, -0.27), (-1, -0.29)):
+        paw = loft([
+            (Vector((start, side * 0.15, 0.04)), 0.035, 0.035),
+            (Vector((-0.12, side * 0.18, 0.03)), 0.03, 0.028),
+            (Vector((-0.06, side * 0.18, 0.024)), 0.026, 0.022),
+        ], 6, floor=0.0, name="hind_paw")
+        paint(paw, lambda c, n: FUR_LIGHT if c.x > -0.15 else FUR)
     # The tail curls round the hip on the ground, the tip lighter.
     tail = loft([
         (Vector((-0.40, 0.03, 0.12)), 0.03, 0.03),
@@ -479,7 +468,11 @@ def basket(z0, top_one, slots):
     else:
         bm.faces.new(rim_top)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # Stacked by hand: each one a little turned and off centre.
+    bmesh.ops.transform(bm, verts=bm.verts, matrix=Matrix.Translation((random.uniform(-0.008, 0.008),
+                        random.uniform(-0.008, 0.008), 0)) @ Matrix.Rotation(math.radians(random.uniform(-2, 2)), 4, "Z"))
     obj = new_object(bm, "basket")
 
     def colour(c, n):
@@ -530,7 +523,7 @@ def _slot_band(bm, wall, z0):
 
 
 def shop_baskets():
-    count, step = 5, 0.068
+    count, step = 6, 0.05
     for i in range(count):
         basket(i * step, i == count - 1, i == 0)
     # The handles of the top basket, folded down along the long sides.
@@ -567,6 +560,11 @@ def export(name, build):
     result.name = name
     result.data.name = name
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    bm = bmesh.new()
+    bm.from_mesh(result.data)
+    bmesh.ops.triangulate(bm, faces=bm.faces, quad_method="BEAUTY")
+    bm.to_mesh(result.data)
+    bm.free()
     for poly in result.data.polygons:
         poly.use_smooth = False
     os.makedirs(OUT, exist_ok=True)
