@@ -3,7 +3,8 @@ extends Node3D
 ## `godot --path . res://tools/capture_zorka_combat.tscn --write-movie <dir>/f.png --fixed-fps 30 --quit-after N -- MODE [STAGE]`
 ## MODE: cycle (decay from 0.3 s, regeneration from 8.0 s, the camera of the artist's preview) | chase (first person,
 ## she runs at the camera in the dark) | side (the run from the side) | skull (a close-up of her head from the view of the
-## artist's s2_skull.png; from S0 it plays the decay, from S2 it holds the artist's own S2 head).  STAGE: 0, 1 or 2.
+## artist's s2_skull.png; from S0 it plays the decay, from S2 it holds the artist's own S2 head) | giant (stage 3.5: the
+## decay, then her flesh legs grow to `Zorka.GIANT_LEGS` and she runs on the spot, seen from the side).  STAGE: 0, 1 or 2.
 
 const DECAY_AT: float = 0.3
 const REGEN_AT: float = 8.0
@@ -72,6 +73,10 @@ func _ready() -> void:
 			_form.set_intent(ZorkaClips.Intent.MOVE)
 			_holder.position = Vector3(0.0, 0.0, 10.0)
 			_camera.fov = 55.0
+		"giant":
+			_camera.fov = 50.0
+			_camera.position = Vector3(-13.0, 3.0, -4.0)
+			_camera.look_at(Vector3(0.0, 2.0, 0.0))
 
 
 func _light(dark: bool) -> void:
@@ -116,6 +121,14 @@ func _process(delta: float) -> void:
 				_face.set_melt(1.0 - ZorkaCombat.head_melt(_form.decay_time))
 				if _face.melt() >= 1.0:
 					_face.queue_free()
+		"giant":
+			if not _decayed and _t >= DECAY_AT:
+				_decayed = true
+				_form.start_decay()
+			if _form.is_in_tentacle_form() and _form.leg_length <= 0.0:
+				_form.set_leg_length(Zorka.GIANT_LEGS)
+			if _t >= ZorkaCombat.TOTAL + 2.5:
+				_form.set_intent(ZorkaClips.Intent.MOVE)
 		"chase":
 			_holder.position.z = minf(_holder.position.z + Zorka.CHASE_SPEED * delta, -2.2)
 		"side":

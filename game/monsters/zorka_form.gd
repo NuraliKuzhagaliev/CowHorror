@@ -56,6 +56,9 @@ var decay_time: float = 0.0
 var _decay_dir: int = 0
 var _decay_clock: float = 0.0
 var _leg_reach: ZorkaLegReach
+var _leg_growth: ZorkaLegGrowth
+## Stage 3.5: how long her flesh legs are (metres, root to claw tip); 0 = her own legs.
+var leg_length: float = 0.0
 var _eyes_material: StandardMaterial3D
 var _eyes_energy: float = 1.0
 static var _textures: Dictionary[String, Texture2D] = {}
@@ -292,6 +295,20 @@ func retract() -> void:
 
 func is_reaching() -> bool:
 	return _leg_reach != null and _leg_reach.is_reaching()
+
+
+## Stage 3.5: her four flesh legs grow to `metres` from root to claw tip (0 = they shrink back to her own). The spider
+## body is built now if it is not yet, so the legs are long the moment it shows.
+func set_leg_length(metres: float) -> void:
+	leg_length = maxf(metres, 0.0)
+	_ensure_spider()
+	if _leg_growth != null:
+		_leg_growth.length = leg_length
+
+
+## How far the legs have grown (0 = her own, 1 = at `leg_length`).
+func leg_growth() -> float:
+	return _leg_growth.amount if _leg_growth != null else 0.0
 
 
 ## Where the rest-pose vertices of her face are in the world right now (for the fallen face prop).
@@ -555,6 +572,12 @@ func _build(kind: int) -> void:
 	if kind == ZorkaClips.Kind.SPIDER:
 		var skeleton: Skeleton3D = model.find_child("Skeleton3D", true, false) as Skeleton3D
 		if skeleton != null:
+			# The legs grow first, then the front pair grabs with the long legs.
+			_leg_growth = ZorkaLegGrowth.new()
+			_leg_growth.name = "LegGrowth"
+			_leg_growth.length = leg_length
+			_leg_growth.active = false
+			skeleton.add_child(_leg_growth)
 			_leg_reach = ZorkaLegReach.new()
 			_leg_reach.name = "LegReach"
 			_leg_reach.active = false
