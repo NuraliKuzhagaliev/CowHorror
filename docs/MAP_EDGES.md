@@ -65,3 +65,23 @@ There are no bikes to carry over: the cow has broken them all before the field.
 
 **Still there:** the 0.6 s is the farm being built, about 0.4 s of it `FarmHunters._bake` (the farmer's navigation, baked on the
 main thread). Baked ahead into a resource, or in a thread, the held picture would be about 0.2 s.
+
+## The farm: two ways in (2026-12-22)
+
+The owner: the farm is entered through the gate (the pickup rams it at the end) or through a low gap under the fence on
+the south side, where the team arrives from the corn. `levels/farmstead/farm_fence.gd` (`FarmFence`):
+
+- Every hole of the artist's fence (`HOLES`, found by rays across the fence lines z 0, z -110, x 0, x 140) is covered by a
+  sheet of roofing iron with a 4 m collider. Over the south hole at x 76 the sheet leaves the gap: 1.0 m wide, 1.25 m high
+  (crouched 1.10 m passes, standing 1.75 m does not). Its position is one constant, `FarmFence.GAP_AT`: change it when
+  the owner's map with the real gap comes (it must lie in one of `HOLES`, or add the new hole there).
+- Bikes do not pass: nobody crouches while walking a bike, and `GapWalkBikes` (a `WalkBikeZone`) puts riders on their
+  feet 3 m before the fence.
+- The level's `spawn_point` is 6.5 m outside the gap (`FarmFence.wait_spot()`), `Checkpoint0` (cp2_0) too; four bikes
+  `Bike0..3` stand there. `SeamlessCut` puts whoever rode into the cut in the saddle of a free `BikeN` of the new level,
+  rolling at the same speed and heading.
+- Who is outside (host): `FarmFence.current.outside() -> Array[Player]` (living, outside the fence), static
+  `FarmFence.is_inside(point)`, signals `waiting_started` (the level began with somebody outside: start the 60 s),
+  `crawled_in(player)`, `everyone_in`, and `is_waiting`. The 60 s kill is the monsters' rule, not the fence's.
+- Tests: `tests/test_farm_fence.gd`, the walk in `tests/test_farmstead_level.gd` (from the corn standing up nothing gets
+  into the yard), `tests/test_seamless_cut.gd` (a rider comes out on a bike). Pictures: `tools/maps/farm_gap_view.tscn`.
