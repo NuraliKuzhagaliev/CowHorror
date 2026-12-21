@@ -61,6 +61,7 @@ func request_eat(item_path: NodePath) -> void:
 	item._apply_consumed.rpc()
 	if StressDirector.current != null:
 		StressDirector.current.relieve(from, calm)
+		StressDirector.current.shield(from, item.data.shield, item.data.shield_seconds)
 	_apply_eaten.rpc_id(from, energy)
 
 

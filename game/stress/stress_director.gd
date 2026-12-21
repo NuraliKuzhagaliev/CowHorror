@@ -59,6 +59,8 @@ var forced_active: bool = false
 ## Every peer: its own player's stress as the host last sent it, and whether the meter shows.
 var own_value: float = 0.0
 var own_active: bool = false
+## Every peer: whether a snack shields its own player now (the bar shows it).
+var own_shielded: bool = false
 
 var _dark: Dictionary[int, bool] = {}
 var _was_dead: Dictionary[int, bool] = {}
@@ -143,6 +145,12 @@ func relieve(peer_id: int, amount: float) -> void:
 		meters[peer_id].add(-absf(amount))
 
 
+## Host: for `seconds`, every fright of one player adds `share` less (a snack; StressMeter.shield).
+func shield(peer_id: int, share: float, seconds: float) -> void:
+	if multiplayer.is_server():
+		_meter(peer_id).shield(share, seconds)
+
+
 ## Host: the stress of a peer (0 when it has none).
 func value_of(peer_id: int) -> float:
 	return meters[peer_id].value if meters.has(peer_id) else 0.0
@@ -187,7 +195,7 @@ func _physics_process(delta: float) -> void:
 	if _send_clock <= 0.0:
 		_send_clock = SEND_EVERY
 		for peer: int in meters:
-			_apply_value.rpc_id(peer, meters[peer].value, active)
+			_apply_value.rpc_id(peer, meters[peer].value, active, meters[peer].is_shielded())
 
 
 func _pressure(player: Player, team: Array[Player]) -> float:
@@ -369,9 +377,10 @@ func _forget_the_gone() -> void:
 
 
 @rpc("authority", "call_local", "unreliable_ordered")
-func _apply_value(value: float, is_on: bool) -> void:
+func _apply_value(value: float, is_on: bool, shielded: bool) -> void:
 	own_value = clampf(value, 0.0, StressMeter.MAXIMUM)
 	own_active = is_on
+	own_shielded = shielded
 
 
 @rpc("authority", "call_local", "reliable")

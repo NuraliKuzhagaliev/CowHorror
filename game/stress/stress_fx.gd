@@ -24,6 +24,9 @@ const BEAT_FAST: float = 150.0
 const FOLLOW: float = 4.0
 ## The HUD bar: size in pixels and the colours from calm to panic.
 const BAR_SIZE: Vector2 = Vector2(150.0, 5.0)
+## The bar's frame, and its colour while a snack shields the player (a cool blue, a little thicker look).
+const FRAME_COLOUR: Color = Color(0.82, 0.78, 0.68, 0.5)
+const SHIELD_COLOUR: Color = Color(0.45, 0.78, 1.0, 0.95)
 const CALM_COLOUR: Color = Color(0.82, 0.78, 0.68, 0.55)
 const UNEASY_COLOUR: Color = Color(0.86, 0.6, 0.26, 0.8)
 const PANIC_COLOUR: Color = Color(0.75, 0.08, 0.06, 0.95)
@@ -35,6 +38,7 @@ var _screen: ColorRect
 var _material: ShaderMaterial
 var _bar: Control
 var _fill: ColorRect
+var _frame: ColorRect
 var _label: Label
 var _heart: AudioStreamPlayer
 var _clock: float = 0.0
@@ -114,7 +118,7 @@ func _process(delta: float) -> void:
 	var throb: float = _throb(_beat_phase)
 	_update_screen(throb)
 	_update_camera(player)
-	_update_bar(director != null and director.own_active and player != null and not player.is_dead, throb)
+	_update_bar(director != null and director.own_active and player != null and not player.is_dead, throb, director != null and director.own_shielded)
 	_update_heart(throb)
 
 
@@ -175,13 +179,13 @@ func _build_bar(hud: Control) -> void:
 	_bar.offset_bottom = BAR_SIZE.y
 	_bar.visible = false
 	# A thin pale frame, so the empty bar still reads against the night.
-	var frame: ColorRect = ColorRect.new()
-	frame.name = "Frame"
-	frame.color = Color(0.82, 0.78, 0.68, 0.5)
-	frame.position = Vector2(-1.0, -1.0)
-	frame.size = BAR_SIZE + Vector2(2.0, 2.0)
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bar.add_child(frame)
+	_frame = ColorRect.new()
+	_frame.name = "Frame"
+	_frame.color = FRAME_COLOUR
+	_frame.position = Vector2(-1.0, -1.0)
+	_frame.size = BAR_SIZE + Vector2(2.0, 2.0)
+	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar.add_child(_frame)
 	var back: ColorRect = ColorRect.new()
 	back.name = "Back"
 	back.color = Color(0.03, 0.03, 0.03, 0.85)
@@ -221,12 +225,13 @@ static func bar_colour(value: float) -> Color:
 	return UNEASY_COLOUR.lerp(PANIC_COLOUR, panic_of(value))
 
 
-func _update_bar(on: bool, throb: float) -> void:
+func _update_bar(on: bool, throb: float, shielded: bool) -> void:
 	if _bar == null:
 		return
 	_bar.visible = on
 	if not on:
 		return
+	_frame.color = SHIELD_COLOUR if shielded else FRAME_COLOUR
 	var colour: Color = bar_colour(shown)
 	# At panic the bar beats with the heart.
 	colour = colour.lightened(throb * panic_of(shown) * 0.35)

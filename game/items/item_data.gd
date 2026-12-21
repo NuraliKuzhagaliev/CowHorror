@@ -17,6 +17,9 @@ enum Tool { NONE, FLARE_PISTOL, FLARE_AMMO, FIRECRACKER, BATTERY, CAMCORDER, SHO
 ## Food and drink (Tool.EAT): how much stress it takes away (points of 100) and how much stamina it gives.
 @export var calm: float = 0.0
 @export var energy: float = 0.0
+## Food and drink: for `shield_seconds` after it, every fright adds this share (0 to 1) less (StressMeter.shield).
+@export var shield: float = 0.0
+@export var shield_seconds: float = 0.0
 ## A firecracker goes off this many seconds after it leaves the hands (0 = never).
 @export var fuse_seconds: float = 0.0
 ## How far the bang of a firecracker is heard, in metres.
