@@ -1,10 +1,10 @@
 class_name AzsShop
 extends Node3D
-## The shop of the petrol station on the riverside map (the owner's list of 2026-12-21). Coming up to the counter opens
-## the till's menu (ShopMenu): four goods, the player's own money. Paid for, a good is taken from its own shelf, one press
-## of E at a time, never more than was paid for. The host keeps the book (ShopLedger), checks every request and sends the
-## book to everybody; the shelves show what is left. The goods themselves are ordinary WorldItems, built shut away
-## (dormant) on every peer and let out one by one into the hands that paid.
+## The shop of the petrol station on the riverside map (the owner's lists of 2026-12-21 and 2026-12-22). Coming up to the
+## counter opens the till's menu (ShopMenu): the goods of ShopGoods, the player's own money. Paid for, a good is taken
+## from its own shelf, one press of E at a time, never more than was paid for. The host keeps the book (ShopLedger),
+## checks every request and sends the book to everybody; the shelves show what is left. The goods themselves are
+## ordinary WorldItems, built shut away (dormant) on every peer and let out one by one into the hands that paid.
 ## Built under the map's station node, in the model's own coordinates (as CashierNpc).
 
 ## Where the customer stands at the counter (model coordinates, flat), and how near opens the menu.
@@ -18,6 +18,12 @@ const SHELVES: Dictionary[int, Array] = {
 	ShopGoods.Good.CHOCOLATE: [Vector3(1580.0, 10.19, -99.5), Vector3.RIGHT, Vector3(0.48, 0.08, 0.16)],
 	ShopGoods.Good.ENERGY: [Vector3(1574.95, 10.26, -106.26), Vector3.RIGHT, Vector3(0.3, 0.2, 0.16)],
 	ShopGoods.Good.BATTERY: [Vector3(1582.35, 10.19, -99.35), Vector3.RIGHT, Vector3(0.3, 0.16, 0.18)],
+	# The side wing of the counter, facing the shop floor: seeds next to the chocolates, then firecrackers, then flares.
+	ShopGoods.Good.SEEDS: [Vector3(1580.15, 10.19, -100.2), Vector3.RIGHT, Vector3(0.45, 0.14, 0.12)],
+	ShopGoods.Good.FIRECRACKER: [Vector3(1580.15, 10.19, -100.8), Vector3.RIGHT, Vector3(0.32, 0.08, 0.2)],
+	ShopGoods.Good.FLARE: [Vector3(1580.15, 10.19, -101.3), Vector3.RIGHT, Vector3(0.3, 0.06, 0.28)],
+	# The dog food sacks on the low crate by the stacks of bottled water.
+	ShopGoods.Good.DOG_FOOD: [Vector3(1581.8, 9.6, -105.07), Vector3.RIGHT, Vector3(0.5, 0.26, 0.12)],
 }
 const POOL_DEPTH: float = 0.4
 

@@ -1,22 +1,37 @@
 class_name ShopGoods
 extends RefCounted
-## What the petrol-station shop sells (the owner's list of 2026-12-21): a soda, a chocolate bar, an energy drink and a
-## pack of flashlight batteries; prices in tenge (August 2006). Every character comes with money of their own.
-## Sweet things bring the stress down and give some breath back (ItemData.calm / energy; eaten with the left button).
+## What the petrol-station shop sells, prices in tenge (August 2006). The owner's list of 2026-12-21 (soda, chocolate,
+## energy drink, batteries), grown on 2026-12-22: firecrackers (a bang and a flash that pulls the monsters away),
+## dog food (for the station's dog), a road flare, and a packet of sunflower seeds. Every character has money of their own.
+## Food and drink (ItemData.Tool.EAT, eaten with the left button) take fear off at once (`calm`), shield the player
+## from fear for a while (`shield`, `shield_seconds`) and give breath back (`energy`): see docs/STRESS_AND_SHOP.md.
 
-enum Good { SODA, CHOCOLATE, ENERGY, BATTERY }
+## Appended only: the order is the menu's and the network arrays' (and a saved book's).
+enum Good { SODA, CHOCOLATE, ENERGY, BATTERY, FIRECRACKER, DOG_FOOD, FLARE, SEEDS }
 
 ## The order of the menu and of the network arrays.
-const ALL: Array[Good] = [Good.SODA, Good.CHOCOLATE, Good.ENERGY, Good.BATTERY]
+const ALL: Array[Good] = [
+	Good.SODA, Good.CHOCOLATE, Good.ENERGY, Good.BATTERY, Good.FIRECRACKER, Good.DOG_FOOD, Good.FLARE, Good.SEEDS,
+]
 const DATA: Dictionary[Good, String] = {
 	Good.SODA: "res://game/items/data/soda.tres",
 	Good.CHOCOLATE: "res://game/items/data/chocolate.tres",
 	Good.ENERGY: "res://game/items/data/energy_drink.tres",
 	Good.BATTERY: "res://game/items/data/battery.tres",
+	Good.FIRECRACKER: "res://game/items/data/firecrackers.tres",
+	Good.DOG_FOOD: "res://game/items/data/dog_food.tres",
+	Good.FLARE: "res://game/items/data/hand_flare.tres",
+	Good.SEEDS: "res://game/items/data/seeds.tres",
 }
-const PRICES: Dictionary[Good, int] = {Good.SODA: 120, Good.CHOCOLATE: 90, Good.ENERGY: 250, Good.BATTERY: 150}
+const PRICES: Dictionary[Good, int] = {
+	Good.SODA: 120, Good.CHOCOLATE: 90, Good.ENERGY: 250, Good.BATTERY: 150,
+	Good.FIRECRACKER: 100, Good.DOG_FOOD: 200, Good.FLARE: 350, Good.SEEDS: 50,
+}
 ## How many of each the shop has (all of it lies on its shelf).
-const STOCK: Dictionary[Good, int] = {Good.SODA: 8, Good.CHOCOLATE: 8, Good.ENERGY: 4, Good.BATTERY: 6}
+const STOCK: Dictionary[Good, int] = {
+	Good.SODA: 8, Good.CHOCOLATE: 8, Good.ENERGY: 4, Good.BATTERY: 6,
+	Good.FIRECRACKER: 6, Good.DOG_FOOD: 2, Good.FLARE: 3, Good.SEEDS: 8,
+}
 ## Money at the start, by character (PlayerRegistry.CHARACTERS: Timur, Alina, Danil, Kira): everybody has a different sum.
 const START_MONEY: Array[int] = [450, 700, 250, 1000]
 

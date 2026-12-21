@@ -1,6 +1,6 @@
 class_name ShopMenu
 extends CanvasLayer
-## The till's menu (AzsShop): the four goods with their prices, a count for each, the player's own money, the sum, and
+## The till's menu (AzsShop): the goods (ShopGoods.ALL, in two columns) with their prices, a count for each, the player's own money, the sum, and
 ## Pay / Leave. It only asks the host (AzsShop.request_buy); what it shows is the host's book. Below: what the player
 ## paid for and still has to take from the shelves. Esc or Leave closes it; it opens again when the player comes back
 ## to the counter. Built in code, no scene, sharp on top of the low-resolution world (a CanvasLayer at the root).
@@ -16,12 +16,20 @@ const BACK: Color = Color(0.06, 0.055, 0.05, 0.9)
 
 var _shop: AzsShop
 var _player: Player
-var _counts: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])
+var _counts: PackedInt32Array = empty_basket()
 var _count_labels: Array[Label] = []
 var _money: Label
 var _total: Label
 var _owed: Label
 var _pay: Button
+
+
+## A count of 0 for every good (follows ShopGoods.ALL).
+static func empty_basket() -> PackedInt32Array:
+	var basket: PackedInt32Array = PackedInt32Array()
+	basket.resize(ShopGoods.ALL.size())
+	basket.fill(0)
+	return basket
 
 
 static func create(shop: AzsShop, player: Player) -> ShopMenu:
@@ -80,7 +88,7 @@ func _build() -> void:
 	panel.anchor_bottom = 0.5
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	panel.custom_minimum_size = Vector2(540.0, 0.0)
+	panel.custom_minimum_size = Vector2(860.0, 0.0)
 	add_child(panel)
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 10)
@@ -89,22 +97,32 @@ func _build() -> void:
 	_money = _label("", 22, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	column.add_child(_money)
 	column.add_child(HSeparator.new())
-	var grid: GridContainer = GridContainer.new()
-	grid.columns = 5
-	grid.add_theme_constant_override(&"h_separation", 14)
-	grid.add_theme_constant_override(&"v_separation", 8)
-	column.add_child(grid)
+	# Two columns of goods side by side, so the whole list fits a 16:9 screen.
+	var halves: HBoxContainer = HBoxContainer.new()
+	halves.add_theme_constant_override(&"separation", 36)
+	column.add_child(halves)
+	var grids: Array[GridContainer] = []
+	for half: int in 2:
+		var grid: GridContainer = GridContainer.new()
+		grid.columns = 5
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_theme_constant_override(&"h_separation", 10)
+		grid.add_theme_constant_override(&"v_separation", 8)
+		halves.add_child(grid)
+		grids.append(grid)
+	var per_column: int = ceili(ShopGoods.ALL.size() / 2.0)
 	for slot: int in ShopGoods.ALL.size():
 		var good: int = ShopGoods.ALL[slot]
-		var title: Label = _label(ShopGoods.data(good).name_key, 22, PAPER)
+		var grid: GridContainer = grids[slot / per_column]
+		var title: Label = _label(ShopGoods.data(good).name_key, 20, PAPER)
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(title)
-		var price: Label = _label(tr("SHOP_PRICE") % ShopGoods.PRICES[good as ShopGoods.Good], 20, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+		var price: Label = _label(tr("SHOP_PRICE") % ShopGoods.PRICES[good as ShopGoods.Good], 18, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
 		price.add_theme_font_override(&"font", MONO)
 		grid.add_child(price)
 		grid.add_child(_button("−", _step.bind(slot, -1), "SHOP_LESS"))
 		var count: Label = _label("0", 22, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
-		count.custom_minimum_size = Vector2(36.0, 0.0)
+		count.custom_minimum_size = Vector2(30.0, 0.0)
 		count.add_theme_font_override(&"font", MONO)
 		grid.add_child(count)
 		_count_labels.append(count)
@@ -159,7 +177,7 @@ func _on_pay() -> void:
 	if ShopGoods.cost(_counts) <= 0:
 		return
 	_shop.request_buy.rpc_id(1, _counts)
-	_counts = PackedInt32Array([0, 0, 0, 0])
+	_counts = empty_basket()
 	refresh()
 
 

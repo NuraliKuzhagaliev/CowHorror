@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://game/items/item_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://game/items/data/models/seeds.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+name_key = "ITEM_SEEDS"
+is_heavy = false
+is_throwable = true
+tool = 10
+calm = 5.0
+energy = 0.0
+shield = 0.1
+shield_seconds = 60.0
+breaks = false
+impact_sound = "hit_wood"
+noise_radius = 2.0
+size = Vector3(0.085, 0.13, 0.03)
+model_height = 0.13
+model = ExtResource("2")
