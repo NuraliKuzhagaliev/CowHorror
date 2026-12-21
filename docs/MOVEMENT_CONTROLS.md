@@ -46,6 +46,7 @@ Version 1.0 · 2026-12-10 · All values are starting values: we tune them in pla
 | Out of breath while holding it | A loud gasp, which counts as a 6 m noise cue for hiding checks (`GDD.md` §9.7) |
 
 - **Feedback without a HUD bar:** breathing sounds get louder, the screen edges darken slightly below 30%, and the camera sways a little when exhausted (camera shake can be turned off).
+- **Winded (2026-12-21, the developer):** the breathing sound and the darkened edges start only after **7 s of sprinting without a break** (`Stamina.is_winded`), or when held breath runs out. Short dashes, even ones that empty the bar with jumps, are silent. Winded ends once stamina is back above 70%.
 - **Optional setting:** "Show stamina bar" (off by default).
 
 ## 4. Camera
