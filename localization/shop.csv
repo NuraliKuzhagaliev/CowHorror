@@ -1,0 +1,26 @@
+keys,en,ru
+HUD_STRESS,Fear,Страх
+MSG_HEART_ATTACK,Your heart gave out.,Сердце не выдержало.
+MSG_ATE,A little easier.,Немного полегчало.
+ITEM_SODA,Soda,Газировка
+ITEM_CHOCOLATE,Chocolate bar,Шоколадный батончик
+ITEM_ENERGY,Energy drink,Энергетик
+SHOP_TITLE,Till,Касса
+SHOP_MONEY,You have: %d tg,У тебя: %d тг
+SHOP_PRICE,%d tg,%d тг
+SHOP_TOTAL,Total: %d tg,Итого: %d тг
+SHOP_PAY,Pay,Оплатить
+SHOP_LEAVE,Leave,Отойти
+SHOP_LESS,One less,На одну меньше
+SHOP_MORE,One more,На одну больше
+SHOP_OWED,"Paid, take from the shelves: %s","Оплачено, возьми с полок: %s"
+SHOP_HINT,"Pay here, then take it from the shelf.","Оплати здесь, потом возьми с полки."
+SHOP_PAID,Paid. Take it from the shelf.,Оплачено. Возьми с полки.
+SHOP_PAY_FIRST,Pay at the till first.,Сначала оплати на кассе.
+SHOP_ERR_EMPTY,Nothing chosen.,Ничего не выбрано.
+SHOP_ERR_MONEY,Not enough money.,Не хватает денег.
+SHOP_ERR_STOCK,Not that many left.,Столько не осталось.
+SHOP_TAKE_0,Take a soda,Взять газировку
+SHOP_TAKE_1,Take a chocolate bar,Взять батончик
+SHOP_TAKE_2,Take an energy drink,Взять энергетик
+SHOP_TAKE_3,Take batteries,Взять батарейки

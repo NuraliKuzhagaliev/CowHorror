@@ -6,6 +6,8 @@ extends Node
 ## but are never dropped by the bark limiter: a story line must always be heard.
 
 signal said(speaker: String, text_key: String)
+## Host: a sound of the story was played at a place (StressDirector hears the scary ones).
+signal cued(source: String, at: Vector3, reach: float)
 
 const ARMAN_COLOUR: Color = Color(1.0, 0.78, 0.42)
 const BEKOV_COLOUR: Color = Color(0.7, 0.85, 0.7)
@@ -63,6 +65,7 @@ func message(key: String) -> void:
 func cue(source: String, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0, reach: float = 60.0, seconds: float = 0.0) -> void:
 	if multiplayer.is_server():
 		_apply_cue.rpc(AiSfx.path(source) if AiSfx.is_ai(source) else source, at, volume_db, pitch, reach, seconds)
+		cued.emit(source, at, reach)
 
 
 func is_solo() -> bool:
