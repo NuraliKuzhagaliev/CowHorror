@@ -191,6 +191,31 @@ func steppe_only() -> void:
 	await steppe()
 
 
+## The steppe up to the end of Arman's tape, with his camcorder in view and every frame of the tape saved.
+func arman_tape() -> void:
+	_stop_after_tape = true
+	await steppe_only()
+
+
+var _stop_after_tape: bool = false
+
+
+func _shoot_friend(s: SteppeStory, name_: String) -> void:
+	bot.look_at_point(s.friend.global_position + Vector3.UP * 1.3)
+	await bot.wait(0.25)
+	bot.shot(name_)
+
+
+## Every frame of his tape as a PNG in the output folder.
+func _save_footage(s: SteppeStory) -> void:
+	for part: int in ArmanFootage.Part.size():
+		for index: int in s.footage.counts()[part]:
+			var picture: Image = s.footage.image(part, index)
+			if picture != null:
+				picture.save_png("%s/footage_%d_%02d.png" % [bot.out, part, index])
+	bot.log_("footage counts %s" % [s.footage.counts()])
+
+
 func steppe() -> void:
 	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe level")
 	var s: SteppeStory = bot.story() as SteppeStory
@@ -199,7 +224,9 @@ func steppe() -> void:
 	bot.log_("seated: %s" % [bot.player().vehicle != null])
 	bot.shot("steppe_start")
 	_shots_while(s, SteppeStory.Phase.RIDE, 8.0, "steppe_ride")
-	await bot.go([Vector3(40, 7, -2.3), Vector3(80, 7, -2.3), Vector3(120, 7, -2.3), Vector3(144, 7, -2.3)], 2.5)
+	await bot.go([Vector3(40, 7, -2.3), Vector3(80, 7, -2.3)], 2.5)
+	await _shoot_friend(s, "arman_rides_filming")
+	await bot.go([Vector3(120, 7, -2.3), Vector3(144, 7, -2.3)], 2.5)
 	await bot.wait_for(func() -> bool: return s.phase >= SteppeStory.Phase.STOP, 60.0, "STOP")
 	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.LEAVES, 30.0, "LEAVES")
 	bot.log_("after the stop: riding=%s pushing=%s" % [bot.player().vehicle != null, bot.player().is_pushing()])
@@ -212,14 +239,18 @@ func steppe() -> void:
 	# He calls: down to him, until it comes.
 	await bot.go(_m(["marker_slide_down_04", "marker_slide_bottom_04", "marker_friend_path_01", "marker_friend_path_02", "marker_friend_path_03"]),
 		1.5, true, func() -> bool: return s.phase == SteppeStory.Phase.SCREAM)
+	await _shoot_friend(s, "arman_at_tree_filming")
 	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.SCREAM, 60.0, "SCREAM")
 	while s.taking.is_running:
 		bot.look_at_point(s.friend.global_position + Vector3.UP * 0.6)
 		bot.shot("taking_%04.1f" % s.taking.clock)
 		await bot.wait(0.9)
+	bot.look_at_point(s.clues.camera_at)
+	await bot.wait(0.3)
+	bot.shot("camcorder_in_grass")
 	bot.look_at_point(bot.marker("marker_bikes_parked") + Vector3.UP)
 	await bot.wait(3.6)
-	bot.shot("cow_at_bikes")
+	bot.shot("bikes_after")
 	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.SEARCH, 30.0, "SEARCH")
 	await to_the_tree(s)
 	await from_the_tape(s)
@@ -252,10 +283,21 @@ func take_camera(s: SteppeStory) -> bool:
 
 
 func from_the_tape(s: SteppeStory) -> void:
-	for i: int in 5:
-		await bot.wait(3.6)
-		bot.shot("tape")
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.AFTER, 40.0, "AFTER (tape over)")
+	_save_footage(s)
+	for i: int in 9:
+		if _stop_after_tape and StressDirector.current != null:
+			# The lab looks at the tape, not at the fear of it (a heart attack would restart the level).
+			bot.log_("stress %.0f" % StressDirector.current.value_of(1))
+			StressDirector.current.relieve(1, 100.0)
+		await bot.wait(3.0)
+		bot.shot("tape_%d" % i)
+	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.AFTER, 60.0, "AFTER (tape over)")
+	if _stop_after_tape:
+		bot.look_at_point(s.clues.camera_at)
+		await bot.wait(0.5)
+		bot.shot("camcorder_item")
+		bot.log_("camcorder item dormant=%s" % [s.clues.item.dormant])
+		return
 	await bot.wait(0.8)
 	bot.look_at_point(s.cow.global_position + Vector3.UP * 1.5)
 	await bot.wait(1.0)
@@ -267,7 +309,7 @@ func from_the_tape(s: SteppeStory) -> void:
 	await bot.go([Vector3(153, 7, -2.6)], 2.0, true)
 	bot.look_at_point(bot.marker("marker_bikes_parked"))
 	await bot.wait(0.3)
-	bot.shot("wrecked_bikes")
+	bot.shot("bikes_whole")
 	bot.look_at_point(bot.marker("marker_cow_silhouette") + Vector3.UP * 1.5)
 	await bot.wait(0.3)
 	bot.shot("silhouette")
