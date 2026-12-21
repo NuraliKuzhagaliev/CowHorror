@@ -228,7 +228,7 @@ func tick(delta: float) -> void:
 				_go(ROUTE_BACK, RIDE_SPEED, Phase.TO_BRIDGE)
 		Phase.TO_BRIDGE:
 			_follow(team, delta, RIDE_SPEED)
-			if not friend.is_moving and _patience.is_ready(team, friend.global_position, NEAR_TEAM, delta):
+			if not friend.is_moving and _ready_here(team, delta):
 				_cross()
 		Phase.CROSSING:
 			_follow(team, delta, PUSH_SPEED)
@@ -238,7 +238,7 @@ func tick(delta: float) -> void:
 				_go(ROUTE_ROAD, RIDE_SPEED, Phase.TO_SKIP)
 		Phase.TO_SKIP:
 			_follow(team, delta, RIDE_SPEED)
-			if not friend.is_moving and _patience.is_ready(team, friend.global_position, NEAR_TEAM, delta):
+			if not friend.is_moving and _ready_here(team, delta):
 				narrator.say(SPEAKER, "FR_DUSK")
 				_enter(Phase.SKIP)
 		Phase.SKIP:
@@ -381,22 +381,46 @@ func _far_ride(team: Array[Player], delta: float) -> void:
 	_enter(Phase.SHOPPING)
 
 
-## The second location: he goes with them, beside their pace, and is never far ahead or left behind.
+## At the end of a way: everybody behind him is here (whoever went on ahead is not waited for, not brought back).
+func _ready_here(team: Array[Player], delta: float) -> bool:
+	return _patience.is_ready_on(team, _route, friend.distance, friend.global_position, NEAR_TEAM, delta)
+
+
+## The second location: he goes with them, beside their pace. Nobody is ever left behind: he is never more than
+## WAIT_AT in front of the last one, and stands for them. Somebody who goes on ahead he does not chase, and does not wait
+## for either: he finishes the way with the rest.
 func _follow(team: Array[Player], delta: float, full: float) -> void:
 	var lead: float = 0.0
+	var rear: float = INF
 	var near: bool = false
 	var end: Vector3 = _route[_route.size() - 1]
 	var at_end: bool = false
+	var awake: Array[Player] = _patience.awake(team)
 	for player: Player in team:
-		lead = maxf(lead, PathWalker.project(_route, player.global_position))
+		var along: float = PathWalker.project(_route, player.global_position)
+		lead = maxf(lead, along)
+		if awake.has(player):
+			rear = minf(rear, along)
 		near = near or player.global_position.distance_to(friend.global_position) < NEAR_TEAM
 		at_end = at_end or Vector2(player.global_position.x - end.x, player.global_position.z - end.z).length() < ARRIVE_NEAR
+	if rear == INF:
+		rear = lead
 	var total: float = PathWalker.length(_route)
 	var finishing: bool = at_end or lead > total - 8.0
 	var goal: float = total if finishing else lead + KEEP_AHEAD
+	var behind: float = friend.distance - rear
+	_holding = behind > (GO_AT if _holding else WAIT_AT)
+	if _holding:
+		goal = friend.distance
+		_patience.wait_for(team, awake.filter(
+			func(player: Player) -> bool: return friend.distance - PathWalker.project(_route, player.global_position) > GO_AT), delta,
+			friend.global_position)
+	else:
+		_patience.waited = 0.0
+		goal = minf(goal, rear + WAIT_AT)
 	# On his bike he is never faster than the players can ride; on foot he may hurry.
 	friend.speed = clampf((goal - friend.distance) * CATCH_GAIN, 0.0, full if friend.is_riding else full * CATCH_UP)
-	if finishing and friend.is_moving:
+	if finishing and friend.is_moving and not _holding and goal >= total - 0.01:
 		friend.speed = maxf(friend.speed, ARRIVE_SPEED)
 	if phase == Phase.CROSSING and friend.distance >= _hop.x and friend.distance < _hop.y:
 		friend.speed = maxf(friend.speed, HOP_SPEED)

@@ -285,7 +285,8 @@ func tick(delta: float) -> void:
 				_patience.wait_for(team, team.filter(func(player: Player) -> bool: return _behind(player) > GO_AT), delta)
 			elif friend.is_moving:
 				_patience.waited = 0.0
-			elif _patience.is_ready(team, friend.global_position, NEAR_TEAM, delta):
+			elif _patience.is_ready_on(team, _route, friend.distance, friend.global_position, NEAR_TEAM, delta):
+				# Those behind are here; whoever rode on ahead is not waited for.
 				_stop()
 		Phase.STOP:
 			_stopped(team)

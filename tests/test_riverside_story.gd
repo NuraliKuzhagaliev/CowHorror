@@ -178,3 +178,39 @@ func test_over_the_bridge_and_down_the_road_to_the_time_skip() -> void:
 	_player.set_physics_process(true)
 	for key: String in ["FR_WALK", "FR_ON", "FR_DUSK"]:
 		assert_has(_story.narrator.heard, key)
+
+
+## Somebody rode on far past the end of the road: he is not waited for, and the story goes on (the time skip). Somebody
+## behind is: he never gets more than WAIT_AT in front of them.
+func test_he_waits_for_those_behind_and_not_for_one_far_ahead() -> void:
+	_player.set_physics_process(false)
+	var friend: RoadFriend = _story.friend
+	friend.mount()
+	_story._go(RiversideStory.ROUTE_ROAD, RiversideStory.RIDE_SPEED, RiversideStory.Phase.TO_SKIP)
+	var road: PackedVector3Array = _story.on_ground(RiversideStory.ROUTE_ROAD)
+	var end: Vector3 = road[road.size() - 1]
+	var onward: Vector3 = (end - road[road.size() - 2]).normalized()
+	_player.global_position = end + onward * 45.0 + Vector3.UP * 0.3
+	var late: Player = PLAYER.instantiate() as Player
+	late.name = "2"
+	add_child(late)
+	late.global_position = road[0] + Vector3.UP * 0.3
+	await wait_physics_frames(2)
+	late.set_physics_process(false)
+	var furthest: float = 0.0
+	for tick: int in 60 * 6:
+		furthest = maxf(furthest, friend.distance)
+		await wait_physics_frames(1)
+	var rear: float = PathWalker.project(road, late.global_position)
+	assert_lt(furthest, rear + RiversideStory.WAIT_AT + 1.0, "he stays with the one behind (%.1f m, rear %.1f)" % [furthest, rear])
+	assert_eq(_story.phase, RiversideStory.Phase.TO_SKIP)
+	late.free()
+	for tick: int in 60 * 40:
+		if _story.phase == RiversideStory.Phase.SKIP:
+			break
+		if friend.is_moving:
+			friend.distance += 0.5
+		await wait_physics_frames(1)
+	assert_eq(_story.phase, RiversideStory.Phase.SKIP, "with nobody behind, the one far ahead is not waited for")
+	_player.set_physics_process(true)
+
