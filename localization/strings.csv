@@ -291,3 +291,4 @@ SET_SCREEN,Screen (F11),Экран (F11)
 SCREEN_FULL,Full screen: %s,Полный экран: %s
 SCREEN_WINDOW,Window: %s,Окно: %s
 SCREEN_EDITOR,Set by the Godot editor,Задаёт редактор Godot
+FR_HINT_TURN_RIGHT,"Turn right, into the corn!","Направо, в кукурузу!"

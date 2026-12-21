@@ -2330,57 +2330,68 @@ func net_farm_freed() -> void:
 	bot.log_("end: held=%s at %s" % [cages.is_held(peer), bot._where()])
 
 
-# ---- the herd breaks (chapter 1) ----------------------------------------------------------------------------
+# ---- the chase from the bikes (chapter 1) ------------------------------------------------------------------
 
-## The team walks the road to the turn; one of the herd flickers, breaks out, throws the cows aside and runs them down
-## through the strip into the corn. `until=dawdle` stands and stares for 4 s first (she should get them), else they run
-## at once (they should get away). `until=film` adds a camera over the shoulder that keeps her and the player in view.
-func stampede() -> void:
+## Back on a bike after the tape: she comes down the road behind, the lamps burst over her, near the herd she is gone and
+## bursts out of its far end as stage 3.5, "turn right", and the bike goes down through the strip and the corn to the
+## farm. `until=stop` stands still on the road for 4 s (she should get him), else he rides on (he should get away).
+## `until=film` / `until=stop_film` add a camera that keeps both him and her in view.
+func bike_chase() -> void:
 	var s: SteppeStory = await _jump_to_steppe()
 	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.RIDE, 20.0, "RIDE")
-	bot.player().vehicle.release_rider(1)
-	await bot.wait(0.5)
-	s.set(&"_retry_at", bot.marker("trigger_camlock_03") + SteppeStory.STAMPEDE_RETRY)
+	var bike: Vehicle = bot.player().vehicle
+	if bike == null:
+		bot.log_("no bike under the rider")
+		return
+	s.friend.halt()
+	s.friend.visible = false
+	bike.return_to(bot.marker("marker_bikes_parked") + Vector3(0.0, 0.4, 0.0))
+	await bot.wait(0.6)
+	# Moving the bike lets go of its rider: on again.
+	bike.seat(bot.player())
+	await bot.wait(0.3)
 	s.set(&"_watched", {"02": true, "03": true} as Dictionary[String, bool])
-	bot.teleport(Vector3(270.0, 6.9, -4.3))
 	s.enter_walk_for_test()
 	var film: Camera3D = null
-	if bot.until in ["film", "dawdle_film"]:
+	if bot.until in ["film", "stop_film"]:
 		film = _film_camera(s)
-	await bot.wait(1.0)
-	bot.look_at_point(bot.marker("marker_herd_transform") + Vector3.UP)
-	await bot.go([Vector3(287.0, 6.8, -4.3)], 1.0, false, func() -> bool: return s.stampede.is_on())
-	bot.log_("herd breaks: %s, she is cow %s" % [s.stampede.is_on(), (s.stampede.get(&"_she") as Node).name if s.stampede.get(&"_she") != null else "-"])
-	bot.look_at_point(bot.marker("marker_herd_transform") + Vector3.UP)
-	bot.shot("herd_turns")
-	await bot.wait(1.2)
-	bot.shot("she_breaks_out")
-	if bot.until.begins_with("dawdle"):
-		for index: int in 4:
-			bot.look_at_point(s.cow.global_position + Vector3.UP)
-			await bot.wait(1.0)
-			bot.shot("stares_%d" % index)
-			bot.log_("stares: cow %s %.1f m, thrown %d shied %d" % [s.cow.global_position.snapped(Vector3.ONE * 0.1), s.cow.global_position.distance_to(bot.player().global_position), s.stampede.thrown, s.stampede.shied])
-	var caught: Callable = func() -> bool: return bool(s.get(&"_restarting")) or s.stampede.phase == HerdStampede.Phase.DONE
-	var way: Array = [Vector3(295.5, 6.7, -3.0)] + _m(["path_swath_01", "path_swath_02", "path_swath_03", "path_swath_04", "path_field_guide_01", "path_field_guide_02", "path_field_guide_03", "path_field_guide_04"])
+	await bot.wait_for(func() -> bool: return s.chase.is_on(), 5.0, "the chase")
+	bot.log_("she comes: %s, cow at %s; riding %s, occupants %s, me %d, restarting %s calm %.1f" % [s.chase.is_on(),
+		s.cow.global_position.snapped(Vector3.ONE * 0.1), SteppeChase.all_riding(Graybox.players(bot.get_tree()), bot.get_tree()),
+		bike.occupants, bot.player().get_multiplayer_authority(), s.get(&"_restarting"), float(s.get(&"_calm"))])
 	var report: Callable = func() -> void:
-		bot.log_("run: cow %s %.1f m behind, speed %.1f, thrown %d shied %d, stampede %s" % [s.cow.global_position.snapped(Vector3.ONE * 0.1), s.cow.global_position.distance_to(bot.player().global_position), s.cow.last_speed, s.stampede.thrown, s.stampede.shied, HerdStampede.Phase.keys()[s.stampede.phase]])
+		var me: Vector3 = bot.player().global_position
+		bot.log_("chase %s: me %s bike %.1f m/s, cow %.1f m back at %.1f m/s, lamps %d, thrown %d shied %d, legs %.1f" % [
+			SteppeChase.Phase.keys()[s.chase.phase], me.snapped(Vector3.ONE * 0.1), s.chase.speed_of(bot.player()),
+			s.cow.global_position.distance_to(me) if s.cow.visible else -1.0, s.cow.last_speed, s.chase.lamps_burst,
+			s.scatter.thrown, s.scatter.shied, s.cow.leg_length])
 	var timer: Timer = Timer.new()
 	timer.wait_time = 1.0
 	timer.timeout.connect(report)
 	bot.add_child(timer)
 	timer.start()
-	var shots: int = 0
-	var looked: Callable = func() -> bool:
-		if caught.call():
-			return true
-		return false
-	await bot.go(way, 1.6, true, looked, 15.0)
+	var over: Callable = func() -> bool: return bool(s.get(&"_restarting")) or s.phase == SteppeStory.Phase.DONE
+	await bot.go([Vector3(200.0, 7.0, -3.5)], 2.5, false, over, 15.0)
+	bot.shot("road")
+	if bot.until.begins_with("stop"):
+		bot.release_all()
+		for index: int in 8:
+			await bot.wait(0.5)
+			if over.call():
+				break
+		bot.shot("stopped")
+	await bot.go([Vector3(250.0, 7.0, -3.5), Vector3(290.0, 6.8, -3.5)], 2.5, false, over, 15.0)
+	bot.look_at_point(bot.marker("marker_herd_transform") + Vector3.UP * 2.0)
+	bot.shot("herd")
+	var way: Array = [Vector3(296.0, 6.7, -3.0)] + _m(["path_swath_01", "path_swath_02", "path_swath_03", "path_swath_04",
+		"path_field_guide_01", "path_field_guide_02", "path_field_guide_03", "path_field_guide_04", "path_field_guide_05"])
+	await bot.go(way, 2.5, false, over, 15.0)
 	timer.queue_free()
-	bot.shot("run_end")
-	bot.log_("STAMPEDE END: caught=%s phase %s stampede %s thrown %d shied %d run %.1f s, me %s" % [s.get(&"_restarting"), SteppeStory.Phase.keys()[s.phase], HerdStampede.Phase.keys()[s.stampede.phase], s.stampede.thrown, s.stampede.shied, s.stampede.run_time, bot._where()])
-	await bot.wait(4.0)
-	bot.shot("after")
+	bot.shot("end")
+	bot.log_("BIKE CHASE END: caught=%s phase %s chase %s lamps %d thrown %d shied %d run %.1f s, me %s" % [
+		s.get(&"_restarting"), SteppeStory.Phase.keys()[s.phase], SteppeChase.Phase.keys()[s.chase.phase], s.chase.lamps_burst,
+		s.scatter.thrown, s.scatter.shied, s.chase.run_time, bot._where()])
+	await bot.wait(3.0)
 	if film != null:
 		film.queue_free()
 

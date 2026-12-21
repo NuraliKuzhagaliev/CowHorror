@@ -367,7 +367,9 @@ The barn kit in the same archive was not used (left to the friend's map work).
   sight he follows for 1.5 s and then looks round at once, stepping up only lifts him (it also pushed him ahead on every bump:
   up to 14.6 m/s). Check with `tools/qa/farmer_chase.tscn` (headless): stalls, stuck seconds, overlaps, overspeed.
 - **Team size**: `DifficultyTable.pace_for` / `sight_for` (solo x0.75 speed, x0.65 sight; four = the old numbers). The farmer
-  counts the living players on the host and takes a new count only between hunts; the stampede cow takes it when she breaks out.
-- **Clients** show every monster 0.1 s late, blended between two poses in the physics step (`Zorka._follow_host_poses`).
-- **The herd breaks** (`docs/chapters/ch1_herd_stampede.md`, `HerdStampede`): a herd cow flickers into her at the turn, she
-  throws the cows aside and runs the team into the corn. QA bot `run=stampede` (`until=dawdle`, `until=film`).
+  counts the living players on the host and takes a new count only between hunts.
+- **Clients** show every monster 0.1 s late, blended between two poses every frame (`Zorka._follow_host_poses`).
+- **The chase from the bikes** (2026-12-22, `docs/chapters/ch1_bike_chase.md`, `SteppeChase`, `HerdScatter`): she runs
+  after the bikes (lamps burst), bursts out of the far end of the herd as stage 3.5 (`Zorka.set_leg_length`, 5 m legs),
+  throws the cows with rigid-body physics, "turn right", and chases through the corn; whoever stops is caught. Farm:
+  `FarmGapRule`, whoever is outside the fence 60 s after arriving is hunted down. QA bot `run=bike_chase`.
