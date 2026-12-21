@@ -1,0 +1,165 @@
+extends GutTest
+## Arman's camcorder and his last tape (the owner's request of 2026-12-22): he holds a real camcorder, its tape is what
+## it filmed (the ride, the tree, the taking from the grass), the camera falls with his torn right arm and looks at
+## where he is dragged, and after the tape it is an item to take along.
+
+const STEP: float = 0.05
+
+var _level: Node3D
+var _story: SteppeStory
+
+
+func before_each() -> void:
+	_level = add_child_autofree(load("res://levels/steppe_road/steppe_road.tscn").instantiate())
+	_story = _level.get(&"story") as SteppeStory
+	_story.set_physics_process(false)
+	await wait_physics_frames(4)
+
+
+func _png(colour: Color) -> PackedByteArray:
+	var image: Image = Image.create(ArmanFootage.SIZE.x, ArmanFootage.SIZE.y, false, Image.FORMAT_RGB8)
+	image.fill(colour)
+	return TapeStills.encode(image, ArmanFootage.SIZE)
+
+
+# ---- the scene ------------------------------------------------------------------------------------------------------
+
+func test_the_counts_from_the_network_are_clamped() -> void:
+	assert_eq(RoadScenes.clean_counts("junk"), [0, 0, 0] as Array[int])
+	assert_eq(RoadScenes.clean_counts([3, -2, 999, 7]), [3, 0, ArmanFootage.KEEP[2]] as Array[int])
+	assert_eq(RoadScenes.clean_counts([2.0, "x"]), [2, 0, 0] as Array[int])
+
+
+func test_each_part_lasts_as_long_as_it_was_filmed() -> void:
+	var counts: Array[int] = [10, 16, 40]
+	var plan: Dictionary = RoadScenes.layout(counts)
+	var start: Array[float] = plan["start"]
+	var length: Array[float] = plan["length"]
+	assert_almost_eq(length[0], 5.0, 0.001)
+	assert_almost_eq(length[1], 8.0, 0.001)
+	assert_almost_eq(length[2], 10.0, 0.001)
+	assert_almost_eq(start[1], start[0] + length[0] + RoadScenes.GAP_SECONDS, 0.001, "static between the ride and the tree")
+	assert_almost_eq(start[2], start[1] + length[1], 0.001, "the taking follows the tree at once")
+	assert_eq(int(RoadScenes.frame_at(0.1, counts)["part"]), -1, "static first")
+	var ride: Dictionary = RoadScenes.frame_at(start[0] + 1.6, counts)
+	assert_eq([int(ride["part"]), int(ride["frame"])], [0, 3])
+	assert_eq(int(RoadScenes.frame_at(start[0] + length[0] + 0.1, counts)["part"]), -1, "the gap")
+	var taken: Dictionary = RoadScenes.frame_at(start[2] + 9.99, counts)
+	assert_eq([int(taken["part"]), int(taken["frame"])], [2, 39])
+	assert_eq(int(RoadScenes.frame_at(start[2] + 10.5, counts)["part"]), 3, "the tape has run out")
+	var script: CutsceneScript = RoadScenes.tape({"counts": counts})
+	assert_gt(script.duration(), float(plan["total"]))
+	assert_eq(script.signature(), RoadScenes.tape({"counts": counts}).signature(), "the same on every peer")
+
+
+func test_with_nothing_filmed_it_still_plays_the_tree_and_the_taking() -> void:
+	var plan: Dictionary = RoadScenes.layout([0, 0, 0] as Array[int])
+	var length: Array[float] = plan["length"]
+	assert_eq(length[0], 0.0, "no ride part")
+	assert_gt(length[1], 3.0)
+	assert_gt(length[2], 5.0)
+
+
+# ---- the footage ----------------------------------------------------------------------------------------------------
+
+func test_somebody_in_front_of_the_lens_is_in_frame() -> void:
+	var player: Player = (load("res://game/player/player.tscn") as PackedScene).instantiate() as Player
+	player.name = "1"
+	add_child_autofree(player)
+	player.global_position = Vector3(0.0, 0.0, -8.0)
+	var team: Array[Player] = [player]
+	var lens: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0.0, 1.2, 0.0))
+	assert_eq(ArmanFootage.count_in_frame(lens, team), 1, "ahead")
+	assert_eq(ArmanFootage.count_in_frame(lens.rotated(Vector3.UP, PI), team), 0, "behind the camera")
+	assert_eq(ArmanFootage.count_in_frame(lens.rotated(Vector3.UP, 1.2), team), 0, "out to the side")
+	player.global_position = Vector3(0.0, 0.0, -ArmanFootage.REACH - 5.0)
+	assert_eq(ArmanFootage.count_in_frame(lens, team), 0, "too far to be seen")
+
+
+func test_a_part_keeps_its_newest_frames_and_is_closed_for_good() -> void:
+	var footage: ArmanFootage = _story.footage
+	var red: PackedByteArray = _png(Color.RED)
+	assert_false(red.is_empty())
+	for index: int in ArmanFootage.KEEP[0] + 3:
+		footage.put(ArmanFootage.Part.RIDE, red)
+	assert_eq(footage.counts()[0], ArmanFootage.KEEP[0])
+	assert_not_null(footage.texture(0, 0))
+	assert_null(footage.texture(0, ArmanFootage.KEEP[0]))
+	footage.close(ArmanFootage.Part.RIDE)
+	footage.put(ArmanFootage.Part.RIDE, red)
+	assert_eq(footage.counts()[0], ArmanFootage.KEEP[0], "nothing more after it is closed")
+	assert_true(footage.is_closed(ArmanFootage.Part.RIDE))
+
+
+func test_frames_from_anybody_but_the_host_are_ignored() -> void:
+	var footage: ArmanFootage = _story.footage
+	footage._apply_frame(1, 0, _png(Color.BLUE))
+	footage._apply_frame(7, 0, PackedByteArray([1, 2, 3]))
+	assert_eq(footage.counts(), [0, 0, 0] as Array[int])
+
+
+func test_the_tape_shows_his_frames_full_screen() -> void:
+	var footage: ArmanFootage = _story.footage
+	footage.put(ArmanFootage.Part.TREE, _png(Color.GREEN))
+	var view: ArmanTapeView = ArmanTapeView.new()
+	add_child_autofree(view)
+	view.begin(footage, footage.counts())
+	view._process(RoadScenes.INTRO_SECONDS + 0.3)
+	assert_eq(int(RoadScenes.frame_at(view.clock, view.counts)["part"]), ArmanFootage.Part.TREE)
+	assert_not_null(footage.texture(ArmanFootage.Part.TREE, 0))
+
+
+# ---- the camcorder --------------------------------------------------------------------------------------------------
+
+func test_he_films_the_nearest_of_the_others() -> void:
+	var near: Player = (load("res://game/player/player.tscn") as PackedScene).instantiate() as Player
+	near.name = "1"
+	add_child_autofree(near)
+	near.global_position = Vector3(4.0, 0.0, 0.0)
+	var team: Array[Player] = [near]
+	var eye: Vector3 = Vector3(0.0, 1.6, 0.0)
+	assert_almost_eq(RoadFriend.film_target(eye, team), Vector3(4.0, 1.2, 0.0), Vector3.ONE * 0.01)
+	near.global_position = Vector3(RoadFriend.FILM_REACH + 3.0, 0.0, 0.0)
+	assert_false(RoadFriend.film_target(eye, team).is_finite(), "nobody near: he pans round himself")
+
+
+func test_the_camcorder_falls_with_his_right_arm_and_films_the_drag() -> void:
+	var taking: TreeTaking = _story.taking
+	assert_eq(KillPose.arm_part(TreeTakingStage.ARM_SIDE), KillPose.ARM_RIGHT, "the hand with the camcorder")
+	var camcorder: ArmanCamcorder = taking.stage.camcorder
+	assert_eq(_story.footage.camcorder, camcorder, "the tape is filmed through his camcorder")
+	_story.friend.place(taking.spot, 0.0)
+	taking.begin()
+	taking.set_process(false)
+	while taking.is_running and taking.clock < TreeTaking.HIT_AT + 1.0:
+		taking.advance(STEP)
+	var rest: Transform3D = taking.stage.camera_rest()
+	assert_lt(camcorder.global_position.distance_to(rest.origin), 0.01, "it lies where it fell, at once")
+	var arm: Node3D = taking.stage.get_node(^"TornArm") as Node3D
+	assert_lt(arm.global_position.distance_to(rest.origin), 1.0, "beside the torn arm")
+	var lens: Transform3D = camcorder.lens()
+	var drag: Vector3 = taking.run_way[taking.run_way.size() - 1].lerp(taking.mouth, 0.35)
+	var to_drag: Vector3 = ((drag - lens.origin) * Vector3(1.0, 0.0, 1.0)).normalized()
+	var looks: Vector3 = (-lens.basis.z * Vector3(1.0, 0.0, 1.0)).normalized()
+	assert_gt(looks.dot(to_drag), 0.95, "its lens looks where he is dragged")
+	assert_gt(absf(lens.basis.x.y), 0.5, "on its side: the picture is tilted")
+	assert_lt(rest.origin.distance_to(_story.clues.camera_at), 0.01, "the tape is watched where it lies")
+
+
+func test_after_the_tape_the_camcorder_can_be_taken_along() -> void:
+	var clues: RoadClues = _story.clues
+	assert_not_null(clues.item)
+	assert_true(clues.item.dormant, "not an item before the tape")
+	assert_eq(clues.item.data.tool, ItemData.Tool.CAMCORDER)
+	assert_true(clues.item.data.is_key, "a key item: it goes to the backpack (ui-coop)")
+	clues.show_clues()
+	_story.phase = SteppeStory.Phase.SEARCH
+	var player: Player = (load("res://game/player/player.tscn") as PackedScene).instantiate() as Player
+	player.name = "1"
+	add_child_autofree(player)
+	player.global_position = clues.camera_at + Vector3(0.0, 0.3, 1.0)
+	_story._on_camera_taken(player)
+	assert_eq(_story.phase, SteppeStory.Phase.AFTER, "no scene in a test: the tape is over at once")
+	assert_false(clues.item.dormant, "an item now")
+	assert_false(_story.taking.stage.camcorder.visible, "the one in the grass is that item now")
+	assert_lt(clues.item.global_position.distance_to(clues.camera_at), 0.5)

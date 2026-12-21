@@ -101,6 +101,8 @@ var friend: RoadFriend
 var narrator: StoryNarrator
 var clues: RoadClues
 var taking: TreeTaking
+## What his camcorder films on the way and at the tree: the tape they watch.
+var footage: ArmanFootage
 var cow: N1Zorka
 ## How she comes and goes: never in anybody's view.
 var stage: CowStage
@@ -185,6 +187,10 @@ func _ready() -> void:
 	clues.camera_taken.connect(_on_camera_taken)
 	# The trail of the model runs away from the road; he is dragged along it now (TreeTakingStage leaves the blood).
 	clues.leave_out("event_tree_blood")
+	# His own camcorder lies in the grass now, in the torn hand.
+	clues.leave_out("event_tree_camcorder")
+	footage = ArmanFootage.create(_level)
+	ArmanTapeView.attach.call_deferred(_level, footage)
 	_let_her_through_the_herd()
 	_build_rim()
 	stage = CowStage.new(cow, func(shown: bool, at: Vector3, yaw: float) -> void: _apply_cow.rpc(shown, at, yaw))
@@ -210,7 +216,8 @@ func _build_taking() -> void:
 	var run: PackedVector3Array = ground_route([tree_spot(), trunk + Vector3(1.9, 0.0, -0.8), trunk + Vector3(0.8, 0.0, -4.4),
 		trunk + Vector3(-0.2, 0.0, -7.4)])
 	taking = TreeTaking.create(_level, friend, points[0], ground_route([tree_spot()])[0], run)
-	taking.stage.rest_lamp_at(_marks["event_tree_camcorder"])
+	footage.camcorder = taking.stage.camcorder
+	clues.place_camera(taking.stage.camera_rest().origin, taking.stage.camcorder)
 	taking.finished.connect(_on_taken)
 	if not _saved.is_empty():
 		set_state(_saved)
@@ -252,6 +259,7 @@ func _on_peer(peer_id: int) -> void:
 	if multiplayer.is_server():
 		friend.send_state(peer_id)
 		clues.send_state(peer_id)
+		footage.send_state(peer_id)
 		if taking != null:
 			taking.send_state(peer_id)
 		_apply_cow.rpc_id(peer_id, cow.visible, cow.global_position, cow.rotation.y)
@@ -357,6 +365,7 @@ func set_state(state: Dictionary) -> void:
 		taking.skip_to_end()
 		clues.show_clues()
 		clues.put_away()
+		clues.free_camera()
 		tape_seen = true
 		_show_watch(_marks["marker_cow_watch_01"])
 		_enter(Phase.AFTER)
@@ -378,6 +387,10 @@ func _seat(team: Array[Player]) -> void:
 	_route = ground_route([_marks["spawn_loc03"] + Vector3(5.0, 0.0, 0.0), goal])
 	friend.mount()
 	friend.start(_route, 0.0)
+	# He films the ride, the others behind him.
+	friend.film(true)
+	taking.set_lamp(true)
+	footage.start(ArmanFootage.Part.RIDE)
 	_enter(Phase.RIDE)
 	_checkpoint("cp1_2", _marks["spawn_loc03"])
 
@@ -411,6 +424,7 @@ func enter_walk_for_test() -> void:
 func _stop() -> void:
 	friend.dismount(Transform3D(Basis(Vector3.UP, friend.rotation.y), friend.global_position))
 	narrator.say(SPEAKER, "FR_STOP")
+	footage.close(ArmanFootage.Part.RIDE)
 	_enter(Phase.STOP)
 
 
@@ -436,6 +450,7 @@ func _walk_off() -> void:
 	narrator.say(SPEAKER, "FR_TREE")
 	_route = tree_way()
 	friend.start(_route, WALK_SPEED)
+	friend.film(true)
 	taking.set_lamp(true)
 	_enter(Phase.LEAVES)
 
@@ -444,6 +459,8 @@ func _at_the_tree() -> void:
 	var trunk: Vector3 = _marks["marker_tree_friend_goes"] + TRUNK
 	friend.place(friend.position, PathWalker.yaw_of(trunk - friend.position))
 	friend.stand_with(ArmanNpc.CLIP_AT_TREE)
+	# He films round himself while he stands there, and whoever comes to him.
+	footage.start(ArmanFootage.Part.TREE)
 	_calls = 0
 	_first_near = -1.0
 	_enter(Phase.WAIT)
@@ -481,11 +498,16 @@ func _on_taken() -> void:
 	if not multiplayer.is_server() or phase != Phase.SCREAM:
 		return
 	_taken_at = phase_time
+	footage.close(ArmanFootage.Part.TAKEN)
 	narrator.player_line("FR_SEEN", _marks["marker_tree_evidence"])
 
 
 ## What he says while it takes him; when he is gone and it is quiet again, they can go and look.
 func _scream_step() -> void:
+	# At the blow the camcorder goes with his arm into the grass and films on from there.
+	if taking.clock >= TreeTaking.HIT_AT and footage.recording == ArmanFootage.Part.TREE:
+		footage.close(ArmanFootage.Part.TREE)
+		footage.start(ArmanFootage.Part.TAKEN)
 	while _take_line < TAKE_LINES.size() and phase_time >= float(TAKE_LINES[_take_line][0]):
 		narrator.say(SPEAKER, str(TAKE_LINES[_take_line][1]))
 		_take_line += 1
@@ -503,7 +525,8 @@ func _on_camera_taken(player: Player) -> void:
 	narrator.player_line("FR_CAMERA", player.global_position)
 	var spot: Vector3 = _marks["marker_tree_evidence"]
 	var away: Vector3 = (spot - _marks["marker_bikes_parked"]) * Vector3(1.0, 0.0, 1.0)
-	var scene: CutscenePlayer = CutscenePlayer.play_story_scene(_level, RoadScenes.TAPE, {"spot": spot, "away": away})
+	var args: Dictionary = {"spot": spot, "away": away, "counts": footage.counts()}
+	var scene: CutscenePlayer = CutscenePlayer.play_story_scene(_level, RoadScenes.TAPE, args)
 	if scene == null:
 		_tape_over()
 	else:
@@ -513,6 +536,8 @@ func _on_camera_taken(player: Player) -> void:
 ## Right after the recording: a bellow that is no cow's, and on the hill one stands and looks.
 func _tape_over() -> void:
 	tape_seen = true
+	clues.free_camera()
+	_keep_on_the_team_tape()
 	narrator.player_line("FR_TAKEN", _marks["marker_tree_evidence"])
 	_show_watch(_marks["marker_cow_watch_01"])
 	cow.voice.speak(&"cow_moo", _watch_point + Vector3.UP)
@@ -526,6 +551,19 @@ func _after(team: Array[Player], delta: float) -> void:
 		_retry_at = _marks["marker_bikes_parked"]
 		_show_silhouette()
 		_enter(Phase.WALK)
+
+
+## His last recording joins the team's tape (evidence for the police): four frames of the taking.
+func _keep_on_the_team_tape() -> void:
+	if TapeLog.current == null:
+		return
+	var taken: int = footage.counts()[ArmanFootage.Part.TAKEN]
+	var stills: Array[Image] = []
+	for slot: int in TapeStills.SLOTS:
+		var picture: Image = footage.image(ArmanFootage.Part.TAKEN, int(float(taken) * (0.25 + 0.2 * slot)))
+		if picture != null:
+			stills.append(picture)
+	TapeLog.current.add_scripted_clip(Filmable.Category.ARMAN_TAPE, 35, stills)
 
 
 # ---- the road forward --------------------------------------------------------------------------------

@@ -22,6 +22,13 @@ const RIDE_LEAN: float = deg_to_rad(20.0)
 ## A torch in his hand is held at the height of his eyes and points this far down (radians).
 const TORCH_EYE: float = 1.6
 const TORCH_PITCH: float = -0.2
+## Filming, he turns the camcorder to the nearest of the others within this reach (metres), at most this far round from
+## where he faces (radians); with nobody near he pans slowly round himself.
+const FILM_REACH: float = 30.0
+const FILM_TURN: float = 1.75
+const FILM_SWEEP: float = 1.1
+const FILM_SWEEP_RATE: float = 0.45
+const FILM_FOLLOW: float = 2.5
 
 var body: ArmanNpc
 var is_riding: bool = true
@@ -35,6 +42,8 @@ var idle_clip: StringName = &"idle"
 
 ## Where his right hand goes (a door's handle), in the world; INF: nowhere.
 var reach: Vector3 = Vector3.INF
+## He films with the camcorder in his hand (every peer turns it the same way from what it sees).
+var films: bool = false
 
 var _walked: Node3D
 var _walked_box: CollisionShape3D
@@ -45,6 +54,9 @@ var _bike: Node3D
 var _solid: CollisionShape3D
 var _last: Vector3
 var _pace: float = 0.0
+var _film_yaw: float = 0.0
+var _film_pitch: float = TORCH_PITCH
+var _film_clock: float = 0.0
 
 
 func _ready() -> void:
@@ -105,6 +117,7 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	if delta <= 0.0 or is_taken:
 		return
+	_aim_camera(delta)
 	var moved: float = (global_position - _last).length() / delta
 	_last = global_position
 	# A jump is a placement, not a step.
@@ -194,7 +207,51 @@ func hold_torch(torch: Node3D) -> void:
 ## Where his eyes are and look, for the torch in his hand: ahead of him and a little down, at the ground he walks on.
 func _torch_view() -> Transform3D:
 	var at: Vector3 = body.global_position + Vector3.UP * TORCH_EYE
-	return Transform3D(Basis.from_euler(Vector3(TORCH_PITCH, global_rotation.y, 0.0)), at)
+	return Transform3D(Basis.from_euler(Vector3(_film_pitch, global_rotation.y + _film_yaw, 0.0)), at)
+
+
+## Host: he films (or stops).
+func film(on: bool) -> void:
+	if on != films:
+		_apply_film.rpc(on)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_film(on: bool) -> void:
+	films = on
+
+
+## Where the camcorder in his hand points: at the nearest of the others, or slowly round him.
+func _aim_camera(delta: float) -> void:
+	_film_clock += delta
+	var yaw: float = 0.0
+	var pitch: float = TORCH_PITCH
+	if films:
+		var eye: Vector3 = global_position + Vector3.UP * TORCH_EYE
+		var target: Vector3 = film_target(eye, Graybox.players(get_tree()))
+		if target.is_finite():
+			yaw = clampf(wrapf(PathWalker.yaw_of(target - eye) - global_rotation.y, -PI, PI), -FILM_TURN, FILM_TURN)
+			var flat: float = Vector2(target.x - eye.x, target.z - eye.z).length()
+			pitch = clampf(atan2(target.y - eye.y, maxf(flat, 0.1)), -0.6, 0.3)
+		else:
+			yaw = sin(_film_clock * FILM_SWEEP_RATE) * FILM_SWEEP
+			pitch = -0.08
+	var follow: float = clampf(delta * FILM_FOLLOW, 0.0, 1.0)
+	_film_yaw = lerp_angle(_film_yaw, yaw, follow)
+	_film_pitch = lerpf(_film_pitch, pitch, follow)
+
+
+## The chest of the nearest player within FILM_REACH of `eye`, or INF.
+static func film_target(eye: Vector3, team: Array[Player]) -> Vector3:
+	var best: Vector3 = Vector3.INF
+	var best_distance: float = FILM_REACH
+	for player: Player in team:
+		var chest: Vector3 = player.global_position + Vector3.UP * 1.2
+		var distance: float = chest.distance_to(eye)
+		if distance < best_distance and distance > 0.5:
+			best_distance = distance
+			best = chest
+	return best
 
 
 ## Host: he stretches his right hand to a point (Vector3.INF lets it fall).

@@ -1,23 +1,27 @@
 class_name RoadClues
 extends Node
-## What is left behind the lone tree: the clothes and the drag trail of the artist's model, and the camera, which a
-## player can watch with E. Hidden until the host shows them; the same on every peer.
+## What is left behind the lone tree: the clothes and the drag trail of the artist's model, and his camcorder, which a
+## player can watch with E. When the tape has been watched the camcorder is a real item that can be taken along
+## (`ITEM_NODE`, the key item `camcorder`). Hidden until the host shows them; the same on every peer.
 
 signal camera_taken(player: Player)
 
 const PATTERN: String = "event_tree_*"
 const PROMPT: String = "PROMPT_WATCH_TAPE"
+const ITEM_NODE: String = "ArmanCamcorderItem"
 
 var shown: bool = false
 ## Where the camera lies (world).
 var camera_at: Vector3 = Vector3.ZERO
+## The tape is watched: the camcorder is an item in the world (or in somebody's bag).
+var camera_free: bool = false
+## The camcorder as an item: shut away (dormant) until the tape is watched.
+var item: WorldItem
 
 var _pieces: Array[Node3D] = []
 var _camera: StaticBody3D
-## The camcorder's own lamp, lit while its recording is on screen.
-var _lamp: OmniLight3D
-var _was_playing: bool = false
-var _seen_before: Dictionary[int, bool] = {}
+## What lies in the grass until then (the prop in the torn hand).
+var _prop: Node3D
 
 
 ## `root` holds the model with the `event_tree_*` pieces; `camera_world` is where the camera lies.
@@ -50,47 +54,16 @@ func _ready() -> void:
 	_camera.add_child(use)
 	add_child(_camera)
 	_camera.global_position = camera_at
-	_lamp = OmniLight3D.new()
-	_lamp.name = "CamcorderLamp"
-	_lamp.omni_range = 16.0
-	_lamp.light_color = Color(0.75, 0.82, 0.95)
-	_lamp.light_energy = 1.6
-	_lamp.visible = false
-	add_child(_lamp)
-	_lamp.global_position = camera_at + Vector3(0.0, 2.2, 1.5)
 
 
-## The recording is from before: nothing of what was left is in it, and it has its own light.
-func _process(_delta: float) -> void:
-	var playing: bool = CutscenePlayer.is_any_running()
-	if playing != _was_playing:
-		_was_playing = playing
-		_hide_players(playing)
-	_lamp.visible = shown and playing
-	for piece: Node3D in _pieces:
-		piece.visible = shown and not playing
-
-
-## Nobody of the team is in the recording.
-func _hide_players(hide: bool) -> void:
-	if hide and not shown:
-		return
-	# The dead too: whoever dies meanwhile must be seen again when they are back.
-	for node: Node in get_tree().get_nodes_in_group(&"players"):
-		var player: Player = node as Player
-		var id: int = player.get_instance_id()
-		if hide:
-			_seen_before[id] = player.visible
-			player.visible = false
-		elif _seen_before.has(id):
-			player.visible = _seen_before[id]
-	if not hide:
-		_seen_before.clear()
-
-
-## The level may go away in the middle of a recording; the players stay.
-func _exit_tree() -> void:
-	_hide_players(false)
+## Every peer, while the level is built: the camcorder lies at `at` (where the torn arm fell), shown by `prop` until
+## the tape is watched; then the item takes its place.
+func place_camera(at: Vector3, prop: Node3D) -> void:
+	camera_at = at
+	_prop = prop
+	_camera.global_position = at
+	item = Graybox.item(get_parent(), ITEM_NODE, N1Story.camcorder_data(), at + Vector3.UP * 0.1)
+	item.set_dormant(true)
 
 
 ## The camera is watched once: no prompt over it any more.
@@ -119,6 +92,25 @@ func show_clues() -> void:
 func send_state(peer_id: int) -> void:
 	if shown:
 		_apply_shown.rpc_id(peer_id)
+	if camera_free:
+		_apply_camera_free.rpc_id(peer_id)
+
+
+## Host: the tape is watched; the camcorder can be taken along now.
+func free_camera() -> void:
+	_apply_camera_free.rpc()
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_camera_free() -> void:
+	if camera_free:
+		return
+	camera_free = true
+	_camera.collision_layer = 0
+	if _prop != null and is_instance_valid(_prop):
+		_prop.visible = false
+	if item != null and is_instance_valid(item):
+		item.set_dormant(false)
 
 
 @rpc("authority", "call_local", "reliable")
