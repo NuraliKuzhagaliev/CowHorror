@@ -34,6 +34,9 @@ const PEG: Vector3 = Vector3(0.16, 0.02, 0.14)
 const GATE_WIDTH: float = 6.0
 ## The threshold of the house is 0.4 m, more than anybody steps over: a board lies before it.
 const DOOR_STEP: AABB = AABB(Vector3(73.2, 0.1, -40.5), Vector3(0.45, 0.3, 1.4))
+## The team's bikes wait at the gap.
+const BIKE_COUNT: int = 4
+const BIKE_SPACING: float = 1.3
 
 var farm: Node3D
 var spawn_point: Vector3 = Vector3(76.0, 0.4, 9.0)
@@ -49,16 +52,21 @@ var walk: SackWalk
 var heads: CarcassHeads
 var gate: VehicleBreakable
 var story: FarmsteadStory
+## The two ways in and who is still outside (FarmFence).
+var fence: FarmFence
 var parts: Dictionary[String, WorldItem] = {}
 
 
 func _ready() -> void:
 	FarmsteadScenes.register()
 	farm = FarmsteadKit.place(self)
-	spawn_point = SteppeKit.marker(farm, "spawn_farm") + Vector3(-1.5, 0.3, 0.0)
+	# In the corn before the gap under the fence, at the height of the artist's spawn.
+	spawn_point = FarmFence.wait_spot() + Vector3.UP * (SteppeKit.marker(farm, "spawn_farm").y + 0.3)
 	var cloth: Material = (farm.find_child("prop_friend_body_covered", true, false) as MeshInstance3D).get_active_material(0)
 	_build_slabs()
 	_build_door_step()
+	fence = FarmFence.create(self, farm)
+	_build_bikes()
 	SteppeNight.build(self)
 	narrator = StoryNarrator.new()
 	narrator.name = "Narrator"
@@ -200,6 +208,15 @@ func _build_body_of_the_friend() -> void:
 	body.add_child(shape)
 	add_child(body)
 	Graybox.add_interactable(body, "F2_PROMPT_SACK").interacted.connect(func(_player: Player) -> void: story.find_body(at))
+
+
+## The team's bikes, left at the gap: they do not go under the fence (SeamlessCut puts the riders in their saddles).
+func _build_bikes() -> void:
+	for index: int in BIKE_COUNT:
+		var bike: Vehicle = Vehicle.create(Vehicle.Kind.BIKE)
+		bike.name = "Bike%d" % index
+		bike.position = spawn_point + Vector3(-2.5 - BIKE_SPACING * index, -0.1, 1.0)
+		add_child(bike)
 
 
 func _build_first_checkpoint() -> void:
