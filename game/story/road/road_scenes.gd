@@ -94,7 +94,8 @@ static func tape(args: Dictionary = {}) -> CutsceneScript:
 	s.at(maxf(taken_at - 1.8, tree_at + 4.0)).subtitle(SPEAKER, "FR_TAPE_2", minf(1.8, tree_length), COLOUR)
 	s.at(taken_at).sound("bang", spot, -10.0, 0.6, 20.0)
 	s.at(taken_at + TUG_AFTER).sound(AiSfx.file("drag"), spot + away * 2.0, -2.0, 1.0, 20.0)
-	s.at(taken_at + WHISTLE_AFTER).sound(WHISTLE, spot + away * 7.0, -8.0, 1.0, 40.0)
+	var taken_length: float = (plan["length"] as Array[float])[ArmanFootage.Part.TAKEN]
+	s.at(taken_at + minf(WHISTLE_AFTER, taken_length - 1.0)).sound(WHISTLE, spot + away * 7.0, -8.0, 1.0, 40.0)
 	var total: float = float(plan["total"])
 	s.at(total - 0.6).fade(1.0, 0.4)
 	s.at(total - 0.2).camera_back(0.0)

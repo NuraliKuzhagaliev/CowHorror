@@ -63,6 +63,10 @@ func _tree() -> void:
 	for second: float in [1.5, 5.0]:
 		await get_tree().create_timer(second).timeout
 		await _shoot_around(friend, "tree_%.1f" % second)
+	# Somebody comes up right behind him.
+	_player.global_position = taking.spot + friend.global_basis.z * 7.0 + Vector3.UP
+	await get_tree().create_timer(2.5).timeout
+	await _shoot_around(friend, "tree_behind")
 
 
 func _taken() -> void:

@@ -16,6 +16,8 @@ const KEEP: Array[int] = [14, 16, 40]
 const EVERY: Array[float] = [0.5, 0.5, 0.25]
 ## A ride frame that shows nobody is kept only while the part has fewer than this.
 const EMPTY_KEPT: int = 4
+## Frames go on a channel of their own: a megabyte of pictures never holds up the story's own messages.
+const FRAME_CHANNEL: int = 3
 ## A wide lens, as camcorders of the time had at their widest.
 const FOV: float = 70.0
 ## Nearer than this is his own hand, or the arm it lies in: never in the picture.
@@ -43,6 +45,8 @@ var _clock: float = 0.0
 var _busy: bool = false
 var _viewport: SubViewport
 var _camera: Camera3D
+## The host's head meshes while a frame is being taken (put back however the frame ends).
+var _heads_out: Dictionary[MeshInstance3D, Array] = {}
 
 
 static func create(parent: Node) -> ArmanFootage:
@@ -55,6 +59,12 @@ static func create(parent: Node) -> ArmanFootage:
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer)
 	set_process(multiplayer.is_server())
+
+
+## The level may go in the middle of a frame: the host's head goes back to how it was drawn.
+func _exit_tree() -> void:
+	_hide_own_head(_heads_out)
+	_heads_out.clear()
 
 
 func _on_peer(peer_id: int) -> void:
@@ -136,10 +146,11 @@ func _film(part: int) -> void:
 	_busy = true
 	_build_view()
 	_camera.global_transform = camcorder.lens()
-	var heads: Dictionary[MeshInstance3D, Array] = _show_own_head()
+	_heads_out = _show_own_head()
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
-	_hide_own_head(heads)
+	_hide_own_head(_heads_out)
+	_heads_out.clear()
 	_busy = false
 	if not is_inside_tree() or _closed[part]:
 		return
@@ -215,7 +226,7 @@ static func _hide_own_head(saved: Dictionary[MeshInstance3D, Array]) -> void:
 
 # ---- every peer -----------------------------------------------------------------------------------------------------
 
-@rpc("authority", "call_remote", "reliable")
+@rpc("authority", "call_remote", "reliable", FRAME_CHANNEL)
 func _apply_clear(part: int) -> void:
 	if multiplayer.get_remote_sender_id() != 1 or part < 0 or part >= Part.size():
 		return
@@ -224,7 +235,7 @@ func _apply_clear(part: int) -> void:
 	_forget_textures(part)
 
 
-@rpc("authority", "call_remote", "reliable")
+@rpc("authority", "call_remote", "reliable", FRAME_CHANNEL)
 func _apply_frame(part: int, index: int, bytes: PackedByteArray) -> void:
 	if multiplayer.get_remote_sender_id() != 1 or part < 0 or part >= Part.size():
 		return

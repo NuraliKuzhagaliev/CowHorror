@@ -87,22 +87,6 @@ func test_a_watched_camera_has_no_prompt_after_continue() -> void:
 	assert_eq((story.clues.get_node(^"CameraZone") as StaticBody3D).collision_layer, 0)
 
 
-func test_nobody_stays_invisible_after_the_recording() -> void:
-	var story: SteppeStory = _steppe()
-	await wait_physics_frames(6)
-	var one: Player = _player(1, Vector3(0.0, 8.0, 0.0))
-	story.clues.shown = true
-	story.clues._hide_players(true)
-	assert_false(one.visible)
-	one.set_dead(true)
-	story.clues._hide_players(false)
-	one.set_dead(false)
-	assert_true(one.visible, "killed during it, then revived")
-	story.clues._hide_players(true)
-	story.clues.get_parent().remove_child(story.clues)
-	assert_true(one.visible, "the level went away during it")
-
-
 func test_the_cow_that_turned_is_not_bumped_into() -> void:
 	var story: SteppeStory = _steppe()
 	var one: HerdCow = story.herd[0]

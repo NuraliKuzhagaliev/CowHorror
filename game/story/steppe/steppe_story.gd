@@ -44,6 +44,8 @@ const TRUNK: Vector3 = Vector3(-1.0, 0.0, -4.5)
 const BEHIND_TRUNK: Vector3 = Vector3(1.5, 0.0, 1.0)
 ## From the moment he is gone until it is quiet enough to go and look for him.
 const QUIET_AFTER: float = 4.0
+## The frames of the taking that join the team's tape (shares of it): while he is still in the picture.
+const TEAM_TAPE_AT: Array[float] = [0.1, 0.2, 0.3, 0.45]
 const FOUND_REACH: float = 4.5
 const CAMLOCK_REACH: float = 7.0
 ## She is looked at while the view is within this angle of her; unseen for this long she is gone.
@@ -259,7 +261,6 @@ func _on_peer(peer_id: int) -> void:
 	if multiplayer.is_server():
 		friend.send_state(peer_id)
 		clues.send_state(peer_id)
-		footage.send_state(peer_id)
 		if taking != null:
 			taking.send_state(peer_id)
 		_apply_cow.rpc_id(peer_id, cow.visible, cow.global_position, cow.rotation.y)
@@ -560,7 +561,7 @@ func _keep_on_the_team_tape() -> void:
 	var taken: int = footage.counts()[ArmanFootage.Part.TAKEN]
 	var stills: Array[Image] = []
 	for slot: int in TapeStills.SLOTS:
-		var picture: Image = footage.image(ArmanFootage.Part.TAKEN, int(float(taken) * (0.25 + 0.2 * slot)))
+		var picture: Image = footage.image(ArmanFootage.Part.TAKEN, int(float(taken) * TEAM_TAPE_AT[slot]))
 		if picture != null:
 			stills.append(picture)
 	TapeLog.current.add_scripted_clip(Filmable.Category.ARMAN_TAPE, 35, stills)

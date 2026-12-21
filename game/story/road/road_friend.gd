@@ -25,7 +25,7 @@ const TORCH_PITCH: float = -0.2
 ## Filming, he turns the camcorder to the nearest of the others within this reach (metres), at most this far round from
 ## where he faces (radians); with nobody near he pans slowly round himself.
 const FILM_REACH: float = 30.0
-const FILM_TURN: float = 1.75
+const FILM_TURN: float = 2.9
 const FILM_SWEEP: float = 1.1
 const FILM_SWEEP_RATE: float = 0.45
 const FILM_FOLLOW: float = 2.5
@@ -119,9 +119,12 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if delta <= 0.0 or is_taken:
+	if delta <= 0.0:
 		return
+	# Even while a scene poses him the camcorder in his hand keeps turning to the others.
 	_aim_camera(delta)
+	if is_taken:
+		return
 	_place_camera()
 	var moved: float = (global_position - _last).length() / delta
 	_last = global_position
@@ -225,7 +228,7 @@ func _place_camera() -> void:
 		if in_hand:
 			_pose.hands = null
 		camcorder.visible = true
-		camcorder.global_transform = _bike.global_transform * REAR_MOUNT
+		camcorder.global_transform = _bike.get_global_transform_interpolated() * REAR_MOUNT
 	elif not in_hand:
 		hold_torch(camcorder)
 
@@ -378,6 +381,8 @@ func _drop_parked() -> void:
 ## Brings a newly connected peer up to date.
 func send_state(peer_id: int) -> void:
 	_teleport.rpc_id(peer_id, transform)
+	if films:
+		_apply_film.rpc_id(peer_id, true)
 	if is_walking_bike:
 		_apply_walk_bike.rpc_id(peer_id, true)
 	var parked: Node3D = get_parent().get_node_or_null(PARKED_NODE) as Node3D

@@ -207,12 +207,6 @@ func rest_lamp() -> void:
 	camcorder.global_transform = camera_rest()
 
 
-## Taken away from the grass (somebody picked it up).
-func pick_up_camcorder() -> void:
-	camcorder.visible = false
-	camcorder.set_light(false)
-
-
 ## His camcorder, in his right hand from the start.
 func _build_camcorder() -> void:
 	camcorder = ArmanCamcorder.new()
