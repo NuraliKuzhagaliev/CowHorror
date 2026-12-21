@@ -646,7 +646,7 @@ func _until(phase: String, seconds: float) -> bool:
 
 func _lobby() -> void:
 	if bot.role == "host":
-		_post({})
+		_write_pack_board({})
 		await bot.wait_for(func() -> bool: return Net.registry.entries.size() == 2 and Net.registry.can_start(), 60.0, "client ready")
 		bot.shot("lobby")
 		bot.log_("start: %s" % Net.start_game())
@@ -2038,6 +2038,123 @@ func net_caught() -> void:
 	_check("walks", bot.player().global_position.distance_to(at) > 1.0, "%s -> %s" % [at, bot.player().global_position])
 	bot.shot("alive")
 	await bot.wait(2.0)
+
+
+const PACK_GOODS: Array[String] = ["bottle", "battery", "matches", "stone", "chocolate", "soda", "whistle", "fuse"]
+
+
+## Two players: the host hands the client eight things and the camcorder; the client opens the backpack with the real
+## key, takes the camcorder out and puts it back by clicking, and leaves; what was carried lies where it stood.
+func net_backpack() -> void:
+	if bot.role == "host":
+		_post({})
+	if not await bot.wait_for(func() -> bool: return Net.registry.entries.size() == 2, 20.0, "two players in the lobby"):
+		return
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 30.0, "riverside on both")
+	await bot.wait(2.0)
+	var is_host: bool = bot.role == "host"
+	var level: Node3D = bot.level() as Node3D
+	var client: Callable = func() -> Player:
+		for node: Node in bot.get_tree().get_nodes_in_group(&"players"):
+			if node.get_multiplayer_authority() != 1:
+				return node as Player
+		return null
+	var them: Player = client.call() as Player
+	# The same things, by the same names, on both peers.
+	var things: Array[WorldItem] = []
+	for index: int in PACK_GOODS.size() + 1:
+		var data_name: String = PACK_GOODS[index] if index < PACK_GOODS.size() else "camcorder"
+		var data: ItemData = ResourceLoader.load(StartKit.DATA_DIR + data_name + ".tres") as ItemData
+		var thing: WorldItem = Graybox.item(level, "QaPack%d" % index, data, them.global_position + Vector3(0.3 * index - 1.2, 0.3, 1.5))
+		things.append(thing)
+	await bot.wait(1.0)
+	if is_host:
+		for thing: WorldItem in things:
+			them.inventory.pick_up(thing)
+			await bot.wait(0.15)
+	await bot.wait_for(func() -> bool: return them.inventory.model.backpack.size() == InventoryModel.CAPACITY + 1, 15.0, "the things in the client's hands")
+	await bot.wait(1.0)
+	var mine: InventoryModel = them.inventory.model
+	_check("filled", mine.hand != "" and mine.room_used() == InventoryModel.CAPACITY and mine.backpack.size() == InventoryModel.CAPACITY + 1,
+		"hand %s, %d in the backpack, %d places used" % [mine.hand.get_file(), mine.backpack.size(), mine.room_used()])
+	await _compare_pack("filled", them)
+	if not is_host:
+		var hud: Hud = bot.main.get_node(^"%Hud") as Hud
+		var panel: BackpackPanel = hud.get_node(^"Backpack") as BackpackPanel
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		await bot.tap_key(KEY_I)
+		await bot.wait(0.4)
+		_check("opens", panel.visible and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE)
+		bot.shot("backpack_open")
+		_cell(panel, bot.tr("ITEM_MATCHES")).pressed.emit()
+		await bot.wait(0.6)
+		_check("swap", them.inventory.hand_item() == things[2] and mine.backpack.has(String(things[0].get_path())), mine.hand.get_file())
+		_cell(panel, bot.tr("ITEM_CAMCORDER")).pressed.emit()
+		await bot.wait(0.6)
+		_check("camcorder_refused_full", them.inventory.hand_item() == things[2])
+		await bot.tap_key(KEY_I)
+		await bot.tap_key(KEY_G)
+		await bot.wait(0.6)
+		_check("dropped", them.inventory.hand_item() == null and things[2].state != WorldItem.State.HELD)
+		await bot.tap_key(KEY_I)
+		await bot.wait(0.3)
+		_cell(panel, bot.tr("ITEM_CAMCORDER")).pressed.emit()
+		await bot.wait(0.6)
+		_check("camcorder_out", them.inventory.hand_item() == things[-1], mine.hand.get_file())
+		bot.shot("backpack_camera")
+		(panel.find_child("Hand", true, false) as Button).pressed.emit()
+		await bot.wait(0.6)
+		_check("camcorder_back", them.inventory.hand_item() == null and mine.backpack.has(String(things[-1].get_path())))
+		await bot.tap_key(KEY_I)
+		await bot.wait(0.3)
+		_check("closes", not panel.visible and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+		bot.shot("hud_hand")
+	await bot.wait(3.0)
+	await _compare_pack("after_clicks", them)
+	if not is_host:
+		await bot.wait(2.0)
+		bot.main.call(&"_leave_to_main_menu")
+		return
+	var stood: Vector3 = them.global_position
+	await bot.wait(4.5)
+	var dropped: int = things.filter(func(thing: WorldItem) -> bool: return is_instance_valid(thing) and thing.state != WorldItem.State.HELD and thing.global_position.distance_to(stood) < 3.0).size()
+	_check("left_behind", dropped == things.size(), "%d of %d lie where the client stood" % [dropped, things.size()])
+
+
+const PACK_BOARD: String = "/../pack_board.json"
+
+
+func _write_pack_board(data: Dictionary) -> void:
+	var file: FileAccess = FileAccess.open(bot.out + PACK_BOARD, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(data))
+
+
+func _read_pack_board() -> Dictionary:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(bot.out + PACK_BOARD))
+	return parsed as Dictionary if parsed is Dictionary else {}
+
+
+func _cell(panel: BackpackPanel, words: String) -> Button:
+	for cell: Node in panel.find_children("*", "Button", true, false):
+		if (cell as Button).text.contains(words):
+			return cell as Button
+	return Button.new()
+
+
+## The client writes its own hand and backpack, the host compares them with its copy of the client.
+func _compare_pack(step: String, them: Player) -> void:
+	var model: InventoryModel = them.inventory.model
+	var text: String = "%s|%s" % [model.hand, ",".join(model.backpack)]
+	if bot.role != "host":
+		var board: Dictionary = _read_pack_board()
+		board["pack_" + step] = text
+		_write_pack_board(board)
+		await bot.wait(0.5)
+		return
+	await bot.wait_for(func() -> bool: return _read_pack_board().has("pack_" + step), 20.0, "the client's backpack " + step)
+	_check("same_" + step, _read_pack_board().get("pack_" + step, "") == text, text.get_file())
 
 
 func _check(what: String, is_ok: bool, detail: String = "") -> void:
