@@ -623,7 +623,10 @@ func _simulate(delta: float) -> void:
 	if not bumped and _hits_a_wall():
 		# Pushing against something: the speed is what actually got through. The ground under the wheels is no wall: on
 		# a slope it would take a share of the speed away every tick, a wall in the middle of the hill.
-		speed = lerpf(speed, get_real_velocity().dot(forward), 0.5)
+		# Something pressed into from the side (two bikes put down overlapping) shoves it apart: that is no speed.
+		var through: float = get_real_velocity().dot(forward)
+		if absf(through) < absf(speed):
+			speed = lerpf(speed, through, 0.5)
 	_react_to_hit(before)
 	_update_surface(delta)
 	_recover_from_the_void()
