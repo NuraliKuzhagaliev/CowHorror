@@ -100,3 +100,28 @@ func test_a_start_with_everybody_inside_switches_the_rule_off() -> void:
 	inside.global_position = _gap + Vector3(0.0, 0.3, 0.0)
 	_run(FarmGapRule.LIMIT + 1.0)
 	assert_false(_rule.fired, "going out later starts nothing")
+
+
+## A checkpoint loaded in place (after a death at the gap) starts the minute again.
+func test_a_checkpoint_starts_the_minute_again() -> void:
+	_player(_gap + Vector3(0.0, 0.3, 0.0))
+	await wait_physics_frames(2)
+	_run(FarmGapRule.LIMIT + 0.1)
+	assert_true(_rule.fired)
+	_rule.set_state({})
+	assert_false(_rule.fired)
+	assert_eq(_rule.clock, 0.0)
+	assert_false(_level.hunters.is_hunting(), "she was called off")
+	_run(FarmGapRule.LIMIT + 0.1)
+	assert_true(_rule.fired, "and the minute runs out again")
+
+
+## She runs after one who crawls through meanwhile: she lets go.
+func test_she_lets_go_of_one_who_gets_through() -> void:
+	var late: Player = _player(_gap + Vector3(0.0, 0.3, 0.0))
+	await wait_physics_frames(2)
+	_run(FarmGapRule.LIMIT + 0.1)
+	assert_eq(_level.hunters.prey(), late)
+	late.global_position = Vector3(60.0, 0.4, -60.0)
+	_run(0.1)
+	assert_false(_level.hunters.is_hunting())

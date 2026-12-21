@@ -76,8 +76,10 @@ const CALM_AFTER_RETRY: float = 1.5
 const KILL_LIMIT: float = 20.0
 ## After a kill in the chase that the team survives she stays over the body so long, then goes.
 const CHASE_AFTER_KILL: float = 9.0
-## A retry of the chase puts the bikes back side by side at the parking place, this far apart.
-const BIKE_SPACING: float = 2.2
+## A retry of the chase puts the bikes back in a file along the road, this far apart, starting this far ahead of the
+## parking place where the team stands (never on top of anybody).
+const BIKE_SPACING: float = 2.6
+const BIKES_AHEAD: float = 4.0
 ## She cannot get to them (something is in the way): the charge is over, and for so long she makes off instead of trying
 ## again from the same place.
 const CHARGE_LIMIT: float = 8.0
@@ -262,6 +264,7 @@ func _on_peer(peer_id: int) -> void:
 		if taking != null:
 			taking.send_state(peer_id)
 		_apply_cow.rpc_id(peer_id, cow.visible, cow.global_position, cow.rotation.y)
+		chase.send_state(peer_id)
 
 
 func _physics_process(delta: float) -> void:
@@ -717,8 +720,9 @@ func _on_chase_caught(player: Player) -> void:
 	else:
 		deaths.kill(player.get_multiplayer_authority())
 	await get_tree().create_timer(CHASE_AFTER_KILL).timeout
-	if is_inside_tree() and not _restarting:
-		_let_her_go()
+	if is_inside_tree() and not _restarting and phase != Phase.DONE:
+		# The others ride on: so does she.
+		chase.resume()
 
 
 func _forget_the_hunt() -> void:
@@ -945,12 +949,12 @@ func _start_over(victim_peer: int, _kill_id: String) -> void:
 		_show_cow(_marks["marker_cow_silhouette"], _marks["marker_bikes_parked"])
 
 
-## Host: the bikes stand side by side at the parking place again (a retry of the chase).
+## Host: the bikes stand in a file at the parking place again, ahead of where the team stands (a retry of the chase).
 func _park_the_bikes() -> void:
 	var spot: Vector3 = _marks["marker_bikes_parked"]
 	var bikes: Array[Vehicle] = _bikes()
 	for index: int in bikes.size():
-		bikes[index].return_to(spot + Vector3(0.0, 0.4, (index - (bikes.size() - 1) * 0.5) * BIKE_SPACING))
+		bikes[index].return_to(spot + Vector3(BIKES_AHEAD + index * BIKE_SPACING, 0.4, 0.0))
 
 
 @rpc("authority", "call_local", "reliable")

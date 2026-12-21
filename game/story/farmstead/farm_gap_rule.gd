@@ -35,6 +35,25 @@ static func create(the_level: Node3D) -> FarmGapRule:
 
 func _ready() -> void:
 	set_physics_process(multiplayer.is_server())
+	# A checkpoint loaded in place starts the arrival again (or, inside by the truck, switches the rule off).
+	add_to_group(&"stateful")
+
+
+func get_state() -> Dictionary:
+	return {}
+
+
+## Host: the level is put back to a checkpoint: the minute starts again from the next tick.
+func set_state(_state: Dictionary) -> void:
+	if not multiplayer.is_server():
+		return
+	clock = 0.0
+	fired = false
+	is_off = false
+	victims.clear()
+	if hunters != null:
+		hunters.call_off()
+	set_physics_process(true)
 
 
 func _physics_process(delta: float) -> void:
@@ -58,6 +77,9 @@ func tick(delta: float, team: Array[Player]) -> void:
 		victims = team.filter(func(player: Player) -> bool: return not player.is_dead and is_outside(player))
 	# Whoever made it through after all (while she was busy with another) is let be.
 	victims = victims.filter(func(player: Player) -> bool: return is_instance_valid(player) and not player.is_dead and is_outside(player))
+	if hunters.is_hunting() and hunters.prey() != null and not victims.has(hunters.prey()):
+		# The one she ran after got through after all.
+		hunters.call_off()
 	if victims.is_empty():
 		set_physics_process(false)
 		return
@@ -68,7 +90,3 @@ func tick(delta: float, team: Array[Player]) -> void:
 func is_outside(player: Player) -> bool:
 	return bool(outside.call(player.global_position))
 
-
-## Seconds left before she comes (for a hint on the screen, if one is wanted); 0 once it is over.
-func seconds_left() -> float:
-	return maxf(LIMIT - clock, 0.0)

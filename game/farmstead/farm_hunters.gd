@@ -271,6 +271,18 @@ func is_hunting() -> bool:
 	return _prey != null
 
 
+## Who she runs after now (null: nobody).
+func prey() -> Player:
+	return _prey
+
+
+## Host: the run set by the rule of the gap is over (they got through): she goes back into the corn.
+func call_off() -> void:
+	if _relentless:
+		_rest = CHARGE_REST
+		_leave()
+
+
 ## False while there is no place for her that nobody sees (the next tick asks again).
 func _come_for(player: Player, team: Array[Player]) -> bool:
 	if not stage.is_there():

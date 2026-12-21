@@ -77,11 +77,38 @@ func scatter_around() -> HerdCow:
 			_toss.rpc(herd.find(one), push, spin)
 			_settle_later(herd.find(one))
 			flung = one
-		elif to.length() < SHY_REACH:
+		elif to.length() < SHY_REACH and not _in_her_way(to, ahead):
 			_done_with[one] = true
 			shied += 1
 			_shy.rpc(herd.find(one), to.normalized() * SHY_METRES)
 	return flung
+
+
+## A cow ahead of her and near her line is left standing until her legs reach it: it is thrown, not shied off.
+static func _in_her_way(to: Vector3, ahead: Vector3) -> bool:
+	return to.dot(ahead) > 0.0 and absf(to.cross(ahead).y) < TOSS_REACH
+
+
+## Host: a peer joined in the middle of it: where the herd stood and where every cow is now.
+func send_state(peer_id: int) -> void:
+	if _homes.is_empty():
+		return
+	_remember_homes.rpc_id(peer_id)
+	var poses: Array = []
+	for one: HerdCow in herd:
+		poses.append(one.global_transform)
+	_place_all.rpc_id(peer_id, poses)
+
+
+## A joining peer: every cow where the host has her now (lying, standing, thrown aside).
+@rpc("authority", "call_remote", "reliable")
+func _place_all(poses: Array) -> void:
+	if poses.size() != herd.size():
+		return
+	for index: int in herd.size():
+		if poses[index] is Transform3D and (poses[index] as Transform3D).origin.is_finite():
+			_stop_moving(herd[index])
+			herd[index].global_transform = poses[index] as Transform3D
 
 
 ## Host: as before the herd was ever disturbed (a retry, behind the black card).

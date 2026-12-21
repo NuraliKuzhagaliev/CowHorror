@@ -10,7 +10,8 @@ extends Node
 
 signal caught(player: Player)
 
-enum Phase { READY, ROAD, AHEAD, BURST, RUN, DONE }
+## HELD: she has one of them and the story plays the kill; the chase goes on afterwards (`resume`) or is over.
+enum Phase { READY, ROAD, AHEAD, BURST, RUN, HELD, DONE }
 
 ## She keeps this far behind the last rider, closes up this quickly when she is farther (gain per metre), never eases
 ## off by more than this, and never runs faster than this (m/s).
@@ -34,6 +35,8 @@ const LEAVE_NEAR_HERD: float = 50.0
 ## She bursts out of the herd when the last of them is this near to its nearest cow on the road, or to the turn into the
 ## field (the road turns off about 20 m before the first cow of the herd), or is already down off the road.
 const HERD_NEAR: float = 10.0
+## Off the road within this far of the turn counts as having turned off.
+const TURN_AREA: float = 60.0
 ## Beyond the far end of the herd, along the road.
 const BURST_BEYOND: float = 6.0
 ## Her legs grab at a cow she throws for so long.
@@ -59,6 +62,7 @@ var _clock: float = 0.0
 var _stopped_for: float = 0.0
 var _lamps: Array[Node3D] = []
 var _burst: Dictionary[int, bool] = {}
+var _held_from: Phase = Phase.ROAD
 
 
 static func create(parent: Node, the_cow: N1Zorka, the_stage: CowStage, the_scatter: HerdScatter, the_narrator: StoryNarrator, steppe: Node3D) -> SteppeChase:
@@ -82,14 +86,24 @@ static func create(parent: Node, the_cow: N1Zorka, the_stage: CowStage, the_scat
 
 
 func is_on() -> bool:
-	return phase in [Phase.ROAD, Phase.AHEAD, Phase.BURST, Phase.RUN]
+	return phase in [Phase.ROAD, Phase.AHEAD, Phase.BURST, Phase.RUN, Phase.HELD]
 
 
-## Whether every living one of them sits on a bike (or in a car): then she comes.
+## Whether the last of them who can is on a bike: every living one rides, or at least one does and no whole bike is
+## left free (one of them was wrecked).
 static func all_riding(team: Array[Player], tree: SceneTree) -> bool:
 	var living: Array[Player] = team.filter(func(player: Player) -> bool: return not player.is_dead)
-	return not living.is_empty() and living.all(
+	var riding: Array[Player] = living.filter(
 		func(player: Player) -> bool: return Vehicle.of_peer(player.get_multiplayer_authority(), tree) != null)
+	if living.is_empty() or riding.is_empty():
+		return false
+	if riding.size() == living.size():
+		return true
+	for node: Node in tree.get_nodes_in_group(&"vehicles"):
+		var bike: Vehicle = node as Vehicle
+		if bike != null and bike.kind == Vehicle.Kind.BIKE and not bike.is_wrecked and bike.occupants.count(0) == bike.occupants.size():
+			return false
+	return true
 
 
 ## Host: she comes. From where she stands if she is in the world (the silhouette behind them), else from behind them.
@@ -130,8 +144,12 @@ func tick(delta: float, team: Array[Player]) -> void:
 			if _at_the_herd(living):
 				_burst_out(living)
 		Phase.BURST:
-			# She keeps coming at a trot while she changes (and so stays on the hunt, never healing back to a cow).
+			# She keeps coming at a trot while she changes (and so stays on the hunt, never healing back to a cow); the
+			# herd she trots through is thrown aside already.
 			cow.drive_to(_nearest(living, cow.global_position).global_position, Zorka.TROT_SPEED + 1.0)
+			var shoved: HerdCow = scatter.scatter_around()
+			if shoved != null:
+				_grab(shoved)
 			if cow.is_in_tentacle_form():
 				phase = Phase.RUN
 				stage.let_go()
@@ -149,6 +167,16 @@ func end() -> void:
 		phase = Phase.DONE
 		cow.hold()
 		stage.leave()
+
+
+## Host: after a kill the team survives (the story waited over the body), she goes on as she was.
+func resume() -> void:
+	if phase != Phase.HELD:
+		return
+	phase = _held_from
+	stage.let_go()
+	cow.is_calm = false
+	_stopped_for = 0.0
 
 
 ## Host: as before it began (a retry, behind the black card): the herd stands, the lamps burn, she is her own cow.
@@ -192,7 +220,8 @@ func speed_of(player: Player) -> float:
 
 
 func _catch(player: Player) -> void:
-	phase = Phase.DONE
+	_held_from = phase
+	phase = Phase.HELD
 	cow.hold()
 	var ride: Vehicle = Vehicle.of_peer(player.get_multiplayer_authority(), get_tree())
 	if ride != null:
@@ -204,11 +233,36 @@ func _catch(player: Player) -> void:
 
 ## The last of them has come to the herd: near its first cow or the turn, or down off the road already.
 func _at_the_herd(team: Array[Player]) -> bool:
-	if team.any(func(player: Player) -> bool: return player.global_position.y < HerdScatter.ROAD_HEIGHT - 1.0):
+	# Down off the road near the turn (not off the embankment anywhere on the way).
+	var near_turn: Callable = func(player: Player) -> bool: return not turn.is_finite() or _flat(player.global_position - turn) < TURN_AREA
+	if team.any(func(player: Player) -> bool: return player.global_position.y < HerdScatter.ROAD_HEIGHT - 1.0 and near_turn.call(player)):
 		return true
 	if turn.is_finite() and team.all(func(player: Player) -> bool: return _flat(player.global_position - turn) < HERD_NEAR):
 		return true
 	return _near_herd(team, HERD_NEAR, false)
+
+
+## Host: a peer joined in the middle of it: the lamps that are dark, her legs, and where the herd is now.
+func send_state(peer_id: int) -> void:
+	if phase == Phase.READY:
+		return
+	_dark_lamps.rpc_id(peer_id, PackedInt32Array(_burst.keys()))
+	cow._apply_leg_length.rpc_id(peer_id, cow.leg_length)
+	scatter.send_state(peer_id)
+
+
+## Every peer: these lamps are dark already (a joining peer), without a flash or a sound.
+@rpc("authority", "call_remote", "reliable")
+func _dark_lamps(indices: PackedInt32Array) -> void:
+	for index: int in indices:
+		if index < 0 or index >= _lamps.size():
+			continue
+		for node: Node in _lamps[index].find_children("*", "Light3D", true, false):
+			var light: Light3D = node as Light3D
+			light.set_process(false)
+			if not light.has_meta(&"lit_energy"):
+				light.set_meta(&"lit_energy", light.light_energy)
+			light.visible = false
 
 
 ## Whether the first (`any`) or the last of them is this near to the herd on the road.
