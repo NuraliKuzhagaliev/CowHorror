@@ -390,7 +390,8 @@ func _steer(me: Player, flat: Vector3, sprint: bool, since: float) -> void:
 		var off: float = wrapf(atan2(-flat.x, -flat.z) - yaw, -PI, PI)
 		key(&"move_left", off > 0.06)
 		key(&"move_right", off < -0.06)
-		key(&"move_forward", absf(off) < 1.0 or absf(me.vehicle.speed) < 2.0)
+		# A bike turns only while it rolls: keep pedalling through all but a turn back.
+		key(&"move_forward", absf(off) < 1.8 or absf(me.vehicle.speed) < 2.0)
 		me.set(&"_ride_look", 0.0)
 		me.set_pitch(-0.05)
 		return

@@ -2353,8 +2353,10 @@ func bike_chase() -> void:
 	s.set(&"_watched", {"02": true, "03": true} as Dictionary[String, bool])
 	s.enter_walk_for_test()
 	var film: Camera3D = null
+	var herd_cam: Camera3D = null
 	if bot.until in ["film", "stop_film"]:
 		film = _film_camera(s)
+		herd_cam = _herd_camera(s, film)
 	await bot.wait_for(func() -> bool: return s.chase.is_on(), 5.0, "the chase")
 	bot.log_("she comes: %s, cow at %s; riding %s, occupants %s, me %d, restarting %s calm %.1f" % [s.chase.is_on(),
 		s.cow.global_position.snapped(Vector3.ONE * 0.1), SteppeChase.all_riding(Graybox.players(bot.get_tree()), bot.get_tree()),
@@ -2365,6 +2367,9 @@ func bike_chase() -> void:
 			SteppeChase.Phase.keys()[s.chase.phase], me.snapped(Vector3.ONE * 0.1), s.chase.speed_of(bot.player()),
 			s.cow.global_position.distance_to(me) if s.cow.visible else -1.0, s.cow.last_speed, s.chase.lamps_burst,
 			s.scatter.thrown, s.scatter.shied, s.cow.leg_length])
+		if bot.player().vehicle == null or s.chase.speed_of(bot.player()) < 2.0:
+			bot.log_("SLOW: vehicle %s, wrecked %s, foot %.2f, combat %s, fear %s, keys %s" % [bot.player().vehicle,
+				bike.is_wrecked, bike.balance.foot_left, s.cow.combat, bot.player().get(&"fear"), [Input.is_action_pressed(&"move_forward"), Input.is_action_pressed(&"move_back")]])
 	var timer: Timer = Timer.new()
 	timer.wait_time = 1.0
 	timer.timeout.connect(report)
@@ -2380,7 +2385,8 @@ func bike_chase() -> void:
 			if over.call():
 				break
 		bot.shot("stopped")
-	await bot.go([Vector3(250.0, 7.0, -3.5), Vector3(290.0, 6.8, -3.5)], 2.5, false, over, 15.0)
+	# The middle of the road: the lamp posts and the rail stand along its north edge.
+	await bot.go([Vector3(225.0, 7.0, -4.2), Vector3(250.0, 7.0, -4.8), Vector3(272.0, 6.9, -4.8), Vector3(290.0, 6.8, -4.0)], 2.5, false, over, 15.0)
 	bot.look_at_point(bot.marker("marker_herd_transform") + Vector3.UP * 2.0)
 	bot.shot("herd")
 	var way: Array = [Vector3(296.0, 6.7, -3.0)] + _m(["path_swath_01", "path_swath_02", "path_swath_03", "path_swath_04",
@@ -2394,6 +2400,28 @@ func bike_chase() -> void:
 	await bot.wait(3.0)
 	if film != null:
 		film.queue_free()
+	if herd_cam != null:
+		herd_cam.queue_free()
+
+
+## For the film: while she bursts out of the herd and runs through it, a camera on the road beside the herd looks at her.
+func _herd_camera(s: SteppeStory, follow: Camera3D) -> Camera3D:
+	var camera: Camera3D = Camera3D.new()
+	camera.name = "HerdCamera"
+	camera.fov = 60.0
+	bot.level().add_child(camera)
+	camera.global_position = Vector3(304.0, 10.5, 9.0)
+	var watch: Callable = func() -> void:
+		if not is_instance_valid(camera):
+			return
+		var on: bool = s.chase.phase == SteppeChase.Phase.BURST or s.chase.phase == SteppeChase.Phase.RUN and s.chase.run_time < 7.0
+		if on and s.cow.visible:
+			camera.look_at(s.cow.global_position + Vector3.UP * 2.0)
+			camera.make_current()
+		elif camera.current and is_instance_valid(follow):
+			follow.make_current()
+	bot.get_tree().process_frame.connect(watch)
+	return camera
 
 
 ## A camera above and behind the player that keeps both the player and her in the picture (for the film only).

@@ -323,14 +323,13 @@ func _sparks(lamp: Node3D) -> void:
 	sparks.initial_velocity_min = 2.0
 	sparks.initial_velocity_max = 5.0
 	sparks.gravity = Vector3(0.0, -9.8, 0.0)
-	sparks.scale_amount_min = 0.04
-	sparks.scale_amount_max = 0.08
 	var dot: QuadMesh = QuadMesh.new()
-	dot.size = Vector2.ONE
+	dot.size = Vector2.ONE * 0.06
 	var hot: StandardMaterial3D = StandardMaterial3D.new()
 	hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	hot.albedo_color = Color(1.0, 0.85, 0.5)
-	hot.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	# The particles' own billboard keeps each spark its size.
+	hot.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	dot.material = hot
 	sparks.mesh = dot
 	lamp.add_child(sparks)
