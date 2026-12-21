@@ -22,12 +22,20 @@ const RIDE_LEAN: float = deg_to_rad(20.0)
 ## A torch in his hand is held at the height of his eyes and points this far down (radians).
 const TORCH_EYE: float = 1.6
 const TORCH_PITCH: float = -0.2
+## Filming, he turns the camcorder to the nearest of the others within this reach (metres), at most this far round from
+## where he faces (radians); with nobody near he pans slowly round himself.
+const FILM_REACH: float = 30.0
+const FILM_TURN: float = 2.9
+const FILM_SWEEP: float = 1.1
+const FILM_SWEEP_RATE: float = 0.45
+const FILM_FOLLOW: float = 2.5
+## Riding, the camcorder stands on the rear rack of his bike, its lens back at those who ride behind him.
+const REAR_MOUNT: Transform3D = Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, 0.06), Vector3(0.0, 0.81, 0.58))
 
 var body: ArmanNpc
 var is_riding: bool = true
 ## On foot, rolling his bike by the handlebar.
 var is_walking_bike: bool = false
-var is_parked_wrecked: bool = false
 
 ## A scene moves and poses him now (TreeTaking): he no longer follows his path, his pace or the players around him.
 var is_taken: bool = false
@@ -36,6 +44,10 @@ var idle_clip: StringName = &"idle"
 
 ## Where his right hand goes (a door's handle), in the world; INF: nowhere.
 var reach: Vector3 = Vector3.INF
+## He films with the camcorder in his hand (every peer turns it the same way from what it sees).
+var films: bool = false
+## The camcorder he films with (`carry_camera`): in his right hand on foot, on the rear rack while he rides.
+var camcorder: Node3D
 
 var _walked: Node3D
 var _walked_box: CollisionShape3D
@@ -46,6 +58,9 @@ var _bike: Node3D
 var _solid: CollisionShape3D
 var _last: Vector3
 var _pace: float = 0.0
+var _film_yaw: float = 0.0
+var _film_pitch: float = TORCH_PITCH
+var _film_clock: float = 0.0
 
 
 func _ready() -> void:
@@ -104,8 +119,13 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if delta <= 0.0 or is_taken:
+	if delta <= 0.0:
 		return
+	# Even while a scene poses him the camcorder in his hand keeps turning to the others.
+	_aim_camera(delta)
+	if is_taken:
+		return
+	_place_camera()
 	var moved: float = (global_position - _last).length() / delta
 	_last = global_position
 	# A jump is a placement, not a step.
@@ -192,10 +212,75 @@ func hold_torch(torch: Node3D) -> void:
 	_pose.hands = hands
 
 
+## Every peer: he has this camcorder with him from now on (null: it is no longer his to place).
+func carry_camera(held: Node3D) -> void:
+	if held == null and camcorder != null:
+		_pose.hands = null
+	camcorder = held
+	_place_camera()
+
+
+func _place_camera() -> void:
+	if camcorder == null:
+		return
+	var in_hand: bool = _pose.hands != null and _pose.hands.torch == camcorder
+	if is_riding:
+		if in_hand:
+			_pose.hands = null
+		camcorder.visible = true
+		camcorder.global_transform = _bike.get_global_transform_interpolated() * REAR_MOUNT
+	elif not in_hand:
+		hold_torch(camcorder)
+
+
 ## Where his eyes are and look, for the torch in his hand: ahead of him and a little down, at the ground he walks on.
 func _torch_view() -> Transform3D:
 	var at: Vector3 = body.global_position + Vector3.UP * TORCH_EYE
-	return Transform3D(Basis.from_euler(Vector3(TORCH_PITCH, global_rotation.y, 0.0)), at)
+	return Transform3D(Basis.from_euler(Vector3(_film_pitch, global_rotation.y + _film_yaw, 0.0)), at)
+
+
+## Host: he films (or stops).
+func film(on: bool) -> void:
+	if on != films:
+		_apply_film.rpc(on)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_film(on: bool) -> void:
+	films = on
+
+
+## Where the camcorder in his hand points: at the nearest of the others, or slowly round him.
+func _aim_camera(delta: float) -> void:
+	_film_clock += delta
+	var yaw: float = 0.0
+	var pitch: float = TORCH_PITCH
+	if films:
+		var eye: Vector3 = global_position + Vector3.UP * TORCH_EYE
+		var target: Vector3 = film_target(eye, Graybox.players(get_tree()))
+		if target.is_finite():
+			yaw = clampf(wrapf(PathWalker.yaw_of(target - eye) - global_rotation.y, -PI, PI), -FILM_TURN, FILM_TURN)
+			var flat: float = Vector2(target.x - eye.x, target.z - eye.z).length()
+			pitch = clampf(atan2(target.y - eye.y, maxf(flat, 0.1)), -0.6, 0.3)
+		else:
+			yaw = sin(_film_clock * FILM_SWEEP_RATE) * FILM_SWEEP
+			pitch = -0.08
+	var follow: float = clampf(delta * FILM_FOLLOW, 0.0, 1.0)
+	_film_yaw = lerp_angle(_film_yaw, yaw, follow)
+	_film_pitch = lerpf(_film_pitch, pitch, follow)
+
+
+## The chest of the nearest player within FILM_REACH of `eye`, or INF.
+static func film_target(eye: Vector3, team: Array[Player]) -> Vector3:
+	var best: Vector3 = Vector3.INF
+	var best_distance: float = FILM_REACH
+	for player: Player in team:
+		var chest: Vector3 = player.global_position + Vector3.UP * 1.2
+		var distance: float = chest.distance_to(eye)
+		if distance < best_distance and distance > 0.5:
+			best_distance = distance
+			best = chest
+	return best
 
 
 ## Host: he stretches his right hand to a point (Vector3.INF lets it fall).
@@ -236,19 +321,6 @@ func dismount(at: Transform3D) -> void:
 ## Host: off the saddle, the bike rolled alongside (or `false`: let go of it).
 func walk_bike(on: bool) -> void:
 	_apply_walk_bike.rpc(on)
-
-
-## Host: she broke the bike he left.
-func wreck_parked() -> void:
-	_apply_wreck_parked.rpc()
-
-
-@rpc("authority", "call_local", "reliable")
-func _apply_wreck_parked() -> void:
-	var parked: Node3D = get_parent().get_node_or_null(NodePath(PARKED_NODE)) as Node3D
-	if parked != null and not is_parked_wrecked:
-		is_parked_wrecked = true
-		Vehicle.lay_down(parked)
 
 
 ## Host: back on the bike (the parked one is gone).
@@ -300,7 +372,6 @@ func _set_walking(on: bool) -> void:
 
 
 func _drop_parked() -> void:
-	is_parked_wrecked = false
 	var parked: Node = get_parent().get_node_or_null(PARKED_NODE)
 	if parked != null:
 		get_parent().remove_child(parked)
@@ -310,6 +381,8 @@ func _drop_parked() -> void:
 ## Brings a newly connected peer up to date.
 func send_state(peer_id: int) -> void:
 	_teleport.rpc_id(peer_id, transform)
+	if films:
+		_apply_film.rpc_id(peer_id, true)
 	if is_walking_bike:
 		_apply_walk_bike.rpc_id(peer_id, true)
 	var parked: Node3D = get_parent().get_node_or_null(PARKED_NODE) as Node3D

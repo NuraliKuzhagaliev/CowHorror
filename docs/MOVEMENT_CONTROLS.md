@@ -67,7 +67,7 @@ Version 1.0 · 2026-12-10 · All values are starting values: we tune them in pla
 | Property | Value |
 |---|---|
 | Light | `SpotLight3D`, **casts shadows**. Range 18 m, angle 30°, warm white. |
-| Battery | 100% = 8 minutes switched on. It only drains: it never recharges by itself. Each spare battery adds 50%. At 0% a dim, flickering last-ditch beam (4 m) remains, so you're never in total darkness. |
+| Battery | 100% = 12 minutes switched on (x1.5 since 2026-12-22). It only drains: it never recharges by itself. Each spare battery adds 50%. At 0% a dim, flickering last-ditch beam (4 m) remains, so you're never in total darkness. |
 | Low battery | Below 15% the beam dims and flickers |
 | Monster warning | Flickers when a monster is within 10 m (diegetic warning) |
 | Detection | While on, you count as "lit" for monster sight (`GDD.md` §9.2–9.3). Pointing it at the herd makes them moo. |
@@ -149,7 +149,7 @@ The controls and the numbers below are the same for both.
 | Lamp | Always on at night; its brightness follows speed (a dynamo lamp) |
 | Crash | Hitting an obstacle faster than 4 m/s throws you off: the camera tumbles, you get up in 1.5 s, then get back on. |
 | Look | Free look ±100° while riding |
-| Arman | Rides a scripted path ahead of the group in Ch1 (an NPC, not physics). **Decision 2026-12-21:** he is never more than 16 m in front of the last player and stands for them; whoever rides on ahead he neither chases nor waits for, and stops along the way wait only for those behind him (`TeamPatience.is_ready_on`). |
+| Arman | Rides a scripted path ahead of the group in Ch1 (an NPC, not physics). **Decision 2026-12-21:** he is never more than 16 m in front of the last player and stands for them; whoever rides on ahead he neither chases nor waits for, and stops along the way wait only for those behind him (`TeamPatience.is_ready_on`). **Decision 2026-12-22:** he films with a camcorder (on his rear rack while riding, in his right hand on foot); the tape is what it really filmed (`ArmanFootage`), the tentacle tears off his right arm with it, and the bikes stay whole. |
 | Slopes (2026-12-21) | Up a hill the pace drops as a rider's would, never a wall: a 10 % rise keeps about 60 % of the flat pace, 20 % about a third, never below 1.8 m/s; speed carries up a short ramp; downhill up to +35 % (`VehicleRules.bike_slope_top`, `bike_on_slope`). |
 | Bumps (2026-12-21) | A bike hits people on foot and other bikes by the share of momentum (`RideBump`: rider + bike 85 kg, walker 70 kg, a little bounce). A change of 2.5 m/s or more knocks a walker down (1.4–3 s, view low and rolled, others see them crouch); 3 m/s or more throws a rider off, the one who rode in too. The driver's peer feels the hit, the host decides. |
 | Broken bike | Cannot be ridden or walked. Walking up to one, or E / the push key on it, shows "The bikes are broken. Go on foot." (`MSG_BIKES_BROKEN`). |

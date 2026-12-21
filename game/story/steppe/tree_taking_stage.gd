@@ -1,10 +1,23 @@
 class_name TreeTakingStage
 extends Node3D
-## What `TreeTaking` is played with: the thicket and its mist, the friend's camcorder lamp, his torn arm, the blood and
-## the sounds. Everything is built with the level and only shown, moved or played when the scene says so. Cosmetic, the
+## What `TreeTaking` is played with: the thicket and its mist, the friend's camcorder, his torn arm (the right one,
+## with the camcorder still in its hand), the blood and the sounds. Everything is built with the level and only shown, moved or played when the scene says so. Cosmetic, the
 ## same on every peer.
 
-const ARM_SIDE: int = 1
+## The right arm (`KillPose.arm_part`): the hand with the camcorder.
+const ARM_SIDE: int = 0
+## The camcorder lies tipped on its side on the torn arm, its lens turned to where he is dragged.
+const CAMERA_ROLL: float = 0.45
+const CAMERA_HEIGHT: float = 0.12
+## It looks halfway between where he falls and the mist (so high over them): the whole drag is in its picture.
+const CAMERA_LOOK_UP: float = 0.6
+## The blow flings the arm towards where he falls: it lands this far to the side of the way he is dragged and this far
+## behind where he falls, so he is pulled away from the lens into the mist.
+const CAMERA_FROM_DRAG: float = 2.5
+const CAMERA_BEHIND: float = 2.0
+## How long the arm flies, and how high.
+const FLIGHT_SECONDS: float = 0.9
+const FLIGHT_HEIGHT: float = 1.4
 ## Stands in for a character index in the cache of cut pieces (`KillBody.create_from`).
 const PIECE_KEY: int = -5
 const HIT_SOUND: String = "res://assets/audio/sfx/cow/cow_kill_hit_%d.wav"
@@ -24,8 +37,8 @@ const VOICE_UNIT: float = 24.0
 const REACH: float = 300.0
 
 var mist: MistBank
-## The lamp with its bulb: in his hand, later on the ground.
-var lamp: Node3D
+## His camcorder with its video light: in his hand, later in the grass with the arm.
+var camcorder: ArmanCamcorder
 var lamp_on: bool = false
 
 var _scene: TreeTaking
@@ -33,8 +46,10 @@ var _pose: TakenPose
 var _arm: Node3D
 var _fill: OmniLight3D
 var _arm_from: Transform3D
-var _lamp_rest: Transform3D
-## Knocked out of his hand (at the blow), and where it was then.
+## The torn hand's point in the arm's own space (the camcorder sits there).
+var _hand_in_arm: Vector3 = Vector3.ZERO
+var _shoulder_in_arm: Vector3 = Vector3.ZERO
+## Torn off with the arm (at the blow), and where it was then.
 var _dropped: bool = false
 var _drop_from: Transform3D
 var _stains: Array[Texture2D] = []
@@ -56,7 +71,7 @@ static func create(scene: TreeTaking, pose: TakenPose) -> TreeTakingStage:
 func _ready() -> void:
 	_dress_thicket()
 	_build_arm()
-	_build_lamp()
+	_build_camcorder()
 	_build_fill()
 	_warm_up()
 	for index: int in 3:
@@ -69,12 +84,12 @@ func _ready() -> void:
 
 func tear_arm() -> void:
 	var floor_y: float = grounded(_scene.spot).y
-	var shoulder: Vector3 = _pose.joint(&"upper_arm.l")
+	var shoulder: Vector3 = _pose.joint(&"upper_arm.r")
 	_pose.remove_part(KillPose.arm_part(ARM_SIDE))
 	var away: Vector3 = TreeTaking.flat(_scene.spot - _scene.mouth)
 	KillVfx.splash(self, shoulder, away + Vector3.UP * 0.6, 11, 46, 6.0, floor_y)
 	KillVfx.splash(self, shoulder, away.cross(Vector3.UP) + Vector3.UP, 12, 24, 4.0, floor_y)
-	KillVfx.jet(self, _cap_stump(), Vector3.LEFT, 13, 5.0, 26.0, 3.2, floor_y)
+	KillVfx.jet(self, _cap_stump(), Vector3.RIGHT, 13, 5.0, 26.0, 3.2, floor_y)
 	_arm_from = Transform3D(Basis(Vector3.UP, 0.4), shoulder)
 	leave_remains(true)
 
@@ -100,20 +115,38 @@ func leave_remains(fresh: bool) -> void:
 	_put(pool, grounded(_scene.spot + TreeTaking.flat(_scene.mouth - _scene.spot) * 0.5))
 
 
+## The arm lies flat behind the camcorder (never in its picture), the hand under it.
 func _arm_rest() -> Transform3D:
-	var way: Vector3 = TreeTaking.flat(_scene.mouth - _scene.spot)
-	var at: Vector3 = grounded(_scene.spot + way * 0.95 - way.cross(Vector3.UP) * 0.55)
-	return Transform3D(Basis(Vector3.UP, 0.9) * Basis(Vector3.RIGHT, PI * 0.5), at + Vector3.UP * 0.07)
+	var rest: Transform3D = camera_rest()
+	var behind: Vector3 = TreeTaking.flat(rest.basis.z)
+	var along: Vector3 = (_shoulder_in_arm - _hand_in_arm).normalized()
+	var lying: Basis = Basis(Quaternion(along, behind)) if along.length() > 0.01 else Basis.IDENTITY
+	var hand: Vector3 = rest.origin - lying * _hand_in_arm
+	return Transform3D(lying, Vector3(hand.x, grounded(hand).y + 0.07, hand.z))
+
+
+## Where the camcorder lies when it has fallen: beside the tree, on its side, filming the way he is dragged.
+func camera_rest() -> Transform3D:
+	var falls_at: Vector3 = _scene.run_way[_scene.run_way.size() - 1]
+	var drag: Vector3 = TreeTaking.flat(_scene.mouth - falls_at)
+	var out: Vector3 = TreeTaking.flat(_scene.spot - falls_at)
+	out = (out - drag * out.dot(drag)).normalized()
+	var at: Vector3 = grounded(falls_at + out * CAMERA_FROM_DRAG - drag * CAMERA_BEHIND) + Vector3.UP * CAMERA_HEIGHT
+	var falls: Vector3 = (grounded(_scene.run_way[_scene.run_way.size() - 1]) + Vector3.UP * CAMERA_LOOK_UP - at).normalized()
+	var mist: Vector3 = (grounded(_scene.mouth) + Vector3.UP * CAMERA_LOOK_UP - at).normalized()
+	var facing: Transform3D = Transform3D(Basis.IDENTITY, at).looking_at(at + falls + mist, Vector3.UP)
+	facing.basis = facing.basis * Basis(Vector3.FORWARD, CAMERA_ROLL)
+	return facing
 
 
 ## It flies a short arc and lies; `since` is the time from the blow.
 func move_arm(since: float) -> void:
-	if since < 0.0 or since > 0.8:
+	if since < 0.0 or since > FLIGHT_SECONDS + 0.2:
 		return
-	var t: float = minf(since / 0.6, 1.0)
+	var t: float = minf(since / FLIGHT_SECONDS, 1.0)
 	var flying: Transform3D = _arm_from.interpolate_with(_arm_rest(), t)
 	flying.basis = flying.basis * Basis(Vector3.FORWARD, (1.0 - t) * 9.0)
-	flying.origin.y += sin(t * PI) * 0.8
+	flying.origin.y += sin(t * PI) * FLIGHT_HEIGHT
 	_arm.global_transform = flying
 
 
@@ -144,89 +177,42 @@ func _put(stain: Decal, at: Vector3) -> void:
 	stain.distance_fade_length = 10.0
 
 
-# ---- the lamp -------------------------------------------------------------------------------------------------------
+# ---- the camcorder --------------------------------------------------------------------------------------------------
 
-## On or off. In his hand (the hand places it, and it is seen only while lit) until the blow; afterwards it lies.
+## Its light on or off. It is in his hand from the start; at the blow it goes with the arm.
 func set_lamp(on: bool) -> void:
 	lamp_on = on
-	if _dropped:
-		lamp.visible = on
-	else:
-		_scene.friend.hold_torch(lamp if on else null)
-		lamp.visible = on
+	camcorder.set_light(on)
 
 
-## In his hand until the blow, then knocked out of it: a short arc to the ground, pointing at the thicket.
+## In his hand until the blow, then torn off with the arm: the same short arc into the grass, where it stays.
 func move_lamp() -> void:
 	if not _scene.is_running or _scene.clock < TreeTaking.HIT_AT:
 		return
 	if not _dropped:
 		_dropped = true
-		_drop_from = lamp.global_transform
-		_scene.friend.hold_torch(null)
-		lamp.visible = lamp_on
-	var t: float = clampf((_scene.clock - TreeTaking.HIT_AT) / 0.55, 0.0, 1.0)
-	var flying: Transform3D = _drop_from.interpolate_with(_lamp_rest, t)
-	flying.origin.y += sin(t * PI) * 0.35
-	lamp.global_transform = flying
+		_drop_from = camcorder.global_transform
+		_scene.friend.carry_camera(null)
+	var t: float = clampf((_scene.clock - TreeTaking.HIT_AT) / FLIGHT_SECONDS, 0.0, 1.0)
+	var flying: Transform3D = _drop_from.interpolate_with(camera_rest(), t)
+	flying.basis = flying.basis * Basis(Vector3.RIGHT, (1.0 - t) * 7.0)
+	flying.origin.y += sin(t * PI) * FLIGHT_HEIGHT
+	camcorder.global_transform = flying
 
 
 ## Where it lies when the scene is over (a peer that comes late, a checkpoint after it).
 func rest_lamp() -> void:
 	_dropped = true
-	_scene.friend.hold_torch(null)
-	lamp.global_transform = _lamp_rest
-	lamp.visible = lamp_on
+	_scene.friend.carry_camera(null)
+	camcorder.global_transform = camera_rest()
 
 
-## The camcorder's lamp is a torch of the same make as the players' own: the model with its light coming out of its
-## glass, and a bright little bulb in it to be seen from the road.
-func _build_lamp() -> void:
-	lamp = ItemGrip.TORCH_MODEL.instantiate() as Node3D
-	lamp.name = "CamcorderLampInHand"
-	lamp.visible = false
-	lamp.top_level = true
-	# Placed by his hand every frame (InteractionPose), so it is drawn where it is put.
-	lamp.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	PsxMaterial.apply_to(lamp)
-	add_child(lamp)
-	var bounds: AABB = ItemGrip.bounds_of(lamp)
-	var lens: Vector3 = Vector3(bounds.get_center().x, bounds.get_center().y, bounds.position.z)
-	var beam: SpotLight3D = SpotLight3D.new()
-	beam.name = "Beam"
-	beam.position = lens
-	beam.light_color = Color(0.92, 0.95, 1.0)
-	beam.light_energy = 5.0
-	beam.spot_range = 34.0
-	beam.spot_angle = 36.0
-	beam.spot_attenuation = 0.7
-	beam.shadow_enabled = true
-	lamp.add_child(beam)
-	# The glass itself glows, to be seen from the road; just in front of it, so the torch's own front never covers it.
-	var disc: CylinderMesh = CylinderMesh.new()
-	disc.top_radius = minf(bounds.size.x, bounds.size.y) * 0.42
-	disc.bottom_radius = disc.top_radius
-	disc.height = 0.004
-	disc.radial_segments = 8
-	disc.rings = 1
-	var glow: StandardMaterial3D = StandardMaterial3D.new()
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.albedo_color = Color(0.95, 0.97, 1.0)
-	disc.material = glow
-	var bulb: MeshInstance3D = MeshInstance3D.new()
-	bulb.name = "Glass"
-	bulb.mesh = disc
-	bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	bulb.rotation.x = PI / 2.0
-	bulb.position = lens + Vector3(0.0, 0.0, -0.003)
-	lamp.add_child(bulb)
-
-
-## Where the lamp lies afterwards (the camcorder is found there): across the ground he is dragged over.
-func rest_lamp_at(camcorder: Vector3) -> void:
-	var from: Vector3 = _scene.run_way[_scene.run_way.size() - 1]
-	var look: Vector3 = from.lerp(_scene.mouth, 0.4) + Vector3.UP * 0.8
-	_lamp_rest = Transform3D(Basis.IDENTITY, camcorder + Vector3.UP * 0.3).looking_at(look, Vector3.UP)
+## His camcorder, in his right hand from the start.
+func _build_camcorder() -> void:
+	camcorder = ArmanCamcorder.new()
+	camcorder.name = "Camcorder"
+	add_child(camcorder)
+	_scene.friend.carry_camera(camcorder)
 
 
 ## One of everything that first appears at the blow is already there, under the ground of the thicket: the graphics card
@@ -284,6 +270,8 @@ func _build_arm() -> void:
 	var cap: MeshInstance3D = _raw_end(0.9)
 	cap.position = (piece[1] as Vector3) - (piece[2] as Vector3)
 	_arm.add_child(cap)
+	_hand_in_arm = (piece[4] as Vector3) - (piece[2] as Vector3)
+	_shoulder_in_arm = (piece[1] as Vector3) - (piece[2] as Vector3)
 
 
 ## The raw flesh where an arm was.
