@@ -41,6 +41,12 @@ const CLIMB_UP_SECONDS: float = 0.45
 const CLIMB_OVER_SECONDS: float = 0.25
 ## A climb is heard this far (MOVEMENT_CONTROLS.md section 2).
 const CLIMB_NOISE_RADIUS: float = 4.0
+## Knocked by a bike (RideBump): the push slides off this slowly (m/s², far less than stopping a walk), and the view
+## rolls this far while the body is down (radians).
+const SHOVE_FRICTION: float = 4.5
+const SHOVE_SECONDS: float = 0.8
+const DOWN_ROLL: float = 0.45
+const KNOCK_TRAUMA: float = 0.55
 ## How fast the right stick turns the view at full tilt, in mouse pixels per second.
 const GAMEPAD_LOOK_PIXELS_PER_SECOND: float = 900.0
 ## How far a rider can turn their head away from the direction of travel (radians).
@@ -75,6 +81,10 @@ var view_yaw_offset: float = 0.0
 var fov_override: float = 0.0
 
 var is_climbing: bool = false
+## Seconds left on the ground after a knock, and of the push sliding off (owner only).
+var down_left: float = 0.0
+var _shove_left: float = 0.0
+var _tumble: float = 0.0
 ## How long the body has pressed into another player, and how long it still passes through other players.
 var _blocked_for: float = 0.0
 var _passing_left: float = 0.0
@@ -168,9 +178,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if push != null:
 			get_viewport().set_input_as_handled()
 			push.request_take.rpc_id(1)
+		elif BikePush.nearest_broken(self) != null:
+			show_message(Vehicle.MSG_BIKES_BROKEN)
 
 
 func _physics_process(delta: float) -> void:
+	# Knocked down: the time on the ground runs out whatever the body does meanwhile.
+	down_left = maxf(down_left - delta, 0.0)
+	_shove_left = maxf(_shove_left - delta, 0.0)
 	if carrier != null:
 		hang()
 		return
@@ -189,9 +204,10 @@ func _physics_process(delta: float) -> void:
 		_stamina.tick(delta, false)
 		return
 	_stance.stand_only = is_pushing()
+	_stance.is_down = down_left > 0.0
 	_stance.update(delta)
 	var input: Vector2 = Vector2.ZERO
-	if not input_locked:
+	if not input_locked and down_left <= 0.0:
 		input = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
 	is_sprinting = _wants_to_sprint(input)
 	_stamina.tick(delta, is_sprinting)
@@ -323,6 +339,9 @@ func _receive_message(message_key: String) -> void:
 func board(ride: Vehicle, seat_index: int) -> void:
 	vehicle = ride
 	seat = seat_index
+	# Back in a saddle is back on one's feet.
+	down_left = 0.0
+	_shove_left = 0.0
 	_snap_to_seat = true
 	_ride_look = ride.first_look(self, seat_index)
 	input_locked = true
@@ -488,7 +507,7 @@ func _apply_jump_and_gravity(delta: float) -> void:
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 		return
-	var can_jump: bool = not _stance.is_crouched and not _stamina.is_exhausted and not is_pushing()
+	var can_jump: bool = not _stance.is_crouched and not _stamina.is_exhausted and not is_pushing() and down_left <= 0.0
 	if can_jump and not input_locked and Input.is_action_just_pressed(&"jump"):
 		velocity.y = sqrt(2.0 * get_gravity().length() * jump_height)
 		_stamina.spend(jump_stamina_cost)
@@ -546,8 +565,10 @@ func _update_head() -> void:
 		_show_head_of(_spectated, true)
 		_show_head_of(watched, false)
 		_spectated = watched
+	_tumble = move_toward(_tumble, 1.0 if down_left > 0.0 else 0.0, get_process_delta_time() * 2.5)
 	if watched == null:
-		_head.global_rotation = Vector3(_pitch, global_rotation.y + view_yaw_offset + (_ride_look if carrier != null else 0.0), 0.0)
+		var roll: float = DOWN_ROLL * smoothstep(0.0, 1.0, _tumble)
+		_head.global_rotation = Vector3(_pitch, global_rotation.y + view_yaw_offset + (_ride_look if carrier != null else 0.0), roll)
 
 
 ## Sprinting works forward and diagonally, and only while the body really moves.
@@ -578,9 +599,32 @@ func _apply_movement(input: Vector2, delta: float) -> void:
 	var rate: float = air_acceleration
 	if is_on_floor():
 		rate = ground_deceleration if input.is_zero_approx() else ground_acceleration
+	if _shove_left > 0.0:
+		# Pushed off one's feet: the push slides off, the legs cannot stop it at once.
+		rate = SHOVE_FRICTION
 	var flat: Vector3 = Vector3(velocity.x, 0.0, velocity.z).move_toward(target, rate * delta)
 	velocity.x = flat.x
 	velocity.z = flat.z
+
+
+## The host: something hit this body (a bike, RideBump). It is pushed by `push` (m/s) and, for `down` seconds, lies
+## where it lands, the view low and rolled. Sent to the owner, who moves the body; everyone else sees it crouch low.
+@rpc("any_peer", "call_local", "reliable")
+func knock(push: Vector3, down: float) -> void:
+	if multiplayer.get_remote_sender_id() != 1 or not push.is_finite() or not is_finite(down) or is_dead:
+		return
+	push = push.limit_length(RideBump.MAX_CHANGE)
+	down = clampf(down, 0.0, RideBump.DOWN_MAX)
+	if vehicle != null or carrier != null or hiding.is_in_spot():
+		return
+	velocity.x = push.x
+	velocity.z = push.z
+	velocity.y = maxf(velocity.y, push.y)
+	_shove_left = SHOVE_SECONDS
+	down_left = maxf(down_left, down)
+	is_sprinting = false
+	if is_multiplayer_authority():
+		_camera.add_trauma(KNOCK_TRAUMA if down > 0.0 else KNOCK_TRAUMA * 0.4)
 
 
 ## True while this player walks a bike by the handlebar.

@@ -52,6 +52,16 @@ static func of_peer(peer: int, tree: SceneTree) -> BikePush:
 	return null
 
 
+## A broken bike within reach of this player (it cannot be walked any more), or null.
+static func nearest_broken(player: Player) -> Vehicle:
+	for node: Node in player.get_tree().get_nodes_in_group(&"vehicles"):
+		var bike: Vehicle = node as Vehicle
+		if bike != null and bike.kind == Vehicle.Kind.BIKE and bike.is_wrecked \
+				and player.global_position.distance_to(bike.global_position) < TAKE_REACH:
+			return bike
+	return null
+
+
 ## The nearest bike nobody uses that this player can take, or null.
 static func nearest_free(player: Player) -> BikePush:
 	var best: BikePush = null

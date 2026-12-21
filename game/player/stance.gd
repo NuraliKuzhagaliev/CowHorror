@@ -20,6 +20,9 @@ var _capsule: CapsuleShape3D
 
 ## Set while the hands are on a walked bike: it gets the body up and keeps it up.
 var stand_only: bool = false
+## Set while the body lies where it was knocked down (Player.knock): low, the eyes near the ground.
+var is_down: bool = false
+const DOWN_EYE: float = 0.45
 
 
 func _ready() -> void:
@@ -37,12 +40,13 @@ func update(delta: float) -> void:
 		_wants_crouch = Input.is_action_pressed(&"crouch")
 	if stand_only:
 		_wants_crouch = false
+	var wants: bool = _wants_crouch or is_down
 
-	if _wants_crouch and not is_crouched:
+	if wants and not is_crouched:
 		_set_crouched(true)
-	elif not _wants_crouch and is_crouched and _has_headroom():
+	elif not wants and is_crouched and _has_headroom():
 		_set_crouched(false)
-	var eye_target: float = CROUCH_EYE if is_crouched else STAND_EYE
+	var eye_target: float = DOWN_EYE if is_down else (CROUCH_EYE if is_crouched else STAND_EYE)
 	eye_height = move_toward(eye_height, eye_target, EYE_SPEED * delta)
 
 

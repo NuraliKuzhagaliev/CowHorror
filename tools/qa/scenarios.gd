@@ -2405,3 +2405,129 @@ func _film_camera(s: SteppeStory) -> Camera3D:
 		camera.look_at(middle + Vector3.UP * 1.0)
 	bot.get_tree().process_frame.connect(follow)
 	return camera
+
+
+# ---- the owner's riverside fixes of 2026-12-21 ----------------------------------------------------------
+
+const BUMP_BOARD: String = "/../bump_board.json"
+
+
+func _bump_post(data: Dictionary) -> void:
+	var board: Dictionary = _bump_read()
+	board.merge(data, true)
+	var file: FileAccess = FileAccess.open(bot.out + BUMP_BOARD, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(board))
+		file.close()
+
+
+func _bump_read() -> Dictionary:
+	var text: String = FileAccess.get_file_as_string(bot.out + BUMP_BOARD)
+	var parsed: Variant = JSON.parse_string(text) if text != "" else null
+	return parsed as Dictionary if parsed is Dictionary else {}
+
+
+func _flag(name_: String, seconds: float) -> bool:
+	return await bot.wait_for(func() -> bool: return _bump_read().has(name_), seconds, "flag " + name_)
+
+
+## Two players at the start of the riverside: the host rides into the joiner standing on the path (pushed and knocked
+## down on the joiner's own screen), then into the joiner's bike (thrown off), then the host breaks every bike and both
+## walk up to one (the line that the bikes are broken). arg role=host|join, port=<n>.
+func net_bump() -> void:
+	if bot.role == "host":
+		_bump_post({"reset": true})
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside on both")
+	var said: Array[String] = []
+	bot.player().message_requested.connect(func(key: String) -> void: said.append(key))
+	var route: PackedVector3Array = RiversideKit.ROUTE
+	var stand: Vector3 = PathWalker.point_at(route, 14.0)
+	var beyond: Vector3 = PathWalker.point_at(route, 32.0)
+	await bot.wait(4.0)
+	if bot.role == "host":
+		# Arman stays put: nobody is seated for him (he would seat the joiner after 45 s).
+		bot.story().set_physics_process(false)
+		await _flag("join_standing", 60.0)
+		await bot.mount()
+		var bike: Vehicle = bot.player().vehicle
+		# A lambda keeps a copy of a number: the top speed lives in an array.
+		var top: Array[float] = [0.0]
+		await bot.go([stand + (stand - bike.global_position).normalized() * 0.1, beyond], 1.5, false,
+			func() -> bool:
+				top[0] = maxf(top[0], bike.speed)
+				return _bump_read().has("join_knocked"), 14.0)
+		bot.log_("HOST rode in at up to %.2f m/s, now %.2f m/s, seated %s, down %.2f" % [top[0], bike.speed, bot.player().vehicle != null, bot.player().down_left])
+		bot.release_all()
+		await _flag("join_on_bike", 60.0)
+		var target: Array = _bump_read()["join_on_bike"] as Array
+		var at: Vector3 = Vector3(float(target[0]), float(target[1]), float(target[2]))
+		await bot.wait_for(func() -> bool: return bot.player().down_left <= 0.0, 10.0, "host up again")
+		if bot.player().vehicle == null:
+			await bot.mount()
+		bike = bot.player().vehicle
+		# The run-up along the path, from its start, straight into the joiner's bike.
+		await bot.go([route[0]], 2.0, false, Callable(), 14.0)
+		top[0] = 0.0
+		await bot.go([at], 0.3, false, func() -> bool:
+			top[0] = maxf(top[0], absf(bike.speed))
+			return _bump_read().has("join_thrown") or bot.player().vehicle == null, 16.0)
+		bot.release_all()
+		bot.log_("HOST rode into the bike at up to %.2f m/s; host still seated %s, down %.2f" % [top[0], bot.player().vehicle != null, bot.player().down_left])
+		bot.shot("host_after_bike_hit")
+		await bot.wait(2.0)
+		for node: Node in bot.get_tree().get_nodes_in_group(&"vehicles"):
+			(node as Vehicle).hurt(1000.0)
+		_bump_post({"broken": true})
+		await bot.wait(4.0)
+		await bot.go([bike.global_position], 1.6)
+		await bot.wait(1.0)
+		bot.log_("HOST messages %s" % [said])
+		bot.shot("host_broken")
+		await _flag("join_done", 60.0)
+	else:
+		bot.teleport(stand + Vector3.UP * 0.3)
+		bot.look_at_point(route[0] + Vector3.UP * 1.0)
+		await bot.wait(1.0)
+		var from: Vector3 = bot.player().global_position
+		_bump_post({"join_standing": true})
+		var knocked: bool = await bot.wait_for(func() -> bool: return bot.player().down_left > 0.0, 60.0, "knocked down")
+		var down: float = bot.player().down_left
+		await bot.wait(0.3)
+		bot.shot("join_knocked")
+		await bot.wait(0.7)
+		bot.log_("JOIN KNOCKED %s down %.2f s, pushed %.2f m, crouched %s" % [knocked, down,
+			from.distance_to(bot.player().global_position), (bot.player().get_node(^"%Stance") as Stance).is_crouched])
+		_bump_post({"join_knocked": true})
+		await bot.wait_for(func() -> bool: return bot.player().down_left <= 0.0, 10.0, "up again")
+		await bot.mount()
+		var bike: Vehicle = bot.player().vehicle
+		# Rides back onto the path and stops there, in the way of the host's run-up.
+		await bot.go([stand], 1.0, false, Callable(), 14.0)
+		bot.release_all()
+		await bot.wait_for(func() -> bool: return absf(bike.speed) < 0.05, 6.0, "stopped")
+		bot.log_("JOIN on %s at %s" % [bike.name if bike != null else "-", bot._where()])
+		var at: Vector3 = bot.player().global_position
+		_bump_post({"join_on_bike": [at.x, at.y, at.z]})
+		var thrown: bool = await bot.wait_for(func() -> bool: return bot.player().vehicle == null, 60.0, "thrown off")
+		await bot.wait(0.3)
+		bot.shot("join_thrown")
+		bot.log_("JOIN THROWN %s, down %.2f, messages %s" % [thrown, bot.player().down_left, said])
+		_bump_post({"join_thrown": true})
+		await _flag("broken", 60.0)
+		await bot.wait(1.5)
+		said.clear()
+		var nearest: Vehicle = null
+		for node: Node in bot.get_tree().get_nodes_in_group(&"vehicles"):
+			var b: Vehicle = node as Vehicle
+			if nearest == null or b.global_position.distance_to(bot.player().global_position) < nearest.global_position.distance_to(bot.player().global_position):
+				nearest = b
+		bot.log_("JOIN sees %s wrecked=%s" % [nearest.name, nearest.is_wrecked])
+		await bot.go([nearest.global_position], 1.6)
+		await bot.wait(0.6)
+		bot.shot("join_broken_line")
+		await bot.tap_key(_key_of(&"push_bike"))
+		await bot.wait(0.5)
+		bot.log_("JOIN BROKEN messages %s" % [said])
+		_bump_post({"join_done": true})
+	await bot.wait(2.0)

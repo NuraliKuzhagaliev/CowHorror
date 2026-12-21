@@ -19,6 +19,9 @@ const WALKED_NODE: String = "WalkedBike"
 const WALKED_SIDE: int = 1
 ## The riding clip sits upright: leaning this far (radians) his hands get to the bars.
 const RIDE_LEAN: float = deg_to_rad(20.0)
+## A torch in his hand is held at the height of his eyes and points this far down (radians).
+const TORCH_EYE: float = 1.6
+const TORCH_PITCH: float = -0.2
 
 var body: ArmanNpc
 var is_riding: bool = true
@@ -173,6 +176,26 @@ func _is_walled(reach: Vector3) -> bool:
 		skip.append(player.get_rid())
 	query.exclude = skip
 	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
+## Every peer: a torch (its front to -Z) goes into his right hand and stays there, held out before him where he looks;
+## null takes it out of the hand (whoever placed it moves it from then on).
+func hold_torch(torch: Node3D) -> void:
+	if torch == null:
+		_pose.hands = null
+		return
+	var hands: HeldHands = HeldHands.new()
+	hands.torch = torch
+	hands.torch_grip = ItemGrip.torch(ItemGrip.bounds_of(torch))
+	hands.torch_amount = 1.0
+	hands.view = _torch_view
+	_pose.hands = hands
+
+
+## Where his eyes are and look, for the torch in his hand: ahead of him and a little down, at the ground he walks on.
+func _torch_view() -> Transform3D:
+	var at: Vector3 = body.global_position + Vector3.UP * TORCH_EYE
+	return Transform3D(Basis.from_euler(Vector3(TORCH_PITCH, global_rotation.y, 0.0)), at)
 
 
 ## Host: he stretches his right hand to a point (Vector3.INF lets it fall).

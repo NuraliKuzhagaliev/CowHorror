@@ -124,12 +124,12 @@ func send_state(peer_id: int) -> void:
 		_apply_done.rpc_id(peer_id)
 	elif is_running:
 		_late.append(peer_id)
-	_apply_lamp.rpc_id(peer_id, stage.lamp.visible)
+	_apply_lamp.rpc_id(peer_id, stage.lamp_on)
 
 
 @rpc("authority", "call_local", "reliable")
 func _apply_lamp(on: bool) -> void:
-	stage.lamp.visible = on
+	stage.set_lamp(on)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -146,7 +146,7 @@ func _apply_begin() -> void:
 	clock = 0.0
 	_stand = friend.global_transform
 	friend.give_to_scene()
-	stage.lamp.visible = true
+	stage.set_lamp(true)
 	stage.play(AiSfx.file("corn_stalker"), mouth + Vector3.UP, 4.0, 12.0)
 	set_process(true)
 
@@ -157,6 +157,7 @@ func _apply_done() -> void:
 		return
 	stage.leave_remains(false)
 	stage.stain_to(_drag_way, _drag_length)
+	stage.rest_lamp()
 	_end()
 
 

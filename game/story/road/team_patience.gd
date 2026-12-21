@@ -9,6 +9,8 @@ const SECONDS: float = 45.0
 const APART: float = 1.2
 ## Somebody who was brought is back in the game once they are this far from where they were put.
 const MOVED: float = 3.0
+## Somebody this little behind the point on the way (metres) is level with it, not behind.
+const AHEAD_SLACK: float = 2.0
 
 var waited: float = 0.0
 
@@ -28,8 +30,21 @@ func is_ready(team: Array[Player], at: Vector3, reach: float, delta: float) -> b
 	return wait_for(team, late, delta)
 
 
-## The same for a caller that knows who is late. True when nobody is late any more.
-func wait_for(team: Array[Player], late: Array[Player], delta: float) -> bool:
+## The same at a stop on a way: he is `along` metres down `route`, standing at `at`. Only those behind him are waited
+## for; whoever went on ahead is already where the team is going, and is never brought back for it.
+func is_ready_on(team: Array[Player], route: PackedVector3Array, along: float, at: Vector3, reach: float, delta: float) -> bool:
+	return wait_for(team, behind_on(team, route, along, at, reach), delta, at)
+
+
+## Everybody neither within `reach` of `at` nor level with or ahead of the point `along` metres down `route`.
+static func behind_on(team: Array[Player], route: PackedVector3Array, along: float, at: Vector3, reach: float) -> Array[Player]:
+	return team.filter(func(player: Player) -> bool:
+		return player.global_position.distance_to(at) >= reach and PathWalker.project(route, player.global_position) < along - AHEAD_SLACK)
+
+
+## The same for a caller that knows who is late. True when nobody is late any more. The late are brought to whoever
+## stands nearest to `to` (when given), so nobody is put beside a player who ran on far ahead.
+func wait_for(team: Array[Player], late: Array[Player], delta: float, to: Vector3 = Vector3.INF) -> bool:
 	if late.is_empty():
 		waited = 0.0
 		return true
@@ -41,10 +56,15 @@ func wait_for(team: Array[Player], late: Array[Player], delta: float) -> bool:
 	if waited < SECONDS and not awake(late).is_empty():
 		return false
 	waited = 0.0
+	var host: Player = here[0]
+	if to.is_finite():
+		for player: Player in here:
+			if player.global_position.distance_to(to) < host.global_position.distance_to(to):
+				host = player
 	var number: int = 1
 	for player: Player in late:
-		var spot: Vector3 = here[0].global_position + here[0].global_basis.z * APART * number
-		bring(player, spot, here[0].global_rotation.y)
+		var spot: Vector3 = host.global_position + host.global_basis.z * APART * number
+		bring(player, spot, host.global_rotation.y)
 		_carried[player.get_multiplayer_authority()] = spot
 		number += 1
 	return true
