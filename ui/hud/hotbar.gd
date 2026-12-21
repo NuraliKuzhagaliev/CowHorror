@@ -3,8 +3,8 @@ extends Control
 ## The bottom of the screen: what is in the hand, and the key and fill of the backpack under it. Pure display: Hud
 ## feeds it. A heavy item shows as the thing in both hands, wider.
 
-const SLOT_SIZE: Vector2 = Vector2(220.0, 38.0)
-const HEAVY_WIDTH: float = 300.0
+const SLOT_SIZE: Vector2 = Vector2(300.0, 38.0)
+const HEAVY_WIDTH: float = 380.0
 const IDLE_COLOUR: Color = Color(0.05, 0.05, 0.06, 0.55)
 const FULL_COLOUR: Color = Color(0.22, 0.19, 0.12, 0.88)
 const IDLE_TEXT: Color = Color(0.75, 0.75, 0.75, 0.8)
