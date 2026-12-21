@@ -1435,8 +1435,16 @@ func _farm_go(to: Vector3, reach: float = 0.9) -> bool:
 		if points.is_empty() or (points[points.size() - 1] as Vector3).distance_to(to) > reach:
 			points.append(to)
 		there = await bot.go(points, 0.45 if points.size() > 1 else reach, false, near, 2.5)
-		if there or not await _open_door_ahead():
+		if there:
 			break
+		if attempt < 3 and not await _open_door_ahead():
+			# Caught on a corner the mesh does not know (a carried wheel is wide): a step to the side, then the way again.
+			var at: Vector3 = bot.player().global_position
+			var ahead: Vector3 = ((to - at) * Vector3(1.0, 0.0, 1.0)).normalized()
+			if ahead == Vector3.ZERO:
+				break
+			var aside: Vector3 = ahead.cross(Vector3.UP) * (1.5 if attempt % 2 == 0 else -1.5)
+			await bot.go([at + aside - ahead * 0.8], 0.4, false, Callable(), 2.0)
 	bot.log_("walk to %s: %s, now %s" % [to.snapped(Vector3.ONE * 0.1), there, bot._where()])
 	return there
 
@@ -1547,6 +1555,75 @@ func farm_house() -> void:
 	await _farm_step(FarmsteadRules.Step.BELT)
 	bot.log_("parts in: %d, checkpoint %s" % [pickup.parts(), CheckpointService.current.last.get("checkpoint_id", "")])
 	await _farm_drive(pickup, story)
+
+
+## The whole truck with real keys, the way the owner played it: the tarp, the jack, the wheel, and the jack left under it.
+## Every other part in, a crank says what is wrong; the stuck clock is let run out and the hint shows; then the jack comes
+## down and it starts at the third try and drives out. Screenshots of the objective card and the hint.
+func farm_full() -> void:
+	await _farm_begin()
+	var story: FarmsteadStory = bot.story() as FarmsteadStory
+	var pickup: FarmPickup = bot.level().get(&"pickup") as FarmPickup
+	var hud: Hud = bot.main.find_children("*", "Hud", true, false)[0] as Hud
+	var card: HudNotice = hud.get_node(^"%Notice") as HudNotice
+	_blind_farmer()
+	story._begin_search(FarmHunters.REST_AT)
+	await bot.wait_for(func() -> bool: return card.current.get("text", "") == "F2_OBJ_TRUCK", 12.0, "the objective card")
+	await bot.wait(0.5)
+	bot.log_("objective card: %s" % card.current)
+	bot.shot("card_objective")
+	bot.teleport(Vector3(106.5, 0.3, -67.2))
+	await _farm_go(Vector3(106.5, 0.1, -67.6), 0.6)
+	await _farm_use("tarp", pickup.vehicle.global_position + Vector3.UP, func() -> bool: return not pickup.is_covered, 4.0)
+	await _farm_fetch("pickup_jack", Vector3(88.1, 0.1, -95.2))
+	await _farm_step(FarmsteadRules.Step.JACK_UP)
+	await _farm_fetch("pickup_wheel", Vector3(13.2, 0.1, -29.4))
+	await _farm_step(FarmsteadRules.Step.WHEEL_ON)
+	bot.teleport(Vector3(78.0, 0.3, -38.0))
+	await _farm_fetch("pickup_keys", Vector3(64.4, 3.6, -40.3))
+	await _farm_fetch("pickup_battery", Vector3(63.7, -1.8, -42.9))
+	bot.log_("out of the cellar: %s" % await bot.go([Vector3(65.0, 0.0, -43.6), Vector3(65.0, 0.0, -44.6), Vector3(60.4, 0.0, -44.6)], 0.4, false, Callable(), 4.0))
+	await _farm_step(FarmsteadRules.Step.KEYS)
+	await _farm_step(FarmsteadRules.Step.BATTERY)
+	await _farm_fetch("pickup_belt", Vector3(41.5, 0.1, -5.9))
+	await _farm_step(FarmsteadRules.Step.BELT)
+	bot.log_("in: %s, parts %d, the jack still under it" % [pickup.done.keys(), pickup.parts()])
+	var truck: PickupTruck = pickup.vehicle
+	await _board(truck)
+	var told: Array[String] = []
+	bot.player().message_requested.connect(func(key: String) -> void: told.append(key))
+	bot.key(&"interact", true)
+	await bot.wait(VehicleRules.CRANK_HOLD + VehicleRules.CRANK_SECONDS + 0.3)
+	bot.key(&"interact", false)
+	await bot.wait(0.3)
+	bot.log_("crank with the jack under it: engine %d, told %s, coughs left %d" % [truck.engine, told, truck.coughs_left])
+	bot.shot("wont_start_jack")
+	# Ten minutes on this step, in a moment: the clock of the story runs to its end on its own.
+	story.hints.waited = StepHints.WAIT - 0.5
+	await bot.wait_for(func() -> bool: return card.current.get("text", "") == "F2_HINT_JACK_DOWN", 3.0, "the jack hint")
+	await bot.wait(0.5)
+	bot.log_("hint card: %s" % card.current)
+	bot.shot("card_hint_jack")
+	await bot.tap(&"interact")
+	await bot.wait_for(func() -> bool: return bot.player().vehicle == null and truck.moves.is_empty(), 8.0, "out of the truck")
+	await _farm_step(FarmsteadRules.Step.JACK_DOWN)
+	bot.log_("parts in: %d, phase %d" % [pickup.parts(), story.phase])
+	await bot.wait(0.5)
+	bot.shot("card_objective_start")
+	await _farm_drive(pickup, story)
+
+
+func _board(truck: PickupTruck) -> void:
+	await _farm_go(truck.to_global(Vector3(-1.9, 0.0, 0.1)) * Vector3(1.0, 0.0, 1.0), 0.4)
+	await bot.wait(0.5)
+	for height: float in [0.9, 0.7, 1.1, 0.5]:
+		bot.look_at_point(truck.to_global(Vector3(-0.9, height, 0.0)))
+		await bot.wait(0.2)
+		await bot.tap(&"interact")
+		if bot.player().vehicle == truck:
+			break
+	await bot.wait_for(func() -> bool: return truck.moves.is_empty(), 8.0, "sits")
+	bot.log_("in the truck: %s on seat %d" % [bot.player().vehicle == truck, truck.seat_of(bot.player().get_multiplayer_authority())])
 
 
 func _blind_farmer() -> void:

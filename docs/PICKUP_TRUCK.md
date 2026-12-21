@@ -31,6 +31,22 @@ repair parts and seated poses of the four players. Nothing was rescaled: 1 unit 
 
 Nobody can get in while the tarp is on. The engine starts at the third try, as before.
 
+**When it will not start (2026-12-21).** The owner put the wheel on, left the jack under the truck and cranked three times:
+the wheel only counts when the jack is down, so every try failed with "something is missing". Now a crank with a part
+missing names it (`FarmsteadRules.wont_start`: "the truck is still on the jack. Lower it.", "there is no battery", ...).
+Such a try is not one of the three: the two coughs ("It coughs and dies. Again.") come only with everything in.
+
+## Hints (2026-12-21)
+
+- **Objective card.** When the notebook's objective changes, every player sees a card at the top of the screen,
+  "Objective updated. Press [Tab] to see it." with the new objective (`ui/hud/hud_notice.gd`, `Hud.show_notice`). One card
+  at a time, the same words not again within 60 s, of several objectives in a row only the last; it waits through a scene
+  and is dropped when the notebook is open.
+- **Stuck on a step.** `StepHints` (`game/story/step_hints.gd`) counts how long the team is on one step; after 10 minutes
+  the host sends a hint to everybody (`Notebook.give_hint`, shown on the same card for 9 s), and again every 5 minutes on
+  the same step. Chapter 2 asks `FarmsteadRules.stuck_hint`: lift the tarp, put the wheel on, **lower the jack**, the next
+  missing part and where it lies, how to start it (with everything in, after 3 minutes), ram the gate.
+
 ## Seats
 
 0 driver, 1 beside the driver, 2 and 3 behind them; 4 and 5 in the bed with the back to the cab, 6 and 7 with the back to the tail gate.
@@ -84,4 +100,5 @@ State on 2026-12-20:
 - `tests/test_pickup_truck.gd`, `tests/test_pickup_truck_net.gd` (host and client in one process).
 - Pictures: `godot --path . --resolution 960x540 res://tools/capture_truck.tscn -- OUT.png full 0 1 2 3 0 1 2 3`; other modes: `board`, `eyes`,
   `repair`, `tarp`, `drive` (see the head of `tools/capture_truck.gd`).
-- Bots: `farm`, `farm_house`, `farm_gate`, and `net_farm` with two copies (the client rides in the bed).
+- Bots: `farm`, `farm_house`, `farm_gate`, `farm_full` (all of it with real keys, the jack left up, the hint, the start and
+  the gate) and `net_farm` with two copies (the client rides in the bed).

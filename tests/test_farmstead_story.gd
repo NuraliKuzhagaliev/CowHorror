@@ -157,6 +157,56 @@ func test_the_whole_repair_the_third_crank_and_the_gate_end_the_chapter() -> voi
 	assert_gt((-farmer.global_basis.z).x, 0.9, "looking after them")
 
 
+## The owner's three tries: the wheel on, the jack left under the truck. It does not start and says why; with the jack
+## down it coughs twice and runs at the third.
+func test_a_jack_left_under_it_says_so_and_then_it_starts() -> void:
+	_story()._begin_search(FarmHunters.REST_AT)
+	_level.hunters.farmer.is_out_of_play = func(_who: int) -> bool: return true
+	_player.global_position = FarmPickup.AT + Vector3(0.0, 0.3, 3.0)
+	_level.pickup._apply_uncovered()
+	for step: FarmsteadRules.Step in [FarmsteadRules.Step.BELT, FarmsteadRules.Step.KEYS, FarmsteadRules.Step.BATTERY,
+			FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.WHEEL_ON]:
+		await _install(step)
+	var truck: PickupTruck = _level.pickup.vehicle
+	_player.global_position = truck.to_global(Vector3(-1.6, 0.2, -0.1))
+	await wait_physics_frames(2)
+	truck._on_interacted(_player)
+	await wait_until(func() -> bool: return truck.moves.is_empty(), 5.0)
+	watch_signals(_player)
+	for attempt: int in 3:
+		truck._begin_crank()
+		await wait_seconds(VehicleRules.CRANK_SECONDS + 0.2)
+	assert_eq(truck.engine, Vehicle.EngineState.OFF)
+	assert_signal_emit_count(_player, "message_requested", 3)
+	for index: int in 3:
+		assert_signal_emitted_with_parameters(_player, "message_requested", ["F2_WONT_JACK"], index)
+	assert_eq(truck.coughs_left, FarmsteadRules.COUGHS, "a try that cannot start is not one of the three")
+	await _install(FarmsteadRules.Step.JACK_DOWN)
+	for attempt: int in 3:
+		truck._begin_crank()
+		await wait_seconds(VehicleRules.CRANK_SECONDS + 0.2)
+	for index: int in [3, 4]:
+		assert_signal_emitted_with_parameters(_player, "message_requested", ["VEH_MSG_COUGH"], index)
+	assert_eq(_story().phase, FarmsteadStory.Phase.ESCAPE, "it runs at the third try")
+
+
+func test_ten_minutes_with_the_jack_under_it_bring_the_hint() -> void:
+	_story()._begin_search(FarmHunters.REST_AT)
+	_level.hunters.farmer.is_out_of_play = func(_who: int) -> bool: return true
+	_level.pickup._apply_uncovered()
+	for step: FarmsteadRules.Step in [FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.WHEEL_ON]:
+		await _install(step)
+	watch_signals(Notebook.current)
+	_story().set_physics_process(false)
+	_story().tick(StepHints.WAIT - 1.0)
+	assert_signal_not_emitted(Notebook.current, "hint_given")
+	_story().tick(1.5)
+	assert_signal_emitted_with_parameters(Notebook.current, "hint_given", ["F2_HINT_JACK_DOWN"])
+	await _install(FarmsteadRules.Step.JACK_DOWN)
+	_story().tick(StepHints.AGAIN + 1.0)
+	assert_signal_emit_count(Notebook.current, "hint_given", 1, "the jack is down: a new step, a new clock")
+
+
 func test_the_lantern_stays_bright_in_the_last_look_back() -> void:
 	_level.hunters.wake_farmer(Vector3(60.0, 0.1, -60.0))
 	_story()._raise_the_lantern()

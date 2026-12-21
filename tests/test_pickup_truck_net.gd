@@ -74,6 +74,42 @@ func test_a_client_drives_and_the_host_rides_along() -> void:
 	Input.action_release(&"move_left")
 
 
+## The client at the wheel cranks the farm's truck: with the jack still under it the client is told so; with all of it
+## in, it coughs twice and runs at the third try on both screens.
+func test_a_client_driver_cranks_and_hears_why_it_will_not_start() -> void:
+	var sides: Array[TruckSide] = await _session(Vector3(1.9, 0.05, 0.0), Vector3(-1.9, 0.05, 0.0))
+	var host: TruckSide = sides[0]
+	var client: TruckSide = sides[1]
+	_client_presses_e(client, host)
+	await wait_until(func() -> bool: return client.client_player.vehicle == client.truck, TIMEOUT_SECONDS)
+	await _all_sit(sides)
+	var ready: Array[bool] = [false]
+	for side: TruckSide in sides:
+		side.truck.ignition_required = true
+	host.truck.coughs_left = FarmsteadRules.COUGHS
+	host.truck.fuel.litres = FarmsteadRules.PETROL_LITRES
+	host.truck.can_start = func() -> bool: return ready[0]
+	host.truck.wont_start_message = func() -> String: return "F2_WONT_JACK"
+	watch_signals(client.client_player)
+	await _client_cranks(client)
+	assert_signal_emitted_with_parameters(client.client_player, "message_requested", ["F2_WONT_JACK"])
+	ready[0] = true
+	for attempt: int in 3:
+		await _client_cranks(client)
+	for side: TruckSide in sides:
+		assert_eq(side.truck.engine, Vehicle.EngineState.RUNNING, "it runs on the %s" % side.end.name)
+	assert_signal_emitted_with_parameters(client.client_player, "message_requested", ["VEH_MSG_COUGH"], 1)
+	assert_signal_emitted_with_parameters(client.client_player, "message_requested", ["VEH_MSG_COUGH"], 2)
+
+
+## The client holds E in the driver's seat until the crank is over.
+func _client_cranks(client: TruckSide) -> void:
+	client.truck._send_hold(true)
+	await wait_seconds(VehicleRules.CRANK_HOLD + VehicleRules.CRANK_SECONDS + 0.3)
+	client.truck._send_hold(false)
+	await wait_seconds(0.2)
+
+
 func test_the_client_gets_out_for_everybody() -> void:
 	var sides: Array[TruckSide] = await _session(Vector3(-1.9, 0.05, 0.0), Vector3(1.9, 0.05, 0.9))
 	var host: TruckSide = sides[0]
