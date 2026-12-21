@@ -5,6 +5,8 @@ MSG_ATE,A little easier.,Немного полегчало.
 ITEM_SODA,Soda,Газировка
 ITEM_CHOCOLATE,Chocolate bar,Шоколадный батончик
 ITEM_ENERGY,Energy drink,Энергетик
+ITEM_DOG_FOOD,Dog food,Собачий корм
+ITEM_SEEDS,Sunflower seeds,Семечки
 SHOP_TITLE,Till,Касса
 SHOP_MONEY,You have: %d tg,У тебя: %d тг
 SHOP_PRICE,%d tg,%d тг
@@ -24,3 +26,7 @@ SHOP_TAKE_0,Take a soda,Взять газировку
 SHOP_TAKE_1,Take a chocolate bar,Взять батончик
 SHOP_TAKE_2,Take an energy drink,Взять энергетик
 SHOP_TAKE_3,Take batteries,Взять батарейки
+SHOP_TAKE_4,Take firecrackers,Взять петарды
+SHOP_TAKE_5,Take dog food,Взять собачий корм
+SHOP_TAKE_6,Take a road flare,Взять фальшфейер
+SHOP_TAKE_7,Take seeds,Взять семечки

@@ -12,24 +12,61 @@ func test_every_character_starts_with_a_different_sum() -> void:
 		sums.append(money)
 
 
-func test_the_shop_sells_four_goods_and_each_loads() -> void:
-	assert_eq(ShopGoods.ALL.size(), 4)
+func test_the_shop_sells_eight_goods_and_each_loads() -> void:
+	assert_eq(ShopGoods.ALL.size(), 8)
+	assert_eq(ShopGoods.Good.size(), ShopGoods.ALL.size())
 	for good: int in ShopGoods.ALL:
 		var data: ItemData = ShopGoods.data(good)
 		assert_not_null(data)
 		assert_not_null(data.model)
 		assert_eq(ShopGoods.good_of(data), good)
 		assert_gt(ShopGoods.PRICES[good as ShopGoods.Good], 0)
+		assert_gt(ShopGoods.STOCK[good as ShopGoods.Good], 0)
+		assert_true(AzsShop.SHELVES.has(good), "a shelf for %d" % good)
+		assert_ne(tr("SHOP_TAKE_%d" % good), "SHOP_TAKE_%d" % good)
 	assert_eq(ShopGoods.good_of(load("res://game/items/data/bottle.tres") as ItemData), -1)
 
 
-func test_sweets_calm_and_the_battery_charges_the_light() -> void:
-	for good: int in [ShopGoods.Good.SODA, ShopGoods.Good.CHOCOLATE, ShopGoods.Good.ENERGY]:
+func test_snacks_calm_and_shield_more_the_dearer_they_are() -> void:
+	# The owner's note of 2026-12-22: an instant drop and a while of less fear, both growing with the price.
+	var snacks: Array[int] = [ShopGoods.Good.SEEDS, ShopGoods.Good.CHOCOLATE, ShopGoods.Good.SODA, ShopGoods.Good.ENERGY]
+	var last: ItemData = null
+	for good: int in snacks:
 		var data: ItemData = ShopGoods.data(good)
 		assert_eq(data.tool, ItemData.Tool.EAT)
 		assert_gt(data.calm, 0.0)
-	assert_gt(ShopGoods.data(ShopGoods.Good.CHOCOLATE).calm, ShopGoods.data(ShopGoods.Good.ENERGY).calm)
+		assert_gt(data.shield, 0.0)
+		assert_lte(data.shield, StressMeter.SHIELD_MAX)
+		assert_gt(data.shield_seconds, 0.0)
+		if last != null:
+			assert_gt(ShopGoods.PRICES[good as ShopGoods.Good], ShopGoods.PRICES[ShopGoods.good_of(last) as ShopGoods.Good])
+			assert_gt(data.calm, last.calm)
+			assert_gte(data.shield, last.shield)
+		last = data
+	assert_almost_eq(ShopGoods.data(ShopGoods.Good.CHOCOLATE).calm, 10.0, 0.01, "the owner's bar: -10")
+	assert_almost_eq(ShopGoods.data(ShopGoods.Good.SODA).calm, 15.0, 0.01, "the owner's soda: -15")
+
+
+func test_the_other_goods_do_their_own_jobs() -> void:
 	assert_eq(ShopGoods.data(ShopGoods.Good.BATTERY).tool, ItemData.Tool.BATTERY)
+	var bang: ItemData = ShopGoods.data(ShopGoods.Good.FIRECRACKER)
+	assert_eq(bang.tool, ItemData.Tool.FIRECRACKER)
+	assert_gt(bang.burst_radius, 20.0, "a decoy heard far off")
+	assert_gt(ShopGoods.data(ShopGoods.Good.FLARE).burn_seconds, 0.0)
+	# The props-art dog knows its food by this path (the shared id `dog_food`).
+	assert_eq(ShopGoods.DATA[ShopGoods.Good.DOG_FOOD], "res://game/items/data/dog_food.tres")
+	assert_false(ShopGoods.data(ShopGoods.Good.DOG_FOOD).is_heavy)
+
+
+func test_every_character_can_afford_something_and_nobody_everything() -> void:
+	var cheapest: int = 1 << 30
+	var everything: int = 0
+	for good: int in ShopGoods.ALL:
+		cheapest = mini(cheapest, ShopGoods.PRICES[good as ShopGoods.Good])
+		everything += ShopGoods.PRICES[good as ShopGoods.Good] * ShopGoods.STOCK[good as ShopGoods.Good]
+	for character: int in PlayerRegistry.CHARACTERS.size():
+		assert_gte(ShopGoods.money_at_start(character), cheapest * 4, "a few small things at least")
+		assert_lt(ShopGoods.money_at_start(character), everything)
 
 
 func test_paying_takes_the_money() -> void:

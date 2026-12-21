@@ -39,7 +39,9 @@ func _in_shop(shop: AzsShop, model_point: Vector3) -> Vector3:
 
 
 func _goods(player: Player) -> Array[int]:
-	var counts: Array[int] = [0, 0, 0, 0]
+	var counts: Array[int] = []
+	counts.resize(ShopGoods.ALL.size())
+	counts.fill(0)
 	for pair: Variant in ShopService.pockets_of([player]):
 		counts[int(pair[1])] += 1
 	return counts
@@ -190,6 +192,97 @@ func shop() -> void:
 	var bar: Control = bot.main.get_node_or_null(^"UI/Hud/StressBar") as Control
 	check(bar != null and bar.visible, "the bar shows on the HUD")
 	bot.shot("steppe_bar")
+	_result()
+
+
+## The goods of 2026-12-22: the full menu, the new shelves, seeds that shield from fear, a firecracker that bangs.
+func shop_more() -> void:
+	var shop_node: AzsShop = await _to_riverside()
+	var me: Player = bot.player()
+	# A test aid: enough money for one of each new thing (the till itself is what is checked).
+	shop_node.ledger.money[me.character] = 2000
+	var wanted: Array[int] = [ShopGoods.Good.SEEDS, ShopGoods.Good.FIRECRACKER, ShopGoods.Good.DOG_FOOD, ShopGoods.Good.FLARE]
+	# The new shelves, seen from the shop floor.
+	bot.teleport(_in_shop(shop_node, Vector3(1578.4, 9.3, -100.6)))
+	bot.look_at_point(_in_shop(shop_node, Vector3(1580.15, 10.0, -100.6)))
+	await bot.wait(1.0)
+	bot.shot("shelf_wing")
+	bot.teleport(_in_shop(shop_node, Vector3(1580.6, 9.3, -103.2)))
+	bot.look_at_point(_in_shop(shop_node, Vector3(1581.8, 9.7, -105.07)))
+	await bot.wait(1.0)
+	bot.shot("shelf_corner")
+	await bot.go([_in_shop(shop_node, AzsShop.COUNTER_SPOT)], 0.9)
+	await bot.wait_for(func() -> bool: return is_instance_valid(shop_node.menu), 3.0, "menu opens at the counter")
+	check(is_instance_valid(shop_node.menu), "the menu opens")
+	if not is_instance_valid(shop_node.menu):
+		_result()
+		return
+	var menu: ShopMenu = shop_node.menu
+	for good: int in wanted:
+		menu.call(&"_step", ShopGoods.ALL.find(good), 1)
+	await bot.wait(0.3)
+	bot.shot("menu_all_goods")
+	var panel: Control = menu.get_node(^"Panel") as Control
+	var view: Vector2 = menu.get_viewport().get_visible_rect().size
+	bot.log_("menu %s in %s" % [panel.get_global_rect(), view])
+	check(Rect2(Vector2.ZERO, view).encloses(panel.get_global_rect()), "the whole menu fits the screen")
+	check(_press_pay(menu), "Pay is pressed")
+	await bot.wait(0.8)
+	var price: int = 0
+	for good: int in wanted:
+		price += ShopGoods.PRICES[good as ShopGoods.Good]
+	check(shop_node.ledger.money_of(me.character) == 2000 - price, "the host took %d tg" % price)
+	await bot.tap(&"pause")
+	await bot.wait(0.4)
+	var stands: Dictionary[int, Vector3] = {
+		ShopGoods.Good.SEEDS: Vector3(1579.2, 9.3, -100.2),
+		ShopGoods.Good.FIRECRACKER: Vector3(1579.2, 9.3, -100.8),
+		ShopGoods.Good.FLARE: Vector3(1579.2, 9.3, -101.3),
+		ShopGoods.Good.DOG_FOOD: Vector3(1581.8, 9.3, -104.3),
+	}
+	for good: int in wanted:
+		await _take_from(shop_node, good, stands[good], 1)
+		check(_goods(me)[good] == 1, "took the %s" % bot.tr(ShopGoods.data(good).name_key))
+	# Seeds: a little fear off at once, and a while of less fear.
+	var stress: StressDirector = StressDirector.current
+	stress.forced_active = true
+	await bot.wait(0.3)
+	var peer: int = me.get_multiplayer_authority()
+	stress.meters[peer].value = 50.0
+	await bot.wait(0.5)
+	var before: float = stress.value_of(peer)
+	check(await _select_good(me, ShopGoods.Good.SEEDS), "the seeds are in the hands")
+	await _use_held()
+	var meter: StressMeter = stress.meters[peer]
+	bot.log_("stress %.1f -> %.1f, shield %.2f for %.0f s" % [before, meter.value, meter.shield_share, meter.shield_left])
+	check(meter.value <= before - ShopGoods.data(ShopGoods.Good.SEEDS).calm + 1.0, "the seeds took the fear down")
+	check(meter.is_shielded() and is_equal_approx(meter.shield_share, ShopGoods.data(ShopGoods.Good.SEEDS).shield), "the seeds shield from fear")
+	var shown_before: float = meter.value
+	stress.add_stress(peer, 20.0)
+	check(absf(meter.value - shown_before - 20.0 * (1.0 - meter.shield_share)) < 0.5, "a fright of 20 counts less (%.1f)" % (meter.value - shown_before))
+	await bot.wait(0.6)
+	var frame: ColorRect = bot.main.get_node_or_null(^"UI/Hud/StressBar/Frame") as ColorRect
+	check(frame != null and frame.color == StressFx.SHIELD_COLOUR, "the bar's frame turns blue while shielded")
+	bot.teleport(_in_shop(shop_node, Vector3(1577.0, 9.3, -98.0)))
+	bot.look_at_point(_in_shop(shop_node, Vector3(1573.0, 10.4, -106.5)))
+	await bot.wait(0.8)
+	bot.shot("shielded_bar")
+	stress.forced_active = false
+	# A firecracker thrown goes off with a bang heard far around: the decoy.
+	var heard: Array[float] = [0.0]
+	NoiseSystem.current.noise_made.connect(func(_at: Vector3, radius: float, _kind: int, _peer: int) -> void: heard[0] = maxf(heard[0], radius))
+	check(await _select_good(me, ShopGoods.Good.FIRECRACKER), "a firecracker is in the hands")
+	bot.teleport(_in_shop(shop_node, Vector3(1576.0, 9.3, -92.0)))
+	bot.look_at_point(_in_shop(shop_node, Vector3(1576.0, 9.5, -84.0)))
+	await bot.wait(0.5)
+	var eyes: Node3D = me.get_node(^"%Camera") as Node3D
+	me.inventory._request_throw.rpc_id(1, 1.0, -eyes.global_basis.z)
+	await bot.wait(1.9)
+	bot.shot("firecracker_bang")
+	await bot.wait(1.5)
+	bot.log_("loudest noise after the throw: %.1f m" % heard[0])
+	check(heard[0] >= ShopGoods.data(ShopGoods.Good.FIRECRACKER).burst_radius - 0.1, "the firecracker banged for the monsters to hear")
+	check(_goods(me)[ShopGoods.Good.DOG_FOOD] == 1 and _goods(me)[ShopGoods.Good.FLARE] == 1, "dog food and the flare stay in the hands")
 	_result()
 
 

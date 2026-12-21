@@ -30,10 +30,74 @@ func test_it_ebbs_by_itself_only_after_a_quiet_while() -> void:
 	meter.add(50.0)
 	meter.tick(StressMeter.CALM_DELAY - 0.5, 0.0)
 	assert_eq(meter.value, 50.0, "no ebb right after a fright")
-	for _i: int in 60:
+	for _i: int in 20:
 		meter.tick(0.5, 0.0)
 	assert_lt(meter.value, 50.0)
 	assert_gt(meter.value, 0.0, "it ebbs slowly")
+
+
+func test_it_ebbs_twice_as_fast_as_at_first() -> void:
+	# The owner's note of 2026-12-22: fear falls twice as fast as the first 1.2 a second.
+	assert_almost_eq(StressMeter.CALM_PER_SECOND, 2.4, 0.001)
+	var meter: StressMeter = StressMeter.new()
+	meter.add(60.0)
+	meter.tick(StressMeter.CALM_DELAY, 0.0)
+	var start: float = meter.value
+	meter.tick(10.0, 0.0)
+	assert_almost_eq(start - meter.value, 24.0, 0.01)
+
+
+func test_a_shield_takes_a_share_off_every_fright_for_a_while() -> void:
+	var meter: StressMeter = StressMeter.new()
+	meter.shield(0.2, 30.0)
+	assert_true(meter.is_shielded())
+	meter.add(50.0)
+	assert_almost_eq(meter.value, 40.0, 0.01, "a fright of 50 counts as 40")
+	meter.add(-100.0)
+	assert_eq(meter.value, 0.0, "relief is never cut")
+	meter.tick(10.0, 1.0)
+	assert_almost_eq(meter.value, 8.0, 0.01, "steady fear counts less too")
+	meter.tick(25.0, 0.0)
+	assert_false(meter.is_shielded(), "it wears off")
+	var before: float = meter.value
+	meter.add(10.0)
+	assert_almost_eq(meter.value - before, 10.0, 0.01, "and frights count in full again")
+
+
+func test_a_shield_ending_inside_a_tick_covers_only_its_part() -> void:
+	var meter: StressMeter = StressMeter.new()
+	meter.shield(0.5, 1.0)
+	meter.tick(10.0, 1.0)
+	assert_almost_eq(meter.value, 9.5, 0.01)
+
+
+func test_shields_do_not_add_up_or_mix() -> void:
+	var meter: StressMeter = StressMeter.new()
+	meter.shield(0.15, 60.0)
+	meter.tick(20.0, 0.0)
+	meter.shield(0.15, 60.0)
+	assert_almost_eq(meter.shield_left, 60.0, 0.001, "the same snack again renews the time, no more")
+	meter.shield(0.1, 90.0)
+	assert_almost_eq(meter.shield_share, 0.15, 0.001, "a weaker snack does nothing while a stronger one lasts")
+	assert_almost_eq(meter.shield_left, 60.0, 0.001)
+	meter.shield(0.3, 30.0)
+	assert_almost_eq(meter.shield_share, 0.3, 0.001, "a stronger one takes over")
+	assert_almost_eq(meter.shield_left, 30.0, 0.001, "with its own time")
+	# QA 2026-12-22: cheap seeds must not stretch an energy drink's shield.
+	var drink: StressMeter = StressMeter.new()
+	drink.shield(0.3, 90.0)
+	drink.tick(80.0, 0.0)
+	drink.shield(0.1, 60.0)
+	drink.tick(30.0, 0.0)
+	assert_false(drink.is_shielded(), "the drink's shield ran out on time")
+	meter.shield(5.0, 1.0e6)
+	assert_almost_eq(meter.shield_share, StressMeter.SHIELD_MAX, 0.001)
+	assert_almost_eq(meter.shield_left, StressMeter.SHIELD_MAX_SECONDS, 0.001)
+	meter.shield(NAN, 10.0)
+	meter.shield(-1.0, 10.0)
+	assert_almost_eq(meter.shield_share, StressMeter.SHIELD_MAX, 0.001, "nonsense changes nothing")
+	meter.reset()
+	assert_false(meter.is_shielded(), "a new life starts unshielded")
 
 
 func test_steady_pressure_raises_it_and_keeps_it_from_ebbing() -> void:

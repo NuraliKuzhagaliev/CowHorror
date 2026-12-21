@@ -2,7 +2,8 @@ class_name StressMeter
 extends RefCounted
 ## One player's stress (fear), 0 to 100: the owner's spec of 2026-12-21. Frightening events add to it at once, sitting
 ## in the dark and being chased add to it every second, and it slowly ebbs by itself. Held at 100 for HEART_SECONDS the
-## heart gives out. Pure numbers, no nodes: `StressDirector` keeps one per player on the host.
+## heart gives out. Something sweet can shield it for a while: every fright then adds a share less (`shield`).
+## Pure numbers, no nodes: `StressDirector` keeps one per player on the host.
 ##   below 30   nothing
 ##   30 to 70   a light shake of the view and a haze in the eyes
 ##   above 70   the player reels: sway, double vision, a pulse at the edges of the screen
@@ -12,17 +13,25 @@ enum Band { CALM, UNEASY, PANIC }
 const MAXIMUM: float = 100.0
 const UNEASY_FROM: float = 30.0
 const PANIC_FROM: float = 70.0
-## How fast it ebbs (per second) while nothing frightens the player, and how long after a fright it starts to ebb.
-const CALM_PER_SECOND: float = 1.2
+## How fast it ebbs (per second) while nothing frightens the player, and how long after a fright it starts to ebb
+## (twice the first 1.2 since the owner's note of 2026-12-22).
+const CALM_PER_SECOND: float = 2.4
 const CALM_DELAY: float = 4.0
 ## Seconds at the very top before the heart gives out.
 const HEART_SECONDS: float = 12.0
+## The strongest shield there can be (a share of every fright taken away), and the longest.
+const SHIELD_MAX: float = 0.5
+const SHIELD_MAX_SECONDS: float = 300.0
 
 var value: float = 0.0
 ## Seconds held at the top so far.
 var at_top: float = 0.0
 ## True once the heart gave out (stays until `reset`).
 var failed: bool = false
+
+## The share of every fright taken away (0 to SHIELD_MAX) and for how many seconds more.
+var shield_share: float = 0.0
+var shield_left: float = 0.0
 
 var _since_fright: float = CALM_DELAY
 
@@ -40,10 +49,12 @@ func band() -> Band:
 	return band_of(value)
 
 
-## A fright (positive) or relief (negative). Not a number, or nothing at all, changes nothing.
+## A fright (positive; less of it under a shield) or relief (negative). Not a number, or nothing, changes nothing.
 func add(amount: float) -> void:
 	if not is_finite(amount) or is_zero_approx(amount) or failed:
 		return
+	if amount > 0.0:
+		amount *= 1.0 - shield_share
 	value = clampf(value + amount, 0.0, MAXIMUM)
 	if amount > 0.0:
 		_since_fright = 0.0
@@ -54,8 +65,14 @@ func add(amount: float) -> void:
 func tick(delta: float, pressure: float) -> bool:
 	if failed or delta <= 0.0:
 		return false
+	# Only the part of the tick the shield still covers counts less.
+	var covered: float = minf(delta, shield_left)
+	var felt_seconds: float = delta - covered * shield_share
+	shield_left = maxf(shield_left - delta, 0.0)
+	if shield_left <= 0.0:
+		shield_share = 0.0
 	if pressure > 0.0 and is_finite(pressure):
-		value = minf(value + pressure * delta, MAXIMUM)
+		value = minf(value + pressure * felt_seconds, MAXIMUM)
 		_since_fright = 0.0
 	else:
 		_since_fright += delta
@@ -71,9 +88,30 @@ func tick(delta: float, pressure: float) -> bool:
 	return false
 
 
+## For `seconds`, every fright adds `share` (0 to 1) less. Shields do not add up and never mix: a stronger one
+## replaces the one in force, one as strong renews its time, a weaker one does nothing while a stronger one lasts
+## (cheap seeds cannot stretch an energy drink's shield).
+func shield(share: float, seconds: float) -> void:
+	if not is_finite(share) or not is_finite(seconds) or share <= 0.0 or seconds <= 0.0 or failed:
+		return
+	var new_share: float = minf(share, SHIELD_MAX)
+	var new_left: float = minf(seconds, SHIELD_MAX_SECONDS)
+	if not is_shielded() or new_share > shield_share + 0.0001:
+		shield_share = new_share
+		shield_left = new_left
+	elif new_share >= shield_share - 0.0001:
+		shield_left = maxf(shield_left, new_left)
+
+
+func is_shielded() -> bool:
+	return shield_share > 0.0 and shield_left > 0.0
+
+
 ## Back to calm (a new life, a checkpoint).
 func reset() -> void:
 	value = 0.0
 	at_top = 0.0
 	failed = false
+	shield_share = 0.0
+	shield_left = 0.0
 	_since_fright = CALM_DELAY
