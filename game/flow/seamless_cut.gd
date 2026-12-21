@@ -43,6 +43,9 @@ var _pitch: float = 0.0
 var _velocity: Vector3 = Vector3.ZERO
 ## Host: by peer, the place in the team: x to the right, y ahead (metres).
 var _places: Dictionary[int, Vector2] = {}
+## Host: by peer, the speed of those who were riding, and which way they rode (from the way out).
+var _riding: Dictionary[int, float] = {}
+var _rode: Dictionary[int, float] = {}
 var _loops: Array[AudioStreamPlayer] = []
 
 
@@ -102,6 +105,12 @@ func leave(level: Node) -> void:
 		if not player.is_dead:
 			at[player.get_multiplayer_authority()] = player.global_position
 	_places = places_of(at, _heading)
+	_riding.clear()
+	for peer: int in at:
+		var ride: Vehicle = Vehicle.of_peer(peer, get_tree())
+		if ride != null and ride.kind == Vehicle.Kind.BIKE and ride.driver() == peer:
+			_riding[peer] = absf(ride.speed)
+			_rode[peer] = wrapf(ride.rotation.y - _heading, -PI, PI)
 
 
 ## Every peer: the new level stands.
@@ -122,12 +131,30 @@ func place_team(level: Node3D, spawn: Vector3) -> bool:
 	for player: Player in _players():
 		var peer: int = player.get_multiplayer_authority()
 		var place: Vector2 = _places.get(peer, Vector2(0.0, -ALONG))
-		player.respawn.rpc_id(peer, _on_ground(level, spawn + Vector3(place.x, 0.0, BEHIND_SPAWN - place.y)))
+		var at: Vector3 = _on_ground(level, spawn + Vector3(place.x, 0.0, BEHIND_SPAWN - place.y))
+		player.respawn.rpc_id(peer, at)
 		_go_on.rpc_id(peer)
+		if _riding.has(peer):
+			_back_in_the_saddle(level, player, at, _riding[peer], _rode.get(peer, 0.0))
 	if CheckpointService.current != null:
 		CheckpointService.current.quiet_for(SAVE_AFTER - 0.5)
 	_follow_up(level, spawn)
 	return true
+
+
+## Host: a rider rides on, on one of the new level's own bikes (named Bike0, Bike1...), if it has a free one.
+func _back_in_the_saddle(level: Node3D, player: Player, at: Vector3, speed: float, yaw: float) -> void:
+	for index: int in 8:
+		var bike: Vehicle = level.get_node_or_null("Bike%d" % index) as Vehicle
+		if bike == null:
+			return
+		if bike.driver() != 0 or bike.is_wrecked or bike.is_pushed():
+			continue
+		bike.rotation.y = yaw
+		bike.return_to(at + Vector3.UP * 0.1)
+		bike.seat(player)
+		bike.roll(speed)
+		return
 
 
 ## Every peer: the new picture comes through.

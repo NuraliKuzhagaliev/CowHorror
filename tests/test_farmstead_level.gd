@@ -47,12 +47,24 @@ func test_a_walk_over_the_farm_finds_no_way_out_and_reaches_every_place() -> voi
 	await wait_physics_frames(3)
 	var bounds: MapBounds = _level.get_node(MapBounds.NODE_NAME) as MapBounds
 	var reached: PackedVector3Array = []
-	var out: PackedVector3Array = WalkFlood.leaks(bounds, [_level.get(&"spawn_point") as Vector3], -4.4, reached)
+	# Standing up, from the corn: the fence is closed all round (the gap is for crouching, the gate for the pickup).
+	var outside: PackedVector3Array = []
+	var out: PackedVector3Array = WalkFlood.leaks(bounds, [_level.get(&"spawn_point") as Vector3], -4.4, outside)
+	assert_eq(out.size(), 0, "ways out of the map, by 20 m square: %s" % WalkFlood.summary(out))
+	# Steps right on the fence line are the walk's grid touching the planks; a way in goes deeper.
+	var yard: Rect2 = FarmFence.YARD.grow(-1.0)
+	for step: Vector3 in outside:
+		if yard.has_point(Vector2(step.x, step.z)) and step.y > -1.0:
+			fail_test("a way into the yard at %s" % step)
+			break
+	# Through the gap: the yard.
+	out = WalkFlood.leaks(bounds, [FarmFence.inside_spot() + Vector3.UP * 0.4], -4.4, reached)
 	assert_eq(out.size(), 0, "ways out of the map, by 20 m square: %s" % WalkFlood.summary(out))
 	for place: String in PLACES:
 		var at: Vector3 = SteppeKit.marker(farm, place)
 		var best: float = INF
-		for step: Vector3 in reached:
+		# The bikes wait in the corn and the road out starts past the gate: both are outside the fence.
+		for step: Vector3 in reached if FarmFence.is_inside(at) else outside:
 			best = minf(best, step.distance_to(at))
 		assert_lt(best, 1.6, "%s is reachable" % place)
 	for step: Vector3 in reached:

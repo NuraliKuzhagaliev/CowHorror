@@ -124,6 +124,46 @@ func test_alone_the_field_becomes_the_farm_without_a_loading_screen() -> void:
 	assert_eq((main.get(&"_checkpoints") as CheckpointService).last.get("checkpoint_id", ""), "cp2_0")
 
 
+## Who rides into the cut rides on: in the saddle of one of the farm's bikes, at the same speed, the same way.
+func test_a_rider_comes_out_of_the_field_on_a_bike() -> void:
+	var main: Node = add_child_autofree(MAIN.instantiate())
+	await wait_process_frames(3)
+	var chapters: ChapterDirector = main.get(&"_chapters")
+	chapters.profile_path = "user://test_profile_cut.cfg"
+	chapters.save_path = "user://test_save_cut.json"
+	chapters.cooldown_msec = 0
+	main.call(&"_go_to_level", SteppeStory.LEVEL_INDEX)
+	await wait_physics_frames(5)
+	var steppe: Node3D = main.get_node(^"Screen/SubViewport/Level") as Node3D
+	var travel: Vector3 = steppe.get(&"exit_travel")
+	var heading: float = atan2(-travel.x, -travel.z)
+	var player: Player = main.get_node(^"Screen/SubViewport/Players/1") as Player
+	var mark: Vector3 = SteppeKit.marker(steppe.get(&"steppe") as Node3D, SteppeStory.FARM_MARK)
+	(steppe.get(&"story") as Node).set_physics_process(false)
+	player.respawn.rpc_id(1, mark + Vector3.UP * 0.2)
+	var ride: Vehicle = Vehicle.create(Vehicle.Kind.BIKE)
+	ride.name = "TestBike"
+	steppe.add_child(ride)
+	ride.global_position = mark + Vector3.UP * 0.2
+	ride.rotation.y = heading + 0.1
+	await wait_physics_frames(3)
+	ride.seat(player)
+	await wait_physics_frames(2)
+	ride.speed = 4.0
+	assert_eq(Vehicle.of_peer(1, get_tree()), ride)
+	chapters.complete_chapter(1, true)
+	await wait_physics_frames(6)
+	var farm: Node3D = main.get_node(^"Screen/SubViewport/Level") as Node3D
+	var bike: Vehicle = Vehicle.of_peer(1, get_tree())
+	assert_not_null(bike, "still riding")
+	if bike != null:
+		assert_eq(bike.get_parent(), farm, "one of the farm's bikes")
+		assert_almost_eq(wrapf(bike.rotation.y, -PI, PI), 0.1, 0.05, "the same way past the way ahead")
+		assert_gt(bike.speed, 1.0, "rolling on")
+		assert_false(FarmFence.is_inside(bike.global_position))
+	assert_lt(player.global_position.distance_to(farm.get(&"spawn_point") as Vector3), SeamlessCut.BEHIND_SPAWN + 3.0)
+
+
 func test_a_client_goes_on_as_it_went_and_the_host_places_it() -> void:
 	var host: PeerSide = PeerSide.new("CutHost")
 	var client: PeerSide = PeerSide.new("CutClient")
