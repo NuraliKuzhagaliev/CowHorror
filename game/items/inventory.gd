@@ -1,10 +1,12 @@
 class_name Inventory
 extends Node
-## A player's slots. The host changes what is in them; the owner only asks.
+## A player's hand and backpack. The host changes what is in them; the owner only asks.
 
 signal changed
 
-const SELECT_ACTIONS: Array[StringName] = [&"slot_1", &"slot_2", &"slot_3", &"slot_4"]
+## Opens the backpack (BackpackPanel reads it; ControlBindings adds it with its key).
+const BACKPACK_ACTION: StringName = &"backpack"
+## The wheel zooms a camcorder or a gun while aiming.
 const NEXT_ACTION: StringName = &"slot_next"
 const PREVIOUS_ACTION: StringName = &"slot_previous"
 const DROP_ACTION: StringName = &"drop_item"
@@ -62,13 +64,10 @@ func _process(delta: float) -> void:
 		tool_aim(false)
 		return
 	_update_tool_aim()
-	for slot: int in SELECT_ACTIONS.size():
-		if Input.is_action_just_pressed(SELECT_ACTIONS[slot]) and not is_aiming():
-			ask_select(slot)
-	if Input.is_action_just_pressed(NEXT_ACTION):
-		_wheel(ItemTools.ZOOM_OUT, model.selected + 1)
-	if Input.is_action_just_pressed(PREVIOUS_ACTION):
-		_wheel(ItemTools.ZOOM_IN, model.selected - 1)
+	if Input.is_action_just_pressed(NEXT_ACTION) and is_aiming():
+		tool_secondary(ItemTools.ZOOM_OUT)
+	if Input.is_action_just_pressed(PREVIOUS_ACTION) and is_aiming():
+		tool_secondary(ItemTools.ZOOM_IN)
 	if Input.is_action_just_pressed(DROP_ACTION):
 		_request_drop.rpc_id(1)
 	_tool_keys()
@@ -171,14 +170,6 @@ func _update_tool_aim() -> void:
 		tool_aim(true)
 
 
-## The mouse wheel zooms while aiming, otherwise it changes the slot.
-func _wheel(zoom: StringName, slot: int) -> void:
-	if is_aiming():
-		tool_secondary(zoom)
-	else:
-		ask_select(slot)
-
-
 ## R and N. R is the bike's bell while riding a bike, so it is the tool's only when not on one.
 func _tool_keys() -> void:
 	var on_bike: bool = player.vehicle != null and is_instance_valid(player.vehicle) and player.vehicle.kind == Vehicle.Kind.BIKE
@@ -209,20 +200,37 @@ func held_item() -> WorldItem:
 	return _items.get(model.held())
 
 
-func ask_select(slot: int) -> void:
-	_request_select.rpc_id(1, slot)
+## Owner: this thing from the backpack into the hand (what the hand holds goes into the backpack).
+func ask_take_out(item: WorldItem) -> void:
+	if item != null:
+		_request_take_out.rpc_id(1, String(item.get_path()))
+
+
+## Owner: the hand's thing into the backpack.
+func ask_put_away() -> void:
+	_request_put_away.rpc_id(1)
+
+
+## The things in the backpack, in order.
+func backpack_items() -> Array[WorldItem]:
+	var found: Array[WorldItem] = []
+	for path: String in model.backpack:
+		if _items.has(path):
+			found.append(_items[path])
+	return found
+
+
+## The thing in the hand (not a heavy one), or null.
+func hand_item() -> WorldItem:
+	return _items.get(model.hand)
 
 
 ## Host only.
 func pick_up(item: WorldItem) -> void:
 	var path: String = String(item.get_path())
 	# Tried on a copy, so that a refusal changes nothing.
-	var trial: InventoryModel = InventoryModel.new()
-	trial.slots = model.slots.duplicate()
-	trial.heavy = model.heavy
-	trial.selected = model.selected
-	if not trial.add(path, item.data.is_heavy):
-		player.show_message("MSG_HANDS_FULL")
+	if not model.copy().add(path, item.data.is_heavy, not item.data.backpack_free):
+		player.show_message("MSG_HANDS_FULL" if model.heavy != "" else "MSG_BACKPACK_FULL")
 		return
 	item.take(player)
 
@@ -230,7 +238,7 @@ func pick_up(item: WorldItem) -> void:
 ## Every peer, when an item reaches this player.
 func remember(item: WorldItem) -> void:
 	var path: String = String(item.get_path())
-	if model.add(path, item.data.is_heavy):
+	if model.add(path, item.data.is_heavy, not item.data.backpack_free):
 		_items[path] = item
 		# The carried thing must not block the E ray.
 		_interactor().add_exception(item)
@@ -247,7 +255,7 @@ func forget(item: WorldItem) -> void:
 			changed.emit()
 
 
-## The slots and the heavy item by their place in the level, for a save.
+## The hand, the backpack and the heavy item by their place in the level, for a save (the hand first).
 func snapshot(level: Node) -> Dictionary:
 	var slots: Array = []
 	for path: String in model.slots:
@@ -293,9 +301,23 @@ func drop_all() -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _request_select(slot: int) -> void:
-	if _is_from_owner():
-		_apply_select.rpc(slot)
+func _request_take_out(path: String) -> void:
+	if not _is_from_owner() or not model.backpack.has(path):
+		return
+	if model.copy().take_out(path):
+		_apply_take_out.rpc(path)
+	elif model.heavy == "":
+		player.show_message("MSG_BACKPACK_FULL")
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _request_put_away() -> void:
+	if not _is_from_owner() or model.hand == "":
+		return
+	if model.copy().put_away():
+		_apply_put_away.rpc()
+	else:
+		player.show_message("MSG_BACKPACK_FULL")
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -453,10 +475,21 @@ func _find_flare() -> WorldItem:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _apply_select(slot: int) -> void:
-	if multiplayer.get_remote_sender_id() == 1:
-		model.select(slot)
+func _apply_take_out(path: String) -> void:
+	if _is_from_host() and model.take_out(path):
 		changed.emit()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _apply_put_away() -> void:
+	if _is_from_host() and model.put_away():
+		changed.emit()
+
+
+## A change of the hand and backpack is only taken from the host (or the host's own call).
+func _is_from_host() -> bool:
+	var sender: int = multiplayer.get_remote_sender_id()
+	return sender == 1 or (sender == 0 and multiplayer.is_server())
 
 
 func _interactor() -> RayCast3D:
@@ -485,8 +518,6 @@ func _clear_point(offset: Vector3) -> Vector3:
 ## Added here until the settings menu owns the controls (project.godot has the older ones).
 func _add_controls() -> void:
 	var keys: Dictionary[StringName, Key] = {DROP_ACTION: KEY_G}
-	for slot: int in SELECT_ACTIONS.size():
-		keys[SELECT_ACTIONS[slot]] = KEY_1 + slot as Key
 	for action: StringName in keys:
 		if not InputMap.has_action(action):
 			var key: InputEventKey = InputEventKey.new()

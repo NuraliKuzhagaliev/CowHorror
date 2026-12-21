@@ -291,3 +291,13 @@ SET_SCREEN,Screen (F11),Экран (F11)
 SCREEN_FULL,Full screen: %s,Полный экран: %s
 SCREEN_WINDOW,Window: %s,Окно: %s
 SCREEN_EDITOR,Set by the Godot editor,Задаёт редактор Godot
+ACT_BACKPACK,Backpack,Рюкзак
+UI_BACKPACK,Backpack,Рюкзак
+UI_BACKPACK_COUNT,"[%s] Backpack %d/%d","[%s] Рюкзак %d/%d"
+UI_HAND,In the hand,В руке
+UI_HAND_EMPTY,Empty hands,Руки пусты
+UI_BACKPACK_EMPTY,The backpack is empty.,Рюкзак пуст.
+UI_BACKPACK_HELP,"Click a thing to take it in the hand, click the hand to put it away. [%s] or Esc closes.","Щёлкните вещь, чтобы взять её в руку, или руку, чтобы убрать вещь. [%s] или Esc — закрыть."
+UI_BACKPACK_FREE,no room taken,не занимает места
+UI_BACKPACK_HEAVY,Both hands are busy: %s,Обе руки заняты: %s
+MSG_BACKPACK_FULL,The backpack is full.,Рюкзак полон.

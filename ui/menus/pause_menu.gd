@@ -62,6 +62,8 @@ func _wants_to_show() -> bool:
 		var player: Player = node as Player
 		if player.is_multiplayer_authority() and player.input_locked and player.vehicle == null:
 			return false
+	if BackpackPanel.is_open:
+		return false
 	for child: Node in get_parent().get_children():
 		if child is MainMenu and (child as MainMenu).visible:
 			return false

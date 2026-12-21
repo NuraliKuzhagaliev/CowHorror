@@ -1,5 +1,5 @@
 extends GutTest
-## The item bar shows what is carried and which slot is chosen.
+## The bottom of the screen shows what is in the hand and how full the backpack is.
 
 
 func _bar() -> Hotbar:
@@ -9,21 +9,18 @@ func _bar() -> Hotbar:
 	return bar
 
 
-func test_names_and_the_chosen_slot_are_shown() -> void:
+func test_the_hand_and_the_backpack_line_are_shown() -> void:
 	var bar: Hotbar = _bar()
-	bar.show_slots(PackedStringArray(["Flashlight", "", "Key", ""]), 2, "")
-	assert_eq(bar.chosen_slot(), 2)
-	assert_true(bar.is_lifted(2))
-	assert_false(bar.is_lifted(0))
-	assert_string_contains((bar.get_child(0) as PanelContainer).get_child(0).text, "Flashlight")
-	assert_string_contains((bar.get_child(1) as PanelContainer).get_child(0).text, "—")
+	bar.show_hand("Flashlight", false, "[I] Backpack 2/6")
+	assert_eq(bar.hand_text(), "Flashlight")
+	assert_eq(bar.backpack_text(), "[I] Backpack 2/6")
+	bar.show_hand("", false, "")
+	assert_eq(bar.hand_text(), "—")
 
 
-func test_a_heavy_item_replaces_the_four_slots() -> void:
+func test_a_heavy_item_shows_wider() -> void:
 	var bar: Hotbar = _bar()
-	bar.show_slots(PackedStringArray(["", "", "", ""]), 0, "Ladder")
-	assert_true(bar.get_child(0).visible)
-	assert_false(bar.get_child(1).visible)
-	assert_string_contains((bar.get_child(0) as PanelContainer).get_child(0).text, "Ladder")
-	bar.show_slots(PackedStringArray(["", "", "", ""]), 1, "")
-	assert_true(bar.get_child(1).visible)
+	bar.show_hand("Ladder", true, "")
+	var heavy: float = (bar.get_node(^"Hand") as Control).size.x
+	bar.show_hand("Key", false, "")
+	assert_gt(heavy, (bar.get_node(^"Hand") as Control).size.x)

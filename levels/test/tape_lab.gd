@@ -187,7 +187,8 @@ func _shot(dir: String, shot_name: String) -> void:
 func _tour(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _frames(20)
-	player.inventory.ask_select(0)
+	if player.inventory.hand_item() != camcorder:
+		player.inventory.ask_take_out(camcorder)
 	await _frames(10)
 	# 1x, lit
 	tape.local_aim(player, camcorder, true)

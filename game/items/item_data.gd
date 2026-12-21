@@ -8,6 +8,8 @@ extends Resource
 @export var is_heavy: bool = false
 ## A second player can take the other end; both then walk at full speed.
 @export var two_person: bool = false
+## Goes into the backpack, not the hand, and takes no room there (the camcorder: it is always with the team).
+@export var backpack_free: bool = false
 @export var is_throwable: bool = true
 ## What the item does when used (the left mouse button). CAMCORDER, SHOTGUN and WALKIE are served by an `ItemTools`
 ## handler, SHELLS is ammo like FLARE_AMMO.

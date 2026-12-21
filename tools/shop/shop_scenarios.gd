@@ -81,11 +81,12 @@ func _use_held() -> void:
 
 
 func _select_good(player: Player, good: int) -> bool:
-	for slot: int in InventoryModel.SLOTS:
-		var path: String = player.inventory.model.slots[slot]
-		var item: WorldItem = player.get_node_or_null(NodePath(path)) as WorldItem if path != "" else null
-		if item != null and ShopGoods.good_of(item.data) == good:
-			player.inventory.ask_select(slot)
+	var hand: WorldItem = player.inventory.hand_item()
+	if hand != null and ShopGoods.good_of(hand.data) == good:
+		return true
+	for item: WorldItem in player.inventory.backpack_items():
+		if ShopGoods.good_of(item.data) == good:
+			player.inventory.ask_take_out(item)
 			await bot.wait(0.4)
 			return true
 	return false

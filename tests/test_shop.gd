@@ -103,7 +103,7 @@ func test_a_broken_save_does_not_break_the_book() -> void:
 func test_full_hands_take_nothing() -> void:
 	var model: InventoryModel = InventoryModel.new()
 	assert_true(AzsShop.has_room(model, false))
-	for index: int in InventoryModel.SLOTS:
+	for index: int in InventoryModel.CAPACITY + 1:
 		model.add("thing%d" % index, false)
 	assert_false(AzsShop.has_room(model, false))
 	assert_false(model.has("trial"), "the trial does not change the real model")
