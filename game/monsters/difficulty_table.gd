@@ -22,6 +22,34 @@ var rams_to_crash: int
 ## to make the combat form faster than the cow; that is a balance decision for playtests.
 const COMBAT_CHASE_SPEED: Array[float] = [4.8, 4.8, 4.8, 4.8]
 var combat_chase_speed: float
+## The monsters' numbers were tuned for four players; with fewer they are slower and see less far and less wide
+## (owner, 2026-12-21: solo must be playable without dying again and again). Index = living players - 1. Solo runs at
+## 0.75 of the speed (the farmer then hunts at 4.05 m/s, below a sprint and above a walk) and sees 0.65 as far.
+## Tuned with `tools/qa/farmer_chase.tscn` and the steppe chase of the QA bot.
+const MONSTER_PACE: Array[float] = [0.75, 0.84, 0.92, 1.0]
+const MONSTER_SIGHT: Array[float] = [0.65, 0.76, 0.88, 1.0]
+var monster_pace: float
+var monster_sight: float
+
+
+## How many players are alive and in the game now (the host counts the bodies in the world).
+static func living_players(tree: SceneTree) -> int:
+	var count: int = 0
+	for node: Node in tree.get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if player != null and not player.is_dead:
+			count += 1
+	return count
+
+
+## The share of the full-team speed for this many living players (1 to 4; 0 counts as one).
+static func pace_for(count: int) -> float:
+	return MONSTER_PACE[clampi(count, 1, 4) - 1]
+
+
+## The share of the full-team sight (range and angle) for this many living players.
+static func sight_for(count: int) -> float:
+	return MONSTER_SIGHT[clampi(count, 1, 4) - 1]
 
 
 ## Players are 1 to 4; anything else is clamped.
@@ -37,6 +65,8 @@ static func for_players(count: int) -> DifficultyTable:
 		4:
 			table._fill(1.15, 1.1, 0.8, 30.0, 50.0, 0.9, 20.0, 1.4, 12, 2, 90.0, 4)
 	table.combat_chase_speed = COMBAT_CHASE_SPEED[clampi(count, 1, 4) - 1]
+	table.monster_pace = pace_for(count)
+	table.monster_sight = sight_for(count)
 	return table
 
 

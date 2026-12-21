@@ -483,6 +483,8 @@ static func park(cow: Zorka) -> void:
 	cow.visible = false
 	cow.collision_layer = 0
 	cow.position = Vector3(0.0, -60.0, -700.0)
+	# A client places her by the host's poses every frame: this is where she is now, not where the last pose was.
+	cow._target_pose = cow.global_transform if cow.is_inside_tree() else cow.transform
 	cow.set_physics_process(false)
 
 

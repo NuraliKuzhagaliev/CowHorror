@@ -106,3 +106,24 @@ func test_the_client_does_not_see_her_glide_to_a_new_place() -> void:
 	far._apply_pose(Transform3D(Basis.IDENTITY, Vector3(31.0, 0.1, -20.0)), Zorka.State.PATROL, false)
 	await wait_seconds(0.5)
 	assert_almost_eq(far.global_position.x, 31.0, 0.2, "and goes on from there")
+
+
+## Chapter 4 parks her with the physics off on every peer and wakes her only on the host: a client must still follow.
+func test_a_client_follows_her_with_its_physics_off() -> void:
+	(_host.get_node(^"Cow") as N1Zorka).set_physics_process(false)
+	var far: N1Zorka = _client.get_node(^"Cow") as N1Zorka
+	far.set_physics_process(false)
+	await wait_seconds(0.25)
+	far._apply_pose(Transform3D(Basis.IDENTITY, Vector3(12.0, 0.1, -12.0)), Zorka.State.PATROL, false)
+	await wait_seconds(0.3)
+	assert_almost_eq(far.global_position, Vector3(12.0, 0.1, -12.0), Vector3.ONE * 0.1)
+
+
+## Chapter 4 parks her out of the world on every peer: a client keeps her there, not back where the last pose was.
+func test_a_parked_cow_stays_parked_on_a_client() -> void:
+	(_host.get_node(^"Cow") as N1Zorka).set_physics_process(false)
+	var far: N1Zorka = _client.get_node(^"Cow") as N1Zorka
+	await wait_seconds(0.25)
+	N4Story.park(far)
+	await wait_process_frames(5)
+	assert_almost_eq(far.global_position, Vector3(0.0, -60.0, -700.0), Vector3.ONE * 0.1)

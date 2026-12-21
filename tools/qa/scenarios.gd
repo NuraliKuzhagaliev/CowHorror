@@ -2328,3 +2328,80 @@ func net_farm_freed() -> void:
 	bot.teleport(Vector3(60.0, 0.3, -12.0))
 	await bot.wait(9.0)
 	bot.log_("end: held=%s at %s" % [cages.is_held(peer), bot._where()])
+
+
+# ---- the herd breaks (chapter 1) ----------------------------------------------------------------------------
+
+## The team walks the road to the turn; one of the herd flickers, breaks out, throws the cows aside and runs them down
+## through the strip into the corn. `until=dawdle` stands and stares for 4 s first (she should get them), else they run
+## at once (they should get away). `until=film` adds a camera over the shoulder that keeps her and the player in view.
+func stampede() -> void:
+	var s: SteppeStory = await _jump_to_steppe()
+	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.RIDE, 20.0, "RIDE")
+	bot.player().vehicle.release_rider(1)
+	await bot.wait(0.5)
+	s.set(&"_retry_at", bot.marker("trigger_camlock_03") + SteppeStory.STAMPEDE_RETRY)
+	s.set(&"_watched", {"02": true, "03": true} as Dictionary[String, bool])
+	bot.teleport(Vector3(270.0, 6.9, -4.3))
+	s.enter_walk_for_test()
+	var film: Camera3D = null
+	if bot.until in ["film", "dawdle_film"]:
+		film = _film_camera(s)
+	await bot.wait(1.0)
+	bot.look_at_point(bot.marker("marker_herd_transform") + Vector3.UP)
+	await bot.go([Vector3(287.0, 6.8, -4.3)], 1.0, false, func() -> bool: return s.stampede.is_on())
+	bot.log_("herd breaks: %s, she is cow %s" % [s.stampede.is_on(), (s.stampede.get(&"_she") as Node).name if s.stampede.get(&"_she") != null else "-"])
+	bot.look_at_point(bot.marker("marker_herd_transform") + Vector3.UP)
+	bot.shot("herd_turns")
+	await bot.wait(1.2)
+	bot.shot("she_breaks_out")
+	if bot.until.begins_with("dawdle"):
+		for index: int in 4:
+			bot.look_at_point(s.cow.global_position + Vector3.UP)
+			await bot.wait(1.0)
+			bot.shot("stares_%d" % index)
+			bot.log_("stares: cow %s %.1f m, thrown %d shied %d" % [s.cow.global_position.snapped(Vector3.ONE * 0.1), s.cow.global_position.distance_to(bot.player().global_position), s.stampede.thrown, s.stampede.shied])
+	var caught: Callable = func() -> bool: return bool(s.get(&"_restarting")) or s.stampede.phase == HerdStampede.Phase.DONE
+	var way: Array = [Vector3(295.5, 6.7, -3.0)] + _m(["path_swath_01", "path_swath_02", "path_swath_03", "path_swath_04", "path_field_guide_01", "path_field_guide_02", "path_field_guide_03", "path_field_guide_04"])
+	var report: Callable = func() -> void:
+		bot.log_("run: cow %s %.1f m behind, speed %.1f, thrown %d shied %d, stampede %s" % [s.cow.global_position.snapped(Vector3.ONE * 0.1), s.cow.global_position.distance_to(bot.player().global_position), s.cow.last_speed, s.stampede.thrown, s.stampede.shied, HerdStampede.Phase.keys()[s.stampede.phase]])
+	var timer: Timer = Timer.new()
+	timer.wait_time = 1.0
+	timer.timeout.connect(report)
+	bot.add_child(timer)
+	timer.start()
+	var shots: int = 0
+	var looked: Callable = func() -> bool:
+		if caught.call():
+			return true
+		return false
+	await bot.go(way, 1.6, true, looked, 15.0)
+	timer.queue_free()
+	bot.shot("run_end")
+	bot.log_("STAMPEDE END: caught=%s phase %s stampede %s thrown %d shied %d run %.1f s, me %s" % [s.get(&"_restarting"), SteppeStory.Phase.keys()[s.phase], HerdStampede.Phase.keys()[s.stampede.phase], s.stampede.thrown, s.stampede.shied, s.stampede.run_time, bot._where()])
+	await bot.wait(4.0)
+	bot.shot("after")
+	if film != null:
+		film.queue_free()
+
+
+## A camera above and behind the player that keeps both the player and her in the picture (for the film only).
+func _film_camera(s: SteppeStory) -> Camera3D:
+	var camera: Camera3D = Camera3D.new()
+	camera.name = "FilmCamera"
+	camera.fov = 70.0
+	bot.level().add_child(camera)
+	camera.make_current()
+	var follow: Callable = func() -> void:
+		if not is_instance_valid(camera) or bot.player() == null:
+			return
+		var me: Vector3 = bot.player().global_position
+		var her: Vector3 = s.cow.global_position if s.cow.visible else bot.marker("marker_herd_transform")
+		var gap: float = me.distance_to(her)
+		var middle: Vector3 = me.lerp(her, clampf(0.75 - gap / 80.0, 0.3, 0.75))
+		var back: Vector3 = ((me - her) * Vector3(1.0, 0.0, 1.0)).normalized()
+		var wanted: Vector3 = me + back * 3.5 + Vector3.UP * 2.4 + back.cross(Vector3.UP) * 2.2
+		camera.global_position = camera.global_position.lerp(wanted, 0.1) if camera.global_position.length() > 1.0 else wanted
+		camera.look_at(middle + Vector3.UP * 1.0)
+	bot.get_tree().process_frame.connect(follow)
+	return camera

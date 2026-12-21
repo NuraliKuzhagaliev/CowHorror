@@ -11,6 +11,12 @@ const PACE: float = 1.5
 const CARRY_SPEED: float = HURRY * 3.0
 const LUNGE: float = 8.0
 const LUNGE_RANGE: Vector2 = Vector2(1.6, 4.2)
+## The lunge is a burst on the run, never a stop: a lunge that stood for its wind-up and its recovery let every runner
+## get away and made him stand in the middle of a chase (owner's playtest, 2026-12-21; `tools/qa/farmer_chase.tscn`).
+const LUNGE_BURST: float = 0.6
+const LUNGE_EVERY: float = 2.5
+## Out of sight in a chase he still knows where they ran for so long (he heard them, saw the door move).
+const HUNCH_SECONDS: float = 1.5
 const ARMS: float = 2.3
 ## Folded as low as he goes he moves at this share of his pace.
 const FOLDED_PACE: float = 0.55
@@ -73,6 +79,12 @@ var is_out_of_play: Callable = Callable()
 ## 0 to 1: bent down to somebody (FarmCarry).
 var bend: float = 0.0
 
+## The team size his numbers are tuned for now (living players, `DifficultyTable.pace_for`); 0 = not yet.
+var team: int = 0
+var _feels: float = FEELS
+var _feels_running: float = FEELS_RUNNING
+var _lunge_until: float = 0.0
+
 ## Door leaves that stand open and do not stop him.
 var _passing: Dictionary[Door, bool] = {}
 var _look_in: float = 0.0
@@ -93,16 +105,11 @@ var _last_look: Node3D
 
 func _ready() -> void:
 	super._ready()
-	walk_speed = WALK * PACE
-	trot_speed = STALK * PACE
-	chase_speed = HURRY * PACE
-	charge_speed = LUNGE
+	tune_for_team(4)
+	team = 0
 	charge_min_range = LUNGE_RANGE.x
 	charge_max_range = LUNGE_RANGE.y
 	attack_range = ARMS
-	sight_dark = EYES_DARK
-	sight_lit = EYES_LIT
-	sight_half_angle = EYES_HALF
 	lose_seconds = LOSES_AFTER
 	min_noise_radius = HEARS_FROM
 	hearing_bonus = HEARING
@@ -114,6 +121,36 @@ func _ready() -> void:
 	throat.name = "Voice"
 	throat.farmer = self
 	add_child(throat)
+
+
+## His speeds and senses for so many living players: full with four, slower and shorter-sighted with fewer.
+func tune_for_team(count: int) -> void:
+	team = clampi(count, 1, 4)
+	var pace: float = DifficultyTable.pace_for(team)
+	var sight: float = DifficultyTable.sight_for(team)
+	walk_speed = WALK * PACE * pace
+	trot_speed = STALK * PACE * pace
+	chase_speed = HURRY * PACE * pace
+	charge_speed = LUNGE * pace
+	sight_dark = EYES_DARK * sight
+	sight_lit = EYES_LIT * sight
+	sight_half_angle = EYES_HALF * sight
+	_feels = FEELS * sight
+	_feels_running = FEELS_RUNNING * sight
+
+
+## Host, every tick: the team is counted again; a new count is taken only between two hunts, never under a chase.
+func _sync_difficulty() -> void:
+	super._sync_difficulty()
+	# Whoever is in a cage or on his shoulder is no prey: the free ones meet a farmer tuned for them.
+	var count: int = 0
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if player != null and not player.is_dead and not _is_left_alone(player.get_multiplayer_authority()):
+			count += 1
+	count = clampi(count, 1, 4)
+	if count != team and (team == 0 or not is_hunting()):
+		tune_for_team(count)
 
 
 ## Woken anew (the search begins, a checkpoint was loaded): nothing of the last time is left.
@@ -317,11 +354,15 @@ func _walk_to(goal: Vector3, speed: float, delta: float) -> void:
 	if way.length() < 0.05:
 		return
 	way = way.normalized()
-	var pace: float = (maxf(speed, HURRY * PACE) if _clock < _hurry_until else speed) * _table.pace_scale
+	var pace: float = (maxf(speed, chase_speed) if _clock < _hurry_until else speed) * _table.pace_scale
+	if _clock < _lunge_until and state == State.CHASE:
+		pace = maxf(pace, charge_speed)
 	pace *= lerpf(1.0, FOLDED_PACE, rig().stoop())
 	_went = true
 	_going_at = move_toward(_going_at, pace, SPEED_UP * (1.0 if pace > _going_at else 2.5) * delta)
-	_face(way, delta, lerpf(TURN_WALKING, TURN_RUNNING, clampf(_going_at / (HURRY * PACE), 0.0, 1.0)))
+	if _clock < _lunge_until:
+		_going_at = pace
+	_face(way, delta, lerpf(TURN_WALKING, TURN_RUNNING, clampf(_going_at / maxf(chase_speed, 0.1), 0.0, 1.0)))
 	var forward: Vector3 = -global_basis.z
 	var straight: float = maxf(forward.dot(way), 0.0)
 	velocity.x = forward.x * _going_at * straight * straight
@@ -331,7 +372,9 @@ func _walk_to(goal: Vector3, speed: float, delta: float) -> void:
 		_step_up(flat.normalized() * STEP_AHEAD)
 
 
-## Blocked at the feet but free a step higher: he is put on top of the step.
+## Blocked at the feet but free a step higher: he is lifted to the height of the step's top and his own move takes
+## him onto it. Only lifted: when he was also put `ahead`, every bump of the ground did it, tick after tick, and carried
+## him over uneven ground at more than twice his speed and through the edges of things (2026-12-21).
 func _step_up(ahead: Vector3) -> void:
 	if not test_move(global_transform, ahead):
 		return
@@ -342,7 +385,7 @@ func _step_up(ahead: Vector3) -> void:
 			continue
 		var landing: KinematicCollision3D = KinematicCollision3D.new()
 		if test_move(raised.translated(ahead), -up, landing) and landing.get_normal().y > 0.7:
-			global_position = raised.origin + ahead + landing.get_travel()
+			global_position.y = raised.origin.y + landing.get_travel().y + 0.01
 			return
 
 
@@ -354,7 +397,7 @@ func _update_audio(_delta: float) -> void:
 # ---- what he notices -----------------------------------------------------------------------------------------
 
 func sees_player(offset: Vector3, is_lit: bool, is_running: bool) -> bool:
-	return offset.length() <= (FEELS_RUNNING if is_running else FEELS) or super.sees_player(offset, is_lit, is_running)
+	return offset.length() <= (_feels_running if is_running else _feels) or super.sees_player(offset, is_lit, is_running)
 
 
 ## Right after he has shut a cage nothing from in there brings him back.
@@ -366,14 +409,14 @@ func _on_noise(at: Vector3, radius: float, kind: int, source_peer: int) -> void:
 
 ## At once when near, and still soon at the edge of what he sees.
 func sight_rate(distance: float) -> float:
-	return lerpf(2.4, 0.9, clampf((distance - CLOSE_SIGHT) / (EYES_DARK - CLOSE_SIGHT), 0.0, 1.0))
+	return lerpf(2.4, 0.9, clampf((distance - CLOSE_SIGHT) / maxf(sight_dark - CLOSE_SIGHT, 1.0), 0.0, 1.0))
 
 
 ## From his own height he looks over what hides somebody from a man, and under it as well.
 func _has_line_of_sight(player: Player) -> bool:
 	# Somebody behind him is only felt, and not if they creep.
 	var to: Vector3 = ((player.global_position - global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
-	if (-global_basis.z).dot(to) < cos(EYES_HALF) and (player.get_node(^"%Stance") as Stance).is_crouched:
+	if (-global_basis.z).dot(to) < cos(sight_half_angle) and (player.get_node(^"%Stance") as Stance).is_crouched:
 		return false
 	if super._has_line_of_sight(player):
 		return true
@@ -396,6 +439,36 @@ func _can_reach(player: Player) -> bool:
 ## In a cage or on his shoulder.
 func _is_left_alone(peer: int) -> bool:
 	return (carry != null and carry.holds(peer)) or (is_out_of_play.is_valid() and bool(is_out_of_play.call(peer)))
+
+
+# ---- the chase ------------------------------------------------------------------------------------------------
+
+## Near enough he lunges without breaking his run: a burst of speed along his way, then on as before.
+func _consider_charge(target: Player) -> void:
+	var gap: float = _flat_distance(target.global_position)
+	if gap < charge_min_range or gap > charge_max_range:
+		return
+	_lunge_until = _clock + LUNGE_BURST
+	# A smaller team gets more breath between two lunges (solo: every 4 s instead of 2.5).
+	var pace: float = DifficultyTable.pace_for(team)
+	_next_charge_at = _clock + LUNGE_EVERY / (pace * pace)
+
+
+## Out of sight he goes on after them for a moment as if he still saw them; where he lost them he does not stand and
+## wait, he starts looking round at once.
+func _chase_goal(target: Player, sees: bool) -> Vector3:
+	if sees or target == null or target.is_dead or target.hiding.is_hidden():
+		return _last_known
+	if _lost_for <= HUNCH_SECONDS:
+		_last_known = target.global_position
+	elif _flat_distance(_last_known) < 1.5:
+		_emit_chase_lost()
+		_enter(State.SEARCH, difficulty.search_seconds)
+	return _last_known
+
+
+func is_lunging() -> bool:
+	return _clock < _lunge_until
 
 
 # ---- where he goes -------------------------------------------------------------------------------------------

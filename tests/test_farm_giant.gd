@@ -65,6 +65,7 @@ func test_he_is_half_as_tall_again_and_folds_under_a_ceiling() -> void:
 
 
 func test_he_is_half_as_fast_again_and_three_times_with_somebody() -> void:
+	_farmer.tune_for_team(4)
 	assert_almost_eq(_farmer.walk_speed, Farmer.WALK * 1.5, 0.01)
 	assert_almost_eq(_farmer.trot_speed, Farmer.STALK * 1.5, 0.01)
 	assert_almost_eq(_farmer.chase_speed, Farmer.HURRY * 1.5, 0.01)
@@ -72,10 +73,88 @@ func test_he_is_half_as_fast_again_and_three_times_with_somebody() -> void:
 
 
 func test_he_sees_further_than_before() -> void:
+	_farmer.tune_for_team(4)
 	assert_true(_farmer.sees_player(Vector3(0.0, 0.0, -25.0), false, false), "in the dark")
 	assert_true(_farmer.sees_player(Vector3(0.0, 0.0, -50.0), true, false), "with a torch on")
 	assert_false(_farmer.sees_player(Vector3(0.0, 0.0, 25.0), false, false), "not behind him")
 	assert_true(_farmer.sees_player(Vector3(0.0, 0.0, 3.0), false, false), "but he feels somebody at his back")
+
+
+## Tuned for four; a smaller team meets a slower farmer who sees less far and less wide (owner, 2026-12-21).
+func test_a_smaller_team_meets_a_slower_and_shorter_sighted_farmer() -> void:
+	var last_speed: float = 0.0
+	var last_sight: float = 0.0
+	for count: int in [1, 2, 3, 4]:
+		_farmer.tune_for_team(count)
+		assert_almost_eq(_farmer.chase_speed, Farmer.HURRY * 1.5 * DifficultyTable.pace_for(count), 0.01, "run, %d" % count)
+		assert_almost_eq(_farmer.sight_dark, FarmsteadFarmer.EYES_DARK * DifficultyTable.sight_for(count), 0.01, "sight, %d" % count)
+		assert_almost_eq(_farmer.sight_half_angle, FarmsteadFarmer.EYES_HALF * DifficultyTable.sight_for(count), 0.01, "angle, %d" % count)
+		assert_gt(_farmer.chase_speed, last_speed, "faster with %d" % count)
+		assert_gt(_farmer.sight_lit, last_sight, "farther with %d" % count)
+		last_speed = _farmer.chase_speed
+		last_sight = _farmer.sight_lit
+	_farmer.tune_for_team(1)
+	assert_between(_farmer.chase_speed, 3.9, 4.4, "solo: slower than a sprint (5.2), faster than a walk (3.74)")
+	assert_between(_farmer.sight_dark / FarmsteadFarmer.EYES_DARK, 0.6, 0.7, "solo sees 60-70 % as far")
+	assert_false(_farmer.sees_player(Vector3(0.0, 0.0, -25.0), false, false), "solo: not 25 m off in the dark")
+
+
+## The host counts the living players; a new count is taken between two hunts, never under a chase.
+func test_he_counts_the_living_and_never_changes_under_a_chase() -> void:
+	await wait_physics_frames(2)
+	assert_eq(_farmer.team, 1, "one player")
+	var friend: Player = _friend(YARD + Vector3(-30.0, 0.1, 0.0))
+	await wait_physics_frames(2)
+	assert_eq(_farmer.team, 2, "a friend joined")
+	friend.is_dead = true
+	await wait_physics_frames(2)
+	assert_eq(_farmer.team, 1, "the dead do not count")
+	friend.is_dead = false
+	_farmer.selector.current = 1
+	_farmer._enter(Zorka.State.CHASE, 0.0)
+	await wait_physics_frames(2)
+	assert_eq(_farmer.team, 1, "not under a chase")
+	_farmer._enter(Zorka.State.PATROL, 0.0)
+	await wait_physics_frames(2)
+	assert_eq(_farmer.team, 2, "after it")
+
+
+## Owner's playtest of 2026-12-21: he stopped in a chase without having caught anybody. He lunged from a standing
+## wind-up and stood again to recover; now the lunge is a burst on the run.
+func test_his_lunge_never_stops_him() -> void:
+	_farmer.global_position = YARD
+	_player.global_position = YARD + Vector3(0.0, 0.1, -6.0)
+	_farmer.rotation.y = 0.0
+	_farmer.selector.current = 1
+	_farmer.set(&"_last_known", _player.global_position)
+	_farmer._enter(Zorka.State.CHASE, 0.0)
+	var lunged: bool = false
+	for tick: int in 120:
+		# The player backs away at a sprint, straight ahead of him.
+		_player.global_position += Vector3(0.0, 0.0, -5.2 / 60.0)
+		_player.velocity = Vector3.ZERO
+		await wait_physics_frames(1)
+		if _level.carry.is_on():
+			break
+		assert_false(_farmer.state in [Zorka.State.WINDUP, Zorka.State.RECOVER], "no standing wind-up or recovery")
+		lunged = lunged or _farmer.is_lunging()
+	assert_true(lunged, "he did lunge")
+
+
+## Out of sight he does not stand where he saw them last and wait: for a moment he still knows where they ran.
+func test_out_of_sight_he_goes_after_them_for_a_moment() -> void:
+	_farmer.global_position = YARD
+	_player.global_position = YARD + Vector3(0.0, 0.1, 12.0)
+	_farmer.selector.current = 1
+	_farmer.set(&"_last_known", YARD + Vector3(0.0, 0.0, -12.0))
+	_farmer._enter(Zorka.State.CHASE, 0.0)
+	_farmer.set(&"_lost_for", 0.5)
+	var goal: Vector3 = _farmer._chase_goal(_player, false)
+	assert_almost_eq(goal, _player.global_position, Vector3.ONE * 0.01, "a hunch: where they really are")
+	_farmer.set(&"_lost_for", FarmsteadFarmer.HUNCH_SECONDS + 0.5)
+	_farmer.set(&"_last_known", YARD + Vector3(0.5, 0.0, 0.0))
+	_farmer._chase_goal(_player, false)
+	assert_eq(_farmer.state, Zorka.State.SEARCH, "arrived where he lost them: he looks round at once")
 
 
 func test_nothing_makes_him_vanish() -> void:
@@ -375,3 +454,14 @@ func test_creeping_behind_him_goes_unnoticed() -> void:
 	assert_true(_farmer._has_line_of_sight(_player))
 	(_player.get_node(^"%Stance") as Stance).is_crouched = true
 	assert_false(_farmer._has_line_of_sight(_player))
+
+
+## Whoever is in a cage is no prey: the one left free meets a farmer tuned for one.
+func test_the_caged_do_not_count() -> void:
+	var friend: Player = _friend(YARD + Vector3(-30.0, 0.1, 0.0))
+	await wait_physics_frames(2)
+	assert_eq(_farmer.team, 2)
+	_farmer.is_out_of_play = func(peer: int) -> bool: return peer == FRIEND
+	await wait_physics_frames(2)
+	assert_eq(_farmer.team, 1, "the friend is caged")
+	friend.queue_free()

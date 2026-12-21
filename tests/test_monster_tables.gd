@@ -68,3 +68,17 @@ func test_a_pause_is_shorter_in_a_harder_chapter() -> void:
 	var neutral: float = director.pause_seconds(0.5)
 	director.escalation.reset(4)
 	assert_almost_eq(director.pause_seconds(0.5), neutral * 0.75, 0.001)
+
+
+## Monster speed and sight follow the living team: full with four, solo 75 % of the speed and 65 % of the sight.
+func test_monster_pace_and_sight_grow_with_the_team() -> void:
+	assert_almost_eq(DifficultyTable.pace_for(4), 1.0, 0.001)
+	assert_almost_eq(DifficultyTable.sight_for(4), 1.0, 0.001)
+	assert_between(DifficultyTable.pace_for(1), 0.75, 0.8, "solo speed")
+	assert_between(DifficultyTable.sight_for(1), 0.6, 0.7, "solo sight")
+	for count: int in [2, 3, 4]:
+		assert_gt(DifficultyTable.pace_for(count), DifficultyTable.pace_for(count - 1))
+		assert_gt(DifficultyTable.sight_for(count), DifficultyTable.sight_for(count - 1))
+	assert_eq(DifficultyTable.pace_for(0), DifficultyTable.pace_for(1), "nobody counts as one")
+	assert_eq(DifficultyTable.pace_for(7), DifficultyTable.pace_for(4), "more counts as four")
+	assert_eq(DifficultyTable.for_players(2).monster_pace, DifficultyTable.pace_for(2))

@@ -410,7 +410,7 @@ func _process(delta: float) -> void:
 	_update_form()
 	if multiplayer.is_server():
 		return
-	global_transform = global_transform.interpolate_with(_target_pose, clampf(delta * 12.0, 0.0, 1.0))
+	_follow_host_poses()
 	# The client's body plays the decay by itself; the face on the ground melts with it.
 	combat = form != null and form.is_combat()
 	_update_face()
@@ -943,17 +943,30 @@ func _chase(candidates: Array[Dictionary], delta: float) -> void:
 			_enter(State.SEARCH, difficulty.search_seconds)
 			return
 	var ride: Vehicle = Vehicle.of_peer(selector.current, get_tree())
-	_walk_to(_last_known, chase_speed_for(hunt_speed() * speed_scale, ride.speed if ride != null else 0.0), delta)
+	var goal: Vector3 = _chase_goal(target, sees)
+	if state != State.CHASE:
+		return
+	_walk_to(goal, chase_speed_for(hunt_speed() * speed_scale, ride.speed if ride != null else 0.0), delta)
 	if target != null and _can_reach(target):
 		_catch(target)
 		return
 	if target != null and sees and _clock >= _next_charge_at:
-		var gap: float = _flat_distance(target.global_position)
-		if gap >= charge_min_range and gap <= charge_max_range and not _decay_blocks_charge(gap):
-			_charge_direction = (target.global_position - global_position) * Vector3(1.0, 0.0, 1.0)
-			_charge_direction = _charge_direction.normalized()
-			_next_charge_at = _clock + CHARGE_COOLDOWN
-			_enter(State.WINDUP, WINDUP_SECONDS)
+		_consider_charge(target)
+
+
+## Where the chase runs to this tick: where the hunted one was last seen. A monster may know better (the farmer).
+func _chase_goal(_target: Player, _sees: bool) -> Vector3:
+	return _last_known
+
+
+## Seen and near enough: she lowers her head for the charge.
+func _consider_charge(target: Player) -> void:
+	var gap: float = _flat_distance(target.global_position)
+	if gap >= charge_min_range and gap <= charge_max_range and not _decay_blocks_charge(gap):
+		_charge_direction = (target.global_position - global_position) * Vector3(1.0, 0.0, 1.0)
+		_charge_direction = _charge_direction.normalized()
+		_next_charge_at = _clock + CHARGE_COOLDOWN
+		_enter(State.WINDUP, WINDUP_SECONDS)
 
 
 func _charge(delta: float) -> void:
@@ -1792,6 +1805,53 @@ const STALE_POSE_MSEC: int = 200
 var _poses_from: int = 0
 
 
+## A client: the poses of the host are shown a moment late, blended between the two around that moment, every frame.
+## Chasing the newest pose instead cut every corner through the wall beside it and stuttered (docs/TECH_ARCHITECTURE.md
+## 5.6, the players do the same). It runs in `_process`, never in the physics step: a story may switch a monster's physics
+## off on every peer (chapter 4 parks her so) and she must still follow the host. The body is placed by hand every frame,
+## so physics interpolation is off for it on a client.
+const HOST_POSE_DELAY: float = 0.1
+## Farther than this between two poses is a jump to another place, not a step.
+const HOST_POSE_JUMP: float = 4.0
+var _host_pose_times: PackedFloat64Array = []
+var _host_poses: Array[Transform3D] = []
+var _host_pose_last: Transform3D = Transform3D.IDENTITY
+
+
+func _buffer_pose(where: Transform3D) -> void:
+	if not _host_poses.is_empty() and _host_poses[-1].origin.distance_to(where.origin) > HOST_POSE_JUMP:
+		_host_pose_times.clear()
+		_host_poses.clear()
+	_host_pose_times.append(Time.get_ticks_usec() / 1000000.0)
+	_host_poses.append(where)
+	_host_pose_last = where
+
+
+## A client, every physics step: where the host had her a moment ago. A pose set by hand (`snap_to`, a level that
+## places her) is taken at once.
+func _follow_host_poses() -> void:
+	if physics_interpolation_mode != Node.PHYSICS_INTERPOLATION_MODE_OFF:
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if _target_pose != _host_pose_last:
+		_host_pose_times.clear()
+		_host_poses.clear()
+		_host_pose_last = _target_pose
+		global_transform = _target_pose
+		reset_physics_interpolation()
+		return
+	if _host_poses.is_empty():
+		return
+	var shown: float = Time.get_ticks_usec() / 1000000.0 - HOST_POSE_DELAY
+	while _host_poses.size() > 2 and _host_pose_times[1] <= shown:
+		_host_pose_times.remove_at(0)
+		_host_poses.remove_at(0)
+	if _host_poses.size() == 1:
+		global_transform = _host_poses[0]
+		return
+	var weight: float = clampf(inverse_lerp(_host_pose_times[0], _host_pose_times[1], shown), 0.0, 1.0)
+	global_transform = _host_poses[0].interpolate_with(_host_poses[1], weight)
+
+
 ## A client: she is here from now on, without a glide from where she was.
 func snap_to(at: Vector3, yaw: float) -> void:
 	global_position = at
@@ -1805,6 +1865,7 @@ func snap_to(at: Vector3, yaw: float) -> void:
 func _apply_pose(where: Transform3D, new_state: int, bell: bool) -> void:
 	if Time.get_ticks_msec() >= _poses_from:
 		_target_pose = where
+		_buffer_pose(where)
 	state = new_state as State
 	bell_ringing = bell
 	visible = state != State.BACKSTAGE and not is_kept_hidden
