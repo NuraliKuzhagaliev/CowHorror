@@ -42,7 +42,7 @@ func room_used() -> int:
 
 
 ## False if there is no room, or the hands are already full with something heavy. `takes_room` false (the camcorder):
-## into the free hand, else into the backpack whatever is in it.
+## straight into the backpack whatever is in it, never into the hand.
 func add(item: String, is_heavy: bool, takes_room: bool = true) -> bool:
 	if item == "" or heavy != "" or has(item):
 		return false
@@ -51,10 +51,12 @@ func add(item: String, is_heavy: bool, takes_room: bool = true) -> bool:
 		return true
 	if not takes_room:
 		free_items[item] = true
+		backpack.append(item)
+		return true
 	if hand == "":
 		hand = item
 		return true
-	if takes_room and room_used() >= CAPACITY:
+	if room_used() >= CAPACITY:
 		return false
 	backpack.append(item)
 	return true

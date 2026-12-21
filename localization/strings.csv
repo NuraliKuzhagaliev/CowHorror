@@ -293,7 +293,6 @@ SCREEN_WINDOW,Window: %s,Окно: %s
 SCREEN_EDITOR,Set by the Godot editor,Задаёт редактор Godot
 ACT_BACKPACK,Backpack,Рюкзак
 UI_BACKPACK,Backpack,Рюкзак
-UI_BACKPACK_COUNT,"[%s] Backpack %d/%d","[%s] Рюкзак %d/%d"
 UI_HAND,In the hand,В руке
 UI_HAND_EMPTY,Empty hands,Руки пусты
 UI_BACKPACK_EMPTY,The backpack is empty.,Рюкзак пуст.

@@ -38,6 +38,8 @@ func _camcorder() -> WorldItem:
 	camcorder.data = CAMCORDER
 	_level.add_child(camcorder)
 	_player.inventory.pick_up(camcorder)
+	# Picked up into the backpack; the TV wants it in the hand.
+	_player.inventory.ask_take_out(camcorder)
 	return camcorder
 
 

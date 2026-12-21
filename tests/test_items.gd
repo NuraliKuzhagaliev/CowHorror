@@ -71,7 +71,8 @@ func test_a_full_backpack_still_takes_the_hands_thing_back_only_if_it_takes_no_r
 	assert_true(model.put_away(), "the camcorder goes back although the backpack is full")
 	var empty: InventoryModel = InventoryModel.new()
 	empty.add("camcorder", false, false)
-	assert_eq(empty.hand, "camcorder", "into a free hand, ready to film")
+	assert_eq(empty.hand, "", "never into the hand on pickup, even a free one")
+	assert_true(empty.backpack.has("camcorder"))
 
 
 func test_a_heavy_item_takes_both_hands() -> void:

@@ -152,8 +152,9 @@ func _show_inventory(inventory: Inventory) -> void:
 	if not is_inside_tree():
 		return
 	var item: WorldItem = inventory.held_item()
-	var line: String = tr("UI_BACKPACK_COUNT") % [
-		ControlBindings.label_of(Inventory.BACKPACK_ACTION), inventory.model.room_used(), InventoryModel.CAPACITY,
+	var line: String = "[%s] %s %d/%d" % [
+		ControlBindings.label_of(Inventory.BACKPACK_ACTION), tr("UI_BACKPACK"), inventory.model.room_used(),
+		InventoryModel.CAPACITY,
 	]
 	_slots.show_hand(tr(item.data.name_key) if item != null else "", inventory.model.heavy != "", line)
 

@@ -138,7 +138,7 @@ func _fill() -> void:
 	var heavy: WorldItem = inventory.held_item() if inventory.model.heavy != "" else null
 	var in_hand: WorldItem = inventory.hand_item()
 	if heavy != null:
-		_hand.text = tr("UI_BACKPACK_HEAVY") % tr(heavy.data.name_key)
+		_hand.text = _filled("UI_BACKPACK_HEAVY", tr(heavy.data.name_key))
 	else:
 		_hand.text = tr(in_hand.data.name_key) if in_hand != null else tr("UI_HAND_EMPTY")
 	_hand.disabled = heavy != null or in_hand == null
@@ -163,7 +163,13 @@ func _fill() -> void:
 			cell.text = "—"
 			cell.disabled = true
 		_grid.add_child(cell)
-	_help.text = tr("UI_BACKPACK_HELP") % key
+	_help.text = _filled("UI_BACKPACK_HELP", key)
+
+
+## A translated line with its one blank filled; a missing translation (the bare key) is shown as it is.
+func _filled(line_key: String, value: String) -> String:
+	var line: String = tr(line_key)
+	return line % value if line.contains("%s") else line
 
 
 func _on_hand() -> void:

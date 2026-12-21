@@ -142,6 +142,8 @@ func _pick_up_later() -> void:
 	await get_tree().physics_frame
 	if is_instance_valid(player) and is_instance_valid(camcorder):
 		player.inventory.pick_up(camcorder)
+		# It goes into the backpack; the lab films with it, so it comes out into the hand.
+		player.inventory.ask_take_out(camcorder)
 
 
 func _add_box(parent: Node3D, box_name: String, size: Vector3, at: Vector3, colour: Color) -> MeshInstance3D:
