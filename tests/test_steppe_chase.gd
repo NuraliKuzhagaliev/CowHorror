@@ -1,0 +1,262 @@
+extends GutTest
+## Chapter 1, the chase from the bikes (owner, 2026-12-22): she comes when the last of them is on a bike, the lamps burst
+## over her, a rider stays just ahead of her and one who stops is hers; near the herd she is gone, bursts out of its far
+## end as stage 3.5, throws the cows aside with physics, "turn right" shows; a retry puts everything back.
+
+var _level: Node3D
+
+
+func before_each() -> void:
+	_level = add_child_autofree(load("res://levels/steppe_road/steppe_road.tscn").instantiate())
+	await wait_seconds(0.4)
+
+
+func _story() -> SteppeStory:
+	return _level.get(&"story") as SteppeStory
+
+
+func _mark(name_of: String) -> Vector3:
+	return SteppeKit.marker(_level.get(&"steppe") as Node3D, name_of)
+
+
+func _player_at(at: Vector3, peer: int = 1) -> Player:
+	var player: Player = (load("res://game/player/player.tscn") as PackedScene).instantiate() as Player
+	player.name = str(peer)
+	player.set_multiplayer_authority(peer)
+	add_child_autofree(player)
+	player.global_position = at
+	return player
+
+
+func _tick(story: SteppeStory, seconds: float) -> void:
+	for step: int in int(seconds * 20.0):
+		story.tick(0.05)
+
+
+func _bike_near(at: Vector3) -> Vehicle:
+	var best: Vehicle = null
+	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
+		var bike: Vehicle = node as Vehicle
+		if best == null or bike.global_position.distance_to(at) < best.global_position.distance_to(at):
+			best = bike
+	return best
+
+
+## On the road after the tape, on a bike.
+func _riding(story: SteppeStory, at: Vector3) -> Player:
+	var player: Player = _player_at(at + Vector3(0.0, 0.4, 0.0))
+	await wait_physics_frames(4)
+	story.set_physics_process(false)
+	story.enter_walk_for_test()
+	var bike: Vehicle = _bike_near(at)
+	bike.global_position = at + Vector3(0.0, 0.3, 0.0)
+	bike.seat(player)
+	await wait_physics_frames(2)
+	return player
+
+
+func test_she_comes_only_when_the_last_of_them_is_on_a_bike() -> void:
+	var story: SteppeStory = _story()
+	var player: Player = _player_at(_mark("marker_bikes_parked") + Vector3(0.0, 0.4, 3.0))
+	await wait_physics_frames(4)
+	story.set_physics_process(false)
+	story.enter_walk_for_test()
+	_tick(story, 0.2)
+	assert_false(story.chase.is_on(), "on foot she stays where she stands")
+	_bike_near(player.global_position).seat(player)
+	await wait_physics_frames(2)
+	_tick(story, 0.1)
+	assert_true(story.chase.is_on(), "the last one is on a bike: she comes")
+	assert_eq(story.chase.phase, SteppeChase.Phase.ROAD)
+	assert_true(story.cow.visible)
+	assert_eq(story.cow.mode, N1Zorka.Mode.DRIVE, "she runs")
+	assert_almost_eq(story.get(&"_retry_at") as Vector3, _mark("marker_bikes_parked"), Vector3.ONE * 0.01, "a catch starts again at the bikes")
+
+
+func test_a_rider_stays_just_ahead_and_one_who_stops_is_hers() -> void:
+	var chase: SteppeChase = _story().chase
+	assert_almost_eq(chase.pace_for(8.0, SteppeChase.GAP, 0.0), 8.0, 0.01, "at her gap she rides as fast as they do")
+	assert_lt(chase.pace_for(8.0, 4.0, 0.0), 8.0, "nearer, she falls back a little: a rider is never caught")
+	assert_gt(chase.pace_for(8.0, 30.0, 0.0), 8.0 + 5.0, "far behind she closes up fast")
+	assert_lte(chase.pace_for(20.0, 40.0, 0.0), SteppeChase.TOP_SPEED)
+	assert_eq(chase.pace_for(0.0, 4.0, SteppeChase.STOP_GRACE), SteppeChase.LUNGE_SPEED, "whoever stops is run down")
+	var story: SteppeStory = _story()
+	var player: Player = await _riding(story, _mark("marker_bikes_parked") + Vector3(30.0, 0.0, 0.0))
+	_tick(story, 0.1)
+	story.cow.global_position = player.global_position + Vector3(-6.0, 0.0, 0.0)
+	var caught: Array[Player] = []
+	story.chase.caught.connect(func(who: Player) -> void: caught.append(who))
+	for step: int in 80:
+		story.tick(0.05)
+		story.cow.advance(0.05)
+		if not caught.is_empty():
+			break
+	assert_eq(caught.size(), 1, "the bike stood still: she has him")
+	assert_null(Vehicle.of_peer(1, get_tree()), "and off the bike")
+
+
+func test_the_lamps_burst_as_she_runs_under_them() -> void:
+	var story: SteppeStory = _story()
+	assert_gt(story.chase.lamp_count(), 5, "the road has its lamps")
+	var player: Player = await _riding(story, Vector3(200.0, 6.9, -2.5))
+	_tick(story, 0.1)
+	assert_eq(story.chase.lamps_burst, 0)
+	story.cow.global_position = Vector3(176.0, story.cow.global_position.y, -1.0)
+	story.chase.tick(0.05, [player])
+	assert_eq(story.chase.lamps_burst, 1, "the lamp over her")
+	await wait_seconds(0.4)
+	var dark: int = 0
+	for node: Node in (_level.get(&"steppe") as Node3D).find_children("light_s_l3_05", "Node3D", true, false):
+		for light: Node in node.find_children("*", "Light3D", true, false):
+			dark += 0 if (light as Light3D).visible else 1
+	assert_eq(dark, 1, "is dark")
+
+
+func test_near_the_herd_she_is_gone_and_bursts_out_of_its_far_end_as_stage_three_and_a_half() -> void:
+	var story: SteppeStory = _story()
+	var player: Player = await _riding(story, Vector3(250.0, 6.9, -3.0))
+	_tick(story, 0.1)
+	player.rotation.y = -PI / 2.0
+	player.global_position = Vector3(275.0, 6.9, -3.0)
+	story.chase.tick(0.05, [player])
+	assert_eq(story.chase.phase, SteppeChase.Phase.AHEAD, "unseen behind them, she is gone")
+	assert_false(story.cow.visible)
+	player.global_position = Vector3(308.0, 6.9, -3.0)
+	story.chase.tick(0.05, [player])
+	assert_eq(story.chase.phase, SteppeChase.Phase.BURST)
+	assert_true(story.cow.visible)
+	assert_gt(story.cow.global_position.x, 348.0, "beyond the far end of the herd")
+	assert_eq(story.cow.leg_length, Zorka.GIANT_LEGS, "with her huge legs")
+	assert_gt(story.cow.form.decay_direction(), 0, "she changes")
+	for step: int in int((ZorkaCombat.TOTAL + 0.5) * 20.0):
+		story.chase.tick(0.05, [player])
+		await wait_process_frames(1)
+		story.cow.form.decay_time = minf(story.cow.form.decay_time + 0.05, ZorkaCombat.TOTAL)
+	assert_true(story.cow.is_in_tentacle_form())
+	assert_eq(story.chase.phase, SteppeChase.Phase.RUN, "and comes for them")
+
+
+func test_the_cows_in_her_way_fly_aside_and_get_up_where_they_fell() -> void:
+	var story: SteppeStory = _story()
+	var player: Player = await _riding(story, Vector3(300.0, 6.9, -3.0))
+	_tick(story, 0.1)
+	var one: HerdCow = story.herd[0]
+	var home: Vector3 = one.global_position
+	story.cow.global_position = home + Vector3(3.0, 0.0, 0.0)
+	story.cow.rotation.y = PI / 2.0
+	var flung: HerdCow = story.scatter.scatter_around()
+	assert_eq(flung, one, "the cow at her legs")
+	assert_true(one.get_parent() is RigidBody3D, "flies as a body")
+	assert_gt(story.scatter.shied, 0, "the others shy")
+	await wait_seconds(0.5)
+	assert_gt(one.global_position.distance_to(home), 1.5, "it is thrown")
+	await wait_seconds(HerdScatter.FLIGHT_SECONDS)
+	assert_false(one.get_parent() is RigidBody3D, "down: the host's pose for every peer")
+	assert_gt(one.global_position.distance_to(home), 3.0, "away from where it stood")
+	await wait_seconds(HerdScatter.LIE_SECONDS + HerdScatter.GET_UP_SECONDS + 0.3)
+	assert_gt(one.global_basis.y.dot(Vector3.UP), 0.95, "on its legs again")
+	assert_not_null(player)
+
+
+func test_a_retry_puts_back_the_bikes_the_herd_the_lamps_and_her_own_legs() -> void:
+	var story: SteppeStory = _story()
+	var homes: Dictionary[HerdCow, Vector3] = {}
+	for one: HerdCow in story.herd:
+		homes[one] = one.global_position
+	var player: Player = await _riding(story, Vector3(200.0, 6.9, -2.5))
+	_tick(story, 0.1)
+	story.cow.global_position = Vector3(176.0, story.cow.global_position.y, -1.0)
+	story.chase.tick(0.05, [player])
+	story.scatter._toss(0, Vector3(6.0, 4.0, 0.0), Vector3(0.0, 0.0, 3.0))
+	story.cow.set_leg_length(Zorka.GIANT_LEGS)
+	story.cow.global_position = player.global_position + Vector3(-1.0, 0.0, 0.0)
+	story.chase.tick(0.05, [player])
+	assert_true(story.get(&"_restarting"), "solo, a catch starts again")
+	await wait_seconds(SteppeStory.RETRY_AFTER + 0.4)
+	assert_eq(story.chase.phase, SteppeChase.Phase.READY)
+	assert_eq(story.phase, SteppeStory.Phase.WALK)
+	assert_eq(story.cow.leg_length, 0.0)
+	assert_eq(story.chase.lamps_burst, 0)
+	for one: HerdCow in story.herd:
+		assert_almost_eq(one.global_position, homes[one], Vector3.ONE * 0.01, str(one.name))
+	var parked: int = 0
+	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
+		var bike: Vehicle = node as Vehicle
+		parked += 1 if bike.global_position.distance_to(_mark("marker_bikes_parked")) < 14.0 else 0
+		assert_gt(bike.global_position.distance_to(player.global_position), 2.0, "%s not on top of the player" % bike.name)
+	assert_eq(parked, 4, "the bikes are back at the parking place")
+
+
+func test_at_a_watch_point_she_flickers_out_before_their_eyes() -> void:
+	var player: Player = _player_at(_mark("trigger_camlock_02") + Vector3(0.0, 0.3, 0.0))
+	await wait_physics_frames(4)
+	var story: SteppeStory = _story()
+	story.set_physics_process(false)
+	story.stage.cut_to(player.global_position + Vector3(0.0, 0.0, -20.0), player.global_position)
+	await wait_physics_frames(2)
+	assert_true(story.cow.visible)
+	story.scatter.flicker_away()
+	var blinked: bool = false
+	for frame: int in 30:
+		await wait_physics_frames(1)
+		blinked = blinked or not story.cow.form.visible
+	assert_true(blinked, "she blinks")
+	await wait_seconds(HerdScatter.FLICKER_SECONDS)
+	assert_false(story.cow.visible, "and is gone")
+	assert_true(story.cow.form.visible, "her body is whole again for the next time")
+
+
+## She flickers out while the story already wants her elsewhere (the silhouette after the tape): she comes there.
+func test_a_flicker_keeps_the_next_wish() -> void:
+	var player: Player = _player_at(_mark("trigger_camlock_02") + Vector3(0.0, 0.3, 0.0))
+	await wait_physics_frames(4)
+	var story: SteppeStory = _story()
+	story.set_physics_process(false)
+	story.stage.cut_to(player.global_position + Vector3(0.0, 0.0, -20.0), player.global_position)
+	story.scatter.flicker_away()
+	story.stage.appear(_mark("marker_cow_silhouette"), _mark("marker_bikes_parked"))
+	await wait_seconds(HerdScatter.FLICKER_SECONDS + 0.2)
+	assert_ne(story.stage.phase, CowStage.Phase.GONE, "the silhouette is still wanted")
+
+
+## Three or four of them, one is caught and dies: the others ride on, and so does she.
+func test_after_a_kill_the_team_survives_the_chase_goes_on() -> void:
+	var story: SteppeStory = _story()
+	var player: Player = await _riding(story, Vector3(200.0, 6.9, -2.5))
+	_tick(story, 0.1)
+	story.chase._catch(player)
+	assert_eq(story.chase.phase, SteppeChase.Phase.HELD)
+	assert_true(story.chase.is_on(), "held over the body: the old road logic stays out of it")
+	story.chase.resume()
+	assert_eq(story.chase.phase, SteppeChase.Phase.ROAD, "and on as she was")
+
+
+## A bike was wrecked: the last whole bike taken is enough.
+func test_with_a_wrecked_bike_the_riders_there_are_count() -> void:
+	var story: SteppeStory = _story()
+	var rider: Player = _player_at(_mark("marker_bikes_parked") + Vector3(0.0, 0.4, 3.0))
+	var walker: Player = _player_at(_mark("marker_bikes_parked") + Vector3(0.0, 0.4, 6.0), 2)
+	await wait_physics_frames(4)
+	_bike_near(rider.global_position).seat(rider)
+	await wait_physics_frames(2)
+	assert_false(SteppeChase.all_riding([rider, walker] as Array[Player], get_tree()), "a whole bike stands free")
+	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
+		var bike: Vehicle = node as Vehicle
+		if not bike.carries(1):
+			bike.hurt(1000.0)
+	await wait_physics_frames(2)
+	assert_true(SteppeChase.all_riding([rider, walker] as Array[Player], get_tree()), "no whole bike is left for the other")
+
+
+## A cow ahead of her on her line is not shied off from 12 m: it waits for her legs and flies.
+func test_a_cow_in_her_way_is_thrown_not_shied() -> void:
+	var story: SteppeStory = _story()
+	await _riding(story, Vector3(300.0, 6.9, -3.0))
+	_tick(story, 0.1)
+	var one: HerdCow = story.herd[0]
+	story.cow.rotation.y = PI / 2.0
+	story.cow.global_position = one.global_position + Vector3(10.0, 0.0, 0.0)
+	story.scatter.scatter_around()
+	assert_true(one.visible and not one.get_parent() is RigidBody3D, "ahead on her line at 10 m: left standing")
+	story.cow.global_position = one.global_position + Vector3(4.0, 0.0, 0.0)
+	assert_eq(story.scatter.scatter_around(), one, "thrown when her legs reach it")

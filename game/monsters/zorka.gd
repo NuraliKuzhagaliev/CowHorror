@@ -1732,6 +1732,26 @@ func reach_for(target: Node3D) -> void:
 		form.reach_for(target)
 
 
+## Stage 3.5 (owner, 2026-12-22): her tentacle form with the four flesh legs `metres` long (0 = her own legs). Host:
+## on every peer, and for anybody who joins later.
+const GIANT_LEGS: float = 5.0
+var leg_length: float = 0.0
+
+
+func set_leg_length(metres: float) -> void:
+	if multiplayer.is_server():
+		_apply_leg_length.rpc(metres)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_leg_length(metres: float) -> void:
+	if not is_finite(metres) or metres < 0.0 or metres > 20.0:
+		return
+	leg_length = metres
+	if form != null:
+		form.set_leg_length(metres)
+
+
 ## Brings the grabbing tentacles back (every peer when called on the host).
 func retract() -> void:
 	if multiplayer.is_server():

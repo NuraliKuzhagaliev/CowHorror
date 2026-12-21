@@ -300,3 +300,4 @@ UI_BACKPACK_HELP,"Click a thing to take it in the hand, click the hand to put it
 UI_BACKPACK_FREE,no room taken,не занимает места
 UI_BACKPACK_HEAVY,Both hands are busy: %s,Обе руки заняты: %s
 MSG_BACKPACK_FULL,The backpack is full.,Рюкзак полон.
+FR_HINT_TURN_RIGHT,"Turn right, into the corn!","Направо, в кукурузу!"

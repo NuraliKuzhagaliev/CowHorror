@@ -72,11 +72,12 @@ const RETRY_AFTER: float = 1.4
 const CALM_AFTER_RETRY: float = 1.5
 ## A kill scene that never reports back is given up on.
 const KILL_LIMIT: float = 20.0
-## The herd breaks when somebody comes this near to the turn; a retry starts this far back along the road.
-const STAMPEDE_REACH: float = 8.0
-const STAMPEDE_RETRY: Vector3 = Vector3(-24.0, 0.0, 1.0)
-## After a kill that the team survives she stays over the body so long, then goes.
-const STAMPEDE_AFTER_KILL: float = 9.0
+## After a kill in the chase that the team survives she stays over the body so long, then goes.
+const CHASE_AFTER_KILL: float = 9.0
+## A retry of the chase puts the bikes back in a file along the road, this far apart, starting this far ahead of the
+## parking place where the team stands (never on top of anybody).
+const BIKE_SPACING: float = 2.6
+const BIKES_AHEAD: float = 4.0
 ## She cannot get to them (something is in the way): the charge is over, and for so long she makes off instead of trying
 ## again from the same place.
 const CHARGE_LIMIT: float = 8.0
@@ -109,8 +110,10 @@ var cow: N1Zorka
 ## How she comes and goes: never in anybody's view.
 var stage: CowStage
 var herd: Array[HerdCow] = []
-## One of the herd breaks out and runs them down into the corn (`HerdStampede`).
-var stampede: HerdStampede
+## The herd when she comes through it, and her flicker at the watch points (`HerdScatter`).
+var scatter: HerdScatter
+## Back on the bikes after the tape: she runs them down the road, out of the herd and through the corn (`SteppeChase`).
+var chase: SteppeChase
 ## The camera of the tree is watched.
 var tape_seen: bool = false
 
@@ -182,8 +185,7 @@ func _ready() -> void:
 			"marker_field_to_farm", "marker_slide_down_04", "marker_slide_bottom_04", "marker_tree_friend_goes",
 			"trigger_cow_resist", "trigger_cow_kill", "trigger_herd_warn", "trigger_herd_kill", "trigger_field_enter",
 			"event_tree_camcorder", "marker_cow_watch_01", "marker_cow_watch_02", "marker_cow_watch_03",
-			"marker_cow_watch_04", "trigger_camlock_02", "trigger_camlock_03", "trigger_camlock_04", "path_swath_01", FARM_MARK,
-			"trigger_herd_cow_burst", "trigger_turn_right_field", "path_field_guide_03"]:
+			"marker_cow_watch_04", "trigger_camlock_02", "trigger_camlock_03", "trigger_camlock_04", "path_swath_01", FARM_MARK]:
 		_marks[point] = SteppeKit.marker(_steppe, point)
 	clues = RoadClues.create(_level, _steppe, _marks["event_tree_camcorder"])
 	clues.camera_taken.connect(_on_camera_taken)
@@ -200,9 +202,10 @@ func _ready() -> void:
 	add_to_group(&"stateful")
 	_build_taking()
 	_build_herd()
-	stampede = HerdStampede.create(self, cow, stage, herd)
-	stampede.corn_line = _marks["path_field_guide_03"].z
-	stampede.caught.connect(_on_stampede_caught)
+	scatter = HerdScatter.create(self, cow, stage, herd)
+	chase = SteppeChase.create(self, cow, stage, scatter, narrator, _steppe)
+	chase.turn = SteppeKit.marker(_steppe, "trigger_turn_right_field")
+	chase.caught.connect(_on_chase_caught)
 	_retry_at = _marks["marker_group_wait"]
 
 
@@ -264,6 +267,7 @@ func _on_peer(peer_id: int) -> void:
 		if taking != null:
 			taking.send_state(peer_id)
 		_apply_cow.rpc_id(peer_id, cow.visible, cow.global_position, cow.rotation.y)
+		chase.send_state(peer_id)
 
 
 func _physics_process(delta: float) -> void:
@@ -547,6 +551,8 @@ func _tape_over() -> void:
 
 
 func _after(team: Array[Player], delta: float) -> void:
+	if _chase_begins(team):
+		return
 	if _watch_over(team, delta) or phase_time >= AFTER_LIMIT:
 		narrator.player_line("FR_LOOKED", _marks["marker_tree_evidence"])
 		_retry_at = _marks["marker_bikes_parked"]
@@ -580,20 +586,19 @@ func _walk(team: Array[Player], delta: float) -> void:
 	_rest = maxf(_rest - delta, 0.0)
 	if _restarting or _calm > 0.0:
 		return
-	if stampede.phase == HerdStampede.Phase.READY and _herd_is_near(team):
-		_begin_stampede(team)
+	_chase_begins(team)
 	if _any_within(team, _marks["trigger_field_enter"], TRIGGER_REACH):
-		if not stampede.is_on():
+		if not chase.is_on():
 			_let_her_go()
 		_enter(Phase.FIELD)
-		if stampede.phase == HerdStampede.Phase.READY:
+		if not chase.is_on():
 			_retry_at = _marks["path_swath_01"]
 		narrator.player_line("FR_FIELD", _marks["trigger_field_enter"])
 		if ChapterDirector.current != null:
 			ChapterDirector.current.expect_next_level(1)
 		return
-	if stampede.is_on():
-		stampede.tick(delta, team)
+	if chase.is_on():
+		chase.tick(delta, team)
 		return
 	_charge_step(team, delta)
 	if _charging or _restarting:
@@ -634,11 +639,8 @@ func _camlock_watchers(team: Array[Player], delta: float) -> void:
 
 
 func _field(team: Array[Player], delta: float) -> void:
-	if stampede.phase == HerdStampede.Phase.READY and not _restarting and phase_time > 1.0:
-		# They came down to the field some other way: she comes for them all the same, from farther off.
-		_begin_stampede(team, HerdStampede.FROM_FIELD)
-	if stampede.is_on():
-		stampede.tick(delta, team)
+	if chase.is_on():
+		chase.tick(delta, team)
 	if _restarting:
 		return
 	if not _watched.get("04", false) and _any_within(team, _marks["trigger_camlock_04"], CAMLOCK_REACH):
@@ -682,39 +684,37 @@ func _hide_cow() -> void:
 ## Host: she goes, unseen or on her own legs.
 func _let_her_go() -> void:
 	_forget_the_hunt()
-	if stampede != null:
-		stampede.end()
+	if chase != null:
+		chase.end()
 	stage.leave()
 
 
 # ---- the herd breaks ---------------------------------------------------------------------------------------
 
-## Somebody is at the turn to the field, where the herd stands on the road ahead.
-func _herd_is_near(team: Array[Player]) -> bool:
-	return _any_within(team, _marks["trigger_herd_cow_burst"], STAMPEDE_REACH) \
-		or _any_within(team, _marks["trigger_turn_right_field"], STAMPEDE_REACH) \
-		or _any_within(team, _marks["trigger_herd_warn"], STAMPEDE_REACH)
-
-
-func _begin_stampede(team: Array[Player], farthest: float = HerdStampede.FROM_FAR) -> void:
-	if not stampede.begin(team, farthest):
-		return
-	# Whatever she was doing at a watch point, that is over; the strip and the field see her come.
+## Host: the last of them is on a bike again after the tape: she comes (SteppeChase). True when it began now.
+func _chase_begins(team: Array[Player]) -> bool:
+	if _restarting or _calm > 0.0 or chase.phase != SteppeChase.Phase.READY or not SteppeChase.all_riding(team, get_tree()):
+		return false
+	if not chase.begin(team):
+		return false
+	# Whatever she was doing at a watch point, that is over: she runs.
 	_watch_point = Vector3.INF
+	_watched["02"] = true
 	_watched["03"] = true
 	_watched["04"] = true
 	_charging = false
 	_bursting = false
-	# Caught in this run they start again on the road a little before the turn.
-	_retry_at = _marks["trigger_camlock_03"] + STAMPEDE_RETRY
-	if not _warned:
-		_warned = true
-		narrator.player_line("FR_HERD", _marks["trigger_herd_warn"])
+	_warned = true
+	# Caught in the chase they start again at the bikes.
+	_retry_at = _marks["marker_bikes_parked"]
+	if phase == Phase.AFTER:
+		_enter(Phase.WALK)
+	return true
 
 
 ## She has one of them. A team that can lose one (three or four, nobody dead yet) goes on without them, and the dead
 ## one watches with the living until the next checkpoint raises them; else everybody starts again before the turn.
-func _on_stampede_caught(player: Player) -> void:
+func _on_chase_caught(player: Player) -> void:
 	var deaths: DeathDirector = DeathDirector.current
 	var team: Array[Player] = Graybox.players(get_tree())
 	if deaths == null or deaths.permanent or deaths.dead_count() + 1 >= DeathDirector.doom_threshold(team.size()):
@@ -729,9 +729,10 @@ func _on_stampede_caught(player: Player) -> void:
 		cow.catch_player(player)
 	else:
 		deaths.kill(player.get_multiplayer_authority())
-	await get_tree().create_timer(STAMPEDE_AFTER_KILL).timeout
-	if is_inside_tree() and not _restarting:
-		_let_her_go()
+	await get_tree().create_timer(CHASE_AFTER_KILL).timeout
+	if is_inside_tree() and not _restarting and phase != Phase.DONE:
+		# The others ride on: so does she.
+		chase.resume()
 
 
 func _forget_the_hunt() -> void:
@@ -817,10 +818,10 @@ func _watch_over(team: Array[Player], delta: float) -> bool:
 	if _watch_seen >= SEEN_AT_LEAST and _unseen >= GONE_AFTER:
 		_let_her_go()
 		return true
-	if _watch_seen >= HerdStampede.FLICKER_AFTER and in_view:
+	if _watch_seen >= HerdScatter.FLICKER_AFTER and in_view:
 		# Looked at for too long she does not walk off: she flickers out before their eyes.
 		_watch_point = Vector3.INF
-		stampede.flicker_away()
+		scatter.flicker_away()
 		return true
 	return false
 
@@ -938,7 +939,8 @@ func _start_over(victim_peer: int, _kill_id: String) -> void:
 	if not is_inside_tree():
 		return
 	_hide_cow()
-	stampede.reset()
+	var was_chased: bool = chase.phase != SteppeChase.Phase.READY
+	chase.reset()
 	for one: HerdCow in herd:
 		_show_herd_cow.rpc(one.get_path())
 	if deaths != null:
@@ -948,12 +950,21 @@ func _start_over(victim_peer: int, _kill_id: String) -> void:
 	_warned = false
 	_restarting = false
 	_calm = CALM_AFTER_RETRY
-	if phase == Phase.FIELD and _retry_at.distance_to(_marks["trigger_camlock_03"] + STAMPEDE_RETRY) < 1.0:
-		# Back on the road before the turn: the herd is ahead of them again.
+	if was_chased:
+		# Back at the bikes: they get on again and she comes again.
+		_park_the_bikes()
 		_enter(Phase.WALK)
 	if phase == Phase.WALK:
 		# The card is still black.
 		_show_cow(_marks["marker_cow_silhouette"], _marks["marker_bikes_parked"])
+
+
+## Host: the bikes stand in a file at the parking place again, ahead of where the team stands (a retry of the chase).
+func _park_the_bikes() -> void:
+	var spot: Vector3 = _marks["marker_bikes_parked"]
+	var bikes: Array[Vehicle] = _bikes()
+	for index: int in bikes.size():
+		bikes[index].return_to(spot + Vector3(BIKES_AHEAD + index * BIKE_SPACING, 0.4, 0.0))
 
 
 @rpc("authority", "call_local", "reliable")
