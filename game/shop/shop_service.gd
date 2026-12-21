@@ -119,8 +119,10 @@ func _process(delta: float) -> void:
 	if level != null and _built_for != level and _list_for(level).size() > 0:
 		_build(level)
 	if _hand_out_left >= 0.0 and multiplayer.is_server():
-		_hand_out_left -= delta
-		if _hand_out_left < 0.0:
+		_hand_out_left = maxf(_hand_out_left - delta, 0.0)
+		# Not before every peer has the level (and so the pocket's items): the loader waits for all of them.
+		if is_zero_approx(_hand_out_left) and not _is_loading():
+			_hand_out_left = -1.0
 			_hand_out()
 
 
@@ -226,6 +228,12 @@ func _own_player() -> Player:
 		if player != null and player.is_multiplayer_authority():
 			return player
 	return null
+
+
+func _is_loading() -> bool:
+	var main: Node = get_parent()
+	var loader: Node = main.get_node_or_null(^"Screen/SubViewport/LevelLoader") if main != null else null
+	return loader != null and bool(loader.get(&"is_loading"))
 
 
 func _find_level() -> Node:

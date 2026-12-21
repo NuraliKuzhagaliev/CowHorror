@@ -43,9 +43,10 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	if is_instance_valid(_player):
+	# During a scene the scene holds the player; AzsShop gives the lock back when it ends.
+	if is_instance_valid(_player) and _player.is_inside_tree() and not CutscenePlayer.is_any_running():
 		_player.input_locked = false
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	closed.emit()
 
 
@@ -57,6 +58,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _process(_delta: float) -> void:
 	if not is_instance_valid(_shop) or not is_instance_valid(_player) or _player.is_dead:
+		queue_free()
+		return
+	# A scripted scene takes the player over: the menu steps aside before the scene notes the lock as its own.
+	if CutscenePlayer.is_any_running():
 		queue_free()
 
 

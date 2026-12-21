@@ -30,6 +30,8 @@ var cashier: CashierNpc
 
 var _pools: Dictionary[int, Array] = {}
 var _near_counter: bool = false
+## A scene began while the menu was open: it noted the menu's lock as the player's own and gives it back at its end.
+var _unlock_after_scene: bool = false
 
 
 ## The shop under the map's `station` node; `till_man` rings up the sales.
@@ -76,9 +78,15 @@ func _shut_pools() -> void:
 
 func _process(_delta: float) -> void:
 	var player: Player = _own_player()
+	if is_instance_valid(menu) and CutscenePlayer.is_any_running():
+		_unlock_after_scene = true
+	elif _unlock_after_scene and not CutscenePlayer.is_any_running():
+		_unlock_after_scene = false
+		if player != null and player.vehicle == null and not is_instance_valid(menu):
+			player.input_locked = false
 	var near: bool = player != null and not player.is_dead and player.vehicle == null and is_at_counter(player.global_position)
 	# Opens on stepping up to the counter; closed by the player, it opens again on the next coming up.
-	if near and not _near_counter and not is_instance_valid(menu) and not player.input_locked:
+	if near and not _near_counter and not is_instance_valid(menu) and not player.input_locked and not CutscenePlayer.is_any_running():
 		menu = ShopMenu.create(self, player)
 	_near_counter = near
 

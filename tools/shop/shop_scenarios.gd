@@ -229,6 +229,8 @@ func stress_levels() -> void:
 
 ## Two players at the till: the client pays and takes; the host's book and the client's hands agree. role=host|join.
 func shop_net() -> void:
+	if bot.role == "host":
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(bot.out + "/../shop_board.json"))
 	var script: GDScript = load("res://tools/qa/scenarios.gd") as GDScript
 	var base: RefCounted = script.new() as RefCounted
 	base.set(&"bot", bot)

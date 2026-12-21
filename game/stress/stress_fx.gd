@@ -149,7 +149,9 @@ func _update_camera(player: Player) -> void:
 	if player == null or player.is_dead or shown < StressMeter.UNEASY_FROM:
 		return
 	var camera: Camera3D = player.get_node_or_null(^"Head/Camera") as Camera3D
-	if camera == null or not camera.current:
+	# CameraFeel sets the offsets and the roll anew only while it runs (not while the players wait out a load): adding
+	# to them then would pile up.
+	if camera == null or not camera.current or not camera.can_process():
 		return
 	var amount: float = Settings.camera_shake
 	var shake: float = shake_of(shown) * amount
@@ -175,7 +177,7 @@ func _build_bar(hud: Control) -> void:
 	# A thin pale frame, so the empty bar still reads against the night.
 	var frame: ColorRect = ColorRect.new()
 	frame.name = "Frame"
-	frame.color = Color(0.82, 0.78, 0.68, 0.35)
+	frame.color = Color(0.82, 0.78, 0.68, 0.5)
 	frame.position = Vector2(-1.0, -1.0)
 	frame.size = BAR_SIZE + Vector2(2.0, 2.0)
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -202,8 +204,8 @@ func _build_bar(hud: Control) -> void:
 	_label.name = "Caption"
 	_label.text = "HUD_STRESS"
 	_label.position = Vector2(0.0, -22.0)
-	_label.add_theme_font_size_override(&"font_size", 16)
-	_label.add_theme_color_override(&"font_color", Color(0.82, 0.78, 0.68, 0.7))
+	_label.add_theme_font_size_override(&"font_size", 17)
+	_label.add_theme_color_override(&"font_color", Color(0.86, 0.82, 0.72, 0.9))
 	_label.add_theme_color_override(&"font_shadow_color", Color(0.0, 0.0, 0.0, 0.8))
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar.add_child(_label)

@@ -63,6 +63,7 @@ var own_active: bool = false
 var _dark: Dictionary[int, bool] = {}
 var _was_dead: Dictionary[int, bool] = {}
 var _lights: Array[Light3D] = []
+var _suns: Array[DirectionalLight3D] = []
 var _look_clock: float = 0.0
 var _lights_clock: float = 0.0
 var _send_clock: float = 0.0
@@ -147,10 +148,11 @@ func value_of(peer_id: int) -> float:
 	return meters[peer_id].value if meters.has(peer_id) else 0.0
 
 
-## A peer asks for a fright of its own (StressFx.add_stress; a debug key, a local scare). Only positive, only small.
+## A peer asks for a fright of its own (StressFx.add_stress; a debug key, a local scare). Only positive, only small, and
+## only in a debug build (as DeathDirector.request_kill): a release build never lets a client set its own stress.
 @rpc("any_peer", "call_local", "reliable")
 func request_stress(amount: float) -> void:
-	if not multiplayer.is_server() or not is_finite(amount):
+	if not OS.is_debug_build() or not multiplayer.is_server() or not is_finite(amount):
 		return
 	var from: int = multiplayer.get_remote_sender_id()
 	add_stress(from if from != 0 else multiplayer.get_unique_id(), clampf(amount, 0.0, 20.0))
@@ -253,18 +255,20 @@ static func _range_of(light: Light3D) -> float:
 
 func _list_lights() -> void:
 	_lights.clear()
+	_suns.clear()
 	if _level == null or not is_instance_valid(_level):
 		return
 	for node: Node in _level.find_children("*", "Light3D", true, false):
 		if node is OmniLight3D or node is SpotLight3D:
 			_lights.append(node as Light3D)
+		elif node is DirectionalLight3D:
+			_suns.append(node as DirectionalLight3D)
 
 
 func _sun_is_up() -> bool:
-	if _level == null or not is_instance_valid(_level):
-		return false
-	for node: Node in _level.find_children("*", "DirectionalLight3D", true, false):
-		var sun: DirectionalLight3D = node as DirectionalLight3D
+	for sun: DirectionalLight3D in _suns:
+		if not is_instance_valid(sun):
+			continue
 		# A sun far below the horizon may still be on for the moonlight: only one shining down counts.
 		if sun.is_visible_in_tree() and sun.light_energy >= SUN_MIN_ENERGY and (-sun.global_basis.z).y < -0.2:
 			return true
