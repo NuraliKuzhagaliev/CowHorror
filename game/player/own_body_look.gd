@@ -13,7 +13,9 @@ const AFTER_POSITION: String = "POSITION = placed;"
 const AFTER_ROUGHNESS: String = "ROUGHNESS = roughness;"
 const DECLARE: String = "\n// Own body: fragments inside this world sphere (xyz centre, w radius; 0 = none) are not drawn.\ninstance uniform vec4 psx_hide_sphere = vec4(0.0);\nvarying vec3 own_world;\nvarying float own_hides;"
 const IN_VERTEX: String = "\n\town_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;\n\town_hides = IN_SHADOW_PASS ? 0.0 : 1.0;"
-const IN_FRAGMENT: String = "\n\tif (own_hides > 0.5 && psx_hide_sphere.w > 0.0 && distance(own_world, psx_hide_sphere.xyz) < psx_hide_sphere.w) {\n\t\tdiscard;\n\t}"
+## A camera that also sees layer 21 (`WHOLE_BODY_LAYER`: a story camcorder filming the viewer) sees the whole body.
+const WHOLE_BODY_LAYER: int = 1 << 20
+const IN_FRAGMENT: String = "\n\tif (own_hides > 0.5 && psx_hide_sphere.w > 0.0 && (CAMERA_VISIBLE_LAYERS & 1048576u) == 0u && distance(own_world, psx_hide_sphere.xyz) < psx_hide_sphere.w) {\n\t\tdiscard;\n\t}"
 
 static var _variant: Shader
 

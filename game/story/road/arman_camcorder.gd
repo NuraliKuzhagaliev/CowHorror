@@ -8,7 +8,7 @@ const MODEL: PackedScene = preload("res://game/evidence/camcorder_model.tscn")
 const LENS: Vector3 = Vector3(0.0, -0.005, -0.152)
 ## The video light sits over the front of the lens: nothing of the hand that holds it is between it and the picture.
 const LIGHT_AT: Vector3 = Vector3(0.0, 0.04, -0.16)
-const LIGHT_ENERGY: float = 4.0
+const LIGHT_ENERGY: float = 2.6
 const LIGHT_RANGE: float = 30.0
 const LIGHT_ANGLE: float = 38.0
 

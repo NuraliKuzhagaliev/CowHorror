@@ -24,9 +24,10 @@ const FAR: float = 120.0
 ## Somebody this near and inside the picture is "in frame".
 const REACH: float = 40.0
 ## Seen only by the tape camera: the host's own head for the moment of a frame (the owner's view never draws it).
-const TAPE_LAYER: int = 1 << 20
+## (The own-body shader draws the whole body, neck included, for a camera that sees this layer.)
+const TAPE_LAYER: int = OwnBodyLook.WHOLE_BODY_LAYER
 ## The camcorder's gain: night footage is brighter and paler than the eye sees it.
-const GAIN: float = 1.45
+const GAIN: float = 1.3
 const CONTRAST: float = 1.15
 const SATURATION: float = 0.65
 
