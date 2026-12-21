@@ -12,6 +12,19 @@ const BIKE_STEER: Dictionary[StringName, float] = {&"corn": 0.6}
 const CORN_NOISE_RADIUS: float = 10.0
 const CORN_NOISE_MIN_SPEED: float = 2.0
 
+# ---- a bike on a slope ----------------------------------------------------------------------------
+## What pulls a bike back down a slope (m/s², real gravity: `Vehicle.GRAVITY` is a stronger arcade fall).
+const SLOPE_GRAVITY: float = 9.8
+## The rider's legs: the steepest climb is still ridden at this pace or more (m/s), and how much a climb costs: a rise of
+## 10 % keeps about 60 % of the flat pace, 20 % about 35 % (a rider who works hard, not a wall).
+const CLIMB_FLOOR: float = 1.8
+const CLIMB_POWER: float = 3.8
+## Rolling down a slope the bike may go this much faster than on the flat (at a fall of FAST_DOWN or more).
+const DOWNHILL_TOP: float = 1.35
+const FAST_DOWN: float = 0.12
+## Speed above what the slope allows fades this fast when the rider can only coast (m/s²), less than a brake.
+const COAST_FADE: float = 1.5
+
 # ---- M13: fuel -----------------------------------------------------------------------------------
 const BURN_ROAD_PER_KM: float = 0.18
 const BURN_OFFROAD_PER_KM: float = 0.25
@@ -118,3 +131,24 @@ static func crank_result(has_fuel: bool, can_start_ok: bool, coughs_left: int) -
 	if not has_fuel or not can_start_ok:
 		return &"fail"
 	return &"cough" if coughs_left > 0 else &"run"
+
+
+## The top speed of a bike on a slope. `rise` is the sine of the slope along the way it rolls (+ uphill). Uphill the
+## legs give out as a rider's do (power over the weight's pull), never below CLIMB_FLOOR; downhill it rolls faster.
+static func bike_slope_top(top: float, rise: float) -> float:
+	if rise <= 0.0:
+		return top * lerpf(1.0, DOWNHILL_TOP, clampf(-rise / FAST_DOWN, 0.0, 1.0))
+	return clampf(CLIMB_POWER / (SLOPE_GRAVITY * rise), minf(CLIMB_FLOOR, top), top)
+
+
+## One tick of the slope on a moving bike: gravity along it (it carries speed up a short ramp and adds some going down),
+## then any speed above what the slope allows fades as a coasting bike's does.
+static func bike_on_slope(speed: float, rise: float, top: float, delta: float) -> float:
+	if absf(speed) < 0.3:
+		return speed
+	var direction: float = signf(speed)
+	var along: float = maxf(absf(speed) - SLOPE_GRAVITY * rise * delta, 0.0)
+	var cap: float = bike_slope_top(top, rise)
+	if along > cap:
+		along = maxf(cap, along - COAST_FADE * delta)
+	return along * direction

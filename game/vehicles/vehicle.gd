@@ -64,6 +64,19 @@ const SEAT_STATE_MIN_INTERVAL_MS: int = 250
 ## A seat is freed on its holder's word ("I am not aboard") while the car moves only if the host sees that
 ## body at least this far from the seat (it was sent to a spawn point), so nobody steps out of a moving car.
 const RELEASE_DISTANCE: float = 3.0
+## Bumps (RideBump): a bike runs into somebody on foot or another bike. Not twice within this many seconds, and for this
+## long after it rolls on past what it hit instead of pressing into it.
+const BUMP_COOLDOWN: float = 0.6
+const BUMP_PASS_SECONDS: float = 0.5
+## The host believes a bump only between bodies this near on its own screen (metres).
+const BUMP_REACH: float = 3.2
+## A bike with nobody on it is light (kilograms).
+const EMPTY_BIKE_MASS: float = 15.0
+## Walking up to a broken bike (or pressing E on one) tells the player that the way on is on foot; the line comes back
+## no more often than this, however many broken bikes lie about.
+const MSG_BIKES_BROKEN: String = "MSG_BIKES_BROKEN"
+const BROKEN_TELL_REACH: float = 2.6
+const BROKEN_TELL_EVERY_MS: int = 20000
 
 @export var kind: Kind = Kind.BIKE
 @export var max_speed: float = 14.0
@@ -91,6 +104,13 @@ var _bike_look: Node3D
 var lamp: BikeLamp
 var balance: BikeBalance = BikeBalance.new(randf() * 60.0)
 var _one_hand_told: bool = false
+var _bump_clock: float = 0.0
+var _pass_clock: float = 0.0
+var _passing: Array[Node3D] = []
+## Host: when each pair of bodies last bumped (both drivers report the same hit), by their instance ids.
+static var _bumped_ms: Dictionary[String, int] = {}
+## When this peer's player was last told that the bikes are broken (shared by every bike of the peer).
+static var _broken_told_ms: int = 0
 var _is_spared: bool = false
 ## Host only: how many times a monster rammed this vehicle. RAMS_TO_CRASH of them wreck it.
 var rams: int = 0
@@ -211,6 +231,8 @@ func configure(vehicle_kind: Kind, needs_ignition: bool = false) -> void:
 	health = max_health
 	if vehicle_kind == Kind.BIKE:
 		acceleration = BIKE_ACCELERATION
+		# Its speed is along the ground, up a slope as much as on the flat: the slope's own cost is VehicleRules'.
+		floor_constant_speed = true
 	if vehicle_kind == Kind.CAR:
 		max_speed = CAR_ROAD_SPEED
 		steer_rate = 1.4
@@ -294,6 +316,9 @@ static func cap_speed(current: float, cap: float, delta: float) -> float:
 func _ready() -> void:
 	collision_layer = 1
 	collision_mask = 1 | CityTraffic.CAR_LAYER
+	if kind == Kind.BIKE:
+		# A bike runs into people on foot (their bodies are solid only to players and bikes): RideBump.
+		collision_mask |= Player.BODY_LAYER
 	occupants.resize(seat_offsets.size())
 	occupants.fill(0)
 	_target_pose = global_transform
@@ -406,6 +431,11 @@ func _send_hold(on: bool) -> void:
 func _physics_process(delta: float) -> void:
 	_ticks += 1
 	_crash_clock = maxf(_crash_clock - delta, 0.0)
+	_bump_clock = maxf(_bump_clock - delta, 0.0)
+	if _pass_clock > 0.0:
+		_pass_clock -= delta
+		if _pass_clock <= 0.0:
+			_stop_passing()
 	_signal_clock = maxf(_signal_clock - delta, 0.0)
 	if is_pushed():
 		# Someone walks it: BikePush places it.
@@ -423,6 +453,8 @@ func _physics_process(delta: float) -> void:
 		_spare_from_torch(not is_wrecked and _local_rider() != null)
 		if not is_wrecked:
 			_tilt_bike(delta)
+		elif _ticks % 15 == 0:
+			_tell_broken_if_near()
 	if not is_multiplayer_authority():
 		_sample_surface(delta)
 	_update_engine_sound()
@@ -564,8 +596,15 @@ func _simulate(delta: float) -> void:
 	controls.y = 0.0 if against else absf(throttle)
 	controls.z = maxf(brake, absf(throttle) if against else 0.0)
 	var before: float = speed
-	speed = next_speed(speed, throttle, brake, delta, acceleration, max_speed, reverse_speed, braking, drag)
-	speed = cap_speed(speed, surface_speed_cap(kind, surface, max_speed * (BikeBalance.PACE if one_handed else 1.0)), delta)
+	# A bike feels the slope it is on: slower up a hill, a little faster down one (VehicleRules.bike_slope_top).
+	var rise: float = slope_rise() * signf(speed) if kind == Kind.BIKE else 0.0
+	var top: float = VehicleRules.bike_slope_top(max_speed, rise) if kind == Kind.BIKE else max_speed
+	# The pedals never add speed above the slope's top; what the bike already has the slope takes away (bike_on_slope).
+	speed = next_speed(speed, throttle, brake, delta, acceleration, maxf(top, absf(speed)), reverse_speed, braking, drag)
+	if kind == Kind.BIKE:
+		speed = VehicleRules.bike_on_slope(speed, rise, max_speed, delta)
+		top = maxf(top, max_speed)
+	speed = cap_speed(speed, surface_speed_cap(kind, surface, top * (BikeBalance.PACE if one_handed else 1.0)), delta)
 	if _sputter > 0.0:
 		# The engine coughs its last: the speed fades to nothing.
 		speed = cap_speed(speed, 0.0, delta)
@@ -580,18 +619,42 @@ func _simulate(delta: float) -> void:
 	if kind == Kind.BIKE or own_size != Vector3.ZERO:
 		_step_up(forward * signf(speed) * maxf(absf(speed) * delta, STEP_PROBE))
 	move_and_slide()
-	if get_slide_collision_count() > 0:
-		# Pushing against something: the speed is what actually got through.
+	var bumped: bool = kind == Kind.BIKE and _feel_bumps(Vector3(along.x, 0.0, along.z))
+	if not bumped and _hits_a_wall():
+		# Pushing against something: the speed is what actually got through. The ground under the wheels is no wall: on
+		# a slope it would take a share of the speed away every tick, a wall in the middle of the hill.
 		speed = lerpf(speed, get_real_velocity().dot(forward), 0.5)
 	_react_to_hit(before)
 	_update_surface(delta)
 	_recover_from_the_void()
 
 
+## The sine of the slope under the wheels along the way the vehicle faces (+ when the ground rises ahead); 0 in the air.
+func slope_rise() -> float:
+	if not is_on_floor():
+		return 0.0
+	var ahead: Vector3 = Vector3(-global_basis.z.x, 0.0, -global_basis.z.z)
+	if ahead.length() < 0.01:
+		return 0.0
+	return clampf(-get_floor_normal().dot(ahead.normalized()), -1.0, 1.0)
+
+
+## True when the last move ran into something that is not ground to roll on.
+func _hits_a_wall() -> bool:
+	for index: int in get_slide_collision_count():
+		if get_slide_collision(index).get_normal().y < cos(floor_max_angle) - 0.01:
+			return true
+	return false
+
+
 ## The wheel hops onto a low obstacle: when the way ahead is blocked at floor level but free a step higher, the
 ## bike is lifted by the height of what is there before it moves on.
 func _step_up(ahead: Vector3) -> void:
-	if not is_on_floor() or absf(speed) < 0.2 or not test_move(global_transform, ahead):
+	var blocked: KinematicCollision3D = KinematicCollision3D.new()
+	if not is_on_floor() or absf(speed) < 0.2 or not test_move(global_transform, ahead, blocked):
+		return
+	if blocked.get_normal().y >= cos(floor_max_angle) - 0.01:
+		# Ground that rises ahead is ridden up, not hopped onto: a hop each tick cost speed, a wall up every hill.
 		return
 	var rise: Vector3 = Vector3.UP * STEP_HEIGHT
 	var raised: Transform3D = global_transform.translated(rise)
@@ -734,6 +797,131 @@ func _react_to_hit(speed_before: float) -> void:
 			if kind == Kind.BIKE and driver() != 0:
 				_throw_rider()
 			return
+
+
+# ---- bumps -------------------------------------------------------------------------------------------------
+
+## The simulating peer, after a move: did the bike run into somebody on foot or into another bike? Its own share of the
+## hit is taken off its speed at once and it rolls on past; the host is told and decides what it does to the others.
+func _feel_bumps(moving: Vector3) -> bool:
+	for index: int in get_slide_collision_count():
+		var hit: KinematicCollision3D = get_slide_collision(index)
+		var other: Node3D = hit.get_collider() as Node3D
+		var other_mass: float = _bump_mass(other)
+		if other_mass <= 0.0 or _bump_clock > 0.0:
+			continue
+		var other_velocity: Vector3 = Vector3.ZERO
+		if other is Vehicle:
+			other_velocity = -other.global_basis.z * (other as Vehicle).speed
+		var normal: Vector3 = Vector3(hit.get_normal().x, 0.0, hit.get_normal().z)
+		if normal.length() < 0.01:
+			continue
+		var closing: float = (moving - other_velocity).dot(-normal.normalized())
+		if not RideBump.is_hit(closing):
+			continue
+		_bump_clock = BUMP_COOLDOWN
+		var lost: float = RideBump.change(closing, RideBump.RIDER_MASS, other_mass)
+		speed = signf(speed) * maxf(absf(speed) - lost, 0.0)
+		add_collision_exception_with(other)
+		_passing.append(other)
+		_pass_clock = BUMP_PASS_SECONDS
+		if multiplayer.is_server():
+			# The host simulates only what it drives itself or what nobody drives: the driver is its own word.
+			_on_bump(driver(), other, closing)
+		else:
+			_report_bump.rpc_id(1, get_path_to(other), closing)
+		return true
+	return false
+
+
+## How heavy something a bike runs into is; 0 for what is not bumped (a wall, a monster, Arman).
+func _bump_mass(other: Node3D) -> float:
+	var player: Player = other as Player
+	if player != null:
+		# The owner's copy knows its own seat; any other finds it from the seats.
+		var riding: bool = player.vehicle != null if player.is_multiplayer_authority() else player.is_riding()
+		return 0.0 if player.is_dead or riding else RideBump.WALKER_MASS
+	var bike: Vehicle = other as Vehicle
+	if bike != null and bike != self and bike.kind == Kind.BIKE and not bike.is_wrecked:
+		return RideBump.RIDER_MASS if bike.driver() != 0 else EMPTY_BIKE_MASS
+	return 0.0
+
+
+func _stop_passing() -> void:
+	for other: Node3D in _passing:
+		if is_instance_valid(other):
+			remove_collision_exception_with(other)
+	_passing.clear()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _report_bump(path: NodePath, closing: float) -> void:
+	if not multiplayer.is_server() or not is_finite(closing):
+		return
+	var other: Node3D = get_node_or_null(path) as Node3D
+	if other != null:
+		_on_bump(multiplayer.get_remote_sender_id(), other, closing)
+
+
+## Host: the driver `sender` says this bike ran into `other` at `closing` m/s. Each body gets the other's share of the
+## hit: a walker is pushed (and knocked down by a hard one), a bike is pushed and its rider may be thrown off, and the
+## one who rode into it may come off too.
+func _on_bump(sender: int, other: Node3D, closing: float) -> void:
+	var other_mass: float = _bump_mass(other)
+	if is_wrecked or sender != driver() or other_mass <= 0.0 or other.global_position.distance_to(global_position) > BUMP_REACH:
+		return
+	var pair: String = "%d:%d" % [mini(get_instance_id(), other.get_instance_id()), maxi(get_instance_id(), other.get_instance_id())]
+	var now: int = Time.get_ticks_msec()
+	if _bumped_ms.has(pair) and now - _bumped_ms[pair] < int(BUMP_COOLDOWN * 1000.0):
+		return
+	_bumped_ms[pair] = now
+	closing = clampf(closing, 0.0, max_speed * 2.0 + 4.0)
+	var heading: Vector3 = -global_basis.z * (-1.0 if speed < 0.0 else 1.0)
+	var way: Vector3 = RideBump.push_way(global_position, other.global_position, heading)
+	var pushed: float = RideBump.change(closing, other_mass, RideBump.RIDER_MASS)
+	var player: Player = other as Player
+	if player != null:
+		player.knock.rpc_id(player.get_multiplayer_authority(), way * pushed, RideBump.down_for(pushed))
+	else:
+		(other as Vehicle).take_bump(way * pushed)
+	_play_bump.rpc()
+	var own: float = RideBump.change(closing, RideBump.RIDER_MASS, other_mass)
+	if own >= RideBump.THROW_CHANGE:
+		# Over the bars: the rider goes on the way the bike went.
+		_throw_off(heading * own * 0.6, own)
+
+
+@rpc("any_peer", "call_local", "unreliable")
+func _play_bump() -> void:
+	if _from_host() and is_inside_tree():
+		Sfx.play_at(self, "hit_metal", global_position, -8.0, 1.3, 20.0)
+
+
+## Host: another bike ran into this one, `push` m/s. The bike is shoved along; a hard one throws its rider off.
+func take_bump(push: Vector3) -> void:
+	if not multiplayer.is_server() or is_wrecked:
+		return
+	if push.length() >= RideBump.THROW_CHANGE:
+		_throw_off(push * 0.8, push.length())
+	_nudge.rpc_id(get_multiplayer_authority(), push.dot(-global_basis.z))
+
+
+## Whoever simulates this bike adds a push to its speed (from the host only).
+@rpc("any_peer", "call_local", "reliable")
+func _nudge(add: float) -> void:
+	if _from_host() and is_finite(add):
+		speed = clampf(speed + clampf(add, -RideBump.MAX_CHANGE, RideBump.MAX_CHANGE), -reverse_speed, max_speed * VehicleRules.DOWNHILL_TOP)
+
+
+## Host: the rider comes off the saddle and lands on the ground, pushed on by `push` (m/s).
+func _throw_off(push: Vector3, change: float) -> void:
+	var peer: int = driver()
+	if peer == 0:
+		return
+	_free_seat(0, "MSG_CRASH")
+	var rider: Player = _player_of(peer)
+	if rider != null:
+		rider.knock.rpc_id(peer, push, RideBump.down_for(change, RideBump.THROW_CHANGE))
 
 
 func _throw_rider() -> void:
@@ -928,6 +1116,19 @@ func _spare_from_torch(is_own: bool) -> void:
 		(node as GeometryInstance3D).layers = CharacterAnimator.OWN_BODY_LAYER if is_own else 1
 
 
+## Every peer, for its own player: someone on foot who comes up to a broken bike is told the bikes are done for.
+func _tell_broken_if_near() -> void:
+	var now: int = Time.get_ticks_msec()
+	if _broken_told_ms > 0 and now - _broken_told_ms < BROKEN_TELL_EVERY_MS:
+		return
+	for player: Player in _players():
+		if player.is_multiplayer_authority() and not player.is_dead and player.vehicle == null \
+				and player.global_position.distance_to(global_position) < BROKEN_TELL_REACH:
+			_broken_told_ms = now
+			player.show_message(MSG_BIKES_BROKEN)
+			return
+
+
 ## The model of a bike as it lies after she broke it (also Arman's, which is no vehicle).
 static func lay_down(look: Node3D) -> void:
 	look.transform = look.transform * Transform3D(Basis(Vector3.BACK, LIE_ANGLE), Vector3(0.45, 0.16, 0.0))
@@ -961,6 +1162,10 @@ func _from_host() -> bool:
 
 ## Host only: a player used the vehicle (E on it while standing). A rider gets off through `request_exit`.
 func _on_interacted(player: Player) -> void:
+	if multiplayer.is_server() and kind == Kind.BIKE and is_wrecked and not player.is_dead:
+		# It cannot be ridden or lifted: the player is told why, not left pressing E.
+		player.show_message(MSG_BIKES_BROKEN)
+		return
 	if not multiplayer.is_server() or player.is_dead or is_wrecked or is_pushed():
 		return
 	if kind == Kind.BIKE and WalkBikeZone.covers(get_tree(), global_position):
