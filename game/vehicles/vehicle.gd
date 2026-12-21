@@ -874,6 +874,8 @@ func _on_bump(sender: int, other: Node3D, closing: float) -> void:
 	var now: int = Time.get_ticks_msec()
 	if _bumped_ms.has(pair) and now - _bumped_ms[pair] < int(BUMP_COOLDOWN * 1000.0):
 		return
+	if _bumped_ms.size() > 64:
+		_bumped_ms.clear()
 	_bumped_ms[pair] = now
 	closing = clampf(closing, 0.0, max_speed * 2.0 + 4.0)
 	var heading: Vector3 = -global_basis.z * (-1.0 if speed < 0.0 else 1.0)

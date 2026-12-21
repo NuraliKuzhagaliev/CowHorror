@@ -148,7 +148,10 @@ The controls and the numbers below are the same for both.
 | Lamp | Always on at night; its brightness follows speed (a dynamo lamp) |
 | Crash | Hitting an obstacle faster than 4 m/s throws you off: the camera tumbles, you get up in 1.5 s, then get back on. |
 | Look | Free look ±100° while riding |
-| Arman | Rides a scripted path ahead of the group in Ch1 (an NPC, not physics) |
+| Arman | Rides a scripted path ahead of the group in Ch1 (an NPC, not physics). **Decision 2026-12-21:** he is never more than 16 m in front of the last player and stands for them; whoever rides on ahead he neither chases nor waits for, and stops along the way wait only for those behind him (`TeamPatience.is_ready_on`). |
+| Slopes (2026-12-21) | Up a hill the pace drops as a rider's would, never a wall: a 10 % rise keeps about 60 % of the flat pace, 20 % about a third, never below 1.8 m/s; speed carries up a short ramp; downhill up to +35 % (`VehicleRules.bike_slope_top`, `bike_on_slope`). |
+| Bumps (2026-12-21) | A bike hits people on foot and other bikes by the share of momentum (`RideBump`: rider + bike 85 kg, walker 70 kg, a little bounce). A change of 2.5 m/s or more knocks a walker down (1.4–3 s, view low and rolled, others see them crouch); 3 m/s or more throws a rider off, the one who rode in too. The driver's peer feels the hit, the host decides. |
+| Broken bike | Cannot be ridden or walked. Walking up to one, or E / the push key on it, shows "The bikes are broken. Go on foot." (`MSG_BIKES_BROKEN`). |
 
 ### 10.2 Car (Chapter 5)
 
