@@ -109,6 +109,9 @@ func _place_all(poses: Array) -> void:
 		if poses[index] is Transform3D and (poses[index] as Transform3D).origin.is_finite():
 			_stop_moving(herd[index])
 			herd[index].global_transform = poses[index] as Transform3D
+			if herd[index].global_basis.y.dot(Vector3.UP) < 0.9:
+				# Down on the host's side: she gets up here too, as she does there.
+				_get_up(herd[index], herd[index].global_transform, 0.0)
 
 
 ## Host: as before the herd was ever disturbed (a retry, behind the black card).
@@ -242,13 +245,18 @@ func _land(index: int, lying: Transform3D) -> void:
 		return
 	_drop_flight(one)
 	one.global_transform = lying
+	_get_up(one, lying, LIE_SECONDS)
+
+
+## Lying so, after `wait` seconds she gets up on her legs, the way she faces, and is solid again.
+func _get_up(one: HerdCow, lying: Transform3D, wait: float) -> void:
 	var forward: Vector3 = (-lying.basis.z * Vector3(1.0, 0.0, 1.0))
 	if forward.length() < 0.1:
 		forward = (lying.basis.y * Vector3(1.0, 0.0, 1.0))
 	var standing: Basis = Basis.looking_at(forward.normalized() if forward.length() > 0.01 else Vector3.FORWARD, Vector3.UP)
 	var feet: Vector3 = _ground(one, lying.origin)
 	var tween: Tween = _tween_of(one)
-	tween.tween_interval(LIE_SECONDS)
+	tween.tween_interval(maxf(wait, 0.01))
 	tween.tween_method(func(part: float) -> void:
 		one.global_basis = lying.basis.orthonormalized().slerp(standing, part)
 		one.global_position = lying.origin.lerp(feet, part), 0.0, 1.0, GET_UP_SECONDS)
