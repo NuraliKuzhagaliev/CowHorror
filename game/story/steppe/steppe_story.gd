@@ -2,7 +2,7 @@ class_name SteppeStory
 extends Node
 ## Chapter 1 after the time skip (docs/story/SCRIPT_2026-12-16.md, location 3). The team rides along the embankment road,
 ## Arman has to go and walks down to the lone tree, calls the others over, and is taken before their eyes (TreeTaking);
-## the bikes are broken, only his camera is left,
+## only his camera is left (the bikes stay whole: the team rides on, docs/story task board 2026-12-22),
 ## a cow stands on the road behind, a herd blocks the way ahead and the only way leads through the corn to the farm.
 ## Every decision is the host's; the other peers get the sounds, lines and the cow's presence by RPC.
 
@@ -42,12 +42,8 @@ const THICKET: Vector3 = Vector3(17.0, 0.0, -13.0)
 const TRUNK: Vector3 = Vector3(-1.0, 0.0, -4.5)
 ## Behind the trunk and out on the side of the thicket, so the trunk hides the blow from nobody on the road.
 const BEHIND_TRUNK: Vector3 = Vector3(1.5, 0.0, 1.0)
-## From the moment he is gone until the cow comes for the bikes; how long she stands there before they break and after it.
-## She may have to run to them out of the dark: after ATTACK_LIMIT they break without her.
-const ATTACK_AFTER: float = 2.5
-const ATTACK_BREAK: float = 0.9
-const ATTACK_SECONDS: float = 1.5
-const ATTACK_LIMIT: float = 15.0
+## From the moment he is gone until it is quiet enough to go and look for him.
+const QUIET_AFTER: float = 4.0
 const FOUND_REACH: float = 4.5
 const CAMLOCK_REACH: float = 7.0
 ## She is looked at while the view is within this angle of her; unseen for this long she is gone.
@@ -119,8 +115,6 @@ var _steppe: Node3D
 var _route: PackedVector3Array
 var _line: int = 0
 var _holding: bool = false
-var _attack: int = 0
-var _attack_at: float = 0.0
 ## One of the herd is about to turn on them.
 var _bursting: bool = false
 var _calls: int = 0
@@ -363,9 +357,6 @@ func set_state(state: Dictionary) -> void:
 		taking.skip_to_end()
 		clues.show_clues()
 		clues.put_away()
-		for bike: Vehicle in _bikes():
-			bike.hurt(1000.0)
-		friend.wreck_parked()
 		tape_seen = true
 		_show_watch(_marks["marker_cow_watch_01"])
 		_enter(Phase.AFTER)
@@ -476,10 +467,9 @@ func _wait(team: Array[Player]) -> void:
 		_take()
 
 
-# ---- the scream, the bikes, the camera ---------------------------------------------------------------
+# ---- the scream and the camera ------------------------------------------------------------------------
 
 func _take() -> void:
-	_attack = 0
 	_take_line = 0
 	_taken_at = -1.0
 	_enter(Phase.SCREAM)
@@ -494,31 +484,12 @@ func _on_taken() -> void:
 	narrator.player_line("FR_SEEN", _marks["marker_tree_evidence"])
 
 
-## When he is gone and it is quiet again, a cow in the dark breaks the bikes: whoever looks back may see it.
+## What he says while it takes him; when he is gone and it is quiet again, they can go and look.
 func _scream_step() -> void:
 	while _take_line < TAKE_LINES.size() and phase_time >= float(TAKE_LINES[_take_line][0]):
 		narrator.say(SPEAKER, str(TAKE_LINES[_take_line][1]))
 		_take_line += 1
-	if _taken_at < 0.0:
-		return
-	var since: float = phase_time - _taken_at
-	if _attack == 0 and since >= ATTACK_AFTER:
-		_attack = 1
-		var at: Vector3 = _marks["marker_bikes_cow_attack"]
-		stage.appear(at, _marks["marker_bikes_parked"], CowStage.RUN)
-		cow.voice.speak(&"cow_alert", at + Vector3.UP)
-	elif _attack == 1 and (stage.phase == CowStage.Phase.SHOWN or since >= ATTACK_AFTER + ATTACK_LIMIT):
-		_attack = 2
-		_attack_at = since
-	elif _attack == 2 and since >= _attack_at + ATTACK_BREAK:
-		_attack = 3
-		for bike: Vehicle in _bikes():
-			bike.hurt(1000.0)
-		friend.wreck_parked()
-		cow.voice.speak(&"cow_roar", _marks["marker_bikes_cow_attack"] + Vector3.UP)
-	elif _attack == 3 and since >= _attack_at + ATTACK_BREAK + ATTACK_SECONDS:
-		_attack = 4
-		stage.leave()
+	if _taken_at >= 0.0 and phase_time - _taken_at >= QUIET_AFTER:
 		clues.show_clues()
 		_enter(Phase.SEARCH)
 

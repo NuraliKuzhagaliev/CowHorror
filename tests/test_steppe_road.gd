@@ -80,7 +80,7 @@ func test_his_ways_go_through_no_wall() -> void:
 		assert_eq(hits.size(), 0, "%s way: %s" % [named[0], "; ".join(hits.slice(0, 4))])
 
 
-## From the stop to the corn: he goes to the tree, calls, is taken (nobody came), the bikes are broken, the camera is watched,
+## From the stop to the corn: he goes to the tree, calls, is taken (nobody came), the bikes stay whole, the camera is watched,
 ## the cow on the hill vanishes when nobody looks, the road ahead, the herd, the corn and the end of the chapter.
 func test_the_story_from_the_stop_to_the_farm() -> void:
 	var player: Player = _player_at(_mark("spawn_loc03") + Vector3(0.0, 0.3, 0.0))
@@ -100,22 +100,19 @@ func test_the_story_from_the_stop_to_the_farm() -> void:
 	_tick(story, 0.2)
 	assert_eq(story.phase, SteppeStory.Phase.WAIT)
 	assert_true(story.friend.visible, "he stands at the tree")
-	# He is taken, then it is quiet, then the bikes.
+	# He is taken, then it is quiet; nothing touches the bikes.
 	_tick(story, SteppeStory.WAIT_SECONDS + 0.2)
 	assert_eq(story.phase, SteppeStory.Phase.SCREAM)
-	_tick(story, SteppeStory.ATTACK_AFTER + 1.0)
-	assert_false(story.cow.visible, "nothing at the bikes while he is being dragged off")
 	while story.taking.is_running:
 		story.taking.advance(0.05)
 	assert_false(story.friend.visible, "he is gone")
-	_tick(story, SteppeStory.ATTACK_AFTER + 0.3)
-	assert_true(story.cow.visible, "the cow stands at the bikes")
-	_tick(story, 1.5)
-	for bike: Node in get_tree().get_nodes_in_group(&"vehicles"):
-		assert_true((bike as Vehicle).is_wrecked, "%s is broken" % bike.name)
-	_tick(story, SteppeStory.ATTACK_SECONDS + 0.5)
+	_tick(story, SteppeStory.QUIET_AFTER - 0.5)
+	assert_eq(story.phase, SteppeStory.Phase.SCREAM, "a moment of quiet first")
+	_tick(story, 1.0)
 	assert_eq(story.phase, SteppeStory.Phase.SEARCH)
-	assert_false(story.cow.visible, "she is gone again")
+	assert_false(story.cow.visible, "no cow at the bikes")
+	for bike: Node in get_tree().get_nodes_in_group(&"vehicles"):
+		assert_false((bike as Vehicle).is_wrecked, "%s is whole" % bike.name)
 	# At the tree: his camera.
 	player.global_position = _mark("marker_tree_evidence") + Vector3(0.0, 0.3, 1.0)
 	_tick(story, 0.2)
@@ -233,17 +230,6 @@ func test_a_hidden_cow_stays_hidden() -> void:
 	story._hide_cow()
 	story.cow._apply_pose(story.cow.global_transform, Zorka.State.PATROL, false)
 	assert_false(story.cow.visible)
-
-
-## All the bikes that stay behind are broken, Arman's too.
-func test_the_bike_he_left_is_broken_with_the_others() -> void:
-	var story: SteppeStory = _story()
-	story.friend.dismount(Transform3D(Basis.IDENTITY, _mark("marker_bikes_parked")))
-	var parked: Node3D = story.friend.get_parent().get_node(NodePath(RoadFriend.PARKED_NODE)) as Node3D
-	story.friend.wreck_parked()
-	story.friend.wreck_parked()
-	assert_lt(parked.global_basis.y.y, 0.5, "it lies on its side")
-	assert_almost_eq(parked.global_position.distance_to(_mark("marker_bikes_parked")), 0.48, 0.05, "and was laid down once")
 
 
 ## The herd (scene 21): the cow that turns on them is one nobody looks at, and no cow vanishes before anybody's eyes.

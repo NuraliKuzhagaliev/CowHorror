@@ -27,7 +27,6 @@ var body: ArmanNpc
 var is_riding: bool = true
 ## On foot, rolling his bike by the handlebar.
 var is_walking_bike: bool = false
-var is_parked_wrecked: bool = false
 
 ## A scene moves and poses him now (TreeTaking): he no longer follows his path, his pace or the players around him.
 var is_taken: bool = false
@@ -238,19 +237,6 @@ func walk_bike(on: bool) -> void:
 	_apply_walk_bike.rpc(on)
 
 
-## Host: she broke the bike he left.
-func wreck_parked() -> void:
-	_apply_wreck_parked.rpc()
-
-
-@rpc("authority", "call_local", "reliable")
-func _apply_wreck_parked() -> void:
-	var parked: Node3D = get_parent().get_node_or_null(NodePath(PARKED_NODE)) as Node3D
-	if parked != null and not is_parked_wrecked:
-		is_parked_wrecked = true
-		Vehicle.lay_down(parked)
-
-
 ## Host: back on the bike (the parked one is gone).
 func mount() -> void:
 	_apply_mount.rpc()
@@ -300,7 +286,6 @@ func _set_walking(on: bool) -> void:
 
 
 func _drop_parked() -> void:
-	is_parked_wrecked = false
 	var parked: Node = get_parent().get_node_or_null(PARKED_NODE)
 	if parked != null:
 		get_parent().remove_child(parked)
