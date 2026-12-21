@@ -136,6 +136,7 @@ static func _place_model(parent: Node3D, scene: PackedScene, holder_name: String
 	holder.transform = Transform3D(Basis(Vector3.UP, TURN), OFFSET)
 	var model: Node3D = scene.instantiate() as Node3D
 	holder.add_child(model)
+	MapPropFixes.apply_to(model)
 	two_sided_collision(model)
 	_calm_neon(model)
 	RiverWater.apply_to(model, RIVER_FLOW)
