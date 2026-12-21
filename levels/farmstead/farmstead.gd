@@ -210,6 +210,17 @@ func _build_body_of_the_friend() -> void:
 	Graybox.add_interactable(body, "F2_PROMPT_SACK").interacted.connect(func(_player: Player) -> void: story.find_body(at))
 
 
+## The world position of the gap under the fence (FarmGapRule, the monsters' 60 s rule).
+var gap_point: Vector3:
+	get:
+		return Vector3(FarmFence.GAP_AT.x, SteppeKit.marker(farm, "spawn_farm").y, FarmFence.GAP_AT.y)
+
+
+## True while `point` is outside the fence (in the corn).
+func is_outside_fence(point: Vector3) -> bool:
+	return not FarmFence.is_inside(point)
+
+
 ## The team's bikes, left at the gap: they do not go under the fence (SeamlessCut puts the riders in their saddles).
 func _build_bikes() -> void:
 	for index: int in BIKE_COUNT:

@@ -71,6 +71,9 @@ func test_outside_and_inside() -> void:
 	assert_true(FarmFence.is_inside(SteppeKit.marker(_level.farm, "marker_house_main_door")))
 	assert_eq(FarmsteadRules.corn_at(_level.spawn_point), FarmsteadRules.Corn.SAFE)
 	assert_eq(FarmFence.current, _level.fence)
+	assert_true(_level.is_outside_fence(_level.spawn_point))
+	assert_false(_level.is_outside_fence(FarmFence.inside_spot()))
+	assert_almost_eq(Vector2(_level.gap_point.x, _level.gap_point.z), FarmFence.GAP_AT, Vector2.ONE * 0.01)
 
 
 ## From the corn, standing up a body stops at the fence, crouched it is in the yard.
