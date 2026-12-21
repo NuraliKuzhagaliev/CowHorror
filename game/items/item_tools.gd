@@ -22,6 +22,7 @@ const PROVIDERS: Array[String] = [
 	"res://game/evidence/phone_video_tool.gd",  # lint:ignore res_path
 	"res://game/weapons/shotgun_tool.gd",
 	"res://game/radio/walkie_tool.gd",  # lint:ignore res_path
+	"res://game/shop/eat_tool.gd",
 ]
 
 static var _handlers: Dictionary[int, Handler] = {}

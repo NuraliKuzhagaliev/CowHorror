@@ -57,6 +57,7 @@ const DUSK_CLOUD: Color = Color(0.48, 0.34, 0.44)
 
 ## The story of this level; a test may free it to have the place to itself.
 var story: RiversideStory
+var shop: AzsShop
 var collapse: BridgeCollapse
 ## The two on the bench, in the evening half.
 var couple: BenchCouple
@@ -97,6 +98,8 @@ func _ready() -> void:
 	_build_sky()
 	multiplayer.peer_connected.connect(_send_time)
 	story = RiversideStory.create(self)
+	# The till and the shelves of the station's shop (bought with each character's own money).
+	shop = AzsShop.create(far, story.cashier)
 	couple = BenchCouple.create(self, near, story.narrator)
 	story.couple = couple
 	# On every peer from the start: the host's call to play a recording must find it (as M-01 in MECHANICS_REVIEW_2).
