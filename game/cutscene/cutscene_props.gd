@@ -6,9 +6,27 @@ extends RefCounted
 const KINDS: Array[StringName] = [&"arman", &"cow_shape", &"eye", &"mound", &"star", &"ground", &"backdrop", &"dot"]
 const FLAT_BLACK: Color = Color(0.02, 0.02, 0.025)
 
+## Props a chapter adds (`register_kind`): kind -> builder `func(extra: Dictionary) -> Node3D`.
+static var _registered: Dictionary[StringName, Callable] = {}
+
+
+## Adds (or replaces) a prop kind of a chapter, registered from its level's `_ready` on every peer like its scenes.
+## A built-in kind cannot be taken over.
+static func register_kind(kind: StringName, builder: Callable) -> void:
+	if KINDS.has(kind) or not builder.is_valid():
+		push_error("CutsceneProps.register_kind: %s is a built-in kind or the builder is invalid" % kind)
+		return
+	_registered[kind] = builder
+
+
+static func is_registered(kind: StringName) -> bool:
+	return _registered.has(kind)
+
 
 ## A new prop of this kind, or null for an unknown kind. `extra` carries the kind's options.
 static func make(kind: StringName, extra: Dictionary = {}) -> Node3D:
+	if _registered.has(kind):
+		return _registered[kind].call(extra) as Node3D
 	match kind:
 		&"arman":
 			return _arman(bool(extra.get("torch", false)))

@@ -365,7 +365,10 @@ func _finish() -> void:
 		director.set_flag(&"has_shotgun", _pickup.vehicle.cabin_searched)
 		director.set_flag(&"shells", _pickup.spare_shells())
 	_enter(Phase.DONE)
-	var scene: CutscenePlayer = CutscenePlayer.play_story_scene(_level, FarmsteadScenes.TO_VILLAGE, {"origin": _pickup.vehicle.global_position})
+	# The last look back: the cow comes in, kills the farmer and eats him (FarmsteadScenes.COW_VS_FARMER).
+	var scene: CutscenePlayer = CutscenePlayer.play_story_scene(_level, FarmsteadScenes.COW_VS_FARMER, {
+		"gate": _in_the_gate(), "truck": _pickup.vehicle.global_position * Vector3(1.0, 0.0, 1.0),
+	})
 	if scene != null:
 		scene.finished.connect(_complete.unbind(2), CONNECT_ONE_SHOT)
 	else:

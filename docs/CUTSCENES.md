@@ -65,3 +65,36 @@ Rules of the player:
 * No cricket silence, no birds, no engine of the truck, no voices for the driver, the announcer or Arman's two lines.
 * The announcer's TV set is a black screen with subtitles; the evidence desk of ending C is not built.
 * Arman's fall is a tween of the model's rotation; there is no death animation.
+
+## 4. End of chapter 2: the cow kills and eats the farmer (2026-12-22)
+
+Owner's request: as the team drives the pickup out of the farm, the cow on huge tentacles walks in, fights the giant
+farmer, kills him, eats him whole from the feet to the head and turns into her stage 4 body.
+
+* Scene `f2_cow_vs_farmer` (`FarmsteadScenes.COW_VS_FARMER`), 33.5 s, takes the camera, skippable (every player holds
+  Space). `FarmsteadStory._finish` plays it instead of the plain fade `f2_to_village`, then the chapter completes as before.
+  Without scenes (tests, tools) the chapter completes at once, as before.
+* Network: only the id and two positions (gate, truck) go over the wire; every peer builds the same steps and spawns the
+  same figures, which pose themselves from the scene's clock (`CowFarmerBeats` is pure time -> pose).
+* The real farmer (`Farmer`) and the corn cow (`Zorka`) are hidden and the farmer's processing stops at the first frame;
+  those steps also run on skip, so he stays dead.
+* Figures (`CowFarmerFight`, a prop kind chapters register with `CutsceneProps.register_kind`): her S3 spider body at
+  2x size with its own short legs hidden, carried by four `FleshTentacle` legs (11 m) stepping in diagonal pairs, and two
+  flesh arms (12 m). The farmer is the real giant rig (`FarmsteadFarmer.dress`, `GiantStride`) with his lantern.
+* Beats: 0 s he stands in the gate with the lantern up, a bell; 3 s she comes out of the dark; 8 s she steps over the
+  fence; 10 s he roars, runs, grabs a leg and drags her; 12.45 s an arm throws him across the yard, the lantern lands
+  in the gateway still burning; 14.3 s he comes again, two arms coil round him; 15 s she lifts him; 17.5 s she points her
+  mouth up and swallows him feet first in three gulps (`swallow_cut.gdshader` cuts away what is inside her); 21.7 s the
+  crunch; 23 s she shakes, the flesh limbs go back into her, she sinks down; 25 s red flash, scream, S4 body (1.3x);
+  26.2 s seen from the road, she stands in the gate; 29 s fade, engine rattle in the dark.
+* Capture: `tools/capture_cow_vs_farmer.tscn` (`--write-movie`, frame N = N / fps). Tests: `tests/test_cow_vs_farmer.gd`.
+
+Not done or not checked:
+* **Sounds are unheard** (the author cannot hear): all 25 cues and her steps reuse existing files (cow roar/growl/step
+  takes, farmer roar/grunt/body_drop/choke/neck_snap, wood and metal hits, `cow_transform_1/2`). The gulps are
+  `body_drop` pitched down; there is no real swallow sound. Levels and pitches need the owner's ear.
+* Real two-peer run not done (offline capture only).
+* S4 is drawn at 1.3x after the meal (`CowFarmerBeats.S4_SCALE`): set it to 1.0 if she must match later chapters.
+* She does not reuse the `monsters` session's stage 3.5 (scaled S3 legs) because it was not committed yet; the long legs
+  here are `FleshTentacle`s. When stage 3.5 lands, the four legs can be swapped for it.
+* The capture level has the gate unbroken (the real run has it broken), so the last shot shows her behind the gate.
