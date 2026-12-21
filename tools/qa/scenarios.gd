@@ -2103,6 +2103,19 @@ func net_backpack() -> void:
 		await bot.wait(0.6)
 		_check("camcorder_out", them.inventory.hand_item() == things[-1], mine.hand.get_file())
 		bot.shot("backpack_camera")
+		# Out of the backpack and into the hand, the camcorder shows its tape again on a click.
+		await bot.tap_key(KEY_I)
+		await bot.wait(0.3)
+		await _left_click()
+		await bot.wait(0.6)
+		var gallery: TapeGallery = _gallery_of()
+		_check("rewatch", gallery != null and gallery.is_open())
+		bot.shot("camera_rewatch")
+		if gallery != null:
+			gallery.close()
+		await bot.wait(0.4)
+		await bot.tap_key(KEY_I)
+		await bot.wait(0.3)
 		(panel.find_child("Hand", true, false) as Button).pressed.emit()
 		await bot.wait(0.6)
 		_check("camcorder_back", them.inventory.hand_item() == null and mine.backpack.has(String(things[-1].get_path())))
@@ -2120,6 +2133,25 @@ func net_backpack() -> void:
 	await bot.wait(4.5)
 	var dropped: int = things.filter(func(thing: WorldItem) -> bool: return is_instance_valid(thing) and thing.state != WorldItem.State.HELD and thing.global_position.distance_to(stood) < 3.0).size()
 	_check("left_behind", dropped == things.size(), "%d of %d lie where the client stood" % [dropped, things.size()])
+
+
+func _left_click() -> void:
+	for down: bool in [true, false]:
+		var click: InputEventMouseButton = InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = down
+		Input.parse_input_event(click)
+		for i: int in 4:
+			await bot.get_tree().process_frame
+
+
+func _gallery_of() -> TapeGallery:
+	if TapeLog.current == null:
+		return null
+	for child: Node in TapeLog.current.get_children():
+		if child is TapeGallery:
+			return child as TapeGallery
+	return null
 
 
 const PACK_BOARD: String = "/../pack_board.json"
