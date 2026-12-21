@@ -75,7 +75,8 @@ func _process(delta: float) -> void:
 	_subtitle.visible = _subtitle_left > 0.0 and Settings.subtitles
 	_message.visible = _message_left > 0.0
 	if _stamina != null:
-		var tired: float = clampf(1.0 - _stamina.value / Stamina.MAXIMUM / DARKEN_BELOW, 0.0, 1.0)
+		# Only a winded player's view darkens (7 s of non-stop sprint), like the breathing.
+		var tired: float = clampf(1.0 - _stamina.value / Stamina.MAXIMUM / DARKEN_BELOW, 0.0, 1.0) if _stamina.is_winded else 0.0
 		(_darkness.material as ShaderMaterial).set_shader_parameter(&"strength", tired * DARKEN_STRENGTH)
 
 

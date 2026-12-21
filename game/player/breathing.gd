@@ -1,5 +1,6 @@
 extends AudioStreamPlayer
-## The player's own breathing: louder as stamina runs low. It replaces a stamina bar.
+## The player's own breathing: louder as stamina runs low, but only once the player is winded (Stamina.is_winded: 7 s
+## of sprinting without a break). It replaces a stamina bar.
 ## Two generated loops per voice (AiSfx: a boy's or a girl's, from the character): heavy breathing that grows with the
 ## effort, and ragged gasping that comes in on top of it as stamina runs out.
 
@@ -38,6 +39,16 @@ static func levels(effort: float) -> Vector2:
 	return Vector2(heavy, gasp)
 
 
+## How hard the player breathes (0 to 1) at a share of stamina: nothing until winded, all-out when spent.
+static func effort_of(share: float, winded: bool, exhausted: bool) -> float:
+	if not winded:
+		return 0.0
+	if exhausted:
+		return 1.0
+	# Winded from the first moment: at least a little audible, louder as the pool empties.
+	return clampf(1.0 - share / AUDIBLE_BELOW, 0.15, 1.0)
+
+
 ## "male" or "female" for a character index.
 static func voice_of(character: int) -> String:
 	return "female" if GIRLS.has(character) else "male"
@@ -47,10 +58,7 @@ func _process(_delta: float) -> void:
 	if hiding.holding_breath:
 		_stop_all()
 		return
-	var share: float = stamina.value / Stamina.MAXIMUM
-	var effort: float = clampf(1.0 - share / AUDIBLE_BELOW, 0.0, 1.0)
-	if stamina.is_exhausted:
-		effort = 1.0
+	var effort: float = effort_of(stamina.value / Stamina.MAXIMUM, stamina.is_winded, stamina.is_exhausted)
 	if is_zero_approx(effort):
 		_stop_all()
 		return

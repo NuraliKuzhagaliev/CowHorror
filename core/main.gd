@@ -95,6 +95,8 @@ func _ready() -> void:
 	_add_system(_hints, "HintDirector")
 	_deaths = DeathDirector.new()
 	_add_system(_deaths, "DeathDirector")
+	_add_system(StressDirector.new(), "StressDirector")
+	_add_system(ShopService.new(), "ShopService")
 	add_child(KillDirector.new())
 	_chapters = ChapterDirector.new()
 	_add_system(_chapters, "ChapterDirector")

@@ -11,8 +11,12 @@ extends Resource
 @export var is_throwable: bool = true
 ## What the item does when used (the left mouse button). CAMCORDER, SHOTGUN and WALKIE are served by an `ItemTools`
 ## handler, SHELLS is ammo like FLARE_AMMO.
-enum Tool { NONE, FLARE_PISTOL, FLARE_AMMO, FIRECRACKER, BATTERY, CAMCORDER, SHOTGUN, SHELLS, WALKIE, PHONE }
+## EAT: eaten or drunk with the left button (EatTool): `calm` off the stress, `energy` onto the stamina.
+enum Tool { NONE, FLARE_PISTOL, FLARE_AMMO, FIRECRACKER, BATTERY, CAMCORDER, SHOTGUN, SHELLS, WALKIE, PHONE, EAT }
 @export var tool: Tool = Tool.NONE
+## Food and drink (Tool.EAT): how much stress it takes away (points of 100) and how much stamina it gives.
+@export var calm: float = 0.0
+@export var energy: float = 0.0
 ## A firecracker goes off this many seconds after it leaves the hands (0 = never).
 @export var fuse_seconds: float = 0.0
 ## How far the bang of a firecracker is heard, in metres.

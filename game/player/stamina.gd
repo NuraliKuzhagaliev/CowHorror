@@ -12,18 +12,36 @@ const MAXIMUM: float = 100.0
 @export var regeneration_delay: float = 1.2
 ## Stamina needed before sprinting is allowed again after running out.
 @export var recovery_threshold: float = 35.0
+## Heavy breathing (`winded`) starts only after this many seconds of sprinting without a break (the owner, 2026-12-21).
+@export var winded_after: float = 7.0
+## Being winded ends once stamina is back above this share of the pool.
+@export var winded_until: float = 0.7
 
 var value: float = MAXIMUM
 var is_exhausted: bool = false
+## Out of breath: after `winded_after` s of non-stop sprinting, or after holding the breath until it ran out. The
+## breathing sound and its gasps follow this, not the bare stamina number.
+var is_winded: bool = false
+## Seconds of the sprint going on now (0 when not sprinting).
+var run_seconds: float = 0.0
 
 var _since_last_use: float = 0.0
+var _running: bool = false
 
 
 ## Advances time by delta seconds. is_draining is true while the player sprints.
 func tick(delta: float, is_draining: bool) -> void:
 	if is_draining and not is_exhausted:
+		_running = true
+		run_seconds += delta
+		if run_seconds >= winded_after:
+			is_winded = true
 		spend(drain_per_second * delta)
 		return
+	_running = false
+	run_seconds = 0.0
+	if is_winded and value >= MAXIMUM * winded_until:
+		is_winded = false
 	_since_last_use += delta
 	if _since_last_use < regeneration_delay:
 		return
@@ -39,6 +57,8 @@ func add(amount: float) -> void:
 	value = minf(value + amount, MAXIMUM)
 	if value >= recovery_threshold:
 		is_exhausted = false
+	if value >= MAXIMUM * winded_until:
+		is_winded = false
 
 
 ## Takes a one-off cost, such as a jump.
@@ -47,4 +67,7 @@ func spend(amount: float) -> void:
 	value = maxf(value - amount, 0.0)
 	if value <= 0.0 and not is_exhausted:
 		is_exhausted = true
+		# Run dry by a short dash and jumps is no reason to pant; held breath that ran out is.
+		if not _running:
+			is_winded = true
 		exhausted.emit()

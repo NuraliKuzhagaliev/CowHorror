@@ -1,0 +1,123 @@
+extends GutTest
+## The stress (fear) meter of the owner's spec of 2026-12-21: the bands, the ebb, the frights, the heart attack, and
+## what the screen and the camera do at each band.
+
+
+func test_bands_follow_the_spec() -> void:
+	assert_eq(StressMeter.band_of(0.0), StressMeter.Band.CALM)
+	assert_eq(StressMeter.band_of(29.9), StressMeter.Band.CALM)
+	assert_eq(StressMeter.band_of(30.0), StressMeter.Band.UNEASY)
+	assert_eq(StressMeter.band_of(70.0), StressMeter.Band.UNEASY)
+	assert_eq(StressMeter.band_of(70.1), StressMeter.Band.PANIC)
+	assert_eq(StressMeter.band_of(100.0), StressMeter.Band.PANIC)
+
+
+func test_a_fright_adds_and_the_value_stays_within_0_and_100() -> void:
+	var meter: StressMeter = StressMeter.new()
+	meter.add(40.0)
+	assert_eq(meter.value, 40.0)
+	meter.add(500.0)
+	assert_eq(meter.value, 100.0)
+	meter.add(-1000.0)
+	assert_eq(meter.value, 0.0)
+	meter.add(NAN)
+	meter.add(INF)
+	assert_eq(meter.value, 0.0)
+
+
+func test_it_ebbs_by_itself_only_after_a_quiet_while() -> void:
+	var meter: StressMeter = StressMeter.new()
+	meter.add(50.0)
+	meter.tick(StressMeter.CALM_DELAY - 0.5, 0.0)
+	assert_eq(meter.value, 50.0, "no ebb right after a fright")
+	for _i: int in 60:
+		meter.tick(0.5, 0.0)
+	assert_lt(meter.value, 50.0)
+	assert_gt(meter.value, 0.0, "it ebbs slowly")
+
+
+func test_steady_pressure_raises_it_and_keeps_it_from_ebbing() -> void:
+	var meter: StressMeter = StressMeter.new()
+	for _i: int in 20:
+		meter.tick(1.0, StressDirector.dark_pressure(true, false))
+	assert_almost_eq(meter.value, 20.0 * StressDirector.DARK_PER_SECOND, 0.01)
+
+
+func test_held_at_the_top_too_long_the_heart_gives_out_once() -> void:
+	var meter: StressMeter = StressMeter.new()
+	meter.add(100.0)
+	var attacks: int = 0
+	for _i: int in int(StressMeter.HEART_SECONDS * 10.0) + 20:
+		if meter.tick(0.1, 5.0):
+			attacks += 1
+	assert_eq(attacks, 1)
+	assert_true(meter.failed)
+
+
+func test_a_short_spell_at_the_top_is_survived() -> void:
+	var meter: StressMeter = StressMeter.new()
+	meter.add(100.0)
+	for _i: int in int(StressMeter.HEART_SECONDS * 5.0):
+		assert_false(meter.tick(0.1, 5.0))
+	meter.add(-40.0)
+	for _i: int in 200:
+		assert_false(meter.tick(0.1, 0.0))
+	assert_false(meter.failed)
+
+
+func test_reset_brings_calm() -> void:
+	var meter: StressMeter = StressMeter.new()
+	meter.add(100.0)
+	for _i: int in 200:
+		meter.tick(0.1, 5.0)
+	meter.reset()
+	assert_eq(meter.value, 0.0)
+	assert_false(meter.failed)
+
+
+func test_dark_frightens_less_with_a_friend_light_and_not_at_all_in_light() -> void:
+	assert_eq(StressDirector.dark_pressure(false, false), 0.0)
+	assert_gt(StressDirector.dark_pressure(true, false), StressDirector.dark_pressure(true, true))
+	assert_gt(StressDirector.dark_pressure(true, true), 0.0)
+
+
+func test_a_hunt_frightens_more_near_and_not_beyond_reach() -> void:
+	assert_gt(StressDirector.hunt_pressure(2.0), StressDirector.hunt_pressure(25.0))
+	assert_eq(StressDirector.hunt_pressure(StressDirector.HUNT_REACH + 1.0), 0.0)
+
+
+func test_scary_sounds_are_known_by_name() -> void:
+	assert_gt(StressDirector.sound_fright(AiSfx.file("scream_toilet")), 20.0)
+	assert_gt(StressDirector.sound_fright("ai:cow_far"), 0.0)
+	assert_gt(StressDirector.sound_fright(StoryNarrator.BELL), 0.0)
+	assert_eq(StressDirector.sound_fright("click"), 0.0)
+	assert_eq(StressDirector.sound_fright("res://assets/audio/sfx/lib/door_open.ogg"), 0.0)
+
+
+func test_a_fright_is_felt_less_far_away_and_not_past_its_reach() -> void:
+	assert_eq(StressDirector.felt(20.0, 0.0, 30.0), 20.0)
+	assert_almost_eq(StressDirector.felt(20.0, 30.0, 30.0), 10.0, 0.001)
+	assert_eq(StressDirector.felt(20.0, 31.0, 30.0), 0.0)
+
+
+func test_the_screen_is_clear_below_30_hazy_between_and_panics_above_70() -> void:
+	assert_eq(StressFx.haze_of(10.0), 0.0)
+	assert_eq(StressFx.shake_of(29.0), 0.0)
+	assert_eq(StressFx.panic_of(29.0), 0.0)
+	assert_gt(StressFx.haze_of(50.0), 0.0)
+	assert_gt(StressFx.shake_of(50.0), 0.0)
+	assert_eq(StressFx.panic_of(69.0), 0.0, "no sway or double vision before 70")
+	assert_gt(StressFx.panic_of(85.0), 0.0)
+	assert_gt(StressFx.haze_of(90.0), StressFx.haze_of(50.0))
+	assert_gt(StressFx.beat_of(100.0), StressFx.beat_of(30.0))
+
+
+func test_the_bar_turns_from_pale_to_blood_red() -> void:
+	assert_eq(StressFx.bar_colour(10.0), StressFx.CALM_COLOUR)
+	assert_gt(StressFx.bar_colour(100.0).r, StressFx.bar_colour(100.0).g * 4.0)
+
+
+func test_the_heartbeat_sound_is_built() -> void:
+	var sound: AudioStreamWAV = StressFx.heartbeat_sound()
+	assert_gt(sound.data.size(), 1000)
+	assert_gt(sound.get_length(), 0.1)
