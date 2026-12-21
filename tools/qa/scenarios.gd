@@ -1437,11 +1437,14 @@ func _farm_go(to: Vector3, reach: float = 0.9) -> bool:
 		there = await bot.go(points, 0.45 if points.size() > 1 else reach, false, near, 2.5)
 		if there:
 			break
-		if not await _open_door_ahead():
+		if attempt < 3 and not await _open_door_ahead():
 			# Caught on a corner the mesh does not know (a carried wheel is wide): a step to the side, then the way again.
 			var at: Vector3 = bot.player().global_position
-			var aside: Vector3 = (to - at).cross(Vector3.UP).normalized() * (1.5 if attempt % 2 == 0 else -1.5)
-			await bot.go([at + aside - (to - at).normalized() * 0.8], 0.4, false, Callable(), 2.0)
+			var ahead: Vector3 = ((to - at) * Vector3(1.0, 0.0, 1.0)).normalized()
+			if ahead == Vector3.ZERO:
+				break
+			var aside: Vector3 = ahead.cross(Vector3.UP) * (1.5 if attempt % 2 == 0 else -1.5)
+			await bot.go([at + aside - ahead * 0.8], 0.4, false, Callable(), 2.0)
 	bot.log_("walk to %s: %s, now %s" % [to.snapped(Vector3.ONE * 0.1), there, bot._where()])
 	return there
 

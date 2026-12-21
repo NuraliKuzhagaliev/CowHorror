@@ -132,7 +132,7 @@ F2_HINT_FIND_WHEEL,"A rear wheel is missing. Find the jack, and the spare wheel 
 F2_HINT_FIND_BATTERY,The battery is still missing. Look in the cellar of the house.,Ещё нет аккумулятора. Поищите в подвале дома.
 F2_HINT_FIND_BELT,The fan belt is still missing. Look at the workbench in the cowshed.,Ещё нет ремня генератора. Посмотрите на верстаке в коровнике.
 F2_HINT_FIND_KEYS,"The keys are still missing. Look upstairs in the house, by the bedroom door.","Ещё нет ключей. Поищите на втором этаже дома, у двери спальни."
-F2_HINT_CRANK,Everything is in. Sit at the wheel and hold [E]: it starts at the third try.,Всё на месте. Сядьте за руль и держите [E]: заведётся с третьего раза.
+F2_HINT_CRANK,Everything is in. Sit at the wheel and hold [{interact}]: it starts at the third try.,Всё на месте. Сядьте за руль и держите [{interact}]: заведётся с третьего раза.
 F2_HINT_GATE,Drive east and ram the gate.,Езжайте на восток и тараньте ворота.
 F2_WONT_JACK,It will not start: the truck is still on the jack. Lower it.,Не заводится: машина ещё на домкрате. Опустите её.
 F2_WONT_WHEEL,It will not start: a rear wheel is missing.,Не заводится: нет заднего колеса.

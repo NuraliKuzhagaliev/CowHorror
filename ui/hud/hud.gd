@@ -89,7 +89,8 @@ func _advance_notice(delta: float, objective: String, is_dead: bool) -> void:
 		_watched_notebook = Notebook.current
 		_watched_notebook.hint_given.connect(show_notice)
 	_notice.watch_objective(objective)
-	_notice.advance(delta, _player != null and not is_dead and is_visible_in_tree(), Input.is_action_pressed(&"notebook"))
+	_notice.advance(delta, _player != null and not is_dead and is_visible_in_tree() and not NotebookPanel.blocks_interaction(),
+		Input.is_action_pressed(&"notebook"))
 
 
 ## The line under the FPS counter that says whether anyone is connected.
@@ -114,6 +115,7 @@ func unbind() -> void:
 	_on_prompt_changed("")
 	_slots.show_slots(PackedStringArray(["", "", "", ""]), 0, "")
 	_player = null
+	_notice.clear()
 	_ring.visible = false
 	(_darkness.material as ShaderMaterial).set_shader_parameter(&"strength", 0.0)
 

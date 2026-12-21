@@ -122,6 +122,17 @@ func advance(delta: float, may_show: bool, book_open: bool) -> void:
 	visible = modulate.a > 0.0
 
 
+## A session is over: nothing waits, nothing is remembered, nothing is on screen.
+func clear() -> void:
+	waiting.clear()
+	current = {}
+	_shown_at.clear()
+	_objective = ""
+	_left = 0.0
+	modulate.a = 0.0
+	visible = false
+
+
 ## True while a card is on screen (or fading in).
 func is_showing() -> bool:
 	return not current.is_empty()
@@ -134,4 +145,5 @@ func _write() -> void:
 		_title.text = tr("HUD_OBJ_UPDATED") % ControlBindings.label_of(&"notebook")
 	else:
 		_title.text = tr("HUD_HINT")
-	_text.text = tr(str(current["text"]))
+	# A hint may name a key, whatever it is bound to.
+	_text.text = tr(str(current["text"])).format({"interact": ControlBindings.label_of(&"interact")})

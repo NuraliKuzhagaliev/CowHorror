@@ -44,7 +44,8 @@ func test_the_same_objective_is_not_shown_again_and_again() -> void:
 	card.watch_objective("N2_OBJ_START")
 	card.watch_objective("F2_OBJ_TRUCK")
 	assert_false(card.push(HudNotice.Kind.OBJECTIVE, "F2_OBJ_TRUCK"))
-	assert_false(card.push(HudNotice.Kind.HINT, "F2_HINT_TARP") and card.push(HudNotice.Kind.HINT, "F2_HINT_TARP"), "a hint waits once")
+	assert_true(card.push(HudNotice.Kind.HINT, "F2_HINT_TARP"))
+	assert_false(card.push(HudNotice.Kind.HINT, "F2_HINT_TARP"), "a hint waits once")
 
 
 func test_of_objectives_in_a_row_only_the_last_waits() -> void:
@@ -106,6 +107,31 @@ func test_the_card_is_clear_of_the_subtitles() -> void:
 	var message: Control = hud.get_node(^"%Message") as Control
 	assert_lt(card.get_global_rect().end.y, message.get_global_rect().position.y)
 	assert_lt(card.get_global_rect().end.y, subtitle.get_global_rect().position.y)
+
+
+func test_the_end_of_a_session_forgets_every_card() -> void:
+	var hud: Hud = add_child_autofree(HUD.instantiate())
+	await wait_process_frames(1)
+	var card: HudNotice = hud.get_node(^"%Notice") as HudNotice
+	card.watch_objective("F2_OBJ_TRUCK")
+	card.advance(0.1, true, false)
+	hud.show_notice("F2_HINT_GATE")
+	hud.show_notice("N2_OBJ_START", false)
+	assert_eq(card.waiting.size(), 2)
+	hud.unbind()
+	assert_false(card.is_showing())
+	assert_eq(card.waiting.size(), 0, "no hint of the last game in the next")
+	card.watch_objective("F2_OBJ_TRUCK")
+	assert_eq(card.waiting.size(), 1, "a new game at once shows its first objective again")
+
+
+func test_a_hint_names_the_key_it_is_bound_to() -> void:
+	var card: HudNotice = _card()
+	card.push(HudNotice.Kind.HINT, "F2_HINT_CRANK")
+	card.advance(0.1, true, false)
+	var text: String = (card.get_child(0).get_child(1) as Label).text
+	assert_string_contains(text, "[%s]" % ControlBindings.label_of(&"interact"))
+	assert_false(text.contains("{"))
 
 
 func test_a_hint_comes_after_ten_minutes_on_one_step() -> void:

@@ -253,7 +253,7 @@ FR_OBJ_COME,"Go to Arman, down at the tree.","Подойти к Арману, к
 FR_OBJ_ROAD,"Get away along the road.","Уходить по дороге."
 FR_OBJ_FIELD,"Get through the corn.","Пройти через кукурузу."
 HINT_GOALS,"Press [%s] to see your current objective.","Нажмите [%s], чтобы увидеть текущие цели."
-HUD_OBJ_UPDATED,Objective updated. Press [%s] to see it.,Задание обновлено. Откройте [%s].
+HUD_OBJ_UPDATED,Objective updated. Press [%s] to see it.,"Задание обновлено. Нажмите [%s], чтобы посмотреть."
 HUD_HINT,Hint,Подсказка
 MSG_BIKE_ONE_HAND,"One hand on the bars: steer against the wobble with [{left}] and [{right}].","Одна рука на руле: держите равновесие, подруливая [{left}] и [{right}]."
 MSG_BIKE_FOOT_DOWN,"You lost your balance.","Вы потеряли равновесие."
