@@ -85,6 +85,7 @@ func _ready() -> void:
 		"pickup": pickup, "hunters": hunters, "cages": cages, "carry": carry, "walk": walk, "heads": heads, "gate": gate,
 	})
 	_build_first_checkpoint()
+	FarmGapRule.create(self)
 	StartKit.place(self, spawn_point + Vector3(2.0, 0.0, -1.0), CHAPTER)
 	CutscenePlayer.ensure(self)
 	RiversideAmbience.create(self)

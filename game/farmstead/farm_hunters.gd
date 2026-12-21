@@ -41,6 +41,10 @@ const PROWL_SPEED: float = 2.2
 const PROWL_SPAN: float = 45.0
 const PROWL_LOOK_EVERY: float = 2.0
 const CHARGE_LIMIT: float = 9.0
+## A run set by the rule of the gap (`hunt_down`) is not given up in the open, only after this long; she comes from at
+## least this far off when no unseen place in the corn is left.
+const HUNT_LIMIT: float = 14.0
+const HUNT_FROM: float = 16.0
 ## Between two searches for a place for her, and after a run that came to nothing.
 const LOOK_AGAIN: float = 0.25
 const CHARGE_REST: float = 4.0
@@ -55,6 +59,8 @@ var farmer_map: RID
 var region: NavigationRegion3D
 
 var _prey: Player
+## The prey was given to her by the rule of the gap: no safe ground for it, a longer run.
+var _relentless: bool = false
 var _charge: float = 0.0
 var _after_kill: float = 0.0
 var _warn_in: float = 0.0
@@ -237,6 +243,34 @@ func tick(delta: float, team: Array[Player], is_exempt: Callable) -> void:
 					return
 
 
+## Host: she comes for this one wherever they stand (the 60 s rule at the gap, `FarmGapRule`): out of the corn where
+## nobody sees her if there is such a place, else from behind them; she does not give up on open ground. False while
+## she is busy with somebody else.
+func hunt_down(player: Player, team: Array[Player]) -> bool:
+	if _prey != null or player == null or player.is_dead:
+		return false
+	# Over the last body she does not wait: the next one who stayed outside is hers too.
+	_after_kill = 0.0
+	if not stage.is_there():
+		var at: Vector3 = _out_of_the_corn(player, team)
+		if not at.is_finite():
+			var back: Vector3 = player.global_basis.z * Vector3(1.0, 0.0, 1.0)
+			at = stage.ground_at(player.global_position + back.normalized() * HUNT_FROM)
+		if not at.is_finite():
+			return false
+		stage.cut_to(at, player.global_position)
+	stage.let_go()
+	cow.voice.speak(&"cow_roar")
+	_prey = player
+	_charge = 0.0
+	_relentless = true
+	return true
+
+
+func is_hunting() -> bool:
+	return _prey != null
+
+
 ## False while there is no place for her that nobody sees (the next tick asks again).
 func _come_for(player: Player, team: Array[Player]) -> bool:
 	if not stage.is_there():
@@ -331,8 +365,9 @@ static func ring_distance(ring: Rect2, to: Vector2) -> float:
 
 func _run_down(delta: float) -> void:
 	_charge += delta
-	if not is_instance_valid(_prey) or _prey.is_dead or _charge >= CHARGE_LIMIT \
-			or FarmsteadRules.corn_at(_prey.global_position) == FarmsteadRules.Corn.SAFE:
+	var safe: bool = not _relentless and FarmsteadRules.corn_at(_prey.global_position) == FarmsteadRules.Corn.SAFE \
+		if is_instance_valid(_prey) else true
+	if not is_instance_valid(_prey) or _prey.is_dead or _charge >= (HUNT_LIMIT if _relentless else CHARGE_LIMIT) or safe:
 		_rest = CHARGE_REST
 		_leave()
 		return
@@ -344,11 +379,13 @@ func _run_down(delta: float) -> void:
 			cow.set_combat(true, false)
 		cow.catch_player(_prey)
 		_prey = null
+		_relentless = false
 		_after_kill = AFTER_KILL
 
 
 func _leave() -> void:
 	_prey = null
+	_relentless = false
 	_after_kill = 0.0
 	stage.leave()
 
