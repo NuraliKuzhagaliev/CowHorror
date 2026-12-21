@@ -360,3 +360,14 @@ The barn kit in the same archive was not used (left to the friend's map work).
 - It is the first vehicle whose riders are placed by it (`Vehicle.places_riders`) and who need time to get in and out: after a request to get
   out `occupants` is free at once, `Vehicle.carries` and `Player.vehicle` only when the feet are on the ground. In a test wait for
   `PickupTruck.moves.is_empty()`.
+
+## Monsters: the farmer that never stands, the herd that breaks (2026-12-21, branch `claude/monsters-ai-bddcde`)
+
+- **The farmer** (`docs/chapters/ch2_farmstead.md`, "In a chase he never stands"): the lunge is a burst on the run, out of
+  sight he follows for 1.5 s and then looks round at once, stepping up only lifts him (it also pushed him ahead on every bump:
+  up to 14.6 m/s). Check with `tools/qa/farmer_chase.tscn` (headless): stalls, stuck seconds, overlaps, overspeed.
+- **Team size**: `DifficultyTable.pace_for` / `sight_for` (solo x0.75 speed, x0.65 sight; four = the old numbers). The farmer
+  counts the living players on the host and takes a new count only between hunts; the stampede cow takes it when she breaks out.
+- **Clients** show every monster 0.1 s late, blended between two poses in the physics step (`Zorka._follow_host_poses`).
+- **The herd breaks** (`docs/chapters/ch1_herd_stampede.md`, `HerdStampede`): a herd cow flickers into her at the turn, she
+  throws the cows aside and runs the team into the corn. QA bot `run=stampede` (`until=dawdle`, `until=film`).

@@ -118,7 +118,7 @@ at 4.05 m/s: slower than a sprint (5.2), faster than a walk (3.74). Carrying som
 - Stepping up (`_step_up`) only lifts him: it also put him 0.14 m ahead every tick, and every bump of the ground counted as a
   step, so over uneven ground he ran up to 14.6 m/s and through the edges of things.
 - Clients show him (and every cow) as the players are shown: 0.1 s late, blended between two poses in the physics step
-  (`Zorka._follow_poses`). Chasing the newest pose in `_process` cut corners through walls and stuttered.
+  (`Zorka._follow_host_poses`). Chasing the newest pose in `_process` cut corners through walls and stuttered.
 - `tools/qa/farmer_chase.tscn` (headless, about 20 s for 8 chases) counts stalls, stuck seconds, overlaps with the walls and
   speed above his lunge: `godot --headless --fixed-fps 60 --path . res://tools/qa/farmer_chase.tscn -- runs=8 players=1`.
 
