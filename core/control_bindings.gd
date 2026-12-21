@@ -9,8 +9,10 @@ const SECTION: String = "keys"
 ## What the controls screen lets the player change.
 const REBINDABLE: Array[StringName] = [
 	&"move_forward", &"move_back", &"move_left", &"move_right", &"sprint", &"crouch", &"jump", &"interact",
-	&"flashlight", &"drop_item", &"notebook", &"phone", &"push_to_talk", &"aim", &"reload", &"camera_mode",
+	&"flashlight", &"drop_item", &"backpack", &"notebook", &"phone", &"push_to_talk", &"aim", &"reload", &"camera_mode",
 ]
+## Actions of the game that project.godot does not list, with their key (added at start, before the saved keys).
+const CODE_KEYS: Dictionary[StringName, Key] = {&"backpack": KEY_I}
 ## Right stick looks around; these actions only exist for the pad.
 const LOOK_ACTIONS: Dictionary[StringName, Array] = {
 	&"look_left": [JOY_AXIS_RIGHT_X, -1.0], &"look_right": [JOY_AXIS_RIGHT_X, 1.0],
@@ -19,7 +21,7 @@ const LOOK_ACTIONS: Dictionary[StringName, Array] = {
 ## Pad buttons by action.
 const PAD_BUTTONS: Dictionary[StringName, JoyButton] = {
 	&"jump": JOY_BUTTON_A, &"crouch": JOY_BUTTON_B, &"interact": JOY_BUTTON_X, &"flashlight": JOY_BUTTON_Y,
-	&"sprint": JOY_BUTTON_LEFT_STICK, &"slot_next": JOY_BUTTON_RIGHT_SHOULDER, &"slot_prev": JOY_BUTTON_LEFT_SHOULDER,
+	&"sprint": JOY_BUTTON_LEFT_STICK, &"backpack": JOY_BUTTON_RIGHT_SHOULDER,
 	&"drop_item": JOY_BUTTON_DPAD_DOWN, &"notebook": JOY_BUTTON_BACK, &"pause": JOY_BUTTON_START,
 	&"phone": JOY_BUTTON_DPAD_UP, &"use_item": JOY_BUTTON_RIGHT_STICK,
 	# D-pad up is the phone, so NightShot and reload take the other two D-pad directions.
@@ -35,6 +37,12 @@ const DEADZONE: float = 0.2
 
 ## Adds the pad to every action that has none, then the player's saved keys.
 static func setup() -> void:
+	for action: StringName in CODE_KEYS:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+			var key: InputEventKey = InputEventKey.new()
+			key.physical_keycode = CODE_KEYS[action]
+			InputMap.action_add_event(action, key)
 	for action: StringName in LOOK_ACTIONS:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action, DEADZONE)

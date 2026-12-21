@@ -142,6 +142,8 @@ func _pick_up_later() -> void:
 	await get_tree().physics_frame
 	if is_instance_valid(player) and is_instance_valid(camcorder):
 		player.inventory.pick_up(camcorder)
+		# It goes into the backpack; the lab films with it, so it comes out into the hand.
+		player.inventory.ask_take_out(camcorder)
 
 
 func _add_box(parent: Node3D, box_name: String, size: Vector3, at: Vector3, colour: Color) -> MeshInstance3D:
@@ -187,7 +189,8 @@ func _shot(dir: String, shot_name: String) -> void:
 func _tour(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _frames(20)
-	player.inventory.ask_select(0)
+	if player.inventory.hand_item() != camcorder:
+		player.inventory.ask_take_out(camcorder)
 	await _frames(10)
 	# 1x, lit
 	tape.local_aim(player, camcorder, true)

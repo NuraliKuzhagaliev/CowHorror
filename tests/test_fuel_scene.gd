@@ -119,8 +119,8 @@ func test_the_hand_need_is_not_met_by_a_pocketed_item() -> void:
 	var other: WorldItem = autofree(Graybox.item(self, "Bottle", load("res://game/items/data/bottle.tres") as ItemData, Vector3.ZERO))
 	other.take(player)
 	autofree(Graybox.item(self, "Jack", JACK, Vector3.ZERO)).take(player)
-	assert_false(point.check(player), "the bottle is in the hands, the jack in a slot")
-	player.inventory.model.select(1)
+	assert_false(point.check(player), "the bottle is in the hand, the jack in the backpack")
+	assert_true(player.inventory.model.take_out(player.inventory.model.backpack[0]))
 	assert_true(point.check(player))
 
 

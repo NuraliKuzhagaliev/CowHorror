@@ -199,7 +199,7 @@ func test_connect_refusals() -> void:
 	_player.set_dead(true)
 	assert_eq(screen.connect_refusal(_player), TapeScreen.MSG_NEED_CAMERA)
 	_player.set_dead(false)
-	_player.inventory.ask_select(1)
+	_player.inventory.ask_put_away()
 	await wait_physics_frames(2)
 	assert_eq(screen.connect_refusal(_player), TapeScreen.MSG_NEED_CAMERA, "nothing in the hands")
 

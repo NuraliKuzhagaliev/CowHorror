@@ -108,15 +108,15 @@ Version 1.0 · 2026-12-10 · All values are starting values: we tune them in pla
 
 | Rule | Value |
 |---|---|
-| Slots | 4 per player |
-| Select | Keys 1–4 or the mouse wheel |
+| Hand | One thing at a time; a picked-up thing goes into the free hand, else into the backpack |
+| Backpack | 6 places. I (pad: right shoulder) opens it over the game; click a thing to take it in the hand (the hand's thing takes its place), click the hand to put it away, 1–9 take by number. The camcorder takes no place. |
 | Held item | Shown in your hands, and visible to teammates |
-| Heavy items | Fuel canister, car battery, ladder. Held with both hands, use no slot, can't be stored in a slot. You can't use other items while carrying one. Drop with G. Speed ×0.7 (§2). |
+| Heavy items | Fuel canister, car battery, ladder. Held with both hands, take no place, can't go into the backpack. You can't use other items while carrying one. Drop with G. Speed ×0.7 (§2). |
 | Two-person carry | Car battery and ladder: a second player presses E on the item and both carry it at full walking speed. |
 | Drop | G: puts the item down in front of you |
 | Give | Drop it in front of a teammate. There is no direct give, which keeps it simple and physical. |
 | Throw | Hold the left mouse button to charge (0.2–1.0 s), release to throw. Range 6–18 m. Throwables: bottles, stones, firecrackers, hand flares. |
-| Flare pistol | The left mouse button fires if you have flares (they are separate items, used automatically from your slots). It hits the first target on a straight line up to 25 m. |
+| Flare pistol | The left mouse button fires if you have flares (they are separate items, used automatically from the backpack). It hits the first target on a straight line up to 25 m. |
 
 ## 9. Hiding
 
@@ -195,7 +195,7 @@ The controls and the numbers below are the same for both.
 | Interact / climb / hide / enter vehicle | E (tap or hold) |
 | Flashlight | F |
 | Use held item / throw (hold to charge) / fire | Left mouse button |
-| Inventory slots | 1 2 3 4 / mouse wheel |
+| Backpack | I |
 | Drop item | G |
 | Notebook (objectives, notes) | Tab (hold) |
 | Phone | Q (raise or lower) |
@@ -220,7 +220,7 @@ The controls and the numbers below are the same for both.
 | Flashlight | Y |
 | Use, throw, fire | Right trigger (RT) |
 | Phone | Left trigger (LT) |
-| Inventory slots | D-pad left / right |
+| Backpack | Right shoulder |
 | Drop | D-pad down |
 | Notebook | View button (hold) |
 | Push-to-talk | Right bumper (RB) |
@@ -245,7 +245,7 @@ In this game the **host** is the player who created the game: their PC runs the 
 | Flashlight on/off and aim | Your own PC | The on/off state + the camera aim (already synced) |
 | Flashlight battery | Your own PC | The battery level when it changes (for the flicker on other screens) |
 | Interaction (doors, pickups, puzzles) | **Host** | Your PC sends a request ("I want to open door X"). The host checks distance and state, does it, and tells everyone. |
-| Inventory | **Host** | The host owns all items and replicates each player's slots |
+| Inventory | **Host** | The host owns all items and replicates each player's hand and backpack |
 | Throwing items, flares | **Host** spawns and simulates the thrown object | A throw request with the direction and strength |
 | Hiding (enter/exit, who is in which spot) | **Host** | A request → the host's answer. While you are hidden, your movement is locked. |
 | Voice | Your PC records it; the host measures its loudness | Voice packets go to everyone. The host turns loudness into monster noise. |

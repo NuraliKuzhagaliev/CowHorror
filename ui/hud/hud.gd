@@ -26,6 +26,7 @@ var _watched_notebook: Notebook
 @onready var _subtitle: RichTextLabel = %Subtitle
 @onready var _fade: ColorRect = %Fade
 @onready var _goal_hint: GoalHint = %GoalHint
+var _backpack: BackpackPanel = BackpackPanel.new()
 @onready var _notice: HudNotice = %Notice
 
 var _player: Player
@@ -35,6 +36,11 @@ var _prompt_key: String = ""
 var _message_key: String = ""
 var _message_names: Array = []
 var _line: Dictionary = {}
+
+
+func _ready() -> void:
+	_backpack.name = "Backpack"
+	add_child(_backpack)
 
 
 func _enter_tree() -> void:
@@ -108,13 +114,15 @@ func bind(player: Player) -> void:
 	(player.get_node(^"%Interactor") as Interactor).hold_changed.connect(_on_hold_changed)
 	player.inventory.changed.connect(_show_inventory.bind(player.inventory))
 	_show_inventory(player.inventory)
+	_backpack.bind(player)
 
 
 ## Forgets the player, who is about to be removed.
 func unbind() -> void:
 	_stamina = null
 	_on_prompt_changed("")
-	_slots.show_slots(PackedStringArray(["", "", "", ""]), 0, "")
+	_slots.show_hand("", false, "")
+	_backpack.unbind()
 	_player = null
 	_notice.clear()
 	_ring.visible = false
@@ -139,21 +147,16 @@ func _on_message_requested(message_key: String) -> void:
 	show_message(message_key)
 
 
-## The four slots with the chosen one raised; a heavy item replaces them with one wide slot.
+## What is in the hand (or both hands) and how full the backpack is.
 func _show_inventory(inventory: Inventory) -> void:
 	if not is_inside_tree():
 		return
-	var model: InventoryModel = inventory.model
 	var item: WorldItem = inventory.held_item()
-	if model.heavy != "" and item != null:
-		_slots.show_slots(PackedStringArray(["", "", "", ""]), 0, tr(item.data.name_key))
-		return
-	var names: PackedStringArray = []
-	for slot: int in InventoryModel.SLOTS:
-		var path: String = model.slots[slot]
-		var carried: WorldItem = get_node_or_null(path) as WorldItem if path != "" else null
-		names.append(tr(carried.data.name_key) if carried != null else "")
-	_slots.show_slots(names, model.selected, "")
+	var line: String = "[%s] %s %d/%d" % [
+		ControlBindings.label_of(Inventory.BACKPACK_ACTION), tr("UI_BACKPACK"), inventory.model.room_used(),
+		InventoryModel.CAPACITY,
+	]
+	_slots.show_hand(tr(item.data.name_key) if item != null else "", inventory.model.heavy != "", line)
 
 
 ## Subtitles of what characters say, with the speaker's name in their colour. Both are translation keys.

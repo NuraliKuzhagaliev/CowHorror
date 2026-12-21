@@ -145,11 +145,7 @@ func take(player: Player, good: int) -> void:
 
 ## Whether an inventory has room for one more thing (tried on a copy).
 static func has_room(model: InventoryModel, heavy: bool) -> bool:
-	var trial: InventoryModel = InventoryModel.new()
-	trial.slots = model.slots.duplicate()
-	trial.heavy = model.heavy
-	trial.selected = model.selected
-	return trial.add("trial", heavy)
+	return model.copy().add("trial", heavy)
 
 
 ## How many of each good have left the shelves (in ShopGoods.ALL order).
