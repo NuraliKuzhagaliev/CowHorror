@@ -17,11 +17,13 @@ const DOORS: Dictionary[String, Array] = {
 	"farm_garage_back_door": ["GarageBackDoor", 90.0],
 	"cage_barn_door_01": ["BarnCage1", 0.0], "cage_barn_door_02": ["BarnCage2", 0.0], "cage_barn_door_03": ["BarnCage3", 0.0],
 	"farm_basement_door": ["BasementDoor", 90.0],
-	"cage_basement_door": ["BasementCage", -90.0],
+	"cage_basement_door": ["BasementCage", -90.0], "farm_shelter_door": ["ShelterDoor", 0.0],
+	"cage_door_01": ["BasementCage1", 0.0], "cage_door_02": ["BasementCage2", 0.0],
+	"cage_door_03": ["BasementCage3", 0.0], "cage_door_04": ["BasementCage4", 0.0],
 }
 ## Chained by the artist: nobody gets in before the story allows it. (The calf pen is not a door at all: a carcass fills
 ## the stall behind it.)
-const LOCKED: Array[String] = ["BasementDoor"]
+const LOCKED: Array[String] = ["BasementDoor", "ShelterDoor"]
 
 ## A ring of plaster chips in the living room of the house that belongs to no wall: it hung in the air in the middle of
 ## the room. Its place in the model (metres).

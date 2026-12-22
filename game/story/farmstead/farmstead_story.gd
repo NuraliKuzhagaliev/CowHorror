@@ -316,6 +316,10 @@ func stuck_hint() -> String:
 	match phase:
 		Phase.LOOK, Phase.SEARCH, Phase.START:
 			return _pickup.stuck_hint()
+		Phase.BASEMENT:
+			return "F2_HINT_VENT"
+		Phase.KEY:
+			return "F2_HINT_KEY_BACK"
 		Phase.ESCAPE:
 			if not _garage.is_broken:
 				return "F2_HINT_GATE" if _pickup.vehicle.engine == Vehicle.EngineState.RUNNING else ""

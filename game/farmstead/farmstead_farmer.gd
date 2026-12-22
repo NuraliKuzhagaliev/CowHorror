@@ -68,6 +68,13 @@ const WAY_POINT_REACH: float = 0.4
 ## Not a hand further in this time (seconds): he thinks of a new way from where he stands.
 const STUCK_LOOK: float = 1.0
 const STUCK_MOVE: float = 0.15
+## On all fours his body is only so high (the holes under the farm are 1.1 m).
+const LOW: float = 0.8
+const LOW_CLEARANCE_FROM: float = 0.55
+## Within this of the place he stands and looks at what he came for, and he gives up getting there after so long.
+const ERRAND_AT: float = 0.7
+const ERRAND_LIMIT: float = 45.0
+const GAUNT_WHISTLE: float = 2.5
 ## A place this much higher or lower is on another floor.
 const FLOOR_APART: float = 0.9
 
@@ -101,6 +108,15 @@ var _deaf_at: Vector3 = Vector3.INF
 ## The place he runs to at the end and stands still at, and what he looks at from there.
 var _last_stand: Vector3 = Vector3.INF
 var _last_look: Node3D
+## Host: the story sends him after this one, wherever they are (`StoryCapture`).
+var quarry: Player
+## The low ways under the farm, from the level.
+var crawls: Array[AABB] = []
+## Since he took them all: thin, bent and jerky, and on all fours in the holes.
+var is_gaunt: bool = false
+var _errand: Vector3 = Vector3.INF
+var _errand_left: float = 0.0
+var _errand_limit: float = 0.0
 
 
 func _ready() -> void:
@@ -157,6 +173,7 @@ func _sync_difficulty() -> void:
 func activate(at: Vector3) -> void:
 	_last_stand = Vector3.INF
 	_deaf_until = 0.0
+	drop_errand()
 	super.activate(at)
 
 
@@ -282,6 +299,8 @@ func _update_rig(delta: float) -> void:
 	_clear = minf(_free_height(), lerpf(GiantRig.TALL + 0.2, GiantRig.FOLDED, bend))
 	rig().effort = 1.0 if is_hunting() else 0.0
 	rig().look_at = _stares_at()
+	rig().on_all_fours = UndergroundRules.crawls(_clear, rig().on_all_fours, _is_among_crawls())
+	_fit_body()
 	rig().drive(delta, _ground_speed, _clear)
 	_place_upper()
 	if not _went:
@@ -290,15 +309,49 @@ func _update_rig(delta: float) -> void:
 
 
 func _free_height() -> float:
-	return free_height(self, [get_rid()]) if is_inside_tree() else CLEARANCE_TO
+	if not is_inside_tree():
+		return CLEARANCE_TO
+	return free_height(self, [get_rid()], LOW_CLEARANCE_FROM if _is_among_crawls() else CLEARANCE_FROM)
 
 
-## The lowest thing over the few steps ahead of a body and over its back, up to the next wall.
-static func free_height(body: Node3D, without: Array[RID]) -> float:
+## Whether a hole he has to creep through is where he is or just ahead.
+func _is_among_crawls() -> bool:
+	if not is_gaunt:
+		return false
+	var chest: Vector3 = global_position + Vector3.UP * 0.4
+	return crawls.any(func(way: AABB) -> bool: return way.grow(UndergroundRules.CRAWL_MARGIN).has_point(chest))
+
+
+func is_crawling() -> bool:
+	return rig().on_all_fours
+
+
+## Whether a point lies in one of the holes.
+func is_crawled_to(point: Vector3) -> bool:
+	return is_gaunt and crawls.any(func(way: AABB) -> bool: return way.has_point(point + Vector3.UP * 0.4))
+
+
+## The body that walls stop is as low as he is.
+func _fit_body() -> void:
+	var height: float = LOW if rig().on_all_fours else TALL
+	var round_body: CylinderShape3D = _body_shape.shape as CylinderShape3D
+	if not is_equal_approx(round_body.height, height):
+		round_body.height = height
+		_body_shape.position.y = height / 2.0
+
+
+## Every peer: thin, bent and jerky since he has taken them, or the big man of before.
+func set_gaunt(on: bool) -> void:
+	is_gaunt = on
+	rig().set_gaunt(on)
+
+
+## The lowest thing over the few steps ahead of a body and over its back, up to the next wall; looked for from so high.
+static func free_height(body: Node3D, without: Array[RID], from_height: float = CLEARANCE_FROM) -> float:
 	var space: PhysicsDirectSpaceState3D = body.get_world_3d().direct_space_state
 	var feet: Vector3 = body.global_position
 	var ahead: Vector3 = -body.global_basis.z
-	var from: Vector3 = feet + Vector3.UP * CLEARANCE_FROM
+	var from: Vector3 = feet + Vector3.UP * from_height
 	var wall: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + ahead * CLEARANCE_AHEAD[-1], 1, without))
 	var reach: float = CLEARANCE_AHEAD[-1]
 	if not wall.is_empty() and not _is_door(wall["collider"] as Node):
@@ -357,7 +410,10 @@ func _walk_to(goal: Vector3, speed: float, delta: float) -> void:
 	var pace: float = (maxf(speed, chase_speed) if _clock < _hurry_until else speed) * _table.pace_scale
 	if _clock < _lunge_until and state == State.CHASE:
 		pace = maxf(pace, charge_speed)
-	pace *= lerpf(1.0, FOLDED_PACE, rig().stoop())
+	if is_crawling():
+		pace = UndergroundRules.crawl_pace(is_hunting(), carry != null and carry.is_on())
+	else:
+		pace *= lerpf(1.0, FOLDED_PACE, rig().stoop())
 	_went = true
 	_going_at = move_toward(_going_at, pace, SPEED_UP * (1.0 if pace > _going_at else 2.5) * delta)
 	if _clock < _lunge_until:
@@ -484,6 +540,8 @@ func _enter(next: State, seconds: float) -> void:
 	if next == State.SEARCH:
 		_places.clear()
 		_looking_for = LOOK_SECONDS
+	if next != State.PATROL:
+		drop_errand()
 	if had_somebody:
 		# A flare, a shot, the end of the world: whatever made him stop, he lets go of them.
 		carry.drop()
@@ -515,7 +573,87 @@ func _stand_at_the_last(delta: float) -> void:
 		_face((_last_look.global_position - global_position) * Vector3(1.0, 0.0, 1.0), delta, TURN_RUNNING)
 
 
+# ---- what the story under the farm asks of him ----------------------------------------------------------------
+
+## Whether his ways lead to this point (to within a step or two).
+func can_get_to(point: Vector3) -> bool:
+	var way: PackedVector3Array = NavigationServer3D.map_get_path(nav_map, global_position, point, true)
+	return not way.is_empty() and (way[way.size() - 1] - point).length() <= ARMS
+
+
+## Whether the way he is on passes this point.
+func goes_by(point: Vector3, within: float) -> bool:
+	var way: PackedVector3Array = _agent.get_current_navigation_path()
+	for index: int in range(1, way.size()):
+		var near: Vector3 = Geometry3D.get_closest_point_to_segment(point, way[index - 1], way[index])
+		if absf(near.y - point.y) < 1.2 and Vector2(near.x - point.x, near.z - point.z).length() <= within:
+			return true
+	return false
+
+
+## Host: he walks there and stands looking ahead (north, where the cages are) for so long. False when he has other business.
+func check_cage(at: Vector3, seconds: float) -> bool:
+	if state != State.PATROL or quarry != null or _last_stand.is_finite():
+		return false
+	if _errand.is_finite() and _errand.distance_to(at) < 0.1:
+		return true
+	_errand = at
+	_errand_left = seconds
+	_errand_limit = ERRAND_LIMIT
+	return true
+
+
+func drop_errand() -> void:
+	_errand = Vector3.INF
+
+
+## He stands before a cage with his back to the room.
+func is_checking() -> bool:
+	return _errand.is_finite() and _flat_distance(_errand) <= ERRAND_AT
+
+
+## Too busy to feel a hand at his belt.
+func is_busy() -> bool:
+	return is_crawling() or is_checking() or (carry != null and carry.phase in [FarmCarry.Phase.RUN, FarmCarry.Phase.PUT, FarmCarry.Phase.SHUT])
+
+
+func _run_errand(delta: float) -> void:
+	velocity.x = 0.0
+	velocity.z = 0.0
+	if not is_checking():
+		_errand_limit -= delta
+		_walk_to(_errand, walk_speed * speed_scale, delta)
+		if _errand_limit <= 0.0:
+			drop_errand()
+		return
+	_errand_left -= delta
+	_face(Vector3.FORWARD, delta, TURN_WALKING)
+	if _errand_left <= 0.0:
+		drop_errand()
+
+
+## Straight to the one the story wants, whatever he sees or hears; he has them as soon as he can touch them.
+func _hunt_quarry(delta: float) -> void:
+	velocity.x = 0.0
+	velocity.z = 0.0
+	if state != State.CHASE:
+		_enter(State.CHASE, 0.0)
+	_last_known = quarry.global_position
+	var gap: float = _flat_distance(quarry.global_position)
+	# Not through a wall; right beside them whatever they are in does not matter.
+	if gap <= UndergroundRules.TAKES_NEAR or (gap <= UndergroundRules.TAKES_WITHIN and _has_line_of_sight(quarry)):
+		_catch(quarry)
+		return
+	_walk_to(quarry.global_position, UndergroundRules.TAKING_SPEED, delta)
+
+
 func _think(candidates: Array[Dictionary], delta: float) -> void:
+	if is_instance_valid(quarry) and state not in [State.HOLD, State.STUNNED, State.FLEE]:
+		_hunt_quarry(delta)
+		return
+	if state == State.PATROL and _errand.is_finite():
+		_run_errand(delta)
+		return
 	if _last_stand.is_finite() and state != State.HOLD:
 		_stand_at_the_last(delta)
 		return

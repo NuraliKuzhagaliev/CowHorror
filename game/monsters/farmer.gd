@@ -35,6 +35,8 @@ const CLOSE_SIGHT: float = 5.0
 ## How far ahead he reaches for a door (metres).
 const DOOR_REACH: float = 1.8
 ## Breaking a locked door takes this long, standing still and loud: a bang every second.
+## A door this much higher or lower is on another floor.
+const DOOR_FLOOR: float = 1.6
 const BREAK_SECONDS: float = 4.0
 const BREAK_NOISE_EVERY: float = 1.0
 const BREAK_NOISE_RADIUS: float = 15.0
@@ -184,6 +186,8 @@ func _handle_doors() -> void:
 		if door == null or door.is_open:
 			continue
 		var offset: Vector3 = door.global_position - global_position
+		if absf(offset.y) > DOOR_FLOOR:
+			continue
 		offset.y = 0.0
 		if offset.length() > DOOR_REACH or offset.normalized().dot(forward) < 0.2:
 			continue

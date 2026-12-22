@@ -295,9 +295,10 @@ func update(
 
 ## Lies down or gets up: the whole model tips over backwards while its limbs go limp.
 func _lie(delta: float, body_offset: float) -> void:
-	if not asleep and _lying <= 0.0:
+	var down: bool = asleep or (carried_by != null and carried_by.lies() > 0.3)
+	if not down and _lying <= 0.0:
 		return
-	_lying = move_toward(_lying, 1.0 if asleep else 0.0, delta / (LIE_DOWN_SECONDS if asleep else GET_UP_SECONDS))
+	_lying = move_toward(_lying, 1.0 if down else 0.0, delta / (LIE_DOWN_SECONDS if down else GET_UP_SECONDS))
 	var amount: float = smoothstep(0.0, 1.0, _lying)
 	if _limp == null:
 		_limp = KillPose.new()

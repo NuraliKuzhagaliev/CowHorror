@@ -156,3 +156,12 @@ F2_WONT_WHEEL,It will not start: a rear wheel is missing.,Не заводитс�
 F2_WONT_BATTERY,It will not start: there is no battery.,Не заводится: нет аккумулятора.
 F2_WONT_BELT,It will not start: the fan belt is missing.,Не заводится: нет ремня генератора.
 F2_WONT_KEYS,It will not start: there is no key in the lock.,Не заводится: ключа в замке нет.
+F2_GRP_DARK,The light! He is in here with us.,Свет! Он здесь, с нами.
+F2_WONT_DARK,It will not start!,Не заводится!
+F2_PROMPT_GRATE,Pull the grate off,Выломать решётку
+F2_PROMPT_PULL_KEY,Pull the key off his belt,Сорвать ключ с пояса
+F2_MSG_CROUCH,Too low to stand. Crouch [{crouch}] to get in.,Здесь не выпрямиться. Пригнитесь [{crouch}].
+F2_MSG_KEY_TAKEN,You have the key. Back to the truck!,Ключ у вас. Назад к пикапу!
+F2_GRP_KEY_GONE,"The key was in the lock. Now it rings on his belt.","Ключ был в замке. Теперь он звенит у него на поясе."
+F2_HINT_VENT,"There is a grate low in the west wall of the basement. Behind it is a way out, but only crouched.","Внизу западной стены подвала есть решётка. За ней выход, но пройти можно только пригнувшись."
+F2_HINT_KEY_BACK,"His ring of keys hangs at his back. Come from behind while he looks at a cage, carries somebody or crawls. Sometimes he leaves it in his den underground.","Связка висит у него за спиной. Подойдите сзади, пока он смотрит на клетку, несёт кого-то или ползёт. Иногда он оставляет её в своём логове под землёй."

@@ -23,6 +23,8 @@ const BEFORE_DOOR: Vector3 = Vector3(0.5, 0.1, 1.15)
 const CLOSE_ENOUGH: float = 0.45
 ## Something is in his way for so long: they are in the cage all the same.
 const RUN_LIMIT: float = 30.0
+## Dragged off to die, one still sees the hole go by for so long.
+const LAST_DRAG: float = 2.2
 
 var phase: Phase = Phase.NONE
 var peer: int = 0
@@ -34,6 +36,10 @@ var choke: FarmChoke
 var _clock: float = 0.0
 var _farmer: FarmsteadFarmer
 var _cages: FarmCages
+## Host: the story takes them all (`StoryCapture`): not counted, never the last time.
+var is_story: bool = false
+## Host: the last time, in a hole where he cannot stand up: he drags them off into the dark and that is their end.
+var _dies: bool = false
 ## How they stood when he got them.
 var _found: Basis = Basis.IDENTITY
 
@@ -82,24 +88,27 @@ func holds(who: int) -> bool:
 ## Host: he has this player now. The last time he does not bring them to a cage any more.
 func take(player: Player) -> void:
 	var who: int = player.get_multiplayer_authority()
-	var last: bool = _cages.count_catch(who)
+	var last: bool = not is_story and _cages.count_catch(who)
+	var drags: bool = _farmer.is_crawling() or _farmer.is_crawled_to(player.global_position)
+	_dies = last and drags
+	last = last and not drags
 	player.inventory.drop_all()
 	var ride: Vehicle = Vehicle.of_peer(who, get_tree())
 	if ride != null:
 		ride.release_rider(who)
 	# The host decides whether he has to turn them: on another peer he may stand a little elsewhere.
 	var turns: bool = last and FarmChoke.needs_turn(player.global_transform, _farmer.global_position)
-	_apply_taken.rpc(who, 0 if last else _cages.emptiest(), last, turns, player.global_transform)
+	_apply_taken.rpc(who, 0 if last else _cages.emptiest(), last, turns, player.global_transform, drags)
 
 
 @rpc("authority", "call_local", "reliable")
-func _apply_taken(who: int, into: int, last: bool, turns: bool, at: Transform3D) -> void:
+func _apply_taken(who: int, into: int, last: bool, turns: bool, at: Transform3D, drags: bool = false) -> void:
 	peer = who
 	cage = into
 	seat.ground = at
 	_found = at.basis
 	seat.up = 0.0
-	seat.pose = CarrySeat.Pose.HELD_UP if last else CarrySeat.Pose.SHOULDER
+	seat.pose = CarrySeat.Pose.HELD_UP if last else (CarrySeat.Pose.DRAG if drags else CarrySeat.Pose.SHOULDER)
 	_set_phase(Phase.CHOKE if last else Phase.SCREAM)
 	var player: Player = captive()
 	if player == null:
@@ -161,7 +170,7 @@ func _pose() -> void:
 		Phase.SHUT:
 			hold = 1.0 - smoothstep(0.35, SHUT_SECONDS, _clock)
 	seat.shoulder = rig.shoulder()
-	rig.carry = smoothstep(0.5, 1.0, seat.up) if phase != Phase.SHUT else 0.0
+	rig.carry = smoothstep(0.5, 1.0, seat.up) if phase != Phase.SHUT and seat.pose == CarrySeat.Pose.SHOULDER else 0.0
 	rig.reach = hold
 	if phase == Phase.SHUT:
 		rig.reach_to = _cages.door_at(cage) + Vector3(0.9, 1.1, 0.3)
@@ -197,7 +206,10 @@ func _decide() -> void:
 			if _clock >= GRAB_SECONDS:
 				_apply_phase.rpc(Phase.RUN)
 		Phase.RUN:
-			if _farmer.is_at(gate_point()) or _clock >= RUN_LIMIT:
+			if _dies:
+				if _clock >= LAST_DRAG:
+					_finish_kill()
+			elif _farmer.is_at(gate_point()) or _clock >= RUN_LIMIT:
 				_cages.open_for(cage)
 				_apply_put.rpc(_cages.bed(cage))
 		Phase.PUT:
@@ -235,7 +247,7 @@ func _apply_phase(next: Phase) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _apply_put(bed: Vector3) -> void:
-	seat.ground = Transform3D(Basis(Vector3.UP, PI), bed)
+	seat.ground = Transform3D(Basis(Vector3.UP, _cages.bed_yaw(cage)), bed)
 	_set_phase(Phase.PUT)
 
 
@@ -245,7 +257,7 @@ func _apply_put_down(bed: Vector3) -> void:
 	_set_phase(Phase.SHUT)
 	var player: Player = captive()
 	if player != null and player.carrier == seat:
-		player.put_down(bed, PI)
+		player.put_down(bed, _cages.bed_yaw(cage))
 
 
 ## Host: his hands are empty, however it ended. Somebody still on the shoulder stands free beside him.
@@ -263,6 +275,7 @@ func drop() -> void:
 
 func _end(killed: bool = false) -> void:
 	var who: int = peer
+	_dies = false
 	_apply_ended.rpc(killed)
 	if _farmer.state == Zorka.State.HOLD:
 		_farmer.let_go()
@@ -312,17 +325,17 @@ func _on_peer_left(who: int) -> void:
 
 func _send_state(to: int) -> void:
 	if multiplayer.is_server() and is_on() and captive() != null:
-		_apply_late.rpc_id(to, peer, cage, int(phase), seat.ground, is_choking() and choke.has_turn(), choke.clock if is_choking() else 0.0)
+		_apply_late.rpc_id(to, peer, cage, int(phase), seat.ground, is_choking() and choke.has_turn(), choke.clock if is_choking() else 0.0, seat.pose == CarrySeat.Pose.DRAG)
 
 
 ## Somebody who joins in the middle of it.
 @rpc("authority", "reliable")
-func _apply_late(who: int, into: int, now: int, ground: Transform3D, turns: bool, since: float) -> void:
+func _apply_late(who: int, into: int, now: int, ground: Transform3D, turns: bool, since: float, drags: bool = false) -> void:
 	peer = who
 	cage = into
 	seat.ground = ground
 	_found = ground.basis
-	seat.pose = CarrySeat.Pose.HELD_UP if now == Phase.CHOKE else CarrySeat.Pose.SHOULDER
+	seat.pose = CarrySeat.Pose.HELD_UP if now == Phase.CHOKE else (CarrySeat.Pose.DRAG if drags else CarrySeat.Pose.SHOULDER)
 	_set_phase(now as Phase)
 	var player: Player = captive()
 	if player != null and phase != Phase.SHUT:

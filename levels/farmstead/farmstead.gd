@@ -75,6 +75,8 @@ var arman: ArmanRemains
 var gate: YardGate
 var garage_gate: GarageGate
 var story: FarmsteadStory
+## The taking, the basement, the tunnels and the key at his belt.
+var under: FarmUnderground
 ## The two ways in and who is still outside (FarmFence).
 var fence: FarmFence
 var parts: Dictionary[String, WorldItem] = {}
@@ -117,6 +119,7 @@ func _ready() -> void:
 		"pickup": pickup, "hunters": hunters, "cages": cages, "carry": carry, "walk": walk, "heads": heads, "gate": gate,
 		"garage_gate": garage_gate,
 	})
+	under = FarmUnderground.create(self, farm, story, {"pickup": pickup, "hunters": hunters, "cages": cages, "carry": carry})
 	_build_first_checkpoint()
 	FarmGapRule.create(self)
 	StartKit.place(self, spawn_point + Vector3(2.0, 0.0, -1.0), CHAPTER)

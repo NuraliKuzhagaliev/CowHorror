@@ -253,6 +253,7 @@ func set_wake_pressure(peer: int, value: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_follow_bodies()
 	if not multiplayer.is_server() or _sleepers.is_empty():
 		return
 	_listen()
@@ -283,6 +284,14 @@ func _tick(peer: int, sleeper: Sleeper, alone: bool, delta: float) -> void:
 		sleeper.send_in = SEND_EVERY
 		if _is_there(peer):
 			_apply_pressure.rpc_id(peer, sleeper.pressure)
+
+
+## Every peer: what one takes hold of lies where the body lies (the story may move a sleeper).
+func _follow_bodies() -> void:
+	for peer: int in _sleepers:
+		var player: Player = _player_of(peer)
+		if player != null:
+			_sleepers[peer].touch.position = player.global_position + Vector3.UP * TOUCH_SIZE.y / 2.0
 
 
 ## Whether a message can reach this peer (they may be leaving just now).

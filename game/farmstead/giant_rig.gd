@@ -14,6 +14,8 @@ const FOLDED: float = 1.78
 ## He keeps this much air between the hat and a ceiling.
 const AIR: float = 0.08
 const STOOP_RATE: float = 2.6
+## On all fours and up again within so many seconds, about.
+const CRAWL_RATE: float = 3.2
 const HAT: float = 0.2
 const LANTERN_DROP: float = 0.26
 ## The lantern's light; held up to a face it shines brighter.
@@ -42,8 +44,12 @@ var upright: float = 0.0
 var look_at: Vector3 = Vector3.INF
 var effort: float = 0.0
 var lantern: Node3D
+## He goes on hands and knees.
+var on_all_fours: bool = false
 
 var _model: Node3D
+## Part of his body -> its own mesh, while he wears the thin one.
+var _full: Dictionary[MeshInstance3D, Mesh] = {}
 var _stoop: float = 0.0
 
 
@@ -70,6 +76,7 @@ func drive(delta: float, speed: float, clearance: float) -> void:
 	_stoop = move_toward(_stoop, wanted, STOOP_RATE * (1.0 if wanted > _stoop else 0.45) * delta)
 	stride.speed = speed / SCALE
 	stride.stoop = _stoop
+	stride.crawl = move_toward(stride.crawl, 1.0 if on_all_fours else 0.0, CRAWL_RATE * delta)
 	stride.carry = carry
 	stride.reach = reach
 	stride.one_hand = one_hand
@@ -100,6 +107,32 @@ static func stoop_for(clearance: float) -> float:
 
 func stoop() -> float:
 	return _stoop
+
+
+## 0 to 1: how far down he is on all fours.
+func crawl() -> float:
+	return stride.crawl
+
+
+## The middle of his hips, in the space of the node the model stands in.
+func hips() -> Vector3:
+	return _model.transform * stride.hips_out
+
+
+## Thin, bent and jerky, or as he was.
+func set_gaunt(on: bool) -> void:
+	stride.gaunt = 1.0 if on else 0.0
+	if on == not _full.is_empty():
+		return
+	if on:
+		for node: Node in _model.find_children("*", "MeshInstance3D", true, false):
+			var part: MeshInstance3D = node as MeshInstance3D
+			_full[part] = part.mesh
+			part.mesh = GauntMesh.of(part, _skeleton)
+		return
+	for part: MeshInstance3D in _full:
+		part.mesh = _full[part]
+	_full.clear()
 
 
 ## The collision body does not follow the pose, and the walk is slowed by `stoop()`: nothing of the old lean is left.
@@ -161,6 +194,8 @@ func _into_model(point: Vector3) -> Vector3:
 func _process(_delta: float) -> void:
 	if lantern == null or stride == null:
 		return
+	# In the holes he goes without a light.
+	lantern.visible = stride.crawl < 0.5
 	# It hangs from the hand and swings with the steps.
 	var beat: float = TAU * stride.phase
 	var swing: float = clampf(stride.speed / 3.0, 0.0, 1.0) * 0.4

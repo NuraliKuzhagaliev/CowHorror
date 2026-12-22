@@ -1,10 +1,11 @@
 class_name CarrySeat
 extends Node
-## Where the one the farmer has in his hands hangs, the same on every peer: on his shoulder, or by the neck from his hand.
+## Where the one the farmer has in his hands hangs, the same on every peer: on his shoulder, by the neck from his hand, or
+## dragged along the ground behind him by a leg (in the holes under the farm, where he goes on all fours).
 ## `GiantRig` moves the shoulder, `FarmCarry` says where between the ground and the shoulder the body is; `FarmChoke` says
 ## where the one in his hand is.
 
-enum Pose { SHOULDER, HELD_UP }
+enum Pose { SHOULDER, HELD_UP, DRAG }
 
 ## The eyes of somebody who hangs down his back, from the middle of their body: behind him and lower (his space, -Z forward).
 const EYES_BEHIND: Vector3 = Vector3(0.0, -0.22, 0.56)
@@ -13,6 +14,9 @@ const HIPS: float = 0.95
 ## How much of his bounding the eyes feel.
 const EYE_BOB: float = 0.35
 const EYE_FOLLOW: float = 5.0
+## Dragged: how far behind him the middle of the body is, and how high its eyes are over the ground.
+const ROPE: float = 1.5
+const EYES_LYING: float = 0.34
 
 var giant: Node3D
 var pose: Pose = Pose.SHOULDER
@@ -25,10 +29,14 @@ var ground: Transform3D = Transform3D.IDENTITY
 var held: Transform3D = Transform3D.IDENTITY
 
 var _calm: Vector3 = Vector3.INF
+## Dragged: where the body has come to, following him round the bends like a sack on a rope.
+var _dragged: Vector3 = Vector3.INF
 
 
 ## Where the body's feet would be and which way it faces, in the world. Its model folds over the shoulder from there.
 func body_place() -> Transform3D:
+	if pose == Pose.DRAG:
+		return _behind_him()
 	return held if pose == Pose.HELD_UP else _between(giant.global_transform)
 
 
@@ -36,6 +44,8 @@ func body_place() -> Transform3D:
 func eye_place() -> Vector3:
 	if pose == Pose.HELD_UP:
 		return held * (Vector3.UP * EYES_STANDING)
+	if pose == Pose.DRAG:
+		return _behind_him().origin + Vector3.UP * lerpf(EYES_STANDING, EYES_LYING, up)
 	var his: Transform3D = giant.get_global_transform_interpolated() if giant.is_inside_tree() else giant.global_transform
 	var standing: Vector3 = _between(his).origin + Vector3.UP * EYES_STANDING
 	var calm: Vector3 = shoulder if not _calm.is_finite() else _calm + (shoulder - _calm) * EYE_BOB
@@ -47,7 +57,33 @@ func fold() -> float:
 	return smoothstep(0.15, 0.8, up) if pose == Pose.SHOULDER else 0.0
 
 
+## Dragged by the leg: the feet towards him, the face up.
+func _behind_him() -> Transform3D:
+	var body: Vector3 = _dragged if _dragged.is_finite() else ground.origin
+	var to: Vector3 = (giant.global_position - body) * Vector3(1.0, 0.0, 1.0)
+	var facing: Basis = Basis(Vector3.UP, atan2(-to.x, -to.z)) if to.length() > 0.05 else ground.basis
+	return Transform3D(
+		Basis(ground.basis.get_rotation_quaternion().slerp(facing.get_rotation_quaternion(), up)), ground.origin.lerp(body, up))
+
+
+func _follow_him() -> void:
+	if pose != Pose.DRAG or up <= 0.0:
+		_dragged = Vector3.INF
+		return
+	if not _dragged.is_finite():
+		_dragged = ground.origin
+	var him: Vector3 = giant.global_position
+	_dragged = him + (_dragged - him).limit_length(ROPE)
+	_dragged.y = maxf(_dragged.y, him.y - 1.0)
+
+
+## 0 to 1: how far the body lies on its back.
+func lies() -> float:
+	return up if pose == Pose.DRAG else 0.0
+
+
 func _physics_process(delta: float) -> void:
+	_follow_him()
 	_calm = shoulder if not _calm.is_finite() else _calm.lerp(shoulder, 1.0 - exp(-EYE_FOLLOW * delta))
 
 

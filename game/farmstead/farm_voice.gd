@@ -25,7 +25,11 @@ const SQUEAK: Vector2 = Vector2(16.0, -6.0)
 const PANT_EVERY: Vector2 = Vector2(3.5, 6.5)
 const MURMUR_EVERY: Vector2 = Vector2(11.0, 24.0)
 const SQUEAK_EVERY: int = 3
+const DRAG_EVERY: int = 5
 const LAMP_REACH: float = 13.0
+## On all fours underground: nails and cloth over the clay, and a breath that is heard round the bend.
+const SCRATCH: Vector2 = Vector2(28.0, 0.0)
+const BREATH_LOW: Vector2 = Vector2(26.0, 4.0)
 
 var farmer: FarmsteadFarmer
 ## Every sound he started, by name (tests read it).
@@ -45,6 +49,7 @@ var _steps: int = 0
 var _last_step: int = 0
 var _lamps: Dictionary[Light3D, float] = {}
 var _clock: float = 0.0
+var _is_low: bool = false
 
 
 func _ready() -> void:
@@ -87,8 +92,8 @@ func _process(delta: float) -> void:
 		return
 	if _state not in [Zorka.State.PATROL, Zorka.State.SEARCH, Zorka.State.INVESTIGATE]:
 		return
-	if _state == Zorka.State.PATROL and _tune_in <= 0.0 and not _mouth.playing:
-		_tune_in = farmer.hum_every + _length(_tune)
+	if _state == Zorka.State.PATROL and _tune_in <= 0.0 and not _mouth.playing and not farmer.is_crawling():
+		_tune_in = farmer.hum_every * (FarmsteadFarmer.GAUNT_WHISTLE if farmer.is_gaunt else 1.0) + _length(_tune)
 		_tune.volume_db = WHISTLE.y
 		_tune.play()
 		heard.append("whistle")
@@ -141,10 +146,12 @@ func _say(sound: String, how: Vector2) -> void:
 
 
 func _breathe(busy: bool) -> void:
-	var wanted: AudioStream = _loop("breath_run" if busy else "breath_calm")
-	if _lungs.stream == wanted:
+	var low: bool = farmer.is_crawling()
+	var wanted: AudioStream = _loop("breath_run" if busy or low else "breath_calm")
+	if _lungs.stream == wanted and low == _is_low:
 		return
-	var how: Vector2 = BREATH_RUN if busy else BREATH_CALM
+	var how: Vector2 = BREATH_LOW if low else (BREATH_RUN if busy else BREATH_CALM)
+	_is_low = low
 	_lungs.stream = wanted
 	_lungs.max_distance = how.x
 	_lungs.volume_db = how.y
@@ -157,6 +164,9 @@ func _on_step(at: Vector3, running: float) -> void:
 	_steps += 1
 	var how: Vector2 = STEP_WALK.lerp(STEP_RUN, running)
 	var index: int = _steps % 2
+	if farmer.is_crawling():
+		_scratch(at, index)
+		return
 	_last_step = FootstepBank.pick(FootstepBank.VARIANTS, _last_step, randf())
 	_put(_feet[index], FootstepBank.stream(_ground(at), _last_step), at, Vector2(how.x * 0.7, how.y - 2.0), randf_range(0.62, 0.72))
 	_put(_thuds[index], load(FOLDER % ("stomp_%d" % randi_range(1, 3))) as AudioStream, at, how, randf_range(0.85, 1.0))
@@ -164,6 +174,14 @@ func _on_step(at: Vector3, running: float) -> void:
 		_lantern.stream = load(FOLDER % "squeak") as AudioStream
 		_lantern.pitch_scale = randf_range(0.85, 1.15)
 		_lantern.play()
+
+
+func _scratch(at: Vector3, index: int) -> void:
+	_last_step = FootstepBank.pick(FootstepBank.VARIANTS, _last_step, randf())
+	_put(_feet[index], FootstepBank.stream(&"gravel", _last_step), at, SCRATCH, randf_range(1.25, 1.6))
+	if _steps % DRAG_EVERY == 0:
+		_put(_thuds[index], AiSfx.stream("ai:drag"), at, Vector2(SCRATCH.x, SCRATCH.y - 6.0), randf_range(1.1, 1.4))
+	heard.append("scratch")
 
 
 func _put(speaker: AudioStreamPlayer3D, stream: AudioStream, at: Vector3, how: Vector2, pitch: float) -> void:
