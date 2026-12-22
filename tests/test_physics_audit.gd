@@ -447,10 +447,10 @@ func test_a_charging_monster_cannot_run_through_a_closed_door() -> void:
 	monster.position = Vector3(0.0, 0.05, 0.0)
 	add_child_autofree(monster)
 	for i: int in 200:
-		monster.velocity = Vector3(Zorka.CHARGE_SPEED * Zorka.DOOM_SPEED_FACTOR, monster.velocity.y - 0.3, 0.0)
+		monster.velocity = Vector3(Zorka.CHARGE_SPEED * 1.3, monster.velocity.y - 0.3, 0.0)
 		monster.move_and_slide()
 		await get_tree().physics_frame
-	assert_lt(monster.global_position.x, WALL_X, "a charge at the doom speed stops at the panel")
+	assert_lt(monster.global_position.x, WALL_X, "a charge faster than her fastest stops at the panel")
 	assert_gt(monster.global_position.x, WALL_X - 1.5)
 
 
