@@ -25,6 +25,11 @@ const NARROW_WAY_Y: float = 0.125
 ## Where he is out of the world until the story wakes him.
 const REST_AT: Vector3 = Vector3(15.3, 0.05, -66.0)
 const HOUSE_POINTS: Array[String] = ["marker_bedroom_door", "marker_cellar_hatch", "marker_house_main_door"]
+## His rounds on this map: the artist's rows of markers and the zone each belongs to.
+const ROUNDS: Dictionary[String, StringName] = {
+	"farmer_patrol_": &"yard", "farmer_house_patrol_f1_": &"house", "farmer_house_patrol_f2_": &"house",
+	"farmer_hangar_patrol_": &"hangar", "marker_passage_house_cowshed": &"yard",
+}
 const COW_SPEED: float = 13.0
 const CATCH_REACH: float = 1.7
 ## She comes out of the corn about this far from the player, where nobody sees her, and gives up after so many seconds.
@@ -57,6 +62,9 @@ var cow: N1Zorka
 var stage: CowStage
 var farmer_map: RID
 var region: NavigationRegion3D
+
+## Host: who has been inside the fence (by peer). Whoever has not is still on the way in through the field.
+var _came_in: Dictionary[int, bool] = {}
 
 var _prey: Player
 ## The prey was given to her by the rule of the gap: no safe ground for it, a longer run.
@@ -160,8 +168,9 @@ func _add_way(way: Rect2) -> void:
 
 
 func _mark(level: Node3D, farm: Node3D) -> void:
-	for at: Vector3 in SteppeKit.markers(farm, "farmer_patrol_"):
-		_point(level, FarmFarmer.POINTS, at, &"yard")
+	for row: String in ROUNDS:
+		for at: Vector3 in SteppeKit.markers(farm, row):
+			_point(level, FarmFarmer.POINTS, at, ROUNDS[row])
 	for mark: String in HOUSE_POINTS:
 		_point(level, FarmFarmer.POINTS, SteppeKit.marker(farm, mark), &"house")
 
@@ -178,7 +187,7 @@ func _build(level: Node3D, farm: Node3D) -> void:
 	farmer = FarmsteadFarmer.new()
 	farmer.name = "Farmer"
 	farmer.nav_map = farmer_map
-	farmer.zones = [&"yard", &"house"] as Array[StringName]
+	farmer.zones = [&"yard", &"house", &"hangar"] as Array[StringName]
 	farmer.leashed = false
 	farmer.position = REST_AT
 	level.add_child(farmer)
@@ -216,6 +225,17 @@ func tune(parts: int) -> void:
 
 # ---- the corn ---------------------------------------------------------------------------------------------
 
+## Host: the ground this one stands on. On the way in the field before the fence is not hers yet: whoever stays there too
+## long is the business of `FarmGapRule`.
+func corn_for(player: Player) -> FarmsteadRules.Corn:
+	var at: Vector2 = Vector2(player.global_position.x, player.global_position.z)
+	if FarmFence.YARD.has_point(at):
+		_came_in[player.get_multiplayer_authority()] = true
+	elif FarmsteadRules.ARRIVAL.has_point(at) and not _came_in.has(player.get_multiplayer_authority()):
+		return FarmsteadRules.Corn.SAFE
+	return FarmsteadRules.corn_at(player.global_position)
+
+
 ## Host: one step of the guard round the farm. `is_exempt` tells who is not hers (in a cage, in the truck).
 func tick(delta: float, team: Array[Player], is_exempt: Callable) -> void:
 	_warn_in = maxf(_warn_in - delta, 0.0)
@@ -233,7 +253,7 @@ func tick(delta: float, team: Array[Player], is_exempt: Callable) -> void:
 	for player: Player in team:
 		if bool(is_exempt.call(player)):
 			continue
-		match FarmsteadRules.corn_at(player.global_position):
+		match corn_for(player):
 			FarmsteadRules.Corn.WARNING:
 				if _warn_in <= 0.0:
 					_warn_in = WARN_EVERY
@@ -404,6 +424,7 @@ func _leave() -> void:
 
 ## Host: a checkpoint was loaded (behind a black screen).
 func reset() -> void:
+	_came_in.clear()
 	_warn_in = 0.0
 	_rest = 0.0
 	_leave()

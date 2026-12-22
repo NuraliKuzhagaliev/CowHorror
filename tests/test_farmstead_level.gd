@@ -5,10 +5,11 @@ const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
 const LEVEL_INDEX: int = 14
 ## Where the story of the chapter sends players on foot.
 const PLACES: Array[String] = [
-	"marker_farm_bikes", "marker_farm_fence_hole", "marker_farmer_first_seen", "marker_farmer_spawn", "marker_house_main_door",
-	"marker_bedroom_door", "marker_cellar_hatch", "marker_friend_body", "marker_garage_gate", "marker_gate_lock",
-	"item_battery", "item_spare_wheel_spot", "item_jack", "item_fanbelt", "trigger_chapter_end", "trigger_cowshed_heads",
-	"cage_barn_01", "cage_barn_02", "cage_barn_03",
+	"spawn_farm", "trigger_cow_stop_fence", "marker_fence_crawl_out", "marker_fence_crawl_in", "marker_farmer_first_seen",
+	"marker_farmer_spawn", "marker_house_main_door", "marker_house_north_door", "marker_house_west_door", "marker_bedroom_door",
+	"marker_cellar_hatch", "marker_friend_body", "marker_garage_back_door", "marker_passage_house_cowshed", "marker_gate_lock",
+	"marker_exit_stall", "marker_exit_end", "trigger_cowshed_heads", "cage_barn_01", "cage_barn_02", "cage_barn_03",
+	"part_spawn_battery_01", "part_spawn_wheel_01", "part_spawn_fuel_can_01", "farmer_hangar_patrol_04",
 ]
 
 var _level: Node3D
@@ -50,7 +51,7 @@ func test_a_walk_over_the_farm_finds_no_way_out_and_reaches_every_place() -> voi
 	# Standing up, from the corn: the fence is closed all round (the gap is for crouching, the gate for the pickup).
 	var outside: PackedVector3Array = []
 	var out: PackedVector3Array = WalkFlood.leaks(bounds, [_level.get(&"spawn_point") as Vector3], -4.4, outside)
-	assert_eq(out.size(), 0, "ways out of the map, by 20 m square: %s" % WalkFlood.summary(out))
+	assert_eq(out.size(), 0, "ways out of the map, by 20 m square: %s, the first %s" % [WalkFlood.summary(out), out.slice(0, 12)])
 	# Steps right on the fence line are the walk's grid touching the planks; a way in goes deeper.
 	var yard: Rect2 = FarmFence.YARD.grow(-1.0)
 	for step: Vector3 in outside:
@@ -59,11 +60,11 @@ func test_a_walk_over_the_farm_finds_no_way_out_and_reaches_every_place() -> voi
 			break
 	# Through the gap: the yard.
 	out = WalkFlood.leaks(bounds, [FarmFence.inside_spot() + Vector3.UP * 0.4], -4.4, reached)
-	assert_eq(out.size(), 0, "ways out of the map, by 20 m square: %s" % WalkFlood.summary(out))
+	assert_eq(out.size(), 0, "ways out of the map, by 20 m square: %s, the first %s" % [WalkFlood.summary(out), out.slice(0, 12)])
 	for place: String in PLACES:
 		var at: Vector3 = SteppeKit.marker(farm, place)
 		var best: float = INF
-		# The bikes wait in the corn and the road out starts past the gate: both are outside the fence.
+		# The way in through the corn and the road out past the gate are both outside the fence.
 		for step: Vector3 in reached if FarmFence.is_inside(at) else outside:
 			best = minf(best, step.distance_to(at))
 		assert_lt(best, 1.6, "%s is reachable" % place)

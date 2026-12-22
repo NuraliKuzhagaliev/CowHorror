@@ -1,32 +1,52 @@
 extends Node3D
-## Chapter 2 on the artist's farm (docs/chapters/ch2_farmstead.md, docs/story/SCRIPT_2026-12-16.md): the team comes out
-## of the corn at the hole in the fence, repairs the farmer's truck and drives out through the gate. Built in code on
-## every peer, in the same order, with fixed node names.
+## Chapter 2 on the artist's farm (docs/chapters/ch2_farmstead.md, docs/story/SCRIPT_2026-12-22.md): the team rides in
+## through the corn towards the lanterns, crawls through the gap in the fence, repairs the farmer's truck in his garage
+## and drives out through the gate. Built in code on every peer, in the same order, with fixed node names.
 
 const CHAPTER: int = 2
-## The artist's ground stops a walker. These slabs right under it only close the pinholes between its triangles; they
-## leave out the two places that go deeper: the cellar of the house and the basement of the slaughterhouse (x, z).
+## The artist's ground stops a walker. These slabs right under it only close the pinholes between its triangles. They lie
+## under the yard alone, thin enough to stay above the ceilings of the tunnels, and leave out every way down (x, z).
 const SLAB_TOP: float = -0.35
-const SLABS: Array[Rect2] = [
-	Rect2(-31.0, -141.0, 81.0, 182.0), Rect2(50.0, -141.0, 25.5, 91.5), Rect2(50.0, -30.5, 25.5, 71.5),
-	Rect2(75.5, -141.0, 2.0, 182.0), Rect2(77.5, -141.0, 17.0, 42.0), Rect2(77.5, -82.0, 17.0, 123.0),
-	Rect2(94.5, -141.0, 81.5, 182.0),
+const SLAB_THICK: float = 0.12
+const SLAB_AREA: Rect2 = Rect2(-2.0, -112.0, 144.0, 116.0)
+const WAYS_DOWN: Array[Rect2] = [
+	# The cellar of the house, the basement of the slaughterhouse, the hatch of the hay barn, the hole in the cowshed.
+	Rect2(50.0, -49.5, 25.5, 19.0), Rect2(77.5, -99.0, 17.0, 17.0), Rect2(17.0, -35.0, 4.5, 6.0), Rect2(36.5, -33.0, 4.5, 6.0),
+	# The pit of the garage, the pit of the hangar, the hut of the shelter.
+	Rect2(91.5, -71.5, 8.0, 3.0), Rect2(112.5, -23.0, 3.0, 10.5), Rect2(75.5, -79.0, 6.0, 8.0),
 ]
-## The track that leaves the farm goes on through a gap in the artist's outer wall. The chapter ends before it, so a
-## walker is stopped here, flush with that wall so that nobody gets behind it.
-const TRACK_END: AABB = AABB(Vector3(174.6, -1.0, -112.0), Vector3(0.5, 12.0, 64.0))
+## Round the yard the ground rolls, and a slab would leave a space under it. Its five pinholes (where a walk over the
+## whole map on a grid of half a metre falls through) have a plate each, this far under the ground.
+const PINHOLES: Array[Vector2] = [
+	Vector2(-2.0, 20.0), Vector2(140.0, 16.0), Vector2(170.0, -78.0), Vector2(170.0, -116.0), Vector2(144.0, -108.0),
+]
+const PLATE: float = 0.3
+const PLATE_UNDER: float = 0.02
+## The track that leaves the farm goes on through a gap in the artist's outer wall, past the end of the chapter
+## (`marker_exit_end`). Invisible walls lead along both sides of it and close it (x, z).
+const TRACK_WALL: Array[Vector2] = [
+	Vector2(174.5, -91.5), Vector2(186.5, -109.0), Vector2(196.5, -122.0), Vector2(204.5, -134.0), Vector2(212.0, -146.5),
+	Vector2(227.0, -138.5), Vector2(217.0, -120.0), Vector2(206.0, -104.0), Vector2(194.0, -89.5), Vector2(184.0, -78.5),
+	Vector2(174.5, -69.0), Vector2(174.5, -59.5),
+]
+const TRACK_WALL_HEIGHT: float = 14.0
+const TRACK_WALL_THICK: float = 0.4
 ## Hiding places of the map: marker -> which way one looks out (degrees) and how deep the place is.
 const HIDES: Dictionary[String, Vector2] = {
 	"hide_barn_sacks": Vector2(90.0, 0.9), "hide_bedroom_wardrobe": Vector2(90.0, 0.9), "hide_closet": Vector2(90.0, 0.9),
 	"hide_combine": Vector2(90.0, 0.9), "hide_cowshed_stall": Vector2(270.0, 0.9), "hide_garage_shelf": Vector2(270.0, 0.9),
 	"hide_hayloft": Vector2(270.0, 0.9), "hide_haystack": Vector2(90.0, 0.9), "hide_pantry": Vector2(180.0, 0.9),
 	"hide_ruined_room": Vector2(225.0, 0.9), "hide_silo": Vector2(180.0, 1.3), "hide_slaughter": Vector2(270.0, 0.9),
-	"hide_under_stairs": Vector2(270.0, 0.9),
+	"hide_under_stairs": Vector2(270.0, 0.9), "hide_drying_sheets": Vector2(180.0, 0.9), "hide_grandpa_wardrobe": Vector2(270.0, 0.9),
+	"hide_hangar_bales": Vector2(180.0, 0.9), "hide_hangar_catwalk_end": Vector2(90.0, 0.9), "hide_hangar_tank": Vector2(0.0, 0.9),
+	"hide_hangar_tyres": Vector2(270.0, 0.9), "hide_hangar_under_truck": Vector2(180.0, 0.9), "hide_nw_wardrobe": Vector2(270.0, 0.9),
+	"hide_summer_kitchen_table": Vector2(180.0, 0.9), "hide_under_back_stair": Vector2(270.0, 0.9),
 }
-## Pieces of the map that are things of the game: the item lies where the artist put the piece.
+## The parts of the truck: the item and the artist's place for it, one word for both (`part_spawn_<word>_01`; `_02` is
+## the other place he drew for it).
 const PARTS: Dictionary[String, String] = {
-	"item_battery": "pickup_battery", "item_spare_wheel_spot": "pickup_wheel", "item_jack": "pickup_jack",
-	"item_fanbelt": "pickup_belt", "item_keyring": "pickup_keys",
+	"fuel_can": "pickup_fuel", "battery": "pickup_battery", "wheel": "pickup_wheel", "jack": "pickup_jack",
+	"fanbelt": "pickup_belt", "key": "pickup_keys",
 }
 const ITEM_LIFT: float = 0.12
 ## Arman lying, feet to the top of his head.
@@ -36,12 +56,11 @@ const PEG: Vector3 = Vector3(0.16, 0.02, 0.14)
 const GATE_WIDTH: float = 6.0
 ## The threshold of the house is 0.4 m, more than anybody steps over: a board lies before it.
 const DOOR_STEP: AABB = AABB(Vector3(73.2, 0.1, -40.5), Vector3(0.45, 0.3, 1.4))
-## The team's bikes wait at the gap.
+## The team's bikes stand at the start of the path through the corn.
 const BIKE_COUNT: int = 4
-const BIKE_SPACING: float = 1.3
 
 var farm: Node3D
-var spawn_point: Vector3 = Vector3(76.0, 0.4, 9.0)
+var spawn_point: Vector3 = Vector3(78.0, 1.7, 92.0)
 var spawn_step: Vector3 = Vector3(1.0, 0.0, 0.0)
 ## Always night here.
 var is_night: bool = true
@@ -64,10 +83,11 @@ var parts: Dictionary[String, WorldItem] = {}
 func _ready() -> void:
 	FarmsteadScenes.register()
 	farm = FarmsteadKit.place(self)
-	# In the corn before the gap under the fence, at the height of the artist's spawn.
-	spawn_point = FarmFence.wait_spot() + Vector3.UP * (SteppeKit.marker(farm, "spawn_farm").y + 0.3)
+	# Deep in the corn, some 90 m before the fence: the end of the steppe.
+	spawn_point = SteppeKit.marker(farm, "spawn_farm") + Vector3.UP * 0.3
 	var cloth: Material = (farm.find_child("prop_friend_body_covered", true, false) as MeshInstance3D).get_active_material(0)
 	_build_slabs()
+	_build_track_walls()
 	_build_door_step()
 	fence = FarmFence.create(self, farm)
 	_build_bikes()
@@ -75,7 +95,6 @@ func _ready() -> void:
 	narrator = StoryNarrator.new()
 	narrator.name = "Narrator"
 	add_child(narrator)
-	FarmsteadKit.take(farm, "vehicle_pickup_placeholder").free()
 	pickup = FarmPickup.create(self, cloth)
 	_build_parts()
 	_build_gate()
@@ -114,10 +133,67 @@ func is_leading_through_corn() -> bool:
 func _build_slabs() -> void:
 	var body: StaticBody3D = StaticBody3D.new()
 	body.name = "Slabs"
-	for slab: Rect2 in SLABS:
-		_add_box(body, AABB(Vector3(slab.position.x, SLAB_TOP - 0.4, slab.position.y), Vector3(slab.size.x, 0.4, slab.size.y)))
-	_add_box(body, TRACK_END)
+	for slab: Rect2 in slabs(SLAB_AREA, WAYS_DOWN):
+		_add_slab(body, slab, SLAB_TOP)
 	add_child(body)
+	for hole: Vector2 in PINHOLES:
+		_add_slab(body, Rect2(hole - Vector2.ONE * PLATE / 2.0, Vector2.ONE * PLATE), _ground_by(hole) - PLATE_UNDER)
+
+
+## The height of the artist's ground beside a point (x, z), read from its triangles: the physics is not up yet.
+func _ground_by(at: Vector2) -> float:
+	var ground: MeshInstance3D = farm.find_child("env_farm_ground", true, false) as MeshInstance3D
+	var beside: Vector3 = Vector3(at.x + 0.05, 0.0, at.y + 0.03)
+	var faces: PackedVector3Array = ground.mesh.get_faces()
+	for index: int in range(0, faces.size(), 3):
+		if faces[index].distance_squared_to(beside) > 900.0:
+			continue
+		var hit: Variant = Geometry3D.segment_intersects_triangle(
+			beside + Vector3.UP * 9.0, beside + Vector3.DOWN * 9.0, faces[index], faces[index + 1], faces[index + 2])
+		if hit is Vector3:
+			return (hit as Vector3).y
+	return SLAB_TOP
+
+
+static func _add_slab(body: StaticBody3D, slab: Rect2, top: float) -> void:
+	_add_box(body, AABB(Vector3(slab.position.x, top - SLAB_THICK, slab.position.y), Vector3(slab.size.x, SLAB_THICK, slab.size.y)))
+
+
+func _build_track_walls() -> void:
+	var body: StaticBody3D = StaticBody3D.new()
+	body.name = "TrackWalls"
+	for index: int in TRACK_WALL.size() - 1:
+		var along: Vector2 = TRACK_WALL[index + 1] - TRACK_WALL[index]
+		var middle: Vector2 = TRACK_WALL[index] + along / 2.0
+		_add_box(body, AABB(Vector3.ZERO, Vector3(along.length() + TRACK_WALL_THICK, TRACK_WALL_HEIGHT, TRACK_WALL_THICK)))
+		var shape: CollisionShape3D = body.get_child(index) as CollisionShape3D
+		shape.position = Vector3(middle.x, TRACK_WALL_HEIGHT / 2.0 - 3.0, middle.y)
+		shape.rotation.y = -along.angle()
+	add_child(body)
+
+
+## An area without its holes, as rectangles side by side.
+static func slabs(whole: Rect2, holes: Array[Rect2]) -> Array[Rect2]:
+	var left: Array[Rect2] = [whole]
+	for hole: Rect2 in holes:
+		var next: Array[Rect2] = []
+		for area: Rect2 in left:
+			next.append_array(_around(area, hole))
+		left = next
+	return left
+
+
+static func _around(area: Rect2, hole: Rect2) -> Array[Rect2]:
+	var cut: Rect2 = area.intersection(hole)
+	if not cut.has_area():
+		return [area]
+	var parts_left: Array[Rect2] = [
+		Rect2(area.position, Vector2(cut.position.x - area.position.x, area.size.y)),
+		Rect2(Vector2(cut.end.x, area.position.y), Vector2(area.end.x - cut.end.x, area.size.y)),
+		Rect2(Vector2(cut.position.x, area.position.y), Vector2(cut.size.x, cut.position.y - area.position.y)),
+		Rect2(Vector2(cut.position.x, cut.end.y), Vector2(cut.size.x, area.end.y - cut.end.y)),
+	]
+	return parts_left.filter(func(part: Rect2) -> bool: return part.has_area())
 
 
 ## A child of the farm, so that the farmer's navigation counts it in.
@@ -140,15 +216,13 @@ static func _add_box(body: StaticBody3D, box: AABB) -> void:
 
 ## The parts of the truck lie where the artist drew them, and cannot be lost.
 func _build_parts() -> void:
-	for piece: String in ["item_spare_wheel", "prop_jack", "prop_fanbelt"]:
-		FarmsteadKit.take(farm, piece).free()
 	var keeper: KeyItemKeeper = KeyItemKeeper.new()
 	keeper.name = "Keeper"
 	keeper.out_of_reach = func(at: Vector3) -> bool: return at.y < -5.0 or FarmsteadRules.corn_at(at) != FarmsteadRules.Corn.SAFE
 	add_child(keeper)
 	var peg: StaticBody3D = StaticBody3D.new()
 	peg.name = "KeyPeg"
-	peg.position = SteppeKit.marker(farm, "item_keyring") + Vector3.DOWN * 0.02
+	peg.position = SteppeKit.marker(farm, "part_spawn_key_01") + Vector3.DOWN * 0.02
 	var shape: CollisionShape3D = CollisionShape3D.new()
 	var box: BoxShape3D = BoxShape3D.new()
 	box.size = PEG
@@ -156,14 +230,14 @@ func _build_parts() -> void:
 	peg.add_child(shape)
 	add_child(peg)
 	Graybox.visual(peg, PEG, Vector3.ZERO, Color(0.2, 0.15, 0.11))
-	for mark: String in PARTS:
+	for part: String in PARTS:
 		var item: WorldItem = StartKit.WORLD_ITEM.instantiate() as WorldItem
-		item.name = mark.to_pascal_case()
-		item.data = N2Items.data(PARTS[mark])
-		item.position = SteppeKit.marker(farm, mark) + Vector3.UP * ITEM_LIFT
+		item.name = "Part" + part.to_pascal_case()
+		item.data = N2Items.data(PARTS[part])
+		item.position = SteppeKit.marker(farm, "part_spawn_%s_01" % part) + Vector3.UP * ITEM_LIFT
 		add_child(item)
 		keeper.guard(item)
-		parts[PARTS[mark]] = item
+		parts[PARTS[part]] = item
 
 
 ## The chained gate: the truck goes through it. It falls outwards (+X), so its own X runs along the fence.
@@ -218,7 +292,7 @@ func _build_body_of_the_friend() -> void:
 ## The world position of the gap under the fence (FarmGapRule, the monsters' 60 s rule).
 var gap_point: Vector3:
 	get:
-		return Vector3(FarmFence.GAP_AT.x, SteppeKit.marker(farm, "spawn_farm").y, FarmFence.GAP_AT.y)
+		return SteppeKit.marker(farm, "marker_fence_crawl_out")
 
 
 ## True while `point` is outside the fence (in the corn).
@@ -226,12 +300,17 @@ func is_outside_fence(point: Vector3) -> bool:
 	return not FarmFence.is_inside(point)
 
 
-## The team's bikes, left at the gap: they do not go under the fence (SeamlessCut puts the riders in their saddles).
+## True at the gap itself, not in the corn on the way to it (FarmGapRule: the minute runs from there).
+func is_near_gap(point: Vector3) -> bool:
+	return FarmFence.is_near_gap(point)
+
+
+## The team's bikes, for riders and for whoever begins the chapter here (SeamlessCut puts riders in their saddles).
 func _build_bikes() -> void:
 	for index: int in BIKE_COUNT:
 		var bike: Vehicle = Vehicle.create(Vehicle.Kind.BIKE)
 		bike.name = "Bike%d" % index
-		bike.position = spawn_point + Vector3(-2.5 - BIKE_SPACING * index, -0.1, 1.0)
+		bike.position = SteppeKit.marker(farm, "marker_arrive_bike_%02d" % (index + 1)) + Vector3.UP * 0.2
 		add_child(bike)
 
 

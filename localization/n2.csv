@@ -105,19 +105,29 @@ F2_MSG_CAGE_WAIT,You are locked in. Only a friend can open it from outside.,Вы
 F2_MSG_FRIEND_CAGED,He has put a friend in a cage in the barn. Open it from outside.,Он запер друга в клетке в сарае. Откройте её снаружи.
 F2_FARMER,Farmer,Фермер
 F2_IT_NO_MORE,This time… no resurrections.,В этот раз… без воскрешений.
-F2_OBJ_TRUCK,Repair the farmer's truck by the garage,Почините пикап фермера у гаража
-F2_OBJ_GATE,"Everybody in the truck, through the gate",Все в пикап и через ворота
+F2_OBJ_TRUCK,Fix the farmer's pickup,Почините пикап фермера
+F2_OBJ_IN,Follow the lanterns to the farm,Езжайте на огни фермы
+F2_OBJ_LOOK,Find a way out of here,Найдите способ отсюда выбраться
+F2_OBJ_OUT,Get out of the basement,Выберитесь из подвала
+F2_OBJ_KEY,Get the key back,Верните ключ
+F2_PROMPT_FUEL,Pour the petrol in,Залить бензин
+F2_GRP_IN_FUEL,There was petrol only at the bottom.,Бензина было только на донышке.
+F2_HINT_FIND_FUEL,The tank is dry. There is a petrol can in the garage by the truck.,Бак пустой. Канистра с бензином стоит в гараже у пикапа.
+F2_WONT_FUEL,It will not start: the tank is dry.,Не заводится: бак пустой.
+F2_OBJ_GATE,Everyone in the pickup. Ram the gate.,Все в пикап. Тараньте ворота.
 F2_NOTE_TITLE,The truck,Пикап
-F2_NOTE_TEXT,"{battery} battery
-{wheel} wheel, the tyre is flat
+F2_NOTE_TEXT,"{fuel} petrol
+{battery} battery
+{wheel} rear wheel, gone
 {belt} fan belt, torn
-{keys} keys","{battery} аккумулятор
-{wheel} колесо спущено
+{keys} keys","{fuel} бензин
+{battery} аккумулятор
+{wheel} заднего колеса нет
 {belt} ремень порван
 {keys} ключи"
 F2_GRP_BACK,"The bell. It is behind us, in the corn. No way back.","Колокольчик. Он за нами, в кукурузе. Назад нельзя."
-F2_GRP_WHISTLE,That whistle was on the recording.,Этот свист был на записи.
-F2_GRP_TRUCK,"No battery, a flat tyre, the belt is torn. And no keys.","Аккумулятора нет, колесо спущено, ремень порван. И ключей нет."
+F2_GRP_WHISTLE,That whistle was on the tape.,Этот свист был на записи.
+F2_GRP_TRUCK,"No battery, a rear wheel is gone, the belt is torn. No key either.","Аккумулятора нет, заднего колеса нет, ремень порван. И ключа нет."
 F2_GRP_IN_BATTERY,The battery is in.,Аккумулятор на месте.
 F2_GRP_IN_WHEEL,The wheel holds.,Колесо держится.
 F2_GRP_IN_BELT,The belt is on.,Ремень надет.
@@ -126,7 +136,7 @@ F2_GRP_FRIEND,It is Arman. He is dead. These are the wounds of an animal.,Это
 F2_GRP_FRIEND_CAGE,"Somebody is lying there, torn open. It is Arman.","Там кто-то лежит, весь разорванный. Это Арман."
 F2_GRP_RUNS,It runs! Get in!,Завелась! Садитесь!
 F2_GRP_MIRROR,He is standing in the gate. Do you hear the bell beside him?,Он стоит в воротах. Слышите колокольчик рядом с ним?
-F2_HINT_TARP,The farmer's truck stands under a tarp by the garage. Lift the tarp.,Пикап фермера стоит под брезентом у гаража. Поднимите брезент.
+F2_HINT_TARP,Something big stands under a tarp in the garage. The way in is the back door.,В гараже под брезентом стоит что-то большое. Войти можно через заднюю дверь.
 F2_HINT_WHEEL_ON,The truck is up on the jack. Bring the spare wheel and put it on.,Пикап поднят домкратом. Принесите запасное колесо и поставьте его.
 F2_HINT_JACK_DOWN,"The wheel is on, but the truck still stands on the jack. Lower it and take the jack away.","Колесо стоит, но пикап всё ещё на домкрате. Опустите машину и уберите домкрат."
 F2_HINT_FIND_WHEEL,"A rear wheel is missing. Find the jack, and the spare wheel in the hay barn.","Не хватает заднего колеса. Найдите домкрат, а запасное колесо лежит в сарае с сеном."

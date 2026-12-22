@@ -6,7 +6,8 @@ extends Node
 const GROUP: StringName = &"walk_bike_zones"
 
 var box: AABB
-
+## The bike stays where the rider got off (the fence of the farm: it does not fit through), instead of in their hands.
+var leaves_bikes: bool = false
 
 static func covers(tree: SceneTree, point: Vector3) -> bool:
 	for node: Node in tree.get_nodes_in_group(GROUP):
@@ -29,13 +30,15 @@ func _physics_process(_delta: float) -> void:
 		for peer: int in bike.occupants.duplicate():
 			if peer != 0:
 				bike.dismount_to_walk(peer)
-				_tell.rpc_id(peer)
+				if leaves_bikes:
+					(bike.get_node(BikePush.NODE_NAME) as BikePush).release()
+				_tell.rpc_id(peer, "MSG_LEAVE_BIKE" if leaves_bikes else "MSG_WALK_BIKE")
 
 
 ## The rider's own screen says why they are suddenly on foot.
 @rpc("authority", "call_local", "reliable")
-func _tell() -> void:
+func _tell(message: String) -> void:
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
 		var player: Player = node as Player
 		if player.is_multiplayer_authority():
-			player.message_requested.emit("MSG_WALK_BIKE")
+			player.message_requested.emit(message)

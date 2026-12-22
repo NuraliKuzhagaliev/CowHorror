@@ -13,6 +13,8 @@ const CORN_FADE: Vector2 = Vector2(0.6, 3.0)
 const DOORS: Dictionary[String, Array] = {
 	"farm_house_door_main": ["HouseDoor", 90.0], "farm_house_door_bedroom": ["BedroomDoor", 0.0],
 	"farm_house_door_ruined": ["RuinedRoomDoor", 0.0], "farm_cowshed_door": ["CowshedDoor", 0.0],
+	"farm_house_door_north": ["HouseNorthDoor", 0.0], "farm_house_door_west": ["HouseWestDoor", -90.0],
+	"farm_garage_back_door": ["GarageBackDoor", 90.0],
 	"cage_barn_door_01": ["BarnCage1", 0.0], "cage_barn_door_02": ["BarnCage2", 0.0], "cage_barn_door_03": ["BarnCage3", 0.0],
 	"farm_basement_door": ["BasementDoor", 90.0],
 	"cage_basement_door": ["BasementCage", -90.0],
@@ -26,8 +28,18 @@ const LOCKED: Array[String] = ["BasementDoor"]
 const LOOSE_PLASTER: AABB = AABB(Vector3(53.9, 1.6, -38.75), Vector3(1.2, 1.15, 0.32))
 const PLASTER_MESH: String = "farm_house_decals"
 
-## The garage is an open workshop: the truck stands outside (the owner's script), the leaves are swung wide.
-const GARAGE_LEAVES: Array[String] = ["farm_garage_gate_left", "farm_garage_gate_right"]
+## Pieces of a later moment that the artist put into the same model: fresh earth at the opened ways underground
+## (`reveal_underground`), the blood where the cow caught the farmer, the torn chain, the dents of the garage gate, and
+## the spare torches, which come one by one.
+const LATER: Array[String] = ["ug_dug_*", "event_farmer_blood", "farm_garage_gate_chain_broken", "gate_leaf_?_s1", "gate_leaf_?_s2", "pickup_item_flashlight_??"]
+## What closes the ways underground until then; the lock of the shelter's hut goes with them.
+const COVERS: Array[String] = ["ug_cover_*", "lock_shelter_hut"]
+const DUG: String = "ug_dug_*"
+## The strips of the endless field and other scenery far beyond the fence are not drawn from further away than this (the
+## fog of the night ends sooner).
+const FIELD_CHUNKS: String = "env_field_chunk_*"
+const FIELD_VIEW: float = 230.0
+const FIELD_VIEW_MARGIN: float = 25.0
 
 
 static func place(parent: Node3D) -> Node3D:
@@ -36,6 +48,7 @@ static func place(parent: Node3D) -> Node3D:
 	for scene: PackedScene in [MODEL, GORE] as Array[PackedScene]:
 		var model: Node3D = scene.instantiate() as Node3D
 		holder.add_child(model)
+		_unwheel(model)
 		var plaster: MeshInstance3D = model.find_child(PLASTER_MESH, true, false) as MeshInstance3D
 		if plaster != null:
 			plaster.mesh = without_inside(plaster.mesh, plaster.transform.affine_inverse() * LOOSE_PLASTER)
@@ -47,11 +60,42 @@ static func place(parent: Node3D) -> Node3D:
 		if door != null and String(door.name) in LOCKED:
 			door.is_locked = true
 			door.breakable_by_monsters = false
-	for leaf: String in GARAGE_LEAVES:
-		(holder.find_child(leaf, true, false) as Node3D).rotation = Vector3.ZERO
+	for pattern: String in LATER:
+		for piece: Node in holder.find_children(pattern, "MeshInstance3D", true, false):
+			(piece as MeshInstance3D).visible = false
+	for chunk: Node in holder.find_children(FIELD_CHUNKS, "MeshInstance3D", true, false):
+		(chunk as MeshInstance3D).visibility_range_end = FIELD_VIEW
+		(chunk as MeshInstance3D).visibility_range_end_margin = FIELD_VIEW_MARGIN
+	FarmLights.apply_to(holder)
 	RiversideKit.build_lights_and_led(holder)
+	FarmLights.reach_far(holder)
 	parent.add_child(holder)
 	return holder
+
+
+## The importer takes any node with "wheel" in its name for the wheel of a vehicle and drops the word: the marks of the
+## spare wheel (`part_spawn_wheel_01`, `_02`) come back as what they were.
+static func _unwheel(model: Node3D) -> void:
+	for node: Node in model.find_children("*", "VehicleWheel3D", true, false):
+		var mark: Marker3D = Marker3D.new()
+		mark.name = String(node.name).replace("part_spawn_", "part_spawn_wheel_")
+		mark.transform = (node as Node3D).transform
+		var parent: Node = node.get_parent()
+		parent.remove_child(node)
+		node.free()
+		parent.add_child(mark)
+
+
+## The ways underground open (after the farmer has taken everybody): boards and covers are gone, fresh earth lies beside
+## them. Every peer does this for itself; `shown` false shuts them again (a checkpoint from before).
+static func reveal_underground(holder: Node3D, shown: bool = true) -> void:
+	for pattern: String in COVERS:
+		for piece: Node in holder.find_children(pattern, "MeshInstance3D", true, false):
+			(piece as MeshInstance3D).visible = not shown
+			for shape: Node in piece.find_children("*", "CollisionShape3D", true, false):
+				(shape as CollisionShape3D).set_deferred(&"disabled", shown)
+	for piece: Node in holder.find_children(DUG, "MeshInstance3D", true, false):
+		(piece as MeshInstance3D).visible = shown
 
 
 ## A copy of the mesh without the triangles that lie wholly in the box (the mesh's own space).
