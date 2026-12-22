@@ -34,5 +34,8 @@ Rules of the shop
 - The dog: hold E with dog food in hand at it or at its bowl. It eats, follows the team about the yard (never onto the bridge), and
   the chapter flag `dog_fed` is set for the ending.
 
+Cars by the station: the artist's seg02 of v15 has no traffic points, the two lanes are `RiversideKit.FAR_LANES`.
+Two lines in a row go through `RiversideStory._say_next()`: the screen shows one at a time.
+
 Arman's camera: `ArmanReel` clips `under_the_bridge` (at the start), `gas_station` (from the parking), `after_the_bridge` (from the
 end of the bridge to the time skip), 16 s each; `RiversideStory.beep()` ends the recording at both time skips.
