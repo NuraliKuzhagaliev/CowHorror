@@ -170,7 +170,9 @@ func test_the_whole_repair_the_third_crank_and_the_gate_end_the_chapter() -> voi
 	var farmer: FarmsteadFarmer = _level.hunters.farmer
 	farmer.global_position = FarmPickup.AT + Vector3(0.0, 0.1, 6.0)
 	await wait_physics_frames(2)
-	assert_true(_level.gate.try_break(9.0), "the gate gives way")
+	for ram: int in GarageGate.HITS:
+		_level.garage_gate._apply_hits(ram + 1, true)
+	_level.gate.open()
 	await wait_seconds(2.0)
 	assert_gt(farmer.global_position.x, FarmPickup.AT.x + 5.0, "he runs after them, nobody puts him there")
 	truck.release_rider(1)

@@ -64,7 +64,8 @@ var _hunters: FarmHunters
 var _cages: FarmCages
 var _carry: FarmCarry
 var _walk: SackWalk
-var _gate: VehicleBreakable
+var _gate: YardGate
+var _garage: GarageGate
 var _arrive_said: bool = false
 var _whistle_said: bool = false
 var _look_in: float = 0.0
@@ -85,7 +86,10 @@ func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> v
 	_cages = parts["cages"] as FarmCages
 	_carry = parts["carry"] as FarmCarry
 	_walk = parts["walk"] as SackWalk
-	_gate = parts["gate"] as VehicleBreakable
+	_gate = parts["gate"] as YardGate
+	_garage = parts["garage_gate"] as GarageGate
+	_gate.may_open = func() -> bool: return phase >= Phase.START
+	_garage.broken.connect(_on_garage_open)
 	add_to_group(&"stateful")
 	_hunters.farmer.is_out_of_play = _cages.is_held
 	_hunters.corn_warned.connect(_on_corn)
@@ -293,6 +297,11 @@ func _on_engine() -> void:
 		narrator.message("F2_MSG_LIGHTS")
 
 
+func _on_garage_open() -> void:
+	if multiplayer.is_server():
+		narrator.player_line("F2_GRP_GARAGE_OPEN", _pickup.vehicle.global_position)
+
+
 ## Host: on the same step of the truck (or before the gate) for too long, the team is told what to do next.
 func _hint_if_stuck(delta: float) -> void:
 	var key: String = stuck_hint()
@@ -307,7 +316,9 @@ func stuck_hint() -> String:
 		Phase.LOOK, Phase.SEARCH, Phase.START:
 			return _pickup.stuck_hint()
 		Phase.ESCAPE:
-			return "F2_HINT_GATE" if not _gate.is_broken and _pickup.vehicle.engine == Vehicle.EngineState.RUNNING else ""
+			if not _garage.is_broken:
+				return "F2_HINT_GATE" if _pickup.vehicle.engine == Vehicle.EngineState.RUNNING else ""
+			return "" if _gate.is_open else "F2_HINT_PADLOCK"
 	return ""
 
 
@@ -394,7 +405,7 @@ func _is_lost(truck: Vehicle, delta: float) -> bool:
 ## out again is hunted as before.
 func _see_them_off(all_aboard: bool) -> void:
 	var farmer: FarmsteadFarmer = _hunters.farmer
-	if all_aboard and _gate.is_broken:
+	if all_aboard and _gate.is_open and _garage.is_broken:
 		if not farmer.is_at_the_last():
 			farmer.run_and_stand(_in_the_gate(), _pickup.vehicle)
 	elif farmer.is_at_the_last():

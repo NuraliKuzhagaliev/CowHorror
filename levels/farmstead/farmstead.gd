@@ -53,7 +53,6 @@ const ITEM_LIFT: float = 0.12
 const FRIEND_LENGTH: float = 1.8
 ## The keys hang by the bedroom door: a peg in the wall holds them (and holds them again after a checkpoint).
 const PEG: Vector3 = Vector3(0.16, 0.02, 0.14)
-const GATE_WIDTH: float = 6.0
 ## The threshold of the house is 0.4 m, more than anybody steps over: a board lies before it.
 const DOOR_STEP: AABB = AABB(Vector3(73.2, 0.1, -40.5), Vector3(0.45, 0.3, 1.4))
 ## The team's bikes stand at the start of the path through the corn.
@@ -73,7 +72,8 @@ var walk: SackWalk
 var heads: CarcassHeads
 ## Arman's body in the barn.
 var arman: ArmanRemains
-var gate: VehicleBreakable
+var gate: YardGate
+var garage_gate: GarageGate
 var story: FarmsteadStory
 ## The two ways in and who is still outside (FarmFence).
 var fence: FarmFence
@@ -97,7 +97,8 @@ func _ready() -> void:
 	add_child(narrator)
 	pickup = FarmPickup.create(self, cloth)
 	_build_parts()
-	_build_gate()
+	gate = YardGate.create(self, farm)
+	garage_gate = GarageGate.create(self, farm)
 	_build_hides()
 	_build_body_of_the_friend()
 	hunters = FarmHunters.create(self, farm, FarmPickup.AT)
@@ -114,6 +115,7 @@ func _ready() -> void:
 	add_child(story)
 	story.setup(self, narrator, {
 		"pickup": pickup, "hunters": hunters, "cages": cages, "carry": carry, "walk": walk, "heads": heads, "gate": gate,
+		"garage_gate": garage_gate,
 	})
 	_build_first_checkpoint()
 	FarmGapRule.create(self)
@@ -241,27 +243,6 @@ func _build_parts() -> void:
 
 
 ## The chained gate: the truck goes through it. It falls outwards (+X), so its own X runs along the fence.
-func _build_gate() -> void:
-	var lock: MeshInstance3D = FarmsteadKit.take(farm, "prop_gate_padlock")
-	lock.free()
-	gate = VehicleBreakable.new()
-	gate.name = "Gate"
-	gate.transform = Transform3D(Basis(Vector3.UP, PI / 2.0), SteppeKit.marker(farm, "marker_gate_lock") * Vector3(1.0, 0.0, 1.0) + Vector3(0.4, 0.0, 0.0))
-	var shape: CollisionShape3D = CollisionShape3D.new()
-	var box: BoxShape3D = BoxShape3D.new()
-	box.size = Vector3(GATE_WIDTH, 2.2, 0.15)
-	shape.shape = box
-	shape.position.y = 1.1
-	gate.add_child(shape)
-	for side: float in [-1.0, 1.0]:
-		var leaf: MeshInstance3D = FarmsteadKit.take(farm, "farm_gate_left" if side < 0.0 else "farm_gate_right")
-		# A leaf runs from its hinge along +X: from each post towards the middle.
-		leaf.position.x = GATE_WIDTH / 2.0 * side
-		leaf.rotation.y = 0.0 if side < 0.0 else PI
-		gate.add_child(leaf)
-	add_child(gate)
-
-
 func _build_hides() -> void:
 	for mark: String in HIDES:
 		var spot: HideSpot = HideSpot.new()

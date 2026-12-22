@@ -114,6 +114,11 @@ F2_PROMPT_FUEL,Pour the petrol in,Залить бензин
 F2_GRP_IN_FUEL,There was petrol only at the bottom.,Бензина было только на донышке.
 F2_HINT_FIND_FUEL,The tank is dry. There is a petrol can in the garage by the truck.,Бак пустой. Канистра с бензином стоит в гараже у пикапа.
 F2_WONT_FUEL,It will not start: the tank is dry.,Не заводится: бак пустой.
+F2_PROMPT_PADLOCK,Open the padlock,Открыть замок
+F2_MSG_PADLOCK,A padlock. The key must be on the farmer's ring.,Навесной замок. Ключ должен быть в связке фермера.
+F2_MSG_PADLOCK_LATER,First the pickup has to be ready.,Сначала нужно подготовить пикап.
+F2_HINT_PADLOCK,The gate of the yard is padlocked. The farmer's ring of keys opens it.,Ворота двора на замке. Его открывает связка ключей фермера.
+F2_GRP_GARAGE_OPEN,"It is open! Go, go!","Открыто! Гони!"
 F2_OBJ_GATE,Everyone in the pickup. Ram the gate.,Все в пикап. Тараньте ворота.
 F2_NOTE_TITLE,The truck,Пикап
 F2_NOTE_TEXT,"{fuel} petrol
@@ -144,7 +149,7 @@ F2_HINT_FIND_BATTERY,The battery is still missing. Look in the cellar of the hou
 F2_HINT_FIND_BELT,The fan belt is still missing. Look at the workbench in the cowshed.,Ещё нет ремня генератора. Посмотрите на верстаке в коровнике.
 F2_HINT_FIND_KEYS,"The keys are still missing. Look upstairs in the house, by the bedroom door.","Ещё нет ключей. Поищите на втором этаже дома, у двери спальни."
 F2_HINT_CRANK,Everything is in. Sit at the wheel and hold [{interact}]: it starts at the third try.,Всё на месте. Сядьте за руль и держите [{interact}]: заведётся с третьего раза.
-F2_HINT_GATE,Drive east and ram the gate.,Езжайте на восток и тараньте ворота.
+F2_HINT_GATE,"Back up and ram the garage gate again, three times.","Сдайте назад и тараньте ворота гаража ещё раз, всего три удара."
 F2_WONT_JACK,It will not start: the truck is still on the jack. Lower it.,Не заводится: машина ещё на домкрате. Опустите её.
 F2_WONT_WHEEL,It will not start: a rear wheel is missing.,Не заводится: нет заднего колеса.
 F2_WONT_BATTERY,It will not start: there is no battery.,Не заводится: нет аккумулятора.
