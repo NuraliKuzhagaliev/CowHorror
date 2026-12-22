@@ -64,6 +64,10 @@ func _apply_stored(next: Array[String]) -> void:
 	changed.emit()
 
 
+func send_state(peer_id: int) -> void:
+	_apply_stored.rpc_id(peer_id, stored)
+
+
 func _shut(path: String, on: bool) -> void:
 	var item: WorldItem = get_node_or_null(path) as WorldItem
 	if item != null:

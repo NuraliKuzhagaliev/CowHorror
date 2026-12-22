@@ -132,7 +132,7 @@ func place_team(level: Node3D, spawn: Vector3) -> bool:
 		var peer: int = player.get_multiplayer_authority()
 		var place: Vector2 = _places.get(peer, Vector2(0.0, -ALONG))
 		var at: Vector3 = _on_ground(level, spawn + Vector3(place.x, 0.0, BEHIND_SPAWN - place.y))
-		player.respawn.rpc_id(peer, at)
+		Arrivals.send(player, at)
 		_go_on.rpc_id(peer)
 		if _riding.has(peer):
 			_back_in_the_saddle(level, player, at, _riding[peer], _rode.get(peer, 0.0))

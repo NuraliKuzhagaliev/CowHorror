@@ -68,6 +68,8 @@ const RELEASE_DISTANCE: float = 3.0
 ## long after it rolls on past what it hit instead of pressing into it.
 const BUMP_COOLDOWN: float = 0.6
 const BUMP_PASS_SECONDS: float = 0.5
+## The same after the host has set a whole team rolling in a row.
+const ROLL_PASS_SECONDS: float = 3.0
 ## The host believes a bump only between bodies this near on its own screen (metres).
 const BUMP_REACH: float = 3.2
 ## A bike with nobody on it is light (kilograms).
@@ -344,7 +346,7 @@ func _ready() -> void:
 		var push: BikePush = BikePush.new()
 		push.name = BikePush.NODE_NAME
 		add_child(push)
-	multiplayer.peer_connected.connect(_send_state)
+	multiplayer.peer_connected.connect(_send_everything)
 	multiplayer.peer_disconnected.connect(_on_peer_left)
 	VehItems.ensure_hook(get_tree())
 	if fuel != null:
@@ -455,7 +457,7 @@ func _physics_process(delta: float) -> void:
 	if is_multiplayer_authority():
 		_simulate(delta)
 		if _ticks % SEND_EVERY_TICKS == 0:
-			_apply_pose.rpc(global_transform, speed, controls)
+			_apply_pose.rpc(global_transform, speed, controls, seat_revision)
 	else:
 		global_transform = global_transform.interpolate_with(_target_pose, clampf(delta * SMOOTHING, 0.0, 1.0))
 	_sputter = maxf(_sputter - delta, 0.0)
@@ -705,6 +707,18 @@ func roll(at_speed: float) -> void:
 func _set_rolling(at_speed: float) -> void:
 	if multiplayer.get_remote_sender_id() in [0, 1] and is_finite(at_speed):
 		speed = clampf(at_speed, 0.0, max_speed)
+		_pass_the_others()
+
+
+## A team set rolling in a row: the others' bikes stand still on this screen for as long as word of them travels, and
+## running into them there threw both riders off at every cut (the owner's playtest of 2026-12-23).
+func _pass_the_others() -> void:
+	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
+		var other: Vehicle = node as Vehicle
+		if other != null and other != self and other.kind == Kind.BIKE and other.multiplayer == multiplayer and not _passing.has(other) and not get_collision_exceptions().has(other):
+			add_collision_exception_with(other)
+			_passing.append(other)
+	_pass_clock = ROLL_PASS_SECONDS
 
 
 ## True while somebody walks this bike.
@@ -838,7 +852,7 @@ func _feel_bumps(moving: Vector3) -> bool:
 		_bump_clock = BUMP_COOLDOWN
 		add_collision_exception_with(other)
 		_passing.append(other)
-		_pass_clock = BUMP_PASS_SECONDS
+		_pass_clock = maxf(_pass_clock, BUMP_PASS_SECONDS)
 		# Told with the speed it hit at (the host checks the claim against it), and only then slowed by the hit.
 		if multiplayer.is_server():
 			# The host simulates only what it drives itself or what nobody drives: the driver is its own word.
@@ -1423,15 +1437,43 @@ func _request_seat_state() -> void:
 
 
 ## The simulating peer's pose. Checked by sender, not by RPC mode: while a seat change travels, peers
-## briefly disagree about who simulates, and a stray pose is then dropped quietly.
+## briefly disagree about who simulates, and a stray pose is then dropped quietly. `revision` is the seat list the
+## sender knew: a pose from before the host moved the vehicle or changed its seats must not pull it back to the old
+## place (over the internet it still arrives after the move, and the bike with its rider went back to the first map).
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func _apply_pose(where: Transform3D, new_speed: float, new_controls: Vector3 = Vector3.ZERO) -> void:
+func _apply_pose(where: Transform3D, new_speed: float, new_controls: Vector3, revision: int) -> void:
 	var sender: int = multiplayer.get_remote_sender_id()
+	if revision != seat_revision:
+		return
 	if sender != get_multiplayer_authority() or is_multiplayer_authority() or not is_finite(new_speed) or not new_controls.is_finite():
 		return
 	_target_pose = where
 	speed = new_speed
 	controls = new_controls.clamp(Vector3(-1.0, 0.0, 0.0), Vector3.ONE)
+
+
+## Host: somebody has just come in: a vehicle stands where it stands, and is as broken and as full as it is.
+func _send_everything(peer_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	_apply_standing.rpc_id(peer_id, global_position, rotation.y, health, is_wrecked, rams, int(engine))
+	_apply_parts.rpc_id(peer_id, hood_open, glovebox_opened, cabin_searched)
+	if storage != null:
+		storage.send_state(peer_id)
+	if fuel != null:
+		fuel.send_state(peer_id)
+	_send_state(peer_id)
+
+
+## A newcomer's copy only.
+@rpc("any_peer", "call_remote", "reliable")
+func _apply_standing(at: Vector3, yaw: float, new_health: float, wrecked: bool, ram_count: int, new_engine: int) -> void:
+	if not _from_host() or new_engine < 0 or new_engine > int(EngineState.STALLED):
+		return
+	_restore(at, yaw, new_health, wrecked, ram_count)
+	if new_engine != int(engine):
+		engine = new_engine as EngineState
+		engine_changed.emit(new_engine)
 
 
 func _send_state(peer_id: int) -> void:
@@ -1581,6 +1623,7 @@ func _restore(at: Vector3, yaw: float, new_health: float, wrecked: bool, ram_cou
 		rotation = Vector3(0.0, yaw, 0.0)
 		reset_physics_interpolation()
 	_target_pose = global_transform
+	_last_floor_pose = Transform3D.IDENTITY
 	velocity = Vector3.ZERO
 	speed = 0.0
 	health = 0.0 if is_wrecked else new_health

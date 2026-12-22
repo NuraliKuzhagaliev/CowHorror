@@ -85,6 +85,7 @@ func _is_carried(player: Player) -> bool:
 static func bring(player: Player, at: Vector3, facing: float) -> void:
 	var peer: int = player.get_multiplayer_authority()
 	var ride: Vehicle = Vehicle.of_peer(peer, player.get_tree())
+	Arrivals.moved(player, at)
 	if ride != null:
 		ride.rotation.y = facing
 		ride.return_to(at + Vector3.UP * 0.3)

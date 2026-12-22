@@ -380,7 +380,7 @@ func leave_vehicle(at: Vector3) -> void:
 	input_locked = false
 	if ride != null:
 		rotation.y = ride.rotation.y + ride.seat_yaw(seat) + _ride_look
-	global_position = at
+	global_position = FreeSpot.near(self, at, ride if is_instance_valid(ride) else null)
 	velocity = Vector3.ZERO
 	# A jump from the seat to the ground, not a glide through the vehicle's wall.
 	reset_physics_interpolation()
@@ -506,6 +506,8 @@ func respawn(at: Vector3) -> void:
 	if carrier != null:
 		put_down(at, 0.0)
 	vehicle = null
+	# Never into a wall, wherever the caller sends them.
+	at = FreeSpot.near(self, at)
 	(%Animator as CharacterAnimator).face(0.0)
 	global_position = at
 	_last_floor_point = at
@@ -689,7 +691,7 @@ func is_pushing() -> bool:
 func stand_at(at: Vector3) -> void:
 	if multiplayer.get_remote_sender_id() != 1:
 		return
-	global_position = at
+	global_position = FreeSpot.near(self, at)
 	velocity = Vector3.ZERO
 	reset_physics_interpolation()
 
