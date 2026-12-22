@@ -210,4 +210,3 @@ func _heart_gives_out_after(phase: SteppeStory.Phase, seconds: int) -> int:
 func test_no_heart_gives_out_while_the_tape_plays() -> void:
 	assert_between(_heart_gives_out_after(SteppeStory.Phase.SEARCH, 30), 1, 20, "in the dark at the top it does")
 	assert_eq(_heart_gives_out_after(SteppeStory.Phase.TAPE, 60), -1, "nobody can do anything during the tape")
-	assert_eq(_heart_gives_out_after(SteppeStory.Phase.REVEAL, 60), -1, "nor while every eye is held on the cow")

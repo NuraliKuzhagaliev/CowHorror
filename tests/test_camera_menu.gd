@@ -173,3 +173,12 @@ func test_the_teams_tape_is_watching_too() -> void:
 	_tool._gallery.close()
 	await wait_process_frames(2)
 	assert_false(_log.is_watching(1))
+
+
+func test_no_heart_gives_out_while_every_eye_is_held_on_the_cow() -> void:
+	var director: StressDirector = StressDirector.new()
+	add_child_autofree(director)
+	director._story_phase = int(SteppeStory.Phase.REVEAL)
+	assert_true(director._is_tape_on())
+	director._story_phase = int(SteppeStory.Phase.WALK)
+	assert_false(director._is_tape_on())

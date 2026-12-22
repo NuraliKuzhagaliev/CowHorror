@@ -206,8 +206,8 @@ func _physics_process(delta: float) -> void:
 			_apply_value.rpc_id(peer, meters[peer].value, active, meters[peer].is_shielded())
 
 
-## Arman's tape plays, or every eye is held on the cow under her lamp.
 func _is_tape_on() -> bool:
+	# Or every eye is held on the cow under her lamp.
 	return _story_phase in [int(SteppeStory.Phase.TAPE), int(SteppeStory.Phase.REVEAL)]
 
 
