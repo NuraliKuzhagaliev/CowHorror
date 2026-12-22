@@ -71,7 +71,7 @@ static func level_index(chapter: int) -> int:
 	return int(info(chapter)["level"])
 
 
-## True when a dead player stays dead in this chapter. None since 2026-12-22: one death sends everybody back.
+## True when a dead player stays dead in this chapter. None since 2026-12-22: the next checkpoint raises the dead.
 static func is_permadeath(chapter: int) -> bool:
 	return bool(info(chapter).get("permadeath", false))
 

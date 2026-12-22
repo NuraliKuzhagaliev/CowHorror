@@ -1,5 +1,5 @@
 extends GutTest
-## Dying (one death sends the whole team back, 2026-12-22) and the dead's hearing.
+## Dying (the dead wait for the next checkpoint; only a team with nobody left goes back, 2026-12-22) and their hearing.
 
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 
@@ -29,9 +29,42 @@ func _team(size: int) -> void:
 	await wait_physics_frames(2)
 
 
-func test_one_death_is_too_many_for_any_team() -> void:
+func test_only_the_death_of_everybody_is_too_many() -> void:
 	for size: int in [1, 2, 3, 4]:
-		assert_eq(DeathDirector.doom_threshold(size), 1)
+		assert_eq(DeathDirector.doom_threshold(size), size)
+
+
+func test_the_team_plays_on_while_one_is_alive() -> void:
+	await _team(4)
+	watch_signals(_director)
+	for peer: int in [1, 2, 3]:
+		_director.kill(peer)
+		assert_false(_director.is_going_back(), "%d dead of four" % peer)
+	await wait_seconds(DeathDirector.SCENE_SECONDS + DeathDirector.FADE_SECONDS + 0.3)
+	assert_signal_not_emitted(_director, "restart_requested")
+	assert_eq(_director.dead_count(), 3)
+
+
+func test_the_next_checkpoint_raises_the_dead_and_the_save_counts() -> void:
+	await _team(3)
+	var service: CheckpointService = add_child_autofree(CheckpointService.new())
+	watch_signals(service)
+	_director.kill(1)
+	service.reach(self, "cp1_3", Vector3.ZERO, 0)
+	assert_signal_emitted(service, "reached")
+	_director.on_checkpoint(Vector3(5.0, 0.0, 0.0))
+	assert_eq(_director.dead_count(), 0)
+	assert_eq(_players[0].collision_layer, Player.PLAYER_LAYER | Player.BODY_LAYER)
+
+
+func test_when_the_last_living_one_leaves_the_dead_go_back() -> void:
+	await _team(2)
+	watch_signals(_director)
+	_director.kill(1)
+	_players[1].queue_free()
+	_director._on_peer_left(2)
+	await wait_seconds(0.5 + DeathDirector.FADE_SECONDS + 0.5)
+	assert_signal_emit_count(_director, "restart_requested", 1)
 
 
 func test_the_last_living_player_goes_on_when_a_partner_leaves() -> void:
@@ -51,15 +84,14 @@ func test_a_dead_player_is_out_of_the_way() -> void:
 	assert_false(_players[1].is_dead)
 
 
-func test_one_death_in_any_team_takes_everybody_back() -> void:
-	await _team(4)
+func test_the_last_death_takes_everybody_back() -> void:
+	await _team(2)
 	watch_signals(_director)
 	_director.kill(2)
+	_director.kill(1)
 	assert_true(_director.is_going_back())
 	assert_signal_emitted_with_parameters(_director, "doom_changed", [true])
-	assert_signal_not_emitted(_director, "restart_requested", "the living see it first")
-	_director.kill(3)
-	assert_false(_players[2].is_dead, "nobody else dies on the way back")
+	assert_signal_not_emitted(_director, "restart_requested", "they see it first")
 	_director.start_again()
 	await wait_seconds(DeathDirector.SCENE_SECONDS + DeathDirector.FADE_SECONDS + 0.3)
 	assert_signal_emit_count(_director, "restart_requested", 1)
@@ -80,10 +112,11 @@ func test_a_checkpoint_reached_too_late_saves_nobody() -> void:
 	var service: CheckpointService = add_child_autofree(CheckpointService.new())
 	watch_signals(service)
 	_director.kill(1)
+	_director.kill(2)
 	_director.on_checkpoint(Vector3(5.0, 0.0, 0.0))
 	service.reach(self, "cp1_3", Vector3.ZERO, 0)
 	assert_true(_director.is_going_back())
-	assert_eq(_director.dead_count(), 1)
+	assert_eq(_director.dead_count(), 2)
 	assert_signal_not_emitted(service, "reached")
 	assert_true(service.last.is_empty(), "no save with somebody dead in it")
 
@@ -99,7 +132,8 @@ func test_a_checkpoint_raises_whom_a_story_laid_down() -> void:
 func test_a_partner_leaving_does_not_stop_the_way_back() -> void:
 	await _team(3)
 	watch_signals(_director)
-	_director.kill(2)
+	for peer: int in [1, 2, 3]:
+		_director.kill(peer)
 	_players[2].queue_free()
 	_director._on_peer_left(3)
 	await wait_seconds(DeathDirector.SCENE_SECONDS + DeathDirector.FADE_SECONDS + 0.3)
@@ -157,6 +191,7 @@ func test_who_hears_whom() -> void:
 func test_a_reload_revives_the_dead_and_stops_the_way_back() -> void:
 	await _team(2)
 	_director.kill(2)
+	_director.kill(1)
 	assert_true(_director.is_going_back())
 	_director.reset()
 	assert_false(_director.is_going_back())

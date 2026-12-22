@@ -455,7 +455,7 @@ func test_fear_does_not_kill_a_prisoner() -> void:
 	_farmer.process_mode = Node.PROCESS_MODE_DISABLED
 	_player.global_position = _level.cages.bed(0)
 	await wait_physics_frames(3)
-	stress.add_stress(1, 100.0)
+	stress._meter(1).add(StressMeter.MAXIMUM)
 	assert_gt(stress.value_of(1), 95.0)
 	_level.cages.shut_in(1, 0)
 	await wait_seconds(FarmCages.LOOK_EVERY + 0.2)

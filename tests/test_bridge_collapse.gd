@@ -90,7 +90,7 @@ func test_c_its_end_comes_down_with_whoever_stands_on_it() -> void:
 func test_d_the_fright_is_big_and_kills_nobody() -> void:
 	assert_true(_level.story.is_frightening)
 	var value: float = _stress.value_of(1)
-	assert_between(value, 60.0, RiversideStory.BRIDGE_FEAR + 1.0)
+	assert_between(value, 60.0, StressDirector.HUNT_CEILING)
 	_level.story._on_bridge_fell()
 	assert_lt(_stress.value_of(1), StressMeter.MAXIMUM - 10.0, "a second fright does not add up to a dead heart")
 

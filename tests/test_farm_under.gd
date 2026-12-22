@@ -5,7 +5,7 @@ extends GutTest
 const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 const FRIEND: int = 7
-const GARAGE: Vector3 = Vector3(90.0, 0.2, -67.0)
+const GARAGE: Vector3 = Vector3(91.5, 0.2, -68.5)
 const CRAWL: Vector3 = Vector3(60.0, -2.95, -60.05)
 
 var _level: Node3D

@@ -71,7 +71,7 @@ func test_a_dead_riders_seat_is_freed_in_a_team() -> void:
 	_deaths.kill(1)
 	await _sim_seconds(0.3)
 	assert_eq(_bike().driver(), 0)
-	assert_true(_deaths.is_doomed, "two players: one death is doom")
+	assert_false(_deaths.is_doomed, "the other one plays on")
 
 
 func test_a_bigger_team_meets_a_harder_cow_but_the_chase_is_the_same() -> void:

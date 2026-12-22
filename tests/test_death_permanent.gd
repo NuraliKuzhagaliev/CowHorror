@@ -137,6 +137,8 @@ func test_an_ordinary_death_writes_nobody_off() -> void:
 	await _team(2)
 	watch_signals(_deaths)
 	_deaths.kill(2)
+	assert_false(_deaths.is_doomed, "one of two is alive")
+	_deaths.kill(1)
 	assert_true(_deaths.is_doomed)
 	assert_signal_not_emitted(_deaths, "team_wiped")
 	assert_null(_story.flag(&"dead_chars", null), "nothing is written")

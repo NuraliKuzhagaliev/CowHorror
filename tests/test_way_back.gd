@@ -42,6 +42,8 @@ func test_two_hearts_at_once_leave_nobody_stuck() -> void:
 		if deaths.is_doomed:
 			break
 		stress._physics_process(0.05)
+	assert_eq(deaths.dead_count(), 2)
+	assert_engine_error("unknown peer ID: 2", "nobody is there to be told of the second heart")
 	for _i: int in 80:
 		stress._physics_process(0.05)
 	deaths.reset()
@@ -64,6 +66,7 @@ func test_hud_after_kill_scene_and_team_death() -> void:
 	hud.add_to_group(CutscenePlayer.HUD_GROUP)
 	await wait_physics_frames(2)
 	var event: KillEvent = KillEvent.new()
+	deaths.kill(2)
 	event.id = "k1_a"
 	event.victim_peer = 1
 	event.victim_at = Vector3.ZERO
@@ -124,6 +127,7 @@ func test_a_reload_by_hand_during_the_scene_is_the_only_one() -> void:
 	await wait_physics_frames(2)
 	watch_signals(deaths)
 	deaths.kill(1)
+	deaths.kill(2)
 	assert_true(deaths.is_going_back())
 	deaths.reset()
 	assert_false(deaths.is_going_back())

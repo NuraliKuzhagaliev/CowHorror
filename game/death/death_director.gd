@@ -1,8 +1,8 @@
 class_name DeathDirector
 extends Node
-## Who is dead and what happens next. One rule for the whole game (the script of 2026-12-22): one death, anywhere, and
-## the whole team goes back to the last checkpoint. The living see a short scene of it first (DeathScene); a lone player
-## goes back at once. Nobody plays on without the dead and nobody spectates to the end of a chapter.
+## Who is dead and what happens next. One rule for the whole game (the owner, 2026-12-22): whoever dies watches a living
+## friend (Spectator) and gets up at the next checkpoint. Only when nobody is left alive does the team go back to the
+## last checkpoint, after a short scene of the last death (DeathScene); a lone player goes back at once.
 ## A location calls `kill(peer)` when somebody dies, `start_again()` when the story cannot go on though nobody died, and
 ## leaves the rest to this node. Host only decides; every peer shows the same scene and fade.
 
@@ -23,7 +23,7 @@ const SPAWN_SPACING: float = 1.0
 
 static var current: DeathDirector
 
-## Somebody died and the team is on its way back: the scene runs, further deaths and checkpoints do not count.
+## Nobody is left alive and the team is on its way back: the scene runs, further deaths and checkpoints do not count.
 var is_doomed: bool = false
 ## Permanent death (no chapter uses it since 2026-12-22; it was the forest, docs/story/NEW_MECHANICS.md
 ## M16.2): no doom, a checkpoint revives nobody, the dead stay dead (and are written to the save as `dead_chars`). `ChapterDirector` sets it from `Chapters.is_permadeath`.
@@ -40,9 +40,9 @@ var _is_restarting: bool = false
 var _is_restoring: bool = false
 
 
-## How many deaths send a team of this size back: always one.
-static func doom_threshold(_team_size: int) -> int:
-	return 1
+## How many deaths send a team of this size back: all of them.
+static func doom_threshold(team_size: int) -> int:
+	return maxi(team_size, 1)
 
 
 func _enter_tree() -> void:
@@ -72,12 +72,14 @@ func kill(peer_id: int) -> void:
 	if permanent:
 		_record_dead(player)
 		_check_wipe()
-	else:
+	elif _is_nobody_left():
 		_lose_the_team(player)
+	else:
+		player.show_message("MSG_DEAD_WAITS")
 
 
-## Host only: this player goes down without counting towards doom or a restart: a story that puts the team back
-## itself (it raises them again with `revive_all`).
+## Host only: this player goes down and nothing else happens, even if it was the last one: for a story that puts the
+## team back itself (it raises them again with `revive_all`).
 func fall(peer_id: int) -> void:
 	if multiplayer.is_server() and _player_of(peer_id) != null:
 		_apply_dead.rpc(peer_id, true)
@@ -129,17 +131,24 @@ func abandon() -> void:
 	_apply_fade(false)
 
 
-## With permanent death the last living player may have left. Otherwise a team on its way back stays on it.
+## The last living player may have left: whoever stays behind is dead. A team on its way back stays on it.
 func _on_peer_left(_peer_id: int) -> void:
 	if not multiplayer.is_server():
 		return
+	var session: int = _session
 	await get_tree().create_timer(0.5).timeout
 	if permanent:
 		_check_wipe()
+	elif session == _session and not is_going_back() and _is_nobody_left():
+		_lose_the_team(_players()[0])
 
 
-## Host only: a checkpoint was reached: whoever a story laid down (`fall`) gets up there. On the way back from a death
-## nothing is reached any more.
+func _is_nobody_left() -> bool:
+	var team: int = _players().size()
+	return team > 0 and dead_count() >= doom_threshold(team)
+
+
+## Host only: a checkpoint was reached: the dead get up there. On the way back nothing is reached any more.
 func on_checkpoint(spawn: Vector3) -> void:
 	if multiplayer.is_server() and not permanent and not is_doomed and not _failing:
 		revive_all(spawn)
@@ -209,7 +218,7 @@ func _check_wipe() -> void:
 		team_wiped.emit()
 
 
-## Host only: the scene for the living, then everybody goes back. Nobody is left to show it to: at once.
+## Host only: a team sees how its last one died, then everybody goes back. A lone player goes back at once.
 func _lose_the_team(victim: Player) -> void:
 	_apply_doom.rpc(true)
 	if _players().size() > 1:

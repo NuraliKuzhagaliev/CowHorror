@@ -510,7 +510,7 @@ All codes and some item spots come from a **random seed** the host picks when a 
 
 ### 13.3 Co-op and doom (the developer's rule, extended to 3–4 players: approved 2026-12-10)
 
-> **Replaced on 2026-12-22 (script v15):** one death anywhere sends the whole team back to the last checkpoint after a short scene. No doom, no permanent death. See `STRESS_AND_SHOP.md` 3b. The text below is kept for history.
+> **Replaced on 2026-12-22 (the owner):** a dead player watches a living friend and gets up at the next checkpoint. Only when everybody is dead does the team go back to the last checkpoint (alone: at once). No doom, no permanent death. The text below is kept for history.
 
 - **The team is doomed when dead players ≥ half of the team:** 2 players → 1 death; 3 players → 2 deaths; 4 players → 2 deaths.
 - **Doom sequence (at most 20 s, visible, in character):**

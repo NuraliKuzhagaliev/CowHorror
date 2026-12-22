@@ -1843,8 +1843,22 @@ func net_caught() -> void:
 		await bot.wait(1.0)
 		DeathDirector.current.kill(victim)
 	_check("dead", await bot.wait_for(func() -> bool: return (client.call() as Player).is_dead, 8.0, "death"))
+	await bot.wait(5.0)
+	_check("plays_on", not DeathDirector.current.is_going_back() and fade.color.a < 0.05 and not bot.main.get_tree().paused, "one death takes nobody back")
+	if not is_host:
+		_check("watches", bot.player().spectator.target() != null and bot.player().spectator.target().get_multiplayer_authority() == 1)
+	bot.shot("one_dead")
+	if is_host:
+		CheckpointService.current.reach(bot.level(), "cp3_1", bot.player().global_position, 10)
+	_check("raised", await bot.wait_for(func() -> bool: return not (client.call() as Player).is_dead, 8.0, "raised at the checkpoint"))
+	await bot.wait(2.0)
+	bot.shot("raised")
+	if is_host:
+		DeathDirector.current.kill(victim)
+		DeathDirector.current.kill(1)
+	_check("all_dead", await bot.wait_for(func() -> bool: return bot.player().is_dead and (client.call() as Player).is_dead, 8.0, "both dead"))
 	await bot.wait(0.3)
-	_check("going_back", DeathDirector.current.is_doomed and CutscenePlayer.is_any_running(), "the scene for the living")
+	_check("going_back", DeathDirector.current.is_doomed and CutscenePlayer.is_any_running(), "the scene of the last death")
 	await bot.wait(1.5)
 	bot.shot("dead")
 	_check("fade", await bot.wait_for(func() -> bool: return fade.color.a > 0.9, 12.0, "black screen"))

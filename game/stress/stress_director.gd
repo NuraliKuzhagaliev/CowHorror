@@ -111,7 +111,7 @@ static func dark_pressure(in_dark: bool, friend_light_near: bool, own_dim_light:
 	return DARK_PER_SECOND * (0.5 if friend_light_near or own_dim_light else 1.0)
 
 
-## Host: from here on fear is real: the bar shows, everybody jumps by `jump` at once, and it stays on in every level
+## Host: from here on fear is real: the bar shows, everybody jumps to `jump` at once, and it stays on in every level
 ## after. The riverside story calls it at the bridge; calling it again does nothing.
 func reveal(jump: float = 0.0) -> void:
 	if not multiplayer.is_server() or is_revealed():
@@ -121,7 +121,8 @@ func reveal(jump: float = 0.0) -> void:
 	_started_in_level = true
 	active = true
 	for player: Player in Graybox.players(get_tree()):
-		_meter(player.get_multiplayer_authority()).add(maxf(jump, 0.0))
+		var meter: StressMeter = _meter(player.get_multiplayer_authority())
+		meter.add(maxf(jump - meter.value, 0.0))
 
 
 func is_revealed() -> bool:
@@ -248,7 +249,7 @@ func _physics_process(delta: float) -> void:
 		if meter.tick(delta, fear.x * share, fear.y):
 			_heart_gives_out(peer)
 			if _is_team_going_back():
-				# One death is enough: a second heart that gave out with it would count for nothing.
+				# That was the last one alive: nothing counts any more until the checkpoint.
 				break
 	_send_clock -= delta
 	if _send_clock <= 0.0:
