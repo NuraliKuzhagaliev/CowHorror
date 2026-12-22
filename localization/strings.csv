@@ -84,7 +84,6 @@ MSG_CHECKPOINT,Checkpoint,Контрольная точка
 MSG_NO_SAVE,No save yet.,Сохранения пока нет.
 MSG_SAVE_DAMAGED,Save damaged.,Сохранение повреждено.
 UI_SPECTATING,Watching %s   [LMB / RMB] switch,Вы смотрите глазами: %s   [ЛКМ / ПКМ] сменить
-MSG_DOOM,The farm turns on you...,Ферма идёт за вами...
 UI_SETTINGS,Settings,Настройки
 UI_BACK,Back,Назад
 UI_RESUME,Resume,Продолжить

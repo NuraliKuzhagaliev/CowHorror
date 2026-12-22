@@ -956,7 +956,7 @@ func perf_riverside() -> void:
 	bot.story().set_physics_process(false)
 	(bot.level() as Node).set_physics_process(false)
 	_inventory(bot.level())
-	await bot.tap(&"flashlight")
+	await _light_on()
 	for v: Array in VIEWS_DUSK:
 		await _look_from(v)
 		await _measure("dusk " + str(v[0]))
@@ -980,7 +980,7 @@ func perf_steppe() -> void:
 	await bot.wait(0.3)
 	s.set_physics_process(false)
 	_inventory(bot.level())
-	await bot.tap(&"flashlight")
+	await _light_on()
 	for v: Array in VIEWS_STEPPE:
 		await _look_from(v)
 		await _measure("steppe " + str(v[0]))
@@ -1317,7 +1317,7 @@ func look_rooms() -> void:
 	await bot.wait(6.0)
 	bot.story().set_physics_process(false)
 	bot.level().call(&"set_night", true)
-	await bot.tap(&"flashlight")
+	await _light_on()
 	for room: Array in [["toilet", Vector3(1572.4, 9.6, -106.0)], ["hall", Vector3(1577, 9.6, -99.5)]]:
 		var at: Vector3 = RiversideKit.to_world(room[1])
 		bot.teleport(at)
@@ -1443,7 +1443,7 @@ func looks() -> void:
 func _night(name_: String, turns: Array) -> void:
 	for turn: float in turns:
 		await _look_round(name_, turn, 4.0)
-	await bot.tap(&"flashlight")
+	await _light_on()
 	await _look_round(name_ + "_torch", turns[0] as float, -3.0)
 
 
@@ -2039,7 +2039,7 @@ func _pick_language(menu: SettingsMenu, code: String) -> void:
 	row.item_selected.emit(index)
 
 
-## Two players on the farm: the client is caught. Both see the body go down, the doom, the black screen, and both stand at
+## Two players on the farm: the client is caught. Both see the body on the ground, the black screen, and both stand at
 ## the checkpoint again, alive, with the goal.
 func net_caught() -> void:
 	if not await bot.wait_for(func() -> bool: return Net.registry.entries.size() == 2, 20.0, "two players in the lobby"):
@@ -2065,10 +2065,8 @@ func net_caught() -> void:
 		DeathDirector.current.kill(victim)
 	_check("dead", await bot.wait_for(func() -> bool: return (client.call() as Player).is_dead, 8.0, "death"))
 	await bot.wait(0.3)
-	_check("doom", DeathDirector.current.is_doomed and (hud.get_node(^"%Message") as Label).text == bot.tr("MSG_DOOM"))
-	if not is_host:
-		var prompt: String = (hud.get_node(^"%Prompt") as Label).text
-		_check("spectating", prompt == bot.tr("UI_SPECTATING") % bot.tr(PlayerRegistry.CHARACTERS[bot.player().spectator.target().character]), prompt)
+	_check("going_back", DeathDirector.current.is_doomed and CutscenePlayer.is_any_running(), "the scene for the living")
+	await bot.wait(1.5)
 	bot.shot("dead")
 	_check("fade", await bot.wait_for(func() -> bool: return fade.color.a > 0.9, 12.0, "black screen"))
 	_check("alive", await bot.wait_for(func() -> bool: return client.call() != null and not (client.call() as Player).is_dead and not bot.player().is_dead, 10.0, "revived"))
@@ -2307,7 +2305,7 @@ func beam() -> void:
 	if bot.player().vehicle != null:
 		bot.player().vehicle.request_exit()
 	await bot.wait(1.0)
-	await bot.tap(&"flashlight")
+	await _light_on()
 	var torch: Light3D = bot.player().get_node(^"%Flashlight") as Light3D
 	for place: Vector3 in _m([bot.until if bot.until != "" else "marker_slide_bottom_04"]):
 		bot.teleport(place + Vector3.UP * 0.3)
@@ -2337,7 +2335,7 @@ func one_hand() -> void:
 	var friend: RoadFriend = (bot.story() as SteppeStory).friend
 	var torch: Flashlight = me.get_node(^"%Flashlight") as Flashlight
 	if torch.is_on:
-		await bot.tap(&"flashlight")
+		await _light_on()
 	await bot.shot("seat")
 	bot.key(&"move_forward", true)
 	var fastest: Vector2 = Vector2.ZERO
@@ -2346,7 +2344,7 @@ func one_hand() -> void:
 		fastest = fastest.max(Vector2(absf(bike.speed), friend.speed))
 	bot.log_("two hands: bike %.2f, friend %.2f m/s, lean %.2f" % [fastest.x, fastest.y, bike.balance.lean])
 	await bot.shot("two_hands")
-	await bot.tap(&"flashlight")
+	await _light_on()
 	await _keep_straight(bike, friend, 1.0, 0.0)
 	await bot.shot("torch_out")
 	var clock: float = 0.0
@@ -2761,3 +2759,114 @@ func net_bump() -> void:
 		bot.log_("JOIN BROKEN messages %s" % [said])
 		_bump_post({"join_done": true})
 	await bot.wait(2.0)
+
+
+## A flashlight in the pocket, if there is none yet, and its beam on (the F key alone lights the lighter).
+func _light_on() -> void:
+	var me: Player = bot.player()
+	if me.inventory.best_torch() == null and bot.multiplayer.is_server():
+		(await _give("flashlight")).take(me)
+		await bot.wait(0.3)
+	if not me.flashlight.is_on:
+		await bot.tap(&"flashlight")
+
+
+## A thing on the ground before the player, `ahead` metres away and `aside` to the right.
+func _give(file_name: String, ahead: float = 1.2, aside: float = 0.0) -> WorldItem:
+	var item: WorldItem = StartKit.WORLD_ITEM.instantiate() as WorldItem
+	item.name = "Qa_%s_%d" % [file_name, bot.level().get_child_count()]
+	item.data = load(StartKit.DATA_DIR + file_name + ".tres") as ItemData
+	var me: Player = bot.player()
+	bot.level().add_child(item)
+	item.global_position = me.global_position + me.global_basis * Vector3(aside, 0.4, -ahead)
+	await bot.wait(0.8)
+	return item
+
+
+func _turn_label() -> void:
+	var inspect: ItemInspect = bot.player().inspect
+	for i: int in 60:
+		if inspect.is_readable() and inspect.facing() > 0.95:
+			return
+		bot.player().look(Vector2(-25.0, 0.0))
+		await bot.wait(0.03)
+
+
+## The things of the v15 script in the night steppe: the rim, the looking over, the three lights, the backpack.
+func items_look() -> void:
+	var s: SteppeStory = await _jump_to_steppe()
+	await bot.wait(6.0)
+	var me: Player = bot.player()
+	if me.vehicle != null:
+		me.vehicle.release_rider(1)
+	await bot.wait(0.5)
+	s.set_physics_process(false)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	me.set_pitch(-0.6)
+	var row: PackedStringArray = ["tape", "water", "energy_drink", "chocolate", "dog_food", "bike_pump", "flashlight"]
+	var laid: Array[WorldItem] = []
+	for i: int in row.size():
+		laid.append(await _give(row[i], 1.5, (i - 3) * 0.32))
+	bot.shot("rim_dark")
+	await bot.tap(&"flashlight")
+	await bot.wait(0.6)
+	_check("lighter", me.pocket_light.kind == PocketLight.Kind.LIGHTER)
+	bot.look_at_point(laid[3].global_position)
+	await bot.wait(0.4)
+	bot.shot("rim_lighter_focus")
+	bot.look_at_point(laid[0].global_position)
+	await bot.wait(0.3)
+	await bot.tap(&"interact")
+	_check("inspect_opens", await bot.wait_for(func() -> bool: return me.inspect.is_open(), 2.0, "inspection"))
+	await bot.wait(0.4)
+	bot.shot("inspect_turned_away")
+	await _turn_label()
+	bot.shot("inspect_label")
+	await bot.tap(&"interact")
+	await bot.wait(0.3)
+	_check("reads", me.inspect.is_reading)
+	bot.shot("inspect_text")
+	await bot.tap(&"interact")
+	await bot.wait(0.5)
+	_check("closed", not me.inspect.is_open() and me.inventory.held_item() == laid[0])
+	bot.shot("tape_in_hand")
+	for i: int in [1, 5]:
+		bot.look_at_point(laid[i].global_position)
+		await bot.wait(0.3)
+		await bot.tap(&"interact")
+		await bot.wait(0.8)
+		await _turn_label()
+		bot.shot("inspect_" + row[i])
+		await bot.tap(&"interact")
+		await bot.tap(&"interact")
+		await bot.wait(0.5)
+	var note: WorldItem = await _give("note_missing", 1.3)
+	bot.look_at_point(note.global_position)
+	await bot.wait(0.3)
+	await bot.tap(&"interact")
+	await bot.wait(0.4)
+	await bot.tap(&"interact")
+	await bot.wait(0.3)
+	_check("note_reads", me.inspect.is_reading)
+	bot.shot("note_text")
+	await bot.tap(&"interact")
+	await bot.wait(0.5)
+	_check("note_stays", note.visible and note.state == WorldItem.State.IN_WORLD)
+	me.set_pitch(-0.1)
+	await bot.wait(0.4)
+	bot.shot("light_lighter")
+	await bot.tap_key(KEY_Q)
+	await bot.wait(0.6)
+	bot.shot("light_phone")
+	await _light_on()
+	await bot.wait(0.6)
+	_check("torch", me.flashlight.is_on and me.pocket_light.kind == PocketLight.Kind.NONE)
+	bot.shot("light_flashlight")
+	await bot.tap_key(KEY_I)
+	await bot.wait(0.4)
+	bot.shot("backpack")
+	await bot.tap_key(KEY_I)
+	StressDirector.current.forced_active = true
+	StressDirector.current.add_stress(1, 80.0)
+	await bot.wait(0.5)
+	bot.shot("stress_80")

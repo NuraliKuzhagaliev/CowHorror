@@ -46,7 +46,6 @@ const SIGHT_DARK: float = 10.0
 const SIGHT_LIT: float = 20.0
 const SIGHT_AROUND: float = 3.0
 const LOSE_SECONDS: float = 4.0
-const DOOM_SPEED_FACTOR: float = 1.3
 ## A hidden return point is "in view" when a player has a clear line to it within this distance.
 const BACKSTAGE_SEEN_RANGE: float = 40.0
 const NOISE_ERROR_MIN: float = 2.0
@@ -360,7 +359,7 @@ func _physics_process(delta: float) -> void:
 		_drive_out_of_the_light()
 		var candidates: Array[Dictionary] = _candidates()
 		if _is_doom():
-			_doom_hunt(delta)
+			_stand_still()
 		else:
 			_update_sight(candidates, delta)
 			_think(candidates, delta)
@@ -1331,33 +1330,15 @@ func _may_hunt() -> bool:
 
 
 ## Host only: the Director took the hunt away; this monster drops back to looking around.
-## The doom sequence (docs/GDD.md section 13.3): both monsters go straight for the nearest survivor,
-## hidden or not, faster, and nothing stops them.
+## Somebody is dead and the team is on its way back to the checkpoint (DeathDirector): the hunt is over, she stands,
+## and nothing can be done to her.
 func _is_doom() -> bool:
 	return DeathDirector.current != null and DeathDirector.current.is_doomed and state != State.BACKSTAGE
 
 
-func _doom_hunt(delta: float) -> void:
-	var prey: Player = null
-	var nearest: float = INF
-	for node: Node in get_tree().get_nodes_in_group(&"players"):
-		var player: Player = node as Player
-		if player.is_dead:
-			continue
-		var gap: float = _flat_distance(player.global_position)
-		if gap < nearest:
-			nearest = gap
-			prey = player
+func _stand_still() -> void:
 	velocity.x = 0.0
 	velocity.z = 0.0
-	if prey == null:
-		return
-	if not is_hunting():
-		_enter(State.CHASE, 0.0)
-	_last_known = prey.global_position
-	_walk_to(_last_known, chase_speed * DOOM_SPEED_FACTOR, delta)
-	if nearest <= attack_range + (VEHICLE_REACH_BONUS if prey.is_riding() else 0.0):
-		_catch(prey)
 
 
 ## Host only: a scripted sequence sends her to look at a place (as if she had heard a noise there).
@@ -1590,7 +1571,7 @@ func _update_combat(delta: float) -> void:
 			set_combat(false, false)
 			_free_face()
 		return
-	var hunting: bool = is_hunting() or _is_doom()
+	var hunting: bool = is_hunting()
 	var nearest: float = _nearest_gap()
 	_alone_for = _alone_for + delta if nearest > ZorkaCombat.REGEN_RADIUS else 0.0
 	# A charge runs to its end first (the decay would turn it into a sprint).

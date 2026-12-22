@@ -345,12 +345,13 @@ func test_the_monster_that_started_hunting_later_yields() -> void:
 	assert_false(farmer.is_hunting())
 
 
-func test_doom_sends_the_monster_after_the_survivor_and_flares_do_nothing() -> void:
+func test_after_a_death_she_stands_and_flares_do_nothing() -> void:
 	_deaths.is_doomed = true
 	assert_true(_zorka._is_doom())
-	_zorka._doom_hunt(0.1)
-	assert_true(_zorka.is_hunting(), "she hunts the nearest survivor at once")
+	_zorka.velocity = Vector3(3.0, 0.0, 1.0)
+	_zorka._stand_still()
+	assert_eq(_zorka.velocity, Vector3.ZERO, "nobody is hunted while the team goes back")
 	_zorka.on_stunned(5.0)
-	assert_ne(_zorka.state, Zorka.State.STUNNED, "a flare does nothing in the doom sequence")
+	assert_ne(_zorka.state, Zorka.State.STUNNED, "a flare does nothing now")
 	_deaths.is_doomed = false
 	assert_false(_zorka._is_doom())
