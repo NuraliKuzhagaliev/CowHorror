@@ -108,7 +108,8 @@ func test_alone_the_field_becomes_the_farm_without_a_loading_screen() -> void:
 	assert_almost_eq(player.get_pitch(), -0.2, 0.01)
 	var spawn: Vector3 = farm.get(&"spawn_point")
 	assert_lt((player.global_position - spawn - Vector3(0.0, 0.0, SeamlessCut.BEHIND_SPAWN)).length(), 1.0)
-	assert_eq(FarmsteadRules.corn_at(player.global_position), FarmsteadRules.Corn.SAFE)
+	var hunters: FarmHunters = (farm.get(&"story") as Node).get(&"_hunters") as FarmHunters
+	assert_eq(hunters.corn_for(player), FarmsteadRules.Corn.SAFE, "nobody is hers on the way in")
 	assert_almost_eq((farm.get_node(^"Sky") as WorldEnvironment).environment.sky_rotation.y, -heading, 0.001)
 	await wait_process_frames(10)
 	assert_false((main.get(&"_cut") as SeamlessCut).is_covering)

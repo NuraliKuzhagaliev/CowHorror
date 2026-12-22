@@ -457,6 +457,9 @@ func mount() -> bool:
 		return false
 	await go([bike.global_position], 1.5)
 	for attempt: int in 6:
+		if not bike.occupants.all(func(peer: int) -> bool: return peer == 0):
+			# A friend was quicker: another one.
+			return await mount()
 		for height: float in [0.6, 0.8, 0.4, 0.95, 0.5]:
 			look_at_point(bike.global_position + Vector3.UP * height)
 			for i: int in 4:
