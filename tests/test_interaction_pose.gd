@@ -348,7 +348,7 @@ func test_every_held_item_is_within_reach_for_every_character() -> void:
 	for path: String in ALL_BODIES:
 		var rig: RigMeasure = _rig_of(path)
 		assert_true(rig.valid, path)
-		for kind: StringName in [&"bottle", &"flashlight", &"shotgun", &"camcorder", &"phone", &"walkie_talkie"]:
+		for kind: StringName in [&"bottle", &"flashlight", &"camcorder", &"phone", &"walkie_talkie"]:
 			var grip: ItemGrip = _grip(kind)
 			for pitch: float in [-30.0, 0.0, 30.0]:
 				var view: Transform3D = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(pitch)), eyes)

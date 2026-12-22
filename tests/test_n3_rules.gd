@@ -82,11 +82,10 @@ func test_a_restore_replays_the_walk_out_and_the_talk_never_the_verdict() -> voi
 	assert_eq(N3Story.restored_phase(999), N3Rules.Phase.WALK_OUT, "a broken value is the latest phase")
 
 
-func test_the_reward_is_the_planners_flares_and_shells() -> void:
+func test_the_reward_is_the_planners_flares() -> void:
 	assert_eq(ResourcePlanner.reward_flares(N3Rules.CHAPTER), 2)
-	assert_eq(ResourcePlanner.shells(N3Rules.CHAPTER, true), 6, "2 in the shop and 4 from the police")
 	var total: int = 0
 	for reward: Dictionary in N3Rules.REWARDS:
-		if reward["item"] == "shell":
+		if reward["item"] == "flare_round":
 			total += int(reward["count"])
-	assert_eq(total, ResourcePlanner.POLICE_SHELLS)
+	assert_eq(total, ResourcePlanner.POLICE_FLARES)

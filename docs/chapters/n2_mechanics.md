@@ -5,12 +5,12 @@
 RU summary: глава 2 построена как серый блок целиком в коде (`levels/n2_farm`, классы `N2*` в `game/story/n2`).
 Игроки выходят из кукурузы на ферму, фермер просыпается, команда вместе чинит УАЗ (4 детали), заводит, корова
 убивает фермера, погоня (поле, затем асфальт), на указателе деревни кончается бензин. Всё хост-авторитетно.
-Глава работает на настоящих системах WP-C/D: `Vehicle.create(CAR, true)` (зажигание удержанием E на месте водителя, топливо, капот, поиск в салоне), `RepairPoint`, `FuelCan`, `VehicleBreakable`, `ShotgunState`, `CarPursuit.begin(keep_position)`, `Zorka.scripted_charge`. Собственные заглушки удалены.
+Глава работает на настоящих системах WP-C/D: `Vehicle.create(CAR, true)` (зажигание удержанием E на месте водителя, топливо, капот, поиск в салоне), `RepairPoint`, `FuelCan`, `VehicleBreakable`, `CarPursuit.begin(keep_position)`, `Zorka.scripted_charge`. Собственные заглушки удалены.
 
 ## Beats (N2Story.Phase)
 ARRIVE (0.3 s line) -> EXPLORE (4 s) -> REVEAL (player enters the house box or 150 s: creak, chain at 3 s, farmer at the shaft at 4 s) ->
 FIND_CAR (any player within 6 m of the UAZ) -> REPAIR (first part) -> START (all four parts) -> ESCAPE (second crank) -> CHASE (all living aboard, after the kill)
--> ROAD (asphalt, or the cow gave up) -> STALL (sign box or dry tank) -> DONE (`complete_chapter(2)`, flags car_health, has_shotgun, shells).
+-> ROAD (asphalt, or the cow gave up) -> STALL (sign box or dry tank) -> DONE (`complete_chapter(2)`, flag car_health).
 
 ## Repair (N2Repair, M11)
 | Step | Hold s | Needs | Refused when |
@@ -23,7 +23,7 @@ FIND_CAR (any player within 6 m of the UAZ) -> REPAIR (first part) -> START (all
 | BATTERY | 5 | battery in hands (consumed), hood open | hood shut |
 | ROTOR | 2 | rotor (consumed), hood open | hood shut |
 | PETROL | 3 | small can (consumed), adds 0.55 L | - |
-Items are consumed only on success. Hood: the vehicle's own tap pad. Petrol is the vehicle's own pour (can with 0.55 L, hold 1.5 s at the filler cap); the petrol part is done when the tank gets petrol. Ignition: hold E in the driver's seat; the first crank after the last part coughs, the second runs (`Vehicle.note_repaired`). Rotor: `DateLock` code of the desk closet. The shotgun (2 shells loaded) and 4 shells are stashed in the cabin: rear window pad outside, hold 2 s.
+Items are consumed only on success. Hood: the vehicle's own tap pad. Petrol is the vehicle's own pour (can with 0.55 L, hold 1.5 s at the filler cap); the petrol part is done when the tank gets petrol. Ignition: hold E in the driver's seat; the first crank after the last part coughs, the second runs (`Vehicle.note_repaired`). Rotor: `DateLock` code of the desk closet. The shotgun and its shells are gone from the game since 2026-12-23 (the owner's playtest, point 10).
 Hint ladder per missing part: 180 s spoken, 360 s notebook, 600 s sound at the spot. After each part the farmer is sent to the shed 15 s later.
 
 ## Escape (N2Escape)
@@ -40,4 +40,4 @@ cp2_0 start; cp2_1 after the car is found; cp2_2 after two parts; cp2_3 after th
 - Cellar not built (pit filled); pantry remains are a prop in the kitchen; the farmer comes out of a chained shaft door.
 - The kill is an in-world event, not a camera cutscene (SPEC); sounds through `CutsceneLibrary` scenes with `takes_camera=false`.
 ## What could break
-Real multi-peer play is untested; real two-peer play, the shotgun on the chase and the ignition hold were not run by hand; sounds are unheard; the farmer nav bake on the graybox was only exercised headless.
+Real multi-peer play is untested; real two-peer play and the ignition hold were not run by hand; sounds are unheard; the farmer nav bake on the graybox was only exercised headless.

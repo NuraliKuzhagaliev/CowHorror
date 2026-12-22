@@ -19,7 +19,6 @@ const HOUSE_BOX: AABB = AABB(Vector3(24.0, -1.0, -54.0), Vector3(20.0, 6.0, 24.0
 const EXPLORE_AFTER: float = 4.0
 const FIND_CAR_RANGE: float = 6.0
 const DARK_HINT_AFTER: float = 60.0
-const GUN_HINT_AFTER: float = 3.0
 const ALL_IN_EVERY: float = 20.0
 const GATE_HINT_EVERY: float = 8.0
 const STALL_LINE_DELAY: float = 1.0
@@ -47,13 +46,11 @@ var _dark_said: bool = false
 var _rung: int = -1
 var _farmer_sends: Array[float] = []
 var _all_in_clock: float = 0.0
-var _gun_clock: float = -1.0
 var _gate_hint_clock: float = 0.0
 var _stall_clock: float = -1.0
 var _done: bool = false
 var _stall_said: bool = false
 var _arrive_said: bool = false
-var _gun_barked: bool = false
 
 
 func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> void:
@@ -223,9 +220,6 @@ func _on_all_parts() -> void:
 
 
 func _tick_pressure(delta: float) -> void:
-	if _repair.vehicle.cabin_searched and not _gun_barked:
-		_gun_barked = true
-		narrator.bark("N2_BARK_GUN", _repair.vehicle.global_position)
 	for index: int in range(_farmer_sends.size() - 1, -1, -1):
 		_farmer_sends[index] -= delta
 		if _farmer_sends[index] <= 0.0:
@@ -304,14 +298,9 @@ func _tick_chase_start(delta: float) -> void:
 func _start_chase() -> void:
 	_chase.begin(_repair.vehicle, _monsters.cow)
 	_enter(Phase.CHASE)
-	_gun_clock = GUN_HINT_AFTER
 
 
 func _tick_chase(delta: float) -> void:
-	if _gun_clock >= 0.0:
-		_gun_clock -= delta
-		if _gun_clock < 0.0 and not _repair.vehicle.cabin_searched:
-			narrator.message("N2_HINT_GUN")
 	if _repair.vehicle.surface == &"road":
 		_enter(Phase.ROAD)
 
@@ -383,25 +372,12 @@ func _finish() -> void:
 	var director: ChapterDirector = ChapterDirector.current
 	if director != null:
 		director.set_flag(&"car_health", _repair.vehicle.health)
-		director.set_flag(&"has_shotgun", _repair.vehicle.cabin_searched)
-		director.set_flag(&"shells", spare_shells())
 	_enter(Phase.DONE)
 	var scene: CutscenePlayer = CutscenePlayer.play_story_scene(_level, N2Scenes.TO_N3, {"origin": _repair.vehicle.global_position})
 	if scene != null:
 		scene.finished.connect(_complete.unbind(2), CONNECT_ONE_SHOT)
 	else:
 		_complete()
-
-
-## The shells for the next chapter: the ones in the gun and the loose ones that were not used up (0 if never found).
-func spare_shells() -> int:
-	if not _repair.vehicle.cabin_searched:
-		return 0
-	var count: int = ShotgunState.of(_repair.shotgun).loaded
-	for item: WorldItem in _repair.shells:
-		if item.state != WorldItem.State.CONSUMED:
-			count += 1
-	return count
 
 
 func _complete() -> void:

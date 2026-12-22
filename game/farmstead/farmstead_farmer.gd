@@ -543,7 +543,7 @@ func _enter(next: State, seconds: float) -> void:
 	if next != State.PATROL:
 		drop_errand()
 	if had_somebody:
-		# A flare, a shot, the end of the world: whatever made him stop, he lets go of them.
+		# A flare, the end of the world: whatever made him stop, he lets go of them.
 		carry.drop()
 
 
@@ -789,10 +789,3 @@ func let_go() -> void:
 	_hurry_until = _clock + RUNS_OFF_SECONDS
 	_deaf_until = _clock + DEAF_SECONDS
 	_deaf_at = from
-
-
-## A shot makes him drop whom he carries.
-func on_shot(from: Vector3) -> void:
-	super.on_shot(from)
-	if is_staggered() and carry != null and carry.is_on():
-		carry.drop()

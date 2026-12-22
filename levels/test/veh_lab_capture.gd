@@ -1,13 +1,10 @@
 extends Node
 ## Screenshot helper (not shipped): `godot --path . res://levels/test/veh_lab_capture.tscn -- MODE OUT.png`.
-## Modes: lights, dash, shotgun, shotgun_side, rear, repair, bike.
-
-const SHELL: ItemData = preload("res://game/items/data/shell.tres")
+## Modes: lights, dash, rear, repair, bike.
 
 var _mode: String = ""
 var _out: String = ""
 var _frames: int = 0
-var _shoot_at: int = 40
 var _lab: VehLab
 
 
@@ -41,24 +38,6 @@ func _setup_dash() -> void:
 	_lab.car.set_engine(Vehicle.EngineState.RUNNING)
 	_lab.car.set_headlights(true)
 	player.set_pitch(-0.05)
-
-
-func _setup_shotgun() -> void:
-	var player: Player = (load("res://game/player/player.tscn") as PackedScene).instantiate() as Player
-	player.name = "1"
-	player.position = Vector3(0.0, 0.1, 6.0)
-	add_child(player)
-	var gun: WorldItem = ShotgunState.place(_lab, "Gun", Vector3(0, 1, 5), 2)
-	gun.take(player)
-	_lab.cow.position = Vector3(0.0, 0.0, -9.0)
-	_shoot_at = 30
-	set_meta(&"player", player)
-	set_meta(&"gun", gun)
-
-
-func _setup_shotgun_side() -> void:
-	_setup_shotgun()
-	_lab.look(Vector3(2.4, 1.5, 4.0), Vector3(0.0, 1.3, 6.0))
 
 
 func _setup_rear() -> void:
@@ -106,11 +85,6 @@ func _process(_delta: float) -> void:
 	if _lab == null:
 		return
 	_frames += 1
-	if _mode.begins_with("shotgun") and _frames == _shoot_at:
-		var player: Player = get_meta(&"player") as Player
-		var gun: WorldItem = get_meta(&"gun") as WorldItem
-		ShotgunState.of(gun).ask_fire(-player.view_transform().basis.z, false)
-		print("LOADED ", ShotgunState.of(gun).loaded, " holder ", gun.holder_id)
-	if _frames == _shoot_at + 2 or (not _mode.begins_with("shotgun") and _frames == 40):
+	if _frames == 40:
 		get_viewport().get_texture().get_image().save_png(_out)
 		get_tree().quit()

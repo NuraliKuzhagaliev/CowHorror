@@ -14,7 +14,7 @@ const THICK: float = 0.3
 const THIN: float = 0.2
 
 ## Names of the items the safe gives on BELIEVE (dormant until then).
-const REWARD_NAMES: Array[StringName] = [&"RewardPistol", &"RewardFlare0", &"RewardFlare1", &"RewardShell0", &"RewardShell1", &"RewardShell2", &"RewardShell3"]
+const REWARD_NAMES: Array[StringName] = [&"RewardPistol", &"RewardFlare0", &"RewardFlare1"]
 
 
 ## Post-local metres (x east, z south of the building centre) to a world point.
@@ -88,8 +88,6 @@ static func _hall(level: Node3D) -> void:
 	_reward(level, &"RewardPistol", pistol, top + Vector3(-0.8, 0.0, 0.0))
 	for index: int in 2:
 		_reward(level, StringName("RewardFlare%d" % index), flare, top + Vector3(-0.3 + index * 0.25, 0.0, 0.0))
-	for index: int in 4:
-		_reward(level, StringName("RewardShell%d" % index), N3Items.data("shell"), top + Vector3(0.3 + index * 0.18, 0.0, 0.0))
 	# Chairs and a bench for the visitors.
 	for chair_at: Vector2 in [Vector2(-3.0, 4.6), Vector2(-5.5, 4.4)]:
 		Graybox.box(level, Vector3(0.5, 0.45, 0.5), at(chair_at.x, chair_at.y, 0.22), WOOD)

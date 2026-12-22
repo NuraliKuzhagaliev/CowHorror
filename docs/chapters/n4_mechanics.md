@@ -73,7 +73,7 @@ At walking speed 3.74 m/s with a 1.4 x forest detour the plan is feasible (`N4Ru
 - `WalkieDock` (spare handset on channel 2) and `WalkieNet.broadcast` for the last words and the countdown hint.
 - `Zorka.patrol_ring(tower, 31)` at MILITARY; the cow is drawn to an arc by `LineSync` itself.
 - `TapeScreen` UPLOAD_PC with `power_check = station.is_powered`; verdict by `TapeVerdict` (300 total or one 75). The story only keeps
-  the PC shut (`process_mode`) until the call is made. Start kit: camcorder/shotgun/shell data from WP-B/C.
+  the PC shut (`process_mode`) until the call is made. Start kit: camcorder data from WP-B/C.
 
 Tests drive the real objects: `N4Harness.throw(i)` calls `FusePanel.throw_on()`, `N4Harness.upload(clips)` puts scripted clips
 on the `TapeLog` and starts a real upload with a camcorder in the hands. `story.transmitted` / `story.rings` are only records.

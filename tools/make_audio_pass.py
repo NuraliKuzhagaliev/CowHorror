@@ -551,9 +551,8 @@ def build_cow(lib: Path, src: Path, out: Path) -> list[Path]:
 # Loudest-window loudness (LUFS) for own files that were far too hot or clipped (see docs/AUDIO_PASS.md section 1).
 RELEVEL: dict[str, float] = {
     "sfx/vehicles/crank.wav": -18.0, "sfx/vehicles/cough.wav": -20.0, "sfx/vehicles/glug.wav": -22.0,
-    "sfx/vehicles/jack.wav": -22.0, "sfx/vehicles/ratchet.wav": -22.0, "sfx/vehicles/reload.wav": -22.0,
+    "sfx/vehicles/jack.wav": -22.0, "sfx/vehicles/ratchet.wav": -22.0,
     "sfx/vehicles/rummage.wav": -22.0, "sfx/vehicles/slurp.wav": -22.0, "sfx/vehicles/dry_click.wav": -24.0,
-    "sfx/vehicles/shot.wav": -14.0,
     "sfx/radio/squelch_on.wav": -22.0, "sfx/radio/squelch_off.wav": -22.0, "sfx/radio/static_burst.wav": -22.0,
     "sfx/radio/crackle.wav": -24.0, "sfx/radio/dial_click.wav": -24.0, "sfx/radio/relay_tick.wav": -24.0,
     "sfx/radio/switch_clack.wav": -22.0, "sfx/radio/arc.wav": -16.0, "sfx/radio/trip_buzz.wav": -20.0,
@@ -566,7 +565,7 @@ def relevel(out: Path) -> list[Path]:
     for name, target in RELEVEL.items():
         path = out / name
         x = load(path)
-        write(path, level_to(x, target, -1.5 if "shot" in name or "arc" in name else CEILING_DB), rng)
+        write(path, level_to(x, target, -1.5 if "arc" in name else CEILING_DB), rng)
         written.append(path)
     return written
 

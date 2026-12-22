@@ -115,5 +115,4 @@ func test_an_item_of_another_tool_is_not_served_by_the_handler() -> void:
 
 func test_register_defaults_loads_the_providers_that_exist() -> void:
 	ItemTools.register_defaults()
-	assert_true(ItemTools.handler_for(ItemData.Tool.SHOTGUN) is ShotgunTool)
 	assert_true(ItemTools.handler_for(ItemData.Tool.CAMCORDER) is CamcorderTool)

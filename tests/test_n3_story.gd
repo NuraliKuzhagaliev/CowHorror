@@ -159,8 +159,8 @@ func test_nothing_shown_in_150_seconds_is_sceptical_whatever_the_score() -> void
 func test_a_showing_of_220_is_believed_and_the_gifts_appear_on_the_desk() -> void:
 	await _start(1)
 	await _to_post()
-	var shell: WorldItem = _item("RewardShell0")
-	assert_true(shell.dormant, "nothing on the desk before the verdict")
+	var gift: WorldItem = _item("RewardPistol")
+	assert_true(gift.dormant, "nothing on the desk before the verdict")
 	var uid: String = _clip(Filmable.Category.ZORKA_ATTACK, 88)
 	assert_eq(_tape.score([uid] as Array[String]), 220)
 	_show([uid] as Array[String])
@@ -181,7 +181,6 @@ func test_a_showing_of_219_or_less_is_sceptical_and_gives_nothing() -> void:
 	assert_eq(_story().verdict, N3Rules.Verdict.SCEPTICAL)
 	assert_true(_story().narrator.heard.has("N3_BEK_020"))
 	assert_true(_item("RewardPistol").dormant, "no flare pistol for the sceptical")
-	assert_true(_item("RewardShell3").dormant)
 	assert_false(_chapters.flag(&"police_believed", true))
 	assert_eq(_chapters.flag(&"flares", -1), 0)
 

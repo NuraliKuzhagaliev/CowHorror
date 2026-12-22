@@ -186,12 +186,8 @@ func test_walking_away_breaks_the_hold() -> void:
 
 func test_items_get_their_state_node_by_themselves_on_every_peer() -> void:
 	VehItems.ensure_hook(get_tree())
-	var gun: WorldItem = autofree(Graybox.item(self, "KitGun", load("res://game/items/data/shotgun.tres") as ItemData, Vector3.ZERO))
 	var big: WorldItem = autofree(Graybox.item(self, "KitCan", load("res://game/items/data/canister.tres") as ItemData, Vector3.ZERO))
 	var small: WorldItem = autofree(Graybox.item(self, "KitSmall", load("res://game/items/data/petrol_can_small.tres") as ItemData, Vector3.ZERO))
-	var placed: WorldItem = autofree(ShotgunState.place(self, "PlacedGun", Vector3.ZERO, 1))
 	await wait_process_frames(2)
-	assert_eq(ShotgunState.of(gun).loaded, 2, "the StartKit shotgun is usable, loaded with 2")
 	assert_eq(FuelCan.litres_of(big), 10.0)
 	assert_almost_eq(FuelCan.litres_of(small), 0.55, 0.0001)
-	assert_eq(ShotgunState.of(placed).loaded, 1, "an explicit setup is not overwritten")

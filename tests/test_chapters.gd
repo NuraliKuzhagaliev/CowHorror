@@ -92,12 +92,12 @@ func test_flags_survive_a_snapshot() -> void:
 	var director: ChapterDirector = ChapterDirector.new()
 	add_child_autofree(director)
 	director.set_flag(&"military_convinced")
-	director.set_flag(&"shells", 3)
+	director.set_flag(&"flares", 3)
 	var other: ChapterDirector = ChapterDirector.new()
 	add_child_autofree(other)
 	other.restore(director.snapshot())
 	assert_true(other.flag(&"military_convinced"))
-	assert_eq(other.flag(&"shells"), 3)
+	assert_eq(other.flag(&"flares"), 3)
 
 
 func test_finishing_the_game_shows_the_ending_once() -> void:

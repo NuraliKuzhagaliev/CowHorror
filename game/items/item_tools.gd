@@ -1,6 +1,6 @@
 class_name ItemTools
 extends RefCounted
-## Registry of the tools of special items (camcorder, shotgun, walkie-talkie): `ItemData.Tool` -> handler.
+## Registry of the tools of special items (camcorder, walkie-talkie): `ItemData.Tool` -> handler.
 ## `Inventory` looks the held item up here and sends it the player's input (docs/story/NEW_MECHANICS.md M20):
 ##   left mouse button (`throw_item`)  -> use_pressed / use_released
 ##   right mouse button (`aim`)        -> aim_changed(true / false); while aiming, the mouse wheel is not slot
@@ -20,7 +20,6 @@ const CAMERA_MODE: StringName = &"camera_mode"
 const PROVIDERS: Array[String] = [
 	"res://game/evidence/camcorder_tool.gd",  # lint:ignore res_path
 	"res://game/evidence/phone_video_tool.gd",  # lint:ignore res_path
-	"res://game/weapons/shotgun_tool.gd",
 	"res://game/radio/walkie_tool.gd",  # lint:ignore res_path
 	"res://game/shop/eat_tool.gd",
 ]

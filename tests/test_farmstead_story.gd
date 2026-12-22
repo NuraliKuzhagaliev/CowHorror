@@ -334,19 +334,19 @@ func test_he_comes_for_the_truck_while_the_team_drives_off() -> void:
 	assert_lt(farmer.global_position.distance_to(FarmPickup.AT), before - 3.0)
 
 
-func test_the_shotgun_found_before_the_save_is_there_after_the_load() -> void:
+## A save written before the shotgun was taken out of the game names it as searched for, carried and lying about.
+func test_a_save_with_the_old_shotgun_loads_without_it() -> void:
 	var truck: Vehicle = _level.pickup.vehicle
-	_player.global_position = FarmPickup.AT + Vector3(0.0, 0.3, 3.0)
-	truck.search_cabin(_player)
 	var saved: Dictionary = truck.get_state()
-	for item: WorldItem in [_level.pickup.shotgun] + _level.pickup.shells:
-		item.set_dormant(true)
-	truck.cabin_searched = false
+	saved["cabin"] = true
 	truck.set_state(saved)
-	assert_true(truck.cabin_searched)
-	for item: WorldItem in [_level.pickup.shotgun] + _level.pickup.shells:
-		assert_false(item.dormant, item.name)
-	assert_eq(_level.pickup._search.collision_layer, 0, "nothing more to search for")
+	assert_false(_level.has_node(^"Shotgun"))
+	assert_null(ItemCatalog.data(&"shotgun"))
+	assert_null(ItemCatalog.data(&"shell"))
+	_player.inventory.restore_from(_level, {"slots": ["Shotgun", "PickupShell0"], "heavy": "", "flashlight": 1.0})
+	for path: String in _player.inventory.model.slots:
+		assert_eq(path, "", "nothing in the backpack")
+	assert_push_error_count(0)
 
 
 func test_the_driver_looks_out_under_the_roof_of_the_cab() -> void:

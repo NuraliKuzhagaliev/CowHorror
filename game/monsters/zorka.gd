@@ -83,9 +83,6 @@ const GALLOP_SPEED: float = 3.0
 ## So fast she gallops whatever she is about (she runs off).
 const RUN_SPEED: float = 6.0
 const SILENT_DB: float = -60.0
-## A shotgun hit (M12): she is staggered this long and then goes on as before; a second hit inside the immune time does nothing.
-const SHOT_STAGGER_SECONDS: float = 2.0
-const SHOT_IMMUNE_SECONDS: float = 8.0
 ## A scripted charge (M8.6): the bellow before the run, how close counts as arrived, and the shove of a player in the way.
 const SCRIPT_WINDUP_SECONDS: float = 0.8
 const SCRIPT_REACH: float = 0.6
@@ -232,12 +229,6 @@ var _body_shape: CollisionShape3D
 var _form_chapter: int = 0
 var _form_state: State = State.PATROL
 var _attack_until: float = 0.0
-var _flinch_tween: Tween
-## Seconds left of a shotgun stagger, and until when another hit does nothing.
-var _staggered_left: float = 0.0
-var _shot_immune_until: float = 0.0
-## Shotgun hits that counted (for tests and the debug view).
-var shots_taken: int = 0
 ## A scripted move in progress.
 var _script_phase: ScriptPhase = ScriptPhase.NONE
 var _script_point: Vector3 = Vector3.ZERO
@@ -351,10 +342,6 @@ func _physics_process(delta: float) -> void:
 		velocity.z = 0.0
 	elif _script_phase != ScriptPhase.NONE:
 		_script_think(delta)
-	elif _staggered_left > 0.0:
-		_staggered_left -= delta
-		velocity.x = 0.0
-		velocity.z = 0.0
 	else:
 		_drive_out_of_the_light()
 		var candidates: Array[Dictionary] = _candidates()
@@ -502,25 +489,6 @@ func _make_player(sound: String) -> AudioStreamPlayer3D:
 	return player
 
 
-## Host only: a shotgun hit her from `from` (docs/story/NEW_MECHANICS.md M12). She is staggered for 2 s without
-## fleeing and then goes on as she was; for the next 8 s a hit does nothing. A scripted move only flinches
-## (the timeline does not change). Flares are stronger (`on_stunned`).
-func on_shot(from: Vector3) -> void:
-	if not multiplayer.is_server() or _clock < _shot_immune_until or _is_doom() or state == State.BACKSTAGE:
-		return
-	_shot_immune_until = _clock + SHOT_IMMUNE_SECONDS
-	shots_taken += 1
-	_apply_flinch.rpc(from)
-	if _script_phase != ScriptPhase.NONE or state in [State.STUNNED, State.FLEE]:
-		return
-	_staggered_left = SHOT_STAGGER_SECONDS
-
-
-## True while a shotgun hit holds her still.
-func is_staggered() -> bool:
-	return _staggered_left > 0.0
-
-
 ## True while a scripted move (`scripted_charge`) owns her.
 func is_scripted() -> bool:
 	return _script_phase != ScriptPhase.NONE
@@ -538,7 +506,6 @@ func scripted_charge(point: Vector3, speed: float, ignore_players: bool) -> void
 	_script_ignores_players = ignore_players
 	_script_elapsed = 0.0
 	_script_timeout = _flat_distance(_script_point) / speed * 1.6 + 2.0 + SCRIPT_WINDUP_SECONDS
-	_staggered_left = 0.0
 	_pending_backstage = 0.0
 	_driven_out = false
 	selector.current = 0
@@ -598,20 +565,6 @@ func is_ring_patrolling() -> bool:
 ## The state of the edge patrol for tests: the next stare in seconds of her clock.
 func ring_stare_at() -> float:
 	return _ring_stare_at
-
-
-@rpc("authority", "call_local", "reliable")
-func _apply_flinch(from: Vector3) -> void:
-	_play("breath", 0.8)
-	if _cow_model == null:
-		return
-	if _flinch_tween != null and _flinch_tween.is_valid():
-		_flinch_tween.kill()
-	var away: Vector3 = (global_position - from) * Vector3(1.0, 0.0, 1.0)
-	var lean: float = deg_to_rad(14.0)
-	_flinch_tween = create_tween()
-	_flinch_tween.tween_property(_cow_model, "rotation:x", lean if away.length() > 0.01 else 0.0, 0.08)
-	_flinch_tween.tween_property(_cow_model, "rotation:x", 0.0, 0.5)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -763,7 +716,6 @@ func on_stunned(seconds: float) -> void:
 	if not multiplayer.is_server() or state in [State.STUNNED, State.FLEE] or _clock < _immune_until or _script_phase != ScriptPhase.NONE:
 		return
 	sight_meter = 0.0
-	_staggered_left = 0.0
 	_enter(State.STUNNED, seconds)
 
 

@@ -18,7 +18,7 @@ func test_the_table_rows() -> void:
 		assert_eq(ResourcePlanner.total_firecrackers(players), 3 * players)
 
 
-func test_bottles_hand_flares_shells_and_rewards() -> void:
+func test_bottles_hand_flares_and_rewards() -> void:
 	var bottles: Array[int] = []
 	var hands: Array[int] = []
 	for chapter: int in range(1, 5):
@@ -26,11 +26,6 @@ func test_bottles_hand_flares_shells_and_rewards() -> void:
 		hands.append(ResourcePlanner.hand_flares(chapter))
 	assert_eq(bottles, [4, 6, 8, 2] as Array[int])
 	assert_eq(hands, [1, 1, 1, 2] as Array[int])
-	assert_eq(ResourcePlanner.shells(2), 6)
-	assert_eq(ResourcePlanner.shells(3), 2)
-	assert_eq(ResourcePlanner.shells(3, true), 2 + ResourcePlanner.POLICE_SHELLS)
-	assert_eq(ResourcePlanner.shells(1), 0)
-	assert_eq(ResourcePlanner.shells(4), 0)
 	assert_eq(ResourcePlanner.reward_flares(3), ResourcePlanner.POLICE_FLARES)
 	assert_eq(ResourcePlanner.reward_flares(2), 0)
 

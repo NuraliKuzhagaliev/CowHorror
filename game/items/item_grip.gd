@@ -8,7 +8,7 @@ extends RefCounted
 enum Style {
 	## One hand, in front of the body where its carrier can see it (most things).
 	ONE_HAND,
-	## The right hand on the grip and the left one further along (the shotgun).
+	## The right hand on the grip and the left one further along (a long thing; nothing of the kind is in the game now).
 	TWO_HANDS,
 	## Carried by a handle in the right hand, the arm hanging at the side (a full canister, the ladder).
 	HANG,
@@ -74,13 +74,8 @@ const TABLE: Dictionary[StringName, Dictionary] = {
 	&"jack": {"fingers": Fingers.FIST, "along": Vector3.UP, "palm": Vector3(0.5, 0.65, 0.5), "hold": Vector3(0.2, -0.36, -0.42)},
 	&"hose": {"palm": Vector3(0.5, 0.5, 0.5)},
 	&"rotor": {"palm": Vector3(0.5, 0.3, 0.5)},
-	&"shell": {"palm": Vector3(0.5, 0.3, 0.5)},
 	&"petrol_can_small": {"palm": Vector3(0.5, 0.92, 0.5), "hold": Vector3(0.2, -0.33, -0.42)},
 	&"camcorder": {"fingers": Fingers.FIST, "faces": Vector3(-1.0, 0.0, 0.0), "along": Vector3(0.0, 0.91, 0.4), "palm": Vector3(1.0, 0.45, 0.62), "hold": Vector3(0.16, -0.22, -0.42)},
-	&"shotgun": {
-		"style": Style.TWO_HANDS, "palm": Vector3(0.5, 0.25, 0.7), "left": Vector3(0.5, 0.3, 0.42), "aims": true,
-		"hold": Vector3(0.12, -0.27, -0.27), "faces": Vector3(0.0, 1.0, 0.0), "left_faces": Vector3(0.0, 1.0, 0.0),
-	},
 	&"flare_pistol": {"fingers": Fingers.FIST, "along": Vector3(0.0, 0.94, -0.34), "palm": Vector3(0.5, 0.22, 0.78), "aims": true},
 	&"hand_flare": {"palm": Vector3(0.5, 0.5, 0.65), "turn": Vector3(60.0, 0.0, 0.0)},
 	&"walkie_talkie": {"palm": Vector3(0.5, 0.5, 0.74), "turn": Vector3(80.0, 0.0, 0.0), "hold": Vector3(0.18, -0.25, -0.40)},

@@ -182,7 +182,7 @@ static func _moskvich(level: Node3D) -> void:
 	SiphonPoint.build(level, "MoskvichFiller", c + Vector3(0.95, 0.9, 1.4), c + Vector3(2.0, 0.3, 1.4))
 
 
-## The shop: locked door, one breakable window, shelves with 2 shells and a battery for everybody.
+## The shop: locked door, one breakable window, bare shelves and a battery for everybody.
 static func _shop(level: Node3D, team: int) -> void:
 	var c: Vector3 = N3Rules.SHOP_AT
 	var door_gap: Vector2 = Vector2(c.z - 0.5, c.z + 0.5)
@@ -202,10 +202,6 @@ static func _shop(level: Node3D, team: int) -> void:
 	Graybox.label(level, "N3_SIGN_SHOP", Vector3(c.x - 5.3, 3.3, c.z), 56).rotation.y = -PI / 2.0
 	Graybox.box(level, Vector3(0.5, 1.8, 4.0), Vector3(c.x + 3.0, 0.9, c.z), WOOD)
 	Graybox.box(level, Vector3(2.4, 1.0, 0.7), Vector3(c.x - 1.0, 0.5, c.z - 2.4), WOOD)
-	Graybox.item(level, "ShopShell0", N3Items.data("shell"), Vector3(c.x - 1.4, 1.15, c.z - 2.4))
-	Graybox.item(level, "ShopShell1", N3Items.data("shell"), Vector3(c.x - 0.8, 1.15, c.z - 2.4))
-	var shell_names: Array[StringName] = [&"ShopShell0", &"ShopShell1"]
-	SearchSpot.build(level, "ShopShelfA", Vector3(0.45, 1.8, 3.6), Vector3(c.x + 3.4, 0.9, c.z), Color(0.4, 0.3, 0.2), shell_names)
 	var battery_names: Array[StringName] = []
 	for index: int in ResourcePlanner.batteries(N3Rules.CHAPTER, team):
 		var item_name: String = "ShopBattery%d" % index

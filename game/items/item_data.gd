@@ -15,11 +15,11 @@ extends Resource
 ## Picked up straight into the backpack, never the hand, and takes no room there (the camcorder). Taken out with I.
 @export var backpack_free: bool = false
 @export var is_throwable: bool = true
-## What the item does when used (the left mouse button). CAMCORDER, SHOTGUN and WALKIE are served by an `ItemTools`
-## handler, SHELLS is ammo like FLARE_AMMO.
+## What the item does when used (the left mouse button). CAMCORDER and WALKIE are served by an `ItemTools`
+## handler. The numbers are in the item files: 6 and 7 were the shotgun and its shells (gone since 2026-12-23).
 ## EAT: eaten or drunk with the left button (EatTool): `calm` off the stress, `energy` onto the stamina.
 ## TORCH: a flashlight with one charge of its own (WorldItem.charge); it shines while carried (Flashlight).
-enum Tool { NONE, FLARE_PISTOL, FLARE_AMMO, FIRECRACKER, BATTERY, CAMCORDER, SHOTGUN, SHELLS, WALKIE, PHONE, EAT, TORCH }
+enum Tool { NONE, FLARE_PISTOL, FLARE_AMMO, FIRECRACKER, BATTERY, CAMCORDER, WALKIE = 8, PHONE, EAT, TORCH }
 @export var tool: Tool = Tool.NONE
 ## Food and drink (Tool.EAT): how much stress it takes away (points of 100) and how much stamina it gives.
 @export var calm: float = 0.0

@@ -362,7 +362,7 @@ func stuck_hint() -> String:
 
 # ---- what is found, who is caught ------------------------------------------------------------------------
 
-## Host: somebody lifted the sackcloth in the barn (the level's interactable).
+## Host: somebody looked at Arman in the calf pen of the cowshed (the level's interactable).
 func find_body(at: Vector3) -> void:
 	if not multiplayer.is_server() or body_found:
 		return
@@ -386,9 +386,6 @@ func _on_locked_in(player: Player) -> void:
 
 func _on_woke(player: Player) -> void:
 	player.show_message("F2_MSG_CAGE_WAIT" if _cages.is_anybody_free() else "F2_MSG_CAGE")
-	if not body_found:
-		body_found = true
-		narrator.player_line("F2_GRP_FRIEND_CAGE", player.global_position)
 
 
 func _on_moo(at: Vector3) -> void:
@@ -466,8 +463,6 @@ func _finish() -> void:
 	var director: ChapterDirector = ChapterDirector.current
 	if director != null:
 		director.set_flag(&"car_health", _pickup.vehicle.health)
-		director.set_flag(&"has_shotgun", _pickup.vehicle.cabin_searched)
-		director.set_flag(&"shells", _pickup.spare_shells())
 	_enter(Phase.DONE)
 	# Black, with the engine and the rain still in the ears.
 	var scene: CutscenePlayer = CutscenePlayer.play_story_scene(_level, FarmsteadScenes.TO_VILLAGE, {"origin": _pickup.vehicle.global_position})

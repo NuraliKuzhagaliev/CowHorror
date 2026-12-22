@@ -40,15 +40,13 @@ func test_heavy_things_are_hung_or_hugged_never_held_up_to_the_eyes() -> void:
 
 func test_the_grips_differ_by_item() -> void:
 	var seen: Dictionary[String, StringName] = {}
-	for kind: StringName in [&"bottle", &"flashlight", &"shotgun", &"phone", &"walkie_talkie", &"camcorder", &"canister"]:
+	for kind: StringName in [&"bottle", &"flashlight", &"phone", &"walkie_talkie", &"camcorder", &"canister"]:
 		var data: ItemData = load("res://game/items/data/%s.tres" % kind) as ItemData
 		var grip: ItemGrip = ItemGrip.make(kind, _bounds(data))
 		var key: String = "%s|%s|%s|%d" % [grip.hold, grip.turn, grip.palm, grip.style]
 		assert_false(seen.has(key), "%s holds like %s" % [kind, seen.get(key, &"")])
 		seen[key] = kind
-	var gun: ItemGrip = ItemGrip.make(&"shotgun", _bounds(load("res://game/items/data/shotgun.tres") as ItemData))
-	assert_eq(gun.style, ItemGrip.Style.TWO_HANDS)
-	assert_true(gun.aims, "a gun points where the eyes look")
+	assert_true(ItemGrip.make(&"flare_pistol", _bounds(load("res://game/items/data/flare_pistol.tres") as ItemData)).aims, "the pistol points where the eyes look")
 
 
 func test_small_flat_things_are_held_face_up_towards_the_eyes() -> void:
