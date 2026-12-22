@@ -1159,6 +1159,8 @@ func farm_house() -> void:
 	await _farm_step(FarmsteadRules.Step.KEYS)
 	await _farm_step(FarmsteadRules.Step.BATTERY)
 	await _farm_fetch("pickup_belt")
+	# The farmer's way back leads over the kerbs of the cowshed, which only he can step over.
+	bot.teleport(Vector3(60.0, 0.3, -16.0))
 	await _farm_step(FarmsteadRules.Step.BELT)
 	await _farm_fetch("pickup_fuel")
 	await _farm_step(FarmsteadRules.Step.FUEL)
@@ -1345,7 +1347,12 @@ func _shake(cages: FarmCages, peer: int, cage: int) -> void:
 	if sleeper == null or not cages.dreams.is_asleep(peer):
 		return
 	await bot.wait(1.0)
-	await _farm_go(sleeper.global_position + Vector3(0.0, 0.1, 1.5), 0.5)
+	if FarmCages.is_below(cage):
+		await _farm_go(sleeper.global_position + Vector3(0.0, 0.1, 1.5), 0.5)
+	else:
+		# A cage of the barn is wide: in by its doorway and up to the sleeper's side.
+		var doorway: Vector3 = cages.door_at(cage) + Vector3(0.5, 0.0, 0.0)
+		await bot.go([doorway + Vector3(0.0, 0.0, 1.0), doorway + Vector3(0.0, 0.0, -1.1)], 0.3, false, Callable(), 3.0)
 	bot.shot("friend_asleep")
 	await _farm_use("shakes the friend", sleeper.global_position + Vector3.UP * 0.2, func() -> bool: return not cages.dreams.is_asleep(peer), DreamRules.SHAKE_SECONDS + 4.0)
 	_check("friend_shaken_awake", not cages.dreams.is_asleep(peer))
@@ -1596,6 +1603,8 @@ func net_farm() -> void:
 	var cages: FarmCages = level.get(&"cages") as FarmCages
 	var hunters: FarmHunters = level.get(&"hunters") as FarmHunters
 	var walk: SackWalk = level.get(&"walk") as SackWalk
+	# The basement is a stretch of its own (`farm_under_net`).
+	story.has_underground = false
 	if is_host:
 		_blind_farmer()
 		bot.teleport(FarmFence.inside_spot() + Vector3(0.0, 0.3, -2.0))
@@ -1640,6 +1649,11 @@ func net_farm() -> void:
 	await bot.wait_for(func() -> bool: return door.is_open, 20.0, "cage open on this side")
 	bot.shot("cage_open")
 	if is_host:
+		for peer: int in cages.dreams.sleepers():
+			await _shake(cages, peer, 0)
+	else:
+		await bot.wait_for(func() -> bool: return not bot.player().is_asleep, 60.0, "woken by the host")
+	if is_host:
 		for step: int in FarmPickup.POINTS:
 			if not pickup.done.has(step):
 				pickup._apply_step.rpc(step)
@@ -1651,7 +1665,7 @@ func net_farm() -> void:
 	else:
 		var truck: PickupTruck = pickup.vehicle
 		bot.teleport(truck.to_global(Vector3(0.4, 0.3, 4.2)))
-		await bot.wait_for(func() -> bool: return truck.driver() == 1, 30.0, "the host drives")
+		await bot.wait_for(func() -> bool: return truck.driver() == 1, 90.0, "the host drives")
 		bot.shot("the_host_gets_in")
 		for height: float in [0.9, 0.7, 1.1]:
 			bot.look_at_point(truck.to_global(Vector3(0.3, height, 2.7)))
@@ -1664,7 +1678,7 @@ func net_farm() -> void:
 		await bot.wait_for(func() -> bool: return truck.moves.is_empty(), 8.0, "sits in the bed")
 		bot.log_("client aboard: %s seat %d" % [bot.player().vehicle != null, pickup.vehicle.seat_of(bot.player().get_multiplayer_authority())])
 		bot.shot("client_seat")
-		await bot.wait_for(func() -> bool: return bot.story() is N3Story, 60.0, "chapter 3")
+		await bot.wait_for(func() -> bool: return bot.story() is N3Story, 120.0, "chapter 3")
 		bot.log_("client in: %s" % bot.level().scene_file_path.get_file())
 
 

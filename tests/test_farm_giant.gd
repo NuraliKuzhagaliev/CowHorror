@@ -490,6 +490,10 @@ func test_the_last_one_alive_gets_out_of_the_cage(dead: int = use_parameters([1,
 		friend.is_dead = true
 		await wait_seconds(FarmCages.LOOK_EVERY + 0.1)
 	assert_ne(bolt.collision_layer, 0, "nobody is left to open it")
+	# Whoever is put in there sleeps, and with nobody left to shake them the dream runs out by itself.
+	_level.cages.dreams._sleepers[1].alone_for = DreamRules.RISE_SECONDS + DreamRules.END_AFTER_TOP - 0.5
+	await wait_until(func() -> bool: return not _level.cages.dreams.is_asleep(1), 5.0)
+	assert_false(_level.cages.dreams.is_asleep(1), "awake again")
 	var camera: Camera3D = _player.get_node(^"%Camera") as Camera3D
 	_player.global_position = Vector3(12.6, _player.global_position.y, -71.0)
 	await wait_physics_frames(2)
