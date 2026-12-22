@@ -1,5 +1,7 @@
 # CowHorror — набор «берег реки» + локации `env_riverside_seg01` (старт, город, v8) и `env_riverside_seg02` (заправка, мост, v8)
 
+> **Map set v15 (2026-12-22):** the models in `assets/riverside/models` are the ones of v15. The text below describes v8; for what the game uses now see `docs/story/STATION_V15.md`.
+
 Сдача v3: 2026-12-15 (v2 — 2026-12-11). Все `.glb` проверены повторным импортом в Blender 5.3.1: ошибок нет, у земли 100 % нормалей смотрят вверх.
 
 ## v8 (2026-12-19): живой город на старте, пригород у заправки, мост обрушается, объёмный товар, машины

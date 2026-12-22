@@ -1,5 +1,7 @@
 # CowHorror — Chapter 2 "FARM": `env_farm.glb` + `env_farm_gore.glb` (v3, dead farm)
 
+> **Map set v15 (2026-12-22):** the models in `assets/farm/models` are the ones of v15 (`env_farm`, `env_farm_gore`, `env_farm_dreams`: tunnels, crawl gap, dreams). The layout below describes v3; for what the game uses now see `docs/chapters/ch2_farmstead.md`.
+
 - `assets/farm/models/env_farm.glb` — the location: structures, furniture, gameplay objects and markers.
 - `assets/farm/models/env_farm_gore.glb` — **a separate gore layer**: blood, meat chunks, bones, cow skulls, carcasses on hooks, the dead dog and calf. Add it as a child of the farm scene when you need it. Skip it for playtests so the map stays light. It uses the same coordinates as the main file, so it sits on top of it without any offset.
 - Demo scene: `godot/demo_farm.tscn`. It loads both files and starts the camera at the spawn in the corn. Hang the scene root on `cowhorror_setup.gd`.
