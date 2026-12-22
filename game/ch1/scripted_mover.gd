@@ -44,8 +44,17 @@ func halt() -> void:
 func place(at: Vector3, yaw: float) -> void:
 	is_moving = false
 	position = at
-	rotation.y = yaw
+	rotation = Vector3(0.0, yaw, 0.0)
 	_teleport.rpc(transform)
+
+
+## Host: turns on the spot towards `yaw`, one step of `delta` seconds at `rate` radians a second.
+func turn_to(yaw: float, rate: float, delta: float) -> void:
+	if absf(angle_difference(rotation.y, yaw)) < 0.01:
+		return
+	rotation.y = rotate_toward(rotation.y, yaw, rate * delta)
+	if _ticks % SEND_EVERY_TICKS == 0:
+		_apply_pose.rpc(transform)
 
 
 func remaining() -> float:
