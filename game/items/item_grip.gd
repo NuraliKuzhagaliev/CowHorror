@@ -95,6 +95,8 @@ const TABLE: Dictionary[StringName, Dictionary] = {
 	&"spark_plug": {"fingers": Fingers.PINCH, "palm": Vector3(0.5, 0.5, 0.5)},
 	&"canister": {"style": Style.HANG, "palm": Vector3(0.5, 0.965, 0.61)},
 	&"canister_empty": {"style": Style.HANG, "palm": Vector3(0.5, 0.965, 0.61)},
+	# By the bar on its top, between the first two posts; the flat side to the leg.
+	&"pickup_fuel": {"style": Style.HANG, "palm": Vector3(0.37, 0.975, 0.5), "turn": Vector3(0.0, 90.0, 0.0)},
 	&"ladder": {"style": Style.HANG, "fingers": Fingers.FIST, "palm": Vector3(0.05, 0.5, 0.48)},
 	&"car_battery": {"style": Style.HUG, "palm": Vector3(1.0, 0.55, 0.5), "left": Vector3(0.0, 0.55, 0.5)},
 	&"pickup_battery": {"style": Style.HUG, "palm": Vector3(1.0, 0.45, 0.5), "left": Vector3(0.0, 0.45, 0.5)},

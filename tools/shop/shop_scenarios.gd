@@ -51,8 +51,11 @@ func _goods(player: Player) -> Array[int]:
 	var counts: Array[int] = []
 	counts.resize(ShopGoods.ALL.size())
 	counts.fill(0)
-	for pair: Variant in ShopService.pockets_of([player]):
-		counts[int(pair[1])] += 1
+	for row: Variant in ShopService.pockets_of([player]):
+		var data: ItemData = ShopService.item_of_row(row)
+		for good: ShopGoods.Good in ShopGoods.ALL:
+			if ShopGoods.data(good) == data:
+				counts[good] += 1
 	return counts
 
 
@@ -146,8 +149,10 @@ func shop() -> void:
 	check(not is_instance_valid(shop_node.menu), "nobody at the till, no menu")
 	await _till_is_open(shop_node)
 	bot.teleport(_in_shop(shop_node, Vector3(1578.4, 9.3, -98.3)))
-	await bot.go([_in_shop(shop_node, AzsShop.COUNTER_SPOT)], 0.9)
+	await bot.go([_in_shop(shop_node, AzsShop.COUNTER_SPOT)], 0.9, false, func() -> bool: return is_instance_valid(shop_node.menu))
 	await bot.wait_for(func() -> bool: return is_instance_valid(shop_node.menu), 3.0, "menu opens at the counter")
+	bot.log_("at the counter %s: till %s, bill %d, locked %s, scenes %s" % [shop_node.is_at_counter(me.global_position),
+		shop_node.is_till_open, shop_node.ledger.bill(), me.input_locked, CutscenePlayer.is_any_running()])
 	check(is_instance_valid(shop_node.menu), "the menu opens on coming up to the counter")
 	if not is_instance_valid(shop_node.menu):
 		_result()
@@ -358,11 +363,13 @@ func shop_net() -> void:
 		bot.teleport(_in_shop(shop_node, AzsShop.COUNTER_SPOT + Vector3.UP * 0.1))
 		await bot.wait_for(func() -> bool: return is_instance_valid(shop_node.menu), 4.0, "menu (client)")
 		check(is_instance_valid(shop_node.menu), "client: the menu opens")
+		# The host has to see the teleported client at the counter before it takes the money.
+		await bot.wait(0.6)
 		bot.shot("client_menu")
 		if is_instance_valid(shop_node.menu):
 			_press_pay(shop_node.menu)
 		await bot.wait(1.5)
-		check(shop_node.ledger.purse == start_money - 100, "client: the host's book reached the client")
+		check(shop_node.ledger.purse == start_money - ShopGoods.PRICES[ShopGoods.Good.TAPE], "client: the host's book reached the client")
 		_post("done")
 	else:
 		await bot.wait_for(func() -> bool: return _board().get("took", false), 90.0, "client took")
@@ -374,7 +381,7 @@ func shop_net() -> void:
 				client = node as Player
 		check(client != null, "host: the client is here")
 		if client != null:
-			check(shop_node.ledger.purse == start_money - 100, "host: the money is taken from the one purse")
+			check(shop_node.ledger.purse == start_money - ShopGoods.PRICES[ShopGoods.Good.TAPE], "host: the money is taken from the one purse")
 			check(_goods(client)[ShopGoods.Good.TAPE] == 1, "host: the tape is in the client's hands on the host")
 	await bot.wait(2.0)
 	_result()
