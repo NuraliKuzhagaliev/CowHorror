@@ -49,18 +49,18 @@ func _click() -> void:
 	_tool.use_released(_player, _lab.camcorder)
 
 
-func _named(files: Array[CameraFiles.File], id: String) -> CameraFiles.File:
-	for file: CameraFiles.File in files:
+func _named(files: Array[CameraFiles.Entry], id: String) -> CameraFiles.Entry:
+	for file: CameraFiles.Entry in files:
 		if file.id == id:
 			return file
 	return null
 
 
 func test_the_list_is_the_artists_and_every_note_has_words() -> void:
-	var files: Array[CameraFiles.File] = CameraFiles.all(1)
+	var files: Array[CameraFiles.Entry] = CameraFiles.all(1)
 	assert_eq(files.size(), 18)
 	assert_eq(files[0].record_key, ArmanReel.BEHIND_THE_TREE, "newest first")
-	for file: CameraFiles.File in files:
+	for file: CameraFiles.Entry in files:
 		if file.is_broken:
 			assert_true(file.is_damaged(), file.id)
 			continue
@@ -74,7 +74,7 @@ func test_the_list_is_the_artists_and_every_note_has_words() -> void:
 
 func test_the_photo_under_the_bridge_shows_the_size_of_the_team() -> void:
 	for players: int in [1, 2, 3, 4]:
-		var photo: CameraFiles.File = _named(CameraFiles.all(players), "IMG_0028")
+		var photo: CameraFiles.Entry = _named(CameraFiles.all(players), "IMG_0028")
 		assert_eq(photo.image, "IMG_0028_p%d.png" % players)
 		assert_not_null(photo.picture())
 	assert_eq(_named(CameraFiles.all(0), "IMG_0028").image, "IMG_0028_p1.png")
@@ -82,7 +82,7 @@ func test_the_photo_under_the_bridge_shows_the_size_of_the_team() -> void:
 
 
 func test_a_recording_never_made_is_damaged_and_one_that_was_plays() -> void:
-	var file: CameraFiles.File = CameraFiles.all(1)[0]
+	var file: CameraFiles.Entry = CameraFiles.all(1)[0]
 	assert_true(file.is_damaged())
 	_film(ArmanReel.BEHIND_THE_TREE, 6)
 	assert_false(file.is_damaged())
@@ -152,3 +152,24 @@ func test_nobody_dies_of_fear_over_the_files() -> void:
 	menu.close()
 	await wait_process_frames(2)
 	assert_lt(director._meter(1).at_top, 1.0, "nor at once when it is closed")
+
+
+## A kill scene hides the interface and shows it again as it was: the menu has to be shut before that.
+func test_a_camera_that_leaves_the_hands_shuts_the_menu_at_once() -> void:
+	var menu: CameraMenu = _open()
+	_player.inventory.drop_all()
+	assert_false(menu.is_open())
+	assert_false((menu.get(&"_view") as Control).visible)
+	assert_false(_player.input_locked)
+
+
+func test_the_teams_tape_is_watching_too() -> void:
+	var menu: CameraMenu = _open()
+	menu.index = menu.files.size()
+	_click()
+	assert_true(_tool._gallery_is_open())
+	await wait_process_frames(2)
+	assert_true(_log.is_watching(1))
+	_tool._gallery.close()
+	await wait_process_frames(2)
+	assert_false(_log.is_watching(1))

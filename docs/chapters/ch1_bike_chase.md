@@ -8,16 +8,27 @@
 
 The story calls it through small hooks in `steppe_story.gd`. The host decides everything; every peer sees it by RPC.
 
+**Map v15 (2026-12-22, `docs/story/SCRIPT_2026-12-22.md`)** moved the chase and put these before it (`steppe_story.gd`):
+
+| Part | Code | What happens |
+|---|---|---|
+| Fog | `RoadFog` | thickens along the 450 m of road, a clear bubble round every player, thickest at the tree; clears by itself for the scenes that must be seen |
+| Thorns | `ThornStop`, `BikeTyres` | every tyre goes flat, the bikes stop by the tree; hold E three times on a bike (tape, lighter, pump), quicker for two. No tape in the team: a spare roll lies by Arman's bike. The tape is used up when every bike is mended |
+| Arman | `TreeTaking`, `ArmanFootage` | he films from behind the tree, the tentacle drags him into the thorns, the camera goes on filming; the farmer's tune ends the tape |
+| The wall | `marker_field_edge_shout` | they shout, he answers three times, farther each time |
+| His camera | `CameraMenu`, `CameraFiles`, `ArmanReel` | whoever takes it has it in the backpack; a click opens the files. Recordings live in memory: after the game is restarted the older videos show as damaged |
+| The reveal | `CowReveal` | back at the bikes the look is held on her under the lamp behind them, her red legs grow to 5 m; checkpoint cp1_5 |
+
 | Moment | What happens |
 |---|---|
-| Back on the bikes | After the tape, when the last living player sits on a bike (`SteppeChase.all_riding`), the cow comes. If a bike is wrecked, it is enough that no whole bike is left free. If she stands in the world (the silhouette on the road behind), she runs from there; otherwise she runs from 45 m behind the last of them. |
-| The road | She keeps about 10 m behind whoever is nearest to her (`ChaseRubber`: at bike speed at 10 m, slower when nearer, up to 16 m/s when far behind). A rider is never caught. Anyone slower than 1.2 m/s for 0.7 s is run down at 12 m/s and caught within 2 m. The caught player is put off the bike first. |
+| Back on the bikes | After `CowReveal`, when the last living player sits on a bike (`SteppeChase.all_riding`), the cow comes. If a bike is wrecked, it is enough that no whole bike is left free. If she stands in the world (under her lamp on the road behind), she runs from there; otherwise she runs from 45 m behind the last of them. |
+| The road | Bikes left behind, guardrails and lamp posts do not hold her up (`_nothing_stops_her`: she used to hang on a spare bike at the parking place). She keeps about 10 m behind whoever is nearest to her (`ChaseRubber`: at bike speed at 10 m, slower when nearer, up to 16 m/s when far behind). A rider is never caught. Anyone slower than 1.2 m/s for 0.7 s is run down at 12 m/s and caught within 2 m. The caught player is put off the bike first. |
 | The lamps | Every street lamp she passes under (within 6 m) bursts: a flash, breaking glass, sparks, and the lamp goes dark. |
-| Near the herd | Once the first of them is within 50 m of the herd and nobody looks at her, she is gone from behind. |
-| The burst | She bursts out when the last of them is within 10 m of the turn into the field, or within 10 m of a herd cow on the road, or anyone is already down off the road within 60 m of the turn. The road turns about 20 m before the first cow, so the turn counts. She appears 6 m beyond the far end of the herd and changes into her tentacle form. Its four flesh legs grow to 5 m (**stage 3.5**). The hint "Turn right, into the corn!" shows (`FR_HINT_TURN_RIGHT`). While she changes she comes at a trot, and the cows she trots through are already thrown. |
-| Through the herd | Once she is in the tentacle form she runs. A herd cow within 5.5 m and not behind her is thrown: a `RigidBody3D` with the cow's box, 450 kg, pushed sideways at 9 m/s and upwards at 5.5 m/s, spinning. Her front legs grab at it. After 2.6 s the host sends where it lies, it stays down 3 s, then gets up. Cows within 12 m shy off with a moo, but not those ahead on her line: those wait for her legs and are thrown. |
+| Near the herd | Once the last of them is past `marker_cow_vanish` and nobody looks at her, she is gone from behind. |
+| The burst | She bursts out when the last of them is 7 m short of `trigger_herd_cow_burst` (about 33 m before the turn), or anyone is already down off the road within 60 m of the turn. She appears at `marker_cow_herd_behind`, beyond the far end of the herd, as she was on the road, with a red glow on her and on the cows she throws (`ChaseGlow`, a `FigureLight`: the road stays dark). "Turn right, into the corn!" shows (`FR_HINT_TURN_RIGHT`). Until every peer has her other body she comes at a trot, and the cows she trots through are already thrown. |
+| Through the herd | Once she is in the tentacle form she runs. A herd cow within 5.5 m and not behind her is thrown: a `RigidBody3D` with the cow's box, 450 kg, pushed sideways at 9 m/s and upwards at 5.5 m/s, spinning. Her front legs grab at it. After 2.6 s the host sends where it lies, it stays down 3 s, then gets up; every third one thrown stays dead in its blood. Cows within 12 m shy off with a moo, but not those ahead on her line: those wait for her legs and are thrown. |
 | The corn | She chases through the trampled strip and the corn the same way (bikes are slower in the corn, and so is she). The story ends the chapter at the farm, which also ends the chase. |
-| A catch | With three or four players and nobody dead yet: that one dies, she stays over the body for 9 s (`HELD`), then the chase goes on where it was. Solo, with two players, or when a death would doom the team: everyone starts again at the parking place, and the bikes stand in a file along the road just ahead of them. The herd, the lamps and her own legs are put back. A wrecked bike stays wrecked. |
+| A catch | While anybody else is alive (the owner's rule of 2026-12-22): that one dies, Arman's camera passes to somebody who rides on, the cow stays over the body for 9 s (`HELD`), then she goes on after the living. Nobody waits for the dead anywhere on this level (`SteppeStory.living`); they get up at the farm's first checkpoint. The last one alive is caught: everyone starts again at the parking place, and the bikes stand in a file along the road just ahead of them. The herd, the lamps and her own legs are put back. A wrecked bike stays wrecked. |
 
 **Stage 3.5** (`Zorka.set_leg_length(Zorka.GIANT_LEGS)`): the S3 tentacle form unchanged, except that the four red flesh legs measure 5 m from root to claw tip.
 

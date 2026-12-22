@@ -43,6 +43,9 @@ const GRAB_SECONDS: float = 0.35
 const GLOW_FROM: Vector3 = Vector3(0.0, 4.2, -5.0)
 const GLOW_RANGE: float = 17.0
 const GLOW_ENERGY: float = 3.4
+## She climbs out behind the herd when they are so far before the artist's trigger: she is through it before they turn.
+const BURST_EARLIER: float = 7.0
+const PASSES_THROUGH: Array[String] = ["*guardrail*", "*_lamps*"]
 const LAMP_POP: AudioStream = preload("res://assets/audio/map_v15/lamp_pop.wav")
 const THUNDER: AudioStream = preload("res://assets/audio/map_v15/cow_thunder_chase.wav")
 const THUNDER_DB: float = 7.0
@@ -72,6 +75,7 @@ var run_time: float = 0.0
 var _rubber: ChaseRubber = ChaseRubber.new()
 var _clock: float = 0.0
 var _stopped_for: float = 0.0
+var _steppe: Node3D
 var _glow_on_her: OmniLight3D
 var _lamps: Array[Node3D] = []
 var _burst: Dictionary[int, bool] = {}
@@ -83,6 +87,7 @@ static func create(parent: Node, the_cow: N1Zorka, the_stage: CowStage, the_scat
 	var chase: SteppeChase = SteppeChase.new()
 	# Named before it is added: it has RPCs (docs/PROJECT_CONTEXT.md, language session).
 	chase.name = "Chase"
+	chase._steppe = steppe
 	chase.cow = the_cow
 	chase.stage = the_stage
 	chase.scatter = the_scatter
@@ -96,7 +101,7 @@ static func create(parent: Node, the_cow: N1Zorka, the_stage: CowStage, the_scat
 	chase._rubber.min_speed = MIN_SPEED
 	chase.turn = SteppeKit.marker(steppe, "trigger_turn_right_field")
 	chase.vanish_from = SteppeKit.marker(steppe, "marker_cow_vanish").x
-	chase.burst_from = SteppeKit.marker(steppe, "trigger_herd_cow_burst").x
+	chase.burst_from = SteppeKit.marker(steppe, "trigger_herd_cow_burst").x - BURST_EARLIER
 	chase.behind_herd = SteppeKit.marker(steppe, "marker_cow_herd_behind")
 	chase._find_lamps(steppe)
 	parent.add_child(chase)
@@ -138,11 +143,25 @@ func begin(team: Array[Player]) -> bool:
 	cow.voice.speak(&"cow_roar")
 	_apply_thunder.rpc(true)
 	scatter.remember()
+	_nothing_stops_her()
 	phase = Phase.ROAD
 	_clock = 0.0
 	_stopped_for = 0.0
 	run_time = 0.0
 	return true
+
+
+## Host: bikes that were left behind, the guardrails and the lamp posts do not hold her up; the ground still carries her.
+func _nothing_stops_her() -> void:
+	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
+		if node is PhysicsBody3D:
+			cow.add_collision_exception_with(node as PhysicsBody3D)
+	for pattern: String in PASSES_THROUGH:
+		for piece: Node in _steppe.find_children(pattern, "", true, false):
+			if piece is PhysicsBody3D:
+				cow.add_collision_exception_with(piece as PhysicsBody3D)
+			for body: Node in piece.find_children("*", "PhysicsBody3D", true, false):
+				cow.add_collision_exception_with(body as PhysicsBody3D)
 
 
 ## Host, every tick of the story while `is_on()`.
@@ -302,7 +321,7 @@ func _burst_out(team: Array[Player]) -> void:
 	cow.voice.speak(&"cow_roar", behind_herd + Vector3.UP)
 	_apply_thunder.rpc(true)
 	if fog != null:
-		fog.clear_to(RoadFog.CLEAR_ALL, 8.0)
+		fog.clear_to(RoadFog.CLEAR_ALL, 2.5)
 	if Notebook.current != null:
 		Notebook.current.give_hint(HINT)
 	if narrator != null:

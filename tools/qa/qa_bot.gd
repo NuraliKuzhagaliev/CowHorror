@@ -406,7 +406,7 @@ func _steer(me: Player, flat: Vector3, sprint: bool, since: float) -> void:
 ## Something is in the way of the bike: back off, swing to one side, go on; the other side the next time.
 func _dodge(clock: float) -> void:
 	if clock < 0.03:
-		log_("bike blocked at %s, going round" % _where())
+		log_("bike blocked at %s by %s, going round" % [_where(), _touching(player().vehicle)])
 	var side: StringName = &"move_left" if int(clock / 3.0) % 2 == 0 else &"move_right"
 	var other: StringName = &"move_right" if side == &"move_left" else &"move_left"
 	var at: float = fmod(clock, 3.0)
@@ -414,6 +414,16 @@ func _dodge(clock: float) -> void:
 	key(&"move_back", at < 1.0)
 	key(side, at >= 1.0 and at < 1.7)
 	key(other, at >= 2.1 and at < 2.6)
+
+
+## What the bike runs against, by name.
+func _touching(bike: Vehicle) -> Array[String]:
+	var names: Array[String] = []
+	for index: int in bike.get_slide_collision_count():
+		var body: Node = bike.get_slide_collision(index).get_collider() as Node
+		if body != null and bike.get_slide_collision(index).get_normal().y < 0.7:
+			names.append("%s/%s" % [body.get_parent().name, body.name])
+	return names
 
 
 func teleport(to: Vector3) -> void:

@@ -53,7 +53,10 @@ func open(player: Player, item: WorldItem, log: TapeLog) -> void:
 	_clock = 0.0
 	_open = true
 	_view.visible = true
+	if not player.inventory.changed.is_connected(_look_at_the_hands):
+		player.inventory.changed.connect(_look_at_the_hands)
 	player.input_locked = true
+	log.ask_watching(true)
 	TapeSounds.play_flat(self, "click", -10.0)
 
 
@@ -66,6 +69,10 @@ func close() -> void:
 	_view.visible = false
 	if is_instance_valid(_player):
 		_player.input_locked = false
+		if _player.inventory.changed.is_connected(_look_at_the_hands):
+			_player.inventory.changed.disconnect(_look_at_the_hands)
+	if is_instance_valid(_log) and _log.is_inside_tree():
+		_log.ask_watching(false)
 
 
 func clip_count() -> int:
@@ -114,10 +121,20 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## The camcorder left the hands: at once, before a kill scene hides the interface and remembers what was shown.
+func _look_at_the_hands() -> void:
+	if _open and not _is_in_hand():
+		close()
+
+
+func _is_in_hand() -> bool:
+	return is_instance_valid(_player) and not _player.is_dead and is_instance_valid(_item) and _player.inventory.held_item() == _item
+
+
 func _process(delta: float) -> void:
 	if not _open:
 		return
-	if not is_instance_valid(_player) or _player.is_dead or not is_instance_valid(_item) or _player.inventory.held_item() != _item:
+	if not _is_in_hand():
 		close()
 		return
 	_clock += delta

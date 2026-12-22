@@ -63,6 +63,7 @@ const AFTER_LIMIT: float = 60.0
 const HEAD_START: float = 14.0
 const CLOSE: float = 10.0
 const TRIGGER_REACH: float = 3.5
+const CORN_HALF_WIDTH: float = 45.0
 ## The farm begins at the very end of the corn: at this marker, when the first has been here so long and the others are
 ## near, or after a longer wait without them.
 const FARM_MARK: String = "trigger_load_farm"
@@ -132,6 +133,8 @@ var _steps_in: float = 0.0
 var _back_for: float = 0.0
 ## From the catch until the team stands at the retry point again.
 var _restarting: bool = false
+## Who held Arman's camera when the last of them was caught (0: nobody): they have it again after the retry.
+var _camera_back_to: int = 0
 var _calm: float = 0.0
 var _kills: int = 0
 var _rim: OmniLight3D
@@ -281,9 +284,14 @@ func dread_corn() -> bool:
 	return phase == Phase.FIELD
 
 
-## Host: one step of the story. With nobody in the world nothing moves.
+## The story goes on with the living: the dead watch until the next checkpoint raises them, and nobody waits for them.
+static func living(everybody: Array[Player]) -> Array[Player]:
+	return everybody.filter(func(player: Player) -> bool: return not player.is_dead)
+
+
+## Host: one step of the story. With nobody alive in the world nothing moves.
 func tick(delta: float) -> void:
-	var team: Array[Player] = Graybox.players(get_tree())
+	var team: Array[Player] = living(Graybox.players(get_tree()))
 	if not multiplayer.is_server() or team.is_empty() or taking == null:
 		return
 	phase_time += delta
@@ -598,6 +606,7 @@ func _after(team: Array[Player], delta: float) -> void:
 	if _back_for > 0.0 and (_all_within(team, bikes_at, BACK_TEAM) or _back_for >= BACK_WAIT) or phase_time >= AFTER_LIMIT:
 		_retry_at = _marks["marker_group_wait"]
 		_enter(Phase.REVEAL)
+		_off_the_bikes()
 		reveal.begin()
 		narrator.player_line("FR_COW", _marks["marker_bikes_parked"])
 
@@ -626,6 +635,21 @@ func _keep_on_the_team_tape() -> void:
 
 # ---- the road forward --------------------------------------------------------------------------------
 
+## Host: a rider cannot turn right round, and she stands behind them: everybody on their feet to see her.
+func _off_the_bikes() -> void:
+	for player: Player in living(Graybox.players(get_tree())):
+		var ride: Vehicle = Vehicle.of_peer(player.get_multiplayer_authority(), get_tree())
+		if ride != null:
+			ride.dismount_to_walk(player.get_multiplayer_authority())
+
+
+## At the mark, or past it anywhere in this part of the corn: nobody has to find the exact spot.
+func _is_in_the_corn(team: Array[Player]) -> bool:
+	var mark: Vector3 = _marks["trigger_field_enter"]
+	return _any_within(team, mark, TRIGGER_REACH) or team.any(func(player: Player) -> bool:
+		return player.global_position.z > mark.z and absf(player.global_position.x - mark.x) < CORN_HALF_WIDTH)
+
+
 ## She waits for them under her lamp; then she runs them down the road, to the herd and into the corn.
 func _walk(team: Array[Player], delta: float) -> void:
 	_calm = maxf(_calm - delta, 0.0)
@@ -634,7 +658,7 @@ func _walk(team: Array[Player], delta: float) -> void:
 	if not chase.is_on():
 		reveal.keep_her()
 		_chase_begins(team)
-	if _any_within(team, _marks["trigger_field_enter"], TRIGGER_REACH):
+	if _is_in_the_corn(team):
 		_enter(Phase.FIELD)
 		narrator.player_line("FR_FIELD", _marks["trigger_field_enter"])
 		if ChapterDirector.current != null:
@@ -700,14 +724,16 @@ func _chase_begins(team: Array[Player]) -> void:
 		chase.begin(team)
 
 
-## She has one of them. A team that can lose one (three or four, nobody dead yet) goes on without them, and the dead
-## one watches with the living until the next checkpoint raises them; else everybody starts again before the turn.
+## She has one of them. While somebody else is alive that one dies and she goes on after the others; the dead one
+## watches until the next checkpoint (the farm) raises them. With the last of them everybody starts again at the bikes.
 func _on_chase_caught(player: Player) -> void:
 	var deaths: DeathDirector = DeathDirector.current
-	var team: Array[Player] = Graybox.players(get_tree())
-	if deaths == null or deaths.permanent or deaths.dead_count() + 1 >= DeathDirector.doom_threshold(team.size()):
+	var others: Array[Player] = living(Graybox.players(get_tree()))
+	others.erase(player)
+	if deaths == null or others.is_empty():
 		_caught(player)
 		return
+	_save_the_camera(player, others)
 	cow.hold()
 	if cow.has_meta(KillDirector.HANDLER):
 		cow.remove_meta(KillDirector.HANDLER)
@@ -721,6 +747,17 @@ func _on_chase_caught(player: Player) -> void:
 	if is_inside_tree() and not _restarting and phase != Phase.DONE:
 		# The others ride on: so does she.
 		chase.resume()
+
+
+## Host: nobody goes back for what the dead one drops on the road: Arman's camera passes to one who rides on.
+func _save_the_camera(victim: Player, others: Array[Player]) -> void:
+	var camera: WorldItem = clues.item
+	if not is_instance_valid(camera) or camera.holder_id != victim.get_multiplayer_authority():
+		return
+	camera.release(victim.global_position + Vector3.UP * 0.5, Vector3.ZERO)
+	for other: Player in others:
+		if camera.state == WorldItem.State.IN_WORLD:
+			other.inventory.pick_up(camera)
 
 
 func _forget_the_hunt() -> void:
@@ -755,6 +792,7 @@ func _is_looking(player: Player, point: Vector3) -> bool:
 ## She has him. The kill scene plays when the session has a director; else the card alone.
 func _caught(player: Player) -> void:
 	_restarting = true
+	_camera_back_to = clues.item.holder_id if is_instance_valid(clues.item) else 0
 	_give_up_on_the_kill()
 	cow.hold()
 	var director: KillDirector = KillDirector.current
@@ -792,6 +830,7 @@ func _start_over(victim_peer: int, _kill_id: String) -> void:
 	if deaths != null:
 		deaths.revive_all(_retry_at + Vector3.UP * 0.3)
 	_level.call(&"back_to", _retry_at)
+	_give_the_camera_back()
 	_warned = false
 	_farm_clock = 0.0
 	_restarting = false
@@ -800,6 +839,12 @@ func _start_over(victim_peer: int, _kill_id: String) -> void:
 	_park_the_bikes()
 	reveal.show_done()
 	_enter(Phase.WALK)
+
+
+func _give_the_camera_back() -> void:
+	for player: Player in Graybox.players(get_tree()):
+		if player.get_multiplayer_authority() == _camera_back_to and clues.item.state == WorldItem.State.IN_WORLD:
+			player.inventory.pick_up(clues.item)
 
 
 ## Host: the bikes stand in a file at the parking place again, ahead of where the team stands (a retry of the chase).

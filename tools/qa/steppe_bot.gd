@@ -248,12 +248,8 @@ func look_at_the_files() -> void:
 	bot.shot("files_damaged")
 	await _use()
 	await bot.wait(0.2)
-	await _use()
-	await bot.wait(0.2)
-	await _use()
+	await bot.tap_key(KEY_ESCAPE)
 	bot.log_("after the files: locked %s" % bot.player().input_locked)
-	if bot.player().input_locked:
-		await bot.tap(&"ui_cancel")
 
 
 func back_to_the_bikes(s: SteppeStory) -> void:
@@ -292,7 +288,7 @@ func chase(s: SteppeStory) -> void:
 		bot.shot("retry")
 		bot.log_("retry at %s, cow %s visible %s legs %.1f, chase %s" % [bot._where(), s.cow.global_position.snapped(Vector3.ONE), s.cow.visible, s.cow.leg_length, SteppeChase.Phase.keys()[s.chase.phase]])
 		await bot.mount()
-	scenarios._shots_while(s, s.phase, 1.5, "chase")
+	scenarios._shots_while(s, s.phase, 0.7, "chase")
 	await bot.go(TO_THE_TURN, 3.0, false, over, 15.0)
 	bot.shot("turn")
 	await bot.go(marks(THROUGH_THE_CORN), 2.5, false, over, 15.0)
@@ -316,6 +312,13 @@ func _report_chase(s: SteppeStory) -> void:
 		SteppeChase.Phase.keys()[s.chase.phase], me.snapped(Vector3.ONE * 0.1), s.chase.speed_of(bot.player()),
 		s.cow.global_position.distance_to(me) if s.cow.visible else -1.0, s.cow.last_speed, s.chase.lamps_burst,
 		s.scatter.thrown, s.scatter.dead.size(), s.cow.leg_length, s.fog.cleared])
+	var against: Array[String] = []
+	for index: int in s.cow.get_slide_collision_count():
+		var hit: KinematicCollision3D = s.cow.get_slide_collision(index)
+		if hit.get_normal().y < 0.7 and hit.get_collider() != null:
+			against.append("%s/%s" % [(hit.get_collider() as Node).get_parent().name, (hit.get_collider() as Node).name])
+	if not against.is_empty():
+		bot.log_("she runs against %s at %s" % [against, s.cow.global_position.snapped(Vector3.ONE * 0.1)])
 
 
 # ---- parts of it, from a jump -------------------------------------------------------------------------------

@@ -170,6 +170,9 @@ func test_a_retry_puts_back_the_bikes_the_herd_the_lamps_and_her_own_legs() -> v
 	story.cow.global_position = Vector3(180.0, story.cow.global_position.y, -3.4)
 	story.chase.tick(0.05, [player])
 	story.scatter._toss(0, Vector3(6.0, 4.0, 0.0), Vector3(0.0, 0.0, 3.0))
+	story.clues.show_clues()
+	story.clues.free_camera()
+	story.clues.item.take(player)
 	story.cow.set_leg_length(Zorka.GIANT_LEGS)
 	story.cow.global_position = player.global_position + Vector3(-1.0, 0.0, 0.0)
 	story.chase.tick(0.05, [player])
@@ -178,6 +181,7 @@ func test_a_retry_puts_back_the_bikes_the_herd_the_lamps_and_her_own_legs() -> v
 	assert_eq(story.chase.phase, SteppeChase.Phase.READY)
 	assert_eq(story.phase, SteppeStory.Phase.WALK)
 	assert_eq(story.cow.leg_length, Zorka.GIANT_LEGS, "she stands under her lamp again, grown")
+	assert_eq(story.clues.item.holder_id, 1, "Arman's camera is not lost by it")
 	assert_eq(story.chase.lamps_burst, 0)
 	for one: HerdCow in story.herd:
 		assert_almost_eq(one.global_position, homes[one], Vector3.ONE * 0.01, str(one.name))
@@ -218,6 +222,40 @@ func test_after_a_kill_the_team_survives_the_chase_goes_on() -> void:
 	assert_eq(story.chase.phase, SteppeChase.Phase.ROAD, "and on as she was")
 
 
+## One of them is caught while others live: that one dies, Arman's camera passes on, and nobody waits for the dead.
+func test_the_dead_one_stays_behind_and_the_living_ride_on_with_the_camera() -> void:
+	var deaths: DeathDirector = DeathDirector.new()
+	add_child_autofree(deaths)
+	var story: SteppeStory = _story()
+	var rider: Player = await _riding(story, Vector3(210.0, 7.0, -3.3))
+	var victim: Player = _player_at(Vector3(196.0, 7.0, -3.3), 2)
+	_player_at(Vector3(212.0, 7.0, -1.0), 3)
+	await wait_physics_frames(3)
+	story.clues.show_clues()
+	story.clues.free_camera()
+	story.clues.item.take(victim)
+	assert_eq(story.clues.item.holder_id, 2)
+	story.phase_time = SteppeStory.HEAD_START
+	_tick(story, 0.1)
+	assert_true(story.chase.is_on())
+	story.chase._catch(victim)
+	assert_true(victim.is_dead)
+	assert_false(story.get(&"_restarting"), "nobody starts again")
+	assert_ne(story.clues.item.holder_id, 2, "the camera is not left with the dead one")
+	assert_ne(story.clues.item.holder_id, 0)
+	story.chase.resume()
+	_tick(story, 0.1)
+	assert_ne(story.chase.prey, victim, "she goes on after the living")
+	story.phase = SteppeStory.Phase.FIELD
+	var mark: Vector3 = _mark(SteppeStory.FARM_MARK)
+	for other: Player in SteppeStory.living(Graybox.players(get_tree())):
+		other.global_position = mark + Vector3.UP * 0.5
+	story.chase.end()
+	_tick(story, SteppeStory.FARM_AFTER + 0.2)
+	assert_eq(story.phase, SteppeStory.Phase.DONE, "the farm does not wait for the dead one")
+	assert_not_null(rider)
+
+
 ## A bike was wrecked: the last whole bike taken is enough.
 func test_with_a_wrecked_bike_the_riders_there_are_count() -> void:
 	var story: SteppeStory = _story()
@@ -247,3 +285,29 @@ func test_a_cow_in_her_way_is_thrown_not_shied() -> void:
 	assert_true(one.visible and not one.get_parent() is RigidBody3D, "ahead on her line at 10 m: left standing")
 	story.cow.global_position = one.global_position + Vector3(4.0, 0.0, 0.0)
 	assert_eq(story.scatter.scatter_around(), one, "thrown when her legs reach it")
+
+
+func test_a_bike_left_on_the_road_and_the_rails_do_not_hold_her_up() -> void:
+	var story: SteppeStory = _story()
+	var player: Player = await _riding(story, Vector3(210.0, 7.0, -3.3))
+	var left: Vehicle = null
+	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
+		if node != Vehicle.of_peer(1, get_tree()):
+			left = node as Vehicle
+	assert_not_null(left)
+	left.global_position = Vector3(186.0, 6.9, -3.4)
+	_tick(story, 0.1)
+	story.cow.global_position = Vector3(180.0, story.cow.global_position.y, -3.4)
+	assert_has(story.cow.get_collision_exceptions(), left)
+	for step: int in 90:
+		await wait_physics_frames(1)
+	assert_gt(story.cow.global_position.x, 189.0, "through the bike")
+	assert_not_null(player)
+
+
+func test_past_the_edge_of_the_corn_beside_the_marker_counts_as_in_it() -> void:
+	var story: SteppeStory = _story()
+	var player: Player = await _riding(story, Vector3(196.0, 7.0, -3.3))
+	player.global_position = _mark("trigger_field_enter") + Vector3(9.0, 0.5, 1.0)
+	_tick(story, 0.1)
+	assert_eq(story.phase, SteppeStory.Phase.FIELD)

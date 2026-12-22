@@ -57,7 +57,7 @@ func _tree() -> void:
 	var taking: TreeTaking = _story.taking
 	friend.halt()
 	friend.dismount(Transform3D(Basis.IDENTITY, taking.spot + Vector3(-30.0, 0.0, 0.0)))
-	friend.place(taking.spot, PathWalker.yaw_of(SteppeKit.marker(_level.get(&"steppe") as Node3D, "marker_tree_friend_goes") + SteppeStory.TRUNK - taking.spot))
+	friend.place(taking.spot, PathWalker.yaw_of(taking.mouth - taking.spot))
 	friend.stand_with(ArmanNpc.CLIP_AT_TREE)
 	_player.global_position = taking.spot + TreeTaking.flat(taking.run_way[taking.run_way.size() - 1] - taking.spot) * 9.0 + Vector3.UP
 	for second: float in [1.5, 5.0]:

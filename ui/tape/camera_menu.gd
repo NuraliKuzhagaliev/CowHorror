@@ -19,7 +19,7 @@ const WHISTLE: AudioStream = preload("res://assets/audio/sfx/whistle.wav")
 const WHISTLE_BEFORE_END: float = 2.6
 const WHISTLE_DB: float = -14.0
 
-var files: Array[CameraFiles.File] = []
+var files: Array[CameraFiles.Entry] = []
 var index: int = 0
 ## The chosen file fills the screen.
 var is_viewing: bool = false
@@ -33,7 +33,7 @@ var _pressed: bool = false
 var _clock: float = 0.0
 var _whistle: AudioStreamPlayer
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
-## The frame decoded last, and which one it is.
+## The picture shown last (held here: the screen draws it after this script is done), and which one it is.
 var _frame: Texture2D
 var _frame_of: String = ""
 
@@ -69,11 +69,14 @@ func open(player: Player, item: WorldItem, log: TapeLog) -> void:
 	_log = log
 	files = CameraFiles.all(get_tree().get_node_count_in_group(&"players"))
 	index = clampi(index, 0, files.size())
+	_frame_of = ""
 	is_viewing = false
 	_pressed = false
 	_clock = 0.0
 	_open = true
 	_view.visible = true
+	if not player.inventory.changed.is_connected(_look_at_the_hands):
+		player.inventory.changed.connect(_look_at_the_hands)
 	player.input_locked = true
 	log.ask_watching(true)
 	TapeSounds.play_flat(self, "click", -10.0)
@@ -87,12 +90,14 @@ func close() -> void:
 	_whistle.stop()
 	if is_instance_valid(_player):
 		_player.input_locked = false
+		if _player.inventory.changed.is_connected(_look_at_the_hands):
+			_player.inventory.changed.disconnect(_look_at_the_hands)
 	if is_instance_valid(_log) and _log.is_inside_tree():
 		_log.ask_watching(false)
 
 
 ## The chosen file, or null on the row of the team's tape.
-func current() -> CameraFiles.File:
+func current() -> CameraFiles.Entry:
 	return files[index] if index >= 0 and index < files.size() else null
 
 
@@ -156,10 +161,20 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## The camcorder left the hands: at once, before a kill scene hides the interface and remembers what was shown.
+func _look_at_the_hands() -> void:
+	if _open and not _is_in_hand():
+		close()
+
+
+func _is_in_hand() -> bool:
+	return is_instance_valid(_player) and not _player.is_dead and is_instance_valid(_item) and _player.inventory.held_item() == _item
+
+
 func _process(delta: float) -> void:
 	if not _open:
 		return
-	if not is_instance_valid(_player) or _player.is_dead or not is_instance_valid(_item) or _player.inventory.held_item() != _item:
+	if not _is_in_hand():
 		close()
 		return
 	var before: float = _clock
@@ -169,7 +184,7 @@ func _process(delta: float) -> void:
 
 
 func _whistle_at_the_end(before: float) -> void:
-	var file: CameraFiles.File = current()
+	var file: CameraFiles.Entry = current()
 	if not is_viewing or file == null or file.record_key != ArmanReel.BEHIND_THE_TREE or file.is_damaged():
 		return
 	var at: float = maxf(file.seconds() - WHISTLE_BEFORE_END, 0.0)
@@ -178,30 +193,28 @@ func _whistle_at_the_end(before: float) -> void:
 
 
 ## Which frame of a recording is on now: it stops at its last one.
-func frame_index(file: CameraFiles.File) -> int:
+func frame_index(file: CameraFiles.Entry) -> int:
 	return mini(int(_clock * CameraFiles.FRAMES_PER_SECOND), ArmanReel.count(file.record_key) - 1) if is_viewing else 0
 
 
-func _picture_of(file: CameraFiles.File) -> Texture2D:
-	if not file.is_video:
-		return file.picture()
-	if file.is_damaged():
-		return null
-	var number: int = frame_index(file)
-	var wanted: String = "%s/%d" % [file.record_key, number]
+func _picture_of(file: CameraFiles.Entry) -> Texture2D:
+	var number: int = frame_index(file) if file.is_video else 0
+	var wanted: String = "%s/%d" % [file.id, number]
 	if _frame_of != wanted:
 		_frame_of = wanted
-		_frame = ArmanReel.texture(file.record_key, number)
+		_frame = ArmanReel.texture(file.record_key, number) if file.is_video else file.picture()
 	return _frame
 
 
 # ---- the screen -----------------------------------------------------------------------------------------------
 
 func _draw_screen() -> void:
+	if not _open:
+		return
 	var area: Vector2 = _view.size
 	_view.draw_rect(Rect2(Vector2.ZERO, area), SHADE, true)
 	var screen: Rect2 = TapeDraw.frame_43(area * 0.7)
-	screen.position += area * 0.15 - Vector2(0.0, area.y * 0.02)
+	screen.position += area * 0.15 - Vector2(0.0, area.y * 0.055)
 	_view.draw_rect(screen.grow(14.0), CASE, true)
 	_view.draw_rect(screen.grow(14.0), CASE_EDGE, false, 3.0)
 	_view.draw_rect(screen, GLASS, true)
@@ -238,7 +251,7 @@ func _draw_row(box: Rect2, number: int, size: int) -> void:
 	if number >= files.size():
 		TapeDraw.text(_view, at, tr("CAM_TEAM_TAPE") % _log.clips().size(), size)
 		return
-	var file: CameraFiles.File = files[number]
+	var file: CameraFiles.Entry = files[number]
 	var damaged: bool = file.is_damaged()
 	_draw_kind(at + Vector2(size * 0.4, -size * 0.36), size * 0.42, file.is_video, TapeDraw.DIM if damaged else TapeDraw.INK)
 	TapeDraw.text(_view, at + Vector2(size * 1.4, 0.0), file.id, size, TapeDraw.DIM if damaged else TapeDraw.INK)
@@ -255,7 +268,7 @@ func _draw_kind(centre: Vector2, radius: float, is_video: bool, colour: Color) -
 
 
 func _draw_preview(area: Rect2, size: int) -> void:
-	var file: CameraFiles.File = current()
+	var file: CameraFiles.Entry = current()
 	if file == null:
 		return
 	var box: Rect2 = TapeDraw.frame_43(area.size)
@@ -266,7 +279,7 @@ func _draw_preview(area: Rect2, size: int) -> void:
 	_draw_note(Rect2(Vector2(box.position.x, box.end.y + small * 2.6), Vector2(area.size.x, small * 6.0)), file, small)
 
 
-func _draw_file(screen: Rect2, file: CameraFiles.File, size: int) -> void:
+func _draw_file(screen: Rect2, file: CameraFiles.Entry, size: int) -> void:
 	_draw_picture(screen, file, size)
 	var pad: float = size * 0.7
 	var strip: float = size * 3.4
@@ -280,7 +293,7 @@ func _draw_file(screen: Rect2, file: CameraFiles.File, size: int) -> void:
 	_draw_note(Rect2(Vector2(screen.position.x + pad, screen.end.y - strip + size * 0.4), Vector2(screen.size.x - pad * 2.0, strip)), file, size)
 
 
-func _draw_note(area: Rect2, file: CameraFiles.File, size: int) -> void:
+func _draw_note(area: Rect2, file: CameraFiles.Entry, size: int) -> void:
 	var damaged: bool = file.is_damaged()
 	var note: String = tr("CAM_DAMAGED") if damaged else tr(file.note_key())
 	var font: Font = ThemeDB.fallback_font
@@ -288,13 +301,13 @@ func _draw_note(area: Rect2, file: CameraFiles.File, size: int) -> void:
 
 
 ## The picture itself in 4:3 (cut to fit); a damaged file shows what is left of it, or noise.
-func _draw_picture(box: Rect2, file: CameraFiles.File, size: int) -> void:
+func _draw_picture(box: Rect2, file: CameraFiles.Entry, size: int) -> void:
 	var picture: Texture2D = _picture_of(file)
 	if picture != null:
 		_view.draw_texture_rect_region(picture, box, _cover(picture.get_size(), box.size))
 	if file.is_damaged():
 		_rng.seed = int(_clock * 10.0)
-		TapeDraw.static_noise(_view, box, _rng, maxf(box.size.x / 60.0, 4.0), 0.5 if picture == null else 0.16)
+		TapeDraw.static_noise(_view, box, _rng, maxf(box.size.x / 44.0, 4.0), 0.5 if picture == null else 0.16)
 		TapeDraw.text(_view, box.get_center(), tr("CAM_DAMAGED_SHORT"), int(size * 1.2), TapeDraw.INK, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
 
 

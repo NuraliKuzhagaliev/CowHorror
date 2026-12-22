@@ -13,7 +13,7 @@ const FRAMES_PER_SECOND: float = 3.0
 const NOTE_KEY: String = "CAM_NOTE_"
 
 
-class File:
+class Entry:
 	extends RefCounted
 	var id: String = ""
 	var is_video: bool = false
@@ -25,12 +25,14 @@ class File:
 
 	## Whether nothing of it can be shown as it was.
 	func is_damaged() -> bool:
-		return is_broken or (not ArmanReel.has(record_key) if is_video else picture() == null)
+		return is_broken or (not ArmanReel.has(record_key) if is_video else not has_picture())
+
+	func has_picture() -> bool:
+		return image != "" and ResourceLoader.exists(FOLDER + image)
 
 	## The photo (a damaged one too, what is left of it), or null.
 	func picture() -> Texture2D:
-		var path: String = FOLDER + image
-		return load(path) as Texture2D if image != "" and ResourceLoader.exists(path) else null
+		return load(FOLDER + image) as Texture2D if has_picture() else null
 
 	func seconds() -> float:
 		return ArmanReel.count(record_key) / FRAMES_PER_SECOND if is_video else 0.0
@@ -40,8 +42,8 @@ class File:
 
 
 ## The files for a team of so many players (the photo under the bridge shows as many bikes).
-static func all(players: int) -> Array[File]:
-	var found: Array[File] = []
+static func all(players: int) -> Array[Entry]:
+	var found: Array[Entry] = []
 	var json: JSON = load(LIST) as JSON
 	var data: Dictionary = json.data as Dictionary if json != null and json.data is Dictionary else {}
 	var rows: Array = data.get("files") as Array if data.get("files") is Array else []
@@ -51,8 +53,8 @@ static func all(players: int) -> Array[File]:
 	return found
 
 
-static func _read(row: Dictionary, players: int) -> File:
-	var file: File = File.new()
+static func _read(row: Dictionary, players: int) -> Entry:
+	var file: Entry = Entry.new()
 	file.id = str(row["id"])
 	file.is_video = str(row.get("type")) == "video"
 	file.record_key = StringName(str(row.get("record_key", "")))
