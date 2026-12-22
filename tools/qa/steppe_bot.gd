@@ -463,6 +463,8 @@ func net_death() -> void:
 			if player.get_multiplayer_authority() != 1:
 				s.clues.item.take(player)
 		s.taking.skip_to_end()
+		for bike: Vehicle in s.thorns.bikes():
+			(bike.get_node(^"Tyres") as BikeTyres).set_to(BikeTyres.State.MENDED)
 		s.enter_walk_for_test()
 	await scenarios._until("S:WALK", 15.0)
 	await bot.mount()
@@ -472,7 +474,7 @@ func net_death() -> void:
 		bot.release_all()
 		await bot.wait_for(func() -> bool: return Graybox.players(bot.get_tree()).size() < 2, 60.0, "the friend is dead")
 		bot.log_("CHASE after the death: %s" % SteppeChase.Phase.find_key(s.chase.phase))
-		await bot.go(TO_THE_TURN + marks(THROUGH_THE_CORN), 3.0, false, func() -> bool: return bot.story() != s, 15.0)
+		await bot.go(TO_THE_TURN.slice(1) + marks(THROUGH_THE_CORN), 3.0, false, func() -> bool: return bot.story() != s, 15.0)
 		bot.log_("CHASE at the end: %s, lamps %d" % [SteppeChase.Phase.find_key(s.chase.phase) if is_instance_valid(s) else "-", s.chase.lamps_burst if is_instance_valid(s) else -1])
 	else:
 		bot.release_all()
