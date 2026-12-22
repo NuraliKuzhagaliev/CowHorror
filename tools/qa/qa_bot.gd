@@ -283,7 +283,8 @@ func wait_for(test: Callable, seconds: float, what: String) -> bool:
 # ---- input ---------------------------------------------------------------------------------------------
 
 func key(action: StringName, down: bool) -> void:
-	if _down.get(action, false) == down:
+	# The engine lets go of every key when the window loses the focus: then it is pressed again.
+	if _down.get(action, false) == down and (not down or Input.is_action_pressed(action)):
 		return
 	_down[action] = down
 	raw_key(KEYS[action], down)
