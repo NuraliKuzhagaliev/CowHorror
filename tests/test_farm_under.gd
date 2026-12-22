@@ -120,6 +120,54 @@ func test_he_takes_a_lone_player_to_the_basement() -> void:
 	assert_eq(_under.belt.at, UndergroundRules.KeyAt.BELT)
 
 
+func test_he_goes_round_the_shut_gate_of_the_garage_and_through_the_torn_one() -> void:
+	await wait_physics_frames(5)
+	var gate: Vector3 = _level.garage_gate.global_position
+	var from: Vector3 = Vector3(105.9, 0.0, -74.8)
+	assert_false(_goes_through(gate, from, GARAGE), "shut")
+	var way: PackedVector3Array = NavigationServer3D.map_get_path(_level.hunters.farmer_map, from, GARAGE, true)
+	assert_lt(way[way.size() - 1].distance_to(GARAGE), 1.0, "there is another way in")
+	_level.garage_gate._apply_hits(GarageGate.HITS, true)
+	await wait_physics_frames(5)
+	assert_true(_goes_through(gate, from, GARAGE), "torn")
+
+
+func _goes_through(gate: Vector3, from: Vector3, to: Vector3) -> bool:
+	var way: PackedVector3Array = NavigationServer3D.map_get_path(_level.hunters.farmer_map, from, to, true)
+	for index: int in range(1, way.size()):
+		var a: Vector3 = way[index - 1]
+		var b: Vector3 = way[index]
+		if signf(a.x - gate.x) == signf(b.x - gate.x):
+			continue
+		var at: Vector3 = a.lerp(b, (gate.x - a.x) / (b.x - a.x))
+		if absf(at.z - gate.z) < GarageGate.SIZE.z / 2.0:
+			return true
+	return false
+
+
+func test_from_before_the_gate_he_still_takes_them_himself() -> void:
+	_fill_the_truck()
+	_story._begin_search(FarmHunters.REST_AT)
+	_story._enter(FarmsteadStory.Phase.CAPTURE)
+	_story.all_parts_in.emit()
+	await wait_physics_frames(3)
+	_under.capture._time = UndergroundRules.DARK_BEFORE + 0.1
+	_farmer.activate(Vector3(105.9, 0.1, -74.8))
+	await wait_until(func() -> bool: return _level.carry.is_on() or _level.cages.dreams.is_asleep(1), 25.0)
+	assert_true(_level.carry.holds(1), "carried, not snatched")
+
+
+func test_nobody_dies_of_fear_over_the_taking() -> void:
+	add_child_autofree(StressDirector.new())
+	var meter: StressMeter = StressMeter.new()
+	meter.value = StressMeter.MAXIMUM
+	StressDirector.current.meters[1] = meter
+	_under.capture._calm(UndergroundRules.TAKING_STRESS)
+	assert_almost_eq(meter.value, UndergroundRules.TAKING_STRESS, 0.01)
+	_under.capture._calm(UndergroundRules.WAKING_STRESS)
+	assert_almost_eq(meter.value, UndergroundRules.WAKING_STRESS, 0.01)
+
+
 func test_who_is_out_of_his_reach_wakes_up_there_too() -> void:
 	_player.global_position = Vector3(95.0, 0.4, 20.0)
 	var friend: Player = _friend(GARAGE)
@@ -162,9 +210,14 @@ func test_the_ways_open_and_out_of_them_the_key_is_wanted() -> void:
 	assert_false((_level.farm.get_node(^"ShelterDoor") as Door).is_locked)
 	assert_true((_level.farm.get_node(^"BasementDoor") as Door).is_locked, "not by the stairs")
 	assert_false(_under.grate_open)
+	assert_false(_farmer.zones.has(&"under"), "the grate is the team's work")
 	_under.open_grate()
 	assert_true(_under.grate_open)
 	await wait_physics_frames(20)
+	assert_true(_farmer.zones.has(&"under"))
+	for at: Vector3 in SteppeKit.markers(_level.farm, "farmer_ug_patrol_"):
+		var way: PackedVector3Array = NavigationServer3D.map_get_path(_level.hunters.farmer_map, FarmHunters.REST_AT, at, true)
+		assert_lt(way[way.size() - 1].distance_to(at), 0.8, "his round to %s" % at)
 	assert_eq(_story.phase, FarmsteadStory.Phase.BASEMENT, "still below")
 	_player.global_position = Vector3(97.9, 0.3, -66.0)
 	await wait_physics_frames(20)

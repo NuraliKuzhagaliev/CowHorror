@@ -32,8 +32,10 @@ const HOUSE_POINTS: Array[String] = ["marker_bedroom_door", "marker_cellar_hatch
 ## His rounds on this map: the artist's rows of markers and the zone each belongs to.
 const ROUNDS: Dictionary[String, StringName] = {
 	"farmer_patrol_": &"yard", "farmer_house_patrol_f1_": &"house", "farmer_house_patrol_f2_": &"house",
-	"farmer_hangar_patrol_": &"hangar", "marker_passage_house_cowshed": &"yard",
+	"farmer_hangar_patrol_": &"hangar", "marker_passage_house_cowshed": &"yard", "farmer_ug_patrol_": &"under",
 }
+const GATE_WAY_HALF: float = 1.0
+const GATE_WAY_ASIDE: float = 1.6
 const COW_SPEED: float = 13.0
 const CATCH_REACH: float = 1.7
 ## She comes out of the corn about this far from the player, where nobody sees her, and gives up after so many seconds.
@@ -195,6 +197,20 @@ func _add_way(way: Rect2) -> void:
 	part.navigation_mesh = strip
 	add_child(part)
 	part.set_navigation_map(farmer_map)
+
+
+## The gate of the garage stands in his way until the truck has torn it open: then he goes through it as well. A link, so
+## that nothing is baked in that moment. Beside the pit, not over it.
+func add_way_through(gate: GarageGate) -> void:
+	var way: NavigationLink3D = NavigationLink3D.new()
+	way.name = "GarageGateWay"
+	way.enabled = false
+	add_child(way)
+	way.set_navigation_map(farmer_map)
+	var at: Vector3 = gate.global_position + Vector3(0.0, 0.1, GATE_WAY_ASIDE)
+	way.set_global_start_position(at - Vector3(GATE_WAY_HALF, 0.0, 0.0))
+	way.set_global_end_position(at + Vector3(GATE_WAY_HALF, 0.0, 0.0))
+	gate.hit.connect(func(_count: int) -> void: way.enabled = gate.is_broken)
 
 
 func _mark(level: Node3D, farm: Node3D) -> void:

@@ -13,6 +13,8 @@ const DARK_BEFORE: float = 2.5
 ## He hunts one player for so long; whom he cannot get to he has all the same (they wake up in the cage).
 const QUARRY_LIMIT: float = 25.0
 const NO_WAY_LIMIT: float = 3.0
+## Less than this in half a second is standing still (metres).
+const STANDS_STILL: float = 0.15
 const TAKING_LIMIT: float = 150.0
 ## Faster than anybody runs (sprint: 5.2 m/s).
 const TAKING_SPEED: float = 7.5
@@ -20,6 +22,9 @@ const TAKES_WITHIN: float = 1.9
 const TAKES_NEAR: float = 1.25
 ## The one he cannot get to screams, sleeps, and lies in the cage so much later.
 const SNATCH_SECONDS: float = 1.0
+## The taking is the story: it frightens up to here and no heart gives out over it. They wake up calmer than that.
+const TAKING_STRESS: float = 85.0
+const WAKING_STRESS: float = 35.0
 ## He comes out of the dark no nearer and no further than this.
 const COMES_FROM: Vector2 = Vector2(11.0, 32.0)
 

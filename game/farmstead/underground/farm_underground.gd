@@ -12,7 +12,8 @@ const GRATE: String = "farm_basement_vent_grate*"
 const GRATE_FOOT: Vector3 = Vector3(78.35, -2.98, -88.55)
 const GRATE_POINT: Vector3 = Vector3(78.4, -2.45, -88.55)
 const GRATE_FALL_SECONDS: float = 0.45
-const PATROL: String = "farmer_ug_patrol_"
+## Where the team gets up when it fails down there: between the cages and the grate.
+const SPAWN_BELOW: Vector3 = Vector3(81.0, -2.85, -92.5)
 const CRAWLS: String = "zone_crawl_*"
 ## Hiding places under the ground: marker -> the way out of it (degrees), its size and the height of the eyes in it.
 const HIDES: Dictionary[String, Array] = {
@@ -102,7 +103,7 @@ func _build(pickup: FarmPickup, carry: FarmCarry) -> void:
 	_grate_shut = _grate.global_transform
 	_build_pry()
 	capture = StoryCapture.create(self, _hunters, _cages, carry, pickup.vehicle)
-	capture.all_taken.connect(_story.captured_all)
+	capture.all_taken.connect(_on_all_taken)
 	belt = BeltKey.create(self, _level, _farmer, _farm)
 	belt.taken.connect(func(player: Player) -> void: player.show_message("F2_MSG_KEY_TAKEN"))
 	_story.has_underground = true
@@ -145,13 +146,25 @@ func _physics_process(delta: float) -> void:
 	_work_the_doors()
 	if stage != UndergroundRules.Stage.OPEN:
 		return
+	# He creeps on his rounds down there only when somebody has got the grate off: that is the team's own work.
+	if grate_open and not _farmer.zones.has(&"under"):
+		_farmer.zones.append(&"under")
 	belt.tick(LOOK_EVERY, _story.phase)
 	_check_a_cage()
 	if _story.phase == FarmsteadStory.Phase.BASEMENT and _is_somebody_out():
 		_story.out_of_basement()
 		_story.narrator.player_line("F2_GRP_KEY_GONE", FarmPickup.AT)
-		if CheckpointService.current != null:
-			CheckpointService.current.reach(_level, "cp2_key", FarmsteadStory.SPAWN_BY_TRUCK, FarmsteadStory.LEVEL_INDEX)
+		_save("cp2_key", FarmsteadStory.SPAWN_BY_TRUCK)
+
+
+func _on_all_taken() -> void:
+	_story.captured_all()
+	_save("cp2_basement", SPAWN_BELOW)
+
+
+func _save(id: String, spawn: Vector3) -> void:
+	if CheckpointService.current != null:
+		CheckpointService.current.reach(_level, id, spawn, FarmsteadStory.LEVEL_INDEX)
 
 
 func _go_to(next: UndergroundRules.Stage) -> void:
@@ -166,8 +179,6 @@ func _go_to(next: UndergroundRules.Stage) -> void:
 	if not is_open:
 		_door.shut()
 	_farmer.zones = [&"yard", &"house", &"hangar"] as Array[StringName]
-	if is_open:
-		_farmer.zones.append(&"under")
 	if is_open != _is_baked_open:
 		_is_baked_open = is_open
 		_hunters.rebake(is_open, _gone())

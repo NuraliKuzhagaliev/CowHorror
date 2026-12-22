@@ -9,8 +9,8 @@ const RING: PackedScene = preload("res://assets/farm/models/prop_pickup_key.glb"
 ## The ring is small: at his belt it is drawn bigger than it lies in a hand, to be seen by the light of a torch.
 const RING_SCALE: float = 1.7
 ## From his hips (his own space, -Z forward): behind him, below the belt.
-const AT_BACK: Vector3 = Vector3(0.1, -0.08, 0.2)
-const ON_BACK: Vector3 = Vector3(0.14, 0.0, 0.17)
+const AT_BACK: Vector3 = Vector3(0.07, -0.06, 0.13)
+const ON_BACK: Vector3 = Vector3(0.1, 0.0, 0.12)
 const TOUCH: Vector3 = Vector3(0.7, 0.8, 0.5)
 const JINGLE_REACH: float = 24.0
 const JINGLE_DB: float = -4.0

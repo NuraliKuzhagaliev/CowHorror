@@ -20,6 +20,7 @@ var _hunted_for: float = 0.0
 var _no_way_for: float = 0.0
 var _time: float = 0.0
 var _look_in: float = 0.0
+var _farmer_was: Vector3 = Vector3.INF
 ## Peer -> seconds until they lie in the cage.
 var _snatched: Dictionary[int, float] = {}
 
@@ -64,6 +65,7 @@ func _physics_process(delta: float) -> void:
 func tick(delta: float) -> void:
 	_carry.is_story = true
 	_time += delta
+	_calm(UndergroundRules.TAKING_STRESS)
 	_finish_snatches(delta)
 	if _time < UndergroundRules.DARK_BEFORE:
 		return
@@ -76,6 +78,7 @@ func tick(delta: float) -> void:
 	if left.is_empty():
 		if _snatched.is_empty() and _somebody_lives():
 			stop()
+			_calm(UndergroundRules.WAKING_STRESS)
 			all_taken.emit()
 		return
 	var one: Player = _find(left, _quarry)
@@ -85,6 +88,17 @@ func tick(delta: float) -> void:
 		_hunted_for = 0.0
 		_no_way_for = 0.0
 	_hunt(one, delta)
+
+
+## Nobody's stress stays above `most`.
+func _calm(most: float) -> void:
+	var stress: StressDirector = StressDirector.current
+	if stress == null:
+		return
+	for player: Player in Graybox.players(get_tree()):
+		var peer: int = player.get_multiplayer_authority()
+		if stress.value_of(peer) > most:
+			stress.relieve(peer, stress.value_of(peer) - most)
 
 
 ## Everybody he has not brought there yet; the dead he leaves.
@@ -118,7 +132,10 @@ func _hunt(player: Player, delta: float) -> void:
 	_look_in -= delta
 	if _look_in <= 0.0:
 		_look_in = 0.5
-		_no_way_for = 0.0 if _farmer.can_get_to(player.global_position) else _no_way_for + 0.5
+		# Held up by something his ways do not know is no way either.
+		var goes_on: bool = _farmer.global_position.distance_to(_farmer_was) > UndergroundRules.STANDS_STILL
+		_farmer_was = _farmer.global_position
+		_no_way_for = 0.0 if goes_on and _farmer.can_get_to(player.global_position) else _no_way_for + 0.5
 	# Who sleeps in a cage of the barn already is simply somewhere else when they wake.
 	if _cages.is_held(player.get_multiplayer_authority()) or UndergroundRules.must_snatch(_hunted_for, _no_way_for, _time):
 		_snatch(player)

@@ -1526,7 +1526,15 @@ func _farm_use(what: String, at: Vector3, done: Callable, seconds: float) -> boo
 		bot.shot("no_prompt_" + what.to_snake_case())
 		return false
 	bot.key(&"interact", true)
+	await bot.wait(0.4)
+	if not bool(done.call()) and not Input.is_action_pressed(&"interact"):
+		# The system lets go of every key when the focus moves between windows.
+		bot.log_("%s: the key was let go by itself, pressed again" % what)
+		bot.key(&"interact", false)
+		bot.key(&"interact", true)
 	var ok: bool = await bot.wait_for(done, seconds, what)
+	if not ok:
+		bot.log_("%s: key held=%s" % [what, Input.is_action_pressed(&"interact")])
 	bot.key(&"interact", false)
 	await bot.wait(0.3)
 	if not ok:
@@ -1734,7 +1742,19 @@ func _be_taken() -> void:
 	bot.look_at_point(FarmPickup.AT + Vector3.UP)
 	await bot.wait(1.5)
 	bot.shot("dark")
-	await bot.wait_for(func() -> bool: return carry.holds(me) or bot.player().is_asleep, 60.0, "he has me")
+	var farmer: FarmsteadFarmer = (bot.level().get(&"hunters") as FarmHunters).farmer
+	for second: int in 60:
+		if carry.holds(me) or bot.player().is_asleep:
+			break
+		if second % 2 == 0:
+			bot.log_("he %s %s active=%s quarry=%s speed %.1f" % [farmer.global_position.snapped(Vector3.ONE * 0.1),
+				Zorka.State.keys()[farmer.state], farmer.is_active, farmer.quarry != null, farmer.velocity.length()])
+			for index: int in farmer.get_slide_collision_count():
+				var hit: KinematicCollision3D = farmer.get_slide_collision(index)
+				if absf(hit.get_normal().y) < 0.7 and hit.get_collider() is Node:
+					bot.log_("  against %s at %s, breaking=%s" % [bot.level().get_path_to(hit.get_collider() as Node), hit.get_position().snapped(Vector3.ONE * 0.1), farmer._breaking])
+		await bot.wait(1.0)
+	bot.log_("he has me: carried=%s asleep=%s" % [carry.holds(me), bot.player().is_asleep])
 	for index: int in 9:
 		if not carry.holds(me):
 			break
@@ -1757,6 +1777,9 @@ func _leave_basement() -> void:
 	cages.dreams.wake(1)
 	await bot.wait(3.0)
 	bot.shot("cage")
+	await bot.tap_key(_key_of(&"flashlight"))
+	await bot.wait(0.5)
+	bot.shot("cage_torch")
 	var mine: int = cages.inside.get(1, FarmCages.COUNT)
 	var bolt: Vector3 = cages.door_at(mine) + Vector3(0.5, 1.1, -0.16)
 	await _farm_use("the bolt from inside", bolt, func() -> bool: return not cages.inside.has(1), FarmCages.PRY_SECONDS + 3.0)
@@ -1770,12 +1793,12 @@ func _leave_basement() -> void:
 	bot.shot("vent")
 	await _farm_use("the grate", FarmUnderground.GRATE_POINT, func() -> bool: return under.grate_open, UndergroundRules.GRATE_SECONDS + 3.0)
 	bot.shot("vent_open")
-	bot.key(&"crouch", true)
+	await bot.tap_key(_key_of(&"crouch"))
 	await bot.wait(0.5)
 	await _farm_go(Vector3(76.15, -2.95, -86.0), 0.5)
 	bot.shot("tunnel")
 	await _farm_go(Vector3(77.6, -2.9, -71.5), 0.6)
-	bot.key(&"crouch", false)
+	await bot.tap_key(_key_of(&"crouch"))
 	bot.shot("shelter")
 	await _farm_go(Vector3(78.0, 0.0, -79.4), 0.8)
 	await bot.wait_for(func() -> bool: return story.phase == FarmsteadStory.Phase.KEY, 5.0, "KEY")
@@ -1795,10 +1818,10 @@ func _fetch_key() -> void:
 	farmer.check_cage(gate, 25.0)
 	await bot.wait_for(farmer.is_checking, 20.0, "he looks at the bolt")
 	bot.shot("he_checks")
-	await _farm_go(gate + Vector3(0.0, 0.1, 1.7), 0.5)
-	await bot.wait(0.5)
-	bot.look_at_point(farmer.to_global(farmer.rig().hips() + BeltKey.AT_BACK))
-	await bot.wait(0.5)
+	await _farm_go(farmer.to_global(Vector3(0.0, 0.1, 1.5)), 0.4)
+	for index: int in 5:
+		bot.look_at_point(under.belt._touch.global_position)
+		await bot.wait(0.1)
 	bot.log_("at his back: prompt %s" % bot._prompt())
 	bot.shot("belt")
 	await bot.tap(&"interact")
