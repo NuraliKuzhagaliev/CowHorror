@@ -1,12 +1,18 @@
 extends Node3D
 ## The artist's two riverside locations to walk and ride through, before the story is moved onto them.
-## Location 1 ends at a wall across the bike path; riding up to it cuts (the artist's planned cut) to the
-## start of location 2, about a kilometre further along the same frame.
+## Location 1 ends at a line across the bike path: when everybody is over it the picture fades to the start of location
+## 2, about a kilometre further along the same frame.
 
 const BIKE_COUNT: int = 4
-## World z past which location 1 is over. Its end wall is 48 m further on: while the others answer the vote nobody runs
-## into it, they ride on towards the town that is drawn behind it (TownAhead).
-const CUT_Z: float = 60.0
+## World z past which location 1 is over. The path goes on for 88 m after it, towards the town that is drawn behind its
+## end (TownAhead): whoever is over the line rides on until the last one is (RideLead lets nobody get more than 30 m ahead).
+const CUT_Z: float = 90.0
+## The path is closed for works at its end: a fence one can see stands before the artist's invisible wall (world).
+const END_FENCE: PackedVector3Array = [Vector3(-10.0, 0.0, 1.5), Vector3(40.0, 0.0, 1.5)]
+## Before it, over the path and the walkway, stand guard rails: the thin mesh alone is not seen from a distance.
+const END_RAIL: PackedScene = preload("res://assets/riverside/models/env_guardrail_4m.glb")
+const END_RAILS: int = 5
+const END_RAIL_LENGTH: float = 4.0
 ## The cut only looks at this band of z, so nobody in location 2 (far negative z) sets it off.
 const CUT_BAND: float = 200.0
 const CUT_COOLDOWN: float = 4.0
@@ -63,8 +69,8 @@ var dog: StrayDog
 var collapse: BridgeCollapse
 ## The two on the bench, in the evening half.
 var couple: BenchCouple
-## The team agrees before the jump to the second location.
-var vote: TeamVote
+## The builders' fence before the broken bridge.
+var gate: BridgeGate
 
 var _evening_traffic: CityTraffic
 var _town_ahead: TownAhead
@@ -76,6 +82,8 @@ var spawn_point: Vector3 = RiversideKit.SPAWN + Vector3(0.0, 0.4, 0.0)
 var is_night: bool = false
 
 var _quiet: float = 1.0
+## Host: who has not crossed the end of location 1 yet is waited for, but not for ever.
+var _patience: TeamPatience = TeamPatience.new()
 var _environment: Environment
 var _sky_material: ShaderMaterial
 var _sun: DirectionalLight3D
@@ -109,13 +117,15 @@ func _ready() -> void:
 	story.couple = couple
 	# On every peer from the start: the host's call to play a recording must find it (as M-01 in MECHANICS_REVIEW_2).
 	CutscenePlayer.ensure(self)
-	vote = TeamVote.new()
-	vote.passed.connect(cut_to_far)
-	add_child(vote)
+	_build_end_fence()
+	gate = BridgeGate.create(self)
+	story.gate = gate
 	collapse = BridgeCollapse.create(self, story.narrator, story.friend)
 	story.collapse = collapse
 	# Past the bridge there is not a soul: the last cars drive away.
 	collapse.way_back_gone.connect(_night_traffic.run_dry)
+	# Whoever leaves the map from then on is put back on this side of the river.
+	collapse.way_back_gone.connect(func() -> void: spawn_point = RiversideKit.to_world(BridgeCollapse.HILL_FOOT) + Vector3.UP * 0.4)
 	# The bed of sound (every peer) and the far sounds in the dark (the host picks them).
 	RiversideAmbience.create(self)
 	DreadDirector.create(self, story)
@@ -136,11 +146,20 @@ func _physics_process(delta: float) -> void:
 	_quiet = maxf(_quiet - delta, 0.0)
 	if _quiet > 0.0 or not multiplayer.is_server():
 		return
-	for node: Node in get_tree().get_nodes_in_group(&"players"):
-		var player: Player = node as Player
-		if player != null and not player.is_dead and is_past_the_end(player.global_position):
-			vote.propose(player.get_multiplayer_authority())
-			return
+	if _is_everybody_over(delta):
+		cut_to_far()
+
+
+## Host: all the living are over the line. Whoever is away from the keyboard is not waited for, and somebody who does not
+## come for long is brought to the others.
+func _is_everybody_over(delta: float) -> bool:
+	var team: Array[Player] = Graybox.players(get_tree())
+	var over: Array[Player] = team.filter(func(player: Player) -> bool: return is_past_the_end(player.global_position))
+	if over.is_empty():
+		_patience.waited = 0.0
+		return false
+	var late: Array[Player] = team.filter(func(player: Player) -> bool: return not over.has(player))
+	return _patience.wait_for(team, story.patience.awake(late) if is_instance_valid(story) else late, delta, over[0].global_position)
 
 
 ## Host: the time skip. The screen goes black, the whole team and every bike go to the start of location 2, and
@@ -289,6 +308,22 @@ func _build_safety_floors() -> void:
 		shape.position = Vector3(area.get_center().x, -12.7, area.get_center().y)
 		body.add_child(shape)
 	add_child(body)
+
+
+func _build_end_fence() -> void:
+	var whole: Vector3 = END_FENCE[1] - END_FENCE[0]
+	var count: int = roundi(whole.length() / BridgeGate.MODEL_LENGTH)
+	for index: int in count:
+		var panel: AnimatableBody3D = BridgeGate.build_panel(whole / count)
+		panel.name = "EndFence%d" % index
+		panel.position = END_FENCE[0] + whole / count * index
+		add_child(panel)
+	for index: int in END_RAILS:
+		var rail: Node3D = END_RAIL.instantiate() as Node3D
+		rail.name = "EndRail%d" % index
+		PsxMaterial.apply_to(rail)
+		rail.position = END_FENCE[0] + Vector3(END_RAIL_LENGTH * index, 0.0, 0.8)
+		add_child(rail)
 
 
 func _build_plugs() -> void:
