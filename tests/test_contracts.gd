@@ -230,7 +230,7 @@ func test_walkie_net_and_dock() -> void:
 # ---- WP0 helpers ----------------------------------------------------------------------------------
 
 func test_the_new_tools_are_on_the_enum_after_the_old_ones() -> void:
-	assert_eq(ItemData.Tool.keys(), ["NONE", "FLARE_PISTOL", "FLARE_AMMO", "FIRECRACKER", "BATTERY", "CAMCORDER", "SHOTGUN", "SHELLS", "WALKIE", "PHONE", "EAT"])
+	assert_eq(ItemData.Tool.keys(), ["NONE", "FLARE_PISTOL", "FLARE_AMMO", "FIRECRACKER", "BATTERY", "CAMCORDER", "SHOTGUN", "SHELLS", "WALKIE", "PHONE", "EAT", "TORCH"])
 
 
 func test_item_tools_registry() -> void:

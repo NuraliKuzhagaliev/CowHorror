@@ -1,14 +1,18 @@
 class_name ShopLedger
 extends RefCounted
-## The till's book, kept by the host: each character's money, what they paid for and what they took from the shelves.
+## The till's book, kept by the host: the team's one purse, what each character paid for and took from the shelves.
 ## A player may take up to what they paid for (less is fine, more is not). Keyed by character index, so it survives
 ## a peer coming back with a new id. Pure data, no nodes; `AzsShop` sends it to every peer and saves it.
 
 const ERR_EMPTY: String = "SHOP_ERR_EMPTY"
 const ERR_MONEY: String = "SHOP_ERR_MONEY"
 const ERR_STOCK: String = "SHOP_ERR_STOCK"
+const ERR_TAPE: String = "SHOP_ERR_TAPE"
+## The key of the purse in a saved book (the other keys are character indices).
+const PURSE_KEY: String = "purse"
 
-var money: Dictionary[int, int] = {}
+## What the whole team has left.
+var purse: int = ShopGoods.START_PURSE
 var paid: Dictionary[int, PackedInt32Array] = {}
 var taken: Dictionary[int, PackedInt32Array] = {}
 
@@ -21,12 +25,6 @@ static func clean(counts: PackedInt32Array) -> PackedInt32Array:
 		var wanted: int = counts[index] if index < counts.size() else 0
 		safe[index] = clampi(wanted, 0, ShopGoods.STOCK[ShopGoods.ALL[index]])
 	return safe
-
-
-func money_of(character: int) -> int:
-	if not money.has(character):
-		money[character] = ShopGoods.money_at_start(character)
-	return money[character]
 
 
 func paid_of(character: int) -> PackedInt32Array:
@@ -76,14 +74,22 @@ func buy(character: int, counts: PackedInt32Array) -> String:
 	for index: int in basket.size():
 		if basket[index] > for_sale(index):
 			return ERR_STOCK
-	if total > money_of(character):
+	if total > purse:
 		return ERR_MONEY
-	money[character] = money_of(character) - total
+	if purse - total < _kept_for_the_required(basket):
+		return ERR_TAPE
+	purse -= total
 	var row: PackedInt32Array = paid_of(character)
 	for index: int in basket.size():
 		row[index] += basket[index]
 	paid[character] = row
 	return ""
+
+
+## What must stay in the purse: the price of the tape, until somebody has bought (or is buying) one.
+func _kept_for_the_required(basket: PackedInt32Array) -> int:
+	var index: int = ShopGoods.ALL.find(ShopGoods.REQUIRED)
+	return 0 if sold(index) + basket[index] > 0 else ShopGoods.PRICES[ShopGoods.REQUIRED]
 
 
 ## Takes one paid-for thing off the shelf. False when nothing is owed (or the shelf is empty).
@@ -98,30 +104,32 @@ func take(character: int, index: int) -> bool:
 
 ## For a save and for the network (plain arrays and string keys: it goes through JSON).
 func get_state() -> Dictionary:
-	var state: Dictionary = {}
+	var state: Dictionary = {PURSE_KEY: purse}
 	for character: int in _characters():
-		state[str(character)] = {"money": money_of(character), "paid": Array(paid_of(character)), "taken": Array(taken_of(character))}
+		state[str(character)] = {"paid": Array(paid_of(character)), "taken": Array(taken_of(character))}
 	return state
 
 
 func set_state(state: Dictionary) -> void:
-	money.clear()
+	var saved: Variant = state.get(PURSE_KEY, ShopGoods.START_PURSE)
+	purse = clampi(int(saved), 0, ShopGoods.START_PURSE) if (saved is int or (saved is float and is_finite(saved))) else ShopGoods.START_PURSE
 	paid.clear()
 	taken.clear()
 	for key: Variant in state:
+		if not str(key).is_valid_int():
+			continue
 		var character: int = int(str(key))
 		var row: Variant = state[key]
 		if character < 0 or not row is Dictionary:
 			continue
 		var entry: Dictionary = row
-		money[character] = maxi(int(entry.get("money", ShopGoods.money_at_start(character))), 0)
 		paid[character] = _counts(entry.get("paid"))
 		taken[character] = _counts(entry.get("taken"))
 
 
 func _characters() -> Array[int]:
 	var found: Array[int] = []
-	for source: Dictionary in [money, paid, taken]:
+	for source: Dictionary in [paid, taken]:
 		for character: int in source:
 			if not found.has(character):
 				found.append(character)

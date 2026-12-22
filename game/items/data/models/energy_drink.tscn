@@ -1,54 +1,8 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene format=3]
 
-[sub_resource type="StandardMaterial3D" id="c0"]
-albedo_color = Color(0.070, 0.080, 0.070, 1)
-roughness = 0.75
-texture_filter = 0
-
-[sub_resource type="CylinderMesh" id="m0"]
-material = SubResource("c0")
-top_radius = 0.028
-bottom_radius = 0.028
-height = 0.158
-radial_segments = 8
-rings = 1
-
-[sub_resource type="StandardMaterial3D" id="c1"]
-albedo_color = Color(0.520, 0.840, 0.120, 1)
-roughness = 0.75
-texture_filter = 0
-
-[sub_resource type="CylinderMesh" id="m1"]
-material = SubResource("c1")
-top_radius = 0.0285
-bottom_radius = 0.0285
-height = 0.05
-radial_segments = 8
-rings = 1
-
-[sub_resource type="StandardMaterial3D" id="c2"]
-albedo_color = Color(0.660, 0.660, 0.680, 1)
-roughness = 0.75
-texture_filter = 0
-
-[sub_resource type="CylinderMesh" id="m2"]
-material = SubResource("c2")
-top_radius = 0.024
-bottom_radius = 0.024
-height = 0.008
-radial_segments = 8
-rings = 1
+[ext_resource type="PackedScene" path="res://assets/items/models/item_energy.glb" id="1"]
 
 [node name="Model" type="Node3D"]
 
-[node name="Part0" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.003, 0)
-mesh = SubResource("m0")
-
-[node name="Part1" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
-mesh = SubResource("m1")
-
-[node name="Part2" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 0)
-mesh = SubResource("m2")
+[node name="Look" parent="." instance=ExtResource("1")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.0775, 0)

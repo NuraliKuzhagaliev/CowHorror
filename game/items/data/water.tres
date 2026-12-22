@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://game/items/item_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://game/items/data/models/water.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+name_key = "ITEM_WATER"
+text_key = "ITEM_TEXT_WATER"
+tool = 10
+calm = 40.0
+noise_radius = 3.0
+size = Vector3(0.066, 0.2, 0.066)
+model = ExtResource("2")
+model_height = 0.2

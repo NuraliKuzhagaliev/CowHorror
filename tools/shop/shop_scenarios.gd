@@ -104,9 +104,9 @@ func shop() -> void:
 		_result()
 		return
 	var me: Player = bot.player()
-	var start_money: int = shop_node.ledger.money_of(me.character)
+	var start_money: int = shop_node.ledger.purse
 	bot.log_("character %d starts with %d" % [me.character, start_money])
-	check(start_money == ShopGoods.money_at_start(me.character), "starting money is the character's own")
+	check(start_money == ShopGoods.START_PURSE, "the team starts with one purse")
 	bot.teleport(_in_shop(shop_node, Vector3(1576.5, 9.3, -97.6)))
 	bot.look_at_point(_in_shop(shop_node, Vector3(1574.0, 10.2, -106.0)))
 	await bot.wait(1.0)
@@ -134,13 +134,13 @@ func shop() -> void:
 	await bot.wait(0.8)
 	bot.shot("menu_paid")
 	var spent: int = ShopGoods.cost(basket)
-	check(shop_node.ledger.money_of(me.character) == start_money - spent, "the host took %d tg" % spent)
+	check(shop_node.ledger.purse == start_money - spent, "the host took %d tg" % spent)
 	check(shop_node.ledger.owed(me.character, ShopGoods.Good.CHOCOLATE) == basket[1], "the chocolates are owed")
 	# More than the money: refused, nothing changes.
-	var left: int = shop_node.ledger.money_of(me.character)
+	var left: int = shop_node.ledger.purse
 	shop_node.request_buy.rpc_id(1, PackedInt32Array([0, 0, 4, 0]))
 	await bot.wait(0.5)
-	check(shop_node.ledger.money_of(me.character) == left, "a basket over the money is refused")
+	check(shop_node.ledger.purse == left, "a basket over the money is refused")
 	await bot.tap(&"pause")
 	await bot.wait(0.4)
 	check(not is_instance_valid(shop_node.menu), "Esc closes the menu")
@@ -201,7 +201,7 @@ func shop_more() -> void:
 	var shop_node: AzsShop = await _to_riverside()
 	var me: Player = bot.player()
 	# A test aid: enough money for one of each new thing (the till itself is what is checked).
-	shop_node.ledger.money[me.character] = 2000
+	shop_node.ledger.purse = ShopGoods.START_PURSE
 	var wanted: Array[int] = [ShopGoods.Good.SEEDS, ShopGoods.Good.FIRECRACKER, ShopGoods.Good.DOG_FOOD, ShopGoods.Good.FLARE]
 	# The new shelves, seen from the shop floor.
 	bot.teleport(_in_shop(shop_node, Vector3(1578.4, 9.3, -100.6)))
@@ -232,7 +232,7 @@ func shop_more() -> void:
 	var price: int = 0
 	for good: int in wanted:
 		price += ShopGoods.PRICES[good as ShopGoods.Good]
-	check(shop_node.ledger.money_of(me.character) == 2000 - price, "the host took %d tg" % price)
+	check(shop_node.ledger.purse == ShopGoods.START_PURSE - price, "the host took %d tg" % price)
 	await bot.tap(&"pause")
 	await bot.wait(0.4)
 	var stands: Dictionary[int, Vector3] = {
@@ -334,7 +334,7 @@ func shop_net() -> void:
 	await bot.wait(6.0)
 	var shop_node: AzsShop = bot.level().get(&"shop") as AzsShop
 	var me: Player = bot.player()
-	var start_money: int = shop_node.ledger.money_of(me.character)
+	var start_money: int = shop_node.ledger.purse
 	if bot.role == "join":
 		bot.teleport(_in_shop(shop_node, Vector3(1578.6, 9.3, -97.9)))
 		await bot.go([_in_shop(shop_node, AzsShop.COUNTER_SPOT)], 0.9)
@@ -345,7 +345,7 @@ func shop_net() -> void:
 			bot.shot("client_menu")
 			_press_pay(shop_node.menu)
 		await bot.wait(1.5)
-		check(shop_node.ledger.money_of(me.character) == start_money - ShopGoods.PRICES[ShopGoods.Good.CHOCOLATE], "client: the host's book reached the client")
+		check(shop_node.ledger.purse == start_money - ShopGoods.PRICES[ShopGoods.Good.CHOCOLATE], "client: the host's book reached the client")
 		await bot.tap(&"pause")
 		await _take_from(shop_node, ShopGoods.Good.CHOCOLATE, Vector3(1580.0, 9.3, -98.7), 2)
 		check(_goods(me)[ShopGoods.Good.CHOCOLATE] == 1, "client: one paid, one taken, the second press refused")
@@ -353,10 +353,10 @@ func shop_net() -> void:
 		# A forged request from the far end of the hall: the host refuses it (not at the counter).
 		bot.teleport(_in_shop(shop_node, Vector3(1572.0, 9.3, -100.0)))
 		await bot.wait(0.5)
-		var money_now: int = shop_node.ledger.money_of(me.character)
+		var money_now: int = shop_node.ledger.purse
 		shop_node.request_buy.rpc_id(1, PackedInt32Array([1, 0, 0, 0]))
 		await bot.wait(1.0)
-		check(shop_node.ledger.money_of(me.character) == money_now, "client: a request away from the counter is refused")
+		check(shop_node.ledger.purse == money_now, "client: a request away from the counter is refused")
 		_post_done()
 	else:
 		await bot.wait_for(func() -> bool: return _board().get("done", false), 90.0, "client done")
@@ -366,9 +366,9 @@ func shop_net() -> void:
 				client = node as Player
 		check(client != null, "host: the client is here")
 		if client != null:
-			check(shop_node.ledger.money_of(client.character) == ShopGoods.money_at_start(client.character) - ShopGoods.PRICES[ShopGoods.Good.CHOCOLATE], "host: the client's money is counted on the host")
+			check(shop_node.ledger.purse == ShopGoods.START_PURSE - ShopGoods.PRICES[ShopGoods.Good.CHOCOLATE], "host: the client's money is counted on the host")
 			check(_goods(client)[ShopGoods.Good.CHOCOLATE] == 1, "host: the chocolate is in the client's hands on the host")
-			check(shop_node.ledger.money_of(me.character) == start_money, "host: the host's own money is untouched")
+			check(shop_node.ledger.purse == start_money, "host: the host's own money is untouched")
 	await bot.wait(2.0)
 	_result()
 
