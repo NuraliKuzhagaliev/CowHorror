@@ -190,7 +190,7 @@ func test_he_carries_you_to_a_cage_and_bolts_it() -> void:
 	assert_true(door.is_locked and not door.is_open)
 	assert_false(_level.cages.is_outside(_player.global_position, 0), "in the cage: %s" % _player.global_position)
 	assert_null(_player.carrier)
-	assert_false(_player.input_locked)
+	assert_true(_player.is_asleep and _player.input_locked, "shut in, they dream")
 	assert_ne(_player.collision_layer, 0)
 	assert_eq(_level.cages._bolts[1].collision_layer, 0, "no way out from inside while a friend is free")
 	assert_ne(_level.cages._bolts[0].collision_layer, 0, "the friend can open it")
@@ -211,7 +211,9 @@ func test_whoever_is_let_out_is_prey_again() -> void:
 	assert_true(_farmer._is_left_alone(1))
 	_farmer.process_mode = Node.PROCESS_MODE_DISABLED
 	_level.cages.open(0)
-	await wait_seconds(0.7)
+	assert_true(_farmer._is_left_alone(1), "still asleep behind the open door")
+	_level.cages.dreams.wake(1)
+	await wait_seconds(Dream.EYES_SHUT + 0.3)
 	assert_false(_level.cages.is_held(1))
 	assert_false(_farmer._is_left_alone(1), "he hunts them again")
 	assert_false(_player.input_locked)
@@ -288,7 +290,8 @@ func test_every_height_of_him_can_be_shot_at() -> void:
 	var face: Vector3 = _farmer.global_transform * _farmer.rig().face()
 	for height: float in [0.6, 1.4, 1.9, 2.3, face.y - _farmer.global_position.y]:
 		var at: Vector3 = _farmer.global_position.lerp(Vector3(face.x, _farmer.global_position.y, face.z), 0.7 if height > 1.65 else 0.0) + Vector3.UP * height
-		var from: Vector3 = at + _farmer.global_basis.x * 6.0
+		# From the open side: the house stands two metres behind the other one.
+		var from: Vector3 = at - _farmer.global_basis.x * 6.0
 		var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + (at - from) * 1.5)
 		var hit: Dictionary = _farmer.get_world_3d().direct_space_state.intersect_ray(ray)
 		assert_eq(Inventory.stunnable_of(hit.get("collider") as Node), _farmer, "at %.1f m" % height)
@@ -425,8 +428,9 @@ func test_the_host_takes_no_e_from_somebody_on_his_shoulder() -> void:
 
 func test_creeping_behind_him_goes_unnoticed() -> void:
 	_farmer.set_physics_process(false)
-	_farmer.rotation.y = 0.0
-	_player.global_position = _farmer.global_position + Vector3(0.0, 0.0, 3.4)
+	# His back to the open yard: the house stands two metres to the other side.
+	_farmer.rotation.y = PI
+	_player.global_position = _farmer.global_position + Vector3(0.0, 0.0, -3.4)
 	await wait_physics_frames(2)
 	assert_true(_farmer._has_line_of_sight(_player))
 	(_player.get_node(^"%Stance") as Stance).is_crouched = true
