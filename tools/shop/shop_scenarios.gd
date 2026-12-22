@@ -200,13 +200,9 @@ func shop() -> void:
 	await bot.wait(4.0)
 	bot.log_("carried %s, now %s" % [carried, _goods(bot.player())])
 	check(_goods(bot.player()) == carried, "the goods came along to the steppe")
-	# The stress starts when Arman walks off to the tree.
-	var s: SteppeStory = bot.story() as SteppeStory
+	# The stress shows from the bridge on (StressDirector.reveal), so all through the steppe.
 	await bot.wait(1.0)
-	check(not stress.active, "no stress before he leaves for the tree (phase %s)" % SteppeStory.Phase.keys()[s.phase])
-	s.call(&"_enter", SteppeStory.Phase.LEAVES)
-	await bot.wait(1.0)
-	check(stress.active, "the stress is on once he leaves for the tree")
+	check(stress.active, "the stress is on in the steppe")
 	await bot.wait(1.5)
 	var bar: Control = bot.main.get_node_or_null(^"UI/Hud/StressBar") as Control
 	check(bar != null and bar.visible, "the bar shows on the HUD")
