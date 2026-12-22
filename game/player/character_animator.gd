@@ -69,6 +69,8 @@ var character: int = 0
 ## The item in the hands (or null) and the flashlight burning.
 var held: WorldItem
 var light_on: bool = false
+## Which light it is: the flashlight, the lighter or the phone (item kinds).
+var light_kind: StringName = ItemGrip.TORCH_KIND
 ## The throw button is held down: the arm waits cocked back.
 var throw_ready: bool = false
 ## 0 hands up in front of the eyes, 1 lowered (a wall ahead, a steep look down).
@@ -99,6 +101,7 @@ var _limp: KillPose
 var _context: InteractionContext = InteractionContext.new()
 var _hands: HeldHands = HeldHands.new()
 var _torch: Node3D
+var _torch_kind: StringName = ItemGrip.TORCH_KIND
 ## The torch's lens in its own space (the middle of its front face).
 var _torch_lens: Vector3 = Vector3.ZERO
 ## The own body's meshes, which hide the ball round the neck.
@@ -179,9 +182,9 @@ func _notification(what: int) -> void:
 		_torch.free()
 
 
-## The torch of the innate flashlight: a real model in the hand, on every peer.
+## The light in the hand (flashlight, lighter, phone): a real model, on every peer.
 func _build_torch() -> void:
-	_torch = ItemGrip.TORCH_MODEL.instantiate() as Node3D
+	_torch = ItemCatalog.data(_torch_kind).model.instantiate() as Node3D
 	_torch.name = "HandTorch"
 	_torch.top_level = true
 	_torch.visible = false
@@ -191,7 +194,7 @@ func _build_torch() -> void:
 	PsxMaterial.apply_to(_torch)
 	_hands.torch = _torch
 	var bounds: AABB = ItemGrip.bounds_of(_torch)
-	_hands.torch_grip = ItemGrip.torch(bounds)
+	_hands.torch_grip = ItemGrip.make(_torch_kind, bounds)
 	_torch_lens = Vector3(bounds.get_center().x, bounds.get_center().y, bounds.position.z)
 	for node: Node in _torch.find_children("*", "GeometryInstance3D", true, false):
 		var mesh: GeometryInstance3D = node as GeometryInstance3D
@@ -199,6 +202,13 @@ func _build_torch() -> void:
 			# Lit by the flashlight but no shadow of its own (it would be a black blob in the beam).
 			mesh.layers = OWN_BODY_LAYER
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Another light comes up only when the last one is back in the pocket.
+func _change_torch() -> void:
+	_torch.free()
+	_torch_kind = light_kind
+	_build_torch()
 
 
 ## False in a seat or a hiding place: the hands hold the bars or the body cowers, and items stay in the pocket.
@@ -378,6 +388,10 @@ func _update_hands(delta: float) -> void:
 		_hands.grip = in_hands.hold_grip() if in_hands != null else null
 	_hands.draw = in_hands.draw_amount() if in_hands != null else 0.0
 	var torch_wanted: bool = light_on and (hands_free() or _rides_bike()) and not _driver.needs_torch_hand()
+	if torch_wanted and light_kind != _torch_kind:
+		torch_wanted = false
+		if _hands.torch_amount <= 0.0:
+			_change_torch()
 	_hands.torch_amount = move_toward(_hands.torch_amount, 1.0 if torch_wanted else 0.0, delta / TORCH_SECONDS)
 	_hands.tuck_amount = tuck
 	_hands.view = _ride_view if _rides_bike() and view_source.is_valid() else view_source

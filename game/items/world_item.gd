@@ -101,7 +101,7 @@ func _process(delta: float) -> void:
 	var animator: CharacterAnimator = carrier.get_node_or_null(^"%Animator") as CharacterAnimator
 	var hands_free: bool = animator == null or animator.hands_free()
 	_draw = move_toward(_draw, 1.0 if selected and hands_free else 0.0, delta / DRAW_SECONDS)
-	visible = _draw > 0.02 and not carrier.is_dead
+	visible = _draw > 0.02 and not carrier.is_dead and not _shines_in_other_hand(carrier) and not (carrier.inspect != null and carrier.inspect.shows(self))
 	if not visible:
 		return
 	if carrier.is_multiplayer_authority():
@@ -113,6 +113,11 @@ func _process(delta: float) -> void:
 	if grip.in_view():
 		in_hand = HeldPose.item_from_palm(HeldPose.palm_frame(view, grip, RigMeasure.RIGHT, 0.0), grip)
 	global_transform = HeldPose.pocket_transform(view).interpolate_with(in_hand, ease(_draw, 0.6))
+
+
+## A burning flashlight is shown by the body (CharacterAnimator's torch): the item itself would be a second one.
+func _shines_in_other_hand(carrier: Player) -> bool:
+	return data.tool == ItemData.Tool.TORCH and carrier.flashlight.is_on
 
 
 ## 0 in the pocket, 1 in the hand.
@@ -354,6 +359,8 @@ func _burst(fuse_id: int) -> void:
 
 func _on_interacted(player: Player) -> void:
 	if data.is_lore:
+		if player.inspect != null:
+			player.inspect.open_item(self)
 		return
 	if state == State.IN_WORLD:
 		player.inventory.pick_up(self)
@@ -368,6 +375,8 @@ func _apply_held(peer_id: int) -> void:
 	Sfx.play_at(self, "switch", global_position, -10.0, 1.0, 12.0)
 	state = State.HELD
 	holder_id = peer_id
+	ItemAura.set_focus(_look, false)
+	ItemAura.detach(_look)
 	freeze = true
 	# Something two people can carry stays visible to the E ray, for the second one.
 	collision_layer = LAYER if data.two_person else 0
@@ -387,7 +396,8 @@ func _apply_released(at: Vector3, velocity: Vector3) -> void:
 		last_holder_id = holder_id
 	holder_id = 0
 	helper_id = 0
-	_set_prompt("PROMPT_PICK_UP")
+	_set_prompt("PROMPT_INSPECT" if data.is_lore else "PROMPT_PICK_UP")
+	ItemAura.attach(_look)
 	visible = true
 	collision_layer = LAYER
 	collision_mask = MASK
@@ -544,3 +554,15 @@ func _build_look() -> void:
 	# The model rests on the bottom of the box.
 	_look.position.y = data.model_lift()
 	add_child(_look)
+	ItemAura.attach(_look)
+	if data.is_lore:
+		# Only looked at, by whoever wants to: the host has nothing to decide.
+		(get_node(^"Interactable") as Interactable).is_local = true
+		_set_prompt("PROMPT_INSPECT")
+
+
+## A copy of the model without its rim, for looking it over (ItemInspect).
+func look_copy() -> Node3D:
+	var copy: Node3D = _look.duplicate() as Node3D
+	ItemAura.detach(copy)
+	return copy

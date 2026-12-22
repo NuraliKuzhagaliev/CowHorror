@@ -25,18 +25,25 @@ var is_winded: bool = false
 ## Seconds of the sprint going on now (0 when not sprinting).
 var run_seconds: float = 0.0
 
+## A snack's work (ItemData.haste, ItemData.thrift): how much and for how many seconds more.
+var _haste: float = 0.0
+var _haste_left: float = 0.0
+var _thrift: float = 0.0
+var _thrift_left: float = 0.0
 var _since_last_use: float = 0.0
 var _running: bool = false
 
 
 ## Advances time by delta seconds. is_draining is true while the player sprints.
 func tick(delta: float, is_draining: bool) -> void:
+	_haste_left = maxf(_haste_left - delta, 0.0)
+	_thrift_left = maxf(_thrift_left - delta, 0.0)
 	if is_draining and not is_exhausted:
 		_running = true
 		run_seconds += delta
 		if run_seconds >= winded_after:
 			is_winded = true
-		spend(drain_per_second * delta)
+		spend(drain_per_second * thrift_factor() * delta)
 		return
 	_running = false
 	run_seconds = 0.0
@@ -59,6 +66,30 @@ func add(amount: float) -> void:
 		is_exhausted = false
 	if value >= MAXIMUM * winded_until:
 		is_winded = false
+
+
+## Something eaten: this much faster on foot, and the sprint this much cheaper, each for its own time. The same snack
+## again starts the time anew; it never adds up.
+func feed(haste: float, haste_seconds: float, thrift: float, thrift_seconds: float) -> void:
+	if haste > 0.0 and haste_seconds > 0.0:
+		_haste = haste
+		_haste_left = haste_seconds
+	if thrift > 0.0 and thrift_seconds > 0.0:
+		_thrift = minf(thrift, 1.0)
+		_thrift_left = thrift_seconds
+
+
+func forget_snacks() -> void:
+	_haste_left = 0.0
+	_thrift_left = 0.0
+
+
+func haste_factor() -> float:
+	return 1.0 + _haste if _haste_left > 0.0 else 1.0
+
+
+func thrift_factor() -> float:
+	return 1.0 - _thrift if _thrift_left > 0.0 else 1.0
 
 
 ## Takes a one-off cost, such as a jump.

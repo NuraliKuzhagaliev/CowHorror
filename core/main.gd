@@ -615,10 +615,14 @@ func _enter_saved_game(save: Dictionary) -> void:
 	var index: int = int(save["level_index"])
 	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		_level_index = index
+		_deaths.restoring()
 		if await _show_alone(index):
 			_restore_when_bodies_are_there(save)
+		else:
+			_deaths.restored()
 	elif Net.is_started:
 		_restore_pending = save
+		_deaths.restoring()
 		_change_level(index)
 	else:
 		# In the lobby: the game starts with this save (and its seed) when the host presses Start.
@@ -632,6 +636,7 @@ func _restore_when_bodies_are_there(save: Dictionary) -> void:
 	var level: Node = $Screen/SubViewport.get_node_or_null(^"Level")
 	if level != null:
 		_checkpoints.restore(level, save, false)
+	_deaths.restored()
 
 
 ## Bodies wait, without physics or input, while the floor under them is replaced.

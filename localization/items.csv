@@ -21,7 +21,15 @@ ITEM_TEXT_NOTE_CASHIER,Gone to the toilet. Back in 5. I COUNT EVERYTHING.,Ушё
 ITEM_TEXT_NOTE_MISSING,"LOST: cow, black + white, yellow tag 0417. Do NOT go near. Call me first.","ПРОПАЛА: корова, чёрно-белая, жёлтая бирка 0417. НЕ подходить. Сначала позвоните мне."
 ITEM_TEXT_NOTE_ARMAN,1 charge cam. 2 tape!! 3 dont tell my mom. 4 FILM IT.,1 зарядить камеру. 2 скотч!! 3 маме не говорить. 4 СНЯТЬ ЭТО.
 ITEM_TEXT_BACKPACK,AUGUST 2006,АВГУСТ 2006
+MSG_TORCH_DEAD,The flashlight is dead.,Фонарик сел.
+MSG_NO_TORCH,There is no flashlight to put it in.,Некуда вставить: нет фонарика.
+MSG_NO_SIGNAL,No signal.,Нет сети.
+UI_ALWAYS_WITH_YOU,Always with you: lighter (%s) and phone (%s),Всегда с собой: зажигалка (%s) и телефон (%s)
 SHOP_TAKE_8,Take scotch tape,Взять скотч
 SHOP_TAKE_9,Take water,Взять воду
 SHOP_TAKE_10,Take a flashlight,Взять фонарик
 SHOP_ERR_TAPE,Keep enough for the tape: we need it.,Оставьте на скотч: без него никак.
+PROMPT_INSPECT,Look closer,Осмотреть
+ACT_INSPECT,Look the thing over,Осмотреть вещь
+UI_INSPECT_TURN,Turn it with the mouse. [{key}] puts it away.,Крутите мышью. [{key}] — убрать.
+UI_INSPECT_READ,[{key}] Read,[{key}] Прочитать

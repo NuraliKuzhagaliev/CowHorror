@@ -18,7 +18,10 @@ const PANIC_FROM: float = 70.0
 const CALM_PER_SECOND: float = 2.4
 const CALM_DELAY: float = 4.0
 ## Seconds at the very top before the heart gives out.
-const HEART_SECONDS: float = 12.0
+const HEART_SECONDS: float = 4.0
+## A fright that ends at the very top lets go after this long, unless something still holds it there: one scare alone
+## never kills.
+const TOP_DELAY: float = 1.5
 ## The strongest shield there can be (a share of every fright taken away), and the longest.
 const SHIELD_MAX: float = 0.5
 const SHIELD_MAX_SECONDS: float = 300.0
@@ -61,8 +64,9 @@ func add(amount: float) -> void:
 
 
 ## Advances time by `delta` seconds. `pressure` is the steady fear per second from the dark and from being hunted
-## (0 when there is none). True on the one tick when the heart gives out.
-func tick(delta: float, pressure: float) -> bool:
+## (0 when there is none), and it raises the fear no higher than `ceiling`. True on the one tick when the heart gives
+## out.
+func tick(delta: float, pressure: float, ceiling: float = MAXIMUM) -> bool:
 	if failed or delta <= 0.0:
 		return false
 	# Only the part of the tick the shield still covers counts less.
@@ -71,12 +75,12 @@ func tick(delta: float, pressure: float) -> bool:
 	shield_left = maxf(shield_left - delta, 0.0)
 	if shield_left <= 0.0:
 		shield_share = 0.0
-	if pressure > 0.0 and is_finite(pressure):
-		value = minf(value + pressure * felt_seconds, MAXIMUM)
+	if pressure > 0.0 and is_finite(pressure) and (value < ceiling or ceiling >= MAXIMUM):
+		value = minf(value + pressure * felt_seconds, ceiling)
 		_since_fright = 0.0
 	else:
 		_since_fright += delta
-		if _since_fright >= CALM_DELAY:
+		if _since_fright >= (TOP_DELAY if value >= MAXIMUM - 0.001 else CALM_DELAY):
 			value = maxf(value - CALM_PER_SECOND * delta, 0.0)
 	if value >= MAXIMUM - 0.001:
 		at_top += delta

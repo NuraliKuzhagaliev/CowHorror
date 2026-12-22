@@ -28,7 +28,7 @@ var _glow: StandardMaterial3D = _make_glow()
 func _physics_process(delta: float) -> void:
 	var blocked: bool = (
 		player.is_climbing or player.input_locked or player.is_dead or player.hiding.is_in_spot() or player.down_left > 0.0
-		or NotebookPanel.blocks_interaction()
+		or NotebookPanel.blocks_interaction() or (player.inspect != null and player.inspect.blocks_interaction())
 	)
 	focus = null if blocked else _find_interactable()
 	_highlight(_glowing(focus))
@@ -65,6 +65,9 @@ func _physics_process(delta: float) -> void:
 func _use(target: Interactable) -> void:
 	var reached: Vector3 = get_collision_point() if is_colliding() else (target.get_parent() as Node3D).global_position
 	(player.get_node(^"Sync") as PlayerSync).gesture(gesture_of(target), reached)
+	var item: WorldItem = target.get_parent() as WorldItem
+	if item != null and not item.data.is_lore and player.inspect != null:
+		player.inspect.expect(item)
 	if target.is_local or multiplayer.is_server():
 		target.interact(player)
 	else:
@@ -142,12 +145,16 @@ static func _glowing(target: Interactable) -> Node3D:
 	return body
 
 
-## A faint glow over the object in view, so that small things can be found.
+## A faint glow over the object in view, so that small things can be found. What can be taken has its rim all the time
+## (ItemAura) and only gets brighter.
 func _highlight(body: Node3D) -> void:
 	if body == _lit:
 		return
 	for target: Node3D in [_lit, body]:
 		if not is_instance_valid(target):
+			continue
+		if ItemAura.has(target):
+			ItemAura.set_focus(target, target == body)
 			continue
 		for mesh: Node in target.find_children("*", "MeshInstance3D", true, false):
 			(mesh as MeshInstance3D).material_overlay = _glow if target == body else null

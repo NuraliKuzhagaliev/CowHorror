@@ -572,17 +572,8 @@ func _go_over(team: Array[Player], delta: float) -> void:
 ## Host: the bridge has come down under them. The stress meter shows for the first time, and high.
 func _on_bridge_fell() -> void:
 	is_frightening = true
-	var stress: StressDirector = StressDirector.current
-	if stress == null:
-		return
-	# The stress system's own first showing, where it has one (branch v15-systems).
-	if stress.has_method(&"reveal"):
-		stress.call(&"reveal", BRIDGE_FEAR)
-		return
-	stress.active = true
-	for player: Player in Graybox.players(get_tree()):
-		var peer: int = player.get_multiplayer_authority()
-		stress.add_stress(peer, maxf(BRIDGE_FEAR - stress.value_of(peer), 0.0))
+	if StressDirector.current != null:
+		StressDirector.current.reveal(BRIDGE_FEAR)
 
 
 func _on_way_back_gone() -> void:

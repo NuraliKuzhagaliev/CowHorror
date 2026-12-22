@@ -78,6 +78,9 @@ func test_the_fingers_close_the_way_the_shape_asks() -> void:
 ## Every item that is carried has a hand worked out on its real model, for each hand that holds it.
 func test_every_item_has_a_baked_hand() -> void:
 	for data: ItemData in _all_items():
+		if data.is_lore:
+			# Looked over where it lies, never carried.
+			continue
 		var kind: StringName = ItemGrip.kind_of(data)
 		var grip: ItemGrip = ItemGrip.make(kind, _bounds(data))
 		for side: int in ([0, 1] if grip.two_handed() else [1]):

@@ -15,6 +15,7 @@ var _player: Player
 var _title: Label
 var _hand: Button
 var _grid: GridContainer
+var _always: Label
 var _help: Label
 
 
@@ -52,6 +53,9 @@ func _ready() -> void:
 	_grid.add_theme_constant_override(&"h_separation", 8)
 	_grid.add_theme_constant_override(&"v_separation", 8)
 	column.add_child(_grid)
+	_always = _label(column, 15, ACCENT)
+	_always.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_always.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_help = _label(column, 15, Color(0.7, 0.7, 0.7))
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	visible = false
@@ -163,7 +167,14 @@ func _fill() -> void:
 			cell.text = "—"
 			cell.disabled = true
 		_grid.add_child(cell)
+	_always.text = _always_line()
 	_help.text = _filled("UI_BACKPACK_HELP", key)
+
+
+## The lighter and the phone, which take no room, and the keys that light them.
+func _always_line() -> String:
+	var line: String = tr("UI_ALWAYS_WITH_YOU")
+	return line % [ControlBindings.label_of(&"flashlight"), ControlBindings.label_of(&"phone")] if line.count("%s") == 2 else line
 
 
 ## A translated line with its one blank filled; a missing translation (the bare key) is shown as it is.

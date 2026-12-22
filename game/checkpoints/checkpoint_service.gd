@@ -101,6 +101,8 @@ func is_quiet() -> bool:
 func reach(level: Node, checkpoint_id: String, spawn: Vector3, level_index: int) -> void:
 	if not multiplayer.is_server() or is_quiet() or last.get("checkpoint_id", "") == checkpoint_id:
 		return
+	if DeathDirector.current != null and DeathDirector.current.is_going_back():
+		return
 	if is_step_back(str(last.get("checkpoint_id", "")), checkpoint_id):
 		return
 	last = snapshot(level, checkpoint_id, spawn, level_index)
@@ -167,6 +169,8 @@ func restore(level: Node, save: Dictionary, with_story: bool = true) -> void:
 	if with_story and ChapterDirector.current != null:
 		ChapterDirector.current.restore(save["flags"] as Dictionary, int(save["seed"]))
 	_place_players(level, save)
+	if StressDirector.current != null:
+		StressDirector.current.calm_everybody()
 	last = save
 	if DeathDirector.current != null:
 		DeathDirector.current.apply_saved_dead()

@@ -9,10 +9,10 @@ const SECTION: String = "keys"
 ## What the controls screen lets the player change.
 const REBINDABLE: Array[StringName] = [
 	&"move_forward", &"move_back", &"move_left", &"move_right", &"sprint", &"crouch", &"jump", &"interact",
-	&"flashlight", &"drop_item", &"backpack", &"notebook", &"phone", &"push_to_talk", &"aim", &"reload", &"camera_mode",
+	&"flashlight", &"drop_item", &"backpack", &"inspect", &"notebook", &"phone", &"push_to_talk", &"aim", &"reload", &"camera_mode",
 ]
 ## Actions of the game that project.godot does not list, with their key (added at start, before the saved keys).
-const CODE_KEYS: Dictionary[StringName, Key] = {&"backpack": KEY_I}
+const CODE_KEYS: Dictionary[StringName, Key] = {&"backpack": KEY_I, &"inspect": KEY_X}
 ## Right stick looks around; these actions only exist for the pad.
 const LOOK_ACTIONS: Dictionary[StringName, Array] = {
 	&"look_left": [JOY_AXIS_RIGHT_X, -1.0], &"look_right": [JOY_AXIS_RIGHT_X, 1.0],

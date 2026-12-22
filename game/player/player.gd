@@ -121,6 +121,12 @@ var _last_floor_point: Vector3 = Vector3.ZERO
 var _climb: Tween
 var _spectated: Player
 
+## The beam of the flashlight they carry, and the lighter and the phone they always have.
+@onready var flashlight: Flashlight = %Flashlight
+@onready var pocket_light: PocketLight = PocketLight.create(self, %Head as Node3D)
+## Looking a thing over before the eyes; only the player at this machine has it, else null.
+var inspect: ItemInspect
+
 @onready var _head: Node3D = %Head
 @onready var _stamina: Stamina = %Stamina
 @onready var _stance: Stance = %Stance
@@ -145,6 +151,7 @@ func _ready() -> void:
 	_add_model(true)
 	(%Flashlight as Flashlight).spare_own_body(CharacterAnimator.OWN_BODY_LAYER)
 	_camera.make_current()
+	inspect = ItemInspect.create(self, _camera)
 	# The head follows the body by hand so that looking around has no delay.
 	_head.top_level = true
 	_head.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -298,6 +305,7 @@ func set_dead(dead: bool) -> void:
 		light.set_on(false)
 		light.locked_off = true
 		velocity = Vector3.ZERO
+		_stamina.forget_snacks()
 	else:
 		(%Flashlight as Flashlight).locked_off = false
 
@@ -318,6 +326,9 @@ func look(mouse_delta: Vector2) -> void:
 	if is_asleep:
 		return
 	var scale_factor: float = Settings.mouse_sensitivity * MOUSE_RADIANS_PER_PIXEL
+	if inspect != null and inspect.is_open():
+		inspect.turn(mouse_delta * scale_factor)
+		return
 	var vertical: float = -mouse_delta.y if Settings.invert_y else mouse_delta.y
 	turn_view(-mouse_delta.x * scale_factor, -vertical * scale_factor)
 
@@ -489,6 +500,7 @@ func respawn(at: Vector3) -> void:
 	_pitch = 0.0
 	rotation = Vector3.ZERO
 	hiding.reset()
+	_stamina.forget_snacks()
 	input_locked = false
 	if carrier != null:
 		put_down(at, 0.0)
@@ -623,13 +635,13 @@ func _wants_to_sprint(input: Vector2) -> bool:
 func _target_velocity(input: Vector2) -> Vector3:
 	if is_sprinting:
 		var direction: Vector3 = Vector3(input.x, 0.0, input.y).normalized()
-		return global_basis * direction * sprint_speed * inventory.speed_factor()
+		return global_basis * direction * sprint_speed * inventory.speed_factor() * _stamina.haste_factor()
 	var forward_factor: float = backward_factor if input.y > 0.0 else 1.0
 	var local: Vector3 = Vector3(input.x * strafe_factor, 0.0, input.y * forward_factor)
 	var speed: float = crouch_speed if _stance.is_crouched else walk_speed
 	if is_pushing():
 		speed *= BikePush.PACE
-	return global_basis * local * speed * inventory.speed_factor()
+	return global_basis * local * speed * inventory.speed_factor() * _stamina.haste_factor()
 
 
 func _apply_movement(input: Vector2, delta: float) -> void:
