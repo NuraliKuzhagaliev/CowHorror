@@ -173,6 +173,9 @@ func test_the_whole_repair_the_third_crank_and_the_gate_end_the_chapter() -> voi
 	for ram: int in GarageGate.HITS:
 		_level.garage_gate._apply_hits(ram + 1, true)
 	_level.gate.open()
+	await wait_physics_frames(3)
+	assert_false(farmer.is_at_the_last(), "with the truck still by the garage he does not run ahead to the gate")
+	truck.global_position = Vector3(141.5, 0.3, -70.0)
 	await wait_seconds(2.0)
 	assert_gt(farmer.global_position.x, FarmPickup.AT.x + 5.0, "he runs after them, nobody puts him there")
 	truck.release_rider(1)
@@ -256,6 +259,24 @@ func test_a_prisoner_who_leaves_the_game_leaves_an_open_cage() -> void:
 	assert_true(door.is_locked)
 	_level.cages._on_peer_left(7)
 	assert_false(door.is_locked)
+
+
+## All the parts were carried to the garage before the tarp came off: he is awake all the same.
+func test_the_last_part_during_the_meeting_wakes_the_farmer() -> void:
+	_player.global_position = FarmPickup.AT + Vector3(0.0, 0.3, 3.0)
+	_level.pickup._apply_uncovered()
+	_story()._enter(FarmsteadStory.Phase.MEETING)
+	_level.walk.play()
+	for step: FarmsteadRules.Step in [FarmsteadRules.Step.FUEL, FarmsteadRules.Step.BELT, FarmsteadRules.Step.KEYS, FarmsteadRules.Step.BATTERY,
+			FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.WHEEL_ON, FarmsteadRules.Step.JACK_DOWN]:
+		await _install(step)
+	assert_eq(_story().phase, FarmsteadStory.Phase.START)
+	assert_true(_level.hunters.farmer.is_active)
+	assert_false(_level.walk.is_playing)
+
+
+func test_the_point_in_the_corn_never_replaces_the_last_one() -> void:
+	assert_true(CheckpointService.is_step_back(FarmsteadStory.CP_START, "cp2_0"))
 
 
 func test_a_wrecked_truck_sends_the_team_back_to_the_checkpoint() -> void:

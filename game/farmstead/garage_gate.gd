@@ -49,6 +49,7 @@ static func create(level: Node3D, farm: Node3D) -> GarageGate:
 		var leaf: MeshInstance3D = FarmsteadKit.take(farm, piece)
 		leaf.transform = Transform3D(at.basis, at.origin - gate.position)
 		gate.add_child(leaf)
+		_make_two_sided(leaf)
 		gate._leaves.append(leaf)
 		gate._whole.append(leaf.mesh)
 		gate._yaw.append(leaf.rotation.y)
@@ -57,6 +58,17 @@ static func create(level: Node3D, farm: Node3D) -> GarageGate:
 	level.add_child(gate)
 	gate._show()
 	return gate
+
+
+## The corrugated sheets have one face each: from the cab the right leaf would not be there.
+static func _make_two_sided(leaf: MeshInstance3D) -> void:
+	var pieces: Array[Node] = leaf.find_children("*", "MeshInstance3D", true, false)
+	pieces.append(leaf)
+	for piece: MeshInstance3D in pieces:
+		for surface: int in piece.mesh.get_surface_count():
+			var paint: ShaderMaterial = piece.get_active_material(surface) as ShaderMaterial
+			if paint != null:
+				piece.set_surface_override_material(surface, PsxMaterial.two_sided(paint))
 
 
 func _ready() -> void:

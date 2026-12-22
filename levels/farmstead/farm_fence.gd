@@ -25,6 +25,7 @@ const GAP_HEIGHT: float = 1.18
 const WALL: String = "env_farm_fence"
 ## Before the gap, where the team stands when it gets off the bikes and where a restart at the fence puts it.
 const WAIT_OUT: float = 6.5
+const GAP_LIGHT: float = 5.0
 ## Riders get off this far in front of the fence.
 const DISMOUNT_OUT: float = 6.0
 ## Whoever is this near to the gap has come to the fence (FarmGapRule counts from then).
@@ -66,6 +67,7 @@ static func create(level: Node3D, farm: Node3D) -> FarmFence:
 	farm.add_child(fence)
 	_raise_the_lintel(farm)
 	fence._build_dismount(level)
+	fence._light_the_gap()
 	return fence
 
 
@@ -139,6 +141,20 @@ static func _raise_the_lintel(farm: Node3D) -> void:
 		(node as CollisionShape3D).shape = raised
 	if moved == 0:
 		push_error("FarmFence: no wall over the gap in '%s'" % WALL)
+
+
+## The tall lamp over the gap glows, but its light does not reach the ground: this is where it falls.
+func _light_the_gap() -> void:
+	var light: SpotLight3D = SpotLight3D.new()
+	light.name = "GapLight"
+	light.light_color = Color(1.0, 0.68, 0.36)
+	light.light_energy = GAP_LIGHT
+	light.spot_range = 9.0
+	light.spot_angle = 34.0
+	light.spot_attenuation = 0.8
+	add_child(light)
+	light.position = Vector3(GAP_AT.x + 0.8, 5.2, GAP_AT.y + 3.2)
+	light.look_at_from_position(light.position, Vector3(GAP_AT.x, 0.3, GAP_AT.y + 0.2))
 
 
 ## Riders get off before the fence; the bikes stay there.

@@ -30,6 +30,8 @@ const ROUNDS: Dictionary[String, StringName] = {
 	"farmer_patrol_": &"yard", "farmer_house_patrol_f1_": &"house", "farmer_house_patrol_f2_": &"house",
 	"farmer_hangar_patrol_": &"hangar", "marker_passage_house_cowshed": &"yard",
 }
+## From the leaves of the garage gate to the mesh on either side of them.
+const GATE_STEP: float = 0.9
 const COW_SPEED: float = 13.0
 const CATCH_REACH: float = 1.7
 ## She comes out of the corn about this far from the player, where nobody sees her, and gives up after so many seconds.
@@ -62,6 +64,7 @@ var cow: N1Zorka
 var stage: CowStage
 var farmer_map: RID
 var region: NavigationRegion3D
+var _garage_way: NavigationLink3D
 
 ## Host: who has been inside the fence (by peer). Whoever has not is still on the way in through the field.
 var _came_in: Dictionary[int, bool] = {}
@@ -108,6 +111,9 @@ func _bake(farm: Node3D, truck_at: Vector3) -> void:
 		if child is Node3D and not child is Door:
 			child.add_to_group(NAV_GROUP)
 	var only_for_the_bake: Array[StaticBody3D] = [_bake_box(farm, AABB(truck_at - Vector3(2.7, 0.0, 1.3), Vector3(5.4, 2.0, 2.6)))]
+	# The garage is baked with its gate shut; `_garage_way` leads through once it is broken.
+	var gate_at: Vector3 = SteppeKit.marker(farm, "marker_gate_ram_center")
+	only_for_the_bake.append(_bake_box(farm, AABB(gate_at - Vector3(0.2, 0.2, 2.5), Vector3(0.4, 2.8, 5.0))))
 	for step: AABB in KERB_STEPS:
 		only_for_the_bake.append(_bake_box(farm, step))
 	farmer_map = NavigationServer3D.map_create()
@@ -137,6 +143,19 @@ func _bake(farm: Node3D, truck_at: Vector3) -> void:
 		body.free()
 	for way: Rect2 in NARROW_WAYS:
 		_add_way(way)
+	_garage_way = NavigationLink3D.new()
+	_garage_way.name = "GarageWay"
+	_garage_way.enabled = false
+	_garage_way.start_position = gate_at + Vector3(-GATE_STEP, 0.1, 0.0)
+	_garage_way.end_position = gate_at + Vector3(GATE_STEP, 0.1, 0.0)
+	add_child(_garage_way)
+	_garage_way.set_navigation_map(farmer_map)
+
+
+## Whether he can go through the big gate of the garage (it is broken) or has to take the back door.
+func open_garage_way(open: bool) -> void:
+	if _garage_way.enabled != open:
+		_garage_way.enabled = open
 
 
 func _bake_box(farm: Node3D, space: AABB) -> StaticBody3D:
