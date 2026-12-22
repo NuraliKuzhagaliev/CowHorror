@@ -54,8 +54,10 @@ const ITEM_LIFT: float = 0.12
 const FRIEND_LENGTH: float = 1.8
 ## The keys hang by the bedroom door: a peg in the wall holds them (and holds them again after a checkpoint).
 const PEG: Vector3 = Vector3(0.16, 0.02, 0.14)
-## The threshold of the house is 0.4 m, more than anybody steps over: a board lies before it.
-const DOOR_STEP: AABB = AABB(Vector3(73.2, 0.1, -40.5), Vector3(0.45, 0.3, 1.4))
+## The thresholds of the house are 0.4 m, more than anybody steps over: a board lies before the main and the north door.
+const DOOR_STEPS: Array[AABB] = [
+	AABB(Vector3(73.2, 0.1, -40.5), Vector3(0.45, 0.3, 1.4)), AABB(Vector3(66.4, 0.1, -59.4), Vector3(1.4, 0.3, 0.55)),
+]
 ## The team's bikes stand at the start of the path through the corn.
 const BIKE_COUNT: int = 4
 
@@ -209,9 +211,10 @@ static func _around(area: Rect2, hole: Rect2) -> Array[Rect2]:
 func _build_door_step() -> void:
 	var body: StaticBody3D = StaticBody3D.new()
 	body.name = "DoorStep"
-	_add_box(body, DOOR_STEP)
 	farm.add_child(body)
-	Graybox.visual(body, DOOR_STEP.size, DOOR_STEP.get_center(), Color(0.2, 0.16, 0.12))
+	for step: AABB in DOOR_STEPS:
+		_add_box(body, step)
+		Graybox.visual(body, step.size, step.get_center(), Color(0.2, 0.16, 0.12))
 
 
 static func _add_box(body: StaticBody3D, box: AABB) -> void:
