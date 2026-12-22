@@ -57,10 +57,10 @@ func test_a_the_way_the_deck_moves() -> void:
 	assert_eq(BridgeCollapse.pose_at(BridgeCollapse.State.CREAKING, 9.0), Vector3.ZERO)
 	assert_eq(BridgeCollapse.pose_at(BridgeCollapse.State.FALLING, BridgeCollapse.DREAD), Vector3.ZERO, "first it only creaks")
 	assert_almost_eq(BridgeCollapse.pose_at(BridgeCollapse.State.FALLING, 60.0).x, full, 0.0001)
-	var settled: Vector3 = BridgeCollapse.pose_at(BridgeCollapse.State.SETTLED, 60.0)
-	assert_almost_eq(settled.y, 1.7, 0.0001, "the step behind them")
-	assert_almost_eq(settled.y + sin(settled.x) * BridgeCollapse.LENGTH, BridgeCollapse.TIP_DROP, 0.0001,
-		"the far end stays where it lies")
+	assert_almost_eq(BridgeCollapse.pose_at(BridgeCollapse.State.GONE, 0.0).x, full, 0.0001, "it goes on from where it lay")
+	var gone: Vector3 = BridgeCollapse.pose_at(BridgeCollapse.State.GONE, 60.0)
+	assert_almost_eq(gone.y, BridgeCollapse.HINGE_PLUNGE, 0.0001, "the near end is off its support")
+	assert_almost_eq(gone.y + sin(gone.x) * BridgeCollapse.LENGTH, BridgeCollapse.TIP_PLUNGE, 0.0001, "the far end is in the river")
 
 
 func test_b_it_stands_and_creaks_under_the_first_one() -> void:
@@ -106,7 +106,7 @@ func test_e_one_walks_over_the_fallen_end_without_a_jump() -> void:
 		assert_lt(way[index].y - way[index + 1].y, 0.75, "at %s" % RiversideKit.to_model(way[index]))
 
 
-func test_f_the_near_end_slides_off_when_all_are_over() -> void:
+func test_f_all_of_it_goes_down_when_all_are_over() -> void:
 	var friend: RoadFriend = _level.story.friend
 	friend.place(RiversideKit.to_world(AT_THE_END), 0.0)
 	for index: int in _level.BIKE_COUNT:
@@ -115,16 +115,16 @@ func test_f_the_near_end_slides_off_when_all_are_over() -> void:
 	await wait_seconds(BridgeCollapse.OVER_SECONDS + 0.6)
 	assert_false(_bridge.is_way_back_gone(), "he is still on the fallen side")
 	friend.place(RiversideKit.to_world(OVER + Vector3(0.0, 0.0, 3.0)), 0.0)
-	await wait_seconds(BridgeCollapse.OVER_SECONDS + BridgeCollapse.SETTLE + 0.8)
+	await wait_seconds(BridgeCollapse.OVER_SECONDS + BridgeCollapse.plunge_seconds() + 0.8)
 	assert_true(_bridge.is_way_back_gone())
-	var support: float = _ground(Vector3(1507.0, 10.6, -45.5))
-	var deck: float = _ground(Vector3(1507.0, 10.6, -41.5))
-	assert_between(support - deck, 1.3, 2.0, "the step (%.2f over %.2f)" % [support, deck])
-	assert_gt(_ground(AT_THE_END), 6.0, "the bridge is still there, crooked")
-	var from: Vector3 = RiversideKit.to_world(Vector3(1507.0, 10.0, -41.0))
-	var wall: Dictionary = _level.get_world_3d().direct_space_state.intersect_ray(
-		PhysicsRayQueryParameters3D.create(from + Vector3.UP * 2.0, from + Vector3.UP * 2.0 + Vector3(-5.0, 0.0, 0.0), 1))
-	assert_false(wall.is_empty(), "nobody climbs back")
+	assert_gt(_ground(Vector3(1507.0, 10.6, -46.5)), 9.0, "what stands on the near bank stands")
+	for z: float in [-40.0, -30.0, -20.0, -9.7, -3.0]:
+		assert_lt(_ground(Vector3(1504.4, 10.6, z)), 5.8, "nothing to walk on at %.1f" % z)
+	assert_gt(_ground(Vector3(1501.0, 8.0, 3.0)), 6.0, "the far part stands")
+	var back: Node = _level.find_child(BridgeCollapse.BACK_WALL, true, false)
+	for shape: Node in back.find_children("*", "CollisionShape3D", true, false):
+		assert_true((shape as CollisionShape3D).disabled, "no invisible wall behind them")
+	assert_gt(RiversideKit.to_model(_level.spawn_point).z, 20.0, "whoever leaves the map is put back on this bank")
 
 
 func test_g_a_bike_left_behind_comes_along() -> void:
