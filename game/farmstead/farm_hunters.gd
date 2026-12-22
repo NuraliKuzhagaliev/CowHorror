@@ -34,8 +34,11 @@ const ROUNDS: Dictionary[String, StringName] = {
 	"farmer_patrol_": &"yard", "farmer_house_patrol_f1_": &"house", "farmer_house_patrol_f2_": &"house",
 	"farmer_hangar_patrol_": &"hangar", "marker_passage_house_cowshed": &"yard", "farmer_ug_patrol_": &"under",
 }
-const GATE_WAY_HALF: float = 1.0
-const GATE_WAY_ASIDE: float = 1.6
+## From the leaves of the garage gate to the mesh on either side of them.
+const GATE_STEP: float = 0.9
+const GATE_MARK: String = "marker_gate_ram_center"
+## Beside the pit under the truck: once the tunnels are open there is no floor in the middle.
+const GATE_ASIDE: float = 1.6
 const COW_SPEED: float = 13.0
 const CATCH_REACH: float = 1.7
 ## She comes out of the corn about this far from the player, where nobody sees her, and gives up after so many seconds.
@@ -70,6 +73,7 @@ var farmer_map: RID
 var region: NavigationRegion3D
 var _farm: Node3D
 var _truck_at: Vector3
+var _garage_way: NavigationLink3D
 
 ## Host: who has been inside the fence (by peer). Whoever has not is still on the way in through the field.
 var _came_in: Dictionary[int, bool] = {}
@@ -128,6 +132,14 @@ func _bake(farm: Node3D, truck_at: Vector3) -> void:
 	region.navigation_mesh = _baked(NAV_HEIGHT, [])
 	for way: Rect2 in NARROW_WAYS:
 		_add_way(way)
+	var gate_at: Vector3 = SteppeKit.marker(farm, GATE_MARK)
+	_garage_way = NavigationLink3D.new()
+	_garage_way.name = "GarageWay"
+	_garage_way.enabled = false
+	_garage_way.start_position = gate_at + Vector3(-GATE_STEP, 0.1, GATE_ASIDE)
+	_garage_way.end_position = gate_at + Vector3(GATE_STEP, 0.1, GATE_ASIDE)
+	add_child(_garage_way)
+	_garage_way.set_navigation_map(farmer_map)
 
 
 ## Host: the ways underground are open (`crawls`) or shut again. He knows them from now on and creeps under what is a
@@ -143,6 +155,8 @@ func rebake(crawls: bool, gone: Array[StaticBody3D]) -> void:
 ## The doors stay out of the mesh (he opens them) and the truck is an obstacle where it stands.
 func _baked(height: float, gone: Array[StaticBody3D]) -> NavigationMesh:
 	var only_for_the_bake: Array[StaticBody3D] = [_bake_box(_farm, AABB(_truck_at - Vector3(2.7, 0.0, 1.3), Vector3(5.4, 2.0, 2.6)))]
+	# The garage is baked with its gate shut; `_garage_way` leads through once it is broken.
+	only_for_the_bake.append(_bake_box(_farm, AABB(SteppeKit.marker(_farm, GATE_MARK) - Vector3(0.2, 0.2, 2.5), Vector3(0.4, 2.8, 5.0))))
 	for step: AABB in KERB_STEPS:
 		only_for_the_bake.append(_bake_box(_farm, step))
 	var layers: PackedInt32Array = []
@@ -199,18 +213,10 @@ func _add_way(way: Rect2) -> void:
 	part.set_navigation_map(farmer_map)
 
 
-## The gate of the garage stands in his way until the truck has torn it open: then he goes through it as well. A link, so
-## that nothing is baked in that moment. Beside the pit, not over it.
-func add_way_through(gate: GarageGate) -> void:
-	var way: NavigationLink3D = NavigationLink3D.new()
-	way.name = "GarageGateWay"
-	way.enabled = false
-	add_child(way)
-	way.set_navigation_map(farmer_map)
-	var at: Vector3 = gate.global_position + Vector3(0.0, 0.1, GATE_WAY_ASIDE)
-	way.set_global_start_position(at - Vector3(GATE_WAY_HALF, 0.0, 0.0))
-	way.set_global_end_position(at + Vector3(GATE_WAY_HALF, 0.0, 0.0))
-	gate.hit.connect(func(_count: int) -> void: way.enabled = gate.is_broken)
+## Whether he can go through the big gate of the garage (it is broken) or has to take the back door.
+func open_garage_way(open: bool) -> void:
+	if _garage_way.enabled != open:
+		_garage_way.enabled = open
 
 
 func _mark(level: Node3D, farm: Node3D) -> void:

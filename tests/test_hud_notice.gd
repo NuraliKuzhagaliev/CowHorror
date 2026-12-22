@@ -92,7 +92,7 @@ func test_the_hud_shows_the_notebook_objective_and_the_host_hints() -> void:
 	assert_eq(card.waiting.map(func(entry: Dictionary) -> String: return entry["text"]), ["F2_OBJ_TRUCK", "F2_HINT_JACK_DOWN"])
 	card.advance(0.1, true, false)
 	Settings.choose_language("ru")
-	assert_eq((card.get_child(0).get_child(1) as Label).text, "Почините пикап фермера у гаража")
+	assert_eq((card.get_child(0).get_child(1) as Label).text, "Почините пикап фермера")
 	assert_string_contains((card.get_child(0).get_child(0) as Label).text, "Задание обновлено")
 
 
@@ -154,7 +154,7 @@ func test_what_the_stuck_team_and_the_driver_are_told() -> void:
 	assert_eq(FarmsteadRules.stuck_hint({}, true), "F2_HINT_TARP")
 	assert_eq(FarmsteadRules.stuck_hint({step.JACK_UP: true}, false), "F2_HINT_WHEEL_ON")
 	assert_eq(FarmsteadRules.stuck_hint({step.JACK_UP: true, step.WHEEL_ON: true}, false), "F2_HINT_JACK_DOWN")
-	assert_eq(FarmsteadRules.stuck_hint({}, false), "F2_HINT_FIND_BATTERY")
+	assert_eq(FarmsteadRules.stuck_hint({}, false), "F2_HINT_FIND_FUEL")
 	var all_in: Dictionary = {}
 	for value: int in step.values():
 		all_in[value] = true

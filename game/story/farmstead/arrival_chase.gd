@@ -1,0 +1,152 @@
+class_name ArrivalChase
+extends RefCounted
+## The way in through the corn at the start of chapter 2 (docs/story/SCRIPT_2026-12-22.md, "Arrival"): the chase of the
+## steppe goes on. The cow is behind the last of the team, never nearer than some metres; at the fence she stops and goes
+## off into the corn, and two seconds later her bell rings behind them. She takes nobody here: whoever stays outside is
+## the business of `FarmGapRule`. Host only, ticked by `FarmsteadStory`.
+
+## Her bell, from the corn behind them.
+signal rang(at: Vector3)
+
+enum State { WAIT, CHASE, STAND, LEAVING, DONE }
+
+const PATH: Array[String] = ["path_cow_arrive_01", "path_cow_arrive_02", "path_cow_arrive_03", "path_cow_arrive_04", "path_cow_arrive_05", "trigger_cow_stop_fence"]
+## She stands so far behind the last one at the start, and comes on when the first has gone this far or after so long.
+const BEHIND: float = 17.0
+## The invisible walls behind the start end the map for players; she comes out of the steppe through them.
+const EDGES: Array[String] = ["env_farm_bounds", "Walls"]
+const SETS_OUT_AFTER: float = 9.0
+const MOVED: float = 4.0
+## She closes up at a run to this distance; nearer than that she only creeps, and this near she waits.
+const KEEPS: float = 13.0
+const NEAREST: float = 9.0
+const CREEP: float = 1.4
+const ARRIVED: float = 2.0
+## At the fence: she stands and roars so long, goes, and the bell rings so long after.
+const STANDS: float = 2.4
+const BELL_AFTER: float = 2.0
+const ROAR_EVERY: float = 7.0
+
+var state: State = State.WAIT
+
+var _hunters: FarmHunters
+var _points: Array[Vector3] = []
+var _next: int = 0
+var _clock: float = 0.0
+var _roar_in: float = 2.0
+var _start: float = 0.0
+var _is_placed: bool = false
+
+
+func _init(hunters: FarmHunters, farm: Node3D) -> void:
+	_hunters = hunters
+	for mark: String in PATH:
+		_points.append(SteppeKit.marker(farm, mark))
+
+
+## The level begins (again). `is_over`: a checkpoint from after the arrival.
+func restart(is_over: bool) -> void:
+	state = State.DONE if is_over else State.WAIT
+	_clock = 0.0
+	_next = 0
+	_roar_in = 2.0
+	_is_placed = false
+
+
+func tick(delta: float, team: Array[Player]) -> void:
+	if state == State.DONE:
+		return
+	if _hunters.is_hunting():
+		# The minute at the gap is over: she is the rule's now.
+		state = State.DONE
+		return
+	var behind: Array[Player] = team.filter(func(player: Player) -> bool: return not player.is_dead and not FarmFence.is_inside(player.global_position))
+	_clock += delta
+	match state:
+		State.WAIT:
+			_wait(team, behind)
+		State.CHASE:
+			_chase(delta, behind)
+		State.STAND:
+			if _clock >= STANDS:
+				_go_off()
+		State.LEAVING:
+			if _clock >= BELL_AFTER:
+				state = State.DONE
+				rang.emit(_points[_points.size() - 1] + Vector3(7.0, 1.0, 8.0))
+
+
+func _wait(team: Array[Player], behind: Array[Player]) -> void:
+	if behind.is_empty():
+		# Nobody is left outside to run after: she must not stand on the track for ever.
+		if _is_placed:
+			_hunters.stage.cut()
+		state = State.DONE
+		return
+	if not _is_placed:
+		_start = _last_z(team)
+		_is_placed = _place(behind)
+		return
+	var first: float = behind.reduce(func(least: float, player: Player) -> float: return minf(least, player.global_position.z), INF)
+	if _clock >= SETS_OUT_AFTER or _start - first > MOVED:
+		_hunters.stage.let_go()
+		_hunters.cow.voice.speak(&"cow_roar")
+		_enter(State.CHASE)
+
+
+## Behind the screen of the loading: on the trampled track, behind the last one.
+func _place(behind: Array[Player]) -> bool:
+	var last: float = _last_z(behind)
+	if last < _points[1].z:
+		# Not the start of the level (a test, a restart at the fence): she is not here.
+		state = State.DONE
+		return true
+	var at: Vector3 = _hunters.stage.ground_at(Vector3(_points[0].x, 1.5, last + BEHIND))
+	if not at.is_finite():
+		return false
+	for edge: String in EDGES:
+		for body: Node in _hunters.get_parent().find_children(edge, "StaticBody3D", true, false):
+			_hunters.cow.add_collision_exception_with(body)
+	_hunters.stage.cut_to(at, behind[0].global_position)
+	return true
+
+
+static func _last_z(players: Array[Player]) -> float:
+	return players.reduce(func(most: float, player: Player) -> float: return maxf(most, player.global_position.z), -INF)
+
+
+func _chase(delta: float, behind: Array[Player]) -> void:
+	var cow: N1Zorka = _hunters.cow
+	while _next < _points.size() and cow.global_position.z < _points[_next].z + ARRIVED:
+		_next += 1
+	if _next >= _points.size() or behind.is_empty():
+		cow.bellow()
+		cow.voice.speak(&"cow_roar")
+		_enter(State.STAND)
+		return
+	_roar_in -= delta
+	if _roar_in <= 0.0:
+		_roar_in = ROAR_EVERY
+		cow.voice.speak(&"cow_roar")
+	var gap: float = INF
+	for player: Player in behind:
+		gap = minf(gap, Vector2(player.global_position.x - cow.global_position.x, player.global_position.z - cow.global_position.z).length())
+	if gap < NEAREST:
+		cow.hold()
+	else:
+		cow.drive_to(_points[_next], pace(gap))
+
+
+## How fast she comes on with the nearest of them so far ahead: she closes up, she does not catch.
+static func pace(gap: float) -> float:
+	return clampf(remap(gap, KEEPS, KEEPS + 8.0, CREEP, FarmHunters.COW_SPEED), CREEP, FarmHunters.COW_SPEED)
+
+
+func _go_off() -> void:
+	_hunters.stage.leave()
+	_enter(State.LEAVING)
+
+
+func _enter(next: State) -> void:
+	state = next
+	_clock = 0.0

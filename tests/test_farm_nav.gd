@@ -55,3 +55,24 @@ func test_he_gets_to_the_places_of_the_story() -> void:
 
 func test_he_does_not_get_out_through_the_gap() -> void:
 	assert_gt(_gap_to(SteppeKit.marker(_level.farm, "marker_fence_crawl_out")), 0.9)
+
+
+## Shut, the big gate of the garage is a wall for him: he goes round to the back door. Broken, he goes straight in.
+func test_he_goes_through_the_garage_gate_only_when_it_is_broken() -> void:
+	var gate: Vector3 = _level.garage_gate.global_position
+	var out: Vector3 = gate + Vector3(4.0, 0.1, 0.0)
+	assert_gt(_way_length(out, IN_THE_GARAGE[1]), 20.0, "round the garage")
+	_level.hunters.open_garage_way(true)
+	await wait_until(func() -> bool: return _way_length(out, IN_THE_GARAGE[1]) < 14.0, 3.0)
+	assert_lt(_way_length(out, IN_THE_GARAGE[1]), 14.0, "through the gate")
+	_level.hunters.open_garage_way(false)
+	await wait_until(func() -> bool: return _way_length(out, IN_THE_GARAGE[1]) > 20.0, 3.0)
+	assert_gt(_way_length(out, IN_THE_GARAGE[1]), 20.0, "a checkpoint shuts it again")
+
+
+func _way_length(from: Vector3, to: Vector3) -> float:
+	var way: PackedVector3Array = NavigationServer3D.map_get_path(_level.hunters.farmer_map, from, to, true)
+	var length: float = 0.0
+	for index: int in range(1, way.size()):
+		length += way[index].distance_to(way[index - 1])
+	return length if not way.is_empty() and way[way.size() - 1].distance_to(to) < 1.0 else INF

@@ -13,6 +13,10 @@ const GRATE_FOOT: Vector3 = Vector3(78.35, -2.98, -88.55)
 const GRATE_POINT: Vector3 = Vector3(78.4, -2.45, -88.55)
 const GRATE_FALL_SECONDS: float = 0.45
 ## Where the team gets up when it fails down there: between the cages and the grate.
+## Both between the last part (cp2_5) and the start (cp2_6). Numbers, so that the point in the corn (cp2_0) never
+## replaces them.
+const CP_BASEMENT: String = "cp2_51"
+const CP_KEY: String = "cp2_52"
 const SPAWN_BELOW: Vector3 = Vector3(81.0, -2.85, -92.5)
 const CRAWLS: String = "zone_crawl_*"
 ## Hiding places under the ground: marker -> the way out of it (degrees), its size and the height of the eyes in it.
@@ -154,12 +158,12 @@ func _physics_process(delta: float) -> void:
 	if _story.phase == FarmsteadStory.Phase.BASEMENT and _is_somebody_out():
 		_story.out_of_basement()
 		_story.narrator.player_line("F2_GRP_KEY_GONE", FarmPickup.AT)
-		_save("cp2_key", FarmsteadStory.SPAWN_BY_TRUCK)
+		_save(CP_KEY, FarmsteadStory.SPAWN_BY_TRUCK)
 
 
 func _on_all_taken() -> void:
 	_story.captured_all()
-	_save("cp2_basement", SPAWN_BELOW)
+	_save(CP_BASEMENT, SPAWN_BELOW)
 
 
 func _save(id: String, spawn: Vector3) -> void:
