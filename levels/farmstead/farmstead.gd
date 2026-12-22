@@ -103,7 +103,7 @@ func _ready() -> void:
 	_build_body_of_the_friend()
 	hunters = FarmHunters.create(self, farm, FarmPickup.AT)
 	cages = FarmCages.create(self, farm)
-	carry = FarmCarry.create(self, hunters.farmer, cages, narrator)
+	carry = FarmCarry.create(self, hunters.farmer, cages)
 	hunters.farmer.throat.watch_lamps(farm)
 	heads = CarcassHeads.create(self, farm)
 	walk = SackWalk.new()

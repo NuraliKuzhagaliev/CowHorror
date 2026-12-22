@@ -613,7 +613,7 @@ func _hold_caught(delta: float) -> void:
 		super._hold_caught(delta)
 		return
 	if carry.is_choking():
-		_face(carry.choke.front() * Vector3(1.0, 0.0, 1.0), delta, TURN_WALKING if carry.choke.wants_words() else TURN_RUNNING)
+		_face(carry.choke.front() * Vector3(1.0, 0.0, 1.0), delta, TURN_RUNNING)
 		return
 	var to: Vector3 = carry.seat.ground.origin
 	match carry.phase:
