@@ -77,6 +77,10 @@ const EMPTY_BIKE_MASS: float = 15.0
 const MSG_BIKES_BROKEN: String = "MSG_BIKES_BROKEN"
 const BROKEN_TELL_REACH: float = 2.6
 const BROKEN_TELL_EVERY_MS: int = 20000
+## `hold_back` lapses this long after the host's last word of it, and says why no more often than this.
+const HELD_SECONDS: float = 0.8
+const HELD_TELL_SECONDS: float = 10.0
+const MSG_WAIT_FOR_TEAM: String = "MSG_WAIT_FOR_TEAM"
 
 @export var kind: Kind = Kind.BIKE
 @export var max_speed: float = 14.0
@@ -106,6 +110,11 @@ var tyres: BikeTyres
 var balance: BikeBalance = BikeBalance.new(randf() * 60.0)
 var _one_hand_told: bool = false
 var _bump_clock: float = 0.0
+## The driver's peer: the host's limit along a direction (`hold_back`), the time left of it and until it is told again.
+var _held_to: float = INF
+var _held_way: Vector3 = Vector3.FORWARD
+var _held_left: float = 0.0
+var _held_tell_clock: float = 0.0
 ## The fastest this vehicle went lately, as this peer saw it (fades at RECENT_FADE m/s²): what the host checks a claimed
 ## hit against, since a pose sent after the hit may arrive before the word of it.
 var recent_speed: float = 0.0
@@ -612,12 +621,15 @@ func _simulate(delta: float) -> void:
 	# A bike feels the slope it is on: slower up a hill, a little faster down one (VehicleRules.bike_slope_top).
 	var rise: float = slope_rise() * signf(speed) if kind == Kind.BIKE else 0.0
 	var top: float = VehicleRules.bike_slope_top(max_speed, rise) if kind == Kind.BIKE else max_speed
+	var held: float = _held_top(steer, throttle, rider, delta)
+	top = minf(top, held)
 	# The pedals never add speed above the slope's top; what the bike already has the slope takes away (bike_on_slope).
 	speed = next_speed(speed, throttle, brake, delta, acceleration, maxf(top, absf(speed)), reverse_speed, braking, BikeTyres.ROLL_OUT if is_flat else drag)
 	if kind == Kind.BIKE:
 		speed = VehicleRules.bike_on_slope(speed, rise, max_speed, delta)
 		top = maxf(top, max_speed)
 	speed = cap_speed(speed, surface_speed_cap(kind, surface, top * (BikeBalance.PACE if one_handed else 1.0)), delta)
+	speed = cap_speed(speed, held, delta)
 	if _sputter > 0.0:
 		# The engine coughs its last: the speed fades to nothing.
 		speed = cap_speed(speed, 0.0, delta)
@@ -705,6 +717,34 @@ func roll(at_speed: float) -> void:
 func _set_rolling(at_speed: float) -> void:
 	if multiplayer.get_remote_sender_id() in [0, 1] and is_finite(at_speed):
 		speed = clampf(at_speed, 0.0, max_speed)
+
+
+## Host: for the next moment the rider gets no faster than `limit` (m/s) along `way`: they are far ahead of their team. Said
+## again a few times a second for as long as it holds.
+func hold_back(limit: float, way: Vector3) -> void:
+	if multiplayer.is_server() and driver() != 0:
+		_set_held.rpc_id(driver(), limit, way)
+
+
+@rpc("any_peer", "call_local", "unreliable_ordered")
+func _set_held(limit: float, way: Vector3) -> void:
+	if multiplayer.get_remote_sender_id() in [0, 1] and is_finite(limit) and way.is_finite():
+		_held_to = maxf(limit, 0.0)
+		_held_way = way
+		_held_left = HELD_SECONDS
+
+
+## The driver's peer: the top speed `hold_back` leaves in the direction the bike rolls; INF when nobody holds it.
+func _held_top(steer: float, throttle: float, rider: Player, delta: float) -> float:
+	_held_left = maxf(_held_left - delta, 0.0)
+	_held_tell_clock = maxf(_held_tell_clock - delta, 0.0)
+	if _held_left <= 0.0 or speed < -0.1 or throttle < 0.0:
+		return INF
+	var held: float = VehicleRules.held_top(_held_to, -global_basis.z, _held_way, steer)
+	if held < 1.0 and throttle > 0.0 and rider != null and _held_tell_clock <= 0.0:
+		_held_tell_clock = HELD_TELL_SECONDS
+		rider.message_requested.emit(MSG_WAIT_FOR_TEAM)
+	return held
 
 
 ## True while somebody walks this bike.
