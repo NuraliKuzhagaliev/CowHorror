@@ -12,6 +12,8 @@ signal fade_changed(to_black: bool, seconds: float)
 signal restart_requested
 ## Host only, permanent death only: every player is dead. The chapter plays its ending (STATIC) and finishes the game.
 signal team_wiped
+## Every peer: this one is dead and somebody else lives on.
+signal friend_died(character: int)
 
 ## From a death to the start of the reload: the scene is black by then.
 const SCENE_SECONDS: float = DeathScene.SHOT_SECONDS + DeathScene.BLACK_SECONDS
@@ -38,6 +40,8 @@ var _failing: bool = false
 var _is_restarting: bool = false
 ## Host: a save is being entered; the way back ends when `restored` is called.
 var _is_restoring: bool = false
+## Host: peer -> the flashlight they had when they died. It comes back with them: nobody gets up in the dark.
+var _torches: Dictionary[int, WorldItem] = {}
 
 
 ## How many deaths send a team of this size back: all of them.
@@ -63,6 +67,7 @@ func kill(peer_id: int) -> void:
 	var player: Player = _player_of(peer_id)
 	if player == null or player.is_dead or is_doomed or _failing:
 		return
+	_remember_torch(player)
 	player.inventory.drop_all()
 	# A dead driver must not keep steering, and the seat is free for the living.
 	var ride: Vehicle = Vehicle.of_peer(peer_id, get_tree())
@@ -76,6 +81,7 @@ func kill(peer_id: int) -> void:
 		_lose_the_team(player)
 	else:
 		player.show_message("MSG_DEAD_WAITS")
+		_tell_of_death.rpc(player.character)
 
 
 ## Host only: this player goes down and nothing else happens, even if it was the last one: for a story that puts the
@@ -98,6 +104,7 @@ func reset() -> void:
 	if not multiplayer.is_server():
 		return
 	_wiped = false
+	_torches.clear()
 	if is_going_back() and not _is_restarting:
 		# Somebody reloads by hand while the scene still runs: its own restart must not come on top.
 		_session += 1
@@ -167,6 +174,21 @@ func revive_all(spawn: Vector3) -> void:
 		if player.is_dead:
 			_apply_dead.rpc(player.get_multiplayer_authority(), false)
 			player.respawn.rpc_id(player.get_multiplayer_authority(), spawn + Vector3.RIGHT * SPAWN_SPACING * slot)
+			_give_torch_back(player)
+	_torches.clear()
+
+
+func _remember_torch(player: Player) -> void:
+	var torch: WorldItem = player.inventory.best_torch()
+	if torch != null:
+		_torches[player.get_multiplayer_authority()] = torch
+
+
+## Not when a friend has taken it meanwhile.
+func _give_torch_back(player: Player) -> void:
+	var torch: WorldItem = _torches.get(player.get_multiplayer_authority()) as WorldItem
+	if is_instance_valid(torch) and torch.state == WorldItem.State.IN_WORLD:
+		player.inventory.pick_up(torch)
 
 
 func dead_count() -> int:
@@ -257,6 +279,11 @@ func _fail_team() -> void:
 		_is_restoring = false
 		_apply_doom.rpc(false)
 		_apply_fade.rpc(false)
+
+
+@rpc("authority", "call_local", "reliable")
+func _tell_of_death(character: int) -> void:
+	friend_died.emit(character)
 
 
 @rpc("authority", "call_local", "reliable")

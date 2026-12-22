@@ -57,6 +57,36 @@ func test_the_next_checkpoint_raises_the_dead_and_the_save_counts() -> void:
 	assert_eq(_players[0].collision_layer, Player.PLAYER_LAYER | Player.BODY_LAYER)
 
 
+func test_whoever_gets_up_has_their_flashlight_back_and_the_friends_heard_of_it() -> void:
+	await _team(2)
+	watch_signals(_director)
+	var torch: WorldItem = (load("res://game/items/world_item.tscn") as PackedScene).instantiate() as WorldItem
+	torch.data = load("res://game/items/data/flashlight.tres") as ItemData
+	add_child_autofree(torch)
+	_players[0].inventory.pick_up(torch)
+	await wait_physics_frames(2)
+	_director.kill(1)
+	assert_signal_emitted_with_parameters(_director, "friend_died", [_players[0].character])
+	assert_eq(torch.state, WorldItem.State.IN_WORLD, "it lies by the body")
+	_director.on_checkpoint(Vector3(20.0, 0.1, 0.0))
+	assert_true(_players[0].inventory.carries(torch))
+
+
+func test_a_flashlight_a_friend_has_taken_stays_theirs() -> void:
+	await _team(2)
+	var torch: WorldItem = (load("res://game/items/world_item.tscn") as PackedScene).instantiate() as WorldItem
+	torch.data = load("res://game/items/data/flashlight.tres") as ItemData
+	add_child_autofree(torch)
+	_players[0].inventory.pick_up(torch)
+	await wait_physics_frames(2)
+	_director.kill(1)
+	_players[1].inventory.pick_up(torch)
+	await wait_physics_frames(2)
+	_director.on_checkpoint(Vector3(20.0, 0.1, 0.0))
+	assert_false(_players[0].inventory.carries(torch))
+	assert_true(_players[1].inventory.carries(torch))
+
+
 func test_when_the_last_living_one_leaves_the_dead_go_back() -> void:
 	await _team(2)
 	watch_signals(_director)

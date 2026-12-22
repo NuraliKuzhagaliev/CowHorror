@@ -80,6 +80,7 @@ BARK_SANDBOX_TEST_TIM,Four numbers. Easy.,Четыре цифры. Легко.
 BARK_SANDBOX_TEST_ALI,I should write this down.,Надо это записать.
 BARK_SANDBOX_TEST_DAN,Okay. Remember that.,Ладно. Запоминаем.
 BARK_SANDBOX_TEST_KIR,A code. Of course.,Код. Ну конечно.
+MSG_FRIEND_DIED,%s is dead and will be back at the next checkpoint.,Погибает %s. Следующая контрольная точка вернёт погибших.
 MSG_DEAD_WAITS,You will get up at the next checkpoint.,Вы встанете на следующей контрольной точке.
 MSG_CHECKPOINT,Checkpoint,Контрольная точка
 MSG_NO_SAVE,No save yet.,Сохранения пока нет.

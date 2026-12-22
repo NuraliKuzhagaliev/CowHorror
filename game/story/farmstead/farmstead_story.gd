@@ -24,6 +24,8 @@ const OBJECTIVES: Dictionary[Phase, String] = {
 ## The key of the last checkpoint, before the drive out.
 ## A number, so that the point in the corn (cp2_0) never replaces it.
 const CP_START: String = "cp2_6"
+## He is home and the search begins: whoever the cow got outside the fence is back for it.
+const CP_SEARCH: String = "cp2_10"
 ## The team is in when somebody is this far inside the fence (z).
 const YARD_Z: float = -1.5
 ## With the tarp off and nobody in the cab the truck counts as seen after so long.
@@ -40,8 +42,10 @@ const PADLOCK_EVERY: float = 20.0
 const COMES_EVERY: float = 5.0
 ## A wreck or an empty tank: so long to see it, then back to the checkpoint.
 const LOST_AFTER: float = 3.0
+## Inside the gate, beside the way of the truck.
+const GET_UP_AT_GATE: Vector3 = Vector3(-7.0, 0.3, 2.4)
 ## By the back door of the garage, where the truck stands.
-const SPAWN_BY_TRUCK: Vector3 = Vector3(86.0, 0.35, -69.5)
+const SPAWN_BY_TRUCK: Vector3 = Vector3(85.6, 0.35, -69.5)
 ## With every part in, the way to start it is told sooner than the usual ten minutes of a step.
 const CRANK_HINT_AFTER: float = 180.0
 
@@ -92,6 +96,7 @@ func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> v
 	_finale.driven_off.connect(_finish)
 	_gate.may_open = func() -> bool: return phase >= Phase.START
 	_garage.broken.connect(_on_garage_open)
+	_gate.opened.connect(_on_gate_open)
 	add_to_group(&"stateful")
 	_hunters.farmer.is_out_of_play = _cages.is_held
 	_hunters.corn_warned.connect(_on_corn)
@@ -209,6 +214,7 @@ func _meet(team: Array[Player]) -> void:
 	for player: Player in team:
 		if player.global_position.distance_to(_walk.global_position) <= SEEN_BY_HIM and not player.hiding.is_hidden():
 			_drop_the_sack()
+			_save(CP_SEARCH)
 			return
 
 
@@ -219,10 +225,17 @@ func _drop_the_sack() -> void:
 	_begin_search(at)
 
 
+## Host: the way out is open: the dead need not wait for the next chapter.
+func _on_gate_open() -> void:
+	if multiplayer.is_server() and DeathDirector.current != null and DeathDirector.current.dead_count() > 0:
+		DeathDirector.current.on_checkpoint(_gate.global_position * Vector3(1.0, 0.0, 1.0) + GET_UP_AT_GATE)
+
+
 ## On every peer (each walks him itself); the host goes on with the story.
 func _on_sack_delivered() -> void:
 	if multiplayer.is_server() and phase == Phase.MEETING:
 		_begin_search(FarmHunters.REST_AT)
+		_save(CP_SEARCH)
 
 
 func _begin_search(farmer_at: Vector3) -> void:

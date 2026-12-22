@@ -283,6 +283,38 @@ func test_the_point_in_the_corn_never_replaces_the_last_one() -> void:
 	assert_true(CheckpointService.is_step_back(FarmsteadStory.CP_START, "cp2_0"))
 
 
+func test_the_start_of_the_search_is_a_checkpoint() -> void:
+	var service: CheckpointService = add_child_autofree(CheckpointService.new())
+	_story()._enter(FarmsteadStory.Phase.MEETING)
+	_story()._on_sack_delivered()
+	assert_eq(service.last.get("checkpoint_id", ""), FarmsteadStory.CP_SEARCH)
+	assert_false(CheckpointService.is_step_back(FarmsteadStory.CP_SEARCH, "cp2_1"), "the first part saves after it")
+	assert_true(CheckpointService.is_step_back(FarmsteadStory.CP_SEARCH, "cp2_0"))
+
+
+func test_four_can_get_up_by_the_truck_and_at_the_gate() -> void:
+	var gate: Vector3 = _level.story._gate.global_position * Vector3(1.0, 0.0, 1.0) + FarmsteadStory.GET_UP_AT_GATE
+	for place: Vector3 in [FarmsteadStory.SPAWN_BY_TRUCK, gate]:
+		for slot: int in 4:
+			var at: Vector3 = place + Vector3.RIGHT * DeathDirector.SPAWN_SPACING * slot
+			assert_true(_player.fits_at(at), "%s, slot %d" % [at, slot])
+			assert_eq(FarmsteadRules.corn_at(at), FarmsteadRules.Corn.SAFE)
+
+
+func test_the_open_gate_raises_the_dead() -> void:
+	var friend: Player = PLAYER.instantiate()
+	friend.name = "2"
+	add_child_autofree(friend)
+	friend.global_position = _player.global_position + Vector3.RIGHT * 2.0
+	await wait_physics_frames(2)
+	_story()._enter(FarmsteadStory.Phase.ESCAPE)
+	DeathDirector.current.kill(1)
+	assert_eq(DeathDirector.current.dead_count(), 1)
+	_story()._gate.open()
+	await wait_physics_frames(2)
+	assert_eq(DeathDirector.current.dead_count(), 0)
+
+
 func test_a_wrecked_truck_sends_the_team_back_to_the_checkpoint() -> void:
 	watch_signals(DeathDirector.current)
 	_story()._begin_search(FarmHunters.REST_AT)

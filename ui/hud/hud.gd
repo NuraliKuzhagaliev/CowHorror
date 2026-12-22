@@ -181,6 +181,13 @@ func _watch_deaths() -> void:
 	if DeathDirector.current != _watched_deaths and DeathDirector.current != null:
 		_watched_deaths = DeathDirector.current
 		_watched_deaths.fade_changed.connect(_on_fade)
+		_watched_deaths.friend_died.connect(_on_friend_died)
+
+
+## The living may be in the middle of a chase: a word, nothing more.
+func _on_friend_died(character: int) -> void:
+	if _player != null and not _player.is_dead:
+		show_message("MSG_FRIEND_DIED", [PlayerRegistry.CHARACTERS[character]])
 
 
 func _on_fade(to_black: bool, seconds: float) -> void:
