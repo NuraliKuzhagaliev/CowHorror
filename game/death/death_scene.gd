@@ -15,6 +15,7 @@ const EYE_HEIGHT: float = 2.1
 const EYE_BACK: float = 1.9
 const WALL_GAP: float = 0.25
 const FOV: float = 60.0
+const LIGHT_ENERGY: float = 1.4
 ## The body lies on its side a hand's height above the ground.
 const LIE_HEIGHT: float = 0.18
 
@@ -78,6 +79,13 @@ static func fallen(extra: Dictionary) -> Node3D:
 	clips.play(&"crouch_idle")
 	clips.seek(0.0, true)
 	clips.pause()
+	# Cold and weak, from above: enough to see who it is in any dark.
+	var moon: OmniLight3D = OmniLight3D.new()
+	moon.light_color = Color(0.62, 0.72, 0.95)
+	moon.light_energy = LIGHT_ENERGY
+	moon.omni_range = 4.5
+	moon.position = Vector3(0.4, 1.9, 0.5)
+	root.add_child(moon)
 	return root
 
 

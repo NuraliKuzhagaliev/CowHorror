@@ -11,7 +11,7 @@ const NODE_NAME: String = "PocketLight"
 const MSG_NO_SIGNAL: String = "MSG_NO_SIGNAL"
 const IDS: Dictionary[Kind, StringName] = {Kind.LIGHTER: ItemCatalog.LIGHTER, Kind.PHONE: ItemCatalog.PHONE}
 const COLOURS: Dictionary[Kind, Color] = {Kind.LIGHTER: Color(1.0, 0.66, 0.32), Kind.PHONE: Color(0.62, 0.85, 0.72)}
-const ENERGIES: Dictionary[Kind, float] = {Kind.LIGHTER: 0.9, Kind.PHONE: 0.6}
+const ENERGIES: Dictionary[Kind, float] = {Kind.LIGHTER: 1.3, Kind.PHONE: 0.8}
 const RANGES: Dictionary[Kind, float] = {Kind.LIGHTER: 5.0, Kind.PHONE: 4.0}
 ## Where the light stands from the eyes: ahead and to the side of what the hand holds, so the hand is lit too.
 const PLACE: Vector3 = Vector3(0.12, -0.12, -0.55)

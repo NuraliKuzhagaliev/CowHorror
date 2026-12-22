@@ -132,11 +132,14 @@ func refill(amount: float) -> void:
 func _burn_out() -> void:
 	set_on(false)
 	_player.show_message(MSG_DEAD)
-	_report_dead.rpc_id(1)
+	_report_dead.rpc()
 
 
 @rpc("authority", "call_local", "reliable")
 func _report_dead() -> void:
+	# The last charge packets are unreliable: nobody may find a glimmer left in it.
+	_set_charge(0.0)
+	_synced_charge = charge
 	if multiplayer.is_server() and FlashlightSpares.current != null and not _player.is_dead:
 		FlashlightSpares.current.battery_dead(_player.global_position)
 

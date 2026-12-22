@@ -35,7 +35,7 @@ var is_reading: bool = false
 var _pivot: Node3D
 var _label: Node3D
 var _light: OmniLight3D
-## What is looked at: the held item (closes when it leaves the hand), or the thing that stays in the world.
+## What is looked at: what the player carries (closes when it is gone), or the thing that stays in the world.
 var _item: WorldItem
 var _source: Node3D
 var _expected: WorldItem
@@ -93,7 +93,7 @@ func facing() -> float:
 	return _label.global_basis.z.normalized().dot((global_position - _label.global_position).normalized())
 
 
-## The player pressed E on this item: it opens when it has reached the hand.
+## The player pressed E on this item: it opens when it has reached the hand or, with the hand full, the backpack.
 func expect(item: WorldItem) -> void:
 	if _seen.has(item.data.resource_path) or not _is_free():
 		return
@@ -179,7 +179,7 @@ func press() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	_wait_for_the_hand(delta)
+	_wait_for_the_item(delta)
 	if not is_open():
 		if InputMap.has_action(ACTION) and Input.is_action_just_pressed(ACTION) and _is_free() and not NotebookPanel.blocks_interaction():
 			var held: WorldItem = player.inventory.held_item()
@@ -200,23 +200,23 @@ func _physics_process(delta: float) -> void:
 		press()
 
 
-func _wait_for_the_hand(delta: float) -> void:
+func _wait_for_the_item(delta: float) -> void:
 	if _expected == null:
 		return
 	_expect_left -= delta
 	if not is_instance_valid(_expected) or _expect_left <= 0.0 or _is_moving():
 		_expected = null
-	elif player.inventory.held_item() == _expected:
+	elif player.inventory.carries(_expected):
 		var item: WorldItem = _expected
 		_expected = null
 		open_item(item)
 
 
-## The thing is still in the hand, or still lies where it was.
+## The player still has the thing, or it still lies where it was.
 func _is_there() -> bool:
 	if _source != null:
 		return is_instance_valid(_source) and _source.is_inside_tree()
-	return _item == null or (is_instance_valid(_item) and player.inventory.held_item() == _item)
+	return _item == null or (is_instance_valid(_item) and player.inventory.carries(_item))
 
 
 func _is_moving() -> bool:

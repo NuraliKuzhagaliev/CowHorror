@@ -2039,7 +2039,7 @@ func _pick_language(menu: SettingsMenu, code: String) -> void:
 	row.item_selected.emit(index)
 
 
-## Two players on the farm: the client is caught. Both see the body on the ground, the black screen, and both stand at
+## Two players in the village: the client is caught. Both see the body on the ground, the black screen, and both stand at
 ## the checkpoint again, alive, with the goal.
 func net_caught() -> void:
 	if not await bot.wait_for(func() -> bool: return Net.registry.entries.size() == 2, 20.0, "two players in the lobby"):
@@ -2049,8 +2049,8 @@ func net_caught() -> void:
 	await bot.wait(1.0)
 	var is_host: bool = bot.role == "host"
 	if is_host:
-		bot.main.call(&"_start_chapter", 2)
-	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory and bot.player() != null, 30.0, "farm on both")
+		bot.main.call(&"_start_chapter", 3)
+	await bot.wait_for(func() -> bool: return bot.level() != null and bot.level().scene_file_path.contains("n3_village") and bot.player() != null, 30.0, "village on both")
 	await bot.wait(4.0)
 	var hud: Hud = bot.main.get_node(^"%Hud") as Hud
 	var fade: ColorRect = hud.get_node(^"%Fade") as ColorRect
@@ -2792,21 +2792,23 @@ func _turn_label() -> void:
 		await bot.wait(0.03)
 
 
-## The things of the v15 script in the night steppe: the rim, the looking over, the three lights, the backpack.
+## The things of the v15 script in the night village: the rim, the looking over, the three lights, the backpack.
 func items_look() -> void:
-	var s: SteppeStory = await _jump_to_steppe()
-	await bot.wait(6.0)
+	await bot.click("MENU_SOLO")
+	await bot.wait(1.0)
+	bot.main.call(&"_start_chapter", 3)
+	await bot.wait_for(func() -> bool: return bot.level() != null and bot.level().scene_file_path.contains("n3_village") and bot.player() != null, 40.0, "village")
+	await bot.wait(5.0)
 	var me: Player = bot.player()
-	if me.vehicle != null:
-		me.vehicle.release_rider(1)
-	await bot.wait(0.5)
-	s.set_physics_process(false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	me.set_pitch(-0.6)
+	bot.teleport(Vector3(0.0, 0.1, 418.0))
+	await bot.wait(0.5)
+	me.set_pitch(-0.9)
 	var row: PackedStringArray = ["tape", "water", "energy_drink", "chocolate", "dog_food", "bike_pump", "flashlight"]
 	var laid: Array[WorldItem] = []
 	for i: int in row.size():
-		laid.append(await _give(row[i], 1.5, (i - 3) * 0.32))
+		laid.append(await _give(row[i], 1.0, (i - 3) * 0.24))
+		bot.log_("%s lies at %.3f, model %s" % [row[i], laid[i].global_position.y, laid[i].model_bounds()])
 	bot.shot("rim_dark")
 	await bot.tap(&"flashlight")
 	await bot.wait(0.6)
@@ -2870,3 +2872,64 @@ func items_look() -> void:
 	StressDirector.current.add_stress(1, 80.0)
 	await bot.wait(0.5)
 	bot.shot("stress_80")
+
+
+## Two players face to face in the village: each sees the other's lighter, then phone, then flashlight; the client's
+## burned-out flashlight stays dead on the host; the client looks over what it took.
+func net_lights() -> void:
+	if not await bot.wait_for(func() -> bool: return Net.registry.entries.size() == 2, 20.0, "two players in the lobby"):
+		return
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 30.0, "riverside on both")
+	await bot.wait(1.0)
+	var is_host: bool = bot.role == "host"
+	if is_host:
+		bot.main.call(&"_start_chapter", 3)
+	await bot.wait_for(func() -> bool: return bot.level() != null and bot.level().scene_file_path.contains("n3_village") and bot.player() != null, 30.0, "village on both")
+	await bot.wait(5.0)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var me: Player = bot.player()
+	var other: Player = Graybox.players(bot.get_tree()).filter(func(p: Player) -> bool: return p != me)[0]
+	bot.teleport(Vector3(0.0, 0.1, 418.0 if is_host else 415.6))
+	await bot.wait(1.5)
+	bot.look_at_point(other.global_position + Vector3.UP * 1.1)
+	await bot.tap(&"flashlight")
+	await bot.wait(1.0)
+	_check("other_lighter", other.pocket_light.kind == PocketLight.Kind.LIGHTER)
+	bot.shot("other_lighter")
+	await bot.tap_key(KEY_Q)
+	await bot.wait(1.0)
+	_check("other_phone", other.pocket_light.kind == PocketLight.Kind.PHONE)
+	bot.shot("other_phone")
+	var torches: Array[Node] = bot.level().find_children("Kit_flashlight_*", "WorldItem", true, false)
+	_check("kit", torches.size() == 2, str(torches.size()))
+	var mine: WorldItem = torches[0 if is_host else 1] as WorldItem
+	# One after the other: they lie a hand apart, and two bodies push each other away.
+	if not is_host:
+		await bot.wait(4.0)
+	bot.teleport(mine.global_position + Vector3(0.0, 0.1, 0.9))
+	await bot.wait(0.6)
+	bot.look_at_point(mine.global_position)
+	await bot.wait(0.4)
+	await bot.tap(&"interact")
+	_check("looks", await bot.wait_for(func() -> bool: return me.inspect.is_open(), 2.0, "inspection"))
+	bot.shot("inspect_flashlight")
+	await bot.tap(&"interact")
+	await bot.wait(0.6)
+	bot.teleport(Vector3(0.0, 0.1, 418.0 if is_host else 415.6))
+	await bot.wait(1.0)
+	if is_host:
+		await bot.wait(4.0)
+	bot.look_at_point(other.global_position + Vector3.UP * 1.1)
+	await bot.tap(&"flashlight")
+	await bot.wait(1.0)
+	_check("other_torch", other.flashlight.is_on)
+	bot.shot("other_torch")
+	if not is_host:
+		me.flashlight.call(&"_set_charge", 0.004)
+	await bot.wait(3.0)
+	var burned: WorldItem = torches[1] as WorldItem
+	_check("burned_out", is_zero_approx(burned.charge), "%.3f" % burned.charge)
+	_check("host_still_lit", (me if is_host else other).flashlight.is_on)
+	_check("client_dark", not (other if is_host else me).flashlight.is_on)
+	await bot.wait(1.0)

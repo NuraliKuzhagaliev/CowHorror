@@ -74,6 +74,16 @@ func test_the_first_step_puts_it_away() -> void:
 	assert_false(_player.inspect.is_open())
 
 
+func test_with_the_hand_full_it_is_looked_over_all_the_same() -> void:
+	_player.inventory.pick_up(_item("tape"))
+	var water: WorldItem = _item("water")
+	_player.inspect.expect(water)
+	_player.inventory.pick_up(water)
+	await wait_physics_frames(2)
+	assert_ne(_player.inventory.held_item(), water)
+	assert_true(_player.inspect.shows(water))
+
+
 func test_a_thing_that_leaves_the_hand_closes_it() -> void:
 	var tape: WorldItem = _item("tape")
 	_player.inventory.pick_up(tape)
