@@ -467,7 +467,12 @@ func net_death() -> void:
 	await bot.mount()
 	await bot.go([TO_THE_TURN[0]] if is_host else [bot.marker("marker_bikes_parked") + Vector3(14.0, 0.0, 0.0)], 3.0, false, Callable(), 12.0)
 	if is_host:
+		# He waits ahead of the friend: she takes the nearest one, and then has one rider left to run after.
+		bot.release_all()
+		await bot.wait_for(func() -> bool: return Graybox.players(bot.get_tree()).size() < 2, 60.0, "the friend is dead")
+		bot.log_("CHASE after the death: %s" % SteppeChase.Phase.find_key(s.chase.phase))
 		await bot.go(TO_THE_TURN + marks(THROUGH_THE_CORN), 3.0, false, func() -> bool: return bot.story() != s, 15.0)
+		bot.log_("CHASE at the end: %s, lamps %d" % [SteppeChase.Phase.find_key(s.chase.phase) if is_instance_valid(s) else "-", s.chase.lamps_burst if is_instance_valid(s) else -1])
 	else:
 		bot.release_all()
 		await bot.wait_for(func() -> bool: return bot.player().is_dead, 40.0, "she has me")
