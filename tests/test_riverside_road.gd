@@ -106,6 +106,8 @@ func test_the_toilet_door_opens() -> void:
 		assert_not_null(door, door_name)
 		if door == null:
 			continue
+		assert_true(door.is_locked, "locked until the cashier bursts out of it")
+		door.lock(false)
 		var panel: Node3D = door.get_node(^"Panel") as Node3D
 		var middle: Vector3 = panel.global_position
 		var through: Vector3 = panel.global_basis.z

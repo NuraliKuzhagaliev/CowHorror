@@ -18,6 +18,14 @@ Tests: `test_station_shop`, `test_shop`, `test_riverside_story`, `test_riverside
 | TO_BRIDGE, CROSSING | On foot past the blocks, the creak, the end of the near side drops, everybody runs, it slides off. Checkpoint `cp1_1_b` | Everybody is over and Arman is on his bike |
 | TO_SKIP, SKIP | Down the old road; beep, black, "Evening" | `level_requested(SteppeStory.LEVEL_INDEX)`: the steppe level goes on with its own checkpoint `cp1_2` |
 
+When something goes wrong
+- One death does not bring the team back (owner, 2026-12-22): the dead get up at the next checkpoint, and every "is everybody
+  here" counts the living only. Whoever falls with the bridge gets up at `cp1_2`, after the second time skip.
+- The tape is never lost: before `cp1_1_b` and before the second time skip a paid tape nobody living carries goes to one of them
+  (`AzsShop.hand_over_tape`, "You dropped the tape").
+- With nobody left inside while the bill is open, Arman pays after 6 s and brings the tape out; the door is free again.
+- Whoever had unpaid things when the cashier came out is brought back in, however far they got.
+
 Rules of the shop
 - One purse of 1200 for the team (`ShopLedger.purse`). The bill can never be more than the purse, and the price of the tape is
   kept back until one is taken, so the bill can always be paid.

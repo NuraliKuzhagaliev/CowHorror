@@ -205,12 +205,77 @@ func request_pay() -> void:
 	paid.emit(player)
 
 
-## Host: the friend settles the bill for everybody (nobody came to the till for long).
+## Host: the friend settles the bill for everybody (nobody came to the till for long, or nobody is left in the shop).
+## Whatever has become of the tape meanwhile, one goes onto the bill, and to one of the team.
 func pay_for_all() -> void:
-	if not multiplayer.is_server() or ledger.pay() != "":
+	if not multiplayer.is_server():
+		return
+	var slot: int = ShopGoods.ALL.find(ShopGoods.REQUIRED)
+	var fetched: int = -1 if ledger.has_tape() else ledger.take(slot)
+	if ledger.pay() != "":
 		return
 	_publish()
+	if fetched >= 0:
+		_give(_pools[ShopGoods.REQUIRED][fetched] as WorldItem, Graybox.players(get_tree()))
 	paid.emit(null)
+
+
+## Does this player carry something that is still on the bill?
+func owes(player: Player) -> bool:
+	for slot: int in ShopGoods.ALL.size():
+		var pool: Array = _pools[ShopGoods.ALL[slot]]
+		for index: int in pool.size():
+			var item: WorldItem = pool[index] as WorldItem
+			if (ledger.where(slot, index) == ShopLedger.Where.UNPAID and item.state == WorldItem.State.HELD
+					and item.holder_id == player.get_multiplayer_authority()):
+				return true
+	return false
+
+
+## Host: for so many seconds nothing is put back on its shelf (the cashier is about to catch whoever runs with it).
+func look_away(seconds: float) -> void:
+	_watch_clock = seconds
+
+
+## Host: the paid tape lies about somewhere (dropped, or its carrier died or left) and nobody living has one: it goes to
+## one of `team`. True when it had to.
+func hand_over_tape(team: Array[Player]) -> bool:
+	if not multiplayer.is_server() or team.is_empty():
+		return false
+	if team.any(func(player: Player) -> bool: return ItemCatalog.carried(player, ItemCatalog.TAPE) != null):
+		return false
+	var slot: int = ShopGoods.ALL.find(ShopGoods.REQUIRED)
+	var pool: Array = _pools[ShopGoods.REQUIRED]
+	for index: int in pool.size():
+		var item: WorldItem = pool[index] as WorldItem
+		if ledger.where(slot, index) == ShopLedger.Where.PAID and item.state == WorldItem.State.IN_WORLD:
+			_give(item, team)
+			return true
+	return false
+
+
+## Host: the team has left the shop for good: what gets lost from now on comes back to `at` (world), not to its shelf.
+func move_home(at: Vector3) -> void:
+	for pool: Array in _pools.values():
+		for item: WorldItem in pool:
+			item.home = at
+
+
+## Into the hands of the first who has room; with all full, the first puts something down for it.
+func _give(item: WorldItem, team: Array[Player]) -> void:
+	if team.is_empty():
+		return
+	var to: Player = team[0]
+	for player: Player in team:
+		if has_room(player.inventory.model, item.data.is_heavy):
+			to = player
+			break
+	if not has_room(to.inventory.model, item.data.is_heavy):
+		var things: Array[WorldItem] = to.inventory.backpack_items()
+		if not things.is_empty():
+			things[0].release(to.global_position + Vector3.UP * 0.6, Vector3.ZERO)
+	item.release(to.global_position + Vector3.UP * 0.6, Vector3.ZERO)
+	to.inventory.pick_up(item)
 
 
 ## A peer at the till gives one of the unpaid goods back.
@@ -242,7 +307,12 @@ func _customer() -> Player:
 ## An unpaid thing that is still whole goes back (what was eaten or burnt stays on the bill).
 func _put_back(slot: int, index: int) -> bool:
 	var item: WorldItem = _pools[ShopGoods.ALL[slot]][index] as WorldItem
-	return item.state != WorldItem.State.CONSUMED and not item.is_burning() and ledger.put_back(slot, index)
+	if item.state == WorldItem.State.CONSUMED or item.is_burning() or not ledger.put_back(slot, index):
+		return false
+	if item.charge < 1.0:
+		# The next one buys a full flashlight.
+		item._apply_charge.rpc(1.0)
+	return true
 
 
 ## Nothing unpaid goes out of the shop, in hands, in a backpack or through the air.

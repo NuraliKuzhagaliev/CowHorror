@@ -35,6 +35,8 @@ const TALK_SECONDS: float = 13.0
 ## At the till he asks for the money this often; after this long the friend pays for everybody.
 const PAY_NAG_EVERY: float = 18.0
 const PAY_LIMIT: float = 120.0
+## ... and this long when nobody is left in the shop.
+const OUTSIDE_LIMIT: float = 6.0
 const PAID_SECONDS: float = 3.5
 const CHECK_TIMEOUT: float = 40.0
 ## Lines of the first ride: metres of his route, and the key. Between the last two the team passes the bench (BenchCouple).
@@ -154,7 +156,7 @@ var collapse: BridgeCollapse:
 	set(value):
 		collapse = value
 		collapse.frightened.connect(_on_bridge_fell)
-		collapse.way_back_gone.connect(func() -> void: narrator.say(SPEAKER, "FR_NO_WAY_BACK"))
+		collapse.way_back_gone.connect(_on_way_back_gone)
 ## Host: from the fall of the bridge on this level frightens (StressDirector asks).
 var is_frightening: bool = false
 
@@ -176,6 +178,8 @@ var _shop_step: int = 0
 var _step_time: float = 0.0
 var _nag_at: float = 0.0
 var _is_tape_seen: bool = false
+## Host: how long nobody has been in the shop while the bill is open.
+var _outside_for: float = 0.0
 var _said: int = 0
 var _is_bridge_seen: bool = false
 
@@ -267,7 +271,7 @@ func tick(delta: float) -> void:
 		Phase.TALK:
 			_talk(team)
 		Phase.PAYING:
-			_paying()
+			_paying(team, delta)
 		Phase.PAID:
 			if phase_time >= PAID_SECONDS:
 				_go_to_toilet(PackedVector3Array([WAY_TO_WAIT[2], WAY_TO_WAIT[1], WAY_TO_WAIT[0]]))
@@ -319,6 +323,7 @@ func tick(delta: float) -> void:
 		Phase.SKIP:
 			if phase_time >= SKIP_AFTER_SECONDS and _level.has_method(&"cut_to_steppe"):
 				phase_time = -INF
+				_keep_the_tape(team)
 				_level.call(&"cut_to_steppe")
 
 
@@ -386,6 +391,9 @@ func _resume_at_the_station() -> void:
 	scare.skip()
 	var parked: Vector3 = on_ground([PARKING])[0]
 	friend.dismount(Transform3D(Basis(Vector3.UP, PI), parked))
+	friend.film(true)
+	if not ArmanReel.has(ArmanReel.GAS_STATION):
+		footage.film_clip(ArmanReel.GAS_STATION, CLIP_SECONDS)
 	friend.place(on_ground([WAY_IN[0]])[0], PI)
 	_go(WAY_IN.slice(0, AT_DOOR_INDEX + 1), WALK_SPEED, Phase.TO_DOOR)
 
@@ -397,16 +405,20 @@ func _resume_at_the_bridge() -> void:
 	_level.call(&"back_to", BEFORE_BRIDGE)
 	scare.skip()
 	friend.mount()
+	friend.film(true)
 	friend.place(RiversideKit.to_world(ROUTE_OVER[0]), 0.0)
-	_cross()
+	# Not saved here: the save this comes from is only being put back, nobody has their things in hand yet.
+	_cross(false)
 
 
-func _cross() -> void:
+func _cross(is_saved: bool = true) -> void:
+	if is_saved:
+		_keep_the_tape(Graybox.players(get_tree()))
 	friend.walk_bike(true)
 	narrator.say(SPEAKER, "FR_WALK")
 	_go(ROUTE_OVER, PUSH_SPEED, Phase.CROSSING)
 	var service: CheckpointService = CheckpointService.current
-	if service != null:
+	if service != null and is_saved:
 		service.reach(_level, BRIDGE_CHECKPOINT, RiversideKit.to_world(BEFORE_BRIDGE + Vector3(-2.5, 0.4, -2.0)), LEVEL_INDEX)
 
 
@@ -568,6 +580,18 @@ func _on_bridge_fell() -> void:
 		stress.add_stress(peer, maxf(BRIDGE_FEAR - stress.value_of(peer), 0.0))
 
 
+func _on_way_back_gone() -> void:
+	narrator.say(SPEAKER, "FR_NO_WAY_BACK")
+	if shop != null:
+		shop.move_home(RiversideKit.to_world(BridgeCollapse.HILL_FOOT) + Vector3.UP * 0.5)
+
+
+## Host: the next chapter of the ride needs the tape: whoever carried it may be dead or gone, or has dropped it.
+func _keep_the_tape(team: Array[Player]) -> void:
+	if shop != null and shop.hand_over_tape(team):
+		narrator.say(SPEAKER, "FR_TAPE_BACK")
+
+
 func _nag(delta: float) -> void:
 	_hurry_clock -= delta
 	if _hurry_clock <= 0.0 and not _is_couple_heard():
@@ -624,7 +648,8 @@ func _shopping(team: Array[Player], delta: float) -> void:
 		var out: Vector3 = RiversideKit.to_world(WAY_TO_WAIT[0])
 		if friend.global_position.distance_to(out) >= WC_CLEAR:
 			_enter(Phase.CAUGHT)
-			scare.catch_them()
+			shop.look_away(CashierScare.run_seconds() + 0.5)
+			scare.catch_them(team.filter(shop.owes))
 
 
 func _next_shop_step() -> void:
@@ -659,15 +684,22 @@ func _talk(team: Array[Player]) -> void:
 
 func _on_cashier_at_counter() -> void:
 	shop.open_till(true)
+	cashier.is_waiting_for_money = true
+	_outside_for = 0.0
 	_nag_at = 1.0
 	_enter(Phase.PAYING)
 
 
-## They stay in until the bill is paid; when nobody comes to the till for long, he pays it himself.
-func _paying() -> void:
-	if phase_time >= PAY_LIMIT:
+## They stay in until the bill is paid; when nobody comes to the till for long, he pays it himself. Soon when nobody
+## is left inside (the others stand before the locked door).
+func _paying(team: Array[Player], delta: float) -> void:
+	var is_empty: bool = not team.any(func(player: Player) -> bool: return shop.is_inside(player.global_position))
+	_outside_for = _outside_for + delta if is_empty else 0.0
+	if phase_time >= PAY_LIMIT or _outside_for >= OUTSIDE_LIMIT:
 		narrator.say(SPEAKER, "FR_I_PAY")
 		shop.pay_for_all()
+		# Nothing may keep the door shut after that.
+		_on_paid()
 	elif phase_time >= _nag_at:
 		_nag_at = phase_time + PAY_NAG_EVERY
 		cashier.say("CS_PAY")
@@ -677,6 +709,7 @@ func _on_paid() -> void:
 	if phase != Phase.PAYING:
 		return
 	shop_door.lock(false)
+	cashier.is_waiting_for_money = false
 	narrator.say(CashierNpc.SPEAKER, "CS_FREE", CashierNpc.COLOUR)
 	_enter(Phase.PAID)
 

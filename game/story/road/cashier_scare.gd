@@ -54,6 +54,8 @@ var _mist: CPUParticles3D
 var _skins: Array[Array] = []
 var _lamps: Dictionary[Light3D, float] = {}
 var _is_black: bool = false
+## Host: who made for the door with unpaid things: they are brought back in, however far they have got.
+var _caught: Array[Player] = []
 ## What has been done once in this state (the slam, the end of it).
 var _done: int = 0
 
@@ -88,10 +90,11 @@ func _ready() -> void:
 
 # ---- the host ---------------------------------------------------------------------------------------------
 
-## Host: out he comes.
-func catch_them() -> void:
+## Host: out he comes, for these players.
+func catch_them(runners: Array[Player] = []) -> void:
 	if not multiplayer.is_server() or state != State.AWAY:
 		return
+	_caught = runners
 	_shop_door.lock(true)
 	_wc_door.lock(false)
 	_wc_door.swing(true, _run[0], Door.SLAM_SECONDS)
@@ -191,7 +194,8 @@ func _stop_them(at: Vector3) -> void:
 		var local: Vector3 = _station.to_local(player.global_position)
 		var near: bool = Vector2(player.global_position.x - at.x, player.global_position.z - at.z).length() < PERSONAL
 		var in_the_door: bool = Vector2(local.x - RUN[4].x, local.z - RUN[4].z).length() < 1.3 and local.z > RUN[4].z
-		if near or in_the_door:
+		var ran_out: bool = _caught.has(player) and local.z > RUN[4].z
+		if near or in_the_door or ran_out:
 			TeamPatience.bring(player, _station.to_global(INSIDE + Vector3(0.5 * number, 0.1, -0.3)), PathWalker.yaw_of(player.global_position - at))
 			number += 1
 

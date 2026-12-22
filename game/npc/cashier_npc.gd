@@ -30,6 +30,8 @@ var animation: AnimationPlayer
 var next_line: int = 0
 ## The man without his place.
 var figure: Node3D
+## Host: the bill is open: no small talk.
+var is_waiting_for_money: bool = false
 var is_at_counter: bool = true
 var register: MeshInstance3D
 
@@ -139,6 +141,9 @@ func is_busy() -> bool:
 ## Host.
 func _on_used(player: Player) -> void:
 	if not multiplayer.is_server() or is_busy():
+		return
+	if is_waiting_for_money:
+		say("CS_PAY")
 		return
 	if next_line < LINES.size():
 		say(LINES[next_line])

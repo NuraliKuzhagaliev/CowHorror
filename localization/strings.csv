@@ -215,6 +215,7 @@ FR_TAPE_HINT,"Take duct tape. If a tyre goes out there, nobody will help us.","�
 FR_JUST_GO,Still nobody. We could just walk out...,Так никого и нет. Можно просто уйти...
 FR_HERO_EXCUSE,"We called, nobody came! We were going to leave the money!","Мы звали, никто не вышел! Мы хотели деньги оставить!"
 FR_EXCUSE,"Honest! The note said five minutes, we waited!","Честно! В записке пять минут, мы ждали!"
+FR_TAPE_BACK,"You dropped the tape. Here, take it.","Вы скотч обронили. Держите."
 FR_I_PAY,"Give it here, I will pay for everybody.","Давайте сюда, я за всех заплачу."
 FR_TOILET,"Free at last. Wait for me, I will be quick.","Наконец-то свободно. Подождите, я быстро."
 CS_HEY,STOP!,СТОЯТЬ!

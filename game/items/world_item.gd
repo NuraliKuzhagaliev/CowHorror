@@ -62,7 +62,8 @@ var _grip: ItemGrip
 
 
 func _ready() -> void:
-	home = position
+	# In the world: the parent may be a turned and moved map piece.
+	home = global_position
 	add_to_group(GROUP)
 	add_to_group(&"stateful")
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -217,6 +218,9 @@ func set_dormant(on: bool) -> void:
 		return
 	dormant = on
 	if on:
+		# What burns or has a lit fuse is put out: it must not go off while it is shut away.
+		_fuse_id += 1
+		extinguish()
 		_leave_hands()
 		state = State.IN_WORLD
 		holder_id = 0
