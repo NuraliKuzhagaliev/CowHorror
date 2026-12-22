@@ -47,3 +47,23 @@ TREE_ANSWER_3,"He-e-elp...","Помоги-и-ите..."
 ROAD_OBJ_TYRES,"Mend the tyres: tape, lighter, pump.","Починить шины: скотч, зажигалка, насос."
 ROAD_OBJ_CAMERA,"Find what Arman left at the tree.","Найти, что осталось от Армана у дерева."
 ROAD_OBJ_BIKES,"Run back to the bikes!","Бегом обратно к великам!"
+CAM_TITLE,FILES,ФАЙЛЫ
+CAM_TEAM_TAPE,OUR TAPE (%d),НАША КАССЕТА (%d)
+CAM_DAMAGED,The file is damaged.,Файл повреждён.
+CAM_DAMAGED_SHORT,DAMAGED,ПОВРЕЖДЁН
+CAM_HINT_LIST,W / S: choose   click: open   Esc: close,W / S: выбрать   клик: открыть   Esc: закрыть
+CAM_HINT_FILE,A / D: next file   click or Esc: back,A / D: соседний файл   клик или Esc: назад
+CAM_NOTE_MOV_0036,Filmed from behind the tree. A scream. The camera falls. Fast steps.,Снято из-за дерева. Крик. Камера падает. Быстрые шаги.
+CAM_NOTE_IMG_0035,They have no idea I am filming.,"Они и не знают, что я снимаю."
+CAM_NOTE_MOV_0034,The bridge behind us. Everybody talks at once.,Мост позади. Все говорят разом.
+CAM_NOTE_IMG_0033,Closed. We go anyway.,Закрыто. Всё равно едем.
+CAM_NOTE_IMG_0032,Good boy.,Хороший пёс.
+CAM_NOTE_MOV_0031,After the shop. Somebody is still shaking.,После магазина. Кого-то до сих пор трясёт.
+CAM_NOTE_IMG_0030,"Gas station. Tape, food, and go.","Заправка. Скотч, еда — и вперёд."
+CAM_NOTE_IMG_0029,Last normal photo.,Последнее нормальное фото.
+CAM_NOTE_IMG_0028,"Everybody came. Under the bridge, like we agreed.","Все пришли. Под мостом, как договаривались."
+CAM_NOTE_MOV_0026,Under the bridge. Arman explains the plan.,Под мостом. Арман объясняет план.
+CAM_NOTE_IMG_0025,Lights in the corn. There is no village here.,Огни в кукурузе. Тут нет никакой деревни.
+CAM_NOTE_IMG_0024,The tree. Everybody says it happens near the tree.,"Дерево. Все говорят, это происходит у дерева."
+CAM_NOTE_IMG_0021,Our way out of the city.,Наша дорога из города.
+CAM_NOTE_IMG_0019,Bridge lights. Nobody believes me about the steppe yet.,Огни моста. Про степь мне пока никто не верит.

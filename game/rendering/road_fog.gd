@@ -22,7 +22,7 @@ const SKY_AFFECT: Vector2 = Vector2(0.12, 1.0)
 ## How far it parts (0 as thick as the place has it, 1 gone).
 const CLEAR_NONE: float = 0.0
 ## While the friend is taken: thin enough to see him dragged off to the thorns.
-const CLEAR_TAKING: float = 0.42
+const CLEAR_TAKING: float = 0.28
 const CLEAR_COW: float = 0.62
 const CLEAR_ALL: float = 0.9
 ## The lights of the farm are not seen through more than this.

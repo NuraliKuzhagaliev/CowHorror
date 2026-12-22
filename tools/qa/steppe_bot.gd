@@ -186,6 +186,38 @@ func tape(s: SteppeStory) -> void:
 	bot.log_("the camcorder is an item: %s; on the reel: %s" % [not s.clues.item.dormant, ArmanReel.count(ArmanReel.BEHIND_THE_TREE)])
 	await _fetch(s.clues.item)
 	bot.shot("camcorder_in_hand")
+	await look_at_the_files()
+
+
+## The files on the camcorder: the list, his last recording, a photo, a damaged file, the last row.
+func look_at_the_files() -> void:
+	await bot.tap(&"use_item")
+	await bot.wait(0.6)
+	bot.shot("files_list")
+	await bot.tap(&"use_item")
+	await bot.wait(6.0)
+	bot.shot("files_video")
+	for index: int in 8:
+		await bot.tap(&"move_right")
+		await bot.wait(0.15)
+	await bot.wait(0.4)
+	bot.shot("files_photo")
+	await bot.tap(&"use_item")
+	for index: int in 9:
+		await bot.tap(&"move_back")
+		await bot.wait(0.15)
+	bot.shot("files_list_end")
+	await bot.tap(&"use_item")
+	await bot.wait(0.4)
+	bot.shot("files_damaged")
+	await bot.tap(&"use_item")
+	await bot.wait(0.2)
+	await bot.tap(&"use_item")
+	await bot.wait(0.2)
+	await bot.tap(&"use_item")
+	bot.log_("after the files: locked %s" % bot.player().input_locked)
+	if bot.player().input_locked:
+		await bot.tap(&"ui_cancel")
 
 
 func back_to_the_bikes(s: SteppeStory) -> void:

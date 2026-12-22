@@ -194,6 +194,9 @@ func _physics_process(delta: float) -> void:
 			meter.at_top = 0.0
 			meter.tick(delta, 0.0)
 			continue
+		if TapeLog.current != null and TapeLog.current.is_watching(peer):
+			# Nobody dies of fear over the files of the camera; it goes on growing all the same.
+			meter.at_top = 0.0
 		if meter.tick(delta, _pressure(player, team)):
 			_heart_gives_out(peer)
 	_send_clock -= delta

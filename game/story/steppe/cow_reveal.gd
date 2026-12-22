@@ -14,7 +14,7 @@ const GROW_AT: float = 2.4
 const OVER_AT: float = 5.4
 const GROW_SECONDS: float = 1.8
 ## The view narrows to this on her (degrees): she stands thirty metres off.
-const VIEW: float = 30.0
+const VIEW: float = 25.0
 ## The lamp over her burns bright and steady while she stands there, and a red glow lies on her claws.
 const LAMP_HEIGHT: float = 7.6
 const LAMP_COLOUR: Color = Color(1.0, 0.66, 0.34)
@@ -53,7 +53,7 @@ static func create(parent: Node, cow: N1Zorka, stage: CowStage, fog: RoadFog, lo
 	made._narrator = narrator
 	made._stand = SteppeKit.marker(steppe, "marker_cow_stage4")
 	made._gaze = SteppeKit.marker(steppe, "marker_bikes_parked")
-	made._eyes = SteppeKit.marker(steppe, "marker_cow_lock_look")
+	made._eyes = SteppeKit.marker(steppe, "marker_cow_lock_look") + Vector3.DOWN * 0.9
 	parent.add_child(made)
 	return made
 
