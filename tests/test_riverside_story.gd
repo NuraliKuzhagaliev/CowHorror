@@ -129,9 +129,9 @@ func test_the_ways_to_the_time_skip_go_through_no_wall() -> void:
 			["road", RiversideStory.ROUTE_ROAD]]:
 		var way: PackedVector3Array = _story.on_ground(named[1])
 		if named[0] == "over":
-			way = RiversideStory.with_hop(way)
-			var hop: Vector2 = RiversideStory.hop_span(way)
-			assert_between(hop.y - hop.x, 2.0, 6.0, "one jump, down to the sunken span")
+			_level.collapse._apply_state(BridgeCollapse.State.FALLING, 60.0)
+			await wait_physics_frames(3)
+			way = _story.on_ground(named[1])
 		var hits: PackedStringArray = []
 		for index: int in way.size() - 1:
 			var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
@@ -147,6 +147,7 @@ func test_the_ways_to_the_time_skip_go_through_no_wall() -> void:
 func test_over_the_bridge_and_down_the_road_to_the_time_skip() -> void:
 	_player.set_physics_process(false)
 	_story.friend.mount()
+	_level.collapse._apply_state(BridgeCollapse.State.STANDING, 0.0)
 	_story.set("phase", RiversideStory.Phase.LEAVE)
 	_story.set("phase_time", 100.0)
 	var friend: RoadFriend = _story.friend
@@ -171,12 +172,14 @@ func test_over_the_bridge_and_down_the_road_to_the_time_skip() -> void:
 					var palm: Vector3 = skeleton.global_transform * pose.rig.to_skeleton(pose.hand_position[side])
 					assert_lt(palm.distance_to(Geometry3D.get_closest_point_to_segment(palm, left, right)), 0.07,
 						"his hand %d is on the handlebar" % side)
-			friend.distance += 0.2
+			if _level.collapse.is_down() or friend.distance < float(_story.get(&"_hold_at")) - 4.0:
+				friend.distance += 0.2
 		await wait_physics_frames(1)
 	assert_true(saw_walking, "he walked his bike over the bridge")
 	assert_eq(_story.phase, RiversideStory.Phase.SKIP, "they reached the place of the time skip")
 	_player.set_physics_process(true)
-	for key: String in ["FR_WALK", "FR_ON", "FR_DUSK"]:
+	assert_true(_level.collapse.is_way_back_gone(), "the bridge fell and slid off behind them")
+	for key: String in ["FR_WALK", "FR_EDGE", "FR_BRIDGE", "FR_ON", "FR_DUSK"]:
 		assert_has(_story.narrator.heard, key)
 
 

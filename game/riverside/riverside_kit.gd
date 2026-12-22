@@ -8,8 +8,6 @@ extends RefCounted
 const MODEL: PackedScene = preload("res://assets/riverside/models/env_riverside_seg01.glb")
 ## Location 2 (petrol station, broken bridge, the road after it): the artist's one piece, X 1360..1960 in the same frame.
 const FAR_MODEL: PackedScene = preload("res://assets/riverside/models/env_riverside_seg02.glb")
-## The toilet, where the ceiling of the shop has a gap (model coordinates).
-const CEILING_GAP: AABB = AABB(Vector3(1570.75, 12.2, -107.6), Vector3(3.3, 0.0, 3.4))
 ## Where the artist's `spawn_seg02` stands (model coordinates).
 const FAR_SPAWN_LOCAL: Vector3 = Vector3(1368.5, 9.6, -78.6)
 ## Local (x, z) of the bike path's end and the height of its surface (the model's own numbers).
@@ -109,26 +107,7 @@ static func place_far(parent: Node3D) -> Node3D:
 	_open_bridge_sides(holder)
 	for door_name: String in DOORS:
 		MapDoors.hang(holder, door_name, door_name.trim_prefix("azs_").to_pascal_case(), DOORS[door_name])
-	_close_shop_ceiling(holder)
 	return holder
-
-
-## The ceiling of the shop ends a metre before its far wall: in the toilet the sky was seen through the gap.
-static func _close_shop_ceiling(holder: Node3D) -> void:
-	var ceiling: MeshInstance3D = holder.find_child("azs_shop_ceiling", true, false) as MeshInstance3D
-	if ceiling == null:
-		return
-	var patch: MeshInstance3D = MeshInstance3D.new()
-	patch.name = "CeilingPatch"
-	var sheet: PlaneMesh = PlaneMesh.new()
-	sheet.size = Vector2(CEILING_GAP.size.x, CEILING_GAP.size.z)
-	patch.mesh = sheet
-	# Face down.
-	patch.rotation.x = PI
-	patch.material_override = ceiling.get_active_material(0)
-	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	patch.position = CEILING_GAP.get_center()
-	holder.add_child(patch)
 
 
 static func _place_model(parent: Node3D, scene: PackedScene, holder_name: String) -> Node3D:

@@ -112,6 +112,7 @@ func _ready() -> void:
 	vote.passed.connect(cut_to_far)
 	add_child(vote)
 	collapse = BridgeCollapse.create(self, story.narrator, story.friend)
+	story.collapse = collapse
 	# Past the bridge there is not a soul: the last cars drive away.
 	collapse.way_back_gone.connect(_night_traffic.run_dry)
 	# The bed of sound (every peer) and the far sounds in the dark (the host picks them).
