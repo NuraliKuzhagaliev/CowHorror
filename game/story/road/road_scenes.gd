@@ -17,10 +17,10 @@ const GAP_SECONDS: float = 0.5
 const OUTRO_SECONDS: float = 1.6
 ## A part plays at least this long (with no frames it is static and sound only).
 const PART_MIN: Array[float] = [0.0, 4.0, 6.0]
-## From the start of the taking part: the blow, the tug at his leg and the whistle in the mist (TreeTaking's clock,
-## counted from the blow).
+## From the start of the taking part: the blow, the tug at his leg (TreeTaking's clock, counted from the blow).
 const TUG_AFTER: float = TreeTaking.TUG_AT - TreeTaking.HIT_AT
-const WHISTLE_AFTER: float = 7.2
+## A snatch of the farmer's tune, the last thing on the tape: so long before the part ends (the file is 2.95 s).
+const WHISTLE_BEFORE_END: float = 2.6
 
 ## The counts of the scene built last (`CutscenePlayer.started` carries no arguments; the view starts in the same call).
 static var last_counts: Array[int] = [0, 0, 0]
@@ -95,7 +95,7 @@ static func tape(args: Dictionary = {}) -> CutsceneScript:
 	s.at(taken_at).sound("bang", spot, -10.0, 0.6, 20.0)
 	s.at(taken_at + TUG_AFTER).sound(AiSfx.file("drag"), spot + away * 2.0, -2.0, 1.0, 20.0)
 	var taken_length: float = (plan["length"] as Array[float])[ArmanFootage.Part.TAKEN]
-	s.at(taken_at + minf(WHISTLE_AFTER, taken_length - 1.0)).sound(WHISTLE, spot + away * 7.0, -8.0, 1.0, 40.0)
+	s.at(taken_at + maxf(taken_length - WHISTLE_BEFORE_END, 0.0)).sound(WHISTLE, spot + away * 7.0, -8.0, 1.0, 40.0)
 	var total: float = float(plan["total"])
 	s.at(total - 0.6).fade(1.0, 0.4)
 	s.at(total - 0.2).camera_back(0.0)

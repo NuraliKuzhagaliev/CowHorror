@@ -11,8 +11,8 @@ const CAMERA_ROLL: float = 0.45
 const CAMERA_HEIGHT: float = 0.12
 ## It looks halfway between where he falls and the mist (so high over them): the whole drag is in its picture.
 const CAMERA_LOOK_UP: float = 0.6
-## The blow flings the arm towards where he falls: it lands this far to the side of the way he is dragged and this far
-## behind where he falls, so he is pulled away from the lens into the mist.
+## The blow flings the arm towards where he falls: it lands this far to the side of the way he is dragged (the side
+## without the trunk) and this far behind where he falls, so he is pulled away from the lens into the mist.
 const CAMERA_FROM_DRAG: float = 2.5
 const CAMERA_BEHIND: float = 2.0
 ## How long the arm flies, and how high.
@@ -35,6 +35,7 @@ const FILL_FROM: Vector3 = Vector3(-0.5, 3.2, -2.6)
 ## His cries carry over the whole field: at the road, 90 m away, they are still clear.
 const VOICE_UNIT: float = 24.0
 const REACH: float = 300.0
+const ANSWER_DB: float = 3.0
 
 var mist: MistBank
 ## His camcorder with its video light: in his hand, later in the grass with the arm.
@@ -129,8 +130,10 @@ func _arm_rest() -> Transform3D:
 func camera_rest() -> Transform3D:
 	var falls_at: Vector3 = _scene.run_way[_scene.run_way.size() - 1]
 	var drag: Vector3 = TreeTaking.flat(_scene.mouth - falls_at)
-	var out: Vector3 = TreeTaking.flat(_scene.spot - falls_at)
-	out = (out - drag * out.dot(drag)).normalized()
+	var out: Vector3 = drag.cross(Vector3.UP)
+	var is_wrong: bool = out.dot(_scene.trunk - falls_at) > 0.0 if _scene.trunk.is_finite() else out.dot(_scene.spot - falls_at) < 0.0
+	if is_wrong:
+		out = -out
 	var at: Vector3 = grounded(falls_at + out * CAMERA_FROM_DRAG - drag * CAMERA_BEHIND) + Vector3.UP * CAMERA_HEIGHT
 	var falls: Vector3 = (grounded(_scene.run_way[_scene.run_way.size() - 1]) + Vector3.UP * CAMERA_LOOK_UP - at).normalized()
 	var mist: Vector3 = (grounded(_scene.mouth) + Vector3.UP * CAMERA_LOOK_UP - at).normalized()
@@ -355,6 +358,15 @@ func shout(line: String, volume_db: float) -> void:
 			_voice = play(path, Vector3.ZERO, volume_db, VOICE_UNIT, _scene.friend)
 			_voice.position = Vector3.UP * 1.5
 			_voice.bus = Settings.BUS_VOICE
+			return
+
+
+## His voice from far off, where nobody sees him any more.
+func shout_from(at: Vector3, line: String) -> void:
+	for locale: String in [TranslationServer.get_locale().left(2), "en"]:
+		var path: String = DialogueDirector.VOICE_FOLDER % [locale, line]
+		if ResourceLoader.exists(path):
+			play(path, at, ANSWER_DB, VOICE_UNIT).bus = Settings.BUS_VOICE
 			return
 
 

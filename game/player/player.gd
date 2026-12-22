@@ -311,13 +311,18 @@ func view_transform() -> Transform3D:
 func look(mouse_delta: Vector2) -> void:
 	var scale_factor: float = Settings.mouse_sensitivity * MOUSE_RADIANS_PER_PIXEL
 	var vertical: float = -mouse_delta.y if Settings.invert_y else mouse_delta.y
+	turn_view(-mouse_delta.x * scale_factor, -vertical * scale_factor)
+
+
+## Turns the body and the head by angles (radians), within what a seat, a carrier and a hiding place allow.
+func turn_view(yaw: float, pitch: float) -> void:
 	if vehicle != null or carrier != null:
 		# Somebody who has just turned to a seat may still look further back than a seated one can.
 		var limit: float = maxf(RIDE_LOOK_LIMIT, absf(_ride_look))
-		_ride_look = clampf(_ride_look - mouse_delta.x * scale_factor, -limit, limit)
+		_ride_look = clampf(_ride_look + yaw, -limit, limit)
 	else:
-		rotate_y(-mouse_delta.x * scale_factor)
-	_pitch = clampf(_pitch - vertical * scale_factor, -PITCH_LIMIT, PITCH_LIMIT)
+		rotate_y(yaw)
+	_pitch = clampf(_pitch + pitch, -PITCH_LIMIT, PITCH_LIMIT)
 	hiding.limit_look()
 
 

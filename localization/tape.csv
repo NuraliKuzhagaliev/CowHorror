@@ -38,3 +38,12 @@ TAPE_CAT_ZORKA_ATTACK,The attack,Нападение
 TAPE_CAT_FARMER,The farmer,Фермер
 TAPE_CAT_REMAINS,Remains,Следы
 TAPE_CAT_WRECK,Wreckage,Обломки
+ROAD_THORNS,"What the... Thorns! All the tyres are flat!","Что за... Колючки! У всех шины сдулись!"
+ROAD_SPARE_TAPE,"Nobody has tape? I have a roll in my bag. Here, by the bikes.","Скотча нет ни у кого? У меня в рюкзаке моток. Держите, положил у великов."
+ROAD_STILL_GO,"Done, they hold air. And I still have to go. Wait here, I will be quick.","Готово, воздух держат. А мне всё ещё надо. Подождите тут, я быстро."
+TREE_ANSWER_1,"I'M HERE! HELP ME!","Я ЗДЕСЬ! ПОМОГИТЕ!"
+TREE_ANSWER_2,"It hurts! Do not leave me!","Больно! Не бросайте меня!"
+TREE_ANSWER_3,"He-e-elp...","Помоги-и-ите..."
+ROAD_OBJ_TYRES,"Mend the tyres: tape, lighter, pump.","Починить шины: скотч, зажигалка, насос."
+ROAD_OBJ_CAMERA,"Find what Arman left at the tree.","Найти, что осталось от Армана у дерева."
+ROAD_OBJ_BIKES,"Run back to the bikes!","Бегом обратно к великам!"

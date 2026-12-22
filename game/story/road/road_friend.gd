@@ -337,6 +337,10 @@ func set_tyres(state: HeroBike.Tyres) -> void:
 func _apply_tyres(state: HeroBike.Tyres) -> void:
 	if state == HeroBike.Tyres.FLAT and tyres == HeroBike.Tyres.WHOLE:
 		VehSfx.play_at(self, "tyre_hiss", global_position, 0.0, 1.0, 40.0)
+	elif state == HeroBike.Tyres.TAPED:
+		VehSfx.play_at(self, "tape_rip", global_position, 0.0, 1.0, 14.0)
+	elif state == HeroBike.Tyres.MENDED and tyres != HeroBike.Tyres.WHOLE:
+		VehSfx.play_at(self, "pump_stroke", global_position, 0.0, 1.0, 14.0)
 	tyres = state
 	for bike: HeroBike in [_bike, _walked, get_parent().get_node_or_null(PARKED_NODE) as HeroBike]:
 		if bike != null:

@@ -1,12 +1,13 @@
 class_name SteppeChase
 extends Node
-## Chapter 1, the chase from the bikes to the farm (owner, 2026-12-22). When the last of the team sits on a bike again
-## after the tape, the cow behind them comes running down the road; the street lamps burst as she passes under them. On
-## a bike she cannot quite get them: she keeps a few metres behind whoever is last (`ChaseRubber`), and whoever stops
-## is hers. Near the herd she is gone from behind them; when the last of them is ~10 m from the herd she bursts out of
-## its far end, changes once more (stage 3.5: her tentacle form with four huge 5 m flesh legs), throws the cows in her
-## way aside (`HerdScatter`) and comes for them. "Turn right" shows: they ride down into the corn, she comes after them
-## through it, and the story ends the chapter at the farm. The host decides everything; every peer sees it by RPC.
+## Chapter 1, the chase from the bikes to the farm (docs/story/SCRIPT_2026-12-22.md). When the team sits on the bikes
+## again (or takes too long), the cow that stood behind them under the lamp, already with her four huge 5 m flesh legs
+## (`CowReveal`), comes running down the road with a sound like thunder; the street lamps burst as she passes under
+## them. On a bike she cannot quite get them: she keeps a few metres behind whoever is last (`ChaseRubber`), and whoever
+## stops is hers. Near the herd she is gone from behind them; then nearly every lamp bursts and she climbs out behind
+## the herd, throws and crushes the cows in her way (`HerdScatter`) and comes at them. "Turn right" shows: they ride
+## down into the corn, she comes after them through it, and the story ends the chapter at the farm. The host decides
+## everything; every peer sees it by RPC.
 
 signal caught(player: Player)
 
@@ -30,17 +31,17 @@ const CATCH_REACH: float = 2.0
 const START_BEHIND: float = 45.0
 ## A lamp bursts when she passes this near under it (flat metres).
 const LAMP_REACH: float = 6.0
-## She is gone from behind them once the first of them is this near the herd and nobody looks at her (or at the burst).
-const LEAVE_NEAR_HERD: float = 50.0
-## She bursts out of the herd when the last of them is this near to its nearest cow on the road, or to the turn into the
-## field (the road turns off about 20 m before the first cow of the herd), or is already down off the road.
-const HERD_NEAR: float = 10.0
+## At the herd nearly every lamp from here (metres back from the turn) on bursts; the one nearest to where she climbs out
+## stays, so that she is seen.
+const DARK_FROM: float = 60.0
 ## Off the road within this far of the turn counts as having turned off.
 const TURN_AREA: float = 60.0
-## Beyond the far end of the herd, along the road.
-const BURST_BEYOND: float = 6.0
 ## Her legs grab at a cow she throws for so long.
 const GRAB_SECONDS: float = 0.35
+const LAMP_POP: AudioStream = preload("res://assets/audio/map_v15/lamp_pop.wav")
+const THUNDER: AudioStream = preload("res://assets/audio/map_v15/cow_thunder_chase.wav")
+const THUNDER_DB: float = 7.0
+const THUNDER_REACH: float = 160.0
 const HINT: String = "FR_HINT_TURN_RIGHT"
 
 var phase: Phase = Phase.READY
@@ -51,6 +52,12 @@ var herd: Array[HerdCow] = []
 var narrator: StoryNarrator
 ## Where the road turns off to the right, down into the field.
 var turn: Vector3 = Vector3.INF
+## Along the road (x): past the first nobody has her behind him any more, past the second she bursts out of the herd.
+var vanish_from: float = INF
+var burst_from: float = INF
+## Where she climbs out behind the herd.
+var behind_herd: Vector3 = Vector3.INF
+var fog: RoadFog
 ## The one she runs after now (the last of them, the nearest to her).
 var prey: Player
 ## For tests and the bot.
@@ -63,6 +70,7 @@ var _stopped_for: float = 0.0
 var _lamps: Array[Node3D] = []
 var _burst: Dictionary[int, bool] = {}
 var _held_from: Phase = Phase.ROAD
+var _thunder: AudioStreamPlayer3D
 
 
 static func create(parent: Node, the_cow: N1Zorka, the_stage: CowStage, the_scatter: HerdScatter, the_narrator: StoryNarrator, steppe: Node3D) -> SteppeChase:
@@ -80,6 +88,10 @@ static func create(parent: Node, the_cow: N1Zorka, the_stage: CowStage, the_scat
 	chase._rubber.max_ease = MAX_EASE
 	chase._rubber.top_speed = TOP_SPEED
 	chase._rubber.min_speed = MIN_SPEED
+	chase.turn = SteppeKit.marker(steppe, "trigger_turn_right_field")
+	chase.vanish_from = SteppeKit.marker(steppe, "marker_cow_vanish").x
+	chase.burst_from = SteppeKit.marker(steppe, "trigger_herd_cow_burst").x
+	chase.behind_herd = SteppeKit.marker(steppe, "marker_cow_herd_behind")
 	chase._find_lamps(steppe)
 	parent.add_child(chase)
 	return chase
@@ -118,6 +130,7 @@ func begin(team: Array[Player]) -> bool:
 	cow.is_calm = false
 	cow.x_limit = INF
 	cow.voice.speak(&"cow_roar")
+	_apply_thunder.rpc(true)
 	scatter.remember()
 	phase = Phase.ROAD
 	_clock = 0.0
@@ -138,14 +151,13 @@ func tick(delta: float, team: Array[Player]) -> void:
 			_burst_lamps()
 			if _at_the_herd(living):
 				_burst_out(living)
-			elif _near_herd(living, LEAVE_NEAR_HERD, true) and not stage.is_watched(living, cow.global_position):
+			elif _last_on_the_road(living).global_position.x >= vanish_from and not stage.is_watched(living, cow.global_position):
 				_leave_the_road()
 		Phase.AHEAD:
 			if _at_the_herd(living):
 				_burst_out(living)
 		Phase.BURST:
-			# She keeps coming at a trot while she changes (and so stays on the hunt, never healing back to a cow); the
-			# herd she trots through is thrown aside already.
+			# Until every peer has her other body she only trots (a hunt: she never heals back to a cow).
 			cow.drive_to(_nearest(living, cow.global_position).global_position, Zorka.TROT_SPEED + 1.0)
 			var shoved: HerdCow = scatter.scatter_around()
 			if shoved != null:
@@ -165,6 +177,7 @@ func tick(delta: float, team: Array[Player]) -> void:
 func end() -> void:
 	if is_on():
 		phase = Phase.DONE
+		_apply_thunder.rpc(false)
 		cow.hold()
 		stage.leave()
 
@@ -190,6 +203,7 @@ func reset() -> void:
 	cow.set_combat(false, false)
 	scatter.reset()
 	_relight.rpc()
+	_apply_thunder.rpc(false)
 
 
 # ---- the run ------------------------------------------------------------------------------------------------
@@ -231,15 +245,12 @@ func _catch(player: Player) -> void:
 
 # ---- the herd -------------------------------------------------------------------------------------------------
 
-## The last of them has come to the herd: near its first cow or the turn, or down off the road already.
+## The last of them has come to the herd, or somebody is down off the road there already.
 func _at_the_herd(team: Array[Player]) -> bool:
-	# Down off the road near the turn (not off the embankment anywhere on the way).
-	var near_turn: Callable = func(player: Player) -> bool: return not turn.is_finite() or _flat(player.global_position - turn) < TURN_AREA
-	if team.any(func(player: Player) -> bool: return player.global_position.y < HerdScatter.ROAD_HEIGHT - 1.0 and near_turn.call(player)):
+	if _last_on_the_road(team).global_position.x >= burst_from:
 		return true
-	if turn.is_finite() and team.all(func(player: Player) -> bool: return _flat(player.global_position - turn) < HERD_NEAR):
-		return true
-	return _near_herd(team, HERD_NEAR, false)
+	return team.any(func(player: Player) -> bool:
+		return player.global_position.y < HerdScatter.ROAD_HEIGHT - 1.0 and _flat(player.global_position - turn) < TURN_AREA)
 
 
 ## Host: a peer joined in the middle of it: the lamps that are dark, her legs, and where the herd is now.
@@ -249,6 +260,7 @@ func send_state(peer_id: int) -> void:
 	_dark_lamps.rpc_id(peer_id, PackedInt32Array(_burst.keys()))
 	cow._apply_leg_length.rpc_id(peer_id, cow.leg_length)
 	scatter.send_state(peer_id)
+	_apply_thunder.rpc_id(peer_id, is_on() and phase != Phase.AHEAD)
 
 
 ## Every peer: these lamps are dark already (a joining peer), without a flash or a sound.
@@ -263,32 +275,28 @@ func _dark_lamps(indices: PackedInt32Array) -> void:
 			if not light.has_meta(&"lit_energy"):
 				light.set_meta(&"lit_energy", light.light_energy)
 			light.visible = false
-
-
-## Whether the first (`any`) or the last of them is this near to the herd on the road.
-func _near_herd(team: Array[Player], reach: float, any: bool) -> bool:
-	var near: Callable = func(player: Player) -> bool:
-		return _road_herd().any(func(one: HerdCow) -> bool: return _flat(one.global_position - player.global_position) < reach)
-	return team.any(near) if any else team.all(near)
+		_glow(_lamps[index], false)
 
 
 ## She is gone from the road behind them, unseen.
 func _leave_the_road() -> void:
 	cow.hold()
 	stage.cut()
+	_apply_thunder.rpc(false)
 	phase = Phase.AHEAD
 
 
-## Out of the far end of the herd: she changes into her tentacle form with the huge legs, and "turn right" shows.
+## Nearly every lamp goes, and she climbs out behind the herd as she was on the road; "turn right" shows.
 func _burst_out(team: Array[Player]) -> void:
-	var last: Player = _last_on_the_road(team)
-	var far_end: Vector3 = _far_end_of_the_herd(last.global_position)
-	stage.cut_to(far_end, last.global_position)
-	cow.hold()
+	_darken_the_herd()
+	stage.cut_to(_on_ground(behind_herd), _last_on_the_road(team).global_position)
 	cow.combat_enabled = true
-	cow.set_combat(true, true)
+	cow.set_combat(true, false)
 	cow.set_leg_length(Zorka.GIANT_LEGS)
-	cow.voice.speak(&"cow_roar", far_end + Vector3.UP)
+	cow.voice.speak(&"cow_roar", behind_herd + Vector3.UP)
+	_apply_thunder.rpc(true)
+	if fog != null:
+		fog.clear_to(RoadFog.CLEAR_ALL, 8.0)
 	if Notebook.current != null:
 		Notebook.current.give_hint(HINT)
 	if narrator != null:
@@ -296,20 +304,17 @@ func _burst_out(team: Array[Player]) -> void:
 	phase = Phase.BURST
 
 
-## The herd cow on the road farthest from `from`, and a few metres beyond it, on the ground.
-func _far_end_of_the_herd(from: Vector3) -> Vector3:
-	var far: HerdCow = null
-	for one: HerdCow in _road_herd():
-		if far == null or _flat(one.global_position - from) > _flat(far.global_position - from):
-			far = one
-	if far == null:
-		return _on_ground(from + Vector3(40.0, 0.0, 0.0))
-	var away: Vector3 = (far.global_position - from) * Vector3(1.0, 0.0, 1.0)
-	return _on_ground(far.global_position + away.normalized() * BURST_BEYOND)
-
-
-func _road_herd() -> Array[HerdCow]:
-	return herd.filter(func(one: HerdCow) -> bool: return one.global_position.y >= HerdScatter.ROAD_HEIGHT)
+## The lamps at the herd burst one after another, all but the one she climbs out under.
+func _darken_the_herd() -> void:
+	var kept: int = -1
+	for index: int in _lamps.size():
+		if kept < 0 or _flat(_lamps[index].global_position - behind_herd) < _flat(_lamps[kept].global_position - behind_herd):
+			kept = index
+	for index: int in _lamps.size():
+		if index != kept and not _burst.has(index) and _lamps[index].global_position.x >= turn.x - DARK_FROM:
+			_burst[index] = true
+			lamps_burst += 1
+			_burst_lamp.rpc(index)
 
 
 ## Her legs grab at the cow she throws, for a moment.
@@ -352,7 +357,8 @@ func _burst_lamp(index: int) -> void:
 	if index < 0 or index >= _lamps.size():
 		return
 	var lamp: Node3D = _lamps[index]
-	Sfx.play_at(lamp, "glass_break", lamp.global_position, 6.0, randf_range(0.9, 1.1), 60.0)
+	_pop(lamp)
+	_glow(lamp, false)
 	for node: Node in lamp.find_children("*", "Light3D", true, false):
 		var light: Light3D = node as Light3D
 		light.set_process(false)
@@ -363,6 +369,53 @@ func _burst_lamp(index: int) -> void:
 		flash.tween_property(light, "light_energy", 0.0, 0.12)
 		flash.tween_callback(func() -> void: light.visible = false)
 	_sparks(lamp)
+
+
+func _pop(lamp: Node3D) -> void:
+	var speaker: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+	speaker.stream = LAMP_POP
+	speaker.volume_db = 6.0
+	speaker.pitch_scale = randf_range(0.9, 1.12)
+	speaker.max_distance = 90.0
+	speaker.unit_size = 8.0
+	speaker.bus = Settings.BUS_SFX
+	speaker.finished.connect(speaker.queue_free)
+	lamp.add_child(speaker)
+	speaker.play()
+
+
+## The glass of the lamp itself (the emissive surface of the artist's mesh) lit or dark.
+static func _glow(lamp: Node3D, lit: bool) -> void:
+	var mesh: MeshInstance3D = lamp.get_parent() as MeshInstance3D
+	if mesh == null or mesh.mesh == null or mesh.mesh.get_surface_count() < 2:
+		return
+	var glass: StandardMaterial3D = mesh.get_active_material(1) as StandardMaterial3D
+	if glass == null:
+		return
+	if mesh.get_surface_override_material(1) == null:
+		glass = glass.duplicate() as StandardMaterial3D
+		mesh.set_surface_override_material(1, glass)
+	glass.emission_energy_multiplier = 1.0 if lit else 0.0
+	glass.albedo_color = Color.WHITE if lit else Color(0.08, 0.08, 0.09)
+
+
+## Every peer: the thunder of her run, as long as she is after them.
+@rpc("authority", "call_local", "reliable")
+func _apply_thunder(on: bool) -> void:
+	if _thunder == null:
+		_thunder = AudioStreamPlayer3D.new()
+		_thunder.name = "Thunder"
+		_thunder.stream = THUNDER
+		_thunder.volume_db = THUNDER_DB
+		_thunder.unit_size = 10.0
+		_thunder.max_distance = THUNDER_REACH
+		_thunder.bus = Settings.BUS_SFX
+		_thunder.finished.connect(_thunder.play)
+		cow.add_child(_thunder)
+	if on and not _thunder.playing:
+		_thunder.play()
+	elif not on:
+		_thunder.stop()
 
 
 ## A spray of sparks falling from the lamp.
@@ -394,6 +447,7 @@ func _sparks(lamp: Node3D) -> void:
 @rpc("authority", "call_local", "reliable")
 func _relight() -> void:
 	for lamp: Node3D in _lamps:
+		_glow(lamp, true)
 		for node: Node in lamp.find_children("*", "Light3D", true, false):
 			var light: Light3D = node as Light3D
 			light.visible = true

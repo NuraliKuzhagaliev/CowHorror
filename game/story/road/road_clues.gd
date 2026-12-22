@@ -1,7 +1,7 @@
 class_name RoadClues
 extends Node
-## What is left behind the lone tree: the clothes and the drag trail of the artist's model, and his camcorder, which a
-## player can watch with E. When the tape has been watched the camcorder is a real item that can be taken along
+## What is left behind the lone tree: his backpack and the blood of the artist's model, and his camcorder, which a
+## player can watch with E. When the tape has been watched the camcorder is a real item, for good with whoever takes it
 ## (`ITEM_NODE`, the key item `camcorder`). Hidden until the host shows them; the same on every peer.
 
 signal camera_taken(player: Player)
@@ -106,6 +106,9 @@ func _apply_camera_free() -> void:
 	if camera_free:
 		return
 	camera_free = true
+	var footage: ArmanFootage = ArmanFootage.of(get_parent())
+	if footage != null:
+		footage.keep_on_reel()
 	_camera.collision_layer = 0
 	if _prop != null and is_instance_valid(_prop):
 		_prop.visible = false

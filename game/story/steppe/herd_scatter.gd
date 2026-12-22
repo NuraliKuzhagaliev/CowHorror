@@ -2,7 +2,7 @@ class_name HerdScatter
 extends Node
 ## Chapter 1, the herd on the road when she comes through it (owner, 2026-12-22): the cows in her way are thrown aside by
 ## her flesh legs and fall with real physics (a rigid body each, the same push on every peer), lie a while on their
-## side and get up where they fell; the ones near her shy off with a moo. Also her flicker at the watch points. The host
+## side and get up where they fell; the ones near her shy off with a moo. Some of them never get up. The host
 ## decides who is thrown and where it comes to rest; every peer plays the flight itself.
 
 ## A cow this near her body (and not behind her) is thrown by her legs; one this near shies off.
@@ -21,10 +21,8 @@ const SHY_METRES: float = 3.5
 const SHY_SECONDS: float = 1.3
 ## The herd stands on the embankment above this height (the road); the cows below are in the field.
 const ROAD_HEIGHT: float = 4.5
-## Flicker at a watch point: after she was looked at so long; blinks over so many seconds.
-const FLICKER_AFTER: float = 2.6
-const FLICKER_SECONDS: float = 0.9
-const FLICKER_BLINKS: Array[float] = [0.0, 0.12, 0.2, 0.34, 0.42, 0.58, 0.64, 0.78]
+## Of the cows she throws, every so-many-th (from the second on) is crushed and stays down for good.
+const DEAD_EVERY: int = 3
 
 var cow: N1Zorka
 var stage: CowStage
@@ -32,8 +30,11 @@ var herd: Array[HerdCow] = []
 ## For tests and the bot: how many cows were thrown and how many shied.
 var thrown: int = 0
 var shied: int = 0
+## Every peer: the cows that are dead, by their place in the herd.
+var dead: Dictionary[int, bool] = {}
 
 var _done_with: Dictionary[HerdCow, bool] = {}
+var _blood: Array[Decal] = []
 var _homes: Dictionary[int, Transform3D] = {}
 
 
@@ -71,11 +72,12 @@ func scatter_around() -> HerdCow:
 		if to.length() < TOSS_REACH and to.dot(ahead) > -1.0:
 			_done_with[one] = true
 			thrown += 1
+			var dies: bool = thrown % DEAD_EVERY == 2
 			var side: Vector3 = ahead.cross(Vector3.UP) * (1.0 if to.cross(ahead).y < 0.0 else -1.0)
 			var push: Vector3 = (side * TOSS_SIDE_SPEED + ahead * TOSS_SIDE_SPEED * 0.35) + Vector3.UP * TOSS_UP_SPEED
 			var spin: Vector3 = ahead * TOSS_SPIN * (1.0 if side.dot(ahead.cross(Vector3.UP)) > 0.0 else -1.0)
 			_toss.rpc(herd.find(one), push, spin)
-			_settle_later(herd.find(one))
+			_settle_later(herd.find(one), dies)
 			flung = one
 		elif to.length() < SHY_REACH and not _in_her_way(to, ahead):
 			_done_with[one] = true
@@ -97,19 +99,24 @@ func send_state(peer_id: int) -> void:
 	var poses: Array = []
 	for one: HerdCow in herd:
 		poses.append(one.global_transform)
-	_place_all.rpc_id(peer_id, poses)
+	_place_all.rpc_id(peer_id, poses, dead.keys())
 
 
 ## A joining peer: every cow where the host has her now (lying, standing, thrown aside).
 @rpc("authority", "call_remote", "reliable")
-func _place_all(poses: Array) -> void:
+func _place_all(poses: Array, dead_ones: Array) -> void:
 	if poses.size() != herd.size():
 		return
+	for index: Variant in dead_ones:
+		if index is int and _cow(index as int) != null:
+			dead[index as int] = true
 	for index: int in herd.size():
 		if poses[index] is Transform3D and (poses[index] as Transform3D).origin.is_finite():
 			_stop_moving(herd[index])
 			herd[index].global_transform = poses[index] as Transform3D
-			if herd[index].global_basis.y.dot(Vector3.UP) < 0.9:
+			if dead.has(index):
+				_lie_dead(herd[index])
+			elif herd[index].global_basis.y.dot(Vector3.UP) < 0.9:
 				# Down on the host's side: she gets up here too, as she does there.
 				_get_up(herd[index], herd[index].global_transform, 0.0)
 
@@ -123,31 +130,6 @@ func reset() -> void:
 	for one: HerdCow in herd:
 		for body: Node in one.find_children("*", "StaticBody3D", true, false):
 			cow.remove_collision_exception_with(body as PhysicsBody3D)
-
-
-# ---- the flicker at a watch point ---------------------------------------------------------------------------
-
-## Host: she blinks out where she stands, in front of their eyes (every peer), and is gone.
-func flicker_away() -> void:
-	_flicker.rpc()
-	await get_tree().create_timer(FLICKER_SECONDS).timeout
-	# A wish made meanwhile (the story wants her somewhere else now) stays: she comes there unseen.
-	if is_inside_tree():
-		stage.vanish()
-
-
-@rpc("authority", "call_local", "reliable")
-func _flicker() -> void:
-	var body: Node3D = cow.form
-	if body == null:
-		return
-	for index: int in FLICKER_BLINKS.size():
-		get_tree().create_timer(FLICKER_BLINKS[index]).timeout.connect(func() -> void:
-			if is_instance_valid(body):
-				body.visible = index % 2 == 1)
-	get_tree().create_timer(FLICKER_SECONDS + 0.05).timeout.connect(func() -> void:
-		if is_instance_valid(body):
-			body.visible = true)
 
 
 # ---- every peer ---------------------------------------------------------------------------------------------
@@ -165,11 +147,17 @@ func _remember_homes() -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _restore() -> void:
+	dead.clear()
+	for pool: Decal in _blood:
+		if is_instance_valid(pool):
+			pool.queue_free()
+	_blood.clear()
 	for index: int in _homes:
 		var one: HerdCow = _cow(index)
 		if one == null:
 			continue
 		_stop_moving(one)
+		one.process_mode = Node.PROCESS_MODE_INHERIT
 		one.global_transform = _homes[index]
 		one.visible = true
 		_solid(one, true)
@@ -229,23 +217,34 @@ func _flight_for(one: HerdCow) -> RigidBody3D:
 
 
 ## Host: when the flight is over, every peer puts the cow where the host's came to rest.
-func _settle_later(index: int) -> void:
+func _settle_later(index: int, dies: bool) -> void:
 	await get_tree().create_timer(FLIGHT_SECONDS).timeout
 	var one: HerdCow = _cow(index)
 	if not is_inside_tree() or one == null or not one.has_meta(&"flight"):
 		return
-	_land.rpc(index, one.global_transform)
+	_land.rpc(index, one.global_transform, dies)
 
 
-## She lies where she came down, then gets up on her legs, the way she faces.
+## She lies where she came down; then she gets up on her legs, the way she faces, unless she is dead.
 @rpc("authority", "call_local", "reliable")
-func _land(index: int, lying: Transform3D) -> void:
+func _land(index: int, lying: Transform3D, dies: bool) -> void:
 	var one: HerdCow = _cow(index)
 	if one == null or not lying.origin.is_finite():
 		return
 	_drop_flight(one)
 	one.global_transform = lying
-	_get_up(one, lying, LIE_SECONDS)
+	if dies:
+		dead[index] = true
+		_lie_dead(one)
+	else:
+		_get_up(one, lying, LIE_SECONDS)
+
+
+## On her side for good, in her blood: nothing of her moves any more and nobody bumps into her.
+func _lie_dead(one: HerdCow) -> void:
+	one.process_mode = Node.PROCESS_MODE_DISABLED
+	var feet: Vector3 = _ground(one, one.global_position)
+	_blood.append(KillVfx.pool(one.get_parent(), feet, 1.5, 0.0, 40 + herd.find(one)))
 
 
 ## Lying so, after `wait` seconds she gets up on her legs, the way she faces, and is solid again.
