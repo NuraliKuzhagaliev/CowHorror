@@ -43,6 +43,16 @@ func test_it_stays_on_the_back_and_never_points_up() -> void:
 		assert_lt(absf(kept.x), HairSway.MAX_ASIDE + 0.01, "%s: not over a shoulder" % way)
 
 
+## A rider's back leans so far that hair would lie on it at any speed: the wind raises the ends a little.
+func test_the_wind_raises_it_off_a_riders_back() -> void:
+	var leaning: Basis = Basis(Vector3.RIGHT, deg_to_rad(50.0))
+	var still: Vector3 = HairSway.on_the_back(Vector3.DOWN, leaning)
+	var blown: Vector3 = HairSway.on_the_back(Vector3.DOWN, leaning, deg_to_rad(12.0))
+	assert_almost_eq(rad_to_deg(still.angle_to(blown)), 12.0, 0.5)
+	assert_gt(blown.y, still.y, "up, off the back")
+	assert_lt(blown.y, 0.0, "and never above the level")
+
+
 func test_only_the_long_haired_one_has_it() -> void:
 	for character: int in 4:
 		var player: Player = PLAYER.instantiate() as Player

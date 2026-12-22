@@ -13,6 +13,7 @@ const WIND_LIFT: float = deg_to_rad(38.0)
 const WIND_HALF: float = 6.5
 ## The ends are lighter than the roots.
 const LIFT_SHARE: Array[float] = [0.75, 1.25]
+const WIND_RAISE: Array[float] = [deg_to_rad(1.0), deg_to_rad(14.0)]
 ## How fast a strand swings (radians a second) and how soon it comes to rest (1: without swinging over).
 const SWING: Array[float] = [9.0, 7.0]
 const DAMPING: float = 0.6
@@ -96,7 +97,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		var solved: Array[Vector3] = swing_to(_direction[strand], _swing[strand], goal, SWING[strand], delta)
 		_swing[strand] = solved[1]
 		var free: Vector3 = solved[0].normalized() if solved[0].length() > 0.05 else goal
-		var kept: Vector3 = on_the_back(free, to_world * back.slerp(chest, HUMP_SHARE[strand]))
+		var kept: Vector3 = on_the_back(free, to_world * back.slerp(chest, HUMP_SHARE[strand]), _raised(strand))
 		if not kept.is_equal_approx(free):
 			# It has come to lie on the back: what swung it there is spent.
 			_swing[strand] = _swing[strand].slide((free - kept).normalized())
@@ -138,6 +139,11 @@ func _push() -> Vector3:
 	return (-_change / GRAVITY).limit_length(MAX_PUSH)
 
 
+## A rider leans so far that the hair would only lie on the back: the wind gets under it, the ends most.
+func _raised(strand: int) -> float:
+	return (WIND_RAISE[strand] + _flutter(strand).x * 1.5) * wind_share(Vector2(_speed.x, _speed.z).length())
+
+
 func _flutter(strand: int) -> Vector2:
 	var late: float = strand * 0.9
 	return Vector2(sin(_clock * FLUTTER_RATES[0] - late), sin(_clock * FLUTTER_RATES[1] - late)) * FLUTTER
@@ -176,8 +182,8 @@ static func swing_to(from: Vector3, moving: Vector3, goal: Vector3, rate: float,
 
 
 ## The nearest direction in which hair does not go into the back, over a shoulder or up. `back` is the back's turn in the
-## world; the model faces +Z.
-static func on_the_back(direction: Vector3, back: Basis) -> Vector3:
+## world; the model faces +Z. The wind holds it `raised` off the back (radians).
+static func on_the_back(direction: Vector3, back: Basis, raised: float = 0.0) -> Vector3:
 	# Not standing up, as long as the body is upright.
 	var out: Vector3 = direction
 	if back.y.y > 0.5 and out.y > HIGHEST:
@@ -186,7 +192,7 @@ static func on_the_back(direction: Vector3, back: Basis) -> Vector3:
 		out = flat * sqrt(1.0 - HIGHEST * HIGHEST) + Vector3.UP * HIGHEST
 	var seen: Vector3 = back.inverse() * out
 	var aside: float = clampf(seen.x, -MAX_ASIDE, MAX_ASIDE)
-	var lift: float = clampf(atan2(-seen.z, -seen.y), asin(OFF_BACK), MAX_LIFT)
+	var lift: float = clampf(atan2(-seen.z, -seen.y), asin(OFF_BACK) + raised, MAX_LIFT)
 	var rest: float = sqrt(1.0 - aside * aside)
 	return (back * Vector3(aside, -cos(lift) * rest, -sin(lift) * rest)).normalized()
 
