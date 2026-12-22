@@ -442,3 +442,22 @@ func test_the_caged_do_not_count() -> void:
 	await wait_physics_frames(2)
 	assert_eq(_farmer.team, 1, "the friend is caged")
 	friend.queue_free()
+
+
+## Frightened to the top by the catch, alone, with a bolt that takes as long as a heart holds: they get out alive.
+func test_fear_does_not_kill_a_prisoner() -> void:
+	var stress: StressDirector = add_child_autofree(StressDirector.new())
+	stress.forced_active = true
+	_farmer.process_mode = Node.PROCESS_MODE_DISABLED
+	_player.global_position = _level.cages.bed(0)
+	await wait_physics_frames(3)
+	stress.add_stress(1, 100.0)
+	assert_gt(stress.value_of(1), 95.0)
+	_level.cages.shut_in(1, 0)
+	await wait_seconds(FarmCages.LOOK_EVERY + 0.2)
+	assert_lte(stress.value_of(1), FarmCages.STRESS_AT_MOST + 3.0)
+	stress._meter(1).at_top = StressMeter.HEART_SECONDS - 0.5
+	stress.add_stress(1, 30.0)
+	await wait_seconds(1.2)
+	assert_false(_player.is_dead)
+	assert_true(_level.cages.is_held(1))

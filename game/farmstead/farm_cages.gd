@@ -16,6 +16,9 @@ const STAND: Vector3 = Vector3(0.0, 0.15, 0.0)
 ## Half of a cage (the artist's are 3.4 m wide and 2.8 m deep): further from its middle than this is outside.
 const HALF: Vector3 = Vector3(1.75, 1.8, 1.5)
 const LOOK_EVERY: float = 0.5
+## A prisoner's stress never goes above this: the catch alone brings it to the top, a heart holds twelve seconds there,
+## and the bolt takes as long. Only the third catch kills.
+const STRESS_AT_MOST: float = 60.0
 ## A friend's machine hears of the cage a moment later than the host: nobody counts as outside before that.
 const SETTLE_MSEC: int = 2000
 
@@ -165,6 +168,16 @@ func _physics_process(delta: float) -> void:
 	if multiplayer.is_server():
 		_let_go_of_those_outside()
 		_forgive_the_dead()
+		_steady_their_hearts()
+
+
+func _steady_their_hearts() -> void:
+	if StressDirector.current == null:
+		return
+	for peer: int in inside:
+		var over: float = StressDirector.current.value_of(peer) - STRESS_AT_MOST
+		if over > 0.0:
+			StressDirector.current.relieve(peer, over)
 
 
 ## Who has died and is raised again starts from nothing.
