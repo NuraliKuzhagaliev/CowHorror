@@ -180,6 +180,22 @@ func test_a_sleeper_laid_in_the_cage_stays_asleep_and_a_respawn_wakes_them() -> 
 	assert_false(_player.input_locked)
 
 
+func test_what_glowed_in_view_may_vanish() -> void:
+	var hand: Interactor = _player.find_children("*", "Interactor", true, false)[0] as Interactor
+	hand.set_physics_process(false)
+	var gone: Node3D = Node3D.new()
+	add_child(gone)
+	hand._highlight(gone)
+	gone.free()
+	var next: Node3D = add_child_autofree(Node3D.new())
+	var mesh: MeshInstance3D = MeshInstance3D.new()
+	next.add_child(mesh)
+	hand._highlight(next)
+	assert_not_null(mesh.material_overlay)
+	hand._highlight(null)
+	assert_null(mesh.material_overlay)
+
+
 func _goes_through(gate: Vector3, from: Vector3, to: Vector3) -> bool:
 	var way: PackedVector3Array = NavigationServer3D.map_get_path(_level.hunters.farmer_map, from, to, true)
 	for index: int in range(1, way.size()):
