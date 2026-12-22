@@ -611,7 +611,7 @@ Endings are chosen at the bridge in this priority order: **C**, then **B**, then
 ## 16. Co-op specifics
 
 - **Lobby:**
-  - Up to 4 players: the host creates a lobby and invites Steam friends. **Joining is only possible in the lobby, before the game starts.**
+  - Up to 4 players: the host creates a lobby and invites Steam friends. **Joining also works while the game runs (2026-12-23): the newcomer looks on until the next checkpoint.**
   - Each player picks a free character and presses Ready; the host presses Start.
   - Direct IP connection exists only in development builds.
 - **During play:**
