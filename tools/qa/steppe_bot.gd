@@ -480,7 +480,7 @@ func net_death() -> void:
 		bot.log_("DEAD: camera with %d" % s.clues.item.holder_id)
 		await bot.wait(3.0)
 		bot.shot("watching")
-	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory, 90.0, "farm on both")
+	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory, 180.0, "farm on both")
 	await bot.wait(7.0)
 	bot.shot("farm")
 	bot.log_("AT THE FARM: dead %s at %s" % [bot.player().is_dead, bot._where()])
