@@ -9,12 +9,16 @@ extends Node
 signal corn_warned(player: Player)
 
 const NAV_GROUP: StringName = &"farmstead_nav"
-## The yard with the fence; he does not leave it.
-const NAV_BOX: AABB = AABB(Vector3(-1.0, -2.5, -111.0), Vector3(142.0, 10.0, 113.0))
+## The yard with the fence (he does not leave it), down to the floor of the basement and of the ways underground.
+const NAV_BOX: AABB = AABB(Vector3(-1.0, -3.6, -111.0), Vector3(142.0, 11.1, 113.0))
 ## Fine enough to leave a way through the 1.1 m doors of the house; he stoops through its breaches (1.9 m high).
 ## An eighth is exact in binary: the bake neither rounds nor warns.
 const NAV_CELL: float = 0.125
 const NAV_HEIGHT: float = 1.75
+## Once he crawls (`rebake`): the crawls underground are 1.1 m high, and on a slope the mesh loses a cell or two.
+const NAV_HEIGHT_CRAWLING: float = 0.875
+## Below this a player is under the ground, whatever grows above.
+const UNDER_THE_CORN: float = -1.0
 ## The kerbs of the cowshed are 0.48 m: he steps over them, but a mesh that climbs so much leads him over hay and stair
 ## sides too. For the bake alone a lower step lies along each of them.
 const KERB_STEPS: Array[AABB] = [AABB(Vector3(36.05, -0.2, -37.0), Vector3(1.1, 0.46, 30.8)), AABB(Vector3(38.75, -0.2, -37.0), Vector3(1.1, 0.46, 30.8))]
@@ -25,6 +29,13 @@ const NARROW_WAY_Y: float = 0.125
 ## Where he is out of the world until the story wakes him.
 const REST_AT: Vector3 = Vector3(15.3, 0.05, -66.0)
 const HOUSE_POINTS: Array[String] = ["marker_bedroom_door", "marker_cellar_hatch", "marker_house_main_door"]
+## His rounds on this map: the artist's rows of markers and the zone each belongs to.
+const ROUNDS: Dictionary[String, StringName] = {
+	"farmer_patrol_": &"yard", "farmer_house_patrol_f1_": &"house", "farmer_house_patrol_f2_": &"house",
+	"farmer_hangar_patrol_": &"hangar", "marker_passage_house_cowshed": &"yard", "farmer_ug_patrol_": &"under",
+}
+const GATE_WAY_HALF: float = 1.0
+const GATE_WAY_ASIDE: float = 1.6
 const COW_SPEED: float = 13.0
 const CATCH_REACH: float = 1.7
 ## She comes out of the corn about this far from the player, where nobody sees her, and gives up after so many seconds.
@@ -57,6 +68,11 @@ var cow: N1Zorka
 var stage: CowStage
 var farmer_map: RID
 var region: NavigationRegion3D
+var _farm: Node3D
+var _truck_at: Vector3
+
+## Host: who has been inside the fence (by peer). Whoever has not is still on the way in through the field.
+var _came_in: Dictionary[int, bool] = {}
 
 var _prey: Player
 ## The prey was given to her by the rule of the gap: no safe ground for it, a longer run.
@@ -94,22 +110,48 @@ func _exit_tree() -> void:
 		NavigationServer3D.free_rid(farmer_map)
 
 
-## The doors stay out of the mesh (he opens them) and the truck is an obstacle where it stands.
 func _bake(farm: Node3D, truck_at: Vector3) -> void:
+	_farm = farm
+	_truck_at = truck_at
 	for child: Node in farm.get_children():
 		if child is Node3D and not child is Door:
 			child.add_to_group(NAV_GROUP)
-	var only_for_the_bake: Array[StaticBody3D] = [_bake_box(farm, AABB(truck_at - Vector3(2.7, 0.0, 1.3), Vector3(5.4, 2.0, 2.6)))]
-	for step: AABB in KERB_STEPS:
-		only_for_the_bake.append(_bake_box(farm, step))
 	farmer_map = NavigationServer3D.map_create()
 	NavigationServer3D.map_set_cell_size(farmer_map, NAV_CELL)
 	NavigationServer3D.map_set_cell_height(farmer_map, NAV_CELL)
 	NavigationServer3D.map_set_merge_rasterizer_cell_scale(farmer_map, 0.1)
 	NavigationServer3D.map_set_active(farmer_map, true)
+	region = NavigationRegion3D.new()
+	region.name = "FarmerNav"
+	add_child(region)
+	region.set_navigation_map(farmer_map)
+	region.navigation_mesh = _baked(NAV_HEIGHT, [])
+	for way: Rect2 in NARROW_WAYS:
+		_add_way(way)
+
+
+## Host: the ways underground are open (`crawls`) or shut again. He knows them from now on and creeps under what is a
+## metre high; `gone` are the pieces of the map that no longer stand in his way (the baker does not see that a shape is
+## switched off). A third of a second.
+func rebake(crawls: bool, gone: Array[StaticBody3D]) -> void:
+	var open: Array[StaticBody3D] = []
+	if crawls:
+		open = gone
+	region.navigation_mesh = _baked(NAV_HEIGHT_CRAWLING if crawls else NAV_HEIGHT, open)
+
+
+## The doors stay out of the mesh (he opens them) and the truck is an obstacle where it stands.
+func _baked(height: float, gone: Array[StaticBody3D]) -> NavigationMesh:
+	var only_for_the_bake: Array[StaticBody3D] = [_bake_box(_farm, AABB(_truck_at - Vector3(2.7, 0.0, 1.3), Vector3(5.4, 2.0, 2.6)))]
+	for step: AABB in KERB_STEPS:
+		only_for_the_bake.append(_bake_box(_farm, step))
+	var layers: PackedInt32Array = []
+	for body: StaticBody3D in gone:
+		layers.append(body.collision_layer)
+		body.collision_layer = 0
 	var mesh: NavigationMesh = NavigationMesh.new()
 	mesh.agent_radius = NAV_CELL * 3.0
-	mesh.agent_height = NAV_HEIGHT
+	mesh.agent_height = height
 	mesh.cell_size = NAV_CELL
 	mesh.cell_height = NAV_CELL
 	mesh.agent_max_climb = NAV_CELL * 3.0
@@ -119,16 +161,14 @@ func _bake(farm: Node3D, truck_at: Vector3) -> void:
 	mesh.geometry_collision_mask = 1
 	mesh.geometry_source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_GROUPS_WITH_CHILDREN
 	mesh.geometry_source_group_name = NAV_GROUP
-	region = NavigationRegion3D.new()
-	region.name = "FarmerNav"
-	region.navigation_mesh = mesh
-	add_child(region)
-	region.set_navigation_map(farmer_map)
-	region.bake_navigation_mesh(false)
+	var source: NavigationMeshSourceGeometryData3D = NavigationMeshSourceGeometryData3D.new()
+	NavigationServer3D.parse_source_geometry_data(mesh, source, self)
+	NavigationServer3D.bake_from_source_geometry_data(mesh, source)
+	for index: int in gone.size():
+		gone[index].collision_layer = layers[index]
 	for body: StaticBody3D in only_for_the_bake:
 		body.free()
-	for way: Rect2 in NARROW_WAYS:
-		_add_way(way)
+	return mesh
 
 
 func _bake_box(farm: Node3D, space: AABB) -> StaticBody3D:
@@ -159,9 +199,24 @@ func _add_way(way: Rect2) -> void:
 	part.set_navigation_map(farmer_map)
 
 
+## The gate of the garage stands in his way until the truck has torn it open: then he goes through it as well. A link, so
+## that nothing is baked in that moment. Beside the pit, not over it.
+func add_way_through(gate: GarageGate) -> void:
+	var way: NavigationLink3D = NavigationLink3D.new()
+	way.name = "GarageGateWay"
+	way.enabled = false
+	add_child(way)
+	way.set_navigation_map(farmer_map)
+	var at: Vector3 = gate.global_position + Vector3(0.0, 0.1, GATE_WAY_ASIDE)
+	way.set_global_start_position(at - Vector3(GATE_WAY_HALF, 0.0, 0.0))
+	way.set_global_end_position(at + Vector3(GATE_WAY_HALF, 0.0, 0.0))
+	gate.hit.connect(func(_count: int) -> void: way.enabled = gate.is_broken)
+
+
 func _mark(level: Node3D, farm: Node3D) -> void:
-	for at: Vector3 in SteppeKit.markers(farm, "farmer_patrol_"):
-		_point(level, FarmFarmer.POINTS, at, &"yard")
+	for row: String in ROUNDS:
+		for at: Vector3 in SteppeKit.markers(farm, row):
+			_point(level, FarmFarmer.POINTS, at, ROUNDS[row])
 	for mark: String in HOUSE_POINTS:
 		_point(level, FarmFarmer.POINTS, SteppeKit.marker(farm, mark), &"house")
 
@@ -178,7 +233,7 @@ func _build(level: Node3D, farm: Node3D) -> void:
 	farmer = FarmsteadFarmer.new()
 	farmer.name = "Farmer"
 	farmer.nav_map = farmer_map
-	farmer.zones = [&"yard", &"house"] as Array[StringName]
+	farmer.zones = [&"yard", &"house", &"hangar"] as Array[StringName]
 	farmer.leashed = false
 	farmer.position = REST_AT
 	level.add_child(farmer)
@@ -216,6 +271,19 @@ func tune(parts: int) -> void:
 
 # ---- the corn ---------------------------------------------------------------------------------------------
 
+## Host: the ground this one stands on. On the way in the field before the fence is not hers yet: whoever stays there too
+## long is the business of `FarmGapRule`.
+func corn_for(player: Player) -> FarmsteadRules.Corn:
+	if player.global_position.y < UNDER_THE_CORN:
+		return FarmsteadRules.Corn.SAFE
+	var at: Vector2 = Vector2(player.global_position.x, player.global_position.z)
+	if FarmFence.YARD.has_point(at):
+		_came_in[player.get_multiplayer_authority()] = true
+	elif FarmsteadRules.ARRIVAL.has_point(at) and not _came_in.has(player.get_multiplayer_authority()):
+		return FarmsteadRules.Corn.SAFE
+	return FarmsteadRules.corn_at(player.global_position)
+
+
 ## Host: one step of the guard round the farm. `is_exempt` tells who is not hers (in a cage, in the truck).
 func tick(delta: float, team: Array[Player], is_exempt: Callable) -> void:
 	_warn_in = maxf(_warn_in - delta, 0.0)
@@ -233,7 +301,7 @@ func tick(delta: float, team: Array[Player], is_exempt: Callable) -> void:
 	for player: Player in team:
 		if bool(is_exempt.call(player)):
 			continue
-		match FarmsteadRules.corn_at(player.global_position):
+		match corn_for(player):
 			FarmsteadRules.Corn.WARNING:
 				if _warn_in <= 0.0:
 					_warn_in = WARN_EVERY
@@ -404,6 +472,7 @@ func _leave() -> void:
 
 ## Host: a checkpoint was loaded (behind a black screen).
 func reset() -> void:
+	_came_in.clear()
 	_warn_in = 0.0
 	_rest = 0.0
 	_leave()

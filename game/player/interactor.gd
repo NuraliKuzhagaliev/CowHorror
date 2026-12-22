@@ -95,7 +95,7 @@ func _set_hold(target: Interactable, is_holding: bool) -> void:
 ## Host: a request counts only from the peer that owns this player, and not while the player is dead (MA-38) or in the
 ## farmer's hands: pressed a moment before he took them, it arrives after.
 func accepts_request_from(sender: int) -> bool:
-	return multiplayer.is_server() and sender == player.get_multiplayer_authority() and not player.is_dead and player.carrier == null
+	return multiplayer.is_server() and sender == player.get_multiplayer_authority() and not player.is_dead and not player.is_asleep and player.carrier == null
 
 
 @rpc("any_peer", "call_remote", "reliable")

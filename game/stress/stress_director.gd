@@ -135,7 +135,7 @@ func frighten(at: Vector3, amount: float, reach: float) -> void:
 		return
 	for player: Player in Graybox.players(get_tree()):
 		var share: float = felt(amount, player.global_position.distance_to(at), reach)
-		if share > 0.0:
+		if share > 0.0 and not player.is_asleep:
 			_meter(player.get_multiplayer_authority()).add(share)
 
 
@@ -189,6 +189,10 @@ func _physics_process(delta: float) -> void:
 		if not active:
 			meter.reset()
 			continue
+		if player.is_asleep:
+			# A dream frightens in its own way: the meter stands still and is not shown.
+			meter.at_top = 0.0
+			continue
 		if _is_tape_on():
 			# Nobody can move or light a torch while Arman's tape plays: the dark waits and no heart gives out.
 			meter.at_top = 0.0
@@ -200,7 +204,11 @@ func _physics_process(delta: float) -> void:
 	if _send_clock <= 0.0:
 		_send_clock = SEND_EVERY
 		for peer: int in meters:
-			_apply_value.rpc_id(peer, meters[peer].value, active, meters[peer].is_shielded())
+			_apply_value.rpc_id(peer, meters[peer].value, active and not _sleeps(peer), meters[peer].is_shielded())
+
+
+func _sleeps(peer: int) -> bool:
+	return _all_players().any(func(player: Player) -> bool: return player.is_asleep and player.get_multiplayer_authority() == peer)
 
 
 func _is_tape_on() -> bool:

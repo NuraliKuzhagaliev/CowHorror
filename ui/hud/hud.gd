@@ -204,5 +204,5 @@ func show_message(key: String, names: Array = []) -> void:
 
 func _write_message() -> void:
 	# A message may name the steering keys, whatever they are bound to.
-	var text: String = tr(_message_key).format({"left": ControlBindings.label_of(&"move_left"), "right": ControlBindings.label_of(&"move_right")})
+	var text: String = tr(_message_key).format({"left": ControlBindings.label_of(&"move_left"), "right": ControlBindings.label_of(&"move_right"), "crouch": ControlBindings.label_of(&"crouch")})
 	_message.text = text if _message_names.is_empty() else text % _message_names.map(tr)

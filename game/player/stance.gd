@@ -3,9 +3,10 @@ extends Node
 ## Standing and crouching: capsule height, eye height and the ceiling check.
 
 const STAND_HEIGHT: float = 1.75
-const CROUCH_HEIGHT: float = 1.10
+## Low enough for the crawls under the farm (1.1 m high, the artist's own check used this).
+const CROUCH_HEIGHT: float = 0.95
 const STAND_EYE: float = 1.62
-const CROUCH_EYE: float = 0.95
+const CROUCH_EYE: float = 0.82
 const EYE_SPEED: float = 4.0
 
 @export var body: CharacterBody3D
