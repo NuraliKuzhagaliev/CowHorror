@@ -392,6 +392,10 @@ func set_state(state: Dictionary) -> void:
 func _seat(team: Array[Player]) -> void:
 	if phase_time < SEAT_DELAY:
 		return
+	if DeathDirector.current != null and DeathDirector.current.dead_count() > 0:
+		# Whoever fell with the bridge gets up now and rides with the others.
+		DeathDirector.current.on_checkpoint(_marks["spawn_loc03"] + Vector3.UP * 0.4)
+		team = Graybox.players(get_tree())
 	var bikes: Array[Vehicle] = _bikes()
 	var index: int = 0
 	for player: Player in team:
@@ -455,7 +459,9 @@ func _stopped(team: Array[Player]) -> void:
 		return
 	if phase_time < 1.2:
 		return
-	thorns.begin(team.size())
+	# A bike for the dead too: they get up when the tyres are mended.
+	var dead: int = DeathDirector.current.dead_count() if DeathDirector.current != null else 0
+	thorns.begin(team.size() + dead)
 	_enter(Phase.REPAIR)
 
 
@@ -818,12 +824,17 @@ func _give_up_on_the_kill() -> void:
 ## Host: the card goes up and everybody stands again where the road was last quiet.
 func _start_over(victim_peer: int, _kill_id: String) -> void:
 	var deaths: DeathDirector = DeathDirector.current
+	if deaths != null and deaths.is_going_back():
+		# The last heart gave out meanwhile: the whole team is on its way to the checkpoint already.
+		_restarting = false
+		return
 	if deaths != null and victim_peer != 0:
 		deaths.fall(victim_peer)
 	if _level.has_method(&"card"):
 		_level.card.rpc("MSG_CAUGHT", false)
 	await get_tree().create_timer(RETRY_AFTER).timeout
-	if not is_inside_tree():
+	if not is_inside_tree() or (deaths != null and deaths.is_going_back()):
+		_restarting = false
 		return
 	_hide_cow()
 	chase.reset()

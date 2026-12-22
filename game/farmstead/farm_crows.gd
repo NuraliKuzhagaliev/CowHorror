@@ -8,6 +8,9 @@ extends Node3D
 signal flew(at: Vector3)
 
 const COUNT: int = 3
+## The marks of the map lie in the middle of the roof, where nobody on the ground can see them: they sit on the
+## parapet towards the yard instead, each where its mark is along the wall.
+const PARAPET: Vector2 = Vector2(4.36, -88.0)
 const SOUND: String = "res://assets/audio/sfx/synth/crows/crows_up.tres"
 ## A runner this near below them (metres on the ground), or a beam that meets them from as far as this.
 const RUN_NEAR: float = 9.0
@@ -35,7 +38,7 @@ static func create(level: Node3D, farm: Node3D) -> FarmCrows:
 	for index: int in COUNT:
 		var mark: Node3D = farm.find_child("marker_crow_%02d" % (index + 1), true, false) as Node3D
 		var crow: Node3D = _build(index)
-		crow.position = mark.global_position
+		crow.position = Vector3(mark.global_position.x, PARAPET.x, PARAPET.y)
 		crow.rotation.y = [0.4, 2.7, -0.6][index]
 		crows._crows.append(crow)
 		crows._rest.append(crow.transform)

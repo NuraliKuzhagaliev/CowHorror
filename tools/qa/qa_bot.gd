@@ -37,6 +37,8 @@ var _shot: int = 0
 var _skip_frames: int = 0
 var _saved: String = ""
 var save_from: String = ""
+## `torch`: the steppe after the tree and the farm are walked with the flashlight on, as a player would.
+var torch: bool = false
 
 
 func _ready() -> void:
@@ -56,6 +58,8 @@ func _ready() -> void:
 			get_window().size = Vector2i(int(sides[0]), int(sides[1]))
 		elif arg.begins_with("port="):
 			port = arg.trim_prefix("port=").to_int()
+		elif arg == "torch":
+			torch = true
 		elif arg in ["host", "join"]:
 			role = arg
 	DirAccess.make_dir_recursive_absolute(out)
@@ -194,7 +198,7 @@ func _keep_saves() -> void:
 	if id != _saved:
 		_saved = id
 		if id != "":
-			DirAccess.copy_absolute(ProjectSettings.globalize_path(SaveData.PATH), out + "/save_%s.json" % id)
+			DirAccess.copy_absolute(ProjectSettings.globalize_path(SaveData.resolve(SaveData.PATH)), out + "/save_%s.json" % id)
 			log_("checkpoint %s" % id)
 
 
@@ -283,7 +287,8 @@ func wait_for(test: Callable, seconds: float, what: String) -> bool:
 # ---- input ---------------------------------------------------------------------------------------------
 
 func key(action: StringName, down: bool) -> void:
-	if _down.get(action, false) == down:
+	# The engine lets go of every key when the window loses the focus: then it is pressed again.
+	if _down.get(action, false) == down and (not down or Input.is_action_pressed(action)):
 		return
 	_down[action] = down
 	raw_key(KEYS[action], down)

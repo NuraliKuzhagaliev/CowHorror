@@ -33,6 +33,7 @@ func _ready() -> void:
 	exit_travel = ((out[1] - out[0]) * Vector3(1.0, 0.0, 1.0)).normalized()
 	_build_safety_floor()
 	fog = RoadFog.create(self, steppe, SteppeNight.build(self))
+	FarmAhead.create(self, SteppeKit.marker(steppe, SteppeStory.FARM_MARK), exit_travel)
 	_build_card()
 	_build_bikes()
 	story = SteppeStory.create(self)

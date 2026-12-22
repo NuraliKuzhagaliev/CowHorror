@@ -22,14 +22,16 @@ const MAX_CLIPS: int = 24
 const DEVICES: Array[String] = ["cam", "phone"]
 
 
-## PATH, except under the GUT test runner.
+## PATH, except in a test: the GUT runner and the bots of `tools/qa` never touch the player's save.
 static func resolve(path: String) -> String:
-	if path != PATH:
-		return path
-	for argument: String in OS.get_cmdline_args():
-		if argument.contains("gut_cmdln"):
-			return TEST_PATH
-	return path
+	return TEST_PATH if path == PATH and is_test_run(OS.get_cmdline_args()) else path
+
+
+static func is_test_run(arguments: PackedStringArray) -> bool:
+	for argument: String in arguments:
+		if argument.contains("gut_cmdln") or argument.contains("tools/qa/"):
+			return true
+	return false
 
 
 ## Deletes the save file (the run is over).

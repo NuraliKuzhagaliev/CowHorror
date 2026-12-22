@@ -49,7 +49,6 @@ static func create(level: Node3D, farm: Node3D) -> GarageGate:
 		var leaf: MeshInstance3D = FarmsteadKit.take(farm, piece)
 		leaf.transform = Transform3D(at.basis, at.origin - gate.position)
 		gate.add_child(leaf)
-		_make_two_sided(leaf)
 		gate._leaves.append(leaf)
 		gate._whole.append(leaf.mesh)
 		gate._yaw.append(leaf.rotation.y)
@@ -60,14 +59,17 @@ static func create(level: Node3D, farm: Node3D) -> GarageGate:
 	return gate
 
 
-## The corrugated sheets have one face each: from the cab the right leaf would not be there.
+## The corrugated sheets have one face each: from the cab the right leaf would not be there. A leaf that gets its mesh
+## back has lost its materials, so this runs with every change of shape.
 static func _make_two_sided(leaf: MeshInstance3D) -> void:
 	var pieces: Array[Node] = leaf.find_children("*", "MeshInstance3D", true, false)
 	pieces.append(leaf)
 	for piece: MeshInstance3D in pieces:
+		if piece.mesh == null:
+			continue
 		for surface: int in piece.mesh.get_surface_count():
 			var paint: ShaderMaterial = piece.get_active_material(surface) as ShaderMaterial
-			if paint != null:
+			if paint != null and not paint.shader.code.contains("cull_disabled"):
 				piece.set_surface_override_material(surface, PsxMaterial.two_sided(paint))
 
 
@@ -127,6 +129,7 @@ func _show() -> void:
 	for index: int in _leaves.size():
 		var leaf: MeshInstance3D = _leaves[index]
 		leaf.mesh = _whole[index] if hits == 0 else null
+		_make_two_sided(leaf)
 		for dent: Node in leaf.get_children():
 			if dent is Node3D:
 				(dent as Node3D).visible = hits > 0 and String(dent.name).ends_with("_s%d" % mini(hits, 2))

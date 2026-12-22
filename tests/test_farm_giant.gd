@@ -4,7 +4,8 @@ extends GutTest
 const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 const FRIEND: int = 7
-const YARD: Vector3 = Vector3(60.0, 0.1, -60.0)
+## Nine metres of open yard all round.
+const YARD: Vector3 = Vector3(60.0, 0.1, -70.0)
 
 var _level: Node3D
 var _player: Player
@@ -189,7 +190,7 @@ func test_he_carries_you_to_a_cage_and_bolts_it() -> void:
 	assert_true(door.is_locked and not door.is_open)
 	assert_false(_level.cages.is_outside(_player.global_position, 0), "in the cage: %s" % _player.global_position)
 	assert_null(_player.carrier)
-	assert_false(_player.input_locked)
+	assert_true(_player.is_asleep and _player.input_locked, "shut in, they dream")
 	assert_ne(_player.collision_layer, 0)
 	assert_eq(_level.cages._bolts[1].collision_layer, 0, "no way out from inside while a friend is free")
 	assert_ne(_level.cages._bolts[0].collision_layer, 0, "the friend can open it")
@@ -210,7 +211,9 @@ func test_whoever_is_let_out_is_prey_again() -> void:
 	assert_true(_farmer._is_left_alone(1))
 	_farmer.process_mode = Node.PROCESS_MODE_DISABLED
 	_level.cages.open(0)
-	await wait_seconds(0.7)
+	assert_true(_farmer._is_left_alone(1), "still asleep behind the open door")
+	_level.cages.dreams.wake(1)
+	await wait_seconds(Dream.EYES_SHUT + 0.3)
 	assert_false(_level.cages.is_held(1))
 	assert_false(_farmer._is_left_alone(1), "he hunts them again")
 	assert_false(_player.input_locked)
@@ -287,7 +290,8 @@ func test_every_height_of_him_can_be_shot_at() -> void:
 	var face: Vector3 = _farmer.global_transform * _farmer.rig().face()
 	for height: float in [0.6, 1.4, 1.9, 2.3, face.y - _farmer.global_position.y]:
 		var at: Vector3 = _farmer.global_position.lerp(Vector3(face.x, _farmer.global_position.y, face.z), 0.7 if height > 1.65 else 0.0) + Vector3.UP * height
-		var from: Vector3 = at + _farmer.global_basis.x * 6.0
+		# From the open side: the house stands two metres behind the other one.
+		var from: Vector3 = at - _farmer.global_basis.x * 6.0
 		var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + (at - from) * 1.5)
 		var hit: Dictionary = _farmer.get_world_3d().direct_space_state.intersect_ray(ray)
 		assert_eq(Inventory.stunnable_of(hit.get("collider") as Node), _farmer, "at %.1f m" % height)
@@ -324,8 +328,8 @@ func test_after_the_neck_a_shot_only_makes_him_drop_the_body() -> void:
 	assert_true(_player.is_dead)
 	assert_false(_level.carry.is_on())
 	assert_false(_level.cages.catches.has(1), "raised at once, they start from nothing")
-	await wait_physics_frames(4)
-	await wait_process_frames(2)
+	# At once: under load a few frames are long enough for the whole fall.
+	await wait_process_frames(1)
 	assert_gt(choke.body.global_position.y - _farmer.global_position.y, 0.4, "they fall, they are not put down")
 	await wait_seconds(1.2)
 	assert_has(choke.heard, "body_drop")
@@ -424,8 +428,9 @@ func test_the_host_takes_no_e_from_somebody_on_his_shoulder() -> void:
 
 func test_creeping_behind_him_goes_unnoticed() -> void:
 	_farmer.set_physics_process(false)
-	_farmer.rotation.y = 0.0
-	_player.global_position = _farmer.global_position + Vector3(0.0, 0.0, 3.4)
+	# His back to the open yard: the house stands two metres to the other side.
+	_farmer.rotation.y = PI
+	_player.global_position = _farmer.global_position + Vector3(0.0, 0.0, -3.4)
 	await wait_physics_frames(2)
 	assert_true(_farmer._has_line_of_sight(_player))
 	(_player.get_node(^"%Stance") as Stance).is_crouched = true
@@ -441,3 +446,22 @@ func test_the_caged_do_not_count() -> void:
 	await wait_physics_frames(2)
 	assert_eq(_farmer.team, 1, "the friend is caged")
 	friend.queue_free()
+
+
+## Frightened to the top by the catch, alone, with a bolt that takes as long as a heart holds: they get out alive.
+func test_fear_does_not_kill_a_prisoner() -> void:
+	var stress: StressDirector = add_child_autofree(StressDirector.new())
+	stress.forced_active = true
+	_farmer.process_mode = Node.PROCESS_MODE_DISABLED
+	_player.global_position = _level.cages.bed(0)
+	await wait_physics_frames(3)
+	stress._meter(1).add(StressMeter.MAXIMUM)
+	assert_gt(stress.value_of(1), 95.0)
+	_level.cages.shut_in(1, 0)
+	await wait_seconds(FarmCages.LOOK_EVERY + 0.2)
+	assert_lte(stress.value_of(1), FarmCages.STRESS_AT_MOST + 3.0)
+	stress._meter(1).at_top = StressMeter.HEART_SECONDS - 0.5
+	stress.add_stress(1, 30.0)
+	await wait_seconds(1.2)
+	assert_false(_player.is_dead)
+	assert_true(_level.cages.is_held(1))

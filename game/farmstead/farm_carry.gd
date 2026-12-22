@@ -96,6 +96,9 @@ func take(player: Player) -> void:
 	var ride: Vehicle = Vehicle.of_peer(who, get_tree())
 	if ride != null:
 		ride.release_rider(who)
+	var push: BikePush = BikePush.of_peer(who, get_tree())
+	if push != null:
+		push.release()
 	# The host decides whether he has to turn them: on another peer he may stand a little elsewhere.
 	var turns: bool = last and FarmChoke.needs_turn(player.global_transform, _farmer.global_position)
 	_apply_taken.rpc(who, 0 if last else _cages.emptiest(), last, turns, player.global_transform, drags)

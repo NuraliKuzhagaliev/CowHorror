@@ -5,7 +5,7 @@ extends GutTest
 const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 const FRIEND: int = 7
-const GARAGE: Vector3 = Vector3(90.0, 0.2, -67.0)
+const GARAGE: Vector3 = Vector3(91.5, 0.2, -68.5)
 const CRAWL: Vector3 = Vector3(60.0, -2.95, -60.05)
 
 var _level: Node3D
@@ -146,6 +146,54 @@ func test_no_early_checkpoint_replaces_those_down_there() -> void:
 		assert_true(CheckpointService.is_step_back(id, "cp2_0"), id)
 		assert_false(CheckpointService.is_step_back("cp2_5", id), id)
 		assert_false(CheckpointService.is_step_back(id, FarmsteadStory.CP_START), id)
+
+
+func test_the_key_turned_from_the_pit_begins_the_start_and_keeps_the_ring() -> void:
+	_player.global_position = FarmUnderground.SPAWN_BELOW
+	await _at(FarmsteadStory.Phase.BASEMENT)
+	_level.pickup.take_key_out()
+	await wait_physics_frames(3)
+	assert_eq(_story.phase, FarmsteadStory.Phase.BASEMENT)
+	assert_true(_level.pickup.keeps_ring, "it opens the gate of the yard later")
+	_level.pickup._apply_step(FarmsteadRules.Step.KEYS)
+	assert_eq(_story.phase, FarmsteadStory.Phase.START)
+
+
+func test_he_takes_nobody_together_with_a_bike() -> void:
+	var push: BikePush = null
+	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
+		push = push if push != null else node.get_node_or_null(BikePush.NODE_NAME) as BikePush
+	_player.global_position = push.bike.global_position + push.bike.global_basis.x * 0.8
+	assert_true(push.take(_player), "walks a bike")
+	assert_eq(BikePush.of_peer(1, get_tree()), push)
+	_level.under.capture._snatch(_player)
+	assert_null(BikePush.of_peer(1, get_tree()))
+
+
+func test_a_sleeper_laid_in_the_cage_stays_asleep_and_a_respawn_wakes_them() -> void:
+	_player.set_asleep(true)
+	_player.put_down(FarmUnderground.SPAWN_BELOW, 0.0)
+	assert_true(_player.input_locked)
+	assert_true((_player.get_node(^"%Flashlight") as Flashlight).locked_off)
+	_player.respawn.rpc(GARAGE)
+	assert_false(_player.is_asleep)
+	assert_false(_player.input_locked)
+
+
+func test_what_glowed_in_view_may_vanish() -> void:
+	var hand: Interactor = _player.find_children("*", "Interactor", true, false)[0] as Interactor
+	hand.set_physics_process(false)
+	var gone: Node3D = Node3D.new()
+	add_child(gone)
+	hand._highlight(gone)
+	gone.free()
+	var next: Node3D = add_child_autofree(Node3D.new())
+	var mesh: MeshInstance3D = MeshInstance3D.new()
+	next.add_child(mesh)
+	hand._highlight(next)
+	assert_not_null(mesh.material_overlay)
+	hand._highlight(null)
+	assert_null(mesh.material_overlay)
 
 
 func _goes_through(gate: Vector3, from: Vector3, to: Vector3) -> bool:

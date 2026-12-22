@@ -51,7 +51,8 @@ Last updated: 2026-12-10 · **Current stage: Stage 1, in progress.**
 - **Look:** a SubViewport at 640×360 with integer scaling; one `psx_lit` shader (snap + UV affine); per-pixel lights; dither post-process in 2D; volumetric fog.
 - **Saves:** checkpoint snapshots of `stateful` nodes → `user://saves/save_1.json` (host). Continue = the last checkpoint. Chapters 4 and 5 share one level; items carry over between chapters through `CarryOver` nodes.
 - **Vehicles:** arcade first; physics only if it passes the Stage 8 test.
-- **Approved rules (2026-12-10):** doom when half the team is dead (2 players → 1 death, 3–4 → 2); solo has the same monster strength as a duo, fewer flares and more scares.
+- **Death (owner, 2026-12-22; replaces every older doom rule below):** a dead player watches a living friend and gets up at the next checkpoint; the last checkpoint loads only when nobody is alive (alone: at once). Code: `DeathDirector`.
+- **Approved rules (2026-12-10):** solo has the same monster strength as a duo, fewer flares and more scares.
 
 ## Developer profile
 
@@ -343,7 +344,7 @@ The barn kit in the same archive was not used (left to the friend's map work).
 - The rows of the settings menu scroll, so that its title and buttons stay on screen at 1280x720.
 - QA bot: `run=net_goals` (two copies; give them different `APPDATA` folders) and `run=language` (pictures). Use `port=<number>` with
   plain `host` / `join`: without it a copy joins whatever else hosts on 24680 on this computer.
-- `run=net_caught` (two copies): the client dies; body, doom, black screen, revival at the checkpoint and walking are checked on both
+- `run=net_caught` (two copies): the client dies and watches, the host plays on, a checkpoint raises the client, both die, the team goes back
   sides. The joining copy builds 37 extra nodes first, so made-up names differ even with equal profiles.
 - **Screen** (`core/screen_mode.gd`, `ui/menus/screen_choice.gd`, second row of the settings): full screen or a window that fits on the
   player's screen, 960x540 to 4K; F11 and Alt+Enter switch. Full screen always uses the size of the desktop: the world is drawn
@@ -374,3 +375,11 @@ The barn kit in the same archive was not used (left to the friend's map work).
   throws the cows with rigid-body physics, "turn right", and chases through the corn; whoever stops is caught. Farm:
   `FarmGapRule`, whoever is outside the fence 60 s after arriving is hunted down. QA bot `run=bike_chase`.
   Before it, on map v15: fog, thorns and the repair, Arman's camera files, the cow under her lamp (same document).
+
+## Map set v15 and the script of 2026-12-22 (branch `feat/v15`)
+
+- The script in force is `docs/story/SCRIPT_2026-12-22.md`; the owner's changes to it: the tentacle takes Arman at the tree, one shared
+  purse of 1200 with the tape required, the finale of the farm is played live, English by default, the death rule above.
+- Station, shop, bridge: `docs/story/STATION_V15.md`. Steppe: `docs/chapters/ch1_bike_chase.md`. Farm, tunnels, capture and dreams:
+  `docs/chapters/ch2_farmstead.md`. The team arrives in the corn and crawls into the farm through a gap under the fence.
+- Every worktree used for bots has an untracked `override.cfg` (silent audio, its own user folder), so a bot never touches the owner's save.

@@ -150,15 +150,20 @@ static func _glowing(target: Interactable) -> Node3D:
 func _highlight(body: Node3D) -> void:
 	if body == _lit:
 		return
-	for target: Node3D in [_lit, body]:
-		if not is_instance_valid(target):
-			continue
-		if ItemAura.has(target):
-			ItemAura.set_focus(target, target == body)
-			continue
-		for mesh: Node in target.find_children("*", "MeshInstance3D", true, false):
-			(mesh as MeshInstance3D).material_overlay = _glow if target == body else null
+	# What glowed may be gone by now (a sleeper's body to shake, a thing used up).
+	if is_instance_valid(_lit):
+		_light(_lit, false)
+	if body != null:
+		_light(body, true)
 	_lit = body
+
+
+func _light(body: Node3D, on: bool) -> void:
+	if ItemAura.has(body):
+		ItemAura.set_focus(body, on)
+		return
+	for mesh: Node in body.find_children("*", "MeshInstance3D", true, false):
+		(mesh as MeshInstance3D).material_overlay = _glow if on else null
 
 
 static func _make_glow() -> StandardMaterial3D:

@@ -198,7 +198,7 @@ func _heart_gives_out_after(phase: SteppeStory.Phase, seconds: int) -> int:
 	director.forced_active = true
 	director.active = true
 	director._story_phase = int(phase)
-	director.add_stress(1, 100.0)
+	director._meter(1).add(StressMeter.MAXIMUM)
 	watch_signals(director)
 	for second: int in seconds:
 		director._physics_process(1.0)
@@ -304,3 +304,33 @@ func test_alone_in_the_pitch_dark_the_heart_gives_out_in_the_end() -> void:
 	var walk: Vector2 = _walk_the_steppe(PocketLight.Kind.NONE, 600)
 	gut.p("steppe with no light: the heart gave out at %.0f s" % walk.y)
 	assert_gt(walk.y, 90.0, "there is time to think of the lighter")
+
+
+func _scared_by(players: int) -> float:
+	var director: StressDirector = StressDirector.new()
+	add_child_autofree(director)
+	director.set_physics_process(false)
+	director.active = true
+	var team: Array[Player] = []
+	for peer: int in range(1, players + 1):
+		var player: Player = (load("res://game/player/player.tscn") as PackedScene).instantiate() as Player
+		player.name = str(peer)
+		add_child(player)
+		team.append(player)
+	director.add_stress(1, 40.0)
+	director.frighten(team[0].global_position, 20.0, 10.0)
+	var value: float = director.value_of(1)
+	for player: Player in team:
+		player.free()
+	return value
+
+
+func test_a_lone_player_feels_half_of_every_fright() -> void:
+	assert_almost_eq(_scared_by(1), 30.0, 0.01)
+	assert_almost_eq(_scared_by(2), 60.0, 0.01, "with a friend everything counts in full")
+
+
+func test_the_tape_is_a_sharp_picture() -> void:
+	var view: ArmanTapeView = ArmanTapeView.new()
+	add_child_autofree(view)
+	assert_true(view.is_in_group(StressFx.SHARP_GROUP), "the haze of fear stays off it")

@@ -1,7 +1,7 @@
 class_name DeathScene
 extends RefCounted
-## The few seconds everybody sees when somebody of a team dies, before the whole team goes back to the last checkpoint
-## (the script of 2026-12-22): the view leaves the eyes and sinks towards the body on the ground, then black. A scene of
+## The few seconds everybody sees when the last one of a team dies, before the team goes back to the last checkpoint: the
+## view leaves the eyes and sinks towards the body on the ground, then black. A scene of
 ## the CutscenePlayer, so it locks the living, hides the HUD and cleans up by itself; the host works out the shot.
 
 const ID: StringName = &"team_death"

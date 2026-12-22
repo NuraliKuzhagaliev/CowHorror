@@ -2,5 +2,5 @@
 
 [ext_resource type="Script" path="res://tools/maps/farm_frame_time.gd" id="1"]
 
-[node name="ArrivalRideView" type="Node"]
+[node name="FarmFrameTime" type="Node"]
 script = ExtResource("1")

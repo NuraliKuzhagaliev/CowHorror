@@ -139,6 +139,7 @@ func taking(s: SteppeStory) -> void:
 		bot.shot("taking_%04.1f" % s.taking.clock)
 		await bot.wait(0.6)
 	await _phase_is(s, SteppeStory.Phase.SEARCH, 30.0)
+	await scenarios.light_up()
 
 
 func shout(s: SteppeStory) -> void:
@@ -297,7 +298,10 @@ func chase(s: SteppeStory) -> void:
 	scenarios._shots_while(s, s.phase, 0.7, "chase")
 	await bot.go(TO_THE_TURN, 3.0, false, over, 15.0)
 	bot.shot("turn")
-	await bot.go(marks(THROUGH_THE_CORN), 2.5, false, over, 15.0)
+	await bot.go(marks(THROUGH_THE_CORN.slice(0, 5)), 2.5, false, over, 15.0)
+	if is_instance_valid(s):
+		scenarios._shots_while(s, s.phase, 4.0, "corn")
+	await bot.go(marks(THROUGH_THE_CORN.slice(5)), 2.5, false, over, 15.0)
 	timer.queue_free()
 	if film != null:
 		film.queue_free()

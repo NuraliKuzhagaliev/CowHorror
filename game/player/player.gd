@@ -445,7 +445,7 @@ func hang() -> void:
 ## Every peer: back on their own feet at a spot, with everything a free player can do.
 func put_down(at: Vector3, yaw: float) -> void:
 	carrier = null
-	input_locked = false
+	input_locked = is_asleep and is_multiplayer_authority()
 	velocity = Vector3.ZERO
 	_step_debt = 0.0
 	_ride_look = 0.0
@@ -454,7 +454,7 @@ func put_down(at: Vector3, yaw: float) -> void:
 	_last_floor_point = at
 	_fall_start_height = at.y
 	hiding.reset()
-	(%Flashlight as Flashlight).locked_off = is_dead
+	(%Flashlight as Flashlight).locked_off = is_dead or is_asleep
 	if not is_dead:
 		collision_layer = PLAYER_LAYER | BODY_LAYER
 	(%Animator as CharacterAnimator).face(yaw)
@@ -501,6 +501,7 @@ func respawn(at: Vector3) -> void:
 	rotation = Vector3.ZERO
 	hiding.reset()
 	_stamina.forget_snacks()
+	set_asleep(false)
 	input_locked = false
 	if carrier != null:
 		put_down(at, 0.0)

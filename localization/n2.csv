@@ -157,7 +157,7 @@ F2_WONT_WHEEL,It will not start: a rear wheel is missing.,Не заводитс�
 F2_WONT_BATTERY,It will not start: there is no battery.,Не заводится: нет аккумулятора.
 F2_WONT_BELT,It will not start: the fan belt is missing.,Не заводится: нет ремня генератора.
 F2_WONT_KEYS,It will not start: there is no key in the lock.,Не заводится: ключа в замке нет.
-F2_GRP_DARK,The light! He is in here with us.,Свет! Он здесь, с нами.
+F2_GRP_DARK,The light! He is in here with us.,"Свет! Он здесь, с нами."
 F2_WONT_DARK,It will not start!,Не заводится!
 F2_PROMPT_GRATE,Pull the grate off,Выломать решётку
 F2_PROMPT_PULL_KEY,Pull the key off his belt,Сорвать ключ с пояса

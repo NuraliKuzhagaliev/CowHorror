@@ -42,6 +42,7 @@ static func attach(level: Node, footage: ArmanFootage) -> void:
 
 func _ready() -> void:
 	layer = LAYER_INDEX
+	add_to_group(StressFx.SHARP_GROUP)
 	_view = Control.new()
 	_view.name = "Tape"
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE

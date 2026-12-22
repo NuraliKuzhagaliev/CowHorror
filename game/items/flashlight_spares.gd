@@ -99,7 +99,7 @@ func battery_dead(from: Vector3) -> WorldItem:
 func _is_near_a_player(place: Vector3) -> bool:
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
 		var player: Player = node as Player
-		if player != null and player.multiplayer == multiplayer and player.global_position.distance_to(place) < UNSEEN_DISTANCE:
+		if player != null and not player.is_dead and player.multiplayer == multiplayer and player.global_position.distance_to(place) < UNSEEN_DISTANCE:
 			return true
 	return false
 

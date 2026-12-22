@@ -76,6 +76,7 @@ func tick(delta: float) -> void:
 		return
 	var left: Array[Player] = _left()
 	if left.is_empty():
+		_forget()
 		if _snatched.is_empty() and _somebody_lives():
 			stop()
 			_calm(UndergroundRules.WAKING_STRESS)
@@ -187,6 +188,9 @@ func _snatch(player: Player) -> void:
 	var ride: Vehicle = Vehicle.of_peer(peer, get_tree())
 	if ride != null:
 		ride.release_rider(peer)
+	var push: BikePush = BikePush.of_peer(peer, get_tree())
+	if push != null:
+		push.release()
 	if not _cages.dreams.is_asleep(peer):
 		_apply_scream.rpc(player.global_position)
 	# Their eyes shut first; the body is moved behind them.

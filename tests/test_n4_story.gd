@@ -239,11 +239,13 @@ func test_a_weak_upload_asks_for_a_clear_shot_and_the_zoom_hint_follows() -> voi
 	assert_eq(_h.chapters.ending, Chapters.ENDING_SIGNAL)
 
 
-func test_a_death_in_the_forest_takes_the_team_back_and_ends_nothing() -> void:
+func test_the_death_of_all_in_the_forest_takes_the_team_back_and_ends_nothing() -> void:
 	await _h.start(4)
 	await _h.play_to(N4Story.Phase.PANELS)
 	watch_signals(_h.deaths)
-	_h.deaths.kill(_h.players[0].get_multiplayer_authority())
+	for player: Player in _h.players:
+		assert_false(_h.deaths.is_going_back())
+		_h.deaths.kill(player.get_multiplayer_authority())
 	await _h.seconds(0.3)
 	assert_true(_h.deaths.is_going_back())
 	assert_eq(_h.story.phase, N4Story.Phase.PANELS, "no wipe, no ending")

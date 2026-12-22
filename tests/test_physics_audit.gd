@@ -248,7 +248,7 @@ func test_crouching_passes_a_low_ceiling_and_standing_is_refused_under_it() -> v
 
 
 func test_a_ceiling_lower_than_the_crouched_body_stops_the_player() -> void:
-	_slab(Vector3(6.0, 0.3, 4.0), Vector3(4.0, 1.15, 0.0))  # underside at 1.0 m, crouched body is 1.1
+	_slab(Vector3(6.0, 0.3, 4.0), Vector3(4.0, 1.0, 0.0))  # underside at 0.85 m, crouched body is 0.95
 	var player: Player = _player_at(Vector3(0.0, 0.1, 0.0))
 	await _tick(5)
 	await _tap_crouch()
