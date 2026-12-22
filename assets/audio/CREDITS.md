@@ -50,3 +50,6 @@ The flickering lamp sounds (`sfx/synth/lamp/`: buzz loop, stutter, tick, dying) 
 Generated with ElevenLabs sound effects (`eleven_text_to_sound_v3`, paid plan) on 2026-12-20 for the cow's voice
 (docs/COW_VOICE.md): `sfx/ai/cow_roar_1..3`, `cow_breath_1..2`, `cow_step_1..5`, `cow_moo_3..5`, `cow_far_4`. Prompts and
 cutting: `tools/make_cow_voice.py`. Steam asks for AI content to be disclosed.
+
+The flat tyre and its repair (`sfx/vehicles/tyre_hiss|tape_rip|lighter_flick|pump_stroke.wav`): our own, synthesised by
+`tools/make_repair_sounds.py` (2026-12-22); no third-party recordings.

@@ -112,7 +112,7 @@ func _bake_bars() -> void:
 func _bake_bike() -> void:
 	if not _wanted(RideMarkers.BAR):
 		return
-	var bike: Node3D = Vehicle.BIKE_MODEL.instantiate() as Node3D
+	var bike: Node3D = HeroBike.spawn(HeroBike.Colour.RED)
 	add_child(bike)
 	RideMarkers.add_bike(bike)
 	var front: Node3D = bike.find_child("Front", true, false) as Node3D

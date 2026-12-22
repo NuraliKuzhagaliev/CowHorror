@@ -49,11 +49,11 @@ func test_bike_markers_sit_where_the_model_has_its_parts() -> void:
 	var bike: Vehicle = _bike()
 	var points: Dictionary = _bike_points(bike, 0.0)
 	var grips: Array = points["grips"]
-	assert_almost_eq((grips[0] as Vector3).x, -0.25, 0.01)
-	assert_almost_eq((grips[1] as Vector3).x, 0.25, 0.01)
+	assert_almost_eq((grips[0] as Vector3).x, -0.27, 0.01)
+	assert_almost_eq((grips[1] as Vector3).x, 0.27, 0.01)
 	assert_between((grips[1] as Vector3).y, 0.9, 1.0)
 	var saddle: Vector3 = points["saddle"]
-	assert_between(saddle.y, 0.88, 0.95)
+	assert_between(saddle.y, 0.95, 1.02)
 	assert_between(saddle.z, 0.1, 0.4)
 
 

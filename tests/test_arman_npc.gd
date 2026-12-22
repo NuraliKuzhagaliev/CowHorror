@@ -83,7 +83,7 @@ func test_the_last_pose_stands_with_his_back_to_the_trunk() -> void:
 
 func test_on_a_bike_he_sits_on_the_saddle_and_the_clip_follows_the_talk() -> void:
 	var mover: Node3D = add_child_autofree(Node3D.new())
-	var bike: Node3D = PsxMaterial.spawn(Vehicle.BIKE_MODEL)
+	var bike: Node3D = HeroBike.spawn(HeroBike.Colour.ARMAN)
 	bike.name = "BikeModel"
 	mover.add_child(bike)
 	var arman: ArmanNpc = ArmanNpc.new()

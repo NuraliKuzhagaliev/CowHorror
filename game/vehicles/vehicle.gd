@@ -100,8 +100,9 @@ var health: float = 100.0
 var is_wrecked: bool = false
 ## The model under the body.
 var _bike_look: Node3D
-## A bike's headlamp, and its balance when one hand is off the bars.
+## A bike's headlamp, its tyres, and its balance when one hand is off the bars.
 var lamp: BikeLamp
+var tyres: BikeTyres
 var balance: BikeBalance = BikeBalance.new(randf() * 60.0)
 var _one_hand_told: bool = false
 var _bump_clock: float = 0.0
@@ -447,6 +448,7 @@ func _physics_process(delta: float) -> void:
 	_signal_clock = maxf(_signal_clock - delta, 0.0)
 	if is_pushed():
 		# Someone walks it: BikePush places it.
+		(_bike_look as HeroBike).set_stand(false)
 		_bike_look.rotation.z = 0.0
 		_update_engine_sound()
 		return
@@ -600,6 +602,9 @@ func _simulate(delta: float) -> void:
 	if not _may_drive():
 		throttle = 0.0
 		brake = 1.0
+	var is_flat: bool = tyres != null and tyres.is_flat()
+	if is_flat:
+		throttle = 0.0
 	var against: bool = throttle * speed < 0.0 and absf(speed) > 0.3
 	controls.y = 0.0 if against else absf(throttle)
 	controls.z = maxf(brake, absf(throttle) if against else 0.0)
@@ -608,7 +613,7 @@ func _simulate(delta: float) -> void:
 	var rise: float = slope_rise() * signf(speed) if kind == Kind.BIKE else 0.0
 	var top: float = VehicleRules.bike_slope_top(max_speed, rise) if kind == Kind.BIKE else max_speed
 	# The pedals never add speed above the slope's top; what the bike already has the slope takes away (bike_on_slope).
-	speed = next_speed(speed, throttle, brake, delta, acceleration, maxf(top, absf(speed)), reverse_speed, braking, drag)
+	speed = next_speed(speed, throttle, brake, delta, acceleration, maxf(top, absf(speed)), reverse_speed, braking, BikeTyres.ROLL_OUT if is_flat else drag)
 	if kind == Kind.BIKE:
 		speed = VehicleRules.bike_on_slope(speed, rise, max_speed, delta)
 		top = maxf(top, max_speed)
@@ -1113,6 +1118,7 @@ func _balance(one_handed: bool, steer: float, delta: float, rider: Player) -> vo
 
 ## A bike held with one hand leans as it wobbles: the rider's peer knows the lean, the others read it off its turning.
 func _tilt_bike(delta: float) -> void:
+	(_bike_look as HeroBike).set_stand(driver() == 0)
 	var lean: float = 0.0
 	if is_multiplayer_authority():
 		lean = balance.lean
@@ -1121,6 +1127,13 @@ func _tilt_bike(delta: float) -> void:
 			if player.get_multiplayer_authority() == driver() and holds_torch(player):
 				lean = clampf(-limb.steer / SEEN_STEER, -1.0, 1.0)
 	_bike_look.rotation.z = lerpf(_bike_look.rotation.z, -lean * BIKE_TILT, clampf(delta * TILT_SMOOTHING, 0.0, 1.0))
+
+
+## The rider's feet are at this phase of the crank: the bike's own pedals go with them.
+func turn_pedals(phase: float) -> void:
+	var bike: HeroBike = _bike_look as HeroBike
+	if bike != null:
+		bike.turn_crank(phase)
 
 
 ## The viewer's own torch starts right above their bars and would burn them white: their bike is lit like their own
@@ -1184,6 +1197,8 @@ func _on_interacted(player: Player) -> void:
 		player.show_message(MSG_BIKES_BROKEN)
 		return
 	if not multiplayer.is_server() or player.is_dead or is_wrecked or is_pushed():
+		return
+	if tyres != null and tyres.is_flat():
 		return
 	if kind == Kind.BIKE and WalkBikeZone.covers(get_tree(), global_position):
 		(get_node(BikePush.NODE_NAME) as BikePush).take(player)
@@ -1491,6 +1506,8 @@ func get_state() -> Dictionary:
 		state["fuel"] = fuel.get_state()
 	if storage != null:
 		state["storage"] = storage.get_state()
+	if tyres != null:
+		state["tyres"] = int(tyres.state)
 	return state
 
 
@@ -1528,6 +1545,8 @@ func _restore_extras(state: Dictionary) -> void:
 		fuel.set_state(state["fuel"] as Dictionary)
 	if storage != null and state.get("storage") is Dictionary:
 		storage.set_state(state["storage"] as Dictionary)
+	if tyres != null:
+		tyres.set_to(BikeTyres.state_from(state.get("tyres")))
 	coughs_left = clampi(int(state.get("coughs", coughs_left)) if (state.get("coughs", 0) is int or state.get("coughs", 0) is float) else coughs_left, 0, 4)
 	_apply_parts.rpc(str(state.get("hood", false)) == "true", str(state.get("glovebox", false)) == "true", str(state.get("cabin", false)) == "true")
 	_apply_lights.rpc(false)
@@ -1936,11 +1955,14 @@ func _build_shapes() -> void:
 
 ## What it looks like, in the tree and moving by itself; returns the model.
 func _build_look() -> Node3D:
-	var model: Node3D = own_body if own_body != null else PsxMaterial.spawn(BIKE_MODEL if kind == Kind.BIKE else CAR_MODEL)
+	var model: Node3D = own_body
+	if model == null:
+		model = HeroBike.spawn(HeroBike.colour_by_name(name)) if kind == Kind.BIKE else PsxMaterial.spawn(CAR_MODEL)
 	add_child(model)
 	if kind == Kind.BIKE:
 		RideMarkers.add_bike(model)
 		lamp = BikeLamp.add_to(model)
+		tyres = BikeTyres.add_to(self, model as HeroBike)
 	else:
 		RideMarkers.add_car(model)
 	limb = LimbAnimator.attach(model, self, LimbAnimator.Kind.BICYCLE if kind == Kind.BIKE else LimbAnimator.Kind.CAR)

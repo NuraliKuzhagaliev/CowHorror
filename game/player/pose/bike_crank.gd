@@ -1,13 +1,13 @@
 class_name BikeCrank
 extends RefCounted
-## A synthetic crank for the rider's feet: the bike model has no moving pedals, so two pedals travel on a
+## The crank under the rider's feet (the bike's own follows it, `HeroBike.turn_crank`): two pedals travel on a
 ## circle and their phase follows the wheel speed, up to a sensible cadence. When the bike coasts
 ## (braking, slowing down, standing) the crank stops with the pedals level, as a rider holds them.
 
-## Pedal circle radius in metres: the bike model's baked crank is 0.24 m tall.
-const RADIUS: float = 0.12
-## How far each pedal is from the bike's centre line.
-const PEDAL_SPREAD: float = 0.17
+## Pedal circle radius in metres, as the bike's model has it.
+const RADIUS: float = 0.165
+## How far the middle of each pedal is from the bike's centre line.
+const PEDAL_SPREAD: float = 0.14
 ## One crank turn per this many metres of travel (a 2.1 m wheel and a 1.9:1 gear).
 const METRES_PER_TURN: float = 4.0
 const MAX_TURNS_PER_SECOND: float = 1.5
