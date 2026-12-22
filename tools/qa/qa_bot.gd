@@ -208,7 +208,7 @@ func _watch_phase() -> void:
 	if s is RiversideStory:
 		name_ = "R:" + str(RiversideStory.Phase.keys()[(s as RiversideStory).phase])
 	elif s is SteppeStory:
-		name_ = "S:" + str(SteppeStory.Phase.keys()[(s as SteppeStory).phase])
+		name_ = "S:" + str(SteppeStory.Phase.find_key((s as SteppeStory).phase))
 	elif level() != null:
 		name_ = "L:" + level().scene_file_path.get_file()
 	if name_ != _phase_seen:
