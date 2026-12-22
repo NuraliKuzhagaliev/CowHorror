@@ -4,7 +4,8 @@ extends GutTest
 const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 const FRIEND: int = 7
-const YARD: Vector3 = Vector3(60.0, 0.1, -60.0)
+## Nine metres of open yard all round.
+const YARD: Vector3 = Vector3(60.0, 0.1, -70.0)
 
 var _level: Node3D
 var _player: Player
@@ -324,8 +325,8 @@ func test_after_the_neck_a_shot_only_makes_him_drop_the_body() -> void:
 	assert_true(_player.is_dead)
 	assert_false(_level.carry.is_on())
 	assert_false(_level.cages.catches.has(1), "raised at once, they start from nothing")
-	await wait_physics_frames(4)
-	await wait_process_frames(2)
+	# At once: under load a few frames are long enough for the whole fall.
+	await wait_process_frames(1)
 	assert_gt(choke.body.global_position.y - _farmer.global_position.y, 0.4, "they fall, they are not put down")
 	await wait_seconds(1.2)
 	assert_has(choke.heard, "body_drop")
@@ -441,3 +442,22 @@ func test_the_caged_do_not_count() -> void:
 	await wait_physics_frames(2)
 	assert_eq(_farmer.team, 1, "the friend is caged")
 	friend.queue_free()
+
+
+## Frightened to the top by the catch, alone, with a bolt that takes as long as a heart holds: they get out alive.
+func test_fear_does_not_kill_a_prisoner() -> void:
+	var stress: StressDirector = add_child_autofree(StressDirector.new())
+	stress.forced_active = true
+	_farmer.process_mode = Node.PROCESS_MODE_DISABLED
+	_player.global_position = _level.cages.bed(0)
+	await wait_physics_frames(3)
+	stress.add_stress(1, 100.0)
+	assert_gt(stress.value_of(1), 95.0)
+	_level.cages.shut_in(1, 0)
+	await wait_seconds(FarmCages.LOOK_EVERY + 0.2)
+	assert_lte(stress.value_of(1), FarmCages.STRESS_AT_MOST + 3.0)
+	stress._meter(1).at_top = StressMeter.HEART_SECONDS - 0.5
+	stress.add_stress(1, 30.0)
+	await wait_seconds(1.2)
+	assert_false(_player.is_dead)
+	assert_true(_level.cages.is_held(1))

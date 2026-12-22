@@ -56,3 +56,25 @@ func test_every_spare_flashlight_of_the_map_has_a_place() -> void:
 	assert_eq(places.size(), 7)
 	for index: int in places.size():
 		assert_eq(FarmsteadRules.corn_at(places[index]), FarmsteadRules.Corn.SAFE, "place %d lies inside the farm" % index)
+
+
+func test_they_sit_on_the_wall_where_the_yard_sees_them() -> void:
+	var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
+	for crow: Node3D in _crows._crows:
+		var at: Vector3 = crow.global_position
+		var under: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP, at + Vector3.DOWN, 1))
+		assert_almost_eq((under["position"] as Vector3).y, at.y, 0.04, "%s stands on the wall" % crow.name)
+		assert_true(_crows._is_seen_from(Vector3(at.x, 1.6, -76.0), at), "%s is seen from the yard" % crow.name)
+
+
+## The flashlight of a player who stands in the yard and looks up.
+func test_the_light_of_a_player_in_the_yard_drives_them_up() -> void:
+	_player.global_position = Vector3(86.0, 0.1, -74.0)
+	var torch: Flashlight = _player.get_node(^"%Flashlight") as Flashlight
+	torch.is_on = true
+	torch.look_at(Vector3(86.0, 0.0, -80.0))
+	await wait_physics_frames(3)
+	assert_false(_crows.is_up, "the light on the ground lets them sleep")
+	torch.look_at(_crows.middle())
+	await wait_physics_frames(3)
+	assert_true(_crows.is_up)

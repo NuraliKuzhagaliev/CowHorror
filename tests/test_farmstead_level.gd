@@ -88,3 +88,28 @@ func _corners(mesh: Mesh) -> int:
 	for surface: int in mesh.get_surface_count():
 		total += (mesh.surface_get_arrays(surface)[Mesh.ARRAY_INDEX] as PackedInt32Array).size()
 	return total
+
+
+## On foot, with nothing but the forward key: over the thresholds of all three open doors of the house.
+func test_a_player_walks_into_the_house_through_every_door() -> void:
+	add_child_autofree(DeathDirector.new())
+	(_level.get(&"story") as Node).set_physics_process(false)
+	var player: Player = add_child_autofree((load("res://game/player/player.tscn") as PackedScene).instantiate()) as Player
+	var ways: Dictionary[String, Array] = {
+		"main": [Vector3(75.2, 0.3, -39.9), Vector3(-1.0, 0.0, 0.0)], "north": [Vector3(67.1, 0.4, -61.0), Vector3(0.0, 0.0, 1.0)],
+		"west": [Vector3(43.8, 0.3, -50.0), Vector3(1.0, 0.0, 0.0)],
+	}
+	for door: Node in (_level.get(&"farm") as Node).find_children("House*Door", "", false, false):
+		(door as Door).process_mode = Node.PROCESS_MODE_DISABLED
+		for shape: Node in door.find_children("*", "CollisionShape3D", true, false):
+			(shape as CollisionShape3D).disabled = true
+	for way: String in ways:
+		var ahead: Vector3 = ways[way][1]
+		player.respawn.rpc_id(1, ways[way][0] as Vector3)
+		player.rotation.y = atan2(-ahead.x, -ahead.z)
+		await wait_physics_frames(6)
+		Input.action_press(&"move_forward")
+		await wait_seconds(1.1)
+		Input.action_release(&"move_forward")
+		assert_gt((player.global_position - (ways[way][0] as Vector3)).dot(ahead), 2.3, "%s: stopped at %s" % [way, player.global_position])
+		assert_gt(player.global_position.y, 0.5, "%s: on the floor of the house" % way)
