@@ -1,17 +1,24 @@
 class_name SeamlessCut
 extends Node
-## One level turns into the next under the feet of the team, and nobody is meant to see it (docs/MAP_EDGES.md): the
-## field of the steppe into the corn of the farm. The next level is read long before (LevelLoader.preload_level). While
-## it is built, the last picture stays; then it dissolves into the new one. Everybody keeps the place in the team, the
-## look and the speed; the sky keeps its turn and the wind goes on. Main owns it; places are the host's decision.
+## One level turns into the next under the feet of the team without a loading screen (docs/MAP_EDGES.md): the field of the
+## steppe into the corn of the farm. The picture goes black on every peer (`close`) while they still ride; only then is
+## the next level (read long before, LevelLoader.preload_level) built, everybody put in place, and its first slow
+## pictures drawn; when they come evenly the black lifts (`open`), and whoever rode rolls on at a bike's own speed.
+## Everybody keeps the place in the team and the look; the sky keeps its turn and the wind goes on. Main owns it; places
+## are the host's decision.
 ##
 ## The old level names the way the team walks out (`exit_travel`). In the new one the team comes out of nowhere behind
 ## its spawn point, which looks along -Z as every spawn does.
 
-const DISSOLVE: float = 0.5
-## Somebody else's level takes longer than this: the still picture goes dark, as if a cloud had come, and waits there.
-const PATIENCE: float = 0.7
-const DARK: Color = Color(0.12, 0.12, 0.14)
+## Into the black, and out of it again (seconds).
+const CLOSE_SECONDS: float = 0.9
+const OPEN_SECONDS: float = 1.1
+## The black lifts when so many pictures in a row took no longer than this (ms), or after so many seconds of them.
+const CALM_FRAMES: int = 12
+const CALM_MS: float = 34.0
+const CALM_LIMIT: float = 4.0
+## Nobody comes out of it faster than this: no speed is left over from the old level (m/s).
+const ROLLS_ON: float = 4.0
 ## The middle of the team comes out this far behind the spawn point.
 const BEHIND_SPAWN: float = 3.0
 ## Who was farther off than this from the middle of the team (to a side, ahead or behind) is brought nearer.
@@ -28,19 +35,17 @@ const SAVE_AFTER: float = 5.0
 const FIRST_CHECKPOINT: NodePath = ^"Checkpoint0"
 const AMBIENCE: NodePath = ^"RiversideAmbience"
 
-## Between `leave` and `open`: the old picture hides the new level.
+## From `leave` until the black begins to lift.
 var is_covering: bool = false
 
 var _screen: SubViewportContainer
-var _cover: CanvasGroup
-var _picture: TextureRect
+var _black: ColorRect
 var _tween: Tween
 ## Where the team walked to in the old level (yaw).
 var _heading: float = 0.0
 ## The own body of this peer.
 var _turned: float = 0.0
 var _pitch: float = 0.0
-var _velocity: Vector3 = Vector3.ZERO
 ## Host: by peer, the place in the team: x to the right, y ahead (metres).
 var _places: Dictionary[int, Vector2] = {}
 ## Host: by peer, the speed of those who were riding, and which way they rode (from the way out).
@@ -58,15 +63,13 @@ static func create(screen: SubViewportContainer) -> SeamlessCut:
 
 ## Straight above the picture of the world and below the interface.
 func _ready() -> void:
-	_cover = CanvasGroup.new()
-	_cover.name = "Cover"
-	_cover.visible = false
-	_picture = TextureRect.new()
-	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_cover.add_child(_picture)
-	_screen.add_sibling.call_deferred(_cover)
+	_black = ColorRect.new()
+	_black.name = "Cover"
+	_black.color = Color(0.0, 0.0, 0.0, 0.0)
+	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_black.visible = false
+	_screen.add_sibling.call_deferred(_black)
 
 
 ## The place in the team of everyone, from where they are: x to the right of the way, y along it.
@@ -89,19 +92,25 @@ static func places_of(at: Dictionary[int, Vector3], heading: float) -> Dictionar
 	return found
 
 
-## Every peer: the old level is about to go.
+## Every peer: the picture goes black while the old level still plays. Takes CLOSE_SECONDS.
+func close() -> void:
+	_black.visible = true
+	_fade_to(1.0, CLOSE_SECONDS)
+
+
+## Every peer: the old level is about to go, behind the black.
 func leave(level: Node) -> void:
 	is_covering = true
 	var travel: Vector3 = level.get(&"exit_travel") if level != null and level.get(&"exit_travel") is Vector3 else Vector3.FORWARD
 	_heading = atan2(-travel.x, -travel.z)
-	_show_cover()
+	_black.visible = true
+	_fade_to(1.0, 0.0)
 	_keep_sounds(level)
 	var at: Dictionary[int, Vector3] = {}
 	for player: Player in _players():
 		if player.is_multiplayer_authority():
 			_turned = wrapf(player.rotation.y - _heading, -PI, PI)
 			_pitch = player.get_pitch()
-			_velocity = player.velocity.rotated(Vector3.UP, -_heading)
 		if not player.is_dead:
 			at[player.get_multiplayer_authority()] = player.global_position
 	_places = places_of(at, _heading)
@@ -135,15 +144,16 @@ func place_team(level: Node3D, spawn: Vector3) -> bool:
 		player.respawn.rpc_id(peer, at)
 		_go_on.rpc_id(peer)
 		if _riding.has(peer):
-			_back_in_the_saddle(level, player, at, _riding[peer], _rode.get(peer, 0.0))
+			_back_in_the_saddle(level, player, at, _rode.get(peer, 0.0))
 	if CheckpointService.current != null:
 		CheckpointService.current.quiet_for(SAVE_AFTER - 0.5)
 	_follow_up(level, spawn)
 	return true
 
 
-## Host: a rider rides on, on one of the new level's own bikes (named Bike0, Bike1...), if it has a free one.
-func _back_in_the_saddle(level: Node3D, player: Player, at: Vector3, speed: float, yaw: float) -> void:
+## Host: a rider sits, at rest until the black lifts, on one of the new level's own bikes (named Bike0, Bike1...), if it
+## has a free one.
+func _back_in_the_saddle(level: Node3D, player: Player, at: Vector3, yaw: float) -> void:
 	for index: int in 8:
 		var bike: Vehicle = level.get_node_or_null("Bike%d" % index) as Vehicle
 		if bike == null:
@@ -153,39 +163,57 @@ func _back_in_the_saddle(level: Node3D, player: Player, at: Vector3, speed: floa
 		bike.rotation.y = yaw
 		bike.return_to(at + Vector3.UP * 0.1)
 		bike.seat(player)
-		bike.roll(speed)
 		return
 
 
-## Every peer: the new picture comes through.
-func open() -> void:
+## Every peer: the new level is there and everybody is in place. Waits until its pictures come evenly, then the black
+## lifts and this peer's own bike rolls on. False when the session ended or another level was asked for meanwhile.
+func open() -> bool:
 	if not is_covering:
-		return
+		# Closed for a level that never came.
+		if _black.visible:
+			_fade_to(0.0, OPEN_SECONDS)
+		return true
+	var waited: float = 0.0
+	var calm: int = 0
+	var last: int = Time.get_ticks_usec()
+	while calm < CALM_FRAMES and waited < CALM_LIMIT:
+		await get_tree().process_frame
+		if not is_covering:
+			return false
+		var took: float = (Time.get_ticks_usec() - last) / 1000.0
+		last += int(took * 1000.0)
+		waited += took / 1000.0
+		calm = calm + 1 if took <= CALM_MS else 0
 	is_covering = false
-	if _tween != null:
-		_tween.kill()
-	_tween = create_tween()
-	_tween.tween_property(_cover, "self_modulate:a", 0.0, DISSOLVE)
-	_tween.tween_callback(_drop_cover)
+	_roll_on()
+	_fade_to(0.0, OPEN_SECONDS)
+	return true
+
+
+## The own bike goes on as it went, never faster than a bike goes at an easy pace.
+func _roll_on() -> void:
+	var me: int = multiplayer.get_unique_id()
+	var ride: Vehicle = Vehicle.of_peer(me, get_tree())
+	if ride != null and ride.driver() == me and _riding.has(me):
+		ride.speed = minf(_riding[me], ROLLS_ON)
 
 
 ## The session is over in the middle of it.
 func abandon() -> void:
 	is_covering = false
-	if _tween != null:
-		_tween.kill()
-	_drop_cover()
+	_fade_to(0.0, 0.0)
 	_drop_sounds()
 
 
-## The owner of a body: on as if nothing had happened.
+## The owner of a body: the same look, no speed left over.
 @rpc("authority", "call_local", "reliable")
 func _go_on() -> void:
 	for player: Player in _players():
 		if player.is_multiplayer_authority():
 			player.rotation.y = _turned
 			player.set_pitch(_pitch)
-			player.velocity = _velocity
+			player.velocity = Vector3.ZERO
 			player.reset_physics_interpolation()
 
 
@@ -213,25 +241,17 @@ func _on_ground(level: Node3D, at: Vector3) -> Vector3:
 
 # ---- what is seen and heard meanwhile ------------------------------------------------------------------
 
-func _show_cover() -> void:
-	if DisplayServer.get_name() == "headless":
-		return
-	var world: SubViewport = _screen.get_node(^"SubViewport") as SubViewport
-	_picture.texture = ImageTexture.create_from_image(world.get_texture().get_image())
-	_picture.material = _screen.material
-	_picture.size = _screen.size
-	_cover.self_modulate = Color.WHITE
-	_cover.visible = true
+func _fade_to(alpha: float, seconds: float) -> void:
 	if _tween != null:
 		_tween.kill()
+	if seconds <= 0.0:
+		_black.color.a = alpha
+		_black.visible = alpha > 0.0
+		return
 	_tween = create_tween()
-	_tween.tween_interval(PATIENCE)
-	_tween.tween_property(_cover, "self_modulate", DARK, DISSOLVE)
-
-
-func _drop_cover() -> void:
-	_cover.visible = false
-	_picture.texture = null
+	_tween.tween_property(_black, ^"color:a", alpha, seconds)
+	if alpha <= 0.0:
+		_tween.tween_callback(func() -> void: _black.visible = false)
 
 
 ## The wind of the old level goes on while there is no level.

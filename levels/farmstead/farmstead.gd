@@ -311,6 +311,8 @@ func _build_bikes() -> void:
 	for index: int in BIKE_COUNT:
 		var bike: Vehicle = Vehicle.create(Vehicle.Kind.BIKE)
 		bike.name = "Bike%d" % index
+		# As fast as on the roads before (without it a bike does 14 m/s: they were at the fence at once).
+		bike.max_speed = SteppeStory.RIDE_SPEED * VehicleRules.FRIEND_LEAD
 		bike.position = SteppeKit.marker(farm, "marker_arrive_bike_%02d" % (index + 1)) + Vector3.UP * 0.2
 		add_child(bike)
 

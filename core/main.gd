@@ -131,6 +131,7 @@ func _ready() -> void:
 	_loader.level_ready.connect(_spawn_everyone)
 	_loader.loading_changed.connect(_on_loading_changed)
 	_loader.swapping.connect(_on_swapping)
+	_loader.closing.connect(_cut.close)
 	_menu.connect(&"next_level_requested", _next_level)
 	(%PauseMenu as PauseMenu).main_menu_requested.connect(_leave_to_main_menu)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
@@ -467,7 +468,7 @@ func _go_to_level(index: int) -> void:
 
 ## Solo: the level is read in the background and built under the loading screen, and the first pictures of it (the slow
 ## ones) are drawn before the screen opens. False when another level was asked for meanwhile.
-## A seamless change is played on until the level is read; then the last picture stays instead of the loading screen.
+## A seamless change is played on while the picture goes black; there is no loading screen (SeamlessCut).
 func _show_alone(index: int, seamless: bool = false) -> bool:
 	if _is_scripted_run():
 		_put_level(load(LEVELS[index]) as PackedScene, seamless)
@@ -476,7 +477,10 @@ func _show_alone(index: int, seamless: bool = false) -> bool:
 		return true
 	_solo_load += 1
 	var mine: int = _solo_load
-	if not seamless:
+	if seamless:
+		_cut.close()
+		await get_tree().create_timer(SeamlessCut.CLOSE_SECONDS).timeout
+	else:
 		_on_loading_changed(true)
 	ResourceLoader.load_threaded_request(LEVELS[index])
 	await get_tree().process_frame
@@ -648,8 +652,8 @@ func _on_loading_changed(is_loading: bool) -> void:
 	_loading.visible = is_loading
 	if is_loading:
 		_cut.abandon()
-	else:
-		_cut.open()
+	elif not await _cut.open():
+		return
 	_players.process_mode = Node.PROCESS_MODE_DISABLED if is_loading else Node.PROCESS_MODE_INHERIT
 
 
