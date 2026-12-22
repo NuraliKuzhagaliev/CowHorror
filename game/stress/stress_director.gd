@@ -189,6 +189,11 @@ func _physics_process(delta: float) -> void:
 		if not active:
 			meter.reset()
 			continue
+		if _is_tape_on():
+			# Nobody can move or light a torch while Arman's tape plays: the dark waits and no heart gives out.
+			meter.at_top = 0.0
+			meter.tick(delta, 0.0)
+			continue
 		if meter.tick(delta, _pressure(player, team)):
 			_heart_gives_out(peer)
 	_send_clock -= delta
@@ -196,6 +201,10 @@ func _physics_process(delta: float) -> void:
 		_send_clock = SEND_EVERY
 		for peer: int in meters:
 			_apply_value.rpc_id(peer, meters[peer].value, active, meters[peer].is_shielded())
+
+
+func _is_tape_on() -> bool:
+	return _story_phase == int(SteppeStory.Phase.TAPE)
 
 
 func _pressure(player: Player, team: Array[Player]) -> float:

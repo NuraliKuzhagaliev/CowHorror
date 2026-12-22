@@ -185,3 +185,28 @@ func test_the_heartbeat_sound_is_built() -> void:
 	var sound: AudioStreamWAV = StressFx.heartbeat_sound()
 	assert_gt(sound.data.size(), 1000)
 	assert_gt(sound.get_length(), 0.1)
+
+
+## Seconds until the heart of a lone player, already at the top and in the dark, gives out in this phase (-1: it holds).
+func _heart_gives_out_after(phase: SteppeStory.Phase, seconds: int) -> int:
+	var director: StressDirector = StressDirector.new()
+	add_child_autofree(director)
+	var player: Player = (load("res://game/player/player.tscn") as PackedScene).instantiate() as Player
+	player.name = "1"
+	add_child_autofree(player)
+	director.set_physics_process(false)
+	director.forced_active = true
+	director.active = true
+	director._story_phase = int(phase)
+	director.add_stress(1, 100.0)
+	watch_signals(director)
+	for second: int in seconds:
+		director._physics_process(1.0)
+		if get_signal_emit_count(director, "heart_attack") > 0:
+			return second + 1
+	return -1
+
+
+func test_no_heart_gives_out_while_the_tape_plays() -> void:
+	assert_between(_heart_gives_out_after(SteppeStory.Phase.SEARCH, 30), 1, 20, "in the dark at the top it does")
+	assert_eq(_heart_gives_out_after(SteppeStory.Phase.TAPE, 60), -1, "nobody can do anything during the tape")
