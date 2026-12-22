@@ -1,0 +1,46 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://cowhorror_assets/godot/cowhorror_setup.gd" id="1_kumho"]
+[ext_resource type="PackedScene" path="res://cowhorror_assets/assets/steppe/models/env_steppe_loc03.glb" id="2_stp03"]
+
+[sub_resource type="Environment" id="Environment_st03"]
+background_mode = 1
+background_color = Color(0.039215688, 0.050980393, 0.078431375, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.10980392, 0.13333334, 0.1882353, 1)
+ambient_light_energy = 0.35
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.078431375, 0.101960786, 0.14117648, 1)
+fog_density = 0.02
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.03
+volumetric_fog_albedo = Color(0.5411765, 0.5764706, 0.6509804, 1)
+volumetric_fog_length = 80.0
+
+[node name="DemoSteppeLoc03" type="Node3D"]
+
+[node name="NightEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_st03")
+
+[node name="Moon" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.76604444, -0.5265408, 0.36868784, 0, 0.57357645, 0.81915206, -0.64278764, 0.62750685, -0.43938506, 0, 0, 0)
+light_color = Color(0.56078434, 0.6392157, 0.8392157, 1)
+light_energy = 0.08
+
+[node name="Steppe" type="Node3D" parent="."]
+script = ExtResource("1_kumho")
+
+[node name="env_steppe_loc03" parent="Steppe" instance=ExtResource("2_stp03")]
+
+[node name="PlayerCamera" type="Camera3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 2, 8.35, -2.27)
+current = true
+fov = 70.0
+
+[node name="Flashlight" type="SpotLight3D" parent="PlayerCamera"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25, -0.3, 0)
+light_energy = 3.0
+shadow_enabled = true
+spot_range = 25.0
+spot_angle = 22.0

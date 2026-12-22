@@ -1,0 +1,20 @@
+{
+ "comment": "E -> item goes to the hand, mouse rotates it. type: use = can be taken, lore = read and put back. If label faces the camera (dot > 0.7) show 'E - read' and print text at the side.",
+ "money_total": 500,
+ "items": [
+  {"id": "tape", "model": "item_tape", "name": "Scotch tape", "type": "use", "price": 100, "required": true, "text": "STICKY FIX. 48 mm x 25 m.", "use": "Patches a tyre (with lighter and pump). Disappears after the repair."},
+  {"id": "lighter", "model": "item_lighter", "name": "Silver lighter", "type": "use", "price": 0, "default": true, "text": "KEEP IT LIT", "use": "Everybody has it from the start. Weak light, never runs out."},
+  {"id": "phone", "model": "item_phone", "name": "Phone", "type": "use", "price": 0, "default": true, "text": "NO SIGNAL", "use": "Weak light. No signal after the bridge."},
+  {"id": "bike_pump", "model": "item_bike_pump", "name": "Bike pump", "type": "use", "price": 0, "text": "AIR-FIX. MAX 6 BAR. 1987.", "use": "Hangs on the frame of every bike. Goes back after the repair."},
+  {"id": "flashlight", "model": "item_flashlight", "name": "Flashlight", "type": "use", "price": 200, "text": "NIGHT EYE. 2 x D not included. One charge only.", "use": "Bright, but dies after 4-5 minutes of light. There are no batteries, only another flashlight."},
+  {"id": "energy", "model": "item_energy", "name": "Energy drink", "type": "use", "price": 100, "text": "VOLT. Energy 0.33.", "use": "+15% speed for 40 s."},
+  {"id": "bar", "model": "item_bar", "name": "Steppe bar", "type": "use", "price": 100, "text": "STEPPE BAR. Peanuts + caramel, 50 g. Best before 09.2006.", "use": "Full stamina, spends half as fast for 60 s."},
+  {"id": "water", "model": null, "name": "Water", "type": "use", "price": 100, "text": "AQUA. Still water 0.5.", "use": "Stress -40%."},
+  {"id": "dogfood", "model": "item_dogfood", "name": "Dog food", "type": "use", "price": 200, "text": "GOOD BOY. Real beef, 415 g.", "use": "For the dog at the shop entrance. Changes the ending."},
+  {"id": "camera", "model": "item_camera", "name": "Arman's camera", "type": "use", "price": 0, "text": "ARMAN", "use": "One for the whole group. Whoever picks it up keeps it. Files: photos/camera_files.json"},
+  {"id": "note_cashier", "model": "item_note_cashier", "name": "Note on the counter", "type": "lore", "text": "Gone to the toilet. Back in 5. I COUNT EVERYTHING."},
+  {"id": "note_missing", "model": "item_note_missing", "name": "Note on the window", "type": "lore", "text": "LOST: cow, black + white, yellow tag 0417. Do NOT go near. Call me first."},
+  {"id": "note_arman", "model": "item_note_arman", "name": "Arman's list", "type": "lore", "text": "1 charge cam. 2 tape!! 3 dont tell my mom. 4 FILM IT."},
+  {"id": "backpack", "model": "item_backpack", "name": "Backpack", "type": "use", "price": 0, "default": true, "text": "AUGUST 2006", "use": "Everybody has one, empty at the start."}
+ ]
+}
