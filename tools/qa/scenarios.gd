@@ -1814,7 +1814,13 @@ func _fetch_key() -> void:
 	var cages: FarmCages = bot.level().get(&"cages") as FarmCages
 	var under: FarmUnderground = bot.level().get(&"under") as FarmUnderground
 	var farmer: FarmsteadFarmer = (bot.level().get(&"hunters") as FarmHunters).farmer
-	await bot.wait_for(func() -> bool: return farmer.state == Zorka.State.PATROL, 30.0, "he walks")
+	for second: int in 60:
+		if farmer.state == Zorka.State.PATROL:
+			break
+		if second % 3 == 0:
+			bot.log_("he %s %s on all fours=%s zones=%s" % [farmer.global_position.snappedf(0.1), Zorka.State.keys()[farmer.state], farmer.is_crawling(), farmer.zones])
+		await bot.wait(1.0)
+	_check("he_walks_again", farmer.state == Zorka.State.PATROL)
 	var gate: Vector3 = cages.gates()[1]
 	farmer.activate(gate + Vector3(0.0, 0.1, 6.0))
 	bot.teleport(gate + Vector3(1.5, 0.2, 7.0))

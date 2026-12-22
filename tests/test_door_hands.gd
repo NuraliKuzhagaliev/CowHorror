@@ -224,6 +224,8 @@ static func _to_triangle(point: Vector3, a: Vector3, b: Vector3, c: Vector3) -> 
 		least = minf(least, point.distance_to(Geometry3D.get_closest_point_to_segment(point, edge[0] as Vector3, edge[1] as Vector3)))
 	var normal: Vector3 = (b - a).cross(c - a).normalized()
 	var off: float = (point - a).dot(normal)
-	if Geometry3D.segment_intersects_triangle(point - normal * (off + 0.01 * signf(off)), point + normal * 0.01 * signf(off), a, b, c) != null:
+	# Through the plane from one side to the other, also when the point lies exactly on it (a flat leaf).
+	var on_plane: Vector3 = point - normal * off
+	if Geometry3D.segment_intersects_triangle(on_plane - normal * 0.01, on_plane + normal * 0.01, a, b, c) != null:
 		least = minf(least, absf(off))
 	return least

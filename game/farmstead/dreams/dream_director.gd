@@ -66,12 +66,11 @@ func _ready() -> void:
 
 ## The level goes: the sleepers are only players again.
 func _exit_tree() -> void:
-	for peer: int in _sleepers.keys():
-		var player: Player = _player_of(peer)
-		if player != null and player.is_inside_tree():
-			player.set_asleep(false)
-	_sleepers.clear()
 	_leave_dream()
+	_sleepers.clear()
+	# All of them: whoever was just waking up is no longer in the list.
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		(node as Player).set_asleep(false)
 	if current == self:
 		current = null
 

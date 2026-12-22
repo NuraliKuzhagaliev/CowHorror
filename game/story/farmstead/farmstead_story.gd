@@ -133,7 +133,7 @@ func tick(delta: float) -> void:
 	if not multiplayer.is_server() or team.is_empty() or _is_finished:
 		return
 	phase_time += delta
-	_pickup.keeps_ring = not has_underground or phase == Phase.KEY
+	_pickup.keeps_ring = not has_underground or phase in [Phase.BASEMENT, Phase.KEY]
 	_hunters.tick(delta, team, func(player: Player) -> bool:
 		return phase >= Phase.ESCAPE or _is_taken(player.get_multiplayer_authority()))
 	_chase.tick(delta, team)
@@ -259,6 +259,8 @@ func _on_part(part: StringName) -> void:
 	narrator.player_line("F2_GRP_IN_%s" % String(part).to_upper(), _pickup.vehicle.global_position)
 	_hunters.tune(parts)
 	_write_checklist()
+	# Somebody may reach the lock from the pit before anybody is seen out in the open.
+	out_of_basement()
 	if phase == Phase.KEY:
 		# The key is back in the lock.
 		_begin_start()
@@ -293,6 +295,7 @@ func captured_all() -> void:
 	if multiplayer.is_server() and phase == Phase.CAPTURE:
 		_pickup.take_key_out()
 		_enter(Phase.BASEMENT)
+		_write_checklist()
 
 
 ## Host: the first of them is out in the open again. The farmer has the key on his belt.
@@ -360,6 +363,9 @@ func _is_taken(peer: int) -> bool:
 
 
 func _on_locked_in(player: Player) -> void:
+	if phase == Phase.CAPTURE:
+		# He is coming for the others too: nothing to tell them.
+		return
 	for friend: Player in Graybox.players(get_tree()):
 		if friend != player and not _is_taken(friend.get_multiplayer_authority()):
 			friend.show_message("F2_MSG_FRIEND_CAGED")
