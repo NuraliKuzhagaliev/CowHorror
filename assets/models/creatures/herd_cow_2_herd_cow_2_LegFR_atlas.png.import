@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bug6wsfnd6o25"
-path="res://.godot/imported/herd_cow_2_herd_cow_2_LegFR_atlas.png-8c14cde676193229b9e8c877c53dc17c.ctex"
+path.s3tc="res://.godot/imported/herd_cow_2_herd_cow_2_LegFR_atlas.png-8c14cde676193229b9e8c877c53dc17c.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "07bf35092463d327ea256bdf3cc4032f"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/creatures/herd_cow_2_herd_cow_2_LegFR_atlas.png"
-dest_files=["res://.godot/imported/herd_cow_2_herd_cow_2_LegFR_atlas.png-8c14cde676193229b9e8c877c53dc17c.ctex"]
+dest_files=["res://.godot/imported/herd_cow_2_herd_cow_2_LegFR_atlas.png-8c14cde676193229b9e8c877c53dc17c.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
