@@ -200,6 +200,14 @@ func arman_tape() -> void:
 var _stop_after_tape: bool = false
 
 
+## The flashlight on, if the run asks for it (`torch`).
+func _light_up() -> void:
+	var light: Flashlight = bot.player().get_node(^"%Flashlight") as Flashlight
+	if bot.torch and not light.is_on:
+		await bot.tap(&"flashlight")
+	bot.log_("torch on: %s" % light.is_on)
+
+
 func _shoot_friend(s: SteppeStory, name_: String) -> void:
 	bot.look_at_point(s.friend.global_position + Vector3.UP * 1.3)
 	await bot.wait(0.25)
@@ -252,6 +260,7 @@ func steppe() -> void:
 	await bot.wait(3.6)
 	bot.shot("bikes_after")
 	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.SEARCH, 30.0, "SEARCH")
+	await _light_up()
 	await to_the_tree(s)
 	await from_the_tape(s)
 
@@ -1463,6 +1472,7 @@ func _farm_begin() -> void:
 	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory, 60.0, "farm level")
 	await bot.wait(3.0)
 	bot.shot("farm_start")
+	await _light_up()
 
 
 ## Walks by the farmer's navigation mesh, as a player who knows the way, and opens the doors that are in it.
