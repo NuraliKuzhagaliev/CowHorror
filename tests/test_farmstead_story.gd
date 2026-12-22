@@ -182,10 +182,8 @@ func test_the_whole_repair_the_third_crank_and_the_gate_end_the_chapter() -> voi
 	truck._on_interacted(_player)
 	await wait_until(func() -> bool: return truck.moves.is_empty(), 5.0)
 	truck.global_position = Vector3(154.0, 0.3, -71.5)
-	await wait_seconds(FarmsteadStory.END_AFTER + 0.4)
-	assert_eq(_story().phase, FarmsteadStory.Phase.DONE)
-	assert_almost_eq(farmer.global_position.x, _level.gate.global_position.x, 0.8, "he stands in the gate")
-	assert_gt((-farmer.global_basis.z).x, 0.9, "looking after them")
+	await wait_physics_frames(3)
+	assert_eq(_level.finale.stage, FarmFinale.Stage.STORM, "out of the gate the weather turns (test_farm_finale.gd)")
 
 
 ## The owner's three tries: the wheel on, the jack left under the truck. It does not start and says why; with the jack
@@ -236,14 +234,6 @@ func test_ten_minutes_with_the_jack_under_it_bring_the_hint() -> void:
 	await _install(FarmsteadRules.Step.JACK_DOWN)
 	_story().tick(StepHints.AGAIN + 1.0)
 	assert_signal_emit_count(Notebook.current, "hint_given", 1, "the jack is down: a new step, a new clock")
-
-
-func test_the_lantern_stays_bright_in_the_last_look_back() -> void:
-	_level.hunters.wake_farmer(Vector3(60.0, 0.1, -60.0))
-	_story()._raise_the_lantern()
-	await wait_seconds(1.3)
-	var light: OmniLight3D = _level.hunters.farmer.get_node(^"Lantern/Light") as OmniLight3D
-	assert_almost_eq(light.light_energy, FarmsteadStory.LAST_LIGHT, 0.05)
 
 
 func test_the_farmer_does_not_break_a_cage() -> void:

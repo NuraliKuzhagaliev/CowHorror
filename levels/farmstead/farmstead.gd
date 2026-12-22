@@ -75,6 +75,8 @@ var arman: ArmanRemains
 var gate: YardGate
 var garage_gate: GarageGate
 var story: FarmsteadStory
+## The storm, the stalled truck and the cow behind the gate.
+var finale: FarmFinale
 ## The two ways in and who is still outside (FarmFence).
 var fence: FarmFence
 var parts: Dictionary[String, WorldItem] = {}
@@ -110,12 +112,13 @@ func _ready() -> void:
 	walk.name = "SackWalk"
 	add_child(walk)
 	walk.load_sack(cloth)
+	finale = FarmFinale.create(self, farm, pickup.vehicle, hunters, narrator)
 	story = FarmsteadStory.new()
 	story.name = "Story"
 	add_child(story)
 	story.setup(self, narrator, {
 		"pickup": pickup, "hunters": hunters, "cages": cages, "carry": carry, "walk": walk, "heads": heads, "gate": gate,
-		"garage_gate": garage_gate,
+		"garage_gate": garage_gate, "finale": finale,
 	})
 	_build_first_checkpoint()
 	FarmGapRule.create(self)
