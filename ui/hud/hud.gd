@@ -14,6 +14,8 @@ var _message_left: float = 0.0
 var _subtitle_left: float = 0.0
 var _watched: DialogueDirector
 var _watched_deaths: DeathDirector
+## The chapter whose hints may be on the card.
+var _chapter: int = 0
 var _watched_notebook: Notebook
 
 @onready var _prompt: Label = %Prompt
@@ -95,6 +97,10 @@ func _advance_notice(delta: float, objective: String, is_dead: bool) -> void:
 	if Notebook.current != _watched_notebook and Notebook.current != null:
 		_watched_notebook = Notebook.current
 		_watched_notebook.hint_given.connect(show_notice)
+	var chapter: int = ChapterDirector.current.chapter if ChapterDirector.current != null else 0
+	if chapter != _chapter:
+		_chapter = chapter
+		_notice.forget_hints()
 	_notice.watch_objective(objective)
 	_notice.advance(delta, _player != null and not is_dead and is_visible_in_tree() and not NotebookPanel.blocks_interaction(),
 		Input.is_action_pressed(&"notebook"))

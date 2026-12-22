@@ -172,19 +172,18 @@ func test_what_the_stuck_team_and_the_driver_are_told() -> void:
 
 
 ## Whoever lay dead through the chase does not read "turn right" at the farm.
-func test_a_hint_nobody_could_read_for_long_is_dropped_an_objective_is_not() -> void:
-	var notice: HudNotice = add_child_autofree(HudNotice.new()) as HudNotice
-	notice.push(HudNotice.Kind.HINT, "FR_HINT_TURN_RIGHT")
-	notice.push(HudNotice.Kind.OBJECTIVE, "N2_OBJ_START")
-	notice.advance(HudNotice.STALE_AFTER - 1.0, false, false)
-	assert_eq(notice.waiting.size(), 2, "a short scene keeps both")
-	notice.advance(2.0, false, false)
-	notice.advance(0.1, true, false)
-	assert_eq(str(notice.current["text"]), "N2_OBJ_START")
-	assert_true(notice.waiting.is_empty())
-	var shown: HudNotice = add_child_autofree(HudNotice.new()) as HudNotice
+func test_the_next_chapter_forgets_the_hints_nobody_read_but_not_an_objective() -> void:
+	var card: HudNotice = _card()
+	card.push(HudNotice.Kind.HINT, "FR_HINT_TURN_RIGHT")
+	card.push(HudNotice.Kind.OBJECTIVE, "N2_OBJ_START")
+	card.advance(90.0, false, false)
+	assert_eq(card.waiting.size(), 2, "both wait for as long as it takes")
+	card.forget_hints()
+	card.advance(0.1, true, false)
+	assert_eq(str(card.current["text"]), "N2_OBJ_START")
+	assert_true(card.waiting.is_empty())
+	var shown: HudNotice = _card()
 	shown.push(HudNotice.Kind.HINT, "FR_HINT_TURN_RIGHT")
 	shown.advance(0.1, true, false)
-	assert_true(shown.is_showing())
-	shown.advance(HudNotice.STALE_AFTER + 1.0, false, false)
+	shown.forget_hints()
 	assert_false(shown.is_showing(), "nor the rest of one he was reading when he died")

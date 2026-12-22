@@ -172,8 +172,8 @@ func _apply_free_way() -> void:
 	var bikes: Array[Node] = get_tree().get_nodes_in_group(&"vehicles")
 	for bike: Node in bikes:
 		for other: Node in bikes:
-			if bike != other and bike is PhysicsBody3D and other is PhysicsBody3D:
-				(bike as PhysicsBody3D).add_collision_exception_with(other as PhysicsBody3D)
+			if bike != other and bike is Vehicle and other is Vehicle:
+				(bike as Vehicle).pass_through(other as Vehicle)
 
 
 ## Host, every tick of the story while `is_on()`.

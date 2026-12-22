@@ -8,8 +8,6 @@ extends PanelContainer
 const OBJECTIVE_SECONDS: float = 5.0
 const HINT_SECONDS: float = 9.0
 const REPEAT_AFTER: float = 60.0
-## A hint that nobody could read for so long (the player lay dead) is about a place long left behind.
-const STALE_AFTER: float = 30.0
 const MAX_WAITING: int = 3
 const FADE: float = 0.25
 const WIDTH: float = 520.0
@@ -104,8 +102,6 @@ func push(kind: Kind, key: String) -> bool:
 ## `may_show` false while the player cannot read it; `book_open` while the notebook is held open (it says the same).
 func advance(delta: float, may_show: bool, book_open: bool) -> void:
 	_clock += delta
-	if not may_show:
-		_age_hints(delta)
 	if book_open:
 		waiting = waiting.filter(func(card: Dictionary) -> bool: return card["kind"] != Kind.OBJECTIVE)
 		if current.get("kind", -1) == Kind.OBJECTIVE:
@@ -126,17 +122,11 @@ func advance(delta: float, may_show: bool, book_open: bool) -> void:
 	visible = modulate.a > 0.0
 
 
-func _age_hints(delta: float) -> void:
-	for card: Dictionary in waiting + [current]:
-		if card.get("kind", -1) == Kind.HINT:
-			card["unread"] = float(card.get("unread", 0.0)) + delta
-	waiting = waiting.filter(_is_fresh)
-	if not _is_fresh(current):
+## Another chapter has begun: a hint about the last one that was not read in time (the player lay dead) is old news.
+func forget_hints() -> void:
+	waiting = waiting.filter(func(card: Dictionary) -> bool: return card["kind"] != Kind.HINT)
+	if current.get("kind", -1) == Kind.HINT:
 		current = {}
-
-
-static func _is_fresh(card: Dictionary) -> bool:
-	return float(card.get("unread", 0.0)) < STALE_AFTER
 
 
 ## A session is over: nothing waits, nothing is remembered, nothing is on screen.

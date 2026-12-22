@@ -864,6 +864,12 @@ func _bump_mass(other: Node3D) -> float:
 	return 0.0
 
 
+## From now on this one and `other` do not hold each other up (the chase), even if they are passing after a bump.
+func pass_through(other: Vehicle) -> void:
+	_passing.erase(other)
+	add_collision_exception_with(other)
+
+
 func _stop_passing() -> void:
 	for other: Node3D in _passing:
 		if is_instance_valid(other):
