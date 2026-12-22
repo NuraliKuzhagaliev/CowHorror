@@ -582,6 +582,7 @@ func _tape_over() -> void:
 
 ## They run back to the bikes, and it comes nearer behind them.
 func _after(team: Array[Player], delta: float) -> void:
+	clues.tell_the_taker()
 	_steps_in -= delta
 	if _steps_in <= 0.0:
 		_steps_in = STEPS_EVERY

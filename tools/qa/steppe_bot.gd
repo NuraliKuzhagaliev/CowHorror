@@ -189,12 +189,48 @@ func tape(s: SteppeStory) -> void:
 	await look_at_the_files()
 
 
+## One click of the left mouse button.
+func _use() -> void:
+	for down: bool in [true, false]:
+		var click: InputEventMouseButton = InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = down
+		Input.parse_input_event(click)
+		await bot.frames_(4)
+
+
+## The camcorder in the hands with a recording on it, and its files.
+func files() -> void:
+	var s: SteppeStory = await jump()
+	await _at_the_bikes(s)
+	bot.teleport(bot.marker("marker_tree_evidence") + Vector3(-1.0, 0.5, -2.0))
+	s.set_state({"phase": int(SteppeStory.Phase.AFTER)})
+	await bot.wait(0.5)
+	var frames: Array = []
+	for index: int in 20:
+		var image: Image = bot.get_viewport().get_texture().get_image()
+		image.resize(160, 120)
+		frames.append(image.save_png_to_buffer())
+		bot.player().turn_view(0.06, 0.0)
+		await bot.frames_(2)
+	ArmanReel.keep(ArmanReel.BEHIND_THE_TREE, frames)
+	await _fetch(s.clues.item)
+	await bot.wait(0.5)
+	bot.shot("files_hint")
+	s.set_physics_process(false)
+	await look_at_the_files()
+
+
 ## The files on the camcorder: the list, his last recording, a photo, a damaged file, the last row.
 func look_at_the_files() -> void:
-	await bot.tap(&"use_item")
+	bot.player().inventory.ask_take_out((bot.story() as SteppeStory).clues.item)
+	await bot.wait(0.6)
+	bot.log_("in the hands: %s" % [bot.player().inventory.held_item() != null])
+	bot.shot("camcorder_in_hand")
+	await _use()
 	await bot.wait(0.6)
 	bot.shot("files_list")
-	await bot.tap(&"use_item")
+	await _use()
 	await bot.wait(6.0)
 	bot.shot("files_video")
 	for index: int in 8:
@@ -202,19 +238,19 @@ func look_at_the_files() -> void:
 		await bot.wait(0.15)
 	await bot.wait(0.4)
 	bot.shot("files_photo")
-	await bot.tap(&"use_item")
+	await _use()
 	for index: int in 9:
 		await bot.tap(&"move_back")
 		await bot.wait(0.15)
 	bot.shot("files_list_end")
-	await bot.tap(&"use_item")
+	await _use()
 	await bot.wait(0.4)
 	bot.shot("files_damaged")
-	await bot.tap(&"use_item")
+	await _use()
 	await bot.wait(0.2)
-	await bot.tap(&"use_item")
+	await _use()
 	await bot.wait(0.2)
-	await bot.tap(&"use_item")
+	await _use()
 	bot.log_("after the files: locked %s" % bot.player().input_locked)
 	if bot.player().input_locked:
 		await bot.tap(&"ui_cancel")

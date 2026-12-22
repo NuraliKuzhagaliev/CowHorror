@@ -38,6 +38,11 @@ const DARK_FROM: float = 60.0
 const TURN_AREA: float = 60.0
 ## Her legs grab at a cow she throws for so long.
 const GRAB_SECONDS: float = 0.35
+## With her while she runs: a red glow on her and on the cows she throws (figures only, the road stays dark), so that she
+## is seen behind them and beyond the herd. In front of her and above.
+const GLOW_FROM: Vector3 = Vector3(0.0, 4.2, -5.0)
+const GLOW_RANGE: float = 17.0
+const GLOW_ENERGY: float = 3.4
 const LAMP_POP: AudioStream = preload("res://assets/audio/map_v15/lamp_pop.wav")
 const THUNDER: AudioStream = preload("res://assets/audio/map_v15/cow_thunder_chase.wav")
 const THUNDER_DB: float = 7.0
@@ -67,6 +72,7 @@ var run_time: float = 0.0
 var _rubber: ChaseRubber = ChaseRubber.new()
 var _clock: float = 0.0
 var _stopped_for: float = 0.0
+var _glow_on_her: OmniLight3D
 var _lamps: Array[Node3D] = []
 var _burst: Dictionary[int, bool] = {}
 var _held_from: Phase = Phase.ROAD
@@ -412,6 +418,17 @@ func _apply_thunder(on: bool) -> void:
 		_thunder.bus = Settings.BUS_SFX
 		_thunder.finished.connect(_thunder.play)
 		cow.add_child(_thunder)
+		_glow_on_her = OmniLight3D.new()
+		_glow_on_her.name = "ChaseGlow"
+		_glow_on_her.position = GLOW_FROM
+		_glow_on_her.omni_range = GLOW_RANGE
+		_glow_on_her.light_color = CowReveal.GLOW_COLOUR
+		_glow_on_her.light_energy = GLOW_ENERGY
+		_glow_on_her.light_specular = 0.0
+		FigureLight.limit(_glow_on_her)
+		cow.add_child(_glow_on_her)
+	FigureLight.mark(cow)
+	_glow_on_her.visible = on
 	if on and not _thunder.playing:
 		_thunder.play()
 	elif not on:

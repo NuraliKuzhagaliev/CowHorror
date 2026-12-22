@@ -213,6 +213,10 @@ func steppe_after_tape() -> void:
 	await _steppe().after_the_tape()
 
 
+func camera_files() -> void:
+	await _steppe().files()
+
+
 func steppe_places() -> void:
 	await _steppe().places()
 
