@@ -9,8 +9,12 @@ extends Node3D
 const LIGHTS: Array[Vector3] = [Vector3(1.2, 2.9, 23.0), Vector3(-3.0, 2.4, 45.0), Vector3(-1.0, 1.8, 67.0), Vector3(0.5, 9.6, 95.8)]
 const SIZES: Array[float] = [1.8, 1.8, 1.8, 8.0]
 const WARM: Color = Color("ff9440")
-## As strong as the farm's own far glows.
+## Near by as strong and as big as the farm's own far glows; from farther than NEAR they are brighter and stay
+## as big on the screen as at that distance, or a lit field and the blur of fear would swallow them.
 const STRENGTH: float = 0.55
+const FAR_STRENGTH: float = 1.0
+const NEAR: float = 100.0
+const FARTHEST: float = 260.0
 ## The glow comes up between these distances to the farm (metres): the edge of the field and well inside the corn.
 const FIRST_SEEN: float = 240.0
 const FULL: float = 150.0
@@ -31,8 +35,13 @@ static func create(level: Node3D, mark: Vector3, travel: Vector3) -> FarmAhead:
 	return made
 
 
+## `distance` to where the farm begins.
 static func strength_at(distance: float) -> float:
-	return STRENGTH * (1.0 - smoothstep(FULL, FIRST_SEEN, distance))
+	return lerpf(STRENGTH, FAR_STRENGTH, smoothstep(0.0, NEAR, distance)) * (1.0 - smoothstep(FULL, FIRST_SEEN, distance))
+
+
+static func size_at(distance: float) -> float:
+	return clampf(distance, NEAR, FARTHEST) / NEAR
 
 
 func _ready() -> void:
@@ -60,6 +69,10 @@ func _process(delta: float) -> void:
 		var ahead: float = (global_position - camera.global_position).dot(_travel)
 		strength = strength_at(ahead)
 	visible = strength > 0.0
+	if not visible:
+		return
+	for mesh: Node in get_children():
+		(mesh as MeshInstance3D).scale = Vector3.ONE * size_at((mesh as MeshInstance3D).global_position.distance_to(camera.global_position))
 	for index: int in _glows.size():
 		var wave: float = sin(_time * 7.3 + index * 2.1) * 0.6 + sin(_time * 17.9 + index) * 0.4
 		var light: float = strength * (1.0 - TREMBLE * (0.5 + 0.5 * wave))
@@ -73,6 +86,7 @@ static func _material(picture: Texture2D) -> StandardMaterial3D:
 	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	glow.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	glow.billboard_keep_scale = true
 	glow.disable_fog = true
 	glow.no_depth_test = true
 	glow.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED

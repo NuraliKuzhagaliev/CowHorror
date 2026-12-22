@@ -241,7 +241,10 @@ func test_the_fog_thickens_towards_the_tree() -> void:
 ## "The lights of the farm glimmer ahead": from the corn, not from the road, and right where the farm has its lanterns.
 func test_the_lights_of_the_farm_come_up_in_the_corn() -> void:
 	assert_eq(FarmAhead.strength_at(FarmAhead.FIRST_SEEN + 1.0), 0.0, "not from the road")
-	assert_almost_eq(FarmAhead.strength_at(FarmAhead.FULL), FarmAhead.STRENGTH, 0.001)
+	assert_almost_eq(FarmAhead.strength_at(FarmAhead.FULL), FarmAhead.FAR_STRENGTH, 0.001)
+	assert_almost_eq(FarmAhead.strength_at(0.0), FarmAhead.STRENGTH, 0.001, "at the cut as the farm's own")
+	assert_eq(FarmAhead.size_at(50.0), 1.0)
+	assert_almost_eq(FarmAhead.size_at(200.0), 2.0, 0.001)
 	assert_gt(FarmAhead.strength_at(200.0), 0.0)
 	var level: Node3D = add_child_autofree(Node3D.new()) as Node3D
 	var ahead: FarmAhead = FarmAhead.create(level, Vector3(308.0, 1.5, 268.0), Vector3.BACK)
