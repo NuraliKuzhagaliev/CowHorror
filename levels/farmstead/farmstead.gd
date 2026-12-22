@@ -120,6 +120,7 @@ func _ready() -> void:
 	heads = CarcassHeads.create(self, farm)
 	crows = FarmCrows.create(self, farm)
 	_build_spare_flashlights()
+	FarmSupplies.create(self)
 	walk = SackWalk.new()
 	walk.name = "SackWalk"
 	add_child(walk)
