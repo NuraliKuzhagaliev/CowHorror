@@ -21,6 +21,9 @@ func before_all() -> void:
 	_cashier = _level.story.cashier
 	_level.story.set_physics_process(false)
 	_level.set_physics_process(false)
+	# He is at the till: how he comes to the till is in test_station_shop.
+	_level.story.scare.skip()
+	await wait_physics_frames(2)
 
 
 func after_all() -> void:

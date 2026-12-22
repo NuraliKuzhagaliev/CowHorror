@@ -1,32 +1,38 @@
 extends GutTest
-## The petrol-station shop (the owner's list of 2026-12-21): one purse for the team, the till checks the sum
-## and the stock, a player takes no more than they paid for, the book survives a save, and sweets calm.
+## The petrol-station shop (the owner's list of 2026-12-21): one purse for the team; things are taken
+## from the shelves onto the bill, which can always be paid; the book survives a save, and sweets calm.
 
 
 func test_the_team_starts_with_one_purse() -> void:
 	var book: ShopLedger = ShopLedger.new()
 	assert_eq(book.purse, 1200)
-	assert_eq(book.buy(0, _basket({ShopGoods.Good.TAPE: 1})), "")
-	assert_eq(book.buy(3, _basket({ShopGoods.Good.WATER: 1})), "")
-	assert_eq(book.purse, 1000, "two characters paid from the same purse")
+	_take(book, ShopGoods.Good.TAPE)
+	_take(book, ShopGoods.Good.WATER)
+	assert_eq(book.purse, 1200, "nothing is paid for on taking it")
+	assert_eq(book.bill(), 200)
+	assert_eq(book.pay(), "")
+	assert_eq(book.purse, 1000)
+	assert_eq(book.bill(), 0)
 
 
-## The story needs the tape: the last money cannot go on anything else until one is bought.
-func test_the_till_keeps_enough_for_the_tape() -> void:
+## The story needs the tape: the last money cannot go on anything else until one is taken.
+func test_enough_is_kept_for_the_tape() -> void:
 	var book: ShopLedger = ShopLedger.new()
 	book.purse = 250
-	assert_eq(book.buy(0, _basket({ShopGoods.Good.FLASHLIGHT: 1})), ShopLedger.ERR_TAPE)
-	assert_eq(book.purse, 250)
-	assert_eq(book.buy(0, _basket({ShopGoods.Good.TAPE: 1})), "")
-	assert_eq(book.buy(1, _basket({ShopGoods.Good.WATER: 1})), "", "with the tape bought the rest may go")
-	assert_eq(book.purse, 50)
+	assert_eq(book.refusal(_slot(ShopGoods.Good.FLASHLIGHT)), ShopLedger.ERR_TAPE)
+	assert_eq(_take(book, ShopGoods.Good.FLASHLIGHT), -1)
+	assert_eq(book.bill(), 0)
+	assert_ne(_take(book, ShopGoods.Good.TAPE), -1)
+	assert_ne(_take(book, ShopGoods.Good.WATER), -1, "with the tape taken the rest may go")
+	assert_eq(book.refusal(_slot(ShopGoods.Good.SODA)), ShopLedger.ERR_MONEY)
 
 
-func _basket(wanted: Dictionary) -> PackedInt32Array:
-	var counts: PackedInt32Array = PackedInt32Array()
-	for good: int in ShopGoods.ALL:
-		counts.append(int(wanted.get(good, 0)))
-	return counts
+func _slot(good: ShopGoods.Good) -> int:
+	return ShopGoods.ALL.find(good)
+
+
+func _take(book: ShopLedger, good: ShopGoods.Good) -> int:
+	return book.take(_slot(good))
 
 
 func test_the_shop_sells_eleven_goods_and_each_loads() -> void:
@@ -90,74 +96,89 @@ func test_the_purse_buys_the_basics_but_not_everything() -> void:
 	for good: int in ShopGoods.ALL:
 		everything += ShopGoods.PRICES[good as ShopGoods.Good] * ShopGoods.STOCK[good as ShopGoods.Good]
 	assert_lt(ShopGoods.START_PURSE, everything)
-	var basics: PackedInt32Array = _basket({ShopGoods.Good.TAPE: 1, ShopGoods.Good.FLASHLIGHT: 2, ShopGoods.Good.DOG_FOOD: 1, ShopGoods.Good.WATER: 2})
-	assert_eq(ShopLedger.new().buy(0, basics), "")
-
-
-func test_paying_takes_the_money() -> void:
 	var book: ShopLedger = ShopLedger.new()
-	var start: int = book.purse
-	assert_eq(book.buy(0, PackedInt32Array([1, 1, 0, 0])), "")
-	assert_eq(book.purse, start - ShopGoods.PRICES[ShopGoods.Good.SODA] - ShopGoods.PRICES[ShopGoods.Good.CHOCOLATE])
-	assert_eq(book.owed(0, ShopGoods.Good.SODA), 1)
+	for good: ShopGoods.Good in [ShopGoods.Good.TAPE, ShopGoods.Good.FLASHLIGHT, ShopGoods.Good.FLASHLIGHT, ShopGoods.Good.DOG_FOOD, ShopGoods.Good.WATER]:
+		assert_ne(_take(book, good), -1)
+	assert_eq(book.pay(), "")
 
 
-func test_too_dear_or_empty_basket_is_refused_and_changes_nothing() -> void:
+## However the shelves are emptied, the bill never comes to more than the purse, and the tape stays within reach.
+func test_the_bill_can_always_be_paid() -> void:
+	seed(4)
+	for round_number: int in 40:
+		var book: ShopLedger = ShopLedger.new()
+		for step: int in 60:
+			book.take(randi_range(0, ShopGoods.ALL.size() - 1))
+		assert_lte(book.bill(), book.purse)
+		if not book.has_tape():
+			assert_ne(_take(book, ShopGoods.Good.TAPE), -1)
+		assert_eq(book.pay(), "")
+
+
+func test_nothing_or_no_tape_is_not_paid_for() -> void:
 	var book: ShopLedger = ShopLedger.new()
-	var full: PackedInt32Array = _basket({ShopGoods.Good.FLASHLIGHT: 4, ShopGoods.Good.FLARE: 2})
-	assert_eq(book.buy(2, full), ShopLedger.ERR_MONEY)
-	assert_eq(book.buy(2, PackedInt32Array([0, 0, 0, 0])), ShopLedger.ERR_EMPTY)
-	assert_eq(book.buy(2, PackedInt32Array([-5, 0, 0, 0])), ShopLedger.ERR_EMPTY, "no negative counts")
+	assert_eq(book.pay(), ShopLedger.ERR_EMPTY)
+	_take(book, ShopGoods.Good.SODA)
+	assert_eq(book.pay(), ShopLedger.ERR_NO_TAPE)
 	assert_eq(book.purse, ShopGoods.START_PURSE)
 
 
-func test_nobody_buys_more_than_the_shop_has() -> void:
+func test_nobody_takes_more_than_the_shop_has() -> void:
 	var book: ShopLedger = ShopLedger.new()
-	var stock: int = ShopGoods.STOCK[ShopGoods.Good.ENERGY]
-	assert_eq(book.buy(3, PackedInt32Array([0, 0, stock - 1, 0])), "")
-	assert_eq(book.buy(1, PackedInt32Array([0, 0, 2, 0])), ShopLedger.ERR_STOCK)
-	assert_eq(book.buy(1, PackedInt32Array([0, 0, 1, 0])), "")
-	assert_eq(book.for_sale(ShopGoods.Good.ENERGY), 0)
+	assert_ne(_take(book, ShopGoods.Good.TAPE), -1)
+	assert_ne(_take(book, ShopGoods.Good.TAPE), -1)
+	assert_eq(_take(book, ShopGoods.Good.TAPE), -1)
+	assert_eq(book.refusal(_slot(ShopGoods.Good.TAPE)), ShopLedger.ERR_STOCK)
+	assert_eq(book.take(-1), -1)
+	assert_eq(book.take(99), -1)
 
 
-func test_take_no_more_than_paid_less_is_fine() -> void:
+func test_unpaid_goes_back_paid_does_not() -> void:
 	var book: ShopLedger = ShopLedger.new()
-	assert_false(book.take(0, ShopGoods.Good.CHOCOLATE), "nothing paid, nothing taken")
-	assert_eq(book.buy(0, PackedInt32Array([0, 2, 0, 0])), "")
-	assert_true(book.take(0, ShopGoods.Good.CHOCOLATE))
-	assert_eq(book.owed(0, ShopGoods.Good.CHOCOLATE), 1, "taking less than paid is fine")
-	assert_true(book.take(0, ShopGoods.Good.CHOCOLATE))
-	assert_false(book.take(0, ShopGoods.Good.CHOCOLATE), "never more than paid")
-	assert_false(book.take(1, ShopGoods.Good.CHOCOLATE), "one character's purchase is not another's")
-	assert_false(book.take(0, ShopGoods.Good.SODA), "paid for chocolate, not for soda")
-	assert_eq(book.on_shelf(ShopGoods.Good.CHOCOLATE), ShopGoods.STOCK[ShopGoods.Good.CHOCOLATE] - 2)
+	var slot: int = _slot(ShopGoods.Good.CHOCOLATE)
+	var index: int = book.take(slot)
+	assert_true(book.put_back(slot, index))
+	assert_eq(book.on_shelf(slot), ShopGoods.STOCK[ShopGoods.Good.CHOCOLATE])
+	assert_false(book.put_back(slot, index), "it is there already")
+	index = book.take(slot)
+	_take(book, ShopGoods.Good.TAPE)
+	book.pay()
+	assert_false(book.put_back(slot, index), "paid for: theirs")
+	assert_false(book.put_back(-1, 0))
+	assert_false(book.put_back(slot, 99))
 
 
-func test_a_bad_index_is_refused() -> void:
+func test_one_eaten_thing_is_charged_alone() -> void:
 	var book: ShopLedger = ShopLedger.new()
-	assert_false(book.take(0, -1))
-	assert_false(book.take(0, 99))
+	var slot: int = _slot(ShopGoods.Good.WATER)
+	var index: int = book.take(slot)
+	book.charge(slot, index)
+	book.charge(slot, index)
+	assert_eq(book.purse, ShopGoods.START_PURSE - 100, "once only")
+	assert_eq(book.bill(), 0)
 
 
 func test_the_book_survives_a_save_through_json() -> void:
 	var book: ShopLedger = ShopLedger.new()
-	book.buy(1, PackedInt32Array([1, 2, 0, 1]))
-	book.take(1, ShopGoods.Good.CHOCOLATE)
-	var text: String = JSON.stringify(book.get_state())
+	_take(book, ShopGoods.Good.TAPE)
+	book.pay()
+	_take(book, ShopGoods.Good.CHOCOLATE)
 	var again: ShopLedger = ShopLedger.new()
-	again.set_state(JSON.parse_string(text) as Dictionary)
+	again.set_state(JSON.parse_string(JSON.stringify(book.get_state())) as Dictionary)
 	assert_eq(again.purse, book.purse)
-	assert_eq(again.owed(1, ShopGoods.Good.CHOCOLATE), 1)
-	assert_eq(again.owed(1, ShopGoods.Good.BATTERY), 1)
+	assert_eq(again.count(_slot(ShopGoods.Good.TAPE), ShopLedger.Where.PAID), 1)
+	assert_eq(again.unpaid(), book.unpaid())
 
 
 func test_a_broken_save_does_not_break_the_book() -> void:
 	var book: ShopLedger = ShopLedger.new()
-	book.set_state({"purse": -40, "x": 5, "2": {"paid": "lots"}, "-1": {}})
+	book.set_state({"purse": -40, "things": [["x", 7, NAN], 5, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]]})
 	assert_eq(book.purse, 0)
-	assert_eq(book.owed(2, 0), 0)
-	book.set_state({"purse": "rich"})
+	assert_eq(book.where(0, 0), ShopLedger.Where.SHELF)
+	assert_eq(book.where(0, 1), ShopLedger.Where.PAID, "too big a number is the last state")
+	book.set_state({"purse": "rich", "things": "none"})
 	assert_eq(book.purse, ShopGoods.START_PURSE)
+	assert_eq(book.bill(), 0)
 
 
 func test_full_hands_take_nothing() -> void:
