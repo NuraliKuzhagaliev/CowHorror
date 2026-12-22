@@ -7,6 +7,9 @@ const LEVEL: PackedScene = preload("res://levels/ch1_steppe/ch1_steppe.tscn")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 const LOOKAHEAD: float = 7.0
 const PRINT_NUMBERS: bool = true
+## Map v15: the grey walkway lies 0.12 m above the red bike path. The last leg to the old steppe (z 14 to 0) leaves the
+## path and goes up that kerb; a wheel and a foot must take it, a real step or a gap must still fail.
+const KERB: float = 0.13
 
 var _level: Node3D
 var _player: Player
@@ -97,7 +100,7 @@ func test_a_bike_rides_the_whole_riverside_route_at_full_speed() -> void:
 	assert_gt(min_y, -0.1, "never below the ground")
 	assert_between(max_y, 1.4, 1.9, "the 1.5 m hill was climbed")
 	assert_lt(worst_off, 0.6, "stays on the 3 m path")
-	assert_lt(seam_max - seam_min, 0.05, "the seam between the road and the steppe is flat")
+	assert_lt(seam_max - seam_min, KERB, "nothing but the kerb between the road and the steppe")
 	assert_eq(bike.crashes, 0)
 
 
@@ -171,7 +174,7 @@ func test_the_ground_along_the_route_has_no_holes_and_no_steps() -> void:
 	if PRINT_NUMBERS:
 		print("PHYS ground along the route: %d samples, holes %d, worst height change per metre %.3f" % [count, holes, worst_step])
 	assert_eq(holes, 0)
-	assert_lt(worst_step, 0.12, "the biggest change of height in one metre (a 0.12 m rise per metre is 7 degrees)")
+	assert_lt(worst_step, KERB, "the biggest change of height in one metre is the kerb of the walkway")
 
 
 func test_the_invisible_bounds_keep_everything_inside_the_riverside() -> void:

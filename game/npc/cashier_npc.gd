@@ -2,6 +2,8 @@ class_name CashierNpc
 extends StaticBody3D
 ## The senior man of the station's shift, behind the counter (assets/models/characters/cashier). E on him: he says
 ## his next line with his hands; after the last one he rings the till. The host decides, every peer plays.
+## The till, the board and the lamp belong to his place at the counter; the man himself (`figure`) can leave it
+## (CashierScare moves him) and come back.
 
 const MODEL: PackedScene = preload("res://assets/models/characters/cashier/char_cashier.glb")
 const SPEAKER: String = "SPK_CASHIER"
@@ -9,6 +11,7 @@ const COLOUR: Color = Color(0.72, 0.78, 0.55)
 const LINES: PackedStringArray = ["CS_1", "CS_2", "CS_3"]
 const CLIP_IDLE: StringName = &"cashier_idle"
 const CLIP_TALK: StringName = &"cashier_talk"
+const CLIP_WALK: StringName = &"cashier_walk"
 const CLIP_COUNTER: StringName = &"cashier_counter"
 const BLEND: float = 0.2
 ## Seconds into the counter clip when the finger is on the key.
@@ -25,9 +28,17 @@ const TILL_PAST: float = 0.16
 
 var animation: AnimationPlayer
 var next_line: int = 0
+## The man without his place.
+var figure: Node3D
+## Host: the bill is open: no small talk.
+var is_waiting_for_money: bool = false
+var is_at_counter: bool = true
 var register: MeshInstance3D
 
 var _narrator: StoryNarrator
+var _shape: CollisionShape3D
+## He is solid where he stands and walks too.
+var _solid: CollisionShape3D
 
 
 ## `floor_point` is where the floor under him is, in `parent`'s space; `yaw` turns his +Z to the customer.
@@ -51,12 +62,27 @@ func _ready() -> void:
 	shape.shape = capsule
 	shape.position.y = capsule.height / 2.0
 	add_child(shape)
+	_shape = shape
+	figure = Node3D.new()
+	figure.name = "Figure"
+	add_child(figure)
+	var body: AnimatableBody3D = AnimatableBody3D.new()
+	body.name = "Solid"
+	body.sync_to_physics = false
+	body.collision_mask = 0
+	_solid = CollisionShape3D.new()
+	_solid.shape = capsule
+	_solid.position.y = capsule.height / 2.0
+	_solid.disabled = true
+	body.add_child(_solid)
+	figure.add_child(body)
 	var model: Node3D = MODEL.instantiate() as Node3D
 	model.name = "Model"
-	add_child(model)
+	figure.add_child(model)
 	PsxMaterial.apply_to(model)
 	animation = model.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 	animation.get_animation(CLIP_IDLE).loop_mode = Animation.LOOP_LINEAR
+	animation.get_animation(CLIP_WALK).loop_mode = Animation.LOOP_LINEAR
 	animation.get_animation(CLIP_TALK).loop_mode = Animation.LOOP_NONE
 	animation.get_animation(CLIP_COUNTER).loop_mode = Animation.LOOP_NONE
 	animation.animation_finished.connect(func(_clip: StringName) -> void: animation.play(CLIP_IDLE, BLEND))
@@ -66,18 +92,62 @@ func _ready() -> void:
 	Graybox.add_interactable(self, "PROMPT_TALK").interacted.connect(_on_used)
 
 
+## Every peer: he is not at the counter (shown somewhere else, or nowhere).
+func leave_counter(shown: bool) -> void:
+	is_at_counter = false
+	figure.visible = shown
+	_shape.set_deferred(&"disabled", true)
+	_solid.set_deferred(&"disabled", true)
+
+
+## Every peer: he stands on the floor at a place in the world, his face along `facing`.
+func place_figure(at: Vector3, facing: Vector3, clip: StringName, pace: float) -> void:
+	figure.global_transform = Transform3D(Basis(Vector3.UP, atan2(facing.x, facing.z)), at)
+	if animation.current_animation != clip and not (clip == CLIP_IDLE and animation.current_animation == CLIP_TALK):
+		animation.play(clip, BLEND)
+	animation.speed_scale = pace
+	# At a run he would throw whoever stands in his way across the hall.
+	var blocks: bool = pace <= 1.0
+	if _solid.disabled == blocks:
+		_solid.set_deferred(&"disabled", not blocks)
+
+
+## Every peer: he is back on his board behind the counter.
+func return_to_counter() -> void:
+	is_at_counter = true
+	figure.visible = true
+	figure.transform = Transform3D.IDENTITY
+	animation.speed_scale = 1.0
+	animation.play(CLIP_IDLE, BLEND)
+	_shape.set_deferred(&"disabled", false)
+	_solid.set_deferred(&"disabled", true)
+
+
+## The floor where he stands at the counter (world).
+func counter_floor() -> Vector3:
+	return to_global(Vector3.DOWN * STEP)
+
+
+## Host: he moves his hands as he speaks, wherever he is.
+func say(key: String) -> void:
+	_narrator.say(SPEAKER, key, COLOUR)
+	_apply_clip.rpc(CLIP_TALK)
+
+
 func is_busy() -> bool:
-	return animation.current_animation != CLIP_IDLE
+	return not is_at_counter or animation.current_animation != CLIP_IDLE
 
 
 ## Host.
 func _on_used(player: Player) -> void:
 	if not multiplayer.is_server() or is_busy():
 		return
+	if is_waiting_for_money:
+		say("CS_PAY")
+		return
 	if next_line < LINES.size():
-		_narrator.say(SPEAKER, LINES[next_line], COLOUR)
+		say(LINES[next_line])
 		next_line += 1
-		_apply_clip.rpc(CLIP_TALK)
 	else:
 		next_line = 0
 		_narrator.player_line("FR_THANKS", player.global_position)

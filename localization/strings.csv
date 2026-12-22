@@ -191,7 +191,7 @@ MSG_OUT_OF_BOUNDS,There is nothing out there. You turn back.,Там ничего
 MSG_DEEP_WATER,The water is too deep. You get back to the shore.,Слишком глубоко. Вы выбираетесь на берег.
 MSG_UNSTUCK,You wriggle free.,Вы выбираетесь из тесноты.
 MSG_BOUNDS_EDGE,There is nothing out there.,Там ничего нет.
-MSG_MAP_CUT,Evening...,Вечер...
+MSG_MAP_CUT,Evening,Вечер
 MSG_MAP_LATER,Later...,Позже...
 PROMPT_RIDE_BIKE,Ride  (T: walk it),Сесть  (T — вести рядом)
 MSG_BIKE_TAKEN,You walk the bike. T: let go.,Вы ведёте велосипед. T — отпустить.
@@ -202,15 +202,36 @@ SPK_BATARKHAN,Batarkhan,Батархан
 SPK_KARINA,Karina,Карина
 BC_AGAIN,"So, Karina... shall we do it again?","Ну что, Карина, может, повторим?"
 BC_LATER,"No. Let us wait until these people are gone.","Нет, давай, когда люди уедут."
+BC_SOON,"They are on bikes. One minute and they are gone.","Они же на великах. Минута, и их нет."
+BC_SMILE,"One of them has a camera. Sit still and smile.","У одного камера. Сиди спокойно и улыбайся."
+BC_LAST_TIME,"Nobody noticed last time.","В прошлый раз никто не заметил."
+BC_RAIN,"Last time it was raining. Tonight half the town is out here.","В прошлый раз шёл дождь. А сегодня тут полгорода гуляет."
+BC_DARK,"All right. When it gets dark, then.","Ладно. Тогда как стемнеет."
 BC_WONDER,"I wonder what those two are up to.","Интересно, что же они задумали?"
-FR_FAR_1,"Dark already... We will have to cross that bridge. The station first.","Уже стемнело... Придётся идти по тому мосту. Но сначала заправка."
-FR_PARK,"Leave the bikes here. Get something, I need the toilet.","Велики ставим тут. Купите что-нибудь, а мне в туалет."
+FR_FAR_1,"Dark already. There is a petrol station ahead, we stop there.","Уже стемнело. Впереди заправка, заедем."
+FR_FAR_2,See the bridge on the right? Looks like we have to go across it.,"Видите справа мост? Похоже, придётся идти по нему."
+FR_LOCKED,Locked. And nobody at the till.,Заперто. И на кассе никого.
+FR_TAPE_HINT,"Take duct tape. If a tyre goes out there, nobody will help us.","Возьмите скотч. Если там колесо пробьём, никто не поможет."
+FR_JUST_GO,Still nobody. We could just walk out...,Так никого и нет. Можно просто уйти...
+FR_HERO_EXCUSE,"We called, nobody came! We were going to leave the money!","Мы звали, никто не вышел! Мы хотели деньги оставить!"
+FR_EXCUSE,"Honest! The note said five minutes, we waited!","Честно! В записке пять минут, мы ждали!"
+FR_TAPE_BACK,"You dropped the tape. Here, take it.","Вы скотч обронили. Держите."
+FR_I_PAY,"Give it here, I will pay for everybody.","Давайте сюда, я за всех заплачу."
+FR_TOILET,"Free at last. Wait for me, I will be quick.","Наконец-то свободно. Подождите, я быстро."
+CS_HEY,STOP!,СТОЯТЬ!
+CS_WHY,Why are you stealing?,Почему воруете?
+CS_COUNT,I count everything. To the till.,Я всё считаю. К кассе.
+CS_PAY,Pay.,Платите.
+CS_FREE,It adds up. The toilet is free now.,Сходится. Туалет теперь свободен.
+FR_PARK,Leave the bikes here. We need tape and something to eat. And I need the toilet.,Велики ставим тут. Нужен скотч и что-нибудь пожевать. А мне в туалет.
 FR_BUSY,"Come out first. I am not doing it with you in there.","Сначала выйди. Я при тебе не буду."
 FR_OUT_1,"SHIT! There is something in there! Something!","БЛЯ! Там что-то есть! Там какая-то хрень!"
 FR_OUT_2,"I am scared to death. Come on, let us get out of here, fast!","Мне реально страшно. Погнали отсюда, быстрее!"
 FR_NOTHING,"There is nothing in here.","Тут ничего нет."
-FR_GO,"I do not care what is in there. Ride! Back to the bridge!","Да плевать, что там. Поехали! Назад к мосту!"
-FR_BRIDGE,"Whoa! The edge is breaking off! Keep away from it!","Ёлки! Край осыпается! Держитесь от него подальше!"
+FR_GO,I will hold it. Ride! Back to the bridge!,Потерплю. Поехали! Назад к мосту!
+FR_BRIDGE,"It is going down! RUN! To the other side!","Он падает! БЕЖИМ! На ту сторону!"
+FR_EDGE,"That is it, no more bridge. Two metres down to the rest. Now what?","Всё, дальше моста нет. До той части метра два вниз. И как теперь?"
+FR_NO_WAY_BACK,"There is no going back that way now.","Обратно тут уже не пройти."
 PROMPT_WATCH_TAPE,"Watch the recording","Посмотреть запись"
 FR_WALK,"Off the bikes. Walk them, and stay away from the edge.","Слезаем. Велики ведём в руках, к краю не подходим."
 FR_ON,"Over. Down the old road, away from the city.","Перебрались. Дальше по старой дороге, от города."
@@ -236,7 +257,7 @@ SPK_CASHIER,"Shift senior","Старший смены"
 PROMPT_TALK,"Talk","Поговорить"
 CS_1,"Evening. Riding far on those bikes?","Добрый вечер. Далеко на великах?"
 CS_2,"Get home before dark. The old road has no lamps.","До темноты доберитесь. На старой дороге фонари не горят."
-CS_3,"Toilet is behind me. The light there is playing up.","Туалет за кассой. Свет там барахлит."
+CS_3,Toilet is over there. The light in it is playing up.,Туалет вон там. Свет там барахлит.
 FR_THANKS,"Thanks. We will be going.","Спасибо. Мы поедем."
 MSG_WALK_BIKE,"Too broken to ride. Get off and walk the bike.","Тут не проехать. Ведите велик за руль пешком."
 MSG_LEAVE_BIKE,"The bike won't fit. Leave it here and crouch through the gap.","Велик не пролезет. Оставьте его здесь и пролезайте в дыру пригнувшись."

@@ -1,62 +1,95 @@
 class_name BridgeCollapse
 extends Node
-## The narrow edge of the broken bridge. As the first one walks along it, a few crumbs of it break off and fall into
-## the river, with dust, a crash and a jolt of the camera for whoever is close. When the whole team has jumped down to
-## the sunken far span, the edge itself falls piece by piece, from the jump back to their own bank: there is no way back.
-## The collapse itself kills nobody: the crumbs carry nothing, and the edge waits until nobody is on it. Stepping off the
-## bridge does (FallWatch), and no invisible wall stops anybody from it. The host decides; all show it.
+## The broken bridge of map set v15 (the artist's `event_bridge_sag`: 42 m of deck on a pier, hinged on the station's side).
+## STANDING  whole; its far end hangs 2 m over the rest of the bridge
+## CREAKING  somebody has walked onto it: it creaks and crumbs fall
+## FALLING   somebody is near its end: the pier gives way and the end comes down on the far part; now one can run on
+## SETTLED   everybody is on the far part: the near end slides off its support as well. The bridge stays standing,
+##           crooked, with a step of 1.7 m and a wall behind them: there is no way back.
+## The collapse itself kills nobody; stepping off the bridge does (FallWatch). The host decides when; every peer moves
+## the same deck, its collision included, by the seconds since then, and whoever joins later is told both.
 
+## The end of the deck is coming down.
 signal collapsed
-## The narrow edge is falling: nobody can go back.
+## Nobody can go back any more.
 signal way_back_gone
+## Host: the end has struck: the whole team is frightened out of its wits.
+signal frightened
 
-## Model coordinates: whoever is on the deck past this line, between these X, sets it off.
-const TRIGGER_X: Vector2 = Vector2(1498.0, 1508.0)
-const TRIGGER_Z: Vector2 = Vector2(-11.5, 5.0)
-const DECK_Y: float = 8.0
+enum State { STANDING, CREAKING, FALLING, SETTLED }
+
+const SAG: String = "event_bridge_sag"
+const PIER: String = "event_bridge_sag_pier*"
+const BACK_WALL: String = "bridge_back_wall"
 const CHUNKS: String = "bridge_fall_chunk_*"
-## Seconds between one piece letting go and the next.
-const STAGGER: float = 0.18
-const PIECES: String = "event_bridge_collapse_*"
-const PIECE_STAGGER: float = 0.22
-## Model coordinates: past this Z, below this height, one has jumped down to the far span.
-const LANDED_Z: float = 0.4
-const LANDED_Y: float = 8.6
-## The sunken span reaches a little further back beside the edge: there only its height tells it from the river bed.
-const SPAN_Z: float = -2.4
-const SPAN_Y: float = 6.0
-## Model coordinates: a bike past this line and not across stands on what is going to fall.
-const EDGE_Z: float = -19.5
-const OVER_X: Vector2 = Vector2(1400.0, 1990.0)
-## All of them down there for this long before it falls. A bike somebody left behind is waited for a little longer.
-const LANDED_SECONDS: float = 1.2
+## The lamp that stands on the falling deck goes down with it.
+const DECK_LAMP: String = "lamp_bridge_deck_broken"
+const CREAK_SOUND: String = "res://assets/audio/map_v15/bridge_creak.wav"
+const CRASH_SOUND: String = "res://assets/audio/map_v15/bridge_crash.wav"
+const PUFF: Texture2D = preload("res://assets/weather/textures/tex_fog_puff.png")
+## The deck in its own space: from the hinge along +Z to its end, and to the pier (metres); half its width.
+const LENGTH: float = 42.0
+const PIER_AT: float = 24.0
+const HALF_WIDTH: float = 5.3
+## Along the deck (its own Z): the artist's trigger_bridge_warn, _collapse and _settle.
+const WARN_AT: float = 4.2
+const COLLAPSE_AT: float = 32.2
+const SETTLE_AT: float = 51.0
+## How far to the sides and up or down of the deck's line somebody still counts as on the bridge.
+const REACH: Vector2 = Vector2(9.0, 8.0)
+## The fall: the seconds of creaking before it, of the fall itself and of the two halves of the bounce; how far the end
+## comes down (metres).
+const DREAD: float = 0.7
+const FALL: float = 0.95
+const BOUNCE: Vector2 = Vector2(0.12, 0.14)
+const BOUNCE_BACK: float = 0.93
+const TIP_DROP: float = 2.0
+## The last slide of the near end: metres, seconds, and how crooked it stands after it.
+const SETTLE_DROP: float = 1.7
+const SETTLE: float = 0.75
+const ROLL: float = deg_to_rad(2.6)
+## All of them over for this long before it slides. A bike somebody left on the other bank is waited for a little longer,
+## then it is found at the foot of the hill (model coordinates).
+const OVER_SECONDS: float = 1.0
 const BIKE_SECONDS: float = 25.0
-## The bikes they are still short of then are found at the foot of the hill (model coordinates).
 const HILL_FOOT: Vector3 = Vector3(1494.5, 0.1, 50.0)
-## The night is too dark to see the edge go: while it falls a weak moonlight reaches its pieces only (model coordinates).
-const FILL_AT: Vector3 = Vector3(1497.5, 14.5, 3.0)
-const FILL_RANGE: float = 34.0
-const FILL_ENERGY: float = 2.6
-const FILL_FADE: float = 0.4
-const FALL_SECONDS: float = 2.2
+const CRUMBS_AT_WARN: int = 2
+const CRUMB_STAGGER: float = 0.12
+const CRUMB_SECONDS: float = 1.7
 const GRAVITY: float = 9.8
-const SHAKE_REACH: float = 12.0
-const SHAKE: float = 0.7
+const SHAKE_REACH: float = 60.0
+## While it creaks it shivers this often.
+const SHIVER_EVERY: float = 2.4
+## The night is too dark to see it go: a weak moonlight reaches the falling deck only (its own space).
+const FILL_AT: Vector3 = Vector3(-7.0, 6.0, 30.0)
+const FILL_RANGE: float = 30.0
+const FILL_ENERGY: float = 6.0
+const FILL_FADE: float = 0.4
+const FILL_SECONDS: float = 4.0
 
-var has_fallen: bool = false
-var is_way_back_gone: bool = false
+var state: State = State.STANDING
+## Seconds in the state.
+var clock: float = 0.0
 
+var _sag: Node3D
+var _pier: Node3D
+var _wall: Array[CollisionShape3D] = []
 var _chunks: Array[Node3D] = []
-var _pieces: Array[Node3D] = []
-## The middle of each piece in its own coordinates: their origins are all at the model's origin.
-var _middles: Array[Vector3] = []
-var _dust: Array[CPUParticles3D] = []
+var _chunk_from: Array[Vector3] = []
+## Which second (of `clock`) each crumb lets go at; INF: not yet.
+var _chunk_at: Array[float] = []
 var _narrator: StoryNarrator
 var _friend: Node3D
+## Where the deck and the pier stand whole (in their parent's space), and the deck in the world.
+var _sag_from: Transform3D
+var _pier_from: Vector3
+var _whole: Transform3D
+var _dust: Array[CPUParticles3D] = []
+var _sparks: CPUParticles3D
 var _fill: OmniLight3D
-var _clock: float = 0.0
-var _piece_clock: float = INF
 var _over_for: float = 0.0
+var _shiver_left: float = 0.0
+var _has_hit: bool = false
 
 
 static func create(level: Node3D, narrator: StoryNarrator, friend: Node3D) -> BridgeCollapse:
@@ -65,125 +98,249 @@ static func create(level: Node3D, narrator: StoryNarrator, friend: Node3D) -> Br
 	made._narrator = narrator
 	made._friend = friend
 	var far: Node3D = level.get_node(^"RiversideFar") as Node3D
+	made._sag = far.find_child(SAG, true, false) as Node3D
+	made._pier = far.find_children(PIER, "Node3D", true, false)[0] as Node3D
+	for shape: Node in far.find_child(BACK_WALL, true, false).find_children("*", "CollisionShape3D", true, false):
+		made._wall.append(shape as CollisionShape3D)
 	for node: Node in far.find_children(CHUNKS, "", true, false):
 		made._chunks.append(node as Node3D)
-	for node: Node in far.find_children(PIECES, "MeshInstance3D", true, false):
-		made._pieces.append(node as Node3D)
-	# From the jump back to the team's own bank.
-	made._pieces.sort_custom(func(a: Node3D, b: Node3D) -> bool: return String(a.name) > String(b.name))
-	for piece: Node3D in made._pieces:
-		made._middles.append((piece as MeshInstance3D).get_aabb().get_center())
-	# In walking order, so the break runs along ahead of the walker.
 	made._chunks.sort_custom(func(a: Node3D, b: Node3D) -> bool: return String(a.name) < String(b.name))
 	level.add_child(made)
 	return made
 
 
 func _ready() -> void:
-	set_process(false)
-	for number: int in maxi(_chunks.size(), _pieces.size()):
-		_dust.append(_make_dust())
+	_sag_from = _sag.transform
+	_pier_from = _pier.position
+	_whole = _sag.global_transform
+	for chunk: Node3D in _chunks:
+		_chunk_from.append(chunk.position)
+		_chunk_at.append(INF)
+	var lamp: Node3D = _sag.get_parent().find_child(DECK_LAMP, true, false) as Node3D
+	if lamp != null:
+		lamp.reparent(_sag)
+	_set_wall(false)
+	for spot: Vector3 in [Vector3(0.0, 0.5, LENGTH), Vector3(0.0, 0.0, PIER_AT), Vector3(0.0, 0.5, 0.0)]:
+		_dust.append(_make_dust(spot))
+	_sparks = _make_sparks(Vector3(0.0, 0.5, LENGTH))
 	_build_fill()
-	set_physics_process(multiplayer.is_server())
 	multiplayer.peer_connected.connect(_on_peer)
 
 
-func chunks() -> Array[Node3D]:
-	return _chunks
+# ---- questions ----------------------------------------------------------------------------
+
+## Whether the end of the deck lies on the far part, so that one can walk on over it.
+func is_down() -> bool:
+	return state == State.SETTLED or state == State.FALLING and clock >= DREAD + FALL
 
 
-func pieces() -> Array[Node3D]:
-	return _pieces
+func is_way_back_gone() -> bool:
+	return state == State.SETTLED
 
+
+## True while the deck moves: whoever goes along it by a path has to be moved with it (`lowered`).
+func is_moving() -> bool:
+	return state == State.FALLING and clock <= fall_seconds() + 0.1 or state == State.SETTLED and clock <= SETTLE + 0.1
+
+
+static func fall_seconds() -> float:
+	return DREAD + FALL + BOUNCE.x + BOUNCE.y
+
+
+## A point of the whole bridge (world) where it is now: on the deck it has gone down with it.
+func lowered(point: Vector3) -> Vector3:
+	var on_deck: Vector3 = _whole.affine_inverse() * point
+	if on_deck.z < 0.0 or on_deck.z > LENGTH + 0.5 or absf(on_deck.x) > HALF_WIDTH or absf(on_deck.y) > 3.0:
+		return point
+	return _sag.global_transform * on_deck
+
+
+## How the deck lies `seconds` into a state: x the angle about its hinge, y how far the hinge has slid down, z the roll.
+static func pose_at(in_state: State, seconds: float) -> Vector3:
+	var full: float = asin(TIP_DROP / LENGTH)
+	match in_state:
+		State.FALLING:
+			var t: float = seconds - DREAD
+			if t <= 0.0:
+				return Vector3.ZERO
+			if t < FALL:
+				return Vector3(full * pow(t / FALL, 2.0), 0.0, 0.0)
+			t -= FALL
+			if t < BOUNCE.x:
+				return Vector3(full * lerpf(1.0, BOUNCE_BACK, 1.0 - pow(1.0 - t / BOUNCE.x, 2.0)), 0.0, 0.0)
+			t -= BOUNCE.x
+			return Vector3(full * lerpf(BOUNCE_BACK, 1.0, pow(minf(t / BOUNCE.y, 1.0), 2.0)), 0.0, 0.0)
+		State.SETTLED:
+			var share: float = pow(clampf(seconds / SETTLE, 0.0, 1.0), 2.0)
+			return Vector3(lerpf(full, asin((TIP_DROP - SETTLE_DROP) / LENGTH), share), SETTLE_DROP * share, ROLL * share)
+	return Vector3.ZERO
+
+
+# ---- the host -------------------------------------------------------------------------------
 
 func _on_peer(peer_id: int) -> void:
-	if multiplayer.is_server() and has_fallen:
-		_apply_gone.rpc_id(peer_id, is_way_back_gone)
+	if multiplayer.is_server() and state != State.STANDING:
+		_apply_state.rpc_id(peer_id, int(state), clock)
 
 
 func _physics_process(delta: float) -> void:
-	if has_fallen:
-		_watch_the_jump(delta)
-		return
-	var model: Transform3D = Transform3D(Basis(Vector3.UP, RiversideKit.TURN), RiversideKit.OFFSET).affine_inverse()
-	for player: Player in Graybox.players(get_tree()):
-		var at: Vector3 = model * player.global_position
-		if at.y > DECK_Y and at.x > TRIGGER_X.x and at.x < TRIGGER_X.y and at.z > TRIGGER_Z.x and at.z < TRIGGER_Z.y:
-			var edge: Vector3 = _chunks[_chunks.size() / 2].global_position
-			_apply_fall.rpc()
-			_narrator.cue(AiSfx.file("bridge_break"), edge + Vector3.DOWN * 3.0, 6.0, 1.0, 100.0)
-			_narrator.player_line("FR_BRIDGE", player.global_position)
-			return
-
-
-@rpc("authority", "call_local", "reliable")
-func _apply_fall() -> void:
-	has_fallen = true
-	_clock = 0.0
-	set_process(true)
-	for node: Node in get_tree().get_nodes_in_group(&"players"):
-		var player: Player = node as Player
-		if player.is_multiplayer_authority() and player.global_position.distance_to(_chunks[0].global_position) < SHAKE_REACH:
-			player.shake(SHAKE)
-	collapsed.emit()
-
-
-## Host: when everybody (and a bike for each) is down on the far span or beyond, the edge falls.
-func _watch_the_jump(delta: float) -> void:
-	if is_way_back_gone or _pieces.is_empty():
+	clock += delta
+	if state != State.STANDING:
+		_show()
+	if not multiplayer.is_server():
 		return
 	var team: Array[Player] = Graybox.players(get_tree())
-	if team.is_empty() or not _has_landed(_friend.global_position) or not team.all(
-			func(player: Player) -> bool: return _has_landed(player.global_position)):
+	match state:
+		State.STANDING:
+			if team.any(_is_past.bind(WARN_AT)):
+				_enter(State.CREAKING, CREAK_SOUND, _sag.global_position, 2.0)
+		State.CREAKING:
+			if team.any(_is_past.bind(COLLAPSE_AT)):
+				_enter(State.FALLING, CREAK_SOUND, _pier.global_position, 4.0)
+				_narrator.player_line("FR_BRIDGE", _sag.to_global(Vector3(0.0, 0.0, COLLAPSE_AT)))
+		State.FALLING:
+			_watch_the_run(team, delta)
+
+
+func _enter(next: State, sound: String, at: Vector3, volume: float) -> void:
+	_narrator.cue(sound, at, volume, 1.0, 250.0)
+	_apply_state.rpc(int(next), 0.0)
+
+
+## Host: is this player on the bridge and past `along` (metres of the deck from its hinge)?
+func _is_past(player: Player, along: float) -> bool:
+	var at: Vector3 = _whole.affine_inverse() * player.global_position
+	return at.z > along and at.z < along + LENGTH and absf(at.x) < REACH.x and absf(at.y) < REACH.y
+
+
+## Over it: on the far part, or anywhere on down the hill.
+func _is_over(world: Vector3, along: float = SETTLE_AT) -> bool:
+	return (_whole.affine_inverse() * world).z > along
+
+
+func _watch_the_run(team: Array[Player], delta: float) -> void:
+	if not is_down() or clock < fall_seconds():
+		return
+	if team.is_empty() or not _is_over(_friend.global_position) or not team.all(
+			func(player: Player) -> bool: return _is_over(player.global_position)):
 		_over_for = 0.0
 		return
 	_over_for += delta
-	# First those that stand on the edge: they cannot be left in the air.
+	# The deck stays and can be reached from the far side: only a bike before it would be lost.
 	var left: Array[Vehicle] = []
-	var on_edge: int = 0
 	var across: int = 0
 	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
 		var bike: Vehicle = node as Vehicle
-		if bike == null:
-			continue
-		if _has_landed(bike.global_position):
+		if bike != null and _is_over(bike.global_position, 2.0):
 			across += 1
-		elif _is_on_edge(bike.global_position):
-			left.push_front(bike)
-			on_edge += 1
-		else:
+		elif bike != null:
 			left.append(bike)
 	var missing: int = mini(team.size() - across, left.size())
-	if _over_for < (LANDED_SECONDS if missing <= 0 else BIKE_SECONDS):
+	if _over_for < (OVER_SECONDS if missing <= 0 else BIKE_SECONDS):
 		return
-	for number: int in maxi(missing, on_edge):
+	for number: int in missing:
 		left[number].return_to(RiversideKit.to_world(HILL_FOOT) + Vector3(-1.2 * number, 0.4, 0.0))
-	_apply_way_back_gone.rpc()
-	_narrator.cue(AiSfx.file("bridge_break"), _pieces[0].to_global(_middles[0]), 8.0, 0.8, 140.0)
+	_enter(State.SETTLED, CRASH_SOUND, _sag.global_position, 4.0)
 
 
-static func _has_landed(world: Vector3) -> bool:
-	var at: Vector3 = RiversideKit.to_model(world)
-	var is_past: bool = at.z > LANDED_Z or at.z > SPAN_Z and at.y > SPAN_Y
-	return is_past and at.y < LANDED_Y and at.x > OVER_X.x and at.x < OVER_X.y
-
-
-static func _is_on_edge(world: Vector3) -> bool:
-	var at: Vector3 = RiversideKit.to_model(world)
-	return at.z > EDGE_Z and at.y > DECK_Y and at.x > OVER_X.x and at.x < OVER_X.y
-
+# ---- every peer -----------------------------------------------------------------------------
 
 @rpc("authority", "call_local", "reliable")
-func _apply_way_back_gone() -> void:
-	is_way_back_gone = true
-	_piece_clock = 0.0
-	_set_edge_solid(false)
-	set_process(true)
+func _apply_state(next: int, seconds: float) -> void:
+	state = next as State
+	clock = seconds
+	_has_hit = seconds > DREAD + FALL
+	match state:
+		State.CREAKING:
+			_shiver_left = SHIVER_EVERY
+			_shake(0.12, _sag.global_position)
+			_crumble(CRUMBS_AT_WARN)
+		State.FALLING:
+			_crumble(_chunks.size())
+			_shake(0.3, _pier.global_position)
+			collapsed.emit()
+		State.SETTLED:
+			_crumble(_chunks.size())
+			_set_wall(true)
+			way_back_gone.emit()
+	_show()
+
+
+## The deck, its pier, the crumbs and the light as they are `clock` seconds into the state.
+func _show() -> void:
+	var pose: Vector3 = pose_at(state, clock)
+	# Settled for good, nothing moves the bodies any more.
+	if is_moving() or not _sag.transform.is_equal_approx(_posed(pose)):
+		_sag.transform = _posed(pose)
+		_pier.position = _pier_from + Vector3.DOWN * (pose.y + sin(pose.x) * PIER_AT)
+	var hit_at: float = DREAD + FALL if state == State.FALLING else SETTLE
+	if state in [State.FALLING, State.SETTLED] and not _has_hit and clock >= hit_at:
+		_has_hit = true
+		_hit()
+	if state == State.CREAKING:
+		_shiver_left -= get_physics_process_delta_time()
+		if _shiver_left <= 0.0:
+			_shiver_left = SHIVER_EVERY
+			_shake(0.08, _sag.to_global(Vector3(0.0, 0.0, PIER_AT)))
+	_drop_crumbs()
+	var bright: float = 0.0
+	if state in [State.FALLING, State.SETTLED]:
+		bright = minf(clampf(clock / FILL_FADE, 0.0, 1.0), clampf((FILL_SECONDS - clock) / FILL_FADE, 0.0, 1.0))
+	_fill.light_energy = FILL_ENERGY * bright
+	_fill.visible = bright > 0.0
+
+
+func _posed(pose: Vector3) -> Transform3D:
+	return Transform3D(
+		_sag_from.basis * Basis(Vector3.RIGHT, pose.x) * Basis(Vector3.BACK, pose.z), _sag_from.origin + Vector3.DOWN * pose.y)
+
+
+## The moment it strikes: the end on the far part, or the near end on what is left of its support.
+func _hit() -> void:
+	if clock > FILL_SECONDS:
+		return
+	var settling: bool = state == State.SETTLED
+	_shake(0.7 if settling else 1.0, _dust[2 if settling else 0].global_position)
+	_dust[0].restart()
+	_dust[2 if settling else 1].restart()
+	if not settling:
+		_sparks.restart()
+		if multiplayer.is_server():
+			_narrator.cue(CRASH_SOUND, _pier.global_position, 6.0, 1.0, 250.0)
+			frightened.emit()
+
+
+func _shake(amount: float, at: Vector3) -> void:
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
 		var player: Player = node as Player
-		if player.is_multiplayer_authority() and player.global_position.distance_to(_pieces[0].to_global(_middles[0])) < SHAKE_REACH * 2.0:
-			player.shake(SHAKE)
-	way_back_gone.emit()
+		if player != null and player.is_multiplayer_authority():
+			player.shake(amount * clampf(1.0 - player.global_position.distance_to(at) / SHAKE_REACH, 0.0, 1.0))
+
+
+## The first `count` crumbs let go one after another (those that already have are left alone).
+func _crumble(count: int) -> void:
+	for index: int in mini(count, _chunks.size()):
+		if is_inf(_chunk_at[index]):
+			_chunk_at[index] = CRUMB_STAGGER * index
+		elif _chunks[index].visible:
+			# Its clock was that of the state before: it is on its way down already and out of sight in a moment.
+			_chunks[index].visible = false
+
+
+func _drop_crumbs() -> void:
+	for index: int in _chunks.size():
+		var chunk: Node3D = _chunks[index]
+		var falls: float = clock - _chunk_at[index]
+		if not chunk.visible or falls < 0.0:
+			continue
+		chunk.position = _chunk_from[index] + Vector3.DOWN * GRAVITY * 0.5 * falls * falls
+		chunk.rotation = Vector3(1.2 + index * 0.4, 0.3, 0.8) * falls
+		chunk.visible = falls < CRUMB_SECONDS
+
+
+func _set_wall(solid: bool) -> void:
+	for shape: CollisionShape3D in _wall:
+		shape.set_deferred(&"disabled", not solid)
 
 
 func _build_fill() -> void:
@@ -196,106 +353,67 @@ func _build_fill() -> void:
 	_fill.visible = false
 	FigureLight.limit(_fill)
 	add_child(_fill)
-	_fill.global_position = RiversideKit.to_world(FILL_AT)
-	for shown: Node3D in _pieces + (Array(_dust, TYPE_OBJECT, &"Node3D", null) as Array[Node3D]):
+	_fill.global_position = _whole * FILL_AT
+	for shown: Node in _sag.find_children("*", "VisualInstance3D", true, false):
 		(shown as VisualInstance3D).layers |= FigureLight.LAYER
 
 
-func _set_edge_solid(solid: bool) -> void:
-	for piece: Node3D in _pieces:
-		for node: Node in piece.find_children("*", "CollisionShape3D", true, false):
-			(node as CollisionShape3D).set_deferred(&"disabled", not solid)
-
-
-@rpc("authority", "call_remote", "reliable")
-func _apply_gone(way_back_too: bool) -> void:
-	has_fallen = true
-	for chunk: Node3D in _chunks:
-		chunk.visible = false
-	if way_back_too:
-		is_way_back_gone = true
-		_set_edge_solid(false)
-		for piece: Node3D in _pieces:
-			piece.visible = false
-		way_back_gone.emit()
-
-
-func _process(delta: float) -> void:
-	var before: float = _clock
-	_clock += delta
-	var falling: bool = false
-	for index: int in _chunks.size():
-		var chunk: Node3D = _chunks[index]
-		var now: float = _clock - index * STAGGER
-		if now < FALL_SECONDS:
-			falling = true
-		if now <= 0.0 or not chunk.visible:
-			continue
-		if before - index * STAGGER <= 0.0:
-			_dust[index].global_position = chunk.global_position
-			_dust[index].emitting = true
-		var step: float = now - maxf(before - index * STAGGER, 0.0)
-		# Down, out over the hole (towards -X of the model) and turning over.
-		chunk.global_position += (Vector3.DOWN * GRAVITY * now + Vector3.LEFT.rotated(Vector3.UP, RiversideKit.TURN) * 0.6) * step
-		chunk.rotate_object_local(Vector3.BACK, 2.4 * step)
-		chunk.visible = now < FALL_SECONDS
-	if _drop_pieces(delta) or falling:
-		return
-	set_process(false)
-
-
-## The edge, piece by piece: each tips over and goes down into the river. True while some of it still falls.
-func _drop_pieces(delta: float) -> bool:
-	if not is_way_back_gone:
-		return false
-	var before: float = _piece_clock
-	_piece_clock += delta
-	var last: float = FALL_SECONDS + (_pieces.size() - 1) * PIECE_STAGGER
-	_fill.light_energy = FILL_ENERGY * minf(clampf(_piece_clock / FILL_FADE, 0.0, 1.0), clampf((last - _piece_clock) / FILL_FADE, 0.0, 1.0))
-	_fill.visible = _fill.light_energy > 0.0
-	var falling: bool = false
-	for index: int in _pieces.size():
-		var piece: Node3D = _pieces[index]
-		var now: float = _piece_clock - index * PIECE_STAGGER
-		falling = falling or now < FALL_SECONDS
-		if now <= 0.0 or not piece.visible:
-			continue
-		var middle: Vector3 = piece.to_global(_middles[index])
-		if before - index * PIECE_STAGGER <= 0.0:
-			_dust[index].global_position = middle
-			_dust[index].restart()
-		var step: float = now - maxf(before - index * PIECE_STAGGER, 0.0)
-		var lean: Vector3 = Vector3(sin(index * 2.4), 0.25, cos(index * 1.7)).normalized()
-		# Turned about its own middle, not about the far-off origin of the model.
-		var turned: Basis = Basis(lean, 0.7 * step)
-		var moved: Vector3 = middle + Vector3.DOWN * GRAVITY * now * step
-		piece.global_transform = Transform3D(turned, moved) * Transform3D(Basis.IDENTITY, -middle) * piece.global_transform
-		piece.visible = now < FALL_SECONDS
-	return falling
-
-
-## A short burst of concrete dust where a piece broke off: one for each piece, made with the level (making the first one
-## in the middle of the fall froze the picture).
-func _make_dust() -> CPUParticles3D:
+## Concrete dust at a place of the deck (its own space). Made with the level: the first one made in the middle of the
+## fall froze the picture.
+func _make_dust(spot: Vector3) -> CPUParticles3D:
 	var dust: CPUParticles3D = CPUParticles3D.new()
-	var grain: QuadMesh = QuadMesh.new()
-	grain.size = Vector2(0.14, 0.14)
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = Vector2(1.6, 1.6)
 	var look: StandardMaterial3D = StandardMaterial3D.new()
-	look.albedo_color = Color(0.42, 0.4, 0.37)
+	look.albedo_texture = PUFF
+	look.vertex_color_use_as_albedo = true
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	grain.material = look
-	dust.mesh = grain
-	dust.amount = 28
-	dust.lifetime = 1.1
+	look.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	quad.material = look
+	dust.mesh = quad
+	var fade: Gradient = Gradient.new()
+	fade.set_color(0, Color(0.42, 0.4, 0.37, 0.55))
+	fade.set_color(1, Color(0.42, 0.4, 0.37, 0.0))
+	dust.color_ramp = fade
+	dust.amount = 34
+	dust.lifetime = 3.2
 	dust.one_shot = true
-	dust.explosiveness = 0.9
-	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	dust.emission_sphere_radius = 0.35
+	dust.explosiveness = 0.92
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust.emission_box_extents = Vector3(3.4, 0.2, 2.4)
 	dust.direction = Vector3.UP
-	dust.spread = 80.0
-	dust.initial_velocity_min = 0.4
-	dust.initial_velocity_max = 1.6
-	dust.gravity = Vector3(0.0, -2.5, 0.0)
+	dust.spread = 75.0
+	dust.initial_velocity_min = 0.6
+	dust.initial_velocity_max = 2.6
+	dust.gravity = Vector3(0.0, -0.25, 0.0)
+	dust.scale_amount_min = 0.8
+	dust.scale_amount_max = 2.6
 	dust.emitting = false
-	add_child(dust)
+	_sag.add_child(dust)
+	dust.position = spot
 	return dust
+
+
+## Sparks of the bent iron where the end strikes.
+func _make_sparks(spot: Vector3) -> CPUParticles3D:
+	var sparks: CPUParticles3D = CPUParticles3D.new()
+	var grain: BoxMesh = BoxMesh.new()
+	grain.size = Vector3.ONE * 0.025
+	var look: StandardMaterial3D = StandardMaterial3D.new()
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.albedo_color = Color(1.0, 0.72, 0.3)
+	grain.material = look
+	sparks.mesh = grain
+	sparks.amount = 40
+	sparks.lifetime = 0.9
+	sparks.one_shot = true
+	sparks.explosiveness = 0.9
+	sparks.direction = Vector3.UP
+	sparks.spread = 80.0
+	sparks.initial_velocity_min = 2.0
+	sparks.initial_velocity_max = 7.0
+	sparks.emitting = false
+	_sag.add_child(sparks)
+	sparks.position = spot
+	return sparks

@@ -1,5 +1,5 @@
 extends GutTest
-## Falls at the broken bridge (docs/MAP_EDGES.md): off any part of it one dies at once, the planned jump is safe, a game
+## Falls at the broken bridge (docs/MAP_EDGES.md): off any part of it one dies at once, the planned run over the falling deck is safe, a game
 ## goes on in front of it, and nowhere on or under it one can get stuck.
 
 const LEVEL: PackedScene = preload("res://levels/riverside_road/riverside_road.tscn")
@@ -97,14 +97,20 @@ func test_a_rider_dies_too_and_the_bike_comes_back() -> void:
 	assert_gt(RiversideKit.to_model(bike.global_position).y, 9.0, "the bike is on the bridge again")
 
 
-func test_the_jump_to_the_far_span_is_safe() -> void:
+## The planned way: he comes to the end, it goes down with him, and he runs on over it.
+func test_the_run_over_the_falling_deck_is_safe() -> void:
 	for hop: bool in [false, true]:
-		await _stand(Vector3(1504.0, 11.0, -6.0), Vector3(1501.5, 8.0, 5.0))
-		var metres: float = await _run_off(2.2, hop)
-		await wait_seconds(0.5)
+		_level.collapse._apply_state(BridgeCollapse.State.CREAKING, 0.0)
+		await _stand(Vector3(1504.4, 10.7, -9.5), Vector3(1501.5, 8.0, 5.0))
+		assert_eq(_level.collapse.state, BridgeCollapse.State.FALLING)
+		await wait_seconds(BridgeCollapse.fall_seconds())
+		assert_false(_player.is_dead, "it went down under him (hop %s)" % hop)
+		var metres: float = await _run_off(3.4, hop)
 		assert_false(_player.is_dead, "hop %s, %.1f m" % [hop, metres])
-		assert_between(metres, 1.5, 4.0)
-		assert_gt(RiversideKit.to_model(_player.global_position).z, -1.0, "on the far span")
+		var at: Vector3 = RiversideKit.to_model(_player.global_position)
+		assert_gt(at.z, 0.0, "on the far part")
+		# The far part goes down from 7.1 to 5.4 over its 23 m, and the hill after it.
+		assert_gt(at.y, remap(at.z, 0.9, 23.8, 7.0, 5.4) - 0.8 if at.z < 24.0 else 3.0, "and not under it (%s)" % at)
 
 
 func test_one_fall_restarts_a_team_of_one_from_the_checkpoint() -> void:
@@ -132,15 +138,14 @@ func test_a_game_saved_at_the_bridge_goes_on_before_it() -> void:
 		assert_lt(RiversideKit.to_model(bike.global_position).distance_to(RiversideStory.BEFORE_BRIDGE), 9.0, bike.name)
 
 
-## Last: it takes the edge away.
 func test_there_is_nowhere_to_get_stuck_on_or_under_the_bridge() -> void:
 	var bounds: MapBounds = _level.get_node(MapBounds.NODE_NAME) as MapBounds
-	var way: PackedVector3Array = _level.story.on_ground(RiversideStory.ROUTE_OVER)
-	assert_eq(_spots(TrapFinder.traps(bounds, way, BRIDGE)), [], "the whole bridge")
-	_level.collapse._apply_way_back_gone()
-	await wait_physics_frames(4)
-	way = _level.story.on_ground(RiversideStory.ROUTE_OVER.slice(8))
-	assert_eq(_spots(TrapFinder.traps(bounds, way, BRIDGE)), [], "its edge gone")
+	_player.global_position = _level.far_spot(0)
+	for stage: Array in [[BridgeCollapse.State.STANDING, 0, "whole"], [BridgeCollapse.State.FALLING, 0, "fallen"], [BridgeCollapse.State.SETTLED, 8, "settled"]]:
+		_level.collapse._apply_state(stage[0], 0.0 if stage[1] == 0 and stage[2] == "whole" else 60.0)
+		await wait_physics_frames(4)
+		var way: PackedVector3Array = _level.story.on_ground(RiversideStory.ROUTE_OVER.slice(stage[1]))
+		assert_eq(_spots(TrapFinder.traps(bounds, way, BRIDGE)), [], "the bridge %s" % stage[2])
 
 
 func _spots(found: PackedVector3Array) -> Array[Vector3i]:

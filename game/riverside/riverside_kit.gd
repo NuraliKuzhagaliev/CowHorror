@@ -8,8 +8,6 @@ extends RefCounted
 const MODEL: PackedScene = preload("res://assets/riverside/models/env_riverside_seg01.glb")
 ## Location 2 (petrol station, broken bridge, the road after it): the artist's one piece, X 1360..1960 in the same frame.
 const FAR_MODEL: PackedScene = preload("res://assets/riverside/models/env_riverside_seg02.glb")
-## The toilet, where the ceiling of the shop has a gap (model coordinates).
-const CEILING_GAP: AABB = AABB(Vector3(1570.75, 12.2, -107.6), Vector3(3.3, 0.0, 3.4))
 ## Where the artist's `spawn_seg02` stands (model coordinates).
 const FAR_SPAWN_LOCAL: Vector3 = Vector3(1368.5, 9.6, -78.6)
 ## Local (x, z) of the bike path's end and the height of its surface (the model's own numbers).
@@ -19,16 +17,17 @@ const TURN: float = PI / 2.0
 const OFFSET: Vector3 = Vector3(40.5, -0.54, 404.0)
 ## Where the players start: under the bridge, at the left edge of the 3 m bike path (they line up to the right).
 const SPAWN: Vector3 = Vector3(-23.0, 0.1, 423.0)
-## The bike path seen from above, from 9 m ahead of the spawn to the steppe road (world coordinates).
+## The middle of the red bike path, from 9 m ahead of the spawn to the steppe road (world coordinates, measured on the
+## mesh `env_seg01_bikepath` of map set v15; the grey walkway with the benches runs to the right of it).
 const ROUTE: PackedVector3Array = [
-	Vector3(-21.0, 0.04, 414.0), Vector3(-27.4, 0.15, 394.0),
-	Vector3(-32.0, 0.35, 374.0), Vector3(-35.6, 0.68, 354.0), Vector3(-37.9, 1.10, 334.0),
-	Vector3(-39.2, 1.46, 314.0), Vector3(-39.2, 1.58, 294.0), Vector3(-38.4, 1.39, 274.0),
-	Vector3(-36.9, 1.05, 254.0), Vector3(-34.7, 0.62, 234.0), Vector3(-31.8, 0.27, 214.0),
-	Vector3(-29.0, 0.10, 194.0), Vector3(-26.4, 0.03, 174.0), Vector3(-23.5, 0.01, 154.0),
-	Vector3(-20.7, 0.0, 134.0), Vector3(-17.8, 0.0, 114.0), Vector3(-15.0, 0.0, 94.0),
-	Vector3(-11.8, 0.0, 74.0), Vector3(-8.6, 0.0, 54.0), Vector3(-5.4, 0.0, 34.0),
-	Vector3(-2.1, 0.0, 14.0), Vector3(0.0, 0.0, 0.0),
+	Vector3(-24.6, 0.05, 414.0), Vector3(-30.5, 0.15, 394.0),
+	Vector3(-35.2, 0.36, 374.0), Vector3(-38.8, 0.71, 354.0), Vector3(-41.2, 1.13, 334.0),
+	Vector3(-42.3, 1.48, 314.0), Vector3(-42.5, 1.61, 294.0), Vector3(-41.6, 1.43, 274.0),
+	Vector3(-40.0, 1.04, 254.0), Vector3(-37.8, 0.61, 234.0), Vector3(-35.1, 0.29, 214.0),
+	Vector3(-32.3, 0.11, 194.0), Vector3(-29.4, 0.04, 174.0), Vector3(-26.6, 0.02, 154.0),
+	Vector3(-23.8, 0.01, 134.0), Vector3(-21.0, 0.01, 114.0), Vector3(-18.2, 0.01, 94.0),
+	Vector3(-15.3, 0.01, 74.0), Vector3(-12.2, 0.01, 54.0), Vector3(-8.9, 0.01, 34.0),
+	Vector3(-5.5, 0.01, 14.0), Vector3(0.0, 0.0, 0.0),
 ]
 ## The way the start faces (the path leads this way at the spawn), as a yaw about Y.
 const SPAWN_YAW: float = 0.3
@@ -108,26 +107,7 @@ static func place_far(parent: Node3D) -> Node3D:
 	_open_bridge_sides(holder)
 	for door_name: String in DOORS:
 		MapDoors.hang(holder, door_name, door_name.trim_prefix("azs_").to_pascal_case(), DOORS[door_name])
-	_close_shop_ceiling(holder)
 	return holder
-
-
-## The ceiling of the shop ends a metre before its far wall: in the toilet the sky was seen through the gap.
-static func _close_shop_ceiling(holder: Node3D) -> void:
-	var ceiling: MeshInstance3D = holder.find_child("azs_shop_ceiling", true, false) as MeshInstance3D
-	if ceiling == null:
-		return
-	var patch: MeshInstance3D = MeshInstance3D.new()
-	patch.name = "CeilingPatch"
-	var sheet: PlaneMesh = PlaneMesh.new()
-	sheet.size = Vector2(CEILING_GAP.size.x, CEILING_GAP.size.z)
-	patch.mesh = sheet
-	# Face down.
-	patch.rotation.x = PI
-	patch.material_override = ceiling.get_active_material(0)
-	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	patch.position = CEILING_GAP.get_center()
-	holder.add_child(patch)
 
 
 static func _place_model(parent: Node3D, scene: PackedScene, holder_name: String) -> Node3D:

@@ -1,55 +1,8 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene format=3]
 
-[sub_resource type="StandardMaterial3D" id="c0"]
-albedo_color = Color(0.330, 0.150, 0.070, 1)
-roughness = 0.75
-texture_filter = 0
-
-[sub_resource type="BoxMesh" id="m0"]
-material = SubResource("c0")
-size = Vector3(0.12, 0.022, 0.045)
-
-[sub_resource type="StandardMaterial3D" id="c1"]
-albedo_color = Color(0.940, 0.720, 0.140, 1)
-roughness = 0.75
-texture_filter = 0
-
-[sub_resource type="BoxMesh" id="m1"]
-material = SubResource("c1")
-size = Vector3(0.04, 0.023, 0.046)
-
-[sub_resource type="StandardMaterial3D" id="c2"]
-albedo_color = Color(0.600, 0.550, 0.450, 1)
-roughness = 0.75
-texture_filter = 0
-
-[sub_resource type="BoxMesh" id="m2"]
-material = SubResource("c2")
-size = Vector3(0.008, 0.012, 0.044)
-
-[sub_resource type="StandardMaterial3D" id="c3"]
-albedo_color = Color(0.600, 0.550, 0.450, 1)
-roughness = 0.75
-texture_filter = 0
-
-[sub_resource type="BoxMesh" id="m3"]
-material = SubResource("c3")
-size = Vector3(0.008, 0.012, 0.044)
+[ext_resource type="PackedScene" path="res://assets/items/models/item_bar.glb" id="1"]
 
 [node name="Model" type="Node3D"]
 
-[node name="Part0" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
-mesh = SubResource("m0")
-
-[node name="Part1" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 0, 0)
-mesh = SubResource("m1")
-
-[node name="Part2" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.064, 0, 0)
-mesh = SubResource("m2")
-
-[node name="Part3" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.064, 0, 0)
-mesh = SubResource("m3")
+[node name="Look" parent="." instance=ExtResource("1")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.017, 0)

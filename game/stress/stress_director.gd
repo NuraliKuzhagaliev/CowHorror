@@ -321,7 +321,8 @@ func _follow_level() -> void:
 		return
 	var story: Node = _level.get_node_or_null(^"Story")
 	if story is RiversideStory:
-		_started_in_level = false
+		# Calm until the bridge falls.
+		_started_in_level = (story as RiversideStory).is_frightening
 	elif story is SteppeStory:
 		_watch_steppe(story as SteppeStory)
 	else:

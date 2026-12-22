@@ -1,6 +1,6 @@
 class_name ShopShelf
 extends StaticBody3D
-## The place on a shelf where one of the shop's goods lies (AzsShop): E takes one of what you paid for. The goods are
+## The place on a shelf where one of the shop's goods lies (AzsShop): E takes one. The goods are
 ## shown as a row of their models, as many as still lie there; the host decides, AzsShop sends the counts.
 
 ## Host: a player pressed E here.
@@ -36,7 +36,7 @@ func _build(along: Vector3, size: Vector3, slots: int) -> void:
 	var shape: CollisionShape3D = CollisionShape3D.new()
 	shape.name = "Shape"
 	var box: BoxShape3D = BoxShape3D.new()
-	box.size = size
+	box.size = Vector3(size.x, size.y, size.z) if absf(along.x) > 0.5 else Vector3(size.z, size.y, size.x)
 	shape.shape = box
 	add_child(shape)
 	var interactable: Interactable = Graybox.add_interactable(self, "PROMPT_TAKE")
@@ -53,6 +53,7 @@ func _build(along: Vector3, size: Vector3, slots: int) -> void:
 		var place: int = index % per_line if per_line > 0 else 0
 		var across: Vector3 = Vector3.UP.cross(along).normalized()
 		model.position = along * (place - (per_line - 1) / 2.0) * maxf(GAP, data.size.x + 0.02) + across * line * (data.size.z + 0.02)
+		model.rotation.y = atan2(-along.z, along.x)
 		model.position.y = data.model_height / 2.0 - size.y / 2.0
 		_row.add_child(model)
 		_models.append(model)

@@ -37,8 +37,8 @@ func test_the_station_gets_all_four() -> void:
 		before[str(cut[&"node"])] = _count_triangles_inside(holder, cut[&"box"])
 		shapes_before[str(cut[&"node"])] = holder.find_children("*", "CollisionShape3D", true, false).size()
 		assert_gt(before[str(cut[&"node"])], 10, "the old prop is where we cut it")
-	# Two sleeping dogs, two vases by the shop, the washbasin and the baskets.
-	assert_eq(MapPropFixes.apply_to(model), 6)
+	# The sleeping dog, two vases by the shop, the washbasin and the baskets.
+	assert_eq(MapPropFixes.apply_to(model), 5)
 	for cut: Dictionary in MapPropFixes.CUTS:
 		var holder: MeshInstance3D = model.find_child(str(cut[&"node"]) + "*", true, false) as MeshInstance3D
 		assert_eq(_count_triangles_inside(holder, cut[&"box"]), 0, "nothing of the old prop is left")
@@ -51,7 +51,7 @@ func test_the_station_gets_all_four() -> void:
 		assert_eq(shapes.size(), shapes_before[str(cut[&"node"])], "collision kept as it was")
 		for shape: Node in shapes:
 			assert_true((shape as CollisionShape3D).shape is ConcavePolygonShape3D, "the rest of the mesh still collides")
-	for node: Node in model.find_children("prop_dog*", "MeshInstance3D", true, false):
+	for node: Node in model.find_children("prop_dog_stray*", "MeshInstance3D", true, false):
 		assert_string_contains((node as MeshInstance3D).mesh.resource_path, "riverside_fixes",
 			"a mesh of ours, not the artist's")
 		assert_true(((node as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D)

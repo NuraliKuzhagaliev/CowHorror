@@ -42,12 +42,10 @@ func riverside() -> void:
 	bot.log_("dismounted: %s at %s" % [bot.player().vehicle == null, bot._where()])
 	var inside: Array = _world(RiversideStory.WAY_IN.slice(0, 3))
 	await bot.go(inside, 0.9)
-	await bot.go(_world([RiversideStory.COUNTER]), 1.6)
 	bot.look_at_point(RiversideKit.to_world(RiversideStory.CASHIER_AT) + Vector3.UP * 1.5)
 	await bot.wait(0.5)
-	bot.shot("counter")
-	bot.log_("counter prompt: %s" % bot._prompt())
-	await bot.tap(&"interact")
+	bot.shot("counter_empty")
+	await _shop_and_pay(ride)
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.INSIDE, 60.0, "INSIDE (he is in the toilet)")
 	bot.look_at_point(ride.friend.global_position + Vector3.UP * 1.2)
 	await bot.wait(1.0)
@@ -65,6 +63,42 @@ func riverside() -> void:
 	_shots_while(ride, RiversideStory.Phase.TO_SKIP, 8.0, "to_skip")
 	await bot.go(_world(RiversideStory.ROUTE_ROAD.slice(1)), 2.5, false, func() -> bool: return ride.phase == RiversideStory.Phase.SKIP)
 	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 30.0, "steppe level")
+
+
+## The tape off its shelf, to the door with it, the cashier's scene, and the bill paid at the till.
+func _shop_and_pay(ride: RiversideStory) -> void:
+	var shop: AzsShop = ride.shop
+	for good: int in [ShopGoods.Good.TAPE, ShopGoods.Good.DOG_FOOD]:
+		await bot.go(_world([Vector3(1576.7, 9.2, -102.9), Vector3(1574.5, 9.2, -103.4), Vector3(1574.5, 9.2, -101.0)]), 0.5)
+		bot.look_at_point(shop.shelves[good].global_position)
+		await bot.wait(0.4)
+		bot.log_("shelf prompt: %s" % bot._prompt())
+		bot.shot("shelf")
+		await bot.tap(&"interact")
+		await bot.wait(0.5)
+	bot.log_("bill %d, tape %s" % [shop.ledger.bill(), ItemCatalog.carried(bot.player(), ItemCatalog.TAPE) != null])
+	await bot.go(_world([Vector3(1574.5, 9.2, -103.4), Vector3(1576.7, 9.2, -102.9)]), 0.5)
+	await bot.wait_for(func() -> bool: return ride._shop_step >= 3, 30.0, "Arman waits aside")
+	await bot.go(_world([Vector3(1576.7, 9.2, -99.6)]), 0.4, false, func() -> bool: return ride.phase != RiversideStory.Phase.SHOPPING)
+	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CAUGHT, 5.0, "CAUGHT")
+	for index: int in 5:
+		bot.look_at_point(ride.cashier.figure.global_position + Vector3.UP * 1.5)
+		await bot.wait(0.25 if index < 2 else 1.1)
+		bot.look_at_point(ride.cashier.figure.global_position + Vector3.UP * 1.5)
+		await bot.wait(0.05)
+		bot.shot("cashier_scare")
+	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.TALK, 8.0, "TALK")
+	await bot.wait(1.5)
+	bot.shot("cashier_talk")
+	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.PAYING, 40.0, "PAYING")
+	await bot.go(_world([Vector3(1578.6, 9.2, -98.4), AzsShop.COUNTER_SPOT]), 0.6)
+	await bot.wait_for(func() -> bool: return is_instance_valid(shop.menu), 5.0, "the till's menu")
+	await bot.wait(0.4)
+	bot.shot("till_menu")
+	if is_instance_valid(shop.menu):
+		(shop.menu.find_child("Pay", true, false) as Button).pressed.emit()
+	await bot.wait_for(func() -> bool: return ride.phase >= RiversideStory.Phase.PAID, 5.0, "PAID")
+	bot.log_("purse %d, menu open %s" % [shop.ledger.purse, is_instance_valid(shop.menu)])
 
 
 func _back_out() -> void:
@@ -97,7 +131,7 @@ func _over_the_bridge(ride: RiversideStory) -> void:
 	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2)), 1.5)
 	bot.look_at_point(RiversideKit.to_world(Vector3(1503.8, 9.5, -7.0)))
 	var collapse: BridgeCollapse = bot.level().get(&"collapse")
-	await bot.wait_for(func() -> bool: return collapse.is_way_back_gone, 40.0, "the way back falls")
+	await bot.wait_for(func() -> bool: return collapse.is_way_back_gone(), 40.0, "the way back falls")
 	for i: int in 5:
 		await bot.wait(0.6)
 		bot.shot("bridge_falls")
@@ -751,20 +785,19 @@ func net_bridge() -> void:
 		# He dawdles on the narrow edge: it must hold.
 		await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2, 6)), 1.2)
 		await bot.wait(12.0)
-		bot.log_("waited on the edge: way back gone %s, at %s" % [collapse.is_way_back_gone, RiversideKit.to_model(bot.player().global_position)])
+		bot.log_("waited on the edge: way back gone %s, at %s" % [collapse.is_way_back_gone(), RiversideKit.to_model(bot.player().global_position)])
 		await bot.go(_world(RiversideStory.ROUTE_OVER.slice(6, 10)), 1.5)
 	else:
 		await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2, 10)), 1.5)
-		bot.log_("host is over: way back gone %s" % collapse.is_way_back_gone)
+		bot.log_("host is over: way back gone %s" % collapse.is_way_back_gone())
 	bot.look_at_point(RiversideKit.to_world(Vector3(1503.8, 9.5, -7.0)))
-	await bot.wait_for(func() -> bool: return collapse.is_way_back_gone, 70.0, "the way back falls")
+	await bot.wait_for(func() -> bool: return collapse.is_way_back_gone(), 70.0, "the way back falls")
 	await bot.wait(4.0)
 	bot.shot("net_bridge")
-	var shown: int = collapse.pieces().filter(func(piece: Node3D) -> bool: return piece.visible).size()
 	var near: int = 0
 	for node: Node in bot.get_tree().get_nodes_in_group(&"vehicles"):
 		near += 1 if RiversideKit.to_model((node as Node3D).global_position).z > 10.0 else 0
-	bot.log_("BRIDGE %s: gone %s, pieces still shown %d of %d, bikes on this side %d" % [bot.role, collapse.is_way_back_gone, shown, collapse.pieces().size(), near])
+	bot.log_("BRIDGE %s: gone %s, state %d, bikes on this side %d" % [bot.role, collapse.is_way_back_gone(), collapse.state, near])
 	await bot.wait(4.0)
 
 
