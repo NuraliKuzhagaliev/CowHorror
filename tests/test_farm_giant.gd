@@ -461,3 +461,42 @@ func test_fear_does_not_kill_a_prisoner() -> void:
 	await wait_seconds(1.2)
 	assert_false(_player.is_dead)
 	assert_true(_level.cages.is_held(1))
+
+
+## One of two and three of four dead (a death does not take the team back): the last one alive, caged, works the bolt
+## loose with a real hold of the key and is free.
+func test_the_last_one_alive_gets_out_of_the_cage(dead: int = use_parameters([1, 3])) -> void:
+	_farmer.process_mode = Node.PROCESS_MODE_DISABLED
+	var friends: Array[Player] = []
+	for index: int in dead:
+		var friend: Player = PLAYER.instantiate()
+		friend.name = str(FRIEND + index)
+		friend.set_multiplayer_authority(FRIEND + index)
+		add_child_autofree(friend)
+		friend.global_position = YARD + Vector3(-20.0 - 2.0 * index, 0.1, 0.0)
+		friends.append(friend)
+	_player.global_position = _level.cages.bed(0)
+	await wait_physics_frames(3)
+	_level.cages.shut_in(1, 0)
+	await wait_seconds(FarmCages.LOOK_EVERY + 0.1)
+	var bolt: RepairPoint = _level.cages._bolts[1]
+	assert_eq(bolt.collision_layer, 0, "friends are free: they open it")
+	for friend: Player in friends:
+		assert_eq(bolt.collision_layer, 0, "somebody is still free")
+		friend.is_dead = true
+		await wait_seconds(FarmCages.LOOK_EVERY + 0.1)
+	assert_ne(bolt.collision_layer, 0, "nobody is left to open it")
+	var camera: Camera3D = _player.get_node(^"%Camera") as Camera3D
+	_player.global_position = Vector3(12.6, _player.global_position.y, -71.0)
+	await wait_physics_frames(2)
+	var to: Vector3 = (bolt.get_child(0) as Node3D).global_position - camera.global_position
+	_player.rotation.y = atan2(-to.x, -to.z)
+	(_player.get_node(^"%Head") as Node3D).rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
+	await wait_physics_frames(3)
+	Input.action_press(&"interact")
+	await wait_until(func() -> bool: return not _level.cages.is_held(1), FarmCages.PRY_SECONDS + 3.0)
+	Input.action_release(&"interact")
+	assert_false(_level.cages.is_held(1), "out by themselves")
+	assert_false(_player.is_dead)
+	_level.cages.open(0)
+	await wait_seconds(0.6)
