@@ -236,3 +236,17 @@ func test_the_fog_thickens_towards_the_tree() -> void:
 	assert_gt(RoadFog.sight_at(0.0), 150.0)
 	assert_lt(RoadFog.sight_at(1.0), 30.0)
 	assert_gt(RoadFog.sight_at(1.0), 12.0, "a bubble in which one still sees the others")
+
+
+## "The lights of the farm glimmer ahead": from the corn, not from the road, and right where the farm has its lanterns.
+func test_the_lights_of_the_farm_come_up_in_the_corn() -> void:
+	assert_eq(FarmAhead.strength_at(FarmAhead.FIRST_SEEN + 1.0), 0.0, "not from the road")
+	assert_almost_eq(FarmAhead.strength_at(FarmAhead.FULL), FarmAhead.STRENGTH, 0.001)
+	assert_gt(FarmAhead.strength_at(200.0), 0.0)
+	var level: Node3D = add_child_autofree(Node3D.new()) as Node3D
+	var ahead: FarmAhead = FarmAhead.create(level, Vector3(308.0, 1.5, 268.0), Vector3.BACK)
+	assert_eq(ahead.get_child_count(), FarmAhead.LIGHTS.size())
+	for index: int in FarmAhead.LIGHTS.size():
+		var light: Node3D = ahead.get_child(index) as Node3D
+		assert_almost_eq(light.global_position.z, 268.0 + FarmAhead.LIGHTS[index].z, 0.01, "ahead of the riders")
+		assert_almost_eq(light.global_position.x, 308.0 - FarmAhead.LIGHTS[index].x, 0.01, "right is -X on the way to the farm")
