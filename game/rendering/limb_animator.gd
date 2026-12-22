@@ -22,6 +22,8 @@ var kind: Kind = Kind.QUADRUPED
 ## Current speed along the body's forward direction (metres per second), smoothed.
 var speed: float = 0.0
 var steer: float = 0.0
+## The front wheel turns no further than this (radians): less on a bike that is walked, whose bars two hands hold.
+var steer_limit: float = MAX_STEER
 
 var _model: Node3D
 var _mover: Node3D
@@ -82,7 +84,7 @@ func _measure(delta: float) -> void:
 	var along: float = moved.dot(forward.normalized()) / delta if forward.length() > 0.001 else 0.0
 	speed = lerpf(speed, along, clampf(delta * SMOOTH, 0.0, 1.0))
 	var yaw: float = _last_forward.signed_angle_to(forward, Vector3.UP) / delta
-	steer = lerpf(steer, clampf(yaw * 0.35 * signf(speed if absf(speed) > 0.3 else 1.0), -MAX_STEER, MAX_STEER), clampf(delta * SMOOTH, 0.0, 1.0))
+	steer = lerpf(steer, clampf(yaw * 0.35 * signf(speed if absf(speed) > 0.3 else 1.0), -steer_limit, steer_limit), clampf(delta * SMOOTH, 0.0, 1.0))
 	_last_position = _mover.global_position
 	_last_forward = forward
 
