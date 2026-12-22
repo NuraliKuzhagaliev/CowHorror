@@ -462,6 +462,8 @@ func mount() -> bool:
 		return false
 	await go([bike.global_position], 1.5)
 	for attempt: int in 6:
+		if player().vehicle != null:
+			return true
 		if not bike.occupants.all(func(peer: int) -> bool: return peer == 0):
 			# A friend was quicker: another one.
 			return await mount()

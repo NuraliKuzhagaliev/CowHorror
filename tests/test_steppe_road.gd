@@ -241,12 +241,17 @@ func test_the_fog_thickens_towards_the_tree() -> void:
 ## "The lights of the farm glimmer ahead": from the corn, not from the road, and right where the farm has its lanterns.
 func test_the_lights_of_the_farm_come_up_in_the_corn() -> void:
 	assert_eq(FarmAhead.strength_at(FarmAhead.FIRST_SEEN + 1.0), 0.0, "not from the road")
-	assert_almost_eq(FarmAhead.strength_at(FarmAhead.FULL), FarmAhead.STRENGTH, 0.001)
+	assert_almost_eq(FarmAhead.strength_at(FarmAhead.FULL), FarmAhead.FAR_STRENGTH, 0.001)
+	assert_almost_eq(FarmAhead.strength_at(0.0), FarmAhead.STRENGTH, 0.001, "at the cut as the farm's own")
+	assert_eq(FarmAhead.size_at(50.0), 1.0)
+	assert_almost_eq(FarmAhead.size_at(200.0), 2.0, 0.001)
 	assert_gt(FarmAhead.strength_at(200.0), 0.0)
-	var level: Node3D = add_child_autofree(Node3D.new()) as Node3D
-	var ahead: FarmAhead = FarmAhead.create(level, Vector3(308.0, 1.5, 268.0), Vector3.BACK)
-	assert_eq(ahead.get_child_count(), FarmAhead.LIGHTS.size())
-	for index: int in FarmAhead.LIGHTS.size():
-		var light: Node3D = ahead.get_child(index) as Node3D
-		assert_almost_eq(light.global_position.z, 268.0 + FarmAhead.LIGHTS[index].z, 0.01, "ahead of the riders")
-		assert_almost_eq(light.global_position.x, 308.0 - FarmAhead.LIGHTS[index].x, 0.01, "right is -X on the way to the farm")
+	var ahead: FarmAhead = _level.get_node(^"FarmAhead") as FarmAhead
+	assert_eq(ahead._far.size(), 4, "three stakes and the high lamp of the artist")
+	var mark: Vector3 = SteppeKit.marker(_level.steppe, SteppeStory.FARM_MARK)
+	for mesh: MeshInstance3D in ahead._far:
+		assert_gt((mesh.global_position - mark).dot(_level.exit_travel), 15.0, "ahead of the riders")
+	assert_gt(ahead.strength_for(SteppeKit.marker(_level.steppe, "path_field_guide_02")), 0.5)
+	for place: String in ["marker_bikes_parked", "marker_tree_evidence", "trigger_herd_warn"]:
+		assert_eq(ahead.strength_for(SteppeKit.marker(_level.steppe, place)), 0.0, place)
+	assert_eq(ahead.strength_for(mark + Vector3(-78.0, 0.0, -200.0)), 0.0, "nor beside the field")

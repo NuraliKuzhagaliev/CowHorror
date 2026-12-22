@@ -54,7 +54,9 @@ static func create(level_node: Node3D, model: Node3D, environment: Environment) 
 	fog._from = SteppeKit.marker(model, START_MARK)
 	fog._to = SteppeKit.marker(model, PEAK_MARK)
 	for node: Node in model.find_children("*farm_far*_halo*", "MeshInstance3D", true, false):
-		fog._halos.append(node as Node3D)
+		# The far ones shine through everything: `FarmAhead` shows them.
+		if not String(node.name).ends_with(FarmAhead.FAR):
+			fog._halos.append(node as Node3D)
 	level_node.add_child(fog)
 	return fog
 

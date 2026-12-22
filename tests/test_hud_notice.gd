@@ -169,3 +169,21 @@ func test_what_the_stuck_team_and_the_driver_are_told() -> void:
 				"F2_HINT_FIND_BATTERY", "F2_HINT_FIND_BELT", "F2_HINT_FIND_KEYS", "F2_HINT_CRANK", "F2_HINT_GATE", "F2_WONT_JACK", "F2_WONT_WHEEL",
 				"F2_WONT_BATTERY", "F2_WONT_BELT", "F2_WONT_KEYS"]:
 			assert_ne(tr(key), key, "%s %s" % [locale, key])
+
+
+## Whoever lay dead through the chase does not read "turn right" at the farm.
+func test_the_next_chapter_forgets_the_hints_nobody_read_but_not_an_objective() -> void:
+	var card: HudNotice = _card()
+	card.push(HudNotice.Kind.HINT, "FR_HINT_TURN_RIGHT")
+	card.push(HudNotice.Kind.OBJECTIVE, "N2_OBJ_START")
+	card.advance(90.0, false, false)
+	assert_eq(card.waiting.size(), 2, "both wait for as long as it takes")
+	card.forget_hints()
+	card.advance(0.1, true, false)
+	assert_eq(str(card.current["text"]), "N2_OBJ_START")
+	assert_true(card.waiting.is_empty())
+	var shown: HudNotice = _card()
+	shown.push(HudNotice.Kind.HINT, "FR_HINT_TURN_RIGHT")
+	shown.advance(0.1, true, false)
+	shown.forget_hints()
+	assert_false(shown.is_showing(), "nor the rest of one he was reading when he died")

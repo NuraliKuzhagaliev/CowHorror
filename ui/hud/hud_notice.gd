@@ -122,6 +122,13 @@ func advance(delta: float, may_show: bool, book_open: bool) -> void:
 	visible = modulate.a > 0.0
 
 
+## Another chapter has begun: a hint about the last one that was not read in time (the player lay dead) is old news.
+func forget_hints() -> void:
+	waiting = waiting.filter(func(card: Dictionary) -> bool: return card["kind"] != Kind.HINT)
+	if current.get("kind", -1) == Kind.HINT:
+		current = {}
+
+
 ## A session is over: nothing waits, nothing is remembered, nothing is on screen.
 func clear() -> void:
 	waiting.clear()
