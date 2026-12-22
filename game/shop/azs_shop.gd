@@ -1,7 +1,7 @@
 class_name AzsShop
 extends Node3D
 ## The shop of the petrol station on the riverside map (the owner's lists of 2026-12-21 and 2026-12-22). Coming up to the
-## counter opens the till's menu (ShopMenu): the goods of ShopGoods, the player's own money. Paid for, a good is taken
+## counter opens the till's menu (ShopMenu): the goods of ShopGoods, the team's one purse. Paid for, a good is taken
 ## from its own shelf, one press of E at a time, never more than was paid for. The host keeps the book (ShopLedger),
 ## checks every request and sends the book to everybody; the shelves show what is left. The goods themselves are
 ## ordinary WorldItems, built shut away (dormant) on every peer and let out one by one into the hands that paid.
@@ -24,6 +24,9 @@ const SHELVES: Dictionary[int, Array] = {
 	ShopGoods.Good.FLARE: [Vector3(1580.15, 10.19, -101.3), Vector3.RIGHT, Vector3(0.3, 0.06, 0.28)],
 	# The dog food sacks on the low crate by the stacks of bottled water.
 	ShopGoods.Good.DOG_FOOD: [Vector3(1581.8, 9.6, -105.07), Vector3.RIGHT, Vector3(0.5, 0.26, 0.12)],
+	ShopGoods.Good.WATER: [Vector3(1575.47, 10.26, -106.26), Vector3.RIGHT, Vector3(0.44, 0.22, 0.16)],
+	ShopGoods.Good.TAPE: [Vector3(1581.95, 10.19, -99.35), Vector3.RIGHT, Vector3(0.24, 0.12, 0.12)],
+	ShopGoods.Good.FLASHLIGHT: [Vector3(1581.55, 10.19, -99.35), Vector3.RIGHT, Vector3(0.36, 0.08, 0.2)],
 }
 const POOL_DEPTH: float = 0.4
 

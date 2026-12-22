@@ -1,0 +1,84 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="c0"]
+albedo_color = Color(0.56, 0.72, 0.80, 1)
+roughness = 0.75
+texture_filter = 0
+
+[sub_resource type="CylinderMesh" id="m0"]
+material = SubResource("c0")
+top_radius = 0.032
+bottom_radius = 0.032
+height = 0.13
+radial_segments = 8
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="c1"]
+albedo_color = Color(0.56, 0.72, 0.80, 1)
+roughness = 0.75
+texture_filter = 0
+
+[sub_resource type="CylinderMesh" id="m1"]
+material = SubResource("c1")
+top_radius = 0.013
+bottom_radius = 0.032
+height = 0.035
+radial_segments = 8
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="c2"]
+albedo_color = Color(0.12, 0.30, 0.68, 1)
+roughness = 0.75
+texture_filter = 0
+
+[sub_resource type="CylinderMesh" id="m2"]
+material = SubResource("c2")
+top_radius = 0.015
+bottom_radius = 0.015
+height = 0.022
+radial_segments = 8
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="c3"]
+albedo_color = Color(0.90, 0.93, 0.95, 1)
+roughness = 0.75
+texture_filter = 0
+
+[sub_resource type="CylinderMesh" id="m3"]
+material = SubResource("c3")
+top_radius = 0.0335
+bottom_radius = 0.0335
+height = 0.05
+radial_segments = 8
+rings = 1
+
+[node name="Model" type="Node3D"]
+
+[node name="Part0" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.035, 0)
+mesh = SubResource("m0")
+
+[node name="Part1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0475, 0)
+mesh = SubResource("m1")
+
+[node name="Part2" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.076, 0)
+mesh = SubResource("m2")
+
+[node name="Part3" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.03, 0)
+mesh = SubResource("m3")
+
+[node name="Aqua" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.03, 0.0345)
+pixel_size = 0.0006
+texture_filter = 0
+modulate = Color(0.1, 0.25, 0.6, 1)
+outline_size = 0
+shaded = true
+text = "AQUA"
+font_size = 32
+
+[node name="water_label_anchor" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.03, 0.035)

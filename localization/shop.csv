@@ -3,12 +3,12 @@ HUD_STRESS,Fear,Страх
 MSG_HEART_ATTACK,Your heart gave out.,Сердце не выдержало.
 MSG_ATE,A little easier.,Немного полегчало.
 ITEM_SODA,Soda,Газировка
-ITEM_CHOCOLATE,Chocolate bar,Шоколадный батончик
+ITEM_CHOCOLATE,Steppe bar,Батончик Steppe
 ITEM_ENERGY,Energy drink,Энергетик
 ITEM_DOG_FOOD,Dog food,Собачий корм
 ITEM_SEEDS,Sunflower seeds,Семечки
 SHOP_TITLE,Till,Касса
-SHOP_MONEY,You have: %d tg,У тебя: %d тг
+SHOP_MONEY,The team has: %d tg,У вас на всех: %d тг
 SHOP_PRICE,%d tg,%d тг
 SHOP_TOTAL,Total: %d tg,Итого: %d тг
 SHOP_PAY,Pay,Оплатить
@@ -23,7 +23,7 @@ SHOP_ERR_EMPTY,Nothing chosen.,Ничего не выбрано.
 SHOP_ERR_MONEY,Not enough money.,Не хватает денег.
 SHOP_ERR_STOCK,Not that many left.,Столько не осталось.
 SHOP_TAKE_0,Take a soda,Взять газировку
-SHOP_TAKE_1,Take a chocolate bar,Взять батончик
+SHOP_TAKE_1,Take a Steppe bar,Взять батончик
 SHOP_TAKE_2,Take an energy drink,Взять энергетик
 SHOP_TAKE_3,Take batteries,Взять батарейки
 SHOP_TAKE_4,Take firecrackers,Взять петарды

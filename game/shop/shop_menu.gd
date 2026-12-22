@@ -186,7 +186,7 @@ func refresh() -> void:
 	if _money == null:
 		return
 	var character: int = _player.character
-	var money: int = _shop.ledger.money_of(character)
+	var money: int = _shop.ledger.purse
 	var total: int = ShopGoods.cost(_counts)
 	_money.text = tr("SHOP_MONEY") % money
 	for slot: int in _count_labels.size():
