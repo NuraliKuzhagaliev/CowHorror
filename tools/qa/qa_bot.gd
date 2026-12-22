@@ -198,7 +198,7 @@ func _keep_saves() -> void:
 	if id != _saved:
 		_saved = id
 		if id != "":
-			DirAccess.copy_absolute(ProjectSettings.globalize_path(SaveData.PATH), out + "/save_%s.json" % id)
+			DirAccess.copy_absolute(ProjectSettings.globalize_path(SaveData.resolve(SaveData.PATH)), out + "/save_%s.json" % id)
 			log_("checkpoint %s" % id)
 
 

@@ -415,8 +415,8 @@ func esc() -> void:
 
 ## Continue from a saved checkpoint (save=<file>) and see whether the story goes on from there.
 func continue_from() -> void:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://saves"))
-	DirAccess.copy_absolute(bot.save_from, ProjectSettings.globalize_path(SaveData.PATH))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SaveData.TEST_PATH.get_base_dir()))
+	DirAccess.copy_absolute(bot.save_from, ProjectSettings.globalize_path(SaveData.TEST_PATH))
 	await bot.click("MENU_CONTINUE")
 	for i: int in 12:
 		await bot.wait(1.5 if i < 6 else 5.0)
