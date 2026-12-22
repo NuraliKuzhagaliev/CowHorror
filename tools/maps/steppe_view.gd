@@ -41,6 +41,8 @@ func _ready() -> void:
 	await _shot("g_herd", _m("trigger_herd_warn") + Vector3(-18.0, 2.0, 0.5), _m("marker_herd_transform") + Vector3(0.0, 1.2, 0.0))
 	await _shot("h_swath", _m("path_swath_01") + Vector3(0.0, 3.0, -4.0), _m("path_swath_04") + Vector3(0.0, 1.0, 0.0))
 	await _shot("i_corn", _m("trigger_field_enter") + Vector3(0.0, 1.5, 0.0), _m("path_field_guide_02") + Vector3(0.0, 1.5, 0.0))
+	for index: int in [3, 5, 6]:
+		await _shot("i%d_lights" % index, _m("path_field_guide_%02d" % index) + Vector3(0.0, 1.6, 0.0), _m("trigger_load_farm") + Vector3(0.0, 2.2, 0.0))
 	await _shot("j_farm", _m("path_field_guide_06") + Vector3(0.0, 1.6, 0.0), _m("marker_field_to_farm") + Vector3(0.0, 2.0, 8.0))
 	get_tree().quit()
 
