@@ -36,7 +36,7 @@ var _slide: Tween
 var _back_at: Vector3
 
 
-static func create(level: Node3D) -> BridgeGate:
+static func create(level: Node) -> BridgeGate:
 	var gate: BridgeGate = BridgeGate.new()
 	gate.name = "BridgeGate"
 	level.add_child(gate)
