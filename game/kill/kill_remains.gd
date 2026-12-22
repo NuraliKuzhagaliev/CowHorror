@@ -63,6 +63,15 @@ func _ready() -> void:
 	var peer: MultiplayerPeer = multiplayer.multiplayer_peer
 	if peer != null and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and not multiplayer.is_server():
 		# A level that is new here (a reload, a late joiner): the host has the list.
+		if multiplayer.get_peers().has(1):
+			_request_all.rpc_id(1)
+		else:
+			# Coming into a running game: the level stands before the host lets us in (JoinHandshake).
+			multiplayer.peer_connected.connect(_on_let_in)
+
+
+func _on_let_in(peer_id: int) -> void:
+	if peer_id == 1:
 		_request_all.rpc_id(1)
 
 

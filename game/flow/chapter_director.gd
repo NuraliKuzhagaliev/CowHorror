@@ -64,12 +64,13 @@ func new_game(seed_value: int = -1) -> void:
 
 
 ## Host only: start a later chapter from the chapter list (no evidence from before, GDD 13.5).
-func start_chapter(target: int) -> void:
+func start_chapter(target: int, seed_value: int = -1) -> void:
 	if not multiplayer.is_server():
 		return
 	_card_shown_for = 0
 	is_seamless = false
-	_apply_state.rpc(clampi(target, 1, Chapters.count()), [], {}, 0, randi() % 1000000)
+	var picked: int = seed_value if seed_value >= 0 else randi() % 1000000
+	_apply_state.rpc(clampi(target, 1, Chapters.count()), [], {}, 0, picked)
 	level_requested.emit(Chapters.level_index(clampi(target, 1, Chapters.count())))
 
 
@@ -213,6 +214,24 @@ func restore(saved: Dictionary, seed_value: int = SeedService.seed_value) -> voi
 	# A team death counts even though the checkpoint was saved before it.
 	var kept_deaths: int = maxi(int(saved.get("deaths", 0)), deaths)
 	_apply_state.rpc(restored_chapter, restored, story if story is Dictionary else {}, kept_deaths, seed_value)
+
+
+# ---- somebody comes into the running game -------------------------------------------------
+
+## Host: the run as it stands, for a newcomer (JoinHandshake).
+func share() -> Array:
+	return [chapter, evidence, flags, deaths, SeedService.seed_value]
+
+
+## The newcomer: the host's run, before the level that reads it is built. Whatever has a wrong type is refused.
+func take_over(story: Array) -> void:
+	if story.size() == 5 and story[0] is int and story[1] is Array and story[2] is Dictionary and story[3] is int and story[4] is int:
+		_apply_state(clampi(story[0], 1, Chapters.count()), story[1], story[2], story[3], story[4])
+
+
+## Host: once more to somebody who is in now: it may have changed while they were loading.
+func send_to(peer_id: int) -> void:
+	_apply_state.rpc_id(peer_id, chapter, evidence, flags, deaths, SeedService.seed_value)
 
 
 # ---- every peer ---------------------------------------------------------------------------

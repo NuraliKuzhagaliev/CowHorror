@@ -96,12 +96,6 @@ func _announce(id: int) -> void:
 	Steam.setRichPresence("status", "CowHorror: in a lobby")
 
 
-## A started game takes nobody else.
-func close_lobby() -> void:
-	if is_available and lobby_id != 0:
-		Steam.setLobbyJoinable(lobby_id, false)
-
-
 ## The overlay is not always there (for example when started from the editor).
 ## Unlocks a Steam achievement for this player and stores it. False without Steam.
 func unlock_achievement(achievement: String) -> bool:

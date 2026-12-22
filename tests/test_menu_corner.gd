@@ -34,8 +34,11 @@ func test_nothing_plays_by_itself_in_the_rooms_behind_the_menu() -> void:
 	for path: String in ["res://levels/sandbox/sandbox.tscn", "res://levels/sandbox/sandbox_b.tscn"]:
 		var room: Node = add_child_autofree((load(path) as PackedScene).instantiate())
 		await wait_physics_frames(3)
-		for node: Node in room.find_children("*", "AudioStreamPlayer3D", true, false) + room.find_children("*", "AudioStreamPlayer", true, false):
-			assert_false(bool(node.get(&"playing")), "%s in %s" % [node.name, path])
+		var playing: Array[String] = []
+		for node: Node in room.find_children("*", "", true, false):
+			if (node is AudioStreamPlayer3D or node is AudioStreamPlayer) and bool(node.get(&"playing")):
+				playing.append(node.name)
+		assert_eq(playing, [] as Array[String], path)
 
 
 func _write(text: String) -> void:

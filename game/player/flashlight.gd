@@ -5,6 +5,8 @@ extends SpotLight3D
 ## good. The shop's rare battery gives half a charge back. With no working flashlight the key lights the lighter
 ## (PocketLight), which never runs out.
 
+## A newcomer has this body and what it carries after this long.
+const NEWCOMER_SECONDS: float = 2.0
 ## Seconds of light from a full charge.
 const BATTERY_SECONDS: float = 270.0
 const MSG_DEAD: String = "MSG_TORCH_DEAD"
@@ -49,6 +51,7 @@ func _ready() -> void:
 	_player = owner as Player
 	if _player != null:
 		(_player.get_node(^"%Inventory") as Inventory).changed.connect(_on_carried_changed)
+		multiplayer.peer_connected.connect(_tell_newcomer)
 
 
 ## The beam starts behind the owner's own hands, where it would burn them white. It leaves out everything on `layer` (the
@@ -99,6 +102,15 @@ func use(torch: WorldItem) -> void:
 	if torch != item:
 		_apply_item.rpc(torch.get_path())
 	charge = torch.charge
+
+
+## Owner: somebody came into the running game; which torch shines, once this body and its things stand on their side.
+func _tell_newcomer(peer_id: int) -> void:
+	if not is_multiplayer_authority():
+		return
+	await get_tree().create_timer(NEWCOMER_SECONDS).timeout
+	if is_inside_tree() and item != null and multiplayer.get_peers().has(peer_id):
+		_apply_item.rpc_id(peer_id, item.get_path())
 
 
 @rpc("authority", "call_local", "reliable")
