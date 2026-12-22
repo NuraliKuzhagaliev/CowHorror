@@ -29,7 +29,7 @@ const BLOOD: Color = Color(0.34, 0.02, 0.02)
 const TRAIL_EVERY: float = 0.9
 ## The weak light that goes with him once it begins: he and the limb are seen from the road all the way. It lights only
 ## them (`FigureLight`), the hill stays dark.
-const FILL_ENERGY: float = 2.4
+const FILL_ENERGY: float = 4.2
 const FILL_RANGE: float = 14.0
 const FILL_FROM: Vector3 = Vector3(-0.5, 3.2, -2.6)
 ## His cries carry over the whole field: at the road, 90 m away, they are still clear.

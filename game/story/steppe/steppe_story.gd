@@ -54,7 +54,7 @@ const LOOK_RANGE: float = 170.0
 const STEPS_EVERY: float = 3.2
 const STEPS_NEARER: float = 0.22
 ## Back at the bikes: somebody of the team so near to the place, and the others here too or so many seconds later.
-const BACK_REACH: float = 9.0
+const BACK_REACH: float = 5.0
 const BACK_TEAM: float = 22.0
 const BACK_WAIT: float = 8.0
 ## Nobody goes back to the bikes: she shows herself all the same.
@@ -259,6 +259,7 @@ func _on_peer(peer_id: int) -> void:
 			taking.send_state(peer_id)
 		thorns.send_state(peer_id)
 		fog.send_state(peer_id)
+		reveal.send_state(peer_id)
 		_apply_cow.rpc_id(peer_id, cow.visible, cow.global_position, cow.rotation.y)
 		chase.send_state(peer_id)
 
@@ -500,6 +501,7 @@ func _take() -> void:
 	_take_line = 0
 	_taken_at = -1.0
 	_enter(Phase.SCREAM)
+	fog.clear_to(RoadFog.CLEAR_TAKING, 2.5)
 	taking.begin()
 
 
@@ -523,6 +525,7 @@ func _scream_step() -> void:
 		_take_line += 1
 	if _taken_at >= 0.0 and phase_time - _taken_at >= QUIET_AFTER:
 		clues.show_clues()
+		fog.clear_to(RoadFog.CLEAR_NONE, 12.0)
 		_enter(Phase.SEARCH)
 
 
@@ -692,6 +695,7 @@ func _chase_begins(team: Array[Player]) -> void:
 		return
 	var near: bool = cow.visible and _any_within(team, cow.global_position, CLOSE)
 	if near or phase_time >= HEAD_START or SteppeChase.all_riding(team, get_tree()):
+		reveal.let_go()
 		chase.begin(team)
 
 

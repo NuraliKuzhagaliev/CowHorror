@@ -299,10 +299,11 @@ func is_reaching() -> bool:
 
 ## Stage 3.5: her four flesh legs grow to `metres` from root to claw tip (0 = they shrink back to her own). The spider
 ## body is built now if it is not yet, so the legs are long the moment it shows.
-func set_leg_length(metres: float) -> void:
+func set_leg_length(metres: float, seconds: float = ZorkaLegGrowth.GROW_SECONDS) -> void:
 	leg_length = maxf(metres, 0.0)
 	_ensure_spider()
 	if _leg_growth != null:
+		_leg_growth.seconds = seconds
 		_leg_growth.length = leg_length
 
 
