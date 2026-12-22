@@ -29,7 +29,7 @@ var _clock: float = 0.0
 func _ready() -> void:
 	# Every peer needs the node that plays the story scenes (only the host starts them).
 	CutscenePlayer.ensure(self)
-	RiversideKit.place(self)
+	RiversideKit.place(self, true)
 	_build_ground()
 	_build_roads()
 	_build_camp()
