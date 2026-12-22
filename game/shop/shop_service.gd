@@ -57,23 +57,24 @@ func request_eat(item_path: NodePath) -> void:
 	if item.state != WorldItem.State.HELD or item.holder_id != from:
 		return
 	var calm: float = maxf(item.data.calm, 0.0)
-	var energy: float = maxf(item.data.energy, 0.0)
 	item._apply_consumed.rpc()
 	if StressDirector.current != null:
 		StressDirector.current.relieve(from, calm)
 		StressDirector.current.shield(from, item.data.shield, item.data.shield_seconds)
-	_apply_eaten.rpc_id(from, energy)
+	_apply_eaten.rpc_id(from, String(ItemCatalog.id_of(item.data)))
 
 
-## The owner's peer: the stamina comes back and the sound of a bite or a gulp.
+## The owner's peer: the stamina comes back, the snack's own work begins (Stamina.feed) and the sound of a bite or a gulp.
 @rpc("authority", "call_local", "reliable")
-func _apply_eaten(energy: float) -> void:
+func _apply_eaten(id: String) -> void:
 	var player: Player = _own_player()
-	if player == null:
+	var food: ItemData = ItemCatalog.data(StringName(id))
+	if player == null or food == null:
 		return
 	var stamina: Stamina = player.get_node_or_null(^"%Stamina") as Stamina
 	if stamina != null:
-		stamina.add(clampf(energy, 0.0, Stamina.MAXIMUM))
+		stamina.add(clampf(food.energy, 0.0, Stamina.MAXIMUM))
+		stamina.feed(food.haste, food.haste_seconds, food.thrift, food.thrift_seconds)
 	Sfx.play_flat(player, "click", -10.0)
 	player.message_requested.emit("MSG_ATE")
 

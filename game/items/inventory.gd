@@ -27,7 +27,7 @@ const FLARE_RANGE: float = 25.0
 const FLARE_STUN_SECONDS: float = 5.0
 const FLARE_NOISE: float = 20.0
 const FIRE_COOLDOWN: float = 0.6
-## A spare battery gives the flashlight half a charge back (docs/GDD.md section 10).
+## A spare battery gives a flashlight half a charge back, a dead one too (docs/STRESS_AND_SHOP.md).
 const BATTERY_REFILL: float = 0.5
 ## The right mouse button, R and N while an item with an `ItemTools` handler is in the hands (project.godot).
 const AIM_ACTION: StringName = &"aim"
@@ -193,6 +193,28 @@ func find_item(data: ItemData) -> WorldItem:
 		if item.data == data:
 			return item
 	return null
+
+
+func carries(item: WorldItem) -> bool:
+	return _items.values().has(item)
+
+
+## The carried flashlight with the most light left, or null when none works.
+func best_torch() -> WorldItem:
+	var best: WorldItem = null
+	for item: WorldItem in _items.values():
+		if item.data.tool == ItemData.Tool.TORCH and item.charge > 0.0 and (best == null or item.charge > best.charge):
+			best = item
+	return best
+
+
+## The carried flashlight with the least light left (a dead one too), or null.
+func emptiest_torch() -> WorldItem:
+	var emptiest: WorldItem = null
+	for item: WorldItem in _items.values():
+		if item.data.tool == ItemData.Tool.TORCH and (emptiest == null or item.charge < emptiest.charge):
+			emptiest = item
+	return emptiest
 
 
 ## The item in the hands, or null.
@@ -414,7 +436,11 @@ func _request_battery() -> void:
 	var light: Flashlight = player.get_node(^"%Flashlight") as Flashlight
 	if cell == null or cell.data.tool != ItemData.Tool.BATTERY:
 		return
-	if light.charge >= 0.999 and player.get_multiplayer_authority() == multiplayer.get_unique_id():
+	var torch: WorldItem = light.item if light.item != null else emptiest_torch()
+	if torch == null:
+		player.show_message("MSG_NO_TORCH")
+		return
+	if torch.charge >= 0.999:
 		player.show_message("MSG_BATTERY_FULL")
 		return
 	cell._apply_consumed.rpc()
@@ -428,7 +454,7 @@ func _apply_recharge(amount: float) -> void:
 	if from != 0 and from != 1:
 		return
 	var light: Flashlight = player.get_node(^"%Flashlight") as Flashlight
-	light.charge = minf(light.charge + clampf(amount, 0.0, 1.0), 1.0)
+	light.refill(amount)
 	Sfx.play_flat(player, "click", -2.0)
 
 

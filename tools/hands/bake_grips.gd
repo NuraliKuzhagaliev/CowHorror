@@ -59,7 +59,7 @@ func _bake_item(data: ItemData) -> void:
 	if kind in THREE_BARS:
 		faces = _without_side_bars(faces)
 	var sides: Array[int] = [RigMeasure.RIGHT]
-	if grip.two_handed() or kind == ItemGrip.TORCH_KIND:
+	if grip.two_handed() or kind in [ItemGrip.TORCH_KIND, ItemCatalog.LIGHTER, ItemCatalog.PHONE]:
 		sides.append(RigMeasure.LEFT)
 	for side: int in sides:
 		var solver: Variant = _solvers[side]
