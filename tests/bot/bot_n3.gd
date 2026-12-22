@@ -162,6 +162,8 @@ func show_tape(clips: Array[Array]) -> bool:
 	camcorder.data = CAMCORDER
 	level.add_child(camcorder)
 	players[0].inventory.pick_up(camcorder)
+	# Picked up into the backpack; the screen wants it in the hand.
+	players[0].inventory.ask_take_out(camcorder)
 	var tv: TapeScreen = level.get_node(^"PoliceTV") as TapeScreen
 	_put(players[0], tv.global_position + Vector3(0.0, -0.4, 1.4))
 	await _step(0.1)

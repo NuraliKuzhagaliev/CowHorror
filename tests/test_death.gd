@@ -144,7 +144,7 @@ func test_the_dead_cannot_fire_or_throw() -> void:
 	gun.position = Vector3(0.0, 0.2, -1.0)
 	add_child_autofree(gun)
 	await wait_physics_frames(2)
-	_players[0].inventory._request_select.rpc_id(1, 0)
+	_players[0].inventory._request_take_out.rpc_id(1, String(gun.get_path()))
 	assert_false(_players[0].inventory._is_from_owner(), "a dead player is not served")
 
 

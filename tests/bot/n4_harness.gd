@@ -49,6 +49,8 @@ func upload(clips: Array[Array]) -> String:
 	camcorder.data = CAMCORDER
 	level.add_child(camcorder)
 	players[0].inventory.pick_up(camcorder)
+	# Picked up into the backpack; the screen wants it in the hand.
+	players[0].inventory.ask_take_out(camcorder)
 	await teleport(station.pc.global_position + Vector3(0.0, -0.5, 1.5))
 	await seconds(0.3)
 	return station.pc.start_upload(players[0].get_multiplayer_authority(), uids)

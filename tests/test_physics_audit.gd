@@ -325,7 +325,8 @@ func test_a_stack_of_items_settles_without_pushing_through_the_floor() -> void:
 
 
 func test_a_thin_item_thrown_at_a_thin_wall_stops_for_every_kind() -> void:
-	_slab(Vector3(0.05, 4.0, 80.0), Vector3(WALL_X, 2.0, 0.0))
+	# Long enough for the whole row: one item every 1.2 m from z = -15.
+	_slab(Vector3(0.05, 4.0, 200.0), Vector3(WALL_X, 2.0, 0.0))
 	var thrown: Array[WorldItem] = []
 	var index: int = 0
 	for data: ItemData in _all_item_data():
