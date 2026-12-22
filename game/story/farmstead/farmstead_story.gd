@@ -93,6 +93,7 @@ func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> v
 	_cages.woke.connect(_on_woke)
 	_walk.finished.connect(_on_sack_delivered)
 	(parts["heads"] as CarcassHeads).mooed.connect(_on_moo)
+	(parts["crows"] as FarmCrows).flew.connect(func(at: Vector3) -> void: _hunters.farmer.investigate(at * Vector3(1.0, 0.0, 1.0)))
 	_pickup.uncovered.connect(_on_uncovered)
 	_pickup.part_installed.connect(_on_part)
 	_pickup.cranked.connect(_on_crank)

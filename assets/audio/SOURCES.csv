@@ -117,6 +117,8 @@ sfx/steps/step_wood_5.wav,ai-elevenlabs,ElevenLabs (generated for CowHorror),htt
 sfx/steps/step_wood_6.wav,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-18,"ElevenLabs eleven_text_to_sound_v3, take step_wood (prompt in docs/AI_SOUNDS_CH1.md); one step cut from an 8-step take, levelled to the old set"
 sfx/synth/lamp/lamp_buzz_01.wav,own,CowHorror,,2026-12-13,"gd-sfx synthesis, JSON in audio_source/lamp"
 sfx/synth/lamp/lamp_die_01.wav,own,CowHorror,,2026-12-13,"gd-sfx synthesis, JSON in audio_source/lamp"
+sfx/synth/crows/crows_up_01.wav,own,CowHorror,,2026-12-22,"gd-sfx synthesis, JSON in audio_source/crows"
+sfx/synth/crows/crows_up_02.wav,own,CowHorror,,2026-12-22,"gd-sfx synthesis, JSON in audio_source/crows"
 sfx/synth/lamp/lamp_die_02.wav,own,CowHorror,,2026-12-13,"gd-sfx synthesis, JSON in audio_source/lamp"
 sfx/synth/lamp/lamp_stutter_01.wav,own,CowHorror,,2026-12-13,"gd-sfx synthesis, JSON in audio_source/lamp"
 sfx/synth/lamp/lamp_stutter_02.wav,own,CowHorror,,2026-12-13,"gd-sfx synthesis, JSON in audio_source/lamp"
