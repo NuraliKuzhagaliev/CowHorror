@@ -259,6 +259,12 @@ func take(player: Player) -> void:
 	_apply_held.rpc(player.get_multiplayer_authority())
 
 
+## Host only: gone for good, on every peer (eaten, spent).
+func use_up() -> void:
+	if multiplayer.is_server():
+		_apply_consumed.rpc()
+
+
 ## Host only: the second carrier puts their end down; the first keeps carrying.
 func let_go_helper() -> void:
 	_apply_helper.rpc(0)

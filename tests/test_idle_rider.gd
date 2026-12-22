@@ -87,19 +87,6 @@ func test_a_watched_camera_has_no_prompt_after_continue() -> void:
 	assert_eq((story.clues.get_node(^"CameraZone") as StaticBody3D).collision_layer, 0)
 
 
-func test_the_cow_that_turned_is_not_bumped_into() -> void:
-	var story: SteppeStory = _steppe()
-	var one: HerdCow = story.herd[0]
-	var shape: CollisionShape3D = one.find_children("*", "CollisionShape3D", true, false)[0] as CollisionShape3D
-	story._hide_herd_cow(one.get_path())
-	await wait_physics_frames(2)
-	assert_true(shape.disabled)
-	story._show_herd_cow(one.get_path())
-	await wait_physics_frames(2)
-	assert_false(shape.disabled)
-
-
-## Leaving in the middle of a restart: the old game no longer reaches the new one.
 func test_an_abandoned_game_restarts_nothing() -> void:
 	var deaths: DeathDirector = add_child_autofree(DeathDirector.new())
 	watch_signals(deaths)

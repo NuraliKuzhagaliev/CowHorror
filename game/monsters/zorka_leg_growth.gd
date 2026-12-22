@@ -19,7 +19,9 @@ const GROW_SECONDS: float = 1.2
 
 ## Metres from the root of a leg to the tip of its claw; 0 = her own length.
 var length: float = 0.0
-## 0 = her own legs, 1 = at `length`: grows in and out over GROW_SECONDS.
+## Seconds it takes to grow (GROW_SECONDS, or slower when they are meant to watch it).
+var seconds: float = GROW_SECONDS
+## 0 = her own legs, 1 = at `length`: grows in and out over `seconds`.
 var amount: float = 0.0
 
 var _bones: Array[int] = []
@@ -38,7 +40,7 @@ func own_lengths() -> Array[float]:
 
 
 func _process(delta: float) -> void:
-	amount = move_toward(amount, 1.0 if length > 0.0 else 0.0, delta / GROW_SECONDS)
+	amount = move_toward(amount, 1.0 if length > 0.0 else 0.0, delta / maxf(seconds, 0.05))
 	active = amount > 0.0
 
 

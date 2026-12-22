@@ -193,6 +193,9 @@ func _physics_process(delta: float) -> void:
 			# A dream frightens in its own way: the meter stands still and is not shown.
 			meter.at_top = 0.0
 			continue
+		if TapeLog.current != null and TapeLog.current.is_watching(peer):
+			# Nobody dies of fear over the files of the camera; it goes on growing all the same.
+			meter.at_top = 0.0
 		if _is_tape_on():
 			# Nobody can move or light a torch while Arman's tape plays: the dark waits and no heart gives out.
 			meter.at_top = 0.0

@@ -262,8 +262,8 @@ The barn kit in the same archive was not used (left to the friend's map work).
   (`Main._show_alone`); a joined game draws 4 (`LevelLoader.COVERED_FRAMES`). Scripted runs still load at once.
 - **The QA bot** (`tools/qa/qa_bot.tscn`, not shipped) plays the real game with real key presses and logs phases, long frames and
   screenshots: `godot --path . res://tools/qa/qa_bot.tscn -- out=<folder> run=<scenario> speed=1`, scenarios are the functions of
-  `tools/qa/scenarios.gd` (`story`, `steppe_only`, `herd_lock`, `deaths`, `continue_from save=<json>`, `menus`, `esc`). Two players:
-  one process with `host --host`, one with `join --join` (`net_take`, `net_tape`, `net_jump`).
+  `tools/qa/scenarios.gd` (`story`, `steppe_only`, `bike_chase`, `camera_files`, `steppe_places`, `continue_from save=<json>`, `menus`, `esc`; the
+  steppe ones live in `steppe_bot.gd`). Two players: one process with `host --host`, one with `join --join` (`net_steppe`).
 - **Light (the developer's word, 2026-12-19)**: the first location is just after sunset as in his photo (pink, lavender on one side,
   long peach veils, dusty mauve horizon, no sun disc): `DUSK_*` in `riverside_road.gd`, `dusk_amount` in `night_sky.gdshader`. At
   night the moon is seen but lights next to nothing (0.03-0.12), the ambient light is about half of what it was, so the
@@ -373,3 +373,4 @@ The barn kit in the same archive was not used (left to the friend's map work).
   after the bikes (lamps burst), bursts out of the far end of the herd as stage 3.5 (`Zorka.set_leg_length`, 5 m legs),
   throws the cows with rigid-body physics, "turn right", and chases through the corn; whoever stops is caught. Farm:
   `FarmGapRule`, whoever is outside the fence 60 s after arriving is hunted down. QA bot `run=bike_chase`.
+  Before it, on map v15: fog, thorns and the repair, Arman's camera files, the cow under her lamp (same document).

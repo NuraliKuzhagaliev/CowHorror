@@ -1,13 +1,14 @@
 class_name RoadClues
 extends Node
-## What is left behind the lone tree: the clothes and the drag trail of the artist's model, and his camcorder, which a
-## player can watch with E. When the tape has been watched the camcorder is a real item that can be taken along
+## What is left behind the lone tree: his backpack and the blood of the artist's model, and his camcorder, which a
+## player can watch with E. When the tape has been watched the camcorder is a real item, for good with whoever takes it
 ## (`ITEM_NODE`, the key item `camcorder`). Hidden until the host shows them; the same on every peer.
 
 signal camera_taken(player: Player)
 
 const PATTERN: String = "event_tree_*"
 const PROMPT: String = "PROMPT_WATCH_TAPE"
+const TAKEN_HINT: String = "ROAD_CAMERA_TAKEN"
 const ITEM_NODE: String = "ArmanCamcorderItem"
 
 var shown: bool = false
@@ -17,6 +18,8 @@ var camera_at: Vector3 = Vector3.ZERO
 var camera_free: bool = false
 ## The camcorder as an item: shut away (dormant) until the tape is watched.
 var item: WorldItem
+
+var _told: bool = false
 
 var _pieces: Array[Node3D] = []
 var _camera: StaticBody3D
@@ -101,11 +104,24 @@ func free_camera() -> void:
 	_apply_camera_free.rpc()
 
 
+## Host, now and then after `free_camera`: whoever has taken it hears once where it is and what it shows.
+func tell_the_taker() -> void:
+	if _told or not camera_free or not is_instance_valid(item):
+		return
+	for player: Player in Graybox.players(get_tree()):
+		if player.get_multiplayer_authority() == item.holder_id:
+			_told = true
+			player.show_message(TAKEN_HINT)
+
+
 @rpc("authority", "call_local", "reliable")
 func _apply_camera_free() -> void:
 	if camera_free:
 		return
 	camera_free = true
+	var footage: ArmanFootage = ArmanFootage.of(get_parent())
+	if footage != null:
+		footage.keep_on_reel()
 	_camera.collision_layer = 0
 	if _prop != null and is_instance_valid(_prop):
 		_prop.visible = false

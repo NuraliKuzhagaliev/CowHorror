@@ -6,6 +6,7 @@ extends Node
 ## frames that show somebody), the tree (he films round himself while he stands there, up to the blow) and the taking
 ## (the camera lies in the grass where it fell, still recording). A part is sent to every peer when it is closed; a
 ## peer that joins later gets the closed parts. Every frame from the network is checked (`TapeStills.decode`).
+## Besides the parts it films single recordings of the day for the camera's menu (`film_clip`, kept in `ArmanReel`).
 
 enum Part { RIDE, TREE, TAKEN }
 
@@ -28,6 +29,8 @@ const REACH: float = 40.0
 ## Seen only by the tape camera: the host's own head for the moment of a frame (the owner's view never draws it).
 ## (The own-body shader draws the whole body, neck included, for a camera that sees this layer.)
 const TAPE_LAYER: int = OwnBodyLook.WHOLE_BODY_LAYER
+## A recording of the day (`film_clip`): the seconds between two frames.
+const CLIP_EVERY: float = 0.4
 ## The camcorder's gain: night footage is brighter and paler than the eye sees it.
 const GAIN: float = 1.3
 const CONTRAST: float = 1.15
@@ -42,6 +45,10 @@ var _frames: Array[Array] = [[], [], []]
 var _closed: Array[bool] = [false, false, false]
 var _textures: Dictionary[int, Texture2D] = {}
 var _clock: float = 0.0
+## Host: the recording of the day being filmed (empty: none), its frames so far and the seconds left.
+var _clip_key: StringName = &""
+var _clip: Array[PackedByteArray] = []
+var _clip_left: float = 0.0
 var _busy: bool = false
 var _viewport: SubViewport
 var _camera: Camera3D
@@ -96,6 +103,9 @@ func send_state(peer_id: int) -> void:
 	for part: int in Part.size():
 		if _closed[part]:
 			_send_part(peer_id, part)
+	for key: StringName in ArmanReel.KEYS:
+		if ArmanReel.has(key):
+			_send_clip(peer_id, key)
 
 
 func _send_part(peer_id: int, part: int) -> void:
@@ -105,8 +115,49 @@ func _send_part(peer_id: int, part: int) -> void:
 		_apply_frame.rpc_id(peer_id, part, index, _frames[part][index] as PackedByteArray)
 
 
+## Host: films `seconds` from the lens of `camcorder` for the camera file with this `record_key`. When the time is up
+## (or `end_clip` is called: the "beep" at a time skip) every peer gets it, for this level and the ones after it. One at
+## a time, and not while a part of the tape is filmed. Nothing is filmed where nothing renders (a headless host).
+func film_clip(key: StringName, seconds: float) -> void:
+	if not multiplayer.is_server() or not ArmanReel.KEYS.has(key):
+		return
+	end_clip()
+	if key == ArmanReel.KEYS[0]:
+		# The first recording of the day: nothing of an earlier game is on the camera.
+		_apply_reel_clear.rpc()
+	_clip_key = key
+	_clip_left = seconds
+	_clock = CLIP_EVERY
+
+
+## Host: the recording of the day stops here.
+func end_clip() -> void:
+	if _clip_key == &"":
+		return
+	var key: StringName = _clip_key
+	_clip_key = &""
+	if not _clip.is_empty():
+		ArmanReel.keep(key, _clip)
+		for peer_id: int in multiplayer.get_peers():
+			_send_clip(peer_id, key)
+	_clip = []
+
+
+func is_filming_clip() -> bool:
+	return _clip_key != &""
+
+
+func _send_clip(peer_id: int, key: StringName) -> void:
+	_apply_clip_clear.rpc_id(peer_id, key)
+	for index: int in ArmanReel.count(key):
+		_apply_clip_frame.rpc_id(peer_id, key, index, ArmanReel.frame(key, index))
+
+
 func _process(delta: float) -> void:
-	if recording < 0 or camcorder == null or not is_instance_valid(camcorder):
+	if camcorder == null or not is_instance_valid(camcorder):
+		return
+	if recording < 0:
+		_film_clip_on(delta)
 		return
 	_clock += delta
 	if _clock < EVERY[recording] or _busy:
@@ -115,6 +166,23 @@ func _process(delta: float) -> void:
 	if recording == Part.RIDE and in_frame() == 0 and _frames[Part.RIDE].size() >= EMPTY_KEPT:
 		return
 	_film(recording)
+
+
+func _film_clip_on(delta: float) -> void:
+	if _clip_key == &"":
+		return
+	_clock += delta
+	_clip_left -= delta
+	if _clip_left <= 0.0:
+		end_clip()
+	elif _clock >= CLIP_EVERY and not _busy:
+		_clock = 0.0
+		var key: StringName = _clip_key
+		var bytes: PackedByteArray = await _shoot()
+		if key == _clip_key and not bytes.is_empty():
+			_clip.append(bytes)
+			if _clip.size() > ArmanReel.MAX_FRAMES:
+				_clip.pop_front()
 
 
 ## How many players are in the picture of the lens now.
@@ -139,10 +207,17 @@ static func count_in_frame(lens: Transform3D, team: Array[Player]) -> int:
 	return found
 
 
-## Host: one frame, rendered from the lens now (nothing where nothing renders: a headless server, a test).
+## Host: one frame for a part.
 func _film(part: int) -> void:
+	var bytes: PackedByteArray = await _shoot()
+	if is_inside_tree():
+		put(part, bytes)
+
+
+## Host: one frame, rendered from the lens now (empty where nothing renders: a headless server, a test).
+func _shoot() -> PackedByteArray:
 	if DisplayServer.get_name() == "headless":
-		return
+		return PackedByteArray()
 	_busy = true
 	_build_view()
 	_camera.global_transform = camcorder.lens()
@@ -152,12 +227,12 @@ func _film(part: int) -> void:
 	_hide_own_head(_heads_out)
 	_heads_out.clear()
 	_busy = false
-	if not is_inside_tree() or _closed[part]:
-		return
+	if not is_inside_tree():
+		return PackedByteArray()
 	var image: Image = _viewport.get_texture().get_image()
 	if image == null or image.is_empty():
-		return
-	put(part, TapeStills.encode(develop(image), SIZE))
+		return PackedByteArray()
+	return TapeStills.encode(develop(image), SIZE)
 
 
 ## The picture as the camcorder makes it: brighter, flatter, paler.
@@ -244,6 +319,32 @@ func _apply_frame(part: int, index: int, bytes: PackedByteArray) -> void:
 		return
 	list.append(bytes)
 	_forget_textures(part)
+
+
+@rpc("authority", "call_local", "reliable", FRAME_CHANNEL)
+func _apply_reel_clear() -> void:
+	ArmanReel.clear()
+
+
+@rpc("authority", "call_remote", "reliable", FRAME_CHANNEL)
+func _apply_clip_clear(key: StringName) -> void:
+	if multiplayer.get_remote_sender_id() == 1:
+		ArmanReel.forget(key)
+
+
+@rpc("authority", "call_remote", "reliable", FRAME_CHANNEL)
+func _apply_clip_frame(key: StringName, index: int, bytes: PackedByteArray) -> void:
+	if multiplayer.get_remote_sender_id() == 1:
+		ArmanReel.add_frame(key, index, bytes)
+
+
+## Every peer: the whole tape (the parts one after another) goes on the reel as the newest file.
+func keep_on_reel() -> void:
+	var all: Array = []
+	for part: int in Part.size():
+		all.append_array(_frames[part])
+	if not all.is_empty():
+		ArmanReel.keep(ArmanReel.BEHIND_THE_TREE, all)
 
 
 ## How many frames each part has here.

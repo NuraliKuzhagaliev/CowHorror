@@ -192,7 +192,7 @@ func _build_arman() -> void:
 	mover.name = "Arman"
 	mover.position = Ch1Rules.arman_route()[0]
 	add_child(mover)
-	var bike: Node3D = PsxMaterial.spawn(Vehicle.BIKE_MODEL)
+	var bike: Node3D = HeroBike.spawn(HeroBike.Colour.ARMAN)
 	bike.name = "BikeModel"
 	mover.add_child(bike)
 	LimbAnimator.attach(bike, mover, LimbAnimator.Kind.BICYCLE)
@@ -207,7 +207,7 @@ func _build_arman() -> void:
 	torch.spot_angle = 30.0
 	torch.light_energy = 2.5
 	body.add_child(torch)
-	var parked: Node3D = PsxMaterial.spawn(Vehicle.BIKE_MODEL)
+	var parked: Node3D = HeroBike.spawn(HeroBike.Colour.ARMAN)
 	parked.name = "ParkedBike"
 	parked.visible = false
 	parked.position = Vector3(-8.0, 0.35, -1440.0)

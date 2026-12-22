@@ -52,6 +52,8 @@ var stills: TapeStills = TapeStills.new()
 # ---- host state
 var _recordings: Dictionary[int, TapeRecording] = {}
 var _views: Dictionary[int, bool] = {}
+## Who looks at the files of the camcorder now (`CameraMenu`): no heart gives out meanwhile.
+var _watching: Dictionary[int, bool] = {}
 var _pending: Dictionary[String, Dictionary] = {}
 var _accum: float = 0.0
 var _broadcast_clock: float = 0.0
@@ -395,6 +397,27 @@ func ask_night() -> void:
 	_request_night.rpc_id(1)
 
 
+## The files on the flip screen were opened or closed.
+func ask_watching(on: bool) -> void:
+	if multiplayer.multiplayer_peer != null:
+		_request_watching.rpc_id(1, on)
+
+
+## Host: this player looks at the files, with the camcorder in the hands.
+func is_watching(peer: int) -> bool:
+	return _watching.has(peer) and held_tool(player_of(peer)) == int(ItemData.Tool.CAMCORDER)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _request_watching(on: bool) -> void:
+	if not multiplayer.is_server():
+		return
+	if on:
+		_watching[_sender()] = true
+	else:
+		_watching.erase(_sender())
+
+
 func ask_delete(uid: String) -> void:
 	_request_delete.rpc_id(1, uid)
 
@@ -625,6 +648,7 @@ func _on_peer_left(peer: int) -> void:
 	if multiplayer.is_server():
 		end_recording(peer)
 		_views.erase(peer)
+		_watching.erase(peer)
 
 
 ## The host's clock: charging and draining, the 5 Hz samples, the checks that a recording may go on.

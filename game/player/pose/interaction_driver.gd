@@ -364,6 +364,7 @@ func _plan_bike(delta: float) -> PoseTargets:
 	_measure_motion(delta)
 	var speed: float = _vehicle.speed
 	crank.step(speed, _acceleration, delta)
+	_vehicle.turn_pedals(crank.phase)
 	var roll_goal: float = -_turn_amount() * clampf(absf(speed) / 6.0, 0.0, 1.0) * PosePlanner.MAX_ROLL
 	_roll = lerpf(_roll, roll_goal, clampf(delta * ROLL_SMOOTHING, 0.0, 1.0))
 	var grip_l: Node3D = RideMarkers.find(_vehicle, RideMarkers.GRIP_LEFT)

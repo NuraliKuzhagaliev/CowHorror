@@ -1,20 +1,21 @@
 extends Node3D
 ## Chapter 1, after the time skip: the old road on the embankment along the river, at night (the artist's location 3,
-## docs/story/SCRIPT_2026-12-16.md). The team arrives riding; the story (SteppeStory) takes them to the lone tree, the
+## docs/story/SCRIPT_2026-12-22.md). The team arrives riding; the story (SteppeStory) takes them to the lone tree, the
 ## herd and the corn that leads to the farm.
 
 const BIKE_COUNT: int = 4
 ## The area of the map (world x, z), the same as the outline in bounds.tres.
-const FLOOR_FROM: Vector2 = Vector2(-62.0, -70.0)
-const FLOOR_SIZE: Vector2 = Vector2(584.0, 270.0)
+const FLOOR_FROM: Vector2 = Vector2(-372.0, -70.0)
+const FLOOR_SIZE: Vector2 = Vector2(812.0, 385.0)
 const FADE_SECONDS: float = 1.2
 const BLACK_SECONDS: float = 1.8
 
 var story: SteppeStory
 var steppe: Node3D
-var spawn_point: Vector3 = Vector3(2.0, 6.9, -2.3)
+var spawn_point: Vector3 = Vector3(-300.0, 6.3, 0.3)
 ## The next players line up across the road (their markers are spread along Z).
 var spawn_step: Vector3 = Vector3(0.0, 0.0, 1.0)
+var fog: RoadFog
 ## Always night here.
 var is_night: bool = true
 ## The way the team walks out of the corn (SeamlessCut turns the farm to it).
@@ -30,9 +31,8 @@ func _ready() -> void:
 	spawn_point = SteppeKit.marker(steppe, "spawn_loc03") + Vector3(0.0, 0.3, -1.3)
 	var out: PackedVector3Array = SteppeKit.markers(steppe, "path_field_guide_").slice(-2)
 	exit_travel = ((out[1] - out[0]) * Vector3(1.0, 0.0, 1.0)).normalized()
-	CornTurning.apply_to(steppe)
 	_build_safety_floor()
-	SteppeNight.build(self)
+	fog = RoadFog.create(self, steppe, SteppeNight.build(self))
 	_build_card()
 	_build_bikes()
 	story = SteppeStory.create(self)

@@ -15,11 +15,11 @@ const RIM: StringName = &"wheel_rim"
 const PEDAL_GAS: StringName = &"PedalGas"
 const PEDAL_BRAKE: StringName = &"PedalBrake"
 
-## Measured from assets/models/vehicles/bicycle.glb (tools/anim/dump_mesh.gd): the bar ends are at
-## x = +-0.25, 0.955 m high, 0.466 m in front of the frame's origin; the steering pivot is `Front`'s origin.
-const BIKE_GRIP: Vector3 = Vector3(0.25, 0.155, -0.026)
-const BIKE_SADDLE: Vector3 = Vector3(0.0, 0.925, 0.235)
-const BIKE_CRANK: Vector3 = Vector3(0.0, 0.31, 0.05)
+## Measured from the sockets of assets/vehicles/models/veh_bike_hero_*.glb (`HeroBike`): the grips are 0.98 m high and
+## 0.31 m in front of the frame's origin, a rider sinks 3 cm into the saddle; the steering pivot is `Front`'s origin.
+const BIKE_GRIP: Vector3 = Vector3(0.27, 0.26, 0.065)
+const BIKE_SADDLE: Vector3 = Vector3(0.0, 0.99, 0.285)
+const BIKE_CRANK: Vector3 = Vector3(0.0, 0.29, 0.1)
 
 
 ## Adds the markers for a bike model (idempotent). Returns false when the model has no `Front`.

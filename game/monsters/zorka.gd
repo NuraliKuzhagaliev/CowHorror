@@ -1738,18 +1738,18 @@ const GIANT_LEGS: float = 5.0
 var leg_length: float = 0.0
 
 
-func set_leg_length(metres: float) -> void:
+func set_leg_length(metres: float, seconds: float = ZorkaLegGrowth.GROW_SECONDS) -> void:
 	if multiplayer.is_server():
-		_apply_leg_length.rpc(metres)
+		_apply_leg_length.rpc(metres, seconds)
 
 
 @rpc("authority", "call_local", "reliable")
-func _apply_leg_length(metres: float) -> void:
-	if not is_finite(metres) or metres < 0.0 or metres > 20.0:
+func _apply_leg_length(metres: float, seconds: float = ZorkaLegGrowth.GROW_SECONDS) -> void:
+	if not is_finite(metres) or not is_finite(seconds) or metres < 0.0 or metres > 20.0:
 		return
 	leg_length = metres
 	if form != null:
-		form.set_leg_length(metres)
+		form.set_leg_length(metres, seconds)
 
 
 ## Brings the grabbing tentacles back (every peer when called on the host).
