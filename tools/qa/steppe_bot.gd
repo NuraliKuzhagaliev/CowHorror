@@ -462,6 +462,8 @@ func net_death() -> void:
 			if player.get_multiplayer_authority() != 1:
 				s.clues.item.take(player)
 		s.taking.skip_to_end()
+		for bike: Vehicle in s.thorns.bikes():
+			(bike.get_node(^"Tyres") as BikeTyres).set_to(BikeTyres.State.MENDED)
 		s.enter_walk_for_test()
 	await scenarios._until("S:WALK", 15.0)
 	await bot.mount()
