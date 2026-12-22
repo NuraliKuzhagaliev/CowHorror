@@ -5,12 +5,12 @@ extends Node3D
 
 signal finished
 
-const SPEED: float = 3.2
-## Out of the dark of the slaughterhouse, so that nobody sees where he comes from, and into the barn.
+## Under a load: some three quarters of a minute from the house to the barn.
+const SPEED: float = 2.4
+## Out of the main door of the house, round its northern side (in view from the back door of the garage) and into the barn.
 const WAY: Array[Vector3] = [
-	Vector3(89.0, 0.0, -93.0), Vector3(86.0, 0.0, -90.0), Vector3(86.0, 0.0, -60.0), Vector3(86.0, 0.0, -34.0),
-	Vector3(74.0, 0.0, -25.0), Vector3(49.5, 0.0, -26.5), Vector3(47.8, 0.0, -42.0), Vector3(30.0, 0.0, -56.0),
-	Vector3(15.3, 0.0, -61.0), Vector3(15.3, 0.0, -66.0),
+	Vector3(75.2, 0.0, -39.7), Vector3(79.5, 0.0, -44.0), Vector3(79.5, 0.0, -62.5), Vector3(45.0, 0.0, -63.0),
+	Vector3(30.0, 0.0, -57.5), Vector3(15.3, 0.0, -61.0), Vector3(15.3, 0.0, -66.0),
 ]
 const WHISTLE_EVERY: float = 7.0
 ## Half as loud to the ear as when he is met later (dB): the tune lies under the scene, not over it.

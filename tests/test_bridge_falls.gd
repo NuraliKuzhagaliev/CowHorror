@@ -120,7 +120,7 @@ func test_one_fall_restarts_a_team_of_one_from_the_checkpoint() -> void:
 	await wait_seconds(1.0)
 	assert_true(_player.is_dead)
 	assert_signal_emit_count((_level.get_node(MapBounds.NODE_NAME) as MapBounds).falls, "fell", 1)
-	await wait_seconds(DeathDirector.DOOM_SECONDS + DeathDirector.FADE_SECONDS + 0.5)
+	await wait_seconds(DeathDirector.SCENE_SECONDS + DeathDirector.FADE_SECONDS + 0.5)
 	assert_signal_emitted(_deaths, "restart_requested")
 
 

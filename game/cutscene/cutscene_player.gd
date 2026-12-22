@@ -54,7 +54,6 @@ var _tweens: Array[Tween] = []
 var _holding: bool = false
 ## Host: the peers that report holding the skip key.
 var _holders: Dictionary[int, bool] = {}
-var _hidden_huds: Dictionary[int, bool] = {}
 var _locked: Dictionary[int, Array] = {}
 var _player_camera: Camera3D
 ## The local player's head meshes and how they were drawn (the owner never sees his own head, a scene may).
@@ -593,16 +592,8 @@ func _unlock_players() -> void:
 
 
 func _hide_huds() -> void:
-	for node: Node in get_tree().get_nodes_in_group(HUD_GROUP):
-		var item: CanvasItem = node as CanvasItem
-		if item != null:
-			_hidden_huds[item.get_instance_id()] = item.visible
-			item.visible = false
+	HudCurtain.lower(self)
 
 
 func _restore_huds() -> void:
-	for id: int in _hidden_huds.keys():
-		var item: CanvasItem = instance_from_id(id) as CanvasItem
-		if item != null and is_instance_valid(item):
-			item.visible = bool(_hidden_huds[id])
-	_hidden_huds.clear()
+	HudCurtain.raise(self)

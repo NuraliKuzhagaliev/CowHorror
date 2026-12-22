@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/farm/models/prop_part_fuel_can.glb" id="1"]
+
+[node name="Model" type="Node3D"]
+
+[node name="Part" parent="." instance=ExtResource("1")]

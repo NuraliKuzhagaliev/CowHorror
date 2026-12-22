@@ -139,7 +139,7 @@ func test_a_chapter_picked_from_the_list_starts_there_with_the_default_kit_flags
 	await _arrive(3)
 	assert_eq(_director.chapter, 3)
 	assert_eq(_director.flags, {})
-	assert_eq(Chapters.kit_for(3, _director.flags).size(), 3, "camcorder, shotgun, shells")
+	assert_eq(Chapters.kit_for(3, _director.flags).size(), 4, "camcorder, flashlights, shotgun, shells")
 
 
 func test_the_tape_log_lives_in_main_and_the_new_inputs_exist() -> void:

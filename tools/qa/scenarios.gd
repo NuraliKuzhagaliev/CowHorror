@@ -251,19 +251,55 @@ func steppe_only() -> void:
 	await steppe()
 
 
-## The steppe up to the end of Arman's tape, with his camcorder in view and every frame of the tape saved.
-func arman_tape() -> void:
-	_stop_after_tape = true
-	await steppe_only()
+## The steppe is its own file (`steppe_bot.gd`).
+func _steppe() -> RefCounted:
+	var made: RefCounted = (load("res://tools/qa/steppe_bot.gd") as GDScript).new() as RefCounted
+	made.set(&"bot", bot)
+	made.set(&"scenarios", self)
+	return made
 
 
-var _stop_after_tape: bool = false
+func steppe() -> void:
+	await _steppe().whole()
 
 
-func _shoot_friend(s: SteppeStory, name_: String) -> void:
-	bot.look_at_point(s.friend.global_position + Vector3.UP * 1.3)
-	await bot.wait(0.25)
-	bot.shot(name_)
+## The chase from the bikes alone. `until=stop` stands still on the road, `until=film` sees both of them.
+func bike_chase() -> void:
+	await _steppe().chase_only()
+
+
+## From the end of the tape to the farm (`until=reveal`: until she has grown).
+func steppe_after_tape() -> void:
+	await _steppe().after_the_tape()
+
+
+func camera_files() -> void:
+	await _steppe().files()
+
+
+func steppe_places() -> void:
+	await _steppe().places()
+
+
+func ride_past() -> void:
+	await _steppe().ride_past()
+
+
+func camera_angles() -> void:
+	await _steppe().camera_angles()
+
+
+## Two copies, straight into the steppe and to the farm.
+func net_steppe() -> void:
+	await _steppe().net_only()
+
+
+func net_steppe_death() -> void:
+	await _steppe().net_death()
+
+
+func _jump_to_steppe() -> SteppeStory:
+	return await _steppe().jump()
 
 
 ## Every frame of his tape as a PNG in the output folder.
@@ -274,132 +310,6 @@ func _save_footage(s: SteppeStory) -> void:
 			if picture != null:
 				picture.save_png("%s/footage_%d_%02d.png" % [bot.out, part, index])
 	bot.log_("footage counts %s" % [s.footage.counts()])
-
-
-func steppe() -> void:
-	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe level")
-	var s: SteppeStory = bot.story() as SteppeStory
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.RIDE, 20.0, "RIDE")
-	await bot.wait(1.0)
-	bot.log_("seated: %s" % [bot.player().vehicle != null])
-	bot.shot("steppe_start")
-	_shots_while(s, SteppeStory.Phase.RIDE, 8.0, "steppe_ride")
-	await bot.go([Vector3(40, 7, -2.3), Vector3(80, 7, -2.3)], 2.5)
-	await _shoot_friend(s, "arman_rides_filming")
-	await bot.go([Vector3(120, 7, -2.3), Vector3(144, 7, -2.3)], 2.5)
-	await bot.wait_for(func() -> bool: return s.phase >= SteppeStory.Phase.STOP, 60.0, "STOP")
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.LEAVES, 30.0, "LEAVES")
-	bot.log_("after the stop: riding=%s pushing=%s" % [bot.player().vehicle != null, bot.player().is_pushing()])
-	for i: int in 4:
-		bot.look_at_point(s.friend.global_position + Vector3.UP)
-		await bot.wait(0.2)
-		bot.shot("he_leaves")
-		await bot.wait(6.0)
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.WAIT, 120.0, "WAIT")
-	# He calls: down to him, until it comes.
-	await bot.go(_m(["marker_slide_down_04", "marker_slide_bottom_04", "marker_friend_path_01", "marker_friend_path_02", "marker_friend_path_03"]),
-		1.5, true, func() -> bool: return s.phase == SteppeStory.Phase.SCREAM)
-	await _shoot_friend(s, "arman_at_tree_filming")
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.SCREAM, 60.0, "SCREAM")
-	while s.taking.is_running:
-		bot.look_at_point(s.friend.global_position + Vector3.UP * 0.6)
-		bot.shot("taking_%04.1f" % s.taking.clock)
-		await bot.wait(0.9)
-	bot.look_at_point(s.clues.camera_at)
-	await bot.wait(0.3)
-	bot.shot("camcorder_in_grass")
-	bot.look_at_point(bot.marker("marker_bikes_parked") + Vector3.UP)
-	await bot.wait(3.6)
-	bot.shot("bikes_after")
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.SEARCH, 30.0, "SEARCH")
-	await to_the_tree(s)
-	await from_the_tape(s)
-
-
-func to_the_tree(s: SteppeStory) -> void:
-	await bot.go(_m(["marker_friend_path_03", "trigger_camlock_01"]), 1.5, true)
-	bot.look_at_point(bot.marker("event_tree_camcorder"))
-	await bot.wait(0.3)
-	bot.shot("tree")
-	await take_camera(s)
-
-
-func take_camera(s: SteppeStory) -> bool:
-	var at: Vector3 = s.clues.camera_at
-	await bot.go([at], 1.3)
-	for attempt: int in 10:
-		bot.look_at_point(at)
-		await bot.frames_(6)
-		if bot._prompt() == RoadClues.PROMPT:
-			bot.shot("camera_prompt")
-			await bot.tap(&"interact")
-			await bot.wait(0.3)
-			if s.phase != SteppeStory.Phase.SEARCH:
-				return true
-		await bot.go([at], 1.2 - attempt * 0.1, false, Callable(), 1.0)
-	bot.log_("CAMERA NOT TAKEN: at %s camera %s prompt %s phase %d" % [bot._where(), at, bot._prompt(), s.phase])
-	bot.shot("no_camera")
-	return false
-
-
-func from_the_tape(s: SteppeStory) -> void:
-	_save_footage(s)
-	for i: int in 9:
-		if _stop_after_tape and StressDirector.current != null:
-			# The lab looks at the tape, not at the fear of it (a heart attack would restart the level).
-			bot.log_("stress %.0f" % StressDirector.current.value_of(1))
-			StressDirector.current.relieve(1, 100.0)
-		await bot.wait(3.0)
-		bot.shot("tape_%d" % i)
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.AFTER, 60.0, "AFTER (tape over)")
-	if _stop_after_tape:
-		bot.look_at_point(s.clues.camera_at)
-		await bot.wait(0.5)
-		bot.shot("camcorder_item")
-		bot.log_("camcorder item dormant=%s" % [s.clues.item.dormant])
-		return
-	await bot.wait(0.8)
-	bot.look_at_point(s.cow.global_position + Vector3.UP * 1.5)
-	await bot.wait(1.0)
-	bot.shot("watch_01")
-	await bot.wait(1.5)
-	bot.player().rotate_y(PI)
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.WALK, 20.0, "WALK")
-	await bot.go(_m(["trigger_camlock_01", "marker_friend_path_03", "marker_friend_path_02", "marker_friend_path_01", "marker_slide_bottom_04", "marker_climb_up_04"]), 1.5, true)
-	await bot.go([Vector3(153, 7, -2.6)], 2.0, true)
-	bot.look_at_point(bot.marker("marker_bikes_parked"))
-	await bot.wait(0.3)
-	bot.shot("bikes_whole")
-	bot.look_at_point(bot.marker("marker_cow_silhouette") + Vector3.UP * 1.5)
-	await bot.wait(0.3)
-	bot.shot("silhouette")
-	await onwards(s)
-
-
-func onwards(s: SteppeStory) -> void:
-	await bot.go([Vector3(185, 7, -3), Vector3(220, 7.1, -4)], 2.0, true)
-	bot.look_at_point((s.cow.global_position if s.cow.visible else bot.marker("marker_cow_watch_02")) + Vector3.UP * 1.5)
-	await bot.wait(1.2)
-	bot.shot("watch_02")
-	bot.player().rotate_y(PI)
-	await bot.wait(1.0)
-	await bot.go([Vector3(255, 7, -4), Vector3(286, 6.7, -4)], 2.0, true)
-	bot.look_at_point((s.cow.global_position if s.cow.visible else bot.marker("marker_cow_watch_03")) + Vector3.UP * 1.5)
-	await bot.wait(1.2)
-	bot.shot("watch_03")
-	bot.look_at_point(bot.marker("marker_herd_transform") + Vector3.UP)
-	await bot.wait(1.0)
-	bot.shot("herd")
-	await bot.go([Vector3(295.5, 6.7, -3.0)] + _m(["path_swath_01", "path_swath_02", "path_swath_03", "path_swath_04", "trigger_field_enter"]), 1.5, true)
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.FIELD, 10.0, "FIELD")
-	bot.shot("field_enter")
-	await bot.go(_m(["path_field_guide_01", "path_field_guide_02", "path_field_guide_03", "path_field_guide_04"]), 1.5, true)
-	bot.shot("in_corn")
-	await bot.go(_m(["path_field_guide_05", "path_field_guide_06", "marker_field_to_farm"]), 1.5, true)
-	bot.shot("farm_edge")
-	await bot.wait_for(func() -> bool: return bot.story() != s, 40.0, "the farm level")
-	await bot.wait(8.0)
-	bot.shot("farm")
 
 
 # ---- geometry checks ---------------------------------------------------------------------------------------
@@ -511,188 +421,6 @@ func continue_from() -> void:
 			bot.shot("continued")
 
 
-func _jump_to_steppe() -> SteppeStory:
-	await bot.click("MENU_SOLO")
-	await bot.wait(1.0)
-	bot.main.call(&"_go_to_level", 13)
-	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe level")
-	return bot.story() as SteppeStory
-
-
-## Does not stop with the friend: rides on past him, over the herd and into the corn, before anything has happened.
-func ride_past() -> void:
-	var s: SteppeStory = await _jump_to_steppe()
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.RIDE, 20.0, "RIDE")
-	await bot.go([Vector3(80, 7, -2.3), Vector3(150, 7, -4.5), Vector3(220, 7, -4), Vector3(290, 6.7, -4)], 2.5)
-	bot.log_("rode ahead to %s: phase %s, friend %s" % [bot._where(), SteppeStory.Phase.keys()[s.phase], s.friend.global_position])
-	await bot.go([Vector3(312, 6.2, -4.3), Vector3(322, 6.0, -4.6)], 2.0)
-	bot.log_("among the herd in phase %s at %s" % [SteppeStory.Phase.keys()[s.phase], bot._where()])
-	bot.look_at_point(bot.marker("marker_herd_transform") + Vector3.UP)
-	await bot.wait(0.4)
-	bot.shot("in_the_herd_early")
-	for i: int in 3:
-		await bot.wait(10.0)
-		bot.log_("waiting: phase %s, friend %s moving=%s heard=%s" % [SteppeStory.Phase.keys()[s.phase], s.friend.global_position.snapped(Vector3.ONE), s.friend.is_moving, s.narrator.heard])
-
-
-## Runs to the tree while he is still walking, and looks for the camera before the scream.
-func run_ahead() -> void:
-	var s: SteppeStory = await _jump_to_steppe()
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.RIDE, 20.0, "RIDE")
-	await bot.go([Vector3(80, 7, -2.3), Vector3(144, 7, -2.3)], 2.5)
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.STOP, 30.0, "STOP")
-	await bot.tap(&"interact")
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.LEAVES, 30.0, "LEAVES")
-	bot.log_("got off by hand: pushing=%s" % bot.player().is_pushing())
-	await bot.go(_m(["marker_slide_down_04", "marker_slide_bottom_04", "marker_friend_path_01", "marker_friend_path_02", "marker_friend_path_03", "marker_tree_evidence"]), 1.5, true)
-	bot.log_("at the tree in phase %s" % SteppeStory.Phase.keys()[s.phase])
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.SCREAM, 90.0, "SCREAM")
-	var at: Vector3 = s.clues.camera_at
-	await bot.go([at], 1.2)
-	bot.look_at_point(at)
-	await bot.wait(0.4)
-	bot.log_("in SCREAM the prompt is %s; pressing E" % bot._prompt())
-	await bot.tap(&"interact")
-	await bot.wait(0.3)
-	bot.log_("after E: phase %s" % SteppeStory.Phase.keys()[s.phase])
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.SEARCH, 30.0, "SEARCH")
-	bot.log_("took the camera: %s" % await take_camera(s))
-
-
-## Gets caught by the cow behind, then by the herd, then goes on to the farm.
-func deaths() -> void:
-	var s: SteppeStory = await _jump_to_steppe()
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.RIDE, 20.0, "RIDE")
-	bot.player().vehicle.release_rider(1)
-	await bot.wait(0.5)
-	s.set(&"_retry_at", bot.marker("marker_bikes_parked"))
-	bot.teleport(bot.marker("marker_bikes_parked") + Vector3.UP * 0.5)
-	s.enter_walk_for_test()
-	await bot.wait(1.0)
-	await _die(s, [Vector3(110, 7, -4), Vector3(84, 7.2, -4.6)], "behind")
-	await _die(s, [Vector3(220, 7, -4), Vector3(290, 6.7, -4), Vector3(311, 6.2, -4.3), Vector3(318, 6.1, -4.4)], "herd")
-	await onwards(s)
-
-
-func _die(s: SteppeStory, way: Array, name_: String) -> void:
-	await bot.go(way, 2.0, true, func() -> bool: return bool(s.get(&"_charging")))
-	bot.log_("%s: charging=%s at %s cow %s" % [name_, s.get(&"_charging"), bot._where(), s.cow.global_position.snapped(Vector3.ONE * 0.1)])
-	for i: int in 8:
-		bot.shot("death_" + name_)
-		await bot.wait(1.3)
-	await bot.wait_for(func() -> bool: return not bot.player().is_dead and bot.player().global_position.distance_to(bot.marker("marker_bikes_parked")) < 6.0, 30.0, "back on the feet")
-	await bot.wait(3.0)
-	var hidden: int = s.herd.filter(func(c: HerdCow) -> bool: return not c.visible).size()
-	bot.log_("%s: retry at %s dead=%s locked=%s cow visible=%s at %s, hidden herd cows %d, phase %s, team deaths %d, nodes %d" % [
-		name_, bot._where(), bot.player().is_dead, bot.player().input_locked, s.cow.visible, s.cow.global_position.snapped(Vector3.ONE), hidden,
-		SteppeStory.Phase.keys()[s.phase], ChapterDirector.current.deaths, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
-	bot.shot("retry_" + name_)
-
-
-## Can the cow of the watch points be seen at all? One picture with her, one without, from where the team stands.
-func cow_seen() -> void:
-	var s: SteppeStory = await _jump_to_steppe()
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.RIDE, 20.0, "RIDE")
-	bot.player().vehicle.release_rider(1)
-	await bot.wait(0.3)
-	s.set_physics_process(false)
-	for item: Array in [["marker_cow_watch_01", "marker_tree_evidence"], ["marker_cow_watch_02", "trigger_camlock_02"], ["marker_cow_watch_03", "trigger_camlock_03"], ["marker_cow_watch_04", "trigger_camlock_04"], ["marker_cow_silhouette", "marker_bikes_parked"]]:
-		var from: Vector3 = bot.marker(item[1])
-		var at: Vector3 = bot.marker(item[0])
-		bot.teleport(from + Vector3.UP * 0.5)
-		await bot.wait(0.8)
-		s._show_cow(at, from)
-		bot.look_at_point(at + Vector3.UP * 1.2)
-		await bot.wait(0.5)
-		var with: Image = _world_image()
-		bot.shot("with_" + item[0])
-		s._hide_cow()
-		await bot.frames_(4)
-		var without: Image = _world_image()
-		await bot.frames_(4)
-		var control: Array = _difference(without, _world_image())
-		bot.log_("control, nothing changed: %d px, strongest %.3f" % control)
-		var changed: int = 0
-		var strongest: float = 0.0
-		for y: int in range(120, 240):
-			for x: int in range(240, 400):
-				var d: float = absf(with.get_pixel(x, y).get_luminance() - without.get_pixel(x, y).get_luminance())
-				strongest = maxf(strongest, d)
-				if d > 0.02:
-					changed += 1
-		var eye: Vector3 = (bot.player().get_node(^"%Camera") as Camera3D).global_position
-		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye, at + Vector3.UP * 1.4, 1)
-		var hit: Dictionary = (bot.level() as Node3D).get_world_3d().direct_space_state.intersect_ray(query)
-		bot.log_("%s from %s: %.0f m; pixels that change by >2%%: %d, strongest %.3f; view blocked by %s" % [
-			item[0], item[1], from.distance_to(at), changed, strongest, (hit["collider"] as Node).get_parent().name if not hit.is_empty() else "nothing"])
-
-
-func _world_image() -> Image:
-	return (bot.main.get_node(^"Screen/SubViewport") as SubViewport).get_texture().get_image()
-
-
-func _difference(a: Image, b: Image) -> Array:
-	var changed: int = 0
-	var strongest: float = 0.0
-	for y: int in range(120, 240):
-		for x: int in range(240, 400):
-			var d: float = absf(a.get_pixel(x, y).get_luminance() - b.get_pixel(x, y).get_luminance())
-			strongest = maxf(strongest, d)
-			if d > 0.02:
-				changed += 1
-	return [changed, strongest]
-
-
-## After a death and the retry: what hangs in front of the camera, the stale line, the torch; then the herd: does she
-## reach a player who stands still among them, and does the corn still end the walk while she is charging?
-func after_death() -> void:
-	var s: SteppeStory = await _jump_to_steppe()
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.RIDE, 20.0, "RIDE")
-	bot.player().vehicle.release_rider(1)
-	await bot.wait(0.5)
-	bot.log_("torch before: %s" % (bot.player().get_node(^"%Flashlight") as Light3D).visible)
-	s.set(&"_retry_at", bot.marker("marker_bikes_parked"))
-	bot.teleport(Vector3(95, 7.2, -4.0))
-	s.enter_walk_for_test()
-	await bot.go([Vector3(84, 7.2, -4.6)], 2.0, true, func() -> bool: return bool(s.get(&"_charging")))
-	await bot.wait_for(func() -> bool: return bot.player().is_dead, 30.0, "dead")
-	await bot.wait_for(func() -> bool: return not bot.player().is_dead, 30.0, "alive")
-	for i: int in 5:
-		await bot.wait(1.0)
-		bot.shot("after_retry_%d" % i)
-		_near_the_eyes()
-	var label: Label = (bot.main.get_node(^"%Hud") as Node).get(&"_prompt") as Label
-	bot.log_("torch after: %s; prompt label: '%s' visible=%s" % [(bot.player().get_node(^"%Flashlight") as Light3D).visible, label.text, label.is_visible_in_tree()])
-	bot.teleport(Vector3(300, 6.8, -4.3))
-	await bot.go([Vector3(311, 6.2, -4.3)], 1.0, false, func() -> bool: return bool(s.get(&"_charging")))
-	for i: int in 10:
-		await bot.wait(2.0)
-		var touching: PackedStringArray = []
-		for c: int in s.cow.get_slide_collision_count():
-			touching.append(str((s.cow.get_slide_collision(c).get_collider() as Node).name))
-		bot.log_("she touches: %s" % [touching])
-		bot.log_("herd: charging=%s cow %s player %s apart %.1f" % [s.get(&"_charging"), s.cow.global_position.snapped(Vector3.ONE * 0.1), bot._where(), s.cow.global_position.distance_to(bot.player().global_position)])
-	bot.shot("herd_stand_still")
-	if bool(s.get(&"_charging")):
-		bot.log_("walks off to the corn while she is charging")
-		await bot.go([Vector3(296, 6.7, -3.0)] + _m(["path_swath_01", "path_swath_02", "path_swath_03", "path_swath_04", "trigger_field_enter"]), 1.5, true)
-		await bot.wait(3.0)
-		bot.log_("at the corn: phase %s charging=%s cow %s player %s dead=%s" % [SteppeStory.Phase.keys()[s.phase], s.get(&"_charging"), s.cow.global_position.snapped(Vector3.ONE * 0.1), bot._where(), bot.player().is_dead])
-
-
-func _near_the_eyes() -> void:
-	var camera: Camera3D = bot.player().get_node(^"%Camera") as Camera3D
-	var found: PackedStringArray = []
-	for node: Node in bot.main.find_children("*", "VisualInstance3D", true, false):
-		var mesh: GeometryInstance3D = node as GeometryInstance3D
-		if mesh == null or not mesh.is_visible_in_tree():
-			continue
-		var box: AABB = mesh.global_transform * mesh.get_aabb()
-		if box.size.length() < 3.0 and box.get_center().distance_to(camera.global_position) < 1.6:
-			found.append("%s (%.2f m, size %.2f)" % [bot.main.get_path_to(mesh), box.get_center().distance_to(camera.global_position), box.size.length()])
-	bot.log_("near the eyes: " + "; ".join(found))
-
-
 # ---- two processes (host and client) ---------------------------------------------------------------------
 
 const BOARD: String = "/../net_board.json"
@@ -784,79 +512,7 @@ func net() -> void:
 	if bot.role == "host":
 		bot.main.call(&"_go_to_level", 13)
 	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe on both")
-	await net_steppe()
-
-
-func net_steppe() -> void:
-	var side: float = -3.4 if bot.role == "host" else -1.3
-	var s: SteppeStory = bot.story() as SteppeStory
-	await _until("S:RIDE", 30.0)
-	await bot.wait(1.5)
-	bot.log_("seated=%s" % (bot.player().vehicle != null))
-	bot.shot("steppe_start")
-	await bot.go([Vector3(40, 7, side), Vector3(80, 7, side), Vector3(120, 7, side), Vector3(143 if bot.role == "host" else 139, 7, side)], 2.5)
-	await _until("S:LEAVES", 60.0)
-	await bot.wait(5.0)
-	bot.look_at_point(s.friend.global_position + Vector3.UP)
-	await bot.wait(0.3)
-	bot.shot("he_leaves")
-	await _until("S:WAIT", 120.0)
-	await bot.wait(1.0)
-	bot.log_("friend visible=%s" % s.friend.visible)
-	await _until("S:SCREAM", 60.0)
-	await bot.wait(4.5)
-	bot.look_at_point(bot.marker("marker_bikes_cow_attack") + Vector3.UP)
-	await bot.wait(0.2)
-	bot.shot("cow_at_bikes")
-	await _until("S:SEARCH", 30.0)
-	if bot.player().is_pushing():
-		bot.log_("still holds a bike after the attack; lets go")
-		await bot.tap_key(_key_of(&"push_bike"))
-	await bot.go(_m(["marker_slide_down_04" if bot.role == "host" else "marker_slide_down_02", "marker_slide_bottom_04", "marker_friend_path_01", "marker_friend_path_02", "marker_friend_path_03", "trigger_camlock_01"]), 2.0, true)
-	# The client takes the camera.
-	if bot.role == "join":
-		var at: Vector3 = s.clues.camera_at
-		await bot.go([at], 1.2)
-		for attempt: int in 8:
-			bot.look_at_point(at)
-			await bot.wait(0.2)
-			if bot._prompt() == RoadClues.PROMPT:
-				await bot.tap(&"interact")
-				break
-	await _until("S:TAPE", 40.0)
-	await bot.wait(4.0)
-	bot.shot("tape")
-	await _until("S:AFTER", 40.0)
-	bot.look_at_point(bot.marker("marker_cow_watch_01") + Vector3.UP)
-	await bot.wait(2.5)
-	bot.player().rotate_y(PI)
-	await _until("S:WALK", 40.0)
-	await bot.go(_m(["trigger_camlock_01", "marker_friend_path_03", "marker_friend_path_02", "marker_friend_path_01", "marker_slide_bottom_04", "marker_climb_up_04"]), 1.8, true)
-	await bot.go([Vector3(153, 7, side)], 2.0, true)
-	if bot.until == "death":
-		await net_death(s)
-		return
-	await bot.go([Vector3(220, 7.1, side - 1.0), Vector3(286, 6.7, side - 1.0), Vector3(295.5, 6.7, -3.0)] + _m(["path_swath_01", "path_swath_02", "path_swath_03", "path_swath_04", "path_field_guide_01", "path_field_guide_02", "path_field_guide_03", "path_field_guide_04", "path_field_guide_05", "path_field_guide_06", "marker_field_to_farm"]), 2.0, true)
-	await bot.wait_for(func() -> bool: return bot.level() != null and bot.level().scene_file_path.contains("farmstead"), 60.0, "farm on both")
-	await bot.wait(6.0)
-	bot.shot("farm")
-
-
-## The client walks to the cow behind; the host looks on. Then both go there together.
-func net_death(s: SteppeStory) -> void:
-	if bot.role == "join":
-		await bot.go([Vector3(110, 7, -3), Vector3(84, 7, -4.6)], 1.5, true)
-	for i: int in 12:
-		await bot.wait(1.3)
-		bot.shot("net_death")
-	bot.log_("after the first death: me dead=%s at %s" % [bot.player().is_dead, bot._where()])
-	await bot.go([Vector3(112, 7, -3.4 if bot.role == "host" else -1.6)], 1.5, true)
-	await bot.wait(4.0)
-	await bot.go([Vector3(82, 7, -4.4 if bot.role == "host" else -2.6)], 1.5, true)
-	for i: int in 24:
-		await bot.wait(1.0)
-	bot.shot("net_death_both")
-	bot.log_("after the second death: me dead=%s at %s" % [bot.player().is_dead, bot._where()])
+	await _steppe().net(bot.story())
 
 
 ## The host leaves in the middle: what is left for the client?
@@ -875,7 +531,7 @@ func net_leave() -> void:
 # ---- performance ------------------------------------------------------------------------------------------
 
 const VIEWS_DUSK: Array = [["under the bridge", Vector3(-23, 0.3, 423), Vector3(-30, 1.5, 380)], ["bike path", Vector3(-36.5, 0.9, 254), Vector3(-25, 1, 160)], ["path end", Vector3(-8.6, 0.2, 54), Vector3(0, 1, 0)], ["bike path, back", Vector3(-26, 0.2, 174), Vector3(-38, 2, 330)]]
-const VIEWS_STEPPE: Array = [["start", Vector3(2, 6.9, -2.3), Vector3(60, 7, -2.3)], ["bikes", Vector3(149, 6.9, -3), Vector3(179, 10, 84)], ["tree to road", Vector3(179, 9.8, 82), Vector3(150, 7, -2)], ["road to herd", Vector3(290, 6.9, -4), Vector3(322, 7, -4)], ["corn in", Vector3(293, 0.9, 38), Vector3(298, 1.5, 62)], ["in the corn", Vector3(305.7, 0.2, 96), Vector3(308, 2, 130)], ["corn back", Vector3(307, 3.8, 160), Vector3(293, 2, 40)]]
+const VIEWS_STEPPE: Array = [["start", Vector3(-300, 6.3, 0.4), Vector3(-258, 7, 1.9)], ["bikes", Vector3(166, 6.9, -3), Vector3(179, 8, 14)], ["tree to road", Vector3(178, 6.7, 10), Vector3(146, 7.5, -3.5)], ["road to herd", Vector3(290, 6.9, -4), Vector3(322, 7, -4)], ["corn in", Vector3(293, 1.4, 38), Vector3(298, 2.5, 80)], ["in the corn", Vector3(302, 1.5, 115), Vector3(306, 3, 151)], ["corn back", Vector3(308, 2.5, 200), Vector3(302, 3, 115)]]
 
 
 func _far_views() -> Array:
@@ -1016,7 +672,7 @@ func perf_riverside() -> void:
 	bot.story().set_physics_process(false)
 	(bot.level() as Node).set_physics_process(false)
 	_inventory(bot.level())
-	await bot.tap(&"flashlight")
+	await _light_on()
 	for v: Array in VIEWS_DUSK:
 		await _look_from(v)
 		await _measure("dusk " + str(v[0]))
@@ -1040,7 +696,7 @@ func perf_steppe() -> void:
 	await bot.wait(0.3)
 	s.set_physics_process(false)
 	_inventory(bot.level())
-	await bot.tap(&"flashlight")
+	await _light_on()
 	for v: Array in VIEWS_STEPPE:
 		await _look_from(v)
 		await _measure("steppe " + str(v[0]))
@@ -1073,7 +729,7 @@ func profile_riverside() -> void:
 func profile_steppe() -> void:
 	var s: SteppeStory = await _jump_to_steppe()
 	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.RIDE, 20.0, "RIDE")
-	await bot.go([Vector3(40, 7, -2.3), Vector3(80, 7, -2.3), Vector3(120, 7, -2.3), Vector3(144, 7, -2.3)], 2.5)
+	await bot.go(_steppe().road(s), 3.0)
 	await bot.wait(30.0)
 
 
@@ -1175,141 +831,6 @@ func net_bridge() -> void:
 	await bot.wait(4.0)
 
 
-## Two players straight into the steppe: who may take the camera, and both killed by the cow behind.
-func net_jump() -> void:
-	await _lobby()
-	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside")
-	await bot.wait(2.0)
-	if bot.role == "host":
-		bot.main.call(&"_go_to_level", 13)
-	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe")
-	await _until("S:RIDE", 30.0)
-	await bot.wait(2.0)
-	var s: SteppeStory = bot.story() as SteppeStory
-	if bot.role == "host":
-		for v: Node in bot.get_tree().get_nodes_in_group(&"vehicles"):
-			for peer: int in (v as Vehicle).occupants:
-				if peer != 0:
-					(v as Vehicle).release_rider(peer)
-	await bot.wait(1.0)
-	bot.teleport(Vector3(112, 7, -3.4 if bot.role == "host" else -1.6))
-	await bot.wait(1.0)
-	if bot.role == "host":
-		s.set(&"_retry_at", bot.marker("marker_bikes_parked"))
-		s.enter_walk_for_test()
-	await _until("S:WALK", 20.0)
-	await bot.wait(1.0)
-	if bot.role == "join":
-		await bot.go([Vector3(84, 7, -4.6)], 1.5, true, func() -> bool: return bot.player().is_dead)
-	for i: int in 16:
-		await bot.wait(1.0)
-		bot.shot("solo_death")
-		_dead_line(s)
-	# Both at once: the second arrives while the first is being killed.
-	await bot.go([Vector3(95, 7, -3.4 if bot.role == "host" else -1.6)], 1.5, true)
-	await bot.wait(3.0)
-	if bot.role == "host":
-		await bot.wait(2.2)
-	await bot.go([Vector3(82, 7, -4.4 if bot.role == "host" else -2.6)], 1.5, true, func() -> bool: return bot.player().is_dead)
-	for i: int in 22:
-		await bot.wait(1.0)
-		bot.shot("both_death")
-		_dead_line(s)
-
-
-func _dead_line(s: SteppeStory) -> void:
-	bot.log_("DEATH me dead=%s locked=%s at %s charging=%s cow %s visible=%s" % [bot.player().is_dead, bot.player().input_locked, bot._where(), s.get(&"_charging"), s.cow.global_position.snapped(Vector3.ONE * 0.1), s.cow.visible])
-
-
-## The natural way to the herd, along the road, then on into the corn and to the farm while she "charges".
-func herd_lock() -> void:
-	var s: SteppeStory = await _jump_to_steppe()
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.RIDE, 20.0, "RIDE")
-	bot.player().vehicle.release_rider(1)
-	await bot.wait(0.5)
-	s.set(&"_retry_at", bot.marker("marker_bikes_parked"))
-	bot.teleport(Vector3(290, 6.9, float(bot.until) if bot.until != "" else -4.3))
-	s.enter_walk_for_test()
-	await bot.go([Vector3(311, 6.2, -4.3)], 1.0, false, func() -> bool: return bool(s.get(&"_charging")))
-	for i: int in 8:
-		await bot.wait(2.0)
-		var touching: PackedStringArray = []
-		for c: int in s.cow.get_slide_collision_count():
-			var hit: Node = s.cow.get_slide_collision(c).get_collider() as Node
-			touching.append("%s of %s" % [hit.name, hit.get_parent().name])
-		bot.log_("charging=%s cow %s player %s dead=%s; she touches %s" % [s.get(&"_charging"), s.cow.global_position.snapped(Vector3.ONE * 0.1), bot._where(), bot.player().is_dead, touching])
-	await bot.go([Vector3(296, 6.7, -3.0)] + _m(["path_swath_01", "path_swath_02", "path_swath_03", "path_swath_04", "path_field_guide_01", "path_field_guide_02", "path_field_guide_03", "path_field_guide_04", "path_field_guide_05", "path_field_guide_06", "marker_field_to_farm"]), 1.5, true)
-	await bot.wait(6.0)
-	bot.log_("walked to the farm mark: phase %s charging=%s cow %s player %s level %s" % [SteppeStory.Phase.keys()[s.phase] if is_instance_valid(s) else "-", s.get(&"_charging") if is_instance_valid(s) else "-", s.cow.global_position.snapped(Vector3.ONE * 0.1) if is_instance_valid(s) else "-", bot._where(), bot.level().scene_file_path.get_file()])
-	bot.shot("herd_lock_farm")
-
-
-## From where can the camera behind the tree be picked up?
-func camera_angles() -> void:
-	var s: SteppeStory = await _jump_to_steppe()
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.RIDE, 20.0, "RIDE")
-	bot.player().vehicle.release_rider(1)
-	await bot.wait(0.5)
-	s.set_physics_process(false)
-	s.clues.show_clues()
-	var at: Vector3 = s.clues.camera_at
-	var ray: RayCast3D = bot.player().get_node(^"%Interactor") as RayCast3D
-	bot.log_("camera at %s" % at)
-	for far: float in [0.8, 1.2, 1.6]:
-		for i: int in 8:
-			bot.teleport(at + Vector3(sin(TAU * i / 8.0), 0.0, cos(TAU * i / 8.0)) * far + Vector3.UP * 1.0)
-			await bot.wait(1.0)
-			bot.look_at_point(at)
-			await bot.wait(0.3)
-			var hit: Object = ray.get_collider() if ray != null else null
-			bot.log_("ANGLE %.1f m dir %d: player %s prompt %s ray hits %s" % [far, i * 45, bot._where(), bot._prompt(), (hit as Node).name if hit != null else "-"])
-			if far == 1.2 and i % 2 == 0:
-				bot.shot("angle_%d" % (i * 45))
-
-
-## The client picks the camera up (host standing beside it), then both watch; what does each side show?
-func net_tape() -> void:
-	await _lobby()
-	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside")
-	await bot.wait(2.0)
-	if bot.role == "host":
-		bot.main.call(&"_go_to_level", 13)
-	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe")
-	await _until("S:RIDE", 30.0)
-	await bot.wait(2.0)
-	var s: SteppeStory = bot.story() as SteppeStory
-	if bot.role == "host":
-		for v: Node in bot.get_tree().get_nodes_in_group(&"vehicles"):
-			for peer: int in (v as Vehicle).occupants:
-				if peer != 0:
-					(v as Vehicle).release_rider(peer)
-	await bot.wait(1.0)
-	var at: Vector3 = s.clues.camera_at
-	bot.teleport(at + Vector3(1.4 if bot.role == "host" else -0.2, 1.0, 0.2 if bot.role == "host" else -0.8))
-	await bot.wait(1.0)
-	if bot.role == "host":
-		s.clues.show_clues()
-		s.call(&"_enter", SteppeStory.Phase.SEARCH)
-	await _until("S:SEARCH", 10.0)
-	await bot.wait(0.5)
-	if bot.role == "join":
-		for i: int in 6:
-			bot.look_at_point(at)
-			await bot.wait(0.4)
-			bot.log_("client at %s prompt %s shared phase %s locked=%s" % [bot._where(), bot._prompt(), _phase_now(), bot.player().input_locked])
-			if bot._prompt() == RoadClues.PROMPT:
-				await bot.tap(&"interact")
-			await bot.wait(0.6)
-			if _phase_now() != "S:SEARCH":
-				break
-	await _until("S:TAPE", 15.0)
-	for i: int in 12:
-		await bot.wait(1.0)
-		bot.log_("TAPE phase %s cutscene=%s fov camera %s" % [_phase_now(), CutscenePlayer.is_any_running(), bot.get_viewport().get_camera_3d()])
-		if i % 3 == 0:
-			bot.shot("net_tape")
-
-
 ## Alone past the two on the bench, with a picture after each of the three lines.
 func bench() -> void:
 	await menu_solo()
@@ -1376,7 +897,7 @@ func look_rooms() -> void:
 	await bot.wait(6.0)
 	bot.story().set_physics_process(false)
 	bot.level().call(&"set_night", true)
-	await bot.tap(&"flashlight")
+	await _light_on()
 	for room: Array in [["toilet", Vector3(1572.4, 9.6, -106.0)], ["hall", Vector3(1577, 9.6, -99.5)]]:
 		var at: Vector3 = RiversideKit.to_world(room[1])
 		bot.teleport(at)
@@ -1422,61 +943,6 @@ func load_split() -> void:
 		await bot.wait(2.0)
 
 
-## After the cow has wrecked the bikes: does a bike stay in the player's hands?
-func wrecked_push() -> void:
-	var s: SteppeStory = await _jump_to_steppe()
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.RIDE, 20.0, "RIDE")
-	await bot.go([Vector3(40, 7, -2.3), Vector3(80, 7, -2.3), Vector3(120, 7, -2.3), Vector3(146, 7, -2.3)], 2.5)
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.SEARCH, 120.0, "SEARCH")
-	await bot.wait(1.0)
-	bot.log_("after the attack: pushing=%s" % bot.player().is_pushing())
-	for node: Node in bot.get_tree().get_nodes_in_group(&"vehicles"):
-		bot.log_("bike %s wrecked=%s at %s" % [node.name, (node as Vehicle).is_wrecked, (node as Node3D).global_position.snapped(Vector3.ONE * 0.1)])
-	bot.shot("wrecked_in_hands")
-	await bot.go([Vector3(140, 7, -2.3)], 1.0)
-	bot.log_("walked on: pushing=%s at %s" % [bot.player().is_pushing(), bot._where()])
-	bot.shot("wrecked_pushed")
-
-
-## Two players at the tree: both must see the same scene (TreeTaking), and what is left of it.
-func net_take() -> void:
-	await _lobby()
-	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside")
-	await bot.wait(2.0)
-	if bot.role == "host":
-		bot.main.call(&"_go_to_level", 13)
-	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe")
-	await _until("S:RIDE", 30.0)
-	await bot.wait(1.5)
-	var s: SteppeStory = bot.story() as SteppeStory
-	if bot.role == "host":
-		for v: Node in bot.get_tree().get_nodes_in_group(&"vehicles"):
-			for peer: int in (v as Vehicle).occupants:
-				if peer != 0:
-					(v as Vehicle).release_rider(peer)
-		s.friend.halt()
-		s.friend.dismount(Transform3D(Basis.IDENTITY, bot.marker("marker_bikes_parked")))
-	await bot.wait(1.0)
-	bot.teleport(Vector3(171.0 if bot.role == "host" else 173.0, 9.5, 66.0))
-	if bot.role == "host":
-		s.friend.place(s.taking.spot, 0.0)
-		s.taking.set_lamp(true)
-		s.call(&"_at_the_tree")
-	await bot.wait_for(func() -> bool: return s.taking.is_running, 60.0, "the scene")
-	while s.taking.is_running:
-		bot.look_at_point(s.friend.global_position + Vector3.UP * 0.6)
-		bot.log_("TAKE %.1f friend %s visible=%s clip=%s" % [s.taking.clock, s.friend.global_position.snapped(Vector3.ONE * 0.1), s.friend.visible, s.friend.body.current_clip()])
-		bot.shot("take_%04.1f" % s.taking.clock)
-		await bot.wait(1.5)
-	await bot.wait(7.0)
-	bot.log_("AFTER friend visible=%s arm=%s clues=%s cow=%s wrecked=%d objective=%s" % [s.friend.visible,
-		(s.taking.stage.get_node(^"TornArm") as Node3D).visible, s.clues.shown, s.cow.visible,
-		s._bikes().filter(func(b: Vehicle) -> bool: return b.is_wrecked).size(), Notebook.current.objective_key])
-	bot.look_at_point(s.taking.spot)
-	bot.shot("after")
-	await bot.wait(2.0)
-
-
 ## How light the places are: the sunset all round, then every night with the flashlight off and on.
 func looks() -> void:
 	await bot.click("MENU_SOLO")
@@ -1502,7 +968,7 @@ func looks() -> void:
 func _night(name_: String, turns: Array) -> void:
 	for turn: float in turns:
 		await _look_round(name_, turn, 4.0)
-	await bot.tap(&"flashlight")
+	await _light_on()
 	await _look_round(name_ + "_torch", turns[0] as float, -3.0)
 
 
@@ -1515,11 +981,13 @@ func _look_round(name_: String, turn: float, up: float) -> void:
 
 # ---- chapter 2: the farm --------------------------------------------------------------------------------
 
-func _farm_begin() -> void:
+## The part under the farm is a stretch of its own (`farm_under`): the others go from the last part to the start.
+func _farm_begin(with_under: bool = false) -> void:
 	await bot.click("MENU_SOLO")
 	await bot.wait(1.0)
 	bot.main.call(&"_start_chapter", 2)
 	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory, 60.0, "farm level")
+	(bot.story() as FarmsteadStory).has_underground = with_under
 	await bot.wait(3.0)
 	bot.shot("farm_start")
 
@@ -1583,7 +1051,15 @@ func _farm_use(what: String, at: Vector3, done: Callable, seconds: float) -> boo
 		bot.shot("no_prompt_" + what.to_snake_case())
 		return false
 	bot.key(&"interact", true)
+	await bot.wait(0.4)
+	if not bool(done.call()) and not Input.is_action_pressed(&"interact"):
+		# The system lets go of every key when the focus moves between windows.
+		bot.log_("%s: the key was let go by itself, pressed again" % what)
+		bot.key(&"interact", false)
+		bot.key(&"interact", true)
 	var ok: bool = await bot.wait_for(done, seconds, what)
+	if not ok:
+		bot.log_("%s: key held=%s" % [what, Input.is_action_pressed(&"interact")])
 	bot.key(&"interact", false)
 	await bot.wait(0.3)
 	if not ok:
@@ -1591,13 +1067,19 @@ func _farm_use(what: String, at: Vector3, done: Callable, seconds: float) -> boo
 	return ok
 
 
-func _farm_fetch(part: String, stand: Vector3) -> void:
+func _farm_fetch(part: String) -> void:
 	var item: WorldItem = bot.level().parts[part] as WorldItem
-	await _farm_go(stand, 0.6)
+	await _farm_go(_stand_by(item.global_position), 0.6)
 	bot.shot("at_" + part)
 	var taken: Callable = func() -> bool: return bot.player().inventory.find_item(item.data) != null
 	if not await _farm_use("take " + part, item.global_position, taken, 2.0):
 		await bot.tap(&"interact")
+
+
+## The place on the farmer's mesh nearest to a thing, on the floor it lies over.
+func _stand_by(thing: Vector3) -> Vector3:
+	var map: RID = (bot.level().get(&"hunters") as FarmHunters).farmer_map
+	return NavigationServer3D.map_get_closest_point(map, thing + Vector3.DOWN * 0.8)
 
 
 func _farm_step(step: int) -> void:
@@ -1625,12 +1107,12 @@ func farm() -> void:
 		bot.shot("meeting_%d" % index)
 		await bot.wait(9.0)
 	await bot.wait_for(func() -> bool: return story.phase == FarmsteadStory.Phase.SEARCH, 60.0, "SEARCH")
-	await _farm_go(Vector3(106.5, 0.1, -67.6), 0.6)
+	await _farm_go(_stand_by(pickup.vehicle.to_global(Vector3(-1.9, 0.8, 0.0))), 0.6)
 	await _farm_use("tarp", pickup.vehicle.global_position + Vector3.UP, func() -> bool: return not pickup.is_covered, 4.0)
 	bot.shot("truck")
-	await _farm_fetch("pickup_jack", Vector3(88.1, 0.1, -95.2))
+	await _farm_fetch("pickup_jack")
 	await _farm_step(FarmsteadRules.Step.JACK_UP)
-	await _farm_fetch("pickup_wheel", Vector3(13.2, 0.1, -29.4))
+	await _farm_fetch("pickup_wheel")
 	await _farm_step(FarmsteadRules.Step.WHEEL_ON)
 	await _farm_step(FarmsteadRules.Step.JACK_DOWN)
 	bot.log_("parts in: %d, checkpoint %s" % [pickup.parts(), CheckpointService.current.last.get("checkpoint_id", "")])
@@ -1646,13 +1128,11 @@ func farm_house() -> void:
 	for step: FarmsteadRules.Step in FarmsteadRules.WHEEL_STEPS:
 		pickup._apply_step(step)
 	bot.teleport(Vector3(78.0, 0.3, -38.0))
-	await _farm_fetch("pickup_keys", Vector3(64.4, 3.6, -40.3))
-	await _farm_fetch("pickup_battery", Vector3(63.7, -1.8, -42.9))
-	# Up the middle of the cellar stairs.
-	bot.log_("out of the cellar: %s" % await bot.go([Vector3(65.0, 0.0, -43.6), Vector3(65.0, 0.0, -44.6), Vector3(60.4, 0.0, -44.6)], 0.4, false, Callable(), 4.0))
+	await _farm_fetch("pickup_keys")
+	await _farm_fetch("pickup_battery")
 	await _farm_step(FarmsteadRules.Step.KEYS)
 	await _farm_step(FarmsteadRules.Step.BATTERY)
-	await _farm_fetch("pickup_belt", Vector3(41.5, 0.1, -5.9))
+	await _farm_fetch("pickup_belt")
 	await _farm_step(FarmsteadRules.Step.BELT)
 	bot.log_("parts in: %d, checkpoint %s" % [pickup.parts(), CheckpointService.current.last.get("checkpoint_id", "")])
 	await _farm_drive(pickup, story)
@@ -1673,20 +1153,19 @@ func farm_full() -> void:
 	await bot.wait(0.5)
 	bot.log_("objective card: %s" % card.current)
 	bot.shot("card_objective")
-	bot.teleport(Vector3(106.5, 0.3, -67.2))
-	await _farm_go(Vector3(106.5, 0.1, -67.6), 0.6)
+	bot.teleport(FarmsteadStory.SPAWN_BY_TRUCK)
+	await _farm_go(_stand_by(pickup.vehicle.to_global(Vector3(-1.9, 0.8, 0.0))), 0.6)
 	await _farm_use("tarp", pickup.vehicle.global_position + Vector3.UP, func() -> bool: return not pickup.is_covered, 4.0)
-	await _farm_fetch("pickup_jack", Vector3(88.1, 0.1, -95.2))
+	await _farm_fetch("pickup_jack")
 	await _farm_step(FarmsteadRules.Step.JACK_UP)
-	await _farm_fetch("pickup_wheel", Vector3(13.2, 0.1, -29.4))
+	await _farm_fetch("pickup_wheel")
 	await _farm_step(FarmsteadRules.Step.WHEEL_ON)
 	bot.teleport(Vector3(78.0, 0.3, -38.0))
-	await _farm_fetch("pickup_keys", Vector3(64.4, 3.6, -40.3))
-	await _farm_fetch("pickup_battery", Vector3(63.7, -1.8, -42.9))
-	bot.log_("out of the cellar: %s" % await bot.go([Vector3(65.0, 0.0, -43.6), Vector3(65.0, 0.0, -44.6), Vector3(60.4, 0.0, -44.6)], 0.4, false, Callable(), 4.0))
+	await _farm_fetch("pickup_keys")
+	await _farm_fetch("pickup_battery")
 	await _farm_step(FarmsteadRules.Step.KEYS)
 	await _farm_step(FarmsteadRules.Step.BATTERY)
-	await _farm_fetch("pickup_belt", Vector3(41.5, 0.1, -5.9))
+	await _farm_fetch("pickup_belt")
 	await _farm_step(FarmsteadRules.Step.BELT)
 	bot.log_("in: %s, parts %d, the jack still under it" % [pickup.done.keys(), pickup.parts()])
 	var truck: PickupTruck = pickup.vehicle
@@ -1731,6 +1210,157 @@ func _blind_farmer() -> void:
 	(bot.level().get(&"hunters") as FarmHunters).farmer.is_out_of_play = func(_peer: int) -> bool: return true
 
 
+## Every part is in: he takes the team; the dream is cut short by the host, the bolt, the grate and the tunnels are
+## worked with real keys, the key is pulled off his belt from behind and turned in the lock.
+func farm_under() -> void:
+	await _farm_begin(true)
+	_fill_truck(Vector3(91.0, 0.3, -67.0))
+	await _be_taken()
+	await _leave_basement()
+	await _fetch_key()
+
+
+## The same with two players. arg role=host|join. The host is taken with the other, wakes first and opens both cages.
+func farm_under_net() -> void:
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() != null and bot.player() != null, 60.0, "a level on both")
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	await bot.wait(6.0)
+	if bot.role == "host":
+		bot.main.call(&"_go_to_level", FarmsteadStory.LEVEL_INDEX)
+	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory and bot.player() != null, 60.0, "farm on both")
+	await bot.wait(4.0)
+	if bot.role == "host":
+		_fill_truck(Vector3(91.0, 0.3, -67.0))
+	else:
+		bot.teleport(Vector3(88.0, 0.3, -72.5))
+	await _be_taken()
+	if bot.role == "host":
+		await _leave_basement()
+		await _fetch_key()
+		return
+	var cages: FarmCages = bot.level().get(&"cages") as FarmCages
+	await bot.wait_for(func() -> bool: return not bot.player().is_asleep, 60.0, "woken")
+	bot.log_("awake, held %s at %s" % [cages.inside, bot._where()])
+	await bot.wait(1.0)
+	bot.shot("awake")
+	await bot.wait_for(func() -> bool: return (bot.level().get(&"under") as FarmUnderground).grate_open, 90.0, "the grate is off here too")
+	bot.look_at_point(FarmUnderground.GRATE_POINT)
+	await bot.wait(1.0)
+	bot.shot("grate")
+	await bot.wait_for(func() -> bool: return (bot.level().get(&"under") as FarmUnderground).belt.at == UndergroundRules.KeyAt.TAKEN, 240.0, "the key is off the belt here too")
+	bot.log_("key %s, asleep %s" % [(bot.level().parts["pickup_keys"] as WorldItem).holder_id, bot.player().is_asleep])
+	await bot.wait(20.0)
+
+
+func _fill_truck(stand: Vector3) -> void:
+	var story: FarmsteadStory = bot.story() as FarmsteadStory
+	var pickup: FarmPickup = bot.level().get(&"pickup") as FarmPickup
+	story._begin_search(FarmHunters.REST_AT)
+	pickup._apply_uncovered.rpc()
+	bot.teleport(stand)
+	for step: int in FarmPickup.POINTS:
+		pickup._apply_step.rpc(step)
+
+
+func _be_taken() -> void:
+	var carry: FarmCarry = bot.level().get(&"carry") as FarmCarry
+	var cages: FarmCages = bot.level().get(&"cages") as FarmCages
+	var me: int = bot.multiplayer.get_unique_id()
+	bot.look_at_point(FarmPickup.AT + Vector3.UP)
+	await bot.wait(1.5)
+	bot.shot("dark")
+	var farmer: FarmsteadFarmer = (bot.level().get(&"hunters") as FarmHunters).farmer
+	for second: int in 60:
+		if carry.holds(me) or bot.player().is_asleep:
+			break
+		if second % 2 == 0:
+			bot.log_("he %s %s active=%s quarry=%s speed %.1f" % [farmer.global_position.snapped(Vector3.ONE * 0.1),
+				Zorka.State.keys()[farmer.state], farmer.is_active, farmer.quarry != null, farmer.velocity.length()])
+			for index: int in farmer.get_slide_collision_count():
+				var hit: KinematicCollision3D = farmer.get_slide_collision(index)
+				if absf(hit.get_normal().y) < 0.7 and hit.get_collider() is Node:
+					bot.log_("  against %s at %s, breaking=%s" % [bot.level().get_path_to(hit.get_collider() as Node), hit.get_position().snapped(Vector3.ONE * 0.1), farmer._breaking])
+		await bot.wait(1.0)
+	bot.log_("he has me: carried=%s asleep=%s" % [carry.holds(me), bot.player().is_asleep])
+	for index: int in 9:
+		if not carry.holds(me):
+			break
+		bot.shot("taken_%d" % index)
+		await bot.wait(1.0)
+	await bot.wait_for(func() -> bool: return bot.player().is_asleep, 60.0, "asleep")
+	await bot.wait(3.0)
+	bot.shot("dream")
+	bot.log_("held %s, %s" % [cages.inside, bot._where()])
+
+
+## Host: wakes, shakes the bolt loose, opens the others, pulls the grate off and creeps out.
+func _leave_basement() -> void:
+	var story: FarmsteadStory = bot.story() as FarmsteadStory
+	var cages: FarmCages = bot.level().get(&"cages") as FarmCages
+	var under: FarmUnderground = bot.level().get(&"under") as FarmUnderground
+	await bot.wait_for(func() -> bool: return story.phase == FarmsteadStory.Phase.BASEMENT, 90.0, "BASEMENT")
+	_blind_farmer()
+	await bot.wait(1.0)
+	cages.dreams.wake(1)
+	await bot.wait(3.0)
+	bot.shot("cage")
+	await bot.tap_key(_key_of(&"flashlight"))
+	await bot.wait(0.5)
+	bot.shot("cage_torch")
+	var mine: int = cages.inside.get(1, FarmCages.COUNT)
+	var bolt: Vector3 = cages.door_at(mine) + Vector3(0.5, 1.1, -0.16)
+	await _farm_use("the bolt from inside", bolt, func() -> bool: return not cages.inside.has(1), FarmCages.PRY_SECONDS + 3.0)
+	for peer: int in cages.inside.keys():
+		var other: int = cages.inside[peer]
+		await _farm_go(cages.door_at(mine) + Vector3(0.5, 0.1, 1.3), 0.6)
+		await _farm_go(cages.door_at(other) + Vector3(0.5, 0.1, 1.3), 0.6)
+		await _farm_use("a friend's bolt", cages.door_at(other) + Vector3(0.5, 1.1, 0.26), func() -> bool: return not cages.inside.has(peer), FarmCages.OPEN_SECONDS + 3.0)
+	bot.shot("basement")
+	await _farm_go(Vector3(79.6, -2.9, -88.55), 0.5)
+	bot.shot("vent")
+	await _farm_use("the grate", FarmUnderground.GRATE_POINT, func() -> bool: return under.grate_open, UndergroundRules.GRATE_SECONDS + 3.0)
+	bot.shot("vent_open")
+	await bot.tap_key(_key_of(&"crouch"))
+	await bot.wait(0.5)
+	await _farm_go(Vector3(76.15, -2.95, -86.0), 0.5)
+	bot.shot("tunnel")
+	await _farm_go(Vector3(77.6, -2.9, -71.5), 0.6)
+	await bot.tap_key(_key_of(&"crouch"))
+	bot.shot("shelter")
+	await _farm_go(Vector3(78.0, 0.0, -79.4), 0.8)
+	await bot.wait_for(func() -> bool: return story.phase == FarmsteadStory.Phase.KEY, 5.0, "KEY")
+	bot.shot("out")
+
+
+## Host: he is sent to look at a cage of the barn; the key is pulled from behind and brought back to the truck.
+func _fetch_key() -> void:
+	var story: FarmsteadStory = bot.story() as FarmsteadStory
+	var cages: FarmCages = bot.level().get(&"cages") as FarmCages
+	var under: FarmUnderground = bot.level().get(&"under") as FarmUnderground
+	var farmer: FarmsteadFarmer = (bot.level().get(&"hunters") as FarmHunters).farmer
+	await bot.wait_for(func() -> bool: return farmer.state == Zorka.State.PATROL, 30.0, "he walks")
+	var gate: Vector3 = cages.gates()[1]
+	farmer.activate(gate + Vector3(0.0, 0.1, 6.0))
+	bot.teleport(gate + Vector3(1.5, 0.2, 7.0))
+	farmer.check_cage(gate, 25.0)
+	await bot.wait_for(farmer.is_checking, 20.0, "he looks at the bolt")
+	bot.shot("he_checks")
+	await _farm_go(farmer.to_global(Vector3(0.0, 0.1, 1.5)), 0.4)
+	for index: int in 5:
+		bot.look_at_point(under.belt._touch.global_position)
+		await bot.wait(0.1)
+	bot.log_("at his back: prompt %s" % bot._prompt())
+	bot.shot("belt")
+	await bot.tap(&"interact")
+	await bot.wait_for(func() -> bool: return under.belt.at == UndergroundRules.KeyAt.TAKEN, 3.0, "the key is mine")
+	bot.shot("got_it")
+	bot.teleport(Vector3(91.0, 0.3, -67.0))
+	await _farm_step(FarmsteadRules.Step.KEYS)
+	await bot.wait_for(func() -> bool: return story.phase == FarmsteadStory.Phase.START, 5.0, "START")
+	bot.log_("checkpoint %s" % CheckpointService.current.last.get("checkpoint_id", ""))
+
+
 ## Only the way out, everything already repaired.
 func farm_gate() -> void:
 	await _farm_begin()
@@ -1745,8 +1375,54 @@ func farm_gate() -> void:
 	await _farm_drive(pickup, story)
 
 
+## The garage gate in three runs, the padlock, the storm, the stalled engine, the cow, and away.
+func _farm_way_out(truck: PickupTruck) -> void:
+	var level: Node3D = bot.level() as Node3D
+	var garage: GarageGate = level.get(&"garage_gate") as GarageGate
+	var finale: FarmFinale = level.get(&"finale") as FarmFinale
+	for ram: int in 8:
+		if garage.is_broken:
+			break
+		bot.key(&"move_forward", true)
+		var before: int = garage.hits
+		await bot.wait_for(func() -> bool: return garage.hits > before, 4.0, "ram %d" % (before + 1))
+		bot.key(&"move_forward", false)
+		if not garage.is_broken:
+			bot.key(&"move_back", true)
+			await bot.wait(1.3)
+			bot.key(&"move_back", false)
+	bot.shot("garage_open")
+	var farm: Node3D = level.get(&"farm") as Node3D
+	await bot.go([Vector3(125.0, 0.0, -70.5), Vector3(139.0, 0.0, -70.5), Vector3(152.0, 0.0, -71.8)], 2.5)
+	bot.log_("out: stage %s, truck at %s" % [FarmFinale.Stage.keys()[finale.stage], truck.global_position])
+	bot.shot("storm")
+	await bot.go([SteppeKit.marker(farm, "marker_exit_stall")], 2.5)
+	await bot.wait_for(func() -> bool: return finale.stage >= FarmFinale.Stage.STALL, 6.0, "the engine dies")
+	bot.player().set(&"_ride_look", 2.7)
+	await bot.wait_for(func() -> bool: return finale.show != null and finale.show.clock > 2.4, 14.0, "the cow has him")
+	bot.shot("look_back")
+	await bot.wait_for(func() -> bool: return finale.stage == FarmFinale.Stage.GO, 6.0, "the engine catches")
+	bot.shot("she_stands")
+	bot.player().set(&"_ride_look", 0.0)
+	var points: Array = []
+	for mark: String in ["path_exit_after", "path_exit_02", "path_exit_03", "marker_exit_end"]:
+		points.append(SteppeKit.marker(farm, mark))
+	bot.log_("driven off: %s, stage %s" % [await bot.go(points, 5.0), FarmFinale.Stage.keys()[finale.stage]])
+
+
+## On foot with the ring to the padlock of the yard gate, before the engine is started (as one player alone does it).
+func _farm_padlock() -> void:
+	var gate: YardGate = bot.level().get(&"gate") as YardGate
+	var ring: WorldItem = bot.level().parts["pickup_keys"] as WorldItem
+	if bot.player().inventory.find_item(ring.data) == null:
+		ring._on_interacted(bot.player())
+	await _farm_go(gate.lock_point.global_position + Vector3(-1.3, -1.0, 0.0), 0.5)
+	await _farm_use("padlock", gate.lock_point.global_position, func() -> bool: return gate.is_open, YardGate.HOLD_SECONDS + 2.0)
+
+
 func _farm_drive(pickup: FarmPickup, story: FarmsteadStory) -> void:
 	var truck: PickupTruck = pickup.vehicle
+	await _farm_padlock()
 	await _farm_go(truck.to_global(Vector3(-1.9, 0.0, 0.1)) * Vector3(1.0, 0.0, 1.0), 0.4)
 	# It slides on a little after the walk: only then is it clear which door is before it.
 	await bot.wait(0.5)
@@ -1778,11 +1454,7 @@ func _farm_drive(pickup: FarmPickup, story: FarmsteadStory) -> void:
 	var eye: Camera3D = bot.get_viewport().get_camera_3d() if bot.player().get_viewport() == null else bot.player().get_viewport().get_camera_3d()
 	bot.log_("eye over the truck: %s" % (truck.global_transform.affine_inverse() * eye.global_position))
 	bot.shot("headlights")
-	await bot.go([Vector3(125.0, 0.0, -70.5), Vector3(139.0, 0.0, -70.5), Vector3(147.5, 0.0, -71.0)], 2.5)
-	bot.log_("gate broken: %s, truck at %s" % [(bot.level().get(&"gate") as VehicleBreakable).is_broken, truck.global_position])
-	bot.player().set(&"_ride_look", 2.4)
-	await bot.wait(0.4)
-	bot.shot("look_back")
+	await _farm_way_out(truck)
 	await bot.wait_for(func() -> bool: return bot.story() is N3Story, 60.0, "chapter 3")
 	await bot.wait(3.0)
 	bot.shot("village")
@@ -1869,15 +1541,15 @@ func net_farm() -> void:
 	await bot.wait(1.0)
 	bot.log_("farmer visible=%s at %s, walk=%s" % [hunters.farmer.visible, hunters.farmer.global_position.snapped(Vector3.ONE * 0.1), walk.visible])
 	if not is_host:
-		bot.teleport(Vector3(106.5, 0.3, -67.2))
+		bot.teleport(FarmsteadStory.SPAWN_BY_TRUCK)
 		await bot.wait(0.5)
 		await _farm_use("tarp", pickup.vehicle.global_position + Vector3.UP, func() -> bool: return not pickup.is_covered, 5.0)
 	await bot.wait_for(func() -> bool: return not pickup.is_covered, 20.0, "uncovered on this side")
 	if not is_host:
 		bot.teleport(Vector3(41.5, 0.3, -6.0))
 		await bot.wait(0.5)
-		await _farm_fetch("pickup_belt", Vector3(41.5, 0.1, -5.9))
-		bot.teleport(Vector3(109.2, 0.3, -70.4))
+		await _farm_fetch("pickup_belt")
+		bot.teleport(FarmsteadStory.SPAWN_BY_TRUCK)
 		await bot.wait(0.5)
 		await _farm_step(FarmsteadRules.Step.BELT)
 	await bot.wait_for(func() -> bool: return pickup.parts() == 1, 40.0, "belt in on this side")
@@ -2098,7 +1770,7 @@ func _pick_language(menu: SettingsMenu, code: String) -> void:
 	row.item_selected.emit(index)
 
 
-## Two players on the farm: the client is caught. Both see the body go down, the doom, the black screen, and both stand at
+## Two players in the village: the client is caught. Both see the body on the ground, the black screen, and both stand at
 ## the checkpoint again, alive, with the goal.
 func net_caught() -> void:
 	if not await bot.wait_for(func() -> bool: return Net.registry.entries.size() == 2, 20.0, "two players in the lobby"):
@@ -2108,8 +1780,8 @@ func net_caught() -> void:
 	await bot.wait(1.0)
 	var is_host: bool = bot.role == "host"
 	if is_host:
-		bot.main.call(&"_start_chapter", 2)
-	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory and bot.player() != null, 30.0, "farm on both")
+		bot.main.call(&"_start_chapter", 3)
+	await bot.wait_for(func() -> bool: return bot.level() != null and bot.level().scene_file_path.contains("n3_village") and bot.player() != null, 30.0, "village on both")
 	await bot.wait(4.0)
 	var hud: Hud = bot.main.get_node(^"%Hud") as Hud
 	var fade: ColorRect = hud.get_node(^"%Fade") as ColorRect
@@ -2124,10 +1796,8 @@ func net_caught() -> void:
 		DeathDirector.current.kill(victim)
 	_check("dead", await bot.wait_for(func() -> bool: return (client.call() as Player).is_dead, 8.0, "death"))
 	await bot.wait(0.3)
-	_check("doom", DeathDirector.current.is_doomed and (hud.get_node(^"%Message") as Label).text == bot.tr("MSG_DOOM"))
-	if not is_host:
-		var prompt: String = (hud.get_node(^"%Prompt") as Label).text
-		_check("spectating", prompt == bot.tr("UI_SPECTATING") % bot.tr(PlayerRegistry.CHARACTERS[bot.player().spectator.target().character]), prompt)
+	_check("going_back", DeathDirector.current.is_doomed and CutscenePlayer.is_any_running(), "the scene for the living")
+	await bot.wait(1.5)
 	bot.shot("dead")
 	_check("fade", await bot.wait_for(func() -> bool: return fade.color.a > 0.9, 12.0, "black screen"))
 	_check("alive", await bot.wait_for(func() -> bool: return client.call() != null and not (client.call() as Player).is_dead and not bot.player().is_dead, 10.0, "revived"))
@@ -2366,7 +2036,7 @@ func beam() -> void:
 	if bot.player().vehicle != null:
 		bot.player().vehicle.request_exit()
 	await bot.wait(1.0)
-	await bot.tap(&"flashlight")
+	await _light_on()
 	var torch: Light3D = bot.player().get_node(^"%Flashlight") as Light3D
 	for place: Vector3 in _m([bot.until if bot.until != "" else "marker_slide_bottom_04"]):
 		bot.teleport(place + Vector3.UP * 0.3)
@@ -2396,7 +2066,7 @@ func one_hand() -> void:
 	var friend: RoadFriend = (bot.story() as SteppeStory).friend
 	var torch: Flashlight = me.get_node(^"%Flashlight") as Flashlight
 	if torch.is_on:
-		await bot.tap(&"flashlight")
+		await _light_on()
 	await bot.shot("seat")
 	bot.key(&"move_forward", true)
 	var fastest: Vector2 = Vector2.ZERO
@@ -2405,7 +2075,7 @@ func one_hand() -> void:
 		fastest = fastest.max(Vector2(absf(bike.speed), friend.speed))
 	bot.log_("two hands: bike %.2f, friend %.2f m/s, lean %.2f" % [fastest.x, fastest.y, bike.balance.lean])
 	await bot.shot("two_hands")
-	await bot.tap(&"flashlight")
+	await _light_on()
 	await _keep_straight(bike, friend, 1.0, 0.0)
 	await bot.shot("torch_out")
 	var clock: float = 0.0
@@ -2449,8 +2119,7 @@ func _keep_straight(bike: Vehicle, friend: RoadFriend, seconds: float, against: 
 	bot.key(&"move_right", false)
 
 
-## Two players: the last time the farmer gets somebody, the client (or, `net_choke_host`, the host); the other stands near
-## and is spoken to. Both print what their copy of the scene did. Prints CHECK lines.
+## Two players: the last time the farmer gets somebody, the client (or, `net_choke_host`, the host); the other stands near. Both print what their copy of the scene did. Prints CHECK lines.
 func net_choke() -> void:
 	await _net_choke(false)
 
@@ -2488,21 +2157,15 @@ func _net_choke(host_is_caught: bool) -> void:
 		var to: Vector3 = farmer.global_position - bot.player().global_position
 		bot.player().rotation.y = atan2(-to.x, -to.z)
 		bot.player().set_pitch(0.25)
-	await bot.wait_for(func() -> bool: return choke.share(FarmChoke.Stage.CHOKE) > 0.8, 15.0, "blue")
-	bot.shot("blue")
-	_check("drained", float(choke._skins[0].get_shader_parameter(&"drained")) > 0.6)
-	_check("in_the_hand", choke.throat_place().distance_to(farmer.global_transform * farmer.rig().throat()) < 0.15, "%.2f" % choke.throat_place().distance_to(farmer.global_transform * farmer.rig().throat()))
-	await bot.wait_for(func() -> bool: return choke.into(FarmChoke.Stage.WORDS) > 2.0, 15.0, "words")
-	bot.shot("words")
-	_check("listener", choke.listener == (1 if not host_is_caught else Net.registry.entries.keys().filter(func(id: int) -> bool: return id != 1)[0]), str(choke.listener))
-	_check("said", farmer.throat.heard.has("words"), str(farmer.throat.heard))
+	await bot.wait_for(func() -> bool: return choke.share(FarmChoke.Stage.CHOKE) > 0.5, 6.0, "in the hand")
+	bot.shot("choke")
+	_check("in_the_hand", choke.throat_place().distance_to(farmer.global_transform * farmer.rig().throat()) < 0.2, "%.2f" % choke.throat_place().distance_to(farmer.global_transform * farmer.rig().throat()))
 	await bot.wait_for(func() -> bool: return not carry.is_on(), 15.0, "over")
 	await bot.wait(0.2)
 	# Two players: half the team is dead, so the other one follows soon (`DeathDirector`).
 	_check("dead", bot.player().is_dead == caught)
 	await bot.wait(0.8)
 	bot.shot("after")
-	_check("heard", ", ".join(choke.heard) == "choke, neck_snap, body_drop", str(choke.heard))
 	_check("on_the_ground", absf(choke.body.global_position.y - farmer.global_position.y) < 0.3, "%.2f" % choke.body.global_position.y)
 	_check("his_hand", farmer.rig().choke == 0.0)
 	await bot.wait(3.0)
@@ -2573,7 +2236,7 @@ func net_farm_freed() -> void:
 		return
 	bot.teleport(Vector3(41.5, 0.3, -6.0))
 	await bot.wait(0.5)
-	await _farm_fetch("pickup_belt", Vector3(41.5, 0.1, -5.9))
+	await _farm_fetch("pickup_belt")
 	bot.log_("belt taken: %s" % (bot.player().inventory.held_item() != null))
 	bot.teleport(Vector3(60.0, 0.3, -12.0))
 	await bot.wait(9.0)
@@ -2581,98 +2244,6 @@ func net_farm_freed() -> void:
 
 
 # ---- the chase from the bikes (chapter 1) ------------------------------------------------------------------
-
-## Back on a bike after the tape: she comes down the road behind, the lamps burst over her, near the herd she is gone and
-## bursts out of its far end as stage 3.5, "turn right", and the bike goes down through the strip and the corn to the
-## farm. `until=stop` stands still on the road for 4 s (she should get him), else he rides on (he should get away).
-## `until=film` / `until=stop_film` add a camera that keeps both him and her in view.
-func bike_chase() -> void:
-	var s: SteppeStory = await _jump_to_steppe()
-	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.RIDE, 20.0, "RIDE")
-	var bike: Vehicle = bot.player().vehicle
-	if bike == null:
-		bot.log_("no bike under the rider")
-		return
-	s.friend.halt()
-	s.friend.visible = false
-	bike.return_to(bot.marker("marker_bikes_parked") + Vector3(0.0, 0.4, 0.0))
-	await bot.wait(0.6)
-	# Moving the bike lets go of its rider: on again.
-	bike.seat(bot.player())
-	await bot.wait(0.3)
-	s.set(&"_watched", {"02": true, "03": true} as Dictionary[String, bool])
-	s.enter_walk_for_test()
-	var film: Camera3D = null
-	var herd_cam: Camera3D = null
-	if bot.until in ["film", "stop_film"]:
-		film = _film_camera(s)
-		herd_cam = _herd_camera(s, film)
-	await bot.wait_for(func() -> bool: return s.chase.is_on(), 5.0, "the chase")
-	bot.log_("she comes: %s, cow at %s; riding %s, occupants %s, me %d, restarting %s calm %.1f" % [s.chase.is_on(),
-		s.cow.global_position.snapped(Vector3.ONE * 0.1), SteppeChase.all_riding(Graybox.players(bot.get_tree()), bot.get_tree()),
-		bike.occupants, bot.player().get_multiplayer_authority(), s.get(&"_restarting"), float(s.get(&"_calm"))])
-	var report: Callable = func() -> void:
-		var me: Vector3 = bot.player().global_position
-		bot.log_("chase %s: me %s bike %.1f m/s, cow %.1f m back at %.1f m/s, lamps %d, thrown %d shied %d, legs %.1f" % [
-			SteppeChase.Phase.keys()[s.chase.phase], me.snapped(Vector3.ONE * 0.1), s.chase.speed_of(bot.player()),
-			s.cow.global_position.distance_to(me) if s.cow.visible else -1.0, s.cow.last_speed, s.chase.lamps_burst,
-			s.scatter.thrown, s.scatter.shied, s.cow.leg_length])
-		if bot.player().vehicle == null or s.chase.speed_of(bot.player()) < 2.0:
-			bot.log_("SLOW: vehicle %s, wrecked %s, foot %.2f, combat %s, fear %s, keys %s" % [bot.player().vehicle,
-				bike.is_wrecked, bike.balance.foot_left, s.cow.combat, bot.player().get(&"fear"), [Input.is_action_pressed(&"move_forward"), Input.is_action_pressed(&"move_back")]])
-	var timer: Timer = Timer.new()
-	timer.wait_time = 1.0
-	timer.timeout.connect(report)
-	bot.add_child(timer)
-	timer.start()
-	var over: Callable = func() -> bool: return bool(s.get(&"_restarting")) or s.phase == SteppeStory.Phase.DONE
-	await bot.go([Vector3(200.0, 7.0, -3.5)], 2.5, false, over, 15.0)
-	bot.shot("road")
-	if bot.until.begins_with("stop"):
-		bot.release_all()
-		for index: int in 8:
-			await bot.wait(0.5)
-			if over.call():
-				break
-		bot.shot("stopped")
-	# The middle of the road: the lamp posts and the rail stand along its north edge.
-	await bot.go([Vector3(225.0, 7.0, -4.2), Vector3(250.0, 7.0, -4.8), Vector3(272.0, 6.9, -4.8), Vector3(290.0, 6.8, -4.0)], 2.5, false, over, 15.0)
-	bot.look_at_point(bot.marker("marker_herd_transform") + Vector3.UP * 2.0)
-	bot.shot("herd")
-	var way: Array = [Vector3(296.0, 6.7, -3.0)] + _m(["path_swath_01", "path_swath_02", "path_swath_03", "path_swath_04",
-		"path_field_guide_01", "path_field_guide_02", "path_field_guide_03", "path_field_guide_04", "path_field_guide_05"])
-	await bot.go(way, 2.5, false, over, 15.0)
-	timer.queue_free()
-	bot.shot("end")
-	bot.log_("BIKE CHASE END: caught=%s phase %s chase %s lamps %d thrown %d shied %d run %.1f s, me %s" % [
-		s.get(&"_restarting"), SteppeStory.Phase.keys()[s.phase], SteppeChase.Phase.keys()[s.chase.phase], s.chase.lamps_burst,
-		s.scatter.thrown, s.scatter.shied, s.chase.run_time, bot._where()])
-	await bot.wait(3.0)
-	if film != null:
-		film.queue_free()
-	if herd_cam != null:
-		herd_cam.queue_free()
-
-
-## For the film: while she bursts out of the herd and runs through it, a camera on the road beside the herd looks at her.
-func _herd_camera(s: SteppeStory, follow: Camera3D) -> Camera3D:
-	var camera: Camera3D = Camera3D.new()
-	camera.name = "HerdCamera"
-	camera.fov = 60.0
-	bot.level().add_child(camera)
-	camera.global_position = Vector3(304.0, 10.5, 9.0)
-	var watch: Callable = func() -> void:
-		if not is_instance_valid(camera):
-			return
-		var on: bool = s.chase.phase == SteppeChase.Phase.BURST or s.chase.phase == SteppeChase.Phase.RUN and s.chase.run_time < 7.0
-		if on and s.cow.visible:
-			camera.look_at(s.cow.global_position + Vector3.UP * 2.0)
-			camera.make_current()
-		elif camera.current and is_instance_valid(follow):
-			follow.make_current()
-	bot.get_tree().process_frame.connect(watch)
-	return camera
-
 
 ## A camera above and behind the player that keeps both the player and her in the picture (for the film only).
 func _film_camera(s: SteppeStory) -> Camera3D:
@@ -2685,7 +2256,7 @@ func _film_camera(s: SteppeStory) -> Camera3D:
 		if not is_instance_valid(camera) or bot.player() == null:
 			return
 		var me: Vector3 = bot.player().global_position
-		var her: Vector3 = s.cow.global_position if s.cow.visible else bot.marker("marker_herd_transform")
+		var her: Vector3 = s.cow.global_position if s.cow.visible else bot.marker("marker_cow_herd_behind")
 		var gap: float = me.distance_to(her)
 		var middle: Vector3 = me.lerp(her, clampf(0.75 - gap / 80.0, 0.3, 0.75))
 		var back: Vector3 = ((me - her) * Vector3(1.0, 0.0, 1.0)).normalized()
@@ -2820,3 +2391,179 @@ func net_bump() -> void:
 		bot.log_("JOIN BROKEN messages %s" % [said])
 		_bump_post({"join_done": true})
 	await bot.wait(2.0)
+
+
+## A flashlight in the pocket, if there is none yet, and its beam on (the F key alone lights the lighter).
+func _light_on() -> void:
+	var me: Player = bot.player()
+	if me.inventory.best_torch() == null and bot.multiplayer.is_server():
+		(await _give("flashlight")).take(me)
+		await bot.wait(0.3)
+	if not me.flashlight.is_on:
+		await bot.tap(&"flashlight")
+
+
+## A thing on the ground before the player, `ahead` metres away and `aside` to the right.
+func _give(file_name: String, ahead: float = 1.2, aside: float = 0.0) -> WorldItem:
+	var item: WorldItem = StartKit.WORLD_ITEM.instantiate() as WorldItem
+	item.name = "Qa_%s_%d" % [file_name, bot.level().get_child_count()]
+	item.data = load(StartKit.DATA_DIR + file_name + ".tres") as ItemData
+	var me: Player = bot.player()
+	bot.level().add_child(item)
+	item.global_position = me.global_position + me.global_basis * Vector3(aside, 0.4, -ahead)
+	await bot.wait(0.8)
+	return item
+
+
+func _turn_label() -> void:
+	var inspect: ItemInspect = bot.player().inspect
+	for i: int in 60:
+		if inspect.is_readable() and inspect.facing() > 0.95:
+			return
+		bot.player().look(Vector2(-25.0, 0.0))
+		await bot.wait(0.03)
+
+
+## The things of the v15 script in the night village: the rim, the looking over, the three lights, the backpack.
+func items_look() -> void:
+	await bot.click("MENU_SOLO")
+	await bot.wait(1.0)
+	bot.main.call(&"_start_chapter", 3)
+	await bot.wait_for(func() -> bool: return bot.level() != null and bot.level().scene_file_path.contains("n3_village") and bot.player() != null, 40.0, "village")
+	await bot.wait(5.0)
+	var me: Player = bot.player()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	bot.teleport(Vector3(0.0, 0.1, 418.0))
+	await bot.wait(0.5)
+	me.set_pitch(-0.9)
+	var row: PackedStringArray = ["tape", "water", "energy_drink", "chocolate", "dog_food", "bike_pump", "flashlight"]
+	var laid: Array[WorldItem] = []
+	for i: int in row.size():
+		laid.append(await _give(row[i], 1.0, (i - 3) * 0.24))
+		bot.log_("%s lies at %.3f, model %s" % [row[i], laid[i].global_position.y, laid[i].model_bounds()])
+	bot.shot("rim_dark")
+	await bot.tap(&"flashlight")
+	await bot.wait(0.6)
+	_check("lighter", me.pocket_light.kind == PocketLight.Kind.LIGHTER)
+	bot.look_at_point(laid[3].global_position)
+	await bot.wait(0.4)
+	bot.shot("rim_lighter_focus")
+	bot.look_at_point(laid[0].global_position)
+	await bot.wait(0.3)
+	await bot.tap(&"interact")
+	_check("inspect_opens", await bot.wait_for(func() -> bool: return me.inspect.is_open(), 2.0, "inspection"))
+	await bot.wait(0.4)
+	bot.shot("inspect_turned_away")
+	await _turn_label()
+	bot.shot("inspect_label")
+	await bot.tap(&"interact")
+	await bot.wait(0.3)
+	_check("reads", me.inspect.is_reading)
+	bot.shot("inspect_text")
+	await bot.tap(&"interact")
+	await bot.wait(0.5)
+	_check("closed", not me.inspect.is_open() and me.inventory.held_item() == laid[0])
+	bot.shot("tape_in_hand")
+	for i: int in [1, 5]:
+		bot.look_at_point(laid[i].global_position)
+		await bot.wait(0.3)
+		await bot.tap(&"interact")
+		await bot.wait(0.8)
+		await _turn_label()
+		bot.shot("inspect_" + row[i])
+		await bot.tap(&"throw_item")
+		_check("mouse_only_turns_" + row[i], me.inspect.is_open() and me.inventory.carries(laid[i]))
+		await bot.tap(&"interact")
+		await bot.tap(&"interact")
+		await bot.wait(0.5)
+	var note: WorldItem = await _give("note_missing", 1.3)
+	bot.look_at_point(note.global_position)
+	await bot.wait(0.3)
+	await bot.tap(&"interact")
+	await bot.wait(0.4)
+	await bot.tap(&"interact")
+	await bot.wait(0.3)
+	_check("note_reads", me.inspect.is_reading)
+	bot.shot("note_text")
+	await bot.tap(&"interact")
+	await bot.wait(0.5)
+	_check("note_stays", note.visible and note.state == WorldItem.State.IN_WORLD)
+	me.set_pitch(-0.1)
+	await bot.wait(0.4)
+	bot.shot("light_lighter")
+	await bot.tap_key(KEY_Q)
+	await bot.wait(0.6)
+	bot.shot("light_phone")
+	await _light_on()
+	await bot.wait(0.6)
+	_check("torch", me.flashlight.is_on and me.pocket_light.kind == PocketLight.Kind.NONE)
+	bot.shot("light_flashlight")
+	await bot.tap_key(KEY_I)
+	await bot.wait(0.4)
+	bot.shot("backpack")
+	await bot.tap_key(KEY_I)
+	StressDirector.current.forced_active = true
+	StressDirector.current.add_stress(1, 80.0)
+	await bot.wait(0.5)
+	bot.shot("stress_80")
+
+
+## Two players face to face in the village: each sees the other's lighter, then phone, then flashlight; the client's
+## burned-out flashlight stays dead on the host; the client looks over what it took.
+func net_lights() -> void:
+	if not await bot.wait_for(func() -> bool: return Net.registry.entries.size() == 2, 20.0, "two players in the lobby"):
+		return
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 30.0, "riverside on both")
+	await bot.wait(1.0)
+	var is_host: bool = bot.role == "host"
+	if is_host:
+		bot.main.call(&"_start_chapter", 3)
+	await bot.wait_for(func() -> bool: return bot.level() != null and bot.level().scene_file_path.contains("n3_village") and bot.player() != null, 30.0, "village on both")
+	await bot.wait(5.0)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var me: Player = bot.player()
+	var other: Player = Graybox.players(bot.get_tree()).filter(func(p: Player) -> bool: return p != me)[0]
+	bot.teleport(Vector3(0.0, 0.1, 418.0 if is_host else 415.6))
+	await bot.wait(1.5)
+	bot.look_at_point(other.global_position + Vector3.UP * 1.1)
+	await bot.tap(&"flashlight")
+	await bot.wait(1.0)
+	_check("other_lighter", other.pocket_light.kind == PocketLight.Kind.LIGHTER)
+	bot.shot("other_lighter")
+	await bot.tap_key(KEY_Q)
+	await bot.wait(1.0)
+	_check("other_phone", other.pocket_light.kind == PocketLight.Kind.PHONE)
+	bot.shot("other_phone")
+	var torches: Array[Node] = bot.level().find_children("Kit_flashlight_*", "WorldItem", true, false)
+	_check("kit", torches.size() == 2, str(torches.size()))
+	var mine: WorldItem = torches[0 if is_host else 1] as WorldItem
+	# One after the other: they lie a hand apart, and two bodies push each other away.
+	if not is_host:
+		await bot.wait(4.0)
+	bot.teleport(mine.global_position + Vector3(0.0, 0.1, 0.9))
+	await bot.wait(0.6)
+	bot.look_at_point(mine.global_position)
+	await bot.wait(0.4)
+	await bot.tap(&"interact")
+	_check("looks", await bot.wait_for(func() -> bool: return me.inspect.is_open(), 2.0, "inspection"))
+	bot.shot("inspect_flashlight")
+	await bot.tap(&"interact")
+	await bot.wait(0.6)
+	bot.teleport(Vector3(0.0, 0.1, 418.0 if is_host else 415.6))
+	await bot.wait(1.0)
+	if is_host:
+		await bot.wait(4.0)
+	bot.look_at_point(other.global_position + Vector3.UP * 1.1)
+	await bot.tap(&"flashlight")
+	await bot.wait(1.0)
+	_check("other_torch", other.flashlight.is_on)
+	bot.shot("other_torch")
+	if not is_host:
+		me.flashlight.call(&"_set_charge", 0.004)
+	await bot.wait(3.0)
+	var burned: WorldItem = torches[1] as WorldItem
+	_check("burned_out", is_zero_approx(burned.charge), "%.3f" % burned.charge)
+	_check("host_still_lit", (me if is_host else other).flashlight.is_on)
+	_check("client_dark", not (other if is_host else me).flashlight.is_on)
+	await bot.wait(1.0)

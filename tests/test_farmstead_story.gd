@@ -47,7 +47,8 @@ func test_the_rules_of_the_repair() -> void:
 	assert_eq(FarmsteadRules.refusal(step.JACK_DOWN, {step.JACK_UP: true}), "F2_MSG_ON_FIRST")
 	assert_eq(FarmsteadRules.refusal(step.BELT, {}), "", "the parts go in in any order")
 	assert_eq(FarmsteadRules.parts_in({step.WHEEL_ON: true}).size(), 0, "a wheel on the jack is not in yet")
-	assert_eq(FarmsteadRules.corn_at(_level.spawn_point), FarmsteadRules.Corn.SAFE)
+	assert_eq(FarmsteadRules.corn_at(_level.gap_point), FarmsteadRules.Corn.SAFE)
+	assert_eq(_level.hunters.corn_for(_player), FarmsteadRules.Corn.SAFE, "on the way in the field is not hers")
 	assert_eq(FarmsteadRules.corn_at(Vector3(76.0, 0.0, 20.0)), FarmsteadRules.Corn.WARNING)
 	assert_eq(FarmsteadRules.corn_at(Vector3(76.0, 0.0, 30.0)), FarmsteadRules.Corn.DEADLY)
 	assert_gt(FarmsteadRules.by_parts(FarmsteadRules.LOOK_EVERY, 0), FarmsteadRules.by_parts(FarmsteadRules.LOOK_EVERY, 4))
@@ -57,7 +58,7 @@ func test_every_text_of_the_chapter_is_translated() -> void:
 	var before: String = TranslationServer.get_locale()
 	for locale: String in ["en", "ru"]:
 		TranslationServer.set_locale(locale)
-		for key: String in ["F2_GRP_IN_BATTERY", "F2_GRP_IN_WHEEL", "F2_GRP_IN_BELT", "F2_GRP_IN_KEYS", "F2_NOTE_TEXT", "F2_MSG_CAGE", "F2_MSG_CAGE_WAIT", "F2_MSG_FRIEND_CAGED", "F2_FARMER", "F2_IT_NO_MORE", "F2_MSG_CORN"]:
+		for key: String in ["F2_GRP_IN_BATTERY", "F2_GRP_IN_WHEEL", "F2_GRP_IN_BELT", "F2_GRP_IN_KEYS", "F2_GRP_IN_FUEL", "F2_OBJ_IN", "F2_OBJ_LOOK", "F2_OBJ_OUT", "F2_OBJ_KEY", "F2_PROMPT_FUEL", "F2_HINT_FIND_FUEL", "F2_NOTE_TEXT", "F2_MSG_CAGE", "F2_MSG_CAGE_WAIT", "F2_MSG_FRIEND_CAGED", "F2_FARMER", "F2_IT_NO_MORE", "F2_MSG_CORN"]:
 			assert_ne(tr(key), key, "%s %s" % [locale, key])
 	TranslationServer.set_locale(before)
 
@@ -66,6 +67,15 @@ func test_the_man_with_the_sack_crosses_the_yard_and_then_the_farmer_walks() -> 
 	assert_false(_level.hunters.farmer.is_active, "nobody hunts before the meeting")
 	_player.global_position = Vector3(76.0, 0.3, -3.0)
 	await wait_physics_frames(4)
+	assert_eq(_story().phase, FarmsteadStory.Phase.LOOK, "nobody is at home")
+	assert_false(_level.walk.visible or _level.hunters.farmer.is_active)
+	_player.global_position = FarmPickup.AT + Vector3(-3.0, 0.3, 0.5)
+	_level.pickup._apply_uncovered()
+	await wait_physics_frames(4)
+	assert_eq(_story().phase, FarmsteadStory.Phase.LOOK, "the tarp alone does not call him")
+	_level.pickup.vehicle.occupants[0] = 1
+	await wait_physics_frames(4)
+	_level.pickup.vehicle.occupants[0] = 0
 	assert_eq(_story().phase, FarmsteadStory.Phase.MEETING)
 	assert_true(_level.walk.visible)
 	_level.walk._walked = SackWalk.length()
@@ -73,6 +83,25 @@ func test_the_man_with_the_sack_crosses_the_yard_and_then_the_farmer_walks() -> 
 	assert_eq(_story().phase, FarmsteadStory.Phase.SEARCH)
 	assert_true(_level.hunters.farmer.is_active)
 	assert_false(_level.walk.visible)
+
+
+## With a node for the part under the ground the last part calls for it, and the key put back opens the drive out.
+func test_the_part_under_the_ground_lies_between_the_last_part_and_the_start() -> void:
+	_story().has_underground = true
+	watch_signals(_story())
+	_story()._begin_search(FarmHunters.REST_AT)
+	_level.pickup._apply_uncovered()
+	for step: FarmsteadRules.Step in FarmsteadRules.Step.values():
+		_level.pickup._apply_step(step)
+	assert_eq(_story().phase, FarmsteadStory.Phase.CAPTURE)
+	assert_signal_emitted(_story(), "all_parts_in")
+	_story().captured_all()
+	assert_eq(_story().phase, FarmsteadStory.Phase.BASEMENT)
+	assert_false(_level.pickup.done.has(FarmsteadRules.Step.KEYS), "he has taken the key")
+	_story().out_of_basement()
+	assert_eq(_story().phase, FarmsteadStory.Phase.KEY)
+	_level.pickup._apply_step(FarmsteadRules.Step.KEYS)
+	assert_eq(_story().phase, FarmsteadStory.Phase.START)
 
 
 func test_the_way_of_the_sack_is_clear_of_walls() -> void:
@@ -95,7 +124,7 @@ func test_the_farmer_finds_a_way_to_every_place() -> void:
 		if into.size() > 1:
 			assert_lt(into[into.size() - 1].distance_to(spot), 0.5, "cowshed %s" % spot)
 	for mark: String in ["farmer_patrol_01", "farmer_patrol_05", "farmer_patrol_07", "farmer_patrol_11", "farmer_patrol_13", "marker_bedroom_door",
-			"marker_cellar_hatch", "marker_friend_body", "item_fanbelt", "item_jack", "item_spare_wheel_spot"]:
+			"marker_cellar_hatch", "marker_friend_body", "part_spawn_fanbelt_01", "part_spawn_jack_01", "part_spawn_wheel_01"]:
 		var to: Vector3 = SteppeKit.marker(_level.farm, mark)
 		var way: PackedVector3Array = NavigationServer3D.map_get_path(map, FarmHunters.REST_AT, to, true)
 		assert_gt(way.size(), 1, mark)
@@ -118,14 +147,16 @@ func test_the_farmer_gets_over_the_threshold_into_the_house() -> void:
 
 
 func test_the_whole_repair_the_third_crank_and_the_gate_end_the_chapter() -> void:
+	# Without the part under the ground (test_farm_under.gd): from the last part straight to the start.
+	_story().has_underground = false
 	_story()._begin_search(FarmHunters.REST_AT)
 	_level.hunters.farmer.is_out_of_play = func(_who: int) -> bool: return true
 	_player.global_position = FarmPickup.AT + Vector3(0.0, 0.3, 3.0)
 	_level.pickup._apply_uncovered()
-	for step: FarmsteadRules.Step in [FarmsteadRules.Step.BELT, FarmsteadRules.Step.KEYS, FarmsteadRules.Step.BATTERY,
+	for step: FarmsteadRules.Step in [FarmsteadRules.Step.FUEL, FarmsteadRules.Step.BELT, FarmsteadRules.Step.KEYS, FarmsteadRules.Step.BATTERY,
 			FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.WHEEL_ON, FarmsteadRules.Step.JACK_DOWN]:
 		await _install(step)
-	assert_eq(_level.pickup.parts(), 4)
+	assert_eq(_level.pickup.parts(), 5)
 	assert_eq(_story().phase, FarmsteadStory.Phase.START)
 	var truck: PickupTruck = _level.pickup.vehicle
 	_player.global_position = truck.to_global(Vector3(-1.6, 0.2, -0.1))
@@ -141,7 +172,12 @@ func test_the_whole_repair_the_third_crank_and_the_gate_end_the_chapter() -> voi
 	var farmer: FarmsteadFarmer = _level.hunters.farmer
 	farmer.global_position = FarmPickup.AT + Vector3(0.0, 0.1, 6.0)
 	await wait_physics_frames(2)
-	assert_true(_level.gate.try_break(9.0), "the gate gives way")
+	for ram: int in GarageGate.HITS:
+		_level.garage_gate._apply_hits(ram + 1, true)
+	_level.gate.open()
+	await wait_physics_frames(3)
+	assert_false(farmer.is_at_the_last(), "with the truck still by the garage he does not run ahead to the gate")
+	truck.global_position = Vector3(141.5, 0.3, -70.0)
 	await wait_seconds(2.0)
 	assert_gt(farmer.global_position.x, FarmPickup.AT.x + 5.0, "he runs after them, nobody puts him there")
 	truck.release_rider(1)
@@ -151,20 +187,20 @@ func test_the_whole_repair_the_third_crank_and_the_gate_end_the_chapter() -> voi
 	truck._on_interacted(_player)
 	await wait_until(func() -> bool: return truck.moves.is_empty(), 5.0)
 	truck.global_position = Vector3(154.0, 0.3, -71.5)
-	await wait_seconds(FarmsteadStory.END_AFTER + 0.4)
-	assert_eq(_story().phase, FarmsteadStory.Phase.DONE)
-	assert_almost_eq(farmer.global_position.x, _level.gate.global_position.x, 0.8, "he stands in the gate")
-	assert_gt((-farmer.global_basis.z).x, 0.9, "looking after them")
+	await wait_physics_frames(3)
+	assert_eq(_level.finale.stage, FarmFinale.Stage.STORM, "out of the gate the weather turns (test_farm_finale.gd)")
 
 
 ## The owner's three tries: the wheel on, the jack left under the truck. It does not start and says why; with the jack
 ## down it coughs twice and runs at the third.
 func test_a_jack_left_under_it_says_so_and_then_it_starts() -> void:
+	# Without the part under the ground (test_farm_under.gd): from the last part straight to the start.
+	_story().has_underground = false
 	_story()._begin_search(FarmHunters.REST_AT)
 	_level.hunters.farmer.is_out_of_play = func(_who: int) -> bool: return true
 	_player.global_position = FarmPickup.AT + Vector3(0.0, 0.3, 3.0)
 	_level.pickup._apply_uncovered()
-	for step: FarmsteadRules.Step in [FarmsteadRules.Step.BELT, FarmsteadRules.Step.KEYS, FarmsteadRules.Step.BATTERY,
+	for step: FarmsteadRules.Step in [FarmsteadRules.Step.FUEL, FarmsteadRules.Step.BELT, FarmsteadRules.Step.KEYS, FarmsteadRules.Step.BATTERY,
 			FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.WHEEL_ON]:
 		await _install(step)
 	var truck: PickupTruck = _level.pickup.vehicle
@@ -207,14 +243,6 @@ func test_ten_minutes_with_the_jack_under_it_bring_the_hint() -> void:
 	assert_signal_emit_count(Notebook.current, "hint_given", 1, "the jack is down: a new step, a new clock")
 
 
-func test_the_lantern_stays_bright_in_the_last_look_back() -> void:
-	_level.hunters.wake_farmer(Vector3(60.0, 0.1, -60.0))
-	_story()._raise_the_lantern()
-	await wait_seconds(1.3)
-	var light: OmniLight3D = _level.hunters.farmer.get_node(^"Lantern/Light") as OmniLight3D
-	assert_almost_eq(light.light_energy, FarmsteadStory.LAST_LIGHT, 0.05)
-
-
 func test_the_farmer_does_not_break_a_cage() -> void:
 	_player.global_position = _level.cages.bed(0)
 	_level.cages.shut_in(1, 0)
@@ -235,6 +263,24 @@ func test_a_prisoner_who_leaves_the_game_leaves_an_open_cage() -> void:
 	assert_true(door.is_locked)
 	_level.cages._on_peer_left(7)
 	assert_false(door.is_locked)
+
+
+## All the parts were carried to the garage before the tarp came off: he is awake all the same.
+func test_the_last_part_during_the_meeting_wakes_the_farmer() -> void:
+	_player.global_position = FarmPickup.AT + Vector3(0.0, 0.3, 3.0)
+	_level.pickup._apply_uncovered()
+	_story()._enter(FarmsteadStory.Phase.MEETING)
+	_level.walk.play()
+	for step: FarmsteadRules.Step in [FarmsteadRules.Step.FUEL, FarmsteadRules.Step.BELT, FarmsteadRules.Step.KEYS, FarmsteadRules.Step.BATTERY,
+			FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.WHEEL_ON, FarmsteadRules.Step.JACK_DOWN]:
+		await _install(step)
+	assert_eq(_story().phase, FarmsteadStory.Phase.CAPTURE)
+	assert_true(_level.hunters.farmer.is_active)
+	assert_false(_level.walk.is_playing)
+
+
+func test_the_point_in_the_corn_never_replaces_the_last_one() -> void:
+	assert_true(CheckpointService.is_step_back(FarmsteadStory.CP_START, "cp2_0"))
 
 
 func test_a_wrecked_truck_sends_the_team_back_to_the_checkpoint() -> void:
@@ -287,6 +333,8 @@ func test_the_driver_looks_out_under_the_roof_of_the_cab() -> void:
 
 
 func test_the_corn_warns_and_then_she_kills() -> void:
+	_player.global_position = Vector3(76.0, 0.4, -3.0)
+	await wait_physics_frames(3)
 	_player.global_position = Vector3(76.0, 0.4, 19.0)
 	await wait_physics_frames(3)
 	assert_false(_level.hunters.cow.visible)

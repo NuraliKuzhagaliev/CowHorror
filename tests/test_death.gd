@@ -1,5 +1,5 @@
 extends GutTest
-## Dying, doom and the dead's hearing.
+## Dying (one death sends the whole team back, 2026-12-22) and the dead's hearing.
 
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 
@@ -29,11 +29,9 @@ func _team(size: int) -> void:
 	await wait_physics_frames(2)
 
 
-func test_the_doom_threshold_is_half_the_team() -> void:
-	assert_eq(DeathDirector.doom_threshold(1), 1)
-	assert_eq(DeathDirector.doom_threshold(2), 1)
-	assert_eq(DeathDirector.doom_threshold(3), 2)
-	assert_eq(DeathDirector.doom_threshold(4), 2)
+func test_one_death_is_too_many_for_any_team() -> void:
+	for size: int in [1, 2, 3, 4]:
+		assert_eq(DeathDirector.doom_threshold(size), 1)
 
 
 func test_the_last_living_player_goes_on_when_a_partner_leaves() -> void:
@@ -53,40 +51,71 @@ func test_a_dead_player_is_out_of_the_way() -> void:
 	assert_false(_players[1].is_dead)
 
 
-func test_two_players_one_death_is_doom() -> void:
-	await _team(2)
-	watch_signals(_director)
-	_director.kill(2)
-	assert_true(_director.is_doomed)
-	assert_signal_emitted_with_parameters(_director, "doom_changed", [true])
-
-
-func test_four_players_need_two_deaths() -> void:
+func test_one_death_in_any_team_takes_everybody_back() -> void:
 	await _team(4)
-	_director.kill(1)
-	assert_false(_director.is_doomed)
+	watch_signals(_director)
 	_director.kill(2)
-	assert_true(_director.is_doomed)
+	assert_true(_director.is_going_back())
+	assert_signal_emitted_with_parameters(_director, "doom_changed", [true])
+	assert_signal_not_emitted(_director, "restart_requested", "the living see it first")
+	_director.kill(3)
+	assert_false(_players[2].is_dead, "nobody else dies on the way back")
+	_director.start_again()
+	await wait_seconds(DeathDirector.SCENE_SECONDS + DeathDirector.FADE_SECONDS + 0.3)
+	assert_signal_emit_count(_director, "restart_requested", 1)
+	await wait_seconds(DeathDirector.FADE_SECONDS * 2.0 + 0.3)
+	assert_false(_director.is_going_back(), "the next life counts again")
 
 
-func test_doom_ends_with_everyone_dead_and_a_restart() -> void:
-	await _team(2)
+func test_a_lone_player_goes_back_at_once() -> void:
+	await _team(1)
 	watch_signals(_director)
 	_director.kill(1)
-	await wait_seconds(DeathDirector.DOOM_SECONDS + DeathDirector.FADE_SECONDS + 0.5)
-	assert_eq(_director.dead_count(), 2)
-	assert_signal_emitted(_director, "restart_requested")
+	await wait_seconds(DeathDirector.FADE_SECONDS + 0.2)
+	assert_signal_emit_count(_director, "restart_requested", 1)
 
 
-func test_reaching_a_checkpoint_in_time_saves_everyone() -> void:
+func test_a_checkpoint_reached_too_late_saves_nobody() -> void:
 	await _team(2)
+	var service: CheckpointService = add_child_autofree(CheckpointService.new())
+	watch_signals(service)
 	_director.kill(1)
-	assert_true(_director.is_doomed)
 	_director.on_checkpoint(Vector3(5.0, 0.0, 0.0))
-	assert_false(_director.is_doomed)
+	service.reach(self, "cp1_3", Vector3.ZERO, 0)
+	assert_true(_director.is_going_back())
+	assert_eq(_director.dead_count(), 1)
+	assert_signal_not_emitted(service, "reached")
+	assert_true(service.last.is_empty(), "no save with somebody dead in it")
+
+
+func test_a_checkpoint_raises_whom_a_story_laid_down() -> void:
+	await _team(2)
+	_director.fall(1)
+	assert_false(_director.is_going_back())
+	_director.on_checkpoint(Vector3(5.0, 0.0, 0.0))
 	assert_eq(_director.dead_count(), 0)
-	await wait_seconds(DeathDirector.DOOM_SECONDS + 1.0)
-	assert_eq(_director.dead_count(), 0, "the cancelled doom does not strike later")
+
+
+func test_a_partner_leaving_does_not_stop_the_way_back() -> void:
+	await _team(3)
+	watch_signals(_director)
+	_director.kill(2)
+	_players[2].queue_free()
+	_director._on_peer_left(3)
+	await wait_seconds(DeathDirector.SCENE_SECONDS + DeathDirector.FADE_SECONDS + 0.3)
+	assert_signal_emit_count(_director, "restart_requested", 1)
+
+
+func test_the_scene_looks_at_the_body_and_ends_black() -> void:
+	await _team(2)
+	var args: Dictionary = DeathScene.shot(_players[1])
+	assert_almost_eq((args["at"] as Vector3).y, 0.0, 0.05, "on the ground")
+	assert_gt((args["eye"] as Vector3).y, 1.5)
+	var script: CutsceneScript = DeathScene.build(args)
+	assert_false(script.skippable)
+	assert_gt(script.duration(), DeathDirector.SCENE_SECONDS + DeathDirector.FADE_SECONDS, "it covers the reload")
+	var body: Node3D = autofree(DeathScene.fallen({"character": 1}))
+	assert_gt(body.find_children("*", "MeshInstance3D", true, false).size(), 0)
 
 
 func test_a_dead_player_drops_what_they_carried() -> void:
@@ -113,8 +142,8 @@ func test_the_dead_watch_the_living_and_can_switch() -> void:
 
 func test_nobody_to_watch_when_all_are_dead() -> void:
 	await _team(2)
-	_director.kill(1)
-	_director.kill(2)
+	_director.fall(1)
+	_director.fall(2)
 	assert_null(_players[0].spectator.target())
 
 
@@ -125,14 +154,14 @@ func test_who_hears_whom() -> void:
 	assert_true(VoiceChat.can_hear(true, true))
 
 
-func test_a_reload_revives_the_dead_and_stops_the_doom() -> void:
+func test_a_reload_revives_the_dead_and_stops_the_way_back() -> void:
 	await _team(2)
 	_director.kill(2)
-	assert_true(_director.is_doomed)
+	assert_true(_director.is_going_back())
 	_director.reset()
-	assert_false(_director.is_doomed)
+	assert_false(_director.is_going_back())
 	assert_eq(_director.dead_count(), 0)
-	await wait_seconds(DeathDirector.DOOM_SECONDS + 1.0)
+	await wait_seconds(DeathDirector.SCENE_SECONDS + 1.0)
 	assert_eq(_director.dead_count(), 0)
 
 

@@ -10,7 +10,7 @@
 |---|---|
 | Evening town (world z 0) -> night | `TownAhead` (`levels/riverside_road/town_ahead.gd`): the stretch's own beginning once more, turned 5 degrees. Looks only, hidden at night. The cut begins at `CUT_Z` = 60, so a rider has 48 m before the wall while the others answer |
 | Night road -> steppe | the model goes on, the dark and the fog hide its end |
-| Steppe field -> farm | the cut lies in the middle of the corn (`FARM_MARK`), not at the bare hill where the field ends |
+| Steppe field -> farm | the cut lies at the far end of the corn (`FARM_MARK` = `trigger_load_farm`, map v15), with the farm's lights ahead |
 
 Look at them: `tools/maps/seam_view.tscn`.
 
@@ -53,7 +53,7 @@ Measured with `tools/maps/farm_cut.tscn` (RTX 4060 Laptop, 960x540, alone).
 
 1. At the edge of the field the host tells every peer to read the farm (`ChapterDirector.expect_next_level`,
    `LevelLoader.preload_level`).
-2. `CornTurning`: the steppe's green corn turns card by card into the farm's yellow corn between z 72 and 112.
+2. (Map v15: the corn is the same on both sides, so `CornTurning` is gone.)
 3. The team near `FARM_MARK` (or 12 s without the stragglers): `complete_chapter(1, true)`. Everybody plays on until every
    peer has read the level.
 4. `SeamlessCut`: last picture over the world, levels swapped, everybody in the same place of the team with the same look and speed, the
@@ -61,7 +61,7 @@ Measured with `tools/maps/farm_cut.tscn` (RTX 4060 Laptop, 960x540, alone).
 5. The cow: the corn breaks behind the team before the cut, she growls behind them 1.6 s after it.
 6. `cp2_0` is saved 5 s later, so that its message does not give the cut away.
 
-There are no bikes to carry over: the cow has broken them all before the field.
+The team arrives on its bikes since map v15; the farm puts them on bikes again (`levels/farmstead`).
 
 **Still there:** the 0.6 s is the farm being built, about 0.4 s of it `FarmHunters._bake` (the farmer's navigation, baked on the
 main thread). Baked ahead into a resource, or in a thread, the held picture would be about 0.2 s.

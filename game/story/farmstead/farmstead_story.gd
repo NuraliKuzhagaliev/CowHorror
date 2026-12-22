@@ -1,37 +1,47 @@
 class_name FarmsteadStory
 extends Node
-## Chapter 2 on the artist's farm (docs/story/SCRIPT_2026-12-16.md, docs/chapters/ch2_farmstead.md): out of the corn, the
-## farmer with the sack, the truck under the tarp, four parts in any order (each one a checkpoint), the engine that
-## starts at the third try, the gate. Every decision is the host's.
+## Chapter 2 on the artist's farm (docs/story/SCRIPT_2026-12-22.md, docs/chapters/ch2_farmstead.md): out of the corn, a
+## look round an empty farm, the truck under the tarp in the garage, the farmer with the sack, five parts in any order
+## (each one a checkpoint), everybody taken to the basement and out of it, the key back, the engine that starts at the
+## third try, the gates. Every decision is the host's.
+##
+## The part under the ground is another node's (`has_underground`): with every part in it is told by `all_parts_in` and
+## answers with `captured_all` and `out_of_basement`; the key put back into the truck opens START. Without such a node
+## the story goes from the last part straight to START.
 
 signal phase_changed(phase: Phase)
+## Host: the last part is in the truck and phase CAPTURE has begun (again after a checkpoint of that moment): the
+## farmer comes for everybody. Only with `has_underground`.
+signal all_parts_in
 
-enum Phase { ARRIVE, MEETING, SEARCH, START, ESCAPE, DONE }
+enum Phase { ARRIVE, LOOK, MEETING, SEARCH, CAPTURE, BASEMENT, KEY, START, ESCAPE, DONE }
 
 const LEVEL_INDEX: int = 14
 const OBJECTIVES: Dictionary[Phase, String] = {
-	Phase.ARRIVE: "N2_OBJ_HELP", Phase.MEETING: "N2_OBJ_HIDE", Phase.SEARCH: "F2_OBJ_TRUCK", Phase.START: "N2_OBJ_START",
-	Phase.ESCAPE: "F2_OBJ_GATE",
+	Phase.ARRIVE: "F2_OBJ_IN", Phase.LOOK: "F2_OBJ_LOOK", Phase.MEETING: "F2_OBJ_TRUCK", Phase.SEARCH: "F2_OBJ_TRUCK",
+	Phase.BASEMENT: "F2_OBJ_OUT", Phase.KEY: "F2_OBJ_KEY", Phase.START: "N2_OBJ_START", Phase.ESCAPE: "F2_OBJ_GATE",
 }
-## The man with the sack sets off when somebody is this far inside the fence (z), and drops it all if one comes near.
+## The key of the last checkpoint, before the drive out.
+## A number, so that the point in the corn (cp2_0) never replaces it.
+const CP_START: String = "cp2_6"
+## The team is in when somebody is this far inside the fence (z).
 const YARD_Z: float = -1.5
+## With the tarp off and nobody in the cab the truck counts as seen after so long.
+const LOOKED_AFTER: float = 25.0
+## The man with the sack drops it all if one comes near.
 const SEEN_BY_HIM: float = 6.0
 const WHISTLE_LINE_AFTER: float = 9.0
 const CRANK_PULLS: float = 60.0
 const ALL_IN_EVERY: float = 12.0
-## The truck is out of the farm this far east.
-const OUT_X: float = 146.0
-const END_AFTER: float = 3.0
+## The truck this near the shut gate of the yard: the team is told about the padlock, again after so long.
+const PADLOCK_NEAR: float = 14.0
+const PADLOCK_EVERY: float = 20.0
 ## While the team drives off he sets out for the truck again this often (a new call makes him stop and listen first).
 const COMES_EVERY: float = 5.0
-## The line comes when the title card is gone.
-const ARRIVE_LINE_AFTER: float = 5.0
 ## A wreck or an empty tank: so long to see it, then back to the checkpoint.
 const LOST_AFTER: float = 3.0
-const LAST_LIGHT: float = 5.0
-const LAST_LIGHT_REACH: float = 14.0
-const SPAWN_BY_TRUCK: Vector3 = Vector3(104.0, 0.35, -65.0)
-const BELL_AT: Vector3 = Vector3(84.0, 1.2, 26.0)
+## By the back door of the garage, where the truck stands.
+const SPAWN_BY_TRUCK: Vector3 = Vector3(86.0, 0.35, -69.5)
 ## With every part in, the way to start it is told sooner than the usual ten minutes of a step.
 const CRANK_HINT_AFTER: float = 180.0
 
@@ -39,6 +49,8 @@ var phase: Phase = Phase.ARRIVE
 var phase_time: float = 0.0
 var narrator: StoryNarrator
 var body_found: bool = false
+## A node plays CAPTURE and BASEMENT (it sets this before the first tick, on the host).
+var has_underground: bool = false
 ## Host: a hint for a team stuck on one step of the truck or the gate.
 var hints: StepHints = StepHints.new()
 
@@ -48,15 +60,18 @@ var _hunters: FarmHunters
 var _cages: FarmCages
 var _carry: FarmCarry
 var _walk: SackWalk
-var _gate: VehicleBreakable
-var _arrive_said: bool = false
+var _gate: YardGate
+var _garage: GarageGate
+var _finale: FarmFinale
+## Host: the cow behind them on the way in.
+var _chase: ArrivalChase
 var _whistle_said: bool = false
 var _look_in: float = 0.0
+var _looked: float = 0.0
 var _all_in: float = 0.0
-var _out_for: float = -1.0
+var _padlock_in: float = 0.0
 var _comes_in: float = 0.0
 var _lost_for: float = 0.0
-var _health_out: float = 0.0
 var _is_finished: bool = false
 
 
@@ -68,13 +83,23 @@ func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> v
 	_cages = parts["cages"] as FarmCages
 	_carry = parts["carry"] as FarmCarry
 	_walk = parts["walk"] as SackWalk
-	_gate = parts["gate"] as VehicleBreakable
+	_gate = parts["gate"] as YardGate
+	_garage = parts["garage_gate"] as GarageGate
+	_chase = ArrivalChase.new(_hunters, level.get(&"farm") as Node3D)
+	_chase.rang.connect(_on_bell_behind)
+	_finale = parts["finale"] as FarmFinale
+	_finale.lost.connect(_on_lost)
+	_finale.driven_off.connect(_finish)
+	_gate.may_open = func() -> bool: return phase >= Phase.START
+	_garage.broken.connect(_on_garage_open)
 	add_to_group(&"stateful")
 	_hunters.farmer.is_out_of_play = _cages.is_held
 	_hunters.corn_warned.connect(_on_corn)
+	_cages.locked_in.connect(_on_locked_in)
 	_cages.woke.connect(_on_woke)
 	_walk.finished.connect(_on_sack_delivered)
 	(parts["heads"] as CarcassHeads).mooed.connect(_on_moo)
+	(parts["crows"] as FarmCrows).flew.connect(func(at: Vector3) -> void: _hunters.farmer.investigate(at * Vector3(1.0, 0.0, 1.0)))
 	_pickup.uncovered.connect(_on_uncovered)
 	_pickup.part_installed.connect(_on_part)
 	_pickup.cranked.connect(_on_crank)
@@ -95,7 +120,7 @@ func dread_cow_shown() -> bool:
 
 
 func dread_quiet() -> bool:
-	return phase == Phase.MEETING or phase >= Phase.ESCAPE
+	return phase == Phase.MEETING or phase == Phase.CAPTURE or phase >= Phase.ESCAPE
 
 
 func dread_corn() -> bool:
@@ -108,14 +133,19 @@ func tick(delta: float) -> void:
 	if not multiplayer.is_server() or team.is_empty() or _is_finished:
 		return
 	phase_time += delta
+	_pickup.keeps_ring = not has_underground or phase == Phase.KEY
 	_hunters.tick(delta, team, func(player: Player) -> bool:
 		return phase >= Phase.ESCAPE or _is_taken(player.get_multiplayer_authority()))
+	_chase.tick(delta, team)
+	_hunters.open_garage_way(_garage.is_broken)
 	match phase:
 		Phase.ARRIVE:
 			_arrive(team)
+		Phase.LOOK:
+			_look_round(delta)
 		Phase.MEETING:
 			_meet(team)
-		Phase.SEARCH, Phase.START:
+		Phase.SEARCH, Phase.KEY, Phase.START:
 			_keep_an_eye_on_the_truck(delta)
 		Phase.ESCAPE:
 			_escape(team, delta)
@@ -130,18 +160,34 @@ func _enter(next: Phase) -> void:
 	phase_changed.emit(next)
 
 
-# ---- the corn and the man with the sack ----------------------------------------------------------------
+# ---- the corn, the empty farm and the man with the sack ----------------------------------------------------------------
 
 func _arrive(team: Array[Player]) -> void:
-	if not _arrive_said and phase_time >= ARRIVE_LINE_AFTER:
-		_arrive_said = true
-		narrator.cue("ai:cow_bell", BELL_AT, 0.0, 0.9, 60.0)
-		narrator.player_line("F2_GRP_BACK", team[0].global_position)
 	for player: Player in team:
 		if player.global_position.z < YARD_Z:
-			_enter(Phase.MEETING)
-			_play_walk.rpc()
+			_enter(Phase.LOOK)
 			return
+
+
+## She is gone into the corn, and her bell says that there is no way back.
+func _on_bell_behind(at: Vector3) -> void:
+	narrator.cue("ai:cow_bell", at, 3.0, 0.9, 70.0)
+	var team: Array[Player] = Graybox.players(get_tree())
+	if not team.is_empty():
+		narrator.player_line("F2_GRP_BACK", team[0].global_position)
+
+
+## Nobody is at home: no light, no whistle. The farmer comes out only when the team has seen his truck: the tarp off
+## and somebody in the cab (or a while later, or with the first part in it).
+func _look_round(delta: float) -> void:
+	if _pickup.is_covered:
+		return
+	_looked += delta
+	if _looked >= LOOKED_AFTER or _pickup.parts() > 0 or _pickup.vehicle.occupants.any(func(peer: int) -> bool: return peer != 0):
+		narrator.player_line("F2_GRP_TRUCK", _pickup.vehicle.global_position)
+		_write_checklist()
+		_enter(Phase.MEETING)
+		_play_walk.rpc()
 
 
 @rpc("authority", "call_local", "reliable")
@@ -162,10 +208,15 @@ func _meet(team: Array[Player]) -> void:
 		return
 	for player: Player in team:
 		if player.global_position.distance_to(_walk.global_position) <= SEEN_BY_HIM and not player.hiding.is_hidden():
-			var at: Vector3 = _walk.global_position
-			_stop_walk.rpc()
-			_begin_search(at)
+			_drop_the_sack()
 			return
+
+
+## Host: the walk is cut short and he hunts from where he is.
+func _drop_the_sack() -> void:
+	var at: Vector3 = _walk.global_position if _walk.is_playing else FarmHunters.REST_AT
+	_stop_walk.rpc()
+	_begin_search(at)
 
 
 ## On every peer (each walks him itself); the host goes on with the story.
@@ -185,8 +236,7 @@ func _begin_search(farmer_at: Vector3) -> void:
 
 func _on_uncovered() -> void:
 	if multiplayer.is_server():
-		narrator.player_line("F2_GRP_TRUCK", _pickup.vehicle.global_position)
-		_write_checklist()
+		_looked = 0.0
 
 
 func _write_checklist() -> void:
@@ -209,10 +259,46 @@ func _on_part(part: StringName) -> void:
 	narrator.player_line("F2_GRP_IN_%s" % String(part).to_upper(), _pickup.vehicle.global_position)
 	_hunters.tune(parts)
 	_write_checklist()
-	if parts == FarmsteadRules.PARTS.size() and phase < Phase.START:
-		_enter(Phase.START)
+	if phase == Phase.KEY:
+		# The key is back in the lock.
+		_begin_start()
+		return
+	if parts == FarmsteadRules.PARTS.size() and phase < Phase.CAPTURE:
+		if phase < Phase.SEARCH:
+			# Everything was fetched before the tarp came off: he is still on his way with the sack.
+			_drop_the_sack()
+		if not has_underground:
+			_begin_start()
+			return
+		_enter(Phase.CAPTURE)
+	_save("cp2_%d" % parts)
+	if phase == Phase.CAPTURE:
+		all_parts_in.emit()
+
+
+func _begin_start() -> void:
+	_enter(Phase.START)
+	_save(CP_START)
+
+
+func _save(id: String) -> void:
 	if CheckpointService.current != null:
-		CheckpointService.current.reach(_level, "cp2_%d" % parts, SPAWN_BY_TRUCK, LEVEL_INDEX)
+		CheckpointService.current.reach(_level, id, SPAWN_BY_TRUCK, LEVEL_INDEX)
+
+
+# ---- the part under the ground (played by another node) -----------------------------------------------------
+
+## Host: everybody lies in the cages of the basement.
+func captured_all() -> void:
+	if multiplayer.is_server() and phase == Phase.CAPTURE:
+		_pickup.take_key_out()
+		_enter(Phase.BASEMENT)
+
+
+## Host: the first of them is out in the open again. The farmer has the key on his belt.
+func out_of_basement() -> void:
+	if multiplayer.is_server() and phase == Phase.BASEMENT:
+		_enter(Phase.KEY)
 
 
 ## Every try of the starter is heard all over the farm.
@@ -229,6 +315,11 @@ func _on_engine() -> void:
 		narrator.message("F2_MSG_LIGHTS")
 
 
+func _on_garage_open() -> void:
+	if multiplayer.is_server():
+		narrator.player_line("F2_GRP_GARAGE_OPEN", _pickup.vehicle.global_position)
+
+
 ## Host: on the same step of the truck (or before the gate) for too long, the team is told what to do next.
 func _hint_if_stuck(delta: float) -> void:
 	var key: String = stuck_hint()
@@ -240,10 +331,16 @@ func _hint_if_stuck(delta: float) -> void:
 ## The hint for where the team is now, "" when there is nothing to hint at.
 func stuck_hint() -> String:
 	match phase:
-		Phase.SEARCH, Phase.START:
+		Phase.LOOK, Phase.SEARCH, Phase.START:
 			return _pickup.stuck_hint()
+		Phase.BASEMENT:
+			return "F2_HINT_VENT"
+		Phase.KEY:
+			return "F2_HINT_KEY_BACK"
 		Phase.ESCAPE:
-			return "F2_HINT_GATE" if not _gate.is_broken and _pickup.vehicle.engine == Vehicle.EngineState.RUNNING else ""
+			if not _garage.is_broken:
+				return "F2_HINT_GATE" if _pickup.vehicle.engine == Vehicle.EngineState.RUNNING else ""
+			return "" if _gate.is_open else "F2_HINT_PADLOCK"
 	return ""
 
 
@@ -262,12 +359,14 @@ func _is_taken(peer: int) -> bool:
 	return _cages.is_held(peer) or _carry.holds(peer)
 
 
-func _on_woke(player: Player) -> void:
-	var somebody_free: bool = _cages.is_anybody_free()
-	player.show_message("F2_MSG_CAGE_WAIT" if somebody_free else "F2_MSG_CAGE")
+func _on_locked_in(player: Player) -> void:
 	for friend: Player in Graybox.players(get_tree()):
 		if friend != player and not _is_taken(friend.get_multiplayer_authority()):
 			friend.show_message("F2_MSG_FRIEND_CAGED")
+
+
+func _on_woke(player: Player) -> void:
+	player.show_message("F2_MSG_CAGE_WAIT" if _cages.is_anybody_free() else "F2_MSG_CAGE")
 	if not body_found:
 		body_found = true
 		narrator.player_line("F2_GRP_FRIEND_CAGE", player.global_position)
@@ -288,29 +387,31 @@ func _on_corn(player: Player) -> void:
 func _escape(team: Array[Player], delta: float) -> void:
 	var truck: Vehicle = _pickup.vehicle
 	_comes_in -= delta
-	if _comes_in <= 0.0 and _out_for < 0.0 and not _hunters.farmer.is_at_the_last():
+	if _comes_in <= 0.0 and not _finale.is_on() and not _hunters.farmer.is_at_the_last():
 		_comes_in = COMES_EVERY
 		_hunters.farmer.investigate(truck.global_position)
-	if _out_for < 0.0 and _is_lost(truck, delta):
+	if _finale.stage < FarmFinale.Stage.STALL and _is_lost(truck, delta):
 		return
 	# By the seats, which the host keeps: `Player.vehicle` is only set on the machine of that player.
 	var aboard: int = team.filter(func(player: Player) -> bool: return truck.occupants.has(player.get_multiplayer_authority())).size()
-	_see_them_off(aboard == team.size())
-	if truck.global_position.x < OUT_X:
-		return
-	if aboard < team.size():
+	if _finale.stage < FarmFinale.Stage.STALL:
+		_see_them_off(aboard == team.size())
+	_finale.tick(delta, aboard == team.size())
+	_padlock_in -= delta
+	if not _gate.is_open and _padlock_in <= 0.0 and truck.global_position.distance_to(_gate.global_position) < PADLOCK_NEAR:
+		_padlock_in = PADLOCK_EVERY
+		narrator.message("F2_HINT_PADLOCK")
+	if aboard < team.size() and truck.global_position.x > _gate.global_position.x:
 		_all_in -= delta
 		if _all_in <= 0.0:
 			_all_in = ALL_IN_EVERY
 			narrator.message("N2_MSG_ALL_IN")
-		return
-	if _out_for < 0.0:
-		_out_for = 0.0
-		_health_out = truck.health
-		_look_back()
-	_out_for += delta
-	if _out_for >= END_AFTER:
-		_finish()
+
+
+## She has got them all: from the checkpoint before the drive.
+func _on_lost() -> void:
+	if DeathDirector.current != null:
+		DeathDirector.current.start_again()
 
 
 ## Without the truck there is no way out: the team starts again from the last part.
@@ -326,11 +427,11 @@ func _is_lost(truck: Vehicle, delta: float) -> bool:
 	return true
 
 
-## The gate is down and everybody is in the truck: he runs after them and is in it when they look back. Somebody who gets
+## Everybody is in the truck and it is out of the gate (sooner he would be there before them): he runs after them and is in it when they look back. Somebody who gets
 ## out again is hunted as before.
 func _see_them_off(all_aboard: bool) -> void:
 	var farmer: FarmsteadFarmer = _hunters.farmer
-	if all_aboard and _gate.is_broken:
+	if all_aboard and _pickup.vehicle.global_position.x > _gate.global_position.x:
 		if not farmer.is_at_the_last():
 			farmer.run_and_stand(_in_the_gate(), _pickup.vehicle)
 	elif farmer.is_at_the_last():
@@ -341,34 +442,16 @@ func _in_the_gate() -> Vector3:
 	return _gate.global_position * Vector3(1.0, 0.0, 1.0)
 
 
-## The last look: he stands in the broken gate with his lantern and beside him in the dark a bell rings.
-func _look_back() -> void:
-	_raise_the_lantern.rpc()
-	narrator.player_line("F2_GRP_MIRROR", _pickup.vehicle.global_position)
-	narrator.cue("ai:cow_bell", _in_the_gate() + Vector3(1.0, 1.0, 3.0), 6.0, 0.9, 90.0)
-
-
-## Seen from a truck that drives off: the lantern shines on him and into the gateway.
-@rpc("authority", "call_local", "reliable")
-func _raise_the_lantern() -> void:
-	var lantern: OmniLight3D = _hunters.farmer.get_node(^"Lantern/Light") as OmniLight3D
-	var tween: Tween = create_tween().set_parallel()
-	tween.tween_property(_hunters.farmer.rig(), "lantern_light", LAST_LIGHT, 0.8)
-	tween.tween_property(lantern, "omni_range", LAST_LIGHT_REACH, 0.8)
-
-
 func _finish() -> void:
 	_is_finished = true
 	var director: ChapterDirector = ChapterDirector.current
 	if director != null:
-		director.set_flag(&"car_health", _health_out)
+		director.set_flag(&"car_health", _pickup.vehicle.health)
 		director.set_flag(&"has_shotgun", _pickup.vehicle.cabin_searched)
 		director.set_flag(&"shells", _pickup.spare_shells())
 	_enter(Phase.DONE)
-	# The last look back: the cow comes in, kills the farmer and eats him (FarmsteadScenes.COW_VS_FARMER).
-	var scene: CutscenePlayer = CutscenePlayer.play_story_scene(_level, FarmsteadScenes.COW_VS_FARMER, {
-		"gate": _in_the_gate(), "truck": _pickup.vehicle.global_position * Vector3(1.0, 0.0, 1.0),
-	})
+	# Black, with the engine and the rain still in the ears.
+	var scene: CutscenePlayer = CutscenePlayer.play_story_scene(_level, FarmsteadScenes.TO_VILLAGE, {"origin": _pickup.vehicle.global_position})
 	if scene != null:
 		scene.finished.connect(_complete.unbind(2), CONNECT_ONE_SHOT)
 	else:
@@ -399,12 +482,14 @@ func set_state(state: Dictionary) -> void:
 	body_found = str(state.get("body_found", false)) == "true"
 	hints.reset()
 	_is_finished = false
-	_out_for = -1.0
+	_finale.reset()
 	_lost_for = 0.0
 	_comes_in = 0.0
 	_all_in = 0.0
+	_padlock_in = 0.0
+	_looked = 0.0
 	_whistle_said = back_to > Phase.MEETING
-	_arrive_said = back_to > Phase.ARRIVE
+	_chase.restart(back_to > Phase.MEETING)
 	_stop_walk.rpc()
 	_carry.drop()
 	_cages.reset()
@@ -414,5 +499,7 @@ func set_state(state: Dictionary) -> void:
 		_enter(Phase.ARRIVE)
 		return
 	_begin_search(FarmHunters.REST_AT)
-	if back_to == Phase.START:
-		_enter(Phase.START)
+	if back_to > Phase.SEARCH:
+		_enter(back_to as Phase)
+	if back_to == Phase.CAPTURE:
+		all_parts_in.emit()

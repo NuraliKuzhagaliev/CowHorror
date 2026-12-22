@@ -22,9 +22,9 @@ const GRAB_AT: float = 8.8
 const FALL_SECONDS: float = 0.45
 const TUG_AT: float = 9.5
 const DRAG_AT: float = 10.7
-## He is pulled faster than anyone runs (5.2 m/s), after a start slow enough to be seen.
-const DRAG_SPEED: float = 6.4
-const DRAG_GAIN: float = 1.7
+## He is pulled off at a speed nobody runs or rides, after a start just long enough to be seen.
+const DRAG_SPEED: float = 19.0
+const DRAG_GAIN: float = 14.0
 const TUG_LENGTH: float = 0.7
 ## After he is in the mist: it closes, and then it is quiet.
 const QUIET_SECONDS: float = 1.6
@@ -53,6 +53,8 @@ var mouth: Vector3
 var spot: Vector3
 ## His few steps towards the others.
 var run_way: PackedVector3Array = []
+## The trunk: the camcorder never falls so that it stands in the picture.
+var trunk: Vector3 = Vector3.INF
 var stage: TreeTakingStage
 
 var _tentacle: FleshTentacle
@@ -65,13 +67,14 @@ var _stand: Transform3D
 var _late: Array[int] = []
 
 
-static func create(level: Node3D, of_friend: RoadFriend, out_of: Vector3, at: Vector3, to_the_others: PackedVector3Array) -> TreeTaking:
+static func create(level: Node3D, of_friend: RoadFriend, out_of: Vector3, at: Vector3, to_the_others: PackedVector3Array, tree: Vector3 = Vector3.INF) -> TreeTaking:
 	var made: TreeTaking = TreeTaking.new()
 	made.name = "TreeTaking"
 	made.friend = of_friend
 	made.mouth = out_of
 	made.spot = at
 	made.run_way = to_the_others
+	made.trunk = tree
 	level.add_child(made)
 	return made
 
@@ -112,6 +115,17 @@ func set_lamp(on: bool) -> void:
 ## He calls the others over, in his own voice.
 func call_out() -> void:
 	_apply_call.rpc()
+
+
+## Gone already, he answers those who shout after him, from out in the thorns.
+func answer_from(at: Vector3, line: String) -> void:
+	_apply_answer.rpc(at, line)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_answer(at: Vector3, line: String) -> void:
+	if at.is_finite():
+		stage.shout_from(at, line)
 
 
 ## A checkpoint after the scene: only what is left of it.

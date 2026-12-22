@@ -23,6 +23,11 @@ func _ready() -> void:
 	add_to_group(&"breakables")
 
 
+## The speed a vehicle goes on with after a hit of `min_speed` or more.
+func speed_after(speed: float) -> float:
+	return speed * SPEED_KEPT
+
+
 ## Host only: a vehicle hits this at `speed` m/s. Returns true when the hit broke it.
 func try_break(speed: float) -> bool:
 	if not multiplayer.is_server() or is_broken or speed < min_speed:

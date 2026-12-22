@@ -1,12 +1,17 @@
 extends Node
 ## Close frames of the bicycle as the game draws it: from the side, three quarters and above.
-## godot --path . --resolution 960x540 res://tools/maps/bike_view.tscn -- OUT_PREFIX
+## godot --path . --resolution 960x540 res://tools/maps/bike_view.tscn -- OUT_PREFIX [COLOUR 0..4] [TYRES 0..3]
 
 
 func _ready() -> void:
 	var prefix: String = OS.get_cmdline_user_args()[0]
-	var bike: Node3D = PsxMaterial.spawn(Vehicle.BIKE_MODEL)
+	var colour: int = int(OS.get_cmdline_user_args()[1]) if OS.get_cmdline_user_args().size() > 1 else 0
+	var bike: HeroBike = HeroBike.spawn(colour as HeroBike.Colour)
 	add_child(bike)
+	BikeLamp.add_to(bike)
+	if OS.get_cmdline_user_args().size() > 2:
+		bike.set_tyres(int(OS.get_cmdline_user_args()[2]) as HeroBike.Tyres)
+		bike.set_pumping(true)
 	var light: DirectionalLight3D = DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-40.0, 35.0, 0.0)
 	add_child(light)

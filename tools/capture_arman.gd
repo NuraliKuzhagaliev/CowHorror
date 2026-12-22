@@ -37,7 +37,7 @@ func _ready() -> void:
 	add_child(trunk)
 	_mover = Node3D.new()
 	add_child(_mover)
-	_bike = PsxMaterial.spawn(Vehicle.BIKE_MODEL)
+	_bike = HeroBike.spawn(HeroBike.Colour.ARMAN)
 	_bike.name = "BikeModel"
 	_mover.add_child(_bike)
 	_arman = ArmanNpc.new()

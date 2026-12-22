@@ -1,15 +1,17 @@
 class_name Flashlight
 extends SpotLight3D
-## Battery flashlight (docs/MOVEMENT_CONTROLS.md section 5).
+## The beam of the flashlight a player carries (the script of 2026-12-22). A flashlight is bought or found (an item with
+## Tool.TORCH and one charge of its own, WorldItem.charge); it burns for four and a half minutes and then it is dead for
+## good. The shop's rare battery gives half a charge back. With no working flashlight the key lights the lighter
+## (PocketLight), which never runs out.
 
-## Seconds of light from a full battery.
-const BATTERY_SECONDS: float = 720.0
+## Seconds of light from a full charge.
+const BATTERY_SECONDS: float = 270.0
+const MSG_DEAD: String = "MSG_TORCH_DEAD"
 const LOW_CHARGE: float = 0.15
 const FULL_ENERGY: float = 4.0
 const LOW_ENERGY: float = 2.2
-const EMPTY_ENERGY: float = 1.2
 const FULL_RANGE: float = 18.0
-const EMPTY_RANGE: float = 4.0
 const MONSTER_WARNING_DISTANCE: float = 10.0
 const FLICKERS_PER_SECOND: float = 14.0
 ## Anything in this group makes the beam flicker when close.
@@ -25,9 +27,12 @@ const SPILL_RANGE: float = 1.6
 var is_on: bool = false
 ## True while hiding: the light cannot be switched on.
 var locked_off: bool = false
-## 1.0 is a full battery.
+## 1.0 is a full charge: that of `item`.
 var charge: float = 1.0
+## Every peer: the carried flashlight that shines.
+var item: WorldItem
 
+var _player: Player
 var _flicker_time: float = 0.0
 ## The little light that comes back from what the beam hits: the only light of this torch on its owner's hands.
 var _spill: OmniLight3D
@@ -41,6 +46,9 @@ func _ready() -> void:
 	Settings.applied.connect(_follow_quality)
 	# A teammate's flashlight never runs _process(), so it needs its brightness now.
 	light_energy = FULL_ENERGY
+	_player = owner as Player
+	if _player != null:
+		(_player.get_node(^"%Inventory") as Inventory).changed.connect(_on_carried_changed)
 
 
 ## The beam starts behind the owner's own hands, where it would burn them white. It leaves out everything on `layer` (the
@@ -65,23 +73,95 @@ func _follow_quality() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"flashlight"):
-		set_on(not is_on)
-		if not locked_off:
-			Sfx.play_flat(self, "switch", -8.0)
+		toggle()
+
+
+## Owner: the flashlight key. The fullest flashlight that still works, else the lighter.
+func toggle() -> void:
+	if locked_off or _player.is_dead:
+		return
+	if is_on:
+		set_on(false)
+		Sfx.play_flat(self, "switch", -8.0)
+		return
+	var torch: WorldItem = _player.inventory.best_torch()
+	if torch == null:
+		_player.pocket_light.toggle(PocketLight.Kind.LIGHTER)
+		return
+	_player.pocket_light.shine(PocketLight.Kind.NONE)
+	use(torch)
+	set_on(true)
+	Sfx.play_flat(self, "switch", -8.0)
+
+
+## Owner: this carried flashlight is the one that shines from now on.
+func use(torch: WorldItem) -> void:
+	if torch != item:
+		_apply_item.rpc(torch.get_path())
+	charge = torch.charge
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_item(path: NodePath) -> void:
+	var torch: WorldItem = get_node_or_null(path) as WorldItem
+	if torch != null and torch.data.tool == ItemData.Tool.TORCH and torch.holder_id == get_multiplayer_authority():
+		item = torch
+		charge = torch.charge
+		_synced_charge = charge
+
+
+## Every peer: a flashlight that left the hands takes its light with it.
+func _on_carried_changed() -> void:
+	if item == null or (is_instance_valid(item) and _player.inventory.carries(item)):
+		return
+	item = null
+	if is_multiplayer_authority():
+		set_on(false)
+
+
+## Owner: a battery goes into the flashlight that shines, or the emptiest one carried.
+func refill(amount: float) -> void:
+	if item == null:
+		var torch: WorldItem = _player.inventory.emptiest_torch()
+		if torch != null:
+			use(torch)
+	_set_charge(minf(charge + clampf(amount, 0.0, 1.0), 1.0))
+
+
+## Owner: the light is gone for good. The host lets a spare one appear somewhere (FlashlightSpares).
+func _burn_out() -> void:
+	set_on(false)
+	_player.show_message(MSG_DEAD)
+	_report_dead.rpc()
+
+
+@rpc("authority", "call_local", "reliable")
+func _report_dead() -> void:
+	# The last charge packets are unreliable: nobody may find a glimmer left in it.
+	_set_charge(0.0)
+	_synced_charge = charge
+	if multiplayer.is_server() and FlashlightSpares.current != null and not _player.is_dead:
+		FlashlightSpares.current.battery_dead(_player.global_position)
+
+
+func _set_charge(value: float) -> void:
+	charge = clampf(value, 0.0, 1.0)
+	if is_instance_valid(item):
+		item.charge = charge
 
 
 func _process(delta: float) -> void:
 	_publish_charge(delta)
 	if not is_on:
 		return
-	drain(delta)
+	if is_multiplayer_authority():
+		drain(delta)
+		if is_zero_approx(charge):
+			_burn_out()
+			return
 	_flicker_time += delta
-	var is_empty: bool = is_zero_approx(charge)
-	spot_range = EMPTY_RANGE if is_empty else FULL_RANGE
 	var energy: float = FULL_ENERGY
-	if is_empty:
-		energy = EMPTY_ENERGY
-	elif charge < LOW_CHARGE:
+	if charge < LOW_CHARGE:
 		energy = LOW_ENERGY
 	if charge < LOW_CHARGE or is_monster_near():
 		energy *= _flicker()
@@ -105,7 +185,7 @@ func _publish_charge(delta: float) -> void:
 @rpc("authority", "call_remote", "unreliable")
 func _net_charge(value: float) -> void:
 	if is_finite(value):
-		charge = clampf(value, 0.0, 1.0)
+		_set_charge(value)
 		_synced_charge = charge
 
 
@@ -122,17 +202,17 @@ func _apply_charge(value: float) -> void:
 	var sender: int = multiplayer.get_remote_sender_id()
 	if (sender != 0 and sender != 1) or not is_finite(value):
 		return
-	charge = clampf(value, 0.0, 1.0)
+	_set_charge(value)
 	_synced_charge = charge
 
 
 func set_on(on: bool) -> void:
-	is_on = on and not locked_off
+	is_on = on and not locked_off and (charge > 0.0 or not is_multiplayer_authority())
 	visible = is_on
 
 
 func drain(seconds: float) -> void:
-	charge = maxf(charge - seconds / BATTERY_SECONDS, 0.0)
+	_set_charge(charge - seconds / BATTERY_SECONDS)
 
 
 func is_monster_near() -> bool:

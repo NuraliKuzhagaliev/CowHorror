@@ -67,21 +67,15 @@ func test_places_in_the_team_turn_with_the_way_and_nobody_stands_in_another() ->
 				assert_gt(places[one].distance_to(places[other]), SeamlessCut.ELBOW_ROOM - 0.01, "%d and %d" % [one, other])
 
 
-func test_the_field_turns_into_the_farm_before_the_level_changes() -> void:
-	var level: Node3D = add_child_autofree((load("res://levels/steppe_road/steppe_road.tscn") as PackedScene).instantiate()) as Node3D
-	await wait_physics_frames(2)
-	var green: MeshInstance3D = level.find_child(CornTurning.FIELD, true, false) as MeshInstance3D
-	var yellow: MeshInstance3D = green.get_node(^"FarmCorn") as MeshInstance3D
-	assert_almost_eq(green.get_aabb().position.y, yellow.get_aabb().position.y, 2.0)
-	var indices: PackedInt32Array = green.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
-	var points: PackedVector3Array = green.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	var last: float = -INF
-	for index: int in indices:
-		last = maxf(last, points[index].z)
-	assert_lt(last, CornTurning.ALL_Z + 2.0, "none of the steppe's own where the farm begins")
-	assert_gt(yellow.get_aabb().position.z, CornTurning.FROM_Z - 2.0)
-	var mark: Vector3 = SteppeKit.marker(level.get(&"steppe") as Node3D, SteppeStory.FARM_MARK)
-	assert_gt(mark.z - SteppeStory.FARM_REACH, CornTurning.ALL_Z, "the change comes after it")
+## The steppe's corn and the farm's are the same rows of the same picture, so nothing changes at the cut.
+func test_both_fields_wear_the_same_corn() -> void:
+	var here: PackedByteArray = FileAccess.get_file_as_bytes("res://assets/steppe/models/env_steppe_loc03_tex_l3_corn_row.png")
+	var farms: PackedStringArray = Array(DirAccess.get_files_at("res://assets/farm/models")).filter(
+		func(file: String) -> bool: return file.ends_with("_tex_l3_corn_row.png"))
+	assert_gt(here.size(), 0)
+	assert_gt(farms.size(), 0)
+	for file: String in farms:
+		assert_eq(FileAccess.get_file_as_bytes("res://assets/farm/models/" + file), here, file)
 
 
 func test_alone_the_field_becomes_the_farm_without_a_loading_screen() -> void:
@@ -114,7 +108,8 @@ func test_alone_the_field_becomes_the_farm_without_a_loading_screen() -> void:
 	assert_almost_eq(player.get_pitch(), -0.2, 0.01)
 	var spawn: Vector3 = farm.get(&"spawn_point")
 	assert_lt((player.global_position - spawn - Vector3(0.0, 0.0, SeamlessCut.BEHIND_SPAWN)).length(), 1.0)
-	assert_eq(FarmsteadRules.corn_at(player.global_position), FarmsteadRules.Corn.SAFE)
+	var hunters: FarmHunters = (farm.get(&"story") as Node).get(&"_hunters") as FarmHunters
+	assert_eq(hunters.corn_for(player), FarmsteadRules.Corn.SAFE, "nobody is hers on the way in")
 	assert_almost_eq((farm.get_node(^"Sky") as WorldEnvironment).environment.sky_rotation.y, -heading, 0.001)
 	await wait_process_frames(10)
 	assert_false((main.get(&"_cut") as SeamlessCut).is_covering)

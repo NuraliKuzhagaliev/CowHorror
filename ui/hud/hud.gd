@@ -27,6 +27,7 @@ var _watched_notebook: Notebook
 @onready var _fade: ColorRect = %Fade
 @onready var _goal_hint: GoalHint = %GoalHint
 var _backpack: BackpackPanel = BackpackPanel.new()
+var _inspect: InspectPanel = InspectPanel.new()
 @onready var _notice: HudNotice = %Notice
 
 var _player: Player
@@ -39,6 +40,8 @@ var _line: Dictionary = {}
 
 
 func _ready() -> void:
+	_inspect.name = "Inspect"
+	add_child(_inspect)
 	_backpack.name = "Backpack"
 	add_child(_backpack)
 
@@ -115,6 +118,7 @@ func bind(player: Player) -> void:
 	player.inventory.changed.connect(_show_inventory.bind(player.inventory))
 	_show_inventory(player.inventory)
 	_backpack.bind(player)
+	_inspect.bind(player)
 
 
 ## Forgets the player, who is about to be removed.
@@ -123,6 +127,7 @@ func unbind() -> void:
 	_on_prompt_changed("")
 	_slots.show_hand("", false, "")
 	_backpack.unbind()
+	_inspect.unbind()
 	_player = null
 	_notice.clear()
 	_ring.visible = false
@@ -176,16 +181,10 @@ func _watch_deaths() -> void:
 	if DeathDirector.current != _watched_deaths and DeathDirector.current != null:
 		_watched_deaths = DeathDirector.current
 		_watched_deaths.fade_changed.connect(_on_fade)
-		_watched_deaths.doom_changed.connect(_on_doom)
 
 
 func _on_fade(to_black: bool, seconds: float) -> void:
 	create_tween().tween_property(_fade, "color:a", 1.0 if to_black else 0.0, seconds)
-
-
-func _on_doom(is_doomed: bool) -> void:
-	if is_doomed:
-		show_message("MSG_DOOM")
 
 
 func _watch_dialogue() -> void:
@@ -204,5 +203,5 @@ func show_message(key: String, names: Array = []) -> void:
 
 func _write_message() -> void:
 	# A message may name the steering keys, whatever they are bound to.
-	var text: String = tr(_message_key).format({"left": ControlBindings.label_of(&"move_left"), "right": ControlBindings.label_of(&"move_right")})
+	var text: String = tr(_message_key).format({"left": ControlBindings.label_of(&"move_left"), "right": ControlBindings.label_of(&"move_right"), "crouch": ControlBindings.label_of(&"crouch")})
 	_message.text = text if _message_names.is_empty() else text % _message_names.map(tr)

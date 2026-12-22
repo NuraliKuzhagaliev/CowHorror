@@ -1,5 +1,5 @@
 extends GutTest
-## The language setting: the system's at first, the player's own afterwards, and everything on screen follows at once.
+## The language setting: English at first, the player's own afterwards, and everything on screen follows at once.
 
 const HUD: PackedScene = preload("res://ui/hud/hud.tscn")
 const RU_LETTERS: String = "[а-яА-ЯёЁ]"
@@ -33,12 +33,11 @@ func _count_russian(words: PackedStringArray) -> int:
 	return Array(words).filter(func(word: String) -> bool: return letters.search(word) != null and word != "Русский").size()
 
 
-func test_the_first_start_follows_the_system() -> void:
-	assert_eq(Settings.language_for("", "ru_RU"), "ru")
-	assert_eq(Settings.language_for("", "en_GB"), "en")
-	assert_eq(Settings.language_for("", "de_DE"), "en", "no such language: English")
-	assert_eq(Settings.language_for("en", "ru_RU"), "en", "the choice wins")
-	assert_eq(Settings.language_for("xx", "ru_RU"), "ru", "a damaged file counts as no choice")
+func test_a_new_player_gets_english_and_a_choice_is_kept() -> void:
+	assert_eq(Settings.language_for(""), "en")
+	assert_eq(Settings.language_for("ru"), "ru", "the choice wins")
+	assert_eq(Settings.language_for("en"), "en")
+	assert_eq(Settings.language_for("xx"), "en", "a damaged file counts as no choice")
 
 
 func test_the_choice_is_kept_in_the_file() -> void:

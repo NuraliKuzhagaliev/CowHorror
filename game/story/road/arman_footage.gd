@@ -343,7 +343,8 @@ func keep_on_reel() -> void:
 	var all: Array = []
 	for part: int in Part.size():
 		all.append_array(_frames[part])
-	ArmanReel.keep(ArmanReel.BEHIND_THE_TREE, all)
+	if not all.is_empty():
+		ArmanReel.keep(ArmanReel.BEHIND_THE_TREE, all)
 
 
 ## How many frames each part has here.

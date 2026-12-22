@@ -4,19 +4,21 @@ extends RefCounted
 
 const CHAPTER: int = 2
 ## The numbers are in the saves: the one that was taking off the flat wheel is free (the truck has none there any more).
-enum Step { JACK_UP = 0, WHEEL_ON = 2, JACK_DOWN = 3, BATTERY = 4, BELT = 5, KEYS = 6 }
+enum Step { JACK_UP = 0, WHEEL_ON = 2, JACK_DOWN = 3, BATTERY = 4, BELT = 5, KEYS = 6, FUEL = 7 }
 
-## The four parts, in any order; a part is in when its last step is done. Only the wheel has steps before that.
+## The five parts, in any order (the can stands by the truck); a part is in when its last step is done. Only the wheel has steps before that.
 const PARTS: Dictionary[StringName, Step] = {
-	&"battery": Step.BATTERY, &"wheel": Step.JACK_DOWN, &"belt": Step.BELT, &"keys": Step.KEYS,
+	&"fuel": Step.FUEL, &"battery": Step.BATTERY, &"wheel": Step.JACK_DOWN, &"belt": Step.BELT, &"keys": Step.KEYS,
 }
 const WHEEL_STEPS: Array[Step] = [Step.JACK_UP, Step.WHEEL_ON, Step.JACK_DOWN]
 const HOLD_SECONDS: Dictionary[Step, float] = {
 	Step.JACK_UP: 4.0, Step.WHEEL_ON: 7.0, Step.JACK_DOWN: 3.0, Step.BATTERY: 4.0, Step.BELT: 4.0, Step.KEYS: 1.0,
+	Step.FUEL: 4.0,
 }
 ## How far a step is heard. The farmer takes no notice of anything under 9 m: only the wheel is loud.
 const STEP_NOISE: Dictionary[Step, float] = {
 	Step.JACK_UP: 8.0, Step.WHEEL_ON: 20.0, Step.JACK_DOWN: 8.0, Step.BATTERY: 6.0, Step.BELT: 6.0, Step.KEYS: 0.0,
+	Step.FUEL: 0.0,
 }
 ## Cranks that only cough: it runs at the third.
 const COUGHS: int = 2
@@ -28,6 +30,8 @@ const WHISTLE_EVERY: Array[float] = [9.0, 13.0, 18.0, 26.0, 40.0]
 ## The yard with the strip of corn round it, and the strip she takes people from (the map's zones: x, z).
 const SAFE: Rect2 = Rect2(-12.0, -122.0, 164.0, 137.0)
 const WARNING: Rect2 = Rect2(-24.0, -134.0, 188.0, 158.0)
+## The field the team rides in through (`FarmHunters.corn_for`): nobody is hers there until they are at the farm.
+const ARRIVAL: Rect2 = Rect2(40.0, 10.0, 72.0, 91.0)
 enum Corn { SAFE, WARNING, DEADLY }
 
 

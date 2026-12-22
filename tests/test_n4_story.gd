@@ -239,35 +239,18 @@ func test_a_weak_upload_asks_for_a_clear_shot_and_the_zoom_hint_follows() -> voi
 	assert_eq(_h.chapters.ending, Chapters.ENDING_SIGNAL)
 
 
-func test_solo_death_in_the_forest_is_permanent_and_wipes_to_static() -> void:
-	await _h.start()
-	await _h.play_to(N4Story.Phase.WORKER)
-	_h.deaths.kill(_h.players[0].get_multiplayer_authority())
-	await _h.seconds(0.2)
-	assert_eq(_h.story.phase, N4Story.Phase.WIPE)
-	assert_false(_h.deaths.is_doomed, "no doom in the forest")
-	await _h.until(func() -> bool: return _h.chapters.ending != &"", 10.0)
-	assert_eq(_h.chapters.ending, Chapters.ENDING_STATIC)
-	assert_false(_h.chapters.flag(&"military_convinced", false))
-
-
-func test_three_of_four_dead_means_no_doom_no_wipe_and_the_story_goes_on() -> void:
+func test_a_death_in_the_forest_takes_the_team_back_and_ends_nothing() -> void:
 	await _h.start(4)
 	await _h.play_to(N4Story.Phase.PANELS)
-	for index: int in 3:
-		_h.deaths.kill(_h.players[index].get_multiplayer_authority())
+	watch_signals(_h.deaths)
+	_h.deaths.kill(_h.players[0].get_multiplayer_authority())
 	await _h.seconds(0.3)
-	assert_false(_h.deaths.is_doomed)
-	assert_eq(_h.story.phase, N4Story.Phase.PANELS)
-	assert_eq(_h.deaths.dead_count(), 3)
-	assert_eq((_h.chapters.flag(&"dead_chars", []) as Array).size(), 3)
-	_h.deaths.on_checkpoint(Vector3(0.0, 0.5, -250.0))
-	assert_eq(_h.deaths.dead_count(), 3, "a checkpoint revives nobody")
-	_h.deaths.kill(_h.players[3].get_multiplayer_authority())
-	await _h.seconds(0.3)
-	assert_eq(_h.story.phase, N4Story.Phase.WIPE)
-	await _h.until(func() -> bool: return _h.chapters.ending != &"", 10.0)
-	assert_eq(_h.chapters.ending, Chapters.ENDING_STATIC)
+	assert_true(_h.deaths.is_going_back())
+	assert_eq(_h.story.phase, N4Story.Phase.PANELS, "no wipe, no ending")
+	assert_null(_h.chapters.flag(&"dead_chars", null), "nobody is written off")
+	await wait_seconds(DeathDirector.SCENE_SECONDS + DeathDirector.FADE_SECONDS + 0.5)
+	assert_signal_emit_count(_h.deaths, "restart_requested", 1)
+	assert_eq(_h.chapters.ending, &"")
 
 
 func test_the_dead_cannot_use_the_radio() -> void:

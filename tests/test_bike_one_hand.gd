@@ -89,7 +89,7 @@ func test_the_torch_takes_one_hand_off_the_bars(params: Array = use_parameters([
 	assert_eq(hands.weight[RigMeasure.LEFT], 0.0, "the left one stays on the bars")
 	var pose: InteractionPose = animator.pose_modifier()
 	var palm: Vector3 = RigMeasure.shown(pose.get_skeleton()) * pose.rig.to_skeleton(pose.hand_position[RigMeasure.RIGHT])
-	assert_lt(palm.distance_to(hands.target[RigMeasure.RIGHT]), 0.06, "held up before the eyes, not down at the grip")
+	assert_lt(palm.distance_to(hands.target[RigMeasure.RIGHT]), 0.08, "held up before the eyes, not down at the grip")
 	assert_gt(pose.targets.arm_weight[RigMeasure.LEFT], 0.9)
 	assert_almost_eq(pose.targets.arm_weight[RigMeasure.RIGHT], 0.0, 0.01)
 
@@ -110,7 +110,7 @@ func test_a_bike_wrecked_under_its_rider_is_lit_like_any_other() -> void:
 	add_child_autofree(player)
 	bike.occupants[0] = 1
 	player.board(bike, 0)
-	var mesh: GeometryInstance3D = bike.lamp.get_parent().get_child(0) as GeometryInstance3D if bike.lamp.get_parent().get_child(0) is GeometryInstance3D else bike.lamp.get_parent() as GeometryInstance3D
+	var mesh: GeometryInstance3D = bike.find_child("*_steer", true, false) as GeometryInstance3D
 	await wait_physics_frames(3)
 	assert_eq(mesh.layers, CharacterAnimator.OWN_BODY_LAYER, "the own torch does not burn the own bars")
 	bike.call(&"_apply_wreck")

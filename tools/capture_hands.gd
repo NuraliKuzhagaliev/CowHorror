@@ -151,7 +151,7 @@ func _thing(thing: String) -> Node3D:
 		box.add_child(look)
 		return box
 	if thing == String(RideMarkers.BAR):
-		var bike: Node3D = Vehicle.BIKE_MODEL.instantiate() as Node3D
+		var bike: Node3D = HeroBike.spawn(HeroBike.Colour.RED)
 		RideMarkers.add_bike(bike)
 		var front: Node3D = bike.find_child("Front", true, false) as Node3D
 		front.get_parent().remove_child(front)

@@ -1,0 +1,352 @@
+extends GutTest
+## Under the farm of chapter 2: the farmer takes the whole team, whatever stands in his way; the ways that open then,
+## his crawl through them and the key at his belt.
+
+const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
+const PLAYER: PackedScene = preload("res://game/player/player.tscn")
+const FRIEND: int = 7
+const GARAGE: Vector3 = Vector3(90.0, 0.2, -67.0)
+const CRAWL: Vector3 = Vector3(60.0, -2.95, -60.05)
+
+var _level: Node3D
+var _player: Player
+var _farmer: FarmsteadFarmer
+var _under: FarmUnderground
+var _story: FarmsteadStory
+var _scenes_before: bool = false
+
+
+func before_each() -> void:
+	_scenes_before = CutscenePlayer.enabled
+	CutscenePlayer.enabled = false
+	add_child_autofree(NoiseSystem.new())
+	add_child_autofree(DeathDirector.new())
+	add_child_autofree(Notebook.new())
+	_level = add_child_autofree(LEVEL.instantiate())
+	_player = add_child_autofree(PLAYER.instantiate())
+	_player.global_position = GARAGE
+	_farmer = _level.hunters.farmer
+	_under = _level.under
+	_story = _level.story
+	await wait_physics_frames(4)
+
+
+func after_each() -> void:
+	CutscenePlayer.enabled = _scenes_before
+
+
+func _friend(at: Vector3) -> Player:
+	var friend: Player = PLAYER.instantiate()
+	friend.name = str(FRIEND)
+	friend.set_multiplayer_authority(FRIEND)
+	add_child_autofree(friend)
+	friend.global_position = at
+	return friend
+
+
+func _fill_the_truck() -> void:
+	for step: int in FarmsteadRules.Step.values():
+		_level.pickup._apply_step(step)
+
+
+## Straight to a phase, as a checkpoint does it.
+func _at(phase: FarmsteadStory.Phase) -> void:
+	_fill_the_truck()
+	if phase == FarmsteadStory.Phase.KEY:
+		_level.pickup.take_key_out()
+	_story._begin_search(FarmHunters.REST_AT)
+	_story._enter(phase)
+	await wait_physics_frames(20)
+
+
+# ---- the rules ------------------------------------------------------------------------------------------------
+
+func test_the_stage_follows_the_story() -> void:
+	assert_eq(UndergroundRules.stage_for(FarmsteadStory.Phase.SEARCH), UndergroundRules.Stage.SHUT)
+	assert_eq(UndergroundRules.stage_for(FarmsteadStory.Phase.CAPTURE), UndergroundRules.Stage.TAKING)
+	for phase: int in [FarmsteadStory.Phase.BASEMENT, FarmsteadStory.Phase.KEY, FarmsteadStory.Phase.START, FarmsteadStory.Phase.ESCAPE]:
+		assert_eq(UndergroundRules.stage_for(phase), UndergroundRules.Stage.OPEN)
+
+
+func test_the_nearest_to_the_truck_is_first() -> void:
+	assert_eq(UndergroundRules.order({5: 20.0, 1: 3.0, 9: 3.0}), [1, 9, 5] as Array[int])
+
+
+func test_nobody_holds_the_story_up_for_ever() -> void:
+	assert_false(UndergroundRules.must_snatch(5.0, 0.0, 5.0))
+	assert_true(UndergroundRules.must_snatch(UndergroundRules.QUARRY_LIMIT, 0.0, 30.0), "he runs too long")
+	assert_true(UndergroundRules.must_snatch(4.0, UndergroundRules.NO_WAY_LIMIT, 5.0), "no way there")
+	assert_true(UndergroundRules.must_snatch(0.0, 0.0, UndergroundRules.TAKING_LIMIT), "all of it too long")
+
+
+func test_behind_him_is_behind_and_near() -> void:
+	var his: Transform3D = Transform3D(Basis(Vector3.UP, 0.7), Vector3(3.0, 0.0, 4.0))
+	assert_true(UndergroundRules.is_behind(his, his * Vector3(0.2, 0.0, 1.2)))
+	assert_false(UndergroundRules.is_behind(his, his * Vector3(0.0, 0.0, -1.2)), "before him")
+	assert_false(UndergroundRules.is_behind(his, his * Vector3(1.2, 0.0, 0.1)), "beside him")
+	assert_false(UndergroundRules.is_behind(his, his * Vector3(0.0, 0.0, 4.0)), "too far")
+	assert_false(UndergroundRules.is_behind(his, his * Vector3(0.0, 2.8, 1.2)), "on the floor above")
+
+
+func test_he_crawls_faster_than_a_crouched_player() -> void:
+	assert_gt(UndergroundRules.crawl_pace(false, false), _player.crouch_speed)
+	assert_gt(UndergroundRules.crawl_pace(true, false), UndergroundRules.crawl_pace(false, false))
+	assert_false(UndergroundRules.crawls(1.1, false, false), "only in the holes")
+	assert_true(UndergroundRules.crawls(1.1, false, true))
+	assert_true(UndergroundRules.crawls(1.9, true, true), "not up again at once")
+
+
+# ---- he takes them all -------------------------------------------------------------------------------------------
+
+func test_he_takes_a_lone_player_to_the_basement() -> void:
+	_fill_the_truck()
+	_story._begin_search(FarmHunters.REST_AT)
+	_story._enter(FarmsteadStory.Phase.CAPTURE)
+	_story.all_parts_in.emit()
+	await wait_physics_frames(3)
+	assert_eq(_under.stage, UndergroundRules.Stage.TAKING)
+	assert_true(_farmer.is_gaunt)
+	assert_false(_level.pickup.vehicle.can_start.call(), "the truck does not save them")
+	await wait_until(func() -> bool: return _level.carry.is_on(), 25.0)
+	assert_true(_level.carry.holds(1), "he is seen to take them")
+	await wait_until(func() -> bool: return _story.phase == FarmsteadStory.Phase.BASEMENT, 40.0)
+	assert_eq(_story.phase, FarmsteadStory.Phase.BASEMENT)
+	assert_true(_level.cages.has_below(1))
+	assert_true(_level.cages.dreams.is_asleep(1))
+	assert_eq(int(_level.cages.catches.get(1, 0)), 0, "it is no failure")
+	assert_almost_eq(_player.global_position.y, -2.9, 0.3)
+	await wait_physics_frames(20)
+	assert_eq(_under.stage, UndergroundRules.Stage.OPEN)
+	assert_eq(_under.belt.at, UndergroundRules.KeyAt.BELT)
+
+
+func test_he_goes_round_the_shut_gate_of_the_garage_and_through_the_torn_one() -> void:
+	await wait_physics_frames(5)
+	var gate: Vector3 = _level.garage_gate.global_position
+	var from: Vector3 = Vector3(105.9, 0.0, -74.8)
+	assert_false(_goes_through(gate, from, GARAGE), "shut")
+	var way: PackedVector3Array = NavigationServer3D.map_get_path(_level.hunters.farmer_map, from, GARAGE, true)
+	assert_lt(way[way.size() - 1].distance_to(GARAGE), 1.0, "there is another way in")
+	_level.garage_gate._apply_hits(GarageGate.HITS, true)
+	await wait_physics_frames(5)
+	assert_true(_goes_through(gate, from, GARAGE), "torn")
+
+
+func test_the_torn_gate_leads_past_the_open_pit_too() -> void:
+	await _at(FarmsteadStory.Phase.START)
+	var gate: Vector3 = _level.garage_gate.global_position
+	assert_false(_goes_through(gate, Vector3(105.9, 0.0, -74.8), GARAGE), "shut")
+	_level.garage_gate._apply_hits(GarageGate.HITS, true)
+	await wait_physics_frames(10)
+	assert_true(_goes_through(gate, Vector3(105.9, 0.0, -74.8), GARAGE), "torn")
+
+
+func test_no_early_checkpoint_replaces_those_down_there() -> void:
+	for id: String in [FarmUnderground.CP_BASEMENT, FarmUnderground.CP_KEY]:
+		assert_true(CheckpointService.is_step_back(id, "cp2_0"), id)
+		assert_false(CheckpointService.is_step_back("cp2_5", id), id)
+		assert_false(CheckpointService.is_step_back(id, FarmsteadStory.CP_START), id)
+
+
+func _goes_through(gate: Vector3, from: Vector3, to: Vector3) -> bool:
+	var way: PackedVector3Array = NavigationServer3D.map_get_path(_level.hunters.farmer_map, from, to, true)
+	for index: int in range(1, way.size()):
+		var a: Vector3 = way[index - 1]
+		var b: Vector3 = way[index]
+		if signf(a.x - gate.x) == signf(b.x - gate.x):
+			continue
+		var at: Vector3 = a.lerp(b, (gate.x - a.x) / (b.x - a.x))
+		if absf(at.z - gate.z) < GarageGate.SIZE.z / 2.0:
+			return true
+	return false
+
+
+func test_from_before_the_gate_he_still_takes_them_himself() -> void:
+	_fill_the_truck()
+	_story._begin_search(FarmHunters.REST_AT)
+	_story._enter(FarmsteadStory.Phase.CAPTURE)
+	_story.all_parts_in.emit()
+	await wait_physics_frames(3)
+	_under.capture._time = UndergroundRules.DARK_BEFORE + 0.1
+	_farmer.activate(Vector3(105.9, 0.1, -74.8))
+	await wait_until(func() -> bool: return _level.carry.is_on() or _level.cages.dreams.is_asleep(1), 25.0)
+	assert_true(_level.carry.holds(1), "carried, not snatched")
+
+
+func test_nobody_dies_of_fear_over_the_taking() -> void:
+	add_child_autofree(StressDirector.new())
+	var meter: StressMeter = StressMeter.new()
+	meter.value = StressMeter.MAXIMUM
+	StressDirector.current.meters[1] = meter
+	_under.capture._calm(UndergroundRules.TAKING_STRESS)
+	assert_almost_eq(meter.value, UndergroundRules.TAKING_STRESS, 0.01)
+	_under.capture._calm(UndergroundRules.WAKING_STRESS)
+	assert_almost_eq(meter.value, UndergroundRules.WAKING_STRESS, 0.01)
+
+
+func test_who_is_out_of_his_reach_wakes_up_there_too() -> void:
+	_player.global_position = Vector3(95.0, 0.4, 20.0)
+	var friend: Player = _friend(GARAGE)
+	_level.cages.shut_in(FRIEND, 0)
+	_fill_the_truck()
+	_story._begin_search(FarmHunters.REST_AT)
+	_story._enter(FarmsteadStory.Phase.CAPTURE)
+	_story.all_parts_in.emit()
+	await wait_until(func() -> bool: return _story.phase == FarmsteadStory.Phase.BASEMENT, 25.0)
+	assert_eq(_story.phase, FarmsteadStory.Phase.BASEMENT)
+	assert_true(_level.cages.has_below(1), "from outside the fence")
+	assert_true(_level.cages.has_below(FRIEND), "from the barn")
+	assert_ne(_level.cages.inside[1], _level.cages.inside[FRIEND], "each in a cage of their own")
+	assert_almost_eq(friend.global_position.y, -2.9, 0.4)
+
+
+func test_the_dead_need_no_cage() -> void:
+	_player.global_position = Vector3(95.0, 0.4, 20.0)
+	var friend: Player = _friend(GARAGE)
+	friend.is_dead = true
+	_fill_the_truck()
+	_story._begin_search(FarmHunters.REST_AT)
+	_story._enter(FarmsteadStory.Phase.CAPTURE)
+	_story.all_parts_in.emit()
+	await wait_until(func() -> bool: return _story.phase == FarmsteadStory.Phase.BASEMENT, 25.0)
+	assert_eq(_story.phase, FarmsteadStory.Phase.BASEMENT)
+	assert_true(_level.cages.has_below(1))
+	assert_false(_level.cages.inside.has(FRIEND))
+	assert_false(_level.cages.is_anybody_free(), "a dead friend cannot open: the bolt works from inside")
+	assert_eq((_level.find_child("Bolt%dIn" % (_level.cages.inside[1] + 1), false, false) as RepairPoint).collision_layer, VehicleParts.LAYER)
+
+
+# ---- the ways ----------------------------------------------------------------------------------------------------
+
+func test_the_ways_open_and_out_of_them_the_key_is_wanted() -> void:
+	_player.global_position = Vector3(80.5, -2.9, -90.0)
+	await _at(FarmsteadStory.Phase.BASEMENT)
+	assert_eq(_under.stage, UndergroundRules.Stage.OPEN)
+	assert_false((_level.farm.find_child("lock_shelter_hut", true, false) as Node3D).visible)
+	assert_false((_level.farm.get_node(^"ShelterDoor") as Door).is_locked)
+	assert_true((_level.farm.get_node(^"BasementDoor") as Door).is_locked, "not by the stairs")
+	assert_false(_under.grate_open)
+	assert_false(_farmer.zones.has(&"under"), "the grate is the team's work")
+	_under.open_grate()
+	assert_true(_under.grate_open)
+	await wait_physics_frames(20)
+	assert_true(_farmer.zones.has(&"under"))
+	for at: Vector3 in SteppeKit.markers(_level.farm, "farmer_ug_patrol_"):
+		var way: PackedVector3Array = NavigationServer3D.map_get_path(_level.hunters.farmer_map, FarmHunters.REST_AT, at, true)
+		assert_lt(way[way.size() - 1].distance_to(at), 0.8, "his round to %s" % at)
+	assert_eq(_story.phase, FarmsteadStory.Phase.BASEMENT, "still below")
+	_player.global_position = Vector3(97.9, 0.3, -66.0)
+	await wait_physics_frames(20)
+	assert_eq(_story.phase, FarmsteadStory.Phase.KEY)
+
+
+func test_a_crouched_player_fits_through_every_crawl() -> void:
+	await _at(FarmsteadStory.Phase.BASEMENT)
+	_under.open_grate()
+	await wait_physics_frames(3)
+	_player.set_physics_process(false)
+	var body: CapsuleShape3D = CapsuleShape3D.new()
+	body.radius = 0.3
+	body.height = Stance.CROUCH_HEIGHT
+	for way: AABB in _under.crawls:
+		if way.size.y > 1.2:
+			continue
+		var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+		query.shape = body
+		query.collision_mask = 1
+		query.transform.origin = Vector3(way.get_center().x, way.position.y + 0.02 + Stance.CROUCH_HEIGHT / 2.0, way.get_center().z)
+		assert_true(_player.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty(), "free at %s" % way.get_center())
+
+
+func test_he_goes_on_all_fours_through_a_crawl() -> void:
+	await _at(FarmsteadStory.Phase.KEY)
+	_story.set_physics_process(false)
+	_player.global_position = Vector3(97.9, 0.3, -66.0)
+	_under.set_physics_process(false)
+	_farmer.activate(Vector3(68.5, -2.95, -60.05))
+	_farmer.zones = [&"nowhere"] as Array[StringName]
+	await wait_physics_frames(40)
+	assert_true(_farmer.check_cage(Vector3(29.0, -3.0, -60.05), 1.0))
+	await wait_until(func() -> bool: return _farmer.global_position.x < 55.0, 20.0)
+	assert_true(_farmer.is_crawling(), "at %s" % _farmer.global_position)
+	assert_true(_farmer.is_busy())
+	assert_lt(_farmer.rig().top_height(0.0), 1.1, "no higher than the hole")
+	assert_gt(_farmer._ground_speed, _player.crouch_speed)
+	await wait_until(func() -> bool: return _farmer.is_checking(), 25.0)
+	assert_false(_farmer.is_crawling(), "up again in his den")
+
+
+# ---- the key -------------------------------------------------------------------------------------------------------
+
+func test_the_key_comes_off_only_from_behind_and_only_when_he_is_busy() -> void:
+	await _at(FarmsteadStory.Phase.KEY)
+	_story.set_physics_process(false)
+	_farmer.set_physics_process(false)
+	var pull: BeltKey = _under.belt
+	assert_eq(pull.at, UndergroundRules.KeyAt.BELT)
+	_player.global_position = _farmer.global_transform * Vector3(0.0, 0.1, 1.3)
+	pull._on_pulled(_player)
+	assert_eq(pull.at, UndergroundRules.KeyAt.BELT, "he would feel it")
+	_farmer._errand = _farmer.global_position
+	_player.global_position = _farmer.global_transform * Vector3(0.0, 0.1, -1.3)
+	pull._on_pulled(_player)
+	assert_eq(pull.at, UndergroundRules.KeyAt.BELT, "not from the front")
+	_player.global_position = _farmer.global_transform * Vector3(0.0, 0.1, 1.3)
+	pull._on_pulled(_player)
+	assert_eq(pull.at, UndergroundRules.KeyAt.TAKEN)
+	assert_true(_level.parts["pickup_keys"].state == WorldItem.State.HELD)
+	assert_eq(_level.parts["pickup_keys"].holder_id, 1)
+
+
+func test_the_key_stays_when_its_thief_dies() -> void:
+	await _at(FarmsteadStory.Phase.KEY)
+	_story.set_physics_process(false)
+	_player.global_position = Vector3(70.0, -2.9, -60.05)
+	_farmer.set_physics_process(false)
+	_farmer.global_position = Vector3(70.0, -2.9, -61.3)
+	_farmer.rotation.y = 0.0
+	_farmer._errand = _farmer.global_position
+	_under.belt._on_pulled(_player)
+	var ring: WorldItem = _level.parts["pickup_keys"]
+	assert_eq(ring.state, WorldItem.State.HELD)
+	DeathDirector.current.kill(1)
+	await wait_physics_frames(30)
+	assert_eq(ring.state, WorldItem.State.IN_WORLD, "it falls where they died")
+	assert_between(ring.global_position.y, -3.2, -1.5)
+
+
+func test_after_a_while_he_leaves_it_in_his_den() -> void:
+	await _at(FarmsteadStory.Phase.KEY)
+	_story.set_physics_process(false)
+	_player.global_position = Vector3(97.9, 0.3, -66.0)
+	_farmer.activate(Vector3(28.0, -2.95, -58.0))
+	_under.belt._waited = UndergroundRules.LEAVES_KEY_AFTER
+	await wait_until(func() -> bool: return _under.belt.at == UndergroundRules.KeyAt.DEN, 15.0)
+	assert_eq(_under.belt.at, UndergroundRules.KeyAt.DEN)
+	var ring: WorldItem = _level.parts["pickup_keys"]
+	await wait_seconds(1.0)
+	assert_eq(ring.state, WorldItem.State.IN_WORLD)
+	assert_almost_eq(Vector2(ring.global_position.x, ring.global_position.z), Vector2(27.4, -56.0), Vector2(0.8, 0.8))
+	assert_gt(ring.global_position.y, -3.1)
+
+
+func test_the_key_back_in_the_lock_begins_the_start() -> void:
+	await _at(FarmsteadStory.Phase.KEY)
+	_level.pickup._apply_step(FarmsteadRules.Step.KEYS)
+	await wait_physics_frames(20)
+	assert_eq(_story.phase, FarmsteadStory.Phase.START)
+	assert_eq(_under.belt.at, UndergroundRules.KeyAt.TAKEN)
+	assert_eq(_under.stage, UndergroundRules.Stage.OPEN, "the ways stay open")
+
+
+func test_a_checkpoint_before_the_taking_shuts_it_all_again() -> void:
+	await _at(FarmsteadStory.Phase.KEY)
+	_under.open_grate()
+	_story.set_state({"phase": int(FarmsteadStory.Phase.SEARCH)})
+	_under.set_state({"grate": false, "key": 0})
+	await wait_physics_frames(20)
+	assert_eq(_under.stage, UndergroundRules.Stage.SHUT)
+	assert_false(_under.grate_open)
+	assert_false(_farmer.is_gaunt)
+	assert_false(_level.cages.in_basement)
+	assert_eq(_under.belt.at, UndergroundRules.KeyAt.NOWHERE)

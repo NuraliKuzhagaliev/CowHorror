@@ -245,7 +245,9 @@ static func build_lights_and_led(holder: Node3D) -> void:
 		elif node is Node3D and not node is MeshInstance3D and item_name.begins_with("light_"):
 			anchors.append(node as Node3D)
 	for anchor: Node3D in anchors:
-		_add_light(anchor)
+		# A level may have lit a lamp of its own kind there already (FarmLights).
+		if not anchor.has_node(^"Light"):
+			_add_light(anchor)
 	if not segments.is_empty():
 		var led: BridgeLed = BridgeLed.new()
 		led.name = "BridgeLed"

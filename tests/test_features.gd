@@ -112,7 +112,7 @@ func test_the_switch_turns_the_lamp_on_and_off() -> void:
 	assert_false(lamp.visible)
 
 
-func test_the_flashlight_battery_lasts_eight_minutes() -> void:
+func test_the_flashlight_drains_to_nothing() -> void:
 	var flashlight: Flashlight = _player.get_node("Head/Camera/Flashlight")
 	flashlight.drain(Flashlight.BATTERY_SECONDS / 2.0)
 	assert_almost_eq(flashlight.charge, 0.5, 0.001)
@@ -141,7 +141,7 @@ func test_main_scene_draws_at_half_size_and_passes_keys_to_the_player() -> void:
 	press.pressed = true
 	Input.parse_input_event(press)
 	await wait_process_frames(3)
-	assert_true((viewport.find_child("Flashlight", true, false) as Flashlight).is_on)
+	assert_eq((viewport.find_child("PocketLight", true, false) as PocketLight).kind, PocketLight.Kind.LIGHTER, "no flashlight yet: the lighter")
 
 
 func test_another_peers_player_is_visible_and_ignores_local_input() -> void:

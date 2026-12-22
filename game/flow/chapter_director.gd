@@ -227,8 +227,8 @@ func _apply_state(new_chapter: int, new_evidence: Array, new_flags: Dictionary, 
 	deaths = new_deaths
 	ending = &""
 	SeedService.seed_value = seed_value
-	# A chapter with permanent death (the forest) turns the rule on for every peer, any other turns it off.
-	if DeathDirector.current != null:
+	# Entering a chapter with permanent death turns the rule on for every peer, any other turns it off.
+	if moved and DeathDirector.current != null:
 		DeathDirector.current.permanent = Chapters.is_permadeath(chapter)
 	flags_changed.emit()
 	if evidence_moved:
@@ -266,7 +266,6 @@ func _apply_ending(picked: StringName, seconds: int) -> void:
 ## The numbers of the ending screen: time, team deaths, survivors, clips filmed, the best clip, endings found.
 func ending_summary(seconds: int, endings_found: int) -> Dictionary:
 	var team: int = maxi(Net.registry.entries.size(), 1)
-	var dead: Variant = flag(&"dead_chars", [])
 	var clips: Variant = flag(&"tape", [])
 	var best: int = 0
 	if clips is Array:
@@ -275,7 +274,7 @@ func ending_summary(seconds: int, endings_found: int) -> Dictionary:
 				best = maxi(best, int((clip as Dictionary).get("quality", 0)))
 	return {
 		"seconds": seconds, "deaths": deaths, "team": team,
-		"survivors": maxi(team - ((dead as Array).size() if dead is Array else 0), 0),
+		"survivors": maxi(team - EndingFlags.lost().size(), 0),
 		"clips": (clips as Array).size() if clips is Array else 0, "best": best, "endings": endings_found,
 		"burned": bool(flag(&"barn_burned")),
 	}

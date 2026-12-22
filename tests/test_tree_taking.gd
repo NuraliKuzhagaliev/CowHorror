@@ -58,7 +58,7 @@ func test_it_comes_from_the_thicket_and_holds_his_leg() -> void:
 	assert_gt(limb.bone_at(tip).distance_to(taking.spot), 5.0)
 	_advance_to(taking, TreeTaking.HIT_AT)
 	assert_lt(limb.bone_at(tip).distance_to(taking.spot + Vector3.UP * 1.2), 1.5, "the blow reaches him")
-	_advance_to(taking, TreeTaking.DRAG_AT + 2.0)
+	_advance_to(taking, TreeTaking.DRAG_AT + 0.6)
 	assert_lt(limb.bone_at(tip).distance_to(taking.friend.global_position), 1.6, "it has him by the leg")
 	assert_gt(taking.dragged(), 2.0, "and drags him")
 
@@ -107,10 +107,14 @@ func test_it_begins_when_a_player_is_there_to_see_it() -> void:
 	var player: Player = _player_at(_mark("marker_group_wait"))
 	_story.friend.place(_story.taking.spot, 0.0)
 	_story._at_the_tree()
-	for step: int in 200:
+	player.global_position = _story.taking.spot + Vector3(-60.0, 0.5, -17.0)
+	for step: int in int((SteppeStory.FILM_SECONDS + 8.0) / STEP):
 		_story.tick(STEP)
 	assert_eq(_story.phase, SteppeStory.Phase.WAIT, "nobody near: he calls and waits")
-	player.global_position = _story.taking.spot + Vector3(0.0, 0.5, -7.0)
+	player.global_position = _story.taking.spot + Vector3(0.0, 0.5, -11.0)
+	player.look_at(Vector3(_story.taking.spot.x, player.global_position.y, _story.taking.spot.z), Vector3.UP)
+	player.reset_physics_interpolation()
+	await wait_process_frames(2)
 	_story.tick(STEP)
 	assert_eq(_story.phase, SteppeStory.Phase.SCREAM, "a player is there")
 

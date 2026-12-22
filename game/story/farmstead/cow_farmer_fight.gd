@@ -1,11 +1,10 @@
 class_name CowFarmerFight
 extends Node3D
-## The figures of the end of chapter 2 (`FarmsteadScenes.COW_VS_FARMER`): the cow in her spider body on four long flesh
+## The figures of the end of chapter 2 (`FarmFinaleShow`): the cow in her spider body on four long flesh
 ## legs and two flesh arms, the farmer with his lantern, and what light they need. It draws the pose of
-## `CowFarmerBeats` for its own clock, which starts when the scene spawns it, so every peer shows the same second.
-## Only to be looked at: no collision, nothing that touches a player. The CutscenePlayer frees it.
+## `CowFarmerBeats` for its own clock, which starts when the scene begins, so every peer shows the same second.
+## Only to be looked at: no collision, nothing that touches a player.
 
-const PROP: StringName = &"cow_farmer_fight"
 const SWALLOW_SHADER: Shader = preload("res://game/story/farmstead/swallow_cut.gdshader")
 const FILL_COLOUR: Color = Color(0.55, 0.62, 0.9)
 const MAW_COLOUR: Color = Color(1.0, 0.2, 0.12)
@@ -37,13 +36,6 @@ var _cut: Array[ShaderMaterial] = []
 var _last_feet: Vector3 = Vector3.INF
 var _cued: int = 0
 var _changed: bool = false
-
-
-## The prop kind for `CutsceneProps` (registered by `FarmsteadScenes.register`).
-static func make(_extra: Dictionary) -> Node3D:
-	var fight: CowFarmerFight = CowFarmerFight.new()
-	fight.name = "CowFarmerFight"
-	return fight
 
 
 func _ready() -> void:

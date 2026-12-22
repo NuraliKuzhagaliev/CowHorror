@@ -15,7 +15,8 @@ const LEGACY_EVIDENCE: Array[StringName] = [&"E1", &"E2", &"E3", &"E4", &"E5", &
 
 ## `level` is the index in Main.LEVELS. `kit` lists what the team starts with, one entry per item:
 ## [item file, count, condition flag (optional)]. A count is an int or "flag:<name>" (read from the story flags); a
-## condition names a bool flag that must be true. See `kit_for`.
+## condition names a bool flag that must be true. See `kit_for`. Two flashlights where nobody passed a shop: they burn
+## for minutes only (Flashlight).
 const TABLE: Array[Dictionary] = [
 	{
 		"id": 1, "level": 12, "title": "N1_TITLE", "subtitle": "N1_SUB", "objective": "N1_OBJ_RIDE",
@@ -23,18 +24,18 @@ const TABLE: Array[Dictionary] = [
 	},
 	{
 		"id": 2, "level": 14, "title": "N2_TITLE", "subtitle": "N2_SUB", "objective": "N2_OBJ_HELP",
-		"checkpoint": "cp2_0", "kit": [["camcorder", 1]], "permadeath": false,
+		"checkpoint": "cp2_0", "kit": [["camcorder", 1], ["flashlight", 2]], "permadeath": false,
 	},
 	{
 		"id": 3, "level": 10, "title": "N3_TITLE", "subtitle": "N3_SUB", "objective": "N3_OBJ_FUEL",
 		"checkpoint": "cp3_0", "permadeath": false,
-		"kit": [["camcorder", 1], ["shotgun", 1, "has_shotgun"], ["shell", "flag:shells"]],
+		"kit": [["camcorder", 1], ["flashlight", 2], ["shotgun", 1, "has_shotgun"], ["shell", "flag:shells"]],
 	},
 	{
 		"id": 4, "level": 11, "title": "N4_TITLE", "subtitle": "N4_SUB", "objective": "N4_OBJ_TRAIL",
-		"checkpoint": "cp4_0", "permadeath": true,
+		"checkpoint": "cp4_0", "permadeath": false,
 		"kit": [
-			["camcorder", 1], ["shotgun", 1, "has_shotgun"], ["shell", "flag:shells"],
+			["camcorder", 1], ["flashlight", 2], ["shotgun", 1, "has_shotgun"], ["shell", "flag:shells"],
 			["flare_pistol", 1, "police_believed"], ["flare_round", "flag:flares", "police_believed"],
 		],
 	},
@@ -70,7 +71,7 @@ static func level_index(chapter: int) -> int:
 	return int(info(chapter)["level"])
 
 
-## True when a dead player stays dead in this chapter (no doom, no revive at a checkpoint).
+## True when a dead player stays dead in this chapter. None since 2026-12-22: one death sends everybody back.
 static func is_permadeath(chapter: int) -> bool:
 	return bool(info(chapter).get("permadeath", false))
 
