@@ -264,6 +264,74 @@ func test_the_dead_need_no_cage() -> void:
 	assert_eq((_level.find_child("Bolt%dIn" % (_level.cages.inside[1] + 1), false, false) as RepairPoint).collision_layer, VehicleParts.LAYER)
 
 
+## The death rule: the dead get up at the next checkpoint, side by side.
+func test_the_dead_get_up_below_with_room_for_everybody() -> void:
+	await _at(FarmsteadStory.Phase.BASEMENT)
+	_player.global_position = GARAGE
+	await wait_physics_frames(3)
+	var body: CapsuleShape3D = CapsuleShape3D.new()
+	body.radius = 0.3
+	body.height = Stance.STAND_HEIGHT
+	var space: PhysicsDirectSpaceState3D = _player.get_world_3d().direct_space_state
+	for slot: int in 4:
+		var at: Vector3 = FarmUnderground.SPAWN_BELOW + Vector3.RIGHT * DeathDirector.SPAWN_SPACING * slot
+		var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+		query.shape = body
+		query.collision_mask = 1
+		query.transform.origin = at + Vector3.UP * (0.05 + Stance.STAND_HEIGHT / 2.0)
+		var hits: Array = space.intersect_shape(query, 1).map(func(hit: Dictionary) -> String: return str(hit["collider"]))
+		assert_eq(hits, [], "slot %d stands free" % slot)
+		assert_false(space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP, at + Vector3.DOWN * 0.5, 1)).is_empty(), "slot %d has a floor" % slot)
+		var way: PackedVector3Array = NavigationServer3D.map_get_path(_level.hunters.farmer_map, at, FarmUnderground.GRATE_FOOT, true)
+		assert_false(way.is_empty())
+		if not way.is_empty():
+			assert_lt(way[0].distance_to(at), 0.8, "slot %d is on the way" % slot)
+			assert_lt(way[way.size() - 1].distance_to(FarmUnderground.GRATE_FOOT), 1.0, "slot %d gets to the grate" % slot)
+
+
+func test_what_the_dead_drop_in_a_crawl_lies_in_reach() -> void:
+	await _at(FarmsteadStory.Phase.BASEMENT)
+	_under.open_grate()
+	_player.global_position = GARAGE
+	var ring: WorldItem = _level.parts["pickup_keys"]
+	var space: PhysicsDirectSpaceState3D = _player.get_world_3d().direct_space_state
+	for way: AABB in _under.crawls:
+		var middle: Vector3 = _floor_of(way, space)
+		ring.release(middle + Vector3.UP * 0.5, Vector3.ZERO)
+		await wait_seconds(0.8)
+		assert_lt(ring.global_position.distance_to(middle), 0.8, "lies where it fell, %s" % middle)
+		var along: Vector3 = Vector3.RIGHT if way.size.x > way.size.z else Vector3.BACK
+		var is_seen: bool = false
+		for side: float in [-0.9, 0.9]:
+			var eye: Vector3 = middle + along * side + Vector3.UP * Stance.CROUCH_EYE
+			var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye, ring.global_position + Vector3.UP * 0.05, 1)
+			is_seen = is_seen or space.intersect_ray(ray).is_empty()
+		assert_true(is_seen, "seen by who crawls after them, %s" % middle)
+
+
+## The floor in the middle of a crawl. The box of a sloping one begins under its floor.
+func _floor_of(way: AABB, space: PhysicsDirectSpaceState3D) -> Vector3:
+	var from: Vector3 = Vector3(way.get_center().x, way.position.y + 0.5, way.get_center().z)
+	for to: Vector3 in [Vector3.DOWN, Vector3.UP * 3.0]:
+		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + to, 1))
+		if not hit.is_empty():
+			return hit["position"]
+	return from
+
+
+func test_a_cage_opens_when_its_prisoner_dies() -> void:
+	await _at(FarmsteadStory.Phase.BASEMENT)
+	var friend: Player = _friend(Vector3(81.0, -2.85, -92.5))
+	_level.cages.move_below(_player)
+	var cage: int = _level.cages.inside[1]
+	DeathDirector.current.kill(1)
+	assert_false(DeathDirector.current.is_doomed, "the friend plays on")
+	await wait_until(func() -> bool: return not _level.cages.inside.has(1), 8.0)
+	assert_false(_level.cages.inside.has(1))
+	assert_false(_level.cages._doors[cage].is_locked, "what they dropped can be fetched")
+	assert_false(friend.is_dead)
+
+
 # ---- the ways ----------------------------------------------------------------------------------------------------
 
 func test_the_ways_open_and_out_of_them_the_key_is_wanted() -> void:
