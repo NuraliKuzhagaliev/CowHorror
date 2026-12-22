@@ -35,10 +35,10 @@ func test_every_level_of_the_table_exists_in_main() -> void:
 		assert_true(ResourceLoader.exists(path), path)
 
 
-func test_only_the_forest_is_permanent_death() -> void:
+func test_no_chapter_is_permanent_death() -> void:
 	for entry: Dictionary in Chapters.TABLE:
-		assert_eq(bool(entry["permadeath"]), int(entry["id"]) == 4)
-		assert_eq(Chapters.is_permadeath(int(entry["id"])), int(entry["id"]) == 4)
+		assert_false(bool(entry["permadeath"]))
+		assert_false(Chapters.is_permadeath(int(entry["id"])))
 		assert_eq(entry["checkpoint"], "cp%d_0" % int(entry["id"]))
 
 

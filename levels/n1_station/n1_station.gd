@@ -92,7 +92,7 @@ func _build_arman() -> void:
 	mover.name = "Arman"
 	mover.position = N1Rules.arman_route()[0]
 	add_child(mover)
-	var bike: Node3D = PsxMaterial.spawn(Vehicle.BIKE_MODEL)
+	var bike: Node3D = HeroBike.spawn(HeroBike.Colour.ARMAN)
 	bike.name = "BikeModel"
 	mover.add_child(bike)
 	LimbAnimator.attach(bike, mover, LimbAnimator.Kind.BICYCLE)

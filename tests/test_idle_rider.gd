@@ -46,8 +46,9 @@ func test_the_steppe_ride_goes_on_without_the_idle_one() -> void:
 	story.phase_time = 2.0
 	story.tick(0.1)
 	assert_eq(story.phase, SteppeStory.Phase.RIDE)
-	_ride(story, story.friend, active, 120.0)
-	assert_gt(story.phase, SteppeStory.Phase.RIDE, "two minutes later the ride is over")
+	# 450 m of road since map v15 (75 s), and once the 45 s of patience.
+	_ride(story, story.friend, active, 180.0)
+	assert_gt(story.phase, SteppeStory.Phase.RIDE, "three minutes later the ride is over")
 	assert_lt(idle.global_position.distance_to(SteppeKit.marker(story._steppe, "marker_bikes_parked")), 20.0, "and they came along")
 
 
@@ -87,19 +88,6 @@ func test_a_watched_camera_has_no_prompt_after_continue() -> void:
 	assert_eq((story.clues.get_node(^"CameraZone") as StaticBody3D).collision_layer, 0)
 
 
-func test_the_cow_that_turned_is_not_bumped_into() -> void:
-	var story: SteppeStory = _steppe()
-	var one: HerdCow = story.herd[0]
-	var shape: CollisionShape3D = one.find_children("*", "CollisionShape3D", true, false)[0] as CollisionShape3D
-	story._hide_herd_cow(one.get_path())
-	await wait_physics_frames(2)
-	assert_true(shape.disabled)
-	story._show_herd_cow(one.get_path())
-	await wait_physics_frames(2)
-	assert_false(shape.disabled)
-
-
-## Leaving in the middle of a restart: the old game no longer reaches the new one.
 func test_an_abandoned_game_restarts_nothing() -> void:
 	var deaths: DeathDirector = add_child_autofree(DeathDirector.new())
 	watch_signals(deaths)

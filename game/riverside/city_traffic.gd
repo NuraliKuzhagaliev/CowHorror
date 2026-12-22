@@ -91,13 +91,16 @@ var _lamp_on: Array[StandardMaterial3D] = []
 var _lamp_off: Array[StandardMaterial3D] = []
 
 
-## The traffic of one placed model (`holder`): its points are read from it. At night the headlights are on.
-static func create(holder: Node3D, is_night: bool, cars_per_lane: int) -> CityTraffic:
+## The traffic of one placed model (`holder`): its points are read from it. At night the headlights are on. `own_lanes`
+## (name -> points in the model's space) are for a map that has none.
+static func create(holder: Node3D, is_night: bool, cars_per_lane: int, own_lanes: Dictionary[String, PackedVector3Array] = {}) -> CityTraffic:
 	var traffic: CityTraffic = CityTraffic.new()
 	traffic.name = "Traffic"
 	traffic._is_night = is_night
 	traffic._random.seed = 2006
 	holder.add_child(traffic)
+	for lane_name: String in own_lanes:
+		traffic._add_lane(lane_name, own_lanes[lane_name])
 	traffic._read(holder)
 	for lane: Lane in traffic.lanes.values():
 		for number: int in cars_per_lane:
@@ -155,15 +158,12 @@ func _read(holder: Node3D) -> void:
 		elif item.begins_with("traffic_stop_"):
 			stops.append(node as Node3D)
 	for lane_name: String in points:
-		var lane: Lane = Lane.new()
-		lane.curve = Curve3D.new()
-		lane.curve.bake_interval = 1.0
 		var order: Array = points[lane_name].keys()
 		order.sort()
+		var way: PackedVector3Array = []
 		for index: int in order:
-			lane.curve.add_point(points[lane_name][index])
-		lane.length = lane.curve.get_baked_length()
-		lanes[lane_name] = lane
+			way.append(points[lane_name][index])
+		_add_lane(lane_name, way)
 	for node: Node in holder.find_children("tl_*", "MeshInstance3D", true, false):
 		var parts: PackedStringArray = String(node.name).split("_")
 		if parts.size() < 4:
@@ -178,6 +178,16 @@ func _read(holder: Node3D) -> void:
 		if lanes.has(item.left(cut)) and lights.has(item.substr(cut + 1)):
 			var lane: Lane = lanes[item.left(cut)]
 			lane.stops[lane.curve.get_closest_offset(_local(holder, stop))] = item.substr(cut + 1)
+
+
+func _add_lane(lane_name: String, way: PackedVector3Array) -> void:
+	var lane: Lane = Lane.new()
+	lane.curve = Curve3D.new()
+	lane.curve.bake_interval = 1.0
+	for point: Vector3 in way:
+		lane.curve.add_point(point)
+	lane.length = lane.curve.get_baked_length()
+	lanes[lane_name] = lane
 
 
 static func _local(holder: Node3D, node: Node3D) -> Vector3:

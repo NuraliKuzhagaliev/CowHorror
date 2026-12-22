@@ -47,6 +47,8 @@ var helper_id: int = 0
 
 ## Where the item was put when the level was built: where a lost key item returns to.
 var home: Vector3 = Vector3.ZERO
+## A flashlight's share of its one charge (1 is full); the carrier's peer burns it down (Flashlight).
+var charge: float = 1.0
 ## True while the item is shut away in a `SearchSpot`: invisible, out of reach, not simulated. On every peer.
 var dormant: bool = false
 var _dormant_snapshot: Dictionary = {}
@@ -60,7 +62,8 @@ var _grip: ItemGrip
 
 
 func _ready() -> void:
-	home = position
+	# In the world: the parent may be a turned and moved map piece.
+	home = global_position
 	add_to_group(GROUP)
 	add_to_group(&"stateful")
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -98,7 +101,7 @@ func _process(delta: float) -> void:
 	var animator: CharacterAnimator = carrier.get_node_or_null(^"%Animator") as CharacterAnimator
 	var hands_free: bool = animator == null or animator.hands_free()
 	_draw = move_toward(_draw, 1.0 if selected and hands_free else 0.0, delta / DRAW_SECONDS)
-	visible = _draw > 0.02 and not carrier.is_dead
+	visible = _draw > 0.02 and not carrier.is_dead and not _shines_in_other_hand(carrier) and not (carrier.inspect != null and carrier.inspect.shows(self))
 	if not visible:
 		return
 	if carrier.is_multiplayer_authority():
@@ -110,6 +113,11 @@ func _process(delta: float) -> void:
 	if grip.in_view():
 		in_hand = HeldPose.item_from_palm(HeldPose.palm_frame(view, grip, RigMeasure.RIGHT, 0.0), grip)
 	global_transform = HeldPose.pocket_transform(view).interpolate_with(in_hand, ease(_draw, 0.6))
+
+
+## A burning flashlight is shown by the body (CharacterAnimator's torch): the item itself would be a second one.
+func _shines_in_other_hand(carrier: Player) -> bool:
+	return data.tool == ItemData.Tool.TORCH and carrier.flashlight.is_on
 
 
 ## 0 in the pocket, 1 in the hand.
@@ -202,7 +210,10 @@ var _fuse_id: int = 0
 
 func get_state() -> Dictionary:
 	var at: Vector3 = global_position
-	return {"state": state, "pos": [at.x, at.y, at.z]}
+	var saved: Dictionary = {"state": state, "pos": [at.x, at.y, at.z]}
+	if data.tool == ItemData.Tool.TORCH:
+		saved["charge"] = charge
+	return saved
 
 
 ## Shuts the item away (a search spot that was not searched yet) or lets it out. A snapshot restored while it was
@@ -212,6 +223,9 @@ func set_dormant(on: bool) -> void:
 		return
 	dormant = on
 	if on:
+		# What burns or has a lit fuse is put out: it must not go off while it is shut away.
+		_fuse_id += 1
+		extinguish()
 		_leave_hands()
 		state = State.IN_WORLD
 		holder_id = 0
@@ -242,6 +256,9 @@ func set_state(snapshot: Dictionary) -> void:
 	# A fuse lit after the checkpoint must not go off in the restored world, nor a flare burn on.
 	_fuse_id += 1
 	extinguish()
+	var saved_charge: Variant = snapshot.get("charge")
+	if saved_charge is float or saved_charge is int:
+		_apply_charge.rpc(float(saved_charge))
 	if int(snapshot.get("state", State.IN_WORLD)) == State.CONSUMED:
 		_apply_consumed.rpc()
 		return
@@ -257,6 +274,19 @@ func take(player: Player) -> void:
 		ChapterDirector.current.collect_evidence(data.evidence_id)
 	_fuse_id += 1
 	_apply_held.rpc(player.get_multiplayer_authority())
+
+
+## Host only: gone for good, on every peer (eaten, spent).
+func use_up() -> void:
+	if multiplayer.is_server():
+		_apply_consumed.rpc()
+
+
+## Every peer: how much light a flashlight has left (from the host: a checkpoint, a new peer).
+@rpc("authority", "call_local", "reliable")
+func _apply_charge(value: float) -> void:
+	if is_finite(value):
+		charge = clampf(value, 0.0, 1.0)
 
 
 ## Host only: the second carrier puts their end down; the first keeps carrying.
@@ -328,6 +358,10 @@ func _burst(fuse_id: int) -> void:
 
 
 func _on_interacted(player: Player) -> void:
+	if data.is_lore:
+		if player.inspect != null:
+			player.inspect.open_item(self)
+		return
 	if state == State.IN_WORLD:
 		player.inventory.pick_up(self)
 	elif _can_help(player):
@@ -341,6 +375,8 @@ func _apply_held(peer_id: int) -> void:
 	Sfx.play_at(self, "switch", global_position, -10.0, 1.0, 12.0)
 	state = State.HELD
 	holder_id = peer_id
+	ItemAura.set_focus(_look, false)
+	ItemAura.detach(_look)
 	freeze = true
 	# Something two people can carry stays visible to the E ray, for the second one.
 	collision_layer = LAYER if data.two_person else 0
@@ -360,7 +396,8 @@ func _apply_released(at: Vector3, velocity: Vector3) -> void:
 		last_holder_id = holder_id
 	holder_id = 0
 	helper_id = 0
-	_set_prompt("PROMPT_PICK_UP")
+	_set_prompt("PROMPT_INSPECT" if data.is_lore else "PROMPT_PICK_UP")
+	ItemAura.attach(_look)
 	visible = true
 	collision_layer = LAYER
 	collision_mask = MASK
@@ -445,6 +482,8 @@ func _on_body_entered(_body: Node) -> void:
 func _send_state(peer_id: int) -> void:
 	if not multiplayer.is_server():
 		return
+	if data.tool == ItemData.Tool.TORCH:
+		_apply_charge.rpc_id(peer_id, charge)
 	match state:
 		State.IN_WORLD:
 			_apply_rest.rpc_id(peer_id, global_transform)
@@ -515,3 +554,15 @@ func _build_look() -> void:
 	# The model rests on the bottom of the box.
 	_look.position.y = data.model_lift()
 	add_child(_look)
+	ItemAura.attach(_look)
+	if data.is_lore:
+		# Only looked at, by whoever wants to: the host has nothing to decide.
+		(get_node(^"Interactable") as Interactable).is_local = true
+		_set_prompt("PROMPT_INSPECT")
+
+
+## A copy of the model without its rim, for looking it over (ItemInspect).
+func look_copy() -> Node3D:
+	var copy: Node3D = _look.duplicate() as Node3D
+	ItemAura.detach(copy)
+	return copy

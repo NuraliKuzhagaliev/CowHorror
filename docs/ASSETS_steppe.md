@@ -1,3 +1,8 @@
+> **Map v15 (2026-12-22) replaced this file's marker table.** The road is about 450 m from `spawn_loc03` (x -300) to the tree. New:
+> `trigger_thorns`, `marker_thorns_stop`, `marker_repair_*`, `marker_arman_film`, `path_arman_drag_*`, `marker_field_edge_shout`,
+> `trigger_cow_reveal`, `marker_cow_stage4`, `marker_cow_vanish`, `marker_cow_herd_behind`, `trigger_load_farm`. Gone: `marker_cow_silhouette`,
+> `marker_cow_watch_*`, `trigger_camlock_*`, `marker_bikes_cow_attack`, `marker_tree_friend_goes`. The artist's text: `docs/reference/artist_v15/`.
+
 # CowHorror — мини-локация 3 `env_steppe_loc03.glb` v4 (2026-12-18)
 
 **v4:**

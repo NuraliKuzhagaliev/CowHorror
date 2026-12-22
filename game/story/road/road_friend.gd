@@ -46,15 +46,17 @@ var idle_clip: StringName = &"idle"
 var reach: Vector3 = Vector3.INF
 ## He films with the camcorder in his hand (every peer turns it the same way from what it sees).
 var films: bool = false
+## How the tyres of his bike are, ridden, walked or parked.
+var tyres: HeroBike.Tyres = HeroBike.Tyres.WHOLE
 ## The camcorder he films with (`carry_camera`): in his right hand on foot, on the rear rack while he rides.
 var camcorder: Node3D
 
-var _walked: Node3D
+var _walked: HeroBike
 var _walked_box: CollisionShape3D
 var _pose: InteractionPose
 var _skeleton: Skeleton3D
 
-var _bike: Node3D
+var _bike: HeroBike
 var _solid: CollisionShape3D
 var _last: Vector3
 var _pace: float = 0.0
@@ -66,9 +68,10 @@ var _film_clock: float = 0.0
 func _ready() -> void:
 	super()
 	add_to_group(GROUP)
-	_bike = PsxMaterial.spawn(Vehicle.BIKE_MODEL)
+	_bike = HeroBike.spawn(HeroBike.Colour.ARMAN)
 	_bike.name = BIKE_NODE
 	add_child(_bike)
+	_bike.set_stand(false)
 	RideMarkers.add_bike(_bike)
 	BikeLamp.add_to(_bike)
 	LimbAnimator.attach(_bike, self, LimbAnimator.Kind.BICYCLE)
@@ -95,12 +98,13 @@ func _ready() -> void:
 	_walked_box.disabled = true
 	solid.add_child(_walked_box)
 	add_child(solid)
-	_walked = PsxMaterial.spawn(Vehicle.BIKE_MODEL)
+	_walked = HeroBike.spawn(HeroBike.Colour.ARMAN)
 	_walked.name = WALKED_NODE
 	_walked.position = Vector3(WALKED_SIDE * BikePush.SIDE, 0.0, BikePush.ALONG)
 	_walked.rotation.z = WALKED_SIDE * BikePush.LEAN
 	_walked.visible = false
 	add_child(_walked)
+	_walked.set_stand(false)
 	RideMarkers.add_bike(_walked)
 	BikeLamp.add_to(_walked)
 	LimbAnimator.attach(_walked, self, LimbAnimator.Kind.BICYCLE)
@@ -323,6 +327,26 @@ func walk_bike(on: bool) -> void:
 	_apply_walk_bike.rpc(on)
 
 
+## Host: the tyres of his bike (thorns, then his own repair).
+func set_tyres(state: HeroBike.Tyres) -> void:
+	if state != tyres:
+		_apply_tyres.rpc(state)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_tyres(state: HeroBike.Tyres) -> void:
+	if state == HeroBike.Tyres.FLAT and tyres == HeroBike.Tyres.WHOLE:
+		VehSfx.play_at(self, "tyre_hiss", global_position, 0.0, 1.0, 40.0)
+	elif state == HeroBike.Tyres.TAPED:
+		VehSfx.play_at(self, "tape_rip", global_position, 0.0, 1.0, 14.0)
+	elif state == HeroBike.Tyres.MENDED and tyres != HeroBike.Tyres.WHOLE:
+		VehSfx.play_at(self, "pump_stroke", global_position, 0.0, 1.0, 14.0)
+	tyres = state
+	for bike: HeroBike in [_bike, _walked, get_parent().get_node_or_null(PARKED_NODE) as HeroBike]:
+		if bike != null:
+			bike.set_tyres(state)
+
+
 ## Host: back on the bike (the parked one is gone).
 func mount() -> void:
 	_apply_mount.rpc()
@@ -334,9 +358,10 @@ func _apply_dismount(at: Transform3D) -> void:
 	_bike.visible = false
 	_solid.disabled = false
 	_drop_parked()
-	var parked: Node3D = PsxMaterial.spawn(Vehicle.BIKE_MODEL)
+	var parked: HeroBike = HeroBike.spawn(HeroBike.Colour.ARMAN)
 	BikeLamp.add_to(parked, false)
 	parked.name = PARKED_NODE
+	parked.set_tyres(tyres)
 	get_parent().add_child(parked)
 	parked.global_transform = at
 
@@ -383,6 +408,8 @@ func send_state(peer_id: int) -> void:
 	_teleport.rpc_id(peer_id, transform)
 	if films:
 		_apply_film.rpc_id(peer_id, true)
+	if tyres != HeroBike.Tyres.WHOLE:
+		_apply_tyres.rpc_id(peer_id, tyres)
 	if is_walking_bike:
 		_apply_walk_bike.rpc_id(peer_id, true)
 	var parked: Node3D = get_parent().get_node_or_null(PARKED_NODE) as Node3D

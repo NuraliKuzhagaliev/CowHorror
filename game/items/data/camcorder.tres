@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("1")
 name_key = "ITEM_CAMCORDER"
+text_key = "ITEM_TEXT_CAMERA"
 is_throwable = false
 backpack_free = true
 tool = 5

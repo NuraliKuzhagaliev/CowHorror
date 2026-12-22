@@ -39,7 +39,7 @@ func _ready() -> void:
 			shots.append([couple.to_global(from), couple.to_global(Vector3(0.0, 0.85, 0.1)), 50.0])
 	else:
 		for metres: float in [40.0, 25.0, 14.0, 8.0, 3.0, -2.0]:
-			var at: Vector3 = couple.global_position + Vector3(6.2, 1.9, metres)
+			var at: Vector3 = couple.global_position + Vector3(-4.2 - 0.13 * metres, 1.9, metres)
 			shots.append([at, couple.global_position + Vector3.UP * 0.9, 75.0])
 	for index: int in shots.size():
 		camera.fov = shots[index][2]

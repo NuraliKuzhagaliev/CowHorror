@@ -105,11 +105,12 @@ func test_the_padlock_wants_the_key_and_its_time() -> void:
 	assert_eq(gate.collision_layer, 1)
 
 
-## Whoever puts the ring into the lock of the truck keeps it: it opens the yard too.
+## Whoever puts the ring back into the lock of the truck after the basement keeps it: it opens the yard too.
 func test_the_ring_is_not_used_up_when_it_starts_the_truck() -> void:
 	var key: WorldItem = _level.parts["pickup_keys"]
 	key._on_interacted(_player)
 	_level.pickup._apply_uncovered()
+	_level.story._enter(FarmsteadStory.Phase.KEY)
 	_level.story._physics_process(0.016)
 	_level.pickup.complete_step(_player, FarmsteadRules.Step.KEYS)
 	assert_true(_level.pickup.done.has(FarmsteadRules.Step.KEYS))

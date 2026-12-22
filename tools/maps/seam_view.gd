@@ -62,10 +62,10 @@ func _night() -> void:
 	await _shot("ni1_B_arrive", start + Vector3(0.0, SADDLE, 0.0), start + Vector3(0.0, 1.2, -30.0))
 	await _shot("ni2_S_back", start + Vector3(0.0, STANDING, 0.0), start + Vector3(0.0, 1.4, 30.0))
 	var road: PackedVector3Array = RiversideStory.ROUTE_ROAD
-	await _shot("ni3_B_road", _far(road[2], SADDLE), _far(road[3], 1.2))
-	await _shot("ni4_S_cut", _far(road[3], STANDING), _far(road[3] + Vector3(40.0, 0.0, 3.0), 1.4))
-	await _shot("ni5_S_cut_right", _far(road[3], STANDING), _far(road[3] + Vector3(20.0, 0.0, 30.0), 1.0))
-	await _shot("ni6_S_cut_left", _far(road[3], STANDING), _far(road[3] + Vector3(20.0, 0.0, -30.0), 1.0))
+	await _shot("ni3_B_road", _far(road[-2], SADDLE), _far(road[-1], 1.2))
+	await _shot("ni4_S_cut", _far(road[-1], STANDING), _far(road[-1] + Vector3(40.0, 0.0, 3.0), 1.4))
+	await _shot("ni5_S_cut_right", _far(road[-1], STANDING), _far(road[-1] + Vector3(20.0, 0.0, 30.0), 1.0))
+	await _shot("ni6_S_cut_left", _far(road[-1], STANDING), _far(road[-1] + Vector3(20.0, 0.0, -30.0), 1.0))
 
 
 func _steppe() -> void:

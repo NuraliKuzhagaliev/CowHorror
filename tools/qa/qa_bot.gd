@@ -37,6 +37,8 @@ var _shot: int = 0
 var _skip_frames: int = 0
 var _saved: String = ""
 var save_from: String = ""
+## `torch`: the steppe after the tree and the farm are walked with the flashlight on, as a player would.
+var torch: bool = false
 
 
 func _ready() -> void:
@@ -56,6 +58,8 @@ func _ready() -> void:
 			get_window().size = Vector2i(int(sides[0]), int(sides[1]))
 		elif arg.begins_with("port="):
 			port = arg.trim_prefix("port=").to_int()
+		elif arg == "torch":
+			torch = true
 		elif arg in ["host", "join"]:
 			role = arg
 	DirAccess.make_dir_recursive_absolute(out)
@@ -194,7 +198,7 @@ func _keep_saves() -> void:
 	if id != _saved:
 		_saved = id
 		if id != "":
-			DirAccess.copy_absolute(ProjectSettings.globalize_path(SaveData.PATH), out + "/save_%s.json" % id)
+			DirAccess.copy_absolute(ProjectSettings.globalize_path(SaveData.resolve(SaveData.PATH)), out + "/save_%s.json" % id)
 			log_("checkpoint %s" % id)
 
 
@@ -283,7 +287,8 @@ func wait_for(test: Callable, seconds: float, what: String) -> bool:
 # ---- input ---------------------------------------------------------------------------------------------
 
 func key(action: StringName, down: bool) -> void:
-	if _down.get(action, false) == down:
+	# The engine lets go of every key when the window loses the focus: then it is pressed again.
+	if _down.get(action, false) == down and (not down or Input.is_action_pressed(action)):
 		return
 	_down[action] = down
 	raw_key(KEYS[action], down)
@@ -406,7 +411,7 @@ func _steer(me: Player, flat: Vector3, sprint: bool, since: float) -> void:
 ## Something is in the way of the bike: back off, swing to one side, go on; the other side the next time.
 func _dodge(clock: float) -> void:
 	if clock < 0.03:
-		log_("bike blocked at %s, going round" % _where())
+		log_("bike blocked at %s by %s, going round" % [_where(), _touching(player().vehicle)])
 	var side: StringName = &"move_left" if int(clock / 3.0) % 2 == 0 else &"move_right"
 	var other: StringName = &"move_right" if side == &"move_left" else &"move_left"
 	var at: float = fmod(clock, 3.0)
@@ -414,6 +419,16 @@ func _dodge(clock: float) -> void:
 	key(&"move_back", at < 1.0)
 	key(side, at >= 1.0 and at < 1.7)
 	key(other, at >= 2.1 and at < 2.6)
+
+
+## What the bike runs against, by name.
+func _touching(bike: Vehicle) -> Array[String]:
+	var names: Array[String] = []
+	for index: int in bike.get_slide_collision_count():
+		var body: Node = bike.get_slide_collision(index).get_collider() as Node
+		if body != null and bike.get_slide_collision(index).get_normal().y < 0.7:
+			names.append("%s/%s" % [body.get_parent().name, body.name])
+	return names
 
 
 func teleport(to: Vector3) -> void:
@@ -447,6 +462,9 @@ func mount() -> bool:
 		return false
 	await go([bike.global_position], 1.5)
 	for attempt: int in 6:
+		if not bike.occupants.all(func(peer: int) -> bool: return peer == 0):
+			# A friend was quicker: another one.
+			return await mount()
 		for height: float in [0.6, 0.8, 0.4, 0.95, 0.5]:
 			look_at_point(bike.global_position + Vector3.UP * height)
 			for i: int in 4:

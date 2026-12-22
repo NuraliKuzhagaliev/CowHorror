@@ -1,22 +1,32 @@
 class_name StressDirector
 extends Node
 ## Every player's stress (StressMeter), decided by the host and sent to each owner (the owner's spec of 2026-12-21).
-## It starts when Arman walks off to the tree (SteppeStory.Phase.LEAVES) and is on in every level after that.
+## Hidden and still until the bridge (`reveal`, called by the riverside story), on in the steppe and every level after.
 ## What frightens, all read from outside, through groups and signals (no monster or story file calls in here):
 ##   a fright of the story      SteppeStory's phase turns to the scream, the tape, the cow on the road
 ##   a scary sound              StoryNarrator.cued (her far call, the bell, a scream, a drag)
 ##   being hunted, a cow near   the group "monsters" (is_hunting(), visible bodies within reach)
-##   sitting in the dark        no flashlight, no lamp, no lit place near (and no sun up)
+##   sitting in the dark        no flashlight, no lamp, no lit place near (and no sun up); by a lighter or a phone half
+##                              as much, and never past DARK_CEILING
 ## It ebbs by itself; sweets bring it down (`relieve`). Held at the top too long the heart gives out: `heart_attack`
-## and the player dies through DeathDirector. The look on screen is StressFx, on every peer for its own player.
+## and the player dies through DeathDirector. Steady fear reaches the very top only in
+## the pitch dark: whoever keeps a light on can always live through the night alone. The look on screen is StressFx, on every peer for its own player.
 
 ## Host and the owner's peer: this player's heart gave out.
 signal heart_attack(peer_id: int)
 
 ## Steady fear per second.
 const DARK_PER_SECOND: float = 0.5
+## By a weak light of one's own (PocketLight), or hidden, the dark brings the fear no higher than this; being hunted, or
+## seeing one of them, no higher than that.
+const DARK_CEILING: float = 60.0
+const HUNT_CEILING: float = 90.0
+## Story flag: the bridge is behind the team (saved with the checkpoints).
+const FLAG_REVEALED: StringName = &"stress_on"
 ## In the dark with a friend's light near, the dark frightens half as much.
 const COMPANY_REACH: float = 6.0
+## A team of one feels every fright this much (the owner's note of 2026-12-22): nobody else brings a light or a sweet.
+const ALONE_SHARE: float = 0.5
 const HUNTED_NEAR: float = 4.0
 const HUNTED_FAR: float = 1.5
 const HUNT_REACH: float = 30.0
@@ -43,7 +53,7 @@ const SOUND_FRIGHTS: Dictionary[String, float] = {
 	"roar": 15.0, "snarl": 12.0, "corn_stalker": 6.0,
 }
 
-## The levels that come after Arman is taken: stress is on there from the first moment.
+## The levels that come after the steppe: stress is on there from the first moment.
 const AFTER_THE_TREE: Array[String] = [
 	"res://levels/farmstead/farmstead.tscn", "res://levels/n2_farm/n2_farm.tscn", "res://levels/n3_village/n3_village.tscn",
 	"res://levels/n4_forest/n4_forest.tscn",
@@ -53,7 +63,7 @@ static var current: StressDirector
 
 ## Host: peer id -> meter.
 var meters: Dictionary[int, StressMeter] = {}
-## Host: false until the story reaches the tree (tests may set `forced_active`).
+## Host: false until the bridge (tests may set `forced_active`).
 var active: bool = false
 var forced_active: bool = false
 ## Every peer: its own player's stress as the host last sent it, and whether the meter shows.
@@ -63,7 +73,10 @@ var own_active: bool = false
 var own_shielded: bool = false
 
 var _dark: Dictionary[int, bool] = {}
+## Host: who has only a weak light, or hides.
+var _dim: Dictionary[int, bool] = {}
 var _was_dead: Dictionary[int, bool] = {}
+var _was_going_back: bool = false
 var _lights: Array[Light3D] = []
 var _suns: Array[DirectionalLight3D] = []
 var _look_clock: float = 0.0
@@ -92,10 +105,28 @@ func _ready() -> void:
 
 
 ## How much the dark frightens a player per second.
-static func dark_pressure(in_dark: bool, friend_light_near: bool) -> float:
+static func dark_pressure(in_dark: bool, friend_light_near: bool, own_dim_light: bool = false) -> float:
 	if not in_dark:
 		return 0.0
-	return DARK_PER_SECOND * (0.5 if friend_light_near else 1.0)
+	return DARK_PER_SECOND * (0.5 if friend_light_near or own_dim_light else 1.0)
+
+
+## Host: from here on fear is real: the bar shows, everybody jumps to `jump` at once, and it stays on in every level
+## after. The riverside story calls it at the bridge; calling it again does nothing.
+func reveal(jump: float = 0.0) -> void:
+	if not multiplayer.is_server() or is_revealed():
+		return
+	if ChapterDirector.current != null:
+		ChapterDirector.current.set_flag(FLAG_REVEALED, true)
+	_started_in_level = true
+	active = true
+	for player: Player in Graybox.players(get_tree()):
+		var meter: StressMeter = _meter(player.get_multiplayer_authority())
+		meter.add(maxf(jump - meter.value, 0.0))
+
+
+func is_revealed() -> bool:
+	return ChapterDirector.current != null and bool(ChapterDirector.current.flag(FLAG_REVEALED, false))
 
 
 ## How much a hunting monster `distance` metres away frightens per second (0 beyond HUNT_REACH).
@@ -122,11 +153,16 @@ static func felt(amount: float, distance: float, reach: float) -> float:
 	return amount * lerpf(1.0, 0.5, distance / reach)
 
 
+## How much of every fright a team of `players` feels, the dead counted too: the last one alive has no discount.
+static func team_share(players: int) -> float:
+	return ALONE_SHARE if players <= 1 else 1.0
+
+
 ## Host: a fright (or relief, negative) for one player.
 func add_stress(peer_id: int, amount: float) -> void:
 	if not multiplayer.is_server() or not active:
 		return
-	_meter(peer_id).add(amount)
+	_meter(peer_id).add(amount * (team_share(_all_players().size()) if amount > 0.0 else 1.0))
 
 
 ## Host: a fright at a place, felt by every living player within `reach`.
@@ -135,8 +171,8 @@ func frighten(at: Vector3, amount: float, reach: float) -> void:
 		return
 	for player: Player in Graybox.players(get_tree()):
 		var share: float = felt(amount, player.global_position.distance_to(at), reach)
-		if share > 0.0:
-			_meter(player.get_multiplayer_authority()).add(share)
+		if share > 0.0 and not player.is_asleep:
+			add_stress(player.get_multiplayer_authority(), share)
 
 
 ## Host: something sweet brings it down (works before the stress starts too: it just does nothing then).
@@ -172,12 +208,20 @@ func _physics_process(delta: float) -> void:
 	_follow_level()
 	active = forced_active or _started_in_level
 	var team: Array[Player] = Graybox.players(get_tree())
+	var everybody: Array[Player] = _all_players()
+	var share: float = team_share(everybody.size())
 	_look_clock -= delta
 	if _look_clock <= 0.0:
 		_look_clock = LOOK_EVERY
 		_look_at_the_dark(team)
 	_forget_the_gone()
-	for player: Player in _all_players():
+	if _is_team_going_back():
+		_was_going_back = true
+		return
+	if _was_going_back:
+		_was_going_back = false
+		calm_everybody()
+	for player: Player in everybody:
 		var peer: int = player.get_multiplayer_authority()
 		var meter: StressMeter = _meter(peer)
 		if player.is_dead:
@@ -189,40 +233,75 @@ func _physics_process(delta: float) -> void:
 		if not active:
 			meter.reset()
 			continue
-		if _is_tape_on():
-			# Nobody can move or light a torch while Arman's tape plays: the dark waits and no heart gives out.
+		if player.is_asleep:
+			# A dream frightens in its own way: the meter stands still and is not shown.
+			meter.at_top = 0.0
+			continue
+		if TapeLog.current != null and TapeLog.current.is_watching(peer):
+			# Nobody dies of fear over the files of the camera; it goes on growing all the same.
+			meter.at_top = 0.0
+		if _is_tape_on() or CutscenePlayer.is_any_running():
+			# Nobody can move or light a torch while a scene or Arman's tape plays: the dark waits and no heart gives out.
 			meter.at_top = 0.0
 			meter.tick(delta, 0.0)
 			continue
-		if meter.tick(delta, _pressure(player, team)):
+		var fear: Vector2 = _pressure(player, team)
+		if meter.tick(delta, fear.x * share, fear.y):
 			_heart_gives_out(peer)
+			if _is_team_going_back():
+				# That was the last one alive: nothing counts any more until the checkpoint.
+				break
 	_send_clock -= delta
 	if _send_clock <= 0.0:
 		_send_clock = SEND_EVERY
 		for peer: int in meters:
-			_apply_value.rpc_id(peer, meters[peer].value, active, meters[peer].is_shielded())
+			_apply_value.rpc_id(peer, meters[peer].value, active and not _sleeps(peer), meters[peer].is_shielded())
+
+
+func _sleeps(peer: int) -> bool:
+	return _all_players().any(func(player: Player) -> bool: return player.is_asleep and player.get_multiplayer_authority() == peer)
+
+
+## Host: a new start at a checkpoint: nobody brings old fear along, not even those who did not die.
+func calm_everybody() -> void:
+	if not multiplayer.is_server():
+		return
+	for peer: int in meters:
+		meters[peer].reset()
+	_was_dead.clear()
+
+
+func _is_team_going_back() -> bool:
+	return DeathDirector.current != null and DeathDirector.current.is_going_back()
 
 
 func _is_tape_on() -> bool:
-	return _story_phase == int(SteppeStory.Phase.TAPE)
+	# Or every eye is held on the cow under her lamp.
+	return _story_phase in [int(SteppeStory.Phase.TAPE), int(SteppeStory.Phase.REVEAL)]
 
 
-func _pressure(player: Player, team: Array[Player]) -> float:
+## The steady fear per second (x) and how high it can bring a player (y).
+func _pressure(player: Player, team: Array[Player]) -> Vector2:
 	var peer: int = player.get_multiplayer_authority()
 	var total: float = 0.0
+	var ceiling: float = 0.0
 	if _dark.get(peer, false):
-		total += dark_pressure(true, _friend_light_near(player, team))
+		var dim: bool = _dim.get(peer, false)
+		total += dark_pressure(true, _friend_light_near(player, team), dim)
+		ceiling = DARK_CEILING if dim else StressMeter.MAXIMUM
 	for node: Node in get_tree().get_nodes_in_group(&"monsters"):
 		var monster: Node3D = node as Node3D
 		if monster == null or not monster.is_visible_in_tree():
 			continue
 		var distance: float = monster.global_position.distance_to(player.global_position)
 		var hunting: bool = monster.has_method(&"is_hunting") and bool(monster.call(&"is_hunting"))
-		if hunting:
+		if hunting and distance <= HUNT_REACH:
 			total += hunt_pressure(distance)
+			ceiling = maxf(ceiling, HUNT_CEILING)
 		elif distance <= SEEN_REACH and _faces(player, monster.global_position):
 			total += SEEN_PER_SECOND
-	return total
+			ceiling = maxf(ceiling, HUNT_CEILING)
+	return Vector2(total, ceiling)
 
 
 ## Every so often: who of the team sits in the dark.
@@ -233,7 +312,10 @@ func _look_at_the_dark(team: Array[Player]) -> void:
 		_list_lights()
 	var sun_up: bool = _sun_is_up()
 	for player: Player in team:
-		_dark[player.get_multiplayer_authority()] = not sun_up and not _is_lit(player)
+		var peer: int = player.get_multiplayer_authority()
+		_dark[peer] = not sun_up and not _is_lit(player)
+		# Hidden, or in the farmer's hands, nobody can light anything.
+		_dim[peer] = player.pocket_light.kind != PocketLight.Kind.NONE or player.hiding.is_in_spot() or player.carrier != null
 
 
 func _is_lit(player: Player) -> bool:
@@ -257,7 +339,7 @@ func _friend_light_near(player: Player, team: Array[Player]) -> bool:
 		if other == player or other.global_position.distance_to(player.global_position) > COMPANY_REACH:
 			continue
 		var torch: Flashlight = other.get_node_or_null(^"%Flashlight") as Flashlight
-		if torch != null and torch.is_on:
+		if (torch != null and torch.is_on) or other.pocket_light.kind != PocketLight.Kind.NONE:
 			return true
 	return false
 
@@ -298,7 +380,7 @@ func _faces(player: Player, point: Vector3) -> bool:
 	return to.length() > 0.01 and (-view.basis.z).dot(to.normalized()) > 0.5
 
 
-## The level that is shown now, and whether its story has come to the tree yet.
+## The level that is shown now, and whether fear is on in it.
 func _follow_level() -> void:
 	var level: Node = _find_level()
 	if level != _level:
@@ -310,7 +392,7 @@ func _follow_level() -> void:
 		return
 	var story: Node = _level.get_node_or_null(^"Story")
 	if story is RiversideStory:
-		_started_in_level = false
+		_started_in_level = is_revealed()
 	elif story is SteppeStory:
 		_watch_steppe(story as SteppeStory)
 	else:
@@ -325,13 +407,13 @@ func _watch_steppe(story: SteppeStory) -> void:
 		return
 	var before: int = _story_phase
 	_story_phase = phase
-	_started_in_level = phase >= SteppeStory.Phase.LEAVES
-	if before < 0 or not _started_in_level:
+	_started_in_level = true
+	if before < 0:
 		# A level just built (or a save loaded) mid-story: no fright for a moment already past.
 		return
 	if STEPPE_FRIGHTS.has(phase):
 		for player: Player in Graybox.players(get_tree()):
-			_meter(player.get_multiplayer_authority()).add(STEPPE_FRIGHTS[phase])
+			_meter(player.get_multiplayer_authority()).add(STEPPE_FRIGHTS[phase] * team_share(_all_players().size()))
 
 
 func _find_level() -> Node:
@@ -382,6 +464,7 @@ func _forget_the_gone() -> void:
 		if not here.has(peer):
 			meters.erase(peer)
 			_dark.erase(peer)
+			_dim.erase(peer)
 			_was_dead.erase(peer)
 
 

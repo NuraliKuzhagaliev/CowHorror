@@ -106,6 +106,8 @@ func test_the_toilet_door_opens() -> void:
 		assert_not_null(door, door_name)
 		if door == null:
 			continue
+		assert_true(door.is_locked, "locked until the cashier bursts out of it")
+		door.lock(false)
 		var panel: Node3D = door.get_node(^"Panel") as Node3D
 		var middle: Vector3 = panel.global_position
 		var through: Vector3 = panel.global_basis.z
@@ -135,8 +137,8 @@ func test_a_walk_over_the_whole_map_finds_no_way_out_and_no_closed_passage() -> 
 	# Model coordinates of the artist's markers.
 	var places: Dictionary = {
 		"bridge view": Vector3(1434.7, 9.6, -70.6), "bridge far end": Vector3(1495.9, 5.5, 23.8),
-		"shop entrance": Vector3(1576.5, 9.2, -96.7), "lone tree": Vector3(1745.6, 0.1, 82.3),
-		"cow block": Vector3(1913.2, 0.1, 58.5), "corn to the farm": Vector3(1917.0, 0.1, 170.3),
+		"shop entrance": Vector3(1576.5, 9.2, -96.7), "the fork": Vector3(1521.7, 0.1, 55.5),
+		"the time skip": Vector3(1575.0, 0.1, 62.6),
 	}
 	for place: String in places:
 		assert_true(_reaches(from_far, RiversideKit.to_world(places[place])), "%s is reachable" % place)

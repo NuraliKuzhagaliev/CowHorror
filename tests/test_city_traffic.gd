@@ -111,6 +111,26 @@ func test_a_car_is_solid_for_players_and_bikes_and_never_pushes_anybody() -> voi
 	_far.set_running(false)
 
 
+## The lanes are ours (the map has none): every metre of them has to lie on the map's road.
+func test_the_lanes_by_the_station_lie_on_the_road() -> void:
+	var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
+	for lane_name: String in RiversideKit.FAR_LANES:
+		var lane: CityTraffic.Lane = _far.lanes[lane_name]
+		var off: int = 0
+		var at: float = 0.0
+		while at < lane.length:
+			var point: Vector3 = lane.curve.sample_baked(at)
+			at += 4.0
+			# West of the seam the road is only scenery, without a floor of its own.
+			if point.x < 1361.0:
+				continue
+			var from: Vector3 = _far.to_global(point)
+			var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from + Vector3.UP, from + Vector3.DOWN, 1))
+			if hit.is_empty() or absf((hit["position"] as Vector3).y - from.y) > 0.15:
+				off += 1
+		assert_eq(off, 0, "%s: points beside the road" % lane_name)
+
+
 func test_after_the_bridge_the_road_empties() -> void:
 	_level.collapse.way_back_gone.emit()
 	_far.set_physics_process(false)

@@ -51,8 +51,9 @@ func begin(eyes: Camera3D) -> void:
 	make_current()
 
 
+## The picture goes back to the camera before, unless another scene has taken it meanwhile.
 func give_back() -> void:
-	if _previous != null and is_instance_valid(_previous) and _previous.is_inside_tree():
+	if current and _previous != null and is_instance_valid(_previous) and _previous.is_inside_tree():
 		_previous.make_current()
 	_previous = null
 

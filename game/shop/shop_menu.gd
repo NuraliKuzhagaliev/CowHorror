@@ -1,8 +1,8 @@
 class_name ShopMenu
 extends CanvasLayer
-## The till's menu (AzsShop): the goods (ShopGoods.ALL, in two columns) with their prices, a count for each, the player's own money, the sum, and
-## Pay / Leave. It only asks the host (AzsShop.request_buy); what it shows is the host's book. Below: what the player
-## paid for and still has to take from the shelves. Esc or Leave closes it; it opens again when the player comes back
+## The till's menu (AzsShop): what the team has taken from the shelves and not paid for, one line for each good with a
+## button to give one back, the sum, the team's purse, and Pay / Leave. It only asks the host (AzsShop.request_pay and
+## request_put_back); what it shows is the host's book. Esc or Leave closes it; it opens again when the player comes back
 ## to the counter. Built in code, no scene, sharp on top of the low-resolution world (a CanvasLayer at the root).
 
 signal closed
@@ -16,20 +16,11 @@ const BACK: Color = Color(0.06, 0.055, 0.05, 0.9)
 
 var _shop: AzsShop
 var _player: Player
-var _counts: PackedInt32Array = empty_basket()
-var _count_labels: Array[Label] = []
+var _lines: GridContainer
+var _shown: PackedInt32Array = PackedInt32Array()
 var _money: Label
 var _total: Label
-var _owed: Label
 var _pay: Button
-
-
-## A count of 0 for every good (follows ShopGoods.ALL).
-static func empty_basket() -> PackedInt32Array:
-	var basket: PackedInt32Array = PackedInt32Array()
-	basket.resize(ShopGoods.ALL.size())
-	basket.fill(0)
-	return basket
 
 
 static func create(shop: AzsShop, player: Player) -> ShopMenu:
@@ -88,7 +79,7 @@ func _build() -> void:
 	panel.anchor_bottom = 0.5
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	panel.custom_minimum_size = Vector2(860.0, 0.0)
+	panel.custom_minimum_size = Vector2(560.0, 0.0)
 	add_child(panel)
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 10)
@@ -97,36 +88,12 @@ func _build() -> void:
 	_money = _label("", 22, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	column.add_child(_money)
 	column.add_child(HSeparator.new())
-	# Two columns of goods side by side, so the whole list fits a 16:9 screen.
-	var halves: HBoxContainer = HBoxContainer.new()
-	halves.add_theme_constant_override(&"separation", 36)
-	column.add_child(halves)
-	var grids: Array[GridContainer] = []
-	for half: int in 2:
-		var grid: GridContainer = GridContainer.new()
-		grid.columns = 5
-		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_theme_constant_override(&"h_separation", 10)
-		grid.add_theme_constant_override(&"v_separation", 8)
-		halves.add_child(grid)
-		grids.append(grid)
-	var per_column: int = ceili(ShopGoods.ALL.size() / 2.0)
-	for slot: int in ShopGoods.ALL.size():
-		var good: int = ShopGoods.ALL[slot]
-		var grid: GridContainer = grids[slot / per_column]
-		var title: Label = _label(ShopGoods.data(good).name_key, 20, PAPER)
-		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(title)
-		var price: Label = _label(tr("SHOP_PRICE") % ShopGoods.PRICES[good as ShopGoods.Good], 18, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
-		price.add_theme_font_override(&"font", MONO)
-		grid.add_child(price)
-		grid.add_child(_button("−", _step.bind(slot, -1), "SHOP_LESS"))
-		var count: Label = _label("0", 22, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
-		count.custom_minimum_size = Vector2(30.0, 0.0)
-		count.add_theme_font_override(&"font", MONO)
-		grid.add_child(count)
-		_count_labels.append(count)
-		grid.add_child(_button("+", _step.bind(slot, 1), "SHOP_MORE"))
+	_lines = GridContainer.new()
+	_lines.name = "Lines"
+	_lines.columns = 4
+	_lines.add_theme_constant_override(&"h_separation", 16)
+	_lines.add_theme_constant_override(&"v_separation", 6)
+	column.add_child(_lines)
 	column.add_child(HSeparator.new())
 	_total = _label("", 22, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
 	column.add_child(_total)
@@ -134,15 +101,13 @@ func _build() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override(&"separation", 18)
 	column.add_child(row)
-	_pay = _button(tr("SHOP_PAY"), _on_pay)
+	_pay = _button(tr("SHOP_PAY"), func() -> void: _shop.request_pay.rpc_id(1))
 	_pay.custom_minimum_size = Vector2(160.0, 44.0)
+	_pay.name = "Pay"
 	row.add_child(_pay)
 	var leave: Button = _button(tr("SHOP_LEAVE"), queue_free)
 	leave.custom_minimum_size = Vector2(160.0, 44.0)
 	row.add_child(leave)
-	_owed = _label("", 18, DIM, HORIZONTAL_ALIGNMENT_CENTER)
-	_owed.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(_owed)
 
 
 func _label(text: String, size: int, colour: Color, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
@@ -167,38 +132,39 @@ func _button(text: String, on_press: Callable, tooltip: String = "") -> Button:
 	return button
 
 
-func _step(slot: int, by: int) -> void:
-	var left: int = _shop.ledger.for_sale(slot)
-	_counts[slot] = clampi(_counts[slot] + by, 0, left)
-	refresh()
-
-
-func _on_pay() -> void:
-	if ShopGoods.cost(_counts) <= 0:
-		return
-	_shop.request_buy.rpc_id(1, _counts)
-	_counts = empty_basket()
-	refresh()
-
-
-## Writes the host's book and the basket into the labels.
+## The host's book in the labels.
 func refresh() -> void:
 	if _money == null:
 		return
-	var character: int = _player.character
-	var money: int = _shop.ledger.money_of(character)
-	var total: int = ShopGoods.cost(_counts)
-	_money.text = tr("SHOP_MONEY") % money
-	for slot: int in _count_labels.size():
-		_counts[slot] = mini(_counts[slot], _shop.ledger.for_sale(slot))
-		_count_labels[slot].text = str(_counts[slot])
-	total = ShopGoods.cost(_counts)
+	var bill: PackedInt32Array = _shop.ledger.unpaid()
+	var total: int = ShopGoods.cost(bill)
+	_money.text = tr("SHOP_MONEY") % _shop.ledger.purse
 	_total.text = tr("SHOP_TOTAL") % total
-	_total.add_theme_color_override(&"font_color", WARN if total > money else PAPER)
-	_pay.disabled = total <= 0 or total > money
-	var owed: PackedStringArray = PackedStringArray()
-	for slot: int in ShopGoods.ALL.size():
-		var left: int = _shop.ledger.owed(character, slot)
-		if left > 0:
-			owed.append("%s ×%d" % [tr(ShopGoods.data(ShopGoods.ALL[slot]).name_key), left])
-	_owed.text = tr("SHOP_OWED") % ", ".join(owed) if not owed.is_empty() else tr("SHOP_HINT")
+	_total.add_theme_color_override(&"font_color", WARN if total > _shop.ledger.purse else PAPER)
+	if bill != _shown:
+		_shown = bill
+		_write_lines(bill)
+	if total <= 0:
+		# Paid, or everything given back: there is nothing to do here.
+		queue_free()
+
+
+func _write_lines(bill: PackedInt32Array) -> void:
+	for old: Node in _lines.get_children():
+		_lines.remove_child(old)
+		old.queue_free()
+	for slot: int in bill.size():
+		if bill[slot] <= 0:
+			continue
+		var good: ShopGoods.Good = ShopGoods.ALL[slot]
+		var title: Label = _label(ShopGoods.data(good).name_key, 22, PAPER)
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_lines.add_child(title)
+		var count: Label = _label("×%d" % bill[slot], 22, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
+		count.add_theme_font_override(&"font", MONO)
+		_lines.add_child(count)
+		var price: Label = _label(tr("SHOP_PRICE") % (ShopGoods.PRICES[good] * bill[slot]), 20, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+		price.add_theme_font_override(&"font", MONO)
+		price.custom_minimum_size = Vector2(110.0, 0.0)
+		_lines.add_child(price)
+		_lines.add_child(_button("−", func() -> void: _shop.request_put_back.rpc_id(1, slot), "SHOP_LESS"))

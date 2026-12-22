@@ -1,6 +1,6 @@
 extends GutTest
 ## MA-22 (flashlight part) and the flashlight rules of GDD 10 / MOVEMENT_CONTROLS 5: charge drain, the
-## battery refill, the low-charge dim and flicker, the last-ditch beam, lit detection, hiding, and the
+## battery refill, the low-charge dim and flicker, the lighter when no flashlight works, lit detection, hiding, and the
 ## battery level that a checkpoint saves and a reload puts back.
 
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
@@ -21,10 +21,10 @@ func before_each() -> void:
 	await wait_physics_frames(2)
 
 
-func test_the_beam_is_18_m_and_30_degrees_and_a_battery_lasts_twelve_minutes() -> void:
+func test_the_beam_is_18_m_and_30_degrees_and_a_charge_lasts_four_and_a_half_minutes() -> void:
 	assert_eq(_light.spot_range, 18.0)
 	assert_eq(_light.spot_angle, 30.0)
-	assert_eq(Flashlight.BATTERY_SECONDS, 720.0)
+	assert_eq(Flashlight.BATTERY_SECONDS, 270.0)
 	assert_true(_light.shadow_enabled or not Settings.flashlight_shadows(), "it casts shadows when the quality allows")
 
 
@@ -40,7 +40,7 @@ func test_it_only_drains_while_on_and_never_recharges_by_itself() -> void:
 	assert_almost_eq(_light.charge, 0.9, 0.001, "switched off it never refills by waiting")
 
 
-func test_below_15_percent_it_dims_and_flickers_and_at_zero_a_4_m_beam_remains() -> void:
+func test_below_15_percent_it_dims_and_flickers_and_at_zero_it_goes_out_for_good() -> void:
 	_light.set_on(true)
 	_light.charge = 0.5
 	_light._process(0.01)
@@ -54,10 +54,13 @@ func test_below_15_percent_it_dims_and_flickers_and_at_zero_a_4_m_beam_remains()
 	assert_gt(seen.size(), 1, "the dim beam flickers")
 	for energy: float in seen:
 		assert_lte(energy, Flashlight.LOW_ENERGY + 0.001)
-	_light.charge = 0.0
+	watch_signals(_player)
+	_light.charge = 0.0001
 	_light._process(0.05)
-	assert_eq(_light.spot_range, 4.0, "the last-ditch beam")
-	assert_gt(_light.light_energy, 0.0, "never total darkness")
+	assert_false(_light.is_on, "dead")
+	assert_signal_emitted_with_parameters(_player, "message_requested", [Flashlight.MSG_DEAD])
+	_light.set_on(true)
+	assert_false(_light.is_on, "and it does not come back")
 	_light.drain(100.0)
 	assert_eq(_light.charge, 0.0, "the charge never goes below zero")
 
@@ -179,3 +182,92 @@ func test_a_level_from_the_network_is_clamped_and_junk_is_ignored() -> void:
 	assert_almost_eq(_light.charge, 0.42, 0.0001)
 	_light._net_charge(5.0)
 	assert_eq(_light.charge, 1.0)
+
+
+func _torch(charge: float) -> WorldItem:
+	var item: WorldItem = ITEM.instantiate() as WorldItem
+	item.name = "Torch%d" % get_child_count()
+	item.data = ItemCatalog.data(ItemCatalog.FLASHLIGHT)
+	item.position = Vector3(0.0, 0.5, -1.0)
+	add_child_autofree(item)
+	item.charge = charge
+	return item
+
+
+func test_without_a_flashlight_the_key_lights_the_lighter() -> void:
+	_light.toggle()
+	assert_false(_light.is_on)
+	assert_eq(_player.pocket_light.kind, PocketLight.Kind.LIGHTER)
+	assert_true(_player.pocket_light.visible)
+	_light.toggle()
+	assert_eq(_player.pocket_light.kind, PocketLight.Kind.NONE)
+
+
+func test_a_carried_flashlight_shines_with_its_own_charge_and_takes_it_along() -> void:
+	var weak: WorldItem = _torch(0.2)
+	var good: WorldItem = _torch(0.6)
+	_player.inventory.pick_up(weak)
+	_player.inventory.pick_up(good)
+	_player.pocket_light.shine(PocketLight.Kind.LIGHTER)
+	_light.toggle()
+	assert_true(_light.is_on)
+	assert_eq(_player.pocket_light.kind, PocketLight.Kind.NONE, "one light at a time")
+	assert_eq(_light.item, good, "the fuller one")
+	_light._process(Flashlight.BATTERY_SECONDS * 0.1)
+	assert_almost_eq(good.charge, 0.5, 0.001)
+	good.release(Vector3(0.0, 0.5, -1.0), Vector3.ZERO)
+	assert_false(_light.is_on, "dropped, it no longer lights the way")
+	assert_almost_eq(float(good.get_state()["charge"]), 0.5, 0.001, "a save keeps its charge")
+	_light.toggle()
+	assert_eq(_light.item, weak)
+
+
+func test_a_dead_flashlight_is_passed_over_and_a_battery_wakes_it() -> void:
+	var dead: WorldItem = _torch(0.0)
+	_player.inventory.pick_up(dead)
+	_light.toggle()
+	assert_eq(_player.pocket_light.kind, PocketLight.Kind.LIGHTER)
+	_player.inventory._apply_recharge(Inventory.BATTERY_REFILL)
+	assert_almost_eq(dead.charge, 0.5, 0.001)
+	_light.toggle()
+	assert_true(_light.is_on)
+
+
+func test_pocket_lights_go_out_in_a_hiding_place() -> void:
+	_player.pocket_light.shine(PocketLight.Kind.PHONE)
+	_light.locked_off = true
+	_player.pocket_light._process(0.02)
+	assert_eq(_player.pocket_light.kind, PocketLight.Kind.NONE)
+	_player.pocket_light.shine(PocketLight.Kind.LIGHTER)
+	assert_eq(_player.pocket_light.kind, PocketLight.Kind.NONE)
+
+
+func test_spares_come_out_one_by_one_unseen() -> void:
+	var places: Array[Vector3] = [Vector3(1.0, 0.5, 0.0), Vector3(30.0, 0.5, 0.0), Vector3(60.0, 0.5, 0.0)]
+	var spares: FlashlightSpares = FlashlightSpares.create(self, places)
+	autofree(spares)
+	await wait_physics_frames(1)
+	assert_true(spares.items[0].dormant and spares.items[1].dormant)
+	assert_eq(spares.battery_dead(Vector3.ZERO), spares.items[1], "the nearest one nobody stands by")
+	assert_false(spares.items[1].dormant)
+	assert_eq(spares.battery_dead(Vector3.ZERO), spares.items[1], "one lying near is enough")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(spares.get_state())) as Dictionary
+	assert_eq(spares.first(), spares.items[0])
+	spares.set_state(saved)
+	assert_true(spares.items[0].dormant, "a checkpoint shuts away what came later")
+	assert_false(spares.items[1].dormant)
+	spares.items[1].take(_player)
+	assert_eq(spares.battery_dead(Vector3(30.0, 0.0, 0.0)), spares.items[2], "taken: the next one")
+
+
+func test_a_snack_makes_faster_and_the_sprint_cheaper_for_its_time() -> void:
+	var stamina: Stamina = autofree(Stamina.new())
+	stamina.feed(0.15, 40.0, 0.5, 60.0)
+	assert_almost_eq(stamina.haste_factor(), 1.15, 0.001)
+	stamina.tick(1.0, true)
+	assert_almost_eq(stamina.value, Stamina.MAXIMUM - stamina.drain_per_second * 0.5, 0.01)
+	stamina.tick(40.0, false)
+	assert_eq(stamina.haste_factor(), 1.0)
+	assert_almost_eq(stamina.thrift_factor(), 0.5, 0.001)
+	stamina.tick(20.0, false)
+	assert_eq(stamina.thrift_factor(), 1.0)

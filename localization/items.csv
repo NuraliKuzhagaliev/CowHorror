@@ -1,0 +1,35 @@
+keys,en,ru
+ITEM_TAPE,Scotch tape,Скотч
+ITEM_LIGHTER,Silver lighter,Серебряная зажигалка
+ITEM_BIKE_PUMP,Bike pump,Велонасос
+ITEM_WATER,Water,Вода
+ITEM_NOTE_CASHIER,Note on the counter,Записка на прилавке
+ITEM_NOTE_MISSING,Note on the window,Записка на стекле
+ITEM_NOTE_ARMAN,Arman's list,Список Армана
+ITEM_BACKPACK,Backpack,Рюкзак
+ITEM_TEXT_TAPE,STICKY FIX. 48 mm x 25 m.,STICKY FIX. 48 мм x 25 м.
+ITEM_TEXT_LIGHTER,KEEP IT LIT,НЕ ДАЙ ПОГАСНУТЬ
+ITEM_TEXT_PHONE,NO SIGNAL,НЕТ СЕТИ
+ITEM_TEXT_BIKE_PUMP,AIR-FIX. MAX 6 BAR. 1987.,AIR-FIX. ДО 6 БАР. 1987.
+ITEM_TEXT_FLASHLIGHT,NIGHT EYE. 2 x D not included. One charge only.,NIGHT EYE. 2 батарейки D в комплект не входят. Один заряд.
+ITEM_TEXT_BAR,"STEPPE BAR. Peanuts + caramel, 50 g. Best before 09.2006.","STEPPE BAR. Арахис и карамель, 50 г. Годен до 09.2006."
+ITEM_TEXT_ENERGY,VOLT. Energy 0.33.,VOLT. Энергетик 0.33.
+ITEM_TEXT_WATER,AQUA. Still water 0.5.,AQUA. Вода без газа 0.5.
+ITEM_TEXT_DOG_FOOD,"GOOD BOY. Real beef, 415 g.","GOOD BOY. Настоящая говядина, 415 г."
+ITEM_TEXT_CAMERA,ARMAN,ARMAN
+ITEM_TEXT_NOTE_CASHIER,Gone to the toilet. Back in 5. I COUNT EVERYTHING.,Ушёл в туалет. Буду через 5 минут. Я ВСЁ СЧИТАЮ.
+ITEM_TEXT_NOTE_MISSING,"LOST: cow, black + white, yellow tag 0417. Do NOT go near. Call me first.","ПРОПАЛА: корова, чёрно-белая, жёлтая бирка 0417. НЕ подходить. Сначала позвоните мне."
+ITEM_TEXT_NOTE_ARMAN,1 charge cam. 2 tape!! 3 dont tell my mom. 4 FILM IT.,1 зарядить камеру. 2 скотч!! 3 маме не говорить. 4 СНЯТЬ ЭТО.
+ITEM_TEXT_BACKPACK,AUGUST 2006,АВГУСТ 2006
+MSG_TORCH_DEAD,The flashlight is dead.,Фонарик сел.
+MSG_NO_TORCH,There is no flashlight to put it in.,Некуда вставить: нет фонарика.
+MSG_NO_SIGNAL,No signal.,Нет сети.
+UI_ALWAYS_WITH_YOU,Always with you: lighter (%s) and phone (%s),Всегда с собой: зажигалка (%s) и телефон (%s)
+SHOP_TAKE_8,Take scotch tape,Взять скотч
+SHOP_TAKE_9,Take water,Взять воду
+SHOP_TAKE_10,Take a flashlight,Взять фонарик
+SHOP_ERR_TAPE,Keep enough for the tape: we need it.,Оставьте на скотч: без него никак.
+PROMPT_INSPECT,Look closer,Осмотреть
+ACT_INSPECT,Look the thing over,Осмотреть вещь
+UI_INSPECT_TURN,Turn it with the mouse. [{key}] puts it away.,Крутите мышью. [{key}] — убрать.
+UI_INSPECT_READ,[{key}] Read,[{key}] Прочитать

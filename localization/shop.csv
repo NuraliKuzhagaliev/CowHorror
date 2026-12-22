@@ -3,30 +3,31 @@ HUD_STRESS,Fear,Страх
 MSG_HEART_ATTACK,Your heart gave out.,Сердце не выдержало.
 MSG_ATE,A little easier.,Немного полегчало.
 ITEM_SODA,Soda,Газировка
-ITEM_CHOCOLATE,Chocolate bar,Шоколадный батончик
+ITEM_CHOCOLATE,Steppe bar,Батончик Steppe
 ITEM_ENERGY,Energy drink,Энергетик
 ITEM_DOG_FOOD,Dog food,Собачий корм
 ITEM_SEEDS,Sunflower seeds,Семечки
 SHOP_TITLE,Till,Касса
-SHOP_MONEY,You have: %d tg,У тебя: %d тг
+SHOP_MONEY,The team has: %d tg,У вас на всех: %d тг
 SHOP_PRICE,%d tg,%d тг
 SHOP_TOTAL,Total: %d tg,Итого: %d тг
 SHOP_PAY,Pay,Оплатить
 SHOP_LEAVE,Leave,Отойти
-SHOP_LESS,One less,На одну меньше
-SHOP_MORE,One more,На одну больше
-SHOP_OWED,"Paid, take from the shelves: %s","Оплачено, возьми с полок: %s"
-SHOP_HINT,"Pay here, then take it from the shelf.","Оплати здесь, потом возьми с полки."
-SHOP_PAID,Paid. Take it from the shelf.,Оплачено. Возьми с полки.
-SHOP_PAY_FIRST,Pay at the till first.,Сначала оплати на кассе.
-SHOP_ERR_EMPTY,Nothing chosen.,Ничего не выбрано.
+SHOP_LESS,Give one back,Вернуть одну
+SHOP_PAID,Paid.,Оплачено.
+SHOP_ERR_EMPTY,Nothing to pay for.,Платить не за что.
 SHOP_ERR_MONEY,Not enough money.,Не хватает денег.
-SHOP_ERR_STOCK,Not that many left.,Столько не осталось.
+SHOP_ERR_STOCK,None left.,Больше нет.
 SHOP_TAKE_0,Take a soda,Взять газировку
-SHOP_TAKE_1,Take a chocolate bar,Взять батончик
+SHOP_TAKE_1,Take a Steppe bar,Взять батончик
 SHOP_TAKE_2,Take an energy drink,Взять энергетик
 SHOP_TAKE_3,Take batteries,Взять батарейки
 SHOP_TAKE_4,Take firecrackers,Взять петарды
 SHOP_TAKE_5,Take dog food,Взять собачий корм
 SHOP_TAKE_6,Take a road flare,Взять фальшфейер
 SHOP_TAKE_7,Take seeds,Взять семечки
+SHOP_ERR_NO_TAPE,"We need the tape, it stays.","Скотч нужен, его берём."
+SHOP_ERR_USED,"It is used up, now it has to be paid for.","Уже не вернуть, придётся платить."
+SHOP_PUT_BACK,Not paid for: it goes back on the shelf.,Не оплачено: возвращается на полку.
+SHOP_OBJ_TAPE,Take duct tape and something for the road.,Взять скотч и что-нибудь в дорогу.
+SHOP_OBJ_PAY,Pay at the till.,Заплатить на кассе.

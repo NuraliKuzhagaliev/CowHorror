@@ -37,9 +37,13 @@ func _wait_for(phase: RiversideStory.Phase, seconds: float) -> void:
 func test_his_ways_go_through_no_wall() -> void:
 	var door: Door = _level.get_node(RiversideStory.DOOR_PATH) as Door
 	door.swing(true, RiversideKit.to_world(RiversideStory.WAY_IN[3]), 0.0)
+	_level.get_node(^"RiversideFar/ShopDoor").set_physics_process(false)
+	var glass: Door = _story.shop_door
+	glass.swing(true, RiversideKit.to_world(RiversideStory.PARKING), 0.0)
 	await wait_physics_frames(3)
 	var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
-	for named: Array in [["first", RiversideKit.ROUTE.slice(1), false], ["far", RiversideStory.ROUTE_FAR, true], ["toilet", RiversideStory.WAY_IN, true]]:
+	for named: Array in [["first", RiversideKit.ROUTE.slice(1), false], ["far", RiversideStory.ROUTE_FAR, true], ["toilet", RiversideStory.WAY_IN, true],
+			["wait", RiversideStory.WAY_TO_WAIT, true], ["cashier", CashierScare.WALK, true]]:
 		var way: PackedVector3Array = _story.on_ground(named[1], named[2])
 		var hits: PackedStringArray = []
 		for index: int in way.size() - 1:
@@ -51,6 +55,8 @@ func test_his_ways_go_through_no_wall() -> void:
 				hits.append("%s %s" % [hit["position"], (hit["collider"] as Node).name])
 		assert_eq(hits.size(), 0, "%s way: %s" % [named[0], "; ".join(hits.slice(0, 4))])
 	door.swing(false, RiversideKit.to_world(RiversideStory.WAY_IN[3]), 0.0)
+	glass.swing(false, RiversideKit.to_world(RiversideStory.PARKING), 0.0)
+	_level.get_node(^"RiversideFar/ShopDoor").set_physics_process(true)
 
 
 func test_the_ride_the_station_and_the_scare() -> void:
@@ -76,7 +82,13 @@ func test_the_ride_the_station_and_the_scare() -> void:
 	assert_false(_story.friend.is_riding, "he left the bike at the station")
 	var door: Door = _level.get_node(RiversideStory.DOOR_PATH) as Door
 	_story.inside_seconds = 3.0
-	_player.global_position = RiversideKit.to_world(RiversideStory.COUNTER) + Vector3.UP * 0.2
+	assert_true(door.is_locked, "the toilet is locked")
+	# The shop itself is in test_station_shop: here it is paid for.
+	_story.friend.halt()
+	_story.friend.place(RiversideKit.to_world(RiversideStory.WAY_TO_WAIT[2]), 0.0)
+	_story.scare.skip()
+	_player.global_position = RiversideKit.to_world(AzsShop.COUNTER_SPOT) + Vector3.UP * 0.2
+	_story._enter(RiversideStory.Phase.PAID)
 	await _wait_for(RiversideStory.Phase.INSIDE, 25.0)
 	assert_eq(_story.phase, RiversideStory.Phase.INSIDE)
 	assert_true(RiversideStory.is_in_toilet(_story.friend.global_position), "he is in the toilet")
@@ -129,9 +141,9 @@ func test_the_ways_to_the_time_skip_go_through_no_wall() -> void:
 			["road", RiversideStory.ROUTE_ROAD]]:
 		var way: PackedVector3Array = _story.on_ground(named[1])
 		if named[0] == "over":
-			way = RiversideStory.with_hop(way)
-			var hop: Vector2 = RiversideStory.hop_span(way)
-			assert_between(hop.y - hop.x, 2.0, 6.0, "one jump, down to the sunken span")
+			_level.collapse._apply_state(BridgeCollapse.State.FALLING, 60.0)
+			await wait_physics_frames(3)
+			way = _story.on_ground(named[1])
 		var hits: PackedStringArray = []
 		for index: int in way.size() - 1:
 			var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
@@ -147,6 +159,7 @@ func test_the_ways_to_the_time_skip_go_through_no_wall() -> void:
 func test_over_the_bridge_and_down_the_road_to_the_time_skip() -> void:
 	_player.set_physics_process(false)
 	_story.friend.mount()
+	_level.collapse._apply_state(BridgeCollapse.State.STANDING, 0.0)
 	_story.set("phase", RiversideStory.Phase.LEAVE)
 	_story.set("phase_time", 100.0)
 	var friend: RoadFriend = _story.friend
@@ -171,12 +184,19 @@ func test_over_the_bridge_and_down_the_road_to_the_time_skip() -> void:
 					var palm: Vector3 = skeleton.global_transform * pose.rig.to_skeleton(pose.hand_position[side])
 					assert_lt(palm.distance_to(Geometry3D.get_closest_point_to_segment(palm, left, right)), 0.07,
 						"his hand %d is on the handlebar" % side)
-			friend.distance += 0.2
+			if _level.collapse.is_down() or friend.distance < float(_story.get(&"_hold_at")) - 4.0:
+				friend.distance += 0.2
 		await wait_physics_frames(1)
 	assert_true(saw_walking, "he walked his bike over the bridge")
 	assert_eq(_story.phase, RiversideStory.Phase.SKIP, "they reached the place of the time skip")
+	# His hurried ride took less time than the wait for a bike left on the other side.
+	for tick: int in int((BridgeCollapse.BIKE_SECONDS + 2.0) * 60.0):
+		if _level.collapse.is_way_back_gone():
+			break
+		await wait_physics_frames(1)
 	_player.set_physics_process(true)
-	for key: String in ["FR_WALK", "FR_ON", "FR_DUSK"]:
+	assert_true(_level.collapse.is_way_back_gone(), "the bridge fell and slid off behind them")
+	for key: String in ["FR_WALK", "FR_EDGE", "FR_BRIDGE", "FR_ON", "FR_DUSK"]:
 		assert_has(_story.narrator.heard, key)
 
 

@@ -61,7 +61,7 @@ the truck after they are put in, they keep our models as well; the fuel can is t
 | belt | workbench in the cowshed | 4 s |
 | keys | peg by the bedroom door, second floor | 1 s |
 
-Places are the map's `part_spawn_<part>_01`; `_02` is the other place the artist drew. Every part is a checkpoint (`cp2_1` to `cp2_5`, then `cp2_6` before the drive, beside the truck). With every part he looks at the truck more often
+Places are the map's `part_spawn_<part>_01`; `_02` is the other place the artist drew. The start of the search is a checkpoint (`cp2_10`), and so is every part (`cp2_1` to `cp2_5`, then `cp2_6` before the drive, beside the truck). With every part he looks at the truck more often
 (100 s down to 30 s) and whistles less often (9 s up to 40 s), so he is harder to hear. The parts cannot be lost
 (`KeyItemKeeper`).
 

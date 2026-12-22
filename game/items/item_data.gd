@@ -4,6 +4,10 @@ extends Resource
 
 ## Translation key of the name.
 @export var name_key: String = ""
+## Translation key of the words written on it, read when its label is turned to the eyes (ItemInspector); empty: none.
+@export var text_key: String = ""
+## Only looked at and put back: E never takes it.
+@export var is_lore: bool = false
 ## Heavy items take both hands, no slot, and slow the carrier down.
 @export var is_heavy: bool = false
 ## A second player can take the other end; both then walk at full speed.
@@ -14,7 +18,8 @@ extends Resource
 ## What the item does when used (the left mouse button). CAMCORDER, SHOTGUN and WALKIE are served by an `ItemTools`
 ## handler, SHELLS is ammo like FLARE_AMMO.
 ## EAT: eaten or drunk with the left button (EatTool): `calm` off the stress, `energy` onto the stamina.
-enum Tool { NONE, FLARE_PISTOL, FLARE_AMMO, FIRECRACKER, BATTERY, CAMCORDER, SHOTGUN, SHELLS, WALKIE, PHONE, EAT }
+## TORCH: a flashlight with one charge of its own (WorldItem.charge); it shines while carried (Flashlight).
+enum Tool { NONE, FLARE_PISTOL, FLARE_AMMO, FIRECRACKER, BATTERY, CAMCORDER, SHOTGUN, SHELLS, WALKIE, PHONE, EAT, TORCH }
 @export var tool: Tool = Tool.NONE
 ## Food and drink (Tool.EAT): how much stress it takes away (points of 100) and how much stamina it gives.
 @export var calm: float = 0.0
@@ -22,6 +27,12 @@ enum Tool { NONE, FLARE_PISTOL, FLARE_AMMO, FIRECRACKER, BATTERY, CAMCORDER, SHO
 ## Food and drink: for `shield_seconds` after it, every fright adds this share (0 to 1) less (StressMeter.shield).
 @export var shield: float = 0.0
 @export var shield_seconds: float = 0.0
+## Food and drink: this share (0 to 1) faster on foot for `haste_seconds`; stamina spent this share slower for
+## `thrift_seconds` (Stamina.feed).
+@export var haste: float = 0.0
+@export var haste_seconds: float = 0.0
+@export var thrift: float = 0.0
+@export var thrift_seconds: float = 0.0
 ## A firecracker goes off this many seconds after it leaves the hands (0 = never).
 @export var fuse_seconds: float = 0.0
 ## How far the bang of a firecracker is heard, in metres.

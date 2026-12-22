@@ -87,7 +87,6 @@ func start(count: int = 1, chapter_flags: Dictionary = {}) -> void:
 	add_child(chapters)
 	chapters.chapter = 4
 	chapters.flags = chapter_flags.duplicate()
-	deaths.permanent = true
 	for index: int in count:
 		var player: Player = PLAYER.instantiate()
 		player.name = str(index + 1)

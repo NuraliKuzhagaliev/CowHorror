@@ -113,7 +113,15 @@ func test_a_checkpoint_is_saved_once() -> void:
 	_service.reach(_level, area.checkpoint_id, area.global_position, 0)
 	assert_signal_emit_count(_service, "reached", 1)
 	assert_eq(_service.last["checkpoint_id"], "cp1_1")
-	DirAccess.remove_absolute(SaveData.PATH)
+	SaveData.remove()
+
+
+func test_neither_tests_nor_bots_write_the_players_save() -> void:
+	assert_true(SaveData.is_test_run(["-s", "addons/gut/gut_cmdln.gd"]))
+	assert_true(SaveData.is_test_run(["--path", ".", "res://tools/qa/qa_bot.tscn"]))
+	assert_false(SaveData.is_test_run([]))
+	assert_false(SaveData.is_test_run(["--host"]))
+	assert_eq(SaveData.resolve(SaveData.PATH), SaveData.TEST_PATH)
 
 
 func test_a_hostile_save_is_refused() -> void:

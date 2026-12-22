@@ -1,0 +1,267 @@
+class_name Dream
+extends Node3D
+## One dream, on the sleeper's own machine: the world far below the farm, the sleeper's second body, the sky that breaks,
+## and the rules of what frightens and what kills. The host says how hard the sleeper is being woken (`set_pressure`) and
+## when the dream ends; the dream says when the sleeper died in it (`died`).
+
+signal died(reason: StringName)
+
+## Far below everything: the farm's lights and sounds do not reach here.
+const PLACE: Vector3 = Vector3(0.0, -720.0, 0.0)
+const SHELL_HEIGHT: float = 20.0
+const MOON_WAY: Vector3 = Vector3(-0.42, 0.52, -0.74)
+const DUSK_WAY: Vector3 = Vector3(0.25, 0.35, -1.0)
+const MOON: Color = Color(0.62, 0.72, 1.0)
+const RED_MOON: Color = Color(1.0, 0.16, 0.10)
+const AMBIENT: Color = Color(0.24, 0.29, 0.42)
+const AMBIENT_RED: Color = Color(0.5, 0.12, 0.10)
+const AMBIENT_ENERGY: Dictionary[StringName, float] = {&"bridge": 0.45, &"house": 0.5, &"field": 0.75, &"tree": 0.8}
+const STYLES: Dictionary[StringName, int] = {&"bridge": 0, &"house": 1, &"field": 1, &"tree": 2}
+const FLOORS: Dictionary[StringName, StringName] = {&"bridge": &"concrete", &"house": &"wood", &"field": &"grass", &"tree": &"grass"}
+## Woken for real, the world leans this often, this far (radians) and this long (seconds).
+const LEAN_FROM: float = 0.8
+const LEAN_EVERY: float = 9.0
+const LEAN: Vector2 = Vector2(0.32, 0.55)
+const LEAN_HOLDS: float = 2.6
+const LEAN_TEASE: float = 0.1
+const EYES_OPEN: float = 1.4
+const EYES_SHUT: float = 0.7
+
+var theme: StringName
+var pressure: float = 0.0
+## 0 the real sky, 1 nothing but noise.
+var sky_broken: float = 0.0
+var is_realized: bool = false
+var is_over: bool = false
+
+var world: DreamWorld
+var walker: DreamWalker
+var friends: DreamFriends
+var scares: DreamScares
+var ears: DreamEars
+
+var _sky: ShaderMaterial
+var _shell: MeshInstance3D
+var _moon: DirectionalLight3D
+var _environment: Environment
+var _screen: ShaderMaterial
+var _sky_in: float = -1.0
+var _lean_in: float = LEAN_EVERY
+var _leaning: Tween
+var _flash: float = 0.0
+
+
+static func create(theme_index: int, seed_value: int, characters: Array[int]) -> Dream:
+	var dream: Dream = Dream.new()
+	dream.name = "Dream"
+	dream.theme = DreamRules.THEMES[clampi(theme_index, 0, DreamRules.THEMES.size() - 1)]
+	dream.position = PLACE
+	dream._build(seed_value, characters)
+	return dream
+
+
+func _build(seed_value: int, characters: Array[int]) -> void:
+	_environment = Environment.new()
+	_environment.background_mode = Environment.BG_COLOR
+	_environment.background_color = Color.BLACK
+	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	world = DreamWorld.create(theme, seed_value)
+	walker = DreamWalker.create(_environment)
+	walker.position = DreamWorld.START_AT
+	walker.surface = FLOORS[theme]
+	world.walker = walker
+	add_child(world)
+	add_child(walker)
+	_build_sky()
+	ears = DreamEars.create(theme)
+	add_child(ears)
+	_build_screen()
+	world.fell.connect(_on_fell)
+	_people.call_deferred(characters)
+
+
+## The friends need the ways the world has laid out in its `_ready`.
+func _people(characters: Array[int]) -> void:
+	friends = DreamFriends.create(world, characters)
+	friends.realized.connect(_on_realized)
+	friends.blink_wanted.connect(func() -> void: world.go_dark(0.35))
+	add_child(friends)
+	scares = DreamScares.create(world, characters)
+	scares.set_physics_process(false)
+	scares.caught.connect(func() -> void: die(&"shadow"))
+	scares.happened.connect(_on_scare)
+	add_child(scares)
+
+
+func _build_sky() -> void:
+	_sky = ShaderMaterial.new()
+	_sky.shader = preload("res://game/farmstead/dreams/dream_sky.gdshader")
+	_sky.set_shader_parameter(&"style", STYLES[theme])
+	_sky.set_shader_parameter(&"moon_dir", MOON_WAY)
+	_sky.set_shader_parameter(&"pixel", 2.0)
+	_shell = MeshInstance3D.new()
+	_shell.name = "Sky"
+	_shell.mesh = DreamKit.shell()
+	_shell.material_override = _sky
+	_shell.layers = DreamBuilder.LAYER
+	_shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shell.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(_shell)
+	if theme == &"field" or theme == &"tree":
+		_moon = DirectionalLight3D.new()
+		_moon.name = "Moon"
+		_moon.light_cull_mask = DreamBuilder.LAYER
+		_moon.layers = DreamBuilder.LAYER
+		_moon.shadow_enabled = false
+		_moon.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+		var way: Vector3 = MOON_WAY if theme == &"field" else DUSK_WAY
+		_moon.basis = Basis.looking_at(-way)
+		add_child(_moon)
+	_paint_sky()
+
+
+func _build_screen() -> void:
+	_screen = ShaderMaterial.new()
+	_screen.shader = preload("res://game/farmstead/dreams/dream_screen.gdshader")
+	_screen.set_shader_parameter(&"shut", 1.0)
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.name = "Screen"
+	var rect: ColorRect = ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.material = _screen
+	layer.add_child(rect)
+	add_child(layer)
+
+
+func _ready() -> void:
+	walker.camera.fov = Settings.field_of_view
+	walker.camera.make_current()
+	_blink(1.0, 0.0, EYES_OPEN)
+
+
+func _blink(from: float, to: float, seconds: float) -> void:
+	create_tween().tween_method(func(amount: float) -> void: _screen.set_shader_parameter(&"shut", amount), from, to, seconds)
+
+
+func set_pressure(value: float) -> void:
+	if value > pressure + 0.04:
+		walker.shake((value - pressure) * 1.5)
+	pressure = clampf(value, 0.0, 1.0)
+	world.pressure = pressure
+	if scares != null:
+		scares.pressure = pressure
+		scares.lethal = DreamRules.is_lethal(pressure)
+	# Shaken in earnest nobody goes on dreaming of a walk with friends.
+	if pressure > 0.25 and friends != null and not is_realized:
+		friends.finish()
+
+
+func _on_realized() -> void:
+	is_realized = true
+	walker.slow = false
+	_sky_in = DreamRules.SKY_DELAY
+	scares.set_physics_process(true)
+
+
+func _process(delta: float) -> void:
+	_shell.position = Vector3(walker.position.x, SHELL_HEIGHT, walker.position.z)
+	if is_realized:
+		# A hitch of the machine must not eat the sky at once.
+		_break_sky(minf(delta, 0.1))
+	_flash = maxf(_flash - delta * 5.0, 0.0)
+	_paint_sky()
+
+
+func _break_sky(delta: float) -> void:
+	if _sky_in > 0.0:
+		_sky_in -= delta * (1.0 + 3.0 * pressure)
+	else:
+		sky_broken = minf(sky_broken + delta * (1.0 + 4.0 * pressure) / DreamRules.SKY_SECONDS, 1.0)
+
+
+func _paint_sky() -> void:
+	_sky.set_shader_parameter(&"morph", sky_broken)
+	_sky.set_shader_parameter(&"pressure", pressure)
+	_sky.set_shader_parameter(&"red_amount", 0.75 + 0.25 * pressure)
+	_sky.set_shader_parameter(&"flash", minf(_flash, 0.85))
+	_environment.ambient_light_color = AMBIENT.lerp(AMBIENT_RED, sky_broken)
+	_environment.ambient_light_energy = AMBIENT_ENERGY[theme]
+	if _screen != null:
+		_screen.set_shader_parameter(&"pressure", pressure)
+		_screen.set_shader_parameter(&"calm", 0.25 * minf(sky_broken * 4.0, 1.0))
+	if _moon != null:
+		_moon.light_color = MOON.lerp(RED_MOON, sky_broken)
+		_moon.light_energy = 0.3 + 0.15 * sky_broken
+	if ears != null:
+		ears.set_static(sky_broken * (0.4 + 0.6 * pressure))
+
+
+func _physics_process(delta: float) -> void:
+	if pressure < LEAN_FROM or is_over or not is_realized:
+		return
+	_lean_in -= delta
+	if _lean_in <= 0.0:
+		_lean_in = LEAN_EVERY
+		lean(randf_range(LEAN.x, LEAN.y), 2.0)
+
+
+## The world leans over about the sleeper and comes back.
+func lean(angle: float, seconds: float) -> void:
+	if _leaning != null:
+		_leaning.kill()
+	walker.tilt_axis = Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
+	_leaning = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_trans(Tween.TRANS_SINE)
+	_leaning.tween_property(walker, "tilt", angle, seconds)
+	_leaning.tween_interval(LEAN_HOLDS)
+	_leaning.tween_property(walker, "tilt", 0.0, seconds)
+
+
+func _on_scare(what: StringName, at: Vector3) -> void:
+	ears.play(what, at)
+	match what:
+		&"flash":
+			_flash = 1.0
+		&"lean":
+			lean(LEAN_TEASE, 1.0)
+		&"jump":
+			walker.shake(1.0)
+			_flash = 0.6
+
+
+func _on_fell() -> void:
+	if DreamRules.is_lethal(pressure):
+		die(&"fall")
+		return
+	world.return_to_safe()
+	_on_scare(&"jump", walker.position)
+
+
+## The sleeper dies in the dream: the picture goes black and the host is told. Believed only while the dream may kill.
+func die(reason: StringName) -> void:
+	if is_over or not DreamRules.is_lethal(pressure):
+		return
+	fade_out()
+	ears.play(&"death", walker.position + walker.forward())
+	died.emit(reason)
+
+
+func fade_out() -> void:
+	if is_over:
+		return
+	is_over = true
+	walker.frozen = true
+	if scares != null:
+		scares.set_physics_process(false)
+	_blink(0.0, 1.0, EYES_SHUT)
+
+
+## The host did not believe the death (the pressure had fallen again): the dream goes on.
+func go_on() -> void:
+	is_over = false
+	walker.frozen = false
+	world.return_to_safe()
+	if scares != null and is_realized:
+		scares.set_physics_process(true)
+	_blink(1.0, 0.0, EYES_SHUT)

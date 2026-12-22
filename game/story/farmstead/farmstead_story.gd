@@ -24,6 +24,8 @@ const OBJECTIVES: Dictionary[Phase, String] = {
 ## The key of the last checkpoint, before the drive out.
 ## A number, so that the point in the corn (cp2_0) never replaces it.
 const CP_START: String = "cp2_6"
+## He is home and the search begins: whoever the cow got outside the fence is back for it.
+const CP_SEARCH: String = "cp2_10"
 ## The team is in when somebody is this far inside the fence (z).
 const YARD_Z: float = -1.5
 ## With the tarp off and nobody in the cab the truck counts as seen after so long.
@@ -40,8 +42,10 @@ const PADLOCK_EVERY: float = 20.0
 const COMES_EVERY: float = 5.0
 ## A wreck or an empty tank: so long to see it, then back to the checkpoint.
 const LOST_AFTER: float = 3.0
+## Inside the gate, beside the way of the truck.
+const GET_UP_AT_GATE: Vector3 = Vector3(-7.0, 0.3, 2.4)
 ## By the back door of the garage, where the truck stands.
-const SPAWN_BY_TRUCK: Vector3 = Vector3(86.0, 0.35, -69.5)
+const SPAWN_BY_TRUCK: Vector3 = Vector3(85.6, 0.35, -69.5)
 ## With every part in, the way to start it is told sooner than the usual ten minutes of a step.
 const CRANK_HINT_AFTER: float = 180.0
 
@@ -92,9 +96,11 @@ func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> v
 	_finale.driven_off.connect(_finish)
 	_gate.may_open = func() -> bool: return phase >= Phase.START
 	_garage.broken.connect(_on_garage_open)
+	_gate.opened.connect(_on_gate_open)
 	add_to_group(&"stateful")
 	_hunters.farmer.is_out_of_play = _cages.is_held
 	_hunters.corn_warned.connect(_on_corn)
+	_cages.locked_in.connect(_on_locked_in)
 	_cages.woke.connect(_on_woke)
 	_walk.finished.connect(_on_sack_delivered)
 	(parts["heads"] as CarcassHeads).mooed.connect(_on_moo)
@@ -132,7 +138,7 @@ func tick(delta: float) -> void:
 	if not multiplayer.is_server() or team.is_empty() or _is_finished:
 		return
 	phase_time += delta
-	_pickup.keeps_ring = not has_underground or phase == Phase.KEY
+	_pickup.keeps_ring = not has_underground or phase in [Phase.BASEMENT, Phase.KEY]
 	_hunters.tick(delta, team, func(player: Player) -> bool:
 		return phase >= Phase.ESCAPE or _is_taken(player.get_multiplayer_authority()))
 	_chase.tick(delta, team)
@@ -208,6 +214,7 @@ func _meet(team: Array[Player]) -> void:
 	for player: Player in team:
 		if player.global_position.distance_to(_walk.global_position) <= SEEN_BY_HIM and not player.hiding.is_hidden():
 			_drop_the_sack()
+			_save(CP_SEARCH)
 			return
 
 
@@ -218,10 +225,17 @@ func _drop_the_sack() -> void:
 	_begin_search(at)
 
 
+## Host: the way out is open: the dead need not wait for the next chapter.
+func _on_gate_open() -> void:
+	if multiplayer.is_server() and DeathDirector.current != null and DeathDirector.current.dead_count() > 0:
+		DeathDirector.current.on_checkpoint(_gate.global_position * Vector3(1.0, 0.0, 1.0) + GET_UP_AT_GATE)
+
+
 ## On every peer (each walks him itself); the host goes on with the story.
 func _on_sack_delivered() -> void:
 	if multiplayer.is_server() and phase == Phase.MEETING:
 		_begin_search(FarmHunters.REST_AT)
+		_save(CP_SEARCH)
 
 
 func _begin_search(farmer_at: Vector3) -> void:
@@ -258,6 +272,8 @@ func _on_part(part: StringName) -> void:
 	narrator.player_line("F2_GRP_IN_%s" % String(part).to_upper(), _pickup.vehicle.global_position)
 	_hunters.tune(parts)
 	_write_checklist()
+	# Somebody may reach the lock from the pit before anybody is seen out in the open.
+	out_of_basement()
 	if phase == Phase.KEY:
 		# The key is back in the lock.
 		_begin_start()
@@ -292,6 +308,7 @@ func captured_all() -> void:
 	if multiplayer.is_server() and phase == Phase.CAPTURE:
 		_pickup.take_key_out()
 		_enter(Phase.BASEMENT)
+		_write_checklist()
 
 
 ## Host: the first of them is out in the open again. The farmer has the key on his belt.
@@ -332,6 +349,10 @@ func stuck_hint() -> String:
 	match phase:
 		Phase.LOOK, Phase.SEARCH, Phase.START:
 			return _pickup.stuck_hint()
+		Phase.BASEMENT:
+			return "F2_HINT_VENT"
+		Phase.KEY:
+			return "F2_HINT_KEY_BACK"
 		Phase.ESCAPE:
 			if not _garage.is_broken:
 				return "F2_HINT_GATE" if _pickup.vehicle.engine == Vehicle.EngineState.RUNNING else ""
@@ -354,12 +375,17 @@ func _is_taken(peer: int) -> bool:
 	return _cages.is_held(peer) or _carry.holds(peer)
 
 
-func _on_woke(player: Player) -> void:
-	var somebody_free: bool = _cages.is_anybody_free()
-	player.show_message("F2_MSG_CAGE_WAIT" if somebody_free else "F2_MSG_CAGE")
+func _on_locked_in(player: Player) -> void:
+	if phase == Phase.CAPTURE:
+		# He is coming for the others too: nothing to tell them.
+		return
 	for friend: Player in Graybox.players(get_tree()):
 		if friend != player and not _is_taken(friend.get_multiplayer_authority()):
 			friend.show_message("F2_MSG_FRIEND_CAGED")
+
+
+func _on_woke(player: Player) -> void:
+	player.show_message("F2_MSG_CAGE_WAIT" if _cages.is_anybody_free() else "F2_MSG_CAGE")
 	if not body_found:
 		body_found = true
 		narrator.player_line("F2_GRP_FRIEND_CAGE", player.global_position)

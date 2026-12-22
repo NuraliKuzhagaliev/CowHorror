@@ -198,7 +198,7 @@ func _heart_gives_out_after(phase: SteppeStory.Phase, seconds: int) -> int:
 	director.forced_active = true
 	director.active = true
 	director._story_phase = int(phase)
-	director.add_stress(1, 100.0)
+	director._meter(1).add(StressMeter.MAXIMUM)
 	watch_signals(director)
 	for second: int in seconds:
 		director._physics_process(1.0)
@@ -208,5 +208,129 @@ func _heart_gives_out_after(phase: SteppeStory.Phase, seconds: int) -> int:
 
 
 func test_no_heart_gives_out_while_the_tape_plays() -> void:
-	assert_between(_heart_gives_out_after(SteppeStory.Phase.SEARCH, 30), 1, 20, "in the dark at the top it does")
+	assert_between(_heart_gives_out_after(SteppeStory.Phase.SEARCH, 30), 4, 8, "in the dark at the top it does")
 	assert_eq(_heart_gives_out_after(SteppeStory.Phase.TAPE, 60), -1, "nobody can do anything during the tape")
+
+
+func test_one_scare_to_the_top_never_kills_by_itself() -> void:
+	var meter: StressMeter = StressMeter.new()
+	meter.add(100.0)
+	for _i: int in 200:
+		assert_false(meter.tick(0.1, 0.0))
+	assert_lt(meter.value, 100.0)
+
+
+func test_steady_fear_stops_at_its_ceiling_but_a_scare_goes_past_it() -> void:
+	var meter: StressMeter = StressMeter.new()
+	for _i: int in 600:
+		assert_false(meter.tick(0.5, 4.0, 90.0))
+	assert_almost_eq(meter.value, 90.0, 0.01)
+	meter.add(8.0)
+	assert_almost_eq(meter.value, 98.0, 0.01)
+
+
+func test_the_meter_wakes_at_the_bridge_once_and_the_save_knows_it() -> void:
+	var story: ChapterDirector = add_child_autofree(ChapterDirector.new())
+	story.profile_path = "user://test_stress_profile.cfg"
+	var director: StressDirector = _lone_player_director()
+	assert_false(director.is_revealed())
+	director.add_stress(1, 30.0)
+	assert_eq(director.value_of(1), 0.0, "nothing frightens before the bridge")
+	director.reveal(45.0)
+	assert_eq(director.value_of(1), 45.0)
+	director.reveal(45.0)
+	assert_eq(director.value_of(1), 45.0, "only once")
+	assert_true(bool(story.snapshot()["story"][String(StressDirector.FLAG_REVEALED)]))
+
+
+func _lone_player_director() -> StressDirector:
+	var director: StressDirector = StressDirector.new()
+	add_child_autofree(director)
+	director.set_physics_process(false)
+	var player: Player = (load("res://game/player/player.tscn") as PackedScene).instantiate() as Player
+	player.name = "1"
+	add_child_autofree(player)
+	player.set_physics_process(false)
+	return director
+
+
+## A stand-in hunter for the simulation.
+class Hunter extends Node3D:
+	func is_hunting() -> bool:
+		return true
+
+
+## Solo through the night steppe: every scare of its story, a far call or a bell every 40 s, two chases of 45 s with the
+## cow 5 m behind, and no lamp anywhere. Returns the highest stress and the second the heart gave out (-1: it held).
+func _walk_the_steppe(light: PocketLight.Kind, seconds: int) -> Vector2:
+	var director: StressDirector = _lone_player_director()
+	director.forced_active = true
+	var player: Player = Graybox.players(get_tree())[0]
+	player.pocket_light.shine(light)
+	watch_signals(director)
+	var cow: Hunter = Hunter.new()
+	add_child_autofree(cow)
+	cow.global_position = player.global_position + Vector3(0.0, 0.0, 5.0)
+	var scares: Dictionary[int, float] = {90: 40.0, 120: 25.0, 140: 20.0, 200: 10.0}
+	var top: float = 0.0
+	for tick: int in seconds * 4:
+		var second: int = tick / 4
+		if tick % 4 == 0:
+			if scares.has(second):
+				director.add_stress(1, scares[second])
+			elif second % 40 == 39:
+				director.add_stress(1, StressDirector.SOUND_FRIGHTS["bellow"])
+			var chased: bool = (second >= 240 and second < 285) or (second >= 420 and second < 465)
+			if chased != cow.is_in_group(&"monsters"):
+				if chased:
+					cow.add_to_group(&"monsters")
+				else:
+					cow.remove_from_group(&"monsters")
+		director._physics_process(0.25)
+		top = maxf(top, director.value_of(1))
+		if get_signal_emit_count(director, "heart_attack") > 0:
+			return Vector2(top, second)
+	return Vector2(top, -1.0)
+
+
+func test_alone_in_the_dark_steppe_the_lighter_is_enough() -> void:
+	var walk: Vector2 = _walk_the_steppe(PocketLight.Kind.LIGHTER, 600)
+	gut.p("steppe by the lighter: top %.0f" % walk.x)
+	assert_eq(walk.y, -1.0, "the heart holds")
+	assert_gt(walk.x, StressMeter.PANIC_FROM, "but it is frightening")
+
+
+func test_alone_in_the_pitch_dark_the_heart_gives_out_in_the_end() -> void:
+	var walk: Vector2 = _walk_the_steppe(PocketLight.Kind.NONE, 600)
+	gut.p("steppe with no light: the heart gave out at %.0f s" % walk.y)
+	assert_gt(walk.y, 90.0, "there is time to think of the lighter")
+
+
+func _scared_by(players: int) -> float:
+	var director: StressDirector = StressDirector.new()
+	add_child_autofree(director)
+	director.set_physics_process(false)
+	director.active = true
+	var team: Array[Player] = []
+	for peer: int in range(1, players + 1):
+		var player: Player = (load("res://game/player/player.tscn") as PackedScene).instantiate() as Player
+		player.name = str(peer)
+		add_child(player)
+		team.append(player)
+	director.add_stress(1, 40.0)
+	director.frighten(team[0].global_position, 20.0, 10.0)
+	var value: float = director.value_of(1)
+	for player: Player in team:
+		player.free()
+	return value
+
+
+func test_a_lone_player_feels_half_of_every_fright() -> void:
+	assert_almost_eq(_scared_by(1), 30.0, 0.01)
+	assert_almost_eq(_scared_by(2), 60.0, 0.01, "with a friend everything counts in full")
+
+
+func test_the_tape_is_a_sharp_picture() -> void:
+	var view: ArmanTapeView = ArmanTapeView.new()
+	add_child_autofree(view)
+	assert_true(view.is_in_group(StressFx.SHARP_GROUP), "the haze of fear stays off it")

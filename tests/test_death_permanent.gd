@@ -1,5 +1,5 @@
 extends GutTest
-## Permanent death (chapter 4): no doom, no revive, a wipe once, dead_chars in the flags and in the save.
+## Permanent death (the mechanism; no chapter uses it since 2026-12-22): no doom, no revive, a wipe once, dead_chars in the flags and in the save.
 
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 
@@ -43,17 +43,14 @@ func _team(size: int) -> void:
 
 func _enter_forest() -> void:
 	_story.restore({"chapter": 4, "evidence": [], "story": {}, "deaths": 0})
+	_deaths.permanent = true
 
 
-func test_the_flag_follows_the_chapter() -> void:
+func test_no_chapter_lets_the_team_go_on_without_the_dead() -> void:
+	for chapter: int in Chapters.count():
+		assert_false(Chapters.is_permadeath(chapter + 1))
+	_story.restore({"chapter": 4, "evidence": [], "story": {}, "deaths": 0})
 	assert_false(_deaths.permanent)
-	_enter_forest()
-	assert_true(_deaths.permanent, "chapter 4 is permadeath")
-	_story.restore({"chapter": 3, "evidence": [], "story": {}, "deaths": 0})
-	assert_false(_deaths.permanent)
-	assert_true(Chapters.is_permadeath(4))
-	for chapter: int in [1, 2, 3]:
-		assert_false(Chapters.is_permadeath(chapter))
 
 
 func test_three_of_four_dead_is_no_doom_and_no_wipe() -> void:
@@ -136,10 +133,12 @@ func test_dead_stay_dead_after_a_restore() -> void:
 	assert_false(_players[2].is_dead)
 
 
-func test_outside_the_forest_the_old_doom_rule_is_unchanged() -> void:
+func test_an_ordinary_death_writes_nobody_off() -> void:
 	await _team(2)
 	watch_signals(_deaths)
 	_deaths.kill(2)
+	assert_false(_deaths.is_doomed, "one of two is alive")
+	_deaths.kill(1)
 	assert_true(_deaths.is_doomed)
 	assert_signal_not_emitted(_deaths, "team_wiped")
 	assert_null(_story.flag(&"dead_chars", null), "nothing is written")

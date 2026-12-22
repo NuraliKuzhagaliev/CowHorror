@@ -33,8 +33,10 @@ func _ready() -> void:
 	_bake_bars()
 	_bake_bike()
 	for file: String in DirAccess.get_files_at(ITEMS):
-		if file.ends_with(".tres"):
-			_bake_item(load(ITEMS + "/" + file) as ItemData)
+		var data: ItemData = load(ITEMS + "/" + file) as ItemData if file.ends_with(".tres") else null
+		# Lore is looked over where it lies: no hand ever holds it.
+		if data != null and not data.is_lore:
+			_bake_item(data)
 	print("saved: ", error_string(ResourceSaver.save(_book, BOOK_PATH)), ", ", _book.grips.size(), " grips")
 	get_tree().quit()
 
@@ -59,7 +61,7 @@ func _bake_item(data: ItemData) -> void:
 	if kind in THREE_BARS:
 		faces = _without_side_bars(faces)
 	var sides: Array[int] = [RigMeasure.RIGHT]
-	if grip.two_handed() or kind == ItemGrip.TORCH_KIND:
+	if grip.two_handed() or kind in [ItemGrip.TORCH_KIND, ItemCatalog.LIGHTER, ItemCatalog.PHONE]:
 		sides.append(RigMeasure.LEFT)
 	for side: int in sides:
 		var solver: Variant = _solvers[side]
@@ -112,7 +114,7 @@ func _bake_bars() -> void:
 func _bake_bike() -> void:
 	if not _wanted(RideMarkers.BAR):
 		return
-	var bike: Node3D = Vehicle.BIKE_MODEL.instantiate() as Node3D
+	var bike: Node3D = HeroBike.spawn(HeroBike.Colour.RED)
 	add_child(bike)
 	RideMarkers.add_bike(bike)
 	var front: Node3D = bike.find_child("Front", true, false) as Node3D

@@ -32,22 +32,8 @@ func _ready() -> void:
 func _steppe() -> void:
 	var story: SteppeStory = _level.story
 	story.enter_walk_for_test()
-	await _stand(_m("trigger_camlock_02") + Vector3(-9.0, 0.4, 0.0), _m("trigger_camlock_02") + Vector3(60.0, 0.0, 0.0))
-	_player.global_position = _m("trigger_camlock_02") + Vector3(-5.0, 0.4, 0.0)
-	await _shot("a1_road_ahead")
-	await _wait(0.5)
-	print("watch: cow shown=%s at %s" % [story.cow.visible, story.cow.global_position])
-	var stood: Vector3 = story.cow.global_position
-	_turn(story.cow.global_position)
-	await _shot("a2_turned_she_stands")
-	await _wait(2.0)
-	_turn(_player.global_position * 2.0 - story.cow.global_position)
-	await _wait(1.5)
-	print("turned away: cow shown=%s at %s" % [story.cow.visible, story.cow.global_position])
-	_turn(stood)
-	await _shot("a3_looked_back_gone")
 	# Looked at all the time she has to walk off.
-	_player.global_position = _m("marker_bikes_parked") + Vector3(4.0, 0.5, 0.0)
+	await _stand(_m("marker_bikes_parked") + Vector3(4.0, 0.5, 0.0), _m("marker_cow_stage4"))
 	var place: Vector3 = _m("marker_bikes_parked") + Vector3(-24.0, 0.0, 1.0)
 	story.stage.cut_to(place, _player.global_position)
 	_turn(place)
@@ -61,7 +47,7 @@ func _steppe() -> void:
 		await _wait(0.7)
 	# Looked at all the time the bikes are reached out of the dark.
 	story.stage.cut()
-	var bikes: Vector3 = _m("marker_bikes_cow_attack")
+	var bikes: Vector3 = _m("marker_cow_stage4")
 	_player.global_position = _m("marker_bikes_parked") + Vector3(18.0, 0.5, 0.0)
 	_turn(bikes)
 	await _wait(0.4)

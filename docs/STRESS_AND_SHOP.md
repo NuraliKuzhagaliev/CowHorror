@@ -13,8 +13,10 @@ The developer's list of 2026-12-21, and the notes of 2026-12-22 (more goods, fea
 | Frights (at once) | The steppe story: the scream +40, the tape +25, the cow on the road +20, the field +10. Story sounds played through `StoryNarrator.cue` (new signal `cued`): scream 30, drag 12, bellow 12, roar 15, breath 10, far moo 8, bell 5 (less with distance, none past the sound's reach). |
 | Steady (per second) | The dark 0.5/s (half with a friend's lit flashlight within 6 m). "Dark" = flashlight off, not in a `LitArea`, no lamp within 60% of its range, no sun up, not riding. A hunting monster (group `monsters`, `is_hunting()`) 4/s near to 1.5/s at 30 m; a monster in view within 18 m 2/s. |
 | Ebb | 2.4/s (twice the first 1.2, 2026-12-22), starting 4 s after the last fright or pressure. |
+| Playing alone | A team of one feels half of every fright, steady or sudden (`ALONE_SHARE`, 2026-12-22). The last one alive of a bigger team has no discount. |
 | Bands | below 30: nothing; 30-70: light camera shake and a haze; above 70: sway, double vision, a red pulse at the edges and a heartbeat. |
 | Heart attack | 12 s at 100 (it drains back twice as fast below the top): `heart_attack` signal, "Your heart gave out", `DeathDirector.kill`. |
+| Arman's tape | While it plays the dark adds nothing, fear ebbs and no heart gives out; the haze stays off the picture (group `sharp_picture`). |
 | Snacks | Eating or drinking (left mouse button, `ItemData.Tool.EAT`, `EatTool`): `calm` points off at once, then for `shield_seconds` every fright and every second of steady fear counts `shield` less (`StressMeter.shield`); `energy` stamina back. See the table below. Shields do not add up or mix: a stronger one replaces the one in force, the same one again renews its time, a weaker one does nothing while a stronger one lasts (at most 50 %, 300 s). Relief is never cut. While shielded the bar's frame and the caption turn blue. Eaten while the fear is off (riverside), a snack does nothing to it. |
 | On screen | `StressFx`: `stress_screen.gdshader` over the world (under the HUD), camera offsets and roll added after `CameraFeel`, a 150 px bar with the caption "Fear" bottom left, a synthesised heartbeat. Camera effects follow the camera-shake setting. |
 | Monster files | Not touched: the monsters are read through their group only. |
@@ -27,10 +29,10 @@ Heavy breathing only after 7 s of non-stop sprint (see `MOVEMENT_CONTROLS.md` §
 
 | Part | Decision |
 |---|---|
-| Money | Each character's own, in tenge: Timur 450, Alina 700, Danil 250, Kira 1000 (`ShopGoods.START_MONEY`). |
-| Goods | See the table below (`ShopGoods`; the enum is only ever appended to: it orders the menu and the network arrays). The menu shows them in two columns. |
-| The till | Coming up to the counter opens `ShopMenu` (mouse free, the player stands). Esc or "Leave" closes it; it opens again on the next coming up. The host checks the player is at the counter, the stock and the money (`ShopLedger.buy`), the cashier rings the till. |
-| The shelves | E on a shelf takes one paid-for good into the hands; never more than paid, less is fine, and only your own purchase. Full hands take nothing. The shelf shows what is left. |
+| Money | One purse for the whole team, 1200 tenge (`ShopGoods.START_PURSE`), in the shop's saved state. |
+| Goods | See the table below (`ShopGoods`; the enum is only ever appended to: it orders the bill and the network arrays). |
+| The till | Nobody is there at first; the whole scene is in `docs/story/STATION_V15.md`. With the cashier back and something on the bill, coming up to the counter opens `ShopMenu` (mouse free, the player stands): the bill, "−" gives one back, Pay, Leave. The host checks the place, the tape and the money (`ShopLedger.pay`). |
+| The shelves | E takes one good into the hands and puts it on the team's bill; nothing is paid yet. Refused when the purse would not cover it or the tape. Unpaid goods never leave the shop. Full hands take nothing. |
 | Network | The host keeps the book and sends it to everybody; goods are WorldItems built shut away on every peer and let out one by one. |
 | Saves | The book is in the shop's checkpoint state; taken goods keep their own WorldItem state. |
 | Taking goods on | A level is freed when the next one loads. `ShopService` notes the goods the players hold and builds the same items in the next level (flag `shop_pockets`, saved with checkpoints), into the same hands. |

@@ -69,6 +69,8 @@ var character: int = 0
 ## The item in the hands (or null) and the flashlight burning.
 var held: WorldItem
 var light_on: bool = false
+## Which light it is: the flashlight, the lighter or the phone (item kinds).
+var light_kind: StringName = ItemGrip.TORCH_KIND
 ## The throw button is held down: the arm waits cocked back.
 var throw_ready: bool = false
 ## 0 hands up in front of the eyes, 1 lowered (a wall ahead, a steep look down).
@@ -87,10 +89,19 @@ var pushed_side: int = 1
 ## Who has this body in his hands, or null.
 var carried_by: CarrySeat
 var _carried: CarriedPose
+## Asleep: the body lies on its back, limp; waking it gets up (`Player.set_asleep`).
+var asleep: bool = false
+const LIE_DOWN_SECONDS: float = 0.5
+const GET_UP_SECONDS: float = 1.7
+## A lying body is as long as it was high: it is moved forward by half of that, so that its middle is where it stood.
+const LYING_SHIFT: float = 0.85
+var _lying: float = 0.0
+var _limp: KillPose
 
 var _context: InteractionContext = InteractionContext.new()
 var _hands: HeldHands = HeldHands.new()
 var _torch: Node3D
+var _torch_kind: StringName = ItemGrip.TORCH_KIND
 ## The torch's lens in its own space (the middle of its front face).
 var _torch_lens: Vector3 = Vector3.ZERO
 ## The own body's meshes, which hide the ball round the neck.
@@ -171,9 +182,9 @@ func _notification(what: int) -> void:
 		_torch.free()
 
 
-## The torch of the innate flashlight: a real model in the hand, on every peer.
+## The light in the hand (flashlight, lighter, phone): a real model, on every peer.
 func _build_torch() -> void:
-	_torch = ItemGrip.TORCH_MODEL.instantiate() as Node3D
+	_torch = ItemCatalog.data(_torch_kind).model.instantiate() as Node3D
 	_torch.name = "HandTorch"
 	_torch.top_level = true
 	_torch.visible = false
@@ -183,7 +194,7 @@ func _build_torch() -> void:
 	PsxMaterial.apply_to(_torch)
 	_hands.torch = _torch
 	var bounds: AABB = ItemGrip.bounds_of(_torch)
-	_hands.torch_grip = ItemGrip.torch(bounds)
+	_hands.torch_grip = ItemGrip.make(_torch_kind, bounds)
 	_torch_lens = Vector3(bounds.get_center().x, bounds.get_center().y, bounds.position.z)
 	for node: Node in _torch.find_children("*", "GeometryInstance3D", true, false):
 		var mesh: GeometryInstance3D = node as GeometryInstance3D
@@ -191,6 +202,13 @@ func _build_torch() -> void:
 			# Lit by the flashlight but no shadow of its own (it would be a black blob in the beam).
 			mesh.layers = OWN_BODY_LAYER
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Another light comes up only when the last one is back in the pocket.
+func _change_torch() -> void:
+	_torch.free()
+	_torch_kind = light_kind
+	_build_torch()
 
 
 ## False in a seat or a hiding place: the hands hold the bars or the body cowers, and items stay in the pocket.
@@ -282,6 +300,32 @@ func update(
 		_feet.floor_height = (get_parent() as Node3D).global_position.y if get_parent() is Node3D else 0.0
 	if _human:
 		_seat_human(parent, delta)
+	_lie(delta, body_offset)
+
+
+## Lies down or gets up: the whole model tips over backwards while its limbs go limp.
+func _lie(delta: float, body_offset: float) -> void:
+	var down: bool = asleep or (carried_by != null and carried_by.lies() > 0.3)
+	if not down and _lying <= 0.0:
+		return
+	_lying = move_toward(_lying, 1.0 if down else 0.0, delta / (LIE_DOWN_SECONDS if down else GET_UP_SECONDS))
+	var amount: float = smoothstep(0.0, 1.0, _lying)
+	if _limp == null:
+		_limp = KillPose.new()
+		_limp.name = "LimpPose"
+		_skeleton.add_child(_limp)
+		_limp.setup(_skeleton, _human)
+	_limp.active = amount > 0.0
+	_limp.limp = amount
+	_model.rotation.x = amount * PI / 2.0
+	_model.position += Vector3.UP * KillBody.LIE_HEIGHT * amount + Basis(Vector3.UP, body_offset) * Vector3.FORWARD * LYING_SHIFT * amount
+	if _feet != null:
+		_feet.grounded = _feet.grounded and amount <= 0.0
+
+
+## How far the body lies, 0 to 1 (tests).
+func lying() -> float:
+	return _lying
 
 
 ## In the pickup, or on the way into it or out of it: the truck says where the body is, the clip of the seat how it sits,
@@ -344,6 +388,10 @@ func _update_hands(delta: float) -> void:
 		_hands.grip = in_hands.hold_grip() if in_hands != null else null
 	_hands.draw = in_hands.draw_amount() if in_hands != null else 0.0
 	var torch_wanted: bool = light_on and (hands_free() or _rides_bike()) and not _driver.needs_torch_hand()
+	if torch_wanted and light_kind != _torch_kind:
+		torch_wanted = false
+		if _hands.torch_amount <= 0.0:
+			_change_torch()
 	_hands.torch_amount = move_toward(_hands.torch_amount, 1.0 if torch_wanted else 0.0, delta / TORCH_SECONDS)
 	_hands.tuck_amount = tuck
 	_hands.view = _ride_view if _rides_bike() and view_source.is_valid() else view_source

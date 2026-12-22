@@ -45,21 +45,26 @@ func _pass_time(seconds: float) -> void:
 		_couple.overhear(_team(), _story.narrator, TICK)
 
 
-func test_the_bench_stands_on_the_grass_left_of_the_way_and_halfway() -> void:
+func test_the_bench_stands_on_the_grass_right_of_the_way_and_halfway() -> void:
 	var at: Vector3 = _couple.global_position
 	var way: PackedVector3Array = RiversideKit.ROUTE
 	var along: float = PathWalker.project(way, at)
 	var there: Vector3 = PathWalker.point_at(way, along)
-	assert_lt(at.x, there.x - 3.0, "left of the way for who rides toward -Z")
-	assert_gt(at.x, there.x - 9.0, "near enough to be seen")
+	assert_gt(at.x, there.x + 1.6, "right of the way for who rides toward -Z")
+	assert_lt(at.x, there.x + 9.0, "near enough to be seen")
+	assert_gt(_couple.global_basis.z.dot((there - at).normalized()), 0.9, "it faces the path")
+	assert_eq(_level.get_node(^"Riverside").find_children(BenchCouple.BENCH_MODEL, "", true, false).size(), 0, "no second bench in the same place")
 	var until_cut: float = PathWalker.project(way, Vector3(-9.0, 0.0, _level.CUT_Z))
 	assert_between(along / until_cut, 0.4, 0.6, "halfway to the time skip")
 	var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
+	# The map's own box for the bench (one body for all its props) is still where the bench was.
+	var skip: Array[RID] = [_couple.get_rid()]
+	for node: Node in _level.get_node(^"Riverside").find_children("env_seg01*props*", "CollisionObject3D", true, false):
+		skip.append((node as CollisionObject3D).get_rid())
 	for corner: Vector3 in [Vector3(-0.85, 0.0, -0.25), Vector3(0.85, 0.0, -0.25), Vector3(-0.85, 0.0, 0.3), Vector3(0.85, 0.0, 0.3)]:
 		var over: Vector3 = _couple.to_global(corner) + Vector3.UP * 3.0
-		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(over, over + Vector3.DOWN * 6.0, 1, [_couple.get_rid()]))
-		assert_almost_eq((hit["position"] as Vector3).y, at.y, 0.06, "the feet of the bench are on the ground")
-		assert_string_contains(String((hit["collider"] as Node).get_parent().name), "grass")
+		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(over, over + Vector3.DOWN * 6.0, 1, skip))
+		assert_almost_eq((hit["position"] as Vector3).y, at.y, 0.06, "the feet of the bench are on the ground, not %s" % (hit["collider"] as Node).name)
 
 
 func test_they_hold_hands_and_look_at_each_other() -> void:
@@ -93,32 +98,66 @@ func test_nothing_is_said_far_away() -> void:
 	assert_eq(_story.narrator.heard, [] as Array[String])
 
 
-func test_the_three_lines_come_once_and_in_order() -> void:
-	_player.global_position = _couple.global_position + Vector3(6.0, 1.0, 20.0)
+func _all_lines() -> Array[String]:
+	var keys: Array[String] = []
+	for line: Array in BenchCouple.TALK:
+		keys.append(str(line[1]))
+	keys.append(BenchCouple.REMARK)
+	return keys
+
+
+func test_the_whole_talk_comes_once_and_in_order() -> void:
+	_player.global_position = _couple.global_position + Vector3(-6.0, 1.0, 60.0)
 	_pass_time(0.2)
 	assert_eq(_story.narrator.heard, ["BC_AGAIN"] as Array[String])
-	_player.global_position += Vector3(0.0, 0.0, -40.0)
-	_pass_time(20.0)
-	assert_eq(_story.narrator.heard, ["BC_AGAIN", "BC_LATER", "BC_WONDER"] as Array[String])
+	_player.global_position += Vector3(0.0, 0.0, -100.0)
+	_pass_time(60.0)
+	assert_eq(_story.narrator.heard, _all_lines())
+	assert_eq(BenchCouple.LINES, _all_lines().size())
+
+
+## Each line stays as long as the HUD shows it, in both languages.
+func test_every_line_can_be_read_to_its_end() -> void:
+	for language: String in ["en", "ru"]:
+		var words: Translation = load("res://localization/strings.%s.translation" % language) as Translation
+		for line: Array in BenchCouple.TALK:
+			var text: String = words.get_message(StringName(str(line[1])))
+			assert_ne(text, "", "%s in %s" % [line[1], language])
+			var shown: float = maxf(2.0, text.length() * 0.06)
+			assert_gt(float(line[2]), shown, "%s %s: %s" % [language, line[1], text])
+
+
+## A rider at full speed who never stops still gets all of it before the time skip.
+func test_a_rider_at_full_speed_hears_it_all_before_the_time_skip() -> void:
+	var way: PackedVector3Array = RiversideKit.ROUTE
+	var speed: float = RiversideStory.RIDE_SPEED * VehicleRules.FRIEND_LEAD
+	var metres: float = 0.0
+	while _couple.is_heard() or _couple.said == 0:
+		_player.global_position = PathWalker.point_at(way, metres)
+		_couple.overhear(_team(), _story.narrator, TICK)
+		metres += speed * TICK
+		if metres > PathWalker.length(way):
+			break
+	assert_eq(_story.narrator.heard, _all_lines())
+	assert_gt(PathWalker.point_at(way, metres).z, _level.CUT_Z, "and has read the last one")
 
 
 ## A rider who stops to look: the friend waits too far ahead and would hurry them, over the lines on the screen.
 func test_nobody_hurries_the_team_while_the_lines_are_read() -> void:
-	_player.global_position = _couple.global_position + Vector3(6.0, 1.0, 5.0)
+	_player.global_position = _couple.global_position + Vector3(-6.0, 1.0, 5.0)
 	_pass_time(0.2)
-	for step: int in int((BenchCouple.REMARK_AFTER + BenchCouple.READ_SECONDS - 0.5) / TICK):
-		_couple.overhear(_team(), _story.narrator, TICK)
+	while _couple.is_heard():
 		_story._hurry_clock = 0.0
 		_story._nag(TICK)
-	assert_eq(_story.narrator.heard, ["BC_AGAIN", "BC_LATER", "BC_WONDER"] as Array[String])
-	_pass_time(1.0)
+		_couple.overhear(_team(), _story.narrator, TICK)
+	assert_eq(_story.narrator.heard, _all_lines())
 	_story._hurry_clock = 0.0
 	_story._nag(TICK)
 	assert_eq(_story.narrator.heard[-1].left(8), "FR_HURRY", "and then he does again")
 
 
 func test_the_rest_is_not_said_to_nobody() -> void:
-	_player.global_position = _couple.global_position + Vector3(6.0, 1.0, 20.0)
+	_player.global_position = _couple.global_position + Vector3(-6.0, 1.0, 20.0)
 	_pass_time(0.2)
 	_player.global_position = _level.spawn_point
 	_pass_time(12.0)
@@ -127,7 +166,7 @@ func test_the_rest_is_not_said_to_nobody() -> void:
 
 
 func test_one_of_the_three_wonders_and_kira_only_without_them() -> void:
-	_player.global_position = _couple.global_position + Vector3(6.0, 1.0, 0.0)
+	_player.global_position = _couple.global_position + Vector3(-6.0, 1.0, 0.0)
 	var before: int = _player.character
 	for character: int in BenchCouple.WONDERS:
 		_player.character = character
@@ -138,7 +177,7 @@ func test_one_of_the_three_wonders_and_kira_only_without_them() -> void:
 
 
 func test_the_story_lets_them_speak_only_on_the_first_ride() -> void:
-	_player.global_position = _couple.global_position + Vector3(6.0, 1.0, 0.0)
+	_player.global_position = _couple.global_position + Vector3(-6.0, 1.0, 0.0)
 	_story.phase = RiversideStory.Phase.SHOPPING
 	_story.tick(TICK)
 	assert_eq(_couple.said, 0)

@@ -37,6 +37,9 @@ func _gap_to(to: Vector3) -> float:
 func test_he_gets_to_every_point_of_his_rounds() -> void:
 	var points: int = 0
 	for row: String in FarmHunters.ROUNDS:
+		if FarmHunters.ROUNDS[row] == &"under":
+			# Shut for now: test_farm_under looks at them.
+			continue
 		for node: Node in _level.farm.find_children(row + "*", "Node3D", true, false):
 			points += 1
 			assert_lt(_gap_to((node as Node3D).global_position), 0.8, String(node.name))

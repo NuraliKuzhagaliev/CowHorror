@@ -25,6 +25,19 @@ func test_a_saved_game_goes_on_after_the_time_skip() -> void:
 	assert_lt(_player.global_position.distance_to(RiversideKit.to_world(RiversideKit.FAR_SPAWN_LOCAL)), 25.0)
 
 
+## Saved at the till: the shop is paid for and open, the cashier stands at his place and Arman goes to the toilet.
+func test_a_game_saved_at_the_till_goes_on_there() -> void:
+	_story.set_state({"phase": float(RiversideStory.Phase.TO_DOOR)})
+	await wait_seconds(1.0)
+	assert_true(_level.get(&"is_night"))
+	assert_eq(_story.phase, RiversideStory.Phase.TO_DOOR)
+	assert_true(_story.cashier.is_at_counter and _story.cashier.figure.visible)
+	assert_false(_story.shop_door.is_locked)
+	assert_false(_story.friend.is_riding)
+	assert_true(_player.is_on_floor(), "they stand in the yard")
+	assert_lt(_player.global_position.distance_to(RiversideKit.to_world(RiversideStory.PARKING)), 14.0)
+
+
 func test_a_save_from_the_first_ride_starts_the_level() -> void:
 	_story.set_state({"phase": int(RiversideStory.Phase.RIDE)})
 	assert_eq(_story.phase, RiversideStory.Phase.GATHER)

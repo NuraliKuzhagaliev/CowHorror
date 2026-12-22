@@ -23,7 +23,7 @@ const BUS_AMBIENCE: StringName = &"Ambience"
 const LANGUAGES: Dictionary[String, String] = {"en": "English", "ru": "Русский"}
 const FALLBACK_LANGUAGE: String = "en"
 
-## The chosen language (a key of LANGUAGES); empty until the player picks one: the language of the system.
+## The chosen language (a key of LANGUAGES); empty until the player picks one: English.
 var language: String = ""
 ## Full screen or the size of the window (ScreenMode); empty until the player picks one.
 var screen: String = ""
@@ -61,8 +61,6 @@ var quality: int = Quality.MEDIUM
 
 var screen_mode: ScreenMode = ScreenMode.new()
 
-## What the system (or --language) asked for when the game started.
-var _system_locale: String = ""
 ## The PS1 shader parameters this autoload has created.
 var _shader_parameters: Dictionary[StringName, Variant] = {}
 
@@ -76,7 +74,6 @@ var _keys: PackedStringArray = [
 
 
 func _ready() -> void:
-	_system_locale = TranslationServer.get_locale()
 	ControlBindings.setup()
 	load_from_disk()
 	apply_language()
@@ -87,16 +84,14 @@ func _ready() -> void:
 	add_child(WindField.new())
 
 
-## The language the game speaks: the stored choice, else the system's, else English.
-static func language_for(stored: String, system_locale: String) -> String:
-	if LANGUAGES.has(stored):
-		return stored
-	var system_language: String = system_locale.left(2)
-	return system_language if LANGUAGES.has(system_language) else FALLBACK_LANGUAGE
+## The language the game speaks: the player's stored choice, else English (the owner, 2026-12-22), whatever
+## the system speaks.
+static func language_for(stored: String) -> String:
+	return stored if LANGUAGES.has(stored) else FALLBACK_LANGUAGE
 
 
 func current_language() -> String:
-	return language_for(language, _system_locale)
+	return language_for(language)
 
 
 ## Everything on screen changes at once: controls translate their keys again, the rest listens to

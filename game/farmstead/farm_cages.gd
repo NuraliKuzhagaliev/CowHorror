@@ -1,12 +1,18 @@
 class_name FarmCages
 extends Node
-## The cages in the barn (docs/chapters/ch2_farmstead.md, "Being caught"). The farmer puts people in and bolts the door;
+## The cages in the barn and, after the team has been taken, in the basement of the slaughterhouse
+## (docs/chapters/ch2_farmstead.md, "Being caught"). The farmer puts people in and bolts the door;
 ## a prisoner cannot get out, a friend opens it from outside. Only when nobody is left free can the bolt be worked loose
 ## from inside, slowly and loudly. Whoever is out of a cage, by whatever way, is free: nothing of it stays with them.
 
+## The door has fallen shut behind this player, who sleeps now.
+signal locked_in(player: Player)
+## A prisoner wakes from the dream.
 signal woke(player: Player)
 
 const COUNT: int = 3
+## The four in the basement come after those of the barn.
+const BASEMENT_COUNT: int = 4
 const OPEN_SECONDS: float = 3.0
 const PRY_SECONDS: float = 12.0
 const PRY_NOISE: float = 12.0
@@ -15,6 +21,9 @@ const CATCHES: int = 2
 const STAND: Vector3 = Vector3(0.0, 0.15, 0.0)
 ## Half of a cage (the artist's are 3.4 m wide and 2.8 m deep): further from its middle than this is outside.
 const HALF: Vector3 = Vector3(1.75, 1.8, 1.5)
+const BASEMENT_HALF: Vector3 = Vector3(0.95, 1.8, 0.95)
+## In the small cages of the basement a body lies from corner to corner.
+const BASEMENT_YAW: float = PI - 0.75
 const LOOK_EVERY: float = 0.5
 ## A prisoner's stress never goes above this: the catch alone brings it to the top, a heart holds twelve seconds there,
 ## and the bolt takes as long. Only the third catch kills.
@@ -26,6 +35,11 @@ const SETTLE_MSEC: int = 2000
 var catches: Dictionary[int, int] = {}
 ## Peer -> cage, while the cage is shut.
 var inside: Dictionary[int, int] = {}
+
+## Who is put into a cage dreams (DreamDirector).
+var dreams: DreamDirector
+## Host: he brings people to the basement now, not to the barn any more.
+var in_basement: bool = false
 
 var _level: Node3D
 var _doors: Array[Door] = []
@@ -43,7 +57,12 @@ static func create(level: Node3D, farm: Node3D) -> FarmCages:
 	cages._level = level
 	level.add_child(cages)
 	for index: int in COUNT:
-		cages._build(farm, index)
+		cages._build(farm, "BarnCage%d" % (index + 1), "cage_barn_%02d" % (index + 1))
+	for index: int in BASEMENT_COUNT:
+		cages._build(farm, "BasementCage%d" % (index + 1), "cage_drop_%02d" % (index + 1))
+	cages.dreams = DreamDirector.create(level)
+	cages.dreams.is_anybody_free = cages.is_anybody_free
+	cages.dreams.woke.connect(cages._on_woke)
 	return cages
 
 
@@ -52,12 +71,13 @@ func _ready() -> void:
 	multiplayer.peer_connected.connect(_send_state)
 
 
-func _build(farm: Node3D, index: int) -> void:
-	var door: Door = farm.get_node("BarnCage%d" % (index + 1)) as Door
+func _build(farm: Node3D, door_name: String, mark: String) -> void:
+	var index: int = _doors.size()
+	var door: Door = farm.get_node(door_name) as Door
 	# He does not break his own cages: the prisoner would be free and still count as held.
 	door.breakable_by_monsters = false
 	_doors.append(door)
-	_at.append(SteppeKit.marker(farm, "cage_barn_%02d" % (index + 1)))
+	_at.append(SteppeKit.marker(farm, mark))
 	# The cages lie north of their doors.
 	for from_inside: bool in [false, true]:
 		var bolt: RepairPoint = RepairPoint.new()
@@ -74,8 +94,9 @@ func _build(farm: Node3D, index: int) -> void:
 		_bolts.append(bolt)
 
 
+## In a shut cage, or asleep still in an open one: nobody's prey.
 func is_held(peer: int) -> bool:
-	return inside.has(peer)
+	return inside.has(peer) or dreams.is_asleep(peer)
 
 
 ## The hinge of a cage's door, on the ground.
@@ -85,7 +106,22 @@ func door_at(cage: int) -> Vector3:
 
 ## Where the next one is put down in this cage: beside those who are in it already.
 func bed(cage: int) -> Vector3:
-	return _at[cage] + STAND + Vector3(0.9 * inside.values().count(cage), 0.0, 0.0)
+	var beside: float = 0.0 if is_below(cage) else 0.9 * inside.values().count(cage)
+	return _at[cage] + STAND + Vector3(beside, 0.0, 0.0)
+
+
+## Which way the one who is put down in this cage looks: at him, as he bolts the door.
+func bed_yaw(cage: int) -> float:
+	return BASEMENT_YAW if is_below(cage) else PI
+
+
+## Whether this cage is one of those in the basement.
+static func is_below(cage: int) -> bool:
+	return cage >= COUNT
+
+
+func has_below(peer: int) -> bool:
+	return inside.has(peer) and is_below(inside[peer])
 
 
 ## Host: he got this player once more (since they last died or a checkpoint was loaded). True when it was one time too many.
@@ -96,8 +132,9 @@ func count_catch(peer: int) -> bool:
 
 func emptiest() -> int:
 	var held: Array = inside.values()
-	var best: int = 0
-	for cage: int in COUNT:
+	var first: int = COUNT if in_basement else 0
+	var best: int = first
+	for cage: int in range(first, first + (BASEMENT_COUNT if in_basement else COUNT)):
 		if held.count(cage) < held.count(best):
 			best = cage
 	return best
@@ -122,6 +159,40 @@ func shut_in(peer: int, cage: int) -> void:
 			_lock_up(who, cage)
 	var player: Player = _player_of(peer)
 	if player != null:
+		dreams.sleep(peer)
+		locked_in.emit(player)
+
+
+## Host: this player sleeps already and wakes in a cage of the basement, however they got there.
+func move_below(player: Player) -> void:
+	var peer: int = player.get_multiplayer_authority()
+	if inside.has(peer):
+		var old: int = inside[peer]
+		_apply_out.rpc(peer)
+		if not inside.values().has(old):
+			open(old)
+	var cage: int = emptiest()
+	_apply_laid.rpc(peer, bed(cage), bed_yaw(cage))
+	shut_in(peer, cage)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_laid(peer: int, at: Vector3, yaw: float) -> void:
+	var player: Player = _player_of(peer)
+	if player != null:
+		player.put_down(at, yaw)
+
+
+## Where he stands to look at the bolt of each cage.
+func gates() -> Array[Vector3]:
+	var places: Array[Vector3] = []
+	for cage: int in _doors.size():
+		places.append(door_at(cage) + FarmCarry.BEFORE_DOOR)
+	return places
+
+
+func _on_woke(player: Player, _how: StringName) -> void:
+	if inside.has(player.get_multiplayer_authority()):
 		woke.emit(player)
 
 
@@ -202,14 +273,15 @@ func _let_go_of_those_outside() -> void:
 
 func is_outside(point: Vector3, cage: int) -> bool:
 	var off: Vector3 = (point - _at[cage]).abs()
-	return off.x > HALF.x or off.y > HALF.y or off.z > HALF.z
+	var half: Vector3 = BASEMENT_HALF if is_below(cage) else HALF
+	return off.x > half.x or off.y > half.y or off.z > half.z
 
 
-## Whether somebody could come and open: alive, in no cage and not on his shoulder.
+## Whether somebody could come and open: alive, awake, in no cage and not on his shoulder.
 func is_anybody_free() -> bool:
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
 		var player: Player = node as Player
-		if not player.is_dead and player.carrier == null and not inside.has(player.get_multiplayer_authority()):
+		if not player.is_dead and not player.is_asleep and player.carrier == null and not inside.has(player.get_multiplayer_authority()):
 			return true
 	return false
 
@@ -225,8 +297,9 @@ func _show_bolts() -> void:
 ## Host: a checkpoint was loaded: nobody is held and nobody was caught yet.
 func reset() -> void:
 	catches.clear()
+	dreams.reset()
 	# All of them: the save may have been made while one was shut.
-	for cage: int in COUNT:
+	for cage: int in _doors.size():
 		if inside.values().has(cage) or _doors[cage].is_locked:
 			open(cage)
 

@@ -136,24 +136,24 @@ func _names(kit: Array[Array]) -> Array[String]:
 
 func test_the_kit_follows_the_story_flags() -> void:
 	assert_eq(Chapters.kit_for(1, {}), [] as Array[Array])
-	assert_eq(_names(Chapters.kit_for(2, {})), ["camcorder x1"] as Array[String])
+	assert_eq(_names(Chapters.kit_for(2, {})), ["camcorder x1", "flashlight x2"] as Array[String])
 	# Played through: what chapter 2 wrote is what chapter 3 gets.
-	assert_eq(_names(Chapters.kit_for(3, {"has_shotgun": true, "shells": 3})), ["camcorder x1", "shotgun x1", "shell x3"] as Array[String])
-	assert_eq(_names(Chapters.kit_for(3, {"has_shotgun": false, "shells": 0})), ["camcorder x1"] as Array[String])
+	assert_eq(_names(Chapters.kit_for(3, {"has_shotgun": true, "shells": 3})), ["camcorder x1", "flashlight x2", "shotgun x1", "shell x3"] as Array[String])
+	assert_eq(_names(Chapters.kit_for(3, {"has_shotgun": false, "shells": 0})), ["camcorder x1", "flashlight x2"] as Array[String])
 	var believed: Dictionary = {"has_shotgun": true, "shells": 2, "police_believed": true, "flares": 2}
-	assert_eq(_names(Chapters.kit_for(4, believed)), ["camcorder x1", "shotgun x1", "shell x2", "flare_pistol x1", "flare_round x2"] as Array[String])
-	assert_eq(_names(Chapters.kit_for(4, {"has_shotgun": true, "shells": 2, "police_believed": false})), ["camcorder x1", "shotgun x1", "shell x2"] as Array[String])
+	assert_eq(_names(Chapters.kit_for(4, believed)), ["camcorder x1", "flashlight x2", "shotgun x1", "shell x2", "flare_pistol x1", "flare_round x2"] as Array[String])
+	assert_eq(_names(Chapters.kit_for(4, {"has_shotgun": true, "shells": 2, "police_believed": false})), ["camcorder x1", "flashlight x2", "shotgun x1", "shell x2"] as Array[String])
 
 
 func test_a_chapter_picked_from_the_list_gets_the_defaults() -> void:
-	assert_eq(_names(Chapters.kit_for(3, {})), ["camcorder x1", "shotgun x1", "shell x4"] as Array[String])
-	assert_eq(_names(Chapters.kit_for(4, {})), ["camcorder x1", "shotgun x1", "shell x2"] as Array[String])
+	assert_eq(_names(Chapters.kit_for(3, {})), ["camcorder x1", "flashlight x2", "shotgun x1", "shell x4"] as Array[String])
+	assert_eq(_names(Chapters.kit_for(4, {})), ["camcorder x1", "flashlight x2", "shotgun x1", "shell x2"] as Array[String])
 
 
 func test_the_kit_places_only_items_whose_data_exists() -> void:
 	var level: Node3D = add_child_autofree(Node3D.new())
 	var placed: Array[WorldItem] = StartKit.place(level, Vector3.ZERO, 4)
-	assert_eq(placed.size(), 4, "the kit of chapter 4 is a camcorder, a shotgun and two shells: all their data exists now")
+	assert_eq(placed.size(), 6, "the kit of chapter 4 is a camcorder, two flashlights, a shotgun and two shells: all their data exists now")
 
 
 func test_the_planner_table_of_the_new_story() -> void:
