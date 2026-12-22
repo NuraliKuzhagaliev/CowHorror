@@ -1280,6 +1280,9 @@ func farm_under_net() -> void:
 		return
 	var cages: FarmCages = bot.level().get(&"cages") as FarmCages
 	await bot.wait_for(func() -> bool: return not bot.player().is_asleep, 60.0, "woken")
+	_check("woken_by_the_friend", not bot.player().is_asleep and not bot.player().input_locked)
+	# Left alone in the dark the heart gives out.
+	await bot.tap_key(_key_of(&"flashlight"))
 	bot.log_("awake, held %s at %s" % [cages.inside, bot._where()])
 	await bot.wait(1.0)
 	bot.shot("awake")
@@ -1333,6 +1336,22 @@ func _be_taken() -> void:
 	bot.log_("held %s, %s" % [cages.inside, bot._where()])
 
 
+## Host: goes in to the sleeper and shakes them awake with the key held.
+func _shake(cages: FarmCages, peer: int, cage: int) -> void:
+	var sleeper: Player = null
+	for player: Player in Graybox.players(bot.get_tree()):
+		if player.get_multiplayer_authority() == peer:
+			sleeper = player
+	if sleeper == null or not cages.dreams.is_asleep(peer):
+		return
+	await bot.wait(1.0)
+	await _farm_go(sleeper.global_position + Vector3(0.0, 0.1, 1.5), 0.5)
+	bot.shot("friend_asleep")
+	await _farm_use("shakes the friend", sleeper.global_position + Vector3.UP * 0.2, func() -> bool: return not cages.dreams.is_asleep(peer), DreamRules.SHAKE_SECONDS + 4.0)
+	_check("friend_shaken_awake", not cages.dreams.is_asleep(peer))
+	await _farm_go(cages.door_at(cage) + Vector3(0.5, 0.1, 1.3), 0.8)
+
+
 ## Host: wakes, shakes the bolt loose, opens the others, pulls the grate off and creeps out.
 func _leave_basement() -> void:
 	var story: FarmsteadStory = bot.story() as FarmsteadStory
@@ -1355,6 +1374,7 @@ func _leave_basement() -> void:
 		await _farm_go(cages.door_at(mine) + Vector3(0.5, 0.1, 1.3), 0.6)
 		await _farm_go(cages.door_at(other) + Vector3(0.5, 0.1, 1.3), 0.6)
 		await _farm_use("a friend's bolt", cages.door_at(other) + Vector3(0.5, 1.1, 0.26), func() -> bool: return not cages.inside.has(peer), FarmCages.OPEN_SECONDS + 3.0)
+		await _shake(cages, peer, other)
 	bot.shot("basement")
 	await _farm_go(Vector3(79.6, -2.9, -88.55), 0.5)
 	bot.shot("vent")
@@ -1382,7 +1402,8 @@ func _fetch_key() -> void:
 		if farmer.state == Zorka.State.PATROL:
 			break
 		if second % 3 == 0:
-			bot.log_("he %s %s on all fours=%s zones=%s" % [farmer.global_position.snappedf(0.1), Zorka.State.keys()[farmer.state], farmer.is_crawling(), farmer.zones])
+			var fear: Array = StressDirector.current.meters.keys().map(func(peer: int) -> String: return "%d: %.0f" % [peer, StressDirector.current.value_of(peer)])
+			bot.log_("he %s %s on all fours=%s fear %s" % [farmer.global_position.snappedf(0.1), Zorka.State.keys()[farmer.state], farmer.is_crawling(), fear])
 		await bot.wait(1.0)
 	_check("he_walks_again", farmer.state == Zorka.State.PATROL)
 	var gate: Vector3 = cages.gates()[1]
