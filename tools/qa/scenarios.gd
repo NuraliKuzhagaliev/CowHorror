@@ -2839,6 +2839,8 @@ func items_look() -> void:
 		await bot.wait(0.8)
 		await _turn_label()
 		bot.shot("inspect_" + row[i])
+		await bot.tap(&"throw_item")
+		_check("mouse_only_turns_" + row[i], me.inspect.is_open() and me.inventory.carries(laid[i]))
 		await bot.tap(&"interact")
 		await bot.tap(&"interact")
 		await bot.wait(0.5)

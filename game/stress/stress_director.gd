@@ -74,6 +74,7 @@ var _dark: Dictionary[int, bool] = {}
 ## Host: who has only a weak light, or hides.
 var _dim: Dictionary[int, bool] = {}
 var _was_dead: Dictionary[int, bool] = {}
+var _was_going_back: bool = false
 var _lights: Array[Light3D] = []
 var _suns: Array[DirectionalLight3D] = []
 var _look_clock: float = 0.0
@@ -204,6 +205,12 @@ func _physics_process(delta: float) -> void:
 		_look_clock = LOOK_EVERY
 		_look_at_the_dark(team)
 	_forget_the_gone()
+	if _is_team_going_back():
+		_was_going_back = true
+		return
+	if _was_going_back:
+		_was_going_back = false
+		calm_everybody()
 	for player: Player in _all_players():
 		var peer: int = player.get_multiplayer_authority()
 		var meter: StressMeter = _meter(peer)
@@ -216,19 +223,35 @@ func _physics_process(delta: float) -> void:
 		if not active:
 			meter.reset()
 			continue
-		if _is_tape_on():
-			# Nobody can move or light a torch while Arman's tape plays: the dark waits and no heart gives out.
+		if _is_tape_on() or CutscenePlayer.is_any_running():
+			# Nobody can move or light a torch while a scene or Arman's tape plays: the dark waits and no heart gives out.
 			meter.at_top = 0.0
 			meter.tick(delta, 0.0)
 			continue
 		var fear: Vector2 = _pressure(player, team)
 		if meter.tick(delta, fear.x, fear.y):
 			_heart_gives_out(peer)
+			if _is_team_going_back():
+				# One death is enough: a second heart that gave out with it would count for nothing.
+				break
 	_send_clock -= delta
 	if _send_clock <= 0.0:
 		_send_clock = SEND_EVERY
 		for peer: int in meters:
 			_apply_value.rpc_id(peer, meters[peer].value, active, meters[peer].is_shielded())
+
+
+## Host: a new start at a checkpoint: nobody brings old fear along, not even those who did not die.
+func calm_everybody() -> void:
+	if not multiplayer.is_server():
+		return
+	for peer: int in meters:
+		meters[peer].reset()
+	_was_dead.clear()
+
+
+func _is_team_going_back() -> bool:
+	return DeathDirector.current != null and DeathDirector.current.is_going_back()
 
 
 func _is_tape_on() -> bool:

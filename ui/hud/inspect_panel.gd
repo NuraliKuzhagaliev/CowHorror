@@ -20,8 +20,15 @@ func _ready() -> void:
 	_hint.name = "Hint"
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_hint.offset_top = -170.0
-	_hint.offset_bottom = -140.0
+	_hint.offset_top = -118.0
+	_hint.offset_bottom = -84.0
+	# The hands are right behind these words.
+	var plate: StyleBoxFlat = StyleBoxFlat.new()
+	plate.bg_color = Color(BACK, 0.6)
+	plate.set_content_margin_all(4.0)
+	plate.content_margin_left = 12.0
+	plate.content_margin_right = 12.0
+	_hint.add_theme_stylebox_override(&"normal", plate)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_hint)
 	_panel = PanelContainer.new()

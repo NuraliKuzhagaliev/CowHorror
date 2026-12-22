@@ -33,8 +33,10 @@ func _ready() -> void:
 	_bake_bars()
 	_bake_bike()
 	for file: String in DirAccess.get_files_at(ITEMS):
-		if file.ends_with(".tres"):
-			_bake_item(load(ITEMS + "/" + file) as ItemData)
+		var data: ItemData = load(ITEMS + "/" + file) as ItemData if file.ends_with(".tres") else null
+		# Lore is looked over where it lies: no hand ever holds it.
+		if data != null and not data.is_lore:
+			_bake_item(data)
 	print("saved: ", error_string(ResourceSaver.save(_book, BOOK_PATH)), ", ", _book.grips.size(), " grips")
 	get_tree().quit()
 

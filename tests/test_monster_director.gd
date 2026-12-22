@@ -348,9 +348,10 @@ func test_the_monster_that_started_hunting_later_yields() -> void:
 func test_after_a_death_she_stands_and_flares_do_nothing() -> void:
 	_deaths.is_doomed = true
 	assert_true(_zorka._is_doom())
+	_zorka.state = Zorka.State.CHASE
 	_zorka.velocity = Vector3(3.0, 0.0, 1.0)
-	_zorka._stand_still()
-	assert_eq(_zorka.velocity, Vector3.ZERO, "nobody is hunted while the team goes back")
+	await wait_physics_frames(4)
+	assert_almost_eq(Vector2(_zorka.velocity.x, _zorka.velocity.z).length(), 0.0, 0.01, "nobody is hunted while the team goes back")
 	_zorka.on_stunned(5.0)
 	assert_ne(_zorka.state, Zorka.State.STUNNED, "a flare does nothing now")
 	_deaths.is_doomed = false

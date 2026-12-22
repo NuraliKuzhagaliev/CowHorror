@@ -461,6 +461,7 @@ func respawn(at: Vector3) -> void:
 	_pitch = 0.0
 	rotation = Vector3.ZERO
 	hiding.reset()
+	_stamina.forget_snacks()
 	input_locked = false
 	if carrier != null:
 		put_down(at, 0.0)

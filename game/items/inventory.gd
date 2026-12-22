@@ -63,6 +63,11 @@ func _process(delta: float) -> void:
 		_charge = -1.0
 		tool_aim(false)
 		return
+	if player.inspect != null and player.inspect.is_open():
+		# The mouse turns the thing before the eyes: nothing is eaten, thrown or fired meanwhile.
+		_charge = -1.0
+		tool_aim(false)
+		return
 	_update_tool_aim()
 	if Input.is_action_just_pressed(NEXT_ACTION) and is_aiming():
 		tool_secondary(ItemTools.ZOOM_OUT)

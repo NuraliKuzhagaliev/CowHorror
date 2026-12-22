@@ -169,6 +169,8 @@ func restore(level: Node, save: Dictionary, with_story: bool = true) -> void:
 	if with_story and ChapterDirector.current != null:
 		ChapterDirector.current.restore(save["flags"] as Dictionary, int(save["seed"]))
 	_place_players(level, save)
+	if StressDirector.current != null:
+		StressDirector.current.calm_everybody()
 	last = save
 	if DeathDirector.current != null:
 		DeathDirector.current.apply_saved_dead()

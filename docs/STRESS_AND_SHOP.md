@@ -40,7 +40,7 @@ Heavy breathing only after 7 s of non-stop sprint (see `MOVEMENT_CONTROLS.md` §
 | Part | Decision |
 |---|---|
 | Item ids | `ItemCatalog` (`game/items/item_catalog.gd`): the names of the artist's `items.json` mapped onto our `.tres` files. |
-| Flashlight | `flashlight.tres`, bought or found. Its charge (`WorldItem.charge`) burns for 270 s and is gone for good; a spare battery from the shop fills it once more. `FlashlightSpares.create(level, places)` puts out spare flashlights one by one, each when the team's light has died. |
+| Flashlight | `flashlight.tres`, bought or found. Its charge (`WorldItem.charge`) burns for 270 s and is gone for good; a spare battery from the shop gives half of it back (`Inventory.BATTERY_REFILL`). `FlashlightSpares.create(level, places)` puts out spare flashlights one by one, each when the team's light has died. |
 | Lighter and phone | Everybody has them, outside the backpack's count: F with no flashlight lights the lighter, the phone key lights the phone. Weak, endless. The monsters notice only the flashlight. |
 | The rim | `ItemAura`: a barely visible rim on every `WorldItem` lying in the world, a little brighter under the crosshair; `ItemAura.attach(node)` for any other prop. |
 | Looking over | `ItemInspect` (`player.inspect`): a thing taken with E opens before the eyes the first time; the mouse turns it; with the label towards the camera E shows its text; X looks again at the held thing. A lore item (`ItemData.is_lore`) is put back. Any step closes it. |

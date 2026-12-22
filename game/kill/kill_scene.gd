@@ -75,7 +75,6 @@ var _wait_left: float = 0.0
 var _quiet: bool = false
 var _held: bool = false
 var _was_locked: bool = false
-var _hidden_huds: Dictionary[int, bool] = {}
 var _ripped_at: float = -1.0
 
 
@@ -600,11 +599,7 @@ func _hold_victim() -> void:
 	victim.input_locked = true
 	victim.inventory.process_mode = Node.PROCESS_MODE_DISABLED
 	(victim.get_node(^"%Flashlight") as Flashlight).set_on(false)
-	for node: Node in get_tree().get_nodes_in_group(CutscenePlayer.HUD_GROUP):
-		var item: CanvasItem = node as CanvasItem
-		if item != null:
-			_hidden_huds[item.get_instance_id()] = item.visible
-			item.visible = false
+	HudCurtain.lower(self)
 
 
 ## Gives everything back (`show_body`: the victim lives on, so their real body appears again).
@@ -614,11 +609,7 @@ func _release_victim(show_body: bool) -> void:
 	_held = false
 	if camera != null:
 		camera.give_back()
-	for id: int in _hidden_huds:
-		var item: CanvasItem = instance_from_id(id) as CanvasItem
-		if item != null and is_instance_valid(item):
-			item.visible = _hidden_huds[id]
-	_hidden_huds.clear()
+	HudCurtain.raise(self)
 	if victim == null or not is_instance_valid(victim):
 		return
 	if show_body and not victim.is_dead:

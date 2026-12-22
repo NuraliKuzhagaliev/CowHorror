@@ -135,7 +135,7 @@ func _send_shown(peer_id: int) -> void:
 
 
 func get_state() -> Dictionary:
-	return {"shown": shown.keys()}
+	return {"shown": shown.keys(), "waiting": _waiting.map(func(at: Vector3) -> Array: return [at.x, at.y, at.z])}
 
 
 ## Host only (a checkpoint).
@@ -143,6 +143,10 @@ func set_state(state: Dictionary) -> void:
 	if not multiplayer.is_server():
 		return
 	_waiting.clear()
+	var owed: Variant = state.get("waiting")
+	for at: Variant in (owed as Array if owed is Array else []):
+		if at is Array and (at as Array).size() == 3:
+			_waiting.append(Vector3(float(at[0]), float(at[1]), float(at[2])))
 	var out: PackedInt32Array = PackedInt32Array()
 	var saved: Variant = state.get("shown")
 	for index: Variant in (saved as Array if saved is Array else []):

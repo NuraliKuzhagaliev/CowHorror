@@ -1,5 +1,5 @@
 extends GutTest
-## Chapter 4 start to finish on the real level, the checkpoints and a restore, the walkable trail, a hunt that kills for good.
+## Chapter 4 start to finish on the real level, the checkpoints and a restore, the walkable trail, a hunt that takes the team back.
 
 var _h: N4Harness
 
@@ -27,8 +27,10 @@ func test_the_whole_chapter_to_the_signal_ending_with_four_players() -> void:
 	assert_eq((_h.chapters.flag(&"dead_chars", []) as Array).size(), 0, "nobody died on the way")
 
 
-func test_the_static_ending_when_the_team_dies_in_the_dark() -> void:
+## No chapter has permanent death since the script of 2026-12-22; the mechanism and its ending stay in working order.
+func test_with_permanent_death_a_wiped_team_gets_the_static_ending() -> void:
 	await _h.start(2)
+	_h.deaths.permanent = true
 	await N4Bot.play_to_static(_h)
 	assert_eq(_h.chapters.ending, Chapters.ENDING_STATIC)
 	assert_eq(_h.chapters.ending_summary(100, 1)["survivors"], 0)
@@ -46,8 +48,9 @@ func test_the_cabin_and_clearing_checkpoints_are_written() -> void:
 	assert_eq(int(_h.checkpoints.last["world"]["Story"]["phase"]), int(N4Story.Phase.POWER_ON))
 
 
-func test_a_dead_player_stays_dead_after_a_restore() -> void:
+func test_with_permanent_death_a_dead_player_stays_dead_after_a_restore() -> void:
 	await _h.start(2)
+	_h.deaths.permanent = true
 	await _h.play_to(N4Story.Phase.POWER_ON)
 	await _h.teleport_all(Vector3(0.0, 0.5, -250.0))
 	await _h.seconds(1.5)
@@ -81,7 +84,7 @@ func test_the_trail_is_walkable_from_the_head_to_the_clearing() -> void:
 			assert_true(hit.is_empty(), "nothing blocks the trail at %s h %.1f" % [from, height])
 
 
-func test_the_cow_hunts_in_the_dark_and_the_death_is_permanent() -> void:
+func test_the_cow_hunts_in_the_dark_and_the_death_takes_the_team_back() -> void:
 	await _h.start()
 	await _h.play_to(N4Story.Phase.PANELS)
 	_h.level.zorka.set_physics_process(true)
@@ -95,5 +98,5 @@ func test_the_cow_hunts_in_the_dark_and_the_death_is_permanent() -> void:
 		if dead:
 			break
 	assert_true(dead, "the cow caught the player standing in the dark (state %s at %s sees %s dark %s diff %s mon %s)" % [_h.level.zorka.state, _h.level.zorka.global_position, _h.level.zorka.sees(_h.players[0].get_multiplayer_authority()), _h.level.zorka.sight_dark, _h.level.zorka.difficulty, MonsterDirector.current.may_hunt(_h.level.zorka)])
-	await _h.until(func() -> bool: return _h.chapters.ending != &"", 15.0)
-	assert_eq(_h.chapters.ending, Chapters.ENDING_STATIC)
+	assert_true(_h.deaths.is_going_back())
+	assert_eq(_h.chapters.ending, &"", "a death ends no chapter")
