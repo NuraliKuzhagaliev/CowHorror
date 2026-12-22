@@ -250,6 +250,12 @@ func look_at_the_files() -> void:
 	await bot.wait(0.2)
 	await bot.tap_key(KEY_ESCAPE)
 	bot.log_("after the files: locked %s" % bot.player().input_locked)
+	# The camera away, the flashlight out: nobody walks in the pitch dark.
+	bot.player().inventory.ask_put_away()
+	await bot.wait(0.4)
+	var light: Flashlight = bot.player().get_node(^"%Flashlight") as Flashlight
+	if not light.is_on:
+		await bot.tap(&"flashlight")
 
 
 func back_to_the_bikes(s: SteppeStory) -> void:
@@ -427,6 +433,48 @@ func _net_steppe() -> SteppeStory:
 ## Straight into the steppe, both copies, to the farm.
 func net_only() -> void:
 	await net(await _net_steppe())
+
+
+## The chase of two: the client takes Arman's camera, stops on the road and dies; the host rides on to the farm alone, and the
+## dead one gets up there.
+func net_death() -> void:
+	var s: SteppeStory = await _net_steppe()
+	var is_host: bool = bot.role == "host"
+	await scenarios._until("S:RIDE", 30.0)
+	await bot.wait(1.0)
+	if is_host:
+		s.friend.halt()
+		for player: Player in Graybox.players(bot.get_tree()):
+			var ride: Vehicle = Vehicle.of_peer(player.get_multiplayer_authority(), bot.get_tree())
+			if ride != null:
+				ride.dismount_to_walk(player.get_multiplayer_authority())
+		s._park_the_bikes()
+		await bot.wait(0.5)
+	bot.teleport(bot.marker("marker_group_wait") + Vector3(0.0 if is_host else -1.5, 0.4, 0.0))
+	if is_host:
+		s.clues.show_clues()
+		s.clues.free_camera()
+		await bot.wait(1.0)
+		for player: Player in Graybox.players(bot.get_tree()):
+			if player.get_multiplayer_authority() != 1:
+				s.clues.item.take(player)
+		s.taking.skip_to_end()
+		s.enter_walk_for_test()
+	await scenarios._until("S:WALK", 15.0)
+	await bot.mount()
+	await bot.go([TO_THE_TURN[0]] if is_host else [bot.marker("marker_bikes_parked") + Vector3(14.0, 0.0, 0.0)], 3.0, false, Callable(), 12.0)
+	if is_host:
+		await bot.go(TO_THE_TURN + marks(THROUGH_THE_CORN), 3.0, false, func() -> bool: return bot.story() != s, 15.0)
+	else:
+		bot.release_all()
+		await bot.wait_for(func() -> bool: return bot.player().is_dead, 40.0, "she has me")
+		bot.log_("DEAD: camera with %d" % s.clues.item.holder_id)
+		await bot.wait(3.0)
+		bot.shot("watching")
+	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory, 90.0, "farm on both")
+	await bot.wait(7.0)
+	bot.shot("farm")
+	bot.log_("AT THE FARM: dead %s at %s" % [bot.player().is_dead, bot._where()])
 
 
 ## The whole stretch together: the host mends, the client takes the camera, both ride from her.

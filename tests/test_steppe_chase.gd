@@ -299,6 +299,7 @@ func test_a_bike_left_on_the_road_and_the_rails_do_not_hold_her_up() -> void:
 	_tick(story, 0.1)
 	story.cow.global_position = Vector3(180.0, story.cow.global_position.y, -3.4)
 	assert_has(story.cow.get_collision_exceptions(), left)
+	assert_has(Vehicle.of_peer(1, get_tree()).get_collision_exceptions(), left, "nor does it hold up a rider")
 	for step: int in 90:
 		await wait_physics_frames(1)
 	assert_gt(story.cow.global_position.x, 189.0, "through the bike")

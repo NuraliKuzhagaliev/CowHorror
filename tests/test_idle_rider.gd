@@ -46,8 +46,9 @@ func test_the_steppe_ride_goes_on_without_the_idle_one() -> void:
 	story.phase_time = 2.0
 	story.tick(0.1)
 	assert_eq(story.phase, SteppeStory.Phase.RIDE)
-	_ride(story, story.friend, active, 120.0)
-	assert_gt(story.phase, SteppeStory.Phase.RIDE, "two minutes later the ride is over")
+	# 450 m of road since map v15 (75 s), and once the 45 s of patience.
+	_ride(story, story.friend, active, 180.0)
+	assert_gt(story.phase, SteppeStory.Phase.RIDE, "three minutes later the ride is over")
 	assert_lt(idle.global_position.distance_to(SteppeKit.marker(story._steppe, "marker_bikes_parked")), 20.0, "and they came along")
 
 

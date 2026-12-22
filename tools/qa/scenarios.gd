@@ -283,6 +283,10 @@ func net_steppe() -> void:
 	await _steppe().net_only()
 
 
+func net_steppe_death() -> void:
+	await _steppe().net_death()
+
+
 func _jump_to_steppe() -> SteppeStory:
 	return await _steppe().jump()
 

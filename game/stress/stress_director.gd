@@ -215,7 +215,8 @@ func _sleeps(peer: int) -> bool:
 
 
 func _is_tape_on() -> bool:
-	return _story_phase == int(SteppeStory.Phase.TAPE)
+	# Or every eye is held on the cow under her lamp.
+	return _story_phase in [int(SteppeStory.Phase.TAPE), int(SteppeStory.Phase.REVEAL)]
 
 
 func _pressure(player: Player, team: Array[Player]) -> float:
