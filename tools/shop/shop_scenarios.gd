@@ -109,7 +109,7 @@ func _stands() -> Dictionary[int, Vector3]:
 		ShopGoods.Good.CHOCOLATE: Vector3(1580.3, 9.3, -98.3), ShopGoods.Good.SODA: Vector3(1574.95, 9.3, -105.1),
 		ShopGoods.Good.ENERGY: Vector3(1575.8, 9.3, -105.1), ShopGoods.Good.WATER: Vector3(1576.4, 9.3, -105.1),
 		ShopGoods.Good.BATTERY: Vector3(1582.35, 9.3, -98.2), ShopGoods.Good.FLASHLIGHT: Vector3(1582.8, 9.3, -98.2),
-		ShopGoods.Good.TAPE: Vector3(1574.5, 9.3, -101.0), ShopGoods.Good.DOG_FOOD: Vector3(1574.4, 9.3, -100.6),
+		ShopGoods.Good.TAPE: Vector3(1576.9, 9.3, -101.0), ShopGoods.Good.DOG_FOOD: Vector3(1574.4, 9.3, -100.6),
 		ShopGoods.Good.SEEDS: Vector3(1579.0, 9.3, -100.3), ShopGoods.Good.FIRECRACKER: Vector3(1578.8, 9.3, -100.8),
 		ShopGoods.Good.FLARE: Vector3(1579.0, 9.3, -101.6),
 	}

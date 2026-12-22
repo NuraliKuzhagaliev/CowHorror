@@ -19,6 +19,16 @@ func story() -> void:
 	await steppe()
 
 
+## Chapter 1 to the steppe: the ride, the station with the cashier, the broken bridge. Also headless, where there is no
+## menu to start from.
+func station() -> void:
+	if DisplayServer.get_name() == "headless":
+		bot.main.call(&"_start_chapter", 1)
+	else:
+		await menu_solo()
+	await riverside()
+
+
 func riverside() -> void:
 	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory, 60.0, "riverside level")
 	await bot.wait(2.0)
@@ -68,8 +78,13 @@ func riverside() -> void:
 ## The tape off its shelf, to the door with it, the cashier's scene, and the bill paid at the till.
 func _shop_and_pay(ride: RiversideStory) -> void:
 	var shop: AzsShop = ride.shop
-	for good: int in [ShopGoods.Good.TAPE, ShopGoods.Good.DOG_FOOD]:
-		await bot.go(_world([Vector3(1576.7, 9.2, -102.9), Vector3(1574.5, 9.2, -103.4), Vector3(1574.5, 9.2, -101.0)]), 0.5)
+	# The tape is on the side of the counter, the dog food in the aisle behind it.
+	var ways: Dictionary[int, Array] = {
+		ShopGoods.Good.TAPE: [Vector3(1576.9, 9.2, -101.0)],
+		ShopGoods.Good.DOG_FOOD: [Vector3(1576.7, 9.2, -102.9), Vector3(1574.5, 9.2, -103.4), Vector3(1574.4, 9.2, -101.0)],
+	}
+	for good: int in ways:
+		await bot.go(_world(ways[good]), 0.4)
 		bot.look_at_point(shop.shelves[good].global_position)
 		await bot.wait(0.4)
 		bot.log_("shelf prompt: %s" % bot._prompt())
