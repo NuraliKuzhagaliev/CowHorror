@@ -7,7 +7,11 @@ var bot: Node
 
 # ---- whole chapter --------------------------------------------------------------------------------------
 
+## Headless there is no menu: the chapter starts the way the menu starts it.
 func menu_solo() -> void:
+	if DisplayServer.get_name() == "headless":
+		bot.main.call(&"_start_chapter", 1)
+		return
 	bot.shot("main_menu")
 	await bot.click("MENU_SOLO")
 
@@ -19,13 +23,9 @@ func story() -> void:
 	await steppe()
 
 
-## Chapter 1 to the steppe: the ride, the station with the cashier, the broken bridge. Also headless, where there is no
-## menu to start from.
+## Chapter 1 to the steppe: the ride, the station with the cashier, the broken bridge.
 func station() -> void:
-	if DisplayServer.get_name() == "headless":
-		bot.main.call(&"_start_chapter", 1)
-	else:
-		await menu_solo()
+	await menu_solo()
 	await riverside()
 
 
@@ -85,9 +85,13 @@ func _shop_and_pay(ride: RiversideStory) -> void:
 	}
 	for good: int in ways:
 		await bot.go(_world(ways[good]), 0.4)
+		# Standing still first: a step more after the look and the shelf is no longer in front.
+		await bot.wait(0.5)
 		bot.look_at_point(shop.shelves[good].global_position)
 		await bot.wait(0.4)
-		bot.log_("shelf prompt: %s" % bot._prompt())
+		var ray: Interactor = bot.player().get_node(^"%Interactor") as Interactor
+		bot.log_("shelf prompt: %s at %s, looking at %s" % [
+			bot._prompt(), RiversideKit.to_model(bot.player().global_position), ray.get_collider()])
 		bot.shot("shelf")
 		await bot.tap(&"interact")
 		await bot.wait(0.5)
@@ -106,7 +110,8 @@ func _shop_and_pay(ride: RiversideStory) -> void:
 	await bot.wait(1.5)
 	bot.shot("cashier_talk")
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.PAYING, 40.0, "PAYING")
-	await bot.go(_world([Vector3(1578.6, 9.2, -98.4), AzsShop.COUNTER_SPOT]), 0.6)
+	# Once the menu is up the keys are the menu's: a stuck bot's jump would press Pay.
+	await bot.go(_world([Vector3(1578.6, 9.2, -98.4), AzsShop.COUNTER_SPOT]), 0.6, false, func() -> bool: return is_instance_valid(shop.menu))
 	await bot.wait_for(func() -> bool: return is_instance_valid(shop.menu), 5.0, "the till's menu")
 	await bot.wait(0.4)
 	bot.shot("till_menu")
@@ -130,8 +135,14 @@ func _key_of(action: StringName) -> Key:
 
 
 ## From the road by the station over the broken bridge, down to the far bank and onto the bike again.
-func _over_the_bridge(ride: RiversideStory) -> void:
-	await bot.go(_world(RiversideStory.ROUTE_BACK), 2.5, false, func() -> bool: return bot.player().vehicle == null)
+## `from`: the point of the way back he heads for first.
+func _over_the_bridge(ride: RiversideStory, from: int = 1) -> void:
+	# A test aid: the bot cannot turn a bike round among the parked ones, a player walks it.
+	var bike: Vehicle = bot.player().vehicle
+	if bike != null:
+		var way: Vector3 = RiversideKit.to_world(RiversideStory.ROUTE_BACK[from]) - bike.global_position
+		bike.rotation.y = atan2(-way.x, -way.z)
+	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(from)), 2.5, false, func() -> bool: return bot.player().vehicle == null)
 	bot.log_("at the bridge, pushing: %s" % bot.player().is_pushing())
 	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(4)), 2.0)
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CROSSING, 40.0, "CROSSING")
@@ -172,7 +183,7 @@ func bridge() -> void:
 	bike.seat(bot.player())
 	ride.friend.mount()
 	ride._go(RiversideStory.ROUTE_BACK.slice(3), RiversideStory.RIDE_SPEED, RiversideStory.Phase.TO_BRIDGE)
-	await _over_the_bridge(ride)
+	await _over_the_bridge(ride, 3)
 	bot.log_("bike under him: %s, phase %s" % [bot.player().vehicle != null, RiversideStory.Phase.keys()[ride.phase]])
 
 
