@@ -1,7 +1,7 @@
 extends GutTest
 ## Arman's camcorder and his last tape (the owner's request of 2026-12-22): he holds a real camcorder, its tape is what
-## it filmed (the ride, the tree, the taking from the grass), the camera falls with his torn right arm and looks at
-## where he is dragged, and after the tape it is an item to take along.
+## it filmed (the ride, the tree, the fog from the grass), the camera falls by his torn right arm and looks at
+## where he stood, and after the tape it is an item to take along.
 
 const STEP: float = 0.05
 
@@ -39,7 +39,7 @@ func test_each_part_lasts_as_long_as_it_was_filmed() -> void:
 	assert_almost_eq(length[1], 8.0, 0.001)
 	assert_almost_eq(length[2], 10.0, 0.001)
 	assert_almost_eq(start[1], start[0] + length[0] + RoadScenes.GAP_SECONDS, 0.001, "static between the ride and the tree")
-	assert_almost_eq(start[2], start[1] + length[1], 0.001, "the taking follows the tree at once")
+	assert_almost_eq(start[2], start[1] + length[1], 0.001, "the fall follows the tree at once")
 	assert_eq(int(RoadScenes.frame_at(0.1, counts)["part"]), -1, "static first")
 	var ride: Dictionary = RoadScenes.frame_at(start[0] + 1.6, counts)
 	assert_eq([int(ride["part"]), int(ride["frame"])], [0, 3])
@@ -52,7 +52,7 @@ func test_each_part_lasts_as_long_as_it_was_filmed() -> void:
 	assert_eq(script.signature(), RoadScenes.tape({"counts": counts}).signature(), "the same on every peer")
 
 
-func test_with_nothing_filmed_it_still_plays_the_tree_and_the_taking() -> void:
+func test_with_nothing_filmed_it_still_plays_the_tree_and_the_fall() -> void:
 	var plan: Dictionary = RoadScenes.layout([0, 0, 0] as Array[int])
 	var length: Array[float] = plan["length"]
 	assert_eq(length[0], 0.0, "no ride part")
@@ -123,28 +123,26 @@ func test_he_films_the_nearest_of_the_others() -> void:
 	assert_false(RoadFriend.film_target(eye, team).is_finite(), "nobody near: he pans round himself")
 
 
-func test_the_camcorder_falls_with_his_right_arm_and_films_the_drag() -> void:
-	var taking: TreeTaking = _story.taking
-	assert_eq(KillPose.arm_part(TreeTakingStage.ARM_SIDE), KillPose.ARM_RIGHT, "the hand with the camcorder")
-	var camcorder: ArmanCamcorder = taking.stage.camcorder
+func test_the_camcorder_falls_by_his_right_arm_and_films_on() -> void:
+	var loss: TreeLoss = _story.loss
+	assert_eq(KillPose.arm_part(TreeLoss.ARM_SIDE), KillPose.ARM_RIGHT, "the hand with the camcorder")
+	var camcorder: ArmanCamcorder = loss.camcorder
 	assert_eq(_story.footage.camcorder, camcorder, "the tape is filmed through his camcorder")
-	_story.friend.place(taking.spot, 0.0)
-	taking.begin()
-	taking.set_process(false)
-	while taking.is_running and taking.clock < TreeTaking.HIT_AT + 1.0:
-		taking.advance(STEP)
-	var rest: Transform3D = taking.stage.camera_rest()
+	_story.friend.place(loss.spot, 0.0)
+	loss.scream()
+	loss.set_process(false)
+	while loss.is_running and loss.clock < TreeLoss.FALL_AT + 1.0:
+		loss.advance(STEP)
+	var rest: Transform3D = loss.camera_rest()
 	assert_lt(camcorder.global_position.distance_to(rest.origin), 0.01, "it lies where it fell, at once")
-	var arm: Node3D = taking.stage.get_node(^"TornArm") as Node3D
+	var arm: Node3D = loss.get_node(^"TornArm") as Node3D
 	assert_lt(arm.global_position.distance_to(rest.origin), 1.0, "beside the torn arm")
 	var lens: Transform3D = camcorder.lens()
-	var team: Array[Player] = []
-	for at: Vector3 in [taking.run_way[taking.run_way.size() - 1], taking.mouth + TreeTaking.flat(taking.spot - taking.mouth) * 2.0]:
-		var stand_in: Player = (load("res://game/player/player.tscn") as PackedScene).instantiate() as Player
-		add_child_autofree(stand_in)
-		stand_in.global_position = taking.stage.grounded(at) + Vector3.DOWN * 0.6
-		team.append(stand_in)
-	assert_eq(ArmanFootage.count_in_frame(lens, team), 2, "where he falls and the mist he is dragged into are in its picture")
+	var stand_in: Player = (load("res://game/player/player.tscn") as PackedScene).instantiate() as Player
+	add_child_autofree(stand_in)
+	stand_in.global_position = loss.spot + Vector3.DOWN * 0.6
+	var team: Array[Player] = [stand_in]
+	assert_eq(ArmanFootage.count_in_frame(lens, team), 1, "the place where he stood is in its picture")
 	assert_gt(absf(lens.basis.x.y), 0.3, "tipped over: the picture is tilted")
 	assert_lt(rest.origin.distance_to(_story.clues.camera_at), 0.01, "the tape is watched where it lies")
 
@@ -164,5 +162,5 @@ func test_after_the_tape_the_camcorder_can_be_taken_along() -> void:
 	_story._on_camera_taken(player)
 	assert_eq(_story.phase, SteppeStory.Phase.AFTER, "no scene in a test: the tape is over at once")
 	assert_false(clues.item.dormant, "an item now")
-	assert_false(_story.taking.stage.camcorder.visible, "the one in the grass is that item now")
+	assert_false(_story.loss.camcorder.visible, "the one in the grass is that item now")
 	assert_lt(clues.item.global_position.distance_to(clues.camera_at), 0.5)

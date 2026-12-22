@@ -2,8 +2,9 @@ class_name RoadScenes
 extends RefCounted
 ## The friend's last recording (the owner's request of 2026-12-22): what his camcorder really filmed (`ArmanFootage`),
 ## played on every screen as a camcorder tape (`ArmanTapeView`). The ride with the others in it, the field round the
-## tree while he stands there and hums, something behind him, and then the grass where the camera fell, still
-## recording while he is taken. The scene's length follows from how many frames each part has, which the host passes
+## tree while he stands there and hums, something behind him, his scream, and then the grass and the fog where the camera
+## fell, still recording: something is dragged off, nobody is to be seen.
+## The scene's length follows from how many frames each part has, which the host passes
 ## (`counts`); the same numbers build the same scene on every peer.
 
 const TAPE: StringName = &"road_last_tape"
@@ -11,14 +12,16 @@ const SPEAKER: String = "N1_SPK_ARMAN"
 const COLOUR: Color = Color(1.0, 0.78, 0.42)
 const WHISTLE: String = "res://assets/audio/sfx/whistle.wav"
 const HUM: String = "res://assets/audio/sfx/farmer_hum.wav"
-## Static before the tape and between the ride and the tree; black after the taking until the end.
+## Static before the tape and between the ride and the tree; black after the fall until the end.
 const INTRO_SECONDS: float = 0.8
 const GAP_SECONDS: float = 0.5
 const OUTRO_SECONDS: float = 1.6
 ## A part plays at least this long (with no frames it is static and sound only).
 const PART_MIN: Array[float] = [0.0, 4.0, 6.0]
-## From the start of the taking part: the blow, the tug at his leg (TreeTaking's clock, counted from the blow).
-const TUG_AFTER: float = TreeTaking.TUG_AT - TreeTaking.HIT_AT
+## From the fall of the camera: something is dragged off through the grass.
+const DRAG_AFTER: float = 1.8
+## His cry begins so long before the camera falls (`TreeLoss`).
+const CRY_BEFORE: float = TreeLoss.FALL_AT
 ## A snatch of the farmer's tune, the last thing on the tape: so long before the part ends (the file is 2.95 s).
 const WHISTLE_BEFORE_END: float = 2.6
 
@@ -90,10 +93,12 @@ static func tape(args: Dictionary = {}) -> CutsceneScript:
 	s.sound("synth:static", eye, -26.0, 1.0, 20.0)
 	s.at(tree_at + 0.3).sound(HUM, eye, -10.0, 1.35, 20.0)
 	s.at(tree_at + 0.6).subtitle(SPEAKER, "FR_TAPE_1", 3.2, COLOUR)
-	s.at(maxf(taken_at - 2.2, tree_at + 3.9)).sound("hit_wood", spot - away * 2.0, -6.0, 0.6, 20.0)
-	s.at(maxf(taken_at - 1.8, tree_at + 4.0)).subtitle(SPEAKER, "FR_TAPE_2", minf(1.8, tree_length), COLOUR)
+	s.at(maxf(taken_at - 3.4, tree_at + 0.8)).sound("hit_wood", spot - away * 2.0, -6.0, 0.6, 20.0)
+	s.at(maxf(taken_at - 3.0, tree_at + 1.0)).subtitle(SPEAKER, "FR_TAPE_2", minf(1.6, tree_length), COLOUR)
+	s.at(maxf(taken_at - CRY_BEFORE, tree_at)).sound(TreeLoss.voice_path(TreeLoss.CRY), eye, -2.0, 1.0, 20.0)
+	s.at(maxf(taken_at - CRY_BEFORE, tree_at)).subtitle(SPEAKER, "FR_SCREAM", CRY_BEFORE, COLOUR)
 	s.at(taken_at).sound("bang", spot, -10.0, 0.6, 20.0)
-	s.at(taken_at + TUG_AFTER).sound(AiSfx.file("drag"), spot + away * 2.0, -2.0, 1.0, 20.0)
+	s.at(taken_at + DRAG_AFTER).sound(AiSfx.file("drag"), spot + away * 2.0, -2.0, 1.0, 20.0)
 	var taken_length: float = (plan["length"] as Array[float])[ArmanFootage.Part.TAKEN]
 	s.at(taken_at + maxf(taken_length - WHISTLE_BEFORE_END, 0.0)).sound(WHISTLE, spot + away * 7.0, -8.0, 1.0, 40.0)
 	var total: float = float(plan["total"])

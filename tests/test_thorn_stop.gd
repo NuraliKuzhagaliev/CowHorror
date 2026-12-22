@@ -86,10 +86,23 @@ func test_the_tape_is_used_up_when_the_bikes_ride_again() -> void:
 	assert_true(_thorns.bikes().all(func(bike: Vehicle) -> bool: return not bike.tyres.is_flat()), "the branches do nothing any more")
 
 
-func test_arman_mends_his_own() -> void:
+func test_arman_leaves_his_own_as_it_is() -> void:
 	_thorns.begin(1)
+	_thorns.tick(30.0, [] as Array[Player])
 	assert_eq(_thorns.friend.tyres, HeroBike.Tyres.FLAT)
-	_thorns.tick(ThornStop.FRIEND_TAPED, [] as Array[Player])
-	assert_eq(_thorns.friend.tyres, HeroBike.Tyres.TAPED)
-	_thorns.tick(ThornStop.FRIEND_MENDED, [] as Array[Player])
-	assert_eq(_thorns.friend.tyres, HeroBike.Tyres.MENDED)
+
+
+## Rolling out over the thorns nobody can begin yet: he must be on his way first.
+func test_nobody_mends_before_everybody_has_stopped() -> void:
+	var player: Player = _player_at(_mark("marker_group_wait") + Vector3.UP * 0.3)
+	var bike: Vehicle = _thorns.bikes()[0]
+	bike.global_position = _mark("trigger_thorns") + Vector3(4.0, 0.3, 0.0)
+	_thorns.watch()
+	var roll: WorldItem = Graybox.item(_level, "TeamTape", ThornStop.TAPE, player.global_position)
+	await wait_physics_frames(1)
+	roll.take(player)
+	await wait_physics_frames(1)
+	assert_true(bike.tyres.is_flat())
+	assert_false(bike.tyres.check(player), "not yet")
+	_thorns.begin(1)
+	assert_true(bike.tyres.check(player))

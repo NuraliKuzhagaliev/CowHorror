@@ -66,8 +66,9 @@ func test_his_ways_go_through_no_wall() -> void:
 	var story: SteppeStory = _story()
 	var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
 	var ride: PackedVector3Array = story.ground_route(story.road_way())
+	story.friend.place(_mark("marker_bikes_parked"), 0.0)
 	var walk: PackedVector3Array = story.tree_way()
-	for named: Array in [["ride", ride], ["walk", walk], ["run", story.taking.run_way]]:
+	for named: Array in [["ride", ride], ["walk", walk]]:
 		var way: PackedVector3Array = named[1]
 		var hits: PackedStringArray = []
 		for index: int in way.size() - 1:
@@ -80,16 +81,15 @@ func test_his_ways_go_through_no_wall() -> void:
 		assert_eq(hits.size(), 0, "%s way: %s" % [named[0], "; ".join(hits.slice(0, 4))])
 
 
-## The host's clock of the repair, and every flat bike mended by hand of the test.
+## Every flat bike mended by hand of the test.
 func _mend(story: SteppeStory) -> void:
 	for bike: Vehicle in story.thorns.bikes_here():
 		if bike.tyres.is_flat():
 			bike.tyres.set_to(BikeTyres.State.MENDED)
-	_tick(story, ThornStop.FRIEND_MENDED + 0.3)
 
 
-## From the stop to the corn: flat tyres, he goes to the tree, films, calls, is taken, they shout, the camera is watched,
-## she stands behind the bikes and grows, the road, the corn and the end of the chapter.
+## From the stop to the corn: flat tyres, he goes behind the tree, they mend, he screams, the camera is watched, she
+## stands behind the bikes and grows, the road, the corn and the end of the chapter.
 func test_the_story_from_the_stop_to_the_farm() -> void:
 	var player: Player = _player_at(_mark("spawn_loc03") + Vector3(0.0, 0.3, 0.0))
 	await wait_physics_frames(4)
@@ -104,35 +104,31 @@ func test_the_story_from_the_stop_to_the_farm() -> void:
 	assert_eq(story.phase, SteppeStory.Phase.STOP)
 	_tick(story, SteppeStory.DISMOUNT_AFTER + 0.5)
 	assert_null(Vehicle.of_peer(player.get_multiplayer_authority(), get_tree()), "put on his feet")
-	_tick(story, 2.0)
+	_tick(story, 0.2)
 	assert_eq(story.phase, SteppeStory.Phase.REPAIR)
 	assert_true(bike.tyres.is_flat(), "the thorns: a flat tyre")
-	_tick(story, ThornStop.FRIEND_MENDED + 5.0)
+	_tick(story, 5.0)
 	assert_eq(story.phase, SteppeStory.Phase.REPAIR, "nobody goes on with flat tyres")
-	_mend(story)
-	assert_eq(story.phase, SteppeStory.Phase.LEAVES, "mended: he walks off")
 	story.friend.halt()
 	_tick(story, 0.2)
-	assert_eq(story.phase, SteppeStory.Phase.WAIT)
-	assert_eq(story.footage.recording, ArmanFootage.Part.TREE, "behind the tree he films them")
-	_tick(story, SteppeStory.FILM_SECONDS - 1.0)
-	assert_eq(story.phase, SteppeStory.Phase.WAIT, "for a while")
-	_tick(story, SteppeStory.WAIT_SECONDS)
+	assert_eq(story.footage.recording, ArmanFootage.Part.TREE, "behind the tree he films")
+	_mend(story)
+	_tick(story, 0.2)
+	assert_eq(story.phase, SteppeStory.Phase.MENDED)
+	_tick(story, SteppeStory.SCREAM_AFTER + 0.2)
 	assert_eq(story.phase, SteppeStory.Phase.SCREAM)
-	while story.taking.is_running:
-		story.taking.advance(0.05)
+	while story.loss.is_running:
+		story.loss.advance(0.05)
 	assert_false(story.friend.visible, "he is gone")
 	_tick(story, SteppeStory.QUIET_AFTER - 0.5)
 	assert_eq(story.phase, SteppeStory.Phase.SCREAM, "a moment of quiet first")
+	assert_eq(story.footage.recording, ArmanFootage.Part.TAKEN, "the camera in the grass films on")
 	_tick(story, 1.0)
 	assert_eq(story.phase, SteppeStory.Phase.SEARCH)
 	assert_false(story.cow.visible, "no cow yet")
-	# At the wall of thorns they shout, and he answers three times.
-	player.global_position = _mark("marker_field_edge_shout") + Vector3(0.0, 0.3, 0.0)
-	story.narrator.heard.clear()
-	_tick(story, 12.0)
-	for line: String in ["TREE_ANSWER_1", "TREE_ANSWER_2", "TREE_ANSWER_3"]:
-		assert_has(story.narrator.heard, line)
+	player.global_position = story.loss.spot + Vector3(1.0, 0.5, 0.0)
+	_tick(story, 0.2)
+	assert_has(story.narrator.heard, "ROAD_REMAINS")
 	story._on_camera_taken(player)
 	assert_eq(story.phase, SteppeStory.Phase.AFTER, "the recording is over (no scene in a test)")
 	_tick(story, 3.0)
@@ -231,6 +227,7 @@ func test_the_fog_thickens_towards_the_tree() -> void:
 	var from: Vector3 = _mark("marker_fog_start")
 	var to: Vector3 = _mark("marker_fog_peak")
 	assert_eq(RoadFog.thickness_at(_mark("spawn_loc03"), from, to), 0.0)
+	assert_lt(RoadFog.sight_at(1.0 - RoadFog.CLOSED), 12.0, "closed: nobody sees the tree from the bikes")
 	assert_eq(RoadFog.thickness_at(_mark("marker_bikes_parked"), from, to), 1.0)
 	assert_between(RoadFog.thickness_at(_mark("path_road_05"), from, to), 0.35, 0.65)
 	assert_gt(RoadFog.sight_at(0.0), 150.0)
