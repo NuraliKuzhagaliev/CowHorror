@@ -31,8 +31,10 @@ Rules of the shop
   kept back until one is taken, so the bill can always be paid.
 - The host looks twice a second: anything unpaid outside the walls goes back to its shelf, out of hands, backpacks or the air.
 - What was eaten stays on the bill. After the first payment the shop stays open; what is eaten then is charged at once.
-- The dog: hold E with dog food in hand at it or at its bowl. It eats, follows the team about the yard (never onto the bridge), and
-  the chapter flag `dog_fed` is set for the ending.
+- The dog: hold E with dog food in hand at it or at its bowl. It eats and goes with the team from
+  then on (playtest of 2026-12-23): beside the bikes at their speed, over the broken bridge, and after the cut on the river
+  road (`SteppeDog`). In the hunt it runs ahead to the edge of the corn, sits beside the way in, whines and stays there.
+  Nothing hurts it. The chapter flag `dog_fed` is set for the ending.
 
 Cars by the station: the artist's seg02 of v15 has no traffic points, the two lanes are `RiversideKit.FAR_LANES`.
 Two lines in a row go through `RiversideStory._say_next()`: the screen shows one at a time.

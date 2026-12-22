@@ -225,3 +225,5 @@ sfx/vehicles/tyre_hiss.wav,own,CowHorror,,2026-12-22,synthesised by tools/make_r
 sfx/vehicles/tape_rip.wav,own,CowHorror,,2026-12-22,synthesised by tools/make_repair_sounds.py
 sfx/vehicles/lighter_flick.wav,own,CowHorror,,2026-12-22,synthesised by tools/make_repair_sounds.py
 sfx/vehicles/pump_stroke.wav,own,CowHorror,,2026-12-22,synthesised by tools/make_repair_sounds.py
+sfx/dog/dog_whine_1.wav,own,CowHorror,,2026-12-23,synthesised by tools/make_dog_sounds.py
+sfx/dog/dog_whine_2.wav,own,CowHorror,,2026-12-23,synthesised by tools/make_dog_sounds.py

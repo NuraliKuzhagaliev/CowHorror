@@ -2,16 +2,18 @@ class_name StrayDog
 extends Node3D
 ## The stray dog asleep by the petrol station's door (the map's `prop_dog_stray_sleeping`, our model). Somebody holding
 ## dog food (item `dog_food`, sold in the shop) holds E on it or on its empty bowl: the food is in the bowl, the dog gets
-## up, goes to it, eats and from then on trots after the nearest living player. That it was fed is remembered for the
+## up, goes to it, eats and from then on goes with the nearest living player. That it was fed is remembered for the
 ## ending (chapter flag `dog_fed`). The host decides and moves it; every peer sees the same.
-## Where it goes: anywhere in the second location on foot or behind the bikes, up to RUN m/s (a bike at full speed
-## leaves it behind; it catches up when they stop). It never goes onto the broken bridge (`stay_out`): it stops at the
-## edge, sits and watches them go. Too far behind (LOST) it sits and waits where it is. It is part of the level, so the
-## time skip and the next level leave it behind.
+## It goes the way they went (FollowTrail), beside a bike as fast as the bike, over the broken bridge too. Left behind for
+## good (they were put somewhere, nothing leads to them) it comes up again behind them where nobody looks (`_rejoin`): it
+## never just disappears. The next level has a dog of its own that shows itself when the first was fed (`join`).
+## When she hunts them (`danger`) it runs ahead along `escape` to its end, sits down there, whines and stays: the end of
+## its way. Nothing hurts it and it stands in nobody's way.
 
 signal fed(player: Player)
 
-enum State { SLEEPING, EATING, FOLLOWING }
+## SLEEPING is also a dog that is not here (`join`, never fed). The numbers go over the network.
+enum State { SLEEPING, EATING, FOLLOWING, FLEEING, WAITING }
 
 const WALK_MODEL: PackedScene = preload("res://assets/models/props/riverside_fixes/prop_dog_stray_walk.glb")
 ## The map's bowl and the food in it, and how near the dog comes to it (metres).
@@ -22,16 +24,35 @@ const FED_FLAG: StringName = &"dog_fed"
 const FOOD_FILE: String = "dog_food.tres"
 const FEED_SECONDS: float = 1.5
 const EAT_SECONDS: float = 3.5
-## How close it keeps to the one it follows, and when it starts walking, trotting and running after them (m, m/s).
+const WHINES: Array[AudioStream] = [
+	preload("res://assets/audio/sfx/dog/dog_whine_1.wav"), preload("res://assets/audio/sfx/dog/dog_whine_2.wav"),
+]
+## How close it keeps to the one it follows (metres); behind that it goes as fast as they do and faster by CATCH_UP for
+## every metre, from a walk up to a run (m/s; a bike does 6.5).
 const HEEL: float = 2.2
 const WALK: float = 1.6
 const TROT: float = 4.0
-const RUN: float = 9.0
-const TROT_FROM: float = 5.0
-const RUN_FROM: float = 12.0
-## Further behind than this it gives up and sits until somebody comes back.
-const LOST: float = 70.0
-const TURN_RATE: float = 6.0
+const RUN: float = 11.0
+const CATCH_UP: float = 0.8
+## Slower than this they stand.
+const STANDS: float = 0.4
+## It changes to somebody else only when they are nearer by this much (metres).
+const KEEP: float = 5.0
+## It runs beside a bike, so far to the side, where there is ground and room for it.
+const BESIDE: float = 1.2
+const BESIDE_STEP: float = 0.5
+## Further behind than this, or off their trail and not getting nearer for so long, it is lost and joins them again.
+const LOST: float = 60.0
+const LOST_SECONDS: float = 3.0
+const LOST_FROM: float = 9.0
+## Where it may come up again: so far behind them (metres).
+const REJOIN_FROM: float = 13.0
+const REJOIN_TO: float = 45.0
+const REJOIN_EVERY: float = 0.4
+## At the end of its way it whines this often (seconds), heard so far.
+const WHINE_EVERY: Vector2 = Vector2(3.5, 6.5)
+const WHINE_REACH: float = 45.0
+const TURN_RATE: float = 9.0
 const ACCELERATION: float = 8.0
 const SEND_EVERY: float = 0.1
 const GROUND_MASK: int = 1
@@ -41,13 +62,18 @@ const BLOCK_MASK: int = 1
 const CHEST: float = 0.35
 const LOOK_AHEAD: float = 0.6
 const WAY_TURNS: Array[float] = [0.0, 0.6, -0.6, 1.2, -1.2, 1.7, -1.7]
-## Leg swing (radians) and steps per metre.
+## Leg swing (radians), steps per metre at a walk, and the most steps a second: a run takes longer strides, not faster legs.
 const SWING: float = 0.55
+const RUN_SWING: float = 0.95
 const STRIDE: float = 1.6
+const MOST_STEPS: float = 3.6
+## How far up or down it gets in a second beside its own pace (metres): over a kerb, down with the falling deck.
+const CLIMB: float = 4.0
 
 var state: State = State.SLEEPING
-## Host only: a box (world) it never walks into; it waits at its edge.
-var stay_out: AABB = AABB()
+## Host only: whether it has to run now (a Callable without arguments returning bool), and which way (world points).
+var danger: Callable
+var escape: PackedVector3Array = []
 
 var _sleeping: MeshInstance3D
 var _walker: Node3D
@@ -62,6 +88,14 @@ var _eat_left: float = 0.0
 var _send: float = 0.0
 var _phase: float = 0.0
 var _sitting: bool = false
+var _target: Player
+var _trails: Dictionary[int, FollowTrail] = {}
+var _lost_for: float = 0.0
+var _last_gap: float = 0.0
+var _rejoin_in: float = 0.0
+var _escaped: float = 0.0
+var _whine_in: float = 0.0
+var _voice: AudioStreamPlayer3D
 ## Clients: where the host last said it is.
 var _target_position: Vector3
 var _target_yaw: float = 0.0
@@ -80,6 +114,21 @@ static func create(parent: Node3D, sleeper: MeshInstance3D) -> StrayDog:
 	dog.global_transform = Transform3D(Basis(Vector3.UP, sleeper.global_rotation.y + PI / 2.0), sleeper.global_position)
 	dog._build()
 	dog._find_bowl(parent)
+	return dog
+
+
+## A level the fed dog comes along to: it is with them there from the start, beside `beside` (world). The node is there
+## on every peer in any case, so that whoever joins later finds it.
+static func join(parent: Node3D, beside: Vector3, yaw: float) -> StrayDog:
+	var dog: StrayDog = StrayDog.new()
+	dog.name = "StrayDog"
+	dog.top_level = true
+	parent.add_child(dog)
+	dog.global_transform = Transform3D(Basis(Vector3.UP, yaw), beside)
+	dog._build()
+	dog._feed.collision_layer = 0
+	if dog.multiplayer.is_server() and EndingFlags.is_dog_fed():
+		dog._apply_state(State.FOLLOWING, beside, yaw)
 	return dog
 
 
@@ -105,6 +154,13 @@ func _build() -> void:
 		var mesh: MeshInstance3D = node as MeshInstance3D
 		_parts[StringName(mesh.name)] = mesh
 		_paint(mesh)
+	_voice = AudioStreamPlayer3D.new()
+	_voice.name = "Voice"
+	_voice.bus = Settings.BUS_SFX
+	_voice.unit_size = 6.0
+	_voice.max_distance = WHINE_REACH
+	_voice.position = Vector3(0.0, 0.5, 0.3)
+	add_child(_voice)
 	_home = global_transform
 	_target_position = global_position
 	_target_yaw = rotation.y
@@ -197,11 +253,15 @@ func _apply_state(new_state: int, at: Vector3, yaw: float) -> void:
 	rotation.y = yaw
 	_target_position = at
 	_target_yaw = yaw
+	reset_physics_interpolation()
+	_lost_for = 0.0
+	_escaped = 0.0
+	_whine_in = 0.0
 	var awake: bool = state != State.SLEEPING
 	if _sleeping != null:
 		_sleeping.visible = not awake
 	_walker.visible = awake
-	_feed.collision_layer = 0 if awake else VehicleParts.LAYER
+	_feed.collision_layer = 0 if awake or _sleeping == null else VehicleParts.LAYER
 	if _bowl_feed != null:
 		_bowl_feed.collision_layer = 0 if awake else VehicleParts.LAYER
 	if _food != null:
@@ -218,46 +278,171 @@ func _physics_process(delta: float) -> void:
 		_send -= delta
 		if _send <= 0.0:
 			_send = SEND_EVERY
-			_apply_pose.rpc(global_position, rotation.y, _speed, _sitting)
+			_apply_pose.rpc(global_position, rotation.y, _speed, _sitting, int(state))
 	else:
 		# The pace comes from the host with the pose: the legs swing by it.
 		var keep: float = 1.0 - exp(-12.0 * delta)
+		if global_position.distance_to(_target_position) > FollowTrail.JUMP:
+			global_position = _target_position
+			reset_physics_interpolation()
 		global_position = global_position.lerp(_target_position, keep)
 		rotation.y = lerp_angle(rotation.y, _target_yaw, keep)
 	_animate(delta)
 
 
 func _host_step(delta: float) -> void:
-	if state == State.EATING:
-		if _goes_to_bowl(delta):
-			return
-		_eat_left -= delta
-		if _eat_left <= 0.0:
-			_apply_state.rpc(State.FOLLOWING, global_position, rotation.y)
+	_note_trails(delta)
+	var hunted: bool = danger.is_valid() and not escape.is_empty() and bool(danger.call())
+	match state:
+		State.EATING:
+			if _goes_to_bowl(delta):
+				return
+			_eat_left -= delta
+			if _eat_left <= 0.0:
+				_apply_state.rpc(State.FOLLOWING, global_position, rotation.y)
+		State.FOLLOWING:
+			if hunted:
+				_apply_state.rpc(State.FLEEING, global_position, rotation.y)
+			else:
+				_follow(delta)
+		State.FLEEING:
+			_flee(delta)
+		State.WAITING:
+			_wait(delta)
+			if not hunted:
+				# They have to do it all again from the bikes: it is with them once more.
+				_apply_state.rpc(State.FOLLOWING, global_position, rotation.y)
+
+
+## The way and the pace of everybody it could follow.
+func _note_trails(delta: float) -> void:
+	for player: Player in Graybox.players(get_tree()):
+		var id: int = player.get_instance_id()
+		if not _trails.has(id):
+			_trails[id] = FollowTrail.new()
+		var at: Vector3 = player.global_position
+		_trails[id].note(at, not player.is_dead and absf(_ground_under(at, INF) - at.y) < 1.0, delta)
+
+
+func _follow(delta: float) -> void:
+	_target = _choose_target()
+	if _target == null:
+		_sitting = true
+		_go(Vector3.ZERO, 0.0, delta)
 		return
-	var target: Player = _nearest_player()
-	var wanted: float = 0.0
-	var to: Vector3 = Vector3.ZERO
-	if target != null:
-		to = target.global_position - global_position
-		to.y = 0.0
-		wanted = pace_for(to.length())
-	var way: Vector3 = _way_round(to.normalized()) if to.length() > 0.01 else Vector3.ZERO
-	var step: Vector3 = way * _speed * delta
-	if stay_out.has_volume() and stay_out.has_point(global_position + step + Vector3.UP * 0.5):
-		wanted = 0.0
-		step = Vector3.ZERO
-	_speed = move_toward(_speed, wanted, ACCELERATION * delta)
-	_sitting = wanted == 0.0 and _speed < 0.2 and (target == null or to.length() > HEEL * 2.0)
-	if way != Vector3.ZERO:
+	var trail: FollowTrail = _trails[_target.get_instance_id()]
+	var to: Vector3 = _flat(_target.global_position - global_position)
+	var gap: float = to.length()
+	_rejoin_in -= delta
+	if _is_lost(gap, trail.index_near(global_position) >= 0, delta) and _rejoin_in <= 0.0:
+		_rejoin_in = REJOIN_EVERY
+		if _rejoin(trail):
+			return
+	var pace: float = pace_for(gap, trail.pace)
+	_sitting = pace == 0.0 and _speed < 0.2 and gap > HEEL * 2.0
+	var goal: Vector3 = trail.next_from(global_position)
+	if goal.is_finite():
+		_go(_flat(_beside(goal, trail) - global_position).normalized(), pace, delta)
+	elif gap > 0.01:
+		var way: Vector3 = _way_round(to / gap)
+		_go(way, pace if way != Vector3.ZERO else 0.0, delta)
+
+
+## One step along `way` (flat) at `pace`: it speeds up and brakes, turns that way and keeps its feet on the ground.
+func _go(way: Vector3, pace: float, delta: float) -> void:
+	_speed = move_toward(_speed, pace, ACCELERATION * delta)
+	if way != Vector3.ZERO and _speed > 0.05:
 		rotation.y = lerp_angle(rotation.y, atan2(way.x, way.z), minf(TURN_RATE * delta, 1.0))
-	elif to.length() > 0.01:
-		# Nothing but walls that way: it stands and looks at them.
-		wanted = 0.0
-		_speed = move_toward(_speed, 0.0, ACCELERATION * delta)
-	var next: Vector3 = global_position + step
-	next.y = _ground_under(next, global_position.y)
+	var next: Vector3 = global_position + way * _speed * delta
+	next.y = move_toward(global_position.y, _ground_under(next, global_position.y), (CLIMB + _speed) * delta)
 	global_position = next
+
+
+## Beside a bike and not behind its wheel, where there is ground and nothing in the way.
+func _beside(goal: Vector3, trail: FollowTrail) -> Vector3:
+	var index: int = trail.index_near(global_position)
+	if index < 0 or Vehicle.of_peer(_target.get_multiplayer_authority(), get_tree()) == null:
+		return goal
+	var along: Vector3 = _flat(goal - trail.points[index]).normalized()
+	var spot: Vector3 = goal + along.cross(Vector3.UP) * BESIDE
+	var up: Vector3 = Vector3.UP * CHEST
+	if absf(_ground_under(spot, INF) - goal.y) > BESIDE_STEP or not _is_clear(goal + up, spot + up):
+		return goal
+	return spot
+
+
+## Too far off, or somewhere their trail does not lead and not getting any nearer.
+func _is_lost(gap: float, on_trail: bool, delta: float) -> bool:
+	var stuck: bool = not on_trail and gap > LOST_FROM and gap > _last_gap - WALK * 0.5 * delta
+	_lost_for = _lost_for + delta if stuck else maxf(_lost_for - delta, 0.0)
+	_last_gap = gap
+	return gap > LOST or _lost_for > LOST_SECONDS
+
+
+## Behind them again, on the way they came or at their backs, if neither there nor here anybody is looking.
+func _rejoin(trail: FollowTrail) -> bool:
+	var team: Array[Player] = Graybox.players(get_tree())
+	if CowSight.is_watched(team, global_position):
+		return false
+	var them: Vector3 = _target.global_position
+	for spot: Vector3 in _places_behind(trail):
+		var away: float = spot.distance_to(them)
+		if away < REJOIN_FROM or away > REJOIN_TO or CowSight.is_watched(team, spot):
+			continue
+		var to: Vector3 = them - spot
+		_apply_state.rpc(State.FOLLOWING, spot, atan2(to.x, to.z))
+		return true
+	return false
+
+
+func _places_behind(trail: FollowTrail) -> PackedVector3Array:
+	var places: PackedVector3Array = trail.points.duplicate()
+	places.reverse()
+	var up: Vector3 = Vector3.UP * CHEST
+	for turn: float in [0.0, 0.4, -0.4, 0.8, -0.8] as Array[float]:
+		var spot: Vector3 = _target.global_position + _flat(_target.global_basis.z).normalized().rotated(Vector3.UP, turn) * (REJOIN_FROM + 1.0)
+		spot.y = _ground_under(spot, INF)
+		if is_finite(spot.y) and absf(spot.y - _target.global_position.y) < 2.0 and _is_clear(_target.global_position + up * 3.0, spot + up * 3.0):
+			places.append(spot)
+	return places
+
+
+## Along the way out at full speed, ahead of everybody, to its end.
+func _flee(delta: float) -> void:
+	_sitting = false
+	if _escaped == 0.0:
+		_escaped = maxf(PathWalker.project(escape, global_position), 0.01)
+	_escaped = minf(_escaped + _speed * delta, PathWalker.length(escape))
+	var goal: Vector3 = PathWalker.point_at(escape, _escaped + 1.5)
+	var to: Vector3 = _flat(goal - global_position)
+	if _flat(escape[-1] - global_position).length() < 0.8:
+		_apply_state.rpc(State.WAITING, global_position, rotation.y)
+		return
+	_go(to.normalized(), RUN, delta)
+
+
+## The end of its way: it sits, looks at whoever is near and whines.
+func _wait(delta: float) -> void:
+	_sitting = true
+	_speed = 0.0
+	var near: Player = _choose_target()
+	if near != null:
+		var to: Vector3 = near.global_position - global_position
+		rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(TURN_RATE * 0.4 * delta, 1.0))
+	_whine_in -= delta
+	if _whine_in <= 0.0:
+		_whine_in = randf_range(WHINE_EVERY.x, WHINE_EVERY.y)
+		_apply_whine.rpc(randi() % WHINES.size())
+
+
+@rpc("authority", "call_local", "unreliable")
+func _apply_whine(which: int) -> void:
+	_voice.stream = WHINES[clampi(which, 0, WHINES.size() - 1)]
+	_voice.play()
+
+
+static func _flat(way: Vector3) -> Vector3:
+	return Vector3(way.x, 0.0, way.z)
 
 
 ## Host: while it has not come to its bowl yet it walks there.
@@ -274,36 +459,37 @@ func _goes_to_bowl(delta: float) -> bool:
 ## Straight to them, or round what stands in the way (a wall, a pump, a bike): the first of a few turns that is clear
 ## for a stride at the height of its chest. Zero when every way is shut.
 func _way_round(ahead: Vector3) -> Vector3:
-	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var from: Vector3 = global_position + Vector3.UP * CHEST
 	for turn: float in WAY_TURNS:
 		var way: Vector3 = ahead.rotated(Vector3.UP, turn)
-		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + way * LOOK_AHEAD, BLOCK_MASK)
-		query.exclude = [_feed.get_rid()]
-		if space.intersect_ray(query).is_empty():
+		if _is_clear(from, from + way * LOOK_AHEAD):
 			return way
 	return Vector3.ZERO
 
 
-## How fast it goes to close `distance` (m) to the one it follows (pure).
-static func pace_for(distance: float) -> float:
-	if distance <= HEEL or distance > LOST:
-		return 0.0
-	if distance > RUN_FROM:
-		return RUN
-	if distance > TROT_FROM:
-		return TROT
-	return WALK
+func _is_clear(from: Vector3, to: Vector3) -> bool:
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to, BLOCK_MASK)
+	query.exclude = [_feed.get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
-func _nearest_player() -> Player:
+## How fast it goes, `distance` metres from somebody who goes at `their_pace` (pure): with them at its heel's length, faster
+## the further behind it is.
+static func pace_for(distance: float, their_pace: float = 0.0) -> float:
+	var moving: bool = their_pace > STANDS
+	if distance <= HEEL:
+		return their_pace * distance / HEEL if moving else 0.0
+	return clampf((their_pace if moving else 0.0) + (distance - HEEL) * CATCH_UP, WALK, RUN)
+
+
+## The nearest living player, but not a new one for every step.
+func _choose_target() -> Player:
 	var best: Player = null
 	var best_distance: float = INF
-	for node: Node in get_tree().get_nodes_in_group(&"players"):
-		var player: Player = node as Player
+	for player: Player in Graybox.players(get_tree()):
 		if player.is_dead:
 			continue
-		var distance: float = player.global_position.distance_to(global_position)
+		var distance: float = player.global_position.distance_to(global_position) - (KEEP if player == _target else 0.0)
 		if distance < best_distance:
 			best_distance = distance
 			best = player
@@ -318,7 +504,10 @@ func _ground_under(at: Vector3, fallback: float) -> float:
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _apply_pose(at: Vector3, yaw: float, speed: float, sitting: bool) -> void:
+func _apply_pose(at: Vector3, yaw: float, speed: float, sitting: bool, in_state: int) -> void:
+	if in_state != int(state):
+		# It came into this level later than the change was told.
+		_apply_state(in_state, at, yaw)
 	_target_position = at
 	_target_yaw = yaw
 	_sitting = sitting
@@ -327,8 +516,8 @@ func _apply_pose(at: Vector3, yaw: float, speed: float, sitting: bool) -> void:
 
 ## Legs swing by the distance walked, the head dips while it eats, the tail wags; sitting folds the hind legs.
 func _animate(delta: float) -> void:
-	_phase += _speed * delta * STRIDE * TAU
-	var swing: float = sin(_phase) * SWING * clampf(_speed / TROT, 0.0, 1.0)
+	_phase += minf(_speed * STRIDE, MOST_STEPS) * delta * TAU
+	var swing: float = sin(_phase) * minf(SWING * _speed / TROT, RUN_SWING)
 	_turn(&"LegFL", swing)
 	_turn(&"LegBR", swing)
 	_turn(&"LegFR", -swing)
@@ -342,8 +531,10 @@ func _animate(delta: float) -> void:
 	if _sitting:
 		_turn(&"LegBL", 1.1)
 		_turn(&"LegBR", 1.1)
-	_walker.position.y = -0.12 if _sitting else 0.0
-	_walker.rotation.x = -0.35 if _sitting else 0.0
+	# Running, it bounds a little.
+	var bound: float = clampf((_speed - TROT) / TROT, 0.0, 1.0)
+	_walker.position.y = -0.12 if _sitting else absf(sin(_phase)) * 0.07 * bound
+	_walker.rotation.x = -0.35 if _sitting else cos(_phase) * 0.07 * bound
 
 
 ## Forward swing about the part's joint (the model faces +Z: a positive angle moves the foot forward).
