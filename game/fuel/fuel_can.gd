@@ -14,6 +14,16 @@ const SIPHONED_LITRES: float = 6.0
 var litres: float = 0.0
 
 
+func _ready() -> void:
+	multiplayer.peer_connected.connect(_send_state)
+
+
+## Host: whoever comes into the running game.
+func _send_state(peer_id: int) -> void:
+	if multiplayer.is_server():
+		_apply_litres.rpc_id(peer_id, litres)
+
+
 ## Puts a FuelCan with this many litres on `item` (a second call only sets the litres). Call it on every peer.
 static func attach(item: WorldItem, amount: float) -> FuelCan:
 	var existing: FuelCan = of(item)
