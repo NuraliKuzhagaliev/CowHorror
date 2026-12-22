@@ -144,6 +144,7 @@ func begin(team: Array[Player]) -> bool:
 	_apply_thunder.rpc(true)
 	scatter.remember()
 	_nothing_stops_her()
+	_apply_free_way.rpc()
 	phase = Phase.ROAD
 	_clock = 0.0
 	_stopped_for = 0.0
@@ -162,6 +163,17 @@ func _nothing_stops_her() -> void:
 				cow.add_collision_exception_with(piece as PhysicsBody3D)
 			for body: Node in piece.find_children("*", "PhysicsBody3D", true, false):
 				cow.add_collision_exception_with(body as PhysicsBody3D)
+
+
+## Every peer (whoever rides moves their own bike): the bikes left standing by the road do not hold up a rider either, nor
+## do the riders each other. For the rest of this level.
+@rpc("authority", "call_local", "reliable")
+func _apply_free_way() -> void:
+	var bikes: Array[Node] = get_tree().get_nodes_in_group(&"vehicles")
+	for bike: Node in bikes:
+		for other: Node in bikes:
+			if bike != other and bike is PhysicsBody3D and other is PhysicsBody3D:
+				(bike as PhysicsBody3D).add_collision_exception_with(other as PhysicsBody3D)
 
 
 ## Host, every tick of the story while `is_on()`.
