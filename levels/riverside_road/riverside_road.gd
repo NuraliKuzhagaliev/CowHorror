@@ -87,7 +87,7 @@ func _ready() -> void:
 	var near: Node3D = RiversideKit.place(self)
 	var far: Node3D = RiversideKit.place_far(self)
 	_evening_traffic = CityTraffic.create(near, false, EVENING_CARS)
-	_night_traffic = CityTraffic.create(far, true, NIGHT_CARS)
+	_night_traffic = CityTraffic.create(far, true, NIGHT_CARS, RiversideKit.FAR_LANES)
 	YardProps.add_to(far)
 	_town_ahead = TownAhead.create(self, near)
 	_build_safety_floors()
