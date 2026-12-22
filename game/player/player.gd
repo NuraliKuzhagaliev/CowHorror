@@ -101,6 +101,8 @@ var seat: int = 0
 ## Set on every peer while the farmer has this player in his hands (game/farmstead/farm_carry.gd): the body goes where
 ## he takes it and the player can only look about.
 var carrier: CarrySeat
+## Set on every peer while this player dreams (DreamDirector): the body lies where it is and does nothing.
+var is_asleep: bool = false
 
 @onready var inventory: Inventory = %Inventory
 @onready var hiding: HideController = %Hiding
@@ -190,6 +192,10 @@ func _physics_process(delta: float) -> void:
 		hang()
 		return
 	if is_climbing:
+		return
+	if is_asleep:
+		velocity = Vector3(0.0, velocity.y + get_gravity().y * delta, 0.0)
+		move_and_slide()
 		return
 	if vehicle != null:
 		if is_instance_valid(vehicle) and vehicle.is_inside_tree():
@@ -309,6 +315,8 @@ func view_transform() -> Transform3D:
 
 ## Turns the body (left/right) and the head (up/down) by a mouse movement in pixels.
 func look(mouse_delta: Vector2) -> void:
+	if is_asleep:
+		return
 	var scale_factor: float = Settings.mouse_sensitivity * MOUSE_RADIANS_PER_PIXEL
 	var vertical: float = -mouse_delta.y if Settings.invert_y else mouse_delta.y
 	turn_view(-mouse_delta.x * scale_factor, -vertical * scale_factor)
@@ -440,6 +448,32 @@ func put_down(at: Vector3, yaw: float) -> void:
 		collision_layer = PLAYER_LAYER | BODY_LAYER
 	(%Animator as CharacterAnimator).face(yaw)
 	reset_physics_interpolation()
+
+
+## Every peer: falls asleep where the body is, or wakes and gets up (DreamDirector). The sleeper's own view is the dream's.
+func set_asleep(asleep: bool) -> void:
+	if is_asleep == asleep:
+		return
+	is_asleep = asleep
+	velocity = Vector3.ZERO
+	is_sprinting = false
+	var light: Flashlight = %Flashlight
+	if asleep:
+		hiding.reset()
+		light.set_on(false)
+	light.locked_off = asleep or is_dead
+	(%Animator as CharacterAnimator).asleep = asleep
+	if not is_multiplayer_authority():
+		return
+	input_locked = asleep
+	_pitch = 0.0
+	if asleep:
+		NotebookPanel.close_page()
+	else:
+		# The eyes open on the floor and get up with the body.
+		down_left = maxf(down_left, CharacterAnimator.GET_UP_SECONDS)
+		_tumble = 1.0
+		_camera.make_current()
 
 
 ## The host moves a player to a spawn point, for example in a new room.
@@ -698,7 +732,7 @@ func is_riding() -> bool:
 ## The owner's word on whether this body is solid to the other players now (see BODY_LAYER); PlayerSync sends it, so
 ## every peer agrees (climbing and the last moment in a hiding place are only known to the owner).
 func wants_solid() -> bool:
-	return not is_dead and carrier == null and not is_climbing and not hiding.is_in_spot() and not is_riding() and _passing_left <= 0.0
+	return not is_dead and not is_asleep and carrier == null and not is_climbing and not hiding.is_in_spot() and not is_riding() and _passing_left <= 0.0
 
 
 ## On every peer, each tick: the body is solid to the other players as its owner says (never while dead).

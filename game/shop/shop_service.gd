@@ -3,8 +3,8 @@ extends Node
 ## Main's part of the shop (the till itself is AzsShop, in the riverside level):
 ## - eating and drinking: the owner asks (EatTool), the host checks the item is in that player's hands, uses it up, takes
 ##   the stress off (StressDirector.relieve) and gives the stamina back on the owner's peer;
-## - the pockets: a level is freed when the next one loads, and with it every item in it. What the shop sold and a player
-##   still carries goes with them: the host notes it when a level leaves, then in the next level every peer builds the
+## - the pockets: a level is freed when the next one loads, and with it every item in it. What the shop sold (and
+##   every other thing of ItemCatalog.CARRIED_ON) a player still carries goes with them: the host notes it when a level leaves, then in the next level every peer builds the
 ##   same items under "ShopPocket" and the host puts them into the same hands. The list is a chapter flag
 ##   (`shop_pockets`, saved with every checkpoint), so a reload or Continue in that level builds them again before the
 ##   checkpoint puts them where they were.
@@ -20,7 +20,7 @@ const LOOK_EVERY: float = 0.25
 
 static var current: ShopService
 
-## Host: what the players carried out of the last level: [character, good] pairs.
+## Host: what the players carried out of the last level: [character, item id, charge] rows.
 var carried: Array = []
 ## Host: what they carry now, looked at a few times a second (when a level is freed its items have already left the
 ## hands by the time the level hears of it).
@@ -78,7 +78,7 @@ func _apply_eaten(energy: float) -> void:
 	player.message_requested.emit("MSG_ATE")
 
 
-## The [character, good] pairs of every shop good the players hold now.
+## The [character, item id, charge] rows of everything the players hold now that goes on with them.
 static func pockets_of(players: Array[Player]) -> Array:
 	var found: Array = []
 	for player: Player in players:
@@ -94,9 +94,20 @@ static func _note(found: Array, player: Player, path: String) -> void:
 	var item: WorldItem = player.get_node_or_null(NodePath(path)) as WorldItem
 	if item == null or item.state != WorldItem.State.HELD:
 		return
-	var good: int = ShopGoods.good_of(item.data)
-	if good >= 0:
-		found.append([player.character, good])
+	var id: StringName = ItemCatalog.id_of(item.data)
+	if ItemCatalog.CARRIED_ON.has(id):
+		found.append([player.character, String(id), item.charge])
+
+
+## The item of a saved row, or null. Saves of before 2026-12-22 have the good's number in place of the id.
+static func item_of_row(row: Variant) -> ItemData:
+	if not row is Array or (row as Array).size() < 2:
+		return null
+	var thing: Variant = (row as Array)[1]
+	if thing is int or thing is float:
+		return ShopGoods.data(int(thing)) if ShopGoods.ALL.has(int(thing)) else null
+	var id: StringName = StringName(str(thing))
+	return ItemCatalog.data(id) if ItemCatalog.CARRIED_ON.has(id) else null
 
 
 ## What a level hands out: false for the shop's own level and for a reload of the level the team was in.
@@ -187,15 +198,14 @@ func _build(level: Node) -> void:
 	var at: Vector3 = spawn as Vector3 if spawn is Vector3 else Vector3.ZERO
 	var list: Array = _list_for(level)
 	for index: int in list.size():
-		var pair: Variant = list[index]
-		if not pair is Array or (pair as Array).size() != 2:
+		var data: ItemData = item_of_row(list[index])
+		if data == null:
 			continue
-		var good: int = int(pair[1])
-		if good < 0 or good >= ShopGoods.ALL.size():
-			continue
+		var row: Array = list[index]
 		var item: WorldItem = WORLD_ITEM.instantiate() as WorldItem
 		item.name = "Pocket%d" % index
-		item.data = ShopGoods.data(good)
+		item.data = data
+		item.charge = clampf(float(row[2]), 0.0, 1.0) if row.size() > 2 else 1.0
 		item.position = at + Vector3(0.3 * index, 0.4, 0.0)
 		holder.add_child(item)
 

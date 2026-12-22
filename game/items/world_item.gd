@@ -47,6 +47,8 @@ var helper_id: int = 0
 
 ## Where the item was put when the level was built: where a lost key item returns to.
 var home: Vector3 = Vector3.ZERO
+## A flashlight's share of its one charge (1 is full); the carrier's peer burns it down (Flashlight).
+var charge: float = 1.0
 ## True while the item is shut away in a `SearchSpot`: invisible, out of reach, not simulated. On every peer.
 var dormant: bool = false
 var _dormant_snapshot: Dictionary = {}
@@ -60,7 +62,8 @@ var _grip: ItemGrip
 
 
 func _ready() -> void:
-	home = position
+	# In the world: the parent may be a turned and moved map piece.
+	home = global_position
 	add_to_group(GROUP)
 	add_to_group(&"stateful")
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -202,7 +205,10 @@ var _fuse_id: int = 0
 
 func get_state() -> Dictionary:
 	var at: Vector3 = global_position
-	return {"state": state, "pos": [at.x, at.y, at.z]}
+	var saved: Dictionary = {"state": state, "pos": [at.x, at.y, at.z]}
+	if data.tool == ItemData.Tool.TORCH:
+		saved["charge"] = charge
+	return saved
 
 
 ## Shuts the item away (a search spot that was not searched yet) or lets it out. A snapshot restored while it was
@@ -212,6 +218,9 @@ func set_dormant(on: bool) -> void:
 		return
 	dormant = on
 	if on:
+		# What burns or has a lit fuse is put out: it must not go off while it is shut away.
+		_fuse_id += 1
+		extinguish()
 		_leave_hands()
 		state = State.IN_WORLD
 		holder_id = 0
@@ -242,6 +251,9 @@ func set_state(snapshot: Dictionary) -> void:
 	# A fuse lit after the checkpoint must not go off in the restored world, nor a flare burn on.
 	_fuse_id += 1
 	extinguish()
+	var saved_charge: Variant = snapshot.get("charge")
+	if saved_charge is float or saved_charge is int:
+		_apply_charge.rpc(float(saved_charge))
 	if int(snapshot.get("state", State.IN_WORLD)) == State.CONSUMED:
 		_apply_consumed.rpc()
 		return
@@ -263,6 +275,13 @@ func take(player: Player) -> void:
 func use_up() -> void:
 	if multiplayer.is_server():
 		_apply_consumed.rpc()
+
+
+## Every peer: how much light a flashlight has left (from the host: a checkpoint, a new peer).
+@rpc("authority", "call_local", "reliable")
+func _apply_charge(value: float) -> void:
+	if is_finite(value):
+		charge = clampf(value, 0.0, 1.0)
 
 
 ## Host only: the second carrier puts their end down; the first keeps carrying.
@@ -334,6 +353,8 @@ func _burst(fuse_id: int) -> void:
 
 
 func _on_interacted(player: Player) -> void:
+	if data.is_lore:
+		return
 	if state == State.IN_WORLD:
 		player.inventory.pick_up(self)
 	elif _can_help(player):
@@ -451,6 +472,8 @@ func _on_body_entered(_body: Node) -> void:
 func _send_state(peer_id: int) -> void:
 	if not multiplayer.is_server():
 		return
+	if data.tool == ItemData.Tool.TORCH:
+		_apply_charge.rpc_id(peer_id, charge)
 	match state:
 		State.IN_WORLD:
 			_apply_rest.rpc_id(peer_id, global_transform)

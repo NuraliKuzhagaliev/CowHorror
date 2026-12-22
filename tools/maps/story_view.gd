@@ -41,7 +41,7 @@ func _ready() -> void:
 	await _wait(1.0)
 	await _shot("c_parked", _at(Vector3(1569.0, 11.0, -99.5)), _at(Vector3(1565.5, 9.6, -97.3)))
 	_story.inside_seconds = 4.0
-	player.global_position = RiversideKit.to_world(RiversideStory.COUNTER) + Vector3.UP * 0.2
+	player.global_position = RiversideKit.to_world(AzsShop.COUNTER_SPOT) + Vector3.UP * 0.2
 	while _story.phase != RiversideStory.Phase.GOING_IN:
 		await _wait(0.2)
 	await _wait(3.5)

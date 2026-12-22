@@ -1,17 +1,16 @@
 class_name BenchCouple
 extends StaticBody3D
-## Batarkhan and Karina on a bench of the park, left of the bike path, halfway between the start and the time skip. They
-## sit, hold hands and look at each other. When the team rides by the host lets them say two lines, and one of the
-## players answers with a third. Built the same on every peer; only the lines go over the network (StoryNarrator).
+## Batarkhan and Karina on a bench of the park, right of the bike path, halfway between the start and the time skip (the
+## map's own bench: theirs takes its place). They sit, hold hands and look at each other. Long before the team is level
+## with them the host lets them talk, line after line, each long enough on the screen to be read; it goes on while the
+## team rides away, and at its end one of the players wonders about them. Built the same on every peer; only the lines
+## go over the network (StoryNarrator).
 
 const BATARKHAN: String = "SPK_BATARKHAN"
 const KARINA: String = "SPK_KARINA"
 const BATARKHAN_COLOUR: Color = Color(0.62, 0.74, 0.98)
 const KARINA_COLOUR: Color = Color(1.0, 0.7, 0.72)
-## Where the bench stands (world) and how it is turned: its front (+Z) to the path.
-const PLACE: Vector3 = Vector3(-40.9, 0.62, 236.0)
-const YAW: float = 1.46
-## The bench is one more of the benches that stand along the path.
+## The bench of the map they sit on: it stands with its front (+Z) to the path.
 const BENCH_MODEL: String = "bench_09"
 ## The middle of each on the seat, from the middle of the bench; the hips lie this much lower than standing.
 const SEAT_APART: float = 0.33
@@ -20,17 +19,24 @@ const SIT_BACK: float = -0.04
 const CLASP: Vector3 = Vector3(0.0, 0.66, 0.33)
 const EYES: Vector3 = Vector3(0.0, 1.2, 0.04)
 const SOLID: Vector3 = Vector3(1.9, 1.3, 0.75)
-## The first line comes when somebody is this near (metres), so that a rider has both lines before passing them; then the seconds after it of the answer and of the remark.
-const HEARD_FROM: float = 28.0
-const ANSWER_AFTER: float = 2.8
-const REMARK_AFTER: float = 6.0
+## What they say, in order: who, the line, and the seconds until the next one (enough to read it in either language).
+const TALK: Array[Array] = [
+	[BATARKHAN, "BC_AGAIN", 3.4], [KARINA, "BC_LATER", 3.6], [BATARKHAN, "BC_SOON", 4.0], [KARINA, "BC_SMILE", 4.0],
+	[BATARKHAN, "BC_LAST_TIME", 3.2], [KARINA, "BC_RAIN", 4.4], [BATARKHAN, "BC_DARK", 3.8],
+]
+const REMARK: String = "BC_WONDER"
+## The talk starts when somebody is this near (metres): at a bike's full speed about a third of it is heard before the
+## bench, the rest after it.
+const HEARD_FROM: float = 75.0
 ## Who wonders about them, when they are near enough to have heard it (PlayerRegistry.CHARACTERS).
 const WONDERS: Array[int] = [0, 1, 2]
-const REMARK_WITHIN: float = 60.0
-const LINES: int = 3
+## Whoever is further away than this does not hear them any more (metres): the talk ends when nobody is nearer.
+const EARSHOT: float = 170.0
+## All of it, with the player's remark.
+const LINES: int = 8
 const SPEAK_SECONDS: float = 2.4
 ## The remark stays on the screen at least this long before anybody hurries the team again.
-const READ_SECONDS: float = 3.0
+const READ_SECONDS: float = 3.5
 ## A weak warm light that reaches only the two and their bench, so that their faces are seen from the path at dusk.
 const LIGHT_AT: Vector3 = Vector3(0.0, 1.7, 2.1)
 const LIGHT_ENERGY: float = 2.2
@@ -42,7 +48,7 @@ const HANDS: Dictionary[String, String] = {
 }
 
 var poses: Dictionary[String, SittingPose] = {}
-## How many of the three lines were said (host).
+## How many of the lines were said (host).
 var said: int = 0
 
 var _since: float = 0.0
@@ -53,10 +59,8 @@ var _speak_left: Dictionary[String, float] = {BATARKHAN: 0.0, KARINA: 0.0}
 static func create(level: Node3D, near: Node3D, narrator: StoryNarrator) -> BenchCouple:
 	var couple: BenchCouple = BenchCouple.new()
 	couple.name = "BenchCouple"
-	couple.position = PLACE
-	couple.rotation.y = YAW
-	couple._add_bench(near)
 	level.add_child(couple)
+	couple._take_bench(near)
 	couple._seat("batarkhan", BATARKHAN, Player.BODY_MODELS[2], ArmanNpc.MODEL, -1.0)
 	couple._seat("karina", KARINA, Player.BODY_MODELS[3], Player.BODY_MODELS[1], 1.0)
 	couple._add_light()
@@ -64,17 +68,21 @@ static func create(level: Node3D, near: Node3D, narrator: StoryNarrator) -> Benc
 	return couple
 
 
-func _add_bench(near: Node3D) -> void:
+## The map's bench becomes theirs: the same mesh at the same place, in this body.
+func _take_bench(near: Node3D) -> void:
 	var model: MeshInstance3D = near.find_child(BENCH_MODEL, true, false) as MeshInstance3D
 	if model == null:
 		push_error("BenchCouple: no '%s' in the map" % BENCH_MODEL)
 	else:
+		global_transform = model.global_transform
 		var bench: MeshInstance3D = MeshInstance3D.new()
 		bench.name = "Bench"
 		bench.mesh = model.mesh
 		for surface: int in model.mesh.get_surface_count():
 			bench.set_surface_override_material(surface, model.get_active_material(surface))
 		add_child(bench)
+		model.get_parent().remove_child(model)
+		model.queue_free()
 	var box: BoxShape3D = BoxShape3D.new()
 	box.size = SOLID
 	var solid: CollisionShape3D = CollisionShape3D.new()
@@ -163,38 +171,37 @@ func _on_said(speaker: String, _text_key: String) -> void:
 ## Host, every step of the first ride.
 func overhear(team: Array[Player], narrator: StoryNarrator, delta: float) -> void:
 	_since += delta
-	if said in [1, 2] and not team.any(_is_near):
+	if said == 0:
+		if team.any(func(player: Player) -> bool: return player.global_position.distance_to(global_position) < HEARD_FROM):
+			_say_next(team, narrator)
+		return
+	if said >= LINES:
+		return
+	if not team.any(_is_near):
 		# They died or were moved away: nobody is there to hear the rest.
 		said = LINES
 		_since = INF
-		return
-	match said:
-		0:
-			if team.any(func(player: Player) -> bool: return player.global_position.distance_to(global_position) < HEARD_FROM):
-				_next()
-				narrator.say(BATARKHAN, "BC_AGAIN", BATARKHAN_COLOUR)
-		1:
-			if _since >= ANSWER_AFTER:
-				said += 1
-				narrator.say(KARINA, "BC_LATER", KARINA_COLOUR)
-		2:
-			if _since >= REMARK_AFTER:
-				said += 1
-				narrator.player_line("BC_WONDER", global_position, _who_wonders(team))
+	elif _since >= float(TALK[said - 1][2]):
+		_say_next(team, narrator)
 
 
-func _next() -> void:
+func _say_next(team: Array[Player], narrator: StoryNarrator) -> void:
+	if said < TALK.size():
+		var speaker: String = TALK[said][0]
+		narrator.say(speaker, str(TALK[said][1]), BATARKHAN_COLOUR if speaker == BATARKHAN else KARINA_COLOUR)
+	else:
+		narrator.player_line(REMARK, global_position, _who_wonders(team))
 	said += 1
 	_since = 0.0
 
 
 func _is_near(player: Player) -> bool:
-	return player.global_position.distance_to(global_position) < REMARK_WITHIN
+	return player.global_position.distance_to(global_position) < EARSHOT
 
 
 ## Their lines are on the screen now: one subtitle wipes out the other, so the friend holds his tongue.
 func is_heard() -> bool:
-	return said in [1, 2] or (said == LINES and _since < REMARK_AFTER + READ_SECONDS)
+	return (said > 0 and said < LINES) or (said == LINES and _since < READ_SECONDS)
 
 
 ## One of Timur, Alina and Danil who was near; with none of them it is whoever is nearest.

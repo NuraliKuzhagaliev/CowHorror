@@ -26,6 +26,15 @@ const HIPS_STAND: float = 1.1
 const HIPS_WALK: float = 1.0
 const HIPS_RUN: float = 0.94
 const HIPS_FOLDED: float = 0.6
+## On all fours: the knees and the hands on the ground, the back flat under a ceiling of 1.1 m (0.73 of the model).
+const HIPS_CRAWL: float = 0.46
+const CRAWL_BACK: float = -0.34
+const CRAWL_LEAN: float = 1.5
+const CRAWL_STEP: float = 0.2
+const CRAWL_SHARE: float = 0.6
+const CRAWL_LIFT: float = 0.07
+const KNEE: float = 0.07
+const PALM: float = 0.05
 const FOOT_APART: float = 0.1
 const ANKLE: float = 0.088
 ## The middle of the shoulder somebody lies on, above the joint.
@@ -42,6 +51,10 @@ const GRIP_THUMB: Vector3 = Vector3(-0.45, 1.0, -0.2)
 var speed: float = 0.0
 ## 0 upright, 1 folded as low as he goes.
 var stoop: float = 0.0
+## 0 on his feet, 1 on all fours.
+var crawl: float = 0.0
+## 0 to 1: starved and bent, and something pulls at him now and then.
+var gaunt: float = 0.0
 ## 0 to 1: the left arm lies over somebody on the shoulder.
 var carry: float = 0.0
 ## 0 to 1: the hands are at `reach_at` (both, or only the left one).
@@ -65,7 +78,8 @@ var effort: float = 0.0
 ## Where in the cycle he is, 0 to 1; the left foot comes down at 0, the right one at 0.5.
 var phase: float = 0.0
 
-## After the last pose, in the skeleton's space: the shoulder, the hands, the head.
+## After the last pose, in the skeleton's space: the hips, the shoulder, the hands, the head.
+var hips_out: Vector3 = Vector3(0.0, 1.1, 0.0)
 var seat_out: Vector3 = Vector3(0.15, 1.85, 0.0)
 var hand_out: Array[Vector3] = [Vector3(0.42, 1.05, 0.02), Vector3(-0.42, 1.05, 0.02)]
 var head_out: Vector3 = Vector3(0.0, 1.93, 0.0)
@@ -75,6 +89,10 @@ var wrist_out: Vector3 = Vector3(0.42, 1.1, 0.02)
 var throat_out: Vector3 = Vector3(0.42, 1.0, 0.1)
 
 var _time: float = 0.0
+## A twitch of the head and shoulders: how it is turned, how long it lasts, when the next one comes.
+var _twitch: Vector3 = Vector3.ZERO
+var _twitch_left: float = 0.0
+var _twitch_in: float = 0.5
 var _bones: Dictionary[StringName, int] = {}
 var _rest: Array[Transform3D] = []
 var _parents: PackedInt32Array = []
@@ -91,6 +109,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		_read(skeleton)
 	_time += delta
 	_advance(delta)
+	_jerk(delta)
 	_pose()
 	for index: int in _rest.size():
 		skeleton.set_bone_global_pose(index, Transform3D(_turn[index] * _rest[index].basis, _at[index]))
@@ -111,7 +130,8 @@ func run_share() -> float:
 
 
 func stride_length() -> float:
-	return minf(STRIDE_BASE + STRIDE_PER_SPEED * speed, STRIDE_MAX) * lerpf(1.0, 0.8, stoop)
+	var upright_one: float = minf(STRIDE_BASE + STRIDE_PER_SPEED * speed, STRIDE_MAX) * lerpf(1.0, 0.8, stoop)
+	return lerpf(upright_one, 2.0 * CRAWL_STEP / CRAWL_SHARE, crawl)
 
 
 ## The share of a cycle a foot is on the ground: over a half he walks, under a half he flies between the steps.
@@ -129,6 +149,18 @@ func _advance(delta: float) -> void:
 		foot_down.emit(LEFT)
 	elif before < 0.5 and phase >= 0.5:
 		foot_down.emit(RIGHT)
+
+
+## Starved, he does not move evenly: the head and the shoulders are thrown aside for a moment and are back at once.
+func _jerk(delta: float) -> void:
+	_twitch_left -= delta
+	_twitch_in -= delta * gaunt
+	if _twitch_in <= 0.0:
+		_twitch_in = randf_range(0.25, 1.9)
+		_twitch_left = randf_range(0.05, 0.13)
+		_twitch = Vector3(randf_range(-0.25, 0.35), randf_range(-0.6, 0.6), randf_range(-0.5, 0.5))
+	elif _twitch_left <= 0.0:
+		_twitch = Vector3.ZERO
 
 
 # ---- the pose ------------------------------------------------------------------------------------------------
@@ -149,6 +181,7 @@ func _pose() -> void:
 		_pose_arm(side, going, run, breath)
 	seat_out = _joint("upper_arm.L") + _turn[_bones[&"chest"]] * SEAT_ABOVE
 	head_out = _joint("head")
+	hips_out = _joint("hips")
 
 
 func _pose_trunk(going: float, run: float, over_left: float, breath: float) -> void:
@@ -160,19 +193,24 @@ func _pose_trunk(going: float, run: float, over_left: float, breath: float) -> v
 	var step: float = cos(TAU * phase) * going
 	var hip_turn: float = -step * lerpf(0.14, 0.2, run)
 	var hip_drop: float = -cos(over_left) * lerpf(0.055, 0.04, run) * going
-	var lean: float = lerpf(0.02, lerpf(0.05, 0.25, run), going) + stoop * 0.42
+	var lean: float = lerpf(0.02, lerpf(0.05, 0.25, run), going) + stoop * 0.42 + gaunt * 0.1
+	var on_feet: Vector3 = Vector3(sway, height, _rest[_bones[&"hips"]].origin.z - stoop * 0.16 - lean * 0.12)
+	var on_knees: Vector3 = Vector3(sway * 0.6, HIPS_CRAWL + absf(step) * 0.015 + breath * 0.004, CRAWL_BACK)
 	_set_hips(
-		Vector3(sway, height, _rest[_bones[&"hips"]].origin.z - stoop * 0.16 - lean * 0.12),
-		Basis(Vector3.UP, hip_turn) * Basis(Vector3.BACK, hip_drop) * Basis(Vector3.RIGHT, lean)
+		on_feet.lerp(on_knees, crawl),
+		Basis(Vector3.UP, hip_turn) * Basis(Vector3.BACK, hip_drop) * Basis(Vector3.RIGHT, lerpf(lean, CRAWL_LEAN, crawl))
 	)
 	# He walks hunched; the shoulders turn against the hips.
-	var hunch: float = (lerpf(0.1, 0.13, run) + effort * 0.05 + reach * 0.08) * (1.0 - upright) - 0.05 * upright
+	var hunch: float = (lerpf(0.1, 0.13, run) + effort * 0.05 + reach * 0.08 + gaunt * 0.13) * (1.0 - upright) - 0.05 * upright
+	# On all fours the back is level and winds from side to side.
+	var level: float = 1.0 - crawl
 	var counter: float = step * lerpf(0.13, 0.2, run) + step * 0.14 * run
-	_bend("spine", Basis(Vector3.UP, counter * 0.5) * Basis(Vector3.BACK, -hip_drop * 0.6) * Basis(Vector3.RIGHT, hunch + stoop * 0.42))
-	_bend("chest", Basis(Vector3.UP, counter * 0.6 - carry * 0.1) * Basis(Vector3.BACK, -hip_drop * 0.6 - carry * 0.07) * Basis(Vector3.RIGHT, hunch + breath * 0.025 * (1.0 + effort) + stoop * 0.4))
+	_bend("spine", Basis(Vector3.UP, counter * 0.5) * Basis(Vector3.BACK, -hip_drop * 0.6 + step * 0.14 * crawl) * Basis(Vector3.RIGHT, (hunch + stoop * 0.42) * level + 0.05 * crawl))
+	_bend("chest", Basis(Vector3.UP, counter * 0.6 - carry * 0.1) * Basis(Vector3.BACK, -hip_drop * 0.6 - carry * 0.07 + step * 0.14 * crawl + _twitch.z * 0.3) * Basis(Vector3.RIGHT, (hunch + stoop * 0.4) * level + breath * 0.025 * (1.0 + effort)))
 	# The face stays where he goes, whatever the trunk does; a little to one side, as if he listened.
 	var trunk: Basis = _turn[_bones[&"chest"]]
-	var ahead: Basis = Basis(Vector3.UP, look_yaw) * Basis(Vector3.RIGHT, 0.12 - look_pitch) * Basis(Vector3.BACK, 0.09 + 0.03 * sin(_time * 0.8))
+	var ahead: Basis = Basis(Vector3.UP, look_yaw + _twitch.y) * Basis(Vector3.RIGHT, 0.12 - look_pitch + _twitch.x + 0.8 * crawl)
+	ahead *= Basis(Vector3.BACK, 0.09 + 0.12 * gaunt + 0.03 * sin(_time * 0.8) + _twitch.z)
 	var neck: Basis = Basis(trunk.get_rotation_quaternion().slerp(ahead.get_rotation_quaternion(), 0.45))
 	_set_turn("neck", neck)
 	_set_turn("head", Basis(trunk.get_rotation_quaternion().slerp(ahead.get_rotation_quaternion(), 0.9)))
@@ -218,10 +256,34 @@ func _pose_leg(side: int, going: float, run: float, share: float) -> void:
 	var ankle: Vector3 = stand.lerp(Vector3(out * apart, path.y, path.z), going)
 	var knees_out: float = 0.12 + stoop * 0.35
 	var knee: Vector3 = solve(_at[thigh], ankle, Vector3(out * knees_out, 0.0, 1.0), _length(thigh, _bones[StringName("shin." + tag)]), _length(_bones[StringName("shin." + tag)], foot))
+	if crawl > 0.0:
+		var low: Vector3 = _knee_on_ground(side, going)
+		knee = knee.lerp(low, crawl)
+		ankle = ankle.lerp(low + Vector3(-out * 0.12, 0.02, -0.48), crawl)
 	_aim(thigh, _bones[StringName("shin." + tag)], knee)
 	_aim(_bones[StringName("shin." + tag)], foot, ankle)
 	_follow(foot)
-	_turn[foot] = Basis(Vector3.UP, out * 0.12) * Basis(Vector3.RIGHT, path.w * going)
+	# On all fours the soles look back.
+	_turn[foot] = Basis(Vector3.UP, out * 0.12) * Basis(Vector3.RIGHT, lerpf(path.w * going, 1.35, crawl))
+
+
+## Along his way and over the ground of a knee or a hand at this part of its cycle (x along, y up).
+static func creep(part: float) -> Vector2:
+	if part < CRAWL_SHARE:
+		return Vector2(lerpf(CRAWL_STEP, -CRAWL_STEP, part / CRAWL_SHARE), 0.0)
+	var swing: float = (part - CRAWL_SHARE) / (1.0 - CRAWL_SHARE)
+	return Vector2(lerpf(-CRAWL_STEP, CRAWL_STEP, smoothstep(0.0, 1.0, swing)), sin(PI * swing) * CRAWL_LIFT)
+
+
+## The knee lies on the ground, as far out as the length of the thigh wants it.
+func _knee_on_ground(side: int, going: float) -> Vector3:
+	var out: float = 1.0 if side == LEFT else -1.0
+	var hip: Vector3 = _at[_bones[StringName("thigh." + SIDES[side])]]
+	var step: Vector2 = creep(fposmod(phase + (0.0 if side == LEFT else 0.5), 1.0)) * going
+	var high: float = KNEE + step.y
+	var thigh: float = _length(_bones[&"thigh.L"], _bones[&"shin.L"])
+	var flat: float = sqrt(maxf(thigh * thigh - (hip.y - high) * (hip.y - high), 0.0))
+	return Vector3(hip.x + out * sqrt(maxf(flat * flat - step.x * step.x, 0.0)), high, hip.z + step.x)
 
 
 func _pose_arm(side: int, going: float, run: float, breath: float) -> void:
@@ -237,6 +299,8 @@ func _pose_arm(side: int, going: float, run: float, breath: float) -> void:
 	var chest: Basis = _turn[_bones[&"chest"]]
 	# Against the leg of the same side, a moment late.
 	var beat: float = -cos(TAU * (phase - 0.04) + (0.0 if side == LEFT else PI)) * going
+	# Starved he throws them.
+	beat = lerpf(beat, signf(beat) * sqrt(absf(beat)), gaunt * 0.6)
 	var swing: float = beat * lerpf(0.36, 0.85, run) + lerpf(0.06, -0.05, run)
 	var bend: float = lerpf(0.28, 1.35, run) + beat * lerpf(0.12, 0.35, run)
 	var wide: float = lerpf(0.2, 0.3, run) + stoop * 0.12
@@ -260,6 +324,12 @@ func _pose_arm(side: int, going: float, run: float, breath: float) -> void:
 	if side == RIGHT and show_light > 0.0:
 		wrist = wrist.lerp(_at[upper] + LIGHT_AT, show_light)
 		elbow = elbow.lerp(_at[upper] + Vector3(-0.2, -0.25, 0.1), show_light)
+	if crawl > 0.0:
+		# Against the knee of the same side; the elbows stand out like a spider's.
+		var step: Vector2 = creep(fposmod(phase + (0.5 if side == LEFT else 0.0), 1.0)) * going
+		var palm: Vector3 = Vector3(_at[upper].x + out * 0.1, PALM + step.y, _at[upper].z + 0.12 + step.x)
+		wrist = wrist.lerp(palm, crawl)
+		elbow = elbow.lerp(_at[upper].lerp(palm, 0.5) + Vector3(out * 0.3, 0.2, -0.1), crawl)
 	var throttles: bool = side == LEFT and choke > 0.0
 	var grip: Basis = _grip_basis() if throttles else Basis.IDENTITY
 	if throttles:
@@ -273,7 +343,12 @@ func _pose_arm(side: int, going: float, run: float, breath: float) -> void:
 	_turn[hand] = Basis(_turn[fore].x.normalized(), -0.15 * beat) * _turn[fore]
 	if throttles:
 		_turn[hand] = Basis(_turn[hand].get_rotation_quaternion().slerp((grip * _hand_rest().transposed()).get_rotation_quaternion(), choke))
+	if crawl > 0.0:
+		var flat: Basis = _hand_axes(Vector3(-out * 0.2, -0.1, 1.0).normalized(), Vector3(-out, 0.0, 0.0))
+		var rest: Basis = _hand_axes((_rest[_bones[StringName("fingers." + tag)]].origin - _rest[hand].origin).normalized(), Vector3.BACK)
+		_turn[hand] = Basis(_turn[hand].get_rotation_quaternion().slerp((flat * rest.transposed()).get_rotation_quaternion(), crawl))
 	var curl: float = 1.15 if side == RIGHT else lerpf(0.5, 0.9, maxf(maxf(reach, carry), run))
+	curl = lerpf(curl, 0.35, crawl)
 	if throttles:
 		curl = lerpf(curl, lerpf(1.35 + 0.25 * choke_squeeze, 0.1, choke_open), choke)
 	for finger: String in ["fingers.", "thumb."]:

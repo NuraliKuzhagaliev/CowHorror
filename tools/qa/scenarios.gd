@@ -42,12 +42,10 @@ func riverside() -> void:
 	bot.log_("dismounted: %s at %s" % [bot.player().vehicle == null, bot._where()])
 	var inside: Array = _world(RiversideStory.WAY_IN.slice(0, 3))
 	await bot.go(inside, 0.9)
-	await bot.go(_world([RiversideStory.COUNTER]), 1.6)
 	bot.look_at_point(RiversideKit.to_world(RiversideStory.CASHIER_AT) + Vector3.UP * 1.5)
 	await bot.wait(0.5)
-	bot.shot("counter")
-	bot.log_("counter prompt: %s" % bot._prompt())
-	await bot.tap(&"interact")
+	bot.shot("counter_empty")
+	await _shop_and_pay(ride)
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.INSIDE, 60.0, "INSIDE (he is in the toilet)")
 	bot.look_at_point(ride.friend.global_position + Vector3.UP * 1.2)
 	await bot.wait(1.0)
@@ -65,6 +63,42 @@ func riverside() -> void:
 	_shots_while(ride, RiversideStory.Phase.TO_SKIP, 8.0, "to_skip")
 	await bot.go(_world(RiversideStory.ROUTE_ROAD.slice(1)), 2.5, false, func() -> bool: return ride.phase == RiversideStory.Phase.SKIP)
 	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 30.0, "steppe level")
+
+
+## The tape off its shelf, to the door with it, the cashier's scene, and the bill paid at the till.
+func _shop_and_pay(ride: RiversideStory) -> void:
+	var shop: AzsShop = ride.shop
+	for good: int in [ShopGoods.Good.TAPE, ShopGoods.Good.DOG_FOOD]:
+		await bot.go(_world([Vector3(1576.7, 9.2, -102.9), Vector3(1574.5, 9.2, -103.4), Vector3(1574.5, 9.2, -101.0)]), 0.5)
+		bot.look_at_point(shop.shelves[good].global_position)
+		await bot.wait(0.4)
+		bot.log_("shelf prompt: %s" % bot._prompt())
+		bot.shot("shelf")
+		await bot.tap(&"interact")
+		await bot.wait(0.5)
+	bot.log_("bill %d, tape %s" % [shop.ledger.bill(), ItemCatalog.carried(bot.player(), ItemCatalog.TAPE) != null])
+	await bot.go(_world([Vector3(1574.5, 9.2, -103.4), Vector3(1576.7, 9.2, -102.9)]), 0.5)
+	await bot.wait_for(func() -> bool: return ride._shop_step >= 3, 30.0, "Arman waits aside")
+	await bot.go(_world([Vector3(1576.7, 9.2, -99.6)]), 0.4, false, func() -> bool: return ride.phase != RiversideStory.Phase.SHOPPING)
+	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CAUGHT, 5.0, "CAUGHT")
+	for index: int in 5:
+		bot.look_at_point(ride.cashier.figure.global_position + Vector3.UP * 1.5)
+		await bot.wait(0.25 if index < 2 else 1.1)
+		bot.look_at_point(ride.cashier.figure.global_position + Vector3.UP * 1.5)
+		await bot.wait(0.05)
+		bot.shot("cashier_scare")
+	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.TALK, 8.0, "TALK")
+	await bot.wait(1.5)
+	bot.shot("cashier_talk")
+	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.PAYING, 40.0, "PAYING")
+	await bot.go(_world([Vector3(1578.6, 9.2, -98.4), AzsShop.COUNTER_SPOT]), 0.6)
+	await bot.wait_for(func() -> bool: return is_instance_valid(shop.menu), 5.0, "the till's menu")
+	await bot.wait(0.4)
+	bot.shot("till_menu")
+	if is_instance_valid(shop.menu):
+		(shop.menu.find_child("Pay", true, false) as Button).pressed.emit()
+	await bot.wait_for(func() -> bool: return ride.phase >= RiversideStory.Phase.PAID, 5.0, "PAID")
+	bot.log_("purse %d, menu open %s" % [shop.ledger.purse, is_instance_valid(shop.menu)])
 
 
 func _back_out() -> void:
@@ -97,7 +131,7 @@ func _over_the_bridge(ride: RiversideStory) -> void:
 	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2)), 1.5)
 	bot.look_at_point(RiversideKit.to_world(Vector3(1503.8, 9.5, -7.0)))
 	var collapse: BridgeCollapse = bot.level().get(&"collapse")
-	await bot.wait_for(func() -> bool: return collapse.is_way_back_gone, 40.0, "the way back falls")
+	await bot.wait_for(func() -> bool: return collapse.is_way_back_gone(), 40.0, "the way back falls")
 	for i: int in 5:
 		await bot.wait(0.6)
 		bot.shot("bridge_falls")
@@ -755,20 +789,19 @@ func net_bridge() -> void:
 		# He dawdles on the narrow edge: it must hold.
 		await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2, 6)), 1.2)
 		await bot.wait(12.0)
-		bot.log_("waited on the edge: way back gone %s, at %s" % [collapse.is_way_back_gone, RiversideKit.to_model(bot.player().global_position)])
+		bot.log_("waited on the edge: way back gone %s, at %s" % [collapse.is_way_back_gone(), RiversideKit.to_model(bot.player().global_position)])
 		await bot.go(_world(RiversideStory.ROUTE_OVER.slice(6, 10)), 1.5)
 	else:
 		await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2, 10)), 1.5)
-		bot.log_("host is over: way back gone %s" % collapse.is_way_back_gone)
+		bot.log_("host is over: way back gone %s" % collapse.is_way_back_gone())
 	bot.look_at_point(RiversideKit.to_world(Vector3(1503.8, 9.5, -7.0)))
-	await bot.wait_for(func() -> bool: return collapse.is_way_back_gone, 70.0, "the way back falls")
+	await bot.wait_for(func() -> bool: return collapse.is_way_back_gone(), 70.0, "the way back falls")
 	await bot.wait(4.0)
 	bot.shot("net_bridge")
-	var shown: int = collapse.pieces().filter(func(piece: Node3D) -> bool: return piece.visible).size()
 	var near: int = 0
 	for node: Node in bot.get_tree().get_nodes_in_group(&"vehicles"):
 		near += 1 if RiversideKit.to_model((node as Node3D).global_position).z > 10.0 else 0
-	bot.log_("BRIDGE %s: gone %s, pieces still shown %d of %d, bikes on this side %d" % [bot.role, collapse.is_way_back_gone, shown, collapse.pieces().size(), near])
+	bot.log_("BRIDGE %s: gone %s, state %d, bikes on this side %d" % [bot.role, collapse.is_way_back_gone(), collapse.state, near])
 	await bot.wait(4.0)
 
 
@@ -922,11 +955,13 @@ func _look_round(name_: String, turn: float, up: float) -> void:
 
 # ---- chapter 2: the farm --------------------------------------------------------------------------------
 
-func _farm_begin() -> void:
+## The part under the farm is a stretch of its own (`farm_under`): the others go from the last part to the start.
+func _farm_begin(with_under: bool = false) -> void:
 	await bot.click("MENU_SOLO")
 	await bot.wait(1.0)
 	bot.main.call(&"_start_chapter", 2)
 	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory, 60.0, "farm level")
+	(bot.story() as FarmsteadStory).has_underground = with_under
 	await bot.wait(3.0)
 	bot.shot("farm_start")
 
@@ -990,7 +1025,15 @@ func _farm_use(what: String, at: Vector3, done: Callable, seconds: float) -> boo
 		bot.shot("no_prompt_" + what.to_snake_case())
 		return false
 	bot.key(&"interact", true)
+	await bot.wait(0.4)
+	if not bool(done.call()) and not Input.is_action_pressed(&"interact"):
+		# The system lets go of every key when the focus moves between windows.
+		bot.log_("%s: the key was let go by itself, pressed again" % what)
+		bot.key(&"interact", false)
+		bot.key(&"interact", true)
 	var ok: bool = await bot.wait_for(done, seconds, what)
+	if not ok:
+		bot.log_("%s: key held=%s" % [what, Input.is_action_pressed(&"interact")])
 	bot.key(&"interact", false)
 	await bot.wait(0.3)
 	if not ok:
@@ -1136,6 +1179,157 @@ func _board(truck: PickupTruck) -> void:
 
 func _blind_farmer() -> void:
 	(bot.level().get(&"hunters") as FarmHunters).farmer.is_out_of_play = func(_peer: int) -> bool: return true
+
+
+## Every part is in: he takes the team; the dream is cut short by the host, the bolt, the grate and the tunnels are
+## worked with real keys, the key is pulled off his belt from behind and turned in the lock.
+func farm_under() -> void:
+	await _farm_begin(true)
+	_fill_truck(Vector3(91.0, 0.3, -67.0))
+	await _be_taken()
+	await _leave_basement()
+	await _fetch_key()
+
+
+## The same with two players. arg role=host|join. The host is taken with the other, wakes first and opens both cages.
+func farm_under_net() -> void:
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() != null and bot.player() != null, 60.0, "a level on both")
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	await bot.wait(6.0)
+	if bot.role == "host":
+		bot.main.call(&"_go_to_level", FarmsteadStory.LEVEL_INDEX)
+	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory and bot.player() != null, 60.0, "farm on both")
+	await bot.wait(4.0)
+	if bot.role == "host":
+		_fill_truck(Vector3(91.0, 0.3, -67.0))
+	else:
+		bot.teleport(Vector3(88.0, 0.3, -72.5))
+	await _be_taken()
+	if bot.role == "host":
+		await _leave_basement()
+		await _fetch_key()
+		return
+	var cages: FarmCages = bot.level().get(&"cages") as FarmCages
+	await bot.wait_for(func() -> bool: return not bot.player().is_asleep, 60.0, "woken")
+	bot.log_("awake, held %s at %s" % [cages.inside, bot._where()])
+	await bot.wait(1.0)
+	bot.shot("awake")
+	await bot.wait_for(func() -> bool: return (bot.level().get(&"under") as FarmUnderground).grate_open, 90.0, "the grate is off here too")
+	bot.look_at_point(FarmUnderground.GRATE_POINT)
+	await bot.wait(1.0)
+	bot.shot("grate")
+	await bot.wait_for(func() -> bool: return (bot.level().get(&"under") as FarmUnderground).belt.at == UndergroundRules.KeyAt.TAKEN, 240.0, "the key is off the belt here too")
+	bot.log_("key %s, asleep %s" % [(bot.level().parts["pickup_keys"] as WorldItem).holder_id, bot.player().is_asleep])
+	await bot.wait(20.0)
+
+
+func _fill_truck(stand: Vector3) -> void:
+	var story: FarmsteadStory = bot.story() as FarmsteadStory
+	var pickup: FarmPickup = bot.level().get(&"pickup") as FarmPickup
+	story._begin_search(FarmHunters.REST_AT)
+	pickup._apply_uncovered.rpc()
+	bot.teleport(stand)
+	for step: int in FarmPickup.POINTS:
+		pickup._apply_step.rpc(step)
+
+
+func _be_taken() -> void:
+	var carry: FarmCarry = bot.level().get(&"carry") as FarmCarry
+	var cages: FarmCages = bot.level().get(&"cages") as FarmCages
+	var me: int = bot.multiplayer.get_unique_id()
+	bot.look_at_point(FarmPickup.AT + Vector3.UP)
+	await bot.wait(1.5)
+	bot.shot("dark")
+	var farmer: FarmsteadFarmer = (bot.level().get(&"hunters") as FarmHunters).farmer
+	for second: int in 60:
+		if carry.holds(me) or bot.player().is_asleep:
+			break
+		if second % 2 == 0:
+			bot.log_("he %s %s active=%s quarry=%s speed %.1f" % [farmer.global_position.snapped(Vector3.ONE * 0.1),
+				Zorka.State.keys()[farmer.state], farmer.is_active, farmer.quarry != null, farmer.velocity.length()])
+			for index: int in farmer.get_slide_collision_count():
+				var hit: KinematicCollision3D = farmer.get_slide_collision(index)
+				if absf(hit.get_normal().y) < 0.7 and hit.get_collider() is Node:
+					bot.log_("  against %s at %s, breaking=%s" % [bot.level().get_path_to(hit.get_collider() as Node), hit.get_position().snapped(Vector3.ONE * 0.1), farmer._breaking])
+		await bot.wait(1.0)
+	bot.log_("he has me: carried=%s asleep=%s" % [carry.holds(me), bot.player().is_asleep])
+	for index: int in 9:
+		if not carry.holds(me):
+			break
+		bot.shot("taken_%d" % index)
+		await bot.wait(1.0)
+	await bot.wait_for(func() -> bool: return bot.player().is_asleep, 60.0, "asleep")
+	await bot.wait(3.0)
+	bot.shot("dream")
+	bot.log_("held %s, %s" % [cages.inside, bot._where()])
+
+
+## Host: wakes, shakes the bolt loose, opens the others, pulls the grate off and creeps out.
+func _leave_basement() -> void:
+	var story: FarmsteadStory = bot.story() as FarmsteadStory
+	var cages: FarmCages = bot.level().get(&"cages") as FarmCages
+	var under: FarmUnderground = bot.level().get(&"under") as FarmUnderground
+	await bot.wait_for(func() -> bool: return story.phase == FarmsteadStory.Phase.BASEMENT, 90.0, "BASEMENT")
+	_blind_farmer()
+	await bot.wait(1.0)
+	cages.dreams.wake(1)
+	await bot.wait(3.0)
+	bot.shot("cage")
+	await bot.tap_key(_key_of(&"flashlight"))
+	await bot.wait(0.5)
+	bot.shot("cage_torch")
+	var mine: int = cages.inside.get(1, FarmCages.COUNT)
+	var bolt: Vector3 = cages.door_at(mine) + Vector3(0.5, 1.1, -0.16)
+	await _farm_use("the bolt from inside", bolt, func() -> bool: return not cages.inside.has(1), FarmCages.PRY_SECONDS + 3.0)
+	for peer: int in cages.inside.keys():
+		var other: int = cages.inside[peer]
+		await _farm_go(cages.door_at(mine) + Vector3(0.5, 0.1, 1.3), 0.6)
+		await _farm_go(cages.door_at(other) + Vector3(0.5, 0.1, 1.3), 0.6)
+		await _farm_use("a friend's bolt", cages.door_at(other) + Vector3(0.5, 1.1, 0.26), func() -> bool: return not cages.inside.has(peer), FarmCages.OPEN_SECONDS + 3.0)
+	bot.shot("basement")
+	await _farm_go(Vector3(79.6, -2.9, -88.55), 0.5)
+	bot.shot("vent")
+	await _farm_use("the grate", FarmUnderground.GRATE_POINT, func() -> bool: return under.grate_open, UndergroundRules.GRATE_SECONDS + 3.0)
+	bot.shot("vent_open")
+	await bot.tap_key(_key_of(&"crouch"))
+	await bot.wait(0.5)
+	await _farm_go(Vector3(76.15, -2.95, -86.0), 0.5)
+	bot.shot("tunnel")
+	await _farm_go(Vector3(77.6, -2.9, -71.5), 0.6)
+	await bot.tap_key(_key_of(&"crouch"))
+	bot.shot("shelter")
+	await _farm_go(Vector3(78.0, 0.0, -79.4), 0.8)
+	await bot.wait_for(func() -> bool: return story.phase == FarmsteadStory.Phase.KEY, 5.0, "KEY")
+	bot.shot("out")
+
+
+## Host: he is sent to look at a cage of the barn; the key is pulled from behind and brought back to the truck.
+func _fetch_key() -> void:
+	var story: FarmsteadStory = bot.story() as FarmsteadStory
+	var cages: FarmCages = bot.level().get(&"cages") as FarmCages
+	var under: FarmUnderground = bot.level().get(&"under") as FarmUnderground
+	var farmer: FarmsteadFarmer = (bot.level().get(&"hunters") as FarmHunters).farmer
+	await bot.wait_for(func() -> bool: return farmer.state == Zorka.State.PATROL, 30.0, "he walks")
+	var gate: Vector3 = cages.gates()[1]
+	farmer.activate(gate + Vector3(0.0, 0.1, 6.0))
+	bot.teleport(gate + Vector3(1.5, 0.2, 7.0))
+	farmer.check_cage(gate, 25.0)
+	await bot.wait_for(farmer.is_checking, 20.0, "he looks at the bolt")
+	bot.shot("he_checks")
+	await _farm_go(farmer.to_global(Vector3(0.0, 0.1, 1.5)), 0.4)
+	for index: int in 5:
+		bot.look_at_point(under.belt._touch.global_position)
+		await bot.wait(0.1)
+	bot.log_("at his back: prompt %s" % bot._prompt())
+	bot.shot("belt")
+	await bot.tap(&"interact")
+	await bot.wait_for(func() -> bool: return under.belt.at == UndergroundRules.KeyAt.TAKEN, 3.0, "the key is mine")
+	bot.shot("got_it")
+	bot.teleport(Vector3(91.0, 0.3, -67.0))
+	await _farm_step(FarmsteadRules.Step.KEYS)
+	await bot.wait_for(func() -> bool: return story.phase == FarmsteadStory.Phase.START, 5.0, "START")
+	bot.log_("checkpoint %s" % CheckpointService.current.last.get("checkpoint_id", ""))
 
 
 ## Only the way out, everything already repaired.
@@ -1899,10 +2093,6 @@ func _net_choke(host_is_caught: bool) -> void:
 	bot.shot("blue")
 	_check("drained", float(choke._skins[0].get_shader_parameter(&"drained")) > 0.6)
 	_check("in_the_hand", choke.throat_place().distance_to(farmer.global_transform * farmer.rig().throat()) < 0.15, "%.2f" % choke.throat_place().distance_to(farmer.global_transform * farmer.rig().throat()))
-	await bot.wait_for(func() -> bool: return choke.into(FarmChoke.Stage.WORDS) > 2.0, 15.0, "words")
-	bot.shot("words")
-	_check("listener", choke.listener == (1 if not host_is_caught else Net.registry.entries.keys().filter(func(id: int) -> bool: return id != 1)[0]), str(choke.listener))
-	_check("said", farmer.throat.heard.has("words"), str(farmer.throat.heard))
 	await bot.wait_for(func() -> bool: return not carry.is_on(), 15.0, "over")
 	await bot.wait(0.2)
 	# Two players: half the team is dead, so the other one follows soon (`DeathDirector`).

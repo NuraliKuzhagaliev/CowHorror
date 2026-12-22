@@ -5,6 +5,8 @@ extends Node3D
 
 ## Host only: this player was heard this far away, in metres. NoiseSystem will use it (Stage 4).
 signal heard(radius: float)
+## Host only: this player spoke this loudly (0 to 1), whatever their mic detection setting: a voice wakes a sleeper.
+signal spoke(level: float)
 
 const ACTION: StringName = &"push_to_talk"
 ## The walkie-talkie key (B): talks through the handset in any slot (docs/story/NEW_MECHANICS.md M14).
@@ -29,6 +31,10 @@ const MAX_PACKETS_PER_SECOND: int = 40
 
 ## The viewer's own microphone level, for the meter (0 to 1).
 static var own_level: float = 0.0
+## Set while the viewer sleeps (DreamDirector): their microphone is shut, and what the others say goes to this function
+## (peer, frames, where they stand) instead of their mouths.
+static var is_asleep: bool = false
+static var sleeping_ears: Callable = Callable()
 
 ## True while this player's voice is coming in or going out.
 var is_talking: bool = false
@@ -181,7 +187,7 @@ func _can_use_walkie() -> bool:
 
 func _wants_to_record() -> bool:
 	# Alone there is nobody to talk to, so the microphone stays off.
-	if multiplayer.get_peers().is_empty():
+	if multiplayer.get_peers().is_empty() or is_asleep:
 		return false
 	if _walkie_down:
 		return true
@@ -226,6 +232,8 @@ func _send() -> void:
 		_gate_open = TAIL_SECONDS
 	is_talking = true
 	_receive.rpc(data, int(Settings.mic_detection))
+	if multiplayer.is_server():
+		spoke.emit(own_level)
 	if multiplayer.is_server() and Settings.mic_detection != Settings.MicDetection.OFF:
 		heard.emit(noise_radius(own_level) * detection_scale(Settings.mic_detection))
 
@@ -243,9 +251,13 @@ func _receive(data: PackedByteArray, detection: int) -> void:
 		_speaker.get_stream_playback() as AudioStreamGeneratorPlayback
 	)
 	var frames: PackedVector2Array = pcm_to_frames(sound)
-	if playback != null and not frames.is_empty():
+	if sleeping_ears.is_valid():
+		sleeping_ears.call(get_multiplayer_authority(), frames, global_position)
+	elif playback != null and not frames.is_empty():
 		playback.push_buffer(frames.slice(0, playback.get_frames_available()))
 	if not frames.is_empty():
 		WalkieHub.ensure(get_tree()).deliver_voice(get_multiplayer_authority(), global_position, frames)
+	if multiplayer.is_server() and not frames.is_empty():
+		spoke.emit(loudness(sound))
 	if multiplayer.is_server() and detection != Settings.MicDetection.OFF and not frames.is_empty():
 		heard.emit(noise_radius(loudness(sound)) * detection_scale(detection))

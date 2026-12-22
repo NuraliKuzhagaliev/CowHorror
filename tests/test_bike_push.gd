@@ -177,7 +177,7 @@ func test_the_bike_gets_along_the_narrow_edge_while_it_breaks() -> void:
 		assert_eq(next, route.size(), "bike on side %d stuck at %s" % [_push(0).side, player.global_position])
 		_push(0).release()
 		player.free()
-	assert_true(_level.collapse.has_fallen, "the edge broke on the way")
+	assert_true(_level.collapse.is_down(), "the edge broke on the way")
 
 
 ## Breadth-first search on a 0.25 m grid with the body's capsule and the bike's box, both facing along the bridge.

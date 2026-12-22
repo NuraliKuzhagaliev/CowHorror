@@ -1,70 +1,6 @@
 extends GutTest
-## The end of chapter 2: the cow comes into the farm, kills the farmer, eats him and becomes S4
-## (`FarmsteadScenes.COW_VS_FARMER`, `CowFarmerBeats`, `CowFarmerFight`).
-
-const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
-const GATE: Vector3 = Vector3(140.0, 0.0, -70.0)
-const TRUCK: Vector3 = Vector3(160.0, 0.0, -70.0)
-
-var _scenes_before: bool = false
-
-
-func before_each() -> void:
-	_scenes_before = CutscenePlayer.enabled
-	FarmsteadScenes.register()
-
-
-func after_each() -> void:
-	CutscenePlayer.enabled = _scenes_before
-
-
-func _scene() -> CutsceneScript:
-	return CutsceneLibrary.build(FarmsteadScenes.COW_VS_FARMER, {"gate": GATE, "truck": TRUCK})
-
-
-func test_the_scene_is_registered_takes_the_camera_and_can_be_skipped() -> void:
-	var scene: CutsceneScript = _scene()
-	assert_not_null(scene)
-	assert_true(scene.takes_camera)
-	assert_true(scene.skippable, "everybody holding the key may skip it")
-	assert_between(scene.duration(), 25.0, 40.0, "short enough to sit through")
-
-
-func test_every_peer_builds_the_same_scene_from_the_same_arguments() -> void:
-	assert_eq(_scene().signature(), _scene().signature())
-
-
-func test_the_real_farmer_and_cow_are_hidden_even_when_skipped() -> void:
-	var hidden: Dictionary[String, bool] = {}
-	for step: CutsceneStep in _scene().steps:
-		if step.kind == CutsceneStep.WORLD and step.keep_on_skip and str(step.args["property"]) == "visible":
-			hidden[str(step.args["node"])] = not bool(step.args["value"])
-	assert_true(hidden.get(FarmsteadScenes.FARMER_NODE, false), "he is eaten")
-	assert_true(hidden.get(FarmsteadScenes.COW_NODE, false), "the corn cow is not seen twice")
-
-
-func test_it_ends_in_black_before_the_chapter_changes() -> void:
-	var scene: CutsceneScript = _scene()
-	var black_at: float = INF
-	for step: CutsceneStep in scene.steps:
-		if step.kind == CutsceneStep.FADE and is_equal_approx(float(step.args["alpha"]), 1.0):
-			black_at = minf(black_at, step.end_time())
-	assert_lt(black_at, scene.duration(), "black before it ends")
-	assert_gt(black_at, CowFarmerBeats.NEW_BODY, "after she is in her new body")
-
-
-func test_every_sound_of_the_scene_exists() -> void:
-	var count: int = 0
-	for step: CutsceneStep in _scene().steps:
-		if step.kind != CutsceneStep.SOUND:
-			continue
-		var source: String = str(step.args["source"])
-		count += 1
-		if source.begins_with("res://"):
-			assert_true(ResourceLoader.exists(source), source)
-		else:
-			assert_not_null(Sfx.stream(source), source)
-	assert_gt(count, 20, "her steps, the blows, the gulps and the change are all heard")
+## The figures of the fight between the cow and the farmer (`CowFarmerBeats`, `CowFarmerFight`); what of it the team sees
+## at the end of chapter 2 is in test_farm_finale.gd.
 
 
 func test_the_beats_ease_between_keys() -> void:
@@ -99,7 +35,7 @@ func test_he_is_all_the_way_in_when_he_is_gone() -> void:
 
 
 func test_the_figures_end_with_her_in_her_last_body_and_him_gone() -> void:
-	var fight: CowFarmerFight = add_child_autofree(CowFarmerFight.make({})) as CowFarmerFight
+	var fight: CowFarmerFight = add_child_autofree(CowFarmerFight.new()) as CowFarmerFight
 	fight.set_process(false)
 	var t: float = 0.0
 	var cut_seen: bool = false
@@ -114,25 +50,3 @@ func test_the_figures_end_with_her_in_her_last_body_and_him_gone() -> void:
 	for limb: FleshTentacle in fight.legs + fight.arms:
 		assert_false(limb.visible, "the flesh limbs went back into her")
 
-
-func test_the_end_of_the_chapter_plays_the_fight_and_the_farmer_stays_gone() -> void:
-	CutscenePlayer.enabled = true
-	add_child_autofree(NoiseSystem.new())
-	add_child_autofree(DeathDirector.new())
-	add_child_autofree(Notebook.new())
-	var level: Node3D = add_child_autofree(LEVEL.instantiate())
-	await wait_physics_frames(2)
-	var story: FarmsteadStory = level.story as FarmsteadStory
-	story._finish()
-	var player: CutscenePlayer = CutscenePlayer.ensure(level)
-	assert_true(player.is_running)
-	assert_eq(player.scene_id, FarmsteadScenes.COW_VS_FARMER)
-	await wait_process_frames(2)
-	player.force_skip()
-	await wait_process_frames(2)
-	var farmer: FarmsteadFarmer = level.hunters.farmer
-	assert_false(player.is_running)
-	assert_false(farmer.visible, "eaten")
-	assert_eq(farmer.process_mode, Node.PROCESS_MODE_DISABLED)
-	assert_eq(level.hunters.cow.process_mode, Node.PROCESS_MODE_DISABLED, "the corn cow does not come back on the clients")
-	assert_eq(story.phase, FarmsteadStory.Phase.DONE)

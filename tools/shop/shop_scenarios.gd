@@ -34,6 +34,15 @@ func _to_riverside() -> AzsShop:
 	return bot.level().get(&"shop") as AzsShop
 
 
+## The cashier's scene is over, he stands at the till; the story keeps out of the way (the scene itself: tools/qa).
+func _till_is_open(shop: AzsShop) -> void:
+	var ride: RiversideStory = bot.story() as RiversideStory
+	ride.set_physics_process(false)
+	ride.scare.skip()
+	shop.open_till(true)
+	await bot.wait(0.4)
+
+
 func _in_shop(shop: AzsShop, model_point: Vector3) -> Vector3:
 	return shop.to_global(model_point)
 
@@ -94,6 +103,18 @@ func _select_good(player: Player, good: int) -> bool:
 	return false
 
 
+## Where a customer stands for each shelf (model coordinates).
+func _stands() -> Dictionary[int, Vector3]:
+	return {
+		ShopGoods.Good.CHOCOLATE: Vector3(1580.3, 9.3, -98.3), ShopGoods.Good.SODA: Vector3(1574.95, 9.3, -105.1),
+		ShopGoods.Good.ENERGY: Vector3(1575.8, 9.3, -105.1), ShopGoods.Good.WATER: Vector3(1576.4, 9.3, -105.1),
+		ShopGoods.Good.BATTERY: Vector3(1582.35, 9.3, -98.2), ShopGoods.Good.FLASHLIGHT: Vector3(1582.8, 9.3, -98.2),
+		ShopGoods.Good.TAPE: Vector3(1574.5, 9.3, -101.0), ShopGoods.Good.DOG_FOOD: Vector3(1574.4, 9.3, -100.6),
+		ShopGoods.Good.SEEDS: Vector3(1579.0, 9.3, -100.3), ShopGoods.Good.FIRECRACKER: Vector3(1578.8, 9.3, -100.8),
+		ShopGoods.Good.FLARE: Vector3(1579.0, 9.3, -101.6),
+	}
+
+
 # ---- scenarios ----------------------------------------------------------------------------------------------
 
 ## One player: the menu, paying, the limits, taking from the shelves, eating, then on to the steppe with the goods.
@@ -104,14 +125,27 @@ func shop() -> void:
 		_result()
 		return
 	var me: Player = bot.player()
-	var start_money: int = shop_node.ledger.money_of(me.character)
+	var start_money: int = shop_node.ledger.purse
 	bot.log_("character %d starts with %d" % [me.character, start_money])
-	check(start_money == ShopGoods.money_at_start(me.character), "starting money is the character's own")
+	check(start_money == ShopGoods.START_PURSE, "the team starts with one purse")
 	bot.teleport(_in_shop(shop_node, Vector3(1576.5, 9.3, -97.6)))
 	bot.look_at_point(_in_shop(shop_node, Vector3(1574.0, 10.2, -106.0)))
 	await bot.wait(1.0)
 	bot.shot("shop_hall")
-	check(not is_instance_valid(shop_node.menu), "no menu away from the counter")
+	var stands: Dictionary[int, Vector3] = _stands()
+	# Two chocolates, a soda and batteries off the shelves, onto the bill.
+	var basket: Dictionary[int, int] = {ShopGoods.Good.CHOCOLATE: 2, ShopGoods.Good.SODA: 1, ShopGoods.Good.BATTERY: 1, ShopGoods.Good.TAPE: 1}
+	var spent: int = 0
+	for good: int in basket:
+		await _take_from(shop_node, good, stands[good], basket[good])
+		bot.shot("took_%d" % good)
+		check(_goods(me)[good] == basket[good], "took %d of %s (%d)" % [basket[good], bot.tr(ShopGoods.data(good).name_key), _goods(me)[good]])
+		spent += basket[good] * ShopGoods.PRICES[good as ShopGoods.Good]
+	check(shop_node.ledger.bill() == spent, "the bill comes to %d tg" % spent)
+	check(shop_node.shelves[ShopGoods.Good.CHOCOLATE].count == ShopGoods.STOCK[ShopGoods.Good.CHOCOLATE] - 2, "the shelf shows fewer")
+	check(not is_instance_valid(shop_node.menu), "nobody at the till, no menu")
+	await _till_is_open(shop_node)
+	bot.teleport(_in_shop(shop_node, Vector3(1578.4, 9.3, -98.3)))
 	await bot.go([_in_shop(shop_node, AzsShop.COUNTER_SPOT)], 0.9)
 	await bot.wait_for(func() -> bool: return is_instance_valid(shop_node.menu), 3.0, "menu opens at the counter")
 	check(is_instance_valid(shop_node.menu), "the menu opens on coming up to the counter")
@@ -119,46 +153,25 @@ func shop() -> void:
 		_result()
 		return
 	check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "the mouse is free in the menu")
-	var menu: ShopMenu = shop_node.menu
-	# A basket the character can afford: two chocolates, a soda and the batteries (450 tg for Timur).
-	var basket: PackedInt32Array = PackedInt32Array([1, 2, 0, 1])
-	while ShopGoods.cost(basket) > start_money:
-		basket[3] = 0
-		basket[0] = 0
-	for slot: int in basket.size():
-		for n: int in basket[slot]:
-			menu.call(&"_step", slot, 1)
 	await bot.wait(0.3)
-	bot.shot("menu_basket")
-	check(_press_pay(menu), "Pay is pressed")
-	await bot.wait(0.8)
-	bot.shot("menu_paid")
-	var spent: int = ShopGoods.cost(basket)
-	check(shop_node.ledger.money_of(me.character) == start_money - spent, "the host took %d tg" % spent)
-	check(shop_node.ledger.owed(me.character, ShopGoods.Good.CHOCOLATE) == basket[1], "the chocolates are owed")
-	# More than the money: refused, nothing changes.
-	var left: int = shop_node.ledger.money_of(me.character)
-	shop_node.request_buy.rpc_id(1, PackedInt32Array([0, 0, 4, 0]))
-	await bot.wait(0.5)
-	check(shop_node.ledger.money_of(me.character) == left, "a basket over the money is refused")
+	bot.shot("menu_bill")
+	shop_node.request_put_back.rpc_id(1, ShopGoods.ALL.find(ShopGoods.Good.BATTERY))
+	await bot.wait(0.4)
+	spent -= ShopGoods.PRICES[ShopGoods.Good.BATTERY]
+	check(shop_node.ledger.bill() == spent and _goods(me)[ShopGoods.Good.BATTERY] == 0, "the batteries went back")
 	await bot.tap(&"pause")
 	await bot.wait(0.4)
 	check(not is_instance_valid(shop_node.menu), "Esc closes the menu")
 	check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not me.input_locked, "the player walks and looks again")
-	# Takes one chocolate more than paid for: the last press gives nothing.
-	await _take_from(shop_node, ShopGoods.Good.CHOCOLATE, Vector3(1580.0, 9.3, -98.7), basket[1] + 1)
-	bot.shot("took_chocolate")
-	check(_goods(me)[ShopGoods.Good.CHOCOLATE] == basket[1], "took the paid chocolates and not one more (%d)" % _goods(me)[ShopGoods.Good.CHOCOLATE])
-	check(shop_node.shelves[ShopGoods.Good.CHOCOLATE].count == ShopGoods.STOCK[ShopGoods.Good.CHOCOLATE] - basket[1], "the shelf shows fewer")
-	await _take_from(shop_node, ShopGoods.Good.ENERGY, Vector3(1574.95, 9.3, -105.2), 1)
-	check(_goods(me)[ShopGoods.Good.ENERGY] == 0, "nothing paid, no energy drink")
-	if basket[0] > 0:
-		await _take_from(shop_node, ShopGoods.Good.SODA, Vector3(1575.99, 9.3, -105.2), 1)
-		bot.shot("took_soda")
-		check(_goods(me)[ShopGoods.Good.SODA] == 1, "took the soda from the fridge")
-	if basket[3] > 0:
-		await _take_from(shop_node, ShopGoods.Good.BATTERY, Vector3(1582.35, 9.3, -98.5), 1)
-		check(_goods(me)[ShopGoods.Good.BATTERY] == 1, "took the batteries from the counter")
+	bot.teleport(_in_shop(shop_node, Vector3(1577.5, 9.3, -103.0)))
+	await bot.wait(0.4)
+	bot.teleport(_in_shop(shop_node, AzsShop.COUNTER_SPOT + Vector3.UP * 0.1))
+	await bot.wait_for(func() -> bool: return is_instance_valid(shop_node.menu), 3.0, "menu opens again")
+	bot.shot("menu_again")
+	check(_press_pay(shop_node.menu), "Pay is pressed")
+	await bot.wait(0.8)
+	check(shop_node.ledger.purse == start_money - spent, "the host took %d tg" % spent)
+	check(not is_instance_valid(shop_node.menu) and not me.input_locked, "the menu closes when all is paid")
 	# Sweets calm: the stress is forced on for this.
 	var stress: StressDirector = StressDirector.current
 	stress.forced_active = true
@@ -173,7 +186,7 @@ func shop() -> void:
 	var after: float = stress.value_of(me.get_multiplayer_authority())
 	bot.log_("stress %.1f -> %.1f after a chocolate" % [before, after])
 	check(after <= before - ShopGoods.data(ShopGoods.Good.CHOCOLATE).calm + 1.0, "the chocolate took the stress down")
-	check(_goods(me)[ShopGoods.Good.CHOCOLATE] == basket[1] - 1, "the eaten chocolate is gone")
+	check(_goods(me)[ShopGoods.Good.CHOCOLATE] == 1, "the eaten chocolate is gone")
 	stress.forced_active = false
 	# On to the steppe: what was bought goes along, in the same hands.
 	var carried: Array[int] = _goods(me)
@@ -201,8 +214,8 @@ func shop_more() -> void:
 	var shop_node: AzsShop = await _to_riverside()
 	var me: Player = bot.player()
 	# A test aid: enough money for one of each new thing (the till itself is what is checked).
-	shop_node.ledger.money[me.character] = 2000
-	var wanted: Array[int] = [ShopGoods.Good.SEEDS, ShopGoods.Good.FIRECRACKER, ShopGoods.Good.DOG_FOOD, ShopGoods.Good.FLARE]
+	shop_node.ledger.purse = ShopGoods.START_PURSE
+	var wanted: Array[int] = [ShopGoods.Good.SEEDS, ShopGoods.Good.FIRECRACKER, ShopGoods.Good.DOG_FOOD, ShopGoods.Good.FLARE, ShopGoods.Good.TAPE]
 	# The new shelves, seen from the shop floor.
 	bot.teleport(_in_shop(shop_node, Vector3(1578.4, 9.3, -100.6)))
 	bot.look_at_point(_in_shop(shop_node, Vector3(1580.15, 10.0, -100.6)))
@@ -212,38 +225,28 @@ func shop_more() -> void:
 	bot.look_at_point(_in_shop(shop_node, Vector3(1581.8, 9.7, -105.07)))
 	await bot.wait(1.0)
 	bot.shot("shelf_corner")
-	await bot.go([_in_shop(shop_node, AzsShop.COUNTER_SPOT)], 0.9)
+	var stands: Dictionary[int, Vector3] = _stands()
+	var price: int = 0
+	for good: int in wanted:
+		await _take_from(shop_node, good, stands[good], 1)
+		check(_goods(me)[good] == 1, "took the %s" % bot.tr(ShopGoods.data(good).name_key))
+		price += ShopGoods.PRICES[good as ShopGoods.Good]
+	await _till_is_open(shop_node)
+	bot.teleport(_in_shop(shop_node, AzsShop.COUNTER_SPOT + Vector3.UP * 0.1))
 	await bot.wait_for(func() -> bool: return is_instance_valid(shop_node.menu), 3.0, "menu opens at the counter")
 	check(is_instance_valid(shop_node.menu), "the menu opens")
 	if not is_instance_valid(shop_node.menu):
 		_result()
 		return
-	var menu: ShopMenu = shop_node.menu
-	for good: int in wanted:
-		menu.call(&"_step", ShopGoods.ALL.find(good), 1)
 	await bot.wait(0.3)
 	bot.shot("menu_all_goods")
-	var panel: Control = menu.get_node(^"Panel") as Control
-	var view: Vector2 = menu.get_viewport().get_visible_rect().size
+	var panel: Control = shop_node.menu.get_node(^"Panel") as Control
+	var view: Vector2 = shop_node.menu.get_viewport().get_visible_rect().size
 	bot.log_("menu %s in %s" % [panel.get_global_rect(), view])
 	check(Rect2(Vector2.ZERO, view).encloses(panel.get_global_rect()), "the whole menu fits the screen")
-	check(_press_pay(menu), "Pay is pressed")
+	check(_press_pay(shop_node.menu), "Pay is pressed")
 	await bot.wait(0.8)
-	var price: int = 0
-	for good: int in wanted:
-		price += ShopGoods.PRICES[good as ShopGoods.Good]
-	check(shop_node.ledger.money_of(me.character) == 2000 - price, "the host took %d tg" % price)
-	await bot.tap(&"pause")
-	await bot.wait(0.4)
-	var stands: Dictionary[int, Vector3] = {
-		ShopGoods.Good.SEEDS: Vector3(1579.2, 9.3, -100.2),
-		ShopGoods.Good.FIRECRACKER: Vector3(1579.2, 9.3, -100.8),
-		ShopGoods.Good.FLARE: Vector3(1579.2, 9.3, -101.3),
-		ShopGoods.Good.DOG_FOOD: Vector3(1581.8, 9.3, -104.3),
-	}
-	for good: int in wanted:
-		await _take_from(shop_node, good, stands[good], 1)
-		check(_goods(me)[good] == 1, "took the %s" % bot.tr(ShopGoods.data(good).name_key))
+	check(shop_node.ledger.purse == ShopGoods.START_PURSE - price, "the host took %d tg" % price)
 	# Seeds: a little fear off at once, and a while of less fear.
 	var stress: StressDirector = StressDirector.current
 	stress.forced_active = true
@@ -334,31 +337,36 @@ func shop_net() -> void:
 	await bot.wait(6.0)
 	var shop_node: AzsShop = bot.level().get(&"shop") as AzsShop
 	var me: Player = bot.player()
-	var start_money: int = shop_node.ledger.money_of(me.character)
+	var start_money: int = shop_node.ledger.purse
 	if bot.role == "join":
-		bot.teleport(_in_shop(shop_node, Vector3(1578.6, 9.3, -97.9)))
-		await bot.go([_in_shop(shop_node, AzsShop.COUNTER_SPOT)], 0.9)
+		await _take_from(shop_node, ShopGoods.Good.TAPE, _stands()[ShopGoods.Good.TAPE], 1)
+		await _take_from(shop_node, ShopGoods.Good.CHOCOLATE, _stands()[ShopGoods.Good.CHOCOLATE], 1)
+		check(_goods(me)[ShopGoods.Good.CHOCOLATE] == 1 and shop_node.ledger.bill() == 200, "client: two things on the team's bill")
+		# Out of the door unpaid: back on the shelf (then taken again).
+		bot.teleport(_in_shop(shop_node, Vector3(1577.0, 9.3, -94.5)))
+		await bot.wait(1.2)
+		check(_goods(me)[ShopGoods.Good.TAPE] == 0 and shop_node.ledger.bill() == 0, "client: nothing unpaid leaves the shop")
+		bot.shot("client_put_back")
+		await _take_from(shop_node, ShopGoods.Good.TAPE, _stands()[ShopGoods.Good.TAPE], 1)
+		_post("took")
+		await bot.wait_for(func() -> bool: return shop_node.is_till_open, 20.0, "the till opens")
+		check((bot.story() as RiversideStory).cashier.figure.visible, "client: the cashier is at the till")
+		# From the far end of the hall the host refuses to take the money.
+		shop_node.request_pay.rpc_id(1)
+		await bot.wait(1.0)
+		check(shop_node.ledger.purse == start_money, "client: a request away from the counter is refused")
+		bot.teleport(_in_shop(shop_node, AzsShop.COUNTER_SPOT + Vector3.UP * 0.1))
 		await bot.wait_for(func() -> bool: return is_instance_valid(shop_node.menu), 4.0, "menu (client)")
 		check(is_instance_valid(shop_node.menu), "client: the menu opens")
+		bot.shot("client_menu")
 		if is_instance_valid(shop_node.menu):
-			shop_node.menu.call(&"_step", ShopGoods.Good.CHOCOLATE, 1)
-			bot.shot("client_menu")
 			_press_pay(shop_node.menu)
 		await bot.wait(1.5)
-		check(shop_node.ledger.money_of(me.character) == start_money - ShopGoods.PRICES[ShopGoods.Good.CHOCOLATE], "client: the host's book reached the client")
-		await bot.tap(&"pause")
-		await _take_from(shop_node, ShopGoods.Good.CHOCOLATE, Vector3(1580.0, 9.3, -98.7), 2)
-		check(_goods(me)[ShopGoods.Good.CHOCOLATE] == 1, "client: one paid, one taken, the second press refused")
-		bot.shot("client_took")
-		# A forged request from the far end of the hall: the host refuses it (not at the counter).
-		bot.teleport(_in_shop(shop_node, Vector3(1572.0, 9.3, -100.0)))
-		await bot.wait(0.5)
-		var money_now: int = shop_node.ledger.money_of(me.character)
-		shop_node.request_buy.rpc_id(1, PackedInt32Array([1, 0, 0, 0]))
-		await bot.wait(1.0)
-		check(shop_node.ledger.money_of(me.character) == money_now, "client: a request away from the counter is refused")
-		_post_done()
+		check(shop_node.ledger.purse == start_money - 100, "client: the host's book reached the client")
+		_post("done")
 	else:
+		await bot.wait_for(func() -> bool: return _board().get("took", false), 90.0, "client took")
+		await _till_is_open(shop_node)
 		await bot.wait_for(func() -> bool: return _board().get("done", false), 90.0, "client done")
 		var client: Player = null
 		for node: Node in bot.get_tree().get_nodes_in_group(&"players"):
@@ -366,17 +374,16 @@ func shop_net() -> void:
 				client = node as Player
 		check(client != null, "host: the client is here")
 		if client != null:
-			check(shop_node.ledger.money_of(client.character) == ShopGoods.money_at_start(client.character) - ShopGoods.PRICES[ShopGoods.Good.CHOCOLATE], "host: the client's money is counted on the host")
-			check(_goods(client)[ShopGoods.Good.CHOCOLATE] == 1, "host: the chocolate is in the client's hands on the host")
-			check(shop_node.ledger.money_of(me.character) == start_money, "host: the host's own money is untouched")
+			check(shop_node.ledger.purse == start_money - 100, "host: the money is taken from the one purse")
+			check(_goods(client)[ShopGoods.Good.TAPE] == 1, "host: the tape is in the client's hands on the host")
 	await bot.wait(2.0)
 	_result()
 
 
-func _post_done() -> void:
+func _post(what: String) -> void:
 	var file: FileAccess = FileAccess.open(bot.out + "/../shop_board.json", FileAccess.WRITE)
 	if file != null:
-		file.store_string(JSON.stringify({"done": true}))
+		file.store_string(JSON.stringify({"took": true, what: true}))
 		file.close()
 
 

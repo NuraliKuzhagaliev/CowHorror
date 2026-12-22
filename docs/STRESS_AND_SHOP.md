@@ -28,9 +28,9 @@ Heavy breathing only after 7 s of non-stop sprint (see `MOVEMENT_CONTROLS.md` §
 | Part | Decision |
 |---|---|
 | Money | Each character's own, in tenge: Timur 450, Alina 700, Danil 250, Kira 1000 (`ShopGoods.START_MONEY`). |
-| Goods | See the table below (`ShopGoods`; the enum is only ever appended to: it orders the menu and the network arrays). The menu shows them in two columns. |
-| The till | Coming up to the counter opens `ShopMenu` (mouse free, the player stands). Esc or "Leave" closes it; it opens again on the next coming up. The host checks the player is at the counter, the stock and the money (`ShopLedger.buy`), the cashier rings the till. |
-| The shelves | E on a shelf takes one paid-for good into the hands; never more than paid, less is fine, and only your own purchase. Full hands take nothing. The shelf shows what is left. |
+| Goods | See the table below (`ShopGoods`; the enum is only ever appended to: it orders the bill and the network arrays). |
+| The till | Nobody is there at first; the whole scene is in `docs/story/STATION_V15.md`. With the cashier back and something on the bill, coming up to the counter opens `ShopMenu` (mouse free, the player stands): the bill, "−" gives one back, Pay, Leave. The host checks the place, the tape and the money (`ShopLedger.pay`). |
+| The shelves | E takes one good into the hands and puts it on the team's bill; nothing is paid yet. Refused when the purse would not cover it or the tape. Unpaid goods never leave the shop. Full hands take nothing. |
 | Network | The host keeps the book and sends it to everybody; goods are WorldItems built shut away on every peer and let out one by one. |
 | Saves | The book is in the shop's checkpoint state; taken goods keep their own WorldItem state. |
 | Taking goods on | A level is freed when the next one loads. `ShopService` notes the goods the players hold and builds the same items in the next level (flag `shop_pockets`, saved with checkpoints), into the same hands. |

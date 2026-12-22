@@ -801,7 +801,7 @@ func _react_to_hit(speed_before: float) -> void:
 		var gate: VehicleBreakable = hit.get_collider() as VehicleBreakable
 		if gate != null and absf(speed_before) >= gate.min_speed:
 			_on_gate_hit(gate, absf(speed_before))
-			speed = speed_before * VehicleBreakable.SPEED_KEPT
+			speed = gate.speed_after(speed_before)
 			return
 		if absf(speed_before) >= CRASH_SPEED and (-global_basis.z * signf(speed_before)).dot(hit.get_normal()) < -0.7:
 			speed = 0.0
@@ -1635,6 +1635,11 @@ func _tick_host(delta: float) -> void:
 
 ## The tank ran dry: the engine sputters for 2 s (the speed fades), then stalls.
 func _on_fuel_empty() -> void:
+	choke()
+
+
+## Host: the engine sputters and dies, whatever is wrong with it.
+func choke() -> void:
 	if multiplayer.is_server() and ignition_required and engine == EngineState.RUNNING:
 		_sputter_host = VehicleRules.SPUTTER_SECONDS
 		_apply_sputter.rpc(VehicleRules.SPUTTER_SECONDS)

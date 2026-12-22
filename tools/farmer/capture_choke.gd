@@ -76,7 +76,7 @@ func _point(key: String, otherwise: Vector3) -> Vector3:
 
 func _shoot(choke: FarmChoke) -> void:
 	DirAccess.make_dir_recursive_absolute(_out)
-	var times: PackedStringArray = _args.get("times", "0.3,0.7,1.1,1.5,2.1,2.7,3.3,4.5,5.8,7.2,8.6,8.95,9.1,9.8,11.0,12.5,14.6,15.2,15.6,16.8").split(",")
+	var times: PackedStringArray = _args.get("times", "0.1,0.25,0.4,0.6,0.8,1.0,1.3,1.6,1.8,1.95,2.1,2.3,2.6,3.0").split(",")
 	var number: int = 0
 	for time: String in times:
 		while is_instance_valid(choke) and choke.clock < float(time):
@@ -86,7 +86,7 @@ func _shoot(choke: FarmChoke) -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%02d.png" % [_out, number])
 		number += 1
-	print("CHOKE heard %s said %s listener %d yaw %.2f" % [choke.heard, _farmer.throat.heard, choke.listener, _farmer.rig().stride.look_yaw])
+	print("CHOKE heard %s said %s yaw %.2f" % [choke.heard, _farmer.throat.heard, _farmer.rig().stride.look_yaw])
 
 
 func _watch(choke: FarmChoke) -> void:

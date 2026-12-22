@@ -1,0 +1,57 @@
+extends GutTest
+## The farmer's ways on the artist's map: every point of his rounds, the garage by its back door, the passage from the
+## house to the cowshed and the places of the parts lie on one navigation mesh.
+
+const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
+const FROM: String = "marker_farmer_spawn"
+## Where he has to get to besides his rounds, and how near the mesh must come (a bench or a shelf holds some parts).
+const PLACES: Dictionary[String, float] = {
+	"marker_garage_back_door": 0.8, "marker_passage_house_cowshed": 0.8, "marker_friend_body": 1.2, "marker_gate_lock": 1.0,
+	"marker_house_north_door": 0.8, "marker_house_west_door": 0.8, "marker_farmer_first_seen": 0.8,
+	"part_spawn_battery_01": 1.8, "part_spawn_wheel_01": 1.6, "part_spawn_jack_01": 1.8, "part_spawn_fanbelt_01": 1.8,
+	"part_spawn_key_01": 2.0, "part_spawn_fuel_can_01": 1.6,
+}
+## In front of the truck and behind it, inside the garage.
+const IN_THE_GARAGE: Array[Vector3] = [Vector3(90.2, 0.1, -69.4), Vector3(94.0, 0.1, -72.4)]
+
+var _level: Node3D
+
+
+func before_all() -> void:
+	_level = LEVEL.instantiate() as Node3D
+	add_child(_level)
+	# The mesh is on the map only after the server has taken it in.
+	await wait_until(func() -> bool: return _gap_to(SteppeKit.marker(_level.farm, "farmer_patrol_01")) < 1.0, 5.0)
+
+
+func after_all() -> void:
+	_level.free()
+
+
+func _gap_to(to: Vector3) -> float:
+	var map: RID = _level.hunters.farmer_map
+	var way: PackedVector3Array = NavigationServer3D.map_get_path(map, SteppeKit.marker(_level.farm, FROM), to, true)
+	return INF if way.is_empty() else way[way.size() - 1].distance_to(to)
+
+
+func test_he_gets_to_every_point_of_his_rounds() -> void:
+	var points: int = 0
+	for row: String in FarmHunters.ROUNDS:
+		if FarmHunters.ROUNDS[row] == &"under":
+			# Shut for now: test_farm_under looks at them.
+			continue
+		for node: Node in _level.farm.find_children(row + "*", "Node3D", true, false):
+			points += 1
+			assert_lt(_gap_to((node as Node3D).global_position), 0.8, String(node.name))
+	assert_gt(points, 35)
+
+
+func test_he_gets_to_the_places_of_the_story() -> void:
+	for place: String in PLACES:
+		assert_lt(_gap_to(SteppeKit.marker(_level.farm, place)), PLACES[place], place)
+	for at: Vector3 in IN_THE_GARAGE:
+		assert_lt(_gap_to(at), 0.8, "in the garage %s" % at)
+
+
+func test_he_does_not_get_out_through_the_gap() -> void:
+	assert_gt(_gap_to(SteppeKit.marker(_level.farm, "marker_fence_crawl_out")), 0.9)

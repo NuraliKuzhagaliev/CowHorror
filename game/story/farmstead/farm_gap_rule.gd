@@ -10,7 +10,7 @@ const LIMIT: float = 60.0
 
 var level: Node3D
 var hunters: FarmHunters
-## Seconds since the team came to the gap.
+## Seconds since the first of the team came to the gap.
 var clock: float = 0.0
 ## The limit is over: whoever was outside then is hers.
 var fired: bool = false
@@ -20,6 +20,9 @@ var is_off: bool = false
 var victims: Array[Player] = []
 ## Whether a point is outside the fence: the level's `is_outside_fence`, when it has one.
 var outside: Callable = Callable()
+## Whether a point is at the gap already (the level's `is_near_gap`); without it the clock runs at once.
+var is_near: Callable = Callable()
+var _on_the_way: float = 0.0
 
 
 static func create(the_level: Node3D) -> FarmGapRule:
@@ -29,6 +32,8 @@ static func create(the_level: Node3D) -> FarmGapRule:
 	rule.hunters = the_level.get(&"hunters") as FarmHunters
 	if the_level.has_method(&"is_outside_fence"):
 		rule.outside = Callable(the_level, &"is_outside_fence")
+	if the_level.has_method(&"is_near_gap"):
+		rule.is_near = Callable(the_level, &"is_near_gap")
 	the_level.add_child(rule)
 	return rule
 
@@ -48,6 +53,7 @@ func set_state(_state: Dictionary) -> void:
 	if not multiplayer.is_server():
 		return
 	clock = 0.0
+	_on_the_way = 0.0
 	fired = false
 	is_off = false
 	victims.clear()
@@ -60,8 +66,8 @@ func _physics_process(delta: float) -> void:
 	tick(delta, Graybox.players(get_tree()))
 
 
-## Host: one step. The clock runs from the first moment there is somebody in the world, and only when somebody stands
-## outside the fence then (the arrival at the gap; a later checkpoint starts with the team inside).
+## Host: one step. The clock runs from the moment the first of the team is at the gap (or has not come there for as long
+## as the limit itself), and only when somebody was outside the fence at the start (a later checkpoint starts inside).
 func tick(delta: float, team: Array[Player]) -> void:
 	if is_off or team.is_empty() or hunters == null or not outside.is_valid():
 		return
@@ -70,6 +76,10 @@ func tick(delta: float, team: Array[Player]) -> void:
 		set_physics_process(false)
 		return
 	if not fired:
+		if clock <= 0.0 and is_near.is_valid() and _on_the_way < LIMIT \
+				and not team.any(func(player: Player) -> bool: return not player.is_dead and bool(is_near.call(player.global_position))):
+			_on_the_way += delta
+			return
 		clock += delta
 		if clock < LIMIT:
 			return

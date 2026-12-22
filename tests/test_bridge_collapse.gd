@@ -1,14 +1,23 @@
 extends GutTest
-## The edge of the broken bridge: whole until someone walks onto it, then its pieces fall, once.
+## The broken bridge of map set v15: it creaks under the first one on it, comes down under the first one at its end, and
+## when everybody is across its near end slides off as well: a step of 1.7 m and a wall behind them.
 
 const LEVEL: PackedScene = preload("res://levels/riverside_road/riverside_road.tscn")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
+const ON_DECK: Vector3 = Vector3(1505.6, 10.7, -36.0)
+const AT_THE_END: Vector3 = Vector3(1504.4, 10.4, -9.0)
+const OVER: Vector3 = Vector3(1497.8, 6.7, 9.0)
 
 var _level: Node3D
 var _player: Player
+var _bridge: BridgeCollapse
+var _stress: StressDirector
 
 
 func before_all() -> void:
+	_stress = StressDirector.new()
+	add_child(_stress)
+	_stress.forced_active = true
 	_level = LEVEL.instantiate() as Node3D
 	add_child(_level)
 	_player = PLAYER.instantiate() as Player
@@ -16,59 +25,110 @@ func before_all() -> void:
 	_player.position = _level.spawn_point
 	add_child(_player)
 	await wait_physics_frames(6)
+	_level.story.set_physics_process(false)
+	_bridge = _level.collapse
 
 
 func after_all() -> void:
 	_player.free()
 	_level.free()
+	_stress.free()
 
 
-func test_the_edge_breaks_under_the_first_one_along_it() -> void:
-	var collapse: BridgeCollapse = _level.collapse
-	assert_eq(collapse.chunks().size(), 6, "the artist's six pieces")
-	# Under the bridge at the same place on the map is not on it.
-	_player.global_position = RiversideKit.to_world(Vector3(1504.4, 1.0, -9.7))
+func _ground(model: Vector3) -> float:
+	var from: Vector3 = RiversideKit.to_world(model)
+	var hit: Dictionary = _level.get_world_3d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters3D.create(from + Vector3.UP * 1.5, from + Vector3.DOWN * 5.0, 1, [_player.get_rid()]))
+	return RiversideKit.to_model(hit["position"] as Vector3).y if not hit.is_empty() else -INF
+
+
+func _put(model: Vector3) -> void:
+	_player.velocity = Vector3.ZERO
+	_player.global_position = RiversideKit.to_world(model)
+
+
+func test_a_the_way_the_deck_moves() -> void:
+	var full: float = asin(BridgeCollapse.TIP_DROP / BridgeCollapse.LENGTH)
+	assert_eq(BridgeCollapse.pose_at(BridgeCollapse.State.CREAKING, 9.0), Vector3.ZERO)
+	assert_eq(BridgeCollapse.pose_at(BridgeCollapse.State.FALLING, BridgeCollapse.DREAD), Vector3.ZERO, "first it only creaks")
+	assert_almost_eq(BridgeCollapse.pose_at(BridgeCollapse.State.FALLING, 60.0).x, full, 0.0001)
+	var settled: Vector3 = BridgeCollapse.pose_at(BridgeCollapse.State.SETTLED, 60.0)
+	assert_almost_eq(settled.y, 1.7, 0.0001, "the step behind them")
+	assert_almost_eq(settled.y + sin(settled.x) * BridgeCollapse.LENGTH, BridgeCollapse.TIP_DROP, 0.0001,
+		"the far end stays where it lies")
+
+
+func test_b_it_stands_and_creaks_under_the_first_one() -> void:
+	await wait_seconds(0.5)
+	assert_eq(_bridge.state, BridgeCollapse.State.STANDING)
+	_put(Vector3(1505.6, 1.0, -36.0))
 	await wait_physics_frames(3)
-	assert_false(collapse.has_fallen)
-	var before: Array[float] = []
-	for chunk: Node3D in collapse.chunks():
-		before.append(chunk.global_position.y)
-	_player.global_position = RiversideKit.to_world(Vector3(1504.4, 10.3, -9.7))
+	assert_eq(_bridge.state, BridgeCollapse.State.STANDING, "under the bridge is not on it")
+	_put(ON_DECK)
 	await wait_physics_frames(3)
-	assert_true(collapse.has_fallen)
-	await wait_seconds(0.8)
-	assert_lt(collapse.chunks()[0].global_position.y, before[0] - 1.0, "the first piece is on its way down")
-	await wait_seconds(3.0)
-	for chunk: Node3D in collapse.chunks():
-		assert_false(chunk.visible, "%s is gone" % chunk.name)
+	assert_eq(_bridge.state, BridgeCollapse.State.CREAKING)
+	assert_false(_bridge.is_down())
+	assert_false(_level.story.is_frightening, "the stress meter waits for the fall")
+
+
+func test_c_its_end_comes_down_with_whoever_stands_on_it() -> void:
+	var before: float = _ground(AT_THE_END)
+	_put(AT_THE_END)
+	watch_signals(_bridge)
+	await wait_seconds(BridgeCollapse.fall_seconds() + 0.6)
+	assert_eq(_bridge.state, BridgeCollapse.State.FALLING)
+	assert_true(_bridge.is_down())
+	assert_signal_emitted(_bridge, "collapsed")
+	assert_signal_emit_count(_bridge, "frightened", 1)
+	assert_between(before - _ground(AT_THE_END), 1.4, 1.9, "the ground went down under him")
+	assert_true(_player.is_on_floor(), "he stands on the fallen deck")
+	assert_false(_player.is_dead)
+	assert_almost_eq(RiversideKit.to_model(_player.global_position).y, _ground(RiversideKit.to_model(_player.global_position)), 0.12)
 	assert_has(_level.story.narrator.heard, "FR_BRIDGE")
 
 
-## Runs after the test above (GUT keeps the order of the file).
-func test_the_edge_falls_behind_the_team_once_all_have_jumped() -> void:
-	var collapse: BridgeCollapse = _level.collapse
+func test_d_the_fright_is_big_and_kills_nobody() -> void:
+	assert_true(_level.story.is_frightening)
+	var value: float = _stress.value_of(1)
+	assert_between(value, 60.0, RiversideStory.BRIDGE_FEAR + 1.0)
+	_level.story._on_bridge_fell()
+	assert_lt(_stress.value_of(1), StressMeter.MAXIMUM - 10.0, "a second fright does not add up to a dead heart")
+
+
+func test_e_one_walks_over_the_fallen_end_without_a_jump() -> void:
+	var way: PackedVector3Array = _level.story.on_ground(RiversideStory.ROUTE_OVER)
+	for index: int in way.size() - 1:
+		assert_lt(way[index].y - way[index + 1].y, 0.75, "at %s" % RiversideKit.to_model(way[index]))
+
+
+func test_f_the_near_end_slides_off_when_all_are_over() -> void:
 	var friend: RoadFriend = _level.story.friend
-	_level.story.set_physics_process(false)
-	assert_eq(collapse.pieces().size(), 11, "the artist's eleven pieces")
-	var over: Vector3 = RiversideKit.to_world(Vector3(1500.0, 7.0, 5.0))
-	_player.global_position = over
-	friend.place(RiversideKit.to_world(Vector3(1504.4, 10.2, -9.7)), 0.0)
+	friend.place(RiversideKit.to_world(AT_THE_END), 0.0)
 	for index: int in _level.BIKE_COUNT:
-		(_level.get_node("Bike%d" % index) as Vehicle).return_to(over + Vector3(1.5 + index, 0.2, 3.0))
-	# One more than they need, forgotten on the edge.
-	var forgotten: Vehicle = _level.get_node(^"Bike3") as Vehicle
-	forgotten.return_to(RiversideKit.to_world(Vector3(1504.6, 10.6, -10.0)))
-	await wait_seconds(BridgeCollapse.LANDED_SECONDS + 0.6)
-	assert_false(collapse.is_way_back_gone, "he is still on the edge")
-	watch_signals(collapse)
-	friend.place(RiversideKit.to_world(Vector3(1501.0, 7.0, 4.0)), 0.0)
-	await wait_seconds(BridgeCollapse.LANDED_SECONDS + 0.4)
-	assert_true(collapse.is_way_back_gone)
-	assert_signal_emitted(collapse, "way_back_gone")
-	assert_gt(RiversideKit.to_model(forgotten.global_position).z, 10.0, "the bike on the edge is not left in the air")
-	await wait_seconds(BridgeCollapse.PIECE_STAGGER * 11.0 + BridgeCollapse.FALL_SECONDS + 0.5)
-	for piece: Node3D in collapse.pieces():
-		assert_false(piece.visible, "%s is gone" % piece.name)
-	var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
-	var edge: Vector3 = RiversideKit.to_world(Vector3(1504.4, 10.8, -9.7))
-	assert_true(space.intersect_ray(PhysicsRayQueryParameters3D.create(edge, edge + Vector3.DOWN * 3.0, 1)).is_empty(), "nothing to stand on")
+		(_level.get_node("Bike%d" % index) as Vehicle).return_to(RiversideKit.to_world(OVER) + Vector3(2.0 + index, 0.4, 2.0))
+	_put(OVER)
+	await wait_seconds(BridgeCollapse.OVER_SECONDS + 0.6)
+	assert_false(_bridge.is_way_back_gone(), "he is still on the fallen side")
+	friend.place(RiversideKit.to_world(OVER + Vector3(0.0, 0.0, 3.0)), 0.0)
+	await wait_seconds(BridgeCollapse.OVER_SECONDS + BridgeCollapse.SETTLE + 0.8)
+	assert_true(_bridge.is_way_back_gone())
+	var support: float = _ground(Vector3(1507.0, 10.6, -45.5))
+	var deck: float = _ground(Vector3(1507.0, 10.6, -41.5))
+	assert_between(support - deck, 1.3, 2.0, "the step (%.2f over %.2f)" % [support, deck])
+	assert_gt(_ground(AT_THE_END), 6.0, "the bridge is still there, crooked")
+	var from: Vector3 = RiversideKit.to_world(Vector3(1507.0, 10.0, -41.0))
+	var wall: Dictionary = _level.get_world_3d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters3D.create(from + Vector3.UP * 2.0, from + Vector3.UP * 2.0 + Vector3(-5.0, 0.0, 0.0), 1))
+	assert_false(wall.is_empty(), "nobody climbs back")
+
+
+func test_g_a_bike_left_behind_comes_along() -> void:
+	var bridge: BridgeCollapse = _bridge
+	bridge._apply_state(BridgeCollapse.State.FALLING, 10.0)
+	for index: int in _level.BIKE_COUNT:
+		(_level.get_node("Bike%d" % index) as Vehicle).return_to(RiversideKit.to_world(ON_DECK) + Vector3(-0.8 * index - 12.0, 0.3, 0.0))
+	_put(OVER)
+	bridge._over_for = BridgeCollapse.BIKE_SECONDS - 0.2
+	await wait_seconds(1.6)
+	assert_true(bridge.is_way_back_gone())
+	assert_gt(RiversideKit.to_model((_level.get_node(^"Bike0") as Vehicle).global_position).z, 40.0, "one bike for one rider")

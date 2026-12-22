@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://game/items/item_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://game/items/data/models/pickup_fuel.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+name_key = "FUEL_ITEM_PETROL_CAN"
+is_throwable = false
+impact_sound = "hit_metal"
+is_key = true
+noise_radius = 6.0
+size = Vector3(0.36, 0.47, 0.17)
+model = ExtResource("2")
+model_height = 0.47

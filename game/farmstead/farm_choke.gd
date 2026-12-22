@@ -1,25 +1,21 @@
 class_name FarmChoke
 extends Node3D
-## The last time the farmer gets somebody (docs/chapters/ch2_farmstead.md, "The last time"): he turns them round to him,
-## takes them by the throat with his left hand, straightens up and lifts them as high as his arm goes; they kick, the
-## face goes dark blue, the neck breaks. He still holds them, turns his head to whoever stands near and says one thing,
-## then opens the hand. Every peer plays it from one start and its own clock; the host decides when it is over
-## (`FarmCarry`). A copy of the victim's model plays, as in the cow's kill (`KillBody`), and stays where it fell.
+## The last time the farmer gets somebody (docs/story/SCRIPT_2026-12-22.md, "Catch 3"): a scare of two or three seconds.
+## He wrenches them round, takes them by the throat with his left hand and lifts them to his own face; the lantern goes
+## up, he screams at them, the neck breaks, he opens the hand. Every peer plays it from one start and its own clock; the
+## host decides when it is over (`FarmCarry`). A copy of the victim's model plays, as in the cow's kill (`KillBody`), and stays where it fell.
 
-enum Stage { TURN, SEIZE, LIFT, CHOKE, SNAP, WORDS, FALL }
+enum Stage { TURN, SEIZE, LIFT, CHOKE, SNAP, FALL }
 
-const TURN_SECONDS: float = 0.8
-const SEIZE_SECONDS: float = 0.65
-const LIFT_SECONDS: float = 1.9
-const CHOKE_SECONDS: float = 5.4
-const SNAP_SECONDS: float = 1.3
-const WORDS_SECONDS: float = 6.0
-const FALL_SECONDS: float = 1.8
+const TURN_SECONDS: float = 0.25
+const SEIZE_SECONDS: float = 0.2
+const LIFT_SECONDS: float = 0.35
+const CHOKE_SECONDS: float = 1.0
+const SNAP_SECONDS: float = 0.4
+const FALL_SECONDS: float = 0.5
 ## Into SNAP: the bone goes, and from here nobody can save them.
-const SNAP_AT: float = 0.22
+const SNAP_AT: float = 0.12
 const JERK_SECONDS: float = 0.09
-## Into WORDS: first he turns his head, then he speaks.
-const SPEAK_AT: float = 0.7
 const OPEN_SECONDS: float = 0.18
 ## Facing him within this angle needs no turn.
 const FACING_LIMIT: float = deg_to_rad(35.0)
@@ -34,12 +30,14 @@ const CEILING_REACH: float = 4.5
 ## Lower than this over his floor the lantern stays down.
 const ROOM_FOR_LIGHT: float = 4.0
 const LOW_LIGHT: float = 0.3
+## He holds their throat this far before his face and so far below his eyes.
+const FACE_TO_FACE: float = 0.62
+## He pulls them nearer while he screams.
+const FACE_AT_LAST: float = 0.4
+const BELOW_HIS_EYES: float = 0.2
 ## The arm goes up by this angle (from level) and a little outwards.
 const ARM_UP: float = deg_to_rad(44.0)
 const ARM_OUT: float = deg_to_rad(6.0)
-## Whom he speaks to is so far to his right, or so far to his left, where the one in his hand hangs (radians).
-const EYES_RIGHT: Vector2 = Vector2(0.25, 0.8)
-const EYES_LEFT: Vector2 = Vector2(1.0, 1.08)
 ## The middle of a body keeps this far from a wall.
 const BODY_ROOM: float = 0.28
 ## Under a ceiling the throat stays at least this high.
@@ -50,11 +48,13 @@ const BLUE_FROM: float = 0.12
 const CORPSE_LENGTH: float = 2.0
 const CORPSE_WIDE: float = 0.35
 const GRAVITY: float = 9.8
-## The victim sees him with their own eyes until so far into LIFT; then the view leaves them.
-const VIEW_LEAVES: float = 0.55
+## How fast their eyes are drawn to his face (per second).
+const EYES_PULLED: float = 16.0
 ## Dead, they look at their body for so long before they watch the others.
 const LINGER_SECONDS: float = 1.2
 
+const SCREAM: String = "roar_2"
+const SCREAM_LEVEL: float = 10.0
 const FOLDER: String = "res://assets/audio/sfx/farmer/%s.ogg"
 ## By character: Timur, Alina, Danil, Kira.
 const VOICES: Array[String] = ["choke_male", "choke_female", "choke_male", "choke_female"]
@@ -66,8 +66,6 @@ var seat: CarrySeat
 var body: KillBody
 var pose: ChokePose
 var camera: KillCamera
-## Whom he says it to (a peer), 0 for nobody.
-var listener: int = 0
 ## Names of what has been heard (tests read it).
 var heard: Array[String] = []
 
@@ -81,14 +79,12 @@ var _fall_from: Transform3D
 var _floor_y: float = 0.0
 var _fall_yaw: float = 0.0
 var _last_shot: Vector3 = Vector3.ZERO
-## The side the victim's picture is taken from: -1 his right (the lantern), 1 his left.
-var _side: float = 0.0
 var _falling: bool = false
 var _landed: bool = false
 var _snapped: bool = false
 var _holds: bool = true
 var _since_death: float = 0.0
-var _head_shown: bool = true
+var _body_shown: bool = true
 
 
 static func begin(level: Node, who: Player, by: FarmsteadFarmer, at_seat: CarrySeat, from: Transform3D, with_turn: bool, skip: float = 0.0) -> FarmChoke:
@@ -109,7 +105,7 @@ static func begin(level: Node, who: Player, by: FarmsteadFarmer, at_seat: CarryS
 ## When each stage begins; the last entry is the end.
 static func schedule(with_turn: bool) -> PackedFloat32Array:
 	var starts: PackedFloat32Array = [0.0]
-	for seconds: float in [TURN_SECONDS if with_turn else 0.0, SEIZE_SECONDS, LIFT_SECONDS, CHOKE_SECONDS, SNAP_SECONDS, WORDS_SECONDS, FALL_SECONDS]:
+	for seconds: float in [TURN_SECONDS if with_turn else 0.0, SEIZE_SECONDS, LIFT_SECONDS, CHOKE_SECONDS, SNAP_SECONDS, FALL_SECONDS]:
 		starts.append(starts[starts.size() - 1] + seconds)
 	return starts
 
@@ -135,7 +131,7 @@ func _ready() -> void:
 		if HumanRig.is_head_mesh(mesh.name):
 			_skins.append_array(PsxMaterial.drain_skin(mesh))
 	(victim.get_node(^"%Body") as Node3D).visible = false
-	_show_head(not _is_my_view())
+	_show_body(not _is_my_view())
 	_gasp = _speaker(VOICES[victim.character], 3.0, 32.0)
 	# After his hand is posed: what hangs from it is put there in the same frame.
 	giant.rig().stride.get_skeleton().skeleton_updated.connect(_follow_hand)
@@ -173,10 +169,6 @@ func is_committed() -> bool:
 
 func is_over() -> bool:
 	return clock >= _starts[Stage.FALL + 1]
-
-
-func wants_words() -> bool:
-	return into(Stage.WORDS) >= 0.0
 
 
 ## Every peer: he opens the hand now, if he has not yet. They fall from where they hang: his arm is down the next moment.
@@ -226,13 +218,13 @@ func _drive_giant() -> void:
 	var lift: float = smoothstep(0.0, 1.0, share(Stage.LIFT))
 	var seize: float = smoothstep(0.0, 0.75, share(Stage.SEIZE))
 	var open: float = smoothstep(0.0, OPEN_SECONDS, into(Stage.FALL))
-	var lower: float = smoothstep(OPEN_SECONDS, FALL_SECONDS * 0.7, into(Stage.FALL))
+	var lower: float = smoothstep(OPEN_SECONDS, FALL_SECONDS, into(Stage.FALL))
 	# He bends to them, and rises to his full height with them.
 	giant.bend = 0.6 * maxf(smoothstep(0.0, 0.6, share(Stage.TURN)), seize) * (1.0 - smoothstep(0.0, 0.6, share(Stage.LIFT)))
 	rig.upright = lift * (1.0 - lower)
 	rig.one_hand = true
 	# The lantern goes up to their face: he wants to see it.
-	rig.show_light = smoothstep(0.0, 0.25, share(Stage.CHOKE)) * (1.0 - 0.55 * smoothstep(0.0, 0.12, share(Stage.WORDS))) * (1.0 - smoothstep(0.0, 0.25, share(Stage.FALL))) * (LOW_LIGHT if _is_low else 1.0)
+	rig.show_light = smoothstep(0.0, 0.25, share(Stage.CHOKE)) * (1.0 - smoothstep(0.0, 0.25, share(Stage.FALL))) * (LOW_LIGHT if _is_low else 1.0)
 	# Before the throat the hand takes the shoulder and wrenches them round.
 	var turning: bool = stage() == Stage.TURN
 	rig.reach = smoothstep(0.0, 0.35, share(Stage.TURN)) if turning else 1.0 - seize
@@ -252,6 +244,9 @@ func _throat_goal(lift: float) -> Vector3:
 	var rig: GiantRig = giant.rig()
 	var way: Vector3 = Vector3(-sin(ARM_OUT) * cos(ARM_UP), sin(ARM_UP), -cos(ARM_OUT) * cos(ARM_UP))
 	var high: Vector3 = giant.global_transform * (rig.arm_root() + way * rig.arm_length())
+	# Not at the end of his arm but before his face: they are to see nothing else.
+	var near: Vector3 = giant.global_transform * (rig.face() + Vector3(0.0, -BELOW_HIS_EYES, -lerpf(FACE_TO_FACE, FACE_AT_LAST, smoothstep(0.0, 0.5, share(Stage.CHOKE)))))
+	high = high.lerp(near, 0.95)
 	# Neither through a wall behind them nor through the ceiling, but never lower than they stood.
 	high = _before_the_wall(high)
 	var behind: Vector3 = -giant.global_basis.z * HEAD_ROOM
@@ -306,35 +301,14 @@ func stand_place() -> Transform3D:
 	return Transform3D(Basis(_ground.basis.get_rotation_quaternion().slerp(facing, turned)), _ground.origin.lerp(at, pulled))
 
 
-## Whom he looks at: the one in his hand; when it is done whoever stands near.
+## Whom he looks at: the one in his hand.
 func gaze() -> Vector3:
-	var other: Player = _listener_player()
-	if wants_words() and other != null:
-		return other.view_transform().origin
 	return throat_place() + Vector3.UP * 0.14
 
 
-func _listener_player() -> Player:
-	if listener == 0 or not is_inside_tree():
-		return null
-	for node: Node in get_tree().get_nodes_in_group(&"players"):
-		if node.get_multiplayer_authority() == listener:
-			return node as Player
-	return null
-
-
-## The way he has to face (the world, flat): to them, or far enough round that his head can reach the one he speaks to.
+## The way he has to face (the world, flat).
 func front() -> Vector3:
-	var other: Player = _listener_player()
-	if not wants_words() or other == null:
-		return -giant.global_basis.z if wants_words() else _ground.origin - giant.global_position
-	var to: Vector3 = (other.global_position - giant.global_position) * Vector3(1.0, 0.0, 1.0)
-	var ahead: Vector3 = -giant.global_basis.z
-	var off: float = ahead.signed_angle_to(to, Vector3.UP)
-	# Past the one in his left hand, not through them.
-	var to_the_right: float = clampf(off, -EYES_RIGHT.y, -EYES_RIGHT.x)
-	var to_the_left: float = clampf(off, EYES_LEFT.x, EYES_LEFT.y)
-	return ahead.rotated(Vector3.UP, off - (to_the_right if absf(off - to_the_right) < absf(off - to_the_left) + 0.2 else to_the_left))
+	return _ground.origin - giant.global_position if into(Stage.FALL) < 0.0 else -giant.global_basis.z
 
 
 # ---- them -----------------------------------------------------------------------------------------------------
@@ -471,31 +445,31 @@ func _turn_eyes(delta: float) -> void:
 	if has_turn() and share(Stage.TURN) < 0.5:
 		return
 	var to: Vector3 = giant.global_transform * giant.rig().face() - seat.eye_place()
-	victim.set_pitch(lerpf(victim.get_pitch(), atan2(to.y, Vector2(to.x, to.z).length()), 1.0 - exp(-5.0 * delta)))
-	victim.ease_ride_look(1.0 - exp(-5.0 * delta))
+	victim.set_pitch(lerpf(victim.get_pitch(), atan2(to.y, Vector2(to.x, to.z).length()), 1.0 - exp(-EYES_PULLED * delta)))
+	victim.ease_ride_look(1.0 - exp(-EYES_PULLED * delta))
 
 
-func _show_head(is_shown: bool) -> void:
-	_head_shown = is_shown
+## With their own eyes nobody sees their own collar and chest: only the shadow stays.
+func _show_body(is_shown: bool) -> void:
+	_body_shown = is_shown
 	for mesh: MeshInstance3D in body.meshes():
-		if HumanRig.is_head_mesh(mesh.name):
-			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if is_shown else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if is_shown else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 
-## The victim (and whoever is dead and looks through their eyes) sees it from outside once they hang.
+## The victim (and whoever is dead and looks through their eyes) sees his face to the end, then their own body fall.
 func _look(_delta: float) -> void:
 	if camera == null:
 		var is_mine: bool = _since_death <= 0.0 and _is_my_view()
-		if _head_shown == is_mine:
-			_show_head(not is_mine)
-		if share(Stage.LIFT) < VIEW_LEAVES or not is_mine:
+		if _body_shown == is_mine:
+			_show_body(not is_mine)
+		if not _falling or not is_mine:
 			return
 		camera = KillCamera.new()
 		camera.name = "ChokeCamera"
 		add_child(camera)
 		_frame()
 		camera.begin(get_viewport().get_camera_3d())
-		_show_head(true)
+		_show_body(true)
 		return
 	_frame()
 	if _since_death <= 0.0 and is_instance_valid(victim) and not victim.is_dead and not _is_my_view():
@@ -525,38 +499,19 @@ func _is_my_view() -> bool:
 
 
 func _frame() -> void:
-	if _falling:
-		# He may walk off: the picture stays with them.
-		camera.want_position = _last_shot
-		camera.want_focus = Vector3(_fall_from.origin.x, _floor_y + 0.5, _fall_from.origin.z)
-		return
-	if not is_instance_valid(giant):
-		return
-	var ahead: Vector3 = -giant.global_basis.z
-	var left: Vector3 = -giant.global_basis.x
-	var throat: Vector3 = throat_place()
-	var face: Vector3 = giant.global_transform * giant.rig().face()
-	if _side == 0.0:
-		_side = 1.0 if _clear_way(throat, -left, 1.6) < 1.0 and _clear_way(throat, left, 1.6) > 1.0 else -1.0
-	camera.want_fov = 58.0
-	match stage():
-		Stage.TURN, Stage.SEIZE, Stage.LIFT:
-			camera.want_position = throat.lerp(face, 0.5) + left * 3.1 * _side + ahead * 0.9 + Vector3.DOWN * 0.5
-			camera.want_focus = throat.lerp(face, 0.45) + Vector3.DOWN * 0.3
-		Stage.CHOKE, Stage.SNAP:
-			# From the side of the lantern into their face, nearer and nearer.
-			var near: float = smoothstep(0.1, 0.9, share(Stage.CHOKE))
-			camera.want_position = throat + left * lerpf(1.9, 0.95, near) * _side - ahead * lerpf(0.35, 0.3, near) + Vector3.UP * lerpf(0.55, 0.16, near)
-			camera.want_focus = throat + Vector3.UP * lerpf(-0.15, 0.1, near)
-		_:
-			camera.want_position = face + ahead * 2.5 - left * 0.9 + Vector3.DOWN * 0.45
-			camera.want_focus = face + left * 0.2 + Vector3.DOWN * 0.12
+	# He may walk off: the picture stays with them.
+	camera.want_position = _last_shot
+	camera.want_focus = Vector3(_fall_from.origin.x, _floor_y + 0.5, _fall_from.origin.z)
 
 
 func _sounds() -> void:
 	var now: Stage = stage()
 	var chokes: bool = clock >= _starts[Stage.SEIZE] + SEIZE_SECONDS * 0.8 and into(Stage.SNAP) < SNAP_AT - JERK_SECONDS
 	_gasp.global_position = throat_place()
+	if now >= Stage.LIFT and now <= Stage.CHOKE and not heard.has(SCREAM):
+		_once(SCREAM, giant.global_transform * giant.rig().face(), SCREAM_LEVEL, 60.0)
+		if victim.is_multiplayer_authority():
+			victim.shake(1.0)
 	if chokes and not _gasp.playing and not heard.has("choke"):
 		heard.append("choke")
 		_gasp.play(clampf(clock - _starts[Stage.LIFT], 0.0, 5.0))

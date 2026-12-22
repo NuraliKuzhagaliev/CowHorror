@@ -47,7 +47,7 @@ const TO_EYES: Vector3 = Vector3(0.0, 0.6, 1.0)
 ## Where the right palm is in front of the eyes (metres: right, up, forward is -Z), for ONE_HAND and TWO_HANDS.
 const HAND: Vector3 = Vector3(0.2, -0.27, -0.44)
 ## The innate flashlight is the torch model, held like the flashlight item.
-const TORCH_MODEL: PackedScene = preload("res://assets/models/items/flashlight.glb")
+const TORCH_MODEL: PackedScene = preload("res://game/items/data/models/flashlight.tscn")
 const TORCH_KIND: StringName = &"flashlight"
 
 ## Per item file name (game/items/data/<name>.tres). Missing keys: see `_defaults`.
@@ -64,6 +64,11 @@ const TABLE: Dictionary[StringName, Dictionary] = {
 	&"bottle": {"palm": Vector3(0.5, 0.36, 0.5), "turn": Vector3(-8.0, 0.0, 0.0)},
 	&"battery": {"palm": Vector3(0.5, 0.45, 0.5)},
 	&"alarm_clock": {"fingers": Fingers.FIST, "along": Vector3.UP, "palm": Vector3(0.5, 0.42, 0.5), "turn": Vector3(10.0, 0.0, 0.0)},
+	&"tape": {"fingers": Fingers.FIST, "palm": Vector3(1.0, 0.5, 0.5), "faces": Vector3(-1.0, 0.0, 0.0), "along": Vector3.UP},
+	&"lighter": {"fingers": Fingers.PINCH, "palm": Vector3(0.5, 0.35, 0.5)},
+	&"bike_pump": {"fingers": Fingers.FIST, "palm": Vector3(0.4, 0.5, 0.5), "turn": Vector3(0.0, 55.0, 0.0)},
+	&"water": {"palm": Vector3(0.5, 0.36, 0.5), "turn": Vector3(-8.0, 0.0, 0.0)},
+	&"energy_drink": {"palm": Vector3(0.5, 0.42, 0.5), "turn": Vector3(-8.0, 0.0, 0.0)},
 	&"stone": {"palm": Vector3(0.5, 0.35, 0.5)},
 	&"firecrackers": {"palm": Vector3(0.5, 0.3, 0.6)},
 	&"jack": {"fingers": Fingers.FIST, "along": Vector3.UP, "palm": Vector3(0.5, 0.65, 0.5), "hold": Vector3(0.2, -0.36, -0.42)},

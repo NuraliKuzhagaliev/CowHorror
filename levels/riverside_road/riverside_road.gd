@@ -24,9 +24,9 @@ const PLUGS: Array[AABB] = [
 ]
 ## The broken bridge and its approach (world): bikes are only walked here.
 const BRIDGE_WALK: AABB = AABB(Vector3(-17.3, 3.0, -1107.0), Vector3(81.3, 9.0, 24.0))
-const MSG_CUT: String = "MSG_MAP_CUT"
+const MSG_CUT: String = "MSG_MAP_LATER"
 ## The second cut, after the bridge: the story goes on in the steppe level (Main.LEVELS), at night.
-const MSG_LATER: String = "MSG_MAP_LATER"
+const MSG_EVENING: String = "MSG_MAP_CUT"
 const STEPPE_LEVEL: int = SteppeStory.LEVEL_INDEX
 ## The black screen with its line holds this long before the next level is asked for.
 const STEPPE_CUT_SECONDS: float = 2.2
@@ -100,8 +100,9 @@ func _ready() -> void:
 	_build_sky()
 	multiplayer.peer_connected.connect(_send_time)
 	story = RiversideStory.create(self)
-	# The till and the shelves of the station's shop (bought with each character's own money).
+	# The shop of the station: its shelves and till, the glass door, the cashier who is not there at first.
 	shop = AzsShop.create(far, story.cashier)
+	story.open_shop(shop, ShopDoor.create(far).door)
 	dog = StrayDog.create(far, StrayDog.find_sleeper(far))
 	dog.stay_out = BRIDGE_WALK
 	couple = BenchCouple.create(self, near, story.narrator)
@@ -112,6 +113,7 @@ func _ready() -> void:
 	vote.passed.connect(cut_to_far)
 	add_child(vote)
 	collapse = BridgeCollapse.create(self, story.narrator, story.friend)
+	story.collapse = collapse
 	# Past the bridge there is not a soul: the last cars drive away.
 	collapse.way_back_gone.connect(_night_traffic.run_dry)
 	# The bed of sound (every peer) and the far sounds in the dark (the host picks them).
@@ -145,6 +147,8 @@ func _physics_process(delta: float) -> void:
 ## the picture comes back in the evening.
 func cut_to_far() -> void:
 	_quiet = CUT_COOLDOWN + FADE_SECONDS
+	if is_instance_valid(story):
+		story.beep()
 	_fade_to_black.rpc()
 	await get_tree().create_timer(FADE_SECONDS + 0.1).timeout
 	if not is_inside_tree():
@@ -166,7 +170,8 @@ func cut_to_far() -> void:
 func cut_to_steppe() -> void:
 	if not multiplayer.is_server():
 		return
-	card.rpc(MSG_LATER, true)
+	story.beep()
+	card.rpc(MSG_EVENING, true)
 	await get_tree().create_timer(FADE_SECONDS + STEPPE_CUT_SECONDS).timeout
 	if is_inside_tree() and ChapterDirector.current != null:
 		ChapterDirector.current.level_requested.emit(STEPPE_LEVEL)
@@ -351,6 +356,8 @@ func set_night(night: bool) -> void:
 	_town_ahead.visible = not night
 	if couple != null:
 		couple.set_shown(not night)
+	if story != null:
+		story.camcorder.set_light(night)
 	_environment.background_color = SKY
 	if night:
 		NightSky.look(_sky_material, NIGHT_SKY_TOP, FOG, FOG * 0.4, 1.0, 0.5, NIGHT_CLOUD, 1.0)
