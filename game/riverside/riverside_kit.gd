@@ -29,6 +29,24 @@ const ROUTE: PackedVector3Array = [
 	Vector3(-15.3, 0.01, 74.0), Vector3(-12.2, 0.01, 54.0), Vector3(-8.9, 0.01, 34.0),
 	Vector3(-5.5, 0.01, 14.0), Vector3(0.0, 0.0, 0.0),
 ]
+## The two lanes of the highway by the petrol station (model coordinates). Map v15 has no `traffic_lane_*` points on this
+## piece any more: these are the ones of v8.1, up to the new end of the road.
+const FAR_LANES: Dictionary[String, PackedVector3Array] = {
+	"hw_e": [
+		Vector3(1062.0, 9.12, -48.5), Vector3(1086.4, 9.12, -48.8), Vector3(1112.0, 9.13, -52.5), Vector3(1139.5, 9.14, -59.3),
+		Vector3(1169.3, 9.15, -68.4), Vector3(1201.4, 9.14, -78.4), Vector3(1235.9, 9.12, -87.3), Vector3(1272.1, 9.12, -93.5),
+		Vector3(1309.2, 9.14, -96.3), Vector3(1346.1, 9.15, -95.7), Vector3(1382.0, 9.14, -92.6), Vector3(1416.8, 9.14, -88.5),
+		Vector3(1450.8, 9.14, -84.6), Vector3(1484.3, 9.14, -81.4), Vector3(1517.5, 9.14, -78.9), Vector3(1550.6, 9.14, -76.7),
+		Vector3(1583.5, 9.14, -73.9), Vector3(1615.8, 9.14, -70.3), Vector3(1647.1, 9.14, -65.7),
+	],
+	"hw_w": [
+		Vector3(1647.6, 9.14, -69.4), Vector3(1616.3, 9.14, -74.0), Vector3(1584.1, 9.14, -77.7), Vector3(1551.2, 9.14, -80.4),
+		Vector3(1518.0, 9.14, -82.7), Vector3(1484.7, 9.14, -85.1), Vector3(1451.2, 9.14, -88.4), Vector3(1417.1, 9.14, -92.3),
+		Vector3(1382.1, 9.14, -96.4), Vector3(1346.0, 9.13, -99.5), Vector3(1308.9, 9.08, -100.1), Vector3(1271.6, 9.08, -97.3),
+		Vector3(1235.1, 9.08, -91.0), Vector3(1200.5, 9.08, -82.1), Vector3(1168.4, 9.08, -72.1), Vector3(1138.7, 9.14, -63.0),
+		Vector3(1111.4, 9.15, -56.2), Vector3(1086.1, 9.15, -52.6), Vector3(1062.1, 9.15, -52.3),
+	],
+}
 ## The way the start faces (the path leads this way at the spawn), as a yaw about Y.
 const SPAWN_YAW: float = 0.3
 

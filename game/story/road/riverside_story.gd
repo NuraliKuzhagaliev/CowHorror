@@ -37,6 +37,8 @@ const PAY_NAG_EVERY: float = 18.0
 const PAY_LIMIT: float = 120.0
 ## ... and this long when nobody is left in the shop.
 const OUTSIDE_LIMIT: float = 6.0
+## A line is left on the screen this long before the next one takes its place.
+const READ_SECONDS: float = 2.2
 const PAID_SECONDS: float = 3.5
 const CHECK_TIMEOUT: float = 40.0
 ## Lines of the first ride: metres of his route, and the key. Between the last two the team passes the bench (BenchCouple).
@@ -180,6 +182,8 @@ var _nag_at: float = 0.0
 var _is_tape_seen: bool = false
 ## Host: how long nobody has been in the shop while the bill is open.
 var _outside_for: float = 0.0
+## Arman paid the bill for everybody.
+var _has_he_paid: bool = false
 var _said: int = 0
 var _is_bridge_seen: bool = false
 
@@ -273,7 +277,7 @@ func tick(delta: float) -> void:
 		Phase.PAYING:
 			_paying(team, delta)
 		Phase.PAID:
-			if phase_time >= PAID_SECONDS:
+			if phase_time >= PAID_SECONDS + (READ_SECONDS if _has_he_paid else 0.0):
 				_go_to_toilet(PackedVector3Array([WAY_TO_WAIT[2], WAY_TO_WAIT[1], WAY_TO_WAIT[0]]))
 		Phase.TO_DOOR:
 			if not friend.is_moving:
@@ -412,10 +416,11 @@ func _resume_at_the_bridge() -> void:
 
 
 func _cross(is_saved: bool = true) -> void:
-	if is_saved:
-		_keep_the_tape(Graybox.players(get_tree()))
+	if is_saved and _keep_the_tape(Graybox.players(get_tree())):
+		_say_next(SPEAKER, "FR_WALK", StoryNarrator.ARMAN_COLOUR)
+	else:
+		narrator.say(SPEAKER, "FR_WALK")
 	friend.walk_bike(true)
-	narrator.say(SPEAKER, "FR_WALK")
 	_go(ROUTE_OVER, PUSH_SPEED, Phase.CROSSING)
 	var service: CheckpointService = CheckpointService.current
 	if service != null and is_saved:
@@ -587,9 +592,17 @@ func _on_way_back_gone() -> void:
 
 
 ## Host: the next chapter of the ride needs the tape: whoever carried it may be dead or gone, or has dropped it.
-func _keep_the_tape(team: Array[Player]) -> void:
-	if shop != null and shop.hand_over_tape(team):
-		narrator.say(SPEAKER, "FR_TAPE_BACK")
+## True when he gave it to somebody, and said so.
+func _keep_the_tape(team: Array[Player]) -> bool:
+	if shop == null or not shop.hand_over_tape(team):
+		return false
+	narrator.say(SPEAKER, "FR_TAPE_BACK")
+	return true
+
+
+## Host: a line right after another one. The subtitle shows one at a time, so it waits until the first has been read.
+func _say_next(speaker: String, key: String, colour: Color) -> void:
+	get_tree().create_timer(READ_SECONDS).timeout.connect(narrator.say.bind(speaker, key, colour))
 
 
 func _nag(delta: float) -> void:
@@ -697,6 +710,7 @@ func _paying(team: Array[Player], delta: float) -> void:
 	_outside_for = _outside_for + delta if is_empty else 0.0
 	if phase_time >= PAY_LIMIT or _outside_for >= OUTSIDE_LIMIT:
 		narrator.say(SPEAKER, "FR_I_PAY")
+		_has_he_paid = true
 		shop.pay_for_all()
 		# Nothing may keep the door shut after that.
 		_on_paid()
@@ -710,7 +724,10 @@ func _on_paid() -> void:
 		return
 	shop_door.lock(false)
 	cashier.is_waiting_for_money = false
-	narrator.say(CashierNpc.SPEAKER, "CS_FREE", CashierNpc.COLOUR)
+	if _has_he_paid:
+		_say_next(CashierNpc.SPEAKER, "CS_FREE", CashierNpc.COLOUR)
+	else:
+		narrator.say(CashierNpc.SPEAKER, "CS_FREE", CashierNpc.COLOUR)
 	_enter(Phase.PAID)
 
 

@@ -141,47 +141,39 @@ func test_the_bike_and_its_walker_fit_through_the_barrier() -> void:
 		player.free()
 
 
-## The whole narrow edge past the hole, with the pieces falling under the walker's feet on the way, and the jump down
-## onto the sunken span at its end.
-func test_the_bike_gets_along_the_narrow_edge_while_it_breaks() -> void:
-	var from: Vector3 = RiversideKit.to_world(Vector3(1505.6, 10.7, -18.9))
-	var to: Vector3 = RiversideKit.to_world(Vector3(1503.6, 9.4, -2.6))
-	var way: Vector3 = to - from
-	way = Vector3(way.x, 0.0, way.z).normalized()
-	var across: Vector3 = way.cross(Vector3.UP)
+## Map v15: the last of the near side comes down under the walker with the bike, and he runs on over its fallen end onto
+## the far part, whichever side the bike is on.
+func test_the_bike_gets_over_the_falling_end_of_the_bridge() -> void:
+	var way: PackedVector3Array = RiversideStory.ROUTE_OVER.slice(2, 10)
 	for on: int in [-1, 1]:
 		var player: Player = _player(0)
 		await wait_physics_frames(3)
 		_take(player, on)
-		var route: Array[Vector3] = _route(from, way, across, _push(0).side, 64)
-		assert_gt(route.size(), 0, "a way along with the bike on side %d" % _push(0).side)
-		if route.is_empty():
-			return
-		route.append(RiversideKit.to_world(Vector3(1502.6, 7.1, 0.6)))
-		route.append(RiversideKit.to_world(Vector3(1500.0, 6.8, 5.0)))
-		player.global_position = route[0] + Vector3.UP * 0.3
-		player.rotation.y = atan2(-way.x, -way.z)
+		var heading: Vector3 = RiversideKit.to_world(way[1]) - RiversideKit.to_world(way[0])
+		player.global_position = RiversideKit.to_world(way[0]) + Vector3.UP * 0.4
+		player.rotation.y = atan2(-heading.x, -heading.z)
 		await wait_seconds(0.5)
 		Input.action_press(&"move_forward")
 		var next: int = 1
 		for tick: int in 2400:
-			if next >= route.size():
+			if next >= way.size():
 				break
-			var ahead: Vector3 = route[next] - player.global_position
-			if Vector2(ahead.x, ahead.z).length() < 0.35:
+			var ahead: Vector3 = RiversideKit.to_world(way[next]) - player.global_position
+			if Vector2(ahead.x, ahead.z).length() < 0.6:
 				next += 1
 				continue
 			player.rotation.y = atan2(-ahead.x, -ahead.z)
 			await wait_physics_frames(1)
 		Input.action_release(&"move_forward")
-		assert_eq(next, route.size(), "bike on side %d stuck at %s" % [_push(0).side, player.global_position])
+		assert_eq(next, way.size(), "bike on side %d stuck at %s" % [_push(0).side, RiversideKit.to_model(player.global_position)])
+		assert_false(player.is_dead)
 		_push(0).release()
 		player.free()
-	assert_true(_level.collapse.is_down(), "the edge broke on the way")
+	assert_true(_level.collapse.is_down(), "it came down on the way")
 
 
 ## Breadth-first search on a 0.25 m grid with the body's capsule and the bike's box, both facing along the bridge.
-func _route(entry: Vector3, way: Vector3, across: Vector3, side: int, goal: int = 32) -> Array[Vector3]:
+func _route(entry: Vector3, way: Vector3, across: Vector3, side: int) -> Array[Vector3]:
 	const CELL: float = 0.25
 	var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
 	var capsule: CapsuleShape3D = CapsuleShape3D.new()
@@ -218,7 +210,7 @@ func _route(entry: Vector3, way: Vector3, across: Vector3, side: int, goal: int 
 	var last: Vector2i = from
 	while not todo.is_empty():
 		var cell: Vector2i = todo.pop_front()
-		if cell.x >= goal:
+		if cell.x >= 32:
 			last = cell
 			break
 		for step: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(-1, 0)]:
