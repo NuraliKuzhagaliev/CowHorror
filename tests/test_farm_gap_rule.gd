@@ -23,9 +23,7 @@ func before_each() -> void:
 	_level.story.set_physics_process(false)
 	_rule = _level.get_node(^"GapRule") as FarmGapRule
 	_rule.set_physics_process(false)
-	_gap = _level.spawn_point
-	# Until the level has its own fence zone: outside is near the gap where they come out of the corn.
-	_rule.outside = func(point: Vector3) -> bool: return point.distance_to(_gap) < 12.0
+	_gap = _level.gap_point + Vector3(0.0, 0.1, 4.0)
 
 
 func after_each() -> void:
@@ -81,6 +79,17 @@ func test_one_who_gets_through_meanwhile_is_let_be() -> void:
 	late.global_position = Vector3(60.0, 0.4, -60.0)
 	_run(0.1)
 	assert_true(_rule.victims.is_empty())
+
+
+## The ride through the corn does not count: the minute begins at the fence.
+func test_the_minute_does_not_run_on_the_way_through_the_corn() -> void:
+	var rider: Player = _player(_level.spawn_point)
+	await wait_physics_frames(2)
+	_run(20.0)
+	assert_eq(_rule.clock, 0.0)
+	rider.global_position = _gap
+	_run(1.0)
+	assert_almost_eq(_rule.clock, 1.0, 0.1)
 
 
 func test_without_an_outside_the_rule_never_fires() -> void:

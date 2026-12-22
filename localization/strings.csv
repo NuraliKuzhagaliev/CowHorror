@@ -239,6 +239,7 @@ CS_2,"Get home before dark. The old road has no lamps.","До темноты д�
 CS_3,"Toilet is behind me. The light there is playing up.","Туалет за кассой. Свет там барахлит."
 FR_THANKS,"Thanks. We will be going.","Спасибо. Мы поедем."
 MSG_WALK_BIKE,"Too broken to ride. Get off and walk the bike.","Тут не проехать. Ведите велик за руль пешком."
+MSG_LEAVE_BIKE,"The bike won't fit. Leave it here and crouch through the gap.","Велик не пролезет. Оставьте его здесь и пролезайте в дыру пригнувшись."
 FR_GATHER,"There you are. Grab your bikes, we ride together.","Ну наконец-то. Садитесь на велики, едем вместе."
 FR_START,"All set? Let us go. Do not fall behind.","Все готовы? Погнали. Не отставайте."
 FR_HURRY,"Hey! Come on, keep up!","Эй! Давайте побыстрее!"

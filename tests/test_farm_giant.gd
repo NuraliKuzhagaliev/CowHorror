@@ -230,43 +230,33 @@ func _jump_to(choke: FarmChoke, stage: FarmChoke.Stage, seconds: float = 0.0) ->
 	choke.clock = maxf(choke.clock, choke.starts_at(stage) + seconds)
 
 
-func test_the_third_time_he_kills_with_one_hand() -> void:
+func test_the_third_time_is_a_short_scare() -> void:
 	assert_eq(FarmCages.CATCHES, 2, "twice a cage, then no more")
+	var whole: PackedFloat32Array = FarmChoke.schedule(true)
+	assert_between(whole[whole.size() - 1], 2.0, 3.0, "two or three seconds, not eighteen")
 	_farmer.rotation.y = -PI / 2.0
 	_player.rotation.y = -PI / 2.0
 	var choke: FarmChoke = _last_catch(_player)
 	assert_eq(_level.carry.phase, FarmCarry.Phase.CHOKE)
 	assert_eq(choke.stage(), FarmChoke.Stage.TURN, "with their back to him")
 	assert_true(_player.input_locked)
-	await wait_seconds(FarmChoke.TURN_SECONDS + FarmChoke.SEIZE_SECONDS)
-	assert_gt((-choke.body.global_basis.z).dot((_farmer.global_position - choke.body.global_position).normalized()), 0.9, "turned to him")
-	_jump_to(choke, FarmChoke.Stage.CHOKE, 0.5)
-	await wait_seconds(1.6)
-	assert_gt(_farmer.rig().top_height(0.0), 3.0, "he stands upright")
-	assert_gt(choke.body.global_position.y - _farmer.global_position.y, 1.5, "their feet are far off the ground")
-	var arm: float = (_farmer.global_transform * _farmer.rig().arm_root()).distance_to(choke.throat_place())
-	assert_between(arm, 1.0, 1.35, "at the end of his arm")
-	assert_gt(choke.throat_place().y, (_farmer.global_transform * _farmer.rig().arm_root()).y + 0.5, "and up")
-	assert_has(choke.heard, "choke")
-	_jump_to(choke, FarmChoke.Stage.CHOKE, FarmChoke.CHOKE_SECONDS - 0.1)
-	await wait_process_frames(3)
-	assert_gt(float(choke._skins[0].get_shader_parameter(&"drained")), 0.9, "the face is dark blue")
 	assert_true(choke.is_in_group(MusicDirector.QUIET), "the score keeps quiet")
-	assert_lt(_farmer.throat._drone.volume_db, FarmVoice.PRESENCE.y - 6.0, "and so does the drone round him")
+	await wait_until(func() -> bool: return choke.share(FarmChoke.Stage.CHOKE) > 0.4, 3.0)
+	var to_him: Vector3 = (_farmer.global_position - choke.body.global_position) * Vector3(1.0, 0.0, 1.0)
+	assert_gt((-choke.body.global_basis.z * Vector3(1.0, 0.0, 1.0)).normalized().dot(to_him.normalized()), 0.8, "turned to him")
+	assert_gt(choke.body.global_position.y - _farmer.global_position.y, 0.6, "their feet are off the ground")
+	assert_lt(choke.throat_place().distance_to(_farmer.global_transform * _farmer.rig().face()), 1.1, "before his face")
+	assert_null(choke.camera, "they see it with their own eyes")
+	assert_has(choke.heard, FarmChoke.SCREAM)
+	assert_has(choke.heard, "choke")
 	assert_false(choke.is_committed())
-	await wait_seconds(0.5)
-	assert_has(choke.heard, "neck_snap")
-	assert_true(choke.is_committed())
-	assert_false(_player.is_dead, "he has not said it yet")
-	assert_does_not_have(_farmer.throat.heard, "words")
-	_jump_to(choke, FarmChoke.Stage.WORDS)
-	await wait_seconds(FarmChoke.SPEAK_AT + 0.2)
-	assert_has(_farmer.throat.heard, "words", "after the neck, not before")
-	_jump_to(choke, FarmChoke.Stage.FALL)
-	await wait_seconds(FarmChoke.FALL_SECONDS + 0.2)
+	assert_false(_player.is_dead)
+	await wait_until(func() -> bool: return _player.is_dead, 3.0)
 	assert_true(_player.is_dead)
+	assert_has(choke.heard, "neck_snap")
 	assert_null(_player.carrier)
 	assert_false(_level.carry.is_on())
+	await wait_until(func() -> bool: return choke.heard.has("body_drop"), 2.0)
 	assert_has(choke.heard, "body_drop")
 	assert_false(choke.is_in_group(MusicDirector.QUIET), "the body that stays keeps nothing quiet")
 	assert_almost_eq(choke.body.global_position.y, _farmer.global_position.y, 0.25, "on the ground")
@@ -276,33 +266,10 @@ func test_the_third_time_he_kills_with_one_hand() -> void:
 	assert_false(is_instance_valid(choke), "a checkpoint raises them: no second body")
 
 
-func test_he_says_it_to_whoever_stands_near() -> void:
-	var friend: Player = _friend(YARD + Vector3(6.0, 0.1, 6.0))
-	await wait_physics_frames(2)
-	var choke: FarmChoke = _last_catch(_player)
-	_jump_to(choke, FarmChoke.Stage.WORDS)
-	await wait_seconds(2.5)
-	assert_eq(choke.listener, FRIEND)
-	var head: Skeleton3D = _farmer.rig().stride.get_skeleton()
-	var looks: Vector3 = head.global_basis * _farmer.rig().stride._turn[head.find_bone("head")] * Vector3.BACK
-	var to: Vector3 = friend.global_position - _farmer.global_position
-	assert_lt((looks * Vector3(1.0, 0.0, 1.0)).angle_to(to * Vector3(1.0, 0.0, 1.0)), 0.45, "his face is turned to the friend")
-
-
-func test_nobody_near_nobody_is_spoken_to() -> void:
-	_friend(YARD + Vector3(FarmCarry.LISTENS_WITHIN + 8.0, 0.1, 0.0))
-	await wait_physics_frames(2)
-	var choke: FarmChoke = _last_catch(_player)
-	_jump_to(choke, FarmChoke.Stage.WORDS)
-	await wait_seconds(FarmChoke.SPEAK_AT + 0.2)
-	assert_eq(choke.listener, 0)
-	assert_has(_farmer.throat.heard, "words")
-
-
 func test_a_shot_saves_them_only_before_the_neck_breaks() -> void:
 	var choke: FarmChoke = _last_catch(_player)
-	_jump_to(choke, FarmChoke.Stage.CHOKE, 2.0)
-	await wait_seconds(0.3)
+	_jump_to(choke, FarmChoke.Stage.CHOKE, 0.2)
+	await wait_seconds(0.2)
 	_farmer.on_shot(_farmer.global_position + Vector3(0.0, 0.0, 5.0))
 	await wait_process_frames(2)
 	assert_false(_level.carry.is_on())
@@ -316,8 +283,7 @@ func test_a_shot_saves_them_only_before_the_neck_breaks() -> void:
 
 func test_every_height_of_him_can_be_shot_at() -> void:
 	var choke: FarmChoke = _last_catch(_player)
-	_jump_to(choke, FarmChoke.Stage.CHOKE, 0.5)
-	await wait_seconds(2.0)
+	await wait_until(func() -> bool: return choke.share(FarmChoke.Stage.CHOKE) > 0.3, 3.0)
 	var face: Vector3 = _farmer.global_transform * _farmer.rig().face()
 	for height: float in [0.6, 1.4, 1.9, 2.3, face.y - _farmer.global_position.y]:
 		var at: Vector3 = _farmer.global_position.lerp(Vector3(face.x, _farmer.global_position.y, face.z), 0.7 if height > 1.65 else 0.0) + Vector3.UP * height
@@ -352,15 +318,15 @@ func test_another_hunter_does_not_take_them_out_of_his_hand() -> void:
 
 func test_after_the_neck_a_shot_only_makes_him_drop_the_body() -> void:
 	var choke: FarmChoke = _last_catch(_player)
-	_jump_to(choke, FarmChoke.Stage.WORDS)
-	await wait_seconds(0.2)
+	_jump_to(choke, FarmChoke.Stage.SNAP, FarmChoke.SNAP_AT + 0.02)
+	await wait_physics_frames(2)
 	_farmer.on_shot(_farmer.global_position + Vector3(0.0, 0.0, 5.0))
 	assert_true(_player.is_dead)
 	assert_false(_level.carry.is_on())
 	assert_false(_level.cages.catches.has(1), "raised at once, they start from nothing")
 	await wait_physics_frames(4)
 	await wait_process_frames(2)
-	assert_gt(choke.body.global_position.y - _farmer.global_position.y, 1.0, "they fall, they are not put down")
+	assert_gt(choke.body.global_position.y - _farmer.global_position.y, 0.4, "they fall, they are not put down")
 	await wait_seconds(1.2)
 	assert_has(choke.heard, "body_drop")
 
@@ -369,7 +335,7 @@ func test_a_friend_who_leaves_in_his_hand_takes_the_scene_with_them() -> void:
 	var friend: Player = _friend(YARD + Vector3(0.0, 0.1, 2.0))
 	await wait_physics_frames(2)
 	var choke: FarmChoke = _last_catch(friend)
-	_jump_to(choke, FarmChoke.Stage.CHOKE, 1.0)
+	_jump_to(choke, FarmChoke.Stage.CHOKE, 0.2)
 	await wait_seconds(0.2)
 	friend.remove_from_group(&"players")
 	_level.carry._on_peer_left(FRIEND)
@@ -381,7 +347,7 @@ func test_a_friend_who_leaves_in_his_hand_takes_the_scene_with_them() -> void:
 
 func test_a_shot_makes_him_drop_whom_he_carries() -> void:
 	_farmer._catch(_player)
-	await wait_seconds(FarmCarry.GRAB_SECONDS + 0.5)
+	await wait_seconds(FarmCarry.SCREAM_SECONDS + FarmCarry.GRAB_SECONDS + 0.5)
 	_farmer.on_shot(_farmer.global_position + Vector3(0.0, 0.0, 5.0))
 	assert_false(_level.carry.is_on())
 	assert_null(_player.carrier)
@@ -411,16 +377,26 @@ func test_the_whistle_breaks_off_when_he_hears_something() -> void:
 	assert_has(_farmer.throat.heard, "silence")
 
 
-func test_the_last_words_are_there_in_both_languages() -> void:
-	for language: String in FarmVoice.WORDS_LANGUAGES:
-		var words: AudioStream = load(FarmVoice.WORDS_FOLDER % language) as AudioStream
-		assert_not_null(words, language)
-		assert_lt(FarmChoke.SPEAK_AT + words.get_length(), FarmChoke.WORDS_SECONDS + 0.1, "said to the end before he lets go")
+## Caught from behind they are turned round and have to look at him while he screams.
+func test_the_first_time_he_screams_in_their_face() -> void:
+	_farmer.rotation.y = -PI / 2.0
+	_player.global_position = _farmer.global_position + Vector3(1.6, 0.1, 0.0)
+	_player.rotation.y = -PI / 2.0
+	await wait_physics_frames(2)
+	_farmer._catch(_player)
+	assert_eq(_level.carry.phase, FarmCarry.Phase.SCREAM)
+	assert_has(_farmer.throat.heard, "roar_1")
+	await wait_seconds(FarmCarry.FACED_AFTER + 0.25)
+	var to: Vector3 = (_farmer.global_position - _player.global_position) * Vector3(1.0, 0.0, 1.0)
+	assert_gt((-_player.global_basis.z).dot(to.normalized()), 0.95, "face to face")
+	assert_gt(_player.get_pitch(), 0.2, "up at him")
+	await wait_until(func() -> bool: return _level.carry.phase == FarmCarry.Phase.GRAB, 1.0)
+	assert_has(_farmer.throat.heard, "grunt")
 
 
 func test_a_level_that_goes_while_he_carries_somebody_leaves_them_whole() -> void:
 	_farmer._catch(_player)
-	await wait_seconds(FarmCarry.GRAB_SECONDS + 0.3)
+	await wait_seconds(FarmCarry.SCREAM_SECONDS + FarmCarry.GRAB_SECONDS + 0.3)
 	_level.remove_child(_level.carry)
 	assert_null(_player.carrier)
 	assert_false(_player.input_locked)

@@ -796,7 +796,7 @@ func _react_to_hit(speed_before: float) -> void:
 		var gate: VehicleBreakable = hit.get_collider() as VehicleBreakable
 		if gate != null and absf(speed_before) >= gate.min_speed:
 			_on_gate_hit(gate, absf(speed_before))
-			speed = speed_before * VehicleBreakable.SPEED_KEPT
+			speed = gate.speed_after(speed_before)
 			return
 		if absf(speed_before) >= CRASH_SPEED and (-global_basis.z * signf(speed_before)).dot(hit.get_normal()) < -0.7:
 			speed = 0.0

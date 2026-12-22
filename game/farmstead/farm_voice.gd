@@ -5,20 +5,17 @@ extends Node3D
 ## the bare feet, the breath, the creak of the lantern and a drone that is felt more than heard; hunting he roars, pants
 ## and his running feet carry over the yard. Near him the lamps of the farm falter.
 
-const COLOUR: Color = Color(0.85, 0.35, 0.28)
 const FOLDER: String = "res://assets/audio/sfx/farmer/%s.ogg"
-const WORDS_FOLDER: String = "res://assets/audio/voice/%s/farmer_no_more.ogg"
-const WORDS_LANGUAGES: Array[String] = ["en", "ru"]
 const MOUTH: float = 2.75
 ## How far each thing is heard (metres), and its level (dB).
 const WHISTLE: Vector2 = Vector2(75.0, 0.0)
 const TALK: Vector2 = Vector2(38.0, 0.0)
 const ROAR: Vector2 = Vector2(110.0, 6.0)
-const WORDS: Vector2 = Vector2(45.0, 8.0)
+const SCREAM: Vector2 = Vector2(110.0, 11.0)
 const BREATH_CALM: Vector2 = Vector2(14.0, -4.0)
 const BREATH_RUN: Vector2 = Vector2(34.0, 3.0)
 const PRESENCE: Vector2 = Vector2(30.0, -2.0)
-## While he kills the drone goes down by this much (dB) under the choking and his words.
+## While he kills the drone goes down by this much (dB) under the choking.
 const PRESENCE_HUSH: float = -14.0
 const HUSH_PER_SECOND: float = 20.0
 const STEP_WALK: Vector2 = Vector2(26.0, -5.0)
@@ -70,7 +67,7 @@ func _process(delta: float) -> void:
 	_keep(_drone, there)
 	var kills: bool = farmer.carry != null and farmer.carry.is_choking()
 	_drone.volume_db = move_toward(_drone.volume_db, PRESENCE.y + (PRESENCE_HUSH if kills else 0.0), HUSH_PER_SECOND * delta)
-	_keep(_lungs, there and not _is_speaking())
+	_keep(_lungs, there)
 	if not there:
 		_tune.stop()
 		return
@@ -127,22 +124,11 @@ func grab() -> void:
 	_throat_in = 2.2
 
 
-## The last time, in the language of whoever listens.
-@rpc("authority", "call_local", "reliable")
-func say_last_words() -> void:
-	var language: String = TranslationServer.get_locale().left(2)
-	_lungs.stop()
-	_mouth.stream = load(WORDS_FOLDER % (language if language in WORDS_LANGUAGES else "en")) as AudioStream
-	_mouth.volume_db = WORDS.y
-	_mouth.max_distance = WORDS.x
-	_mouth.pitch_scale = 1.0
-	_mouth.play()
-	_throat_in = 60.0
-	heard.append("words")
-
-
-func _is_speaking() -> bool:
-	return _mouth.playing and _mouth.stream != null and _mouth.stream.resource_path.ends_with(WORDS_FOLDER.get_file())
+## In the face of somebody he has got.
+func scream() -> void:
+	_say("roar_1", SCREAM)
+	_mouth.pitch_scale = 1.15
+	_throat_in = 2.2
 
 
 func _say(sound: String, how: Vector2) -> void:

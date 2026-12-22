@@ -1,15 +1,18 @@
 class_name FarmCarry
 extends Node
-## The farmer takes somebody (docs/chapters/ch2_farmstead.md, "Being caught"): he bends, lifts them onto his shoulder,
-## runs with them to a cage of the barn, puts them in and bolts it himself. Nothing goes dark: whoever is carried looks
+## The farmer takes somebody (docs/story/SCRIPT_2026-12-22.md, "Catch 1 and 2"): he screams in their
+## face, bends, lifts them onto his shoulder, runs with them to a cage of the barn, puts them in and bolts it himself. Nothing goes dark: whoever is carried looks
 ## back over the yard, everybody else sees and hears where he goes. The last time he kills them with his hand
 ## (`FarmChoke`). The host decides the steps, every peer moves the two by the same clock.
 
 ## Host: he is done with this player (in the cage, or dead).
 signal finished(peer: int)
 
-enum Phase { NONE, GRAB, RUN, PUT, SHUT, CHOKE }
+enum Phase { NONE, SCREAM, GRAB, RUN, PUT, SHUT, CHOKE }
 
+## They are turned round to him and have to look at him for so long.
+const SCREAM_SECONDS: float = 0.9
+const FACED_AFTER: float = 0.22
 const GRAB_SECONDS: float = 1.15
 ## He first bends and takes hold, then lifts.
 const LIFT_AFTER: float = 0.35
@@ -20,9 +23,6 @@ const BEFORE_DOOR: Vector3 = Vector3(0.5, 0.1, 1.15)
 const CLOSE_ENOUGH: float = 0.45
 ## Something is in his way for so long: they are in the cage all the same.
 const RUN_LIMIT: float = 30.0
-## Whoever stands so near, alive and not hidden, is the one he says it to.
-const LISTENS_WITHIN: float = 30.0
-const LAST_WORDS: String = "F2_IT_NO_MORE"
 
 var phase: Phase = Phase.NONE
 var peer: int = 0
@@ -34,17 +34,15 @@ var choke: FarmChoke
 var _clock: float = 0.0
 var _farmer: FarmsteadFarmer
 var _cages: FarmCages
-var _narrator: StoryNarrator
-var _said: bool = false
-var _turned: bool = false
+## How they stood when he got them.
+var _found: Basis = Basis.IDENTITY
 
 
-static func create(level: Node3D, farmer: FarmsteadFarmer, cages: FarmCages, narrator: StoryNarrator) -> FarmCarry:
+static func create(level: Node3D, farmer: FarmsteadFarmer, cages: FarmCages) -> FarmCarry:
 	var carry: FarmCarry = FarmCarry.new()
 	carry.name = "Carry"
 	carry._farmer = farmer
 	carry._cages = cages
-	carry._narrator = narrator
 	carry.seat = CarrySeat.new()
 	carry.seat.name = "Seat"
 	carry.seat.giant = farmer
@@ -98,17 +96,17 @@ func take(player: Player) -> void:
 func _apply_taken(who: int, into: int, last: bool, turns: bool, at: Transform3D) -> void:
 	peer = who
 	cage = into
-	_said = false
-	_turned = false
 	seat.ground = at
+	_found = at.basis
 	seat.up = 0.0
 	seat.pose = CarrySeat.Pose.HELD_UP if last else CarrySeat.Pose.SHOULDER
-	_set_phase(Phase.CHOKE if last else Phase.GRAB)
+	_set_phase(Phase.CHOKE if last else Phase.SCREAM)
 	var player: Player = captive()
 	if player == null:
 		return
 	_hold(player, turns, 0.0)
-	_farmer.throat.grab()
+	if not last:
+		_farmer.throat.scream()
 	Sfx.play_at(self, "hurt", at.origin + Vector3.UP, 2.0, 0.9, 30.0)
 	if player.is_multiplayer_authority():
 		player.shake(0.9)
@@ -150,6 +148,8 @@ func _pose() -> void:
 	var rig: GiantRig = _farmer.rig()
 	var hold: float = 0.0
 	match phase:
+		Phase.SCREAM:
+			_face_him()
 		Phase.GRAB:
 			seat.up = smoothstep(LIFT_AFTER, GRAB_SECONDS, _clock)
 			hold = smoothstep(0.0, LIFT_AFTER, _clock) * (1.0 - smoothstep(0.75, 1.0, seat.up))
@@ -171,12 +171,28 @@ func _pose() -> void:
 	_farmer.bend = hold * (0.25 if phase == Phase.SHUT else (1.0 - seat.up) * 0.75)
 
 
+## Every peer: they stand turned to him; their own eyes go to his face.
+func _face_him() -> void:
+	var to: Vector3 = _farmer.global_position - seat.ground.origin
+	var facing: Quaternion = Quaternion(Vector3.UP, atan2(-to.x, -to.z))
+	seat.ground.basis = Basis(_found.get_rotation_quaternion().slerp(facing, smoothstep(0.0, FACED_AFTER, _clock)))
+	var player: Player = captive()
+	if player == null or not player.is_multiplayer_authority():
+		return
+	var face: Vector3 = _farmer.global_transform * _farmer.rig().face() - seat.eye_place()
+	player.set_pitch(lerpf(player.get_pitch(), atan2(face.y, Vector2(face.x, face.z).length()), 0.3))
+	player.ease_ride_look(0.3)
+
+
 func _decide() -> void:
 	var player: Player = captive()
 	if player == null or player.is_dead or _farmer.state != Zorka.State.HOLD:
 		drop()
 		return
 	match phase:
+		Phase.SCREAM:
+			if _clock >= SCREAM_SECONDS:
+				_apply_phase.rpc(Phase.GRAB)
 		Phase.GRAB:
 			if _clock >= GRAB_SECONDS:
 				_apply_phase.rpc(Phase.RUN)
@@ -194,32 +210,6 @@ func _decide() -> void:
 		Phase.CHOKE:
 			if choke == null or choke.is_over():
 				_finish_kill()
-			elif choke.wants_words() and choke.listener == 0 and not _turned:
-				_turned = true
-				_apply_listener.rpc(_listener())
-			elif not _said and choke.into(FarmChoke.Stage.WORDS) >= FarmChoke.SPEAK_AT:
-				_said = true
-				_narrator.say("F2_FARMER", LAST_WORDS, FarmVoice.COLOUR)
-				_farmer.throat.say_last_words.rpc()
-
-
-## Host: the nearest one he can say it to, or 0.
-func _listener() -> int:
-	var nearest: int = 0
-	var best: float = LISTENS_WITHIN
-	for node: Node in get_tree().get_nodes_in_group(&"players"):
-		var other: Player = node as Player
-		var gap: float = other.global_position.distance_to(_farmer.global_position)
-		if other.get_multiplayer_authority() != peer and not other.is_dead and not other.hiding.is_hidden() and gap < best:
-			best = gap
-			nearest = other.get_multiplayer_authority()
-	return nearest
-
-
-@rpc("authority", "call_local", "reliable")
-func _apply_listener(who: int) -> void:
-	if is_choking():
-		choke.listener = who
 
 
 ## Host: it is done, or he was made to let go when it was too late for them.
@@ -239,6 +229,8 @@ func gate_point() -> Vector3:
 @rpc("authority", "call_local", "reliable")
 func _apply_phase(next: Phase) -> void:
 	_set_phase(next)
+	if next == Phase.GRAB:
+		_farmer.throat.grab()
 
 
 @rpc("authority", "call_local", "reliable")
@@ -329,6 +321,7 @@ func _apply_late(who: int, into: int, now: int, ground: Transform3D, turns: bool
 	peer = who
 	cage = into
 	seat.ground = ground
+	_found = ground.basis
 	seat.pose = CarrySeat.Pose.HELD_UP if now == Phase.CHOKE else CarrySeat.Pose.SHOULDER
 	_set_phase(now as Phase)
 	var player: Player = captive()
