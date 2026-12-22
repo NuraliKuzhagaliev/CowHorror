@@ -12,9 +12,13 @@ var _level: Node3D
 var _player: Player
 var _bridge: BridgeCollapse
 var _stress: StressDirector
+## Remembers that the meter shows already (`StressDirector.is_revealed`), as in the game.
+var _chapters: ChapterDirector
 
 
 func before_all() -> void:
+	_chapters = ChapterDirector.new()
+	add_child(_chapters)
 	_stress = StressDirector.new()
 	add_child(_stress)
 	_stress.forced_active = true
@@ -33,6 +37,7 @@ func after_all() -> void:
 	_player.free()
 	_level.free()
 	_stress.free()
+	_chapters.free()
 
 
 func _ground(model: Vector3) -> float:
@@ -90,9 +95,10 @@ func test_c_its_end_comes_down_with_whoever_stands_on_it() -> void:
 func test_d_the_fright_is_big_and_kills_nobody() -> void:
 	assert_true(_level.story.is_frightening)
 	var value: float = _stress.value_of(1)
-	assert_between(value, 60.0, RiversideStory.BRIDGE_FEAR + 1.0)
+	# The meter is forced on from the start here, so the dark has added a little before the fall.
+	assert_between(value, 60.0, RiversideStory.BRIDGE_FEAR + 3.0)
 	_level.story._on_bridge_fell()
-	assert_lt(_stress.value_of(1), StressMeter.MAXIMUM - 10.0, "a second fright does not add up to a dead heart")
+	assert_almost_eq(_stress.value_of(1), value, 0.5, "a second fright does not add up to a dead heart")
 
 
 func test_e_one_walks_over_the_fallen_end_without_a_jump() -> void:
@@ -132,3 +138,25 @@ func test_g_a_bike_left_behind_comes_along() -> void:
 	await wait_seconds(1.6)
 	assert_true(bridge.is_way_back_gone())
 	assert_gt(RiversideKit.to_model((_level.get_node(^"Bike0") as Vehicle).global_position).z, 40.0, "one bike for one rider")
+
+
+## The dead are not waited for on the near side. They get up at the first checkpoint of the steppe, where a bike of that
+## level stands for each of the four.
+func test_h_the_dead_hold_nobody_up() -> void:
+	# Nobody is really connected as peer 2.
+	_stress.set_physics_process(false)
+	var fallen: Player = PLAYER.instantiate() as Player
+	fallen.name = "2"
+	add_child_autofree(fallen)
+	fallen.global_position = RiversideKit.to_world(ON_DECK)
+	_put(OVER)
+	for index: int in _level.BIKE_COUNT:
+		(_level.get_node("Bike%d" % index) as Vehicle).return_to(RiversideKit.to_world(OVER) + Vector3(2.0 + index, 0.4, 2.0))
+	_bridge._apply_state(BridgeCollapse.State.FALLING, 10.0)
+	_bridge._over_for = 0.0
+	await wait_seconds(BridgeCollapse.OVER_SECONDS + 0.6)
+	assert_false(_bridge.is_way_back_gone(), "a living one is still on the near side")
+	fallen.is_dead = true
+	await wait_seconds(BridgeCollapse.OVER_SECONDS + 0.6)
+	assert_true(_bridge.is_way_back_gone(), "only the living count")
+	assert_eq((load("res://levels/steppe_road/steppe_road.gd") as GDScript).get_script_constant_map()["BIKE_COUNT"], 4)
