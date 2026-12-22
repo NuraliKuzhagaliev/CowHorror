@@ -366,7 +366,8 @@ func _ride(team: Array[Player], delta: float) -> void:
 	else:
 		_patience.waited = 0.0
 		friend.speed = PathWalker.follow_speed(behind, RIDE_SPEED, WAIT_SPEED, LAG_FROM, LAG_SPAN)
-	while _line < RIDE_LINES.size() and friend.distance >= float(RIDE_LINES[_line][0]):
+	# While the two on the bench talk he keeps quiet: his line comes after theirs.
+	while not _is_couple_heard() and _line < RIDE_LINES.size() and friend.distance >= float(RIDE_LINES[_line][0]):
 		narrator.say(SPEAKER, str(RIDE_LINES[_line][1]))
 		_line += 1
 
@@ -433,9 +434,13 @@ func _follow(team: Array[Player], delta: float, full: float) -> void:
 
 func _nag(delta: float) -> void:
 	_hurry_clock -= delta
-	if _hurry_clock <= 0.0 and not (couple != null and couple.is_heard()):
+	if _hurry_clock <= 0.0 and not _is_couple_heard():
 		_hurry_clock = HURRY_EVERY
 		narrator.say(SPEAKER, "FR_HURRY")
+
+
+func _is_couple_heard() -> bool:
+	return couple != null and couple.is_heard()
 
 
 ## How far the one furthest behind is from him along the way; someone who has not reached its start counts from

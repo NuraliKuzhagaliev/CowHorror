@@ -202,6 +202,11 @@ SPK_BATARKHAN,Batarkhan,Батархан
 SPK_KARINA,Karina,Карина
 BC_AGAIN,"So, Karina... shall we do it again?","Ну что, Карина, может, повторим?"
 BC_LATER,"No. Let us wait until these people are gone.","Нет, давай, когда люди уедут."
+BC_SOON,"They are on bikes. One minute and they are gone.","Они же на великах. Минута, и их нет."
+BC_SMILE,"One of them has a camera. Sit still and smile.","У одного камера. Сиди спокойно и улыбайся."
+BC_LAST_TIME,"Nobody noticed last time.","В прошлый раз никто не заметил."
+BC_RAIN,"Last time it was raining. Tonight half the town is out here.","В прошлый раз шёл дождь. А сегодня тут полгорода гуляет."
+BC_DARK,"All right. When it gets dark, then.","Ладно. Тогда как стемнеет."
 BC_WONDER,"I wonder what those two are up to.","Интересно, что же они задумали?"
 FR_FAR_1,"Dark already... We will have to cross that bridge. The station first.","Уже стемнело... Придётся идти по тому мосту. Но сначала заправка."
 FR_PARK,"Leave the bikes here. Get something, I need the toilet.","Велики ставим тут. Купите что-нибудь, а мне в туалет."
