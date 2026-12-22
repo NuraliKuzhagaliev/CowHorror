@@ -10,6 +10,8 @@ extends Node
 
 signal heart_attack
 
+## Whatever is in this group is a picture that must stay sharp (Arman's tape): the haze waits while it shows.
+const SHARP_GROUP: StringName = &"sharp_picture"
 ## After CameraFeel (priority 0) has placed the camera this frame.
 const LATE: int = 100
 const SHAKE_METRES: float = 0.012
@@ -140,7 +142,7 @@ func _update_screen(throb: float) -> void:
 		return
 	var haze: float = haze_of(shown)
 	var panic: float = panic_of(shown)
-	_screen.visible = haze > 0.001
+	_screen.visible = haze > 0.001 and get_tree().get_first_node_in_group(SHARP_GROUP) == null
 	if not _screen.visible:
 		return
 	_material.set_shader_parameter(&"haze", haze)

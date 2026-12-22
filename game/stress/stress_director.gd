@@ -25,6 +25,8 @@ const HUNT_CEILING: float = 90.0
 const FLAG_REVEALED: StringName = &"stress_on"
 ## In the dark with a friend's light near, the dark frightens half as much.
 const COMPANY_REACH: float = 6.0
+## A team of one feels every fright this much (the owner's note of 2026-12-22): nobody else brings a light or a sweet.
+const ALONE_SHARE: float = 0.5
 const HUNTED_NEAR: float = 4.0
 const HUNTED_FAR: float = 1.5
 const HUNT_REACH: float = 30.0
@@ -150,11 +152,16 @@ static func felt(amount: float, distance: float, reach: float) -> float:
 	return amount * lerpf(1.0, 0.5, distance / reach)
 
 
+## How much of every fright a team of `players` feels, the dead counted too: the last one alive has no discount.
+static func team_share(players: int) -> float:
+	return ALONE_SHARE if players <= 1 else 1.0
+
+
 ## Host: a fright (or relief, negative) for one player.
 func add_stress(peer_id: int, amount: float) -> void:
 	if not multiplayer.is_server() or not active:
 		return
-	_meter(peer_id).add(amount)
+	_meter(peer_id).add(amount * (team_share(_all_players().size()) if amount > 0.0 else 1.0))
 
 
 ## Host: a fright at a place, felt by every living player within `reach`.
@@ -164,7 +171,7 @@ func frighten(at: Vector3, amount: float, reach: float) -> void:
 	for player: Player in Graybox.players(get_tree()):
 		var share: float = felt(amount, player.global_position.distance_to(at), reach)
 		if share > 0.0 and not player.is_asleep:
-			_meter(player.get_multiplayer_authority()).add(share)
+			add_stress(player.get_multiplayer_authority(), share)
 
 
 ## Host: something sweet brings it down (works before the stress starts too: it just does nothing then).
@@ -200,6 +207,8 @@ func _physics_process(delta: float) -> void:
 	_follow_level()
 	active = forced_active or _started_in_level
 	var team: Array[Player] = Graybox.players(get_tree())
+	var everybody: Array[Player] = _all_players()
+	var share: float = team_share(everybody.size())
 	_look_clock -= delta
 	if _look_clock <= 0.0:
 		_look_clock = LOOK_EVERY
@@ -211,7 +220,7 @@ func _physics_process(delta: float) -> void:
 	if _was_going_back:
 		_was_going_back = false
 		calm_everybody()
-	for player: Player in _all_players():
+	for player: Player in everybody:
 		var peer: int = player.get_multiplayer_authority()
 		var meter: StressMeter = _meter(peer)
 		if player.is_dead:
@@ -236,7 +245,7 @@ func _physics_process(delta: float) -> void:
 			meter.tick(delta, 0.0)
 			continue
 		var fear: Vector2 = _pressure(player, team)
-		if meter.tick(delta, fear.x, fear.y):
+		if meter.tick(delta, fear.x * share, fear.y):
 			_heart_gives_out(peer)
 			if _is_team_going_back():
 				# One death is enough: a second heart that gave out with it would count for nothing.
@@ -403,7 +412,7 @@ func _watch_steppe(story: SteppeStory) -> void:
 		return
 	if STEPPE_FRIGHTS.has(phase):
 		for player: Player in Graybox.players(get_tree()):
-			_meter(player.get_multiplayer_authority()).add(STEPPE_FRIGHTS[phase])
+			_meter(player.get_multiplayer_authority()).add(STEPPE_FRIGHTS[phase] * team_share(_all_players().size()))
 
 
 func _find_level() -> Node:

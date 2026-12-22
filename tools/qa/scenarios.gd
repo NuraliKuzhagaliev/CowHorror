@@ -298,6 +298,14 @@ func net_steppe_death() -> void:
 	await _steppe().net_death()
 
 
+## The flashlight on, if the run asks for it (`torch`).
+func light_up() -> void:
+	var light: Flashlight = bot.player().get_node(^"%Flashlight") as Flashlight
+	if bot.torch and not light.is_on:
+		await bot.tap(&"flashlight")
+	bot.log_("torch on: %s" % light.is_on)
+
+
 func _jump_to_steppe() -> SteppeStory:
 	return await _steppe().jump()
 
@@ -990,6 +998,7 @@ func _farm_begin(with_under: bool = false) -> void:
 	(bot.story() as FarmsteadStory).has_underground = with_under
 	await bot.wait(3.0)
 	bot.shot("farm_start")
+	await light_up()
 
 
 ## Walks by the farmer's navigation mesh, as a player who knows the way, and opens the doors that are in it.

@@ -37,6 +37,8 @@ var _shot: int = 0
 var _skip_frames: int = 0
 var _saved: String = ""
 var save_from: String = ""
+## `torch`: the steppe after the tree and the farm are walked with the flashlight on, as a player would.
+var torch: bool = false
 
 
 func _ready() -> void:
@@ -56,6 +58,8 @@ func _ready() -> void:
 			get_window().size = Vector2i(int(sides[0]), int(sides[1]))
 		elif arg.begins_with("port="):
 			port = arg.trim_prefix("port=").to_int()
+		elif arg == "torch":
+			torch = true
 		elif arg in ["host", "join"]:
 			role = arg
 	DirAccess.make_dir_recursive_absolute(out)

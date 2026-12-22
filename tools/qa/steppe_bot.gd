@@ -139,6 +139,7 @@ func taking(s: SteppeStory) -> void:
 		bot.shot("taking_%04.1f" % s.taking.clock)
 		await bot.wait(0.6)
 	await _phase_is(s, SteppeStory.Phase.SEARCH, 30.0)
+	await scenarios.light_up()
 
 
 func shout(s: SteppeStory) -> void:
