@@ -4,6 +4,9 @@ extends Node
 ## a prisoner cannot get out, a friend opens it from outside. Only when nobody is left free can the bolt be worked loose
 ## from inside, slowly and loudly. Whoever is out of a cage, by whatever way, is free: nothing of it stays with them.
 
+## The door has fallen shut behind this player, who sleeps now.
+signal locked_in(player: Player)
+## A prisoner wakes from the dream.
 signal woke(player: Player)
 
 const COUNT: int = 3
@@ -24,6 +27,9 @@ var catches: Dictionary[int, int] = {}
 ## Peer -> cage, while the cage is shut.
 var inside: Dictionary[int, int] = {}
 
+## Who is put into a cage dreams (DreamDirector).
+var dreams: DreamDirector
+
 var _level: Node3D
 var _doors: Array[Door] = []
 var _at: PackedVector3Array = []
@@ -41,6 +47,9 @@ static func create(level: Node3D, farm: Node3D) -> FarmCages:
 	level.add_child(cages)
 	for index: int in COUNT:
 		cages._build(farm, index)
+	cages.dreams = DreamDirector.create(level)
+	cages.dreams.is_anybody_free = cages.is_anybody_free
+	cages.dreams.woke.connect(cages._on_woke)
 	return cages
 
 
@@ -71,8 +80,9 @@ func _build(farm: Node3D, index: int) -> void:
 		_bolts.append(bolt)
 
 
+## In a shut cage, or asleep still in an open one: nobody's prey.
 func is_held(peer: int) -> bool:
-	return inside.has(peer)
+	return inside.has(peer) or dreams.is_asleep(peer)
 
 
 ## The hinge of a cage's door, on the ground.
@@ -119,6 +129,12 @@ func shut_in(peer: int, cage: int) -> void:
 			_lock_up(who, cage)
 	var player: Player = _player_of(peer)
 	if player != null:
+		dreams.sleep(peer)
+		locked_in.emit(player)
+
+
+func _on_woke(player: Player, _how: StringName) -> void:
+	if inside.has(player.get_multiplayer_authority()):
 		woke.emit(player)
 
 
@@ -192,11 +208,11 @@ func is_outside(point: Vector3, cage: int) -> bool:
 	return off.x > HALF.x or off.y > HALF.y or off.z > HALF.z
 
 
-## Whether somebody could come and open: alive, in no cage and not on his shoulder.
+## Whether somebody could come and open: alive, awake, in no cage and not on his shoulder.
 func is_anybody_free() -> bool:
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
 		var player: Player = node as Player
-		if not player.is_dead and player.carrier == null and not inside.has(player.get_multiplayer_authority()):
+		if not player.is_dead and not player.is_asleep and player.carrier == null and not inside.has(player.get_multiplayer_authority()):
 			return true
 	return false
 
@@ -212,6 +228,7 @@ func _show_bolts() -> void:
 ## Host: a checkpoint was loaded: nobody is held and nobody was caught yet.
 func reset() -> void:
 	catches.clear()
+	dreams.reset()
 	# All of them: the save may have been made while one was shut.
 	for cage: int in COUNT:
 		if inside.values().has(cage) or _doors[cage].is_locked:

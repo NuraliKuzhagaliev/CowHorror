@@ -87,6 +87,14 @@ var pushed_side: int = 1
 ## Who has this body in his hands, or null.
 var carried_by: CarrySeat
 var _carried: CarriedPose
+## Asleep: the body lies on its back, limp; waking it gets up (`Player.set_asleep`).
+var asleep: bool = false
+const LIE_DOWN_SECONDS: float = 0.5
+const GET_UP_SECONDS: float = 1.7
+## A lying body is as long as it was high: it is moved forward by half of that, so that its middle is where it stood.
+const LYING_SHIFT: float = 0.85
+var _lying: float = 0.0
+var _limp: KillPose
 
 var _context: InteractionContext = InteractionContext.new()
 var _hands: HeldHands = HeldHands.new()
@@ -282,6 +290,31 @@ func update(
 		_feet.floor_height = (get_parent() as Node3D).global_position.y if get_parent() is Node3D else 0.0
 	if _human:
 		_seat_human(parent, delta)
+	_lie(delta, body_offset)
+
+
+## Lies down or gets up: the whole model tips over backwards while its limbs go limp.
+func _lie(delta: float, body_offset: float) -> void:
+	if not asleep and _lying <= 0.0:
+		return
+	_lying = move_toward(_lying, 1.0 if asleep else 0.0, delta / (LIE_DOWN_SECONDS if asleep else GET_UP_SECONDS))
+	var amount: float = smoothstep(0.0, 1.0, _lying)
+	if _limp == null:
+		_limp = KillPose.new()
+		_limp.name = "LimpPose"
+		_skeleton.add_child(_limp)
+		_limp.setup(_skeleton, _human)
+	_limp.active = amount > 0.0
+	_limp.limp = amount
+	_model.rotation.x = amount * PI / 2.0
+	_model.position += Vector3.UP * KillBody.LIE_HEIGHT * amount + Basis(Vector3.UP, body_offset) * Vector3.FORWARD * LYING_SHIFT * amount
+	if _feet != null:
+		_feet.grounded = _feet.grounded and amount <= 0.0
+
+
+## How far the body lies, 0 to 1 (tests).
+func lying() -> float:
+	return _lying
 
 
 ## In the pickup, or on the way into it or out of it: the truck says where the body is, the clip of the seat how it sits,

@@ -91,6 +91,7 @@ F2_PROMPT_BELT,Fit the fan belt,Надеть ремень генератора
 F2_PROMPT_KEYS,Put the key in,Вставить ключ
 F2_PROMPT_SACK,Lift the sackcloth,Поднять мешковину
 F2_PROMPT_UNBOLT,Open the cage,Открыть клетку
+F2_PROMPT_SHAKE,Shake them awake,Растолкать
 F2_PROMPT_PRY,Work the bolt loose,Расшатать засов
 F2_PROMPT_LOOK_ARMAN,Look at him,Посмотреть на него
 F2_ITEM_BELT,Fan belt,Ремень генератора
@@ -102,7 +103,7 @@ F2_MSG_TRUCK_LOST,The truck will not go any further.,Пикап дальше н�
 F2_MSG_LIGHTS,L: headlights,L: фары
 F2_MSG_CAGE,Nobody is left to open it. The bolt is loose: work at it.,Открыть больше некому. Засов болтается: расшатывайте.
 F2_MSG_CAGE_WAIT,You are locked in. Only a friend can open it from outside.,Вы заперты. Открыть может только друг снаружи.
-F2_MSG_FRIEND_CAGED,He has put a friend in a cage in the barn. Open it from outside.,Он запер друга в клетке в сарае. Откройте её снаружи.
+F2_MSG_FRIEND_CAGED,A friend lies asleep in a cage in the barn. Open it and wake them: shout or shake them.,"Друг спит в клетке в сарае. Откройте её и разбудите его: кричите или трясите."
 F2_FARMER,Farmer,Фермер
 F2_IT_NO_MORE,This time… no resurrections.,В этот раз… без воскрешений.
 F2_OBJ_TRUCK,Repair the farmer's truck by the garage,Почините пикап фермера у гаража

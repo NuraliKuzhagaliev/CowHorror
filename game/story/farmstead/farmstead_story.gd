@@ -72,6 +72,7 @@ func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> v
 	add_to_group(&"stateful")
 	_hunters.farmer.is_out_of_play = _cages.is_held
 	_hunters.corn_warned.connect(_on_corn)
+	_cages.locked_in.connect(_on_locked_in)
 	_cages.woke.connect(_on_woke)
 	_walk.finished.connect(_on_sack_delivered)
 	(parts["heads"] as CarcassHeads).mooed.connect(_on_moo)
@@ -262,12 +263,14 @@ func _is_taken(peer: int) -> bool:
 	return _cages.is_held(peer) or _carry.holds(peer)
 
 
-func _on_woke(player: Player) -> void:
-	var somebody_free: bool = _cages.is_anybody_free()
-	player.show_message("F2_MSG_CAGE_WAIT" if somebody_free else "F2_MSG_CAGE")
+func _on_locked_in(player: Player) -> void:
 	for friend: Player in Graybox.players(get_tree()):
 		if friend != player and not _is_taken(friend.get_multiplayer_authority()):
 			friend.show_message("F2_MSG_FRIEND_CAGED")
+
+
+func _on_woke(player: Player) -> void:
+	player.show_message("F2_MSG_CAGE_WAIT" if _cages.is_anybody_free() else "F2_MSG_CAGE")
 	if not body_found:
 		body_found = true
 		narrator.player_line("F2_GRP_FRIEND_CAGE", player.global_position)
