@@ -20,6 +20,7 @@ const ARMAN: Array[String] = ["film_stand", "film_round", "film_crowd", "film_wa
 const PUSH: Array[String] = ["stand", "walk", "turn", "walkturn", "uphill", "look"]
 const HAIR: Array[String] = ["idle", "walk", "run", "spin", "ride_stand", "ride_slow", "ride_fast", "ride_brake", "ride_turn"]
 const DOG: Array[String] = ["ride", "run", "walk"]
+const OWN_PITCHES: Array[float] = [0.0, -0.5, -1.0]
 const SLOPE: float = deg_to_rad(9.0)
 
 var _out: String = ""
@@ -27,6 +28,9 @@ var _camera: Camera3D
 var _sheet: Image
 var _guests: Array[Player] = []
 var _time: float = 0.0
+## Through the eyes of the one who pushes: a row of pictures for each of these looks (radians down).
+var _own: bool = false
+var _row: int = 0
 ## The camera looks at this place of the body's space instead of its chest.
 var _aim: Vector3 = Vector3.ZERO
 
@@ -49,6 +53,14 @@ func _ready() -> void:
 				var title: String = "%s_push_%s_%s" % [PlayerRegistry.CHARACTERS[who].trim_prefix("CHAR_").to_lower(), motion, "right" if on > 0 else "left"]
 				if _is_wanted(title, wanted):
 					await _push(title, who, motion, on)
+	for who: int in 4:
+		for motion: String in ["walk", "turn"] as Array[String]:
+			var title: String = "own_%s_push_%s" % [PlayerRegistry.CHARACTERS[who].trim_prefix("CHAR_").to_lower(), motion]
+			if _is_wanted(title, wanted):
+				_own = true
+				await _push(title, who, motion, 1)
+				_own = false
+				_camera.make_current()
 	for motion: String in HAIR:
 		if _is_wanted("hair_" + motion, wanted):
 			await _hair("hair_" + motion, motion, false)
@@ -119,7 +131,7 @@ func _push(title: String, who: int, motion: String, on: int) -> void:
 	bike.set_physics_process(false)
 	var player: Player = PLAYER.instantiate() as Player
 	player.character = who
-	player.name = "2"
+	player.name = "1" if _own else "2"
 	add_child(player)
 	player.set_physics_process(false)
 	(player.get_node(^"Sync") as PlayerSync).set_physics_process(false)
@@ -127,6 +139,8 @@ func _push(title: String, who: int, motion: String, on: int) -> void:
 	var push: BikePush = bike.get_node(BikePush.NODE_NAME) as BikePush
 	push.set_physics_process(false)
 	push.side = on
+	if _own:
+		push.pusher = 1
 	bike.limb.steer_limit = BikePush.STEER
 	var animator: CharacterAnimator = player.get_node(^"%Animator") as CharacterAnimator
 	animator.pushed = bike
@@ -146,6 +160,9 @@ func _move_pusher(player: Player, push: BikePush, animator: CharacterAnimator, m
 		"walkturn":
 			player.rotation.y = at * 1.0
 	var pitch: float = sin(at * 2.0) * 0.8 if motion == "look" else 0.0
+	if _own:
+		pitch = OWN_PITCHES[_row]
+		player.set(&"_pitch", pitch)
 	var velocity: Vector3 = -player.basis.z * speed
 	if motion == "uphill":
 		velocity.y = tan(SLOPE) * speed
@@ -237,6 +254,7 @@ func _run(title: String, body: Node3D, pose: InteractionPose, step: Callable) ->
 				if frame >= WARM_UP and (frame - WARM_UP) % every == every - 1:
 					await _shoot((frame - WARM_UP) / every, row)
 			row += 1
+			_row = row % OWN_PITCHES.size()
 		_sheet.save_png("%s/%s.png" % [_out, title])
 	watch.call(&"stop")
 	print("%-28s%s" % [title, watch.call(&"line")])
@@ -249,6 +267,8 @@ func _tick(step: Callable) -> void:
 
 
 func _look(body: Node3D, from: Vector3) -> void:
+	if _own:
+		return
 	var middle: Vector3 = body.global_position + Vector3.UP * 1.05 + body.global_basis * _aim
 	from *= 1.0 + _aim.length()
 	_camera.global_position = middle + body.global_basis * from

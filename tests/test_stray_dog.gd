@@ -160,3 +160,68 @@ func test_the_river_road_has_the_fed_dog_only() -> void:
 	gut.p("escape %s" % dog.escape)
 	var entry: Vector3 = SteppeKit.marker(level.get(&"steppe") as Node3D, "trigger_field_enter")
 	assert_between(dog.escape[-1].distance_to(entry), 4.0, 8.0)
+
+
+# ---- on the real maps ----------------------------------------------------------------------------------
+
+func _under(level: Node3D, at: Vector3) -> Vector3:
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at + Vector3.UP * 1.5, at + Vector3.DOWN * 5.0, 1)
+	var hit: Dictionary = level.get_world_3d().direct_space_state.intersect_ray(query)
+	return hit["position"] as Vector3 if not hit.is_empty() else at
+
+
+## They walk over the bridge, it comes down under them, they go on and the way back falls: it is with them all the way.
+func test_it_comes_over_the_falling_bridge() -> void:
+	var level: Node3D = LEVEL.instantiate() as Node3D
+	add_child_autofree(level)
+	await wait_physics_frames(3)
+	(level.get(&"story") as Node).set_physics_process(false)
+	var way: PackedVector3Array = []
+	for point: Vector3 in RiversideStory.ROUTE_OVER + RiversideStory.ROUTE_ROAD.slice(1, 2):
+		way.append(RiversideKit.to_world(point))
+	(level.get(&"story") as RiversideStory).friend.global_position = way[-1]
+	var player: Player = _player(way[0])
+	var dog: StrayDog = level.get(&"dog") as StrayDog
+	dog._apply_state(StrayDog.State.FOLLOWING, way[0] + Vector3(1.0, 0.0, 1.0), 0.0)
+	var collapse: BridgeCollapse = level.get(&"collapse") as BridgeCollapse
+	var walked: float = 0.0
+	var widest: float = 0.0
+	var off_ground: float = 0.0
+	while walked < PathWalker.length(way):
+		# They wait before the end of the deck until it has come down, as the story has them do.
+		if collapse.state != BridgeCollapse.State.FALLING or collapse.is_down():
+			walked += RiversideStory.RUN_OVER_SPEED * DT
+		player.global_position = _under(level, collapse.lowered(PathWalker.point_at(way, walked)))
+		await get_tree().physics_frame
+		widest = maxf(widest, dog.global_position.distance_to(player.global_position))
+		if not collapse.is_moving():
+			off_ground = maxf(off_ground, absf(_under(level, dog.global_position).y - dog.global_position.y))
+	gut.p("widest gap %.1f m, off the ground %.2f m, bridge %d" % [widest, off_ground, collapse.state])
+	assert_true(collapse.is_down(), "the bridge fell under them")
+	assert_lt(widest, 9.0, "never far behind")
+	assert_lt(off_ground, 1.0, "on its feet")
+	assert_lt(dog.global_position.distance_to(player.global_position), 5.0, "and over with them")
+
+
+func test_from_the_tree_it_runs_to_the_corn_before_her() -> void:
+	var level: Node3D = STEPPE.instantiate() as Node3D
+	add_child_autofree(level)
+	await wait_physics_frames(3)
+	var story: SteppeStory = level.get(&"story") as SteppeStory
+	story.set_physics_process(false)
+	var bikes: Vector3 = SteppeKit.marker(level.get(&"steppe") as Node3D, "marker_group_wait")
+	_player(bikes)
+	var dog: StrayDog = level.get_node(^"StrayDog") as StrayDog
+	dog._apply_state(StrayDog.State.FOLLOWING, bikes + Vector3(2.0, 0.0, 0.0), 0.0)
+	story.chase.phase = SteppeChase.Phase.ROAD
+	var ticks: int = 0
+	var off_ground: float = 0.0
+	while dog.state != StrayDog.State.WAITING and ticks < 60 * 30:
+		await get_tree().physics_frame
+		ticks += 1
+		off_ground = maxf(off_ground, absf(_under(level, dog.global_position).y - dog.global_position.y))
+	var way: float = PathWalker.length(dog.escape) - PathWalker.project(dog.escape, bikes)
+	gut.p("%.0f m in %.1f s, off the ground %.2f m, it waits at %s" % [way, ticks * DT, off_ground, dog.global_position])
+	assert_eq(dog.state, StrayDog.State.WAITING)
+	assert_lt(ticks * DT, way / (SteppeStory.RIDE_SPEED * VehicleRules.FRIEND_LEAD), "there before any bike")
+	assert_lt(off_ground, 1.2)
