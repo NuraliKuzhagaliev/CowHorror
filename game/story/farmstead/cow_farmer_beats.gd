@@ -1,6 +1,6 @@
 class_name CowFarmerBeats
 extends RefCounted
-## The choreography of the end of chapter 2 (`FarmsteadScenes.COW_VS_FARMER`): the cow on her long flesh legs walks
+## The choreography of the end of chapter 2 in full (`FarmFinaleShow` plays its best seconds live): the cow on her long flesh legs walks
 ## into the farm, the farmer fights her, she wraps him, lifts him, swallows him feet first and turns into her last body.
 ## Pure numbers of the scene's clock in the stage's own space (origin in the gate on the ground, -Z out of the farm,
 ## +Z into the yard), so every peer and every test gets the same pose for the same second. `CowFarmerFight` draws it.

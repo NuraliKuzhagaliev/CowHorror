@@ -141,7 +141,8 @@ F2_GRP_IN_KEYS,The key turns.,Ключ поворачивается.
 F2_GRP_FRIEND,It is Arman. He is dead. These are the wounds of an animal.,Это Арман. Он мёртв. Раны как от зверя.
 F2_GRP_FRIEND_CAGE,"Somebody is lying there, torn open. It is Arman.","Там кто-то лежит, весь разорванный. Это Арман."
 F2_GRP_RUNS,It runs! Get in!,Завелась! Садитесь!
-F2_GRP_MIRROR,He is standing in the gate. Do you hear the bell beside him?,Он стоит в воротах. Слышите колокольчик рядом с ним?
+F2_GRP_STALLED,"No, no, not now! Look behind us!","Нет, нет, только не сейчас! Сзади!"
+F2_MSG_DRIVE,It caught. Drive!,Завелось. Гони!
 F2_HINT_TARP,Something big stands under a tarp in the garage. The way in is the back door.,В гараже под брезентом стоит что-то большое. Войти можно через заднюю дверь.
 F2_HINT_WHEEL_ON,The truck is up on the jack. Bring the spare wheel and put it on.,Пикап поднят домкратом. Принесите запасное колесо и поставьте его.
 F2_HINT_JACK_DOWN,"The wheel is on, but the truck still stands on the jack. Lower it and take the jack away.","Колесо стоит, но пикап всё ещё на домкрате. Опустите машину и уберите домкрат."

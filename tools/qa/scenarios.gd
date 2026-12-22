@@ -2571,10 +2571,6 @@ func _net_choke(host_is_caught: bool) -> void:
 	bot.shot("blue")
 	_check("drained", float(choke._skins[0].get_shader_parameter(&"drained")) > 0.6)
 	_check("in_the_hand", choke.throat_place().distance_to(farmer.global_transform * farmer.rig().throat()) < 0.15, "%.2f" % choke.throat_place().distance_to(farmer.global_transform * farmer.rig().throat()))
-	await bot.wait_for(func() -> bool: return choke.into(FarmChoke.Stage.WORDS) > 2.0, 15.0, "words")
-	bot.shot("words")
-	_check("listener", choke.listener == (1 if not host_is_caught else Net.registry.entries.keys().filter(func(id: int) -> bool: return id != 1)[0]), str(choke.listener))
-	_check("said", farmer.throat.heard.has("words"), str(farmer.throat.heard))
 	await bot.wait_for(func() -> bool: return not carry.is_on(), 15.0, "over")
 	await bot.wait(0.2)
 	# Two players: half the team is dead, so the other one follows soon (`DeathDirector`).

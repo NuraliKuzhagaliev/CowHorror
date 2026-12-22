@@ -100,6 +100,14 @@ static func reveal_underground(holder: Node3D, shown: bool = true) -> void:
 		(piece as MeshInstance3D).visible = shown
 
 
+## Where the artist put the spare flashlights (his own ones stay hidden), the one of the house first.
+static func spare_flashlights(holder: Node3D) -> Array[Vector3]:
+	var places: Array[Vector3] = []
+	for piece: Node in holder.find_children("pickup_item_flashlight_??", "Node3D", true, false):
+		places.append((piece as Node3D).global_position + Vector3.UP * 0.05)
+	return places
+
+
 ## A copy of the mesh without the triangles that lie wholly in the box (the mesh's own space).
 static func without_inside(mesh: Mesh, box: AABB) -> ArrayMesh:
 	var kept: ArrayMesh = ArrayMesh.new()

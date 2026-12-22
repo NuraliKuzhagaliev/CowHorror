@@ -1616,6 +1616,11 @@ func _tick_host(delta: float) -> void:
 
 ## The tank ran dry: the engine sputters for 2 s (the speed fades), then stalls.
 func _on_fuel_empty() -> void:
+	choke()
+
+
+## Host: the engine sputters and dies, whatever is wrong with it.
+func choke() -> void:
 	if multiplayer.is_server() and ignition_required and engine == EngineState.RUNNING:
 		_sputter_host = VehicleRules.SPUTTER_SECONDS
 		_apply_sputter.rpc(VehicleRules.SPUTTER_SECONDS)

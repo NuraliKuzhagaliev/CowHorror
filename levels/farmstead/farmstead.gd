@@ -48,6 +48,7 @@ const PARTS: Dictionary[String, String] = {
 	"fuel_can": "pickup_fuel", "battery": "pickup_battery", "wheel": "pickup_wheel", "jack": "pickup_jack",
 	"fanbelt": "pickup_belt", "key": "pickup_keys",
 }
+const SPARES: String = "res://game/items/flashlight_spares.gd"
 const ITEM_LIFT: float = 0.12
 ## Arman lying, feet to the top of his head.
 const FRIEND_LENGTH: float = 1.8
@@ -70,6 +71,7 @@ var cages: FarmCages
 var carry: FarmCarry
 var walk: SackWalk
 var heads: CarcassHeads
+var crows: FarmCrows
 ## Arman's body in the barn.
 var arman: ArmanRemains
 var gate: YardGate
@@ -77,6 +79,8 @@ var garage_gate: GarageGate
 var story: FarmsteadStory
 ## The taking, the basement, the tunnels and the key at his belt.
 var under: FarmUnderground
+## The storm, the stalled truck and the cow behind the gate.
+var finale: FarmFinale
 ## The two ways in and who is still outside (FarmFence).
 var fence: FarmFence
 var parts: Dictionary[String, WorldItem] = {}
@@ -108,16 +112,19 @@ func _ready() -> void:
 	carry = FarmCarry.create(self, hunters.farmer, cages)
 	hunters.farmer.throat.watch_lamps(farm)
 	heads = CarcassHeads.create(self, farm)
+	crows = FarmCrows.create(self, farm)
+	_build_spare_flashlights()
 	walk = SackWalk.new()
 	walk.name = "SackWalk"
 	add_child(walk)
 	walk.load_sack(cloth)
+	finale = FarmFinale.create(self, farm, pickup.vehicle, hunters, narrator)
 	story = FarmsteadStory.new()
 	story.name = "Story"
 	add_child(story)
 	story.setup(self, narrator, {
-		"pickup": pickup, "hunters": hunters, "cages": cages, "carry": carry, "walk": walk, "heads": heads, "gate": gate,
-		"garage_gate": garage_gate,
+		"pickup": pickup, "hunters": hunters, "cages": cages, "carry": carry, "walk": walk, "heads": heads, "crows": crows, "gate": gate,
+		"garage_gate": garage_gate, "finale": finale,
 	})
 	under = FarmUnderground.create(self, farm, story, {"pickup": pickup, "hunters": hunters, "cages": cages, "carry": carry})
 	_build_first_checkpoint()
@@ -243,6 +250,13 @@ func _build_parts() -> void:
 		add_child(item)
 		keeper.guard(item)
 		parts[PARTS[part]] = item
+
+
+## One by one, where the team goes anyway, as the old ones die (`FlashlightSpares`, which comes with the items of the new
+## script; without it the kit's flashlights are all there is).
+func _build_spare_flashlights() -> void:
+	if ResourceLoader.exists(SPARES):
+		(load(SPARES) as GDScript).call(&"create", self, FarmsteadKit.spare_flashlights(farm))
 
 
 ## The chained gate: the truck goes through it. It falls outwards (+X), so its own X runs along the fence.
