@@ -121,12 +121,26 @@ func _ready() -> void:
 		old.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		old.add_theme_color_override(&"font_color", Color(0.8, 0.5, 0.3))
 		_buttons.add_child(old)
+	add_child(_version_line())
 	_write_counted()
 	# The first button takes the focus, so a gamepad or the keyboard can drive the menu at once.
 	for child: Node in _buttons.get_children():
 		if child is Button:
 			(child as Button).grab_focus()
 			break
+
+
+## Which build this is, small in the bottom left corner: friends compare it before they play together.
+func _version_line() -> Label:
+	var line: Label = Label.new()
+	line.name = "Version"
+	line.text = BuildVersion.label()
+	line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	line.add_theme_font_size_override(&"font_size", 16)
+	line.add_theme_color_override(&"font_color", Color(0.6, 0.6, 0.6))
+	line.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 12)
+	line.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	return line
 
 
 func _notification(what: int) -> void:

@@ -375,6 +375,19 @@ func menus() -> void:
 	bot.shot("continue_no_save")
 
 
+## Which sounds play while the main menu is shown, and where each one belongs.
+func menu_sounds() -> void:
+	var seen: Dictionary = {}
+	for i: int in 40:
+		await bot.wait(0.1)
+		for node: Node in bot.get_tree().root.find_children("*", "", true, false):
+			if (node is AudioStreamPlayer or node is AudioStreamPlayer3D or node is AudioStreamPlayer2D) and bool(node.get(&"playing")):
+				var stream: AudioStream = node.get(&"stream") as AudioStream
+				seen[str(node.get_path())] = "%s %.1f dB" % [stream.resource_path.get_file() if stream != null else "-", float(node.get(&"volume_db"))]
+	for path: String in seen:
+		bot.log_("SOUND IN THE MENU %s: %s" % [path, seen[path]])
+
+
 func join_nobody() -> void:
 	(bot.main.find_children("*", "MainMenu", true, false)[0] as MainMenu).join_requested.emit("127.0.0.1")
 	(bot.main.find_children("*", "MainMenu", true, false)[0] as MainMenu).dismiss()

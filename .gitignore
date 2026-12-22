@@ -27,3 +27,6 @@ desktop.ini
 # gd-capture output
 captures/
 __pycache__/
+
+# Written by tools/stamp_version.py just before an export
+/build_version.txt
