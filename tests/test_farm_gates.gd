@@ -23,6 +23,7 @@ func before_each() -> void:
 func after_each() -> void:
 	Input.action_release(&"move_forward")
 	Input.action_release(&"move_back")
+	Input.action_release(&"interact")
 
 
 ## With the keys of the driver alone: forward into the gate, back for a new run.
@@ -58,6 +59,8 @@ func test_the_dents_and_the_chain_follow_the_count_and_the_save() -> void:
 	var gate: GarageGate = _level.garage_gate
 	var leaf: MeshInstance3D = gate._leaves[0]
 	assert_not_null(leaf.mesh)
+	for side: MeshInstance3D in gate._leaves:
+		assert_string_contains((side.get_active_material(0) as ShaderMaterial).shader.code, "cull_disabled", "a sheet is seen from both sides")
 	assert_false(gate.try_break(0.5), "a nudge is no hit")
 	assert_eq(gate.hits, 0)
 	gate.try_break(3.0)
@@ -85,19 +88,29 @@ func test_the_padlock_wants_the_key_and_its_time() -> void:
 	assert_false(gate.lock_point.check(_player), "too early")
 	_level.story._enter(FarmsteadStory.Phase.START)
 	assert_true(gate.lock_point.check(_player))
-	gate.lock_point.completed.emit(_player)
+	_player.global_position = gate.lock_point.global_position + Vector3(-1.6, -0.9, 0.0)
+	_player.rotation.y = -PI / 2.0
+	_player.reset_physics_interpolation()
+	_player.set_pitch(-0.35)
+	await wait_physics_frames(6)
+	Input.action_press(&"interact")
+	await wait_seconds(YardGate.HOLD_SECONDS * 0.6)
+	assert_false(gate.is_open, "it takes its time")
+	await wait_until(func() -> bool: return gate.is_open, 4.0)
+	Input.action_release(&"interact")
 	assert_true(gate.is_open)
 	assert_eq(gate.collision_layer, 0)
 	gate.set_state({"open": false})
 	assert_eq(gate.collision_layer, 1)
 
 
-## Whoever puts the ring into the lock of the truck keeps it: it opens the yard too.
+## Whoever puts the ring back into the lock of the truck after the basement keeps it: it opens the yard too.
 func test_the_ring_is_not_used_up_when_it_starts_the_truck() -> void:
 	var key: WorldItem = _level.parts["pickup_keys"]
 	key._on_interacted(_player)
 	_level.pickup._apply_uncovered()
-	_level.pickup.keeps_ring = true
+	_level.story._enter(FarmsteadStory.Phase.KEY)
+	_level.story._physics_process(0.016)
 	_level.pickup.complete_step(_player, FarmsteadRules.Step.KEYS)
 	assert_true(_level.pickup.done.has(FarmsteadRules.Step.KEYS))
 	assert_not_null(_player.inventory.find_item(key.data))

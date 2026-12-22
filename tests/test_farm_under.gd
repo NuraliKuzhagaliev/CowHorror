@@ -132,6 +132,22 @@ func test_he_goes_round_the_shut_gate_of_the_garage_and_through_the_torn_one() -
 	assert_true(_goes_through(gate, from, GARAGE), "torn")
 
 
+func test_the_torn_gate_leads_past_the_open_pit_too() -> void:
+	await _at(FarmsteadStory.Phase.START)
+	var gate: Vector3 = _level.garage_gate.global_position
+	assert_false(_goes_through(gate, Vector3(105.9, 0.0, -74.8), GARAGE), "shut")
+	_level.garage_gate._apply_hits(GarageGate.HITS, true)
+	await wait_physics_frames(10)
+	assert_true(_goes_through(gate, Vector3(105.9, 0.0, -74.8), GARAGE), "torn")
+
+
+func test_no_early_checkpoint_replaces_those_down_there() -> void:
+	for id: String in [FarmUnderground.CP_BASEMENT, FarmUnderground.CP_KEY]:
+		assert_true(CheckpointService.is_step_back(id, "cp2_0"), id)
+		assert_false(CheckpointService.is_step_back("cp2_5", id), id)
+		assert_false(CheckpointService.is_step_back(id, FarmsteadStory.CP_START), id)
+
+
 func _goes_through(gate: Vector3, from: Vector3, to: Vector3) -> bool:
 	var way: PackedVector3Array = NavigationServer3D.map_get_path(_level.hunters.farmer_map, from, to, true)
 	for index: int in range(1, way.size()):

@@ -1,6 +1,6 @@
 # Chapter 2 "The Farm" on the artist's map
 
-Source of the story: `docs/story/SCRIPT_2026-12-16.md`. Source of the map: `docs/ASSETS_farm.md` (v8.1, location 4).
+Source of the story: `docs/story/SCRIPT_2026-12-22.md`. Source of the map: `docs/reference/artist_v15/ASSETS_farm.md` (map set v15).
 Replaces the built chapter `n2` (`docs/chapters/n2_mechanics.md`, level 9), which is kept in the repository but is no
 longer reached from the game. `Chapters.TABLE` id 2 plays `Main.LEVELS` index **14** (`levels/farmstead/farmstead.tscn`).
 
@@ -13,13 +13,18 @@ Mark **[D]** = a decision where the script or the map is silent, or where the tw
 | `levels/farmstead/farmstead.gd` | builds the level on every peer: map, night, slabs under the ground, items, gate, hiding places |
 | `game/farmstead/farmstead_kit.gd` | places the artist's models, hangs the doors, takes pieces out of the map |
 | `game/farmstead/farmstead_rules.gd` | pure numbers and rules (tests read these) |
-| `game/farmstead/farm_pickup.gd` | the truck: tarp, six steps, five things to find, shotgun under the seat (`docs/PICKUP_TRUCK.md`) |
+| `game/farmstead/farm_pickup.gd` | the truck: tarp, seven steps, six things to find, shotgun under the seat (`docs/PICKUP_TRUCK.md`) |
 | `game/farmstead/farmstead_farmer.gd` | the farmer: his speeds and senses, steps and doors of this house, the search, whom he takes |
 | `game/farmstead/giant_rig.gd`, `giant_stride.gd` | his body: 1.5 times the model, walk, run, stoop and hands made in code |
 | `game/farmstead/farm_carry.gd`, `carry_seat.gd`, `carried_pose.gd` | from the catch to the cage, and the one on his shoulder |
 | `game/farmstead/farm_voice.gd` | everything that is heard of him, and the lamps that falter near him |
 | `game/farmstead/farm_hunters.gd` | his navigation mesh, his points, Zorka in the corn |
 | `game/farmstead/farm_cages.gd` | the three cages of the barn |
+| `levels/farmstead/farm_fence.gd`, `game/story/farmstead/farm_gap_rule.gd` | the crawl gap, the bikes left before it, who stays outside for 60 s is hunted |
+| `game/story/farmstead/arrival_chase.gd` | the cow behind the team on the way in, her stop at the fence, the bell |
+| `game/farmstead/garage_gate.gd`, `yard_gate.gd` | the gate that is rammed, the gate under the padlock |
+| `game/farmstead/farm_crows.gd` | crows on the slaughterhouse roof |
+| `game/story/farmstead/farm_finale.gd`, `farm_finale_show.gd` | the live end; `game/rendering/storm.gd` is its weather |
 | `game/farmstead/sack_walk.gd` | the man with the sack (first meeting) |
 | `game/farmstead/carcass_heads.gd` | the heads of the dead cows that turn |
 | `game/story/farmstead/farmstead_story.gd` | the story on the host |
@@ -28,26 +33,35 @@ Mark **[D]** = a decision where the script or the map is silent, or where the tw
 
 | Phase | Starts | What happens |
 |---|---|---|
-| ARRIVE | level ready | out of the corn at the hole in the fence; a bell behind the team after 2 s |
+| ARRIVE | level ready | on the bikes through the corn, 90 m; the cow follows 9 to 17 m behind; the bikes stay before the fence, the only way in is the bent gap, crouched, one at a time. She stops at the fence, 2 s later a bell |
 | MEETING | somebody inside the yard (z < -1.5) | a lantern crosses the yard: the farmer carries a sack to the barn and whistles (about 45 s). After 9 s: "That whistle was on the recording". Coming nearer than 6 m ends it at once and he hunts |
 | SEARCH | he has put the sack down | he walks his round. The truck under the tarp, then the parts in any order |
-| START | four parts in | the engine coughs twice and runs at the third try; every try is heard everywhere and brings him |
-| ESCAPE | engine runs | through the chained gate; the farmer comes for the truck every 5 s; past x = 146 with everybody alive aboard the chapter ends. A wrecked truck or an empty tank: back to the checkpoint |
-| DONE | 3 s later | he stands in the broken gate with the lantern, a bell beside him; black; chapter 3 |
+| CAPTURE, BASEMENT, KEY | all parts in | the underground part (`game/farmstead/underground/`); without it the story goes on to START |
+| START | the ring is back in the lock | the engine coughs twice and runs at the third try; every try is heard everywhere and brings him |
+| ESCAPE | engine runs | three rams open the garage gate; somebody on foot opens the padlock of the yard gate with the ring (3 s); behind it the storm begins, the truck stalls, he comes running, the cow tears him apart, the engine catches. `marker_exit_end` with everybody alive aboard ends the chapter (`docs/CUTSCENES.md`, section 4). A wrecked truck or an empty tank: back to the checkpoint |
+
+## Gates and ways of the farmer
+
+- The garage gate counts hits from 1.6 m/s, one per run (0.7 s); a hit throws the truck back.
+- While it is shut the farmer gets into the garage only by the back door; once broken a `NavigationLink3D` (`GarageWay`)
+  leads him through it. He never leaves by the gap in the fence.
 
 ## The truck
 
-It stands by the garage, nose to the gate **[D: the map has it inside the garage, the script wants it found in the
-yard]**. The model, the seats and the driving: `docs/PICKUP_TRUCK.md`.
+It stands in the garage under a tarp, nose to the chained gate. The model, the seats and the driving: `docs/PICKUP_TRUCK.md`.
+**[D]** The artist's `veh_pickup_farm.glb` is not used: it has three seats in the cab and one mark in the bed, two doors and
+no pedals, ours has four and four and is what the physics, seats and hands are fitted to. Because the parts are seen on
+the truck after they are put in, they keep our models as well; the fuel can is the artist's.
 
 | Part | Where | Steps (hold E) |
 |---|---|---|
-| wheel | hay barn (wheel), slaughterhouse (jack) **[D: the script has the jack in the garage]** | jack up 4 s, on 7 s, jack down 3 s; two players halve the long one. The rear right wheel is missing, so there is none to take off |
+| fuel | the can by the truck in the garage | 4 s |
+| wheel | hay barn (wheel), slaughterhouse (jack) | jack up 4 s, on 7 s, jack down 3 s; two players halve the long one. The rear right wheel is missing, so there is none to take off |
 | battery | cellar of the house, heavy | 4 s |
 | belt | workbench in the cowshed | 4 s |
 | keys | peg by the bedroom door, second floor | 1 s |
 
-Every part is a checkpoint (`cp2_1` to `cp2_4`, beside the truck). With every part he looks at the truck more often
+Places are the map's `part_spawn_<part>_01`; `_02` is the other place the artist drew. Every part is a checkpoint (`cp2_1` to `cp2_5`, then `cp2_6` before the drive, beside the truck). With every part he looks at the truck more often
 (100 s down to 30 s) and whistles less often (9 s up to 40 s), so he is harder to hear. The parts cannot be lost
 (`KeyItemKeeper`).
 
@@ -70,18 +84,10 @@ Changed after the owner's playtest of 2026-12-20:
 
 ## The last time
 
-`FarmChoke` (the scene, its clock and camera), `ChokePose` (the victim's body), `GiantRig.choke*` (his arm). Owner's wish of
-2026-12-20, after a well-known film scene; the timing is ours. Every peer plays it from one start, the host ends it.
-
-| Stage | Seconds | What happens |
-|---|---|---|
-| TURN | 0.8 | only if they do not face him (35 degrees): the hand takes the shoulder and wrenches them round |
-| SEIZE | 0.65 | the left hand closes on the throat |
-| LIFT | 1.9 | he straightens to his full height, the arm goes up as far as it reaches; they kick and hold his wrist |
-| CHOKE | 5.4 | the lantern is held up to the face, the skin goes dark blue (`PsxMaterial.drain_skin`), the struggle dies down |
-| SNAP | 1.3 | the neck breaks with its sound 0.22 s in |
-| WORDS | 6.0 | the body still in his hand, he turns his head to the nearest living player within 30 m who is not hidden and says "This time… no resurrections"; with nobody near he goes on looking at the dead one |
-| FALL | 1.8 | he opens the hand |
+`FarmChoke` (the scene, its clock and camera), `ChokePose` (the victim's body), `GiantRig.choke*` (his arm). Since the script
+of 2026-12-22 a scare of about 2.5 s: turned round 0.25 (only if they face away), seized 0.2, lifted to his face 0.35, his
+scream 1.0, the neck 0.4, dropped 0.5. The first two catches begin with a scream in the face (0.9 s) as well. He says
+nothing any more. Every peer plays it from one start, the host ends it.
 
 - The victim sees him with their own eyes until they hang, then the picture leaves them: alone, too, one sees the face and
   the neck **[D]**.
@@ -89,12 +95,7 @@ Changed after the owner's playtest of 2026-12-20:
   from his feet to his hat (`FarmsteadFarmer._upper`), not in the raised arm. As everywhere, a farmer who was just stunned shakes off the next one.
 - Under a ceiling and before a wall the arm stays as high and as far as there is room.
 - The body lies there until a checkpoint raises the player.
-- **The background keeps quiet** (owner, 2026-12-20: the tune was too loud): the scene is in the group `MusicDirector.QUIET` (score at
-  a quarter), the drone round him goes down 14 dB, he breathes calmly and not at all while he speaks. The whistle of the first
-  meeting (`SackWalk`, a quiet scene too) is 10 dB lower than his whistle later in the chapter, which stays: it tells where he is.
-- **His voice** was designed from a description (ElevenLabs voice design: an old giant, very low, slow, calm, weary), saved in the
-  developer's library as "CowHorror Farmer". The owner asked for the voice of a film's Russian dub: a real actor's voice is not
-  copied without their consent. `tools/farmer/make_sounds.py RAW voice` cuts the line.
+- The scene is in the group `MusicDirector.QUIET`: the score and the drone round him step back.
 - Look at it with `tools/farmer/capture_choke.tscn`.
 
 ## The farmer in numbers
@@ -142,10 +143,10 @@ computed there. Nobody has heard them in the game yet.
 
 `tests/test_farmstead_story.gd`, `tests/test_farmstead_level.gd`; the bot plays it with real keys
 (`tools/qa/qa_bot.tscn`): `run=farm`, `farm_house`, `farm_gate`, `farm_cage`, `farm_corn`, `farm_hunted`, and with two
-copies `net_farm`, `net_farm_leave` and `net_farm_freed`. `tests/test_farm_giant.gd`: his size, senses and the whole way
+copies `net_farm`, `net_farm_leave` and `net_farm_freed`. Gates, fence, nav, crows, arrival and finale have their own
+`tests/test_farm_*.gd` and `tests/test_arrival_chase.gd`. Frame time: `tools/maps/farm_frame_time.tscn`. `tests/test_farm_giant.gd`: his size, senses and the whole way
 from the catch to the cage.
 
 ## Not built
 
-- The four dreams of the script: whoever is stunned sees only darkness.
 - Voices for the new lines: subtitles only.

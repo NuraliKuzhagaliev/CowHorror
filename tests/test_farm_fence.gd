@@ -82,7 +82,7 @@ func test_outside_and_inside() -> void:
 	assert_false(FarmFence.is_inside(_level.spawn_point), "the team waits outside")
 	assert_true(FarmFence.is_inside(FarmFence.inside_spot()))
 	assert_true(FarmFence.is_inside(SteppeKit.marker(_level.farm, "marker_house_main_door")))
-	assert_eq(_level.hunters.corn_for(player), FarmsteadRules.Corn.SAFE, "she lets them come")
+	assert_eq(_level.hunters.corn_for(_player), FarmsteadRules.Corn.SAFE, "she lets them come")
 	assert_eq(FarmFence.current, _level.fence)
 	assert_true(_level.is_outside_fence(_level.spawn_point))
 	assert_false(_level.is_outside_fence(FarmFence.inside_spot()))
