@@ -77,6 +77,7 @@ func test_the_dents_and_the_chain_follow_the_count_and_the_save() -> void:
 	assert_true(gate._chain.visible)
 	gate.set_state({"hits": 0})
 	assert_not_null(leaf.mesh)
+	assert_string_contains((leaf.get_active_material(0) as ShaderMaterial).shader.code, "cull_disabled", "still so after going back to a checkpoint")
 
 
 func test_the_padlock_wants_the_key_and_its_time() -> void:

@@ -1593,6 +1593,8 @@ func farm() -> void:
 	await _farm_fetch("pickup_jack")
 	await _farm_step(FarmsteadRules.Step.JACK_UP)
 	await _farm_fetch("pickup_wheel")
+	# The doors opened on the way out stand in the straight line back, and the bot does not walk round a leaf.
+	bot.teleport(Vector3(84.0, 0.3, -60.0))
 	await _farm_step(FarmsteadRules.Step.WHEEL_ON)
 	await _farm_step(FarmsteadRules.Step.JACK_DOWN)
 	bot.log_("parts in: %d, checkpoint %s" % [pickup.parts(), CheckpointService.current.last.get("checkpoint_id", "")])
@@ -1733,6 +1735,7 @@ func _farm_way_out(truck: PickupTruck) -> void:
 			bot.key(&"move_back", true)
 			await bot.wait(1.3)
 			bot.key(&"move_back", false)
+	await bot.wait(0.7)
 	bot.shot("garage_open")
 	var farm: Node3D = level.get(&"farm") as Node3D
 	await bot.go([Vector3(125.0, 0.0, -70.5), Vector3(139.0, 0.0, -70.5), Vector3(152.0, 0.0, -71.8)], 2.5)
