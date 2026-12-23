@@ -37,6 +37,7 @@ func _ready() -> void:
 	_build_card()
 	_build_bikes()
 	story = SteppeStory.create(self)
+	SteppeDog.create(self, steppe, story)
 	# On every peer from the start: the host's call to play a recording must find it (as M-01 in MECHANICS_REVIEW_2).
 	CutscenePlayer.ensure(self)
 	RiversideAmbience.create(self)

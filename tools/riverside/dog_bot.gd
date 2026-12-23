@@ -1,6 +1,6 @@
 extends "res://tools/qa/qa_bot.gd"
 ## The stray dog in the real game (not shipped): asleep, the hint without food, fed with dog food in the hands, then
-## following, and never onto the broken bridge. Logs PASS/FAIL lines and shots.
+## following, also after a cut. Logs PASS/FAIL lines and shots.
 ##   godot --path . res://tools/riverside/dog_bot.tscn -- out=<folder> run=dog [host|join port=<n>]
 
 const WORLD_ITEM: PackedScene = preload("res://game/items/world_item.tscn")
@@ -57,20 +57,15 @@ func _run() -> void:
 	look_at_point(dog.global_position + Vector3.UP * 0.3)
 	await frames_(4)
 	shot("03_following")
-	# The broken bridge is kept out by `stay_out`: a box of the same kind laid between the dog and the player here.
-	var bridge: AABB = dog.stay_out
-	var me: Vector3 = player().global_position
-	dog.global_position = _ground(me + Vector3(0.0, 2.0, 12.0))
-	dog.stay_out = AABB(me + Vector3(-6.0, -2.0, 3.0), Vector3(12.0, 6.0, 5.0))
-	await wait(4.0)
-	var inside: bool = dog.stay_out.has_point(dog.global_position + Vector3.UP * 0.5)
-	var waited: float = dog.global_position.distance_to(me)
-	log_("dog waits %.1f m away, in the box: %s" % [waited, inside])
-	_check(not inside and waited > 7.0, "it stops at the edge of a place it may not go")
+	# Put far away, as by a cut: it comes up again behind the player, out of sight.
+	teleport(_ground(dog.global_position + Vector3(0.0, 8.0, 0.0) + (away - start).normalized() * 75.0) + Vector3.UP * 0.3)
+	await wait(6.0)
+	gap = dog.global_position.distance_to(player().global_position)
+	log_("after a cut the dog is %.1f m behind" % gap)
+	_check(gap < 10.0, "it is with them again after a cut (%.1f m)" % gap)
 	look_at_point(dog.global_position + Vector3.UP * 0.3)
 	await wait(0.5)
-	shot("04_waits_at_edge")
-	dog.stay_out = bridge
+	shot("04_after_a_cut")
 	_result()
 
 

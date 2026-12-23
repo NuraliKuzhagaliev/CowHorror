@@ -6,9 +6,12 @@ extends Node
 ## gets a second collision box where the bike is, so a gap the two do not fit through stops them both.
 
 const NODE_NAME: String = "Push"
-## Where the bike stands from its holder (metres): to the side, and along (positive is behind).
+## Where the bike stands from its holder (metres): to the side, and along (positive is behind). The bars are 0.31 ahead of
+## the bike's middle, so they are held in front of the body and not beside the hips.
 const SIDE: float = 0.31
-const ALONG: float = 0.33
+const ALONG: float = -0.04
+## The bars of a walked bike turn no further than this (radians): both hands are on them.
+const STEER: float = 0.15
 ## The top of the bike leans this much towards the person holding it (radians).
 const LEAN: float = deg_to_rad(5.0)
 ## Walking pace with a bike, as a share of the normal walk.
@@ -133,6 +136,8 @@ func _apply(peer: int, beside: int, pose: Transform3D) -> void:
 	side = beside
 	bike.speed = 0.0
 	bike.velocity = Vector3.ZERO
+	if bike.limb != null:
+		bike.limb.steer_limit = STEER if peer != 0 else LimbAnimator.MAX_STEER
 	bike.collision_layer = 0 if peer != 0 else 1
 	var holder: Player = _player_of(peer)
 	if holder == null:
