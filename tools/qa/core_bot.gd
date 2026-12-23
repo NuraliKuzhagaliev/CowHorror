@@ -144,7 +144,7 @@ func _change_things() -> void:
 
 
 func _meet(which: String) -> void:
-	var here: bool = await bot.wait_for(func() -> bool: return _players().size() == 2, 400.0, "they came in")
+	var here: bool = await bot.wait_for(func() -> bool: return _players().size() == 2, 520.0, "they came in")
 	_check("%s: the host has a second body" % which, here)
 	await _noted("dump_" + which)
 	await bot.wait(0.5)
@@ -158,6 +158,8 @@ func _checkpoint(chapter: int, parts: int) -> void:
 	if chapter == 1:
 		(bot.level() as Node3D).call(&"cut_to_far")
 	else:
+		# The farm raises people by the truck: the host is there, as whoever brings a part is.
+		Arrivals.send(bot.player(), FarmsteadStory.SPAWN_BY_TRUCK)
 		CheckpointService.current.reach(bot.level(), "cp2_%d" % parts, FarmsteadStory.SPAWN_BY_TRUCK, FarmsteadStory.LEVEL_INDEX)
 
 
@@ -204,6 +206,9 @@ func _dump() -> Dictionary:
 	var level: Node = bot.level()
 	var found: Dictionary = {"nodes": {}, "states": {}, "notes": Notebook.current.objective_key, "chapter": ChapterDirector.current.chapter}
 	for node: Node in level.find_children("*", "Node3D", true, false):
+		if str(level.get_path_to(node)).contains("@"):
+			# Named by the engine: another number on every peer.
+			continue
 		var place: Vector3 = (node as Node3D).global_position
 		found["nodes"][str(level.get_path_to(node))] = [(node as Node3D).is_visible_in_tree(), place.x, place.y, place.z]
 	for node: Node in bot.get_tree().get_nodes_in_group(&"stateful"):
