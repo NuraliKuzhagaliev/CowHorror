@@ -82,11 +82,11 @@ func _measure_his_height(s: SteppeStory) -> void:
 			break
 		var at: Vector3 = s.friend.global_position
 		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at + Vector3.UP * 4.0, at + Vector3.DOWN * 8.0, 1)
-		var hit: Dictionary = s.get_world_3d().direct_space_state.intersect_ray(query)
+		var hit: Dictionary = s.friend.get_world_3d().direct_space_state.intersect_ray(query)
 		# Not the ground: himself, a player or a bike beside him.
 		while not hit.is_empty() and not hit["collider"] is StaticBody3D or hit.get("collider") is AnimatableBody3D:
 			query.exclude = query.exclude + [hit["rid"]]
-			hit = s.get_world_3d().direct_space_state.intersect_ray(query)
+			hit = s.friend.get_world_3d().direct_space_state.intersect_ray(query)
 		if hit.is_empty():
 			bot.log_("HEIGHT no ground under him at %s" % at)
 			continue
