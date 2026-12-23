@@ -15,15 +15,12 @@ enum Phase { SEAT, RIDE, STOP, REPAIR, MENDED, SCREAM, SEARCH, TAPE, AFTER = 9, 
 const LEVEL_INDEX: int = 13
 const SPEAKER: String = "N1_SPK_ARMAN"
 const RIDE_SPEED: float = 6.0
-const WAIT_SPEED: float = 1.5
-const LAG_FROM: float = 8.0
-const LAG_SPAN: float = 20.0
+## How often whoever is far ahead is told to slow down (s); a bike forgets it after Vehicle.HELD_SECONDS.
+const HOLD_EVERY: float = 0.2
 ## He walks to the tree quickly, just short of a run (`RoadFriend.RUN_FROM`): he is behind it before the quickest possible
 ## repair is over (tests/test_tree_loss.gd measures both).
 const WALK_SPEED: float = 2.55
 const NEAR_TEAM: float = 18.0
-const HOLD_AT: float = 16.0
-const GO_AT: float = 10.0
 const SEAT_DELAY: float = 1.5
 ## Seconds after the stop until those who still sit on a bike are put on their feet.
 const DISMOUNT_AFTER: float = 7.0
@@ -120,7 +117,8 @@ var tape_seen: bool = false
 var _level: Node3D
 var _steppe: Node3D
 var _route: PackedVector3Array
-var _holding: bool = false
+var _lead: RideLead = RideLead.new()
+var _held_clock: float = 0.0
 ## His words still to be said, and the seconds until the next.
 var _lines: Array[String] = []
 var _line_in: float = 0.0
@@ -304,9 +302,10 @@ func tick(delta: float) -> void:
 			_seat(team)
 		Phase.RIDE:
 			thorns.watch()
-			_follow(team, delta, RIDE_SPEED)
-			if _holding:
-				_patience.wait_for(team, team.filter(func(player: Player) -> bool: return _behind(player) > GO_AT), delta)
+			_follow(team, delta)
+			if friend.is_moving and _lead.is_waiting:
+				_patience.wait_for(team, _patience.awake(team).filter(
+					func(player: Player) -> bool: return _behind(player) > RideLead.GO_AT), delta, friend.global_position)
 			elif friend.is_moving:
 				_patience.waited = 0.0
 			elif _patience.is_ready_on(team, _route, friend.distance, friend.global_position, NEAR_TEAM, delta):
@@ -345,7 +344,7 @@ func tick(delta: float) -> void:
 func _enter(next: Phase) -> void:
 	phase = next
 	phase_time = 0.0
-	_holding = false
+	_lead.reset()
 	if OBJECTIVES.has(next):
 		_objective(OBJECTIVES[next])
 
@@ -876,13 +875,19 @@ func _any_within(team: Array[Player], at: Vector3, reach: float) -> bool:
 	return at.is_finite() and team.any(func(player: Player) -> bool: return player.global_position.distance_to(at) < reach)
 
 
-## Arman rides beside the team's pace: he waits for whoever falls behind and is never left behind himself.
-func _follow(team: Array[Player], _delta: float, full: float) -> void:
-	var behind: float = 0.0
-	for player: Player in _patience.awake(team):
-		behind = maxf(behind, _behind(player))
-	_holding = behind > (GO_AT if _holding else HOLD_AT)
-	friend.speed = 0.0 if _holding else PathWalker.follow_speed(behind, full, WAIT_SPEED, LAG_FROM, LAG_SPAN)
+## Arman leads as on every ride (RideLead): ahead of them, waiting for whoever falls behind; nobody rides far ahead.
+func _follow(team: Array[Player], delta: float) -> void:
+	var awake: Array[Player] = _patience.awake(team)
+	if awake.is_empty():
+		awake = team
+	var riders: Array[float] = []
+	for player: Player in awake:
+		riders.append(RideLead.progress(_route, player.global_position))
+	friend.speed = _lead.pace(friend.distance, riders, PathWalker.length(_route), delta)
+	_held_clock -= delta
+	if _held_clock <= 0.0:
+		_held_clock = HOLD_EVERY
+		RideLead.hold_back_the_foremost(awake, _route, friend.distance)
 
 
 ## How far this player is behind him along the way.

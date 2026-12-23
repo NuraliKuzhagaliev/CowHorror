@@ -148,10 +148,10 @@ func _is_carried(player: Player) -> bool:
 static func bring(player: Player, at: Vector3, facing: float) -> void:
 	var peer: int = player.get_multiplayer_authority()
 	var ride: Vehicle = Vehicle.of_peer(peer, player.get_tree())
-	Arrivals.moved(player, at)
 	if ride != null:
+		Arrivals.moved(player, at)
 		ride.rotation.y = facing
 		ride.return_to(at + Vector3.UP * 0.3)
 		ride.seat(player)
-	elif peer == player.multiplayer.get_unique_id() or player.multiplayer.get_peers().has(peer):
-		player.respawn.rpc_id(peer, at + Vector3.UP * 0.3)
+	else:
+		Arrivals.send(player, at + Vector3.UP * 0.3)

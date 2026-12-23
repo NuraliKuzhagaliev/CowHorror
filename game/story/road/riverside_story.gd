@@ -635,25 +635,11 @@ func _hold_back_the_foremost(team: Array[Player], way: PackedVector3Array, his: 
 	if _held_clock > 0.0:
 		return
 	_held_clock = HOLD_EVERY
-	var awake: Array[Player] = patience.awake(team)
-	for player: Player in awake:
-		var bike: Vehicle = Vehicle.of_peer(player.get_multiplayer_authority(), get_tree())
-		if bike == null:
-			continue
-		var along: float = _along(way, player.global_position)
-		var last: float = his
-		for other: Player in awake:
-			if other != player:
-				last = minf(last, _along(way, other.global_position))
-		var share: float = RideLead.share(along, last)
-		if share < 1.0:
-			bike.hold_back(bike.max_speed * share, PathWalker.heading_at(way, along))
+	RideLead.hold_back_the_foremost(patience.awake(team), way, his)
 
 
-## Metres along a way; someone who has not reached its start counts from where they stand.
 static func _along(way: PackedVector3Array, at: Vector3) -> float:
-	var along: float = PathWalker.project(way, at)
-	return along if along > 0.01 else -Vector2(at.x - way[0].x, at.z - way[0].z).length()
+	return RideLead.progress(way, at)
 
 
 ## Over the bridge: a slow walk to the end of the near side, a stop where it hangs over the rest, and a run when it has

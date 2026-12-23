@@ -108,3 +108,26 @@ static func _rate(old: float, was: float, now: float, delta: float) -> float:
 ## others (the friend among them) at `last`.
 static func share(along: float, last: float) -> float:
 	return 1.0 - smoothstep(FREE_AHEAD, STOP_AHEAD, along - last)
+
+
+## Metres along a way; someone who has not reached its start counts from where they stand.
+static func progress(way: PackedVector3Array, at: Vector3) -> float:
+	var along: float = PathWalker.project(way, at)
+	return along if along > 0.01 else -Vector2(at.x - way[0].x, at.z - way[0].z).length()
+
+
+## Host, a few times a second: whoever is far ahead of the last of the others (the friend at `his` among them) loses
+## their speed along `way`, in the saddle only: on foot, sideways and back everybody goes where they like.
+static func hold_back_the_foremost(riders: Array[Player], way: PackedVector3Array, his: float) -> void:
+	for player: Player in riders:
+		var bike: Vehicle = Vehicle.of_peer(player.get_multiplayer_authority(), player.get_tree())
+		if bike == null:
+			continue
+		var along: float = progress(way, player.global_position)
+		var last: float = his
+		for other: Player in riders:
+			if other != player:
+				last = minf(last, progress(way, other.global_position))
+		var left: float = share(along, last)
+		if left < 1.0:
+			bike.hold_back(bike.max_speed * left, PathWalker.heading_at(way, along))

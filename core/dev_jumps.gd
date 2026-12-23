@@ -37,7 +37,7 @@ static func _steppe() -> Array[Dictionary]:
 	var level: int = SteppeStory.LEVEL_INDEX
 	return [
 		_save("cp1_2", 1, level, SteppeStory.Phase.RIDE, STEPPE_ROAD),
-		_save("cp1_3", 1, level, SteppeStory.Phase.LEAVES, STEPPE_WAIT),
+		_save("cp1_3", 1, level, SteppeStory.Phase.MENDED, STEPPE_WAIT),
 		_save("cp1_4", 1, level, SteppeStory.Phase.AFTER, STEPPE_TREE),
 		_save("cp1_5", 1, level, SteppeStory.Phase.REVEAL, STEPPE_WAIT),
 	]
