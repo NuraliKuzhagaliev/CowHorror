@@ -32,9 +32,12 @@ func _calling(theme: int, number: int) -> Dream:
 	return dream
 
 
-## Turns the sleeper towards the next bend of the way, as a player follows the light.
+## Keeps the sleeper on the line of the way, a little ahead of their feet: they roll on for a moment when a light goes out,
+## and from beside the line the straight way to the next bend may lead against a table.
 class Follower:
 	extends RefCounted
+	const BEND: float = 0.12
+	const AHEAD: float = 0.3
 	var dream: Dream
 	var leg: int = 1
 	var _mark: Node3D
@@ -51,9 +54,12 @@ class Follower:
 			_mark = goal.mark
 			leg = 1
 		var feet: Vector3 = dream.walker.position
-		while leg < goal.way.size() - 1 and _flat(goal.way[leg] - feet).length() < 0.35:
+		while leg < goal.way.size() - 1 and _flat(goal.way[leg] - feet).length() < BEND:
 			leg += 1
-		var to: Vector3 = _flat(goal.way[leg] - feet)
+		var from: Vector3 = _flat(goal.way[leg - 1])
+		var end: Vector3 = _flat(goal.way[leg])
+		var beside: Vector3 = Geometry3D.get_closest_point_to_segment(_flat(feet), from, end)
+		var to: Vector3 = beside.move_toward(end, AHEAD) - _flat(feet)
 		if to.length() > 0.05:
 			dream.walker.rotation.y = atan2(-to.x, -to.z)
 
@@ -123,6 +129,8 @@ func _walk_out(theme: int, number: int) -> void:
 	assert_between(ticks * STEP, 45.0, 150.0, "%s: 1 to 2.5 minutes" % place)
 	assert_lt(slowest * STEP, 2.0, "%s: nobody waits long for the next one" % place)
 	gut.p("%s: out after %.0f s, of these %.0f s behind the friends; the next one after %.1f s at most" % [place, ticks * STEP, knew * STEP, slowest * STEP])
+	# GUT keeps what is watched as keys of a Dictionary, and a walk over freed keys at one address never ends.
+	clear_signal_watcher()
 	dream.free()
 
 
