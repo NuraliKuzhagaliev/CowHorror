@@ -234,25 +234,26 @@ The barn kit in the same archive was not used (left to the friend's map work).
   painted by `tools/riverside/paint_couple.py`. They are there only in the evening half.
 - See them: `tools/riverside/couple_view.tscn`; ride past them: QA bot `run=bench`, two players `run=net_bench`.
 
-## Arman is taken at the tree, the sky, waiting for players (2026-12-19)
+## Arman is lost at the tree, the sky, waiting for players (2026-12-19, the tree again on 2026-12-23)
 
-- **The scene** (`game/story/steppe/tree_taking.gd`, look and sound in `tree_taking_stage.gd`): the host says `begin`, every
-  peer plays the same seconds by itself. The limb is `FleshTentacle` (`game/monsters/flesh_tentacle.gd`): the cow's own spider
-  leg cut into pieces, the middle one repeated until it reaches from the thicket to him. `TakenPose` poses him. The arm, the
-  pool and the smears stay; the old blood mesh of the model is hidden. The camera is never taken from a player.
-- **When**: he calls from the tree; it begins when a player within 18 m looks at him (or anyone is within 10 m) and the others
-  had 6 s to come up, or after 42 s whatever happens. The bikes are broken 2.5 s after he is gone.
-- **His voice** is made with ElevenLabs (`assets/audio/voice/{ru,en}/arman_take_*.ogg`, sources in `assets/audio/SOURCES.csv`).
+- **The stop** (`game/story/steppe/steppe_story.gd`): flat tyres, Arman leaves at once ("I will go and pee behind that tree"). He
+  is behind the trunk in 7-8 s, the quickest repair takes 9.6 s (`tests/test_tree_loss.gd` measures both). The fog is
+  thicker than anywhere (`RoadFog.THICK`) and closes behind him (`RoadFog.CLOSED`).
+- **Nobody goes after him** while a bike is flat, and there is no wall: `FogLeash` (`fog_leash.gd`) brings whoever walks
+  20 m from the bikes or to the tree back out of the fog by the bikes, with a short black of that one player.
+- **The scream** (`TreeLoss`, `tree_loss.gd`): 2 s after the last bike is mended, and never before he is behind the trunk. Nobody
+  sees what happens. His torn hand, a piece of his jacket, blood and the recording camcorder lie there; his body is on the farm.
+- **His voice** is made with ElevenLabs (`assets/audio/voice/{ru,en}/arman_take_{run,hit}.ogg`, sources in `assets/audio/SOURCES.csv`).
 - **Clouds and grass jumped** because the shaders multiplied TIME by the wind strength. Never do that: the clouds have one
   constant drift, the waves use `wind_travel`, summed step by step in `WindField`.
 - **Nobody holds up the chapter**: `TeamPatience` brings missing players over after 45 s (still in the saddle; until
   they move by themselves nobody waits for them again), a vote takes silence for a yes after
   20 s, whoever stands in the toilet for 40 s is put outside, the cow on the hill is given up after 40 s.
-- **Continue** goes on in the story: `cp1_1` (after the time skip), `cp1_3` (he walks to the tree), `cp1_4` (after the tape).
+- **Continue** goes on in the story: `cp1_1` (after the time skip), `cp1_3` (the bikes are mended, he is behind the tree), `cp1_4` (after the tape).
   `RiversideStory` and `SteppeStory` are in the group `stateful`. `cp1_2` starts the steppe ride again.
 - **Both road levels call `CutscenePlayer.ensure`**; without it only the host saw the camcorder tape.
-- F3 shows the longest frame and the shaders compiled while drawing. `tools/maps/taking_view.tscn` and `sky_still.tscn` film
-  the scene and the sky. Research behind this: `docs/research/06_methods_and_gap_analysis.md`.
+- F3 shows the longest frame and the shaders compiled while drawing. `tools/maps/sky_still.tscn` films
+  the sky. Research behind this: `docs/research/06_methods_and_gap_analysis.md`.
 - **The cow in the steppe**: the host hides her through `Zorka.is_kept_hidden` (her own pose updates used to show her again on
   clients). She passes the invisible wall of the herd, a charge ends after 8 s, the corn is always the way out, and nothing
   hunts anybody from a catch until 1.5 s after the team stands at the retry point. At a watch point she stands 18-33 m from
@@ -378,7 +379,8 @@ The barn kit in the same archive was not used (left to the friend's map work).
 
 ## Map set v15 and the script of 2026-12-22 (branch `feat/v15`)
 
-- The script in force is `docs/story/SCRIPT_2026-12-22.md`; the owner's changes to it: the tentacle takes Arman at the tree, one shared
+- **The story as it is now: `docs/story/STORY_BIBLE.md` (Russian). It overrides every older document; every change to the story goes there first.**
+- The script in force is `docs/story/SCRIPT_2026-12-22.md`; the owner's changes to it: (no tentacle since 2026-12-23) one shared
   purse of 1200 with the tape required, the finale of the farm is played live, English by default, the death rule above.
 - Station, shop, bridge: `docs/story/STATION_V15.md`. Steppe: `docs/chapters/ch1_bike_chase.md`. Farm, tunnels, capture and dreams:
   `docs/chapters/ch2_farmstead.md`. The team arrives in the corn and crawls into the farm through a gap under the fence.

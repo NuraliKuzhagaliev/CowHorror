@@ -87,6 +87,9 @@ func _is_talking(player: Player) -> bool:
 
 @rpc("authority", "call_local", "reliable")
 func _play_line(line_id: String, character: int, speaker_peer: int) -> void:
+	# The id is part of a file name.
+	if not line_id.is_valid_filename() or character < 0 or character >= PlayerRegistry.CHARACTERS.size():
+		return
 	line_played.emit(PlayerRegistry.CHARACTERS[character], line_id, COLOURS[character])
 	var folder: String = TranslationServer.get_locale().left(2)
 	for locale: String in [folder, "en"]:

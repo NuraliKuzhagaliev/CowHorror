@@ -67,6 +67,9 @@ func kill(peer_id: int) -> void:
 	var player: Player = _player_of(peer_id)
 	if player == null or player.is_dead or is_doomed or _failing:
 		return
+	if DevMode.no_death:
+		_save_from_death(player)
+		return
 	_remember_torch(player)
 	player.inventory.drop_all()
 	# A dead driver must not keep steering, and the seat is free for the living.
@@ -82,6 +85,33 @@ func kill(peer_id: int) -> void:
 	else:
 		player.show_message("MSG_DEAD_WAITS")
 		_tell_of_death.rpc(player.character)
+
+
+## Developer mode: nobody dies. Whoever would have is put where they last stood safely, or it would go on for ever.
+func _save_from_death(player: Player) -> void:
+	player.show_message("DEV_SAVED")
+	# A kill scene may have left the body lying: raising it again puts its look right.
+	_apply_dead.rpc(player.get_multiplayer_authority(), false)
+	if StressDirector.current != null:
+		StressDirector.current.relieve(player.get_multiplayer_authority(), 100.0)
+	var bounds: MapBounds = MapBounds.of(player)
+	if bounds != null:
+		bounds.bring_to_safety(player)
+
+
+## Host: somebody came into the running game. They look on, as the dead do, until the next checkpoint.
+func look_on(peer_id: int) -> void:
+	if not multiplayer.is_server() or _player_of(peer_id) == null:
+		return
+	_apply_dead.rpc(peer_id, true)
+	_player_of(peer_id).show_message("MSG_JOINED_WAITS")
+
+
+## Host: who is dead, to somebody who has just come in.
+func send_to(peer_id: int) -> void:
+	for player: Player in _players():
+		if player.is_dead:
+			_apply_dead.rpc_id(peer_id, player.get_multiplayer_authority(), true)
 
 
 ## Host only: this player goes down and nothing else happens, even if it was the last one: for a story that puts the
@@ -134,6 +164,7 @@ func abandon() -> void:
 	_failing = false
 	_is_restarting = false
 	_is_restoring = false
+	DevMode.no_death = false
 	_apply_doom(false)
 	_apply_fade(false)
 
@@ -173,7 +204,7 @@ func revive_all(spawn: Vector3) -> void:
 		var player: Player = players[slot]
 		if player.is_dead:
 			_apply_dead.rpc(player.get_multiplayer_authority(), false)
-			player.respawn.rpc_id(player.get_multiplayer_authority(), spawn + Vector3.RIGHT * SPAWN_SPACING * slot)
+			Arrivals.send(player, spawn + Vector3.RIGHT * SPAWN_SPACING * slot)
 			_give_torch_back(player)
 	_torches.clear()
 

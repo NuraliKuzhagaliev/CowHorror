@@ -12,7 +12,7 @@ Sources: `docs/story/NEW_STORY_SPEC.md` section 3, `NEW_MECHANICS.md` M5.4, M8.6
 | `game/story/n3/n3_rules.gd` (`N3Rules`) | pure numbers: map points, fuel, clocks, attack timeline, verdict, restore mapping |
 | `n3_village.gd` (`N3Village`) | plots, houses, sheds, garage, Moskvich, shop (+ `ShopWindowPane`), kennels, resources, patrol/backstage points, lights, forest backdrop |
 | `n3_post.gd` (`N3Post`) | the post (ch2 room table shifted to 120, -560), TV (`TapeScreen` POLICE_TV), reward items, floodlight + `LitArea`, the locked Niva, zones |
-| `n3_items.gd` (`N3Items`) | item data lookup in `res://game/items/data/` (hose, empty canister, canister, shell: work package C) |
+| `n3_items.gd` (`N3Items`) | item data lookup in `res://game/items/data/` (hose, empty canister, canister: work package C) |
 | `n3_officer.gd` (`N3Officer`) | capsule + cap officer, `ScriptedMover` walk, talk prompt, death, stateful |
 | `n3_story.gd` (`N3Story`) | host beat machine |
 | `n3_attack.gd` (`N3Attack`) | host attack timeline |
@@ -28,11 +28,11 @@ Sources: `docs/story/NEW_STORY_SPEC.md` section 3, `NEW_MECHANICS.md` M5.4, M8.6
 | REFUEL | tank >= 6 L (any phase before) | checkpoint `cp3_1` beside the car, bark `N3_BARK_FUEL_OK` | `N3_OBJ_POST` |
 | DRIVE | a player is the UAZ driver | 20 m engine noise | same |
 | POST | a living player in `PostZone` | cow backstage (3600 s), Director `scripted`, `cp3_2`, TALK timeline (0/6/12/18/24 s), 90 s `N3_BEK_006`, 150 s no showing = verdict SCEPTICAL | `N3_OBJ_SHOW` |
-| VERDICT | `TapeScreen.shown(uids)` or 150 s | `score = TapeLog.score(uids)`; BELIEVE if >= 220 and shown: gifts appear on the desk (flare pistol, 2 flares, 4 shells), flags `police_believed`, `flares`; else SCEPTICAL; once | - |
+| VERDICT | `TapeScreen.shown(uids)` or 150 s | `score = TapeLog.score(uids)`; BELIEVE if >= 220 and shown: gifts appear on the desk (flare pistol, 2 flares), flags `police_believed`, `flares`; else SCEPTICAL; once | - |
 | WALK_OUT | 6 s after the verdict | `N3_BEK_030`, officers walk to the Niva at 1.4 m/s, `cp3_3`; attack when all living are within 12 m of the Niva or after 30 s | `N3_OBJ_FOLLOW` |
 | ATTACK | trigger | `N3Attack` 27 s, officers placed at the Niva, players ignored | `N3_OBJ_RUN` |
 | RUN | t27 | cow released (normal AI), Director on | same |
-| DONE | all living in `TrailheadZone`, or 12 s after the first | flags `has_shotgun`, `shells`, `police_believed`; `n3_to_n4` fade; `complete_chapter(3)` | - |
+| DONE | all living in `TrailheadZone`, or 12 s after the first | flag `police_believed`; `n3_to_n4` fade; `complete_chapter(3)` | - |
 
 ## Fuel (M13.4, M13.5)
 
@@ -53,7 +53,7 @@ Full `Zorka` AI (`checks_enabled`), Director dispatch, weak back fences (`WeakBa
 
 ## Resources (M18.5, team of n)
 
-8 bottles (one per house drawer, `SearchSpot`), n batteries and 2 shells (shop counter and shelf, `SearchSpot`), n firecrackers and 1 hand flare in sheds. Shop: locked door; a window pane (tap with something in hands, 20 m noise) opens the way in.
+8 bottles (one per house drawer, `SearchSpot`), n batteries (shop counter, `SearchSpot`), n firecrackers and 1 hand flare in sheds. Shop: locked door; a window pane (tap with something in hands, 20 m noise) opens the way in.
 
 ## Checkpoints and saves
 
@@ -65,4 +65,4 @@ Solo: either fuel route works alone (full canister at x0.7 speed). Co-op: split 
 
 ## What could break
 
-Cow stuck on fences (nav not verified in a long run); the real `scripted_charge` run over fences and the 27 s attack on two peers are not verified; `shells` counts non-dormant, non-consumed shell items of the level, not what sits in pockets or in the gun; the Niva is locked with `MSG_LOCKED`.
+Cow stuck on fences (nav not verified in a long run); the real `scripted_charge` run over fences and the 27 s attack on two peers are not verified; the Niva is locked with `MSG_LOCKED`.

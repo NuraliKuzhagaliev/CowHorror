@@ -15,6 +15,8 @@ static var current: CheckpointService
 
 ## The latest snapshot: what a reload goes back to.
 var last: Dictionary = {}
+## Host: all of this run.
+var history: CheckpointHistory = CheckpointHistory.new()
 var play_seconds: float = 0.0
 ## While a reload is putting the world back, the start-of-level checkpoint must not overwrite the save.
 var _quiet_until_msec: int = 0
@@ -115,6 +117,8 @@ func reach(level: Node, checkpoint_id: String, spawn: Vector3, level_index: int)
 	if book != null:
 		last["notebook"] = book.snapshot()
 		SaveData.write(last)
+	history.add(last)
+	history.write()
 
 
 ## Chapters whose checkpoints lie in one order (chapter 2, the repair, is a hub, so only its start is checked).
@@ -186,7 +190,7 @@ func _place_players(level: Node, save: Dictionary) -> void:
 	var inventories: Dictionary = save["inventories"]
 	for slot: int in players.size():
 		var player: Player = players[slot]
-		player.respawn.rpc_id(player.get_multiplayer_authority(), spawn + Vector3.RIGHT * SPAWN_SPACING * slot)
+		Arrivals.send(player, spawn + Vector3.RIGHT * SPAWN_SPACING * slot)
 		var carried: Variant = inventories.get(PlayerRegistry.CHARACTERS[player.character])
 		if carried is Dictionary:
 			player.inventory.restore_from(level, carried as Dictionary)

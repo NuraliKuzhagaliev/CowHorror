@@ -351,23 +351,11 @@ func _finish() -> void:
 	scene.finished.connect(func(_id: StringName, _skipped: bool) -> void: _complete_chapter(), CONNECT_ONE_SHOT)
 
 
-## What the next chapter's start kit reads (WP0): the shotgun and the shells the team has, the flares of the police.
+## What the next chapter's start kit reads (WP0): what the police gave.
 func _write_flags() -> void:
 	var director: ChapterDirector = ChapterDirector.current
 	if director == null:
 		return
-	var shells: int = 0
-	var shotgun: bool = bool(director.flag(&"has_shotgun", true))
-	for node: Node in get_tree().get_nodes_in_group(WorldItem.GROUP):
-		var item: WorldItem = node as WorldItem
-		if not _level.is_ancestor_of(item) or item.dormant or item.state == WorldItem.State.CONSUMED:
-			continue
-		if item.data.tool == ItemData.Tool.SHELLS:
-			shells += 1
-		elif item.data.tool == ItemData.Tool.SHOTGUN:
-			shotgun = true
-	director.set_flag(&"has_shotgun", shotgun)
-	director.set_flag(&"shells", N3Rules.shells_after(shells))
 	director.set_flag(&"police_believed", verdict == N3Rules.Verdict.BELIEVE)
 
 

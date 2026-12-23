@@ -6,7 +6,7 @@ signal changed
 
 ## Opens the backpack (BackpackPanel reads it; ControlBindings adds it with its key).
 const BACKPACK_ACTION: StringName = &"backpack"
-## The wheel zooms a camcorder or a gun while aiming.
+## The wheel zooms a camcorder while aiming.
 const NEXT_ACTION: StringName = &"slot_next"
 const PREVIOUS_ACTION: StringName = &"slot_previous"
 const DROP_ACTION: StringName = &"drop_item"
@@ -77,7 +77,7 @@ func _process(delta: float) -> void:
 		_request_drop.rpc_id(1)
 	_tool_keys()
 	if ItemTools.handler_of(held_item()) != null:
-		# A camcorder, a shotgun, a walkie: the left button belongs to the tool, not to the throw.
+		# A camcorder, a walkie: the left button belongs to the tool, not to the throw.
 		_charge = -1.0
 		if Input.is_action_just_pressed(THROW_ACTION):
 			tool_use(true)

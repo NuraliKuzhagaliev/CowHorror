@@ -145,7 +145,18 @@ func _over_the_bridge(ride: RiversideStory, from: int = 1) -> void:
 	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(from)), 2.5, false, func() -> bool: return bot.player().vehicle == null)
 	bot.log_("at the bridge, pushing: %s" % bot.player().is_pushing())
 	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(4)), 2.0)
+	bot.look_at_point(RiversideKit.to_world(BridgeGate.LEFT.lerp(BridgeGate.RIGHT, 0.4)) + Vector3.UP)
+	await bot.wait(0.3)
+	bot.shot("bridge_shut")
+	await bot.wait_for(func() -> bool: return ride.gate.is_open, 60.0, "the fence is dragged aside")
+	await bot.wait(1.2)
+	bot.shot("bridge_opens")
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CROSSING, 40.0, "CROSSING")
+	# The same test aid: his bike straight before the opening; a few metres on he is put on his feet.
+	bike = bot.player().vehicle
+	if bike != null:
+		bike.return_to(RiversideKit.to_world(Vector3(1505.4, 9.6, -61.5)) + Vector3.UP * 0.3)
+		bike.rotation.y = PathWalker.yaw_of(Vector3.RIGHT)
 	bot.look_at_point(ride.friend.global_position + Vector3.UP)
 	await bot.wait(0.3)
 	bot.shot("bridge_start")
@@ -194,6 +205,7 @@ func gap() -> void:
 	bot.level().call(&"cut_to_far")
 	await bot.wait(4.0)
 	bot.story().set_physics_process(false)
+	(bot.story() as RiversideStory).gate.open_at_once()
 	var me: Player = bot.player()
 	var bike: Vehicle = bot.level().get_node(^"Bike0") as Vehicle
 	var push: BikePush = bike.get_node(NodePath(BikePush.NODE_NAME)) as BikePush
@@ -271,6 +283,22 @@ func bike_chase() -> void:
 ## From the end of the tape to the farm (`until=reveal`: until she has grown).
 func steppe_after_tape() -> void:
 	await _steppe().after_the_tape()
+
+
+## From the stop at the thorns until Arman's camera is found (`until=lost`: somebody walks off into the fog first,
+## `until=watch`: somebody looks after him).
+func steppe_stop() -> void:
+	await _steppe().from_the_stop()
+
+
+## The chase at a part of a bike's full speed: `until=80`, `until=60`, `until=foot`, `until=stop`.
+func chase_pace() -> void:
+	await _steppe().chase_pace()
+
+
+## The cut from the corn to the farm: speed and frames.
+func farm_cut() -> void:
+	await _steppe().farm_cut()
 
 
 func camera_files() -> void:
@@ -375,6 +403,52 @@ func menus() -> void:
 	bot.shot("continue_no_save")
 
 
+## The game's frame: see tools/qa/core_bot.gd.
+func _core() -> RefCounted:
+	var core: RefCounted = (load("res://tools/qa/core_bot.gd") as GDScript).new() as RefCounted
+	core.set(&"bot", bot)
+	core.set(&"scenarios", self)
+	return core
+
+
+## Two copies: the time skip of chapter 1 four times over.
+func net_cuts() -> void:
+	await _core().cuts()
+
+
+## Two copies: the second one comes into the running game (chapter 1), drops out and comes back.
+func net_late() -> void:
+	await _core().late(1)
+
+
+## The same on the farm.
+func net_late_farm() -> void:
+	await _core().late(2)
+
+
+## Alone: every jump of the developer panel.
+func dev_jumps() -> void:
+	await _core().jumps()
+
+
+## Alone: pictures of the menus with the checkpoints and of the developer panel, in both languages.
+func core_pictures() -> void:
+	await _core().pictures()
+
+
+## Which sounds play while the main menu is shown, and where each one belongs.
+func menu_sounds() -> void:
+	var seen: Dictionary = {}
+	for i: int in 40:
+		await bot.wait(0.1)
+		for node: Node in bot.get_tree().root.find_children("*", "", true, false):
+			if (node is AudioStreamPlayer or node is AudioStreamPlayer3D or node is AudioStreamPlayer2D) and bool(node.get(&"playing")):
+				var stream: AudioStream = node.get(&"stream") as AudioStream
+				seen[str(node.get_path())] = "%s %.1f dB" % [stream.resource_path.get_file() if stream != null else "-", float(node.get(&"volume_db"))]
+	for path: String in seen:
+		bot.log_("SOUND IN THE MENU %s: %s" % [path, seen[path]])
+
+
 func join_nobody() -> void:
 	(bot.main.find_children("*", "MainMenu", true, false)[0] as MainMenu).join_requested.emit("127.0.0.1")
 	(bot.main.find_children("*", "MainMenu", true, false)[0] as MainMenu).dismiss()
@@ -423,7 +497,7 @@ func continue_from() -> void:
 		var s: SteppeStory = bot.story() as SteppeStory
 		var wrecked: int = s._bikes().filter(func(b: Vehicle) -> bool: return b.is_wrecked).size()
 		bot.log_("phase %s player %s riding=%s friend %s visible=%s moving=%s wrecked bikes=%d clues=%s" % [
-			SteppeStory.Phase.keys()[s.phase], bot._where(), bot.player().vehicle != null, s.friend.global_position.snapped(Vector3.ONE),
+			SteppeStory.Phase.find_key(s.phase), bot._where(), bot.player().vehicle != null, s.friend.global_position.snapped(Vector3.ONE),
 			s.friend.visible, s.friend.is_moving, wrecked, s.clues.shown])
 		if i in [3, 11]:
 			bot.shot("continued")
@@ -482,14 +556,24 @@ func _until(phase: String, seconds: float) -> bool:
 	return await bot.wait_for(func() -> bool: return _phase_now() == phase, seconds, "shared phase " + phase)
 
 
+## The other copy never came: a run for two says nothing with one, and would only keep the machine busy.
+func _alone() -> void:
+	bot.log_("ALONE: no second copy, nothing was tested")
+	bot.get_tree().quit()
+	await bot.wait(60.0)
+
+
 func _lobby() -> void:
 	if bot.role == "host":
 		_write_pack_board({})
-		await bot.wait_for(func() -> bool: return Net.registry.entries.size() == 2 and Net.registry.can_start(), 60.0, "client ready")
+		# The second copy may have to queue for its turn to start (tools gate): minutes, on a busy machine.
+		if not await bot.wait_for(func() -> bool: return Net.registry.entries.size() == 2 and Net.registry.can_start(), 500.0, "client ready"):
+			await _alone()
 		bot.shot("lobby")
 		bot.log_("start: %s" % Net.start_game())
 	else:
-		await bot.wait_for(func() -> bool: return Net.registry.entries.has(bot.multiplayer.get_unique_id()), 40.0, "listed")
+		if not await bot.wait_for(func() -> bool: return Net.registry.entries.has(bot.multiplayer.get_unique_id()), 40.0, "listed"):
+			await _alone()
 		bot.shot("lobby")
 		Net.set_ready(true)
 	for menu: Node in bot.main.find_children("*", "MainMenu", true, false):
@@ -497,7 +581,7 @@ func _lobby() -> void:
 	_report_states()
 
 
-## Two players: the start, the vote, the cut to the night, then the steppe to the farm. arg role=host|join.
+## Two players: the start, the cut to the night when both are over the line, then the steppe to the farm. arg role=host|join.
 func net() -> void:
 	await _lobby()
 	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside on both")
@@ -509,11 +593,7 @@ func net() -> void:
 	var aside: Vector3 = Vector3(0.9 if bot.role == "join" else -0.6, 0.0, 0.0)
 	var way: Array = Array(RiversideKit.ROUTE).map(func(p: Vector3) -> Vector3: return p + aside)
 	var l: Node = bot.level()
-	await bot.go(way, 3.0, false, func() -> bool: return (l.get(&"vote") as TeamVote).is_open or bool(l.get(&"is_night")))
-	await bot.wait(0.6)
-	bot.shot("vote")
-	bot.log_("vote open=%s" % (l.get(&"vote") as TeamVote).is_open)
-	await bot.tap_key(KEY_Y)
+	await bot.go(way, 3.0, false, func() -> bool: return bool(l.get(&"is_night")))
 	await bot.wait_for(func() -> bool: return bool(l.get(&"is_night")), 20.0, "night")
 	await bot.wait(6.0)
 	bot.shot("far_start")
@@ -813,6 +893,8 @@ func net_bridge() -> void:
 			for peer: int in (node as Vehicle).occupants:
 				if peer != 0:
 					(node as Vehicle).release_rider(peer)
+		ride.gate.open_at_once()
+		ride.friend.walk_bike(true)
 		ride._go(RiversideStory.ROUTE_OVER, RiversideStory.PUSH_SPEED, RiversideStory.Phase.CROSSING)
 	await bot.wait(1.0)
 	bot.teleport(RiversideKit.to_world(Vector3(1505.6, 9.8, -59.0 if bot.role == "host" else -62.0)))
@@ -1018,13 +1100,22 @@ func _farm_go(to: Vector3, reach: float = 0.9) -> bool:
 		if attempt < 3 and not await _open_door_ahead():
 			# Caught on a corner the mesh does not know (a carried wheel is wide): a step to the side, then the way again.
 			var at: Vector3 = bot.player().global_position
-			var ahead: Vector3 = ((to - at) * Vector3(1.0, 0.0, 1.0)).normalized()
+			var ahead: Vector3 = ((_along_way(map, at, to, 2.5) - at) * Vector3(1.0, 0.0, 1.0)).normalized()
 			if ahead == Vector3.ZERO:
 				break
-			var aside: Vector3 = ahead.cross(Vector3.UP) * (1.5 if attempt % 2 == 0 else -1.5)
-			await bot.go([at + aside - ahead * 0.8], 0.4, false, Callable(), 2.0)
+			var aside: Vector3 = ahead.cross(Vector3.UP) * (1.2 if attempt % 2 == 0 else -1.2)
+			# Past it too: the way of the farmer leads over things that a player walks round.
+			await bot.go([at + aside - ahead * 0.5, at + aside + ahead * 2.8], 0.4, false, Callable(), 2.0)
 	bot.log_("walk to %s: %s, now %s" % [to.snapped(Vector3.ONE * 0.1), there, bot._where()])
 	return there
+
+
+## The place so many metres on along the way.
+func _along_way(map: RID, from: Vector3, to: Vector3, metres: float) -> Vector3:
+	for point: Vector3 in NavigationServer3D.map_get_path(map, from, to, true):
+		if point.distance_to(from) >= metres:
+			return point
+	return to
 
 
 func _open_door_ahead() -> bool:
@@ -1218,6 +1309,9 @@ func farm_full() -> void:
 	bot.shot("card_hint_jack")
 	await bot.tap(&"interact")
 	await bot.wait_for(func() -> bool: return bot.player().vehicle == null and truck.moves.is_empty(), 8.0, "out of the truck")
+	# Round the nose on foot: the way of the farmer leads over the truck itself.
+	var round_nose: bool = await bot.go([truck.to_global(Vector3(-1.9, 0.0, -3.6)) * Vector3(1.0, 0.0, 1.0), truck.to_global(Vector3(1.9, 0.0, -3.6)) * Vector3(1.0, 0.0, 1.0)], 0.5, false, Callable(), 4.0)
+	bot.log_("round the nose: %s, now %s" % [round_nose, bot._where()])
 	await _farm_step(FarmsteadRules.Step.JACK_DOWN)
 	bot.log_("parts in: %d, phase %d" % [pickup.parts(), story.phase])
 	await bot.wait(0.5)
@@ -1561,13 +1655,23 @@ func farm_cage() -> void:
 	await bot.wait(0.3)
 	bot.shot("in_the_cage")
 	bot.log_("cage: at %s held %s" % [bot._where(), cages.is_held(1)])
+	# Whoever is put in there dreams; the dreams have their own checks.
+	cages.dreams.wake(1)
+	await bot.wait_for(func() -> bool: return not bot.player().is_asleep, 10.0, "awake")
+	await bot.wait(3.0)
 	await _farm_use("pry", Vector3(12.6, 1.1, -69.75), func() -> bool: return not cages.is_held(1), FarmCages.PRY_SECONDS + 4.0)
 	await bot.wait(1.0)
 	var out: bool = await bot.go([Vector3(12.6, 0.0, -70.4), Vector3(12.6, 0.0, -68.6), Vector3(14.0, 0.0, -67.0)], 0.5, false, Callable(), 5.0)
 	bot.shot("out_of_the_cage")
-	bot.look_at_point(Vector3(11.2, 0.25, -65.4))
-	await bot.go([Vector3(12.9, 0.0, -66.4)], 0.5, false, Callable(), 4.0)
-	await _farm_use("sack", Vector3(11.2, 0.25, -65.4), func() -> bool: return story.body_found, 1.0)
+	# Arman lies in the open calf pen of the cowshed: from the aisle, over the trough.
+	var chest: Vector3 = (bot.level().get(&"arman") as ArmanRemains).body.bone_position(&"chest")
+	bot.teleport(Vector3(38.2, 0.1, -9.0))
+	bot.look_at_point(chest)
+	await bot.wait(0.5)
+	bot.shot("arman_from_the_aisle")
+	await bot.go([Vector3(37.5, 0.0, -6.8)], 0.4, false, Callable(), 6.0)
+	await _farm_use("arman", chest, func() -> bool: return story.body_found, 1.0)
+	bot.shot("arman_in_the_pen")
 	bot.log_("out %s, body found %s" % [out, story.body_found])
 
 

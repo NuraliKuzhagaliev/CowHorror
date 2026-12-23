@@ -141,9 +141,7 @@ sfx/vehicles/dry_click.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / too
 sfx/vehicles/glug.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
 sfx/vehicles/jack.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
 sfx/vehicles/ratchet.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
-sfx/vehicles/reload.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
 sfx/vehicles/rummage.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
-sfx/vehicles/shot.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
 sfx/vehicles/slurp.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
 sfx/ai/amb_corn_ride.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-18,"ElevenLabs eleven_text_to_sound_v3, take amb_corn_ride (prompt in docs/AI_SOUNDS_CH1.md); seamless loop as generated, levelled"
 sfx/ai/amb_dusk_river.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-18,"ElevenLabs eleven_text_to_sound_v3, take amb_dusk_river (prompt in docs/AI_SOUNDS_CH1.md); seamless loop as generated, levelled"
@@ -177,16 +175,10 @@ sfx/ai/scream_far_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https
 sfx/ai/scream_toilet_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-18,"ElevenLabs eleven_text_to_sound_v3, take ev_scream_toilet (prompt in docs/AI_SOUNDS_CH1.md); cut from the take, faded, levelled"
 sfx/ai/wind_gust_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-18,"ElevenLabs eleven_text_to_sound_v3, take test round 2 variant C (prompt in docs/AI_SOUNDS_CH1.md); trimmed, faded, levelled"
 sfx/ai/amb_wind_gusts.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-18,"ElevenLabs eleven_text_to_sound_v3, take amb_wind_gusts (prompt in docs/AI_SOUNDS_CH1.md); loop=true, 16 s, levelled to -26 LUFS; level in game follows WindField"
-voice/en/arman_take_call.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/text-to-speech,2026-12-19,"ElevenLabs eleven_v3, voice Liam; Arman calls the others (TreeTaking); levelled, mono"
-voice/en/arman_take_notice.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/text-to-speech,2026-12-19,"ElevenLabs eleven_v3, voice Liam; Arman hears it (TreeTaking); levelled, mono"
-voice/en/arman_take_run.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/text-to-speech,2026-12-19,"ElevenLabs eleven_v3, voice Liam; Arman runs (TreeTaking); levelled, mono"
-voice/en/arman_take_drag.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/text-to-speech,2026-12-19,"ElevenLabs eleven_v3, voice Liam; Arman is dragged (TreeTaking); levelled, mono"
-voice/en/arman_take_hit.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/text-to-speech,2026-12-19,"ElevenLabs eleven_v3, voice Liam; Arman is hit (no words, the same take in both languages) (TreeTaking); levelled, mono"
-voice/ru/arman_take_call.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/text-to-speech,2026-12-19,"ElevenLabs eleven_v3, voice Liam; Arman calls the others (TreeTaking); levelled, mono"
-voice/ru/arman_take_notice.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/text-to-speech,2026-12-19,"ElevenLabs eleven_v3, voice Liam; Arman hears it (TreeTaking); levelled, mono"
-voice/ru/arman_take_run.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/text-to-speech,2026-12-19,"ElevenLabs eleven_v3, voice Liam; Arman runs (TreeTaking); levelled, mono"
-voice/ru/arman_take_drag.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/text-to-speech,2026-12-19,"ElevenLabs eleven_v3, voice Liam; Arman is dragged (TreeTaking); levelled, mono"
-voice/ru/arman_take_hit.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/text-to-speech,2026-12-19,"ElevenLabs eleven_v3, voice Liam; Arman is hit (no words, the same take in both languages) (TreeTaking); levelled, mono"
+voice/en/arman_take_run.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/text-to-speech,2026-12-19,"ElevenLabs eleven_v3, voice Liam; Arman cries for help (TreeLoss); levelled, mono"
+voice/en/arman_take_hit.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/text-to-speech,2026-12-19,"ElevenLabs eleven_v3, voice Liam; Arman is hit (no words, the same take in both languages) (TreeLoss); levelled, mono"
+voice/ru/arman_take_run.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/text-to-speech,2026-12-19,"ElevenLabs eleven_v3, voice Liam; Arman cries for help (TreeLoss); levelled, mono"
+voice/ru/arman_take_hit.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/text-to-speech,2026-12-19,"ElevenLabs eleven_v3, voice Liam; Arman is hit (no words, the same take in both languages) (TreeLoss); levelled, mono"
 sfx/farmer/roar_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-20,"ElevenLabs eleven_text_to_sound_v3; the giant farmer: roar; cut, pitched down and levelled by tools/farmer/make_sounds.py, mono"
 sfx/farmer/roar_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-20,"ElevenLabs eleven_text_to_sound_v3; the giant farmer: roar; cut, pitched down and levelled by tools/farmer/make_sounds.py, mono"
 sfx/farmer/breath_run.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-20,"ElevenLabs eleven_text_to_sound_v3; the giant farmer: panting loop; cut, pitched down and levelled by tools/farmer/make_sounds.py, mono"
@@ -225,3 +217,5 @@ sfx/vehicles/tyre_hiss.wav,own,CowHorror,,2026-12-22,synthesised by tools/make_r
 sfx/vehicles/tape_rip.wav,own,CowHorror,,2026-12-22,synthesised by tools/make_repair_sounds.py
 sfx/vehicles/lighter_flick.wav,own,CowHorror,,2026-12-22,synthesised by tools/make_repair_sounds.py
 sfx/vehicles/pump_stroke.wav,own,CowHorror,,2026-12-22,synthesised by tools/make_repair_sounds.py
+sfx/dog/dog_whine_1.wav,own,CowHorror,,2026-12-23,synthesised by tools/make_dog_sounds.py
+sfx/dog/dog_whine_2.wav,own,CowHorror,,2026-12-23,synthesised by tools/make_dog_sounds.py

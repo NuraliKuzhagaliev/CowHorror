@@ -68,3 +68,62 @@ MENU_ENDINGS,Endings found: %d / %d,Найдено концовок: %d / %d
 "CUT_SKIP_HINT_SOLO","Hold [{key}] to skip","Удерживайте [{key}], чтобы пропустить"
 UI_MAIN_MENU,Main menu,В главное меню
 MSG_LEVEL_FAILED,The level could not be loaded.,Не удалось загрузить уровень.
+UI_RETURN_TO_CHECKPOINT,Return to a checkpoint,Вернуться к контрольной точке
+UI_STUCK,I am stuck,Я застрял
+UI_CHECKPOINTS,Checkpoints,Контрольные точки
+UI_CP_HOST_DECIDES,Only the host can take the team back to a checkpoint.,"Вернуть команду к контрольной точке может только тот, кто создал игру."
+UI_CP_ALL_GO,Everybody goes back together.,Возвращаются все вместе.
+UI_CP_NONE,No checkpoint has been reached yet.,Контрольных точек пока нет.
+UI_CP_LINE,Chapter %d: %s,Глава %d: %s
+UI_CP_BEGINNING,From the beginning,С самого начала
+CP_NAME_OTHER,A checkpoint,Контрольная точка
+CP_NAME_1_1,"Night, the road to the petrol station","Ночь, дорога к заправке"
+CP_NAME_1_1_C,The petrol station yard,Двор заправки
+CP_NAME_1_1_B,Before the bridge,Перед мостом
+CP_NAME_1_2,The steppe road,Дорога через степь
+CP_NAME_1_3,The punctured bikes,Проколотые велосипеды
+CP_NAME_1_4,At the lone tree,У одинокого дерева
+CP_NAME_1_5,The cow on the road,Корова на дороге
+CP_NAME_2_0,At the farm,У фермы
+CP_NAME_2_10,Looking for the truck parts,Поиск деталей для грузовика
+CP_NAME_2_1,Truck parts: 1 of 5,Детали грузовика: 1 из 5
+CP_NAME_2_2,Truck parts: 2 of 5,Детали грузовика: 2 из 5
+CP_NAME_2_3,Truck parts: 3 of 5,Детали грузовика: 3 из 5
+CP_NAME_2_4,Truck parts: 4 of 5,Детали грузовика: 4 из 5
+CP_NAME_2_5,Truck parts: 5 of 5,Детали грузовика: 5 из 5
+CP_NAME_2_51,The basement,Подвал
+CP_NAME_2_52,Out of the basement,Выход из подвала
+CP_NAME_2_6,Starting the truck,Завести грузовик
+CP_NAME_3_0,The village,Посёлок
+CP_NAME_3_1,Fuel for the car,Бензин для машины
+CP_NAME_3_2,The police post,Полицейский пост
+CP_NAME_3_3,Following the officer,Вслед за участковым
+CP_NAME_4_0,The forest trail,Лесная тропа
+CP_NAME_4_1,The cabin by the tower,Домик у вышки
+CP_NAME_4_2,The power is back,Питание восстановлено
+MSG_UNSTUCK_WAIT,Not so soon. Try again in a few seconds.,Не так часто. Попробуйте через несколько секунд.
+MSG_UNSTUCK_NOT_NOW,Not now.,Сейчас нельзя.
+MSG_PLAYER_JOINED,%s is in the game.,%s теперь в игре.
+MSG_JOINED_WAITS,You are watching for now. You join in at the next checkpoint.,Пока вы наблюдаете. Вы вступите в игру на следующей контрольной точке.
+MSG_JOIN_AGAIN,The game is changing places right now. Join again.,Игра как раз переходит на другую карту. Подключитесь ещё раз.
+MSG_OTHER_VERSION,The host has another version of the game. Update both.,У создателя игры другая версия. Обновите игру у обоих.
+DEV_KEYS,"DEVELOPER   F4 free camera   F6 jumps, immortality   F3 numbers","РАЗРАБОТЧИК   F4 свободная камера   F6 переходы, бессмертие   F3 цифры"
+DEV_TITLE,Developer mode,Режим разработчика
+DEV_HOST_ONLY,Only the host can jump and switch immortality.,Переходить и включать бессмертие может только создатель игры.
+DEV_CHAPTERS,Chapters,Главы
+DEV_LEVELS,Maps,Карты
+DEV_CHECKPOINTS,Checkpoints,Контрольные точки
+DEV_NO_DEATH,Nobody dies,Никто не умирает
+DEV_SAVED,Developer mode: you would have died here.,Режим разработчика: здесь вы бы погибли.
+DEV_LEVEL_RIVERSIDE,The riverside road and the petrol station,Дорога у реки и заправка
+DEV_LEVEL_STEPPE,The steppe and the lone tree,Степь и одинокое дерево
+DEV_LEVEL_FARM,The farm,Ферма
+DEV_LEVEL_VILLAGE,The village,Посёлок
+DEV_LEVEL_FOREST,The forest,Лес
+DEV_HELP,"F6 closes this. F4: WASD fly, Space/E up, Q/Ctrl down, Shift fast, Alt slow, wheel speed,\nF fog, B bright, T your body here, C copy the position.","F6 закрывает панель. F4: WASD полёт, Пробел/E вверх, Q/Ctrl вниз, Shift быстро, Alt медленно,\nколесо меняет скорость, F туман, B яркий свет, T тело сюда, C скопировать позицию."
+DEV_FLY_HELP,FREE CAMERA   %s\nspeed %.1f m/s (wheel)   Shift fast   Alt slow   Space/E up   Q/Ctrl down\nF fog   B bright   T body here   C copy position   F4 leave,СВОБОДНАЯ КАМЕРА   %s\nскорость %.1f м/с (колесо)   Shift быстро   Alt медленно   Пробел/E вверх   Q/Ctrl вниз\nF туман   B яркий свет   T тело сюда   C скопировать позицию   F4 выход
+UI_PLAYERS,Players,Игроки
+UI_REMOVE_PLAYER,Remove from the game,Убрать из игры
+UI_REMOVE_SURE,Press again to remove,"Нажмите ещё раз, чтобы убрать"
+UI_REMOVE_NOTE,Whoever is removed cannot come back into this game.,"Тот, кого убрали, не сможет вернуться в эту игру."
+MSG_REMOVED,The host removed you from the game.,Хост убрал вас из игры.

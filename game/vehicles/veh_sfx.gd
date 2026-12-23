@@ -1,13 +1,13 @@
 class_name VehSfx
 extends RefCounted
-## The sounds of this package (crank, cough, glug, ratchet, shot ...): synthesised WAVs in assets/audio/sfx/vehicles/
+## The sounds of this package (crank, cough, glug, ratchet ...): synthesised WAVs in assets/audio/sfx/vehicles/
 ## (credits and the "nobody has heard them" list: docs/chapters/vehicles_mechanics.md). A missing file plays the
 ## fallback library sound instead, never an error.
 
 const FOLDER: String = "res://assets/audio/sfx/vehicles/%s.wav"
 const FALLBACK: Dictionary[String, String] = {
-	"crank": "engine_car", "cough": "hit_metal", "glug": "click", "ratchet": "hit_metal", "shot": "bang",
-	"dry_click": "click", "jack": "hit_metal", "slurp": "click", "reload": "click", "rummage": "click",
+	"crank": "engine_car", "cough": "hit_metal", "glug": "click", "ratchet": "hit_metal",
+	"dry_click": "click", "jack": "hit_metal", "slurp": "click", "rummage": "click",
 }
 
 static var _cache: Dictionary[String, AudioStream] = {}

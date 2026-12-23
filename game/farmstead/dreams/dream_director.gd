@@ -2,13 +2,13 @@ class_name DreamDirector
 extends Node
 ## Who dreams. Every capture on the farm ends in a dream: the farmer's cages in the barn and the cells of the basement both
 ## call `sleep`. The host keeps the sleepers, gives each a world nobody else is in, gathers what wakes them (voices beside
-## the body, shaking hands, or nobody being left free) and wakes them; the sleeper's own machine makes the dream (Dream).
+## the body, shaking hands, or nobody being left free) and wakes them, or hears that they found the way out themselves; the sleeper's own machine makes the dream (Dream).
 ## The body stays where it lies on every machine: there is only one.
 ##
 ## Host: `sleep(peer)`, `set_wake_pressure(peer, 0..1)`, `wake(peer, how)`, `reset()`. Every peer: `is_asleep(peer)`.
 
 signal fell_asleep(player: Player)
-## `how`: "shadow" or "fall" (died in the dream), "shaken", "loud", "alone" (the dream ran out), "called" (the story).
+## `how`: "shadow" or "fall" (died in the dream), "shaken", "loud", "alone" (the dream ran out), "found" (the way out of it), "called" (the story).
 signal woke(player: Player, how: StringName)
 
 const SEND_EVERY: float = 0.2
@@ -37,6 +37,8 @@ class Sleeper:
 	var seed_value: int = 0
 	var friends: Array[int] = []
 	var touch: StaticBody3D
+	## Host: seconds since they fell asleep.
+	var asleep_for: float = 0.0
 	## Host: what wakes them now.
 	var pressure: float = 0.0
 	var least: float = 0.0
@@ -190,6 +192,7 @@ func _enter_dream(sleeper: Sleeper) -> void:
 	dream = Dream.create(sleeper.theme, sleeper.seed_value, sleeper.friends)
 	add_child(dream)
 	dream.died.connect(func(reason: StringName) -> void: _ask_died.rpc_id(1, reason))
+	dream.found.connect(func() -> void: _ask_found.rpc_id(1))
 	VoiceChat.is_asleep = true
 	VoiceChat.sleeping_ears = _hear
 	for node: Node in get_tree().get_nodes_in_group(CutscenePlayer.HUD_GROUP):
@@ -237,6 +240,21 @@ func _ask_died(reason: StringName) -> void:
 		_apply_go_on.rpc_id(peer)
 
 
+## A sleeper found the way out of their dream. The way itself is known on their machine only, as the whole dream is;
+## the host believes it from the time on in which it can have been walked.
+@rpc("any_peer", "call_local", "reliable")
+func _ask_found() -> void:
+	if not multiplayer.is_server():
+		return
+	var peer: int = _sender()
+	if not _sleepers.has(peer):
+		return
+	if DreamRules.believes_way_out(_sleepers[peer].asleep_for):
+		wake(peer, &"found")
+	elif _is_there(peer):
+		_apply_go_on.rpc_id(peer)
+
+
 @rpc("authority", "call_local", "reliable")
 func _apply_go_on() -> void:
 	if is_instance_valid(dream):
@@ -266,6 +284,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _tick(peer: int, sleeper: Sleeper, alone: bool, delta: float) -> void:
+	sleeper.asleep_for += delta
 	if alone:
 		sleeper.alone_for += delta
 	sleeper.voice = DreamRules.follow_voice(sleeper.voice, sleeper.heard, delta)

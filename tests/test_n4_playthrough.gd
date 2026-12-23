@@ -89,14 +89,11 @@ func test_the_cow_hunts_in_the_dark_and_the_death_takes_the_team_back() -> void:
 	await _h.play_to(N4Story.Phase.PANELS)
 	_h.level.zorka.set_physics_process(true)
 	await _h.teleport_all(Vector3(0.0, 0.5, -215.0))
-	# Six metres from the player, facing him (yaw 0 looks along +Z), in the dark. Her patrol may take her off
-	# before the sight meter fills, so she is put back in front of him every 10 s, up to six times.
-	var dead: bool = false
-	for attempt: int in 6:
-		_h.level.zorka.set_state({"pos": [0.0, 0.0, -221.0], "yaw": 0.0, "state": "PATROL"})
-		dead = await _h.until(func() -> bool: return _h.players[0].is_dead, 10.0)
-		if dead:
-			break
+	# Six metres from the player, facing him (yaw PI looks along +Z), in the dark. She pauses on her round there: the next
+	# point of it is a random one, and going off to it she would turn away before her sight meter fills.
+	_h.level.zorka.set_state({"pos": [0.0, 0.0, -221.0], "yaw": PI, "state": "PATROL"})
+	_h.level.zorka._patrol_until = _h.level.zorka._clock + 10.0
+	var dead: bool = await _h.until(func() -> bool: return _h.players[0].is_dead, 10.0)
 	assert_true(dead, "the cow caught the player standing in the dark (state %s at %s sees %s dark %s diff %s mon %s)" % [_h.level.zorka.state, _h.level.zorka.global_position, _h.level.zorka.sees(_h.players[0].get_multiplayer_authority()), _h.level.zorka.sight_dark, _h.level.zorka.difficulty, MonsterDirector.current.may_hunt(_h.level.zorka)])
 	assert_true(_h.deaths.is_going_back())
 	assert_eq(_h.chapters.ending, &"", "a death ends no chapter")

@@ -156,6 +156,10 @@ func _show_flashlight() -> void:
 
 
 func _on_synchronized() -> void:
+	net_pitch = clampf(net_pitch, -PI / 2.0, PI / 2.0) if is_finite(net_pitch) else 0.0
+	# A place that is none would stay in the body, and in everything that measures its distance to it.
+	if not PoseCheck.is_place(net_position) or not PoseCheck.is_angle(net_yaw):
+		return
 	_interpolator.push(_now(), net_position, net_yaw)
 
 

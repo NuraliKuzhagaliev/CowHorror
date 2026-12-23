@@ -17,6 +17,9 @@ signal heart_attack(peer_id: int)
 
 ## Steady fear per second.
 const DARK_PER_SECOND: float = 0.5
+## Every fright, sudden or steady, fills the bar this much of its written strength (the owner's note of 2026-12-23: 10 %
+## slower). How fast it ebbs, the bands and what a scene sets (`reveal`) are not touched by it.
+const GAIN: float = 0.9
 ## By a weak light of one's own (PocketLight), or hidden, the dark brings the fear no higher than this; being hunted, or
 ## seeing one of them, no higher than that.
 const DARK_CEILING: float = 60.0
@@ -158,11 +161,16 @@ static func team_share(players: int) -> float:
 	return ALONE_SHARE if players <= 1 else 1.0
 
 
+## What is left of the written strength of a fright for a team of `players`.
+static func gain(players: int) -> float:
+	return GAIN * team_share(players)
+
+
 ## Host: a fright (or relief, negative) for one player.
 func add_stress(peer_id: int, amount: float) -> void:
 	if not multiplayer.is_server() or not active:
 		return
-	_meter(peer_id).add(amount * (team_share(_all_players().size()) if amount > 0.0 else 1.0))
+	_meter(peer_id).add(amount * (gain(_all_players().size()) if amount > 0.0 else 1.0))
 
 
 ## Host: a fright at a place, felt by every living player within `reach`.
@@ -209,7 +217,7 @@ func _physics_process(delta: float) -> void:
 	active = forced_active or _started_in_level
 	var team: Array[Player] = Graybox.players(get_tree())
 	var everybody: Array[Player] = _all_players()
-	var share: float = team_share(everybody.size())
+	var share: float = gain(everybody.size())
 	_look_clock -= delta
 	if _look_clock <= 0.0:
 		_look_clock = LOOK_EVERY
@@ -413,7 +421,7 @@ func _watch_steppe(story: SteppeStory) -> void:
 		return
 	if STEPPE_FRIGHTS.has(phase):
 		for player: Player in Graybox.players(get_tree()):
-			_meter(player.get_multiplayer_authority()).add(STEPPE_FRIGHTS[phase] * team_share(_all_players().size()))
+			_meter(player.get_multiplayer_authority()).add(STEPPE_FRIGHTS[phase] * gain(_all_players().size()))
 
 
 func _find_level() -> Node:

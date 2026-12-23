@@ -1,6 +1,6 @@
 class_name ArmanRemains
 extends Node3D
-## Arman's body as the farmer left it in the barn (the owner, 2026-12-22): his own model on its back, the arm the
+## Arman's body as the farmer left it in the open calf pen of the cowshed (the owner, 2026-12-22 and 23): his own model on its back, the arm the
 ## tentacle took gone at the shoulder, and our own gore hung on his bones (tools/farm/build_arman_gore.py): half the face
 ## torn off to the skull with the eye out on its nerve, the ribs open, the guts spilled onto the floor, the shin opened to
 ## the bone. Built alike on every peer from these numbers alone. E on him looks at him (`looked_at`, host).

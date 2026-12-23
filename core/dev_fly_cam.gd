@@ -1,6 +1,6 @@
 class_name DevFlyCam
 extends Node
-## Developer mode (F4, development builds only): a free camera that flies through everything, to look over a map.
+## Developer mode (F4, see DevMode): a free camera that flies through everything, to look over a map.
 ## Your own body stays where it is and is locked meanwhile. WASD moves along the view, Space/E up, Q/Ctrl down,
 ## Shift fast, Alt slow, the mouse wheel changes the speed, F switches the fog off and on, B lights everything
 ## up, T puts your body where the camera is, C copies the position, F4 leaves. The mouse looks while it is captured (Esc frees it, as everywhere).
@@ -74,7 +74,7 @@ func _ready() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
-	if key == null or not key.pressed or key.echo or not OS.is_debug_build():
+	if key == null or not key.pressed or key.echo or not DevMode.is_enabled():
 		return
 	if key.keycode == TOGGLE_KEY:
 		set_active(not active)
@@ -126,8 +126,7 @@ func _process(delta: float) -> void:
 	_apply_look()
 	_camera.global_position = moved(_camera.global_position, _camera.global_basis, wish, speed * factor, delta)
 	_camera.reset_physics_interpolation()
-	_label.text = "DEV FLY   %s\nspeed %.1f m/s (wheel)   Shift fast  Alt slow  Space/E up  Q/Ctrl down\nF fog   B bright   T body here   C copy position   F4 leave" % [
-		_position_text(), speed]
+	_label.text = tr("DEV_FLY_HELP") % [_position_text(), speed]
 
 
 ## Switches the mode. It starts where the player's own eyes are, looking where they look.
@@ -180,6 +179,7 @@ func teleport_body_here() -> void:
 	if not active or not is_instance_valid(_player):
 		return
 	var at: Vector3 = _camera.global_position - Vector3.UP * TELEPORT_DROP
+	Arrivals.moved(_player, at)
 	_player.respawn.rpc_id(_player.get_multiplayer_authority(), at)
 
 

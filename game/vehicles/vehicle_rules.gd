@@ -6,6 +6,8 @@ extends RefCounted
 const BIKE_CAPS: Dictionary[StringName, float] = {&"ruts": 9.0, &"corn": 3.5, &"grass": 8.0, &"dirt": 12.0}
 ## Where a friend leads the way the players' bikes are this much faster than theirs, so nobody is left behind.
 const FRIEND_LEAD: float = 1.08
+## A rider held back by the story (`Vehicle.hold_back`) can always turn round: this fast with the handlebar over (m/s).
+const HELD_TURN_SPEED: float = 1.4
 ## Steering strength on a surface (the corn is thick).
 const BIKE_STEER: Dictionary[StringName, float] = {&"corn": 0.6}
 ## Corn rustle: heard this far, no more often than this, only above this speed.
@@ -68,6 +70,15 @@ static func burn(surface: StringName, speed: float, delta: float) -> float:
 ## The bike's top speed on a surface (a faster top speed than the cap is cut down, a slower one is kept).
 static func bike_cap(surface: StringName, top: float) -> float:
 	return minf(top, BIKE_CAPS.get(surface, top))
+
+
+## The top speed of a rider the story holds back: only the part of the ride along `way` counts, so riding sideways or back
+## stays free. `heading` is where the bike rolls to; both are flat and of length 1.
+static func held_top(limit: float, heading: Vector3, way: Vector3, steer: float) -> float:
+	var along: float = heading.dot(way)
+	if along <= 0.05:
+		return INF
+	return maxf(limit / along, HELD_TURN_SPEED * absf(steer))
 
 
 static func bike_steer_factor(surface: StringName) -> float:

@@ -17,6 +17,13 @@ var _zones: Array[LightFearZone] = []
 
 func _ready() -> void:
 	add_to_group(&"stateful")
+	multiplayer.peer_connected.connect(_send_state)
+
+
+## Host: whoever comes into the running game.
+func _send_state(peer_id: int) -> void:
+	if multiplayer.is_server():
+		_apply_state.rpc_id(peer_id, state)
 
 
 ## Host only: the lights go out (only from ON).

@@ -129,6 +129,9 @@ func test_a_walk_over_the_whole_map_finds_no_way_out_and_no_closed_passage() -> 
 	var bounds: MapBounds = _level.get_node(MapBounds.NODE_NAME) as MapBounds
 	var from_first: PackedVector3Array = []
 	var from_far: PackedVector3Array = []
+	# The builders' fence is open: the whole map is walked (test_station_leads walks it shut).
+	_level.gate.open_at_once()
+	await wait_physics_frames(3)
 	var out: PackedVector3Array = WalkFlood.leaks(bounds, [RiversideKit.SPAWN + Vector3.UP * 0.4], -4.4, from_first)
 	out.append_array(WalkFlood.leaks(bounds, [_level.far_spot(0)], -4.4, from_far))
 	assert_eq(_level.spawn_point, _level.far_spot(0), "after the cut whoever leaves the map comes back on the night half")

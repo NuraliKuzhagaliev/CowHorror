@@ -72,6 +72,10 @@ func _sync(force: bool) -> void:
 			_apply_litres.rpc(litres)
 
 
+func send_state(peer_id: int) -> void:
+	_apply_litres.rpc_id(peer_id, litres)
+
+
 @rpc("any_peer", "call_local", "reliable")
 func _apply_litres(value: float) -> void:
 	var sender: int = multiplayer.get_remote_sender_id()

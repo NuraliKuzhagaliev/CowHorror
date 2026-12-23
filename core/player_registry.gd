@@ -10,11 +10,14 @@ const CHARACTERS: Array[String] = ["CHAR_TIMUR", "CHAR_ALINA", "CHAR_DANIL", "CH
 var entries: Dictionary[int, Dictionary] = {}
 
 
-## Adds a peer with the first free character. Returns false when the session is full.
-func add(peer_id: int) -> bool:
+## Adds a peer with the first free character, `wanted` ones first. Returns false when the session is full.
+func add(peer_id: int, wanted: Array[int] = []) -> bool:
 	if entries.has(peer_id) or entries.size() >= MAX_PLAYERS:
 		return false
+	var order: Array[int] = wanted.duplicate()
 	for character: int in CHARACTERS.size():
+		order.append(character)
+	for character: int in order:
 		if owner_of(character) == 0:
 			entries[peer_id] = {"character": character, "ready": false}
 			return true

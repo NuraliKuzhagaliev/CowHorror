@@ -208,8 +208,39 @@ If any check fails, the request is ignored. In development builds the failure is
 |---|---|
 | A client leaves | Its player node is despawned by the host, and its items drop where it stood. Difficulty rescales at the next checkpoint. Everyone sees "<name> left". |
 | The host leaves | Clients get `server_disconnected` → back to the main menu with a message. The last checkpoint is saved on the host's PC. |
-| Joining in progress | Refused. Joining only happens in the lobby. |
+| Joining in progress | Possible while a place is free (since 2026-12-23), see "Coming into a running game" below. |
 | Lag | ENet timeouts are relaxed (`ENetPacketPeer.set_timeout`, values tuned in Stage 2) so a friend with a bad connection isn't dropped too early. |
+
+**Coming into a running game** (`autoload/join_handshake.gd`, 2026-12-23). Every connection goes through Godot's
+authentication phase (`SceneMultiplayer.auth_callback`), in which the newcomer is not yet a peer for anybody:
+
+1. The newcomer says "hello" with its build stamp. The host refuses it when the game is full or the stamps differ
+   (a copy without a stamp is let through). In the lobby it is let in at once.
+2. In a running game the host sends what has to be built: the number of its level load (`LevelLoader.serial`), the level
+   index and the story state. The newcomer builds that level behind the loading screen and reports the number.
+3. When the number is still the host's, the peer is admitted. Only now `peer_connected` fires, so every node's "send your
+   state to the newcomer" handler finds its node. If the host has gone to another level meanwhile, step 2 repeats.
+4. The host gives the newcomer the character they left with, else one that nobody had, and only when there is no other
+   that of a player who dropped out (what it carried goes with it). They get a body that is a spectator
+   (`DeathDirector.look_on`); the next checkpoint raises it, as it does the dead. If only spectators remain, the last
+   checkpoint loads for everybody.
+
+Who somebody is (`Net._who_is`): the Steam account, which Steam vouches for; over a direct connection a random ticket the
+host sends to that peer alone after letting it in, and which the peer shows when it comes back to the same address (it is
+kept in memory: a restarted copy without Steam is a stranger). The host can remove a player (pause menu, Players): the
+account, or without Steam the network address, is refused until this session ends.
+
+Strangers are not trusted: before a hello the host waits 5 s, a message over 256 bytes is not decoded and ends the
+connection, so do more than 32 messages, and after the welcome nothing more is listened to. Strangers on their way in do
+not hold a place against a player who comes back. `LevelLoader` waits for registered players only: 60 s for each step, and
+no more than 30 s for the last one once all the others are ready.
+
+A node whose state can differ from what the level builds must send it in `peer_connected`. The Steam lobby stays open.
+
+**Changes of place** (`game/flow/arrivals.gd`, 2026-12-23). Send a player anywhere with `Arrivals.send(player, at)`: the host
+looks 0.8, 1.8 and 3.5 s later whether they are there and sends them again if not. `Player.respawn` and getting off a
+vehicle pick the nearest free ground (`FreeSpot`), so a rough point is enough. Vehicle poses carry the revision of the
+seat list, so a pose sent before the host moved the vehicle is dropped.
 
 ## 6. Player architecture
 
@@ -314,6 +345,8 @@ Monster (CharacterBody3D)            base scene, shared by the cow and the farme
 - **When a checkpoint is reached** (the host's trigger): take the snapshot, keep it in memory, and **write it to `user://saves/save_1.json`**. Write a `.tmp` file first, then rename it, so a crash can't corrupt the save.
 - **Restoring after a team death or Continue:** reload the level through §5.5, then `set_state()` on every stateful node, then respawn players at the checkpoint's spawn points.
 - **Loading safely:** check `save_version`, and check every value's type. If the file is broken, show "Save damaged" and offer Chapter Select (never crash). A `migrate(save)` function handles old versions.
+- **Earlier checkpoints of the run** are in `user://saves/save_1_history.json` (`CheckpointHistory`, tied to the save by its seed;
+  optional, a save without it loads as before). The pause menu and the main menu list them; only the host picks.
 - **Other files:**
   - `user://profile.json`: endings found, best evidence count, unlocked chapters.
   - `user://settings.cfg` (`ConfigFile`).

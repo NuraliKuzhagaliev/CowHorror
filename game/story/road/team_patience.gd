@@ -3,17 +3,31 @@ extends RefCounted
 ## Waiting for the whole team, but not for ever: when part of it is there and the rest does not come (somebody went to
 ## answer the door), the missing ones are brought to the others, so one idle player never stops the chapter for all.
 ## Whoever was brought and has not moved since is away from the keyboard: nobody waits for them again, they are only
-## brought along at the next stop. Host only.
+## brought along at the next stop. Somebody who walks or looks about is exploring, and is left to it: now and then they are
+## told that the team waits, and only a very long wait brings them too. Host only.
 
+## Without a step or a look for this long somebody is away from the keyboard, and is brought.
 const SECONDS: float = 45.0
+## Somebody active is brought only after the others have waited this long, and is told of it no more often than this.
+const ACTIVE_SECONDS: float = 240.0
+const HINT_SECONDS: float = 60.0
+const MSG_TEAM_WAITS: String = "MSG_TEAM_WAITS"
+const HINTED_META: StringName = &"team_waits_told_at"
+## A step (metres) or a turn of the head (radians) of at least this much is a sign of life.
+const STEP: float = 0.4
+const LOOK: float = 0.04
 const APART: float = 1.2
 ## Somebody who was brought is back in the game once they are this far from where they were put.
 const MOVED: float = 3.0
 ## Somebody this little behind the point on the way (metres) is level with it, not behind.
 const AHEAD_SLACK: float = 2.0
 
+## Seconds of this wait. Whoever uses this puts it back to 0 when nobody is waited for any more.
 var waited: float = 0.0
 
+## Peer -> what they were last seen doing (x, y, z, yaw, pitch), and how far into this wait that was.
+var _seen: Dictionary[int, PackedFloat32Array] = {}
+var _active_at: Dictionary[int, float] = {}
 ## Peer -> where they were put.
 var _carried: Dictionary[int, Vector3] = {}
 
@@ -23,8 +37,8 @@ func awake(team: Array[Player]) -> Array[Player]:
 	return team.filter(func(player: Player) -> bool: return not _is_carried(player))
 
 
-## True when everybody is within `reach` of `at`. With somebody there and somebody missing for SECONDS the missing ones
-## are brought over, and it is true then as well. With nobody there it waits as long as it takes.
+## True when everybody is within `reach` of `at`. With somebody there the missing ones are brought over when their time is
+## up (`due`), and it is true when nobody is missing any more. With nobody there it waits as long as it takes.
 func is_ready(team: Array[Player], at: Vector3, reach: float, delta: float) -> bool:
 	var late: Array[Player] = team.filter(func(player: Player) -> bool: return player.global_position.distance_to(at) >= reach)
 	return wait_for(team, late, delta)
@@ -48,26 +62,84 @@ func wait_for(team: Array[Player], late: Array[Player], delta: float, to: Vector
 	if late.is_empty():
 		waited = 0.0
 		return true
-	var here: Array[Player] = awake(team).filter(func(player: Player) -> bool: return not late.has(player))
-	if here.is_empty():
-		waited = 0.0
+	var brought: Array[Player] = due(team, late, delta)
+	if brought.is_empty():
 		return false
-	waited += delta
-	if waited < SECONDS and not awake(late).is_empty():
-		return false
-	waited = 0.0
+	var here: Array[Player] = _here(team, late)
 	var host: Player = here[0]
 	if to.is_finite():
 		for player: Player in here:
 			if player.global_position.distance_to(to) < host.global_position.distance_to(to):
 				host = player
 	var number: int = 1
-	for player: Player in late:
-		var spot: Vector3 = host.global_position + host.global_basis.z * APART * number
+	for player: Player in brought:
+		var spot: Vector3 = _beside(player, host, APART * number)
 		bring(player, spot, host.global_rotation.y)
 		_carried[player.get_multiplayer_authority()] = spot
 		number += 1
+	if brought.size() < late.size():
+		return false
+	waited = 0.0
 	return true
+
+
+## Host, every tick of a wait: those of the `late` whom the others need not wait for any longer. The clock runs only while
+## somebody who is awake waits for them.
+func due(team: Array[Player], late: Array[Player], delta: float) -> Array[Player]:
+	if _here(team, late).is_empty():
+		waited = 0.0
+		return []
+	if waited <= 0.0:
+		_seen.clear()
+		_active_at.clear()
+	waited += delta
+	var out: Array[Player] = []
+	for player: Player in late:
+		if _is_carried(player) or _idle_seconds(player) >= SECONDS or waited >= ACTIVE_SECONDS:
+			out.append(player)
+		elif waited >= HINT_SECONDS:
+			_hint(player)
+	return out
+
+
+func _here(team: Array[Player], late: Array[Player]) -> Array[Player]:
+	return awake(team).filter(func(player: Player) -> bool: return not late.has(player))
+
+
+## How long this wait has seen no sign of life of them.
+func _idle_seconds(player: Player) -> float:
+	var peer: int = player.get_multiplayer_authority()
+	var at: Vector3 = player.global_position
+	# Another machine's player holds up or down only in what it has sent.
+	var pitch: float = player.get_pitch() if player.is_multiplayer_authority() else (player.get_node(^"Sync") as PlayerSync).net_pitch
+	var now: PackedFloat32Array = [at.x, at.y, at.z, player.global_rotation.y, pitch]
+	if not _seen.has(peer):
+		_seen[peer] = now
+	var was: PackedFloat32Array = _seen[peer]
+	if (Vector3(was[0], was[1], was[2]).distance_to(at) > STEP or absf(angle_difference(was[3], now[3])) > LOOK
+			or absf(was[4] - now[4]) > LOOK):
+		_seen[peer] = now
+		_active_at[peer] = waited
+	return waited - float(_active_at.get(peer, 0.0))
+
+
+## Behind the host of the wait, or before or beside them where the ground ends there (they may look over the side of the
+## bridge), or where they stand themselves.
+static func _beside(player: Player, host: Player, away: float) -> Vector3:
+	var at: Vector3 = host.global_position
+	var back: Vector3 = host.global_basis.z * away
+	var side: Vector3 = host.global_basis.x * away
+	return FreeSpot.first_on_ground(player, at, [at + back, at - back, at + side, at - side], at)
+
+
+## Several of these may wait for the same player (the level and its story): the last time is kept with the player.
+static func _hint(player: Player) -> void:
+	var now: int = Time.get_ticks_msec()
+	if player.has_meta(HINTED_META) and now - int(player.get_meta(HINTED_META)) < int(HINT_SECONDS * 1000.0):
+		return
+	player.set_meta(HINTED_META, now)
+	if player.is_multiplayer_authority() or player.multiplayer.get_peers().has(player.get_multiplayer_authority()):
+		player.show_message(MSG_TEAM_WAITS)
 
 
 func _is_carried(player: Player) -> bool:
@@ -86,8 +158,9 @@ static func bring(player: Player, at: Vector3, facing: float) -> void:
 	var peer: int = player.get_multiplayer_authority()
 	var ride: Vehicle = Vehicle.of_peer(peer, player.get_tree())
 	if ride != null:
+		Arrivals.moved(player, at)
 		ride.rotation.y = facing
 		ride.return_to(at + Vector3.UP * 0.3)
 		ride.seat(player)
-	elif peer == player.multiplayer.get_unique_id() or player.multiplayer.get_peers().has(peer):
-		player.respawn.rpc_id(peer, at + Vector3.UP * 0.3)
+	else:
+		Arrivals.send(player, at + Vector3.UP * 0.3)

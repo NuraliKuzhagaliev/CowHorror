@@ -326,8 +326,25 @@ func _scared_by(players: int) -> float:
 
 
 func test_a_lone_player_feels_half_of_every_fright() -> void:
-	assert_almost_eq(_scared_by(1), 30.0, 0.01)
-	assert_almost_eq(_scared_by(2), 60.0, 0.01, "with a friend everything counts in full")
+	assert_almost_eq(_scared_by(1), 30.0 * StressDirector.GAIN, 0.01)
+	assert_almost_eq(_scared_by(2), 60.0 * StressDirector.GAIN, 0.01, "with a friend everything counts in full")
+
+
+## The owner's note of 2026-12-23: the bar fills 10 % slower, by frights and by steady fear; it ebbs as before.
+func test_the_bar_fills_ten_per_cent_slower() -> void:
+	assert_almost_eq(_scared_by(2), 54.0, 0.01, "60 points of frights")
+	var director: StressDirector = _lone_player_director()
+	director.forced_active = true
+	var hunter: Hunter = Hunter.new()
+	add_child_autofree(hunter)
+	hunter.add_to_group(&"monsters")
+	hunter.global_position = Graybox.players(get_tree())[0].global_position + Vector3(0.0, 0.0, 5.0)
+	for i: int in 10:
+		director._physics_process(0.1)
+	var written: float = director._pressure(Graybox.players(get_tree())[0], Graybox.players(get_tree())).x
+	assert_almost_eq(director.value_of(1), written * StressDirector.ALONE_SHARE * 0.9, 0.05, "a second of being hunted")
+	director.relieve(1, 1.0)
+	assert_almost_eq(director.value_of(1), written * StressDirector.ALONE_SHARE * 0.9 - 1.0, 0.05, "relief counts in full")
 
 
 func test_the_tape_is_a_sharp_picture() -> void:

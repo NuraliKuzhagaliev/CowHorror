@@ -1,5 +1,5 @@
 extends GutTest
-## The cow's scripted moves (docs/story/NEW_MECHANICS.md M8.6), the shotgun stagger (M12) and the edge patrol (M17.4),
+## The cow's scripted moves (docs/story/NEW_MECHANICS.md M8.6) and the edge patrol (M17.4),
 ## with the real node, the real physics frames and a real player.
 
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
@@ -29,45 +29,6 @@ func before_each() -> void:
 	_player.position = Vector3(60.0, 0.05, 60.0)
 	add_child_autofree(_player)
 	await wait_physics_frames(3)
-
-
-# ---- the shotgun (M12) -----------------------------------------------------------------------------
-
-func test_a_shot_staggers_her_for_two_seconds_and_she_goes_on() -> void:
-	_zorka.investigate(Vector3(0.0, 0.0, -90.0))
-	await wait_seconds(1.3)
-	assert_eq(_zorka.state, Zorka.State.INVESTIGATE)
-	var before: Vector3 = _zorka.global_position
-	_zorka.on_shot(Vector3(0.0, 0.0, 10.0))
-	assert_true(_zorka.is_staggered())
-	await wait_seconds(1.5)
-	assert_almost_eq(_zorka.global_position.z, before.z, 0.1, "she stands still while staggered")
-	await wait_seconds(1.5)
-	assert_false(_zorka.is_staggered())
-	assert_lt(_zorka.global_position.z, before.z - 2.0, "she walks on afterwards")
-	assert_eq(_zorka.state, Zorka.State.INVESTIGATE, "she resumes her state and does not flee")
-
-
-func test_a_second_hit_inside_eight_seconds_does_nothing() -> void:
-	_zorka.on_shot(Vector3.ZERO)
-	assert_eq(_zorka.shots_taken, 1)
-	await wait_seconds(2.3)
-	_zorka.on_shot(Vector3.ZERO)
-	assert_eq(_zorka.shots_taken, 1)
-	assert_false(_zorka.is_staggered())
-	await wait_seconds(6.0)
-	_zorka.on_shot(Vector3.ZERO)
-	assert_eq(_zorka.shots_taken, 2, "after the immune time she can be hit again")
-	assert_true(_zorka.is_staggered())
-
-
-func test_a_shot_is_weaker_than_a_flare() -> void:
-	_zorka.on_shot(Vector3.ZERO)
-	assert_ne(_zorka.state, Zorka.State.STUNNED)
-	assert_ne(_zorka.state, Zorka.State.FLEE)
-	await wait_seconds(2.3)
-	_zorka.on_stunned(5.0)
-	assert_eq(_zorka.state, Zorka.State.STUNNED, "a flare still stuns her")
 
 
 # ---- scripted charge (M8.6) -------------------------------------------------------------------------

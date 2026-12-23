@@ -19,10 +19,13 @@ const DENSITY: Vector2 = Vector2(0.72, 0.985)
 const FAR_COLOUR: Color = Color(0.07, 0.088, 0.122)
 const PEAK_COLOUR: Color = Color(0.15, 0.166, 0.192)
 const SKY_AFFECT: Vector2 = Vector2(0.12, 1.0)
-## How far it parts (0 as thick as the place has it, 1 gone).
+## How far it parts (0 as thick as the place has it, 1 gone), or closes (below 0): thicker at the thorns, and so thick when
+## Arman goes behind the tree that nothing is seen 10 m away (the owner's change 21 of 2026-12-23).
 const CLEAR_NONE: float = 0.0
-## While the friend is taken: thin enough to see him dragged off to the thorns.
-const CLEAR_TAKING: float = 0.28
+const THICK: float = -0.25
+const CLOSED: float = -0.55
+## When they go to look for him: the tree is just seen from the bikes (18 m), a dark shape.
+const CLEAR_TREE: float = -0.08
 const CLEAR_COW: float = 0.62
 const CLEAR_ALL: float = 0.9
 ## The lights of the farm are not seen through more than this.
@@ -33,7 +36,7 @@ const WISP_ALPHA: float = 0.3
 
 ## 0..1: how thick it has got on this peer. It never thins again on the way back.
 var level: float = 0.0
-## 0..1: how far it has parted (the same on every peer).
+## How far it has parted (up to 1) or closed (below 0) (the same on every peer).
 var cleared: float = CLEAR_NONE
 
 var _environment: Environment
@@ -91,17 +94,19 @@ static func sight_at(thickness: float) -> float:
 func _show(thickness: float) -> void:
 	_environment.fog_depth_begin = exp(lerpf(log(BEGIN.x), log(BEGIN.y), thickness))
 	_environment.fog_depth_end = sight_at(thickness)
-	_environment.fog_depth_curve = lerpf(CURVE.x, CURVE.y, thickness)
-	_environment.fog_density = lerpf(DENSITY.x, DENSITY.y, thickness)
-	_environment.fog_light_color = FAR_COLOUR.lerp(PEAK_COLOUR, thickness)
-	_environment.fog_sky_affect = lerpf(SKY_AFFECT.x, SKY_AFFECT.y, thickness)
+	# Closed, it only comes nearer: colour and curve stay as at their thickest.
+	var share: float = minf(thickness, 1.0)
+	_environment.fog_depth_curve = lerpf(CURVE.x, CURVE.y, share)
+	_environment.fog_density = lerpf(DENSITY.x, 1.0 if thickness > 1.0 else DENSITY.y, share)
+	_environment.fog_light_color = FAR_COLOUR.lerp(PEAK_COLOUR, share)
+	_environment.fog_sky_affect = lerpf(SKY_AFFECT.x, SKY_AFFECT.y, share)
 	for halo: Node3D in _halos:
 		halo.visible = thickness < HIDES_LIGHTS_FROM
 	_wisps.emitting = thickness > WISPS_FROM
-	_wisp_look.albedo_color = Color(_environment.fog_light_color * 1.5, WISP_ALPHA * thickness)
+	_wisp_look.albedo_color = Color(_environment.fog_light_color * 1.5, WISP_ALPHA * share)
 
 
-## Host: it parts to `share` over `seconds`, on every peer.
+## Host: it parts (or closes) to `share` over `seconds`, on every peer.
 func clear_to(share: float, seconds: float) -> void:
 	if multiplayer.is_server() and not is_equal_approx(share, _aim):
 		_apply_clear.rpc(share, seconds)
@@ -115,7 +120,7 @@ func send_state(peer_id: int) -> void:
 func _apply_clear(share: float, seconds: float) -> void:
 	if not is_finite(share) or not is_finite(seconds):
 		return
-	_aim = clampf(share, 0.0, 1.0)
+	_aim = clampf(share, CLOSED, 1.0)
 	if _tween != null:
 		_tween.kill()
 	if seconds <= 0.0:

@@ -5,6 +5,9 @@ extends Control
 
 signal solo_requested
 signal continue_requested
+## Continue from an earlier checkpoint of the saved run (its place in CheckpointHistory.saves).
+signal checkpoint_requested(index: int)
+signal beginning_requested
 ## Walk and ride the two new locations (no story).
 ## The player picked a chapter from the list (only chapters already reached are offered).
 signal chapter_requested(chapter: int)
@@ -22,6 +25,7 @@ var _code: LineEdit
 var _code_widgets: Array[Control] = []
 var _settings: SettingsMenu
 var _credits: CreditsScreen
+var _checkpoints: CheckpointList
 var _status: Label
 ## Lines with numbers in them: label -> [key, numbers].
 var _counted: Dictionary[Label, Array] = {}
@@ -66,7 +70,7 @@ func _ready() -> void:
 		_buttons.add_child(seen)
 		_header.append(seen)
 	for entry: Array in [
-		["MENU_SOLO", _on_solo], ["MENU_CONTINUE", _on_continue], ["MENU_CHAPTERS", _toggle_chapters], ["MENU_HOST_STEAM", _on_host],
+		["MENU_SOLO", _on_solo], ["MENU_CONTINUE", _on_continue], ["UI_CHECKPOINTS", _open_checkpoints], ["MENU_CHAPTERS", _toggle_chapters], ["MENU_HOST_STEAM", _on_host],
 		["MENU_JOIN", _show_join], ["UI_SETTINGS", _open_settings], ["MENU_CREDITS", _open_credits], ["UI_QUIT", _quit],
 	]:
 		_add_button(entry[0], entry[1])
@@ -111,22 +115,66 @@ func _ready() -> void:
 	_credits.visible = false
 	_credits.closed.connect(_close_credits)
 	add_child(_credits)
+	_checkpoints = CheckpointList.new()
+	_checkpoints.visible = false
+	_checkpoints.closed.connect(_close_checkpoints)
+	_checkpoints.chosen.connect(func(index: int) -> void:
+		checkpoint_requested.emit(index)
+		dismiss())
+	_checkpoints.beginning_chosen.connect(func() -> void:
+		beginning_requested.emit()
+		dismiss())
+	add_child(_checkpoints)
+	if not SaveData.exists() or SaveData.is_old_version():
+		_hide_button("UI_CHECKPOINTS")
 	# A save of the retired story cannot be continued: the button is hidden and a line says why.
 	if SaveData.is_old_version():
-		for child: Node in _buttons.get_children():
-			if child is Button and (child as Button).text == "MENU_CONTINUE":
-				child.visible = false
+		_hide_button("MENU_CONTINUE")
 		var old: Label = Label.new()
 		old.text = "MSG_SAVE_OLD"
 		old.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		old.add_theme_color_override(&"font_color", Color(0.8, 0.5, 0.3))
 		_buttons.add_child(old)
+	add_child(_version_line())
 	_write_counted()
 	# The first button takes the focus, so a gamepad or the keyboard can drive the menu at once.
 	for child: Node in _buttons.get_children():
 		if child is Button:
 			(child as Button).grab_focus()
 			break
+
+
+func _hide_button(key: String) -> void:
+	for child: Node in _buttons.get_children():
+		if child is Button and (child as Button).text == key:
+			(child as Button).visible = false
+
+
+func _open_checkpoints() -> void:
+	var history: CheckpointHistory = CheckpointHistory.new()
+	var loaded: Dictionary = SaveData.load_save()
+	if loaded["ok"]:
+		history.read_for(loaded["save"] as Dictionary)
+	_buttons.get_parent().visible = false
+	_checkpoints.open(history, true)
+
+
+func _close_checkpoints() -> void:
+	_checkpoints.visible = false
+	_buttons.get_parent().visible = true
+
+
+## Which build this is, small in the bottom left corner: friends compare it before they play together.
+func _version_line() -> Label:
+	var line: Label = Label.new()
+	line.name = "Version"
+	line.text = BuildVersion.label()
+	line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	line.add_theme_font_size_override(&"font_size", 16)
+	line.add_theme_color_override(&"font_color", Color(0.6, 0.6, 0.6))
+	line.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 12)
+	line.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	return line
 
 
 func _notification(what: int) -> void:

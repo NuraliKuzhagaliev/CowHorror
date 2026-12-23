@@ -1,7 +1,11 @@
 extends GutTest
 ## Chapter 1, the chase from the bikes (owner, 2026-12-22): she comes when the last of them is on a bike, the lamps burst
-## over her, a rider stays just ahead of her and one who stops is hers; near the herd she is gone, climbs out behind it
+## over her, full speed stays just ahead of her and whoever dawdles, walks or stops is hers after a warning; near the herd she is gone, climbs out behind it
 ## with her claws grown, throws the cows aside with physics, "turn right" shows; a retry puts everything back.
+
+## What a player does on foot (m/s): player.gd.
+const WALK_SPEED: float = 3.74
+const RUN_SPEED: float = 5.2
 
 var _level: Node3D
 
@@ -73,13 +77,45 @@ func test_she_comes_only_when_the_last_of_them_is_on_a_bike() -> void:
 	assert_almost_eq(story.get(&"_retry_at") as Vector3, _mark("marker_group_wait"), Vector3.ONE * 0.01, "a catch starts again at the bikes")
 
 
-func test_a_rider_stays_just_ahead_and_one_who_stops_is_hers() -> void:
+func test_full_speed_gets_away_and_a_slow_one_is_hers() -> void:
 	var chase: SteppeChase = _story().chase
-	assert_almost_eq(chase.pace_for(8.0, SteppeChase.GAP, 0.0), 8.0, 0.01, "at her gap she rides as fast as they do")
-	assert_lt(chase.pace_for(8.0, 4.0, 0.0), 8.0, "nearer, she falls back a little: a rider is never caught")
-	assert_gt(chase.pace_for(8.0, 30.0, 0.0), 8.0 + 5.0, "far behind she closes up fast")
+	var full: float = SteppeStory.RIDE_SPEED * VehicleRules.FRIEND_LEAD
+	assert_almost_eq(chase.pace_for(full, SteppeChase.GAP, 0.0), full, 0.01, "at her gap she runs as fast as they ride")
+	for gap: float in [3.0, 6.0, 8.0]:
+		assert_lt(chase.pace_for(full, gap, 0.0), full - 0.3, "%.0f m: full speed gets away" % gap)
+		assert_gt(chase.pace_for(full * 0.8, gap, 0.0), full * 0.8 + 0.5, "%.0f m: 80 %% does not" % gap)
+		assert_gt(chase.pace_for(RUN_SPEED, gap, 0.0), RUN_SPEED + 0.5, "%.0f m: nor on foot" % gap)
+	assert_lt(chase.pace_for(3.5, 5.0, 0.0, true), SteppeChase.PACE, "off the track in the corn she is slowed as well")
+	assert_gt(chase.pace_for(full, 30.0, 0.0), full + 5.0, "far behind she closes up fast")
 	assert_lte(chase.pace_for(20.0, 40.0, 0.0), SteppeChase.TOP_SPEED)
 	assert_eq(chase.pace_for(0.0, 4.0, SteppeChase.STOP_GRACE), SteppeChase.LUNGE_SPEED, "whoever stops is run down")
+
+
+## How long somebody lasts who goes at a steady speed from the moment she is at her gap (inf: for good).
+func _lasts(speed: float) -> float:
+	var chase: SteppeChase = _story().chase
+	var gap: float = SteppeChase.GAP
+	var warned: float = -1.0
+	for step: int in 1200:
+		gap -= (chase.pace_for(speed, gap, 0.0) - speed) * 0.05
+		if gap < SteppeChase.WARN_AT and warned < 0.0:
+			warned = step * 0.05
+		if gap < SteppeChase.CATCH_REACH:
+			assert_gte(step * 0.05 - warned, SteppeChase.WARN_SECONDS, "%.1f m/s: warned in time" % speed)
+			return step * 0.05
+	return INF
+
+
+func test_how_long_the_slow_ones_last() -> void:
+	var full: float = SteppeStory.RIDE_SPEED * VehicleRules.FRIEND_LEAD
+	gut.p("caught after: 100 %% %.1f s, 90 %% %.1f s, 80 %% %.1f s, 60 %% %.1f s, walking %.1f s" % [
+		_lasts(full), _lasts(full * 0.9), _lasts(full * 0.8), _lasts(full * 0.6), _lasts(WALK_SPEED)])
+	assert_eq(_lasts(full), INF)
+	assert_between(_lasts(full * 0.8), 6.0, 20.0)
+	assert_between(_lasts(full * 0.6), 2.0, 8.0)
+
+
+func test_one_who_stops_is_warned_and_then_hers() -> void:
 	var story: SteppeStory = _story()
 	var player: Player = await _riding(story, _mark("marker_bikes_parked") + Vector3(30.0, 0.0, 0.0))
 	_tick(story, 0.1)
@@ -88,6 +124,8 @@ func test_a_rider_stays_just_ahead_and_one_who_stops_is_hers() -> void:
 	story.chase.caught.connect(func(who: Player) -> void: caught.append(who))
 	for step: int in 80:
 		story.tick(0.05)
+		if step * 0.05 < SteppeChase.WARN_SECONDS - 0.1:
+			assert_true(caught.is_empty(), "not before the warning has been out for a moment")
 		story.cow.advance(0.05)
 		if not caught.is_empty():
 			break
@@ -175,7 +213,7 @@ func test_a_retry_puts_back_the_bikes_the_herd_the_lamps_and_her_own_legs() -> v
 	story.clues.item.take(player)
 	story.cow.set_leg_length(Zorka.GIANT_LEGS)
 	story.cow.global_position = player.global_position + Vector3(-1.0, 0.0, 0.0)
-	story.chase.tick(0.05, [player])
+	story.chase.tick(SteppeChase.WARN_SECONDS, [player])
 	assert_true(story.get(&"_restarting"), "solo, a catch starts again")
 	await wait_seconds(SteppeStory.RETRY_AFTER + 0.4)
 	assert_eq(story.chase.phase, SteppeChase.Phase.READY)
@@ -306,9 +344,61 @@ func test_a_bike_left_on_the_road_and_the_rails_do_not_hold_her_up() -> void:
 	assert_not_null(player)
 
 
+## The bot, 2026-12-23: a rider who got up speed with her beside him rammed her, and she stood stunned while he rode off.
+func test_a_bike_that_brushes_her_does_not_stun_her() -> void:
+	var story: SteppeStory = _story()
+	await _riding(story, Vector3(196.0, 7.0, -3.3))
+	_tick(story, 0.2)
+	assert_true(story.chase.is_on())
+	var bike: Vehicle = Vehicle.of_peer(1, get_tree())
+	bike.speed = Vehicle.RAM_SPEED + 0.5
+	story.cow.global_position = bike.global_position + Vector3(-1.5, 0.0, 0.0)
+	bike._ram_monsters(0.1)
+	assert_ne(story.cow.state, Zorka.State.STUNNED, "she comes on")
+	story.chase.end()
+	bike._ram_monsters(0.1)
+	assert_eq(story.cow.state, Zorka.State.STUNNED, "outside the chase a bike still counts")
+
+
+## At the turn a slip of a second does not bring the lunge on, standing there does.
+func test_a_slip_at_the_turn_is_forgiven_a_stop_is_not() -> void:
+	var story: SteppeStory = _story()
+	await _riding(story, Vector3(196.0, 7.0, -3.3))
+	_tick(story, 0.2)
+	var chase: SteppeChase = story.chase
+	Vehicle.of_peer(1, get_tree()).speed = 0.0
+	chase.phase = SteppeChase.Phase.RUN
+	chase.run_time = 0.0
+	var fastest: float = 0.0
+	for step: int in 22:
+		story.cow.global_position = chase.prey.global_position + Vector3(-15.0, 0.0, 0.0)
+		_tick(story, 0.05)
+		fastest = maxf(fastest, story.cow.drive_speed)
+	assert_lt(fastest, SteppeChase.LUNGE_SPEED, "a slip")
+	for step: int in 22:
+		_tick(story, 0.05)
+		fastest = maxf(fastest, story.cow.drive_speed)
+	assert_eq(fastest, SteppeChase.LUNGE_SPEED, "standing")
+
+
 func test_past_the_edge_of_the_corn_beside_the_marker_counts_as_in_it() -> void:
 	var story: SteppeStory = _story()
 	var player: Player = await _riding(story, Vector3(196.0, 7.0, -3.3))
 	player.global_position = _mark("trigger_field_enter") + Vector3(9.0, 0.5, 1.0)
 	_tick(story, 0.1)
 	assert_eq(story.phase, SteppeStory.Phase.FIELD)
+
+
+## The first at the end of the corn are out of it; the farm waits for the one still on the way, and she is after that one.
+func test_the_farm_begins_when_all_the_living_are_through() -> void:
+	var story: SteppeStory = _story()
+	await _riding(story, _mark("path_field_guide_04"))
+	var first: Player = _player_at(_mark(SteppeStory.FARM_MARK) + Vector3.UP * 0.4, 2)
+	await wait_physics_frames(2)
+	story.phase = SteppeStory.Phase.FIELD
+	_tick(story, 5.0)
+	assert_eq(story.phase, SteppeStory.Phase.FIELD, "one is missing")
+	var rider: Player = Graybox.players(get_tree()).filter(func(player: Player) -> bool: return player != first)[0]
+	rider.global_position = _mark(SteppeStory.FARM_MARK) + Vector3(2.0, 0.4, 0.0)
+	_tick(story, 0.2)
+	assert_eq(story.phase, SteppeStory.Phase.DONE)

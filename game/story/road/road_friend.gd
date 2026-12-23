@@ -23,21 +23,49 @@ const RIDE_LEAN: float = deg_to_rad(20.0)
 const TORCH_EYE: float = 1.6
 const TORCH_PITCH: float = -0.2
 ## Filming, he turns the camcorder to the nearest of the others within this reach (metres), at most this far round from
-## where he faces (radians); with nobody near he pans slowly round himself.
+## where his chest faces (radians). Standing, his whole body turns after somebody further round; walking, whoever is not
+## ahead of him is not filmed. With nobody to film he pans slowly from side to side.
 const FILM_REACH: float = 30.0
-const FILM_TURN: float = 2.9
-const FILM_SWEEP: float = 1.1
+const FILM_TURN: float = 0.6
+const FILM_AHEAD: float = 1.1
+const FILM_SWEEP: float = 0.45
 const FILM_SWEEP_RATE: float = 0.45
-const FILM_FOLLOW: float = 2.5
-## Riding, the camcorder stands on the rear rack of his bike, its lens back at those who ride behind him.
+## How quickly the camcorder follows (per second), and the fastest his body and the camcorder turn (radians a second).
+const FILM_FOLLOW: float = 5.0
+const FILM_TURN_SPEED: float = 2.2
+## He stays on the one he films until another is nearer by this much (metres).
+const FILM_KEEP: float = 1.5
+## Seconds for his arms to come up to the camcorder, the bars or a door, and to come down.
+const ARM_SECONDS: float = 0.35
+## Riding or walking his bike he has both hands on the bars: the camcorder stands on the rear rack of his bike, its lens back at those who ride behind him.
+const CAMERA_KIND: StringName = &"camcorder"
 const REAR_MOUNT: Transform3D = Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, 0.06), Vector3(0.0, 0.81, 0.58))
+
+## His feet and his wheels are always on the ground that is there now, whatever his path says (a bridge that comes down, a
+## bike that stood on the way when the path was laid): looked for this far above and below the last height (metres).
+## With none so near it is looked for FLOOR_FALL below; over a gap he keeps to the path. He follows it this quickly (1/s).
+const FLOOR_UP: float = 0.7
+const FLOOR_DOWN: float = 1.3
+const FLOOR_FOLLOW: float = 25.0
+const FLOOR_FALL: float = 4.0
+## Half the distance of his wheels: riding he leans with the slope between them.
+const WHEEL_HALF: float = 0.55
+## He turns no faster than this at the corners of his path (radians a second).
+const TURN_RATE: float = 5.0
+## Riding past somebody on his line he keeps this far aside, looks for them this far ahead and behind, and moves over at
+## this speed (metres, metres, m/s).
+const PASS_SIDE: float = 1.1
+const PASS_REACH: float = 5.0
+const PASS_SPEED: float = 1.4
+## He only moves over where there is ground beside his line (not off the edge of a bridge), this near to its height (metres).
+const PASS_GROUND: float = 1.2
 
 var body: ArmanNpc
 var is_riding: bool = true
 ## On foot, rolling his bike by the handlebar.
 var is_walking_bike: bool = false
 
-## A scene moves and poses him now (TreeTaking): he no longer follows his path, his pace or the players around him.
+## A scene moves and poses him now (TreeLoss): he no longer follows his path, his pace or the players around him.
 var is_taken: bool = false
 ## What he does while he stands (a clip of `ArmanNpc`).
 var idle_clip: StringName = &"idle"
@@ -56,6 +84,10 @@ var _walked_box: CollisionShape3D
 var _pose: InteractionPose
 var _skeleton: Skeleton3D
 
+## The seconds of the step along the path that is being made; 0: he is being placed.
+var _step: float = 0.0
+var _aside: float = 0.0
+
 var _bike: HeroBike
 var _solid: CollisionShape3D
 var _last: Vector3
@@ -63,6 +95,13 @@ var _pace: float = 0.0
 var _film_yaw: float = 0.0
 var _film_pitch: float = TORCH_PITCH
 var _film_clock: float = 0.0
+## Whom he films, and how far round his body stands from the way he goes (radians).
+var _filmed: Player
+var _body_yaw: float = 0.0
+var _head: HeadLook
+var _push_weight: float = 0.0
+var _reach_weight: float = 0.0
+var _reach_last: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
@@ -114,12 +153,111 @@ func _ready() -> void:
 	_pose.name = "InteractionPose"
 	_pose.rig = RigMeasure.from_skeleton(_skeleton)
 	_skeleton.add_child(_pose)
+	# The head goes after the camcorder (a modifier after the arms').
+	_head = HeadLook.new()
+	_head.name = "HeadLook"
+	_head.flip_pitch = true
+	_skeleton.add_child(_head)
 	_last = global_position
 
 
 func _physics_process(delta: float) -> void:
 	if not is_taken:
 		super(delta)
+
+
+func advance(delta: float) -> void:
+	_step = delta
+	super(delta)
+	_step = 0.0
+
+
+## Along the path, but on the ground, round the riders on his line, and without a jerk at its corners.
+func _place_on_path() -> void:
+	var was: Vector3 = position
+	var turned: Vector3 = rotation
+	super()
+	if not is_inside_tree():
+		return
+	var is_step: bool = _step > 0.0
+	_aside = move_toward(_aside, _side_to_pass() if is_riding else 0.0, PASS_SPEED * _step) if is_step else 0.0
+	var ahead: Vector3 = PathWalker.heading_at(path, distance)
+	position += ahead.cross(Vector3.UP) * _aside
+	var on_path: float = position.y
+	var from: Vector3 = Vector3(position.x, was.y if is_step else on_path, position.z)
+	var floor_y: float = floor_height(get_world_3d(), from, FLOOR_UP, FLOOR_DOWN)
+	if is_nan(floor_y):
+		# Nothing right under him: something further down that he has to come down to, or a gap he goes over as his path
+		# does. Never up: from a place that has sunk he does not rise back to where the path was laid.
+		floor_y = floor_height(get_world_3d(), from, 0.0, FLOOR_FALL)
+		if is_nan(floor_y):
+			floor_y = minf(was.y, on_path) if is_step else on_path
+	position.y = lerpf(was.y, floor_y, 1.0 - exp(-FLOOR_FOLLOW * _step)) if is_step else floor_y
+	var pitch: float = _slope(ahead) if is_riding else 0.0
+	if is_step:
+		rotation.x = lerpf(turned.x, pitch, 1.0 - exp(-10.0 * _step))
+		rotation.y = rotate_toward(turned.y, rotation.y, TURN_RATE * _step)
+	else:
+		rotation.x = pitch
+
+
+## How his bike stands on the slope under its wheels (radians, + nose up).
+func _slope(ahead: Vector3) -> float:
+	var front: float = floor_height(get_world_3d(), position + ahead * WHEEL_HALF, 0.4, 0.4)
+	var back: float = floor_height(get_world_3d(), position - ahead * WHEEL_HALF, 0.4, 0.4)
+	return 0.0 if is_nan(front) or is_nan(back) else atan2(front - back, WHEEL_HALF * 2.0)
+
+
+## Host: how far to his right he rides now so as not to go through a player who is on his line.
+func _side_to_pass() -> float:
+	var ahead: Vector3 = PathWalker.heading_at(path, distance)
+	var right: Vector3 = ahead.cross(Vector3.UP)
+	var line: Vector3 = PathWalker.point_at(path, distance)
+	var best: float = PASS_REACH
+	var side: float = 0.0
+	for player: Player in Graybox.players(get_tree()):
+		var to: Vector3 = player.global_position - line
+		var off: float = to.dot(right)
+		var along: float = absf(to.dot(ahead))
+		if along < best and absf(off) < PASS_SIDE and absf(to.y) < BODY_HEIGHT:
+			best = along
+			# On the side he is on already, else on the freer one.
+			var way: float = signf(_aside) if absf(_aside) > 0.2 else (-1.0 if off > 0.0 else 1.0)
+			side = off + way * PASS_SIDE
+	side = clampf(side, -PASS_SIDE, PASS_SIDE)
+	return side if side != 0.0 and not _is_walled(right * side) and _has_ground_aside(side) else 0.0
+
+
+## Whether the ground goes on `side` metres to his right for as long as he needs to come back to his line.
+func _has_ground_aside(side: float) -> bool:
+	var reach_back: float = speed * maxf(absf(side), absf(_aside)) / PASS_SPEED + WHEEL_HALF * 2.0
+	var steps: int = ceili(reach_back)
+	for index: int in steps + 1:
+		var along: float = distance + reach_back * index / steps
+		var right: Vector3 = PathWalker.heading_at(path, along).cross(Vector3.UP)
+		# A little further out than his wheels: the edge itself is no place to ride.
+		var at: Vector3 = PathWalker.point_at(path, along) + right * (side + signf(side) * BODY_RADIUS)
+		if is_nan(floor_height(get_world_3d(), at, PASS_GROUND, PASS_GROUND)):
+			return false
+	return true
+
+
+## The height of the ground under `at` (world), from `up` metres above it to `down` below it; NAN with none there.
+## Vehicles, people and doors are no ground.
+static func floor_height(world: World3D, at: Vector3, up: float, down: float) -> float:
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at + Vector3.UP * up, at + Vector3.DOWN * down, 1)
+	var skip: Array[RID] = []
+	for attempt: int in 6:
+		query.exclude = skip
+		var hit: Dictionary = world.direct_space_state.intersect_ray(query)
+		if hit.is_empty():
+			return NAN
+		var solid: Node = hit["collider"] as Node
+		if solid is CharacterBody3D or solid.get_parent() is RoadFriend or solid.get_parent() is Door:
+			skip.append(hit["rid"] as RID)
+			continue
+		return (hit["position"] as Vector3).y
+	return NAN
 
 
 func _process(delta: float) -> void:
@@ -129,7 +267,7 @@ func _process(delta: float) -> void:
 	_aim_camera(delta)
 	if is_taken:
 		return
-	_place_camera()
+	_place_camera(delta)
 	var moved: float = (global_position - _last).length() / delta
 	_last = global_position
 	# A jump is a placement, not a step.
@@ -142,13 +280,10 @@ func _process(delta: float) -> void:
 		targets.shoulder_shift = [InteractionDriver.REACH_SHOULDER, InteractionDriver.REACH_SHOULDER]
 		_pose.targets = targets
 		return
-	if reach.is_finite():
-		var to_model: Transform3D = _pose.rig.world_to_canon(_skeleton)
-		targets.arm_weight[PoseTargets.RIGHT] = 1.0
-		targets.arm_target[PoseTargets.RIGHT] = to_model * reach
-		targets.arm_in_spine[PoseTargets.RIGHT] = false
+	_pose_reach(delta, targets)
+	_push_weight = move_toward(_push_weight, 1.0 if is_walking_bike else 0.0, delta / ARM_SECONDS)
 	if is_walking_bike:
-		InteractionDriver.hold_handlebar(_pose.rig, _skeleton, _walked, WALKED_SIDE, 1.0, targets)
+		InteractionDriver.hold_handlebar(_pose.rig, _skeleton, _walked, WALKED_SIDE, smoothstep(0.0, 1.0, _push_weight), targets)
 	else:
 		# Rolling a bike he is not stepped aside: the bike and his hands stay together.
 		_step_around()
@@ -161,6 +296,18 @@ func _process(delta: float) -> void:
 		clip = &"walk"
 	if body.current_clip() != clip and (clip != idle_clip or body.current_clip() != &"talk"):
 		body.play(clip)
+
+
+## His right hand on its way to `reach`, there, or on its way back.
+func _pose_reach(delta: float, targets: PoseTargets) -> void:
+	if reach.is_finite():
+		_reach_last = reach
+	_reach_weight = move_toward(_reach_weight, 1.0 if reach.is_finite() else 0.0, delta / ARM_SECONDS)
+	if _reach_weight <= 0.0:
+		return
+	targets.arm_weight[PoseTargets.RIGHT] = smoothstep(0.0, 1.0, _reach_weight)
+	targets.arm_target[PoseTargets.RIGHT] = _pose.rig.world_to_canon(_skeleton) * _reach_last
+	targets.arm_in_spine[PoseTargets.RIGHT] = false
 
 
 ## Every peer, for the players as it sees them: the body swings out round anyone in the way, so it is never
@@ -208,10 +355,14 @@ func hold_torch(torch: Node3D) -> void:
 	if torch == null:
 		_pose.hands = null
 		return
+	_hold(torch, ItemGrip.torch(ItemGrip.bounds_of(torch)), 1.0)
+
+
+func _hold(thing: Node3D, grip: ItemGrip, amount: float) -> void:
 	var hands: HeldHands = HeldHands.new()
-	hands.torch = torch
-	hands.torch_grip = ItemGrip.torch(ItemGrip.bounds_of(torch))
-	hands.torch_amount = 1.0
+	hands.torch = thing
+	hands.torch_grip = grip
+	hands.torch_amount = amount
 	hands.view = _torch_view
 	_pose.hands = hands
 
@@ -221,26 +372,35 @@ func carry_camera(held: Node3D) -> void:
 	if held == null and camcorder != null:
 		_pose.hands = null
 	camcorder = held
-	_place_camera()
+	_place_camera(0.0)
 
 
-func _place_camera() -> void:
+func _place_camera(delta: float) -> void:
 	if camcorder == null:
 		return
 	var in_hand: bool = _pose.hands != null and _pose.hands.torch == camcorder
-	if is_riding:
+	if is_riding or is_walking_bike:
 		if in_hand:
 			_pose.hands = null
 		camcorder.visible = true
-		camcorder.global_transform = _bike.get_global_transform_interpolated() * REAR_MOUNT
+		var bike: HeroBike = _bike if is_riding else _walked
+		camcorder.global_transform = RigMeasure.shown(bike) * REAR_MOUNT
 	elif not in_hand:
-		hold_torch(camcorder)
+		var grip: ItemGrip = ItemGrip.make(CAMERA_KIND, ItemGrip.bounds_of(camcorder))
+		# It films what he looks at, up and down too.
+		grip.aims = true
+		_hold(camcorder, grip, 0.0)
+	else:
+		_pose.hands.torch_amount = move_toward(_pose.hands.torch_amount, 1.0, delta / ARM_SECONDS)
 
 
-## Where his eyes are and look, for the torch in his hand: ahead of him and a little down, at the ground he walks on.
+## Where his eyes are and look, for what is in his hand: from the body as it is drawn this frame, so the hand never lags
+## behind it or runs ahead.
 func _torch_view() -> Transform3D:
-	var at: Vector3 = body.global_position + Vector3.UP * TORCH_EYE
-	return Transform3D(Basis.from_euler(Vector3(_film_pitch, global_rotation.y + _film_yaw, 0.0)), at)
+	var shown: Transform3D = RigMeasure.shown(_skeleton)
+	var ahead: Vector3 = shown.basis * _pose.rig.to_skeleton(Vector3.FORWARD)
+	var yaw: float = atan2(-ahead.x, -ahead.z)
+	return Transform3D(Basis.from_euler(Vector3(_film_pitch, yaw + _film_yaw, 0.0)), shown.origin + Vector3.UP * TORCH_EYE)
 
 
 ## Host: he films (or stops).
@@ -254,24 +414,69 @@ func _apply_film(on: bool) -> void:
 	films = on
 
 
-## Where the camcorder in his hand points: at the nearest of the others, or slowly round him.
+## Where the camcorder in his hand points: at one of the others, or slowly from side to side; his head goes with it, and
+## his body as far as they do not get round to it.
 func _aim_camera(delta: float) -> void:
 	_film_clock += delta
+	var follow: float = 1.0 - exp(-FILM_FOLLOW * delta)
+	var most: float = FILM_TURN_SPEED * delta
+	var on_foot: bool = not is_riding and not is_walking_bike
+	var may_turn: bool = films and on_foot and not is_taken and not reach.is_finite() and _pace < 0.25
 	var yaw: float = 0.0
 	var pitch: float = TORCH_PITCH
-	if films:
+	var body_yaw: float = 0.0
+	if films and on_foot:
 		var eye: Vector3 = global_position + Vector3.UP * TORCH_EYE
-		var target: Vector3 = film_target(eye, Graybox.players(get_tree()))
-		if target.is_finite():
-			yaw = clampf(wrapf(PathWalker.yaw_of(target - eye) - global_rotation.y, -PI, PI), -FILM_TURN, FILM_TURN)
-			var flat: float = Vector2(target.x - eye.x, target.z - eye.z).length()
-			pitch = clampf(atan2(target.y - eye.y, maxf(flat, 0.1)), -0.6, 0.3)
-		else:
-			yaw = sin(_film_clock * FILM_SWEEP_RATE) * FILM_SWEEP
-			pitch = -0.08
-	var follow: float = clampf(delta * FILM_FOLLOW, 0.0, 1.0)
-	_film_yaw = lerp_angle(_film_yaw, yaw, follow)
-	_film_pitch = lerpf(_film_pitch, pitch, follow)
+		var at: Vector3 = _choose_filmed(eye)
+		yaw = sin(_film_clock * FILM_SWEEP_RATE) * FILM_SWEEP
+		pitch = -0.08
+		if at.is_finite():
+			var round_: float = wrapf(PathWalker.yaw_of(at - eye) - global_rotation.y, -PI, PI)
+			if may_turn:
+				# The body is turned from where it is: past his back it goes on round, not all the way back.
+				body_yaw = _body_yaw + _beyond(wrapf(round_ - _body_yaw, -PI, PI), FILM_TURN * 0.5)
+			var off: float = wrapf(round_ - _body_yaw, -PI, PI)
+			if may_turn or absf(off) <= FILM_AHEAD:
+				yaw = clampf(off, -FILM_TURN, FILM_TURN)
+				pitch = clampf(atan2(at.y - eye.y, maxf(Vector2(at.x - eye.x, at.z - eye.z).length(), 0.1)), -0.6, 0.3)
+	if not is_taken:
+		_turn_body(body_yaw if may_turn else 0.0, follow, most, may_turn)
+	_film_yaw += clampf((yaw - _film_yaw) * follow, -most, most)
+	_film_pitch += clampf((pitch - _film_pitch) * follow, -most, most)
+	_head.twist = _film_yaw if films and on_foot else lerpf(_head.twist, 0.0, follow)
+	_head.pitch = _film_pitch if films and on_foot else lerpf(_head.pitch, 0.0, follow)
+
+
+## The part of an angle beyond `within`.
+static func _beyond(angle: float, within: float) -> float:
+	return signf(angle) * maxf(absf(angle) - within, 0.0)
+
+
+## Turns his body on the spot. Going on, he turns back to his way by the shorter side.
+func _turn_body(goal: float, follow: float, most: float, on_spot: bool) -> void:
+	if not on_spot:
+		_body_yaw = wrapf(_body_yaw, -PI, PI)
+	_body_yaw += clampf((goal - _body_yaw) * follow, -most, most) if on_spot else clampf(-_body_yaw * follow * 2.0, -most * 3.0, most * 3.0)
+	body.rotation.y = _body_yaw
+
+
+## The chest of the one he films: the same as before while nobody else is much nearer. INF: nobody.
+func _choose_filmed(eye: Vector3) -> Vector3:
+	var team: Array[Player] = Graybox.players(get_tree())
+	var kept: Vector3 = Vector3.INF
+	if is_instance_valid(_filmed) and _filmed in team:
+		kept = film_target(eye, [_filmed] as Array[Player])
+	var nearest: Player = null
+	var nearest_at: float = FILM_REACH
+	for player: Player in team:
+		var at: Vector3 = film_target(eye, [player] as Array[Player])
+		if at.is_finite() and at.distance_to(eye) < nearest_at:
+			nearest = player
+			nearest_at = at.distance_to(eye)
+	if kept.is_finite() and kept.distance_to(eye) <= nearest_at + FILM_KEEP:
+		return kept
+	_filmed = nearest
+	return film_target(eye, [nearest] as Array[Player]) if nearest != null else Vector3.INF
 
 
 ## The chest of the nearest player within FILM_REACH of `eye`, or INF.
@@ -315,6 +520,25 @@ func stand_with(clip: StringName) -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_idle(clip: StringName) -> void:
 	idle_clip = clip
+	# The talking of a clip like this one has no end of its own.
+	if body.current_clip() == &"talk":
+		body.play(clip)
+
+
+## Every peer, as the level is made: he is on foot, his bike parked at `at` and he `aside` metres to the left of it, turned
+## to `facing`.
+func stand_beside(at: Transform3D, aside: float, facing: Vector3) -> void:
+	_apply_dismount(at)
+	position = at * Vector3(-aside, 0.0, 0.0)
+	rotation = Vector3(0.0, PathWalker.yaw_of(facing - position), 0.0)
+	_target = transform
+	_last = global_position
+
+
+## Where his parked bike stands (the world); where he is with none.
+func parked_at() -> Vector3:
+	var parked: Node3D = get_parent().get_node_or_null(PARKED_NODE) as Node3D
+	return parked.global_position if parked != null else global_position
 
 
 ## Host: gets off and leaves the bike standing at `at`.
@@ -406,6 +630,9 @@ func _drop_parked() -> void:
 ## Brings a newly connected peer up to date.
 func send_state(peer_id: int) -> void:
 	_teleport.rpc_id(peer_id, transform)
+	_apply_idle.rpc_id(peer_id, idle_clip)
+	if reach.is_finite():
+		_apply_reach.rpc_id(peer_id, reach)
 	if films:
 		_apply_film.rpc_id(peer_id, true)
 	if tyres != HeroBike.Tyres.WHOLE:
@@ -413,5 +640,7 @@ func send_state(peer_id: int) -> void:
 	if is_walking_bike:
 		_apply_walk_bike.rpc_id(peer_id, true)
 	var parked: Node3D = get_parent().get_node_or_null(PARKED_NODE) as Node3D
-	if not is_riding and parked != null:
+	if is_riding:
+		_apply_mount.rpc_id(peer_id)
+	elif parked != null:
 		_apply_dismount.rpc_id(peer_id, parked.global_transform)

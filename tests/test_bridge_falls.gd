@@ -141,7 +141,7 @@ func test_a_game_saved_at_the_bridge_goes_on_before_it() -> void:
 func test_there_is_nowhere_to_get_stuck_on_or_under_the_bridge() -> void:
 	var bounds: MapBounds = _level.get_node(MapBounds.NODE_NAME) as MapBounds
 	_player.global_position = _level.far_spot(0)
-	for stage: Array in [[BridgeCollapse.State.STANDING, 0, "whole"], [BridgeCollapse.State.FALLING, 0, "fallen"], [BridgeCollapse.State.SETTLED, 8, "settled"]]:
+	for stage: Array in [[BridgeCollapse.State.STANDING, 0, "whole"], [BridgeCollapse.State.FALLING, 0, "fallen"], [BridgeCollapse.State.GONE, 8, "gone"]]:
 		_level.collapse._apply_state(stage[0], 0.0 if stage[1] == 0 and stage[2] == "whole" else 60.0)
 		await wait_physics_frames(4)
 		var way: PackedVector3Array = _level.story.on_ground(RiversideStory.ROUTE_OVER.slice(stage[1]))

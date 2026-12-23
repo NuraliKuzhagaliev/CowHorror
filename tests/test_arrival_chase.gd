@@ -1,5 +1,5 @@
 extends GutTest
-## The way in at the start of chapter 2 (`ArrivalChase`): she is behind them, does not catch them, stops at the fence,
+## The way in at the start of chapter 2 (`ArrivalChase`): she is behind them, does not catch them as long as they go on, stops at the fence,
 ## goes into the corn, and two seconds later the bell rings.
 
 const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
@@ -67,3 +67,33 @@ func test_a_checkpoint_sets_the_chase_again() -> void:
 	_level.story.set_state({"phase": FarmsteadStory.Phase.ARRIVE})
 	await wait_physics_frames(4)
 	assert_true(_cow().visible)
+
+
+## Whoever stands about on the way so that she has to wait is warned, and then hers.
+func test_one_who_dawdles_on_the_way_is_hers_after_a_warning() -> void:
+	await wait_physics_frames(4)
+	var team: Array[Player] = [_player]
+	_player.global_position.z -= 30.0
+	_chase.state = ArrivalChase.State.CHASE
+	_cow().global_position = _player.global_position + Vector3(0.0, 0.0, 6.0)
+	for step: int in int((ArrivalChase.WARNS_AFTER - 1.0) / 0.1):
+		_chase._lose_patience(0.1, team)
+	assert_false(_chase._warned)
+	assert_false(_level.hunters.is_hunting())
+	for step: int in 20:
+		_chase._lose_patience(0.1, team)
+	assert_true(_chase._warned, "she roars")
+	assert_false(_level.hunters.is_hunting(), "and only then")
+	for step: int in int((ArrivalChase.TAKES_AFTER - ArrivalChase.WARNS_AFTER) / 0.1):
+		_chase._lose_patience(0.1, team)
+	assert_true(_level.hunters.is_hunting())
+	assert_eq(_level.hunters.prey(), _player)
+
+
+func test_at_the_gap_she_does_not_lose_her_patience() -> void:
+	await wait_physics_frames(4)
+	var team: Array[Player] = [_player]
+	_player.global_position = _level.gap_point + Vector3(0.0, 0.1, 3.0)
+	for step: int in 300:
+		_chase._lose_patience(0.1, team)
+	assert_false(_level.hunters.is_hunting(), "that is the business of the gap rule")

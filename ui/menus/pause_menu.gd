@@ -1,15 +1,24 @@
 class_name PauseMenu
 extends Control
 ## Esc frees the mouse and this appears, over the game (the game keeps running in co-op).
-## Resume, Settings, the temporary multiplayer tools, and Quit.
+## Resume, the checkpoints, "I am stuck", the players (host), Settings, the temporary multiplayer tools, and Quit.
 
 signal main_menu_requested
+## The host picked a checkpoint of this run (its place in CheckpointHistory.saves), or its first chapter's start.
+signal checkpoint_requested(index: int)
+signal beginning_requested
 
 ## The development menu (host, join, debug buttons) shows only after "Multiplayer".
 static var dev_open: bool = false
 
 var _main_panel: PanelContainer
 var _settings: SettingsMenu
+var _checkpoints: CheckpointList
+var _players: PlayerList
+## Only for the host, and only when somebody else plays along.
+var _players_button: Button
+## Only in a Steam game: friends can come in while it runs.
+var _invite_button: Button
 
 
 func _ready() -> void:
@@ -23,14 +32,18 @@ func _ready() -> void:
 	var box: VBoxContainer = VBoxContainer.new()
 	_main_panel.add_child(box)
 	for entry: Array in [
-		["UI_RESUME", _resume], ["UI_SETTINGS", _open_settings], ["UI_MULTIPLAYER", _toggle_dev],
+		["UI_RESUME", _resume], ["UI_RETURN_TO_CHECKPOINT", _open_checkpoints], ["UI_STUCK", _free_me], ["UI_INVITE", _invite], ["UI_PLAYERS", _open_players], ["UI_SETTINGS", _open_settings], ["UI_MULTIPLAYER", _toggle_dev],
 		["UI_MAIN_MENU", _to_main_menu], ["UI_QUIT", _quit],
 	]:
 		var button: Button = Button.new()
 		button.text = entry[0]
-		button.custom_minimum_size = Vector2(260.0, 44.0)
+		button.custom_minimum_size = Vector2(320.0, 44.0)
 		button.pressed.connect(entry[1])
 		box.add_child(button)
+		if entry[0] == "UI_INVITE":
+			_invite_button = button
+		elif entry[0] == "UI_PLAYERS":
+			_players_button = button
 	add_child(_main_panel)
 	_settings = SettingsMenu.new()
 	_settings.set_anchors_preset(Control.PRESET_CENTER)
@@ -39,14 +52,34 @@ func _ready() -> void:
 	_settings.visible = false
 	_settings.closed.connect(_close_settings)
 	add_child(_settings)
+	_checkpoints = CheckpointList.new()
+	_checkpoints.visible = false
+	_checkpoints.closed.connect(_close_checkpoints)
+	_checkpoints.chosen.connect(func(index: int) -> void:
+		_resume()
+		checkpoint_requested.emit(index))
+	_checkpoints.beginning_chosen.connect(func() -> void:
+		_resume()
+		beginning_requested.emit())
+	add_child(_checkpoints)
+	_players = PlayerList.new()
+	_players.visible = false
+	_players.closed.connect(_close_players)
+	_players.removed.connect(Net.remove_player)
+	add_child(_players)
+	Net.registry_changed.connect(_on_registry_changed)
 
 
 func _process(_delta: float) -> void:
 	var is_open: bool = _wants_to_show()
 	if is_open != visible:
 		visible = is_open
+		_invite_button.visible = Net.steam.lobby_id != 0 and Net.steam.has_overlay()
+		_on_registry_changed()
 		if not is_open:
+			_close_players()
 			_close_settings()
+			_close_checkpoints()
 
 
 ## Whenever the mouse is free and nothing else (lobby, keypad, loading) has it.
@@ -62,7 +95,7 @@ func _wants_to_show() -> bool:
 		var player: Player = node as Player
 		if player.is_multiplayer_authority() and player.input_locked and player.vehicle == null:
 			return false
-	if BackpackPanel.is_open:
+	if BackpackPanel.is_open or DevPanel.is_open:
 		return false
 	for child: Node in get_parent().get_children():
 		if child is MainMenu and (child as MainMenu).visible:
@@ -76,6 +109,60 @@ func _to_main_menu() -> void:
 
 func _resume() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _open_checkpoints() -> void:
+	if CheckpointService.current == null:
+		return
+	_main_panel.visible = false
+	_checkpoints.open(CheckpointService.current.history, multiplayer.is_server())
+
+
+func _close_checkpoints() -> void:
+	_checkpoints.visible = false
+	_main_panel.visible = true
+
+
+func _open_players() -> void:
+	_main_panel.visible = false
+	_show_players()
+
+
+func _show_players() -> void:
+	var accounts: Dictionary[int, String] = {}
+	for peer_id: int in Net.registry.entries:
+		var steam_id: int = Net.steam_id_of(peer_id) if peer_id != 1 else 0
+		if steam_id != 0:
+			accounts[peer_id] = Steam.getFriendPersonaName(steam_id)
+	_players.open(Net.registry, accounts)
+
+
+func _close_players() -> void:
+	_players.visible = false
+	_main_panel.visible = true
+
+
+## Somebody came or left: the list, when it is open, follows.
+func _on_registry_changed() -> void:
+	_players_button.visible = multiplayer.is_server() and Net.registry.entries.size() > 1
+	if not _players.visible:
+		return
+	if _players_button.visible:
+		_show_players()
+	else:
+		_close_players()
+
+
+## The host looks whether it is true and puts this player on free ground beside them.
+func _free_me() -> void:
+	_resume()
+	var bounds: MapBounds = MapBounds.of(self)
+	if bounds != null:
+		bounds.ask_unstuck()
+
+
+func _invite() -> void:
+	Net.steam.open_invite_overlay()
 
 
 func _open_settings() -> void:

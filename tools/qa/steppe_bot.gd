@@ -35,19 +35,21 @@ func road(s: SteppeStory, side: float = 0.0) -> Array:
 
 
 func _phase_is(s: SteppeStory, phase: SteppeStory.Phase, seconds: float) -> bool:
-	return await bot.wait_for(func() -> bool: return is_instance_valid(s) and s.phase >= phase, seconds, SteppeStory.Phase.keys()[phase])
+	return await bot.wait_for(func() -> bool: return is_instance_valid(s) and s.phase >= phase, seconds, SteppeStory.Phase.find_key(phase))
 
 
 # ---- alone, from the ride to the farm -----------------------------------------------------------------------
 
-## `until` ends it early: tape, reveal.
+## `until` ends it early: ride, tape, reveal.
 func whole() -> void:
 	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe level")
 	var s: SteppeStory = bot.story() as SteppeStory
 	await ride(s)
+	if bot.until == "ride":
+		await bot.wait(1.0)
+		return
 	await repair(s)
-	await taking(s)
-	await shout(s)
+	await scream(s)
 	await take_camera(s)
 	await tape(s)
 	if bot.until == "tape":
@@ -64,25 +66,70 @@ func ride(s: SteppeStory) -> void:
 	bot.log_("seated: %s" % [bot.player().vehicle != null])
 	bot.shot("start")
 	scenarios._shots_while(s, SteppeStory.Phase.RIDE, EVERY * 1.5, "ride")
+	_measure_his_height(s)
 	await bot.go(road(s), 3.0, false, func() -> bool: return s.phase > SteppeStory.Phase.RIDE, 20.0)
 	await _phase_is(s, SteppeStory.Phase.STOP, 60.0)
 	bot.log_("fog %.2f, sees %.0f m, bike flat: %s" % [s.fog.level, RoadFog.sight_at(s.fog.level), s.thorns.bikes_here().map(func(b: Vehicle) -> bool: return b.tyres.is_flat())])
 	bot.shot("stopped")
 
 
+## How far his wheels are from the ground on the whole ride.
+func _measure_his_height(s: SteppeStory) -> void:
+	var worst: float = 0.0
+	var samples: int = 0
+	while is_instance_valid(s) and s.phase == SteppeStory.Phase.RIDE:
+		await bot.wait(0.25)
+		if not is_instance_valid(s) or s.loss == null:
+			break
+		var at: Vector3 = s.friend.global_position
+		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at + Vector3.UP * 4.0, at + Vector3.DOWN * 8.0, 1)
+		var hit: Dictionary = s.friend.get_world_3d().direct_space_state.intersect_ray(query)
+		# Not the ground: himself, a player or a bike beside him.
+		while not hit.is_empty() and not hit["collider"] is StaticBody3D or hit.get("collider") is AnimatableBody3D:
+			query.exclude = query.exclude + [hit["rid"]]
+			hit = s.friend.get_world_3d().direct_space_state.intersect_ray(query)
+		if hit.is_empty():
+			bot.log_("HEIGHT no ground under him at %s" % at)
+			continue
+		var off: float = absf(at.y - (hit["position"] as Vector3).y)
+		if off > 0.1:
+			bot.log_("HEIGHT %.3f m at %s over %s" % [off, at.snapped(Vector3.ONE * 0.1), (hit["collider"] as Node).get_path()])
+		worst = maxf(worst, off)
+		samples += 1
+	bot.log_("HEIGHT Arman at most %.3f m off the ground in %d samples" % [worst, samples])
+
+
+## He leaves at once; the tyres are mended as quickly as one can, and he is behind the tree before that.
 func repair(s: SteppeStory) -> void:
+	var stopped: int = Time.get_ticks_msec()
+	_watch_him(s, stopped)
+	if bot.until == "watch":
+		for index: int in 10:
+			bot.look_at_point(s.friend.global_position + Vector3.UP)
+			bot.shot("he_leaves_%d" % index)
+			await bot.wait(1.0)
 	await _phase_is(s, SteppeStory.Phase.REPAIR, 30.0)
-	await bot.wait(1.0)
-	bot.look_at_point(s.friend.global_position + Vector3.UP * 0.8)
 	await bot.wait(0.4)
-	bot.shot("friend_mends")
 	if not s.thorns.spare.dormant:
 		await _fetch(s.thorns.spare)
 	bot.log_("tape in the team: %s" % ThornStop.has_tape(Graybox.players(bot.get_tree())))
 	for bike: Vehicle in s.thorns.bikes_here():
 		await _mend(bike)
-	await _phase_is(s, SteppeStory.Phase.LEAVES, 30.0)
+	bot.log_("STOP mended %.1f s after the stop" % ((Time.get_ticks_msec() - stopped) / 1000.0))
+	await _phase_is(s, SteppeStory.Phase.MENDED, 30.0)
 	bot.log_("tape after the repair: %s" % ThornStop.has_tape(Graybox.players(bot.get_tree())))
+
+
+## When he gets behind the trunk, and pictures of him walking off as the player sees it.
+func _watch_him(s: SteppeStory, stopped: int) -> void:
+	for index: int in 40:
+		await bot.wait(0.5)
+		if not is_instance_valid(s) or float(s.get(&"_behind_for")) >= 0.0:
+			break
+		if index % 2 == 0:
+			bot.log_("STOP he is %.1f m from my eyes, fog %.2f sees %.0f m" % [
+				s.friend.global_position.distance_to(bot.player().global_position), s.fog.cleared, RoadFog.sight_at(s.fog.level * (1.0 - s.fog.cleared))])
+	bot.log_("STOP he is behind the tree %.1f s after the stop" % ((Time.get_ticks_msec() - stopped) / 1000.0))
 
 
 func _fetch(item: WorldItem) -> void:
@@ -124,38 +171,34 @@ func _mend(bike: Vehicle) -> void:
 	bot.log_("%s: %s" % [bike.name, BikeTyres.State.keys()[bike.tyres.state]])
 
 
-func taking(s: SteppeStory) -> void:
+## The scream out of the fog, and the way down to the tree.
+func scream(s: SteppeStory) -> void:
 	bot.look_at_point(s.friend.global_position + Vector3.UP)
-	await bot.wait(0.5)
-	bot.shot("he_leaves")
-	await _phase_is(s, SteppeStory.Phase.WAIT, 60.0)
-	await bot.wait_for(func() -> bool: return s.narrator.heard.has("FR_TAKE_CALL") or s.phase > SteppeStory.Phase.WAIT, 40.0, "his call")
-	bot.look_at_point(s.friend.global_position + Vector3.UP)
-	bot.shot("he_calls")
-	await bot.go(marks(DOWN_TO_THE_TREE), 1.5, true, func() -> bool: return s.phase >= SteppeStory.Phase.SCREAM)
-	await _phase_is(s, SteppeStory.Phase.SCREAM, 60.0)
-	while s.taking.is_running:
-		bot.look_at_point(s.friend.global_position + Vector3.UP * 0.6)
-		bot.shot("taking_%04.1f" % s.taking.clock)
-		await bot.wait(0.6)
+	await bot.wait(0.3)
+	bot.shot("fog_before_the_scream")
+	await _phase_is(s, SteppeStory.Phase.SCREAM, 40.0)
+	bot.shot("scream")
 	await _phase_is(s, SteppeStory.Phase.SEARCH, 30.0)
 	await scenarios.light_up()
-
-
-func shout(s: SteppeStory) -> void:
-	var edge: Vector3 = bot.marker("marker_field_edge_shout")
-	await bot.go([edge], 1.5, true)
-	bot.look_at_point(bot.marker("path_arman_drag_04") + Vector3.UP * 3.0)
-	await bot.wait(0.5)
-	bot.shot("wall_of_thorns")
-	# As a player would: straight after him, into the thorns.
-	await bot.go([bot.marker("path_arman_drag_04")], 1.0, true, Callable(), 2.0)
-	bot.log_("walked at the thorns and got to %s" % bot._where())
-	await bot.wait(9.0)
-	bot.log_("heard: %s" % [s.narrator.heard.slice(-5)])
-	bot.look_at_point(bot.marker("marker_tree_evidence"))
+	await bot.wait(SteppeStory.FOG_OPENS)
+	bot.look_at_point(SteppeStory.TRUNK + Vector3.UP * 2.0)
 	await bot.wait(0.3)
-	bot.shot("what_is_left")
+	bot.shot("the_tree_from_the_bikes")
+	await bot.go(marks(DOWN_TO_THE_TREE) + [s.loss.beside(1.2, -0.6)], 1.0, true)
+	for view: Array in [["remains", s.loss.beside(0.2, 0.8)], ["camera", s.loss.camera_rest().origin], ["cloth", s.loss.beside(TreeLoss.CLOTH_ASIDE, TreeLoss.CLOTH_ON)]]:
+		bot.look_at_point(view[1] as Vector3)
+		await bot.wait(0.5)
+		bot.shot("tree_" + (view[0] as String))
+	bot.log_("heard: %s" % [s.narrator.heard.slice(-5)])
+	# A lamp of the bot's own: the hand lies in the dark behind the camcorder.
+	var lamp: OmniLight3D = OmniLight3D.new()
+	bot.level().add_child(lamp)
+	lamp.global_position = s.loss.camera_rest().origin + Vector3.UP * 1.6
+	lamp.omni_range = 5.0
+	bot.look_at_point(s.loss.camera_rest().origin)
+	await bot.wait(0.5)
+	bot.shot("tree_hand_lit")
+	lamp.queue_free()
 
 
 func take_camera(s: SteppeStory) -> bool:
@@ -272,13 +315,14 @@ func back_to_the_bikes(s: SteppeStory) -> void:
 	await _phase_is(s, SteppeStory.Phase.WALK, 10.0)
 
 
-## Onto a bike and away. `until=stop`: stands still on the road (she should get him); `until=film`: a camera sees both.
+## Onto a bike and away. `until=stop`: stands still on the road (she should get him); `until=film`: a camera sees both,
+## `until=bump`: a second lost at the turn.
 func chase(s: SteppeStory) -> void:
 	await bot.mount()
 	var film: Camera3D = scenarios._film_camera(s) if bot.until == "film" else null
 	await bot.wait_for(func() -> bool: return s.chase.is_on(), 20.0, "the chase")
 	var timer: Timer = Timer.new()
-	timer.wait_time = 1.0
+	timer.wait_time = 0.33 if bot.until == "bump" else 1.0
 	timer.timeout.connect(_report_chase.bind(s))
 	bot.add_child(timer)
 	timer.start()
@@ -298,6 +342,11 @@ func chase(s: SteppeStory) -> void:
 	scenarios._shots_while(s, s.phase, 0.7, "chase")
 	await bot.go(TO_THE_TURN, 3.0, false, over, 15.0)
 	bot.shot("turn")
+	if bot.until == "bump":
+		# Rides into something at the turn: stands for a moment, then on as fast as it goes.
+		bot.release_all()
+		bot.player().vehicle.speed = 0.0
+		await bot.wait(1.0)
 	await bot.go(marks(THROUGH_THE_CORN.slice(0, 5)), 2.5, false, over, 15.0)
 	if is_instance_valid(s):
 		scenarios._shots_while(s, s.phase, 4.0, "corn")
@@ -307,7 +356,7 @@ func chase(s: SteppeStory) -> void:
 		film.queue_free()
 	if is_instance_valid(s):
 		bot.log_("CHASE END: caught=%s phase %s lamps %d of %d thrown %d dead %d shied %d, me %s" % [s.get(&"_restarting"),
-			SteppeStory.Phase.keys()[s.phase], s.chase.lamps_burst, s.chase.lamp_count(), s.scatter.thrown, s.scatter.dead.size(), s.scatter.shied, bot._where()])
+			SteppeStory.Phase.find_key(s.phase), s.chase.lamps_burst, s.chase.lamp_count(), s.scatter.thrown, s.scatter.dead.size(), s.scatter.shied, bot._where()])
 	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory, 40.0, "the farm level")
 	bot.shot("farm_at_once")
 	await bot.wait(4.0)
@@ -337,10 +386,145 @@ func _report_chase(s: SteppeStory) -> void:
 func chase_only() -> void:
 	var s: SteppeStory = await jump()
 	await _at_the_bikes(s)
-	s.taking.skip_to_end()
+	s.loss.skip_to_end()
 	s.friend.visible = false
 	s.enter_walk_for_test()
 	await chase(s)
+
+
+## From the stop on: he leaves, the repair, the scream, the way to the tree, the camera. `until=lost`: after him first,
+## `until=watch`: looks after him first.
+func from_the_stop() -> void:
+	var s: SteppeStory = await jump()
+	await _phase_is(s, SteppeStory.Phase.RIDE, 20.0)
+	await bot.wait(0.5)
+	s.fog.level = 1.0
+	s.friend.halt()
+	var ride: Vehicle = bot.player().vehicle
+	ride.rotation.y = -PI / 2.0
+	ride.return_to(bot.marker("marker_bikes_parked") + Vector3(-1.5, 0.4, 1.0))
+	ride.seat(bot.player())
+	s.friend.place(bot.marker("marker_bikes_parked"), -PI / 2.0)
+	s.player_stops_for_test()
+	# Off the bike at once, as somebody in a hurry.
+	ride.release_rider(1)
+	if bot.until == "lost":
+		await _after_him(s)
+	await repair(s)
+	await scream(s)
+	await take_camera(s)
+
+
+## Straight after him: the fog leads back to the bikes.
+func _after_him(s: SteppeStory) -> void:
+	await _phase_is(s, SteppeStory.Phase.REPAIR, 20.0)
+	for index: int in 3:
+		var from: Vector3 = bot.player().global_position
+		var far: float = 0.0
+		var clock: float = 0.0
+		var last: Vector3 = from
+		while clock < 12.0:
+			bot.look_at_point(SteppeStory.TRUNK + Vector3.UP)
+			bot.key(&"move_forward", true)
+			await bot.wait(0.1)
+			clock += 0.1
+			var at: Vector3 = bot.player().global_position
+			if at.distance_to(last) > 4.0:
+				break
+			far = maxf(far, at.distance_to(from))
+			last = at
+		bot.release_all()
+		bot.shot("lost_black_%d" % index)
+		await bot.wait(1.2)
+		bot.shot("lost_back_%d" % index)
+		bot.log_("LOST walked %.1f m after him in %.1f s, out at %s, heard %s" % [far, clock, bot._where(), s.narrator.heard.slice(-3)])
+
+
+## The chase with somebody slower than a bike can go: when does she have him?
+func chase_pace() -> void:
+	var s: SteppeStory = await jump()
+	await _at_the_bikes(s)
+	s.loss.skip_to_end()
+	s.friend.visible = false
+	s.enter_walk_for_test()
+	await bot.mount()
+	var ride: Vehicle = bot.player().vehicle
+	if bot.until.is_valid_int():
+		ride.max_speed *= bot.until.to_int() / 100.0
+	await bot.wait_for(func() -> bool: return s.chase.is_on(), 20.0, "the chase")
+	var began: int = Time.get_ticks_msec()
+	s.chase.caught.connect(func(_who: Player) -> void: bot.log_("PACE %s: caught after %.1f s at %s" % [bot.until, (Time.get_ticks_msec() - began) / 1000.0, bot._where()]))
+	var timer: Timer = Timer.new()
+	timer.timeout.connect(_report_chase.bind(s))
+	bot.add_child(timer)
+	timer.start()
+	scenarios._shots_while(s, s.phase, 1.0, "pace")
+	var over: Callable = func() -> bool: return not is_instance_valid(s) or bool(s.get(&"_restarting")) or s.phase == SteppeStory.Phase.DONE
+	await bot.go([TO_THE_TURN[0]], 3.0, false, over, 15.0)
+	if bot.until == "foot":
+		ride.dismount_to_walk(1)
+		await bot.go(TO_THE_TURN, 2.0, true, over, 30.0)
+	elif bot.until == "stop":
+		bot.release_all()
+		await bot.wait_for(over, 15.0, "caught")
+	else:
+		await bot.go(TO_THE_TURN + marks(THROUGH_THE_CORN), 2.5, false, over, 15.0)
+	timer.queue_free()
+	bot.log_("PACE %s: over after %.1f s, caught %s" % [bot.until, (Time.get_ticks_msec() - began) / 1000.0, is_instance_valid(s) and bool(s.get(&"_restarting"))])
+
+
+## The end of the corn and the way onto the farm, W held all the time: the speed and the frames after the cut.
+func farm_cut() -> void:
+	var s: SteppeStory = await jump()
+	await _at_the_bikes(s)
+	s.phase = SteppeStory.Phase.FIELD
+	ChapterDirector.current.expect_next_level(1)
+	var from: Vector3 = bot.marker("path_field_guide_04")
+	var to: Vector3 = bot.marker("path_field_guide_05")
+	var bike: Vehicle = s.thorns.bikes()[0]
+	bike.tyres.set_to(BikeTyres.State.MENDED)
+	bike.rotation.y = PathWalker.yaw_of(to - from)
+	bike.return_to(from + Vector3.UP * 0.4)
+	bike.seat(bot.player())
+	await bot.go(marks(THROUGH_THE_CORN.slice(8)), 2.5, false, func() -> bool: return not bot.story() is SteppeStory, 15.0)
+	await watch_the_cut()
+
+
+## W held: every frame until eight seconds after the picture is back.
+func watch_the_cut() -> void:
+	var cut: SeamlessCut = bot.main.get(&"_cut") as SeamlessCut
+	var last: int = Time.get_ticks_usec()
+	var began: int = last
+	var opened: int = 0
+	var longest: float = 0.0
+	var covered: float = 0.0
+	var next: float = 0.0
+	var line: PackedStringArray = []
+	while opened == 0 or last - opened < 8000000:
+		await bot.get_tree().process_frame
+		bot.key(&"move_forward", true)
+		var now: int = Time.get_ticks_usec()
+		var ms: float = (now - last) / 1000.0
+		last = now
+		var on_farm: bool = bot.story() is FarmsteadStory
+		if opened == 0:
+			covered = maxf(covered, ms)
+			if on_farm and not cut.is_covering:
+				opened = now
+				bot.log_("CUT the picture comes back %.2f s after the last mark, longest frame before %.0f ms" % [(now - began) / 1000000.0, covered])
+		else:
+			longest = maxf(longest, ms)
+			if (now - opened) / 1000000.0 >= next and bot.player() != null:
+				var ride: Vehicle = bot.player().vehicle
+				line.append("%.2f:%.1f(z%.0f)" % [next, ride.speed if ride != null else bot.player().velocity.length(), bot.player().global_position.z])
+				next += 0.5
+				bot.shot("cut_%.1f" % next)
+				last = Time.get_ticks_usec()
+		if now - began > 60000000:
+			bot.log_("CUT never came")
+			break
+	bot.release_all()
+	bot.log_("CUT longest frame after the picture is back %.0f ms; speed: %s" % [longest, ", ".join(line)])
 
 
 ## Off the bike and at the parking place, the friend standing there, the story as after the ride.
@@ -374,10 +558,10 @@ func ride_past() -> void:
 	var s: SteppeStory = await jump()
 	await _phase_is(s, SteppeStory.Phase.RIDE, 20.0)
 	await bot.go(road(s).slice(0, -1) + TO_THE_TURN, 3.0, false, Callable(), 20.0)
-	bot.log_("rode ahead to %s: phase %s, friend %s" % [bot._where(), SteppeStory.Phase.keys()[s.phase], s.friend.global_position])
+	bot.log_("rode ahead to %s: phase %s, friend %s" % [bot._where(), SteppeStory.Phase.find_key(s.phase), s.friend.global_position])
 	for index: int in 3:
 		await bot.wait(8.0)
-		bot.log_("waiting: phase %s, friend %s moving=%s heard=%s" % [SteppeStory.Phase.keys()[s.phase], s.friend.global_position.snapped(Vector3.ONE), s.friend.is_moving, s.narrator.heard])
+		bot.log_("waiting: phase %s, friend %s moving=%s heard=%s" % [SteppeStory.Phase.find_key(s.phase), s.friend.global_position.snapped(Vector3.ONE), s.friend.is_moving, s.narrator.heard])
 
 
 ## Pictures of the places from a player's eyes, nothing going on. `until=clear`: without the fog.
@@ -394,8 +578,7 @@ func places() -> void:
 			["start", "spawn_loc03", Vector3.ZERO, "path_road_01"], ["road3", "path_road_03", Vector3.ZERO, "path_road_04"],
 			["road6", "path_road_06", Vector3.ZERO, "path_road_07"], ["road9", "path_road_09", Vector3.ZERO, "path_road_10"],
 			["thorns", "trigger_thorns", Vector3(-9.0, 0.0, 0.0), "marker_thorns_stop"], ["bikes", "marker_group_wait", Vector3(-6.0, 0.0, 0.0), "marker_bikes_parked"],
-			["tree", "marker_slide_bottom_04", Vector3.ZERO, "marker_arman_film"], ["wall", "marker_field_edge_shout", Vector3(0.0, 0.0, -2.0), "path_arman_drag_04"],
-			["back", "marker_group_wait", Vector3.ZERO, "marker_cow_stage4"], ["herd", "trigger_turn_right_field", Vector3.ZERO, "marker_cow_herd_behind"],
+			["tree", "marker_slide_bottom_04", Vector3.ZERO, "marker_arman_film"], ["back", "marker_group_wait", Vector3.ZERO, "marker_cow_stage4"], ["herd", "trigger_turn_right_field", Vector3.ZERO, "marker_cow_herd_behind"],
 			["corn", "trigger_field_enter", Vector3.ZERO, "path_field_guide_02"], ["farm", "path_field_guide_05", Vector3.ZERO, "marker_field_to_farm"]]:
 		bot.teleport(bot.marker(view[1] as String) + (view[2] as Vector3) + Vector3.UP * 0.4)
 		await bot.wait(1.0)
@@ -462,7 +645,7 @@ func net_death() -> void:
 		for player: Player in Graybox.players(bot.get_tree()):
 			if player.get_multiplayer_authority() != 1:
 				s.clues.item.take(player)
-		s.taking.skip_to_end()
+		s.loss.skip_to_end()
 		for bike: Vehicle in s.thorns.bikes():
 			(bike.get_node(^"Tyres") as BikeTyres).set_to(BikeTyres.State.MENDED)
 		s.enter_walk_for_test()
@@ -494,7 +677,8 @@ func net(s: SteppeStory) -> void:
 	await scenarios._until("S:RIDE", 30.0)
 	await bot.wait(1.5)
 	bot.log_("seated=%s" % (bot.player().vehicle != null))
-	await bot.go(road(s, -1.2 if is_host else 1.2), 3.0, false, func() -> bool: return scenarios._phase_now() != "S:RIDE", 20.0)
+	# (Empty: the board of the host was read while it was being written.)
+	await bot.go(road(s, -1.2 if is_host else 1.2), 3.0, false, func() -> bool: return not scenarios._phase_now() in ["S:RIDE", ""], 20.0)
 	await scenarios._until("S:REPAIR", 60.0)
 	await bot.wait(1.0)
 	bot.log_("FLAT %s, friend %s, spare lies there %s" % [_tyres(s), s.friend.tyres, not s.thorns.spare.dormant])
@@ -503,20 +687,16 @@ func net(s: SteppeStory) -> void:
 		await _fetch(s.thorns.spare)
 		for bike: Vehicle in s.thorns.bikes_here():
 			await _mend(bike)
-	await scenarios._until("S:LEAVES", 90.0)
-	await bot.wait(1.0)
-	bot.log_("MENDED %s, spare gone %s" % [_tyres(s), not is_instance_valid(s.thorns.spare) or s.thorns.spare.state == WorldItem.State.CONSUMED])
-	await scenarios._until("S:WAIT", 60.0)
-	await bot.wait(9.0)
-	await bot.go(marks(DOWN_TO_THE_TREE), 2.0, true, func() -> bool: return scenarios._phase_now() == "S:SCREAM")
-	await scenarios._until("S:SCREAM", 60.0)
-	while s.taking.is_running:
-		bot.look_at_point(s.friend.global_position + Vector3.UP * 0.6)
-		bot.shot("take_%04.1f" % s.taking.clock)
-		await bot.wait(1.2)
+	await scenarios._until("S:MENDED", 90.0)
+	bot.log_("MENDED %s, spare gone %s, friend at %s" % [_tyres(s), not is_instance_valid(s.thorns.spare) or s.thorns.spare.state == WorldItem.State.CONSUMED, s.friend.global_position])
+	await scenarios._until("S:SCREAM", 40.0)
+	bot.shot("scream")
 	await scenarios._until("S:SEARCH", 30.0)
-	await bot.go([bot.marker("marker_field_edge_shout")], 2.5, true)
-	await bot.wait(12.0)
+	bot.log_("SCREAM over %s, friend seen %s, fog %.2f" % [s.loss.is_over, s.friend.visible, s.fog.cleared])
+	await bot.go(marks(DOWN_TO_THE_TREE) + [s.loss.beside(1.2, -0.6 if is_host else 0.2)], 1.2, true)
+	bot.look_at_point(s.loss.beside(0.2, 0.8))
+	await bot.wait(1.0)
+	bot.shot("remains")
 	bot.log_("HEARD %s" % [s.narrator.heard.slice(-6)])
 	if not is_host:
 		var at: Vector3 = s.clues.camera_at

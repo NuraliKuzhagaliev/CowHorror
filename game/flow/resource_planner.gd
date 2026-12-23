@@ -1,6 +1,6 @@
 class_name ResourcePlanner
 extends RefCounted
-## How many spare batteries, firecrackers, hand flares, bottles, shells and pistol flares the four chapters put out
+## How many spare batteries, firecrackers, hand flares, bottles and pistol flares the four chapters put out
 ## for each team size (docs/story/NEW_MECHANICS.md M18.5). These are the FOUND items; the start kit
 ## (Chapters.TABLE "kit") lies on top of them. Chapter levels read their counts from here.
 
@@ -11,11 +11,8 @@ const FIRECRACKERS_PER_PLAYER: Array[int] = [0, 1, 1, 1]
 ## Hand flares (thrown, GDD 12) and bottles: the same for any team size.
 const HAND_FLARES: Array[int] = [1, 1, 1, 2]
 const BOTTLES: Array[int] = [4, 6, 8, 2]
-## Shotgun shells found: 6 in chapter 2 (2 loaded + 4 in the glovebox), 2 in the village shop in chapter 3.
-const SHELLS: Array[int] = [0, 6, 2, 0]
-## What believing police add in chapter 3: the flare pistol's 2 flares and 4 shells (M5.4).
+## What believing police add in chapter 3: the flare pistol's 2 flares (M5.4).
 const POLICE_FLARES: int = 2
-const POLICE_SHELLS: int = 4
 
 
 static func team(players: int) -> int:
@@ -43,11 +40,6 @@ static func bottles(chapter: int) -> int:
 	return _of(BOTTLES, chapter)
 
 
-## Shells lying around in a chapter; `police_believed` adds the police's gift in chapter 3.
-static func shells(chapter: int, police_believed: bool = false) -> int:
-	return _of(SHELLS, chapter) + (POLICE_SHELLS if chapter == 3 and police_believed else 0)
-
-
 ## The pistol flares a believing police give in chapter 3 (0 elsewhere).
 static func reward_flares(chapter: int) -> int:
 	return POLICE_FLARES if chapter == 3 else 0
@@ -61,7 +53,6 @@ static func found(chapter: int, players: int) -> Dictionary:
 		"firecrackers": firecrackers(chapter, players),
 		"hand_flares": hand_flares(chapter),
 		"bottles": bottles(chapter),
-		"shells": shells(chapter),
 	}
 
 

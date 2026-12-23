@@ -157,11 +157,13 @@ func setup(model: Node3D, is_own: bool) -> void:
 	_build_torch()
 	if is_own:
 		_hide_own_head()
+		HairSway.add_to(_skeleton)
 		return
 	_head_look = HeadLook.new()
 	# The human models face +Z inside a holder turned half a turn: their pitch axis points the other way.
 	_head_look.flip_pitch = _human
 	_skeleton.add_child(_head_look)
+	HairSway.add_to(_skeleton)
 
 
 ## Lifted off the ground by somebody: the pose is made the first time it is needed.
@@ -268,6 +270,10 @@ func update(
 		_turn.reset(ride.global_rotation.y)
 		body_offset = angle_difference(look_yaw, _turn.yaw)
 		twist = clampf(-body_offset, -BodyTurn.MAX_TWIST, BodyTurn.MAX_TWIST)
+	elif InteractionDriver.is_alive(pushed):
+		# The bike turns with the player at once: the body faces its bars, or they would swing round behind the back.
+		_turn.hold_front(look_yaw, delta)
+		body_offset = angle_difference(look_yaw, _turn.yaw)
 	else:
 		var start: float = HOLDING_TURN_START if _holds_up() else BodyTurn.START_ANGLE
 		twist = _turn.step(look_yaw, moving, delta, start)

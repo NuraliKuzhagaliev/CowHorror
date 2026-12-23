@@ -1,7 +1,7 @@
 class_name LevelLoader
 extends Node
 ## Swaps the level on every peer at the same time (docs/TECH_ARCHITECTURE.md section 5.5).
-## Each step waits until every connected peer has reported back.
+## Each step waits until every player has reported back.
 
 signal loading_changed(is_loading: bool)
 ## Host only: every peer has the new level, so players can be spawned.
@@ -10,14 +10,24 @@ signal level_ready
 signal peer_timed_out(peer_id: int)
 ## Every peer, only a seamless change: the old level is about to go (false), the new one stands (true).
 signal swapping(is_in_place: bool)
+## Every peer, only a seamless change: the picture is to go black now; the old level goes SeamlessCut.CLOSE_SECONDS later.
+signal closing
 
 ## A peer that is still not ready after this long is given up on.
 const TIMEOUT_SECONDS: float = 60.0
+## The last one gets no more than this once all the others are ready (a slow laptop needs its time).
+const LAST_ONE_SECONDS: float = 30.0
 const COVERED_FRAMES: int = 4
+const LEVEL_FOLDER: String = "res://levels/"
 
 @export var container: Node
 
+## Host only: (peer id) -> whether this peer plays along; nobody waits for one that does not. Not set: everyone does.
+var is_player: Callable
+
 var is_loading: bool = false
+## Counts the levels put in place on this peer: a newcomer's level is compared with it (JoinHandshake).
+var serial: int = 0
 
 var _path: String = ""
 ## Host only: peers that have not finished the current step.
@@ -25,6 +35,8 @@ var _waiting: Array[int] = []
 var _is_swapping: bool = false
 var _time_left: float = 0.0
 var _is_preloading: bool = false
+## Until the picture is black (a seamless change).
+var _closes_in: float = 0.0
 ## Nobody is to notice this change: no loading screen, the old level is played on until every peer has read the new one.
 var _is_seamless: bool = false
 ## A level read long before it is needed, and the level itself once it is there (kept, so that it is not read again).
@@ -53,8 +65,18 @@ func preload_level(path: String) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _apply_ahead(path: String) -> void:
+	if not is_level(path):
+		push_warning("Not a level of the game, not loaded: %s" % path.left(200))
+		return
 	_ahead = null
 	_ahead_path = path if ResourceLoader.load_threaded_request(path) == OK else ""
+
+
+## The host only names a level that is part of the game: a scene from anywhere else (a disk, a network share) can carry a
+## script of its own, and that would run on every guest's computer.
+static func is_level(path: String) -> bool:
+	return path.begins_with(LEVEL_FOLDER) and path.ends_with(".tscn") and not path.contains("..") \
+		and not path.contains("\\") and path.simplify_path() == path and not path.trim_prefix(LEVEL_FOLDER).contains(":")
 
 
 ## Puts a level in place on this peer only.
@@ -63,6 +85,7 @@ func show_level(scene: PackedScene) -> void:
 	if old != null:
 		container.remove_child(old)
 		old.queue_free()
+	serial += 1
 	var level: Node = scene.instantiate()
 	level.name = "Level"
 	container.add_child(level)
@@ -92,7 +115,8 @@ func _process(delta: float) -> void:
 				_ahead = ResourceLoader.load_threaded_get(_ahead_path) as PackedScene
 			ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 				_forget_ahead()
-	if _is_preloading:
+	_closes_in -= delta
+	if _is_preloading and _closes_in <= 0.0:
 		if ResourceLoader.load_threaded_get_status(_path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_is_preloading = false
 			_request_preloaded.rpc_id(1)
@@ -106,16 +130,25 @@ func _process(delta: float) -> void:
 
 
 func _wait_for_everyone() -> void:
-	_waiting.assign([1] + Array(multiplayer.get_peers()))
+	_waiting = [1]
+	for peer_id: int in multiplayer.get_peers():
+		if not is_player.is_valid() or bool(is_player.call(peer_id)):
+			_waiting.append(peer_id)
 	_time_left = TIMEOUT_SECONDS
 
 
 @rpc("authority", "call_local", "reliable")
 func _apply_prepare(path: String, seamless: bool) -> void:
+	if not is_level(path):
+		push_warning("Not a level of the game, not loaded: %s" % path.left(200))
+		return
 	_path = path
 	is_loading = true
 	_is_seamless = seamless
-	if not seamless:
+	_closes_in = SeamlessCut.CLOSE_SECONDS if seamless else 0.0
+	if seamless:
+		closing.emit()
+	else:
 		loading_changed.emit(true)
 	ResourceLoader.load_threaded_request(path)
 	_is_preloading = true
@@ -160,6 +193,8 @@ func _stop_waiting_for(peer_id: int) -> void:
 		return
 	_waiting.erase(peer_id)
 	if not _waiting.is_empty():
+		if _waiting.size() == 1:
+			_time_left = minf(_time_left, LAST_ONE_SECONDS)
 		return
 	_wait_for_everyone()
 	if not _is_swapping:

@@ -13,7 +13,7 @@ Mark **[D]** = a decision where the script or the map is silent, or where the tw
 | `levels/farmstead/farmstead.gd` | builds the level on every peer: map, night, slabs under the ground, items, gate, hiding places |
 | `game/farmstead/farmstead_kit.gd` | places the artist's models, hangs the doors, takes pieces out of the map |
 | `game/farmstead/farmstead_rules.gd` | pure numbers and rules (tests read these) |
-| `game/farmstead/farm_pickup.gd` | the truck: tarp, seven steps, six things to find, shotgun under the seat (`docs/PICKUP_TRUCK.md`) |
+| `game/farmstead/farm_pickup.gd` | the truck: tarp, seven steps, six things to find (`docs/PICKUP_TRUCK.md`) |
 | `game/farmstead/farmstead_farmer.gd` | the farmer: his speeds and senses, steps and doors of this house, the search, whom he takes |
 | `game/farmstead/giant_rig.gd`, `giant_stride.gd` | his body: 1.5 times the model, walk, run, stoop and hands made in code |
 | `game/farmstead/farm_carry.gd`, `carry_seat.gd`, `carried_pose.gd` | from the catch to the cage, and the one on his shoulder |
@@ -76,11 +76,12 @@ Changed after the owner's playtest of 2026-12-20:
   everybody caught) can it be worked loose from inside, 12 s and loud **[D: else a solo game would be stuck]**.
 - The third time (per player; whoever dies starts from nothing, so does a loaded checkpoint) he kills, see "The last time". The voice of his one sentence is our
   own generated one, not an imitation of an actor **[D]**.
-- A flare or a shot while he carries somebody makes him drop them free **[D]**.
+- A flare while he carries somebody makes him drop them free **[D]**.
 - Whoever is out of the cage, by whatever way, is prey again and can do everything (`FarmCages._let_go_of_those_outside`).
 - Beyond the fence he does not follow. In the corn the bell goes quiet (a warning), farther out Zorka runs the player
   down and kills.
-- The calf pen of the map is not used as a cage: a carcass fills the stall behind its door **[D]**.
+- The calf pen of the cowshed is no cage any more: its bars and its door are taken out of the map (`FarmsteadKit.REMOVED`).
+  Arman lies on its straw between the rails, his head at the trough; E reaches him over it from the aisle (the owner, 2026-12-23).
 
 ## The last time
 
@@ -91,12 +92,69 @@ nothing any more. Every peer plays it from one start, the host ends it.
 
 - The victim sees him with their own eyes until they hang, then the picture leaves them: alone, too, one sees the face and
   the neck **[D]**.
-- A flare or a shot saves them until the neck breaks; after it he only drops the body **[D]**. He can be hit
+- A flare saves them until the neck breaks; after it he only drops the body **[D]**. He can be hit
   from his feet to his hat (`FarmsteadFarmer._upper`), not in the raised arm. As everywhere, a farmer who was just stunned shakes off the next one.
 - Under a ceiling and before a wall the arm stays as high and as far as there is room.
 - The body lies there until a checkpoint raises the player.
 - The scene is in the group `MusicDirector.QUIET`: the score and the drone round him step back.
 - Look at it with `tools/farmer/capture_choke.tscn`.
+
+## Dreams (`game/farmstead/dreams/`)
+
+Who is caught sleeps in one of four dreams (bridge, house, field, tree). It is played on the sleeper's own machine; the
+host keeps the clock, who sleeps and what wakes them (`DreamDirector`): friends who open the cage and shake them (12 s) or
+shout, dying in a dream that is near its end, the end of the dream itself (150 s of rise and 25 s at the top when everybody
+is caught), and since 2026-12-23 **the way out**, found by oneself (`DreamGoal`, `wake(peer, &"found")`).
+
+One pattern for all four, so that nobody has to be told: about two seconds after falling asleep one thing begins to call
+ahead by light and sound, beyond the friends one follows. Go to it: it goes out, the world blinks, it calls again some 30 m
+further on, and the sixth time it stands in a shaft of light from above: reaching it wakes for certain. Straight there it is
+about a minute, for most people 1.5 to 2.5. The nearer, the more often the usual scares come (`DreamScares.tension`).
+Every place is found by feeling the ground from the sleeper's feet on (`DreamPath`), so it can always be walked to; who strays
+more than 44 m from it is called from nearer.
+
+| Dream | What calls | The rule | Who breaks it |
+|---|---|---|---|
+| bridge | a barrel whose fire stands taller than a man, among the dead ones | be there before it burns down (its length of the way at 1.7 m/s and 11 s more; walking is 3.4) | dark, something jumps, the fire before it burns again |
+| house | a door that stands by itself, light round its edges, bulbs along the way to it; steps follow | do not look back: 0.55 s back along the way one came | the door slams and is one room back |
+| field | a cow bell on a scarecrow, a thin shaft of light above the corn | do not run: 2.6 s of running is heard; a rustle warns half-way | the thing in the corn comes, the bell rings elsewhere (no step lost) |
+| tree | Arman's camera on its tripod under a thin column of red light, red lamp blinking, beeping | a tall shadow follows, slower than one walks, and stands while it is looked at | it touches the sleeper: one camera back |
+
+Nobody dies of a broken rule, and after three of them (`MAX_SLIPS`) the rule no longer counts: whoever keeps going wakes.
+The deaths that were there before (scares near the end of the dream, pits) stay. 20 s without coming nearer: one line of
+help (`F2_DREAM_HINT_*`), again every 35 s. The host believes a way out from 25 s of sleep on (`believes_way_out`); too
+early, the dream goes on.
+
+Checks: `tests/test_dream_goals.gd` (a walker gets out of every world from four seeds, the rules, the host);
+pictures `tools/maps/dream_view.tscn -- THEME PREFIX SEED goal`.
+
+## Things lying about (`FarmSupplies`, the owner, 2026-12-23)
+
+Fixed places, ordinary items (taken for good, back with a checkpoint). What the map had before stays.
+
+| In sight | Where |
+|---|---|
+| torch | the barn: the long table by the south wall |
+| torch | the house: the sofa of the big room |
+| bar | the house: the kitchen table |
+| bar | the garage: the right end of the workbench |
+| bar | the house, upstairs: the bed of the middle room |
+| soda | the house: the kitchen counter by the north wall |
+| soda | the cowshed: the workbench by the south wall, opposite Arman |
+| soda | the hangar: the workbench by the south wall |
+| energy drink | the hay shed: the low bale in the middle |
+| energy drink | the house: the sideboard of the south-west room |
+| energy drink | the slaughterhouse: the left cutting table |
+| energy drink | the house: the table of the north room |
+
+| Hard to get | Where, and why it is hard |
+|---|---|
+| torch | the silo at the far north-east: on the grain behind the hoops of its opening, one has to reach in between them |
+| bar | on the ground behind the wrecked combine in the north yard, seen from nowhere |
+| soda | the slaughterhouse: the dark corner behind the vats, his own workplace |
+| energy drink | the hangar: the far end of the catwalk, 4 m up, a dead end past the gap |
+
+Checks: `tests/test_farm_supplies.gd` (each lies on something, a walker gets there, the use ray hits it).
 
 ## The farmer in numbers
 

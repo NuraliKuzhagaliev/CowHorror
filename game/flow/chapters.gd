@@ -29,23 +29,17 @@ const TABLE: Array[Dictionary] = [
 	{
 		"id": 3, "level": 10, "title": "N3_TITLE", "subtitle": "N3_SUB", "objective": "N3_OBJ_FUEL",
 		"checkpoint": "cp3_0", "permadeath": false,
-		"kit": [["camcorder", 1], ["flashlight", 2], ["shotgun", 1, "has_shotgun"], ["shell", "flag:shells"]],
+		"kit": [["camcorder", 1], ["flashlight", 2]],
 	},
 	{
 		"id": 4, "level": 11, "title": "N4_TITLE", "subtitle": "N4_SUB", "objective": "N4_OBJ_TRAIL",
 		"checkpoint": "cp4_0", "permadeath": false,
 		"kit": [
-			["camcorder", 1], ["flashlight", 2], ["shotgun", 1, "has_shotgun"], ["shell", "flag:shells"],
+			["camcorder", 1], ["flashlight", 2],
 			["flare_pistol", 1, "police_believed"], ["flare_round", "flag:flares", "police_believed"],
 		],
 	},
 ]
-
-## What a chapter picked from the chapter list starts with (no earlier chapter wrote the flags): M18.4.
-const KIT_DEFAULTS: Dictionary[int, Dictionary] = {
-	3: {"has_shotgun": true, "shells": 4},
-	4: {"has_shotgun": true, "shells": 2},
-}
 
 ## The ending texts, one card each, in order (the keys live in localization/flow.csv).
 const ENDING_CARDS: Dictionary = {
@@ -123,24 +117,17 @@ static func is_known_ending(ending: StringName) -> bool:
 
 
 ## What the team starts `chapter` with: [[item file, count], ...], counts resolved against the story `flags`.
-## A flag that is not in `flags` at all takes its value from KIT_DEFAULTS (a chapter picked from the list).
+## A flag nobody has set (a chapter picked from the list) counts as false or none.
 static func kit_for(chapter: int, flags: Dictionary) -> Array[Array]:
 	var resolved: Array[Array] = []
-	var defaults: Dictionary = KIT_DEFAULTS.get(chapter, {}) as Dictionary
 	for entry: Array in info(chapter)["kit"]:
-		if entry.size() > 2 and not bool(_flag(flags, defaults, str(entry[2]))):
+		if entry.size() > 2 and not bool(flags.get(str(entry[2]), false)):
 			continue
 		var amount: int = 0
 		if entry[1] is String:
-			amount = int(_flag(flags, defaults, String(entry[1]).trim_prefix("flag:")))
+			amount = int(flags.get(String(entry[1]).trim_prefix("flag:"), 0))
 		else:
 			amount = int(entry[1])
 		if amount > 0:
 			resolved.append([str(entry[0]), amount])
 	return resolved
-
-
-static func _flag(flags: Dictionary, defaults: Dictionary, flag_name: String) -> Variant:
-	if flags.has(flag_name):
-		return flags[flag_name]
-	return defaults.get(flag_name, 0)

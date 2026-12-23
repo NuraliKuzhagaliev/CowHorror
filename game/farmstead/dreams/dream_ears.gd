@@ -18,11 +18,14 @@ const NOISES: Dictionary[StringName, String] = {
 	&"breath": "res://assets/audio/sfx/farmer/breath_calm.ogg", &"behind": "res://assets/audio/sfx/farmer/breath_run.ogg",
 	&"runner": "res://assets/audio/sfx/farmer/sniff.ogg", &"jump": "res://assets/audio/sfx/farmer/roar_2.ogg",
 	&"dark": "res://assets/audio/map_v15/lamp_pop.wav", &"flash": "res://assets/audio/sfx/radio/static_burst.wav",
-	&"death": "res://assets/audio/sfx/farmer/roar_1.ogg",
+	&"death": "res://assets/audio/sfx/farmer/roar_1.ogg", &"fire": "res://assets/audio/sfx/radio/crackle.wav",
+	&"door": "res://assets/audio/sfx/lib/door_creak_open.ogg", &"goal_bell": "res://assets/audio/sfx/ai/cow_bell_1.ogg",
+	&"beep": "res://assets/audio/map_v15/camera_beep_stop.wav", &"corn": "res://assets/audio/sfx/ai/corn_stalker_1.ogg",
 }
 const LEVELS: Dictionary[StringName, float] = {
 	&"whisper": -6.0, &"steps": -2.0, &"bell": -6.0, &"whistle": -10.0, &"scream": -6.0, &"slam": 0.0, &"breath": 0.0,
 	&"behind": 2.0, &"runner": -4.0, &"jump": 0.0, &"dark": -6.0, &"flash": -8.0, &"death": 2.0,
+	&"fire": 4.0, &"door": 0.0, &"goal_bell": 2.0, &"beep": 0.0, &"corn": 2.0,
 }
 const BEDS: Dictionary[StringName, String] = {
 	&"bridge": "res://assets/audio/sfx/ai/lamp_buzz_loop.ogg", &"house": "res://assets/audio/sfx/ai/lamp_buzz_loop.ogg",

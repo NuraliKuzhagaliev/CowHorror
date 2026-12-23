@@ -33,6 +33,23 @@ const VOICE_EBB: float = 0.12
 ## The sky: so long after one knows it is a dream it begins to break, and so long until the noise has eaten it.
 const SKY_DELAY: float = 10.0
 const SKY_SECONDS: float = 45.0
+## The way out (DreamGoal): so many marks, each so far from the last (metres as the crow flies), 1 to 2.5 minutes in all with the
+## walk behind the friends.
+const GOAL_MARKS: int = 6
+const GOAL_STEP: float = 30.0
+## The first one calls so long after falling asleep, ahead, beyond where the friends vanish; the rules of the worlds count
+## from when one knows it is a dream.
+const GOAL_AFTER: float = 1.5
+## Who breaks the rule of a world is thrown back at most so often; after that the way out is certain.
+const MAX_SLIPS: int = 3
+## Seconds without coming nearer until a line helps, and until it helps again.
+const HINT_AFTER: float = 20.0
+const HINT_AGAIN: float = 35.0
+## The host believes nobody who says they found the way out sooner than this after falling asleep.
+const SOONEST_WAY_OUT: float = 25.0
+## How much of the full pressure the scares feel by the last mark: they come more often on the way.
+const GOAL_TENSION: float = 0.6
+
 ## The friends ahead: at most so many (the fourth route is the last).
 const MAX_FRIENDS: int = 4
 
@@ -83,6 +100,11 @@ static func must_end(alone_for: float, loud_for: float) -> bool:
 ## Host: a sleeper says they died in the dream. Only a dream that could kill a moment ago is believed.
 static func believes_death(since_lethal: float) -> bool:
 	return since_lethal <= BELIEVE_SECONDS
+
+
+## Host: a sleeper says they found the way out of their dream.
+static func believes_way_out(asleep_for: float) -> bool:
+	return asleep_for >= SOONEST_WAY_OUT
 
 
 ## Seconds between two scares.

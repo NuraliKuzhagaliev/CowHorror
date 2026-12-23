@@ -68,6 +68,8 @@ const RELEASE_DISTANCE: float = 3.0
 ## long after it rolls on past what it hit instead of pressing into it.
 const BUMP_COOLDOWN: float = 0.6
 const BUMP_PASS_SECONDS: float = 0.5
+## The same after the host has set a whole team rolling in a row.
+const ROLL_PASS_SECONDS: float = 3.0
 ## The host believes a bump only between bodies this near on its own screen (metres).
 const BUMP_REACH: float = 3.2
 ## A bike with nobody on it is light (kilograms).
@@ -77,6 +79,10 @@ const EMPTY_BIKE_MASS: float = 15.0
 const MSG_BIKES_BROKEN: String = "MSG_BIKES_BROKEN"
 const BROKEN_TELL_REACH: float = 2.6
 const BROKEN_TELL_EVERY_MS: int = 20000
+## `hold_back` lapses this long after the host's last word of it, and says why no more often than this.
+const HELD_SECONDS: float = 0.8
+const HELD_TELL_SECONDS: float = 10.0
+const MSG_WAIT_FOR_TEAM: String = "MSG_WAIT_FOR_TEAM"
 
 @export var kind: Kind = Kind.BIKE
 @export var max_speed: float = 14.0
@@ -106,6 +112,11 @@ var tyres: BikeTyres
 var balance: BikeBalance = BikeBalance.new(randf() * 60.0)
 var _one_hand_told: bool = false
 var _bump_clock: float = 0.0
+## The driver's peer: the host's limit along a direction (`hold_back`), the time left of it and until it is told again.
+var _held_to: float = INF
+var _held_way: Vector3 = Vector3.FORWARD
+var _held_left: float = 0.0
+var _held_tell_clock: float = 0.0
 ## The fastest this vehicle went lately, as this peer saw it (fades at RECENT_FADE m/s²): what the host checks a claimed
 ## hit against, since a pose sent after the hit may arrive before the word of it.
 var recent_speed: float = 0.0
@@ -344,7 +355,7 @@ func _ready() -> void:
 		var push: BikePush = BikePush.new()
 		push.name = BikePush.NODE_NAME
 		add_child(push)
-	multiplayer.peer_connected.connect(_send_state)
+	multiplayer.peer_connected.connect(_send_everything)
 	multiplayer.peer_disconnected.connect(_on_peer_left)
 	VehItems.ensure_hook(get_tree())
 	if fuel != null:
@@ -455,7 +466,7 @@ func _physics_process(delta: float) -> void:
 	if is_multiplayer_authority():
 		_simulate(delta)
 		if _ticks % SEND_EVERY_TICKS == 0:
-			_apply_pose.rpc(global_transform, speed, controls)
+			_apply_pose.rpc(global_transform, speed, controls, seat_revision)
 	else:
 		global_transform = global_transform.interpolate_with(_target_pose, clampf(delta * SMOOTHING, 0.0, 1.0))
 	_sputter = maxf(_sputter - delta, 0.0)
@@ -612,12 +623,15 @@ func _simulate(delta: float) -> void:
 	# A bike feels the slope it is on: slower up a hill, a little faster down one (VehicleRules.bike_slope_top).
 	var rise: float = slope_rise() * signf(speed) if kind == Kind.BIKE else 0.0
 	var top: float = VehicleRules.bike_slope_top(max_speed, rise) if kind == Kind.BIKE else max_speed
+	var held: float = _held_top(steer, throttle, rider, delta)
+	top = minf(top, held)
 	# The pedals never add speed above the slope's top; what the bike already has the slope takes away (bike_on_slope).
 	speed = next_speed(speed, throttle, brake, delta, acceleration, maxf(top, absf(speed)), reverse_speed, braking, BikeTyres.ROLL_OUT if is_flat else drag)
 	if kind == Kind.BIKE:
 		speed = VehicleRules.bike_on_slope(speed, rise, max_speed, delta)
 		top = maxf(top, max_speed)
 	speed = cap_speed(speed, surface_speed_cap(kind, surface, top * (BikeBalance.PACE if one_handed else 1.0)), delta)
+	speed = cap_speed(speed, held, delta)
 	if _sputter > 0.0:
 		# The engine coughs its last: the speed fades to nothing.
 		speed = cap_speed(speed, 0.0, delta)
@@ -705,6 +719,46 @@ func roll(at_speed: float) -> void:
 func _set_rolling(at_speed: float) -> void:
 	if multiplayer.get_remote_sender_id() in [0, 1] and is_finite(at_speed):
 		speed = clampf(at_speed, 0.0, max_speed)
+		_pass_the_others()
+
+
+## A team set rolling in a row: the others' bikes stand still on this screen for as long as word of them travels, and
+## running into them there threw both riders off at every cut (the owner's playtest of 2026-12-23).
+func _pass_the_others() -> void:
+	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
+		var other: Vehicle = node as Vehicle
+		if other != null and other != self and other.kind == Kind.BIKE and other.multiplayer == multiplayer and not _passing.has(other) and not get_collision_exceptions().has(other):
+			add_collision_exception_with(other)
+			_passing.append(other)
+	_pass_clock = ROLL_PASS_SECONDS
+
+
+## Host: for the next moment the rider gets no faster than `limit` (m/s) along `way`: they are far ahead of their team. Said
+## again a few times a second for as long as it holds.
+func hold_back(limit: float, way: Vector3) -> void:
+	if multiplayer.is_server() and driver() != 0:
+		_set_held.rpc_id(driver(), limit, way)
+
+
+@rpc("any_peer", "call_local", "unreliable_ordered")
+func _set_held(limit: float, way: Vector3) -> void:
+	if multiplayer.get_remote_sender_id() in [0, 1] and is_finite(limit) and way.is_finite():
+		_held_to = maxf(limit, 0.0)
+		_held_way = way
+		_held_left = HELD_SECONDS
+
+
+## The driver's peer: the top speed `hold_back` leaves in the direction the bike rolls; INF when nobody holds it.
+func _held_top(steer: float, throttle: float, rider: Player, delta: float) -> float:
+	_held_left = maxf(_held_left - delta, 0.0)
+	_held_tell_clock = maxf(_held_tell_clock - delta, 0.0)
+	if _held_left <= 0.0 or speed < -0.1 or throttle < 0.0:
+		return INF
+	var held: float = VehicleRules.held_top(_held_to, -global_basis.z, _held_way, steer)
+	if held < 1.0 and throttle > 0.0 and rider != null and _held_tell_clock <= 0.0:
+		_held_tell_clock = HELD_TELL_SECONDS
+		rider.message_requested.emit(MSG_WAIT_FOR_TEAM)
+	return held
 
 
 ## True while somebody walks this bike.
@@ -838,7 +892,7 @@ func _feel_bumps(moving: Vector3) -> bool:
 		_bump_clock = BUMP_COOLDOWN
 		add_collision_exception_with(other)
 		_passing.append(other)
-		_pass_clock = BUMP_PASS_SECONDS
+		_pass_clock = maxf(_pass_clock, BUMP_PASS_SECONDS)
 		# Told with the speed it hit at (the host checks the claim against it), and only then slowed by the hit.
 		if multiplayer.is_server():
 			# The host simulates only what it drives itself or what nobody drives: the driver is its own word.
@@ -1423,15 +1477,46 @@ func _request_seat_state() -> void:
 
 
 ## The simulating peer's pose. Checked by sender, not by RPC mode: while a seat change travels, peers
-## briefly disagree about who simulates, and a stray pose is then dropped quietly.
+## briefly disagree about who simulates, and a stray pose is then dropped quietly. `revision` is the seat list the
+## sender knew: a pose from before the host moved the vehicle or changed its seats must not pull it back to the old
+## place (over the internet it still arrives after the move, and the bike with its rider went back to the first map).
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func _apply_pose(where: Transform3D, new_speed: float, new_controls: Vector3 = Vector3.ZERO) -> void:
+func _apply_pose(where: Transform3D, new_speed: float, new_controls: Vector3, revision: int) -> void:
 	var sender: int = multiplayer.get_remote_sender_id()
-	if sender != get_multiplayer_authority() or is_multiplayer_authority() or not is_finite(new_speed) or not new_controls.is_finite():
+	if revision != seat_revision:
+		return
+	if sender != get_multiplayer_authority() or is_multiplayer_authority() or not PoseCheck.is_speed(new_speed) or not new_controls.is_finite():
+		return
+	# A pose that is no place at all would stay with everything it is blended into.
+	if not PoseCheck.is_pose(where):
 		return
 	_target_pose = where
 	speed = new_speed
 	controls = new_controls.clamp(Vector3(-1.0, 0.0, 0.0), Vector3.ONE)
+
+
+## Host: somebody has just come in: a vehicle stands where it stands, and is as broken and as full as it is.
+func _send_everything(peer_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	_apply_standing.rpc_id(peer_id, global_position, rotation.y, health, is_wrecked, rams, int(engine))
+	_apply_parts.rpc_id(peer_id, hood_open, glovebox_opened, cabin_searched)
+	if storage != null:
+		storage.send_state(peer_id)
+	if fuel != null:
+		fuel.send_state(peer_id)
+	_send_state(peer_id)
+
+
+## A newcomer's copy only.
+@rpc("any_peer", "call_remote", "reliable")
+func _apply_standing(at: Vector3, yaw: float, new_health: float, wrecked: bool, ram_count: int, new_engine: int) -> void:
+	if not _from_host() or new_engine < 0 or new_engine > int(EngineState.STALLED):
+		return
+	_restore(at, yaw, new_health, wrecked, ram_count)
+	if new_engine != int(engine):
+		engine = new_engine as EngineState
+		engine_changed.emit(new_engine)
 
 
 func _send_state(peer_id: int) -> void:
@@ -1581,6 +1666,7 @@ func _restore(at: Vector3, yaw: float, new_health: float, wrecked: bool, ram_cou
 		rotation = Vector3(0.0, yaw, 0.0)
 		reset_physics_interpolation()
 	_target_pose = global_transform
+	_last_floor_pose = Transform3D.IDENTITY
 	velocity = Vector3.ZERO
 	speed = 0.0
 	health = 0.0 if is_wrecked else new_health

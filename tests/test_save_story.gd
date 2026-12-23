@@ -81,10 +81,10 @@ func test_clip_fields_are_clamped_and_typed() -> void:
 
 
 func test_a_wrong_type_of_tape_or_dead_chars_is_removed() -> void:
-	var clean: Dictionary = SaveData.clean_story({"tape": "x", "dead_chars": 5, "has_shotgun": true})
+	var clean: Dictionary = SaveData.clean_story({"tape": "x", "dead_chars": 5, "police_believed": true})
 	assert_false(clean.has("tape"))
 	assert_false(clean.has("dead_chars"))
-	assert_true(clean["has_shotgun"], "other flags are untouched")
+	assert_true(clean["police_believed"], "other flags are untouched")
 
 
 func test_dead_chars_keep_only_known_characters_once() -> void:

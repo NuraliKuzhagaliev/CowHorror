@@ -70,11 +70,24 @@ func _ready() -> void:
 	add_to_group(GROUP)
 	add_to_group(&"stateful")
 	_build()
+	multiplayer.peer_connected.connect(_send_state)
 	if multiplayer.is_server():
 		(_door.get_node(^"Interactable") as Interactable).interacted.connect(_on_latch)
 		(_switch.get_node(^"Interactable") as Interactable).interacted.connect(_on_switch)
 		(_dial.get_node(^"Interactable") as Interactable).interacted.connect(_on_dial)
 	_refresh()
+
+
+## Host: whoever comes into the running game.
+func _send_state(peer_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	if is_open:
+		_apply_open.rpc_id(peer_id, true)
+	if is_on:
+		_apply_finished.rpc_id(peer_id)
+	elif relay_left > 0.0:
+		_apply_relay.rpc_id(peer_id, relay_total, relay_left)
 
 
 func _physics_process(delta: float) -> void:

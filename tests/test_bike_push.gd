@@ -108,6 +108,9 @@ func test_no_running_and_the_bike_keeps_up() -> void:
 ## The barrier is a chicane of concrete blocks: finds a way through it that the walker and the bike both fit, then
 ## really walks it. Coordinates are (metres past the gap's marker, metres to the right of it).
 func test_the_bike_and_its_walker_fit_through_the_barrier() -> void:
+	# Arman has pulled the panel of the fence aside (BridgeGate).
+	(_level.gate as BridgeGate).open_at_once()
+	await wait_physics_frames(2)
 	var entry: Vector3 = RiversideKit.to_world(Vector3(1505.9, 9.6, -54.0))
 	var way: Vector3 = (RiversideKit.to_world(Vector3(1505.7, 9.9, -40.0)) - entry).normalized()
 	way = Vector3(way.x, 0.0, way.z).normalized()

@@ -140,26 +140,17 @@ func test_vehicle_breakable() -> void:
 func test_car_pursuit_additions() -> void:
 	var pursuit: CarPursuit = autofree(CarPursuit.new())
 	assert_true(_has_method(pursuit, "begin", 3))
-	_check_methods(pursuit, {"shot_hit": 0})
 	_check_signals(pursuit, {"gave_up": 0})
 	assert_eq(pursuit.road_top_speed, 15.0)
 	assert_eq(pursuit.give_up_gap, 60.0)
 
-
-func test_shotgun_tool() -> void:
-	assert_eq(ShotgunTool.PELLETS, 9)
-	assert_eq(ShotgunTool.SPREAD_DEG, 3.5)
-	assert_eq(ShotgunTool.RANGE, 25.0)
-	assert_eq(ShotgunTool.HITS_NEEDED, 3)
-	assert_eq(ShotgunTool.NOISE, 60.0)
-	assert_eq(ShotgunTool.new().tool_kind(), ItemData.Tool.SHOTGUN)
 
 
 # ---- D: monsters, power, radio --------------------------------------------------------------------
 
 func test_zorka_additions() -> void:
 	var cow: Zorka = autofree(Zorka.new())
-	_check_methods(cow, {"on_shot": 1, "scripted_charge": 3, "release_script": 0, "patrol_ring": 2})
+	_check_methods(cow, {"scripted_charge": 3, "release_script": 0, "patrol_ring": 2})
 	_check_signals(cow, {"script_reached": 0})
 
 
@@ -229,8 +220,9 @@ func test_walkie_net_and_dock() -> void:
 
 # ---- WP0 helpers ----------------------------------------------------------------------------------
 
-func test_the_new_tools_are_on_the_enum_after_the_old_ones() -> void:
-	assert_eq(ItemData.Tool.keys(), ["NONE", "FLARE_PISTOL", "FLARE_AMMO", "FIRECRACKER", "BATTERY", "CAMCORDER", "SHOTGUN", "SHELLS", "WALKIE", "PHONE", "EAT", "TORCH"])
+func test_the_tools_keep_the_numbers_the_item_files_hold() -> void:
+	assert_eq(ItemData.Tool.keys(), ["NONE", "FLARE_PISTOL", "FLARE_AMMO", "FIRECRACKER", "BATTERY", "CAMCORDER", "WALKIE", "PHONE", "EAT", "TORCH"])
+	assert_eq(ItemData.Tool.values(), [0, 1, 2, 3, 4, 5, 8, 9, 10, 11], "6 and 7 were the shotgun and its shells")
 
 
 func test_item_tools_registry() -> void:

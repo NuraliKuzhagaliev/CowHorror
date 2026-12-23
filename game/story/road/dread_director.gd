@@ -7,7 +7,8 @@ extends Node
 ##
 ## Never while the cow is shown (then she has a voice of her own, `CowVoice`) or while the story keeps a scripted quiet (the camcorder tape, a scare).
 ## The story it serves (RiversideStory, SteppeStory) answers three questions: `dread_cow_shown()`, `dread_quiet()` and
-## `dread_corn()` (does corn grow near, so something can push through it).
+## `dread_corn()` (does corn grow near, so something can push through it). One that also has `dread_cow_unheard()` and
+## answers true gets the wind only: nothing of the cow is heard before the story lets her in.
 
 enum Kind { FAR_CALL, WIND, STALKER }
 
@@ -101,7 +102,8 @@ func _physics_process(delta: float) -> void:
 	for player: Player in team:
 		centre += player.global_position
 	centre /= float(team.size())
-	var kind: Kind = next_kind(_rng.randf(), bool(_story.call(&"dread_corn")))
+	var unheard: bool = _story.has_method(&"dread_cow_unheard") and bool(_story.call(&"dread_cow_unheard"))
+	var kind: Kind = Kind.WIND if unheard else next_kind(_rng.randf(), bool(_story.call(&"dread_corn")))
 	var spec: Dictionary = SPECS[kind]
 	var angle: float = _rng.randf_range(0.0, TAU)
 	var cow_at: Vector3 = _unseen_cow()

@@ -39,8 +39,6 @@ const TARP_HEM: float = 0.22
 var vehicle: PickupTruck
 var done: Dictionary = {}
 var is_covered: bool = true
-var shotgun: WorldItem
-var shells: Array[WorldItem] = []
 
 ## Host: the ring of keys is not used up in the lock (it also opens the gate of the yard): the last time it goes in.
 var keeps_ring: bool = false
@@ -48,7 +46,6 @@ var keeps_ring: bool = false
 var _points: Dictionary[int, RepairPoint] = {}
 var _tarp: MeshInstance3D
 var _tarp_point: RepairPoint
-var _search: RepairPoint
 var _level: Node3D
 
 
@@ -77,7 +74,6 @@ func _build(cloth: Material) -> void:
 	vehicle.set_multiplayer_authority(1)
 	vehicle.coughs_left = FarmsteadRules.COUGHS
 	vehicle.engine_changed.connect(_on_engine)
-	vehicle.parts_changed.connect(_on_parts_changed)
 	_tarp = MeshInstance3D.new()
 	_tarp.name = "Tarp"
 	_tarp.mesh = _tarp_mesh()
@@ -87,9 +83,6 @@ func _build(cloth: Material) -> void:
 		func(_player: Player) -> void: _apply_uncovered.rpc())
 	for step: int in POINTS:
 		_build_point(step)
-	_search = VehicleParts.hold_pad(vehicle, "SearchPad", Vector3(0.45, 0.6, 0.7), Vector3(1.0, 1.25, 0.72), "PROMPT_SEARCH",
-		VehicleRules.SEARCH_HOLD, vehicle.search_cabin)
-	_stash()
 	_fill()
 	_refresh()
 	vehicle.body.settle()
@@ -108,32 +101,6 @@ func _build_point(step: int) -> void:
 	else:
 		point.needs_in_slots = needed
 	_points[step] = point
-
-
-## The farmer's shotgun under the seat, with shells: what the next chapters start with, if it was found.
-func _stash() -> void:
-	var at: Vector3 = vehicle.transform * Vector3(0.4, 0.8, -0.2)
-	shotgun = ShotgunState.place(_level, "Shotgun", at, 2)
-	vehicle.stash_in_cabin(shotgun)
-	for index: int in 4:
-		var shell: WorldItem = StartKit.WORLD_ITEM.instantiate() as WorldItem
-		shell.name = "Shell%d" % index
-		shell.data = N2Items.data("shell")
-		shell.position = at + Vector3(0.1 * index, 0.0, 0.0)
-		_level.add_child(shell)
-		shells.append(shell)
-		vehicle.stash_in_cabin(shell)
-
-
-## The shells for the next chapter: in the gun and loose, if the gun was found.
-func spare_shells() -> int:
-	if not vehicle.cabin_searched:
-		return 0
-	var count: int = ShotgunState.of(shotgun).loaded
-	for shell: WorldItem in shells:
-		if shell.state != WorldItem.State.CONSUMED:
-			count += 1
-	return count
 
 
 ## What a step needs: in the hands if it is heavy, else in a pocket. Null: nothing.
@@ -227,16 +194,10 @@ func _on_engine(state: int) -> void:
 	_refresh()
 
 
-func _on_parts_changed() -> void:
-	if _search != null:
-		_refresh()
-
-
 ## Only what can be done now can be aimed at: the tarp first, then the step of the wheel that is next.
 func _refresh() -> void:
 	_tarp.visible = is_covered
 	_enable(_tarp_point, is_covered)
-	_enable(_search, not is_covered and not vehicle.cabin_searched)
 	for step: int in _points:
 		var place: int = FarmsteadRules.WHEEL_STEPS.find(step)
 		var is_next: bool = place <= 0 or done.has(int(FarmsteadRules.WHEEL_STEPS[place - 1]))

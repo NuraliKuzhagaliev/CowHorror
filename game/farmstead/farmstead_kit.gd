@@ -21,8 +21,7 @@ const DOORS: Dictionary[String, Array] = {
 	"cage_door_01": ["BasementCage1", 0.0], "cage_door_02": ["BasementCage2", 0.0],
 	"cage_door_03": ["BasementCage3", 0.0], "cage_door_04": ["BasementCage4", 0.0],
 }
-## Chained by the artist: nobody gets in before the story allows it. (The calf pen is not a door at all: a carcass fills
-## the stall behind it.)
+## Chained by the artist: nobody gets in before the story allows it.
 const LOCKED: Array[String] = ["BasementDoor", "ShelterDoor"]
 
 ## A ring of plaster chips in the living room of the house that belongs to no wall: it hung in the air in the middle of
@@ -37,6 +36,10 @@ const LATER: Array[String] = ["ug_dug_*", "event_farmer_blood", "farm_garage_gat
 ## What closes the ways underground until then; the lock of the shelter's hut goes with them.
 const COVERS: Array[String] = ["ug_cover_*", "lock_shelter_hut"]
 const DUG: String = "ug_dug_*"
+## Taken out of the map for good, with its collision: the bars and the door of the calf pen in the cowshed. Arman lies
+## in the open pen (the owner, 2026-12-23). The cages of the barn and the basement are the players' own (FarmCages).
+## `farm_cowshed_calf_pen` is the collision of the bars, a piece of its own.
+const REMOVED: Array[String] = ["farm_cowshed_calf_pen_bars", "farm_cowshed_calf_pen", "cage_calf_pen_door"]
 ## The strips of the endless field and other scenery far beyond the fence are not drawn from further away than this (the
 ## fog of the night ends sooner).
 const FIELD_CHUNKS: String = "env_field_chunk_*"
@@ -65,6 +68,8 @@ static func place(parent: Node3D) -> Node3D:
 	for pattern: String in LATER:
 		for piece: Node in holder.find_children(pattern, "MeshInstance3D", true, false):
 			(piece as MeshInstance3D).visible = false
+	for piece: String in REMOVED:
+		_remove(holder, piece)
 	for chunk: Node in holder.find_children(FIELD_CHUNKS, "MeshInstance3D", true, false):
 		(chunk as MeshInstance3D).visibility_range_end = FIELD_VIEW
 		(chunk as MeshInstance3D).visibility_range_end_margin = FIELD_VIEW_MARGIN
@@ -73,6 +78,16 @@ static func place(parent: Node3D) -> Node3D:
 	FarmLights.reach_far(holder)
 	parent.add_child(holder)
 	return holder
+
+
+## Takes a mesh with its collision, or a collision alone, out of the map for good.
+static func _remove(holder: Node3D, piece: String) -> void:
+	var node: Node = holder.find_child(piece, true, false)
+	if node == null:
+		push_error("FarmsteadKit: no '%s' in the model" % piece)
+		return
+	node.get_parent().remove_child(node)
+	node.free()
 
 
 ## The importer takes any node with "wheel" in its name for the wheel of a vehicle and drops the word: the marks of the

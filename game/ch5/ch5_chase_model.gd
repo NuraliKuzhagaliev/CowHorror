@@ -16,7 +16,6 @@ var _until_lunge: float = float(Ch5Rules.CHASE["first_lunge"])
 var _phase_left: float = 0.0
 var _ram_cooldown: float = 0.0
 var _flare_immune: float = 0.0
-var _shot_immune: float = 0.0
 var _startle_cooldown: float = 0.0
 
 
@@ -56,7 +55,6 @@ func step(delta: float, s_car: float, car_speed: float) -> Array[StringName]:
 	var events: Array[StringName] = []
 	_ram_cooldown = maxf(_ram_cooldown - delta, 0.0)
 	_flare_immune = maxf(_flare_immune - delta, 0.0)
-	_shot_immune = maxf(_shot_immune - delta, 0.0)
 	_startle_cooldown = maxf(_startle_cooldown - delta, 0.0)
 	if retreat_left > 0.0:
 		var back: float = minf(retreat_left, float(Ch5Rules.CHASE["retreat_speed"]) * delta)
@@ -103,16 +101,6 @@ func flare_hit() -> bool:
 		return false
 	retreat_left = float(Ch5Rules.CHASE["flare_fall_back"])
 	_flare_immune = float(Ch5Rules.CHASE["flare_immune"])
-	_cancel_lunge()
-	return true
-
-
-## A shotgun hit (docs/story/NEW_MECHANICS.md M12): she falls back 15 m, and shrugs off the next one for 4 s.
-func shot_hit() -> bool:
-	if _shot_immune > 0.0:
-		return false
-	retreat_left += float(Ch5Rules.CHASE["shot_fall_back"])
-	_shot_immune = float(Ch5Rules.CHASE["shot_immune"])
 	_cancel_lunge()
 	return true
 

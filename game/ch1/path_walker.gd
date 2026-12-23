@@ -24,6 +24,17 @@ static func point_at(points: PackedVector3Array, distance: float) -> Vector3:
 	return points[points.size() - 1]
 
 
+## What is left of the path from `distance` metres on.
+static func rest_of(points: PackedVector3Array, distance: float) -> PackedVector3Array:
+	var out: PackedVector3Array = [point_at(points, distance)]
+	var walked: float = 0.0
+	for index: int in range(1, points.size()):
+		walked += points[index - 1].distance_to(points[index])
+		if walked > distance + 0.01:
+			out.append(points[index])
+	return out
+
+
 ## The direction of travel at that distance (flat, normalised).
 static func heading_at(points: PackedVector3Array, distance: float) -> Vector3:
 	var left: float = maxf(distance, 0.0)

@@ -1,6 +1,6 @@
 class_name N3Items
 extends RefCounted
-## Item data of chapter 3 by file name, from the shared folder (hose, empty canister, shell and the rest belong to
+## Item data of chapter 3 by file name, from the shared folder (hose, empty canister and the rest belong to
 ## the vehicle package). Litres of a canister live in its `FuelCan` node.
 
 const DIR: String = "res://game/items/data/"
