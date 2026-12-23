@@ -3,7 +3,8 @@ extends GutTest
 ## seeds; the rules of the worlds, the step back, the line of help, and what the host believes.
 
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
-const SEEDS: Array[int] = [3, 42, 90210]
+## 8: under the bridge and by the trees the second place was once looked for without end.
+const SEEDS: Array[int] = [3, 8, 42, 90210]
 const STEP: float = 1.0 / 60.0
 ## Longer than this nobody walks (seconds of the dream).
 const PATIENCE: float = 170.0
@@ -143,6 +144,10 @@ func test_every_place_it_calls_from_can_be_walked_to() -> void:
 		for point: Vector3 in goal.way:
 			assert_true(dream.world.has_ground(point), "%s ground at %s" % [dream.theme, point])
 		dream.free()
+
+
+func test_no_place_is_too_far_to_call_from() -> void:
+	assert_lt(DreamRules.GOAL_STEP + DreamPath.FURTHER + DreamPath.CELL, DreamGoal.TOO_FAR)
 
 
 # ---- the rules -------------------------------------------------------------------------------------------------

@@ -1646,6 +1646,7 @@ func farm_cage() -> void:
 	# Whoever is put in there dreams; the dreams have their own checks.
 	cages.dreams.wake(1)
 	await bot.wait_for(func() -> bool: return not bot.player().is_asleep, 10.0, "awake")
+	await bot.wait(3.0)
 	await _farm_use("pry", Vector3(12.6, 1.1, -69.75), func() -> bool: return not cages.is_held(1), FarmCages.PRY_SECONDS + 4.0)
 	await bot.wait(1.0)
 	var out: bool = await bot.go([Vector3(12.6, 0.0, -70.4), Vector3(12.6, 0.0, -68.6), Vector3(14.0, 0.0, -67.0)], 0.5, false, Callable(), 5.0)
