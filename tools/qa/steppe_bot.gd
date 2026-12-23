@@ -46,6 +46,7 @@ func whole() -> void:
 	var s: SteppeStory = bot.story() as SteppeStory
 	await ride(s)
 	if bot.until == "ride":
+		await bot.wait(1.0)
 		return
 	await repair(s)
 	await scream(s)
