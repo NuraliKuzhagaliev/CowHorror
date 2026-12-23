@@ -122,3 +122,8 @@ DEV_LEVEL_VILLAGE,The village,Посёлок
 DEV_LEVEL_FOREST,The forest,Лес
 DEV_HELP,"F6 closes this. F4: WASD fly, Space/E up, Q/Ctrl down, Shift fast, Alt slow, wheel speed,\nF fog, B bright, T your body here, C copy the position.","F6 закрывает панель. F4: WASD полёт, Пробел/E вверх, Q/Ctrl вниз, Shift быстро, Alt медленно,\nколесо меняет скорость, F туман, B яркий свет, T тело сюда, C скопировать позицию."
 DEV_FLY_HELP,FREE CAMERA   %s\nspeed %.1f m/s (wheel)   Shift fast   Alt slow   Space/E up   Q/Ctrl down\nF fog   B bright   T body here   C copy position   F4 leave,СВОБОДНАЯ КАМЕРА   %s\nскорость %.1f м/с (колесо)   Shift быстро   Alt медленно   Пробел/E вверх   Q/Ctrl вниз\nF туман   B яркий свет   T тело сюда   C скопировать позицию   F4 выход
+UI_PLAYERS,Players,Игроки
+UI_REMOVE_PLAYER,Remove from the game,Убрать из игры
+UI_REMOVE_SURE,Press again to remove,"Нажмите ещё раз, чтобы убрать"
+UI_REMOVE_NOTE,Whoever is removed cannot come back into this game.,"Тот, кого убрали, не сможет вернуться в эту игру."
+MSG_REMOVED,The host removed you from the game.,Хост убрал вас из игры.

@@ -299,6 +299,17 @@ func pictures() -> void:
 	var list: CheckpointList = pause.get(&"_checkpoints") as CheckpointList
 	list.open(CheckpointService.current.history, false)
 	await _both("pause_list_guest")
+	pause.call(&"_close_checkpoints")
+	for character: int in range(1, PlayerRegistry.MAX_PLAYERS):
+		Net.registry.entries[100 + character] = {"character": character, "ready": true}
+	Net.registry_changed.emit()
+	await _both("pause_with_players")
+	pause.call(&"_open_players")
+	(pause.get(&"_players") as PlayerList).open(Net.registry, {101: "A long account name of a friend", 102: "UI_QUIT"} as Dictionary[int, String])
+	await _both("pause_players")
+	for character: int in range(1, PlayerRegistry.MAX_PLAYERS):
+		Net.registry.entries.erase(100 + character)
+	Net.registry_changed.emit()
 	pause.call(&"_resume")
 	await bot.wait(0.3)
 	(bot.main.get_node(^"DevPanel") as DevPanel).show_panel(true)
