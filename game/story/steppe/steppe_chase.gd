@@ -27,9 +27,10 @@ const MIN_SPEED: float = 3.0
 const PACE: float = 5.9
 const PACE_IN_CORN: float = 4.4
 ## Round the turn and down the bank one easily bumps into something: for this long after the herd (s) she keeps this much
-## farther back (m), so that one slip there is not the end.
+## farther back (m) and lunges at one who has stopped only this much later (s), so that one slip there is not the end.
 const TURN_SECONDS: float = 12.0
 const TURN_ROOM: float = 5.0
+const TURN_GRACE: float = 1.2
 ## Nearer than this she is felt: a roar, the red light, the shaking camera and a line on the screen; again only after she
 ## was farther off than the second. For the first moments of it she cannot take anybody.
 const WARN_AT: float = 7.0
@@ -284,7 +285,7 @@ func _hunt(delta: float, team: Array[Player]) -> void:
 	var speed: float = speed_of(prey)
 	_stopped_for = _stopped_for + delta if speed < STOP_SPEED else 0.0
 	_warn(delta, gap)
-	var pace: float = pace_for(speed, gap - _room(), _stopped_for, _is_in_corn(prey))
+	var pace: float = pace_for(speed, gap - (TURN_ROOM if _is_at_the_turn() else 0.0), _stopped_for - (TURN_GRACE if _is_at_the_turn() else 0.0), _is_in_corn(prey))
 	if gap < HOLDS_OFF and not may_take():
 		pace = minf(pace, speed)
 	cow.drive_to(prey.global_position, pace)
@@ -299,8 +300,8 @@ func pace_for(speed: float, gap: float, stopped_for: float, in_corn: bool = fals
 	return maxf(_rubber.speed_for(speed, gap), PACE_IN_CORN if in_corn else PACE)
 
 
-func _room() -> float:
-	return TURN_ROOM if phase == Phase.RUN and run_time < TURN_SECONDS else 0.0
+func _is_at_the_turn() -> bool:
+	return phase == Phase.RUN and run_time < TURN_SECONDS
 
 
 ## Whether the one before her has been warned for long enough.

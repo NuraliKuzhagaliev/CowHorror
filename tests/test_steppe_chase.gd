@@ -360,6 +360,27 @@ func test_a_bike_that_brushes_her_does_not_stun_her() -> void:
 	assert_eq(story.cow.state, Zorka.State.STUNNED, "outside the chase a bike still counts")
 
 
+## At the turn a slip of a second does not bring the lunge on, standing there does.
+func test_a_slip_at_the_turn_is_forgiven_a_stop_is_not() -> void:
+	var story: SteppeStory = _story()
+	await _riding(story, Vector3(196.0, 7.0, -3.3))
+	_tick(story, 0.2)
+	var chase: SteppeChase = story.chase
+	Vehicle.of_peer(1, get_tree()).speed = 0.0
+	chase.phase = SteppeChase.Phase.RUN
+	chase.run_time = 0.0
+	var fastest: float = 0.0
+	for step: int in 22:
+		story.cow.global_position = chase.prey.global_position + Vector3(-15.0, 0.0, 0.0)
+		_tick(story, 0.05)
+		fastest = maxf(fastest, story.cow.drive_speed)
+	assert_lt(fastest, SteppeChase.LUNGE_SPEED, "a slip")
+	for step: int in 22:
+		_tick(story, 0.05)
+		fastest = maxf(fastest, story.cow.drive_speed)
+	assert_eq(fastest, SteppeChase.LUNGE_SPEED, "standing")
+
+
 func test_past_the_edge_of_the_corn_beside_the_marker_counts_as_in_it() -> void:
 	var story: SteppeStory = _story()
 	var player: Player = await _riding(story, Vector3(196.0, 7.0, -3.3))
