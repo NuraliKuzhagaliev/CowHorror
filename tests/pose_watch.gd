@@ -7,7 +7,8 @@ const SIDES: Array[String] = ["L", "R"]
 
 var pose: InteractionPose
 ## For each side: metres the hand and the elbow are ahead of the chest plane (the least over the frames), the tightest and
-## the straightest elbow (degrees) and the longest way of the hand between two frames (metres, in the body's space).
+## the straightest elbow (degrees) and the longest way of the hand in one physics step (metres, in the body's space): a
+## loaded machine draws one frame for several steps, and its way is shared out among them.
 var hand_ahead: Array[float] = [INF, INF]
 var elbow_ahead: Array[float] = [INF, INF]
 var tightest: Array[float] = [180.0, 180.0]
@@ -18,6 +19,7 @@ var frames: int = 0
 ## Frames to let pass before anything counts (a pose blending in).
 var skip: int = 0
 
+var _last_step: int = 0
 var _last_hand: Array[Vector3] = [Vector3.INF, Vector3.INF]
 var _last_elbow: Array[Vector3] = [Vector3.INF, Vector3.INF]
 
@@ -37,6 +39,8 @@ func _measure() -> void:
 		skip -= 1
 		return
 	frames += 1
+	var steps: int = maxi(Engine.get_physics_frames() - _last_step, 1)
+	_last_step = Engine.get_physics_frames()
 	var rig: RigMeasure = pose.rig
 	var skeleton: Skeleton3D = pose.get_skeleton()
 	var moved: Transform3D = skeleton.get_bone_global_pose(rig.torso) * rig.torso_rest.affine_inverse()
@@ -53,8 +57,8 @@ func _measure() -> void:
 		tightest[side] = minf(tightest[side], bend)
 		straightest[side] = maxf(straightest[side], bend)
 		if _last_hand[side].is_finite():
-			jump[side] = maxf(jump[side], hand.distance_to(_last_hand[side]))
-			elbow_jump[side] = maxf(elbow_jump[side], elbow.distance_to(_last_elbow[side]))
+			jump[side] = maxf(jump[side], hand.distance_to(_last_hand[side]) / steps)
+			elbow_jump[side] = maxf(elbow_jump[side], elbow.distance_to(_last_elbow[side]) / steps)
 		_last_hand[side] = hand
 		_last_elbow[side] = elbow
 
