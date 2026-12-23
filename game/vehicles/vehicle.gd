@@ -1485,10 +1485,10 @@ func _apply_pose(where: Transform3D, new_speed: float, new_controls: Vector3, re
 	var sender: int = multiplayer.get_remote_sender_id()
 	if revision != seat_revision:
 		return
-	if sender != get_multiplayer_authority() or is_multiplayer_authority() or not is_finite(new_speed) or not new_controls.is_finite():
+	if sender != get_multiplayer_authority() or is_multiplayer_authority() or not PoseCheck.is_speed(new_speed) or not new_controls.is_finite():
 		return
 	# A pose that is no place at all would stay with everything it is blended into.
-	if not where.is_finite() or is_zero_approx(where.basis.determinant()):
+	if not PoseCheck.is_pose(where):
 		return
 	_target_pose = where
 	speed = new_speed

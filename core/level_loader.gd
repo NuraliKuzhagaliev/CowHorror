@@ -18,6 +18,7 @@ const TIMEOUT_SECONDS: float = 60.0
 ## The last one gets no more than this once all the others are ready (a slow laptop needs its time).
 const LAST_ONE_SECONDS: float = 30.0
 const COVERED_FRAMES: int = 4
+const LEVEL_FOLDER: String = "res://levels/"
 
 @export var container: Node
 
@@ -64,8 +65,18 @@ func preload_level(path: String) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _apply_ahead(path: String) -> void:
+	if not is_level(path):
+		push_warning("Not a level of the game, not loaded: %s" % path.left(200))
+		return
 	_ahead = null
 	_ahead_path = path if ResourceLoader.load_threaded_request(path) == OK else ""
+
+
+## The host only names a level that is part of the game: a scene from anywhere else (a disk, a network share) can carry a
+## script of its own, and that would run on every guest's computer.
+static func is_level(path: String) -> bool:
+	return path.begins_with(LEVEL_FOLDER) and path.ends_with(".tscn") and not path.contains("..") \
+		and not path.contains("\\") and path.simplify_path() == path and not path.trim_prefix(LEVEL_FOLDER).contains(":")
 
 
 ## Puts a level in place on this peer only.
@@ -128,6 +139,9 @@ func _wait_for_everyone() -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _apply_prepare(path: String, seamless: bool) -> void:
+	if not is_level(path):
+		push_warning("Not a level of the game, not loaded: %s" % path.left(200))
+		return
 	_path = path
 	is_loading = true
 	_is_seamless = seamless

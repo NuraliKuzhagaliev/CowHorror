@@ -13,6 +13,7 @@ const LOOKS: Array[float] = [0.8, 1.8, 3.5]
 ## Farther from where they were sent than this, and what they can have gone meanwhile, is not there.
 const NEAR: float = 14.0
 const FASTEST: float = 11.0
+const MOST_TRIES: int = 8
 
 static var current: Arrivals
 
@@ -21,8 +22,11 @@ static var current: Arrivals
 var _sent: Dictionary[int, Vector3] = {}
 var _clock: Dictionary[int, float] = {}
 var _looks: Dictionary[int, int] = {}
+## Peer -> times sent again to the same place: one who never comes is let be (an altered copy may simply not go).
+var _tries: Dictionary[int, int] = {}
 ## How many times somebody had to be sent again (for the tests and the log).
 var repeats: int = 0
+var _is_repeating: bool = false
 
 
 func _enter_tree() -> void:
@@ -41,6 +45,8 @@ static func send(player: Player, at: Vector3) -> void:
 		return
 	player.respawn.rpc_id(peer, at)
 	if current != null and current.multiplayer == player.multiplayer:
+		if not current._is_repeating:
+			current._tries.erase(peer)
 		current.expect(peer, at)
 
 
@@ -63,6 +69,7 @@ func expect(peer: int, at: Vector3) -> void:
 ## Another level is coming, or the session is over: nobody belongs anywhere yet.
 func forget() -> void:
 	_sent.clear()
+	_tries.clear()
 
 
 func _physics_process(delta: float) -> void:
@@ -78,7 +85,7 @@ func _physics_process(delta: float) -> void:
 		_look(due)
 	for peer: int in due:
 		# (Whoever was sent again just now starts anew.)
-		if _looks[peer] >= LOOKS.size():
+		if _sent.has(peer) and _looks[peer] >= LOOKS.size():
 			_sent.erase(peer)
 
 
@@ -104,6 +111,13 @@ static func is_there(player: Player, belongs: Vector3, seconds: float) -> bool:
 
 
 func _send_again(player: Player, to: Vector3) -> void:
+	var peer: int = player.get_multiplayer_authority()
+	_tries[peer] = int(_tries.get(peer, 0)) + 1
+	if _tries[peer] > MOST_TRIES:
+		_sent.erase(peer)
+		return
 	repeats += 1
 	push_warning("Player %d is at %s and not at %s: sent again" % [player.get_multiplayer_authority(), player.global_position, to])
+	_is_repeating = true
 	TeamPatience.bring(player, to, player.global_rotation.y)
+	_is_repeating = false

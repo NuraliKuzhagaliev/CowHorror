@@ -57,6 +57,21 @@ func test_one_who_hangs_does_not_hold_the_others_to_the_old_place() -> void:
 	assert_eq(arrivals.repeats, 0)
 
 
+func test_one_who_never_goes_is_let_be() -> void:
+	var arrivals: Arrivals = add_child_autofree(Arrivals.new())
+	var player: Player = _player_at(Vector3.ZERO)
+	Arrivals.send(player, Vector3(400.0, 0.0, 0.0))
+	for turn: int in Arrivals.MOST_TRIES + 3:
+		player.global_position = Vector3.ZERO
+		if arrivals._sent.has(1):
+			arrivals._clock[1] = Arrivals.LOOKS[0]
+			arrivals._physics_process(0.0)
+	assert_eq(arrivals.repeats, Arrivals.MOST_TRIES)
+	assert_false(arrivals._sent.has(1))
+	Arrivals.send(player, Vector3(400.0, 0.0, 0.0))
+	assert_eq(int(arrivals._tries.get(1, 0)), 0, "the next place is a new matter")
+
+
 func test_somebody_without_a_body_is_reported() -> void:
 	var arrivals: Arrivals = add_child_autofree(Arrivals.new())
 	watch_signals(arrivals)
