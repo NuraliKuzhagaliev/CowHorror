@@ -379,7 +379,8 @@ The barn kit in the same archive was not used (left to the friend's map work).
 
 ## Map set v15 and the script of 2026-12-22 (branch `feat/v15`)
 
-- The script in force is `docs/story/SCRIPT_2026-12-22.md`; the owner's changes to it: the tentacle takes Arman at the tree, one shared
+- **The story as it is now: `docs/story/STORY_BIBLE.md` (Russian). It overrides every older document; every change to the story goes there first.**
+- The script in force is `docs/story/SCRIPT_2026-12-22.md`; the owner's changes to it: (no tentacle since 2026-12-23) one shared
   purse of 1200 with the tape required, the finale of the farm is played live, English by default, the death rule above.
 - Station, shop, bridge: `docs/story/STATION_V15.md`. Steppe: `docs/chapters/ch1_bike_chase.md`. Farm, tunnels, capture and dreams:
   `docs/chapters/ch2_farmstead.md`. The team arrives in the corn and crawls into the farm through a gap under the fence.
