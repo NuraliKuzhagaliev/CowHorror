@@ -1100,13 +1100,22 @@ func _farm_go(to: Vector3, reach: float = 0.9) -> bool:
 		if attempt < 3 and not await _open_door_ahead():
 			# Caught on a corner the mesh does not know (a carried wheel is wide): a step to the side, then the way again.
 			var at: Vector3 = bot.player().global_position
-			var ahead: Vector3 = ((to - at) * Vector3(1.0, 0.0, 1.0)).normalized()
+			var ahead: Vector3 = ((_along_way(map, at, to, 2.5) - at) * Vector3(1.0, 0.0, 1.0)).normalized()
 			if ahead == Vector3.ZERO:
 				break
-			var aside: Vector3 = ahead.cross(Vector3.UP) * (1.5 if attempt % 2 == 0 else -1.5)
-			await bot.go([at + aside - ahead * 0.8], 0.4, false, Callable(), 2.0)
+			var aside: Vector3 = ahead.cross(Vector3.UP) * (1.2 if attempt % 2 == 0 else -1.2)
+			# Past it too: the way of the farmer leads over things that a player walks round.
+			await bot.go([at + aside - ahead * 0.5, at + aside + ahead * 2.8], 0.4, false, Callable(), 2.0)
 	bot.log_("walk to %s: %s, now %s" % [to.snapped(Vector3.ONE * 0.1), there, bot._where()])
 	return there
+
+
+## The place so many metres on along the way.
+func _along_way(map: RID, from: Vector3, to: Vector3, metres: float) -> Vector3:
+	for point: Vector3 in NavigationServer3D.map_get_path(map, from, to, true):
+		if point.distance_to(from) >= metres:
+			return point
+	return to
 
 
 func _open_door_ahead() -> bool:
@@ -1300,6 +1309,9 @@ func farm_full() -> void:
 	bot.shot("card_hint_jack")
 	await bot.tap(&"interact")
 	await bot.wait_for(func() -> bool: return bot.player().vehicle == null and truck.moves.is_empty(), 8.0, "out of the truck")
+	# Round the nose on foot: the way of the farmer leads over the truck itself.
+	var round_nose: bool = await bot.go([truck.to_global(Vector3(-1.9, 0.0, -3.6)) * Vector3(1.0, 0.0, 1.0), truck.to_global(Vector3(1.9, 0.0, -3.6)) * Vector3(1.0, 0.0, 1.0)], 0.5, false, Callable(), 4.0)
+	bot.log_("round the nose: %s, now %s" % [round_nose, bot._where()])
 	await _farm_step(FarmsteadRules.Step.JACK_DOWN)
 	bot.log_("parts in: %d, phase %d" % [pickup.parts(), story.phase])
 	await bot.wait(0.5)
