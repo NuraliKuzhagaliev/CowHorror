@@ -120,3 +120,29 @@ func test_a_newcomer_is_told_where_a_parked_bike_stands() -> void:
 	assert_almost_eq(theirs.global_position.x, 40.0, 0.5)
 	assert_almost_eq(theirs.rotation.y, 1.0, 0.1)
 	assert_eq(theirs.seat_revision, hosts.seat_revision)
+
+
+func test_a_pose_that_is_no_place_is_dropped() -> void:
+	var server: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
+	assert_eq(server.create_server(PORT, 2), OK)
+	var host: SubViewport = _end(server)
+	var joiner: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
+	joiner.create_client("127.0.0.1", PORT)
+	var client: SubViewport = _end(joiner)
+	await wait_until(func() -> bool: return host.multiplayer.get_peers().size() == 1 and client.multiplayer.get_peers().size() == 1, 3.0)
+	var id: int = client.multiplayer.get_unique_id()
+	var hosts: Vehicle = _build(host, id)
+	var theirs: Vehicle = _build(client, id)
+	hosts.seat(host.get_node(str(id)) as Player)
+	await wait_seconds(0.5)
+	assert_eq(theirs.driver(), id)
+	theirs.set_physics_process(false)
+	for bad: Transform3D in [
+		Transform3D(Basis.IDENTITY, Vector3(NAN, 0.0, 0.0)), Transform3D(Basis.IDENTITY, Vector3(0.0, INF, 0.0)),
+		Transform3D(Basis(Vector3(NAN, 0.0, 0.0), Vector3.UP, Vector3.BACK), Vector3.ZERO), Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO),
+	]:
+		theirs._apply_pose.rpc_id(1, bad, 0.0, Vector3.ZERO, theirs.seat_revision)
+		await wait_physics_frames(6)
+		assert_true(hosts._target_pose.is_finite())
+		assert_almost_eq(hosts._target_pose.basis.determinant(), 1.0, 0.05)
+		assert_true(hosts.global_transform.is_finite())

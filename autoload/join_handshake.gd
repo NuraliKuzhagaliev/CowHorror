@@ -14,24 +14,50 @@ const OTHER_VERSION: String = "MSG_OTHER_VERSION"
 const FAILED: String = "MSG_CONNECT_FAILED"
 ## Long enough to read the largest level on a slow disk.
 const TIMEOUT_SECONDS: float = 90.0
-## A refused newcomer hangs up itself; it is cut off after this.
-const REFUSE_GRACE_SECONDS: float = 1.0
+## Whoever has connected and says nothing sensible for this long is cut off.
+const HELLO_SECONDS: float = 5.0
+## A refused newcomer hangs up itself; it is cut off after this (the reason has been sent by then).
+const REFUSE_GRACE_SECONDS: float = 0.3
+## A newcomer has little to say: anything longer, or more of it, is not from this game.
+const MAX_MESSAGE_BYTES: int = 256
+const MAX_MESSAGES: int = 32
+const MAX_TICKET: int = 64
 ## Nobody has built any level yet.
 const NOTHING: int = -1
 
-## Host: "" when this newcomer may come, else the reason why not.
+## Where the host stands with a newcomer. WELCOME: agreed, the engine has not made it a peer yet. GONE: refused.
+enum Stage { SILENT, BUILDING, WELCOME, GONE }
+
+
+## Host: somebody who has connected and is not a peer yet.
+class Newcomer:
+	extends RefCounted
+	var stage: Stage = Stage.SILENT
+	var age: float = 0.0
+	var messages: int = 0
+	## What it says it was given when it was here before (Net checks it).
+	var ticket: String = ""
+	## A player of this session who dropped out.
+	var is_known: bool = false
+	## The level loads (serials) it was told to build, has built, and was let in with.
+	var told: int = NOTHING
+	var built: int = NOTHING
+	var let_in: int = NOTHING
+
+
+## Host: (peer id, newcomer) -> "" when this newcomer may come, else the reason why not.
 var may_join: Callable
+## Host: (peer id, newcomer) -> whether it is a player of this session who dropped out.
+var is_known: Callable
 ## Host: {"serial": int, "level": int, "story": Array}: the running game, {} while the host is between two levels or places.
 ## Not set, or no running game: the newcomer joins the lobby.
 var describe_game: Callable
 var is_game_running: Callable
 var version: String = BuildVersion.stamp()
+## The newcomer: the ticket this host gave us earlier in the session, "" if none.
+var ticket: String = ""
 
-## Host: the newcomers who are building the level: what they were told to build, and what they have built (serials).
-var _told: Dictionary[int, int] = {}
-var _built: Dictionary[int, int] = {}
-## Host: let in with this level in place.
-var _let_in: Dictionary[int, int] = {}
+var _newcomers: Dictionary[int, Newcomer] = {}
 
 
 func _ready() -> void:
@@ -40,25 +66,34 @@ func _ready() -> void:
 	api.auth_callback = _on_message
 	api.peer_authenticating.connect(_on_peer_authenticating)
 	api.peer_authentication_failed.connect(_on_failed)
+	api.peer_disconnected.connect(func(peer_id: int) -> void: _newcomers.erase(peer_id))
 
 
-## How many are on their way into the running game.
-func pending() -> int:
-	return _told.size()
+## How many others than this one are on their way in; `known_only`: only those who come back.
+func pending(but: int = 0, known_only: bool = false) -> int:
+	var count: int = 0
+	for peer: int in _newcomers:
+		var newcomer: Newcomer = _newcomers[peer]
+		if peer != but and newcomer.stage in [Stage.BUILDING, Stage.WELCOME] and (newcomer.is_known or not known_only):
+			count += 1
+	return count
 
 
 func reset() -> void:
-	_told.clear()
-	_built.clear()
-	_let_in.clear()
+	_newcomers.clear()
 
 
-## Host: true when the peer that has just come in stands in the level the host is in.
-func is_up_to_date(peer_id: int) -> bool:
+## Host: this newcomer is a peer now; what we knew about it (null: nothing).
+func arrived(peer_id: int) -> Newcomer:
+	var newcomer: Newcomer = _newcomers.get(peer_id)
+	_newcomers.erase(peer_id)
+	return newcomer
+
+
+## Host: true when this newcomer stands in the level the host is in.
+func is_up_to_date(newcomer: Newcomer) -> bool:
 	var game: Dictionary = describe_game.call() if describe_game.is_valid() else {}
-	var serial: int = _let_in.get(peer_id, NOTHING)
-	_let_in.erase(peer_id)
-	return not game.is_empty() and int(game["serial"]) == serial
+	return newcomer != null and not game.is_empty() and int(game["serial"]) == newcomer.let_in
 
 
 ## The newcomer has built the level.
@@ -66,60 +101,90 @@ func report_loaded(serial: int) -> void:
 	_send(1, ["built", serial])
 
 
-func _process(_delta: float) -> void:
-	if _told.is_empty() or not describe_game.is_valid():
+func _process(delta: float) -> void:
+	if _newcomers.is_empty():
 		return
-	var game: Dictionary = describe_game.call()
-	if game.is_empty():
-		return
-	for peer: int in _told.keys():
-		if _built.get(peer, NOTHING) == int(game["serial"]):
-			_let_in[peer] = int(game["serial"])
-			_admit(peer)
-		elif _told[peer] != int(game["serial"]):
-			_told[peer] = int(game["serial"])
-			_send(peer, ["game", game])
+	var game: Dictionary = describe_game.call() if describe_game.is_valid() else {}
+	for peer: int in _newcomers.keys():
+		var newcomer: Newcomer = _newcomers[peer]
+		newcomer.age += delta
+		if newcomer.stage == Stage.SILENT and newcomer.age > HELLO_SECONDS:
+			_cut_off(peer)
+		elif newcomer.stage == Stage.BUILDING and not game.is_empty():
+			_guide(peer, newcomer, game)
+
+
+## Host: a newcomer that has built the host's level comes in; one that has not is told what to build.
+func _guide(peer_id: int, newcomer: Newcomer, game: Dictionary) -> void:
+	var serial: int = int(game["serial"])
+	if newcomer.built == serial:
+		newcomer.let_in = serial
+		_admit(peer_id, newcomer)
+	elif newcomer.told != serial:
+		newcomer.told = serial
+		_send(peer_id, ["game", game])
 
 
 func _on_peer_authenticating(peer_id: int) -> void:
-	# The newcomer speaks first.
-	if not multiplayer.is_server():
-		_send(peer_id, ["hello", version])
+	if multiplayer.is_server():
+		_newcomers[peer_id] = Newcomer.new()
+	else:
+		# The newcomer speaks first.
+		_send(peer_id, ["hello", version, ticket])
 
 
 func _on_failed(peer_id: int) -> void:
-	_told.erase(peer_id)
-	_built.erase(peer_id)
+	_newcomers.erase(peer_id)
 	if not multiplayer.is_server():
 		refused.emit(FAILED)
 
 
 func _on_message(peer_id: int, data: PackedByteArray) -> void:
+	if multiplayer.is_server():
+		_host_hears(peer_id, data)
+		return
 	# Objects are never decoded, whatever the sender put in.
 	var message: Variant = bytes_to_var(data)
-	if not message is Array or (message as Array).is_empty():
-		return
-	if multiplayer.is_server():
-		_host_hears(peer_id, message as Array)
-	elif peer_id == 1:
+	if peer_id == 1 and message is Array and not (message as Array).is_empty():
 		_newcomer_hears(message as Array)
 
 
-func _host_hears(peer_id: int, message: Array) -> void:
-	if message.size() != 2:
+## Nothing a stranger sends is even decoded before it is known to be short and expected.
+func _host_hears(peer_id: int, data: PackedByteArray) -> void:
+	var newcomer: Newcomer = _newcomers.get(peer_id)
+	if newcomer == null or newcomer.stage in [Stage.WELCOME, Stage.GONE]:
 		return
-	if message[0] is String and message[0] == "hello" and message[1] is String and not _told.has(peer_id):
-		var reason: String = may_join.call() if may_join.is_valid() else ""
-		if reason == "" and not same_version(version, message[1] as String):
-			reason = OTHER_VERSION
-		if reason != "":
-			_refuse(peer_id, reason)
-		elif is_game_running.is_valid() and bool(is_game_running.call()):
-			_told[peer_id] = NOTHING
-		else:
-			_admit(peer_id)
-	elif message[0] is String and message[0] == "built" and message[1] is int and _told.has(peer_id):
-		_built[peer_id] = message[1]
+	newcomer.messages += 1
+	if data.size() > MAX_MESSAGE_BYTES or newcomer.messages > MAX_MESSAGES:
+		_cut_off(peer_id)
+		return
+	var decoded: Variant = bytes_to_var(data)
+	if not decoded is Array:
+		return
+	var message: Array = decoded
+	if message.size() == 3 and message[0] is String and message[0] == "hello" and message[1] is String and message[2] is String:
+		if newcomer.stage == Stage.SILENT and (message[2] as String).length() <= MAX_TICKET:
+			newcomer.ticket = message[2]
+			_greet(peer_id, newcomer, message[1] as String)
+	elif message.size() == 2 and message[0] is String and message[0] == "built" and message[1] is int:
+		newcomer.built = message[1]
+
+
+func _greet(peer_id: int, newcomer: Newcomer, their_version: String) -> void:
+	newcomer.is_known = is_known.is_valid() and bool(is_known.call(peer_id, newcomer))
+	var reason: String = _why_not(peer_id, newcomer)
+	if reason == "" and not same_version(version, their_version):
+		reason = OTHER_VERSION
+	if reason != "":
+		_refuse(peer_id, newcomer, reason)
+	elif is_game_running.is_valid() and bool(is_game_running.call()):
+		newcomer.stage = Stage.BUILDING
+	else:
+		_admit(peer_id, newcomer)
+
+
+func _why_not(peer_id: int, newcomer: Newcomer) -> String:
+	return may_join.call(peer_id, newcomer) if may_join.is_valid() else ""
 
 
 func _newcomer_hears(message: Array) -> void:
@@ -137,17 +202,33 @@ static func same_version(one: String, other: String) -> bool:
 	return one == other or one == BuildVersion.DEV or other == BuildVersion.DEV
 
 
-func _admit(peer_id: int) -> void:
-	_told.erase(peer_id)
-	_built.erase(peer_id)
+func _admit(peer_id: int, newcomer: Newcomer) -> void:
+	# Asked again: while this one was building, a player who had dropped out may have come back for the last place.
+	var reason: String = _why_not(peer_id, newcomer)
+	if reason != "":
+		_refuse(peer_id, newcomer, reason)
+		return
+	newcomer.stage = Stage.WELCOME
 	_send(peer_id, ["welcome"])
 	(multiplayer as SceneMultiplayer).complete_auth(peer_id)
 
 
-func _refuse(peer_id: int, reason: String) -> void:
+func _refuse(peer_id: int, newcomer: Newcomer, reason: String) -> void:
+	newcomer.stage = Stage.GONE
 	_send(peer_id, ["no", reason])
-	var session: MultiplayerPeer = multiplayer.multiplayer_peer
 	await get_tree().create_timer(REFUSE_GRACE_SECONDS).timeout
+	if _newcomers.get(peer_id) == newcomer:
+		_cut_off(peer_id)
+
+
+## Host: nothing more is heard from this newcomer.
+func _cut_off(peer_id: int) -> void:
+	_newcomers[peer_id].stage = Stage.GONE
+	# Not now: its packets may be being read.
+	_hang_up.call_deferred(peer_id, multiplayer.multiplayer_peer)
+
+
+func _hang_up(peer_id: int, session: MultiplayerPeer) -> void:
 	if multiplayer.multiplayer_peer == session and (multiplayer as SceneMultiplayer).get_authenticating_peers().has(peer_id):
 		session.disconnect_peer(peer_id)
 
