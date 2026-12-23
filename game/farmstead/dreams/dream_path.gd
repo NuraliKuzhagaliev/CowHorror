@@ -18,6 +18,9 @@ const HIGH: float = 1.76
 const ROOM: int = 2
 ## What a metre of way costs against a metre in the wanted direction.
 const DETOUR: float = 0.6
+## So much further than asked it looks for a place with room, and no further: from too far off nothing calls
+## (DreamGoal.TOO_FAR), and its place would be looked for again and again.
+const FURTHER: float = 8.0
 ## Fewer cells than this: the feet are wedged in.
 const WEDGED: int = 60
 
@@ -83,9 +86,12 @@ func leads_somewhere() -> bool:
 
 
 func _look_round(cell: Vector2i, space: PhysicsDirectSpaceState3D) -> void:
-	if Vector2(cell).length() * _cell >= _metres and _has_room(cell, space):
+	var off: float = Vector2(cell).length() * _cell
+	if off >= _metres and _has_room(cell, space):
 		_end = cell
 		is_done = true
+		return
+	if off >= _metres + FURTHER:
 		return
 	for side: Vector2i in SIDES:
 		var to: Vector2i = cell + side

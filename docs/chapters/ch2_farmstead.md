@@ -125,7 +125,7 @@ The deaths that were there before (scares near the end of the dream, pits) stay.
 help (`F2_DREAM_HINT_*`), again every 35 s. The host believes a way out from 25 s of sleep on (`believes_way_out`); too
 early, the dream goes on.
 
-Checks: `tests/test_dream_goals.gd` (a walker gets out of every world from three seeds, the rules, the host);
+Checks: `tests/test_dream_goals.gd` (a walker gets out of every world from four seeds, the rules, the host);
 pictures `tools/maps/dream_view.tscn -- THEME PREFIX SEED goal`.
 
 ## Things lying about (`FarmSupplies`, the owner, 2026-12-23)
