@@ -84,7 +84,7 @@ func back_to(spot: Vector3) -> void:
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
 		var player: Player = node as Player
 		if player != null and not player.is_dead:
-			player.respawn.rpc_id(player.get_multiplayer_authority(), at + Vector3(0.0, 0.0, 1.2 * index))
+			Arrivals.send(player, at + Vector3(0.0, 0.0, 1.2 * index))
 			index += 1
 
 

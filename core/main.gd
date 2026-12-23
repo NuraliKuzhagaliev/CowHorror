@@ -47,6 +47,9 @@ var _hints: HintDirector
 var _monsters: MonsterDirector
 var _chapters: ChapterDirector
 var _cut: SeamlessCut
+var _arrivals: Arrivals
+## This peer is coming into a game that already runs: the loading screen stays until its body is there.
+var _is_coming_in: bool = false
 ## A level asked for while another was still loading (-1 = none).
 var _pending_level: int = -1
 ## Counts the levels loaded alone: only the latest one opens the screen.
@@ -73,8 +76,8 @@ func _ready() -> void:
 	var noises: NoiseSystem = NoiseSystem.new()
 	noises.name = "NoiseSystem"
 	$Screen/SubViewport.add_child(noises)
-	if OS.is_debug_build():
-		add_child(DevFlyCam.create($Screen/SubViewport))
+	if DevMode.is_enabled():
+		_add_developer_tools()
 	var post: ShaderMaterial = ShaderMaterial.new()
 	post.shader = preload("res://assets/shaders/psx_post.gdshader")
 	($Screen as CanvasItem).material = post
@@ -102,6 +105,13 @@ func _ready() -> void:
 	_add_system(_chapters, "ChapterDirector")
 	_cut = SeamlessCut.create($Screen as SubViewportContainer)
 	_add_system(_cut, "SeamlessCut")
+	_arrivals = Arrivals.new()
+	_add_system(_arrivals, "Arrivals")
+	_arrivals.body_missing.connect(_spawn_missing)
+	Net.handshake.describe_game = _describe_game
+	Net.handshake.game_offered.connect(_build_running_game)
+	Net.joined_late.connect(_on_joined_late)
+	Net.player_joined.connect(_on_player_joined)
 	_chapters.level_requested.connect(_go_to_level)
 	_chapters.level_expected.connect(func(index: int) -> void: _loader.preload_level(LEVELS[index]))
 	_chapters.game_finished.connect(_back_to_main_menu)
@@ -133,6 +143,8 @@ func _ready() -> void:
 	_loader.swapping.connect(_on_swapping)
 	_menu.connect(&"next_level_requested", _next_level)
 	(%PauseMenu as PauseMenu).main_menu_requested.connect(_leave_to_main_menu)
+	(%PauseMenu as PauseMenu).checkpoint_requested.connect(_return_to_checkpoint)
+	(%PauseMenu as PauseMenu).beginning_requested.connect(_return_to_the_beginning)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_menu.call.bind(&"show_status", "NET_CONNECTED"))
 	multiplayer.connection_failed.connect(_drop_to_solo.bind("MSG_CONNECT_FAILED"))
@@ -148,8 +160,20 @@ func _add_system(system: Node, system_name: String) -> void:
 	add_child(system)
 
 
+## The free camera (F4) and the panel (F6), see docs/DEV_MODE.md.
+func _add_developer_tools() -> void:
+	add_child(DevFlyCam.create($Screen/SubViewport))
+	var panel: DevPanel = DevPanel.new()
+	panel.name = "DevPanel"
+	panel.chapter_requested.connect(_start_chapter)
+	panel.level_requested.connect(_dev_level)
+	panel.save_requested.connect(_dev_checkpoint)
+	add_child(panel)
+
+
 func _exit_tree() -> void:
 	CutscenePlayer.enabled = false
+	Net.handshake.describe_game = Callable()
 
 
 func _process(_delta: float) -> void:
@@ -299,6 +323,9 @@ func _is_in_session() -> bool:
 
 func _return_to_solo(status: String) -> void:
 	_solo_load += 1
+	_is_coming_in = false
+	_restore_pending = {}
+	_arrivals.forget()
 	Net.leave()
 	_deaths.abandon()
 	Notebook.current.clear()
@@ -382,6 +409,8 @@ func _build_main_menu() -> void:
 	menu.solo_requested.connect(_start_story)
 	menu.chapter_requested.connect(_start_chapter)
 	menu.continue_requested.connect(_continue)
+	menu.checkpoint_requested.connect(_continue_from)
+	menu.beginning_requested.connect(_continue_from.bind(-1))
 	menu.steam_host_requested.connect(_host_steam)
 	menu.join_requested.connect(_join)
 	menu.lobby_code_requested.connect(_join_steam)
@@ -396,13 +425,18 @@ func _follow_quality() -> void:
 func _start_story() -> void:
 	if not multiplayer.is_server():
 		return
-	_forget_the_old_run()
+	_forget_the_old_run(1)
 	_chapters.new_game()
 	_go_to_level(Chapters.level_index(1))
 
 
 ## A new run starts clean: no save in memory, no old hints, notes, dead players or play time.
-func _forget_the_old_run() -> void:
+func _forget_the_old_run(first_chapter: int = 0) -> void:
+	_checkpoints.history.clear(first_chapter)
+	_start_clean()
+
+
+func _start_clean() -> void:
 	_checkpoints.last = {}
 	_checkpoints.play_seconds = 0.0
 	_hints.reset()
@@ -415,7 +449,7 @@ func _forget_the_old_run() -> void:
 func _start_chapter(chapter: int) -> void:
 	if not multiplayer.is_server():
 		return
-	_forget_the_old_run()
+	_forget_the_old_run(chapter)
 	_chapters.start_chapter(chapter)
 
 
@@ -524,7 +558,7 @@ func _settle_offline_level() -> void:
 	await get_tree().physics_frame
 	if not _cut.place_team($Screen/SubViewport.get_node_or_null(^"Level") as Node3D, _level_spawn()):
 		for node: Node in get_tree().get_nodes_in_group(&"players"):
-			(node as Player).respawn.rpc_id(node.get_multiplayer_authority(), _level_spawn())
+			Arrivals.send(node as Player, _level_spawn())
 	_chapters.on_level_ready(_level_index)
 
 
@@ -544,8 +578,9 @@ func _spawn_everyone() -> void:
 		if player == null:
 			_spawn(peer_id, Net.registry.entries[peer_id]["character"])
 		elif not is_placed:
-			player.respawn.rpc_id(peer_id, _spawn_position(slot))
-	if not _restore_pending.is_empty():
+			Arrivals.send(player, _spawn_position(slot))
+	# Another level is waiting (the team failed while this one was loading): the save belongs to that one.
+	if not _restore_pending.is_empty() and _pending_level < 0:
 		var save: Dictionary = _restore_pending
 		_restore_pending = {}
 		_restore_when_bodies_are_there(save)
@@ -576,7 +611,7 @@ func _restart_team() -> void:
 	elif multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		_loader.show_level(load(LEVELS[_level_index]) as PackedScene)
 		for node: Node in get_tree().get_nodes_in_group(&"players"):
-			(node as Player).respawn.rpc_id(node.get_multiplayer_authority(), _level_spawn())
+			Arrivals.send(node as Player, _level_spawn())
 	else:
 		_change_level(_level_index)
 
@@ -591,7 +626,22 @@ func _continue() -> void:
 		if multiplayer.multiplayer_peer is OfflineMultiplayerPeer and _level_index == 0:
 			_back_to_menu_because.call_deferred(key)
 		return
+	_checkpoints.history.read_for(result["save"] as Dictionary, LEVELS.size())
 	_enter_saved_game(result["save"] as Dictionary)
+
+
+## The main menu: the saved run, but from an earlier checkpoint of it (-1: from its beginning).
+func _continue_from(index: int) -> void:
+	var loaded: Dictionary = SaveData.load_save(SaveData.PATH, LEVELS.size())
+	if not loaded["ok"]:
+		_continue()
+		return
+	_checkpoints.history.read_for(loaded["save"] as Dictionary, LEVELS.size())
+	SeedService.seed_value = CheckpointService.saved_seed(loaded["save"] as Dictionary)
+	if index < 0:
+		_return_to_the_beginning()
+	else:
+		_return_to_checkpoint(index)
 
 
 ## Host only: everyone goes back to the last checkpoint.
@@ -600,6 +650,31 @@ func _reload_checkpoint() -> void:
 		_hud.show_message("MSG_NO_SAVE")
 		return
 	_enter_saved_game(_checkpoints.last)
+
+
+## Host only: the team goes to a checkpoint of this run (the list in the pause menu). It is the last one from now on.
+func _return_to_checkpoint(index: int) -> void:
+	if not _may_go_back() or index < 0 or index >= _checkpoints.history.saves.size():
+		return
+	var save: Dictionary = _checkpoints.history.saves[index].duplicate(true)
+	SaveData.write(save)
+	_checkpoints.last = save
+	_enter_saved_game(save)
+
+
+## Host only: the first chapter of this run again, from its start. The list of checkpoints stays.
+func _return_to_the_beginning() -> void:
+	if not _may_go_back() or _checkpoints.history.began < 1:
+		return
+	_start_clean()
+	_chapters.start_chapter(_checkpoints.history.began, SeedService.seed_value)
+
+
+## Host only, a game is running and the team is not already on its way somewhere.
+func _may_go_back() -> bool:
+	if not multiplayer.is_server() or _loader.is_loading or _loading.visible or _deaths.is_going_back():
+		return false
+	return Net.is_started or multiplayer.multiplayer_peer is OfflineMultiplayerPeer
 
 
 func _enter_saved_game(save: Dictionary) -> void:
@@ -647,6 +722,7 @@ func _on_loading_changed(is_loading: bool) -> void:
 		_change_level.call_deferred(next)
 	_loading.visible = is_loading
 	if is_loading:
+		_arrivals.forget()
 		_cut.abandon()
 	else:
 		_cut.open()
@@ -665,10 +741,70 @@ func _on_player_left(character: int) -> void:
 	_hud.show_message("MSG_PLAYER_LEFT", [PlayerRegistry.CHARACTERS[character]])
 
 
+# ---- coming into a running game (JoinHandshake) ---------------------------------------------------------------------
+
+## Host: what a newcomer has to build before it is let in; {} while the host itself is between two levels.
+func _describe_game() -> Dictionary:
+	if not Net.is_started or _loader.is_loading or _pending_level >= 0:
+		return {}
+	return {"serial": _loader.serial, "level": _level_index, "story": _chapters.share()}
+
+
+## The newcomer: the host's level is built here, then the host lets us in and everything in it reports its state.
+func _build_running_game(game: Dictionary) -> void:
+	var index: int = int(game.get("level", -1))
+	if index < 0 or index >= LEVELS.size() or not game.get("story") is Array:
+		_drop_to_solo("MSG_CONNECT_FAILED")
+		return
+	_is_coming_in = true
+	_solo_load += 1
+	var mine: int = _solo_load
+	_lobby.visible = false
+	_on_loading_changed(true)
+	_chapters.take_over(game["story"] as Array)
+	_level_index = index
+	ResourceLoader.load_threaded_request(LEVELS[index])
+	while ResourceLoader.load_threaded_get_status(LEVELS[index]) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await get_tree().process_frame
+	var scene: PackedScene = ResourceLoader.load_threaded_get(LEVELS[index]) as PackedScene
+	if mine != _solo_load:
+		return
+	if scene == null:
+		_drop_to_solo("MSG_LEVEL_FAILED")
+		return
+	_loader.show_level(scene)
+	for frame: int in FRAMES_UNDER_COVER:
+		await get_tree().process_frame
+	if mine == _solo_load:
+		Net.handshake.report_loaded(int(game["serial"]))
+
+
+## Host: the newcomer gets a body, and looks on until the next checkpoint raises it (like everybody who died).
+func _on_joined_late(peer_id: int) -> void:
+	if not Net.registry.entries.has(peer_id):
+		return
+	_chapters.send_to(peer_id)
+	_deaths.send_to(peer_id)
+	_spawn(peer_id, Net.registry.entries[peer_id]["character"])
+	_deaths.look_on(peer_id)
+
+
+func _on_player_joined(character: int) -> void:
+	_hud.show_message("MSG_PLAYER_JOINED", [PlayerRegistry.CHARACTERS[character]])
+
+
+## Host: somebody in the team has no body, which should not happen: they get one.
+func _spawn_missing(peer_id: int) -> void:
+	if Net.registry.entries.has(peer_id) and not _players.has_node(str(peer_id)):
+		push_warning("Player %d had no body" % peer_id)
+		_spawn(peer_id, Net.registry.entries[peer_id]["character"])
+
+
 ## Host only: creates a player here and on every client.
 func _spawn(peer_id: int, character: int = 0) -> void:
 	var slot: int = _players.get_child_count()
 	_spawner.spawn([peer_id, _spawn_position(slot), character])
+	_arrivals.expect(peer_id, _spawn_position(slot))
 
 
 func _spawn_position(slot: int) -> Vector3:
@@ -686,6 +822,7 @@ func _create_player(data: Array) -> Node:
 
 
 func _remove_players() -> void:
+	_arrivals.forget()
 	_hud.unbind()
 	for player: Node in _players.get_children():
 		# Freed at once so that the name is free for the next spawn.
@@ -706,3 +843,21 @@ func _on_player_added(node: Node) -> void:
 		await node.ready
 	if node.is_multiplayer_authority():
 		_hud.bind(node as Player)
+		if _is_coming_in:
+			_is_coming_in = false
+			_on_loading_changed(false)
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+# ---- developer mode -------------------------------------------------------------------------------------------------
+
+func _dev_level(index: int) -> void:
+	if DevMode.is_enabled() and _may_go_back() and index >= 0 and index < LEVELS.size():
+		_start_clean()
+		_go_to_level(index)
+
+
+func _dev_checkpoint(save: Dictionary) -> void:
+	if DevMode.is_enabled() and _may_go_back():
+		_checkpoints.history.add(save)
+		_enter_saved_game(save)

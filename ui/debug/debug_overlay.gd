@@ -11,7 +11,7 @@ var _recent_ms: float = 0.0
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
-	if key.pressed and not key.echo and key.keycode == KEY_F3 and OS.is_debug_build():
+	if key.pressed and not key.echo and key.keycode == KEY_F3 and DevMode.is_enabled():
 		visible = not visible
 		_refresh_left = 0.0
 		_worst_ms = 0.0

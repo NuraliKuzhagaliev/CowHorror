@@ -38,7 +38,20 @@ func _ready() -> void:
 	completed.connect(_on_done)
 	super()
 	add_to_group(&"stateful")
+	multiplayer.peer_connected.connect(_send_dry)
 	Graybox.visual(self, Vector3(0.12, 0.12, 0.12), Vector3.ZERO, Color(0.25, 0.25, 0.28))
+
+
+## Host: whoever comes into the running game.
+func _send_dry(peer_id: int) -> void:
+	if not multiplayer.is_server() or not is_dry:
+		return
+	_apply_dry.rpc_id(peer_id, true)
+	var can: WorldItem = get_parent().get_node_or_null(SPAWN_NAME) as WorldItem
+	if can != null:
+		_apply_spawn.rpc_id(peer_id, _spawn_at)
+		# Made only now on their side, so it has missed its own telling.
+		can.call_deferred(&"_send_state", peer_id)
 
 
 func _may_start(player: Player) -> bool:

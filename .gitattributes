@@ -1,5 +1,6 @@
 # Normalize EOL for all files that Git considers text files.
 * text=auto eol=lf
+*.bat text eol=crlf
 
 # Binary files are stored with Git LFS (Large File Storage).
 # This file must exist BEFORE the first image, model or sound is committed.

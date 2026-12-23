@@ -375,6 +375,52 @@ func menus() -> void:
 	bot.shot("continue_no_save")
 
 
+## The game's frame: see tools/qa/core_bot.gd.
+func _core() -> RefCounted:
+	var core: RefCounted = (load("res://tools/qa/core_bot.gd") as GDScript).new() as RefCounted
+	core.set(&"bot", bot)
+	core.set(&"scenarios", self)
+	return core
+
+
+## Two copies: the time skip of chapter 1 four times over.
+func net_cuts() -> void:
+	await _core().cuts()
+
+
+## Two copies: the second one comes into the running game (chapter 1), drops out and comes back.
+func net_late() -> void:
+	await _core().late(1)
+
+
+## The same on the farm.
+func net_late_farm() -> void:
+	await _core().late(2)
+
+
+## Alone: every jump of the developer panel.
+func dev_jumps() -> void:
+	await _core().jumps()
+
+
+## Alone: pictures of the menus with the checkpoints and of the developer panel, in both languages.
+func core_pictures() -> void:
+	await _core().pictures()
+
+
+## Which sounds play while the main menu is shown, and where each one belongs.
+func menu_sounds() -> void:
+	var seen: Dictionary = {}
+	for i: int in 40:
+		await bot.wait(0.1)
+		for node: Node in bot.get_tree().root.find_children("*", "", true, false):
+			if (node is AudioStreamPlayer or node is AudioStreamPlayer3D or node is AudioStreamPlayer2D) and bool(node.get(&"playing")):
+				var stream: AudioStream = node.get(&"stream") as AudioStream
+				seen[str(node.get_path())] = "%s %.1f dB" % [stream.resource_path.get_file() if stream != null else "-", float(node.get(&"volume_db"))]
+	for path: String in seen:
+		bot.log_("SOUND IN THE MENU %s: %s" % [path, seen[path]])
+
+
 func join_nobody() -> void:
 	(bot.main.find_children("*", "MainMenu", true, false)[0] as MainMenu).join_requested.emit("127.0.0.1")
 	(bot.main.find_children("*", "MainMenu", true, false)[0] as MainMenu).dismiss()
@@ -485,7 +531,7 @@ func _until(phase: String, seconds: float) -> bool:
 func _lobby() -> void:
 	if bot.role == "host":
 		_write_pack_board({})
-		await bot.wait_for(func() -> bool: return Net.registry.entries.size() == 2 and Net.registry.can_start(), 60.0, "client ready")
+		await bot.wait_for(func() -> bool: return Net.registry.entries.size() == 2 and Net.registry.can_start(), 500.0, "client ready")
 		bot.shot("lobby")
 		bot.log_("start: %s" % Net.start_game())
 	else:

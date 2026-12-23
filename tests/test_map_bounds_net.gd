@@ -136,3 +136,38 @@ func test_the_host_alone_judges_a_clients_fall() -> void:
 	assert_signal_not_emitted(_client.get_node(^"Falls"), "fell")
 	var parameters: Array = get_signal_parameters(_host.get_node(^"Falls"), "fell")
 	assert_eq(parameters[0], _player(_host, _client_id))
+
+
+func test_a_client_who_says_it_is_stuck_is_moved_by_the_host_and_not_twice_at_once() -> void:
+	await wait_seconds(MapBounds.START_QUIET_SECONDS + 0.5)
+	var own: Player = _player(_client, _client_id)
+	var before: Vector3 = own.global_position
+	var hosts_place: Vector3 = _player(_host, 1).global_position
+	watch_signals(own)
+	_bounds(_client).ask_unstuck()
+	await wait_seconds(0.8)
+	assert_signal_emitted_with_parameters(own, "message_requested", [MapBounds.MSG_STUCK])
+	assert_between(own.global_position.distance_to(before), 0.5, 4.0, "beside, not far away")
+	assert_almost_eq(_player(_host, 1).global_position, hosts_place, Vector3.ONE * 0.1, "nobody else is moved")
+	var after: Vector3 = own.global_position
+	_bounds(_client).ask_unstuck()
+	await wait_seconds(0.8)
+	assert_signal_emitted_with_parameters(own, "message_requested", [MapBounds.MSG_UNSTUCK_WAIT])
+	assert_almost_eq(own.global_position, after, Vector3.ONE * 0.1)
+
+
+func test_nobody_frees_themselves_from_a_monsters_hands_or_from_death() -> void:
+	await wait_seconds(MapBounds.START_QUIET_SECONDS + 0.5)
+	var seen: Player = _player(_host, _client_id)
+	assert_true(_bounds(_host).may_be_freed(seen))
+	seen.is_asleep = true
+	assert_false(_bounds(_host).may_be_freed(seen), "asleep")
+	seen.is_asleep = false
+	var hands: CarrySeat = CarrySeat.new()
+	seen.carrier = hands
+	assert_false(_bounds(_host).may_be_freed(seen), "carried")
+	seen.carrier = null
+	hands.free()
+	seen.is_dead = true
+	assert_false(_bounds(_host).may_be_freed(seen), "dead")
+	seen.is_dead = false

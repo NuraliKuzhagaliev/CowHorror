@@ -12,6 +12,8 @@ const KEYS: Dictionary[StringName, Key] = {
 }
 const SPIKE_MS: float = 25.0
 const EXTRA_NODES: int = 37
+## The two copies may start minutes apart (a busy computer) and share the folder `out`: the second waits for the first.
+const HOST_FIRST: Array[String] = ["net_cuts"]
 
 var out: String = "user://qa"
 var scenario: String = "story"
@@ -82,8 +84,13 @@ func _ready() -> void:
 	main.name = "Main"
 	get_tree().root.add_child.call_deferred(main)
 	await frames_(30)
-	if port > 0 and role != "":
+	# (A latecomer connects when the host is far enough.)
+	if port > 0 and role != "" and not (role == "join" and scenario.begins_with("net_late")):
+		if role == "join" and scenario in HOST_FIRST:
+			await wait_for(func() -> bool: return FileAccess.file_exists(out + "/host_up"), 500.0, "the host")
 		_connect()
+		if role == "host":
+			FileAccess.open(out + "/host_up", FileAccess.WRITE).store_string("1")
 	log_("boot done; scenario %s, window %s, picture %s, screen %s" % [scenario, get_window().size, get_viewport().get_visible_rect().size, DisplayServer.screen_get_size()])
 	await _run()
 	_finish()
@@ -91,7 +98,7 @@ func _ready() -> void:
 
 ## What the menu's host and join do, on our own port.
 func _connect() -> void:
-	main.call(&"_return_to_solo", "Solo")
+	main.call(&"_return_to_solo", "DEV_SOLO")
 	var error: Error = Net.host(port) if role == "host" else Net.join("127.0.0.1", port)
 	if error != OK:
 		log_("NO CONNECTION on port %d: %s" % [port, error_string(error)])

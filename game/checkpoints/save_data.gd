@@ -22,9 +22,11 @@ const MAX_CLIPS: int = 24
 const DEVICES: Array[String] = ["cam", "phone"]
 
 
-## PATH, except in a test: the GUT runner and the bots of `tools/qa` never touch the player's save.
+## The player's files, except in a test: the GUT runner and the bots of `tools/qa` never touch the player's save.
 static func resolve(path: String) -> String:
-	return TEST_PATH if path == PATH and is_test_run(OS.get_cmdline_args()) else path
+	if path in [PATH, CheckpointHistory.PATH] and is_test_run(OS.get_cmdline_args()):
+		return TEST_PATH.get_base_dir().path_join(path.get_file())
+	return path
 
 
 static func is_test_run(arguments: PackedStringArray) -> bool:
@@ -77,6 +79,11 @@ static func load_save(path: String = PATH, level_count: int = 1000) -> Dictionar
 	if not is_valid(save, level_count):
 		return {"ok": false, "error": DAMAGED}
 	return {"ok": true, "save": save}
+
+
+## The parsed file as it is, nothing checked but its version; {} when there is none that can be read.
+static func read_raw(path: String) -> Dictionary:
+	return _read(resolve(path)).get("save", {}) as Dictionary
 
 
 ## {"save": Dictionary} for a parsed file, {"old": true} for a lower version, {} when unreadable.

@@ -178,6 +178,9 @@ func cut_to_steppe() -> void:
 
 
 func _move_team() -> void:
+	if DeathDirector.current != null and DeathDirector.current.dead_count() > 0:
+		# Whoever fell, or came into the running game, gets up here and rides with the others.
+		DeathDirector.current.on_checkpoint(far_spot(0))
 	var bikes: Array[Vehicle] = []
 	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
 		var ride: Vehicle = node as Vehicle
@@ -188,19 +191,19 @@ func _move_team() -> void:
 	var riders: int = Graybox.players(get_tree()).size()
 	for number: int in bikes.size():
 		var spot: Vector3 = far_spot(number) if number < riders else far_spot(number - riders) + SPARE_BIKES
-		bikes[number].return_to(spot)
+		# Turned first: `return_to` tells every peer the way it faces, and the rider's own copy is the one that rolls on.
 		bikes[number].rotation.y = 0.0
+		bikes[number].return_to(spot)
 	var index: int = 0
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
 		var player: Player = node as Player
 		if player == null or player.is_dead:
 			continue
-		var peer: int = player.get_multiplayer_authority()
 		if index < bikes.size():
-			player.respawn.rpc_id(peer, far_spot(index))
+			Arrivals.send(player, far_spot(index))
 			bikes[index].seat(player)
 		else:
-			player.respawn.rpc_id(peer, far_spot(index) + Vector3(1.0, 0.0, 0.0))
+			Arrivals.send(player, far_spot(index) + Vector3(1.0, 0.0, 0.0))
 		index += 1
 
 
@@ -243,15 +246,14 @@ func back_to(spot: Vector3) -> void:
 	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
 		var ride: Vehicle = node as Vehicle
 		if ride != null and is_ancestor_of(ride):
-			ride.return_to(at + Vector3(0.0, 0.0, -1.6 * index))
 			ride.rotation.y = -PI / 2.0
+			ride.return_to(at + Vector3(0.0, 0.0, -1.6 * index))
 			index += 1
 	index = 0
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
 		var player: Player = node as Player
 		if player != null and not player.is_dead:
-			var peer: int = player.get_multiplayer_authority()
-			player.respawn.rpc_id(peer, at + Vector3(1.2, 0.0, -1.6 * index))
+			Arrivals.send(player, at + Vector3(1.2, 0.0, -1.6 * index))
 			index += 1
 
 
@@ -275,6 +277,7 @@ func _send_time(peer_id: int) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _set_night_remote() -> void:
 	set_night(true)
+	spawn_point = far_spot(0)
 
 
 ## The artist's walls stop a rider; this floor, under each whole area, only catches what gets past them.

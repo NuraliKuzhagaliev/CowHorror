@@ -103,6 +103,85 @@ func test_a_late_joiner_is_told_why() -> void:
 	assert_signal_emitted_with_parameters(client, "rejected", ["MSG_ALREADY_STARTED"])
 
 
+## A host whose game runs: `describe` says what a newcomer has to build.
+func _running_host(describe: Callable) -> Node:
+	var host: Node = _new_end()
+	host.call("host", PORT)
+	assert_true(host.call("start_game"))
+	(host.get("handshake") as JoinHandshake).describe_game = describe
+	return host
+
+
+func test_a_newcomer_is_let_in_once_the_level_stands() -> void:
+	var host: Node = _running_host(func() -> Dictionary: return {"serial": 4, "level": 12, "story": []})
+	watch_signals(host)
+	var client: Node = _new_end()
+	var shake: JoinHandshake = client.get("handshake") as JoinHandshake
+	watch_signals(shake)
+	client.call("join", "127.0.0.1", PORT)
+	await wait_for_signal(shake.game_offered, TIMEOUT_SECONDS)
+	assert_signal_emitted_with_parameters(shake, "game_offered", [{"serial": 4, "level": 12, "story": []}])
+	await wait_seconds(0.3)
+	assert_true(host.multiplayer.get_peers().is_empty(), "still building")
+	shake.report_loaded(4)
+	await wait_until(func() -> bool: return host.get("registry").entries.size() == 2, TIMEOUT_SECONDS)
+	assert_signal_emitted_with_parameters(host, "joined_late", [client.multiplayer.get_unique_id()])
+	assert_true(client.get("is_started"))
+
+
+func test_a_newcomer_gets_the_next_level_when_the_host_went_on() -> void:
+	var game: Dictionary = {"serial": 4, "level": 12, "story": []}
+	var host: Node = _running_host(func() -> Dictionary: return game)
+	var client: Node = _new_end()
+	var shake: JoinHandshake = client.get("handshake") as JoinHandshake
+	client.call("join", "127.0.0.1", PORT)
+	await wait_for_signal(shake.game_offered, TIMEOUT_SECONDS)
+	game["serial"] = 5
+	game["level"] = 13
+	shake.report_loaded(4)
+	watch_signals(shake)
+	await wait_for_signal(shake.game_offered, TIMEOUT_SECONDS)
+	assert_signal_emitted_with_parameters(shake, "game_offered", [{"serial": 5, "level": 13, "story": []}])
+	assert_true(host.multiplayer.get_peers().is_empty())
+	shake.report_loaded(5)
+	await wait_until(func() -> bool: return host.multiplayer.get_peers().size() == 1, TIMEOUT_SECONDS)
+	assert_eq(host.multiplayer.get_peers().size(), 1)
+
+
+func test_whoever_comes_back_gets_their_character() -> void:
+	var host: Node = _new_end()
+	host.call("host", PORT)
+	var client: Node = _new_end()
+	client.call("join", "127.0.0.1", PORT)
+	await wait_until(func() -> bool: return client.get("registry").entries.size() == 2, TIMEOUT_SECONDS)
+	client.call("choose_character", 3)
+	client.call("set_ready", true)
+	await wait_until(func() -> bool: return host.get("registry").can_start(), TIMEOUT_SECONDS)
+	host.call("start_game")
+	(host.get("handshake") as JoinHandshake).describe_game = func() -> Dictionary: return {"serial": 1, "level": 12, "story": []}
+	await wait_seconds(0.2)
+	client.call("leave")
+	await wait_until(func() -> bool: return host.get("registry").entries.size() == 1, TIMEOUT_SECONDS)
+	var shake: JoinHandshake = client.get("handshake") as JoinHandshake
+	client.call("join", "127.0.0.1", PORT)
+	await wait_for_signal(shake.game_offered, TIMEOUT_SECONDS)
+	shake.report_loaded(1)
+	await wait_until(func() -> bool: return host.get("registry").entries.size() == 2, TIMEOUT_SECONDS)
+	assert_eq(host.get("registry").owner_of(3), client.multiplayer.get_unique_id())
+
+
+func test_another_version_is_told_so() -> void:
+	var host: Node = _new_end()
+	(host.get("handshake") as JoinHandshake).version = "2026-12-23 abc1234"
+	host.call("host", PORT)
+	var client: Node = _new_end()
+	(client.get("handshake") as JoinHandshake).version = "2026-12-01 fff0000"
+	watch_signals(client)
+	client.call("join", "127.0.0.1", PORT)
+	await wait_for_signal(client.rejected, TIMEOUT_SECONDS)
+	assert_signal_emitted_with_parameters(client, "rejected", ["MSG_OTHER_VERSION"])
+
+
 func test_a_fifth_player_is_told_the_game_is_full() -> void:
 	var host: Node = _new_end()
 	host.call("host", PORT)

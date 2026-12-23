@@ -18,6 +18,8 @@ const COVERED_FRAMES: int = 4
 @export var container: Node
 
 var is_loading: bool = false
+## Counts the levels put in place on this peer: a newcomer's level is compared with it (JoinHandshake).
+var serial: int = 0
 
 var _path: String = ""
 ## Host only: peers that have not finished the current step.
@@ -63,6 +65,7 @@ func show_level(scene: PackedScene) -> void:
 	if old != null:
 		container.remove_child(old)
 		old.queue_free()
+	serial += 1
 	var level: Node = scene.instantiate()
 	level.name = "Level"
 	container.add_child(level)

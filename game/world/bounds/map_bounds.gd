@@ -19,6 +19,12 @@ const CHECK_EVERY: float = 0.25
 const GRACE_SECONDS: float = 2.0
 ## Nothing is judged this long after the level appears (bodies are still being moved to the spawn).
 const START_QUIET_SECONDS: float = 1.0
+## How far "I am stuck" and a freed body are moved at the least, and how often one may ask for it.
+const UNSTUCK_STEP: float = 0.8
+const SAFETY_AWAY: float = 12.0
+const UNSTUCK_EVERY: float = 10.0
+const MSG_UNSTUCK_WAIT: String = "MSG_UNSTUCK_WAIT"
+const MSG_UNSTUCK_NOT_NOW: String = "MSG_UNSTUCK_NOT_NOW"
 ## Inside solid geometry this long = stuck.
 const EMBEDDED_SECONDS: float = 2.0
 ## Remembered safe spots keep this far from the wall, from each other, and this many are kept.
@@ -55,6 +61,8 @@ var _push_age: Dictionary[int, float] = {}
 var _anchor: Dictionary[int, Vector3] = {}
 var _anchor_time: Dictionary[int, float] = {}
 var _push_clock: float = 0.0
+## Host, by peer id: when they may say "I am stuck" again (ticks, ms).
+var _unstuck_again: Dictionary[int, int] = {}
 var _hint: CanvasLayer
 var _hint_shade: ColorRect
 var _hint_label: Label
@@ -106,6 +114,11 @@ func edge_distance(point: Vector3) -> float:
 
 func is_out(point: Vector3) -> bool:
 	return point.y < config.kill_y or not contains(point) or config.is_deadly(point)
+
+
+## On the map, dry and not over an abyss: a body may be put down here.
+func is_safe_place(point: Vector3) -> bool:
+	return not is_out(point) and deep_water_at(point) == null
 
 
 func deep_water_at(point: Vector3) -> MapWaterZone:
@@ -251,7 +264,7 @@ func _watch_players(passed: float) -> void:
 			if not driven.is_empty():
 				_remember(id, driven.back() as Vector3)
 			_seen[id] = player.global_position
-		if _grace.has(id) or player.is_dead or ride != null or player.is_riding() or player.hiding.is_in_spot() or player.is_climbing or player.carrier != null:
+		if _grace.has(id) or player.is_dead or ride != null or player.is_riding() or player.hiding.is_in_spot() or player.is_climbing or player.carrier != null or player.is_asleep:
 			_anchor.erase(peer)
 			_embedded.erase(id)
 			continue
@@ -265,7 +278,7 @@ func _watch_players(passed: float) -> void:
 		elif zone != null:
 			_return_player(player, MSG_WATER, zone.return_to if zone.has_return_point else _safe_spot(player, 0.0))
 		elif _stuck_inside(player, id, passed) or _stuck_pushing(player, peer, passed):
-			_return_player(player, MSG_STUCK, _safe_spot(player, SAFE_SPACING * 0.75))
+			_return_player(player, MSG_STUCK, _way_out(player))
 		elif _is_safe_footing(at, SAFE_EDGE) and player.fits_at(at):
 			_remember(id, at)
 
@@ -277,9 +290,23 @@ func _return_player(player: Player, message_key: String, to: Vector3) -> void:
 	_grace[player.get_instance_id()] = GRACE_SECONDS
 	_anchor.erase(peer)
 	_embedded.erase(player.get_instance_id())
+	Arrivals.moved(player, to)
 	player.respawn.rpc_id(peer, to)
 	player.show_message(message_key)
 	returned.emit(player, message_key)
+
+
+## Host, developer mode: whoever cannot die goes back to the last safe place some steps away.
+func bring_to_safety(player: Player) -> void:
+	var ride: Vehicle = Vehicle.of_peer(player.get_multiplayer_authority(), get_tree())
+	if ride != null:
+		ride.release_rider(player.get_multiplayer_authority())
+	_return_player(player, MSG_STUCK, _safe_spot(player, SAFETY_AWAY))
+
+
+## Out of where they are stuck: the nearest free ground, else the last safe place they walked over.
+func _way_out(player: Player) -> Vector3:
+	return FreeSpot.beside(player, player.global_position, UNSTUCK_STEP, _safe_spot(player, SAFE_SPACING * 0.75))
 
 
 ## The newest remembered spot at least `away` metres from the body, else where the level starts.
@@ -339,7 +366,8 @@ func _stuck_inside(player: Player, id: int, passed: float) -> bool:
 		# Doors and vehicles move and push bodies themselves.
 		if found is StaticBody3D and not found is AnimatableBody3D:
 			inside = true
-	if not inside:
+	# A hollow model (a pillar of the petrol station) touches nothing in its middle.
+	if not inside and not FreeSpot.is_inside_a_model(player, player.global_position):
 		_embedded.erase(id)
 		return false
 	_embedded[id] = float(_embedded.get(id, 0.0)) + passed
@@ -358,6 +386,44 @@ func _stuck_pushing(player: Player, peer: int, passed: float) -> bool:
 		return false
 	_anchor_time[peer] += passed
 	return _anchor_time[peer] >= config.stuck_seconds and is_wedged(player)
+
+
+## "I am stuck" in the pause menu of this peer.
+func ask_unstuck() -> void:
+	_request_unstuck.rpc_id(1)
+
+
+## Host: whoever says they are stuck is put on the nearest free ground, on the same side of the walls, so it is no way
+## to skip ahead. Not in somebody's hands, dead, asleep, hidden or in a scene, and not again at once.
+@rpc("any_peer", "call_local", "reliable")
+func _request_unstuck() -> void:
+	if not multiplayer.is_server():
+		return
+	var peer: int = multiplayer.get_remote_sender_id()
+	for node: Node in _mine(&"players"):
+		var player: Player = node as Player
+		if player == null or player.get_multiplayer_authority() != peer:
+			continue
+		if not may_be_freed(player):
+			player.show_message(MSG_UNSTUCK_NOT_NOW)
+		elif Time.get_ticks_msec() < int(_unstuck_again.get(peer, 0)):
+			player.show_message(MSG_UNSTUCK_WAIT)
+		else:
+			_unstuck_again[peer] = Time.get_ticks_msec() + int(UNSTUCK_EVERY * 1000.0)
+			var ride: Vehicle = Vehicle.of_peer(peer, get_tree())
+			if ride != null:
+				ride.release_rider(peer)
+			_return_player(player, MSG_STUCK, _way_out(player))
+		return
+
+
+func may_be_freed(player: Player) -> bool:
+	if player.is_dead or player.carrier != null or player.is_asleep or player.hiding.is_in_spot() or CutscenePlayer.is_any_running():
+		return false
+	if DeathDirector.current != null and DeathDirector.current.is_going_back():
+		return false
+	var ride: Vehicle = Vehicle.of_peer(player.get_multiplayer_authority(), get_tree())
+	return ride == null or ride.can_exit()
 
 
 ## Walking into a wall or a dead end is not being stuck: every direction has to be shut, or there is no ground.

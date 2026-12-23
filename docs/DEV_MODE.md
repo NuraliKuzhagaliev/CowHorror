@@ -1,7 +1,25 @@
-# Developer mode (free camera)
+# Developer mode (free camera, jumps, immortality)
 
-Only in development builds (the editor, or a debug export): `OS.is_debug_build()`. A release build for players has
-no such mode. Code: `core/dev_fly_cam.gd`, started by `core/main.gd`.
+| Where | How |
+|---|---|
+| The released game | only when it is started with `-- --dev`: double-click `CowHorror_dev.bat` |
+| Development builds (the editor, a debug export) | always; with `-- --dev` the line with the keys is shown too |
+
+`CowHorror_dev.bat` (`tools/release/CowHorror_dev.bat`) stands next to `CowHorror.bat`, beside the `CowHorror` folder. It does not
+look for updates: start `CowHorror.bat` once first to get the newest build. Nothing inside the game, and no other player, can
+switch the mode on. Code: `core/dev_mode.gd`.
+
+## F6: the panel
+
+Jumps to every chapter, map and checkpoint, and "Nobody dies" (whoever would have died is put back where they last stood
+safely). In a game with friends only the host can use it, and everybody goes along. F6 or Esc closes it. It needs a running game:
+press Play first.
+
+A jump to a checkpoint makes the save up on the spot (`core/dev_jumps.gd`): the story goes on from there, but what the team
+would have carried, bought or filmed on the way is missing, and starting items lie at the start of the map. Such a jump
+overwrites Continue at the next checkpoint, as playing does. `tools/qa` scenario `dev_jumps` tries them all.
+
+## F4: the free camera
 
 | Key | What it does |
 |---|---|
@@ -16,4 +34,6 @@ no such mode. Code: `core/dev_fly_cam.gd`, started by `core/main.gd`.
 
 The camera passes through walls and ground (no collision). Only you see it: in a game with friends the others
 keep playing and see your body standing still. Esc frees the mouse as everywhere; the camera looks only while it
-is captured. Tests: `tests/test_dev_fly_cam.gd`. A picture from the real game: `tools/maps/fly_view.tscn`.
+is captured. F3 shows the numbers (frame rate, position). Code: `core/dev_fly_cam.gd`.
+
+Tests: `tests/test_dev_fly_cam.gd`, `tests/test_dev_mode.gd`. A picture from the real game: `tools/maps/fly_view.tscn`.

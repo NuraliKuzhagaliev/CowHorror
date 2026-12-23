@@ -6,8 +6,6 @@
 [ext_resource type="Script" path="res://game/interaction/interactable.gd" id="3_0psug"]
 [ext_resource type="PackedScene" path="res://game/interaction/door.tscn" id="4_hrvvi"]
 [ext_resource type="Script" path="res://game/interaction/light_switch.gd" id="5_2roq2"]
-[ext_resource type="AudioStream" path="res://assets/audio/sfx/test_beep_placeholder.wav" id="6_fk1xc"]
-[ext_resource type="Script" path="res://game/interaction/test_beeper.gd" id="7_6fwow"]
 
 [ext_resource type="PackedScene" path="res://game/items/world_item.tscn" id="item_scene"]
 [ext_resource type="Resource" path="res://game/items/data/flashlight.tres" id="item_flashlight"]
@@ -376,12 +374,6 @@ mesh = SubResource("switch_button_mesh")
 [node name="Interactable" type="Node" parent="LightSwitch" unique_id=2066183036]
 script = ExtResource("3_0psug")
 prompt_key = "PROMPT_SWITCH"
-
-[node name="TestBeeper" type="AudioStreamPlayer3D" parent="." unique_id=2008473886]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, 1.2, 6)
-stream = ExtResource("6_fk1xc")
-unit_size = 4.0
-script = ExtResource("7_6fwow")
 
 [node name="MonsterDummy" type="MeshInstance3D" parent="." unique_id=1244074148 groups=["monsters"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 1.1, -10)

@@ -38,6 +38,16 @@ static func create(of: Player, head: Node3D) -> PocketLight:
 func _ready() -> void:
 	shadow_enabled = false
 	visible = false
+	multiplayer.peer_connected.connect(_tell_newcomer)
+
+
+## Owner: the same as Flashlight does for somebody who came into the running game.
+func _tell_newcomer(peer_id: int) -> void:
+	if not is_multiplayer_authority():
+		return
+	await get_tree().create_timer(Flashlight.NEWCOMER_SECONDS).timeout
+	if is_inside_tree() and kind != Kind.NONE and multiplayer.get_peers().has(peer_id):
+		_apply_kind.rpc_id(peer_id, kind)
 
 
 func _process(delta: float) -> void:
