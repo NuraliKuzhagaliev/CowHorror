@@ -30,7 +30,6 @@ N2_MSG_ALL_IN,Everybody get in the car!,Все в машину!
 N2_BARK_STALL,Somebody lived here. Not long ago.,Здесь кто-то жил. Недавно.
 N2_BARK_FARMER,He is awake. Hide!,Он проснулся. Прячьтесь!
 N2_BARK_PART,One part done.,Одна деталь на месте.
-N2_BARK_GUN,A shotgun. And shells.,Ружьё. И патроны.
 N2_BARK_START2,It runs! Everybody in!,Завёлся! Все в машину!
 N2_GRP_001_S,A farm. Maybe someone is here.,"Ферма. Может, здесь кто-то есть."
 N2_GRP_001_G,A farm. Maybe someone is here.,"Ферма. Может, здесь кто-то есть."
@@ -53,7 +52,6 @@ N2_OBJ_DRIVE,Drive. Do not stop.,Ехать. Не останавливаться
 N2_OBJ_ROAD,Follow the road to the village.,Ехать по дороге к деревне.
 N2_HINT_TITLE,A thought,Мысль
 N2_HINT_DARK,It is dark. The flashlight helps.,Темно. Поможет фонарик.
-N2_HINT_GUN,Something in the cab could stun her.,"В кабине может найтись то, что её оглушит."
 N2_HINT_GATE,The gate will not open. Ram it with speed.,Ворота не открыть. Выбейте их скоростью.
 N2_HINT_START,Everything is in. Turn the key.,Всё на месте. Поверните ключ.
 N2_NOTE_CAR_TITLE,The UAZ,УАЗ
@@ -139,7 +137,6 @@ F2_GRP_IN_WHEEL,The wheel holds.,Колесо держится.
 F2_GRP_IN_BELT,The belt is on.,Ремень надет.
 F2_GRP_IN_KEYS,The key turns.,Ключ поворачивается.
 F2_GRP_FRIEND,It is Arman. He is dead. These are the wounds of an animal.,Это Арман. Он мёртв. Раны как от зверя.
-F2_GRP_FRIEND_CAGE,"Somebody is lying there, torn open. It is Arman.","Там кто-то лежит, весь разорванный. Это Арман."
 F2_GRP_RUNS,It runs! Get in!,Завелась! Садитесь!
 F2_GRP_STALLED,"No, no, not now! Look behind us!","Нет, нет, только не сейчас! Сзади!"
 F2_MSG_DRIVE,It caught. Drive!,Завелось. Гони!
@@ -166,3 +163,7 @@ F2_MSG_KEY_TAKEN,You have the key. Back to the truck!,Ключ у вас. Наз
 F2_GRP_KEY_GONE,"The key was in the lock. Now it rings on his belt.","Ключ был в замке. Теперь он звенит у него на поясе."
 F2_HINT_VENT,"There is a grate low in the west wall of the basement. Behind it is a way out, but only crouched.","Внизу западной стены подвала есть решётка. За ней выход, но пройти можно только пригнувшись."
 F2_HINT_KEY_BACK,"His ring of keys hangs at his back. Come from behind while he looks at a cage, carries somebody or crawls. Sometimes he leaves it in his den underground.","Связка висит у него за спиной. Подойдите сзади, пока он смотрит на клетку, несёт кого-то или ползёт. Иногда он оставляет её в своём логове под землёй."
+F2_DREAM_HINT_BRIDGE,This is a dream. Go to the tall fire before it burns down.,"Это сон. Идите к высокому огню, пока он не догорел."
+F2_DREAM_HINT_HOUSE,This is a dream. Go to the door with the light. Do not look back.,"Это сон. Идите к двери, из-под которой свет. Не оглядывайтесь."
+F2_DREAM_HINT_FIELD,This is a dream. Walk towards the bell and the light. Do not run.,Это сон. Идите на колокольчик и на свет. Не бегите.
+F2_DREAM_HINT_TREE,This is a dream. Find the camera with the red lamp. Look round: it stops when you see it.,"Это сон. Найдите камеру с красной лампой. Оглядывайтесь: оно стоит, пока вы на него смотрите."

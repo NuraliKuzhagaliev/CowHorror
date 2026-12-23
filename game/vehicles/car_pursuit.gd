@@ -145,11 +145,6 @@ func _release_fuel_floor() -> void:
 		vehicle.fuel.floor_litres = 0.0
 
 
-## A shotgun shot hit the pursuer: she falls back 15 m and shrugs the next shot off for 4 s. True when it counted.
-func shot_hit() -> bool:
-	return running and model.shot_hit()
-
-
 ## A flare hit the pursuer: it falls back 40 m (not again while it is flare-immune). True when it counted.
 func flare_hit() -> bool:
 	return running and model.flare_hit()

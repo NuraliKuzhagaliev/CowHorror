@@ -1,5 +1,5 @@
 extends GutTest
-## Pure rules of vehicles, fuel, seat actions, shotgun and repair (docs/story/NEW_MECHANICS.md M9-M13).
+## Pure rules of vehicles, fuel, seat actions and repair (docs/story/NEW_MECHANICS.md M9-M13).
 
 
 func test_burn_by_surface_and_idle() -> void:
@@ -83,64 +83,10 @@ func test_fuel_tank_burn_floor_and_emptied() -> void:
 	assert_almost_eq(tank.litres, 0.55, 0.0001)
 
 
-func test_shotgun_numbers_and_spread() -> void:
-	assert_eq(ShotgunRules.spread_multiplier(false, false, false), 1.0)
-	assert_eq(ShotgunRules.spread_multiplier(true, false, false), 1.5)
-	assert_almost_eq(ShotgunRules.spread_multiplier(false, true, false), 1.3, 0.0001)
-	assert_eq(ShotgunRules.spread_multiplier(false, true, true), 1.3 * 2.0)
-	assert_false(ShotgunRules.counts_as_hit(2))
-	assert_true(ShotgunRules.counts_as_hit(3))
-
-
-func test_pellets_stay_in_the_cone() -> void:
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = 5
-	var forward: Vector3 = Vector3(0.3, 0.1, -1.0).normalized()
-	for spread: float in [1.0, 1.5, 2.6]:
-		var dirs: Array[Vector3] = ShotgunRules.pellet_directions(forward, spread, rng)
-		assert_eq(dirs.size(), ShotgunTool.PELLETS)
-		var limit: float = deg_to_rad(ShotgunTool.SPREAD_DEG * spread) + 0.0001
-		for dir: Vector3 in dirs:
-			assert_lte(dir.angle_to(forward), limit)
-			assert_almost_eq(dir.length(), 1.0, 0.0001)
-
-
-func test_a_straight_shot_at_25_m_puts_three_pellets_on_a_cow_sized_target() -> void:
-	# A 2 m wide target at 12 m: half-angle 4.7 deg > 3.5 deg cone, so every pellet hits (statistics over many shots).
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = 11
-	var hits_3: int = 0
-	for shot: int in 200:
-		var on: int = 0
-		for dir: Vector3 in ShotgunRules.pellet_directions(Vector3(0, 0, -1), 1.0, rng):
-			if absf(dir.x / -dir.z * 12.0) <= 1.0 and absf(dir.y / -dir.z * 12.0) <= 1.0:
-				on += 1
-		if ShotgunRules.counts_as_hit(on):
-			hits_3 += 1
-	assert_eq(hits_3, 200, "a cow at 12 m is always hit")
-
-
-func test_recoil_recovers_in_point_three_seconds() -> void:
-	assert_almost_eq(ShotgunRules.recoil_left(0.0), deg_to_rad(5.0), 0.0001)
-	assert_eq(ShotgunRules.recoil_left(0.3), 0.0)
-	assert_almost_eq(ShotgunRules.recoil_left(0.15), deg_to_rad(2.5), 0.0001)
-	assert_almost_eq(ShotgunRules.muzzle_from_vehicle(Vector3.ZERO, Vector3.RIGHT, -1.0).x, -1.2, 0.0001)
-
-
 func test_repair_assist_halves_only_for_two_holders() -> void:
 	assert_eq(RepairPoint.seconds_for(6.0, true, 1), 6.0)
 	assert_eq(RepairPoint.seconds_for(6.0, true, 2), 3.0)
 	assert_eq(RepairPoint.seconds_for(6.0, false, 2), 6.0)
-
-
-func test_chase_model_shot_hit_falls_back_15_m_and_has_a_4_s_immunity() -> void:
-	var model: Ch5ChaseModel = Ch5ChaseModel.new()
-	assert_true(model.shot_hit())
-	assert_eq(model.retreat_left, 15.0)
-	assert_false(model.shot_hit(), "immune")
-	for tick: int in 250:
-		model.step(1.0 / 60.0, 100.0, 15.0)
-	assert_true(model.shot_hit(), "4 s later it counts again")
 
 
 func test_every_translation_key_of_the_package_exists_in_both_languages() -> void:
@@ -153,14 +99,14 @@ func test_every_translation_key_of_the_package_exists_in_both_languages() -> voi
 			if row.size() >= 3:
 				keys[row[0]] = row[1] != "" and row[2] != ""
 	var used: Array[String] = []
-	for path: String in ["res://game/vehicles", "res://game/fuel", "res://game/weapons", "res://game/repair", "res://ui/vehicle"]:
+	for path: String in ["res://game/vehicles", "res://game/fuel", "res://game/repair", "res://ui/vehicle"]:
 		for file: String in DirAccess.get_files_at(path):
 			if file.ends_with(".gd"):
 				var text: String = FileAccess.get_file_as_string("%s/%s" % [path, file])
-				var scan: RegEx = RegEx.create_from_string("\"((?:VEH|FUEL|GUN|PROMPT|MSG)_[A-Z_]+)\"")
+				var scan: RegEx = RegEx.create_from_string("\"((?:VEH|FUEL|PROMPT|MSG)_[A-Z_]+)\"")
 				for found: RegExMatch in scan.search_all(text):
 					used.append(found.get_string(1))
-	for item: String in ["shotgun", "shell", "petrol_can_small", "canister_empty", "hose", "jack", "lug_wrench", "uaz_wheel", "rotor"]:
+	for item: String in ["petrol_can_small", "canister_empty", "hose", "jack", "lug_wrench", "uaz_wheel", "rotor"]:
 		used.append((load("res://game/items/data/%s.tres" % item) as ItemData).name_key)
 	assert_gt(used.size(), 20)
 	for key: String in used:

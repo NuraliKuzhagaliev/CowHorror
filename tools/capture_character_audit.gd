@@ -22,7 +22,6 @@ const STATES: Array[Dictionary] = [
 	{"name": "07_flashlight_up", "light": true, "pitch": 30.0},
 	{"name": "08_bottle", "item": "bottle"},
 	{"name": "09_bottle_walk", "item": "bottle", "speed": 3.74},
-	{"name": "10_shotgun", "item": "shotgun"},
 	{"name": "11_camcorder", "item": "camcorder"},
 	{"name": "12_canister", "item": "canister"},
 	{"name": "13_walkie_light", "item": "walkie_talkie", "light": true},

@@ -80,7 +80,6 @@ const ATTACK_TIMELINE: Array[Dictionary] = [
 const REWARDS: Array[Dictionary] = [
 	{"item": "flare_pistol", "count": 1},
 	{"item": "flare_round", "count": 2},
-	{"item": "shell", "count": 4},
 ]
 
 const SCENE_TO_N4: StringName = &"n3_to_n4"
@@ -124,11 +123,6 @@ static func uaz_is_target(uaz: Vector3) -> bool:
 ## True while the scripted attack must not harm any player (until t27).
 static func attack_is_safe(seconds: float) -> bool:
 	return seconds < ATTACK_SAFE_UNTIL
-
-
-## Shells the team carries into chapter 4: those found (not consumed) in the level.
-static func shells_after(carried_or_lying: int) -> int:
-	return maxi(carried_or_lying, 0)
 
 
 ## The hint ladder rung (0 = none, 1..3) after `seconds` without fuel progress.

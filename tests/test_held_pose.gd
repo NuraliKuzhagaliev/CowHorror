@@ -23,7 +23,7 @@ func test_the_hands_follow_the_turning_but_only_part_of_the_tilt() -> void:
 
 
 func test_a_held_item_stays_in_front_of_the_body_and_above_the_knees() -> void:
-	for kind: StringName in [&"bottle", &"flashlight", &"shotgun", &"phone", &"camcorder"]:
+	for kind: StringName in [&"bottle", &"flashlight", &"phone", &"camcorder"]:
 		var grip: ItemGrip = _grip(kind)
 		for pitch: float in [-80.0, -30.0, 0.0, 45.0]:
 			var view: Transform3D = _view(pitch)
@@ -40,7 +40,7 @@ func test_the_item_palm_point_lands_on_the_palm() -> void:
 	assert_almost_eq((item * grip.palm).distance_to(frame.origin), 0.0, 0.0001)
 
 
-func test_a_torch_or_a_gun_points_where_the_eyes_look_a_bottle_stays_upright() -> void:
+func test_a_torch_points_where_the_eyes_look_a_bottle_stays_upright() -> void:
 	var view: Transform3D = _view(40.0, 0.0)
 	var torch: Transform3D = HeldPose.palm_frame(view, _grip(&"flashlight"), RigMeasure.RIGHT, 0.0)
 	assert_almost_eq((-torch.basis.z).angle_to(-view.basis.z), 0.0, 0.01, "the torch aims with the look")

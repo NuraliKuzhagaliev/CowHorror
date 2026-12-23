@@ -269,11 +269,11 @@ func test_the_third_time_is_a_short_scare() -> void:
 	assert_false(is_instance_valid(choke), "a checkpoint raises them: no second body")
 
 
-func test_a_shot_saves_them_only_before_the_neck_breaks() -> void:
+func test_a_flare_saves_them_only_before_the_neck_breaks() -> void:
 	var choke: FarmChoke = _last_catch(_player)
 	_jump_to(choke, FarmChoke.Stage.CHOKE, 0.2)
 	await wait_seconds(0.2)
-	_farmer.on_shot(_farmer.global_position + Vector3(0.0, 0.0, 5.0))
+	_farmer.on_stunned(3.0)
 	await wait_process_frames(2)
 	assert_false(_level.carry.is_on())
 	assert_false(_player.is_dead)
@@ -297,7 +297,7 @@ func test_every_height_of_him_can_be_shot_at() -> void:
 		assert_eq(Inventory.stunnable_of(hit.get("collider") as Node), _farmer, "at %.1f m" % height)
 	_farmer.on_stunned(3.0)
 	await wait_physics_frames(3)
-	assert_false(_level.carry.is_on(), "what the flare and the shotgun really do")
+	assert_false(_level.carry.is_on(), "what the flare really does")
 	assert_false(_player.is_dead)
 	assert_false(is_instance_valid(choke))
 
@@ -320,11 +320,11 @@ func test_another_hunter_does_not_take_them_out_of_his_hand() -> void:
 	assert_true(_level.carry.is_choking())
 
 
-func test_after_the_neck_a_shot_only_makes_him_drop_the_body() -> void:
+func test_after_the_neck_a_flare_only_makes_him_drop_the_body() -> void:
 	var choke: FarmChoke = _last_catch(_player)
 	_jump_to(choke, FarmChoke.Stage.SNAP, FarmChoke.SNAP_AT + 0.02)
 	await wait_physics_frames(2)
-	_farmer.on_shot(_farmer.global_position + Vector3(0.0, 0.0, 5.0))
+	_farmer.on_stunned(3.0)
 	assert_true(_player.is_dead)
 	assert_false(_level.carry.is_on())
 	assert_false(_level.cages.catches.has(1), "raised at once, they start from nothing")
@@ -349,10 +349,10 @@ func test_a_friend_who_leaves_in_his_hand_takes_the_scene_with_them() -> void:
 	assert_eq(_farmer.state, Zorka.State.PATROL)
 
 
-func test_a_shot_makes_him_drop_whom_he_carries() -> void:
+func test_a_flare_makes_him_drop_whom_he_carries() -> void:
 	_farmer._catch(_player)
 	await wait_seconds(FarmCarry.SCREAM_SECONDS + FarmCarry.GRAB_SECONDS + 0.5)
-	_farmer.on_shot(_farmer.global_position + Vector3(0.0, 0.0, 5.0))
+	_farmer.on_stunned(3.0)
 	assert_false(_level.carry.is_on())
 	assert_null(_player.carrier)
 	assert_false(_player.input_locked)

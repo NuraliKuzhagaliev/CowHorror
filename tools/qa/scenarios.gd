@@ -1643,13 +1643,22 @@ func farm_cage() -> void:
 	await bot.wait(0.3)
 	bot.shot("in_the_cage")
 	bot.log_("cage: at %s held %s" % [bot._where(), cages.is_held(1)])
+	# Whoever is put in there dreams; the dreams have their own checks.
+	cages.dreams.wake(1)
+	await bot.wait_for(func() -> bool: return not bot.player().is_asleep, 10.0, "awake")
 	await _farm_use("pry", Vector3(12.6, 1.1, -69.75), func() -> bool: return not cages.is_held(1), FarmCages.PRY_SECONDS + 4.0)
 	await bot.wait(1.0)
 	var out: bool = await bot.go([Vector3(12.6, 0.0, -70.4), Vector3(12.6, 0.0, -68.6), Vector3(14.0, 0.0, -67.0)], 0.5, false, Callable(), 5.0)
 	bot.shot("out_of_the_cage")
-	bot.look_at_point(Vector3(11.2, 0.25, -65.4))
-	await bot.go([Vector3(12.9, 0.0, -66.4)], 0.5, false, Callable(), 4.0)
-	await _farm_use("sack", Vector3(11.2, 0.25, -65.4), func() -> bool: return story.body_found, 1.0)
+	# Arman lies in the open calf pen of the cowshed: from the aisle, over the trough.
+	var chest: Vector3 = (bot.level().get(&"arman") as ArmanRemains).body.bone_position(&"chest")
+	bot.teleport(Vector3(38.2, 0.1, -9.0))
+	bot.look_at_point(chest)
+	await bot.wait(0.5)
+	bot.shot("arman_from_the_aisle")
+	await bot.go([Vector3(37.5, 0.0, -6.8)], 0.4, false, Callable(), 6.0)
+	await _farm_use("arman", chest, func() -> bool: return story.body_found, 1.0)
+	bot.shot("arman_in_the_pen")
 	bot.log_("out %s, body found %s" % [out, story.body_found])
 
 

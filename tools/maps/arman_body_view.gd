@@ -1,5 +1,5 @@
 extends Node
-## Frames of Arman's body in the barn (ArmanRemains), lit by a lamp at the eye like a torch. Not shipped.
+## Frames of Arman's body in the calf pen (ArmanRemains), lit by a lamp at the eye like a torch. Not shipped.
 ## godot --path . --resolution 1280x720 res://tools/maps/arman_body_view.tscn -- OUT_PREFIX
 
 const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")

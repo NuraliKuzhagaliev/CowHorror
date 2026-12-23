@@ -32,8 +32,6 @@ var vehicle: Vehicle
 var done: Dictionary = {}
 var running: bool = false
 var points: Dictionary[int, RepairPoint] = {}
-var shotgun: WorldItem
-var shells: Array[WorldItem] = []
 
 var _b: GrayBuilder
 var _level: Node3D
@@ -46,7 +44,6 @@ func build(level: Node3D, builder: GrayBuilder) -> void:
 	_build_vehicle()
 	_build_fx()
 	_build_points()
-	_stash_cab()
 	_refresh()
 
 
@@ -103,17 +100,6 @@ func _build_points() -> void:
 		_level.add_child(point)
 		point.completed.connect(_on_point_completed.bind(step))
 		points[step] = point
-
-
-## The shotgun with two shells in it and four loose shells wait under the rear seat (the rear window pad, hold 2 s).
-func _stash_cab() -> void:
-	var at: Vector3 = _world(Vector3(1.0, 0.8, 1.2))
-	shotgun = ShotgunState.place(_level, "Shotgun", at, 2)
-	vehicle.stash_in_cabin(shotgun)
-	for index: int in 4:
-		var shell: WorldItem = _b.item("Shell%d" % index, N2Items.data("shell"), at + Vector3(0.1 * index, 0.0, 0.0))
-		shells.append(shell)
-		vehicle.stash_in_cabin(shell)
 
 
 # ---- rules (host) ----------------------------------------------------------------------------------

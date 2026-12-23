@@ -82,20 +82,6 @@ func test_a_mixed_strip_gives_up_only_on_the_road() -> void:
 	assert_signal_emitted(pursuit, "gave_up")
 
 
-func test_a_shot_throws_her_back_15_m_and_a_second_one_inside_4_s_does_nothing() -> void:
-	var made: Array = _setup(&"grass")
-	var car: Vehicle = made[0] as Vehicle
-	var pursuit: CarPursuit = made[2] as CarPursuit
-	_drive(car, pursuit, 11.1, 3.0)
-	var before: float = pursuit.model.gap(pursuit.odometer)
-	assert_true(pursuit.shot_hit())
-	assert_false(pursuit.shot_hit(), "immune")
-	_drive(car, pursuit, 11.1, 1.0)
-	assert_gt(pursuit.model.gap(pursuit.odometer), before + 10.0)
-	_drive(car, pursuit, 11.1, 4.0)
-	assert_true(pursuit.shot_hit(), "4 s later it counts")
-
-
 func test_the_pursuit_keeps_the_last_drops_in_the_tank_and_lets_go_afterwards() -> void:
 	var made: Array = _setup(&"grass")
 	var car: Vehicle = made[0] as Vehicle

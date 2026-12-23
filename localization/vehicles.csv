@@ -31,8 +31,6 @@ FUEL_MSG_DRY,Nothing left to siphon.,Сливать больше нечего.
 FUEL_ITEM_PETROL_CAN,Can of petrol,Бидон с бензином
 FUEL_ITEM_CANISTER_EMPTY,Empty canister,Пустая канистра
 FUEL_ITEM_HOSE,Hose,Шланг
-GUN_ITEM_SHOTGUN,Shotgun,Двустволка
-GUN_ITEM_SHELL,Shotgun shell,Патрон 12 калибра
 MSG_BIKES_BROKEN,"The bikes are broken. Go on foot.","Велосипеды сломаны, идите пешком"
 PROMPT_TYRE_TAPE,"Hold: tape over the holes","Держать: заклеить проколы скотчем"
 PROMPT_TYRE_LIGHTER,"Hold: melt the tape on with the lighter","Держать: приплавить скотч зажигалкой"

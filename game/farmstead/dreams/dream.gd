@@ -2,9 +2,10 @@ class_name Dream
 extends Node3D
 ## One dream, on the sleeper's own machine: the world far below the farm, the sleeper's second body, the sky that breaks,
 ## and the rules of what frightens and what kills. The host says how hard the sleeper is being woken (`set_pressure`) and
-## when the dream ends; the dream says when the sleeper died in it (`died`).
+## when the dream ends; the dream says when the sleeper died in it (`died`) or found the way out of it (`found`: DreamGoal).
 
 signal died(reason: StringName)
+signal found
 
 ## Far below everything: the farm's lights and sounds do not reach here.
 const PLACE: Vector3 = Vector3(0.0, -720.0, 0.0)
@@ -26,6 +27,10 @@ const LEAN_HOLDS: float = 2.6
 const LEAN_TEASE: float = 0.1
 const EYES_OPEN: float = 1.4
 const EYES_SHUT: float = 0.7
+const HINT_SECONDS: float = 7.0
+## Of the height of the picture, which is drawn small and enlarged.
+const HINT_SIZE: float = 0.036
+const HINT_FOOT: float = 0.1
 
 var theme: StringName
 var pressure: float = 0.0
@@ -39,6 +44,7 @@ var walker: DreamWalker
 var friends: DreamFriends
 var scares: DreamScares
 var ears: DreamEars
+var goal: DreamGoal
 
 var _sky: ShaderMaterial
 var _shell: MeshInstance3D
@@ -49,6 +55,9 @@ var _sky_in: float = -1.0
 var _lean_in: float = LEAN_EVERY
 var _leaning: Tween
 var _flash: float = 0.0
+var _goal_in: float = DreamRules.GOAL_AFTER
+var _hint: Label
+var _saying: Tween
 
 
 static func create(theme_index: int, seed_value: int, characters: Array[int]) -> Dream:
@@ -92,6 +101,12 @@ func _people(characters: Array[int]) -> void:
 	scares.caught.connect(func() -> void: die(&"shadow"))
 	scares.happened.connect(_on_scare)
 	add_child(scares)
+	goal = DreamGoal.create(world, theme)
+	goal.set_physics_process(false)
+	goal.happened.connect(_on_scare)
+	goal.hint_wanted.connect(say)
+	goal.reached_end.connect(_on_way_out)
+	add_child(goal)
 
 
 func _build_sky() -> void:
@@ -132,6 +147,18 @@ func _build_screen() -> void:
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rect.material = _screen
 	layer.add_child(rect)
+	# The HUD is hidden in a dream: what has to be said is said here.
+	_hint = Label.new()
+	_hint.name = "Hint"
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE, Control.PRESET_MODE_MINSIZE)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.add_theme_color_override(&"font_outline_color", Color.BLACK)
+	_hint.add_theme_constant_override(&"outline_size", 4)
+	_hint.modulate.a = 0.0
+	layer.add_child(_hint)
 	add_child(layer)
 
 
@@ -143,6 +170,20 @@ func _ready() -> void:
 
 func _blink(from: float, to: float, seconds: float) -> void:
 	create_tween().tween_method(func(amount: float) -> void: _screen.set_shader_parameter(&"shut", amount), from, to, seconds)
+
+
+## A line of help at the foot of the picture, for a while.
+func say(key: String) -> void:
+	var height: float = get_viewport().get_visible_rect().size.y
+	_hint.add_theme_font_size_override(&"font_size", maxi(roundi(height * HINT_SIZE), 11))
+	_hint.offset_bottom = -height * HINT_FOOT
+	_hint.text = tr(key)
+	if _saying != null:
+		_saying.kill()
+	_saying = create_tween()
+	_saying.tween_property(_hint, "modulate:a", 1.0, 0.6)
+	_saying.tween_interval(HINT_SECONDS)
+	_saying.tween_property(_hint, "modulate:a", 0.0, 1.2)
 
 
 func set_pressure(value: float) -> void:
@@ -199,12 +240,36 @@ func _paint_sky() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if goal != null and not is_over:
+		_call_on(delta)
 	if pressure < LEAN_FROM or is_over or not is_realized:
 		return
 	_lean_in -= delta
 	if _lean_in <= 0.0:
 		_lean_in = LEAN_EVERY
 		lean(randf_range(LEAN.x, LEAN.y), 2.0)
+
+
+## The way out calls from the first moments on; its rules count once one knows that it is a dream.
+func _call_on(delta: float) -> void:
+	if _goal_in > 0.0:
+		_goal_in -= delta
+		if _goal_in <= 0.0:
+			goal.set_physics_process(true)
+			goal.begin()
+	goal.is_armed = is_realized
+	# Who is already on the way needs no friends to follow.
+	if goal.index > 0 and not is_realized:
+		friends.finish()
+	scares.tension = DreamRules.GOAL_TENSION * goal.index / (DreamRules.GOAL_MARKS - 1)
+
+
+## Out: the eyes shut, and the host is told.
+func _on_way_out() -> void:
+	if is_over:
+		return
+	fade_out()
+	found.emit()
 
 
 ## The world leans over about the sleeper and comes back.
@@ -257,11 +322,13 @@ func fade_out() -> void:
 	_blink(0.0, 1.0, EYES_SHUT)
 
 
-## The host did not believe the death (the pressure had fallen again): the dream goes on.
+## The host did not believe the death (the pressure had fallen again) or the way out: the dream goes on.
 func go_on() -> void:
 	is_over = false
 	walker.frozen = false
 	world.return_to_safe()
+	if goal != null and goal.is_over:
+		goal.go_on()
 	if scares != null and is_realized:
 		scares.set_physics_process(true)
 	_blink(1.0, 0.0, EYES_SHUT)

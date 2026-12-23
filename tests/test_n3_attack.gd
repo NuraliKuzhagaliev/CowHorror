@@ -161,11 +161,10 @@ func test_the_run_into_the_forest_ends_the_chapter_and_writes_the_kit_flags() ->
 	assert_signal_emitted(_chapters, "level_requested", "everyone is in the trail head zone")
 	assert_signal_emitted_with_parameters(_chapters, "level_requested", [Chapters.level_index(4)])
 	assert_true(_chapters.flag(&"police_believed", false))
-	assert_eq(_chapters.flag(&"shells", -1), 8, "the 4 shells of the police plus the 4 the team brings from the farm (start kit)")
 	assert_eq(_chapters.flag(&"flares", -1), 2)
 
 
-func test_a_sceptical_run_gives_no_police_shells_and_no_flares() -> void:
+func test_a_sceptical_run_gives_no_flares() -> void:
 	await _start(1)
 	await _to_walk_out(false)
 	await _start_attack()
@@ -174,7 +173,6 @@ func test_a_sceptical_run_gives_no_police_shells_and_no_flares() -> void:
 	await _teleport(N3Rules.TRAILHEAD_AT + Vector3(0.0, 0.5, 0.0))
 	_story().tick(0.1)
 	assert_false(_chapters.flag(&"police_believed", true))
-	assert_eq(_chapters.flag(&"shells", -1), 4, "only the 4 the team brought from the farm")
 	assert_eq(_chapters.flag(&"flares", -1), 0)
 
 

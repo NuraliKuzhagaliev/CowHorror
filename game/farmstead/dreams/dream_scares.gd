@@ -19,6 +19,8 @@ const BREATHING_SPACE: float = -4.0
 var world: DreamWorld
 var pressure: float = 0.0
 var lethal: bool = false
+## How near the way out is (0..1): the nearer, the more often something happens.
+var tension: float = 0.0
 var characters: Array[int] = [-1]
 
 var _clock: float = BREATHING_SPACE
@@ -52,7 +54,7 @@ func _physics_process(delta: float) -> void:
 	if world.walker == null:
 		return
 	_clock += delta
-	if _clock >= DreamRules.scare_period(pressure):
+	if _clock >= DreamRules.scare_period(maxf(pressure, tension)):
 		_clock = _rng.randf_range(-3.0, 0.0)
 		scare(_rng.randf())
 	for ghost: Ghost in _ghosts.duplicate():

@@ -1,6 +1,6 @@
 class_name VehLab
 extends Node3D
-## A sandbox for vehicles, fuel, repair points and the shotgun (WP-C). Not shipped; the screenshot tool and probes use it.
+## A sandbox for vehicles, fuel and repair points (WP-C). Not shipped; the screenshot tool and probes use it.
 ## `VehLab.build(parent, night)` makes a road, grass, a UAZ-style car with an ignition, a bike, a stand-in cow, items.
 
 var car: Vehicle

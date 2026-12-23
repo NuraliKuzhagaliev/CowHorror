@@ -52,6 +52,10 @@ const SPARES: String = "res://game/items/flashlight_spares.gd"
 const ITEM_LIFT: float = 0.12
 ## Arman lying, feet to the top of his head.
 const FRIEND_LENGTH: float = 1.8
+## The calf pen in the cowshed: he lies on its straw between the rails, the head at the trough, in sight of whoever walks
+## down the aisle and near enough to be looked at over the trough.
+const FRIEND_PEN: String = "cage_calf_pen"
+const FRIEND_ASIDE: Vector3 = Vector3(1.05, 0.0, -0.75)
 ## The keys hang by the bedroom door: a peg in the wall holds them (and holds them again after a checkpoint).
 const PEG: Vector3 = Vector3(0.16, 0.02, 0.14)
 ## The thresholds of the house are 0.4 m, more than anybody steps over: a board lies before the main and the north door.
@@ -116,6 +120,7 @@ func _ready() -> void:
 	heads = CarcassHeads.create(self, farm)
 	crows = FarmCrows.create(self, farm)
 	_build_spare_flashlights()
+	FarmSupplies.create(self)
 	walk = SackWalk.new()
 	walk.name = "SackWalk"
 	add_child(walk)
@@ -279,14 +284,11 @@ func _build_hides() -> void:
 ## the body torn open for all to see). The cloth goes; its material stays in use for the sacks and the pickup.
 func _build_body_of_the_friend() -> void:
 	var sack: MeshInstance3D = farm.find_child("prop_friend_body_covered", true, false) as MeshInstance3D
-	var box: AABB = sack.global_transform * sack.get_aabb()
 	sack.get_parent().remove_child(sack)
 	sack.queue_free()
-	var at: Vector3 = SteppeKit.marker(farm, "marker_friend_body")
-	# Along the long side of the cloth, the head towards its far end.
-	var along: Vector3 = Vector3.RIGHT if box.size.x >= box.size.z else Vector3.BACK
-	var feet: Vector3 = Vector3(box.get_center().x, at.y, box.get_center().z) - along * FRIEND_LENGTH / 2.0
-	arman = ArmanRemains.create(self, feet, atan2(along.x, along.z))
+	var middle: Vector3 = SteppeKit.marker(farm, FRIEND_PEN) + FRIEND_ASIDE
+	# Across the pen, the head towards the aisle.
+	arman = ArmanRemains.create(self, middle - Vector3.RIGHT * FRIEND_LENGTH / 2.0, PI / 2.0)
 	arman.looked_at.connect(func(_player: Player) -> void: story.find_body(arman.body.bone_position(&"chest")))
 
 

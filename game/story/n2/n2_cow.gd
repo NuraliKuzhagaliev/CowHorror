@@ -127,16 +127,6 @@ func _end_action() -> void:
 		attack_filmable.active = false
 
 
-## A shotgun hit: while the pursuit drives her she falls back 15 m (`CarPursuit.shot_hit`); otherwise WP-D's reaction.
-func on_shot(from: Vector3) -> void:
-	if not multiplayer.is_server():
-		return
-	if mode == Mode.DRIVEN and pursuit != null:
-		pursuit.shot_hit()
-	else:
-		super.on_shot(from)
-
-
 ## A flare while the pursuit drives her: she falls back (the pursuit notices a stun only on a real hunter's state).
 func on_stunned(seconds: float) -> void:
 	if mode == Mode.DRIVEN and pursuit != null:

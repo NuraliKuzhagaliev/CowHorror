@@ -126,12 +126,12 @@ func test_a_checkpoint_keeps_chapter_and_flags() -> void:
 	await _arrive(1)
 	_director.complete_chapter()
 	await _arrive(2)
-	_director.set_flag(&"has_shotgun", true)
+	_director.set_flag(&"police_believed", true)
 	var service: CheckpointService = CheckpointService.current
 	var save: Dictionary = service.snapshot(_level(), "cp2_test", Vector3.ZERO, 9)
 	assert_eq(int(save["chapter"]), 2)
 	assert_eq(save["save_version"], 2)
-	assert_true(save["flags"]["story"]["has_shotgun"])
+	assert_true(save["flags"]["story"]["police_believed"])
 
 
 func test_a_chapter_picked_from_the_list_starts_there_with_the_default_kit_flags() -> void:
@@ -139,10 +139,10 @@ func test_a_chapter_picked_from_the_list_starts_there_with_the_default_kit_flags
 	await _arrive(3)
 	assert_eq(_director.chapter, 3)
 	assert_eq(_director.flags, {})
-	assert_eq(Chapters.kit_for(3, _director.flags).size(), 4, "camcorder, flashlights, shotgun, shells")
+	assert_eq(Chapters.kit_for(3, _director.flags).size(), 2, "camcorder, flashlights")
 
 
 func test_the_tape_log_lives_in_main_and_the_new_inputs_exist() -> void:
 	assert_not_null(TapeLog.current)
 	assert_true(TapeLog.current.get_parent() == _main)
-	assert_true(ItemTools.has_handler(ItemData.Tool.SHOTGUN))
+	assert_true(ItemTools.has_handler(ItemData.Tool.WALKIE))

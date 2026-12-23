@@ -141,9 +141,7 @@ sfx/vehicles/dry_click.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / too
 sfx/vehicles/glug.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
 sfx/vehicles/jack.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
 sfx/vehicles/ratchet.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
-sfx/vehicles/reload.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
 sfx/vehicles/rummage.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
-sfx/vehicles/shot.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
 sfx/vehicles/slurp.wav,own,CowHorror,,2026-12-14,synthesised (vehicles / tools/make_radio_sounds.py); re-levelled by tools/make_audio_pass.py on 2026-12-16
 sfx/ai/amb_corn_ride.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-18,"ElevenLabs eleven_text_to_sound_v3, take amb_corn_ride (prompt in docs/AI_SOUNDS_CH1.md); seamless loop as generated, levelled"
 sfx/ai/amb_dusk_river.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-18,"ElevenLabs eleven_text_to_sound_v3, take amb_dusk_river (prompt in docs/AI_SOUNDS_CH1.md); seamless loop as generated, levelled"

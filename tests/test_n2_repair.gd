@@ -94,10 +94,3 @@ func test_engine_coughs_first_then_runs_then_stalls_when_dry() -> void:
 	await wait_seconds(VehicleRules.SPUTTER_SECONDS + 0.5)
 	assert_false(_repair.running)
 	assert_eq(_repair.vehicle.engine, Vehicle.EngineState.STALLED)
-
-
-func test_the_cab_holds_the_shotgun_and_four_shells() -> void:
-	assert_not_null(_repair.shotgun)
-	assert_eq(_repair.shells.size(), 4)
-	assert_true(_repair.shotgun.dormant)
-	assert_eq(ShotgunState.of(_repair.shotgun).loaded, 2)
