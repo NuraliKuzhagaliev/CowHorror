@@ -40,12 +40,13 @@ TAPE_CAT_REMAINS,Remains,Следы
 TAPE_CAT_WRECK,Wreckage,Обломки
 ROAD_THORNS,"What the... Thorns! All the tyres are flat!","Что за... Колючки! У всех шины сдулись!"
 ROAD_SPARE_TAPE,"Nobody has tape? I have a roll in my bag. Here, by the bikes.","Скотча нет ни у кого? У меня в рюкзаке моток. Держите, положил у великов."
-ROAD_STILL_GO,"Done, they hold air. And I still have to go. Wait here, I will be quick.","Готово, воздух держат. А мне всё ещё надо. Подождите тут, я быстро."
-TREE_ANSWER_1,"I'M HERE! HELP ME!","Я ЗДЕСЬ! ПОМОГИТЕ!"
-TREE_ANSWER_2,"It hurts! Do not leave me!","Больно! Не бросайте меня!"
-TREE_ANSWER_3,"He-e-elp...","Помоги-и-ите..."
+ROAD_GOES,"You mend them. I am bursting, I will go and pee behind that tree.","Чините пока. А я больше не могу, пойду поссу за тем деревом."
+ROAD_FOG_BACK,"You can see nothing in this fog. The bike comes first.","В таком тумане ничего не видно. Сначала надо починить велик."
+ROAD_TAPE_LIES,"Another roll of tape lies by the bikes.","У великов лежит ещё один моток скотча."
+ROAD_REMAINS,"Oh God... That is his hand. And his jacket.","Господи... Это его рука. И кусок его куртки."
+ROAD_OBJ_CHECK,"Check on Arman behind the tree. What happened to him?","Проведать Армана за деревом. Что с ним случилось?"
 ROAD_OBJ_TYRES,"Mend the tyres: tape, lighter, pump.","Починить шины: скотч, зажигалка, насос."
-ROAD_OBJ_CAMERA,"Find what Arman left at the tree.","Найти, что осталось от Армана у дерева."
+ROAD_OBJ_CAMERA,"Pick up Arman's camera.","Поднять камеру Армана."
 ROAD_OBJ_BIKES,"Run back to the bikes!","Бегом обратно к великам!"
 CAM_TITLE,FILES,ФАЙЛЫ
 CAM_TEAM_TAPE,OUR TAPE (%d),НАША КАССЕТА (%d)

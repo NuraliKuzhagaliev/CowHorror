@@ -1,6 +1,6 @@
 extends Node
 ## Arman's camcorder (ArmanCamcorder) seen close: on the bike with a player riding behind him, at the tree with a player
-## coming up, and in the grass after the blow; for each, what its lens sees (what goes on his tape).
+## coming up, and in the grass after it fell; for each, what its lens sees (what goes on his tape).
 ## godot --path . --resolution 960x540 res://tools/maps/torch_view.tscn -- OUT_PREFIX
 
 const LEVEL: PackedScene = preload("res://levels/steppe_road/steppe_road.tscn")
@@ -44,7 +44,7 @@ func _ride(level: Node3D) -> void:
 	friend.place(way[0], PathWalker.yaw_of(way[1] - way[0]))
 	friend.mount()
 	friend.film(true)
-	_story.taking.set_lamp(true)
+	_story.loss.set_lamp(true)
 	friend.start(way, SteppeStory.RIDE_SPEED)
 	for second: float in [2.0, 4.0]:
 		await get_tree().create_timer(2.0).timeout
@@ -54,35 +54,31 @@ func _ride(level: Node3D) -> void:
 
 func _tree() -> void:
 	var friend: RoadFriend = _story.friend
-	var taking: TreeTaking = _story.taking
+	var loss: TreeLoss = _story.loss
 	friend.halt()
-	friend.dismount(Transform3D(Basis.IDENTITY, taking.spot + Vector3(-30.0, 0.0, 0.0)))
-	friend.place(taking.spot, PathWalker.yaw_of(taking.mouth - taking.spot))
+	friend.dismount(Transform3D(Basis.IDENTITY, loss.spot + Vector3(-30.0, 0.0, 0.0)))
+	friend.place(loss.spot, PathWalker.yaw_of(-loss.on))
 	friend.stand_with(ArmanNpc.CLIP_AT_TREE)
-	_player.global_position = taking.spot + TreeTaking.flat(taking.run_way[taking.run_way.size() - 1] - taking.spot) * 9.0 + Vector3.UP
+	_player.global_position = loss.spot - loss.on * 9.0 + Vector3.UP
 	for second: float in [1.5, 5.0]:
 		await get_tree().create_timer(second).timeout
 		await _shoot_around(friend, "tree_%.1f" % second)
 	# Somebody comes up right behind him.
-	_player.global_position = taking.spot + friend.global_basis.z * 7.0 + Vector3.UP
+	_player.global_position = loss.spot + friend.global_basis.z * 7.0 + Vector3.UP
 	await get_tree().create_timer(2.5).timeout
 	await _shoot_around(friend, "tree_behind")
 
 
 func _taken() -> void:
-	var taking: TreeTaking = _story.taking
-	taking.begin()
-	taking.set_process(false)
-	for until: float in [TreeTaking.HIT_AT + 1.0, TreeTaking.GRAB_AT + 0.5, TreeTaking.DRAG_AT + 1.5, TreeTaking.DRAG_AT + 3.0]:
-		while taking.is_running and taking.clock < until:
-			taking.advance(1.0 / 30.0)
+	var loss: TreeLoss = _story.loss
+	loss.scream()
+	loss.set_process(false)
+	for until: float in [TreeLoss.FALL_AT + 1.0, TreeLoss.TOTAL]:
+		while loss.is_running and loss.clock < until:
+			loss.advance(1.0 / 30.0)
 			await get_tree().process_frame
 		await _lens("taken_%.1f" % until)
-		var lens: Transform3D = taking.stage.camcorder.lens()
-		for what: Array in [["friend", taking.friend.global_position + Vector3.UP * 0.3], ["run_end", taking.run_way[taking.run_way.size() - 1]], ["mouth", taking.mouth]]:
-			var local: Vector3 = lens.affine_inverse() * (what[1] as Vector3)
-			print("%.1f %s right=%.1f up=%.1f ahead=%.1f" % [until, what[0], local.x, local.y, -local.z])
-	var camcorder: ArmanCamcorder = taking.stage.camcorder
+	var camcorder: ArmanCamcorder = loss.camcorder
 	_camera.look_at_from_position(camcorder.global_position + Vector3(1.2, 0.9, 1.2), camcorder.global_position)
 	await _save("taken_grass")
 
@@ -93,7 +89,7 @@ func _shoot_around(friend: RoadFriend, name_: String) -> void:
 		var eye: Vector3 = friend.global_position + basis.x * VIEWS[view].x + Vector3.UP * VIEWS[view].y + basis.z * VIEWS[view].z
 		_camera.look_at_from_position(eye, friend.global_position + Vector3.UP * 1.1)
 		await _save("%s_%s" % [name_, view])
-	var camcorder: ArmanCamcorder = _story.taking.stage.camcorder
+	var camcorder: ArmanCamcorder = _story.loss.camcorder
 	_camera.look_at_from_position(camcorder.global_position - friend.global_basis.x * 1.3 + Vector3.UP * 0.6, camcorder.global_position)
 	await _save("%s_camcorder" % name_)
 	await _lens(name_)
@@ -102,7 +98,7 @@ func _shoot_around(friend: RoadFriend, name_: String) -> void:
 
 ## What the tape gets: the lens's own view.
 func _lens(name_: String) -> void:
-	var camcorder: ArmanCamcorder = _story.taking.stage.camcorder
+	var camcorder: ArmanCamcorder = _story.loss.camcorder
 	_camera.global_transform = camcorder.lens()
 	_camera.fov = ArmanFootage.FOV
 	_camera.near = ArmanFootage.NEAR

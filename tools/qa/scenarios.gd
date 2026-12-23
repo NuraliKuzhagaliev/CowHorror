@@ -273,6 +273,22 @@ func steppe_after_tape() -> void:
 	await _steppe().after_the_tape()
 
 
+## From the stop at the thorns until Arman's camera is found (`until=lost`: somebody walks off into the fog first,
+## `until=watch`: somebody looks after him).
+func steppe_stop() -> void:
+	await _steppe().from_the_stop()
+
+
+## The chase at a part of a bike's full speed: `until=80`, `until=60`, `until=foot`, `until=stop`.
+func chase_pace() -> void:
+	await _steppe().chase_pace()
+
+
+## The cut from the corn to the farm: speed and frames.
+func farm_cut() -> void:
+	await _steppe().farm_cut()
+
+
 func camera_files() -> void:
 	await _steppe().files()
 
@@ -469,7 +485,7 @@ func continue_from() -> void:
 		var s: SteppeStory = bot.story() as SteppeStory
 		var wrecked: int = s._bikes().filter(func(b: Vehicle) -> bool: return b.is_wrecked).size()
 		bot.log_("phase %s player %s riding=%s friend %s visible=%s moving=%s wrecked bikes=%d clues=%s" % [
-			SteppeStory.Phase.keys()[s.phase], bot._where(), bot.player().vehicle != null, s.friend.global_position.snapped(Vector3.ONE),
+			SteppeStory.Phase.find_key(s.phase), bot._where(), bot.player().vehicle != null, s.friend.global_position.snapped(Vector3.ONE),
 			s.friend.visible, s.friend.is_moving, wrecked, s.clues.shown])
 		if i in [3, 11]:
 			bot.shot("continued")

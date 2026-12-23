@@ -37,7 +37,7 @@ var is_riding: bool = true
 ## On foot, rolling his bike by the handlebar.
 var is_walking_bike: bool = false
 
-## A scene moves and poses him now (TreeTaking): he no longer follows his path, his pace or the players around him.
+## A scene moves and poses him now (TreeLoss): he no longer follows his path, his pace or the players around him.
 var is_taken: bool = false
 ## What he does while he stands (a clip of `ArmanNpc`).
 var idle_clip: StringName = &"idle"

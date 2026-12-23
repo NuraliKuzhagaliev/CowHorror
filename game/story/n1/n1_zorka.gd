@@ -25,6 +25,8 @@ var drive_speed: float = 0.0
 var is_calm: bool = false
 ## Whether she leaps over what is low and in her way (`CowStage` lets her).
 var can_vault: bool = false
+## A bike that brushes against her at speed does not stun her (a chase: whoever she has reached is not saved by it).
+var shrugs_off_bikes: bool = false
 ## She never goes east of this x (the corn edge).
 var x_limit: float = INF
 ## For tests and the probe: the speed she really had in the last tick.
@@ -106,6 +108,11 @@ func hold() -> void:
 	drive_speed = 0.0
 	if state not in [State.STUNNED, State.FLEE]:
 		_enter(State.PATROL, 0.0)
+
+
+## Host: asked by a vehicle that touches her at speed (`Vehicle._is_stun_immune`).
+func is_stun_immune() -> bool:
+	return shrugs_off_bikes or state in [State.STUNNED, State.FLEE] or _clock < _immune_until or _is_doom()
 
 
 ## Goes towards `goal` at `speed` (straight, the field is open ground).

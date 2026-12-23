@@ -54,17 +54,19 @@ Measured with `tools/maps/farm_cut.tscn` (RTX 4060 Laptop, 960x540, alone).
 1. At the edge of the field the host tells every peer to read the farm (`ChapterDirector.expect_next_level`,
    `LevelLoader.preload_level`).
 2. (Map v15: the corn is the same on both sides, so `CornTurning` is gone.)
-3. The team near `FARM_MARK` (or 12 s without the stragglers): `complete_chapter(1, true)`. Everybody plays on until every
-   peer has read the level.
-4. `SeamlessCut`: last picture over the world, levels swapped, everybody in the same place of the team with the same look and speed, the
-   sky turned to the new way, the wind loops going on. If a peer is slow, the still picture darkens after 0.7 s.
+3. All the living are at `FARM_MARK` (idle ones are brought along, `TeamPatience`): `complete_chapter(1, true)`. The picture
+   fades to black in 0.9 s on every peer while they still ride (`SeamlessCut.close`, `LevelLoader.closing`).
+4. `SeamlessCut`, behind the black: levels swapped, everybody in the same place of the team with the same look, on a bike at rest,
+   the sky turned to the new way, the wind loops going on. Each peer waits until its pictures come evenly (12 in a row under
+   34 ms, 4 s at most), then the black lifts in 1.1 s and its own bike rolls on at 4 m/s at most (2026-12-23: no speed left over,
+   the farm's bikes go as fast as those on the road, no frozen picture).
 5. The cow: the corn breaks behind the team before the cut, she growls behind them 1.6 s after it.
 6. `cp2_0` is saved 5 s later, so that its message does not give the cut away.
 
 The team arrives on its bikes since map v15; the farm puts them on bikes again (`levels/farmstead`).
 
 **Still there:** the 0.6 s is the farm being built, about 0.4 s of it `FarmHunters._bake` (the farmer's navigation, baked on the
-main thread). Baked ahead into a resource, or in a thread, the held picture would be about 0.2 s.
+main thread). It is behind the black now.
 
 ## The farm: two ways in (2026-12-22)
 
@@ -79,7 +81,7 @@ the south side, where the team arrives from the corn. `levels/farmstead/farm_fen
   feet 3 m before the fence.
 - The level's `spawn_point` is 6.5 m outside the gap (`FarmFence.wait_spot()`), `Checkpoint0` (cp2_0) too; four bikes
   `Bike0..3` stand there. `SeamlessCut` puts whoever rode into the cut in the saddle of a free `BikeN` of the new level,
-  rolling at the same speed and heading.
+  with the same heading.
 - Who is outside (host): `FarmFence.current.outside() -> Array[Player]` (living, outside the fence), static
   `FarmFence.is_inside(point)`, signals `waiting_started` (the level began with somebody outside: start the 60 s),
   `crawled_in(player)`, `everyone_in`, and `is_waiting`. The 60 s kill is the monsters' rule, not the fence's.

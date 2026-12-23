@@ -1,5 +1,5 @@
 extends GutTest
-## One level turns into the next unnoticed (docs/MAP_EDGES.md): alone in the real game, the field into the farm; and with
+## One level turns into the next behind a short black (docs/MAP_EDGES.md): alone in the real game, the field into the farm; and with
 ## a host and a client in one process (ENet), each with its own world.
 
 const MAIN: PackedScene = preload("res://core/main.tscn")
@@ -35,6 +35,7 @@ class PeerSide:
 			was_hidden = was_hidden or is_loading
 			if not is_loading:
 				cut.open())
+		loader.closing.connect(cut.close)
 		loader.swapping.connect(func(is_in_place: bool) -> void:
 			if is_in_place:
 				cut.arrive(level())
@@ -111,7 +112,8 @@ func test_alone_the_field_becomes_the_farm_without_a_loading_screen() -> void:
 	var hunters: FarmHunters = (farm.get(&"story") as Node).get(&"_hunters") as FarmHunters
 	assert_eq(hunters.corn_for(player), FarmsteadRules.Corn.SAFE, "nobody is hers on the way in")
 	assert_almost_eq((farm.get_node(^"Sky") as WorldEnvironment).environment.sky_rotation.y, -heading, 0.001)
-	await wait_process_frames(10)
+	await wait_until(func() -> bool: return not (main.get(&"_cut") as SeamlessCut).is_covering, SeamlessCut.CALM_LIMIT + 1.0)
+	await wait_process_frames(2)
 	assert_false((main.get(&"_cut") as SeamlessCut).is_covering)
 	assert_ne((main.get_node(^"Screen/SubViewport/Players") as Node).process_mode, Node.PROCESS_MODE_DISABLED)
 	assert_null(main.get_node(^"UI").find_child("*ChapterCard*", false, false))
@@ -119,7 +121,7 @@ func test_alone_the_field_becomes_the_farm_without_a_loading_screen() -> void:
 	assert_eq((main.get(&"_checkpoints") as CheckpointService).last.get("checkpoint_id", ""), "cp2_0")
 
 
-## Who rides into the cut rides on: in the saddle of one of the farm's bikes, at the same speed, the same way.
+## Who rides into the cut rides on: in the saddle of one of the farm's bikes, the same way, at a bike's own speed.
 func test_a_rider_comes_out_of_the_field_on_a_bike() -> void:
 	var main: Node = add_child_autofree(MAIN.instantiate())
 	await wait_process_frames(3)
@@ -144,7 +146,7 @@ func test_a_rider_comes_out_of_the_field_on_a_bike() -> void:
 	await wait_physics_frames(3)
 	ride.seat(player)
 	await wait_physics_frames(2)
-	ride.speed = 4.0
+	ride.speed = 14.0
 	assert_eq(Vehicle.of_peer(1, get_tree()), ride)
 	chapters.complete_chapter(1, true)
 	await wait_physics_frames(6)
@@ -154,9 +156,32 @@ func test_a_rider_comes_out_of_the_field_on_a_bike() -> void:
 	if bike != null:
 		assert_eq(bike.get_parent(), farm, "one of the farm's bikes")
 		assert_almost_eq(wrapf(bike.rotation.y, -PI, PI), 0.1, 0.05, "the same way past the way ahead")
-		assert_gt(bike.speed, 1.0, "rolling on")
+		assert_almost_eq(bike.speed, 0.0, 0.3, "at rest behind the black")
+		assert_true((main.get(&"_cut") as SeamlessCut).is_covering)
+		assert_almost_eq(bike.max_speed, SteppeStory.RIDE_SPEED * VehicleRules.FRIEND_LEAD, 0.01, "as fast as on the road, no faster")
 		assert_false(FarmFence.is_inside(bike.global_position))
 	assert_lt(player.global_position.distance_to(farm.get(&"spawn_point") as Vector3), SeamlessCut.BEHIND_SPAWN + 3.0)
+	await wait_until(func() -> bool: return not (main.get(&"_cut") as SeamlessCut).is_covering, SeamlessCut.CALM_LIMIT + 1.0)
+	await wait_physics_frames(2)
+	if bike != null:
+		assert_between(bike.speed, 1.0, SeamlessCut.ROLLS_ON + 0.5, "rolling on, no speed left over")
+
+
+## The black goes away again when the level behind it never comes.
+func test_the_black_does_not_stay_without_a_level() -> void:
+	var screen: SubViewportContainer = SubViewportContainer.new()
+	var cut: SeamlessCut = SeamlessCut.create(screen)
+	var holder: Control = add_child_autofree(Control.new())
+	holder.add_child(screen)
+	holder.add_child(cut)
+	await wait_process_frames(2)
+	cut.close()
+	await wait_seconds(SeamlessCut.CLOSE_SECONDS + 0.1)
+	var black: ColorRect = holder.get_node(^"Cover") as ColorRect
+	assert_almost_eq(black.color.a, 1.0, 0.01, "black")
+	assert_true(await cut.open())
+	await wait_seconds(SeamlessCut.OPEN_SECONDS + 0.1)
+	assert_false(black.visible)
 
 
 func test_a_client_goes_on_as_it_went_and_the_host_places_it() -> void:
@@ -193,7 +218,7 @@ func test_a_client_goes_on_as_it_went_and_the_host_places_it() -> void:
 	assert_eq(client.level(), old[1], "read ahead, not shown")
 	host.loader.change_level(NEXT, true)
 	await wait_for_signal(host.loader.level_ready, 10.0)
-	await wait_seconds(0.6)
+	await wait_until(func() -> bool: return not host.cut.is_covering and not client.cut.is_covering, SeamlessCut.CALM_LIMIT + 1.0)
 	for side: PeerSide in sides:
 		assert_eq(side.level().scene_file_path, NEXT)
 		assert_false(side.was_hidden, "%s: no loading screen" % side.name)

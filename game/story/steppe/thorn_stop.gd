@@ -2,7 +2,7 @@ class_name ThornStop
 extends Node
 ## Chapter 1, the thorns across the steppe road (docs/story/SCRIPT_2026-12-22.md): nobody sees them in the fog, every
 ## bike that rolls over them has two flat tyres and rolls out by the lone tree. Then the tyres are mended with tape, a
-## lighter and the pump from the frame (`BikeTyres`), Arman does his own, and the tape is used up. Without tape in the
+## lighter and the pump from the frame (`BikeTyres`), and the tape is used up; Arman leaves his own as it is. Without tape in the
 ## team nobody is stuck: Arman has a roll in his bag, and there is always another when that one is lost.
 ## The story asks (`is_mended`) and moves on; every decision is the host's.
 
@@ -13,14 +13,10 @@ const SPARE: String = "SpareTape"
 const THORNS_LENGTH: float = 12.0
 const THORNS_WIDTH: float = 8.0
 ## A bike farther than this from the parking place is not here.
-const HERE: float = 40.0
+const HERE: float = 18.0
 ## Tape lying within this of the parking place can be fetched: no spare yet.
 const TAPE_NEAR: float = 25.0
 const LOOK_EVERY: float = 1.0
-## Arman's own tyres: taped and pumped after so many seconds.
-const FRIEND_TAPED: float = 6.0
-const FRIEND_MENDED: float = 11.0
-
 ## Host: a roll of Arman's lies there now (the story lets him say so).
 signal spare_given
 
@@ -32,7 +28,8 @@ var _thorns: Vector3
 var _parking: Vector3
 var _spots: PackedVector3Array
 var _armed: bool = true
-var _clock: float = 0.0
+## Everybody has stopped: the tyres can be mended.
+var _begun: bool = false
 var _look_in: float = 0.0
 
 
@@ -65,6 +62,7 @@ func watch() -> void:
 		return
 	for bike: Vehicle in bikes():
 		if is_over(bike.global_position):
+			bike.tyres.may_start = may_mend
 			bike.tyres.puncture()
 	if friend.is_riding and is_over(friend.global_position):
 		friend.set_tyres(HeroBike.Tyres.FLAT)
@@ -73,7 +71,7 @@ func watch() -> void:
 ## Host: everybody has stopped. One bike for each of the team is here, and each is flat, whichever way it came.
 func begin(team_size: int) -> void:
 	_armed = false
-	_clock = 0.0
+	_begun = true
 	_look_in = 0.0
 	bring_bikes(team_size)
 	for bike: Vehicle in bikes_here():
@@ -106,11 +104,6 @@ func _free_spot(from_index: int) -> Vector3:
 
 ## Host, every tick while they mend.
 func tick(delta: float, team: Array[Player]) -> void:
-	_clock += delta
-	if _clock >= FRIEND_MENDED:
-		friend.set_tyres(HeroBike.Tyres.MENDED)
-	elif _clock >= FRIEND_TAPED:
-		friend.set_tyres(HeroBike.Tyres.TAPED)
 	_look_in -= delta
 	if _look_in <= 0.0:
 		_look_in = LOOK_EVERY
@@ -128,7 +121,6 @@ func is_mended(team_size: int) -> bool:
 ## Host: it is behind them. The tape is gone, no bike here is left flat and the branches do nothing any more.
 func finish(team: Array[Player]) -> void:
 	_armed = false
-	friend.set_tyres(HeroBike.Tyres.MENDED)
 	for bike: Vehicle in bikes_here():
 		if bike.tyres.is_flat():
 			bike.tyres.set_to(BikeTyres.State.MENDED)
@@ -142,11 +134,13 @@ func finish(team: Array[Player]) -> void:
 ## Host: past it already (a checkpoint).
 func skip() -> void:
 	_armed = false
-	friend.set_tyres(HeroBike.Tyres.MENDED)
+	friend.set_tyres(HeroBike.Tyres.FLAT)
 
 
 ## The step may start while anybody of the team has the tape (it goes from hand to hand); says why not.
 func may_mend(player: Player) -> bool:
+	if not _begun:
+		return false
 	if has_tape(Graybox.players(get_tree())):
 		return true
 	player.show_message("VEH_MSG_NEED_TAPE")

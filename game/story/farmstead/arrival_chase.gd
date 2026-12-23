@@ -2,8 +2,9 @@ class_name ArrivalChase
 extends RefCounted
 ## The way in through the corn at the start of chapter 2 (docs/story/SCRIPT_2026-12-22.md, "Arrival"): the chase of the
 ## steppe goes on. The cow is behind the last of the team, never nearer than some metres; at the fence she stops and goes
-## off into the corn, and two seconds later her bell rings behind them. She takes nobody here: whoever stays outside is
-## the business of `FarmGapRule`. Host only, ticked by `FarmsteadStory`.
+## off into the corn, and two seconds later her bell rings behind them. Whoever dawdles on the way so that she has to wait
+## is hers after a while and a warning (the owner's change 8 of 2026-12-23); whoever is at the gap already is the business
+## of `FarmGapRule`. Host only, ticked by `FarmsteadStory`.
 
 ## Her bell, from the corn behind them.
 signal rang(at: Vector3)
@@ -21,6 +22,11 @@ const MOVED: float = 4.0
 const KEEPS: float = 13.0
 const NEAREST: float = 9.0
 const CREEP: float = 1.4
+## She waits behind somebody who does not go on (all in all, so long): then she roars, and then she runs. A walker is at
+## the fence in 25 seconds, a rider in 15.
+const WARNS_AFTER: float = 14.0
+const TAKES_AFTER: float = 20.0
+const WARNING: String = "FR_CLOSE"
 const ARRIVED: float = 2.0
 ## At the fence: she stands and roars so long, goes, and the bell rings so long after.
 const STANDS: float = 2.4
@@ -36,6 +42,9 @@ var _clock: float = 0.0
 var _roar_in: float = 2.0
 var _start: float = 0.0
 var _is_placed: bool = false
+## Seconds she had to wait so far, and whether she has said so.
+var _held_up: float = 0.0
+var _warned: bool = false
 
 
 func _init(hunters: FarmHunters, farm: Node3D) -> void:
@@ -51,6 +60,8 @@ func restart(is_over: bool) -> void:
 	_next = 0
 	_roar_in = 2.0
 	_is_placed = false
+	_held_up = 0.0
+	_warned = false
 
 
 func tick(delta: float, team: Array[Player]) -> void:
@@ -133,8 +144,27 @@ func _chase(delta: float, behind: Array[Player]) -> void:
 		gap = minf(gap, Vector2(player.global_position.x - cow.global_position.x, player.global_position.z - cow.global_position.z).length())
 	if gap < NEAREST:
 		cow.hold()
+		_lose_patience(delta, behind)
 	else:
 		cow.drive_to(_points[_next], pace(gap))
+
+
+## Host: she stands behind one who does not go on. A roar and a line, and some seconds later she runs at the nearest one
+## who is not at the gap yet.
+func _lose_patience(delta: float, behind: Array[Player]) -> void:
+	var slow: Array[Player] = behind.filter(func(player: Player) -> bool: return not FarmFence.is_near_gap(player.global_position))
+	if slow.is_empty():
+		return
+	_held_up += delta
+	var cow_at: Vector3 = _hunters.cow.global_position
+	var nearest: Player = slow.reduce(func(best: Player, player: Player) -> Player:
+		return player if player.global_position.distance_to(cow_at) < best.global_position.distance_to(cow_at) else best)
+	if not _warned and _held_up >= WARNS_AFTER:
+		_warned = true
+		_hunters.cow.voice.speak(&"cow_roar")
+		nearest.show_message(WARNING)
+	elif _held_up >= TAKES_AFTER:
+		_hunters.hunt_down(nearest, behind)
 
 
 ## How fast she comes on with the nearest of them so far ahead: she closes up, she does not catch.
