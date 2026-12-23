@@ -344,6 +344,22 @@ func test_a_bike_left_on_the_road_and_the_rails_do_not_hold_her_up() -> void:
 	assert_not_null(player)
 
 
+## The bot, 2026-12-23: a rider who got up speed with her beside him rammed her, and she stood stunned while he rode off.
+func test_a_bike_that_brushes_her_does_not_stun_her() -> void:
+	var story: SteppeStory = _story()
+	await _riding(story, Vector3(196.0, 7.0, -3.3))
+	_tick(story, 0.2)
+	assert_true(story.chase.is_on())
+	var bike: Vehicle = Vehicle.of_peer(1, get_tree())
+	bike.speed = Vehicle.RAM_SPEED + 0.5
+	story.cow.global_position = bike.global_position + Vector3(-1.5, 0.0, 0.0)
+	bike._ram_monsters(0.1)
+	assert_ne(story.cow.state, Zorka.State.STUNNED, "she comes on")
+	story.chase.end()
+	bike._ram_monsters(0.1)
+	assert_eq(story.cow.state, Zorka.State.STUNNED, "outside the chase a bike still counts")
+
+
 func test_past_the_edge_of_the_corn_beside_the_marker_counts_as_in_it() -> void:
 	var story: SteppeStory = _story()
 	var player: Player = await _riding(story, Vector3(196.0, 7.0, -3.3))
