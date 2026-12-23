@@ -191,7 +191,7 @@ func test_it_comes_over_the_falling_bridge() -> void:
 		# They wait before the end of the deck until it has come down, as the story has them do.
 		if collapse.state != BridgeCollapse.State.FALLING or collapse.is_down():
 			walked += RiversideStory.RUN_OVER_SPEED * DT
-		player.global_position = _under(level, collapse.lowered(PathWalker.point_at(way, walked)))
+		player.global_position = _under(level, PathWalker.point_at(way, walked))
 		await get_tree().physics_frame
 		widest = maxf(widest, dog.global_position.distance_to(player.global_position))
 		if not collapse.is_moving():
