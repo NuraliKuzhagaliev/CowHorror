@@ -156,6 +156,11 @@ func _show_flashlight() -> void:
 
 
 func _on_synchronized() -> void:
+	if not is_finite(net_pitch):
+		net_pitch = 0.0
+	# A place that is none would stay in the body, and in everything that measures its distance to it.
+	if not net_position.is_finite() or not is_finite(net_yaw):
+		return
 	_interpolator.push(_now(), net_position, net_yaw)
 
 

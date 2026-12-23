@@ -1447,6 +1447,9 @@ func _apply_pose(where: Transform3D, new_speed: float, new_controls: Vector3, re
 		return
 	if sender != get_multiplayer_authority() or is_multiplayer_authority() or not is_finite(new_speed) or not new_controls.is_finite():
 		return
+	# A pose that is no place at all would stay with everything it is blended into.
+	if not where.is_finite() or is_zero_approx(where.basis.determinant()):
+		return
 	_target_pose = where
 	speed = new_speed
 	controls = new_controls.clamp(Vector3(-1.0, 0.0, 0.0), Vector3.ONE)
