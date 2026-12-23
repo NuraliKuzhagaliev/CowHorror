@@ -7,8 +7,8 @@ Tests: `test_station_shop`, `test_shop`, `test_riverside_story`, `test_riverside
 
 | Phase (`RiversideStory.Phase`) | What happens | What ends it |
 |---|---|---|
-| GATHER | Arman stands beside his parked bike with the camera up and talks for 11.5 s (placeholder lines), then gets on and waits for everybody to be in a saddle | Everybody rides (after 45 s the rest are seated) |
-| RIDE | The bike path, the couple on the bench on the right. He leads (see "Riding with him") | All the living are over the line `CUT_Z` (somebody who does not come is brought after 45 s); beep, black, "Later..." |
+| GATHER | Arman stands beside his parked bike with the camera up and talks for 11.5 s (placeholder lines), then gets on and waits for everybody to be in a saddle | Everybody rides (the rest are seated when their time is up, see "Waiting") |
+| RIDE | The bike path, the couple on the bench on the right. He leads (see "Riding with him") | All the living are over the line `CUT_Z` (see "Waiting" for somebody who does not come); beep, black, "Later..." |
 | FAR_RIDE | Night, the road to the station; a word at the first sight of the broken bridge. Checkpoint `cp1_1` | Arman parks |
 | SHOPPING | Nobody at the till, the toilet is locked, notes on the counter and in the window. Goods go from the shelves onto the team's bill | Somebody with the tape on them comes to the door from inside |
 | CAUGHT | The toilet door bursts, the lamps sag, the cashier stands black in the door, his look comes through | His look is back |
@@ -29,6 +29,10 @@ Riding with him (`RideLead`, all rides of this chapter)
   only in the saddle (`Vehicle.hold_back`). On foot, sideways and back everybody goes where they like.
 - He stands on the ground that is there now (`RoadFriend.floor_height`), not on the path as it was laid, and never rises from a
   place that has sunk.
+
+Waiting (`TeamPatience`, every stop and every ride): somebody without a step or a look for 45 s is brought to the others.
+Somebody who moves about is exploring: a hint "The team is waiting for you" at most once a minute, and only after the others
+have waited 4 minutes they are brought too.
 
 When something goes wrong
 - One death does not bring the team back (owner, 2026-12-22): the dead get up at the next checkpoint, and every "is everybody

@@ -209,11 +209,37 @@ func test_an_idle_one_does_not_hold_the_change_up_for_ever() -> void:
 	# Nobody is really connected as peer 2.
 	late.set_multiplayer_authority(1)
 	late.set_physics_process(false)
+	late.global_position = Vector3(-24.0, 0.3, _level.CUT_Z + 20.0)
 	_player.global_position = Vector3(-18.0, 0.3, _level.CUT_Z - 10.0)
 	await wait_seconds(1.2)
+	assert_false(_level.is_night, "one is still behind the line")
 	_level._patience.waited = TeamPatience.SECONDS - 0.1
 	await wait_seconds(2.0)
 	assert_true(_level.is_night)
+
+
+func test_one_who_explores_is_not_brought_over_the_line() -> void:
+	_story.set_physics_process(false)
+	_player.set_physics_process(false)
+	var late: Player = PLAYER.instantiate() as Player
+	late.name = "2"
+	add_child_autofree(late)
+	# Nobody is really connected as peer 2.
+	late.set_multiplayer_authority(1)
+	late.set_physics_process(false)
+	late.global_position = Vector3(-24.0, 0.3, _level.CUT_Z + 20.0)
+	_player.global_position = Vector3(-18.0, 0.3, _level.CUT_Z - 10.0)
+	await wait_seconds(1.2)
+	assert_false(_level.is_night, "one is still behind the line")
+	late.global_position += Vector3(2.0, 0.0, 0.0)
+	_level._patience.waited = TeamPatience.SECONDS - 0.3
+	await wait_physics_frames(3)
+	late.global_position += Vector3(2.0, 0.0, 0.0)
+	await wait_seconds(2.0)
+	assert_false(_level.is_night, "still on their way round the map")
+	_level._patience.waited = TeamPatience.ACTIVE_SECONDS
+	await wait_seconds(2.0)
+	assert_true(_level.is_night, "four minutes are enough")
 
 
 func test_nothing_of_the_cow_is_heard_before_the_road_after_the_bridge() -> void:

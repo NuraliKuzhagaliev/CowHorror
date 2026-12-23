@@ -39,6 +39,48 @@ func test_the_missing_one_is_brought_after_a_while() -> void:
 	assert_lt(late.global_position.distance_to(Vector3.ZERO), 5.0)
 
 
+## Somebody looking round the map is not torn away from it: a hint, and four minutes.
+func test_an_active_one_is_left_to_explore() -> void:
+	var late: Player = _player(1, Vector3(90.0, 0.0, 0.0))
+	var team: Array[Player] = [_player(2, Vector3(1.0, 0.0, 0.0)), late]
+	watch_signals(late)
+	var seconds: int = 0
+	while seconds < 600 and not _patience.is_ready(team, Vector3.ZERO, 5.0, 1.0):
+		seconds += 1
+		# A few steps, or only a look, every 20 seconds.
+		if seconds % 40 == 0:
+			late.global_position.x += 1.0
+		elif seconds % 20 == 0:
+			late.set_pitch(late.get_pitch() + 0.1)
+		if seconds == int(TeamPatience.HINT_SECONDS) - 2:
+			assert_signal_not_emitted(late, "message_requested")
+	assert_almost_eq(float(seconds), TeamPatience.ACTIVE_SECONDS, 2.0, "brought at last")
+	assert_lt(late.global_position.distance_to(Vector3.ZERO), 5.0)
+	assert_signal_emitted_with_parameters(late, "message_requested", [TeamPatience.MSG_TEAM_WAITS])
+	assert_signal_emit_count(late, "message_requested", 1, "not more often than once a minute (of real time)")
+
+
+func test_one_who_stops_moving_is_idle_from_then_on() -> void:
+	var late: Player = _player(1, Vector3(90.0, 0.0, 0.0))
+	var team: Array[Player] = [_player(2, Vector3(1.0, 0.0, 0.0)), late]
+	_patience.is_ready(team, Vector3.ZERO, 5.0, 30.0)
+	late.global_position.x += 5.0
+	assert_false(_patience.is_ready(team, Vector3.ZERO, 5.0, 1.0))
+	assert_false(_patience.is_ready(team, Vector3.ZERO, 5.0, TeamPatience.SECONDS - 1.0))
+	assert_true(_patience.is_ready(team, Vector3.ZERO, 5.0, 1.5))
+
+
+func test_the_idle_one_is_brought_and_the_active_one_is_not() -> void:
+	var idle: Player = _player(1, Vector3(90.0, 0.0, 0.0))
+	var active: Player = _player(3, Vector3(-90.0, 0.0, 0.0))
+	var team: Array[Player] = [_player(2, Vector3(1.0, 0.0, 0.0)), idle, active]
+	for second: int in 50:
+		active.global_position.z += 0.5
+		assert_false(_patience.is_ready(team, Vector3.ZERO, 5.0, 1.0))
+	assert_lt(idle.global_position.distance_to(Vector3.ZERO), 5.0)
+	assert_gt(active.global_position.distance_to(Vector3.ZERO), 80.0)
+
+
 ## Brought once and still not moving: nobody waits for them a second time. Moving again makes them one of the team.
 func test_whoever_was_brought_is_not_waited_for_again() -> void:
 	var late: Player = _player(1, Vector3(90.0, 0.0, 0.0))

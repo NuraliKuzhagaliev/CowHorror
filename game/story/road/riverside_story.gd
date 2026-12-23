@@ -525,8 +525,7 @@ func _wait_for_riders(team: Array[Player], delta: float) -> void:
 		_line = 0
 		_go(first_ride(), 0.0, Phase.RIDE, false)
 		return
-	if phase_time >= TeamPatience.SECONDS:
-		_seat_the_rest(team)
+	_seat_the_rest(team, delta)
 	_nag(delta)
 
 
@@ -554,12 +553,11 @@ static func _nearest(team: Array[Player], to: Vector3) -> Player:
 	return best
 
 
-## Somebody sits ready and somebody does not come: the others are put in a saddle too.
-func _seat_the_rest(team: Array[Player]) -> void:
+## Somebody sits ready and somebody does not come: when their time is up (TeamPatience) they are put in a saddle too.
+func _seat_the_rest(team: Array[Player], delta: float) -> void:
 	var on_foot: Array[Player] = team.filter(
 		func(player: Player) -> bool: return Vehicle.of_peer(player.get_multiplayer_authority(), get_tree()) == null)
-	if on_foot.size() == team.size():
-		return
+	on_foot = patience.due(team, on_foot, delta)
 	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
 		var bike: Vehicle = node as Vehicle
 		if on_foot.is_empty():
