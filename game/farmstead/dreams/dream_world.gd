@@ -151,6 +151,15 @@ func has_ground(at: Vector3) -> bool:
 	return not is_clear(at + Vector3.UP, at + Vector3.DOWN * 1.5)
 
 
+## Ground that is there now and no pit, `margin` metres round this place.
+func is_ground(at: Vector3, margin: float) -> bool:
+	for side: Vector3 in [Vector3(margin, 0.0, margin), Vector3(-margin, 0.0, margin), Vector3(margin, 0.0, -margin), Vector3(-margin, 0.0, -margin)]:
+		var piece: Vector2i = piece_of(at + side)
+		if not _pieces.has(piece) or scenery.is_pit(piece):
+			return false
+	return true
+
+
 ## Whether the sleeper sees somebody who stands at `at`: before their eyes and not wholly behind something.
 func sees(at: Vector3) -> bool:
 	var eyes: Vector3 = walker.position + Vector3.UP * DreamWalker.EYE
