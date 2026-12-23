@@ -143,6 +143,9 @@ func test_he_goes_round_a_player_in_his_way() -> void:
 	var nearest: float = INF
 	while friend.is_moving:
 		await get_tree().process_frame
+		# The signal comes before this frame's _process, which moves the body aside before it is drawn: on a slow machine
+		# he has gone several physics steps since the last one.
+		friend._step_around()
 		var apart: Vector3 = _player.global_position - friend.body.global_position
 		nearest = minf(nearest, Vector2(apart.x, apart.z).length())
 	_player.set_physics_process(true)
