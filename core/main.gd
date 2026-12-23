@@ -137,6 +137,7 @@ func _ready() -> void:
 	Net.player_left.connect(_on_player_left)
 	# Deferred: the connection must not be closed while its own packet is being read.
 	Net.rejected.connect(_drop_to_solo, CONNECT_DEFERRED)
+	_loader.is_player = func(peer_id: int) -> bool: return Net.registry.entries.has(peer_id)
 	_loader.peer_timed_out.connect(Net.reject.bind("MSG_LOAD_TIMEOUT"))
 	_loader.level_ready.connect(_spawn_everyone)
 	_loader.loading_changed.connect(_on_loading_changed)

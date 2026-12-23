@@ -1,7 +1,7 @@
 class_name LevelLoader
 extends Node
 ## Swaps the level on every peer at the same time (docs/TECH_ARCHITECTURE.md section 5.5).
-## Each step waits until every connected peer has reported back.
+## Each step waits until every player has reported back.
 
 signal loading_changed(is_loading: bool)
 ## Host only: every peer has the new level, so players can be spawned.
@@ -13,9 +13,14 @@ signal swapping(is_in_place: bool)
 
 ## A peer that is still not ready after this long is given up on.
 const TIMEOUT_SECONDS: float = 60.0
+## The last one gets no more than this once all the others are ready (a slow laptop needs its time).
+const LAST_ONE_SECONDS: float = 30.0
 const COVERED_FRAMES: int = 4
 
 @export var container: Node
+
+## Host only: (peer id) -> whether this peer plays along; nobody waits for one that does not. Not set: everyone does.
+var is_player: Callable
 
 var is_loading: bool = false
 ## Counts the levels put in place on this peer: a newcomer's level is compared with it (JoinHandshake).
@@ -109,7 +114,10 @@ func _process(delta: float) -> void:
 
 
 func _wait_for_everyone() -> void:
-	_waiting.assign([1] + Array(multiplayer.get_peers()))
+	_waiting = [1]
+	for peer_id: int in multiplayer.get_peers():
+		if not is_player.is_valid() or bool(is_player.call(peer_id)):
+			_waiting.append(peer_id)
 	_time_left = TIMEOUT_SECONDS
 
 
@@ -163,6 +171,8 @@ func _stop_waiting_for(peer_id: int) -> void:
 		return
 	_waiting.erase(peer_id)
 	if not _waiting.is_empty():
+		if _waiting.size() == 1:
+			_time_left = minf(_time_left, LAST_ONE_SECONDS)
 		return
 	_wait_for_everyone()
 	if not _is_swapping:

@@ -220,9 +220,20 @@ authentication phase (`SceneMultiplayer.auth_callback`), in which the newcomer i
    index and the story state. The newcomer builds that level behind the loading screen and reports the number.
 3. When the number is still the host's, the peer is admitted. Only now `peer_connected` fires, so every node's "send your
    state to the newcomer" handler finds its node. If the host has gone to another level meanwhile, step 2 repeats.
-4. The host gives the newcomer the character they left with (else the first free one) and a body that is a spectator
+4. The host gives the newcomer the character they left with, else one that nobody had, and only when there is no other
+   that of a player who dropped out (what it carried goes with it). They get a body that is a spectator
    (`DeathDirector.look_on`); the next checkpoint raises it, as it does the dead. If only spectators remain, the last
    checkpoint loads for everybody.
+
+Who somebody is (`Net._who_is`): the Steam account, which Steam vouches for; over a direct connection a random ticket the
+host sends to that peer alone after letting it in, and which the peer shows when it comes back to the same address (it is
+kept in memory: a restarted copy without Steam is a stranger). The host can remove a player (pause menu, Players): the
+account, or without Steam the network address, is refused until this session ends.
+
+Strangers are not trusted: before a hello the host waits 5 s, a message over 256 bytes is not decoded and ends the
+connection, so do more than 32 messages, and after the welcome nothing more is listened to. Strangers on their way in do
+not hold a place against a player who comes back. `LevelLoader` waits for registered players only: 60 s for each step, and
+no more than 30 s for the last one once all the others are ready.
 
 A node whose state can differ from what the level builds must send it in `peer_connected`. The Steam lobby stays open.
 
