@@ -4,7 +4,7 @@ extends Node3D
 ## dog running beside that bike. Not shipped.
 ##   godot --path . --headless --fixed-fps 60 res://tools/hands/pose_strip.tscn -- [case ...]            numbers only
 ##   godot --path . --fixed-fps 60 --resolution 960x540 res://tools/hands/pose_strip.tscn -- out=DIR [case ...]
-## A case is given by the start of its name; without any all of them run.
+## A case is given by the start of its name; without any all of them run. `zoom=2` brings the camera nearer.
 
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 const PoseWatch: GDScript = preload("res://tests/pose_watch.gd")
@@ -24,6 +24,7 @@ const OWN_PITCHES: Array[float] = [0.0, -0.5, -1.0]
 const SLOPE: float = deg_to_rad(9.0)
 
 var _out: String = ""
+var _zoom: float = 1.0
 var _camera: Camera3D
 var _sheet: Image
 var _guests: Array[Player] = []
@@ -41,6 +42,8 @@ func _ready() -> void:
 		if arg.begins_with("out="):
 			_out = arg.trim_prefix("out=")
 			DirAccess.make_dir_recursive_absolute(_out)
+		elif arg.begins_with("zoom="):
+			_zoom = maxf(arg.trim_prefix("zoom=").to_float(), 0.5)
 		else:
 			wanted.append(arg)
 	_build_stage()
@@ -205,11 +208,12 @@ func _hair(title: String, motion: String, with_dog: bool) -> void:
 		var now: Vector3 = hair.direction(0)
 		if at > 1.0:
 			seen[0] = maxf(seen[0], rad_to_deg(now.angle_to(Vector3.DOWN)))
-			seen[1] = maxf(seen[1], rad_to_deg(hair.direction(1).angle_to(Vector3.DOWN)))
+			seen[1] = maxf(seen[1], rad_to_deg(hair.direction(4).angle_to(Vector3.DOWN)))
 			seen[2] = maxf(seen[2], rad_to_deg(now.angle_to(before[0])))
 			seen[3] = maxf(seen[3], dog.global_position.distance_to(player.global_position) if dog != null else 0.0)
 		before[0] = now
 	await _run(title, player, animator.pose_modifier(), step)
+	print("%-28s  hair rows at the end %s deg" % ["", range(5).map(func(line: int) -> int: return roundi(rad_to_deg(hair.direction(line).angle_to(Vector3.DOWN))))])
 	print("%-28s  hair from the plumb %3.0f / %3.0f deg, most in a frame %4.1f deg, dog %.1f m" % ["", seen[0], seen[1], seen[2], seen[3]])
 	_aim = Vector3.ZERO
 	for one: Node in [dog, bike, player]:
@@ -269,7 +273,7 @@ func _tick(step: Callable) -> void:
 func _look(body: Node3D, from: Vector3) -> void:
 	if _own:
 		return
-	var middle: Vector3 = body.global_position + Vector3.UP * 1.05 + body.global_basis * _aim
+	var middle: Vector3 = body.global_position + Vector3.UP * (1.05 + 0.2 * (_zoom - 1.0)) + body.global_basis * _aim
 	from *= 1.0 + _aim.length()
 	_camera.global_position = middle + body.global_basis * from
 	_camera.look_at(middle)
@@ -312,6 +316,6 @@ func _build_stage() -> void:
 	floor_body.position.y = -0.5
 	add_child(floor_body)
 	_camera = Camera3D.new()
-	_camera.fov = 45.0
+	_camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(22.5)) / _zoom))
 	add_child(_camera)
 	_camera.make_current()
