@@ -145,7 +145,18 @@ func _over_the_bridge(ride: RiversideStory, from: int = 1) -> void:
 	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(from)), 2.5, false, func() -> bool: return bot.player().vehicle == null)
 	bot.log_("at the bridge, pushing: %s" % bot.player().is_pushing())
 	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(4)), 2.0)
+	bot.look_at_point(RiversideKit.to_world(BridgeGate.LEFT.lerp(BridgeGate.RIGHT, 0.4)) + Vector3.UP)
+	await bot.wait(0.3)
+	bot.shot("bridge_shut")
+	await bot.wait_for(func() -> bool: return ride.gate.is_open, 60.0, "the fence is dragged aside")
+	await bot.wait(1.2)
+	bot.shot("bridge_opens")
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CROSSING, 40.0, "CROSSING")
+	# The same test aid: his bike straight before the opening; a few metres on he is put on his feet.
+	bike = bot.player().vehicle
+	if bike != null:
+		bike.return_to(RiversideKit.to_world(Vector3(1505.4, 9.6, -61.5)) + Vector3.UP * 0.3)
+		bike.rotation.y = PathWalker.yaw_of(Vector3.RIGHT)
 	bot.look_at_point(ride.friend.global_position + Vector3.UP)
 	await bot.wait(0.3)
 	bot.shot("bridge_start")
@@ -194,6 +205,7 @@ func gap() -> void:
 	bot.level().call(&"cut_to_far")
 	await bot.wait(4.0)
 	bot.story().set_physics_process(false)
+	(bot.story() as RiversideStory).gate.open_at_once()
 	var me: Player = bot.player()
 	var bike: Vehicle = bot.level().get_node(^"Bike0") as Vehicle
 	var push: BikePush = bike.get_node(NodePath(BikePush.NODE_NAME)) as BikePush
@@ -544,14 +556,24 @@ func _until(phase: String, seconds: float) -> bool:
 	return await bot.wait_for(func() -> bool: return _phase_now() == phase, seconds, "shared phase " + phase)
 
 
+## The other copy never came: a run for two says nothing with one, and would only keep the machine busy.
+func _alone() -> void:
+	bot.log_("ALONE: no second copy, nothing was tested")
+	bot.get_tree().quit()
+	await bot.wait(60.0)
+
+
 func _lobby() -> void:
 	if bot.role == "host":
 		_write_pack_board({})
-		await bot.wait_for(func() -> bool: return Net.registry.entries.size() == 2 and Net.registry.can_start(), 500.0, "client ready")
+		# The second copy may have to queue for its turn to start (tools gate): minutes, on a busy machine.
+		if not await bot.wait_for(func() -> bool: return Net.registry.entries.size() == 2 and Net.registry.can_start(), 500.0, "client ready"):
+			await _alone()
 		bot.shot("lobby")
 		bot.log_("start: %s" % Net.start_game())
 	else:
-		await bot.wait_for(func() -> bool: return Net.registry.entries.has(bot.multiplayer.get_unique_id()), 40.0, "listed")
+		if not await bot.wait_for(func() -> bool: return Net.registry.entries.has(bot.multiplayer.get_unique_id()), 40.0, "listed"):
+			await _alone()
 		bot.shot("lobby")
 		Net.set_ready(true)
 	for menu: Node in bot.main.find_children("*", "MainMenu", true, false):
@@ -559,7 +581,7 @@ func _lobby() -> void:
 	_report_states()
 
 
-## Two players: the start, the vote, the cut to the night, then the steppe to the farm. arg role=host|join.
+## Two players: the start, the cut to the night when both are over the line, then the steppe to the farm. arg role=host|join.
 func net() -> void:
 	await _lobby()
 	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside on both")
@@ -571,11 +593,7 @@ func net() -> void:
 	var aside: Vector3 = Vector3(0.9 if bot.role == "join" else -0.6, 0.0, 0.0)
 	var way: Array = Array(RiversideKit.ROUTE).map(func(p: Vector3) -> Vector3: return p + aside)
 	var l: Node = bot.level()
-	await bot.go(way, 3.0, false, func() -> bool: return (l.get(&"vote") as TeamVote).is_open or bool(l.get(&"is_night")))
-	await bot.wait(0.6)
-	bot.shot("vote")
-	bot.log_("vote open=%s" % (l.get(&"vote") as TeamVote).is_open)
-	await bot.tap_key(KEY_Y)
+	await bot.go(way, 3.0, false, func() -> bool: return bool(l.get(&"is_night")))
 	await bot.wait_for(func() -> bool: return bool(l.get(&"is_night")), 20.0, "night")
 	await bot.wait(6.0)
 	bot.shot("far_start")
@@ -875,6 +893,8 @@ func net_bridge() -> void:
 			for peer: int in (node as Vehicle).occupants:
 				if peer != 0:
 					(node as Vehicle).release_rider(peer)
+		ride.gate.open_at_once()
+		ride.friend.walk_bike(true)
 		ride._go(RiversideStory.ROUTE_OVER, RiversideStory.PUSH_SPEED, RiversideStory.Phase.CROSSING)
 	await bot.wait(1.0)
 	bot.teleport(RiversideKit.to_world(Vector3(1505.6, 9.8, -59.0 if bot.role == "host" else -62.0)))

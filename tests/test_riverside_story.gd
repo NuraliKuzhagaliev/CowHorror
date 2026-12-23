@@ -42,7 +42,7 @@ func test_his_ways_go_through_no_wall() -> void:
 	glass.swing(true, RiversideKit.to_world(RiversideStory.PARKING), 0.0)
 	await wait_physics_frames(3)
 	var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
-	for named: Array in [["first", RiversideKit.ROUTE.slice(1), false], ["far", RiversideStory.ROUTE_FAR, true], ["toilet", RiversideStory.WAY_IN, true],
+	for named: Array in [["first", RiversideStory.first_ride().slice(1), false], ["far", RiversideStory.ROUTE_FAR, true], ["toilet", RiversideStory.WAY_IN, true],
 			["wait", RiversideStory.WAY_TO_WAIT, true], ["cashier", CashierScare.WALK, true]]:
 		var way: PackedVector3Array = _story.on_ground(named[1], named[2])
 		var hits: PackedStringArray = []
@@ -65,8 +65,15 @@ func test_the_ride_the_station_and_the_scare() -> void:
 	var bike: Vehicle = _level.get_node(^"Bike0") as Vehicle
 	bike.seat(_player)
 	await _wait_for(RiversideStory.Phase.RIDE, 3.0)
+	assert_eq(_story.phase, RiversideStory.Phase.GATHER, "he says what he has to say first")
+	assert_false(_story.friend.is_riding, "on his feet beside his bike")
+	assert_true(_story.friend.films, "with the camera up")
+	await _wait_for(RiversideStory.Phase.RIDE, RiversideStory.GATHER_TALK_SECONDS)
+	assert_true(_story.friend.is_riding)
+	for line: Array in RiversideStory.GATHER_LINES:
+		assert_has(_story.narrator.heard, line[1])
 	var from: Vector3 = _story.friend.global_position
-	await wait_seconds(2.0)
+	await wait_seconds(3.0)
 	assert_gt(_story.friend.global_position.distance_to(from), 3.0, "he rides ahead")
 	_level.cut_to_far()
 	await wait_seconds(3.0)
@@ -94,16 +101,28 @@ func test_the_ride_the_station_and_the_scare() -> void:
 	assert_true(RiversideStory.is_in_toilet(_story.friend.global_position), "he is in the toilet")
 	assert_true(door.is_locked and not door.is_open, "the players cannot get in")
 	await _wait_for(RiversideStory.Phase.COMING_OUT, 10.0)
-	await wait_seconds(1.5)
+	await wait_seconds(1.0)
 	assert_eq(_story.friend.body.current_clip(), ArmanNpc.CLIP_PANIC, "he bursts out in a panic run")
 	await _wait_for(RiversideStory.Phase.CHECK, 20.0)
+	var them: Vector3 = _player.global_position - _story.friend.global_position
+	assert_lt(Vector2(them.x, them.z).length(), 6.5, "he stops by them, inside the shop")
 	assert_false(RiversideStory.is_in_toilet(_story.friend.global_position), "he ran out")
 	assert_true(door.is_open and not door.is_locked, "he leaves the door standing open")
 	var bikes: Vector3 = RiversideKit.to_world(RiversideStory.PARKING)
-	assert_lt(_story.friend.global_position.distance_to(bikes), 2.5, "he runs all the way back to the bikes")
+	assert_gt(_story.friend.global_position.distance_to(bikes), 4.0, "he does not run to his bike")
+	var told_at: Vector3 = _story.friend.global_position
+	await wait_seconds(RiversideStory.TELL_SECONDS - 1.0)
+	assert_eq(_story.phase, RiversideStory.Phase.CHECK)
+	assert_lt(_story.friend.global_position.distance_to(told_at), 0.1, "he stands and tells them")
+	assert_has(_story.narrator.heard, "FR_OUT_3")
 	_player.global_position = RiversideKit.to_world(Vector3(1572.0, 9.4, -106.0))
 	await _wait_for(RiversideStory.Phase.LEAVE, 6.0)
 	assert_eq(_story.phase, RiversideStory.Phase.LEAVE)
+	assert_false(_story.friend.is_riding, "he walks to his bike")
+	await _wait_for(RiversideStory.Phase.TO_BRIDGE, 25.0)
+	assert_eq(_story.phase, RiversideStory.Phase.TO_BRIDGE)
+	assert_true(_story.friend.is_riding)
+	assert_lt(_story.friend.global_position.distance_to(bikes), 2.5, "it stood where he left it")
 	for key: String in ["FR_PARK", "FR_OUT_1", "FR_NOTHING", "FR_GO"]:
 		assert_has(_story.narrator.heard, key)
 
@@ -124,6 +143,9 @@ func test_he_goes_round_a_player_in_his_way() -> void:
 	var nearest: float = INF
 	while friend.is_moving:
 		await get_tree().process_frame
+		# The signal comes before this frame's _process, which moves the body aside before it is drawn: on a slow machine
+		# he has gone several physics steps since the last one.
+		friend._step_around()
 		var apart: Vector3 = _player.global_position - friend.body.global_position
 		nearest = minf(nearest, Vector2(apart.x, apart.z).length())
 	_player.set_physics_process(true)
@@ -141,6 +163,7 @@ func test_the_ways_to_the_time_skip_go_through_no_wall() -> void:
 			["road", RiversideStory.ROUTE_ROAD]]:
 		var way: PackedVector3Array = _story.on_ground(named[1])
 		if named[0] == "over":
+			_level.gate.open_at_once()
 			_level.collapse._apply_state(BridgeCollapse.State.FALLING, 60.0)
 			await wait_physics_frames(3)
 			way = _story.on_ground(named[1])
@@ -158,6 +181,7 @@ func test_the_ways_to_the_time_skip_go_through_no_wall() -> void:
 
 func test_over_the_bridge_and_down_the_road_to_the_time_skip() -> void:
 	_player.set_physics_process(false)
+	_story.friend.halt()
 	_story.friend.mount()
 	_level.collapse._apply_state(BridgeCollapse.State.STANDING, 0.0)
 	_story.set("phase", RiversideStory.Phase.LEAVE)
@@ -195,13 +219,13 @@ func test_over_the_bridge_and_down_the_road_to_the_time_skip() -> void:
 			break
 		await wait_physics_frames(1)
 	_player.set_physics_process(true)
-	assert_true(_level.collapse.is_way_back_gone(), "the bridge fell and slid off behind them")
+	assert_true(_level.collapse.is_way_back_gone(), "the bridge fell and went down behind them")
 	for key: String in ["FR_WALK", "FR_EDGE", "FR_BRIDGE", "FR_ON", "FR_DUSK"]:
 		assert_has(_story.narrator.heard, key)
 
 
 ## Somebody rode on far past the end of the road: he is not waited for, and the story goes on (the time skip). Somebody
-## behind is: he never gets more than WAIT_AT in front of them.
+## behind is: he never gets further in front of them than he waits from.
 func test_he_waits_for_those_behind_and_not_for_one_far_ahead() -> void:
 	_player.set_physics_process(false)
 	var friend: RoadFriend = _story.friend
@@ -222,7 +246,7 @@ func test_he_waits_for_those_behind_and_not_for_one_far_ahead() -> void:
 		furthest = maxf(furthest, friend.distance)
 		await wait_physics_frames(1)
 	var rear: float = PathWalker.project(road, late.global_position)
-	assert_lt(furthest, rear + RiversideStory.WAIT_AT + 1.0, "he stays with the one behind (%.1f m, rear %.1f)" % [furthest, rear])
+	assert_lt(furthest, rear + RideLead.REAR_REACH + 1.0, "he stays with the one behind (%.1f m, rear %.1f)" % [furthest, rear])
 	assert_eq(_story.phase, RiversideStory.Phase.TO_SKIP)
 	late.free()
 	for tick: int in 60 * 40:
@@ -264,7 +288,7 @@ func test_one_off_to_the_side_a_little_behind_is_brought_after_the_wait() -> voi
 			friend.distance += 0.5
 		await wait_physics_frames(1)
 	gut.p("friend %.1f/%.1f moving %s holding %s waited %.2f late dist %.1f phase %d" % [friend.distance, total,
-		friend.is_moving, _story.get(&"_holding"), _story.get(&"_patience").waited,
+		friend.is_moving, _story._lead.is_waiting, _story.patience.waited,
 		late.global_position.distance_to(friend.global_position), _story.phase])
 	assert_true(skipped, "after the 45 s wait the one standing aside should be brought and the story go on")
 	late.free()

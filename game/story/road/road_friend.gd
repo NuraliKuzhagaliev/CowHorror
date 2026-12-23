@@ -41,6 +41,25 @@ const ARM_SECONDS: float = 0.35
 const CAMERA_KIND: StringName = &"camcorder"
 const REAR_MOUNT: Transform3D = Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, 0.06), Vector3(0.0, 0.81, 0.58))
 
+## His feet and his wheels are always on the ground that is there now, whatever his path says (a bridge that comes down, a
+## bike that stood on the way when the path was laid): looked for this far above and below the last height (metres).
+## With none so near it is looked for FLOOR_FALL below; over a gap he keeps to the path. He follows it this quickly (1/s).
+const FLOOR_UP: float = 0.7
+const FLOOR_DOWN: float = 1.3
+const FLOOR_FOLLOW: float = 25.0
+const FLOOR_FALL: float = 4.0
+## Half the distance of his wheels: riding he leans with the slope between them.
+const WHEEL_HALF: float = 0.55
+## He turns no faster than this at the corners of his path (radians a second).
+const TURN_RATE: float = 5.0
+## Riding past somebody on his line he keeps this far aside, looks for them this far ahead and behind, and moves over at
+## this speed (metres, metres, m/s).
+const PASS_SIDE: float = 1.1
+const PASS_REACH: float = 5.0
+const PASS_SPEED: float = 1.4
+## He only moves over where there is ground beside his line (not off the edge of a bridge), this near to its height (metres).
+const PASS_GROUND: float = 1.2
+
 var body: ArmanNpc
 var is_riding: bool = true
 ## On foot, rolling his bike by the handlebar.
@@ -64,6 +83,10 @@ var _walked: HeroBike
 var _walked_box: CollisionShape3D
 var _pose: InteractionPose
 var _skeleton: Skeleton3D
+
+## The seconds of the step along the path that is being made; 0: he is being placed.
+var _step: float = 0.0
+var _aside: float = 0.0
 
 var _bike: HeroBike
 var _solid: CollisionShape3D
@@ -141,6 +164,100 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if not is_taken:
 		super(delta)
+
+
+func advance(delta: float) -> void:
+	_step = delta
+	super(delta)
+	_step = 0.0
+
+
+## Along the path, but on the ground, round the riders on his line, and without a jerk at its corners.
+func _place_on_path() -> void:
+	var was: Vector3 = position
+	var turned: Vector3 = rotation
+	super()
+	if not is_inside_tree():
+		return
+	var is_step: bool = _step > 0.0
+	_aside = move_toward(_aside, _side_to_pass() if is_riding else 0.0, PASS_SPEED * _step) if is_step else 0.0
+	var ahead: Vector3 = PathWalker.heading_at(path, distance)
+	position += ahead.cross(Vector3.UP) * _aside
+	var on_path: float = position.y
+	var from: Vector3 = Vector3(position.x, was.y if is_step else on_path, position.z)
+	var floor_y: float = floor_height(get_world_3d(), from, FLOOR_UP, FLOOR_DOWN)
+	if is_nan(floor_y):
+		# Nothing right under him: something further down that he has to come down to, or a gap he goes over as his path
+		# does. Never up: from a place that has sunk he does not rise back to where the path was laid.
+		floor_y = floor_height(get_world_3d(), from, 0.0, FLOOR_FALL)
+		if is_nan(floor_y):
+			floor_y = minf(was.y, on_path) if is_step else on_path
+	position.y = lerpf(was.y, floor_y, 1.0 - exp(-FLOOR_FOLLOW * _step)) if is_step else floor_y
+	var pitch: float = _slope(ahead) if is_riding else 0.0
+	if is_step:
+		rotation.x = lerpf(turned.x, pitch, 1.0 - exp(-10.0 * _step))
+		rotation.y = rotate_toward(turned.y, rotation.y, TURN_RATE * _step)
+	else:
+		rotation.x = pitch
+
+
+## How his bike stands on the slope under its wheels (radians, + nose up).
+func _slope(ahead: Vector3) -> float:
+	var front: float = floor_height(get_world_3d(), position + ahead * WHEEL_HALF, 0.4, 0.4)
+	var back: float = floor_height(get_world_3d(), position - ahead * WHEEL_HALF, 0.4, 0.4)
+	return 0.0 if is_nan(front) or is_nan(back) else atan2(front - back, WHEEL_HALF * 2.0)
+
+
+## Host: how far to his right he rides now so as not to go through a player who is on his line.
+func _side_to_pass() -> float:
+	var ahead: Vector3 = PathWalker.heading_at(path, distance)
+	var right: Vector3 = ahead.cross(Vector3.UP)
+	var line: Vector3 = PathWalker.point_at(path, distance)
+	var best: float = PASS_REACH
+	var side: float = 0.0
+	for player: Player in Graybox.players(get_tree()):
+		var to: Vector3 = player.global_position - line
+		var off: float = to.dot(right)
+		var along: float = absf(to.dot(ahead))
+		if along < best and absf(off) < PASS_SIDE and absf(to.y) < BODY_HEIGHT:
+			best = along
+			# On the side he is on already, else on the freer one.
+			var way: float = signf(_aside) if absf(_aside) > 0.2 else (-1.0 if off > 0.0 else 1.0)
+			side = off + way * PASS_SIDE
+	side = clampf(side, -PASS_SIDE, PASS_SIDE)
+	return side if side != 0.0 and not _is_walled(right * side) and _has_ground_aside(side) else 0.0
+
+
+## Whether the ground goes on `side` metres to his right for as long as he needs to come back to his line.
+func _has_ground_aside(side: float) -> bool:
+	var reach_back: float = speed * maxf(absf(side), absf(_aside)) / PASS_SPEED + WHEEL_HALF * 2.0
+	var steps: int = ceili(reach_back)
+	for index: int in steps + 1:
+		var along: float = distance + reach_back * index / steps
+		var right: Vector3 = PathWalker.heading_at(path, along).cross(Vector3.UP)
+		# A little further out than his wheels: the edge itself is no place to ride.
+		var at: Vector3 = PathWalker.point_at(path, along) + right * (side + signf(side) * BODY_RADIUS)
+		if is_nan(floor_height(get_world_3d(), at, PASS_GROUND, PASS_GROUND)):
+			return false
+	return true
+
+
+## The height of the ground under `at` (world), from `up` metres above it to `down` below it; NAN with none there.
+## Vehicles, people and doors are no ground.
+static func floor_height(world: World3D, at: Vector3, up: float, down: float) -> float:
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at + Vector3.UP * up, at + Vector3.DOWN * down, 1)
+	var skip: Array[RID] = []
+	for attempt: int in 6:
+		query.exclude = skip
+		var hit: Dictionary = world.direct_space_state.intersect_ray(query)
+		if hit.is_empty():
+			return NAN
+		var solid: Node = hit["collider"] as Node
+		if solid is CharacterBody3D or solid.get_parent() is RoadFriend or solid.get_parent() is Door:
+			skip.append(hit["rid"] as RID)
+			continue
+		return (hit["position"] as Vector3).y
+	return NAN
 
 
 func _process(delta: float) -> void:
@@ -403,6 +520,25 @@ func stand_with(clip: StringName) -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_idle(clip: StringName) -> void:
 	idle_clip = clip
+	# The talking of a clip like this one has no end of its own.
+	if body.current_clip() == &"talk":
+		body.play(clip)
+
+
+## Every peer, as the level is made: he is on foot, his bike parked at `at` and he `aside` metres to the left of it, turned
+## to `facing`.
+func stand_beside(at: Transform3D, aside: float, facing: Vector3) -> void:
+	_apply_dismount(at)
+	position = at * Vector3(-aside, 0.0, 0.0)
+	rotation = Vector3(0.0, PathWalker.yaw_of(facing - position), 0.0)
+	_target = transform
+	_last = global_position
+
+
+## Where his parked bike stands (the world); where he is with none.
+func parked_at() -> Vector3:
+	var parked: Node3D = get_parent().get_node_or_null(PARKED_NODE) as Node3D
+	return parked.global_position if parked != null else global_position
 
 
 ## Host: gets off and leaves the bike standing at `at`.
@@ -501,5 +637,7 @@ func send_state(peer_id: int) -> void:
 	if is_walking_bike:
 		_apply_walk_bike.rpc_id(peer_id, true)
 	var parked: Node3D = get_parent().get_node_or_null(PARKED_NODE) as Node3D
-	if not is_riding and parked != null:
+	if is_riding:
+		_apply_mount.rpc_id(peer_id)
+	elif parked != null:
 		_apply_dismount.rpc_id(peer_id, parked.global_transform)
