@@ -60,6 +60,33 @@ func test_he_never_floats_on_any_way_of_his() -> void:
 		assert_lt(worst.y, 0.12, "%s: under the ground" % named[0])
 
 
+## Riding round somebody on his line he moves over on a road, but not off the edge of the narrow bridge (two real game
+## copies, 2026-12-23: he dropped into the river and went on along its bed).
+func test_he_passes_nobody_over_the_edge_of_the_bridge() -> void:
+	_story.set_physics_process(false)
+	_player.set_physics_process(false)
+	var friend: RoadFriend = _story.friend
+	friend.set_physics_process(false)
+	friend.mount()
+	await wait_physics_frames(3)
+	var most_aside: Dictionary[String, float] = {}
+	var lowest: float = 0.0
+	for named: String in ["road", "bridge"]:
+		var is_road: bool = named == "road"
+		var way: PackedVector3Array = _story.on_ground(
+			RiversideStory.ROUTE_FAR.slice(0, 3) if is_road else RiversideStory.ROUTE_OVER.slice(0, 6))
+		friend.start(way, 2.0)
+		most_aside[named] = 0.0
+		while friend.is_moving:
+			_player.global_position = PathWalker.point_at(way, friend.distance + 2.5)
+			friend.advance(DELTA)
+			most_aside[named] = maxf(most_aside[named], absf(friend._aside))
+			if not is_road:
+				lowest = minf(lowest, friend.global_position.y - PathWalker.point_at(way, friend.distance).y)
+	assert_gt(most_aside["road"], 0.9, "on the road he goes round them")
+	assert_gt(lowest, -0.4, "on the bridge he stays on the deck")
+
+
 ## He crosses while the bridge is down, falls under him as he stands on its end, and goes on: never off it, never up.
 func test_the_falling_bridge_takes_him_down_with_it() -> void:
 	_story.set_physics_process(false)

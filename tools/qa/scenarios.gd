@@ -494,14 +494,24 @@ func _until(phase: String, seconds: float) -> bool:
 	return await bot.wait_for(func() -> bool: return _phase_now() == phase, seconds, "shared phase " + phase)
 
 
+## The other copy never came: a run for two says nothing with one, and would only keep the machine busy.
+func _alone() -> void:
+	bot.log_("ALONE: no second copy, nothing was tested")
+	bot.get_tree().quit()
+	await bot.wait(60.0)
+
+
 func _lobby() -> void:
 	if bot.role == "host":
 		_write_pack_board({})
-		await bot.wait_for(func() -> bool: return Net.registry.entries.size() == 2 and Net.registry.can_start(), 60.0, "client ready")
+		# The second copy may have to queue for its turn to start (tools gate): minutes, on a busy machine.
+		if not await bot.wait_for(func() -> bool: return Net.registry.entries.size() == 2 and Net.registry.can_start(), 280.0, "client ready"):
+			await _alone()
 		bot.shot("lobby")
 		bot.log_("start: %s" % Net.start_game())
 	else:
-		await bot.wait_for(func() -> bool: return Net.registry.entries.has(bot.multiplayer.get_unique_id()), 40.0, "listed")
+		if not await bot.wait_for(func() -> bool: return Net.registry.entries.has(bot.multiplayer.get_unique_id()), 40.0, "listed"):
+			await _alone()
 		bot.shot("lobby")
 		Net.set_ready(true)
 	for menu: Node in bot.main.find_children("*", "MainMenu", true, false):
@@ -822,6 +832,7 @@ func net_bridge() -> void:
 				if peer != 0:
 					(node as Vehicle).release_rider(peer)
 		ride.gate.open_at_once()
+		ride.friend.walk_bike(true)
 		ride._go(RiversideStory.ROUTE_OVER, RiversideStory.PUSH_SPEED, RiversideStory.Phase.CROSSING)
 	await bot.wait(1.0)
 	bot.teleport(RiversideKit.to_world(Vector3(1505.6, 9.8, -59.0 if bot.role == "host" else -62.0)))

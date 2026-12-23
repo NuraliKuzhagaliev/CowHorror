@@ -48,6 +48,8 @@ const TURN_RATE: float = 5.0
 const PASS_SIDE: float = 1.1
 const PASS_REACH: float = 5.0
 const PASS_SPEED: float = 1.4
+## He only moves over where there is ground beside his line (not off the edge of a bridge), this near to its height (metres).
+const PASS_GROUND: float = 1.2
 
 var body: ArmanNpc
 var is_riding: bool = true
@@ -201,7 +203,22 @@ func _side_to_pass() -> float:
 			# On the side he is on already, else on the freer one.
 			var way: float = signf(_aside) if absf(_aside) > 0.2 else (-1.0 if off > 0.0 else 1.0)
 			side = off + way * PASS_SIDE
-	return clampf(side, -PASS_SIDE, PASS_SIDE) if side != 0.0 and not _is_walled(right * side) else 0.0
+	side = clampf(side, -PASS_SIDE, PASS_SIDE)
+	return side if side != 0.0 and not _is_walled(right * side) and _has_ground_aside(side) else 0.0
+
+
+## Whether the ground goes on `side` metres to his right for as long as he needs to come back to his line.
+func _has_ground_aside(side: float) -> bool:
+	var reach_back: float = speed * maxf(absf(side), absf(_aside)) / PASS_SPEED + WHEEL_HALF * 2.0
+	var steps: int = ceili(reach_back)
+	for index: int in steps + 1:
+		var along: float = distance + reach_back * index / steps
+		var right: Vector3 = PathWalker.heading_at(path, along).cross(Vector3.UP)
+		# A little further out than his wheels: the edge itself is no place to ride.
+		var at: Vector3 = PathWalker.point_at(path, along) + right * (side + signf(side) * BODY_RADIUS)
+		if is_nan(floor_height(get_world_3d(), at, PASS_GROUND, PASS_GROUND)):
+			return false
+	return true
 
 
 ## The height of the ground under `at` (world), from `up` metres above it to `down` below it; NAN with none there.
