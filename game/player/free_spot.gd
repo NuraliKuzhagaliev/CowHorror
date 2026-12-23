@@ -15,6 +15,9 @@ const LOOK_UP: float = 1.2
 const LOOK_DOWN: float = 3.0
 const MIN_FLOOR_NORMAL: float = 0.7
 const CLEARANCE: float = 0.05
+## Ground goes on at least so far past a place beside somebody.
+const EDGE: float = 0.5
+const STEP: float = 0.9
 const BODY_RADIUS: float = 0.3
 ## A body inside a hollow model touches nothing: its walls stand all around, this near.
 const HOLLOW: float = 1.5
@@ -35,6 +38,22 @@ static func near(player: Player, wished: Vector3, leaving: CollisionObject3D = n
 ## there is none. Never behind a wall, unless they are in one.
 static func beside(player: Player, from: Vector3, away: float, otherwise: Vector3) -> Vector3:
 	return _search(player, from, away, otherwise, null, not is_free(player, from))
+
+
+## The first of the places that is free and has ground under it, a step past it too (nobody is put on the very edge of a
+## bridge), else `otherwise`. `from`: whom they are put beside.
+static func first_on_ground(player: Player, from: Vector3, places: Array[Vector3], otherwise: Vector3) -> Vector3:
+	for place: Vector3 in places:
+		var past: Vector3 = place + (place - from).normalized() * EDGE
+		if _is_level(player, place) and _is_level(player, past) and is_free(player, place) and _is_in_sight(player, from, place):
+			return place
+	return otherwise
+
+
+## Ground at about this height, no bank or bed far below.
+static func _is_level(player: Player, place: Vector3) -> bool:
+	var ground: Vector3 = _ground(player, place)
+	return ground.is_finite() and absf(ground.y - place.y) <= STEP
 
 
 static func is_free(player: Player, feet: Vector3) -> bool:

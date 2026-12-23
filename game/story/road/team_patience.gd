@@ -73,7 +73,7 @@ func wait_for(team: Array[Player], late: Array[Player], delta: float, to: Vector
 				host = player
 	var number: int = 1
 	for player: Player in brought:
-		var spot: Vector3 = host.global_position + host.global_basis.z * APART * number
+		var spot: Vector3 = _beside(player, host, APART * number)
 		bring(player, spot, host.global_rotation.y)
 		_carried[player.get_multiplayer_authority()] = spot
 		number += 1
@@ -121,6 +121,15 @@ func _idle_seconds(player: Player) -> float:
 		_seen[peer] = now
 		_active_at[peer] = waited
 	return waited - float(_active_at.get(peer, 0.0))
+
+
+## Behind the host of the wait, or before or beside them where the ground ends there (they may look over the side of the
+## bridge), or where they stand themselves.
+static func _beside(player: Player, host: Player, away: float) -> Vector3:
+	var at: Vector3 = host.global_position
+	var back: Vector3 = host.global_basis.z * away
+	var side: Vector3 = host.global_basis.x * away
+	return FreeSpot.first_on_ground(player, at, [at + back, at - back, at + side, at - side], at)
 
 
 ## Several of these may wait for the same player (the level and its story): the last time is kept with the player.

@@ -338,7 +338,7 @@ func tick(delta: float) -> void:
 				_open_the_gate()
 		Phase.CROSSING:
 			_go_over(team, delta)
-			if not friend.is_moving:
+			if not friend.is_moving and _ready_here(team, delta):
 				friend.mount()
 				narrator.say(SPEAKER, "FR_ON")
 				_go(ROUTE_ROAD, RIDE_SPEED, Phase.TO_SKIP)

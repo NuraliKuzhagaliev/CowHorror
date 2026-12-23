@@ -16,9 +16,11 @@ const FASTEST: float = 11.0
 
 static var current: Arrivals
 
+## Peer -> where they belong, the seconds since they were sent and the looks taken so far. Each has a clock of their own:
+## somebody whose game hangs is sent again and again, and the others have long gone on by then.
 var _sent: Dictionary[int, Vector3] = {}
-var _clock: float = 0.0
-var _next: int = LOOKS.size()
+var _clock: Dictionary[int, float] = {}
+var _looks: Dictionary[int, int] = {}
 ## How many times somebody had to be sent again (for the tests and the log).
 var repeats: int = 0
 
@@ -54,41 +56,43 @@ func expect(peer: int, at: Vector3) -> void:
 	if not multiplayer.is_server():
 		return
 	_sent[peer] = at
-	_clock = 0.0
-	_next = 0
+	_clock[peer] = 0.0
+	_looks[peer] = 0
 
 
 ## Another level is coming, or the session is over: nobody belongs anywhere yet.
 func forget() -> void:
 	_sent.clear()
-	_next = LOOKS.size()
 
 
 func _physics_process(delta: float) -> void:
-	if _next >= LOOKS.size():
+	var due: Array[int] = []
+	for peer: int in _sent:
+		_clock[peer] += delta
+		if _clock[peer] >= LOOKS[_looks[peer]]:
+			_looks[peer] += 1
+			due.append(peer)
+	if due.is_empty():
 		return
-	_clock += delta
-	if _clock < LOOKS[_next]:
-		return
-	_next += 1
-	_look()
-	if _next >= LOOKS.size():
-		_sent.clear()
+	if not CutscenePlayer.is_any_running():
+		_look(due)
+	for peer: int in due:
+		# (Whoever was sent again just now starts anew.)
+		if _looks[peer] >= LOOKS.size():
+			_sent.erase(peer)
 
 
-func _look() -> void:
-	if CutscenePlayer.is_any_running():
-		return
+func _look(peers: Array[int]) -> void:
 	var bodies: Dictionary[int, Player] = {}
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
 		if node is Player and node.multiplayer == multiplayer:
 			bodies[node.get_multiplayer_authority()] = node as Player
-	for peer: int in _sent.keys():
+	for peer: int in peers:
 		if peer != multiplayer.get_unique_id() and not multiplayer.get_peers().has(peer):
 			_sent.erase(peer)
 		elif not bodies.has(peer):
 			body_missing.emit(peer)
-		elif not is_there(bodies[peer], _sent[peer], _clock):
+		elif not is_there(bodies[peer], _sent[peer], _clock[peer]):
 			_send_again(bodies[peer], _sent[peer])
 
 

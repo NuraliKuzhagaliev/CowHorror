@@ -40,6 +40,23 @@ func test_whoever_is_there_or_walks_on_is_left_alone() -> void:
 	assert_eq(arrivals.repeats, 0, "and afterwards nobody is held any more")
 
 
+## A guest whose game hangs is sent again and again; the others are not measured by that clock (the review of 2026-12-23).
+func test_one_who_hangs_does_not_hold_the_others_to_the_old_place() -> void:
+	var arrivals: Arrivals = add_child_autofree(Arrivals.new())
+	var player: Player = _player_at(Vector3.ZERO)
+	Arrivals.send(player, Vector3(400.0, 0.0, 0.0))
+	for half: int in 9:
+		arrivals.expect(2, Vector3(400.0, 0.0, 0.0))
+		player.global_position.x += 3.0
+		await wait_seconds(0.5)
+	assert_false(arrivals._sent.has(1), "they have been seen there and are free")
+	player.global_position.x = 460.0
+	arrivals.expect(2, Vector3(400.0, 0.0, 0.0))
+	await wait_seconds(Arrivals.LOOKS[0] + 0.3)
+	assert_almost_eq(player.global_position.x, 460.0, 0.1, "nobody pulls them back")
+	assert_eq(arrivals.repeats, 0)
+
+
 func test_somebody_without_a_body_is_reported() -> void:
 	var arrivals: Arrivals = add_child_autofree(Arrivals.new())
 	watch_signals(arrivals)

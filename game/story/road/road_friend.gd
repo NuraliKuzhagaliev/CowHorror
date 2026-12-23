@@ -630,6 +630,9 @@ func _drop_parked() -> void:
 ## Brings a newly connected peer up to date.
 func send_state(peer_id: int) -> void:
 	_teleport.rpc_id(peer_id, transform)
+	_apply_idle.rpc_id(peer_id, idle_clip)
+	if reach.is_finite():
+		_apply_reach.rpc_id(peer_id, reach)
 	if films:
 		_apply_film.rpc_id(peer_id, true)
 	if tyres != HeroBike.Tyres.WHOLE:

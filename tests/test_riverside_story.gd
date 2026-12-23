@@ -139,6 +139,12 @@ func test_he_goes_round_a_player_in_his_way() -> void:
 	_player.global_position = way[way.size() / 2]
 	_player.reset_physics_interpolation()
 	await wait_physics_frames(10)
+	# The game itself moves him aside, not only this test.
+	var middle: Vector3 = _player.global_position
+	_player.global_position = friend.global_position + friend.global_basis.x * 0.2
+	await wait_process_frames(3)
+	assert_gt(absf(friend.body.position.x), 0.3, "he steps aside")
+	_player.global_position = middle
 	friend.start(way, RiversideStory.FLEE_SPEED)
 	var nearest: float = INF
 	while friend.is_moving:
@@ -151,6 +157,29 @@ func test_he_goes_round_a_player_in_his_way() -> void:
 	_player.set_physics_process(true)
 	_story.set_physics_process(true)
 	assert_gt(nearest, 0.65, "closest their middles came, metres")
+
+
+## Nobody is brought into the air beside the narrow deck, wherever the one they are put beside looks (the review of
+## 2026-12-23: they fell into the river).
+func test_whoever_is_brought_over_the_bridge_stands_on_it() -> void:
+	var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
+	var was: Transform3D = _player.global_transform
+	_level.collapse._apply_state(BridgeCollapse.State.STANDING, 0.0)
+	await wait_physics_frames(3)
+	_player.set_physics_process(false)
+	var over: PackedVector3Array = _story.on_ground(RiversideStory.ROUTE_OVER)
+	for metres: float in range(4, int(PathWalker.length(over)) - 4, 6):
+		var at: Vector3 = PathWalker.point_at(over, metres)
+		for turn: int in 8:
+			_player.global_position = at + Vector3.UP * 0.05
+			_player.rotation.y = TAU * turn / 8.0
+			for number: int in range(1, 4):
+				var spot: Vector3 = TeamPatience._beside(_player, _player, TeamPatience.APART * number)
+				var down: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(spot + Vector3.UP, spot + Vector3.DOWN * 2.0, 1)
+				down.exclude = [_player.get_rid()]
+				assert_false(space.intersect_ray(down).is_empty(), "ground under number %d, %d m along, turned %d" % [number, int(metres), turn * 45])
+	_player.global_transform = was
+	_player.set_physics_process(true)
 
 
 ## Every new way of his goes through open air: back to the bridge, over it and down the road to the time skip.
