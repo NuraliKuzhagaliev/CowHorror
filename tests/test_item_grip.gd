@@ -68,7 +68,7 @@ func _grip(kind: String) -> ItemGrip:
 func test_the_fingers_close_the_way_the_shape_asks() -> void:
 	assert_eq(_grip("bottle").fingers, ItemGrip.Fingers.FIST, "a bottle in a fist")
 	assert_eq(_grip("flashlight").fingers, ItemGrip.Fingers.FIST, "a torch in a fist")
-	assert_eq(_grip("phone").fingers, ItemGrip.Fingers.FLAT, "a phone lies on the palm")
+	assert_eq(_grip("phone").fingers, ItemGrip.Fingers.FIST, "a phone stands upright in the fist, its lamp free")
 	assert_eq(_grip("note").fingers, ItemGrip.Fingers.FLAT, "a note lies on the palm")
 	assert_eq(_grip("canister").fingers, ItemGrip.Fingers.HOOK, "a canister hangs from hooked fingers")
 

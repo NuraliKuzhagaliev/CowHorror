@@ -153,7 +153,7 @@ static func faces_of(model: Node3D, to: Transform3D = Transform3D.IDENTITY) -> P
 		nodes.append(model)
 	for node: Node in nodes:
 		var mesh: MeshInstance3D = node as MeshInstance3D
-		if CamcorderLook.LOOSE.has(mesh.name):
+		if ItemGrip.is_loose(mesh.name):
 			continue
 		var place: Transform3D = Transform3D.IDENTITY
 		var walk: Node = mesh

@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://0kih8ye3fxnd"
-path="res://.godot/imported/item_phone_tex_item_phone.png-002050712859c5447523f01542468deb.ctex"
+uid="uid://c8cxfx0d23hmv"
+path="res://.godot/imported/item_phone_f1_tex_phone_inner.png-795944d9407875cf6e27f2d6b37889fe.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "705b11e8a354bac9aab07e4ddba277b5"
+"md5": "9307c12a6f37196e8fd9d6688ed38d73"
 }
 
 [deps]
 
-source_file="res://assets/items/models/item_phone_tex_item_phone.png"
-dest_files=["res://.godot/imported/item_phone_tex_item_phone.png-002050712859c5447523f01542468deb.ctex"]
+source_file="res://assets/items/models/item_phone_f1_tex_phone_inner.png"
+dest_files=["res://.godot/imported/item_phone_f1_tex_phone_inner.png-795944d9407875cf6e27f2d6b37889fe.ctex"]
 
 [params]
 

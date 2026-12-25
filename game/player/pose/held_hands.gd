@@ -34,6 +34,9 @@ var torch_grip: ItemGrip
 var torch_amount: float = 0.0
 ## How far the camcorder is on its way from the hand to the eyes (CamcorderPose).
 var lift: float = 0.0
+## How far the phone in the place of the torch is on its way to the face (PhonePose), its owner's own view or not.
+var phone_lift: float = 0.0
+var is_own: bool = false
 ## 0 the torch is still, 1 the hand shakes it.
 var shake: float = 0.0
 ## 0 hands up, 1 lowered (a wall ahead or a steep look down).
@@ -144,6 +147,10 @@ static func strap_way(rig: RigMeasure, skeleton: Skeleton3D) -> PackedVector3Arr
 ## Where the palm with the torch is, shaken or not.
 func _torch_frame(eyes: Transform3D, side: int) -> Transform3D:
 	var frame: Transform3D = HeldPose.palm_frame(eyes, torch_grip, side, tuck_amount)
+	if phone_lift > 0.0:
+		var at: Vector3 = torch_grip.hand_grip(side).contact
+		var placed: Transform3D = PhonePose.place(eyes, HeldPose.item_from_palm(frame, torch_grip, at), phone_lift, is_own)
+		return Transform3D(placed.basis, placed * at)
 	if shake <= 0.0:
 		return frame
 	var time: float = Time.get_ticks_msec() * 0.001
@@ -200,6 +207,8 @@ func place(rig: RigMeasure, skeleton: Skeleton3D, palms: Array[Vector3]) -> void
 			var frame: Transform3D = _torch_frame(eyes, side)
 			var held: Transform3D = _in_hand(rig, skeleton, shown, side, torch_grip.hand_grip(side)) if rig.has_hands() \
 				else HeldPose.item_from_palm(Transform3D(frame.basis, world_palm[side]), torch_grip, _torch_contact)
+			if phone_lift > 0.0:
+				held = HeldPose.item_from_palm(frame, torch_grip, torch_grip.hand_grip(side).contact)
 			torch.global_transform = HeldPose.pocket_transform(eyes).interpolate_with(held, ease(torch_amount, 0.6))
 
 

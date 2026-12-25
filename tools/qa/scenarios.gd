@@ -2649,6 +2649,48 @@ func _turn_label() -> void:
 		await bot.wait(0.03)
 
 
+## The phone in the real game, with real keys: out of the pocket, menu, snake, walking meanwhile, and away.
+func phone_look() -> void:
+	await bot.click("MENU_SOLO")
+	await bot.wait(1.0)
+	bot.main.call(&"_start_chapter", 0)
+	await bot.wait_for(func() -> bool: return bot.player() != null and not bot.player().input_locked and not bot.player().feet_locked, 90.0, "free feet")
+	await bot.wait(1.0)
+	var me: Player = bot.player()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	await bot.tap_key(_key_of(&"phone"))
+	await bot.wait(0.8)
+	_check("phone_reads", me.pocket_light.is_reading)
+	bot.shot("under_the_card")
+	await bot.wait(12.0)
+	bot.shot("home")
+	await bot.wait_for(func() -> bool: return not me.input_locked and not me.feet_locked, 120.0, "the talk of the beginning is over")
+	var from: Vector3 = me.global_position
+	bot.key(&"move_back", true)
+	await bot.wait(1.0)
+	bot.key(&"move_back", false)
+	var walked: float = me.global_position.distance_to(from)
+	_check("phone_walks", walked > 0.4 and walked < 2.2, "%.2f m" % walked)
+	await bot.tap_key(KEY_ENTER)
+	await bot.wait(0.3)
+	bot.shot("menu")
+	await bot.tap_key(KEY_4)
+	await bot.tap_key(KEY_UP)
+	await bot.wait(1.0)
+	bot.shot("snake")
+	await bot.tap_key(KEY_END)
+	for digit: Key in [KEY_1, KEY_1, KEY_2] as Array[Key]:
+		await bot.tap_key(digit)
+	await bot.tap_key(KEY_HOME)
+	await bot.wait(5.0)
+	bot.shot("call")
+	await bot.tap_key(_key_of(&"phone"))
+	await bot.wait(0.1)
+	_check("phone_away", me.pocket_light.kind == PocketLight.Kind.NONE)
+	await bot.wait(0.5)
+	bot.shot("away")
+
+
 ## The things of the v15 script in the night village: the rim, the looking over, the three lights, the backpack.
 func items_look() -> void:
 	await bot.click("MENU_SOLO")

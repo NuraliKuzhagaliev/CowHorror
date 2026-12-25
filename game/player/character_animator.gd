@@ -77,6 +77,9 @@ var light_kind: StringName = ItemGrip.TORCH_KIND
 var light_shaken: bool = false
 ## How far the camcorder in the hands is on its way to the eyes (CamcorderPose).
 var camera_lift: float = 0.0
+## How far the phone is on its way to the face (PhonePose), and whether its lamp burns.
+var phone_lift: float = 0.0
+var phone_lamp: bool = false
 ## The throw button is held down: the arm waits cocked back.
 var throw_ready: bool = false
 ## 0 hands up in front of the eyes, 1 lowered (a wall ahead, a steep look down).
@@ -107,6 +110,8 @@ var _limp: KillPose
 var _context: InteractionContext = InteractionContext.new()
 var _hands: HeldHands = HeldHands.new()
 var _torch: Node3D
+## The phone, when the light in the hand is one.
+var _phone: PhoneLook
 var _torch_kind: StringName = ItemGrip.TORCH_KIND
 ## The torch's lens in its own space (the middle of its front face).
 var _torch_lens: Vector3 = Vector3.ZERO
@@ -194,6 +199,9 @@ func _notification(what: int) -> void:
 func _build_torch() -> void:
 	_torch = ItemCatalog.data(_torch_kind).model.instantiate() as Node3D
 	_torch.name = "HandTorch"
+	_phone = PhoneLook.inside(_torch)
+	if _phone != null:
+		_phone.dress(PhoneLook.case_of(character))
 	_torch.top_level = true
 	_torch.visible = false
 	# Placed by the hand every frame (InteractionPose), so it is drawn where it is put.
@@ -203,7 +211,7 @@ func _build_torch() -> void:
 	_hands.torch = _torch
 	var bounds: AABB = ItemGrip.bounds_of(_torch)
 	_hands.torch_grip = ItemGrip.make(_torch_kind, bounds)
-	_torch_lens = Vector3(bounds.get_center().x, bounds.get_center().y, bounds.position.z)
+	_torch_lens = _phone.lamp_at() if _phone != null else Vector3(bounds.get_center().x, bounds.get_center().y, bounds.position.z)
 	for node: Node in _torch.find_children("*", "GeometryInstance3D", true, false):
 		var mesh: GeometryInstance3D = node as GeometryInstance3D
 		if _is_own:
@@ -440,6 +448,10 @@ func _update_hands(delta: float) -> void:
 	_hands.torch_amount = move_toward(_hands.torch_amount, 1.0 if torch_wanted else 0.0, delta / TORCH_SECONDS)
 	_hands.tuck_amount = tuck if camera_lift <= 0.0 else 0.0
 	_hands.lift = camera_lift
+	_hands.phone_lift = phone_lift if _phone != null else 0.0
+	_hands.is_own = _is_own
+	if _phone != null:
+		_phone.set_lamp(phone_lamp)
 	_hands.shake = move_toward(_hands.shake, 1.0 if light_shaken else 0.0, delta * SHAKE_SPEED)
 	_hands.view = _ride_view if _rides_bike() and view_source.is_valid() else view_source
 

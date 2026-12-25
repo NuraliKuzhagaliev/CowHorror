@@ -22,8 +22,17 @@ var kind: Kind = Kind.NONE
 var player: Player
 ## Owner: the phone is wanted and waits for the camcorder to be back at its strap.
 var _after_camera: bool = false
-## The walkie-talkie in it.
+## And then it goes before the face.
+var _reads_after: bool = false
+## The phone is before the face and in use: its keys are taken, the feet go slowly (PhoneScreen). Else it only shines.
+var is_reading: bool = false
+## The lamp of the phone burns.
+var is_lamp_on: bool = true
+## How far the phone is on its way from the hand to the face, 0 to 1 (PhonePose).
+var lift: float = 0.0
+## The walkie-talkie in it and its messages.
 var radio: PhoneRadio
+var post: PhonePost
 
 ## Every peer: it was taken out (or put away).
 signal shone(kind: Kind)
@@ -35,6 +44,7 @@ static func create(of: Player, head: Node3D) -> PocketLight:
 	light.position = PLACE
 	light.set_multiplayer_authority(of.get_multiplayer_authority())
 	light.radio = PhoneRadio.create(of, light)
+	light.post = PhonePost.create(of, light)
 	head.add_child(light)
 	return light
 
@@ -53,12 +63,13 @@ func _tell_newcomer(peer_id: int) -> void:
 		return
 	await get_tree().create_timer(Flashlight.NEWCOMER_SECONDS).timeout
 	if is_inside_tree() and kind != Kind.NONE and multiplayer.get_peers().has(peer_id):
-		_apply_kind.rpc_id(peer_id, kind)
+		_apply_kind.rpc_id(peer_id, kind, is_reading, is_lamp_on)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _after_camera and not player.camera_strap.is_out():
-		shine(Kind.PHONE)
+		_take_phone(_reads_after)
+	lift = move_toward(lift, 1.0 if is_reading else 0.0, delta / PhonePose.SECONDS)
 	if kind == Kind.NONE:
 		return
 	if is_multiplayer_authority() and (player.flashlight.locked_off or player.flashlight.has_no_hand()):
@@ -68,9 +79,15 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_multiplayer_authority() or player.is_dead or not event.is_action_pressed(&"phone") or event.is_echo():
 		return
-	toggle(Kind.PHONE)
-	if kind == Kind.PHONE and not finds_network(player):
+	read(not is_reading)
+	if not is_reading:
+		return
+	var memory: PhoneMemory = PhoneMemory.of(player.character)
+	if not finds_network(player):
 		player.show_message(MSG_NO_SIGNAL)
+	elif not memory.is_explained:
+		memory.is_explained = true
+		player.show_message("PHONE_HOW")
 
 
 ## Whether the phone finds a network: only where the level says so (up to the broken bridge).
@@ -83,6 +100,36 @@ func is_shining() -> bool:
 	return kind != Kind.NONE and visible
 
 
+## Owner: the phone before the face, or away into the pocket.
+func read(on: bool) -> void:
+	if not on:
+		shine(Kind.NONE)
+	elif player.flashlight.has_no_hand():
+		player.show_message(Flashlight.MSG_BOTH_HANDS)
+	else:
+		_take_phone(true)
+
+
+## Owner: the lamp of the phone that is out.
+func set_lamp(on: bool) -> void:
+	if kind == Kind.PHONE and on != is_lamp_on:
+		ItemSounds.play(self, "torch_click", -8.0, 6.0)
+		_apply_kind.rpc(kind, is_reading, on)
+
+
+## The phone in this body's hand as it is seen, or null.
+func look() -> PhoneLook:
+	return PhoneLook.inside(player.animator.light_model(ItemCatalog.PHONE)) if player.animator != null else null
+
+
+func _take_phone(to_read: bool) -> void:
+	if kind == Kind.PHONE:
+		if to_read != is_reading:
+			_apply_kind.rpc(kind, to_read, is_lamp_on)
+		return
+	_shine(Kind.PHONE, to_read)
+
+
 ## Owner: lights this one, or puts it out when it burns.
 func toggle(wanted: Kind) -> void:
 	if kind != wanted and player.flashlight.has_no_hand():
@@ -93,6 +140,10 @@ func toggle(wanted: Kind) -> void:
 
 ## Owner: one light at a time; a pocket light puts the flashlight out.
 func shine(wanted: Kind) -> void:
+	_shine(wanted, false)
+
+
+func _shine(wanted: Kind, to_read: bool) -> void:
 	var next: Kind = Kind.NONE if player.flashlight.locked_off or player.flashlight.has_no_hand() else wanted
 	if next == Kind.LIGHTER and not player.lighter.has_gas():
 		next = Kind.NONE
@@ -103,20 +154,23 @@ func shine(wanted: Kind) -> void:
 		# Never both in the hands: the camera is lowered first.
 		player.camera_strap.lower()
 		_after_camera = true
+		_reads_after = to_read
 		return
 	if next != Kind.NONE:
 		player.flashlight.set_on(false)
 	if next == Kind.PHONE or kind == Kind.PHONE:
 		Sfx.play_flat(player, "switch", -12.0)
-	_apply_kind.rpc(next)
+	_apply_kind.rpc(next, to_read and next == Kind.PHONE, true)
 
 
 @rpc("authority", "call_local", "reliable")
-func _apply_kind(value: int) -> void:
+func _apply_kind(value: int, reads: bool, lamp: bool) -> void:
 	var before: Kind = kind
 	kind = value as Kind if IDS.has(value) else Kind.NONE
+	is_reading = reads and kind == Kind.PHONE
+	is_lamp_on = lamp
 	# The lighter lights it when a strike catches.
-	visible = kind == Kind.PHONE
+	visible = kind == Kind.PHONE and is_lamp_on
 	if kind != Kind.NONE:
 		light_color = COLOURS[kind]
 		light_energy = ENERGIES[kind]
