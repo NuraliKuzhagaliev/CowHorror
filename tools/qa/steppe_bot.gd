@@ -658,6 +658,48 @@ func _net_steppe() -> SteppeStory:
 	return bot.story() as SteppeStory
 
 
+## Both ride out of the corn into the farm, W held all the time: who sits on what is written down ten times a second.
+func net_farm_cut() -> void:
+	var s: SteppeStory = await _net_steppe()
+	var is_host: bool = bot.role == "host"
+	await scenarios._until("S:RIDE", 30.0)
+	await bot.wait(4.0)
+	var from: Vector3 = bot.marker("path_field_guide_04")
+	var to: Vector3 = bot.marker("path_field_guide_05")
+	if is_host:
+		s.phase = SteppeStory.Phase.FIELD
+		ChapterDirector.current.expect_next_level(1)
+		s.friend.halt()
+		var index: int = 0
+		for player: Player in Graybox.players(bot.get_tree()):
+			var bike: Vehicle = s.thorns.bikes()[index]
+			var at: Vector3 = from + (from - to).normalized() * 5.0 * index + Vector3.UP * 0.4
+			bike.release_rider(player.get_multiplayer_authority())
+			bike.tyres.set_to(BikeTyres.State.MENDED)
+			bike.rotation.y = PathWalker.yaw_of(to - from)
+			bike.return_to(at)
+			Arrivals.send(player, at)
+			index += 1
+		await bot.wait(1.0)
+		index = 0
+		for player: Player in Graybox.players(bot.get_tree()):
+			s.thorns.bikes()[index].seat(player)
+			index += 1
+	else:
+		await bot.wait(1.0)
+	await bot.wait(1.0)
+	await bot.go(marks(THROUGH_THE_CORN.slice(8)), 2.5, false, func() -> bool: return not bot.story() is SteppeStory, 15.0)
+	var line: PackedStringArray = []
+	for index: int in 70:
+		bot.key(&"move_forward", true)
+		await bot.wait(0.1)
+		var me: Player = bot.player()
+		if me != null:
+			line.append("%s%.0f/%.1f" % ["" if me.vehicle != null else "OFF ", me.global_position.z, me.vehicle.speed if me.vehicle != null else 0.0])
+	bot.release_all()
+	bot.log_("TOGETHER %s" % ", ".join(line))
+
+
 ## Straight into the steppe, both copies, to the farm.
 func net_only() -> void:
 	await net(await _net_steppe())

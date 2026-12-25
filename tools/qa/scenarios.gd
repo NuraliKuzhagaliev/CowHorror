@@ -340,6 +340,11 @@ func camera_angles() -> void:
 	await _steppe().camera_angles()
 
 
+## Two copies ride from the corn to the farm together: does everybody stay in the saddle?
+func net_farm_cut() -> void:
+	await _steppe().net_farm_cut()
+
+
 ## Two copies, straight into the steppe and to the farm.
 func net_steppe() -> void:
 	await _steppe().net_only()
