@@ -29,6 +29,7 @@ func test_she_is_behind_them_all_the_way_and_stops_at_the_fence() -> void:
 	watch_signals(_chase)
 	await wait_physics_frames(4)
 	assert_true(_cow().visible, "the chase goes on from the steppe")
+	assert_eq(_cow().leg_length, Zorka.GIANT_LEGS, "in the same body")
 	assert_gt(_cow().global_position.z, _player.global_position.z + 12.0)
 	var nearest: float = INF
 	var spent: float = 0.0
@@ -64,6 +65,7 @@ func test_a_checkpoint_sets_the_chase_again() -> void:
 	await wait_physics_frames(4)
 	_level.story.set_state({"phase": FarmsteadStory.Phase.SEARCH})
 	assert_eq(_chase.state, ArrivalChase.State.DONE)
+	assert_eq(_cow().leg_length, 0.0, "not the body of that chase")
 	_level.story.set_state({"phase": FarmsteadStory.Phase.ARRIVE})
 	await wait_physics_frames(4)
 	assert_true(_cow().visible)
@@ -97,3 +99,16 @@ func test_at_the_gap_she_does_not_lose_her_patience() -> void:
 	for step: int in 300:
 		_chase._lose_patience(0.1, team)
 	assert_false(_level.hunters.is_hunting(), "that is the business of the gap rule")
+
+
+## However the chase ended, once she is out of sight she is the cow of the farm again.
+func test_out_of_sight_she_loses_the_long_legs() -> void:
+	await wait_physics_frames(4)
+	assert_eq(_cow().leg_length, Zorka.GIANT_LEGS)
+	_chase.state = ArrivalChase.State.DONE
+	await wait_physics_frames(3)
+	assert_eq(_cow().leg_length, Zorka.GIANT_LEGS, "not while she is there")
+	_level.hunters.stage.cut()
+	await wait_physics_frames(3)
+	assert_eq(_cow().leg_length, 0.0)
+	assert_false(_cow().form.is_combat())

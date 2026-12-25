@@ -42,6 +42,7 @@ var _clock: float = 0.0
 var _roar_in: float = 2.0
 var _start: float = 0.0
 var _is_placed: bool = false
+var _has_long_legs: bool = false
 ## Seconds she had to wait so far, and whether she has said so.
 var _held_up: float = 0.0
 var _warned: bool = false
@@ -62,9 +63,12 @@ func restart(is_over: bool) -> void:
 	_is_placed = false
 	_held_up = 0.0
 	_warned = false
+	_on_long_legs(false)
 
 
 func tick(delta: float, team: Array[Player]) -> void:
+	if _has_long_legs and state in [State.LEAVING, State.DONE] and not _hunters.cow.visible:
+		_on_long_legs(false)
 	if state == State.DONE:
 		return
 	if _hunters.is_hunting():
@@ -173,16 +177,16 @@ static func pace(gap: float) -> float:
 	return clampf(remap(gap, KEEPS, KEEPS + 8.0, CREEP, FarmHunters.COW_SPEED), CREEP, FarmHunters.COW_SPEED)
 
 
-## The same body as on the steppe road: high up on the five metre legs. Once nobody sees her any more she is the cow of
-## the farm again.
+## The same body as on the steppe road: high up on the five metre legs, until she has gone out of everybody's sight, however
+## this chase ended (at the gate, over the last one, or with a hunt). After that she is the cow of the farm again.
 func _on_long_legs(on: bool) -> void:
+	if on == _has_long_legs:
+		return
+	_has_long_legs = on
 	var cow: N1Zorka = _hunters.cow
 	if on:
-		cow.combat_enabled = true
 		cow.set_combat(true, false)
 		cow.set_leg_length(Zorka.GIANT_LEGS, 0.05)
-	elif cow.visible:
-		cow.visibility_changed.connect(_on_long_legs.bind(false), CONNECT_ONE_SHOT)
 	else:
 		cow.set_leg_length(0.0, 0.05)
 		cow.set_combat(false, false)
@@ -195,6 +199,4 @@ func _go_off() -> void:
 
 func _enter(next: State) -> void:
 	state = next
-	if next == State.LEAVING:
-		_on_long_legs(false)
 	_clock = 0.0
