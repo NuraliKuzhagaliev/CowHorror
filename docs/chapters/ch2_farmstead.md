@@ -125,6 +125,12 @@ The deaths that were there before (scares near the end of the dream, pits) stay.
 help (`F2_DREAM_HINT_*`), again every 35 s. The host believes a way out from 25 s of sleep on (`believes_way_out`); too
 early, the dream goes on.
 
+**The sky** (map set v23): first the honest one (stars over house and field, clouds by the tree, blackness under the bridge); 10 s
+after one knows it is a dream it gives way pixel by pixel in 22 s to a red sky with a huge moon (house, field) or an eclipse
+(bridge, tree). Red noise over it comes with what happens (`DreamRules.SHOCKS`) and covers all of it once the sleeper is shaken
+past half. **The holes** (`DreamHoles`, `DreamGround`) are washouts, forked cracks, collapses with islets, scattered pits and, in the
+house, floors that gave way; none near the start, and the way out goes round them.
+
 Checks: `tests/test_dream_goals.gd` (a walker gets out of every world from four seeds, the rules, the host);
 pictures `tools/maps/dream_view.tscn -- THEME PREFIX SEED goal`.
 
@@ -137,15 +143,18 @@ Fixed places, ordinary items (taken for good, back with a checkpoint). What the 
 | torch | the barn: the long table by the south wall |
 | torch | the house: the sofa of the big room |
 | bar | the house: the kitchen table |
-| bar | the garage: the right end of the workbench |
-| bar | the house, upstairs: the bed of the middle room |
-| soda | the house: the kitchen counter by the north wall |
-| soda | the cowshed: the workbench by the south wall, opposite Arman |
-| soda | the hangar: the workbench by the south wall |
 | energy drink | the hay shed: the low bale in the middle |
 | energy drink | the house: the sideboard of the south-west room |
 | energy drink | the slaughterhouse: the left cutting table |
-| energy drink | the house: the table of the north room |
+
+| In furniture (`Openables`, map set v23) | Where |
+|---|---|
+| bar | the garage: the upper shelf of the iron lockers |
+| bar | the house, upstairs: the upper drawer of the nightstand, half open |
+| soda | the house: the fridge, half open |
+| soda | the hangar: the iron lockers by the south wall |
+| soda | the cowshed: the top drawer of the workbench opposite Arman |
+| energy drink | the house: the glass buffet of the north room |
 
 | Hard to get | Where, and why it is hard |
 |---|---|
@@ -208,3 +217,17 @@ from the catch to the cage.
 ## Not built
 
 - Voices for the new lines: subtitles only.
+
+## Falling under the map
+
+`MapBounds` puts whoever fell through the ground back where they last stood, and they see that it only seemed so (`UnderMap`): red
+noise, the moon, a heartbeat, black, the eyes open twice under a red sky. Nobody else sees it, no message is shown, nothing is lost.
+
+## Papers (map set v23)
+
+`Papers.create(level, model)` lays a paper at every mark `paper_*` of a map (`game/papers/`). Newspapers (two on the farm, four on
+the way) are read and stay. The farmer's diary lies on the desk upstairs; fourteen lower halves of its pages are torn off: 1 to 7
+about the yard, 8 to 14 under the ground, there only once the ways are open. Finds are the whole team's (`Diary`, a page of the
+notebook, so checkpoints and late joiners have them). `PaperReader` shows a page before the eyes; E puts it away, X shows the words
+in print, arrows or the wheel turn pages; with Tab held, E opens the diary. A step, a blow, sleep or a monster that hunts within
+30 m closes it.

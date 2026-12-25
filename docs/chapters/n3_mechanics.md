@@ -34,6 +34,11 @@ Sources: `docs/story/NEW_STORY_SPEC.md` section 3, `NEW_MECHANICS.md` M5.4, M8.6
 | RUN | t27 | cow released (normal AI), Director on | same |
 | DONE | all living in `TrailheadZone`, or 12 s after the first | flag `police_believed`; `n3_to_n4` fade; `complete_chapter(3)` | - |
 
+## Weather
+
+A quiet rain under the clouds of the farm's storm (`Storm.begin(_, 0.45)` over `SkyRig` NIGHT_CLOUDS), pale and rare flashes. Within
+130 m of the post it stops in 14 s, for each player by where they are; the ground stays wet, a light mist lies (`AfterRain`).
+
 ## Fuel (M13.4, M13.5)
 
 - The UAZ is `Vehicle.create(Vehicle.Kind.CAR, true)`: ignition, engine states, burn per metre, stall. The tank starts at 0 L; a dry crank fails with `VEH_MSG_NO_FUEL`, 6 L start (the crank is the vehicle's own hold on E).

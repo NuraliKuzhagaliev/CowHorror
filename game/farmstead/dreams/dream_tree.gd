@@ -2,7 +2,6 @@ class_name DreamTree
 extends DreamScenery
 ## Fields with lonely dry trees (the same tree again and again), fences, bales, ruins, pits. Late dusk.
 
-const GRASS: StringName = &"mat_l3_wheat_row"
 const PLANKS: StringName = &"mat_wood_planks"
 const BARK: StringName = &"mat_tree_bark"
 const TREE_AT: Vector3 = Vector3(0.0, 0.0, -26.0)
@@ -12,25 +11,23 @@ func intro_area() -> Rect2:
 	return Rect2(-12.0, -36.0, 24.0, 48.0)
 
 
-func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: RandomNumberGenerator) -> void:
-	if is_pit(piece):
-		for k: int in 6:
-			var angle: float = k * TAU / 6.0
-			build.card(Vector3(cos(angle), 0.0, sin(angle)) * 7.6, angle, 2.5, 0.7, GRASS)
-		return
-	build.box(Vector3(-8.0, -0.3, -8.0), Vector3(8.0, 0.0, 8.0), &"mat_ground_grass_dry", 3.0)
-	for k: int in 26:
+func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: RandomNumberGenerator) -> DreamGround:
+	var ground: DreamGround = DreamGround.lay(build, self, piece, &"mat_ground_grass_dry", &"pit_mat_field_soil", 3.0)
+	for k: int in 40:
 		var at: Vector3 = Vector3(rng.randf_range(-7.5, 7.5), -0.03, rng.randf_range(-7.5, 7.5))
-		if not in_intro(node.position.x + at.x, node.position.z + at.z, 0.5):
-			build.card(at, rng.randf() * PI, rng.randf_range(1.2, 2.4), rng.randf_range(0.5, 1.0), GRASS)
+		if not in_intro(node.position.x + at.x, node.position.z + at.z, 0.5) and has_floor(node, at, 0.4):
+			build.tuft(at, rng.randf() * PI, rng.randf_range(0.8, 1.5), rng.randf_range(0.4, 0.9), rng.randi())
 	if in_intro(node.position.x, node.position.z, 4.0):
-		return
-	if posmod(piece.x * 3 + piece.y * 5, 4) == 0:
-		_that_tree(build, Vector3(rng.randf_range(-3.0, 3.0), 0.0, rng.randf_range(-3.0, 3.0)), rng)
-	_thing(build, rng)
+		return ground
+	var trunk: Vector3 = Vector3(rng.randf_range(-3.0, 3.0), 0.0, rng.randf_range(-3.0, 3.0))
+	if posmod(piece.x * 3 + piece.y * 5, 4) == 0 and has_floor(node, trunk):
+		_that_tree(build, trunk, rng)
+	_thing(build, node, rng)
 	for k: int in 3:
 		var at: Vector3 = Vector3(rng.randf_range(-7.0, 7.0), -0.03, rng.randf_range(-7.0, 7.0))
-		build.card(at, rng.randf() * PI, rng.randf_range(1.0, 1.8), rng.randf_range(1.3, 1.9), GRASS)
+		if has_floor(node, at, 0.4):
+			build.tuft(at, rng.randf() * PI, rng.randf_range(1.0, 1.6), rng.randf_range(1.1, 1.5), rng.randi())
+	return ground
 
 
 ## The same tree, branch for branch, wherever it stands.
@@ -46,9 +43,11 @@ func _that_tree(build: DreamBuilder, at: Vector3, rng: RandomNumberGenerator) ->
 			build.box(at + Vector3(x, 1.06, -0.01), at + Vector3(x + 0.02, 3.9, 0.01), &"mat_hay", 1.0, false)
 
 
-func _thing(build: DreamBuilder, rng: RandomNumberGenerator) -> void:
+func _thing(build: DreamBuilder, node: Node3D, rng: RandomNumberGenerator) -> void:
 	var kind: float = rng.randf()
 	var at: Vector3 = Vector3(rng.randf_range(-4.0, 4.0), 0.0, rng.randf_range(-4.0, 4.0))
+	if not has_floor(node, at, 3.0):
+		return
 	if kind < 0.35:
 		_fence(build, at, rng.randf() < 0.5)
 	elif kind < 0.5:
@@ -90,7 +89,7 @@ func build_intro(build: DreamBuilder, node: Node3D, rng: RandomNumberGenerator) 
 	_huge_tree(build, rng)
 	for k: int in 26:
 		var at: Vector3 = Vector3((1.0 if k % 2 == 0 else -1.0) * rng.randf_range(1.8, 11.0), -0.03, rng.randf_range(-34.0, 11.0))
-		build.card(at, rng.randf() * PI, rng.randf_range(1.2, 2.4), rng.randf_range(0.5, 1.2), GRASS)
+		build.tuft(at, rng.randf() * PI, rng.randf_range(0.8, 1.5), rng.randf_range(0.5, 1.0), rng.randi())
 	var camera: Vector3 = TREE_AT + Vector3(2.6, 0.0, 2.4)
 	tripod(build, camera)
 	lamp(node, camera + Vector3(0.1, 1.6, 0.1), Color(1.0, 0.1, 0.05), 0.3, 2.5)

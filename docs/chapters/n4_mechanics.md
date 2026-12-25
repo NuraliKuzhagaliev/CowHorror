@@ -21,6 +21,11 @@ Sources: `docs/story/NEW_STORY_SPEC.md` section 4, `NEW_MECHANICS.md` M6, M14-M1
 | `localization/n4.csv` | EN + RU text |
 | `tests/test_n4_level.gd`, `test_n4_story.gd`, `test_n4_rules.gd`, `tests/bot/n4_harness.gd`, `tests/bot/bot_n4.gd` | tests |
 
+## Weather
+
+A night under clouds after the rain: no rain, wet ground, a light mist (`AfterRain`). In the last scene of those who lived
+(`n4_end_signal`) day breaks on every peer: `is_morning` of the level, `SkyRig.change_to(DAWN)`.
+
 ## Phases (host)
 
 | Phase | Enters when | Does |

@@ -1,6 +1,6 @@
 extends GutTest
 ## The torches, food and drink about the farm (FarmSupplies): how many of each, that each lies on something, that a walker
-## gets to it and the ray of the use button hits it, that the twelve are seen from across the room, and the checkpoint.
+## gets to it and the ray of the use button hits it, that those lying open are seen from across the room, and the checkpoint.
 
 const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
 const EYE: float = 1.62
@@ -23,7 +23,9 @@ func before_all() -> void:
 	for entry: Array in FarmsteadKit.DOORS.values():
 		if not String(entry[0]) in FarmsteadKit.LOCKED:
 			farm.get_node(NodePath(String(entry[0]))).free()
-	await wait_physics_frames(3)
+	for part: Openables.Part in _level.furniture.parts:
+		_level.furniture.set_open(part, true)
+	await wait_seconds(1.0)
 	var bounds: MapBounds = _level.get_node(MapBounds.NODE_NAME) as MapBounds
 	WalkFlood.leaks(bounds, [FarmFence.inside_spot() + Vector3.UP * 0.4], -4.4, _reached)
 
@@ -41,12 +43,17 @@ func _count(table: Dictionary[String, Array]) -> Dictionary:
 
 
 func test_there_are_as_many_as_the_owner_asked_for() -> void:
-	assert_eq(_count(FarmSupplies.IN_SIGHT), {&"flashlight": 2, &"chocolate": 3, &"soda": 3, &"energy_drink": 4})
+	var twelve: Dictionary[String, Array] = FarmSupplies.IN_SIGHT.duplicate()
+	twelve.merge(FarmSupplies.IN_FURNITURE)
+	assert_eq(_count(twelve), {&"flashlight": 2, &"chocolate": 3, &"soda": 3, &"energy_drink": 4})
+	assert_eq(FarmSupplies.IN_FURNITURE.size(), 6)
 	assert_eq(_count(FarmSupplies.HARD_TO_GET), {&"flashlight": 1, &"chocolate": 1, &"soda": 1, &"energy_drink": 1})
 
 
 func test_each_lies_where_it_was_put() -> void:
 	for place: String in _supplies.items:
+		if FarmSupplies.IN_FURNITURE.has(place):
+			continue
 		var item: WorldItem = _supplies.items[place]
 		var put: Vector3 = item.home - Vector3.UP * FarmSupplies.LIFT
 		assert_lt(Vector2(item.global_position.x - put.x, item.global_position.z - put.z).length(), 0.3, "%s has not rolled away" % place)
@@ -80,7 +87,7 @@ func test_a_walker_gets_to_each_and_can_take_it() -> void:
 		gut.p("%s: taken from %d cells" % [place, good])
 
 
-func test_the_twelve_are_seen_from_across_the_room() -> void:
+func test_what_lies_open_is_seen_from_across_the_room() -> void:
 	for place: String in FarmSupplies.IN_SIGHT:
 		var item: WorldItem = _supplies.items[place]
 		var seen: int = 0
@@ -99,3 +106,19 @@ func test_a_checkpoint_brings_a_taken_one_back() -> void:
 	item.state = WorldItem.State.CONSUMED
 	item.call(&"set_state", before)
 	assert_eq(item.state, WorldItem.State.IN_WORLD)
+
+
+
+## Those of the diary's second part lie under the ground (test_farm_under).
+func test_every_paper_about_the_yard_can_be_taken() -> void:
+	var papers: Papers = _level.get(&"papers") as Papers
+	for id: String in papers.sheets:
+		if Papers.sheet_number(id) >= Diary.FIRST_BELOW:
+			assert_false(papers.sheets[id].visible, "%s is not there yet" % id)
+			continue
+		var body: StaticBody3D = papers.sheets[id]
+		var good: int = 0
+		for feet: Vector3 in _reached:
+			if PaperSight.sees(body, feet + Vector3.UP * EYE, REACH - 0.1):
+				good += 1
+		assert_gt(good, 0, "%s from where one can stand" % id)

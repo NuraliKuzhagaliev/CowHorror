@@ -30,9 +30,24 @@ const VOICE_FAR: float = 9.0
 const VOICE_RISE: float = 0.9
 const VOICE_EBB: float = 0.12
 
-## The sky: so long after one knows it is a dream it begins to break, and so long until the noise has eaten it.
+## The sky: so long after one knows it is a dream it begins to break, and so long until the sky of the nightmare is there.
 const SKY_DELAY: float = 10.0
-const SKY_SECONDS: float = 45.0
+const SKY_SECONDS: float = 22.0
+## The red noise over it comes with what happens (DreamScares): how strong (0..1), how long it stays, how long it ebbs (s).
+const SHOCKS: Dictionary[StringName, Vector3] = {
+	&"jump": Vector3(1.0, 0.9, 5.0), &"flash": Vector3(0.9, 0.12, 0.5), &"dark": Vector3(0.62, 1.2, 4.0),
+	&"runner": Vector3(0.55, 2.0, 6.0), &"behind": Vector3(0.42, 0.8, 3.0), &"friend": Vector3(0.4, 1.0, 4.0),
+	&"scream": Vector3(0.34, 0.5, 2.5), &"slam": Vector3(0.3, 0.2, 1.5), &"breath": Vector3(0.26, 0.8, 2.5),
+	&"lean": Vector3(0.24, 0.8, 1.6), &"peek": Vector3(0.22, 0.3, 1.5), &"whisper": Vector3(0.14, 0.4, 2.0),
+}
+## Shaken this hard the noise covers the whole sky.
+const NOISE_FULL_AT: float = 0.55
+## A long dream has a little noise of its own: this much after so many seconds.
+const NOISE_DRIFT: float = 0.22
+const NOISE_DRIFT_SECONDS: float = 240.0
+## How fast the noise comes and goes (per second).
+const NOISE_RISE: float = 5.0
+const NOISE_EBB: float = 0.45
 ## The way out (DreamGoal): so many marks, each so far from the last (metres as the crow flies), 1 to 2.5 minutes in all with the
 ## walk behind the friends.
 const GOAL_MARKS: int = 6
@@ -65,6 +80,11 @@ static func pick_theme(taken: Array[int], last: int, roll: float) -> int:
 	if free.size() > 1:
 		free.erase(last)
 	return free[clampi(int(roll * free.size()), 0, free.size() - 1)]
+
+
+## The noise a dream wants now, from its pressure, the last shock and how long it has been known for a dream.
+static func noise(at: float, shock: float, known_for: float) -> float:
+	return maxf(maxf(smoothstep(0.03, NOISE_FULL_AT, at), shock), NOISE_DRIFT * clampf(known_for / NOISE_DRIFT_SECONDS, 0.0, 1.0))
 
 
 ## The pressure a voice of this loudness gives to a sleeper this far away.

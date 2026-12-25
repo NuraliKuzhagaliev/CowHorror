@@ -1,7 +1,7 @@
 class_name DreamHouse
 extends DreamScenery
 ## The endless flat: rooms of 4 m, doors, windows into other rooms and into yards where the sky is seen, holes in the
-## ceiling.
+## ceiling and in the floor.
 
 const HEIGHT: float = 2.7
 const HALF_WALL: float = 0.08
@@ -15,11 +15,12 @@ func intro_area() -> Rect2:
 	return Rect2(-12.0, -24.0, 24.0, 36.0)
 
 
-func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: RandomNumberGenerator) -> void:
-	build.box(Vector3(-8.0, -0.3, -8.0), Vector3(8.0, 0.0, 8.0), &"mat_fh_floor")
+func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: RandomNumberGenerator) -> DreamGround:
+	var ground: DreamGround = DreamGround.lay(build, self, piece, &"mat_fh_floor", &"pit_mat_wood_planks", 2.0)
 	for row: int in 4:
 		for column: int in 4:
 			_room(build, node, piece.x * 4 - 2 + column, piece.y * 4 - 2 + row, rng)
+	return ground
 
 
 func _is_intro_cell(gx: int, gz: int) -> bool:
@@ -36,12 +37,16 @@ func _room(build: DreamBuilder, node: Node3D, gx: int, gz: int, rng: RandomNumbe
 	var x: float = gx * CELL - node.position.x
 	var z: float = gz * CELL - node.position.z
 	var yard: bool = is_yard(gx, gz)
-	if yard:
+	# Whether the floor is whole from wall to wall.
+	var is_floor_whole: bool = has_floor(node, Vector3(x + 2.0, 0.0, z + 2.0), 2.9)
+	if yard and is_floor_whole:
 		build.box(Vector3(x, 0.0, z), Vector3(x + CELL, 0.02, z + CELL), &"mat_ug_mudfloor", 2.0, false)
 		if rng.randf() < 0.5:
 			dead_tree(build, Vector3(x + 2.0, 0.0, z + 2.0), rng, 0.6)
 		lamp(node, Vector3(x + 2.0, 2.4, z + 2.0), Color(0.45, 0.55, 0.85), 0.35, 6.0)
-	elif roll(gx, gz, 41) < 14:
+	elif yard:
+		lamp(node, Vector3(x + 2.0, 2.4, z + 2.0), Color(0.45, 0.55, 0.85), 0.35, 6.0)
+	elif is_floor_whole and roll(gx, gz, 41) < 14:
 		_broken_ceiling(build, x, z, gx, gz, rng)
 	else:
 		build.box(Vector3(x, HEIGHT, z), Vector3(x + CELL, HEIGHT + 0.15, z + CELL), CEILING)
@@ -49,7 +54,7 @@ func _room(build: DreamBuilder, node: Node3D, gx: int, gz: int, rng: RandomNumbe
 		var next_yard: bool = is_yard(gx - 1, gz) if along_z else is_yard(gx, gz - 1)
 		if not (yard and next_yard):
 			_side_wall(build, along_z, x, z, gx, gz, yard or next_yard)
-	if not yard:
+	if not yard and is_floor_whole:
 		_furnish(build, node, x, z, rng)
 
 

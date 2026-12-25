@@ -9,6 +9,8 @@ const LAYER: int = 1 << 19
 var _surfaces: Dictionary[StringName, PieceSurface] = {}
 var _box_centres: PackedVector3Array = PackedVector3Array()
 var _box_sizes: PackedVector3Array = PackedVector3Array()
+## Solid ground that is no box: its triangles.
+var _ground: PackedVector3Array = PackedVector3Array()
 ## Where the piece lies in the dream: textures run on over the seams between pieces.
 var _origin: Vector3
 
@@ -78,6 +80,18 @@ func wall_off(centre: Vector3, size: Vector3) -> void:
 	_box_sizes.append(size.max(Vector3.ONE * 0.02))
 
 
+## A solid triangle of level ground, its corners in the order round the piece of it that is left.
+func ground(material: StringName, a: Vector3, b: Vector3, c: Vector3, tile: float) -> void:
+	if not _surfaces.has(material):
+		_surfaces[material] = PieceSurface.new()
+	var surface: PieceSurface = _surfaces[material]
+	for corner: Vector3 in [a, b, c]:
+		surface.points.append(corner)
+		surface.normals.append(Vector3.UP)
+		surface.uvs.append(Vector2(corner.x + _origin.x, corner.z + _origin.z) / tile)
+		_ground.append(corner)
+
+
 ## A limb of a tree: a four-sided stick, thinner towards its end.
 func limb(from: Vector3, to: Vector3, thick: float, thin: float, material: StringName) -> void:
 	var along: Vector3 = to - from
@@ -129,6 +143,21 @@ func card(foot: Vector3, yaw: float, width: float, height: float, material: Stri
 		PackedVector2Array([Vector2(0.0, 1.0), Vector2(u_to, 1.0), Vector2(u_to, 0.0), Vector2.ZERO]))
 
 
+## A tuft of grass out of the artist's picture of four, crosswise, so that it does not vanish from the side.
+func tuft(foot: Vector3, yaw: float, width: float, height: float, pick: int) -> void:
+	# In the second picture only wormwood and dry heads: nothing green.
+	var is_dry: bool = pick % 7 == 0
+	var cell: int = [0, 2, 2, 0][pick % 4] if is_dry else pick % 4
+	@warning_ignore("integer_division")
+	var corner: Vector2 = Vector2(cell % 2, cell / 2) * 0.5
+	for turn: int in 2:
+		var angle: float = yaw + turn * PI / 2.0
+		var half: Vector3 = Vector3(cos(angle), 0.0, -sin(angle)) * width / 2.0
+		var top: Vector3 = Vector3.UP * height
+		face(&"mat_l3_grass_tuft_b" if is_dry else &"mat_l3_grass_tuft", foot - half, foot + half, foot + half + top, foot - half + top, Vector3.UP,
+			PackedVector2Array([corner + Vector2(0.01, 0.495), corner + Vector2(0.49, 0.495), corner + Vector2(0.49, 0.01), corner + Vector2(0.01, 0.01)]))
+
+
 ## A patch on the ground (a puddle, a stain).
 func patch(at: Vector3, wide: float, deep: float, yaw: float, material: StringName, lift: float = 0.02) -> void:
 	var x: Vector3 = Vector3(cos(yaw), 0.0, -sin(yaw)) * wide * 0.5
@@ -169,7 +198,7 @@ func commit(node: Node3D, materials: Dictionary[StringName, Material]) -> void:
 		shown.layers = LAYER
 		shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(shown)
-	if _box_centres.is_empty():
+	if _box_centres.is_empty() and _ground.is_empty():
 		return
 	var body: StaticBody3D = StaticBody3D.new()
 	for index: int in _box_centres.size():
@@ -178,5 +207,12 @@ func commit(node: Node3D, materials: Dictionary[StringName, Material]) -> void:
 		form.size = _box_sizes[index]
 		shape.shape = form
 		shape.position = _box_centres[index]
+		body.add_child(shape)
+	if not _ground.is_empty():
+		var shape: CollisionShape3D = CollisionShape3D.new()
+		var form: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
+		form.set_faces(_ground)
+		form.backface_collision = true
+		shape.shape = form
 		body.add_child(shape)
 	node.add_child(body)
