@@ -36,6 +36,8 @@ func test_it_begins_in_the_dark_and_the_picture_comes_with_his_answer() -> void:
 
 func test_nobody_walks_but_everybody_may_look() -> void:
 	_run(0.2)
+	# Being brought to their place frees the feet for a moment; the scene holds them again with its next tick.
+	await wait_physics_frames(2)
 	assert_true(_player.feet_locked)
 	assert_false(_player.input_locked, "the head is free")
 	_run(120.0)
