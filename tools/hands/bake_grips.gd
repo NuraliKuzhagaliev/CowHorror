@@ -54,14 +54,14 @@ func _bake_item(data: ItemData) -> void:
 	var lift: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0.0, data.model_lift(), 0.0))
 	var faces: PackedVector3Array = faces_of(model, lift)
 	var grip: ItemGrip = ItemGrip.make(kind, lift * ItemGrip.bounds_of(model))
-	if kind == ItemGrip.TORCH_KIND and not is_zero_approx(data.model_lift()):
+	if data.tool == ItemData.Tool.TORCH and not is_zero_approx(data.model_lift()):
 		push_error("The torch in the hand is the bare model: its item must not lift it.")
 	print(kind, " ", grip.bounds, " ", ItemGrip.Fingers.keys()[grip.fingers], " ", faces.size() / 3)
 	model.free()
 	if kind in THREE_BARS:
 		faces = _without_side_bars(faces)
 	var sides: Array[int] = [RigMeasure.RIGHT]
-	if grip.two_handed() or kind in [ItemGrip.TORCH_KIND, ItemCatalog.LIGHTER, ItemCatalog.PHONE]:
+	if grip.two_handed() or data.tool == ItemData.Tool.TORCH or kind in [ItemCatalog.LIGHTER, ItemCatalog.PHONE]:
 		sides.append(RigMeasure.LEFT)
 	for side: int in sides:
 		var solver: Variant = _solvers[side]
@@ -153,6 +153,8 @@ static func faces_of(model: Node3D, to: Transform3D = Transform3D.IDENTITY) -> P
 		nodes.append(model)
 	for node: Node in nodes:
 		var mesh: MeshInstance3D = node as MeshInstance3D
+		if CamcorderLook.LOOSE.has(mesh.name):
+			continue
 		var place: Transform3D = Transform3D.IDENTITY
 		var walk: Node = mesh
 		while walk != model:

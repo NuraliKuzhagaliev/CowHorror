@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dat7srqqjkcof"
-path="res://.godot/imported/item_camera_tex_item_camera_screen.png-a5c7544487f9d33ebfdd2f8e136f3178.ctex"
+uid="uid://e2rfi7ny7go5"
+path="res://.godot/imported/tex_cam_crack_view.png-f0dc819438cc8a6d684a3b54c9316b07.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "306f159132e8353a2ec8c4c13e89a432"
 }
 
 [deps]
 
-source_file="res://assets/items/models/item_camera_tex_item_camera_screen.png"
-dest_files=["res://.godot/imported/item_camera_tex_item_camera_screen.png-a5c7544487f9d33ebfdd2f8e136f3178.ctex"]
+source_file="res://assets/items/textures/tex_cam_crack_view.png"
+dest_files=["res://.godot/imported/tex_cam_crack_view.png-f0dc819438cc8a6d684a3b54c9316b07.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

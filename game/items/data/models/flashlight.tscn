@@ -1,8 +1,7 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://assets/items/models/item_flashlight.glb" id="1"]
+[ext_resource type="PackedScene" path="res://assets/items/models/item_flashlight_red.glb" id="1"]
 
 [node name="Model" type="Node3D"]
 
 [node name="Look" parent="." instance=ExtResource("1")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 0, -0.006)

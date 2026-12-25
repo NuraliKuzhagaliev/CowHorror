@@ -36,9 +36,10 @@ func test_one_hand_then_the_backpack_and_no_more() -> void:
 		assert_true(model.add("p%d" % index, false))
 	assert_eq(model.room_used(), InventoryModel.CAPACITY)
 	assert_false(model.add("too_much", false))
-	assert_true(model.add("camcorder", false, false), "the camcorder takes no room")
-	assert_true(model.backpack.has("camcorder"))
-	assert_eq(model.hand, "a", "and it does not go into the hand")
+	assert_true(model.add("camcorder", false, true), "the camcorder takes no room: it hangs on its strap")
+	assert_eq(model.strap, "camcorder")
+	assert_eq(model.held(), "a", "and it does not go into the hand")
+	assert_false(model.add("another", false, true), "one strap, one camera")
 	model.remove("p0")
 	assert_true(model.add("e", false))
 
@@ -57,22 +58,24 @@ func test_things_change_places_between_the_hand_and_the_backpack() -> void:
 	assert_eq(model.slots, PackedStringArray(["a", "b"]))
 
 
-func test_a_full_backpack_still_takes_the_hands_thing_back_only_if_it_takes_no_room() -> void:
+func test_the_camera_on_its_strap_comes_out_over_the_hand_and_goes_back() -> void:
 	var model: InventoryModel = InventoryModel.new()
+	assert_false(model.raise_strap(true), "nothing on the strap")
 	model.add("a", false)
-	model.add("camcorder", false, false)
-	for index: int in InventoryModel.CAPACITY:
-		model.add("p%d" % index, false)
-	assert_false(model.take_out("camcorder"), "the hand's thing would not fit in its place")
-	model.remove("p0")
-	assert_true(model.take_out("camcorder"))
-	assert_eq(model.hand, "camcorder")
-	assert_eq(model.room_used(), InventoryModel.CAPACITY, "the hand's thing took the last place")
-	assert_true(model.put_away(), "the camcorder goes back although the backpack is full")
-	var empty: InventoryModel = InventoryModel.new()
-	empty.add("camcorder", false, false)
-	assert_eq(empty.hand, "", "never into the hand on pickup, even a free one")
-	assert_true(empty.backpack.has("camcorder"))
+	model.add("camcorder", false, true)
+	model.add("b", false)
+	assert_true(model.raise_strap(true))
+	assert_eq(model.held(), "camcorder")
+	assert_eq(model.hand, "a", "the hand keeps its thing under it")
+	assert_true(model.take_out("b"), "something else into the hand")
+	assert_eq(model.held(), "b", "and the camera is back on its strap")
+	model.raise_strap(true)
+	assert_true(model.add("canister", true))
+	assert_eq(model.held(), "canister", "a heavy thing takes both hands")
+	assert_false(model.raise_strap(true))
+	assert_eq(model.slots, PackedStringArray(["b", "a", "camcorder"]))
+	model.remove("camcorder")
+	assert_eq(model.strap, "")
 
 
 func test_a_heavy_item_takes_both_hands() -> void:
@@ -146,7 +149,7 @@ func test_every_item_has_a_model_and_a_name() -> void:
 		assert_not_null(data.model, file)
 		assert_ne(tr(data.name_key), data.name_key, file)
 		count += 1
-	assert_eq(count, 59)
+	assert_eq(count, 61)
 
 
 

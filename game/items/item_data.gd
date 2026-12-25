@@ -13,7 +13,7 @@ extends Resource
 ## A second player can take the other end; both then walk at full speed.
 @export var two_person: bool = false
 ## Picked up straight into the backpack, never the hand, and takes no room there (the camcorder). Taken out with I.
-@export var backpack_free: bool = false
+@export var is_on_strap: bool = false
 @export var is_throwable: bool = true
 ## What the item does when used (the left mouse button). CAMCORDER and WALKIE are served by an `ItemTools`
 ## handler. The numbers are in the item files: 6 and 7 were the shotgun and its shells (gone since 2026-12-23).

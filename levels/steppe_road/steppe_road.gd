@@ -58,6 +58,16 @@ func _build_safety_floor() -> void:
 	add_child(body)
 
 
+## Between the tree and the cow there is time to hand the camera over (PlaceRules).
+func is_calm() -> bool:
+	return story.phase in [SteppeStory.Phase.GATHER, SteppeStory.Phase.TAPE, SteppeStory.Phase.PHONE, SteppeStory.Phase.AFTER]
+
+
+## She stands on the road, runs them down, and is lost in the corn: the camera records that by itself (PlaceRules).
+func is_big_moment() -> bool:
+	return story.phase in [SteppeStory.Phase.SCREAM, SteppeStory.Phase.REVEAL, SteppeStory.Phase.WALK]
+
+
 ## True while the team is led through the corn (the riverside level's rider guide; not used here).
 func is_leading_through_corn() -> bool:
 	return false

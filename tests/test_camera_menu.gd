@@ -81,12 +81,30 @@ func test_the_photo_under_the_bridge_shows_the_size_of_the_team() -> void:
 	assert_eq(_named(CameraFiles.all(9), "IMG_0028").image, "IMG_0028_p4.png")
 
 
-func test_a_recording_never_made_is_damaged_and_one_that_was_plays() -> void:
-	var file: CameraFiles.Entry = CameraFiles.all(1)[0]
-	assert_true(file.is_damaged())
+func test_the_folders_hold_every_file_once_and_some_do_not_open() -> void:
+	var names: PackedStringArray = []
+	var files: int = 0
+	for folder: CameraFiles.Folder in CameraFiles.folders(2):
+		names.append(folder.name)
+		files += folder.files.size()
+		if folder.locked_key != "":
+			assert_ne(tr(folder.locked_key), folder.locked_key)
+			assert_true(folder.files.is_empty())
+	assert_eq(names, PackedStringArray(["100_1608", "101_1508", "102_1308", "103_1208", "PRIVATE", "104_0208", "LOST.DIR"]))
+	assert_eq(files, 18)
+
+
+func test_a_recording_never_made_plays_the_artists_clip_and_one_that_was_plays_itself() -> void:
+	var file: CameraFiles.Entry = CameraFiles.folders(1)[0].files[0]
+	assert_eq(file.record_key, ArmanReel.BEHIND_THE_TREE)
+	assert_false(file.is_filmed())
+	assert_false(file.is_damaged(), "somebody who joined later still sees a clip")
+	assert_almost_eq(file.seconds(), 12.0, 0.01)
+	assert_not_null(file.sheet())
 	_film(ArmanReel.BEHIND_THE_TREE, 6)
-	assert_false(file.is_damaged())
+	assert_true(file.is_filmed())
 	var menu: CameraMenu = _open()
+	_click()
 	_click()
 	assert_true(menu.is_viewing)
 	assert_eq(menu.frame_index(file), 0)
@@ -96,16 +114,24 @@ func test_a_recording_never_made_is_damaged_and_one_that_was_plays() -> void:
 	assert_eq(menu.frame_index(file), 5, "it stops at its last frame")
 
 
-func test_a_click_opens_and_another_goes_back_and_the_list_ends_with_the_teams_tape() -> void:
+func test_a_click_goes_in_and_esc_goes_out_and_the_list_ends_with_the_teams_tape() -> void:
 	var menu: CameraMenu = _open()
 	assert_true(menu.is_open())
 	assert_true(_player.input_locked)
+	_click()
+	assert_true(menu.in_folder)
 	_click()
 	assert_true(menu.is_viewing)
 	menu.step(1)
 	assert_eq(menu.index, 1)
 	_click()
 	assert_false(menu.is_viewing)
+	menu.back()
+	assert_false(menu.in_folder)
+	for step: int in 4:
+		menu.step(1)
+	_click()
+	assert_false(menu.in_folder, "PRIVATE does not open")
 	for step: int in 40:
 		menu.step(1)
 	assert_null(menu.current(), "the last row is no file")
@@ -118,12 +144,17 @@ func test_a_click_opens_and_another_goes_back_and_the_list_ends_with_the_teams_t
 
 func test_every_file_can_be_looked_at_with_nothing_filmed() -> void:
 	var menu: CameraMenu = _open()
-	_click()
-	for index: int in menu.files.size():
-		await wait_process_frames(2)
-		menu.step(1)
-	assert_eq(menu.index, menu.files.size() - 1)
-	menu.back()
+	for folder: int in menu.folders.size():
+		menu.folder_index = folder
+		_click()
+		if not menu.in_folder:
+			continue
+		_click()
+		for index: int in menu.folders[folder].files.size():
+			await wait_process_frames(2)
+			menu.step(1)
+		menu.back()
+		menu.back()
 	menu.back()
 	assert_false(menu.is_open())
 	assert_false(_player.input_locked)
@@ -157,7 +188,7 @@ func test_nobody_dies_of_fear_over_the_files() -> void:
 ## A kill scene hides the interface and shows it again as it was: the menu has to be shut before that.
 func test_a_camera_that_leaves_the_hands_shuts_the_menu_at_once() -> void:
 	var menu: CameraMenu = _open()
-	_player.inventory.drop_all()
+	_player.inventory.raise_strap(false)
 	assert_false(menu.is_open())
 	assert_false((menu.get(&"_view") as Control).visible)
 	assert_false(_player.input_locked)
@@ -165,7 +196,7 @@ func test_a_camera_that_leaves_the_hands_shuts_the_menu_at_once() -> void:
 
 func test_the_teams_tape_is_watching_too() -> void:
 	var menu: CameraMenu = _open()
-	menu.index = menu.files.size()
+	menu.folder_index = menu.folders.size()
 	_click()
 	assert_true(_tool._gallery_is_open())
 	await wait_process_frames(2)

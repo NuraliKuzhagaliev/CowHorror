@@ -38,6 +38,11 @@ const MSG_DRIVING: String = "TAPE_MSG_DRIVING"
 const MSG_EMPTY: String = "TAPE_MSG_EMPTY"
 const MSG_HINT_CLOSER: String = "TAPE_HINT_CLOSER"
 const MSG_NOT_HELD: String = "TAPE_MSG_NOT_HELD"
+const MSG_NIGHT_RESTS: String = "CAM_MSG_NIGHT_RESTS"
+## There is no button for recording: raised, the camcorder films by itself while something worth it is in the picture or
+## the level says that the moment matters (PlaceRules `is_big_moment`), and this long after.
+const FILMS_ON: float = 2.5
+const MONSTER_REACH: float = 45.0
 
 static var current: TapeLog
 
@@ -61,6 +66,11 @@ var _last_sent: Array = []
 var _hinted: bool = false
 var _known_uids: Array[String] = []
 var _wired: ChapterDirector
+
+## Host: false only in tests of single recordings.
+var films_by_itself: bool = true
+var _by_itself: bool = false
+var _worth_clock: float = 0.0
 
 # ---- owner state
 var _captured: Dictionary[int, Image] = {}
@@ -105,6 +115,8 @@ func _on_node_added(node: Node) -> void:
 func _process(delta: float) -> void:
 	_wire_director()
 	_follow_local_view()
+	if camera.tick_night(delta) and multiplayer.is_server():
+		_send_camera()
 	if multiplayer.is_server():
 		_host_tick(delta)
 
@@ -328,13 +340,17 @@ func battery() -> float:
 
 
 @rpc("authority", "call_local", "reliable")
-func _apply_camera(battery_level: float, zoom_index: int, night: bool, recorder: int, view_up: bool) -> void:
-	if not is_finite(battery_level):
+func _apply_camera(battery_level: float, zoom_index: int, night: bool, recorder: int, view_up: bool, night_left: float, night_rest: float) -> void:
+	if not is_finite(battery_level) or not is_finite(night_left) or not is_finite(night_rest):
 		return
 	var was: int = recording_peer
 	camera.battery = clampf(battery_level, 0.0, 1.0)
 	camera.set_zoom_index(zoom_index)
+	if camera.night_shot != night:
+		TapeSounds.play_flat(self, "click", -14.0)
 	camera.night_shot = night
+	camera.night_charge = clampf(night_left, 0.0, 1.0)
+	camera.night_rest = clampf(night_rest, 0.0, CamState.NIGHT_REST)
 	camera.viewfinder_up = view_up
 	camera.recording = recorder != 0
 	recording_peer = recorder
@@ -360,12 +376,13 @@ func _apply_phone(peer: int, on: bool) -> void:
 
 
 func _send_camera(only_peer: int = 0) -> void:
-	var packet: Array = [camera.battery, camera.zoom_index, camera.night_shot, recording_peer, camera.viewfinder_up]
+	var packet: Array = [camera.battery, camera.zoom_index, camera.night_shot, recording_peer, camera.viewfinder_up,
+		camera.night_charge, camera.night_rest]
 	_last_sent = packet
 	if only_peer != 0:
-		_apply_camera.rpc_id(only_peer, packet[0], packet[1], packet[2], packet[3], packet[4])
+		_apply_camera.rpc_id(only_peer, packet[0], packet[1], packet[2], packet[3], packet[4], packet[5], packet[6])
 	else:
-		_apply_camera.rpc(packet[0], packet[1], packet[2], packet[3], packet[4])
+		_apply_camera.rpc(packet[0], packet[1], packet[2], packet[3], packet[4], packet[5], packet[6])
 
 
 ## The red tally light on the camcorder of whoever records, on every peer.
@@ -374,9 +391,9 @@ func _show_tally() -> void:
 		var item: WorldItem = node as WorldItem
 		if item == null or item.data == null or item.data.tool != ItemData.Tool.CAMCORDER:
 			continue
-		var light: Node3D = item.get_node_or_null(^"Tally") as Node3D
-		if light != null:
-			light.visible = recording_peer != 0 and item.holder_id == recording_peer
+		var look: CamcorderLook = CamcorderLook.inside(item)
+		if look != null:
+			look.set_recording(recording_peer != 0 and item.holder_id == recording_peer)
 
 
 # ---- the owner asks --------------------------------------------------------------------------------------
@@ -538,7 +555,9 @@ func end_recording(peer: int) -> void:
 	if recording == null:
 		return
 	_recordings.erase(peer)
+	var asked: bool = recording.is_phone() or not _by_itself
 	if not recording.is_phone():
+		_by_itself = false
 		camera.recording = false
 		recording_peer = 0
 		_send_camera()
@@ -546,10 +565,11 @@ func end_recording(peer: int) -> void:
 		_apply_phone.rpc(peer, false)
 	var clip: Dictionary = recording.to_clip(0)
 	if clip.is_empty():
-		_tell(peer, MSG_EMPTY)
+		if asked:
+			_tell(peer, MSG_EMPTY)
 		_notify_ended(peer, "")
 		return
-	if int(clip["quality"]) < 20 and not _hinted:
+	if asked and int(clip["quality"]) < 20 and not _hinted:
 		_hinted = true
 		_tell(peer, MSG_HINT_CLOSER)
 	var connected: bool = peer == multiplayer.get_unique_id() or multiplayer.get_peers().has(peer)
@@ -562,6 +582,81 @@ func _notify_ended(peer: int, uid: String) -> void:
 		_recording_ended.rpc_id(peer, uid)
 
 
+## Host: the gauges as a checkpoint had them, [battery, NightShot]; anything else is left alone.
+func host_restore_camera(saved: Variant) -> void:
+	if not saved is Array or (saved as Array).size() != 2 or not (saved as Array).all(func(value: Variant) -> bool: return value is float or value is int):
+		return
+	if not is_finite(float(saved[0])) or not is_finite(float(saved[1])):
+		return
+	camera.battery = clampf(float(saved[0]), 0.0, 1.0)
+	camera.night_charge = clampf(float(saved[1]), 0.0, 1.0)
+	camera.night_rest = 0.0
+	_send_camera()
+
+
+## Host, five times a second: starts and ends the recordings nobody has to press for.
+func _film_by_itself() -> void:
+	if not films_by_itself:
+		return
+	var holder: int = _who_looks_through()
+	if holder == 0:
+		return
+	if _is_worth_it(holder):
+		_worth_clock = FILMS_ON
+	else:
+		_worth_clock = maxf(_worth_clock - SAMPLE_STEP, 0.0)
+	if _worth_clock > 0.0 and recording_peer == 0:
+		_make_room()
+		_by_itself = host_record(holder, true) == ""
+	elif _worth_clock <= 0.0 and _by_itself:
+		end_recording(holder)
+
+
+func _who_looks_through() -> int:
+	for peer: int in _views:
+		if _views[peer] and held_tool(player_of(peer)) == int(ItemData.Tool.CAMCORDER):
+			return peer
+	return 0
+
+
+func _is_worth_it(peer: int) -> bool:
+	var player: Player = player_of(peer)
+	if PlaceRules.ask(player, &"is_big_moment", false) or _sees_a_monster(player):
+		return true
+	var found: Dictionary[int, Dictionary] = TapeSampler.sample(get_tree(), player.view_transform(), {
+		"hfov": ClipScorer.hfov(ClipScorer.CAMCORDER_HFOV, camera.zoom()), "zoom": camera.zoom(), "night": camera.night_shot,
+		"phone": false, "omega": 0.0, "walking": false, "vehicle": player.vehicle != null, "exclude": [player.get_rid()],
+		"now": Time.get_ticks_msec() / 1000.0,
+	})
+	return found.values().any(func(entry: Dictionary) -> bool: return float(entry["q"]) > 0.0)
+
+
+## One of them is there to see, near enough and in the picture.
+func _sees_a_monster(player: Player) -> bool:
+	var view: Transform3D = player.view_transform()
+	for node: Node in get_tree().get_nodes_in_group(&"monsters"):
+		var monster: Node3D = node as Node3D
+		if monster == null or not monster.is_visible_in_tree():
+			continue
+		var to: Vector3 = monster.global_position + Vector3.UP - view.origin
+		if to.length() < MONSTER_REACH and (-view.basis.z).angle_to(to) < deg_to_rad(ClipScorer.CAMCORDER_HFOV * 0.5):
+			return true
+	return false
+
+
+## A full tape loses its poorest clip; Arman's stay.
+func _make_room() -> void:
+	var list: Array[Dictionary] = clips()
+	if list.size() < MAX_CLIPS:
+		return
+	var own: Array[Dictionary] = list.filter(func(clip: Dictionary) -> bool: return str(clip.get("by")) != "arman")
+	if own.is_empty():
+		return
+	own.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("quality", 0)) < int(b.get("quality", 0)))
+	var poorest: String = str(own[0]["uid"])
+	ChapterDirector.current.set_flag(FLAG, list.filter(func(clip: Dictionary) -> bool: return str(clip["uid"]) != poorest))
+
+
 func host_view(peer: int, up: bool) -> void:
 	var player: Player = player_of(peer)
 	if player == null or player.is_dead:
@@ -571,6 +666,10 @@ func host_view(peer: int, up: bool) -> void:
 	_views[peer] = up
 	if held_tool(player) == int(ItemData.Tool.CAMCORDER):
 		camera.viewfinder_up = up
+		if not up:
+			camera.night_shot = false
+			if _by_itself:
+				end_recording(peer)
 		_send_camera()
 
 
@@ -587,6 +686,9 @@ func host_zoom(peer: int, direction: int) -> bool:
 func host_night(peer: int) -> bool:
 	var player: Player = player_of(peer)
 	if player == null or player.is_dead or held_tool(player) != int(ItemData.Tool.CAMCORDER):
+		return false
+	if not camera.night_shot and not camera.can_see_by_night():
+		_tell(peer, MSG_NIGHT_RESTS)
 		return false
 	camera.night_shot = not camera.night_shot
 	_send_camera()
@@ -658,6 +760,7 @@ func _host_tick(delta: float) -> void:
 	_accum += delta
 	while _accum >= SAMPLE_STEP:
 		_accum -= SAMPLE_STEP
+		_film_by_itself()
 		for peer: int in _recordings.keys():
 			_sample(peer)
 
@@ -850,10 +953,14 @@ func _follow_local_view() -> void:
 	if want != _view_up:
 		_set_view_up(player, want)
 	if _view_up and held_tool(player) == int(ItemData.Tool.CAMCORDER):
-		var hfov_deg: float = ClipScorer.hfov(ClipScorer.CAMCORDER_HFOV, camera.zoom())
-		player.fov_override = ClipScorer.vfov(hfov_deg)
+		player.fov_override = lens_fov()
 	elif _view_up:
 		player.fov_override = ClipScorer.vfov(ClipScorer.PHONE_HFOV)
+
+
+## The vertical angle of the camcorder's lens at the zoom of now.
+func lens_fov() -> float:
+	return ClipScorer.vfov(ClipScorer.hfov(ClipScorer.CAMCORDER_HFOV, camera.zoom()))
 
 
 func _set_view_up(player: Player, up: bool) -> void:

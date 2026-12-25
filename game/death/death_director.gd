@@ -71,7 +71,7 @@ func kill(peer_id: int) -> void:
 		_save_from_death(player)
 		return
 	_remember_torch(player)
-	player.inventory.drop_all()
+	player.inventory.drop_all(true)
 	# A dead driver must not keep steering, and the seat is free for the living.
 	var ride: Vehicle = Vehicle.of_peer(peer_id, get_tree())
 	if ride != null:
@@ -239,7 +239,7 @@ func apply_saved_dead() -> void:
 		return
 	for player: Player in _players():
 		if not player.is_dead and (dead as Array).has(PlayerRegistry.CHARACTERS[player.character]):
-			player.inventory.drop_all()
+			player.inventory.drop_all(true)
 			_apply_dead.rpc(player.get_multiplayer_authority(), true)
 	if permanent:
 		_check_wipe()

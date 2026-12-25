@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cqbg6v35ksdye"
-path="res://.godot/imported/item_camera.glb-03b9d4be204d195c0b408c9e20396234.scn"
+uid="uid://vuntttcvtavg"
+path="res://.godot/imported/item_camcorder.glb-ea952473c078af49d25742c533ea6c02.scn"
 
 [deps]
 
-source_file="res://assets/items/models/item_camera.glb"
-dest_files=["res://.godot/imported/item_camera.glb-03b9d4be204d195c0b408c9e20396234.scn"]
+source_file="res://assets/items/models/item_camcorder.glb"
+dest_files=["res://.godot/imported/item_camcorder.glb-ea952473c078af49d25742c533ea6c02.scn"]
 
 [params]
 

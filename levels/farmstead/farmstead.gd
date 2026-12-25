@@ -161,6 +161,11 @@ func _ready() -> void:
 	under.ways_changed.connect(func(is_open: bool) -> void: papers.is_below_open = is_open)
 
 
+## Nobody hands anything over here (PlaceRules).
+func is_calm() -> bool:
+	return false
+
+
 ## What RiversideAmbience asks: nobody is led through the corn here.
 func is_leading_through_corn() -> bool:
 	return false

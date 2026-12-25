@@ -34,7 +34,7 @@ static func create(level: Node, places: Array[Vector3]) -> FlashlightSpares:
 	for index: int in places.size():
 		var item: WorldItem = WORLD_ITEM.instantiate() as WorldItem
 		item.name = "Spare%d" % index
-		item.data = ItemCatalog.data(ItemCatalog.FLASHLIGHT)
+		item.data = ItemCatalog.data(ItemCatalog.FLASHLIGHTS[index % ItemCatalog.FLASHLIGHTS.size()])
 		item.position = places[index]
 		spares.items.append(item)
 		spares.add_child(item)

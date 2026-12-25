@@ -9,6 +9,7 @@ var _player: Player
 var _own: Camera3D
 var _outside: Camera3D
 var _out: String
+var _friend: Player
 
 
 func _ready() -> void:
@@ -22,6 +23,9 @@ func _ready() -> void:
 	_outside = Camera3D.new()
 	_outside.fov = 38.0
 	add_child(_outside)
+	add_child(ChapterDirector.new())
+	add_child(TapeLog.new())
+	ItemTools.register_defaults()
 	await get_tree().create_timer(0.5).timeout
 	_own = get_viewport().get_camera_3d()
 	for shot: String in args.slice(2):
@@ -30,6 +34,16 @@ func _ready() -> void:
 		_player.flashlight.set_on(false)
 		await _wait(0.5)
 	get_tree().quit()
+
+
+## Nobody plays the friend: their poses arrive from here.
+func _process(_delta: float) -> void:
+	if _friend == null:
+		return
+	var sync: PlayerSync = _friend.find_children("*", "PlayerSync", true, false)[0] as PlayerSync
+	sync.net_position = _friend.global_position
+	sync.net_yaw = PI
+	sync._on_synchronized()
 
 
 func _shot_lighter_full() -> void:
@@ -51,16 +65,147 @@ func _lighter(gas: float, shot: String) -> void:
 	await _both(shot)
 
 
+func _shot_torches() -> void:
+	for id: StringName in ItemCatalog.FLASHLIGHTS:
+		var torch: WorldItem = await _give(id)
+		_player.flashlight.toggle()
+		await _wait(0.6)
+		await _both(id)
+		torch.use_up()
+		await _wait(0.5)
+
+
+func _give(id: StringName) -> WorldItem:
+	var thing: WorldItem = preload("res://game/items/world_item.tscn").instantiate() as WorldItem
+	thing.name = String(id)
+	thing.data = ItemCatalog.data(id)
+	thing.position = Vector3(0.0, 0.3, -0.8)
+	add_child(thing)
+	await _wait(0.1)
+	_player.inventory.pick_up(thing)
+	return thing
+
+
+## Up to the eyes in steps, stopped at each for the picture; then the files on its screen.
+func _shot_camcorder() -> void:
+	var lamp: OmniLight3D = OmniLight3D.new()
+	lamp.position = Vector3(1.5, 2.6, -1.4)
+	lamp.omni_range = 9.0
+	lamp.light_energy = 1.2
+	add_child(lamp)
+	var strap: CameraStrap = _player.camera_strap
+	if strap.camera() == null:
+		await _give(ItemCatalog.CAMERA)
+	await _wait(0.4)
+	await _both("cam_0_strap")
+	strap.raise()
+	for lift: float in [0.05, 0.55, 1.0, 1.55, 2.0]:
+		await _until(func() -> bool: return strap.lift >= lift)
+		strap.set_process(false)
+		await _wait(0.15)
+		await _both("cam_%d" % roundi(lift * 100.0))
+		strap.set_process(true)
+	await _wait(0.6)
+	await _save("cam_view")
+	lamp.queue_free()
+	await _save("cam_dark")
+	TapeLog.current.ask_night()
+	await _wait(0.8)
+	await _save("cam_night")
+	TapeLog.current.ask_night()
+	strap.lower()
+	await _wait(1.2)
+
+
+## The camera round a friend's neck and at their eyes, and in Arman's hand while he is alive.
+func _shot_friend() -> void:
+	var lamp: OmniLight3D = OmniLight3D.new()
+	lamp.position = Vector3(1.0, 2.6, -0.6)
+	lamp.omni_range = 9.0
+	lamp.light_energy = 1.6
+	add_child(lamp)
+	var friend: Player = PLAYER.instantiate() as Player
+	friend.name = "2"
+	friend.character = (_player.character + 1) % PlayerRegistry.CHARACTERS.size()
+	friend.position = Vector3(0.0, 0.0, -1.5)
+	friend.rotation.y = PI
+	add_child(friend)
+	_friend = friend
+	await _wait(0.3)
+	var camera: WorldItem = await _give(ItemCatalog.CAMERA)
+	camera.take(friend)
+	await _wait(0.6)
+	await _save("friend_strap")
+	friend.camera_strap._apply_raised(true)
+	for lift: float in [0.6, 2.0]:
+		await _until(func() -> bool: return friend.camera_strap.lift >= lift)
+		await _save("friend_%d" % roundi(lift * 100.0))
+	_friend = null
+	friend.queue_free()
+	await _wait(0.1)
+	var arman: ArmanCamcorder = ArmanCamcorder.new()
+	add_child(arman)
+	arman.global_position = Vector3(-0.1, 1.5, -0.45)
+	arman.rotation_degrees = Vector3(0.0, 205.0, 0.0)
+	await _wait(0.3)
+	await _save("arman_front")
+	arman.rotation_degrees = Vector3(0.0, 20.0, 0.0)
+	await _save("arman_back")
+	arman.queue_free()
+
+
+func _shot_files() -> void:
+	var strap: CameraStrap = _player.camera_strap
+	var camera: WorldItem = strap.camera() if strap.camera() != null else await _give(ItemCatalog.CAMERA)
+	strap.raise()
+	await _wait(1.6)
+	var tool: CamcorderTool = ItemTools.handler_for(ItemData.Tool.CAMCORDER) as CamcorderTool
+	for shot: String in ["folders", "files", "clip"]:
+		tool.use_pressed(_player, camera)
+		tool.use_released(_player, camera)
+		await _wait(1.5)
+		await _save("files_" + shot)
+	tool._menu.back()
+	tool._menu.step(1)
+	tool.use_pressed(_player, camera)
+	tool.use_released(_player, camera)
+	await _wait(0.3)
+	await _save("files_photo")
+	tool._menu.back()
+	tool._menu.back()
+	for down: int in 4:
+		tool._menu.step(1)
+	tool.use_pressed(_player, camera)
+	tool.use_released(_player, camera)
+	await _wait(0.3)
+	await _save("files_locked")
+	tool.shut()
+	strap.lower()
+	await _wait(1.2)
+
+
+func _until(done: Callable) -> void:
+	for _frame: int in 600:
+		if done.call():
+			return
+		await get_tree().process_frame
+
+
 ## The same moment through the hero's eyes and from a friend's place.
 func _both(shot: String) -> void:
 	await _save(shot + "_own")
 	var chest: Vector3 = _player.global_position + Vector3(0.0, 1.25, 0.0)
 	_outside.look_at_from_position(chest + Vector3(0.9, 0.25, -1.7), chest)
 	_outside.current = true
+	var layers: Dictionary[VisualInstance3D, int] = {}
 	for other: Node in _player.find_children("*", "VisualInstance3D", true, false):
+		layers[other as VisualInstance3D] = (other as VisualInstance3D).layers
 		(other as VisualInstance3D).layers |= 1
 	_player.animator.show_head(true)
 	await _save(shot + "_side")
+	for other: VisualInstance3D in layers:
+		if is_instance_valid(other):
+			other.layers = layers[other]
 	_player.animator.show_head(false)
 	_own.current = true
 
