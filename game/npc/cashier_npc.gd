@@ -19,13 +19,18 @@ const BLEND: float = 0.2
 const PRESS_AT: float = 1.2
 ## Where his right hand presses, from his feet, in his own space (measured on the clip; he faces +Z).
 const PRESS_POINT: Vector3 = Vector3(-0.22, 1.035, 0.61)
-## He stands on a board, so that his finger comes to the top of the till on the counter.
-const STEP: float = 0.315
-## Where the till stands in the map's model, and how far past the finger its middle goes.
-const TILL_AT: AABB = AABB(Vector3(1581.25, 10.15, -99.9), Vector3(0.75, 0.45, 0.58))
-## The till is made of the material of the shop's small things, not of the iron box beside it.
-const TILL_MATERIAL: String = "mat_azs_misc"
-const TILL_PAST: float = 0.16
+## He stands on a board, so that his finger comes to the keys of the till on the counter.
+const STEP: float = 0.165
+## Where the till stands in the map's model, and how far past the finger its middle goes. Its drawer is a thing apart.
+## The artist's stands with its screen to the customer: it is turned about, the keys and the drawer to the man.
+const TILL_AT: AABB = AABB(Vector3(1581.68, 10.15, -100.66), Vector3(0.56, 0.45, 0.7))
+## The keys, above the counter.
+const TILL_KEYS: float = 0.2
+const TILL_DRAWER: String = "open_drawer_azs_cash*"
+const TILL_PAST: float = 0.2
+## An invisible wall over the counter keeps everybody on their own side of it, and the ray of the eyes as well: E on him
+## is taken before it, over the till (his own space).
+const TALK_AT: AABB = AABB(Vector3(-0.45, 1.0, 0.7), Vector3(0.9, 0.9, 0.1))
 
 var animation: AnimationPlayer
 var next_line: int = 0
@@ -43,6 +48,7 @@ var register: MeshInstance3D
 
 var _narrator: StoryNarrator
 var _shape: CollisionShape3D
+var _talk_shape: CollisionShape3D
 ## He is solid where he stands and walks too.
 var _solid: CollisionShape3D
 
@@ -95,7 +101,7 @@ func _ready() -> void:
 	animation.play(CLIP_IDLE)
 	_add_board()
 	_add_lamp()
-	Graybox.add_interactable(self, "PROMPT_TALK").interacted.connect(_on_used)
+	_add_talk_zone()
 
 
 ## Every peer: he is not at the counter (shown somewhere else, or nowhere).
@@ -103,6 +109,7 @@ func leave_counter(shown: bool) -> void:
 	is_at_counter = false
 	figure.visible = shown
 	_shape.set_deferred(&"disabled", true)
+	_talk_shape.set_deferred(&"disabled", true)
 	_solid.set_deferred(&"disabled", true)
 
 
@@ -126,6 +133,7 @@ func return_to_counter() -> void:
 	animation.speed_scale = 1.0
 	animation.play(CLIP_IDLE, BLEND)
 	_shape.set_deferred(&"disabled", false)
+	_talk_shape.set_deferred(&"disabled", false)
 	_solid.set_deferred(&"disabled", true)
 
 
@@ -175,6 +183,21 @@ func _apply_clip(clip: StringName) -> void:
 	animation.play(clip, BLEND)
 
 
+func _add_talk_zone() -> void:
+	var zone: StaticBody3D = StaticBody3D.new()
+	zone.name = "TalkZone"
+	zone.collision_layer = WorldItem.LAYER
+	zone.collision_mask = 0
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = TALK_AT.size
+	_talk_shape = CollisionShape3D.new()
+	_talk_shape.shape = box
+	_talk_shape.position = TALK_AT.get_center()
+	zone.add_child(_talk_shape)
+	add_child(zone)
+	Graybox.add_interactable(zone, "PROMPT_TALK").interacted.connect(_on_used)
+
+
 func _add_board() -> void:
 	var box: BoxMesh = BoxMesh.new()
 	box.size = Vector3(0.7, STEP, 0.55)
@@ -219,11 +242,9 @@ func take_register(station: Node3D) -> void:
 		kept.begin(Mesh.PRIMITIVE_TRIANGLES)
 		taken.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var here: int = 0
-		var source: Material = props.mesh.surface_get_material(surface)
-		var till_surface: bool = source != null and source.resource_name == TILL_MATERIAL
 		for first: int in range(0, order.size(), 3):
 			var corners: PackedInt32Array = order.slice(first, first + 3)
-			var is_till: bool = till_surface and (TILL_AT.has_point(to_station * points[corners[0]])
+			var is_till: bool = (TILL_AT.has_point(to_station * points[corners[0]])
 				and TILL_AT.has_point(to_station * points[corners[1]]) and TILL_AT.has_point(to_station * points[corners[2]]))
 			var tool: SurfaceTool = taken if is_till else kept
 			for index: int in corners:
@@ -257,7 +278,12 @@ func take_register(station: Node3D) -> void:
 	var goal: Vector3 = station.to_local(to_global(Vector3(PRESS_POINT.x, 0.0, PRESS_POINT.z + TILL_PAST)))
 	var from: Vector3 = box.get_center()
 	goal.y = from.y
-	register.global_transform = station.global_transform * Transform3D(Basis.IDENTITY, goal - from) * to_station
+	var turned: Transform3D = station.global_transform * Transform3D(Basis(Vector3.UP, PI), goal) \
+		* Transform3D(Basis.IDENTITY, -from) * station.global_transform.affine_inverse()
+	register.global_transform = turned * props.global_transform
+	var drawer: Node3D = station.find_child(TILL_DRAWER, true, false) as Node3D
+	if drawer != null:
+		drawer.global_transform = turned * drawer.global_transform
 	var solid: StaticBody3D = StaticBody3D.new()
 	var shape: CollisionShape3D = CollisionShape3D.new()
 	shape.shape = till.create_trimesh_shape()

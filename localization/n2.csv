@@ -113,10 +113,7 @@ F2_PROMPT_FUEL,Pour the petrol in,Залить бензин
 F2_GRP_IN_FUEL,There was petrol only at the bottom.,Бензина было только на донышке.
 F2_HINT_FIND_FUEL,The tank is dry. There is a petrol can in the garage by the truck.,Бак пустой. Канистра с бензином стоит в гараже у пикапа.
 F2_WONT_FUEL,It will not start: the tank is dry.,Не заводится: бак пустой.
-F2_PROMPT_PADLOCK,Open the padlock,Открыть замок
-F2_MSG_PADLOCK,A padlock. The key must be on the farmer's ring.,Навесной замок. Ключ должен быть в связке фермера.
-F2_MSG_PADLOCK_LATER,First the pickup has to be ready.,Сначала нужно подготовить пикап.
-F2_HINT_PADLOCK,The gate of the yard is padlocked. The farmer's ring of keys opens it.,Ворота двора на замке. Его открывает связка ключей фермера.
+F2_HINT_MAIN_GATE,The main gate is chained. Ram it with the pickup until the chain breaks.,"Главные ворота на цепи. Тараньте их пикапом, пока цепь не лопнет."
 F2_GRP_GARAGE_OPEN,"It is open! Go, go!","Открыто! Гони!"
 F2_OBJ_GATE,Everyone in the pickup. Ram the gate.,Все в пикап. Тараньте ворота.
 F2_NOTE_TITLE,The truck,Пикап
@@ -167,3 +164,47 @@ F2_DREAM_HINT_BRIDGE,This is a dream. Go to the tall fire before it burns down.,
 F2_DREAM_HINT_HOUSE,This is a dream. Go to the door with the light. Do not look back.,"Это сон. Идите к двери, из-под которой свет. Не оглядывайтесь."
 F2_DREAM_HINT_FIELD,This is a dream. Walk towards the bell and the light. Do not run.,Это сон. Идите на колокольчик и на свет. Не бегите.
 F2_DREAM_HINT_TREE,This is a dream. Find the camera with the red lamp. Look round: it stops when you see it.,"Это сон. Найдите камеру с красной лампой. Оглядывайтесь: оно стоит, пока вы на него смотрите."
+PAPER_DIARY_01_TOP,"Monday. Rain all night. Fixed the gate, again. 14 cows milked. Hay for two weeks.","Понедельник. Дождь всю ночь. Починил ворота, опять. 14 коров подоил. Сена на две недели."
+PAPER_DIARY_01_BOTTOM,"She did not eat today. Stood in the corner and looked at the wall. The others keep away. I will call the vet tomorrow.","Она сегодня не ела. Стояла в углу и смотрела на стену. Остальные держатся подальше. Завтра позову ветеринара."
+PAPER_DIARY_02_TOP,"Wednesday. The vet came. Healthy animal, he said. Would not go near her. Kept looking at the door.","Среда. Был ветеринар. Здоровое животное, говорит. Близко к ней не подошёл. Всё смотрел на дверь."
+PAPER_DIARY_02_BOTTOM,"He left fast. Forgot his hat. She is eating again. Not the hay.","Уехал быстро. Шапку забыл. Она опять ест. Не сено."
+PAPER_DIARY_03_TOP,"Friday. 13 cows. I counted three times. The fence is whole.","Пятница. 13 коров. Считал три раза. Забор целый."
+PAPER_DIARY_03_BOTTOM,"The dog does not come out from under the car. No blood. No tracks. Nobody came in. Nobody came in. 13.","Собака не вылезает из-под машины. Крови нет. Следов нет. Никто не заходил. Никто не заходил. 13."
+PAPER_DIARY_04_TOP,"Sunday? Somebody walks in the corn at night. I put the lamp in the window so I can see the yard.","Воскресенье? Ночью кто-то ходит в кукурузе. Поставил лампу на окно, чтобы видеть двор."
+PAPER_DIARY_04_BOTTOM,"It was her. The barn was locked. I went to look. The barn is STILL locked.","Это была она. Сарай был заперт. Я пошёл посмотреть. Сарай ВСЁ ЕЩЁ заперт."
+PAPER_DIARY_05_TOP,"11 cows. 9. 9. 8, 8, 7. I do not sleep. I whistle so she knows it is me.","11 коров. 9. 9. 8, 8, 7. Я не сплю. Я свищу, чтобы она знала, что это я."
+PAPER_DIARY_05_BOTTOM,"When I stop whistling the steps stop too. So I dont stop.","Когда я перестаю свистеть, шаги тоже перестают. Поэтому я не перестаю."
+PAPER_DIARY_06_TOP,"she grew again. the door is too small. I made it bigger","она опять выросла. дверь слишком маленькая. я сделал больше"
+PAPER_DIARY_06_BOTTOM,"she knows my name. she said it. with the wrong mouth","она знает моё имя. она сказала его. не тем ртом"
+PAPER_DIARY_07_TOP,"they dont look for the others. nobody comes here","остальных никто не ищет. сюда никто не ходит"
+PAPER_DIARY_07_BOTTOM,"only when the light is on. so the light stays ON","только когда свет горит. поэтому свет ГОРИТ"
+PAPER_DIARY_08_TOP,"HUNGRY HUNGRY HUNGRY","ГОЛОДНАЯ ГОЛОДНАЯ ГОЛОДНАЯ"
+PAPER_DIARY_08_BOTTOM,"hungry hungry hungry","голодная голодная голодная"
+PAPER_DIARY_09_TOP,"look. dont look. look. DONT","смотри. не смотри. смотри. НЕ"
+PAPER_DIARY_09_BOTTOM,"dont look","не смотри"
+PAPER_DIARY_10_TOP,"they cry the first night. then they sleep and sleep and","в первую ночь они плачут. потом они спят и спят и"
+PAPER_DIARY_10_BOTTOM,"in the sleep they walk around. I hear them walk in their sleep. WHO IS WITH THEM","во сне они ходят. я слышу, как они ходят во сне. КТО ТАМ С НИМИ"
+PAPER_DIARY_11_TOP,"milk milk milk milk milk","молоко молоко молоко молоко молоко"
+PAPER_DIARY_11_BOTTOM,"red milk","красное молоко"
+PAPER_DIARY_12_TOP,"one who films. he sees her. he SEES","тот, кто снимает. он видит её. он ВИДИТ"
+PAPER_DIARY_12_BOTTOM,"they will come for him. they always come for him","за ним придут. за ним всегда приходят"
+PAPER_DIARY_13_TOP,"(a tall man under a low ceiling, holding hands with her)","(высокий человек под низким потолком держит её за руку)"
+PAPER_DIARY_13_BOTTOM,"FAMILY. I bend my head. I do not fit in my own house","СЕМЬЯ. я нагибаю голову. я не помещаюсь в собственном доме"
+PAPER_DIARY_14_TOP,"she is not in the barn. she is not in the corn. she is not in the. SHE IS","её нет в сарае. её нет в кукурузе. её нет в. ОНА"
+PAPER_DIARY_14_BOTTOM,"BEHIND THE PAGE","ЗА СТРАНИЦЕЙ"
+PAPER_NEWS_01,"Newspaper, 3.08.2006","Газета, 3.08.2006"
+PAPER_NEWS_02,"Newspaper, 5.08.2006","Газета, 5.08.2006"
+PAPER_NEWS_03,"Newspaper, 7.08.2006","Газета, 7.08.2006"
+PAPER_NEWS_04,"Newspaper, 9.08.2006","Газета, 9.08.2006"
+PAPER_NEWS_05,"Newspaper, 11.08.2006","Газета, 11.08.2006"
+PAPER_NEWS_06,"Newspaper, 13.08.2006","Газета, 13.08.2006"
+PAPER_NEWS_TEXT,Not a word of it can be made out.,Ни слова не разобрать.
+PAPER_TORN_OFF,(the rest is torn off),(дальше оторвано)
+PAPER_DIARY,The farmer's diary,Дневник фермера
+PAPER_DIARY_COUNT,Torn-off halves back in their places: {found} of {total},Оторванных половин на месте: {found} из {total}
+PAPER_SHEETS,Torn pages,Оторванные страницы
+PAPER_SHEETS_COUNT,Halves of pages from somebody's diary: {found},Половины страниц из чьего-то дневника: {found}
+PAPER_OPEN_DIARY,[i]{key}: read the diary[/i],[i]{key}: читать дневник[/i]
+PAPER_KEYS,Arrows or wheel: turn    {text}: in print    {close}: put away,Стрелки или колесо: листать    {text}: печатными буквами    {close}: убрать
+PAPER_KEYS_ONE,{text}: in print    {close}: put away,{text}: печатными буквами    {close}: убрать
+PAPER_MSG_NOT_NOW,No time to read now.,Сейчас не до чтения.

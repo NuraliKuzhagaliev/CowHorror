@@ -94,7 +94,8 @@ func _physics_process(delta: float) -> void:
 func _breathe(delta: float) -> void:
 	if not _breath.tick(delta, _is_exhausted()):
 		return
-	NoiseSystem.report(player.global_position, BreathNoise.RADIUS, NoiseSystem.Kind.GASP, player.get_multiplayer_authority())
+	var heard: float = BreathNoise.RADIUS * (player.get_node(^"%Stamina") as Stamina).breath_factor()
+	NoiseSystem.report(player.global_position, heard, NoiseSystem.Kind.GASP, player.get_multiplayer_authority())
 
 
 func _is_exhausted() -> bool:

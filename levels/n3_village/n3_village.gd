@@ -4,6 +4,12 @@ extends Node3D
 ## every peer: N3Village (plots), N3Post (the post), the vehicles, the officers, Zorka and the host's N3Story.
 
 const CHAPTER: int = 3
+## The storm of the farm has calmed to a quiet rain; towards the post it stops, and only the wet and the mist are left.
+const RAIN: float = 0.45
+const DRY_WITHIN: float = 130.0
+const CLEARS_IN: float = 14.0
+## Which way the moon stands behind the clouds (degrees, SkyRig).
+const MOON_HEADING: float = 20.0
 const NAV_CELL: float = 0.5
 const NAV_BOX: AABB = AABB(Vector3(-150.0, -2.0, -700.0), Vector3(350.0, 12.0, 740.0))
 ## Where the first player stands; the others stand beside.
@@ -11,6 +17,7 @@ var spawn_point: Vector3 = N3Rules.SPAWN_PLAYERS
 
 var story: N3Story
 var attack: N3Attack
+var storm: Storm
 var narrator: StoryNarrator
 var zorka: Zorka
 var uaz: Vehicle
@@ -23,10 +30,11 @@ var _nav_map: RID
 func _ready() -> void:
 	N3Scenes.register_all()
 	CutscenePlayer.ensure(self)
-	TimeOfDay.build_night(self, TimeOfDay.Preset.ROAD_NIGHT)
+	AfterRain.mist(SkyRig.create(self, SkyRig.Kind.NIGHT_CLOUDS, MOON_HEADING).environment)
 	var team: int = clampi(maxi(Net.registry.entries.size(), 1), 1, 4)
 	N3Village.build(self, SeedService.seed_value, team)
 	N3Post.build(self)
+	_build_weather()
 	_build_uaz()
 	_build_officers()
 	_build_zorka()
@@ -35,6 +43,25 @@ func _ready() -> void:
 	_bake_navigation()
 	_build_story()
 	MapBounds.add_to(self, preload("res://levels/n3_village/bounds.tres"))
+
+
+func _build_weather() -> void:
+	AfterRain.soak(self, get_node(^"Ground"))
+	storm = Storm.create(self)
+	storm.begin(0.1, RAIN)
+	var look: Timer = Timer.new()
+	look.name = "Weather"
+	look.autostart = true
+	look.timeout.connect(_follow_weather)
+	add_child(look)
+
+
+## Each peer for itself, by where its own eyes are: after a checkpoint too.
+func _follow_weather() -> void:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera != null:
+		var is_dry: bool = camera.global_position.distance_to(N3Rules.POST_CENTRE) < DRY_WITHIN
+		storm.ease_to(0.0 if is_dry else RAIN, CLEARS_IN)
 
 
 func _exit_tree() -> void:

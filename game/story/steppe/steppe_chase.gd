@@ -257,6 +257,14 @@ func end() -> void:
 		stage.leave()
 
 
+## Host: they are in the field, and she is another one's now (`FieldRide`), as she runs.
+func give_her_away() -> void:
+	if phase != Phase.READY and phase != Phase.DONE:
+		phase = Phase.DONE
+		_calm_down()
+		_apply_thunder.rpc(false)
+
+
 ## Host: after a kill the team survives (the story waited over the body), she goes on as she was.
 func resume() -> void:
 	if phase != Phase.HELD:
@@ -506,11 +514,12 @@ func _grab(one: HerdCow) -> void:
 
 # ---- the lamps ----------------------------------------------------------------------------------------------
 
-## The street lamps along the road: the light anchors of the model that hold a light.
+## The street lamps along the road as far as the herd: the light anchors of the model that hold a light. Those round the
+## bend beyond it stand too far off to burst. A lamp's halo and cone are the children of its light and go with it.
 func _find_lamps(steppe: Node3D) -> void:
 	if steppe == null:
 		return
-	for node: Node in steppe.find_children("light_s_*", "Node3D", true, false):
+	for node: Node in steppe.find_children("light_s_l3_*", "Node3D", true, false):
 		if not node.find_children("*", "Light3D", true, false).is_empty():
 			_lamps.append(node as Node3D)
 

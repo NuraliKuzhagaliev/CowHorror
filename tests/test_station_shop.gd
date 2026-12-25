@@ -43,17 +43,54 @@ func _until(done: Callable, seconds: float) -> bool:
 	return done.call()
 
 
-func test_1_nobody_is_there_and_the_notes_can_be_read() -> void:
+func test_1_nobody_is_there_and_the_boxes_are_full() -> void:
 	assert_false(_story.cashier.figure.visible, "nobody at the till")
 	assert_true((_level.get_node(RiversideStory.DOOR_PATH) as Door).is_locked, "the toilet is locked")
 	assert_false(_shop.is_till_open)
-	for note_name: String in ["NoteCashier", "NoteMissing"]:
-		var note: NoteSheet = _shop.get_node(NodePath(note_name)) as NoteSheet
-		assert_not_null(note, note_name)
-		assert_ne(tr(note.text_key), note.text_key)
 	for good: int in ShopGoods.ALL:
+		assert_eq(_shop.shelves[good].stock(), ShopGoods.STOCK[good as ShopGoods.Good], "as many of %d as lie in its box" % good)
 		var at: Vector3 = _shop.shelves[good].global_position
 		assert_true(_shop.is_inside(at), "%d lies in the shop" % good)
+
+
+func test_1b_a_box_empties_piece_by_piece() -> void:
+	var box: ShopShelf = _shop.shelves[ShopGoods.Good.KURT]
+	_shop.take(_player, ShopGoods.Good.KURT)
+	await wait_physics_frames(2)
+	assert_not_null(ItemCatalog.carried(_player, ItemCatalog.KURT))
+	assert_false(box.piece(0).visible, "one is gone from the box")
+	assert_true(box.piece(1).visible)
+	_shop._put_back(ShopGoods.ALL.find(ShopGoods.Good.KURT), 0)
+	_shop._publish()
+	assert_true(box.piece(0).visible, "put back")
+
+
+## The purse is that of the players in the world; the watch looks a few times a second.
+func test_1c_the_purse_follows_the_team_until_it_is_paid() -> void:
+	await wait_seconds(AzsShop.WATCH_EVERY + 0.1)
+	assert_eq(_shop.ledger.purse, 500)
+	var mate: Player = (load("res://game/player/player.tscn") as PackedScene).instantiate() as Player
+	mate.name = "2"
+	add_child(mate)
+	await wait_seconds(AzsShop.WATCH_EVERY + 0.1)
+	assert_eq(_shop.ledger.purse, 700)
+	mate.free()
+	await wait_seconds(AzsShop.WATCH_EVERY + 0.1)
+	assert_eq(_shop.ledger.purse, 500)
+
+
+## Whoever bends over the newspaper on the counter finds the notice; nobody else speaks of it.
+func test_1d_the_notice_is_in_the_newspaper() -> void:
+	_story._enter(RiversideStory.Phase.SHOPPING)
+	_stand(1577.0, -99.9)
+	var paper: Vector3 = RiversideKit.to_world(RiversideStory.PAPER_AT)
+	_player.rotation.y = PathWalker.yaw_of(paper - _player.global_position)
+	await wait_physics_frames(3)
+	assert_does_not_have(_story.narrator.heard, "S3_FLYER")
+	_stand(1580.6, -99.9)
+	_player.rotation.y = PathWalker.yaw_of(paper - _player.global_position)
+	assert_true(await _until(func() -> bool: return _story.narrator.heard.has("S3_FLYER"), 15.0))
+	_story._enter(RiversideStory.Phase.GATHER)
 
 
 func test_2_the_glass_door_opens_by_itself_and_shuts() -> void:
@@ -117,7 +154,7 @@ func test_5_the_bill_is_paid_and_the_way_is_free() -> void:
 	_shop.request_put_back(ShopGoods.ALL.find(ShopGoods.Good.TAPE))
 	assert_eq(_shop.ledger.bill(), 200, "the tape stays")
 	_shop.request_pay()
-	assert_eq(_shop.ledger.purse, ShopGoods.START_PURSE - 200)
+	assert_eq(_shop.ledger.purse, ShopGoods.purse_for(1) - 200)
 	assert_eq(_story.phase, RiversideStory.Phase.PAID)
 	assert_false(_story.shop_door.is_locked)
 	await wait_physics_frames(3)

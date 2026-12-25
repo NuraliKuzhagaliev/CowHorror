@@ -294,8 +294,59 @@ func test_the_sky_breaks_faster_when_woken() -> void:
 	await wait_physics_frames(2)
 	dream.friends.finish()
 	dream._break_sky(DreamRules.SKY_DELAY)
-	dream._break_sky(4.5)
+	dream._break_sky(2.2)
 	assert_almost_eq(dream.sky_broken, 0.1, 0.02)
 	dream.set_pressure(1.0)
-	dream._break_sky(4.5)
+	dream._break_sky(2.2)
 	assert_almost_eq(dream.sky_broken, 0.6, 0.03)
+
+
+func test_the_noise_comes_with_what_happens_and_ebbs() -> void:
+	var dream: Dream = Dream.create(2, 9, [-1] as Array[int])
+	add_child_autofree(dream)
+	await wait_physics_frames(2)
+	dream.set_process(false)
+	dream.shock(&"jump")
+	dream._drive_noise(0.5)
+	assert_lt(dream.noise, 0.05, "who does not know that it is a dream sees an honest sky")
+	dream.friends.finish()
+	dream.scares.set_physics_process(false)
+	dream.shock(&"jump")
+	dream._drive_noise(0.5)
+	assert_eq(dream.noise, 1.0)
+	dream.shock(&"whisper")
+	assert_eq(dream._shock.x, 1.0, "a whisper does not end a scare")
+	for tick: int in 160:
+		dream._drive_noise(0.05)
+	assert_lt(dream.noise, 0.05, "calm again")
+	dream.set_pressure(DreamRules.NOISE_FULL_AT)
+	for tick: int in 10:
+		dream._drive_noise(0.05)
+	assert_eq(dream.noise, 1.0, "shaken")
+
+
+func test_the_holes_are_where_the_ground_says() -> void:
+	for theme: StringName in DreamRules.THEMES:
+		var world: DreamWorld = _world(theme, 21)
+		world.position = Vector3(0.0, -300.0, 0.0)
+		for x: int in range(-4, 5):
+			for z: int in range(-4, 5):
+				if not world._pieces.has(Vector2i(x, z)):
+					world._build(Vector2i(x, z))
+		await wait_physics_frames(3)
+		var holes: int = 0
+		var wrong: int = 0
+		for x: int in range(-60, 61, 2):
+			for z: int in range(-60, 61, 2):
+				var at: Vector3 = Vector3(x + 0.13, 0.0, z + 0.31)
+				var gap: float = world.scenery.holes.distance(at.x, at.z)
+				holes += int(gap < 0.0)
+				if absf(gap) > 0.6 and world.has_ground(at) != (gap > 0.0):
+					wrong += 1
+				if world.is_ground(at, 0.31):
+					wrong += int(not world.has_ground(at))
+				if world.scenery.in_intro(at.x, at.z):
+					wrong += int(gap < 1.0)
+		assert_gt(holes, 20, "%s has holes" % theme)
+		assert_eq(wrong, 0, theme)
+		world.free()

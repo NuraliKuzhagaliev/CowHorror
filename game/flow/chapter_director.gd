@@ -15,8 +15,6 @@ signal flags_changed
 signal game_finished
 
 const CARD_SECONDS: float = 4.5
-## After a seamless change of level the title waits until the team has gone on a little, and stands over the picture.
-const CARD_AFTER_SEAMLESS: float = 5.0
 
 
 static var current: ChapterDirector
@@ -38,6 +36,8 @@ var _card: ChapterCard
 var _screen: EndingScreen
 ## The chapter whose title card was already shown, so a reload of a checkpoint does not repeat it.
 var _card_shown_for: int = 0
+## The chapter that began in a seamless cut and has not had its title card yet (0: none).
+var _unannounced: int = 0
 var _busy_until_msec: int = 0
 ## complete_chapter() calls closer together than this are one call (tests set it to 0).
 var cooldown_msec: int = 2500
@@ -86,19 +86,21 @@ func on_level_ready(level_index: int) -> void:
 		return
 	_card_shown_for = chapter
 	Profile.new(profile_path).record_chapter(chapter)
-	if Notebook.current != null:
-		Notebook.current.set_objective(String(Chapters.info(chapter)["objective"]))
+	_unannounced = 0
 	if is_seamless:
 		is_seamless = false
-		_show_card_later(chapter)
-	else:
-		_show_card.rpc(chapter, true)
+		_unannounced = chapter
+		return
+	if Notebook.current != null:
+		Notebook.current.set_objective(String(Chapters.info(chapter)["objective"]))
+	_show_card.rpc(chapter, true)
 
 
-func _show_card_later(shown_chapter: int) -> void:
-	await get_tree().create_timer(CARD_AFTER_SEAMLESS).timeout
-	if is_inside_tree() and chapter == shown_chapter and _card_shown_for == shown_chapter:
-		_show_card.rpc(shown_chapter, false)
+## Host only, from the story of a level the team came into without noticing: now they may know that a chapter has begun.
+func announce() -> void:
+	if multiplayer.is_server() and _unannounced == chapter:
+		_unannounced = 0
+		_show_card.rpc(chapter, false)
 
 
 ## Host only: chapter `expected_chapter` will be over soon.
@@ -119,8 +121,10 @@ func complete_chapter(expected_chapter: int = 0, seamless: bool = false) -> void
 	_busy_until_msec = Time.get_ticks_msec() + cooldown_msec
 	if CheckpointService.current != null:
 		CheckpointService.current.last = {}
-	# The finished chapter's checkpoint must not come back with Continue (the real save only, as for an ending).
-	_forget_saved_file()
+	# The finished chapter's checkpoint must not come back with Continue (the real save only, as for an ending). A change
+	# under way in the field has no checkpoint of its own yet: until there is one, Continue still finds the last.
+	if not seamless:
+		_forget_saved_file()
 	if chapter >= Chapters.count():
 		finish_game()
 		return

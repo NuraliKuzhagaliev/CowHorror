@@ -27,17 +27,27 @@ const TRACK_WALL: Array[Vector2] = [
 ]
 const TRACK_WALL_HEIGHT: float = 14.0
 const TRACK_WALL_THICK: float = 0.4
+const HIDE_HEIGHT: float = 1.7
+## Under this table: a paper lies on it, so the spot ends below its top.
+const LOW_HIDE: String = "hide_summer_kitchen_table"
+const UNDER_TABLE: float = 0.7
 ## Hiding places of the map: marker -> which way one looks out (degrees) and how deep the place is.
 const HIDES: Dictionary[String, Vector2] = {
-	"hide_barn_sacks": Vector2(90.0, 0.9), "hide_bedroom_wardrobe": Vector2(90.0, 0.9), "hide_closet": Vector2(90.0, 0.9),
+	"hide_barn_sacks": Vector2(90.0, 0.9), "hide_bedroom_wardrobe": Vector2(90.0, 0.5), "hide_closet": Vector2(90.0, 0.9),
 	"hide_combine": Vector2(90.0, 0.9), "hide_cowshed_stall": Vector2(270.0, 0.9), "hide_garage_shelf": Vector2(270.0, 0.9),
 	"hide_hayloft": Vector2(270.0, 0.9), "hide_haystack": Vector2(90.0, 0.9), "hide_pantry": Vector2(180.0, 0.9),
 	"hide_ruined_room": Vector2(225.0, 0.9), "hide_silo": Vector2(180.0, 1.3), "hide_slaughter": Vector2(270.0, 0.9),
-	"hide_under_stairs": Vector2(270.0, 0.9), "hide_drying_sheets": Vector2(180.0, 0.9), "hide_grandpa_wardrobe": Vector2(270.0, 0.9),
+	"hide_under_stairs": Vector2(270.0, 0.9), "hide_drying_sheets": Vector2(180.0, 0.9), "hide_grandpa_wardrobe": Vector2(90.0, 0.5),
 	"hide_hangar_bales": Vector2(180.0, 0.9), "hide_hangar_catwalk_end": Vector2(90.0, 0.9), "hide_hangar_tank": Vector2(0.0, 0.9),
-	"hide_hangar_tyres": Vector2(270.0, 0.9), "hide_hangar_under_truck": Vector2(180.0, 0.9), "hide_nw_wardrobe": Vector2(270.0, 0.9),
+	"hide_hangar_tyres": Vector2(270.0, 0.9), "hide_hangar_under_truck": Vector2(180.0, 0.9), "hide_nw_wardrobe": Vector2(90.0, 0.5),
 	"hide_summer_kitchen_table": Vector2(180.0, 0.9), "hide_under_back_stair": Vector2(270.0, 0.9),
 }
+## The wardrobes one can stand in: their doors close behind whoever hides there. The one on the landing has no mark.
+const WARDROBES: Dictionary[String, String] = {
+	"hide_bedroom_wardrobe": "house_bedroom_wardrobe", "hide_grandpa_wardrobe": "house_grandpa_wardrobe",
+	"hide_nw_wardrobe": "house_nw_wardrobe",
+}
+const LANDING_WARDROBE: Vector3 = Vector3(52.5, 3.6, -35.35)
 ## The parts of the truck: the item and the artist's place for it, one word for both (`part_spawn_<word>_01`; `_02` is
 ## the other place he drew for it).
 const PARTS: Dictionary[String, String] = {
@@ -70,6 +80,8 @@ var narrator: StoryNarrator
 var pickup: FarmPickup
 var hunters: FarmHunters
 var cages: FarmCages
+## Wardrobes, drawers, lids and fridges.
+var furniture: Openables
 var carry: FarmCarry
 var walk: SackWalk
 var heads: CarcassHeads
@@ -83,6 +95,8 @@ var story: FarmsteadStory
 var under: FarmUnderground
 ## The storm, the stalled truck and the cow behind the gate.
 var finale: FarmFinale
+## The newspapers and the diary of the farmer.
+var papers: Papers
 ## The two ways in and who is still outside (FarmFence).
 var fence: FarmFence
 var parts: Dictionary[String, WorldItem] = {}
@@ -91,7 +105,7 @@ var parts: Dictionary[String, WorldItem] = {}
 func _ready() -> void:
 	FarmsteadScenes.register()
 	farm = FarmsteadKit.place(self)
-	# Deep in the corn, some 90 m before the fence: the end of the steppe.
+	# Some 90 m before the fence, where the field of the steppe ends: whoever begins the chapter here stands there.
 	spawn_point = SteppeKit.marker(farm, "spawn_farm") + Vector3.UP * 0.3
 	var cloth: Material = (farm.find_child("prop_friend_body_covered", true, false) as MeshInstance3D).get_active_material(0)
 	_build_slabs()
@@ -99,7 +113,9 @@ func _ready() -> void:
 	_build_door_step()
 	fence = FarmFence.create(self, farm)
 	_build_bikes()
-	SteppeNight.build(self)
+	SteppeNight.build(self, SteppeNight.HEADING - FieldJoin.HALF_TURN)
+	FieldJoin.add_steppe(self, farm)
+	FarmAhead.create(self, farm, Transform3D.IDENTITY)
 	narrator = StoryNarrator.new()
 	narrator.name = "Narrator"
 	add_child(narrator)
@@ -107,6 +123,7 @@ func _ready() -> void:
 	_build_parts()
 	gate = YardGate.create(self, farm)
 	garage_gate = GarageGate.create(self, farm)
+	furniture = Openables.create(self, farm)
 	_build_hides()
 	_build_body_of_the_friend()
 	hunters = FarmHunters.create(self, farm, FarmPickup.AT)
@@ -116,7 +133,8 @@ func _ready() -> void:
 	heads = CarcassHeads.create(self, farm)
 	crows = FarmCrows.create(self, farm)
 	_build_spare_flashlights()
-	FarmSupplies.create(self)
+	FarmSupplies.create(self, furniture)
+	WireSparks.create(self, farm)
 	walk = SackWalk.new()
 	walk.name = "SackWalk"
 	add_child(walk)
@@ -138,6 +156,9 @@ func _ready() -> void:
 	DreadDirector.create(self, story)
 	add_child(RoomReverb.new())
 	MapBounds.add_to(self, preload("res://levels/farmstead/bounds.tres"))
+	papers = Papers.create(self, farm)
+	papers.is_below_open = false
+	under.ways_changed.connect(func(is_open: bool) -> void: papers.is_below_open = is_open)
 
 
 ## Nobody hands anything over here (PlaceRules).
@@ -255,17 +276,24 @@ func _build_spare_flashlights() -> void:
 		(load(SPARES) as GDScript).call(&"create", self, FarmsteadKit.spare_flashlights(farm))
 
 
-## The chained gate: the truck goes through it. It falls outwards (+X), so its own X runs along the fence.
 func _build_hides() -> void:
 	for mark: String in HIDES:
-		var spot: HideSpot = HideSpot.new()
-		spot.name = mark.to_pascal_case()
-		spot.bare = true
-		spot.size = Vector3(0.9, 1.7, HIDES[mark].y)
-		spot.position = SteppeKit.marker(farm, mark)
-		spot.rotation_degrees.y = HIDES[mark].x
-		Graybox.add_interactable(spot)
-		add_child(spot)
+		var spot: HideSpot = _hide(mark, SteppeKit.marker(farm, mark), HIDES[mark], UNDER_TABLE if mark == LOW_HIDE else HIDE_HEIGHT)
+		if WARDROBES.has(mark):
+			furniture.shelter(spot, WARDROBES[mark])
+	furniture.shelter(_hide("hide_landing_wardrobe", LANDING_WARDROBE, Vector2(270.0, 0.5)), "house_landing_wardrobe")
+
+
+func _hide(called: String, at: Vector3, way: Vector2, height: float = HIDE_HEIGHT) -> HideSpot:
+	var spot: HideSpot = HideSpot.new()
+	spot.name = called.to_pascal_case()
+	spot.bare = true
+	spot.size = Vector3(0.9, height, way.y)
+	spot.position = at
+	spot.rotation_degrees.y = way.x
+	Graybox.add_interactable(spot)
+	add_child(spot)
+	return spot
 
 
 ## Arman, dead, lying in the barn where the artist laid his body under the sackcloth (the owner, 2026-12-22: no cloth,
@@ -310,7 +338,7 @@ func _build_bikes() -> void:
 func _build_first_checkpoint() -> void:
 	var point: GatedCheckpoint = GatedCheckpoint.new()
 	point.name = "Checkpoint0"
-	point.checkpoint_id = "cp2_0"
+	point.checkpoint_id = FarmsteadStory.FIRST_CHECKPOINT
 	point.level_index = FarmsteadStory.LEVEL_INDEX
 	point.size = Vector3(7.0, 2.0, 5.0)
 	point.position = spawn_point

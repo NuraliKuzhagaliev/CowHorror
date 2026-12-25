@@ -18,9 +18,10 @@ const ERR_NO_TAPE: String = "SHOP_ERR_NO_TAPE"
 ## The keys of a saved book.
 const PURSE_KEY: String = "purse"
 const THINGS_KEY: String = "things"
+const OLD_ROWS: int = 11
 
 ## What the whole team has left.
-var purse: int = ShopGoods.START_PURSE
+var purse: int = ShopGoods.purse_for(1)
 
 ## For each good (in ShopGoods.ALL order) what has become of each one of it.
 var _things: Array[PackedInt32Array] = []
@@ -37,6 +38,23 @@ func _fill() -> void:
 		row.resize(ShopGoods.STOCK[good])
 		row.fill(Where.SHELF)
 		_things.append(row)
+
+
+## The purse of a team of so many, as long as nothing has been paid for; never less than what is on the bill and the
+## price of the tape. True when it has changed.
+func fit_purse(players: int) -> bool:
+	if has_paid():
+		return false
+	var least: int = bill() + (0 if has_tape() else ShopGoods.PRICES[ShopGoods.REQUIRED])
+	var fits: int = maxi(ShopGoods.purse_for(players), least)
+	var is_new: bool = fits != purse
+	purse = fits
+	return is_new
+
+
+## Has anything been paid for yet?
+func has_paid() -> bool:
+	return _things.any(func(row: PackedInt32Array) -> bool: return row.has(Where.PAID))
 
 
 func where(slot: int, index: int) -> Where:
@@ -133,16 +151,19 @@ func get_state() -> Dictionary:
 
 
 func set_state(state: Dictionary) -> void:
-	var saved: Variant = state.get(PURSE_KEY, ShopGoods.START_PURSE)
-	purse = clampi(int(saved), 0, ShopGoods.START_PURSE) if (saved is int or (saved is float and is_finite(saved))) else ShopGoods.START_PURSE
+	var saved: Variant = state.get(PURSE_KEY)
+	var is_number: bool = saved is int or (saved is float and is_finite(saved))
+	purse = clampi(int(saved), 0, ShopGoods.purse_for(PlayerRegistry.MAX_PLAYERS)) if is_number else ShopGoods.purse_for(1)
 	_fill()
 	var rows: Variant = state.get(THINGS_KEY)
 	if not rows is Array:
 		return
-	# A book of before 2026-12-25 has a row for every good there was.
-	var is_old: bool = (rows as Array).size() == ShopGoods.Good.size()
+	# A book of before 2026-12-25 has a row for every good there was then.
+	var is_old: bool = (rows as Array).size() == OLD_ROWS
 	for slot: int in _things.size():
 		var at: int = ShopGoods.ALL[slot] if is_old else slot
+		if is_old and at >= OLD_ROWS:
+			continue
 		var row: Variant = (rows as Array)[at] if at < (rows as Array).size() else null
 		if not row is Array:
 			continue

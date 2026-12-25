@@ -55,7 +55,7 @@ func _throw_off(peer: int, bike: Vehicle) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _crash(at: Vector3) -> void:
-	VehSfx.play_at(self, "bike_crash", at, 2.0, 1.0, 40.0)
+	AiSfx.play_at(self, "bike_pile", at, 2.0, 40.0)
 
 
 ## The rider's own screen says why they are suddenly on foot.

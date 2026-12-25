@@ -6,6 +6,10 @@ extends Node3D
 const MODEL: PackedScene = preload("res://game/evidence/camcorder_model.tscn")
 ## The video light sits over the front of the lens: nothing of the hand that holds it is between it and the picture.
 const LIGHT_AT: Vector3 = Vector3(0.002, 0.068, -0.076)
+## The cracked one is smaller, and lies on its side with the open screen up: how far it is rolled past the picture it films,
+## and where its light is.
+const BROKEN_ROLL: float = 1.0
+const BROKEN_LIGHT_AT: Vector3 = Vector3(0.03, 0.03, -0.08)
 const LIGHT_ENERGY: float = 2.6
 const LIGHT_RANGE: float = 30.0
 const LIGHT_ANGLE: float = 38.0
@@ -51,6 +55,20 @@ func set_light(on: bool) -> void:
 	_beam.visible = on
 	_glass.visible = on
 	_look.set_recording(on)
+
+
+## It has hit the ground: from now on it looks like `broken`, a model with the same front (-Z), its screen open and cracked.
+func crack(broken: Node3D) -> void:
+	if broken == null or broken.get_parent() == self:
+		return
+	broken.get_parent().remove_child(broken)
+	broken.owner = null
+	add_child(broken)
+	broken.transform = Transform3D(Basis(Vector3.FORWARD, BROKEN_ROLL), Vector3.ZERO)
+	_beam.position = BROKEN_LIGHT_AT
+	_glass.position = BROKEN_LIGHT_AT
+	broken.visible = true
+	_look.visible = false
 
 
 ## Where it films from, in the world: the lens, looking out of the front.

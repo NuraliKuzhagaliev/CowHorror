@@ -278,10 +278,9 @@ func test_nothing_of_the_cow_is_heard_on_these_maps() -> void:
 	assert_true(_story.dread_cow_unheard(), "she is first heard on the embankment")
 
 
-func test_the_sign_stands_at_the_fork_and_the_hill_is_walked() -> void:
-	var sign_board: RoadSign = _level.get_node(^"RoadSign") as RoadSign
-	assert_not_null(sign_board)
-	assert_false(is_nan(RoadFriend.floor_height(_level.get_world_3d(), sign_board.global_position + Vector3(0.6, 0.0, 0.6), 1.0, 1.0)))
+func test_the_sign_is_ahead_where_they_get_on_and_the_embankment_is_walked() -> void:
+	var board: Node3D = _level.find_child("sign_directions", true, false) as Node3D
+	assert_not_null(board, "the artist's blue sign: VILLAGE, straight on")
 	var foot: Vector3 = RiversideKit.to_world(RiversideStory.ROUTE_OVER[RiversideStory.ROUTE_OVER.size() - 1])
 	assert_true(WalkBikeZone.covers(get_tree(), foot + Vector3.UP * 0.5))
 	assert_true(_level.has_phone_signal(), "the phone works on this side of the river")

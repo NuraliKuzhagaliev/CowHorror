@@ -1,16 +1,16 @@
 class_name ShopGoods
 extends RefCounted
-## What the petrol-station shop sells, prices in coins: the six goods of the owner's script of 2026-12-25. The tape is
-## required. The team has one shared purse (START_PURSE).
+## What the petrol-station shop sells, prices in coins: the seven goods of the owner's scripts of 2026-12-25 (kurt came
+## with map set v23). The tape is required. The team has one shared purse (purse_for).
 ## Food and drink (ItemData.Tool.EAT, eaten with the left button) take fear off at once (`calm`), shield the player
 ## from fear for a while (`shield`, `shield_seconds`) and give breath back (`energy`): see docs/STRESS_AND_SHOP.md.
 
 ## Appended only: old saves name goods by these numbers. SODA, BATTERY, FIRECRACKER, FLARE and SEEDS are not sold any more.
-enum Good { SODA, CHOCOLATE, ENERGY, BATTERY, FIRECRACKER, DOG_FOOD, FLARE, SEEDS, TAPE, WATER, FLASHLIGHT }
+enum Good { SODA, CHOCOLATE, ENERGY, BATTERY, FIRECRACKER, DOG_FOOD, FLARE, SEEDS, TAPE, WATER, FLASHLIGHT, KURT }
 
-## The order of the menu and of the network arrays.
+## The order of the menu, of the saved book and of the network arrays: appended only.
 const ALL: Array[Good] = [
-	Good.CHOCOLATE, Good.ENERGY, Good.DOG_FOOD, Good.TAPE, Good.WATER, Good.FLASHLIGHT,
+	Good.CHOCOLATE, Good.ENERGY, Good.DOG_FOOD, Good.TAPE, Good.WATER, Good.FLASHLIGHT, Good.KURT,
 ]
 ## Every good there ever was: a save of before 2026-12-25 may hold one that is not sold now.
 const DATA: Dictionary[Good, String] = {
@@ -25,18 +25,25 @@ const DATA: Dictionary[Good, String] = {
 	Good.TAPE: "res://game/items/data/tape.tres",
 	Good.WATER: "res://game/items/data/water.tres",
 	Good.FLASHLIGHT: "res://game/items/data/flashlight.tres",
+	Good.KURT: "res://game/items/data/kurt.tres",
 }
 const PRICES: Dictionary[Good, int] = {
 	Good.CHOCOLATE: 100, Good.ENERGY: 100, Good.DOG_FOOD: 200, Good.TAPE: 100, Good.WATER: 100, Good.FLASHLIGHT: 200,
+	Good.KURT: 100,
 }
-## How many of each the shop has (all of it lies on its shelf).
+## How many of each the shop has: as many as the artist put into its box (ShopShelf).
 const STOCK: Dictionary[Good, int] = {
-	Good.CHOCOLATE: 8, Good.ENERGY: 4, Good.DOG_FOOD: 2, Good.TAPE: 2, Good.WATER: 6, Good.FLASHLIGHT: 4,
+	Good.CHOCOLATE: 17, Good.ENERGY: 11, Good.DOG_FOOD: 6, Good.TAPE: 7, Good.WATER: 12, Good.FLASHLIGHT: 3, Good.KURT: 5,
 }
-## The one purse of the whole team at the start (the owner, 2026-12-25).
-const START_PURSE: int = 1000
+## The one purse of the whole team (the owner, 2026-12-25): so much for one player, and more for every further one.
+const PURSE_OF_ONE: int = 500
+const PURSE_OF_ANOTHER: int = 200
 ## The story cannot go on without it: the till never lets the purse fall below its price until one is bought.
 const REQUIRED: Good = Good.TAPE
+
+
+static func purse_for(players: int) -> int:
+	return PURSE_OF_ONE + PURSE_OF_ANOTHER * (clampi(players, 1, PlayerRegistry.MAX_PLAYERS) - 1)
 
 
 static func data(good: int) -> ItemData:

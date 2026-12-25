@@ -33,6 +33,9 @@ enum Tool { NONE, FLARE_PISTOL, FLARE_AMMO, FIRECRACKER, BATTERY, CAMCORDER, WAL
 @export var haste_seconds: float = 0.0
 @export var thrift: float = 0.0
 @export var thrift_seconds: float = 0.0
+## Food and drink: heavy breathing and gasps are this share (0 to 1) quieter for `hush_seconds` (Stamina.quieten).
+@export var hush: float = 0.0
+@export var hush_seconds: float = 0.0
 ## A firecracker goes off this many seconds after it leaves the hands (0 = never).
 @export var fuse_seconds: float = 0.0
 ## How far the bang of a firecracker is heard, in metres.

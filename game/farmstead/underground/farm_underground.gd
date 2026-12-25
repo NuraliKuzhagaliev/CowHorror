@@ -37,6 +37,9 @@ const LOOK_EVERY: float = 0.2
 
 static var current: FarmUnderground
 
+## The ways under the ground opened or were closed again, on every peer.
+signal ways_changed(is_open: bool)
+
 var stage: UndergroundRules.Stage = UndergroundRules.Stage.SHUT
 var grate_open: bool = false
 var capture: StoryCapture
@@ -283,6 +286,7 @@ func _apply_stage(next: UndergroundRules.Stage, quietly: bool) -> void:
 	FarmsteadKit.reveal_underground(_farm, is_open)
 	_farmer.set_gaunt(stage != UndergroundRules.Stage.SHUT)
 	_show_hides(is_open)
+	ways_changed.emit(is_open)
 	if not is_open:
 		_show_grate(false, true)
 	_pry.collision_layer = VehicleParts.LAYER if is_open and not grate_open else 0

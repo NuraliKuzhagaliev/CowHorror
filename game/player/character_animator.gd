@@ -370,7 +370,7 @@ func _lie(delta: float, body_offset: float) -> void:
 		_limp.setup(_skeleton, _human)
 	_limp.active = amount > 0.0
 	_limp.limp = amount
-	_model.rotation.x = amount * PI / 2.0
+	_model.rotation.x = amount * (PI / 2.0 + (carried_by.tip() if carried_by != null else 0.0))
 	_model.position += Vector3.UP * KillBody.LIE_HEIGHT * amount + Basis(Vector3.UP, body_offset) * Vector3.FORWARD * LYING_SHIFT * amount
 	if _feet != null:
 		_feet.grounded = _feet.grounded and amount <= 0.0

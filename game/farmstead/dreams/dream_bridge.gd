@@ -1,10 +1,14 @@
 class_name DreamBridge
 extends DreamScenery
 ## The endless way under a bridge: pillars, the deck overhead, graffiti, puddles, barrels with fire. Further on the deck
-## has holes and the ground has pits.
+## has holes and the ground is torn open.
 
 const DECK: float = 6.5
 const BEAM: float = 5.7
+## The deck has gaps from this many pieces on.
+const GAPS_FROM: int = 3
+## The paintings run on over the seams, so a pillar shows whole eyes and words and each side of it others.
+const PAINT_TILE: float = 3.6
 const CONCRETE: StringName = &"mat_bridge_old_concrete"
 
 
@@ -12,26 +16,23 @@ func intro_area() -> Rect2:
 	return Rect2(-10.0, -34.0, 20.0, 46.0)
 
 
-func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: RandomNumberGenerator) -> void:
+func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: RandomNumberGenerator) -> DreamGround:
 	var far: int = maxi(absi(piece.x), absi(piece.y))
-	var pit: bool = is_pit(piece)
-	if not pit:
-		build.box(Vector3(-8.0, -0.3, -8.0), Vector3(8.0, 0.0, 8.0), &"mat_ug_mudfloor" if posmod(piece.x + piece.y, 3) != 0 else &"mat_l3_asphalt", 3.0)
-	if far < PITS_FROM or roll(piece.x, piece.y, 9) >= 18:
+	var ground: DreamGround = DreamGround.lay(build, self, piece, &"mat_ug_mudfloor" if posmod(piece.x + piece.y, 3) != 0 else &"mat_l3_asphalt", &"pit_mat_bridge_old_concrete", 3.0)
+	if far < GAPS_FROM or roll(piece.x, piece.y, 9) >= 18:
 		build.box(Vector3(-8.0, DECK, -8.0), Vector3(8.0, 7.4, 8.0), CONCRETE, 4.0, false)
 		for z: float in [-4.0, 4.0]:
 			build.box(Vector3(-8.0, BEAM, z - 0.5), Vector3(8.0, DECK, z + 0.5), CONCRETE, 2.0, false)
-	if pit:
-		for side: Vector3 in [Vector3.RIGHT, Vector3.BACK, Vector3.LEFT, Vector3.FORWARD]:
-			build.box(side * 7.5 + Vector3(-0.4, -1.2, -0.4), side * 7.5 + Vector3(0.4, 0.2, 0.4), CONCRETE, 1.0)
-		return
 	for x: float in [-4.0, 4.0]:
 		for z: float in [-4.0, 4.0]:
-			_pillar(build, node.position, x, z)
+			# One at the edge hangs over the hole; in the middle of it there is none.
+			if has_floor(node, Vector3(x, 0.0, z), -1.2):
+				_pillar(build, node.position, x, z)
 	if in_intro(node.position.x, node.position.z, 6.0):
-		return
+		return ground
 	for index: int in rng.randi_range(1, 4):
 		_thing(build, node, Vector3(rng.randf_range(-6.0, 6.0), 0.0, rng.randf_range(-6.0, 6.0)), rng)
+	return ground
 
 
 func _pillar(build: DreamBuilder, at: Vector3, x: float, z: float) -> void:
@@ -39,7 +40,7 @@ func _pillar(build: DreamBuilder, at: Vector3, x: float, z: float) -> void:
 	var wz: int = int(at.z + z)
 	if in_intro(wx, wz, 1.0) or roll(wx, wz, 21) >= 70:
 		return
-	build.box(Vector3(x - 0.7, 0.0, z - 0.7), Vector3(x + 0.7, BEAM, z + 0.7), _paint(number(wx, wz, 22)), 1.4, true, true)
+	build.box(Vector3(x - 0.7, 0.0, z - 0.7), Vector3(x + 0.7, BEAM, z + 0.7), _paint(number(wx, wz, 22)), PAINT_TILE)
 
 
 static func _paint(index: int) -> StringName:
@@ -52,7 +53,7 @@ static func _paint(index: int) -> StringName:
 
 
 func _thing(build: DreamBuilder, node: Node3D, at: Vector3, rng: RandomNumberGenerator) -> void:
-	if in_intro(node.position.x + at.x, node.position.z + at.z, 1.0):
+	if in_intro(node.position.x + at.x, node.position.z + at.z, 1.0) or not has_floor(node, at, 1.8):
 		return
 	var kind: float = rng.randf()
 	if kind < 0.3:
@@ -60,7 +61,7 @@ func _thing(build: DreamBuilder, node: Node3D, at: Vector3, rng: RandomNumberGen
 		var half: float = rng.randf_range(1.5, 3.5)
 		var height: float = rng.randf_range(2.2, 3.4)
 		var size: Vector3 = Vector3(half, 0.0, 0.15) if rng.randf() < 0.5 else Vector3(0.15, 0.0, half)
-		build.box(at - size, at + size + Vector3.UP * height, &"mat_graffiti_b" if rng.randf() < 0.5 else &"mat_graffiti_a")
+		build.box(at - size, at + size + Vector3.UP * height, &"mat_graffiti_b" if rng.randf() < 0.5 else &"mat_graffiti_a", PAINT_TILE)
 	elif kind < 0.5:
 		build.box(at + Vector3(-0.3, 0.0, -0.3), at + Vector3(0.3, 0.9, 0.3), &"mat_metal_rust", 1.0)
 		build.box(at + Vector3(-0.22, 0.9, -0.22), at + Vector3(0.22, 1.0, 0.22), &"dream_fire", 1.0, false)
@@ -79,12 +80,12 @@ func build_intro(build: DreamBuilder, node: Node3D, rng: RandomNumberGenerator) 
 	for side: float in [-1.0, 1.0]:
 		for row: int in 5:
 			var z: float = 4.0 - row * 8.0
-			build.box(Vector3(side * 3.8 - 0.8, 0.0, z - 0.8), Vector3(side * 3.8 + 0.8, BEAM, z + 0.8), _paint(row + int(side > 0.0)), 1.6, true, true)
+			build.box(Vector3(side * 3.8 - 0.8, 0.0, z - 0.8), Vector3(side * 3.8 + 0.8, BEAM, z + 0.8), _paint(row + int(side > 0.0)), PAINT_TILE)
 			build.box(Vector3(side * 3.8 - 1.0, 5.3, z - 1.0), Vector3(side * 3.8 + 1.0, 5.75, z + 1.0), CONCRETE, 2.0, false)
 		# The side walls hide the sky.
 		build.box(Vector3(side * 9.5, 0.0, -16.0), Vector3(side * 9.9, DECK, 12.0), CONCRETE, 3.0)
 		build.box(Vector3(side * 9.5, 0.0, -34.0), Vector3(side * 9.9, DECK, -21.0), CONCRETE, 3.0)
-	build.box(Vector3(-9.9, 0.0, 11.6), Vector3(9.9, DECK, 12.0), &"mat_graffiti_a", 3.0)
+	build.box(Vector3(-9.9, 0.0, 11.6), Vector3(9.9, DECK, 12.0), &"mat_graffiti_a", PAINT_TILE)
 	for k: int in 6:
 		build.puddle(Vector3(rng.randf_range(-2.0, 2.0), 0.0, 6.0 - k * 6.5), rng.randf_range(1.5, 3.0), rng.randf_range(1.0, 2.0), &"dream_water", rng)
 	for k: int in 5:

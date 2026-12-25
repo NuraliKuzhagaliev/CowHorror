@@ -19,6 +19,7 @@ var pressure: float = 0.0
 
 var _materials: Dictionary[StringName, Material] = {}
 var _pieces: Dictionary[Vector2i, Node3D] = {}
+var _grounds: Dictionary[Vector2i, DreamGround] = {}
 var _safe: Vector3 = START_AT
 var _look_in: float = 0.0
 var _dark_for: float = 0.0
@@ -64,7 +65,7 @@ func _build(piece: Vector2i) -> void:
 	var build: DreamBuilder = DreamBuilder.new(node.position)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = scenery.number(piece.x, piece.y, 77)
-	scenery.build_piece(build, node, piece, rng)
+	_grounds[piece] = scenery.build_piece(build, node, piece, rng)
 	build.commit(node, _materials)
 
 
@@ -103,6 +104,7 @@ func _follow(here: Vector2i) -> void:
 		if maxi(absi(piece.x - here.x), absi(piece.y - here.y)) > REACH + 1:
 			_pieces[piece].queue_free()
 			_pieces.erase(piece)
+			_grounds.erase(piece)
 
 
 func _lamps() -> Array[OmniLight3D]:
@@ -151,13 +153,12 @@ func has_ground(at: Vector3) -> bool:
 	return not is_clear(at + Vector3.UP, at + Vector3.DOWN * 1.5)
 
 
-## Ground that is there now and no pit, `margin` metres round this place.
+## Ground that is there now and no hole, `margin` metres round this place.
 func is_ground(at: Vector3, margin: float) -> bool:
-	for side: Vector3 in [Vector3(margin, 0.0, margin), Vector3(-margin, 0.0, margin), Vector3(margin, 0.0, -margin), Vector3(-margin, 0.0, -margin)]:
-		var piece: Vector2i = piece_of(at + side)
-		if not _pieces.has(piece) or scenery.is_pit(piece):
-			return false
-	return true
+	var piece: Vector2i = piece_of(at)
+	if not _grounds.has(piece):
+		return false
+	return _grounds[piece].is_solid(at.x - piece.x * DreamScenery.PIECE, at.z - piece.y * DreamScenery.PIECE, margin)
 
 
 ## Whether the sleeper sees somebody who stands at `at`: before their eyes and not wholly behind something.

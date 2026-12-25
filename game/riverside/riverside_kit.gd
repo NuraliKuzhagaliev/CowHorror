@@ -56,15 +56,13 @@ const CORN_WHOLE: float = 3.5
 const DOORS: Dictionary[String, float] = {
 	"azs_door_wc": 0.0,
 }
-## The artist's wall along the water runs straight across the far end of the broken bridge. Above this height and
-## between these model X positions it is cut away (the deck has its own side walls).
-const BRIDGE_EXIT_WALL: String = "env_seg02_bounds_river_s"
-const BRIDGE_EXIT_X: Vector2 = Vector2(1491.0, 1502.0)
-const BRIDGE_EXIT_FLOOR_Y: float = 4.0
+## The doors of the shop's fridge: they swing out into the hall, and hold nobody back while they stand open.
+const FRIDGE_DOORS: String = "open_door_azs_fridge_*"
 ## The artist's invisible walls along the bridge: taken out, whoever steps over its edge falls (MapBoundsConfig.deadly).
 const BRIDGE_SIDE_WALLS: String = "bridge2_walls_edge_*"
 ## Without them one steps off the first metres of the bridge onto the river bank and walks out of the map along it. The
-## fence of the walkway goes on there instead, post by post, to where it is a long way down (its feet, model coordinates).
+## fence of the walkway goes on there instead for one panel, up to the concrete parapets; along them only its wall goes on,
+## so that nobody climbs over, to where it is a long way down (its feet, model coordinates).
 const CORNER_FENCE_LEFT: PackedVector3Array = [
 	Vector3(1498.83, 9.36, -58.16), Vector3(1501.35, 9.3, -57.45), Vector3(1500.98, 9.66, -54.95), Vector3(1500.66, 9.84, -52.45),
 	Vector3(1500.36, 10.02, -49.95),
@@ -121,11 +119,19 @@ static func place(parent: Node3D, open_far_end: bool = false) -> Node3D:
 ## Puts location 2 (the petrol station, the broken bridge, the road after it) under `parent`.
 static func place_far(parent: Node3D) -> Node3D:
 	var holder: Node3D = _place_model(parent, FAR_MODEL, "RiversideFar")
-	_open_bridge_exit(holder)
 	_open_bridge_sides(holder)
 	for door_name: String in DOORS:
 		MapDoors.hang(holder, door_name, door_name.trim_prefix("azs_").to_pascal_case(), DOORS[door_name])
+	_hang_fridge_doors(holder)
 	return holder
+
+
+static func _hang_fridge_doors(holder: Node3D) -> void:
+	for leaf: Node in holder.find_children(FRIDGE_DOORS, "MeshInstance3D", true, false):
+		var number: String = String(leaf.name).trim_prefix(FRIDGE_DOORS.trim_suffix("*")).get_slice("_", 0)
+		var door: Door = MapDoors.hang(holder, leaf.name, "Fridge" + number, YardProps.SHOP_YAW)
+		door.swings_only = -1
+		(door.get_node(^"Panel") as CollisionObject3D).collision_layer = WorldItem.LAYER
 
 
 static func _place_model(parent: Node3D, scene: PackedScene, holder_name: String) -> Node3D:
@@ -172,10 +178,11 @@ static func _open_bridge_sides(holder: Node3D) -> void:
 			var from: Vector3 = line[index]
 			var along: Vector3 = line[index + 1] - from
 			var side: Vector3 = along.cross(Vector3.UP).normalized()
-			var panel: MeshInstance3D = MeshInstance3D.new()
-			panel.mesh = model.mesh
-			panel.transform = Transform3D(Basis(along / CORNER_FENCE_LENGTH, Vector3.UP, side), from)
-			body.add_child(panel)
+			if index == 0:
+				var panel: MeshInstance3D = MeshInstance3D.new()
+				panel.mesh = model.mesh
+				panel.transform = Transform3D(Basis(along / CORNER_FENCE_LENGTH, Vector3.UP, side), from)
+				body.add_child(panel)
 			var box: BoxShape3D = BoxShape3D.new()
 			box.size = Vector3(along.length(), CORNER_FENCE_WALL, 0.08)
 			var holds: CollisionShape3D = CollisionShape3D.new()
@@ -183,49 +190,6 @@ static func _open_bridge_sides(holder: Node3D) -> void:
 			holds.transform = Transform3D(Basis(along.normalized(), side.cross(along.normalized()), side), from + along * 0.5 + Vector3.UP * CORNER_FENCE_WALL * 0.45)
 			body.add_child(holds)
 	holder.add_child(body)
-
-
-static func _open_bridge_exit(holder: Node3D) -> void:
-	var wall: Node = holder.find_child(BRIDGE_EXIT_WALL, true, false)
-	var shapes: Array[Node] = [] if wall == null else wall.find_children("*", "CollisionShape3D", true, false)
-	if shapes.is_empty():
-		push_error("RiversideKit: no wall '%s' in the model" % BRIDGE_EXIT_WALL)
-		return
-	for node: Node in shapes:
-		var collision: CollisionShape3D = node as CollisionShape3D
-		var at: Transform3D = MapDoors.in_holder(collision, holder)
-		var shape: ConcavePolygonShape3D = (collision.shape as ConcavePolygonShape3D).duplicate()
-		var faces: PackedVector3Array = shape.get_faces()
-		var kept: PackedVector3Array = []
-		for index: int in range(0, faces.size(), 3):
-			var triangle: PackedVector3Array = [at * faces[index], at * faces[index + 1], at * faces[index + 2]]
-			var span: PackedVector3Array = _clip(_clip(triangle, Vector3.RIGHT, BRIDGE_EXIT_X.y), Vector3.LEFT, -BRIDGE_EXIT_X.x)
-			# What is left of the triangle: before the opening, after it, and under the deck.
-			for part: PackedVector3Array in [
-				_clip(triangle, Vector3.RIGHT, BRIDGE_EXIT_X.x),
-				_clip(triangle, Vector3.LEFT, -BRIDGE_EXIT_X.y),
-				_clip(span, Vector3.UP, BRIDGE_EXIT_FLOOR_Y),
-			]:
-				for corner: int in range(1, part.size() - 1):
-					for point: Vector3 in [part[0], part[corner], part[corner + 1]]:
-						kept.append(at.affine_inverse() * point)
-		shape.set_faces(kept)
-		collision.shape = shape
-
-
-## The part of a convex polygon with `normal.dot(point) <= limit`.
-static func _clip(polygon: PackedVector3Array, normal: Vector3, limit: float) -> PackedVector3Array:
-	var out: PackedVector3Array = []
-	for index: int in polygon.size():
-		var from: Vector3 = polygon[index]
-		var to: Vector3 = polygon[(index + 1) % polygon.size()]
-		var a: float = normal.dot(from) - limit
-		var b: float = normal.dot(to) - limit
-		if a <= 0.0:
-			out.append(from)
-		if a * b < 0.0:
-			out.append(from.lerp(to, a / (a - b)))
-	return out
 
 
 ## Collision from a glb is one sided: without this the invisible walls can be walked into from behind.

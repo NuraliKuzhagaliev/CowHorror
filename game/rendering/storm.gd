@@ -2,7 +2,7 @@ class_name Storm
 extends Node3D
 ## Rain and lightning over a night level (after the artist's `storm.gd`): clouds and wind come up in some seconds, the
 ## rain falls round the camera of this peer and not under a roof, lightning comes by itself now and then, and `strike`
-## draws a bolt to a place. Only looks and sounds: every peer runs its own, nothing here decides anything.
+## draws a bolt to a place. The clouds of a `SkyRig` darken with it and light up from inside. Only looks and sounds: every peer runs its own, nothing here decides anything.
 
 const FOLDER: String = "res://assets/audio/map_v15/%s.wav"
 const DROPS: int = 1100
@@ -34,13 +34,22 @@ const BOLT_HEIGHT: float = 60.0
 const BOLT_REACH: float = 45.0
 const BOLT_SECONDS: float = 0.24
 
+## The light of the strongest flash.
+const PEAK: float = 2.6
+## Rain weaker than this has no lightning.
+const LIGHTNING_FROM: float = 0.3
+
 enum Cover { OPEN, CAR, ROOF }
 
 var is_on: bool = false
 ## 0 to 1: how bad the weather is.
 var power: float = 0.0
 
+## How bad it gets: 1 a thunderstorm, less a calmer rain with rarer and paler flashes.
+var strength: float = 1.0
+
 var _environment: Environment
+var _clouds: SkyRig
 var _fog: Color
 var _ambient: float = 0.0
 var _rain: GPUParticles3D
@@ -69,17 +78,37 @@ func _ready() -> void:
 	set_process(false)
 
 
-## The weather turns in `seconds`.
-func begin(seconds: float) -> void:
+## The weather turns in `seconds`; `how_bad` is its `strength`.
+func begin(seconds: float, how_bad: float = 1.0) -> void:
 	if is_on:
 		return
 	is_on = true
+	strength = how_bad
 	_build()
 	set_process(true)
 	_next = 1.2
+	_turn(seconds)
+	if strength > LIGHTNING_FROM:
+		_play("thunder_far", linear_to_db(strength) - 2.0)
+
+
+## Worse or calmer weather, in `seconds`; 0 is no rain at all.
+func ease_to(how_bad: float, seconds: float) -> void:
+	if not is_on:
+		if how_bad > 0.0:
+			begin(seconds, how_bad)
+		return
+	if is_equal_approx(how_bad, strength):
+		return
+	strength = how_bad
+	_turn(seconds)
+
+
+func _turn(seconds: float) -> void:
+	if _rising != null:
+		_rising.kill()
 	_rising = create_tween()
-	_rising.tween_property(self, ^"power", 1.0, seconds).set_trans(Tween.TRANS_SINE)
-	_play("thunder_far", -2.0)
+	_rising.tween_property(self, ^"power", strength, seconds).set_trans(Tween.TRANS_SINE)
 
 
 ## As if it had never been (a checkpoint).
@@ -108,6 +137,7 @@ func _build() -> void:
 		_environment = sky.environment
 		_fog = _environment.fog_light_color
 		_ambient = _environment.ambient_light_energy
+	_clouds = get_parent().get_node_or_null(^"SkyRig") as SkyRig
 	_build_rain()
 	_build_splash()
 	_sun = DirectionalLight3D.new()
@@ -187,11 +217,11 @@ func _process(delta: float) -> void:
 	if camera != null:
 		_follow(camera, delta)
 	_sound.volume_db = lerpf(-60.0, RAIN_DB, sqrt(power)) + (0.0 if _cover == Cover.OPEN else ROOF_DB)
-	if power > 0.3:
+	if power > LIGHTNING_FROM:
 		_next -= delta
 		if _next <= 0.0:
-			_next = randf_range(EVERY.x, EVERY.y)
-			flash(randf_range(0.5, 1.0))
+			_next = randf_range(EVERY.x, EVERY.y) / power
+			flash(randf_range(0.5, 1.0) * power)
 
 
 func _apply_weather() -> void:
@@ -200,6 +230,8 @@ func _apply_weather() -> void:
 	var lit: float = clampf(_sun.light_energy * 0.22, 0.0, 0.8)
 	_environment.fog_light_color = _fog.lerp(FOG, power).lerp(FLASH_SKY, lit)
 	_environment.ambient_light_energy = _ambient * lerpf(1.0, 0.85, power) + _sun.light_energy * 0.25
+	if _clouds != null:
+		_clouds.set_storm(power, clampf(_sun.light_energy / PEAK, 0.0, 1.0))
 
 
 func _follow(camera: Camera3D, delta: float) -> void:
@@ -248,16 +280,16 @@ static func _is_in_a_cab(camera: Camera3D) -> bool:
 # ---- lightning ------------------------------------------------------------------------------------------------
 
 ## Somewhere in the clouds; the thunder comes after it.
-func flash(strength: float = 1.0) -> void:
+func flash(bright: float = 1.0) -> void:
 	if not is_on:
 		return
 	_sun.rotation_degrees = Vector3(randf_range(-65.0, -35.0), randf_range(0.0, 360.0), 0.0)
 	var peaks: Array[float] = []
 	for blink: int in randi_range(2, 4):
-		peaks.append(2.6 * strength * randf_range(0.5, 1.0))
+		peaks.append(PEAK * bright * randf_range(0.5, 1.0))
 	_blink(peaks)
-	var is_near: bool = strength > 0.8
-	_thunder(0.35 if is_near else randf_range(1.0, 2.6), is_near, lerpf(-8.0, 3.0, strength), 0.12 * strength)
+	var is_near: bool = bright > 0.8
+	_thunder(0.35 if is_near else randf_range(1.0, 2.6), is_near, lerpf(-8.0, 3.0, bright), 0.12 * bright)
 
 
 ## A bolt into the ground at `at`, seen and heard at once.

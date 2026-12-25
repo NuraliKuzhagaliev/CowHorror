@@ -7,10 +7,11 @@ signal finished
 
 ## Under a load: some three quarters of a minute from the house to the barn.
 const SPEED: float = 2.4
-## Out of the main door of the house, round its northern side (in view from the back door of the garage) and into the barn.
+## Out of the main door of the house, round its northern side behind the washing line (in view from the back door of the
+## garage), between the trough and the woodpile and into the barn.
 const WAY: Array[Vector3] = [
-	Vector3(75.2, 0.0, -39.7), Vector3(79.5, 0.0, -44.0), Vector3(79.5, 0.0, -62.5), Vector3(45.0, 0.0, -63.0),
-	Vector3(30.0, 0.0, -57.5), Vector3(15.3, 0.0, -61.0), Vector3(15.3, 0.0, -66.0),
+	Vector3(75.2, 0.0, -39.7), Vector3(79.5, 0.0, -44.0), Vector3(79.5, 0.0, -66.4), Vector3(66.0, 0.0, -65.2),
+	Vector3(34.0, 0.0, -65.2), Vector3(29.5, 0.0, -59.6), Vector3(15.3, 0.0, -60.6), Vector3(15.3, 0.0, -66.0),
 ]
 const WHISTLE_EVERY: float = 7.0
 ## Half as loud to the ear as when he is met later (dB): the tune lies under the scene, not over it.

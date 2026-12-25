@@ -60,6 +60,12 @@ static func apply_to(root: Node, fade: Vector2 = Vector2.ZERO) -> int:
 	return changed
 
 
+## Something big runs through the plants: they bend away from `at` within `reach` metres (0: nothing does). This peer only.
+static func bend(at: Vector3, reach: float) -> void:
+	for key: String in _cache:
+		_cache[key].set_shader_parameter(&"pushed_by", Vector4(at.x, at.y, at.z, reach))
+
+
 static func _material_for(source: StandardMaterial3D, lean: float, fade: Vector2) -> ShaderMaterial:
 	var key: String = "%d_%s" % [source.get_instance_id(), fade]
 	if _cache.has(key) and is_instance_valid(_cache[key]):

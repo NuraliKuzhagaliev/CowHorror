@@ -31,9 +31,10 @@ func after_all() -> void:
 
 
 func test_only_the_map_being_played_has_moving_cars() -> void:
-	assert_eq(_near.lanes.size(), 4)
+	# The highway, the road across the river, and the bridge overhead (map set v23): two lanes each.
+	assert_eq(_near.lanes.size(), 6)
 	assert_eq(_near.lights.size(), 5)
-	assert_eq(_near.car_count(), 4 * _level.EVENING_CARS)
+	assert_eq(_near.car_count(), 6 * _level.EVENING_CARS)
 	assert_eq(_far.car_count(), 2 * _level.NIGHT_CARS)
 	assert_true(_near.can_process())
 	assert_false(_far.can_process())

@@ -15,6 +15,7 @@ const FLASHLIGHT_ARMY: StringName = &"flashlight_army"
 const FLASHLIGHTS: Array[StringName] = [FLASHLIGHT, FLASHLIGHT_YELLOW, FLASHLIGHT_ARMY]
 const WATER: StringName = &"water"
 const BAR: StringName = &"chocolate"
+const KURT: StringName = &"kurt"
 const ENERGY: StringName = &"energy_drink"
 const DOG_FOOD: StringName = &"dog_food"
 const CAMERA: StringName = &"camcorder"
@@ -29,7 +30,7 @@ const ALWAYS_CARRIED: Array[StringName] = [PHONE, LIGHTER]
 ## the flare pistol are in the chapters' own kits.
 const CARRIED_ON: Array[StringName] = [
 	&"soda", BAR, ENERGY, &"battery", &"firecrackers", DOG_FOOD, &"hand_flare", &"seeds", TAPE, WATER, FLASHLIGHT, FLASHLIGHT_YELLOW,
-	FLASHLIGHT_ARMY,
+	FLASHLIGHT_ARMY, KURT,
 ]
 
 

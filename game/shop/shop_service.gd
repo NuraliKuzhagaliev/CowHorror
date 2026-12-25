@@ -63,6 +63,7 @@ func request_eat(item_path: NodePath) -> void:
 	if StressDirector.current != null:
 		StressDirector.current.relieve(from, calm)
 		StressDirector.current.shield(from, item.data.shield, item.data.shield_seconds)
+	_quieten(_player_of(from), item.data)
 	_apply_eaten.rpc_id(from, String(ItemCatalog.id_of(item.data)))
 
 
@@ -77,8 +78,22 @@ func _apply_eaten(id: String) -> void:
 	if stamina != null:
 		stamina.add(clampf(food.energy, 0.0, Stamina.MAXIMUM))
 		stamina.feed(food.haste, food.haste_seconds, food.thrift, food.thrift_seconds)
+	_quieten(player, food)
 	Sfx.play_flat(player, "click", -10.0)
 	player.message_requested.emit("MSG_ATE")
+
+
+## Kurt: on the owner's peer the breathing sounds quieter, on the host it is heard less far.
+static func _quieten(player: Player, food: ItemData) -> void:
+	if player != null:
+		(player.get_node(^"%Stamina") as Stamina).quieten(food.hush, food.hush_seconds)
+
+
+func _player_of(peer: int) -> Player:
+	for player: Player in _players():
+		if player.get_multiplayer_authority() == peer:
+			return player
+	return null
 
 
 ## The [character, item id, charge] rows of everything the players hold now that goes on with them. The lighter is no

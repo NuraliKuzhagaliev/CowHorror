@@ -20,6 +20,8 @@ uniform float sway = 0.1;
 uniform float flutter = 0.35;
 // Stalks that close to the eye dither away: gone below x metres, whole above y (0 = off).
 uniform vec2 fade_range = vec2(0.0);
+// What pushes the stalks apart and down where it runs (WindSway.bend): the world position and its reach in metres.
+uniform vec4 pushed_by = vec4(0.0, -1000.0, 0.0, 0.0);
 // Per mesh: the lowest point of the mesh and its height, in its own space (set as instance parameters).
 instance uniform float base_y = 0.0;
 instance uniform float height = 1.0;
@@ -39,8 +41,13 @@ void vertex() {
 	float lean = (0.55 + 0.45 * wave) * wind_strength;
 	float flick = sin(TIME * 6.5 + world.x * 1.7 + world.z * 2.3) * flutter * wind_strength;
 	vec3 push = vec3(dir.x, 0.0, dir.y) * lean + vec3(-dir.y, 0.0, dir.x) * flick * 0.5;
+	vec3 shift = push * sway * weight;
+	vec2 away = world.xz - pushed_by.xz;
+	float near = 1.0 - clamp(length(away) / max(pushed_by.w, 0.01), 0.0, 1.0);
+	near *= near * step(abs(world.y - pushed_by.y), 8.0) * step(0.02, pushed_by.w);
+	shift += vec3(normalize(away + vec2(0.0001)) * 1.5, -1.1).xzy * near * weight;
 	// Back into the mesh's own space (the holder may be turned and scaled).
-	VERTEX += inverse(mat3(MODEL_MATRIX)) * (push * sway * weight);
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * shift;
 }
 
 void fragment() {

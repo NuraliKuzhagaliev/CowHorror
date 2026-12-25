@@ -299,7 +299,7 @@ func corn_for(player: Player) -> FarmsteadRules.Corn:
 	var at: Vector2 = Vector2(player.global_position.x, player.global_position.z)
 	if FarmFence.YARD.has_point(at):
 		_came_in[player.get_multiplayer_authority()] = true
-	elif FarmsteadRules.ARRIVAL.has_point(at) and not _came_in.has(player.get_multiplayer_authority()):
+	elif FarmsteadRules.is_on_the_way_in(at) and not _came_in.has(player.get_multiplayer_authority()):
 		return FarmsteadRules.Corn.SAFE
 	return FarmsteadRules.corn_at(player.global_position)
 

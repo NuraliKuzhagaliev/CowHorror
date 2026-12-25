@@ -139,7 +139,11 @@ func test_a_chapter_picked_from_the_list_starts_there_with_the_default_kit_flags
 	_main.call(&"_start_chapter", 3)
 	await _arrive(3)
 	assert_eq(_director.chapter, 3)
-	assert_eq(_director.flags, {})
+	# Everybody has a lighter from the start, and how much gas is left goes along: here all of it.
+	for rows: Array in (_director.flag(ShopService.FLAG, {}) as Dictionary).values():
+		for row: Array in rows:
+			assert_eq(row.slice(1), [String(ItemCatalog.LIGHTER), 1.0])
+	assert_eq(_director.flags.keys().filter(func(key: Variant) -> bool: return StringName(key) != ShopService.FLAG), [])
 	assert_eq(Chapters.kit_for(3, _director.flags).size(), 2, "camcorder, flashlights")
 
 

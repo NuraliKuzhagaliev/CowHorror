@@ -1,5 +1,5 @@
 extends Node
-## Looks at the shop of the petrol station (not shipped): its shelves, door and notes, the cashier's scene, Arman with
+## Looks at the shop of the petrol station (not shipped): its shelves and door, the cashier's scene, Arman with
 ## his camcorder there, the dog at its bowl.
 ##   godot --path . --resolution 960x540 res://tools/maps/shop_view.tscn -- <folder/> <hall|scare|arman>
 
@@ -53,8 +53,6 @@ func _hall() -> void:
 	await _shot("f_shelves", _at(1574.45, 10.8, -99.6), _at(1575.6, 10.7, -101.0))
 	await _shot("g_dogfood", _at(1574.5, 10.8, -100.6), _at(1573.0, 10.8, -100.6))
 	await _shot("h_cooler", _at(1575.7, 10.8, -104.6), _at(1575.7, 10.4, -106.3))
-	await _shot("i_note", _at(1577.9, 10.8, -99.1), _at(1577.7, 10.7, -97.7))
-	await _shot("j_notecashier", _at(1582.0, 10.75, -98.5), _at(1582.0, 10.2, -99.2))
 	await _shot("k_bowl", _at(1572.6, 10.6, -95.2), _at(1571.0, 9.3, -97.0))
 	(_level.get(&"dog") as StrayDog)._apply_state(StrayDog.State.EATING, _at(1570.27, 9.2, -96.8), 0.0)
 	(_level.get(&"dog") as StrayDog)._eat_left = 9.0

@@ -25,14 +25,19 @@ static func place(parent: Node3D) -> Node3D:
 			# A part of a bike that went with it already.
 			if is_instance_valid(node):
 				node.free()
-	_dress_materials(model)
 	RiverWater.apply_to(model, RIVER_FLOW)
-	MapDress.materials(model)
-	PsxMaterial.apply_to(model)
-	WindSway.apply_to(model, CORN_FADE)
+	dress(model)
 	RiversideKit.build_lights_and_led(holder)
 	parent.add_child(holder)
 	return holder
+
+
+## The look of the artist's materials in the game, for the whole model or a piece of it (`FieldJoin`).
+static func dress(model: Node3D) -> void:
+	_dress_materials(model)
+	MapDress.materials(model)
+	PsxMaterial.apply_to(model)
+	WindSway.apply_to(model, CORN_FADE)
 
 
 ## The far dry trees are cards that face the viewer.

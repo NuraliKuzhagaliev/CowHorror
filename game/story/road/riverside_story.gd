@@ -15,11 +15,15 @@ const SPEAKER: String = "N1_SPK_ARMAN"
 const RIDE_SPEED: float = 6.0
 const WALK_SPEED: float = 1.5
 const FLEE_SPEED: float = 4.8
-## How long he is in the toilet before he runs out.
-const INSIDE_SECONDS: float = 3.0
+## How long he is in the toilet before he runs out: what climbs in at the window (ToiletScare) is over him then.
+const INSIDE_SECONDS: float = 4.6
+## He draws the door to behind him, not shut: this share of its swing is left, too little to get in by.
+const WC_AJAR: float = 0.4
+## He hears it and looks up at the window this long before.
+const LOOKS_UP: float = 1.6
 ## In the shop he goes to the door of the toilet, finds it locked and waits by the coolers (model coordinates).
 const IN_SPEED: float = 2.2
-const WAY_TO_WAIT: PackedVector3Array = [Vector3(1572.4, 9.2, -103.5), Vector3(1574.5, 9.2, -103.6), Vector3(1578.6, 9.2, -104.4)]
+const WAY_TO_WAIT: PackedVector3Array = [Vector3(1572.4, 9.2, -103.75), Vector3(1574.6, 9.2, -103.85), Vector3(1578.6, 9.2, -104.2)]
 ## Somebody inside with the tape on them, this near the door, brings the cashier out.
 const CATCH_NEAR: float = 1.9
 ## He comes out of the toilet only when the friend is this far from its door.
@@ -46,8 +50,6 @@ const LOOK_SECONDS: float = 1.5
 const LOOK_REACH: float = 3.6
 const LOOK_DOT: float = 0.8
 const LOOK_LIMIT: float = 25.0
-## What was in the room is seen through the open door for this moment.
-const CLAWS_SEEN: float = 0.5
 const FLEE_BRAKING: float = 6.0
 ## Then he goes to his bike, quickly, on foot.
 const TO_BIKE_SPEED: float = 2.2
@@ -70,14 +72,17 @@ const ROUTE_FAR: PackedVector3Array = [
 const PARKING: Vector3 = Vector3(1565.5, 9.2, -97.3)
 ## Into the shop and down the hall to the toilet door: the way in from the bike rack, then the way through the door.
 const WAY_IN: PackedVector3Array = [
-	Vector3(1565.5, 9.2, -96.0), Vector3(1576.5, 9.2, -96.7), Vector3(1576.7, 9.2, -102.9), Vector3(1574.5, 9.2, -103.2),
-	Vector3(1572.4, 9.2, -103.5), Vector3(1572.27, 9.2, -105.5),
+	Vector3(1565.5, 9.2, -96.0), Vector3(1576.5, 9.2, -96.7), Vector3(1577.1, 9.2, -103.4), Vector3(1574.6, 9.2, -103.85),
+	Vector3(1572.4, 9.2, -103.75), Vector3(1572.27, 9.2, -105.5),
 ]
 ## The way to the door ends here (index into WAY_IN: marker_azs_toilet_door_out), and the toilet starts after it.
 const AT_DOOR_INDEX: int = 4
 ## Where the senior man stands behind the counter (model coordinates), turned to the customer's side of it.
-const CASHIER_AT: Vector3 = Vector3(1581.76, 9.19, -100.02)
-const CASHIER_YAW: float = -0.147
+const CASHIER_AT: Vector3 = Vector3(1582.8, 9.19, -99.98)
+const CASHIER_YAW: float = -1.718
+## The newspaper on the counter (paper_news_02), with the smeared notice about the cow; read from this near.
+const PAPER_AT: Vector3 = Vector3(1581.55, 10.18, -99.92)
+const PAPER_REACH: float = 1.5
 ## The toilet room in model coordinates (x and z): the artist's 2.7 x 2.9 m room in the far left corner of the hall.
 const TOILET: Rect2 = Rect2(1570.9, -107.5, 3.0, 3.1)
 ## Back to the bridge, over it on foot, and on down the road to the time skip (model coordinates).
@@ -88,7 +93,8 @@ const ROUTE_BACK: PackedVector3Array = [
 const ROUTE_OVER: PackedVector3Array = [
 	Vector3(1505.6, 9.6, -59.0), Vector3(1505.6, 9.7, -53.0), Vector3(1505.6, 10.5, -39.5), Vector3(1506.2, 10.8, -23.8),
 	Vector3(1505.7, 10.7, -19.5), Vector3(1504.65, 10.2, -10.9), Vector3(1503.6, 9.4, -2.4), Vector3(1502.4, 7.1, 0.9),
-	Vector3(1500.0, 6.8, 5.0), Vector3(1498.0, 6.3, 12.0), Vector3(1495.9, 5.3, 24.6), Vector3(1492.4, 0.1, 51.2),
+	Vector3(1500.0, 6.8, 5.0), Vector3(1498.0, 6.3, 12.0), Vector3(1495.9, 5.3, 24.6), Vector3(1493.6, 4.3, 40.0),
+	Vector3(1492.4, 3.5, 51.0), Vector3(1495.0, 3.4, 53.4), Vector3(1501.0, 3.4, 53.6),
 ]
 ## He stops this near the end of the narrow edge (model coordinates) until it has come down on the far part; then
 ## everybody runs.
@@ -102,10 +108,10 @@ const GAP_AT: Vector3 = Vector3(1505.0, 7.0, -22.0)
 ## His bike stands so far to his right meanwhile.
 const GAP_BIKE_ASIDE: float = 0.9
 const RUN_OVER_SPEED: float = 3.4
-## From the hill below the bridge onto the old road (marker_hill_bottom, marker_far_road_east), where the picture cuts
-## to the evening on the river road.
+## From the gap in the parapet of the embankment, where they get on (marker_bike_mount), along the old road past the blue
+## sign, where the picture cuts to the evening on the river road.
 const ROUTE_ROAD: PackedVector3Array = [
-	Vector3(1492.4, 0.1, 51.2), Vector3(1521.7, 0.1, 55.5), Vector3(1575.0, 0.1, 62.6),
+	Vector3(1501.0, 3.4, 53.6), Vector3(1521.7, 1.5, 55.5), Vector3(1575.0, 0.1, 62.6),
 ]
 const PUSH_SPEED: float = 1.5
 ## After the station he sets off this long after the last words, so nobody is left putting their bike away.
@@ -123,8 +129,6 @@ const HOLD_EVERY: float = 0.2
 const ARRIVE_NEAR: float = 25.0
 ## The toilet door (model coordinates): he reaches for it, then it swings.
 const WC_DOOR: Vector3 = Vector3(1572.77, 10.2, -104.46)
-## The creature shows in the window this long before he runs out.
-const TENTACLES_BEFORE: float = 1.0
 ## They are all at the end of the old road: this long until the picture cuts to the evening.
 const SKIP_AFTER_SECONDS: float = 0.2
 const REACH_SECONDS: float = 0.7
@@ -218,7 +222,8 @@ var _hold_at: float = INF
 var _is_edge_seen: bool = false
 var _route: PackedVector3Array
 var _busy_clock: float = -100.0
-var _tentacles: Node3D
+## What climbs in at the window of the toilet, and is gone when they look.
+var claws: ToiletScare
 var _hurry_clock: float = 0.0
 var _blocked_for: float = 0.0
 ## In the shop: how far he has got (0 on his way in, 1 at the locked door, 2 aside, 3 waiting), and the next reminder.
@@ -286,10 +291,7 @@ func _ready() -> void:
 	cashier = CashierNpc.create(station, narrator, CASHIER_AT, CASHIER_YAW)
 	cashier.take_register(station)
 	cashier.talk = talk
-	# What is in the window of the toilet is only there while he is in the room (the door is shut).
-	_tentacles = station.find_child("event_wc_tentacles", true, false) as Node3D
-	if _tentacles != null:
-		_tentacles.visible = false
+	claws = ToiletScare.create(_level, station)
 
 
 ## Every peer: the shop of the station with its glass door. The toilet is locked until the cashier comes out of it.
@@ -303,7 +305,6 @@ func open_shop(goods: AzsShop, entrance: Door) -> void:
 	scare.revealed.connect(_on_cashier_revealed)
 	scare.at_counter.connect(_on_cashier_at_counter)
 	shop.paid.connect(func(_player: Player) -> void: _on_paid())
-	shop.note_read.connect(_on_note_read)
 
 
 func _on_peer(peer_id: int) -> void:
@@ -352,8 +353,8 @@ func tick(delta: float) -> void:
 		Phase.GOING_IN:
 			_going_in(delta)
 		Phase.INSIDE:
-			if _tentacles != null and phase_time >= inside_seconds - TENTACLES_BEFORE:
-				_tentacles.visible = true
+			if phase_time >= inside_seconds - LOOKS_UP:
+				friend.turn_to(PathWalker.yaw_of(claws.window() - friend.global_position), TURN_TO_TALK, delta)
 			if phase_time >= inside_seconds:
 				_scare()
 		Phase.COMING_OUT:
@@ -811,6 +812,7 @@ func _shopping(team: Array[Player], delta: float) -> void:
 	if not _is_smart_said and shop.ledger.bill() > 0:
 		_is_smart_said = true
 		talk.add(ChapterOneTalks.SMART)
+	_mind_the_paper(team)
 	var is_taken: bool = shop.ledger.has_tape()
 	if is_taken and not _is_tape_seen:
 		_is_tape_seen = true
@@ -904,7 +906,8 @@ func _at_door(delta: float) -> void:
 		return
 	if not door.is_open and phase_time >= REACH_SECONDS:
 		friend.reach_for(RiversideKit.to_world(WC_DOOR))
-		door.swing(true, friend.global_position)
+		# Towards himself, out into the hall: whoever stands there sees past it.
+		door.swing(true, RiversideKit.to_world(WAY_IN[AT_DOOR_INDEX + 1]))
 	elif not door.is_open and phase_time > 0.0:
 		friend.reach_for(RiversideKit.to_world(WC_DOOR))
 	if phase_time >= OPEN_AFTER:
@@ -932,17 +935,19 @@ func _going_in(delta: float) -> void:
 	if Graybox.players(get_tree()).any(func(player: Player) -> bool: return is_in_toilet(player.global_position)):
 		_tell_busy(delta)
 		return
-	door.swing(false, friend.global_position)
+	door.hold_at(WC_AJAR, Door.OPEN_SECONDS)
 	door.lock(true)
+	claws.begin()
 	_enter(Phase.INSIDE)
 
 
-## What he saw stays with him: the others only hear him shout and watch him burst out and run for the bikes.
+## What he saw stays with him, unless somebody looked in past the door: the others hear him shout and see him burst out.
 func _scare() -> void:
 	var door: Door = _level.get_node(DOOR_PATH) as Door
 	narrator.cue(AiSfx.file("scream_toilet"), friend.global_position + Vector3.UP * 1.4, 0.0, 1.0, 60.0)
 	door.lock(false)
-	door.swing(true, friend.global_position, Door.SLAM_SECONDS)
+	door.hold_at(1.0, Door.SLAM_SECONDS)
+	claws.pull_back()
 	_way_out = on_ground(WAY_IN)
 	_way_out.reverse()
 	friend.start(_way_out, 0.0)
@@ -961,8 +966,6 @@ func _go(route: PackedVector3Array, speed: float, next: Phase, local: bool = tru
 
 ## Out of the door in a panic. He stops right outside it and stares back.
 func _run_out(_team: Array[Player], delta: float) -> void:
-	if _tentacles != null and phase_time >= CLAWS_SEEN:
-		_tentacles.visible = false
 	if phase_time < FRIGHT_SECONDS:
 		return
 	var rest: float = PathWalker.project(_way_out, RiversideKit.to_world(WAY_IN[AT_DOOR_INDEX])) + PAST_THE_DOOR - friend.distance
@@ -1033,10 +1036,17 @@ func _go_out() -> void:
 		talk.play(ChapterOneTalks.DOG_FOOD, friend.global_position)
 
 
-## Host: the notice on the glass is read: whoever reads it says so.
-func _on_note_read(title_key: String, player: Player) -> void:
-	if title_key == "ITEM_NOTE_MISSING" and talk.is_over() and not narrator.heard.has("S3_FLYER"):
-		talk.play(ChapterOneTalks.FLYER, player.global_position, player.get_multiplayer_authority())
+## Host: whoever stands over the newspaper on the counter reads the notice in it aloud, once.
+func _mind_the_paper(team: Array[Player]) -> void:
+	if not talk.is_over() or narrator.heard.has("S3_FLYER"):
+		return
+	var paper: Vector3 = RiversideKit.to_world(PAPER_AT)
+	for player: Player in team:
+		var way: Vector3 = paper - player.global_position
+		way.y = 0.0
+		if way.length() <= PAPER_REACH and (-player.global_basis.z).dot(way.normalized()) >= LOOK_DOT:
+			talk.play(ChapterOneTalks.FLYER, player.global_position, player.get_multiplayer_authority())
+			return
 
 
 ## Host: the bridge is fenced off until the shop is paid for; whoever goes there first is told why.
