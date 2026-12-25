@@ -8,6 +8,10 @@ const MODEL: PackedScene = preload("res://game/evidence/camcorder_model.tscn")
 const LENS: Vector3 = Vector3(0.0, -0.005, -0.152)
 ## The video light sits over the front of the lens: nothing of the hand that holds it is between it and the picture.
 const LIGHT_AT: Vector3 = Vector3(0.0, 0.04, -0.16)
+## The cracked one is smaller, and lies on its side with the open screen up: how far it is rolled past the picture it films,
+## and where its light is.
+const BROKEN_ROLL: float = 1.0
+const BROKEN_LIGHT_AT: Vector3 = Vector3(0.03, 0.03, -0.08)
 const LIGHT_ENERGY: float = 2.6
 const LIGHT_RANGE: float = 30.0
 const LIGHT_ANGLE: float = 38.0
@@ -17,6 +21,7 @@ var light_on: bool = false
 var _beam: SpotLight3D
 var _glass: MeshInstance3D
 var _tally: Node3D
+var _model: Node3D
 
 
 func _ready() -> void:
@@ -27,6 +32,7 @@ func _ready() -> void:
 	model.name = "Model"
 	add_child(model)
 	PsxMaterial.apply_to(model)
+	_model = model
 	_tally = model.get_node_or_null(^"Tally") as Node3D
 	_beam = SpotLight3D.new()
 	_beam.name = "Beam"
@@ -52,6 +58,20 @@ func set_light(on: bool) -> void:
 	_glass.visible = on
 	if _tally != null:
 		_tally.visible = on
+
+
+## It has hit the ground: from now on it looks like `broken`, a model with the same front (-Z), its screen open and cracked.
+func crack(broken: Node3D) -> void:
+	if broken == null or broken.get_parent() == self:
+		return
+	broken.get_parent().remove_child(broken)
+	broken.owner = null
+	add_child(broken)
+	broken.transform = Transform3D(Basis(Vector3.FORWARD, BROKEN_ROLL), Vector3.ZERO)
+	_beam.position = BROKEN_LIGHT_AT
+	_glass.position = BROKEN_LIGHT_AT
+	broken.visible = true
+	_model.visible = false
 
 
 ## Where it films from, in the world: the lens, looking out of the front.

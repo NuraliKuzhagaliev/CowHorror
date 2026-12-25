@@ -43,13 +43,15 @@ const FOG_CLOSES_AT: float = 9.0
 const FOG_CLOSES: float = 3.0
 ## He stands so far behind the trunk (metres), in one line with the bikes; from its side he comes round it.
 const HIDES: float = 1.35
-const ROUND_TRUNK: Vector3 = Vector3(180.0, 6.4, 12.2)
-const TRUNK: Vector3 = Vector3(178.0, 6.4, 13.3)
+const ROUND_TRUNK: Vector3 = Vector3(180.0, 4.4, 12.2)
+const TRUNK: Vector3 = Vector3(178.0, 4.4, 13.3)
 ## The bikes are mended and he is behind the tree: so long until he screams.
 const SCREAM_AFTER: float = 2.5
 ## From the scream until it is quiet and they can go and look for him.
 const QUIET_AFTER: float = 6.0
 const FOG_OPENS: float = 6.0
+## The tape is watched: the fog thins, so slowly.
+const FOG_THINS: float = 9.0
 ## The fallen camcorder films the grass and the fog for so long, or until somebody is so near.
 const GRASS_SECONDS: float = 9.0
 const GRASS_REACH: float = 6.0
@@ -146,6 +148,8 @@ var _taker: int = 0
 ## He stands behind the trunk (seconds), -1 on the way there.
 var _behind_for: float = -1.0
 var _fog_closed: bool = false
+## Host: how thick the fog has been made since the stop (RoadFog.clear_to).
+var _fog_to: float = RoadFog.CLEAR_NONE
 var _seen_remains: bool = false
 var _warned: bool = false
 var _is_phone_hinted: bool = false
@@ -157,6 +161,7 @@ var _camera_back_to: int = 0
 var _calm: float = 0.0
 var _kills: int = 0
 var _rim: OmniLight3D
+var _cracked: Node3D
 var _retry_at: Vector3 = Vector3.INF
 var _farm_clock: float = 0.0
 var _marks: Dictionary[String, Vector3] = {}
@@ -202,10 +207,13 @@ func _ready() -> void:
 			"marker_group_wait", "marker_tree_evidence", "marker_field_steps_source", "trigger_cow_reveal",
 			"trigger_herd_warn", "trigger_field_enter", FARM_MARK]:
 		_marks[point] = SteppeKit.marker(_steppe, point)
+	# His own camcorder looks like this once it has fallen (TreeLoss); until then nobody sees it.
+	_cracked = _steppe.find_child("event_tree_camera", true, false) as Node3D
+	_cracked.get_parent().remove_child(_cracked)
+	_cracked.visible = false
+	_level.add_child(_cracked)
 	clues = RoadClues.create(_level, _steppe, SteppeKit.marker(_steppe, "marker_arman_camera"))
 	clues.camera_taken.connect(_on_camera_taken)
-	# His own camcorder lies in the grass, by the torn hand (TreeLoss).
-	clues.leave_out("event_tree_camera")
 	footage = ArmanFootage.create(_level)
 	ArmanTapeView.attach.call_deferred(_level, footage)
 	_let_her_through_the_herd()
@@ -235,7 +243,7 @@ func _build_loss() -> void:
 	await get_tree().physics_frame
 	if not is_inside_tree():
 		return
-	loss = TreeLoss.create(_level, friend, hiding_place(), TRUNK - _marks["marker_bikes_parked"])
+	loss = TreeLoss.create(_level, friend, hiding_place(), TRUNK - _marks["marker_bikes_parked"], _cracked)
 	footage.camcorder = loss.camcorder
 	clues.place_camera(loss.camera_rest().origin, loss.camcorder)
 	bush = FearBush.create(_level, loss.beside(0.0, TreeLoss.BUSHES_ON), loss.on, loss.grounded)
@@ -433,6 +441,7 @@ func set_state(state: Dictionary) -> void:
 		_apply_dread.rpc(true)
 		_frighten()
 		if int(saved) == Phase.AFTER:
+			fog.clear_to(RoadFog.CLEAR_TAPE, 0.0)
 			_enter(Phase.AFTER)
 		else:
 			_retry_at = _marks["marker_group_wait"]
@@ -576,7 +585,8 @@ func _stop() -> void:
 	talk.play(ChapterOneTalks.THORNS, friend.global_position)
 	_gone_for = -1.0
 	footage.close(ArmanFootage.Part.RIDE)
-	fog.clear_to(RoadFog.THICK, FOG_CLOSES)
+	_fog_to = RoadFog.CLEAR_NONE
+	_close_fog(RoadFog.THICK, FOG_CLOSES)
 	_behind_for = -1.0
 	_route = tree_way()
 	friend.film(true)
@@ -594,9 +604,16 @@ func _see_him_off(delta: float) -> void:
 		return
 	if not _fog_closed and PathWalker.length(_route) - friend.distance <= FOG_CLOSES_AT:
 		_fog_closed = true
-		fog.clear_to(RoadFog.CLOSED, FOG_CLOSES)
+		_close_fog(RoadFog.HIDES_HIM, FOG_CLOSES)
 	if not friend.is_moving:
 		_at_the_tree()
+
+
+## Host: from the stop to the scream the fog only ever gets thicker.
+func _close_fog(to: float, seconds: float) -> void:
+	if to < _fog_to - 0.01:
+		_fog_to = to
+		fog.clear_to(to, seconds)
 
 
 ## Nobody has tape. He has a roll in his bag; when he is gone and that one is lost, another lies there.
@@ -627,6 +644,9 @@ func _stopped(team: Array[Player]) -> void:
 ## Every bike of the team rides again; the tape is used up.
 func _repair(team: Array[Player], delta: float) -> void:
 	thorns.tick(delta, team)
+	var share: float = thorns.progress(team.size())
+	if share > 0.0:
+		_close_fog(RoadFog.closed_by_repair(share), RoadFog.REPAIR_SECONDS)
 	if not thorns.is_mended(team.size()):
 		return
 	thorns.finish(team)
@@ -658,9 +678,9 @@ func _scream_step() -> void:
 	if loss.has_fallen() and footage.recording == ArmanFootage.Part.TREE:
 		footage.close(ArmanFootage.Part.TREE)
 		footage.start(ArmanFootage.Part.TAKEN)
+		clues.show_clues()
 	if phase_time < QUIET_AFTER or not loss.is_over:
 		return
-	clues.show_clues()
 	fog.clear_to(RoadFog.CLEAR_TREE, FOG_OPENS)
 	_seen_remains = false
 	_enter(Phase.SEARCH)
@@ -718,6 +738,7 @@ func _play_the_tape() -> void:
 func _tape_over() -> void:
 	tape_seen = true
 	clues.free_camera()
+	fog.clear_to(RoadFog.CLEAR_TAPE, FOG_THINS)
 	_keep_on_the_team_tape()
 	_frighten()
 	_enter(Phase.PHONE)

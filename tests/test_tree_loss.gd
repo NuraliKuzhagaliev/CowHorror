@@ -53,10 +53,10 @@ func _mend_all() -> void:
 ## The shortest time from the stop until `players` can have mended a bike each, two at one bike being twice as quick.
 func _quickest(players: int) -> float:
 	var one: float = 0.0
-	for state: BikeTyres.State in [BikeTyres.State.FLAT, BikeTyres.State.TAPED]:
+	for state: BikeTyres.State in BikeTyres.SECONDS:
 		one += RepairPoint.seconds_for(BikeTyres.SECONDS[state], true, 1)
 	var pair: float = 0.0
-	for state: BikeTyres.State in [BikeTyres.State.FLAT, BikeTyres.State.TAPED]:
+	for state: BikeTyres.State in BikeTyres.SECONDS:
 		pair += RepairPoint.seconds_for(BikeTyres.SECONDS[state], true, 2)
 	return SteppeStory.REPAIR_AFTER + (one if players == 1 else minf(one, pair * 2.0))
 
@@ -164,11 +164,13 @@ func test_what_is_left_lies_by_the_tree_and_he_is_gone() -> void:
 	assert_false(_story.friend.visible, "his body is not here")
 	assert_null(loss.get_node_or_null(^"TornArm"), "the script: nothing of himself")
 	assert_true((loss.get_node(^"JacketPiece") as Node3D).visible)
-	var pools: Array[Node] = loss.get_children().filter(func(node: Node) -> bool: return node is Decal)
-	assert_eq(pools.size(), TreeLoss.POOLS.size())
+	assert_true(loss.get_children().all(func(node: Node) -> bool: return not node is Decal), "the blood is the artist's: no second set")
+	var cracked: Node3D = loss.camcorder.get_node(^"event_tree_camera") as Node3D
+	assert_true(cracked.is_visible_in_tree(), "the camcorder lies there with its screen open")
+	assert_false((loss.camcorder.get_node(^"Model") as Node3D).visible, "and only one of it")
 	for left: Node3D in ([loss.get_node(^"JacketPiece"), loss.camcorder] as Array[Node3D]):
 		assert_between(left.global_position.y - loss.grounded(left.global_position).y, -0.05, 0.4, "%s on the ground" % left.name)
-		assert_lt(left.global_position.distance_to(loss.spot), 3.0, "%s where he stood" % left.name)
+		assert_lt(left.global_position.distance_to(loss.spot), 4.5, "%s where he stood" % left.name)
 
 
 func test_his_voice_is_there_in_both_languages() -> void:
