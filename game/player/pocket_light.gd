@@ -20,6 +20,8 @@ const PLACE: Vector3 = Vector3(0.12, -0.12, -0.55)
 
 var kind: Kind = Kind.NONE
 var player: Player
+## Owner: the phone is wanted and waits for the camcorder to be back at its strap.
+var _after_camera: bool = false
 ## The walkie-talkie in it.
 var radio: PhoneRadio
 
@@ -55,6 +57,8 @@ func _tell_newcomer(peer_id: int) -> void:
 
 
 func _process(_delta: float) -> void:
+	if _after_camera and not player.camera_strap.is_out():
+		shine(Kind.PHONE)
 	if kind == Kind.NONE:
 		return
 	if is_multiplayer_authority() and player.flashlight.locked_off:
@@ -71,14 +75,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Whether the phone finds a network: only where the level says so (up to the broken bridge).
 static func finds_network(of: Player) -> bool:
-	var world: Node = of.get_parent()
-	while world != null and not world.has_method(&"has_phone_signal"):
-		world = world.get_parent()
-	if world == null:
-		for story: Node in of.get_tree().get_nodes_in_group(&"stateful"):
-			if story is RiversideStory:
-				return bool(story.get_parent().call(&"has_phone_signal"))
-	return world != null and bool(world.call(&"has_phone_signal"))
+	return PlaceRules.ask(of, &"has_phone_signal", false)
 
 
 ## Every peer: whether it gives light now (a lighter in the hand may not have caught yet).
@@ -96,7 +93,13 @@ func shine(wanted: Kind) -> void:
 	var next: Kind = Kind.NONE if player.flashlight.locked_off else wanted
 	if next == Kind.LIGHTER and not player.lighter.has_gas():
 		next = Kind.NONE
+	_after_camera = false
 	if next == kind:
+		return
+	if next == Kind.PHONE and player.camera_strap.is_out():
+		# Never both in the hands: the camera is lowered first.
+		player.camera_strap.lower()
+		_after_camera = true
 		return
 	if next != Kind.NONE:
 		player.flashlight.set_on(false)

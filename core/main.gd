@@ -850,7 +850,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	var player: Node = _players.get_node_or_null(str(peer_id))
 	if multiplayer.is_server() and player != null:
 		# What they carried stays behind.
-		(player as Player).inventory.drop_all()
+		(player as Player).inventory.drop_all(true)
 		player.queue_free()
 
 

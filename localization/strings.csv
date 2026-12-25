@@ -179,7 +179,8 @@ MSG_SAVE_OLD,Save from an older version.,Сохранение от старой 
 MSG_DEBUG_ZONE,PLACEHOLDER: walk in to complete the chapter,"ЗАГЛУШКА: войдите, чтобы завершить главу"
 ACT_AIM,Aim / viewfinder,Прицел / видоискатель
 ACT_RELOAD,Shake the flashlight / reload,Трясти фонарик / перезарядка
-ACT_CAMERA_MODE,Camera night mode,Ночной режим камеры
+ACT_CAMERA_MODE,Camera night vision,Ночное зрение камеры
+ACT_CAMCORDER,Camcorder: raise / lower,Видеокамера: поднять / опустить
 SCARE_DOG_CHAIN,A chain rattles. There is no dog.,Гремит цепь. Собаки нет.
 SCARE_WINDOW_LIGHT,A light goes on in a dark window.,В тёмном окне загорается свет.
 SCARE_GATE_CREAK,A gate creaks open behind you.,Позади скрипит калитка.
@@ -320,7 +321,6 @@ UI_HAND,In the hand,В руке
 UI_HAND_EMPTY,Empty hands,Руки пусты
 UI_BACKPACK_EMPTY,The backpack is empty.,Рюкзак пуст.
 UI_BACKPACK_HELP,"Click a thing to take it in the hand, click the hand to put it away. [%s] or Esc closes.","Щёлкните вещь, чтобы взять её в руку, или руку, чтобы убрать вещь. [%s] или Esc — закрыть."
-UI_BACKPACK_FREE,no room taken,не занимает места
 UI_BACKPACK_HEAVY,Both hands are busy: %s,Обе руки заняты: %s
 MSG_BACKPACK_FULL,The backpack is full.,Рюкзак полон.
 FR_HINT_TURN_RIGHT,"Turn right, into the corn!","Направо, в кукурузу!"

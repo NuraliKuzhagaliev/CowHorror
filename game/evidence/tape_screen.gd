@@ -112,8 +112,7 @@ func connect_refusal(player: Player) -> String:
 		return MSG_NEED_CAMERA
 	if _busy:
 		return MSG_BUSY
-	var held: int = TapeLog.held_tool(player)
-	if held != int(ItemData.Tool.CAMCORDER) and held != TapeLog.PHONE_TOOL:
+	if player.inventory.strap_item() == null and TapeLog.held_tool(player) != TapeLog.PHONE_TOOL:
 		return MSG_NEED_CAMERA
 	if log.clips().is_empty():
 		return MSG_EMPTY_TAPE

@@ -128,6 +128,8 @@ var _spectated: Player
 @onready var pocket_light: PocketLight = PocketLight.create(self, %Head as Node3D)
 @onready var lighter: PocketLighter = PocketLighter.create(self, %Head as Node3D)
 @onready var animator: CharacterAnimator = %Animator
+## The camcorder of the team while this player carries it.
+@onready var camera_strap: CameraStrap = CameraStrap.create(self)
 ## Looking a thing over before the eyes; only the player at this machine has it, else null.
 var inspect: ItemInspect
 
@@ -295,6 +297,11 @@ func _add_model(is_own: bool) -> void:
 func _show_head_of(other: Player, is_shown: bool) -> void:
 	if is_instance_valid(other):
 		(other.get_node(^"%Animator") as CharacterAnimator).show_head(is_shown)
+
+
+## The eyes of the player at this machine.
+func camera() -> Camera3D:
+	return _camera
 
 
 ## Dies or comes back to life; on every peer.

@@ -1,11 +1,18 @@
 class_name CameraFiles
 extends RefCounted
 ## What is on Arman's camcorder (assets/items/photos/camera_files.json, newest first): his photos, the recordings of the
-## day (`ArmanReel` by their record_key) and a few damaged files. A photo that is not there, or a recording that was
-## never made here, reads as damaged: nothing in the camera can break the game.
+## day (`ArmanReel` by their record_key) and a few damaged files, in the folders of
+## assets/items/camcorder/files.json. A recording that was never made here (somebody joined later) plays the artist's
+## clip instead; without that too it reads as damaged: nothing in the camera can break the game.
 
 const FOLDER: String = "res://assets/items/photos/"
 const LIST: String = FOLDER + "camera_files.json"
+const CLIPS: String = "res://assets/items/camcorder/"
+const FOLDERS: String = CLIPS + "files.json"
+## The artist's clips are sheets of frames of this size, played with their own sound (assets/audio/sfx/items).
+const SHEET_FRAME: Vector2 = Vector2(160.0, 120.0)
+const SHEET_COLUMNS: int = 10
+const CLIP_SOUND: String = "clip_%s"
 const MOST_PLAYERS: int = 4
 ## The recordings were taken about so many frames a second; they play back so that a clip is not over at once.
 const FRAMES_PER_SECOND: float = 3.0
@@ -22,10 +29,32 @@ class Entry:
 	var date: String = ""
 	var time: String = ""
 	var is_broken: bool = false
+	## The artist's clip: how many frames, how many a second.
+	var sheet_frames: int = 0
+	var sheet_rate: float = 1.0
 
 	## Whether nothing of it can be shown as it was.
 	func is_damaged() -> bool:
-		return is_broken or (not ArmanReel.has(record_key) if is_video else not has_picture())
+		return is_broken or (not (is_filmed() or has_sheet()) if is_video else not has_picture())
+
+	## Really recorded in this game, on this machine.
+	func is_filmed() -> bool:
+		return is_video and ArmanReel.has(record_key)
+
+	func has_sheet() -> bool:
+		return sheet_frames > 0 and ResourceLoader.exists(_sheet_path())
+
+	func sheet() -> Texture2D:
+		return load(_sheet_path()) as Texture2D if has_sheet() else null
+
+	func frames() -> int:
+		return ArmanReel.count(record_key) if is_filmed() else sheet_frames
+
+	func rate() -> float:
+		return FRAMES_PER_SECOND if is_filmed() else sheet_rate
+
+	func _sheet_path() -> String:
+		return CLIPS + id + ".jpg"
 
 	func has_picture() -> bool:
 		return image != "" and ResourceLoader.exists(FOLDER + image)
@@ -35,17 +64,57 @@ class Entry:
 		return load(FOLDER + image) as Texture2D if has_picture() else null
 
 	func seconds() -> float:
-		return ArmanReel.count(record_key) / FRAMES_PER_SECOND if is_video else 0.0
+		return frames() / rate() if is_video else 0.0
 
 	func note_key() -> String:
 		return NOTE_KEY + id
 
 
+class Folder:
+	extends RefCounted
+	var name: String = ""
+	var date: String = ""
+	## Key of what the camera says instead of opening it, or empty.
+	var locked_key: String = ""
+	var files: Array[Entry] = []
+
+
+## The folders as they stand on the camera, the last day first.
+static func folders(players: int) -> Array[Folder]:
+	var found: Array[Folder] = []
+	var data: Dictionary = _json(FOLDERS)
+	var by_id: Dictionary[String, Entry] = {}
+	for file: Entry in all(players):
+		by_id[file.id] = file
+	var details: Dictionary = data.get("files", {}) as Dictionary
+	for row: Dictionary in data.get("folders", []):
+		var folder: Folder = Folder.new()
+		folder.name = str(row.get("name", ""))
+		folder.date = str(row.get("date", ""))
+		folder.locked_key = {"LOCKED": "CAM_LOCKED", "CANNOT OPEN": "CAM_CANNOT_OPEN"}.get(row.get("locked", ""), "")
+		for id: String in row.get("files", []):
+			if by_id.has(id):
+				_read_sheet(by_id[id], details.get(id, {}) as Dictionary)
+				folder.files.append(by_id[id])
+		found.append(folder)
+	return found
+
+
+static func _read_sheet(file: Entry, row: Dictionary) -> void:
+	if file.is_video and not file.is_broken:
+		file.sheet_frames = int(row.get("frames", 0))
+		file.sheet_rate = maxf(float(row.get("fps", 1.0)), 1.0)
+
+
+static func _json(path: String) -> Dictionary:
+	var json: JSON = load(path) as JSON
+	return json.data as Dictionary if json != null and json.data is Dictionary else {}
+
+
 ## The files for a team of so many players (the photo under the bridge shows as many bikes).
 static func all(players: int) -> Array[Entry]:
 	var found: Array[Entry] = []
-	var json: JSON = load(LIST) as JSON
-	var data: Dictionary = json.data as Dictionary if json != null and json.data is Dictionary else {}
+	var data: Dictionary = _json(LIST)
 	var rows: Array = data.get("files") as Array if data.get("files") is Array else []
 	for row: Variant in rows:
 		if row is Dictionary and str((row as Dictionary).get("id", "")) != "":

@@ -44,8 +44,7 @@ func _screen(mode: TapeScreen.Mode) -> TapeScreen:
 # ---- viewfinder ---------------------------------------------------------------------------------------------
 
 func test_the_focus_brackets_lock_on_a_well_filmed_cow_and_not_on_an_empty_view() -> void:
-	var handler: CamcorderTool = ItemTools.handler_for(ItemData.Tool.CAMCORDER) as CamcorderTool
-	handler.aim_changed(_player, _lab.camcorder, true)
+	_log.local_aim(_player, _lab.camcorder, true)
 	var finder: TapeViewfinder = null
 	for child: Node in _log.get_children():
 		if child is TapeViewfinder:
@@ -60,8 +59,7 @@ func test_the_focus_brackets_lock_on_a_well_filmed_cow_and_not_on_an_empty_view(
 
 func test_low_light_shows_for_a_dark_subject() -> void:
 	_lab.set_lamp(false)
-	var handler: CamcorderTool = ItemTools.handler_for(ItemData.Tool.CAMCORDER) as CamcorderTool
-	handler.aim_changed(_player, _lab.camcorder, true)
+	_log.local_aim(_player, _lab.camcorder, true)
 	await wait_seconds(0.5)
 	var finder: TapeViewfinder = null
 	for child: Node in _log.get_children():
@@ -199,9 +197,10 @@ func test_connect_refusals() -> void:
 	_player.set_dead(true)
 	assert_eq(screen.connect_refusal(_player), TapeScreen.MSG_NEED_CAMERA)
 	_player.set_dead(false)
-	_player.inventory.ask_put_away()
-	await wait_physics_frames(2)
-	assert_eq(screen.connect_refusal(_player), TapeScreen.MSG_NEED_CAMERA, "nothing in the hands")
+	_player.inventory.raise_strap(false)
+	assert_eq(screen.connect_refusal(_player), "", "on its strap is enough")
+	_lab.camcorder.release(_player.global_position, Vector3.ZERO)
+	assert_eq(screen.connect_refusal(_player), TapeScreen.MSG_NEED_CAMERA)
 
 
 func test_an_upload_takes_the_time_of_its_clips_and_reports_the_verdict() -> void:

@@ -40,3 +40,4 @@ PROMPT_INSPECT,Look closer,Осмотреть
 ACT_INSPECT,Look the thing over,Осмотреть вещь
 UI_INSPECT_TURN,Turn it with the mouse. [{key}] puts it away.,Крутите мышью. [{key}] — убрать.
 UI_INSPECT_READ,[{key}] Read,[{key}] Прочитать
+UI_WITH_YOU_CAMERA,Arman's camcorder on its strap (%s),видеокамера Армана на ремешке (%s)

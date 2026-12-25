@@ -10,7 +10,7 @@ TAPE_MSG_EMPTY,Nothing worth keeping on that recording.,На этой запис
 TAPE_MSG_NOT_HELD,Take the camera in your hands first.,Сначала возьмите камеру в руки.
 TAPE_HINT_CLOSER,"Too far or too dark. Get closer, zoom in, hold still.","Слишком далеко или темно. Подойдите ближе, приблизьте, не трясите."
 TAPE_MSG_BUSY,The screen is busy.,Экран занят.
-TAPE_MSG_NEED_CAMERA,Hold the camera in your hands.,Возьмите камеру в руки.
+TAPE_MSG_NEED_CAMERA,Whoever carries the camera has to do this.,"Это может сделать тот, у кого камера."
 TAPE_MSG_EMPTY_TAPE,There is nothing on the tape yet.,На плёнке пока ничего нет.
 TAPE_MSG_NO_POWER,The screen has no power.,На экран не подаётся питание.
 TAPE_UI_REC,REC,ЗАП
@@ -52,7 +52,6 @@ CAM_TITLE,FILES,ФАЙЛЫ
 CAM_TEAM_TAPE,OUR TAPE (%d),НАША КАССЕТА (%d)
 CAM_DAMAGED,The file is damaged.,Файл повреждён.
 CAM_DAMAGED_SHORT,DAMAGED,ПОВРЕЖДЁН
-CAM_HINT_LIST,W / S: choose   click: open   Esc: close,W / S: выбрать   клик: открыть   Esc: закрыть
 CAM_HINT_FILE,A / D: next file   click or Esc: back,A / D: соседний файл   клик или Esc: назад
 CAM_NOTE_MOV_0036,Filmed from behind the tree. A scream. The camera falls. Fast steps.,Снято из-за дерева. Крик. Камера падает. Быстрые шаги.
 CAM_NOTE_IMG_0035,They have no idea I am filming.,"Они и не знают, что я снимаю."
@@ -68,4 +67,15 @@ CAM_NOTE_IMG_0025,Lights in the corn. There is no village here.,Огни в ку
 CAM_NOTE_IMG_0024,The tree. Everybody says it happens near the tree.,"Дерево. Все говорят, это происходит у дерева."
 CAM_NOTE_IMG_0021,Our way out of the city.,Наша дорога из города.
 CAM_NOTE_IMG_0019,Bridge lights. Nobody believes me about the steppe yet.,Огни моста. Про степь мне пока никто не верит.
-ROAD_CAMERA_TAKEN,Arman's camera is in your backpack [I]. Click with it in your hands to see its files.,"Камера Армана у тебя в рюкзаке [I]. Возьми её в руки и кликни, чтобы открыть файлы."
+ROAD_CAMERA_TAKEN,"Arman's camera hangs on its strap. [Z] raise it, click: its files, [N] night vision, [G] give it to a friend.","Камера Армана висит на ремешке. [Z] поднять, клик: файлы, [N] ночное зрение, [G] отдать другу."
+CAM_HINT_LIST,W / S: choose   click: open   Esc: close,W / S: выбрать   клик: открыть   Esc: закрыть
+CAM_HINT_FOLDER,W / S: choose   click: open   Esc: folders,W / S: выбрать   клик: открыть   Esc: к папкам
+CAM_LOCKED,LOCKED,ЗАКРЫТО
+CAM_CANNOT_OPEN,CANNOT OPEN,НЕ ОТКРЫВАЕТСЯ
+CAM_MSG_ONE,You already carry the camera.,Камера уже у вас.
+CAM_MSG_TENSE,Not now! No time to hand it over.,Не сейчас! Некогда передавать.
+CAM_MSG_NOBODY,"Come close to a friend and look at them to hand the camera over.","Подойдите к другу и посмотрите на него, чтобы отдать камеру."
+CAM_MSG_GIVEN,You handed the camera over.,Вы отдали камеру.
+CAM_MSG_YOURS,You carry the camera now [Z].,Теперь камера у вас [Z].
+CAM_MSG_NIGHT_RESTS,Night vision needs a moment.,Ночному зрению нужно отдохнуть.
+CAM_UI_NIGHT_RESTS,NIGHT VISION RESTS %d,НОЧНОЕ ЗРЕНИЕ ОТДЫХАЕТ %d

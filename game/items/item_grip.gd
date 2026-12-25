@@ -295,6 +295,8 @@ static func bounds_of(model: Node3D) -> AABB:
 	var first: bool = true
 	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh: MeshInstance3D = node as MeshInstance3D
+		if CamcorderLook.LOOSE.has(mesh.name):
+			continue
 		var to_model: Transform3D = Transform3D.IDENTITY
 		var walk: Node = mesh
 		while walk != model and walk is Node3D:

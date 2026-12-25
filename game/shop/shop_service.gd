@@ -10,6 +10,8 @@ extends Node
 ##   checkpoint puts them where they were.
 
 const FLAG: StringName = &"shop_pockets"
+## The camcorder of a chapter's kit (StartKit).
+const KIT_CAMERA: NodePath = ^"Kit_camcorder_0"
 const POCKET: String = "ShopPocket"
 const WORLD_ITEM: PackedScene = preload("res://game/items/world_item.tscn")
 ## The level the shop is in: it keeps its own goods, nothing is handed out there.
@@ -80,7 +82,7 @@ func _apply_eaten(id: String) -> void:
 
 
 ## The [character, item id, charge] rows of everything the players hold now that goes on with them. The lighter is no
-## item: its row only says how much gas is left.
+## item: its row only says how much gas is left. The camcorder lies in the kit of the next chapter: its row says whose it is.
 static func pockets_of(players: Array[Player]) -> Array:
 	var found: Array = []
 	for player: Player in players:
@@ -88,6 +90,8 @@ static func pockets_of(players: Array[Player]) -> Array:
 			_note(found, player, path)
 		_note(found, player, player.inventory.model.heavy)
 		found.append([player.character, String(ItemCatalog.LIGHTER), player.lighter.gas])
+		if player.camera_strap.camera() != null:
+			found.append([player.character, String(ItemCatalog.CAMERA), 1.0])
 	return found
 
 
@@ -224,11 +228,22 @@ func _hand_out() -> void:
 		if player != null and str(_to_hand[index][1]) == String(ItemCatalog.LIGHTER):
 			player.lighter.restore(float(_to_hand[index][2]))
 			continue
+		if player != null and str(_to_hand[index][1]) == String(ItemCatalog.CAMERA):
+			_give_camera(player)
+			continue
 		if item == null or player == null or item.state != WorldItem.State.IN_WORLD:
 			continue
 		item.release(player.global_position + Vector3.UP * 0.6, Vector3.ZERO)
 		player.inventory.pick_up(item)
 	_to_hand = []
+
+
+## The camera of this chapter goes to whoever carried the one of the last.
+func _give_camera(player: Player) -> void:
+	var item: WorldItem = _level.get_node_or_null(KIT_CAMERA) as WorldItem
+	if item != null and item.state == WorldItem.State.IN_WORLD:
+		item.release(player.global_position + Vector3.UP * 0.6, Vector3.ZERO)
+		player.inventory.pick_up(item)
 
 
 func _player_of_character(character: int) -> Player:

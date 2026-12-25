@@ -159,8 +159,6 @@ func _fill() -> void:
 		if index < things.size():
 			var thing: WorldItem = things[index]
 			cell.text = "%d  %s" % [index + 1, tr(thing.data.name_key)]
-			if thing.data.backpack_free:
-				cell.text += "  (%s)" % tr("UI_BACKPACK_FREE")
 			cell.disabled = heavy != null
 			cell.pressed.connect(inventory.ask_take_out.bind(thing))
 		else:
@@ -171,11 +169,13 @@ func _fill() -> void:
 	_help.text = _filled("UI_BACKPACK_HELP", key)
 
 
-## What takes no room, with its keys: the phone, and the lighter while there is gas in it.
+## What takes no room, with its keys: the phone, the lighter while there is gas in it, the camcorder on its strap.
 func _always_line() -> String:
 	var line: String = _filled("UI_ALWAYS_WITH_YOU", ControlBindings.label_of(&"phone"))
 	if _player.lighter.has_gas():
 		line += ", " + tr("UI_WITH_YOU_LIGHTER") % [ControlBindings.label_of(PocketLighter.ACTION), ceili(_player.lighter.gas * 100.0)]
+	if _player.camera_strap.camera() != null:
+		line += ", " + tr("UI_WITH_YOU_CAMERA") % ControlBindings.label_of(CameraStrap.ACTION)
 	return line
 
 

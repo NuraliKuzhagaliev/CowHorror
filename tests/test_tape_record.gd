@@ -174,16 +174,15 @@ func test_a_driver_cannot_film_but_a_passenger_can() -> void:
 	_log.end_recording(1)
 
 
-func test_an_empty_battery_refuses_and_runs_out_while_recording() -> void:
+func test_an_empty_battery_refuses_but_use_alone_never_empties_it() -> void:
 	_log.camera.battery = 0.0
-	assert_eq(_log.host_record(1, true), TapeLog.MSG_NO_BATTERY)
-	_log.camera.battery = 2.0 / CamState.RECORD_SECONDS
+	assert_eq(_log.host_record(1, true), TapeLog.MSG_NO_BATTERY, "only the story takes it down to nothing")
+	_log.camera.battery = CamState.LOWEST_BATTERY + 2.0 / CamState.RECORD_SECONDS
 	_log.host_view(1, true)
 	assert_eq(_log.host_record(1, true), "")
 	_tick(15)
-	assert_false(_log._recordings.has(1), "the battery ended the recording")
-	assert_eq(_log.recording_peer, 0)
-	assert_eq(_log.clips().size(), 1, "the 2 s that were filmed are kept")
+	assert_true(_log._recordings.has(1))
+	assert_almost_eq(_log.camera.battery, CamState.LOWEST_BATTERY, 0.0001, "there are no batteries to find on the maps")
 
 
 func test_the_battery_drains_while_recording_and_charges_on_a_powered_dock() -> void:
@@ -355,22 +354,77 @@ func test_a_phone_recording_stops_after_fifteen_seconds() -> void:
 
 func test_the_camcorder_handler_asks_the_host_through_the_log() -> void:
 	var handler: CamcorderTool = ItemTools.handler_for(ItemData.Tool.CAMCORDER) as CamcorderTool
-	handler.aim_changed(_player, _lab.camcorder, true)
+	_log.local_aim(_player, _lab.camcorder, true)
 	await wait_process_frames(2)
 	assert_true(_log.view_is_up())
 	assert_between(_player.fov_override, 38.0, 39.0, "1x: the vertical field of a 50 degree 4:3 frame")
 	handler.secondary(_player, _lab.camcorder, ItemTools.ZOOM_IN)
 	assert_eq(_log.camera.zoom(), 1.5)
+	handler.aim_changed(_player, _lab.camcorder, true)
+	assert_eq(_log.camera.zoom_index, 2, "the right button is a step nearer")
+	for press: int in ClipScorer.ZOOM_STEPS.size() - 2:
+		handler.aim_changed(_player, _lab.camcorder, true)
+	assert_eq(_log.camera.zoom_index, 0, "and round again")
 	handler.secondary(_player, _lab.camcorder, ItemTools.CAMERA_MODE)
 	assert_true(_log.camera.night_shot)
-	handler.use_pressed(_player, _lab.camcorder)
-	assert_true(_log.is_recording())
-	handler.use_pressed(_player, _lab.camcorder)
-	assert_false(_log.is_recording(), "the second click stops")
-	handler.aim_changed(_player, _lab.camcorder, false)
+	_log.local_aim(_player, _lab.camcorder, false)
 	await wait_process_frames(2)
 	assert_false(_log.view_is_up())
+	assert_false(_log.camera.night_shot, "NightShot goes out with the picture")
 	assert_eq(_player.fov_override, 0.0)
+
+
+## There is no button for it: up at the eyes it films what is worth it (the script of 2026-12-25 v23).
+func test_it_records_by_itself_while_the_cow_is_in_the_picture() -> void:
+	_log.films_by_itself = true
+	_tick(5)
+	assert_false(_log.is_recording(), "not while it hangs")
+	_log.host_view(1, true)
+	_tick(20)
+	assert_true(_log.is_recording())
+	_lab.put_player(Vector3.ZERO, Vector3(40.0, 0.0, 5.0))
+	await wait_physics_frames(2)
+	_tick(20)
+	assert_false(_log.is_recording(), "nothing there any more")
+	assert_eq(_log.clips().size(), 1)
+	_log.mark_moment(&"scream", true)
+	_tick(3)
+	assert_true(_log.is_recording(), "the story says it matters, whatever is in the picture")
+	_log.mark_moment(&"scream", false)
+	_log.host_view(1, false)
+	assert_false(_log.is_recording(), "lowered: it ends at once")
+
+
+func test_a_full_tape_gives_up_its_poorest_clip_but_never_armans() -> void:
+	_log.add_scripted_clip(Filmable.Category.ARMAN_TAPE, 1, [] as Array[Image])
+	var poorest: String = _log.add_scripted_clip(Filmable.Category.ZORKA, 2, [] as Array[Image])
+	for index: int in TapeLog.MAX_CLIPS - 2:
+		_log.add_scripted_clip(Filmable.Category.ZORKA, 50, [] as Array[Image])
+	var list: Array[Dictionary] = _log.clips()
+	for clip: Dictionary in list.slice(1):
+		clip["by"] = "CHAR_TIMUR"
+	ChapterDirector.current.set_flag(TapeLog.FLAG, list)
+	_log.films_by_itself = true
+	_log.host_view(1, true)
+	_tick(2)
+	assert_true(_log.is_recording())
+	assert_true(_log.clip_of(poorest).is_empty())
+	assert_eq(_log.clips().size(), TapeLog.MAX_CLIPS - 1)
+
+
+func test_night_vision_runs_empty_rests_and_fills_again() -> void:
+	var camera: CamState = CamState.new()
+	camera.viewfinder_up = true
+	camera.night_shot = true
+	assert_false(camera.tick_night(CamState.NIGHT_SECONDS - 0.5))
+	assert_true(camera.tick_night(1.0), "24 seconds")
+	assert_false(camera.night_shot)
+	assert_false(camera.can_see_by_night())
+	camera.tick_night(CamState.NIGHT_REST)
+	assert_false(camera.can_see_by_night(), "rested, but empty")
+	camera.tick_night(CamState.NIGHT_REFILL * 0.5)
+	assert_true(camera.can_see_by_night())
+	assert_almost_eq(camera.night_charge, 0.5, 0.01)
 
 
 func test_the_viewfinder_cannot_be_up_while_sprinting_climbing_or_driving() -> void:
@@ -395,8 +449,7 @@ func test_the_viewfinder_cannot_be_up_while_sprinting_climbing_or_driving() -> v
 
 
 func test_the_viewfinder_drops_when_the_view_may_not_be_up_and_returns_after() -> void:
-	var handler: CamcorderTool = ItemTools.handler_for(ItemData.Tool.CAMCORDER) as CamcorderTool
-	handler.aim_changed(_player, _lab.camcorder, true)
+	_log.local_aim(_player, _lab.camcorder, true)
 	await wait_process_frames(2)
 	assert_true(_log.view_is_up())
 	_player.set_dead(true)
