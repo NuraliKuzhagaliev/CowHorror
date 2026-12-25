@@ -250,6 +250,13 @@ func swing(open: bool, from: Vector3, seconds: float = OPEN_SECONDS) -> void:
 		_apply_state.rpc(false, _closed_angle, seconds)
 
 
+## Host only: an open door is drawn to, or thrown wide, on the side it stands open to: this share (0 to 1) of all the way.
+func hold_at(share: float, seconds: float) -> void:
+	if multiplayer.is_server() and is_open:
+		var side: float = signf(angle_difference(_closed_angle, _target_angle))
+		_apply_state.rpc(true, _closed_angle + side * OPEN_ANGLE * clampf(share, 0.0, 1.0), seconds)
+
+
 ## Host only: a story locks the door against the players, or lets them in again.
 func lock(on: bool) -> void:
 	if multiplayer.is_server():

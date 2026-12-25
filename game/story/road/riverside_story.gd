@@ -15,8 +15,12 @@ const SPEAKER: String = "N1_SPK_ARMAN"
 const RIDE_SPEED: float = 6.0
 const WALK_SPEED: float = 1.5
 const FLEE_SPEED: float = 4.8
-## How long he is in the toilet before he runs out.
-const INSIDE_SECONDS: float = 3.0
+## How long he is in the toilet before he runs out: what climbs in at the window (ToiletScare) is over him then.
+const INSIDE_SECONDS: float = 4.6
+## He draws the door to behind him, not shut: this share of its swing is left, too little to get in by.
+const WC_AJAR: float = 0.4
+## He hears it and looks up at the window this long before.
+const LOOKS_UP: float = 1.6
 ## In the shop he goes to the door of the toilet, finds it locked and waits by the coolers (model coordinates).
 const IN_SPEED: float = 2.2
 const WAY_TO_WAIT: PackedVector3Array = [Vector3(1572.4, 9.2, -103.75), Vector3(1574.6, 9.2, -103.85), Vector3(1578.6, 9.2, -104.2)]
@@ -46,8 +50,6 @@ const LOOK_SECONDS: float = 1.5
 const LOOK_REACH: float = 3.6
 const LOOK_DOT: float = 0.8
 const LOOK_LIMIT: float = 25.0
-## What was in the room is seen through the open door for this moment.
-const CLAWS_SEEN: float = 0.5
 const FLEE_BRAKING: float = 6.0
 ## Then he goes to his bike, quickly, on foot.
 const TO_BIKE_SPEED: float = 2.2
@@ -127,8 +129,6 @@ const HOLD_EVERY: float = 0.2
 const ARRIVE_NEAR: float = 25.0
 ## The toilet door (model coordinates): he reaches for it, then it swings.
 const WC_DOOR: Vector3 = Vector3(1572.77, 10.2, -104.46)
-## The creature shows in the window this long before he runs out.
-const TENTACLES_BEFORE: float = 1.0
 ## They are all at the end of the old road: this long until the picture cuts to the evening.
 const SKIP_AFTER_SECONDS: float = 0.2
 const REACH_SECONDS: float = 0.7
@@ -222,7 +222,8 @@ var _hold_at: float = INF
 var _is_edge_seen: bool = false
 var _route: PackedVector3Array
 var _busy_clock: float = -100.0
-var _tentacles: Node3D
+## What climbs in at the window of the toilet, and is gone when they look.
+var claws: ToiletScare
 var _hurry_clock: float = 0.0
 var _blocked_for: float = 0.0
 ## In the shop: how far he has got (0 on his way in, 1 at the locked door, 2 aside, 3 waiting), and the next reminder.
@@ -290,10 +291,7 @@ func _ready() -> void:
 	cashier = CashierNpc.create(station, narrator, CASHIER_AT, CASHIER_YAW)
 	cashier.take_register(station)
 	cashier.talk = talk
-	# What is in the window of the toilet is only there while he is in the room (the door is shut).
-	_tentacles = station.find_child("event_wc_tentacles", true, false) as Node3D
-	if _tentacles != null:
-		_tentacles.visible = false
+	claws = ToiletScare.create(_level, station)
 
 
 ## Every peer: the shop of the station with its glass door. The toilet is locked until the cashier comes out of it.
@@ -355,8 +353,8 @@ func tick(delta: float) -> void:
 		Phase.GOING_IN:
 			_going_in(delta)
 		Phase.INSIDE:
-			if _tentacles != null and phase_time >= inside_seconds - TENTACLES_BEFORE:
-				_tentacles.visible = true
+			if phase_time >= inside_seconds - LOOKS_UP:
+				friend.turn_to(PathWalker.yaw_of(claws.window() - friend.global_position), TURN_TO_TALK, delta)
 			if phase_time >= inside_seconds:
 				_scare()
 		Phase.COMING_OUT:
@@ -908,7 +906,8 @@ func _at_door(delta: float) -> void:
 		return
 	if not door.is_open and phase_time >= REACH_SECONDS:
 		friend.reach_for(RiversideKit.to_world(WC_DOOR))
-		door.swing(true, friend.global_position)
+		# Towards himself, out into the hall: whoever stands there sees past it.
+		door.swing(true, RiversideKit.to_world(WAY_IN[AT_DOOR_INDEX + 1]))
 	elif not door.is_open and phase_time > 0.0:
 		friend.reach_for(RiversideKit.to_world(WC_DOOR))
 	if phase_time >= OPEN_AFTER:
@@ -936,17 +935,19 @@ func _going_in(delta: float) -> void:
 	if Graybox.players(get_tree()).any(func(player: Player) -> bool: return is_in_toilet(player.global_position)):
 		_tell_busy(delta)
 		return
-	door.swing(false, friend.global_position)
+	door.hold_at(WC_AJAR, Door.OPEN_SECONDS)
 	door.lock(true)
+	claws.begin()
 	_enter(Phase.INSIDE)
 
 
-## What he saw stays with him: the others only hear him shout and watch him burst out and run for the bikes.
+## What he saw stays with him, unless somebody looked in past the door: the others hear him shout and see him burst out.
 func _scare() -> void:
 	var door: Door = _level.get_node(DOOR_PATH) as Door
 	narrator.cue(AiSfx.file("scream_toilet"), friend.global_position + Vector3.UP * 1.4, 0.0, 1.0, 60.0)
 	door.lock(false)
-	door.swing(true, friend.global_position, Door.SLAM_SECONDS)
+	door.hold_at(1.0, Door.SLAM_SECONDS)
+	claws.pull_back()
 	_way_out = on_ground(WAY_IN)
 	_way_out.reverse()
 	friend.start(_way_out, 0.0)
@@ -965,8 +966,6 @@ func _go(route: PackedVector3Array, speed: float, next: Phase, local: bool = tru
 
 ## Out of the door in a panic. He stops right outside it and stares back.
 func _run_out(_team: Array[Player], delta: float) -> void:
-	if _tentacles != null and phase_time >= CLAWS_SEEN:
-		_tentacles.visible = false
 	if phase_time < FRIGHT_SECONDS:
 		return
 	var rest: float = PathWalker.project(_way_out, RiversideKit.to_world(WAY_IN[AT_DOOR_INDEX])) + PAST_THE_DOOR - friend.distance

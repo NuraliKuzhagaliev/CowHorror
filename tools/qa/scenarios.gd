@@ -65,8 +65,9 @@ func riverside() -> void:
 	await _shop_and_pay(ride)
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.INSIDE, 60.0, "INSIDE (he is in the toilet)")
 	bot.look_at_point(ride.friend.global_position + Vector3.UP * 1.2)
-	await bot.wait(1.0)
-	bot.shot("hall_wait")
+	for index: int in 4:
+		await bot.wait(1.0)
+		bot.shot("hall_wait")
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CHECK, 60.0, "CHECK (he ran out)")
 	await bot.go(_world(RiversideStory.WAY_IN.slice(2, 4)), 0.9)
 	bot.look_at_point(ride.friend.global_position + Vector3.UP * 1.4)
@@ -93,7 +94,7 @@ func _shop_and_pay(ride: RiversideStory) -> void:
 	# The tape is on the side of the counter, the dog food in the aisle behind it.
 	var ways: Dictionary[int, Array] = {
 		ShopGoods.Good.TAPE: [Vector3(1576.9, 9.2, -101.0)],
-		ShopGoods.Good.DOG_FOOD: [Vector3(1576.7, 9.2, -102.9), Vector3(1574.5, 9.2, -103.4), Vector3(1574.4, 9.2, -101.0)],
+		ShopGoods.Good.DOG_FOOD: [Vector3(1576.8, 9.2, -103.3), Vector3(1574.4, 9.2, -103.7), Vector3(1574.4, 9.2, -101.0)],
 	}
 	for good: int in ways:
 		await bot.go(_world(ways[good]), 0.4)
@@ -108,7 +109,7 @@ func _shop_and_pay(ride: RiversideStory) -> void:
 		await bot.tap(&"interact")
 		await bot.wait(0.5)
 	bot.log_("bill %d, tape %s" % [shop.ledger.bill(), ItemCatalog.carried(bot.player(), ItemCatalog.TAPE) != null])
-	await bot.go(_world([Vector3(1574.5, 9.2, -103.4), Vector3(1576.7, 9.2, -102.9)]), 0.5)
+	await bot.go(_world([Vector3(1574.4, 9.2, -103.7), Vector3(1576.8, 9.2, -103.3)]), 0.5)
 	await bot.wait_for(func() -> bool: return ride._shop_step >= 3, 30.0, "Arman waits aside")
 	await bot.go(_world([Vector3(1576.7, 9.2, -99.6)]), 0.4, false, func() -> bool: return ride.phase != RiversideStory.Phase.SHOPPING)
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CAUGHT, 5.0, "CAUGHT")
@@ -123,7 +124,7 @@ func _shop_and_pay(ride: RiversideStory) -> void:
 	bot.shot("cashier_talk")
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.PAYING, 40.0, "PAYING")
 	# Once the menu is up the keys are the menu's: a stuck bot's jump would press Pay.
-	await bot.go(_world([Vector3(1578.6, 9.2, -98.4), AzsShop.COUNTER_SPOT]), 0.6, false, func() -> bool: return is_instance_valid(shop.menu))
+	await bot.go(_world([Vector3(1576.9, 9.2, -103.3), Vector3(1579.9, 9.2, -103.2), AzsShop.COUNTER_SPOT]), 0.6, false, func() -> bool: return is_instance_valid(shop.menu))
 	await bot.wait_for(func() -> bool: return is_instance_valid(shop.menu), 5.0, "the till's menu")
 	await bot.wait(0.4)
 	bot.shot("till_menu")

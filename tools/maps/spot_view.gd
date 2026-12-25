@@ -1,6 +1,7 @@
 extends Node
 ## Frames of the riverside level from given places (not shipped), by the light of the game or with a lamp at the camera.
 ## godot --path . --resolution 960x540 res://tools/maps/spot_view.tscn -- OUT_PREFIX [night=1] [lamp=2.0] [till=1] [bridge=3:60] [open=Fridge3] [take=GOOD:COUNT]
+##   [ajar=0.4: the friend in the toilet] [claws=SECONDS]
 ##   NAME|x,y,z|x,y,z ...     the eye and what it looks at, model coordinates
 
 const LEVEL: PackedScene = preload("res://levels/riverside_road/riverside_road.tscn")
@@ -40,6 +41,15 @@ func _ready() -> void:
 			level.set_night(true)
 		elif arg == "till=1":
 			level.story.scare.skip()
+		elif arg.begins_with("claws="):
+			# Held still at that second of the scene.
+			level.story.claws.set_physics_process(false)
+			level.story.claws._apply_state(ToiletScare.State.REACHING, float(arg.trim_prefix("claws=")), 0.0)
+		elif arg.begins_with("ajar="):
+			(level.get_node(RiversideStory.DOOR_PATH) as Door).swing(true, RiversideKit.to_world(Vector3(1572.3, 9.2, -106.0)), 0.0)
+			(level.get_node(RiversideStory.DOOR_PATH) as Door).hold_at(float(arg.trim_prefix("ajar=")), 0.0)
+			level.story.friend.dismount(Transform3D(Basis.IDENTITY, RiversideKit.to_world(Vector3(1565.0, 9.2, -97.3))))
+			level.story.friend.place(RiversideKit.to_world(Vector3(1572.27, 9.2, -105.5)), PathWalker.yaw_of(RiversideKit.to_world(Vector3(1571.8, 0.0, -107.5)) - RiversideKit.to_world(Vector3(1572.27, 0.0, -105.5))))
 		elif arg.begins_with("open="):
 			(level.get_node(NodePath("RiversideFar/" + arg.trim_prefix("open="))) as Door).swing(true, Vector3.ZERO, 0.0)
 		elif arg.begins_with("take="):
