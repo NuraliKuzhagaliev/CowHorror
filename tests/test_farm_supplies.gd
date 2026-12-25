@@ -36,6 +36,8 @@ func _count(table: Dictionary[String, Array]) -> Dictionary:
 	var counts: Dictionary = {}
 	for place: String in table:
 		var id: StringName = ItemCatalog.id_of(_supplies.items[place].data)
+		# Three makes of flashlight since the items of 2026-12-25: any of them is a flashlight.
+		id = ItemCatalog.FLASHLIGHT if ItemCatalog.FLASHLIGHTS.has(id) else id
 		counts[id] = int(counts.get(id, 0)) + 1
 	return counts
 

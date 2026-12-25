@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ch6bit4nqsn08"
-path="res://.godot/imported/item_flashlight.glb-7b7da37d6ada3f8daed7f7209035abc0.scn"
+uid="uid://cv51xe5ohgln7"
+path="res://.godot/imported/item_flashlight_red.glb-ebd6fa3bf201953af571058939276c67.scn"
 
 [deps]
 
-source_file="res://assets/items/models/item_flashlight.glb"
-dest_files=["res://.godot/imported/item_flashlight.glb-7b7da37d6ada3f8daed7f7209035abc0.scn"]
+source_file="res://assets/items/models/item_flashlight_red.glb"
+dest_files=["res://.godot/imported/item_flashlight_red.glb-ebd6fa3bf201953af571058939276c67.scn"]
 
 [params]
 

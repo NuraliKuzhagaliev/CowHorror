@@ -51,16 +51,37 @@ func _lighter(gas: float, shot: String) -> void:
 	await _both(shot)
 
 
+func _shot_torches() -> void:
+	for id: StringName in ItemCatalog.FLASHLIGHTS:
+		var torch: WorldItem = preload("res://game/items/world_item.tscn").instantiate() as WorldItem
+		torch.name = String(id)
+		torch.data = ItemCatalog.data(id)
+		torch.position = Vector3(0.0, 0.3, -0.8)
+		add_child(torch)
+		await _wait(0.1)
+		_player.inventory.pick_up(torch)
+		_player.flashlight.toggle()
+		await _wait(0.6)
+		await _both(id)
+		torch.use_up()
+		await _wait(0.5)
+
+
 ## The same moment through the hero's eyes and from a friend's place.
 func _both(shot: String) -> void:
 	await _save(shot + "_own")
 	var chest: Vector3 = _player.global_position + Vector3(0.0, 1.25, 0.0)
 	_outside.look_at_from_position(chest + Vector3(0.9, 0.25, -1.7), chest)
 	_outside.current = true
+	var layers: Dictionary[VisualInstance3D, int] = {}
 	for other: Node in _player.find_children("*", "VisualInstance3D", true, false):
+		layers[other as VisualInstance3D] = (other as VisualInstance3D).layers
 		(other as VisualInstance3D).layers |= 1
 	_player.animator.show_head(true)
 	await _save(shot + "_side")
+	for other: VisualInstance3D in layers:
+		if is_instance_valid(other):
+			other.layers = layers[other]
 	_player.animator.show_head(false)
 	_own.current = true
 

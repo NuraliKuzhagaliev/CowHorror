@@ -37,6 +37,8 @@ const LOOK_DOWN_EXTRA: float = 0.14
 const LOOK_DOWN_FULL: float = deg_to_rad(65.0)
 ## Seconds for the torch to come up into the hand or go back.
 const TORCH_SECONDS: float = 0.25
+## How quickly the hand begins and stops to shake a flashlight (a share a second).
+const SHAKE_SPEED: float = 8.0
 ## A rider's torch arm goes this far round from straight ahead, and this far down (radians).
 const TORCH_TURN: float = deg_to_rad(50.0)
 const TORCH_DOWN: float = deg_to_rad(35.0)
@@ -71,6 +73,8 @@ var held: WorldItem
 var light_on: bool = false
 ## Which light it is: the flashlight or the phone (item kinds).
 var light_kind: StringName = ItemGrip.TORCH_KIND
+## The hand shakes the light.
+var light_shaken: bool = false
 ## The throw button is held down: the arm waits cocked back.
 var throw_ready: bool = false
 ## 0 hands up in front of the eyes, 1 lowered (a wall ahead, a steep look down).
@@ -410,6 +414,7 @@ func _update_hands(delta: float) -> void:
 			_change_torch()
 	_hands.torch_amount = move_toward(_hands.torch_amount, 1.0 if torch_wanted else 0.0, delta / TORCH_SECONDS)
 	_hands.tuck_amount = tuck
+	_hands.shake = move_toward(_hands.shake, 1.0 if light_shaken else 0.0, delta * SHAKE_SPEED)
 	_hands.view = _ride_view if _rides_bike() and view_source.is_valid() else view_source
 
 

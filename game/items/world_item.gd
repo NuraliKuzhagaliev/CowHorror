@@ -117,7 +117,7 @@ func _process(delta: float) -> void:
 
 ## A burning flashlight is shown by the body (CharacterAnimator's torch): the item itself would be a second one.
 func _shines_in_other_hand(carrier: Player) -> bool:
-	return data.tool == ItemData.Tool.TORCH and carrier.flashlight.is_on
+	return data.tool == ItemData.Tool.TORCH and carrier.flashlight.is_in_hand()
 
 
 ## 0 in the pocket, 1 in the hand.

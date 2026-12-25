@@ -32,6 +32,15 @@ func test_rebinding_moves_a_key_and_frees_it_from_the_other_action() -> void:
 	assert_eq(ControlBindings.label_of(&"flashlight"), "-", "the key was taken from the flashlight")
 
 
+func test_no_two_actions_of_the_screen_share_a_key() -> void:
+	var taken: Dictionary[String, StringName] = {}
+	for action: StringName in ControlBindings.REBINDABLE:
+		var key: String = ControlBindings.label_of(action)
+		assert_false(taken.has(key), "%s and %s are both on %s" % [action, taken.get(key, &""), key])
+		assert_ne(tr("ACT_" + String(action).to_upper()), "ACT_" + String(action).to_upper())
+		taken[key] = action
+
+
 func test_escape_and_unlisted_actions_cannot_be_rebound() -> void:
 	var escape: InputEventKey = InputEventKey.new()
 	escape.physical_keycode = KEY_ESCAPE

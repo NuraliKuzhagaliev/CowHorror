@@ -61,6 +61,8 @@ const UPTURNED: Vector3 = Vector3(0.25, 0.97, 0.0)
 const FOREARM: Vector3 = Vector3(-0.28, 0.54, -0.79)
 const TABLE: Dictionary[StringName, Dictionary] = {
 	&"flashlight": {"palm": Vector3(0.5, 0.45, 0.72), "aims": true, "hold": Vector3(0.2, -0.25, -0.40)},
+	&"flashlight_yellow": {"palm": Vector3(0.5, 0.45, 0.72), "aims": true, "hold": Vector3(0.2, -0.25, -0.40)},
+	&"flashlight_army": {"palm": Vector3(0.5, 0.45, 0.72), "aims": true, "hold": Vector3(0.2, -0.25, -0.40)},
 	&"bottle": {"palm": Vector3(0.5, 0.36, 0.5), "turn": Vector3(-8.0, 0.0, 0.0)},
 	&"battery": {"palm": Vector3(0.5, 0.45, 0.5)},
 	&"alarm_clock": {"fingers": Fingers.FIST, "along": Vector3.UP, "palm": Vector3(0.5, 0.42, 0.5), "turn": Vector3(10.0, 0.0, 0.0)},

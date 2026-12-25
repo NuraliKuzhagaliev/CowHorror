@@ -178,7 +178,7 @@ MSG_NOTHING_HERE,Nothing here.,Здесь ничего нет.
 MSG_SAVE_OLD,Save from an older version.,Сохранение от старой версии игры.
 MSG_DEBUG_ZONE,PLACEHOLDER: walk in to complete the chapter,"ЗАГЛУШКА: войдите, чтобы завершить главу"
 ACT_AIM,Aim / viewfinder,Прицел / видоискатель
-ACT_RELOAD,Reload,Перезарядка
+ACT_RELOAD,Shake the flashlight / reload,Трясти фонарик / перезарядка
 ACT_CAMERA_MODE,Camera night mode,Ночной режим камеры
 SCARE_DOG_CHAIN,A chain rattles. There is no dog.,Гремит цепь. Собаки нет.
 SCARE_WINDOW_LIGHT,A light goes on in a dark window.,В тёмном окне загорается свет.

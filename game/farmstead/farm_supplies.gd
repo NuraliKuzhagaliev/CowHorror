@@ -10,7 +10,7 @@ const LIFT: float = 0.1
 ## Node name -> [item id, the point it lies on]. Places in words: docs/chapters/ch2_farmstead.md.
 const IN_SIGHT: Dictionary[String, Array] = {
 	"TorchBarnTable": [ItemCatalog.FLASHLIGHT, Vector3(18.7, 0.95, -64.3)],
-	"TorchHallSofa": [ItemCatalog.FLASHLIGHT, Vector3(58.8, 1.12, -35.2)],
+	"TorchHallSofa": [ItemCatalog.FLASHLIGHT_YELLOW, Vector3(58.8, 1.12, -35.2)],
 	"BarKitchenTable": [ItemCatalog.BAR, Vector3(60.7, 1.36, -43.0)],
 	"BarGarageBench": [ItemCatalog.BAR, Vector3(94.6, 0.92, -66.9)],
 	"BarUpstairsBed": [ItemCatalog.BAR, Vector3(63.2, 4.2, -45.0)],
@@ -23,7 +23,7 @@ const IN_SIGHT: Dictionary[String, Array] = {
 	"EnergyNorthTable": [ItemCatalog.ENERGY, Vector3(63.6, 1.4, -54.8)],
 }
 const HARD_TO_GET: Dictionary[String, Array] = {
-	"TorchSilo": [ItemCatalog.FLASHLIGHT, Vector3(112.4, 0.25, -90.0)],
+	"TorchSilo": [ItemCatalog.FLASHLIGHT_ARMY, Vector3(112.4, 0.25, -90.0)],
 	"BarBehindCombine": [ItemCatalog.BAR, Vector3(44.6, -0.02, -89.8)],
 	"SodaSlaughterCorner": [&"soda", Vector3(80.5, 0.08, -90.7)],
 	"EnergyCatwalkEnd": [ItemCatalog.ENERGY, Vector3(129.4, 4.0, -27.2)],

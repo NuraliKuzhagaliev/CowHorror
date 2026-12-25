@@ -404,7 +404,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_send_hold(false)
 		if _hold_time < VehicleRules.TAP_MAX:
 			request_exit()
-	elif event.is_action_pressed(&"horn" if kind == Kind.CAR else &"bike_bell") and seat_now == 0:
+	elif event.is_action_pressed(&"horn" if kind == Kind.CAR else &"bike_bell") and seat_now == 0 and (kind == Kind.CAR or not rider.flashlight.needs_shaking()):
 		if multiplayer.is_server():
 			_sound_signal(multiplayer.get_unique_id())
 		else:

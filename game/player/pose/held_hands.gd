@@ -27,6 +27,8 @@ var torch: Node3D
 var torch_grip: ItemGrip
 ## 0 torch away, 1 torch held up.
 var torch_amount: float = 0.0
+## 0 the torch is still, 1 the hand shakes it.
+var shake: float = 0.0
 ## 0 hands up, 1 lowered (a wall ahead or a steep look down).
 var tuck_amount: float = 0.0
 ## Where each hand goes (world) and how much (0 leaves the arm to the animation), after `plan`.
@@ -99,9 +101,21 @@ func plan(rig: RigMeasure, skeleton: Skeleton3D) -> void:
 				_aim_hand(LEFT, _body_point(rig, skeleton, origin + grip.turn * _contact[LEFT]), draw)
 	var side: int = torch_side()
 	if torch != null and torch_grip != null and side >= 0 and torch_amount > 0.0:
-		var lit: Transform3D = HeldPose.palm_frame(eyes, torch_grip, side, tuck_amount)
+		var lit: Transform3D = _torch_frame(eyes, side)
 		_torch_contact = _grip_hand(hands, side, torch_grip, torch_grip.palm, lit.basis, torch_amount)
 		_aim_hand(side, lit.origin, torch_amount)
+
+
+## Where the palm with the torch is, shaken or not.
+func _torch_frame(eyes: Transform3D, side: int) -> Transform3D:
+	var frame: Transform3D = HeldPose.palm_frame(eyes, torch_grip, side, tuck_amount)
+	if shake <= 0.0:
+		return frame
+	var time: float = Time.get_ticks_msec() * 0.001
+	var swing: float = sin(time * 27.0) * shake
+	var turn: Basis = Basis.from_euler(Vector3(0.16 * swing, 0.10 * sin(time * 23.0) * shake, 0.22 * swing))
+	var move: Vector3 = Vector3(0.012 * sin(time * 25.0) * shake, 0.026 * swing, 0.018 * sin(time * 31.0) * shake)
+	return Transform3D(frame.basis * turn, frame.origin + eyes.basis * move)
 
 
 ## Turns one hand onto a held thing (models with hands; `held` is how the thing is turned in the world) and returns the
@@ -144,7 +158,7 @@ func place(rig: RigMeasure, skeleton: Skeleton3D, palms: Array[Vector3]) -> void
 	if torch != null and torch_grip != null:
 		torch.visible = side >= 0 and torch_amount > 0.02
 		if torch.visible:
-			var frame: Transform3D = HeldPose.palm_frame(eyes, torch_grip, side, tuck_amount)
+			var frame: Transform3D = _torch_frame(eyes, side)
 			var held: Transform3D = _in_hand(rig, skeleton, shown, side, torch_grip.hand_grip(side)) if rig.has_hands() \
 				else HeldPose.item_from_palm(Transform3D(frame.basis, world_palm[side]), torch_grip, _torch_contact)
 			torch.global_transform = HeldPose.pocket_transform(eyes).interpolate_with(held, ease(torch_amount, 0.6))

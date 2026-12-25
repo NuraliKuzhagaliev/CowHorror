@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c75rfmuu1ptf6"
-path="res://.godot/imported/item_flashlight_tex_item_flashlight.png-3bd7b9527620f01c27836e13a68e6319.ctex"
+uid="uid://cunr0c53xmfyq"
+path="res://.godot/imported/item_flashlight_yellow_tex_it_fl_yellow.png-95f4522cee2b3b597d488c65890eeb3b.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "2f310259f6439b78e08a9327debebcab"
+"md5": "8830a9d553ecf88c5093ac2c50fabeee"
 }
 
 [deps]
 
-source_file="res://assets/items/models/item_flashlight_tex_item_flashlight.png"
-dest_files=["res://.godot/imported/item_flashlight_tex_item_flashlight.png-3bd7b9527620f01c27836e13a68e6319.ctex"]
+source_file="res://assets/items/models/item_flashlight_yellow_tex_it_fl_yellow.png"
+dest_files=["res://.godot/imported/item_flashlight_yellow_tex_it_fl_yellow.png-95f4522cee2b3b597d488c65890eeb3b.ctex"]
 
 [params]
 
