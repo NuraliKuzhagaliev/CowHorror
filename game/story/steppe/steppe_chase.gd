@@ -12,7 +12,10 @@ extends Node
 signal caught(player: Player)
 
 ## HELD: she has one of them and the story plays the kill; the chase goes on afterwards (`resume`) or is over.
-enum Phase { READY, ROAD, AHEAD, BURST, RUN, HELD, DONE }
+enum Phase { READY, ROAD, JUMP, BURST, RUN, HELD, DONE }
+## Host: she has leapt; she is down among the herd.
+signal jumped
+signal landed
 
 ## Behind a rider at full speed she settles at this distance, closes up this quickly when she is farther (gain per metre)
 ## and never runs faster than this (m/s). Nearer than that she never falls below her own pace (PACE).
@@ -44,7 +47,16 @@ const WARNING: String = "FR_CLOSE"
 const NEAR_LIGHT_ENERGY: float = 5.0
 const NEAR_LIGHT_RANGE: float = 15.0
 ## Gone from behind them, she comes out ahead after so long even when nobody rides on to the herd.
-const AHEAD_LIMIT: float = 10.0
+## Her leap over their heads into the herd before them (the owner's script of 2026-12-25): how long it takes, how high its
+## middle is over the road, how long she tears at the herd before she comes at them, and the jolt of it.
+const JUMP_SECONDS: float = 1.9
+const JUMP_HEIGHT: float = 14.0
+const LAND_SECONDS: float = 1.7
+const JUMP_SHAKE: float = 0.4
+const LAND_SHAKE: float = 0.55
+const WIND: String = "ai:wind_gust"
+## Where she comes down, between the middle of the herd and its far end.
+const LANDS: float = 0.6
 ## A rider slower than this for this long has stopped: she runs at them at LUNGE_SPEED.
 const STOP_SPEED: float = 1.2
 const STOP_GRACE: float = 0.8
@@ -83,11 +95,10 @@ var herd: Array[HerdCow] = []
 var narrator: StoryNarrator
 ## Where the road turns off to the right, down into the field.
 var turn: Vector3 = Vector3.INF
-## Along the road (x): past the first nobody has her behind him any more, past the second she bursts out of the herd.
-var vanish_from: float = INF
+## Along the road (x): when the last of them is here she leaps.
 var burst_from: float = INF
-## Where she climbs out behind the herd.
-var behind_herd: Vector3 = Vector3.INF
+## Where she comes down in the herd.
+var lands_at: Vector3 = Vector3.INF
 var fog: RoadFog
 ## The one she runs after now (the last of them, the nearest to her).
 var prey: Player
@@ -97,6 +108,7 @@ var run_time: float = 0.0
 
 var _rubber: ChaseRubber = ChaseRubber.new()
 var _clock: float = 0.0
+var _jump_from: Vector3 = Vector3.ZERO
 var _stopped_for: float = 0.0
 ## Host: by peer, how long she has been right behind them since the warning, and the seconds until the next jolt.
 var _warned: Dictionary[int, float] = {}
@@ -127,16 +139,15 @@ static func create(parent: Node, the_cow: N1Zorka, the_stage: CowStage, the_scat
 	chase._rubber.top_speed = TOP_SPEED
 	chase._rubber.min_speed = MIN_SPEED
 	chase.turn = SteppeKit.marker(steppe, "trigger_turn_right_field")
-	chase.vanish_from = SteppeKit.marker(steppe, "marker_cow_vanish").x
 	chase.burst_from = SteppeKit.marker(steppe, "trigger_herd_cow_burst").x - BURST_EARLIER
-	chase.behind_herd = SteppeKit.marker(steppe, "marker_cow_herd_behind")
+	chase.lands_at = SteppeKit.marker(steppe, "marker_herd_transform").lerp(SteppeKit.marker(steppe, "marker_cow_herd_behind"), LANDS)
 	chase._find_lamps(steppe)
 	parent.add_child(chase)
 	return chase
 
 
 func is_on() -> bool:
-	return phase in [Phase.ROAD, Phase.AHEAD, Phase.BURST, Phase.RUN, Phase.HELD]
+	return phase in [Phase.ROAD, Phase.JUMP, Phase.BURST, Phase.RUN, Phase.HELD]
 
 
 ## Whether the last of them who can is on a bike: every living one rides, or at least one does and no whole bike is
@@ -215,19 +226,16 @@ func tick(delta: float, team: Array[Player]) -> void:
 			_hunt(delta, living)
 			_burst_lamps()
 			if _at_the_herd(living):
-				_burst_out(living)
-			elif _last_on_the_road(living).global_position.x >= vanish_from and not stage.is_watched(living, cow.global_position):
-				_leave_the_road()
-		Phase.AHEAD:
-			if _at_the_herd(living) or _clock >= AHEAD_LIMIT:
-				_burst_out(living)
+				_leap()
+		Phase.JUMP:
+			_fly(living)
 		Phase.BURST:
-			# Until every peer has her other body she only trots (a hunt: she never heals back to a cow).
-			cow.drive_to(_nearest(living, cow.global_position).global_position, Zorka.TROT_SPEED + 1.0)
+			# She tears the cows apart where she came down; then she comes at them.
+			cow.drive_to(_nearest(living, cow.global_position).global_position, Zorka.TROT_SPEED)
 			var shoved: HerdCow = scatter.scatter_around()
 			if shoved != null:
 				_grab(shoved)
-			if cow.is_in_tentacle_form():
+			if _clock >= LAND_SECONDS:
 				phase = Phase.RUN
 				stage.let_go()
 		Phase.RUN:
@@ -407,7 +415,7 @@ func send_state(peer_id: int) -> void:
 	_dark_lamps.rpc_id(peer_id, PackedInt32Array(_burst.keys()))
 	cow._apply_leg_length.rpc_id(peer_id, cow.leg_length)
 	scatter.send_state(peer_id)
-	_apply_thunder.rpc_id(peer_id, is_on() and phase != Phase.AHEAD)
+	_apply_thunder.rpc_id(peer_id, is_on())
 
 
 ## Every peer: these lamps are dark already (a joining peer), without a flash or a sound.
@@ -425,39 +433,59 @@ func _dark_lamps(indices: PackedInt32Array) -> void:
 		_glow(_lamps[index], false)
 
 
-## She is gone from the road behind them, unseen.
-func _leave_the_road() -> void:
-	cow.hold()
-	stage.cut()
-	_calm_down()
-	_apply_thunder.rpc(false)
-	phase = Phase.AHEAD
+## Host: off the road behind them and over their heads. Nothing of her touches anybody on the way.
+func _leap() -> void:
+	phase = Phase.JUMP
 	_clock = 0.0
-
-
-## Nearly every lamp goes, and she climbs out behind the herd as she was on the road; "turn right" shows.
-func _burst_out(team: Array[Player]) -> void:
-	_darken_the_herd()
-	stage.cut_to(_on_ground(behind_herd), _last_on_the_road(team).global_position)
-	cow.combat_enabled = true
-	cow.set_combat(true, false)
-	cow.set_leg_length(Zorka.GIANT_LEGS)
-	cow.voice.speak(&"cow_roar", behind_herd + Vector3.UP)
-	_apply_thunder.rpc(true)
+	_calm_down()
+	cow.hold()
+	_jump_from = cow.global_position
+	cow.voice.speak(&"cow_roar")
+	if narrator != null:
+		narrator.cue(WIND, _jump_from.lerp(lands_at, 0.3) + Vector3.UP * 5.0, 12.0, 1.1, 120.0)
+	_apply_jolts.rpc(JUMP_SHAKE)
 	if fog != null:
-		fog.clear_to(RoadFog.CLEAR_ALL, 2.5)
+		fog.clear_to(RoadFog.CLEAR_ALL, 1.2)
+	jumped.emit()
+
+
+## How she flies: a high arc from where she was to where she comes down, `share` of the time gone.
+static func arc(from: Vector3, to: Vector3, share: float) -> Vector3:
+	return from.lerp(to, share) + Vector3.UP * JUMP_HEIGHT * 4.0 * share * (1.0 - share)
+
+
+func _fly(team: Array[Player]) -> void:
+	var share: float = clampf(_clock / JUMP_SECONDS, 0.0, 1.0)
+	cow.velocity = Vector3.ZERO
+	cow.global_position = arc(_jump_from, _on_ground(lands_at), share)
+	if share < 1.0:
+		return
+	_darken_the_herd()
+	# Down, and round to them at once.
+	var last: Vector3 = _last_on_the_road(team).global_position
+	cow.look_at(Vector3(last.x, cow.global_position.y, last.z), Vector3.UP)
+	cow.voice.speak(&"cow_roar", lands_at + Vector3.UP)
+	_apply_jolts.rpc(LAND_SHAKE)
 	if Notebook.current != null:
 		Notebook.current.give_hint(HINT)
 	if narrator != null:
 		narrator.message(HINT)
 	phase = Phase.BURST
+	_clock = 0.0
+	landed.emit()
 
 
-## The lamps at the herd burst one after another, all but the one she climbs out under.
+## Every peer: the wind of her, and the ground when she comes down.
+@rpc("authority", "call_local", "reliable")
+func _apply_jolts(amount: float) -> void:
+	_apply_jolt(amount)
+
+
+## The lamps at the herd burst one after another, all but the one she came down under.
 func _darken_the_herd() -> void:
 	var kept: int = -1
 	for index: int in _lamps.size():
-		if kept < 0 or _flat(_lamps[index].global_position - behind_herd) < _flat(_lamps[kept].global_position - behind_herd):
+		if kept < 0 or _flat(_lamps[index].global_position - lands_at) < _flat(_lamps[kept].global_position - lands_at):
 			kept = index
 	for index: int in _lamps.size():
 		if index != kept and not _burst.has(index) and _lamps[index].global_position.x >= turn.x - DARK_FROM:

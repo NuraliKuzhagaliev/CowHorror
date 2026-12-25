@@ -128,7 +128,7 @@ func test_the_ride_the_station_and_the_scare() -> void:
 	assert_eq(_story.phase, RiversideStory.Phase.TO_BRIDGE)
 	assert_true(_story.friend.is_riding)
 	assert_lt(_story.friend.global_position.distance_to(bikes), 2.5, "it stood where he left it")
-	for key: String in ["S3_DOG", "S5_EMPTY_S", "S5_SERIOUS", "S5_WHATEVER"]:
+	for key: String in ["S3_BRIDGE", "S5_EMPTY_S", "S5_SERIOUS", "S5_WHATEVER"]:
 		assert_has(_story.narrator.heard, key)
 
 

@@ -151,27 +151,34 @@ func test_the_lamps_burst_as_she_runs_under_them() -> void:
 	assert_eq(dark, 1, "is dark")
 
 
-func test_near_the_herd_she_is_gone_and_bursts_out_of_its_far_end_as_stage_three_and_a_half() -> void:
+## At the herd she leaps over their heads, high enough for anybody on the road, comes down among the cows, tears at them for
+## a moment and then runs at the team.
+func test_at_the_herd_she_leaps_over_them_and_comes_back_at_them() -> void:
 	var story: SteppeStory = _story()
 	var player: Player = await _riding(story, Vector3(250.0, 7.2, -5.0))
 	_tick(story, 0.1)
-	var bike: Vehicle = Vehicle.of_peer(1, get_tree())
-	bike.rotation.y = -PI / 2.0
-	bike.global_position = Vector3(story.chase.vanish_from + 2.0, 7.3, -5.0)
-	bike.reset_physics_interpolation()
-	await wait_physics_frames(3)
-	story.chase.tick(0.05, [player])
-	assert_eq(story.chase.phase, SteppeChase.Phase.AHEAD, "unseen behind them, she is gone")
-	assert_false(story.cow.visible)
+	watch_signals(story.chase)
 	player.global_position = Vector3(story.chase.burst_from + 1.0, 7.2, -5.0)
+	story.cow.global_position = player.global_position + Vector3(-SteppeChase.GAP, 0.0, 0.0)
 	story.chase.tick(0.05, [player])
-	assert_eq(story.chase.phase, SteppeChase.Phase.BURST)
-	assert_true(story.cow.visible)
-	assert_gt(story.cow.global_position.x, 350.0, "behind the far end of the herd")
-	assert_eq(story.cow.leg_length, Zorka.GIANT_LEGS, "with her huge legs")
+	assert_eq(story.chase.phase, SteppeChase.Phase.JUMP)
+	assert_signal_emitted(story.chase, "jumped")
+	var from: Vector3 = story.chase._jump_from
+	for ahead: float in [0.0, 10.0, 25.0]:
+		var over: float = (player.global_position.x + ahead - from.x) / (story.chase.lands_at.x - from.x)
+		assert_gt(SteppeChase.arc(from, story.chase.lands_at, over).y - 6.6, 3.5, "over a rider %.0f m further on" % ahead)
+	for step: int in 60:
+		if story.chase.phase != SteppeChase.Phase.JUMP:
+			break
+		story.chase.tick(0.05, [player])
+	assert_signal_emitted(story.chase, "landed")
+	assert_lt(story.cow.global_position.distance_to(story.chase.lands_at), 2.5, "among the herd")
+	assert_gt(story.chase.lands_at.x - story.chase.turn.x, 25.0, "there is room to turn off before her")
+	assert_eq(story.cow.leg_length, Zorka.GIANT_LEGS)
 	assert_gt(story.chase.lamps_burst, 2, "nearly every lamp there bursts")
 	assert_lt(story.chase.lamps_burst, story.chase.lamp_count())
-	story.chase.tick(0.05, [player])
+	assert_gt((-story.cow.global_basis.z).dot((player.global_position - story.cow.global_position).normalized()), 0.7, "turned to them")
+	story.chase.tick(SteppeChase.LAND_SECONDS + 0.05, [player])
 	assert_true(story.cow.is_in_tentacle_form())
 	assert_eq(story.chase.phase, SteppeChase.Phase.RUN, "and she comes for them")
 
@@ -231,7 +238,7 @@ func test_a_retry_puts_back_the_bikes_the_herd_the_lamps_and_her_own_legs() -> v
 	assert_eq(parked, 4, "the bikes are back at the parking place")
 
 
-## Every third cow she throws is dead: it stays down, for a peer who joins as well, until a retry.
+## Every second cow she throws is dead: it stays down, for a peer who joins as well, until a retry.
 func test_some_of_the_cows_she_throws_stay_dead() -> void:
 	var story: SteppeStory = _story()
 	story.scatter.remember()

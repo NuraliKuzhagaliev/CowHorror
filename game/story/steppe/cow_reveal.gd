@@ -1,16 +1,22 @@
 class_name CowReveal
 extends Node
-## Chapter 1: she stands on the road behind the bikes, under a street lamp (docs/story/SCRIPT_2026-12-22.md, stage 4).
-## The fog parts round her, nobody can look away, and before their eyes her red claws grow to five metres (stage 4.5).
+## Chapter 1, scene 10 (docs/story/SCRIPT_CH1_2026-12-25.md): a moo behind them on the road, and nobody can look away or
+## walk. Out of the dark an ordinary cow comes under the street lamp and stands there. Then, with the crack of bones,
+## four red claws grow out of her back (stage 4 to 4.5).
 ## The host runs the clock (`tick`); every peer gets the fog, the held look, her body and the sounds by RPC.
 
 signal finished
+## Host: she stands there, an ordinary cow.
+signal stood
 
 const THUNDER: String = "res://assets/audio/map_v15/thunder_far.wav"
 const CREAK: String = "res://assets/audio/map_v15/bridge_creak.wav"
 const FOG_SECONDS: float = 1.6
 ## From the beginning: her claws grow, and it is over.
-const GROW_AT: float = 2.4
+const GROW_AT: float = 3.0
+## She comes these last metres into the light, and somebody finds words for it.
+const STEPS_IN: float = 5.0
+const WORDS_AT: float = 1.6
 const OVER_AT: float = 5.4
 const GROW_SECONDS: float = 1.8
 ## The view narrows to this on her (degrees): she stands thirty metres off.
@@ -39,6 +45,7 @@ var _stand: Vector3
 var _gaze: Vector3
 var _eyes: Vector3
 var _grown: bool = false
+var _has_stood: bool = false
 var _lamp: SpotLight3D
 var _glow: OmniLight3D
 
@@ -89,10 +96,12 @@ func begin() -> void:
 	is_running = true
 	clock = 0.0
 	_grown = false
-	_show_her()
+	_has_stood = false
+	_show_her(false)
+	_hold_feet.rpc(true)
 	_fog.clear_to(RoadFog.CLEAR_COW, FOG_SECONDS)
 	_look.hold_on(_eyes, OVER_AT, VIEW)
-	_narrator.cue(THUNDER, _stand + Vector3.UP * 4.0, 14.0, 1.0, 300.0)
+	_narrator.cue(StoryNarrator.MOO, _stand + Vector3.UP * 2.0, 14.0, 0.72, 300.0)
 
 
 ## Host, every tick of the story from `begin` until the chase.
@@ -101,8 +110,14 @@ func tick(delta: float) -> void:
 	if not is_running:
 		return
 	clock += delta
+	if clock >= WORDS_AT and not _has_stood:
+		_has_stood = true
+		stood.emit()
 	if clock >= GROW_AT and not _grown:
 		_grown = true
+		_cow.combat_enabled = true
+		_cow.set_combat(true, false)
+		_narrator.cue(THUNDER, _stand + Vector3.UP * 4.0, 14.0, 1.0, 300.0)
 		_cow.set_leg_length(Zorka.GIANT_LEGS, GROW_SECONDS)
 		_cow.voice.speak(&"cow_roar")
 		_narrator.cue(CREAK, _stand + Vector3.UP * 3.0, 12.0, 0.7, 160.0)
@@ -110,6 +125,7 @@ func tick(delta: float) -> void:
 	if clock >= OVER_AT:
 		is_running = false
 		is_done = true
+		_hold_feet.rpc(false)
 		finished.emit()
 
 
@@ -118,7 +134,7 @@ func show_done() -> void:
 	is_running = false
 	is_done = true
 	_grown = true
-	_show_her()
+	_show_her(true)
 	_cow.set_leg_length(Zorka.GIANT_LEGS)
 	_fog.clear_to(RoadFog.CLEAR_COW, 0.0)
 
@@ -126,16 +142,22 @@ func show_done() -> void:
 ## Host: she stays where she is and what she is until the chase takes her.
 func keep_her() -> void:
 	if (is_running or is_done) and _cow.visible:
+		if not _grown:
+			_cow.drive_to(_stand, 1.3)
+			return
 		_cow.drive_to(_cow.global_position, RESTLESS)
 		if not _cow.is_in_tentacle_form():
 			_cow.set_combat(true, false)
 
 
-func _show_her() -> void:
-	_stage.cut_to(_stand, _gaze)
+func _show_her(is_grown: bool) -> void:
+	var back: Vector3 = ((_stand - _gaze) * Vector3(1.0, 0.0, 1.0)).normalized() * STEPS_IN
+	_stage.cut_to(_stand if is_grown else _stand + back, _gaze)
 	_stage.let_go()
-	_cow.combat_enabled = true
-	_cow.set_combat(true, false)
+	_cow.combat_enabled = is_grown
+	_cow.set_combat(is_grown, false)
+	if not is_grown:
+		_cow.set_leg_length(0.0)
 	_apply_light.rpc(true)
 
 
@@ -162,3 +184,15 @@ func _apply_shake() -> void:
 		if player.is_multiplayer_authority():
 			var near: float = 1.0 - clampf(player.global_position.distance_to(_stand) / SHAKE_REACH, 0.0, 1.0)
 			player.shake(SHAKE * near)
+
+
+## Every peer: its own player stays where they are while she changes.
+@rpc("authority", "call_local", "reliable")
+func _hold_feet(on: bool) -> void:
+	for player: Player in Graybox.players(get_tree()):
+		if player.is_multiplayer_authority():
+			player.feet_locked = on
+
+
+func _exit_tree() -> void:
+	_hold_feet(false)

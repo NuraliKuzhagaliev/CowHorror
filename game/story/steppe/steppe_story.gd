@@ -211,12 +211,15 @@ func _ready() -> void:
 	leash = FogLeash.create(_level, _marks["marker_bikes_parked"], TRUNK, _marks["marker_group_wait"])
 	reveal = CowReveal.create(self, cow, stage, fog, LookLock.create(_level), narrator, _steppe)
 	reveal.finished.connect(_on_revealed)
+	reveal.stood.connect(func() -> void: talk.play(ChapterOneTalks.A_COW, _marks["marker_bikes_parked"]))
 	_build_loss()
 	_build_herd()
 	scatter = HerdScatter.create(self, cow, stage, herd)
 	chase = SteppeChase.create(self, cow, stage, scatter, narrator, _steppe)
 	chase.fog = fog
 	chase.caught.connect(_on_chase_caught)
+	chase.jumped.connect(func() -> void: talk.play(ChapterOneTalks.JUMPED, _marks["trigger_herd_warn"]))
+	chase.landed.connect(func() -> void: talk.play(ChapterOneTalks.TURN_RIGHT, _marks["trigger_herd_warn"]))
 	_retry_at = _marks["marker_group_wait"]
 
 
@@ -805,9 +808,9 @@ func _walk(team: Array[Player], delta: float) -> void:
 		return
 	if chase.is_on():
 		chase.tick(delta, team)
-	if not _warned and _any_within(team, _marks["trigger_herd_warn"], TRIGGER_REACH * 3.0):
+	if not _warned and chase.lamps_burst > 0:
 		_warned = true
-		talk.play(ChapterOneTalks.TURN_RIGHT, _marks["trigger_herd_warn"])
+		talk.play(ChapterOneTalks.BEHIND, _marks["marker_bikes_parked"])
 
 
 ## Through the corn, she behind them. Whoever is at the end is safe from her; the farm begins when all the living are.
