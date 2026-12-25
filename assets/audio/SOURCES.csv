@@ -219,3 +219,19 @@ sfx/vehicles/lighter_flick.wav,own,CowHorror,,2026-12-22,synthesised by tools/ma
 sfx/vehicles/pump_stroke.wav,own,CowHorror,,2026-12-22,synthesised by tools/make_repair_sounds.py
 sfx/dog/dog_whine_1.wav,own,CowHorror,,2026-12-23,synthesised by tools/make_dog_sounds.py
 sfx/dog/dog_whine_2.wav,own,CowHorror,,2026-12-23,synthesised by tools/make_dog_sounds.py
+sfx/ai/gate_ram_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-25,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_v23_sounds.py; trimmed, levelled"
+sfx/ai/gate_ram_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-25,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_v23_sounds.py; trimmed, levelled"
+sfx/ai/gate_burst_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-25,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_v23_sounds.py; trimmed, levelled"
+sfx/ai/wire_spark_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-25,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_v23_sounds.py; trimmed, levelled"
+sfx/ai/wire_spark_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-25,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_v23_sounds.py; trimmed, levelled"
+sfx/ai/cupboard_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-25,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_v23_sounds.py; trimmed, levelled"
+sfx/ai/cupboard_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-25,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_v23_sounds.py; trimmed, levelled"
+sfx/ai/drawer_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-25,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_v23_sounds.py; trimmed, levelled"
+sfx/ai/drawer_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-25,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_v23_sounds.py; trimmed, levelled"
+sfx/ai/bridge_strip_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-25,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_v23_sounds.py; trimmed, levelled"
+sfx/ai/corn_rush_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-25,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_v23_sounds.py; trimmed, levelled"
+sfx/ai/corn_rush_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-25,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_v23_sounds.py; trimmed, levelled"
+sfx/ai/corn_rush_3.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-25,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_v23_sounds.py; trimmed, levelled"
+sfx/ai/bike_pile_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-25,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_v23_sounds.py; trimmed, levelled"
+sfx/ai/toilet_claws_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-25,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_v23_sounds.py; trimmed, levelled"
+sfx/ai/under_map_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-25,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_v23_sounds.py; trimmed, levelled"
