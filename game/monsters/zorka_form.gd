@@ -150,6 +150,8 @@ func part(mesh_name: String) -> MeshInstance3D:
 func _process(delta: float) -> void:
 	_measure_speed(delta)
 	_advance_decay(delta)
+	if _leg_growth != null:
+		(_models[ZorkaClips.Kind.SPIDER] as Node3D).position.y = _leg_growth.lift()
 	if _transforming or (is_combat() and decay_time < ZorkaCombat.TOTAL and decay_time >= ZorkaCombat.LEGS_START):
 		return
 	if _one_shot != "":

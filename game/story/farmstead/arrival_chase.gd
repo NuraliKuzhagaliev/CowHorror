@@ -119,6 +119,7 @@ func _place(behind: Array[Player]) -> bool:
 		for body: Node in _hunters.get_parent().find_children(edge, "StaticBody3D", true, false):
 			_hunters.cow.add_collision_exception_with(body)
 	_hunters.stage.cut_to(at, behind[0].global_position)
+	_on_long_legs(true)
 	return true
 
 
@@ -172,6 +173,21 @@ static func pace(gap: float) -> float:
 	return clampf(remap(gap, KEEPS, KEEPS + 8.0, CREEP, FarmHunters.COW_SPEED), CREEP, FarmHunters.COW_SPEED)
 
 
+## The same body as on the steppe road: high up on the five metre legs. Once nobody sees her any more she is the cow of
+## the farm again.
+func _on_long_legs(on: bool) -> void:
+	var cow: N1Zorka = _hunters.cow
+	if on:
+		cow.combat_enabled = true
+		cow.set_combat(true, false)
+		cow.set_leg_length(Zorka.GIANT_LEGS, 0.05)
+	elif cow.visible:
+		cow.visibility_changed.connect(_on_long_legs.bind(false), CONNECT_ONE_SHOT)
+	else:
+		cow.set_leg_length(0.0, 0.05)
+		cow.set_combat(false, false)
+
+
 func _go_off() -> void:
 	_hunters.stage.leave()
 	_enter(State.LEAVING)
@@ -179,4 +195,6 @@ func _go_off() -> void:
 
 func _enter(next: State) -> void:
 	state = next
+	if next == State.LEAVING:
+		_on_long_legs(false)
 	_clock = 0.0

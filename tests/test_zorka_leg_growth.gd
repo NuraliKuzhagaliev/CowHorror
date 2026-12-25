@@ -72,3 +72,41 @@ func test_the_host_gives_every_peer_the_long_legs() -> void:
 	assert_eq(cow.form.leg_length, Zorka.GIANT_LEGS)
 	cow._apply_leg_length(-3.0)
 	assert_eq(cow.leg_length, Zorka.GIANT_LEGS, "nonsense from the wire is ignored")
+
+
+## Height over the ground of the tip of each claw as drawn this frame, and of her body.
+func _heights(skeleton: Skeleton3D) -> Array[float]:
+	var out: Array[float] = []
+	for leg: Array in ZorkaLegGrowth.LEGS:
+		var claw: Transform3D = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(str(leg[2])))
+		out.append((claw.origin + claw.basis.y * ZorkaLegGrowth.CLAW_LENGTH).y)
+	out.append((skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(str(ZorkaLegGrowth.LEGS[0][0])))).origin.y)
+	return out
+
+
+## The owner, 2026-12-25: she stands on the five metre legs, she does not wear them on her sides.
+func test_she_stands_on_them_high_over_the_ground() -> void:
+	var form: ZorkaForm = _form_in_tentacles()
+	form.set_leg_length(Zorka.GIANT_LEGS, 0.1)
+	await wait_seconds(ZorkaLegGrowth.STOOP_SECONDS + 0.3)
+	var skeleton: Skeleton3D = form.find_child("LegGrowth", true, false).get_parent() as Skeleton3D
+	var out: Array[float] = []
+	skeleton.skeleton_updated.connect(func() -> void: out.assign(_heights(skeleton)), CONNECT_ONE_SHOT)
+	await wait_process_frames(2)
+	for leg: int in 4:
+		assert_between(out[leg], -0.25, 0.35, "claw %d is on the ground" % leg)
+	assert_almost_eq(out[4], Zorka.GIANT_LEGS * ZorkaLegGrowth.ROOT_HEIGHT, 0.5, "her body hangs four metres up")
+
+
+func test_she_comes_down_to_whom_she_has_caught() -> void:
+	var form: ZorkaForm = _form_in_tentacles()
+	form.set_leg_length(Zorka.GIANT_LEGS, 0.1)
+	await wait_seconds(ZorkaLegGrowth.STOOP_SECONDS + 0.3)
+	var growth: ZorkaLegGrowth = form.find_child("LegGrowth", true, false) as ZorkaLegGrowth
+	assert_gt(growth.lift(), 1.5)
+	var pose: KillCowPose = KillCowPose.take(growth.get_skeleton())
+	await wait_seconds(ZorkaLegGrowth.STOOP_SECONDS + 0.2)
+	assert_almost_eq(growth.lift(), 0.0, 0.01)
+	pose.detach()
+	await wait_seconds(ZorkaLegGrowth.STOOP_SECONDS + 0.2)
+	assert_gt(growth.lift(), 1.5, "and up again after the others")
