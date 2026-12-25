@@ -73,9 +73,9 @@ const HEAD_START: float = 14.0
 const CLOSE: float = 10.0
 const TRIGGER_REACH: float = 3.5
 const CORN_HALF_WIDTH: float = 45.0
-## The farm begins at the very end of the corn: at this marker, when the first has been here so long and all the living are
-## there. One who does not come is brought along (`TeamPatience`); she takes whoever dawdles.
-const FARM_MARK: String = "trigger_load_farm"
+## The farm's level begins in the middle of the field: at this marker, when the first has been here so long and all the
+## living are there. One who does not come is brought along (`TeamPatience`); she takes whoever dawdles.
+const FARM_MARK: String = "path_field_guide_20"
 const FARM_REACH: float = 9.0
 const FARM_AFTER: float = 1.0
 ## She pushes through the corn behind them when they come there, so far back.
@@ -835,7 +835,7 @@ func _field(team: Array[Player], delta: float) -> void:
 		_farm_clock += delta
 	if _farm_clock > 0.0 and not _field_said:
 		_field_said = true
-		narrator.cue("ai:corn_stalker", mark - _level.get(&"exit_travel") as Vector3 * (FARM_REACH + FARM_COW_BEHIND), 6.0, 1.0, 60.0)
+		narrator.cue("ai:corn_stalker", mark + Vector3.FORWARD * (FARM_REACH + FARM_COW_BEHIND), 6.0, 1.0, 60.0)
 	if _farm_clock >= FARM_AFTER and _patience.wait_for(team, late, delta):
 		_enter(Phase.DONE)
 		_let_her_go()

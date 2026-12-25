@@ -72,13 +72,23 @@ func _steppe() -> void:
 	var start: Vector3 = _mark("spawn_loc03")
 	await _shot("st1_B_arrive", start + Vector3(0.0, SADDLE, 0.0), start + Vector3(30.0, 1.2, 0.0))
 	await _shot("st2_S_back", start + Vector3(0.0, STANDING, 0.0), start + Vector3(-30.0, 1.4, 0.0))
-	var last: Vector3 = _mark("path_field_guide_06")
-	var out: Vector3 = _mark("marker_field_to_farm")
-	var way: Vector3 = ((out - last) * Vector3(1.0, 0.0, 1.0)).normalized()
-	print("FIELD last ", last, " out ", out, " way ", way)
-	await _shot("st3_S_field_before", out - way * 12.0 + Vector3.UP * STANDING, out + Vector3.UP * 1.4)
-	await _shot("st4_S_field_end", out + Vector3.UP * STANDING, out + way * 20.0 + Vector3.UP * 1.4)
-	await _shot("st5_S_field_back", out + Vector3.UP * STANDING, out - way * 20.0 + Vector3.UP * 1.4)
+	await _field("st", FieldJoin.TO_FARM.affine_inverse())
+
+
+## The same places of the field in either level (x, z of the farm's map; where one looks): before, at and after the cut.
+func _field(prefix: String, to_level: Transform3D) -> void:
+	var at: Array[Vector3] = [Vector3(78.0, 0.0, 285.0), Vector3(78.0, 0.0, 262.0), Vector3(79.0, 0.0, 240.0)]
+	for index: int in at.size():
+		var eye: Vector3 = _on_ground(to_level * at[index]) + Vector3.UP * SADDLE
+		for way: Array in [["ahead", Vector3(0.0, 0.0, -20.0)], ["back", Vector3(0.0, 0.0, 20.0)], ["left", Vector3(-20.0, 0.0, -6.0)], ["right", Vector3(20.0, 0.0, -6.0)]]:
+			await _shot("%s_field%d_%s" % [prefix, index, way[0]], eye, eye + to_level.basis * (way[1] as Vector3))
+		await _shot("%s_field%d_high" % [prefix, index], eye + Vector3.UP * 5.0, eye + to_level.basis * Vector3(0.0, 0.0, -40.0))
+
+
+func _on_ground(at: Vector3) -> Vector3:
+	var hit: Dictionary = _level.get_world_3d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters3D.create(at + Vector3.UP * 8.0, at + Vector3.DOWN * 8.0, 1))
+	return hit["position"] as Vector3 if not hit.is_empty() else at
 
 
 func _farm() -> void:
@@ -86,6 +96,7 @@ func _farm() -> void:
 	await _shot("fa1_S_arrive", start + Vector3.UP * STANDING, start + Vector3(0.0, 1.4, -20.0))
 	await _shot("fa2_S_back", start + Vector3.UP * STANDING, start + Vector3(0.0, 1.4, 20.0))
 	await _shot("fa3_S_left", start + Vector3.UP * STANDING, start + Vector3(-20.0, 1.4, -6.0))
+	await _field("fa", Transform3D.IDENTITY)
 
 
 func _mark(name_of: String) -> Vector3:

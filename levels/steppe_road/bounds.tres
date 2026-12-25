@@ -4,6 +4,6 @@
 
 [resource]
 script = ExtResource("1")
-outline = PackedVector2Array(-372, -70, 440, -70, 440, 315, -372, 315)
+outline = PackedVector2Array(-372, -70, 440, -70, 440, 400, 240, 400, 240, 315, -372, 315)
 kill_y = -13.0
 edge_warning = 0.0

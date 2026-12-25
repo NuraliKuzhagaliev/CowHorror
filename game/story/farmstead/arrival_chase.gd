@@ -16,6 +16,8 @@ const PATH: Array[String] = ["path_cow_arrive_01", "path_cow_arrive_02", "path_c
 const BEHIND: float = 17.0
 ## The invisible walls behind the start end the map for players; she comes out of the steppe through them.
 const EDGES: Array[String] = ["env_farm_bounds", "Walls"]
+## The last stretch before the fence is hers: she is not here before the last of them has come so far (z).
+const FIELD_ENDS: float = 112.0
 const SETS_OUT_AFTER: float = 9.0
 const MOVED: float = 4.0
 ## She closes up at a run to this distance; nearer than that she only creeps, and this near she waits.
@@ -99,6 +101,9 @@ func _wait(team: Array[Player], behind: Array[Player]) -> void:
 		state = State.DONE
 		return
 	if not _is_placed:
+		if _last_z(behind) > FIELD_ENDS:
+			return
+		_clock = 0.0
 		_start = _last_z(team)
 		_is_placed = _place(behind)
 		return
