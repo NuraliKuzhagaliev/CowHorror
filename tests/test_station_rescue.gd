@@ -51,7 +51,7 @@ func test_nobody_stays_locked_out() -> void:
 	_player.global_position = _model(1577.0, -94.5)
 	assert_true(await _until(func() -> bool: return _story.phase == RiversideStory.Phase.PAID, RiversideStory.OUTSIDE_LIMIT + 2.0))
 	assert_false(_story.shop_door.is_locked)
-	assert_eq(_shop.ledger.purse, ShopGoods.START_PURSE - 100)
+	assert_eq(_shop.ledger.purse, ShopGoods.purse_for(1) - 100)
 	assert_not_null(_tape(), "he has brought them the tape")
 	assert_eq(_story.narrator.heard.back(), "FR_I_PAY", "his line stays on the screen")
 	assert_true(await _until(func() -> bool: return _story.narrator.heard.back() == "S4_ROAD", RiversideStory.READ_SECONDS + 1.0),

@@ -1,7 +1,7 @@
 class_name AzsShop
 extends Node3D
 ## The shop of the petrol station on the riverside map (the owner's script of 2026-12-25). The
-## goods of ShopGoods lie on the shelves; E takes one, and it is on the team's bill (ShopLedger). The bill is paid at
+## goods of ShopGoods stand in their boxes (ShopShelf); E takes one, and it is on the team's bill (ShopLedger). The bill is paid at
 ## the till from the team's one purse, once somebody is there to take the money (`open_till`): coming up to the counter
 ## opens the till's menu (ShopMenu). What has not been paid for never leaves the shop: outside it is found back on its
 ## shelf. The host keeps the book, checks every request and sends the book to everybody. The goods themselves are
@@ -10,31 +10,18 @@ extends Node3D
 
 ## Host: the whole bill has been paid.
 signal paid(player: Player)
-## Host: somebody has read a note in the shop (`NOTES`).
-signal note_read(title_key: String, player: Player)
 
 ## Where the customer stands at the counter (model coordinates, flat), and how near opens the menu.
 const COUNTER_SPOT: Vector3 = Vector3(1580.6, 9.2, -100.35)
 const MENU_REACH: float = 1.5
 ## A request at the till counts only this near the counter (the host's check).
 const PAY_REACH: float = 2.5
-## Each good's place: the surface it lies on (model coordinates, the artist's `pickup_azs_*` where he has one), the way
-## its row runs, and the size of the box E aims at (along the row, up, across).
-const SHELVES: Dictionary[int, Array] = {
-	ShopGoods.Good.CHOCOLATE: [Vector3(1580.3, 10.18, -99.6), Vector3.RIGHT, Vector3(0.48, 0.08, 0.16)],
-	ShopGoods.Good.ENERGY: [Vector3(1575.8, 10.26, -106.16), Vector3.RIGHT, Vector3(0.34, 0.2, 0.16)],
-	# On the shelves in the middle of the hall, seen from the counter's side.
-	ShopGoods.Good.DOG_FOOD: [Vector3(1573.1, 10.8, -100.64), Vector3.FORWARD, Vector3(0.5, 0.26, 0.16)],
-	ShopGoods.Good.WATER: [Vector3(1576.4, 10.26, -106.23), Vector3.RIGHT, Vector3(0.44, 0.26, 0.2)],
-	ShopGoods.Good.TAPE: [Vector3(1575.72, 10.8, -101.05), Vector3.FORWARD, Vector3(0.36, 0.14, 0.14)],
-	ShopGoods.Good.FLASHLIGHT: [Vector3(1583.04, 10.18, -99.12), Vector3.RIGHT, Vector3(0.36, 0.1, 0.24)],
-}
-## The artist's own copies of the goods (`pickup_azs_*`): ours lie there instead. His notes stay, they are read where
-## they are: mesh name -> title and text of the note.
-const PICKUPS: String = "pickup_azs_*"
-const NOTES: Dictionary[String, Array] = {
-	"pickup_azs_note_cashier": ["ITEM_NOTE_CASHIER", "ITEM_TEXT_NOTE_CASHIER"],
-	"pickup_azs_note_missing": ["ITEM_NOTE_MISSING", "ITEM_TEXT_NOTE_MISSING"],
+## The artist's word for each good: its box is `item_box_azs_<word>`. Water and energy drinks stand behind the third door
+## of the fridge (RiversideKit hangs it). His other boxes (candy, chips, juice, noodles, soda, lighters) are not for sale.
+const BOXES: Dictionary[int, String] = {
+	ShopGoods.Good.CHOCOLATE: "bar", ShopGoods.Good.ENERGY: "energy", ShopGoods.Good.DOG_FOOD: "dogfood",
+	ShopGoods.Good.WATER: "water", ShopGoods.Good.TAPE: "tape", ShopGoods.Good.FLASHLIGHT: "flashlight",
+	ShopGoods.Good.KURT: "kurt",
 }
 ## The inside of the shop in its own frame (YardProps.shop_frame): x along its front, y up, z out of the door.
 const INSIDE: AABB = AABB(Vector3(-7.4, -1.0, -4.9), Vector3(14.8, 5.0, 9.8))
@@ -74,48 +61,20 @@ func _ready() -> void:
 	add_to_group(&"stateful")
 	for good: int in ShopGoods.ALL:
 		_build_good(good)
-	for node: Node in get_parent().find_children(PICKUPS, "MeshInstance3D", true, false):
-		if NOTES.has(String(node.name)):
-			_build_note(node as MeshInstance3D)
-		else:
-			(node as MeshInstance3D).visible = false
 	multiplayer.peer_connected.connect(_send_book)
 	_show_book.call_deferred()
 
 
 func _build_good(good: int) -> void:
-	var spec: Array = SHELVES[good]
-	var surface: Vector3 = spec[0]
-	var size: Vector3 = spec[2]
-	var shelf: ShopShelf = ShopShelf.build(self, good, surface + Vector3.UP * size.y / 2.0, spec[1] as Vector3, size, ShopGoods.STOCK[good as ShopGoods.Good])
+	var shelf: ShopShelf = ShopShelf.build(get_parent() as Node3D, self, good, BOXES[good])
 	shelf.get_node(^"Interactable").set(&"prompt_key", "SHOP_TAKE_%d" % good)
 	shelf.take_requested.connect(take.bind(good))
 	shelves[good] = shelf
 	var pool: Array[WorldItem] = []
 	var data: ItemData = ShopGoods.data(good)
 	for index: int in ShopGoods.STOCK[good as ShopGoods.Good]:
-		pool.append(Graybox.item(self, "Stock%d_%d" % [good, index], data, surface + Vector3.UP * (data.size.y / 2.0 + 0.01)))
+		pool.append(Graybox.item(self, "Stock%d_%d" % [good, index], data, shelf.position + Vector3.UP * (data.size.y / 2.0 + 0.01)))
 	_pools[good] = pool
-
-
-## The artist's sheet of paper can be read where it hangs or stands.
-func _build_note(sheet: MeshInstance3D) -> void:
-	var note: NoteSheet = NoteSheet.new()
-	note.name = String(sheet.name).trim_prefix("pickup_azs_").to_pascal_case()
-	note.title_key = NOTES[String(sheet.name)][0]
-	note.text_key = NOTES[String(sheet.name)][1]
-	note.collision_layer = WorldItem.LAYER
-	note.collision_mask = 0
-	var box: BoxShape3D = BoxShape3D.new()
-	box.size = sheet.get_aabb().size.max(Vector3(0.18, 0.18, 0.08))
-	var shape: CollisionShape3D = CollisionShape3D.new()
-	shape.shape = box
-	shape.position = sheet.get_aabb().get_center()
-	note.add_child(shape)
-	Graybox.add_interactable(note, "PROMPT_READ")
-	add_child(note)
-	note.was_read.connect(func(player: Player) -> void: note_read.emit(note.title_key, player))
-	note.global_transform = sheet.global_transform.orthonormalized()
 
 
 func _physics_process(delta: float) -> void:
@@ -125,6 +84,9 @@ func _physics_process(delta: float) -> void:
 	if _watch_clock <= 0.0:
 		_watch_clock = WATCH_EVERY
 		_watch_the_door()
+		# Somebody may still join: the purse is theirs too until something is paid for.
+		if ledger.fit_purse(get_tree().get_nodes_in_group(&"players").size()):
+			_publish()
 
 
 func _process(_delta: float) -> void:
@@ -324,7 +286,7 @@ func _watch_the_door() -> void:
 			if ledger.where(slot, index) != ShopLedger.Where.UNPAID:
 				continue
 			# Eaten between the shelves once the cashier is there: he takes the money for it at once.
-			if is_till_open and ledger.purse < ShopGoods.START_PURSE and item.state == WorldItem.State.CONSUMED:
+			if is_till_open and ledger.has_paid() and item.state == WorldItem.State.CONSUMED:
 				ledger.charge(slot, index)
 				changed = true
 				continue
@@ -369,9 +331,10 @@ func _show_book() -> void:
 		var pool: Array = _pools[good]
 		for index: int in pool.size():
 			var item: WorldItem = pool[index] as WorldItem
+			var is_here: bool = ledger.where(slot, index) == ShopLedger.Where.SHELF
+			shelves[good].show_piece(index, is_here)
 			if is_instance_valid(item):
-				item.set_dormant(ledger.where(slot, index) == ShopLedger.Where.SHELF)
-		shelves[good].show_count(ledger.on_shelf(slot))
+				item.set_dormant(is_here)
 
 
 func get_state() -> Dictionary:

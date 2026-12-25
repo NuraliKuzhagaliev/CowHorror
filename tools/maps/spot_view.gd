@@ -1,6 +1,6 @@
 extends Node
 ## Frames of the riverside level from given places (not shipped), by the light of the game or with a lamp at the camera.
-## godot --path . --resolution 960x540 res://tools/maps/spot_view.tscn -- OUT_PREFIX [night=1] [lamp=2.0] [till=1] [bridge=3:60]
+## godot --path . --resolution 960x540 res://tools/maps/spot_view.tscn -- OUT_PREFIX [night=1] [lamp=2.0] [till=1] [bridge=3:60] [open=Fridge3] [take=GOOD:COUNT]
 ##   NAME|x,y,z|x,y,z ...     the eye and what it looks at, model coordinates
 
 const LEVEL: PackedScene = preload("res://levels/riverside_road/riverside_road.tscn")
@@ -40,6 +40,16 @@ func _ready() -> void:
 			level.set_night(true)
 		elif arg == "till=1":
 			level.story.scare.skip()
+		elif arg.begins_with("open="):
+			(level.get_node(NodePath("RiversideFar/" + arg.trim_prefix("open="))) as Door).swing(true, Vector3.ZERO, 0.0)
+		elif arg.begins_with("take="):
+			var pick: PackedStringArray = arg.trim_prefix("take=").split(":")
+			for number: int in int(pick[1]):
+				level.shop.ledger.purse = 5000
+				level.shop.take(player, int(pick[0]))
+				if player.inventory.held_item() != null:
+					player.inventory.held_item().use_up()
+				await get_tree().create_timer(0.1).timeout
 		elif arg.begins_with("lamp="):
 			lamp.light_energy = float(arg.trim_prefix("lamp="))
 		elif arg.begins_with("bridge="):

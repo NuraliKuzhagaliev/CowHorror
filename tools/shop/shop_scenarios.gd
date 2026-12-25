@@ -130,7 +130,7 @@ func shop() -> void:
 	var me: Player = bot.player()
 	var start_money: int = shop_node.ledger.purse
 	bot.log_("character %d starts with %d" % [me.character, start_money])
-	check(start_money == ShopGoods.START_PURSE, "the team starts with one purse")
+	check(start_money == ShopGoods.purse_for(1), "the team starts with one purse")
 	bot.teleport(_in_shop(shop_node, Vector3(1576.5, 9.3, -97.6)))
 	bot.look_at_point(_in_shop(shop_node, Vector3(1574.0, 10.2, -106.0)))
 	await bot.wait(1.0)
@@ -145,7 +145,7 @@ func shop() -> void:
 		check(_goods(me)[good] == basket[good], "took %d of %s (%d)" % [basket[good], bot.tr(ShopGoods.data(good).name_key), _goods(me)[good]])
 		spent += basket[good] * ShopGoods.PRICES[good as ShopGoods.Good]
 	check(shop_node.ledger.bill() == spent, "the bill comes to %d tg" % spent)
-	check(shop_node.shelves[ShopGoods.Good.CHOCOLATE].count == ShopGoods.STOCK[ShopGoods.Good.CHOCOLATE] - 2, "the shelf shows fewer")
+	check(shop_node.ledger.on_shelf(ShopGoods.ALL.find(ShopGoods.Good.CHOCOLATE)) == ShopGoods.STOCK[ShopGoods.Good.CHOCOLATE] - 2, "the shelf shows fewer")
 	check(not is_instance_valid(shop_node.menu), "nobody at the till, no menu")
 	await _till_is_open(shop_node)
 	bot.teleport(_in_shop(shop_node, Vector3(1578.4, 9.3, -98.3)))
@@ -215,7 +215,7 @@ func shop_more() -> void:
 	var shop_node: AzsShop = await _to_riverside()
 	var me: Player = bot.player()
 	# A test aid: enough money for one of each new thing (the till itself is what is checked).
-	shop_node.ledger.purse = ShopGoods.START_PURSE
+	shop_node.ledger.purse = ShopGoods.purse_for(1)
 	var wanted: Array[int] = [ShopGoods.Good.SEEDS, ShopGoods.Good.FIRECRACKER, ShopGoods.Good.DOG_FOOD, ShopGoods.Good.FLARE, ShopGoods.Good.TAPE]
 	# The new shelves, seen from the shop floor.
 	bot.teleport(_in_shop(shop_node, Vector3(1578.4, 9.3, -100.6)))
@@ -247,7 +247,7 @@ func shop_more() -> void:
 	check(Rect2(Vector2.ZERO, view).encloses(panel.get_global_rect()), "the whole menu fits the screen")
 	check(_press_pay(shop_node.menu), "Pay is pressed")
 	await bot.wait(0.8)
-	check(shop_node.ledger.purse == ShopGoods.START_PURSE - price, "the host took %d tg" % price)
+	check(shop_node.ledger.purse == ShopGoods.purse_for(1) - price, "the host took %d tg" % price)
 	# Seeds: a little fear off at once, and a while of less fear.
 	var stress: StressDirector = StressDirector.current
 	stress.forced_active = true

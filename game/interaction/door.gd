@@ -34,6 +34,10 @@ const GROUP: StringName = &"doors"
 ## What a hand takes this door by. Doors hung from a map get theirs from MapDoors.
 @export var handles: DoorHandle.Kind = DoorHandle.Kind.LEVER
 
+## A door that swings only one way, wherever one stands (a fridge): 1 to the side of its -Z, -1 to its +Z, 0 away from
+## whoever opens it. Nobody runs such a door open.
+@export_range(-1, 1) var swings_only: int = 0
+
 var is_open: bool = false
 
 var _tween: Tween
@@ -72,7 +76,7 @@ func add_handles(at: Vector3, front: float, back: float) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if is_open or is_locked or (_tween != null and _tween.is_running()):
+	if is_open or is_locked or swings_only != 0 or (_tween != null and _tween.is_running()):
 		return
 	for body: Node3D in _slam_zone.get_overlapping_bodies():
 		var player: Player = body as Player
@@ -274,6 +278,8 @@ func _set_open(player: Player, seconds: float) -> void:
 
 func _open_away_from(point: Vector3, seconds: float, by_hand: bool = false) -> void:
 	var side: float = signf(_to_closed_space(point).z)
+	if swings_only != 0:
+		side = swings_only
 	var angle: float = _closed_angle + OPEN_ANGLE * (side if side != 0.0 else 1.0)
 	_apply_state.rpc(true, angle, seconds, by_hand)
 	var is_slam: bool = is_equal_approx(seconds, SLAM_SECONDS)

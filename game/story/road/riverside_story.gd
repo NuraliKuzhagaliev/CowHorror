@@ -78,6 +78,9 @@ const AT_DOOR_INDEX: int = 4
 ## Where the senior man stands behind the counter (model coordinates), turned to the customer's side of it.
 const CASHIER_AT: Vector3 = Vector3(1582.8, 9.19, -99.98)
 const CASHIER_YAW: float = -1.718
+## The newspaper on the counter (paper_news_02), with the smeared notice about the cow; read from this near.
+const PAPER_AT: Vector3 = Vector3(1581.55, 10.18, -99.92)
+const PAPER_REACH: float = 1.5
 ## The toilet room in model coordinates (x and z): the artist's 2.7 x 2.9 m room in the far left corner of the hall.
 const TOILET: Rect2 = Rect2(1570.9, -107.5, 3.0, 3.1)
 ## Back to the bridge, over it on foot, and on down the road to the time skip (model coordinates).
@@ -304,7 +307,6 @@ func open_shop(goods: AzsShop, entrance: Door) -> void:
 	scare.revealed.connect(_on_cashier_revealed)
 	scare.at_counter.connect(_on_cashier_at_counter)
 	shop.paid.connect(func(_player: Player) -> void: _on_paid())
-	shop.note_read.connect(_on_note_read)
 
 
 func _on_peer(peer_id: int) -> void:
@@ -812,6 +814,7 @@ func _shopping(team: Array[Player], delta: float) -> void:
 	if not _is_smart_said and shop.ledger.bill() > 0:
 		_is_smart_said = true
 		talk.add(ChapterOneTalks.SMART)
+	_mind_the_paper(team)
 	var is_taken: bool = shop.ledger.has_tape()
 	if is_taken and not _is_tape_seen:
 		_is_tape_seen = true
@@ -1034,10 +1037,17 @@ func _go_out() -> void:
 		talk.play(ChapterOneTalks.DOG_FOOD, friend.global_position)
 
 
-## Host: the notice on the glass is read: whoever reads it says so.
-func _on_note_read(title_key: String, player: Player) -> void:
-	if title_key == "ITEM_NOTE_MISSING" and talk.is_over() and not narrator.heard.has("S3_FLYER"):
-		talk.play(ChapterOneTalks.FLYER, player.global_position, player.get_multiplayer_authority())
+## Host: whoever stands over the newspaper on the counter reads the notice in it aloud, once.
+func _mind_the_paper(team: Array[Player]) -> void:
+	if not talk.is_over() or narrator.heard.has("S3_FLYER"):
+		return
+	var paper: Vector3 = RiversideKit.to_world(PAPER_AT)
+	for player: Player in team:
+		var way: Vector3 = paper - player.global_position
+		way.y = 0.0
+		if way.length() <= PAPER_REACH and (-player.global_basis.z).dot(way.normalized()) >= LOOK_DOT:
+			talk.play(ChapterOneTalks.FLYER, player.global_position, player.get_multiplayer_authority())
+			return
 
 
 ## Host: the bridge is fenced off until the shop is paid for; whoever goes there first is told why.

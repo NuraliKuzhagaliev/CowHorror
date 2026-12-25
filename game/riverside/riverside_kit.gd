@@ -56,6 +56,8 @@ const CORN_WHOLE: float = 3.5
 const DOORS: Dictionary[String, float] = {
 	"azs_door_wc": 0.0,
 }
+## The doors of the shop's fridge: they swing out into the hall, and hold nobody back while they stand open.
+const FRIDGE_DOORS: String = "open_door_azs_fridge_*"
 ## The artist's invisible walls along the bridge: taken out, whoever steps over its edge falls (MapBoundsConfig.deadly).
 const BRIDGE_SIDE_WALLS: String = "bridge2_walls_edge_*"
 ## Without them one steps off the first metres of the bridge onto the river bank and walks out of the map along it. The
@@ -120,7 +122,16 @@ static func place_far(parent: Node3D) -> Node3D:
 	_open_bridge_sides(holder)
 	for door_name: String in DOORS:
 		MapDoors.hang(holder, door_name, door_name.trim_prefix("azs_").to_pascal_case(), DOORS[door_name])
+	_hang_fridge_doors(holder)
 	return holder
+
+
+static func _hang_fridge_doors(holder: Node3D) -> void:
+	for leaf: Node in holder.find_children(FRIDGE_DOORS, "MeshInstance3D", true, false):
+		var number: String = String(leaf.name).trim_prefix(FRIDGE_DOORS.trim_suffix("*")).get_slice("_", 0)
+		var door: Door = MapDoors.hang(holder, leaf.name, "Fridge" + number, YardProps.SHOP_YAW)
+		door.swings_only = -1
+		(door.get_node(^"Panel") as CollisionObject3D).collision_layer = WorldItem.LAYER
 
 
 static func _place_model(parent: Node3D, scene: PackedScene, holder_name: String) -> Node3D:
