@@ -83,6 +83,19 @@ func _also_loot() -> void:
 		await _shot(shot + "_open", VIEWS["loot"][shot][0], VIEWS["loot"][shot][1])
 
 
+func _also_sparks() -> void:
+	var sparks: WireSparks = _level.get_node(^"WireSparks") as WireSparks
+	for index: int in [2, 3, 6, 7]:
+		var at: Vector3 = sparks.ends[index + 4].global_position
+		_camera.look_at_from_position(at + Vector3(3.5, 1.65 - at.y, 3.5), at)
+		_camera.reset_physics_interpolation()
+		await _wait(0.2)
+		sparks.crack(index + 4)
+		await _wait(0.08)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%sspark_%d.png" % [_prefix, index])
+
+
 func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
 

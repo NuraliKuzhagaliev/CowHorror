@@ -137,15 +137,18 @@ Fixed places, ordinary items (taken for good, back with a checkpoint). What the 
 | torch | the barn: the long table by the south wall |
 | torch | the house: the sofa of the big room |
 | bar | the house: the kitchen table |
-| bar | the garage: the right end of the workbench |
-| bar | the house, upstairs: the bed of the middle room |
-| soda | the house: the kitchen counter by the north wall |
-| soda | the cowshed: the workbench by the south wall, opposite Arman |
-| soda | the hangar: the workbench by the south wall |
 | energy drink | the hay shed: the low bale in the middle |
 | energy drink | the house: the sideboard of the south-west room |
 | energy drink | the slaughterhouse: the left cutting table |
-| energy drink | the house: the table of the north room |
+
+| In furniture (`Openables`, map set v23) | Where |
+|---|---|
+| bar | the garage: the upper shelf of the iron lockers |
+| bar | the house, upstairs: the upper drawer of the nightstand, half open |
+| soda | the house: the fridge, half open |
+| soda | the hangar: the iron lockers by the south wall |
+| soda | the cowshed: the top drawer of the workbench opposite Arman |
+| energy drink | the house: the glass buffet of the north room |
 
 | Hard to get | Where, and why it is hard |
 |---|---|
