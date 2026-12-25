@@ -50,7 +50,8 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
-	layer = 1
+	# Over the drawn world, under the HUD, the loading screen and the cards of the chapters.
+	layer = 0
 	visible = false
 	_build()
 	_light.shone.connect(_on_shone)

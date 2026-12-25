@@ -2661,7 +2661,10 @@ func phone_look() -> void:
 	await bot.tap_key(_key_of(&"phone"))
 	await bot.wait(0.8)
 	_check("phone_reads", me.pocket_light.is_reading)
+	bot.shot("under_the_card")
+	await bot.wait(12.0)
 	bot.shot("home")
+	await bot.wait_for(func() -> bool: return not me.input_locked and not me.feet_locked, 120.0, "the talk of the beginning is over")
 	var from: Vector3 = me.global_position
 	bot.key(&"move_back", true)
 	await bot.wait(1.0)

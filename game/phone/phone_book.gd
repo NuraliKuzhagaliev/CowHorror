@@ -15,7 +15,7 @@ const HERO_NUMBERS: Array[String] = ["262740", "264471", "267305", "269912"]
 ## The case of each hero: silver with a crack, clear pink, worn black, clear aqua.
 const CASES: Array[StringName] = [&"m1", &"f1", &"m2", &"f2"]
 const SNAKE_BEST: Array[int] = [44, 31, 66, 18]
-const DATE: String = "16.08.2006"
+const DATE: String = "18.08.2006"
 
 const PEOPLE: Dictionary[String, String] = {ARMAN: "N1_SPK_ARMAN", MOM: "PHONE_MOM", TAXI: "PHONE_TAXI"}
 ## Who else has a name when they are called.
@@ -75,11 +75,11 @@ static func inbox_of(character: int) -> Array[PhoneMessage]:
 		PhoneMessage.old(ARMAN, "PHONE_SMS_BRIDGE", DATE, "18:05", false),
 		PhoneMessage.old(MOM, "PHONE_SMS_DINNER", DATE, "17:40"),
 		PhoneMessage.old(OPERATOR, "PHONE_SMS_BALANCE", DATE, "09:00"),
-		PhoneMessage.old(ARMAN, "PHONE_SMS_LIGHTS", "15.08.2006", "23:31"),
+		PhoneMessage.old(ARMAN, "PHONE_SMS_LIGHTS", "17.08.2006", "23:31"),
 	]
 	match character:
-		0: mine.append(PhoneMessage.old(HERO_NUMBERS[2], "PHONE_SMS_BRAKES", "15.08.2006", "20:02"))
-		1: mine.append(PhoneMessage.old(HERO_NUMBERS[3], "PHONE_SMS_IF_YOU_GO", "15.08.2006", "21:12"))
-		2: mine.append(PhoneMessage.old(HERO_NUMBERS[0], "PHONE_SMS_SNAKE", "15.08.2006", "20:15"))
-		3: mine.append(PhoneMessage.old(HERO_NUMBERS[1], "PHONE_SMS_BORING", "15.08.2006", "21:20"))
+		0: mine.append(PhoneMessage.old(HERO_NUMBERS[2], "PHONE_SMS_BRAKES", "17.08.2006", "20:02"))
+		1: mine.append(PhoneMessage.old(HERO_NUMBERS[3], "PHONE_SMS_IF_YOU_GO", "17.08.2006", "21:12"))
+		2: mine.append(PhoneMessage.old(HERO_NUMBERS[0], "PHONE_SMS_SNAKE", "17.08.2006", "20:15"))
+		3: mine.append(PhoneMessage.old(HERO_NUMBERS[1], "PHONE_SMS_BORING", "17.08.2006", "21:20"))
 	return mine
