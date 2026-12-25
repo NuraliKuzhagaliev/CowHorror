@@ -101,7 +101,9 @@ func test_the_host_brings_back_a_client_that_left_the_map() -> void:
 	watch_signals(own)
 	own.global_position = Vector3(-6.0, -30.0, 4.0)
 	await wait_seconds(1.5)
-	assert_signal_emitted_with_parameters(own, "message_requested", [MapBounds.MSG_OUT])
+	assert_signal_not_emitted(own, "message_requested")
+	assert_not_null(_client.get_node_or_null(^"Level/UnderMap"), "the one who fell sees it")
+	assert_null(_host.get_node_or_null(^"Level/UnderMap"), "and nobody else")
 	assert_lt(own.global_position.distance_to(Vector3(-6.0, 0.0, 4.0)), 1.0, "the client's own body is back")
 	assert_lt(_player(_host, _client_id).global_position.distance_to(own.global_position), 0.5, "and the host sees it there")
 
