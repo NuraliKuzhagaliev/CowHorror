@@ -323,7 +323,8 @@ func test_another_hunter_does_not_take_them_out_of_his_hand() -> void:
 func test_after_the_neck_a_flare_only_makes_him_drop_the_body() -> void:
 	var choke: FarmChoke = _last_catch(_player)
 	_jump_to(choke, FarmChoke.Stage.SNAP, FarmChoke.SNAP_AT + 0.02)
-	await wait_physics_frames(2)
+	# Drawn frames: the body hangs from his hand only after a pose of his.
+	await wait_process_frames(6)
 	_farmer.on_stunned(3.0)
 	assert_true(_player.is_dead)
 	assert_false(_level.carry.is_on())
