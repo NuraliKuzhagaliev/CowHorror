@@ -14,6 +14,7 @@ ITEM_TEXT_BIKE_PUMP,AIR-FIX. MAX 6 BAR. 1987.,AIR-FIX. ДО 6 БАР. 1987.
 ITEM_TEXT_FLASHLIGHT,NIGHT EYE. One charge only.,NIGHT EYE. Один заряд.
 ITEM_TEXT_FLASHLIGHT_YELLOW,SPARK. One charge only.,SPARK. Один заряд.
 ITEM_TEXT_FLASHLIGHT_ARMY,TK-1978. One charge only.,ТК-1978. Один заряд.
+MSG_LIGHT_BOTH_HANDS,Both hands are full.,Обе руки заняты.
 MSG_TORCH_SHAKE,The beam sinks: hold [%s] to shake the flashlight.,Луч садится: держите [%s] и трясите фонарик.
 ITEM_TEXT_BAR,"STEPPE BAR. Peanuts + caramel, 50 g. Best before 09.2006.","STEPPE BAR. Арахис и карамель, 50 г. Годен до 09.2006."
 ITEM_TEXT_ENERGY,VOLT. Energy 0.33.,VOLT. Энергетик 0.33.

@@ -138,3 +138,30 @@ func test_the_next_level_keeps_the_gas() -> void:
 	_lighter.gas = 0.25
 	var rows: Array = ShopService.pockets_of([_player] as Array[Player])
 	assert_true(rows.has([_player.character, "lighter", 0.25]))
+
+
+func test_nobody_holds_a_light_with_something_heavy_in_both_hands() -> void:
+	_player.pocket_light.shine(PocketLight.Kind.PHONE)
+	assert_eq(_player.pocket_light.kind, PocketLight.Kind.PHONE)
+	_player.inventory.model.heavy = "Battery"
+	_player.pocket_light._process(0.1)
+	assert_eq(_player.pocket_light.kind, PocketLight.Kind.NONE, "it is put away")
+	watch_signals(_player)
+	_player.pocket_light.toggle(PocketLight.Kind.PHONE)
+	_player.flashlight.toggle()
+	_lighter.press()
+	assert_eq(_player.pocket_light.kind, PocketLight.Kind.NONE)
+	assert_false(_player.flashlight.is_on)
+	assert_signal_emitted(_player, "message_requested", "and one is told why")
+	_player.inventory.model.heavy = ""
+	_player.pocket_light.toggle(PocketLight.Kind.PHONE)
+	assert_eq(_player.pocket_light.kind, PocketLight.Kind.PHONE, "the hands are free again")
+
+
+func test_the_beam_goes_out_when_something_heavy_is_taken() -> void:
+	_player.flashlight.set_on(true)
+	assert_true(_player.flashlight.is_on)
+	_player.inventory.model.heavy = "Battery"
+	_player.inventory.changed.emit()
+	assert_false(_player.flashlight.is_on)
+	_player.inventory.model.heavy = ""

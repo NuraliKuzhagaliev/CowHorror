@@ -11,6 +11,7 @@ const NEWCOMER_SECONDS: float = 2.0
 ## Seconds of light from a full charge.
 const BATTERY_SECONDS: float = 270.0
 const MSG_DEAD: String = "MSG_TORCH_DEAD"
+const MSG_BOTH_HANDS: String = "MSG_LIGHT_BOTH_HANDS"
 const MSG_SHAKE: String = "MSG_TORCH_SHAKE"
 const SHAKE_ACTION: StringName = &"reload"
 ## The words about shaking come this many times, then everybody knows.
@@ -117,6 +118,11 @@ func is_in_hand() -> bool:
 	return is_on or _throw_clock >= 0.0
 
 
+## Something heavy takes both hands: nobody holds a light with it (the script of 2026-12-25, scene of the battery).
+func has_no_hand() -> bool:
+	return _player != null and _player.inventory.model.heavy != ""
+
+
 ## The beam has sunk: the reload key shakes it, and rings no bell meanwhile.
 func needs_shaking() -> bool:
 	return is_on and contact.is_sinking
@@ -129,6 +135,9 @@ func toggle() -> void:
 	if is_on:
 		set_on(false)
 		Sfx.play_flat(self, "switch", -8.0)
+		return
+	if has_no_hand():
+		_player.show_message(MSG_BOTH_HANDS)
 		return
 	var torch: WorldItem = _player.inventory.best_torch()
 	if torch == null:
@@ -228,6 +237,9 @@ func _rattle(delta: float) -> void:
 
 ## Every peer: a flashlight that left the hands takes its light with it.
 func _on_carried_changed() -> void:
+	if is_on and is_multiplayer_authority() and has_no_hand():
+		set_on(false)
+		Sfx.play_flat(self, "switch", -8.0)
 	if item == null or (is_instance_valid(item) and _player.inventory.carries(item)):
 		return
 	item = null

@@ -61,7 +61,7 @@ func _process(_delta: float) -> void:
 		shine(Kind.PHONE)
 	if kind == Kind.NONE:
 		return
-	if is_multiplayer_authority() and player.flashlight.locked_off:
+	if is_multiplayer_authority() and (player.flashlight.locked_off or player.flashlight.has_no_hand()):
 		shine(Kind.NONE)
 
 
@@ -85,12 +85,15 @@ func is_shining() -> bool:
 
 ## Owner: lights this one, or puts it out when it burns.
 func toggle(wanted: Kind) -> void:
+	if kind != wanted and player.flashlight.has_no_hand():
+		player.show_message(Flashlight.MSG_BOTH_HANDS)
+		return
 	shine(Kind.NONE if kind == wanted else wanted)
 
 
 ## Owner: one light at a time; a pocket light puts the flashlight out.
 func shine(wanted: Kind) -> void:
-	var next: Kind = Kind.NONE if player.flashlight.locked_off else wanted
+	var next: Kind = Kind.NONE if player.flashlight.locked_off or player.flashlight.has_no_hand() else wanted
 	if next == Kind.LIGHTER and not player.lighter.has_gas():
 		next = Kind.NONE
 	_after_camera = false
