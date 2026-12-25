@@ -44,6 +44,9 @@ const HIDDEN: float = 0.75
 const FASTEST: float = 17.0
 ## She changes sides so far ahead of the first: a shadow over the track.
 const CROSSES_AHEAD: float = 34.0
+const CHANGES_SIDES: float = 3.5
+## No wave begins from farther behind the last of them than this.
+const CATCHES_UP: float = 35.0
 ## CHARGE: she comes onto the track so far ahead; nearer than that it is no charge.
 const CHARGE_FROM: float = 56.0
 const CHARGE_LEAST: float = 40.0
@@ -179,13 +182,16 @@ func begin_again() -> void:
 func _stalk(delta: float, cow: Vector2, riders: Array[Rider]) -> void:
 	is_up = false
 	_silent += delta
+	if _silent > wave.pause - CHANGES_SIDES and absf(cow.y) >= 8.0:
+		# Too late to get round them: from where she is.
+		wave.side = signf(cow.y)
 	var start: Vector2 = _start_of(wave, riders)
 	_creep_to(cow, start, riders)
 	if _straggler != 0:
 		_go_for_the_straggler(riders)
 	elif holds_back:
 		return
-	elif _silent >= wave.pause:
+	elif _silent >= wave.pause and cow.x > _last(riders).place.x - CATCHES_UP:
 		if absf(cow.y) < 8.0:
 			# In the middle of changing sides: out of the corn first.
 			return

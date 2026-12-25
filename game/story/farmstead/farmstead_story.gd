@@ -47,7 +47,6 @@ const LOST_AFTER: float = 3.0
 ## Inside the gate, beside the way of the truck.
 const GET_UP_AT_GATE: Vector3 = Vector3(-7.0, 0.3, 2.4)
 ## By the back door of the garage, where the truck stands.
-const OBJECTIVE_AFTER: float = 9.0
 const SPAWN_BY_TRUCK: Vector3 = Vector3(85.6, 0.35, -69.5)
 ## With every part in, the way to start it is told sooner than the usual ten minutes of a step.
 const CRANK_HINT_AFTER: float = 180.0
@@ -174,23 +173,17 @@ func tick(delta: float) -> void:
 func _enter(next: Phase) -> void:
 	phase = next
 	phase_time = 0.0
-	if next == Phase.ARRIVE and SeamlessCut.is_crossing:
-		_tell_objective_later()
-	else:
+	# Whoever rides in out of the steppe's field is not to notice that a chapter has begun: the first checkpoint tells.
+	if next != Phase.ARRIVE or not SeamlessCut.is_crossing:
 		_tell_objective()
+	if next == Phase.LOOK and ChapterDirector.current != null:
+		ChapterDirector.current.announce()
 	phase_changed.emit(next)
 
 
 func _tell_objective() -> void:
 	if OBJECTIVES.has(phase) and Notebook.current != null:
 		Notebook.current.set_objective(OBJECTIVES[phase])
-
-
-## The team rides in out of the steppe and is not to notice that a chapter has begun.
-func _tell_objective_later() -> void:
-	await get_tree().create_timer(OBJECTIVE_AFTER).timeout
-	if is_inside_tree() and phase == Phase.ARRIVE:
-		_tell_objective()
 
 
 # ---- the corn, the empty farm and the man with the sack ----------------------------------------------------------------
@@ -218,6 +211,7 @@ func _mind_the_first_checkpoint(team: Array[Player]) -> void:
 	var spawn: Vector3 = _level.get(&"spawn_point")
 	if team.any(func(player: Player) -> bool: return not player.is_dead and player.global_position.z <= spawn.z):
 		service.reach(_level, FIRST_CHECKPOINT, spawn, LEVEL_INDEX)
+		_tell_objective()
 
 
 ## She is gone into the corn, and her bell says that there is no way back.

@@ -178,6 +178,17 @@ func test_she_weaves() -> void:
 	assert_gt(float(turns) / SEEDS, 6.0)
 
 
+## Left behind (a retry, a body she stood over): she comes up with them before a wave begins.
+func test_she_begins_no_wave_from_far_behind() -> void:
+	var hunt: FieldHunt = FieldHunt.new(FieldWaveDraw.new(3))
+	var riders: Array[FieldHunt.Rider] = [FieldHunt.Rider.new(1, Vector2(200.0, 0.0), FieldHunt.FULL)]
+	for step: int in 600:
+		hunt.step(STEP, Vector2(90.0, 16.0), riders)
+	assert_true(hunt.is_quiet())
+	hunt.step(STEP, Vector2(180.0, 16.0), riders)
+	assert_false(hunt.is_quiet())
+
+
 func test_nothing_begins_while_it_is_held_back() -> void:
 	var hunt: FieldHunt = FieldHunt.new(FieldWaveDraw.new(3))
 	hunt.holds_back = true
