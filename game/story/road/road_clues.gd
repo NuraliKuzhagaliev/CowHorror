@@ -9,6 +9,8 @@ signal camera_taken(player: Player)
 const PATTERN: String = "event_tree_*"
 const PROMPT: String = "PROMPT_WATCH_TAPE"
 const TAKEN_HINT: String = "ROAD_CAMERA_TAKEN"
+## The camcorder lies in the grass when it is so near to where it was to lie; farther off it is still in his hand.
+const LIES_WITHIN: float = 8.0
 const ITEM_NODE: String = "ArmanCamcorderItem"
 
 var shown: bool = false
@@ -69,6 +71,18 @@ func place_camera(at: Vector3, prop: Node3D) -> void:
 	item.set_dormant(true)
 
 
+## Every peer, while it can be looked at: one uses the camcorder where one sees it lie. Where it would lie was asked from
+## the ground while the level was still being built, which on a busy machine may answer wrongly.
+func _physics_process(_delta: float) -> void:
+	if _camera.collision_layer != 0 and _lies_there():
+		camera_at = _prop.global_position
+		_camera.global_position = camera_at
+
+
+func _lies_there() -> bool:
+	return is_instance_valid(_prop) and _prop.global_position.distance_to(camera_at) < LIES_WITHIN
+
+
 ## The camera is watched once: no prompt over it any more.
 func put_away() -> void:
 	_apply_put_away.rpc()
@@ -118,6 +132,9 @@ func _apply_camera_free() -> void:
 	if _prop != null and is_instance_valid(_prop):
 		_prop.visible = false
 	if item != null and is_instance_valid(item):
+		if _lies_there():
+			item.global_position = _prop.global_position + Vector3.UP * 0.1
+			item.home = item.global_position
 		item.set_dormant(false)
 
 
