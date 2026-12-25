@@ -81,6 +81,8 @@ const BROKEN_TELL_REACH: float = 2.6
 const BROKEN_TELL_EVERY_MS: int = 20000
 ## `hold_back` lapses this long after the host's last word of it, and says why no more often than this.
 const HELD_SECONDS: float = 0.8
+## From this speed on `pull_handlebar` has its full effect.
+const PULL_SPEED: float = 1.5
 const HELD_TELL_SECONDS: float = 10.0
 const MSG_WAIT_FOR_TEAM: String = "MSG_WAIT_FOR_TEAM"
 
@@ -116,6 +118,7 @@ var _bump_clock: float = 0.0
 var _held_to: float = INF
 var _held_way: Vector3 = Vector3.FORWARD
 var _held_left: float = 0.0
+var _pull: float = 0.0
 var _held_tell_clock: float = 0.0
 ## The fastest this vehicle went lately, as this peer saw it (fades at RECENT_FADE m/s²): what the host checks a claimed
 ## hit against, since a pose sent after the hit may arrive before the word of it.
@@ -542,7 +545,15 @@ func _may_drive() -> bool:
 
 ## The change of the heading this tick (radians).
 func _turn_step(steer: float, delta: float) -> float:
-	return yaw_change(steer, speed, max_speed, steer_rate, delta) + balance.yaw_rate() * delta
+	var pulled: float = _pull * clampf(speed / PULL_SPEED, 0.0, 1.0)
+	_pull = 0.0
+	return yaw_change(steer, speed, max_speed, steer_rate, delta) + (balance.yaw_rate() + pulled) * delta
+
+
+## The driver's peer, every tick for as long as it holds: something turns the handlebar at this rate (rad/s, + to the left).
+## The rider can work against it.
+func pull_handlebar(rate: float) -> void:
+	_pull = rate if is_finite(rate) else 0.0
 
 
 ## How far behind its middle the point is that it turns about (metres).

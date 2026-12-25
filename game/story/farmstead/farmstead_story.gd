@@ -72,6 +72,8 @@ var _garage: GarageGate
 var _finale: FarmFinale
 ## Host: the cow behind them on the way in.
 var _chase: ArrivalChase
+## Her waves in the field before it, when the team comes riding out of the steppe.
+var _field: FieldEnd
 var _whistle_said: bool = false
 ## Host: what is said on the way in (the end of chapter 1's script).
 var _talk: Conversation
@@ -96,6 +98,7 @@ func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> v
 	_garage = parts["garage_gate"] as GarageGate
 	_chase = ArrivalChase.new(_hunters, level.get(&"farm") as Node3D)
 	_chase.rang.connect(_on_bell_behind)
+	_field = FieldEnd.new(level, _hunters, _chase)
 	_finale = parts["finale"] as FarmFinale
 	_finale.lost.connect(_on_lost)
 	_finale.driven_off.connect(_finish)
@@ -151,7 +154,10 @@ func tick(delta: float) -> void:
 	_pickup.keeps_ring = not has_underground or phase in [Phase.BASEMENT, Phase.KEY]
 	_hunters.tick(delta, team, func(player: Player) -> bool:
 		return phase >= Phase.ESCAPE or _is_taken(player.get_multiplayer_authority()))
-	_chase.tick(delta, team)
+	if _field.is_on:
+		_field.tick(delta, team)
+	else:
+		_chase.tick(delta, team)
 	_hunters.open_garage_way(_garage.is_broken)
 	match phase:
 		Phase.ARRIVE:
@@ -545,6 +551,7 @@ func set_state(state: Dictionary) -> void:
 	_padlock_in = 0.0
 	_looked = 0.0
 	_whistle_said = back_to > Phase.MEETING
+	_field.stop()
 	_chase.restart(back_to > Phase.MEETING)
 	_stop_walk.rpc()
 	_carry.drop()

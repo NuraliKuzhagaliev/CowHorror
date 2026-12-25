@@ -12,12 +12,12 @@ const HALF_TURN: float = 180.0
 ## What is seen of the farm's map from the steppe's field: its ground, track, wheat, trees, road and the lights of the way in.
 const OF_THE_FARM: Array[String] = [
 	"env_farm_ground", "env_farm_trail", "env_farm_field_seams_*", "env_farm_arrival_*", "env_field_*", "lamp_road_*",
-	"farm_lantern_stake_*", "farm_beacon_halo*",
+	"farm_lantern_stake_*", "farm_beacon_halo*", "path_ride_*", "path_arrive_*",
 ]
 ## What is seen of the steppe's map from the farm's field, back to where nobody sees in the fog.
 const OF_THE_STEPPE: Array[String] = [
 	"env_field_chunk_loc03_*", "env_loc03_ground_03", "env_loc03_ground_04", "env_loc03_ground_05", "env_loc03_blend_*",
-	"env_loc03_road_farm*", "env_loc03_rocks", "lamp_far_*",
+	"env_loc03_road_farm*", "env_loc03_rocks", "lamp_far_*", "trigger_field_enter", "path_field_guide_*",
 ]
 ## Strips of a field nearer to the join than this (metres) are worth having; the others are never seen from the other map.
 const CHUNK_REACH: float = 230.0

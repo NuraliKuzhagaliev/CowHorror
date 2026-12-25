@@ -41,7 +41,7 @@ func _ready() -> void:
 	player.respawn.rpc_id(1, SteppeKit.marker(steppe, "trigger_field_enter") + Vector3.UP * 0.3)
 	# The walk through the corn takes longer than this.
 	await _wait(8.0)
-	var out: Vector3 = SteppeKit.marker(steppe, SteppeStory.FARM_MARK)
+	var out: Vector3 = SteppeKit.marker(steppe, "path_field_guide_20")
 	var from: Vector3 = SteppeKit.marker(steppe, "path_field_guide_04")
 	player.respawn.rpc_id(1, from + Vector3.UP * 0.3)
 	player.rotation.y = PathWalker.yaw_of(out - from)

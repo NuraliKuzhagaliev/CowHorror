@@ -257,6 +257,14 @@ func end() -> void:
 		stage.leave()
 
 
+## Host: they are in the field, and she is another one's now (`FieldRide`), as she runs.
+func give_her_away() -> void:
+	if phase != Phase.READY and phase != Phase.DONE:
+		phase = Phase.DONE
+		_calm_down()
+		_apply_thunder.rpc(false)
+
+
 ## Host: after a kill the team survives (the story waited over the body), she goes on as she was.
 func resume() -> void:
 	if phase != Phase.HELD:

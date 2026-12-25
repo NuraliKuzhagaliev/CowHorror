@@ -75,13 +75,19 @@ const HEAD_START: float = 14.0
 const CLOSE: float = 10.0
 const TRIGGER_REACH: float = 3.5
 const CORN_HALF_WIDTH: float = 45.0
-## The farm's level begins in the middle of the field: at this marker, when the first has been here so long and all the
-## living are there. One who does not come is brought along (`TeamPatience`); she takes whoever dawdles.
-const FARM_MARK: String = "path_field_guide_20"
-const FARM_REACH: float = 9.0
-const FARM_AFTER: float = 1.0
-## She pushes through the corn behind them when they come there, so far back.
-const FARM_COW_BEHIND: float = 14.0
+## The field (metres along its track, `FieldRide`): her waves begin when all of them are in the corn, or the first is so far.
+const WAVES_FROM: float = 30.0
+## From here on no new wave begins, so that it is silent when the farm's level takes the place of this one: as soon as the
+## first of them is past CUT_FROM and the last past CUT_LAST. Whoever is far ahead of the others is slowed down from HOLD_AT
+## on, and at CUT_LATEST nobody is waited for any more.
+const WAVES_TO: float = 185.0
+const CUT_FROM: float = 220.0
+const CUT_LAST: float = 100.0
+const HOLD_AT: float = 270.0
+const HOLD_SPEED: float = 2.5
+const CUT_LATEST: float = 330.0
+## The fog has become the farm's night by then.
+const FOG_GOES: float = 12.0
 const RETRY_AFTER: float = 1.4
 ## After a death nothing hunts anybody until every peer has moved its player back.
 const CALM_AFTER_RETRY: float = 1.5
@@ -127,6 +133,8 @@ var herd: Array[HerdCow] = []
 var scatter: HerdScatter
 ## Back on the bikes after the tape: she runs them down the road, out of the herd and through the corn (`SteppeChase`).
 var chase: SteppeChase
+## Through the field to the farm: she comes in waves.
+var field: FieldRide
 ## The camera of the tree is watched.
 var tape_seen: bool = false
 
@@ -153,7 +161,6 @@ var _fog_to: float = RoadFog.CLEAR_NONE
 var _seen_remains: bool = false
 var _warned: bool = false
 var _is_phone_hinted: bool = false
-var _field_said: bool = false
 ## From the catch until the team stands at the retry point again.
 var _restarting: bool = false
 ## Who held Arman's camera when the last of them was caught (0: nobody): they have it again after the retry.
@@ -163,7 +170,6 @@ var _kills: int = 0
 var _rim: OmniLight3D
 var _cracked: Node3D
 var _retry_at: Vector3 = Vector3.INF
-var _farm_clock: float = 0.0
 var _marks: Dictionary[String, Vector3] = {}
 var _saved: Dictionary = {}
 var _patience: TeamPatience = TeamPatience.new()
@@ -205,7 +211,7 @@ func _ready() -> void:
 	for point: String in [
 			"spawn_loc03", "trigger_thorns", "marker_bikes_parked", "marker_friend_leaves_bike",
 			"marker_group_wait", "marker_tree_evidence", "marker_field_steps_source", "trigger_cow_reveal",
-			"trigger_herd_warn", "trigger_field_enter", FARM_MARK]:
+			"trigger_herd_warn", "trigger_field_enter"]:
 		_marks[point] = SteppeKit.marker(_steppe, point)
 	# His own camcorder looks like this once it has fallen (TreeLoss); until then nobody sees it.
 	_cracked = _steppe.find_child("event_tree_camera", true, false) as Node3D
@@ -234,6 +240,8 @@ func _ready() -> void:
 	chase.caught.connect(_on_chase_caught)
 	chase.jumped.connect(func() -> void: talk.play(ChapterOneTalks.JUMPED, _marks["trigger_herd_warn"]))
 	chase.landed.connect(func() -> void: talk.play(ChapterOneTalks.TURN_RIGHT, _marks["trigger_herd_warn"]))
+	field = FieldRide.create(_level, cow, stage, FieldRoute.of(_steppe, _level.get_node(^"FarmField") as Node3D))
+	field.caught.connect(_on_chase_caught)
 	_retry_at = _marks["marker_group_wait"]
 
 
@@ -834,6 +842,7 @@ func _walk(team: Array[Player], delta: float) -> void:
 		_chase_begins(team)
 	if _is_in_the_corn(team):
 		_enter(Phase.FIELD)
+		fog.hand_over(FOG_GOES)
 		if ChapterDirector.current != null:
 			ChapterDirector.current.expect_next_level(1)
 		return
@@ -844,46 +853,53 @@ func _walk(team: Array[Player], delta: float) -> void:
 		talk.play(ChapterOneTalks.BEHIND, _marks["marker_bikes_parked"])
 
 
-## Through the corn, she behind them. Whoever is at the end is safe from her; the farm begins when all the living are.
+## Through the field: first she is still behind the last of them, then she comes in waves. In a silence between two of them
+## the farm's level takes over.
 func _field(team: Array[Player], delta: float) -> void:
-	var late: Array[Player] = team.filter(func(player: Player) -> bool: return not _is_through(player))
-	if chase.is_on():
-		chase.tick(delta, late)
-	if _restarting:
+	var ahead: Vector2 = field.spread(team)
+	if not field.is_on:
+		if _restarting or chase.phase == SteppeChase.Phase.HELD:
+			return
+		if ahead.y < 0.0 and ahead.x < WAVES_FROM:
+			if chase.is_on():
+				chase.tick(delta, team)
+			return
+		chase.give_her_away()
+		field.begin()
+	field.hunt.holds_back = ahead.x >= WAVES_TO
+	field.tick(delta, team)
+	if _restarting or field.is_held:
 		return
-	var mark: Vector3 = _marks[FARM_MARK]
-	if _farm_clock > 0.0 or late.size() < team.size():
-		_farm_clock += delta
-	if _farm_clock > 0.0 and not _field_said:
-		_field_said = true
-		narrator.cue("ai:corn_stalker", mark + Vector3.FORWARD * (FARM_REACH + FARM_COW_BEHIND), 6.0, 1.0, 60.0)
-	if _farm_clock >= FARM_AFTER and _patience.wait_for(team, late, delta):
-		_enter(Phase.DONE)
-		_let_her_go()
-		if ChapterDirector.current != null:
-			ChapterDirector.current.complete_chapter(1, true)
+	_wait_in_the_field(team, ahead)
+	if not is_time_for_the_farm(ahead, field.hunt.is_quiet()):
+		return
+	_enter(Phase.DONE)
+	field.hand_over()
+	if ChapterDirector.current != null:
+		ChapterDirector.current.complete_chapter(1, true)
 
 
-## At the far end of the corn: on foot one may pass the marker at a distance, past it counts as well.
-func _is_through(player: Player) -> bool:
-	var mark: Vector3 = _marks[FARM_MARK]
-	return player.global_position.distance_to(mark) < FARM_REACH or player.global_position.z > mark.z
+## `ahead`: how far the first (x) and the last (y) of them are.
+static func is_time_for_the_farm(ahead: Vector2, is_quiet: bool) -> bool:
+	return ahead.x >= CUT_LATEST or is_quiet and ahead.x >= CUT_FROM and (ahead.y >= CUT_LAST or ahead.x >= HOLD_AT + 20.0)
+
+
+func _wait_in_the_field(team: Array[Player], ahead: Vector2) -> void:
+	if ahead.x < HOLD_AT:
+		return
+	for player: Player in team:
+		var place: Vector2 = field.route.project(player.global_position)
+		var ride: Vehicle = Vehicle.of_peer(player.get_multiplayer_authority(), get_tree())
+		if place.x >= HOLD_AT and ride != null:
+			ride.hold_back(HOLD_SPEED, field.route.way_at(place.x))
 
 
 # ---- the cow ------------------------------------------------------------------------------------------
 
-## Host: she is gone at once (as above). In the game she goes by `_let_her_go`.
+## Host: she is gone at once, behind a black screen or for a retry.
 func _hide_cow() -> void:
 	_forget_the_hunt()
 	stage.cut()
-
-
-## Host: she goes, unseen or on her own legs.
-func _let_her_go() -> void:
-	_forget_the_hunt()
-	if chase != null:
-		chase.end()
-	stage.leave()
 
 
 # ---- the herd breaks ---------------------------------------------------------------------------------------
@@ -920,7 +936,10 @@ func _on_chase_caught(player: Player) -> void:
 	await get_tree().create_timer(CHASE_AFTER_KILL).timeout
 	if is_inside_tree() and not _restarting and phase != Phase.DONE:
 		# The others ride on: so does she.
-		chase.resume()
+		if field.is_on:
+			field.resume()
+		else:
+			chase.resume()
 
 
 ## Host: nobody goes back for what the dead one drops on the road: Arman's camera passes to one who rides on.
@@ -1005,14 +1024,13 @@ func _start_over(victim_peer: int, _kill_id: String) -> void:
 		_restarting = false
 		return
 	_hide_cow()
+	field.stop()
 	chase.reset()
 	if deaths != null:
 		deaths.revive_all(_retry_at + Vector3.UP * 0.3)
 	_level.call(&"back_to", _retry_at)
 	_give_the_camera_back()
 	_warned = false
-	_farm_clock = 0.0
-	_field_said = false
 	_patience.waited = 0.0
 	_restarting = false
 	_calm = CALM_AFTER_RETRY

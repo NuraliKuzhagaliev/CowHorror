@@ -299,11 +299,11 @@ func test_the_dead_one_stays_behind_and_the_living_ride_on_with_the_camera() -> 
 	_tick(story, 0.1)
 	assert_ne(story.chase.prey, victim, "she goes on after the living")
 	story.phase = SteppeStory.Phase.FIELD
-	var mark: Vector3 = _mark(SteppeStory.FARM_MARK)
+	var mark: Vector3 = _mark("path_field_guide_20")
 	for other: Player in SteppeStory.living(Graybox.players(get_tree())):
 		other.global_position = mark + Vector3.UP * 0.5
 	story.chase.end()
-	_tick(story, SteppeStory.FARM_AFTER + 0.2)
+	_tick(story, 0.2)
 	assert_eq(story.phase, SteppeStory.Phase.DONE, "the farm does not wait for the dead one")
 	assert_not_null(rider)
 
@@ -403,16 +403,16 @@ func test_past_the_edge_of_the_corn_beside_the_marker_counts_as_in_it() -> void:
 	assert_eq(story.phase, SteppeStory.Phase.FIELD)
 
 
-## The first at the end of the corn are out of it; the farm waits for the one still on the way, and she is after that one.
-func test_the_farm_begins_when_all_the_living_are_through() -> void:
+## The farm's level waits for the one still at the beginning of the corn.
+func test_the_farm_begins_when_the_last_of_the_living_is_far_enough() -> void:
 	var story: SteppeStory = _story()
 	await _riding(story, _mark("path_field_guide_04"))
-	var first: Player = _player_at(_mark(SteppeStory.FARM_MARK) + Vector3.UP * 0.4, 2)
+	var first: Player = _player_at(_mark("path_field_guide_20") + Vector3.UP * 0.4, 2)
 	await wait_physics_frames(2)
 	story.phase = SteppeStory.Phase.FIELD
-	_tick(story, 5.0)
+	_tick(story, 1.0)
 	assert_eq(story.phase, SteppeStory.Phase.FIELD, "one is missing")
 	var rider: Player = Graybox.players(get_tree()).filter(func(player: Player) -> bool: return player != first)[0]
-	rider.global_position = _mark(SteppeStory.FARM_MARK) + Vector3(2.0, 0.4, 0.0)
+	rider.global_position = _mark("path_field_guide_20") + Vector3(2.0, 0.4, 0.0)
 	_tick(story, 0.2)
 	assert_eq(story.phase, SteppeStory.Phase.DONE)
