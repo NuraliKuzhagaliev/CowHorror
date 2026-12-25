@@ -99,7 +99,7 @@ func test_both_hear_the_scream_and_find_the_same() -> void:
 	await wait_until(func() -> bool: return _loss(_host).is_over and _loss(_client).is_over, TreeLoss.TOTAL + 2.0)
 	for side: SubViewport in [_host, _client]:
 		assert_true(_loss(side).is_over, side.name)
-		assert_true((_loss(side).get_node(^"TornArm") as Node3D).visible, side.name)
+		assert_true((_loss(side).get_node(^"JacketPiece") as Node3D).visible, side.name)
 		assert_false((side.get_node(^"Level/Friend") as RoadFriend).visible, side.name)
 	assert_almost_eq(_loss(_client).camcorder.global_position, _loss(_host).camcorder.global_position, Vector3.ONE * 0.02)
 

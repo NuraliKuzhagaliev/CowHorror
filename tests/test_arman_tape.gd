@@ -123,9 +123,8 @@ func test_he_films_the_nearest_of_the_others() -> void:
 	assert_false(RoadFriend.film_target(eye, team).is_finite(), "nobody near: he pans round himself")
 
 
-func test_the_camcorder_falls_by_his_right_arm_and_films_on() -> void:
+func test_the_camcorder_falls_and_films_on() -> void:
 	var loss: TreeLoss = _story.loss
-	assert_eq(KillPose.arm_part(TreeLoss.ARM_SIDE), KillPose.ARM_RIGHT, "the hand with the camcorder")
 	var camcorder: ArmanCamcorder = loss.camcorder
 	assert_eq(_story.footage.camcorder, camcorder, "the tape is filmed through his camcorder")
 	_story.friend.place(loss.spot, 0.0)
@@ -135,8 +134,6 @@ func test_the_camcorder_falls_by_his_right_arm_and_films_on() -> void:
 		loss.advance(STEP)
 	var rest: Transform3D = loss.camera_rest()
 	assert_lt(camcorder.global_position.distance_to(rest.origin), 0.01, "it lies where it fell, at once")
-	var arm: Node3D = loss.get_node(^"TornArm") as Node3D
-	assert_lt(arm.global_position.distance_to(rest.origin), 1.0, "beside the torn arm")
 	var lens: Transform3D = camcorder.lens()
 	var stand_in: Player = (load("res://game/player/player.tscn") as PackedScene).instantiate() as Player
 	add_child_autofree(stand_in)

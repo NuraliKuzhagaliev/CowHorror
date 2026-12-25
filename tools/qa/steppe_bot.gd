@@ -147,7 +147,7 @@ func _fetch(item: WorldItem) -> void:
 	bot.log_("COULD NOT TAKE THE TAPE, prompt %s" % bot._prompt())
 
 
-## Holds E at the bike until it rides: the tape, the lighter, the pump.
+## Holds E at the bike until it rides: the tape, the pump.
 func _mend(bike: Vehicle) -> void:
 	if not bike.tyres.is_flat():
 		return
@@ -190,14 +190,17 @@ func scream(s: SteppeStory) -> void:
 		await bot.wait(0.5)
 		bot.shot("tree_" + (view[0] as String))
 	bot.log_("heard: %s" % [s.narrator.heard.slice(-5)])
-	# A lamp of the bot's own: the hand lies in the dark behind the camcorder.
+	# A lamp of the bot's own: what lies there is hard to see in the dark.
 	var lamp: OmniLight3D = OmniLight3D.new()
 	bot.level().add_child(lamp)
 	lamp.global_position = s.loss.camera_rest().origin + Vector3.UP * 1.6
 	lamp.omni_range = 5.0
 	bot.look_at_point(s.loss.camera_rest().origin)
 	await bot.wait(0.5)
-	bot.shot("tree_hand_lit")
+	bot.shot("tree_lit")
+	bot.look_at_point(s.bush.global_position + Vector3.UP * 0.8)
+	await bot.wait(0.4)
+	bot.shot("bushes")
 	lamp.queue_free()
 
 
@@ -220,12 +223,23 @@ func take_camera(s: SteppeStory) -> bool:
 
 
 func tape(s: SteppeStory) -> void:
+	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.TAPE, 30.0, "TAPE (they have gathered)")
 	scenarios._save_footage(s)
 	for index: int in 20:
 		if s.phase != SteppeStory.Phase.TAPE:
 			break
 		bot.shot("tape_%02d" % index)
 		await bot.wait(1.7)
+	await _phase_is(s, SteppeStory.Phase.PHONE, 60.0)
+	bot.shot("fear")
+	await bot.wait_for(func() -> bool: return s.talk.is_over(), 30.0, "somebody thinks of the phones")
+	if bot.player().pocket_light.kind == PocketLight.Kind.PHONE:
+		await bot.tap(&"phone")
+	await bot.wait(0.5)
+	bot.shot("phone_hint")
+	await bot.tap(&"phone")
+	await bot.wait(0.6)
+	bot.shot("no_signal")
 	await _phase_is(s, SteppeStory.Phase.AFTER, 60.0)
 	bot.log_("the camcorder is an item: %s; on the reel: %s" % [not s.clues.item.dormant, ArmanReel.count(ArmanReel.BEHIND_THE_TREE)])
 	await _fetch(s.clues.item)

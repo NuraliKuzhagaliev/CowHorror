@@ -633,6 +633,7 @@ func _at_the_tree() -> void:
 	friend.stand_with(ArmanNpc.CLIP_AT_TREE)
 	footage.start(ArmanFootage.Part.TREE)
 	_behind_for = 0.0
+	_gone_for = maxf(_gone_for, 0.0)
 
 
 # ---- the scream and what is left -----------------------------------------------------------------------

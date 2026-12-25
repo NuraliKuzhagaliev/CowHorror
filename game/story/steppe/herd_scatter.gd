@@ -21,7 +21,7 @@ const SHY_METRES: float = 3.5
 const SHY_SECONDS: float = 1.3
 ## The herd stands on the embankment above this height (the road); the cows below are in the field.
 const ROAD_HEIGHT: float = 4.5
-## Of the cows she throws, every so-many-th (from the first on) is torn and stays down for good.
+## Of the cows she throws, every so-many-th is torn and stays down for good.
 const DEAD_EVERY: int = 2
 
 var cow: N1Zorka
@@ -72,7 +72,7 @@ func scatter_around() -> HerdCow:
 		if to.length() < TOSS_REACH and to.dot(ahead) > -1.0:
 			_done_with[one] = true
 			thrown += 1
-			var dies: bool = thrown % DEAD_EVERY == 1
+			var dies: bool = thrown % DEAD_EVERY == 0
 			var side: Vector3 = ahead.cross(Vector3.UP) * (1.0 if to.cross(ahead).y < 0.0 else -1.0)
 			var push: Vector3 = (side * TOSS_SIDE_SPEED + ahead * TOSS_SIDE_SPEED * 0.35) + Vector3.UP * TOSS_UP_SPEED
 			var spin: Vector3 = ahead * TOSS_SPIN * (1.0 if side.dot(ahead.cross(Vector3.UP)) > 0.0 else -1.0)
