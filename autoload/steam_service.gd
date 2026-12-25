@@ -54,7 +54,6 @@ func _ready() -> void:
 	Steam.setGlobalConfigValueInt32(Steam.NETWORKING_CONFIG_TIMEOUT_INITIAL, CONNECT_MSEC)
 	Steam.setGlobalConfigValueInt32(Steam.NETWORKING_CONFIG_TIMEOUT_CONNECTED, SILENCE_MSEC)
 	Steam.network_connection_status_changed.connect(_on_connection_changed)
-	Steam.relay_network_status.connect(_on_relay_changed)
 	Steam.lobby_created.connect(_on_lobby_created)
 	Steam.lobby_joined.connect(_on_lobby_joined)
 	Steam.join_requested.connect(_on_join_requested)
@@ -76,10 +75,6 @@ func _on_connection_changed(_handle: int, connection: Dictionary, old_state: int
 	if reason != 0:
 		end_reason = reason
 	note("steam connection %d -> %s, reason %d %s" % [old_state, connection.get("connection_state", "?"), reason, connection.get("end_debug", "")])
-
-
-func _on_relay_changed(available: int, _measuring: int, _config: int, _relay: int, message: String) -> void:
-	note("steam relays %d %s" % [available, message])
 
 
 ## The lobby id in "+connect_lobby <id>", which Steam passes when it starts the game, or 0.
@@ -228,7 +223,8 @@ func _on_lobby_joined(id: int, _permissions: int, _locked: bool, response: int) 
 			Steam.leaveLobby(id)
 		return
 	_joining_id = 0
-	note("lobby joined, answer %d" % response)
+	# 100: the relays are ready.
+	note("lobby joined, answer %d, relays %d" % [response, Steam.getRelayNetworkStatus()])
 	if response != RESPONSE_SUCCESS or Steam.getLobbyData(id, LOBBY_KEY) != LOBBY_VALUE:
 		if response == RESPONSE_SUCCESS:
 			Steam.leaveLobby(id)
