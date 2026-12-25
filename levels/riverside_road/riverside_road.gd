@@ -129,6 +129,7 @@ func _ready() -> void:
 	RiversideAmbience.create(self)
 	DreadDirector.create(self, story)
 	MapBounds.add_to(self, preload("res://levels/riverside_road/bounds.tres"))
+	Papers.create(self, self)
 
 
 ## The n-th place in a single file on the path at the start of location 2.

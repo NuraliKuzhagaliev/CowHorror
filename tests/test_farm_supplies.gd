@@ -106,3 +106,19 @@ func test_a_checkpoint_brings_a_taken_one_back() -> void:
 	item.state = WorldItem.State.CONSUMED
 	item.call(&"set_state", before)
 	assert_eq(item.state, WorldItem.State.IN_WORLD)
+
+
+
+## Those of the diary's second part lie under the ground (test_farm_under).
+func test_every_paper_about_the_yard_can_be_taken() -> void:
+	var papers: Papers = _level.get(&"papers") as Papers
+	for id: String in papers.sheets:
+		if Papers.sheet_number(id) >= Diary.FIRST_BELOW:
+			assert_false(papers.sheets[id].visible, "%s is not there yet" % id)
+			continue
+		var body: StaticBody3D = papers.sheets[id]
+		var good: int = 0
+		for feet: Vector3 in _reached:
+			if PaperSight.sees(body, feet + Vector3.UP * EYE, REACH - 0.1):
+				good += 1
+		assert_gt(good, 0, "%s from where one can stand" % id)

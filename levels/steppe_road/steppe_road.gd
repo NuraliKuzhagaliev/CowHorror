@@ -46,6 +46,7 @@ func _ready() -> void:
 	RiversideAmbience.create(self)
 	DreadDirector.create(self, story)
 	MapBounds.add_to(self, preload("res://levels/steppe_road/bounds.tres"))
+	Papers.create(self, self)
 
 
 ## The artist's ground stops a rider; this floor, under the whole area, only catches what gets past it.

@@ -355,6 +355,26 @@ func test_the_ways_open_and_out_of_them_the_key_is_wanted() -> void:
 	assert_eq(_story.phase, FarmsteadStory.Phase.KEY)
 
 
+## From places the monsters' paths lead to, so a crouched player gets there as well.
+func test_the_second_part_of_the_diary_can_be_taken_down_there() -> void:
+	_player.global_position = Vector3(80.5, -2.9, -90.0)
+	await _at(FarmsteadStory.Phase.BASEMENT)
+	_under.open_grate()
+	await wait_physics_frames(30)
+	var map: RID = _level.hunters.farmer_map
+	for number: int in range(Diary.FIRST_BELOW, Diary.SHEETS + 1):
+		var body: StaticBody3D = _level.papers.sheets["diary_%02d" % number]
+		assert_true(body.visible)
+		var good: int = 0
+		for step: int in 48:
+			var aside: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, step * TAU / 16.0) * (0.5 + 0.45 * floorf(step / 16.0))
+			var feet: Vector3 = NavigationServer3D.map_get_closest_point(map, body.global_position + aside - Vector3.UP * 0.8)
+			var way: PackedVector3Array = NavigationServer3D.map_get_path(map, FarmHunters.REST_AT, feet, true)
+			if not way.is_empty() and way[way.size() - 1].distance_to(feet) < 0.5 and PaperSight.sees(body, feet + Vector3.UP * 0.75, 2.1):
+				good += 1
+		assert_gt(good, 0, "half %d at %s" % [number, body.global_position])
+
+
 func test_a_crouched_player_fits_through_every_crawl() -> void:
 	await _at(FarmsteadStory.Phase.BASEMENT)
 	_under.open_grate()

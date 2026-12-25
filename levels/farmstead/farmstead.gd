@@ -27,6 +27,10 @@ const TRACK_WALL: Array[Vector2] = [
 ]
 const TRACK_WALL_HEIGHT: float = 14.0
 const TRACK_WALL_THICK: float = 0.4
+const HIDE_HEIGHT: float = 1.7
+## Under this table: a paper lies on it, so the spot ends below its top.
+const LOW_HIDE: String = "hide_summer_kitchen_table"
+const UNDER_TABLE: float = 0.7
 ## Hiding places of the map: marker -> which way one looks out (degrees) and how deep the place is.
 const HIDES: Dictionary[String, Vector2] = {
 	"hide_barn_sacks": Vector2(90.0, 0.9), "hide_bedroom_wardrobe": Vector2(90.0, 0.5), "hide_closet": Vector2(90.0, 0.9),
@@ -91,6 +95,8 @@ var story: FarmsteadStory
 var under: FarmUnderground
 ## The storm, the stalled truck and the cow behind the gate.
 var finale: FarmFinale
+## The newspapers and the diary of the farmer.
+var papers: Papers
 ## The two ways in and who is still outside (FarmFence).
 var fence: FarmFence
 var parts: Dictionary[String, WorldItem] = {}
@@ -148,6 +154,9 @@ func _ready() -> void:
 	DreadDirector.create(self, story)
 	add_child(RoomReverb.new())
 	MapBounds.add_to(self, preload("res://levels/farmstead/bounds.tres"))
+	papers = Papers.create(self, farm)
+	papers.is_below_open = false
+	under.ways_changed.connect(func(is_open: bool) -> void: papers.is_below_open = is_open)
 
 
 ## What RiversideAmbience asks: nobody is led through the corn here.
@@ -262,17 +271,17 @@ func _build_spare_flashlights() -> void:
 
 func _build_hides() -> void:
 	for mark: String in HIDES:
-		var spot: HideSpot = _hide(mark, SteppeKit.marker(farm, mark), HIDES[mark])
+		var spot: HideSpot = _hide(mark, SteppeKit.marker(farm, mark), HIDES[mark], UNDER_TABLE if mark == LOW_HIDE else HIDE_HEIGHT)
 		if WARDROBES.has(mark):
 			furniture.shelter(spot, WARDROBES[mark])
 	furniture.shelter(_hide("hide_landing_wardrobe", LANDING_WARDROBE, Vector2(270.0, 0.5)), "house_landing_wardrobe")
 
 
-func _hide(called: String, at: Vector3, way: Vector2) -> HideSpot:
+func _hide(called: String, at: Vector3, way: Vector2, height: float = HIDE_HEIGHT) -> HideSpot:
 	var spot: HideSpot = HideSpot.new()
 	spot.name = called.to_pascal_case()
 	spot.bare = true
-	spot.size = Vector3(0.9, 1.7, way.y)
+	spot.size = Vector3(0.9, height, way.y)
 	spot.position = at
 	spot.rotation_degrees.y = way.x
 	Graybox.add_interactable(spot)

@@ -21,6 +21,11 @@ const VIEWS: Dictionary[String, Dictionary] = {
 		"loot_hangar": [Vector3(114.4, 1.7, -8.4), Vector3(114.7, 1.3, -6.6)],
 		"loot_cowshed": [Vector3(42.6, 1.6, -6.6), Vector3(43.0, 0.7, -5.2)],
 	},
+	"papers": {
+		"paper_book": [Vector3(66.6, 5.1, -33.6), Vector3(66.75, 4.36, -32.87)],
+		"paper_news_house": [Vector3(65.3, 2.3, -34.0), Vector3(65.62, 1.49, -34.55)],
+		"paper_news_garage": [Vector3(92.4, 1.7, -66.4), Vector3(92.75, 0.92, -67.03)],
+	},
 	"gate": {"gate": [Vector3(131.0, 1.65, -68.5), Vector3(140.0, 2.0, -70.0)]},
 }
 
@@ -81,6 +86,67 @@ func _also_loot() -> void:
 	await _wait(0.8)
 	for shot: String in VIEWS["loot"]:
 		await _shot(shot + "_open", VIEWS["loot"][shot][0], VIEWS["loot"][shot][1])
+
+
+## The reader: a newspaper on both sides, a loose half, the diary with some halves and in print.
+func _also_papers() -> void:
+	var notebook: Notebook = Notebook.new()
+	add_child(notebook)
+	var layer: CanvasLayer = CanvasLayer.new()
+	add_child(layer)
+	var reader: PaperReader = PaperReader.new()
+	layer.add_child(reader)
+	var player: Player = PLAYER.instantiate() as Player
+	add_child(player)
+	player.set_physics_process(false)
+	player.global_position = Vector3(66.4, 3.4, -32.0)
+	_camera.make_current()
+	PaperReader.open(player, "news_05")
+	await _shoot("read_news_a")
+	reader.turn(1)
+	await _shoot("read_news_b")
+	for number: int in [2, 5, 8, 10]:
+		Diary.find_sheet(number)
+	PaperReader.open(player, "diary_05")
+	await _shoot("read_half")
+	Diary.find_book()
+	PaperReader.open(player, "diary_book")
+	await _shoot("read_cover")
+	PaperReader.open(player, "diary_05")
+	await _wait(0.45)
+	await _save_picture("read_fly")
+	await _shoot("read_diary")
+	reader.turn(-1)
+	reader.is_text_shown = true
+	reader._write()
+	await _shoot("read_print")
+	TranslationServer.set_locale("ru")
+	reader.turn(3)
+	await _shoot("read_late")
+	reader.close()
+
+
+## Every paper of the farm from half a step away, out of the surface it lies on.
+func _also_sheets() -> void:
+	var papers: Papers = _level.get(&"papers") as Papers
+	papers.is_below_open = true
+	FarmsteadKit.reveal_underground(_level.get(&"farm") as Node3D, true)
+	for id: String in papers.sheets:
+		var at: Transform3D = papers.sheets[id].global_transform
+		_camera.look_at_from_position(at * Vector3(0.0, 0.8, 0.55), at.origin, Vector3.UP if absf(at.basis.y.y) < 0.9 else -at.basis.z)
+		_camera.reset_physics_interpolation()
+		await _wait(0.3)
+		await _save_picture("sheet_" + id)
+
+
+func _shoot(shot: String) -> void:
+	await _wait(1.3)
+	await _save_picture(shot)
+
+
+func _save_picture(shot: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s%s.png" % [_prefix, shot])
 
 
 func _also_sparks() -> void:

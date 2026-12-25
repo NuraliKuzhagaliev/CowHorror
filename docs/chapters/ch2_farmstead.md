@@ -211,3 +211,12 @@ from the catch to the cage.
 ## Not built
 
 - Voices for the new lines: subtitles only.
+
+## Papers (map set v23)
+
+`Papers.create(level, model)` lays a paper at every mark `paper_*` of a map (`game/papers/`). Newspapers (two on the farm, four on
+the way) are read and stay. The farmer's diary lies on the desk upstairs; fourteen lower halves of its pages are torn off: 1 to 7
+about the yard, 8 to 14 under the ground, there only once the ways are open. Finds are the whole team's (`Diary`, a page of the
+notebook, so checkpoints and late joiners have them). `PaperReader` shows a page before the eyes; E puts it away, X shows the words
+in print, arrows or the wheel turn pages; with Tab held, E opens the diary. A step, a blow, sleep or a monster that hunts within
+30 m closes it.

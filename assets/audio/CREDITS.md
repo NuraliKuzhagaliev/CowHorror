@@ -56,5 +56,5 @@ cutting: `tools/make_cow_voice.py`. Steam asks for AI content to be disclosed.
 The flat tyre and its repair (`sfx/vehicles/tyre_hiss|tape_rip|lighter_flick|pump_stroke.wav`): our own, synthesised by
 `tools/make_repair_sounds.py` (2026-12-22); no third-party recordings.
 
-`map_v23/*.wav` (nine drafts: falling bikes, furniture, corn, gate, item, under the map, water, wire) came with the map artist's
+`papers/*.wav` (five rustles) and `map_v23/*.wav` (nine drafts: falling bikes, furniture, corn, gate, item, under the map, water, wire) came with the map artist's
 pack of 2026-12-25. The pack does not say how they were made: ask the artist before a commercial release.
