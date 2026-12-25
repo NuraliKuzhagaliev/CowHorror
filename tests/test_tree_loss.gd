@@ -33,6 +33,9 @@ func _player_at(at: Vector3, peer: int = 1) -> Player:
 func _stop() -> void:
 	_story.friend.place(_mark("marker_bikes_parked"), -PI / 2.0)
 	_story.player_stops_for_test()
+	# They look at the tyres, and he says that he goes behind the tree.
+	while _story._gone_for < 0.0:
+		_tick(STEP)
 
 
 ## The host's clock; his own steps go with it (he moves with the physics otherwise).
@@ -50,10 +53,10 @@ func _mend_all() -> void:
 ## The shortest time from the stop until `players` can have mended a bike each, two at one bike being twice as quick.
 func _quickest(players: int) -> float:
 	var one: float = 0.0
-	for state: BikeTyres.State in BikeTyres.SECONDS:
+	for state: BikeTyres.State in [BikeTyres.State.FLAT, BikeTyres.State.TAPED]:
 		one += RepairPoint.seconds_for(BikeTyres.SECONDS[state], true, 1)
 	var pair: float = 0.0
-	for state: BikeTyres.State in BikeTyres.SECONDS:
+	for state: BikeTyres.State in [BikeTyres.State.FLAT, BikeTyres.State.TAPED]:
 		pair += RepairPoint.seconds_for(BikeTyres.SECONDS[state], true, 2)
 	return SteppeStory.REPAIR_AFTER + (one if players == 1 else minf(one, pair * 2.0))
 
@@ -93,8 +96,10 @@ func test_the_scream_waits_until_he_is_behind_the_trunk() -> void:
 	_stop()
 	_tick(SteppeStory.REPAIR_AFTER + 0.2)
 	assert_eq(_story.phase, SteppeStory.Phase.REPAIR)
+	_story.talk.stop()
 	_mend_all()
 	_tick(0.2)
+	_story.talk.stop()
 	assert_eq(_story.phase, SteppeStory.Phase.MENDED, "quicker than anybody could")
 	assert_lt(_story._behind_for, 0.0, "he is still on his way")
 	while _story._behind_for < 0.0:
@@ -104,7 +109,7 @@ func test_the_scream_waits_until_he_is_behind_the_trunk() -> void:
 	assert_eq(_story.phase, SteppeStory.Phase.MENDED, "a moment behind it first")
 	_tick(0.6)
 	assert_eq(_story.phase, SteppeStory.Phase.SCREAM)
-	assert_has(_story.narrator.heard, "FR_SCREAM")
+	assert_has(_story.narrator.heard, "S8_READY_S")
 
 
 func test_he_does_not_scream_while_a_bike_is_flat() -> void:
@@ -113,7 +118,7 @@ func test_he_does_not_scream_while_a_bike_is_flat() -> void:
 	_stop()
 	_tick(60.0)
 	assert_eq(_story.phase, SteppeStory.Phase.REPAIR)
-	assert_does_not_have(_story.narrator.heard, "FR_SCREAM")
+	assert_does_not_have(_story.narrator.heard, "S8_READY_S")
 	assert_true(_story.friend.visible)
 
 
@@ -151,19 +156,17 @@ func test_what_is_left_lies_by_the_tree_and_he_is_gone() -> void:
 	while loss.is_running and loss.clock < TreeLoss.FALL_AT - 0.1:
 		loss.advance(STEP)
 	assert_true(_story.friend.visible)
-	assert_false((loss.get_node(^"TornArm") as Node3D).visible)
+	assert_false((loss.get_node(^"JacketPiece") as Node3D).visible)
 	while loss.is_running:
 		loss.advance(STEP)
 	assert_signal_emit_count(loss, "finished", 1)
 	assert_true(loss.is_over)
 	assert_false(_story.friend.visible, "his body is not here")
-	var arm: Node3D = loss.get_node(^"TornArm") as Node3D
-	assert_true(arm.visible)
-	assert_not_null(arm.get_node_or_null(^"Mesh"), "his own arm, cut from his model")
+	assert_null(loss.get_node_or_null(^"TornArm"), "the script: nothing of himself")
 	assert_true((loss.get_node(^"JacketPiece") as Node3D).visible)
 	var pools: Array[Node] = loss.get_children().filter(func(node: Node) -> bool: return node is Decal)
 	assert_eq(pools.size(), TreeLoss.POOLS.size())
-	for left: Node3D in ([arm, loss.get_node(^"JacketPiece"), loss.camcorder] as Array[Node3D]):
+	for left: Node3D in ([loss.get_node(^"JacketPiece"), loss.camcorder] as Array[Node3D]):
 		assert_between(left.global_position.y - loss.grounded(left.global_position).y, -0.05, 0.4, "%s on the ground" % left.name)
 		assert_lt(left.global_position.distance_to(loss.spot), 3.0, "%s where he stood" % left.name)
 
@@ -179,7 +182,8 @@ func test_a_saved_game_goes_on_after_it() -> void:
 	assert_eq(_story.phase, SteppeStory.Phase.AFTER, "the number old saves carry")
 	assert_true(_story.loss.is_over)
 	assert_false(_story.friend.visible)
-	assert_true((_story.loss.get_node(^"TornArm") as Node3D).visible)
+	assert_true((_story.loss.get_node(^"JacketPiece") as Node3D).visible)
+	assert_true(_story.bush.is_dreadful)
 	assert_true(_story.tape_seen)
 
 
@@ -216,3 +220,38 @@ func test_he_never_floats_on_his_ride() -> void:
 		along += 0.5
 	gut.p("farthest from the ground on %.0f m: %.3f m" % [length, worst])
 	assert_lt(worst, 0.08)
+
+
+## After the tape nobody gets into the bushes, and whoever tries says so.
+func test_nobody_goes_into_the_bushes() -> void:
+	var player: Player = _player_at(_mark("marker_tree_evidence") + Vector3.UP * 0.3)
+	_story.set_state({"phase": 9})
+	await wait_physics_frames(3)
+	assert_gt(_story.bush.distance_of(_mark("marker_tree_evidence")), 1.0, "the place where he stood can be searched")
+	assert_gt(_story.bush.distance_of(_story.clues.camera_at), 1.0)
+	player.global_position = _story.bush.global_position - _story.loss.on * (FearBush.EDGE + 0.5) + Vector3.UP * 0.3
+	_tick(0.2)
+	assert_has(_story.narrator.heard, "S9_NO_WAY")
+	assert_true(player.test_move(player.global_transform, _story.loss.on * 3.0), "the thicket stops them")
+
+
+## The phone tells them that nobody will come; the first who looks says it for all.
+func test_the_first_phone_finds_no_signal() -> void:
+	var player: Player = _player_at(_story.clues.camera_at + Vector3(0.0, 0.3, 1.0))
+	await wait_physics_frames(2)
+	_story.phase = SteppeStory.Phase.SEARCH
+	_story.loss.skip_to_end()
+	_story._on_camera_taken(player)
+	assert_eq(_story.phase, SteppeStory.Phase.GATHER)
+	while _story.phase == SteppeStory.Phase.GATHER:
+		_tick(STEP)
+	assert_eq(_story.phase, SteppeStory.Phase.PHONE, "no scene in a test: the tape is over at once")
+	assert_eq(player.pocket_light.kind, PocketLight.Kind.NONE)
+	_tick(16.0)
+	assert_has(_story.narrator.heard, "S9_PHONES_S")
+	assert_eq(_story.phase, SteppeStory.Phase.PHONE, "somebody has to look")
+	player.pocket_light.shine(PocketLight.Kind.PHONE)
+	assert_false(PocketLight.has_signal(player))
+	_tick(0.3)
+	assert_eq(_story.phase, SteppeStory.Phase.AFTER)
+	assert_has(_story.narrator.heard, "S9_NO_SIGNAL_S")

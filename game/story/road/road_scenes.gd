@@ -2,8 +2,8 @@ class_name RoadScenes
 extends RefCounted
 ## The friend's last recording (the owner's request of 2026-12-22): what his camcorder really filmed (`ArmanFootage`),
 ## played on every screen as a camcorder tape (`ArmanTapeView`). The ride with the others in it, the field round the
-## tree while he stands there and hums, something behind him, his scream, and then the grass and the fog where the camera
-## fell, still recording: something is dragged off, nobody is to be seen.
+## tree while he stands there and hums, somebody's whistling right behind him, his scream, and then the grass and the fog
+## where the camera fell, still recording: quick steps, something is dragged off, nobody is to be seen.
 ## The scene's length follows from how many frames each part has, which the host passes
 ## (`counts`); the same numbers build the same scene on every peer.
 
@@ -22,8 +22,10 @@ const PART_MIN: Array[float] = [0.0, 4.0, 6.0]
 const DRAG_AFTER: float = 1.8
 ## His cry begins so long before the camera falls (`TreeLoss`).
 const CRY_BEFORE: float = TreeLoss.FALL_AT
-## A snatch of the farmer's tune, the last thing on the tape: so long before the part ends (the file is 2.95 s).
-const WHISTLE_BEFORE_END: float = 2.6
+## A man's even whistling right behind the camera, so long before it falls (the file is 2.95 s); after the fall quick steps go
+## off through the grass.
+const WHISTLE_BEFORE_FALL: float = 4.6
+const STEPS_FROM: float = 1.0
 
 ## The counts of the scene built last (`CutscenePlayer.started` carries no arguments; the view starts in the same call).
 static var last_counts: Array[int] = [0, 0, 0]
@@ -84,7 +86,6 @@ static func tape(args: Dictionary = {}) -> CutsceneScript:
 	last_counts = counts
 	var plan: Dictionary = layout(counts)
 	var tree_at: float = (plan["start"] as Array[float])[ArmanFootage.Part.TREE]
-	var tree_length: float = (plan["length"] as Array[float])[ArmanFootage.Part.TREE]
 	var taken_at: float = (plan["start"] as Array[float])[ArmanFootage.Part.TAKEN]
 	var eye: Vector3 = spot + Vector3.UP * 1.55
 	var s: CutsceneScript = CutsceneScript.new(TAPE)
@@ -92,15 +93,12 @@ static func tape(args: Dictionary = {}) -> CutsceneScript:
 	s.camera(eye, eye + away * 10.0, 0.0, 58.0)
 	s.sound("synth:static", eye, -26.0, 1.0, 20.0)
 	s.at(tree_at + 0.3).sound(HUM, eye, -10.0, 1.35, 20.0)
-	s.at(tree_at + 0.6).subtitle(SPEAKER, "FR_TAPE_1", 3.2, COLOUR)
 	s.at(maxf(taken_at - 3.4, tree_at + 0.8)).sound("hit_wood", spot - away * 2.0, -6.0, 0.6, 20.0)
-	s.at(maxf(taken_at - 3.0, tree_at + 1.0)).subtitle(SPEAKER, "FR_TAPE_2", minf(1.6, tree_length), COLOUR)
+	s.at(maxf(taken_at - WHISTLE_BEFORE_FALL, tree_at + 0.4)).sound(WHISTLE, spot - away * 2.5, -4.0, 1.0, 40.0)
 	s.at(maxf(taken_at - CRY_BEFORE, tree_at)).sound(TreeLoss.voice_path(TreeLoss.CRY), eye, -2.0, 1.0, 20.0)
-	s.at(maxf(taken_at - CRY_BEFORE, tree_at)).subtitle(SPEAKER, "FR_SCREAM", CRY_BEFORE, COLOUR)
 	s.at(taken_at).sound("bang", spot, -10.0, 0.6, 20.0)
 	s.at(taken_at + DRAG_AFTER).sound(AiSfx.file("drag"), spot + away * 2.0, -2.0, 1.0, 20.0)
-	var taken_length: float = (plan["length"] as Array[float])[ArmanFootage.Part.TAKEN]
-	s.at(taken_at + maxf(taken_length - WHISTLE_BEFORE_END, 0.0)).sound(WHISTLE, spot + away * 7.0, -8.0, 1.0, 40.0)
+	s.at(taken_at + STEPS_FROM).sound(AiSfx.file("corn_stalker"), spot + away * 3.0, -4.0, 1.2, 30.0)
 	var total: float = float(plan["total"])
 	s.at(total - 0.6).fade(1.0, 0.4)
 	s.at(total - 0.2).camera_back(0.0)

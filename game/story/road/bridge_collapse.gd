@@ -3,7 +3,7 @@ extends Node
 ## The broken bridge of map set v15 (the artist's `event_bridge_sag`: 42 m of deck on a pier, hinged on the station's side).
 ## STANDING  whole; its far end hangs 2 m over the rest of the bridge
 ## CREAKING  somebody has walked onto it: it creaks and crumbs fall
-## FALLING   somebody is near its end: the pier gives way and the end comes down on the far part; now one can run on
+## FALLING   somebody is near its end and all of them are on it: the pier gives way and the end comes down on the far part; now one can run on
 ## GONE      the last one is on the far part: the near end slips off its support as well and the whole of it goes down
 ##           into the river. Nothing is left between the two banks: there is no way back.
 ## The collapse itself kills nobody; stepping off the bridge does (FallWatch). The host decides when; every peer moves
@@ -55,6 +55,9 @@ const ROLL: float = deg_to_rad(9.0)
 ## then it is found at the foot of the hill (model coordinates).
 const OVER_SECONDS: float = 1.0
 const BIKE_SECONDS: float = 5.0
+## Somebody stands at the end of the deck: the others are waited for so long, then it comes down (whoever is behind can still
+## go over it).
+const STRAGGLER_LIMIT: float = 30.0
 ## A bike past this line of the deck is not on what goes down (its own Z).
 const BIKE_OVER_AT: float = 43.5
 const HILL_FOOT: Vector3 = Vector3(1494.5, 0.1, 50.0)
@@ -98,6 +101,7 @@ var _splash: Array[CPUParticles3D] = []
 var _sparks: CPUParticles3D
 var _fill: OmniLight3D
 var _over_for: float = 0.0
+var _waits: float = 0.0
 var _shiver_left: float = 0.0
 var _has_hit: bool = false
 
@@ -205,8 +209,9 @@ func _physics_process(delta: float) -> void:
 				_enter(State.CREAKING, CREAK_SOUND, _sag.global_position, 2.0)
 		State.CREAKING:
 			if team.any(_is_past.bind(COLLAPSE_AT)):
-				_enter(State.FALLING, CREAK_SOUND, _pier.global_position, 4.0)
-				_narrator.player_line("FR_BRIDGE", _sag.to_global(Vector3(0.0, 0.0, COLLAPSE_AT)))
+				_waits += delta
+				if team.all(_is_past.bind(WARN_AT)) or _waits >= STRAGGLER_LIMIT:
+					_enter(State.FALLING, CREAK_SOUND, _pier.global_position, 4.0)
 		State.FALLING:
 			_watch_the_run(team, delta)
 

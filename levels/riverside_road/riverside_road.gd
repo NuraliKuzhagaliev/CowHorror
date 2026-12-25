@@ -37,6 +37,9 @@ const CUT_BLACK_SECONDS: float = 1.5
 const CUT_BACK_SECONDS: float = 0.12
 ## The second cut, after the bridge: the story goes on in the steppe level (Main.LEVELS), at night.
 const MSG_EVENING: String = "MSG_MAP_CUT"
+## The sign at the fork, and from where it is read (model coordinates).
+const SIGN_AT: Vector3 = Vector3(1493.6, 0.1, 57.4)
+const SIGN_READ_FROM: Vector3 = Vector3(1492.6, 0.1, 48.0)
 const STEPPE_LEVEL: int = SteppeStory.LEVEL_INDEX
 ## The black screen with its line holds this long before the next level is asked for.
 const STEPPE_CUT_SECONDS: float = 2.2
@@ -97,6 +100,8 @@ var _clock: Label
 ## Host: seconds everybody has been over the line and the last words are still being said.
 var _waits_for_words: float = 0.0
 var _is_cutting: bool = false
+## Down the hill behind the bridge the bikes are still pushed, until the friend has read the sign.
+var _hill_walk: WalkBikeZone
 
 
 func _ready() -> void:
@@ -112,6 +117,11 @@ func _ready() -> void:
 	walk.name = "BridgeWalk"
 	walk.box = BRIDGE_WALK
 	add_child(walk)
+	_hill_walk = WalkBikeZone.new()
+	_hill_walk.name = "HillWalk"
+	_hill_walk.box = _around(RiversideStory.ROUTE_OVER.slice(6), Vector3(16.0, 8.0, 7.0))
+	add_child(_hill_walk)
+	_put_up_the_sign()
 	_build_bikes()
 	_build_sky()
 	multiplayer.peer_connected.connect(_send_time)
@@ -145,6 +155,36 @@ func _ready() -> void:
 static func far_spot(index: int) -> Vector3:
 	var first: Vector3 = RiversideKit.to_world(RiversideKit.FAR_SPAWN_LOCAL)
 	return first + Vector3(0.0, 0.3, -1.6 * float(index))
+
+
+## The world box round some points of the model, so much wider on every side.
+static func _around(points: PackedVector3Array, room: Vector3) -> AABB:
+	var box: AABB = AABB(RiversideKit.to_world(points[0]), Vector3.ZERO)
+	for point: Vector3 in points:
+		box = box.expand(RiversideKit.to_world(point))
+	return AABB(box.position - room, box.size + room * 2.0)
+
+
+## Host: they have read the sign and get on their bikes.
+func let_them_ride() -> void:
+	_hill_walk.box = AABB()
+
+
+## Whether a phone finds a network here: until the bridge is down.
+func has_phone_signal() -> bool:
+	return collapse == null or not collapse.is_way_back_gone()
+
+
+func _put_up_the_sign() -> void:
+	# The ground is asked from the physics, which knows the new level only after its first step.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not is_inside_tree():
+		return
+	var at: Vector3 = RiversideKit.to_world(SIGN_AT)
+	var floor_y: float = RoadFriend.floor_height(get_world_3d(), at, 3.0, 4.0)
+	at.y = floor_y if not is_nan(floor_y) else at.y
+	RoadSign.create(self, at, RiversideKit.to_world(SIGN_READ_FROM))
 
 
 static func is_past_the_end(at: Vector3) -> bool:

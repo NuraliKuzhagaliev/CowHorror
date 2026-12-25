@@ -139,3 +139,8 @@ S10_JUMPED_S,IT JUMPED OVER ME! IT'S COMING STRAIGHT AT ME!,ОНА ПЕРЕПР�
 S11_RIGHT,RIGHT! TURN INTO THE FIELDS! THERE'S LIGHTS — A FARM!,НАПРАВО! В ПОЛЯ! ТАМ ОГНИ — ФЕРМА!
 S11_UP_G,"Get up! It stopped... no, it's still in the bushes! Through the fence — NOW!","Вставайте! Она остановилась... нет, она всё ещё в кустах! За забор — БЫСТРО!"
 S11_UP_S,"Shit... it stopped... no, it's still in the bushes! Through the fence — NOW!","Блин... она остановилась... нет, она всё ещё в кустах! За забор — БЫСТРО!"
+SIGN_VILLAGE,"STEPNOYE, to the left","СТЕПНОЕ, налево"
+CH1_GATHER,Gather around the camera to watch the tape (%s/%s),"Соберитесь у камеры, чтобы посмотреть запись (%s/%s)"
+CH1_AT_BIKES,Wait for the others at the bikes (%s/%s),Подождите остальных у великов (%s/%s)
+CH1_PHONE_HINT,[%s] Take out the phone,[%s] Достать телефон
+CH1_OBJ_PHONE,Check the phone for a signal,Проверить связь на телефоне

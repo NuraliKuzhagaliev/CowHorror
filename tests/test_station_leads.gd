@@ -271,13 +271,19 @@ func test_one_who_explores_is_not_brought_over_the_line() -> void:
 	assert_true(_level.is_night, "four minutes are enough")
 
 
-func test_nothing_of_the_cow_is_heard_before_the_road_after_the_bridge() -> void:
+func test_nothing_of_the_cow_is_heard_on_these_maps() -> void:
 	assert_true(_story.dread_cow_unheard())
-	_story.friend.mount()
 	_story._go(RiversideStory.ROUTE_ROAD, 0.0, RiversideStory.Phase.TO_SKIP)
-	_player.global_position = RiversideKit.to_world(RiversideStory.ROUTE_ROAD[0]) + Vector3.UP * 0.3
 	_story.tick(DELTA)
-	assert_true(_story.dread_cow_unheard(), "not at once")
-	_story.friend.distance = RiversideStory.FIRST_MOO_AT + 0.5
-	_story.tick(DELTA)
-	assert_false(_story.dread_cow_unheard(), "she calls, and may be heard from now on")
+	assert_true(_story.dread_cow_unheard(), "she is first heard on the embankment")
+
+
+func test_the_sign_stands_at_the_fork_and_the_hill_is_walked() -> void:
+	var sign_board: RoadSign = _level.get_node(^"RoadSign") as RoadSign
+	assert_not_null(sign_board)
+	assert_false(is_nan(RoadFriend.floor_height(_level.get_world_3d(), sign_board.global_position + Vector3(0.6, 0.0, 0.6), 1.0, 1.0)))
+	var foot: Vector3 = RiversideKit.to_world(RiversideStory.ROUTE_OVER[RiversideStory.ROUTE_OVER.size() - 1])
+	assert_true(WalkBikeZone.covers(get_tree(), foot + Vector3.UP * 0.5))
+	assert_true(_level.has_phone_signal(), "the phone works on this side of the river")
+	_level.let_them_ride()
+	assert_false(WalkBikeZone.covers(get_tree(), foot + Vector3.UP * 0.5))

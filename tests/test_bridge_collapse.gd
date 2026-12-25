@@ -73,7 +73,6 @@ func test_b_it_stands_and_creaks_under_the_first_one() -> void:
 	await wait_physics_frames(3)
 	assert_eq(_bridge.state, BridgeCollapse.State.CREAKING)
 	assert_false(_bridge.is_down())
-	assert_false(_level.story.is_frightening, "the stress meter waits for the fall")
 
 
 func test_c_its_end_comes_down_with_whoever_stands_on_it() -> void:
@@ -89,15 +88,7 @@ func test_c_its_end_comes_down_with_whoever_stands_on_it() -> void:
 	assert_true(_player.is_on_floor(), "he stands on the fallen deck")
 	assert_false(_player.is_dead)
 	assert_almost_eq(RiversideKit.to_model(_player.global_position).y, _ground(RiversideKit.to_model(_player.global_position)), 0.12)
-	assert_has(_level.story.narrator.heard, "FR_BRIDGE")
-
-
-func test_d_the_fright_is_big_and_kills_nobody() -> void:
-	assert_true(_level.story.is_frightening)
-	var value: float = _stress.value_of(1)
-	assert_between(value, 60.0, StressDirector.HUNT_CEILING)
-	_level.story._on_bridge_fell()
-	assert_almost_eq(_stress.value_of(1), value, 0.5, "a second fright does not add up to a dead heart")
+	assert_false(_stress.is_revealed(), "the fear begins with the tape, not here")
 
 
 func test_e_one_walks_over_the_fallen_end_without_a_jump() -> void:

@@ -52,6 +52,11 @@ func is_lost(at: Vector3, only_tree: bool = false) -> bool:
 	return _flat(at - trunk) < NEAR_TREE or not only_tree and _flat(at - parking) > FAR
 
 
+## Host: somebody is being led back now.
+func is_leading() -> bool:
+	return not _led.is_empty()
+
+
 ## Host, every tick while nobody may go.
 func tick(team: Array[Player], only_tree: bool = false) -> void:
 	for player: Player in team:

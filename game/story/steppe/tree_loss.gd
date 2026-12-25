@@ -2,8 +2,8 @@ class_name TreeLoss
 extends Node3D
 ## How the friend is lost behind the lone tree (chapter 1, the owner's change 21 of 2026-12-23). Nobody sees it: he stands
 ## behind the trunk in the thickest of the fog and films, the others mend their bikes, and when they have done it he
-## screams. What is left lies there from then on: his torn right hand, a piece of his jacket, the blood, and the camcorder,
-## which fell and went on recording. His body is not here (it lies in the cow barn of the farm).
+## screams. What is left lies there from then on: a piece of his jacket (his backpack is RoadClues'), the blood that leads
+## to the bushes, and the camcorder, which fell and went on recording. His body is not here (it lies in the cow barn of the farm).
 ##
 ## The host says `scream`, and every peer plays the same seconds from the same numbers. Built with the level: the scene
 ## itself loads nothing. The story asks `has_fallen` and `is_over`.
@@ -22,10 +22,6 @@ const BLOW_SOUND: String = "res://assets/audio/sfx/cow/cow_kill_hit_1.wav"
 const VOICE_UNIT: float = 24.0
 const REACH: float = 300.0
 
-## The right arm (`KillPose.arm_part`): the hand with the camcorder.
-const ARM_SIDE: int = 0
-## Stands in for a character index in the cache of cut pieces (`KillBody.create_from`).
-const PIECE_KEY: int = -5
 ## Where the camcorder lies, from where he stood: on into the field and to the side. It looks back at that place.
 const CAMERA_ON: float = 1.5
 const CAMERA_ASIDE: float = 1.1
@@ -44,7 +40,9 @@ const CLOTH_CELL: float = 0.12
 ## The torn outline: which cells of the piece are left, a row a line.
 const CLOTH_CUT: Array[String] = ["..##.#", ".#####", "######", "#####.", ".####.", "..#..."]
 ## Pools of blood: from where he stood (aside, on into the field), radius.
-const POOLS: Array[Vector3] = [Vector3(0.1, 0.5, 0.95), Vector3(-0.85, 0.3, 0.4), Vector3(0.75, 1.5, 0.45)]
+const POOLS: Array[Vector3] = [Vector3(0.1, 0.5, 0.95), Vector3(-0.85, 0.3, 0.4), Vector3(0.75, 1.5, 0.45), Vector3(0.3, 2.6, 0.5), Vector3(0.1, 3.7, 0.65)]
+## The bushes stand so far on from where he stood (their middle).
+const BUSHES_ON: float = 6.6
 
 ## His camcorder with its video light: with him on the way, then in the grass.
 var camcorder: ArmanCamcorder
@@ -57,10 +55,7 @@ var friend: RoadFriend
 var spot: Vector3
 var on: Vector3
 
-var _arm: Node3D
 var _cloth: MeshInstance3D
-var _hand_in_arm: Vector3 = Vector3.ZERO
-var _shoulder_in_arm: Vector3 = Vector3.ZERO
 var _fallen: bool = false
 var _drop_from: Transform3D
 var _voice: AudioStreamPlayer3D
@@ -79,7 +74,6 @@ static func create(level: Node3D, of_friend: RoadFriend, at: Vector3, from_the_b
 
 
 func _ready() -> void:
-	_build_arm()
 	_build_cloth()
 	camcorder = ArmanCamcorder.new()
 	camcorder.name = "Camcorder"
@@ -211,8 +205,6 @@ func camera_rest() -> Transform3D:
 
 
 func _leave_remains() -> void:
-	_arm.visible = true
-	_arm.global_transform = _arm_rest()
 	_cloth.visible = true
 	_cloth.global_position = beside(CLOTH_ASIDE, CLOTH_ON) + Vector3.UP * 0.02
 	_cloth.rotation.y = 0.7
@@ -226,52 +218,7 @@ func _leave_remains() -> void:
 		pool.distance_fade_length = 10.0
 
 
-## The arm lies flat behind the camcorder (never in its picture), the hand under it.
-func _arm_rest() -> Transform3D:
-	var rest: Transform3D = camera_rest()
-	var behind: Vector3 = (rest.basis.z * Vector3(1.0, 0.0, 1.0)).normalized()
-	var along: Vector3 = (_shoulder_in_arm - _hand_in_arm).normalized()
-	var lying: Basis = Basis(Quaternion(along, behind)) if along.length() > 0.01 else Basis.IDENTITY
-	var hand: Vector3 = rest.origin - lying * _hand_in_arm
-	return Transform3D(lying, Vector3(hand.x, grounded(hand).y + 0.07, hand.z))
-
-
 # ---- building -------------------------------------------------------------------------------------------------------
-
-func _build_arm() -> void:
-	_arm = Node3D.new()
-	_arm.name = "TornArm"
-	_arm.visible = false
-	add_child(_arm)
-	var donor: KillBody = KillBody.create_from(ArmanNpc.MODEL, PIECE_KEY)
-	var piece: Array = KillPieces.arm_of(donor, ARM_SIDE)
-	donor.free()
-	if piece.is_empty():
-		push_warning("TreeLoss: the friend's arm could not be cut out")
-		return
-	var look: MeshInstance3D = MeshInstance3D.new()
-	look.name = "Mesh"
-	look.mesh = piece[0] as ArrayMesh
-	look.position = -(piece[2] as Vector3)
-	_arm.add_child(look)
-	var cap: MeshInstance3D = _raw_end()
-	_shoulder_in_arm = (piece[1] as Vector3) - (piece[2] as Vector3)
-	_hand_in_arm = (piece[4] as Vector3) - (piece[2] as Vector3)
-	cap.position = _shoulder_in_arm
-	_arm.add_child(cap)
-
-
-## The raw flesh where the arm was torn off.
-func _raw_end() -> MeshInstance3D:
-	var cap: MeshInstance3D = MeshInstance3D.new()
-	var box: BoxMesh = BoxMesh.new()
-	box.size = KillBody.STUMP_SIZE * 0.9
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.albedo_color = KillBody.STUMP_COLOR
-	box.material = material
-	cap.mesh = box
-	return cap
-
 
 func _build_cloth() -> void:
 	_cloth = MeshInstance3D.new()
@@ -318,7 +265,6 @@ func _warm_up() -> void:
 	held.name = "WarmUp"
 	add_child(held)
 	held.global_position = spot + Vector3.DOWN * 1.5
-	held.add_child(_raw_end())
 	KillVfx.warm_up(held)
 	KillVfx.pool(held, Vector3.ZERO, 0.2, 0.0, 7)
 	var cloth: MeshInstance3D = _cloth.duplicate() as MeshInstance3D

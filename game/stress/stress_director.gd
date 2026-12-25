@@ -1,7 +1,7 @@
 class_name StressDirector
 extends Node
 ## Every player's stress (StressMeter), decided by the host and sent to each owner (the owner's spec of 2026-12-21).
-## Hidden and still until the bridge (`reveal`, called by the riverside story), on in the steppe and every level after.
+## Hidden and still until they have seen Arman's last tape (`reveal`, called by the steppe story), on in every level after.
 ## What frightens, all read from outside, through groups and signals (no monster or story file calls in here):
 ##   a fright of the story      SteppeStory's phase turns to the scream, the tape, the cow on the road
 ##   a scary sound              StoryNarrator.cued (her far call, the bell, a scream, a drag)
@@ -24,7 +24,7 @@ const GAIN: float = 0.9
 ## seeing one of them, no higher than that.
 const DARK_CEILING: float = 60.0
 const HUNT_CEILING: float = 90.0
-## Story flag: the bridge is behind the team (saved with the checkpoints).
+## Story flag: the tape has been seen (saved with the checkpoints).
 const FLAG_REVEALED: StringName = &"stress_on"
 ## In the dark with a friend's light near, the dark frightens half as much.
 const COMPANY_REACH: float = 6.0
@@ -66,7 +66,7 @@ static var current: StressDirector
 
 ## Host: peer id -> meter.
 var meters: Dictionary[int, StressMeter] = {}
-## Host: false until the bridge (tests may set `forced_active`).
+## Host: false until the tape (tests may set `forced_active`).
 var active: bool = false
 var forced_active: bool = false
 ## Every peer: its own player's stress as the host last sent it, and whether the meter shows.
@@ -115,7 +115,7 @@ static func dark_pressure(in_dark: bool, friend_light_near: bool, own_dim_light:
 
 
 ## Host: from here on fear is real: the bar shows, everybody jumps to `jump` at once, and it stays on in every level
-## after. The riverside story calls it at the bridge; calling it again does nothing.
+## after. The steppe story calls it after the tape; calling it again does nothing.
 func reveal(jump: float = 0.0) -> void:
 	if not multiplayer.is_server() or is_revealed():
 		return
@@ -400,7 +400,7 @@ func _follow_level() -> void:
 		return
 	var story: Node = _level.get_node_or_null(^"Story")
 	if story is RiversideStory:
-		_started_in_level = is_revealed()
+		_started_in_level = false
 	elif story is SteppeStory:
 		_watch_steppe(story as SteppeStory)
 	else:
@@ -415,7 +415,7 @@ func _watch_steppe(story: SteppeStory) -> void:
 		return
 	var before: int = _story_phase
 	_story_phase = phase
-	_started_in_level = true
+	_started_in_level = is_revealed() or story.tape_seen
 	if before < 0:
 		# A level just built (or a save loaded) mid-story: no fright for a moment already past.
 		return

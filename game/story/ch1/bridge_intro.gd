@@ -151,7 +151,8 @@ func _place_the_team(team: Array[Player]) -> void:
 		var at: Vector3 = place_of(_friend.global_position, _placed.size())
 		_placed.append(peer)
 		TeamPatience.bring(player, at, 0.0)
-		_look_at_him.rpc_id(peer, _friend.global_position - at)
+		if peer == multiplayer.get_unique_id() or multiplayer.get_peers().has(peer):
+			_look_at_him.rpc_id(peer, _friend.global_position - at)
 		if _placed.size() == 1:
 			_friend.film_whom(peer)
 

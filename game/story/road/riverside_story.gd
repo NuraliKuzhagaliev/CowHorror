@@ -7,7 +7,7 @@ extends Node
 
 enum Phase {
 	GATHER, RIDE, FAR_RIDE, SHOPPING, CAUGHT, TALK, TO_TILL, PAYING, PAID, TO_DOOR, AT_DOOR, GOING_IN, INSIDE, COMING_OUT, CHECK, LEAVE,
-	TO_BRIDGE, CROSSING, TO_SKIP, SKIP,
+	TO_BRIDGE, CROSSING, TO_SKIP, SKIP, SIGN,
 }
 
 const SPEAKER: String = "N1_SPK_ARMAN"
@@ -95,9 +95,13 @@ const ROUTE_OVER: PackedVector3Array = [
 const EDGE_STOP: Vector3 = Vector3(1504.1, 9.8, -6.6)
 ## He says so this far before it (metres).
 const EDGE_SEEN_FROM: float = 1.5
+## When the last of the bridge is down he films the gap for so long, some steps from its edge.
+const GAP_SECONDS: float = 4.5
+## Where the gap is (model coordinates).
+const GAP_AT: Vector3 = Vector3(1505.0, 7.0, -22.0)
+## His bike stands so far to his right meanwhile.
+const GAP_BIKE_ASIDE: float = 0.9
 const RUN_OVER_SPEED: float = 3.4
-## The fear of everybody after the fall of the bridge (of 100): high, but no heart gives out from it.
-const BRIDGE_FEAR: float = 85.0
 ## From the hill below the bridge onto the old road (marker_hill_bottom, marker_far_road_east), where the picture cuts
 ## to the evening on the river road.
 const ROUTE_ROAD: PackedVector3Array = [
@@ -115,18 +119,14 @@ const WALK_GAP: float = 4.0
 const CATCH_UP: float = 1.2
 ## A rider far ahead of the company is told their speed this often (Vehicle.hold_back).
 const HOLD_EVERY: float = 0.2
-## The first sound of the cow: this far down the road after the bridge she calls, a long way off, and only from then on
-## DreadDirector may let her be heard.
-const FIRST_MOO_AT: float = 22.0
-const FIRST_MOO_FROM: Vector3 = Vector3(70.0, 0.0, -60.0)
 ## Somebody this near the end of the way (metres, flat) has arrived there: he finishes it and waits for them.
 const ARRIVE_NEAR: float = 25.0
 ## The toilet door (model coordinates): he reaches for it, then it swings.
 const WC_DOOR: Vector3 = Vector3(1572.77, 10.2, -104.46)
 ## The creature shows in the window this long before he runs out.
 const TENTACLES_BEFORE: float = 1.0
-## After his last word on the road, this long until the picture cuts to the evening.
-const SKIP_AFTER_SECONDS: float = 3.0
+## They are all at the end of the old road: this long until the picture cuts to the evening.
+const SKIP_AFTER_SECONDS: float = 0.2
 const REACH_SECONDS: float = 0.7
 const OPEN_AFTER: float = 1.4
 ## The moment he stands frozen in the doorway before he runs.
@@ -183,11 +183,8 @@ var couple: BenchCouple
 var collapse: BridgeCollapse:
 	set(value):
 		collapse = value
-		collapse.frightened.connect(_on_bridge_fell)
+		collapse.collapsed.connect(_on_bridge_falls)
 		collapse.way_back_gone.connect(_on_way_back_gone)
-## Host: from the fall of the bridge on this level frightens (StressDirector asks).
-var is_frightening: bool = false
-
 ## The builders' fence before the bridge; none in a test that has the story alone.
 var gate: BridgeGate
 ## Waiting for the whole team, but not for ever (the level asks it who is away from the keyboard).
@@ -203,7 +200,11 @@ var _gather_step: GatherStep = GatherStep.INTRO
 ## His pace on the way (one rule for every ride, and for the walk over the bridge).
 var _lead: RideLead = RideLead.new()
 var _held_clock: float = 0.0
-var _is_cow_heard: bool = false
+## After the fall: they catch their breath, he films the gap, they go on.
+enum GapStep { BEFORE, TALKING, FILMING, AFTER }
+var _gap: GapStep = GapStep.BEFORE
+var _gap_clock: float = 0.0
+var _rest_of_way: PackedVector3Array
 ## He stands before the fence of the bridge and works at it.
 var _is_at_gate: bool = false
 ## The way from the toilet to his bike.
@@ -372,16 +373,19 @@ func tick(delta: float) -> void:
 				_open_the_gate()
 		Phase.CROSSING:
 			_go_over(team, delta)
-			if not friend.is_moving and _ready_here(team, delta):
+			var is_gap_done: bool = collapse == null or _gap == GapStep.AFTER
+			if is_gap_done and not friend.is_moving and _ready_here(team, delta):
+				_enter(Phase.SIGN)
+				talk.play(ChapterOneTalks.SIGN, friend.global_position)
+		Phase.SIGN:
+			if talk.is_over():
+				if _level.has_method(&"let_them_ride"):
+					_level.call(&"let_them_ride")
 				friend.mount()
-				narrator.say(SPEAKER, "FR_ON")
 				_go(ROUTE_ROAD, RIDE_SPEED, Phase.TO_SKIP)
-				footage.film_clip(ArmanReel.AFTER_THE_BRIDGE, CLIP_SECONDS)
 		Phase.TO_SKIP:
 			_ride_on(team, delta)
-			_let_the_cow_in()
 			if not friend.is_moving and _ready_here(team, delta):
-				narrator.say(SPEAKER, "FR_DUSK")
 				_enter(Phase.SKIP)
 		Phase.SKIP:
 			if phase_time >= SKIP_AFTER_SECONDS and _level.has_method(&"cut_to_steppe"):
@@ -403,15 +407,9 @@ func dread_corn() -> bool:
 	return false
 
 
-## Not a sound of the cow before they are over the bridge and ride on.
+## Not a sound of the cow on these maps: she is first heard on the embankment (SteppeStory).
 func dread_cow_unheard() -> bool:
-	return not _is_cow_heard
-
-
-func _let_the_cow_in() -> void:
-	if not _is_cow_heard and friend.distance >= FIRST_MOO_AT:
-		_is_cow_heard = true
-		narrator.cue(StoryNarrator.MOO, friend.global_position + FIRST_MOO_FROM, 6.0, 1.0, 260.0)
+	return true
 
 
 ## Host: the camera stops recording, for everybody to hear.
@@ -699,27 +697,59 @@ static func _along(way: PackedVector3Array, at: Vector3) -> float:
 ## Over the bridge: a slow walk to the end of the near side, a stop where it hangs over the rest, and a run when it has
 ## come down.
 func _go_over(team: Array[Player], delta: float) -> void:
+	if _gap == GapStep.TALKING or _gap == GapStep.FILMING:
+		_film_the_gap(delta)
+		return
 	var is_open: bool = collapse == null or collapse.is_down()
 	if is_open:
 		_hold_at = INF
 		_lead.top = RUN_OVER_SPEED
 	elif not _is_edge_seen and friend.distance >= _hold_at - EDGE_SEEN_FROM:
 		_is_edge_seen = true
-		narrator.say(SPEAKER, "FR_EDGE")
+		talk.play(ChapterOneTalks.DROP, friend.global_position)
 	_follow(team, delta)
 
 
-## Host: the bridge has come down under them. The stress meter shows for the first time, and high.
-func _on_bridge_fell() -> void:
-	is_frightening = true
-	if StressDirector.current != null:
-		StressDirector.current.reveal(BRIDGE_FEAR)
+func _on_bridge_falls() -> void:
+	if multiplayer.is_server():
+		talk.play(ChapterOneTalks.FALLS, friend.global_position)
 
 
+## Nobody can go back. They catch their breath, and he did not get it on tape: he films at least the gap.
 func _on_way_back_gone() -> void:
-	narrator.say(SPEAKER, "FR_NO_WAY_BACK")
 	if shop != null:
 		shop.move_home(RiversideKit.to_world(BridgeCollapse.HILL_FOOT) + Vector3.UP * 0.5)
+	if not multiplayer.is_server() or phase != Phase.CROSSING:
+		return
+	_gap = GapStep.TALKING
+	_rest_of_way = PathWalker.rest_of(friend.path, friend.distance) if friend.is_moving else PackedVector3Array([friend.global_position])
+	friend.halt()
+	var beside: Vector3 = friend.global_position + friend.global_basis.x * GAP_BIKE_ASIDE
+	friend.dismount(Transform3D(Basis(Vector3.UP, friend.rotation.y), beside))
+	talk.play(ChapterOneTalks.NO_WAY_BACK, friend.global_position)
+
+
+func _film_the_gap(delta: float) -> void:
+	friend.turn_to(PathWalker.yaw_of(RiversideKit.to_world(GAP_AT) - friend.global_position), TURN_TO_TALK, delta)
+	if _gap == GapStep.TALKING:
+		if talk.is_over():
+			_gap = GapStep.FILMING
+			_gap_clock = GAP_SECONDS
+			friend.film(true)
+			friend.film_whom(RoadFriend.FILMS_THE_WAY)
+			footage.film_clip(ArmanReel.AFTER_THE_BRIDGE, GAP_SECONDS)
+		return
+	_gap_clock -= delta
+	if _gap_clock > 0.0:
+		return
+	_gap = GapStep.AFTER
+	beep()
+	friend.film_whom(0)
+	talk.play(ChapterOneTalks.FILMED, friend.global_position)
+	friend.walk_bike(true)
+	_route = _rest_of_way
+	_hold_at = INF
+	friend.start(_rest_of_way, 0.0)
 
 
 ## Host: the next chapter of the ride needs the tape: whoever carried it may be dead or gone, or has dropped it.

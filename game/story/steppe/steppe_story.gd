@@ -9,7 +9,8 @@ extends Node
 ## Every decision is the host's; the other peers get the sounds, lines and the cow's presence by RPC.
 
 ## The numbers are saved with a checkpoint (MENDED, AFTER, REVEAL): never renumber them.
-enum Phase { SEAT, RIDE, STOP, REPAIR, MENDED, SCREAM, SEARCH, TAPE, AFTER = 9, REVEAL, WALK, FIELD, DONE }
+## GATHER, TAPE and PHONE: they come together round the camera, watch it, and look for a signal. The numbers are saved.
+enum Phase { SEAT, RIDE, STOP, REPAIR, MENDED, SCREAM, SEARCH, TAPE, AFTER = 9, REVEAL, WALK, FIELD, DONE, GATHER, PHONE }
 
 ## This level's index in Main.LEVELS.
 const LEVEL_INDEX: int = 13
@@ -24,10 +25,14 @@ const NEAR_TEAM: float = 18.0
 const SEAT_DELAY: float = 1.5
 ## Seconds after the stop until those who still sit on a bike are put on their feet.
 const DISMOUNT_AFTER: float = 7.0
-## The repair can begin so long after the stop.
-const REPAIR_AFTER: float = 2.0
-## His words at the stop, one after another (seconds between two).
-const LINE_EVERY: float = 2.9
+## The repair can begin so long after he has set off: nobody sees where he stops (the quickest repair takes six seconds).
+const REPAIR_AFTER: float = 3.0
+## The first sound of the cow: so long after the picture is back, from so far in the fields; they talk about it a moment later.
+const MOO_AT: float = 2.0
+const MOO_FROM: Vector3 = Vector3(60.0, 0.0, 130.0)
+const MOO_TALK_AFTER: float = 2.2
+## In the thick of the fog, at this share of the way, they notice how quiet it is.
+const QUIET_AT: float = 0.45
 ## So near to the end of his way (metres) the fog closes behind him, and takes so long for it.
 const FOG_CLOSES_AT: float = 9.0
 const FOG_CLOSES: float = 3.0
@@ -36,7 +41,7 @@ const HIDES: float = 1.35
 const ROUND_TRUNK: Vector3 = Vector3(180.0, 6.4, 12.2)
 const TRUNK: Vector3 = Vector3(178.0, 6.4, 13.3)
 ## The bikes are mended and he is behind the tree: so long until he screams.
-const SCREAM_AFTER: float = 2.0
+const SCREAM_AFTER: float = 2.5
 ## From the scream until it is quiet and they can go and look for him.
 const QUIET_AFTER: float = 6.0
 const FOG_OPENS: float = 6.0
@@ -47,16 +52,17 @@ const GRASS_REACH: float = 6.0
 const REMAINS_REACH: float = 5.5
 ## The frames of the fallen camera that join the team's tape (shares of it).
 const TEAM_TAPE_AT: Array[float] = [0.1, 0.2, 0.3, 0.45]
-## After the tape somebody runs through the field towards them: seconds between two bursts of it, and how much nearer
-## (share of the way to the tree) each one is.
-const STEPS_EVERY: float = 3.2
-const STEPS_NEARER: float = 0.22
-## Back at the bikes: somebody of the team so near to the place, and the others here too or so many seconds later.
-const BACK_REACH: float = 5.0
-const BACK_TEAM: float = 22.0
-const BACK_WAIT: float = 8.0
-## Nobody goes back to the bikes: she shows herself all the same.
-const AFTER_LIMIT: float = 60.0
+## They gather so near to the camera before the tape plays; whoever does not come is waited for so long.
+const GATHER_REACH: float = 3.0
+const GATHER_LIMIT: float = 25.0
+const TELL_EVERY: float = 4.0
+## The fear of everybody after the tape (of 100): the meter shows for the first time.
+const TAPE_FEAR: float = 60.0
+## Nobody takes out a phone: after so long somebody does it without being asked, and the story goes on.
+const PHONE_LIMIT: float = 45.0
+const BUSH_LINE_EVERY: float = 9.0
+## Back at the bikes: she comes only when all the living are so near to them. One who does not come is brought.
+const BIKES_REACH: float = 9.0
 ## She waits this long for them to get on their bikes (nearer than CLOSE she waits for nothing).
 const HEAD_START: float = 14.0
 const CLOSE: float = 10.0
@@ -83,7 +89,7 @@ const BIKES_AHEAD: float = 4.0
 ## The line of the notebook for each part.
 const OBJECTIVES: Dictionary[Phase, String] = {
 	Phase.RIDE: "N1_OBJ_RIDE", Phase.REPAIR: "ROAD_OBJ_TYRES", Phase.SEARCH: "ROAD_OBJ_CHECK",
-	Phase.AFTER: "ROAD_OBJ_BIKES", Phase.WALK: "FR_OBJ_ROAD", Phase.FIELD: "FR_OBJ_FIELD",
+	Phase.PHONE: "CH1_OBJ_PHONE", Phase.AFTER: "ROAD_OBJ_BIKES", Phase.WALK: "FR_OBJ_ROAD", Phase.FIELD: "FR_OBJ_FIELD",
 }
 const HERD_YAWS: Array[float] = [0.4, 2.1, -1.3, 3.0, -0.2, 1.1]
 
@@ -91,6 +97,9 @@ var phase: Phase = Phase.SEAT
 var phase_time: float = 0.0
 var friend: RoadFriend
 var narrator: StoryNarrator
+## Host: what is being said now.
+var talk: Conversation
+var bush: FearBush
 var clues: RoadClues
 ## What happens behind the tree, and what is left there.
 var loss: TreeLoss
@@ -119,18 +128,23 @@ var _steppe: Node3D
 var _route: PackedVector3Array
 var _lead: RideLead = RideLead.new()
 var _held_clock: float = 0.0
-## His words still to be said, and the seconds until the next.
-var _lines: Array[String] = []
-var _line_in: float = 0.0
+var _is_moo_heard: bool = false
+var _is_moo_talked: bool = false
+var _is_quiet_said: bool = false
+## At the stop: he has set off (seconds), -1 until he has said that he goes.
+var _gone_for: float = -1.0
+var _give_me_clock: float = 0.0
+var _bush_clock: float = 0.0
+var _tell_clock: float = 0.0
+## Who picked the camera up (a peer).
+var _taker: int = 0
 ## He stands behind the trunk (seconds), -1 on the way there.
 var _behind_for: float = -1.0
 var _fog_closed: bool = false
 var _seen_remains: bool = false
 var _warned: bool = false
+var _is_phone_hinted: bool = false
 var _field_said: bool = false
-var _steps: int = 0
-var _steps_in: float = 0.0
-var _back_for: float = 0.0
 ## From the catch until the team stands at the retry point again.
 var _restarting: bool = false
 ## Who held Arman's camera when the last of them was caught (0: nobody): they have it again after the retry.
@@ -153,6 +167,8 @@ static func create(level: Node3D) -> SteppeStory:
 	story.narrator = StoryNarrator.new()
 	story.narrator.name = "Narrator"
 	level.add_child(story.narrator)
+	story.talk = Conversation.new(story.narrator)
+	story.talk.said.connect(story._on_said)
 	var start: Vector3 = SteppeKit.marker(story._steppe, "spawn_loc03") + Vector3(5.0, 0.2, 0.0)
 	story.fog = level.get(&"fog") as RoadFog
 	story.friend = RoadFriend.new()
@@ -213,6 +229,7 @@ func _build_loss() -> void:
 	loss = TreeLoss.create(_level, friend, hiding_place(), TRUNK - _marks["marker_bikes_parked"])
 	footage.camcorder = loss.camcorder
 	clues.place_camera(loss.camera_rest().origin, loss.camcorder)
+	bush = FearBush.create(_level, loss.beside(0.0, TreeLoss.BUSHES_ON), loss.on, loss.grounded)
 	if not _saved.is_empty():
 		set_state(_saved)
 
@@ -266,6 +283,8 @@ func _on_peer(peer_id: int) -> void:
 		reveal.send_state(peer_id)
 		_apply_cow.rpc_id(peer_id, cow.visible, cow.global_position, cow.rotation.y)
 		chase.send_state(peer_id)
+		if bush != null and bush.is_dreadful:
+			_apply_dread.rpc_id(peer_id, true)
 
 
 func _physics_process(delta: float) -> void:
@@ -278,7 +297,7 @@ func dread_cow_shown() -> bool:
 
 
 func dread_quiet() -> bool:
-	return phase in [Phase.REPAIR, Phase.MENDED, Phase.SCREAM]
+	return phase in [Phase.RIDE, Phase.STOP, Phase.REPAIR, Phase.MENDED, Phase.SCREAM, Phase.SEARCH, Phase.GATHER, Phase.TAPE, Phase.PHONE, Phase.AFTER]
 
 
 func dread_corn() -> bool:
@@ -297,12 +316,15 @@ func tick(delta: float) -> void:
 		return
 	phase_time += delta
 	stage.tick(delta, team)
+	talk.tick(delta, _nearest_to(team, _marks["marker_bikes_parked"]).global_position if phase >= Phase.WALK else friend.global_position)
+	_mind_the_bush(team, delta)
 	match phase:
 		Phase.SEAT:
 			_seat(team)
 		Phase.RIDE:
 			thorns.watch()
 			_follow(team, delta)
+			_talk_on_the_ride()
 			if friend.is_moving and _lead.is_waiting:
 				_patience.wait_for(team, _patience.awake(team).filter(
 					func(player: Player) -> bool: return _behind(player) > RideLead.GO_AT), delta, friend.global_position)
@@ -315,20 +337,28 @@ func tick(delta: float) -> void:
 			_see_him_off(delta)
 			# Some may still be rolling up the road: only the way to the tree is closed yet.
 			leash.tick(team, true)
+			_call_back(delta)
 			_stopped(team)
 		Phase.REPAIR:
 			_see_him_off(delta)
 			leash.tick(team)
+			_call_back(delta)
 			_repair(team, delta)
 		Phase.MENDED:
 			_see_him_off(delta)
 			leash.tick(team)
+			if not talk.is_over():
+				phase_time = 0.0
 			if phase_time >= SCREAM_AFTER and _behind_for >= SCREAM_AFTER:
 				_scream()
 		Phase.SCREAM:
 			_scream_step()
 		Phase.SEARCH:
 			_search(team)
+		Phase.GATHER:
+			_gather(team, delta)
+		Phase.PHONE:
+			_wait_for_a_phone(team)
 		Phase.AFTER:
 			_after(team, delta)
 		Phase.REVEAL:
@@ -389,6 +419,8 @@ func set_state(state: Dictionary) -> void:
 		clues.put_away()
 		clues.free_camera()
 		tape_seen = true
+		_apply_dread.rpc(true)
+		_frighten()
 		if int(saved) == Phase.AFTER:
 			_enter(Phase.AFTER)
 		else:
@@ -424,6 +456,83 @@ func _seat(team: Array[Player]) -> void:
 	_checkpoint("cp1_2", _marks["spawn_loc03"])
 
 
+## Far off in the fields a cow, the first of the night; then the fog and the quiet.
+func _talk_on_the_ride() -> void:
+	if not _is_moo_heard and phase_time >= MOO_AT:
+		_is_moo_heard = true
+		narrator.cue(StoryNarrator.MOO, friend.global_position + MOO_FROM, 9.0, 0.92, 300.0)
+	if not _is_moo_talked and phase_time >= MOO_AT + MOO_TALK_AFTER:
+		_is_moo_talked = true
+		talk.play(ChapterOneTalks.MOO, friend.global_position)
+	if not _is_quiet_said and talk.is_over() and friend.distance >= PathWalker.length(_route) * QUIET_AT:
+		_is_quiet_said = true
+		talk.play(ChapterOneTalks.QUIET, friend.global_position)
+
+
+## He says that he goes, and goes.
+func _on_said(key: String) -> void:
+	if key.begins_with("S8_TREE") and phase == Phase.STOP:
+		_gone_for = 0.0
+		friend.start(_route, WALK_SPEED)
+
+
+## Whoever is led back out of the fog hears him.
+func _call_back(delta: float) -> void:
+	_give_me_clock -= delta
+	if leash.is_leading() and _give_me_clock <= 0.0 and talk.is_over() and _gone_for >= 0.0:
+		_give_me_clock = BUSH_LINE_EVERY
+		talk.play(ChapterOneTalks.GIVE_ME, friend.global_position)
+
+
+func _mind_the_bush(team: Array[Player], delta: float) -> void:
+	_bush_clock -= delta
+	if bush == null or _bush_clock > 0.0 or not talk.is_over() or phase == Phase.TAPE:
+		return
+	var who: Player = bush.daring(team)
+	if who != null:
+		_bush_clock = BUSH_LINE_EVERY
+		talk.play(ChapterOneTalks.BUSHES, who.global_position, who.get_multiplayer_authority())
+
+
+static func _nearest_to(team: Array[Player], at: Vector3) -> Player:
+	var best: Player = team[0]
+	for player: Player in team:
+		if player.global_position.distance_squared_to(at) < best.global_position.distance_squared_to(at):
+			best = player
+	return best
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_dread(on: bool) -> void:
+	if bush != null:
+		bush.frighten(on)
+
+
+## Every peer: how many of them are there, in their own language.
+@rpc("authority", "call_local", "reliable")
+func _apply_count(key: String, here: int, all: int) -> void:
+	_tell_own(tr(key) % [here, all])
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_phone_hint() -> void:
+	_tell_own(tr("CH1_PHONE_HINT") % ControlBindings.label_of(&"phone"))
+
+
+## Every peer: nobody has the phone in the hand while the tape plays.
+@rpc("authority", "call_local", "reliable")
+func _apply_phones_away() -> void:
+	for player: Player in Graybox.players(get_tree()):
+		if player.is_multiplayer_authority():
+			player.pocket_light.shine(PocketLight.Kind.NONE)
+
+
+func _tell_own(words: String) -> void:
+	for player: Player in Graybox.players(get_tree()):
+		if player.is_multiplayer_authority():
+			player.message_requested.emit(words)
+
+
 ## His ride: the road bends, so along the artist's points, over the thorns and to where he leaves the bike.
 func road_way() -> Array:
 	var way: Array = [_marks["spawn_loc03"] + Vector3(5.0, 0.0, 0.0)]
@@ -452,14 +561,12 @@ func enter_walk_for_test() -> void:
 ## Flat tyres. He gets off and leaves at once: he has to pee, behind the tree. The fog is thicker here than anywhere.
 func _stop() -> void:
 	friend.dismount(Transform3D(Basis(Vector3.UP, friend.rotation.y), friend.global_position))
-	narrator.say(SPEAKER, "ROAD_THORNS")
-	_lines = ["ROAD_GOES"]
-	_line_in = LINE_EVERY
+	talk.play(ChapterOneTalks.THORNS, friend.global_position)
+	_gone_for = -1.0
 	footage.close(ArmanFootage.Part.RIDE)
 	fog.clear_to(RoadFog.THICK, FOG_CLOSES)
 	_behind_for = -1.0
 	_route = tree_way()
-	friend.start(_route, WALK_SPEED)
 	friend.film(true)
 	loss.set_lamp(true)
 	_enter(Phase.STOP)
@@ -467,10 +574,9 @@ func _stop() -> void:
 
 ## Host, from the stop to the scream: what he still says, the fog closing behind him, and his place behind the trunk.
 func _see_him_off(delta: float) -> void:
-	_line_in -= delta
-	if _line_in <= 0.0 and not _lines.is_empty():
-		narrator.say(SPEAKER, _lines.pop_front())
-		_line_in = LINE_EVERY
+	if _gone_for < 0.0:
+		return
+	_gone_for += delta
 	if _behind_for >= 0.0:
 		_behind_for += delta
 		return
@@ -483,10 +589,7 @@ func _see_him_off(delta: float) -> void:
 
 ## Nobody has tape. He has a roll in his bag; when he is gone and that one is lost, another lies there.
 func _on_spare_given() -> void:
-	if _behind_for < 0.0:
-		_lines.append("ROAD_SPARE_TAPE")
-	else:
-		narrator.message("ROAD_TAPE_LIES")
+	narrator.message("ROAD_TAPE_LIES")
 
 
 ## Flat tyres: whoever still sits on a bike is put on their feet, and the repair begins.
@@ -501,7 +604,7 @@ func _stopped(team: Array[Player]) -> void:
 				# Off it for good: the bike stays where it is and nobody is left holding it.
 				(ride.get_node(BikePush.NODE_NAME) as BikePush).release()
 		return
-	if phase_time < REPAIR_AFTER:
+	if _gone_for < REPAIR_AFTER:
 		return
 	# A bike for the dead too: they get up when the tyres are mended.
 	var dead: int = DeathDirector.current.dead_count() if DeathDirector.current != null else 0
@@ -516,6 +619,7 @@ func _repair(team: Array[Player], delta: float) -> void:
 		return
 	thorns.finish(team)
 	_enter(Phase.MENDED)
+	talk.play(ChapterOneTalks.READY, _marks["marker_bikes_parked"])
 	_checkpoint("cp1_3", _marks["marker_group_wait"])
 
 
@@ -532,7 +636,7 @@ func _at_the_tree() -> void:
 
 func _scream() -> void:
 	_enter(Phase.SCREAM)
-	narrator.say(SPEAKER, "FR_SCREAM")
+	narrator.cut_speech()
 	loss.scream()
 
 
@@ -547,28 +651,48 @@ func _scream_step() -> void:
 	fog.clear_to(RoadFog.CLEAR_TREE, FOG_OPENS)
 	_seen_remains = false
 	_enter(Phase.SEARCH)
-	narrator.player_line("FR_WHERE", _marks["marker_bikes_parked"])
+	_apply_dread.rpc(true)
+	talk.play(ChapterOneTalks.SCREAM, _marks["marker_bikes_parked"])
 	narrator.message("ROAD_OBJ_CHECK")
 
 
-## They go and look: his hand, a piece of his jacket, blood, and the camera.
+## They go and look: his backpack, his jacket, blood that leads to the bushes, and the camera.
 func _search(team: Array[Player]) -> void:
 	if footage.recording == ArmanFootage.Part.TAKEN and (phase_time >= GRASS_SECONDS or _any_within(team, loss.spot, GRASS_REACH)):
 		footage.close(ArmanFootage.Part.TAKEN)
 	if not _seen_remains and _any_within(team, loss.spot, REMAINS_REACH):
 		_seen_remains = true
-		narrator.player_line("ROAD_REMAINS", loss.spot)
+		talk.play(ChapterOneTalks.REMAINS, loss.spot)
 		_objective("ROAD_OBJ_CAMERA")
 
 
+## Somebody has picked the camera up: they all come and watch it together.
 func _on_camera_taken(player: Player) -> void:
 	if phase != Phase.SEARCH or not multiplayer.is_server():
 		return
 	footage.close(ArmanFootage.Part.TAKEN)
-	_enter(Phase.TAPE)
+	_taker = player.get_multiplayer_authority()
+	_enter(Phase.GATHER)
+	_tell_clock = TELL_EVERY * 0.5
 	clues.put_away()
+	talk.play(ChapterOneTalks.CAMERA, player.global_position, _taker)
+
+
+func _gather(team: Array[Player], delta: float) -> void:
+	var here: int = team.filter(func(player: Player) -> bool: return player.global_position.distance_to(clues.camera_at) <= GATHER_REACH).size()
+	if (here >= team.size() or phase_time >= GATHER_LIMIT) and talk.is_over():
+		_play_the_tape()
+		return
+	_tell_clock -= delta
+	if here < team.size() and _tell_clock <= 0.0:
+		_tell_clock = TELL_EVERY
+		_apply_count.rpc("CH1_GATHER", here, team.size())
+
+
+func _play_the_tape() -> void:
+	_enter(Phase.TAPE)
+	_apply_phones_away.rpc()
 	loss.set_lamp(false)
-	narrator.player_line("FR_CAMERA", player.global_position)
 	var args: Dictionary = {"spot": loss.spot, "away": loss.on, "counts": footage.counts()}
 	var scene: CutscenePlayer = CutscenePlayer.play_story_scene(_level, RoadScenes.TAPE, args)
 	if scene == null:
@@ -577,38 +701,54 @@ func _on_camera_taken(player: Player) -> void:
 		scene.finished.connect(func(_id: StringName, _skipped: bool) -> void: _tape_over(), CONNECT_ONE_SHOT)
 
 
-## Right after the recording: a bellow that is no cow's, and somebody runs towards them through the field.
+## They have heard the whistling. From here on fear is real; somebody thinks of the phones.
 func _tape_over() -> void:
 	tape_seen = true
 	clues.free_camera()
 	_keep_on_the_team_tape()
-	cow.voice.speak(&"cow_moo", _marks["marker_field_steps_source"] + Vector3.UP)
-	narrator.player_line("FR_TAKEN", _marks["marker_tree_evidence"])
+	_frighten()
+	_enter(Phase.PHONE)
+	talk.play(ChapterOneTalks.WHISTLE, clues.camera_at)
+
+
+func _frighten() -> void:
+	if StressDirector.current != null:
+		StressDirector.current.reveal(TAPE_FEAR)
+
+
+## The first who looks at their phone finds no signal, and says what they all think. `phone_checked` comes from the light of
+## the phone itself (PocketLight), which every peer shows.
+func _wait_for_a_phone(team: Array[Player]) -> void:
+	clues.tell_the_taker()
+	if not talk.is_over():
+		return
+	if not _is_phone_hinted:
+		_is_phone_hinted = true
+		_apply_phone_hint.rpc()
+	var looks: Array[Player] = team.filter(func(player: Player) -> bool: return player.pocket_light.kind == PocketLight.Kind.PHONE)
+	if looks.is_empty() and phase_time < PHONE_LIMIT:
+		return
+	var who: Player = looks[0] if not looks.is_empty() else _nearest_to(team, clues.camera_at)
+	talk.play(ChapterOneTalks.NO_SIGNAL, who.global_position, who.get_multiplayer_authority())
 	_enter(Phase.AFTER)
 	_checkpoint("cp1_4", _marks["marker_tree_evidence"])
 
 
-## They run back to the bikes, and it comes nearer behind them.
+## They run back to the bikes. Nothing happens until all of them are there.
 func _after(team: Array[Player], delta: float) -> void:
 	clues.tell_the_taker()
-	_steps_in -= delta
-	if _steps_in <= 0.0:
-		_steps_in = STEPS_EVERY
-		var source: Vector3 = _marks["marker_field_steps_source"]
-		var at: Vector3 = source.lerp(_marks["marker_tree_evidence"], minf(_steps * STEPS_NEARER, 1.0))
-		_steps += 1
-		narrator.cue("ai:corn_stalker", at, 12.0, 1.25, 140.0)
-		if _steps % 2 == 0:
-			narrator.cue("ai:cow_moo", at + Vector3.UP, 14.0, 0.9, 200.0)
-	var bikes_at: Vector3 = _marks["trigger_cow_reveal"]
-	if _back_for > 0.0 or _any_within(team, bikes_at, BACK_REACH):
-		_back_for += delta
-	if _back_for > 0.0 and (_all_within(team, bikes_at, BACK_TEAM) or _back_for >= BACK_WAIT) or phase_time >= AFTER_LIMIT:
-		_retry_at = _marks["marker_group_wait"]
-		_enter(Phase.REVEAL)
-		_off_the_bikes()
-		reveal.begin()
-		narrator.player_line("FR_COW", _marks["marker_bikes_parked"])
+	var bikes_at: Vector3 = _marks["marker_bikes_parked"]
+	var late: Array[Player] = team.filter(func(player: Player) -> bool: return player.global_position.distance_to(bikes_at) > BIKES_REACH)
+	_tell_clock -= delta
+	if not late.is_empty() and late.size() < team.size() and _tell_clock <= 0.0:
+		_tell_clock = TELL_EVERY
+		_apply_count.rpc("CH1_AT_BIKES", team.size() - late.size(), team.size())
+	if not talk.is_over() or not _patience.wait_for(team, late, delta, bikes_at):
+		return
+	_retry_at = _marks["marker_group_wait"]
+	_enter(Phase.REVEAL)
+	_off_the_bikes()
+	reveal.begin()
 
 
 ## She has grown before their eyes: the bikes, now.
@@ -616,7 +756,7 @@ func _on_revealed() -> void:
 	if phase != Phase.REVEAL:
 		return
 	_checkpoint("cp1_5", _marks["marker_group_wait"])
-	narrator.player_line("FR_RUN", _marks["marker_bikes_parked"])
+	talk.play(ChapterOneTalks.TO_THE_BIKES, _marks["marker_bikes_parked"])
 	_enter(Phase.WALK)
 
 
@@ -660,7 +800,6 @@ func _walk(team: Array[Player], delta: float) -> void:
 		_chase_begins(team)
 	if _is_in_the_corn(team):
 		_enter(Phase.FIELD)
-		narrator.player_line("FR_FIELD", _marks["trigger_field_enter"])
 		if ChapterDirector.current != null:
 			ChapterDirector.current.expect_next_level(1)
 		return
@@ -668,7 +807,7 @@ func _walk(team: Array[Player], delta: float) -> void:
 		chase.tick(delta, team)
 	if not _warned and _any_within(team, _marks["trigger_herd_warn"], TRIGGER_REACH * 3.0):
 		_warned = true
-		narrator.player_line("FR_AHEAD", _marks["trigger_herd_warn"])
+		talk.play(ChapterOneTalks.TURN_RIGHT, _marks["trigger_herd_warn"])
 
 
 ## Through the corn, she behind them. Whoever is at the end is safe from her; the farm begins when all the living are.
@@ -683,7 +822,6 @@ func _field(team: Array[Player], delta: float) -> void:
 		_farm_clock += delta
 	if _farm_clock > 0.0 and not _field_said:
 		_field_said = true
-		narrator.player_line("FR_FARM", mark)
 		narrator.cue("ai:corn_stalker", mark - _level.get(&"exit_travel") as Vector3 * (FARM_REACH + FARM_COW_BEHIND), 6.0, 1.0, 60.0)
 	if _farm_clock >= FARM_AFTER and _patience.wait_for(team, late, delta):
 		_enter(Phase.DONE)

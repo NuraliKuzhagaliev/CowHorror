@@ -20,6 +20,9 @@ const PLACE: Vector3 = Vector3(0.12, -0.12, -0.55)
 var kind: Kind = Kind.NONE
 var player: Player
 
+## Every peer: it was taken out (or put away).
+signal shone(kind: Kind)
+
 
 
 static func create(of: Player, head: Node3D) -> PocketLight:
@@ -58,8 +61,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not is_multiplayer_authority() or player.is_dead or not event.is_action_pressed(&"phone") or event.is_echo():
 		return
 	toggle(Kind.PHONE)
-	if kind == Kind.PHONE and StressDirector.current != null and StressDirector.current.own_active:
+	if kind == Kind.PHONE and not has_signal(player):
 		player.show_message(MSG_NO_SIGNAL)
+
+
+## Whether the phone finds a network: only where the level says so (up to the broken bridge).
+static func has_signal(of: Player) -> bool:
+	var world: Node = of.get_parent()
+	while world != null and not world.has_method(&"has_phone_signal"):
+		world = world.get_parent()
+	if world == null:
+		for story: Node in of.get_tree().get_nodes_in_group(&"stateful"):
+			if story is RiversideStory:
+				return bool(story.get_parent().call(&"has_phone_signal"))
+	return world != null and bool(world.call(&"has_phone_signal"))
 
 
 ## Owner: lights this one, or puts it out when it burns.
@@ -86,3 +101,4 @@ func _apply_kind(value: int) -> void:
 		light_color = COLOURS[kind]
 		light_energy = ENERGIES[kind]
 		omni_range = RANGES[kind]
+	shone.emit(kind)

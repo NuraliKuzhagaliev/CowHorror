@@ -254,7 +254,7 @@ func test_over_the_bridge_and_down_the_road_to_the_time_skip() -> void:
 		await wait_physics_frames(1)
 	_player.set_physics_process(true)
 	assert_true(_level.collapse.is_way_back_gone(), "the bridge fell and went down behind them")
-	for key: String in ["FR_WALK", "FR_EDGE", "FR_BRIDGE", "FR_ON", "FR_DUSK"]:
+	for key: String in ["FR_WALK", "S6_DROP", "S6_MOVE_S", "S6_OKAY_S", "S6_GONE_S", "S6_FILM_S", "S6_GOT_IT", "S7_SIGN_S", "S7_LOOP_S"]:
 		assert_has(_story.narrator.heard, key)
 
 
