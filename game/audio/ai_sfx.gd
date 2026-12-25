@@ -16,6 +16,9 @@ const SETS: Dictionary[String, int] = {
 	"cow_far": 4, "cow_moo": 5, "cow_alert": 2, "cow_growl": 3, "cow_bell": 4, "cow_roar": 3, "cow_breath": 2, "cow_step": 5,
 	"wind_gust": 1, "corn_stalker": 1, "bridge_break": 1, "scream_toilet": 1, "scream_far": 1, "drag": 1,
 	"bike_bell": 1, "bike_brake": 1,
+	# Map set v23 (tools/make_v23_sounds.py).
+	"gate_ram": 2, "gate_burst": 1, "wire_spark": 2, "cupboard": 2, "drawer": 2, "bridge_strip": 1,
+	"corn_rush": 3, "bike_pile": 1, "toilet_claws": 1, "under_map": 1,
 }
 ## Loops (one file each, played with loop on).
 const LOOPS: Array[String] = [
