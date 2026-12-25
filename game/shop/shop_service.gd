@@ -79,13 +79,15 @@ func _apply_eaten(id: String) -> void:
 	player.message_requested.emit("MSG_ATE")
 
 
-## The [character, item id, charge] rows of everything the players hold now that goes on with them.
+## The [character, item id, charge] rows of everything the players hold now that goes on with them. The lighter is no
+## item: its row only says how much gas is left.
 static func pockets_of(players: Array[Player]) -> Array:
 	var found: Array = []
 	for player: Player in players:
 		for path: String in player.inventory.model.slots:
 			_note(found, player, path)
 		_note(found, player, player.inventory.model.heavy)
+		found.append([player.character, String(ItemCatalog.LIGHTER), player.lighter.gas])
 	return found
 
 
@@ -219,6 +221,9 @@ func _hand_out() -> void:
 	for index: int in _to_hand.size():
 		var item: WorldItem = holder.get_node_or_null("Pocket%d" % index) as WorldItem
 		var player: Player = _player_of_character(int(_to_hand[index][0]))
+		if player != null and str(_to_hand[index][1]) == String(ItemCatalog.LIGHTER):
+			player.lighter.restore(float(_to_hand[index][2]))
+			continue
 		if item == null or player == null or item.state != WorldItem.State.IN_WORLD:
 			continue
 		item.release(player.global_position + Vector3.UP * 0.6, Vector3.ZERO)

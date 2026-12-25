@@ -65,7 +65,7 @@ const TABLE: Dictionary[StringName, Dictionary] = {
 	&"battery": {"palm": Vector3(0.5, 0.45, 0.5)},
 	&"alarm_clock": {"fingers": Fingers.FIST, "along": Vector3.UP, "palm": Vector3(0.5, 0.42, 0.5), "turn": Vector3(10.0, 0.0, 0.0)},
 	&"tape": {"fingers": Fingers.FIST, "palm": Vector3(1.0, 0.5, 0.5), "faces": Vector3(-1.0, 0.0, 0.0), "along": Vector3.UP},
-	&"lighter": {"fingers": Fingers.PINCH, "palm": Vector3(0.5, 0.35, 0.5)},
+	&"lighter": {"fingers": Fingers.PINCH, "palm": Vector3(0.5, 0.35, 0.5), "hold": Vector3(0.15, -0.19, -0.36)},
 	&"bike_pump": {"fingers": Fingers.FIST, "palm": Vector3(0.4, 0.5, 0.5), "turn": Vector3(0.0, 55.0, 0.0)},
 	&"water": {"palm": Vector3(0.5, 0.36, 0.5), "turn": Vector3(-8.0, 0.0, 0.0)},
 	&"energy_drink": {"palm": Vector3(0.5, 0.42, 0.5), "turn": Vector3(-8.0, 0.0, 0.0)},

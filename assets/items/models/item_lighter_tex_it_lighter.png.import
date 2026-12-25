@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://4fy3irksossc"
-path="res://.godot/imported/item_lighter_tex_item_lighter.png-aa7492cdeba469b5ec922f7ae947e54f.ctex"
+uid="uid://dxn32omvsp7xd"
+path="res://.godot/imported/item_lighter_tex_it_lighter.png-208d10788e7d8c4b7371731b4e4a6754.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "bbbc7378e3534c8603cc3f5748856554"
+"md5": "484aa56376dcd728dc87a86c08c77bca"
 }
 
 [deps]
 
-source_file="res://assets/items/models/item_lighter_tex_item_lighter.png"
-dest_files=["res://.godot/imported/item_lighter_tex_item_lighter.png-aa7492cdeba469b5ec922f7ae947e54f.ctex"]
+source_file="res://assets/items/models/item_lighter_tex_it_lighter.png"
+dest_files=["res://.godot/imported/item_lighter_tex_it_lighter.png-208d10788e7d8c4b7371731b4e4a6754.ctex"]
 
 [params]
 

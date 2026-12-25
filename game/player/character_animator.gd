@@ -235,6 +235,16 @@ func _ride_view() -> Transform3D:
 	return Transform3D(Basis.from_euler(Vector3(maxf(look.x, -TORCH_DOWN), ahead + turn, 0.0)), eyes.origin)
 
 
+## The model of this kind of light in the hand, null while it is another one (or the last one still goes back).
+func light_model(kind: StringName) -> Node3D:
+	return _torch if _torch_kind == kind and _torch != null and _torch.is_inside_tree() else null
+
+
+## The render layers of what this body's hands hold.
+func light_layers() -> int:
+	return OWN_BODY_LAYER if _is_own else 1
+
+
 ## True while the torch is up in a hand.
 func torch_in_hand() -> bool:
 	return _torch != null and _torch.visible and _hands.torch_amount >= 1.0
