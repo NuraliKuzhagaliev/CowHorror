@@ -29,34 +29,31 @@ Heavy breathing only after 7 s of non-stop sprint (see `MOVEMENT_CONTROLS.md` §
 
 | Part | Decision |
 |---|---|
-| Money | One purse for the whole team, 1000 coins (`ShopGoods.START_PURSE`), in the shop's saved state. |
+| Money | One purse for the whole team, 500 coins for one player and 200 more for each further one (700, 900, 1100: `ShopGoods.purse_for`). The host counts the players until something is paid for, never below the bill or the tape. In the shop's saved state. |
 | Goods | See the table below (`ShopGoods`; the enum is only ever appended to: it orders the bill and the network arrays). |
 | The till | Nobody is there at first; the whole scene is in `docs/story/STATION_V15.md`. With the cashier back and something on the bill, coming up to the counter opens `ShopMenu` (mouse free, the player stands): the bill, "−" gives one back, Pay, Leave. The host checks the place, the tape and the money (`ShopLedger.pay`). |
-| The shelves | E takes one good into the hands and puts it on the team's bill; nothing is paid yet. Refused when the purse would not cover it or the tape. Unpaid goods never leave the shop. Full hands take nothing. |
+| The shelves | The artist's seven open boxes (`AzsShop.BOXES`, `ShopShelf`): the pieces in a box are the stock and go one by one. Energy and water stand in the fridge behind its door (E). Every other box is scenery. E takes one good into the hands and puts it on the team's bill; nothing is paid yet. Refused when the purse would not cover it or the tape. Unpaid goods never leave the shop. Full hands take nothing. |
 | Network | The host keeps the book and sends it to everybody; goods are WorldItems built shut away on every peer and let out one by one. |
 | Saves | The book is in the shop's checkpoint state; taken goods keep their own WorldItem state. |
 | Taking goods on | A level is freed when the next one loads. `ShopService` notes the goods the players hold and builds the same items in the next level (flag `shop_pockets`, saved with checkpoints), into the same hands. |
 
 ## 4. The goods and what they do
 
-| Good | Price, tg | Stock | Where | Effect |
-|---|---|---|---|---|
-| Sunflower seeds | 50 | 8 | counter wing | fear -5 at once, then 10 % less fear for 60 s |
-| Chocolate bar | 90 | 8 | counter by the till | fear -10, then 15 % less for 60 s; stamina +10 |
-| Soda | 120 | 8 | fridge | fear -15, then 20 % less for 75 s; stamina +25 |
-| Energy drink | 250 | 4 | fridge | fear -25, then 30 % less for 90 s; full stamina |
-| Firecrackers | 100 | 6 | counter wing | thrown: a 2 s fuse, then a bang and a flash heard 35 m around (`NoiseSystem` ITEM noise): a decoy for the monsters (the existing `firecrackers.tres`) |
-| Dog food | 200 | 2 | on a crate by the bottled water | for the station's dog (props-art builds the dog; the item is `res://game/items/data/dog_food.tres`, id `dog_food`) |
-| Road flare | 350 | 3 | counter wing | the existing hand flare: thrown, it burns red for 60 s |
-| Spare battery | 150 | 6 | counter | recharges the flashlight |
+| Good | Price | Stock | Effect |
+|---|---|---|---|
+| Tape (required) | 100 | 7 | mends the bikes later |
+| Chocolate bar | 100 | 17 | fear -10, then 15 % less for 60 s; full stamina |
+| Energy drink | 100 | 11 | fear -25, then 30 % less for 90 s; full stamina |
+| Water | 100 | 12 | fear -40 |
+| Kurt | 100 | 5 | heavy breathing and gasps are 70 % quieter for 45 s, for the ears of the others and of the monsters (`ItemData.hush`, `Stamina.quieten`) |
+| Dog food | 200 | 6 | for the station's dog |
+| Flashlight | 200 | 3 | the light |
 
-Prices against the money: the poorest (Danil, 250) can still buy a snack and a pack of firecrackers; the richest
-(Kira, 1000) cannot buy one of everything (1310). All the stock together (6030) costs far more than all four purses
-(2400), so the team has to choose.
+One player can buy the tape, the dog food and two small things; four cannot buy one of everything for each.
+Soda, seeds, spare batteries, firecrackers and flares are not sold any more: their numbers stay for old saves.
 
 ## Known limits
 
-- The soda and energy drinks stand inside the fridges: behind the dithered glass they read weakly.
 - Any spare battery, firecracker or road flare a player holds is carried on to the next level like a bought one.
 - If a checkpoint is written in the new level before the goods are handed out (1.5 s), a reload puts them on the ground at the spawn.
 
