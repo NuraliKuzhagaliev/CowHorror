@@ -34,6 +34,8 @@ var _built_for: Node
 var _hand_out_left: float = -1.0
 var _to_hand: Array = []
 var _look_left: float = 0.0
+## Host: the next level is not walked into from this one (a save, a new run): nothing goes along.
+var _is_fresh_start: bool = false
 
 
 func _enter_tree() -> void:
@@ -43,6 +45,12 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if current == self:
 		current = null
+
+
+## Host: a save or a new run begins. What the players of the level before it hold (behind the menu everybody has a full
+## lighter) must not take the place of the saved pockets.
+func start_afresh() -> void:
+	_is_fresh_start = true
 
 
 ## Host: a player wants to eat or drink what is in their hands.
@@ -169,6 +177,9 @@ func _arrive(level: Node) -> void:
 	if previous != "":
 		carried = carrying
 	carrying = []
+	if _is_fresh_start:
+		carried = []
+		_is_fresh_start = false
 	if hands_out(previous, _level_path) and not carried.is_empty() and ChapterDirector.current != null:
 		var lists: Dictionary = (ChapterDirector.current.flag(FLAG, {}) as Dictionary).duplicate()
 		lists[_level_path] = carried.duplicate(true)

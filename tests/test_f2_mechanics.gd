@@ -204,3 +204,16 @@ func test_a_test_never_removes_the_real_save_file() -> void:
 	var existed: bool = SaveData.exists()
 	director.complete_chapter()
 	assert_eq(SaveData.exists(), existed)
+
+
+## Behind the menu a player stands with a full lighter: it must not take the place of what the save has in the pockets.
+func test_a_restore_keeps_the_saved_pockets() -> void:
+	await _start_main()
+	await wait_seconds(0.5)
+	var save: Dictionary = _save_of_chapter_one(7)
+	var path: String = (_main.get(&"LEVELS") as Array)[OLD_CH1_LEVEL]
+	var pockets: Dictionary = {path: [[0, String(ItemCatalog.BAR), 1.0], [0, String(ItemCatalog.LIGHTER), 0.4]]}
+	(save["flags"] as Dictionary)["story"] = {String(ShopService.FLAG): pockets}
+	_main.call(&"_enter_saved_game", save)
+	await wait_seconds(0.9)
+	assert_eq(_director.flag(ShopService.FLAG, {}), pockets)
