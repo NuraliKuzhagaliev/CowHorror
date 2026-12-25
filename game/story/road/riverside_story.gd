@@ -296,7 +296,7 @@ func open_shop(goods: AzsShop, entrance: Door) -> void:
 	wc.is_locked = true
 	scare = CashierScare.create(_level, _level.get_node(^"RiversideFar") as Node3D, cashier, narrator, shop_door, wc)
 	scare.blocked.connect(func() -> void: talk.play(ChapterOneTalks.HEY, cashier.figure.global_position))
-	scare.revealed.connect(_enter.bind(Phase.TALK))
+	scare.revealed.connect(_on_cashier_revealed)
 	scare.at_counter.connect(_on_cashier_at_counter)
 	shop.paid.connect(func(_player: Player) -> void: _on_paid())
 	shop.note_read.connect(_on_note_read)
@@ -827,10 +827,13 @@ func _leaves_with_tape(player: Player) -> bool:
 
 
 ## His own look is back: Arman finds words, and the cashier wants to see everything on the counter.
+func _on_cashier_revealed() -> void:
+	_enter(Phase.TALK)
+	talk.add(ChapterOneTalks.SORRY)
+
+
 func _talk_at_the_door() -> void:
-	if phase_time < 0.1:
-		talk.add(ChapterOneTalks.SORRY)
-	elif talk.is_over():
+	if talk.is_over():
 		_enter(Phase.TO_TILL)
 		scare.walk_to_counter()
 

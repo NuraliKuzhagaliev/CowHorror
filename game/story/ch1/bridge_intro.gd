@@ -74,8 +74,11 @@ func _hold(on: bool) -> void:
 func tick(team: Array[Player], delta: float) -> void:
 	if step == Step.OVER or team.is_empty():
 		return
-	_clock += delta
 	_place_the_team(team)
+	# Nothing is said under the card with the name of the chapter.
+	if step == Step.DARK and not get_tree().get_nodes_in_group(ChapterCard.GROUP).is_empty():
+		return
+	_clock += delta
 	match step:
 		Step.DARK:
 			_in_the_dark(delta)

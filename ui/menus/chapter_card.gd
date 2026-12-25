@@ -3,6 +3,9 @@ extends Control
 ## A black card with the chapter title and subtitle that fades in and out ("Chapter 4: The Barn").
 ## It never blocks input for long: it ignores the mouse and goes away by itself.
 
+## In this group for as long as it covers the picture.
+const GROUP: StringName = &"chapter_cards"
+
 var _title: Label
 var _subtitle: Label
 
@@ -15,6 +18,7 @@ static func show_on(parent: Node, title: String, subtitle: String, seconds: floa
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var backdrop: ColorRect = ColorRect.new()

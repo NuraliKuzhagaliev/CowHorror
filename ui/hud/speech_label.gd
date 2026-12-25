@@ -6,7 +6,8 @@ extends RichTextLabel
 const LETTER_SIZE: float = 16.0
 ## Letters of a panicked line tremble this much (times the player's setting for shaking).
 const SHAKE_LEVEL: float = 7.0
-const ASIDE_SIZE: float = 0.75
+const OUTLINE: int = 6
+const ASIDE_SIZE: float = 0.8
 const ASIDE_OPACITY: float = 0.7
 
 var typer: SpeechTyper = SpeechTyper.new()
@@ -34,6 +35,13 @@ static func make_aside() -> SpeechLabel:
 
 func _ready() -> void:
 	visible = false
+	add_theme_color_override(&"font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
+	add_theme_constant_override(&"outline_size", OUTLINE)
+	var plate: StyleBoxFlat = StyleBoxFlat.new()
+	plate.bg_color = Color(0.0, 0.0, 0.0, 0.45)
+	plate.set_corner_radius_all(3)
+	plate.set_content_margin_all(6.0)
+	add_theme_stylebox_override(&"normal", plate)
 	_blip = AudioStreamPlayer.new()
 	_blip.bus = Settings.BUS_VOICE
 	_blip.max_polyphony = 2
