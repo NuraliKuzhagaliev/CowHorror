@@ -1,5 +1,5 @@
 extends GutTest
-## One level turns into the next behind a short black (docs/MAP_EDGES.md): alone in the real game, the field into the farm; and with
+## One level turns into the next under the wheels of the team (docs/MAP_EDGES.md): alone in the real game, the field into the farm; and with
 ## a host and a client in one process (ENet), each with its own world.
 
 const MAIN: PackedScene = preload("res://core/main.tscn")
@@ -108,11 +108,13 @@ func test_alone_the_field_becomes_the_farm_without_a_loading_screen() -> void:
 	assert_almost_eq(player.rotation.y, 0.3, 0.01, "looks the same way past the way ahead")
 	assert_almost_eq(player.get_pitch(), -0.2, 0.01)
 	var spawn: Vector3 = farm.get(&"spawn_point")
-	assert_lt((player.global_position - spawn - Vector3(0.0, 0.0, SeamlessCut.BEHIND_SPAWN)).length(), 1.0)
+	assert_lt((player.global_position - spawn).length(), 1.0, "the end of the field is the spawn point of the farm")
+	assert_almost_eq((main.get_node(^"Screen/SubViewport/Players/1") as Player).global_position.y, spawn.y - SeamlessCut.SPAWN_LIFT, 0.4, "on the ground")
+	assert_false((main.get(&"_cut") as SeamlessCut).get(&"_black").visible, "no black either")
 	var hunters: FarmHunters = (farm.get(&"story") as Node).get(&"_hunters") as FarmHunters
 	assert_eq(hunters.corn_for(player), FarmsteadRules.Corn.SAFE, "nobody is hers on the way in")
 	assert_almost_eq((farm.get_node(^"Sky") as WorldEnvironment).environment.sky_rotation.y, -heading, 0.001)
-	await wait_until(func() -> bool: return not (main.get(&"_cut") as SeamlessCut).is_covering, SeamlessCut.CALM_LIMIT + 1.0)
+	await wait_until(func() -> bool: return not (main.get(&"_cut") as SeamlessCut).is_covering, SeamlessCut.PLACED_LIMIT + 1.0)
 	await wait_process_frames(2)
 	assert_false((main.get(&"_cut") as SeamlessCut).is_covering)
 	assert_ne((main.get_node(^"Screen/SubViewport/Players") as Node).process_mode, Node.PROCESS_MODE_DISABLED)
@@ -121,7 +123,7 @@ func test_alone_the_field_becomes_the_farm_without_a_loading_screen() -> void:
 	assert_eq((main.get(&"_checkpoints") as CheckpointService).last.get("checkpoint_id", ""), "cp2_0")
 
 
-## Who rides into the cut rides on: in the saddle of one of the farm's bikes, the same way, at a bike's own speed.
+## Who rides into the cut rides on: in the saddle of one of the farm's bikes, the same way, as fast as before, but no faster than a bike goes.
 func test_a_rider_comes_out_of_the_field_on_a_bike() -> void:
 	var main: Node = add_child_autofree(MAIN.instantiate())
 	await wait_process_frames(3)
@@ -156,15 +158,37 @@ func test_a_rider_comes_out_of_the_field_on_a_bike() -> void:
 	if bike != null:
 		assert_eq(bike.get_parent(), farm, "one of the farm's bikes")
 		assert_almost_eq(wrapf(bike.rotation.y, -PI, PI), 0.1, 0.05, "the same way past the way ahead")
-		assert_almost_eq(bike.speed, 0.0, 0.3, "at rest behind the black")
-		assert_true((main.get(&"_cut") as SeamlessCut).is_covering)
 		assert_almost_eq(bike.max_speed, SteppeStory.RIDE_SPEED * VehicleRules.FRIEND_LEAD, 0.01, "as fast as on the road, no faster")
 		assert_false(FarmFence.is_inside(bike.global_position))
-	assert_lt(player.global_position.distance_to(farm.get(&"spawn_point") as Vector3), SeamlessCut.BEHIND_SPAWN + 3.0)
-	await wait_until(func() -> bool: return not (main.get(&"_cut") as SeamlessCut).is_covering, SeamlessCut.CALM_LIMIT + 1.0)
+	assert_lt(player.global_position.distance_to(farm.get(&"spawn_point") as Vector3), SeamlessCut.GLIDE_LIMIT * 14.0)
+	await wait_until(func() -> bool: return not (main.get(&"_cut") as SeamlessCut).is_covering, SeamlessCut.PLACED_LIMIT + 1.0)
 	await wait_physics_frames(2)
 	if bike != null:
-		assert_between(bike.speed, 1.0, SeamlessCut.ROLLS_ON + 0.5, "rolling on, no speed left over")
+		assert_between(bike.speed, 3.0, bike.max_speed + 0.1, "rolling on at the speed of the road")
+		assert_eq(bike.process_mode, Node.PROCESS_MODE_INHERIT)
+
+
+func test_from_the_exit_point_everybody_keeps_their_own_distance() -> void:
+	# They ride along +Z; the first is nine metres past the point, the last four behind it.
+	var at: Dictionary[int, Vector3] = {1: Vector3(1.0, 0.0, 109.0), 2: Vector3(-1.0, 0.0, 96.0), 3: Vector3(0.0, 0.0, 40.0)}
+	var places: Dictionary[int, Vector2] = SeamlessCut.places_of(at, PI, Vector3(0.0, 0.0, 100.0))
+	assert_almost_eq(places[1], Vector2(-1.0, 9.0), Vector2.ONE * 0.01)
+	assert_almost_eq(places[2], Vector2(1.0, -4.0), Vector2.ONE * 0.01)
+	assert_almost_eq(places[3].y, -SeamlessCut.BEHIND_EXIT, 0.01, "nobody comes out behind the edge of the farm's map")
+
+
+## The farm's model made ahead is the one that is used, and none is left over.
+func test_the_farm_made_ready_ahead_is_the_one_in_the_level() -> void:
+	await FarmsteadKit.prepare()
+	var made: Node3D = FarmsteadKit._ready_made
+	assert_not_null(made)
+	var parent: Node3D = add_child_autofree(Node3D.new())
+	assert_eq(FarmsteadKit.place(parent), made)
+	assert_null(FarmsteadKit._ready_made)
+	FarmsteadKit.prepare()
+	FarmsteadKit.forget()
+	await wait_process_frames(3)
+	assert_null(FarmsteadKit._ready_made, "stopped half way")
 
 
 ## The black goes away again when the level behind it never comes.
@@ -218,7 +242,7 @@ func test_a_client_goes_on_as_it_went_and_the_host_places_it() -> void:
 	assert_eq(client.level(), old[1], "read ahead, not shown")
 	host.loader.change_level(NEXT, true)
 	await wait_for_signal(host.loader.level_ready, 10.0)
-	await wait_until(func() -> bool: return not host.cut.is_covering and not client.cut.is_covering, SeamlessCut.CALM_LIMIT + 1.0)
+	await wait_until(func() -> bool: return not host.cut.is_covering and not client.cut.is_covering, SeamlessCut.PLACED_LIMIT + 1.0)
 	for side: PeerSide in sides:
 		assert_eq(side.level().scene_file_path, NEXT)
 		assert_false(side.was_hidden, "%s: no loading screen" % side.name)

@@ -15,11 +15,7 @@ const WAYS_DOWN: Array[Rect2] = [
 	# The pit of the garage, the pit of the hangar, the hut of the shelter.
 	Rect2(91.5, -71.5, 8.0, 3.0), Rect2(112.5, -23.0, 3.0, 10.5), Rect2(75.5, -79.0, 6.0, 8.0),
 ]
-## Round the yard the ground rolls, and a slab would leave a space under it. Its five pinholes (where a walk over the
-## whole map on a grid of half a metre falls through) have a plate each, this far under the ground.
-const PINHOLES: Array[Vector2] = [
-	Vector2(-2.0, 20.0), Vector2(140.0, 16.0), Vector2(170.0, -78.0), Vector2(170.0, -116.0), Vector2(144.0, -108.0),
-]
+## Each of the pinholes of the ground round the yard (FarmsteadKit.PINHOLES) has a plate, this far under the ground.
 const PLATE: float = 0.3
 const PLATE_UNDER: float = 0.02
 ## The track that leaves the farm goes on through a gap in the artist's outer wall, past the end of the chapter
@@ -155,23 +151,10 @@ func _build_slabs() -> void:
 	for slab: Rect2 in slabs(SLAB_AREA, WAYS_DOWN):
 		_add_slab(body, slab, SLAB_TOP)
 	add_child(body)
-	for hole: Vector2 in PINHOLES:
-		_add_slab(body, Rect2(hole - Vector2.ONE * PLATE / 2.0, Vector2.ONE * PLATE), _ground_by(hole) - PLATE_UNDER)
-
-
-## The height of the artist's ground beside a point (x, z), read from its triangles: the physics is not up yet.
-func _ground_by(at: Vector2) -> float:
-	var ground: MeshInstance3D = farm.find_child("env_farm_ground", true, false) as MeshInstance3D
-	var beside: Vector3 = Vector3(at.x + 0.05, 0.0, at.y + 0.03)
-	var faces: PackedVector3Array = ground.mesh.get_faces()
-	for index: int in range(0, faces.size(), 3):
-		if faces[index].distance_squared_to(beside) > 900.0:
-			continue
-		var hit: Variant = Geometry3D.segment_intersects_triangle(
-			beside + Vector3.UP * 9.0, beside + Vector3.DOWN * 9.0, faces[index], faces[index + 1], faces[index + 2])
-		if hit is Vector3:
-			return (hit as Vector3).y
-	return SLAB_TOP
+	var heights: PackedFloat32Array = FarmsteadKit.pinhole_heights(farm, SLAB_TOP)
+	for index: int in FarmsteadKit.PINHOLES.size():
+		var hole: Vector2 = FarmsteadKit.PINHOLES[index]
+		_add_slab(body, Rect2(hole - Vector2.ONE * PLATE / 2.0, Vector2.ONE * PLATE), heights[index] - PLATE_UNDER)
 
 
 static func _add_slab(body: StaticBody3D, slab: Rect2, top: float) -> void:

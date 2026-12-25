@@ -2,7 +2,7 @@
 
 **Кратко по-русски.** Перед каждой склейкой карта продолжается дальше, чем игрок успевает доехать. Упал с моста или
 с высоты больше 5 м: сразу смерть, а не потеря здоровья. Невидимых стен на мосту нет. Поле переходит в ферму без
-экрана загрузки: ферма читается заранее, последний кадр держится около 0,6 с и растворяется в новом.
+экрана загрузки и без затемнения: ферма готовится заранее, пока команда едет по кукурузе.
 
 ## 1. What is seen before a cut
 
@@ -41,32 +41,28 @@ a death the team, the bikes and Arman are put there.
   (`tests/test_bridge_falls.gd`, `tools/maps/find_traps.tscn`).
 - A bike that falls off comes back to its last place that still has ground.
 
-## 4. Field -> farm without a visible cut
+## 4. Field -> farm: nobody sees the change (2026-12-25)
 
-| | Before | After |
+The script of 2026-12-25 wants one map without black and without a loading screen. They are still two levels, but the corn
+at the end of the steppe and at the start of the farm is the same, with the same lights ahead, so one takes the place of
+the other while the team rides (`SeamlessCut`).
+
+1. At the edge of the field the host tells every peer to read the farm (`expect_next_level`, `LevelLoader.preload_level`).
+   As soon as it is read, `FarmsteadKit.prepare` makes its model outside the world, one step in a frame.
+2. All the living are at `FARM_MARK` (`TeamPatience` brings idle ones): `complete_chapter(1, true)`. The levels change at
+   once. `steppe_road.exit_point` is the spawn point of the farm: everybody keeps their distance from it, the look and the speed.
+3. Every peer lets everybody it sees glide on until the host has seated them (`Traveller`), then the bikes ride by themselves.
+4. The farmer's navigation is baked in the background; he sleeps long enough.
+5. `cp2_0` is saved 5 s later. The cow growls behind them 1.6 s after the change.
+
+Only when somebody's computer has not read the farm within `LevelLoader.LATE_SECONDS` does the picture go black until it has.
+
+| | 2026-12-23 | now |
 |---|---|---|
-| Loading screen | 0.90 s | none |
-| Black title card | 4.5 s | none; the title stands over the picture 5 s later |
-| Old picture held still | - | 0.66-0.68 s, then a 0.5 s dissolve |
+| Black picture | 1.5-2.8 s | none |
+| Longest frame | 0.6-1.2 s (in the black) | 0.16 s, once |
 
-Measured with `tools/maps/farm_cut.tscn` (RTX 4060 Laptop, 960x540, alone).
-
-1. At the edge of the field the host tells every peer to read the farm (`ChapterDirector.expect_next_level`,
-   `LevelLoader.preload_level`).
-2. (Map v15: the corn is the same on both sides, so `CornTurning` is gone.)
-3. All the living are at `FARM_MARK` (idle ones are brought along, `TeamPatience`): `complete_chapter(1, true)`. The picture
-   fades to black in 0.9 s on every peer while they still ride (`SeamlessCut.close`, `LevelLoader.closing`).
-4. `SeamlessCut`, behind the black: levels swapped, everybody in the same place of the team with the same look, on a bike at rest,
-   the sky turned to the new way, the wind loops going on. Each peer waits until its pictures come evenly (12 in a row under
-   34 ms, 4 s at most), then the black lifts in 1.1 s and its own bike rolls on at 4 m/s at most (2026-12-23: no speed left over,
-   the farm's bikes go as fast as those on the road, no frozen picture).
-5. The cow: the corn breaks behind the team before the cut, she growls behind them 1.6 s after it.
-6. `cp2_0` is saved 5 s later, so that its message does not give the cut away.
-
-The team arrives on its bikes since map v15; the farm puts them on bikes again (`levels/farmstead`).
-
-**Still there:** the 0.6 s is the farm being built, about 0.4 s of it `FarmHunters._bake` (the farmer's navigation, baked on the
-main thread). It is behind the black now.
+Measured with the QA bot (`run=farm_cut`), RTX 4060 Laptop, 960x540, one copy. What is left is the model entering the world.
 
 ## The farm: two ways in (2026-12-22)
 

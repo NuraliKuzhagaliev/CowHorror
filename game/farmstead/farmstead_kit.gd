@@ -47,19 +47,107 @@ const FIELD_VIEW: float = 230.0
 const FIELD_VIEW_MARGIN: float = 25.0
 
 
+## Round the yard the ground rolls, and a slab would leave a space under it. Its five pinholes (where a walk over the
+## whole map on a grid of half a metre falls through) have a plate each.
+const PINHOLES: Array[Vector2] = [
+	Vector2(-2.0, 20.0), Vector2(140.0, 16.0), Vector2(170.0, -78.0), Vector2(170.0, -116.0), Vector2(144.0, -108.0),
+]
+
+## The model made ready ahead of its level, and the number of the last making (an older one stops).
+static var _ready_made: Node3D
+static var _makings: int = 0
+## The model is always the same, and looking through its triangles takes a while.
+static var _pinhole_heights: PackedFloat32Array
+
+
 static func place(parent: Node3D) -> Node3D:
-	var holder: Node3D = Node3D.new()
+	var holder: Node3D = _ready_made
+	_ready_made = null
+	_makings += 1
+	if holder == null:
+		holder = Node3D.new()
+		for step: Callable in _steps(holder):
+			step.call()
 	holder.name = "Farm"
+	parent.add_child(holder)
+	return holder
+
+
+## The farm is asked for soon: its model is made outside the world, one step in a frame.
+static func prepare() -> void:
+	forget()
+	var mine: int = _makings
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var holder: Node3D = Node3D.new()
+	for step: Callable in _steps(holder):
+		await tree.process_frame
+		if mine != _makings:
+			holder.free()
+			return
+		step.call()
+	await tree.process_frame
+	# Its model and sounds are read from the disk the first time.
+	PickupTruck.make().free()
+	if mine != _makings:
+		holder.free()
+		return
+	_ready_made = holder
+
+
+static func forget() -> void:
+	_makings += 1
+	if is_instance_valid(_ready_made):
+		_ready_made.free()
+	_ready_made = null
+
+
+static func _steps(holder: Node3D) -> Array[Callable]:
+	var steps: Array[Callable] = []
 	for scene: PackedScene in [MODEL, GORE] as Array[PackedScene]:
-		var model: Node3D = scene.instantiate() as Node3D
-		holder.add_child(model)
-		_unwheel(model)
-		var plaster: MeshInstance3D = model.find_child(PLASTER_MESH, true, false) as MeshInstance3D
-		if plaster != null:
-			plaster.mesh = without_inside(plaster.mesh, plaster.transform.affine_inverse() * LOOSE_PLASTER)
-		RiversideKit.two_sided_collision(model)
-		PsxMaterial.apply_to(model)
-		WindSway.apply_to(model, CORN_FADE)
+		steps.append(_add_model.bind(holder, scene))
+	steps.append(_dress.bind(holder))
+	steps.append(func() -> void: FarmLights.apply_to(holder))
+	steps.append(func() -> void: RiversideKit.build_lights_and_led(holder))
+	steps.append(func() -> void: FarmLights.reach_far(holder))
+	steps.append(func() -> void: pinhole_heights(holder))
+	return steps
+
+
+## How high the ground is at each of the pinholes; `otherwise` where there is none.
+static func pinhole_heights(holder: Node3D, otherwise: float = 0.0) -> PackedFloat32Array:
+	if _pinhole_heights.is_empty():
+		var faces: PackedVector3Array = (holder.find_child("env_farm_ground", true, false) as MeshInstance3D).mesh.get_faces()
+		for hole: Vector2 in PINHOLES:
+			_pinhole_heights.append(_ground_by(hole, faces, otherwise))
+	return _pinhole_heights
+
+
+## The height of the artist's ground beside a point (x, z), read from its triangles: the physics is not up yet.
+static func _ground_by(at: Vector2, faces: PackedVector3Array, otherwise: float) -> float:
+	var beside: Vector3 = Vector3(at.x + 0.05, 0.0, at.y + 0.03)
+	for index: int in range(0, faces.size(), 3):
+		if faces[index].distance_squared_to(beside) > 900.0:
+			continue
+		var hit: Variant = Geometry3D.segment_intersects_triangle(
+			beside + Vector3.UP * 9.0, beside + Vector3.DOWN * 9.0, faces[index], faces[index + 1], faces[index + 2])
+		if hit is Vector3:
+			return (hit as Vector3).y
+	return otherwise
+
+
+static func _add_model(holder: Node3D, scene: PackedScene) -> void:
+	var model: Node3D = scene.instantiate() as Node3D
+	holder.add_child(model)
+	_unwheel(model)
+	var plaster: MeshInstance3D = model.find_child(PLASTER_MESH, true, false) as MeshInstance3D
+	if plaster != null:
+		plaster.mesh = without_inside(plaster.mesh, plaster.transform.affine_inverse() * LOOSE_PLASTER)
+	RiversideKit.two_sided_collision(model)
+	PsxMaterial.apply_to(model)
+	WindSway.apply_to(model, CORN_FADE)
+
+
+static func _dress(holder: Node3D) -> void:
 	for leaf: String in DOORS:
 		var door: Door = MapDoors.hang(holder, leaf, DOORS[leaf][0], 0.0, deg_to_rad(DOORS[leaf][1]))
 		if door != null and String(door.name) in LOCKED:
@@ -73,11 +161,6 @@ static func place(parent: Node3D) -> Node3D:
 	for chunk: Node in holder.find_children(FIELD_CHUNKS, "MeshInstance3D", true, false):
 		(chunk as MeshInstance3D).visibility_range_end = FIELD_VIEW
 		(chunk as MeshInstance3D).visibility_range_end_margin = FIELD_VIEW_MARGIN
-	FarmLights.apply_to(holder)
-	RiversideKit.build_lights_and_led(holder)
-	FarmLights.reach_far(holder)
-	parent.add_child(holder)
-	return holder
 
 
 ## Takes a mesh with its collision, or a collision alone, out of the map for good.

@@ -71,6 +71,7 @@ var cow: N1Zorka
 var stage: CowStage
 var farmer_map: RID
 var region: NavigationRegion3D
+var _bakes: int = 0
 var _farm: Node3D
 var _truck_at: Vector3
 var _garage_way: NavigationLink3D
@@ -129,7 +130,7 @@ func _bake(farm: Node3D, truck_at: Vector3) -> void:
 	region.name = "FarmerNav"
 	add_child(region)
 	region.set_navigation_map(farmer_map)
-	region.navigation_mesh = _baked(NAV_HEIGHT, [])
+	_bake_into_region(NAV_HEIGHT, [])
 	for way: Rect2 in NARROW_WAYS:
 		_add_way(way)
 	var gate_at: Vector3 = SteppeKit.marker(farm, GATE_MARK)
@@ -149,11 +150,14 @@ func rebake(crawls: bool, gone: Array[StaticBody3D]) -> void:
 	var open: Array[StaticBody3D] = []
 	if crawls:
 		open = gone
-	region.navigation_mesh = _baked(NAV_HEIGHT_CRAWLING if crawls else NAV_HEIGHT, open)
+	_bake_into_region(NAV_HEIGHT_CRAWLING if crawls else NAV_HEIGHT, open)
 
 
-## The doors stay out of the mesh (he opens them) and the truck is an obstacle where it stands.
-func _baked(height: float, gone: Array[StaticBody3D]) -> NavigationMesh:
+## The doors stay out of the mesh (he opens them) and the truck is an obstacle where it stands. While the team rides from
+## the steppe into this level the baking itself runs in the background: he sleeps for a long time yet.
+func _bake_into_region(height: float, gone: Array[StaticBody3D]) -> void:
+	_bakes += 1
+	var mine: int = _bakes
 	var only_for_the_bake: Array[StaticBody3D] = [_bake_box(_farm, AABB(_truck_at - Vector3(2.7, 0.0, 1.3), Vector3(5.4, 2.0, 2.6)))]
 	# The garage is baked with its gate shut; `_garage_way` leads through once it is broken.
 	only_for_the_bake.append(_bake_box(_farm, AABB(SteppeKit.marker(_farm, GATE_MARK) - Vector3(0.2, 0.2, 2.5), Vector3(0.4, 2.8, 5.0))))
@@ -177,12 +181,21 @@ func _baked(height: float, gone: Array[StaticBody3D]) -> NavigationMesh:
 	mesh.geometry_source_group_name = NAV_GROUP
 	var source: NavigationMeshSourceGeometryData3D = NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(mesh, source, self)
-	NavigationServer3D.bake_from_source_geometry_data(mesh, source)
 	for index: int in gone.size():
 		gone[index].collision_layer = layers[index]
 	for body: StaticBody3D in only_for_the_bake:
 		body.free()
-	return mesh
+	if not SeamlessCut.is_crossing:
+		NavigationServer3D.bake_from_source_geometry_data(mesh, source)
+		region.navigation_mesh = mesh
+		return
+	NavigationServer3D.bake_from_source_geometry_data_async(mesh, source, _on_baked.bind(mesh, mine))
+
+
+## A later bake (`rebake`, a checkpoint) counts, not an earlier one that is ready after it.
+func _on_baked(mesh: NavigationMesh, number: int) -> void:
+	if number == _bakes and is_instance_valid(region):
+		region.navigation_mesh = mesh
 
 
 func _bake_box(farm: Node3D, space: AABB) -> StaticBody3D:

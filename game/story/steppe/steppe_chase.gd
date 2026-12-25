@@ -468,7 +468,7 @@ func _fly(team: Array[Player]) -> void:
 	_apply_jolts.rpc(LAND_SHAKE)
 	if Notebook.current != null:
 		Notebook.current.give_hint(HINT)
-	if narrator != null:
+	elif narrator != null:
 		narrator.message(HINT)
 	phase = Phase.BURST
 	_clock = 0.0

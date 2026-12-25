@@ -143,6 +143,7 @@ func _ready() -> void:
 	_loader.loading_changed.connect(_on_loading_changed)
 	_loader.swapping.connect(_on_swapping)
 	_loader.closing.connect(_cut.close)
+	_loader.read_ahead.connect(_on_read_ahead)
 	_menu.connect(&"next_level_requested", _next_level)
 	(%PauseMenu as PauseMenu).main_menu_requested.connect(_leave_to_main_menu)
 	(%PauseMenu as PauseMenu).checkpoint_requested.connect(_return_to_checkpoint)
@@ -503,7 +504,7 @@ func _go_to_level(index: int) -> void:
 
 ## Solo: the level is read in the background and built under the loading screen, and the first pictures of it (the slow
 ## ones) are drawn before the screen opens. False when another level was asked for meanwhile.
-## A seamless change is played on while the picture goes black; there is no loading screen (SeamlessCut).
+## A seamless change is played on; there is no loading screen (SeamlessCut).
 func _show_alone(index: int, seamless: bool = false) -> bool:
 	if _is_scripted_run():
 		_put_level(load(LEVELS[index]) as PackedScene, seamless)
@@ -512,14 +513,16 @@ func _show_alone(index: int, seamless: bool = false) -> bool:
 		return true
 	_solo_load += 1
 	var mine: int = _solo_load
-	if seamless:
-		_cut.close()
-		await get_tree().create_timer(SeamlessCut.CLOSE_SECONDS).timeout
-	else:
+	if not seamless:
 		_on_loading_changed(true)
 	ResourceLoader.load_threaded_request(LEVELS[index])
 	await get_tree().process_frame
+	var asked: int = Time.get_ticks_msec()
+	var is_late: bool = false
 	while ResourceLoader.load_threaded_get_status(LEVELS[index]) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		if seamless and not is_late and Time.get_ticks_msec() - asked > LevelLoader.LATE_SECONDS * 1000.0:
+			is_late = true
+			_cut.close()
 		await get_tree().process_frame
 	var scene: PackedScene = ResourceLoader.load_threaded_get(LEVELS[index]) as PackedScene
 	if mine != _solo_load:
@@ -531,6 +534,14 @@ func _show_alone(index: int, seamless: bool = false) -> bool:
 	_put_level(scene, seamless)
 	_open_after_first_frames(mine)
 	return true
+
+
+## Every peer: the farm is read; its model is made ready a little in every frame, while they still ride through the corn.
+func _on_read_ahead(path: String) -> void:
+	if path == LEVELS[FarmsteadStory.LEVEL_INDEX]:
+		FarmsteadKit.prepare()
+	elif path == "":
+		FarmsteadKit.forget()
 
 
 func _put_level(scene: PackedScene, seamless: bool) -> void:

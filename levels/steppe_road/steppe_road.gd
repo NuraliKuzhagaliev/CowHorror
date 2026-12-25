@@ -20,6 +20,8 @@ var fog: RoadFog
 var is_night: bool = true
 ## The way the team walks out of the corn (SeamlessCut turns the farm to it).
 var exit_travel: Vector3 = Vector3.BACK
+## The point of this map that is the spawn point of the farm (SeamlessCut).
+var exit_point: Vector3
 
 var _black: ColorRect
 var _title: Label
@@ -31,9 +33,10 @@ func _ready() -> void:
 	spawn_point = SteppeKit.marker(steppe, "spawn_loc03") + Vector3(0.0, 0.3, -1.3)
 	var out: PackedVector3Array = SteppeKit.markers(steppe, "path_field_guide_").slice(-2)
 	exit_travel = ((out[1] - out[0]) * Vector3(1.0, 0.0, 1.0)).normalized()
+	exit_point = SteppeKit.marker(steppe, SteppeStory.FARM_MARK)
 	_build_safety_floor()
 	fog = RoadFog.create(self, steppe, SteppeNight.build(self))
-	FarmAhead.create(self, steppe, SteppeKit.marker(steppe, SteppeStory.FARM_MARK), exit_travel, SteppeStory.CORN_HALF_WIDTH)
+	FarmAhead.create(self, steppe, exit_point, exit_travel, SteppeStory.CORN_HALF_WIDTH)
 	_build_card()
 	_build_bikes()
 	story = SteppeStory.create(self)

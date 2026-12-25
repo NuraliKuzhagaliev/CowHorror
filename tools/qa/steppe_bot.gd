@@ -490,6 +490,8 @@ func chase_pace() -> void:
 ## The end of the corn and the way onto the farm, W held all the time: the speed and the frames after the cut.
 func farm_cut() -> void:
 	var s: SteppeStory = await jump()
+	# Arrivals still looks whether we are at the start.
+	await bot.wait(4.0)
 	await _at_the_bikes(s)
 	s.phase = SteppeStory.Phase.FIELD
 	ChapterDirector.current.expect_next_level(1)
@@ -499,7 +501,12 @@ func farm_cut() -> void:
 	bike.tyres.set_to(BikeTyres.State.MENDED)
 	bike.rotation.y = PathWalker.yaw_of(to - from)
 	bike.return_to(from + Vector3.UP * 0.4)
+	await bot.wait(0.3)
+	bot.teleport(from + Vector3.UP * 0.4)
+	await bot.wait(0.3)
+	bot.log_("the bike is at %s, %s, I at %s" % [bike.global_position, bike.driver(), bot._where()])
 	bike.seat(bot.player())
+	await bot.wait(0.2)
 	await bot.go(marks(THROUGH_THE_CORN.slice(8)), 2.5, false, func() -> bool: return not bot.story() is SteppeStory, 15.0)
 	await watch_the_cut()
 

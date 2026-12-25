@@ -10,14 +10,18 @@ signal level_ready
 signal peer_timed_out(peer_id: int)
 ## Every peer, only a seamless change: the old level is about to go (false), the new one stands (true).
 signal swapping(is_in_place: bool)
-## Every peer, only a seamless change: the picture is to go black now; the old level goes SeamlessCut.CLOSE_SECONDS later.
+## Every peer, only a seamless change: the new level is late, so the picture is to go black now.
 signal closing
+## Every peer: a level asked for by `preload_level` is read (its path); it is not going to be shown after all ("").
+signal read_ahead(path: String)
 
 ## A peer that is still not ready after this long is given up on.
 const TIMEOUT_SECONDS: float = 60.0
 ## The last one gets no more than this once all the others are ready (a slow laptop needs its time).
 const LAST_ONE_SECONDS: float = 30.0
 const COVERED_FRAMES: int = 4
+## A seamless change waits so long for the reading before the picture goes black.
+const LATE_SECONDS: float = 1.5
 const LEVEL_FOLDER: String = "res://levels/"
 
 @export var container: Node
@@ -35,10 +39,12 @@ var _waiting: Array[int] = []
 var _is_swapping: bool = false
 var _time_left: float = 0.0
 var _is_preloading: bool = false
-## Until the picture is black (a seamless change).
+## Until the picture goes black (a seamless change that is late).
 var _closes_in: float = 0.0
 ## Nobody is to notice this change: no loading screen, the old level is played on until every peer has read the new one.
 var _is_seamless: bool = false
+## This peer has begun to put the new level in place.
+var _is_swapping_here: bool = false
 ## A level read long before it is needed, and the level itself once it is there (kept, so that it is not read again).
 var _ahead_path: String = ""
 var _ahead: PackedScene
@@ -91,8 +97,7 @@ func show_level(scene: PackedScene) -> void:
 	container.add_child(level)
 	container.move_child(level, 0)
 	PsxMaterial.apply_to(level)
-	if scene.resource_path == _ahead_path:
-		_forget_ahead()
+	_forget_ahead()
 
 
 ## Drops any load in progress, for example when the connection closes.
@@ -104,6 +109,8 @@ func cancel() -> void:
 
 
 func _forget_ahead() -> void:
+	if _ahead_path != "":
+		read_ahead.emit("")
 	_ahead_path = ""
 	_ahead = null
 
@@ -113,10 +120,14 @@ func _process(delta: float) -> void:
 		match ResourceLoader.load_threaded_get_status(_ahead_path):
 			ResourceLoader.THREAD_LOAD_LOADED:
 				_ahead = ResourceLoader.load_threaded_get(_ahead_path) as PackedScene
+				read_ahead.emit(_ahead_path)
 			ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 				_forget_ahead()
-	_closes_in -= delta
-	if _is_preloading and _closes_in <= 0.0:
+	if is_loading and _is_seamless and not _is_swapping_here and _closes_in > 0.0:
+		_closes_in -= delta
+		if _closes_in <= 0.0:
+			closing.emit()
+	if _is_preloading:
 		if ResourceLoader.load_threaded_get_status(_path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_is_preloading = false
 			_request_preloaded.rpc_id(1)
@@ -145,10 +156,9 @@ func _apply_prepare(path: String, seamless: bool) -> void:
 	_path = path
 	is_loading = true
 	_is_seamless = seamless
-	_closes_in = SeamlessCut.CLOSE_SECONDS if seamless else 0.0
-	if seamless:
-		closing.emit()
-	else:
+	_is_swapping_here = false
+	_closes_in = LATE_SECONDS if seamless else 0.0
+	if not seamless:
 		loading_changed.emit(true)
 	ResourceLoader.load_threaded_request(path)
 	_is_preloading = true
@@ -162,6 +172,7 @@ func _request_preloaded() -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _apply_swap() -> void:
+	_is_swapping_here = true
 	if _is_seamless:
 		swapping.emit(false)
 	show_level(ResourceLoader.load_threaded_get(_path) as PackedScene)
