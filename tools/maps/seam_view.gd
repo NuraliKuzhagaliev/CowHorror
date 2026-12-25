@@ -72,6 +72,9 @@ func _steppe() -> void:
 	var start: Vector3 = _mark("spawn_loc03")
 	await _shot("st1_B_arrive", start + Vector3(0.0, SADDLE, 0.0), start + Vector3(30.0, 1.2, 0.0))
 	await _shot("st2_S_back", start + Vector3(0.0, STANDING, 0.0), start + Vector3(-30.0, 1.4, 0.0))
+	# In the game the fog has become the farm's by the time they are there.
+	(_level.story.fog as RoadFog).hand_over(0.1)
+	await _wait(1.0)
 	await _field("st", FieldJoin.TO_FARM.affine_inverse())
 
 
