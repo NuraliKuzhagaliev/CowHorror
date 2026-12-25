@@ -77,6 +77,7 @@ UI_CP_NONE,No checkpoint has been reached yet.,Контрольных точек
 UI_CP_LINE,Chapter %d: %s,Глава %d: %s
 UI_CP_BEGINNING,From the beginning,С самого начала
 CP_NAME_OTHER,A checkpoint,Контрольная точка
+CP_NAME_1_0,"Night, under the bridge","Ночь, под мостом"
 CP_NAME_1_1,"Night, the road to the petrol station","Ночь, дорога к заправке"
 CP_NAME_1_1_C,The petrol station yard,Двор заправки
 CP_NAME_1_1_B,Before the bridge,Перед мостом
