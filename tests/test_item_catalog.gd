@@ -41,7 +41,8 @@ func test_lore_is_only_looked_at() -> void:
 
 
 ## The labels are found by the node the artist put on them.
+## The phone has none: it is nobody's goods, its screen is alive.
 func test_labels_have_their_anchor() -> void:
-	for id: StringName in [&"tape", &"phone", &"bike_pump", &"flashlight", &"energy", &"bar", &"water", &"dogfood", &"note_arman", &"kurt"]:
+	for id: StringName in [&"tape", &"bike_pump", &"flashlight", &"energy", &"bar", &"water", &"dogfood", &"note_arman", &"kurt"]:
 		var model: Node = autofree(ItemCatalog.data(id).model.instantiate())
 		assert_eq(model.find_children("*_label_anchor", "", true, false).size(), 1, id)
