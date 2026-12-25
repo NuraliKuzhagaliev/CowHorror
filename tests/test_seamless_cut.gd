@@ -98,8 +98,17 @@ func test_alone_the_field_becomes_the_farm_without_a_loading_screen() -> void:
 	await wait_physics_frames(3)
 	var shown: Array[bool] = [false]
 	(main.get_node(^"%Loading") as Control).visibility_changed.connect(func() -> void: shown[0] = true)
+	var astray: Array[float] = [0.0]
+	var camera: Camera3D = player.camera()
+	# In every picture of the new level the view is the player's own, not still at the old level's place.
+	var look: Callable = func() -> void:
+		if (main.get_node(^"Screen/SubViewport/Level") as Node3D).get(&"story") is FarmsteadStory:
+			astray[0] = maxf(astray[0], camera.global_position.distance_to(player.global_position))
+	get_tree().process_frame.connect(look)
 	chapters.complete_chapter(1, true)
 	await wait_physics_frames(6)
+	get_tree().process_frame.disconnect(look)
+	assert_between(astray[0], 0.5, 3.0, "metres between the eye and the body")
 	var farm: Node3D = main.get_node(^"Screen/SubViewport/Level") as Node3D
 	assert_true(farm.get(&"story") is FarmsteadStory)
 	assert_false(shown[0], "no loading screen")
