@@ -218,6 +218,11 @@ from the catch to the cage.
 
 - Voices for the new lines: subtitles only.
 
+## Falling under the map
+
+`MapBounds` puts whoever fell through the ground back where they last stood, and they see that it only seemed so (`UnderMap`): red
+noise, the moon, a heartbeat, black, the eyes open twice under a red sky. Nobody else sees it, no message is shown, nothing is lost.
+
 ## Papers (map set v23)
 
 `Papers.create(level, model)` lays a paper at every mark `paper_*` of a map (`game/papers/`). Newspapers (two on the farm, four on

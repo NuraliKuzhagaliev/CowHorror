@@ -13,7 +13,7 @@ uniform float dream : hint_range(0.0, 1.0) = 0.0;
 uniform float noise : hint_range(0.0, 1.0) = 0.0;
 // How hard the sleeper is being woken: the noise runs faster.
 uniform float pressure : hint_range(0.0, 1.0) = 0.0;
-uniform vec3 tint = vec3(0.55, 0.04, 0.04);
+uniform vec3 tint = vec3(0.55, 0.012, 0.015);
 uniform float red_amount : hint_range(0.0, 1.0) = 0.75;
 uniform float brightness : hint_range(0.0, 2.0) = 0.32;
 uniform float pixel = 5.0;

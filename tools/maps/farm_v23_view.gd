@@ -149,6 +149,39 @@ func _save_picture(shot: String) -> void:
 	get_viewport().get_texture().get_image().save_png("%s%s.png" % [_prefix, shot])
 
 
+## A fall under the map, moment by moment.
+func _also_under() -> void:
+	var player: Player = PLAYER.instantiate() as Player
+	add_child(player)
+	player.set_physics_process(false)
+	player.global_position = Vector3(84.0, 0.1, -40.0)
+	_camera.look_at_from_position(Vector3(84.0, 1.65, -40.0), Vector3(66.0, 6.0, -46.0))
+	_camera.reset_physics_interpolation()
+	_camera.make_current()
+	await _wait(0.5)
+	await _save_picture("under_0")
+	UnderMap.play(_level, player)
+	for moment: int in 8:
+		await _wait([0.3, 0.6, 0.65, 0.25, 0.35, 0.4, 0.8, 3.0][moment])
+		await _save_picture("under_%d" % (moment + 1))
+
+
+## Before the storm, in it, and at a flash.
+func _also_storm() -> void:
+	_camera.look_at_from_position(Vector3(84.0, 1.65, -30.0), Vector3(66.0, 9.0, -46.0))
+	_camera.reset_physics_interpolation()
+	await _wait(0.5)
+	await _save_picture("storm_a_before")
+	var storm: Storm = (_level.get(&"finale") as FarmFinale).storm
+	storm.begin(1.0)
+	await _wait(1.6)
+	await _save_picture("storm_b_rain")
+	storm._next = 99.0
+	storm.flash(1.0)
+	await _wait(0.03)
+	await _save_picture("storm_c_flash")
+
+
 func _also_sparks() -> void:
 	var sparks: WireSparks = _level.get_node(^"WireSparks") as WireSparks
 	for index: int in [2, 3, 6, 7]:
