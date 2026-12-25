@@ -17,9 +17,16 @@ const EYE_FOLLOW: float = 5.0
 ## Dragged: how far behind him the middle of the body is, and how high its eyes are over the ground.
 const ROPE: float = 1.5
 const EYES_LYING: float = 0.34
+## Above the ground he runs upright: the leg is in his hand, only the back and the head drag along.
+const LEG_UP: float = 0.8
+const ROPE_UPRIGHT: float = 0.95
+const BODY: float = 1.7
+const EYES_BACK: float = 0.7
 
 var giant: Node3D
 var pose: Pose = Pose.SHOULDER
+## DRAG: 0 on all fours in the holes, 1 upright in the open.
+var upright: float = 0.0
 ## The middle of the body on the shoulder, in the giant's space.
 var shoulder: Vector3 = Vector3(-0.25, 2.8, 0.0)
 ## 0: at `ground` (the world), 1: up on him.
@@ -45,7 +52,9 @@ func eye_place() -> Vector3:
 	if pose == Pose.HELD_UP:
 		return held * (Vector3.UP * EYES_STANDING)
 	if pose == Pose.DRAG:
-		return _behind_him().origin + Vector3.UP * lerpf(EYES_STANDING, EYES_LYING, up)
+		var lying: Transform3D = _behind_him()
+		var head: Vector3 = lying.basis.z * EYES_BACK + Vector3.DOWN * LEG_UP * 0.6
+		return lying.origin + head * upright * up + Vector3.UP * lerpf(EYES_STANDING, EYES_LYING, up)
 	var his: Transform3D = giant.get_global_transform_interpolated() if giant.is_inside_tree() else giant.global_transform
 	var standing: Vector3 = _between(his).origin + Vector3.UP * EYES_STANDING
 	var calm: Vector3 = shoulder if not _calm.is_finite() else _calm + (shoulder - _calm) * EYE_BOB
@@ -63,7 +72,8 @@ func _behind_him() -> Transform3D:
 	var to: Vector3 = (giant.global_position - body) * Vector3(1.0, 0.0, 1.0)
 	var facing: Basis = Basis(Vector3.UP, atan2(-to.x, -to.z)) if to.length() > 0.05 else ground.basis
 	return Transform3D(
-		Basis(ground.basis.get_rotation_quaternion().slerp(facing.get_rotation_quaternion(), up)), ground.origin.lerp(body, up))
+		Basis(ground.basis.get_rotation_quaternion().slerp(facing.get_rotation_quaternion(), up)),
+		ground.origin.lerp(body, up) + Vector3.UP * LEG_UP * upright * up)
 
 
 func _follow_him() -> void:
@@ -73,8 +83,13 @@ func _follow_him() -> void:
 	if not _dragged.is_finite():
 		_dragged = ground.origin
 	var him: Vector3 = giant.global_position
-	_dragged = him + (_dragged - him).limit_length(ROPE)
+	_dragged = him + (_dragged - him).limit_length(lerpf(ROPE, ROPE_UPRIGHT, upright))
 	_dragged.y = maxf(_dragged.y, him.y - 1.0)
+
+
+## How much further than flat the body tips, so that the head is on the ground while a foot is in his hand (radians).
+func tip() -> float:
+	return asin(LEG_UP / BODY) * upright * up if pose == Pose.DRAG else 0.0
 
 
 ## 0 to 1: how far the body lies on its back.

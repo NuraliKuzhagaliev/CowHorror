@@ -634,7 +634,8 @@ func _update_head() -> void:
 func _wants_to_sprint(input: Vector2) -> bool:
 	if not Input.is_action_pressed(&"sprint") or input.y >= 0.0:
 		return false
-	if _stamina.is_exhausted or _stance.is_crouched or is_pushing():
+	# Nobody runs with a heavy thing in both hands.
+	if _stamina.is_exhausted or _stance.is_crouched or is_pushing() or inventory.model.heavy != "":
 		return false
 	var real: Vector3 = get_real_velocity()
 	return Vector2(real.x, real.z).length() > MIN_SPRINT_SPEED
