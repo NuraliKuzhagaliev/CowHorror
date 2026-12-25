@@ -290,10 +290,10 @@ func _move_team() -> void:
 ## Every peer: the picture goes black, or comes back, in so many seconds (0: at once).
 @rpc("authority", "call_local", "reliable")
 func cover(dark: bool, seconds: float) -> void:
-	if seconds <= 0.0:
+	if not is_finite(seconds) or seconds <= 0.0:
 		_black.color.a = 1.0 if dark else 0.0
 	else:
-		create_tween().tween_property(_black, "color:a", 1.0 if dark else 0.0, seconds)
+		create_tween().tween_property(_black, "color:a", 1.0 if dark else 0.0, minf(seconds, 10.0))
 
 
 @rpc("authority", "call_local", "reliable")

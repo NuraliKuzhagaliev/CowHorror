@@ -65,13 +65,18 @@ func _open_reader(entry: Dictionary) -> void:
 
 func _write_reader() -> void:
 	_reader_title.text = tr(_open_entry["title"])
-	_reader_text.text = Notebook.render(_open_entry)
+	_reader_text.text = _plain(Notebook.render(_open_entry))
+
+
+## The pages come from the host: a bracket in them is a bracket and never a tag (an [img] tag loads a file).
+static func _plain(words: String) -> String:
+	return words.replace("[", "[lb]")
 
 
 func _refresh() -> void:
 	var text: String = ""
 	if _connected.objective_key != "":
-		text += "[b]%s[/b]\n%s\n\n" % [tr("UI_OBJECTIVE"), tr(_connected.objective_key)]
+		text += "[b]%s[/b]\n%s\n\n" % [tr("UI_OBJECTIVE"), _plain(tr(_connected.objective_key))]
 	for entry: Dictionary in _connected.entries:
-		text += "[b]%s[/b]\n%s\n\n" % [tr(entry["title"]), Notebook.render(entry)]
+		text += "[b]%s[/b]\n%s\n\n" % [_plain(tr(entry["title"])), _plain(Notebook.render(entry))]
 	_book_text.text = text if text != "" else tr("UI_NOTEBOOK_EMPTY")

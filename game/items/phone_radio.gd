@@ -9,6 +9,8 @@ const NODE_NAME: String = "PhoneRadio"
 
 var is_on_air: bool = false
 
+## Owner: what the host was asked for last.
+var _has_asked: bool = false
 var _player: Player
 var _speaker: AudioStreamPlayer
 var _playback: AudioStreamGeneratorPlayback
@@ -39,13 +41,23 @@ func can_talk() -> bool:
 
 ## Owner: the key went down or up.
 func talk(on: bool) -> void:
-	if on != is_on_air:
+	# Not `is_on_air`: the host answers a moment later, and a short press must end too.
+	if on != _has_asked:
+		_has_asked = on
+		_request_on_air.rpc_id(1, on)
+
+
+## Host: who is on the air is the same for everybody, the monsters too.
+@rpc("authority", "call_local", "reliable")
+func _request_on_air(on: bool) -> void:
+	if multiplayer.is_server() and (can_talk() or not on) and on != is_on_air:
 		_apply_on_air.rpc(on)
 
 
-@rpc("authority", "call_local", "reliable")
+@rpc("any_peer", "call_local", "reliable")
 func _apply_on_air(on: bool) -> void:
-	is_on_air = on
+	if multiplayer.get_remote_sender_id() == 1:
+		is_on_air = on
 
 
 ## Every other peer: a voice of this player has arrived. `me` is the player of this peer.

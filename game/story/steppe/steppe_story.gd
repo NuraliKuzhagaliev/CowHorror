@@ -514,7 +514,8 @@ func _apply_dread(on: bool) -> void:
 ## Every peer: how many of them are there, in their own language.
 @rpc("authority", "call_local", "reliable")
 func _apply_count(key: String, here: int, all: int) -> void:
-	_tell_own(tr(key) % [here, all])
+	if key in ["CH1_GATHER", "CH1_AT_BIKES"]:
+		_tell_own(tr(key) % [here, all])
 
 
 @rpc("authority", "call_local", "reliable")

@@ -160,6 +160,12 @@ func _apply_cue(source: String, at: Vector3, volume_db: float, pitch: float, rea
 		get_tree().create_timer(seconds).timeout.connect(player.queue_free)
 
 
+## The host names the file: only a sound of the game is loaded.
+static func is_sound_file(path: String) -> bool:
+	return path.begins_with("res://assets/audio/") and not path.contains("..") and path.get_extension() in ["wav", "ogg", "mp3"] \
+		and ResourceLoader.exists(path)
+
+
 ## A speaker for a sound source (see cue()), not yet in the tree.
 func make_speaker(source: String, volume_db: float, pitch: float, reach: float) -> AudioStreamPlayer3D:
 	var stream: AudioStream = null
@@ -168,7 +174,7 @@ func make_speaker(source: String, volume_db: float, pitch: float, reach: float) 
 	elif AiSfx.is_ai(source):
 		stream = AiSfx.stream(source)
 	elif source.begins_with("res://"):
-		stream = load(source) as AudioStream
+		stream = load(source) as AudioStream if is_sound_file(source) else null
 	else:
 		stream = Sfx.stream(source)
 	if stream == null:

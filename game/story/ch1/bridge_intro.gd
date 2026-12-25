@@ -170,6 +170,8 @@ static func place_of(his: Vector3, index: int) -> Vector3:
 
 @rpc("authority", "call_local", "reliable")
 func _look_at_him(way: Vector3) -> void:
+	if not way.is_finite():
+		return
 	for player: Player in Graybox.players(get_tree()):
 		if player.is_multiplayer_authority():
 			player.rotation.y = atan2(-way.x, -way.z)

@@ -28,6 +28,9 @@ const SHOUT_RADIUS: float = 12.0
 const REDUCED_SCALE: float = 0.5
 ## More packets than this from one player in a second are dropped.
 const MAX_PACKETS_PER_SECOND: int = 40
+## So much sound of one speaker is worked on: of one packet, and of all that come within a second (s).
+const MAX_PACKET_SOUND: float = 0.4
+const MAX_SOUND_PER_SECOND: float = 2.0
 
 ## The viewer's own microphone level, for the meter (0 to 1).
 static var own_level: float = 0.0
@@ -47,6 +50,7 @@ var _gate_open: float = 0.0
 var _speaker: AudioStreamPlayer3D
 var _window_start: int = 0
 var _window_packets: int = 0
+var _window_bytes: int = 0
 var _walkie_down: bool = false
 
 
@@ -215,8 +219,17 @@ func _is_flooding() -> bool:
 	if now - _window_start >= 1000:
 		_window_start = now
 		_window_packets = 0
+		_window_bytes = 0
 	_window_packets += 1
 	return _window_packets > MAX_PACKETS_PER_SECOND
+
+
+## A small packet can unpack into seconds of sound, and every sample costs time here. 16-bit mono at `rate`.
+func _within_measure(sound: PackedByteArray, rate: int) -> PackedByteArray:
+	var room: int = maxi(int(rate * MAX_SOUND_PER_SECOND) * 2 - _window_bytes, 0)
+	var cut: PackedByteArray = sound.slice(0, mini(int(rate * MAX_PACKET_SOUND) * 2, room))
+	_window_bytes += cut.size()
+	return cut
 
 
 func _stop() -> void:
@@ -257,7 +270,7 @@ func _receive(data: PackedByteArray, detection: int) -> void:
 	if me != null and not can_hear((get_parent() as Player).is_dead, me.is_dead):
 		return
 	_heard_until = Time.get_ticks_msec() + int(TAIL_SECONDS * 1000.0)
-	var sound: PackedByteArray = Net.steam.decode_voice(data)
+	var sound: PackedByteArray = _within_measure(Net.steam.decode_voice(data), Net.steam.voice_rate)
 	var playback: AudioStreamGeneratorPlayback = (
 		_speaker.get_stream_playback() as AudioStreamGeneratorPlayback
 	)

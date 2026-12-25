@@ -80,7 +80,7 @@ func write() -> void:
 	if typer.line["mood"] == SpeechVoice.Mood.PANIC and Settings.camera_shake > 0.0:
 		words = "[shake rate=22 level=%d connected=0]%s[/shake]" % [ceili(SHAKE_LEVEL * Settings.camera_shake), words]
 	text = "[font_size=%d][color=#%s]%s:[/color] %s[/font_size]" % [
-		roundi(LETTER_SIZE * _size * Settings.subtitle_size), (typer.line["colour"] as Color).to_html(false), tr(typer.line["speaker"]), words]
+		roundi(LETTER_SIZE * _size * Settings.subtitle_size), (typer.line["colour"] as Color).to_html(false), tr(typer.line["speaker"]).replace("[", "[lb]"), words]
 
 
 func _words() -> String:
