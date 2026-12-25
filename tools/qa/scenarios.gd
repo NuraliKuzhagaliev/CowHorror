@@ -204,6 +204,7 @@ func _over_the_bridge(ride: RiversideStory, from: int = 1) -> void:
 func bridge() -> void:
 	await menu_solo()
 	await bot.wait(5.0)
+	(bot.story() as RiversideStory).intro.end()
 	bot.level().call(&"cut_to_far")
 	await bot.wait(5.0)
 	var ride: RiversideStory = bot.story() as RiversideStory
@@ -223,6 +224,7 @@ func bridge() -> void:
 func gap() -> void:
 	await menu_solo()
 	await bot.wait(4.0)
+	(bot.story() as RiversideStory).intro.end()
 	bot.level().call(&"cut_to_far")
 	await bot.wait(4.0)
 	bot.story().set_physics_process(false)
