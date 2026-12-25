@@ -7,11 +7,14 @@ uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap;
 uniform float haze : hint_range(0.0, 1.0) = 0.0;
 // 0..1: a ghost copy of the picture drifts aside.
 uniform float double_vision : hint_range(0.0, 1.0) = 0.0;
-// Ghost distance in pixels at full double vision.
-uniform float ghost_pixels = 26.0;
+// Ghost distance at full double vision, as a share of the picture's width (26 pixels of 1920).
+uniform float ghost_share = 0.0135;
 // 0..1: the dark red throb at the edges, already shaped by the heartbeat.
 uniform float pulse : hint_range(0.0, 1.0) = 0.0;
 uniform float clock = 0.0;
+
+// The blur is written for a picture this wide: a smaller window must not look foggier than a big one.
+const float MADE_FOR_WIDTH = 1920.0;
 
 vec3 picture(vec2 uv, float blur) {
 	return textureLod(screen, uv, blur).rgb;
@@ -21,9 +24,10 @@ void fragment() {
 	vec2 uv = SCREEN_UV;
 	// A soft haze at once, deeper with panic; never so deep that the room cannot be read.
 	float blur = min(haze * 6.0, 1.0) * 0.45 + haze * 0.75;
+	blur = max(blur + log2(1.0 / (SCREEN_PIXEL_SIZE.x * MADE_FOR_WIDTH)), 0.0);
 	vec3 colour = picture(uv, blur);
 	if (double_vision > 0.001) {
-		vec2 drift = vec2(sin(clock * 0.9), cos(clock * 0.7) * 0.35) * ghost_pixels * double_vision * SCREEN_PIXEL_SIZE;
+		vec2 drift = vec2(sin(clock * 0.9), cos(clock * 0.7) * 0.35) * ghost_share * double_vision * vec2(1.0, SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x);
 		vec3 ghost = picture(uv + drift, blur);
 		colour = mix(colour, ghost, 0.5 * double_vision);
 	}

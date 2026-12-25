@@ -479,6 +479,8 @@ func _fly(team: Array[Player]) -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_jolts(amount: float) -> void:
 	_apply_jolt(amount)
+	if StressDirector.current != null:
+		StressDirector.current.clear_eyes(JUMP_SECONDS + LAND_SECONDS)
 
 
 ## The lamps at the herd burst one after another, all but the one she came down under.

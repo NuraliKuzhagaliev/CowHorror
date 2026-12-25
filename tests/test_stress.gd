@@ -176,6 +176,18 @@ func test_the_screen_is_clear_below_30_hazy_between_and_panics_above_70() -> voi
 	assert_gt(StressFx.beat_of(100.0), StressFx.beat_of(30.0))
 
 
+func test_the_haze_lifts_for_a_scene_that_must_be_seen_and_comes_back() -> void:
+	var fx: StressFx = StressFx.new()
+	add_child_autofree(fx)
+	fx.clear_eyes(1.0)
+	for step: int in 9:
+		fx._process(0.1)
+	assert_almost_eq(fx._dimness, StressFx.CLEAR_LEFT, 0.001, "hardly any haze is left")
+	for step: int in 9:
+		fx._process(0.1)
+	assert_eq(fx._dimness, 1.0, "and it is back")
+
+
 func test_the_bar_turns_from_pale_to_blood_red() -> void:
 	assert_eq(StressFx.bar_colour(10.0), StressFx.CALM_COLOUR)
 	assert_gt(StressFx.bar_colour(100.0).r, StressFx.bar_colour(100.0).g * 4.0)

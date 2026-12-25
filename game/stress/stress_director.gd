@@ -114,6 +114,11 @@ static func dark_pressure(in_dark: bool, friend_light_near: bool, own_dim_light:
 	return DARK_PER_SECOND * (0.5 if friend_light_near or own_dim_light else 1.0)
 
 
+## Every peer, for its own player: what comes now must be seen, hardly any haze for `seconds`.
+func clear_eyes(seconds: float) -> void:
+	_fx.clear_eyes(seconds)
+
+
 ## Host: from here on fear is real: the bar shows, everybody jumps to `jump` at once, and it stays on in every level
 ## after. The steppe story calls it after the tape; calling it again does nothing.
 func reveal(jump: float = 0.0) -> void:

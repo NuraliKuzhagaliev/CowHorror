@@ -12,6 +12,9 @@ signal heart_attack
 
 ## Whatever is in this group is a picture that must stay sharp (Arman's tape): the haze waits while it shows.
 const SHARP_GROUP: StringName = &"sharp_picture"
+## How much of the haze and the double vision is left while the eyes are clear, and how fast they clear (per second).
+const CLEAR_LEFT: float = 0.15
+const CLEARING: float = 2.0
 ## After CameraFeel (priority 0) has placed the camera this frame.
 const LATE: int = 100
 const SHAKE_METRES: float = 0.012
@@ -47,6 +50,8 @@ var _heart: AudioStreamPlayer
 var _clock: float = 0.0
 var _beat_phase: float = 0.0
 var _beat_played: bool = false
+var _clear_for: float = 0.0
+var _dimness: float = 1.0
 
 
 func _ready() -> void:
@@ -72,6 +77,11 @@ func _attach() -> void:
 	var hud: Control = main.get_node_or_null(^"UI/Hud") as Control if main != null else null
 	if hud != null:
 		_build_bar(hud)
+
+
+## What happens now must be seen: for `seconds` hardly any haze is left (the heart, the shake and the bar go on).
+func clear_eyes(seconds: float) -> void:
+	_clear_for = maxf(_clear_for, seconds)
 
 
 ## Asks the host for a fright of this player's own (0 to 20).
@@ -116,6 +126,8 @@ func _process(delta: float) -> void:
 		target = 0.0
 	shown = move_toward(shown, target, maxf(absf(target - shown), 1.0) * FOLLOW * delta)
 	_clock += delta
+	_clear_for = maxf(_clear_for - delta, 0.0)
+	_dimness = move_toward(_dimness, CLEAR_LEFT if _clear_for > 0.0 else 1.0, CLEARING * delta)
 	var beat: float = beat_of(shown)
 	_beat_phase = fmod(_beat_phase + delta * beat / 60.0, 1.0)
 	var throb: float = _throb(_beat_phase)
@@ -140,13 +152,13 @@ static func _throb(phase: float) -> float:
 func _update_screen(throb: float) -> void:
 	if _screen == null:
 		return
-	var haze: float = haze_of(shown)
+	var haze: float = haze_of(shown) * _dimness
 	var panic: float = panic_of(shown)
 	_screen.visible = haze > 0.001 and get_tree().get_first_node_in_group(SHARP_GROUP) == null
 	if not _screen.visible:
 		return
 	_material.set_shader_parameter(&"haze", haze)
-	_material.set_shader_parameter(&"double_vision", panic * (0.6 + 0.4 * sin(_clock * 0.6)))
+	_material.set_shader_parameter(&"double_vision", panic * _dimness * (0.6 + 0.4 * sin(_clock * 0.6)))
 	_material.set_shader_parameter(&"pulse", panic * throb)
 	_material.set_shader_parameter(&"clock", _clock)
 

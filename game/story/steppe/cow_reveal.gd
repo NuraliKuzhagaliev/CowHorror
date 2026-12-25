@@ -176,6 +176,8 @@ func _apply_light(on: bool) -> void:
 	_glow.visible = on
 	if on:
 		FigureLight.mark(_cow)
+		if StressDirector.current != null:
+			StressDirector.current.clear_eyes(OVER_AT + 1.0)
 
 
 @rpc("authority", "call_local", "reliable")
