@@ -14,7 +14,7 @@ signal paid(player: Player)
 signal note_read(title_key: String, player: Player)
 
 ## Where the customer stands at the counter (model coordinates, flat), and how near opens the menu.
-const COUNTER_SPOT: Vector3 = Vector3(1580.6, 9.2, -98.4)
+const COUNTER_SPOT: Vector3 = Vector3(1580.6, 9.2, -100.35)
 const MENU_REACH: float = 1.5
 ## A request at the till counts only this near the counter (the host's check).
 const PAY_REACH: float = 2.5

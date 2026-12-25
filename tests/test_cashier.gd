@@ -34,7 +34,7 @@ func after_all() -> void:
 func test_he_faces_the_customer_and_the_placeholder_is_gone() -> void:
 	var station: Node3D = _level.get_node(^"RiversideFar") as Node3D
 	assert_false((station.find_child("npc_cashier_placeholder", true, false) as Node3D).visible)
-	var customer: Vector3 = station.to_global(Vector3(1581.5, 9.19, -97.9))
+	var customer: Vector3 = station.to_global(Vector3(1580.6, 9.19, -100.35))
 	var to_customer: Vector3 = (customer - _cashier.global_position).normalized()
 	assert_gt(_cashier.global_basis.z.dot(to_customer), 0.9)
 	assert_almost_eq(RiversideKit.to_model(_cashier.global_position).x, RiversideStory.CASHIER_AT.x, 0.05)
@@ -48,18 +48,15 @@ func test_the_maps_till_stands_under_his_finger() -> void:
 	var floor_height: float = _cashier.global_position.y - CashierNpc.STEP
 	assert_almost_eq(box.position.y - floor_height, 0.99, 0.03, "on the counter")
 	var finger: Vector3 = _cashier.to_global(CashierNpc.PRESS_POINT)
-	assert_between(finger.y - box.end.y, -0.01, 0.045, "the finger comes down to the top of the till")
+	assert_between(finger.y - box.position.y - CashierNpc.TILL_KEYS, -0.01, 0.045, "the finger comes down to the keys")
 	assert_true(box.has_point(Vector3(finger.x, box.get_center().y, finger.z)), "the finger is over the till")
 	var station: Node3D = _level.get_node(^"RiversideFar") as Node3D
 	var props: MeshInstance3D = station.find_child("azs_interior_props*", true, false) as MeshInstance3D
 	var left: int = 0
 	for surface: int in props.mesh.get_surface_count():
-		var source: Material = props.mesh.surface_get_material(surface)
-		if source == null or source.resource_name != CashierNpc.TILL_MATERIAL:
-			continue
 		for point: Vector3 in props.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
 			var at: Vector3 = station.to_local(props.to_global(point))
-			if at.y > 10.0 and CashierNpc.TILL_AT.has_point(at):
+			if CashierNpc.TILL_AT.has_point(at):
 				left += 1
 	assert_eq(left, 0, "nothing of the till is left at its old place")
 
@@ -78,7 +75,9 @@ func test_the_hand_comes_down_on_the_keys() -> void:
 ## Over the whole press the hand comes to the till from above: neither knuckle nor fingertip goes into it.
 func test_the_hand_never_goes_through_the_till() -> void:
 	var skeleton: Skeleton3D = _cashier.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-	var box: AABB = (_cashier.register.global_transform * _cashier.register.mesh.get_aabb()).grow(-0.015)
+	var box: AABB = _cashier.register.global_transform * _cashier.register.mesh.get_aabb()
+	box.size.y = CashierNpc.TILL_KEYS
+	box = box.grow(-0.015)
 	_cashier.animation.play(CashierNpc.CLIP_COUNTER)
 	var through: PackedStringArray = []
 	for step: int in 49:
@@ -95,17 +94,17 @@ func test_the_hand_never_goes_through_the_till() -> void:
 
 func test_the_customer_reaches_him_with_the_use_ray() -> void:
 	var station: Node3D = _level.get_node(^"RiversideFar") as Node3D
-	var eye: Vector3 = station.to_global(Vector3(1581.6, 10.8, -98.1))
+	var eye: Vector3 = station.to_global(Vector3(1580.9, 10.8, -100.2))
 	var chest: Vector3 = _cashier.global_position + Vector3.UP * 1.35
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
 		eye, eye + (chest - eye).normalized() * 2.2, 5, [_player.get_rid()])
 	var hit: Dictionary = _level.get_world_3d().direct_space_state.intersect_ray(query)
 	assert_false(hit.is_empty())
-	assert_eq(hit.get("collider"), _cashier)
+	assert_eq(hit.get("collider"), _cashier.get_node(^"TalkZone"))
 
 
 func test_he_answers_two_questions_and_then_wants_them_out() -> void:
-	var use: Interactable = _cashier.get_node(^"Interactable") as Interactable
+	var use: Interactable = _cashier.get_node(^"TalkZone/Interactable") as Interactable
 	_level.story.talk.stop()
 	for answer: String in ["S5_NOTHING_LEFT", "S5_OLD_PAPER", "S5_GET_OUT", "S5_GET_OUT"]:
 		_level.story.narrator.heard.clear()
@@ -117,3 +116,39 @@ func test_he_answers_two_questions_and_then_wants_them_out() -> void:
 		assert_eq(_level.story.narrator.heard.count(answer), 1, "no new line over the old one")
 		await wait_seconds(3.9)
 		assert_eq(_cashier.animation.current_animation, "cashier_idle")
+
+## He alone goes through the STAFF ONLY gate: it swings open before him and shuts behind him, and stays shut for a player.
+func test_the_staff_gate_opens_for_him_and_holds_the_players_back() -> void:
+	var scare: CashierScare = _level.story.scare
+	var station: Node3D = _level.get_node(^"RiversideFar") as Node3D
+	assert_eq(scare.gate_share(0.0), 0.0)
+	assert_almost_eq(scare.gate_share(scare._gate_along), 1.0, 0.01)
+	assert_eq(scare.gate_share(PathWalker.length(scare._walk)), 0.0)
+	var closed: Basis = scare._gate.basis
+	scare._swing_gate(1.0)
+	assert_gt(absf(angle_difference(closed.get_euler().y, scare._gate.basis.get_euler().y)), 1.5)
+	await wait_physics_frames(2)
+	for at_height: float in [9.6, 10.8]:
+		var through: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+			station.to_global(Vector3(1581.6, at_height, -102.95)), station.to_global(Vector3(1582.9, at_height, -102.76)), 1)
+		assert_false(_level.get_world_3d().direct_space_state.intersect_ray(through).is_empty(), "shut at %.1f" % at_height)
+	scare._swing_gate(0.0)
+	assert_true(scare._gate.basis.is_equal_approx(closed))
+
+
+## Nothing of the shop stands in his way round to the till.
+func test_his_way_to_the_till_is_clear() -> void:
+	var body: CapsuleShape3D = CapsuleShape3D.new()
+	body.radius = 0.24
+	body.height = 1.5
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	query.shape = body
+	query.collision_mask = 1
+	var way: PackedVector3Array = _level.story.scare._walk
+	for step: int in int(PathWalker.length(way) / 0.2):
+		var at: Vector3 = PathWalker.point_at(way, step * 0.2)
+		query.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.95)
+		for hit: Dictionary in _level.get_world_3d().direct_space_state.intersect_shape(query):
+			var what: Node = hit["collider"] as Node
+			var is_gate: bool = Vector2(RiversideKit.to_model(at).x - 1582.2, RiversideKit.to_model(at).z + 102.85).length() < 0.6
+			assert_true(what == _cashier or is_gate, "%s at %s" % [what.name, RiversideKit.to_model(at)])
