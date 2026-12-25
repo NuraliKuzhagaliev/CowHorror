@@ -22,7 +22,7 @@ Mark **[D]** = a decision where the script or the map is silent, or where the tw
 | `game/farmstead/farm_cages.gd` | the three cages of the barn |
 | `levels/farmstead/farm_fence.gd`, `game/story/farmstead/farm_gap_rule.gd` | the crawl gap, the bikes left before it, who stays outside for 60 s is hunted |
 | `game/story/farmstead/arrival_chase.gd` | the cow behind the team on the way in, her stop at the fence, the bell |
-| `game/farmstead/garage_gate.gd`, `yard_gate.gd` | the gate that is rammed, the gate under the padlock |
+| `game/farmstead/rammed_gate.gd`, `garage_gate.gd`, `yard_gate.gd` | the two gates the truck rams: three hits and two |
 | `game/farmstead/farm_crows.gd` | crows on the slaughterhouse roof |
 | `game/story/farmstead/farm_finale.gd`, `farm_finale_show.gd` | the live end; `game/rendering/storm.gd` is its weather |
 | `game/farmstead/sack_walk.gd` | the man with the sack (first meeting) |
@@ -38,7 +38,7 @@ Mark **[D]** = a decision where the script or the map is silent, or where the tw
 | SEARCH | he has put the sack down | he walks his round. The truck under the tarp, then the parts in any order |
 | CAPTURE, BASEMENT, KEY | all parts in | the underground part (`game/farmstead/underground/`); without it the story goes on to START |
 | START | the ring is back in the lock | the engine coughs twice and runs at the third try; every try is heard everywhere and brings him |
-| ESCAPE | engine runs | three rams open the garage gate; somebody on foot opens the padlock of the yard gate with the ring (3 s); behind it the storm begins, the truck stalls, he comes running, the cow tears him apart, the engine catches. `marker_exit_end` with everybody alive aboard ends the chapter (`docs/CUTSCENES.md`, section 4). A wrecked truck or an empty tank: back to the checkpoint |
+| ESCAPE | engine runs | three rams open the garage gate; two more the main gate (no lock, no key); behind it the storm begins, the truck stalls, he comes running, the cow tears him apart, the engine catches. `marker_exit_end` with everybody alive aboard ends the chapter (`docs/CUTSCENES.md`, section 4). A wrecked truck or an empty tank: back to the checkpoint |
 
 ## Gates and ways of the farmer
 

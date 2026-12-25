@@ -1579,26 +1579,19 @@ func farm_gate() -> void:
 	await _farm_drive(pickup, story)
 
 
-## The garage gate in three runs, the padlock, the storm, the stalled engine, the cow, and away.
+## The garage gate in three runs, the main gate in two, the storm, the stalled engine, the cow, and away.
 func _farm_way_out(truck: PickupTruck) -> void:
 	var level: Node3D = bot.level() as Node3D
-	var garage: GarageGate = level.get(&"garage_gate") as GarageGate
 	var finale: FarmFinale = level.get(&"finale") as FarmFinale
-	for ram: int in 8:
-		if garage.is_broken:
-			break
-		bot.key(&"move_forward", true)
-		var before: int = garage.hits
-		await bot.wait_for(func() -> bool: return garage.hits > before, 4.0, "ram %d" % (before + 1))
-		bot.key(&"move_forward", false)
-		if not garage.is_broken:
-			bot.key(&"move_back", true)
-			await bot.wait(1.3)
-			bot.key(&"move_back", false)
+	await _farm_ram(level.get(&"garage_gate") as GarageGate)
 	await bot.wait(0.7)
 	bot.shot("garage_open")
 	var farm: Node3D = level.get(&"farm") as Node3D
-	await bot.go([Vector3(125.0, 0.0, -70.5), Vector3(139.0, 0.0, -70.5), Vector3(152.0, 0.0, -71.8)], 2.5)
+	await bot.go([Vector3(125.0, 0.0, -70.5), Vector3(131.0, 0.0, -70.2)], 2.5)
+	bot.shot("main_gate")
+	await _farm_ram(level.get(&"gate") as YardGate)
+	bot.shot("main_gate_open")
+	await bot.go([Vector3(152.0, 0.0, -71.8)], 2.5)
 	bot.log_("out: stage %s, truck at %s" % [FarmFinale.Stage.keys()[finale.stage], truck.global_position])
 	bot.shot("storm")
 	await bot.go([SteppeKit.marker(farm, "marker_exit_stall")], 2.5)
@@ -1615,19 +1608,23 @@ func _farm_way_out(truck: PickupTruck) -> void:
 	bot.log_("driven off: %s, stage %s" % [await bot.go(points, 5.0), FarmFinale.Stage.keys()[finale.stage]])
 
 
-## On foot with the ring to the padlock of the yard gate, before the engine is started (as one player alone does it).
-func _farm_padlock() -> void:
-	var gate: YardGate = bot.level().get(&"gate") as YardGate
-	var ring: WorldItem = bot.level().parts["pickup_keys"] as WorldItem
-	if bot.player().inventory.find_item(ring.data) == null:
-		ring._on_interacted(bot.player())
-	await _farm_go(gate.lock_point.global_position + Vector3(-1.3, -1.0, 0.0), 0.5)
-	await _farm_use("padlock", gate.lock_point.global_position, func() -> bool: return gate.is_open, YardGate.HOLD_SECONDS + 2.0)
+## Forward into the gate, back for a new run, until the chain tears.
+func _farm_ram(gate: RammedGate) -> void:
+	for ram: int in 8:
+		if gate.is_broken:
+			return
+		bot.key(&"move_forward", true)
+		var before: int = gate.hits
+		await bot.wait_for(func() -> bool: return gate.hits > before, 4.0, "%s, ram %d" % [gate.name, before + 1])
+		bot.key(&"move_forward", false)
+		if not gate.is_broken:
+			bot.key(&"move_back", true)
+			await bot.wait(1.3)
+			bot.key(&"move_back", false)
 
 
 func _farm_drive(pickup: FarmPickup, story: FarmsteadStory) -> void:
 	var truck: PickupTruck = pickup.vehicle
-	await _farm_padlock()
 	await _farm_go(truck.to_global(Vector3(-1.9, 0.0, 0.1)) * Vector3(1.0, 0.0, 1.0), 0.4)
 	# It slides on a little after the walk: only then is it clear which door is before it.
 	await bot.wait(0.5)

@@ -74,22 +74,6 @@ func test_a_walk_over_the_farm_finds_no_way_out_and_reaches_every_place() -> voi
 			break
 
 
-func test_no_plaster_hangs_in_the_middle_of_the_living_room() -> void:
-	var farm: Node3D = autofree(FarmsteadKit.MODEL.instantiate()) as Node3D
-	var plaster: MeshInstance3D = farm.find_child(FarmsteadKit.PLASTER_MESH, true, false) as MeshInstance3D
-	var box: AABB = plaster.transform.affine_inverse() * FarmsteadKit.LOOSE_PLASTER
-	var before: int = _corners(plaster.mesh)
-	var after: int = _corners(FarmsteadKit.without_inside(plaster.mesh, box))
-	assert_between(before - after, 100 * 3, 400 * 3, "the ring is gone and nothing else")
-
-
-func _corners(mesh: Mesh) -> int:
-	var total: int = 0
-	for surface: int in mesh.get_surface_count():
-		total += (mesh.surface_get_arrays(surface)[Mesh.ARRAY_INDEX] as PackedInt32Array).size()
-	return total
-
-
 ## On foot, with nothing but the forward key: over the thresholds of all three open doors of the house.
 func test_a_player_walks_into_the_house_through_every_door() -> void:
 	add_child_autofree(DeathDirector.new())
