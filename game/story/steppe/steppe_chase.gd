@@ -506,11 +506,12 @@ func _grab(one: HerdCow) -> void:
 
 # ---- the lamps ----------------------------------------------------------------------------------------------
 
-## The street lamps along the road: the light anchors of the model that hold a light.
+## The street lamps along the road as far as the herd: the light anchors of the model that hold a light. Those round the
+## bend beyond it stand too far off to burst. A lamp's halo and cone are the children of its light and go with it.
 func _find_lamps(steppe: Node3D) -> void:
 	if steppe == null:
 		return
-	for node: Node in steppe.find_children("light_s_*", "Node3D", true, false):
+	for node: Node in steppe.find_children("light_s_l3_*", "Node3D", true, false):
 		if not node.find_children("*", "Light3D", true, false).is_empty():
 			_lamps.append(node as Node3D)
 

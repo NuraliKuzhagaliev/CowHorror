@@ -139,16 +139,23 @@ func test_the_lamps_burst_as_she_runs_under_them() -> void:
 	var player: Player = await _riding(story, Vector3(196.0, 7.0, -3.3))
 	_tick(story, 0.1)
 	assert_eq(story.chase.lamps_burst, 1, "the one she stood under goes first")
-	story.cow.global_position = Vector3(180.0, story.cow.global_position.y, -3.4)
+	story.cow.global_position = Vector3(214.0, story.cow.global_position.y, -3.4)
 	story.chase.tick(0.05, [player])
 	assert_eq(story.chase.lamps_burst, 2, "the lamp over her")
 	await wait_seconds(0.4)
 	var dark: int = 0
 	for node: Node in (_level.get(&"steppe") as Node3D).find_children("light_s_l3_*", "Node3D", true, false):
-		if absf((node as Node3D).global_position.x - 180.0) < 5.0:
+		if absf((node as Node3D).global_position.x - 214.0) < 5.0:
 			for light: Node in node.find_children("*", "Light3D", true, false):
 				dark += 0 if (light as Light3D).visible else 1
+			for shine: String in ["Halo", "Cone"]:
+				assert_false((node.find_child(shine, true, false) as Node3D).is_visible_in_tree(), "its %s is gone too" % shine)
 	assert_eq(dark, 1, "is dark")
+	story.chase.reset()
+	for node: Node in (_level.get(&"steppe") as Node3D).find_children("Halo", "Node3D", true, false):
+		# Some of them flicker by themselves.
+		if not String(node.get_path()).contains("flicker"):
+			assert_true((node as Node3D).is_visible_in_tree(), "a retry lights them all again, %s" % node.get_path())
 
 
 ## At the herd she leaps over their heads, high enough for anybody on the road, comes down among the cows, tears at them for
