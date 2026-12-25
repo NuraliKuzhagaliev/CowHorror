@@ -1,11 +1,12 @@
 class_name BridgeCollapse
 extends Node
-## The broken bridge of map set v15 (the artist's `event_bridge_sag`: 42 m of deck on a pier, hinged on the station's side).
+## The broken bridge of map set v23 (the artist's `event_bridge_sag`: 42 m of deck on a pier, hinged on the station's side).
 ## STANDING  whole; its far end hangs 2 m over the rest of the bridge
 ## CREAKING  somebody has walked onto it: it creaks and crumbs fall
 ## FALLING   somebody is near its end and all of them are on it: the pier gives way and the end comes down on the far part; now one can run on
-## GONE      the last one is on the far part: the near end slips off its support as well and the whole of it goes down
-##           into the river. Nothing is left between the two banks: there is no way back.
+## GONE      the last one is on the far part: the near end slips off its support, the deck stays crooked, and the narrow
+##           edge they came over falls into the river piece by piece, the piece at their feet first. Twenty metres of
+##           nothing are left: there is no way back.
 ## The collapse itself kills nobody; stepping off the bridge does (FallWatch). The host decides when; every peer moves
 ## the same deck, its collision included, by the seconds since then, and whoever joins later is told both.
 
@@ -20,13 +21,14 @@ enum State { STANDING, CREAKING, FALLING, GONE }
 
 const SAG: String = "event_bridge_sag"
 const PIER: String = "event_bridge_sag_pier*"
-## The artist's invisible wall behind the team: with no deck left it has nothing to do.
+## The narrow edge: `bridge_strip_01` at the deck to the last one at the far part.
+const STRIPS: String = "bridge_strip_*"
+## The artist's invisible wall behind the team is not used: whoever steps off the edge falls, as everywhere here.
 const BACK_WALL: String = "bridge_back_wall"
 const CHUNKS: String = "bridge_fall_chunk_*"
-## The lamp that stands on the falling deck goes down with it.
-const DECK_LAMP: String = "lamp_bridge_deck_broken"
 const CREAK_SOUND: String = "res://assets/audio/map_v15/bridge_creak.wav"
 const CRASH_SOUND: String = "res://assets/audio/map_v15/bridge_crash.wav"
+const STRIP_SOUND: String = "bridge_strip"
 const PUFF: Texture2D = preload("res://assets/weather/textures/tex_fog_puff.png")
 ## The deck in its own space: from the hinge along +Z to its end, and to the pier (metres); half its width.
 const LENGTH: float = 42.0
@@ -45,14 +47,19 @@ const FALL: float = 0.95
 const BOUNCE: Vector2 = Vector2(0.12, 0.14)
 const BOUNCE_BACK: float = 0.93
 const TIP_DROP: float = 2.0
-## The plunge: how deep the near end comes to lie on the slope of the bank and the far end on the bed of the river
-## (metres), how much later the far end lets go of the far part, and how crooked it lies.
-const HINGE_PLUNGE: float = 8.5
-const TIP_PLUNGE: float = 14.6
-const TIP_LAG: float = 0.3
-const ROLL: float = deg_to_rad(9.0)
+## The settling: the near end slips down so far in so many seconds (the far end lies where it lies), and stays so crooked.
+const SETTLE: float = 0.75
+const SETTLE_DROP: float = 1.7
+const ROLL: float = deg_to_rad(2.6)
+## Then the narrow edge: the pause before it, between one piece and the next, how far and how long each gives way before
+## it lets go, and how it sinks (seconds, metres).
+const STRIP_PAUSE: float = 0.55
+const STRIP_STEP: float = 0.17
+const STRIP_GIVES: Vector2 = Vector2(0.12, 0.12)
+const STRIP_SINKS: Vector2 = Vector2(1.3, 4.5)
+const STRIP_REACH: float = 140.0
 ## All of them over for this long before it goes. A bike somebody left on the other bank is waited for a little longer,
-## then it is found at the foot of the hill (model coordinates).
+## then it is found on the embankment beyond the bridge (model coordinates).
 const OVER_SECONDS: float = 1.0
 const BIKE_SECONDS: float = 5.0
 ## Somebody stands at the end of the deck: the others are waited for so long, then it comes down (whoever is behind can still
@@ -60,7 +67,7 @@ const BIKE_SECONDS: float = 5.0
 const STRAGGLER_LIMIT: float = 30.0
 ## A bike past this line of the deck is not on what goes down (its own Z).
 const BIKE_OVER_AT: float = 43.5
-const HILL_FOOT: Vector3 = Vector3(1494.5, 0.1, 50.0)
+const HILL_FOOT: Vector3 = Vector3(1494.0, 3.6, 49.5)
 const CRUMBS_AT_WARN: int = 2
 const CRUMB_STAGGER: float = 0.12
 const CRUMB_SECONDS: float = 1.7
@@ -73,9 +80,10 @@ const FILL_AT: Vector3 = Vector3(-7.0, 6.0, 30.0)
 const FILL_RANGE: float = 30.0
 const FILL_ENERGY: float = 6.0
 const FILL_FADE: float = 0.4
-const FILL_SECONDS: float = 4.5
-## Where the water goes up along the deck (metres from its hinge), the height of the river (model), its colour and speed.
-const SPLASHES_AT: Array[float] = [18.0, 28.0, 39.0]
+const FILL_SECONDS: float = 5.5
+## Which pieces of the edge throw the water up (counted from the far part), the height of the river (model), its colour
+## and speed.
+const SPLASHES_OF: Array[int] = [0, 3, 6, 9]
 const WATER_Y: float = -3.6
 const SPLASH_COLOUR: Color = Color(0.6, 0.68, 0.78)
 const SPLASH_SPEED: float = 7.0
@@ -96,6 +104,9 @@ var _friend: Node3D
 var _sag_from: Transform3D
 var _pier_from: Vector3
 var _whole: Transform3D
+## The pieces of the narrow edge from the far part to the deck, and where they are whole (in the space of the deck).
+var _strips: Array[Node3D] = []
+var _strip_from: Array[Transform3D] = []
 var _dust: Array[CPUParticles3D] = []
 var _splash: Array[CPUParticles3D] = []
 var _sparks: CPUParticles3D
@@ -104,6 +115,8 @@ var _over_for: float = 0.0
 var _waits: float = 0.0
 var _shiver_left: float = 0.0
 var _has_hit: bool = false
+## How many of the pieces' moments (the first lets go, then each splash) have been seen and heard.
+var _strip_moments: int = 0
 
 
 static func create(level: Node3D, narrator: StoryNarrator, friend: Node3D) -> BridgeCollapse:
@@ -119,6 +132,9 @@ static func create(level: Node3D, narrator: StoryNarrator, friend: Node3D) -> Br
 	for node: Node in far.find_children(CHUNKS, "", true, false):
 		made._chunks.append(node as Node3D)
 	made._chunks.sort_custom(func(a: Node3D, b: Node3D) -> bool: return String(a.name) < String(b.name))
+	for node: Node in made._sag.find_children(STRIPS, "MeshInstance3D", true, false):
+		made._strips.append(node as Node3D)
+	made._strips.sort_custom(func(a: Node3D, b: Node3D) -> bool: return String(a.name) > String(b.name))
 	level.add_child(made)
 	return made
 
@@ -130,13 +146,12 @@ func _ready() -> void:
 	for chunk: Node3D in _chunks:
 		_chunk_from.append(chunk.position)
 		_chunk_at.append(INF)
-	var lamp: Node3D = _sag.get_parent().find_child(DECK_LAMP, true, false) as Node3D
-	if lamp != null:
-		lamp.reparent(_sag)
+	for strip: Node3D in _strips:
+		_strip_from.append(_sag.global_transform.affine_inverse() * strip.global_transform)
 	for spot: Vector3 in [Vector3(0.0, 0.5, LENGTH), Vector3(0.0, 0.0, PIER_AT), Vector3(0.0, 0.5, 0.0)]:
 		_dust.append(_make_dust(_sag, spot))
-	for along: float in SPLASHES_AT:
-		var at: Vector3 = _whole * Vector3(0.0, 0.0, along)
+	for index: int in SPLASHES_OF:
+		var at: Vector3 = _strips[index].global_position
 		_splash.append(_make_dust(self, Vector3(at.x, RiversideKit.OFFSET.y + WATER_Y, at.z), SPLASH_COLOUR, SPLASH_SPEED))
 	_sparks = _make_sparks(Vector3(0.0, 0.5, LENGTH))
 	_build_fill()
@@ -155,16 +170,31 @@ func is_way_back_gone() -> bool:
 
 
 func is_moving() -> bool:
-	return state == State.FALLING and clock <= fall_seconds() + 0.1 or state == State.GONE and clock <= plunge_seconds() + 0.1
+	return state == State.FALLING and clock <= fall_seconds() + 0.1 or state == State.GONE and clock <= gone_seconds() + 0.1
 
 
 static func fall_seconds() -> float:
 	return DREAD + FALL + BOUNCE.x + BOUNCE.y
 
 
-## Until the far end lies in the river.
-static func plunge_seconds() -> float:
-	return TIP_LAG + sqrt(2.0 * (TIP_PLUNGE - TIP_DROP) / GRAVITY)
+## Until the last piece of the narrow edge is under water.
+func gone_seconds() -> float:
+	return strip_falls_at(_strips.size() - 1) + strip_seconds(_strips.size() - 1) + STRIP_SINKS.x
+
+
+## When the piece at this place in the row (0 at the far part) gives way, in seconds of GONE.
+static func strip_falls_at(index: int) -> float:
+	return SETTLE + STRIP_PAUSE + STRIP_STEP * index
+
+
+## How long it takes from there to the water.
+func strip_seconds(index: int) -> float:
+	return STRIP_GIVES.x + sqrt(2.0 * _strip_height(index) / GRAVITY)
+
+
+func _strip_height(index: int) -> float:
+	var hangs: Vector3 = _whole * (_strip_from[index].origin)
+	return maxf(hangs.y - TIP_DROP - RiversideKit.OFFSET.y - WATER_Y, 1.0)
 
 
 ## How the deck lies `seconds` into a state: x the angle about its hinge, y how far the hinge has slid down, z the roll.
@@ -183,9 +213,9 @@ static func pose_at(in_state: State, seconds: float) -> Vector3:
 			t -= BOUNCE.x
 			return Vector3(full * lerpf(BOUNCE_BACK, 1.0, pow(minf(t / BOUNCE.y, 1.0), 2.0)), 0.0, 0.0)
 		State.GONE:
-			var hinge: float = minf(0.5 * GRAVITY * seconds * seconds, HINGE_PLUNGE)
-			var tip: float = minf(TIP_DROP + 0.5 * GRAVITY * pow(maxf(seconds - TIP_LAG, 0.0), 2.0), TIP_PLUNGE)
-			return Vector3(asin((tip - hinge) / LENGTH), hinge, ROLL * smoothstep(0.0, plunge_seconds(), seconds))
+			var share: float = pow(minf(seconds / SETTLE, 1.0), 2.0)
+			var lies: float = asin((TIP_DROP - SETTLE_DROP) / LENGTH)
+			return Vector3(lerpf(full, lies, share), SETTLE_DROP * share, ROLL * share)
 	return Vector3.ZERO
 
 
@@ -251,7 +281,7 @@ func _watch_the_run(team: Array[Player], delta: float) -> void:
 	var missing: int = mini(team.size() - across, left.size())
 	if _over_for < (OVER_SECONDS if missing <= 0 else BIKE_SECONDS):
 		return
-	# One for each of them, and every other one that would go down with the deck.
+	# One for each of them, and every other one that stands on what goes down.
 	for index: int in range(left.size() - 1, -1, -1):
 		if _is_over(left[index].global_position, 0.0):
 			left.push_front(left.pop_at(index))
@@ -268,6 +298,7 @@ func _apply_state(next: int, seconds: float) -> void:
 	state = next as State
 	clock = seconds
 	_has_hit = seconds > _hit_at()
+	_strip_moments = 0 if state != State.GONE or seconds < strip_falls_at(0) else SPLASHES_OF.size() + 1
 	match state:
 		State.CREAKING:
 			_shiver_left = SHIVER_EVERY
@@ -290,6 +321,7 @@ func _show() -> void:
 	if is_moving() or not _sag.transform.is_equal_approx(_posed(pose)):
 		_sag.transform = _posed(pose)
 		_pier.position = _pier_from + Vector3.DOWN * (pose.y + sin(pose.x) * PIER_AT)
+	_show_strips()
 	if state in [State.FALLING, State.GONE] and not _has_hit and clock >= _hit_at():
 		_has_hit = true
 		_hit()
@@ -312,19 +344,17 @@ func _posed(pose: Vector3) -> Transform3D:
 
 
 func _hit_at() -> float:
-	return DREAD + FALL if state == State.FALLING else plunge_seconds()
+	return DREAD + FALL if state == State.FALLING else SETTLE
 
 
-## The moment it strikes: the end on the far part, or all of it in the river.
+## The moment it strikes: the end on the far part, or the near end below its support.
 func _hit() -> void:
 	if clock > FILL_SECONDS:
 		return
 	if state == State.GONE:
-		_shake(0.8, _splash[2].global_position)
-		for splash: CPUParticles3D in _splash:
-			splash.restart()
-		if multiplayer.is_server():
-			_narrator.cue(CRASH_SOUND, _splash[1].global_position, 4.0, 0.75, 250.0)
+		_shake(0.6, _sag.global_position)
+		_dust[2].restart()
+		_dust[1].restart()
 		return
 	_shake(1.0, _dust[0].global_position)
 	_dust[0].restart()
@@ -333,6 +363,61 @@ func _hit() -> void:
 	if multiplayer.is_server():
 		_narrator.cue(CRASH_SOUND, _pier.global_position, 6.0, 1.0, 250.0)
 		frightened.emit()
+
+
+## The pieces of the narrow edge where they are `clock` seconds into the state. Nobody is held by one that has let go.
+func _show_strips() -> void:
+	for index: int in _strips.size():
+		var strip: Node3D = _strips[index]
+		var falls: float = clock - strip_falls_at(index) if state == State.GONE else -1.0
+		if falls < 0.0 and strip.visible and not _is_loose(strip):
+			continue
+		_set_loose(strip, falls >= 0.0)
+		strip.visible = falls < strip_seconds(index) + STRIP_SINKS.x
+		if falls < 0.0:
+			strip.transform = _strip_from[index]
+		elif strip.visible:
+			strip.global_transform = _strip_pose(index, falls)
+	if state == State.GONE:
+		_hear_the_strips()
+
+
+## A piece `falls` seconds after it began to give way: it sags, drops turning over, and sinks slowly.
+func _strip_pose(index: int, falls: float) -> Transform3D:
+	var hangs: Transform3D = _sag.global_transform * _strip_from[index]
+	var height: float = _strip_height(index)
+	var air: float = clampf(falls - STRIP_GIVES.x, 0.0, strip_seconds(index) - STRIP_GIVES.x)
+	var down: float = STRIP_GIVES.y * minf(falls / STRIP_GIVES.x, 1.0) + minf(0.5 * GRAVITY * air * air, height)
+	var under: float = clampf((falls - strip_seconds(index)) / STRIP_SINKS.x, 0.0, 1.0)
+	down += STRIP_SINKS.y * (1.0 - pow(1.0 - under, 2.0))
+	var turn: Vector3 = Vector3(0.5 - 0.23 * (index % 4), 0.12 * (index % 3 - 1), (0.5 + 0.17 * (index % 5)) * (1.0 if index % 2 == 0 else -1.0))
+	return Transform3D(hangs.basis * Basis.from_euler(turn * air), hangs.origin + Vector3.DOWN * down)
+
+
+func _is_loose(strip: Node3D) -> bool:
+	return strip.get_meta(&"loose", false)
+
+
+func _set_loose(strip: Node3D, loose: bool) -> void:
+	if _is_loose(strip) == loose:
+		return
+	strip.set_meta(&"loose", loose)
+	for shape: Node in strip.find_children("*", "CollisionShape3D", true, false):
+		(shape as CollisionShape3D).set_deferred(&"disabled", loose)
+
+
+## The roar when the first piece lets go, and the water going up under some of them.
+func _hear_the_strips() -> void:
+	if _strip_moments == 0 and clock >= strip_falls_at(0):
+		_strip_moments = 1
+		_shake(0.4, _strips[0].global_position)
+		AiSfx.play_at(self, STRIP_SOUND, _strips[_strips.size() / 2].global_position, 5.0, STRIP_REACH)
+	while _strip_moments in range(1, SPLASHES_OF.size() + 1):
+		var index: int = SPLASHES_OF[_strip_moments - 1]
+		if clock < strip_falls_at(index) + strip_seconds(index):
+			return
+		_splash[_strip_moments - 1].restart()
+		_strip_moments += 1
 
 
 func _shake(amount: float, at: Vector3) -> void:

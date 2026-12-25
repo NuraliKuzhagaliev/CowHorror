@@ -1,11 +1,13 @@
 extends GutTest
 ## The broken bridge of map set v15: it creaks under the first one on it, comes down under the first one at its end, and
-## when everybody is across its near end slides off as well: a step of 1.7 m and a wall behind them.
+## when everybody is across its near end slides off as well and the narrow edge falls into the river piece by piece.
 
 const LEVEL: PackedScene = preload("res://levels/riverside_road/riverside_road.tscn")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 const ON_DECK: Vector3 = Vector3(1505.6, 10.7, -36.0)
 const AT_THE_END: Vector3 = Vector3(1504.4, 10.4, -9.0)
+## Middles of pieces of the narrow edge.
+const STRIPS: Array[Vector3] = [Vector3(1505.4, 8.9, -17.3), Vector3(1504.87, 8.6, -13.3), Vector3(1504.1, 8.0, -7.3), Vector3(1503.4, 7.4, -1.9)]
 const OVER: Vector3 = Vector3(1497.8, 6.7, 9.0)
 
 var _level: Node3D
@@ -59,8 +61,8 @@ func test_a_the_way_the_deck_moves() -> void:
 	assert_almost_eq(BridgeCollapse.pose_at(BridgeCollapse.State.FALLING, 60.0).x, full, 0.0001)
 	assert_almost_eq(BridgeCollapse.pose_at(BridgeCollapse.State.GONE, 0.0).x, full, 0.0001, "it goes on from where it lay")
 	var gone: Vector3 = BridgeCollapse.pose_at(BridgeCollapse.State.GONE, 60.0)
-	assert_almost_eq(gone.y, BridgeCollapse.HINGE_PLUNGE, 0.0001, "the near end is off its support")
-	assert_almost_eq(gone.y + sin(gone.x) * BridgeCollapse.LENGTH, BridgeCollapse.TIP_PLUNGE, 0.0001, "the far end is in the river")
+	assert_almost_eq(gone.y, BridgeCollapse.SETTLE_DROP, 0.0001, "the near end is off its support")
+	assert_almost_eq(gone.y + sin(gone.x) * BridgeCollapse.LENGTH, BridgeCollapse.TIP_DROP, 0.0001, "the far end lies where it lay")
 
 
 func test_b_it_stands_and_creaks_under_the_first_one() -> void:
@@ -106,16 +108,38 @@ func test_f_all_of_it_goes_down_when_all_are_over() -> void:
 	await wait_seconds(BridgeCollapse.OVER_SECONDS + 0.6)
 	assert_false(_bridge.is_way_back_gone(), "he is still on the fallen side")
 	friend.place(RiversideKit.to_world(OVER + Vector3(0.0, 0.0, 3.0)), 0.0)
-	await wait_seconds(BridgeCollapse.OVER_SECONDS + BridgeCollapse.plunge_seconds() + 0.8)
+	await wait_seconds(BridgeCollapse.OVER_SECONDS + _bridge.gone_seconds() + 0.8)
 	assert_true(_bridge.is_way_back_gone())
 	assert_gt(_ground(Vector3(1507.0, 10.6, -46.5)), 9.0, "what stands on the near bank stands")
-	for z: float in [-40.0, -30.0, -20.0, -9.7, -3.0]:
-		assert_lt(_ground(Vector3(1504.4, 10.6, z)), 5.8, "nothing to walk on at %.1f" % z)
+	for strip: Vector3 in STRIPS:
+		assert_lt(_ground(strip), 5.8, "nothing to walk on at %s" % strip)
+	assert_gt(_ground(Vector3(1503.0, 9.2, -30.0)), 7.0, "the rest of the deck stays, crooked")
 	assert_gt(_ground(Vector3(1501.0, 8.0, 3.0)), 6.0, "the far part stands")
 	var back: Node = _level.find_child(BridgeCollapse.BACK_WALL, true, false)
 	for shape: Node in back.find_children("*", "CollisionShape3D", true, false):
 		assert_true((shape as CollisionShape3D).disabled, "no invisible wall behind them")
 	assert_gt(RiversideKit.to_model(_level.spawn_point).z, 20.0, "whoever leaves the map is put back on this bank")
+
+
+## Somebody who comes later sees what the others see; nothing depends on having been there.
+func test_f2_the_edge_falls_from_the_far_part_and_is_the_same_for_late_comers() -> void:
+	_put(OVER)
+	assert_eq(_bridge._strips.size(), 11)
+	_bridge._apply_state(BridgeCollapse.State.FALLING, 60.0)
+	await wait_physics_frames(2)
+	for strip: Vector3 in STRIPS:
+		assert_gt(_ground(strip), 5.8, "whole again at %s" % strip)
+	var half: float = BridgeCollapse.strip_falls_at(5) + 0.05
+	_bridge._apply_state(BridgeCollapse.State.GONE, half)
+	var first: Vector3 = _bridge._strips[0].global_position
+	assert_lt(first.y, (_bridge._strips[10] as Node3D).global_position.y - 2.0, "the piece at their feet is far down already")
+	assert_true(_bridge._is_loose(_bridge._strips[5]))
+	assert_false(_bridge._is_loose(_bridge._strips[6]), "the next one still hangs")
+	_bridge._apply_state(BridgeCollapse.State.GONE, half)
+	assert_almost_eq(_bridge._strips[0].global_position, first, Vector3.ONE * 0.001)
+	_bridge._apply_state(BridgeCollapse.State.GONE, _bridge.gone_seconds() + 1.0)
+	for strip: Node3D in _bridge._strips:
+		assert_false(strip.visible, "under water")
 
 
 func test_g_a_bike_left_behind_comes_along() -> void:

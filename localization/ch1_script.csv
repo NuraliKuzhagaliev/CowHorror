@@ -87,12 +87,12 @@ S6_GONE_S,Shit... the whole section behind us is gone. Just a drop now. And my p
 S6_FILM,"Damn, I didn't get the collapse! Hold on — let me at least film the gap... nobody's gonna believe this.","Блин, я само падение не снял! Погодите — хоть этот провал запишу... никто ж не поверит."
 S6_GOT_IT,"Alright, got it. Come on, let's walk down to the road.","Всё, снял. Пойдём, спустимся к дороге."
 S6_FILM_S,"Damn, I didn't get the collapse! Hold on — let me at least film the gap... nobody's gonna believe this.","Блин, я само падение не снял! Погоди — хоть этот провал запишу... никто ж не поверит."
-S7_SIGN,"Hey, look — the sign! 'Stepnoye', to the left. That's the village. We're on the right road!","Эй, смотрите — табличка! «Степное», налево. Это та самая деревня. Мы правильно идём!"
+S7_SIGN,"Hey, look — the sign! 'Village', straight on. Past the farm and we're there. We're on the right road!","Эй, смотрите — указатель! «Village», деревня, прямо. Мимо фермы — и мы на месте. Мы на верной дороге!"
 S7_FORWARD,Not like we have a choice anymore. Bridge is gone — we can only go forward.,Как будто у нас теперь есть выбор. Моста нет — только вперёд.
 S7_OTHER_ROAD,"Well, there's probably another road back to town past the village anyway.","Ну, за деревней наверняка есть другая дорога обратно в город."
 S7_LOOP_G,"Yeah, we'll loop around. Hop on — keep the river on our left.","Ага, в объезд вернёмся. Залезайте — держимся вдоль реки слева."
 S7_LOOP_S,We'll loop back around past the village. Hop on — keep the river on our left.,За деревней в объезд вернёмся. Залезай — держимся вдоль реки слева.
-S7_SIGN_S,"Hey, look — the sign! 'Stepnoye', to the left. That's the village. We're on the right road!","Эй, смотри — табличка! «Степное», налево. Это та самая деревня. Мы правильно идём!"
+S7_SIGN_S,"Hey, look — the sign! 'Village', straight on. Past the farm and we're there. We're on the right road!","Эй, смотри — указатель! «Village», деревня, прямо. Мимо фермы — и мы на месте. Мы на верной дороге!"
 S8_COW,Wait... did you hear that? A cow?,Погоди... слышали? Корова?
 S8_FLYER,Out here in the dark? Wait... remember that missing cow flyer on the gas station door?,"Тут, в темноте? Стоп... помните объявление про пропавшую корову на двери заправки?"
 S8_JUST_COW,"Relax, it's just a cow. What's it gonna do, chase us?","Да расслабься, это просто корова. Что она нам сделает, погонится за нами?"
@@ -139,7 +139,6 @@ S10_JUMPED_S,IT JUMPED OVER ME! IT'S COMING STRAIGHT AT ME!,ОНА ПЕРЕПР�
 S11_RIGHT,RIGHT! TURN INTO THE FIELDS! THERE'S LIGHTS — A FARM!,НАПРАВО! В ПОЛЯ! ТАМ ОГНИ — ФЕРМА!
 S11_UP_G,"Get up! It stopped... no, it's still in the bushes! Through the fence — NOW!","Вставайте! Она остановилась... нет, она всё ещё в кустах! За забор — БЫСТРО!"
 S11_UP_S,"Shit... it stopped... no, it's still in the bushes! Through the fence — NOW!","Блин... она остановилась... нет, она всё ещё в кустах! За забор — БЫСТРО!"
-SIGN_VILLAGE,"STEPNOYE, to the left","СТЕПНОЕ, налево"
 CH1_GATHER,Gather around the camera to watch the tape (%s/%s),"Соберитесь у камеры, чтобы посмотреть запись (%s/%s)"
 CH1_AT_BIKES,Wait for the others at the bikes (%s/%s),Подождите остальных у великов (%s/%s)
 CH1_PHONE_HINT,[%s] Take out the phone,[%s] Достать телефон

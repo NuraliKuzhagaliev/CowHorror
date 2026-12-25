@@ -11,7 +11,7 @@ func _ready() -> void:
 	await _ticks(4)
 	level.story.set_physics_process(false)
 	_look(level, "whole", level.story.on_ground(RiversideStory.ROUTE_OVER))
-	level.collapse._apply_state(BridgeCollapse.State.GONE, BridgeCollapse.plunge_seconds() + 1.0)
+	level.collapse._apply_state(BridgeCollapse.State.GONE, level.collapse.gone_seconds() + 1.0)
 	await _ticks(4)
 	_look(level, "edge gone", level.story.on_ground(RiversideStory.ROUTE_OVER.slice(8)))
 	get_tree().quit()

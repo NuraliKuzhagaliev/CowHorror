@@ -190,7 +190,7 @@ func _over_the_bridge(ride: RiversideStory, from: int = 1) -> void:
 		await bot.wait(3.0)
 		bot.shot("gap_%d" % index)
 	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(8)), 1.5)
-	bot.look_at_point(RiversideKit.to_world(bot.level().SIGN_AT) + Vector3.UP * 1.6)
+	bot.look_at_point((bot.level().find_child("sign_directions", true, false) as VisualInstance3D).global_transform * Vector3(1531.4, 3.8, 63.6))
 	await bot.wait(0.5)
 	bot.shot("sign")
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.TO_SKIP, 90.0, "TO_SKIP")

@@ -19,7 +19,7 @@ const FLEE_SPEED: float = 4.8
 const INSIDE_SECONDS: float = 3.0
 ## In the shop he goes to the door of the toilet, finds it locked and waits by the coolers (model coordinates).
 const IN_SPEED: float = 2.2
-const WAY_TO_WAIT: PackedVector3Array = [Vector3(1572.4, 9.2, -103.5), Vector3(1574.5, 9.2, -103.6), Vector3(1578.6, 9.2, -104.4)]
+const WAY_TO_WAIT: PackedVector3Array = [Vector3(1572.4, 9.2, -103.75), Vector3(1574.6, 9.2, -103.85), Vector3(1578.6, 9.2, -104.2)]
 ## Somebody inside with the tape on them, this near the door, brings the cashier out.
 const CATCH_NEAR: float = 1.9
 ## He comes out of the toilet only when the friend is this far from its door.
@@ -70,8 +70,8 @@ const ROUTE_FAR: PackedVector3Array = [
 const PARKING: Vector3 = Vector3(1565.5, 9.2, -97.3)
 ## Into the shop and down the hall to the toilet door: the way in from the bike rack, then the way through the door.
 const WAY_IN: PackedVector3Array = [
-	Vector3(1565.5, 9.2, -96.0), Vector3(1576.5, 9.2, -96.7), Vector3(1576.7, 9.2, -102.9), Vector3(1574.5, 9.2, -103.2),
-	Vector3(1572.4, 9.2, -103.5), Vector3(1572.27, 9.2, -105.5),
+	Vector3(1565.5, 9.2, -96.0), Vector3(1576.5, 9.2, -96.7), Vector3(1577.1, 9.2, -103.4), Vector3(1574.6, 9.2, -103.85),
+	Vector3(1572.4, 9.2, -103.75), Vector3(1572.27, 9.2, -105.5),
 ]
 ## The way to the door ends here (index into WAY_IN: marker_azs_toilet_door_out), and the toilet starts after it.
 const AT_DOOR_INDEX: int = 4
@@ -88,7 +88,8 @@ const ROUTE_BACK: PackedVector3Array = [
 const ROUTE_OVER: PackedVector3Array = [
 	Vector3(1505.6, 9.6, -59.0), Vector3(1505.6, 9.7, -53.0), Vector3(1505.6, 10.5, -39.5), Vector3(1506.2, 10.8, -23.8),
 	Vector3(1505.7, 10.7, -19.5), Vector3(1504.65, 10.2, -10.9), Vector3(1503.6, 9.4, -2.4), Vector3(1502.4, 7.1, 0.9),
-	Vector3(1500.0, 6.8, 5.0), Vector3(1498.0, 6.3, 12.0), Vector3(1495.9, 5.3, 24.6), Vector3(1492.4, 0.1, 51.2),
+	Vector3(1500.0, 6.8, 5.0), Vector3(1498.0, 6.3, 12.0), Vector3(1495.9, 5.3, 24.6), Vector3(1493.6, 4.3, 40.0),
+	Vector3(1492.4, 3.5, 51.0), Vector3(1495.0, 3.4, 53.4), Vector3(1501.0, 3.4, 53.6),
 ]
 ## He stops this near the end of the narrow edge (model coordinates) until it has come down on the far part; then
 ## everybody runs.
@@ -102,10 +103,10 @@ const GAP_AT: Vector3 = Vector3(1505.0, 7.0, -22.0)
 ## His bike stands so far to his right meanwhile.
 const GAP_BIKE_ASIDE: float = 0.9
 const RUN_OVER_SPEED: float = 3.4
-## From the hill below the bridge onto the old road (marker_hill_bottom, marker_far_road_east), where the picture cuts
-## to the evening on the river road.
+## From the gap in the parapet of the embankment, where they get on (marker_bike_mount), along the old road past the blue
+## sign, where the picture cuts to the evening on the river road.
 const ROUTE_ROAD: PackedVector3Array = [
-	Vector3(1492.4, 0.1, 51.2), Vector3(1521.7, 0.1, 55.5), Vector3(1575.0, 0.1, 62.6),
+	Vector3(1501.0, 3.4, 53.6), Vector3(1521.7, 1.5, 55.5), Vector3(1575.0, 0.1, 62.6),
 ]
 const PUSH_SPEED: float = 1.5
 ## After the station he sets off this long after the last words, so nobody is left putting their bike away.

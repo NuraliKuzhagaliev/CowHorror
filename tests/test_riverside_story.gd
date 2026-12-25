@@ -49,7 +49,8 @@ func test_his_ways_go_through_no_wall() -> void:
 		for index: int in way.size() - 1:
 			var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
 				way[index] + Vector3.UP * 0.9, way[index + 1] + Vector3.UP * 0.9, 1)
-			query.exclude = [_player.get_rid(), (_story.friend.get_node(^"Solid") as AnimatableBody3D).get_rid()]
+			# The gate behind the counter opens before the cashier only.
+			query.exclude = [_player.get_rid(), (_story.friend.get_node(^"Solid") as AnimatableBody3D).get_rid()] + _staff_gate()
 			var hit: Dictionary = space.intersect_ray(query)
 			if not hit.is_empty():
 				hits.append("%s %s" % [hit["position"], (hit["collider"] as Node).name])
@@ -162,6 +163,14 @@ func test_he_goes_round_a_player_in_his_way() -> void:
 	_player.set_physics_process(true)
 	_story.set_physics_process(true)
 	assert_gt(nearest, 0.65, "closest their middles came, metres")
+
+
+func _staff_gate() -> Array[RID]:
+	var bodies: Array[RID] = []
+	for body: Node in _level.find_children("*", "CollisionObject3D", true, false):
+		if String(_level.get_path_to(body)).contains("azs_gate_staff"):
+			bodies.append((body as CollisionObject3D).get_rid())
+	return bodies
 
 
 ## Nobody is brought into the air beside the narrow deck, wherever the one they are put beside looks (the review of
