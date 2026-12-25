@@ -2,8 +2,8 @@ class_name Flashlight
 extends SpotLight3D
 ## The beam of the flashlight a player carries (the script of 2026-12-22). A flashlight is bought or found (an item with
 ## Tool.TORCH and one charge of its own, WorldItem.charge); it burns for four and a half minutes and then it is dead for
-## good. The shop's rare battery gives half a charge back. With no working flashlight the key lights the lighter
-## (PocketLight), which never runs out.
+## good. The shop's rare battery gives half a charge back. With no working flashlight the key lights the lamp of the
+## phone (PocketLight), which never runs out.
 
 ## A newcomer has this body and what it carries after this long.
 const NEWCOMER_SECONDS: float = 2.0

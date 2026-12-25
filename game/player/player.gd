@@ -126,6 +126,8 @@ var _spectated: Player
 ## The beam of the flashlight they carry, and the phone they always have.
 @onready var flashlight: Flashlight = %Flashlight
 @onready var pocket_light: PocketLight = PocketLight.create(self, %Head as Node3D)
+@onready var lighter: PocketLighter = PocketLighter.create(self, %Head as Node3D)
+@onready var animator: CharacterAnimator = %Animator
 ## Looking a thing over before the eyes; only the player at this machine has it, else null.
 var inspect: ItemInspect
 
@@ -603,7 +605,6 @@ func shake(amount: float) -> void:
 func _update_head() -> void:
 	var feet: Vector3 = get_global_transform_interpolated().origin
 	var eyes: Vector3 = feet + Vector3.UP * _stance.eye_height
-	var animator: CharacterAnimator = %Animator as CharacterAnimator
 	var riding: float = animator.eye_weight()
 	if riding > 0.0:
 		# On a bike or in a seat the eyes are the rider's real head, not a standing person's.
