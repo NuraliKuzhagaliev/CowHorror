@@ -711,7 +711,8 @@ func net_death() -> void:
 	var s: SteppeStory = await _net_steppe()
 	var is_host: bool = bot.role == "host"
 	await scenarios._until("S:RIDE", 30.0)
-	await bot.wait(1.0)
+	# Arrivals looks for 3.5 seconds whether everybody is at the start, and would fetch them back.
+	await bot.wait(5.0)
 	if is_host:
 		s.friend.halt()
 		for player: Player in Graybox.players(bot.get_tree()):

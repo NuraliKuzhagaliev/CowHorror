@@ -70,7 +70,8 @@ func test_players_stand_at_the_level_spawn() -> void:
 	_main.call(&"_start_story")
 	await _arrive(1)
 	var wanted: Vector3 = _level().get(&"spawn_point") as Vector3
-	assert_lt(_player().global_position.distance_to(wanted), 3.0)
+	# The friend stands some nine metres on and brings them before him (BridgeIntro.ARC).
+	assert_lt(_player().global_position.distance_to(wanted), 9.0)
 
 
 func test_every_placeholder_level_has_what_a_chapter_needs() -> void:
