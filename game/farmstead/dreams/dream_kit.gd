@@ -8,6 +8,8 @@ const SHELL: String = "dream_%d_sky_shell"
 ## Colours of things that shine by themselves.
 const BULB: Color = Color(1.0, 0.7, 0.4)
 const FIRE: Color = Color(1.0, 0.45, 0.1)
+## What the walls of the holes are made of (DreamGround): "pit_" and one of these names.
+const PITS: Array[StringName] = [&"mat_wood_planks", &"mat_bridge_old_concrete", &"mat_field_soil"]
 const WATER: Color = Color(0.015, 0.02, 0.03, 0.82)
 
 static var _materials: Dictionary[StringName, Material] = {}
@@ -38,15 +40,28 @@ static func _read() -> void:
 			var source: StandardMaterial3D = piece.mesh.surface_get_material(surface) as StandardMaterial3D
 			if source != null and source.resource_name != "":
 				_materials[StringName(source.resource_name)] = _prepare(source)
+				if PITS.has(StringName(source.resource_name)):
+					_materials[StringName("pit_" + source.resource_name)] = _pit(source.albedo_texture)
 	scene.free()
 	_materials[&"dream_bulb"] = _glowing(BULB)
 	_materials[&"dream_fire"] = _glowing(FIRE)
+	var dark: StandardMaterial3D = StandardMaterial3D.new()
+	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dark.albedo_color = Color.BLACK
+	_materials[&"dream_dark"] = dark
 	var water: StandardMaterial3D = StandardMaterial3D.new()
 	water.albedo_color = WATER
 	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	water.roughness = 0.08
 	water.metallic_specular = 0.9
 	_materials[&"dream_water"] = water
+
+
+static func _pit(picture: Texture2D) -> ShaderMaterial:
+	var walls: ShaderMaterial = ShaderMaterial.new()
+	walls.shader = preload("res://game/farmstead/dreams/dream_pit.gdshader")
+	walls.set_shader_parameter(&"tex", picture)
+	return walls
 
 
 static func _prepare(source: StandardMaterial3D) -> Material:

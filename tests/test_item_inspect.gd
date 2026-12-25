@@ -108,7 +108,7 @@ func test_a_note_stays_where_it_lay() -> void:
 
 
 func test_every_item_can_be_turned_until_its_label_reads() -> void:
-	for file_name: String in ["tape", "bike_pump", "lighter", "phone", "flashlight", "chocolate", "energy_drink", "water", "dog_food", "note_arman", "note_missing"]:
+	for file_name: String in ["tape", "bike_pump", "lighter", "flashlight", "chocolate", "energy_drink", "water", "dog_food", "note_arman", "note_missing"]:
 		var item: WorldItem = _item(file_name)
 		_player.inspect.open_item(item)
 		assert_not_null(_player.inspect._label, file_name)

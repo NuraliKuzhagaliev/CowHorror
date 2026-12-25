@@ -43,7 +43,7 @@ func _ready() -> void:
 	add_child(_watcher)
 	for tick: int in 30:
 		await get_tree().physics_frame
-	(_level.get(&"gate") as YardGate).open()
+	(_level.get(&"gate") as YardGate)._apply_hits(YardGate.HITS, false)
 	var finale: FarmFinale = _level.get(&"finale")
 	finale.storm.begin(0.5)
 	for tick: int in 30:

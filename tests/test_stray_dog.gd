@@ -156,7 +156,8 @@ func test_the_river_road_has_the_fed_dog_only() -> void:
 	assert_eq(dog.escape.size(), 4)
 	# Its way out lies on the ground and ends beside the way into the corn, not on it.
 	for point: Vector3 in dog.escape:
-		assert_lt(absf(dog._ground_under(point, INF) - point.y), 2.5, "ground at %s" % point)
+		# It finds the ground by itself; the points only have to be within the reach of its feeler (3 m down).
+		assert_lt(absf(dog._ground_under(point, INF) - point.y), 2.9, "ground at %s" % point)
 	gut.p("escape %s" % dog.escape)
 	var entry: Vector3 = SteppeKit.marker(level.get(&"steppe") as Node3D, "trigger_field_enter")
 	assert_between(dog.escape[-1].distance_to(entry), 4.0, 8.0)

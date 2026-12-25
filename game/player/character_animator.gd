@@ -37,6 +37,8 @@ const LOOK_DOWN_EXTRA: float = 0.14
 const LOOK_DOWN_FULL: float = deg_to_rad(65.0)
 ## Seconds for the torch to come up into the hand or go back.
 const TORCH_SECONDS: float = 0.25
+## How quickly the hand begins and stops to shake a flashlight (a share a second).
+const SHAKE_SPEED: float = 8.0
 ## A rider's torch arm goes this far round from straight ahead, and this far down (radians).
 const TORCH_TURN: float = deg_to_rad(50.0)
 const TORCH_DOWN: float = deg_to_rad(35.0)
@@ -71,6 +73,13 @@ var held: WorldItem
 var light_on: bool = false
 ## Which light it is: the flashlight or the phone (item kinds).
 var light_kind: StringName = ItemGrip.TORCH_KIND
+## The hand shakes the light.
+var light_shaken: bool = false
+## How far the camcorder in the hands is on its way to the eyes (CamcorderPose).
+var camera_lift: float = 0.0
+## How far the phone is on its way to the face (PhonePose), and whether its lamp burns.
+var phone_lift: float = 0.0
+var phone_lamp: bool = false
 ## The throw button is held down: the arm waits cocked back.
 var throw_ready: bool = false
 ## 0 hands up in front of the eyes, 1 lowered (a wall ahead, a steep look down).
@@ -101,6 +110,8 @@ var _limp: KillPose
 var _context: InteractionContext = InteractionContext.new()
 var _hands: HeldHands = HeldHands.new()
 var _torch: Node3D
+## The phone, when the light in the hand is one.
+var _phone: PhoneLook
 var _torch_kind: StringName = ItemGrip.TORCH_KIND
 ## The torch's lens in its own space (the middle of its front face).
 var _torch_lens: Vector3 = Vector3.ZERO
@@ -188,6 +199,9 @@ func _notification(what: int) -> void:
 func _build_torch() -> void:
 	_torch = ItemCatalog.data(_torch_kind).model.instantiate() as Node3D
 	_torch.name = "HandTorch"
+	_phone = PhoneLook.inside(_torch)
+	if _phone != null:
+		_phone.dress(PhoneLook.case_of(character))
 	_torch.top_level = true
 	_torch.visible = false
 	# Placed by the hand every frame (InteractionPose), so it is drawn where it is put.
@@ -197,7 +211,7 @@ func _build_torch() -> void:
 	_hands.torch = _torch
 	var bounds: AABB = ItemGrip.bounds_of(_torch)
 	_hands.torch_grip = ItemGrip.make(_torch_kind, bounds)
-	_torch_lens = Vector3(bounds.get_center().x, bounds.get_center().y, bounds.position.z)
+	_torch_lens = _phone.lamp_at() if _phone != null else Vector3(bounds.get_center().x, bounds.get_center().y, bounds.position.z)
 	for node: Node in _torch.find_children("*", "GeometryInstance3D", true, false):
 		var mesh: GeometryInstance3D = node as GeometryInstance3D
 		if _is_own:
@@ -233,6 +247,39 @@ func _ride_view() -> Transform3D:
 	var look: Vector3 = eyes.basis.get_euler()
 	var turn: float = clampf(angle_difference(ahead, look.y), -TORCH_TURN, TORCH_TURN)
 	return Transform3D(Basis.from_euler(Vector3(maxf(look.x, -TORCH_DOWN), ahead + turn, 0.0)), eyes.origin)
+
+
+## The model of this kind of light in the hand, null while it is another one (or the last one still goes back).
+func light_model(kind: StringName) -> Node3D:
+	return _torch if _torch_kind == kind and _torch != null and _torch.is_inside_tree() else null
+
+
+## The neck and the chest, where a strap lies (world); empty without a body.
+func strap_way() -> PackedVector3Array:
+	var pose: InteractionPose = pose_modifier()
+	var skeleton: Skeleton3D = pose.get_skeleton() if pose != null else null
+	if skeleton == null or pose.rig == null or not skeleton.is_inside_tree():
+		return PackedVector3Array()
+	return HeldHands.strap_way(pose.rig, skeleton)
+
+
+## How far up the light of this kind is (0 in the pocket, 1 in the hand).
+func light_amount(kind: StringName) -> float:
+	return _hands.torch_amount if _torch_kind == kind else 0.0
+
+
+## Where a thing on a strap hangs in the world: at the hip, a hand's width before it, moving with the trunk.
+func hip_place() -> Transform3D:
+	var pose: InteractionPose = pose_modifier()
+	var skeleton: Skeleton3D = pose.get_skeleton() if pose != null else null
+	if skeleton == null or pose.rig == null or not skeleton.is_inside_tree():
+		return Transform3D(Basis.IDENTITY, Vector3.INF)
+	return HeldHands.hip_place(pose.rig, skeleton)
+
+
+## The render layers of what this body's hands hold.
+func light_layers() -> int:
+	return OWN_BODY_LAYER if _is_own else 1
 
 
 ## True while the torch is up in a hand.
@@ -323,7 +370,7 @@ func _lie(delta: float, body_offset: float) -> void:
 		_limp.setup(_skeleton, _human)
 	_limp.active = amount > 0.0
 	_limp.limp = amount
-	_model.rotation.x = amount * PI / 2.0
+	_model.rotation.x = amount * (PI / 2.0 + (carried_by.tip() if carried_by != null else 0.0))
 	_model.position += Vector3.UP * KillBody.LIE_HEIGHT * amount + Basis(Vector3.UP, body_offset) * Vector3.FORWARD * LYING_SHIFT * amount
 	if _feet != null:
 		_feet.grounded = _feet.grounded and amount <= 0.0
@@ -399,7 +446,13 @@ func _update_hands(delta: float) -> void:
 		if _hands.torch_amount <= 0.0:
 			_change_torch()
 	_hands.torch_amount = move_toward(_hands.torch_amount, 1.0 if torch_wanted else 0.0, delta / TORCH_SECONDS)
-	_hands.tuck_amount = tuck
+	_hands.tuck_amount = tuck if camera_lift <= 0.0 else 0.0
+	_hands.lift = camera_lift
+	_hands.phone_lift = phone_lift if _phone != null else 0.0
+	_hands.is_own = _is_own
+	if _phone != null:
+		_phone.set_lamp(phone_lamp)
+	_hands.shake = move_toward(_hands.shake, 1.0 if light_shaken else 0.0, delta * SHAKE_SPEED)
 	_hands.view = _ride_view if _rides_bike() and view_source.is_valid() else view_source
 
 

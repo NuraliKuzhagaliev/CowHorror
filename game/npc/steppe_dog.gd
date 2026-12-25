@@ -26,6 +26,6 @@ static func way_out(steppe: Node3D, start: Vector3) -> PackedVector3Array:
 	var into: Vector3 = ((entry - turn) * Vector3(1.0, 0.0, 1.0)).normalized()
 	var aside: Vector3 = into.cross(Vector3.UP)
 	return [
-		Vector3(start.x, turn.y, turn.z + BESIDE_ROAD), turn + Vector3(-BESIDE_ROAD, 0.0, BESIDE_ROAD),
+		Vector3(start.x, start.y, turn.z + BESIDE_ROAD), turn + Vector3(-BESIDE_ROAD, 0.0, BESIDE_ROAD),
 		entry - into * BEFORE_CORN * 2.0 + aside * BESIDE_ENTRY * 0.5, entry - into * BEFORE_CORN + aside * BESIDE_ENTRY,
 	]

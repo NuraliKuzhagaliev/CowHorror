@@ -28,6 +28,8 @@ const PULSE_SPEED: float = 5.0
 var length: float = 0.0
 ## Seconds that drive the swelling (the scene's clock, the same on every peer).
 var clock: float = 0.0
+## How thick it is against the cow's own leg.
+var girth: float = 1.0
 
 var _skeleton: Skeleton3D
 var _mesh: MeshInstance3D
@@ -78,7 +80,7 @@ func lay(points: PackedVector3Array) -> void:
 		across = across.normalized()
 		_skeleton.set_bone_pose_position(index, places[index])
 		_skeleton.set_bone_pose_rotation(index, Basis(across, along, across.cross(along)).get_rotation_quaternion())
-		var swell: float = 1.0 + PULSE * sin(float(index) * STEP * PULSE_LENGTH - clock * PULSE_SPEED)
+		var swell: float = girth * (1.0 + PULSE * sin(float(index) * STEP * PULSE_LENGTH - clock * PULSE_SPEED))
 		_skeleton.set_bone_pose_scale(index, Vector3(swell, 1.0, swell))
 		box = box.expand(places[index])
 	_mesh.custom_aabb = box.grow(1.0)

@@ -63,15 +63,15 @@ func _process(delta: float) -> void:
 		_charge = -1.0
 		tool_aim(false)
 		return
-	if player.inspect != null and player.inspect.is_open():
-		# The mouse turns the thing before the eyes: nothing is eaten, thrown or fired meanwhile.
+	if player.pocket_light.is_reading or (player.inspect != null and player.inspect.is_open()):
+		# The mouse presses the keys of the phone or turns the thing before the eyes: nothing is eaten, thrown or fired meanwhile.
 		_charge = -1.0
 		tool_aim(false)
 		return
 	_update_tool_aim()
-	if Input.is_action_just_pressed(NEXT_ACTION) and is_aiming():
+	if Input.is_action_just_pressed(NEXT_ACTION) and _wheel_zooms():
 		tool_secondary(ItemTools.ZOOM_OUT)
-	if Input.is_action_just_pressed(PREVIOUS_ACTION) and is_aiming():
+	if Input.is_action_just_pressed(PREVIOUS_ACTION) and _wheel_zooms():
 		tool_secondary(ItemTools.ZOOM_IN)
 	if Input.is_action_just_pressed(DROP_ACTION):
 		_request_drop.rpc_id(1)
@@ -156,6 +156,10 @@ func is_aiming() -> bool:
 	return _aim_handler != null
 
 
+func _wheel_zooms() -> bool:
+	return is_aiming() or player.camera_strap.is_viewing()
+
+
 ## ZOOM_IN, ZOOM_OUT, RELOAD or CAMERA_MODE for the held item's handler. True when a handler took it.
 func tool_secondary(action: StringName) -> bool:
 	var item: WorldItem = held_item()
@@ -229,12 +233,17 @@ func held_item() -> WorldItem:
 
 ## Owner: this thing from the backpack into the hand (what the hand holds goes into the backpack).
 func ask_take_out(item: WorldItem) -> void:
-	if item != null:
+	if item != null and item == strap_item():
+		player.camera_strap.raise()
+	elif item != null:
 		_request_take_out.rpc_id(1, String(item.get_path()))
 
 
 ## Owner: the hand's thing into the backpack.
 func ask_put_away() -> void:
+	if model.strap_out:
+		player.camera_strap.lower()
+		return
 	_request_put_away.rpc_id(1)
 
 
@@ -252,12 +261,24 @@ func hand_item() -> WorldItem:
 	return _items.get(model.hand)
 
 
+## The thing on the strap (the camcorder), or null.
+func strap_item() -> WorldItem:
+	return _items.get(model.strap)
+
+
+## Every peer (`CameraStrap`, on the host's word): the camcorder up into the hands, or back to its strap.
+func raise_strap(up: bool) -> void:
+	if model.raise_strap(up):
+		changed.emit()
+
+
 ## Host only.
 func pick_up(item: WorldItem) -> void:
 	var path: String = String(item.get_path())
 	# Tried on a copy, so that a refusal changes nothing.
-	if not model.copy().add(path, item.data.is_heavy, not item.data.backpack_free):
-		player.show_message("MSG_HANDS_FULL" if model.heavy != "" else "MSG_BACKPACK_FULL")
+	if not model.copy().add(path, item.data.is_heavy, item.data.is_on_strap):
+		var key: String = "MSG_HANDS_FULL" if model.heavy != "" else "MSG_BACKPACK_FULL"
+		player.show_message("CAM_MSG_ONE" if item.data.is_on_strap else key)
 		return
 	item.take(player)
 
@@ -265,7 +286,7 @@ func pick_up(item: WorldItem) -> void:
 ## Every peer, when an item reaches this player.
 func remember(item: WorldItem) -> void:
 	var path: String = String(item.get_path())
-	if model.add(path, item.data.is_heavy, not item.data.backpack_free):
+	if model.add(path, item.data.is_heavy, item.data.is_on_strap):
 		_items[path] = item
 		# The carried thing must not block the E ray.
 		_interactor().add_exception(item)
@@ -289,12 +310,23 @@ func snapshot(level: Node) -> Dictionary:
 		var item: WorldItem = _items.get(path)
 		slots.append(str(level.get_path_to(item)) if item != null else "")
 	var heavy: WorldItem = _items.get(model.heavy)
-	return {"slots": slots, "heavy": str(level.get_path_to(heavy)) if heavy != null else "", "flashlight": _flashlight_charge()}
+	var carried: Dictionary = {
+		"slots": slots, "heavy": str(level.get_path_to(heavy)) if heavy != null else "",
+		"flashlight": _flashlight_charge(), "lighter": player.lighter.gas,
+	}
+	if strap_item() != null and TapeLog.current != null:
+		carried["camera"] = [TapeLog.current.camera.battery, TapeLog.current.camera.night_charge]
+	return carried
 
 
 ## Host only: takes the items a snapshot lists, if they are still there.
 func restore_from(level: Node, carried: Dictionary) -> void:
 	_restore_flashlight(carried)
+	var gas: Variant = carried.get("lighter")
+	if gas is float or gas is int:
+		player.lighter.restore(float(gas))
+	if carried.has("camera") and TapeLog.current != null:
+		TapeLog.current.host_restore_camera(carried["camera"])
 	var paths: Array = CheckpointService.item_paths(carried)
 	for path: Variant in paths:
 		if str(path) == "":
@@ -318,10 +350,15 @@ func _restore_flashlight(carried: Dictionary) -> void:
 		light.restore_charge(float(saved))
 
 
-## Host only: everything falls where the player stands.
-func drop_all() -> void:
+## Host only: everything falls where the player stands, but for the camcorder on its strap. `for_good` (dead, gone): that
+## one goes to somebody else of the team, it is never lost.
+func drop_all(for_good: bool = false) -> void:
 	for item: WorldItem in _items.values():
-		if item.helper_id == player.get_multiplayer_authority():
+		if item == strap_item():
+			player.camera_strap.host_lower()
+			if for_good:
+				player.camera_strap.pass_on()
+		elif item.helper_id == player.get_multiplayer_authority():
 			item.let_go_helper()
 		else:
 			item.release(player.global_position + Vector3.UP * 0.5, Vector3.ZERO)
@@ -354,6 +391,8 @@ func _request_drop() -> void:
 	var item: WorldItem = held_item()
 	if item != null and item.helper_id == player.get_multiplayer_authority():
 		item.let_go_helper()
+	elif item != null and item == strap_item():
+		player.camera_strap.host_hand_over()
 	elif item != null:
 		var forward: Vector3 = -player.global_basis.z
 		item.release(_clear_point(forward * DROP_FORWARD), forward)

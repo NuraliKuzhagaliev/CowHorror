@@ -25,6 +25,7 @@ func before_each() -> void:
 	_farmer = _level.hunters.farmer
 	await wait_physics_frames(4)
 	_level.story.set_physics_process(false)
+	_level.carry.by_leg_chance = 0.0
 	_level.hunters.wake_farmer(YARD)
 	await wait_physics_frames(2)
 
@@ -323,7 +324,8 @@ func test_another_hunter_does_not_take_them_out_of_his_hand() -> void:
 func test_after_the_neck_a_flare_only_makes_him_drop_the_body() -> void:
 	var choke: FarmChoke = _last_catch(_player)
 	_jump_to(choke, FarmChoke.Stage.SNAP, FarmChoke.SNAP_AT + 0.02)
-	await wait_physics_frames(2)
+	# Drawn frames: the body hangs from his hand only after a pose of his.
+	await wait_process_frames(6)
 	_farmer.on_stunned(3.0)
 	assert_true(_player.is_dead)
 	assert_false(_level.carry.is_on())
@@ -396,6 +398,20 @@ func test_the_first_time_he_screams_in_their_face() -> void:
 	assert_gt(_player.get_pitch(), 0.2, "up at him")
 	await wait_until(func() -> bool: return _level.carry.phase == FarmCarry.Phase.GRAB, 1.0)
 	assert_has(_farmer.throat.heard, "grunt")
+
+
+func test_he_may_drag_them_by_a_leg_to_the_same_cage() -> void:
+	_level.carry.by_leg_chance = 1.0
+	_farmer._catch(_player)
+	assert_not_null(_level.carry.get_node_or_null(^"FaceScream"), "the picture tears for whoever is caught")
+	await wait_until(func() -> bool: return _level.carry.phase == FarmCarry.Phase.RUN, 3.0)
+	await wait_seconds(0.5)
+	assert_eq(_level.carry.seat.pose, CarrySeat.Pose.DRAG)
+	assert_lt(_player.global_position.distance_to(_farmer.global_position), 2.0, "right behind him")
+	assert_null(_level.carry.get_node_or_null(^"FaceScream"), "over by now")
+	await wait_until(_is_put_away, 20.0)
+	assert_true(_is_put_away())
+	assert_false(_level.cages.is_outside(_player.global_position, 0))
 
 
 func test_a_level_that_goes_while_he_carries_somebody_leaves_them_whole() -> void:

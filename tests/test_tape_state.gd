@@ -28,14 +28,15 @@ func _png(width: int = 160, height: int = 120, colour: Color = Color(0.4, 0.5, 0
 
 # ---- CamState ----------------------------------------------------------------------------------------------
 
-func test_the_battery_lasts_twenty_minutes_of_recording() -> void:
+func test_twenty_minutes_of_recording_leave_the_last_tenth_which_only_the_story_takes() -> void:
 	var state: CamState = CamState.new()
 	state.recording = true
 	for _i: int in 1199:
 		state.tick(1.0)
 	assert_gt(state.battery, 0.0)
-	assert_true(state.tick(1.0), "empty after 1,200 s")
-	assert_true(state.is_empty())
+	assert_false(state.tick(1.0), "never empty by use alone: no battery lies on the maps")
+	assert_almost_eq(state.battery, CamState.LOWEST_BATTERY, 0.001)
+	assert_false(state.is_empty())
 
 
 func test_idle_viewfinder_and_nightshot_drain_rates() -> void:

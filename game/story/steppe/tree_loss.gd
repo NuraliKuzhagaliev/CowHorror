@@ -2,8 +2,8 @@ class_name TreeLoss
 extends Node3D
 ## How the friend is lost behind the lone tree (chapter 1, the owner's change 21 of 2026-12-23). Nobody sees it: he stands
 ## behind the trunk in the thickest of the fog and films, the others mend their bikes, and when they have done it he
-## screams. What is left lies there from then on: a piece of his jacket (his backpack is RoadClues'), the blood that leads
-## to the bushes, and the camcorder, which fell and went on recording. His body is not here (it lies in the cow barn of the farm).
+## screams. What is left lies there from then on: a piece of his jacket and the camcorder, which fell, cracked and went on
+## recording (his backpack and the blood that leads to the bushes are the artist's, shown by `RoadClues`). His body is not here (it lies in the cow barn of the farm).
 ##
 ## The host says `scream`, and every peer plays the same seconds from the same numbers. Built with the level: the scene
 ## itself loads nothing. The story asks `has_fallen` and `is_over`.
@@ -22,10 +22,9 @@ const BLOW_SOUND: String = "res://assets/audio/sfx/cow/cow_kill_hit_1.wav"
 const VOICE_UNIT: float = 24.0
 const REACH: float = 300.0
 
-## Where the camcorder lies, from where he stood: on into the field and to the side. It looks back at that place.
-const CAMERA_ON: float = 1.5
-const CAMERA_ASIDE: float = 1.1
-const CAMERA_HEIGHT: float = 0.12
+## The camcorder lies where the artist laid it and looks this far past the place where he stood, at what is left there.
+const CAMERA_LOOKS_ON: float = 2.0
+const CAMERA_HEIGHT: float = 0.06
 const CAMERA_ROLL: float = 0.45
 const CAMERA_LOOK_UP: float = 0.45
 const FALL_SECONDS: float = 0.55
@@ -39,8 +38,6 @@ const SOAKED: Color = Color(0.27, 0.05, 0.03)
 const CLOTH_CELL: float = 0.12
 ## The torn outline: which cells of the piece are left, a row a line.
 const CLOTH_CUT: Array[String] = ["..##.#", ".#####", "######", "#####.", ".####.", "..#..."]
-## Pools of blood: from where he stood (aside, on into the field), radius.
-const POOLS: Array[Vector3] = [Vector3(0.1, 0.5, 0.95), Vector3(-0.85, 0.3, 0.4), Vector3(0.75, 1.5, 0.45), Vector3(0.3, 2.6, 0.5), Vector3(0.1, 3.7, 0.65)]
 ## The bushes stand so far on from where he stood (their middle).
 const BUSHES_ON: float = 6.6
 
@@ -54,21 +51,29 @@ var friend: RoadFriend
 ## Where he stands behind the trunk (on the ground), and the way on from the bikes into the field, flat.
 var spot: Vector3
 var on: Vector3
+## Where the camcorder comes to lie, and how it looks from then on: the screen open and cracked (a node of the model).
+var camera_at: Vector3
+var broken: Node3D
 
 var _cloth: MeshInstance3D
 var _fallen: bool = false
 var _drop_from: Transform3D
+## Where the camcorder comes to lie, once it is known.
+var _rest: Transform3D
+var _knows_rest: bool = false
 var _voice: AudioStreamPlayer3D
 var _cutting: bool = false
 
 
-static func create(level: Node3D, of_friend: RoadFriend, at: Vector3, from_the_bikes: Vector3) -> TreeLoss:
+static func create(level: Node3D, of_friend: RoadFriend, at: Vector3, from_the_bikes: Vector3, cracked: Node3D) -> TreeLoss:
 	var made: TreeLoss = TreeLoss.new()
 	# Named before it is added: it has RPCs (docs/PROJECT_CONTEXT.md, language session).
 	made.name = "TreeLoss"
 	made.friend = of_friend
 	made.spot = at
 	made.on = (from_the_bikes * Vector3(1.0, 0.0, 1.0)).normalized()
+	made.camera_at = cracked.global_position
+	made.broken = cracked
 	level.add_child(made)
 	return made
 
@@ -174,6 +179,7 @@ func _end() -> void:
 ## Gone from one moment to the next, where nobody can see it; what he had with him stays.
 func _fall() -> void:
 	_fallen = true
+	camcorder.crack(broken)
 	friend.give_to_scene()
 	friend.carry_camera(null)
 	friend.visible = false
@@ -196,10 +202,19 @@ func beside(aside: float, further: float) -> Vector3:
 	return grounded(spot + on.cross(Vector3.UP) * aside + on * further)
 
 
-## Where the camcorder lies: tipped on its side, its lens back at the place where he stood.
+## Where the camcorder lies: tipped on its side, its lens at the place where he stood.
+## Asked from the ground once, when the level is built: later the zone one uses it by (RoadClues) stands in the way of the
+## ray, and it would lie on that, in the air.
 func camera_rest() -> Transform3D:
-	var at: Vector3 = beside(CAMERA_ASIDE, CAMERA_ON) + Vector3.UP * CAMERA_HEIGHT
-	var facing: Transform3D = Transform3D(Basis.IDENTITY, at).looking_at(spot + Vector3.UP * CAMERA_LOOK_UP, Vector3.UP)
+	if not _knows_rest:
+		_rest = _find_rest()
+		_knows_rest = true
+	return _rest
+
+
+func _find_rest() -> Transform3D:
+	var at: Vector3 = grounded(camera_at) + Vector3.UP * CAMERA_HEIGHT
+	var facing: Transform3D = Transform3D(Basis.IDENTITY, at).looking_at(spot + on * CAMERA_LOOKS_ON + Vector3.UP * CAMERA_LOOK_UP, Vector3.UP)
 	facing.basis = facing.basis * Basis(Vector3.FORWARD, CAMERA_ROLL)
 	return facing
 
@@ -208,14 +223,6 @@ func _leave_remains() -> void:
 	_cloth.visible = true
 	_cloth.global_position = beside(CLOTH_ASIDE, CLOTH_ON) + Vector3.UP * 0.02
 	_cloth.rotation.y = 0.7
-	for index: int in POOLS.size():
-		var pool: Decal = KillVfx.pool(self, Vector3.ZERO, POOLS[index].z, 0.0, 7 + index)
-		# On sloping ground: a thick box, and nothing drawn from far away.
-		pool.size.y = 0.5
-		pool.global_position = beside(POOLS[index].x, POOLS[index].y)
-		pool.distance_fade_enabled = true
-		pool.distance_fade_begin = 45.0
-		pool.distance_fade_length = 10.0
 
 
 # ---- building -------------------------------------------------------------------------------------------------------
@@ -265,8 +272,6 @@ func _warm_up() -> void:
 	held.name = "WarmUp"
 	add_child(held)
 	held.global_position = spot + Vector3.DOWN * 1.5
-	KillVfx.warm_up(held)
-	KillVfx.pool(held, Vector3.ZERO, 0.2, 0.0, 7)
 	var cloth: MeshInstance3D = _cloth.duplicate() as MeshInstance3D
 	cloth.visible = true
 	held.add_child(cloth)

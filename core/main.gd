@@ -332,6 +332,7 @@ func _return_to_solo(status: String) -> void:
 	Net.leave()
 	_deaths.abandon()
 	Notebook.current.clear()
+	PhoneMemory.clear()
 	_lobby.visible = false
 	_remove_players()
 	_loader.cancel()
@@ -435,6 +436,7 @@ func _start_story() -> void:
 
 ## A new run starts clean: no save in memory, no old hints, notes, dead players or play time.
 func _forget_the_old_run(first_chapter: int = 0) -> void:
+	ShopService.current.start_afresh()
 	_checkpoints.history.clear(first_chapter)
 	_start_clean()
 
@@ -698,6 +700,7 @@ func _enter_saved_game(save: Dictionary) -> void:
 		return
 	# The level starts with players standing in its first checkpoint: that must not overwrite this save.
 	_checkpoints.quiet_for(LOAD_QUIET_SECONDS)
+	ShopService.current.start_afresh()
 	_hints.reset()
 	_deaths.reset()
 	# MA-43: the saved seed goes out with the story state, before any level that reads it is built.
@@ -850,7 +853,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	var player: Node = _players.get_node_or_null(str(peer_id))
 	if multiplayer.is_server() and player != null:
 		# What they carried stays behind.
-		(player as Player).inventory.drop_all()
+		(player as Player).inventory.drop_all(true)
 		player.queue_free()
 
 

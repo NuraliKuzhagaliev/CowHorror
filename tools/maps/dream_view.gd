@@ -44,9 +44,13 @@ func _ready() -> void:
 	_look(Vector3(34.0, 0.0, -40.0), 0.8, 0.2)
 	await _wait(1.6)
 	await _shot("d_breaking")
-	_dream.sky_broken = 0.95
+	_dream.sky_broken = 1.0
 	_look(Vector3(-62.0, 0.0, 30.0), 2.2, 0.05)
 	await _wait(1.6)
+	await _shot("e_nightmare")
+	await _hole()
+	_dream.shock(&"jump")
+	await _wait(0.6)
 	await _shot("e_noise")
 	_dream.set_pressure(0.9)
 	_dream.scares.set_physics_process(true)
@@ -59,6 +63,23 @@ func _ready() -> void:
 	print("DREAM_VIEW fps %d pieces %d draws %d" % [Engine.get_frames_per_second(), _dream.world.piece_count(),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 	get_tree().quit()
+
+
+## At the edge of the nearest large hole.
+func _hole() -> void:
+	var holes: DreamHoles = _dream.world.scenery.holes
+	for number: int in 4000:
+		var way: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, number * 0.7)
+		var at: Vector3 = way * (30.0 + number * 0.02)
+		if holes.distance(at.x, at.z) < -0.6:
+			while holes.distance(at.x, at.z) < 0.9:
+				at -= way * 0.2
+			# `_look` steps aside from an edge nearer than a metre.
+			at -= way * 0.3
+			_look(at, atan2(-way.x, -way.z), -0.5)
+			await _wait(1.5)
+			await _shot("e_hole")
+			return
 
 
 func _way_out() -> void:
@@ -105,6 +126,8 @@ func _towards(metres: float) -> void:
 
 
 func _look(at: Vector3, yaw: float, pitch: float) -> void:
+	while _dream.world.scenery.holes.distance(at.x, at.z) < 1.0:
+		at.x += 1.0
 	_dream.walker.place(at + Vector3.UP * 0.1)
 	_dream.walker.rotation.y = yaw
 	_dream.walker._pitch = pitch

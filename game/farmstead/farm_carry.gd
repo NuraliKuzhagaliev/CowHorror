@@ -1,7 +1,8 @@
 class_name FarmCarry
 extends Node
 ## The farmer takes somebody (docs/story/SCRIPT_2026-12-22.md, "Catch 1 and 2"): he screams in their
-## face, bends, lifts them onto his shoulder, runs with them to a cage of the barn, puts them in and bolts it himself. Nothing goes dark: whoever is carried looks
+## face (`FaceScream` tears the picture and the sound), then lifts them onto his shoulder or knocks them down and drags them by
+## a leg, runs with them to a cage of the barn, puts them in and bolts it himself. Nothing goes dark: whoever is carried looks
 ## back over the yard, everybody else sees and hears where he goes. The last time he kills them with his hand
 ## (`FarmChoke`). The host decides the steps, every peer moves the two by the same clock.
 
@@ -25,6 +26,8 @@ const CLOSE_ENOUGH: float = 0.45
 const RUN_LIMIT: float = 30.0
 ## Dragged off to die, one still sees the hole go by for so long.
 const LAST_DRAG: float = 2.2
+## So often he drags somebody by a leg instead of taking them on his shoulder (above the ground too).
+const BY_LEG: float = 0.5
 
 var phase: Phase = Phase.NONE
 var peer: int = 0
@@ -40,6 +43,8 @@ var _cages: FarmCages
 var is_story: bool = false
 ## Host: the last time, in a hole where he cannot stand up: he drags them off into the dark and that is their end.
 var _dies: bool = false
+## Host: by a leg or on the shoulder is drawn here; a test may set `by_leg_chance`.
+var by_leg_chance: float = BY_LEG
 ## How they stood when he got them.
 var _found: Basis = Basis.IDENTITY
 
@@ -92,6 +97,7 @@ func take(player: Player) -> void:
 	var drags: bool = _farmer.is_crawling() or _farmer.is_crawled_to(player.global_position)
 	_dies = last and drags
 	last = last and not drags
+	drags = drags or (not last and randf() < by_leg_chance)
 	player.inventory.drop_all()
 	var ride: Vehicle = Vehicle.of_peer(who, get_tree())
 	if ride != null:
@@ -122,6 +128,8 @@ func _apply_taken(who: int, into: int, last: bool, turns: bool, at: Transform3D,
 	Sfx.play_at(self, "hurt", at.origin + Vector3.UP, 2.0, 0.9, 30.0)
 	if player.is_multiplayer_authority():
 		player.shake(0.9)
+		if not last:
+			FaceScream.begin(self, SCREAM_SECONDS)
 
 
 ## Every peer: the player is in his hands; the last time the scene of it begins, so many seconds in.
@@ -167,20 +175,38 @@ func _pose() -> void:
 			hold = smoothstep(0.0, LIFT_AFTER, _clock) * (1.0 - smoothstep(0.75, 1.0, seat.up))
 		Phase.RUN:
 			seat.up = 1.0
+			hold = _leg_hold()
 		Phase.PUT:
 			seat.up = 1.0 - smoothstep(0.15, PUT_SECONDS, _clock)
 			hold = smoothstep(0.1, 0.4, _clock)
 		Phase.SHUT:
 			hold = 1.0 - smoothstep(0.35, SHUT_SECONDS, _clock)
 	seat.shoulder = rig.shoulder()
+	seat.upright = 1.0 - rig.crawl()
 	rig.carry = smoothstep(0.5, 1.0, seat.up) if phase != Phase.SHUT and seat.pose == CarrySeat.Pose.SHOULDER else 0.0
 	rig.reach = hold
 	if phase == Phase.SHUT:
 		rig.reach_to = _cages.door_at(cage) + Vector3(0.9, 1.1, 0.3)
+	elif seat.pose == CarrySeat.Pose.DRAG:
+		rig.reach_to = _ankle()
 	else:
 		# By the waist.
 		rig.reach_to = seat.body_place().origin + Vector3.UP
-	_farmer.bend = hold * (0.25 if phase == Phase.SHUT else (1.0 - seat.up) * 0.75)
+	rig.one_hand = seat.pose == CarrySeat.Pose.DRAG and phase != Phase.SHUT
+	if phase == Phase.RUN:
+		_farmer.bend = hold * 0.45
+	else:
+		_farmer.bend = hold * (0.25 if phase == Phase.SHUT else (1.0 - seat.up) * 0.75)
+
+
+## 0 to 1: his free hand stays on the leg while he runs upright; on all fours he needs both on the ground.
+func _leg_hold() -> float:
+	return 1.0 - _farmer.rig().crawl() if seat.pose == CarrySeat.Pose.DRAG else 0.0
+
+
+## The ankle he holds: a lying body has its feet where a standing one has them.
+func _ankle() -> Vector3:
+	return seat.body_place().origin + Vector3.UP * 0.1
 
 
 ## Every peer: they stand turned to him; their own eyes go to his face.

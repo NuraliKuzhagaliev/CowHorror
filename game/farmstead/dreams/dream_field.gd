@@ -17,10 +17,8 @@ func is_path(gx: int, gz: int) -> bool:
 	return roll(gx, gz, 32) < 12
 
 
-func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: RandomNumberGenerator) -> void:
-	if is_pit(piece):
-		return
-	build.box(Vector3(-8.0, -0.3, -8.0), Vector3(8.0, 0.0, 8.0), &"mat_field_soil", 3.0)
+func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: RandomNumberGenerator) -> DreamGround:
+	var ground: DreamGround = DreamGround.lay(build, self, piece, &"mat_field_soil", &"pit_mat_field_soil", 3.0)
 	for row: int in 4:
 		for column: int in 4:
 			var gx: int = piece.x * 4 - 2 + column
@@ -30,9 +28,11 @@ func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: Random
 			var x: float = gx * CELL - node.position.x
 			var z: float = gz * CELL - node.position.z
 			if is_path(gx, gz):
-				_thing(build, Vector3(x + 2.0, 0.0, z + 2.0), rng)
+				if has_floor(node, Vector3(x + 2.0, 0.0, z + 2.0), 1.8):
+					_thing(build, Vector3(x + 2.0, 0.0, z + 2.0), rng)
 			else:
-				_corn(build, x, z, rng)
+				_corn(build, node, x, z, rng)
+	return ground
 
 
 static func _thing(build: DreamBuilder, at: Vector3, rng: RandomNumberGenerator) -> void:
@@ -49,7 +49,8 @@ static func _thing(build: DreamBuilder, at: Vector3, rng: RandomNumberGenerator)
 		build.box(at + Vector3(-0.6, 0.0, -0.45), at + Vector3(0.6, 0.9, 0.45), &"mat_hay", 1.0)
 
 
-static func _corn(build: DreamBuilder, x0: float, z0: float, rng: RandomNumberGenerator) -> void:
+## None hangs over a hole.
+func _corn(build: DreamBuilder, node: Node3D, x0: float, z0: float, rng: RandomNumberGenerator) -> void:
 	const HIGH: float = 2.9
 	for row: int in 4:
 		var z: float = z0 + 0.5 + row
@@ -57,11 +58,15 @@ static func _corn(build: DreamBuilder, x0: float, z0: float, rng: RandomNumberGe
 		while x < x0 + CELL - 0.3:
 			var to: float = minf(x + rng.randf_range(1.6, 2.2), x0 + CELL)
 			var lean: Vector3 = Vector3(rng.randf_range(-0.3, 0.3), 0.0, rng.randf_range(-0.3, 0.3))
-			build.card(Vector3((x + to) * 0.5, -0.05, z + rng.randf_range(-0.2, 0.2)), rng.randf_range(-0.15, 0.15), to - x, HIGH * rng.randf_range(0.85, 1.15), CORN, lean)
+			var foot: Vector3 = Vector3((x + to) * 0.5, -0.05, z + rng.randf_range(-0.2, 0.2))
+			if has_floor(node, foot, 0.4):
+				build.card(foot, rng.randf_range(-0.15, 0.15), to - x, HIGH * rng.randf_range(0.85, 1.15), CORN, lean)
 			x = to
 		x = x0 + rng.randf_range(0.3, 1.5)
 		while x < x0 + CELL:
-			build.card(Vector3(x, -0.05, z + rng.randf_range(-0.3, 0.3)), PI / 2.0 + rng.randf_range(-0.5, 0.5), 1.2, HIGH * rng.randf_range(0.8, 1.1), CORN, Vector3.ZERO, 0.6)
+			var foot: Vector3 = Vector3(x, -0.05, z + rng.randf_range(-0.3, 0.3))
+			if has_floor(node, foot, 0.4):
+				build.card(foot, PI / 2.0 + rng.randf_range(-0.5, 0.5), 1.2, HIGH * rng.randf_range(0.8, 1.1), CORN, Vector3.ZERO, 0.6)
 			x += rng.randf_range(1.3, 2.0)
 
 

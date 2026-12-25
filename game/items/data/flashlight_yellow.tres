@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://game/items/item_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://game/items/data/models/flashlight_yellow.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+name_key = "ITEM_FLASHLIGHT"
+text_key = "ITEM_TEXT_FLASHLIGHT_YELLOW"
+is_throwable = false
+tool = 11
+size = Vector3(0.054, 0.054, 0.22)
+model = ExtResource("2")
+model_height = 0.054

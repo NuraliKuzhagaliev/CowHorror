@@ -63,10 +63,13 @@ func riverside() -> void:
 	await bot.wait(0.5)
 	bot.shot("counter_empty")
 	await _shop_and_pay(ride)
+	# Where one sees past the door he leaves ajar.
+	await bot.go(_world([Vector3(1579.9, 9.2, -103.2), Vector3(1576.8, 9.2, -103.3), Vector3(1573.3, 9.2, -102.7)]), 0.4, false, Callable(), 6.0)
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.INSIDE, 60.0, "INSIDE (he is in the toilet)")
-	bot.look_at_point(ride.friend.global_position + Vector3.UP * 1.2)
-	await bot.wait(1.0)
-	bot.shot("hall_wait")
+	for index: int in 4:
+		bot.look_at_point(ride.claws.window())
+		await bot.wait(1.0)
+		bot.shot("hall_wait")
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CHECK, 60.0, "CHECK (he ran out)")
 	await bot.go(_world(RiversideStory.WAY_IN.slice(2, 4)), 0.9)
 	bot.look_at_point(ride.friend.global_position + Vector3.UP * 1.4)
@@ -93,7 +96,7 @@ func _shop_and_pay(ride: RiversideStory) -> void:
 	# The tape is on the side of the counter, the dog food in the aisle behind it.
 	var ways: Dictionary[int, Array] = {
 		ShopGoods.Good.TAPE: [Vector3(1576.9, 9.2, -101.0)],
-		ShopGoods.Good.DOG_FOOD: [Vector3(1576.7, 9.2, -102.9), Vector3(1574.5, 9.2, -103.4), Vector3(1574.4, 9.2, -101.0)],
+		ShopGoods.Good.DOG_FOOD: [Vector3(1576.8, 9.2, -103.3), Vector3(1574.4, 9.2, -103.7), Vector3(1574.4, 9.2, -101.0)],
 	}
 	for good: int in ways:
 		await bot.go(_world(ways[good]), 0.4)
@@ -108,7 +111,7 @@ func _shop_and_pay(ride: RiversideStory) -> void:
 		await bot.tap(&"interact")
 		await bot.wait(0.5)
 	bot.log_("bill %d, tape %s" % [shop.ledger.bill(), ItemCatalog.carried(bot.player(), ItemCatalog.TAPE) != null])
-	await bot.go(_world([Vector3(1574.5, 9.2, -103.4), Vector3(1576.7, 9.2, -102.9)]), 0.5)
+	await bot.go(_world([Vector3(1574.4, 9.2, -103.7), Vector3(1576.8, 9.2, -103.3)]), 0.5)
 	await bot.wait_for(func() -> bool: return ride._shop_step >= 3, 30.0, "Arman waits aside")
 	await bot.go(_world([Vector3(1576.7, 9.2, -99.6)]), 0.4, false, func() -> bool: return ride.phase != RiversideStory.Phase.SHOPPING)
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CAUGHT, 5.0, "CAUGHT")
@@ -123,7 +126,7 @@ func _shop_and_pay(ride: RiversideStory) -> void:
 	bot.shot("cashier_talk")
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.PAYING, 40.0, "PAYING")
 	# Once the menu is up the keys are the menu's: a stuck bot's jump would press Pay.
-	await bot.go(_world([Vector3(1578.6, 9.2, -98.4), AzsShop.COUNTER_SPOT]), 0.6, false, func() -> bool: return is_instance_valid(shop.menu))
+	await bot.go(_world([Vector3(1576.9, 9.2, -103.3), Vector3(1579.9, 9.2, -103.2), AzsShop.COUNTER_SPOT]), 0.6, false, func() -> bool: return is_instance_valid(shop.menu))
 	await bot.wait_for(func() -> bool: return is_instance_valid(shop.menu), 5.0, "the till's menu")
 	await bot.wait(0.4)
 	bot.shot("till_menu")
@@ -184,13 +187,13 @@ func _over_the_bridge(ride: RiversideStory, from: int = 1) -> void:
 	for i: int in 5:
 		await bot.wait(0.6)
 		bot.shot("bridge_falls")
-	await bot.go([ride.friend.global_position], 2.5, false, Callable(), 8.0)
+	# He waits for him where they get on again. Straight towards him is over the parapet and into the river.
 	for index: int in 5:
 		bot.look_at_point(ride.friend.global_position + Vector3.UP * 1.3)
 		await bot.wait(3.0)
 		bot.shot("gap_%d" % index)
-	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(8)), 1.5)
-	bot.look_at_point(RiversideKit.to_world(bot.level().SIGN_AT) + Vector3.UP * 1.6)
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(-2)), 1.5)
+	bot.look_at_point((bot.level().find_child("sign_directions", true, false) as VisualInstance3D).global_transform * Vector3(1531.4, 3.8, 63.6))
 	await bot.wait(0.5)
 	bot.shot("sign")
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.TO_SKIP, 90.0, "TO_SKIP")
@@ -921,6 +924,8 @@ func net_bridge() -> void:
 	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside on both")
 	await bot.wait(4.0)
 	if bot.role == "host":
+		# The first scene holds everybody's feet: it is over before the leap.
+		(bot.story() as RiversideStory).intro.end()
 		bot.level().call(&"cut_to_far")
 	await bot.wait_for(func() -> bool: return bool(bot.level().get(&"is_night")), 20.0, "night")
 	await bot.wait(5.0)
@@ -1579,26 +1584,19 @@ func farm_gate() -> void:
 	await _farm_drive(pickup, story)
 
 
-## The garage gate in three runs, the padlock, the storm, the stalled engine, the cow, and away.
+## The garage gate in three runs, the main gate in two, the storm, the stalled engine, the cow, and away.
 func _farm_way_out(truck: PickupTruck) -> void:
 	var level: Node3D = bot.level() as Node3D
-	var garage: GarageGate = level.get(&"garage_gate") as GarageGate
 	var finale: FarmFinale = level.get(&"finale") as FarmFinale
-	for ram: int in 8:
-		if garage.is_broken:
-			break
-		bot.key(&"move_forward", true)
-		var before: int = garage.hits
-		await bot.wait_for(func() -> bool: return garage.hits > before, 4.0, "ram %d" % (before + 1))
-		bot.key(&"move_forward", false)
-		if not garage.is_broken:
-			bot.key(&"move_back", true)
-			await bot.wait(1.3)
-			bot.key(&"move_back", false)
+	await _farm_ram(level.get(&"garage_gate") as GarageGate)
 	await bot.wait(0.7)
 	bot.shot("garage_open")
 	var farm: Node3D = level.get(&"farm") as Node3D
-	await bot.go([Vector3(125.0, 0.0, -70.5), Vector3(139.0, 0.0, -70.5), Vector3(152.0, 0.0, -71.8)], 2.5)
+	await bot.go([Vector3(125.0, 0.0, -70.5), Vector3(131.0, 0.0, -70.2)], 2.5)
+	bot.shot("main_gate")
+	await _farm_ram(level.get(&"gate") as YardGate)
+	bot.shot("main_gate_open")
+	await bot.go([Vector3(152.0, 0.0, -71.8)], 2.5)
 	bot.log_("out: stage %s, truck at %s" % [FarmFinale.Stage.keys()[finale.stage], truck.global_position])
 	bot.shot("storm")
 	await bot.go([SteppeKit.marker(farm, "marker_exit_stall")], 2.5)
@@ -1615,19 +1613,23 @@ func _farm_way_out(truck: PickupTruck) -> void:
 	bot.log_("driven off: %s, stage %s" % [await bot.go(points, 5.0), FarmFinale.Stage.keys()[finale.stage]])
 
 
-## On foot with the ring to the padlock of the yard gate, before the engine is started (as one player alone does it).
-func _farm_padlock() -> void:
-	var gate: YardGate = bot.level().get(&"gate") as YardGate
-	var ring: WorldItem = bot.level().parts["pickup_keys"] as WorldItem
-	if bot.player().inventory.find_item(ring.data) == null:
-		ring._on_interacted(bot.player())
-	await _farm_go(gate.lock_point.global_position + Vector3(-1.3, -1.0, 0.0), 0.5)
-	await _farm_use("padlock", gate.lock_point.global_position, func() -> bool: return gate.is_open, YardGate.HOLD_SECONDS + 2.0)
+## Forward into the gate, back for a new run, until the chain tears.
+func _farm_ram(gate: RammedGate) -> void:
+	for ram: int in 8:
+		if gate.is_broken:
+			return
+		bot.key(&"move_forward", true)
+		var before: int = gate.hits
+		await bot.wait_for(func() -> bool: return gate.hits > before, 4.0, "%s, ram %d" % [gate.name, before + 1])
+		bot.key(&"move_forward", false)
+		if not gate.is_broken:
+			bot.key(&"move_back", true)
+			await bot.wait(1.3)
+			bot.key(&"move_back", false)
 
 
 func _farm_drive(pickup: FarmPickup, story: FarmsteadStory) -> void:
 	var truck: PickupTruck = pickup.vehicle
-	await _farm_padlock()
 	await _farm_go(truck.to_global(Vector3(-1.9, 0.0, 0.1)) * Vector3(1.0, 0.0, 1.0), 0.4)
 	# It slides on a little after the walk: only then is it clear which door is before it.
 	await bot.wait(0.5)
@@ -2082,10 +2084,10 @@ func net_backpack() -> void:
 		for thing: WorldItem in things:
 			them.inventory.pick_up(thing)
 			await bot.wait(0.15)
-	await bot.wait_for(func() -> bool: return them.inventory.model.backpack.size() == InventoryModel.CAPACITY + 1, 15.0, "the things in the client's hands")
+	await bot.wait_for(func() -> bool: return them.inventory.model.backpack.size() == InventoryModel.CAPACITY and them.inventory.strap_item() != null, 15.0, "the things in the client's hands")
 	await bot.wait(1.0)
 	var mine: InventoryModel = them.inventory.model
-	_check("filled", mine.hand != "" and mine.room_used() == InventoryModel.CAPACITY and mine.backpack.size() == InventoryModel.CAPACITY + 1,
+	_check("filled", mine.hand != "" and mine.room_used() == InventoryModel.CAPACITY and mine.strap != "",
 		"hand %s, %d in the backpack, %d places used" % [mine.hand.get_file(), mine.backpack.size(), mine.room_used()])
 	await _compare_pack("filled", them)
 	if not is_host:
@@ -2099,35 +2101,22 @@ func net_backpack() -> void:
 		_cell(panel, bot.tr("ITEM_MATCHES")).pressed.emit()
 		await bot.wait(0.6)
 		_check("swap", them.inventory.hand_item() == things[2] and mine.backpack.has(String(things[0].get_path())), mine.hand.get_file())
-		_cell(panel, bot.tr("ITEM_CAMCORDER")).pressed.emit()
-		await bot.wait(0.6)
-		_check("camcorder_refused_full", them.inventory.hand_item() == things[2])
 		await bot.tap_key(KEY_I)
 		await bot.tap_key(KEY_G)
 		await bot.wait(0.6)
 		_check("dropped", them.inventory.hand_item() == null and things[2].state != WorldItem.State.HELD)
-		await bot.tap_key(KEY_I)
-		await bot.wait(0.3)
-		_cell(panel, bot.tr("ITEM_CAMCORDER")).pressed.emit()
-		await bot.wait(0.6)
-		_check("camcorder_out", them.inventory.hand_item() == things[-1], mine.hand.get_file())
+		await bot.tap_key(_key_of(CameraStrap.ACTION))
+		await bot.wait(1.6)
+		_check("camcorder_out", them.inventory.held_item() == things[-1] and them.camera_strap.is_viewing())
 		bot.shot("backpack_camera")
-		# Out of the backpack and into the hand, the camcorder shows its tape again on a click.
-		await bot.tap_key(KEY_I)
-		await bot.wait(0.3)
+		# Up at the eyes, the camcorder shows its files on a click.
 		await _left_click()
 		await bot.wait(0.6)
-		var gallery: TapeGallery = _gallery_of()
-		_check("rewatch", gallery != null and gallery.is_open())
+		_check("files", them.camera_strap.is_browsing())
 		bot.shot("camera_rewatch")
-		if gallery != null:
-			gallery.close()
-		await bot.wait(0.4)
-		await bot.tap_key(KEY_I)
-		await bot.wait(0.3)
-		(panel.find_child("Hand", true, false) as Button).pressed.emit()
-		await bot.wait(0.6)
-		_check("camcorder_back", them.inventory.hand_item() == null and mine.backpack.has(String(things[-1].get_path())))
+		await bot.tap_key(_key_of(CameraStrap.ACTION))
+		await bot.wait(1.6)
+		_check("camcorder_back", them.inventory.held_item() == null and them.inventory.strap_item() == things[-1])
 		await bot.tap_key(KEY_I)
 		await bot.wait(0.3)
 		_check("closes", not panel.visible and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
@@ -2660,6 +2649,48 @@ func _turn_label() -> void:
 			return
 		bot.player().look(Vector2(-25.0, 0.0))
 		await bot.wait(0.03)
+
+
+## The phone in the real game, with real keys: out of the pocket, menu, snake, walking meanwhile, and away.
+func phone_look() -> void:
+	await bot.click("MENU_SOLO")
+	await bot.wait(1.0)
+	bot.main.call(&"_start_chapter", 0)
+	await bot.wait_for(func() -> bool: return bot.player() != null and not bot.player().input_locked and not bot.player().feet_locked, 90.0, "free feet")
+	await bot.wait(1.0)
+	var me: Player = bot.player()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	await bot.tap_key(_key_of(&"phone"))
+	await bot.wait(0.8)
+	_check("phone_reads", me.pocket_light.is_reading)
+	bot.shot("under_the_card")
+	await bot.wait(12.0)
+	bot.shot("home")
+	await bot.wait_for(func() -> bool: return not me.input_locked and not me.feet_locked, 120.0, "the talk of the beginning is over")
+	var from: Vector3 = me.global_position
+	bot.key(&"move_back", true)
+	await bot.wait(1.0)
+	bot.key(&"move_back", false)
+	var walked: float = me.global_position.distance_to(from)
+	_check("phone_walks", walked > 0.4 and walked < 2.2, "%.2f m" % walked)
+	await bot.tap_key(KEY_ENTER)
+	await bot.wait(0.3)
+	bot.shot("menu")
+	await bot.tap_key(KEY_4)
+	await bot.tap_key(KEY_UP)
+	await bot.wait(1.0)
+	bot.shot("snake")
+	await bot.tap_key(KEY_END)
+	for digit: Key in [KEY_1, KEY_1, KEY_2] as Array[Key]:
+		await bot.tap_key(digit)
+	await bot.tap_key(KEY_HOME)
+	await bot.wait(5.0)
+	bot.shot("call")
+	await bot.tap_key(_key_of(&"phone"))
+	await bot.wait(0.1)
+	_check("phone_away", me.pocket_light.kind == PocketLight.Kind.NONE)
+	await bot.wait(0.5)
+	bot.shot("away")
 
 
 ## The things of the v15 script in the night village: the rim, the looking over, the three lights, the backpack.

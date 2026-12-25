@@ -37,36 +37,15 @@ const CUT_BLACK_SECONDS: float = 1.5
 const CUT_BACK_SECONDS: float = 0.12
 ## The second cut, after the bridge: the story goes on in the steppe level (Main.LEVELS), at night.
 const MSG_EVENING: String = "MSG_MAP_CUT"
-## The sign at the fork, and from where it is read (model coordinates).
-const SIGN_AT: Vector3 = Vector3(1493.6, 0.1, 57.4)
-const SIGN_READ_FROM: Vector3 = Vector3(1492.6, 0.1, 48.0)
 const STEPPE_LEVEL: int = SteppeStory.LEVEL_INDEX
 ## The black screen with its line holds this long before the next level is asked for.
 const STEPPE_CUT_SECONDS: float = 2.2
 ## The fade of the time skip: into black, the pause in black (when everyone is moved), out again.
 const FADE_SECONDS: float = 1.2
 const BLACK_SECONDS: float = 1.8
-## The start: the sun has just gone down (after a photo from the developer). Pink above, lavender on the far side, long
-## peach veils, a dusty mauve horizon, no sun to be seen; the land lies in a soft, already dim light.
-const DUSK_SKY_TOP: Color = Color(0.82, 0.6, 0.69)
-const DUSK_MID: Color = Color(0.9, 0.59, 0.66)
-const DUSK_HORIZON: Color = Color(0.68, 0.46, 0.5)
-const DUSK_COOL: Color = Color(0.6, 0.52, 0.71)
-const DUSK_COOL_SIDE: Vector2 = Vector2(0.94, 0.34)
-const DUSK_VEIL: Color = Color(0.98, 0.57, 0.53)
-const DUSK_VEIL_SHADE: Color = Color(0.64, 0.48, 0.59)
-const DUSK_AMBIENT: Color = Color(0.5, 0.4, 0.5)
-const DUSK_FOG: Color = Color(0.5, 0.34, 0.4)
-const DUSK_SUN: Color = Color(1.0, 0.7, 0.64)
-## Night as in the artist's demo scene.
-const SKY: Color = Color(0.039, 0.051, 0.078)
-const AMBIENT: Color = Color(0.11, 0.133, 0.188)
-const FOG: Color = Color(0.078, 0.102, 0.141)
-## The night sky: the top is much darker than the horizon, the clouds are a little paler than the sky near them.
-const NIGHT_SKY_TOP: Color = Color(0.012, 0.017, 0.042)
-const NIGHT_CLOUD: Color = Color(0.17, 0.2, 0.31)
-const NIGHT_MOON: Color = Color(0.75, 0.82, 1.0)
-const DUSK_CLOUD: Color = Color(0.48, 0.34, 0.44)
+## Where the glow of the sunset and, after the time skip, the moon stand (degrees, SkyRig).
+const DUSK_HEADING: float = 35.0
+const NIGHT_HEADING: float = 33.0
 
 ## The story of this level; a test may free it to have the place to itself.
 var story: RiversideStory
@@ -91,16 +70,14 @@ var is_night: bool = false
 var _quiet: float = 1.0
 ## Host: who has not crossed the end of location 1 yet is waited for, but not for ever.
 var _patience: TeamPatience = TeamPatience.new()
-var _environment: Environment
-var _sky_material: ShaderMaterial
-var _sun: DirectionalLight3D
+var _sky: SkyRig
 var _black: ColorRect
 var _title: Label
 var _clock: Label
 ## Host: seconds everybody has been over the line and the last words are still being said.
 var _waits_for_words: float = 0.0
 var _is_cutting: bool = false
-## Down the hill behind the bridge the bikes are still pushed, until the friend has read the sign.
+## Along the embankment behind the bridge the bikes are still pushed, until the friend has read the sign.
 var _hill_walk: WalkBikeZone
 
 
@@ -121,7 +98,6 @@ func _ready() -> void:
 	_hill_walk.name = "HillWalk"
 	_hill_walk.box = _around(RiversideStory.ROUTE_OVER.slice(6), Vector3(16.0, 8.0, 7.0))
 	add_child(_hill_walk)
-	_put_up_the_sign()
 	_build_bikes()
 	_build_sky()
 	multiplayer.peer_connected.connect(_send_time)
@@ -149,6 +125,7 @@ func _ready() -> void:
 	RiversideAmbience.create(self)
 	DreadDirector.create(self, story)
 	MapBounds.add_to(self, preload("res://levels/riverside_road/bounds.tres"))
+	Papers.create(self, self)
 
 
 ## The n-th place in a single file on the path at the start of location 2.
@@ -173,18 +150,6 @@ func let_them_ride() -> void:
 ## Whether a phone finds a network here: until the bridge is down.
 func has_phone_signal() -> bool:
 	return collapse == null or not collapse.is_way_back_gone()
-
-
-func _put_up_the_sign() -> void:
-	# The ground is asked from the physics, which knows the new level only after its first step.
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	if not is_inside_tree():
-		return
-	var at: Vector3 = RiversideKit.to_world(SIGN_AT)
-	var floor_y: float = RoadFriend.floor_height(get_world_3d(), at, 3.0, 4.0)
-	at.y = floor_y if not is_nan(floor_y) else at.y
-	RoadSign.create(self, at, RiversideKit.to_world(SIGN_READ_FROM))
 
 
 static func is_past_the_end(at: Vector3) -> bool:
@@ -418,23 +383,9 @@ func _build_bikes() -> void:
 		add_child(bike)
 
 
-## The environment, the low sun (the moon at night) and the black screen of the time skip.
+## The sky with its light and fog, and the black screen of the time skip.
 func _build_sky() -> void:
-	_environment = Environment.new()
-	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	_environment.fog_enabled = true
-	_environment.volumetric_fog_length = 80.0
-	# The same sky shader serves the dusk (pink veils, no sun) and the night (stars, small clouds, the moon).
-	_sky_material = NightSky.make_material(DUSK_SKY_TOP, DUSK_HORIZON, DUSK_FOG, 0.0, 0.22, DUSK_CLOUD, 0.0)
-	NightSky.add_dusk(_sky_material, DUSK_MID, DUSK_COOL, DUSK_COOL_SIDE, DUSK_VEIL, DUSK_VEIL_SHADE)
-	NightSky.attach(_environment, _sky_material)
-	var world: WorldEnvironment = WorldEnvironment.new()
-	world.environment = _environment
-	add_child(world)
-	_sun = DirectionalLight3D.new()
-	_sun.name = "Sun"
-	add_child(_sun)
+	_sky = SkyRig.create(self, SkyRig.Kind.SUNSET, DUSK_HEADING, "Sun")
 	var layer: CanvasLayer = CanvasLayer.new()
 	layer.name = "TimeSkip"
 	add_child(layer)
@@ -468,23 +419,5 @@ func set_night(night: bool) -> void:
 		couple.set_shown(not night)
 	if story != null:
 		story.camcorder.set_light(night)
-	_environment.background_color = SKY
-	if night:
-		NightSky.look(_sky_material, NIGHT_SKY_TOP, FOG, FOG * 0.4, 1.0, 0.5, NIGHT_CLOUD, 1.0)
-		_sky_material.set_shader_parameter(&"moon_color", NIGHT_MOON)
-		_sky_material.set_shader_parameter(&"moon_size", 0.034)
-	else:
-		NightSky.look(_sky_material, DUSK_SKY_TOP, DUSK_HORIZON, DUSK_FOG, 0.0, 0.22, DUSK_CLOUD, 0.0)
-	_sky_material.set_shader_parameter(&"dusk_amount", 0.0 if night else 1.0)
-	_environment.ambient_light_color = AMBIENT if night else DUSK_AMBIENT
-	_environment.ambient_light_energy = 0.35 if night else 0.62
-	_environment.fog_light_color = FOG if night else DUSK_FOG
-	_environment.fog_density = 0.02 if night else 0.004
-	# The mist must not wipe the stars out: at night it only tints the sky near the horizon.
-	_environment.fog_sky_affect = 0.12 if night else 0.1
-	_environment.volumetric_fog_enabled = night
-	_environment.volumetric_fog_density = 0.035
-	_environment.volumetric_fog_albedo = Color(0.54, 0.576, 0.65)
-	_sun.rotation_degrees = Vector3(-55.0, -140.0, 0.0) if night else Vector3(-14.0, 75.0, 0.0)
-	_sun.light_color = Color(0.56, 0.64, 0.84) if night else DUSK_SUN
-	_sun.light_energy = 0.03 if night else 0.32
+	_sky.heading = NIGHT_HEADING if night else DUSK_HEADING
+	_sky.apply(SkyRig.Kind.NIGHT_STARS if night else SkyRig.Kind.SUNSET)

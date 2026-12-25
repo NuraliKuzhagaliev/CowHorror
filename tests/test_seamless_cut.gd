@@ -50,17 +50,16 @@ class PeerSide:
 		return world.get_node(str(peer)) as Player
 
 
-func test_places_in_the_team_turn_with_the_way_and_nobody_stands_in_another() -> void:
-	# They walk along +Z: to the right is -X.
-	var at: Dictionary[int, Vector3] = {1: Vector3(10.0, 2.0, 50.0), 2: Vector3(8.0, 2.0, 50.0), 3: Vector3(9.0, 2.0, 51.5), 4: Vector3(9.0, 2.0, 48.5)}
-	var places: Dictionary[int, Vector2] = SeamlessCut.places_of(at, PI)
+func test_without_a_join_they_keep_their_places_in_the_team_and_nobody_stands_in_another() -> void:
+	var at: Dictionary[int, Vector3] = {1: Vector3(8.0, 2.0, 50.0), 2: Vector3(10.0, 2.0, 50.0), 3: Vector3(9.0, 2.0, 48.5), 4: Vector3(9.0, 2.0, 51.5)}
+	var places: Dictionary[int, Vector2] = SeamlessCut.places_of(at)
 	assert_almost_eq(places[1], Vector2(-1.0, 0.0), Vector2.ONE * 0.01)
 	assert_almost_eq(places[2], Vector2(1.0, 0.0), Vector2.ONE * 0.01)
 	assert_almost_eq(places[3], Vector2(0.0, 1.5), Vector2.ONE * 0.01, "ahead")
 	assert_almost_eq(places[4], Vector2(0.0, -1.5), Vector2.ONE * 0.01, "behind")
 	# Far apart along the way: brought nearer, one behind another would be one in another.
 	at = {1: Vector3(0.0, 0.0, 0.0), 2: Vector3(0.0, 0.0, 40.0), 3: Vector3(0.0, 0.0, 41.0), 4: Vector3(0.0, 0.0, 42.0)}
-	places = SeamlessCut.places_of(at, PI)
+	places = SeamlessCut.places_of(at)
 	for one: int in places:
 		assert_between(places[one].y, -SeamlessCut.ALONG, SeamlessCut.ALONG)
 		for other: int in places:
@@ -89,38 +88,48 @@ func test_alone_the_field_becomes_the_farm_without_a_loading_screen() -> void:
 	main.call(&"_go_to_level", SteppeStory.LEVEL_INDEX)
 	await wait_physics_frames(5)
 	var steppe: Node3D = main.get_node(^"Screen/SubViewport/Level") as Node3D
-	var travel: Vector3 = steppe.get(&"exit_travel")
-	var heading: float = atan2(-travel.x, -travel.z)
+	var join: Transform3D = steppe.get(&"exit_join")
 	var player: Player = main.get_node(^"Screen/SubViewport/Players/1") as Player
-	var mark: Vector3 = SteppeKit.marker(steppe.get(&"steppe") as Node3D, SteppeStory.FARM_MARK)
+	var mark: Vector3 = SteppeKit.marker(steppe.get(&"steppe") as Node3D, "path_field_guide_20")
 	(steppe.get(&"story") as Node).set_physics_process(false)
 	player.respawn.rpc_id(1, mark + Vector3.UP * 0.2)
-	player.rotation.y = heading + 0.3
+	player.rotation.y = PI + 0.3
 	player.set_pitch(-0.2)
 	await wait_physics_frames(3)
 	var shown: Array[bool] = [false]
 	(main.get_node(^"%Loading") as Control).visibility_changed.connect(func() -> void: shown[0] = true)
+	var astray: Array[float] = [0.0]
+	var camera: Camera3D = player.camera()
+	# In every picture of the new level the view is the player's own, not still at the old level's place.
+	var look: Callable = func() -> void:
+		if (main.get_node(^"Screen/SubViewport/Level") as Node3D).get(&"story") is FarmsteadStory:
+			astray[0] = maxf(astray[0], camera.global_position.distance_to(player.global_position))
+	get_tree().process_frame.connect(look)
 	chapters.complete_chapter(1, true)
 	await wait_physics_frames(6)
+	get_tree().process_frame.disconnect(look)
+	assert_between(astray[0], 0.5, 3.0, "metres between the eye and the body")
 	var farm: Node3D = main.get_node(^"Screen/SubViewport/Level") as Node3D
 	assert_true(farm.get(&"story") is FarmsteadStory)
 	assert_false(shown[0], "no loading screen")
 	assert_almost_eq(player.rotation.y, 0.3, 0.01, "looks the same way past the way ahead")
 	assert_almost_eq(player.get_pitch(), -0.2, 0.01)
-	var spawn: Vector3 = farm.get(&"spawn_point")
-	assert_lt((player.global_position - spawn).length(), 1.0, "the end of the field is the spawn point of the farm")
-	assert_almost_eq((main.get_node(^"Screen/SubViewport/Players/1") as Player).global_position.y, spawn.y - SeamlessCut.SPAWN_LIFT, 0.4, "on the ground")
+	assert_almost_eq(player.global_position, join * mark, Vector3.ONE * 0.4, "at the same place of the same field, on the ground")
 	assert_false((main.get(&"_cut") as SeamlessCut).get(&"_black").visible, "no black either")
 	var hunters: FarmHunters = (farm.get(&"story") as Node).get(&"_hunters") as FarmHunters
 	assert_eq(hunters.corn_for(player), FarmsteadRules.Corn.SAFE, "nobody is hers on the way in")
-	assert_almost_eq((farm.get_node(^"Sky") as WorldEnvironment).environment.sky_rotation.y, -heading, 0.001)
+	assert_almost_eq(wrapf(SkyRig.of(farm).heading + FieldJoin.HALF_TURN, 0.0, 360.0), SteppeNight.HEADING, 0.001, "the moon stands where it stood")
 	await wait_until(func() -> bool: return not (main.get(&"_cut") as SeamlessCut).is_covering, SeamlessCut.PLACED_LIMIT + 1.0)
 	await wait_process_frames(2)
 	assert_false((main.get(&"_cut") as SeamlessCut).is_covering)
 	assert_ne((main.get_node(^"Screen/SubViewport/Players") as Node).process_mode, Node.PROCESS_MODE_DISABLED)
 	assert_null(main.get_node(^"UI").find_child("*ChapterCard*", false, false))
-	await wait_seconds(SeamlessCut.SAVE_AFTER + 0.8)
-	assert_eq((main.get(&"_checkpoints") as CheckpointService).last.get("checkpoint_id", ""), "cp2_0")
+	var service: CheckpointService = main.get(&"_checkpoints")
+	assert_true(service.last.is_empty(), "no checkpoint in the middle of the field")
+	await wait_seconds(SeamlessCut.QUIET_SECONDS)
+	player.respawn.rpc_id(1, (farm.get(&"spawn_point") as Vector3) + Vector3(6.0, 0.0, -1.0))
+	await wait_seconds(0.5)
+	assert_eq(service.last.get("checkpoint_id", ""), "cp2_0", "but level with the first one, wherever on the track")
 
 
 ## Who rides into the cut rides on: in the saddle of one of the farm's bikes, the same way, as fast as before, but no faster than a bike goes.
@@ -134,17 +143,16 @@ func test_a_rider_comes_out_of_the_field_on_a_bike() -> void:
 	main.call(&"_go_to_level", SteppeStory.LEVEL_INDEX)
 	await wait_physics_frames(5)
 	var steppe: Node3D = main.get_node(^"Screen/SubViewport/Level") as Node3D
-	var travel: Vector3 = steppe.get(&"exit_travel")
-	var heading: float = atan2(-travel.x, -travel.z)
+	var join: Transform3D = steppe.get(&"exit_join")
 	var player: Player = main.get_node(^"Screen/SubViewport/Players/1") as Player
-	var mark: Vector3 = SteppeKit.marker(steppe.get(&"steppe") as Node3D, SteppeStory.FARM_MARK)
+	var mark: Vector3 = SteppeKit.marker(steppe.get(&"steppe") as Node3D, "path_field_guide_20")
 	(steppe.get(&"story") as Node).set_physics_process(false)
 	player.respawn.rpc_id(1, mark + Vector3.UP * 0.2)
 	var ride: Vehicle = Vehicle.create(Vehicle.Kind.BIKE)
 	ride.name = "TestBike"
 	steppe.add_child(ride)
 	ride.global_position = mark + Vector3.UP * 0.2
-	ride.rotation.y = heading + 0.1
+	ride.rotation.y = PI + 0.1
 	await wait_physics_frames(3)
 	ride.seat(player)
 	await wait_physics_frames(2)
@@ -160,7 +168,7 @@ func test_a_rider_comes_out_of_the_field_on_a_bike() -> void:
 		assert_almost_eq(wrapf(bike.rotation.y, -PI, PI), 0.1, 0.05, "the same way past the way ahead")
 		assert_almost_eq(bike.max_speed, SteppeStory.RIDE_SPEED * VehicleRules.FRIEND_LEAD, 0.01, "as fast as on the road, no faster")
 		assert_false(FarmFence.is_inside(bike.global_position))
-	assert_lt(player.global_position.distance_to(farm.get(&"spawn_point") as Vector3), SeamlessCut.GLIDE_LIMIT * 14.0)
+	assert_lt(player.global_position.distance_to(join * mark), SeamlessCut.GLIDE_LIMIT * 14.0)
 	await wait_until(func() -> bool: return not (main.get(&"_cut") as SeamlessCut).is_covering, SeamlessCut.PLACED_LIMIT + 1.0)
 	await wait_physics_frames(2)
 	if bike != null:
@@ -168,13 +176,48 @@ func test_a_rider_comes_out_of_the_field_on_a_bike() -> void:
 		assert_eq(bike.process_mode, Node.PROCESS_MODE_INHERIT)
 
 
-func test_from_the_exit_point_everybody_keeps_their_own_distance() -> void:
-	# They ride along +Z; the first is nine metres past the point, the last four behind it.
-	var at: Dictionary[int, Vector3] = {1: Vector3(1.0, 0.0, 109.0), 2: Vector3(-1.0, 0.0, 96.0), 3: Vector3(0.0, 0.0, 40.0)}
-	var places: Dictionary[int, Vector2] = SeamlessCut.places_of(at, PI, Vector3(0.0, 0.0, 100.0))
-	assert_almost_eq(places[1], Vector2(-1.0, 9.0), Vector2.ONE * 0.01)
-	assert_almost_eq(places[2], Vector2(1.0, -4.0), Vector2.ONE * 0.01)
-	assert_almost_eq(places[3].y, -SeamlessCut.BEHIND_EXIT, 0.01, "nobody comes out behind the edge of the farm's map")
+## Round the cut both levels show the same field: the same ground under the same points, the same corn and the same lamps.
+func test_both_levels_show_the_same_field_round_the_cut() -> void:
+	var steppe: Node3D = add_child_autofree((load("res://levels/steppe_road/steppe_road.tscn") as PackedScene).instantiate())
+	(steppe.get(&"story") as Node).set_physics_process(false)
+	await wait_physics_frames(4)
+	var here: Dictionary[Vector2, float] = {}
+	for along: int in range(150, 420, 15):
+		for aside: int in [-30, -8, 0, 8, 30]:
+			var at: Vector3 = Vector3(80.0 + aside, 0.0, along)
+			here[Vector2(at.x, at.z)] = _ground(steppe, FieldJoin.TO_FARM.affine_inverse() * at) + FieldJoin.TO_FARM.origin.y
+	var chunks: Dictionary[String, Vector3] = _things(steppe, FieldJoin.TO_FARM)
+	remove_child(steppe)
+	var farm: Node3D = add_child_autofree((load("res://levels/farmstead/farmstead.tscn") as PackedScene).instantiate())
+	(farm.get(&"story") as Node).set_physics_process(false)
+	await wait_physics_frames(4)
+	for at: Vector2 in here:
+		assert_almost_eq(_ground(farm, Vector3(at.x, 0.0, at.y)), here[at], 0.05, "the ground at %s" % at)
+	var there: Dictionary[String, Vector3] = _things(farm, Transform3D.IDENTITY)
+	assert_gt(chunks.size(), 8)
+	for thing: String in chunks:
+		assert_true(there.has(thing), thing)
+		if there.has(thing):
+			assert_almost_eq(there[thing], chunks[thing], Vector3.ONE * 0.05, thing)
+
+
+static func _ground(level: Node3D, at: Vector3) -> float:
+	var hit: Dictionary = level.get_world_3d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters3D.create(at + Vector3.UP * 30.0, at + Vector3.DOWN * 30.0, 1))
+	return (hit["position"] as Vector3).y if not hit.is_empty() else NAN
+
+
+## What stands in the field within sight of the cut: name -> its place on the farm's map.
+static func _things(level: Node3D, to_farm: Transform3D) -> Dictionary[String, Vector3]:
+	var found: Dictionary[String, Vector3] = {}
+	for pattern: String in ["env_field_chunk_*", "env_farm_trail", "env_loc03_blend_trampled", "farm_lantern_stake_*", "light_s_*"]:
+		for node: Node in level.find_children(pattern, "Node3D", true, false):
+			var at: Vector3 = to_farm * (node as Node3D).global_position
+			if node is MeshInstance3D:
+				at = (to_farm * (node as MeshInstance3D).global_transform) * (node as MeshInstance3D).get_aabb().get_center()
+			if at.distance_to(Vector3(78.0, 0.0, 262.0)) < 120.0:
+				found[String(node.name)] = at
+	return found
 
 
 ## The farm's model made ahead is the one that is used, and none is left over.

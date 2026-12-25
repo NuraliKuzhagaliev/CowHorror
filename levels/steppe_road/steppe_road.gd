@@ -6,7 +6,7 @@ extends Node3D
 const BIKE_COUNT: int = 4
 ## The area of the map (world x, z), the same as the outline in bounds.tres.
 const FLOOR_FROM: Vector2 = Vector2(-372.0, -70.0)
-const FLOOR_SIZE: Vector2 = Vector2(812.0, 385.0)
+const FLOOR_SIZE: Vector2 = Vector2(812.0, 470.0)
 const FADE_SECONDS: float = 1.2
 const BLACK_SECONDS: float = 1.8
 
@@ -18,10 +18,8 @@ var spawn_step: Vector3 = Vector3(0.0, 0.0, 1.0)
 var fog: RoadFog
 ## Always night here.
 var is_night: bool = true
-## The way the team walks out of the corn (SeamlessCut turns the farm to it).
-var exit_travel: Vector3 = Vector3.BACK
-## The point of this map that is the spawn point of the farm (SeamlessCut).
-var exit_point: Vector3
+## Where a point of this level is in the next one: the team rides on at the same place (SeamlessCut).
+var exit_join: Transform3D = FieldJoin.TO_FARM
 
 var _black: ColorRect
 var _title: Label
@@ -31,12 +29,9 @@ func _ready() -> void:
 	steppe = SteppeKit.place(self)
 	# Four players side by side across the road (the guardrails stand at its edges).
 	spawn_point = SteppeKit.marker(steppe, "spawn_loc03") + Vector3(0.0, 0.3, -1.3)
-	var out: PackedVector3Array = SteppeKit.markers(steppe, "path_field_guide_").slice(-2)
-	exit_travel = ((out[1] - out[0]) * Vector3(1.0, 0.0, 1.0)).normalized()
-	exit_point = SteppeKit.marker(steppe, SteppeStory.FARM_MARK)
 	_build_safety_floor()
-	fog = RoadFog.create(self, steppe, SteppeNight.build(self))
-	FarmAhead.create(self, steppe, exit_point, exit_travel, SteppeStory.CORN_HALF_WIDTH)
+	fog = RoadFog.create(self, steppe, SteppeNight.build(self, RoadFog.FIRST_HEADING))
+	FarmAhead.create(self, FieldJoin.add_farm(self, steppe), FieldJoin.TO_FARM.affine_inverse())
 	_build_card()
 	_build_bikes()
 	story = SteppeStory.create(self)
@@ -46,6 +41,7 @@ func _ready() -> void:
 	RiversideAmbience.create(self)
 	DreadDirector.create(self, story)
 	MapBounds.add_to(self, preload("res://levels/steppe_road/bounds.tres"))
+	Papers.create(self, self)
 
 
 ## The artist's ground stops a rider; this floor, under the whole area, only catches what gets past it.
@@ -60,6 +56,16 @@ func _build_safety_floor() -> void:
 	shape.position = Vector3(area.get_center().x, -12.7, area.get_center().y)
 	body.add_child(shape)
 	add_child(body)
+
+
+## Between the tree and the cow there is time to hand the camera over (PlaceRules).
+func is_calm() -> bool:
+	return story.phase in [SteppeStory.Phase.GATHER, SteppeStory.Phase.TAPE, SteppeStory.Phase.PHONE, SteppeStory.Phase.AFTER]
+
+
+## She stands on the road, runs them down, and is lost in the corn: the camera records that by itself (PlaceRules).
+func is_big_moment() -> bool:
+	return story.phase in [SteppeStory.Phase.SCREAM, SteppeStory.Phase.REVEAL, SteppeStory.Phase.WALK]
 
 
 ## True while the team is led through the corn (the riverside level's rider guide; not used here).

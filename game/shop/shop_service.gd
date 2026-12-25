@@ -10,6 +10,8 @@ extends Node
 ##   checkpoint puts them where they were.
 
 const FLAG: StringName = &"shop_pockets"
+## The camcorder of a chapter's kit (StartKit).
+const KIT_CAMERA: NodePath = ^"Kit_camcorder_0"
 const POCKET: String = "ShopPocket"
 const WORLD_ITEM: PackedScene = preload("res://game/items/world_item.tscn")
 ## The level the shop is in: it keeps its own goods, nothing is handed out there.
@@ -32,6 +34,8 @@ var _built_for: Node
 var _hand_out_left: float = -1.0
 var _to_hand: Array = []
 var _look_left: float = 0.0
+## Host: the next level is not walked into from this one (a save, a new run): nothing goes along.
+var _is_fresh_start: bool = false
 
 
 func _enter_tree() -> void:
@@ -41,6 +45,12 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if current == self:
 		current = null
+
+
+## Host: a save or a new run begins. What the players of the level before it hold (behind the menu everybody has a full
+## lighter) must not take the place of the saved pockets.
+func start_afresh() -> void:
+	_is_fresh_start = true
 
 
 ## Host: a player wants to eat or drink what is in their hands.
@@ -61,6 +71,7 @@ func request_eat(item_path: NodePath) -> void:
 	if StressDirector.current != null:
 		StressDirector.current.relieve(from, calm)
 		StressDirector.current.shield(from, item.data.shield, item.data.shield_seconds)
+	_quieten(_player_of(from), item.data)
 	_apply_eaten.rpc_id(from, String(ItemCatalog.id_of(item.data)))
 
 
@@ -75,17 +86,35 @@ func _apply_eaten(id: String) -> void:
 	if stamina != null:
 		stamina.add(clampf(food.energy, 0.0, Stamina.MAXIMUM))
 		stamina.feed(food.haste, food.haste_seconds, food.thrift, food.thrift_seconds)
+	_quieten(player, food)
 	Sfx.play_flat(player, "click", -10.0)
 	player.message_requested.emit("MSG_ATE")
 
 
-## The [character, item id, charge] rows of everything the players hold now that goes on with them.
+## Kurt: on the owner's peer the breathing sounds quieter, on the host it is heard less far.
+static func _quieten(player: Player, food: ItemData) -> void:
+	if player != null:
+		(player.get_node(^"%Stamina") as Stamina).quieten(food.hush, food.hush_seconds)
+
+
+func _player_of(peer: int) -> Player:
+	for player: Player in _players():
+		if player.get_multiplayer_authority() == peer:
+			return player
+	return null
+
+
+## The [character, item id, charge] rows of everything the players hold now that goes on with them. The lighter is no
+## item: its row only says how much gas is left. The camcorder lies in the kit of the next chapter: its row says whose it is.
 static func pockets_of(players: Array[Player]) -> Array:
 	var found: Array = []
 	for player: Player in players:
 		for path: String in player.inventory.model.slots:
 			_note(found, player, path)
 		_note(found, player, player.inventory.model.heavy)
+		found.append([player.character, String(ItemCatalog.LIGHTER), player.lighter.gas])
+		if player.camera_strap.camera() != null:
+			found.append([player.character, String(ItemCatalog.CAMERA), 1.0])
 	return found
 
 
@@ -148,6 +177,9 @@ func _arrive(level: Node) -> void:
 	if previous != "":
 		carried = carrying
 	carrying = []
+	if _is_fresh_start:
+		carried = []
+		_is_fresh_start = false
 	if hands_out(previous, _level_path) and not carried.is_empty() and ChapterDirector.current != null:
 		var lists: Dictionary = (ChapterDirector.current.flag(FLAG, {}) as Dictionary).duplicate()
 		lists[_level_path] = carried.duplicate(true)
@@ -219,11 +251,25 @@ func _hand_out() -> void:
 	for index: int in _to_hand.size():
 		var item: WorldItem = holder.get_node_or_null("Pocket%d" % index) as WorldItem
 		var player: Player = _player_of_character(int(_to_hand[index][0]))
+		if player != null and str(_to_hand[index][1]) == String(ItemCatalog.LIGHTER):
+			player.lighter.restore(float(_to_hand[index][2]))
+			continue
+		if player != null and str(_to_hand[index][1]) == String(ItemCatalog.CAMERA):
+			_give_camera(player)
+			continue
 		if item == null or player == null or item.state != WorldItem.State.IN_WORLD:
 			continue
 		item.release(player.global_position + Vector3.UP * 0.6, Vector3.ZERO)
 		player.inventory.pick_up(item)
 	_to_hand = []
+
+
+## The camera of this chapter goes to whoever carried the one of the last.
+func _give_camera(player: Player) -> void:
+	var item: WorldItem = _level.get_node_or_null(KIT_CAMERA) as WorldItem
+	if item != null and item.state == WorldItem.State.IN_WORLD:
+		item.release(player.global_position + Vector3.UP * 0.6, Vector3.ZERO)
+		player.inventory.pick_up(item)
 
 
 func _player_of_character(character: int) -> Player:

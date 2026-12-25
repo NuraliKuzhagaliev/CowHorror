@@ -1,14 +1,15 @@
 class_name SeamlessCut
 extends Node
-## One level turns into the next under the wheels of the team, and nobody sees it (docs/MAP_EDGES.md): the corn of the
-## steppe goes on as the corn of the farm. The next level is read long before (LevelLoader.preload_level) and its big model
+## One level turns into the next under the wheels of the team, and nobody sees it (docs/MAP_EDGES.md): the field of the
+## steppe goes on as the field of the farm. The next level is read long before (LevelLoader.preload_level) and its big model
 ## is made ready meanwhile (FarmsteadKit.prepare). At the cut every peer puts everybody it sees to the same place in the new
 ## level at once and lets them glide on as fast as they went, until the host has seated them there; then they ride on.
 ## Only when somebody's computer has not read the next level in time does the picture go black (`close`).
 ## Main owns it; places are the host's decision.
 ##
-## The old level names the way the team leaves (`exit_travel`) and the point of it that is the new level's spawn point
-## (`exit_point`; without one the middle of the team). The spawn looks along -Z as every spawn does.
+## The old level says where its points are in the new one (`exit_join`, FieldJoin): everybody goes on at the very place where
+## they are. Without that they stand round the new level's spawn point as they stood round the middle of their team, which
+## looks along -Z as every spawn does.
 
 ## Into the black, and out of it again (seconds): only for a level that is late.
 const CLOSE_SECONDS: float = 0.9
@@ -16,26 +17,18 @@ const OPEN_SECONDS: float = 1.1
 ## Nobody glides longer than this, and nobody waits longer for the host's word.
 const GLIDE_LIMIT: float = 2.0
 const PLACED_LIMIT: float = 6.0
-## Without an exit point the middle of the team comes out this far behind the spawn point.
+## Without a join the middle of the team comes out this far behind the spawn point.
 const BEHIND_SPAWN: float = 3.0
 ## Who was farther off than this from the middle of the way (to a side, ahead or behind) is brought nearer.
 const ACROSS: float = 3.5
 const ALONG: float = 1.8
-const AHEAD_OF_EXIT: float = 25.0
-const BEHIND_EXIT: float = 7.0
 const ELBOW_ROOM: float = 0.9
 ## A spawn point hangs so far over the ground.
 const SPAWN_LIFT: float = 0.3
-## She is still behind them: heard so many seconds after, so far back.
-const COW_AFTER: float = 1.6
-const COW_BEHIND: float = 16.0
 ## The change takes a fifth of a second: a bump of the ground in the same moment.
 const JOLT: float = 0.12
-const COW_SOUND: String = "ai:cow_growl"
-## The first checkpoint of the new level counts this much later: its message would tell that something has changed. By
-## then nobody may stand on it any more, so it is reached for them.
-const SAVE_AFTER: float = 5.0
-const FIRST_CHECKPOINT: NodePath = ^"Checkpoint0"
+## Nobody stands on their place yet: for so long no checkpoint of the new level counts.
+const QUIET_SECONDS: float = 4.5
 const AMBIENCE: NodePath = ^"RiversideAmbience"
 
 
@@ -43,8 +36,9 @@ const AMBIENCE: NodePath = ^"RiversideAmbience"
 class Traveller:
 	extends RefCounted
 	var player: Player
-	## x to the right of the way, y along it (metres).
-	var place: Vector2
+	## Where the eyes are, seen from the body. A head goes with its body by itself only while the player runs, and players
+	## stand still for the engine during the change: without this the first pictures are taken from the old level's place.
+	var head: Transform3D
 	## In the new level: on the ground, and how high over it the body is.
 	var ground: Vector3
 	var lift: float = 0.0
@@ -68,15 +62,16 @@ var is_covering: bool = false
 var _screen: SubViewportContainer
 var _black: ColorRect
 var _tween: Tween
-## Where the team walked to in the old level (yaw).
-var _heading: float = 0.0
+## The old level's points in the new one, and the yaw that adds. Without a join IDENTITY.
+var _join: Transform3D = Transform3D.IDENTITY
+var _turn: float = 0.0
 ## The own body of this peer.
 var _turned: float = 0.0
 var _pitch: float = 0.0
 var _team: Dictionary[int, Traveller] = {}
 var _level: Node3D
 var _glided: float = 0.0
-var _has_exit: bool = false
+var _has_join: bool = false
 ## The host has said where everybody is.
 var _is_placed: bool = false
 var _loops: Array[AudioStreamPlayer] = []
@@ -100,24 +95,17 @@ func _ready() -> void:
 	_screen.add_sibling.call_deferred(_black)
 
 
-## The place in the team of everyone, from where they are: x to the right of the way, y along it, from the middle of the
-## team, or from `origin` if there is one.
-static func places_of(at: Dictionary[int, Vector3], heading: float, origin: Variant = null) -> Dictionary[int, Vector2]:
+## The place in the team of everyone, from where they are: x to the right, y ahead (-Z), from the middle of the team.
+static func places_of(at: Dictionary[int, Vector3]) -> Dictionary[int, Vector2]:
 	var middle: Vector3 = Vector3.ZERO
 	for peer: int in at:
 		middle += at[peer] / at.size()
-	var behind: float = ALONG
-	var ahead: float = ALONG
-	if origin is Vector3:
-		middle = origin as Vector3
-		behind = BEHIND_EXIT
-		ahead = AHEAD_OF_EXIT
 	var found: Dictionary[int, Vector2] = {}
 	var peers: Array[int] = at.keys()
 	peers.sort()
 	for peer: int in peers:
-		var off: Vector3 = (at[peer] - middle).rotated(Vector3.UP, -heading)
-		var place: Vector2 = Vector2(clampf(off.x, -ACROSS, ACROSS), clampf(-off.z, -behind, ahead))
+		var off: Vector3 = at[peer] - middle
+		var place: Vector2 = Vector2(clampf(off.x, -ACROSS, ACROSS), clampf(-off.z, -ALONG, ALONG))
 		# Those brought nearer may meet: the next one steps aside.
 		var tries: int = 0
 		while tries < 8 and found.values().any(func(other: Vector2) -> bool: return other.distance_to(place) < ELBOW_ROOM):
@@ -140,54 +128,48 @@ func leave(level: Node) -> void:
 	_is_placed = false
 	_glided = 0.0
 	_level = null
-	var travel: Vector3 = level.get(&"exit_travel") if level != null and level.get(&"exit_travel") is Vector3 else Vector3.FORWARD
-	_heading = atan2(-travel.x, -travel.z)
+	_has_join = level != null and level.get(&"exit_join") is Transform3D
+	_join = level.get(&"exit_join") if _has_join else Transform3D.IDENTITY
+	_turn = _join.basis.get_euler().y
 	_keep_sounds(level)
 	_team.clear()
-	var at: Dictionary[int, Vector3] = {}
 	for player: Player in _players():
 		if player.is_multiplayer_authority():
-			_turned = wrapf(player.rotation.y - _heading, -PI, PI)
+			_turned = wrapf(player.rotation.y + _turn, -PI, PI)
 			_pitch = player.get_pitch()
 		if not player.is_dead:
-			at[player.get_multiplayer_authority()] = player.global_position
 			_team[player.get_multiplayer_authority()] = _traveller(player, level as Node3D)
-	var origin: Variant = level.get(&"exit_point") if level != null else null
-	_has_exit = origin is Vector3
-	var places: Dictionary[int, Vector2] = places_of(at, _heading, origin)
-	for peer: int in _team:
-		_team[peer].place = places[peer]
 
 
 func _traveller(player: Player, level: Node3D) -> Traveller:
 	var one: Traveller = Traveller.new()
 	one.player = player
-	one.yaw = wrapf(player.rotation.y - _heading, -PI, PI)
-	one.lift = maxf(player.global_position.y - _on_ground(level, player.global_position).y, 0.0) if level != null else 0.0
+	one.head = player.global_transform.affine_inverse() * (player.get_node(^"%Head") as Node3D).global_transform
+	one.yaw = wrapf(player.rotation.y + _turn, -PI, PI)
+	one.ground = _on_ground(level, player.global_position) if level != null else player.global_position
+	one.lift = maxf(player.global_position.y - one.ground.y, 0.0)
+	one.ground = _join * one.ground
 	var moving: Vector3 = player.velocity
 	var ride: Vehicle = Vehicle.of_peer(player.get_multiplayer_authority(), get_tree())
 	if ride != null and ride.kind == Vehicle.Kind.BIKE and ride.driver() == player.get_multiplayer_authority():
 		one.is_riding = true
 		one.speed = ride.speed
-		one.ride_yaw = wrapf(ride.rotation.y - _heading, -PI, PI)
-		one.ride_from_body = (ride.global_position - player.global_position).rotated(Vector3.UP, -_heading)
+		one.ride_yaw = wrapf(ride.rotation.y + _turn, -PI, PI)
+		one.ride_from_body = _join.basis * (ride.global_position - player.global_position)
 		moving = -ride.global_basis.z * ride.speed
-	one.pace = (moving * Vector3(1.0, 0.0, 1.0)).rotated(Vector3.UP, -_heading)
+	one.pace = _join.basis * (moving * Vector3(1.0, 0.0, 1.0))
 	return one
 
 
 ## Every peer: the new level stands. The team is in it in the very same picture.
 func arrive(level: Node) -> void:
-	var sky: WorldEnvironment = level.get_node_or_null(^"Sky") as WorldEnvironment
-	if sky != null and sky.environment != null:
-		sky.environment.sky_rotation.y = -_heading
-	var moon: Node3D = level.get_node_or_null(^"Moon") as Node3D
-	if moon != null:
-		moon.rotate_y(-_heading)
 	_hand_over_sounds(level)
 	_level = level as Node3D
 	var spawn: Vector3 = level.get(&"spawn_point") if level.get(&"spawn_point") is Vector3 else Vector3.ZERO
-	_put_at(spawn)
+	if _has_join:
+		_bring_nearer()
+	else:
+		_put_round(spawn)
 	_give_bikes()
 	_show_team()
 	for one: Traveller in _team.values():
@@ -195,10 +177,32 @@ func arrive(level: Node) -> void:
 			one.player.shake(JOLT)
 
 
-func _put_at(spawn: Vector3) -> void:
+func _put_round(spawn: Vector3) -> void:
+	var at: Dictionary[int, Vector3] = {}
 	for peer: int in _team:
-		var one: Traveller = _team[peer]
-		one.ground = spawn + Vector3(one.place.x, -SPAWN_LIFT, (0.0 if _has_exit else BEHIND_SPAWN) - one.place.y)
+		at[peer] = _team[peer].ground
+	var places: Dictionary[int, Vector2] = places_of(at)
+	for peer: int in _team:
+		_team[peer].ground = spawn + Vector3(places[peer].x, -SPAWN_LIFT, BEHIND_SPAWN - places[peer].y)
+
+
+## Whoever was so far off that there is no map in the new level comes out beside one who was not.
+func _bring_nearer() -> void:
+	var bounds: MapBounds = _level.get_node_or_null(NodePath(MapBounds.NODE_NAME)) as MapBounds
+	if bounds == null:
+		return
+	var here: Array[Traveller] = []
+	here.assign(_team.values().filter(func(one: Traveller) -> bool: return bounds.contains(one.ground)))
+	if here.is_empty():
+		return
+	var brought: int = 0
+	for one: Traveller in _team.values():
+		if not here.has(one):
+			brought += 1
+			one.ground = here[0].ground - here[0].pace.normalized() * ALONG * brought
+			one.pace = here[0].pace
+			one.yaw = here[0].yaw
+			one.ride_yaw = here[0].ride_yaw
 
 
 ## The bikes of the new level (Bike0, Bike1...) go to the riders in the order of their numbers, on every peer alike. They
@@ -233,6 +237,7 @@ func _show_team() -> void:
 		one.player.global_position = one.ground + Vector3.UP * one.lift
 		one.player.rotation.y = _turned if one.player.is_multiplayer_authority() else one.yaw
 		one.player.reset_physics_interpolation()
+		(one.player.get_node(^"%Head") as Node3D).global_transform = one.player.global_transform * one.head
 		if is_instance_valid(one.ride):
 			one.ride.global_position = one.player.global_position + one.ride_from_body
 			one.ride.rotation.y = one.ride_yaw
@@ -246,9 +251,7 @@ func place_team(level: Node3D, spawn: Vector3) -> bool:
 	for player: Player in _players():
 		var peer: int = player.get_multiplayer_authority()
 		var one: Traveller = _team.get(peer)
-		var at: Vector3 = _on_ground(level, spawn + Vector3(0.0, 0.0, BEHIND_SPAWN + ALONG))
-		if one != null:
-			at = one.ground
+		var at: Vector3 = one.ground if one != null else _place_of_the_dead(level, spawn)
 		Arrivals.send(player, at)
 		_go_on.rpc_id(peer)
 		if one != null and one.is_riding and is_instance_valid(one.ride):
@@ -256,9 +259,15 @@ func place_team(level: Node3D, spawn: Vector3) -> bool:
 			one.ride.return_to(at + Vector3.UP * 0.1)
 			one.ride.seat(player)
 	if CheckpointService.current != null:
-		CheckpointService.current.quiet_for(SAVE_AFTER - 0.5)
-	_follow_up(level, spawn)
+		CheckpointService.current.quiet_for(QUIET_SECONDS)
 	return true
+
+
+## Who has fallen lies with the living until they get up.
+func _place_of_the_dead(level: Node3D, spawn: Vector3) -> Vector3:
+	for one: Traveller in _team.values():
+		return one.ground
+	return _on_ground(level, spawn)
 
 
 ## Every peer: the new level is there. As soon as the host has said where everybody is, they ride on by themselves. False
@@ -313,22 +322,6 @@ func _go_on() -> void:
 			player.set_pitch(_pitch)
 			player.velocity = Vector3.ZERO
 			player.reset_physics_interpolation()
-
-
-func _follow_up(level: Node3D, spawn: Vector3) -> void:
-	await get_tree().create_timer(COW_AFTER).timeout
-	if not is_instance_valid(level) or not level.is_inside_tree():
-		return
-	var narrator: StoryNarrator = level.get(&"narrator") as StoryNarrator
-	if narrator != null:
-		narrator.cue(COW_SOUND, spawn + Vector3(0.0, 1.4, BEHIND_SPAWN + COW_BEHIND), 2.0, 0.95, 90.0)
-	await get_tree().create_timer(SAVE_AFTER - COW_AFTER).timeout
-	if not is_instance_valid(level) or not level.is_inside_tree():
-		return
-	var first: Checkpoint = level.get_node_or_null(FIRST_CHECKPOINT) as Checkpoint
-	var service: CheckpointService = CheckpointService.current
-	if first != null and service != null and service.last.is_empty():
-		service.reach(level, first.checkpoint_id, spawn, first.level_index)
 
 
 func _on_ground(level: Node3D, at: Vector3) -> Vector3:

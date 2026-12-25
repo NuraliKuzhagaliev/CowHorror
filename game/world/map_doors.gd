@@ -5,7 +5,7 @@ extends RefCounted
 const DOOR: PackedScene = preload("res://game/interaction/door.tscn")
 ## Leaves with these words in their names: a cage is taken by its own bar, a farm door by a pull, the rest have levers.
 const BARRED: String = "cage"
-const PULLED: Array[String] = ["cowshed", "barn", "basement", "gate", "slaughter"]
+const PULLED: Array[String] = ["cowshed", "barn", "basement", "gate", "slaughter", "fridge"]
 
 
 ## `turn` (radians): how far the leaf lies from the door's own way (from the hinge along +X).

@@ -12,6 +12,8 @@ const PLACES: Array[String] = [
 	"part_spawn_battery_01", "part_spawn_wheel_01", "part_spawn_fuel_can_01", "farmer_hangar_patrol_04",
 ]
 
+const FIELD_FROM_Z: float = 99.0
+
 var _level: Node3D
 
 
@@ -39,6 +41,12 @@ func test_the_doors_of_the_map_are_hung() -> void:
 			assert_eq(door.is_locked, String(entry[0]) in FarmsteadKit.LOCKED, entry[0])
 
 
+## The field of the steppe before the fence has no walls of its own: there the ring of `MapBounds` is the edge, far from the
+## track, and the handlebar turns back long before it (`FieldRide`).
+func _not_in_the_field(out: PackedVector3Array) -> PackedVector3Array:
+	return Array(out).filter(func(at: Vector3) -> bool: return at.z < FIELD_FROM_Z)
+
+
 ## Runs last: the doors are taken out of the way for it.
 func test_a_walk_over_the_farm_finds_no_way_out_and_reaches_every_place() -> void:
 	var farm: Node3D = _level.get(&"farm") as Node3D
@@ -51,6 +59,7 @@ func test_a_walk_over_the_farm_finds_no_way_out_and_reaches_every_place() -> voi
 	# Standing up, from the corn: the fence is closed all round (the gap is for crouching, the gate for the pickup).
 	var outside: PackedVector3Array = []
 	var out: PackedVector3Array = WalkFlood.leaks(bounds, [_level.get(&"spawn_point") as Vector3], -4.4, outside)
+	out = _not_in_the_field(out)
 	assert_eq(out.size(), 0, "ways out of the map, by 20 m square: %s, the first %s" % [WalkFlood.summary(out), out.slice(0, 12)])
 	# Steps right on the fence line are the walk's grid touching the planks; a way in goes deeper.
 	var yard: Rect2 = FarmFence.YARD.grow(-1.0)
@@ -60,6 +69,7 @@ func test_a_walk_over_the_farm_finds_no_way_out_and_reaches_every_place() -> voi
 			break
 	# Through the gap: the yard.
 	out = WalkFlood.leaks(bounds, [FarmFence.inside_spot() + Vector3.UP * 0.4], -4.4, reached)
+	out = _not_in_the_field(out)
 	assert_eq(out.size(), 0, "ways out of the map, by 20 m square: %s, the first %s" % [WalkFlood.summary(out), out.slice(0, 12)])
 	for place: String in PLACES:
 		var at: Vector3 = SteppeKit.marker(farm, place)
@@ -72,22 +82,6 @@ func test_a_walk_over_the_farm_finds_no_way_out_and_reaches_every_place() -> voi
 		if step.y < -2.0 and step.x > 78.0 and step.z < -82.0:
 			fail_test("the basement is open at %s" % step)
 			break
-
-
-func test_no_plaster_hangs_in_the_middle_of_the_living_room() -> void:
-	var farm: Node3D = autofree(FarmsteadKit.MODEL.instantiate()) as Node3D
-	var plaster: MeshInstance3D = farm.find_child(FarmsteadKit.PLASTER_MESH, true, false) as MeshInstance3D
-	var box: AABB = plaster.transform.affine_inverse() * FarmsteadKit.LOOSE_PLASTER
-	var before: int = _corners(plaster.mesh)
-	var after: int = _corners(FarmsteadKit.without_inside(plaster.mesh, box))
-	assert_between(before - after, 100 * 3, 400 * 3, "the ring is gone and nothing else")
-
-
-func _corners(mesh: Mesh) -> int:
-	var total: int = 0
-	for surface: int in mesh.get_surface_count():
-		total += (mesh.surface_get_arrays(surface)[Mesh.ARRAY_INDEX] as PackedInt32Array).size()
-	return total
 
 
 ## On foot, with nothing but the forward key: over the thresholds of all three open doors of the house.

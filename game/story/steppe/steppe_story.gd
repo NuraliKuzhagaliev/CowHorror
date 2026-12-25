@@ -43,13 +43,15 @@ const FOG_CLOSES_AT: float = 9.0
 const FOG_CLOSES: float = 3.0
 ## He stands so far behind the trunk (metres), in one line with the bikes; from its side he comes round it.
 const HIDES: float = 1.35
-const ROUND_TRUNK: Vector3 = Vector3(180.0, 6.4, 12.2)
-const TRUNK: Vector3 = Vector3(178.0, 6.4, 13.3)
+const ROUND_TRUNK: Vector3 = Vector3(180.0, 4.4, 12.2)
+const TRUNK: Vector3 = Vector3(178.0, 4.4, 13.3)
 ## The bikes are mended and he is behind the tree: so long until he screams.
 const SCREAM_AFTER: float = 2.5
 ## From the scream until it is quiet and they can go and look for him.
 const QUIET_AFTER: float = 6.0
 const FOG_OPENS: float = 6.0
+## The tape is watched: the fog thins, so slowly.
+const FOG_THINS: float = 9.0
 ## The fallen camcorder films the grass and the fog for so long, or until somebody is so near.
 const GRASS_SECONDS: float = 9.0
 const GRASS_REACH: float = 6.0
@@ -73,13 +75,16 @@ const HEAD_START: float = 14.0
 const CLOSE: float = 10.0
 const TRIGGER_REACH: float = 3.5
 const CORN_HALF_WIDTH: float = 45.0
-## The farm begins at the very end of the corn: at this marker, when the first has been here so long and all the living are
-## there. One who does not come is brought along (`TeamPatience`); she takes whoever dawdles.
-const FARM_MARK: String = "trigger_load_farm"
-const FARM_REACH: float = 9.0
-const FARM_AFTER: float = 1.0
-## She pushes through the corn behind them when they come there, so far back.
-const FARM_COW_BEHIND: float = 14.0
+## The field (metres along its track, `FieldRide`): her waves begin when all of them are in the corn, or the first is so far.
+const WAVES_FROM: float = 30.0
+## The farm's level takes the place of this one in the first silence between two waves with the first of them past CUT_FROM
+## and the last past CUT_LAST; from CUT_ALONE on nobody is waited for, at CUT_LATEST not even a silence.
+const CUT_FROM: float = 220.0
+const CUT_LAST: float = 100.0
+const CUT_ALONE: float = 270.0
+const CUT_LATEST: float = 330.0
+## The fog has become the farm's night by then.
+const FOG_GOES: float = 12.0
 const RETRY_AFTER: float = 1.4
 ## After a death nothing hunts anybody until every peer has moved its player back.
 const CALM_AFTER_RETRY: float = 1.5
@@ -125,6 +130,8 @@ var herd: Array[HerdCow] = []
 var scatter: HerdScatter
 ## Back on the bikes after the tape: she runs them down the road, out of the herd and through the corn (`SteppeChase`).
 var chase: SteppeChase
+## Through the field to the farm: she comes in waves.
+var field: FieldRide
 ## The camera of the tree is watched.
 var tape_seen: bool = false
 
@@ -146,10 +153,11 @@ var _taker: int = 0
 ## He stands behind the trunk (seconds), -1 on the way there.
 var _behind_for: float = -1.0
 var _fog_closed: bool = false
+## Host: how thick the fog has been made since the stop (RoadFog.clear_to).
+var _fog_to: float = RoadFog.CLEAR_NONE
 var _seen_remains: bool = false
 var _warned: bool = false
 var _is_phone_hinted: bool = false
-var _field_said: bool = false
 ## From the catch until the team stands at the retry point again.
 var _restarting: bool = false
 ## Who held Arman's camera when the last of them was caught (0: nobody): they have it again after the retry.
@@ -157,8 +165,8 @@ var _camera_back_to: int = 0
 var _calm: float = 0.0
 var _kills: int = 0
 var _rim: OmniLight3D
+var _cracked: Node3D
 var _retry_at: Vector3 = Vector3.INF
-var _farm_clock: float = 0.0
 var _marks: Dictionary[String, Vector3] = {}
 var _saved: Dictionary = {}
 var _patience: TeamPatience = TeamPatience.new()
@@ -200,12 +208,15 @@ func _ready() -> void:
 	for point: String in [
 			"spawn_loc03", "trigger_thorns", "marker_bikes_parked", "marker_friend_leaves_bike",
 			"marker_group_wait", "marker_tree_evidence", "marker_field_steps_source", "trigger_cow_reveal",
-			"trigger_herd_warn", "trigger_field_enter", FARM_MARK]:
+			"trigger_herd_warn", "trigger_field_enter"]:
 		_marks[point] = SteppeKit.marker(_steppe, point)
+	# His own camcorder looks like this once it has fallen (TreeLoss); until then nobody sees it.
+	_cracked = _steppe.find_child("event_tree_camera", true, false) as Node3D
+	_cracked.get_parent().remove_child(_cracked)
+	_cracked.visible = false
+	_level.add_child(_cracked)
 	clues = RoadClues.create(_level, _steppe, SteppeKit.marker(_steppe, "marker_arman_camera"))
 	clues.camera_taken.connect(_on_camera_taken)
-	# His own camcorder lies in the grass, by the torn hand (TreeLoss).
-	clues.leave_out("event_tree_camera")
 	footage = ArmanFootage.create(_level)
 	ArmanTapeView.attach.call_deferred(_level, footage)
 	_let_her_through_the_herd()
@@ -226,6 +237,8 @@ func _ready() -> void:
 	chase.caught.connect(_on_chase_caught)
 	chase.jumped.connect(func() -> void: talk.play(ChapterOneTalks.JUMPED, _marks["trigger_herd_warn"]))
 	chase.landed.connect(func() -> void: talk.play(ChapterOneTalks.TURN_RIGHT, _marks["trigger_herd_warn"]))
+	field = FieldRide.create(_level, cow, stage, FieldRoute.of(_steppe, _level.get_node(^"FarmField") as Node3D))
+	field.caught.connect(_on_chase_caught)
 	_retry_at = _marks["marker_group_wait"]
 
 
@@ -235,7 +248,7 @@ func _build_loss() -> void:
 	await get_tree().physics_frame
 	if not is_inside_tree():
 		return
-	loss = TreeLoss.create(_level, friend, hiding_place(), TRUNK - _marks["marker_bikes_parked"])
+	loss = TreeLoss.create(_level, friend, hiding_place(), TRUNK - _marks["marker_bikes_parked"], _cracked)
 	footage.camcorder = loss.camcorder
 	clues.place_camera(loss.camera_rest().origin, loss.camcorder)
 	bush = FearBush.create(_level, loss.beside(0.0, TreeLoss.BUSHES_ON), loss.on, loss.grounded)
@@ -433,6 +446,7 @@ func set_state(state: Dictionary) -> void:
 		_apply_dread.rpc(true)
 		_frighten()
 		if int(saved) == Phase.AFTER:
+			fog.clear_to(RoadFog.CLEAR_TAPE, 0.0)
 			_enter(Phase.AFTER)
 		else:
 			_retry_at = _marks["marker_group_wait"]
@@ -576,7 +590,8 @@ func _stop() -> void:
 	talk.play(ChapterOneTalks.THORNS, friend.global_position)
 	_gone_for = -1.0
 	footage.close(ArmanFootage.Part.RIDE)
-	fog.clear_to(RoadFog.THICK, FOG_CLOSES)
+	_fog_to = RoadFog.CLEAR_NONE
+	_close_fog(RoadFog.THICK, FOG_CLOSES)
 	_behind_for = -1.0
 	_route = tree_way()
 	friend.film(true)
@@ -594,9 +609,16 @@ func _see_him_off(delta: float) -> void:
 		return
 	if not _fog_closed and PathWalker.length(_route) - friend.distance <= FOG_CLOSES_AT:
 		_fog_closed = true
-		fog.clear_to(RoadFog.CLOSED, FOG_CLOSES)
+		_close_fog(RoadFog.HIDES_HIM, FOG_CLOSES)
 	if not friend.is_moving:
 		_at_the_tree()
+
+
+## Host: from the stop to the scream the fog only ever gets thicker.
+func _close_fog(to: float, seconds: float) -> void:
+	if to < _fog_to - 0.01:
+		_fog_to = to
+		fog.clear_to(to, seconds)
 
 
 ## Nobody has tape. He has a roll in his bag; when he is gone and that one is lost, another lies there.
@@ -627,6 +649,9 @@ func _stopped(team: Array[Player]) -> void:
 ## Every bike of the team rides again; the tape is used up.
 func _repair(team: Array[Player], delta: float) -> void:
 	thorns.tick(delta, team)
+	var share: float = thorns.progress(team.size())
+	if share > 0.0:
+		_close_fog(RoadFog.closed_by_repair(share), RoadFog.REPAIR_SECONDS)
 	if not thorns.is_mended(team.size()):
 		return
 	thorns.finish(team)
@@ -658,9 +683,9 @@ func _scream_step() -> void:
 	if loss.has_fallen() and footage.recording == ArmanFootage.Part.TREE:
 		footage.close(ArmanFootage.Part.TREE)
 		footage.start(ArmanFootage.Part.TAKEN)
+		clues.show_clues()
 	if phase_time < QUIET_AFTER or not loss.is_over:
 		return
-	clues.show_clues()
 	fog.clear_to(RoadFog.CLEAR_TREE, FOG_OPENS)
 	_seen_remains = false
 	_enter(Phase.SEARCH)
@@ -718,6 +743,7 @@ func _play_the_tape() -> void:
 func _tape_over() -> void:
 	tape_seen = true
 	clues.free_camera()
+	fog.clear_to(RoadFog.CLEAR_TAPE, FOG_THINS)
 	_keep_on_the_team_tape()
 	_frighten()
 	_enter(Phase.PHONE)
@@ -813,6 +839,7 @@ func _walk(team: Array[Player], delta: float) -> void:
 		_chase_begins(team)
 	if _is_in_the_corn(team):
 		_enter(Phase.FIELD)
+		fog.hand_over(FOG_GOES)
 		if ChapterDirector.current != null:
 			ChapterDirector.current.expect_next_level(1)
 		return
@@ -823,46 +850,42 @@ func _walk(team: Array[Player], delta: float) -> void:
 		talk.play(ChapterOneTalks.BEHIND, _marks["marker_bikes_parked"])
 
 
-## Through the corn, she behind them. Whoever is at the end is safe from her; the farm begins when all the living are.
+## Through the field: first she is still behind the last of them, then she comes in waves. In a silence between two of them
+## the farm's level takes over.
 func _field(team: Array[Player], delta: float) -> void:
-	var late: Array[Player] = team.filter(func(player: Player) -> bool: return not _is_through(player))
-	if chase.is_on():
-		chase.tick(delta, late)
-	if _restarting:
+	var ahead: Vector2 = field.spread(team)
+	if not field.is_on:
+		if _restarting or chase.phase == SteppeChase.Phase.HELD:
+			return
+		if ahead.y < 0.0 and ahead.x < WAVES_FROM:
+			if chase.is_on():
+				chase.tick(delta, team)
+			return
+		chase.give_her_away()
+		field.begin(team)
+	field.hunt.holds_back = is_time_for_the_farm(ahead, true)
+	field.tick(delta, team)
+	if _restarting or field.is_held:
 		return
-	var mark: Vector3 = _marks[FARM_MARK]
-	if _farm_clock > 0.0 or late.size() < team.size():
-		_farm_clock += delta
-	if _farm_clock > 0.0 and not _field_said:
-		_field_said = true
-		narrator.cue("ai:corn_stalker", mark - _level.get(&"exit_travel") as Vector3 * (FARM_REACH + FARM_COW_BEHIND), 6.0, 1.0, 60.0)
-	if _farm_clock >= FARM_AFTER and _patience.wait_for(team, late, delta):
-		_enter(Phase.DONE)
-		_let_her_go()
-		if ChapterDirector.current != null:
-			ChapterDirector.current.complete_chapter(1, true)
+	if not is_time_for_the_farm(ahead, field.hunt.is_quiet()):
+		return
+	_enter(Phase.DONE)
+	field.hand_over()
+	if ChapterDirector.current != null:
+		ChapterDirector.current.complete_chapter(1, true)
 
 
-## At the far end of the corn: on foot one may pass the marker at a distance, past it counts as well.
-func _is_through(player: Player) -> bool:
-	var mark: Vector3 = _marks[FARM_MARK]
-	return player.global_position.distance_to(mark) < FARM_REACH or player.global_position.z > mark.z
+## `ahead`: how far the first (x) and the last (y) of them are.
+static func is_time_for_the_farm(ahead: Vector2, is_quiet: bool) -> bool:
+	return ahead.x >= CUT_LATEST or is_quiet and ahead.x >= CUT_FROM and (ahead.y >= CUT_LAST or ahead.x >= CUT_ALONE)
 
 
 # ---- the cow ------------------------------------------------------------------------------------------
 
-## Host: she is gone at once (as above). In the game she goes by `_let_her_go`.
+## Host: she is gone at once, behind a black screen or for a retry.
 func _hide_cow() -> void:
 	_forget_the_hunt()
 	stage.cut()
-
-
-## Host: she goes, unseen or on her own legs.
-func _let_her_go() -> void:
-	_forget_the_hunt()
-	if chase != null:
-		chase.end()
-	stage.leave()
 
 
 # ---- the herd breaks ---------------------------------------------------------------------------------------
@@ -899,7 +922,10 @@ func _on_chase_caught(player: Player) -> void:
 	await get_tree().create_timer(CHASE_AFTER_KILL).timeout
 	if is_inside_tree() and not _restarting and phase != Phase.DONE:
 		# The others ride on: so does she.
-		chase.resume()
+		if field.is_on:
+			field.resume()
+		else:
+			chase.resume()
 
 
 ## Host: nobody goes back for what the dead one drops on the road: Arman's camera passes to one who rides on.
@@ -984,14 +1010,13 @@ func _start_over(victim_peer: int, _kill_id: String) -> void:
 		_restarting = false
 		return
 	_hide_cow()
+	field.stop()
 	chase.reset()
 	if deaths != null:
 		deaths.revive_all(_retry_at + Vector3.UP * 0.3)
 	_level.call(&"back_to", _retry_at)
 	_give_the_camera_back()
 	_warned = false
-	_farm_clock = 0.0
-	_field_said = false
 	_patience.waited = 0.0
 	_restarting = false
 	_calm = CALM_AFTER_RETRY

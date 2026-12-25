@@ -28,6 +28,7 @@ var _watched_notebook: Notebook
 @onready var _goal_hint: GoalHint = %GoalHint
 var _backpack: BackpackPanel = BackpackPanel.new()
 var _inspect: InspectPanel = InspectPanel.new()
+var _papers: PaperReader = PaperReader.new()
 @onready var _notice: HudNotice = %Notice
 
 var _player: Player
@@ -44,6 +45,8 @@ func _ready() -> void:
 	add_child(_inspect)
 	_backpack.name = "Backpack"
 	add_child(_backpack)
+	_papers.name = "Papers"
+	add_child(_papers)
 
 
 func _enter_tree() -> void:

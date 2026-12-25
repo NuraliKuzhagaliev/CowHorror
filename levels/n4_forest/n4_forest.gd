@@ -5,8 +5,20 @@ extends Node3D
 ## Permanent death (`Chapters.TABLE` "permadeath"): the dead stay dead, a wipe ends the game with STATIC.
 
 const CHAPTER: int = N4Rules.CHAPTER
+## Which way the moon stands behind the clouds (degrees, SkyRig), and how much brighter than elsewhere the air is: under
+## pines the trail has to be readable.
+const MOON_HEADING: float = 20.0
+const AIR: float = 1.6
+const DAWN_SECONDS: float = 9.0
 ## Where the first player stands; the others stand beside.
 var spawn_point: Vector3 = N4Rules.SPAWN
+
+## The last scene of those who lived: day breaks, on every peer (N4Scenes).
+var is_morning: bool = false:
+	set(value):
+		is_morning = value
+		if value:
+			(get_node(^"SkyRig") as SkyRig).change_to(SkyRig.Kind.DAWN, DAWN_SECONDS)
 
 var forest: N4Forest
 var station: N4Station
@@ -20,13 +32,12 @@ var line_sync: LineSync
 
 func _ready() -> void:
 	N4Scenes.register_all()
-	var sky: WorldEnvironment = TimeOfDay.build_night(self, TimeOfDay.Preset.FARM_NIGHT)
-	# A forest under pines is darker than the farm: a brighter ambient keeps the trail readable (graybox pass).
-	sky.environment.ambient_light_energy = 0.75
-	sky.environment.fog_density = 0.012
-	(get_node(^"Moon") as DirectionalLight3D).light_energy = 0.1
+	var sky: SkyRig = SkyRig.create(self, SkyRig.Kind.NIGHT_CLOUDS, MOON_HEADING)
+	sky.environment.ambient_light_energy *= AIR
+	AfterRain.mist(sky.environment)
 	forest = N4Forest.new(self)
 	forest.build()
+	AfterRain.soak(self, find_child("Ground", true, false))
 	station = N4Station.new()
 	station.name = "Station"
 	add_child(station)

@@ -1,67 +1,85 @@
 class_name ShopShelf
 extends StaticBody3D
-## The place on a shelf where one of the shop's goods lies (AzsShop): E takes one. The goods are
-## shown as a row of their models, as many as still lie there; the host decides, AzsShop sends the counts.
+## The box one of the shop's goods stands in (AzsShop): E takes one, and one is gone from the box. The box and what is in
+## it are the artist's (`item_box_azs_*` with its `pickup_azs_*_NN`); the host decides, AzsShop sends the book.
 
 ## Host: a player pressed E here.
 signal take_requested(player: Player)
 
-## Distance between two shown goods, along the shelf (metres).
-const GAP: float = 0.09
+const BOX: String = "item_box_azs_%s"
+const PIECE: String = "pickup_azs_%s_"
+## So far round the box and its goods E still finds them (metres).
+const ROOM: float = 0.015
 
 var good: int = 0
-## How many lie here now (every peer, from AzsShop).
-var count: int = 0
 
-var _row: Node3D
-var _models: Array[Node3D] = []
+## What is in the box, one mesh for each piece of the stock.
+var _pieces: Array[MeshInstance3D] = []
 
 
-## A shelf place of `good` at `at` (in `parent`'s space), the row running along `along` (a unit vector), the box that E
-## aims at of `size`.
-static func build(parent: Node3D, of_good: int, at: Vector3, along: Vector3, size: Vector3, start_count: int) -> ShopShelf:
+## The box of `of_good` under `station` (the map's node); `kind` is the artist's word for the good. Null when the map has none.
+static func build(station: Node3D, parent: Node3D, of_good: int, kind: String) -> ShopShelf:
+	var box: MeshInstance3D = station.find_child(BOX % kind, true, false) as MeshInstance3D
+	if box == null:
+		push_error("ShopShelf: no '%s' in the map" % (BOX % kind))
+		return null
 	var shelf: ShopShelf = ShopShelf.new()
 	shelf.name = "Shelf%d" % of_good
 	shelf.good = of_good
-	shelf.count = start_count
-	shelf.position = at
 	parent.add_child(shelf)
-	shelf._build(along, size, start_count)
+	shelf._take_pieces(box, kind)
 	return shelf
 
 
-func _build(along: Vector3, size: Vector3, slots: int) -> void:
+func _take_pieces(box: MeshInstance3D, kind: String) -> void:
 	collision_layer = 1
 	collision_mask = 0
+	for node: Node in box.find_children(PIECE % kind + "*", "MeshInstance3D", true, false):
+		# A piece has parts of its own (a cap, a label): they go with it.
+		if String(node.name).trim_prefix(PIECE % kind).is_valid_int():
+			_pieces.append(node as MeshInstance3D)
+	_pieces.sort_custom(func(a: MeshInstance3D, b: MeshInstance3D) -> bool: return String(a.name) < String(b.name))
+	# Turned as the shop is, so that the body lies close round the box.
+	var frame: Transform3D = Transform3D(Basis(Vector3.UP, YardProps.SHOP_YAW), Vector3.ZERO)
+	var to_model: Transform3D = (get_parent() as Node3D).global_transform.affine_inverse()
+	var around: AABB = _box_of(box, frame.affine_inverse() * to_model)
+	for piece: MeshInstance3D in _pieces:
+		around = around.merge(_box_of(piece, frame.affine_inverse() * to_model))
+	transform = Transform3D(frame.basis, frame * around.get_center())
 	var shape: CollisionShape3D = CollisionShape3D.new()
 	shape.name = "Shape"
-	var box: BoxShape3D = BoxShape3D.new()
-	box.size = Vector3(size.x, size.y, size.z) if absf(along.x) > 0.5 else Vector3(size.z, size.y, size.x)
-	shape.shape = box
+	var solid: BoxShape3D = BoxShape3D.new()
+	solid.size = around.size + Vector3.ONE * ROOM * 2.0
+	shape.shape = solid
 	add_child(shape)
 	var interactable: Interactable = Graybox.add_interactable(self, "PROMPT_TAKE")
 	interactable.interacted.connect(func(player: Player) -> void: take_requested.emit(player))
-	_row = Node3D.new()
-	_row.name = "Row"
-	add_child(_row)
-	var data: ItemData = ShopGoods.data(good)
-	# Two deep when there are many, so that a row of eight still fits on a shelf.
-	var per_line: int = ceili(slots / 2.0) if slots > 4 else slots
-	for index: int in slots:
-		var model: Node3D = data.model.instantiate() as Node3D
-		var line: int = index / per_line if per_line > 0 else 0
-		var place: int = index % per_line if per_line > 0 else 0
-		var across: Vector3 = Vector3.UP.cross(along).normalized()
-		model.position = along * (place - (per_line - 1) / 2.0) * maxf(GAP, data.size.x + 0.02) + across * line * (data.size.z + 0.02)
-		model.rotation.y = atan2(-along.z, along.x)
-		model.position.y = data.model_height / 2.0 - size.y / 2.0
-		_row.add_child(model)
-		_models.append(model)
-	show_count(count)
+	for piece: MeshInstance3D in _pieces:
+		# Ours holds the whole box; a piece that is gone must hold nothing.
+		for body: Node in piece.find_children("*", "StaticBody3D", true, false):
+			body.queue_free()
+		piece.reparent(self)
 
 
-## Every peer: shows `left` of the goods.
-func show_count(left: int) -> void:
-	count = maxi(left, 0)
-	for index: int in _models.size():
-		_models[index].visible = index < count
+static func _box_of(mesh: MeshInstance3D, into: Transform3D) -> AABB:
+	var at: Transform3D = into * mesh.global_transform
+	var faces: PackedVector3Array = mesh.mesh.get_faces()
+	var around: AABB = AABB(at * faces[0], Vector3.ZERO)
+	for corner: Vector3 in faces:
+		around = around.expand(at * corner)
+	return around
+
+
+## How many pieces the artist put in.
+func stock() -> int:
+	return _pieces.size()
+
+
+func piece(index: int) -> MeshInstance3D:
+	return _pieces[index]
+
+
+## Every peer: whether this piece is in the box.
+func show_piece(index: int, is_here: bool) -> void:
+	if index < _pieces.size():
+		_pieces[index].visible = is_here

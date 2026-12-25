@@ -70,7 +70,10 @@ func test_the_roads_and_paths_lie_inside_the_bounds() -> void:
 		for node: Node in _level.find_children(pattern, "MeshInstance3D", true, false):
 			var mesh: MeshInstance3D = node as MeshInstance3D
 			# The city's flat ground and the land past both ends of the map are scenery behind the walls.
-			if String(mesh.name).contains("city") or String(mesh.name).contains("_ground_"):
+			if String(mesh.name).contains("city") or String(mesh.name).contains("_ground_") or String(mesh.name).contains("_far_"):
+				continue
+			# So is the highway over the start: it ends far away in the fog, and nobody gets up to it.
+			if mesh.name == &"env_bridge_road":
 				continue
 			for vertex: Vector3 in mesh.mesh.get_faces():
 				seen += 1
@@ -143,7 +146,7 @@ func test_a_walk_over_the_whole_map_finds_no_way_out_and_no_closed_passage() -> 
 	# Model coordinates of the artist's markers.
 	var places: Dictionary = {
 		"bridge view": Vector3(1434.7, 9.6, -70.6), "bridge far end": Vector3(1495.9, 5.5, 23.8),
-		"shop entrance": Vector3(1576.5, 9.2, -96.7), "the fork": Vector3(1521.7, 0.1, 55.5),
+		"shop entrance": Vector3(1576.5, 9.2, -96.7), "where they get on": Vector3(1501.0, 3.4, 53.6), "the blue sign": Vector3(1523.6, 1.3, 55.7),
 		"the time skip": Vector3(1575.0, 0.1, 62.6),
 	}
 	for place: String in places:

@@ -66,6 +66,8 @@ var _roll_now: float = 0.0
 
 func _process(delta: float) -> void:
 	fov = player.fov_override if player.fov_override > 0.0 else Settings.field_of_view
+	# The eyes are on the little screen.
+	fov = lerpf(fov, minf(fov, PhonePose.READING_FOV), smoothstep(0.0, 1.0, player.pocket_light.lift))
 	_update_bob(delta)
 	_update_shake(delta)
 	_sway_time += delta

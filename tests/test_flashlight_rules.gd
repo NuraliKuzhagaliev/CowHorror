@@ -233,6 +233,69 @@ func test_a_dead_flashlight_is_passed_over_and_a_battery_wakes_it() -> void:
 	assert_true(_light.is_on)
 
 
+func test_the_beam_sinks_every_so_often_and_sooner_when_nearly_empty() -> void:
+	seed(5)
+	var contact: TorchContact = TorchContact.new()
+	for _try: int in 50:
+		contact.plan(1.0)
+		assert_between(contact.until_next, 30.0, 46.0)
+		contact.plan(0.0)
+		assert_between(contact.until_next, 10.0, 16.0)
+	assert_almost_eq(TorchContact.shake_needed(1.0), 1.5, 0.001)
+	assert_almost_eq(TorchContact.shake_needed(0.0), 3.4, 0.001)
+
+
+func test_a_sunk_beam_glimmers_until_it_is_shaken_long_enough() -> void:
+	var torch: WorldItem = _torch(1.0)
+	_player.inventory.pick_up(torch)
+	_light.toggle()
+	_light.contact.until_next = 0.0
+	_light._process(0.02)
+	assert_true(_light.needs_shaking())
+	for _step: int in 100:
+		_light._process(0.1)
+	assert_lt(_light.light_energy, Flashlight.FULL_ENERGY * 0.2, "it stays down by itself")
+	for _step: int in 14:
+		_light.shake(true, 0.1)
+	assert_true(_light.needs_shaking(), "not yet")
+	for _step: int in 3:
+		_light.shake(true, 0.1)
+	_light.shake(false, 0.1)
+	assert_false(_light.needs_shaking())
+	_light._process(0.6)
+	assert_almost_eq(_light.light_energy, Flashlight.FULL_ENERGY, 0.01)
+	assert_false(_light.is_shaking)
+
+
+func test_quite_empty_the_hero_throws_it_away() -> void:
+	var torch: WorldItem = _torch(1.0)
+	_player.inventory.pick_up(torch)
+	_light.toggle()
+	_light.charge = 0.00001
+	_light._process(0.05)
+	assert_false(_light.is_on)
+	assert_true(_light.is_in_hand(), "a moment longer in the hand")
+	_light._process(Flashlight.THROW_AFTER)
+	assert_false(_light.is_in_hand())
+	assert_eq(torch.state, WorldItem.State.CONSUMED)
+	assert_false(_player.inventory.carries(torch))
+	var thrown: Array[Node] = get_children().filter(func(node: Node) -> bool: return node is ThrownAway)
+	assert_eq(thrown.size(), 1)
+	thrown[0].free()
+
+
+func test_the_three_makes_shine_each_in_its_way() -> void:
+	for id: StringName in ItemCatalog.FLASHLIGHTS:
+		assert_eq(ItemCatalog.data(id).tool, ItemData.Tool.TORCH)
+		assert_true(ItemCatalog.CARRIED_ON.has(id))
+		var torch: WorldItem = _torch(1.0)
+		torch.data = ItemCatalog.data(id)
+		_player.inventory.pick_up(torch)
+		_light.use(torch)
+		assert_eq(_light.kind(), id)
+		assert_eq(_light.spot_range, float(Flashlight.MAKES[id]["range"]))
+
+
 func test_pocket_lights_go_out_in_a_hiding_place() -> void:
 	_player.pocket_light.shine(PocketLight.Kind.PHONE)
 	_light.locked_off = true

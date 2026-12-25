@@ -26,8 +26,8 @@ func test_every_marker_the_story_needs_is_in_the_model() -> void:
 			"marker_arman_film", "marker_arman_camera", "path_arman_drag_04", "path_arman_drag_05", "marker_tree_evidence",
 			"marker_field_edge_shout", "marker_field_steps_source", "trigger_cow_reveal", "marker_cow_stage4",
 			"marker_cow_lock_look", "marker_cow_vanish", "trigger_herd_cow_burst", "marker_cow_herd_behind",
-			"trigger_turn_right_field", "trigger_herd_warn", "trigger_field_enter", "path_swath_01", "path_field_guide_06",
-			"trigger_load_farm", "marker_fog_start", "marker_fog_peak"]:
+			"trigger_turn_right_field", "trigger_herd_warn", "trigger_field_enter", "path_swath_01", "path_field_guide_20",
+			"marker_field_to_farm", "marker_fog_start", "marker_fog_peak"]:
 		assert_true(SteppeKit.marker(steppe, marker).is_finite(), marker)
 
 
@@ -163,8 +163,8 @@ func test_the_story_from_the_stop_to_the_farm() -> void:
 	_tick(story, 0.2)
 	assert_true(story._bikes().all(func(parked: Vehicle) -> bool: return parked.not_yet == ""), "now they may")
 	assert_eq(story.phase, SteppeStory.Phase.FIELD)
-	player.global_position = _mark("trigger_load_farm")
-	_tick(story, SteppeStory.FARM_AFTER + 0.5)
+	player.global_position = _mark("path_field_guide_20")
+	_tick(story, 0.5)
 	assert_eq(story.phase, SteppeStory.Phase.DONE, "end of the chapter at the far edge of the field")
 
 
@@ -258,14 +258,15 @@ func test_the_lights_of_the_farm_come_up_in_the_corn() -> void:
 	assert_almost_eq(FarmAhead.strength_at(FarmAhead.FULL), FarmAhead.FAR_STRENGTH, 0.001)
 	assert_almost_eq(FarmAhead.strength_at(0.0), FarmAhead.STRENGTH, 0.001, "at the cut as the farm's own")
 	assert_eq(FarmAhead.size_at(50.0), 1.0)
-	assert_almost_eq(FarmAhead.size_at(200.0), 2.0, 0.001)
+	assert_almost_eq(FarmAhead.size_at(FarmAhead.NEAR * 2.0), 2.0, 0.001)
 	assert_gt(FarmAhead.strength_at(200.0), 0.0)
 	var ahead: FarmAhead = _level.get_node(^"FarmAhead") as FarmAhead
 	assert_eq(ahead._far.size(), 4, "three stakes and the high lamp of the artist")
-	var mark: Vector3 = SteppeKit.marker(_level.steppe, SteppeStory.FARM_MARK)
+	var mark: Vector3 = SteppeKit.marker(_level.steppe, "path_field_guide_20")
 	for mesh: MeshInstance3D in ahead._far:
-		assert_gt((mesh.global_position - mark).dot(_level.exit_travel), 15.0, "ahead of the riders")
-	assert_gt(ahead.strength_for(SteppeKit.marker(_level.steppe, "path_field_guide_02")), 0.5)
+		assert_gt((mesh.global_position - mark).z, 15.0, "ahead of the riders")
+	for index: int in range(2, 21):
+		assert_gt(ahead.strength_for(SteppeKit.marker(_level.steppe, "path_field_guide_%02d" % index)), 0.1 if index < 5 else 0.5, "all the way, %d" % index)
 	for place: String in ["marker_bikes_parked", "marker_tree_evidence", "trigger_herd_warn"]:
 		assert_eq(ahead.strength_for(SteppeKit.marker(_level.steppe, place)), 0.0, place)
 	assert_eq(ahead.strength_for(mark + Vector3(-78.0, 0.0, -200.0)), 0.0, "nor beside the field")

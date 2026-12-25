@@ -139,16 +139,23 @@ func test_the_lamps_burst_as_she_runs_under_them() -> void:
 	var player: Player = await _riding(story, Vector3(196.0, 7.0, -3.3))
 	_tick(story, 0.1)
 	assert_eq(story.chase.lamps_burst, 1, "the one she stood under goes first")
-	story.cow.global_position = Vector3(180.0, story.cow.global_position.y, -3.4)
+	story.cow.global_position = Vector3(214.0, story.cow.global_position.y, -3.4)
 	story.chase.tick(0.05, [player])
 	assert_eq(story.chase.lamps_burst, 2, "the lamp over her")
 	await wait_seconds(0.4)
 	var dark: int = 0
 	for node: Node in (_level.get(&"steppe") as Node3D).find_children("light_s_l3_*", "Node3D", true, false):
-		if absf((node as Node3D).global_position.x - 180.0) < 5.0:
+		if absf((node as Node3D).global_position.x - 214.0) < 5.0:
 			for light: Node in node.find_children("*", "Light3D", true, false):
 				dark += 0 if (light as Light3D).visible else 1
+			for shine: String in ["Halo", "Cone"]:
+				assert_false((node.find_child(shine, true, false) as Node3D).is_visible_in_tree(), "its %s is gone too" % shine)
 	assert_eq(dark, 1, "is dark")
+	story.chase.reset()
+	for node: Node in (_level.get(&"steppe") as Node3D).find_children("Halo", "Node3D", true, false):
+		# Some of them flicker by themselves.
+		if not String(node.get_path()).contains("flicker"):
+			assert_true((node as Node3D).is_visible_in_tree(), "a retry lights them all again, %s" % node.get_path())
 
 
 ## At the herd she leaps over their heads, high enough for anybody on the road, comes down among the cows, tears at them for
@@ -292,11 +299,11 @@ func test_the_dead_one_stays_behind_and_the_living_ride_on_with_the_camera() -> 
 	_tick(story, 0.1)
 	assert_ne(story.chase.prey, victim, "she goes on after the living")
 	story.phase = SteppeStory.Phase.FIELD
-	var mark: Vector3 = _mark(SteppeStory.FARM_MARK)
+	var mark: Vector3 = _mark("path_field_guide_20")
 	for other: Player in SteppeStory.living(Graybox.players(get_tree())):
 		other.global_position = mark + Vector3.UP * 0.5
 	story.chase.end()
-	_tick(story, SteppeStory.FARM_AFTER + 0.2)
+	_tick(story, 0.2)
 	assert_eq(story.phase, SteppeStory.Phase.DONE, "the farm does not wait for the dead one")
 	assert_not_null(rider)
 
@@ -396,16 +403,16 @@ func test_past_the_edge_of_the_corn_beside_the_marker_counts_as_in_it() -> void:
 	assert_eq(story.phase, SteppeStory.Phase.FIELD)
 
 
-## The first at the end of the corn are out of it; the farm waits for the one still on the way, and she is after that one.
-func test_the_farm_begins_when_all_the_living_are_through() -> void:
+## The farm's level waits for the one still at the beginning of the corn.
+func test_the_farm_begins_when_the_last_of_the_living_is_far_enough() -> void:
 	var story: SteppeStory = _story()
 	await _riding(story, _mark("path_field_guide_04"))
-	var first: Player = _player_at(_mark(SteppeStory.FARM_MARK) + Vector3.UP * 0.4, 2)
+	var first: Player = _player_at(_mark("path_field_guide_20") + Vector3.UP * 0.4, 2)
 	await wait_physics_frames(2)
 	story.phase = SteppeStory.Phase.FIELD
-	_tick(story, 5.0)
+	_tick(story, 1.0)
 	assert_eq(story.phase, SteppeStory.Phase.FIELD, "one is missing")
 	var rider: Player = Graybox.players(get_tree()).filter(func(player: Player) -> bool: return player != first)[0]
-	rider.global_position = _mark(SteppeStory.FARM_MARK) + Vector3(2.0, 0.4, 0.0)
+	rider.global_position = _mark("path_field_guide_20") + Vector3(2.0, 0.4, 0.0)
 	_tick(story, 0.2)
 	assert_eq(story.phase, SteppeStory.Phase.DONE)

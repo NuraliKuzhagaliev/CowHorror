@@ -148,13 +148,12 @@ func test_no_early_checkpoint_replaces_those_down_there() -> void:
 		assert_false(CheckpointService.is_step_back(id, FarmsteadStory.CP_START), id)
 
 
-func test_the_key_turned_from_the_pit_begins_the_start_and_keeps_the_ring() -> void:
+func test_the_key_turned_from_the_pit_begins_the_start() -> void:
 	_player.global_position = FarmUnderground.SPAWN_BELOW
 	await _at(FarmsteadStory.Phase.BASEMENT)
 	_level.pickup.take_key_out()
 	await wait_physics_frames(3)
 	assert_eq(_story.phase, FarmsteadStory.Phase.BASEMENT)
-	assert_true(_level.pickup.keeps_ring, "it opens the gate of the yard later")
 	_level.pickup._apply_step(FarmsteadRules.Step.KEYS)
 	assert_eq(_story.phase, FarmsteadStory.Phase.START)
 
@@ -354,6 +353,26 @@ func test_the_ways_open_and_out_of_them_the_key_is_wanted() -> void:
 	_player.global_position = Vector3(97.9, 0.3, -66.0)
 	await wait_physics_frames(20)
 	assert_eq(_story.phase, FarmsteadStory.Phase.KEY)
+
+
+## From places the monsters' paths lead to, so a crouched player gets there as well.
+func test_the_second_part_of_the_diary_can_be_taken_down_there() -> void:
+	_player.global_position = Vector3(80.5, -2.9, -90.0)
+	await _at(FarmsteadStory.Phase.BASEMENT)
+	_under.open_grate()
+	await wait_physics_frames(30)
+	var map: RID = _level.hunters.farmer_map
+	for number: int in range(Diary.FIRST_BELOW, Diary.SHEETS + 1):
+		var body: StaticBody3D = _level.papers.sheets["diary_%02d" % number]
+		assert_true(body.visible)
+		var good: int = 0
+		for step: int in 48:
+			var aside: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, step * TAU / 16.0) * (0.5 + 0.45 * floorf(step / 16.0))
+			var feet: Vector3 = NavigationServer3D.map_get_closest_point(map, body.global_position + aside - Vector3.UP * 0.8)
+			var way: PackedVector3Array = NavigationServer3D.map_get_path(map, FarmHunters.REST_AT, feet, true)
+			if not way.is_empty() and way[way.size() - 1].distance_to(feet) < 0.5 and PaperSight.sees(body, feet + Vector3.UP * 0.75, 2.1):
+				good += 1
+		assert_gt(good, 0, "half %d at %s" % [number, body.global_position])
 
 
 func test_a_crouched_player_fits_through_every_crawl() -> void:

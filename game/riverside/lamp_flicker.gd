@@ -15,16 +15,23 @@ const BUZZ_RAMP_DB: float = 900.0
 ## The share of the time the lamp is lit.
 @export_range(0.0, 1.0) var on_chance: float = 0.55
 
+## How much of its light is left (a bulb that hardly glows).
+var strength: float = 1.0
+
 var _base: float = 0.0
 var _left: float = 0.0
 var _shade: StandardMaterial3D
 var _random: RandomNumberGenerator = RandomNumberGenerator.new()
 var _buzz: AudioStreamPlayer3D
 var _buzz_target: float = BUZZ_DB
+## The halo and the cone (MapDress.glow).
+var _glows: Array[MeshInstance3D] = []
 
 
 func _ready() -> void:
 	_base = light_energy
+	for node: Node in find_children("*", "MeshInstance3D", false, false):
+		_glows.append(node as MeshInstance3D)
 	_random.randomize()
 	_buzz = AudioStreamPlayer3D.new()
 	_buzz.name = "Buzz"
@@ -49,7 +56,9 @@ func _process(delta: float) -> void:
 		return
 	var lit: bool = _random.randf() < on_chance
 	_left = _random.randf_range(0.03, 0.12) if _random.randf() < 0.7 else _random.randf_range(0.4, 2.0)
-	light_energy = _base * (_random.randf_range(0.6, 1.0) if lit else 0.0)
+	light_energy = _base * strength * (_random.randf_range(0.6, 1.0) if lit else 0.0)
 	_buzz_target = BUZZ_DB if lit else SILENT_DB
+	for glow: MeshInstance3D in _glows:
+		glow.visible = lit
 	if _shade != null:
 		_shade.emission_energy_multiplier = 1.0 if lit else 0.05

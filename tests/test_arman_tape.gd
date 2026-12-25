@@ -163,3 +163,14 @@ func test_after_the_tape_the_camcorder_can_be_taken_along() -> void:
 	assert_false(clues.item.dormant, "an item now")
 	assert_false(_story.loss.camcorder.visible, "the one in the grass is that item now")
 	assert_lt(clues.item.global_position.distance_to(clues.camera_at), 0.5)
+
+
+## The zone it is used by stands on the same spot: asked again, the ground was the top of that zone.
+func test_the_camcorder_lies_on_the_ground_and_not_on_its_own_zone() -> void:
+	var before: Vector3 = _story.loss.camera_rest().origin
+	_story.clues.show_clues()
+	await wait_physics_frames(3)
+	_story.loss.skip_to_end()
+	var seen: Vector3 = _story.loss.camcorder.global_position
+	assert_lt(seen.distance_to(before), 0.01)
+	assert_lt(seen.distance_to(_story.clues.camera_at), 0.01, "and one uses it where one sees it")

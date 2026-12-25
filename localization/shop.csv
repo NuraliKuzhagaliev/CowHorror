@@ -26,6 +26,9 @@ SHOP_TAKE_4,Take firecrackers,Взять петарды
 SHOP_TAKE_5,Take dog food,Взять собачий корм
 SHOP_TAKE_6,Take a road flare,Взять фальшфейер
 SHOP_TAKE_7,Take seeds,Взять семечки
+SHOP_TAKE_11,Take kurt,Взять курт
+ITEM_KURT,Kurt,Курт
+ITEM_TEXT_KURT,"KURT. Salty cheese balls, 4 pcs.","КУРТ. Солёные шарики из творога, 4 шт."
 SHOP_ERR_NO_TAPE,"We need the tape, it stays.","Скотч нужен, его берём."
 SHOP_ERR_USED,"It is used up, now it has to be paid for.","Уже не вернуть, придётся платить."
 SHOP_PUT_BACK,Not paid for: it goes back on the shelf.,Не оплачено: возвращается на полку.

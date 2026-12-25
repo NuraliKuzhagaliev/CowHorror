@@ -21,6 +21,8 @@ const OBJECTIVES: Dictionary[Phase, String] = {
 	Phase.ARRIVE: "F2_OBJ_IN", Phase.LOOK: "F2_OBJ_LOOK", Phase.MEETING: "F2_OBJ_TRUCK", Phase.SEARCH: "F2_OBJ_TRUCK",
 	Phase.BASEMENT: "F2_OBJ_OUT", Phase.KEY: "F2_OBJ_KEY", Phase.START: "N2_OBJ_START", Phase.ESCAPE: "F2_OBJ_GATE",
 }
+## The one at the end of the field, where the track to the fence begins.
+const FIRST_CHECKPOINT: String = "cp2_0"
 ## The key of the last checkpoint, before the drive out.
 ## A number, so that the point in the corn (cp2_0) never replaces it.
 const CP_START: String = "cp2_6"
@@ -35,9 +37,9 @@ const SEEN_BY_HIM: float = 6.0
 const WHISTLE_LINE_AFTER: float = 9.0
 const CRANK_PULLS: float = 60.0
 const ALL_IN_EVERY: float = 12.0
-## The truck this near the shut gate of the yard: the team is told about the padlock, again after so long.
-const PADLOCK_NEAR: float = 14.0
-const PADLOCK_EVERY: float = 20.0
+## The truck this near the shut main gate: the team is told to ram it, again after so long.
+const GATE_NEAR: float = 14.0
+const GATE_EVERY: float = 20.0
 ## While the team drives off he sets out for the truck again this often (a new call makes him stop and listen first).
 const COMES_EVERY: float = 5.0
 ## A wreck or an empty tank: so long to see it, then back to the checkpoint.
@@ -45,7 +47,6 @@ const LOST_AFTER: float = 3.0
 ## Inside the gate, beside the way of the truck.
 const GET_UP_AT_GATE: Vector3 = Vector3(-7.0, 0.3, 2.4)
 ## By the back door of the garage, where the truck stands.
-const OBJECTIVE_AFTER: float = 9.0
 const SPAWN_BY_TRUCK: Vector3 = Vector3(85.6, 0.35, -69.5)
 ## With every part in, the way to start it is told sooner than the usual ten minutes of a step.
 const CRANK_HINT_AFTER: float = 180.0
@@ -70,13 +71,15 @@ var _garage: GarageGate
 var _finale: FarmFinale
 ## Host: the cow behind them on the way in.
 var _chase: ArrivalChase
+## Her waves in the field before it, when the team comes riding out of the steppe.
+var _field: FieldEnd
 var _whistle_said: bool = false
 ## Host: what is said on the way in (the end of chapter 1's script).
 var _talk: Conversation
 var _look_in: float = 0.0
 var _looked: float = 0.0
 var _all_in: float = 0.0
-var _padlock_in: float = 0.0
+var _gate_in: float = 0.0
 var _comes_in: float = 0.0
 var _lost_for: float = 0.0
 var _is_finished: bool = false
@@ -94,12 +97,12 @@ func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> v
 	_garage = parts["garage_gate"] as GarageGate
 	_chase = ArrivalChase.new(_hunters, level.get(&"farm") as Node3D)
 	_chase.rang.connect(_on_bell_behind)
+	_field = FieldEnd.new(level, _hunters, _chase)
 	_finale = parts["finale"] as FarmFinale
 	_finale.lost.connect(_on_lost)
 	_finale.driven_off.connect(_finish)
-	_gate.may_open = func() -> bool: return phase >= Phase.START
 	_garage.broken.connect(_on_garage_open)
-	_gate.opened.connect(_on_gate_open)
+	_gate.broken.connect(_on_gate_open)
 	add_to_group(&"stateful")
 	_talk = Conversation.new(narrator)
 	var fence: WalkBikeZone = level.find_child("GapWalkBikes", true, false) as WalkBikeZone
@@ -146,10 +149,13 @@ func tick(delta: float) -> void:
 		return
 	phase_time += delta
 	_talk.tick(delta, team[0].global_position)
-	_pickup.keeps_ring = not has_underground or phase in [Phase.BASEMENT, Phase.KEY]
+	# In the field she is the ride's; besides, just after the cut another peer's player may still be where it was in the steppe.
 	_hunters.tick(delta, team, func(player: Player) -> bool:
-		return phase >= Phase.ESCAPE or _is_taken(player.get_multiplayer_authority()))
-	_chase.tick(delta, team)
+		return _field.is_on or phase >= Phase.ESCAPE or _is_taken(player.get_multiplayer_authority()))
+	if _field.is_on:
+		_field.tick(delta, team)
+	else:
+		_chase.tick(delta, team)
 	_hunters.open_garage_way(_garage.is_broken)
 	match phase:
 		Phase.ARRIVE:
@@ -168,23 +174,17 @@ func tick(delta: float) -> void:
 func _enter(next: Phase) -> void:
 	phase = next
 	phase_time = 0.0
-	if next == Phase.ARRIVE and SeamlessCut.is_crossing:
-		_tell_objective_later()
-	else:
+	# Whoever rides in out of the steppe's field is not to notice that a chapter has begun: the first checkpoint tells.
+	if next != Phase.ARRIVE or not SeamlessCut.is_crossing:
 		_tell_objective()
+	if next == Phase.LOOK and ChapterDirector.current != null:
+		ChapterDirector.current.announce()
 	phase_changed.emit(next)
 
 
 func _tell_objective() -> void:
 	if OBJECTIVES.has(phase) and Notebook.current != null:
 		Notebook.current.set_objective(OBJECTIVES[phase])
-
-
-## The team rides in out of the steppe and is not to notice that a chapter has begun.
-func _tell_objective_later() -> void:
-	await get_tree().create_timer(OBJECTIVE_AFTER).timeout
-	if is_inside_tree() and phase == Phase.ARRIVE:
-		_tell_objective()
 
 
 # ---- the corn, the empty farm and the man with the sack ----------------------------------------------------------------
@@ -196,10 +196,23 @@ func _on_thrown_off(player: Player) -> void:
 
 
 func _arrive(team: Array[Player]) -> void:
+	_mind_the_first_checkpoint(team)
 	for player: Player in team:
 		if player.global_position.z < YARD_Z:
 			_enter(Phase.LOOK)
 			return
+
+
+## Whoever comes riding out of the steppe's field does not stand on the first checkpoint: it counts as soon as one is level
+## with it, wherever on the track.
+func _mind_the_first_checkpoint(team: Array[Player]) -> void:
+	var service: CheckpointService = CheckpointService.current
+	if service == null or not service.last.is_empty():
+		return
+	var spawn: Vector3 = _level.get(&"spawn_point")
+	if team.any(func(player: Player) -> bool: return not player.is_dead and player.global_position.z <= spawn.z):
+		service.reach(_level, FIRST_CHECKPOINT, spawn, LEVEL_INDEX)
+		_tell_objective()
 
 
 ## She is gone into the corn, and her bell says that there is no way back.
@@ -384,7 +397,7 @@ func stuck_hint() -> String:
 		Phase.ESCAPE:
 			if not _garage.is_broken:
 				return "F2_HINT_GATE" if _pickup.vehicle.engine == Vehicle.EngineState.RUNNING else ""
-			return "" if _gate.is_open else "F2_HINT_PADLOCK"
+			return "" if _gate.is_broken else "F2_HINT_MAIN_GATE"
 	return ""
 
 
@@ -441,10 +454,10 @@ func _escape(team: Array[Player], delta: float) -> void:
 	if _finale.stage < FarmFinale.Stage.STALL:
 		_see_them_off(aboard == team.size())
 	_finale.tick(delta, aboard == team.size())
-	_padlock_in -= delta
-	if not _gate.is_open and _padlock_in <= 0.0 and truck.global_position.distance_to(_gate.global_position) < PADLOCK_NEAR:
-		_padlock_in = PADLOCK_EVERY
-		narrator.message("F2_HINT_PADLOCK")
+	_gate_in -= delta
+	if not _gate.is_broken and _gate_in <= 0.0 and truck.global_position.distance_to(_gate.global_position) < GATE_NEAR:
+		_gate_in = GATE_EVERY
+		narrator.message("F2_HINT_MAIN_GATE")
 	if aboard < team.size() and truck.global_position.x > _gate.global_position.x:
 		_all_in -= delta
 		if _all_in <= 0.0:
@@ -528,9 +541,10 @@ func set_state(state: Dictionary) -> void:
 	_lost_for = 0.0
 	_comes_in = 0.0
 	_all_in = 0.0
-	_padlock_in = 0.0
+	_gate_in = 0.0
 	_looked = 0.0
 	_whistle_said = back_to > Phase.MEETING
+	_field.stop()
 	_chase.restart(back_to > Phase.MEETING)
 	_stop_walk.rpc()
 	_carry.drop()

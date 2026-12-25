@@ -4,11 +4,9 @@ extends RefCounted
 ## two copies, the parts of it from a jump, and places to look at.
 
 const LEVEL: int = 13
-## The way on from the bikes: the road, the turn, the corn.
+## The way on from the bikes: the road, the turn, down to the corn; then along the track of the field (`along_the_field`).
 const TO_THE_TURN: Array[Vector3] = [Vector3(200.0, 7.0, -3.6), Vector3(226.0, 7.0, -4.2), Vector3(250.0, 7.0, -4.9), Vector3(274.0, 6.9, -4.8), Vector3(291.0, 6.8, -3.6)]
-const THROUGH_THE_CORN: Array[String] = [
-	"path_swath_01", "path_swath_02", "path_swath_03", "path_swath_04", "path_field_guide_01", "path_field_guide_02",
-	"path_field_guide_03", "path_field_guide_04", "path_field_guide_05", "path_field_guide_06", "trigger_load_farm"]
+const DOWN_TO_THE_CORN: Array[String] = ["path_swath_01", "path_swath_02", "path_swath_03", "path_swath_04"]
 const DOWN_TO_THE_TREE: Array[String] = ["marker_slide_down_04", "marker_slide_bottom_04", "marker_friend_path_03"]
 ## Seconds between two pictures of a long part.
 const EVERY: float = 8.0
@@ -27,6 +25,35 @@ func jump() -> SteppeStory:
 
 func marks(names: Array) -> Array:
 	return names.map(func(name_: String) -> Vector3: return bot.marker(name_))
+
+
+## The track of the field from this metre on, to the end of it on either map.
+func along_the_field(from: float) -> Array:
+	var ride: FieldRide = bot.level().get_node(NodePath(FieldRide.NODE_NAME)) as FieldRide
+	return range(ceili(from), ceili(ride.route.length()), 8).map(func(metre: int) -> Vector3: return ride.route.at(Vector2(metre, 0.0)))
+
+
+## Once a second: where she is in the field, and what she is about.
+func watch_the_field() -> Timer:
+	var timer: Timer = Timer.new()
+	timer.wait_time = 1.0
+	timer.autostart = true
+	timer.timeout.connect(func() -> void:
+		var ride: FieldRide = bot.level().get_node_or_null(NodePath(FieldRide.NODE_NAME)) as FieldRide if bot.level() != null else null
+		if ride == null or bot.player() == null:
+			return
+		var me: Vector2 = ride.route.project(bot.player().global_position)
+		var she: Vector2 = ride.route.project(ride.cow.global_position)
+		if ride.cow.visible and ride.cow.leg_length > 0.0 and absf(she.x - me.x) < 25.0:
+			bot.shot("field")
+		if not ride.is_on:
+			# The second copy knows only what it is shown.
+			bot.log_("FIELD seen: %.0f m; she %s %.0f ahead, %.0f beside, legs %.1f" % [me.x, ride.cow.visible, she.x - me.x, she.y, ride.cow.leg_length])
+			return
+		bot.log_("FIELD %.0f m, %.1f beside; she %.0f ahead, %.0f beside, %s %s, waves %s" % [me.x, me.y, she.x - me.x, she.y,
+			FieldHunt.State.keys()[ride.hunt.state], FieldWave.Kind.keys()[ride.hunt.wave.kind], ride.hunt.past.size()]))
+	bot.add_child(timer)
+	return timer
 
 
 ## His way along the road, `side` metres to the right of it.
@@ -233,7 +260,7 @@ func tape(s: SteppeStory) -> void:
 	await _phase_is(s, SteppeStory.Phase.PHONE, 60.0)
 	bot.shot("fear")
 	await bot.wait_for(func() -> bool: return s.talk.is_over(), 30.0, "somebody thinks of the phones")
-	if bot.player().pocket_light.kind == PocketLight.Kind.PHONE:
+	if bot.player().pocket_light.is_reading:
 		await bot.tap_key(scenarios._key_of(&"phone"))
 	await bot.wait(0.5)
 	bot.shot("phone_hint")
@@ -282,9 +309,12 @@ func files() -> void:
 ## The files on the camcorder: the list, his last recording, a photo, a damaged file, the last row.
 func look_at_the_files() -> void:
 	bot.player().inventory.ask_take_out((bot.story() as SteppeStory).clues.item)
-	await bot.wait(0.6)
+	await bot.wait(1.6)
 	bot.log_("in the hands: %s" % [bot.player().inventory.held_item() != null])
 	bot.shot("camcorder_in_hand")
+	await _use()
+	await bot.wait(0.6)
+	bot.shot("files_folders")
 	await _use()
 	await bot.wait(0.6)
 	bot.shot("files_list")
@@ -361,10 +391,11 @@ func chase(s: SteppeStory) -> void:
 		bot.release_all()
 		bot.player().vehicle.speed = 0.0
 		await bot.wait(1.0)
-	await bot.go(marks(THROUGH_THE_CORN.slice(0, 5)), 2.5, false, over, 15.0)
-	if is_instance_valid(s):
-		scenarios._shots_while(s, s.phase, 4.0, "corn")
-	await bot.go(marks(THROUGH_THE_CORN.slice(5)), 2.5, false, over, 15.0)
+	await bot.go(marks(DOWN_TO_THE_CORN), 2.5, false, over, 15.0)
+	var field: Timer = watch_the_field()
+	if is_instance_valid(s) and not over.call():
+		scenarios._shots_while(s, s.phase, 1.0, "corn")
+		await bot.go(along_the_field(4.0), 2.5, false, over, 15.0)
 	timer.queue_free()
 	if film != null:
 		film.queue_free()
@@ -373,8 +404,8 @@ func chase(s: SteppeStory) -> void:
 			SteppeStory.Phase.find_key(s.phase), s.chase.lamps_burst, s.chase.lamp_count(), s.scatter.thrown, s.scatter.dead.size(), s.scatter.shied, bot._where()])
 	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory, 40.0, "the farm level")
 	bot.shot("farm_at_once")
-	await bot.wait(4.0)
-	bot.shot("farm")
+	await to_the_fence()
+	field.queue_free()
 
 
 func _report_chase(s: SteppeStory) -> void:
@@ -482,21 +513,46 @@ func chase_pace() -> void:
 		bot.release_all()
 		await bot.wait_for(over, 15.0, "caught")
 	else:
-		await bot.go(TO_THE_TURN + marks(THROUGH_THE_CORN), 2.5, false, over, 15.0)
+		await bot.go(TO_THE_TURN + marks(DOWN_TO_THE_CORN) + along_the_field(4.0), 2.5, false, over, 15.0)
 	timer.queue_free()
 	bot.log_("PACE %s: over after %.1f s, caught %s" % [bot.until, (Time.get_ticks_msec() - began) / 1000.0, is_instance_valid(s) and bool(s.get(&"_restarting"))])
 
 
+## Every picture that is drawn round the change of level, the last ones before it and the first ones after it, and where the
+## camera was: a single wrong frame shows here.
+func film_the_cut() -> void:
+	const BEFORE: int = 4
+	const AFTER: int = 14
+	var kept: Array[Image] = []
+	var notes: PackedStringArray = []
+	var after: int = 0
+	while after < AFTER:
+		await RenderingServer.frame_post_draw
+		var camera: Camera3D = bot.player().get_viewport().get_camera_3d() if bot.player() != null else null
+		if bot.story() is FarmsteadStory:
+			after += 1
+		kept.append(bot.get_viewport().get_texture().get_image())
+		notes.append("%d %s: camera %s, me %s" % [Engine.get_frames_drawn(), "farm" if after > 0 else "steppe", camera.get_camera_transform().origin if camera != null else Vector3.INF, bot._where()])
+		if after == 0 and kept.size() > BEFORE:
+			kept.pop_front()
+			notes.remove_at(0)
+	for index: int in kept.size():
+		kept[index].save_jpg("%s/film_%02d.jpg" % [bot.out, index], 0.9)
+		bot.log_("FILM %02d %s" % [index, notes[index]])
+
+
 ## The end of the corn and the way onto the farm, W held all the time: the speed and the frames after the cut.
+## `until=stop`: gets off the pedals in the farm's half of the field.
 func farm_cut() -> void:
 	var s: SteppeStory = await jump()
 	# Arrivals still looks whether we are at the start.
 	await bot.wait(4.0)
 	await _at_the_bikes(s)
 	s.phase = SteppeStory.Phase.FIELD
+	s.fog.hand_over(1.0)
 	ChapterDirector.current.expect_next_level(1)
-	var from: Vector3 = bot.marker("path_field_guide_04")
-	var to: Vector3 = bot.marker("path_field_guide_05")
+	var from: Vector3 = bot.marker("path_field_guide_12")
+	var to: Vector3 = bot.marker("path_field_guide_13")
 	var bike: Vehicle = s.thorns.bikes()[0]
 	bike.tyres.set_to(BikeTyres.State.MENDED)
 	bike.rotation.y = PathWalker.yaw_of(to - from)
@@ -507,27 +563,47 @@ func farm_cut() -> void:
 	bot.log_("the bike is at %s, %s, I at %s" % [bike.global_position, bike.driver(), bot._where()])
 	bike.seat(bot.player())
 	await bot.wait(0.2)
-	await bot.go(marks(THROUGH_THE_CORN.slice(8)), 2.5, false, func() -> bool: return not bot.story() is SteppeStory, 15.0)
-	await watch_the_cut()
+	var field: Timer = watch_the_field()
+	film_the_cut()
+	await bot.go(along_the_field(150.0), 2.5, false, func() -> bool: return not bot.story() is SteppeStory, 15.0)
+	if bot.until == "stop":
+		await _stand_in_the_field()
+	else:
+		await watch_the_cut()
 	await to_the_fence()
+	field.queue_free()
+
+
+## Stands on the farm's half of the field until she has the rider, and says how it goes on from there.
+func _stand_in_the_field() -> void:
+	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory and bot.player() != null, 30.0, "the farm level")
+	bot.release_all()
+	await bot.wait_for(func() -> bool: return bot.player() != null and bot.player().is_dead, 40.0, "she has me")
+	bot.shot("taken")
+	bot.log_("TAKEN at %s" % bot._where())
+	await bot.wait_for(func() -> bool: return bot.player() != null and not bot.player().is_dead, 40.0, "back on the feet")
+	await bot.wait(2.0)
+	var hunters: FarmHunters = bot.level().get(&"hunters") as FarmHunters
+	bot.log_("AGAIN at %s, she %s at %s, legs %.1f, phase %s" % [bot._where(), hunters.cow.visible, hunters.cow.global_position, hunters.cow.leg_length, (bot.story() as FarmsteadStory).phase])
+	bot.shot("again")
+	await bot.mount()
 
 
 ## On along the track into the fence of the farm at full speed: the riders fall, get up and one of them speaks.
 func to_the_fence() -> void:
 	var level: Node3D = bot.story().get_parent() as Node3D
-	var way: Array[Vector3] = []
-	for mark: String in ArrivalChase.PATH:
-		var at: Vector3 = SteppeKit.marker(level.get(&"farm") as Node3D, mark)
-		if at.z < bot.player().global_position.z - 3.0:
-			way.append(at)
+	var ride: FieldRide = level.get_node(NodePath(FieldRide.NODE_NAME)) as FieldRide
+	var way: Array = along_the_field(ride.route.project(bot.player().global_position).x + 6.0)
 	way.append(level.get(&"gap_point") as Vector3)
 	var fell: Array[bool] = [false]
 	(level.find_child("GapWalkBikes", true, false) as WalkBikeZone).thrown_off.connect(func(_who: Player) -> void: fell[0] = true)
-	await bot.go(way, 2.0, false, func() -> bool: return fell[0], 40.0)
+	await bot.go(way, 2.0, false, func() -> bool: return fell[0] or bot.player() == null or bot.player().vehicle == null or bot.player().is_dead, 40.0)
 	bot.log_("FENCE fell=%s at %s, vehicle %s" % [fell[0], bot._where(), bot.player().vehicle])
 	for index: int in 8:
 		bot.shot("fence_%d" % index)
 		await bot.wait(0.5)
+	if bot.player() == null:
+		return
 	bot.log_("FENCE up=%s heard %s" % [bot.player().down_left <= 0.0, (bot.story() as FarmsteadStory).narrator.heard.slice(-3)])
 
 
@@ -664,10 +740,9 @@ func net_farm_cut() -> void:
 	var is_host: bool = bot.role == "host"
 	await scenarios._until("S:RIDE", 30.0)
 	await bot.wait(4.0)
-	var from: Vector3 = bot.marker("path_field_guide_04")
-	var to: Vector3 = bot.marker("path_field_guide_05")
+	var from: Vector3 = bot.marker("path_field_guide_12")
+	var to: Vector3 = bot.marker("path_field_guide_13")
 	if is_host:
-		s.phase = SteppeStory.Phase.FIELD
 		ChapterDirector.current.expect_next_level(1)
 		s.friend.halt()
 		var index: int = 0
@@ -685,10 +760,13 @@ func net_farm_cut() -> void:
 		for player: Player in Graybox.players(bot.get_tree()):
 			s.thorns.bikes()[index].seat(player)
 			index += 1
+		s.phase = SteppeStory.Phase.FIELD
+		s.fog.hand_over(1.0)
 	else:
 		await bot.wait(1.0)
 	await bot.wait(1.0)
-	await bot.go(marks(THROUGH_THE_CORN.slice(8)), 2.5, false, func() -> bool: return not bot.story() is SteppeStory, 15.0)
+	var field: Timer = watch_the_field()
+	await bot.go(along_the_field(150.0), 2.5, false, func() -> bool: return not bot.story() is SteppeStory, 15.0)
 	var line: PackedStringArray = []
 	for index: int in 70:
 		bot.key(&"move_forward", true)
@@ -698,6 +776,8 @@ func net_farm_cut() -> void:
 			line.append("%s%.0f/%.1f" % ["" if me.vehicle != null else "OFF ", me.global_position.z, me.vehicle.speed if me.vehicle != null else 0.0])
 	bot.release_all()
 	bot.log_("TOGETHER %s" % ", ".join(line))
+	await to_the_fence()
+	field.queue_free()
 
 
 ## Straight into the steppe, both copies, to the farm.
@@ -741,7 +821,7 @@ func net_death() -> void:
 		bot.release_all()
 		await bot.wait_for(func() -> bool: return Graybox.players(bot.get_tree()).size() < 2, 60.0, "the friend is dead")
 		bot.log_("CHASE after the death: %s" % SteppeChase.Phase.find_key(s.chase.phase))
-		await bot.go(TO_THE_TURN.slice(1) + marks(THROUGH_THE_CORN), 3.0, false, func() -> bool: return bot.story() != s, 15.0)
+		await bot.go(TO_THE_TURN.slice(1) + marks(DOWN_TO_THE_CORN) + along_the_field(4.0), 3.0, false, func() -> bool: return bot.story() != s, 15.0)
 		bot.log_("CHASE at the end: %s, lamps %d" % [SteppeChase.Phase.find_key(s.chase.phase) if is_instance_valid(s) else "-", s.chase.lamps_burst if is_instance_valid(s) else -1])
 	else:
 		bot.release_all()
@@ -796,7 +876,12 @@ func net(s: SteppeStory) -> void:
 			await bot.wait(0.2)
 			if bot._prompt() == RoadClues.PROMPT:
 				await bot.tap(&"interact")
-				break
+				await bot.wait(1.0)
+				if (s.clues.get(&"_camera") as StaticBody3D).collision_layer == 0:
+					break
+				# On a loaded machine a press can come and go between two frames: a player presses again.
+				bot.log_("CAMERA pressed %d times, not taken yet" % (attempt + 1))
+				continue
 			await bot.go([at], 0.9, false, Callable(), 1.0)
 	await scenarios._until("S:TAPE", 40.0)
 	await bot.wait(8.0)
@@ -820,11 +905,11 @@ func net(s: SteppeStory) -> void:
 	await scenarios._until("S:WALK", 15.0)
 	await bot.mount()
 	scenarios._shots_while(s, s.phase, 2.0, "chase")
-	await bot.go(TO_THE_TURN.map(func(at: Vector3) -> Vector3: return at + Vector3(0.0, 0.0, -0.8 if is_host else 1.0)) + marks(THROUGH_THE_CORN), 3.0, false,
+	await bot.go(TO_THE_TURN.map(func(at: Vector3) -> Vector3: return at + Vector3(0.0, 0.0, -0.8 if is_host else 1.0)) + marks(DOWN_TO_THE_CORN) + along_the_field(4.0), 3.0, false,
 		func() -> bool: return bot.story() != s, 15.0)
 	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory, 60.0, "farm on both")
-	await bot.wait(4.0)
 	bot.shot("farm")
+	await to_the_fence()
 
 
 func _tyres(s: SteppeStory) -> Array:

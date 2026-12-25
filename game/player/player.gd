@@ -32,6 +32,8 @@ const MIN_STEP_RISE: float = 0.02
 const STEP_TOLERANCE: float = 0.005
 ## Pushing against a wall slower than this costs no stamina.
 const MIN_SPRINT_SPEED: float = 0.5
+## The walk of somebody who looks at their phone.
+const READING_PACE: float = 0.45
 ## Falling further than this shakes the camera.
 const HARD_LANDING_HEIGHT: float = 2.0
 const LANDING_TRAUMA: float = 0.4
@@ -126,6 +128,10 @@ var _spectated: Player
 ## The beam of the flashlight they carry, and the phone they always have.
 @onready var flashlight: Flashlight = %Flashlight
 @onready var pocket_light: PocketLight = PocketLight.create(self, %Head as Node3D)
+@onready var lighter: PocketLighter = PocketLighter.create(self, %Head as Node3D)
+@onready var animator: CharacterAnimator = %Animator
+## The camcorder of the team while this player carries it.
+@onready var camera_strap: CameraStrap = CameraStrap.create(self)
 ## Looking a thing over before the eyes; only the player at this machine has it, else null.
 var inspect: ItemInspect
 
@@ -293,6 +299,11 @@ func _add_model(is_own: bool) -> void:
 func _show_head_of(other: Player, is_shown: bool) -> void:
 	if is_instance_valid(other):
 		(other.get_node(^"%Animator") as CharacterAnimator).show_head(is_shown)
+
+
+## The eyes of the player at this machine.
+func camera() -> Camera3D:
+	return _camera
 
 
 ## Dies or comes back to life; on every peer.
@@ -566,7 +577,7 @@ func _apply_jump_and_gravity(delta: float) -> void:
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 		return
-	var can_jump: bool = not _stance.is_crouched and not _stamina.is_exhausted and not is_pushing() and down_left <= 0.0
+	var can_jump: bool = not _stance.is_crouched and not _stamina.is_exhausted and not is_pushing() and not pocket_light.is_reading and down_left <= 0.0
 	if can_jump and not input_locked and not feet_locked and Input.is_action_just_pressed(&"jump"):
 		velocity.y = sqrt(2.0 * get_gravity().length() * jump_height)
 		_stamina.spend(jump_stamina_cost)
@@ -603,7 +614,6 @@ func shake(amount: float) -> void:
 func _update_head() -> void:
 	var feet: Vector3 = get_global_transform_interpolated().origin
 	var eyes: Vector3 = feet + Vector3.UP * _stance.eye_height
-	var animator: CharacterAnimator = %Animator as CharacterAnimator
 	var riding: float = animator.eye_weight()
 	if riding > 0.0:
 		# On a bike or in a seat the eyes are the rider's real head, not a standing person's.
@@ -634,7 +644,8 @@ func _update_head() -> void:
 func _wants_to_sprint(input: Vector2) -> bool:
 	if not Input.is_action_pressed(&"sprint") or input.y >= 0.0:
 		return false
-	if _stamina.is_exhausted or _stance.is_crouched or is_pushing():
+	# Nobody runs with a heavy thing in both hands, nor with the eyes on the phone.
+	if _stamina.is_exhausted or _stance.is_crouched or is_pushing() or pocket_light.is_reading or inventory.model.heavy != "":
 		return false
 	var real: Vector3 = get_real_velocity()
 	return Vector2(real.x, real.z).length() > MIN_SPRINT_SPEED
@@ -649,6 +660,8 @@ func _target_velocity(input: Vector2) -> Vector3:
 	var speed: float = crouch_speed if _stance.is_crouched else walk_speed
 	if is_pushing():
 		speed *= BikePush.PACE
+	elif pocket_light.is_reading:
+		speed *= READING_PACE
 	return global_basis * local * speed * inventory.speed_factor() * _stamina.haste_factor()
 
 

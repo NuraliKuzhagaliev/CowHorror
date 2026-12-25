@@ -31,8 +31,12 @@ const WHISTLE_EVERY: Array[float] = [9.0, 13.0, 18.0, 26.0, 40.0]
 const SAFE: Rect2 = Rect2(-12.0, -122.0, 164.0, 137.0)
 const WARNING: Rect2 = Rect2(-24.0, -134.0, 188.0, 158.0)
 ## The field the team rides in through (`FarmHunters.corn_for`): nobody is hers there until they are at the farm.
-const ARRIVAL: Rect2 = Rect2(40.0, 10.0, 72.0, 91.0)
+const ARRIVAL: Array[Rect2] = [Rect2(40.0, 10.0, 72.0, 91.0), Rect2(-40.0, 101.0, 175.0, 339.0)]
 enum Corn { SAFE, WARNING, DEADLY }
+
+
+static func is_on_the_way_in(at: Vector2) -> bool:
+	return ARRIVAL.any(func(part: Rect2) -> bool: return part.has_point(at))
 
 
 static func corn_at(point: Vector3) -> Corn:

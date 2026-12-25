@@ -274,7 +274,10 @@ func _watch_players(passed: float) -> void:
 		if config.is_deadly(at):
 			continue
 		if is_out(at):
-			_return_player(player, MSG_OUT, _safe_spot(player, 0.0))
+			if at.y < config.kill_y:
+				_bring_up(player)
+			else:
+				_return_player(player, MSG_OUT, _safe_spot(player, 0.0))
 		elif zone != null:
 			_return_player(player, MSG_WATER, zone.return_to if zone.has_return_point else _safe_spot(player, 0.0))
 		elif _stuck_inside(player, id, passed) or _stuck_pushing(player, peer, passed):
@@ -283,7 +286,23 @@ func _watch_players(passed: float) -> void:
 			_remember(id, at)
 
 
-func _return_player(player: Player, message_key: String, to: Vector3) -> void:
+## Who fell through the ground sees that it only seemed so (UnderMap) and is told nothing.
+func _bring_up(player: Player) -> void:
+	var peer: int = player.get_multiplayer_authority()
+	if peer == multiplayer.get_unique_id() or multiplayer.get_peers().has(peer):
+		_show_under_map.rpc_id(peer)
+	_return_player(player, MSG_OUT, _safe_spot(player, 0.0), false)
+
+
+@rpc("authority", "call_local", "reliable")
+func _show_under_map() -> void:
+	for node: Node in _mine(&"players"):
+		var player: Player = node as Player
+		if player != null and player.get_multiplayer_authority() == multiplayer.get_unique_id():
+			UnderMap.play(get_parent(), player)
+
+
+func _return_player(player: Player, message_key: String, to: Vector3, is_told: bool = true) -> void:
 	var peer: int = player.get_multiplayer_authority()
 	if peer != multiplayer.get_unique_id() and not multiplayer.get_peers().has(peer):
 		return
@@ -292,7 +311,8 @@ func _return_player(player: Player, message_key: String, to: Vector3) -> void:
 	_embedded.erase(player.get_instance_id())
 	Arrivals.moved(player, to)
 	player.respawn.rpc_id(peer, to)
-	player.show_message(message_key)
+	if is_told:
+		player.show_message(message_key)
 	returned.emit(player, message_key)
 
 
