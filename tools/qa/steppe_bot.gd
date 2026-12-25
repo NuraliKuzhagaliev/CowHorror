@@ -725,7 +725,13 @@ func net(s: SteppeStory) -> void:
 	await scenarios._until("S:TAPE", 40.0)
 	await bot.wait(8.0)
 	bot.shot("tape")
-	await scenarios._until("S:AFTER", 90.0)
+	await scenarios._until("S:PHONE", 90.0)
+	if not is_host:
+		await bot.wait(9.0)
+		await bot.tap_key(scenarios._key_of(&"phone"))
+		await bot.wait(0.6)
+		bot.shot("no_signal")
+	await scenarios._until("S:AFTER", 60.0)
 	bot.log_("REEL %d frames" % ArmanReel.count(ArmanReel.BEHIND_THE_TREE))
 	await bot.wait(2.0)
 	await bot.go(marks(["marker_friend_path_03", "marker_slide_bottom_04", "marker_climb_up_04", "marker_slide_down_04", "marker_group_wait"]), 1.8, true,

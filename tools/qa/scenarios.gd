@@ -607,7 +607,7 @@ func net() -> void:
 	await _lobby()
 	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside on both")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	await bot.wait(7.0 if bot.role == "host" else 9.0)
+	await _first_scene()
 	bot.shot("start")
 	await bot.mount()
 	await _until("R:RIDE", 60.0)
@@ -622,6 +622,15 @@ func net() -> void:
 		bot.main.call(&"_go_to_level", 13)
 	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe on both")
 	await _steppe().net(bot.story())
+
+
+## Two copies: the talk under the bridge holds the feet of both until it is over.
+func _first_scene() -> void:
+	await bot.wait_for(func() -> bool: return bot.player().feet_locked, 40.0, "the first scene")
+	await bot.wait(4.0)
+	bot.shot("intro")
+	await bot.wait_for(func() -> bool: return not bot.player().feet_locked, 150.0, "feet free")
+	await bot.wait(1.0 if bot.role == "host" else 2.0)
 
 
 ## The host leaves in the middle: what is left for the client?
@@ -974,7 +983,7 @@ func net_bench() -> void:
 	await _lobby()
 	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside on both")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	await bot.wait(5.0 if bot.role == "host" else 7.0)
+	await _first_scene()
 	await bot.mount()
 	await _until("R:RIDE", 60.0)
 	var ride: RiversideStory = bot.story() as RiversideStory
