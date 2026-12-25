@@ -99,6 +99,24 @@ func test_the_phone_and_the_camera_are_never_out_together() -> void:
 	assert_false(_player.camera_strap.is_out())
 
 
+func test_something_heavy_takes_the_hands_from_it() -> void:
+	await _up()
+	var heavy: WorldItem = ITEM.instantiate() as WorldItem
+	heavy.name = "Heavy"
+	heavy.data = ItemCatalog.data(&"car_battery")
+	_place.add_child(heavy)
+	await wait_physics_frames(2)
+	_player.inventory.pick_up(heavy)
+	await wait_process_frames(3)
+	assert_false(_player.camera_strap.is_out())
+	assert_false(_player.camera_strap.is_raised)
+	assert_eq(_player.fov_override, 0.0, "the view is their own again")
+	_player.camera_strap.raise()
+	await wait_seconds(0.3)
+	assert_false(_player.camera_strap.is_raised, "both hands are taken")
+	assert_eq(_player.camera_strap.camera(), _camera, "it hangs on the strap meanwhile")
+
+
 func test_a_friend_in_front_gets_it_where_it_is_calm() -> void:
 	await _up()
 	_friend.global_position = Vector3(0.0, 0.0, 6.0)

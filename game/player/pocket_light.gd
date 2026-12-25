@@ -72,7 +72,7 @@ func _process(delta: float) -> void:
 	lift = move_toward(lift, 1.0 if is_reading else 0.0, delta / PhonePose.SECONDS)
 	if kind == Kind.NONE:
 		return
-	if is_multiplayer_authority() and player.flashlight.locked_off:
+	if is_multiplayer_authority() and (player.flashlight.locked_off or player.flashlight.has_no_hand()):
 		shine(Kind.NONE)
 
 
@@ -102,10 +102,12 @@ func is_shining() -> bool:
 
 ## Owner: the phone before the face, or away into the pocket.
 func read(on: bool) -> void:
-	if on:
-		_take_phone(true)
-	else:
+	if not on:
 		shine(Kind.NONE)
+	elif player.flashlight.has_no_hand():
+		player.show_message(Flashlight.MSG_BOTH_HANDS)
+	else:
+		_take_phone(true)
 
 
 ## Owner: the lamp of the phone that is out.
@@ -130,6 +132,9 @@ func _take_phone(to_read: bool) -> void:
 
 ## Owner: lights this one, or puts it out when it burns.
 func toggle(wanted: Kind) -> void:
+	if kind != wanted and player.flashlight.has_no_hand():
+		player.show_message(Flashlight.MSG_BOTH_HANDS)
+		return
 	shine(Kind.NONE if kind == wanted else wanted)
 
 
@@ -139,7 +144,7 @@ func shine(wanted: Kind) -> void:
 
 
 func _shine(wanted: Kind, to_read: bool) -> void:
-	var next: Kind = Kind.NONE if player.flashlight.locked_off else wanted
+	var next: Kind = Kind.NONE if player.flashlight.locked_off or player.flashlight.has_no_hand() else wanted
 	if next == Kind.LIGHTER and not player.lighter.has_gas():
 		next = Kind.NONE
 	_after_camera = false
@@ -162,9 +167,9 @@ func _shine(wanted: Kind, to_read: bool) -> void:
 func _apply_kind(value: int, reads: bool, lamp: bool) -> void:
 	var before: Kind = kind
 	kind = value as Kind if IDS.has(value) else Kind.NONE
-	# The lighter lights it when a strike catches.
 	is_reading = reads and kind == Kind.PHONE
 	is_lamp_on = lamp
+	# The lighter lights it when a strike catches.
 	visible = kind == Kind.PHONE and is_lamp_on
 	if kind != Kind.NONE:
 		light_color = COLOURS[kind]

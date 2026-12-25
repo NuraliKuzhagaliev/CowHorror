@@ -74,6 +74,16 @@ func test_whoever_reads_walks_slowly_and_does_not_run() -> void:
 	assert_almost_eq(_player._target_velocity(Vector2.UP).length(), walk, 0.01)
 
 
+func test_nobody_reads_with_something_heavy_in_both_hands() -> void:
+	_player.pocket_light.read(true)
+	_player.inventory.model.heavy = "Canister"
+	_player.pocket_light._process(0.02)
+	assert_eq(_player.pocket_light.kind, PocketLight.Kind.NONE)
+	_player.pocket_light.read(true)
+	assert_false(_player.pocket_light.is_reading)
+	_player.inventory.model.heavy = ""
+
+
 func test_which_keys_are_the_phones() -> void:
 	var event: InputEventKey = InputEventKey.new()
 	for pair: Array in [[KEY_7, &"7"], [KEY_KP_3, &"3"], [KEY_UP, &"up"], [KEY_ENTER, &"ok"], [KEY_BACKSPACE, &"soft_r"], [KEY_W, &""], [KEY_ESCAPE, &""]]:
