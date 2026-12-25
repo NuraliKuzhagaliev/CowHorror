@@ -72,10 +72,10 @@ def _ffmpeg(args: list[str], data: bytes | None = None) -> bytes:
     return subprocess.run(["ffmpeg", "-v", "error", "-y", *args], input=data, capture_output=True, check=True).stdout
 
 
-def generate(raw: Path) -> None:
+def generate(raw: Path, takes: list[Take] = TAKES) -> None:
     key = os.environ["ELEVENLABS_API_KEY"]
     raw.mkdir(parents=True, exist_ok=True)
-    for take in TAKES:
+    for take in takes:
         target = raw / f"{take.name}.mp3"
         if target.exists():
             continue
@@ -111,8 +111,8 @@ def _lufs(path: Path) -> float:
     return max(momentary)
 
 
-def cut(raw: Path) -> None:
-    for take in TAKES:
+def cut(raw: Path, takes: list[Take] = TAKES) -> None:
+    for take in takes:
         data = _ffmpeg(["-i", str(raw / f"{take.name}.mp3"), "-ac", "1", "-ar", str(RATE), "-f", "f32le", "-"])
         sound = np.frombuffer(data, np.float32).copy()
         pieces = _pieces(sound, take)
