@@ -13,6 +13,14 @@ const VIEWS: Dictionary[String, Dictionary] = {
 		"yard_gate_far": [Vector3(112.0, 1.65, -66.0), Vector3(140.0, 2.0, -70.0)],
 		"yard_living": [Vector3(58.0, 2.2, -41.5), Vector3(54.0, 2.1, -37.0)],
 	},
+	"loot": {
+		"loot_fridge": [Vector3(63.8, 2.1, -46.4), Vector3(65.5, 1.3, -47.2)],
+		"loot_buffet": [Vector3(54.4, 2.2, -54.4), Vector3(52.5, 1.4, -54.8)],
+		"loot_nightstand": [Vector3(63.5, 4.9, -43.4), Vector3(62.8, 4.0, -43.6)],
+		"loot_garage": [Vector3(95.8, 1.7, -68.8), Vector3(96.4, 1.3, -67.0)],
+		"loot_hangar": [Vector3(114.4, 1.7, -8.4), Vector3(114.7, 1.3, -6.6)],
+		"loot_cowshed": [Vector3(42.6, 1.6, -6.6), Vector3(43.0, 0.7, -5.2)],
+	},
 	"gate": {"gate": [Vector3(131.0, 1.65, -68.5), Vector3(140.0, 2.0, -70.0)]},
 }
 
@@ -63,6 +71,16 @@ func _also_gate() -> void:
 		gate._apply_hits(hit + 1, true)
 		await _wait(0.8)
 		await _shot("gate_hit_%d" % (hit + 1), VIEWS["gate"]["gate"][0], VIEWS["gate"]["gate"][1])
+
+
+## The same furniture with everything open.
+func _also_loot() -> void:
+	var furniture: Openables = _level.get(&"furniture") as Openables
+	for part: Openables.Part in furniture.parts:
+		furniture.set_open(part, true)
+	await _wait(0.8)
+	for shot: String in VIEWS["loot"]:
+		await _shot(shot + "_open", VIEWS["loot"][shot][0], VIEWS["loot"][shot][1])
 
 
 func _wait(seconds: float) -> void:

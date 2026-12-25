@@ -29,15 +29,21 @@ const TRACK_WALL_HEIGHT: float = 14.0
 const TRACK_WALL_THICK: float = 0.4
 ## Hiding places of the map: marker -> which way one looks out (degrees) and how deep the place is.
 const HIDES: Dictionary[String, Vector2] = {
-	"hide_barn_sacks": Vector2(90.0, 0.9), "hide_bedroom_wardrobe": Vector2(90.0, 0.9), "hide_closet": Vector2(90.0, 0.9),
+	"hide_barn_sacks": Vector2(90.0, 0.9), "hide_bedroom_wardrobe": Vector2(90.0, 0.5), "hide_closet": Vector2(90.0, 0.9),
 	"hide_combine": Vector2(90.0, 0.9), "hide_cowshed_stall": Vector2(270.0, 0.9), "hide_garage_shelf": Vector2(270.0, 0.9),
 	"hide_hayloft": Vector2(270.0, 0.9), "hide_haystack": Vector2(90.0, 0.9), "hide_pantry": Vector2(180.0, 0.9),
 	"hide_ruined_room": Vector2(225.0, 0.9), "hide_silo": Vector2(180.0, 1.3), "hide_slaughter": Vector2(270.0, 0.9),
-	"hide_under_stairs": Vector2(270.0, 0.9), "hide_drying_sheets": Vector2(180.0, 0.9), "hide_grandpa_wardrobe": Vector2(270.0, 0.9),
+	"hide_under_stairs": Vector2(270.0, 0.9), "hide_drying_sheets": Vector2(180.0, 0.9), "hide_grandpa_wardrobe": Vector2(90.0, 0.5),
 	"hide_hangar_bales": Vector2(180.0, 0.9), "hide_hangar_catwalk_end": Vector2(90.0, 0.9), "hide_hangar_tank": Vector2(0.0, 0.9),
-	"hide_hangar_tyres": Vector2(270.0, 0.9), "hide_hangar_under_truck": Vector2(180.0, 0.9), "hide_nw_wardrobe": Vector2(270.0, 0.9),
+	"hide_hangar_tyres": Vector2(270.0, 0.9), "hide_hangar_under_truck": Vector2(180.0, 0.9), "hide_nw_wardrobe": Vector2(90.0, 0.5),
 	"hide_summer_kitchen_table": Vector2(180.0, 0.9), "hide_under_back_stair": Vector2(270.0, 0.9),
 }
+## The wardrobes one can stand in: their doors close behind whoever hides there. The one on the landing has no mark.
+const WARDROBES: Dictionary[String, String] = {
+	"hide_bedroom_wardrobe": "house_bedroom_wardrobe", "hide_grandpa_wardrobe": "house_grandpa_wardrobe",
+	"hide_nw_wardrobe": "house_nw_wardrobe",
+}
+const LANDING_WARDROBE: Vector3 = Vector3(52.5, 3.6, -35.35)
 ## The parts of the truck: the item and the artist's place for it, one word for both (`part_spawn_<word>_01`; `_02` is
 ## the other place he drew for it).
 const PARTS: Dictionary[String, String] = {
@@ -70,6 +76,8 @@ var narrator: StoryNarrator
 var pickup: FarmPickup
 var hunters: FarmHunters
 var cages: FarmCages
+## Wardrobes, drawers, lids and fridges.
+var furniture: Openables
 var carry: FarmCarry
 var walk: SackWalk
 var heads: CarcassHeads
@@ -107,6 +115,7 @@ func _ready() -> void:
 	_build_parts()
 	gate = YardGate.create(self, farm)
 	garage_gate = GarageGate.create(self, farm)
+	furniture = Openables.create(self, farm)
 	_build_hides()
 	_build_body_of_the_friend()
 	hunters = FarmHunters.create(self, farm, FarmPickup.AT)
@@ -116,7 +125,7 @@ func _ready() -> void:
 	heads = CarcassHeads.create(self, farm)
 	crows = FarmCrows.create(self, farm)
 	_build_spare_flashlights()
-	FarmSupplies.create(self)
+	FarmSupplies.create(self, furniture)
 	walk = SackWalk.new()
 	walk.name = "SackWalk"
 	add_child(walk)
@@ -250,17 +259,24 @@ func _build_spare_flashlights() -> void:
 		(load(SPARES) as GDScript).call(&"create", self, FarmsteadKit.spare_flashlights(farm))
 
 
-## The chained gate: the truck goes through it. It falls outwards (+X), so its own X runs along the fence.
 func _build_hides() -> void:
 	for mark: String in HIDES:
-		var spot: HideSpot = HideSpot.new()
-		spot.name = mark.to_pascal_case()
-		spot.bare = true
-		spot.size = Vector3(0.9, 1.7, HIDES[mark].y)
-		spot.position = SteppeKit.marker(farm, mark)
-		spot.rotation_degrees.y = HIDES[mark].x
-		Graybox.add_interactable(spot)
-		add_child(spot)
+		var spot: HideSpot = _hide(mark, SteppeKit.marker(farm, mark), HIDES[mark])
+		if WARDROBES.has(mark):
+			furniture.shelter(spot, WARDROBES[mark])
+	furniture.shelter(_hide("hide_landing_wardrobe", LANDING_WARDROBE, Vector2(270.0, 0.5)), "house_landing_wardrobe")
+
+
+func _hide(called: String, at: Vector3, way: Vector2) -> HideSpot:
+	var spot: HideSpot = HideSpot.new()
+	spot.name = called.to_pascal_case()
+	spot.bare = true
+	spot.size = Vector3(0.9, 1.7, way.y)
+	spot.position = at
+	spot.rotation_degrees.y = way.x
+	Graybox.add_interactable(spot)
+	add_child(spot)
+	return spot
 
 
 ## Arman, dead, lying in the barn where the artist laid his body under the sackcloth (the owner, 2026-12-22: no cloth,
