@@ -67,10 +67,19 @@ func host(port: int = DEFAULT_PORT) -> Error:
 	return error
 
 
-## Hosts on a Steam lobby we have just created.
-func host_steam(lobby_id: int) -> Error:
+## A Steam session has the shape of a direct one: every guest is connected to the host alone, who passes on what the guests
+## say to each other. (`host_with_lobby` and `connect_to_lobby` also connect the guests with each other; nobody lets such a
+## peer in (JoinHandshake), so two guests lost the game together when the time for that was up.)
+static func _steam_peer() -> SteamMultiplayerPeer:
 	var peer: SteamMultiplayerPeer = SteamMultiplayerPeer.new()
-	var error: Error = peer.host_with_lobby(lobby_id) as Error
+	peer.server_relay = true
+	return peer
+
+
+## Hosts for the Steam lobby we have just created: its members find us as its owner.
+func host_steam() -> Error:
+	var peer: SteamMultiplayerPeer = _steam_peer()
+	var error: Error = peer.create_host(0) as Error
 	if error == OK:
 		_start_hosting(peer)
 	return error
@@ -78,8 +87,11 @@ func host_steam(lobby_id: int) -> Error:
 
 ## Connects to the owner of a Steam lobby we have just joined.
 func join_steam(lobby_id: int) -> Error:
-	var peer: SteamMultiplayerPeer = SteamMultiplayerPeer.new()
-	var error: Error = peer.connect_to_lobby(lobby_id) as Error
+	var owner_id: int = Steam.getLobbyOwner(lobby_id)
+	if owner_id == 0:
+		return ERR_CANT_CONNECT
+	var peer: SteamMultiplayerPeer = _steam_peer()
+	var error: Error = peer.create_client(owner_id, 0) as Error
 	if error == OK:
 		_reset()
 		multiplayer.multiplayer_peer = peer

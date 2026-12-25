@@ -265,8 +265,8 @@ func _host_steam() -> void:
 	Net.steam.create_lobby()
 
 
-func _on_lobby_created(lobby_id: int) -> void:
-	var error: Error = Net.host_steam(lobby_id)
+func _on_lobby_created(_lobby_id: int) -> void:
+	var error: Error = Net.host_steam()
 	if error != OK:
 		_drop_to_solo("MSG_HOST_FAILED")
 		return
