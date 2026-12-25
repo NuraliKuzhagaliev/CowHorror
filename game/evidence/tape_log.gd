@@ -40,8 +40,9 @@ const MSG_HINT_CLOSER: String = "TAPE_HINT_CLOSER"
 const MSG_NOT_HELD: String = "TAPE_MSG_NOT_HELD"
 const MSG_NIGHT_RESTS: String = "CAM_MSG_NIGHT_RESTS"
 ## There is no button for recording: raised, the camcorder films by itself while something worth it is in the picture or
-## the story says so (`mark_moment`), and this long after.
+## the level says that the moment matters (PlaceRules `is_big_moment`), and this long after.
 const FILMS_ON: float = 2.5
+const MONSTER_REACH: float = 45.0
 
 static var current: TapeLog
 
@@ -69,8 +70,6 @@ var _wired: ChapterDirector
 ## Host: false only in tests of single recordings.
 var films_by_itself: bool = true
 var _by_itself: bool = false
-## Host: the moments of the story that go on now.
-var _moments: Dictionary[StringName, bool] = {}
 var _worth_clock: float = 0.0
 
 # ---- owner state
@@ -595,14 +594,6 @@ func host_restore_camera(saved: Variant) -> void:
 	_send_camera()
 
 
-## Host: an important moment of the story begins or is over: a raised camcorder records it whatever is in the picture.
-func mark_moment(id: StringName, on: bool) -> void:
-	if on:
-		_moments[id] = true
-	else:
-		_moments.erase(id)
-
-
 ## Host, five times a second: starts and ends the recordings nobody has to press for.
 func _film_by_itself() -> void:
 	if not films_by_itself:
@@ -629,15 +620,28 @@ func _who_looks_through() -> int:
 
 
 func _is_worth_it(peer: int) -> bool:
-	if not _moments.is_empty():
-		return true
 	var player: Player = player_of(peer)
+	if PlaceRules.ask(player, &"is_big_moment", false) or _sees_a_monster(player):
+		return true
 	var found: Dictionary[int, Dictionary] = TapeSampler.sample(get_tree(), player.view_transform(), {
 		"hfov": ClipScorer.hfov(ClipScorer.CAMCORDER_HFOV, camera.zoom()), "zoom": camera.zoom(), "night": camera.night_shot,
 		"phone": false, "omega": 0.0, "walking": false, "vehicle": player.vehicle != null, "exclude": [player.get_rid()],
 		"now": Time.get_ticks_msec() / 1000.0,
 	})
 	return found.values().any(func(entry: Dictionary) -> bool: return float(entry["q"]) > 0.0)
+
+
+## One of them is there to see, near enough and in the picture.
+func _sees_a_monster(player: Player) -> bool:
+	var view: Transform3D = player.view_transform()
+	for node: Node in get_tree().get_nodes_in_group(&"monsters"):
+		var monster: Node3D = node as Node3D
+		if monster == null or not monster.is_visible_in_tree():
+			continue
+		var to: Vector3 = monster.global_position + Vector3.UP - view.origin
+		if to.length() < MONSTER_REACH and (-view.basis.z).angle_to(to) < deg_to_rad(ClipScorer.CAMCORDER_HFOV * 0.5):
+			return true
+	return false
 
 
 ## A full tape loses its poorest clip; Arman's stay.

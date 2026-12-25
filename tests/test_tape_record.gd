@@ -387,10 +387,12 @@ func test_it_records_by_itself_while_the_cow_is_in_the_picture() -> void:
 	_tick(20)
 	assert_false(_log.is_recording(), "nothing there any more")
 	assert_eq(_log.clips().size(), 1)
-	_log.mark_moment(&"scream", true)
+	var monster: Node3D = Node3D.new()
+	monster.add_to_group(&"monsters")
+	_lab.world.add_child(monster)
+	monster.global_position = _player.global_position - _player.global_basis.z * 12.0
 	_tick(3)
-	assert_true(_log.is_recording(), "the story says it matters, whatever is in the picture")
-	_log.mark_moment(&"scream", false)
+	assert_true(_log.is_recording(), "one of them stands there")
 	_log.host_view(1, false)
 	assert_false(_log.is_recording(), "lowered: it ends at once")
 

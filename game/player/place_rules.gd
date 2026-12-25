@@ -3,6 +3,7 @@ extends RefCounted
 ## What a level says about the place a player is in. A level answers by having a method of that name:
 ##   has_phone_signal() -> bool   the phone finds a network here
 ##   is_calm() -> bool            there is time to hand things over: nobody hunts the team
+##   is_big_moment() -> bool      the story is at a turn: a raised camcorder records it whatever is in the picture
 
 ## Without a word of the level, a monster on stage this close to a player means there is no peace.
 const HUNT_DISTANCE: float = 60.0
