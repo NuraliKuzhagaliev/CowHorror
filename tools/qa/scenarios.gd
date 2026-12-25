@@ -184,6 +184,7 @@ func _over_the_bridge(ride: RiversideStory, from: int = 1) -> void:
 	for i: int in 5:
 		await bot.wait(0.6)
 		bot.shot("bridge_falls")
+	await bot.go([ride.friend.global_position], 2.5, false, Callable(), 8.0)
 	for index: int in 5:
 		bot.look_at_point(ride.friend.global_position + Vector3.UP * 1.3)
 		await bot.wait(3.0)

@@ -19,7 +19,7 @@ static func create(level: Node, at: Vector3, reader: Vector3) -> RoadSign:
 	made.name = "RoadSign"
 	level.add_child(made)
 	made.global_position = at
-	made.rotation = Vector3(0.0, PathWalker.yaw_of(reader - at), LEAN)
+	made.rotation = Vector3(0.0, atan2(reader.x - at.x, reader.z - at.z), LEAN)
 	return made
 
 
