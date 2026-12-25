@@ -11,6 +11,7 @@ const BIKE_PUMP: StringName = &"bike_pump"
 const FLASHLIGHT: StringName = &"flashlight"
 const WATER: StringName = &"water"
 const BAR: StringName = &"chocolate"
+const KURT: StringName = &"kurt"
 const ENERGY: StringName = &"energy_drink"
 const DOG_FOOD: StringName = &"dog_food"
 const CAMERA: StringName = &"camcorder"
@@ -24,7 +25,7 @@ const ALWAYS_CARRIED: Array[StringName] = [PHONE, LIGHTER]
 ## What a player still carries when a level ends goes on into the next one with them (ShopService). The camcorder and
 ## the flare pistol are in the chapters' own kits.
 const CARRIED_ON: Array[StringName] = [
-	&"soda", BAR, ENERGY, &"battery", &"firecrackers", DOG_FOOD, &"hand_flare", &"seeds", TAPE, WATER, FLASHLIGHT,
+	&"soda", BAR, ENERGY, &"battery", &"firecrackers", DOG_FOOD, &"hand_flare", &"seeds", TAPE, WATER, FLASHLIGHT, KURT,
 ]
 
 

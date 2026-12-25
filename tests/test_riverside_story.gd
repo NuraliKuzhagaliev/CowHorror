@@ -49,7 +49,8 @@ func test_his_ways_go_through_no_wall() -> void:
 		for index: int in way.size() - 1:
 			var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
 				way[index] + Vector3.UP * 0.9, way[index + 1] + Vector3.UP * 0.9, 1)
-			query.exclude = [_player.get_rid(), (_story.friend.get_node(^"Solid") as AnimatableBody3D).get_rid()]
+			# The gate behind the counter opens before the cashier only.
+			query.exclude = [_player.get_rid(), (_story.friend.get_node(^"Solid") as AnimatableBody3D).get_rid()] + _staff_gate()
 			var hit: Dictionary = space.intersect_ray(query)
 			if not hit.is_empty():
 				hits.append("%s %s" % [hit["position"], (hit["collider"] as Node).name])
@@ -103,11 +104,15 @@ func test_the_ride_the_station_and_the_scare() -> void:
 	await _wait_for(RiversideStory.Phase.INSIDE, 25.0)
 	assert_eq(_story.phase, RiversideStory.Phase.INSIDE)
 	assert_true(RiversideStory.is_in_toilet(_story.friend.global_position), "he is in the toilet")
-	assert_true(door.is_locked and not door.is_open, "the players cannot get in")
+	assert_true(door.is_locked, "nobody can open it further")
+	await wait_seconds(Door.OPEN_SECONDS + 0.1)
+	assert_almost_eq(absf(angle_difference(door.rotation.y, door._closed_angle)), Door.OPEN_ANGLE * RiversideStory.WC_AJAR, 0.02, "ajar")
+	assert_eq(_story.claws.state, ToiletScare.State.REACHING)
 	await _wait_for(RiversideStory.Phase.CHECK, 20.0)
 	var out: Vector3 = RiversideKit.to_world(RiversideStory.WAY_IN[RiversideStory.AT_DOOR_INDEX])
 	assert_lt(_story.friend.global_position.distance_to(out), 2.6, "he stops right outside the door")
 	assert_false(RiversideStory.is_in_toilet(_story.friend.global_position), "he ran out")
+	assert_eq(_story.claws.state, ToiletScare.State.AWAY, "nothing is left in the window")
 	assert_true(door.is_open and not door.is_locked, "he leaves the door standing open")
 	var bikes: Vector3 = RiversideKit.to_world(RiversideStory.PARKING)
 	assert_gt(_story.friend.global_position.distance_to(bikes), 4.0, "he does not run to his bike")
@@ -162,6 +167,14 @@ func test_he_goes_round_a_player_in_his_way() -> void:
 	_player.set_physics_process(true)
 	_story.set_physics_process(true)
 	assert_gt(nearest, 0.65, "closest their middles came, metres")
+
+
+func _staff_gate() -> Array[RID]:
+	var bodies: Array[RID] = []
+	for body: Node in _level.find_children("*", "CollisionObject3D", true, false):
+		if String(_level.get_path_to(body)).contains("azs_gate_staff"):
+			bodies.append((body as CollisionObject3D).get_rid())
+	return bodies
 
 
 ## Nobody is brought into the air beside the narrow deck, wherever the one they are put beside looks (the review of

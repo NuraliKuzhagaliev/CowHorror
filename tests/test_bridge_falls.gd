@@ -69,11 +69,12 @@ func _run_off(seconds: float, hop: bool = false) -> float:
 
 
 func test_whoever_runs_off_the_bridge_dies() -> void:
+	# Concrete parapets stand along the sides; pieces of them are missing.
 	var places: Dictionary[String, Array] = {
 		"near deck, left": [Vector3(1502.0, 10.6, -44.0), Vector3(1495.0, 10.6, -44.0)],
-		"near deck, right": [Vector3(1508.5, 10.6, -44.0), Vector3(1516.0, 10.6, -44.0)],
+		"near deck, right": [Vector3(1504.0, 10.9, -41.9), Vector3(1516.0, 10.9, -40.4)],
 		"narrow edge, right": [Vector3(1504.4, 11.0, -9.7), Vector3(1512.0, 11.0, -9.7)],
-		"far span, left": [Vector3(1499.6, 8.0, 5.0), Vector3(1490.0, 8.0, 5.0)],
+		"far span, left": [Vector3(1499.6, 8.0, 2.4), Vector3(1490.0, 8.0, 1.1)],
 		"far span, back": [Vector3(1500.5, 8.0, 4.0), Vector3(1508.0, 8.0, -6.0)],
 	}
 	for place: String in places:

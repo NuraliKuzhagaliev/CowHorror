@@ -30,8 +30,16 @@ var _haste: float = 0.0
 var _haste_left: float = 0.0
 var _thrift: float = 0.0
 var _thrift_left: float = 0.0
+## Kurt keeps the mouth dry and shut (ItemData.hush). The host keeps it too, on its copy of the player: it decides how
+## far a gasp is heard.
+var _hush: float = 0.0
+var _hush_left: float = 0.0
 var _since_last_use: float = 0.0
 var _running: bool = false
+
+
+func _process(delta: float) -> void:
+	_hush_left = maxf(_hush_left - delta, 0.0)
 
 
 ## Advances time by delta seconds. is_draining is true while the player sprints.
@@ -82,6 +90,19 @@ func feed(haste: float, haste_seconds: float, thrift: float, thrift_seconds: flo
 func forget_snacks() -> void:
 	_haste_left = 0.0
 	_thrift_left = 0.0
+	_hush_left = 0.0
+
+
+## The breath is this share quieter for so many seconds. The same again starts the time anew.
+func quieten(share: float, seconds: float) -> void:
+	if share > 0.0 and seconds > 0.0 and is_finite(share) and is_finite(seconds):
+		_hush = minf(share, 1.0)
+		_hush_left = seconds
+
+
+## How loud the breathing is, and how far it is heard, against the usual (1).
+func breath_factor() -> float:
+	return 1.0 - _hush if _hush_left > 0.0 else 1.0
 
 
 func haste_factor() -> float:

@@ -63,7 +63,7 @@ func _process(_delta: float) -> void:
 		_stop_all()
 		return
 	_pick_voice()
-	var level: Vector2 = levels(effort)
+	var level: Vector2 = levels(effort) + Vector2.ONE * linear_to_db(maxf(stamina.breath_factor(), 0.01))
 	volume_db = level.x
 	_gasp.volume_db = level.y
 	if not playing:
