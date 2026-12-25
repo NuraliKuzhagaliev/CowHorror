@@ -91,7 +91,7 @@ var parts: Dictionary[String, WorldItem] = {}
 func _ready() -> void:
 	FarmsteadScenes.register()
 	farm = FarmsteadKit.place(self)
-	# Deep in the corn, some 90 m before the fence: the end of the steppe.
+	# Some 90 m before the fence, where the field of the steppe ends: whoever begins the chapter here stands there.
 	spawn_point = SteppeKit.marker(farm, "spawn_farm") + Vector3.UP * 0.3
 	var cloth: Material = (farm.find_child("prop_friend_body_covered", true, false) as MeshInstance3D).get_active_material(0)
 	_build_slabs()
@@ -99,7 +99,9 @@ func _ready() -> void:
 	_build_door_step()
 	fence = FarmFence.create(self, farm)
 	_build_bikes()
-	SteppeNight.build(self)
+	SteppeNight.build(self, SteppeNight.HEADING - FieldJoin.HALF_TURN)
+	FieldJoin.add_steppe(self, farm)
+	FarmAhead.create(self, farm, Transform3D.IDENTITY)
 	narrator = StoryNarrator.new()
 	narrator.name = "Narrator"
 	add_child(narrator)
@@ -305,7 +307,7 @@ func _build_bikes() -> void:
 func _build_first_checkpoint() -> void:
 	var point: GatedCheckpoint = GatedCheckpoint.new()
 	point.name = "Checkpoint0"
-	point.checkpoint_id = "cp2_0"
+	point.checkpoint_id = FarmsteadStory.FIRST_CHECKPOINT
 	point.level_index = FarmsteadStory.LEVEL_INDEX
 	point.size = Vector3(7.0, 2.0, 5.0)
 	point.position = spawn_point

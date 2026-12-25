@@ -119,8 +119,10 @@ func complete_chapter(expected_chapter: int = 0, seamless: bool = false) -> void
 	_busy_until_msec = Time.get_ticks_msec() + cooldown_msec
 	if CheckpointService.current != null:
 		CheckpointService.current.last = {}
-	# The finished chapter's checkpoint must not come back with Continue (the real save only, as for an ending).
-	_forget_saved_file()
+	# The finished chapter's checkpoint must not come back with Continue (the real save only, as for an ending). A change
+	# under way in the field has no checkpoint of its own yet: until there is one, Continue still finds the last.
+	if not seamless:
+		_forget_saved_file()
 	if chapter >= Chapters.count():
 		finish_game()
 		return

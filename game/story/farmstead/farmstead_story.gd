@@ -21,6 +21,8 @@ const OBJECTIVES: Dictionary[Phase, String] = {
 	Phase.ARRIVE: "F2_OBJ_IN", Phase.LOOK: "F2_OBJ_LOOK", Phase.MEETING: "F2_OBJ_TRUCK", Phase.SEARCH: "F2_OBJ_TRUCK",
 	Phase.BASEMENT: "F2_OBJ_OUT", Phase.KEY: "F2_OBJ_KEY", Phase.START: "N2_OBJ_START", Phase.ESCAPE: "F2_OBJ_GATE",
 }
+## The one at the end of the field, where the track to the fence begins.
+const FIRST_CHECKPOINT: String = "cp2_0"
 ## The key of the last checkpoint, before the drive out.
 ## A number, so that the point in the corn (cp2_0) never replaces it.
 const CP_START: String = "cp2_6"
@@ -194,10 +196,22 @@ func _on_thrown_off(player: Player) -> void:
 
 
 func _arrive(team: Array[Player]) -> void:
+	_mind_the_first_checkpoint(team)
 	for player: Player in team:
 		if player.global_position.z < YARD_Z:
 			_enter(Phase.LOOK)
 			return
+
+
+## Whoever comes riding out of the steppe's field does not stand on the first checkpoint: it counts as soon as one is level
+## with it, wherever on the track.
+func _mind_the_first_checkpoint(team: Array[Player]) -> void:
+	var service: CheckpointService = CheckpointService.current
+	if service == null or not service.last.is_empty():
+		return
+	var spawn: Vector3 = _level.get(&"spawn_point")
+	if team.any(func(player: Player) -> bool: return not player.is_dead and player.global_position.z <= spawn.z):
+		service.reach(_level, FIRST_CHECKPOINT, spawn, LEVEL_INDEX)
 
 
 ## She is gone into the corn, and her bell says that there is no way back.

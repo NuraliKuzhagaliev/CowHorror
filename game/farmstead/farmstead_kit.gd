@@ -84,14 +84,17 @@ static func prepare() -> void:
 	await tree.process_frame
 	# Its model and sounds are read from the disk the first time.
 	PickupTruck.make().free()
+	await tree.process_frame
 	if mine != _makings:
 		holder.free()
 		return
+	FieldJoin.prepare()
 	_ready_made = holder
 
 
 static func forget() -> void:
 	_makings += 1
+	FieldJoin.forget()
 	if is_instance_valid(_ready_made):
 		_ready_made.free()
 	_ready_made = null
