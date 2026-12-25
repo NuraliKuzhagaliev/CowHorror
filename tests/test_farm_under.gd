@@ -148,13 +148,12 @@ func test_no_early_checkpoint_replaces_those_down_there() -> void:
 		assert_false(CheckpointService.is_step_back(id, FarmsteadStory.CP_START), id)
 
 
-func test_the_key_turned_from_the_pit_begins_the_start_and_keeps_the_ring() -> void:
+func test_the_key_turned_from_the_pit_begins_the_start() -> void:
 	_player.global_position = FarmUnderground.SPAWN_BELOW
 	await _at(FarmsteadStory.Phase.BASEMENT)
 	_level.pickup.take_key_out()
 	await wait_physics_frames(3)
 	assert_eq(_story.phase, FarmsteadStory.Phase.BASEMENT)
-	assert_true(_level.pickup.keeps_ring, "it opens the gate of the yard later")
 	_level.pickup._apply_step(FarmsteadRules.Step.KEYS)
 	assert_eq(_story.phase, FarmsteadStory.Phase.START)
 

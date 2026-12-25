@@ -174,7 +174,7 @@ func test_the_whole_repair_the_third_crank_and_the_gate_end_the_chapter() -> voi
 	await wait_physics_frames(2)
 	for ram: int in GarageGate.HITS:
 		_level.garage_gate._apply_hits(ram + 1, true)
-	_level.gate.open()
+	_level.gate._apply_hits(YardGate.HITS, true)
 	await wait_physics_frames(3)
 	assert_false(farmer.is_at_the_last(), "with the truck still by the garage he does not run ahead to the gate")
 	truck.global_position = Vector3(141.5, 0.3, -70.0)
@@ -310,7 +310,7 @@ func test_the_open_gate_raises_the_dead() -> void:
 	_story()._enter(FarmsteadStory.Phase.ESCAPE)
 	DeathDirector.current.kill(1)
 	assert_eq(DeathDirector.current.dead_count(), 1)
-	_story()._gate.open()
+	_level.gate._apply_hits(YardGate.HITS, true)
 	await wait_physics_frames(2)
 	assert_eq(DeathDirector.current.dead_count(), 0)
 

@@ -40,8 +40,6 @@ var vehicle: PickupTruck
 var done: Dictionary = {}
 var is_covered: bool = true
 
-## Host: the ring of keys is not used up in the lock (it also opens the gate of the yard): the last time it goes in.
-var keeps_ring: bool = false
 
 var _points: Dictionary[int, RepairPoint] = {}
 var _tarp: MeshInstance3D
@@ -147,9 +145,7 @@ func complete_step(player: Player, step: int) -> void:
 		if item == null:
 			player.show_message("F2_MSG_NEED")
 			return
-		# The ring with the key of the yard gate stays with whoever turned the lock.
-		if step != FarmsteadRules.Step.KEYS or not keeps_ring:
-			item._apply_consumed.rpc()
+		item._apply_consumed.rpc()
 	_apply_step.rpc(step)
 
 
