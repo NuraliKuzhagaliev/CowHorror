@@ -10,14 +10,15 @@ const VIEWS: Array = [
 	["03_bridge_view", Vector3(1434.7, 11.2, -70.6), Vector3(1500.0, 8.0, -20.0)],
 	["04_station", Vector3(1545.0, 11.0, -68.0), Vector3(1578.0, 10.0, -100.0)],
 	["05_shop", Vector3(1576.8, 10.8, -97.5), Vector3(1584.0, 10.0, -101.5)],
-	["06_tree", Vector3(1735.0, 1.8, 76.0), Vector3(1750.0, 2.5, 103.0)],
-	["07_corn", Vector3(1880.0, 1.8, 72.0), Vector3(1893.0, 1.0, 110.0)],
+	["06_far_end", Vector3(1500.0, 5.6, 20.0), Vector3(1493.0, 4.5, 60.0)],
+	["07_shelves", Vector3(1575.0, 11.0, -99.0), Vector3(1583.0, 10.0, -104.0)],
 ]
 const SETTLE_SECONDS: float = 1.5
 
 var _prefix: String = ""
 var _camera: Camera3D
 var _index: int = -1
+var _level: Node
 var _clock: float = 0.0
 var _busy: bool = false
 
@@ -27,6 +28,7 @@ func _ready() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var level: Node = LEVEL.instantiate()
 	add_child(level)
+	_level = level
 	if OS.get_cmdline_user_args().has("bright"):
 		# A day-like light to check the geometry itself.
 		for node: Node in level.find_children("*", "WorldEnvironment", true, false):
@@ -48,8 +50,16 @@ func _next() -> void:
 	if _index >= VIEWS.size():
 		get_tree().quit()
 		return
+	level_night(_index >= 2)
 	_camera.global_position = RiversideKit.to_world(VIEWS[_index][1])
 	_camera.look_at(RiversideKit.to_world(VIEWS[_index][2]))
+
+
+## The station is seen at night, the town at dusk.
+func level_night(night: bool) -> void:
+	if bool(_level.get(&"is_night")) != night:
+		_level.call(&"set_night", night)
+	_level.call(&"cover", false, 0.0)
 
 
 func _process(delta: float) -> void:

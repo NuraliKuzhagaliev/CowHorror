@@ -143,6 +143,7 @@ static func _add_model(holder: Node3D, scene: PackedScene) -> void:
 	if plaster != null:
 		plaster.mesh = without_inside(plaster.mesh, plaster.transform.affine_inverse() * LOOSE_PLASTER)
 	RiversideKit.two_sided_collision(model)
+	MapDress.materials(model)
 	PsxMaterial.apply_to(model)
 	WindSway.apply_to(model, CORN_FADE)
 

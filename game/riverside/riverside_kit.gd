@@ -138,6 +138,7 @@ static func _place_model(parent: Node3D, scene: PackedScene, holder_name: String
 	two_sided_collision(model)
 	_calm_neon(model)
 	RiverWater.apply_to(model, RIVER_FLOW)
+	MapDress.materials(model)
 	PsxMaterial.apply_to(model)
 	# Grass, reeds, bushes, tree crowns and the fields move in the wind; stalks right in front of the eyes dither away,
 	# so riding through the corn never puts the view inside a leaf (the artist's note for the field).
@@ -295,4 +296,16 @@ static func _add_light(anchor: Node3D) -> void:
 		var lamp: Node = anchor.get_parent()
 		if lamp is MeshInstance3D:
 			light.set(&"lamp_mesh", lamp)
+	var glow: float = _glow_size(light, item_name)
+	if glow > 0.0:
+		MapDress.glow(light, glow)
 	anchor.add_child(light)
+
+
+## The halo of a lamp (metres across): street lamps, park lamps and the dim bulb have one.
+static func _glow_size(light: Light3D, item_name: String) -> float:
+	if light is SpotLight3D:
+		return 3.4
+	if item_name.begins_with("light_p_"):
+		return 1.9
+	return 0.8 if item_name.begins_with("light_d_") else 0.0

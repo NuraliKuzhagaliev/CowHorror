@@ -11,20 +11,21 @@ func test_the_first_location_is_after_sunset_and_the_night_has_stars() -> void:
 	var level: Node3D = ROAD.instantiate() as Node3D
 	add_child_autofree(level)
 	await wait_physics_frames(2)
-	var sky: ShaderMaterial = level.get(&"_sky_material") as ShaderMaterial
+	var sky: SkyRig = level.get_node(^"SkyRig") as SkyRig
 	var sun: DirectionalLight3D = level.get_node(^"Sun") as DirectionalLight3D
-	assert_eq(float(sky.get_shader_parameter(&"dusk_amount")), 1.0)
-	assert_eq(float(sky.get_shader_parameter(&"moon_amount")), 0.0, "no sun disc")
-	assert_eq(float(sky.get_shader_parameter(&"star_amount")), 0.0)
+	assert_eq(sky.kind, SkyRig.Kind.SUNSET)
+	assert_eq(sky.look.layers, Vector3.ZERO, "no stars, no moon")
 	var evening: float = sun.light_energy
 	level.call(&"set_night", true)
-	assert_eq(float(sky.get_shader_parameter(&"dusk_amount")), 0.0, "nothing pink is left at night")
-	assert_eq(float(sky.get_shader_parameter(&"star_amount")), 1.0)
+	assert_eq(sky.kind, SkyRig.Kind.NIGHT_STARS)
+	assert_eq(sky.look.layers.x, 1.0, "stars")
 	assert_lt(sun.light_energy, MOON_LIMIT)
 	assert_lt(sun.light_energy, evening)
 
 
 func test_the_moon_of_every_night_is_weak() -> void:
+	for kind: SkyRig.Kind in [SkyRig.Kind.NIGHT_STARS, SkyRig.Kind.NIGHT_CLOUDS]:
+		assert_lt(SkyRig.looks(kind).sun_energy, MOON_LIMIT)
 	for preset: int in TimeOfDay.NIGHTS:
 		assert_lt(float(TimeOfDay.NIGHTS[preset]["moon_energy"]), MOON_LIMIT)
 	for path: String in ["res://levels/n2_farm/n2_farm.gd"]:

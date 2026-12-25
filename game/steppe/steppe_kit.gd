@@ -7,8 +7,6 @@ extends RefCounted
 const MODEL: PackedScene = preload("res://assets/steppe/models/env_steppe_loc03.glb")
 ## Stalks right in front of the eyes dither away (metres gone, metres whole), as in the riverside fields.
 const CORN_FADE: Vector2 = Vector2(0.6, 3.0)
-## The ground overlays (sand, embankment, soil, trampled grass) are drawn over the grass in this order.
-const BLEND_ORDER: Array[String] = ["mat_blend_l3_embank", "mat_blend_l3_sand", "mat_blend_l3_soil", "mat_blend_l3_wheatfloor", "mat_blend_l3_trampled"]
 
 ## Things of the artist's that the game brings itself: the players' and Arman's own bikes stand where these did.
 const NOT_PLAYED: Array[String] = ["prop_bike_hero_*"]
@@ -29,6 +27,7 @@ static func place(parent: Node3D) -> Node3D:
 				node.free()
 	_dress_materials(model)
 	RiverWater.apply_to(model, RIVER_FLOW)
+	MapDress.materials(model)
 	PsxMaterial.apply_to(model)
 	WindSway.apply_to(model, CORN_FADE)
 	RiversideKit.build_lights_and_led(holder)
@@ -36,7 +35,7 @@ static func place(parent: Node3D) -> Node3D:
 	return holder
 
 
-## The overlays carry their softness in the vertex colour and alpha; the far dry trees are cards that face the viewer.
+## The far dry trees are cards that face the viewer.
 static func _dress_materials(model: Node3D) -> void:
 	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh: MeshInstance3D = node as MeshInstance3D
@@ -46,12 +45,7 @@ static func _dress_materials(model: Node3D) -> void:
 			var material: StandardMaterial3D = mesh.get_active_material(surface) as StandardMaterial3D
 			if material == null:
 				continue
-			var material_name: String = String(material.resource_name)
-			if material_name.begins_with("mat_blend_"):
-				material.vertex_color_use_as_albedo = true
-				material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				material.render_priority = BLEND_ORDER.find(material_name) + 1
-			elif material_name.contains("_billboard"):
+			if material.resource_name.contains("_billboard"):
 				material.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 				material.billboard_keep_scale = true
 

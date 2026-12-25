@@ -35,7 +35,7 @@ func _ready() -> void:
 	exit_travel = ((out[1] - out[0]) * Vector3(1.0, 0.0, 1.0)).normalized()
 	exit_point = SteppeKit.marker(steppe, SteppeStory.FARM_MARK)
 	_build_safety_floor()
-	fog = RoadFog.create(self, steppe, SteppeNight.build(self))
+	fog = RoadFog.create(self, steppe, SteppeNight.build(self).environment)
 	FarmAhead.create(self, steppe, exit_point, exit_travel, SteppeStory.CORN_HALF_WIDTH)
 	_build_card()
 	_build_bikes()
