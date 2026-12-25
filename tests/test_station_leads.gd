@@ -19,6 +19,7 @@ func before_each() -> void:
 	_player.name = "1"
 	_player.position = _level.spawn_point
 	add_child(_player)
+	_story.intro.end()
 	await wait_physics_frames(6)
 
 
@@ -208,7 +209,6 @@ func test_a_game_saved_at_the_bridge_finds_the_fence_open() -> void:
 
 
 func test_the_picture_changes_when_the_last_one_is_over_the_line() -> void:
-	_story.intro.end()
 	_story.set_physics_process(false)
 	_player.set_physics_process(false)
 	var late: Player = PLAYER.instantiate() as Player

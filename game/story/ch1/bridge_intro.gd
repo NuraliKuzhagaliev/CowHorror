@@ -119,7 +119,8 @@ func _in_the_dark(delta: float) -> void:
 		_friend.stand_with(&"talk")
 		_footage.film_clip(ArmanReel.UNDER_THE_BRIDGE, CLIP_SECONDS)
 		talk.play(ChapterOneTalks.MEET_ALONE if _narrator.is_solo() else ChapterOneTalks.MEET_CREW, _friend.global_position)
-		_to_meet = [] if _narrator.is_solo() else ChapterOneTalks.MEET_ORDER.duplicate()
+		if not _narrator.is_solo():
+			_to_meet.assign(ChapterOneTalks.MEET_ORDER)
 
 
 func _meet(team: Array[Player], delta: float) -> void:

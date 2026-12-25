@@ -1,18 +1,19 @@
 class_name BikeTyres
 extends RepairPoint
 ## The tyres of one bicycle. Thorns let the air out of both; then the bike only rolls to a stop, and holding E on it
-## mends it in three steps seen on the wheels: tape over the holes, the lighter to melt the tape on, the pump from the
-## frame. Two at one bike are twice as quick (RepairPoint.assisted). The host owns the state; it is saved with the bike.
+## mends it in two steps seen on the wheels (six seconds together): tape wound tightly over the holes, then the pump from
+## the frame. Two at one bike are twice as quick (RepairPoint.assisted). The host owns the state; it is saved with the bike.
 
 enum State { WHOLE, FLAT, TAPED, SEALED, MENDED }
 
 const NODE_NAME: StringName = &"Tyres"
+## SEALED is only in old saves (the tape was melted on with a lighter): it is pumped up like TAPED.
 ## What is held for at each state that is not ready: the words, the seconds and the sound.
 const PROMPTS: Dictionary[State, String] = {
-	State.FLAT: "PROMPT_TYRE_TAPE", State.TAPED: "PROMPT_TYRE_LIGHTER", State.SEALED: "PROMPT_TYRE_PUMP",
+	State.FLAT: "PROMPT_TYRE_TAPE", State.TAPED: "PROMPT_TYRE_PUMP", State.SEALED: "PROMPT_TYRE_PUMP",
 }
-const SECONDS: Dictionary[State, float] = {State.FLAT: 2.6, State.TAPED: 2.0, State.SEALED: 3.0}
-const SOUNDS: Dictionary[State, String] = {State.FLAT: "tape_rip", State.TAPED: "lighter_flick", State.SEALED: "pump_stroke"}
+const SECONDS: Dictionary[State, float] = {State.FLAT: 3.0, State.TAPED: 3.0, State.SEALED: 3.0}
+const SOUNDS: Dictionary[State, String] = {State.FLAT: "tape_rip", State.TAPED: "pump_stroke", State.SEALED: "pump_stroke"}
 const LOOKS: Dictionary[State, HeroBike.Tyres] = {
 	State.WHOLE: HeroBike.Tyres.WHOLE, State.FLAT: HeroBike.Tyres.FLAT, State.TAPED: HeroBike.Tyres.TAPED,
 	State.SEALED: HeroBike.Tyres.TAPED, State.MENDED: HeroBike.Tyres.MENDED,
@@ -20,8 +21,6 @@ const LOOKS: Dictionary[State, HeroBike.Tyres] = {
 ## A bike with no air in it loses speed this fast on its own (m/s²).
 const ROLL_OUT: float = 2.2
 const REACH: Vector3 = Vector3(0.62, 1.12, 2.02)
-const FLAME_AT: Vector3 = Vector3(0.22, 0.32, 0.5)
-const FLAME: Color = Color(1.0, 0.62, 0.25)
 
 ## Every peer: the state changed.
 signal changed(state: State)
@@ -29,8 +28,6 @@ signal changed(state: State)
 var state: State = State.WHOLE
 ## What shows it.
 var look: HeroBike
-
-var _flame: OmniLight3D
 
 
 static func add_to(bike: Vehicle, look_of_it: HeroBike) -> BikeTyres:
@@ -51,12 +48,6 @@ func _ready() -> void:
 	super()
 	completed.connect(_on_step_done)
 	multiplayer.peer_connected.connect(send_state)
-	_flame = OmniLight3D.new()
-	_flame.position = FLAME_AT - position
-	_flame.light_color = FLAME
-	_flame.omni_range = 1.6
-	_flame.visible = false
-	add_child(_flame)
 	_show()
 
 
@@ -79,7 +70,7 @@ func set_to(next: State) -> void:
 
 func _on_step_done(_player: Player) -> void:
 	if is_flat():
-		_apply_state.rpc((state + 1) as State)
+		_apply_state.rpc(State.TAPED if state == State.FLAT else State.MENDED)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -110,10 +101,7 @@ func _show() -> void:
 func _process(_delta: float) -> void:
 	var working: bool = is_flat() and interactable().progress > 0.0
 	if look != null:
-		look.set_pumping(working and state == State.SEALED)
-	_flame.visible = working and state == State.TAPED
-	if _flame.visible:
-		_flame.light_energy = randf_range(0.5, 0.9)
+		look.set_pumping(working and state != State.FLAT)
 
 
 ## Every state by its number, for a save; anything else is WHOLE.

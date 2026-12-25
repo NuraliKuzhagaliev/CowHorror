@@ -194,10 +194,10 @@ func _torch(charge: float) -> WorldItem:
 	return item
 
 
-func test_without_a_flashlight_the_key_lights_the_lighter() -> void:
+func test_without_a_flashlight_the_key_lights_the_phone() -> void:
 	_light.toggle()
 	assert_false(_light.is_on)
-	assert_eq(_player.pocket_light.kind, PocketLight.Kind.LIGHTER)
+	assert_eq(_player.pocket_light.kind, PocketLight.Kind.PHONE)
 	assert_true(_player.pocket_light.visible)
 	_light.toggle()
 	assert_eq(_player.pocket_light.kind, PocketLight.Kind.NONE)
@@ -208,7 +208,7 @@ func test_a_carried_flashlight_shines_with_its_own_charge_and_takes_it_along() -
 	var good: WorldItem = _torch(0.6)
 	_player.inventory.pick_up(weak)
 	_player.inventory.pick_up(good)
-	_player.pocket_light.shine(PocketLight.Kind.LIGHTER)
+	_player.pocket_light.shine(PocketLight.Kind.PHONE)
 	_light.toggle()
 	assert_true(_light.is_on)
 	assert_eq(_player.pocket_light.kind, PocketLight.Kind.NONE, "one light at a time")
@@ -226,7 +226,7 @@ func test_a_dead_flashlight_is_passed_over_and_a_battery_wakes_it() -> void:
 	var dead: WorldItem = _torch(0.0)
 	_player.inventory.pick_up(dead)
 	_light.toggle()
-	assert_eq(_player.pocket_light.kind, PocketLight.Kind.LIGHTER)
+	assert_eq(_player.pocket_light.kind, PocketLight.Kind.PHONE)
 	_player.inventory._apply_recharge(Inventory.BATTERY_REFILL)
 	assert_almost_eq(dead.charge, 0.5, 0.001)
 	_light.toggle()
@@ -238,7 +238,7 @@ func test_pocket_lights_go_out_in_a_hiding_place() -> void:
 	_light.locked_off = true
 	_player.pocket_light._process(0.02)
 	assert_eq(_player.pocket_light.kind, PocketLight.Kind.NONE)
-	_player.pocket_light.shine(PocketLight.Kind.LIGHTER)
+	_player.pocket_light.shine(PocketLight.Kind.PHONE)
 	assert_eq(_player.pocket_light.kind, PocketLight.Kind.NONE)
 
 

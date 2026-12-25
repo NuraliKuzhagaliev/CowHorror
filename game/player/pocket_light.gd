@@ -1,28 +1,25 @@
 class_name PocketLight
 extends OmniLight3D
-## The two weak lights everybody always has, outside the backpack (the script of 2026-12-22): the silver lighter and the
-## button phone's screen. They never run out and light only a step or two. The flashlight key lights the lighter when no
-## flashlight works; the phone key wakes the phone. The owner's peer decides, every peer shows it.
+## The weak light everybody always has, outside the backpack: the lamp of the button phone (the script of 2026-12-25;
+## there is no lighter in the game any more). It never runs out, and is much weaker and shorter than a flashlight. The
+## flashlight key lights it when no flashlight works, the phone key too. The owner's peer decides, every peer shows it.
 ## Player builds it under the head; hidden, dead or in the farmer's hands it stays off (as Flashlight.locked_off).
 
-enum Kind { NONE, LIGHTER, PHONE }
+## The numbers are sent and saved: 1 was the lighter.
+enum Kind { NONE = 0, PHONE = 2 }
 
 const NODE_NAME: String = "PocketLight"
 const MSG_NO_SIGNAL: String = "MSG_NO_SIGNAL"
-const IDS: Dictionary[Kind, StringName] = {Kind.LIGHTER: ItemCatalog.LIGHTER, Kind.PHONE: ItemCatalog.PHONE}
-const COLOURS: Dictionary[Kind, Color] = {Kind.LIGHTER: Color(1.0, 0.66, 0.32), Kind.PHONE: Color(0.62, 0.85, 0.72)}
-const ENERGIES: Dictionary[Kind, float] = {Kind.LIGHTER: 1.3, Kind.PHONE: 0.8}
-const RANGES: Dictionary[Kind, float] = {Kind.LIGHTER: 5.0, Kind.PHONE: 4.0}
+const IDS: Dictionary[Kind, StringName] = {Kind.PHONE: ItemCatalog.PHONE}
+const COLOURS: Dictionary[Kind, Color] = {Kind.PHONE: Color(0.78, 0.9, 1.0)}
+const ENERGIES: Dictionary[Kind, float] = {Kind.PHONE: 1.2}
+const RANGES: Dictionary[Kind, float] = {Kind.PHONE: 6.0}
 ## Where the light stands from the eyes: ahead and to the side of what the hand holds, so the hand is lit too.
 const PLACE: Vector3 = Vector3(0.12, -0.12, -0.55)
-## The flame's trembling: how much of its light and how fast.
-const TREMBLE: float = 0.16
-const TREMBLE_SPEED: float = 9.0
 
 var kind: Kind = Kind.NONE
 var player: Player
 
-var _clock: float = 0.0
 
 
 static func create(of: Player, head: Node3D) -> PocketLight:
@@ -50,15 +47,11 @@ func _tell_newcomer(peer_id: int) -> void:
 		_apply_kind.rpc_id(peer_id, kind)
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if kind == Kind.NONE:
 		return
 	if is_multiplayer_authority() and player.flashlight.locked_off:
 		shine(Kind.NONE)
-		return
-	_clock += delta
-	if kind == Kind.LIGHTER:
-		light_energy = ENERGIES[kind] * (1.0 - TREMBLE * absf(sin(_clock * TREMBLE_SPEED) * sin(_clock * TREMBLE_SPEED * 0.37)))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -87,7 +80,7 @@ func shine(wanted: Kind) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _apply_kind(value: int) -> void:
-	kind = clampi(value, 0, Kind.size() - 1) as Kind
+	kind = Kind.PHONE if value == Kind.PHONE else Kind.NONE
 	visible = kind != Kind.NONE
 	if visible:
 		light_color = COLOURS[kind]

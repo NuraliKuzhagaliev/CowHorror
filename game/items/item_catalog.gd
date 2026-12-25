@@ -19,7 +19,7 @@ const ALIASES: Dictionary[StringName, StringName] = {
 	&"bar": BAR, &"energy": ENERGY, &"dogfood": DOG_FOOD, &"camera": CAMERA,
 }
 ## Everybody has these from the first minute to the last, outside the backpack: they are never picked up or lost.
-const ALWAYS_CARRIED: Array[StringName] = [LIGHTER, PHONE]
+const ALWAYS_CARRIED: Array[StringName] = [PHONE]
 ## What a player still carries when a level ends goes on into the next one with them (ShopService). The camcorder and
 ## the flare pistol are in the chapters' own kits.
 const CARRIED_ON: Array[StringName] = [

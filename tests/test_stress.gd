@@ -293,8 +293,8 @@ func _walk_the_steppe(light: PocketLight.Kind, seconds: int) -> Vector2:
 	return Vector2(top, -1.0)
 
 
-func test_alone_in_the_dark_steppe_the_lighter_is_enough() -> void:
-	var walk: Vector2 = _walk_the_steppe(PocketLight.Kind.LIGHTER, 600)
+func test_alone_in_the_dark_steppe_the_phone_is_enough() -> void:
+	var walk: Vector2 = _walk_the_steppe(PocketLight.Kind.PHONE, 600)
 	gut.p("steppe by the lighter: top %.0f" % walk.x)
 	assert_eq(walk.y, -1.0, "the heart holds")
 	assert_gt(walk.x, StressMeter.PANIC_FROM, "but it is frightening")

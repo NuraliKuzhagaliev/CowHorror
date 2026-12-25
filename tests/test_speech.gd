@@ -92,10 +92,10 @@ func test_the_hud_types_the_line_after_the_name() -> void:
 	var hud: Hud = add_child_autofree(HUD.instantiate()) as Hud
 	var label: RichTextLabel = hud.get_node(^"%Subtitle") as RichTextLabel
 	hud.show_subtitle(ARMAN, "FR_FAR_1", Color.WHITE)
-	hud._advance_speech(0.2)
+	(label as SpeechLabel).advance(0.2)
 	assert_true(label.visible)
 	assert_between(label.visible_characters, tr(ARMAN).length() + 3, label.get_total_character_count() - 1)
-	hud._advance_speech(20.0)
+	(label as SpeechLabel).advance(20.0)
 	assert_gte(label.visible_characters, label.get_total_character_count(), "the whole line can be read")
 	hud.cut_speech()
 	assert_false(label.visible)

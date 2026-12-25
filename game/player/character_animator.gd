@@ -69,7 +69,7 @@ var character: int = 0
 ## The item in the hands (or null) and the flashlight burning.
 var held: WorldItem
 var light_on: bool = false
-## Which light it is: the flashlight, the lighter or the phone (item kinds).
+## Which light it is: the flashlight or the phone (item kinds).
 var light_kind: StringName = ItemGrip.TORCH_KIND
 ## The throw button is held down: the arm waits cocked back.
 var throw_ready: bool = false
@@ -184,7 +184,7 @@ func _notification(what: int) -> void:
 		_torch.free()
 
 
-## The light in the hand (flashlight, lighter, phone): a real model, on every peer.
+## The light in the hand (flashlight, phone): a real model, on every peer.
 func _build_torch() -> void:
 	_torch = ItemCatalog.data(_torch_kind).model.instantiate() as Node3D
 	_torch.name = "HandTorch"

@@ -171,10 +171,9 @@ func _fill() -> void:
 	_help.text = _filled("UI_BACKPACK_HELP", key)
 
 
-## The lighter and the phone, which take no room, and the keys that light them.
+## The phone, which takes no room, and the key that lights it.
 func _always_line() -> String:
-	var line: String = tr("UI_ALWAYS_WITH_YOU")
-	return line % [ControlBindings.label_of(&"flashlight"), ControlBindings.label_of(&"phone")] if line.count("%s") == 2 else line
+	return _filled("UI_ALWAYS_WITH_YOU", ControlBindings.label_of(&"phone"))
 
 
 ## A translated line with its one blank filled; a missing translation (the bare key) is shown as it is.

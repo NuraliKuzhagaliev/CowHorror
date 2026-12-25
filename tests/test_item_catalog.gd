@@ -2,7 +2,7 @@ extends GutTest
 ## The items of the script of 2026-12-22 and the ids the locations use for them (ItemCatalog).
 
 const ARTIST_IDS: Array[StringName] = [
-	&"tape", &"lighter", &"phone", &"bike_pump", &"flashlight", &"energy", &"bar", &"water", &"dogfood", &"camera",
+	&"tape", &"phone", &"bike_pump", &"flashlight", &"energy", &"bar", &"water", &"dogfood", &"camera",
 	&"note_cashier", &"note_missing", &"note_arman", &"backpack",
 ]
 
@@ -42,6 +42,6 @@ func test_lore_is_only_looked_at() -> void:
 
 ## The labels are found by the node the artist put on them.
 func test_labels_have_their_anchor() -> void:
-	for id: StringName in [&"tape", &"lighter", &"phone", &"bike_pump", &"flashlight", &"energy", &"bar", &"water", &"dogfood", &"note_arman"]:
+	for id: StringName in [&"tape", &"phone", &"bike_pump", &"flashlight", &"energy", &"bar", &"water", &"dogfood", &"note_arman"]:
 		var model: Node = autofree(ItemCatalog.data(id).model.instantiate())
 		assert_eq(model.find_children("*_label_anchor", "", true, false).size(), 1, id)

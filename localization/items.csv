@@ -24,7 +24,7 @@ ITEM_TEXT_BACKPACK,AUGUST 2006,АВГУСТ 2006
 MSG_TORCH_DEAD,The flashlight is dead.,Фонарик сел.
 MSG_NO_TORCH,There is no flashlight to put it in.,Некуда вставить: нет фонарика.
 MSG_NO_SIGNAL,No signal.,Нет сети.
-UI_ALWAYS_WITH_YOU,Always with you: lighter (%s) and phone (%s),Всегда с собой: зажигалка (%s) и телефон (%s)
+UI_ALWAYS_WITH_YOU,Always with you: phone with a weak lamp (%s),Всегда с собой: телефон со слабым фонариком (%s)
 SHOP_TAKE_8,Take scotch tape,Взять скотч
 SHOP_TAKE_9,Take water,Взять воду
 SHOP_TAKE_10,Take a flashlight,Взять фонарик

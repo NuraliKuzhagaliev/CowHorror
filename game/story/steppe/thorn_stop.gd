@@ -1,8 +1,8 @@
 class_name ThornStop
 extends Node
 ## Chapter 1, the thorns across the steppe road (docs/story/SCRIPT_2026-12-22.md): nobody sees them in the fog, every
-## bike that rolls over them has two flat tyres and rolls out by the lone tree. Then the tyres are mended with tape, a
-## lighter and the pump from the frame (`BikeTyres`), and the tape is used up; Arman leaves his own as it is. Without tape in the
+## bike that rolls over them has two flat tyres and rolls out by the lone tree. Then the tyres are mended with tape
+## and the pump from the frame (`BikeTyres`), and the tape is used up; Arman leaves his own as it is. Without tape in the
 ## team nobody is stuck: Arman has a roll in his bag, and there is always another when that one is lost.
 ## The story asks (`is_mended`) and moves on; every decision is the host's.
 

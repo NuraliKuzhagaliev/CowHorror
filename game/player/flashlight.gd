@@ -79,7 +79,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle()
 
 
-## Owner: the flashlight key. The fullest flashlight that still works, else the lighter.
+## Owner: the flashlight key. The fullest flashlight that still works, else the lamp of the phone.
 func toggle() -> void:
 	if locked_off or _player.is_dead:
 		return
@@ -89,7 +89,7 @@ func toggle() -> void:
 		return
 	var torch: WorldItem = _player.inventory.best_torch()
 	if torch == null:
-		_player.pocket_light.toggle(PocketLight.Kind.LIGHTER)
+		_player.pocket_light.toggle(PocketLight.Kind.PHONE)
 		return
 	_player.pocket_light.shine(PocketLight.Kind.NONE)
 	use(torch)

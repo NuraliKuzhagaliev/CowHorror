@@ -1,5 +1,5 @@
 extends GutTest
-## Flat tyres: thorns let the air out, the bike rolls to a stop, three held steps mend it, two are twice as quick.
+## Flat tyres: thorns let the air out, the bike rolls to a stop, two held steps mend it, two are twice as quick.
 
 
 func _bike(node_name: String = "Bike1") -> Vehicle:
@@ -33,7 +33,7 @@ func test_the_look_has_the_nodes_the_game_animates() -> void:
 	assert_lt(front.global_position.z, -0.4, "the front wheel is ahead (-Z)")
 
 
-func test_thorns_flatten_and_three_steps_mend() -> void:
+func test_thorns_flatten_and_two_steps_mend() -> void:
 	var bike: Vehicle = _bike()
 	assert_eq(bike.tyres.state, BikeTyres.State.WHOLE)
 	assert_eq(bike.tyres.collision_layer, 0, "nothing to hold on a whole bike")
@@ -43,11 +43,11 @@ func test_thorns_flatten_and_three_steps_mend() -> void:
 	assert_false(_seen(bike, "*_tire_front"))
 	assert_false(_seen(bike, "*_patch_rear"))
 	var prompts: Array[String] = []
-	for step: int in 3:
+	for step: int in 2:
 		prompts.append(bike.tyres.interactable().prompt_key)
 		bike.tyres.completed.emit(null)
 		assert_true(_seen(bike, "*_patch_rear"), "the tape stays on")
-	assert_eq(prompts, ["PROMPT_TYRE_TAPE", "PROMPT_TYRE_LIGHTER", "PROMPT_TYRE_PUMP"] as Array[String])
+	assert_eq(prompts, ["PROMPT_TYRE_TAPE", "PROMPT_TYRE_PUMP"] as Array[String])
 	assert_eq(bike.tyres.state, BikeTyres.State.MENDED)
 	assert_false(bike.tyres.is_flat())
 	assert_true(_seen(bike, "*_tire_front"))

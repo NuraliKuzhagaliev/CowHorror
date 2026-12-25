@@ -16,6 +16,7 @@ func before_each() -> void:
 	_player.name = "1"
 	_player.position = _model(1577.5, -102.0)
 	add_child_autofree(_player)
+	_story.intro.end()
 	await wait_physics_frames(4)
 
 

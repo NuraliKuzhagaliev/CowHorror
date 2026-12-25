@@ -141,7 +141,7 @@ func test_main_scene_draws_at_half_size_and_passes_keys_to_the_player() -> void:
 	press.pressed = true
 	Input.parse_input_event(press)
 	await wait_process_frames(3)
-	assert_eq((viewport.find_child("PocketLight", true, false) as PocketLight).kind, PocketLight.Kind.LIGHTER, "no flashlight yet: the lighter")
+	assert_eq((viewport.find_child("PocketLight", true, false) as PocketLight).kind, PocketLight.Kind.PHONE, "no flashlight yet: the phone")
 
 
 func test_another_peers_player_is_visible_and_ignores_local_input() -> void:

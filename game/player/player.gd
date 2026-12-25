@@ -123,7 +123,7 @@ var _last_floor_point: Vector3 = Vector3.ZERO
 var _climb: Tween
 var _spectated: Player
 
-## The beam of the flashlight they carry, and the lighter and the phone they always have.
+## The beam of the flashlight they carry, and the phone they always have.
 @onready var flashlight: Flashlight = %Flashlight
 @onready var pocket_light: PocketLight = PocketLight.create(self, %Head as Node3D)
 ## Looking a thing over before the eyes; only the player at this machine has it, else null.
