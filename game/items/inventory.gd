@@ -289,12 +289,15 @@ func snapshot(level: Node) -> Dictionary:
 		var item: WorldItem = _items.get(path)
 		slots.append(str(level.get_path_to(item)) if item != null else "")
 	var heavy: WorldItem = _items.get(model.heavy)
-	return {"slots": slots, "heavy": str(level.get_path_to(heavy)) if heavy != null else "", "flashlight": _flashlight_charge()}
+	return {"slots": slots, "heavy": str(level.get_path_to(heavy)) if heavy != null else "", "flashlight": _flashlight_charge(), "lighter": player.lighter.gas}
 
 
 ## Host only: takes the items a snapshot lists, if they are still there.
 func restore_from(level: Node, carried: Dictionary) -> void:
 	_restore_flashlight(carried)
+	var gas: Variant = carried.get("lighter")
+	if gas is float or gas is int:
+		player.lighter.restore(float(gas))
 	var paths: Array = CheckpointService.item_paths(carried)
 	for path: Variant in paths:
 		if str(path) == "":

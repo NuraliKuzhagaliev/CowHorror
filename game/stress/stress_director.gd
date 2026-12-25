@@ -328,7 +328,7 @@ func _look_at_the_dark(team: Array[Player]) -> void:
 		var peer: int = player.get_multiplayer_authority()
 		_dark[peer] = not sun_up and not _is_lit(player)
 		# Hidden, or in the farmer's hands, nobody can light anything.
-		_dim[peer] = player.pocket_light.kind != PocketLight.Kind.NONE or player.hiding.is_in_spot() or player.carrier != null
+		_dim[peer] = player.pocket_light.is_shining() or player.hiding.is_in_spot() or player.carrier != null
 
 
 func _is_lit(player: Player) -> bool:
@@ -352,7 +352,7 @@ func _friend_light_near(player: Player, team: Array[Player]) -> bool:
 		if other == player or other.global_position.distance_to(player.global_position) > COMPANY_REACH:
 			continue
 		var torch: Flashlight = other.get_node_or_null(^"%Flashlight") as Flashlight
-		if (torch != null and torch.is_on) or other.pocket_light.kind != PocketLight.Kind.NONE:
+		if (torch != null and torch.is_on) or other.pocket_light.is_shining():
 			return true
 	return false
 

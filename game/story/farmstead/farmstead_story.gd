@@ -37,9 +37,9 @@ const SEEN_BY_HIM: float = 6.0
 const WHISTLE_LINE_AFTER: float = 9.0
 const CRANK_PULLS: float = 60.0
 const ALL_IN_EVERY: float = 12.0
-## The truck this near the shut gate of the yard: the team is told about the padlock, again after so long.
-const PADLOCK_NEAR: float = 14.0
-const PADLOCK_EVERY: float = 20.0
+## The truck this near the shut main gate: the team is told to ram it, again after so long.
+const GATE_NEAR: float = 14.0
+const GATE_EVERY: float = 20.0
 ## While the team drives off he sets out for the truck again this often (a new call makes him stop and listen first).
 const COMES_EVERY: float = 5.0
 ## A wreck or an empty tank: so long to see it, then back to the checkpoint.
@@ -80,7 +80,7 @@ var _talk: Conversation
 var _look_in: float = 0.0
 var _looked: float = 0.0
 var _all_in: float = 0.0
-var _padlock_in: float = 0.0
+var _gate_in: float = 0.0
 var _comes_in: float = 0.0
 var _lost_for: float = 0.0
 var _is_finished: bool = false
@@ -102,9 +102,8 @@ func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> v
 	_finale = parts["finale"] as FarmFinale
 	_finale.lost.connect(_on_lost)
 	_finale.driven_off.connect(_finish)
-	_gate.may_open = func() -> bool: return phase >= Phase.START
 	_garage.broken.connect(_on_garage_open)
-	_gate.opened.connect(_on_gate_open)
+	_gate.broken.connect(_on_gate_open)
 	add_to_group(&"stateful")
 	_talk = Conversation.new(narrator)
 	var fence: WalkBikeZone = level.find_child("GapWalkBikes", true, false) as WalkBikeZone
@@ -151,7 +150,6 @@ func tick(delta: float) -> void:
 		return
 	phase_time += delta
 	_talk.tick(delta, team[0].global_position)
-	_pickup.keeps_ring = not has_underground or phase in [Phase.BASEMENT, Phase.KEY]
 	_hunters.tick(delta, team, func(player: Player) -> bool:
 		return phase >= Phase.ESCAPE or _is_taken(player.get_multiplayer_authority()))
 	if _field.is_on:
@@ -404,7 +402,7 @@ func stuck_hint() -> String:
 		Phase.ESCAPE:
 			if not _garage.is_broken:
 				return "F2_HINT_GATE" if _pickup.vehicle.engine == Vehicle.EngineState.RUNNING else ""
-			return "" if _gate.is_open else "F2_HINT_PADLOCK"
+			return "" if _gate.is_broken else "F2_HINT_MAIN_GATE"
 	return ""
 
 
@@ -461,10 +459,10 @@ func _escape(team: Array[Player], delta: float) -> void:
 	if _finale.stage < FarmFinale.Stage.STALL:
 		_see_them_off(aboard == team.size())
 	_finale.tick(delta, aboard == team.size())
-	_padlock_in -= delta
-	if not _gate.is_open and _padlock_in <= 0.0 and truck.global_position.distance_to(_gate.global_position) < PADLOCK_NEAR:
-		_padlock_in = PADLOCK_EVERY
-		narrator.message("F2_HINT_PADLOCK")
+	_gate_in -= delta
+	if not _gate.is_broken and _gate_in <= 0.0 and truck.global_position.distance_to(_gate.global_position) < GATE_NEAR:
+		_gate_in = GATE_EVERY
+		narrator.message("F2_HINT_MAIN_GATE")
 	if aboard < team.size() and truck.global_position.x > _gate.global_position.x:
 		_all_in -= delta
 		if _all_in <= 0.0:
@@ -548,7 +546,7 @@ func set_state(state: Dictionary) -> void:
 	_lost_for = 0.0
 	_comes_in = 0.0
 	_all_in = 0.0
-	_padlock_in = 0.0
+	_gate_in = 0.0
 	_looked = 0.0
 	_whistle_said = back_to > Phase.MEETING
 	_field.stop()

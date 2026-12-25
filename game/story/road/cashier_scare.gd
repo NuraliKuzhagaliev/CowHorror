@@ -22,9 +22,16 @@ const RUN: PackedVector3Array = [
 	Vector3(1576.45, 9.19, -99.32), Vector3(1576.8, 9.19, -98.61),
 ]
 const WALK: PackedVector3Array = [
-	Vector3(1576.8, 9.19, -98.61), Vector3(1576.45, 9.19, -99.32), Vector3(1579.22, 9.19, -101.91),
-	Vector3(1580.8, 9.19, -101.67), Vector3(1581.87, 9.19, -101.39),
+	Vector3(1576.8, 9.19, -98.61), Vector3(1576.45, 9.19, -99.32), Vector3(1577.05, 9.19, -103.0), Vector3(1579.5, 9.19, -103.05),
+	Vector3(1581.6, 9.19, -102.95), Vector3(1582.83, 9.19, -102.76), Vector3(1582.95, 9.19, -101.18),
 ]
+## The STAFF ONLY gate at the end of the counter gives way to him alone: it swings to the staff's side while he is this
+## near its line (metres along his way before and after it), so far (radians). What holds the players back stays shut.
+const GATE: String = "azs_gate_staff"
+const GATE_BEFORE: float = 1.1
+const GATE_AFTER: float = 1.3
+const GATE_SWING: float = 0.45
+const GATE_ANGLE: float = deg_to_rad(-95.0)
 ## He stands in the door with his face to this point; whoever stood where he comes is put there.
 const INSIDE: Vector3 = Vector3(1577.0, 9.19, -99.94)
 const RUN_SPEED: float = 15.0
@@ -47,6 +54,10 @@ var _station: Node3D
 var _shop_door: Door
 var _wc_door: Door
 var _narrator: StoryNarrator
+var _gate: Node3D
+var _gate_from: Basis
+## The metres of his way to the counter at which he goes through the gate.
+var _gate_along: float = 0.0
 var _run: PackedVector3Array
 var _walk: PackedVector3Array
 var _mist: CPUParticles3D
@@ -78,6 +89,7 @@ func _ready() -> void:
 	for point: Vector3 in WALK:
 		_walk.append(_station.to_global(point))
 	_walk.append(_cashier.counter_floor())
+	_take_gate()
 	for node: Node in _station.find_children(LAMPS, "", true, false):
 		for lamp: Node in node.find_children("*", "Light3D", true, false):
 			_lamps[lamp as Light3D] = (lamp as Light3D).light_energy
@@ -86,6 +98,32 @@ func _ready() -> void:
 	_cashier.figure.add_child(_mist)
 	_cashier.leave_counter(false)
 	multiplayer.peer_connected.connect(_on_peer)
+
+
+## The gate's picture swings; its collision is left where it stands.
+func _take_gate() -> void:
+	_gate = _station.find_child(GATE, true, false) as Node3D
+	if _gate == null:
+		push_error("CashierScare: no '%s' in the map" % GATE)
+		return
+	_gate_from = _gate.basis
+	_gate_along = PathWalker.project(_walk, _gate.global_position)
+	for body: Node in _gate.find_children("*", "StaticBody3D", true, false):
+		var at: Transform3D = (body as Node3D).global_transform
+		body.get_parent().remove_child(body)
+		_gate.get_parent().add_child(body)
+		(body as Node3D).global_transform = at
+
+
+## How far the gate is open (0 to 1) when he has come so many metres.
+func gate_share(metres: float) -> float:
+	var opens: float = smoothstep(_gate_along - GATE_BEFORE, _gate_along - GATE_BEFORE + GATE_SWING, metres)
+	return opens * (1.0 - smoothstep(_gate_along + GATE_AFTER - GATE_SWING, _gate_along + GATE_AFTER, metres))
+
+
+func _swing_gate(share: float) -> void:
+	if _gate != null:
+		_gate.basis = Basis(Vector3.UP, GATE_ANGLE * share) * _gate_from
 
 
 # ---- the host ---------------------------------------------------------------------------------------------
@@ -132,6 +170,7 @@ func _apply_state(next: int, seconds: float) -> void:
 	if state == State.AT_COUNTER:
 		_paint(false)
 		_cashier.return_to_counter()
+		_swing_gate(0.0)
 		return
 	_cashier.leave_counter(true)
 	if state == State.CAUGHT:
@@ -210,6 +249,7 @@ func _show_walking() -> void:
 			_apply_state.rpc(int(State.AT_COUNTER), 0.0)
 			at_counter.emit()
 		return
+	_swing_gate(gate_share(metres))
 	_cashier.place_figure(PathWalker.point_at(_walk, metres), PathWalker.heading_at(_walk, metres), CashierNpc.CLIP_WALK, 1.0)
 
 

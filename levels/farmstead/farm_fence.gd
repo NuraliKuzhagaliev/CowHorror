@@ -1,7 +1,7 @@
 class_name FarmFence
 extends Node3D
-## The farm can be entered two ways only (the owner, 2026-12-22): through the gate, which stands padlocked until the
-## pickup drives out, and through a low gap in the wrought iron of the south fence, where the team comes out of the corn
+## The farm can be entered two ways only (the owner, 2026-12-22): through the main gate, which stands chained until the
+## pickup rams it, and through a low gap in the wrought iron of the south fence, where the team comes out of the corn
 ## and crawls in crouched, one at a time. The artist's fence is closed everywhere else. A bike does not fit: riders get
 ## off in front of it and leave it there.
 ##

@@ -76,8 +76,8 @@ const WAY_IN: PackedVector3Array = [
 ## The way to the door ends here (index into WAY_IN: marker_azs_toilet_door_out), and the toilet starts after it.
 const AT_DOOR_INDEX: int = 4
 ## Where the senior man stands behind the counter (model coordinates), turned to the customer's side of it.
-const CASHIER_AT: Vector3 = Vector3(1581.76, 9.19, -100.02)
-const CASHIER_YAW: float = -0.147
+const CASHIER_AT: Vector3 = Vector3(1582.8, 9.19, -99.98)
+const CASHIER_YAW: float = -1.718
 ## The toilet room in model coordinates (x and z): the artist's 2.7 x 2.9 m room in the far left corner of the hall.
 const TOILET: Rect2 = Rect2(1570.9, -107.5, 3.0, 3.1)
 ## Back to the bridge, over it on foot, and on down the road to the time skip (model coordinates).

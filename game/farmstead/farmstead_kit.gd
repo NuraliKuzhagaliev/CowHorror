@@ -24,15 +24,11 @@ const DOORS: Dictionary[String, Array] = {
 ## Chained by the artist: nobody gets in before the story allows it.
 const LOCKED: Array[String] = ["BasementDoor", "ShelterDoor"]
 
-## A ring of plaster chips in the living room of the house that belongs to no wall: it hung in the air in the middle of
-## the room. Its place in the model (metres).
-const LOOSE_PLASTER: AABB = AABB(Vector3(53.9, 1.6, -38.75), Vector3(1.2, 1.15, 0.32))
-const PLASTER_MESH: String = "farm_house_decals"
-
 ## Pieces of a later moment that the artist put into the same model: fresh earth at the opened ways underground
-## (`reveal_underground`), the blood where the cow caught the farmer, the torn chain, the dents of the garage gate, and
+## (`reveal_underground`), the blood where the cow caught the farmer, the torn chain, the dents of the two gates, and
 ## the spare torches, which come one by one.
-const LATER: Array[String] = ["ug_dug_*", "event_farmer_blood", "farm_garage_gate_chain_broken", "gate_leaf_?_s1", "gate_leaf_?_s2", "pickup_item_flashlight_??"]
+const LATER: Array[String] = ["ug_dug_*", "event_farmer_blood", "farm_garage_gate_chain_broken", "gate_leaf_?_s1", "gate_leaf_?_s2", "main_gate_leaf_?_s1",
+	"main_gate_leaf_?_s2", "main_gate_chain_broken", "pickup_item_flashlight_??"]
 ## What closes the ways underground until then; the lock of the shelter's hut goes with them.
 const COVERS: Array[String] = ["ug_cover_*", "lock_shelter_hut"]
 const DUG: String = "ug_dug_*"
@@ -142,9 +138,6 @@ static func _add_model(holder: Node3D, scene: PackedScene) -> void:
 	var model: Node3D = scene.instantiate() as Node3D
 	holder.add_child(model)
 	_unwheel(model)
-	var plaster: MeshInstance3D = model.find_child(PLASTER_MESH, true, false) as MeshInstance3D
-	if plaster != null:
-		plaster.mesh = without_inside(plaster.mesh, plaster.transform.affine_inverse() * LOOSE_PLASTER)
 	RiversideKit.two_sided_collision(model)
 	MapDress.materials(model)
 	PsxMaterial.apply_to(model)
@@ -208,28 +201,6 @@ static func spare_flashlights(holder: Node3D) -> Array[Vector3]:
 	for piece: Node in holder.find_children("pickup_item_flashlight_??", "Node3D", true, false):
 		places.append((piece as Node3D).global_position + Vector3.UP * 0.05)
 	return places
-
-
-## A copy of the mesh without the triangles that lie wholly in the box (the mesh's own space).
-static func without_inside(mesh: Mesh, box: AABB) -> ArrayMesh:
-	var kept: ArrayMesh = ArrayMesh.new()
-	for surface: int in mesh.get_surface_count():
-		var arrays: Array = mesh.surface_get_arrays(surface)
-		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-		var left: PackedInt32Array = PackedInt32Array()
-		for first: int in range(0, corners.size(), 3):
-			var inside: bool = true
-			for corner: int in 3:
-				inside = inside and box.has_point(points[corners[first + corner]])
-			if not inside:
-				left.append_array(corners.slice(first, first + 3))
-		if left.is_empty():
-			continue
-		arrays[Mesh.ARRAY_INDEX] = left
-		kept.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		kept.surface_set_material(kept.get_surface_count() - 1, mesh.surface_get_material(surface))
-	return kept
 
 
 ## Takes a piece of the map out of it, without its fixed collision, for a thing that moves in the game (the truck, the
