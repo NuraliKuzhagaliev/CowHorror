@@ -149,8 +149,9 @@ func tick(delta: float) -> void:
 		return
 	phase_time += delta
 	_talk.tick(delta, team[0].global_position)
+	# In the field she is the ride's; besides, just after the cut another peer's player may still be where it was in the steppe.
 	_hunters.tick(delta, team, func(player: Player) -> bool:
-		return phase >= Phase.ESCAPE or _is_taken(player.get_multiplayer_authority()))
+		return _field.is_on or phase >= Phase.ESCAPE or _is_taken(player.get_multiplayer_authority()))
 	if _field.is_on:
 		_field.tick(delta, team)
 	else:

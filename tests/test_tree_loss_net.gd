@@ -70,7 +70,9 @@ func _build(side: SubViewport) -> void:
 	friend.name = "Friend"
 	friend.position = SPOT
 	level.add_child(friend)
-	TreeLoss.create(level, friend, SPOT, Vector3(0.0, 0.0, 1.0))
+	var cracked: Node3D = Node3D.new()
+	level.add_child(cracked)
+	TreeLoss.create(level, friend, SPOT, Vector3(0.0, 0.0, 1.0), cracked)
 	FogLeash.create(level, Vector3.ZERO, SPOT, Vector3(0.0, 0.0, -1.5))
 
 

@@ -157,6 +157,26 @@ func test_the_hunt_goes_over_the_cut() -> void:
 	assert_almost_eq(ride.cow.global_position.y, ride.ground(was).y, 0.6, "on the ground")
 
 
+## Just after the cut the host may still see another player where they were in the steppe, which is deep in the corn on the
+## farm's map: she must not come for them there and leave the ride.
+func test_the_guard_of_the_farm_leaves_the_ride_alone() -> void:
+	var player: Player = _player()
+	FieldRide._on_the_way = FieldHunt.new(FieldWaveDraw.new(4))
+	FieldRide._was_at = Vector2(220.0, 17.0)
+	SeamlessCut.is_crossing = true
+	var farm: Node3D = await _level(FARM)
+	SeamlessCut.is_crossing = false
+	var story: FarmsteadStory = farm.get(&"story") as FarmsteadStory
+	player.global_position = Vector3(308.0, 1.6, 253.0)
+	story.tick(STEP)
+	assert_false((farm.get(&"hunters") as FarmHunters).is_hunting())
+	assert_true(_ride_of(farm).is_on)
+	# Without the ride she would.
+	story._field.stop()
+	story.tick(STEP)
+	assert_true((farm.get(&"hunters") as FarmHunters).is_hunting())
+
+
 ## Without a ride from the steppe (Continue, a retry on the farm) the field's part does not start.
 func test_the_farm_alone_has_no_waves() -> void:
 	var farm: Node3D = await _level(FARM)
