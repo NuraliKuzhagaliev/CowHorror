@@ -924,6 +924,8 @@ func net_bridge() -> void:
 	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside on both")
 	await bot.wait(4.0)
 	if bot.role == "host":
+		# The first scene holds everybody's feet: it is over before the leap.
+		(bot.story() as RiversideStory).intro.end()
 		bot.level().call(&"cut_to_far")
 	await bot.wait_for(func() -> bool: return bool(bot.level().get(&"is_night")), 20.0, "night")
 	await bot.wait(5.0)
