@@ -68,6 +68,14 @@ func restart(is_over: bool) -> void:
 	_on_long_legs(false)
 
 
+## Host: she comes out of the field behind them, on her long legs already (`FieldRide`): the chase goes on as she runs.
+func take_over() -> void:
+	_is_placed = true
+	_has_long_legs = true
+	_let_through()
+	_enter(State.CHASE)
+
+
 func tick(delta: float, team: Array[Player]) -> void:
 	if _has_long_legs and state in [State.LEAVING, State.DONE] and not _hunters.cow.visible:
 		_on_long_legs(false)
@@ -124,12 +132,16 @@ func _place(behind: Array[Player]) -> bool:
 	var at: Vector3 = _hunters.stage.ground_at(Vector3(_points[0].x, 1.5, last + BEHIND))
 	if not at.is_finite():
 		return false
-	for edge: String in EDGES:
-		for body: Node in _hunters.get_parent().find_children(edge, "StaticBody3D", true, false):
-			_hunters.cow.add_collision_exception_with(body)
+	_let_through()
 	_hunters.stage.cut_to(at, behind[0].global_position)
 	_on_long_legs(true)
 	return true
+
+
+func _let_through() -> void:
+	for edge: String in EDGES:
+		for body: Node in _hunters.get_parent().find_children(edge, "StaticBody3D", true, false):
+			_hunters.cow.add_collision_exception_with(body)
 
 
 static func _last_z(players: Array[Player]) -> float:

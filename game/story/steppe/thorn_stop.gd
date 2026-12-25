@@ -1,8 +1,8 @@
 class_name ThornStop
 extends Node
 ## Chapter 1, the thorns across the steppe road (docs/story/SCRIPT_2026-12-22.md): nobody sees them in the fog, every
-## bike that rolls over them has two flat tyres and rolls out by the lone tree. Then the tyres are mended with tape
-## and the pump from the frame (`BikeTyres`), and the tape is used up; Arman leaves his own as it is. Without tape in the
+## bike that rolls over them has two flat tyres and rolls out by the lone tree. Then the tyres are mended with tape,
+## a lighter and the pump from the frame (`BikeTyres`), and the tape is used up; Arman leaves his own as it is. Without tape in the
 ## team nobody is stuck: Arman has a roll in his bag, and there is always another when that one is lost.
 ## The story asks (`is_mended`) and moves on; every decision is the host's.
 
@@ -116,6 +116,19 @@ func is_mended(team_size: int) -> bool:
 	var here: Array[Vehicle] = bikes_here()
 	var ready: int = here.filter(func(bike: Vehicle) -> bool: return not bike.tyres.is_flat()).size()
 	return ready == here.size() or ready >= team_size
+
+
+## Host: how much of the work on the bikes the team needs is done (0..1).
+func progress(team_size: int) -> float:
+	var shares: Array[float] = []
+	for bike: Vehicle in bikes_here():
+		shares.append(bike.tyres.done())
+	shares.sort()
+	shares.reverse()
+	var needed: int = mini(team_size, shares.size())
+	if needed <= 0:
+		return 0.0
+	return shares.slice(0, needed).reduce(func(sum: float, one: float) -> float: return sum + one, 0.0) / needed
 
 
 ## Host: it is behind them. The tape is gone, no bike here is left flat and the branches do nothing any more.

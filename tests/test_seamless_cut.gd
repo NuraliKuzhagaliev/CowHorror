@@ -90,7 +90,7 @@ func test_alone_the_field_becomes_the_farm_without_a_loading_screen() -> void:
 	var steppe: Node3D = main.get_node(^"Screen/SubViewport/Level") as Node3D
 	var join: Transform3D = steppe.get(&"exit_join")
 	var player: Player = main.get_node(^"Screen/SubViewport/Players/1") as Player
-	var mark: Vector3 = SteppeKit.marker(steppe.get(&"steppe") as Node3D, SteppeStory.FARM_MARK)
+	var mark: Vector3 = SteppeKit.marker(steppe.get(&"steppe") as Node3D, "path_field_guide_20")
 	(steppe.get(&"story") as Node).set_physics_process(false)
 	player.respawn.rpc_id(1, mark + Vector3.UP * 0.2)
 	player.rotation.y = PI + 0.3
@@ -136,7 +136,7 @@ func test_a_rider_comes_out_of_the_field_on_a_bike() -> void:
 	var steppe: Node3D = main.get_node(^"Screen/SubViewport/Level") as Node3D
 	var join: Transform3D = steppe.get(&"exit_join")
 	var player: Player = main.get_node(^"Screen/SubViewport/Players/1") as Player
-	var mark: Vector3 = SteppeKit.marker(steppe.get(&"steppe") as Node3D, SteppeStory.FARM_MARK)
+	var mark: Vector3 = SteppeKit.marker(steppe.get(&"steppe") as Node3D, "path_field_guide_20")
 	(steppe.get(&"story") as Node).set_physics_process(false)
 	player.respawn.rpc_id(1, mark + Vector3.UP * 0.2)
 	var ride: Vehicle = Vehicle.create(Vehicle.Kind.BIKE)

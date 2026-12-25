@@ -30,7 +30,7 @@ func _ready() -> void:
 	# Four players side by side across the road (the guardrails stand at its edges).
 	spawn_point = SteppeKit.marker(steppe, "spawn_loc03") + Vector3(0.0, 0.3, -1.3)
 	_build_safety_floor()
-	fog = RoadFog.create(self, steppe, SteppeNight.build(self).environment)
+	fog = RoadFog.create(self, steppe, SteppeNight.build(self, RoadFog.FIRST_HEADING))
 	FarmAhead.create(self, FieldJoin.add_farm(self, steppe), FieldJoin.TO_FARM.affine_inverse())
 	_build_card()
 	_build_bikes()

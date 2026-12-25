@@ -23,7 +23,7 @@ var _told: bool = false
 
 var _pieces: Array[Node3D] = []
 var _camera: StaticBody3D
-## What lies in the grass until then (the prop in the torn hand).
+## What lies in the grass until then.
 var _prop: Node3D
 
 
@@ -59,7 +59,7 @@ func _ready() -> void:
 	_camera.global_position = camera_at
 
 
-## Every peer, while the level is built: the camcorder lies at `at` (where the torn arm fell), shown by `prop` until
+## Every peer, while the level is built: the camcorder lies at `at`, shown by `prop` until
 ## the tape is watched; then the item takes its place.
 func place_camera(at: Vector3, prop: Node3D) -> void:
 	camera_at = at
@@ -77,14 +77,6 @@ func put_away() -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_put_away() -> void:
 	_camera.collision_layer = 0
-
-
-## A piece of the model that the story no longer uses (it is never shown).
-func leave_out(piece_name: String) -> void:
-	for piece: Node3D in _pieces.duplicate():
-		if String(piece.name).begins_with(piece_name):
-			piece.visible = false
-			_pieces.erase(piece)
 
 
 ## Host.

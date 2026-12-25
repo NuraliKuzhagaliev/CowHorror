@@ -10,7 +10,7 @@
 |---|---|
 | Evening town (world z 0) -> night | `TownAhead` (`levels/riverside_road/town_ahead.gd`): the stretch's own beginning once more, turned 5 degrees. Looks only, hidden at night. The cut begins at `CUT_Z` = 60, so a rider has 48 m before the wall while the others answer |
 | Night road -> steppe | the model goes on, the dark and the fog hide its end |
-| Steppe field -> farm | the cut lies at the far end of the corn (`FARM_MARK` = `trigger_load_farm`, map v15), with the farm's lights ahead |
+| Steppe field -> farm | the same field in both levels (`FieldJoin`, section 4), with the farm's lights ahead (`FarmAhead`) |
 
 Look at them: `tools/maps/seam_view.tscn`.
 
@@ -43,24 +43,28 @@ a death the team, the bikes and Arman are put there.
 
 ## 4. Field -> farm: nobody sees the change (2026-12-25)
 
-The script of 2026-12-25 wants one map without black and without a loading screen. They are still two levels, but the corn
-at the end of the steppe and at the start of the farm is the same, with the same lights ahead, so one takes the place of
-the other while the team rides (`SeamlessCut`).
+The script of 2026-12-25 wants one map without black and without a loading screen. They are still two levels, but each
+carries the other's piece of the field (`FieldJoin`, map set v23), so both show the same round the cut and one takes the
+place of the other while the team rides (`SeamlessCut`). `FieldJoin.TO_FARM` turns a place of the steppe into the same
+place of the farm; `FieldRoute` is the track through both, some 500 m.
 
 1. At the edge of the field the host tells every peer to read the farm (`expect_next_level`, `LevelLoader.preload_level`).
-   As soon as it is read, `FarmsteadKit.prepare` makes its model outside the world, one step in a frame.
-2. All the living are at `FARM_MARK` (`TeamPatience` brings idle ones): `complete_chapter(1, true)`. The levels change at
-   once. `steppe_road.exit_point` is the spawn point of the farm: everybody keeps their distance from it, the look and the speed.
+   As soon as it is read, `FarmsteadKit.prepare` makes its model outside the world, one step in a frame. The fog becomes
+   the farm's (`RoadFog.hand_over`).
+2. The cow comes in waves (`FieldRide`, `FieldHunt`, `FieldWaveDraw`). In the first silence between two of them after 220 m
+   (`SteppeStory.is_time_for_the_farm`): `complete_chapter(1, true)`. The levels change at once; everybody, their bikes and
+   the cow are at the same place of the same field, look the same way and are as fast as before.
 3. Every peer lets everybody it sees glide on until the host has seated them (`Traveller`), then the bikes ride by themselves.
 4. The farmer's navigation is baked in the background; he sleeps long enough.
-5. `cp2_0` is saved 5 s later. The cow growls behind them 1.6 s after the change.
+5. The waves go on (`FieldEnd`) until 125 m before the fence; from 100 m on she is behind the last of them (`ArrivalChase`).
+   `cp2_0` is saved when the first of them is level with it.
 
 Only when somebody's computer has not read the farm within `LevelLoader.LATE_SECONDS` does the picture go black until it has.
 
 | | 2026-12-23 | now |
 |---|---|---|
 | Black picture | 1.5-2.8 s | none |
-| Longest frame | 0.6-1.2 s (in the black) | 0.16 s, once |
+| Longest frame | 0.6-1.2 s (in the black) | 0.35 s, once |
 
 Measured with the QA bot (`run=farm_cut`), RTX 4060 Laptop, 960x540, one copy. What is left is the model entering the world.
 

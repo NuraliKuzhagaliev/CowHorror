@@ -47,7 +47,6 @@ const LOST_AFTER: float = 3.0
 ## Inside the gate, beside the way of the truck.
 const GET_UP_AT_GATE: Vector3 = Vector3(-7.0, 0.3, 2.4)
 ## By the back door of the garage, where the truck stands.
-const OBJECTIVE_AFTER: float = 9.0
 const SPAWN_BY_TRUCK: Vector3 = Vector3(85.6, 0.35, -69.5)
 ## With every part in, the way to start it is told sooner than the usual ten minutes of a step.
 const CRANK_HINT_AFTER: float = 180.0
@@ -72,6 +71,8 @@ var _garage: GarageGate
 var _finale: FarmFinale
 ## Host: the cow behind them on the way in.
 var _chase: ArrivalChase
+## Her waves in the field before it, when the team comes riding out of the steppe.
+var _field: FieldEnd
 var _whistle_said: bool = false
 ## Host: what is said on the way in (the end of chapter 1's script).
 var _talk: Conversation
@@ -96,6 +97,7 @@ func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> v
 	_garage = parts["garage_gate"] as GarageGate
 	_chase = ArrivalChase.new(_hunters, level.get(&"farm") as Node3D)
 	_chase.rang.connect(_on_bell_behind)
+	_field = FieldEnd.new(level, _hunters, _chase)
 	_finale = parts["finale"] as FarmFinale
 	_finale.lost.connect(_on_lost)
 	_finale.driven_off.connect(_finish)
@@ -149,7 +151,10 @@ func tick(delta: float) -> void:
 	_talk.tick(delta, team[0].global_position)
 	_hunters.tick(delta, team, func(player: Player) -> bool:
 		return phase >= Phase.ESCAPE or _is_taken(player.get_multiplayer_authority()))
-	_chase.tick(delta, team)
+	if _field.is_on:
+		_field.tick(delta, team)
+	else:
+		_chase.tick(delta, team)
 	_hunters.open_garage_way(_garage.is_broken)
 	match phase:
 		Phase.ARRIVE:
@@ -168,23 +173,17 @@ func tick(delta: float) -> void:
 func _enter(next: Phase) -> void:
 	phase = next
 	phase_time = 0.0
-	if next == Phase.ARRIVE and SeamlessCut.is_crossing:
-		_tell_objective_later()
-	else:
+	# Whoever rides in out of the steppe's field is not to notice that a chapter has begun: the first checkpoint tells.
+	if next != Phase.ARRIVE or not SeamlessCut.is_crossing:
 		_tell_objective()
+	if next == Phase.LOOK and ChapterDirector.current != null:
+		ChapterDirector.current.announce()
 	phase_changed.emit(next)
 
 
 func _tell_objective() -> void:
 	if OBJECTIVES.has(phase) and Notebook.current != null:
 		Notebook.current.set_objective(OBJECTIVES[phase])
-
-
-## The team rides in out of the steppe and is not to notice that a chapter has begun.
-func _tell_objective_later() -> void:
-	await get_tree().create_timer(OBJECTIVE_AFTER).timeout
-	if is_inside_tree() and phase == Phase.ARRIVE:
-		_tell_objective()
 
 
 # ---- the corn, the empty farm and the man with the sack ----------------------------------------------------------------
@@ -212,6 +211,7 @@ func _mind_the_first_checkpoint(team: Array[Player]) -> void:
 	var spawn: Vector3 = _level.get(&"spawn_point")
 	if team.any(func(player: Player) -> bool: return not player.is_dead and player.global_position.z <= spawn.z):
 		service.reach(_level, FIRST_CHECKPOINT, spawn, LEVEL_INDEX)
+		_tell_objective()
 
 
 ## She is gone into the corn, and her bell says that there is no way back.
@@ -543,6 +543,7 @@ func set_state(state: Dictionary) -> void:
 	_gate_in = 0.0
 	_looked = 0.0
 	_whistle_said = back_to > Phase.MEETING
+	_field.stop()
 	_chase.restart(back_to > Phase.MEETING)
 	_stop_walk.rpc()
 	_carry.drop()
