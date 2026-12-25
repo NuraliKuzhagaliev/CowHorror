@@ -509,6 +509,26 @@ func farm_cut() -> void:
 	await bot.wait(0.2)
 	await bot.go(marks(THROUGH_THE_CORN.slice(8)), 2.5, false, func() -> bool: return not bot.story() is SteppeStory, 15.0)
 	await watch_the_cut()
+	await to_the_fence()
+
+
+## On along the track into the fence of the farm at full speed: the riders fall, get up and one of them speaks.
+func to_the_fence() -> void:
+	var level: Node3D = bot.story().get_parent() as Node3D
+	var way: Array[Vector3] = []
+	for mark: String in ArrivalChase.PATH:
+		var at: Vector3 = SteppeKit.marker(level.get(&"farm") as Node3D, mark)
+		if at.z < bot.player().global_position.z - 3.0:
+			way.append(at)
+	way.append(level.get(&"gap_point") as Vector3)
+	var fell: Array[bool] = [false]
+	(level.find_child("GapWalkBikes", true, false) as WalkBikeZone).thrown_off.connect(func(_who: Player) -> void: fell[0] = true)
+	await bot.go(way, 2.0, false, func() -> bool: return fell[0], 40.0)
+	bot.log_("FENCE fell=%s at %s, vehicle %s" % [fell[0], bot._where(), bot.player().vehicle])
+	for index: int in 8:
+		bot.shot("fence_%d" % index)
+		await bot.wait(0.5)
+	bot.log_("FENCE up=%s heard %s" % [bot.player().down_left <= 0.0, (bot.story() as FarmsteadStory).narrator.heard.slice(-3)])
 
 
 ## W held: every frame until eight seconds after the picture is back.
