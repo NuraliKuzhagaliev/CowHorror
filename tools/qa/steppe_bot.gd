@@ -40,10 +40,16 @@ func watch_the_field() -> Timer:
 	timer.autostart = true
 	timer.timeout.connect(func() -> void:
 		var ride: FieldRide = bot.level().get_node_or_null(NodePath(FieldRide.NODE_NAME)) as FieldRide if bot.level() != null else null
-		if ride == null or not ride.is_on or bot.player() == null:
+		if ride == null or bot.player() == null:
 			return
 		var me: Vector2 = ride.route.project(bot.player().global_position)
 		var she: Vector2 = ride.route.project(ride.cow.global_position)
+		if ride.cow.visible and ride.cow.leg_length > 0.0 and absf(she.x - me.x) < 25.0:
+			bot.shot("field")
+		if not ride.is_on:
+			# The second copy knows only what it is shown.
+			bot.log_("FIELD seen: %.0f m; she %s %.0f ahead, %.0f beside, legs %.1f" % [me.x, ride.cow.visible, she.x - me.x, she.y, ride.cow.leg_length])
+			return
 		bot.log_("FIELD %.0f m, %.1f beside; she %.0f ahead, %.0f beside, %s %s, waves %s" % [me.x, me.y, she.x - me.x, she.y,
 			FieldHunt.State.keys()[ride.hunt.state], FieldWave.Kind.keys()[ride.hunt.wave.kind], ride.hunt.past.size()]))
 	bot.add_child(timer)
@@ -512,13 +518,38 @@ func chase_pace() -> void:
 	bot.log_("PACE %s: over after %.1f s, caught %s" % [bot.until, (Time.get_ticks_msec() - began) / 1000.0, is_instance_valid(s) and bool(s.get(&"_restarting"))])
 
 
+## Every picture that is drawn round the change of level, the last ones before it and the first ones after it, and where the
+## camera was: a single wrong frame shows here.
+func film_the_cut() -> void:
+	const BEFORE: int = 4
+	const AFTER: int = 14
+	var kept: Array[Image] = []
+	var notes: PackedStringArray = []
+	var after: int = 0
+	while after < AFTER:
+		await RenderingServer.frame_post_draw
+		var camera: Camera3D = bot.player().get_viewport().get_camera_3d() if bot.player() != null else null
+		if bot.story() is FarmsteadStory:
+			after += 1
+		kept.append(bot.get_viewport().get_texture().get_image())
+		notes.append("%d %s: camera %s, me %s" % [Engine.get_frames_drawn(), "farm" if after > 0 else "steppe", camera.get_camera_transform().origin if camera != null else Vector3.INF, bot._where()])
+		if after == 0 and kept.size() > BEFORE:
+			kept.pop_front()
+			notes.remove_at(0)
+	for index: int in kept.size():
+		kept[index].save_jpg("%s/film_%02d.jpg" % [bot.out, index], 0.9)
+		bot.log_("FILM %02d %s" % [index, notes[index]])
+
+
 ## The end of the corn and the way onto the farm, W held all the time: the speed and the frames after the cut.
+## `until=stop`: gets off the pedals in the farm's half of the field.
 func farm_cut() -> void:
 	var s: SteppeStory = await jump()
 	# Arrivals still looks whether we are at the start.
 	await bot.wait(4.0)
 	await _at_the_bikes(s)
 	s.phase = SteppeStory.Phase.FIELD
+	s.fog.hand_over(1.0)
 	ChapterDirector.current.expect_next_level(1)
 	var from: Vector3 = bot.marker("path_field_guide_12")
 	var to: Vector3 = bot.marker("path_field_guide_13")
@@ -533,10 +564,29 @@ func farm_cut() -> void:
 	bike.seat(bot.player())
 	await bot.wait(0.2)
 	var field: Timer = watch_the_field()
+	film_the_cut()
 	await bot.go(along_the_field(150.0), 2.5, false, func() -> bool: return not bot.story() is SteppeStory, 15.0)
-	await watch_the_cut()
+	if bot.until == "stop":
+		await _stand_in_the_field()
+	else:
+		await watch_the_cut()
 	await to_the_fence()
 	field.queue_free()
+
+
+## Stands on the farm's half of the field until she has the rider, and says how it goes on from there.
+func _stand_in_the_field() -> void:
+	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory and bot.player() != null, 30.0, "the farm level")
+	bot.release_all()
+	await bot.wait_for(func() -> bool: return bot.player() != null and bot.player().is_dead, 40.0, "she has me")
+	bot.shot("taken")
+	bot.log_("TAKEN at %s" % bot._where())
+	await bot.wait_for(func() -> bool: return bot.player() != null and not bot.player().is_dead, 40.0, "back on the feet")
+	await bot.wait(2.0)
+	var hunters: FarmHunters = bot.level().get(&"hunters") as FarmHunters
+	bot.log_("AGAIN at %s, she %s at %s, legs %.1f, phase %s" % [bot._where(), hunters.cow.visible, hunters.cow.global_position, hunters.cow.leg_length, (bot.story() as FarmsteadStory).phase])
+	bot.shot("again")
+	await bot.mount()
 
 
 ## On along the track into the fence of the farm at full speed: the riders fall, get up and one of them speaks.
@@ -711,6 +761,7 @@ func net_farm_cut() -> void:
 			s.thorns.bikes()[index].seat(player)
 			index += 1
 		s.phase = SteppeStory.Phase.FIELD
+		s.fog.hand_over(1.0)
 	else:
 		await bot.wait(1.0)
 	await bot.wait(1.0)

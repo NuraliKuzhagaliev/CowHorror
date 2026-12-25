@@ -36,6 +36,9 @@ const AMBIENCE: NodePath = ^"RiversideAmbience"
 class Traveller:
 	extends RefCounted
 	var player: Player
+	## Where the eyes are, seen from the body. A head goes with its body by itself only while the player runs, and players
+	## stand still for the engine during the change: without this the first pictures are taken from the old level's place.
+	var head: Transform3D
 	## In the new level: on the ground, and how high over it the body is.
 	var ground: Vector3
 	var lift: float = 0.0
@@ -141,6 +144,7 @@ func leave(level: Node) -> void:
 func _traveller(player: Player, level: Node3D) -> Traveller:
 	var one: Traveller = Traveller.new()
 	one.player = player
+	one.head = player.global_transform.affine_inverse() * (player.get_node(^"%Head") as Node3D).global_transform
 	one.yaw = wrapf(player.rotation.y + _turn, -PI, PI)
 	one.ground = _on_ground(level, player.global_position) if level != null else player.global_position
 	one.lift = maxf(player.global_position.y - one.ground.y, 0.0)
@@ -233,6 +237,7 @@ func _show_team() -> void:
 		one.player.global_position = one.ground + Vector3.UP * one.lift
 		one.player.rotation.y = _turned if one.player.is_multiplayer_authority() else one.yaw
 		one.player.reset_physics_interpolation()
+		(one.player.get_node(^"%Head") as Node3D).global_transform = one.player.global_transform * one.head
 		if is_instance_valid(one.ride):
 			one.ride.global_position = one.player.global_position + one.ride_from_body
 			one.ride.rotation.y = one.ride_yaw
