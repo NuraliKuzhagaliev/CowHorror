@@ -19,6 +19,8 @@ const PLACE: Vector3 = Vector3(0.12, -0.12, -0.55)
 
 var kind: Kind = Kind.NONE
 var player: Player
+## The walkie-talkie in it.
+var radio: PhoneRadio
 
 ## Every peer: it was taken out (or put away).
 signal shone(kind: Kind)
@@ -31,6 +33,7 @@ static func create(of: Player, head: Node3D) -> PocketLight:
 	light.player = of
 	light.position = PLACE
 	light.set_multiplayer_authority(of.get_multiplayer_authority())
+	light.radio = PhoneRadio.create(of, light)
 	head.add_child(light)
 	return light
 
@@ -38,6 +41,8 @@ static func create(of: Player, head: Node3D) -> PocketLight:
 func _ready() -> void:
 	shadow_enabled = false
 	visible = false
+	if is_multiplayer_authority():
+		PhoneScreen.create(self)
 	multiplayer.peer_connected.connect(_tell_newcomer)
 
 

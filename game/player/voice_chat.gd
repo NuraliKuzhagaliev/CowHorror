@@ -174,15 +174,26 @@ func _follow_walkie_key() -> void:
 	if down == _walkie_down:
 		return
 	_walkie_down = down
-	WalkieHub.ensure(get_tree()).ask_transmit(down)
+	var phone: PhoneRadio = _phone()
+	var has_handset: bool = WalkieHub.handset_of(get_tree(), get_multiplayer_authority()) != null
+	if phone != null:
+		phone.talk(down and not has_handset)
+	if has_handset or not down:
+		WalkieHub.ensure(get_tree()).ask_transmit(down)
 
 
-## Whether this player has a handset to talk through and a mic to talk with.
+## Whether this player has a handset or the phone out to talk through, and a mic to talk with.
 func _can_use_walkie() -> bool:
 	var me: Player = get_parent() as Player
 	if me == null or me.is_dead or multiplayer.get_peers().is_empty() or Settings.voice_mode == Settings.VoiceMode.OFF:
 		return false
-	return WalkieHub.handset_of(get_tree(), get_multiplayer_authority()) != null
+	var phone: PhoneRadio = _phone()
+	return WalkieHub.handset_of(get_tree(), get_multiplayer_authority()) != null or (phone != null and phone.can_talk())
+
+
+func _phone() -> PhoneRadio:
+	var me: Player = get_parent() as Player
+	return me.pocket_light.radio if me != null and me.pocket_light != null else null
 
 
 func _wants_to_record() -> bool:
@@ -257,6 +268,9 @@ func _receive(data: PackedByteArray, detection: int) -> void:
 		playback.push_buffer(frames.slice(0, playback.get_frames_available()))
 	if not frames.is_empty():
 		WalkieHub.ensure(get_tree()).deliver_voice(get_multiplayer_authority(), global_position, frames)
+		var phone: PhoneRadio = _phone()
+		if phone != null and not sleeping_ears.is_valid():
+			phone.deliver(me, frames)
 	if multiplayer.is_server() and not frames.is_empty():
 		spoke.emit(loudness(sound))
 	if multiplayer.is_server() and detection != Settings.MicDetection.OFF and not frames.is_empty():
