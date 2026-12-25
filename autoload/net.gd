@@ -133,6 +133,7 @@ func set_ready(is_ready: bool) -> void:
 func reject(peer_id: int, reason_key: String) -> void:
 	if not multiplayer.get_peers().has(peer_id):
 		return
+	SteamService.note("player %d sent out: %s" % [peer_id, reason_key])
 	_apply_rejected.rpc_id(peer_id, reason_key)
 	await get_tree().create_timer(REJECT_GRACE_SECONDS).timeout
 	if not multiplayer.get_peers().has(peer_id):
@@ -318,6 +319,7 @@ func _on_refused(reason_key: String) -> void:
 
 
 func _on_peer_connected(peer_id: int) -> void:
+	SteamService.note("peer %d is in" % peer_id)
 	var connection: ENetPacketPeer = _connection_to(peer_id)
 	if connection != null:
 		connection.set_timeout(0, TIMEOUT_MIN_MSEC, TIMEOUT_MAX_MSEC)
@@ -341,6 +343,7 @@ func _on_peer_connected(peer_id: int) -> void:
 
 
 func _on_peer_disconnected(peer_id: int) -> void:
+	SteamService.note("peer %d is gone" % peer_id)
 	if not multiplayer.is_server() or not registry.entries.has(peer_id):
 		return
 	var character: int = registry.entries[peer_id]["character"]

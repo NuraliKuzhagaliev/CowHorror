@@ -20,12 +20,18 @@ const LOBBY_KEY: String = "game"
 const LOBBY_VALUE: String = "cowhorror"
 const RESPONSE_SUCCESS: int = 1
 const VOICE_OK: int = 0
+## Steam gives up on a new connection after this long (its own 10 s are short for a first way through its relays), and on
+## one that stood and went silent after that long.
+const CONNECT_MSEC: int = 30000
+const SILENCE_MSEC: int = 20000
 ## Enough for a quarter of a second of 16-bit mono at the highest Steam rate.
 const VOICE_BUFFER: int = 24000
 
 var is_available: bool = false
 var lobby_id: int = 0
 var voice_rate: int = 24000
+## Why Steam ended the last connection (its number, 0: it did not); shown beside "Could not connect".
+var end_reason: int = 0
 
 var _is_creating: bool = false
 ## The lobby we are waiting to get into, or 0. Answers about any other are stale.
@@ -43,6 +49,11 @@ func _ready() -> void:
 		push_warning("Steam is not available: %s" % result.get("verbal", ""))
 		return
 	voice_rate = Steam.getVoiceOptimalSampleRate()
+	# The way through Steam's relays takes seconds to find: begun now, it is there when somebody joins.
+	Steam.initRelayNetworkAccess()
+	Steam.setGlobalConfigValueInt32(Steam.NETWORKING_CONFIG_TIMEOUT_INITIAL, CONNECT_MSEC)
+	Steam.setGlobalConfigValueInt32(Steam.NETWORKING_CONFIG_TIMEOUT_CONNECTED, SILENCE_MSEC)
+	Steam.network_connection_status_changed.connect(_on_connection_changed)
 	Steam.lobby_created.connect(_on_lobby_created)
 	Steam.lobby_joined.connect(_on_lobby_joined)
 	Steam.join_requested.connect(_on_join_requested)
@@ -51,6 +62,19 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if is_available:
 		Steam.run_callbacks()
+
+
+## One line in the player's log with the time; accounts and lobbies (long numbers) are left out, logs are sent around.
+static func note(what: String) -> void:
+	var long_number: RegEx = RegEx.create_from_string("\\d{12,}")
+	print("[net %s] %s" % [Time.get_time_string_from_system(), long_number.sub(what, "<id>", true)])
+
+
+func _on_connection_changed(_handle: int, connection: Dictionary, old_state: int) -> void:
+	var reason: int = int(connection.get("end_reason", 0))
+	if reason != 0:
+		end_reason = reason
+	note("steam connection %d -> %s, reason %d %s" % [old_state, connection.get("connection_state", "?"), reason, connection.get("end_debug", "")])
 
 
 ## The lobby id in "+connect_lobby <id>", which Steam passes when it starts the game, or 0.
@@ -76,6 +100,7 @@ func join_lobby(id: int) -> void:
 		return
 	leave_lobby()
 	_joining_id = id
+	end_reason = 0
 	Steam.joinLobby(id)
 
 
@@ -198,6 +223,8 @@ func _on_lobby_joined(id: int, _permissions: int, _locked: bool, response: int) 
 			Steam.leaveLobby(id)
 		return
 	_joining_id = 0
+	# 100: the relays are ready.
+	note("lobby joined, answer %d, relays %d" % [response, Steam.getRelayNetworkStatus()])
 	if response != RESPONSE_SUCCESS or Steam.getLobbyData(id, LOBBY_KEY) != LOBBY_VALUE:
 		if response == RESPONSE_SUCCESS:
 			Steam.leaveLobby(id)
