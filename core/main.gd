@@ -861,10 +861,14 @@ func _on_peer_disconnected(peer_id: int) -> void:
 
 
 func _on_player_added(node: Node) -> void:
-	if not node.is_node_ready():
-		await node.ready
-	if node.is_multiplayer_authority():
-		_hud.bind(node as Player)
+	var player: Player = node as Player
+	if player == null:
+		push_error("Not a player, and yet among the players: %s" % node.name)
+		return
+	if not player.is_node_ready():
+		await player.ready
+	if player.is_multiplayer_authority():
+		_hud.bind(player)
 		if _is_coming_in:
 			_is_coming_in = false
 			_on_loading_changed(false)

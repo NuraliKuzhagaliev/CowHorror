@@ -247,7 +247,7 @@ func _die(delta: float) -> void:
 
 
 func _throw_away() -> void:
-	var world: Node = player.get_parent()
+	var world: Node = ThrownAway.world_of(player)
 	if world == null:
 		return
 	var from: Transform3D = _model.global_transform if is_instance_valid(_model) and _model.visible else global_transform

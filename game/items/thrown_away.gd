@@ -15,6 +15,16 @@ var _age: float = 0.0
 var _next_clink: float = 0.0
 
 
+## Where a thing thrown by this player lies: in the level, and it goes with the level. Not among the players: whatever is
+## added there is taken for one (Main). Null: nowhere, the player is on the way out.
+static func world_of(player: Node) -> Node:
+	var players: Node = player.get_parent()
+	if players == null:
+		return null
+	var level: Node = players.get_parent().get_node_or_null(^"Level") if players.get_parent() != null else null
+	return level if level != null else players
+
+
 ## Drops a copy of `model` at `at` (world) into `world`, away from `towards` a little.
 static func toss(world: Node, model: PackedScene, at: Transform3D, towards: Vector3, sound: String) -> ThrownAway:
 	var body: ThrownAway = ThrownAway.new()
