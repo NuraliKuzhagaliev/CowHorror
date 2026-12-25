@@ -23,6 +23,8 @@ func before_all() -> void:
 	add_child(_player)
 	await wait_physics_frames(6)
 	_level.story.set_physics_process(false)
+	# Nobody can walk during the first scene.
+	(_level.story as RiversideStory).intro.end()
 
 
 func before_each() -> void:

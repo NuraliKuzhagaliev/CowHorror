@@ -11,6 +11,9 @@ func before_all() -> void:
 	_level = LEVEL.instantiate() as Node3D
 	add_child(_level)
 	await wait_physics_frames(4)
+	# Its story would take the player of the new game below for its own.
+	(_level.story as RiversideStory).intro.end()
+	_level.story.set_physics_process(false)
 
 
 func after_all() -> void:
@@ -97,7 +100,7 @@ func test_a_new_game_starts_on_these_maps() -> void:
 	var level: Node = main.get_node(^"Screen/SubViewport/Level")
 	assert_eq(level.scene_file_path, "res://levels/riverside_road/riverside_road.tscn")
 	var player: Player = get_tree().get_first_node_in_group(&"players") as Player
-	assert_lt(player.global_position.distance_to(level.spawn_point), 3.0, "the player stands at the start")
+	assert_lt(player.global_position.distance_to(level.spawn_point), 3.0, "the player stands at the start (%s)" % player.global_position)
 
 
 func test_the_toilet_door_opens() -> void:

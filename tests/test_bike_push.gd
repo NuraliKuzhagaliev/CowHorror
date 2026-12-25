@@ -15,6 +15,8 @@ func before_all() -> void:
 	_level = LEVEL.instantiate() as Node3D
 	add_child(_level)
 	await wait_physics_frames(4)
+	# Nobody can walk during the first scene.
+	(_level.story as RiversideStory).intro.end()
 	for index: int in 4:
 		_parked.append(_bike(index).global_transform)
 
