@@ -106,7 +106,7 @@ static func item_of_row(row: Variant) -> ItemData:
 		return null
 	var thing: Variant = (row as Array)[1]
 	if thing is int or thing is float:
-		return ShopGoods.data(int(thing)) if ShopGoods.ALL.has(int(thing)) else null
+		return ShopGoods.data(int(thing)) if ShopGoods.DATA.has(int(thing) as ShopGoods.Good) else null
 	var id: StringName = StringName(str(thing))
 	return ItemCatalog.data(id) if ItemCatalog.CARRIED_ON.has(id) else null
 

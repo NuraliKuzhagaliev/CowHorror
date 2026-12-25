@@ -45,6 +45,12 @@ func player_line(base_id: String, at: Vector3, prefer: Array[int] = []) -> void:
 		_apply_line.rpc(PlayerRegistry.CHARACTERS[speaker.character], text_key, DialogueDirector.COLOURS[speaker.character])
 
 
+## Host: whatever is being said stops at once, in the middle of a word, and nothing waits to be said.
+func cut_speech() -> void:
+	if multiplayer.is_server():
+		_apply_cut.rpc()
+
+
 ## Host: a short remark of a player near `near` (may be dropped by the limiter).
 func bark(base_id: String, near: Vector3) -> void:
 	if not multiplayer.is_server() or DialogueDirector.current == null:
@@ -106,6 +112,12 @@ func _apply_line(speaker_key: String, text_key: String, colour: Color) -> void:
 	said.emit(speaker_key, text_key)
 	if DialogueDirector.current != null:
 		DialogueDirector.current.line_played.emit(speaker_key, text_key, colour)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_cut() -> void:
+	if DialogueDirector.current != null:
+		DialogueDirector.current.speech_cut.emit()
 
 
 @rpc("authority", "call_local", "reliable")

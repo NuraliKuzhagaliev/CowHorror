@@ -139,8 +139,11 @@ func set_state(state: Dictionary) -> void:
 	var rows: Variant = state.get(THINGS_KEY)
 	if not rows is Array:
 		return
-	for slot: int in mini((rows as Array).size(), _things.size()):
-		var row: Variant = (rows as Array)[slot]
+	# A book of before 2026-12-25 has a row for every good there was.
+	var is_old: bool = (rows as Array).size() == ShopGoods.Good.size()
+	for slot: int in _things.size():
+		var at: int = ShopGoods.ALL[slot] if is_old else slot
+		var row: Variant = (rows as Array)[at] if at < (rows as Array).size() else null
 		if not row is Array:
 			continue
 		for index: int in mini((row as Array).size(), _things[slot].size()):

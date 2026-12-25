@@ -5,13 +5,13 @@ extends GutTest
 
 func test_the_team_starts_with_one_purse() -> void:
 	var book: ShopLedger = ShopLedger.new()
-	assert_eq(book.purse, 1200)
+	assert_eq(book.purse, 1000)
 	_take(book, ShopGoods.Good.TAPE)
 	_take(book, ShopGoods.Good.WATER)
-	assert_eq(book.purse, 1200, "nothing is paid for on taking it")
+	assert_eq(book.purse, 1000, "nothing is paid for on taking it")
 	assert_eq(book.bill(), 200)
 	assert_eq(book.pay(), "")
-	assert_eq(book.purse, 1000)
+	assert_eq(book.purse, 800)
 	assert_eq(book.bill(), 0)
 
 
@@ -24,7 +24,7 @@ func test_enough_is_kept_for_the_tape() -> void:
 	assert_eq(book.bill(), 0)
 	assert_ne(_take(book, ShopGoods.Good.TAPE), -1)
 	assert_ne(_take(book, ShopGoods.Good.WATER), -1, "with the tape taken the rest may go")
-	assert_eq(book.refusal(_slot(ShopGoods.Good.SODA)), ShopLedger.ERR_MONEY)
+	assert_eq(book.refusal(_slot(ShopGoods.Good.ENERGY)), ShopLedger.ERR_MONEY)
 
 
 func _slot(good: ShopGoods.Good) -> int:
@@ -35,9 +35,9 @@ func _take(book: ShopLedger, good: ShopGoods.Good) -> int:
 	return book.take(_slot(good))
 
 
-func test_the_shop_sells_eleven_goods_and_each_loads() -> void:
-	assert_eq(ShopGoods.ALL.size(), 11)
-	assert_eq(ShopGoods.Good.size(), ShopGoods.ALL.size())
+func test_the_shop_sells_the_six_goods_of_the_script_and_each_loads() -> void:
+	assert_eq(ShopGoods.ALL.size(), 6)
+	assert_eq(ShopGoods.PRICES.size(), 6)
 	for good: int in ShopGoods.ALL:
 		var data: ItemData = ShopGoods.data(good)
 		assert_not_null(data)
@@ -118,7 +118,7 @@ func test_the_bill_can_always_be_paid() -> void:
 func test_nothing_or_no_tape_is_not_paid_for() -> void:
 	var book: ShopLedger = ShopLedger.new()
 	assert_eq(book.pay(), ShopLedger.ERR_EMPTY)
-	_take(book, ShopGoods.Good.SODA)
+	_take(book, ShopGoods.Good.WATER)
 	assert_eq(book.pay(), ShopLedger.ERR_NO_TAPE)
 	assert_eq(book.purse, ShopGoods.START_PURSE)
 
@@ -168,6 +168,17 @@ func test_the_book_survives_a_save_through_json() -> void:
 	assert_eq(again.purse, book.purse)
 	assert_eq(again.count(_slot(ShopGoods.Good.TAPE), ShopLedger.Where.PAID), 1)
 	assert_eq(again.unpaid(), book.unpaid())
+
+
+func test_a_book_of_the_old_shop_keeps_the_tape() -> void:
+	var rows: Array = []
+	for good: int in ShopGoods.Good.size():
+		rows.append([ShopLedger.Where.PAID, 0] if good == ShopGoods.Good.TAPE else [0, 0])
+	var book: ShopLedger = ShopLedger.new()
+	book.set_state({"purse": 1100, "things": rows})
+	assert_eq(book.purse, ShopGoods.START_PURSE)
+	assert_eq(book.count(_slot(ShopGoods.Good.TAPE), ShopLedger.Where.PAID), 1)
+	assert_eq(book.bill(), 0)
 
 
 func test_a_broken_save_does_not_break_the_book() -> void:

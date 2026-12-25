@@ -78,16 +78,15 @@ func test_the_tape_of_a_lost_carrier_comes_to_the_living() -> void:
 	_shop.ledger.pay()
 	assert_false(_shop.hand_over_tape(team), "they have it")
 	tape.release(RiversideKit.to_world(Vector3(1500.0, 1.0, 0.0)), Vector3.ZERO)
-	for good: ShopGoods.Good in [ShopGoods.Good.WATER, ShopGoods.Good.CHOCOLATE, ShopGoods.Good.SODA, ShopGoods.Good.SEEDS,
-			ShopGoods.Good.BATTERY, ShopGoods.Good.FIRECRACKER, ShopGoods.Good.FLARE]:
+	for good: ShopGoods.Good in [ShopGoods.Good.WATER, ShopGoods.Good.CHOCOLATE, ShopGoods.Good.ENERGY, ShopGoods.Good.WATER,
+			ShopGoods.Good.CHOCOLATE, ShopGoods.Good.ENERGY, ShopGoods.Good.WATER]:
 		_shop.take(_player, good)
 	assert_true(_shop.hand_over_tape(team))
 	assert_eq(_tape(), tape, "even with a full backpack")
 
 
 func test_a_fuse_does_not_burn_on_the_shelf() -> void:
-	_shop.take(_player, ShopGoods.Good.FIRECRACKER)
-	var cracker: WorldItem = _shop._pools[ShopGoods.Good.FIRECRACKER][0] as WorldItem
+	var cracker: WorldItem = Graybox.item(_shop, "Cracker", load("res://game/items/data/firecrackers.tres") as ItemData, Vector3.ZERO)
 	var fuse: int = cracker._fuse_id
 	cracker.set_dormant(true)
 	assert_ne(cracker._fuse_id, fuse)

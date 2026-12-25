@@ -29,7 +29,7 @@ Heavy breathing only after 7 s of non-stop sprint (see `MOVEMENT_CONTROLS.md` §
 
 | Part | Decision |
 |---|---|
-| Money | One purse for the whole team, 1200 tenge (`ShopGoods.START_PURSE`), in the shop's saved state. |
+| Money | One purse for the whole team, 1000 coins (`ShopGoods.START_PURSE`), in the shop's saved state. |
 | Goods | See the table below (`ShopGoods`; the enum is only ever appended to: it orders the bill and the network arrays). |
 | The till | Nobody is there at first; the whole scene is in `docs/story/STATION_V15.md`. With the cashier back and something on the bill, coming up to the counter opens `ShopMenu` (mouse free, the player stands): the bill, "−" gives one back, Pay, Leave. The host checks the place, the tape and the money (`ShopLedger.pay`). |
 | The shelves | E takes one good into the hands and puts it on the team's bill; nothing is paid yet. Refused when the purse would not cover it or the tape. Unpaid goods never leave the shop. Full hands take nothing. |

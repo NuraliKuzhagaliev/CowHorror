@@ -1,6 +1,6 @@
 class_name AzsShop
 extends Node3D
-## The shop of the petrol station on the riverside map (the owner's lists of 2026-12-21 and the script of 2026-12-22). The
+## The shop of the petrol station on the riverside map (the owner's script of 2026-12-25). The
 ## goods of ShopGoods lie on the shelves; E takes one, and it is on the team's bill (ShopLedger). The bill is paid at
 ## the till from the team's one purse, once somebody is there to take the money (`open_till`): coming up to the counter
 ## opens the till's menu (ShopMenu). What has not been paid for never leaves the shop: outside it is found back on its
@@ -19,14 +19,8 @@ const PAY_REACH: float = 2.5
 ## Each good's place: the surface it lies on (model coordinates, the artist's `pickup_azs_*` where he has one), the way
 ## its row runs, and the size of the box E aims at (along the row, up, across).
 const SHELVES: Dictionary[int, Array] = {
-	ShopGoods.Good.SODA: [Vector3(1574.95, 10.26, -106.26), Vector3.RIGHT, Vector3(0.42, 0.16, 0.22)],
 	ShopGoods.Good.CHOCOLATE: [Vector3(1580.3, 10.18, -99.6), Vector3.RIGHT, Vector3(0.48, 0.08, 0.16)],
 	ShopGoods.Good.ENERGY: [Vector3(1575.8, 10.26, -106.16), Vector3.RIGHT, Vector3(0.34, 0.2, 0.16)],
-	ShopGoods.Good.BATTERY: [Vector3(1582.35, 10.19, -99.35), Vector3.RIGHT, Vector3(0.3, 0.16, 0.18)],
-	# The side wing of the counter, facing the shop floor: seeds next to the chocolates, then firecrackers, then flares.
-	ShopGoods.Good.SEEDS: [Vector3(1580.15, 10.19, -100.2), Vector3.RIGHT, Vector3(0.45, 0.14, 0.12)],
-	ShopGoods.Good.FIRECRACKER: [Vector3(1580.15, 10.19, -100.8), Vector3.RIGHT, Vector3(0.32, 0.08, 0.2)],
-	ShopGoods.Good.FLARE: [Vector3(1580.15, 10.19, -101.3), Vector3.RIGHT, Vector3(0.3, 0.06, 0.28)],
 	# On the shelves in the middle of the hall, seen from the counter's side.
 	ShopGoods.Good.DOG_FOOD: [Vector3(1573.1, 10.8, -100.64), Vector3.FORWARD, Vector3(0.5, 0.26, 0.16)],
 	ShopGoods.Good.WATER: [Vector3(1576.4, 10.26, -106.23), Vector3.RIGHT, Vector3(0.44, 0.26, 0.2)],

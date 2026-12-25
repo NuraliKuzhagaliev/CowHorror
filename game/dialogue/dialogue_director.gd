@@ -6,6 +6,8 @@ extends Node
 
 ## Both are translation keys: whoever shows them translates.
 signal line_played(speaker_key: String, line_key: String, colour: Color)
+## Everybody falls silent in the middle of a word.
+signal speech_cut
 
 const SUFFIXES: Array[String] = ["_TIM", "_ALI", "_DAN", "_KIR"]
 const COLOURS: Array[Color] = [
