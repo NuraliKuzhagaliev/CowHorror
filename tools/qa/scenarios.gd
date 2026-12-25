@@ -63,9 +63,11 @@ func riverside() -> void:
 	await bot.wait(0.5)
 	bot.shot("counter_empty")
 	await _shop_and_pay(ride)
+	# Where one sees past the door he leaves ajar.
+	await bot.go(_world([Vector3(1579.9, 9.2, -103.2), Vector3(1576.8, 9.2, -103.3), Vector3(1573.3, 9.2, -102.7)]), 0.4, false, Callable(), 6.0)
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.INSIDE, 60.0, "INSIDE (he is in the toilet)")
-	bot.look_at_point(ride.friend.global_position + Vector3.UP * 1.2)
 	for index: int in 4:
+		bot.look_at_point(ride.claws.window())
 		await bot.wait(1.0)
 		bot.shot("hall_wait")
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CHECK, 60.0, "CHECK (he ran out)")
@@ -185,12 +187,12 @@ func _over_the_bridge(ride: RiversideStory, from: int = 1) -> void:
 	for i: int in 5:
 		await bot.wait(0.6)
 		bot.shot("bridge_falls")
-	await bot.go([ride.friend.global_position], 2.5, false, Callable(), 8.0)
+	# He waits for him where they get on again. Straight towards him is over the parapet and into the river.
 	for index: int in 5:
 		bot.look_at_point(ride.friend.global_position + Vector3.UP * 1.3)
 		await bot.wait(3.0)
 		bot.shot("gap_%d" % index)
-	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(8)), 1.5)
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(-2)), 1.5)
 	bot.look_at_point((bot.level().find_child("sign_directions", true, false) as VisualInstance3D).global_transform * Vector3(1531.4, 3.8, 63.6))
 	await bot.wait(0.5)
 	bot.shot("sign")
