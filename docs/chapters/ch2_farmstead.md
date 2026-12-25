@@ -125,6 +125,12 @@ The deaths that were there before (scares near the end of the dream, pits) stay.
 help (`F2_DREAM_HINT_*`), again every 35 s. The host believes a way out from 25 s of sleep on (`believes_way_out`); too
 early, the dream goes on.
 
+**The sky** (map set v23): first the honest one (stars over house and field, clouds by the tree, blackness under the bridge); 10 s
+after one knows it is a dream it gives way pixel by pixel in 22 s to a red sky with a huge moon (house, field) or an eclipse
+(bridge, tree). Red noise over it comes with what happens (`DreamRules.SHOCKS`) and covers all of it once the sleeper is shaken
+past half. **The holes** (`DreamHoles`, `DreamGround`) are washouts, forked cracks, collapses with islets, scattered pits and, in the
+house, floors that gave way; none near the start, and the way out goes round them.
+
 Checks: `tests/test_dream_goals.gd` (a walker gets out of every world from four seeds, the rules, the host);
 pictures `tools/maps/dream_view.tscn -- THEME PREFIX SEED goal`.
 

@@ -21,6 +21,8 @@ const DETOUR: float = 0.6
 ## So much further than asked it looks for a place with room, and no further: from too far off nothing calls
 ## (DreamGoal.TOO_FAR), and its place would be looked for again and again.
 const FURTHER: float = 8.0
+## A straight line is looked over for holes at such steps (metres).
+const LOOK: float = 0.35
 ## Fewer cells than this: the feet are wedged in.
 const WEDGED: int = 60
 
@@ -167,8 +169,8 @@ func _is_straight(from: Vector2i, to: Vector2i) -> bool:
 	if free[0] < 1.0:
 		return false
 	var line: Vector2 = Vector2(to - from)
-	# A pit is a whole piece of the ground: a look every metre does.
-	var parts: int = ceili(line.length() * _cell)
+	# A crack may be a step wide only.
+	var parts: int = ceili(line.length() * _cell / LOOK)
 	for part: int in range(1, parts):
 		var at: Vector2 = Vector2(from) + line * part / parts
 		if not _world.is_ground(_from + Vector3(at.x, 0.0, at.y) * _cell, _query_radius()):
