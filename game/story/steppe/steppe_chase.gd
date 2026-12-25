@@ -410,10 +410,10 @@ func _at_the_herd(team: Array[Player]) -> bool:
 
 ## Host: a peer joined in the middle of it: the lamps that are dark, her legs, and where the herd is now.
 func send_state(peer_id: int) -> void:
+	cow._apply_leg_length.rpc_id(peer_id, cow.leg_length)
 	if phase == Phase.READY:
 		return
 	_dark_lamps.rpc_id(peer_id, PackedInt32Array(_burst.keys()))
-	cow._apply_leg_length.rpc_id(peer_id, cow.leg_length)
 	scatter.send_state(peer_id)
 	_apply_thunder.rpc_id(peer_id, is_on())
 

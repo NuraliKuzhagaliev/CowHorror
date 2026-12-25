@@ -142,6 +142,10 @@ func test_the_story_from_the_stop_to_the_farm() -> void:
 	story.talk.stop()
 	_tick(story, 3.0)
 	assert_eq(story.phase, SteppeStory.Phase.AFTER, "she waits until they run back")
+	for bike: Vehicle in story._bikes():
+		assert_eq(bike.not_yet, "CH1_BIKES_ALL")
+		bike._on_interacted(player)
+		assert_false(bike.occupants.has(1), "nobody rides off before it")
 	player.global_position = _mark("marker_bikes_parked") + Vector3(0.0, 0.3, 2.0)
 	_tick(story, 0.2)
 	assert_eq(story.phase, SteppeStory.Phase.REVEAL)
@@ -157,6 +161,7 @@ func test_the_story_from_the_stop_to_the_farm() -> void:
 	assert_eq(story.phase, SteppeStory.Phase.WALK)
 	player.global_position = _mark("trigger_field_enter")
 	_tick(story, 0.2)
+	assert_true(story._bikes().all(func(bike: Vehicle) -> bool: return bike.not_yet == ""), "now they may")
 	assert_eq(story.phase, SteppeStory.Phase.FIELD)
 	player.global_position = _mark("trigger_load_farm")
 	_tick(story, SteppeStory.FARM_AFTER + 0.5)

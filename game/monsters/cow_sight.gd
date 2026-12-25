@@ -9,6 +9,8 @@ extends RefCounted
 const VIEW_HALF_ANGLE: float = deg_to_rad(72.0)
 ## Beyond this the night and the fog hide her (12 % of her light is left).
 const RANGE: float = 170.0
+## Her body on the long legs is over the corn, but farther than this the night takes it.
+const TOP_RANGE: float = 60.0
 ## Points of her body, from her feet: along her, up.
 const BODY: Array[Vector2] = [Vector2(0.0, 0.3), Vector2(0.0, 1.1), Vector2(0.0, 2.0), Vector2(1.5, 1.2), Vector2(-1.5, 1.2)]
 
@@ -18,8 +20,9 @@ const UNSEEN_WALLS: int = 8
 const UNSEEN_NAMES: Array[String] = ["bounds", "barrier", "Slabs"]
 
 
+## `top`: how high her body is when she stands on her long legs (0: on her own).
 ## `cover` (optional) is a Callable(eye, point) -> bool for what hides her and is not solid, such as corn.
-static func is_watched(team: Array[Player], at: Vector3, cover: Callable = Callable(), skip: Array[RID] = []) -> bool:
+static func is_watched(team: Array[Player], at: Vector3, cover: Callable = Callable(), skip: Array[RID] = [], top: float = 0.0) -> bool:
 	if team.is_empty():
 		return false
 	var ignored: Array[RID] = skip.duplicate()
@@ -27,19 +30,22 @@ static func is_watched(team: Array[Player], at: Vector3, cover: Callable = Calla
 		ignored.append(player.get_rid())
 	var space: PhysicsDirectSpaceState3D = team[0].get_world_3d().direct_space_state
 	for player: Player in team:
-		if is_in_sight(player.view_transform(), at, space, ignored, cover):
+		if is_in_sight(player.view_transform(), at, space, ignored, cover, top):
 			return true
 	return false
 
 
 ## Whether a cow at `at` shows any part of herself in this view.
-static func is_in_sight(view: Transform3D, at: Vector3, space: PhysicsDirectSpaceState3D, ignored: Array[RID], cover: Callable = Callable()) -> bool:
+static func is_in_sight(view: Transform3D, at: Vector3, space: PhysicsDirectSpaceState3D, ignored: Array[RID], cover: Callable = Callable(), top: float = 0.0) -> bool:
 	var eye: Vector3 = view.origin
 	var away: Vector3 = at - eye
 	if away.length() > RANGE:
 		return false
 	var side: Vector3 = away.cross(Vector3.UP).normalized()
-	for part: Vector2 in BODY:
+	var parts: Array[Vector2] = BODY.duplicate()
+	if top > 0.0 and away.length() < TOP_RANGE:
+		parts.append(Vector2(0.0, top))
+	for part: Vector2 in parts:
 		var point: Vector3 = at + side * part.x + Vector3.UP * part.y
 		if (-view.basis.z).angle_to(point - eye) > VIEW_HALF_ANGLE:
 			continue

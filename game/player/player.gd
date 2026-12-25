@@ -505,6 +505,9 @@ func respawn(at: Vector3) -> void:
 	_stamina.forget_snacks()
 	set_asleep(false)
 	input_locked = false
+	# A scene that held everybody lets go of the living only.
+	feet_locked = false
+	fov_override = 0.0
 	if carrier != null:
 		put_down(at, 0.0)
 	vehicle = null

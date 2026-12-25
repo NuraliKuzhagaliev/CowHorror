@@ -14,6 +14,11 @@ enum Phase { SEAT, RIDE, STOP, REPAIR, MENDED, SCREAM, SEARCH, TAPE, AFTER = 9, 
 
 ## This level's index in Main.LEVELS.
 const LEVEL_INDEX: int = 13
+## Nobody rides off before the tape is seen, the phone is tried and all are back: what whoever tries is told.
+const NOT_YET: Dictionary[Phase, String] = {
+	Phase.MENDED: "CH1_BIKES_WAIT", Phase.SCREAM: "CH1_BIKES_ARMAN", Phase.SEARCH: "CH1_BIKES_TAPE", Phase.GATHER: "CH1_BIKES_TAPE",
+	Phase.TAPE: "CH1_BIKES_TAPE", Phase.PHONE: "CH1_BIKES_PHONE", Phase.AFTER: "CH1_BIKES_ALL",
+}
 const SPEAKER: String = "N1_SPK_ARMAN"
 const RIDE_SPEED: float = 6.0
 ## How often whoever is far ahead is told to slow down (s); a bike forgets it after Vehicle.HELD_SECONDS.
@@ -190,6 +195,7 @@ static func create(level: Node3D) -> SteppeStory:
 func _ready() -> void:
 	set_physics_process(multiplayer.is_server())
 	multiplayer.peer_connected.connect(_on_peer)
+	multiplayer.peer_disconnected.connect(_on_peer_gone)
 	RoadScenes.register()
 	for point: String in [
 			"spawn_loc03", "trigger_thorns", "marker_bikes_parked", "marker_friend_leaves_bike",
@@ -321,6 +327,8 @@ func tick(delta: float) -> void:
 	stage.tick(delta, team)
 	talk.tick(delta, _nearest_to(team, _marks["marker_bikes_parked"]).global_position if phase >= Phase.WALK else friend.global_position)
 	_mind_the_bush(team, delta)
+	for bike: Vehicle in _bikes():
+		bike.not_yet = NOT_YET.get(phase, "")
 	match phase:
 		Phase.SEAT:
 			_seat(team)
@@ -903,6 +911,19 @@ func _save_the_camera(victim: Player, others: Array[Player]) -> void:
 	for other: Player in others:
 		if camera.state == WorldItem.State.IN_WORLD:
 			other.inventory.pick_up(camera)
+
+
+## Host: whoever had Arman's camera has left the game in the chase: one who rides on has it now.
+func _on_peer_gone(_peer_id: int) -> void:
+	if not multiplayer.is_server() or not phase in [Phase.WALK, Phase.FIELD]:
+		return
+	# What they carried is on the road a moment later.
+	await get_tree().create_timer(0.3).timeout
+	if not is_inside_tree() or not is_instance_valid(clues.item):
+		return
+	for player: Player in living(Graybox.players(get_tree())):
+		if clues.item.state == WorldItem.State.IN_WORLD:
+			player.inventory.pick_up(clues.item)
 
 
 func _forget_the_hunt() -> void:

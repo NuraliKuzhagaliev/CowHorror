@@ -131,11 +131,13 @@ static func _last_z(players: Array[Player]) -> float:
 	return players.reduce(func(most: float, player: Player) -> float: return maxf(most, player.global_position.z), -INF)
 
 
-func _chase(delta: float, behind: Array[Player]) -> void:
+func _chase(delta: float, outside: Array[Player]) -> void:
 	var cow: N1Zorka = _hunters.cow
+	# Whoever got up at the start again when she had passed is behind her back: she runs after those before her.
+	var behind: Array[Player] = outside.filter(func(player: Player) -> bool: return player.global_position.z < cow.global_position.z + 1.0)
 	while _next < _points.size() and cow.global_position.z < _points[_next].z + ARRIVED:
 		_next += 1
-	if _next >= _points.size() or behind.is_empty():
+	if _next >= _points.size() or outside.is_empty():
 		cow.bellow()
 		cow.voice.speak(&"cow_roar")
 		_enter(State.STAND)

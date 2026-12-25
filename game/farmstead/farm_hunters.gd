@@ -107,7 +107,8 @@ static func create(level: Node3D, farm: Node3D, truck_at: Vector3) -> FarmHunter
 func _ready() -> void:
 	multiplayer.peer_connected.connect(func(peer_id: int) -> void:
 		if multiplayer.is_server() and cow != null:
-			_show_cow.rpc_id(peer_id, cow.visible, cow.global_position, cow.rotation.y))
+			_show_cow.rpc_id(peer_id, cow.visible, cow.global_position, cow.rotation.y)
+			cow._apply_leg_length.rpc_id(peer_id, cow.leg_length))
 
 
 func _exit_tree() -> void:

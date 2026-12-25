@@ -142,6 +142,9 @@ const LEVEL_INDEX: int = 12
 const CHECKPOINT: String = "cp1_1"
 ## After the first scene: whoever starts again does not have to see it again.
 const START_CHECKPOINT: String = "cp1_0"
+## So far back towards the city from the start he calls (m), and not again for so long (s).
+const WRONG_WAY_AFTER: float = 14.0
+const WRONG_WAY_EVERY: float = 25.0
 ## Before the bridge: a fall off it kills, so nobody rides to the station again for it. The team gets up on the road
 ## before the blocks, a good way from any edge (model coordinates).
 const BRIDGE_CHECKPOINT: String = "cp1_1_b"
@@ -169,6 +172,7 @@ var narrator: StoryNarrator
 var talk: Conversation
 ## The first scene; null when a test has no use for it.
 var intro: BridgeIntro
+var _wrong_way_in: float = 0.0
 var cashier: CashierNpc
 ## The shop, its door and the cashier's scene (`open_shop`).
 var shop: AzsShop
@@ -323,6 +327,7 @@ func tick(delta: float) -> void:
 	if couple == null or phase != Phase.RIDE or not couple.is_passed_by(team):
 		talk.tick(delta, friend.global_position)
 	_mind_the_bridge(team, delta)
+	_mind_the_city(team, delta)
 	match phase:
 		Phase.GATHER:
 			_gather(team, delta)
@@ -517,6 +522,15 @@ func _enter(next: Phase) -> void:
 	patience.waited = 0.0
 	if OBJECTIVES.has(next) and Notebook.current != null:
 		Notebook.current.set_objective(OBJECTIVES[next])
+
+
+## Whoever rides back to the city at the start hears from him that it is the wrong way.
+func _mind_the_city(team: Array[Player], delta: float) -> void:
+	_wrong_way_in -= delta
+	if phase in [Phase.GATHER, Phase.RIDE] and _wrong_way_in <= 0.0 and talk.is_over() \
+			and team.any(func(player: Player) -> bool: return player.global_position.z > RiversideKit.SPAWN.z + WRONG_WAY_AFTER):
+		_wrong_way_in = WRONG_WAY_EVERY
+		narrator.say(SPEAKER, "S1_WRONG_WAY")
 
 
 ## The chapter starts with the first scene (BridgeIntro). Then he walks to his bike, gets on and waits: nobody rides off until

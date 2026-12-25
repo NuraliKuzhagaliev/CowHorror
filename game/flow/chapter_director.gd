@@ -59,6 +59,7 @@ func new_game(seed_value: int = -1) -> void:
 	if not multiplayer.is_server():
 		return
 	_card_shown_for = 0
+	is_seamless = false
 	var picked: int = seed_value if seed_value >= 0 else randi() % 1000000
 	_apply_state.rpc(1, [], {}, 0, picked)
 

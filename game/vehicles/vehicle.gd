@@ -1250,6 +1250,10 @@ func _from_host() -> bool:
 	return sender == 0 or sender == 1
 
 
+## Host: nobody gets on yet; what the story tells whoever tries (a translation key, "" = free).
+var not_yet: String = ""
+
+
 ## Host only: a player used the vehicle (E on it while standing). A rider gets off through `request_exit`.
 func _on_interacted(player: Player) -> void:
 	if multiplayer.is_server() and kind == Kind.BIKE and is_wrecked and not player.is_dead:
@@ -1257,6 +1261,9 @@ func _on_interacted(player: Player) -> void:
 		player.show_message(MSG_BIKES_BROKEN)
 		return
 	if not multiplayer.is_server() or player.is_dead or is_wrecked or is_pushed():
+		return
+	if not_yet != "":
+		player.show_message(not_yet)
 		return
 	if tyres != null and tyres.is_flat():
 		return

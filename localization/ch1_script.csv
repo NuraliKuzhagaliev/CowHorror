@@ -152,3 +152,8 @@ PHONE_NOT_AVAILABLE,The number is not available.,Абонент недоступ
 PHONE_RADIO,Radio: hold [%s],Рация: держи [%s]
 PHONE_RADIO_TALK,RADIO: ON AIR,РАЦИЯ: ПЕРЕДАЧА
 PHONE_RADIO_HEAR,RADIO: INCOMING,РАЦИЯ: ПРИЁМ
+CH1_BIKES_WAIT,Wait for Arman.,Подождите Армана.
+CH1_BIKES_ARMAN,Check what happened to Arman!,"Проверьте, что с Арманом!"
+CH1_BIKES_TAPE,Check Arman's camera first!,Сначала посмотрите камеру Армана!
+CH1_BIKES_PHONE,Check the phone for a signal first.,Сначала проверьте связь на телефоне.
+CH1_BIKES_ALL,Wait until everyone is at the bikes.,"Подождите, пока все подойдут к велосипедам."

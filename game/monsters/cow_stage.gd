@@ -125,7 +125,7 @@ static func yaw_to(from: Vector3, to: Vector3) -> float:
 
 
 func is_watched(team: Array[Player], at: Vector3) -> bool:
-	return CowSight.is_watched(team, at, cover, [cow.get_rid()])
+	return CowSight.is_watched(team, at, cover, [cow.get_rid()], cow.leg_length * ZorkaLegGrowth.ROOT_HEIGHT)
 
 
 # ---- coming -------------------------------------------------------------------------------------------

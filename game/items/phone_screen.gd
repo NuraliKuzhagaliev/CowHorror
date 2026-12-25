@@ -33,6 +33,8 @@ var _light: PocketLight
 var _clock: float = 0.0
 var _rung: int = 0
 var _answer: String = ""
+## When the network is looked for next (ms).
+var _look_again: int = 0
 var _signal_text: Label
 var _middle: Label
 var _bottom: Label
@@ -150,7 +152,9 @@ func _say(key: String) -> void:
 
 
 func _show() -> void:
-	_signal_text.text = "||||" if PocketLight.finds_network(_light.player) else tr("PHONE_NO_SERVICE")
+	if Time.get_ticks_msec() >= _look_again:
+		_look_again = Time.get_ticks_msec() + 300
+		_signal_text.text = "||||" if PocketLight.finds_network(_light.player) else tr("PHONE_NO_SERVICE")
 	match step:
 		Step.IDLE:
 			_middle.text = _radio_line()

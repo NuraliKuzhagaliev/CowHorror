@@ -14,17 +14,18 @@ static var _hidden: Dictionary[int, Hidden] = {}
 
 static func lower(holder: Node) -> void:
 	for node: Node in holder.get_tree().get_nodes_in_group(CutscenePlayer.HUD_GROUP):
-		var item: CanvasItem = node as CanvasItem
+		# A CanvasItem, or a whole CanvasLayer (the phone's screen).
+		var item: Node = node if node is CanvasItem or node is CanvasLayer else null
 		if item == null:
 			continue
 		var id: int = item.get_instance_id()
 		if not _hidden.has(id):
 			var entry: Hidden = Hidden.new()
-			entry.was_visible = item.visible
+			entry.was_visible = item.get(&"visible")
 			_hidden[id] = entry
 		if not _hidden[id].holders.has(holder.get_instance_id()):
 			_hidden[id].holders.append(holder.get_instance_id())
-		item.visible = false
+		item.set(&"visible", false)
 
 
 static func raise(holder: Node) -> void:
@@ -36,6 +37,6 @@ static func raise(holder: Node) -> void:
 		if not entry.holders.is_empty():
 			continue
 		_hidden.erase(id)
-		var item: CanvasItem = instance_from_id(id) as CanvasItem
+		var item: Node = instance_from_id(id) as Node
 		if item != null:
-			item.visible = entry.was_visible
+			item.set(&"visible", entry.was_visible)
