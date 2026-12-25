@@ -35,9 +35,12 @@ const REACH: float = 1.9
 const SOLO_REACH: float = 1.6
 ## She takes nobody before the roar has been out for so long.
 const FAIR_WARNING: float = 1.0
-## In the corn she keeps so far from the track, and runs no faster than this to get where she wants.
-const HIDDEN: float = 13.0
+## Between the waves she keeps so far from the track: in the corn, and where the field is low, out in the dark.
 const STALK_SIDE: float = 17.0
+const STALK_SIDE_OPEN: float = 28.0
+## From this share of it on she is out of sight.
+const HIDDEN: float = 0.75
+## She runs no faster than this to get where she wants.
 const FASTEST: float = 17.0
 ## She changes sides so far ahead of the first: a shadow over the track.
 const CROSSES_AHEAD: float = 34.0
@@ -85,6 +88,8 @@ var wave: FieldWave
 var draw: FieldWaveDraw
 ## No drawn wave begins any more (the level is about to change, or the fence is near); one who stops is still hers.
 var holds_back: bool = false
+## Where they are now the field is low: she keeps farther out.
+var is_open: bool = false
 ## The kinds that came so far.
 var past: Array[FieldWave.Kind] = []
 var pauses: Array[float] = []
@@ -181,7 +186,7 @@ func _stalk(delta: float, cow: Vector2, riders: Array[Rider]) -> void:
 	elif holds_back:
 		return
 	elif _silent >= wave.pause:
-		if absf(cow.y) < HIDDEN * 0.6:
+		if absf(cow.y) < 8.0:
 			# In the middle of changing sides: out of the corn first.
 			return
 		wave.side = signf(cow.y)
@@ -194,10 +199,12 @@ func _start_of(of_wave: FieldWave, riders: Array[Rider]) -> Vector2:
 	var first: float = _first(riders).place.x
 	match of_wave.kind:
 		FieldWave.Kind.CHARGE:
-			return Vector2(first + CHARGE_FROM, of_wave.side * HIDDEN * 1.1)
+			return Vector2(first + CHARGE_FROM, of_wave.side * _stalk_side() * 0.85)
 		FieldWave.Kind.RUN, FieldWave.Kind.STRAGGLER:
-			return Vector2(_last(riders).place.x - 8.0, of_wave.side * STALK_SIDE)
-	var time: float = of_wave.warning + of_wave.distance / of_wave.speed
+			return Vector2(_last(riders).place.x - 8.0, of_wave.side * _stalk_side())
+	# Before the roar she keeps ahead by all of the warning; after it she lets them come nearer.
+	var warning: float = maxf(of_wave.warning - _clock, 0.0) if state == State.TELL else of_wave.warning
+	var time: float = warning + of_wave.distance / of_wave.speed
 	return Vector2(first + TOP * time + of_wave.room - of_wave.distance * tan(of_wave.angle), of_wave.side * of_wave.distance)
 
 
@@ -206,17 +213,17 @@ func _creep_to(cow: Vector2, to: Vector2, riders: Array[Rider]) -> void:
 	var at: Vector2 = to
 	if signf(cow.y) != signf(to.y) and absf(cow.y) > 1.0:
 		var ahead: float = _first(riders).place.x + CROSSES_AHEAD
-		at = Vector2(ahead + 6.0, to.y) if cow.x > ahead - 4.0 else Vector2(ahead + 4.0, signf(cow.y) * STALK_SIDE)
+		at = Vector2(ahead + 6.0, to.y) if cow.x > ahead - 4.0 else Vector2(ahead + 4.0, signf(cow.y) * _stalk_side())
 	at.y += wave.swing(_clock) * 0.8
 	_run_to(cow, at, FASTEST)
 
 
-## Quick when she is far from it, as quick as they are when she is there.
-func _run_to(cow: Vector2, to: Vector2, most: float) -> void:
+## Quick when she is far from it; when she is there, as quick as the place itself moves along (`pace`).
+func _run_to(cow: Vector2, to: Vector2, most: float, pace: float = FULL) -> void:
 	var apart: float = cow.distance_to(to)
 	# A little beyond, so that she runs on instead of turning on the spot.
 	goal = to + Vector2(5.0, 0.0)
-	speed = clampf(FULL + (to.x - cow.x) * 0.9 + maxf(absf(to.y - cow.y) - 2.0, 0.0), 2.0, most) if apart < 14.0 else most
+	speed = clampf(pace + (to.x - cow.x) * 0.9 + maxf(absf(to.y - cow.y) - 2.0, 0.0), 0.5, most) if apart < 14.0 else most
 
 
 # ---- a wave ---------------------------------------------------------------------------------------------
@@ -252,7 +259,8 @@ func _tell(cow: Vector2, riders: Array[Rider]) -> void:
 			var back: float = STRAGGLER_FROM if wave.kind == FieldWave.Kind.STRAGGLER else 3.0
 			_run_to(cow, Vector2(_target(riders).place.x - back, wave.side * (BESIDE + 3.0)), FASTEST)
 		_:
-			_run_to(cow, _start_of(wave, riders), FASTEST)
+			# The place stays where it is: they come to it.
+			_run_to(cow, _start_of(wave, riders), FASTEST, 0.0)
 	if _clock < wave.warning:
 		return
 	if wave.kind == FieldWave.Kind.CHARGE and cow.x - _first(riders).place.x < CHARGE_LEAST:
@@ -409,14 +417,19 @@ func _target(riders: Array[Rider]) -> Rider:
 func _dive(cow: Vector2, riders: Array[Rider]) -> void:
 	var out: float = signf(cow.y) if absf(cow.y) > 0.5 else -wave.side
 	var is_among_them: bool = riders.any(func(rider: Rider) -> bool: return absf(rider.place.x - cow.x) < 12.0) and absf(cow.y) < 5.0
-	is_up = is_up and absf(cow.y) < THROUGH
-	goal = Vector2(cow.x + (-4.0 if is_among_them else 7.0), out * STALK_SIDE)
+	var hidden: float = _stalk_side() * HIDDEN
+	is_up = is_up and absf(cow.y) < hidden
+	goal = Vector2(cow.x + (-4.0 if is_among_them else 7.0), out * _stalk_side() * 1.1)
 	speed = wave.speed
-	if absf(cow.y) >= HIDDEN or _clock >= DIVE_LIMIT and absf(cow.y) >= THROUGH * 0.8:
+	if absf(cow.y) >= hidden or _clock >= DIVE_LIMIT and absf(cow.y) >= THROUGH * 0.8:
 		is_up = false
 		_silent = 0.0
 		wave = draw.next()
 		_enter(State.STALK)
+
+
+func _stalk_side() -> float:
+	return STALK_SIDE_OPEN if is_open else STALK_SIDE
 
 
 func _enter(next: State) -> void:

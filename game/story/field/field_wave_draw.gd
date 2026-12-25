@@ -1,7 +1,8 @@
 class_name FieldWaveDraw
 extends RefCounted
 ## Draws the waves of the field ride (docs/story/SCRIPT_2026-12-25_V23.md): another order in every game, never the same
-## kind twice running, each of the four kinds among any four from the first on. The same seed draws the same ride.
+## kind twice running, each of the four kinds among any four from the first on.
+## She cannot come head-on at once: the first wave finds her behind them. The same seed draws the same ride.
 
 const KINDS: Array[FieldWave.Kind] = [FieldWave.Kind.FLANK, FieldWave.Kind.FEINT, FieldWave.Kind.CHARGE, FieldWave.Kind.RUN]
 ## Silence between two waves, and before the first (s).
@@ -62,7 +63,7 @@ func _next_kind() -> FieldWave.Kind:
 			var kind: FieldWave.Kind = _bag[index]
 			_bag[index] = _bag[other]
 			_bag[other] = kind
-		if _bag[0] == _last:
+		if _bag[0] == _last or _drawn == 0 and _bag[0] == FieldWave.Kind.CHARGE:
 			_bag.push_back(_bag.pop_front())
 	_last = _bag.pop_front()
 	return _last as FieldWave.Kind

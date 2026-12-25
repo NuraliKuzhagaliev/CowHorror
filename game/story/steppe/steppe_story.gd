@@ -77,14 +77,11 @@ const TRIGGER_REACH: float = 3.5
 const CORN_HALF_WIDTH: float = 45.0
 ## The field (metres along its track, `FieldRide`): her waves begin when all of them are in the corn, or the first is so far.
 const WAVES_FROM: float = 30.0
-## From here on no new wave begins, so that it is silent when the farm's level takes the place of this one: as soon as the
-## first of them is past CUT_FROM and the last past CUT_LAST. Whoever is far ahead of the others is slowed down from HOLD_AT
-## on, and at CUT_LATEST nobody is waited for any more.
-const WAVES_TO: float = 185.0
+## The farm's level takes the place of this one in the first silence between two waves with the first of them past CUT_FROM
+## and the last past CUT_LAST; from CUT_ALONE on nobody is waited for, at CUT_LATEST not even a silence.
 const CUT_FROM: float = 220.0
 const CUT_LAST: float = 100.0
-const HOLD_AT: float = 270.0
-const HOLD_SPEED: float = 2.5
+const CUT_ALONE: float = 270.0
 const CUT_LATEST: float = 330.0
 ## The fog has become the farm's night by then.
 const FOG_GOES: float = 12.0
@@ -865,12 +862,11 @@ func _field(team: Array[Player], delta: float) -> void:
 				chase.tick(delta, team)
 			return
 		chase.give_her_away()
-		field.begin()
-	field.hunt.holds_back = ahead.x >= WAVES_TO
+		field.begin(team)
+	field.hunt.holds_back = is_time_for_the_farm(ahead, true)
 	field.tick(delta, team)
 	if _restarting or field.is_held:
 		return
-	_wait_in_the_field(team, ahead)
 	if not is_time_for_the_farm(ahead, field.hunt.is_quiet()):
 		return
 	_enter(Phase.DONE)
@@ -881,17 +877,7 @@ func _field(team: Array[Player], delta: float) -> void:
 
 ## `ahead`: how far the first (x) and the last (y) of them are.
 static func is_time_for_the_farm(ahead: Vector2, is_quiet: bool) -> bool:
-	return ahead.x >= CUT_LATEST or is_quiet and ahead.x >= CUT_FROM and (ahead.y >= CUT_LAST or ahead.x >= HOLD_AT + 20.0)
-
-
-func _wait_in_the_field(team: Array[Player], ahead: Vector2) -> void:
-	if ahead.x < HOLD_AT:
-		return
-	for player: Player in team:
-		var place: Vector2 = field.route.project(player.global_position)
-		var ride: Vehicle = Vehicle.of_peer(player.get_multiplayer_authority(), get_tree())
-		if place.x >= HOLD_AT and ride != null:
-			ride.hold_back(HOLD_SPEED, field.route.way_at(place.x))
+	return ahead.x >= CUT_LATEST or is_quiet and ahead.x >= CUT_FROM and (ahead.y >= CUT_LAST or ahead.x >= CUT_ALONE)
 
 
 # ---- the cow ------------------------------------------------------------------------------------------

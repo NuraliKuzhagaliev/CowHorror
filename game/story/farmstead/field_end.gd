@@ -1,12 +1,12 @@
 class_name FieldEnd
 extends RefCounted
 ## The farm's half of the ride through the field (`FieldRide`): her waves go on where the steppe's level left off, and end
-## some 130 m before the fence. Then she gets behind the last of them, and the last stretch is `ArrivalChase`'s. Host only,
+## some 100 m before the fence. Then she gets behind the last of them, and the last stretch is `ArrivalChase`'s. Host only,
 ## ticked by `FarmsteadStory`.
 
 ## So far before the end of the track (metres) no new wave begins, and she is behind them.
-const WAVES_TO: float = 165.0
-const FOLLOWS_FROM: float = 140.0
+const WAVES_TO: float = 125.0
+const FOLLOWS_FROM: float = 100.0
 ## She gets there in so many seconds, or the chase goes on from where she is.
 const FOLLOW_LIMIT: float = 5.0
 ## She stays over one she has caught for so long while the others ride on.

@@ -4,7 +4,8 @@ extends GutTest
 ## whoever stops, dawdles or turns back is hers.
 
 const STEP: float = 1.0 / 30.0
-const RIDE: float = 440.0
+## From where the waves begin to where the last of them may (SteppeStory.WAVES_FROM, FieldEnd.WAVES_TO).
+const RIDE: float = 344.0
 const SEEDS: int = 60
 
 
@@ -42,6 +43,7 @@ func _play(seed_of_ride: int, pace: Callable, gaps: Array[float] = [0.0], limit:
 			places[index] += Vector2(speed * STEP, 0.0)
 			places[index].y = 1.3 * sin(time * 0.5 + index * 1.7)
 			riders.append(FieldHunt.Rider.new(index + 1, places[index], speed))
+		hunt.is_open = places[0].x > FieldRide.LOW_FROM
 		hunt.step(STEP, cow, riders)
 		if hunt.roars:
 			roared = time
@@ -86,7 +88,7 @@ func test_never_the_same_kind_twice_running_and_every_kind_in_any_ride() -> void
 		for kind: FieldWave.Kind in FieldWaveDraw.KINDS:
 			assert_has(kinds.slice(0, 4), kind)
 		orders[str(kinds.slice(0, 4))] = true
-	assert_eq(orders.size(), 24, "every order there is comes up")
+	assert_eq(orders.size(), 18, "every order there is comes up, but she never begins head-on")
 
 
 func test_the_same_seed_is_the_same_ride_and_another_is_another() -> void:

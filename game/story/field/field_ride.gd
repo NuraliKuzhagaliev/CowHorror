@@ -18,6 +18,9 @@ const SINKS: float = 0.7
 ## The pace of a rider is what they really got on, over about so long (s); more than this in a moment is no riding.
 const PACE_OVER: float = 0.35
 const NO_RIDING: float = 12.0
+## From this metre on the corn is behind them: stubble and low crops as far as the farm.
+const LOW_FROM: float = 250.0
+const COMES_BEHIND: float = 25.0
 ## The corn rustles where she runs, this often (s), and breaks when she is up.
 const RUSTLES: Vector2 = Vector2(0.9, 1.6)
 const BREAKS: Vector2 = Vector2(0.5, 0.8)
@@ -50,6 +53,7 @@ const PASSES: Array[String] = ["Walls", "env_field_haystacks", "env_field_landma
 ## The hunt on its way from the old level to the new one (host), and where she was in it.
 static var _on_the_way: FieldHunt
 static var _was_at: Vector2 = Vector2.ZERO
+static var _was_high: float = 0.0
 
 var route: FieldRoute
 var cow: N1Zorka
@@ -95,8 +99,12 @@ func _exit_tree() -> void:
 
 # ---- the host -------------------------------------------------------------------------------------------------
 
-## Host: she runs behind them already (the chase down the road) and goes on from there into the corn.
-func begin() -> void:
+## Host: she runs behind them already (the chase down the road) and goes on from there into the corn. When she is not here at
+## all she comes in it, behind them.
+func begin(team: Array[Player]) -> void:
+	if not stage.is_there():
+		var last: float = spread(team).y
+		stage.cut_to(ground(Vector2(last - COMES_BEHIND, FieldHunt.STALK_SIDE)), ground(Vector2(last, 0.0)))
 	hunt = FieldHunt.new(FieldWaveDraw.new(seed_of_ride if seed_of_ride != 0 else randi()))
 	_start()
 
@@ -106,6 +114,7 @@ func hand_over() -> void:
 	if hunt == null:
 		return
 	_was_at = route.project(cow.global_position)
+	_was_high = (FieldJoin.TO_FARM * cow.global_position).y
 	_on_the_way = hunt
 	is_on = false
 
@@ -121,7 +130,9 @@ func take_up() -> bool:
 		hunt.begin_again()
 		_was_at = Vector2(_was_at.x - FieldHunt.STALK_SIDE, FieldHunt.STALK_SIDE * (1.0 if _was_at.y >= 0.0 else -1.0))
 	hunt.holds_back = false
-	stage.cut_to(ground(_was_at), ground(_was_at + Vector2(10.0, 0.0)))
+	# The level has only begun: its ground does not answer yet, but it is the old one.
+	var at: Vector3 = route.at(_was_at) + Vector3.UP * _was_high
+	stage.cut_to(at, at + route.way_at(_was_at.x) * 10.0)
 	_start()
 	return true
 
@@ -170,6 +181,7 @@ func tick(delta: float, team: Array[Player]) -> void:
 	if riders.is_empty():
 		return
 	var at: Vector2 = route.project(cow.global_position)
+	hunt.is_open = spread(living).x >= LOW_FROM
 	hunt.step(delta, at, riders)
 	cow.drive_to(route.at(hunt.goal), hunt.speed)
 	_set_up(hunt.is_up)
