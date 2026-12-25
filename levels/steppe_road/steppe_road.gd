@@ -41,6 +41,7 @@ func _ready() -> void:
 	RiversideAmbience.create(self)
 	DreadDirector.create(self, story)
 	MapBounds.add_to(self, preload("res://levels/steppe_road/bounds.tres"))
+	Papers.create(self, self)
 
 
 ## The artist's ground stops a rider; this floor, under the whole area, only catches what gets past it.
@@ -55,6 +56,16 @@ func _build_safety_floor() -> void:
 	shape.position = Vector3(area.get_center().x, -12.7, area.get_center().y)
 	body.add_child(shape)
 	add_child(body)
+
+
+## Between the tree and the cow there is time to hand the camera over (PlaceRules).
+func is_calm() -> bool:
+	return story.phase in [SteppeStory.Phase.GATHER, SteppeStory.Phase.TAPE, SteppeStory.Phase.PHONE, SteppeStory.Phase.AFTER]
+
+
+## She stands on the road, runs them down, and is lost in the corn: the camera records that by itself (PlaceRules).
+func is_big_moment() -> bool:
+	return story.phase in [SteppeStory.Phase.SCREAM, SteppeStory.Phase.REVEAL, SteppeStory.Phase.WALK]
 
 
 ## True while the team is led through the corn (the riverside level's rider guide; not used here).

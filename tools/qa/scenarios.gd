@@ -63,10 +63,13 @@ func riverside() -> void:
 	await bot.wait(0.5)
 	bot.shot("counter_empty")
 	await _shop_and_pay(ride)
+	# Where one sees past the door he leaves ajar.
+	await bot.go(_world([Vector3(1579.9, 9.2, -103.2), Vector3(1576.8, 9.2, -103.3), Vector3(1573.3, 9.2, -102.7)]), 0.4, false, Callable(), 6.0)
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.INSIDE, 60.0, "INSIDE (he is in the toilet)")
-	bot.look_at_point(ride.friend.global_position + Vector3.UP * 1.2)
-	await bot.wait(1.0)
-	bot.shot("hall_wait")
+	for index: int in 4:
+		bot.look_at_point(ride.claws.window())
+		await bot.wait(1.0)
+		bot.shot("hall_wait")
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CHECK, 60.0, "CHECK (he ran out)")
 	await bot.go(_world(RiversideStory.WAY_IN.slice(2, 4)), 0.9)
 	bot.look_at_point(ride.friend.global_position + Vector3.UP * 1.4)
@@ -93,7 +96,7 @@ func _shop_and_pay(ride: RiversideStory) -> void:
 	# The tape is on the side of the counter, the dog food in the aisle behind it.
 	var ways: Dictionary[int, Array] = {
 		ShopGoods.Good.TAPE: [Vector3(1576.9, 9.2, -101.0)],
-		ShopGoods.Good.DOG_FOOD: [Vector3(1576.7, 9.2, -102.9), Vector3(1574.5, 9.2, -103.4), Vector3(1574.4, 9.2, -101.0)],
+		ShopGoods.Good.DOG_FOOD: [Vector3(1576.8, 9.2, -103.3), Vector3(1574.4, 9.2, -103.7), Vector3(1574.4, 9.2, -101.0)],
 	}
 	for good: int in ways:
 		await bot.go(_world(ways[good]), 0.4)
@@ -108,7 +111,7 @@ func _shop_and_pay(ride: RiversideStory) -> void:
 		await bot.tap(&"interact")
 		await bot.wait(0.5)
 	bot.log_("bill %d, tape %s" % [shop.ledger.bill(), ItemCatalog.carried(bot.player(), ItemCatalog.TAPE) != null])
-	await bot.go(_world([Vector3(1574.5, 9.2, -103.4), Vector3(1576.7, 9.2, -102.9)]), 0.5)
+	await bot.go(_world([Vector3(1574.4, 9.2, -103.7), Vector3(1576.8, 9.2, -103.3)]), 0.5)
 	await bot.wait_for(func() -> bool: return ride._shop_step >= 3, 30.0, "Arman waits aside")
 	await bot.go(_world([Vector3(1576.7, 9.2, -99.6)]), 0.4, false, func() -> bool: return ride.phase != RiversideStory.Phase.SHOPPING)
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CAUGHT, 5.0, "CAUGHT")
@@ -123,7 +126,7 @@ func _shop_and_pay(ride: RiversideStory) -> void:
 	bot.shot("cashier_talk")
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.PAYING, 40.0, "PAYING")
 	# Once the menu is up the keys are the menu's: a stuck bot's jump would press Pay.
-	await bot.go(_world([Vector3(1578.6, 9.2, -98.4), AzsShop.COUNTER_SPOT]), 0.6, false, func() -> bool: return is_instance_valid(shop.menu))
+	await bot.go(_world([Vector3(1576.9, 9.2, -103.3), Vector3(1579.9, 9.2, -103.2), AzsShop.COUNTER_SPOT]), 0.6, false, func() -> bool: return is_instance_valid(shop.menu))
 	await bot.wait_for(func() -> bool: return is_instance_valid(shop.menu), 5.0, "the till's menu")
 	await bot.wait(0.4)
 	bot.shot("till_menu")
@@ -184,13 +187,13 @@ func _over_the_bridge(ride: RiversideStory, from: int = 1) -> void:
 	for i: int in 5:
 		await bot.wait(0.6)
 		bot.shot("bridge_falls")
-	await bot.go([ride.friend.global_position], 2.5, false, Callable(), 8.0)
+	# He waits for him where they get on again. Straight towards him is over the parapet and into the river.
 	for index: int in 5:
 		bot.look_at_point(ride.friend.global_position + Vector3.UP * 1.3)
 		await bot.wait(3.0)
 		bot.shot("gap_%d" % index)
-	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(8)), 1.5)
-	bot.look_at_point(RiversideKit.to_world(bot.level().SIGN_AT) + Vector3.UP * 1.6)
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(-2)), 1.5)
+	bot.look_at_point((bot.level().find_child("sign_directions", true, false) as VisualInstance3D).global_transform * Vector3(1531.4, 3.8, 63.6))
 	await bot.wait(0.5)
 	bot.shot("sign")
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.TO_SKIP, 90.0, "TO_SKIP")
@@ -2079,10 +2082,10 @@ func net_backpack() -> void:
 		for thing: WorldItem in things:
 			them.inventory.pick_up(thing)
 			await bot.wait(0.15)
-	await bot.wait_for(func() -> bool: return them.inventory.model.backpack.size() == InventoryModel.CAPACITY + 1, 15.0, "the things in the client's hands")
+	await bot.wait_for(func() -> bool: return them.inventory.model.backpack.size() == InventoryModel.CAPACITY and them.inventory.strap_item() != null, 15.0, "the things in the client's hands")
 	await bot.wait(1.0)
 	var mine: InventoryModel = them.inventory.model
-	_check("filled", mine.hand != "" and mine.room_used() == InventoryModel.CAPACITY and mine.backpack.size() == InventoryModel.CAPACITY + 1,
+	_check("filled", mine.hand != "" and mine.room_used() == InventoryModel.CAPACITY and mine.strap != "",
 		"hand %s, %d in the backpack, %d places used" % [mine.hand.get_file(), mine.backpack.size(), mine.room_used()])
 	await _compare_pack("filled", them)
 	if not is_host:
@@ -2096,35 +2099,22 @@ func net_backpack() -> void:
 		_cell(panel, bot.tr("ITEM_MATCHES")).pressed.emit()
 		await bot.wait(0.6)
 		_check("swap", them.inventory.hand_item() == things[2] and mine.backpack.has(String(things[0].get_path())), mine.hand.get_file())
-		_cell(panel, bot.tr("ITEM_CAMCORDER")).pressed.emit()
-		await bot.wait(0.6)
-		_check("camcorder_refused_full", them.inventory.hand_item() == things[2])
 		await bot.tap_key(KEY_I)
 		await bot.tap_key(KEY_G)
 		await bot.wait(0.6)
 		_check("dropped", them.inventory.hand_item() == null and things[2].state != WorldItem.State.HELD)
-		await bot.tap_key(KEY_I)
-		await bot.wait(0.3)
-		_cell(panel, bot.tr("ITEM_CAMCORDER")).pressed.emit()
-		await bot.wait(0.6)
-		_check("camcorder_out", them.inventory.hand_item() == things[-1], mine.hand.get_file())
+		await bot.tap_key(_key_of(CameraStrap.ACTION))
+		await bot.wait(1.6)
+		_check("camcorder_out", them.inventory.held_item() == things[-1] and them.camera_strap.is_viewing())
 		bot.shot("backpack_camera")
-		# Out of the backpack and into the hand, the camcorder shows its tape again on a click.
-		await bot.tap_key(KEY_I)
-		await bot.wait(0.3)
+		# Up at the eyes, the camcorder shows its files on a click.
 		await _left_click()
 		await bot.wait(0.6)
-		var gallery: TapeGallery = _gallery_of()
-		_check("rewatch", gallery != null and gallery.is_open())
+		_check("files", them.camera_strap.is_browsing())
 		bot.shot("camera_rewatch")
-		if gallery != null:
-			gallery.close()
-		await bot.wait(0.4)
-		await bot.tap_key(KEY_I)
-		await bot.wait(0.3)
-		(panel.find_child("Hand", true, false) as Button).pressed.emit()
-		await bot.wait(0.6)
-		_check("camcorder_back", them.inventory.hand_item() == null and mine.backpack.has(String(things[-1].get_path())))
+		await bot.tap_key(_key_of(CameraStrap.ACTION))
+		await bot.wait(1.6)
+		_check("camcorder_back", them.inventory.held_item() == null and them.inventory.strap_item() == things[-1])
 		await bot.tap_key(KEY_I)
 		await bot.wait(0.3)
 		_check("closes", not panel.visible and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)

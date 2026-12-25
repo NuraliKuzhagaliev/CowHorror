@@ -309,9 +309,12 @@ func files() -> void:
 ## The files on the camcorder: the list, his last recording, a photo, a damaged file, the last row.
 func look_at_the_files() -> void:
 	bot.player().inventory.ask_take_out((bot.story() as SteppeStory).clues.item)
-	await bot.wait(0.6)
+	await bot.wait(1.6)
 	bot.log_("in the hands: %s" % [bot.player().inventory.held_item() != null])
 	bot.shot("camcorder_in_hand")
+	await _use()
+	await bot.wait(0.6)
+	bot.shot("files_folders")
 	await _use()
 	await bot.wait(0.6)
 	bot.shot("files_list")

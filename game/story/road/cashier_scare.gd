@@ -111,7 +111,8 @@ func _take_gate() -> void:
 	for body: Node in _gate.find_children("*", "StaticBody3D", true, false):
 		var at: Transform3D = (body as Node3D).global_transform
 		body.get_parent().remove_child(body)
-		_gate.get_parent().add_child(body)
+		body.name = GATE + "_holds"
+		_gate.get_parent().add_child(body, true)
 		(body as Node3D).global_transform = at
 
 

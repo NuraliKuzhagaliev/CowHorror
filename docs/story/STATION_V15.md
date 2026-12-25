@@ -10,12 +10,12 @@ Tests: `test_station_shop`, `test_shop`, `test_riverside_story`, `test_riverside
 | GATHER | Arman stands beside his parked bike with the camera up and talks for 11.5 s (placeholder lines), then gets on and waits for everybody to be in a saddle | Everybody rides (the rest are seated when their time is up, see "Waiting") |
 | RIDE | The bike path, the couple on the bench on the right. He leads (see "Riding with him") | All the living are over the line `CUT_Z` (see "Waiting" for somebody who does not come); beep, black, "Later..." |
 | FAR_RIDE | Night, the road to the station; a word at the first sight of the broken bridge. Checkpoint `cp1_1` | Arman parks |
-| SHOPPING | Nobody at the till, the toilet is locked, notes on the counter and in the window. Goods go from the shelves onto the team's bill | Somebody with the tape on them comes to the door from inside |
+| SHOPPING | Nobody at the till, the toilet is locked, the notice about the missing cow is in the newspaper on the counter. Goods go from the shelves onto the team's bill | Somebody with the tape on them comes to the door from inside |
 | CAUGHT | The toilet door bursts, the lamps sag, the cashier stands black in the door, his look comes through | His look is back |
-| TALK, TO_TILL | "Why are you stealing?", excuses, he walks round to the till. The glass door is locked | He is at the till |
+| TALK, TO_TILL | "Why are you stealing?", excuses, he walks through the gate STAFF ONLY to the till on the right wall. The glass door is locked | He is at the till |
 | PAYING | The menu at the counter: one can be given back, the tape cannot | Paid (after 120 s Arman pays for everybody) |
 | PAID | The door is free. Checkpoint `cp1_1_c` as he sets off | 3.5 s |
-| TO_DOOR ... INSIDE | Arman in the toilet, the tentacles in the window | 25 s |
+| TO_DOOR ... INSIDE | Arman in the toilet, the door drawn to but ajar and held: the bulb sags and the cow's limbs climb in at the window, along the wall and the ceiling to him (`ToiletScare`). Whoever looks in sees it | `INSIDE_SECONDS` (4.6 s): he screams, the door flies open, the limbs are gone in 0.8 s |
 | COMING_OUT, CHECK | He runs out to whoever is nearest, stops before them and tells them for 8 s; the players may look in | Somebody has looked, or 40 s |
 | LEAVE | He walks to his bike and gets on | He sits |
 | TO_BRIDGE | Back to the bridge. The builders' fence (`BridgeGate`) shuts it from railing to railing; with everybody there he gets off and drags a panel aside | The panel is open. Checkpoint `cp1_1_b` |
@@ -43,7 +43,7 @@ When something goes wrong
 - Whoever had unpaid things when the cashier came out is brought back in, however far they got.
 
 Rules of the shop
-- One purse of 1200 for the team (`ShopLedger.purse`). The bill can never be more than the purse, and the price of the tape is
+- One purse for the team, 500 and 200 more for each further player (`ShopGoods.purse_for`, `ShopLedger.fit_purse`). The bill can never be more than the purse, and the price of the tape is
   kept back until one is taken, so the bill can always be paid.
 - The host looks twice a second: anything unpaid outside the walls goes back to its shelf, out of hands, backpacks or the air.
 - What was eaten stays on the bill. After the first payment the shop stays open; what is eaten then is charged at once.

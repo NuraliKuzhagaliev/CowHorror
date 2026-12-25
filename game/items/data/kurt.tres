@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://game/items/item_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://game/items/data/models/kurt.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+name_key = "ITEM_KURT"
+text_key = "ITEM_TEXT_KURT"
+tool = 10
+hush = 0.7
+hush_seconds = 45.0
+noise_radius = 2.0
+size = Vector3(0.095, 0.122, 0.037)
+model = ExtResource("2")
+model_height = 0.122

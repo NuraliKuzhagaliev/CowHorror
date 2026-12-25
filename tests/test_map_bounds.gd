@@ -76,6 +76,7 @@ func test_a_player_outside_the_wall_comes_back_to_the_last_safe_spot() -> void:
 	await wait_seconds(0.8)
 	assert_eq(_returns, [MapBounds.MSG_OUT] as Array[String])
 	assert_lt(_player.global_position.distance_to(Vector3(-5.0, 0.0, 3.0)), 0.6, "back where they stood")
+	assert_null(_level.get_node_or_null(UnderMap.NODE_NAME), "only a fall under the ground looks like that")
 
 
 func test_a_player_below_the_map_comes_back() -> void:
@@ -84,6 +85,11 @@ func test_a_player_below_the_map_comes_back() -> void:
 	await wait_seconds(0.8)
 	assert_eq(_returns, [MapBounds.MSG_OUT] as Array[String])
 	assert_gt(_player.global_position.y, -0.5)
+	assert_lt(_player.global_position.distance_to(Vector3(2.0, 0.0, 2.0)), 0.6, "where they stood")
+	var seen: UnderMap = _level.get_node_or_null(UnderMap.NODE_NAME) as UnderMap
+	assert_not_null(seen, "it only seemed so")
+	await wait_seconds(6.0)
+	assert_null(_level.get_node_or_null(UnderMap.NODE_NAME), "and it passes")
 
 
 func test_deep_water_brings_a_walker_back_to_the_shore() -> void:

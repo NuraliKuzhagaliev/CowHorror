@@ -37,6 +37,8 @@ const LOOK_DOWN_EXTRA: float = 0.14
 const LOOK_DOWN_FULL: float = deg_to_rad(65.0)
 ## Seconds for the torch to come up into the hand or go back.
 const TORCH_SECONDS: float = 0.25
+## How quickly the hand begins and stops to shake a flashlight (a share a second).
+const SHAKE_SPEED: float = 8.0
 ## A rider's torch arm goes this far round from straight ahead, and this far down (radians).
 const TORCH_TURN: float = deg_to_rad(50.0)
 const TORCH_DOWN: float = deg_to_rad(35.0)
@@ -71,6 +73,10 @@ var held: WorldItem
 var light_on: bool = false
 ## Which light it is: the flashlight or the phone (item kinds).
 var light_kind: StringName = ItemGrip.TORCH_KIND
+## The hand shakes the light.
+var light_shaken: bool = false
+## How far the camcorder in the hands is on its way to the eyes (CamcorderPose).
+var camera_lift: float = 0.0
 ## The throw button is held down: the arm waits cocked back.
 var throw_ready: bool = false
 ## 0 hands up in front of the eyes, 1 lowered (a wall ahead, a steep look down).
@@ -238,6 +244,29 @@ func _ride_view() -> Transform3D:
 ## The model of this kind of light in the hand, null while it is another one (or the last one still goes back).
 func light_model(kind: StringName) -> Node3D:
 	return _torch if _torch_kind == kind and _torch != null and _torch.is_inside_tree() else null
+
+
+## The neck and the chest, where a strap lies (world); empty without a body.
+func strap_way() -> PackedVector3Array:
+	var pose: InteractionPose = pose_modifier()
+	var skeleton: Skeleton3D = pose.get_skeleton() if pose != null else null
+	if skeleton == null or pose.rig == null or not skeleton.is_inside_tree():
+		return PackedVector3Array()
+	return HeldHands.strap_way(pose.rig, skeleton)
+
+
+## How far up the light of this kind is (0 in the pocket, 1 in the hand).
+func light_amount(kind: StringName) -> float:
+	return _hands.torch_amount if _torch_kind == kind else 0.0
+
+
+## Where a thing on a strap hangs in the world: at the hip, a hand's width before it, moving with the trunk.
+func hip_place() -> Transform3D:
+	var pose: InteractionPose = pose_modifier()
+	var skeleton: Skeleton3D = pose.get_skeleton() if pose != null else null
+	if skeleton == null or pose.rig == null or not skeleton.is_inside_tree():
+		return Transform3D(Basis.IDENTITY, Vector3.INF)
+	return HeldHands.hip_place(pose.rig, skeleton)
 
 
 ## The render layers of what this body's hands hold.
@@ -409,7 +438,9 @@ func _update_hands(delta: float) -> void:
 		if _hands.torch_amount <= 0.0:
 			_change_torch()
 	_hands.torch_amount = move_toward(_hands.torch_amount, 1.0 if torch_wanted else 0.0, delta / TORCH_SECONDS)
-	_hands.tuck_amount = tuck
+	_hands.tuck_amount = tuck if camera_lift <= 0.0 else 0.0
+	_hands.lift = camera_lift
+	_hands.shake = move_toward(_hands.shake, 1.0 if light_shaken else 0.0, delta * SHAKE_SPEED)
 	_hands.view = _ride_view if _rides_bike() and view_source.is_valid() else view_source
 
 

@@ -3,8 +3,9 @@ extends RefCounted
 ## One hand and a backpack (docs/MOVEMENT_CONTROLS.md section 8). Only rules: no nodes.
 ## A picked-up thing goes into the free hand, else into the backpack. The backpack swaps things with the hand.
 ## A heavy item takes both hands over whatever is in the hand; the hand gets it back when the heavy one is gone.
+## The camcorder hangs on its own strap: it takes no room, and comes out over the thing in the hand.
 
-## Things the backpack holds; an item marked free when it was added (the camcorder) takes no room.
+## Things the backpack holds.
 const CAPACITY: int = 6
 
 ## Item ids, empty text for an empty hand.
@@ -13,48 +14,54 @@ var hand: String = ""
 var backpack: PackedStringArray = []
 ## A heavy item carried in both hands, or empty.
 var heavy: String = ""
-## Items that take no room in the backpack.
-var free_items: Dictionary[String, bool] = {}
-## Every carried item but the heavy one: the hand first, then the backpack.
+## The thing on the strap, or empty, and whether it is up in the hands.
+var strap: String = ""
+var strap_out: bool = false
+## Every carried item but the heavy one: the hand first, then the backpack, the strap last.
 var slots: PackedStringArray:
 	get:
 		var all: PackedStringArray = [] if hand == "" else [hand]
 		all.append_array(backpack)
+		if strap != "":
+			all.append(strap)
 		return all
 
 
 ## The item in the hands now, or empty.
 func held() -> String:
-	return heavy if heavy != "" else hand
+	if heavy != "":
+		return heavy
+	return strap if strap_out else hand
 
 
 func has(item: String) -> bool:
-	return item != "" and (heavy == item or hand == item or backpack.has(item))
+	return item != "" and (heavy == item or hand == item or strap == item or backpack.has(item))
 
 
 ## How many places of the backpack are taken.
 func room_used() -> int:
-	var used: int = 0
-	for item: String in backpack:
-		if not free_items.has(item):
-			used += 1
-	return used
+	return backpack.size()
 
 
-## False if there is no room, or the hands are already full with something heavy. `takes_room` false (the camcorder):
-## straight into the backpack whatever is in it, never into the hand.
-func add(item: String, is_heavy: bool, takes_room: bool = true) -> bool:
-	if item == "" or heavy != "" or has(item):
+## False if there is no room, or the hands are already full with something heavy. `on_strap` (the camcorder): round
+## the neck, whatever the hands hold; only one fits there.
+func add(item: String, is_heavy: bool, on_strap: bool = false) -> bool:
+	if item == "" or has(item):
+		return false
+	if on_strap:
+		if strap != "":
+			return false
+		strap = item
+		return true
+	if heavy != "":
 		return false
 	if is_heavy:
 		heavy = item
-		return true
-	if not takes_room:
-		free_items[item] = true
-		backpack.append(item)
+		strap_out = false
 		return true
 	if hand == "":
 		hand = item
+		strap_out = false
 		return true
 	if room_used() >= CAPACITY:
 		return false
@@ -72,7 +79,9 @@ func remove(item: String) -> void:
 	var at: int = backpack.find(item)
 	if at >= 0:
 		backpack.remove_at(at)
-	free_items.erase(item)
+	if strap == item:
+		strap = ""
+		strap_out = false
 
 
 ## Takes a thing out of the backpack into the hand; what the hand held goes into its place. False if it cannot be
@@ -81,9 +90,7 @@ func take_out(item: String) -> bool:
 	var at: int = backpack.find(item)
 	if heavy != "" or at < 0:
 		return false
-	# The camcorder out, a thing that takes room in: only if there is room for it.
-	if hand != "" and free_items.has(item) and not free_items.has(hand) and room_used() >= CAPACITY:
-		return false
+	strap_out = false
 	if hand == "":
 		backpack.remove_at(at)
 	else:
@@ -94,10 +101,18 @@ func take_out(item: String) -> bool:
 
 ## Puts what is in the hand into the backpack. False when the hand is empty or the backpack is full.
 func put_away() -> bool:
-	if hand == "" or heavy != "" or (not free_items.has(hand) and room_used() >= CAPACITY):
+	if hand == "" or heavy != "" or room_used() >= CAPACITY:
 		return false
 	backpack.append(hand)
 	hand = ""
+	return true
+
+
+## The thing on the strap up into the hands, or back. False when there is none, or the hands are full with a heavy one.
+func raise_strap(up: bool) -> bool:
+	if strap == "" or (up and heavy != ""):
+		return false
+	strap_out = up
 	return true
 
 
@@ -107,5 +122,6 @@ func copy() -> InventoryModel:
 	trial.hand = hand
 	trial.backpack = backpack.duplicate()
 	trial.heavy = heavy
-	trial.free_items = free_items.duplicate()
+	trial.strap = strap
+	trial.strap_out = strap_out
 	return trial

@@ -38,16 +38,16 @@ S2_BEHIND_S,"Hey, come on, don't fall behind!","Эй, давай, не отст�
 S3_BRIDGE,Hold on. Is that the bridge? Half of it's wrecked.,Стоп. Это тот мост? Он же наполовину развален.
 S3_CARRY,Looks like we're carrying the bikes across. Hey — there's a gas station just ahead.,"Похоже, придётся перетаскивать велики пешком. Эй — вон впереди заправка."
 S3_TIRE,"Good, actually — my back tire's feeling soft. Let's grab some duct tape just in case, and maybe something to drink.","И отлично, кстати — у меня заднее колесо уже мягкое. Возьмём скотч на всякий случай, ну и попить чего-нибудь."
-S3_MONEY_G,"We've got a thousand total between us, right? Don't blow it all on junk.","У нас всего тысяча на всех, да? Не спустите всё на ерунду."
-S3_MONEY_S,We've got a thousand between the two of us. Let's grab tape and only what we actually need.,"У нас тысяча на двоих. Берём скотч и только то, что реально пригодится."
+S3_MONEY_G,"This is all the money we've got between us, right? Don't blow it all on junk.","Это все деньги, что у нас есть на всех, да? Не спустите всё на ерунду."
+S3_MONEY_S,We've got five hundred between the two of us. Let's grab tape and only what we actually need.,"У нас пятьсот на двоих. Берём скотч и только то, что реально пригодится."
 S3_RELAX,Relax. Tape's like a hundred. Rest is snacks.,Расслабься. Скотч сотку стоит. Остальное на хавчик.
 S3_RELAX_ARM,"Relax, tape's a hundred. Grab a flashlight or snacks too.","Спокойно, скотч сотку стоит. Возьми фонарик или перекус заодно."
 S3_DOG,Poor thing... bowl's bone dry. Doesn't even bark.,Бедняга... миска вообще пустая. Даже не лает.
-S3_FLYER,Missing cow... tag 0417. Wait — 'do not approach'?,Пропавшая корова... бирка 0417. Стоп — «не приближаться»?
+S3_FLYER,"There's an ad in this paper, all smeared. Missing cow... tag 0417. Wait — 'do not approach'?","Тут объявление в газете, всё размазано. Пропавшая корова... бирка 0417. Стоп — «не приближаться»?"
 S3_NOT_WITHOUT_TAPE,We're not crossing without duct tape. Gas station's right there.,Без скотча мы туда не полезем. Заправка вон рядом.
 S4_NOBODY,Nobody's here. Just grab the tape and let's bounce.,Никого нет. Берите скотч и сваливаем.
-S4_NOTE,"Dude, the note literally says 'I count everything'.","Чувак, там же написано «я всё считаю»."
-S4_SMART,"A thousand total. Tape's mandatory, so spend smart.","Всего тысяча. Скотч обязателен, так что тратим с умом."
+S4_NOTE,"Dude, I bet he counts every single thing in here.","Чувак, спорим, он тут каждую мелочь считает."
+S4_SMART,"That's all the money there is. Tape's mandatory, so spend smart.","Больше денег нет. Скотч обязателен, так что тратим с умом."
 S4_HEY,HEY! Where the hell do you think you're going?!,"ЭЙ! Куда это вы, мать вашу, собрались?!"
 S4_SORRY,"Whoa— sorry! Sorry, man! We weren't stealing, we thought you were outside—","Воу— сорян! Извините! Мы не воровали, мы думали вы на улице—"
 S4_COUNTER,Put it on the counter. All of it.,"На прилавок. Всё, что взяли."
@@ -55,8 +55,8 @@ S4_ROAD,"Uh... thanks. Hey, is the road past the old bridge still passable on bi
 S4_HOME,Past the bridge? You kids aren't from around here. Go home.,"За мостом? Вы не местные, что ли. Езжайте домой."
 S5_ASK_VILLAGE,"Hey, do you know what happened to the abandoned village past the bridge?","Слушайте, а вы не знаете, что случилось с заброшенной деревней за мостом?"
 S5_NOTHING_LEFT,Nothing left there. Just empty houses and things you don't want to wake up.,"Ничего там не осталось. Только пустые дома и то, что лучше не будить."
-S5_ASK_FLYER,What's with that missing cow flyer on the door? Tag 0417?,А что за объявление на двери про корову? Бирка 0417?
-S5_OLD_PAPER,Old paper. Nobody ever bothered taking it down. Just leave it.,Старая бумажка. Никто так и не снял. Не трогай её.
+S5_ASK_FLYER,What's with that missing cow ad in the paper on your counter? Tag 0417?,"А что за объявление про корову в газете, у вас на прилавке? Бирка 0417?"
+S5_OLD_PAPER,Old paper. Nobody ever bothered throwing it out. Just leave it.,Старая газета. Никто так и не выкинул. Не трогай её.
 S5_GET_OUT,You paid. Get out before I lock up.,"Вы заплатили. Валите, пока я не закрылся."
 S5_PISS_G,"Hold up, I gotta piss. One minute.","Погодите, мне поссать надо. Одну минуту."
 S5_PISS_S,"Hold on, I gotta piss. One minute.","Погоди, мне поссать надо. Одну минуту."
@@ -87,14 +87,14 @@ S6_GONE_S,Shit... the whole section behind us is gone. Just a drop now. And my p
 S6_FILM,"Damn, I didn't get the collapse! Hold on — let me at least film the gap... nobody's gonna believe this.","Блин, я само падение не снял! Погодите — хоть этот провал запишу... никто ж не поверит."
 S6_GOT_IT,"Alright, got it. Come on, let's walk down to the road.","Всё, снял. Пойдём, спустимся к дороге."
 S6_FILM_S,"Damn, I didn't get the collapse! Hold on — let me at least film the gap... nobody's gonna believe this.","Блин, я само падение не снял! Погоди — хоть этот провал запишу... никто ж не поверит."
-S7_SIGN,"Hey, look — the sign! 'Stepnoye', to the left. That's the village. We're on the right road!","Эй, смотрите — табличка! «Степное», налево. Это та самая деревня. Мы правильно идём!"
+S7_SIGN,"Hey, look — the sign! 'Village', straight on. Past the farm and we're there. We're on the right road!","Эй, смотрите — указатель! «Village», деревня, прямо. Мимо фермы — и мы на месте. Мы на верной дороге!"
 S7_FORWARD,Not like we have a choice anymore. Bridge is gone — we can only go forward.,Как будто у нас теперь есть выбор. Моста нет — только вперёд.
 S7_OTHER_ROAD,"Well, there's probably another road back to town past the village anyway.","Ну, за деревней наверняка есть другая дорога обратно в город."
 S7_LOOP_G,"Yeah, we'll loop around. Hop on — keep the river on our left.","Ага, в объезд вернёмся. Залезайте — держимся вдоль реки слева."
 S7_LOOP_S,We'll loop back around past the village. Hop on — keep the river on our left.,За деревней в объезд вернёмся. Залезай — держимся вдоль реки слева.
-S7_SIGN_S,"Hey, look — the sign! 'Stepnoye', to the left. That's the village. We're on the right road!","Эй, смотри — табличка! «Степное», налево. Это та самая деревня. Мы правильно идём!"
+S7_SIGN_S,"Hey, look — the sign! 'Village', straight on. Past the farm and we're there. We're on the right road!","Эй, смотри — указатель! «Village», деревня, прямо. Мимо фермы — и мы на месте. Мы на верной дороге!"
 S8_COW,Wait... did you hear that? A cow?,Погоди... слышали? Корова?
-S8_FLYER,Out here in the dark? Wait... remember that missing cow flyer on the gas station door?,"Тут, в темноте? Стоп... помните объявление про пропавшую корову на двери заправки?"
+S8_FLYER,"Out here in the dark? Wait... remember that missing cow ad, in the paper at the gas station?","Тут, в темноте? Стоп... помните объявление про пропавшую корову, в газете на заправке?"
 S8_JUST_COW,"Relax, it's just a cow. What's it gonna do, chase us?","Да расслабься, это просто корова. Что она нам сделает, погонится за нами?"
 S8_HERD_G,We're literally in the middle of the steppe — there's farms everywhere. Probably just a stray herd.,Мы буквально посреди степи — вокруг куча ферм. Наверняка просто стадо отбилось.
 S8_HERD_S,"Relax, we're literally in the steppe — there's farms everywhere. Probably just a stray herd.","Да успокойся, мы буквально в степи — вокруг куча ферм. Наверняка просто стадо отбилось."
@@ -139,7 +139,6 @@ S10_JUMPED_S,IT JUMPED OVER ME! IT'S COMING STRAIGHT AT ME!,ОНА ПЕРЕПР�
 S11_RIGHT,RIGHT! TURN INTO THE FIELDS! THERE'S LIGHTS — A FARM!,НАПРАВО! В ПОЛЯ! ТАМ ОГНИ — ФЕРМА!
 S11_UP_G,"Get up! It stopped... no, it's still in the bushes! Through the fence — NOW!","Вставайте! Она остановилась... нет, она всё ещё в кустах! За забор — БЫСТРО!"
 S11_UP_S,"Shit... it stopped... no, it's still in the bushes! Through the fence — NOW!","Блин... она остановилась... нет, она всё ещё в кустах! За забор — БЫСТРО!"
-SIGN_VILLAGE,"STEPNOYE, to the left","СТЕПНОЕ, налево"
 CH1_GATHER,Gather around the camera to watch the tape (%s/%s),"Соберитесь у камеры, чтобы посмотреть запись (%s/%s)"
 CH1_AT_BIKES,Wait for the others at the bikes (%s/%s),Подождите остальных у великов (%s/%s)
 CH1_PHONE_HINT,[%s] Take out the phone,[%s] Достать телефон

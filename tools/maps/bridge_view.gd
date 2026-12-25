@@ -17,6 +17,7 @@ func _ready() -> void:
 	add_child(level)
 	level.set_night(true)
 	level.story.set_physics_process(false)
+	level.cover(false, 0.0)
 	if OS.get_cmdline_user_args().has("bright=1"):
 		var environment: Environment = (level.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
 		environment.fog_enabled = false
@@ -49,9 +50,11 @@ func _ready() -> void:
 	var collapse: BridgeCollapse = level.collapse
 	_place(Vector3(1498.0, 6.9, 8.0), Vector3(1505.0, 8.0, -30.0))
 	collapse._apply_state(BridgeCollapse.State.GONE, 0.0)
-	await _wait(0.8)
-	await _both("f_plunging")
-	await _wait(0.9)
+	await _wait(1.6)
+	await _both("f_first")
+	await _wait(0.5)
+	await _both("f_falling")
+	await _wait(0.7)
 	await _both("f_splash")
 	await _wait(4.0)
 	await _pair("g_gone", Vector3(1501.0, 7.4, 3.5), Vector3(1505.0, 6.0, -30.0))

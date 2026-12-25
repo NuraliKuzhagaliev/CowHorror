@@ -1,8 +1,8 @@
 class_name TapeLab
 extends Node
 ## The sandbox of the tape package: a night field, a lamp, and a Filmable cow made of boxes 14 m away. Run it to
-## film her by hand (`godot --path . res://levels/test/tape_lab.tscn`: take the camcorder, hold the right button for the
-## viewfinder, click to record) or let the tour take screenshots:
+## film her by hand (`godot --path . res://levels/test/tape_lab.tscn`: Z raises the
+## camcorder, it records by itself) or let the tour take screenshots:
 ##   godot --path . res://levels/test/tape_lab.tscn -- tour OUT_DIR
 ## Tests build it headless and drive the host functions of `TapeLog` directly.
 
@@ -142,8 +142,16 @@ func _pick_up_later() -> void:
 	await get_tree().physics_frame
 	if is_instance_valid(player) and is_instance_valid(camcorder):
 		player.inventory.pick_up(camcorder)
-		# It goes into the backpack; the lab films with it, so it comes out into the hand.
-		player.inventory.ask_take_out(camcorder)
+		_camera_into_the_hands()
+
+
+## In the hands and not up at the eyes: the tests and the tour drive the tape themselves.
+func _camera_into_the_hands() -> void:
+	if DisplayServer.get_name() != "headless" and OS.get_cmdline_user_args().is_empty():
+		return
+	tape.films_by_itself = false
+	player.camera_strap.set_process(false)
+	player.inventory.raise_strap(true)
 
 
 func _add_box(parent: Node3D, box_name: String, size: Vector3, at: Vector3, colour: Color) -> MeshInstance3D:
@@ -189,9 +197,6 @@ func _shot(dir: String, shot_name: String) -> void:
 func _tour(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _frames(20)
-	if player.inventory.hand_item() != camcorder:
-		player.inventory.ask_take_out(camcorder)
-	await _frames(10)
 	# 1x, lit
 	tape.local_aim(player, camcorder, true)
 	await tape_ready()

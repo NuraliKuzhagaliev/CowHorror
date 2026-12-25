@@ -13,7 +13,7 @@ extends Resource
 ## A second player can take the other end; both then walk at full speed.
 @export var two_person: bool = false
 ## Picked up straight into the backpack, never the hand, and takes no room there (the camcorder). Taken out with I.
-@export var backpack_free: bool = false
+@export var is_on_strap: bool = false
 @export var is_throwable: bool = true
 ## What the item does when used (the left mouse button). CAMCORDER and WALKIE are served by an `ItemTools`
 ## handler. The numbers are in the item files: 6 and 7 were the shotgun and its shells (gone since 2026-12-23).
@@ -33,6 +33,9 @@ enum Tool { NONE, FLARE_PISTOL, FLARE_AMMO, FIRECRACKER, BATTERY, CAMCORDER, WAL
 @export var haste_seconds: float = 0.0
 @export var thrift: float = 0.0
 @export var thrift_seconds: float = 0.0
+## Food and drink: heavy breathing and gasps are this share (0 to 1) quieter for `hush_seconds` (Stamina.quieten).
+@export var hush: float = 0.0
+@export var hush_seconds: float = 0.0
 ## A firecracker goes off this many seconds after it leaves the hands (0 = never).
 @export var fuse_seconds: float = 0.0
 ## How far the bang of a firecracker is heard, in metres.

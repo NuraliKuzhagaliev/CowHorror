@@ -1,7 +1,7 @@
 class_name FarmSupplies
 extends Node3D
-## Torches, food and drink about the farm (the owner, 2026-12-23): twelve in plain sight where the team goes anyway, and
-## one more of each kind where it is hard or dangerous to get. Fixed places; every peer builds the same nodes, so taking
+## Torches, food and drink about the farm (the owner, 2026-12-23): twelve where the team goes anyway, half of them in
+## furniture that opens (`Openables`), and one more of each kind where it is hard or dangerous to get. Fixed places; every peer builds the same nodes, so taking
 ## them and the checkpoints work as for any item (WorldItem). What lay on the farm before stays.
 
 const NODE_NAME: String = "Supplies"
@@ -10,20 +10,23 @@ const LIFT: float = 0.1
 ## Node name -> [item id, the point it lies on]. Places in words: docs/chapters/ch2_farmstead.md.
 const IN_SIGHT: Dictionary[String, Array] = {
 	"TorchBarnTable": [ItemCatalog.FLASHLIGHT, Vector3(18.7, 0.95, -64.3)],
-	"TorchHallSofa": [ItemCatalog.FLASHLIGHT, Vector3(58.8, 1.12, -35.2)],
+	"TorchHallSofa": [ItemCatalog.FLASHLIGHT_YELLOW, Vector3(58.8, 1.12, -35.2)],
 	"BarKitchenTable": [ItemCatalog.BAR, Vector3(60.7, 1.36, -43.0)],
-	"BarGarageBench": [ItemCatalog.BAR, Vector3(94.6, 0.92, -66.9)],
-	"BarUpstairsBed": [ItemCatalog.BAR, Vector3(63.2, 4.2, -45.0)],
-	"SodaKitchenCounter": [&"soda", Vector3(63.4, 1.5, -47.6)],
-	"SodaCowshedBench": [&"soda", Vector3(43.2, 0.92, -4.8)],
-	"SodaHangarBench": [&"soda", Vector3(103.8, 0.9, -6.6)],
 	"EnergyHayShed": [ItemCatalog.ENERGY, Vector3(15.85, 0.72, -29.7)],
 	"EnergyWestSideboard": [ItemCatalog.ENERGY, Vector3(48.0, 1.5, -34.8)],
 	"EnergySlaughterTable": [ItemCatalog.ENERGY, Vector3(83.4, 0.92, -96.2)],
-	"EnergyNorthTable": [ItemCatalog.ENERGY, Vector3(63.6, 1.4, -54.8)],
+}
+## Node name -> [item id, the artist's mark inside a piece of furniture]. Most of these stand ajar in the map.
+const IN_FURNITURE: Dictionary[String, Array] = {
+	"BarGarageLocker": [ItemCatalog.BAR, "loot_garage_lockers_02"],
+	"BarNightstand": [ItemCatalog.BAR, "loot_house_nightstand_a2_01"],
+	"SodaFridge": [&"soda", "loot_house_fridge_02"],
+	"SodaHangarLocker": [&"soda", "loot_hangar_lockers_01"],
+	"SodaCowshedDrawer": [&"soda", "loot_cowshed_bench_a3_01"],
+	"EnergyBuffet": [ItemCatalog.ENERGY, "loot_house_buffet_03"],
 }
 const HARD_TO_GET: Dictionary[String, Array] = {
-	"TorchSilo": [ItemCatalog.FLASHLIGHT, Vector3(112.4, 0.25, -90.0)],
+	"TorchSilo": [ItemCatalog.FLASHLIGHT_ARMY, Vector3(112.4, 0.25, -90.0)],
 	"BarBehindCombine": [ItemCatalog.BAR, Vector3(44.6, -0.02, -89.8)],
 	"SodaSlaughterCorner": [&"soda", Vector3(80.5, 0.08, -90.7)],
 	"EnergyCatwalkEnd": [ItemCatalog.ENERGY, Vector3(129.4, 4.0, -27.2)],
@@ -33,13 +36,17 @@ var items: Dictionary[String, WorldItem] = {}
 
 
 ## On every peer, in the level's _ready().
-static func create(level: Node) -> FarmSupplies:
+static func create(level: Node, furniture: Openables) -> FarmSupplies:
 	var supplies: FarmSupplies = FarmSupplies.new()
 	supplies.name = NODE_NAME
 	for table: Dictionary[String, Array] in [IN_SIGHT, HARD_TO_GET]:
 		for place: String in table:
 			supplies._lay(place, table[place][0], table[place][1])
+	for place: String in IN_FURNITURE:
+		supplies._lay(place, IN_FURNITURE[place][0], furniture.mark(IN_FURNITURE[place][1] as String).global_position)
 	level.add_child(supplies)
+	for place: String in IN_FURNITURE:
+		furniture.stow(supplies.items[place], IN_FURNITURE[place][1] as String)
 	return supplies
 
 

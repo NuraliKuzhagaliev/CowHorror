@@ -112,7 +112,7 @@ func start_kill(player: Player, cow: Zorka) -> String:
 		# Out of the seat first (the host frees it; the rider's own peer stands up beside the vehicle).
 		event.victim_at = ride.exit_point(ride.seat_of(peer))
 		ride.release_rider(peer)
-	player.inventory.drop_all()
+	player.inventory.drop_all(true)
 	event.cow_at = cow.global_position
 	event.cow_yaw = cow.global_rotation.y
 	event.seed_value = randi() & 0x7fffffff

@@ -60,9 +60,11 @@ func _physics_process(delta: float) -> void:
 	# The older rig's baked "carry" clip hugs: only for something hugged, not for a canister hanging from one hand.
 	animator.carrying = animator.held != null and animator.held.hold_grip().style == ItemGrip.Style.HUG
 	var pocket: PocketLight.Kind = player.pocket_light.kind if player.pocket_light != null else PocketLight.Kind.NONE
-	animator.light_on = flashlight != null and (flashlight.is_on or pocket != PocketLight.Kind.NONE) and not player.is_dead
+	animator.light_on = flashlight != null and (flashlight.is_in_hand() or pocket != PocketLight.Kind.NONE) and not player.is_dead
 	if animator.light_on:
-		animator.light_kind = ItemGrip.TORCH_KIND if flashlight.is_on else PocketLight.IDS[pocket]
+		animator.light_kind = flashlight.kind() if flashlight.is_in_hand() else PocketLight.IDS[pocket]
+	animator.camera_lift = player.camera_strap.shown_lift()
+	animator.light_shaken = flashlight.is_shaking
 	animator.tuck = HeldPose.tuck(player.view_transform(), HeldPose.wall_distance(player, player.view_transform()))
 	animator.hiding_kind = player.hiding.spot.kind if player.hiding != null and player.hiding.spot != null else -1
 	animator.carried_by = player.carrier
@@ -132,7 +134,7 @@ func _held_item() -> WorldItem:
 	if player.inventory == null or player.is_dead:
 		return null
 	var item: WorldItem = player.inventory.held_item()
-	if item != null and item.data.tool == ItemData.Tool.TORCH and flashlight.is_on:
+	if item != null and item.data.tool == ItemData.Tool.TORCH and flashlight.is_in_hand():
 		return null
 	return item if item != null and item.helper_id == 0 else null
 

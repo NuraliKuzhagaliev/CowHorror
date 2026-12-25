@@ -15,9 +15,25 @@ const DUSK_WAY: Vector3 = Vector3(0.25, 0.35, -1.0)
 const MOON: Color = Color(0.62, 0.72, 1.0)
 const RED_MOON: Color = Color(1.0, 0.16, 0.10)
 const AMBIENT: Color = Color(0.24, 0.29, 0.42)
-const AMBIENT_RED: Color = Color(0.5, 0.12, 0.10)
+const PICTURES: String = "res://assets/sky/textures/%s.png"
+## The sky one falls asleep under ("" : blackness) and the one of the nightmare.
+const PLAIN_SKY: Dictionary[StringName, String] = {
+	&"bridge": "", &"house": "sky_2_night_stars", &"field": "sky_2_night_stars", &"tree": "sky_3_night_clouds",
+}
+const DREAM_SKY: Dictionary[StringName, String] = {
+	&"bridge": "sky_6_dream_eclipse", &"house": "sky_5_dream_red_moon", &"field": "sky_5_dream_red_moon", &"tree": "sky_6_dream_eclipse",
+}
+## Stars and clouds over the plain sky (the layers of sky_psx.gdshaderinc).
+const STARS: Vector3 = Vector3(1.0, 0.0, 0.0)
+const CLOUDS: Vector3 = Vector3(0.0, 1.0, 1.0)
+const DUSK_YAW: float = 0.35
+## The air and the light of the moon under the sky of the nightmare.
+const DREAM_AIR: Dictionary[StringName, Color] = {
+	&"bridge": Color(0.29, 0.10, 0.11), &"house": Color(0.35, 0.14, 0.16), &"field": Color(0.35, 0.14, 0.16), &"tree": Color(0.29, 0.10, 0.11),
+}
+const DREAM_AIR_ENERGY: Dictionary[StringName, float] = {&"bridge": 0.95, &"house": 1.15, &"field": 1.15, &"tree": 1.05}
+const DREAM_MOON: Dictionary[StringName, Color] = {&"field": Color(1.0, 0.72, 0.52), &"tree": Color(1.0, 0.3, 0.18)}
 const AMBIENT_ENERGY: Dictionary[StringName, float] = {&"bridge": 0.45, &"house": 0.5, &"field": 0.75, &"tree": 0.8}
-const STYLES: Dictionary[StringName, int] = {&"bridge": 0, &"house": 1, &"field": 1, &"tree": 2}
 const FLOORS: Dictionary[StringName, StringName] = {&"bridge": &"concrete", &"house": &"wood", &"field": &"grass", &"tree": &"grass"}
 ## Woken for real, the world leans this often, this far (radians) and this long (seconds).
 const LEAN_FROM: float = 0.8
@@ -34,8 +50,10 @@ const HINT_FOOT: float = 0.1
 
 var theme: StringName
 var pressure: float = 0.0
-## 0 the real sky, 1 nothing but noise.
+## 0 the sky one fell asleep under, 1 that of the nightmare.
 var sky_broken: float = 0.0
+## 0 none, 1 red noise all over it.
+var noise: float = 0.0
 var is_realized: bool = false
 var is_over: bool = false
 
@@ -55,6 +73,9 @@ var _sky_in: float = -1.0
 var _lean_in: float = LEAN_EVERY
 var _leaning: Tween
 var _flash: float = 0.0
+var _known_for: float = 0.0
+## The last shock: its strength now, how long it still holds, how long it ebbs.
+var _shock: Vector3 = Vector3(0.0, 0.0, 1.0)
 var _goal_in: float = DreamRules.GOAL_AFTER
 var _hint: Label
 var _saying: Tween
@@ -112,8 +133,14 @@ func _people(characters: Array[int]) -> void:
 func _build_sky() -> void:
 	_sky = ShaderMaterial.new()
 	_sky.shader = preload("res://game/farmstead/dreams/dream_sky.gdshader")
-	_sky.set_shader_parameter(&"style", STYLES[theme])
-	_sky.set_shader_parameter(&"moon_dir", MOON_WAY)
+	_sky.set_shader_parameter(&"void_first", PLAIN_SKY[theme] == "")
+	if PLAIN_SKY[theme] != "":
+		_sky.set_shader_parameter(&"sky_a", load(PICTURES % PLAIN_SKY[theme]))
+	_sky.set_shader_parameter(&"sky_b", load(PICTURES % DREAM_SKY[theme]))
+	_sky.set_shader_parameter(&"star_tex", load(PICTURES % "sky_stars"))
+	_sky.set_shader_parameter(&"cloud_tex", load(PICTURES % "sky_clouds"))
+	_sky.set_shader_parameter(&"mix_a", CLOUDS if theme == &"tree" else STARS)
+	_sky.set_shader_parameter(&"yaw", DUSK_YAW if theme == &"tree" else atan2(MOON_WAY.x, -MOON_WAY.z))
 	_sky.set_shader_parameter(&"pixel", 2.0)
 	_shell = MeshInstance3D.new()
 	_shell.name = "Sky"
@@ -211,6 +238,7 @@ func _process(delta: float) -> void:
 	if is_realized:
 		# A hitch of the machine must not eat the sky at once.
 		_break_sky(minf(delta, 0.1))
+		_drive_noise(minf(delta, 0.1))
 	_flash = maxf(_flash - delta * 5.0, 0.0)
 	_paint_sky()
 
@@ -222,21 +250,42 @@ func _break_sky(delta: float) -> void:
 		sky_broken = minf(sky_broken + delta * (1.0 + 4.0 * pressure) / DreamRules.SKY_SECONDS, 1.0)
 
 
+## What happens tears at the sky: suddenly, and then it ebbs.
+func shock(what: StringName) -> void:
+	if not is_realized or not DreamRules.SHOCKS.has(what):
+		return
+	var blow: Vector3 = DreamRules.SHOCKS[what]
+	if blow.x >= _shock.x:
+		_shock = blow
+
+
+func _drive_noise(delta: float) -> void:
+	_known_for += delta
+	if _shock.y > 0.0:
+		_shock.y -= delta
+	else:
+		_shock.x = maxf(_shock.x - delta / _shock.z, 0.0)
+	var wanted: float = DreamRules.noise(pressure, _shock.x, _known_for)
+	noise = move_toward(noise, wanted, delta * (DreamRules.NOISE_RISE if wanted > noise else DreamRules.NOISE_EBB))
+
+
 func _paint_sky() -> void:
-	_sky.set_shader_parameter(&"morph", sky_broken)
+	_sky.set_shader_parameter(&"dream", sky_broken)
+	_sky.set_shader_parameter(&"noise", noise)
 	_sky.set_shader_parameter(&"pressure", pressure)
-	_sky.set_shader_parameter(&"red_amount", 0.75 + 0.25 * pressure)
+	_sky.set_shader_parameter(&"red_amount", 0.9 + 0.1 * pressure)
 	_sky.set_shader_parameter(&"flash", minf(_flash, 0.85))
-	_environment.ambient_light_color = AMBIENT.lerp(AMBIENT_RED, sky_broken)
-	_environment.ambient_light_energy = AMBIENT_ENERGY[theme]
+	var changed: float = smoothstep(0.1, 0.9, sky_broken)
+	_environment.ambient_light_color = AMBIENT.lerp(DREAM_AIR[theme], changed)
+	_environment.ambient_light_energy = lerpf(AMBIENT_ENERGY[theme], DREAM_AIR_ENERGY[theme] * (1.0 + 0.7 * noise), changed)
 	if _screen != null:
 		_screen.set_shader_parameter(&"pressure", pressure)
 		_screen.set_shader_parameter(&"calm", 0.25 * minf(sky_broken * 4.0, 1.0))
 	if _moon != null:
-		_moon.light_color = MOON.lerp(RED_MOON, sky_broken)
+		_moon.light_color = MOON.lerp(DREAM_MOON[theme], sky_broken).lerp(RED_MOON, noise)
 		_moon.light_energy = 0.3 + 0.15 * sky_broken
 	if ears != null:
-		ears.set_static(sky_broken * (0.4 + 0.6 * pressure))
+		ears.set_static(noise)
 
 
 func _physics_process(delta: float) -> void:
@@ -285,6 +334,7 @@ func lean(angle: float, seconds: float) -> void:
 
 func _on_scare(what: StringName, at: Vector3) -> void:
 	ears.play(what, at)
+	shock(what)
 	match what:
 		&"flash":
 			_flash = 1.0

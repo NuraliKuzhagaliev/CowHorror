@@ -11,7 +11,11 @@ ITEM_TEXT_TAPE,STICKY FIX. 48 mm x 25 m.,STICKY FIX. 48 мм x 25 м.
 ITEM_TEXT_LIGHTER,KEEP IT LIT,НЕ ДАЙ ПОГАСНУТЬ
 ITEM_TEXT_PHONE,NO SIGNAL,НЕТ СЕТИ
 ITEM_TEXT_BIKE_PUMP,AIR-FIX. MAX 6 BAR. 1987.,AIR-FIX. ДО 6 БАР. 1987.
-ITEM_TEXT_FLASHLIGHT,NIGHT EYE. 2 x D not included. One charge only.,NIGHT EYE. 2 батарейки D в комплект не входят. Один заряд.
+ITEM_TEXT_FLASHLIGHT,NIGHT EYE. One charge only.,NIGHT EYE. Один заряд.
+ITEM_TEXT_FLASHLIGHT_YELLOW,SPARK. One charge only.,SPARK. Один заряд.
+ITEM_TEXT_FLASHLIGHT_ARMY,TK-1978. One charge only.,ТК-1978. Один заряд.
+MSG_LIGHT_BOTH_HANDS,Both hands are full.,Обе руки заняты.
+MSG_TORCH_SHAKE,The beam sinks: hold [%s] to shake the flashlight.,Луч садится: держите [%s] и трясите фонарик.
 ITEM_TEXT_BAR,"STEPPE BAR. Peanuts + caramel, 50 g. Best before 09.2006.","STEPPE BAR. Арахис и карамель, 50 г. Годен до 09.2006."
 ITEM_TEXT_ENERGY,VOLT. Energy 0.33.,VOLT. Энергетик 0.33.
 ITEM_TEXT_WATER,AQUA. Still water 0.5.,AQUA. Вода без газа 0.5.
@@ -21,7 +25,7 @@ ITEM_TEXT_NOTE_CASHIER,Gone to the toilet. Back in 5. I COUNT EVERYTHING.,Ото
 ITEM_TEXT_NOTE_MISSING,MISSING LIVESTOCK — Ear tag #0417. Last seen near the old steppe road. Do not approach. Call district office.,ПРОПАЛ СКОТ — Бирка №0417. В последний раз видели у старой степной дороги. Не приближаться. Звонить в районную контору.
 ITEM_TEXT_NOTE_ARMAN,1 charge cam. 2 tape!! 3 dont tell my mom. 4 FILM IT.,1 зарядить камеру. 2 скотч!! 3 маме не говорить. 4 СНЯТЬ ЭТО.
 ITEM_TEXT_BACKPACK,AUGUST 2006,АВГУСТ 2006
-MSG_TORCH_DEAD,The flashlight is dead.,Фонарик сел.
+MSG_TORCH_DEAD,The flashlight is dead. You throw it away.,Фонарик сел совсем. Выбрасываю.
 MSG_NO_TORCH,There is no flashlight to put it in.,Некуда вставить: нет фонарика.
 MSG_NO_SIGNAL,No signal.,Нет сети.
 UI_ALWAYS_WITH_YOU,Always with you: phone (%s),Всегда с собой: телефон (%s)
@@ -37,3 +41,4 @@ PROMPT_INSPECT,Look closer,Осмотреть
 ACT_INSPECT,Look the thing over,Осмотреть вещь
 UI_INSPECT_TURN,Turn it with the mouse. [{key}] puts it away.,Крутите мышью. [{key}] — убрать.
 UI_INSPECT_READ,[{key}] Read,[{key}] Прочитать
+UI_WITH_YOU_CAMERA,Arman's camcorder on its strap (%s),видеокамера Армана на ремешке (%s)

@@ -101,7 +101,10 @@ func _process(delta: float) -> void:
 	var animator: CharacterAnimator = carrier.get_node_or_null(^"%Animator") as CharacterAnimator
 	var hands_free: bool = animator == null or animator.hands_free()
 	_draw = move_toward(_draw, 1.0 if selected and hands_free else 0.0, delta / DRAW_SECONDS)
-	visible = _draw > 0.02 and not carrier.is_dead and not _shines_in_other_hand(carrier) and not (carrier.inspect != null and carrier.inspect.shows(self))
+	if data.is_on_strap and not selected and _draw <= 0.02:
+		_hang_on_the_strap(carrier, animator)
+		return
+	visible = _draw > 0.02 and not carrier.is_dead and carrier.camera_strap.view_amount < 1.0 and not _shines_in_other_hand(carrier) and not (carrier.inspect != null and carrier.inspect.shows(self))
 	if not visible:
 		return
 	if carrier.is_multiplayer_authority():
@@ -115,9 +118,19 @@ func _process(delta: float) -> void:
 	global_transform = HeldPose.pocket_transform(view).interpolate_with(in_hand, ease(_draw, 0.6))
 
 
+## Round the neck of its carrier, for everybody to see; not where the body itself is hidden.
+func _hang_on_the_strap(carrier: Player, animator: CharacterAnimator) -> void:
+	var place: Transform3D = animator.hip_place() if animator != null else Transform3D(Basis.IDENTITY, Vector3.INF)
+	visible = place.origin.is_finite() and not carrier.is_dead and not animator.hiding
+	if visible:
+		global_transform = place
+		if carrier.is_multiplayer_authority():
+			_cast_shadows(false)
+
+
 ## A burning flashlight is shown by the body (CharacterAnimator's torch): the item itself would be a second one.
 func _shines_in_other_hand(carrier: Player) -> bool:
-	return data.tool == ItemData.Tool.TORCH and carrier.flashlight.is_on
+	return data.tool == ItemData.Tool.TORCH and carrier.flashlight.is_in_hand()
 
 
 ## 0 in the pocket, 1 in the hand.

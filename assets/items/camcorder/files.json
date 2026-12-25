@@ -1,0 +1,223 @@
+{
+ "comment": "Folders of the camcorder. today = the folder of the last day; story = the clip that moves the plot. locked = shown, but cannot be opened. IMG_0028 has 4 versions: _p1.._p4 by the number of players.",
+ "story": "MOV_0036",
+ "folders": [
+  {
+   "name": "100_1608",
+   "date": "16.08.2006",
+   "today": true,
+   "files": [
+    "MOV_0036",
+    "IMG_0035",
+    "MOV_0034",
+    "IMG_0033",
+    "IMG_0032",
+    "MOV_0031",
+    "IMG_0030",
+    "IMG_0029",
+    "IMG_0028",
+    "MOV_0026"
+   ]
+  },
+  {
+   "name": "101_1508",
+   "date": "15.08.2006",
+   "files": [
+    "IMG_0025",
+    "IMG_0024"
+   ]
+  },
+  {
+   "name": "102_1308",
+   "date": "13.08.2006",
+   "files": [
+    "IMG_0021"
+   ]
+  },
+  {
+   "name": "103_1208",
+   "date": "12.08.2006",
+   "files": [
+    "IMG_0019",
+    "MOV_0012",
+    "IMG_0011"
+   ]
+  },
+  {
+   "name": "PRIVATE",
+   "date": "--.--.----",
+   "locked": "LOCKED"
+  },
+  {
+   "name": "104_0208",
+   "date": "02.08.2006",
+   "files": [
+    "IMG_0007",
+    "MOV_0004"
+   ]
+  },
+  {
+   "name": "LOST.DIR",
+   "date": "--.--.----",
+   "locked": "CANNOT OPEN"
+  }
+ ],
+ "files": {
+  "MOV_0036": {
+   "id": "MOV_0036",
+   "type": "video",
+   "date": "16.08.2006",
+   "time": "23:39",
+   "ok": true,
+   "note": "Filmed from behind the tree. A scream. The camera falls. Fast steps.",
+   "frames": 96,
+   "fps": 8,
+   "cols": 10
+  },
+  "IMG_0035": {
+   "id": "IMG_0035",
+   "type": "photo",
+   "date": "16.08.2006",
+   "time": "23:38",
+   "ok": true,
+   "note": "They have no idea I am filming."
+  },
+  "MOV_0034": {
+   "id": "MOV_0034",
+   "type": "video",
+   "date": "16.08.2006",
+   "time": "23:21",
+   "ok": true,
+   "note": "The bridge behind us. Everybody talks at once.",
+   "frames": 48,
+   "fps": 8,
+   "cols": 10
+  },
+  "IMG_0033": {
+   "id": "IMG_0033",
+   "type": "photo",
+   "date": "16.08.2006",
+   "time": "23:05",
+   "ok": true,
+   "note": "Closed. We go anyway."
+  },
+  "IMG_0032": {
+   "id": "IMG_0032",
+   "type": "photo",
+   "date": "16.08.2006",
+   "time": "22:49",
+   "ok": true,
+   "note": "Good boy."
+  },
+  "MOV_0031": {
+   "id": "MOV_0031",
+   "type": "video",
+   "date": "16.08.2006",
+   "time": "22:52",
+   "ok": true,
+   "note": "After the shop. Somebody is still shaking.",
+   "frames": 48,
+   "fps": 8,
+   "cols": 10
+  },
+  "IMG_0030": {
+   "id": "IMG_0030",
+   "type": "photo",
+   "date": "16.08.2006",
+   "time": "22:41",
+   "ok": true,
+   "note": "Gas station. Tape, food, and go."
+  },
+  "IMG_0029": {
+   "id": "IMG_0029",
+   "type": "photo",
+   "date": "16.08.2006",
+   "time": "20:20",
+   "ok": true,
+   "note": "Last normal photo."
+  },
+  "IMG_0028": {
+   "id": "IMG_0028",
+   "type": "photo",
+   "date": "16.08.2006",
+   "time": "20:12",
+   "ok": true,
+   "note": "Everybody came. Under the bridge, like we agreed."
+  },
+  "MOV_0026": {
+   "id": "MOV_0026",
+   "type": "video",
+   "date": "16.08.2006",
+   "time": "20:09",
+   "ok": true,
+   "note": "Under the bridge. Arman explains the plan.",
+   "frames": 48,
+   "fps": 8,
+   "cols": 10
+  },
+  "IMG_0025": {
+   "id": "IMG_0025",
+   "type": "photo",
+   "date": "15.08.2006",
+   "time": "23:26",
+   "ok": true,
+   "note": "Lights in the corn. There is no village here."
+  },
+  "IMG_0024": {
+   "id": "IMG_0024",
+   "type": "photo",
+   "date": "15.08.2006",
+   "time": "22:58",
+   "ok": true,
+   "note": "The tree. Everybody says it happens near the tree."
+  },
+  "IMG_0021": {
+   "id": "IMG_0021",
+   "type": "photo",
+   "date": "13.08.2006",
+   "time": "20:47",
+   "ok": true,
+   "note": "Our way out of the city."
+  },
+  "IMG_0019": {
+   "id": "IMG_0019",
+   "type": "photo",
+   "date": "12.08.2006",
+   "time": "20:31",
+   "ok": true,
+   "note": "Bridge lights. Nobody believes me about the steppe yet."
+  },
+  "MOV_0012": {
+   "id": "MOV_0012",
+   "type": "video",
+   "date": "--.--.----",
+   "time": "--:--",
+   "ok": false,
+   "note": "FILE DAMAGED"
+  },
+  "IMG_0011": {
+   "id": "IMG_0011",
+   "type": "photo",
+   "date": "--.--.----",
+   "time": "--:--",
+   "ok": false,
+   "note": "FILE DAMAGED"
+  },
+  "IMG_0007": {
+   "id": "IMG_0007",
+   "type": "photo",
+   "date": "02.08.2006",
+   "time": "--:--",
+   "ok": false,
+   "note": "FILE DAMAGED"
+  },
+  "MOV_0004": {
+   "id": "MOV_0004",
+   "type": "video",
+   "date": "--.--.----",
+   "time": "--:--",
+   "ok": false,
+   "note": "FILE DAMAGED"
+  }
+ }
+}

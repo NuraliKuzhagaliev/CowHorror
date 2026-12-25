@@ -222,4 +222,5 @@ func _gasp() -> void:
 	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != player.get_multiplayer_authority():
 		return
 	has_cue = true
-	NoiseSystem.report(player.global_position, GASP_RADIUS, NoiseSystem.Kind.GASP, player.get_multiplayer_authority())
+	var heard: float = GASP_RADIUS * (player.get_node(^"%Stamina") as Stamina).breath_factor()
+	NoiseSystem.report(player.global_position, heard, NoiseSystem.Kind.GASP, player.get_multiplayer_authority())

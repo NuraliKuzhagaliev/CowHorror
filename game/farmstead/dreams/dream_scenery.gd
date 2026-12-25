@@ -8,11 +8,13 @@ extends RefCounted
 const PIECE: float = 16.0
 const CELL: float = 4.0
 const WALK: float = 1.9
-## Pits are found this many pieces from the start on, in this many of a hundred.
-const PITS_FROM: int = 3
-const PITS: int = 9
+## Things stand at least this far from the edge of a hole.
+const FROM_EDGE: float = 1.2
 
+var theme: StringName
 var seed_value: int = 1
+## Where the ground is missing.
+var holes: DreamHoles
 ## Lamps made so far; the world takes them.
 var lamps: Array[OmniLight3D] = []
 ## Set by `build_intro`: the ways of the friends (the middle, longest one first: Arman's) and where one sees that they
@@ -22,9 +24,9 @@ var realize_at: Vector3 = Vector3.ZERO
 var realize_radius: float = 3.0
 
 
-static func create(theme: StringName, seed_number: int) -> DreamScenery:
+static func create(theme_of: StringName, seed_number: int) -> DreamScenery:
 	var scenery: DreamScenery
-	match theme:
+	match theme_of:
 		&"bridge":
 			scenery = DreamBridge.new()
 		&"house":
@@ -33,7 +35,9 @@ static func create(theme: StringName, seed_number: int) -> DreamScenery:
 			scenery = DreamField.new()
 		_:
 			scenery = DreamTree.new()
+	scenery.theme = theme_of
 	scenery.seed_value = seed_number
+	scenery.holes = DreamHoles.create(theme_of, seed_number, scenery.intro_area())
 	return scenery
 
 
@@ -41,16 +45,16 @@ static func create(theme: StringName, seed_number: int) -> DreamScenery:
 @abstract func intro_area() -> Rect2
 
 
-## Fills one piece; `node` stands in its middle.
-@abstract func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: RandomNumberGenerator) -> void
+## Fills one piece; `node` stands in its middle. Returns its ground.
+@abstract func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: RandomNumberGenerator) -> DreamGround
 
 
 @abstract func build_intro(build: DreamBuilder, node: Node3D, rng: RandomNumberGenerator) -> void
 
 
-## A piece without ground.
-func is_pit(piece: Vector2i) -> bool:
-	return maxi(absi(piece.x), absi(piece.y)) >= PITS_FROM and roll(piece.x, piece.y, 5) < PITS
+## Room for a thing at a place in the piece `node`: no hole within `margin`.
+func has_floor(node: Node3D, at: Vector3, margin: float = FROM_EDGE) -> bool:
+	return holes.distance(node.position.x + at.x, node.position.z + at.z) > margin
 
 
 ## A number from 0 to 99 that belongs to a place.
