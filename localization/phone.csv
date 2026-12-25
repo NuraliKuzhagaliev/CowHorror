@@ -1,0 +1,80 @@
+keys,en,ru
+PHONE_CALLS,Calls,Вызовы
+PHONE_CONTACTS,Contacts,Контакты
+PHONE_CONTACT,Contact,Контакт
+PHONE_MESSAGES,Messages,Сообщения
+PHONE_SNAKE,Snake,Змейка
+PHONE_FM,FM radio,FM-радио
+PHONE_CLOCK,Clock,Часы
+PHONE_CALC,Calculator,Калькулятор
+PHONE_TORCH,Torch,Фонарик
+PHONE_SETTINGS,Settings,Настройки
+PHONE_TORCH_ON,Torch on,Фонарик включён
+PHONE_TORCH_OFF,Torch off,Фонарик выключен
+PHONE_NET,STEPNET,STEPNET
+PHONE_MENU,Menu,Меню
+PHONE_PUT_AWAY,Put away,Убрать
+PHONE_SELECT,Select,Выбрать
+PHONE_BACK,Back,Назад
+PHONE_CLEAR,Clear,Стереть
+PHONE_CALL,Call,Позвонить
+PHONE_HANG_UP,End,Отбой
+PHONE_WRITE,Write,Написать
+PHONE_READ,Read,Читать
+PHONE_REPLY,Reply,Ответить
+PHONE_SEND,Send,Отправить
+PHONE_SEND_TO,Send to,Кому
+PHONE_TO,To: %s,Кому: %s
+PHONE_TO_LATER,New message,Новое СМС
+PHONE_INBOX,Inbox,Входящие
+PHONE_OUTBOX,Sent,Отправленные
+PHONE_UNREAD,new: %d,новых: %d
+PHONE_NEW_MESSAGE,New message on the phone,Новое СМС на телефоне
+PHONE_SENT,Message sent,Сообщение отправлено
+PHONE_NOT_SENT,Not sent. No network.,Не отправлено. Нет сети.
+PHONE_EMPTY,Empty,Пусто
+PHONE_NO_CALLS,No calls,Вызовов нет
+PHONE_SECONDS,%d s,%d с
+PHONE_BUSY,Busy,Занято
+PHONE_NO_ANSWER,No answer.,Не отвечает.
+PHONE_SCORE,Score,Счёт
+PHONE_BEST,Best,Рекорд
+PHONE_NEW_BEST,NEW BEST,НОВЫЙ РЕКОРД
+PHONE_GAME_OVER,Game over,Конец игры
+PHONE_AGAIN,OK - again,OK - ещё раз
+PHONE_SEEK,Seek,Поиск
+PHONE_START,Start,Пуск
+PHONE_STOP,Stop,Стоп
+PHONE_RESET,0 - reset,0 - сброс
+PHONE_EQUALS,=,=
+PHONE_TONE,Ringtone,Мелодия
+PHONE_KEY_TONES,Key tones,Звук кнопок
+PHONE_WALLPAPER,Wallpaper,Обои
+PHONE_ABOUT,About,О телефоне
+PHONE_YES,yes,да
+PHONE_NO,no,нет
+PHONE_CHANGE,Change,Изменить
+PHONE_MODEL,Model,Модель
+PHONE_MY_NUMBER,Number,Номер
+PHONE_MADE,Made,Выпущен
+PHONE_MOM,Mom,Мама
+PHONE_TAXI,Taxi,Такси
+PHONE_EMERGENCY,Emergency,Экстренная служба
+PHONE_OPERATOR,StepNet,StepNet
+PHONE_TIME,Exact time,Точное время
+PHONE_SAY_112_1,Emergency. All lines are busy.,Экстренная служба. Все линии заняты.
+PHONE_SAY_112_2,Please stay on the line.,"Пожалуйста, оставайтесь на линии."
+PHONE_SAY_111_1,Your balance is 47 tenge.,Ваш баланс 47 тенге.
+PHONE_SAY_111_2,Thank you for choosing StepNet.,"Спасибо, что выбрали StepNet."
+PHONE_SAY_100,The exact time is %TIME%.,Точное время: %TIME%.
+PHONE_SAY_MOM_1,Where are you? It is getting dark.,Ты где? Темнеет уже.
+PHONE_SAY_MOM_2,Come home before the bridge is dark.,"Домой, пока на мосту не стемнело."
+PHONE_SMS_BRIDGE,Where are you all? I am under the bridge with the camera already!,Вы где все? Я уже под мостом с камерой!
+PHONE_SMS_DINNER,Be home for dinner. And take a jacket.,К ужину домой. И куртку возьми.
+PHONE_SMS_BALANCE,Your balance is 47 tenge. Top up in time.,Ваш баланс 47 тенге. Пополните вовремя.
+PHONE_SMS_LIGHTS,I saw lights in the steppe again. Tomorrow I film them!,Опять видел огни в степи. Завтра сниму!
+PHONE_SMS_BRAKES,Will you fix my brakes before we go?,Починишь мне тормоза до поездки?
+PHONE_SMS_IF_YOU_GO,If you go I go. Deal?,"Если ты едешь, то и я. Договор?"
+PHONE_SMS_SNAKE,66 in snake. Beat that!,"66 в змейке. Попробуй, побей!"
+PHONE_SMS_BORING,Bring your music or it will be boring,"Возьми музыку, а то скучно будет"
+PHONE_HOW,"Phone: arrows or wheel, Enter or left button, Backspace or right button, digits","Телефон: стрелки или колесо, Enter или левая кнопка, Backspace или правая, цифры"

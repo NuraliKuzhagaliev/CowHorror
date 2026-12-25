@@ -36,6 +36,11 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+## Here is a network (PlaceRules).
+func has_phone_signal() -> bool:
+	return true
+
+
 ## Nobody plays the friend: their poses arrive from here.
 func _process(_delta: float) -> void:
 	if _friend == null:
@@ -136,6 +141,14 @@ func _shot_friend() -> void:
 	camera.take(friend)
 	await _wait(0.6)
 	await _save("friend_strap")
+	friend.pocket_light._apply_kind(PocketLight.Kind.PHONE, false, true)
+	await _wait(0.8)
+	await _save("friend_phone")
+	friend.pocket_light._apply_kind(PocketLight.Kind.PHONE, true, true)
+	await _wait(0.8)
+	await _save("friend_reads")
+	friend.pocket_light._apply_kind(PocketLight.Kind.NONE, false, false)
+	await _wait(0.4)
 	friend.camera_strap._apply_raised(true)
 	for lift: float in [0.6, 2.0]:
 		await _until(func() -> bool: return friend.camera_strap.lift >= lift)
@@ -152,6 +165,51 @@ func _shot_friend() -> void:
 	arman.rotation_degrees = Vector3(0.0, 20.0, 0.0)
 	await _save("arman_back")
 	arman.queue_free()
+
+
+## The phone as a torch and before the face, and some of its screens.
+func _shot_phone() -> void:
+	var light: PocketLight = _player.pocket_light
+	light.shine(PocketLight.Kind.PHONE)
+	await _wait(0.8)
+	await _both("phone_torch")
+	light.read(true)
+	await _wait(0.12)
+	await _save("phone_way")
+	await _wait(0.8)
+	await _both("phone_home")
+	var screen: PhoneScreen = light.get_node(^"PhoneScreen") as PhoneScreen
+	screen.ui.bars = 4
+	screen.press(&"ok")
+	await _save("phone_menu")
+	await _phone_page(screen, PhoneMail.Box.of(true), "inbox")
+	var page: PhoneMail.Write = PhoneMail.Write.to(PhoneBook.number_of((_player.character + 1) % 4))
+	page.text = "I am at the bridge. Do you see the lights over there? " + Pixel.COW
+	await _phone_page(screen, page, "sms")
+	var snake: PhoneSnake = PhoneSnake.new()
+	for cell: int in 14:
+		snake.body.append(Vector2i(4 - mini(cell, 2), 16 + maxi(cell - 2, 0)))
+	snake.is_paused = false
+	await _phone_page(screen, snake, "snake")
+	await _phone_page(screen, PhoneCall.to(PhoneBook.MOM), "call")
+	await _phone_page(screen, PhonePeople.new(), "contacts")
+	await _phone_page(screen, PhoneRadioFm.new(), "radio")
+	await _phone_page(screen, PhoneClock.new(), "clock")
+	await _phone_page(screen, PhoneCalc.new(), "calc")
+	await _phone_page(screen, PhoneSettings.new(), "settings")
+	_player.pocket_light.post.came.emit((_player.character + 2) % 4, "Look behind you")
+	await _wait(0.2)
+	await _save("phone_came")
+	light.set_lamp(false)
+	await _wait(0.2)
+	await _save("phone_dark")
+
+
+func _phone_page(screen: PhoneScreen, page: PhoneApp, shot: String) -> void:
+	screen.ui.home()
+	screen.ui.open(page)
+	await _wait(0.3)
+	await _save("phone_" + shot)
 
 
 func _shot_files() -> void:

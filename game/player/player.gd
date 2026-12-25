@@ -32,6 +32,8 @@ const MIN_STEP_RISE: float = 0.02
 const STEP_TOLERANCE: float = 0.005
 ## Pushing against a wall slower than this costs no stamina.
 const MIN_SPRINT_SPEED: float = 0.5
+## The walk of somebody who looks at their phone.
+const READING_PACE: float = 0.45
 ## Falling further than this shakes the camera.
 const HARD_LANDING_HEIGHT: float = 2.0
 const LANDING_TRAUMA: float = 0.4
@@ -575,7 +577,7 @@ func _apply_jump_and_gravity(delta: float) -> void:
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 		return
-	var can_jump: bool = not _stance.is_crouched and not _stamina.is_exhausted and not is_pushing() and down_left <= 0.0
+	var can_jump: bool = not _stance.is_crouched and not _stamina.is_exhausted and not is_pushing() and not pocket_light.is_reading and down_left <= 0.0
 	if can_jump and not input_locked and not feet_locked and Input.is_action_just_pressed(&"jump"):
 		velocity.y = sqrt(2.0 * get_gravity().length() * jump_height)
 		_stamina.spend(jump_stamina_cost)
@@ -642,7 +644,7 @@ func _update_head() -> void:
 func _wants_to_sprint(input: Vector2) -> bool:
 	if not Input.is_action_pressed(&"sprint") or input.y >= 0.0:
 		return false
-	if _stamina.is_exhausted or _stance.is_crouched or is_pushing():
+	if _stamina.is_exhausted or _stance.is_crouched or is_pushing() or pocket_light.is_reading:
 		return false
 	var real: Vector3 = get_real_velocity()
 	return Vector2(real.x, real.z).length() > MIN_SPRINT_SPEED
@@ -657,6 +659,8 @@ func _target_velocity(input: Vector2) -> Vector3:
 	var speed: float = crouch_speed if _stance.is_crouched else walk_speed
 	if is_pushing():
 		speed *= BikePush.PACE
+	elif pocket_light.is_reading:
+		speed *= READING_PACE
 	return global_basis * local * speed * inventory.speed_factor() * _stamina.haste_factor()
 
 

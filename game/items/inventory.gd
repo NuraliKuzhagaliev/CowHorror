@@ -63,8 +63,8 @@ func _process(delta: float) -> void:
 		_charge = -1.0
 		tool_aim(false)
 		return
-	if player.inspect != null and player.inspect.is_open():
-		# The mouse turns the thing before the eyes: nothing is eaten, thrown or fired meanwhile.
+	if player.pocket_light.is_reading or (player.inspect != null and player.inspect.is_open()):
+		# The mouse presses the keys of the phone or turns the thing before the eyes: nothing is eaten, thrown or fired meanwhile.
 		_charge = -1.0
 		tool_aim(false)
 		return

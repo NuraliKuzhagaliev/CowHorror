@@ -145,9 +145,7 @@ CH1_AT_BIKES,Wait for the others at the bikes (%s/%s),Подождите ост�
 CH1_PHONE_HINT,[%s] Take out the phone,[%s] Достать телефон
 CH1_OBJ_PHONE,Check the phone for a signal,Проверить связь на телефоне
 PHONE_NO_SERVICE,NO SERVICE,НЕТ СЕТИ
-PHONE_KEYS_IDLE,[Enter] Dial,[Enter] Набрать номер
-PHONE_KEYS_DIAL,[0-9] Number  [Enter] Call  [Backspace] Erase,[0-9] Номер  [Enter] Звонок  [Backspace] Стереть
-PHONE_CALLING,Calling...,Вызов...
+PHONE_CALLING,Calling,Вызов
 PHONE_NOT_AVAILABLE,The number is not available.,Абонент недоступен.
 PHONE_RADIO,Radio: hold [%s],Рация: держи [%s]
 PHONE_RADIO_TALK,RADIO: ON AIR,РАЦИЯ: ПЕРЕДАЧА

@@ -233,7 +233,7 @@ func tape(s: SteppeStory) -> void:
 	await _phase_is(s, SteppeStory.Phase.PHONE, 60.0)
 	bot.shot("fear")
 	await bot.wait_for(func() -> bool: return s.talk.is_over(), 30.0, "somebody thinks of the phones")
-	if bot.player().pocket_light.kind == PocketLight.Kind.PHONE:
+	if bot.player().pocket_light.is_reading:
 		await bot.tap_key(scenarios._key_of(&"phone"))
 	await bot.wait(0.5)
 	bot.shot("phone_hint")

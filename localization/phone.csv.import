@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://b1h8r7mroie21"
+
+[deps]
+
+files=["res://localization/phone.en.translation", "res://localization/phone.ru.translation"]
+
+source_file="res://localization/phone.csv"
+dest_files=["res://localization/phone.en.translation", "res://localization/phone.ru.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

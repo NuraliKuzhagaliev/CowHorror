@@ -23,6 +23,8 @@ const PHONE: String = "\uE012"
 const LOCK: String = "\uE013"
 const BOLT: String = "\uE005"
 const SMILE: String = "\uE006"
+const SUN: String = "\uE009"
+const EYE: String = "\uE00A"
 
 
 static func width_of(text: String, scale: int = 1) -> int:

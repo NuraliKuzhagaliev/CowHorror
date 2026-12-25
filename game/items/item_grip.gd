@@ -81,7 +81,7 @@ const TABLE: Dictionary[StringName, Dictionary] = {
 	&"flare_pistol": {"fingers": Fingers.FIST, "along": Vector3(0.0, 0.94, -0.34), "palm": Vector3(0.5, 0.22, 0.78), "aims": true},
 	&"hand_flare": {"palm": Vector3(0.5, 0.5, 0.65), "turn": Vector3(60.0, 0.0, 0.0)},
 	&"walkie_talkie": {"palm": Vector3(0.5, 0.5, 0.74), "turn": Vector3(80.0, 0.0, 0.0), "hold": Vector3(0.18, -0.25, -0.40)},
-	&"phone": {"palm": Vector3(0.5, 0.0, 0.6), "turn": Vector3(55.0, 0.0, 0.0), "hold": Vector3(0.14, -0.24, -0.38)},
+	&"phone": {"fingers": Fingers.FIST, "along": Vector3(0.42, 0.907, 0.0), "faces": Vector3(-0.45, 0.0, 0.89), "palm": Vector3(0.5, 0.16, 0.5), "hold": Vector3(0.12, -0.2, -0.36)},
 	&"arman_phone": {"palm": Vector3(0.5, 0.0, 0.6), "turn": Vector3(55.0, 0.0, 0.0), "hold": Vector3(0.14, -0.24, -0.38)},
 	&"wrench": {"fingers": Fingers.FIST, "palm": Vector3(0.5, 0.5, 0.82), "turn": Vector3(55.0, 0.0, 0.0)},
 	&"lug_wrench": {"fingers": Fingers.FIST, "palm": Vector3(0.5, 0.5, 0.85), "turn": Vector3(55.0, 0.0, 0.0)},
@@ -289,13 +289,18 @@ func in_view() -> bool:
 	return style == Style.ONE_HAND or style == Style.TWO_HANDS
 
 
+## A piece that hangs, bends or only glows: no hand closes on it, it does not count for the shape.
+static func is_loose(piece: StringName) -> bool:
+	return CamcorderLook.LOOSE.has(piece) or String(piece).match(PhoneLook.LOOSE) or piece == PhoneLook.HALO_NAME
+
+
 ## The bounds of a model's meshes in the model's own space.
 static func bounds_of(model: Node3D) -> AABB:
 	var box: AABB = AABB()
 	var first: bool = true
 	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh: MeshInstance3D = node as MeshInstance3D
-		if CamcorderLook.LOOSE.has(mesh.name):
+		if is_loose(mesh.name):
 			continue
 		var to_model: Transform3D = Transform3D.IDENTITY
 		var walk: Node = mesh

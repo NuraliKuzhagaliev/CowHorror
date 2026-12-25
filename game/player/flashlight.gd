@@ -132,7 +132,10 @@ func toggle() -> void:
 		return
 	var torch: WorldItem = _player.inventory.best_torch()
 	if torch == null:
-		_player.pocket_light.toggle(PocketLight.Kind.PHONE)
+		if _player.pocket_light.is_reading:
+			_player.pocket_light.set_lamp(not _player.pocket_light.is_lamp_on)
+		else:
+			_player.pocket_light.toggle(PocketLight.Kind.PHONE)
 		return
 	_player.pocket_light.shine(PocketLight.Kind.NONE)
 	use(torch)

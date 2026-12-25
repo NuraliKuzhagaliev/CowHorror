@@ -332,6 +332,7 @@ func _return_to_solo(status: String) -> void:
 	Net.leave()
 	_deaths.abandon()
 	Notebook.current.clear()
+	PhoneMemory.clear()
 	_lobby.visible = false
 	_remove_players()
 	_loader.cancel()

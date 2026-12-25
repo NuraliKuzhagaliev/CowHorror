@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://c1pvs02ge0u18"
-path="res://.godot/imported/item_phone.glb-393d9d5f8c926c3fe303ec0d1e0da6dd.scn"
+uid="uid://hjbgn4m3ymp4"
+path="res://.godot/imported/item_phone_m1.glb-ab2adc52da9a9fa4d2fe29c50dd6eb18.scn"
 
 [deps]
 
-source_file="res://assets/items/models/item_phone.glb"
-dest_files=["res://.godot/imported/item_phone.glb-393d9d5f8c926c3fe303ec0d1e0da6dd.scn"]
+source_file="res://assets/items/models/item_phone_m1.glb"
+dest_files=["res://.godot/imported/item_phone_m1.glb-ab2adc52da9a9fa4d2fe29c50dd6eb18.scn"]
 
 [params]
 
