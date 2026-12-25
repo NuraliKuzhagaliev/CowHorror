@@ -292,7 +292,7 @@ func _throw_away(delta: float) -> void:
 	var model: Node3D = _player.animator.light_model(ItemCatalog.id_of(_dead_item.data))
 	var from: Transform3D = model.global_transform if model != null and model.visible else global_transform
 	var view: Basis = _player.view_transform().basis
-	ThrownAway.toss(_player.get_parent(), _dead_item.data.model, from, view.x * 0.7 - view.z, "can_drop")
+	ThrownAway.toss(ThrownAway.world_of(_player), _dead_item.data.model, from, view.x * 0.7 - view.z, "can_drop")
 	_dead_item.use_up()
 
 

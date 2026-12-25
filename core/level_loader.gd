@@ -172,6 +172,11 @@ func _request_preloaded() -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _apply_swap() -> void:
+	# This may come in the middle of reading the network. What a guest sent to something in the old level just after it would
+	# still find that thing, out of the tree and without `multiplayer`: the exported game does not survive that.
+	await get_tree().process_frame
+	if not is_loading:
+		return
 	_is_swapping_here = true
 	if _is_seamless:
 		swapping.emit(false)
