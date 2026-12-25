@@ -36,7 +36,7 @@ func test_letters_come_one_after_another_then_the_line_stays_and_goes() -> void:
 	var blips: int = 0
 	typer.advance(0.1, text)
 	assert_between(typer.shown, 1, 5)
-	for step: int in 30:
+	for step: int in 17:
 		blips += 1 if typer.advance(0.02, text) else 0
 	assert_false(typer.is_typing(text))
 	assert_between(blips, 3, 8, "about one for two letters")

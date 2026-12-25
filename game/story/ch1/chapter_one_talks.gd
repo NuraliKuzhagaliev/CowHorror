@@ -1,0 +1,91 @@
+class_name ChapterOneTalks
+extends RefCounted
+## Who says what in chapter 1, word for word the owner's script of 2026-12-25 (docs/story/SCRIPT_CH1_2026-12-25.md; the
+## words are in localization/ch1_script.csv). How to read a beat: see `Conversation`.
+
+# Scene 1: under the bridge.
+const DARK: Array = [["TIM", "S1_RECORDING"], ["ARM", "S1_YES"]]
+## One part for each player who is there: the friend's camera turns to them (`MEET_ORDER`).
+const MEET_ALONE: Array = [["ARM", "S1_MEET"], ["*", "S1_EMPTY"]]
+const MEET_CREW: Array = [["ARM", "S1_CREW"]]
+const MEET_ORDER: Array[String] = ["TIM", "DAN", "KIR", "ALI"]
+const MEET: Dictionary[String, Array] = {
+	"TIM": [["ARM", "S1_TIM"], ["TIM", "S1_EMPTY"]],
+	"DAN": [["ARM", "S1_DAN"], ["DAN", "S1_LENS"]],
+	"KIR": [["ARM", "S1_KIR"], ["KIR", "S1_PUMP"]],
+	"ALI": [["ARM", "S1_ALI"], ["ALI", "S1_LOST"]],
+}
+const PLAN: Array = [["ARM", "S1_PLAN"]]
+const HOP_ON: Array = [["ARM", "S1_HOP"]]
+# Scene 2: the ride along the river.
+const RIDE_1: Array = [
+	["TIM", "S2_WHERE"], ["ARM", "S2_COUSIN"], ["DAN?", "S2_GAME"], ["KIR?", "S2_EYES"], ["2:~KIR/TIM", "S2_EYES_ALONE"],
+	["1:*", "S2_EYES_ALONE"], ["ARM", "S2_TIED"],
+]
+const RIDE_2: Array = [
+	["2:ALI>TIM", "S2_SKY"], ["DAN?", "S2_MIDNIGHT"], ["DAN&KIR?", "S2_EAT"], ["2:DAN&TIM?", "S2_SURVIVE"], ["2:~DAN/TIM", "S2_FAR_ASK"],
+	["1:*", "S2_SKY"], ["1:ARM", "S2_WORTH"], ["1:*", "S2_HOW_FAR"],
+]
+## Cut off in the middle of its last word.
+const CUT_OFF: Array = [["ARM", "S2_CUT"]]
+# Scene 3: the suburb and the station.
+const BRIDGE_SEEN: Array = [["TIM", "S3_BRIDGE"], ["ARM", "S3_CARRY"]]
+const TO_THE_STATION: Array = [["2:KIR>ARM", "S3_TIRE"], ["1:ARM", "S3_TIRE"]]
+const MONEY: Array = [["2:ALI>TIM", "S3_MONEY"], ["1:*", "S3_MONEY"], ["DAN?", "S3_RELAX"], ["1:ARM", "S3_RELAX_ARM"]]
+const DOG: Array = [["ALI>TIM", "S3_DOG"]]
+const FLYER: Array = [["*", "S3_FLYER"]]
+const NO_TAPE: Array = [["KIR>ARM", "S3_NOT_WITHOUT_TAPE"]]
+# Scene 4: the shop.
+const NOBODY: Array = [["2:DAN>ARM", "S4_NOBODY"], ["1:ARM", "S4_NOBODY"], ["TIM", "S4_NOTE"]]
+const SMART: Array = [["KIR>TIM", "S4_SMART"]]
+const CAUGHT: Array = [["CSH", "S4_HEY"], ["ARM", "S4_SORRY"], ["CSH", "S4_COUNTER", 0.6]]
+const PAID: Array = [["ARM", "S4_ROAD", 0.6], ["CSH", "S4_HOME", 2.0]]
+# Scene 5: the cashier again, the toilet, the dog.
+const ASK: Array[Array] = [
+	[["*", "S5_ASK_VILLAGE"], ["CSH", "S5_NOTHING_LEFT"]], [["*", "S5_ASK_FLYER"], ["CSH", "S5_OLD_PAPER"]], [["CSH", "S5_GET_OUT"]],
+]
+const TO_THE_TOILET: Array = [["ARM", "S5_PISS"]]
+const COME_BACK: Array = [["ARM", "S5_COME_BACK"]]
+const GO_LOOK: Array = [["ARM", "S5_THING"]]
+const EMPTY: Array = [["*", "S5_EMPTY"], ["ARM", "S5_SERIOUS"], ["TIM>ALI", "S5_IMAGINED"], ["ARM", "S5_WHATEVER", 1.0]]
+const WHATEVER: Array = [["ARM", "S5_WHATEVER"]]
+const DOG_FOOD: Array = [["ALI?", "S5_DOG_FOOD"], ["1:ARM", "S5_DOG_FOOD_ARM"]]
+# Scene 6: the bridge.
+const DROP: Array = [["KIR>TIM", "S6_DROP"]]
+const FALLS: Array = [["ARM", "S6_MOVE"], ["DAN?", "S6_GO"]]
+const NO_WAY_BACK: Array = [["TIM", "S6_OKAY"], ["ALI>TIM", "S6_GONE"], ["ARM", "S6_FILM"]]
+const FILMED: Array = [["ARM", "S6_GOT_IT"]]
+# Scene 7: the fork.
+const SIGN: Array = [["ARM", "S7_SIGN"], ["KIR>TIM", "S7_FORWARD"], ["DAN?", "S7_OTHER_ROAD"], ["ARM", "S7_LOOP"]]
+# Scene 8: the embankment, the thorns, the repair.
+const MOO: Array = [["TIM", "S8_COW"], ["ALI?", "S8_FLYER"], ["DAN?", "S8_JUST_COW"], ["ARM", "S8_HERD"]]
+const QUIET: Array = [["ALI>TIM", "S8_QUIET"], ["DAN?", "S8_FOG"], ["ARM", "S8_NOT_FAR"]]
+const THORNS: Array = [["KIR>TIM", "S8_THORNS"], ["DAN?", "S8_TAPE"], ["ARM", "S8_TREE"], ["KIR>TIM", "S8_PUMP"]]
+const GIVE_ME: Array = [["ARM", "S8_GIVE_ME"]]
+const READY: Array = [["TIM", "S8_READY"]]
+# Scene 9: behind the tree.
+const SCREAM: Array = [["TIM", "S9_WHAT"]]
+const REMAINS: Array = [["ALI>TIM", "S9_THINGS"]]
+const CAMERA: Array = [["*", "S9_CAMERA"]]
+const WHISTLE: Array = [["DAN>TIM", "S9_WHISTLE"], ["KIR>DAN>TIM", "S9_PHONES"]]
+const BUSHES: Array = [["*", "S9_NO_WAY"]]
+const NO_SIGNAL: Array = [["*", "S9_NO_SIGNAL"]]
+# Scenes 10 and 11: the cow, the chase, the farm.
+const A_COW: Array = [["DAN>TIM", "S10_JUST_COW"]]
+const TO_THE_BIKES: Array = [["TIM", "S10_BIKES"]]
+const BEHIND: Array = [["ALI?", "S10_BEHIND"], ["1:*", "S10_BEHIND"]]
+const JUMPED: Array = [["KIR>TIM", "S10_JUMPED"]]
+const TURN_RIGHT: Array = [["ALI>TIM", "S11_RIGHT"]]
+const GET_UP: Array = [["TIM", "S11_UP"]]
+
+## Text keys (without the variant for one or for many) that are said in panic, and those that are whispered.
+const PANIC: Array[String] = [
+	"S4_HEY", "S4_SORRY", "S5_THING", "S6_MOVE", "S6_GO", "S9_WHAT", "S9_THINGS", "S9_WHISTLE", "S9_NO_SIGNAL", "S10_BIKES", "S10_BEHIND",
+	"S10_JUMPED", "S11_RIGHT",
+]
+const WHISPER: Array[String] = ["S4_HOME", "S5_NOTHING_LEFT", "S10_JUST_COW"]
+
+
+static func is_one_of(text_key: String, bases: Array[String]) -> bool:
+	return bases.any(func(base: String) -> bool:
+		return text_key == base or text_key.begins_with(base + "_S") or text_key.begins_with(base + "_G"))

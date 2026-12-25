@@ -1,0 +1,141 @@
+keys,en,ru
+S1_RECORDING,You recording?,Снимаешь?
+S1_YES,"Yeah, I'm recording.","Да, снимаю."
+S1_EMPTY,"Because it's just an empty village, dude. People move out.","Потому что это просто пустая деревня, чувак. Люди уезжают."
+S1_DAN,Danil — supposedly brave until the streetlights run out.,"Данил — смелый ровно до тех пор, пока фонари не кончатся."
+S1_LENS,"Get that lens out of my face, man. Let's ride already.",Убери объектив от лица. Погнали уже.
+S1_KIR,Kira — the only one here who actually knows how to fix a bike.,"Кира — единственный человек тут, который реально умеет чинить велики."
+S1_PUMP,"Yeah, because none of you even know how to use a tire pump.","Ага, потому что никто из вас даже насосом пользоваться не умеет."
+S1_ALI,And Alina — our official lookout.,И Алина — наш официальный смотрящий.
+S1_LOST,Someone has to make sure you guys don't get us lost.,"Кто-то же должен следить, чтобы вы нас не завели непонятно куда."
+S1_PLAN,And here's the plan for tonight. Past the old bridge there's an abandoned village — rumors say something weird happened there years ago and everyone just vanished. Nobody ever goes out there anymore. Tonight we're riding out to see what's actually left.,"А вот наш план на сегодня. За старым мостом есть заброшенная деревня — ходят слухи, что много лет назад там случилось что-то странное, и все просто исчезли. Туда уже никто не суётся. Сегодня мы едем проверить, что там на самом деле."
+S1_HOP_G,"Alright, hop on! Before it gets completely dark.","Ладно, залезайте! Пока совсем не стемнело."
+S1_HOP_S,"Alright, hop on, dude! Before it gets completely dark.","Ладно, залезай! Пока совсем не стемнело."
+S1_CREW,"Alright — August 18th, 2006. Meet the crew.","Так — 18 августа 2006-го. Знакомьтесь, команда."
+S1_TIM,"First up, Timur — our guy who still doesn't believe a word I say.","Первый — Тимур, главный скептик, который ни одному моему слову не верит."
+S1_MEET_S_TIM,"Alright — August 18th, 2006. Just me and Timur tonight — the guy who still doesn't believe a word I say.","Так — 18 августа 2006-го. Сегодня только я и Тимур — человек, который ни одному моему слову не верит."
+S1_MEET_S_DAN,"Alright — August 18th, 2006. Just me and Danil tonight — the guy who still doesn't believe a word I say.","Так — 18 августа 2006-го. Сегодня только я и Данил — человек, который ни одному моему слову не верит."
+S1_MEET_S_KIR,"Alright — August 18th, 2006. Just me and Kira tonight — the girl who still doesn't believe a word I say.","Так — 18 августа 2006-го. Сегодня только я и Кира — та самая, которая ни одному моему слову не верит."
+S1_MEET_S_ALI,"Alright — August 18th, 2006. Just me and Alina tonight — the girl who still doesn't believe a word I say.","Так — 18 августа 2006-го. Сегодня только я и Алина — та самая, которая ни одному моему слову не верит."
+S1_WRONG_WAY,"Wrong way, city's behind us.","Не туда, город позади."
+S2_WHERE,"Okay, seriously, Arman — where'd you even hear about that village? Half the places out here are empty.","Ладно, серьёзно, Арман — ты откуда вообще про эту деревню взял? Тут половина деревень пустые."
+S2_COUSIN,"Not like this one. My older cousin drove past it two summers ago. Said the doors were wide open, tables still set — like everyone left in the middle of the night. And nobody in town likes talking about why.","Не так, как эта. У меня старший двоюродный брат два лета назад там проезжал. Говорит, двери нараспашку, столы накрыты — будто все посреди ночи сорвались и ушли. А в городе никто не хочет говорить почему."
+S2_GAME,"Yeah, your cousin also swore he beat San Andreas in one night without cheats.","Ага, твой брат ещё клялся, что San Andreas за одну ночь без читов прошёл."
+S2_EYES,"Arman, eyes forward! You're gonna hit a lamppost — and your camera's about to bounce off the back of your bike!","Арман, вперёд смотри! Ты щас в столб влетишь — ещё и камера у тебя сзади велика отвалится!"
+S2_EYES_ALONE,"Yeah, sure. Eyes forward, man — you're gonna hit a lamppost and smash your camera.","Ну да, конечно. Вперёд смотри — щас в столб влетишь и камеру разобьёшь."
+S2_TIED,"Relax, I tied it down tight! I'm a pro.","Спокойно, я её намертво привязал! Я профи."
+S2_SKY_G,"Honestly, I don't even care if it's just empty houses. Look at the sky — best evening we've had all August.","Честно, мне вообще плевать, если там просто пустые дома. Вы на небо гляньте — лучший вечер за весь август."
+S2_MIDNIGHT,Just promise we're back before midnight. My mom's already pissed I left without eating.,"Только давайте вернёмся до полуночи. Мама и так бесится, что я уехал не поев."
+S2_EAT,"Wait — you didn't eat? We're gonna be out here for at least two hours, genius.","Стоп — ты не поел? Мы тут минимум часа на два зависнем, гений."
+S2_SURVIVE,"He'll survive. Right, Arman? How far past the city are we even going?","Не помрёт. Правда, Арман? Мы вообще далеко за город едем?"
+S2_SKY_S,"Honestly, even if it's just empty houses, look at the sky — best evening all August.","Честно, даже если там просто пустые дома — глянь на небо, лучший вечер за весь август."
+S2_WORTH,Told you it'd be worth it! Just promise you won't chicken out when we get there.,"Я ж говорил, будет круто! Только пообещай, что не сольёшься, когда доедем."
+S2_HOW_FAR,I won't. Just tell me how far past the city we're even going.,"Не сольюсь. Ты лучше скажи, далеко нам ещё за город ехать?"
+S2_CUT,"Not far at all! Once we pass the highway turnoff, it's like ten minutes to the—","Вообще недалеко! Как свернём с трассы, там минут десять до—"
+S2_FAR_ASK,"Hey, Arman, how far past the city are we even going?","Слушай, Арман, мы вообще далеко за город едем?"
+S2_BEHIND,"Hey, come on, don't fall behind!","Эй, давайте, не отставайте!"
+S2_BEHIND_S,"Hey, come on, don't fall behind!","Эй, давай, не отставай!"
+S3_BRIDGE,Hold on. Is that the bridge? Half of it's wrecked.,Стоп. Это тот мост? Он же наполовину развален.
+S3_CARRY,Looks like we're carrying the bikes across. Hey — there's a gas station just ahead.,"Похоже, придётся перетаскивать велики пешком. Эй — вон впереди заправка."
+S3_TIRE,"Good, actually — my back tire's feeling soft. Let's grab some duct tape just in case, and maybe something to drink.","И отлично, кстати — у меня заднее колесо уже мягкое. Возьмём скотч на всякий случай, ну и попить чего-нибудь."
+S3_MONEY_G,"We've got a thousand total between us, right? Don't blow it all on junk.","У нас всего тысяча на всех, да? Не спустите всё на ерунду."
+S3_MONEY_S,We've got a thousand between the two of us. Let's grab tape and only what we actually need.,"У нас тысяча на двоих. Берём скотч и только то, что реально пригодится."
+S3_RELAX,Relax. Tape's like a hundred. Rest is snacks.,Расслабься. Скотч сотку стоит. Остальное на хавчик.
+S3_RELAX_ARM,"Relax, tape's a hundred. Grab a flashlight or snacks too.","Спокойно, скотч сотку стоит. Возьми фонарик или перекус заодно."
+S3_DOG,Poor thing... bowl's bone dry. Doesn't even bark.,Бедняга... миска вообще пустая. Даже не лает.
+S3_FLYER,Missing cow... tag 0417. Wait — 'do not approach'?,Пропавшая корова... бирка 0417. Стоп — «не приближаться»?
+S3_NOT_WITHOUT_TAPE,We're not crossing without duct tape. Gas station's right there.,Без скотча мы туда не полезем. Заправка вон рядом.
+S4_NOBODY,Nobody's here. Just grab the tape and let's bounce.,Никого нет. Берите скотч и сваливаем.
+S4_NOTE,"Dude, the note literally says 'I count everything'.","Чувак, там же написано «я всё считаю»."
+S4_SMART,"A thousand total. Tape's mandatory, so spend smart.","Всего тысяча. Скотч обязателен, так что тратим с умом."
+S4_HEY,HEY! Where the hell do you think you're going?!,"ЭЙ! Куда это вы, мать вашу, собрались?!"
+S4_SORRY,"Whoa— sorry! Sorry, man! We weren't stealing, we thought you were outside—","Воу— сорян! Извините! Мы не воровали, мы думали вы на улице—"
+S4_COUNTER,Put it on the counter. All of it.,"На прилавок. Всё, что взяли."
+S4_ROAD,"Uh... thanks. Hey, is the road past the old bridge still passable on bikes?","Эм... спасибо. Слушайте, а за старым мостом на великах вообще проехать можно?"
+S4_HOME,Past the bridge? You kids aren't from around here. Go home.,"За мостом? Вы не местные, что ли. Езжайте домой."
+S5_ASK_VILLAGE,"Hey, do you know what happened to the abandoned village past the bridge?","Слушайте, а вы не знаете, что случилось с заброшенной деревней за мостом?"
+S5_NOTHING_LEFT,Nothing left there. Just empty houses and things you don't want to wake up.,"Ничего там не осталось. Только пустые дома и то, что лучше не будить."
+S5_ASK_FLYER,What's with that missing cow flyer on the door? Tag 0417?,А что за объявление на двери про корову? Бирка 0417?
+S5_OLD_PAPER,Old paper. Nobody ever bothered taking it down. Just leave it.,Старая бумажка. Никто так и не снял. Не трогай её.
+S5_GET_OUT,You paid. Get out before I lock up.,"Вы заплатили. Валите, пока я не закрылся."
+S5_PISS_G,"Hold up, I gotta piss. One minute.","Погодите, мне поссать надо. Одну минуту."
+S5_PISS_S,"Hold on, I gotta piss. One minute.","Погоди, мне поссать надо. Одну минуту."
+S5_THING_G,"Fuck, guys, there was some weird-ass thing in there — go look!","Ебать, чуваки, там была какая-то хрень — взгляните!"
+S5_EMPTY_G,There's nothing in here. Stop messing with us.,"Да ничего тут нету, хватит угарать над нами."
+S5_EMPTY_S,There's nothing in here. Stop messing with me.,"Да ничего тут нету, хватит надо мной угарать."
+S5_SERIOUS,I'm serious.,Я серьёзно.
+S5_IMAGINED,You probably just imagined it.,"Тебе, наверное, показалось."
+S5_WHATEVER,"Alright, whatever. Let's keep going.","Ладно, неважно. Поехали дальше."
+S5_DOG_FOOD,Hey — don't forget the dog food. The bowl's right by the door.,Эй — корм для собаки не забудь. Миска прямо у входа.
+S5_DOG_FOOD_ARM,"Hey — you bought dog food, right? Bowl's right by the door.","Эй — ты же корм купил, да? Миска прямо у входа."
+S5_THING_S_TIM,"Fuck, Timur, there was some weird-ass thing in there — go look!","Ебать, Тимур, там была какая-то хрень — взгляни!"
+S5_THING_S_DAN,"Fuck, Danil, there was some weird-ass thing in there — go look!","Ебать, Данил, там была какая-то хрень — взгляни!"
+S5_THING_S_KIR,"Fuck, Kira, there was some weird-ass thing in there — go look!","Ебать, Кира, там была какая-то хрень — взгляни!"
+S5_THING_S_ALI,"Fuck, Alina, there was some weird-ass thing in there — go look!","Ебать, Алина, там была какая-то хрень — взгляни!"
+S5_DOG_FOOD_ARM_S_ALI,"Hey — you bought dog food, right? Bowl's right by the door.","Эй — ты же корм купила, да? Миска прямо у входа."
+S5_DOG_FOOD_ARM_S_KIR,"Hey — you bought dog food, right? Bowl's right by the door.","Эй — ты же корм купила, да? Миска прямо у входа."
+S5_COME_BACK,Guys! Get back in here!,Ребята! Идите сюда!
+S5_COME_BACK_S,Hey! Get back in here!,Эй! Иди сюда!
+S6_DROP,Great. Two-meter drop. How are we supposed to get the bikes down there?,Отлично. Обрыв два метра. И как мы туда велики спустим?
+S6_MOVE_G,MOVE! IT'S GOING DOWN! RUN!,БЕГОМ! ОН ПАДАЕТ! БЕГИТЕ!
+S6_MOVE_S,MOVE! IT'S GOING DOWN! RUN!,БЕГОМ! ОН ПАДАЕТ! БЕГИ!
+S6_GO,"DON'T STOP, GO GO GO!","НЕ СТОЙ, ГОНИ, ГОНИ!"
+S6_OKAY_G,Everyone okay?! Nobody fell?,Все целы?! Никто не сорвался?
+S6_OKAY_S,Arman?! You okay?!,Арман?! Ты цел?!
+S6_GONE_G,Guys... the whole section behind us is gone. There's just a drop now. And my phone's got no signal.,Ребят... пролёта за нами больше нет. Там просто пустота. И на телефоне связи нет.
+S6_GONE_S,Shit... the whole section behind us is gone. Just a drop now. And my phone's got no signal.,Блин... пролёта за нами больше нет. Просто пустота. И на телефоне связи нет.
+S6_FILM,"Damn, I didn't get the collapse! Hold on — let me at least film the gap... nobody's gonna believe this.","Блин, я само падение не снял! Погодите — хоть этот провал запишу... никто ж не поверит."
+S6_GOT_IT,"Alright, got it. Come on, let's walk down to the road.","Всё, снял. Пойдём, спустимся к дороге."
+S6_FILM_S,"Damn, I didn't get the collapse! Hold on — let me at least film the gap... nobody's gonna believe this.","Блин, я само падение не снял! Погоди — хоть этот провал запишу... никто ж не поверит."
+S7_SIGN,"Hey, look — the sign! 'Stepnoye', to the left. That's the village. We're on the right road!","Эй, смотрите — табличка! «Степное», налево. Это та самая деревня. Мы правильно идём!"
+S7_FORWARD,Not like we have a choice anymore. Bridge is gone — we can only go forward.,Как будто у нас теперь есть выбор. Моста нет — только вперёд.
+S7_OTHER_ROAD,"Well, there's probably another road back to town past the village anyway.","Ну, за деревней наверняка есть другая дорога обратно в город."
+S7_LOOP_G,"Yeah, we'll loop around. Hop on — keep the river on our left.","Ага, в объезд вернёмся. Залезайте — держимся вдоль реки слева."
+S7_LOOP_S,We'll loop back around past the village. Hop on — keep the river on our left.,За деревней в объезд вернёмся. Залезай — держимся вдоль реки слева.
+S7_SIGN_S,"Hey, look — the sign! 'Stepnoye', to the left. That's the village. We're on the right road!","Эй, смотри — табличка! «Степное», налево. Это та самая деревня. Мы правильно идём!"
+S8_COW,Wait... did you hear that? A cow?,Погоди... слышали? Корова?
+S8_FLYER,Out here in the dark? Wait... remember that missing cow flyer on the gas station door?,"Тут, в темноте? Стоп... помните объявление про пропавшую корову на двери заправки?"
+S8_JUST_COW,"Relax, it's just a cow. What's it gonna do, chase us?","Да расслабься, это просто корова. Что она нам сделает, погонится за нами?"
+S8_HERD_G,We're literally in the middle of the steppe — there's farms everywhere. Probably just a stray herd.,Мы буквально посреди степи — вокруг куча ферм. Наверняка просто стадо отбилось.
+S8_HERD_S,"Relax, we're literally in the steppe — there's farms everywhere. Probably just a stray herd.","Да успокойся, мы буквально в степи — вокруг куча ферм. Наверняка просто стадо отбилось."
+S8_QUIET_G,Hey... have you noticed we haven't heard a single car since the bridge? Not even insects.,"Эй... вы заметили, что после моста ни одной машины? Даже сверчков не слышно."
+S8_QUIET_S,"Hey, Arman... have you noticed we haven't heard a single car since the bridge? Not even insects.","Эй, Арман... ты заметил, что после моста ни одной машины? Даже сверчков не слышно."
+S8_FOG,It's just the fog. Sound doesn't travel in fog... right?,"Это просто туман. В тумане звуки глушатся... ну, вроде."
+S8_NOT_FAR_G,We can't be far from the village now. Keep pedaling.,До деревни уже точно недалеко. Крутим дальше.
+S8_NOT_FAR_S,Probably just the fog. We can't be far from the village now — keep pedaling.,"Наверное, просто туман. До деревни уже точно недалеко — крути дальше."
+S8_THORNS_G,Shit! Thorns across the road — my tires are completely dead. We have to patch them.,Блин! Шипы поперёк дороги — колёса в ноль. Надо их чинить.
+S8_THORNS_S,Shit! Thorns across the road — both bikes are flat. Good thing we grabbed that duct tape.,"Блин! Шипы поперёк дороги — оба велика в ноль. Хорошо, что скотч взяли."
+S8_TAPE,Good thing we grabbed that duct tape at the gas station.,"Хорошо, что скотч на заправке взяли."
+S8_TREE_G,"Hey, while you guys fix the bikes, I'm gonna step behind that tree and piss. Couldn't go back at the gas station.","Эй, пока вы велики чините, я отойду за то дерево поссать. На заправке так и не сходил."
+S8_TREE_S,"Hey, while you patch the bikes, I'm gonna step behind that tree and piss. Couldn't go back at the gas station.","Эй, пока ты велики чинишь, я отойду за то дерево поссать. На заправке так и не сходил."
+S8_PUMP_G,"Yeah, yeah, just don't wander off. Alright — wrap it tight with tape and pump it up.","Да-да, только далеко не уходи. Так — плотно заматываем скотчем и качаем насосом."
+S8_PUMP_S,"Yeah, yeah, just don't wander off. Alright... tape it tight and pump it up.","Да-да, только далеко не уходи. Так... плотно замотать скотчем и накачать."
+S8_READY_G,"Alright, bikes are ready. Arman! Come on, we're done!","Всё, велики готовы. Арман! Давай, мы закончили!"
+S8_READY_S,"Alright, bikes are ready. Arman! Come on, I'm done!","Всё, велики готовы. Арман! Давай, я закончил!"
+S8_READY_S_ALI,"Alright, bikes are ready. Arman! Come on, I'm done!","Всё, велики готовы. Арман! Давай, я закончила!"
+S8_READY_S_KIR,"Alright, bikes are ready. Arman! Come on, I'm done!","Всё, велики готовы. Арман! Давай, я закончила!"
+S8_COW_S,Wait... did you hear that? A cow?,Погоди... слышал? Корова?
+S8_GIVE_ME,"Dude, give me a second! Go help with the bikes!","Чувак, дай мне секунду! Иди помоги с великами!"
+S9_WHAT_G,ARMAN?! What the hell was that— go check the tree!,АРМАН?! Что это за хрень— бегом к дереву!
+S9_WHAT_S,ARMAN?! What the hell was that?!,АРМАН?! Что это за хрень?!
+S9_THINGS_G,His backpack... his jacket... and is that blood by the bushes?! Where is he?!,"Его рюкзак... куртка... и это что, кровь возле кустов?! Где он?!"
+S9_THINGS_S,His backpack... his jacket... and blood by the bushes?! Arman! Where are you?!,Его рюкзак... куртка... и кровь возле кустов?! Арман! Ты где?!
+S9_CAMERA_G,His camera's still on! Get over here — let's see what it recorded!,"Его камера ещё работает! Все сюда — давайте посмотрим, что там записалось!"
+S9_CAMERA_S,His camera's still on... let's see what it recorded.,"Его камера ещё работает... надо посмотреть, что там записалось."
+S9_WHISTLE_G,What was that whistling?! Someone grabbed him... right behind us!,Что это был за свист?! Кто-то схватил его... прямо у нас за спиной!
+S9_WHISTLE_S,What was that whistling?! Someone grabbed him... right behind me!,Что это был за свист?! Кто-то схватил его... прямо у меня за спиной!
+S9_NO_WAY,No... no way I'm going into those bushes!,Нет... я ни за что в эти кусты не полезу!
+S9_PHONES_G,Check your phones! Maybe we've got signal out here — call for help!,Проверьте связь! Вдруг тут ловит — надо звать на помощь!
+S9_PHONES_S,(Need to check my phone... maybe there's signal out here.),(Надо проверить связь... вдруг тут телефон ловит.)
+S9_NO_SIGNAL_G,Nothing! Still no signal! We can't call anyone and we're NOT going in there — back to the bikes! We need to get help!,"Пусто! Связи нет! Никому не дозвониться, и в кусты мы точно не полезем — обратно к великам! Надо гнать за помощью!"
+S9_NO_SIGNAL_S,Nothing... still no signal! I can't call anyone and I'm NOT going in there — back to the bike! I need to get help!,"Пусто... связи нет! Никому не дозвониться, и в кусты я точно не полезу — обратно к велику! Надо гнать за помощью!"
+S10_JUST_COW,Wait... is that just a cow?,"Погоди... это что, просто корова?"
+S10_BIKES_G,WHAT THE FUCK— GET ON THE BIKES! GO! GO!,ЧТО ЗА ХУЙНЯ— НА ВЕЛИКИ! ГОНИ! ГОНИ!
+S10_BIKES_S,WHAT THE FUCK— THE BIKE! GO! GO!,ЧТО ЗА ХУЙНЯ— НА ВЕЛИК! ГОНИ! ГОНИ!
+S10_BEHIND_G,IT'S RIGHT BEHIND US! DON'T STOP!,ОНА ПРЯМО ЗА НАМИ! НЕ ТОРМОЗИ!
+S10_BEHIND_S,IT'S RIGHT BEHIND ME! DON'T STOP!,ОНА ПРЯМО ЗА МНОЙ! НЕ ТОРМОЗИ!
+S10_JUMPED_G,IT JUMPED OVER US! IT'S COMING STRAIGHT AT US!,ОНА ПЕРЕПРЫГНУЛА ЧЕРЕЗ НАС! ОНА НЕСЁТСЯ ПРЯМО НАВСТРЕЧУ!
+S10_JUMPED_S,IT JUMPED OVER ME! IT'S COMING STRAIGHT AT ME!,ОНА ПЕРЕПРЫГНУЛА ЧЕРЕЗ МЕНЯ! ОНА НЕСЁТСЯ ПРЯМО НА МЕНЯ!
+S11_RIGHT,RIGHT! TURN INTO THE FIELDS! THERE'S LIGHTS — A FARM!,НАПРАВО! В ПОЛЯ! ТАМ ОГНИ — ФЕРМА!
+S11_UP_G,"Get up! It stopped... no, it's still in the bushes! Through the fence — NOW!","Вставайте! Она остановилась... нет, она всё ещё в кустах! За забор — БЫСТРО!"
+S11_UP_S,"Shit... it stopped... no, it's still in the bushes! Through the fence — NOW!","Блин... она остановилась... нет, она всё ещё в кустах! За забор — БЫСТРО!"

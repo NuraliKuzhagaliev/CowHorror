@@ -32,6 +32,12 @@ func say(speaker_key: String, line_id: String, colour: Color = ARMAN_COLOUR) -> 
 		_apply_line.rpc(speaker_key, text_key, colour)
 
 
+## Host: a line whose speaker and exact words somebody else has chosen (`Conversation`).
+func speak(speaker_key: String, text_key: String, colour: Color) -> void:
+	if multiplayer.is_server() and text_key != "":
+		_apply_line.rpc(speaker_key, text_key, colour)
+
+
 ## Host: a line spoken by one of the players. `prefer` lists characters in order of preference
 ## (indexes into PlayerRegistry.CHARACTERS); otherwise the one nearest to `at` within 15 m, else any.
 func player_line(base_id: String, at: Vector3, prefer: Array[int] = []) -> void:

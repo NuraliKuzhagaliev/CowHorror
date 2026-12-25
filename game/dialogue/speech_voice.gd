@@ -27,7 +27,7 @@ const LOUDER: Dictionary[Mood, float] = {Mood.PLAIN: 0.0, Mood.WHISPER: -8.0, Mo
 const HOLD_SECONDS: float = 1.3
 const HOLD_PER_LETTER: float = 0.022
 
-## Text key -> how it is said. Every key that is not here is PLAIN. Filled per chapter (`ChapterOneMoods`).
+## Text key -> how it is said, besides what ChapterOneTalks lists. Every other line is PLAIN.
 static var moods: Dictionary[String, Mood] = {}
 
 static var _blips: Dictionary[String, AudioStreamWAV] = {}
@@ -38,7 +38,11 @@ static func profile(speaker_key: String) -> Array:
 
 
 static func mood_of(text_key: String) -> Mood:
-	return moods.get(text_key, Mood.PLAIN)
+	if moods.has(text_key):
+		return moods[text_key]
+	if ChapterOneTalks.is_one_of(text_key, ChapterOneTalks.PANIC):
+		return Mood.PANIC
+	return Mood.WHISPER if ChapterOneTalks.is_one_of(text_key, ChapterOneTalks.WHISPER) else Mood.PLAIN
 
 
 static func letters_per_second(speaker_key: String, mood: Mood) -> float:
