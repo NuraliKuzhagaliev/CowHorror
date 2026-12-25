@@ -70,6 +70,8 @@ var _finale: FarmFinale
 ## Host: the cow behind them on the way in.
 var _chase: ArrivalChase
 var _whistle_said: bool = false
+## Host: what is said on the way in (the end of chapter 1's script).
+var _talk: Conversation
 var _look_in: float = 0.0
 var _looked: float = 0.0
 var _all_in: float = 0.0
@@ -98,6 +100,10 @@ func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> v
 	_garage.broken.connect(_on_garage_open)
 	_gate.opened.connect(_on_gate_open)
 	add_to_group(&"stateful")
+	_talk = Conversation.new(narrator)
+	var fence: WalkBikeZone = level.find_child("GapWalkBikes", true, false) as WalkBikeZone
+	if fence != null:
+		fence.thrown_off.connect(_on_thrown_off)
 	_hunters.farmer.is_out_of_play = _cages.is_held
 	_hunters.corn_warned.connect(_on_corn)
 	_cages.locked_in.connect(_on_locked_in)
@@ -138,6 +144,7 @@ func tick(delta: float) -> void:
 	if not multiplayer.is_server() or team.is_empty() or _is_finished:
 		return
 	phase_time += delta
+	_talk.tick(delta, team[0].global_position)
 	_pickup.keeps_ring = not has_underground or phase in [Phase.BASEMENT, Phase.KEY]
 	_hunters.tick(delta, team, func(player: Player) -> bool:
 		return phase >= Phase.ESCAPE or _is_taken(player.get_multiplayer_authority()))
@@ -166,6 +173,12 @@ func _enter(next: Phase) -> void:
 
 
 # ---- the corn, the empty farm and the man with the sack ----------------------------------------------------------------
+
+## Too fast for the fence: the first of them who gets up says where to.
+func _on_thrown_off(player: Player) -> void:
+	if not narrator.heard.any(func(key: String) -> bool: return key.begins_with("S11_UP")) and _talk.is_over():
+		_talk.play([["*", "S11_UP", 1.2]], player.global_position, player.get_multiplayer_authority())
+
 
 func _arrive(team: Array[Player]) -> void:
 	for player: Player in team:

@@ -251,7 +251,7 @@ func test_the_first_phone_finds_no_signal() -> void:
 	assert_has(_story.narrator.heard, "S9_PHONES_S")
 	assert_eq(_story.phase, SteppeStory.Phase.PHONE, "somebody has to look")
 	player.pocket_light.shine(PocketLight.Kind.PHONE)
-	assert_false(PocketLight.has_signal(player))
+	assert_false(PocketLight.finds_network(player))
 	_tick(0.3)
 	assert_eq(_story.phase, SteppeStory.Phase.AFTER)
 	assert_has(_story.narrator.heard, "S9_NO_SIGNAL_S")

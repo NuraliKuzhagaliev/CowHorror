@@ -61,12 +61,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not is_multiplayer_authority() or player.is_dead or not event.is_action_pressed(&"phone") or event.is_echo():
 		return
 	toggle(Kind.PHONE)
-	if kind == Kind.PHONE and not has_signal(player):
+	if kind == Kind.PHONE and not finds_network(player):
 		player.show_message(MSG_NO_SIGNAL)
 
 
 ## Whether the phone finds a network: only where the level says so (up to the broken bridge).
-static func has_signal(of: Player) -> bool:
+static func finds_network(of: Player) -> bool:
 	var world: Node = of.get_parent()
 	while world != null and not world.has_method(&"has_phone_signal"):
 		world = world.get_parent()
