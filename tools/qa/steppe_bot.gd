@@ -749,7 +749,13 @@ func net_death() -> void:
 		await bot.wait(3.0)
 		bot.shot("watching")
 	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory, 180.0, "farm on both")
-	await bot.wait(7.0)
+	# The rider goes on to the fence; the dead one gets up at the first checkpoint, behind her, and she must leave them alone.
+	for index: int in 12:
+		bot.key(&"move_forward", is_host)
+		await bot.wait(2.0)
+		var cow: N1Zorka = (bot.level().get(&"hunters") as FarmHunters).cow
+		bot.log_("ARRIVAL dead %s at %s, cow %s %s, hunts %s" % [bot.player().is_dead, bot._where(), cow.visible, cow.global_position, (bot.level().get(&"hunters") as FarmHunters).is_hunting()])
+	bot.release_all()
 	bot.shot("farm")
 	bot.log_("AT THE FARM: dead %s at %s" % [bot.player().is_dead, bot._where()])
 
