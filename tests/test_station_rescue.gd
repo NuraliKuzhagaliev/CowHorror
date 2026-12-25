@@ -53,7 +53,7 @@ func test_nobody_stays_locked_out() -> void:
 	assert_eq(_shop.ledger.purse, ShopGoods.START_PURSE - 100)
 	assert_not_null(_tape(), "he has brought them the tape")
 	assert_eq(_story.narrator.heard.back(), "FR_I_PAY", "his line stays on the screen")
-	assert_true(await _until(func() -> bool: return _story.narrator.heard.back() == "CS_FREE", RiversideStory.READ_SECONDS + 1.0),
+	assert_true(await _until(func() -> bool: return _story.narrator.heard.back() == "S4_ROAD", RiversideStory.READ_SECONDS + 1.0),
 		"and the cashier answers after it")
 
 

@@ -27,7 +27,7 @@ var _glow: StandardMaterial3D = _make_glow()
 
 func _physics_process(delta: float) -> void:
 	var blocked: bool = (
-		player.is_climbing or player.input_locked or player.is_dead or player.hiding.is_in_spot() or player.down_left > 0.0
+		player.is_climbing or player.input_locked or player.feet_locked or player.is_dead or player.hiding.is_in_spot() or player.down_left > 0.0
 		or NotebookPanel.blocks_interaction() or (player.inspect != null and player.inspect.blocks_interaction())
 	)
 	focus = null if blocked else _find_interactable()

@@ -104,19 +104,16 @@ func test_the_customer_reaches_him_with_the_use_ray() -> void:
 	assert_eq(hit.get("collider"), _cashier)
 
 
-func test_three_lines_then_he_rings_the_till() -> void:
+func test_he_answers_two_questions_and_then_wants_them_out() -> void:
 	var use: Interactable = _cashier.get_node(^"Interactable") as Interactable
-	for index: int in 3:
+	_level.story.talk.stop()
+	for answer: String in ["S5_NOTHING_LEFT", "S5_OLD_PAPER", "S5_GET_OUT", "S5_GET_OUT"]:
+		_level.story.narrator.heard.clear()
 		use.interact(_player)
-		await wait_physics_frames(2)
-		assert_eq(_cashier.animation.current_animation, "cashier_talk")
-		assert_has(_level.story.narrator.heard, "CS_%d" % (index + 1))
 		use.interact(_player)
-		assert_eq(_cashier.next_line, index + 1, "no new line over the old one")
+		for step: int in 200:
+			_level.story.talk.tick(0.1, _player.global_position)
+		assert_eq(_level.story.narrator.heard.back(), answer)
+		assert_eq(_level.story.narrator.heard.count(answer), 1, "no new line over the old one")
 		await wait_seconds(3.9)
 		assert_eq(_cashier.animation.current_animation, "cashier_idle")
-	use.interact(_player)
-	await wait_physics_frames(2)
-	assert_eq(_cashier.animation.current_animation, "cashier_counter")
-	await wait_seconds(2.8)
-	assert_eq(_cashier.animation.current_animation, "cashier_idle")

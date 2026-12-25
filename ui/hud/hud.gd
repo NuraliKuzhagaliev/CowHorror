@@ -6,13 +6,10 @@ extends Control
 const DARKEN_BELOW: float = 0.3
 const DARKEN_STRENGTH: float = 0.6
 const MESSAGE_SECONDS: float = 2.5
-## Letters of a panicked line tremble this much (times the player's setting for shaking).
-const SHAKE_LEVEL: float = 7.0
 
 var _stamina: Stamina
 var _message_left: float = 0.0
-var _speech: SpeechTyper = SpeechTyper.new()
-var _blip: AudioStreamPlayer
+var _aside: SpeechLabel = SpeechLabel.make_aside()
 var _watched: DialogueDirector
 var _watched_deaths: DeathDirector
 ## The chapter whose hints may be on the card.
@@ -26,7 +23,7 @@ var _watched_notebook: Notebook
 @onready var _darkness: ColorRect = %Darkness
 @onready var _slots: Hotbar = %Slots
 @onready var _ring: ProgressBar = %HoldRing
-@onready var _subtitle: RichTextLabel = %Subtitle
+@onready var _subtitle: SpeechLabel = %Subtitle
 @onready var _fade: ColorRect = %Fade
 @onready var _goal_hint: GoalHint = %GoalHint
 var _backpack: BackpackPanel = BackpackPanel.new()
@@ -42,6 +39,7 @@ var _message_names: Array = []
 
 
 func _ready() -> void:
+	add_child(_aside)
 	_inspect.name = "Inspect"
 	add_child(_inspect)
 	_backpack.name = "Backpack"
@@ -58,7 +56,8 @@ func _notification(what: int) -> void:
 		return
 	_write_prompt()
 	_write_message()
-	_write_subtitle()
+	_subtitle.write()
+	_aside.write()
 	if _player != null:
 		_show_inventory(_player.inventory)
 
@@ -82,7 +81,8 @@ func _process(delta: float) -> void:
 	_watch_dialogue()
 	_watch_deaths()
 	_advance_notice(delta, objective, is_dead)
-	_advance_speech(delta)
+	_subtitle.advance(delta)
+	_aside.advance(delta)
 	_message.visible = _message_left > 0.0
 	if _stamina != null:
 		# Only a winded player's view darkens (7 s of non-stop sprint), like the breathing.
@@ -171,53 +171,17 @@ func _show_inventory(inventory: Inventory) -> void:
 
 ## Subtitles of what characters say, with the speaker's name in their colour. Both are translation keys.
 func show_subtitle(speaker_key: String, line_key: String, colour: Color) -> void:
-	_speech.say(speaker_key, line_key, colour)
-	_write_subtitle()
+	_subtitle.say(speaker_key, line_key, colour)
 
 
-## The words on the screen stop at once, in the middle of a letter.
+## Something said beside the way, not to the team: smaller, over the other line.
+func show_aside(speaker_key: String, line_key: String, colour: Color) -> void:
+	_aside.say(speaker_key, line_key, colour)
+
+
 func cut_speech() -> void:
-	_speech.cut()
-	_subtitle.visible = false
-
-
-func _advance_speech(delta: float) -> void:
-	var before: Dictionary = _speech.line
-	var text: String = tr(before["text"]) if not before.is_empty() else ""
-	if _speech.advance(delta, text) and is_visible_in_tree():
-		_play_blip()
-	if not is_same(before, _speech.line):
-		_write_subtitle()
-		text = tr(_speech.line["text"]) if not _speech.line.is_empty() else ""
-	_subtitle.visible = not _speech.line.is_empty() and Settings.subtitles
-	if _subtitle.visible:
-		# The name and its colon are there at once.
-		_subtitle.visible_characters = tr(_speech.line["speaker"]).length() + 2 + _speech.shown
-		_subtitle.modulate.a = _speech.opacity(text)
-
-
-func _play_blip() -> void:
-	if _blip == null:
-		_blip = AudioStreamPlayer.new()
-		_blip.bus = Settings.BUS_VOICE
-		_blip.max_polyphony = 2
-		add_child(_blip)
-	var speaker: String = _speech.line["speaker"]
-	var mood: SpeechVoice.Mood = _speech.line["mood"]
-	var spread: float = SpeechVoice.spread(speaker, mood)
-	_blip.stream = SpeechVoice.blip(speaker)
-	_blip.volume_db = SpeechVoice.volume_db(speaker, mood) + linear_to_db(maxf(_speech.opacity(tr(_speech.line["text"])), 0.05))
-	_blip.pitch_scale = 1.0 + randf_range(-spread, spread)
-	_blip.play()
-
-
-func _write_subtitle() -> void:
-	if _speech.line.is_empty():
-		return
-	var words: String = tr(_speech.line["text"]).replace("[", "[lb]")
-	if _speech.line["mood"] == SpeechVoice.Mood.PANIC and Settings.camera_shake > 0.0:
-		words = "[shake rate=22 level=%d connected=0]%s[/shake]" % [ceili(SHAKE_LEVEL * Settings.camera_shake), words]
-	_subtitle.text = "[font_size=%d][color=#%s]%s:[/color] %s[/font_size]" % [roundi(16.0 * Settings.subtitle_size), (_speech.line["colour"] as Color).to_html(false), tr(_speech.line["speaker"]), words]
+	_subtitle.cut()
+	_aside.cut()
 
 
 func _watch_deaths() -> void:
@@ -241,6 +205,7 @@ func _watch_dialogue() -> void:
 	if DialogueDirector.current != _watched and DialogueDirector.current != null:
 		_watched = DialogueDirector.current
 		_watched.line_played.connect(show_subtitle)
+		_watched.aside_played.connect(show_aside)
 		_watched.speech_cut.connect(cut_speech)
 
 

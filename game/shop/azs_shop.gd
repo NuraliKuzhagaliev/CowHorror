@@ -10,6 +10,8 @@ extends Node3D
 
 ## Host: the whole bill has been paid.
 signal paid(player: Player)
+## Host: somebody has read a note in the shop (`NOTES`).
+signal note_read(title_key: String, player: Player)
 
 ## Where the customer stands at the counter (model coordinates, flat), and how near opens the menu.
 const COUNTER_SPOT: Vector3 = Vector3(1580.6, 9.2, -98.4)
@@ -112,6 +114,7 @@ func _build_note(sheet: MeshInstance3D) -> void:
 	note.add_child(shape)
 	Graybox.add_interactable(note, "PROMPT_READ")
 	add_child(note)
+	note.was_read.connect(func(player: Player) -> void: note_read.emit(note.title_key, player))
 	note.global_transform = sheet.global_transform.orthonormalized()
 
 

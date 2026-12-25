@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://ui/hud/goal_hint.gd" id="6_goal"]
 [ext_resource type="Script" path="res://ui/hud/hud_notice.gd" id="7_notice"]
 [ext_resource type="FontFile" path="res://assets/fonts/pt_sans/PT_Sans-Web-Regular.ttf" id="3_font"]
+[ext_resource type="Script" path="res://ui/hud/speech_label.gd" id="8_speech"]
 
 [sub_resource type="ShaderMaterial" id="dark"]
 shader = ExtResource("2_dark")
@@ -101,6 +102,7 @@ mouse_filter = 2
 bbcode_enabled = true
 fit_content = true
 horizontal_alignment = 1
+script = ExtResource("8_speech")
 
 [node name="GoalHint" type="PanelContainer" parent="."]
 unique_name_in_owner = true

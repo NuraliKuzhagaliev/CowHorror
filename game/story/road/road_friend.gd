@@ -35,6 +35,8 @@ const FILM_FOLLOW: float = 5.0
 const FILM_TURN_SPEED: float = 2.2
 ## He stays on the one he films until another is nearer by this much (metres).
 const FILM_KEEP: float = 1.5
+## `film_whom`: nobody, he films what lies before him.
+const FILMS_THE_WAY: int = -1
 ## Seconds for his arms to come up to the camcorder, the bars or a door, and to come down.
 const ARM_SECONDS: float = 0.35
 ## Riding or walking his bike he has both hands on the bars: the camcorder stands on the rear rack of his bike, its lens back at those who ride behind him.
@@ -74,6 +76,8 @@ var idle_clip: StringName = &"idle"
 var reach: Vector3 = Vector3.INF
 ## He films with the camcorder in his hand (every peer turns it the same way from what it sees).
 var films: bool = false
+## Whom he has to film (a peer), FILMS_THE_WAY, or 0: whoever is nearest.
+var filmed_peer: int = 0
 ## How the tyres of his bike are, ridden, walked or parked.
 var tyres: HeroBike.Tyres = HeroBike.Tyres.WHOLE
 ## The camcorder he films with (`carry_camera`): in his right hand on foot, on the rear rack while he rides.
@@ -414,6 +418,17 @@ func _apply_film(on: bool) -> void:
 	films = on
 
 
+## Host: he films this player and nobody else (0: the nearest again; FILMS_THE_WAY: nobody).
+func film_whom(peer: int) -> void:
+	if peer != filmed_peer:
+		_apply_filmed.rpc(peer)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_filmed(peer: int) -> void:
+	filmed_peer = peer
+
+
 ## Where the camcorder in his hand points: at one of the others, or slowly from side to side; his head goes with it, and
 ## his body as far as they do not get round to it.
 func _aim_camera(delta: float) -> void:
@@ -462,7 +477,13 @@ func _turn_body(goal: float, follow: float, most: float, on_spot: bool) -> void:
 
 ## The chest of the one he films: the same as before while nobody else is much nearer. INF: nobody.
 func _choose_filmed(eye: Vector3) -> Vector3:
+	if filmed_peer == FILMS_THE_WAY:
+		return Vector3.INF
 	var team: Array[Player] = Graybox.players(get_tree())
+	if filmed_peer != 0:
+		var chosen: Array[Player] = team.filter(func(player: Player) -> bool: return player.get_multiplayer_authority() == filmed_peer)
+		if not chosen.is_empty():
+			return film_target(eye, chosen)
 	var kept: Vector3 = Vector3.INF
 	if is_instance_valid(_filmed) and _filmed in team:
 		kept = film_target(eye, [_filmed] as Array[Player])
@@ -635,6 +656,7 @@ func send_state(peer_id: int) -> void:
 		_apply_reach.rpc_id(peer_id, reach)
 	if films:
 		_apply_film.rpc_id(peer_id, true)
+		_apply_filmed.rpc_id(peer_id, filmed_peer)
 	if tyres != HeroBike.Tyres.WHOLE:
 		_apply_tyres.rpc_id(peer_id, tyres)
 	if is_walking_bike:

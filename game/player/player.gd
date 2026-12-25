@@ -93,6 +93,8 @@ var _inside_query: PhysicsShapeQueryParameters3D
 var character: int = 0
 ## True while a menu such as the keypad has the player's attention.
 var input_locked: bool = false
+## A scene holds the player where they stand: no step, no jump, nothing used, but they look round freely (BridgeIntro).
+var feet_locked: bool = false
 ## Caught: a spectator now, without a body that others can see or bump into.
 var is_dead: bool = false
 ## The vehicle this player sits in, and the seat, or null. Only the owner's peer sets them.
@@ -180,7 +182,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not is_multiplayer_authority() or vehicle != null or is_dead or input_locked or is_pushing():
+	if not is_multiplayer_authority() or vehicle != null or is_dead or input_locked or feet_locked or is_pushing():
 		return
 	if event.is_action_pressed(BikePush.ACTION):
 		var push: BikePush = BikePush.nearest_free(self)
@@ -220,7 +222,7 @@ func _physics_process(delta: float) -> void:
 	_stance.is_down = down_left > 0.0
 	_stance.update(delta)
 	var input: Vector2 = Vector2.ZERO
-	if not input_locked and down_left <= 0.0:
+	if not input_locked and not feet_locked and down_left <= 0.0:
 		input = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
 	is_sprinting = _wants_to_sprint(input)
 	_stamina.tick(delta, is_sprinting)
@@ -562,7 +564,7 @@ func _apply_jump_and_gravity(delta: float) -> void:
 		velocity += get_gravity() * delta
 		return
 	var can_jump: bool = not _stance.is_crouched and not _stamina.is_exhausted and not is_pushing() and down_left <= 0.0
-	if can_jump and not input_locked and Input.is_action_just_pressed(&"jump"):
+	if can_jump and not input_locked and not feet_locked and Input.is_action_just_pressed(&"jump"):
 		velocity.y = sqrt(2.0 * get_gravity().length() * jump_height)
 		_stamina.spend(jump_stamina_cost)
 

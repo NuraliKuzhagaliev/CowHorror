@@ -7,8 +7,9 @@ extends StaticBody3D
 
 const MODEL: PackedScene = preload("res://assets/models/characters/cashier/char_cashier.glb")
 const SPEAKER: String = "SPK_CASHIER"
+## What he says in the talks of the story: he moves his hands to it.
+const HIS_LINES: Array[String] = ["S4_HEY", "S4_COUNTER", "S4_HOME", "S5_NOTHING_LEFT", "S5_OLD_PAPER", "S5_GET_OUT"]
 const COLOUR: Color = Color(0.72, 0.78, 0.55)
-const LINES: PackedStringArray = ["CS_1", "CS_2", "CS_3"]
 const CLIP_IDLE: StringName = &"cashier_idle"
 const CLIP_TALK: StringName = &"cashier_talk"
 const CLIP_WALK: StringName = &"cashier_walk"
@@ -32,6 +33,11 @@ var next_line: int = 0
 var figure: Node3D
 ## Host: the bill is open: no small talk.
 var is_waiting_for_money: bool = false
+## Host: the talk of the story. He answers questions only while nobody else in it has something to say.
+var talk: Conversation:
+	set(value):
+		talk = value
+		talk.said.connect(_on_said)
 var is_at_counter: bool = true
 var register: MeshInstance3D
 
@@ -138,20 +144,22 @@ func is_busy() -> bool:
 	return not is_at_counter or animation.current_animation != CLIP_IDLE
 
 
-## Host.
+## Host: they ask him about the village, then about the note on the door; after that he has had enough.
 func _on_used(player: Player) -> void:
 	if not multiplayer.is_server() or is_busy():
 		return
 	if is_waiting_for_money:
 		say("CS_PAY")
 		return
-	if next_line < LINES.size():
-		say(LINES[next_line])
-		next_line += 1
-	else:
-		next_line = 0
-		_narrator.player_line("FR_THANKS", player.global_position)
-		ring_up()
+	if talk == null or not talk.is_over():
+		return
+	talk.play(ChapterOneTalks.ASK[mini(next_line, ChapterOneTalks.ASK.size() - 1)], player.global_position, player.get_multiplayer_authority())
+	next_line += 1
+
+
+func _on_said(key: String) -> void:
+	if HIS_LINES.any(func(base: String) -> bool: return key.begins_with(base)):
+		_apply_clip.rpc(CLIP_TALK)
 
 
 ## Host: one press of a key on the till.

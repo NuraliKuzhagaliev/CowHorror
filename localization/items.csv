@@ -17,8 +17,8 @@ ITEM_TEXT_ENERGY,VOLT. Energy 0.33.,VOLT. Энергетик 0.33.
 ITEM_TEXT_WATER,AQUA. Still water 0.5.,AQUA. Вода без газа 0.5.
 ITEM_TEXT_DOG_FOOD,"GOOD BOY. Real beef, 415 g.","GOOD BOY. Настоящая говядина, 415 г."
 ITEM_TEXT_CAMERA,ARMAN,ARMAN
-ITEM_TEXT_NOTE_CASHIER,Gone to the toilet. Back in 5. I COUNT EVERYTHING.,Ушёл в туалет. Буду через 5 минут. Я ВСЁ СЧИТАЮ.
-ITEM_TEXT_NOTE_MISSING,"LOST: cow, black + white, yellow tag 0417. Do NOT go near. Call me first.","ПРОПАЛА: корова, чёрно-белая, жёлтая бирка 0417. НЕ подходить. Сначала позвоните мне."
+ITEM_TEXT_NOTE_CASHIER,Gone to the toilet. Back in 5. I COUNT EVERYTHING.,Отошёл в туалет. Буду через 5 мин. Я ВСЁ СЧИТАЮ.
+ITEM_TEXT_NOTE_MISSING,MISSING LIVESTOCK — Ear tag #0417. Last seen near the old steppe road. Do not approach. Call district office.,ПРОПАЛ СКОТ — Бирка №0417. В последний раз видели у старой степной дороги. Не приближаться. Звонить в районную контору.
 ITEM_TEXT_NOTE_ARMAN,1 charge cam. 2 tape!! 3 dont tell my mom. 4 FILM IT.,1 зарядить камеру. 2 скотч!! 3 маме не говорить. 4 СНЯТЬ ЭТО.
 ITEM_TEXT_BACKPACK,AUGUST 2006,АВГУСТ 2006
 MSG_TORCH_DEAD,The flashlight is dead.,Фонарик сел.

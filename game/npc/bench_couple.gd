@@ -32,6 +32,8 @@ const HEARD_FROM: float = 75.0
 const WONDERS: Array[int] = [0, 1, 2]
 ## Whoever is further away than this does not hear them any more (metres): the talk ends when nobody is nearer.
 const EARSHOT: float = 170.0
+## This near they are passed by (metres).
+const PASSED_BY: float = 16.0
 ## All of it, with the player's remark.
 const LINES: int = 8
 const SPEAK_SECONDS: float = 2.4
@@ -188,7 +190,7 @@ func overhear(team: Array[Player], narrator: StoryNarrator, delta: float) -> voi
 func _say_next(team: Array[Player], narrator: StoryNarrator) -> void:
 	if said < TALK.size():
 		var speaker: String = TALK[said][0]
-		narrator.say(speaker, str(TALK[said][1]), BATARKHAN_COLOUR if speaker == BATARKHAN else KARINA_COLOUR)
+		narrator.aside(speaker, str(TALK[said][1]), BATARKHAN_COLOUR if speaker == BATARKHAN else KARINA_COLOUR)
 	else:
 		narrator.player_line(REMARK, global_position, _who_wonders(team))
 	said += 1
@@ -199,9 +201,14 @@ func _is_near(player: Player) -> bool:
 	return player.global_position.distance_to(global_position) < EARSHOT
 
 
-## Their lines are on the screen now: one subtitle wipes out the other, so the friend holds his tongue.
+## Their talk is on the screen now (small, over the lines of the team).
 func is_heard() -> bool:
 	return (said > 0 and said < LINES) or (said == LINES and _since < READ_SECONDS)
+
+
+## Somebody rides past the bench: the team is quiet for these few seconds, so that the two are noticed.
+func is_passed_by(team: Array[Player]) -> bool:
+	return visible and team.any(func(player: Player) -> bool: return player.global_position.distance_to(global_position) < PASSED_BY)
 
 
 ## One of Timur, Alina and Danil who was near; with none of them it is whoever is nearest.

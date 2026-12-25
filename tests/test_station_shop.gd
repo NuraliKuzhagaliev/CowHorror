@@ -104,7 +104,7 @@ func test_4_the_cashier_catches_the_one_with_the_tape() -> void:
 	assert_false(_story.scare._is_black, "his own look again")
 	assert_true(await _until(func() -> bool: return _story.phase == RiversideStory.Phase.PAYING, 25.0))
 	assert_true(_story.cashier.is_at_counter)
-	for key: String in ["CS_WHY", "FR_EXCUSE", "CS_COUNT"]:
+	for key: String in ["S4_HEY", "S4_SORRY", "S4_COUNTER"]:
 		assert_has(_story.narrator.heard, key)
 
 
@@ -117,12 +117,12 @@ func test_5_the_bill_is_paid_and_the_way_is_free() -> void:
 	_shop.request_put_back(ShopGoods.ALL.find(ShopGoods.Good.TAPE))
 	assert_eq(_shop.ledger.bill(), 200, "the tape stays")
 	_shop.request_pay()
-	assert_eq(_shop.ledger.purse, 1000)
+	assert_eq(_shop.ledger.purse, ShopGoods.START_PURSE - 200)
 	assert_eq(_story.phase, RiversideStory.Phase.PAID)
 	assert_false(_story.shop_door.is_locked)
 	await wait_physics_frames(3)
 	assert_false(is_instance_valid(_shop.menu), "nothing left to pay")
-	assert_true(await _until(func() -> bool: return _story.phase == RiversideStory.Phase.TO_DOOR, 5.0), "Arman goes to the toilet")
+	assert_true(await _until(func() -> bool: return _story.phase == RiversideStory.Phase.TO_DOOR, 20.0), "Arman goes to the toilet")
 	_stand(1577.0, -94.5)
 	await wait_seconds(0.8)
 	assert_not_null(ItemCatalog.carried(_player, ItemCatalog.TAPE), "paid for: it goes out with them")

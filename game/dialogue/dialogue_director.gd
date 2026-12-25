@@ -6,6 +6,8 @@ extends Node
 
 ## Both are translation keys: whoever shows them translates.
 signal line_played(speaker_key: String, line_key: String, colour: Color)
+## Said beside the way by somebody else, not to the team (the two on the bench).
+signal aside_played(speaker_key: String, line_key: String, colour: Color)
 ## Everybody falls silent in the middle of a word.
 signal speech_cut
 

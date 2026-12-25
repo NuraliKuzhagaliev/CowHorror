@@ -1,7 +1,7 @@
 class_name RiversideStory
 extends Node
-## Chapter 1 on the riverside maps, the host's side (docs/story/SCRIPT_2026-12-16.md and the owner's script of
-## 2026-12-22): the ride with the friend, the shop of the petrol station with nobody at the till, the cashier who catches
+## Chapter 1 on the riverside maps, the host's side (docs/story/SCRIPT_CH1_2026-12-25.md; who says what is in
+## ChapterOneTalks): the start under the bridge (BridgeIntro), the ride with the friend, the shop of the petrol station with nobody at the till, the cashier who catches
 ## them at the door (CashierScare) and is paid, the scare in the toilet that only the friend sees, the walk over the
 ## broken bridge, and the ride down the road to the time skip, after which the story goes on in the steppe (SteppeStory).
 
@@ -15,8 +15,8 @@ const SPEAKER: String = "N1_SPK_ARMAN"
 const RIDE_SPEED: float = 6.0
 const WALK_SPEED: float = 1.5
 const FLEE_SPEED: float = 4.8
-## How long he is in the toilet before he runs out (the script: 20 to 30 seconds).
-const INSIDE_SECONDS: float = 25.0
+## How long he is in the toilet before he runs out.
+const INSIDE_SECONDS: float = 3.0
 ## In the shop he goes to the door of the toilet, finds it locked and waits by the coolers (model coordinates).
 const IN_SPEED: float = 2.2
 const WAY_TO_WAIT: PackedVector3Array = [Vector3(1572.4, 9.2, -103.5), Vector3(1574.5, 9.2, -103.6), Vector3(1578.6, 9.2, -104.4)]
@@ -26,9 +26,6 @@ const CATCH_NEAR: float = 1.9
 const WC_CLEAR: float = 1.6
 ## Arman reminds them of the tape this often; with the tape taken, of the door.
 const SHOP_NAG_EVERY: float = 40.0
-## The talk at the door: seconds after his look is back, who speaks (C the cashier, P a player, A Arman), and the key.
-const TALK_LINES: Array = [[0.3, "C", "CS_WHY"], [3.6, "P", "FR_HERO_EXCUSE"], [7.0, "A", "FR_EXCUSE"], [10.6, "C", "CS_COUNT"]]
-const TALK_SECONDS: float = 13.0
 ## At the till he asks for the money this often; after this long the friend pays for everybody.
 const PAY_NAG_EVERY: float = 18.0
 const PAY_LIMIT: float = 120.0
@@ -36,26 +33,35 @@ const PAY_LIMIT: float = 120.0
 const OUTSIDE_LIMIT: float = 6.0
 ## A line is left on the screen this long before the next one takes its place.
 const READ_SECONDS: float = 2.2
-const PAID_SECONDS: float = 3.5
-const CHECK_TIMEOUT: float = 40.0
-## The start: he stands beside his parked bike (this far from it, to its left) with the camera up and talks; seconds and
-## keys. STUB: the words are placeholders until the owner writes the dialogue. Then he gets on.
-const GATHER_LINES: Array = [[1.0, "FR_INTRO_1"], [4.6, "FR_INTRO_2"], [8.6, "FR_GATHER"]]
-const GATHER_TALK_SECONDS: float = 11.5
+## He stands this far to the left of his parked bike at the start.
 const BESIDE_BIKE: float = 0.95
-## Out of the toilet he runs to whoever is nearest, stops this far from them and at least this far past its door, and
-## tells them; seconds and keys. STUB: FR_OUT_3 is a placeholder.
-const TELL_FROM: float = 1.9
+## Out of the toilet he stops this far past its door and waits until somebody is this near. Nobody comes: he calls every so
+## often. Then he sends them to look; they have looked when somebody stood in the room or looked in through the door for a
+## moment. If nobody does, he looks himself after a while and they ride on: nothing here can hold the story up.
 const PAST_THE_DOOR: float = 1.5
-const TELL_LINES: Array = [[0.5, "FR_OUT_2"], [4.3, "FR_OUT_3"]]
-const TELL_SECONDS: float = 8.0
+const TELL_REACH: float = 2.5
+const CALL_EVERY: float = 15.0
+const CALLS_AT_MOST: int = 3
+const LOOK_SECONDS: float = 1.5
+const LOOK_REACH: float = 3.6
+const LOOK_DOT: float = 0.8
+const LOOK_LIMIT: float = 25.0
+## What was in the room is seen through the open door for this moment.
+const CLAWS_SEEN: float = 0.5
 const FLEE_BRAKING: float = 6.0
 ## Then he goes to his bike, quickly, on foot.
 const TO_BIKE_SPEED: float = 2.2
 ## He turns to whom he talks to at this rate (radians a second).
 const TURN_TO_TALK: float = 4.0
-## Lines of the first ride: metres of his route, and the key. Between the last two the team passes the bench (BenchCouple).
-const RIDE_LINES: Array = [[12.0, "FR_RIDE_1"], [90.0, "FR_RIDE_2"], [265.0, "FR_RIDE_3"]]
+## The talks of the first ride begin at these metres of his route; between them the team passes the bench (BenchCouple).
+const RIDE_TALKS_AT: Array[float] = [12.0, 205.0]
+## The cut waits this long at most for the last words of the ride (s); then the friend's sentence is cut off.
+const LAST_WORDS_LIMIT: float = 9.0
+## Metres before the parking at which they decide to go in.
+const TURN_IN_BEFORE: float = 62.0
+## Somebody who makes for the fence of the bridge before the shop is paid is told so, this often.
+const BRIDGE_NEAR: float = 14.0
+const NO_TAPE_EVERY: float = 20.0
 ## His way in the model's own coordinates (both locations share one frame).
 const ROUTE_FAR: PackedVector3Array = [
 	Vector3(1376.0, 9.6, -78.6), Vector3(1434.7, 9.6, -70.6), Vector3(1480.0, 9.6, -66.0), Vector3(1520.0, 9.6, -60.0),
@@ -118,7 +124,7 @@ const ARRIVE_NEAR: float = 25.0
 ## The toilet door (model coordinates): he reaches for it, then it swings.
 const WC_DOOR: Vector3 = Vector3(1572.77, 10.2, -104.46)
 ## The creature shows in the window this long before he runs out.
-const TENTACLES_BEFORE: float = 6.0
+const TENTACLES_BEFORE: float = 1.0
 ## After his last word on the road, this long until the picture cuts to the evening.
 const SKIP_AFTER_SECONDS: float = 3.0
 const REACH_SECONDS: float = 0.7
@@ -134,6 +140,8 @@ const DOOR_PATH: NodePath = ^"RiversideFar/DoorWc"
 ## This level's index in Main.LEVELS, and the checkpoint after the first time skip.
 const LEVEL_INDEX: int = 12
 const CHECKPOINT: String = "cp1_1"
+## After the first scene: whoever starts again does not have to see it again.
+const START_CHECKPOINT: String = "cp1_0"
 ## Before the bridge: a fall off it kills, so nobody rides to the station again for it. The team gets up on the road
 ## before the blocks, a good way from any edge (model coordinates).
 const BRIDGE_CHECKPOINT: String = "cp1_1_b"
@@ -157,6 +165,10 @@ var inside_seconds: float = INSIDE_SECONDS
 
 var friend: RoadFriend
 var narrator: StoryNarrator
+## Host: what is being said now; a new talk takes the place of the old one.
+var talk: Conversation
+## The first scene; null when a test has no use for it.
+var intro: BridgeIntro
 var cashier: CashierNpc
 ## The shop, its door and the cashier's scene (`open_shop`).
 var shop: AzsShop
@@ -181,12 +193,13 @@ var gate: BridgeGate
 ## Waiting for the whole team, but not for ever (the level asks it who is away from the keyboard).
 var patience: TeamPatience = TeamPatience.new()
 
-## The steps of the start: he talks, walks to his bike, waits in the saddle. NONE: the picture is cut to the second map.
-enum GatherStep { TALKING, TO_BIKE, WAITING, NONE }
+## The steps of the start: the first scene, he walks to his bike, waits in the saddle. NONE: the picture is cut to the
+## second map.
+enum GatherStep { INTRO, TO_BIKE, WAITING, NONE }
 
 var _level: Node3D
 var _line: int = 0
-var _gather_step: GatherStep = GatherStep.TALKING
+var _gather_step: GatherStep = GatherStep.INTRO
 ## His pace on the way (one rule for every ride, and for the walk over the bridge).
 var _lead: RideLead = RideLead.new()
 var _held_clock: float = 0.0
@@ -212,8 +225,16 @@ var _is_tape_seen: bool = false
 var _outside_for: float = 0.0
 ## Arman paid the bill for everybody.
 var _has_he_paid: bool = false
-var _said: int = 0
 var _is_bridge_seen: bool = false
+var _is_turning_in: bool = false
+var _is_smart_said: bool = false
+var _was_inside: bool = false
+## At the toilet: he has told them, how long somebody has looked in, how often he has called, who looked.
+var _has_told: bool = false
+var _is_on_his_way_out: bool = false
+var _looked_for: float = 0.0
+var _calls: int = 0
+var _no_tape_clock: float = 0.0
 
 
 static func create(level: Node3D) -> RiversideStory:
@@ -223,6 +244,7 @@ static func create(level: Node3D) -> RiversideStory:
 	story.narrator = StoryNarrator.new()
 	story.narrator.name = "Narrator"
 	level.add_child(story.narrator)
+	story.talk = Conversation.new(story.narrator)
 	story.friend = RoadFriend.new()
 	story.friend.name = "Friend"
 	story.friend.position = RiversideKit.ROUTE[0]
@@ -236,6 +258,8 @@ static func create(level: Node3D) -> RiversideStory:
 	story.friend.carry_camera(story.camcorder)
 	story.footage = ArmanFootage.create(level)
 	story.footage.camcorder = story.camcorder
+	story.intro = BridgeIntro.create(level, story.friend, story.narrator, story.footage)
+	story.intro.finished.connect(story._on_intro_over)
 	# A weak lamp over the bike rack: without it the station's yard is black and the bikes cannot be found.
 	var lamp: OmniLight3D = OmniLight3D.new()
 	lamp.name = "ParkingLamp"
@@ -256,6 +280,7 @@ func _ready() -> void:
 	(station.find_child("npc_cashier_placeholder", true, false) as Node3D).visible = false
 	cashier = CashierNpc.create(station, narrator, CASHIER_AT, CASHIER_YAW)
 	cashier.take_register(station)
+	cashier.talk = talk
 	# What is in the window of the toilet is only there while he is in the room (the door is shut).
 	_tentacles = station.find_child("event_wc_tentacles", true, false) as Node3D
 	if _tentacles != null:
@@ -269,10 +294,11 @@ func open_shop(goods: AzsShop, entrance: Door) -> void:
 	var wc: Door = _level.get_node(DOOR_PATH) as Door
 	wc.is_locked = true
 	scare = CashierScare.create(_level, _level.get_node(^"RiversideFar") as Node3D, cashier, narrator, shop_door, wc)
-	scare.blocked.connect(func() -> void: cashier.say("CS_HEY"))
+	scare.blocked.connect(func() -> void: talk.play(ChapterOneTalks.HEY, cashier.figure.global_position))
 	scare.revealed.connect(_enter.bind(Phase.TALK))
 	scare.at_counter.connect(_on_cashier_at_counter)
 	shop.paid.connect(func(_player: Player) -> void: _on_paid())
+	shop.note_read.connect(_on_note_read)
 
 
 func _on_peer(peer_id: int) -> void:
@@ -292,6 +318,10 @@ func tick(delta: float) -> void:
 	phase_time += delta
 	if couple != null and phase in [Phase.GATHER, Phase.RIDE]:
 		couple.overhear(team, narrator, delta)
+	# While they pass the two on the bench nobody of them begins another line.
+	if couple == null or phase != Phase.RIDE or not couple.is_passed_by(team):
+		talk.tick(delta, friend.global_position)
+	_mind_the_bridge(team, delta)
 	match phase:
 		Phase.GATHER:
 			_gather(team, delta)
@@ -302,11 +332,11 @@ func tick(delta: float) -> void:
 		Phase.SHOPPING:
 			_shopping(team, delta)
 		Phase.TALK:
-			_talk(team)
+			_talk_at_the_door()
 		Phase.PAYING:
 			_paying(team, delta)
 		Phase.PAID:
-			if phase_time >= PAID_SECONDS + (READ_SECONDS if _has_he_paid else 0.0):
+			if talk.is_over():
 				_go_to_toilet(PackedVector3Array([WAY_TO_WAIT[2], WAY_TO_WAIT[1], WAY_TO_WAIT[0]]))
 		Phase.TO_DOOR:
 			if not friend.is_moving:
@@ -325,7 +355,11 @@ func tick(delta: float) -> void:
 		Phase.CHECK:
 			_tell(team, delta)
 		Phase.LEAVE:
-			if phase_time >= LEAVE_SECONDS and not friend.is_moving:
+			if not _is_on_his_way_out:
+				_turn_to_nearest(team, delta)
+				if talk.is_over():
+					_go_out()
+			elif phase_time >= LEAVE_SECONDS and not friend.is_moving:
 				friend.mount()
 				_go(ROUTE_BACK, RIDE_SPEED, Phase.TO_BRIDGE)
 		Phase.TO_BRIDGE:
@@ -392,8 +426,8 @@ func on_time_skip() -> void:
 	if not multiplayer.is_server():
 		return
 	friend.mount()
+	talk.stop()
 	_go(ROUTE_FAR, 0.0, Phase.FAR_RIDE)
-	narrator.say(SPEAKER, "FR_FAR_1")
 	var service: CheckpointService = CheckpointService.current
 	if service != null:
 		service.reach(_level, CHECKPOINT, RiversideKit.to_world(RiversideKit.FAR_SPAWN_LOCAL) + Vector3.UP * 0.4, LEVEL_INDEX)
@@ -402,7 +436,7 @@ func on_time_skip() -> void:
 # ---- a saved game -------------------------------------------------------------------------------------
 
 func get_state() -> Dictionary:
-	return {"phase": int(phase)}
+	return {"phase": int(phase), "met": _gather_step != GatherStep.INTRO}
 
 
 ## Host: a save taken after the first time skip goes on there (the skip is played again); any other starts the level.
@@ -410,6 +444,10 @@ func set_state(state: Dictionary) -> void:
 	var saved: Variant = state.get("phase")
 	if not multiplayer.is_server() or not (saved is int or saved is float):
 		return
+	if str(state.get("met", false)) == "true" or int(saved) > Phase.GATHER:
+		# Not by way of the end of the first scene: nothing is saved while a save is being put back.
+		_gather_step = GatherStep.TO_BIKE
+		intro.end()
 	if int(saved) >= Phase.CROSSING:
 		_resume_at_the_bridge()
 	elif int(saved) >= Phase.TO_DOOR:
@@ -483,18 +521,21 @@ func _enter(next: Phase) -> void:
 		Notebook.current.set_objective(OBJECTIVES[next])
 
 
-## The chapter starts with him on his feet beside his bike, filming and talking. Then he gets on and waits: nobody rides
-## off until everybody is in a saddle.
+## The chapter starts with the first scene (BridgeIntro). Then he walks to his bike, gets on and waits: nobody rides off until
+## everybody is in a saddle.
 func _gather(team: Array[Player], delta: float) -> void:
 	match _gather_step:
-		GatherStep.TALKING:
-			_talk_at_the_start(team, delta)
+		GatherStep.INTRO:
+			if intro != null:
+				intro.tick(team, delta)
+			return
 		GatherStep.TO_BIKE:
 			if not friend.is_moving:
 				friend.mount()
 				friend.place(on_ground([RiversideKit.ROUTE[0]], false)[0], _start_yaw())
 				_gather_step = GatherStep.WAITING
 				_hurry_clock = HURRY_EVERY
+				talk.play(ChapterOneTalks.HOP_ON, friend.global_position)
 		GatherStep.WAITING:
 			_wait_for_riders(team, delta)
 	if _gather_step != GatherStep.NONE:
@@ -502,26 +543,21 @@ func _gather(team: Array[Player], delta: float) -> void:
 		_hold_back_the_foremost(team, RiversideKit.ROUTE, 0.0, delta)
 
 
-func _talk_at_the_start(team: Array[Player], delta: float) -> void:
-	if _line == 0 and phase_time >= float(GATHER_LINES[0][0]):
-		friend.film(true)
-		friend.stand_with(&"talk")
-		footage.film_clip(ArmanReel.UNDER_THE_BRIDGE, CLIP_SECONDS)
-	while _line < GATHER_LINES.size() and phase_time >= float(GATHER_LINES[_line][0]):
-		narrator.say(SPEAKER, str(GATHER_LINES[_line][1]))
-		_line += 1
-	_turn_to_nearest(team, delta)
-	if phase_time >= GATHER_TALK_SECONDS:
-		friend.stand_with(&"idle")
-		friend.start([friend.global_position, friend.global_position.lerp(friend.parked_at(), 0.6)], WALK_SPEED)
-		_gather_step = GatherStep.TO_BIKE
+## Host: the first scene is over, or a saved game goes on after it.
+func _on_intro_over() -> void:
+	if _gather_step != GatherStep.INTRO:
+		return
+	_gather_step = GatherStep.TO_BIKE
+	friend.start([friend.global_position, friend.global_position.lerp(friend.parked_at(), 0.6)], WALK_SPEED)
+	var service: CheckpointService = CheckpointService.current
+	if service != null:
+		service.reach(_level, START_CHECKPOINT, RiversideKit.SPAWN + Vector3.UP * 0.4, LEVEL_INDEX)
 
 
 func _wait_for_riders(team: Array[Player], delta: float) -> void:
 	var ready: bool = team.all(
 		func(player: Player) -> bool: return Vehicle.of_peer(player.get_multiplayer_authority(), get_tree()) != null)
 	if ready:
-		narrator.say(SPEAKER, "FR_START")
 		_line = 0
 		_go(first_ride(), 0.0, Phase.RIDE, false)
 		return
@@ -566,25 +602,43 @@ func _seat_the_rest(team: Array[Player], delta: float) -> void:
 			bike.seat(on_foot.pop_back())
 
 
-## The first evening: he leads, and stands for whoever falls behind.
+## The first evening: he leads, and stands for whoever falls behind. They talk on the way.
 func _ride(team: Array[Player], delta: float) -> void:
 	_ride_on(team, delta)
-	# While the two on the bench talk he keeps quiet: his line comes after theirs.
-	while not _is_couple_heard() and _line < RIDE_LINES.size() and friend.distance >= float(RIDE_LINES[_line][0]):
-		narrator.say(SPEAKER, str(RIDE_LINES[_line][1]))
+	if _line < RIDE_TALKS_AT.size() and friend.distance >= RIDE_TALKS_AT[_line] and talk.is_over():
+		talk.play([ChapterOneTalks.RIDE_1, ChapterOneTalks.RIDE_2][_line], friend.global_position)
 		_line += 1
+
+
+## Host: they are at the end of the river path and the picture is to be cut. False while the last words before it are
+## still being said.
+func may_cut(waited: float) -> bool:
+	return phase != Phase.RIDE or waited >= LAST_WORDS_LIMIT or _line >= RIDE_TALKS_AT.size() and talk.is_over()
+
+
+## Host: the friend begins the sentence that the cut breaks off. How long until the cut (s); 0: at once.
+func begin_last_words() -> float:
+	if phase != Phase.RIDE:
+		return 0.0
+	talk.play(ChapterOneTalks.CUT_OFF, friend.global_position)
+	talk.tick(0.0, friend.global_position)
+	var words: String = TranslationServer.translate("S2_CUT")
+	return words.length() / SpeechVoice.letters_per_second(SPEAKER, SpeechVoice.Mood.PLAIN)
 
 
 func _far_ride(team: Array[Player], delta: float) -> void:
 	_ride_on(team, delta)
 	if not _is_bridge_seen and friend.distance >= PathWalker.project(_route, RiversideKit.to_world(FIRST_VIEW)):
 		_is_bridge_seen = true
-		narrator.say(SPEAKER, "FR_FAR_2")
+		talk.play(ChapterOneTalks.BRIDGE_SEEN, friend.global_position)
+	if not _is_turning_in and friend.distance >= PathWalker.length(_route) - TURN_IN_BEFORE:
+		_is_turning_in = true
+		talk.add(ChapterOneTalks.TO_THE_STATION + ChapterOneTalks.MONEY)
 	if friend.is_moving:
 		return
 	var spot: Transform3D = Transform3D(Basis(Vector3.UP, friend.rotation.y), on_ground([PARKING])[0])
 	friend.dismount(spot)
-	narrator.say(SPEAKER, "FR_PARK")
+	talk.add(ChapterOneTalks.DOG)
 	footage.film_clip(ArmanReel.GAS_STATION, CLIP_SECONDS)
 	friend.film(true)
 	_shop_step = 0
@@ -684,13 +738,10 @@ func _say_next(speaker: String, key: String, colour: Color) -> void:
 
 func _nag(delta: float) -> void:
 	_hurry_clock -= delta
-	if _hurry_clock <= 0.0 and not _is_couple_heard():
+	if _hurry_clock <= 0.0 and talk.is_over():
 		_hurry_clock = HURRY_EVERY
-		narrator.say(SPEAKER, "FR_HURRY")
+		talk.play(ChapterOneTalks.BEHIND_US, friend.global_position)
 
-
-func _is_couple_heard() -> bool:
-	return couple != null and couple.is_heard()
 
 
 ## Nobody at the till, the toilet is locked: they choose what they need. Whoever makes for the door with the tape brings
@@ -701,7 +752,6 @@ func _shopping(team: Array[Player], delta: float) -> void:
 		0:
 			if not friend.is_moving:
 				friend.reach_for(RiversideKit.to_world(WC_DOOR))
-				narrator.say(SPEAKER, "FR_LOCKED")
 				_next_shop_step()
 		1:
 			if _step_time >= OPEN_AFTER:
@@ -711,17 +761,25 @@ func _shopping(team: Array[Player], delta: float) -> void:
 		2:
 			if not friend.is_moving:
 				_next_shop_step()
+	if not _was_inside and team.any(func(player: Player) -> bool: return shop.is_inside(player.global_position)):
+		_was_inside = true
+		talk.add(ChapterOneTalks.NOBODY)
+	if not _is_smart_said and shop.ledger.bill() > 0:
+		_is_smart_said = true
+		talk.add(ChapterOneTalks.SMART)
 	var is_taken: bool = shop.ledger.has_tape()
 	if is_taken and not _is_tape_seen:
 		_is_tape_seen = true
 		_nag_at = minf(_nag_at, phase_time + 1.5)
-	if phase_time >= _nag_at and _shop_step > 0:
+	if phase_time >= _nag_at and _shop_step > 0 and talk.is_over():
 		_nag_at = phase_time + SHOP_NAG_EVERY
 		narrator.say(SPEAKER, "FR_JUST_GO" if is_taken else "FR_TAPE_HINT")
 	if _shop_step >= 2 and is_taken and team.any(_leaves_with_tape):
 		var out: Vector3 = RiversideKit.to_world(WAY_TO_WAIT[0])
 		if friend.global_position.distance_to(out) >= WC_CLEAR:
 			_enter(Phase.CAUGHT)
+			talk.stop()
+			narrator.cut_speech()
 			shop.look_away(CashierScare.run_seconds() + 0.5)
 			scare.catch_them(team.filter(shop.owes))
 
@@ -738,20 +796,11 @@ func _leaves_with_tape(player: Player) -> bool:
 		and ItemCatalog.carried(player, ItemCatalog.TAPE) != null)
 
 
-func _talk(team: Array[Player]) -> void:
+## His own look is back: Arman finds words, and the cashier wants to see everything on the counter.
+func _talk_at_the_door() -> void:
 	if phase_time < 0.1:
-		_said = 0
-	while _said < TALK_LINES.size() and phase_time >= float(TALK_LINES[_said][0]):
-		var key: String = TALK_LINES[_said][2]
-		match str(TALK_LINES[_said][1]):
-			"C":
-				cashier.say(key)
-			"P":
-				narrator.player_line(key, cashier.figure.global_position)
-			"A":
-				narrator.say(SPEAKER, key)
-		_said += 1
-	if phase_time >= TALK_SECONDS and not team.is_empty():
+		talk.add(ChapterOneTalks.SORRY)
+	elif talk.is_over():
 		_enter(Phase.TO_TILL)
 		scare.walk_to_counter()
 
@@ -785,15 +834,12 @@ func _on_paid() -> void:
 		return
 	shop_door.lock(false)
 	cashier.is_waiting_for_money = false
-	if _has_he_paid:
-		_say_next(CashierNpc.SPEAKER, "CS_FREE", CashierNpc.COLOUR)
-	else:
-		narrator.say(CashierNpc.SPEAKER, "CS_FREE", CashierNpc.COLOUR)
+	talk.play(ChapterOneTalks.PAID, friend.global_position)
 	_enter(Phase.PAID)
 
 
 func _go_to_toilet(way: PackedVector3Array) -> void:
-	narrator.say(SPEAKER, "FR_TOILET")
+	talk.play(ChapterOneTalks.TO_THE_TOILET, friend.global_position)
 	_go(way, WALK_SPEED, Phase.TO_DOOR)
 	var service: CheckpointService = CheckpointService.current
 	if service != null:
@@ -848,14 +894,11 @@ func _going_in(delta: float) -> void:
 func _scare() -> void:
 	var door: Door = _level.get_node(DOOR_PATH) as Door
 	narrator.cue(AiSfx.file("scream_toilet"), friend.global_position + Vector3.UP * 1.4, 0.0, 1.0, 60.0)
-	if _tentacles != null:
-		_tentacles.visible = false
 	door.lock(false)
 	door.swing(true, friend.global_position, Door.SLAM_SECONDS)
 	_way_out = on_ground(WAY_IN)
 	_way_out.reverse()
 	friend.start(_way_out, 0.0)
-	narrator.say(SPEAKER, "FR_OUT_1")
 	_enter(Phase.COMING_OUT)
 
 
@@ -869,16 +912,13 @@ func _go(route: PackedVector3Array, speed: float, next: Phase, local: bool = tru
 	_enter(next)
 
 
-## Out of the door in a panic, up to whoever is nearest: he does not run past them. With nobody left inside he runs on
-## until he finds them, as far as his bike.
-func _run_out(team: Array[Player], delta: float) -> void:
+## Out of the door in a panic. He stops right outside it and stares back.
+func _run_out(_team: Array[Player], delta: float) -> void:
+	if _tentacles != null and phase_time >= CLAWS_SEEN:
+		_tentacles.visible = false
 	if phase_time < FRIGHT_SECONDS:
 		return
-	var door: float = PathWalker.project(_way_out, RiversideKit.to_world(WAY_IN[AT_DOOR_INDEX]))
-	var nearest: Player = _nearest(team, RiversideKit.to_world(WAY_IN[AT_DOOR_INDEX]))
-	var stop: float = clampf(
-		PathWalker.project(_way_out, nearest.global_position) - TELL_FROM, door + PAST_THE_DOOR, PathWalker.length(_way_out))
-	var rest: float = stop - friend.distance
+	var rest: float = PathWalker.project(_way_out, RiversideKit.to_world(WAY_IN[AT_DOOR_INDEX])) + PAST_THE_DOOR - friend.distance
 	if rest > 0.15 and friend.is_moving:
 		var wanted: float = minf(FLEE_SPEED, maxf(sqrt(2.0 * FLEE_BRAKING * rest), 0.8))
 		friend.speed = move_toward(friend.speed, wanted, FLEE_BRAKING * 2.0 * delta)
@@ -886,30 +926,81 @@ func _run_out(team: Array[Player], delta: float) -> void:
 	friend.halt()
 	friend.speed = 0.0
 	friend.stand_with(&"talk")
-	_said = 0
+	_has_told = false
+	_looked_for = 0.0
+	_calls = 0
 	_enter(Phase.CHECK)
 
 
-## He tells them what he saw; whoever wants to may look into the toilet. Only then he goes to his bike.
+## He waits at the door until somebody comes, sends them to look, and they tell him what they found.
 func _tell(team: Array[Player], delta: float) -> void:
 	_turn_to_nearest(team, delta)
-	while _said < TELL_LINES.size() and phase_time >= float(TELL_LINES[_said][0]):
-		narrator.say(SPEAKER, str(TELL_LINES[_said][1]))
-		_said += 1
-	if phase_time < TELL_SECONDS:
+	if not _has_told:
+		var nearest: Player = _nearest(team, friend.global_position)
+		if nearest.global_position.distance_to(friend.global_position) <= TELL_REACH or _calls >= CALLS_AT_MOST:
+			_has_told = true
+			phase_time = 0.0
+			talk.play(ChapterOneTalks.GO_LOOK, friend.global_position, nearest.get_multiplayer_authority())
+		elif phase_time >= CALL_EVERY:
+			phase_time = 0.0
+			_calls += 1
+			talk.play(ChapterOneTalks.COME_BACK, friend.global_position)
 		return
-	friend.stand_with(&"idle")
-	if team.any(func(player: Player) -> bool: return is_in_toilet(player.global_position)):
-		narrator.player_line("FR_NOTHING", friend.global_position)
-		_leave()
-	elif phase_time > CHECK_TIMEOUT:
-		_leave()
+	var looking: Player = _who_looks(team)
+	_looked_for = _looked_for + delta if looking != null else 0.0
+	# What he shouted is read first, also when somebody was in there before he said it.
+	if not talk.is_over():
+		return
+	if looking != null and (_looked_for >= LOOK_SECONDS or is_in_toilet(looking.global_position)):
+		_leave(ChapterOneTalks.EMPTY, looking.get_multiplayer_authority())
+	elif phase_time >= LOOK_LIMIT:
+		_leave(ChapterOneTalks.WHATEVER)
 
 
-func _leave() -> void:
-	narrator.say(SPEAKER, "FR_GO")
-	friend.start(PathWalker.rest_of(_way_out, friend.distance), TO_BIKE_SPEED)
+## Somebody who stands in the toilet, or before its open door with their eyes on it.
+func _who_looks(team: Array[Player]) -> Player:
+	var door: Vector3 = RiversideKit.to_world(WC_DOOR)
+	var middle: Vector3 = RiversideKit.to_world(Vector3(TOILET.get_center().x, WC_DOOR.y, TOILET.get_center().y))
+	for player: Player in team:
+		if is_in_toilet(player.global_position):
+			return player
+		var way: Vector3 = middle - player.global_position
+		way.y = 0.0
+		if player.global_position.distance_to(door) <= LOOK_REACH and (-player.global_basis.z).dot(way.normalized()) >= LOOK_DOT:
+			return player
+	return null
+
+
+## Host: the last words about it; then he goes to his bike.
+func _leave(words: Array, doer: int = 0) -> void:
+	talk.play(words, friend.global_position, doer)
 	_enter(Phase.LEAVE)
+
+
+func _go_out() -> void:
+	_is_on_his_way_out = true
+	phase_time = 0.0
+	friend.stand_with(&"idle")
+	friend.start(PathWalker.rest_of(_way_out, friend.distance), TO_BIKE_SPEED)
+	if shop != null and shop.ledger.count(ShopGoods.ALL.find(ShopGoods.Good.DOG_FOOD), ShopLedger.Where.PAID) > 0:
+		talk.play(ChapterOneTalks.DOG_FOOD, friend.global_position)
+
+
+## Host: the notice on the glass is read: whoever reads it says so.
+func _on_note_read(title_key: String, player: Player) -> void:
+	if title_key == "ITEM_NOTE_MISSING" and talk.is_over() and not narrator.heard.has("S3_FLYER"):
+		talk.play(ChapterOneTalks.FLYER, player.global_position, player.get_multiplayer_authority())
+
+
+## Host: the bridge is fenced off until the shop is paid for; whoever goes there first is told why.
+func _mind_the_bridge(team: Array[Player], delta: float) -> void:
+	_no_tape_clock -= delta
+	if phase <= Phase.FAR_RIDE or phase >= Phase.PAID or _no_tape_clock > 0.0 or not talk.is_over():
+		return
+	var fence: Vector3 = RiversideKit.to_world(BridgeGate.LEFT.lerp(BridgeGate.RIGHT, 0.5))
+	if team.any(func(player: Player) -> bool: return player.global_position.distance_to(fence) < BRIDGE_NEAR):
+		_no_tape_clock = NO_TAPE_EVERY
+		talk.play(ChapterOneTalks.NO_TAPE, friend.global_position)
 
 
 static func is_in_toilet(world: Vector3) -> bool:

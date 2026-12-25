@@ -51,6 +51,12 @@ func player_line(base_id: String, at: Vector3, prefer: Array[int] = []) -> void:
 		_apply_line.rpc(PlayerRegistry.CHARACTERS[speaker.character], text_key, DialogueDirector.COLOURS[speaker.character])
 
 
+## Host: a line that is not for the team, only overheard: it does not hold up what the team says.
+func aside(speaker_key: String, text_key: String, colour: Color) -> void:
+	if multiplayer.is_server():
+		_apply_aside.rpc(speaker_key, text_key, colour)
+
+
 ## Host: whatever is being said stops at once, in the middle of a word, and nothing waits to be said.
 func cut_speech() -> void:
 	if multiplayer.is_server():
@@ -118,6 +124,14 @@ func _apply_line(speaker_key: String, text_key: String, colour: Color) -> void:
 	said.emit(speaker_key, text_key)
 	if DialogueDirector.current != null:
 		DialogueDirector.current.line_played.emit(speaker_key, text_key, colour)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_aside(speaker_key: String, text_key: String, colour: Color) -> void:
+	heard.append(text_key)
+	said.emit(speaker_key, text_key)
+	if DialogueDirector.current != null:
+		DialogueDirector.current.aside_played.emit(speaker_key, text_key, colour)
 
 
 @rpc("authority", "call_local", "reliable")

@@ -3,6 +3,9 @@ extends StaticBody3D
 ## A note lying in the world. E opens the reader and keeps it in the notebook.
 ## Its text can name a code of a lock as {code}; the code comes from the seed.
 
+## Host: somebody has read it.
+signal was_read(player: Player)
+
 @export var title_key: String = ""
 @export var text_key: String = ""
 ## The puzzle id of the lock whose code the note shows, if any.
@@ -28,6 +31,7 @@ func _on_interacted(player: Player) -> void:
 		if node.get(&"puzzle_id") == lock_puzzle:
 			codes["code"] = node.call(&"expected_code")
 	book.call(&"read_note", player, title_key, text_key, codes)
+	was_read.emit(player)
 	if objective_key != "":
 		book.call(&"set_objective", objective_key)
 	var director: Node = get_tree().get_first_node_in_group(&"dialogue")

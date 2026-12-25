@@ -208,6 +208,7 @@ func test_a_game_saved_at_the_bridge_finds_the_fence_open() -> void:
 
 
 func test_the_picture_changes_when_the_last_one_is_over_the_line() -> void:
+	_story.intro.end()
 	_story.set_physics_process(false)
 	_player.set_physics_process(false)
 	var late: Player = PLAYER.instantiate() as Player
@@ -222,8 +223,9 @@ func test_the_picture_changes_when_the_last_one_is_over_the_line() -> void:
 	assert_almost_eq(_level._black.color.a, 0.0, 0.001, "one is still behind the line: nothing happens")
 	late.global_position = Vector3(-20.0, 0.3, _level.CUT_Z - 1.0)
 	await wait_seconds(0.6)
-	assert_between(_level._black.color.a, 0.1, 0.99, "it fades")
-	await wait_seconds(1.4)
+	assert_eq(_level._black.color.a, 1.0, "a hard cut")
+	await wait_seconds(1.6)
+	assert_almost_eq(_level._black.color.a, 0.0, 0.001, "and the picture is there again")
 	assert_true(_level.is_night)
 
 

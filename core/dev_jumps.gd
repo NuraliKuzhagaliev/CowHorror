@@ -27,6 +27,7 @@ static func find(id: String) -> Dictionary:
 static func _riverside() -> Array[Dictionary]:
 	var level: int = RiversideStory.LEVEL_INDEX
 	return [
+		_save("cp1_0", 1, level, RiversideStory.Phase.RIDE, RiversideKit.SPAWN + Vector3.UP * 0.4),
 		_save("cp1_1", 1, level, RiversideStory.Phase.FAR_RIDE, RiversideKit.to_world(RiversideKit.FAR_SPAWN_LOCAL) + Vector3.UP * 0.4),
 		_save("cp1_1_c", 1, level, RiversideStory.Phase.TO_DOOR, RiversideKit.to_world(RiversideStory.IN_THE_YARD) + Vector3.UP * 0.3),
 		_save("cp1_1_b", 1, level, RiversideStory.Phase.CROSSING, RiversideKit.to_world(RiversideStory.BEFORE_BRIDGE + Vector3(-2.5, 0.4, -2.0))),

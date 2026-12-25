@@ -142,18 +142,12 @@ func test_a_rider_at_full_speed_hears_it_all_before_the_time_skip() -> void:
 	assert_gt(PathWalker.point_at(way, metres).z, _level.CUT_Z, "and has read the last one")
 
 
-## A rider who stops to look: the friend waits too far ahead and would hurry them, over the lines on the screen.
-func test_nobody_hurries_the_team_while_the_lines_are_read() -> void:
+## The two do not hold up the talk of the team for long: only while somebody is right beside the bench.
+func test_the_team_is_quiet_while_it_passes_the_bench() -> void:
 	_player.global_position = _couple.global_position + Vector3(-6.0, 1.0, 5.0)
-	_pass_time(0.2)
-	while _couple.is_heard():
-		_story._hurry_clock = 0.0
-		_story._nag(TICK)
-		_couple.overhear(_team(), _story.narrator, TICK)
-	assert_eq(_story.narrator.heard, _all_lines())
-	_story._hurry_clock = 0.0
-	_story._nag(TICK)
-	assert_eq(_story.narrator.heard[-1].left(8), "FR_HURRY", "and then he does again")
+	assert_true(_couple.is_passed_by(_team()))
+	_player.global_position += Vector3(0.0, 0.0, 20.0)
+	assert_false(_couple.is_passed_by(_team()))
 
 
 func test_the_rest_is_not_said_to_nobody() -> void:

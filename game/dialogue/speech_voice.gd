@@ -24,8 +24,8 @@ const OTHER: Array = [208.0, 32.0, 0.05, 0.04, 0.0]
 const PACE: Dictionary[Mood, float] = {Mood.PLAIN: 1.0, Mood.WHISPER: 0.55, Mood.PANIC: 1.5, Mood.FADE_OUT: 0.8}
 const LOUDER: Dictionary[Mood, float] = {Mood.PLAIN: 0.0, Mood.WHISPER: -8.0, Mood.PANIC: 2.0, Mood.FADE_OUT: -4.0}
 ## How long a finished line stays: at least, and more for each letter.
-const HOLD_SECONDS: float = 1.3
-const HOLD_PER_LETTER: float = 0.022
+const HOLD_SECONDS: float = 0.9
+const HOLD_PER_LETTER: float = 0.013
 
 ## Text key -> how it is said, besides what ChapterOneTalks lists. Every other line is PLAIN.
 static var moods: Dictionary[String, Mood] = {}

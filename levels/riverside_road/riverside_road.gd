@@ -30,7 +30,11 @@ const PLUGS: Array[AABB] = [
 ]
 ## The broken bridge and its approach (world): bikes are only walked here.
 const BRIDGE_WALK: AABB = AABB(Vector3(-17.3, 3.0, -1107.0), Vector3(81.3, 9.0, 24.0))
-const MSG_CUT: String = "MSG_MAP_LATER"
+## The first cut: the clock of the camcorder in the corner of the black picture.
+const CLOCK_AFTER_CUT: String = "21:40"
+const CLOCK_SECONDS: float = 1.0
+const CUT_BLACK_SECONDS: float = 1.5
+const CUT_BACK_SECONDS: float = 0.12
 ## The second cut, after the bridge: the story goes on in the steppe level (Main.LEVELS), at night.
 const MSG_EVENING: String = "MSG_MAP_CUT"
 const STEPPE_LEVEL: int = SteppeStory.LEVEL_INDEX
@@ -89,6 +93,10 @@ var _sky_material: ShaderMaterial
 var _sun: DirectionalLight3D
 var _black: ColorRect
 var _title: Label
+var _clock: Label
+## Host: seconds everybody has been over the line and the last words are still being said.
+var _waits_for_words: float = 0.0
+var _is_cutting: bool = false
 
 
 func _ready() -> void:
@@ -121,6 +129,8 @@ func _ready() -> void:
 	story.gate = gate
 	collapse = BridgeCollapse.create(self, story.narrator, story.friend)
 	story.collapse = collapse
+	# The first scene begins in the dark.
+	cover(true, 0.0)
 	# Past the bridge there is not a soul: the last cars drive away.
 	collapse.way_back_gone.connect(_night_traffic.run_dry)
 	# Whoever leaves the map from then on is put back on this side of the river.
@@ -143,10 +153,12 @@ static func is_past_the_end(at: Vector3) -> bool:
 
 func _physics_process(delta: float) -> void:
 	_quiet = maxf(_quiet - delta, 0.0)
-	if _quiet > 0.0 or not multiplayer.is_server():
+	if _quiet > 0.0 or _is_cutting or not multiplayer.is_server():
 		return
 	if _is_everybody_over(delta):
-		cut_to_far()
+		_waits_for_words += delta
+		if not is_instance_valid(story) or story.may_cut(_waits_for_words):
+			cut_to_far()
 
 
 ## Host: all the living are over the line. Whoever is away from the keyboard is not waited for, and somebody who does not
@@ -161,14 +173,24 @@ func _is_everybody_over(delta: float) -> bool:
 	return _patience.wait_for(team, story.patience.awake(late) if is_instance_valid(story) else late, delta, over[0].global_position)
 
 
-## Host: the time skip. The screen goes black, the whole team and every bike go to the start of location 2, and
-## the picture comes back in the evening.
+## Host: the time skip. The friend's sentence is cut off by the beep of his camera, the screen is black at once, the whole
+## team and every bike go to the start of location 2, and the picture is there again, at night.
 func cut_to_far() -> void:
-	_quiet = CUT_COOLDOWN + FADE_SECONDS
+	if _is_cutting:
+		return
+	_is_cutting = true
+	var words: float = story.begin_last_words() if is_instance_valid(story) else 0.0
+	if words > 0.0:
+		await get_tree().create_timer(words).timeout
+		if not is_inside_tree():
+			return
+	_is_cutting = false
+	_quiet = CUT_COOLDOWN
 	if is_instance_valid(story):
 		story.beep()
-	_fade_to_black.rpc()
-	await get_tree().create_timer(FADE_SECONDS + 0.1).timeout
+		story.narrator.cut_speech()
+	cover.rpc(true, 0.0)
+	await get_tree().create_timer(0.1).timeout
 	if not is_inside_tree():
 		return
 	_move_team()
@@ -176,7 +198,7 @@ func cut_to_far() -> void:
 		story.on_time_skip()
 	_come_back_at_night.rpc()
 	# The picture comes back with the team already on the move.
-	await get_tree().create_timer(BLACK_SECONDS).timeout
+	await get_tree().create_timer(CUT_BLACK_SECONDS).timeout
 	if not is_inside_tree():
 		return
 	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
@@ -225,9 +247,13 @@ func _move_team() -> void:
 		index += 1
 
 
+## Every peer: the picture goes black, or comes back, in so many seconds (0: at once).
 @rpc("authority", "call_local", "reliable")
-func _fade_to_black() -> void:
-	create_tween().tween_property(_black, "color:a", 1.0, FADE_SECONDS)
+func cover(dark: bool, seconds: float) -> void:
+	if seconds <= 0.0:
+		_black.color.a = 1.0 if dark else 0.0
+	else:
+		create_tween().tween_property(_black, "color:a", 1.0 if dark else 0.0, seconds)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -235,12 +261,12 @@ func _come_back_at_night() -> void:
 	set_night(true)
 	# Whoever leaves the map from now on is put back on this half of it.
 	spawn_point = far_spot(0)
-	_title.text = tr(MSG_CUT)
 	var tween: Tween = create_tween()
-	tween.tween_property(_title, "modulate:a", 1.0, 0.3)
-	tween.tween_interval(BLACK_SECONDS)
-	tween.tween_property(_title, "modulate:a", 0.0, 0.3)
-	tween.tween_property(_black, "color:a", 0.0, FADE_SECONDS)
+	tween.tween_property(_clock, "visible", true, 0.0)
+	tween.tween_interval(CLOCK_SECONDS)
+	tween.tween_property(_clock, "visible", false, 0.0)
+	tween.tween_interval(CUT_BLACK_SECONDS - CLOCK_SECONDS)
+	tween.tween_property(_black, "color:a", 0.0, CUT_BACK_SECONDS)
 
 
 ## Every peer: the screen goes black with a line on it, and comes back unless `stays`.
@@ -383,6 +409,13 @@ func _build_sky() -> void:
 	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_title.modulate.a = 0.0
 	layer.add_child(_title)
+	_clock = Label.new()
+	_clock.text = CLOCK_AFTER_CUT
+	_clock.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
+	_clock.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_clock.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_clock.visible = false
+	layer.add_child(_clock)
 	set_night(false)
 
 

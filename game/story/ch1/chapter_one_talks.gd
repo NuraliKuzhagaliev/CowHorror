@@ -26,6 +26,7 @@ const RIDE_2: Array = [
 	["2:ALI>TIM", "S2_SKY"], ["DAN?", "S2_MIDNIGHT"], ["DAN&KIR?", "S2_EAT"], ["2:DAN&TIM?", "S2_SURVIVE"], ["2:~DAN/TIM", "S2_FAR_ASK"],
 	["1:*", "S2_SKY"], ["1:ARM", "S2_WORTH"], ["1:*", "S2_HOW_FAR"],
 ]
+const BEHIND_US: Array = [["ARM", "S2_BEHIND"]]
 ## Cut off in the middle of its last word.
 const CUT_OFF: Array = [["ARM", "S2_CUT"]]
 # Scene 3: the suburb and the station.
@@ -38,7 +39,8 @@ const NO_TAPE: Array = [["KIR>ARM", "S3_NOT_WITHOUT_TAPE"]]
 # Scene 4: the shop.
 const NOBODY: Array = [["2:DAN>ARM", "S4_NOBODY"], ["1:ARM", "S4_NOBODY"], ["TIM", "S4_NOTE"]]
 const SMART: Array = [["KIR>TIM", "S4_SMART"]]
-const CAUGHT: Array = [["CSH", "S4_HEY"], ["ARM", "S4_SORRY"], ["CSH", "S4_COUNTER", 0.6]]
+const HEY: Array = [["CSH", "S4_HEY"]]
+const SORRY: Array = [["ARM", "S4_SORRY"], ["CSH", "S4_COUNTER", 0.6]]
 const PAID: Array = [["ARM", "S4_ROAD", 0.6], ["CSH", "S4_HOME", 2.0]]
 # Scene 5: the cashier again, the toilet, the dog.
 const ASK: Array[Array] = [
