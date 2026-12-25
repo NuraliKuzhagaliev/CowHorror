@@ -58,6 +58,9 @@ var broken: Node3D
 var _cloth: MeshInstance3D
 var _fallen: bool = false
 var _drop_from: Transform3D
+## Where the camcorder comes to lie, once it is known.
+var _rest: Transform3D
+var _knows_rest: bool = false
 var _voice: AudioStreamPlayer3D
 var _cutting: bool = false
 
@@ -200,7 +203,16 @@ func beside(aside: float, further: float) -> Vector3:
 
 
 ## Where the camcorder lies: tipped on its side, its lens at the place where he stood.
+## Asked from the ground once, when the level is built: later the zone one uses it by (RoadClues) stands in the way of the
+## ray, and it would lie on that, in the air.
 func camera_rest() -> Transform3D:
+	if not _knows_rest:
+		_rest = _find_rest()
+		_knows_rest = true
+	return _rest
+
+
+func _find_rest() -> Transform3D:
 	var at: Vector3 = grounded(camera_at) + Vector3.UP * CAMERA_HEIGHT
 	var facing: Transform3D = Transform3D(Basis.IDENTITY, at).looking_at(spot + on * CAMERA_LOOKS_ON + Vector3.UP * CAMERA_LOOK_UP, Vector3.UP)
 	facing.basis = facing.basis * Basis(Vector3.FORWARD, CAMERA_ROLL)

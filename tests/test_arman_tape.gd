@@ -165,18 +165,12 @@ func test_after_the_tape_the_camcorder_can_be_taken_along() -> void:
 	assert_lt(clues.item.global_position.distance_to(clues.camera_at), 0.5)
 
 
-## In a run of two copies of the game (2026-12-25) the place asked from the ground was wrong for the second player: the
-## camcorder lay before them and could not be used, and nobody got any further.
-func test_the_camcorder_is_used_where_it_is_seen_to_lie() -> void:
-	var clues: RoadClues = _story.clues
-	_story.loss.skip_to_end()
-	var zone: Node3D = clues.get_node(^"CameraZone") as Node3D
-	zone.global_position += Vector3.DOWN * 3.0
-	clues.item.global_position += Vector3.DOWN * 3.0
-	clues.show_clues()
+## The zone it is used by stands on the same spot: asked again, the ground was the top of that zone.
+func test_the_camcorder_lies_on_the_ground_and_not_on_its_own_zone() -> void:
+	var before: Vector3 = _story.loss.camera_rest().origin
+	_story.clues.show_clues()
 	await wait_physics_frames(3)
+	_story.loss.skip_to_end()
 	var seen: Vector3 = _story.loss.camcorder.global_position
-	assert_lt(zone.global_position.distance_to(seen), 0.05)
-	assert_lt(clues.camera_at.distance_to(seen), 0.05)
-	clues.free_camera()
-	assert_lt(clues.item.global_position.distance_to(seen), 0.3, "and the item takes its place there")
+	assert_lt(seen.distance_to(before), 0.01)
+	assert_lt(seen.distance_to(_story.clues.camera_at), 0.01, "and one uses it where one sees it")

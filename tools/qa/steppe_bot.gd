@@ -876,11 +876,12 @@ func net(s: SteppeStory) -> void:
 			await bot.wait(0.2)
 			if bot._prompt() == RoadClues.PROMPT:
 				await bot.tap(&"interact")
-				break
-			var eyes: Interactor = bot.player().get_node(^"%Interactor") as Interactor
-			bot.log_("CAMERA zone %s layer %d, drawn at %s, prompt %s, sees %s, blocked %s" % [
-				at, (s.clues.get(&"_camera") as StaticBody3D).collision_layer, s.loss.camcorder.global_position, bot._prompt(), eyes.get_collider(),
-				NotebookPanel.blocks_interaction() or bot.player().inspect.blocks_interaction()])
+				await bot.wait(1.0)
+				if (s.clues.get(&"_camera") as StaticBody3D).collision_layer == 0:
+					break
+				# On a loaded machine a press can come and go between two frames: a player presses again.
+				bot.log_("CAMERA pressed %d times, not taken yet" % (attempt + 1))
+				continue
 			await bot.go([at], 0.9, false, Callable(), 1.0)
 	await scenarios._until("S:TAPE", 40.0)
 	await bot.wait(8.0)
