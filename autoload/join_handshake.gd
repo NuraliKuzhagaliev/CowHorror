@@ -138,7 +138,8 @@ func _on_failed(peer_id: int) -> void:
 	var newcomer: Newcomer = _newcomers.get(peer_id)
 	SteamService.note("handshake with %d failed%s" % [peer_id, " at stage %s after %.1f s" % [Stage.find_key(newcomer.stage), newcomer.age] if newcomer != null else ""])
 	_newcomers.erase(peer_id)
-	if not multiplayer.is_server():
+	# Only the host can turn us away; whatever becomes of another guest is not our end.
+	if peer_id == 1 and not multiplayer.is_server():
 		refused.emit(FAILED)
 
 
