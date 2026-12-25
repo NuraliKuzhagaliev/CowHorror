@@ -38,6 +38,14 @@ func _ready() -> void:
 	_dress()
 
 
+## Its own materials are taken off before the meshes go: the renderer asks a mesh that is freed for them once more.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE:
+		return
+	for node: Node in find_children("*", "MeshInstance3D", true, false):
+		(node as MeshInstance3D).set_surface_override_material(0, null)
+
+
 ## The look inside this node (an item, somebody's hand), or null.
 static func inside(node: Node) -> CamcorderLook:
 	if node == null:
