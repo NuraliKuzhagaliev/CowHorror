@@ -26,7 +26,8 @@ const BARN_LEVEL: int = 3
 const SPAWN_POINT: Vector3 = Vector3(0.0, 0.0, 9.0)
 ## Side by side, so nobody appears inside another player.
 const SPAWN_SPACING: float = 1.0
-const STEAM_CONNECT_SECONDS: float = 15.0
+## A little longer than Steam itself tries (SteamService.CONNECT_MSEC), so that its reason is known.
+const STEAM_CONNECT_SECONDS: float = 35.0
 ## No checkpoint is written this long after a reload begins (loading + restoring takes about 1 s).
 const LOAD_QUIET_SECONDS: float = 6.0
 
@@ -395,7 +396,8 @@ func _back_to_menu_because(key: String) -> void:
 	_ensure_main_menu()
 	for child: Node in $UI.get_children():
 		if child is MainMenu and (child as MainMenu).visible:
-			(child as MainMenu).show_status(key)
+			var reason: int = Net.steam.end_reason if key == "MSG_CONNECT_FAILED" else 0
+			(child as MainMenu).show_status("%s (Steam %d)" % [tr(key), reason] if reason != 0 else key)
 
 
 ## The pause menu's way out: the session is over, the save stays.
@@ -749,6 +751,7 @@ func _on_loading_changed(is_loading: bool) -> void:
 
 
 func _drop_to_solo(message_key: String) -> void:
+	SteamService.note("back to the menu: %s" % message_key)
 	_return_to_solo("DEV_SOLO")
 	# Everybody goes back to the menu, even from under an ending screen (GDD section 16).
 	_chapters.close_screens()

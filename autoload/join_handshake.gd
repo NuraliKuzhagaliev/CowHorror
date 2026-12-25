@@ -15,7 +15,7 @@ const FAILED: String = "MSG_CONNECT_FAILED"
 ## Long enough to read the largest level on a slow disk.
 const TIMEOUT_SECONDS: float = 90.0
 ## Whoever has connected and says nothing sensible for this long is cut off.
-const HELLO_SECONDS: float = 5.0
+const HELLO_SECONDS: float = 10.0
 ## A refused newcomer hangs up itself; it is cut off after this (the reason has been sent by then).
 const REFUSE_GRACE_SECONDS: float = 0.3
 ## A newcomer has little to say: anything longer, or more of it, is not from this game.
@@ -109,6 +109,7 @@ func _process(delta: float) -> void:
 		var newcomer: Newcomer = _newcomers[peer]
 		newcomer.age += delta
 		if newcomer.stage == Stage.SILENT and newcomer.age > HELLO_SECONDS:
+			SteamService.note("newcomer %d said nothing, cut off" % peer)
 			_cut_off(peer)
 		elif newcomer.stage == Stage.BUILDING and not game.is_empty():
 			_guide(peer, newcomer, game)
@@ -134,6 +135,8 @@ func _on_peer_authenticating(peer_id: int) -> void:
 
 
 func _on_failed(peer_id: int) -> void:
+	var newcomer: Newcomer = _newcomers.get(peer_id)
+	SteamService.note("handshake with %d failed%s" % [peer_id, " at stage %s after %.1f s" % [Stage.find_key(newcomer.stage), newcomer.age] if newcomer != null else ""])
 	_newcomers.erase(peer_id)
 	if not multiplayer.is_server():
 		refused.emit(FAILED)
@@ -194,6 +197,7 @@ func _newcomer_hears(message: Array) -> void:
 		"welcome":
 			(multiplayer as SceneMultiplayer).complete_auth(1)
 		"no":
+			SteamService.note("the host said no: %s" % str(message[1]).left(60))
 			refused.emit(str(message[1]))
 
 
@@ -215,6 +219,7 @@ func _admit(peer_id: int, newcomer: Newcomer) -> void:
 
 func _refuse(peer_id: int, newcomer: Newcomer, reason: String) -> void:
 	newcomer.stage = Stage.GONE
+	SteamService.note("newcomer %d refused: %s" % [peer_id, reason])
 	_send(peer_id, ["no", reason])
 	await get_tree().create_timer(REFUSE_GRACE_SECONDS).timeout
 	if _newcomers.get(peer_id) == newcomer:

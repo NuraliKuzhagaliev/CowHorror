@@ -10,6 +10,7 @@ config_version=5
 
 [application]
 
+run/flush_stdout_on_print=true
 config/name="CowHorror"
 run/main_scene="res://core/main.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
@@ -255,3 +256,7 @@ common/physics_interpolation=true
 [rendering]
 
 rendering_device/driver.windows="d3d12"
+
+[steam]
+
+multiplayer_peer/max_channels=8

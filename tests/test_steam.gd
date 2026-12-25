@@ -46,3 +46,19 @@ func test_louder_voices_carry_further() -> void:
 	assert_almost_eq(VoiceChat.noise_radius(VoiceChat.TALK_LOUDNESS), VoiceChat.TALK_RADIUS, 0.001)
 	assert_almost_eq(VoiceChat.noise_radius(1.0), VoiceChat.SHOUT_RADIUS, 0.001)
 
+
+## Steam speaks last: were we to give up first, nobody would learn why.
+func test_we_wait_longer_than_steam_tries() -> void:
+	assert_gt((load("res://core/main.gd") as GDScript).get_script_constant_map()["STEAM_CONNECT_SECONDS"] as float, SteamService.CONNECT_MSEC / 1000.0)
+
+
+## Voice and the tape's pictures have channels of their own; Steam's layer has to know that many.
+func test_steam_has_enough_channels() -> void:
+	assert_gt(int(ProjectSettings.get_setting("steam/multiplayer_peer/max_channels")), 5)
+
+
+func test_a_connection_steam_ended_leaves_its_reason() -> void:
+	var service: SteamService = autofree(SteamService.new())
+	service.call(&"_on_connection_changed", 1, {"connection_state": 4, "end_reason": 5003, "end_debug": "x"}, 1)
+	service.call(&"_on_connection_changed", 1, {"connection_state": 0, "end_reason": 0}, 4)
+	assert_eq(service.end_reason, 5003)
