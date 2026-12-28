@@ -197,6 +197,8 @@ var _drawn_for: int = 0
 const LOOK_AGAIN: int = 12
 const NOTHING_BORNE: Array[Vector3] = []
 var _place: Place = Place.FEET
+## A bike is walked by its handlebar.
+var _walked_one: bool = false
 var _place_known: bool = false
 var _go_clip: StringName = &""
 var _go_from: Vector3 = Vector3.ZERO
@@ -919,6 +921,10 @@ func _watch_the_place(delta: float) -> void:
 			_go_left = GO_SECONDS[now] if _human or Place.SADDLE not in [now, before] else 0.0
 			_go_clip = {Place.SADDLE: &"bike_mount", Place.HIDING: &"locker_enter", Place.FEET: &"bike_dismount" if before == Place.SADDLE else &"locker_exit"}[now]
 			_hear_the_way(now if now != Place.FEET else before)
+	var walks_one: bool = InteractionDriver.is_alive(pushed)
+	if walks_one != _walked_one and _place_known and not is_on_bike:
+		_hear_the_way(Place.SADDLE)
+	_walked_one = walks_one
 	_place_known = true
 	_anchor_last = anchor
 

@@ -234,7 +234,11 @@ func _meant_by(player: Player) -> Vector3:
 
 ## Host: the seat this player stands at is theirs, if it is free and nobody is in its door.
 func _take_seat(player: Player, at: Vector3) -> void:
-	if not multiplayer.is_server() or not _is_boardable or player.is_dead or player.carrier != null or is_wrecked:
+	if not multiplayer.is_server() or player.is_dead or player.carrier != null or is_wrecked:
+		return
+	if not _is_boardable:
+		player.show_message("TRUCK_MSG_COVERED")
+		(player.get_node(^"%Interactor") as Interactor).refuse()
 		return
 	var peer: int = player.get_multiplayer_authority()
 	if BikePush.of_peer(peer, get_tree()) != null:

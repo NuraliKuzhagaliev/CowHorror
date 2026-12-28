@@ -5,6 +5,7 @@ VEH_PROMPT_HOOD,Hood,Капот
 VEH_PROMPT_TRUNK,Trunk,Багажник
 VEH_PROMPT_GLOVEBOX,Glovebox,Бардачок
 VEH_MSG_COUGH,It coughs and dies. Again.,Прокашлялся и заглох. Ещё раз.
+VEH_MSG_FLAT,"The tyre is flat. Mend it first: tape, a lighter, the pump.","Колесо спущено. Сначала почините: скотч, зажигалка, насос."
 VEH_MSG_NO_FUEL,No petrol.,Бензина нет.
 VEH_MSG_WONT_START,It will not start. Something is missing.,Не заводится. Чего-то не хватает.
 VEH_MSG_NEED_ITEM,You need something for this.,Для этого нужна вещь.

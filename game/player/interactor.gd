@@ -136,7 +136,7 @@ func holds_breath() -> bool:
 ## Host: this player cannot do what they hold the key for: the hand comes back.
 func refuse() -> void:
 	if player.is_multiplayer_authority():
-		_is_refused = true
+		_draw_back()
 	elif multiplayer.get_peers().has(player.get_multiplayer_authority()):
 		_apply_refused.rpc_id(player.get_multiplayer_authority())
 
@@ -144,7 +144,16 @@ func refuse() -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _apply_refused() -> void:
 	if multiplayer.get_remote_sender_id() == 1:
-		_is_refused = true
+		_draw_back()
+
+
+## The hand comes back with nothing done: seen, and heard a little by whoever it belongs to.
+func _draw_back() -> void:
+	if _is_refused:
+		return
+	_is_refused = true
+	var at: Vector3 = get_collision_point() if is_colliding() else player.global_position + Vector3.UP
+	WorldSfx.play_at(self, "body_cloth", at, -14.0, 1.25, 8.0)
 
 
 ## What the hand does for this: takes an item, works a door by its handle, or just touches it.

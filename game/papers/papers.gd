@@ -58,6 +58,7 @@ func _lay(id: String, at: Transform3D) -> void:
 	body.add_child(look)
 	ItemAura.attach(look)
 	var use: Interactable = Graybox.add_interactable(body, "PROMPT_READ")
+	use.hand = &"take"
 	if id.begins_with("news_"):
 		# Put back where it lay: the host has nothing to decide.
 		use.is_local = true

@@ -58,8 +58,11 @@ var charge: float = 1.0
 var dormant: bool = false
 var _dormant_snapshot: Dictionary = {}
 ## What hangs on a nail hangs there again when it is put back to that very place (a checkpoint, a lost key).
-var _nail: Transform3D = Transform3D(Basis.IDENTITY, Vector3.INF)
+var _nail: Transform3D
 const AT_THE_NAIL: float = 0.05
+## So much round something small on a nail is as good as the thing itself for whoever looks at it (metres).
+const NAIL_TOUCH: Vector3 = Vector3(0.24, 0.12, 0.2)
+var _nail_touch: CollisionShape3D
 var _speed_before_hit: float = 0.0
 ## Clients: where the host has it now and how fast it goes there, while it is on its way; and how old that word is.
 var _goal: Transform3D = Transform3D.IDENTITY
@@ -245,6 +248,12 @@ func hang(at: Transform3D) -> void:
 	global_transform = at
 	home = at.origin
 	freeze = true
+	_nail_touch = CollisionShape3D.new()
+	_nail_touch.name = "NailTouch"
+	var room: BoxShape3D = BoxShape3D.new()
+	room.size = NAIL_TOUCH
+	_nail_touch.shape = room
+	add_child(_nail_touch)
 
 
 ## Shuts the item away (a search spot that was not searched yet) or lets it out. A snapshot restored while it was
@@ -436,8 +445,10 @@ func _apply_released(at: Vector3, velocity: Vector3, turn: Basis = Basis.IDENTIT
 	visible = true
 	collision_layer = LAYER
 	collision_mask = MASK
-	var hangs: bool = _nail.is_finite() and velocity.is_zero_approx() and at.distance_to(_nail.origin) < AT_THE_NAIL
+	var hangs: bool = _nail_touch != null and velocity.is_zero_approx() and at.distance_to(_nail.origin) < AT_THE_NAIL
 	global_transform = _nail if hangs else Transform3D(turn, at)
+	if _nail_touch != null:
+		_nail_touch.disabled = not hangs
 	_goal = global_transform
 	_glide = velocity
 	_word_age = 0.0

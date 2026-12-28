@@ -77,6 +77,7 @@ const EMPTY_BIKE_MASS: float = 15.0
 ## Walking up to a broken bike (or pressing E on one) tells the player that the way on is on foot; the line comes back
 ## no more often than this, however many broken bikes lie about.
 const MSG_BIKES_BROKEN: String = "MSG_BIKES_BROKEN"
+const MSG_FLAT: String = "VEH_MSG_FLAT"
 const BROKEN_TELL_REACH: float = 2.6
 const BROKEN_TELL_EVERY_MS: int = 20000
 ## `hold_back` lapses this long after the host's last word of it, and says why no more often than this.
@@ -1275,18 +1276,25 @@ func _from_host() -> bool:
 var not_yet: String = ""
 
 
+## Host: not now, and why; the hand comes back.
+func _say_no(player: Player, why: String) -> void:
+	player.show_message(why)
+	(player.get_node(^"%Interactor") as Interactor).refuse()
+
+
 ## Host only: a player used the vehicle (E on it while standing). A rider gets off through `request_exit`.
 func _on_interacted(player: Player) -> void:
 	if multiplayer.is_server() and kind == Kind.BIKE and is_wrecked and not player.is_dead:
 		# It cannot be ridden or lifted: the player is told why, not left pressing E.
-		player.show_message(MSG_BIKES_BROKEN)
+		_say_no(player, MSG_BIKES_BROKEN)
 		return
 	if not multiplayer.is_server() or player.is_dead or is_wrecked or is_pushed():
 		return
 	if not_yet != "":
-		player.show_message(not_yet)
+		_say_no(player, not_yet)
 		return
 	if tyres != null and tyres.is_flat():
+		_say_no(player, MSG_FLAT)
 		return
 	if kind == Kind.BIKE and WalkBikeZone.covers(get_tree(), global_position):
 		(get_node(BikePush.NODE_NAME) as BikePush).take(player)
@@ -1301,7 +1309,7 @@ func _on_interacted(player: Player) -> void:
 		return
 	var free: int = occupants.find(0)
 	if free < 0:
-		player.show_message("MSG_VEHICLE_FULL")
+		_say_no(player, "MSG_VEHICLE_FULL")
 		return
 	var next: Array[int] = occupants.duplicate()
 	next[free] = peer

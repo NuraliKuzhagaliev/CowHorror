@@ -132,11 +132,11 @@ func take(player: Player, good: int) -> void:
 		return
 	var slot: int = ShopGoods.ALL.find(good as ShopGoods.Good)
 	var problem: String = ledger.refusal(slot)
+	if problem == "" and not has_room(player.inventory.model, ShopGoods.data(good).is_heavy):
+		problem = "MSG_BACKPACK_FULL"
 	if problem != "":
 		player.show_message(problem)
-		return
-	if not has_room(player.inventory.model, ShopGoods.data(good).is_heavy):
-		player.show_message("MSG_BACKPACK_FULL")
+		_apply_put_back.rpc(good)
 		return
 	var shelf: ShopShelf = shelves[good]
 	var index: int = ledger.take(slot, shelf.piece_looked_at(player.view_transform()))
@@ -320,6 +320,14 @@ func _send_book(peer_id: int) -> void:
 
 
 # ---- every peer -------------------------------------------------------------------------------------------
+
+## Not for this player: what the hand had touched is set down on the shelf again.
+@rpc("authority", "call_local", "unreliable")
+func _apply_put_back(good: int) -> void:
+	var shelf: ShopShelf = shelves.get(good) as ShopShelf
+	if shelf != null:
+		WorldSfx.play_at(self, "goods_down", shelf.global_position, -10.0, 1.0, 10.0)
+
 
 @rpc("authority", "call_local", "reliable")
 func _apply_rung_up(bill: PackedInt32Array) -> void:
