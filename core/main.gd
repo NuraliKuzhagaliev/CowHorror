@@ -371,6 +371,17 @@ func _show_main_menu() -> void:
 	if _is_scripted_run():
 		return
 	_build_main_menu()
+	# Only the real game asks for it: a tool or a test that builds this scene never meets it.
+	if get_tree().current_scene == self and not Settings.brightness_seen and not _is_called_into_a_game():
+		BrightnessScreen.open(self)
+
+
+## Started by an invitation (or --host, --join): the friends are waiting, the brightness can be asked for next time.
+func _is_called_into_a_game() -> bool:
+	if SteamService.lobby_from_arguments(OS.get_cmdline_args()) != 0:
+		return true
+	return Array(OS.get_cmdline_args() + OS.get_cmdline_user_args()).any(
+		func(argument: String) -> bool: return argument.begins_with("--host") or argument.begins_with("--join"))
 
 
 ## Tests and probes run without a main menu.

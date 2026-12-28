@@ -119,6 +119,12 @@ func apply_language() -> void:
 	TranslationServer.set_locale(current_language())
 
 
+## The slider of BrightnessScreen: seen at once, kept with the next save().
+func set_brightness(value: float) -> void:
+	brightness = clampf(value if is_finite(value) else 1.0, BRIGHTNESS.x, BRIGHTNESS.y)
+	set_shader(&"psx_gamma", brightness)
+
+
 func choose_screen(choice: String) -> void:
 	if not ScreenMode.is_choice(choice):
 		return
