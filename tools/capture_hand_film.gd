@@ -1,0 +1,131 @@
+extends Node3D
+## What comes into the hands and goes out of them, frame by frame, with the real keys: a filmstrip per case, the owner's
+## view (or, with "side", a look from outside). For before/after comparisons of the hands. Not shipped.
+## godot --path . --fixed-fps 30 --resolution 1280x720 res://tools/capture_hand_film.tscn -- OUT_PREFIX own|side [case ...]
+
+const PLAYER: PackedScene = preload("res://game/player/player.tscn")
+const ITEM: PackedScene = preload("res://game/items/world_item.tscn")
+const CELL: Vector2i = Vector2i(320, 180)
+const COLUMNS: int = 6
+## Every this many frames (30 a second) goes on the strip.
+const EVERY: int = 2
+const CELLS: int = 30
+## case -> [things carried first, [second, action], ...]
+const CASES: Dictionary[String, Array] = {
+	"f_once": [["flashlight"], [0.2, "flashlight"], [1.2, "flashlight"]],
+	"f_spam": [["flashlight"], [0.2, "flashlight"], [0.33, "flashlight"], [0.46, "flashlight"], [0.6, "flashlight"], [0.73, "flashlight"], [0.86, "flashlight"], [1.0, "flashlight"], [1.13, "flashlight"], [1.26, "flashlight"], [1.4, "flashlight"]],
+	"f_then_q": [["flashlight"], [0.1, "flashlight"], [0.8, "phone"], [1.5, "phone"]],
+	"q_once": [[], [0.2, "phone"], [1.2, "phone"]],
+	"lighter": [[], [0.2, "lighter"], [1.3, "lighter"]],
+	"camera": [["camcorder"], [0.2, "camcorder"], [1.3, "camcorder"]],
+	"bottle": [["water"], [0.2, "slot_1"], [1.2, "slot_1"]],
+	"bottle_f_q": [["water", "flashlight"], [0.1, "slot_1"], [0.6, "flashlight"], [1.2, "phone"]],
+	"drop": [["water"], [0.1, "slot_1"], [0.9, "drop_item"]],
+}
+
+var _player: Player
+
+
+func _ready() -> void:
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	_build_stage()
+	var names: PackedStringArray = args.slice(2)
+	if names.is_empty():
+		names = PackedStringArray(CASES.keys())
+	for case_name: String in names:
+		await _film(args[0] + case_name + ("_side" if args[1] == "side" else ""), CASES[case_name], args[1] == "side")
+	get_tree().quit()
+
+
+func _film(path: String, plan: Array, from_side: bool) -> void:
+	_player = PLAYER.instantiate() as Player
+	_player.name = "1"
+	_player.character = 0
+	add_child(_player)
+	var things: Array[WorldItem] = []
+	for id: String in plan[0]:
+		var file: String = "res://game/items/data/%s.tres" % id
+		if not ResourceLoader.exists(file):
+			print("NO ITEM ", id)
+			continue
+		var item: WorldItem = ITEM.instantiate() as WorldItem
+		item.data = load(file) as ItemData
+		item.name = "Thing_" + id
+		add_child(item)
+		item.global_position = Vector3(0.3, 0.2, -0.8)
+		things.append(item)
+		await _wait(6)
+		_player.inventory.pick_up(item)
+		await _wait(4)
+	await _wait(30)
+	var camera: Camera3D = null
+	if from_side:
+		camera = Camera3D.new()
+		camera.fov = 40.0
+		add_child(camera)
+		camera.position = Vector3(1.9, 1.35, -1.6)
+		camera.look_at(Vector3(0.0, 1.1, -0.1))
+		camera.make_current()
+	var strip: Image = Image.create_empty(CELL.x * COLUMNS, CELL.y * ceili(float(CELLS) / COLUMNS), false, Image.FORMAT_RGB8)
+	var next: int = 1
+	for frame: int in CELLS * EVERY:
+		while next < plan.size() and float(plan[next][0]) * 30.0 <= frame:
+			_press(StringName(plan[next][1]))
+			next += 1
+		await RenderingServer.frame_post_draw
+		if frame % EVERY == 0:
+			var shot: Image = get_viewport().get_texture().get_image()
+			shot.convert(Image.FORMAT_RGB8)
+			shot.resize(CELL.x, CELL.y, Image.INTERPOLATE_BILINEAR)
+			var at: int = frame / EVERY
+			strip.blit_rect(shot, Rect2i(Vector2i.ZERO, CELL), Vector2i(at % COLUMNS, at / COLUMNS) * CELL)
+		await get_tree().process_frame
+	strip.save_jpg(path + ".jpg", 0.85)
+	print("FILM ", path)
+	if camera != null:
+		camera.free()
+	for item: WorldItem in things:
+		if is_instance_valid(item):
+			item.free()
+	_player.free()
+	await _wait(3)
+
+
+func _press(action: StringName) -> void:
+	if not InputMap.has_action(action):
+		print("NO ACTION ", action)
+		return
+	for down: bool in [true, false]:
+		var event: InputEventAction = InputEventAction.new()
+		event.action = action
+		event.pressed = down
+		Input.parse_input_event(event)
+
+
+func _wait(frames: int) -> void:
+	for i: int in frames:
+		await get_tree().process_frame
+
+
+func _build_stage() -> void:
+	var sky: WorldEnvironment = WorldEnvironment.new()
+	sky.environment = Environment.new()
+	sky.environment.background_mode = Environment.BG_COLOR
+	sky.environment.background_color = Color(0.25, 0.3, 0.38)
+	sky.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	sky.environment.ambient_light_color = Color(0.6, 0.6, 0.62)
+	add_child(sky)
+	var sun: DirectionalLight3D = DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50.0, 30.0, 0.0)
+	sun.light_energy = 0.7
+	add_child(sun)
+	Graybox.visual(self, Vector3(40.0, 0.1, 40.0), Vector3(0.0, -0.05, 0.0), Color(0.3, 0.27, 0.2))
+	Graybox.visual(self, Vector3(1.0, 2.4, 1.0), Vector3(1.5, 1.2, -7.0), Color(0.4, 0.4, 0.35))
+	var ground: StaticBody3D = StaticBody3D.new()
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(40.0, 1.0, 40.0)
+	shape.shape = box
+	shape.position.y = -0.5
+	ground.add_child(shape)
+	add_child(ground)
