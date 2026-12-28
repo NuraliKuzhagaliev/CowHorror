@@ -26,6 +26,10 @@ const HIPS_STAND: float = 1.1
 const HIPS_WALK: float = 1.0
 const HIPS_RUN: float = 0.94
 const HIPS_FOLDED: float = 0.6
+## Sitting: the hips are so high and so far back, the feet so far ahead.
+const HIPS_SIT: float = 0.43
+const SITS_BACK: float = 0.22
+const FEET_AHEAD: float = 0.3
 ## On all fours: the knees and the hands on the ground, the back flat under a ceiling of 1.1 m (0.73 of the model).
 const HIPS_CRAWL: float = 0.46
 const CRAWL_BACK: float = -0.34
@@ -70,6 +74,10 @@ var choke_squeeze: float = 0.0
 var show_light: float = 0.0
 ## 0 to 1: he stands as tall as he is, the left shoulder goes up with the arm.
 var upright: float = 0.0
+## 0 to 1: he sits on something that is as high as `HIPS_SIT`.
+var sit: float = 0.0
+## His back bent forward by so much more (radians), below 0 leaned back: at once, for a blow.
+var bow: float = 0.0
 ## Where he looks, away from straight ahead (radians).
 var look_yaw: float = 0.0
 var look_pitch: float = 0.0
@@ -194,14 +202,14 @@ func _pose_trunk(going: float, run: float, over_left: float, breath: float) -> v
 	var hip_turn: float = -step * lerpf(0.14, 0.2, run)
 	var hip_drop: float = -cos(over_left) * lerpf(0.055, 0.04, run) * going
 	var lean: float = lerpf(0.02, lerpf(0.05, 0.25, run), going) + stoop * 0.42 + gaunt * 0.1
-	var on_feet: Vector3 = Vector3(sway, height, _rest[_bones[&"hips"]].origin.z - stoop * 0.16 - lean * 0.12)
+	var on_feet: Vector3 = Vector3(sway * (1.0 - sit), lerpf(height, HIPS_SIT, sit), _rest[_bones[&"hips"]].origin.z - stoop * 0.16 - lean * 0.12 - sit * SITS_BACK)
 	var on_knees: Vector3 = Vector3(sway * 0.6, HIPS_CRAWL + absf(step) * 0.015 + breath * 0.004, CRAWL_BACK)
 	_set_hips(
 		on_feet.lerp(on_knees, crawl),
 		Basis(Vector3.UP, hip_turn) * Basis(Vector3.BACK, hip_drop) * Basis(Vector3.RIGHT, lerpf(lean, CRAWL_LEAN, crawl))
 	)
 	# He walks hunched; the shoulders turn against the hips.
-	var hunch: float = (lerpf(0.1, 0.13, run) + effort * 0.05 + reach * 0.08 + gaunt * 0.13) * (1.0 - upright) - 0.05 * upright
+	var hunch: float = (lerpf(0.1, 0.13, run) + effort * 0.05 + reach * 0.08 + gaunt * 0.13) * (1.0 - upright) - 0.05 * upright + bow * 0.5
 	# On all fours the back is level and winds from side to side.
 	var level: float = 1.0 - crawl
 	var counter: float = step * lerpf(0.13, 0.2, run) + step * 0.14 * run
@@ -252,7 +260,7 @@ func _pose_leg(side: int, going: float, run: float, share: float) -> void:
 	var path: Vector4 = foot_path(fposmod(phase + (0.0 if side == LEFT else 0.5), 1.0), share, run)
 	var apart: float = lerpf(FOOT_APART + 0.05, lerpf(FOOT_APART, 0.07, run), going) + stoop * 0.09
 	# Standing, one foot a little ahead.
-	var stand: Vector3 = Vector3(out * apart, ANKLE, 0.05 * out)
+	var stand: Vector3 = Vector3(out * apart, ANKLE, lerpf(0.05 * out, FEET_AHEAD, sit))
 	var ankle: Vector3 = stand.lerp(Vector3(out * apart, path.y, path.z), going)
 	var knees_out: float = 0.12 + stoop * 0.35
 	var knee: Vector3 = solve(_at[thigh], ankle, Vector3(out * knees_out, 0.0, 1.0), _length(thigh, _bones[StringName("shin." + tag)]), _length(_bones[StringName("shin." + tag)], foot))

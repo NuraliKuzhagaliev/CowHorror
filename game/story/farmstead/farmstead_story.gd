@@ -175,6 +175,7 @@ func _enter(next: Phase) -> void:
 	PhaseLog.note("farm", str(Phase.find_key(next)), get_tree())
 	phase = next
 	phase_time = 0.0
+	_hunters.farmer.keep_day(next == Phase.SEARCH)
 	# Whoever rides in out of the steppe's field is not to notice that a chapter has begun: the first checkpoint tells.
 	if next != Phase.ARRIVE or not SeamlessCut.is_crossing:
 		_tell_objective()

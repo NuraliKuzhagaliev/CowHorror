@@ -373,3 +373,4 @@ sfx/farmer/sit_groan_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),ht
 sfx/farmer/sniffing_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-28,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/farmer/make_him_sounds.py; cut, deepened, levelled"
 sfx/farmer/sniffing_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-28,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/farmer/make_him_sounds.py; cut, deepened, levelled"
 sfx/heart_close.wav,own,CowHorror,,2026-12-28,"computed by tools/farmer/make_him_sounds.py; the own heart with the breath held"
+sfx/farmer/knock_hood_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-29,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/farmer/make_him_sounds.py; cut, deepened, levelled"

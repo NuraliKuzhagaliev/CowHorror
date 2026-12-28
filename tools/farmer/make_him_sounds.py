@@ -4,7 +4,7 @@ wood, his day at the block, with the bucket, at the board and on the bed. Eleven
 Usage (see ../make_cow_voice.py; needs ELEVENLABS_API_KEY and ffmpeg):
     python tools/farmer/make_him_sounds.py cost                 free: seconds and credits of the takes below
     python tools/farmer/make_him_sounds.py generate RAW_DIR     spends credits; takes already in RAW_DIR are kept
-    python tools/farmer/make_him_sounds.py cut RAW_DIR          free: cuts, deepens, levels, writes assets/audio/sfx/farmer/*.ogg
+    python tools/farmer/make_him_sounds.py cut RAW_DIR [NAMES]  free: cuts, deepens, levels, writes assets/audio/sfx/farmer/*.ogg
     python tools/farmer/make_him_sounds.py made                 free: what is made here without a take (the heart, the tune)
 
 After `cut`: the numbers of takes in FarmVoice.TAKES, a row per file in assets/audio/SOURCES.csv, and listen to every file.
@@ -74,6 +74,8 @@ CUTS = [
         "air in with a whistle in his chest, then spits, no words, no music.", 1, 0.86, -15, 2.0, 6.5, 0.9),
     cut("sit_groan", 5, f"Close, dry: a huge tired old man lets himself down onto a seat with a long low groan, two separate times {QUIET}", 1, 0.84, -18,
         0.5, 2.2, 0.35),
+    cut("knock_hood", 5, "Inside a brick garage at night, a few metres away: a heavy open hand slaps the hollow steel bonnet of an old truck once, slowly, "
+        f"a dull deep hollow tin boom that rattles a little, three separate slaps {QUIET}", 1, 0.92, -16, 0.2, 1.5, 0.25),
 ]
 
 
@@ -101,8 +103,8 @@ def levelled(sound: np.ndarray, target: float) -> np.ndarray:
     return np.where(np.abs(sound) > 0.5, np.sign(sound) * (0.5 + 0.32 * np.tanh((np.abs(sound) - 0.5) / 0.32)), sound)
 
 
-def cut_all(raw: Path) -> None:
-    for one in CUTS:
+def cut_all(raw: Path, names: list[str]) -> None:
+    for one in (one for one in CUTS if not names or one.take.name in names):
         sound = load(raw / f"{one.take.name}.mp3", one.pitch)
         by_hand = BY_HAND.get(one.take.name, [])
         pieces = [(int(a / one.pitch * RATE), int(b / one.pitch * RATE)) for a, b in by_hand]
@@ -158,8 +160,8 @@ def main(arguments: list[str]) -> None:
         chosen = [one for one in CUTS if len(arguments) == 2 or one.take.name in arguments[2:]]
         with ThreadPoolExecutor(AT_ONCE) as pool:
             list(pool.map(lambda one: generate(Path(arguments[1]), [one.take]), chosen))
-    elif len(arguments) == 2 and arguments[0] == "cut":
-        cut_all(Path(arguments[1]))
+    elif len(arguments) >= 2 and arguments[0] == "cut":
+        cut_all(Path(arguments[1]), arguments[2:])
     elif arguments == ["made"]:
         beat = heart_close()
         with wave.open(str(SFX / "heart_close.wav"), "wb") as out:

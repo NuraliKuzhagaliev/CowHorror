@@ -279,7 +279,7 @@ func _dispatch(players: Array[Player]) -> void:
 	if target == null:
 		return
 	for monster: Zorka in _all_monsters():
-		if monster.state != Zorka.State.PATROL:
+		if monster.state != Zorka.State.PATROL or monster.keeps_own_day():
 			continue
 		if monster is Farmer and not may_hunt(monster):
 			continue

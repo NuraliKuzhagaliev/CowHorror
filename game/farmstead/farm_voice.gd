@@ -49,8 +49,14 @@ const TUNE_SOON: float = 2.5
 ## Sound -> how many takes of it there are (files are <sound>_1 ... <sound>_N, tools/farmer/make_him_sounds.py).
 const TAKES: Dictionary[String, int] = {
 	"breath_out": 3, "breath_stop": 2, "hand_wood": 2, "door_fling": 1, "board_creak": 3, "sniffing": 2, "grunt_low": 2,
-	"chop": 3, "bucket_pour": 1, "bed_springs": 1, "chalk": 3, "cough_bent": 1, "sit_groan": 1,
+	"chop": 3, "bucket_pour": 1, "bed_springs": 1, "chalk": 3, "cough_bent": 1, "sit_groan": 1, "knock_hood": 1,
 }
+## His day's work (`WorkShow`): how far each is heard, and its level. The axe is the farm's clock.
+const WORK: Dictionary[String, Vector2] = {
+	"chop": Vector2(75.0, 6.0), "bed_springs": Vector2(30.0, 1.0), "chalk": Vector2(26.0, 2.0), "bucket_pour": Vector2(36.0, 2.0),
+	"knock_hood": Vector2(42.0, 2.0),
+}
+const GROAN: Vector2 = Vector2(40.0, 2.0)
 
 var farmer: FarmsteadFarmer
 ## Every sound he started, by name (tests read it).
@@ -60,6 +66,7 @@ var _tune: AudioStreamPlayer3D
 var _mouth: AudioStreamPlayer3D
 var _lungs: AudioStreamPlayer3D
 var _drone: AudioStreamPlayer3D
+var _hands: AudioStreamPlayer3D
 var _lantern: AudioStreamPlayer3D
 var _feet: Array[AudioStreamPlayer3D] = []
 var _thuds: Array[AudioStreamPlayer3D] = []
@@ -84,6 +91,7 @@ func _ready() -> void:
 	_drone = _speaker(PRESENCE, 1.5)
 	_drone.stream = _loop("presence")
 	_lantern = _speaker(SQUEAK, 1.4)
+	_hands = _speaker(TALK, 1.0)
 	for index: int in 2:
 		_feet.append(_speaker(STEP_WALK, 0.1))
 		_thuds.append(_speaker(STEP_WALK, 0.1))
@@ -121,9 +129,12 @@ func _process(delta: float) -> void:
 			_throat_in = randf_range(PANT_EVERY.x, PANT_EVERY.y)
 			_say("grunt" if randf() < 0.7 else "chuckle", TALK)
 		return
+	# Standing in the dark he gives nothing away but his breath.
+	if farmer.work.is_lurking() or farmer.work.is_winded():
+		return
 	if _state not in [Zorka.State.PATROL, Zorka.State.SEARCH, Zorka.State.INVESTIGATE] or farmer.wary_level > FarmerWary.CALM:
 		return
-	if _state == Zorka.State.PATROL and _tune_in <= 0.0 and not _mouth.playing and not farmer.is_crawling():
+	if _state == Zorka.State.PATROL and _tune_in <= 0.0 and not _mouth.playing and not farmer.is_crawling() and not farmer.work.is_on():
 		_tune_in = farmer.hum_every * (FarmsteadFarmer.GAUNT_WHISTLE if farmer.is_gaunt else 1.0) + _length(_tune)
 		_tune.volume_db = WHISTLE.y
 		_tune.play()
@@ -216,6 +227,18 @@ func visit(step: HideVisit.Step, spot: HideSpot, has_doors: bool) -> void:
 		HideVisit.Step.LEAVE:
 			_say("grunt_low", TALK)
 			_throat_in = MURMUR_EVERY.x
+
+
+## Every peer: a beat of his work (`WorkShow`), where it is.
+func work(sound: String, at: Vector3) -> void:
+	_put(_hands, _take(sound), at, WORK[sound], randf_range(0.95, 1.04))
+	heard.append(sound)
+
+
+## Every peer: what the work costs him.
+func groan(sound: String) -> void:
+	_say(sound, GROAN)
+	_throat_in = MURMUR_EVERY.x
 
 
 ## A take of a sound, not the one heard last time.

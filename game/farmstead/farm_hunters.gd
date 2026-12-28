@@ -287,6 +287,7 @@ func rest_farmer() -> void:
 ## Host: how watchful he is now (after every part that goes into the truck).
 func tune(parts: int) -> void:
 	farmer.hum_every = FarmsteadRules.by_parts(FarmsteadRules.WHISTLE_EVERY, parts)
+	farmer.day.parts = parts
 
 
 # ---- the corn ---------------------------------------------------------------------------------------------
