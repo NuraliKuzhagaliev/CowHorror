@@ -1,0 +1,12 @@
+{"title": "Звуки рук", "note": "Громкость на странице такая же, как в игре относительно друг друга. Лучше в наушниках. Нажмите оценку под каждым звуком, потом «Скопировать ответ» и вставьте его в чат.",
+"groups": [
+{"name": "Достать вещь", "when": "Рука вынимает фонарик, телефон или вещь из кармана", "db": -15, "files": ["assets/audio/sfx/items/hand_out_1.wav", "assets/audio/sfx/items/hand_out_2.wav", "assets/audio/sfx/items/hand_out_3.wav"]},
+{"name": "Убрать вещь", "when": "Рука прячет вещь обратно", "db": -15, "files": ["assets/audio/sfx/items/hand_in_1.wav", "assets/audio/sfx/items/hand_in_2.wav"]},
+{"name": "Кнопка фонарика", "when": "Нажатие F", "db": -7, "files": ["assets/audio/sfx/items/fl_click.wav"]},
+{"name": "Взять лёгкое", "when": "Фонарик, бутылка, мелочь с полки", "db": -9, "files": ["assets/audio/sfx/items/take_light_1.wav", "assets/audio/sfx/items/take_light_2.wav", "assets/audio/sfx/items/take_light_3.wav"]},
+{"name": "Взять в обёртке", "when": "Шоколад, курт, спички", "db": -9, "files": ["assets/audio/sfx/items/take_soft_1.wav", "assets/audio/sfx/items/take_soft_2.wav", "assets/audio/sfx/items/take_soft_3.wav"]},
+{"name": "Взять железное", "when": "Банка, ключи", "db": -9, "files": ["assets/audio/sfx/items/take_metal_1.wav", "assets/audio/sfx/items/take_metal_2.wav", "assets/audio/sfx/items/take_metal_3.wav"]},
+{"name": "Поднять тяжёлое", "when": "Аккумулятор, колесо", "db": -9, "files": ["assets/audio/sfx/items/take_heavy_1.wav", "assets/audio/sfx/items/take_heavy_2.wav"]},
+{"name": "Укус", "when": "Еда", "db": -8, "files": ["assets/audio/sfx/items/eat_bite_1.wav", "assets/audio/sfx/items/eat_bite_2.wav", "assets/audio/sfx/items/eat_bite_3.wav"]},
+{"name": "Глоток", "when": "Вода и напитки", "db": -8, "files": ["assets/audio/sfx/items/drink_gulp_1.wav", "assets/audio/sfx/items/drink_gulp_2.wav", "assets/audio/sfx/items/drink_gulp_3.wav"]}
+]}
