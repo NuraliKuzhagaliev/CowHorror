@@ -38,6 +38,8 @@ var _asked_at: float = 0.0
 var _aside_for: float = 0.0
 ## The place of low work (world) while the eyes go down to it and come up; INF: none.
 var _low_place: Vector3 = Vector3.INF
+## The body is down for this long still, for something the hand does by itself (laying a thing on the floor).
+var _bends_for: float = 0.0
 var _last_eyes: float = 0.0
 var _still_for: float = 0.0
 var _work_clock: float = 0.0
@@ -103,22 +105,30 @@ func _go_down_to_it(delta: float) -> void:
 	# A handle may only now be where it is used (a pump off its frame): the eyes follow it for a moment.
 	if works_low and (not stance.kneels or (is_instance_valid(_holding.grip) and _still_for < SETTLES)):
 		_low_place = _place_of(_holding)
-	stance.kneels = works_low
+	_bends_for = maxf(_bends_for - delta, 0.0)
+	var is_down: bool = works_low or _bends_for > 0.0
+	stance.kneels = is_down
 	var moved: float = absf(stance.eye_height - _last_eyes)
 	_last_eyes = stance.eye_height
 	if not _low_place.is_finite():
 		return
 	_still_for = _still_for + delta if moved < 0.0001 else 0.0
 	if _still_for > 0.0:
-		if not works_low and _still_for > 0.1:
+		if not is_down and _still_for > 0.1:
 			_low_place = Vector3.INF
-		if not works_low or _still_for > SETTLES:
+		if not is_down or _still_for > SETTLES:
 			return
 	var way: Vector3 = _low_place - (player.global_position + Vector3.UP * stance.eye_height)
 	var wanted: float = atan2(way.y, Vector2(way.x, way.z).length())
 	player.set_pitch(move_toward(player.get_pitch(), wanted, FOLLOW_SPEED * delta))
 	if works_low:
 		player.rotation.y = rotate_toward(player.rotation.y, atan2(-way.x, -way.z), FOLLOW_SPEED * 0.6 * delta)
+
+
+## Down on a knee to a place near the floor (world), the eyes on it, and up again after so many seconds.
+func bend_to(place: Vector3, seconds: float) -> void:
+	_low_place = place
+	_bends_for = seconds
 
 
 func _use(target: Interactable) -> void:

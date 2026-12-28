@@ -47,6 +47,17 @@ static func lifted(thing: WorldItem, player: Player) -> void:
 	player.get_tree().create_timer(BREATH_AFTER, false).timeout.connect(let_out.bind(player))
 
 
+## The own hand has set something down.
+static func set_down(thing: WorldItem, player: Player) -> void:
+	if player == null or not player.is_multiplayer_authority():
+		return
+	var kg: float = ItemMatter.kg(thing.data)
+	rumble(player, minf(PAD_WEAK + kg * PAD_STRONG, PAD_MOST) * 0.6, minf(kg * PAD_STRONG, PAD_MOST) * 0.6, PAD_SECONDS * 0.7)
+	if kg >= ItemMatter.LIFT:
+		player.camera().call(&"nod", KNEES_GIVE * 0.4)
+		let_out(player)
+
+
 ## The breath held over something is let out. (Untyped: the player may have left meanwhile.)
 static func let_out(player: Variant) -> void:
 	var breathing: Node = (player as Player).get_node_or_null(^"%Breathing") if is_instance_valid(player) else null

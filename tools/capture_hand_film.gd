@@ -31,6 +31,11 @@ const CASES: Dictionary[String, Array] = {
 	"take_wrench": [[], [0.2, "interact"], [1.0, "look 80 0.2"], [1.6, "interact"]],
 	"take_keys": [[], [0.2, "interact"], [1.0, "look 80 0.2"], [1.6, "interact"]],
 	"take_water": [[], [0.2, "interact"], [1.0, "look 80 0.2"], [1.6, "interact"]],
+	"lay_table": [["water"], [0.0, "slot_1"], [0.0, "pitch -34"], [0.5, "drop_item"]],
+	"lay_table_wrench": [["wrench"], [0.0, "slot_1"], [0.0, "pitch -34"], [0.5, "drop_item"]],
+	"lay_floor": [["wrench"], [0.0, "slot_1"], [0.0, "pitch -58"], [0.5, "drop_item"]],
+	"lay_fuel": [["pickup_fuel"], [0.0, "pitch -52"], [0.5, "drop_item"]],
+	"lay_battery": [["pickup_battery"], [0.0, "pitch -52"], [0.5, "drop_item"]],
 	"turn_keys": [["pickup_keys"], [0.1, "slot_1"], [0.55, "look 90 0.16"], [1.2, "look -90 0.16"]],
 	"turn_wrench": [["wrench"], [0.1, "slot_1"], [0.55, "look 90 0.16"], [1.2, "look -90 0.16"]],
 	"turn_water": [["water"], [0.1, "slot_1"], [0.55, "look 90 0.16"], [1.2, "look -90 0.16"]],
@@ -112,6 +117,7 @@ func _film(path: String, plan: Array, from_side: bool) -> void:
 		camera.position = Vector3(1.9, 1.35, -1.6)
 		camera.look_at(Vector3(0.0, 1.1, -0.1))
 		camera.make_current()
+	var table: Node3D = _table() if String(path.get_file()).begins_with("lay_table") else null
 	var strip: Image = Image.create_empty(CELL.x * COLUMNS, CELL.y * ceili(float(CELLS) / COLUMNS), false, Image.FORMAT_RGB8)
 	var next: int = 1
 	for frame: int in CELLS * EVERY:
@@ -136,6 +142,8 @@ func _film(path: String, plan: Array, from_side: bool) -> void:
 	print("FILM ", path)
 	if camera != null:
 		camera.free()
+	if table != null:
+		table.free()
 	for item: WorldItem in things:
 		if is_instance_valid(item):
 			item.free()
@@ -146,6 +154,9 @@ func _film(path: String, plan: Array, from_side: bool) -> void:
 ## An action to press and let go; "+name" only presses it, "-name" lets it go; "look DEGREES SECONDS" turns the view.
 func _press(what: StringName) -> void:
 	var words: PackedStringArray = String(what).split(" ")
+	if words[0] == "pitch":
+		_player.set_pitch(deg_to_rad(float(words[1])))
+		return
 	if words[0] == "look":
 		_turning_for = float(words[2])
 		_turning = deg_to_rad(float(words[1])) / roundf(_turning_for * 30.0) * 30.0
@@ -166,6 +177,19 @@ func _press(what: StringName) -> void:
 func _wait(frames: int) -> void:
 	for i: int in frames:
 		await get_tree().process_frame
+
+
+func _table() -> Node3D:
+	var table: StaticBody3D = StaticBody3D.new()
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(1.4, 0.84, 0.7)
+	shape.shape = box
+	table.add_child(shape)
+	table.position = Vector3(0.0, 0.42, -1.0)
+	Graybox.visual(table, box.size, Vector3.ZERO, Color(0.42, 0.32, 0.22))
+	add_child(table)
+	return table
 
 
 func _build_stage() -> void:

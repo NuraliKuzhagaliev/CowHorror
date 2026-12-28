@@ -51,6 +51,14 @@ var _charge: float = -1.0
 var _throw_pending: bool = false
 ## Host only: the hand is on its way down with this item.
 var _putting_down: WorldItem
+## Every peer: what is just being laid down, where, for how long already, and whether it has touched down. Host: it said yes.
+var _laying: WorldItem
+var _laying_at: Transform3D = PutDown.NOWHERE
+var _laying_for: float = 0.0
+var _has_touched: bool = false
+var _is_lay_granted: bool = false
+## A hand that is told nothing more by the host comes back after this long (seconds).
+const LAY_GIVES_UP: float = 1.5
 ## Owner: what is being eaten or drunk, for how long already (-1 nothing), and how many bites were heard.
 var _meal: WorldItem
 var _meal_for: float = -1.0
@@ -71,6 +79,7 @@ func _ready() -> void:
 
 ## Only the player's own peer reads the controls.
 func _process(delta: float) -> void:
+	_go_on_laying(delta)
 	if is_multiplayer_authority():
 		_go_on_eating(delta)
 	if not is_multiplayer_authority() or player.is_dead or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -116,9 +125,92 @@ func put_down() -> void:
 	if held_item() == null and light.is_out and is_instance_valid(light.item) and player.pocket_light.kind == PocketLight.Kind.NONE:
 		_request_drop_light.rpc_id(1, String(light.item.get_path()))
 		return
-	if held_item() != null and held_item() != strap_item():
+	var held: WorldItem = held_item()
+	if held != null and held == _laying:
+		return
+	if held != null and held != strap_item():
+		var place: Transform3D = PutDown.find(player, held) if _can_be_laid(held) else PutDown.NOWHERE
+		if place.origin.is_finite():
+			# The hand does not wait for the host.
+			_lay(held, place)
+			_request_lay.rpc_id(1, place)
+			return
 		(player.get_node(^"Sync") as PlayerSync).gesture(&"put_down")
 	_request_drop.rpc_id(1)
+
+
+func _can_be_laid(item: WorldItem) -> bool:
+	return item.helper_id == 0 and PutDown.may_lay(player) and _meal_for < 0.0 and _charge < 0.0
+
+
+## Every peer: the hand sets off with it.
+func _lay(item: WorldItem, place: Transform3D) -> void:
+	_laying = item
+	_laying_at = place
+	_laying_for = 0.0
+	_has_touched = false
+	if is_multiplayer_authority() and PutDown.is_low(player, place):
+		(player.get_node(^"%Interactor") as Interactor).bend_to(place.origin, PutDown.KNEEL_SECONDS)
+
+
+## Something is on its way down in the hand.
+func is_laying() -> bool:
+	return _laying != null
+
+
+## Every peer, each frame: it goes to its place, touches down there, and the host lets go of it.
+func _go_on_laying(delta: float) -> void:
+	if _laying == null:
+		return
+	_laying_for += delta
+	if not is_instance_valid(_laying) or held_item() != _laying or player.is_dead or player.carrier != null or _laying_for > LAY_GIVES_UP:
+		_stop_laying()
+		return
+	player.animator.offer(_laying_at, 1.0)
+	if _laying_for < PutDown.seconds_for(_laying):
+		return
+	if not _has_touched:
+		_has_touched = true
+		PutDown.hear(player, _laying, _laying_at)
+		HandFeel.set_down(_laying, player)
+	if multiplayer.is_server() and _is_lay_granted:
+		var item: WorldItem = _laying
+		var place: Transform3D = _laying_at
+		_stop_laying()
+		item.release(place.origin, Vector3.ZERO, place.basis)
+
+
+func _stop_laying() -> void:
+	_laying = null
+	_is_lay_granted = false
+
+
+## Host: the owner lays the thing in their hand down there.
+@rpc("any_peer", "call_local", "reliable")
+func _request_lay(place: Transform3D) -> void:
+	if not _is_from_owner():
+		return
+	var item: WorldItem = held_item()
+	if item == null or item == strap_item() or item.helper_id != 0 or item == _putting_down or _is_lay_granted or not PutDown.is_allowed(player, item, place):
+		_apply_lay_refused.rpc_id(player.get_multiplayer_authority())
+		return
+	_apply_lay.rpc(String(item.get_path()), place)
+	_is_lay_granted = true
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _apply_lay(path: String, place: Transform3D) -> void:
+	var item: WorldItem = _items.get(path)
+	# Its owner's hand is on the way already.
+	if _is_from_host() and item != null and place.is_finite() and _laying != item:
+		_lay(item, place)
+
+
+## The host says no: the hand comes back with it.
+@rpc("any_peer", "call_local", "reliable")
+func _apply_lay_refused() -> void:
+	if _is_from_host():
+		_stop_laying()
 
 
 ## Owner: the thing in the hand goes to the mouth. It is used up with the last bite (ShopService asks the host); until

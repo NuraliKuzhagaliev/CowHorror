@@ -14,6 +14,7 @@ const MOST: int = 20
 const GROUP: StringName = &"item_one_shot"
 ## A thing is taken with the sound of what it is made of: heavy, metal (what lands like metal), soft (food in paper), light.
 const SOFT: Array[StringName] = [&"chocolate", &"kurt", &"matches"]
+const GLASS: Array[StringName] = [&"bottle"]
 
 
 static func stream(sound: String) -> AudioStreamWAV:
@@ -52,6 +53,13 @@ static func weight_of(data: ItemData) -> String:
 	if ItemCatalog.id_of(data) in SOFT:
 		return "soft"
 	return "metal" if data.impact_sound == "hit_metal" else "light"
+
+
+## Which of the laying-down sounds a thing has (WorldSfx "set_...").
+static func touch_of(data: ItemData) -> String:
+	if ItemMatter.is_a_lift(data):
+		return "heavy"
+	return "glass" if ItemCatalog.id_of(data) in GLASS else weight_of(data)
 
 
 ## A sound that goes round until its speaker is stopped. It does not start by itself.

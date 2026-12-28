@@ -211,7 +211,9 @@ func test_a_thing_put_down_leaves_the_palm_as_it_was_held() -> void:
 	_player.inventory.pick_up(can)
 	await wait_seconds(0.6)
 	var eyes: Vector3 = _player.view_transform().origin
-	_player.inventory.put_down()
+	# As while walking: whoever stands lays it down (test_put_down.gd).
+	(_player.get_node(^"Sync") as PlayerSync).gesture(&"put_down")
+	_player.inventory._request_drop.rpc_id(1)
 	while can.state == WorldItem.State.HELD:
 		await wait_physics_frames(1)
 	assert_between(can.global_position.distance_to(eyes), 0.2, 0.9, "from the hand")
