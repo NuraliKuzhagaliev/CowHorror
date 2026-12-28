@@ -11,6 +11,8 @@ const RIGHT: int = RigMeasure.RIGHT
 const LEFT: int = RigMeasure.LEFT
 ## Elbows bend down, out and a little back.
 const ARM_POLE: Vector3 = Vector3(0.55, -1.0, 0.35)
+## With the phone before the face the elbow hangs straight down, out of the picture.
+const READING_POLE: Vector3 = Vector3(0.05, -1.0, -0.15)
 ## A full canister hangs from the hand, the arm straight down, a hand's width out from the thigh (canonical, scale 1).
 const HANG_OFFSET: Vector3 = Vector3(0.07, 0.0, 0.03)
 const HANG_REACH: float = 0.95
@@ -156,6 +158,11 @@ func plan(rig: RigMeasure, skeleton: Skeleton3D) -> void:
 		_aim_hand(side, lit.origin, up)
 
 
+## Which way this arm's elbow points (seen from the body, for the right one).
+func pole(side: int) -> Vector3:
+	return ARM_POLE.lerp(READING_POLE, phone_lift) if side == torch_side() else ARM_POLE
+
+
 func _held_at(hands: bool) -> Vector3:
 	return grip.hand_grip(RIGHT).contact if hands else grip.palm
 
@@ -197,11 +204,11 @@ func _torch_frame(eyes: Transform3D, side: int) -> Transform3D:
 	var frame: Transform3D = HeldPose.palm_frame(eyes, torch_grip, side, tuck_amount)
 	if sway != null:
 		frame = sway.apply(frame, eyes, 1.0 - phone_lift)
-	frame = HandPath.on_the_way(frame, eyes, torch_grip.aims, side, torch_amount, is_own)
 	if phone_lift > 0.0:
 		var at: Vector3 = torch_grip.hand_grip(side).contact
 		var placed: Transform3D = PhonePose.place(eyes, HeldPose.item_from_palm(frame, torch_grip, at), phone_lift, is_own)
-		return Transform3D(placed.basis, placed * at)
+		frame = Transform3D(placed.basis, placed * at)
+	frame = HandPath.on_the_way(frame, eyes, torch_grip.aims, side, torch_amount, is_own)
 	if shake <= 0.0:
 		return frame
 	var time: float = Time.get_ticks_msec() * 0.001
@@ -258,7 +265,9 @@ func place(rig: RigMeasure, skeleton: Skeleton3D, palms: Array[Vector3]) -> void
 			var held: Transform3D = _in_hand(rig, skeleton, shown, side, torch_grip.hand_grip(side)) if rig.has_hands() \
 				else HeldPose.item_from_palm(Transform3D(frame.basis, world_palm[side]), torch_grip, _torch_contact)
 			if phone_lift > 0.0:
-				held = HeldPose.item_from_palm(frame, torch_grip, torch_grip.hand_grip(side).contact)
+				# Before the face it is exactly where it is read; the hand follows.
+				var read: Transform3D = HeldPose.item_from_palm(frame, torch_grip, torch_grip.hand_grip(side).contact)
+				held = held.orthonormalized().interpolate_with(read.orthonormalized(), smoothstep(0.7, 1.0, torch_amount))
 			torch.global_transform = _come_from(side, held)
 	if is_instance_valid(scoop):
 		if not _scoop_palm.is_finite():

@@ -111,7 +111,8 @@ func _physics_process(delta: float) -> void:
 ## What is in the left hand: a pocket light, else the flashlight. A dark one is put away on a bike: that hand is needed.
 func _show_the_left_hand(has_a_bike: bool) -> void:
 	var pocket: PocketLight.Kind = player.pocket_light.kind if player.pocket_light != null else PocketLight.Kind.NONE
-	var has_torch: bool = flashlight.is_in_hand() and (flashlight.is_on or not has_a_bike)
+	var is_looked_at: bool = player.inspect != null and flashlight.item != null and player.inspect.shows(flashlight.item)
+	var has_torch: bool = flashlight.is_in_hand() and (flashlight.is_on or not has_a_bike) and not is_looked_at
 	animator.light_on = (has_torch or pocket != PocketLight.Kind.NONE) and not player.is_dead
 	if animator.light_on:
 		animator.light_kind = PocketLight.IDS[pocket] if pocket != PocketLight.Kind.NONE else flashlight.kind()

@@ -135,6 +135,34 @@ func test_the_clients_flashlight_is_a_torch_in_the_hand_on_the_hosts_screen() ->
 	assert_gt(seen_torch.global_position.distance_to(right_hand_item), 0.2, "the bottle keeps the right hand, the torch the left")
 
 
+func test_a_guests_dead_flashlight_is_thrown_away_on_both_screens() -> void:
+	for side: SubViewport in [_host, _client]:
+		var torch: WorldItem = ITEM_SCENE.instantiate() as WorldItem
+		torch.name = "Torch"
+		torch.data = ItemCatalog.data(ItemCatalog.FLASHLIGHT)
+		side.add_child(torch)
+		torch.global_position = Vector3(6.0, 0.2, 5.0)
+	await wait_seconds(0.2)
+	(_host.get_node(^"Torch") as WorldItem).take(_player(_host, _client_id))
+	await wait_seconds(0.6)
+	var own: Flashlight = _player(_client, _client_id).flashlight
+	var seen: Flashlight = _player(_host, _client_id).flashlight
+	assert_true(own.is_out, "the guest has it in the hand")
+	assert_true(seen.is_out, "the host sees that")
+	own.toggle()
+	await wait_seconds(0.4)
+	assert_true(seen.is_on)
+	assert_true(seen.visible)
+	own.charge = 0.00001
+	await wait_seconds(Flashlight.THROW_AFTER + 0.6)
+	assert_eq((_host.get_node(^"Torch") as WorldItem).state, WorldItem.State.CONSUMED, "the host has used it up")
+	assert_eq((_client.get_node(^"Torch") as WorldItem).state, WorldItem.State.CONSUMED)
+	assert_false(seen.is_in_hand(), "and it is in no hand any more")
+	_player(_client, _client_id).pocket_light.read(true)
+	await wait_seconds(0.8)
+	assert_gt(_player(_host, _client_id).animator.light_amount(ItemCatalog.PHONE), 0.9, "so the phone can be seen there")
+
+
 func test_a_throw_swings_the_arm_then_leaves_the_hand_along_the_look() -> void:
 	await _hold_and_look_up()
 	var host_copy: Player = _player(_host, _client_id)

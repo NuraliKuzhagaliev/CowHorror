@@ -6,7 +6,7 @@ extends RefCounted
 const FOLDER: String = "res://assets/audio/sfx/items/%s.wav"
 ## Sounds with several recordings: name -> how many (name_1 ... name_N).
 const VARIANTS: Dictionary[String, int] = {
-	"lighter_strike": 2, "fl_shake": 3, "hand_out": 3, "hand_in": 3, "take_light": 3, "take_soft": 3, "take_metal": 3, "take_heavy": 2,
+	"lighter_strike": 2, "fl_shake": 3, "hand_out": 3, "hand_in": 2, "take_light": 3, "take_soft": 3, "take_metal": 3, "take_heavy": 2,
 	"eat_bite": 3, "drink_gulp": 3,
 }
 ## A thing is taken with the sound of what it is made of: heavy, metal (what lands like metal), soft (food in paper), light.

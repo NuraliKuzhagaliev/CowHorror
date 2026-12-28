@@ -149,6 +149,10 @@ var _rustled: Array[float] = [1.0, 1.0]
 ## The fear of whoever plays this body (0..1), for their own hands.
 var fear: float = 0.0
 var is_sprinting: bool = false
+## Own body: the phone's angle and the share of the depth the hands were last drawn with, and ticks since then.
+var _drawn: Vector2 = Vector2.INF
+var _drawn_for: int = 0
+const LOOK_AGAIN: int = 12
 var _torch: Node3D
 var _lights: Dictionary[StringName, Node3D] = {}
 ## The phone, when the light in the hand is one.
@@ -274,10 +278,8 @@ func _add_light() -> void:
 			# Lit by the flashlight but no shadow of its own (it would be a black blob in the beam).
 			mesh.layers = OWN_BODY_LAYER
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if _is_own:
-		HeldLook.dress(_torch)
-		if _phone != null:
-			_phone.is_own = true
+	if _is_own and _phone != null:
+		_phone.is_own = true
 
 
 ## Another light comes up only when the last one is out of sight.
@@ -288,6 +290,7 @@ func _change_torch(kind: StringName) -> void:
 	_torch.name = "Kept_%s" % _torch_kind
 	_torch_kind = kind
 	_build_torch()
+	_drawn = Vector2.INF
 
 
 ## False in a seat or a hiding place: the hands hold the bars or the body cowers, and items stay in the pocket.
@@ -614,7 +617,7 @@ func _dress_as_own(item: WorldItem) -> void:
 	_hands.grip = item.hold_grip()
 	if _is_own:
 		_light_as_own(item, true)
-		HeldLook.dress(item)
+	_drawn = Vector2.INF
 
 
 ## What was just taken stays where it lies until the hand is there, then goes with it: into the hand, or past it into the
@@ -671,6 +674,9 @@ func _eat_on(delta: float) -> void:
 	if _meal < 0.0:
 		_hands.at_mouth = move_toward(_hands.at_mouth, 0.0, delta / MouthPose.DOWN)
 		return
+	for bite: float in MouthPose.BITES[_meal_way]:
+		if _meal < bite and _meal + delta >= bite:
+			ItemSounds.play(get_parent() as Node3D, "drink_gulp" if _meal_way == MouthPose.Way.DRINK else "eat_bite", -8.0, 8.0)
 	_meal += delta
 	_hands.at_mouth = MouthPose.amount(_meal_way, _meal)
 	_hands.gulp = MouthPose.gulp(_meal_way, _meal)
@@ -696,11 +702,17 @@ func _rustle(side: int, delta: float) -> void:
 ## How the viewer's own hands and what they hold are drawn (HeldLook): never cut by a wall, except while a hand goes to
 ## something out there; the phone and its arm with their own angle of view.
 func _draw_as_own() -> void:
-	var near: float = lerpf(HeldLook.NEAR, 1.0, _driver.hand_weight())
 	var height: float = float(get_window().size.y) if is_inside_tree() else 0.0
 	phone_angle = PhonePose.angle_at(_hands.phone_lift, _view_angle(), PhonePose.angle_for(height)) if _hands.phone_lift > 0.0 else 0.0
-	OwnBodyLook.show_arms(_own_meshes, phone_angle, near)
-	if _torch != null:
+	var near: float = lerpf(HeldLook.near_for(_hands.item), 1.0, _driver.hand_weight())
+	_drawn_for += 1
+	if _drawn.is_equal_approx(Vector2(phone_angle, near)) and _drawn_for < LOOK_AGAIN:
+		return
+	# Also now and then without a change: a flame or a screen may have been made for the thing meanwhile.
+	_drawn_for = 0
+	_drawn = Vector2(phone_angle, near)
+	OwnBodyLook.show_arms(_own_meshes, phone_angle, near, 0.0 if _human else smoothstep(0.35, 0.95, _hands.phone_lift))
+	if _torch != null and _torch.visible:
 		HeldLook.show(_torch, phone_angle if _phone != null else 0.0, near)
 	if is_instance_valid(_hands.item):
 		HeldLook.show(_hands.item, 0.0, near)

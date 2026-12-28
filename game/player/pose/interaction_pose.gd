@@ -51,7 +51,7 @@ func _process_modification_with_delta(delta: float) -> void:
 			if holding and hands.weight[side] > 0.001:
 				# A gesture (a throw, a reach) takes the hand from the hold for as long as it lasts.
 				var hold_goal: Vector3 = to_skeleton * hands.target[side]
-				var hold_pole: Vector3 = rig.to_skeleton(HeldPose.side_point(HeldHands.ARM_POLE, side))
+				var hold_pole: Vector3 = rig.to_skeleton(HeldPose.side_point(hands.pole(side), side))
 				goal = hold_goal.lerp(goal, weight) if weight > 0.001 else hold_goal
 				pole = hold_pole.lerp(pole, weight) if weight > 0.001 else hold_pole
 				var held_turn: float = hands.oriented[side] * (1.0 - (0.0 if targets.keeps_hold[side] else weight))

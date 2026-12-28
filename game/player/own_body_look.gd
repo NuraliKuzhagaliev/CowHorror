@@ -13,15 +13,16 @@ const AFTER_VARYINGS: String = "varying float clip_w;"
 const AFTER_POSITION: String = "POSITION = placed;"
 const AFTER_ROUGHNESS: String = "ROUGHNESS = roughness;"
 ## The arms belong to what they hold (HeldLook): the left one takes the phone's angle of view, both are drawn before the
-## walls, and the ball leaves the forearms alone. `arm_bones`: for each bind of the skin, x its share in the left arm, y in
-## either arm, z in a forearm or a hand.
+## walls, and the ball leaves the hands alone. `arm_bones`: for each bind of the skin, x its share in the left arm, y in
+## either arm, z in a hand, w in the left arm but for its hand: that much of it (`held_fade`) is not drawn, pixel by
+## pixel (the wide cuff of one hero stands before the phone).
 const BINDS: int = 160
-const ARMS: String = "\n\tvec3 own_arm = vec3(0.0);\n\tfor (int i = 0; i < 4; i++) {\n\t\town_arm += arm_bones[min(BONE_INDICES[i], 159u)] * BONE_WEIGHTS[i];\n\t}\n\tif (!IN_SHADOW_PASS && (CAMERA_VISIBLE_LAYERS & 1048576u) == 0u) {\n\t\tif (held_angle > 0.0) {\n\t\t\tfloat held_zoom = mix(1.0, 1.0 / (tan(radians(held_angle) * 0.5) * abs(PROJECTION_MATRIX[1][1])), own_arm.x);\n\t\t\tPROJECTION_MATRIX[0][0] *= held_zoom;\n\t\t\tPROJECTION_MATRIX[1][1] *= held_zoom;\n\t\t}\n\t\tZ_CLIP_SCALE = mix(1.0, held_near, own_arm.y);\n\t}"
-const DECLARE: String = "\n// Own body: fragments inside this world sphere (xyz centre, w radius; 0 = none) are not drawn.\ninstance uniform vec4 psx_hide_sphere = vec4(0.0);\nvarying vec3 own_world;\nvarying float own_hides;\ninstance uniform float held_angle = 0.0;\ninstance uniform float held_near = 1.0;\nuniform vec3 arm_bones[160];"
-const IN_VERTEX: String = "\n\town_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;\n\town_hides = IN_SHADOW_PASS ? 0.0 : 1.0 - own_arm.z;"
+const ARMS: String = "\n\tvec4 own_arm = vec4(0.0);\n\tfor (int i = 0; i < 4; i++) {\n\t\town_arm += arm_bones[min(BONE_INDICES[i], 159u)] * BONE_WEIGHTS[i];\n\t}\n\tif (!IN_SHADOW_PASS && (CAMERA_VISIBLE_LAYERS & 1048576u) == 0u) {\n\t\tif (held_angle > 0.0) {\n\t\t\tfloat held_zoom = mix(1.0, 1.0 / (tan(radians(held_angle) * 0.5) * abs(PROJECTION_MATRIX[1][1])), own_arm.x);\n\t\t\tPROJECTION_MATRIX[0][0] *= held_zoom;\n\t\t\tPROJECTION_MATRIX[1][1] *= held_zoom;\n\t\t}\n\t\tZ_CLIP_SCALE = mix(1.0, held_near, own_arm.y);\n\t}"
+const DECLARE: String = "\n// Own body: fragments inside this world sphere (xyz centre, w radius; 0 = none) are not drawn.\ninstance uniform vec4 psx_hide_sphere = vec4(0.0);\nvarying vec3 own_world;\nvarying float own_hides;\ninstance uniform float held_angle = 0.0;\ninstance uniform float held_near = 1.0;\nuniform vec4 arm_bones[160];\nvarying float own_sleeve;\ninstance uniform float held_fade = 0.0;"
+const IN_VERTEX: String = "\n\town_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;\n\town_hides = IN_SHADOW_PASS ? 0.0 : 1.0 - own_arm.z;\n\town_sleeve = IN_SHADOW_PASS ? 0.0 : own_arm.w * held_fade;"
 ## A camera that also sees layer 21 (`WHOLE_BODY_LAYER`: a story camcorder filming the viewer) sees the whole body.
 const WHOLE_BODY_LAYER: int = 1 << 20
-const IN_FRAGMENT: String = "\n\tif (own_hides > 0.5 && psx_hide_sphere.w > 0.0 && (CAMERA_VISIBLE_LAYERS & 1048576u) == 0u && distance(own_world, psx_hide_sphere.xyz) < psx_hide_sphere.w) {\n\t\tdiscard;\n\t}"
+const IN_FRAGMENT: String = "\n\tif (own_hides > 0.5 && psx_hide_sphere.w > 0.0 && (CAMERA_VISIBLE_LAYERS & 1048576u) == 0u && distance(own_world, psx_hide_sphere.xyz) < psx_hide_sphere.w) {\n\t\tdiscard;\n\t}\n\tif (own_sleeve > 0.0 && (CAMERA_VISIBLE_LAYERS & 1048576u) == 0u && fract(dot(floor(FRAGCOORD.xy), vec2(0.25, 0.5625)) + 0.03) < own_sleeve) {\n\t\tdiscard;\n\t}"
 
 static var _variant: Shader
 
@@ -56,7 +57,7 @@ static func apply(mesh: MeshInstance3D, rig: RigMeasure = null) -> void:
 	var shader: Shader = variant()
 	if shader == null or mesh.mesh == null:
 		return
-	var arms: PackedVector3Array = _arms_of(mesh, rig)
+	var arms: PackedVector4Array = _arms_of(mesh, rig)
 	for surface: int in mesh.mesh.get_surface_count():
 		var material: ShaderMaterial = mesh.get_active_material(surface) as ShaderMaterial
 		if material == null or material.shader != BASE:
@@ -68,8 +69,8 @@ static func apply(mesh: MeshInstance3D, rig: RigMeasure = null) -> void:
 
 
 ## Which binds of its skin are arms (see ARMS). None without a rig or a skin.
-static func _arms_of(mesh: MeshInstance3D, rig: RigMeasure) -> PackedVector3Array:
-	var arms: PackedVector3Array = PackedVector3Array()
+static func _arms_of(mesh: MeshInstance3D, rig: RigMeasure) -> PackedVector4Array:
+	var arms: PackedVector4Array = PackedVector4Array()
 	arms.resize(BINDS)
 	var skeleton: Skeleton3D = mesh.get_node_or_null(mesh.skeleton) as Skeleton3D
 	if rig == null or mesh.skin == null or skeleton == null:
@@ -78,21 +79,24 @@ static func _arms_of(mesh: MeshInstance3D, rig: RigMeasure) -> PackedVector3Arra
 		var bone: int = mesh.skin.get_bind_bone(bind)
 		if bone < 0:
 			bone = skeleton.find_bone(mesh.skin.get_bind_name(bind))
-		var is_lower: bool = false
+		var is_hand: bool = false
 		while bone >= 0:
-			is_lower = is_lower or rig.forearm.has(bone)
+			is_hand = is_hand or rig.hand.has(bone)
 			if rig.upper_arm.has(bone):
-				arms[bind] = Vector3(1.0 if bone == rig.upper_arm[RigMeasure.LEFT] else 0.0, 1.0, 1.0 if is_lower else 0.0)
+				var left: float = 1.0 if bone == rig.upper_arm[RigMeasure.LEFT] else 0.0
+				arms[bind] = Vector4(left, 1.0, 1.0 if is_hand else 0.0, 0.0 if is_hand else left)
 				break
 			bone = skeleton.get_bone_parent(bone)
 	return arms
 
 
-## The own angle of view of the left arm (degrees, 0 the camera's) and the arms' share of the depth (HeldLook).
-static func show_arms(meshes: Array[GeometryInstance3D], angle: float, near: float) -> void:
+## The own angle of view of the left arm (degrees, 0 the camera's), the arms' share of the depth (HeldLook), and how much
+## of the left sleeve is left out.
+static func show_arms(meshes: Array[GeometryInstance3D], angle: float, near: float, fade: float) -> void:
 	for mesh: GeometryInstance3D in meshes:
 		mesh.set_instance_shader_parameter(&"held_angle", angle)
 		mesh.set_instance_shader_parameter(&"held_near", near)
+		mesh.set_instance_shader_parameter(&"held_fade", fade)
 
 
 ## Parts of these meshes inside a world sphere are not drawn (their shadow is). A radius of 0 hides nothing.

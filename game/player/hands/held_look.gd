@@ -13,7 +13,8 @@ const START: String = "void vertex() {"
 const DECLARE: String = "// Held by the viewer: its own angle of view (degrees, 0 the camera's) and its share of the depth.\ninstance uniform float held_angle = 0.0;\ninstance uniform float held_near = 1.0;\n"
 ## A story camcorder that films the viewer (OwnBodyLook.WHOLE_BODY_LAYER) sees everything as it is.
 const IN_VERTEX: String = "\n\tif (!IN_SHADOW_PASS && (CAMERA_VISIBLE_LAYERS & 1048576u) == 0u) {\n\t\tif (held_angle > 0.0) {\n\t\t\tfloat held_zoom = 1.0 / (tan(radians(held_angle) * 0.5) * abs(PROJECTION_MATRIX[1][1]));\n\t\t\tPROJECTION_MATRIX[0][0] *= held_zoom;\n\t\t\tPROJECTION_MATRIX[1][1] *= held_zoom;\n\t\t}\n\t\tZ_CLIP_SCALE = held_near;\n\t}"
-const DRESSED: StringName = &"held_look"
+## Marks a material that was copied for the one thing it is on.
+const OWN: StringName = &"held_look"
 
 static var _variants: Dictionary[Shader, Shader] = {}
 
@@ -33,68 +34,78 @@ static func variant(shader: Shader) -> Shader:
 	return _variants[shader]
 
 
-## Every surface under `node` can be drawn so from now on (once is enough).
-static func dress(node: Node3D) -> void:
-	for mesh: GeometryInstance3D in _meshes(node):
-		if mesh.has_meta(DRESSED):
-			continue
-		mesh.set_meta(DRESSED, true)
-		if mesh.material_override != null:
-			mesh.material_override = _dressed(mesh.material_override)
-			continue
-		var solid: MeshInstance3D = mesh as MeshInstance3D
-		if solid == null or solid.mesh == null:
-			continue
-		for surface: int in solid.mesh.get_surface_count():
-			var material: Material = solid.get_active_material(surface)
-			if material != null:
-				solid.set_surface_override_material(surface, _dressed(material))
+## Text on a thing (Label3D) takes no material of ours: with such a thing the hands stay at their real depth, or the text
+## would be behind what it is written on.
+static func near_for(node: Node3D) -> float:
+	return 1.0 if is_instance_valid(node) and not node.find_children("*", "Label3D", true, false).is_empty() else NEAR
 
 
-## `angle` 0: the camera's own. `near` 1: like anything in the world.
+## Draws everything under `node` so. `angle` 0: the camera's own. `near` 1: like anything in the world.
 static func show(node: Node3D, angle: float, near: float) -> void:
-	for mesh: GeometryInstance3D in _meshes(node):
-		if not mesh.has_meta(DRESSED):
-			continue
+	if not is_instance_valid(node):
+		return
+	for child: Node in node.find_children("*", "GeometryInstance3D", true, false):
+		var mesh: GeometryInstance3D = child as GeometryInstance3D
+		_dress(mesh)
 		mesh.set_instance_shader_parameter(&"held_angle", angle)
 		mesh.set_instance_shader_parameter(&"held_near", near)
-		var plain: BaseMaterial3D = mesh.material_override as BaseMaterial3D
-		if plain != null:
-			_show_plain(plain, angle, near)
-		var solid: MeshInstance3D = mesh as MeshInstance3D
-		for surface: int in solid.get_surface_override_material_count() if solid != null else 0:
-			plain = solid.get_surface_override_material(surface) as BaseMaterial3D
-			if plain != null:
-				_show_plain(plain, angle, near)
+		for plain: BaseMaterial3D in _plain_ones(mesh):
+			plain.z_clip_scale = near
+			plain.fov_override = angle if angle > 0.0 else Settings.field_of_view
 
 
-static func _show_plain(material: BaseMaterial3D, angle: float, near: float) -> void:
-	material.z_clip_scale = near
-	material.fov_override = angle if angle > 0.0 else Settings.field_of_view
+static func _dress(mesh: GeometryInstance3D) -> void:
+	if mesh.material_override != null:
+		# A material that its look goes on setting (a screen, a flame, a lamp): changed in place, it is this thing's own.
+		var own: ShaderMaterial = mesh.material_override as ShaderMaterial
+		if own != null:
+			_give_variant(own)
+		else:
+			_open(mesh.material_override as BaseMaterial3D)
+		return
+	var solid: MeshInstance3D = mesh as MeshInstance3D
+	if solid == null or solid.mesh == null:
+		var burst: CPUParticles3D = mesh as CPUParticles3D
+		if burst != null and burst.mesh is PrimitiveMesh:
+			_open((burst.mesh as PrimitiveMesh).material as BaseMaterial3D)
+		return
+	for surface: int in solid.mesh.get_surface_count():
+		if solid.get_surface_override_material(surface) != null and solid.get_surface_override_material(surface).has_meta(OWN):
+			continue
+		# The model's materials belong to everything made from it.
+		var material: Material = solid.get_active_material(surface)
+		if material == null:
+			continue
+		material = material.duplicate() as Material
+		material.set_meta(OWN, true)
+		if material is ShaderMaterial:
+			_give_variant(material as ShaderMaterial)
+		else:
+			_open(material as BaseMaterial3D)
+		solid.set_surface_override_material(surface, material)
 
 
-## A material in use elsewhere too is copied; one that its look goes on setting (a screen, a flame) is changed in place.
-static func _dressed(material: Material) -> Material:
-	var own: ShaderMaterial = material as ShaderMaterial
-	if own != null:
-		if own.shader == null or own.shader.get_mode() != Shader.MODE_SPATIAL:
-			return material
-		if own.shader == PsxMaterial.SHADER:
-			own = own.duplicate() as ShaderMaterial
-		own.shader = variant(own.shader)
-		return own
-	var plain: BaseMaterial3D = material as BaseMaterial3D
-	if plain == null:
-		return material
-	plain.use_z_clip_scale = true
-	plain.use_fov_override = true
-	return plain
+static func _give_variant(material: ShaderMaterial) -> void:
+	if material.shader == null or material.shader.get_mode() != Shader.MODE_SPATIAL or _variants.values().has(material.shader):
+		return
+	material.shader = variant(material.shader)
 
 
-static func _meshes(node: Node3D) -> Array[GeometryInstance3D]:
-	var found: Array[GeometryInstance3D] = []
-	if not is_instance_valid(node):
-		return found
-	for child: Node in node.find_children("*", "GeometryInstance3D", true, false):
-		found.append(child as GeometryInstance3D)
+static func _open(material: BaseMaterial3D) -> void:
+	if material != null and not material.use_z_clip_scale:
+		material.use_z_clip_scale = true
+		material.use_fov_override = true
+
+
+static func _plain_ones(mesh: GeometryInstance3D) -> Array[BaseMaterial3D]:
+	var found: Array[BaseMaterial3D] = []
+	if mesh.material_override is BaseMaterial3D:
+		found.append(mesh.material_override as BaseMaterial3D)
+	var solid: MeshInstance3D = mesh as MeshInstance3D
+	for surface: int in solid.get_surface_override_material_count() if solid != null else 0:
+		if solid.get_surface_override_material(surface) is BaseMaterial3D:
+			found.append(solid.get_surface_override_material(surface) as BaseMaterial3D)
+	var burst: CPUParticles3D = mesh as CPUParticles3D
+	if burst != null and burst.mesh is PrimitiveMesh and (burst.mesh as PrimitiveMesh).material is BaseMaterial3D:
+		found.append((burst.mesh as PrimitiveMesh).material as BaseMaterial3D)
 	return found

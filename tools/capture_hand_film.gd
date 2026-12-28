@@ -1,7 +1,7 @@
 extends Node3D
 ## What comes into the hands and goes out of them, frame by frame, with the real keys: a filmstrip per case, the owner's
 ## view (or, with "side", a look from outside). For before/after comparisons of the hands. Not shipped.
-## godot --path . --fixed-fps 30 --resolution 1280x720 res://tools/capture_hand_film.tscn -- OUT_PREFIX own|side [case ...]
+## godot --path . --fixed-fps 30 --resolution 1280x720 res://tools/capture_hand_film.tscn -- OUT_PREFIX own|side [hero=0..3] [case ...]
 
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 const ITEM: PackedScene = preload("res://game/items/world_item.tscn")
@@ -21,18 +21,37 @@ const CASES: Dictionary[String, Array] = {
 	"bottle": [["water"], [0.2, "slot_1"], [1.2, "slot_1"]],
 	"bottle_f_q": [["water", "flashlight"], [0.1, "slot_1"], [0.6, "flashlight"], [1.2, "phone"]],
 	"drop": [["water"], [0.1, "slot_1"], [0.9, "drop_item"]],
+	"take": [[], [0.2, "interact"]],
+	"take_torch": [[], [0.2, "interact"], [1.1, "flashlight"]],
+	"take_full": [["water", "flashlight"], [0.2, "interact"]],
+	"drink": [["water"], [0.1, "throw_item"]],
+	"eat": [["chocolate"], [0.1, "throw_item"]],
+	"wheel": [[], [0.2, "interact"], [1.4, "drop_item"]],
 }
+## What lies on the table in front of the player.
+const ON_TABLE: Dictionary[String, String] = {"take": "energy_drink", "take_torch": "flashlight_yellow", "take_full": "tape", "wheel": "pickup_battery"}
 
 var _player: Player
+var _hero: int = 0
+var _on_table: String = ""
 
 
 func _ready() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	_build_stage()
+	ItemTools.register_defaults()
+	var shop: ShopService = ShopService.new()
+	shop.name = "Shop"
+	shop.set_process(false)
+	add_child(shop)
 	var names: PackedStringArray = args.slice(2)
 	if names.is_empty():
 		names = PackedStringArray(CASES.keys())
 	for case_name: String in names:
+		if case_name.begins_with("hero="):
+			_hero = int(case_name.trim_prefix("hero="))
+			continue
+		_on_table = ON_TABLE.get(case_name, "")
 		await _film(args[0] + case_name + ("_side" if args[1] == "side" else ""), CASES[case_name], args[1] == "side")
 	get_tree().quit()
 
@@ -40,7 +59,7 @@ func _ready() -> void:
 func _film(path: String, plan: Array, from_side: bool) -> void:
 	_player = PLAYER.instantiate() as Player
 	_player.name = "1"
-	_player.character = 0
+	_player.character = _hero
 	add_child(_player)
 	var things: Array[WorldItem] = []
 	for id: String in plan[0]:
@@ -57,6 +76,16 @@ func _film(path: String, plan: Array, from_side: bool) -> void:
 		await _wait(6)
 		_player.inventory.pick_up(item)
 		await _wait(4)
+	if _on_table != "":
+		var lies: WorldItem = ITEM.instantiate() as WorldItem
+		lies.data = load("res://game/items/data/%s.tres" % _on_table) as ItemData
+		lies.name = "Lies"
+		add_child(lies)
+		var is_big: bool = lies.data.is_heavy
+		lies.global_position = Vector3(0.0, 0.3 if is_big else 1.12, -0.95 if is_big else -0.75)
+		lies.freeze = true
+		things.append(lies)
+		_player.set_pitch(-0.94 if is_big else -0.56)
 	await _wait(30)
 	var camera: Camera3D = null
 	if from_side:

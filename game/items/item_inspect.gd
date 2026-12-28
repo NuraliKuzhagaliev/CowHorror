@@ -119,7 +119,7 @@ func open_item(item: WorldItem) -> void:
 	_seen[item.data.resource_path] = true
 	if item.data.is_heavy or item.data.two_person:
 		return
-	open_model(item.look_copy(), item.data.text_key, item if item.data.is_lore else null, item.look_place() if item.visible else Transform3D(Basis.IDENTITY, Vector3.INF))
+	open_model(item.look_copy(), item.data.text_key, item if item.data.is_lore else null, item.look_place())
 	if not item.data.is_lore:
 		_item = item
 
@@ -224,11 +224,11 @@ func _process(delta: float) -> void:
 	if _going_left <= 0.0 or not is_instance_valid(_going_to) or not _going_to.is_inside_tree():
 		_be_gone()
 		return
-	_going.transform = _going_from.interpolate_with(_holder_for_going(), smoothstep(0.0, 1.0, 1.0 - _going_left))
-
-
-func _holder_for_going() -> Transform3D:
-	return global_transform.affine_inverse() * _going_to.look_place() * _way_of(_going_model).affine_inverse()
+	var home: Transform3D = _going_to.look_place()
+	if not home.origin.is_finite():
+		# It is in no hand yet: down and out of the picture.
+		home = global_transform * Transform3D(Basis.IDENTITY, Vector3(0.1 if _going_to.data.tool != ItemData.Tool.TORCH else -0.1, -0.5, -0.35))
+	_going.transform = _going_from.interpolate_with(_holder_for(_going_model, home), smoothstep(0.0, 1.0, 1.0 - _going_left))
 
 
 ## How far from the eye a thing of this size is held.
@@ -256,6 +256,8 @@ func _physics_process(delta: float) -> void:
 	if not is_open():
 		if InputMap.has_action(ACTION) and Input.is_action_just_pressed(ACTION) and _is_free() and not NotebookPanel.blocks_interaction():
 			var held: WorldItem = player.inventory.held_item()
+			if held == null and player.flashlight.is_out:
+				held = player.flashlight.item
 			if held != null:
 				open_item(held)
 		return

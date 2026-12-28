@@ -160,7 +160,7 @@ func needs_shaking() -> bool:
 func toggle() -> void:
 	if locked_off or _player.is_dead:
 		return
-	if is_on or _next_click == 1:
+	if (is_on and _next_click < 0) or _next_click == 1:
 		click(false)
 		return
 	if has_no_hand():
@@ -237,7 +237,7 @@ func _mind_the_hand() -> void:
 ## Owner: this carried flashlight is the one that shines from now on.
 func use(torch: WorldItem) -> void:
 	if torch != item:
-		_apply_item.rpc(torch.get_path())
+		_apply_item.rpc(get_path_to(torch))
 	charge = torch.charge
 
 
@@ -247,7 +247,7 @@ func _tell_newcomer(peer_id: int) -> void:
 		return
 	await get_tree().create_timer(NEWCOMER_SECONDS).timeout
 	if is_inside_tree() and item != null and multiplayer.get_peers().has(peer_id):
-		_apply_item.rpc_id(peer_id, item.get_path())
+		_apply_item.rpc_id(peer_id, get_path_to(item))
 		if contact.is_sinking:
 			_apply_sinking.rpc_id(peer_id, true)
 

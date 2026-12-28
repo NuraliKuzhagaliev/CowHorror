@@ -610,9 +610,13 @@ func _build_look() -> void:
 		_set_prompt("PROMPT_INSPECT")
 
 
-## Where the model is drawn (world).
+## Where the model is drawn (world): a flashlight in the left hand is shown by that hand's own model. Not finite: nowhere.
 func look_place() -> Transform3D:
-	return _look.global_transform
+	var carrier: Player = _holder() if state == State.HELD else null
+	var light: Node3D = carrier.animator.light_model(ItemCatalog.id_of(data)) if carrier != null and data.tool == ItemData.Tool.TORCH else null
+	if light != null and light.visible:
+		return light.global_transform * _look.transform
+	return _look.global_transform if visible else Transform3D(Basis.IDENTITY, Vector3.INF)
 
 
 ## A copy of the model without its rim, for looking it over (ItemInspect).
