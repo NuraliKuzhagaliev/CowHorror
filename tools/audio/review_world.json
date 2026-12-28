@@ -1,0 +1,266 @@
+{
+ "title": "Звуки предметов",
+ "note": "Громкость такая же, как в игре относительно друг друга. Лучше в наушниках. Оцените то, что режет ухо или, наоборот, нравится, потом нажмите «Скопировать ответ» и вставьте его в чат. Остальное можно пропустить.",
+ "groups": [
+  {
+   "name": "Стеклянная дверь магазина",
+   "when": "Открылась и закрылась",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/world/glass_door_open_1.wav",
+    "assets/audio/sfx/world/glass_door_open_2.wav",
+    "assets/audio/sfx/world/glass_door_shut_1.wav",
+    "assets/audio/sfx/world/glass_door_shut_2.wav"
+   ]
+  },
+  {
+   "name": "Колокольчик над дверью",
+   "when": "Кто-то вошёл в магазин",
+   "db": -6,
+   "files": [
+    "assets/audio/sfx/world/shop_bell_1.wav"
+   ]
+  },
+  {
+   "name": "Звонок на прилавке",
+   "when": "Рука хлопает по звонку",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/world/counter_bell_1.wav"
+   ]
+  },
+  {
+   "name": "Товар на прилавок",
+   "when": "Вещи по одной ложатся у кассы",
+   "db": -6,
+   "files": [
+    "assets/audio/sfx/world/goods_down_1.wav",
+    "assets/audio/sfx/world/goods_down_2.wav"
+   ]
+  },
+  {
+   "name": "Купюра и касса",
+   "when": "Отдали деньги, ящик кассы выехал и закрылся",
+   "db": -2,
+   "files": [
+    "assets/audio/sfx/world/banknote_1.wav",
+    "assets/audio/sfx/world/banknote_2.wav",
+    "assets/audio/sfx/world/till_drawer_1.wav",
+    "assets/audio/sfx/world/till_shut_1.wav"
+   ]
+  },
+  {
+   "name": "Холодильник и морозильник",
+   "when": "Дверца и крышка",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/world/fridge_open_1.wav",
+    "assets/audio/sfx/world/fridge_open_2.wav",
+    "assets/audio/sfx/world/fridge_shut_1.wav",
+    "assets/audio/sfx/world/fridge_shut_2.wav",
+    "assets/audio/sfx/world/freezer_open_1.wav"
+   ]
+  },
+  {
+   "name": "Автомат с газировкой",
+   "when": "Удар по автомату, внутри что-то падает",
+   "db": -1,
+   "files": [
+    "assets/audio/sfx/world/machine_kick_1.wav",
+    "assets/audio/sfx/world/machine_drop_1.wav",
+    "assets/audio/sfx/world/machine_drop_2.wav"
+   ]
+  },
+  {
+   "name": "Колонка",
+   "when": "Пистолет сняли, он сухой, повесили обратно",
+   "db": -2,
+   "files": [
+    "assets/audio/sfx/world/nozzle_lift_1.wav",
+    "assets/audio/sfx/world/nozzle_dry_1.wav",
+    "assets/audio/sfx/world/nozzle_dry_2.wav",
+    "assets/audio/sfx/world/nozzle_hang_1.wav"
+   ]
+  },
+  {
+   "name": "Кран в туалете",
+   "when": "Вода побежала",
+   "db": -4,
+   "files": [
+    "assets/audio/sfx/world/tap_run_1.wav"
+   ]
+  },
+  {
+   "name": "Собака",
+   "when": "Трясут банку, собака ест, радуется",
+   "db": -5,
+   "files": [
+    "assets/audio/sfx/world/tin_shake_1.wav",
+    "assets/audio/sfx/world/dog_eat_1.wav",
+    "assets/audio/sfx/world/dog_eat_2.wav",
+    "assets/audio/sfx/world/dog_happy_1.wav"
+   ]
+  },
+  {
+   "name": "Велосипед",
+   "when": "Садятся на велосипед и слезают",
+   "db": -6,
+   "files": [
+    "assets/audio/sfx/world/bike_stand_1.wav",
+    "assets/audio/sfx/world/bike_stand_2.wav"
+   ]
+  },
+  {
+   "name": "Залезть в укрытие",
+   "when": "Одежда о доски и сено",
+   "db": -6,
+   "files": [
+    "assets/audio/sfx/world/body_cloth_1.wav",
+    "assets/audio/sfx/world/body_hay_1.wav"
+   ]
+  },
+  {
+   "name": "Камера Армана",
+   "when": "Её поднимают из травы",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/world/grass_pick_1.wav"
+   ]
+  },
+  {
+   "name": "Шкафы и тумбы",
+   "when": "Дверцы",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/world/cupboard_open_1.wav",
+    "assets/audio/sfx/world/cupboard_open_2.wav",
+    "assets/audio/sfx/world/cupboard_open_3.wav",
+    "assets/audio/sfx/world/cupboard_shut_1.wav",
+    "assets/audio/sfx/world/cupboard_shut_2.wav",
+    "assets/audio/sfx/world/cupboard_shut_3.wav",
+    "assets/audio/sfx/world/locker_open_1.wav",
+    "assets/audio/sfx/world/locker_open_2.wav",
+    "assets/audio/sfx/world/locker_shut_1.wav",
+    "assets/audio/sfx/world/locker_shut_2.wav"
+   ]
+  },
+  {
+   "name": "Ящики",
+   "when": "Выехал, дошёл до упора",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/world/drawer_slide_1.wav",
+    "assets/audio/sfx/world/drawer_slide_2.wav",
+    "assets/audio/sfx/world/drawer_slide_3.wav",
+    "assets/audio/sfx/world/drawer_stop_1.wav",
+    "assets/audio/sfx/world/drawer_stop_2.wav",
+    "assets/audio/sfx/world/drawer_stop_3.wav"
+   ]
+  },
+  {
+   "name": "Сундук",
+   "when": "Крышка",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/world/chest_open_1.wav",
+    "assets/audio/sfx/world/chest_open_2.wav",
+    "assets/audio/sfx/world/chest_shut_1.wav",
+    "assets/audio/sfx/world/chest_shut_2.wav"
+   ]
+  },
+  {
+   "name": "Дверь упёрлась в человека",
+   "when": "За дверью кто-то стоит",
+   "db": -6,
+   "files": [
+    "assets/audio/sfx/world/body_thud_1.wav",
+    "assets/audio/sfx/world/body_thud_2.wav"
+   ]
+  },
+  {
+   "name": "Брезент",
+   "when": "Стянули с пикапа, упал",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/world/tarp_pull_1.wav",
+    "assets/audio/sfx/world/tarp_pull_2.wav",
+    "assets/audio/sfx/world/tarp_fall_1.wav"
+   ]
+  },
+  {
+   "name": "Домкрат",
+   "when": "Качают, потом опускают",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/world/jack_stroke_1.wav",
+    "assets/audio/sfx/world/jack_stroke_2.wav",
+    "assets/audio/sfx/world/jack_stroke_3.wav",
+    "assets/audio/sfx/world/jack_hiss_1.wav"
+   ]
+  },
+  {
+   "name": "Колесо",
+   "when": "Надели, закрутили гайки",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/world/wheel_set_1.wav",
+    "assets/audio/sfx/world/nut_turn_1.wav",
+    "assets/audio/sfx/world/nut_turn_2.wav",
+    "assets/audio/sfx/world/nut_turn_3.wav",
+    "assets/audio/sfx/world/nut_turn_4.wav"
+   ]
+  },
+  {
+   "name": "Аккумулятор",
+   "when": "Поставили, затянули клеммы",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/world/battery_set_1.wav",
+    "assets/audio/sfx/world/battery_clamp_1.wav",
+    "assets/audio/sfx/world/battery_clamp_2.wav"
+   ]
+  },
+  {
+   "name": "Ремень и ключ",
+   "when": "Натягивают ремень, вставили ключ, открутили крышку бака",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/world/belt_stretch_1.wav",
+    "assets/audio/sfx/world/belt_stretch_2.wav",
+    "assets/audio/sfx/world/belt_stretch_3.wav",
+    "assets/audio/sfx/world/key_in_1.wav",
+    "assets/audio/sfx/world/cap_unscrew_1.wav"
+   ]
+  },
+  {
+   "name": "Клетка",
+   "when": "Засов скребёт, лязгнул, дверь качнулась",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/world/bolt_scrape_1.wav",
+    "assets/audio/sfx/world/bolt_scrape_2.wav",
+    "assets/audio/sfx/world/bolt_scrape_3.wav",
+    "assets/audio/sfx/world/bolt_clank_1.wav",
+    "assets/audio/sfx/world/cage_swing_1.wav",
+    "assets/audio/sfx/world/cage_swing_2.wav"
+   ]
+  },
+  {
+   "name": "Решётка в подвале",
+   "when": "Её отгибают",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/world/grate_screech_1.wav",
+    "assets/audio/sfx/world/grate_screech_2.wav"
+   ]
+  },
+  {
+   "name": "Ключ с пояса фермера",
+   "when": "Связку сорвали",
+   "db": -8,
+   "files": [
+    "assets/audio/sfx/world/belt_snap_1.wav"
+   ]
+  }
+ ]
+}
