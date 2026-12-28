@@ -13,7 +13,11 @@ const SURFACE_FACTOR: Dictionary[StringName, float] = {
 	&"concrete": 1.0, &"metal": 1.5, &"gravel": 1.3, &"wood": 1.1, &"grass": 0.7, &"hay": 0.6,
 	&"water": 1.4,
 }
-const DEFAULT_SURFACE: StringName = &"concrete"
+## A loose board under a step: how far the monsters hear it (metres) and its level (dB).
+const CREAKS: Dictionary[Gait, Vector2] = {
+	Gait.CROUCH: Vector2(StepSurface.CREAK_CROUCHED, -9.0), Gait.WALK: Vector2(StepSurface.CREAK_WALKING, -3.0),
+	Gait.SPRINT: Vector2(StepSurface.CREAK_RUNNING, 1.0),
+}
 const LANDING_RADIUS: float = 6.0
 const FALL_RADIUS: float = 8.0
 const FALL_HEIGHT: float = 2.0
@@ -40,7 +44,8 @@ var _last: Vector3 = Vector3.INF
 var _peak: float = 0.0
 var _was_grounded: bool = true
 ## What the shoes are on, and for how long already the owner says that the body stands.
-var _under: StringName = DEFAULT_SURFACE
+var _under: StringName = StepSurface.DEFAULT
+var _under_at: Vector3 = Vector3.ZERO
 var _stood_for: float = 0.0
 var _last_variant: Dictionary[StringName, int] = {}
 ## Two players taking turns: a quick step starts on the other one, so the last step rings out instead of being cut
@@ -55,7 +60,7 @@ var _breath: BreathNoise = BreathNoise.new()
 
 
 static func step_radius(gait: Gait, surface: StringName) -> float:
-	return RADIUS[gait] * SURFACE_FACTOR.get(surface, 1.0)
+	return RADIUS[gait] * SURFACE_FACTOR.get(StepSurface.sound(surface), 1.0)
 
 
 func _ready() -> void:
@@ -94,7 +99,8 @@ func _physics_process(delta: float) -> void:
 		_was_grounded = false
 		return
 	if not ground.is_empty():
-		_under = _surface(ground["collider"] as Node)
+		_under = StepSurface.under(ground)
+		_under_at = ground["position"] as Vector3
 	if not _was_grounded:
 		_was_grounded = true
 		var drop: float = _peak - here.y
@@ -155,6 +161,15 @@ func _on_foot_down(_side: int, is_soft: bool) -> void:
 		_step(surface, 0.0, NoiseSystem.Kind.FOOTSTEP, minf(level, FootstepBank.GAIT_DB[Gait.WALK]) + FootstepBank.SCUFF_DB, 1.0, FootstepBank.REACH[Gait.CROUCH])
 		return
 	_step(surface, step_radius(gait, surface), NoiseSystem.Kind.FOOTSTEP, level, 1.0, FootstepBank.REACH[gait])
+	if StepSurface.is_loose_board(_under, _under_at):
+		_creak(gait)
+
+
+## A loose board under the shoe: it groans, further than the step itself, and next time again.
+func _creak(gait: Gait) -> void:
+	var how: Vector2 = CREAKS[gait]
+	WorldSfx.play_at(player, "board_creak", _under_at, how.y + (FootstepBank.OWN_DB * 0.5 if player.is_multiplayer_authority() else 0.0), 1.0, how.x * 1.6)
+	NoiseSystem.report(_under_at, how.x, NoiseSystem.Kind.CREAK, player.get_multiplayer_authority())
 
 
 ## Out of breath, a player pants: the host hears it from the owner's replicated state.
@@ -197,22 +212,16 @@ func _ground() -> Dictionary:
 	return player.get_world_3d().direct_space_state.intersect_ray(ray)
 
 
-## Floors say what they are made of with a "surface" metadata value.
-func _surface(floor_node: Node) -> StringName:
-	if floor_node == null or not floor_node.has_meta(&"surface"):
-		return DEFAULT_SURFACE
-	var surface: StringName = floor_node.get_meta(&"surface")
-	return surface if SURFACE_FACTOR.has(surface) else DEFAULT_SURFACE
-
-
-func _step(surface: StringName, radius: float, kind: NoiseSystem.Kind, level_db: float, pitch: float, reach: float) -> void:
+## `kind` is the floor (StepSurface).
+func _step(kind_of_floor: StringName, radius: float, kind: NoiseSystem.Kind, level_db: float, pitch: float, reach: float) -> void:
+	var surface: StringName = StepSurface.sound(kind_of_floor)
 	var previous: int = _last_variant[surface] if _last_variant.has(surface) else 0
 	var variant: int = FootstepBank.pick(FootstepBank.VARIANTS, previous, randf())
 	_last_variant[surface] = variant
 	var speaker: AudioStreamPlayer3D = _speakers[_next_speaker]
 	_next_speaker = (_next_speaker + 1) % _speakers.size()
 	speaker.stream = FootstepBank.stream(surface, variant)
-	speaker.pitch_scale = pitch * FootstepBank.pitch(randf_range(-1.0, 1.0))
+	speaker.pitch_scale = pitch * StepSurface.pitch(kind_of_floor) * FootstepBank.pitch(randf_range(-1.0, 1.0))
 	speaker.volume_db = level_db
 	speaker.max_distance = reach
 	speaker.global_position = player.global_position

@@ -14,7 +14,7 @@ const GAIT_DB: Dictionary[FootstepEmitter.Gait, float] = {
 	FootstepEmitter.Gait.CROUCH: -9.0, FootstepEmitter.Gait.WALK: -2.0, FootstepEmitter.Gait.SPRINT: 2.0,
 }
 ## Your own feet are close to your ears and always there: keep them in the background.
-const OWN_DB: float = -9.0
+const OWN_DB: float = -7.0
 ## A landing (a drop of LANDING_HEIGHT or more) and a fall (more than FALL_HEIGHT) hit harder.
 const LANDING_DB: float = 2.0
 const FALL_DB: float = 5.0

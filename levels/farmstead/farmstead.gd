@@ -160,6 +160,7 @@ func _ready() -> void:
 		"pickup": pickup, "hunters": hunters, "cages": cages, "carry": carry, "walk": walk, "heads": heads, "crows": crows, "gate": gate,
 		"garage_gate": garage_gate, "finale": finale,
 	})
+	StepLines.create(self, narrator, hunters.farmer)
 	under = FarmUnderground.create(self, farm, story, {"pickup": pickup, "hunters": hunters, "cages": cages, "carry": carry})
 	_build_first_checkpoint()
 	FarmGapRule.create(self)
@@ -190,6 +191,7 @@ func _build_slabs() -> void:
 	for slab: Rect2 in slabs(SLAB_AREA, WAYS_DOWN):
 		_add_slab(body, slab, SLAB_TOP)
 	add_child(body)
+	StepSurface.mark(body, StepSurface.MAP, StepSurface.FARM_GRID)
 	var heights: PackedFloat32Array = FarmsteadKit.pinhole_heights(farm, SLAB_TOP)
 	for index: int in FarmsteadKit.PINHOLES.size():
 		var hole: Vector2 = FarmsteadKit.PINHOLES[index]
@@ -241,6 +243,7 @@ static func _around(area: Rect2, hole: Rect2) -> Array[Rect2]:
 func _build_door_step() -> void:
 	var body: StaticBody3D = StaticBody3D.new()
 	body.name = "DoorStep"
+	StepSurface.mark(body, &"wood")
 	farm.add_child(body)
 	for step: AABB in DOOR_STEPS:
 		_add_box(body, step)

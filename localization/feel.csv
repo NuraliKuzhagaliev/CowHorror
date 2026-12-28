@@ -1,2 +1,7 @@
 keys,en,ru
 FEEL_FILE,feel,feel
+GAIT_BOARD,That board creaks. Remember it.,Эта доска скрипит. Запомни.
+GAIT_BOARD_S,That board creaks. I'll remember.,Эта доска скрипит. Запомню.
+GAIT_CAUGHT,Something's got my jacket.,Меня что-то держит за куртку.
+GAIT_FENCE,It's the fence. Just the fence.,Это забор. Просто забор.
+MSG_GAIT_FENCE,"Ease back to unhook, or keep pulling and tear it.","Подайся назад, чтобы отцепиться, или тяни дальше и порви."

@@ -168,7 +168,11 @@ func _on_step(at: Vector3, running: float) -> void:
 		_scratch(at, index)
 		return
 	_last_step = FootstepBank.pick(FootstepBank.VARIANTS, _last_step, randf())
-	_put(_feet[index], FootstepBank.stream(_ground(at), _last_step), at, Vector2(how.x * 0.7, how.y - 2.0), randf_range(0.62, 0.72))
+	var ground: StringName = _ground(at)
+	_put(_feet[index], FootstepBank.stream(StepSurface.sound(ground), _last_step), at, Vector2(how.x * 0.7, how.y - 2.0), randf_range(0.62, 0.72))
+	if StepSurface.is_loose_board(ground, at):
+		WorldSfx.play_at(self, "board_creak", at, how.y + 1.0, 0.78, how.x)
+		heard.append("creak")
 	_put(_thuds[index], load(FOLDER % ("stomp_%d" % randi_range(1, 3))) as AudioStream, at, how, randf_range(0.85, 1.0))
 	if _steps % SQUEAK_EVERY == 0:
 		_lantern.stream = load(FOLDER % "squeak") as AudioStream
@@ -196,8 +200,7 @@ func _put(speaker: AudioStreamPlayer3D, stream: AudioStream, at: Vector3, how: V
 func _ground(at: Vector3) -> StringName:
 	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.6, at + Vector3.DOWN * 0.6, 1, [farmer.get_rid()])
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(ray)
-	var floor_body: Node = hit.get("collider") as Node
-	return floor_body.get_meta(&"surface") if floor_body != null and floor_body.has_meta(&"surface") else &"gravel"
+	return StepSurface.under(hit) if not hit.is_empty() else &"gravel"
 
 
 ## The lamps of the farm near him: each remembers the light it had.
