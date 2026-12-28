@@ -12,24 +12,36 @@ signal changed
 const ACTION: StringName = &"inspect"
 ## The model gets this share of the picture's height, within these distances from the eye (m).
 const FILL: float = 0.42
-const NEAR: float = 0.16
+const NEAR: float = 0.24
 const FAR: float = 0.95
 ## The label is read from here on (the cosine between it and the line to the eye).
 const READ_FROM: float = 0.7
 ## How far a thing is turned away from its label at first: something to turn for. A note begins almost readable.
 const FIRST_TURN: float = 1.7
 const FIRST_TURN_LORE: float = 0.35
+## Without a label it lies as it fell into the hand: something flat (its thinnest side over the middle one) on the palm, its
+## length this way across the picture; anything else stands there, turned a little.
+const FLAT: float = 0.62
+const LIES_ALONG: Vector3 = Vector3(0.80, 0.55, 0.0)
+const STANDS_TURNED: float = 0.5
 ## A taken thing that does not reach the hand within this time is not waited for any longer.
 const EXPECT_SECONDS: float = 1.5
 ## After closing, the same press of E does nothing else.
 const CLOSE_GRACE_MSEC: int = 250
 const MOVE_FROM: float = 0.2
 ## Seconds from the hand (or from where it lies) before the eyes, and back.
-const COME_SECONDS: float = 0.24
+const COME_SECONDS: float = 0.28
 const GO_SECONDS: float = 0.15
 ## The light on the thing touches nothing else.
 const LAYER: int = 1 << 18
 const LIGHT_ENERGY: float = 0.5
+## It lies on the hand and weighs: it comes after the mouse on a spring this much softer than the one of the arm, the hand
+## gives a little under each turn (metres a second for a radian), and goes with the breath (metres, radians a second).
+const TURN_SOFTER: float = 0.62
+const TURN_LAG_MOST: float = 0.6
+const GIVES: float = 0.35
+const BREATH: float = 0.0022
+const BREATH_RATE: float = 1.5
 
 var player: Player
 var text_key: String = ""
@@ -52,6 +64,14 @@ var _closed_at: int = -CLOSE_GRACE_MSEC
 var _way: Node3D
 var _way_from: Transform3D = Transform3D.IDENTITY
 var _way_left: float = 0.0
+## Between the holder and the thing: how far it still is behind the mouse, and how the hand under it moves.
+var _late: Node3D
+var _behind: Vector3 = Vector3.ZERO
+var _behind_speed: Vector3 = Vector3.ZERO
+var _heft: HandWeight = HandWeight.new()
+var _kg: float = 0.0
+var _bounds: AABB = AABB()
+var _time: float = 0.0
 var _going: Node3D
 var _going_model: Node3D
 var _going_to: WorldItem
@@ -64,6 +84,7 @@ static func create(for_player: Player, camera: Camera3D) -> ItemInspect:
 	made.name = "Inspect"
 	made.player = for_player
 	camera.add_child(made)
+	for_player.animator.study(made.underside)
 	return made
 
 
@@ -103,7 +124,7 @@ func facing() -> float:
 	if _label == null:
 		return 1.0
 	# As it will be before the eyes, also while it is still on its way there.
-	var place: Transform3D = _way.global_transform.affine_inverse() * _label.global_transform
+	var place: Transform3D = _pivot.transform * _pivot.global_transform.affine_inverse() * _label.global_transform
 	return place.basis.z.normalized().dot(-place.origin.normalized())
 
 
@@ -117,8 +138,9 @@ func expect(item: WorldItem) -> void:
 
 func open_item(item: WorldItem) -> void:
 	_seen[item.data.resource_path] = true
-	if item.data.is_heavy or item.data.two_person:
+	if item.data.two_person or ItemMatter.is_a_lift(item.data):
 		return
+	_kg = ItemMatter.kg(item.data)
 	if open_model(item.look_copy(), item.data.text_key, item if item.data.is_lore else null, item.look_place()) and not item.data.is_lore:
 		_item = item
 
@@ -137,17 +159,23 @@ func open_model(model: Node3D, key: String, source: Node3D = null, start: Transf
 	_source = source
 	_way = Node3D.new()
 	add_child(_way)
+	_late = Node3D.new()
+	_way.add_child(_late)
 	_pivot = Node3D.new()
-	_way.add_child(_pivot)
+	_late.add_child(_pivot)
 	_pivot.add_child(model)
+	_behind = Vector3.ZERO
+	_behind_speed = Vector3.ZERO
+	_heft.still()
 	var bounds: AABB = ItemGrip.bounds_of(model)
+	_bounds = bounds
 	model.position = -(model.transform.basis * bounds.get_center())
 	_pivot.position = Vector3(0.0, 0.0, -distance_for(model.transform.basis.get_scale().x * bounds.size.length()))
 	var anchors: Array[Node] = model.find_children("*_label_anchor", "Node3D", true, false)
 	_label = anchors[0] as Node3D if not anchors.is_empty() else null
 	var out: Vector3 = (_pivot.global_basis.inverse() * _label.global_basis.z).normalized() if _label != null else Vector3.BACK
 	var turned: float = FIRST_TURN_LORE if source != null else FIRST_TURN
-	_pivot.basis = Basis(Vector3.UP, turned) * Basis(Quaternion(out, Vector3.BACK))
+	_pivot.basis = Basis(Vector3.UP, turned) * Basis(Quaternion(out, Vector3.BACK)) if _label != null or source != null else _as_it_fell(bounds.size)
 	for node: Node in model.find_children("*", "GeometryInstance3D", true, false):
 		(node as GeometryInstance3D).layers = 1 | LAYER
 		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -170,6 +198,7 @@ func close() -> void:
 		return
 	_go_back()
 	_way = null
+	_late = null
 	_pivot = null
 	_label = null
 	_item = null
@@ -202,6 +231,8 @@ func _go_back() -> void:
 			_source.visible = true
 		_way.queue_free()
 		return
+	_way.transform *= _late.transform
+	_late.transform = Transform3D.IDENTITY
 	_going = _way
 	_going_model = _pivot.get_child(0) as Node3D
 	_going_to = home
@@ -223,6 +254,7 @@ func _process(delta: float) -> void:
 	if _way != null and _way_left > 0.0:
 		_way_left = maxf(_way_left - delta / COME_SECONDS, 0.0)
 		_way.transform = _way_from.interpolate_with(Transform3D.IDENTITY, smoothstep(0.0, 1.0, 1.0 - _way_left))
+	_weigh(delta)
 	if _going == null:
 		return
 	_going_left -= delta / GO_SECONDS
@@ -236,6 +268,55 @@ func _process(delta: float) -> void:
 	_going.transform = _going_from.interpolate_with(_holder_for(_going_model, home), smoothstep(0.0, 1.0, 1.0 - _going_left))
 
 
+## It comes a little after the mouse, heavier things later and past their place, on a hand that gives and breathes.
+func _weigh(delta: float) -> void:
+	if not is_open() or delta <= 0.0:
+		return
+	_time += delta
+	_heft.step(_way.position + _pivot.position, _kg, delta)
+	var stiff: float = HandWeight.stiffness(_kg) * TURN_SOFTER
+	var steps: int = maxi(ceili(delta / HandWeight.LONGEST_STEP), 1)
+	var part: float = delta / steps
+	for i: int in steps:
+		_behind_speed -= (_behind * stiff * stiff + _behind_speed * 2.0 * HandWeight.damping(_kg) * stiff) * part
+		_behind += _behind_speed * part
+	var turned: Basis = Basis(_behind.normalized(), _behind.length()) if _behind.length() > 0.0001 else Basis.IDENTITY
+	# About the thing's own middle, not about the eye.
+	var middle: Vector3 = _pivot.position
+	_late.transform = Transform3D(turned, middle - turned * middle + _heft.offset + Vector3(0.0, sin(_time * BREATH_RATE) * BREATH, 0.0))
+
+
+## How something without a label comes before the eyes.
+static func _as_it_fell(size: Vector3) -> Basis:
+	var sizes: Array[float] = [size.x, size.y, size.z]
+	sizes.sort()
+	if sizes[0] > sizes[1] * FLAT:
+		return Basis(Vector3.UP, STANDS_TURNED)
+	var thin: int = size.min_axis_index()
+	var long: int = size.max_axis_index() if size.max_axis_index() != thin else (thin + 1) % 3
+	var up: Vector3 = HeldHands.STUDY_PALM.normalized()
+	var along: Vector3 = (LIES_ALONG - up * LIES_ALONG.dot(up)).normalized()
+	var axes: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+	axes[thin] = up
+	axes[long] = along
+	var third: int = 3 - thin - long
+	axes[third] = axes[(third + 1) % 3].cross(axes[(third + 2) % 3])
+	return Basis(axes[0], axes[1], axes[2])
+
+
+## Where the underside of the thing is that is looked over, for a hand whose palm faces `palm` (seen from the eyes): in the
+## world, the axes those of the picture; not finite: nothing is.
+func underside(palm: Vector3) -> Transform3D:
+	if not is_open():
+		return Transform3D(Basis.IDENTITY, Vector3.INF)
+	var model: Node3D = _pivot.get_child(0) as Node3D
+	var turned: Basis = global_basis.inverse() * model.global_basis
+	var half: Vector3 = _bounds.size / 2.0
+	var deep: float = absf(turned.x.dot(palm)) * half.x + absf(turned.y.dot(palm)) * half.y + absf(turned.z.dot(palm)) * half.z
+	var view: Basis = global_basis.orthonormalized()
+	return Transform3D(view, model.global_transform * _bounds.get_center() - view * palm * deep)
+
+
 ## How far from the eye a thing of this size is held.
 static func distance_for(size: float) -> float:
 	return clampf(size / (2.0 * tan(deg_to_rad(75.0) / 2.0) * FILL), NEAR, FAR)
@@ -245,6 +326,8 @@ static func distance_for(size: float) -> float:
 func turn(by: Vector2) -> void:
 	if is_open():
 		_pivot.basis = (Basis(Vector3.UP, by.x) * Basis(Vector3.RIGHT, by.y) * _pivot.basis).orthonormalized()
+		_behind = (_behind - Vector3(by.y, by.x, 0.0)).limit_length(TURN_LAG_MOST)
+		_heft.kick(Vector3(by.x * 0.5, -by.length(), 0.0) * GIVES * HandWeight.felt(_kg))
 
 
 ## E: the text appears beside a readable label; pressed again, or with nothing to read, it is put away.
@@ -286,7 +369,7 @@ func _wait_for_the_item(delta: float) -> void:
 	_expect_left -= delta
 	if not is_instance_valid(_expected) or _expect_left <= 0.0 or _is_moving():
 		_expected = null
-	elif player.inventory.carries(_expected) and not player.animator.is_taking(_expected):
+	elif player.inventory.carries(_expected) and not player.animator.is_taking(_expected) and not player.animator.is_out_there():
 		var item: WorldItem = _expected
 		_expected = null
 		open_item(item)

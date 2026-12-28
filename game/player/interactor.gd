@@ -46,6 +46,10 @@ var _lit: Node3D
 var _glow: StandardMaterial3D = _make_glow()
 
 
+func _input(event: InputEvent) -> void:
+	HandFeel.notice(event)
+
+
 func _physics_process(delta: float) -> void:
 	var blocked: bool = (
 		player.is_climbing or player.input_locked or player.feet_locked or player.is_dead or player.hiding.is_in_spot() or player.down_left > 0.0
@@ -132,6 +136,10 @@ func _use(target: Interactable) -> void:
 func _place_of(target: Interactable) -> Vector3:
 	if is_instance_valid(target.grip):
 		return target.grip.global_position
+	var item: WorldItem = target.get_parent() as WorldItem
+	if item != null and item.hold_grip().style == ItemGrip.Style.HANG:
+		# By its handle.
+		return item.global_transform * item.hold_grip().palm
 	return get_collision_point() if is_colliding() else (target.get_parent() as Node3D).global_position
 
 

@@ -27,13 +27,30 @@ const CASES: Dictionary[String, Array] = {
 	"drink": [["water"], [0.1, "throw_item"]],
 	"eat": [["chocolate"], [0.1, "throw_item"]],
 	"wheel": [[], [0.2, "interact"], [1.4, "drop_item"]],
+	"fuel": [[], [0.2, "interact"]],
+	"take_wrench": [[], [0.2, "interact"], [1.0, "look 80 0.2"], [1.6, "interact"]],
+	"take_keys": [[], [0.2, "interact"], [1.0, "look 80 0.2"], [1.6, "interact"]],
+	"take_water": [[], [0.2, "interact"], [1.0, "look 80 0.2"], [1.6, "interact"]],
+	"turn_keys": [["pickup_keys"], [0.1, "slot_1"], [0.55, "look 90 0.16"], [1.2, "look -90 0.16"]],
+	"turn_wrench": [["wrench"], [0.1, "slot_1"], [0.55, "look 90 0.16"], [1.2, "look -90 0.16"]],
+	"turn_water": [["water"], [0.1, "slot_1"], [0.55, "look 90 0.16"], [1.2, "look -90 0.16"]],
+	"turn_jack": [["pickup_jack"], [0.1, "slot_1"], [0.55, "look 90 0.16"], [1.2, "look -90 0.16"]],
+	"turn_fuel": [["pickup_fuel"], [0.55, "look 90 0.16"], [1.2, "look -90 0.16"]],
+	"walk_wrench": [["wrench"], [0.1, "slot_1"], [0.5, "+move_forward"], [1.5, "-move_forward"]],
+	"walk_fuel": [["pickup_fuel"], [0.3, "+move_forward"], [1.5, "-move_forward"]],
 }
 ## What lies on the table in front of the player.
-const ON_TABLE: Dictionary[String, String] = {"take": "energy_drink", "take_torch": "flashlight_yellow", "take_full": "tape", "wheel": "pickup_battery"}
+const ON_TABLE: Dictionary[String, String] = {
+	"take": "energy_drink", "take_torch": "flashlight_yellow", "take_full": "tape", "wheel": "pickup_battery", "fuel": "pickup_fuel",
+	"take_wrench": "wrench", "take_keys": "pickup_keys", "take_water": "water",
+}
 
 var _player: Player
 var _hero: int = 0
 var _on_table: String = ""
+## A turn of the view that goes on: radians a second, and seconds left.
+var _turning: float = 0.0
+var _turning_for: float = 0.0
 
 
 func _ready() -> void:
@@ -81,7 +98,7 @@ func _film(path: String, plan: Array, from_side: bool) -> void:
 		lies.data = load("res://game/items/data/%s.tres" % _on_table) as ItemData
 		lies.name = "Lies"
 		add_child(lies)
-		var is_big: bool = lies.data.is_heavy
+		var is_big: bool = lies.data.is_heavy or _on_table == "pickup_fuel"
 		lies.global_position = Vector3(0.0, 0.3 if is_big else 1.12, -0.95 if is_big else -0.75)
 		lies.freeze = true
 		things.append(lies)
@@ -101,6 +118,12 @@ func _film(path: String, plan: Array, from_side: bool) -> void:
 		while next < plan.size() and float(plan[next][0]) * 30.0 <= frame:
 			_press(StringName(plan[next][1]))
 			next += 1
+		if _turning_for > 0.0:
+			if _player.inspect.is_open():
+				_player.inspect.turn(Vector2(_turning / 30.0, 0.0))
+			else:
+				_player.turn_view(_turning / 30.0, 0.0)
+			_turning_for -= 1.0 / 30.0
 		await RenderingServer.frame_post_draw
 		if frame % EVERY == 0:
 			var shot: Image = get_viewport().get_texture().get_image()
@@ -120,11 +143,20 @@ func _film(path: String, plan: Array, from_side: bool) -> void:
 	await _wait(3)
 
 
-func _press(action: StringName) -> void:
+## An action to press and let go; "+name" only presses it, "-name" lets it go; "look DEGREES SECONDS" turns the view.
+func _press(what: StringName) -> void:
+	var words: PackedStringArray = String(what).split(" ")
+	if words[0] == "look":
+		_turning_for = float(words[2])
+		_turning = deg_to_rad(float(words[1])) / roundf(_turning_for * 30.0) * 30.0
+		return
+	var action: StringName = StringName(words[0].trim_prefix("+").trim_prefix("-"))
 	if not InputMap.has_action(action):
 		print("NO ACTION ", action)
 		return
 	for down: bool in [true, false]:
+		if (down and words[0].begins_with("-")) or (not down and words[0].begins_with("+")):
+			continue
 		var event: InputEventAction = InputEventAction.new()
 		event.action = action
 		event.pressed = down

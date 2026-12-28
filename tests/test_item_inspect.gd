@@ -64,6 +64,32 @@ func test_the_label_must_be_turned_to_the_eye_before_it_is_read() -> void:
 	assert_false(_player.inspect.is_open(), "the second press puts it away")
 
 
+func test_what_is_looked_over_lies_on_the_open_hand_however_it_is_turned() -> void:
+	for file_name: String in ["pickup_keys", "wrench", "water"]:
+		var item: WorldItem = _item(file_name)
+		_player.inventory.pick_up(item)
+		await wait_seconds(0.4)
+		_player.inspect.open_item(item)
+		await wait_seconds(0.6)
+		for turn: Vector2 in [Vector2.ZERO, Vector2(1.2, 0.0), Vector2(0.0, 0.9)]:
+			_player.inspect.turn(turn)
+			await wait_seconds(0.7)
+			var pose: InteractionPose = _player.animator.pose_modifier()
+			var palm: Vector3 = RigMeasure.shown(pose.get_skeleton()) * pose.rig.to_skeleton(pose.hand_position[RigMeasure.RIGHT])
+			var under: Transform3D = _player.inspect.underside(HeldHands.STUDY_PALM.normalized())
+			assert_lt(palm.distance_to(under.origin), 0.03, "%s turned %s" % [file_name, turn])
+		_player.inspect.close()
+		await wait_seconds(0.4)
+		item.use_up()
+
+
+func test_nobody_turns_a_canister_before_the_eyes() -> void:
+	var fuel: WorldItem = _item("pickup_fuel")
+	_player.inventory.pick_up(fuel)
+	_player.inspect.open_item(fuel)
+	assert_false(_player.inspect.is_open())
+
+
 func test_the_first_step_puts_it_away() -> void:
 	var tape: WorldItem = _item("tape")
 	_player.inventory.pick_up(tape)
