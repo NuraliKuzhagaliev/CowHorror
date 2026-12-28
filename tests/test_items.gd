@@ -98,6 +98,8 @@ func test_picking_up_and_dropping() -> void:
 	assert_eq(item.state, WorldItem.State.HELD)
 	assert_eq(_player.inventory.held_item(), item)
 	_player.inventory._request_drop.rpc_id(1)
+	assert_eq(item.state, WorldItem.State.HELD, "the hand goes down with it first")
+	await wait_seconds(CharacterAnimator.PUT_DOWN_SECONDS + 0.1)
 	assert_eq(item.state, WorldItem.State.IN_WORLD)
 	assert_null(_player.inventory.held_item())
 

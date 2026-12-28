@@ -139,7 +139,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not is_multiplayer_authority() or player.is_dead or not event.is_action_pressed(ACTION) or event.is_echo():
 		return
 	# At a wheel the same key is the headlights.
-	if player.vehicle != null and is_instance_valid(player.vehicle) and player.vehicle.kind != Vehicle.Kind.BIKE:
+	if player.is_driving() or player.keys_are_taken():
 		return
 	press()
 
@@ -253,6 +253,7 @@ func _throw_away() -> void:
 	var from: Transform3D = _model.global_transform if is_instance_valid(_model) and _model.visible else global_transform
 	var view: Transform3D = player.view_transform()
 	ThrownAway.toss(world, ItemCatalog.data(ItemCatalog.LIGHTER).model, from, view.basis.x - view.basis.z * 0.6, "lighter_drop")
+	player.animator.let_go_of_light()
 
 
 func _put_out() -> void:

@@ -108,7 +108,7 @@ func test_the_loops_follow_the_art_notes() -> void:
 		assert_eq(clips.get_animation(clip).loop_mode == Animation.LOOP_LINEAR, loops, str(clip))
 
 
-func test_the_flashlight_is_a_torch_in_the_right_palm_and_one_arm_holds_it() -> void:
+func test_the_flashlight_is_a_torch_in_the_left_palm_and_one_arm_holds_it() -> void:
 	var player: Player = _make_player(2, true)
 	await wait_physics_frames(2)
 	var animator: CharacterAnimator = player.get_node(^"%Animator") as CharacterAnimator
@@ -122,7 +122,7 @@ func test_the_flashlight_is_a_torch_in_the_right_palm_and_one_arm_holds_it() -> 
 	# The posed bones are only readable while the skeleton reports its final pose.
 	var seen: Array[float] = []
 	var measure: Callable = func() -> void:
-		var palm: Vector3 = RigMeasure.shown(skeleton) * skeleton.get_bone_global_pose(skeleton.find_bone(&"hand_item.R")).origin
+		var palm: Vector3 = RigMeasure.shown(skeleton) * skeleton.get_bone_global_pose(skeleton.find_bone(&"hand_item.L")).origin
 		# The palm lies on the torch's skin (not inside it) and at its grip, not its far end.
 		var local: Vector3 = torch.global_transform.affine_inverse() * palm
 		seen.append(grip.surface_distance(local))
@@ -133,13 +133,17 @@ func test_the_flashlight_is_a_torch_in_the_right_palm_and_one_arm_holds_it() -> 
 	assert_gt(seen.size(), 1)
 	if seen.size() > 1:
 		var thickness: float = minf(grip.bounds.size.x, minf(grip.bounds.size.y, grip.bounds.size.z))
-		assert_lt(absf(seen[-2]), 0.015, "the torch's skin touches the model's own right palm, not buried in it")
+		assert_lt(absf(seen[-2]), 0.015, "the torch's skin touches the model's own left palm, not buried in it")
 		assert_lt(seen[-1], thickness / 2.0 + 0.03, "the palm is at the torch's grip")
 	assert_null(player.get_node_or_null(^"ViewmodelArm"), "no second, floating arm")
 	(player.get_node(^"%Flashlight") as Flashlight).set_on(false)
 	await wait_physics_frames(30)
 	await wait_process_frames(2)
-	assert_false(torch.visible, "put away with the light off")
+	assert_true(torch.visible, "switched off it stays in the hand")
+	(player.get_node(^"%Flashlight") as Flashlight).stow()
+	await wait_physics_frames(30)
+	await wait_process_frames(2)
+	assert_false(torch.visible, "put away")
 
 
 func test_a_rider_is_seated_with_the_hips_on_the_saddle() -> void:

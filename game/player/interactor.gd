@@ -76,8 +76,9 @@ func _use(target: Interactable) -> void:
 
 ## What the hand does for this: takes an item, works a door by its handle, or just touches it.
 static func gesture_of(target: Interactable) -> StringName:
-	if target.get_parent() is WorldItem:
-		return &"take"
+	var item: WorldItem = target.get_parent() as WorldItem
+	if item != null:
+		return &"take_light" if item.data.tool == ItemData.Tool.TORCH else &"take"
 	var node: Node = target.get_parent()
 	while node != null and node is Node3D:
 		if node is Door:

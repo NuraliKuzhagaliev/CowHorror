@@ -24,6 +24,9 @@ const EXPECT_SECONDS: float = 1.5
 ## After closing, the same press of E does nothing else.
 const CLOSE_GRACE_MSEC: int = 250
 const MOVE_FROM: float = 0.2
+## Seconds from the hand (or from where it lies) before the eyes, and back.
+const COME_SECONDS: float = 0.24
+const GO_SECONDS: float = 0.15
 ## The light on the thing touches nothing else.
 const LAYER: int = 1 << 18
 const LIGHT_ENERGY: float = 0.5
@@ -45,6 +48,15 @@ var _seen: Dictionary[String, bool] = {}
 var _armed: bool = false
 var _was_readable: bool = false
 var _closed_at: int = -CLOSE_GRACE_MSEC
+## The way of the thing here: its holder moves from `_way_from` to nothing. And the thing on its way back, to `_going_to`.
+var _way: Node3D
+var _way_from: Transform3D = Transform3D.IDENTITY
+var _way_left: float = 0.0
+var _going: Node3D
+var _going_model: Node3D
+var _going_to: WorldItem
+var _going_from: Transform3D = Transform3D.IDENTITY
+var _going_left: float = 0.0
 
 
 static func create(for_player: Player, camera: Camera3D) -> ItemInspect:
@@ -79,7 +91,7 @@ func blocks_interaction() -> bool:
 
 ## The thing in the hand is shown before the eyes instead.
 func shows(item: WorldItem) -> bool:
-	return is_open() and _item == item
+	return (is_open() and _item == item) or (_going != null and _going_to == item)
 
 
 func is_readable() -> bool:
@@ -90,7 +102,9 @@ func is_readable() -> bool:
 func facing() -> float:
 	if _label == null:
 		return 1.0
-	return _label.global_basis.z.normalized().dot((global_position - _label.global_position).normalized())
+	# As it will be before the eyes, also while it is still on its way there.
+	var place: Transform3D = _way.global_transform.affine_inverse() * _label.global_transform
+	return place.basis.z.normalized().dot(-place.origin.normalized())
 
 
 ## The player pressed E on this item: it opens when it has reached the hand or, with the hand full, the backpack.
@@ -105,22 +119,26 @@ func open_item(item: WorldItem) -> void:
 	_seen[item.data.resource_path] = true
 	if item.data.is_heavy or item.data.two_person:
 		return
-	open_model(item.look_copy(), item.data.text_key, item if item.data.is_lore else null)
+	open_model(item.look_copy(), item.data.text_key, item if item.data.is_lore else null, item.look_place() if item.visible else Transform3D(Basis.IDENTITY, Vector3.INF))
 	if not item.data.is_lore:
 		_item = item
 
 
 ## Any model at all (it is freed on closing). `source` stays in the world and is hidden meanwhile. A child node named
 ## `*_label_anchor` (its +Z looks out of the label) says where the text is; without one it can be read from any side.
-func open_model(model: Node3D, key: String, source: Node3D = null) -> void:
+## `start`: where the model is now in the world; from there it comes before the eyes (not finite: it is there at once).
+func open_model(model: Node3D, key: String, source: Node3D = null, start: Transform3D = Transform3D(Basis.IDENTITY, Vector3.INF)) -> void:
 	if not _is_free():
 		model.queue_free()
 		return
 	close()
+	_be_gone()
 	text_key = key
 	_source = source
+	_way = Node3D.new()
+	add_child(_way)
 	_pivot = Node3D.new()
-	add_child(_pivot)
+	_way.add_child(_pivot)
 	_pivot.add_child(model)
 	var bounds: AABB = ItemGrip.bounds_of(model)
 	model.position = -(model.transform.basis * bounds.get_center())
@@ -135,6 +153,11 @@ func open_model(model: Node3D, key: String, source: Node3D = null) -> void:
 		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if _source != null:
 		_source.visible = false
+	_way_left = 0.0
+	if start.origin.is_finite():
+		_way_from = _holder_for(model, start)
+		_way_left = 1.0
+		_way.transform = _way_from
 	_light.visible = true
 	_armed = false
 	_was_readable = is_readable()
@@ -144,18 +167,68 @@ func open_model(model: Node3D, key: String, source: Node3D = null) -> void:
 func close() -> void:
 	if not is_open():
 		return
-	_pivot.queue_free()
+	_go_back()
+	_way = null
 	_pivot = null
 	_label = null
 	_item = null
-	if is_instance_valid(_source):
-		_source.visible = true
 	_source = null
 	_light.visible = false
 	is_reading = false
 	text_key = ""
 	_closed_at = Time.get_ticks_msec()
 	changed.emit()
+
+
+## Where the holder of a model must be for the model to be at `place` in the world.
+func _holder_for(model: Node3D, place: Transform3D) -> Transform3D:
+	return global_transform.affine_inverse() * place * _way_of(model).affine_inverse()
+
+
+func _way_of(model: Node3D) -> Transform3D:
+	return (model.get_parent() as Node3D).transform * model.transform
+
+
+## The thing goes back into the hand, or to where it lay, while the world goes on.
+func _go_back() -> void:
+	var home: WorldItem = _item if _item != null else _source as WorldItem
+	if not is_instance_valid(home) or not home.is_inside_tree() or home.state == WorldItem.State.CONSUMED:
+		if is_instance_valid(_source):
+			_source.visible = true
+		_way.queue_free()
+		return
+	_going = _way
+	_going_model = _pivot.get_child(0) as Node3D
+	_going_to = home
+	_going_from = _way.transform
+	_going_left = 1.0
+
+
+func _be_gone() -> void:
+	if _going == null:
+		return
+	if is_instance_valid(_going_to) and _going_to.state == WorldItem.State.IN_WORLD:
+		_going_to.visible = true
+	_going.queue_free()
+	_going = null
+	_going_to = null
+
+
+func _process(delta: float) -> void:
+	if _way != null and _way_left > 0.0:
+		_way_left = maxf(_way_left - delta / COME_SECONDS, 0.0)
+		_way.transform = _way_from.interpolate_with(Transform3D.IDENTITY, smoothstep(0.0, 1.0, 1.0 - _way_left))
+	if _going == null:
+		return
+	_going_left -= delta / GO_SECONDS
+	if _going_left <= 0.0 or not is_instance_valid(_going_to) or not _going_to.is_inside_tree():
+		_be_gone()
+		return
+	_going.transform = _going_from.interpolate_with(_holder_for_going(), smoothstep(0.0, 1.0, 1.0 - _going_left))
+
+
+func _holder_for_going() -> Transform3D:
+	return global_transform.affine_inverse() * _going_to.look_place() * _way_of(_going_model).affine_inverse()
 
 
 ## How far from the eye a thing of this size is held.
@@ -206,7 +279,7 @@ func _wait_for_the_item(delta: float) -> void:
 	_expect_left -= delta
 	if not is_instance_valid(_expected) or _expect_left <= 0.0 or _is_moving():
 		_expected = null
-	elif player.inventory.carries(_expected):
+	elif player.inventory.carries(_expected) and not player.animator.is_taking(_expected):
 		var item: WorldItem = _expected
 		_expected = null
 		open_item(item)

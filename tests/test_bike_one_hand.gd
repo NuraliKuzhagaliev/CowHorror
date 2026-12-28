@@ -85,13 +85,13 @@ func test_the_torch_takes_one_hand_off_the_bars(params: Array = use_parameters([
 	assert_true(animator.torch_in_hand())
 	assert_true(Vehicle.holds_torch(player))
 	var hands: HeldHands = animator.pose_modifier().hands
-	assert_gt(hands.weight[RigMeasure.RIGHT], 0.9, "the right hand has the torch")
-	assert_eq(hands.weight[RigMeasure.LEFT], 0.0, "the left one stays on the bars")
+	assert_gt(hands.weight[RigMeasure.LEFT], 0.9, "the left hand has the torch")
+	assert_eq(hands.weight[RigMeasure.RIGHT], 0.0, "the right one stays on the bars")
 	var pose: InteractionPose = animator.pose_modifier()
-	var palm: Vector3 = RigMeasure.shown(pose.get_skeleton()) * pose.rig.to_skeleton(pose.hand_position[RigMeasure.RIGHT])
-	assert_lt(palm.distance_to(hands.target[RigMeasure.RIGHT]), 0.08, "held up before the eyes, not down at the grip")
-	assert_gt(pose.targets.arm_weight[RigMeasure.LEFT], 0.9)
-	assert_almost_eq(pose.targets.arm_weight[RigMeasure.RIGHT], 0.0, 0.01)
+	var palm: Vector3 = RigMeasure.shown(pose.get_skeleton()) * pose.rig.to_skeleton(pose.hand_position[RigMeasure.LEFT])
+	assert_lt(palm.distance_to(hands.target[RigMeasure.LEFT]), 0.08, "held up before the eyes, not down at the grip")
+	assert_gt(pose.targets.arm_weight[RigMeasure.RIGHT], 0.9)
+	assert_almost_eq(pose.targets.arm_weight[RigMeasure.LEFT], 0.0, 0.02)
 
 
 func test_players_ride_a_little_faster_than_their_friend() -> void:

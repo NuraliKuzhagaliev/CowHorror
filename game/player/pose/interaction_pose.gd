@@ -24,11 +24,12 @@ const FOREARM_TWIST_SHARE: float = 0.7
 const STRAIGHT_ARM: float = 0.97
 
 
-func _process_modification_with_delta(_delta: float) -> void:
+func _process_modification_with_delta(delta: float) -> void:
 	var skeleton: Skeleton3D = get_skeleton()
 	if skeleton == null or rig == null or not rig.valid:
 		return
 	if hands != null:
+		hands.delta = delta
 		hands.plan(rig, skeleton)
 	var holding: bool = hands != null and hands.any()
 	if targets.any_weight() or holding:
@@ -53,7 +54,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 				var hold_pole: Vector3 = rig.to_skeleton(HeldPose.side_point(HeldHands.ARM_POLE, side))
 				goal = hold_goal.lerp(goal, weight) if weight > 0.001 else hold_goal
 				pole = hold_pole.lerp(pole, weight) if weight > 0.001 else hold_pole
-				var held_turn: float = hands.oriented[side] * (1.0 - weight)
+				var held_turn: float = hands.oriented[side] * (1.0 - (0.0 if targets.keeps_hold[side] else weight))
 				if held_turn > turn:
 					turn = held_turn
 					palm_normal = to_skeleton.basis * hands.normal[side]

@@ -158,7 +158,8 @@ func _fill() -> void:
 		cell.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		if index < things.size():
 			var thing: WorldItem = things[index]
-			cell.text = "%d  %s" % [index + 1, tr(thing.data.name_key)]
+			var is_out: bool = _player.flashlight.is_out and _player.flashlight.item == thing
+			cell.text = "%d  %s" % [index + 1, _filled("UI_IN_LEFT_HAND", tr(thing.data.name_key)) if is_out else tr(thing.data.name_key)]
 			cell.disabled = heavy != null
 			cell.pressed.connect(inventory.ask_take_out.bind(thing))
 		else:

@@ -1,8 +1,8 @@
 class_name HeldHands
 extends RefCounted
-## What a body holds this frame: an item from the inventory, the torch of the innate flashlight, or both (the torch
-## goes to the left hand when the right one is busy). Asked by InteractionPose while it solves, so the hands follow
-## the newest view, and again after the solve, so the item and the torch sit exactly in the palms that were posed.
+## What a body holds this frame: a light in the left hand (a flashlight, the lighter, the phone), an item in the right one.
+## Asked by InteractionPose while it solves, so the hands follow the newest view, and again after the solve, so that what
+## is held sits exactly in the palms that were posed: a thing never travels by itself, only in a hand (HandPath).
 ## Same inputs on every peer (the replicated view, the item, the light), so everybody sees the same hold.
 ## Each hand is also turned so its palm lies on the thing and its fingers close round it as that thing's grip says
 ## (ItemGrip.hand_grip, worked out on its real model); the thing then sits fast in the posed hand.
@@ -21,22 +21,51 @@ const HIP: Vector3 = Vector3(0.17, 0.02, -0.15)
 const STRAP_NECK: Vector3 = Vector3(-0.08, 0.48, -0.06)
 const STRAP_CHEST: Vector3 = Vector3(0.0, 0.30, -0.19)
 const HIP_TURN: Vector3 = Vector3(-0.35, -0.5, 0.0)
+## Putting something down the hand goes down and ahead before it opens (metres, seen from the eyes).
+const PUT_DOWN: Vector3 = Vector3(-0.02, -0.15, -0.12)
 
 ## Returns the world transform of the eyes (the camera for the carrier, the replicated head for others).
 var view: Callable
 var item: WorldItem
 var grip: ItemGrip
-## 0 in the pocket, 1 in the hand (the item's own draw).
+## The two hands of a player (HandSlot, left and right). Empty for others (Arman): then `draw` and `torch_amount` are set
+## by whoever poses them.
+var slots: Array[HandSlot] = []
+## 0 in the pocket, 1 in the hand.
 var draw: float = 0.0
 var torch: Node3D
 var torch_grip: ItemGrip
 ## 0 torch away, 1 torch held up.
 var torch_amount: float = 0.0
+## The hand for the light. A player's is always the left one: the right one takes, holds and opens.
+var torch_hand: int = LEFT
 ## How far the camcorder is on its way from the hand to the eyes (CamcorderPose).
 var lift: float = 0.0
 ## How far the phone in the place of the torch is on its way to the face (PhonePose), its owner's own view or not.
 var phone_lift: float = 0.0
 var is_own: bool = false
+## The viewer's own hands move a little of themselves (HandSway); null for everybody else.
+var sway: HandSway
+## What `sway` goes by: the pace on foot (m/s), a sprint, the fear (0..1), and the seconds since the last frame.
+var pace: float = 0.0
+var is_running: bool = false
+var fear: float = 0.0
+var delta: float = 0.0
+## Where the item is kept when it is not a pocket (the strap of the camcorder; world), else INF.
+var kept_at: Vector3 = Vector3.INF
+## Eating or drinking: 0 in front of the body, 1 at the mouth, and how far it is tipped for a bite or a gulp (MouthPose).
+var at_mouth: float = 0.0
+var gulp: float = 0.0
+## 0 held, 1 the hand is where it opens to put the item down.
+var put_down: float = 0.0
+## A thing just taken out there goes over into the hand from where it lay: per hand, that place and how much of it is left.
+var from: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
+var from_share: Array[float] = [0.0, 0.0]
+## A thing that goes past the hands into the backpack: it goes along with the hand that took it.
+var scoop: WorldItem
+var scoop_side: int = RIGHT
+var _scoop_palm: Vector3 = Vector3.INF
+var _scoop_lay: Transform3D = Transform3D.IDENTITY
 ## 0 the torch is still, 1 the hand shakes it.
 var shake: float = 0.0
 ## 0 hands up, 1 lowered (a wall ahead or a steep look down).
@@ -55,25 +84,29 @@ var _contact: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _torch_contact: Vector3 = Vector3.ZERO
 
 
-## The hand the torch is in: the right one when it is free, else the left one, none when both are busy (-1).
+## The hand the light is in; none while both arms are round something big (-1).
 func torch_side() -> int:
-	if item == null or grip == null or draw <= 0.0:
-		return RIGHT
-	if grip.two_handed():
-		return -1
-	return LEFT
+	return -1 if is_hugging() or (_has_hold() and grip.style == ItemGrip.Style.TWO_HANDS) else torch_hand
 
 
 ## True while this hand holds an item or the torch.
 func is_busy(side: int) -> bool:
-	if item != null and grip != null and draw > 0.0 and (side == RIGHT or grip.two_handed()):
+	if _has_hold() and (side == RIGHT or grip.two_handed()):
 		return true
 	return torch_amount > 0.0 and torch_side() == side
 
 
 ## True while both arms are round one big thing.
 func is_hugging() -> bool:
-	return _has_item() and grip.style == ItemGrip.Style.HUG
+	return _has_hold() and grip.style == ItemGrip.Style.HUG
+
+
+## This thing goes with the hand on `side` from where it lies, on its way into the backpack.
+func scoop_up(thing: WorldItem, side: int, lay: Transform3D) -> void:
+	scoop = thing
+	scoop_side = side
+	_scoop_lay = lay
+	_scoop_palm = Vector3.INF
 
 
 func any() -> bool:
@@ -88,32 +121,39 @@ func plan(rig: RigMeasure, skeleton: Skeleton3D) -> void:
 		return
 	var eyes: Transform3D = view.call() as Transform3D
 	var hands: bool = rig.has_hands()
-	if _has_item():
+	if not slots.is_empty():
+		draw = slots[RIGHT].shown()
+		torch_amount = slots[LEFT].shown()
+	if sway != null:
+		sway.step(eyes, pace, is_running, fear, delta)
+	if _has_hold():
+		var share: float = HandPath.arm_share(draw)
 		match grip.style:
 			ItemGrip.Style.ONE_HAND, ItemGrip.Style.TWO_HANDS:
 				var frame: Transform3D = _item_frame(eyes, hands)
-				_contact[RIGHT] = _grip_hand(hands, RIGHT, grip, grip.palm, frame.basis, draw)
-				_aim_hand(RIGHT, frame.origin, draw)
+				_contact[RIGHT] = _grip_hand(hands, RIGHT, grip, grip.palm, frame.basis, share)
+				_aim_hand(RIGHT, frame.origin, share)
 				if grip.style == ItemGrip.Style.TWO_HANDS:
 					var placed: Transform3D = HeldPose.item_from_palm(frame, grip, _contact[RIGHT])
-					_contact[LEFT] = _grip_hand(hands, LEFT, grip, grip.palm_left, frame.basis, draw)
-					_aim_hand(LEFT, placed * _contact[LEFT], draw)
+					_contact[LEFT] = _grip_hand(hands, LEFT, grip, grip.palm_left, frame.basis, share)
+					_aim_hand(LEFT, placed * _contact[LEFT], share)
 			ItemGrip.Style.HANG:
 				var body: Basis = _body_basis(rig, skeleton) * grip.turn
-				_contact[RIGHT] = _grip_hand(hands, RIGHT, grip, grip.palm, body, draw)
-				_aim_hand(RIGHT, _body_point(rig, skeleton, _hang_point(rig)), draw)
+				_contact[RIGHT] = _grip_hand(hands, RIGHT, grip, grip.palm, body, share)
+				_aim_hand(RIGHT, _body_point(rig, skeleton, _hang_point(rig)), share)
 			ItemGrip.Style.HUG:
 				var origin: Vector3 = _hug_origin(rig)
 				var hugged: Basis = _body_basis(rig, skeleton) * grip.turn
-				_contact[RIGHT] = _grip_hand(hands, RIGHT, grip, grip.palm, hugged, draw)
-				_contact[LEFT] = _grip_hand(hands, LEFT, grip, grip.palm_left, hugged, draw)
-				_aim_hand(RIGHT, _body_point(rig, skeleton, origin + grip.turn * _contact[RIGHT]), draw)
-				_aim_hand(LEFT, _body_point(rig, skeleton, origin + grip.turn * _contact[LEFT]), draw)
+				_contact[RIGHT] = _grip_hand(hands, RIGHT, grip, grip.palm, hugged, share)
+				_contact[LEFT] = _grip_hand(hands, LEFT, grip, grip.palm_left, hugged, share)
+				_aim_hand(RIGHT, _body_point(rig, skeleton, origin + grip.turn * _contact[RIGHT]), share)
+				_aim_hand(LEFT, _body_point(rig, skeleton, origin + grip.turn * _contact[LEFT]), share)
 	var side: int = torch_side()
 	if torch != null and torch_grip != null and side >= 0 and torch_amount > 0.0:
 		var lit: Transform3D = _torch_frame(eyes, side)
-		_torch_contact = _grip_hand(hands, side, torch_grip, torch_grip.palm, lit.basis, torch_amount)
-		_aim_hand(side, lit.origin, torch_amount)
+		var up: float = HandPath.arm_share(torch_amount)
+		_torch_contact = _grip_hand(hands, side, torch_grip, torch_grip.palm, lit.basis, up)
+		_aim_hand(side, lit.origin, up)
 
 
 func _held_at(hands: bool) -> Vector3:
@@ -123,9 +163,17 @@ func _held_at(hands: bool) -> Vector3:
 ## Where the palm with the item is: before the body, or with the camcorder on its way to the eyes.
 func _item_frame(eyes: Transform3D, hands: bool) -> Transform3D:
 	var frame: Transform3D = HeldPose.palm_frame(eyes, grip, RIGHT, tuck_amount)
-	if lift <= 0.0:
+	if sway != null:
+		frame = sway.apply(frame, eyes, 1.0 - clampf(lift, 0.0, 1.0))
+	if put_down > 0.0:
+		frame.origin += HeldPose.steady_basis(eyes) * PUT_DOWN * put_down
+	frame = HandPath.on_the_way(frame, eyes, grip.aims, RIGHT, draw, is_own, kept_at)
+	if lift <= 0.0 and at_mouth <= 0.0:
 		return frame
 	var at: Vector3 = _held_at(hands)
+	if at_mouth > 0.0:
+		var sips: Transform3D = MouthPose.place(eyes, HeldPose.item_from_palm(frame, grip, at), grip.bounds, at_mouth, gulp)
+		return Transform3D(sips.basis, sips * at)
 	var placed: Transform3D = CamcorderPose.place(eyes, HeldPose.item_from_palm(frame, grip, at), lift)
 	return Transform3D(placed.basis, placed * at)
 
@@ -147,6 +195,9 @@ static func strap_way(rig: RigMeasure, skeleton: Skeleton3D) -> PackedVector3Arr
 ## Where the palm with the torch is, shaken or not.
 func _torch_frame(eyes: Transform3D, side: int) -> Transform3D:
 	var frame: Transform3D = HeldPose.palm_frame(eyes, torch_grip, side, tuck_amount)
+	if sway != null:
+		frame = sway.apply(frame, eyes, 1.0 - phone_lift)
+	frame = HandPath.on_the_way(frame, eyes, torch_grip.aims, side, torch_amount, is_own)
 	if phone_lift > 0.0:
 		var at: Vector3 = torch_grip.hand_grip(side).contact
 		var placed: Transform3D = PhonePose.place(eyes, HeldPose.item_from_palm(frame, torch_grip, at), phone_lift, is_own)
@@ -169,7 +220,7 @@ func _grip_hand(hands: bool, side: int, held_grip: ItemGrip, at: Vector3, held: 
 	normal[side] = (held * sits.normal).normalized()
 	thumb[side] = (held * sits.thumb).normalized()
 	oriented[side] = clampf(amount, 0.0, 1.0)
-	shape[side] = sits.shape
+	shape[side] = HandRig.open_palm() if not slots.is_empty() and slots[side].is_letting_go else sits.shape
 	return sits.contact
 
 
@@ -198,18 +249,28 @@ func place(rig: RigMeasure, skeleton: Skeleton3D, palms: Array[Vector3]) -> void
 			in_hand = _in_hand(rig, skeleton, shown, RIGHT, grip.hand_grip(RIGHT))
 		else:
 			in_hand = _between_palms(world_palm, eyes, _body_basis(rig, skeleton))
-		var pocket: Transform3D = HeldPose.pocket_transform(eyes)
-		item.global_transform = pocket.interpolate_with(in_hand, ease(clampf(draw, 0.0, 1.0), 0.6))
+		item.global_transform = _come_from(RIGHT, in_hand)
 	var side: int = torch_side()
 	if torch != null and torch_grip != null:
-		torch.visible = side >= 0 and torch_amount > 0.02
+		torch.visible = side >= 0 and torch_amount > 0.02 and (slots.is_empty() or not slots[LEFT].is_letting_go)
 		if torch.visible:
 			var frame: Transform3D = _torch_frame(eyes, side)
 			var held: Transform3D = _in_hand(rig, skeleton, shown, side, torch_grip.hand_grip(side)) if rig.has_hands() \
 				else HeldPose.item_from_palm(Transform3D(frame.basis, world_palm[side]), torch_grip, _torch_contact)
 			if phone_lift > 0.0:
 				held = HeldPose.item_from_palm(frame, torch_grip, torch_grip.hand_grip(side).contact)
-			torch.global_transform = HeldPose.pocket_transform(eyes).interpolate_with(held, ease(torch_amount, 0.6))
+			torch.global_transform = _come_from(side, held)
+	if is_instance_valid(scoop):
+		if not _scoop_palm.is_finite():
+			_scoop_palm = world_palm[scoop_side]
+		scoop.global_transform = Transform3D(_scoop_lay.basis, _scoop_lay.origin + world_palm[scoop_side] - _scoop_palm)
+
+
+## Where the thing in this hand is drawn: in the hand, or a little still where the hand took it.
+func _come_from(side: int, in_hand: Transform3D) -> Transform3D:
+	if from_share[side] <= 0.0:
+		return in_hand
+	return from[side].orthonormalized().interpolate_with(in_hand.orthonormalized(), smoothstep(0.0, 1.0, 1.0 - from_share[side]))
 
 
 ## An item hugged between two palms, or lying in the flat hand of a model without fingers.
@@ -222,6 +283,11 @@ func _between_palms(world_palm: Array[Vector3], eyes: Transform3D, body: Basis) 
 			return HeldPose.item_from_palm(Transform3D(body * grip.turn, world_palm[RIGHT]), grip, _contact[RIGHT])
 	var middle: Vector3 = (world_palm[RIGHT] + world_palm[LEFT]) / 2.0
 	return HeldPose.item_from_palm(Transform3D(body * grip.turn, middle), grip, (_contact[RIGHT] + _contact[LEFT]) / 2.0)
+
+
+## The right hand holds something, or has just opened and is on its way down.
+func _has_hold() -> bool:
+	return _has_item() or (grip != null and draw > 0.0 and not slots.is_empty() and slots[RIGHT].is_letting_go)
 
 
 ## Only an item still held: one thrown or dropped this frame flies on its own and is never pulled back to the palm.

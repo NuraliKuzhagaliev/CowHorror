@@ -160,7 +160,7 @@ static func gesture_for(clip: StringName, point_is_low: bool, has_point: bool) -
 			if not has_point:
 				return Gesture.NONE
 			return Gesture.PICKUP if point_is_low else Gesture.REACH
-		&"take":
+		&"take", &"take_light":
 			if not has_point:
 				return Gesture.NONE
 			return Gesture.PICKUP if point_is_low else Gesture.TAKE
@@ -248,7 +248,7 @@ func start_gesture(clip: StringName, world_point: Vector3, forward: Vector3) -> 
 		_gesture_time = minf(_gesture_time, PosePlanner.WORK_IN)
 		_gesture_point = world_point
 		return
-	var side: int = _free_side(kind)
+	var side: int = _free_side(kind, clip == &"take_light")
 	_gesture_handle = null
 	if clip == &"door":
 		_gesture_handle = DoorHandle.nearest(_skeleton.get_tree(), world_point, _skeleton.global_position)
@@ -267,18 +267,33 @@ func start_gesture(clip: StringName, world_point: Vector3, forward: Vector3) -> 
 	_gesture_forward = forward
 
 
-## The hand that does it: the right one, unless it holds something; then the left one, which puts the torch away for it
-## or leaves the barrel of a long gun. -1: both arms hug one thing.
-func _free_side(kind: Gesture) -> int:
+## The hand that does it: the right one. The left one helps when the right one is full and it holds no light itself, and
+## takes the lights; the light never leaves its hand for a door. With both full the right one goes with what it holds.
+## -1: both arms hug one thing.
+func _free_side(kind: Gesture, is_light: bool = false) -> int:
 	var hands: HeldHands = modifier.hands
-	if hands == null or not hands.is_busy(RigMeasure.RIGHT) or kind == Gesture.THROW or kind == Gesture.CLIMB:
+	if hands == null or kind == Gesture.THROW or kind == Gesture.CLIMB:
 		return RigMeasure.RIGHT
-	return -1 if hands.is_hugging() else RigMeasure.LEFT
+	if hands.is_hugging():
+		return -1
+	var is_left_free: bool = not hands.is_busy(RigMeasure.LEFT)
+	if is_left_free and (is_light or hands.is_busy(RigMeasure.RIGHT)):
+		return RigMeasure.LEFT
+	return RigMeasure.RIGHT
 
 
-## True while a gesture needs the hand that has the torch.
-func needs_torch_hand() -> bool:
-	return uses_a_hand() and modifier.hands != null and modifier.hands.torch_side() == _gesture_side
+## The hand of the gesture that runs, and how far it is at what it reaches for (0 to 1).
+func gesture_side() -> int:
+	return _gesture_side
+
+
+func hand_weight() -> float:
+	return _gesture_weight if uses_a_hand() else 0.0
+
+
+## This hand works at something for as long as the button is held.
+func works_with(side: int) -> bool:
+	return gesture_kind == Gesture.WORK and _gesture_side == side
 
 
 func update(ctx: InteractionContext, delta: float) -> void:
@@ -505,6 +520,9 @@ func _plan_push(ctx: InteractionContext, out: PoseTargets, delta: float) -> void
 	if _push_weight <= 0.0 or not is_alive(_pushed):
 		return
 	hold_handlebar(rig, _skeleton, _pushed, _push_side, _push_weight, out)
+	for side: int in 2:
+		# The hand with the light lets go of the bar.
+		out.arm_weight[side] *= 1.0 - _torch_share(side)
 	# The own chest stays upright and straight: leaning it would put it in front of the eyes.
 	var others: float = 0.0 if ctx.own else 1.0
 	out.spine_yaw = lerpf(out.spine_yaw, -_push_side * PUSH_TWIST * others, _push_weight)
@@ -619,6 +637,10 @@ func _shape_gesture(ctx: InteractionContext, out: PoseTargets) -> void:
 			gesture.arm_in_spine = [false, false]
 			PosePlanner.climb(rig, to_model * (edge - across), to_model * (edge + across), _gesture_time, gesture)
 	_gesture_weight = gesture.arm_weight[_gesture_side]
+	if _gesture_side == RigMeasure.RIGHT and gesture_kind in [Gesture.REACH, Gesture.TAKE, Gesture.HANDLE] and modifier.hands != null and modifier.hands.is_busy(RigMeasure.RIGHT):
+		# Full, it only touches with what it holds: the fingers stay closed on that.
+		gesture.hand_weight[RigMeasure.RIGHT] = 0.0
+		gesture.keeps_hold[RigMeasure.RIGHT] = true
 	_overlay(out, gesture)
 
 
@@ -693,6 +715,7 @@ func _overlay(base: PoseTargets, gesture: PoseTargets) -> void:
 			base.arm_pole[side] = gesture.arm_pole[side]
 			base.arm_in_spine[side] = gesture.arm_in_spine[side]
 			base.shoulder_shift[side] = gesture.shoulder_shift[side]
+			base.keeps_hold[side] = gesture.keeps_hold[side]
 			if gesture.hand_weight[side] > 0.0:
 				base.hand_weight[side] = gesture.hand_weight[side]
 				base.hand_normal[side] = gesture.hand_normal[side]

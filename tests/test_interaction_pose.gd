@@ -418,7 +418,7 @@ func test_the_torch_hand_rises_with_the_look_pitch() -> void:
 		for i: int in 25:
 			animator.update(Vector3.ZERO, false, 0.0, pitch, 1.0 / 60.0)
 			await wait_process_frames(1)
-		heights.append(_hand(walker, RigMeasure.RIGHT).y)
+		heights.append(_hand(walker, RigMeasure.LEFT).y)
 	assert_lt(heights[0], heights[1])
 	assert_lt(heights[1], heights[2])
 

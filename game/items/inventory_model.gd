@@ -4,6 +4,7 @@ extends RefCounted
 ## A picked-up thing goes into the free hand, else into the backpack. The backpack swaps things with the hand.
 ## A heavy item takes both hands over whatever is in the hand; the hand gets it back when the heavy one is gone.
 ## The camcorder hangs on its own strap: it takes no room, and comes out over the thing in the hand.
+## A flashlight is held in the other hand (Flashlight): it goes into the backpack and leaves this hand free.
 
 ## Things the backpack holds.
 const CAPACITY: int = 6
@@ -44,8 +45,8 @@ func room_used() -> int:
 
 
 ## False if there is no room, or the hands are already full with something heavy. `on_strap` (the camcorder): round
-## the neck, whatever the hands hold; only one fits there.
-func add(item: String, is_heavy: bool, on_strap: bool = false) -> bool:
+## the neck, whatever the hands hold; only one fits there. `is_light` (a flashlight): into the backpack while there is room.
+func add(item: String, is_heavy: bool, on_strap: bool = false, is_light: bool = false) -> bool:
 	if item == "" or has(item):
 		return false
 	if on_strap:
@@ -59,7 +60,7 @@ func add(item: String, is_heavy: bool, on_strap: bool = false) -> bool:
 		heavy = item
 		strap_out = false
 		return true
-	if hand == "":
+	if hand == "" and not (is_light and room_used() < CAPACITY):
 		hand = item
 		strap_out = false
 		return true

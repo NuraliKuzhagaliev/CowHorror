@@ -127,7 +127,8 @@ func test_the_own_body_shader_is_the_world_shader_plus_the_neck_ball() -> void:
 	assert_true(code.contains("instance uniform vec4 psx_hide_sphere"))
 	assert_true(code.contains("discard;"))
 	assert_false(base.contains("discard"), "the world shader itself never discards (early depth stays)")
-	assert_eq(code.replace(OwnBodyLook.DECLARE, "").replace(OwnBodyLook.IN_VERTEX, "").replace(OwnBodyLook.IN_FRAGMENT, ""), base, "nothing else changes")
+	assert_true(code.contains("BONE_INDICES"), "the arms are told from the trunk")
+	assert_eq(code.replace(OwnBodyLook.ARMS, "").replace(OwnBodyLook.DECLARE, "").replace(OwnBodyLook.IN_VERTEX, "").replace(OwnBodyLook.IN_FRAGMENT, ""), base, "nothing else changes")
 	assert_eq(OwnBodyLook.variant_code("shader_type spatial;"), "", "a changed base is noticed, not half patched")
 
 

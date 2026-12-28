@@ -156,24 +156,33 @@ func test_only_a_door_is_taken_by_its_handle() -> void:
 	assert_eq(_driver().gesture_kind, InteractionDriver.Gesture.REACH, "a note beside a door is not its handle")
 
 
-func test_what_is_in_the_right_hand_stays_there() -> void:
+func test_the_left_hand_helps_when_the_right_one_is_full() -> void:
 	await _stage(DoorHandle.Kind.LEVER)
-	var animator: CharacterAnimator = _player.get_node(^"%Animator") as CharacterAnimator
-	var hands: HeldHands = animator.pose_modifier().hands
 	var item: WorldItem = _give(&"canister")
 	await wait_seconds(0.5)
-	animator.light_on = true
-	(_player.get_node(^"%Flashlight") as Flashlight).set_on(true)
-	await wait_seconds(0.6)
-	assert_eq(hands.torch_side(), RigMeasure.LEFT)
-	var before: Vector3 = item.global_position
+	var body: Node3D = (_player.get_node(^"%Animator") as CharacterAnimator).pose_modifier().get_skeleton()
+	var before: Vector3 = body.to_local(item.global_position)
 	_use()
 	await wait_seconds(0.3)
-	assert_gt(_driver().current_targets().arm_weight[RigMeasure.LEFT], 0.9, "the torch hand does it")
-	assert_lt(hands.torch_amount, 0.1, "the torch is away meanwhile")
-	assert_lt(item.global_position.distance_to(before), 0.15, "the canister hangs where it was")
-	await wait_seconds(1.5)
-	assert_gt(hands.torch_amount, 0.9, "and back")
+	assert_gt(_driver().current_targets().arm_weight[RigMeasure.LEFT], 0.9, "the free hand does it")
+	assert_lt(body.to_local(item.global_position).distance_to(before), 0.1, "the canister hangs where it was on the body")
+
+
+func test_the_light_never_leaves_its_hand_for_a_door() -> void:
+	await _stage(DoorHandle.Kind.LEVER)
+	var hands: HeldHands = (_player.get_node(^"%Animator") as CharacterAnimator).pose_modifier().hands
+	var item: WorldItem = _give(&"bottle")
+	(_player.get_node(^"%Flashlight") as Flashlight).set_on(true)
+	await wait_seconds(0.8)
+	assert_eq(hands.torch_side(), RigMeasure.LEFT)
+	assert_gt(hands.torch_amount, 0.9)
+	_use()
+	await wait_seconds(0.3)
+	assert_gt(_driver().current_targets().arm_weight[RigMeasure.RIGHT], 0.9, "the right hand goes with what it holds")
+	assert_gt(hands.torch_amount, 0.9, "the light stays up")
+	var pose: InteractionPose = (_player.get_node(^"%Animator") as CharacterAnimator).pose_modifier()
+	var palm: Vector3 = RigMeasure.shown(pose.get_skeleton()) * pose.rig.to_skeleton(pose.hand_position[RigMeasure.RIGHT])
+	assert_lt(item.global_position.distance_to(palm), 0.12, "the bottle is still in the hand")
 
 
 func test_the_door_waits_for_the_hand() -> void:

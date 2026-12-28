@@ -21,8 +21,12 @@ const BREAK_SPEED: float = 6.0
 ## How far an item that is only put down is heard.
 const LANDING_RADIUS: float = 6.0
 const SEND_EVERY_TICKS: int = 3
-## Drawing it from the pocket and putting it back takes this long.
-const DRAW_SECONDS: float = 0.2
+## On a client a flying thing is drawn between the places the host sends: this fast after them (a share a second), and at
+## its place when it is this near (metres).
+const FOLLOW: float = 22.0
+const ARRIVED: float = 0.002
+## It goes on by itself this long without a word from the host (seconds).
+const GLIDES_ON: float = 0.15
 ## Two carriers further apart than this lose each other's end.
 const CARRY_REACH: float = 3.0
 const CARRY_HEIGHT: float = 0.9
@@ -53,8 +57,11 @@ var charge: float = 1.0
 var dormant: bool = false
 var _dormant_snapshot: Dictionary = {}
 var _speed_before_hit: float = 0.0
-## 0 in the pocket, 1 in the hand.
-var _draw: float = 0.0
+## Clients: where the host has it now and how fast it goes there, while it is on its way; and how old that word is.
+var _goal: Transform3D = Transform3D.IDENTITY
+var _glide: Vector3 = Vector3.ZERO
+var _word_age: float = 0.0
+var _is_following: bool = false
 var _ticks: int = 0
 var _was_moving: bool = false
 var _look: Node3D
@@ -87,35 +94,38 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	if state != State.HELD:
+		_follow(delta)
 		return
 	var carrier: Player = _holder()
 	if carrier == null:
 		return
-	var selected: bool = carrier.inventory.model.held() == String(get_path())
 	var helper: Player = _player_of(helper_id)
 	if helper != null:
 		_hang_between(carrier, helper)
 		return
-	# Drawn from the pocket into the hand, or put back, over a fifth of a second. Hiding or riding, the hands are
-	# busy and the item stays in the pocket.
-	var animator: CharacterAnimator = carrier.get_node_or_null(^"%Animator") as CharacterAnimator
-	var hands_free: bool = animator == null or animator.hands_free()
-	_draw = move_toward(_draw, 1.0 if selected and hands_free else 0.0, delta / DRAW_SECONDS)
-	if data.is_on_strap and not selected and _draw <= 0.02:
+	# The hands of its carrier bring it, hold it and put it away (CharacterAnimator, HeldHands). In no hand it is not seen.
+	var animator: CharacterAnimator = carrier.animator
+	var is_shown: bool = animator != null and animator.shows_item(self)
+	if data.is_on_strap and not is_shown:
 		_hang_on_the_strap(carrier, animator)
 		return
-	visible = _draw > 0.02 and not carrier.is_dead and carrier.camera_strap.view_amount < 1.0 and not _shines_in_other_hand(carrier) and not (carrier.inspect != null and carrier.inspect.shows(self))
-	if not visible:
-		return
-	if carrier.is_multiplayer_authority():
+	visible = is_shown and not carrier.is_dead and carrier.camera_strap.view_amount < 1.0 and not (carrier.inspect != null and carrier.inspect.shows(self))
+	if visible and carrier.is_multiplayer_authority():
 		_cast_shadows(false)
-	# Where the view says the hand is; the carrier's skeleton then puts it exactly in the palm (HeldHands).
-	var view: Transform3D = carrier.view_transform()
-	var in_hand: Transform3D = HeldPose.pocket_transform(view)
-	var grip: ItemGrip = hold_grip()
-	if grip.in_view():
-		in_hand = HeldPose.item_from_palm(HeldPose.palm_frame(view, grip, RigMeasure.RIGHT, 0.0), grip)
-	global_transform = HeldPose.pocket_transform(view).interpolate_with(in_hand, ease(_draw, 0.6))
+
+
+## Clients: after the places the host sends, without steps.
+func _follow(delta: float) -> void:
+	if not _is_following:
+		return
+	_word_age += delta
+	if _word_age < GLIDES_ON:
+		_goal.origin += _glide * delta
+		global_position += _glide * delta
+	global_transform = global_transform.orthonormalized().interpolate_with(_goal.orthonormalized(), 1.0 - exp(-FOLLOW * delta))
+	if _glide == Vector3.ZERO and global_position.distance_to(_goal.origin) < ARRIVED:
+		global_transform = _goal
+		_is_following = false
 
 
 ## Round the neck of its carrier, for everybody to see; not where the body itself is hidden.
@@ -128,14 +138,10 @@ func _hang_on_the_strap(carrier: Player, animator: CharacterAnimator) -> void:
 			_cast_shadows(false)
 
 
-## A burning flashlight is shown by the body (CharacterAnimator's torch): the item itself would be a second one.
-func _shines_in_other_hand(carrier: Player) -> bool:
-	return data.tool == ItemData.Tool.TORCH and carrier.flashlight.is_in_hand()
-
-
-## 0 in the pocket, 1 in the hand.
+## How far up in the hand it is: 0 in the pocket, 1 held.
 func draw_amount() -> float:
-	return _draw
+	var carrier: Player = _holder()
+	return carrier.animator.item_amount(self) if carrier != null and carrier.animator != null else 0.0
 
 
 ## How a hand holds this item (ItemGrip), worked out once.
@@ -307,9 +313,9 @@ func let_go_helper() -> void:
 	_apply_helper.rpc(0)
 
 
-## Host only: back into the world, moving.
-func release(at: Vector3, velocity: Vector3) -> void:
-	_apply_released.rpc(at, velocity)
+## Host only: back into the world, moving, turned as it was in the hand and spinning (radians a second).
+func release(at: Vector3, velocity: Vector3, turn: Basis = Basis.IDENTITY, spin: Vector3 = Vector3.ZERO) -> void:
+	_apply_released.rpc(at, velocity, turn.orthonormalized(), spin)
 	if data.ring_delay > 0.0:
 		_start_alarm()
 
@@ -343,8 +349,8 @@ func put_back(at: Vector3) -> void:
 
 
 ## Host only: thrown. Only a throw lights a firecracker's fuse; dropping one is safe.
-func throw(at: Vector3, velocity: Vector3) -> void:
-	release(at, velocity)
+func throw(at: Vector3, velocity: Vector3, turn: Basis = Basis.IDENTITY, spin: Vector3 = Vector3.ZERO) -> void:
+	release(at, velocity, turn, spin)
 	ignite()
 	if data.fuse_seconds > 0.0:
 		_fuse_id += 1
@@ -384,8 +390,10 @@ func _on_interacted(player: Player) -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_held(peer_id: int) -> void:
 	_leave_hands()
-	_draw = 0.0
-	Sfx.play_at(self, "switch", global_position, -10.0, 1.0, 12.0)
+	var was_lying: bool = state == State.IN_WORLD and visible and is_visible_in_tree()
+	var lay: Transform3D = global_transform
+	_is_following = false
+	ItemSounds.play_at(self, "take_" + ItemSounds.weight_of(data), lay.origin, -9.0, 10.0)
 	state = State.HELD
 	holder_id = peer_id
 	ItemAura.set_focus(_look, false)
@@ -398,11 +406,13 @@ func _apply_held(peer_id: int) -> void:
 		_set_prompt("PROMPT_HELP_CARRY")
 	var carrier: Player = _holder()
 	if carrier != null:
+		if was_lying and carrier.animator != null:
+			carrier.animator.take(self, lay)
 		carrier.inventory.remember(self)
 
 
 @rpc("authority", "call_local", "reliable")
-func _apply_released(at: Vector3, velocity: Vector3) -> void:
+func _apply_released(at: Vector3, velocity: Vector3, turn: Basis = Basis.IDENTITY, spin: Vector3 = Vector3.ZERO) -> void:
 	_leave_hands()
 	state = State.IN_WORLD
 	if holder_id != 0:
@@ -414,10 +424,14 @@ func _apply_released(at: Vector3, velocity: Vector3) -> void:
 	visible = true
 	collision_layer = LAYER
 	collision_mask = MASK
-	global_transform = Transform3D(Basis.IDENTITY, at)
+	global_transform = Transform3D(turn, at)
+	_goal = global_transform
+	_glide = velocity
+	_word_age = 0.0
+	_is_following = not multiplayer.is_server()
 	freeze = not multiplayer.is_server()
 	linear_velocity = velocity
-	angular_velocity = Vector3.ZERO
+	angular_velocity = spin
 	sleeping = false
 	_speed_before_hit = velocity.length()
 
@@ -425,6 +439,7 @@ func _apply_released(at: Vector3, velocity: Vector3) -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_consumed() -> void:
 	extinguish()
+	_leave_an_empty()
 	_leave_hands()
 	state = State.CONSUMED
 	holder_id = 0
@@ -448,13 +463,23 @@ func _apply_helper(peer_id: int) -> void:
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _apply_motion(where: Transform3D) -> void:
-	if state == State.IN_WORLD:
-		global_transform = where
+	if state != State.IN_WORLD:
+		return
+	if _is_following and _word_age > 0.005:
+		_glide = ((where.origin - _goal.origin) / _word_age + _glide) if _word_age < GLIDES_ON else (where.origin - _goal.origin) / _word_age
+	_goal = where
+	_word_age = 0.0
+	_is_following = true
 
 
 @rpc("authority", "call_remote", "reliable")
 func _apply_rest(where: Transform3D) -> void:
-	if state == State.IN_WORLD:
+	if state != State.IN_WORLD:
+		return
+	_goal = where
+	_glide = Vector3.ZERO
+	_is_following = visible and global_position.distance_to(where.origin) < 3.0
+	if not _is_following:
 		global_transform = where
 
 
@@ -534,6 +559,17 @@ func _hang_between(carrier: Player, helper: Player) -> void:
 	global_transform = Transform3D(facing, (from + to) / 2.0 + Vector3.UP * CARRY_HEIGHT)
 
 
+## Every peer: an empty bottle or can is thrown aside by whoever drank it.
+func _leave_an_empty() -> void:
+	var drinker: Player = _holder()
+	if state != State.HELD or drinker == null or data.tool != ItemData.Tool.EAT or not visible or MouthPose.way_of(data.size) != MouthPose.Way.DRINK:
+		return
+	var world: Node = ThrownAway.world_of(drinker)
+	if world != null:
+		var view: Basis = drinker.view_transform().basis
+		ThrownAway.toss(world, data.model, global_transform, view.x - view.z * 0.5, "can_drop")
+
+
 func _leave_hands() -> void:
 	for peer_id: int in [holder_id, helper_id]:
 		var carrier: Player = _player_of(peer_id)
@@ -572,6 +608,11 @@ func _build_look() -> void:
 		# Only looked at, by whoever wants to: the host has nothing to decide.
 		(get_node(^"Interactable") as Interactable).is_local = true
 		_set_prompt("PROMPT_INSPECT")
+
+
+## Where the model is drawn (world).
+func look_place() -> Transform3D:
+	return _look.global_transform
 
 
 ## A copy of the model without its rim, for looking it over (ItemInspect).

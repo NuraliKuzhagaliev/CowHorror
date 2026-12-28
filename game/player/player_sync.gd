@@ -5,7 +5,9 @@ extends MultiplayerSynchronizer
 ## Another player's flashlight casts shadows only this close to the viewer.
 const SHADOW_DISTANCE: float = 20.0
 ## What a body may be told to do with its hands.
-const GESTURES: Array[StringName] = [&"throw", &"interact", &"door", &"take", &"work", &"climb"]
+const GESTURES: Array[StringName] = [
+	&"throw", &"interact", &"door", &"take", &"take_light", &"work", &"climb", &"put_down", &"eat", &"drink", &"stop",
+]
 ## A gesture's target point further than this from the body is ignored.
 const MAX_GESTURE_POINT_DISTANCE: float = 8.0
 ## Moving further than this in one physics tick is not animated.
@@ -22,6 +24,8 @@ var net_yaw: float = 0.0
 var net_crouched: bool = false
 var net_pitch: float = 0.0
 var net_flashlight: bool = false
+## The flashlight is in the hand, lit or dark.
+var net_torch_out: bool = false
 var net_sprinting: bool = false
 ## Out of breath: the host makes the heavy-breathing noise of a client (MOVEMENT_CONTROLS.md sections 3 and 13).
 var net_exhausted: bool = false
@@ -36,7 +40,7 @@ var _light_rest: Transform3D = Transform3D.IDENTITY
 
 
 func _ready() -> void:
-	animator.view_source = player.view_transform
+	animator.view_source = player.hands_view
 	_light_rest = flashlight.transform
 	if is_multiplayer_authority():
 		_publish()
@@ -59,14 +63,14 @@ func _physics_process(delta: float) -> void:
 	animator.held = _held_item()
 	# The older rig's baked "carry" clip hugs: only for something hugged, not for a canister hanging from one hand.
 	animator.carrying = animator.held != null and animator.held.hold_grip().style == ItemGrip.Style.HUG
-	var pocket: PocketLight.Kind = player.pocket_light.kind if player.pocket_light != null else PocketLight.Kind.NONE
-	animator.light_on = flashlight != null and (flashlight.is_in_hand() or pocket != PocketLight.Kind.NONE) and not player.is_dead
-	if animator.light_on:
-		animator.light_kind = flashlight.kind() if flashlight.is_in_hand() else PocketLight.IDS[pocket]
+	_show_the_left_hand(ridden != null or BikePush.of_peer(peer, get_tree()) != null)
 	animator.phone_lift = player.pocket_light.lift if player.pocket_light != null else 0.0
 	animator.phone_lamp = player.pocket_light != null and player.pocket_light.is_lamp_on
 	animator.camera_lift = player.camera_strap.shown_lift()
 	animator.light_shaken = flashlight.is_shaking
+	animator.is_sprinting = player.is_sprinting
+	if is_multiplayer_authority():
+		animator.fear = StressDirector.current.own_value / StressMeter.MAXIMUM if StressDirector.current != null and StressDirector.current.own_active else 0.0
 	animator.tuck = HeldPose.tuck(player.view_transform(), HeldPose.wall_distance(player, player.view_transform()))
 	animator.hiding_kind = player.hiding.spot.kind if player.hiding != null and player.hiding.spot != null else -1
 	animator.carried_by = player.carrier
@@ -104,6 +108,15 @@ func _physics_process(delta: float) -> void:
 		_show_flashlight()
 
 
+## What is in the left hand: a pocket light, else the flashlight. A dark one is put away on a bike: that hand is needed.
+func _show_the_left_hand(has_a_bike: bool) -> void:
+	var pocket: PocketLight.Kind = player.pocket_light.kind if player.pocket_light != null else PocketLight.Kind.NONE
+	var has_torch: bool = flashlight.is_in_hand() and (flashlight.is_on or not has_a_bike)
+	animator.light_on = (has_torch or pocket != PocketLight.Kind.NONE) and not player.is_dead
+	if animator.light_on:
+		animator.light_kind = PocketLight.IDS[pocket] if pocket != PocketLight.Kind.NONE else flashlight.kind()
+
+
 ## The owner did something with its hands: everyone sees the clip on this body. `point` is what the hand
 ## reaches for or climbs to, so that the other peers can aim the arm (INF when there is none).
 func gesture(clip: StringName, point: Vector3 = Vector3.INF) -> void:
@@ -126,6 +139,7 @@ func _publish() -> void:
 	net_crouched = (player.get_node(^"%Stance") as Stance).is_crouched
 	net_pitch = player.get_pitch()
 	net_flashlight = flashlight.is_on
+	net_torch_out = flashlight.is_out
 	net_sprinting = player.is_sprinting
 	net_exhausted = (player.get_node(^"%Stamina") as Stamina).is_exhausted
 	net_throw_ready = player.inventory != null and player.inventory.is_charging_throw()
@@ -136,7 +150,8 @@ func _held_item() -> WorldItem:
 	if player.inventory == null or player.is_dead:
 		return null
 	var item: WorldItem = player.inventory.held_item()
-	if item != null and item.data.tool == ItemData.Tool.TORCH and flashlight.is_in_hand():
+	if item != null and item.data.tool == ItemData.Tool.TORCH:
+		# Lights belong to the left hand.
 		return null
 	return item if item != null and item.helper_id == 0 else null
 
@@ -148,7 +163,8 @@ func _show_flashlight() -> void:
 	head.rotation.x = net_pitch
 	if flashlight.is_on != net_flashlight:
 		flashlight.set_on(net_flashlight)
-	flashlight.transform = _light_rest
+	flashlight.is_out = net_torch_out or net_flashlight
+	flashlight.position = _light_rest.origin
 	if animator.torch_in_hand():
 		# Another player's beam starts at the torch in their hand but keeps shining where they look.
 		flashlight.global_position = animator.torch_tip().origin

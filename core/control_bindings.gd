@@ -105,6 +105,7 @@ static func rebind(action: StringName, event: InputEvent) -> bool:
 ## Back to the keys of project.godot.
 static func reset() -> void:
 	InputMap.load_from_project_settings()
+	Inventory.add_controls()
 	DirAccess.remove_absolute(PATH)
 	setup()
 

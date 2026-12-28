@@ -142,7 +142,7 @@ func test_the_torch_stays_in_the_palm_when_the_hips_come_down_for_both_rigs() ->
 		var rig: RigMeasure = pose.rig
 		var torch: Node3D = animator.get_node(^"HandTorch") as Node3D
 		var grip: ItemGrip = ItemGrip.torch(ItemGrip.bounds_of(torch))
-		var side: int = RigMeasure.RIGHT
+		var side: int = RigMeasure.LEFT
 		# The posed bones are only readable while the skeleton reports its final pose.
 		var seen: Array[float] = []
 		var measure: Callable = func() -> void:

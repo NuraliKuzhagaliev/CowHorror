@@ -36,6 +36,8 @@ var arm_in_spine: Array[bool] = [false, false]
 var hand_weight: Array[float] = [0.0, 0.0]
 var hand_normal: Array[Vector3] = [Vector3.DOWN, Vector3.DOWN]
 var hand_thumb: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT]
+## The hand goes there as it holds what is in it: turned and closed as before.
+var keeps_hold: Array[bool] = [false, false]
 ## How far a shoulder may move out to let the hand reach its target (metres).
 var shoulder_shift: Array[float] = [0.0, 0.0]
 var hand_shape: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array()]

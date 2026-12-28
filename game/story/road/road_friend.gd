@@ -367,6 +367,7 @@ func _hold(thing: Node3D, grip: ItemGrip, amount: float) -> void:
 	hands.torch = thing
 	hands.torch_grip = grip
 	hands.torch_amount = amount
+	hands.torch_hand = RigMeasure.RIGHT
 	hands.view = _torch_view
 	_pose.hands = hands
 

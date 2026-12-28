@@ -5,6 +5,10 @@ extends SpotLight3D
 ## is bad: the beam sinks now and then until it is shaken (TorchContact; hold the reload key). Quite empty it is thrown away
 ## by the hero; there are no batteries on the maps. With no working flashlight the key lights the lamp of the phone
 ## (PocketLight), which never runs out.
+##
+## The key is the button on the flashlight: pressed, it clicks, and the flashlight stays in the left hand, lit or dark.
+## Held, it puts the flashlight away. In the hand (`is_out`) and lit (`is_on`) are two things. Whatever takes the left
+## hand for a while (the phone, something heavy, a hiding place) gives it back afterwards.
 
 ## A newcomer has this body and what it carries after this long.
 const NEWCOMER_SECONDS: float = 2.0
@@ -14,6 +18,15 @@ const MSG_DEAD: String = "MSG_TORCH_DEAD"
 const MSG_BOTH_HANDS: String = "MSG_LIGHT_BOTH_HANDS"
 const MSG_SHAKE: String = "MSG_TORCH_SHAKE"
 const SHAKE_ACTION: StringName = &"reload"
+const ACTION: StringName = &"flashlight"
+## The key held this long puts it away (seconds).
+const PUT_AWAY_AFTER: float = 0.35
+## The beam changes no more often than this (three flashes a second at the most); the last press is kept and done then.
+const CLICK_EVERY: float = 0.17
+## It gives light from here on of its way up into the hand (HandSlot.amount), and points at the ground until then.
+const SHINES_FROM: float = 0.5
+## The beam goes with the lamp when the hand is late behind the view (a share of the hand's turn).
+const BEAM_SWAY: float = 0.35
 ## The words about shaking come this many times, then everybody knows.
 const SHAKE_HINTS: int = 3
 ## The makes: how far the beam goes, its angle, its colour, and how much sooner than usual it sinks.
@@ -33,18 +46,23 @@ const FULL_ENERGY: float = 4.0
 const LOW_ENERGY: float = 2.2
 const FULL_RANGE: float = 18.0
 const MONSTER_WARNING_DISTANCE: float = 10.0
-const FLICKERS_PER_SECOND: float = 14.0
+## Weak or near a monster the beam dips: once in each of these spans (seconds), for this long, down to this share.
+const DIP_SPAN: float = 0.45
+const DIP_SECONDS: Vector2 = Vector2(0.07, 0.15)
+const DIP_TO: Vector2 = Vector2(0.25, 0.5)
 ## Anything in this group makes the beam flicker when close.
 const MONSTER_GROUP: StringName = &"monsters"
 ## The owner tells the other peers the battery level this often, when it changed (MC section 13).
 const SYNC_EVERY: float = 1.0
 const SYNC_STEP: float = 0.004
 ## The light on the owner's hands: where it stands from the beam's start (near the eyes: no finger they see is black), how bright and how far.
-const SPILL_AT: Vector3 = Vector3(-0.2, 0.3, -0.3)
+const SPILL_AT: Vector3 = Vector3(0.2, 0.3, -0.3)
 const SPILL_ENERGY: float = 0.55
 const SPILL_RANGE: float = 1.6
 
 var is_on: bool = false
+## Every peer: it is in the left hand, lit or dark (`net_torch_out` of PlayerSync tells the others).
+var is_out: bool = false
 ## True while hiding: the light cannot be switched on.
 var locked_off: bool = false
 ## 1.0 is a full charge: that of `item`.
@@ -62,6 +80,14 @@ var _spill: OmniLight3D
 var _sync_clock: float = 0.0
 var _synced_charge: float = 1.0
 var _hints: int = 0
+## Owner: it should be in the hand whenever the hand is free for it, and it shone when a pocket light took its place.
+var _wants_out: bool = false
+var _lit_under: bool = false
+## Owner: seconds since the beam last changed, what it should do when it may change again (-1 nothing, 0 off, 1 on), and
+## how long the key is held down (-1 it is not).
+var _since_click: float = CLICK_EVERY
+var _next_click: int = -1
+var _held_for: float = -1.0
 var _rattle_clock: float = 0.0
 ## Seconds until a dead one flies, -1 when there is none in the hand.
 var _throw_clock: float = -1.0
@@ -74,7 +100,6 @@ func _ready() -> void:
 	visible = false
 	_follow_quality()
 	Settings.applied.connect(_follow_quality)
-	# A teammate's flashlight never runs _process(), so it needs its brightness now.
 	light_energy = FULL_ENERGY
 	_player = owner as Player
 	if _player != null:
@@ -103,8 +128,9 @@ func _follow_quality() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"flashlight"):
+	if event.is_action_pressed(ACTION) and not event.is_echo() and not _player.keys_are_taken():
 		toggle()
+		_held_for = 0.0
 
 
 ## The make of the flashlight that shines.
@@ -113,14 +139,15 @@ func kind() -> StringName:
 	return id if MAKES.has(id) else ItemCatalog.FLASHLIGHT
 
 
-## Every peer: it is in the hand, shining or just dead.
+## Every peer: it is in the hand: lit, dark, or just dead.
 func is_in_hand() -> bool:
-	return is_on or _throw_clock >= 0.0
+	return is_out or is_on or _throw_clock >= 0.0
 
 
-## Something heavy takes both hands: nobody holds a light with it (the script of 2026-12-25, scene of the battery).
+## Something heavy takes both hands: nobody holds a light with it (the script of 2026-12-25, scene of the battery). Nor
+## does whoever drives.
 func has_no_hand() -> bool:
-	return _player != null and _player.inventory.model.heavy != ""
+	return _player != null and (_player.inventory.model.heavy != "" or _player.is_driving())
 
 
 ## The beam has sunk: the reload key shakes it, and rings no bell meanwhile.
@@ -128,28 +155,83 @@ func needs_shaking() -> bool:
 	return is_on and contact.is_sinking
 
 
-## Owner: the flashlight key. The fullest flashlight that still works, else the lamp of the phone.
+## Owner: the flashlight key. The flashlight in the hand clicks; else the fullest one that still works comes out and
+## shines, else the lamp of the phone.
 func toggle() -> void:
 	if locked_off or _player.is_dead:
 		return
-	if is_on:
-		set_on(false)
-		Sfx.play_flat(self, "switch", -8.0)
+	if is_on or _next_click == 1:
+		click(false)
 		return
 	if has_no_hand():
 		_player.show_message(MSG_BOTH_HANDS)
 		return
-	var torch: WorldItem = _player.inventory.best_torch()
+	var torch: WorldItem = item if _wants_out and is_instance_valid(item) and item.charge > 0.0 else _player.inventory.best_torch()
 	if torch == null:
 		if _player.pocket_light.is_reading:
 			_player.pocket_light.set_lamp(not _player.pocket_light.is_lamp_on)
 		else:
 			_player.pocket_light.toggle(PocketLight.Kind.PHONE)
 		return
-	_player.pocket_light.shine(PocketLight.Kind.NONE)
 	use(torch)
-	set_on(true)
-	Sfx.play_flat(self, "switch", -8.0)
+	_wants_out = true
+	_lit_under = false
+	_player.pocket_light.shine(PocketLight.Kind.NONE)
+	click(true)
+
+
+## Owner: the button. Pressed again too soon, the last press is kept until the beam may change.
+func click(on: bool) -> void:
+	if _since_click < CLICK_EVERY:
+		_next_click = 1 if on else 0
+		return
+	_next_click = -1
+	_since_click = 0.0
+	set_on(on)
+
+
+## Owner: back into the pocket.
+func stow() -> void:
+	_next_click = -1
+	_wants_out = false
+	_lit_under = false
+	set_on(false)
+	is_out = false
+
+
+## Owner: this one goes into the hand, dark (just found, or chosen in the backpack).
+func hold(torch: WorldItem) -> void:
+	if torch.charge <= 0.0 or has_no_hand():
+		return
+	if torch != item:
+		set_on(false)
+	use(torch)
+	_wants_out = true
+	_player.pocket_light.shine(PocketLight.Kind.NONE)
+	_mind_the_hand()
+
+
+## Owner: a pocket light takes the hand (PocketLight), and gives it back.
+func make_room() -> void:
+	_lit_under = _lit_under or is_on
+	_next_click = -1
+	set_on(false)
+
+
+func come_back() -> void:
+	var was_lit: bool = _lit_under
+	_lit_under = false
+	if _wants_out and was_lit and not has_no_hand():
+		set_on(true)
+
+
+## Owner: it is in the hand while that is wanted and possible. A hiding place, a heavy thing or a fall takes it out of the
+## hand; it comes back dark.
+func _mind_the_hand() -> void:
+	var may: bool = _wants_out and not locked_off and not has_no_hand() and not _player.is_dead
+	if is_out and not may and is_on:
+		set_on(false)
+	is_out = may
 
 
 ## Owner: this carried flashlight is the one that shines from now on.
@@ -240,13 +322,15 @@ func _rattle(delta: float) -> void:
 
 ## Every peer: a flashlight that left the hands takes its light with it.
 func _on_carried_changed() -> void:
-	if is_on and is_multiplayer_authority() and has_no_hand():
+	if is_multiplayer_authority() and has_no_hand():
 		set_on(false)
-		Sfx.play_flat(self, "switch", -8.0)
 	if item == null or (is_instance_valid(item) and _player.inventory.carries(item)):
 		return
 	item = null
 	if is_multiplayer_authority():
+		_wants_out = false
+		_next_click = -1
+		is_out = false
 		set_on(false)
 
 
@@ -292,7 +376,10 @@ func _throw_away(delta: float) -> void:
 	var model: Node3D = _player.animator.light_model(ItemCatalog.id_of(_dead_item.data))
 	var from: Transform3D = model.global_transform if model != null and model.visible else global_transform
 	var view: Basis = _player.view_transform().basis
-	ThrownAway.toss(ThrownAway.world_of(_player), _dead_item.data.model, from, view.x * 0.7 - view.z, "can_drop")
+	var world: Node = ThrownAway.world_of(_player)
+	if world != null:
+		ThrownAway.toss(world, _dead_item.data.model, from, view.x * 0.7 - view.z, "can_drop")
+	_player.animator.let_go_of_light()
 	_dead_item.use_up()
 
 
@@ -305,6 +392,10 @@ func _set_charge(value: float) -> void:
 func _process(delta: float) -> void:
 	_publish_charge(delta)
 	_throw_away(delta)
+	if is_multiplayer_authority():
+		_mind_the_key(delta)
+		_mind_the_hand()
+	_follow_the_hand()
 	if not is_on:
 		return
 	contact.tick(delta, is_shaking)
@@ -326,6 +417,46 @@ func _process(delta: float) -> void:
 	_light_the_lens(energy / FULL_ENERGY)
 	if _spill != null:
 		_spill.light_energy = SPILL_ENERGY * energy / FULL_ENERGY
+
+
+## Owner: the key held down puts it away; a click that came too soon is done now.
+func _mind_the_key(delta: float) -> void:
+	_since_click += delta
+	if _next_click >= 0 and _since_click >= CLICK_EVERY:
+		click(_next_click == 1)
+	if _held_for < 0.0:
+		return
+	if not Input.is_action_pressed(ACTION):
+		_held_for = -1.0
+		return
+	_held_for += delta
+	if _held_for >= PUT_AWAY_AFTER:
+		_held_for = -1.0
+		if is_out:
+			stow()
+
+
+## Every peer: it gives light when the hand has brought it up, and the beam goes with the hand.
+func _follow_the_hand() -> void:
+	var up: float = _player.animator.light_amount(kind()) if _player != null and _player.animator != null else 1.0
+	_shine(is_on and up >= SHINES_FROM)
+	if not visible:
+		return
+	var turn: Vector3 = HandPath.LAMP_TURN * (PI / 180.0) * (1.0 - up)
+	turn += _player.animator.sway_turn() * BEAM_SWAY
+	if is_shaking:
+		var time: float = Time.get_ticks_msec() * 0.001
+		turn += Vector3(sin(time * 27.0), sin(time * 23.0), 0.0) * 0.07
+	rotation = Vector3(turn.x, turn.y, 0.0)
+
+
+## The click is heard when the light comes and goes, by everybody near.
+func _shine(on: bool) -> void:
+	if visible == on:
+		return
+	visible = on
+	if not locked_off and is_inside_tree():
+		ItemSounds.play(self, "fl_click", -7.0, 9.0)
 
 
 ## The glass of the one in the hand glows with the beam.
@@ -386,9 +517,13 @@ func _apply_charge(value: float) -> void:
 
 func set_on(on: bool) -> void:
 	is_on = on and not locked_off and (charge > 0.0 or not is_multiplayer_authority())
-	visible = is_on
-	if not is_on:
-		is_shaking = false
+	if is_on:
+		if is_multiplayer_authority():
+			_wants_out = true
+		is_out = true
+		return
+	_shine(false)
+	is_shaking = false
 
 
 func drain(seconds: float) -> void:
@@ -413,7 +548,11 @@ func _is_on_stage(monster: Node3D) -> bool:
 	return cow == null or cow.state != Zorka.State.BACKSTAGE
 
 
-## An uneven on/off pattern that changes several times a second.
+## Uneven dips, never more than two or three a second (a faster flicker is not safe for everybody's eyes).
 func _flicker() -> float:
-	var step: int = int(_flicker_time * FLICKERS_PER_SECOND)
-	return 0.25 if hash(step) % 3 == 0 else 1.0
+	var span: int = int(_flicker_time / DIP_SPAN)
+	var luck: Vector3 = Vector3(hash(span) % 97, hash(span * 7 + 3) % 89, hash(span * 13 + 5) % 83) / Vector3(97.0, 89.0, 83.0)
+	var long: float = lerpf(DIP_SECONDS.x, DIP_SECONDS.y, luck.x)
+	var begins: float = lerpf(0.0, DIP_SPAN - long, luck.y)
+	var now: float = fmod(_flicker_time, DIP_SPAN) - begins
+	return lerpf(DIP_TO.x, DIP_TO.y, luck.z) if now >= 0.0 and now <= long else 1.0

@@ -5,7 +5,12 @@ extends RefCounted
 
 const FOLDER: String = "res://assets/audio/sfx/items/%s.wav"
 ## Sounds with several recordings: name -> how many (name_1 ... name_N).
-const VARIANTS: Dictionary[String, int] = {"lighter_strike": 2, "fl_shake": 3}
+const VARIANTS: Dictionary[String, int] = {
+	"lighter_strike": 2, "fl_shake": 3, "hand_out": 3, "hand_in": 3, "take_light": 3, "take_soft": 3, "take_metal": 3, "take_heavy": 2,
+	"eat_bite": 3, "drink_gulp": 3,
+}
+## A thing is taken with the sound of what it is made of: heavy, metal (what lands like metal), soft (food in paper), light.
+const SOFT: Array[StringName] = [&"chocolate", &"kurt", &"matches"]
 
 
 static func stream(sound: String) -> AudioStreamWAV:
@@ -24,6 +29,23 @@ static func play(parent: Node3D, sound: String, volume_db: float = 0.0, reach: f
 		speaker.finished.connect(speaker.queue_free)
 		speaker.play()
 	return speaker
+
+
+## The same at a point of the world, for a thing that goes elsewhere meanwhile.
+static func play_at(near: Node3D, sound: String, at: Vector3, volume_db: float = 0.0, reach: float = 12.0) -> void:
+	var speaker: AudioStreamPlayer3D = play(near, sound, volume_db, reach)
+	if speaker != null:
+		speaker.top_level = true
+		speaker.global_position = at
+
+
+## Which of the taking sounds a thing has.
+static func weight_of(data: ItemData) -> String:
+	if data.is_heavy:
+		return "heavy"
+	if ItemCatalog.id_of(data) in SOFT:
+		return "soft"
+	return "metal" if data.impact_sound == "hit_metal" else "light"
 
 
 ## A sound that goes round until its speaker is stopped. It does not start by itself.

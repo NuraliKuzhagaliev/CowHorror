@@ -118,7 +118,8 @@ var aims: bool = false
 var bounds: AABB = AABB()
 ## How the fingers close (from the shape unless the table says).
 var fingers: Fingers = Fingers.FIST
-## Seen from level eyes: where each palm faces and which way the thumb points round the thing (zero: from its shape).
+## Seen from level eyes: where each palm faces and which way the thumb points round the thing (zero: from its shape;
+## mirrored for the left hand).
 var palm_faces: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var along: Vector3 = Vector3.ZERO
 var _hands: Array[HandGrip] = [null, null]
@@ -206,7 +207,7 @@ func hand_axes(side: int) -> Array[Vector3]:
 			else:
 				# Round the long side, the palm coming from the hand's own side unless the table says where from.
 				var right: bool = side == RigMeasure.RIGHT
-				thumb = along if along != Vector3.ZERO else axes[sizes.find(sizes.max())]
+				thumb = side_way(along, side) if along != Vector3.ZERO else axes[sizes.find(sizes.max())]
 				var is_level: bool = absf(thumb.dot(Vector3.UP)) <= 0.5
 				thumb *= signf(thumb.dot(ahead if is_level else Vector3.UP) + 0.0001)
 				var faces: Vector3 = palm_faces[side]

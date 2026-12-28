@@ -121,16 +121,12 @@ func _look_for_a_network() -> void:
 
 ## Where the glass of the phone is in the full picture.
 func _over_the_glass() -> PackedVector2Array:
-	var eyes: Camera3D = _light.player.camera()
-	var small: Viewport = eyes.get_viewport()
+	# The phone is drawn with its own angle of view and stays before the eyes, whatever shakes the camera.
+	var small: Viewport = _light.player.camera().get_viewport()
 	var frame: SubViewportContainer = small.get_parent() as SubViewportContainer
-	var to_full: Transform2D = Transform2D.IDENTITY
-	if frame != null:
-		to_full = frame.get_global_transform() * Transform2D(0.0, frame.size / Vector2((small as SubViewport).size), 0.0, Vector2.ZERO)
-	var corners: PackedVector2Array = []
-	for corner: Vector3 in PhonePose.glass_corners():
-		corners.append(to_full * eyes.unproject_position(eyes.global_transform * corner))
-	return corners
+	if frame == null:
+		return PhonePose.glass_in(small.get_visible_rect().size, _light.player.animator.phone_angle)
+	return frame.get_global_transform() * PhonePose.glass_in(frame.size, _light.player.animator.phone_angle)
 
 
 # ---- its keys ----------------------------------------------------------------------------------------------

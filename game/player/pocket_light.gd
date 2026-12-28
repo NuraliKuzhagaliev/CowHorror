@@ -3,7 +3,7 @@ extends OmniLight3D
 ## The weak lights everybody has outside the backpack: the lamp of the button phone, which never runs out, and the
 ## silver lighter, which does (PocketLighter). Both are much weaker and shorter than a flashlight. The flashlight key
 ## lights the phone when no flashlight works, the phone key too; the lighter has a key of its own. One light at a time.
-## The owner's peer decides, every peer shows it.
+## The owner's peer decides, every peer shows it. They take the left hand from the flashlight, which comes back when they go.
 ## Player builds it under the head; hidden, dead or in the farmer's hands it stays off (as Flashlight.locked_off).
 
 ## The numbers are sent.
@@ -16,7 +16,7 @@ const COLOURS: Dictionary[Kind, Color] = {Kind.LIGHTER: Color(1.0, 0.66, 0.32), 
 const ENERGIES: Dictionary[Kind, float] = {Kind.LIGHTER: PocketLighter.ENERGY, Kind.PHONE: 1.2}
 const RANGES: Dictionary[Kind, float] = {Kind.LIGHTER: PocketLighter.REACH, Kind.PHONE: 6.0}
 ## Where the light stands from the eyes: ahead and to the side of what the hand holds, so the hand is lit too.
-const PLACE: Vector3 = Vector3(0.12, -0.12, -0.55)
+const PLACE: Vector3 = Vector3(-0.12, -0.12, -0.55)
 
 var kind: Kind = Kind.NONE
 var player: Player
@@ -26,6 +26,8 @@ var _after_camera: bool = false
 var _reads_after: bool = false
 ## The phone is before the face and in use: its keys are taken, the feet go slowly (PhoneScreen). Else it only shines.
 var is_reading: bool = false
+## The phone goes to the face when the hand has brought it up this far (HandSlot.amount).
+const LIFTS_FROM: float = 0.6
 ## The lamp of the phone burns.
 var is_lamp_on: bool = true
 ## How far the phone is on its way from the hand to the face, 0 to 1 (PhonePose).
@@ -69,7 +71,8 @@ func _tell_newcomer(peer_id: int) -> void:
 func _process(delta: float) -> void:
 	if _after_camera and not player.camera_strap.is_out():
 		_take_phone(_reads_after)
-	lift = move_toward(lift, 1.0 if is_reading else 0.0, delta / PhonePose.SECONDS)
+	var goes_up: bool = is_reading and player.animator.light_amount(ItemCatalog.PHONE) >= LIFTS_FROM
+	lift = move_toward(lift, 1.0 if goes_up else 0.0, delta / PhonePose.SECONDS)
 	if kind == Kind.NONE:
 		return
 	if is_multiplayer_authority() and (player.flashlight.locked_off or player.flashlight.has_no_hand()):
@@ -78,6 +81,8 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_multiplayer_authority() or player.is_dead or not event.is_action_pressed(&"phone") or event.is_echo():
+		return
+	if not is_reading and player.keys_are_taken():
 		return
 	read(not is_reading)
 	if not is_reading:
@@ -157,10 +162,10 @@ func _shine(wanted: Kind, to_read: bool) -> void:
 		_reads_after = to_read
 		return
 	if next != Kind.NONE:
-		player.flashlight.set_on(false)
-	if next == Kind.PHONE or kind == Kind.PHONE:
-		Sfx.play_flat(player, "switch", -12.0)
+		player.flashlight.make_room()
 	_apply_kind.rpc(next, to_read and next == Kind.PHONE, true)
+	if next == Kind.NONE:
+		player.flashlight.come_back()
 
 
 @rpc("authority", "call_local", "reliable")

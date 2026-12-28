@@ -23,6 +23,8 @@ const HALO_POWER: float = 0.8
 ## What the lit screen gives the hand and the face behind it.
 const GLOW_ENERGY: float = 0.35
 const GLOW_REACH: float = 0.6
+## On the viewer's own fingers the same light is close and in the way of the eyes: this much of it.
+const OWN_GLOW: float = 0.3
 const PRESS_DEPTH: float = 0.0009
 const PRESS_SECONDS: float = 0.12
 const LENS_GLOW: float = 4.0
@@ -31,6 +33,11 @@ const KEY_NODES: Dictionary[StringName, String] = {
 	&"up": "key_joy", &"down": "key_joy", &"left": "key_joy", &"right": "key_joy", &"ok": "key_joy",
 }
 
+## In the viewer's own hand: no glow round the lamp on its back, which only others can see, and a weaker screen light.
+var is_own: bool = false:
+	set(value):
+		is_own = value
+		_glow.light_energy = GLOW_ENERGY * (OWN_GLOW if value else 1.0)
 var _case: StringName = &""
 var _body: Node3D
 var _glass: ShaderMaterial = ShaderMaterial.new()
@@ -109,7 +116,7 @@ func lamp_at() -> Vector3:
 
 func set_lamp(on: bool) -> void:
 	_lens.emission_energy_multiplier = LENS_GLOW if on else 0.0
-	_halo.visible = on
+	_halo.visible = on and not is_own
 
 
 ## What its screen shows; it is lit.

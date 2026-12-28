@@ -75,7 +75,7 @@ func request_eat(item_path: NodePath) -> void:
 	_apply_eaten.rpc_id(from, String(ItemCatalog.id_of(item.data)))
 
 
-## The owner's peer: the stamina comes back, the snack's own work begins (Stamina.feed) and the sound of a bite or a gulp.
+## The owner's peer: the stamina comes back, the snack's own work begins (Stamina.feed). Its sounds came with the bites.
 @rpc("authority", "call_local", "reliable")
 func _apply_eaten(id: String) -> void:
 	var player: Player = _own_player()
@@ -87,7 +87,6 @@ func _apply_eaten(id: String) -> void:
 		stamina.add(clampf(food.energy, 0.0, Stamina.MAXIMUM))
 		stamina.feed(food.haste, food.haste_seconds, food.thrift, food.thrift_seconds)
 	_quieten(player, food)
-	Sfx.play_flat(player, "click", -10.0)
 	player.message_requested.emit("MSG_ATE")
 
 

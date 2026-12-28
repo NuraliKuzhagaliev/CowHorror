@@ -21,6 +21,10 @@ const THROW_LIFT: float = 0.12
 ## A hand further than this from the eyes at the release is not believed (metres).
 const MAX_RELEASE_REACH: float = 1.2
 const DROP_FORWARD: float = 0.55
+## Something put down leaves the hand this fast, ahead and down (m/s), and turns a little (radians a second).
+const PUT_DOWN_SPEED: Vector2 = Vector2(0.7, -0.4)
+const PUT_DOWN_SPIN: float = 1.6
+const THROW_SPIN: float = 7.0
 const HEAVY_SPEED_FACTOR: float = 0.7
 ## The flare pistol hits the first target on a straight line (docs/MOVEMENT_CONTROLS.md).
 const FLARE_RANGE: float = 25.0
@@ -43,6 +47,12 @@ var _items: Dictionary[String, WorldItem] = {}
 var _charge: float = -1.0
 ## Host only: a throw was asked for and the arm is swinging; the item leaves the hand at the release moment.
 var _throw_pending: bool = false
+## Host only: the hand is on its way down with this item.
+var _putting_down: WorldItem
+## Owner: what is being eaten or drunk, for how long already (-1 nothing), and how many bites were heard.
+var _meal: WorldItem
+var _meal_for: float = -1.0
+var _bites: int = 0
 var _next_shot: float = 0.0
 ## The item and handler that got `aim_changed(true)` and are waiting for the false (owner's peer only).
 var _aim_item: WorldItem
@@ -54,7 +64,7 @@ static func throw_speed(charge: float) -> float:
 
 
 func _ready() -> void:
-	_add_controls()
+	add_controls()
 
 
 ## Only the player's own peer reads the controls.
@@ -69,12 +79,13 @@ func _process(delta: float) -> void:
 		tool_aim(false)
 		return
 	_update_tool_aim()
+	_go_on_eating(delta)
 	if Input.is_action_just_pressed(NEXT_ACTION) and _wheel_zooms():
 		tool_secondary(ItemTools.ZOOM_OUT)
 	if Input.is_action_just_pressed(PREVIOUS_ACTION) and _wheel_zooms():
 		tool_secondary(ItemTools.ZOOM_IN)
 	if Input.is_action_just_pressed(DROP_ACTION):
-		_request_drop.rpc_id(1)
+		put_down()
 	_tool_keys()
 	if ItemTools.handler_of(held_item()) != null:
 		# A camcorder, a walkie: the left button belongs to the tool, not to the throw.
@@ -91,6 +102,49 @@ func _process(delta: float) -> void:
 	if _charge >= 0.0 and Input.is_action_just_released(THROW_ACTION):
 		use_held(_charge)
 		_charge = -1.0
+
+
+## Owner: what is in the right hand is put down, else the flashlight in the left one.
+func put_down() -> void:
+	var light: Flashlight = player.flashlight
+	if held_item() == null and light.is_out and is_instance_valid(light.item):
+		_request_drop_light.rpc_id(1, String(light.item.get_path()))
+		return
+	if held_item() != null and held_item() != strap_item():
+		(player.get_node(^"Sync") as PlayerSync).gesture(&"put_down")
+	_request_drop.rpc_id(1)
+
+
+## Owner: the thing in the hand goes to the mouth. It is used up with the last bite (ShopService asks the host); until
+## then nothing is lost by stopping.
+func eat_held() -> void:
+	var food: WorldItem = held_item()
+	if food == null or food.data.tool != ItemData.Tool.EAT or _meal_for >= 0.0 or food.draw_amount() < CharacterAnimator.IN_HAND:
+		return
+	_meal = food
+	_meal_for = 0.0
+	_bites = 0
+	(player.get_node(^"Sync") as PlayerSync).gesture(&"drink" if MouthPose.way_of(food.data.size) == MouthPose.Way.DRINK else &"eat")
+
+
+func _go_on_eating(delta: float) -> void:
+	if _meal_for < 0.0:
+		return
+	_meal_for += delta
+	if not is_instance_valid(_meal) or held_item() != _meal or player.hiding.is_in_spot() or player.carrier != null or player.down_left > 0.0:
+		_meal_for = -1.0
+		(player.get_node(^"Sync") as PlayerSync).gesture(&"stop")
+		return
+	var way: MouthPose.Way = MouthPose.way_of(_meal.data.size)
+	if _meal_for >= MouthPose.DONE[way]:
+		_meal_for = -1.0
+		if ShopService.current != null:
+			ShopService.current.request_eat.rpc_id(1, _meal.get_path())
+
+
+## Something is on its way to the mouth or at it.
+func is_eating() -> bool:
+	return _meal_for >= 0.0
 
 
 ## The use button was let go after `charge` seconds (owner's peer): a battery goes into the flashlight, the flare
@@ -235,6 +289,13 @@ func held_item() -> WorldItem:
 func ask_take_out(item: WorldItem) -> void:
 	if item != null and item == strap_item():
 		player.camera_strap.raise()
+	elif item != null and item.data.tool == ItemData.Tool.TORCH:
+		# The other hand has the lights; the one that is out already is put away.
+		if player.flashlight.is_out and player.flashlight.item == item:
+			player.flashlight.stow()
+		else:
+			player.flashlight.hold(item)
+		changed.emit()
 	elif item != null:
 		_request_take_out.rpc_id(1, String(item.get_path()))
 
@@ -276,7 +337,7 @@ func raise_strap(up: bool) -> void:
 func pick_up(item: WorldItem) -> void:
 	var path: String = String(item.get_path())
 	# Tried on a copy, so that a refusal changes nothing.
-	if not model.copy().add(path, item.data.is_heavy, item.data.is_on_strap):
+	if not model.copy().add(path, item.data.is_heavy, item.data.is_on_strap, item.data.tool == ItemData.Tool.TORCH):
 		var key: String = "MSG_HANDS_FULL" if model.heavy != "" else "MSG_BACKPACK_FULL"
 		player.show_message("CAM_MSG_ONE" if item.data.is_on_strap else key)
 		return
@@ -286,11 +347,14 @@ func pick_up(item: WorldItem) -> void:
 ## Every peer, when an item reaches this player.
 func remember(item: WorldItem) -> void:
 	var path: String = String(item.get_path())
-	if model.add(path, item.data.is_heavy, item.data.is_on_strap):
+	var is_light: bool = item.data.tool == ItemData.Tool.TORCH
+	if model.add(path, item.data.is_heavy, item.data.is_on_strap, is_light):
 		_items[path] = item
 		# The carried thing must not block the E ray.
 		_interactor().add_exception(item)
 		changed.emit()
+		if is_light and is_multiplayer_authority() and not player.flashlight.is_in_hand() and player.pocket_light.kind == PocketLight.Kind.NONE:
+			player.flashlight.hold(item)
 
 
 ## Every peer, when an item leaves this player.
@@ -393,9 +457,35 @@ func _request_drop() -> void:
 		item.let_go_helper()
 	elif item != null and item == strap_item():
 		player.camera_strap.host_hand_over()
-	elif item != null:
-		var forward: Vector3 = -player.global_basis.z
-		item.release(_clear_point(forward * DROP_FORWARD), forward)
+	elif item != null and item != _putting_down:
+		_putting_down = item
+		get_tree().create_timer(CharacterAnimator.PUT_DOWN_SECONDS, false, true).timeout.connect(_let_fall.bind(item))
+
+
+## Host: the flashlight in the left hand, which only its owner knows to be in it.
+@rpc("any_peer", "call_local", "reliable")
+func _request_drop_light(path: String) -> void:
+	var torch: WorldItem = _items.get(path)
+	if _is_from_owner() and torch != null and torch.data.tool == ItemData.Tool.TORCH:
+		_let_fall(torch)
+
+
+## Host: the hand is down and opens.
+func _let_fall(item: WorldItem) -> void:
+	_putting_down = null
+	if not is_instance_valid(item) or not is_inside_tree() or item.state != WorldItem.State.HELD or player.is_dead or not carries(item):
+		return
+	var ahead: Vector3 = -player.global_basis.z
+	var place: Transform3D = _place_in_hand(item)
+	item.release(release_point(place.origin), ahead * PUT_DOWN_SPEED.x + Vector3.UP * PUT_DOWN_SPEED.y + player.velocity, place.basis, player.global_basis.x * -PUT_DOWN_SPIN)
+
+
+## Where a carried thing is drawn in its hand: the item itself, or the model of the light in the left one.
+func _place_in_hand(item: WorldItem) -> Transform3D:
+	var model: Node3D = player.animator.light_model(ItemCatalog.id_of(item.data)) if item.data.tool == ItemData.Tool.TORCH else null
+	if model != null and model.visible:
+		return model.global_transform
+	return item.global_transform if item.draw_amount() > 0.0 else Transform3D(player.global_basis, Vector3.INF)
 
 
 ## Host: the owner let go of a charged throw. The arm swings on every peer (PlayerSync gesture) and the item leaves
@@ -428,7 +518,7 @@ func _release_throw(item: WorldItem, aim: Vector3, speed: float) -> void:
 	# From a moving vehicle the item keeps the vehicle's speed.
 	var ride: Vehicle = Vehicle.of_peer(player.get_multiplayer_authority(), get_tree())
 	var carried: Vector3 = (-ride.global_basis.z * ride.speed) if ride != null else Vector3.ZERO
-	item.throw(release_point(item.global_position), aim * speed + carried)
+	item.throw(release_point(item.global_position), aim * speed + carried, item.global_basis, player.global_basis.x * -THROW_SPIN)
 
 
 ## Host: where a thrown item leaves the hand: the hand itself, kept on this side of any wall and never far from the
@@ -585,8 +675,9 @@ func _clear_point(offset: Vector3) -> Vector3:
 	return from.lerp(hit["position"] as Vector3, 0.7)
 
 
-## Added here until the settings menu owns the controls (project.godot has the older ones).
-func _add_controls() -> void:
+## Added here until the settings menu owns the controls (project.godot has the older ones). ControlBindings adds them again
+## when it goes back to the keys of the project.
+static func add_controls() -> void:
 	var keys: Dictionary[StringName, Key] = {DROP_ACTION: KEY_G}
 	for action: StringName in keys:
 		if not InputMap.has_action(action):

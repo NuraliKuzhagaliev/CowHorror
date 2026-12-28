@@ -267,8 +267,11 @@ func _become_remote() -> void:
 	set_physics_process(false)
 	set_process(false)
 	set_process_unhandled_input(false)
-	for part: Node in [_camera, %Flashlight, %Interactor, %Breathing]:
+	for part: Node in [_camera, %Interactor, %Breathing]:
 		part.process_mode = Node.PROCESS_MODE_DISABLED
+	# It sits under the camera, and goes on by itself on every peer: the dying beam, the rattle, the dead one thrown away.
+	(%Flashlight as Flashlight).process_mode = Node.PROCESS_MODE_PAUSABLE
+	(%Flashlight as Flashlight).set_process_unhandled_input(false)
 	(%Interactor as Interactor).enabled = false
 	_add_model(false)
 
@@ -332,6 +335,24 @@ func view_transform() -> Transform3D:
 	if carrier != null:
 		shown.origin = carrier.eye_place()
 	return shown
+
+
+## The eyes the hands are held before: for the owner as the picture is drawn, shaking or not, so that a shock shakes the
+## world and not what is in the hands.
+func hands_view() -> Transform3D:
+	if is_multiplayer_authority() and _camera.is_inside_tree():
+		return _camera.get_camera_transform()
+	return view_transform()
+
+
+## At the wheel (the handlebar of a bike leaves a hand free).
+func is_driving() -> bool:
+	return vehicle != null and is_instance_valid(vehicle) and vehicle.kind != Vehicle.Kind.BIKE and seat == 0
+
+
+## A page, the backpack or the till has the keys now: nothing is taken out behind it.
+func keys_are_taken() -> bool:
+	return NotebookPanel.blocks_interaction() or BackpackPanel.is_open or (input_locked and vehicle == null)
 
 
 ## Turns the body (left/right) and the head (up/down) by a mouse movement in pixels.

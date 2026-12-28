@@ -35,8 +35,30 @@ const OFFSET_SPEED: float = 2.0
 ## Looking down moves it further back still, or the chest would hide the legs.
 const LOOK_DOWN_EXTRA: float = 0.14
 const LOOK_DOWN_FULL: float = deg_to_rad(65.0)
-## Seconds for the torch to come up into the hand or go back.
+## Seconds for the torch to come up into the hand, for whoever waits for it.
 const TORCH_SECONDS: float = 0.25
+## A thing is in the hand for use from here on (HandSlot.amount), and seen in it from here on.
+const IN_HAND: float = 0.95
+const SEEN: float = 0.02
+## Taking something out there: it stays where it lies until the hand has come this far of the way, or this long has passed;
+## without any hand on its way (it was handed over by the story) it is not waited for.
+const HAND_IS_THERE: float = 0.88
+const WAIT_FOR_HAND: float = 0.34
+const NO_HAND_COMES: float = 0.10
+## Further from the eyes than this nothing is taken by hand (metres).
+const TAKE_REACH: float = 2.8
+## A taken thing goes over into the hand in this many seconds, a big one in both arms a little slower.
+const OVER_SECONDS: float = 0.16
+const OVER_BIG_SECONDS: float = 0.34
+## A thing for the backpack is out of sight when the hand has come back this far.
+const SCOOP_UNTIL: float = 0.3
+## Putting down: the hand goes there and opens (Inventory lets go of the item then).
+const PUT_DOWN_SECONDS: float = 0.13
+## A wall or a steep look down lowers and raises the hands no faster than this (a share a second).
+const TUCK_DOWN: float = 6.5
+const TUCK_UP: float = 4.5
+## Hand sounds of one hand are at least this far apart (seconds).
+const RUSTLE_EVERY: float = 0.18
 ## How quickly the hand begins and stops to shake a flashlight (a share a second).
 const SHAKE_SPEED: float = 8.0
 ## A rider's torch arm goes this far round from straight ahead, and this far down (radians).
@@ -80,6 +102,8 @@ var camera_lift: float = 0.0
 ## How far the phone is on its way to the face (PhonePose), and whether its lamp burns.
 var phone_lift: float = 0.0
 var phone_lamp: bool = false
+## The angle of view the phone before the own face is drawn with, 0 while it is not up.
+var phone_angle: float = 0.0
 ## The throw button is held down: the arm waits cocked back.
 var throw_ready: bool = false
 ## 0 hands up in front of the eyes, 1 lowered (a wall ahead, a steep look down).
@@ -109,7 +133,24 @@ var _limp: KillPose
 
 var _context: InteractionContext = InteractionContext.new()
 var _hands: HeldHands = HeldHands.new()
+## Left and right (RigMeasure): what each hand holds and how far up it is.
+var _slots: Array[HandSlot] = [HandSlot.new(), HandSlot.new()]
+## What is just being taken out there, where it lies, for how long already, and whether it only goes past the hands.
+var _taking: WorldItem
+var _taking_lay: Transform3D = Transform3D.IDENTITY
+var _taking_for: float = 0.0
+var _over_seconds: float = OVER_SECONDS
+## The meal: seconds since it began, or -1 (MouthPose).
+var _meal: float = -1.0
+var _meal_way: MouthPose.Way = MouthPose.Way.EAT
+var _putting_down: float = -1.0
+var _was_up: Array[bool] = [false, false]
+var _rustled: Array[float] = [1.0, 1.0]
+## The fear of whoever plays this body (0..1), for their own hands.
+var fear: float = 0.0
+var is_sprinting: bool = false
 var _torch: Node3D
+var _lights: Dictionary[StringName, Node3D] = {}
 ## The phone, when the light in the hand is one.
 var _phone: PhoneLook
 var _torch_kind: StringName = ItemGrip.TORCH_KIND
@@ -159,6 +200,10 @@ func setup(model: Node3D, is_own: bool) -> void:
 	# (so the hands and what they hold follow the lowered body), then the head.
 	_driver.setup(_skeleton, not _human)
 	_driver.modifier.hands = _hands
+	_hands.slots = _slots
+	_hands.is_own = is_own
+	if is_own:
+		_hands.sway = HandSway.new()
 	_driver.is_own = is_own
 	_feet = FootPlanter.new()
 	_feet.name = "FootPlanter"
@@ -189,47 +234,75 @@ func _pose_carried() -> void:
 	_carried.fold = carried_by.fold() if carried_by != null else 0.0
 
 
-## A torch made this frame is added to the tree only later: free it with the animator if it never got there.
+## A light made this frame is added to the tree only later: free it with the animator if it never got there.
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and is_instance_valid(_torch) and _torch.get_parent() == null:
-		_torch.free()
+	if what != NOTIFICATION_PREDELETE:
+		return
+	for light: Node3D in _lights.values():
+		if is_instance_valid(light) and light.get_parent() == null:
+			light.free()
 
 
-## The light in the hand (flashlight, phone): a real model, on every peer.
+## The light in the hand (flashlight, lighter, phone): a real model, on every peer. Each is made once and kept.
 func _build_torch() -> void:
-	_torch = ItemCatalog.data(_torch_kind).model.instantiate() as Node3D
+	var is_new: bool = not _lights.has(_torch_kind)
+	if is_new:
+		_lights[_torch_kind] = ItemCatalog.data(_torch_kind).model.instantiate() as Node3D
+	_torch = _lights[_torch_kind]
 	_torch.name = "HandTorch"
 	_phone = PhoneLook.inside(_torch)
 	if _phone != null:
 		_phone.dress(PhoneLook.case_of(character))
+	if is_new:
+		_add_light()
+	_hands.torch = _torch
+	var bounds: AABB = ItemGrip.bounds_of(_torch)
+	_hands.torch_grip = ItemGrip.make(_torch_kind, bounds)
+	_torch_lens = _phone.lamp_at() if _phone != null else Vector3(bounds.get_center().x, bounds.get_center().y, bounds.position.z)
+
+
+func _add_light() -> void:
 	_torch.top_level = true
 	_torch.visible = false
 	# Placed by the hand every frame (InteractionPose), so it is drawn where it is put.
 	_torch.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child.call_deferred(_torch)
 	PsxMaterial.apply_to(_torch)
-	_hands.torch = _torch
-	var bounds: AABB = ItemGrip.bounds_of(_torch)
-	_hands.torch_grip = ItemGrip.make(_torch_kind, bounds)
-	_torch_lens = _phone.lamp_at() if _phone != null else Vector3(bounds.get_center().x, bounds.get_center().y, bounds.position.z)
 	for node: Node in _torch.find_children("*", "GeometryInstance3D", true, false):
 		var mesh: GeometryInstance3D = node as GeometryInstance3D
 		if _is_own:
 			# Lit by the flashlight but no shadow of its own (it would be a black blob in the beam).
 			mesh.layers = OWN_BODY_LAYER
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _is_own:
+		HeldLook.dress(_torch)
+		if _phone != null:
+			_phone.is_own = true
 
 
-## Another light comes up only when the last one is back in the pocket.
-func _change_torch() -> void:
-	_torch.free()
-	_torch_kind = light_kind
+## Another light comes up only when the last one is out of sight.
+func _change_torch(kind: StringName) -> void:
+	if kind == _torch_kind:
+		return
+	_torch.visible = false
+	_torch.name = "Kept_%s" % _torch_kind
+	_torch_kind = kind
 	_build_torch()
 
 
 ## False in a seat or a hiding place: the hands hold the bars or the body cowers, and items stay in the pocket.
 func hands_free() -> bool:
 	return not seated and not hiding and pushed == null
+
+
+## The left hand can hold a light: also off the bars of a bike, ridden or walked, and in the pickup for whoever does not
+## drive it.
+func light_hand_free() -> bool:
+	if hiding:
+		return false
+	if not seated or _rides_bike():
+		return true
+	return _truck.is_seated() and ride_seat != 0
 
 
 ## On a bike one hand can leave the bars for the torch (Vehicle: the balance suffers).
@@ -265,7 +338,58 @@ func strap_way() -> PackedVector3Array:
 
 ## How far up the light of this kind is (0 in the pocket, 1 in the hand).
 func light_amount(kind: StringName) -> float:
-	return _hands.torch_amount if _torch_kind == kind else 0.0
+	var left: HandSlot = _slots[RigMeasure.LEFT]
+	return left.amount if left.thing is StringName and (left.thing as StringName) == kind else 0.0
+
+
+## How far up this item is in the right hand (0 not in it, 1 held).
+func item_amount(item: WorldItem) -> float:
+	var right: HandSlot = _slots[RigMeasure.RIGHT]
+	return right.amount if is_instance_valid(right.thing) and right.thing == item else 0.0
+
+
+## Whether this carried item is seen: in the hand, still where it lies while the hand comes for it, or on its way past the
+## hands into the backpack.
+func shows_item(item: WorldItem) -> bool:
+	return item == _taking or item == _hands.scoop or item_amount(item) > SEEN
+
+
+## The hand is still on its way to this.
+func is_taking(item: WorldItem) -> bool:
+	return item == _taking
+
+
+## Every peer: an item that lay at `lay` belongs to this body from now on. The hand that goes for it (the gesture) finds it
+## there and brings it.
+func take(item: WorldItem, lay: Transform3D) -> void:
+	_forget_what_is_taken()
+	var anchor: Node3D = get_parent() as Node3D
+	if _player == null or anchor == null or not hands_free() or lay.origin.distance_to(anchor.global_position + Vector3.UP * 1.3) > TAKE_REACH:
+		return
+	_taking = item
+	_taking_lay = lay
+	_taking_for = 0.0
+
+
+## What the left hand held flies on its own from now on (a dead flashlight, an empty lighter).
+func let_go_of_light() -> void:
+	_slots[RigMeasure.LEFT].let_go()
+
+
+## Food in the right hand goes to the mouth.
+func eat(way: MouthPose.Way) -> void:
+	_meal = 0.0
+	_meal_way = way
+
+
+func stop_eating() -> void:
+	if _meal >= 0.0 and _meal < MouthPose.DONE[_meal_way]:
+		_meal = -1.0
+
+
+## The turn of the hands behind the view, for the beam to go with the lamp (radians about the axes of the view).
+func sway_turn() -> Vector3:
+	return _hands.sway.turn if _hands.sway != null else Vector3.ZERO
 
 
 ## Where a thing on a strap hangs in the world: at the hip, a hand's width before it, moving with the trunk.
@@ -284,7 +408,7 @@ func light_layers() -> int:
 
 ## True while the torch is up in a hand.
 func torch_in_hand() -> bool:
-	return _torch != null and _torch.visible and _hands.torch_amount >= 1.0
+	return _torch != null and _torch.visible and _slots[RigMeasure.LEFT].amount >= IN_HAND
 
 
 ## Where the torch's lens is and which way it points (its front is -Z), for another player's light to shine from it.
@@ -304,6 +428,8 @@ func update(
 		_update_in_truck(truck, look_yaw, look_pitch, delta)
 		return
 	_leave_truck(delta)
+	_hands.pace = Vector2(velocity.x, velocity.z).length() if not seated and absf(velocity.y) <= AIR_SPEED else 0.0
+	_hands.is_running = is_sprinting and _hands.pace > RUN_SPEED
 	if _gesture_left <= 0.0:
 		_animate(velocity, crouched)
 	_update_hands(delta)
@@ -424,36 +550,165 @@ func _animate_walk(pace: float) -> void:
 ## Something is held up in front of the eyes (an item or the torch): the body follows the look early, and the
 ## owner's body comes forward so the arm can reach.
 func _holds_up() -> bool:
-	if _hands.torch_amount > 0.5:
+	if _slots[RigMeasure.LEFT].amount > 0.5:
 		return true
 	return is_instance_valid(held) and _hands.grip != null and _hands.grip.in_view()
 
 
 func _update_hands(delta: float) -> void:
-	var in_hands: WorldItem = held if is_instance_valid(held) and hands_free() else null
-	if in_hands != _hands.item:
-		if _is_own:
-			if is_instance_valid(_hands.item):
-				_light_as_own(_hands.item, false)
-			if in_hands != null:
-				_light_as_own(in_hands, true)
-		_hands.item = in_hands
-		_hands.grip = in_hands.hold_grip() if in_hands != null else null
-	_hands.draw = in_hands.draw_amount() if in_hands != null else 0.0
-	var torch_wanted: bool = light_on and (hands_free() or _rides_bike()) and not _driver.needs_torch_hand()
-	if torch_wanted and light_kind != _torch_kind:
-		torch_wanted = false
-		if _hands.torch_amount <= 0.0:
-			_change_torch()
-	_hands.torch_amount = move_toward(_hands.torch_amount, 1.0 if torch_wanted else 0.0, delta / TORCH_SECONDS)
-	_hands.tuck_amount = tuck if camera_lift <= 0.0 else 0.0
+	var left: HandSlot = _slots[RigMeasure.LEFT]
+	var right: HandSlot = _slots[RigMeasure.RIGHT]
+	_bring_what_is_taken(delta)
+	var in_hands: WorldItem = held if is_instance_valid(held) and hands_free() and held != _taking else null
+	if in_hands != null and _driver.works_with(RigMeasure.RIGHT) and in_hands.hold_grip().style == ItemGrip.Style.ONE_HAND:
+		# Two hands full and something to be done: the thing goes into the pocket for as long as the work lasts.
+		in_hands = null
+	if right.thing != null and not _still_holds(right.thing):
+		right.let_go()
+		_dress_as_own(null)
+	right.wanted = in_hands
+	if right.step(delta):
+		_dress_as_own(right.thing as WorldItem)
+	left.wanted = light_kind if light_on and light_hand_free() else null
+	if left.step(delta) and left.thing != null:
+		_change_torch(left.thing as StringName)
+	for side: int in 2:
+		_hands.from_share[side] = move_toward(_hands.from_share[side], 0.0, delta / _over_seconds)
+		_rustle(side, delta)
+	_eat_on(delta)
+	if _putting_down >= 0.0:
+		_putting_down += delta
+		if _putting_down > PUT_DOWN_SECONDS * 3.0:
+			_putting_down = -1.0
+	_hands.put_down = smoothstep(0.0, PUT_DOWN_SECONDS, _putting_down) * (1.0 - smoothstep(PUT_DOWN_SECONDS * 2.0, PUT_DOWN_SECONDS * 3.0, _putting_down))
+	_hands.kept_at = hip_place().origin if _hands.item != null and _hands.item.data.is_on_strap else Vector3.INF
+	var tuck_goal: float = tuck if camera_lift <= 0.0 else 0.0
+	_hands.tuck_amount = move_toward(_hands.tuck_amount, tuck_goal, delta * (TUCK_DOWN if tuck_goal > _hands.tuck_amount else TUCK_UP))
 	_hands.lift = camera_lift
 	_hands.phone_lift = phone_lift if _phone != null else 0.0
-	_hands.is_own = _is_own
+	_hands.fear = fear
 	if _phone != null:
 		_phone.set_lamp(phone_lamp)
 	_hands.shake = move_toward(_hands.shake, 1.0 if light_shaken else 0.0, delta * SHAKE_SPEED)
 	_hands.view = _ride_view if _rides_bike() and view_source.is_valid() else view_source
+	if _is_own:
+		_draw_as_own()
+
+
+## The item is still this body's own: not dropped, thrown, eaten, or carried between two.
+func _still_holds(thing: Variant) -> bool:
+	if not is_instance_valid(thing):
+		return false
+	var item: WorldItem = thing as WorldItem
+	return item.state == WorldItem.State.HELD and item.helper_id == 0 and (item == held or item.holder_id == ride_peer or ride_peer == 0)
+
+
+## The right hand has this item now (null: nothing): how it is held, and how its carrier sees it.
+func _dress_as_own(item: WorldItem) -> void:
+	if _is_own and is_instance_valid(_hands.item) and _hands.item != item:
+		_light_as_own(_hands.item, false)
+		HeldLook.show(_hands.item, 0.0, 1.0)
+	_hands.item = item
+	if item == null:
+		return
+	_hands.grip = item.hold_grip()
+	if _is_own:
+		_light_as_own(item, true)
+		HeldLook.dress(item)
+
+
+## What was just taken stays where it lies until the hand is there, then goes with it: into the hand, or past it into the
+## backpack.
+func _bring_what_is_taken(delta: float) -> void:
+	if _hands.scoop != null and (not _driver.uses_a_hand() or _driver.hand_weight() < SCOOP_UNTIL or not is_instance_valid(_hands.scoop) or _hands.scoop.state != WorldItem.State.HELD):
+		_hands.scoop = null
+	if _taking == null:
+		return
+	_taking_for += delta
+	if not is_instance_valid(_taking) or _taking.state != WorldItem.State.HELD or not hands_free():
+		_taking = null
+		return
+	var comes: bool = _driver.uses_a_hand()
+	if comes and _driver.hand_weight() < HAND_IS_THERE and _taking_for < WAIT_FOR_HAND:
+		return
+	if not comes and _taking_for < NO_HAND_COMES:
+		return
+	var item: WorldItem = _taking
+	_taking = null
+	if not comes:
+		# Nobody reached for it: out of the pocket like anything else.
+		return
+	var kind: StringName = ItemGrip.kind_of(item.data)
+	if item == held:
+		_seize(RigMeasure.RIGHT, item, _taking_lay, item.hold_grip().style != ItemGrip.Style.ONE_HAND)
+		_dress_as_own(item)
+	elif item.data.tool == ItemData.Tool.TORCH and light_on and light_kind == kind and _driver.gesture_side() == RigMeasure.LEFT:
+		_change_torch(kind)
+		_seize(RigMeasure.LEFT, kind, _taking_lay, false)
+	else:
+		_hands.scoop_up(item, _driver.gesture_side(), _taking_lay)
+
+
+## The hand has closed on a thing at `lay`: it is in it now and comes along. Something big comes up into both arms.
+func _seize(side: int, thing: Variant, lay: Transform3D, is_big: bool) -> void:
+	_slots[side].seize(thing)
+	if is_big:
+		_slots[side].amount = 0.0
+		_slots[side].before = 0.0
+	_hands.from[side] = lay
+	_hands.from_share[side] = 1.0
+	_over_seconds = OVER_BIG_SECONDS if is_big else OVER_SECONDS
+	_was_up[side] = true
+
+
+func _forget_what_is_taken() -> void:
+	_taking = null
+	_hands.scoop = null
+
+
+## The hand goes to the mouth, bites or gulps, and comes down, with or without the thing.
+func _eat_on(delta: float) -> void:
+	if _meal < 0.0:
+		_hands.at_mouth = move_toward(_hands.at_mouth, 0.0, delta / MouthPose.DOWN)
+		return
+	_meal += delta
+	_hands.at_mouth = MouthPose.amount(_meal_way, _meal)
+	_hands.gulp = MouthPose.gulp(_meal_way, _meal)
+	if _meal > MouthPose.DONE[_meal_way] + MouthPose.DOWN:
+		_meal = -1.0
+		_hands.at_mouth = 0.0
+
+
+## Cloth, when a hand goes into the pocket or comes out of it: one sound for each time it really turns round.
+func _rustle(side: int, delta: float) -> void:
+	_rustled[side] += delta
+	var slot: HandSlot = _slots[side]
+	var is_up: bool = slot.thing != null and slot.wanted != null and typeof(slot.thing) == typeof(slot.wanted) and slot.thing == slot.wanted
+	if is_up == _was_up[side]:
+		return
+	_was_up[side] = is_up
+	if slot.is_letting_go or _rustled[side] < RUSTLE_EVERY:
+		return
+	_rustled[side] = 0.0
+	ItemSounds.play(get_parent() as Node3D, "hand_out" if is_up else "hand_in", -15.0, 6.0)
+
+
+## How the viewer's own hands and what they hold are drawn (HeldLook): never cut by a wall, except while a hand goes to
+## something out there; the phone and its arm with their own angle of view.
+func _draw_as_own() -> void:
+	var near: float = lerpf(HeldLook.NEAR, 1.0, _driver.hand_weight())
+	var height: float = float(get_window().size.y) if is_inside_tree() else 0.0
+	phone_angle = PhonePose.angle_at(_hands.phone_lift, _view_angle(), PhonePose.angle_for(height)) if _hands.phone_lift > 0.0 else 0.0
+	OwnBodyLook.show_arms(_own_meshes, phone_angle, near)
+	if _torch != null:
+		HeldLook.show(_torch, phone_angle if _phone != null else 0.0, near)
+	if is_instance_valid(_hands.item):
+		HeldLook.show(_hands.item, 0.0, near)
+
+
+func _view_angle() -> float:
+	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	return camera.fov if camera != null else Settings.field_of_view
 
 
 ## What the viewer holds is lit like their hands: not by their own beam, which starts behind it (Flashlight.spare_own_body).
@@ -565,6 +820,19 @@ func _update_interaction(
 ## reaches for or the ledge climbed to (Vector3.INF: not known). Ignored in a seat. The hands are posed by the
 ## interaction layer on both rigs; the human rig climbs with its baked clip.
 func gesture(clip: StringName, point: Vector3 = Vector3.INF) -> void:
+	match clip:
+		&"eat":
+			eat(MouthPose.Way.EAT)
+			return
+		&"drink":
+			eat(MouthPose.Way.DRINK)
+			return
+		&"stop":
+			stop_eating()
+			return
+		&"put_down":
+			_putting_down = 0.0
+			return
 	if _player == null or seated:
 		return
 	if _human and clip == &"climb":
@@ -640,7 +908,7 @@ func _hide_own_head() -> void:
 		if HumanRig.is_head_mesh(String(mesh.name)):
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		_own_meshes.append(mesh)
-		OwnBodyLook.apply(mesh)
+		OwnBodyLook.apply(mesh, _driver.rig)
 	_skeleton.skeleton_updated.connect(_hide_own_neck)
 
 

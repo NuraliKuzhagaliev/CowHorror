@@ -36,8 +36,8 @@ func test_a_thing_taken_with_e_comes_before_the_eyes_once() -> void:
 	_player.inspect.expect(tape)
 	assert_false(_player.inspect.is_open(), "not before the host gave it")
 	_player.inventory.pick_up(tape)
-	await wait_physics_frames(2)
-	assert_true(_player.inspect.is_open())
+	await wait_seconds(0.3)
+	assert_true(_player.inspect.is_open(), "once the hand has it")
 	assert_true(_player.inspect.shows(tape))
 	assert_true(_player.inspect.blocks_interaction())
 	_player.inspect.close()
@@ -45,7 +45,7 @@ func test_a_thing_taken_with_e_comes_before_the_eyes_once() -> void:
 	var second: WorldItem = _item("tape")
 	_player.inspect.expect(second)
 	_player.inventory.pick_up(second)
-	await wait_physics_frames(2)
+	await wait_seconds(0.3)
 	assert_false(_player.inspect.is_open(), "a second roll of the same tape does not get in the way")
 
 
@@ -79,7 +79,7 @@ func test_with_the_hand_full_it_is_looked_over_all_the_same() -> void:
 	var water: WorldItem = _item("water")
 	_player.inspect.expect(water)
 	_player.inventory.pick_up(water)
-	await wait_physics_frames(2)
+	await wait_seconds(0.3)
 	assert_ne(_player.inventory.held_item(), water)
 	assert_true(_player.inspect.shows(water))
 
@@ -103,7 +103,8 @@ func test_a_note_stays_where_it_lay() -> void:
 	assert_false(note.visible)
 	assert_null(_player.inventory.held_item())
 	_player.inspect.close()
-	assert_true(note.visible)
+	await wait_seconds(ItemInspect.GO_SECONDS + 0.1)
+	assert_true(note.visible, "back where it lay")
 	assert_eq(note.state, WorldItem.State.IN_WORLD)
 
 
