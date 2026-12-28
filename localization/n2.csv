@@ -13,7 +13,7 @@ N2_PROMPT_BATTERY,Install the battery,Поставить аккумулятор
 N2_PROMPT_ROTOR,Install the rotor,Поставить бегунок
 N2_PROMPT_PETROL,Pour in the petrol,Залить бензин
 N2_PROMPT_HOOD,Open or close the hood,Открыть или закрыть капот
-N2_PROMPT_START,Turn the key (hold),Повернуть ключ (удерживать)
+N2_PROMPT_START,Turn the key,Повернуть ключ
 N2_PROMPT_CAB,Search the cab,Обыскать кабину
 N2_MSG_NEED_JACK,Jack the car up first.,Сначала поднимите машину домкратом.
 N2_MSG_NEED_BLOCK,Pull out the block first.,Сначала выдерните колодку.

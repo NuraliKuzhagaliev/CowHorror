@@ -5,7 +5,7 @@ ITEM_FUSE_BLUE,Fuse (blue),Предохранитель (синий)
 ITEM_FUSE_YELLOW,Fuse (yellow),Предохранитель (жёлтый)
 ITEM_CRATE,Crate,Ящик
 C4_PROMPT_UNLOCK,Unlock with the key,Отпереть ключом
-C4_PROMPT_PLUG_HOLD,Hold to unscrew the spark plug,Удерживать: выкрутить свечу
+C4_PROMPT_PLUG_HOLD,Unscrew the spark plug,Выкрутить свечу
 C4_PROMPT_RING_BELL,Ring the bell,Позвонить в колокол
 C4_PROMPT_HOLD_CHOKE,Hold the choke,Держать подсос
 C4_PROMPT_WEDGE,Wedge the choke with the wrench,Заклинить подсос ключом

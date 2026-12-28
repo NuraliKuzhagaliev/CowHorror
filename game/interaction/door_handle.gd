@@ -2,9 +2,10 @@ class_name DoorHandle
 extends Node3D
 ## What a hand takes a door by: a lever, a pull bar, or a bar of a cage that is already there. The node sits in the middle
 ## of the bar, +Z out of the door towards whoever uses it, +Y up; a door has one on each side. Found by its group, so
-## every peer sees the same hand on the same handle without anything being sent.
+## every peer sees the same hand on the same handle without anything being sent. Whatever else moves under a hand has one
+## too: a drawer, a bolt, a grate, a pump's lever (BAR and RAIL are bars that are there already, upright and level).
 
-enum Kind { LEVER, PULL, BAR }
+enum Kind { LEVER, PULL, BAR, RAIL }
 
 const GROUP: StringName = &"door_handles"
 ## The baked grips (HandGrip) of a level and an upright bar of this radius.
@@ -24,6 +25,8 @@ const RUST: Color = Color(0.3, 0.21, 0.16)
 const NEAR: float = 1.1
 
 var kind: Kind = Kind.LEVER
+## It can be taken from behind as well: the door of a cupboard that stands open.
+var from_behind: bool = false
 
 var _lever: Node3D
 var _tween: Tween
@@ -34,28 +37,38 @@ static func make(handle_kind: Kind, to_hinge: float = -1.0) -> DoorHandle:
 	var handle: DoorHandle = DoorHandle.new()
 	handle.kind = handle_kind
 	handle.add_to_group(GROUP)
-	if handle_kind != Kind.BAR:
+	if handle_kind == Kind.LEVER or handle_kind == Kind.PULL:
 		handle._build(to_hinge)
 	return handle
 
 
+## A bar of a thing that moves, `at` in the space of `thing`.
+static func on(thing: Node3D, handle_kind: Kind, at: Transform3D, takes_from_behind: bool = false) -> DoorHandle:
+	var handle: DoorHandle = make(handle_kind)
+	handle.name = "Handle"
+	handle.from_behind = takes_from_behind
+	handle.transform = at
+	thing.add_child(handle)
+	return handle
+
+
 ## The handle a player means who used a door at `point` from `from`: the nearest one that faces them.
-static func nearest(tree: SceneTree, point: Vector3, from: Vector3) -> DoorHandle:
+static func nearest(tree: SceneTree, point: Vector3, from: Vector3, near: float = NEAR) -> DoorHandle:
 	var best: DoorHandle = null
-	var best_distance: float = NEAR
+	var best_distance: float = near
 	for node: Node in tree.get_nodes_in_group(GROUP):
 		var handle: DoorHandle = node as DoorHandle
 		if handle == null or not handle.is_visible_in_tree():
 			continue
 		var distance: float = handle.global_position.distance_to(point)
-		if distance < best_distance and handle.global_basis.z.dot(from - handle.global_position) > 0.0:
+		if distance < best_distance and (handle.from_behind or handle.global_basis.z.dot(from - handle.global_position) > 0.0):
 			best_distance = distance
 			best = handle
 	return best
 
 
 func grip(side: int) -> HandGrip:
-	return HandGrip.of(LEVEL_BAR if kind == Kind.LEVER else UPRIGHT_BAR, side)
+	return HandGrip.of(LEVEL_BAR if kind == Kind.LEVER or kind == Kind.RAIL else UPRIGHT_BAR, side)
 
 
 ## The lever goes down under the hand and springs back.

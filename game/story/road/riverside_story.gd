@@ -300,6 +300,8 @@ func open_shop(goods: AzsShop, entrance: Door) -> void:
 	shop_door = entrance
 	var wc: Door = _level.get_node(DOOR_PATH) as Door
 	wc.is_locked = true
+	wc.locked_message = "MSG_LOCKED_INSIDE"
+	shop_door.locked_message = "MSG_LOCKED_HELD"
 	scare = CashierScare.create(_level, _level.get_node(^"RiversideFar") as Node3D, cashier, narrator, shop_door, wc)
 	scare.blocked.connect(func() -> void: talk.play(ChapterOneTalks.HEY, cashier.figure.global_position))
 	scare.revealed.connect(_on_cashier_revealed)

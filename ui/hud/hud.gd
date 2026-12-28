@@ -6,6 +6,10 @@ extends Control
 const DARKEN_BELOW: float = 0.3
 const DARKEN_STRENGTH: float = 0.6
 const MESSAGE_SECONDS: float = 2.5
+## Work heard this far (metres) has the sign of loud work: the farmer takes no notice of less.
+const LOUD_FROM: float = 8.0
+const PROMPT_TAP: String = "UI_PROMPT_TAP"
+const PROMPT_HOLD: String = "UI_PROMPT_HOLD"
 
 var _stamina: Stamina
 var _message_left: float = 0.0
@@ -22,7 +26,7 @@ var _watched_notebook: Notebook
 @onready var _connection: Label = %Connection
 @onready var _darkness: ColorRect = %Darkness
 @onready var _slots: Hotbar = %Slots
-@onready var _ring: ProgressBar = %HoldRing
+@onready var _ring: HoldRing = %HoldRing
 @onready var _subtitle: SpeechLabel = %Subtitle
 @onready var _fade: ColorRect = %Fade
 @onready var _goal_hint: GoalHint = %GoalHint
@@ -76,7 +80,7 @@ func _process(delta: float) -> void:
 		var watched: Player = _player.spectator.target()
 		_prompt.text = tr("UI_SPECTATING") % (tr(PlayerRegistry.CHARACTERS[watched.character]) if watched != null else "-")
 	elif _player != null and _player.hiding.is_in_spot():
-		_prompt.text = tr("PROMPT_LEAVE_SPOT") if _player.hiding.can_leave() else ""
+		_prompt.text = _with_keys(tr("PROMPT_LEAVE_SPOT")) if _player.hiding.can_leave() else ""
 	_message_left = maxf(_message_left - delta, 0.0)
 	var objective: String = Notebook.current.objective_key if Notebook.current != null else ""
 	_goal_hint.advance(delta, objective, _player != null and not is_dead and is_visible_in_tree() and not NotebookPanel.blocks_interaction(),
@@ -145,6 +149,8 @@ func unbind() -> void:
 func _on_hold_changed(progress: float) -> void:
 	_ring.value = progress
 	_ring.visible = progress > 0.0
+	var focus: Interactable = _focus()
+	_ring.is_loud = focus != null and focus.loudness >= LOUD_FROM
 
 
 func _on_prompt_changed(prompt_key: String) -> void:
@@ -152,8 +158,25 @@ func _on_prompt_changed(prompt_key: String) -> void:
 	_write_prompt()
 
 
+## The key, whether it is pressed or held, and what it does.
 func _write_prompt() -> void:
-	_prompt.text = "" if _prompt_key.is_empty() else "[E] %s" % tr(_prompt_key)
+	if _prompt_key.is_empty():
+		_prompt.text = ""
+		return
+	var focus: Interactable = _focus()
+	var how: String = PROMPT_HOLD if focus != null and focus.kind != Interactable.Kind.TAP else PROMPT_TAP
+	_prompt.text = _with_keys(tr(how) % tr(_prompt_key))
+
+
+func _focus() -> Interactable:
+	return (_player.get_node(^"%Interactor") as Interactor).focus if _player != null else null
+
+
+## A text may name keys, whatever they are bound to.
+static func _with_keys(text: String) -> String:
+	return text.format({
+		"use": ControlBindings.label_of(&"interact"), "walk": ControlBindings.label_of(&"push_bike"), "breath": ControlBindings.label_of(&"hold_breath"),
+	})
 
 
 func _on_message_requested(message_key: String) -> void:

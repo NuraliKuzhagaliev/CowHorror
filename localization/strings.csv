@@ -1,6 +1,14 @@
 keys,en,ru
 PROMPT_OPEN,Open,Открыть
 PROMPT_CLOSE,Close,Закрыть
+UI_PROMPT_TAP,[{use}] %s,[{use}] %s
+UI_PROMPT_HOLD,[{use}] Hold: %s,[{use}] Держать: %s
+MSG_LOCKED_INSIDE,Locked from the inside.,Заперто изнутри.
+MSG_LOCKED_HELD,Somebody holds it from the other side.,Кто-то держит дверь с той стороны.
+MSG_LOCKED_BEHIND,Shut from the other side. There is no keyhole.,Заперто с той стороны. Замочной скважины нет.
+MSG_LOCKED_BOLT,The bolt is on the other side.,Засов с другой стороны.
+MSG_NOTHING_INSIDE,Nothing in it.,Пусто.
+MSG_DOOR_IN_THE_WAY,Somebody is in the way.,Кто-то мешает.
 PROMPT_CLIMB,Climb,Залезть
 PROMPT_SWITCH,Switch,Выключатель
 MSG_LOCKED,Locked. Needs a key.,Заперто. Нужен ключ.
@@ -62,7 +70,7 @@ ITEM_EARRING,Earring,Серьга
 ITEM_POLICE_BADGE,Police badge,Полицейский жетон
 PROMPT_HELP_CARRY,Take the other end,Взяться вдвоём
 PROMPT_HIDE,Hide,Спрятаться
-PROMPT_LEAVE_SPOT,[E] Leave   [Space] Hold breath,[E] Выйти   [Пробел] Задержать дыхание
+PROMPT_LEAVE_SPOT,[{use}] Leave   [{breath}] Hold breath,[{use}] Выйти   [{breath}] Задержать дыхание
 MSG_SPOT_FULL,No room here.,Здесь нет места.
 PROMPT_GIVE_BOOST,Give a boost,Подсадить
 PROMPT_ENTER_CODE,Enter code,Ввести код
@@ -195,7 +203,7 @@ MSG_UNSTUCK,You wriggle free.,Вы выбираетесь из тесноты.
 MSG_BOUNDS_EDGE,There is nothing out there.,Там ничего нет.
 MSG_MAP_CUT,Evening,Вечер
 MSG_MAP_LATER,Later...,Позже...
-PROMPT_RIDE_BIKE,Ride  (T: walk it),Сесть  (T — вести рядом)
+PROMPT_RIDE_BIKE,Ride  ({walk}: walk it),Сесть  ({walk} — вести рядом)
 MSG_BIKE_TAKEN,You walk the bike. T: let go.,Вы ведёте велосипед. T — отпустить.
 FR_RIDE_1,"Nice evening. We will be in the village before dark.","Хороший вечер. До темноты будем в деревне."
 FR_RIDE_2,"Seen the cow painted on the pier? City legend. Moooo.","Видели корову на опоре? Городская легенда. Му-у-у."

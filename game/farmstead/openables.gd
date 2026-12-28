@@ -4,6 +4,7 @@ extends Node3D
 ## The moving pieces tell by their names what they do: `open_door_<id>_n110` turns by -110 degrees, `open_drawer_<id>_s39`
 ## slides out 39 cm, `open_lid_<id>_n75` tips up. What is stowed at a mark `loot_*` moves with its drawer and cannot be
 ## taken while the furniture is shut. The host decides; a checkpoint and whoever comes later get the state.
+## A piece waits for the hand on its handle, goes with it, and is heard twice: when it gives and when it stands.
 ##   var furniture: Openables = Openables.create(level, model)   # in _ready(), on every peer
 ##   furniture.stow(item, "loot_house_fridge_02")
 ##   furniture.shelter(spot, "house_nw_wardrobe")                 # its doors close behind whoever hides there
@@ -21,6 +22,16 @@ const GAP: float = 0.14
 const COUNTS_AS_OPEN: float = 0.4
 const SOUND_REACH: float = 16.0
 const SOUND_DB: float = -6.0
+## What the furniture is made of, told by a word in its name: the sound when a piece gives, and when it stands (open, shut).
+const MADE_OF: Dictionary[String, Array] = {
+	"locker": ["locker_open", "", "locker_shut"], "fridge": ["fridge_open", "", "fridge_shut"], "freezer": ["freezer_open", "", "fridge_shut"],
+}
+const WOODEN: Dictionary[StringName, Array] = {
+	&"door": ["cupboard_open", "", "cupboard_shut"], &"lid": ["chest_open", "", "chest_shut"], &"drawer": ["drawer_slide", "drawer_stop", "drawer_stop"],
+}
+## The artist's handles stand out from the front of a piece by the last so many metres.
+const HANDLE_DEPTH: float = 0.012
+const MSG_EMPTY: String = "MSG_NOTHING_INSIDE"
 ## An item this near to its mark lies in the furniture (again: a checkpoint, a hand).
 const IN_PLACE: float = 0.75
 ## A drawer the artist left open in a desk that is no `openable_*`: how far (metres).
@@ -47,6 +58,8 @@ class Part:
 	## 0 shut, 1 open, as it stands now.
 	var share: float = 0.0
 	var tween: Tween
+	## The sounds: it gives, it stands open, it stands shut.
+	var sounds: Array = []
 
 	func pose(to: float) -> void:
 		share = to
@@ -113,7 +126,30 @@ static func read_part(node: MeshInstance3D) -> Part:
 	part.id = "_".join(words.slice(2, words.size() - 1))
 	part.reach = float(last.substr(1)) * (0.01 if part.kind == &"drawer" else 1.0) * (-1.0 if last.begins_with("n") else 1.0)
 	part.rest = node.transform
+	part.sounds = WOODEN[part.kind]
+	for word: String in MADE_OF:
+		if part.id.contains(word):
+			part.sounds = MADE_OF[word]
 	return part
+
+
+## Where the hand takes a piece: the middle of the artist's handle, which stands out furthest from its front. Upright on
+## a door, level on a drawer and a lid.
+static func handle_of(part: Part) -> Transform3D:
+	var points: PackedVector3Array = PackedVector3Array()
+	for surface: int in part.node.mesh.get_surface_count():
+		points.append_array(part.node.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX])
+	var front: float = -INF
+	for point: Vector3 in points:
+		front = maxf(front, point.z)
+	var around: AABB = AABB()
+	var is_first: bool = true
+	for point: Vector3 in points:
+		if point.z < front - HANDLE_DEPTH:
+			continue
+		around = AABB(point, Vector3.ZERO) if is_first else around.expand(point)
+		is_first = false
+	return Transform3D(Basis.IDENTITY, around.get_center())
 
 
 ## The furniture a piece or a mark belongs to: the longest name that begins its own.
@@ -153,7 +189,10 @@ func _make_usable(part: Part) -> void:
 		push_error("Openables: '%s' cannot be touched" % part.node.name)
 		return
 	part.prompt = Graybox.add_interactable(part.body)
+	part.prompt.hand = &"door"
+	part.prompt.shows = part.node
 	part.prompt.interacted.connect(_on_used.bind(part))
+	DoorHandle.on(part.node, DoorHandle.Kind.BAR if part.kind == &"door" else DoorHandle.Kind.RAIL, handle_of(part), true)
 	_refresh(part)
 
 
@@ -168,9 +207,28 @@ func parts_of(furniture: String) -> Array[Part]:
 
 # ---- opening and closing ---------------------------------------------------------------------------------------------
 
-func _on_used(_player: Player, part: Part) -> void:
-	if multiplayer.is_server() and not _is_sheltering(furniture_of(part.id)):
-		set_open(part, part.state != State.OPEN)
+func _on_used(player: Player, part: Part) -> void:
+	if not multiplayer.is_server():
+		return
+	if _is_sheltering(furniture_of(part.id)):
+		if player != null:
+			player.show_message("MSG_SPOT_FULL")
+		return
+	var opens: bool = part.state != State.OPEN
+	_apply.rpc(part.index, State.OPEN if opens else State.SHUT, true)
+	if opens and player != null and not _holds_anything(part):
+		player.show_message(MSG_EMPTY)
+
+
+## Whether something lies in the piece, or behind it when it is a door or a lid.
+func _holds_anything(part: Part) -> bool:
+	for item: WorldItem in _stowed:
+		if not is_instance_valid(item) or not _lies.get(item, false):
+			continue
+		var at: Node3D = _stowed[item]
+		if at.get_parent() == part.node or (part.kind != &"drawer" and furniture_of(String(at.name).trim_prefix("loot_")) == furniture_of(part.id)):
+			return true
+	return false
 
 
 ## Host only.
@@ -180,22 +238,41 @@ func set_open(part: Part, open: bool) -> void:
 
 func _set_state_of(part: Part, state: State) -> void:
 	if multiplayer.is_server() and part.state != state:
-		_apply.rpc(part.index, state)
+		_apply.rpc(part.index, state, false)
 
 
 @rpc("authority", "call_local", "reliable")
-func _apply(index: int, state: State) -> void:
+func _apply(index: int, state: State, by_hand: bool) -> void:
 	if index < 0 or index >= parts.size():
 		return
 	var part: Part = parts[index]
 	part.state = state
 	_refresh(part)
-	AiSfx.play_at(self, "drawer" if part.kind == &"drawer" else "cupboard", part.node.global_position, SOUND_DB, SOUND_REACH)
 	if part.tween != null:
 		part.tween.kill()
 	part.tween = create_tween()
-	part.tween.tween_method(part.pose, part.share, _share_of(state), SECONDS[part.kind]).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	if by_hand:
+		part.tween.tween_interval(Door.HAND_SECONDS)
+	if state != State.SHUT or part.kind == &"drawer":
+		part.tween.tween_callback(_hear.bind(part, 0))
+	var from: float = part.share
+	var to: float = _share_of(state)
+	var way: Callable = func(time: float) -> void: part.pose(lerpf(from, to, _swing(part.kind, to > from, time)))
+	part.tween.tween_method(way, 0.0, 1.0, SECONDS[part.kind])
+	part.tween.tween_callback(_hear.bind(part, 2 if state == State.SHUT else 1))
 	moved.emit(part)
+
+
+## How far a piece has come at a share of its time: a door or a lid is let go when it opens and comes softly to a stop;
+## a drawer and everything that shuts goes on to where something stops it.
+static func _swing(kind: StringName, opens: bool, time: float) -> float:
+	if opens and kind != &"drawer":
+		return Door.swing_share(time, true)
+	return time * time * (1.7 - 0.7 * time)
+
+
+func _hear(part: Part, which: int) -> void:
+	WorldSfx.play_at(self, str(part.sounds[which]), part.node.global_position, SOUND_DB, 1.0, SOUND_REACH)
 
 
 static func _share_of(state: State) -> float:

@@ -8,6 +8,15 @@ const BARRED: String = "cage"
 const PULLED: Array[String] = ["cowshed", "barn", "basement", "gate", "slaughter", "fridge"]
 
 
+## What the leaf is made of, told by its name.
+static func leaf_kind(leaf_name: String) -> Door.Leaf:
+	if leaf_name.contains(BARRED):
+		return Door.Leaf.CAGE
+	if leaf_name.contains("fridge"):
+		return Door.Leaf.FRIDGE
+	return Door.Leaf.GLASS if leaf_name.contains("door_shop") else Door.Leaf.WOOD
+
+
 ## `turn` (radians): how far the leaf lies from the door's own way (from the hinge along +X).
 ## `closed_yaw` (radians, in the holder): where the door is shut, for a leaf the artist left ajar.
 static func hang(holder: Node3D, leaf_name: String, door_name: String, turn: float = 0.0, closed_yaw: float = NAN) -> Door:
@@ -22,6 +31,7 @@ static func hang(holder: Node3D, leaf_name: String, door_name: String, turn: flo
 	var box: AABB = Transform3D(Basis(Vector3.UP, -turn), Vector3.ZERO) * leaf.get_aabb()
 	var door: Door = DOOR.instantiate() as Door
 	door.name = door_name
+	door.leaf = leaf_kind(leaf_name)
 	door.transform = at * Transform3D(Basis(Vector3.UP, turn), Vector3.ZERO)
 	var panel: Node3D = door.get_node(^"Panel") as Node3D
 	panel.position = box.get_center()

@@ -1,6 +1,6 @@
 keys,en,ru
 VEHICLES_FILE,Strings of vehicles,Строки vehicles
-VEH_PROMPT_START,Hold to start the engine,"Удерживайте, чтобы завести двигатель"
+VEH_PROMPT_START,Start the engine,Завести двигатель
 VEH_PROMPT_HOOD,Hood,Капот
 VEH_PROMPT_TRUNK,Trunk,Багажник
 VEH_PROMPT_GLOVEBOX,Glovebox,Бардачок
@@ -32,7 +32,7 @@ FUEL_ITEM_PETROL_CAN,Can of petrol,Бидон с бензином
 FUEL_ITEM_CANISTER_EMPTY,Empty canister,Пустая канистра
 FUEL_ITEM_HOSE,Hose,Шланг
 MSG_BIKES_BROKEN,"The bikes are broken. Go on foot.","Велосипеды сломаны, идите пешком"
-PROMPT_TYRE_TAPE,"Hold: tape over the holes","Держать: заклеить проколы скотчем"
-PROMPT_TYRE_LIGHTER,"Hold: melt the tape on with the lighter","Держать: приплавить скотч зажигалкой"
-PROMPT_TYRE_PUMP,"Hold: pump up the tyres","Держать: накачать шины насосом"
+PROMPT_TYRE_TAPE,"Tape over the holes","Заклеить проколы скотчем"
+PROMPT_TYRE_LIGHTER,"Melt the tape on with the lighter","Приплавить скотч зажигалкой"
+PROMPT_TYRE_PUMP,"Pump up the tyres","Накачать шины насосом"
 VEH_MSG_NEED_TAPE,"There is nothing to patch it with. Tape is needed.","Нечем заклеить. Нужен скотч."

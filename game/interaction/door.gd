@@ -2,7 +2,10 @@ class_name Door
 extends Node3D
 ## A hinged door: E opens and closes it, sprinting into it slams it open.
 ## The node's origin is the hinge; the panel extends along +X.
-## The host decides; every peer plays the same swing.
+## The host decides; every peer plays the same swing. A locked one gives a little under the hand and rattles, and says why
+## it stays shut; one that somebody stands behind bumps against them.
+
+enum Leaf { WOOD, GLASS, FRIDGE, CAGE }
 
 const OPEN_ANGLE: float = deg_to_rad(100.0)
 const OPEN_SECONDS: float = 0.5
@@ -17,6 +20,21 @@ const HAND_TIME: float = 0.52
 ## The middle of a handle's bar from the door's free edge, and its height.
 const HANDLE_IN: float = 0.14
 const HANDLE_HEIGHT: float = 1.0
+## A locked leaf gives so much under the hand (radians), and one with somebody behind it comes so much of its way.
+const JOLT: float = deg_to_rad(1.6)
+const JOLT_SECONDS: float = 0.07
+const BUMP_SHARE: float = 0.16
+const BUMP_SECONDS: float = 0.16
+const MSG_LOCKED: String = "MSG_LOCKED"
+const MSG_IN_THE_WAY: String = "MSG_DOOR_IN_THE_WAY"
+## What a leaf sounds like: when it gives, when it stands open, when it starts to shut, when it is shut.
+const SOUNDS: Dictionary[Leaf, Array] = {
+	Leaf.WOOD: ["lib:door_open", "", "lib:door_creak_close", "lib:door_close"], Leaf.GLASS: ["glass_door_open", "", "", "glass_door_shut"],
+	Leaf.FRIDGE: ["fridge_open", "", "", "fridge_shut"], Leaf.CAGE: ["cage_swing", "", "cage_swing", "lib:slam_metal"],
+}
+## The thud in the recording of a shut wooden door comes this late: it is started so much before the end of the swing.
+const THUD_LATE: float = 0.14
+const SOUND_REACH: float = 35.0
 ## Speed towards the door needed to slam it.
 const SLAM_SPEED: float = 3.0
 const PANEL_LENGTH: float = 0.98
@@ -27,6 +45,9 @@ const MAX_SLAM_DISTANCE: float = 3.0
 const GROUP: StringName = &"doors"
 
 @export var is_locked: bool = false
+## Why it stays shut, for whoever tries it (a translation key).
+@export var locked_message: String = MSG_LOCKED
+@export var leaf: Leaf = Leaf.WOOD
 ## Whether a monster that walks into this door when it is locked may break it. False for puzzle,
 ## code-lock and key doors: the farmer must not bypass a puzzle (docs/MECHANICS_AUDIT.md MA-19).
 @export var breakable_by_monsters: bool = true
@@ -153,14 +174,16 @@ func _apply_state(open: bool, angle: float, seconds: float, by_hand: bool = fals
 		rotation.y = angle
 		return
 	_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	var is_slam: bool = is_equal_approx(seconds, SLAM_SECONDS)
+	var length: float = BY_HAND_SECONDS if by_hand else seconds
 	if by_hand:
 		_tween.tween_interval(HAND_SECONDS)
-		_tween.tween_callback(_play_sound.bind(open, seconds))
-		var from: float = rotation.y
-		_tween.tween_method(func(time: float) -> void: rotation.y = lerpf(from, angle, swing_share(time, open)), 0.0, 1.0, BY_HAND_SECONDS)
-		return
-	_play_sound(open, seconds)
-	_tween.tween_property(self, "rotation:y", angle, seconds)
+	_tween.tween_callback(_play_start.bind(open, is_slam))
+	var from: float = rotation.y
+	var way: Callable = func(time: float) -> void: rotation.y = lerpf(from, angle, time if is_slam else swing_share(time, open))
+	_tween.tween_method(way, 0.0, 1.0, length)
+	if not open and not is_slam:
+		_tween.parallel().tween_callback(_hear.bind(3)).set_delay(maxf(length - THUD_LATE, 0.0))
 
 
 ## How far a door worked by hand has swung (0 to 1) at a share of its time: pushed slowly and then let go when it opens;
@@ -200,16 +223,34 @@ func unbolt() -> void:
 
 func _on_interacted(player: Player) -> void:
 	if is_locked:
-		player.show_message("MSG_LOCKED")
-		Sfx.play_at(self, "door_locked", _slam_zone.global_position, -4.0, 1.0, 14.0)
+		player.show_message(locked_message)
+		_apply_refused.rpc(rotation.y + JOLT * (signf(_to_closed_space(player.global_position).z) if swings_only == 0 else float(swings_only)), JOLT_SECONDS, false)
 		return
 	if is_open:
 		if _is_swing_blocked():
+			player.show_message(MSG_IN_THE_WAY)
+			_apply_refused.rpc(lerp_angle(rotation.y, _closed_angle, BUMP_SHARE), BUMP_SECONDS, true)
 			return
 		_apply_state.rpc(false, _closed_angle, OPEN_SECONDS, true)
 		_make_noise(NoiseSystem.DOOR_RADIUS)
 	else:
 		_open_away_from(player.global_position, OPEN_SECONDS, true)
+
+
+## Every peer: it does not give way: it goes a little and comes back. `bumps`: against somebody, else against its lock.
+@rpc("authority", "call_local", "reliable")
+func _apply_refused(as_far_as: float, seconds: float, bumps: bool) -> void:
+	if _tween != null and _tween.is_running():
+		return
+	var from: float = rotation.y
+	_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	_tween.tween_interval(HAND_SECONDS)
+	if not bumps:
+		_tween.tween_callback(func() -> void: Sfx.play_at(self, "door_locked", _slam_zone.global_position, -4.0, 1.0, 14.0))
+	_tween.tween_property(self, "rotation:y", as_far_as, seconds)
+	if bumps:
+		_tween.tween_callback(func() -> void: WorldSfx.play_at(self, "body_thud", _slam_zone.global_position, -6.0, 1.0, 14.0))
+	_tween.tween_property(self, "rotation:y", from, seconds * 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 ## A point in the closed door's own space: x along the panel, z through it.
@@ -293,14 +334,18 @@ func _open_away_from(point: Vector3, seconds: float, by_hand: bool = false) -> v
 	_make_noise(NoiseSystem.SLAM_RADIUS if is_slam else NoiseSystem.DOOR_RADIUS)
 
 
-## The creak of a door that opens slowly, the crash of one that is thrown, the thud of a shut one.
-func _play_sound(opening: bool, seconds: float) -> void:
-	var sound: String = "door_close"
-	if is_equal_approx(seconds, SLAM_SECONDS):
-		sound = "slam_wood"
-	elif opening:
-		sound = "door_creak_open" if randf() < 0.5 else "door_open"
-	Sfx.play_at(self, sound, _slam_zone.global_position, 0.0, 1.0, 35.0)
+## The crash of a door that is thrown, else what its leaf sounds like when it gives; the thud comes at the end.
+func _play_start(opening: bool, is_slam: bool) -> void:
+	if is_slam:
+		Sfx.play_at(self, "slam_metal" if leaf == Leaf.CAGE else "slam_wood", _slam_zone.global_position, 0.0, 1.0, SOUND_REACH)
+	elif opening and leaf == Leaf.WOOD and randf() < 0.5:
+		Sfx.play_at(self, "door_creak_open", _slam_zone.global_position, 0.0, 1.0, SOUND_REACH)
+	else:
+		_hear(0 if opening else 2)
+
+
+func _hear(which: int) -> void:
+	WorldSfx.play_at(self, str(SOUNDS[leaf][which]), _slam_zone.global_position, -8.0 if which == 2 else 0.0, 1.0, SOUND_REACH)
 
 
 func _make_noise(radius: float) -> void:

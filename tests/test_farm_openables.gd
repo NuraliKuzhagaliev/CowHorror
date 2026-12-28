@@ -111,5 +111,5 @@ func test_the_state_is_kept() -> void:
 	assert_almost_eq(chest.share, 0.0 if was == Openables.State.SHUT else 1.0, 0.001, "at once")
 	_furniture.set_state({})
 	assert_eq(_furniture._states(), _furniture._first, "a save from before the furniture")
-	_furniture._apply(9999, Openables.State.OPEN)
+	_furniture._apply(9999, Openables.State.OPEN, false)
 	pass_test("an unknown piece is ignored")

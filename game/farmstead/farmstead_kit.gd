@@ -150,6 +150,9 @@ static func _dress(holder: Node3D) -> void:
 		if door != null and String(door.name) in LOCKED:
 			door.is_locked = true
 			door.breakable_by_monsters = false
+			door.locked_message = "MSG_LOCKED_BEHIND"
+		elif door != null and door.leaf == Door.Leaf.CAGE:
+			door.locked_message = "MSG_LOCKED_BOLT"
 	for pattern: String in LATER:
 		for piece: Node in holder.find_children(pattern, "MeshInstance3D", true, false):
 			(piece as MeshInstance3D).visible = false

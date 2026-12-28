@@ -5,13 +5,16 @@ extends StaticBody3D
 ## and decides what the step means; the point itself consumes nothing.
 ## The host measures the hold (`Interactable`). A holder who does not meet the needs, or whose step is out of order
 ## (`may_start`), is let go at once and told why, so no time is wasted. With `assisted`, a second player holding E on the
-## same point halves the time. While somebody holds, the step makes noise (`noise_radius` every `noise_every` s).
+## same point halves the time. While somebody holds, the step makes noise (`noise_radius` every `noise_every` s), or, when
+## the thing moves with the work (`moves`), at each of its beats: what is heard is also seen. A step of KEEPS_FROM seconds
+## and more stays as far as it has come when the hand lets go.
 
 ## The hold finished with every need met. Host only.
 signal completed(player: Player)
 
 const MESSAGE_COOLDOWN: float = 1.5
 const ASSIST_FACTOR: float = 0.5
+const KEEPS_FROM: float = 1.5
 
 @export var prompt_key: String = ""
 ## How long the hold takes (alone).
@@ -20,7 +23,11 @@ const ASSIST_FACTOR: float = 0.5
 @export var assisted: bool = false
 ## The box the E ray can hit, in metres.
 @export var size: Vector3 = Vector3(0.5, 0.5, 0.5)
-@export var noise_radius: float = 0.0
+@export var noise_radius: float = 0.0:
+	set(metres):
+		noise_radius = metres
+		if _interactable != null:
+			_interactable.loudness = metres
 @export var noise_every: float = 1.5
 ## A sound (name in assets/audio/sfx/vehicles) played on every peer at each noise tick.
 @export var step_sound: String = ""
@@ -32,6 +39,9 @@ var needs_in_slots: ItemData
 var needs_message: String = "VEH_MSG_NEED_ITEM"
 ## `func(player: Player) -> bool`: the step may start now (order of steps). It says why itself. Invalid = always.
 var may_start: Callable = Callable()
+
+## What moves while it is worked at (null: nothing).
+var motion: JobMotion
 
 var _interactable: Interactable
 var _noise_clock: float = 0.0
@@ -51,11 +61,29 @@ func _ready() -> void:
 	_interactable = Graybox.add_interactable(self, prompt_key)
 	_interactable.kind = Interactable.Kind.HOLD
 	_interactable.hold_seconds = seconds
+	_interactable.keeps_progress = seconds >= KEEPS_FROM
+	_interactable.loudness = noise_radius
 	_interactable.interacted.connect(_on_interacted)
 
 
 func interactable() -> Interactable:
 	return _interactable
+
+
+## Every peer, once it is in the tree: `pose(share)` moves the thing while somebody works at it, and each beat is heard.
+func moves(pose: Callable, beats: Array[JobMotion.Beat]) -> JobMotion:
+	if motion == null:
+		motion = JobMotion.add_to(_interactable, pose, beats)
+	else:
+		motion.change(pose, beats)
+	return motion
+
+
+## Every peer: nothing of the step is done (a checkpoint).
+func start_over() -> void:
+	_interactable.start_over()
+	if motion != null:
+		motion.rest()
 
 
 ## Seconds one hold takes with `holders` players holding (pure).
@@ -94,8 +122,9 @@ func _physics_process(delta: float) -> void:
 		var player: Player = holders[peer] as Player
 		if is_instance_valid(player) and not check(player):
 			_interactable.set_holding(player, false)
+			(player.get_node(^"%Interactor") as Interactor).refuse()
 	_interactable.hold_seconds = seconds_for(seconds, assisted, holders.size())
-	if noise_radius > 0.0 and _interactable.progress > 0.0 and not holders.is_empty():
+	if noise_radius > 0.0 and motion == null and _interactable.progress > 0.0 and not holders.is_empty():
 		_noise_clock -= delta
 		if _noise_clock <= 0.0:
 			_noise_clock = noise_every

@@ -19,6 +19,8 @@ var focus: Interactable
 
 var _prompt_key: String = ""
 var _holding: Interactable
+## The host said no to what is held: the key has to be pressed anew.
+var _is_refused: bool = false
 var _work_clock: float = 0.0
 var _shown_progress: float = 0.0
 var _lit: Node3D
@@ -50,6 +52,8 @@ func _physics_process(delta: float) -> void:
 			_use(focus)
 		return
 	var is_pressed: bool = Input.is_action_pressed(&"interact")
+	_is_refused = _is_refused and is_pressed
+	is_pressed = is_pressed and not _is_refused
 	if is_pressed != (_holding == focus):
 		_holding = focus if is_pressed else null
 		_set_hold(focus, is_pressed)
@@ -74,8 +78,24 @@ func _use(target: Interactable) -> void:
 		_request_interact.rpc_id(1, target.get_path())
 
 
+## Host: this player cannot do what they hold the key for: the hand comes back.
+func refuse() -> void:
+	if player.is_multiplayer_authority():
+		_is_refused = true
+	elif multiplayer.get_peers().has(player.get_multiplayer_authority()):
+		_apply_refused.rpc_id(player.get_multiplayer_authority())
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _apply_refused() -> void:
+	if multiplayer.get_remote_sender_id() == 1:
+		_is_refused = true
+
+
 ## What the hand does for this: takes an item, works a door by its handle, or just touches it.
 static func gesture_of(target: Interactable) -> StringName:
+	if target.hand != &"":
+		return target.hand
 	var item: WorldItem = target.get_parent() as WorldItem
 	if item != null:
 		return &"take_light" if item.data.tool == ItemData.Tool.TORCH else &"take"
@@ -138,6 +158,8 @@ func _distance_to(body: Node3D) -> float:
 ## What glows for this target. A whole car would turn into one yellow block at night, and it is not hard to find; so
 ## would a barred door, whose bars are cut out of a plain card.
 static func _glowing(target: Interactable) -> Node3D:
+	if target != null and is_instance_valid(target.shows):
+		return target.shows
 	var body: Node3D = target.get_parent() as Node3D if target != null else null
 	var car: Vehicle = body as Vehicle
 	var door: Door = body.get_parent() as Door if body != null else null
@@ -163,6 +185,8 @@ func _light(body: Node3D, on: bool) -> void:
 	if ItemAura.has(body):
 		ItemAura.set_focus(body, on)
 		return
+	if body is MeshInstance3D:
+		(body as MeshInstance3D).material_overlay = _glow if on else null
 	for mesh: Node in body.find_children("*", "MeshInstance3D", true, false):
 		(mesh as MeshInstance3D).material_overlay = _glow if on else null
 

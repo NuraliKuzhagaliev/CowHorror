@@ -7,6 +7,8 @@ extends Node
 
 signal interacted(player: Player)
 signal progress_changed(value: float)
+## Every peer: a hold has come to its end.
+signal finished
 
 enum Kind { TAP, HOLD, COOP_HOLD }
 
@@ -22,6 +24,15 @@ const DRAIN_FACTOR: float = 3.0
 @export var is_local: bool = false
 @export var kind: Kind = Kind.TAP
 @export var hold_seconds: float = 1.0
+## What a hold has done stays done when the button is let go.
+@export var keeps_progress: bool = false
+## How the hand does it (a gesture of PlayerSync). Empty: what it is tells (Interactor.gesture_of).
+@export var hand: StringName = &""
+## The work is heard this far by whoever hunts (metres, 0: not at all); the ring on the screen shows it.
+@export var loudness: float = 0.0
+
+## What lights up when somebody looks at it; null: its body.
+var shows: Node3D
 
 ## From 0 to 1; on every peer, as told by the host.
 var progress: float = 0.0
@@ -60,13 +71,13 @@ func _physics_process(delta: float) -> void:
 	var before: float = progress
 	if _holders.size() >= required_holders():
 		progress = minf(progress + delta / hold_seconds, 1.0)
-	else:
+	elif not keeps_progress:
 		progress = maxf(progress - delta * DRAIN_FACTOR / hold_seconds, 0.0)
 	if progress >= 1.0:
 		var first: Player = _holders.values()[0]
 		_holders.clear()
 		progress = 0.0
-		_apply_progress.rpc(0.0)
+		_apply_finished.rpc()
 		_sent = 0.0
 		interact(first)
 	elif absf(progress - _sent) >= SEND_STEP or (progress == 0.0 and before != 0.0):
@@ -74,7 +85,21 @@ func _physics_process(delta: float) -> void:
 		_apply_progress.rpc(progress)
 
 
+## Every peer: nothing of it is done (a checkpoint, another step on the same place).
+func start_over() -> void:
+	progress = 0.0
+	_sent = 0.0
+	progress_changed.emit(0.0)
+
+
 @rpc("authority", "call_local", "unreliable_ordered")
 func _apply_progress(value: float) -> void:
 	progress = value
 	progress_changed.emit(value)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_finished() -> void:
+	progress = 0.0
+	progress_changed.emit(0.0)
+	finished.emit()
