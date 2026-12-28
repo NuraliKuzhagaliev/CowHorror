@@ -125,10 +125,7 @@ func hear(peer: int, frames: PackedVector2Array, distance: float) -> void:
 		return
 	if not _voices.has(peer):
 		var speaker: AudioStreamPlayer = AudioStreamPlayer.new()
-		var stream: AudioStreamGenerator = AudioStreamGenerator.new()
-		stream.mix_rate = Net.steam.voice_rate
-		stream.buffer_length = VoiceChat.BUFFER_SECONDS
-		speaker.stream = stream
+		speaker.stream = LiveVoice.stream(VoiceChat.BUFFER_SECONDS)
 		speaker.bus = BUS
 		add_child(speaker)
 		speaker.play()

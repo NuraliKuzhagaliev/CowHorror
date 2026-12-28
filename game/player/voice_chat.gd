@@ -64,10 +64,7 @@ func _ready() -> void:
 		return
 	set_process(false)
 	_speaker = AudioStreamPlayer3D.new()
-	var stream: AudioStreamGenerator = AudioStreamGenerator.new()
-	stream.mix_rate = Net.steam.voice_rate
-	stream.buffer_length = BUFFER_SECONDS
-	_speaker.stream = stream
+	_speaker.stream = LiveVoice.stream(BUFFER_SECONDS)
 	_speaker.unit_size = NEAR_DISTANCE
 	_speaker.max_distance = MAX_DISTANCE
 	_speaker.bus = Settings.BUS_VOICE

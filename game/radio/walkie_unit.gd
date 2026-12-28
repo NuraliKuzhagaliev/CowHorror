@@ -114,12 +114,9 @@ func _ensure_speaker() -> void:
 	if _speaker != null:
 		return
 	WalkieHub.ensure_bus()
-	var stream: AudioStreamGenerator = AudioStreamGenerator.new()
-	stream.mix_rate = float(Net.steam.voice_rate) if Net != null and Net.steam != null else 24000.0
-	stream.buffer_length = SPEAKER_BUFFER_SECONDS
 	_speaker = AudioStreamPlayer3D.new()
 	_speaker.name = "Speaker"
-	_speaker.stream = stream
+	_speaker.stream = LiveVoice.stream(SPEAKER_BUFFER_SECONDS)
 	_speaker.bus = WalkieHub.BUS
 	_speaker.unit_size = 5.0
 	_speaker.max_distance = SPEAKER_REACH
