@@ -363,7 +363,7 @@ func leaf_meets_somebody(from: float, to: float) -> bool:
 
 ## Host only: a story opens or shuts the door, swinging away from `from`.
 func swing(open: bool, from: Vector3, seconds: float = OPEN_SECONDS) -> void:
-	if not multiplayer.is_server() or open == is_open:
+	if not multiplayer.is_server() or (is_wide() if open else not is_open):
 		return
 	if open:
 		_open_away_from(from, seconds)

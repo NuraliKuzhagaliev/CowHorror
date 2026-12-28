@@ -914,7 +914,7 @@ func _open_the_field(fog_goes: float) -> void:
 ## The first of the corn is a checkpoint: a death in the field never costs the road again. Not while she has somebody.
 func _reach_the_field() -> void:
 	_is_in_the_field = true
-	var waits: Array[Player] = Graybox.players(get_tree()).filter(func(player: Player) -> bool: return player.is_dead)
+	var waits: Array[Player] = Graybox.dead(get_tree())
 	_checkpoint(FIELD_CHECKPOINT, _marks["trigger_field_enter"])
 	if DeathDirector.current != null and DeathDirector.current.dead_count() > 0:
 		# Without a save running (a test, a joined game) they get up here all the same.

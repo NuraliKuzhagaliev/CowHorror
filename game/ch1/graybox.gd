@@ -194,3 +194,13 @@ static func players(tree: SceneTree) -> Array[Player]:
 		if player != null and not player.is_dead:
 			found.append(player)
 	return found
+
+
+## The others: whoever watches until the next checkpoint.
+static func dead(tree: SceneTree) -> Array[Player]:
+	var found: Array[Player] = []
+	for node: Node in tree.get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if player != null and player.is_dead:
+			found.append(player)
+	return found

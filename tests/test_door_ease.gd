@@ -208,6 +208,18 @@ func test_a_monster_and_a_checkpoint_find_an_ajar_door() -> void:
 	assert_true(_door.is_ajar)
 
 
+func test_a_story_opens_a_door_that_a_hand_has_left_at_a_crack() -> void:
+	_door._apply_state(true, _door.rotation.y + deg_to_rad(20.0), 0.0)
+	assert_true(_door.is_ajar)
+	_door.swing(true, _player.global_position)
+	await wait_seconds(Door.OPEN_SECONDS + 0.2)
+	assert_true(_door.is_wide(), "Arman does not walk through a leaf that stands at a crack")
+	_door._apply_state(true, _door._closed_angle + deg_to_rad(20.0), 0.0)
+	_door.swing(false, _player.global_position)
+	await wait_seconds(Door.OPEN_SECONDS + 0.2)
+	assert_false(_door.is_open, "and one that is shut for the story is shut from there too")
+
+
 func test_he_opens_by_hand_while_he_hunts_nobody() -> void:
 	assert_true(_door.monster_open(Vector3(0.0, 0.0, 1.0), true, true))
 	await wait_seconds(0.35)

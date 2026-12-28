@@ -139,7 +139,9 @@ func test_the_silences_are_silent() -> void:
 	_go(ride, team, _wise, func() -> bool: return ride.hunt.act == FieldHunt.Act.HUSH)
 	var before: int = ride.presence.heard.size()
 	_go(ride, team, _wise, func() -> bool: return ride.hunt.act != FieldHunt.Act.HUSH)
-	assert_lte(ride.presence.heard.size(), before + 1, "%s" % [ride.presence.heard.slice(before)])
+	# The claw that was in the air comes down; its leg may creak with it.
+	var steps: Array[String] = ride.presence.heard.slice(before).filter(func(sound: String) -> bool: return sound != "joint")
+	assert_lte(steps.size(), 1, "%s" % [steps])
 
 
 ## Who has a light on under her is hers; with a friend left she goes on after it.
@@ -313,6 +315,34 @@ func test_the_hunt_goes_over_the_cut_and_ends_at_the_fence() -> void:
 	assert_eq(ride.act, FieldHunt.Act.DONE)
 
 
+## Whoever fell under her rides again from the checkpoint in the lull, in a saddle behind the last of the others.
+func test_the_dead_ride_again_from_the_end_of_the_corn() -> void:
+	var deaths: DeathDirector = add_child_autofree(DeathDirector.new()) as DeathDirector
+	var service: CheckpointService = add_child_autofree(CheckpointService.new()) as CheckpointService
+	service.reached.connect(func(_id: String) -> void: deaths.on_checkpoint(CheckpointService.spawn_of(service.last)))
+	var hunt: FieldHunt = FieldHunt.new(1.0)
+	hunt._enter(FieldHunt.Act.LULL)
+	hunt.is_away = true
+	FieldRide._on_the_way = hunt
+	SeamlessCut.is_crossing = true
+	var farm: Node3D = await _level(FARM)
+	SeamlessCut.is_crossing = false
+	var ride: FieldRide = _ride_of(farm)
+	var riding: Array[Player] = [_player()]
+	var fallen: Player = _player(2)
+	deaths.kill(2)
+	assert_true(fallen.is_dead)
+	_put(ride, riding, FieldEnd.CHECKPOINT_FROM + 4.0)
+	(farm.get(&"story") as FarmsteadStory)._field._mind_the_checkpoint(ride.spread(riding))
+	assert_eq(service.last.get("checkpoint_id"), FieldEnd.CHECKPOINT)
+	await wait_physics_frames(4)
+	assert_false(fallen.is_dead)
+	var saddle: Vehicle = Vehicle.of_peer(2, get_tree())
+	assert_not_null(saddle, "not on foot in the corn")
+	if saddle != null:
+		assert_between(ride.route.project(saddle.global_position).x, FieldEnd.CHECKPOINT_FROM - 10.0, FieldEnd.CHECKPOINT_FROM + 4.0)
+
+
 ## Just after the cut the host may still see another player where they were in the steppe, which is deep in the corn on the
 ## farm's map: she must not come for them there and leave the ride.
 func test_the_guard_of_the_farm_leaves_the_ride_alone() -> void:
@@ -365,7 +395,7 @@ func test_the_ear_can_tell_near_from_far() -> void:
 	# The night goes, layer by layer.
 	assert_almost_eq(RiversideAmbience.hushed(0.0, 0.0, RiversideAmbience.HUSH_NIGHT), 0.0, 0.01)
 	assert_between(RiversideAmbience.hushed(0.0, 0.4, RiversideAmbience.HUSH_NIGHT), -18.0, -10.0)
-	assert_eq(RiversideAmbience.hushed(0.0, 0.4, RiversideAmbience.HUSH_WIND), 0.0, "the insects first")
+	assert_eq(RiversideAmbience.hushed(0.0, 0.4, RiversideAmbience.HUSH_WIND), 0.0, "the bed of the night first")
 	assert_eq(RiversideAmbience.hushed(0.0, 1.0, RiversideAmbience.HUSH_WIND), RiversideAmbience.SILENT_DB)
 
 

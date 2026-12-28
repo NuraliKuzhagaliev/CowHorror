@@ -303,6 +303,9 @@ func test_the_dead_one_stays_behind_and_the_living_ride_on_with_the_camera() -> 
 	var mark: Vector3 = _mark("path_field_guide_20")
 	for other: Player in SteppeStory.living(Graybox.players(get_tree())):
 		other.global_position = mark + Vector3.UP * 0.5
+		var bike: Vehicle = Vehicle.of_peer(other.get_multiplayer_authority(), get_tree())
+		if bike != null:
+			bike.global_position = mark + Vector3.UP * 0.2
 	story.chase.end()
 	_tick(story, 0.2)
 	assert_eq(story.phase, SteppeStory.Phase.FIELD, "not while she hunts them")

@@ -74,7 +74,7 @@ func begin_again() -> void:
 		await _level.get_tree().physics_frame
 		if not is_instance_valid(_level) or not _level.is_inside_tree() or not is_mounting:
 			return
-	_mount(_team().filter(func(player: Player) -> bool: return not player.is_dead), RIDES_IN_AT)
+	_mount(_team(), RIDES_IN_AT)
 	await _level.get_tree().physics_frame
 	await _level.get_tree().physics_frame
 	if is_instance_valid(_level) and _level.is_inside_tree() and is_mounting:
@@ -87,7 +87,7 @@ func _mind_the_checkpoint(ahead: Vector2) -> void:
 	if _is_saved or service == null or service.is_quiet() or ahead.x < CHECKPOINT_FROM or not ride.hunt.is_quiet():
 		return
 	_is_saved = true
-	var fallen: Array[Player] = _team().filter(func(player: Player) -> bool: return player.is_dead)
+	var fallen: Array[Player] = Graybox.dead(_level.get_tree())
 	service.reach(_level, CHECKPOINT, ride.ground(Vector2(RIDES_IN_AT, 0.0)) + Vector3.UP * 0.4, FarmsteadStory.LEVEL_INDEX)
 	if fallen.is_empty():
 		return

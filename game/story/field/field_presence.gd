@@ -88,7 +88,6 @@ var _voices: Array[AudioStreamPlayer3D] = []
 var _next_voice: int = 0
 var _head_voice: AudioStreamPlayer3D
 var _throat: AudioStreamPlayer3D
-var _flies: AudioStreamPlayer3D
 var _under: AudioStreamPlayer
 var _heart: AudioStreamPlayer
 var _own_breath: AudioStreamPlayer
@@ -139,8 +138,6 @@ func _ready() -> void:
 		_voices.append(_speaker("claw_near"))
 	_head_voice = _speaker("breath_in")
 	_throat = _speaker("throat")
-	_flies = _speaker("flies_loop")
-	_flies.stream = FieldSfx.loop("flies_loop")
 	_tune = _speaker("whistle_far")
 	_thunder = _speaker("claw_near")
 	_thunder.stream = THUNDER
@@ -184,7 +181,6 @@ func enter(act: FieldHunt.Act, before: FieldHunt.Act) -> void:
 		_thunder.play()
 	else:
 		_thunder.stop()
-	_flies.playing = act in [FieldHunt.Act.LISTEN, FieldHunt.Act.WARNING, FieldHunt.Act.GATE, FieldHunt.Act.OVER]
 	if act in [FieldHunt.Act.SILENCE, FieldHunt.Act.LISTEN, FieldHunt.Act.WARNING, FieldHunt.Act.TAKE, FieldHunt.Act.GATE, FieldHunt.Act.HUSH,
 			FieldHunt.Act.RING, FieldHunt.Act.OVER, FieldHunt.Act.WHISTLE, FieldHunt.Act.GOES, FieldHunt.Act.LULL, FieldHunt.Act.BEEP]:
 		add_to_group(MusicDirector.SILENCE)
@@ -370,8 +366,6 @@ func _process(delta: float) -> void:
 	_stretch_the_slime(delta)
 	_open_the_crack(delta)
 	if _claws != null and ride.cow.visible:
-		_flies.global_position = _claws.belly()
-		_flies.volume_db = FieldSfx.SPECS["flies_loop"].x + (0.0 if _act == FieldHunt.Act.OVER else lerpf(-22.0, 0.0, ride.closeness))
 		_thunder.global_position = ride.cow.global_position
 
 

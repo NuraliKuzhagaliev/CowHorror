@@ -907,11 +907,11 @@ func _at_door(delta: float) -> void:
 		phase_time = 0.0
 		_tell_busy(delta)
 		return
-	if not door.is_open and phase_time >= REACH_SECONDS:
+	if not door.is_wide() and phase_time >= REACH_SECONDS:
 		friend.reach_for(RiversideKit.to_world(WC_DOOR))
 		# Towards himself, out into the hall: whoever stands there sees past it.
 		door.swing(true, RiversideKit.to_world(WAY_IN[AT_DOOR_INDEX + 1]))
-	elif not door.is_open and phase_time > 0.0:
+	elif not door.is_wide() and phase_time > 0.0:
 		friend.reach_for(RiversideKit.to_world(WC_DOOR))
 	if phase_time >= OPEN_AFTER:
 		friend.reach_for(Vector3.INF)

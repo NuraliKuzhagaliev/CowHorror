@@ -248,7 +248,7 @@ func _open_doors_near() -> void:
 		var point: Vector3 = Ch2Rules.ROUTE_DOORS[door_name] as Vector3
 		if _visitor.global_position.distance_to(point) <= 2.5:
 			var door: Door = _level.get_node(NodePath(door_name)) as Door
-			if door != null and not door.is_open:
+			if door != null and not door.is_wide():
 				door.monster_open(_visitor.global_position, true)
 
 

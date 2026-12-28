@@ -51,8 +51,6 @@ TAKES = [
          "burst", 1, 1, -12, 2.0, 4.5, 9),
     Take("limb", 6, 0.7, "Something as long and heavy as a tree trunk sweeps through the air close over the listener's head, three separate deep "
          f"slow whooshes with silence between them. {ONLY}", "limb", 1, 2, -19, 0.4, 1.6, 0.25),
-    Take("flies_loop", 8, 0.6, "Close, dry, continuous: a small cloud of fat flies buzzes round rotten meat, uneven, near and far, steady all the "
-         "way through. No other sound, no music.", "flies_loop", 1, 1, -26, 6, 8, 9),
 ]
 
 rng = np.random.default_rng(20261228)
@@ -190,11 +188,6 @@ def synth() -> None:
     save("whistle_far_2", band(far, None, 1250, 2), -23.0, 0.9)
 
 
-def loop_flies(raw: Path) -> None:
-    sound = load(raw / "flies_loop.mp3")
-    save("flies_loop", looped(sound[int(0.3 * RATE): int(7.6 * RATE)], 1.0), -26.0, 0.0002)
-
-
 def main(arguments: list[str]) -> None:
     if arguments == ["cost"]:
         total = sum(take.seconds for take in TAKES)
@@ -208,8 +201,7 @@ def main(arguments: list[str]) -> None:
         FIELD.mkdir(parents=True, exist_ok=True)
         make_cow_voice.OUT = FIELD
         make_cow_voice.PEAK = 10 ** (-2.0 / 20.0)
-        cut(Path(arguments[1]), [take for take in TAKES if not take.name.endswith("_loop")])
-        loop_flies(Path(arguments[1]))
+        cut(Path(arguments[1]), TAKES)
     else:
         sys.exit(__doc__)
 

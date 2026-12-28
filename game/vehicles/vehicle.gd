@@ -771,7 +771,8 @@ func seat(player: Player) -> void:
 
 ## Host: the vehicle is already rolling at `at_speed` (the simulating peer takes it over).
 func roll(at_speed: float) -> void:
-	if multiplayer.is_server() and driver() != 0:
+	# Whoever sits there may have left the game a moment ago.
+	if multiplayer.is_server() and (driver() == multiplayer.get_unique_id() or multiplayer.get_peers().has(driver())):
 		_set_rolling.rpc_id(driver(), at_speed)
 
 
