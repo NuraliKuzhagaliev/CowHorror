@@ -347,3 +347,16 @@ sfx/world/till_drawer_1.wav,ai-elevenlabs,ElevenLabs (generated for CowHorror),h
 sfx/world/till_shut_1.wav,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-28,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_world_sounds.py; trimmed, levelled"
 sfx/world/tin_shake_1.wav,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-28,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_world_sounds.py; trimmed, levelled"
 sfx/world/wheel_set_1.wav,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-28,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_world_sounds.py; trimmed, levelled"
+sfx/ai/board_groan_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-29,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_light_sounds.py; cut, a low push added, levelled"
+sfx/ai/board_groan_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-29,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_light_sounds.py; cut, a low push added, levelled"
+sfx/ai/board_groan_3.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-29,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_light_sounds.py; cut, a low push added, levelled"
+sfx/ai/dust_sift_1.ogg,own,CowHorror,,2026-12-29,synthesised by tools/make_light_sounds.py
+sfx/ai/dust_sift_2.ogg,own,CowHorror,,2026-12-29,synthesised by tools/make_light_sounds.py
+sfx/ai/dust_sift_3.ogg,own,CowHorror,,2026-12-29,synthesised by tools/make_light_sounds.py
+sfx/ai/bulb_wire_1.ogg,own,CowHorror,,2026-12-29,synthesised by tools/make_light_sounds.py
+sfx/ai/bulb_wire_2.ogg,own,CowHorror,,2026-12-29,synthesised by tools/make_light_sounds.py
+sfx/ai/bulb_wire_3.ogg,own,CowHorror,,2026-12-29,synthesised by tools/make_light_sounds.py
+sfx/ai/moth_tick_1.ogg,own,CowHorror,,2026-12-29,synthesised by tools/make_light_sounds.py
+sfx/ai/moth_tick_2.ogg,own,CowHorror,,2026-12-29,synthesised by tools/make_light_sounds.py
+sfx/ai/moth_tick_3.ogg,own,CowHorror,,2026-12-29,synthesised by tools/make_light_sounds.py
+sfx/ai/moth_tick_4.ogg,own,CowHorror,,2026-12-29,synthesised by tools/make_light_sounds.py

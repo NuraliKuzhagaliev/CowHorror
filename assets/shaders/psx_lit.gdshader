@@ -94,7 +94,8 @@ void fragment() {
 // tells by its highlight, which this look has no use for (RoomLight.mark; the shader gets twice that number).
 void light() {
 	float only = floor(SPECULAR_AMOUNT * 50.0 + 0.5);
-	bool is_kept_out = only >= 1.0 && only <= 24.0 && abs(only - room_number) > 0.5;
+	// The last number is that of the open air.
+	bool is_kept_out = only >= 1.0 && only <= 24.0 && abs((only > 23.5 ? 0.0 : only) - room_number) > 0.5;
 	if (!is_kept_out) {
 		DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
 	}

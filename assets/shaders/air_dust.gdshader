@@ -19,7 +19,7 @@ uniform vec4 falls[FALLS];
 uniform float fall_power[FALLS];
 // How many specks hang; those after them fall.
 uniform int hanging = 220;
-uniform int each_fall = 24;
+uniform int each_fall = 44;
 
 varying flat vec3 tint;
 
@@ -59,13 +59,13 @@ void vertex() {
 	} else {
 		int one = (INSTANCE_ID - hanging) / each_fall;
 		vec4 from = falls[one];
-		float t = from.w - seed.x * 0.35;
+		float t = from.w - seed.x * 0.6;
 		// A thread, not a cloud: it leaves one crack, spreads a little and is gone in two seconds.
 		float down = t < 0.0 ? 0.0 : 0.9 * t * t * (0.6 + 0.6 * seed.y) + 0.25 * t;
 		vec2 aside = (vec2(seed.z, hash(id + 97.0)) - 0.5) * (0.10 + 0.32 * max(t, 0.0));
 		world = from.xyz + vec3(aside.x, -down, aside.y);
 		bright = t < 0.0 || from.w < 0.0 || t > 2.2 ? 0.0 : fall_power[one] * (1.0 - smoothstep(1.2, 2.2, t));
-		size = 0.010 + 0.014 * seed.y;
+		size = 0.004 + 0.007 * seed.y * seed.x;
 	}
 	float far = length(world - CAMERA_POSITION_WORLD);
 	size = max(size, far * 0.0046);

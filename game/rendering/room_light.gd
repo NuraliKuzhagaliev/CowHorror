@@ -11,6 +11,8 @@ extends Node3D
 
 ## Most rooms of one map, and columns of the table.
 const MOST: int = 24
+## The number of the open air, for a light that must not come into any room.
+const OPEN_AIR: int = 24
 const COLUMNS: int = 3
 ## What a face is moved by along its normal before its room is asked (metres), as in the shader.
 const BEFORE_A_FACE: float = 0.25
@@ -81,7 +83,7 @@ var _is_lit: bool = true
 static func create(level: Node3D, holder: Node3D, of_rooms: Array[Room]) -> RoomLight:
 	var made: RoomLight = RoomLight.new()
 	made.name = "RoomLight"
-	made.rooms = of_rooms.slice(0, MOST)
+	made.rooms = of_rooms.slice(0, MOST - 1)
 	level.add_child(made)
 	made.adopt_lamps(holder)
 	return made

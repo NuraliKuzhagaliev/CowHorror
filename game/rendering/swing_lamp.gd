@@ -6,7 +6,7 @@ extends Node
 
 ## Radians a second, how fast it calms down (a second), the widest swing.
 const RATE: float = 4.2
-const CALMS: float = 0.62
+const CALMS: float = 0.78
 const WIDEST: float = deg_to_rad(16.0)
 ## Below this (radians, radians a second) it hangs still.
 const STILL: float = deg_to_rad(0.25)

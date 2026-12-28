@@ -5,6 +5,7 @@ extends Node
 ## (`light_compare.py` lays the two side by side).
 ## godot --path . --resolution 1280x720 res://tools/maps/light_views.tscn -- OUT_FOLDER road|steppe|farm|wall [only=05,06] [quality=0..2] [dark=SECONDS] [fast=1]
 ##   wall: no map, a plaster wall lit by each make of flashlight from 1, 3 and 8 m, and a run past a table (`run=1`).
+##   his=1 (farm): what is seen of the farmer: his light under a door, dust from the ceiling, the bulb, his shadow.
 ##   lamps=1: names every lamp of the map; walls=NAME|x,y,z;NAME|x,y,z: how far the walls, floor and ceiling are from a point.
 ##   dark: so long the torch has been off when a view without a light is taken (the eyes get used to the dark).
 
@@ -94,6 +95,8 @@ func _ready() -> void:
 			await _road()
 		"steppe":
 			await _steppe()
+		"farm" when args.has("his=1"):
+			await _his_light()
 		"farm":
 			for view: String in FARM:
 				await _see(view, FARM[view][0], FARM[view][1], FARM[view][2])
@@ -201,6 +204,53 @@ func _run(light: Flashlight) -> void:
 		image.resize(PICTURE.x, PICTURE.y, Image.INTERPOLATE_NEAREST)
 		image.save_png("%s/run_%d.png" % [_out, index])
 		print("RUN %d lamp %s" % [index, light.position.snapped(Vector3.ONE * 0.001)])
+
+
+func _his_light() -> void:
+	var farmer: FarmsteadFarmer = _level.hunters.farmer
+	_level.hunters.wake_farmer(Vector3(84.0, 0.1, -44.0))
+	farmer.set_physics_process(false)
+	var door: Door = _level.farm.get_node(^"BedroomDoor") as Door
+	var into: Vector3 = door.global_basis.z.normalized()
+	var middle: Vector3 = door.to_global(HisLight.leaf_of(door).get_center())
+	print("DOOR %s z %s leaf %s" % [door.global_position, into, HisLight.leaf_of(door)])
+	for side: float in [1.0, -1.0]:
+		var eye: Vector3 = middle + into * side * 2.6 + Vector3.UP * 0.5
+		for place: Array in [["far", 3.4, 0.6], ["legs", 1.1, 0.12], ["passing", 1.4, -0.9]]:
+			farmer.global_position = middle - into * side * float(place[1]) + door.global_basis.x * float(place[2]) + Vector3.DOWN * HisLight.leaf_of(door).size.y * 0.5
+			farmer.look_at(farmer.global_position + into * side)
+			farmer.reset_physics_interpolation()
+			await _see("his_%s_%s" % ["a" if side > 0.0 else "b", place[0]], eye, middle + Vector3.DOWN * 0.7, false)
+	# In the cellar: he goes over the head.
+	var cellar: Vector3 = Vector3(62.6, -0.2, -43.2)
+	farmer.global_position = Vector3(61.4, 0.6, -45.4)
+	farmer.reset_physics_interpolation()
+	await _see("cellar_before", cellar, Vector3(61.6, -0.3, -47.0), true)
+	for step: int in 3:
+		farmer.rig().stepped.emit(Vector3(62.6 - 0.7 * step, 0.6, -45.2 - 0.3 * step), 0.3)
+		for frame: int in 4:
+			await get_tree().create_timer(0.14).timeout
+			await _shoot("cellar_%d_%d" % [step, frame])
+	# A bulb that swings: the shadows of the meat go round the walls.
+	await _see("bulb_still", Vector3(85.0, -1.4, -87.6), Vector3(84.0, -1.9, -96.0), false)
+	_level.farm.find_child("farm_basement_bulb", true, false).get_node(^"Swing").kick(0.28, Vector3.RIGHT)
+	for frame: int in 6:
+		await get_tree().create_timer(0.2).timeout
+		await _shoot("bulb_%d" % frame)
+	# His shadow comes first: he walks past the end of the cowshed.
+	for at: float in [-8.0, -12.0]:
+		farmer.global_position = Vector3(38.0, 0.05, at)
+		farmer.rotation.y = 0.0
+		farmer.reset_physics_interpolation()
+		await _see("cowshed_%d" % int(-at), Vector3(38.0, 1.6, -24.0), Vector3(38.0, 1.3, -10.0), false)
+
+
+func _shoot(called: String) -> void:
+	await RenderingServer.frame_post_draw
+	var image: Image = get_viewport().get_texture().get_image()
+	image.convert(Image.FORMAT_RGB8)
+	image.resize(PICTURE.x, PICTURE.y, Image.INTERPOLATE_NEAREST)
+	image.save_png("%s/%s.png" % [_out, called])
 
 
 func _name_lamps() -> void:

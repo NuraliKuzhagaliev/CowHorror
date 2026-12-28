@@ -12,7 +12,7 @@ const LIGHTS: int = 6
 const FEW: int = 90
 const MANY: int = 220
 const FALLS: int = 6
-const EACH_FALL: int = 24
+const EACH_FALL: int = 44
 const FALL_SECONDS: float = 2.6
 ## Torches this near the eye are asked, and the bulbs of the level this near.
 const TORCH_REACH: float = 14.0
@@ -37,6 +37,7 @@ var _next_fall: int = 0
 var _lamps: Array[Light3D] = []
 var _near_lamps: Array[Light3D] = []
 var _look_clock: float = 0.0
+var _is_free: Dictionary[Light3D, bool] = {}
 var _dustiness: float = OPEN_AIR
 var _clock: float = 0.0
 
@@ -126,6 +127,7 @@ func _process(delta: float) -> void:
 	_look_clock -= delta
 	if _look_clock <= 0.0:
 		_look_clock = LOOK_EVERY
+		_is_free.clear()
 		_near_lamps = nearest_lamps(eye)
 	var room: float = RoomLight.current.dust_at(eye) if RoomLight.current != null else -1.0
 	_dustiness = move_toward(_dustiness, room if room >= 0.0 else open_air, CHANGE * delta)
@@ -151,7 +153,7 @@ func gather(eye: Vector3) -> int:
 		var light: Light3D = node as Light3D
 		if count >= LIGHTS - BULBS or light == null or not light.is_visible_in_tree():
 			continue
-		if light.global_position.distance_to(eye) <= TORCH_REACH:
+		if light.global_position.distance_to(eye) <= TORCH_REACH and _comes_through(light, eye):
 			var torch: SpotLight3D = light as SpotLight3D
 			_put(count, light, cos(deg_to_rad(torch.spot_angle * TorchBeam.EDGE)) if torch != null else -1.0)
 			count += 1
@@ -174,6 +176,20 @@ func _put(index: int, light: Light3D, edge: float) -> void:
 	_colour[index] = Vector4(colour.r, colour.g, colour.b, 1.0)
 
 
+## Dust behind a wall is not lit by what is before it: there must be a free way between the light and the eye. Looked at
+## now and then; one's own light is always there.
+func _comes_through(light: Light3D, eye: Vector3) -> bool:
+	if light.is_multiplayer_authority() and (light is Flashlight or light is PocketLight):
+		return true
+	if _look_clock == LOOK_EVERY or not _is_free.has(light):
+		_is_free[light] = is_free_way(light.global_position, eye)
+	return _is_free[light]
+
+
+func is_free_way(from: Vector3, eye: Vector3) -> bool:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eye, from.move_toward(eye, 0.4), 1)).is_empty()
+
+
 ## The two nearest lamps within reach.
 func nearest_lamps(eye: Vector3) -> Array[Light3D]:
 	var near: Array[Light3D] = []
@@ -183,6 +199,8 @@ func nearest_lamps(eye: Vector3) -> Array[Light3D]:
 			continue
 		var far: float = lamp.global_position.distance_to(eye)
 		if far > BULB_REACH + (lamp as SpotLight3D).spot_range * 0.5 if lamp is SpotLight3D else far > BULB_REACH:
+			continue
+		if not lamp.is_visible_in_tree() or not is_free_way(lamp.global_position, eye):
 			continue
 		var place: int = 0
 		while place < best.size() and best[place] < far:

@@ -1,2 +1,13 @@
 keys,en,ru
 LIGHT_FILE,light,light
+L4_UPSTAIRS,He's right above us.,Он прямо над нами.
+L4_UPSTAIRS_S,He's right above me.,Он прямо надо мной.
+SET_BRIGHTNESS,Brightness,Яркость
+SET_QUALITY_LOW,Low,Низкая
+SET_QUALITY_MEDIUM,Medium,Средняя
+SET_QUALITY_HIGH,High,Высокая
+BRIGHT_TITLE,Turn it until the middle one can only just be seen.,"Настрой так, чтобы среднюю было еле видно."
+BRIGHT_LAST,You should not see the third one. It is there.,Третью видно быть не должно. Но она там.
+BRIGHT_OK,Into the dark,В темноту
+BRIGHT_LATER,You can change it later in the settings.,Потом это можно поменять в настройках.
+L9_MOTHS,The moths. Where did the moths go?,Мотыльки. Куда делись мотыльки?

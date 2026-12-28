@@ -259,9 +259,14 @@ static func dress(parent: Node3D) -> GiantRig:
 		lantern.add_child(iron)
 	var light: OmniLight3D = OmniLight3D.new()
 	light.name = "Light"
-	light.light_color = Color(1.0, 0.68, 0.34)
+	# Redder than every lamp of the farm: whoever sees this colour on a wall need not see him.
+	light.light_color = Color(1.0, 0.5, 0.2)
 	light.light_energy = GiantRig.LIGHT
 	light.omni_range = 11.0
+	light.omni_attenuation = 0.8
+	# His legs sweep the walls with their shadows, before every other lamp's.
+	light.add_to_group(LampTable.CASTS_FIRST)
+	light.add_to_group(RoomLight.CARRIED)
 	lantern.add_child(light)
 	rig.lantern = lantern
 	return rig

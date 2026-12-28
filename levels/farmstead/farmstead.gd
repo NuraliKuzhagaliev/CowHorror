@@ -140,6 +140,7 @@ func _ready() -> void:
 	_build_hides()
 	_build_body_of_the_friend()
 	hunters = FarmHunters.create(self, farm, FarmPickup.AT)
+	HisLight.create(self, hunters.farmer, farm, narrator)
 	cages = FarmCages.create(self, farm)
 	carry = FarmCarry.create(self, hunters.farmer, cages)
 	hunters.farmer.throat.watch_lamps(farm)
