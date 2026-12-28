@@ -37,6 +37,11 @@ func _ready() -> void:
 	add_child(_gasp)
 
 
+## One gasp, let out at once: a knee has given, a fall has ended.
+func let_out() -> void:
+	_held_out = LETS_OUT
+
+
 ## The loudness of the two layers (dB) at an effort from 0 (rested) to 1 (exhausted).
 static func levels(effort: float) -> Vector2:
 	var heavy: float = lerpf(QUIETEST_DB, LOUDEST_DB, effort)

@@ -493,6 +493,12 @@ func lay_by() -> void:
 	_laid_by_for = OFFER_LASTS
 
 
+## The viewer's own hands give under a blow (metres).
+func jolt(metres: float) -> void:
+	if _hands.sway != null:
+		_hands.sway.jolt(metres)
+
+
 ## The turn of the hands behind the view, for the beam to go with the lamp (radians about the axes of the view).
 func sway_turn() -> Vector3:
 	return _hands.sway.turn if _hands.sway != null else Vector3.ZERO
@@ -613,6 +619,8 @@ func _walk_on(velocity: Vector3, crouched: bool, body_yaw: float, in_air: bool, 
 			clock.touch_down()
 			clock.advance(velocity * delta, delta)
 	gait.clock = clock
+	if _hands.sway != null:
+		_hands.sway.clock = clock
 	gait.style = GaitPose.STYLES[clampi(character, 0, GaitPose.STYLES.size() - 1)]
 	gait.on_foot = is_on_foot()
 	gait.way = angle_difference(atan2(-clock.heading.x, -clock.heading.z), body_yaw)

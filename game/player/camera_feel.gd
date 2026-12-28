@@ -1,6 +1,8 @@
 extends Camera3D
 ## Field of view, head bob, camera shake and the exhausted sway (MOVEMENT_CONTROLS section 4), and the
-## steady view of a rider.
+## steady view of a rider. The eyes go by the clock of the legs (GaitClock): they are lowest just after a shoe has come
+## down, in the moment it is heard. A landing, a hard stop and a knee that gives are one short dip each.
+## `Settings.head_bob` off takes the walking out of the view, `Settings.camera_shake` 0 the blows: then nothing moves.
 ##
 ## A rider's eye comes from the animated head bone, which is posed once per physics tick (60 Hz) and wobbles
 ## with the pedalling and the handlebar IK; the rider's heading also changes once per tick. Followed directly,
@@ -14,10 +16,29 @@ const BOB_HEIGHT: float = 0.015
 const RUN_BOB_HEIGHT: float = 0.006
 const WALK_SPEED: float = 3.74
 const SPRINT_SPEED: float = 5.2
-## Radians of bob phase per metre walked: about one step every 0.8 m.
-const BOB_PER_METRE: float = 4.0
-## How fast the bob follows its wave and settles when stopping (per second): smooth, never a step.
-const BOB_FOLLOW: float = 14.0
+## How much of that height the eyes really take: a body gives where a camera on a stick would not.
+const BOB_SOFT: float = 0.65
+## The eyes go over to the foot that stands (metres, radians), and are lowest this share of a step after it landed.
+const BOB_ASIDE: float = 0.005
+const BOB_ROLL: float = deg_to_rad(0.25)
+const BOB_LATE: float = 0.12
+## How fast the walk comes into the view and goes out of it (per second): smooth, never a step.
+const BOB_FOLLOW: float = 9.0
+## A sprint opens the view by so many degrees, a share a second.
+const SPRINT_VIEW: float = 3.0
+const SPRINT_VIEW_IN: float = 3.3
+## A landing: the eyes sink by so much for each m/s of the fall, at most so far (metres), and nod (radians at the most).
+const SINK_PER_SPEED: float = 0.018
+const SINK_MOST: float = 0.14
+const SINK_NOD: float = deg_to_rad(2.2)
+const SINK_PACE: float = 14.3
+## Letting go of a sprint: the weight goes on for a moment, then back (radians, metres).
+const SKID_NOD: float = deg_to_rad(1.4)
+const SKID_AHEAD: float = 0.04
+## Out of breath a knee gives: down (metres), over to that side (radians).
+const KNEE_DOWN: float = 0.09
+const KNEE_ROLL: float = deg_to_rad(2.2)
+const KNEE_PACE: float = 8.3
 const SHAKE_OFFSET: float = 0.12
 const SHAKE_DECAY: float = 1.5
 const SWAY_ROLL: float = deg_to_rad(1.2)
@@ -51,7 +72,14 @@ const RIDE_VIBRATION_HZ: float = 9.0
 @export var player: Player
 @export var stamina: Stamina
 
-var _bob_phase: float = 0.0
+## How much of the walk is in the view, and of the sprint.
+var _bob: float = 0.0
+var _bob_size: float = 0.0
+var _wide: float = 0.0
+var _sink: BodySpring = BodySpring.new(SINK_PACE)
+var _lurch: BodySpring = BodySpring.new(11.0, 0.55)
+var _knee: BodySpring = BodySpring.new(KNEE_PACE)
+var _knee_side: float = 1.0
 var _trauma: float = 0.0
 var _sway_time: float = 0.0
 var _ride_phase: float = 0.0
@@ -65,13 +93,15 @@ var _roll_now: float = 0.0
 
 
 func _process(delta: float) -> void:
-	fov = player.fov_override if player.fov_override > 0.0 else Settings.field_of_view
-	_update_bob(delta)
+	_wide = move_toward(_wide, 1.0 if player.is_sprinting and Settings.head_bob else 0.0, SPRINT_VIEW_IN * delta)
+	fov = player.fov_override if player.fov_override > 0.0 else Settings.field_of_view + SPRINT_VIEW * smoothstep(0.0, 1.0, _wide)
+	var walk_roll: float = _update_bob(delta)
 	_update_shake(delta)
 	_sway_time += delta
 	var is_swaying: bool = stamina.is_exhausted and Settings.camera_shake > 0.0
 	rotation.z = sin(_sway_time * SWAY_SPEED) * SWAY_ROLL if is_swaying else 0.0
-	rotation.z += _ride_roll(delta)
+	rotation.z += _ride_roll(delta) + walk_roll
+	_update_blows(delta)
 	_update_ride(delta)
 
 
@@ -80,13 +110,48 @@ func add_trauma(amount: float) -> void:
 	_trauma = minf(_trauma + amount, 1.0)
 
 
-func _update_bob(delta: float) -> void:
-	var speed: float = Vector2(player.velocity.x, player.velocity.z).length()
-	var target: float = 0.0
-	if Settings.head_bob and player.is_on_floor() and speed > 0.5:
-		_bob_phase = fmod(_bob_phase + speed * delta * BOB_PER_METRE, TAU)
-		target = sin(_bob_phase) * bob_height(speed)
-	position.y = lerpf(position.y, target, 1.0 - exp(-BOB_FOLLOW * delta))
+## The feet hit the ground at so many m/s: the eyes sink and come up softly.
+func land(speed: float) -> void:
+	_sink.kick(clampf(SINK_PER_SPEED * speed, 0.0, SINK_MOST), SINK_MOST)
+
+
+## A sprint let go at full speed: the weight goes forward, then back.
+func skid() -> void:
+	_lurch.kick(1.0, 1.0)
+
+
+## Out of breath: the knee of this side (RigMeasure) gives.
+func buckle(side: int) -> void:
+	_knee_side = 1.0 if side == RigMeasure.LEFT else -1.0
+	_knee.kick(KNEE_DOWN, KNEE_DOWN)
+
+
+## Every blow is one dip on top of the walk. Returns nothing left behind: at rest the camera is where it always is.
+func _update_blows(delta: float) -> void:
+	var amount: float = Settings.camera_shake
+	var sunk: float = _sink.step(delta) * amount
+	var ahead: float = _lurch.step(delta) * amount
+	var knee: float = _knee.step(delta) * amount
+	v_offset -= sunk + knee
+	rotation.x = -SINK_NOD * sunk / SINK_MOST - SKID_NOD * ahead
+	rotation.z += KNEE_ROLL * _knee_side * knee / KNEE_DOWN
+	position.z = -SKID_AHEAD * ahead
+
+
+## The walk in the eyes; returns how far the view leans over to the foot that stands.
+func _update_bob(delta: float) -> float:
+	var clock: GaitClock = player.gait
+	var goes: bool = Settings.head_bob and player.is_on_floor() and clock.is_going and player.vehicle == null
+	_bob = lerpf(_bob, 1.0 if goes else 0.0, 1.0 - exp(-BOB_FOLLOW * delta))
+	if goes:
+		_bob_size = bob_height(clock.speed) * smoothstep(0.0, 1.6, clock.speed)
+	var step: float = TAU * (clock.shown_phase() * 2.0 - BOB_LATE)
+	var share: float = _bob * _bob_size / BOB_HEIGHT
+	position.y = -cos(step) * _bob_size * BOB_SOFT * _bob
+	# The left foot stands in the first half of the cycle.
+	var over: float = -cos(step * 0.5) * share
+	position.x = over * BOB_ASIDE
+	return -over * BOB_ROLL
 
 
 ## How far the head bobs either way at a speed (m/s): BOB_HEIGHT walking, down to RUN_BOB_HEIGHT sprinting.

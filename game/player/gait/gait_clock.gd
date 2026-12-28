@@ -32,6 +32,8 @@ const FOLLOW: float = 16.0
 ## After standing so long the next walk begins with a leg just passing: the first shoe is heard after a quarter of the way.
 const FORGET_AFTER: float = 0.3
 const READY: float = 0.25
+## A knee that gives bends like a landing at this speed (m/s).
+const STUMBLE: float = 3.2
 
 ## 0 to 1: the left foot comes down at 0, the right one at 0.5.
 var phase: float = READY
@@ -121,6 +123,12 @@ func land(at_speed: float) -> void:
 	phase = 0.04
 	_before = phase
 	landed.emit(landed_at)
+
+
+## Out of breath: a knee gives, the body sags and goes on.
+func stumble() -> void:
+	landed_for = 0.0
+	landed_at = STUMBLE
 
 
 ## A small hop that was none: a kerb, a stair.

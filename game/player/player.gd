@@ -36,7 +36,19 @@ const MIN_SPRINT_SPEED: float = 0.5
 const READING_PACE: float = 0.45
 ## Falling further than this shakes the camera.
 const HARD_LANDING_HEIGHT: float = 2.0
-const LANDING_TRAUMA: float = 0.4
+const LANDING_TRAUMA: float = 0.15
+## The feet come down at more than this (m/s): the eyes and the hands feel it (CameraFeel.land), the hands by this share.
+const LANDING_FELT: float = 1.6
+const LANDING_JOLT: float = 0.006
+## Letting go of a sprint faster than this the soles skid (m/s), if the way turns by more than a right angle or so.
+const SKID_FROM: float = 4.6
+const SKID_TURN: float = 0.25
+## Out of breath at a run a knee gives: so slow for so long.
+const WEAK_PACE: float = 0.55
+const WEAK_SECONDS: float = 0.45
+## A kerb lifts the feet at once and the eyes in this time (seconds for half of it), at most this far behind (metres).
+const KERB_EASE: float = 0.075
+const KERB_MOST: float = 0.4
 ## Below this height a body is out of the world (the lowest floor of the game is the riverbed at -6 m).
 const VOID_Y: float = -50.0
 const CLIMB_UP_SECONDS: float = 0.45
@@ -85,6 +97,11 @@ var view_yaw_offset: float = 0.0
 var fov_override: float = 0.0
 
 var is_climbing: bool = false
+## How far the eyes are still behind the feet after a kerb, at the last tick and the one before it (metres, up above 0).
+var _kerb: float = 0.0
+var _kerb_before: float = 0.0
+var _weak_left: float = 0.0
+var _ran: bool = false
 ## Seconds left on the ground after a knock, and of the push sliding off (owner only).
 var down_left: float = 0.0
 var _shove_left: float = 0.0
@@ -158,6 +175,7 @@ func _ready() -> void:
 		_become_remote()
 		return
 	_last_floor_point = global_position
+	_stamina.exhausted.connect(_on_out_of_breath)
 	_add_model(true)
 	(%Flashlight as Flashlight).spare_own_body(CharacterAnimator.OWN_BODY_LAYER)
 	_camera.make_current()
@@ -204,6 +222,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	# Knocked down: the time on the ground runs out whatever the body does meanwhile.
 	down_left = maxf(down_left - delta, 0.0)
+	_weak_left = maxf(_weak_left - delta, 0.0)
+	_kerb_before = _kerb
+	_kerb *= pow(0.5, delta / KERB_EASE)
 	_shove_left = maxf(_shove_left - delta, 0.0)
 	if carrier != null:
 		hang()
@@ -237,7 +258,9 @@ func _physics_process(delta: float) -> void:
 	_apply_movement(input, delta)
 	_apply_jump_and_gravity(delta)
 	var was_airborne: bool = not is_on_floor()
+	var stood_at: Vector3 = global_position
 	_move(delta)
+	_ease_kerb(global_position.y - stood_at.y, was_airborne, delta)
 	_track_fall(was_airborne)
 	_recover_from_the_void()
 
@@ -629,9 +652,36 @@ func _track_fall(was_airborne: bool) -> void:
 	if not is_on_floor():
 		_fall_start_height = maxf(_fall_start_height, global_position.y)
 		return
-	if was_airborne and _fall_start_height - global_position.y > HARD_LANDING_HEIGHT:
-		_camera.add_trauma(LANDING_TRAUMA)
+	if was_airborne:
+		var speed: float = -_approach_velocity.y
+		if speed > LANDING_FELT:
+			_camera.land(speed)
+			animator.jolt(speed * LANDING_JOLT)
+		if _fall_start_height - global_position.y > HARD_LANDING_HEIGHT:
+			_camera.add_trauma(LANDING_TRAUMA)
 	_fall_start_height = global_position.y
+
+
+## A step up or down on the ground (a kerb, a stair) moves the feet in one tick; the eyes roll over it.
+func _ease_kerb(up: float, was_airborne: bool, delta: float) -> void:
+	if was_airborne or not is_on_floor():
+		return
+	# What a slope gives by itself is no kerb.
+	var slope: float = Vector2(_approach_velocity.x, _approach_velocity.z).length() * delta * tan(floor_max_angle)
+	var hop: float = signf(up) * maxf(absf(up) - slope, 0.0)
+	if absf(hop) > MIN_STEP_RISE and absf(hop) < KERB_MOST:
+		_kerb = clampf(_kerb + up, -KERB_MOST, KERB_MOST)
+
+
+## The legs have nothing left: one knee gives, a heavy step, and on.
+func _on_out_of_breath() -> void:
+	if vehicle != null or carrier != null or is_dead or hiding.is_in_spot() or not is_on_floor() or not gait.is_going:
+		return
+	_weak_left = WEAK_SECONDS
+	var side: int = RigMeasure.LEFT if gait.phase < 0.5 else RigMeasure.RIGHT
+	_camera.buckle(side)
+	animator.jolt(0.02)
+	%Breathing.call(&"let_out")
 
 
 var _push_eye: float = 0.0
@@ -673,6 +723,7 @@ func _update_head() -> void:
 	var eyes: Vector3 = feet + Vector3.UP * _stance.eye_height
 	var riding: float = animator.eye_weight()
 	eyes += animator.ride_slide()
+	eyes.y -= lerpf(_kerb_before, _kerb, Engine.get_physics_interpolation_fraction())
 	if riding > 0.0:
 		# On a bike or in a seat the eyes are the rider's real head, not a standing person's.
 		eyes = eyes.lerp(animator.ride_eye(), riding)
@@ -722,11 +773,14 @@ func _target_velocity(input: Vector2) -> Vector3:
 		speed *= BikePush.PACE
 	elif pocket_light.is_reading:
 		speed *= READING_PACE
+	if _weak_left > 0.0:
+		speed *= WEAK_PACE
 	return global_basis * local * speed * inventory.speed_factor() * _stamina.haste_factor()
 
 
 func _apply_movement(input: Vector2, delta: float) -> void:
 	var target: Vector3 = _target_velocity(input)
+	_feel_the_stop(target)
 
 	var rate: float = air_acceleration
 	if is_on_floor():
@@ -737,6 +791,21 @@ func _apply_movement(input: Vector2, delta: float) -> void:
 	var flat: Vector3 = Vector3(velocity.x, 0.0, velocity.z).move_toward(target, rate * delta)
 	velocity.x = flat.x
 	velocity.z = flat.z
+
+
+## A sprint is let go of, or turned round, at full speed: the soles skid. How fast the body really stops stays as it is.
+func _feel_the_stop(target: Vector3) -> void:
+	var flat: Vector3 = Vector3(velocity.x, 0.0, velocity.z)
+	if is_sprinting:
+		_ran = true
+	elif _ran:
+		if not is_on_floor() or flat.length() < SKID_FROM or target.dot(flat) > SKID_TURN * flat.length_squared():
+			_ran = flat.length() >= SKID_FROM
+			return
+		_ran = false
+		_camera.skid()
+		animator.jolt(0.012)
+		(%Footsteps as FootstepEmitter).skid()
 
 
 ## The host: something hit this body (a bike, RideBump). It is pushed by `push` (m/s) and, for `down` seconds, lies

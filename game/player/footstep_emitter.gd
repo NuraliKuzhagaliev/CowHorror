@@ -20,6 +20,13 @@ const FALL_HEIGHT: float = 2.0
 ## Lower drops, such as a step of a stair, are only walking.
 const LANDING_HEIGHT: float = 0.45
 const GROUND_REACH: float = 0.2
+## A hard stop: from full speed to this slow (m/s) within so long is a skid; it is heard twice, so far, and a knee that
+## gives this far.
+const SKID_SLOW: float = 2.4
+const SKID_WITHIN: float = 0.4
+const SKID_AGAIN: float = 0.09
+const SKID_RADIUS: float = 8.0
+const KNEE_RADIUS: float = 6.0
 ## Moving further than this in one tick is a respawn, not a step.
 const TELEPORT_METRES: float = 1.0
 const GRAVITY: float = 9.8
@@ -40,6 +47,10 @@ var _last_variant: Dictionary[StringName, int] = {}
 ## (changing a player's stream stops what it plays).
 var _speakers: Array[AudioStreamPlayer3D] = []
 var _next_speaker: int = 0
+## Seconds since this body ran at full speed, until the second sound of a skid, and whether it was out of breath before.
+var _ran_ago: float = INF
+var _skids_in: float = -1.0
+var _was_spent: bool = false
 var _breath: BreathNoise = BreathNoise.new()
 
 
@@ -94,11 +105,43 @@ func _physics_process(delta: float) -> void:
 			var radius: float = FALL_RADIUS if is_fall else LANDING_RADIUS
 			var level: float = FootstepBank.landing_db(is_fall, player.is_multiplayer_authority(), randf_range(-1.0, 1.0))
 			_step(_under, radius, NoiseSystem.Kind.LANDING, level, FootstepBank.LANDING_PITCH, FootstepBank.LANDING_REACH)
+			WorldSfx.play_at(player, "body_cloth", here + Vector3.UP, level - 12.0, 1.0, 10.0)
 		return
 	clock.touch_down()
 	clock.crouched = _gait() == Gait.CROUCH
 	clock.heavy = player.inventory != null and player.inventory.model.heavy != ""
 	clock.advance(moved, delta)
+	_watch_the_legs(delta)
+
+
+## What everybody sees in another player's body and the host hears: a sprint that ends in a skid, a knee that gives.
+func _watch_the_legs(delta: float) -> void:
+	if _skids_in > 0.0:
+		_skids_in -= delta
+		if _skids_in <= 0.0:
+			_scrape(-3.0)
+	var clock: GaitClock = player.gait
+	_ran_ago = 0.0 if clock.speed > Player.SKID_FROM else _ran_ago + delta
+	if not player.is_multiplayer_authority() and _ran_ago > 0.0 and _ran_ago < SKID_WITHIN and clock.speed < SKID_SLOW:
+		_ran_ago = INF
+		skid()
+	var is_spent: bool = _is_exhausted()
+	if is_spent and not _was_spent and clock.is_going:
+		clock.stumble()
+		_step(_under, KNEE_RADIUS, NoiseSystem.Kind.FOOTSTEP, FootstepBank.volume_db(Gait.WALK, player.is_multiplayer_authority(), 0.0) + 3.0, 0.85, FootstepBank.REACH[Gait.SPRINT])
+	_was_spent = is_spent
+
+
+## The soles slide over the ground: heard, and by the host reported.
+func skid() -> void:
+	_scrape(0.0)
+	_skids_in = SKID_AGAIN
+	NoiseSystem.report(player.global_position, SKID_RADIUS, NoiseSystem.Kind.FOOTSTEP, player.get_multiplayer_authority())
+
+
+func _scrape(extra_db: float) -> void:
+	var level: float = FootstepBank.volume_db(Gait.SPRINT, player.is_multiplayer_authority(), 0.0) + extra_db
+	_step(_under, 0.0, NoiseSystem.Kind.FOOTSTEP, level, 0.8, FootstepBank.REACH[Gait.SPRINT])
 
 
 ## A shoe is on the ground: heard, and by the host reported. One only set round while standing is a scuff nobody else hears.
