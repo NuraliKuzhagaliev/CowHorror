@@ -70,6 +70,14 @@ const LOCUSTS_GONE: Array = [
 	["ARM", "SW_COME_ON", 0.9],
 ]
 const QUIET: Array = [["ALI>TIM", "S8_QUIET"], ["DAN?", "S8_FOG"], ["ARM", "S8_NOT_FAR"]]
+# The bus stop, the dark, and the lamps that go out (RoadEvents).
+const KILL_LIGHTS: Array = [["ARM", "C1_KILL"]]
+const CHICKEN: Array = [["ARM", "C1_CHICKEN"]]
+const IN_THE_DARK: Array = [["ARM", "C1_DARK"]]
+const LAMPS_DIE: Array = [["KIR>TIM", "C1_LAMPS"]]
+const LIGHTS_ON: Array = [["ARM", "C1_LIGHTS_ON"]]
+const WIRING: Array = [["ALI>TIM", "C1_ONE_BY_ONE"], ["ARM", "C1_WIRING"]]
+const IN_FRONT: Array = [["2:KIR>TIM", "C1_IN_FRONT"], ["1:ARM", "C1_IN_FRONT"]]
 const THORNS: Array = [
 	["KIR>TIM", "S8_THORNS"], ["DAN?", "S8_TAPE"], ["2:KIR>ARM", "C1_LISTEN"], ["1:ARM", "C1_LISTEN"], ["ARM", "S8_TREE"], ["KIR>TIM", "S8_PUMP"],
 ]
@@ -97,9 +105,9 @@ const GET_UP: Array = [["TIM", "S11_UP"]]
 ## Text keys (without the variant for one or for many) that are said in panic, and those that are whispered.
 const PANIC: Array[String] = [
 	"S4_HEY", "S4_SORRY", "S5_THING", "S6_MOVE", "S6_GO", "S9_WHAT", "S9_THINGS", "S9_WHISTLE", "S9_NO_SIGNAL", "S10_BIKES", "S10_BEHIND",
-	"S10_JUMPED", "S11_RIGHT",
+	"S10_JUMPED", "S11_RIGHT", "C1_LIGHTS_ON", "C1_IN_FRONT",
 ]
-const WHISPER: Array[String] = ["S4_HOME", "S5_NOTHING_LEFT", "S10_JUST_COW", "C1_WIRE", "C1_MISSED"]
+const WHISPER: Array[String] = ["S4_HOME", "S5_NOTHING_LEFT", "S10_JUST_COW", "C1_WIRE", "C1_MISSED", "C1_DARK", "C1_LAMPS", "C1_ONE_BY_ONE"]
 
 
 static func is_one_of(text_key: String, bases: Array[String]) -> bool:

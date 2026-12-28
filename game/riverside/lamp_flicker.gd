@@ -49,6 +49,25 @@ func _ready() -> void:
 			lamp_mesh.set_surface_override_material(1, _shade)
 
 
+## Its light when it is whole.
+func full_energy() -> float:
+	return _base * strength
+
+
+## Somebody else has it from now on (RoadLamps): it burns steadily, or it is dead and its buzz with it.
+func hold(lit: bool) -> void:
+	set_process(false)
+	light_energy = full_energy() if lit else 0.0
+	_buzz.volume_db = BUZZ_DB if lit else SILENT_DB
+	for glow: MeshInstance3D in _glows:
+		glow.visible = true
+
+
+## It flickers as before.
+func let_go() -> void:
+	set_process(true)
+
+
 func _process(delta: float) -> void:
 	_buzz.volume_db = move_toward(_buzz.volume_db, _buzz_target, BUZZ_RAMP_DB * delta)
 	_left -= delta

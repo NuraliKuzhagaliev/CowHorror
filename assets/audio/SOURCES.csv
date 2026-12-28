@@ -393,3 +393,7 @@ sfx/ai/tyre_leak_palm.ogg,own,CowHorror,,2026-12-28,"synthesized, tools/make_roa
 sfx/ai/arman_hum_1.ogg,ai-elevenlabs,ElevenLabs SFX v3,https://elevenlabs.io/sound-effects,2026-12-28,"tools/make_road_sounds.py generate + cut (led through a tune / layered with synthesis)"
 sfx/ai/arman_hum_2.ogg,ai-elevenlabs,ElevenLabs SFX v3,https://elevenlabs.io/sound-effects,2026-12-28,"tools/make_road_sounds.py generate + cut (led through a tune / layered with synthesis)"
 sfx/ai/breath_huge_1.ogg,ai-elevenlabs,ElevenLabs SFX v3,https://elevenlabs.io/sound-effects,2026-12-28,"tools/make_road_sounds.py generate + cut (led through a tune / layered with synthesis)"
+sfx/ai/lamp_die_1.ogg,own,CowHorror,,2026-12-29,"synthesized, tools/make_road_sounds.py synth"
+sfx/ai/lamp_die_2.ogg,own,CowHorror,,2026-12-29,"synthesized, tools/make_road_sounds.py synth"
+sfx/ai/lamp_on_1.ogg,own,CowHorror,,2026-12-29,"synthesized, tools/make_road_sounds.py synth"
+sfx/ai/amb_dead_air.ogg,own,CowHorror,,2026-12-29,"synthesized, tools/make_road_sounds.py synth"

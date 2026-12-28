@@ -116,13 +116,15 @@ var _shake_in: float = 0.0
 var _near_light: OmniLight3D
 var _steppe: Node3D
 var _glow_on_her: OmniLight3D
-var _lamps: Array[Node3D] = []
-var _burst: Dictionary[int, bool] = {}
+## The street lamps (RoadLamps), and which of them burned when she began to run: a retry lights those again.
+var lamps: RoadLamps
+var _burned: Array[int] = []
 var _held_from: Phase = Phase.ROAD
 var _thunder: AudioStreamPlayer3D
 
 
-static func create(parent: Node, the_cow: N1Zorka, the_stage: CowStage, the_scatter: HerdScatter, the_narrator: StoryNarrator, steppe: Node3D) -> SteppeChase:
+static func create(parent: Node, the_cow: N1Zorka, the_stage: CowStage, the_scatter: HerdScatter, the_narrator: StoryNarrator, steppe: Node3D,
+		the_lamps: RoadLamps) -> SteppeChase:
 	var chase: SteppeChase = SteppeChase.new()
 	# Named before it is added: it has RPCs (docs/PROJECT_CONTEXT.md, language session).
 	chase.name = "Chase"
@@ -141,7 +143,7 @@ static func create(parent: Node, the_cow: N1Zorka, the_stage: CowStage, the_scat
 	chase.turn = SteppeKit.marker(steppe, "trigger_turn_right_field")
 	chase.burst_from = SteppeKit.marker(steppe, "trigger_herd_cow_burst").x - BURST_EARLIER
 	chase.lands_at = SteppeKit.marker(steppe, "marker_herd_transform").lerp(SteppeKit.marker(steppe, "marker_cow_herd_behind"), LANDS)
-	chase._find_lamps(steppe)
+	chase.lamps = the_lamps
 	parent.add_child(chase)
 	return chase
 
@@ -182,6 +184,7 @@ func begin(team: Array[Player]) -> bool:
 	cow.voice.speak(&"cow_roar")
 	_apply_thunder.rpc(true)
 	scatter.remember()
+	_burned.assign(range(lamps.posts.size()).filter(func(index: int) -> bool: return not lamps.out.has(index)))
 	_nothing_stops_her()
 	_apply_free_way.rpc()
 	phase = Phase.ROAD
@@ -281,13 +284,12 @@ func reset() -> void:
 	prey = null
 	run_time = 0.0
 	lamps_burst = 0
-	_burst.clear()
 	_calm_down()
 	cow.shrugs_off_bikes = false
 	cow.set_leg_length(0.0)
 	cow.set_combat(false, false)
 	scatter.reset()
-	_relight.rpc()
+	lamps.set_dark(_burned, false)
 	_apply_thunder.rpc(false)
 
 
@@ -416,29 +418,13 @@ func _at_the_herd(team: Array[Player]) -> bool:
 		return player.global_position.y < HerdScatter.ROAD_HEIGHT - 1.0 and _flat(player.global_position - turn) < TURN_AREA)
 
 
-## Host: a peer joined in the middle of it: the lamps that are dark, her legs, and where the herd is now.
+## Host: a peer joined in the middle of it: her legs, and where the herd is now (the lamps: RoadEvents).
 func send_state(peer_id: int) -> void:
 	cow._apply_leg_length.rpc_id(peer_id, cow.leg_length)
 	if phase == Phase.READY:
 		return
-	_dark_lamps.rpc_id(peer_id, PackedInt32Array(_burst.keys()))
 	scatter.send_state(peer_id)
 	_apply_thunder.rpc_id(peer_id, is_on())
-
-
-## Every peer: these lamps are dark already (a joining peer), without a flash or a sound.
-@rpc("authority", "call_remote", "reliable")
-func _dark_lamps(indices: PackedInt32Array) -> void:
-	for index: int in indices:
-		if index < 0 or index >= _lamps.size():
-			continue
-		for node: Node in _lamps[index].find_children("*", "Light3D", true, false):
-			var light: Light3D = node as Light3D
-			light.set_process(false)
-			if not light.has_meta(&"lit_energy"):
-				light.set_meta(&"lit_energy", light.light_energy)
-			light.visible = false
-		_glow(_lamps[index], false)
 
 
 ## Host: off the road behind them and over their heads. Nothing of her touches anybody on the way.
@@ -494,12 +480,11 @@ func _apply_jolts(amount: float) -> void:
 ## The lamps at the herd burst one after another, all but the one she came down under.
 func _darken_the_herd() -> void:
 	var kept: int = -1
-	for index: int in _lamps.size():
-		if kept < 0 or _flat(_lamps[index].global_position - lands_at) < _flat(_lamps[kept].global_position - lands_at):
+	for index: int in lamps.posts.size():
+		if kept < 0 or _flat(lamps.posts[index].global_position - lands_at) < _flat(lamps.posts[kept].global_position - lands_at):
 			kept = index
-	for index: int in _lamps.size():
-		if index != kept and not _burst.has(index) and _lamps[index].global_position.x >= turn.x - DARK_FROM:
-			_burst[index] = true
+	for index: int in lamps.posts.size():
+		if index != kept and not lamps.out.has(index) and lamps.posts[index].global_position.x >= turn.x - DARK_FROM:
 			lamps_burst += 1
 			_burst_lamp.rpc(index)
 
@@ -514,27 +499,16 @@ func _grab(one: HerdCow) -> void:
 
 # ---- the lamps ----------------------------------------------------------------------------------------------
 
-## The street lamps along the road as far as the herd: the light anchors of the model that hold a light. Those round the
-## bend beyond it stand too far off to burst. A lamp's halo and cone are the children of its light and go with it.
-func _find_lamps(steppe: Node3D) -> void:
-	if steppe == null:
-		return
-	for node: Node in steppe.find_children("light_s_l3_*", "Node3D", true, false):
-		if not node.find_children("*", "Light3D", true, false).is_empty():
-			_lamps.append(node as Node3D)
-
-
 func lamp_count() -> int:
-	return _lamps.size()
+	return lamps.posts.size()
 
 
 ## Host: each lamp she runs under bursts, once.
 func _burst_lamps() -> void:
-	for index: int in _lamps.size():
-		if _burst.has(index):
+	for index: int in lamps.posts.size():
+		if lamps.out.has(index):
 			continue
-		if _flat(_lamps[index].global_position - cow.global_position) < LAMP_REACH:
-			_burst[index] = true
+		if _flat(lamps.posts[index].global_position - cow.global_position) < LAMP_REACH:
 			lamps_burst += 1
 			_burst_lamp.rpc(index)
 
@@ -542,20 +516,19 @@ func _burst_lamps() -> void:
 ## Every peer: a flash, the glass, and the lamp is dark.
 @rpc("authority", "call_local", "reliable")
 func _burst_lamp(index: int) -> void:
-	if index < 0 or index >= _lamps.size():
+	if index < 0 or index >= lamps.posts.size():
 		return
-	var lamp: Node3D = _lamps[index]
+	var lamp: Node3D = lamps.posts[index]
+	lamps.burst(index)
 	_pop(lamp)
-	_glow(lamp, false)
-	for node: Node in lamp.find_children("*", "Light3D", true, false):
-		var light: Light3D = node as Light3D
-		light.set_process(false)
-		if not light.has_meta(&"lit_energy"):
-			light.set_meta(&"lit_energy", light.light_energy)
+	for light: Light3D in RoadLamps.lights_of(lamp):
 		var flash: Tween = light.create_tween()
 		flash.tween_property(light, "light_energy", light.light_energy * 4.0, 0.06)
 		flash.tween_property(light, "light_energy", 0.0, 0.12)
-		flash.tween_callback(func() -> void: light.visible = false)
+		flash.tween_callback(func() -> void:
+			if light is LampFlicker:
+				(light as LampFlicker).hold(false)
+			light.visible = false)
 	_sparks(lamp)
 
 
@@ -570,21 +543,6 @@ func _pop(lamp: Node3D) -> void:
 	speaker.finished.connect(speaker.queue_free)
 	lamp.add_child(speaker)
 	speaker.play()
-
-
-## The glass of the lamp itself (the emissive surface of the artist's mesh) lit or dark.
-static func _glow(lamp: Node3D, lit: bool) -> void:
-	var mesh: MeshInstance3D = lamp.get_parent() as MeshInstance3D
-	if mesh == null or mesh.mesh == null or mesh.mesh.get_surface_count() < 2:
-		return
-	var glass: StandardMaterial3D = mesh.get_active_material(1) as StandardMaterial3D
-	if glass == null:
-		return
-	if mesh.get_surface_override_material(1) == null:
-		glass = glass.duplicate() as StandardMaterial3D
-		mesh.set_surface_override_material(1, glass)
-	glass.emission_energy_multiplier = 1.0 if lit else 0.0
-	glass.albedo_color = Color.WHITE if lit else Color(0.08, 0.08, 0.09)
 
 
 ## Every peer: the thunder of her run, as long as she is after them.
@@ -641,17 +599,6 @@ func _sparks(lamp: Node3D) -> void:
 	lamp.add_child(sparks)
 	sparks.emitting = true
 	sparks.finished.connect(sparks.queue_free)
-
-
-@rpc("authority", "call_local", "reliable")
-func _relight() -> void:
-	for lamp: Node3D in _lamps:
-		_glow(lamp, true)
-		for node: Node in lamp.find_children("*", "Light3D", true, false):
-			var light: Light3D = node as Light3D
-			light.visible = true
-			light.light_energy = float(light.get_meta(&"lit_energy", light.light_energy))
-			light.set_process(true)
 
 
 # ---- helpers --------------------------------------------------------------------------------------------------

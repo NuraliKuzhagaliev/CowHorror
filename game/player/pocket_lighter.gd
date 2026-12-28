@@ -140,8 +140,8 @@ func restore(value: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_multiplayer_authority() or player.is_dead or not event.is_action_pressed(ACTION) or event.is_echo():
 		return
-	# At a wheel the same key is the headlights.
-	if player.is_driving() or player.keys_are_taken():
+	# At a wheel and in the saddle the same key is the headlights.
+	if (is_instance_valid(player.vehicle) and player.seat == 0) or player.keys_are_taken():
 		return
 	press()
 

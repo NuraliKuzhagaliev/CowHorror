@@ -525,6 +525,11 @@ func _apply_reach(point: Vector3) -> void:
 	reach = point
 
 
+## The lamp of the bike he rides.
+func lamp() -> BikeLamp:
+	return _bike.find_child(String(BikeLamp.NODE_NAME), true, false) as BikeLamp
+
+
 ## Every peer: from now on a scene moves and poses him, every frame and not every physics tick.
 func give_to_scene() -> void:
 	is_taken = true

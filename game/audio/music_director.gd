@@ -19,6 +19,8 @@ const SILENT_DB: float = -60.0
 ## A scene in this group is played almost without music: the score goes down to QUIET_LEVEL (linear) while it lasts.
 const QUIET: StringName = &"quiet_scene"
 const QUIET_LEVEL: float = 0.25
+## A scene in this group has no music at all.
+const DEAD_QUIET: StringName = &"dead_quiet"
 
 var tension: float = 0.0
 
@@ -58,7 +60,8 @@ func _process(delta: float) -> void:
 	_smooth = move_toward(_smooth, _measure(), FADE_PER_SECOND * delta)
 	tension = _smooth
 	_hall = move_toward(_hall, 1.0 if in_hall() else 0.0, FADE_PER_SECOND * 2.0 * delta)
-	_score = move_toward(_score, QUIET_LEVEL if get_tree().get_first_node_in_group(QUIET) != null else 1.0, delta)
+	var is_dead: bool = get_tree().get_first_node_in_group(DEAD_QUIET) != null
+	_score = move_toward(_score, 0.0 if is_dead else (QUIET_LEVEL if get_tree().get_first_node_in_group(QUIET) != null else 1.0), delta)
 	_apply(_smooth)
 
 

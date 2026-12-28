@@ -275,12 +275,60 @@ def _ogg(name: str, sound: np.ndarray) -> None:
                     str(ROOT / "ai" / f"{name}.ogg")], input=sound.astype(np.float32).tobytes(), check=True)
 
 
+def lamps() -> None:
+    """An old street lamp dies: the relay lets go, the hum of its coil falls away. And it comes on: the relay, the starter's
+    flutter, the coil that begins to hum."""
+    def coil(length: float, first: float, last: float) -> np.ndarray:
+        time = seconds(length)
+        pitch = np.interp(time / length, [0, 1], [first, last])
+        phase = 2 * np.pi * np.cumsum(pitch) / RATE
+        return sum(np.sin(phase * n) * loud for n, loud in ((1, 1.0), (2, 0.6), (3, 0.42), (5, 0.24), (7, 0.12)))
+
+    def relay(low: float) -> np.ndarray:
+        return ring(0.09, low, 0.011) + 0.7 * ring(0.09, low * 2.63, 0.006) + 0.35 * band(0.09, 1500, 7000) * np.exp(-seconds(0.09) / 0.004)
+
+    for number in (1, 2):
+        out = np.zeros(int(1.3 * RATE))
+        put(out, relay(760 - 90 * number), 0.004, 0.7)
+        put(out, coil(0.8, 100, 30 + 5 * number) * np.exp(-seconds(0.8) / 0.3), 0.03, 0.62)
+        put(out, band(0.10, 2500, 9000) * np.exp(-seconds(0.10) / 0.02), 0.05, 0.12)
+        put(out, ring(0.12, 1900 + 250 * number, 0.02), 0.62 + 0.13 * number, 0.06)
+        put(out, ring(0.12, 2300, 0.015), 0.9 + 0.1 * number, 0.035)
+        ogg_ends(f"lamp_die_{number}", np.tanh(out * 1.4), -3)
+    out = np.zeros(int(1.7 * RATE))
+    put(out, relay(700), 0.004, 0.8)
+    for at, loud in ((0.07, 0.35), (0.42, 0.5), (0.95, 0.6)):
+        put(out, relay(980), at, loud * 0.6)
+        put(out, coil(0.09, 100, 100) * np.exp(-seconds(0.09) / 0.03), at, loud * 0.4)
+    hum_on = coil(0.72, 98, 100) * np.interp(seconds(0.72), [0, 0.1, 0.5, 0.72], [0, 1, 0.7, 0])
+    put(out, hum_on, 0.96, 0.4)
+    ogg_ends("lamp_on_1", np.tanh(out * 1.4), -3)
+
+
+def dead_air() -> None:
+    """Nothing: the pressure in one's own ears, and very low, the own blood."""
+    long = 8.0
+    beats = np.zeros(int(long * RATE))
+    for beat in np.arange(0, long, 1.0):
+        put(beats, ring(0.3, 46, 0.07, -40) * np.interp(seconds(0.3), [0, 0.02, 0.3], [0, 1, 0]), beat + 0.05, 1.0)
+        put(beats, ring(0.3, 40, 0.06, -30) * np.interp(seconds(0.3), [0, 0.03, 0.3], [0, 1, 0]), beat + 0.33, 0.55)
+    air = band(long, 35, 210) * wobble(long, [1, 2, 3], 0.12)
+    ear = np.sin(2 * np.pi * 7350 * seconds(long)) * wobble(long, [1, 3], 0.3) * 0.022
+    save_loop("amb_dead_air", air + beats * 11.0 + ear, -30)
+
+
+def ogg_ends(name: str, sound: np.ndarray, peak_db: float) -> None:
+    _ogg(name, fades(sound / np.abs(sound).max() * 10 ** (peak_db / 20), 0.001, 0.08))
+
+
 def synth() -> None:
     leaks()
     thorns()
     tapes()
     pump()
     rubber()
+    lamps()
+    dead_air()
 
 
 def main(arguments: list[str]) -> None:

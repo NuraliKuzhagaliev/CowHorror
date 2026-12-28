@@ -109,6 +109,21 @@ func test_the_thorns_come_out_on_both_and_a_late_guest_finds_them_out() -> void:
 	assert_eq(_tyres(_client).feel.is_out, feel.is_out, "whoever comes later finds one out and one in")
 
 
+## The lamp of a bike is switched by who rides it, and by nobody else.
+func test_only_the_rider_switches_the_lamp() -> void:
+	var here: Vehicle = _host.get_node(^"Bike1") as Vehicle
+	var there: Vehicle = _client.get_node(^"Bike1") as Vehicle
+	there.lamp._request_lit.rpc_id(1, false)
+	await wait_seconds(0.2)
+	assert_true(here.lamp.is_lit, "nobody of theirs is on it")
+	here.seat(_guest(_host))
+	await wait_until(func() -> bool: return there.driver() == _client_api.get_unique_id(), 2.0)
+	there.lamp.press()
+	await wait_until(func() -> bool: return not here.lamp.is_lit, 2.0)
+	assert_false(here.lamp.is_lit)
+	assert_false(there.lamp.is_lit)
+
+
 func test_a_guest_pumps_press_by_press() -> void:
 	_tyres(_host).set_to(BikeTyres.State.SEALED)
 	await wait_until(func() -> bool: return _tyres(_client).state == BikeTyres.State.SEALED, 2.0)

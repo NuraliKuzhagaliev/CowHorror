@@ -29,6 +29,11 @@ const BED_FADE_DB: float = 15.0
 const HUSH_FROM: float = 30.0
 const HUSH_DB: float = -7.0
 const CORN_FADE_DB: float = 60.0
+## A level may let the air go dead (`hush_share`, 0 to 1): the beds sink to nothing quickly, and what is left is the
+## pressure in one's own ears.
+const DEAD: String = "amb_dead_air"
+const DEAD_DB: float = -5.0
+const DIES_DB: float = 38.0
 
 var _level: Node
 var _players: Dictionary[String, AudioStreamPlayer] = {}
@@ -56,7 +61,7 @@ static func targets(night: bool, in_corn: bool, speed: float) -> Dictionary[Stri
 
 
 func _ready() -> void:
-	for loop_name: String in [DUSK, NIGHT, CORN, WIND]:
+	for loop_name: String in [DUSK, NIGHT, CORN, WIND, DEAD]:
 		var player: AudioStreamPlayer = AudioStreamPlayer.new()
 		player.name = loop_name.to_pascal_case()
 		player.stream = AiSfx.loop(loop_name)
@@ -80,9 +85,13 @@ func _process(delta: float) -> void:
 	if rider != null and _cow_is_near(rider.global_position):
 		for bed: String in [DUSK, NIGHT, WIND]:
 			wanted[bed] = maxf(wanted[bed] + HUSH_DB, SILENT_DB)
+	var hush: float = clampf(float(_level.call(&"hush_share")), 0.0, 1.0) if _level.has_method(&"hush_share") else 0.0
+	wanted[DEAD] = lerpf(SILENT_DB, DEAD_DB, sqrt(hush))
+	for bed: String in [DUSK, NIGHT, WIND]:
+		wanted[bed] = lerpf(wanted[bed], SILENT_DB, hush)
 	for loop_name: String in _players:
 		var player: AudioStreamPlayer = _players[loop_name]
-		var fade: float = CORN_FADE_DB if loop_name == CORN else BED_FADE_DB
+		var fade: float = CORN_FADE_DB if loop_name == CORN else (DIES_DB if hush > 0.0 else BED_FADE_DB)
 		player.volume_db = move_toward(player.volume_db, wanted[loop_name], fade * delta)
 		if loop_name == CORN:
 			player.pitch_scale = lerpf(CORN_PITCH.x, CORN_PITCH.y, clampf(speed / CORN_FULL_SPEED, 0.0, 1.0))

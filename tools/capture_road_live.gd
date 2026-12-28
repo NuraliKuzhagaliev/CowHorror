@@ -58,10 +58,65 @@ func _look(player: Player, at: Vector3) -> void:
 	player.set_pitch(atan2(to.y, Vector2(to.x, to.z).length()))
 
 
+## Somebody in the saddle turns their head.
+func _aim(player: Player, at: Vector3) -> void:
+	var view: Transform3D = player.view_transform()
+	var to: Vector3 = at - view.origin
+	player.turn_view(wrapf(PathWalker.yaw_of(to) - PathWalker.yaw_of(-view.basis.z), -PI, PI), atan2(to.y, Vector2(to.x, to.z).length()) - player.get_pitch())
+
+
 func _from(at: Vector3, towards: Vector3) -> void:
 	_eye.global_position = at
 	_eye.look_at(towards)
 	_eye.make_current()
+
+
+# ---- the bus stop ----------------------------------------------------------------------------------------------------
+
+## Two at the bus stop, all lights out: what they see over the shoulder as the lamps die, and from beside.
+func bus_stop() -> void:
+	var events: RoadEvents = _story.events
+	var team: Array[Player] = []
+	var way: PackedVector3Array = _story.ground_route(_story.road_way())
+	var along: float = events.holds_him_at(way)
+	var stands: Vector3 = PathWalker.point_at(way, along)
+	_story.friend.place(stands, -PI / 2.0)
+	_story.friend.mount()
+	_story.friend.film(true)
+	_story.loss.set_lamp(true)
+	for index: int in 2:
+		var bike: Vehicle = _story._bikes()[index]
+		bike.global_position = PathWalker.point_at(way, along - 5.0 - 2.0 * index) + Vector3(0.0, 0.3, 1.2 - 2.4 * index)
+		var player: Player = _spawn(1, 1, bike.global_position, Vector3.ZERO) if index == 0 else null
+		if player != null:
+			bike.seat(player)
+			team.append(player)
+	await _wait(50)
+	await _shot("stop_0_lights_on")
+	_from(stands + Vector3(7.0, 1.9, -2.5), stands + Vector3(-6.0, 1.0, 1.0))
+	await _wait(2)
+	await _shot("stop_0_from_beside")
+	(team[0].camera()).make_current()
+	events.state = RoadEvents.State.ASKED
+	events.clock = 0.3
+	_story._bikes()[0].lamp.press()
+	_story._bikes()[1].lamp.press()
+	var shots: Array[float] = [0.4, 2.0, 4.8, 6.3, 8.6, 9.5, 10.5, 12.0]
+	var next: int = 0
+	var back: bool = false
+	while events.state <= RoadEvents.State.DARK:
+		events.tick(1.0 / 30.0, team, true)
+		await _wait(1)
+		if events.state == RoadEvents.State.DARK and not back:
+			back = events.clock > 0.6
+			if back:
+				_aim(team[0], _story.lamps.posts[_story.lamps.nearest_to(-126.0)].global_position + Vector3(0.0, -4.0, 0.0))
+		if next < shots.size() and events.state == RoadEvents.State.DARK and events.clock >= shots[next]:
+			await _shot("stop_%d_at_%.1f" % [next + 1, shots[next]])
+			next += 1
+	_aim(team[0], stands + Vector3(20.0, 1.0, 0.0))
+	await _wait(20)
+	await _shot("stop_9_lights_on")
 
 
 # ---- the thorns -----------------------------------------------------------------------------------------------------

@@ -74,6 +74,11 @@ func insect_share() -> float:
 	return story.swarm.insect_share() if story.swarm != null else 1.0
 
 
+## How dead the air is (RiversideAmbience): from the bus stop to the scream not even the wind is left.
+func hush_share() -> float:
+	return story.events.hush if story.events != null else 0.0
+
+
 ## True while the team is led through the corn (the riverside level's rider guide; not used here).
 func is_leading_through_corn() -> bool:
 	return false

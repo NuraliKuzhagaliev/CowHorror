@@ -426,6 +426,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_request_signal.rpc_id(1)
 	elif kind == Kind.CAR and event.is_action_pressed(&"headlights") and seat_now == 0:
 		set_headlights(not lights_on)
+	elif kind == Kind.BIKE and event.is_action_pressed(&"headlights") and seat_now == 0 and lamp != null:
+		lamp.press()
 	elif kind == Kind.CAR and event.is_action_pressed(&"crouch"):
 		_ask_cycle()
 
@@ -2094,6 +2096,9 @@ func _build_look() -> Node3D:
 	var model: Node3D = own_body
 	if model == null:
 		model = HeroBike.spawn(HeroBike.colour_by_name(name)) if kind == Kind.BIKE else PsxMaterial.spawn(CAR_MODEL)
+	if kind == Kind.BIKE:
+		# Its lamp is switched over the net: the same path on every peer.
+		model.name = "HeroBike"
 	add_child(model)
 	if kind == Kind.BIKE:
 		RideMarkers.add_bike(model)
