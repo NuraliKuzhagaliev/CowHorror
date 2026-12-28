@@ -513,6 +513,12 @@ func _burst_lamps() -> void:
 			_burst_lamp.rpc(index)
 
 
+## Host: this one bursts now, whoever stands under it (the reveal, `CowReveal`).
+func burst(index: int) -> void:
+	if multiplayer.is_server() and lamps.at(index) != null:
+		_burst_lamp.rpc(index)
+
+
 ## Every peer: a flash, the glass, and the lamp is dark.
 @rpc("authority", "call_local", "reliable")
 func _burst_lamp(index: int) -> void:
@@ -522,6 +528,7 @@ func _burst_lamp(index: int) -> void:
 	lamps.burst(index)
 	_pop(lamp)
 	for light: Light3D in RoadLamps.lights_of(lamp):
+		light.visible = true
 		var flash: Tween = light.create_tween()
 		flash.tween_property(light, "light_energy", light.light_energy * 4.0, 0.06)
 		flash.tween_property(light, "light_energy", 0.0, 0.12)

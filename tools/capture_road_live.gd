@@ -243,3 +243,58 @@ func tyre_friend() -> void:
 	friend.queue_free()
 	lamp.queue_free()
 	await _wait(2)
+
+
+# ---- the lamp that was dead ------------------------------------------------------------------------------------------
+
+## Where everything stands (numbers only).
+func where() -> void:
+	for called: String in ["marker_cow_stage4", "marker_bikes_parked", "marker_group_wait", "marker_cow_lock_look", "trigger_cow_reveal", "trigger_thorns"]:
+		print("WHERE ", called, " ", _mark(called).snapped(Vector3.ONE * 0.1))
+	for index: int in _story.lamps.posts.size():
+		var post: Node3D = _story.lamps.posts[index]
+		var light: Light3D = RoadLamps.lights_of(post)[0]
+		print("WHERE lamp ", index, " ", post.global_position.snapped(Vector3.ONE * 0.1), " ", light.get_class(), " ", light.light_energy, " ", light.light_color)
+
+
+## The whole of it as somebody at the bikes sees it: every picture, and how light the frame is over the time.
+func reveal() -> void:
+	var player: Player = _spawn(1, 1, _mark("marker_group_wait") + Vector3(1.6, 0.3, 1.4), _mark("trigger_field_enter"))
+	_story.events.skip(false)
+	_story.loss.skip_to_end()
+	_story.fog.level = 1.0
+	_story.fog.clear_to(RoadFog.CLEAR_TAPE, 0.0)
+	await _wait(60)
+	player.camera().make_current()
+	_story._enter(SteppeStory.Phase.REVEAL)
+	_story.reveal.begin()
+	var shots: Array[float] = [0.6, 1.4, 2.6, 3.8, 4.5, 5.15, 5.7, 6.06, 6.4, 6.66, 7.0, 7.28, 7.7, 8.0, 8.4, 8.78, 8.95]
+	var next: int = 0
+	while _story.phase == SteppeStory.Phase.REVEAL:
+		_story.tick(1.0 / 30.0)
+		await _wait(1)
+		var light: float = await _brightness()
+		print("NOTE %.2f %s lit %s light %.4f x %.1f fov %.0f" % [_story.reveal.clock, CowReveal.Picture.find_key(_story.reveal.picture),
+			_story.reveal.is_lit, light, _story.cow.global_position.x, player.camera().fov])
+		if next < shots.size() and _story.reveal.clock >= shots[next]:
+			await _shot("cow_%02d_at_%.2f" % [next, shots[next]])
+			next += 1
+	for index: int in 3:
+		for frame: int in 60:
+			_look(player, _story.cow.global_position + Vector3.UP * 3.0)
+			_story.tick(1.0 / 30.0)
+			await _wait(1)
+		await _shot("cow_after_%d" % index)
+	player.queue_free()
+
+
+## The mean light of the picture, 0 to 1.
+func _brightness() -> float:
+	await RenderingServer.frame_post_draw
+	var small: Image = get_viewport().get_texture().get_image()
+	small.resize(32, 18, Image.INTERPOLATE_BILINEAR)
+	var sum: float = 0.0
+	for y: int in 18:
+		for x: int in 32:
+			sum += small.get_pixel(x, y).get_luminance()
+	return sum / (32.0 * 18.0)

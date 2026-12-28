@@ -103,6 +103,7 @@ const HE_ASKED: Array = [["*", "C1_ASKED"]]
 const BUSHES: Array = [["*", "S9_NO_WAY"]]
 const NO_SIGNAL: Array = [["*", "S9_NO_SIGNAL"]]
 # Scenes 10 and 11: the cow, the chase, the farm.
+const LAMP_IS_BACK: Array = [["KIR>DAN>TIM", "C1_LAMP_BACK"]]
 const A_COW: Array = [["DAN>TIM", "S10_JUST_COW"]]
 const TO_THE_BIKES: Array = [["TIM", "S10_BIKES"]]
 const BEHIND: Array = [["ALI?", "S10_BEHIND"], ["1:*", "S10_BEHIND"]]
@@ -115,7 +116,7 @@ const PANIC: Array[String] = [
 	"S4_HEY", "S4_SORRY", "S5_THING", "S6_MOVE", "S6_GO", "S9_WHAT", "S9_THINGS", "S9_WHISTLE", "S9_NO_SIGNAL", "S10_BIKES", "S10_BEHIND",
 	"S10_JUMPED", "S11_RIGHT", "C1_LIGHTS_ON", "C1_IN_FRONT",
 ]
-const WHISPER: Array[String] = ["S4_HOME", "S5_NOTHING_LEFT", "S10_JUST_COW", "C1_WIRE", "C1_MISSED", "C1_DARK", "C1_LAMPS", "C1_ONE_BY_ONE", "C1_ASKED"]
+const WHISPER: Array[String] = ["S4_HOME", "S5_NOTHING_LEFT", "S10_JUST_COW", "C1_WIRE", "C1_MISSED", "C1_DARK", "C1_LAMPS", "C1_ONE_BY_ONE", "C1_ASKED", "C1_LAMP_BACK"]
 
 
 static func is_one_of(text_key: String, bases: Array[String]) -> bool:

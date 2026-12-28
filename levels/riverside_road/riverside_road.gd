@@ -118,6 +118,7 @@ func _ready() -> void:
 	story.gate = gate
 	collapse = BridgeCollapse.create(self, story.narrator, story.friend)
 	story.collapse = collapse
+	story.look = LookLock.create(self)
 	# The first scene begins in the dark.
 	cover(true, 0.0)
 	# Past the bridge there is not a soul: the last cars drive away.

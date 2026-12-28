@@ -18,6 +18,8 @@ const ON_SOUND: String = "lamp_on"
 const HEARD: float = 120.0
 const LOUD_DB: float = 2.0
 const LOUD_UNIT: float = 16.0
+## With less than this share of its light a lamp has no halo any more.
+const GLOWS_FROM: float = 0.3
 ## Coming on again it blinks at these times (seconds: on, off, on, off, on).
 const BLINKS: Array[float] = [0.0, 0.07, 0.42, 0.5, 0.95]
 
@@ -170,6 +172,20 @@ static func _hold(light: Light3D, lit: bool) -> void:
 	if not light.has_meta(LIT_META):
 		light.set_meta(LIT_META, light.light_energy)
 	light.light_energy = float(light.get_meta(LIT_META)) if lit else 0.0
+
+
+## Every peer: a lamp that burns gives only this share of its light for the moment; its halo, its cone and its glass go
+## with it when little is left.
+func shine(index: int, share: float) -> void:
+	var lamp: Node3D = at(index)
+	if lamp == null:
+		return
+	for light: Light3D in lights_of(lamp):
+		_hold(light, true)
+		light.light_energy *= share
+		for shown: Node in light.find_children("*", "MeshInstance3D", false, false):
+			(shown as MeshInstance3D).visible = share > GLOWS_FROM
+	glow(lamp, share > GLOWS_FROM)
 
 
 ## Every peer: it burst; nothing of it burns or buzzes any more (`SteppeChase`).

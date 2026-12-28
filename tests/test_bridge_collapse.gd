@@ -142,6 +142,35 @@ func test_f2_the_edge_falls_from_the_far_part_and_is_the_same_for_late_comers() 
 		assert_false(strip.visible, "under water")
 
 
+## The last three pieces hang on longer, and the very last one goes when nobody waits for it any more.
+func test_f3_the_last_pieces_take_their_time() -> void:
+	var before: float = 0.0
+	for index: int in BridgeCollapse.STRIPS_IN_ALL:
+		var at: float = BridgeCollapse.strip_falls_at(index)
+		if index in range(1, 8):
+			assert_almost_eq(at - before, BridgeCollapse.STRIP_STEP, 0.001)
+		elif index in [8, 9]:
+			assert_almost_eq(at - before, BridgeCollapse.STRIP_STEP + BridgeCollapse.LAST_STEP, 0.001)
+		elif index == 10:
+			assert_almost_eq(at - before, BridgeCollapse.VERY_LAST, 0.001)
+		before = at
+	assert_eq(_bridge._strips.size(), BridgeCollapse.STRIPS_IN_ALL)
+	assert_gt(BridgeCollapse.strip_falls_at(0), RiversideStory.GAP_SOFT + 0.4, "the eyes are there first")
+	assert_lt(BridgeCollapse.strip_falls_at(9), RiversideStory.GAP_LOOK, "this one they see")
+	assert_gt(BridgeCollapse.strip_falls_at(10), RiversideStory.GAP_LOOK, "and this one is not shown to them")
+
+
+## All over: their eyes are drawn round to it (that the feet stand still meanwhile: test_look_lock).
+func test_f4_their_eyes_are_drawn_round_to_it() -> void:
+	var story: RiversideStory = _level.story
+	assert_not_null(story.look)
+	_put(OVER)
+	story.look.hold_on(RiversideKit.to_world(RiversideStory.GAP_AT), 1.6, 0.0, RiversideStory.GAP_SOFT, true)
+	await wait_seconds(1.35)
+	var view: Transform3D = _player.view_transform()
+	assert_lt((-view.basis.z).angle_to(RiversideKit.to_world(RiversideStory.GAP_AT) - view.origin), 0.12)
+
+
 func test_g_a_bike_left_behind_comes_along() -> void:
 	var bridge: BridgeCollapse = _bridge
 	bridge._apply_state(BridgeCollapse.State.FALLING, 10.0)

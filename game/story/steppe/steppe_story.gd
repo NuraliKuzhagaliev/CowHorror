@@ -260,9 +260,11 @@ func _ready() -> void:
 	thorns.spare_given.connect(_on_spare_given)
 	thorns.wire_found.connect(func(peer: int) -> void: _wire_by = peer)
 	leash = FogLeash.create(_level, _marks["marker_bikes_parked"], TRUNK, _marks["marker_group_wait"])
-	reveal = CowReveal.create(self, cow, stage, fog, LookLock.create(_level), narrator, _steppe)
+	reveal = CowReveal.create(self, cow, stage, fog, LookLock.create(_level), narrator, _steppe, lamps)
 	reveal.finished.connect(_on_revealed)
+	reveal.lamp_is_back.connect(func() -> void: talk.play(ChapterOneTalks.LAMP_IS_BACK, _marks["marker_bikes_parked"]))
 	reveal.stood.connect(func() -> void: talk.play(ChapterOneTalks.A_COW, _marks["marker_bikes_parked"]))
+	reveal.bursts.connect(func(lamp: int) -> void: chase.burst(lamp))
 	_build_loss()
 	_build_herd()
 	scatter = HerdScatter.create(self, cow, stage, herd)
@@ -955,7 +957,7 @@ func _walk(team: Array[Player], delta: float) -> void:
 	if _restarting or _calm > 0.0:
 		return
 	if not chase.is_on():
-		reveal.keep_her()
+		reveal.keep_her(delta)
 		_chase_begins(team)
 	if _is_in_the_corn(team):
 		_enter(Phase.FIELD)

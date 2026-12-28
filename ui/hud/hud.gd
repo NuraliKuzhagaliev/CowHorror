@@ -115,6 +115,16 @@ func _advance_notice(delta: float, objective: String, is_dead: bool) -> void:
 		Input.is_action_pressed(&"notebook"))
 
 
+## A scene that wants the eyes for itself and in which they still speak: nothing is left on the screen but the lines (and
+## what darkens it). By the layer, so that it never fights with what each part does with its own `visible`.
+func only_speech(on: bool) -> void:
+	var stays: Array[CanvasItem] = [_subtitle, _aside, _fade, _darkness]
+	for node: Node in get_children():
+		var part: CanvasItem = node as CanvasItem
+		if part != null and not stays.has(part):
+			part.visibility_layer = 0 if on else 1
+
+
 ## The line under the FPS counter that says whether anyone is connected.
 func show_connection(text: String) -> void:
 	_connection.text = text
