@@ -45,6 +45,8 @@ const FLASH: Dictionary[Picture, float] = {Picture.FACE: 0.16, Picture.CLAWS: 0.
 const DECAY: Dictionary[Picture, float] = {Picture.FACE: 2.75, Picture.CLAWS: 4.7, Picture.OVER_THEM: ZorkaCombat.TOTAL}
 const LEGS: Dictionary[Picture, float] = {Picture.FACE: 0.0, Picture.CLAWS: 2.2, Picture.OVER_THEM: Zorka.GIANT_LEGS}
 const NEARER: Dictionary[Picture, float] = {Picture.FACE: 0.0, Picture.CLAWS: 3.0, Picture.OVER_THEM: 6.0}
+## But never so near to the first of them that no time is left to get into the saddle (`SteppeStory.CLOSE`).
+const KEEPS_OFF: float = 16.0
 ## She walks these last metres into the light.
 const STEPS_IN: float = 4.6
 const WALKS: float = 1.7
@@ -103,6 +105,8 @@ var _lamps: RoadLamps
 var _over_her: int = -1
 var _stand: Vector3
 var _gaze: Vector3
+## Every peer: how much nearer she comes in all (metres); the host reckons it by where they stand.
+var _comes: float = NEARER[Picture.OVER_THEM]
 var _next: int = 0
 var _said: Dictionary[float, bool] = {}
 var _done_for: float = 0.0
@@ -178,7 +182,7 @@ func _light_on_her(called: String, colour: Color, energy: float, reach: float) -
 
 ## Where she is in a picture: so much nearer to the bikes than the cow stood.
 func place_in(shown: Picture) -> Vector3:
-	return _stand + _to_them() * float(NEARER.get(shown, NEARER[Picture.OVER_THEM]))
+	return _stand + _to_them() * minf(float(NEARER.get(shown, INF)), _comes)
 
 
 func _to_them() -> Vector3:
@@ -239,6 +243,14 @@ func _stay_what_she_is() -> void:
 	_cow._alone_for = 0.0
 
 
+## How far she can come and still leave them KEEPS_OFF metres.
+func _room_before_them() -> float:
+	var room: float = NEARER[Picture.OVER_THEM]
+	for player: Player in Graybox.players(get_tree()):
+		room = minf(room, (player.global_position - _stand).dot(_to_them()) - KEEPS_OFF)
+	return maxf(room, 0.0)
+
+
 ## Whether this moment has just come (it comes once).
 func _once(at: float) -> bool:
 	if clock < at or _said.has(at):
@@ -255,6 +267,8 @@ func _run_the_script() -> void:
 
 
 func _show_picture(shown: Picture) -> void:
+	if shown == Picture.FACE:
+		_comes = _room_before_them()
 	match shown:
 		Picture.DIP:
 			_cow.hold()
@@ -268,14 +282,14 @@ func _show_picture(shown: Picture) -> void:
 				_look.hold_on(place_in(Picture.OVER_THEM) + Vector3.UP * EYES_ON_HER, OVER_AT - clock, VIEW_ON_HER, 0.4)
 		Picture.RED:
 			_cow.voice.speak(&"cow_roar")
-	_apply_picture.rpc(int(shown))
+	_apply_picture.rpc(int(shown), _comes)
 
 
 func _end() -> void:
 	is_running = false
 	is_done = true
 	_done_for = 0.0
-	_apply_picture.rpc(int(Picture.STANDS))
+	_apply_picture.rpc(int(Picture.STANDS), _comes)
 	_only_speech.rpc(false)
 	_hold_feet.rpc(false)
 	finished.emit()
@@ -286,12 +300,14 @@ func show_done() -> void:
 	is_running = false
 	is_done = true
 	_done_for = 0.0
+	# They stand at the bikes again.
+	_comes = NEARER[Picture.OVER_THEM]
 	_stage.cut_to(place_in(Picture.OVER_THEM), _gaze)
 	_stage.let_go()
 	_cow.combat_enabled = true
 	_cow.set_combat(true, false)
 	_cow.set_leg_length(Zorka.GIANT_LEGS)
-	_apply_picture.rpc(int(Picture.STANDS))
+	_apply_picture.rpc(int(Picture.STANDS), _comes)
 	_lamps.set_dark([_over_her], true)
 	_fog.clear_to(RoadFog.CLEAR_COW, 0.0)
 
@@ -312,12 +328,12 @@ func keep_her(delta: float = 0.0) -> void:
 
 ## The chase has her now.
 func let_go() -> void:
-	_apply_picture.rpc(int(Picture.NONE))
+	_apply_picture.rpc(int(Picture.NONE), _comes)
 
 
 func send_state(peer_id: int) -> void:
 	if picture != Picture.NONE:
-		_apply_picture.rpc_id(peer_id, int(picture))
+		_apply_picture.rpc_id(peer_id, int(picture), _comes)
 	if is_running:
 		_only_speech.rpc_id(peer_id, true)
 		if clock >= LOOKS_AT:
@@ -340,10 +356,11 @@ func _hold_who_strays() -> void:
 # ---- every peer -----------------------------------------------------------------------------------------------------
 
 @rpc("authority", "call_local", "reliable")
-func _apply_picture(index: int) -> void:
-	if index < 0 or index >= Picture.size():
+func _apply_picture(index: int, comes: float) -> void:
+	if index < 0 or index >= Picture.size() or not is_finite(comes):
 		return
 	picture = index as Picture
+	_comes = clampf(comes, 0.0, NEARER[Picture.OVER_THEM])
 	if _runs != null:
 		_runs.kill()
 	_flash.visible = false
@@ -502,10 +519,14 @@ func _hold_feet(on: bool) -> void:
 			player.feet_locked = on
 
 
-## Nothing on the screen but what is said.
+## Nothing on the screen but what is said, and no red throb of fear at its edges: the red is hers.
 @rpc("authority", "call_local", "reliable")
 func _only_speech(on: bool) -> void:
 	_has_screen = on
+	if on:
+		add_to_group(StressFx.SHARP_GROUP)
+	elif is_in_group(StressFx.SHARP_GROUP):
+		remove_from_group(StressFx.SHARP_GROUP)
 	for node: Node in get_tree().get_nodes_in_group(CutscenePlayer.HUD_GROUP):
 		if node is Hud:
 			(node as Hud).only_speech(on)

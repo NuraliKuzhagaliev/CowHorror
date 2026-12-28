@@ -422,7 +422,7 @@ func back_to_the_bikes(s: SteppeStory) -> void:
 	await bot.go(marks(["marker_friend_path_03", "marker_slide_bottom_04", "marker_climb_up_04", "marker_slide_down_04", "marker_group_wait"]),
 		1.5, true, func() -> bool: return s.phase >= SteppeStory.Phase.REVEAL)
 	await _phase_is(s, SteppeStory.Phase.REVEAL, 70.0)
-	for index: int in 8:
+	for index: int in 15:
 		await bot.wait(0.6)
 		bot.shot("reveal_%.1f" % s.reveal.clock)
 		bot.log_("reveal %.1f: legs %.1f, cleared %.2f, tentacles %s, %.0f m away" % [s.reveal.clock, s.cow.leg_length, s.fog.cleared,

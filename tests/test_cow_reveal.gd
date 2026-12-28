@@ -85,9 +85,11 @@ func test_it_ends_with_her_over_them_and_the_lamp_burst() -> void:
 	var slots: CanvasItem = hud.get_node(^"%Slots") as CanvasItem
 	assert_eq(slots.visibility_layer, 0, "nothing on the screen")
 	assert_eq((hud.get_node(^"%Subtitle") as CanvasItem).visibility_layer, 1, "but what they say")
+	assert_true(_reveal.is_in_group(StressFx.SHARP_GROUP), "the edges do not throb red: the red is hers")
 	_tick_to(CowReveal.OVER_AT + 1.0)
 	assert_true(_reveal.is_done)
 	assert_eq(slots.visibility_layer, 1)
+	assert_false(_reveal.is_in_group(StressFx.SHARP_GROUP))
 	assert_false(_player.feet_locked)
 	assert_true(_story.lamps.out.has(_reveal._over_her), "it burst")
 	assert_eq(_story.phase, SteppeStory.Phase.WALK)
@@ -99,6 +101,15 @@ func test_it_ends_with_her_over_them_and_the_lamp_burst() -> void:
 		_story.cow.advance(STEP)
 	assert_almost_eq(_story.cow.global_position.x - stood, 6.0 * CowReveal.COMES_ON, 0.6, "she comes on slowly")
 	assert_true(_story.cow.is_in_tentacle_form(), "and stays what she is")
+
+
+## Somebody stands on this side of the bikes: she does not come upon them before they can get into a saddle.
+func test_she_keeps_off_whoever_stands_nearest() -> void:
+	_player.global_position.x = _reveal.place_in(CowReveal.Picture.FACE).x + 18.0
+	_begin()
+	_tick_to(CowReveal.OVER_AT + 1.0)
+	assert_almost_eq(_player.global_position.x - _story.cow.global_position.x, CowReveal.KEEPS_OFF, 0.6)
+	assert_gt(CowReveal.KEEPS_OFF - SteppeStory.HEAD_START * CowReveal.COMES_ON, SteppeStory.CLOSE - 0.1, "all of the head start is theirs")
 
 
 func test_who_walks_off_towards_the_lamp_is_held() -> void:

@@ -6,9 +6,9 @@ extends RefCounted
 
 enum Step { BEFORE, TELLS, WALKS, TURNS, FILMS, OVER }
 
-## He turns round so far along his way (metres), and needs so long for it (seconds).
+## He turns round so far along his way (metres), and needs so long until his lens has found them (seconds).
 const TURNS_AFTER: float = 9.0
-const TURN_SECONDS: float = 0.7
+const TURN_SECONDS: float = 1.5
 ## The shot: at least so long, at the most so long, and so long after the last hand went up (seconds).
 const LEAST: float = 2.8
 const MOST: float = 4.6
