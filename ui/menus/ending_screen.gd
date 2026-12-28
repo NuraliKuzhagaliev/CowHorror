@@ -28,7 +28,7 @@ static func show_on(parent: Node, picked: StringName, summary: Dictionary) -> En
 ## The summary text; static so a test can read it without drawing anything.
 static func summary_text(summary: Dictionary, translate: Callable) -> String:
 	var seconds: int = int(summary.get("seconds", 0))
-	return (
+	var text: String = (
 		"%s: %02d:%02d\n%s: %d\n%s: %d / %d\n%s: %d\n%s: %d\n%s: %d / %d"
 		% [
 			translate.call("END_STAT_TIME"), seconds / 60, seconds % 60,
@@ -39,6 +39,8 @@ static func summary_text(summary: Dictionary, translate: Callable) -> String:
 			translate.call("END_STAT_ENDINGS"), int(summary.get("endings", 0)), Profile.ENDINGS_TOTAL,
 		]
 	)
+	# The story goes on: there is no ending to count yet.
+	return text.substr(0, text.rfind("\n")) if bool(summary.get("is_pause", false)) else text
 
 
 func _ready() -> void:

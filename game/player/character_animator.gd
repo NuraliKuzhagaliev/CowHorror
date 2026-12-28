@@ -303,9 +303,12 @@ func hands_free() -> bool:
 func light_hand_free() -> bool:
 	if hiding:
 		return false
-	if not seated or _rides_bike():
-		return true
-	return _truck.is_seated() and ride_seat != 0
+	return not seated or _rides_bike() or _is_passenger()
+
+
+## Beside or behind the driver of the pickup: nothing for the hands to do.
+func _is_passenger() -> bool:
+	return seated and _truck.is_seated() and ride_seat != 0
 
 
 ## On a bike one hand can leave the bars for the torch (Vehicle: the balance suffers).
@@ -562,7 +565,9 @@ func _update_hands(delta: float) -> void:
 	var left: HandSlot = _slots[RigMeasure.LEFT]
 	var right: HandSlot = _slots[RigMeasure.RIGHT]
 	_bring_what_is_taken(delta)
-	var in_hands: WorldItem = held if is_instance_valid(held) and hands_free() and held != _taking else null
+	var in_hands: WorldItem = held if is_instance_valid(held) and held != _taking else null
+	if in_hands != null and not hands_free() and not (_is_passenger() and in_hands.data.is_on_strap):
+		in_hands = null
 	if in_hands != null and _driver.works_with(RigMeasure.RIGHT) and in_hands.hold_grip().style == ItemGrip.Style.ONE_HAND:
 		# Two hands full and something to be done: the thing goes into the pocket for as long as the work lasts.
 		in_hands = null

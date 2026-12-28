@@ -48,11 +48,11 @@ func read_for(save: Dictionary, level_count: int = 1000) -> void:
 			if not raw is Dictionary:
 				continue
 			var one: Dictionary = SaveData.sanitize(raw as Dictionary)
-			if SaveData.is_valid(one, level_count) and int(one["seed"]) == seed_value:
+			if SaveData.is_valid(one, level_count) and int(one["seed"]) == seed_value and chapter_of(one) <= Chapters.last():
 				add(one)
 	if not saves.is_empty() and (data.get("began") is float or data.get("began") is int):
 		began = clampi(int(data["began"]), 0, Chapters.count())
-	if not saves.any(func(one: Dictionary) -> bool: return one.get("checkpoint_id") == save.get("checkpoint_id")):
+	if chapter_of(save) <= Chapters.last() and not saves.any(func(one: Dictionary) -> bool: return one.get("checkpoint_id") == save.get("checkpoint_id")):
 		add(save)
 
 

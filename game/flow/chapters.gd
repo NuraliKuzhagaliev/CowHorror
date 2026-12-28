@@ -10,6 +10,10 @@ extends RefCounted
 const ENDING_SIGNAL: StringName = &"SIGNAL"
 const ENDING_STATIC: StringName = &"STATIC"
 const ENDINGS: Array[StringName] = [ENDING_SIGNAL, ENDING_STATIC]
+## The released game ends after the farm for now ("To be continued", the owner's word of 2026-12-28): chapters 3 and 4 are
+## drafts, reached only in developer mode. It is no ending of the story and is not counted as one.
+const PAUSE: StringName = &"FARM"
+const LAST_FINISHED: int = 2
 ## Evidence items E1-E7 belong to the retired story: the ids are only kept so that old saves and levels still load.
 const LEGACY_EVIDENCE: Array[StringName] = [&"E1", &"E2", &"E3", &"E4", &"E5", &"E6", &"E7"]
 
@@ -43,6 +47,7 @@ const TABLE: Array[Dictionary] = [
 
 ## The ending texts, one card each, in order (the keys live in localization/flow.csv).
 const ENDING_CARDS: Dictionary = {
+	&"FARM": ["END_TO_BE_CONTINUED"],
 	&"SIGNAL": ["END_SIGNAL_1", "END_SIGNAL_2", "END_SIGNAL_3", "END_TO_BE_CONTINUED"],
 	&"STATIC": ["END_STATIC_1", "END_STATIC_2", "END_STATIC_3", "END_TO_BE_CONTINUED"],
 	# The retired story's endings (the old levels still end with them).
@@ -54,6 +59,11 @@ const ENDING_CARDS: Dictionary = {
 
 static func count() -> int:
 	return TABLE.size()
+
+
+## The last chapter that is played: in the released game the last finished one.
+static func last(is_dev: bool = DevMode.is_enabled()) -> int:
+	return count() if is_dev else LAST_FINISHED
 
 
 static func info(chapter: int) -> Dictionary:

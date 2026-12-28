@@ -396,6 +396,7 @@ func tick(delta: float) -> void:
 
 
 func _enter(next: Phase) -> void:
+	PhaseLog.note("steppe", str(Phase.find_key(next)), get_tree())
 	phase = next
 	phase_time = 0.0
 	_lead.reset()

@@ -172,6 +172,7 @@ func tick(delta: float) -> void:
 
 
 func _enter(next: Phase) -> void:
+	PhaseLog.note("farm", str(Phase.find_key(next)), get_tree())
 	phase = next
 	phase_time = 0.0
 	# Whoever rides in out of the steppe's field is not to notice that a chapter has begun: the first checkpoint tells.

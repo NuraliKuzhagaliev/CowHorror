@@ -485,7 +485,7 @@ func _place_in_hand(item: WorldItem) -> Transform3D:
 	var model: Node3D = player.animator.light_model(ItemCatalog.id_of(item.data)) if item.data.tool == ItemData.Tool.TORCH else null
 	if model != null and model.visible:
 		return model.global_transform
-	return item.global_transform if item.draw_amount() > 0.0 else Transform3D(player.global_basis, Vector3.INF)
+	return item.global_transform if item.visible else Transform3D(player.global_basis, Vector3.INF)
 
 
 ## Host: the owner let go of a charged throw. The arm swings on every peer (PlayerSync gesture) and the item leaves

@@ -105,7 +105,7 @@ func announce() -> void:
 
 ## Host only: chapter `expected_chapter` will be over soon.
 func expect_next_level(expected_chapter: int) -> void:
-	if multiplayer.is_server() and expected_chapter == chapter and chapter < Chapters.count() and Chapters.needs_new_level(chapter):
+	if multiplayer.is_server() and expected_chapter == chapter and chapter < Chapters.last() and Chapters.needs_new_level(chapter):
 		level_expected.emit(Chapters.level_index(chapter + 1))
 
 
@@ -125,8 +125,8 @@ func complete_chapter(expected_chapter: int = 0, seamless: bool = false) -> void
 	# under way in the field has no checkpoint of its own yet: until there is one, Continue still finds the last.
 	if not seamless:
 		_forget_saved_file()
-	if chapter >= Chapters.count():
-		finish_game()
+	if chapter >= Chapters.last():
+		finish_game(&"" if chapter >= Chapters.count() else Chapters.PAUSE)
 		return
 	var needs_level: bool = Chapters.needs_new_level(chapter)
 	_apply_state.rpc(chapter + 1, evidence, flags, deaths, SeedService.seed_value)
@@ -279,7 +279,8 @@ func _apply_ending(picked: StringName, seconds: int) -> void:
 	if multiplayer.is_server():
 		_forget_saved_file()
 	var profile: Profile = Profile.new(profile_path)
-	profile.record_ending(String(picked))
+	if picked != Chapters.PAUSE:
+		profile.record_ending(String(picked))
 	if multiplayer.is_server():
 		for achievement: String in Achievements.for_ending(picked):
 			Achievements.unlock(Net.steam, achievement)
@@ -297,7 +298,7 @@ func ending_summary(seconds: int, endings_found: int) -> Dictionary:
 			if clip is Dictionary:
 				best = maxi(best, int((clip as Dictionary).get("quality", 0)))
 	return {
-		"seconds": seconds, "deaths": deaths, "team": team,
+		"seconds": seconds, "deaths": deaths, "team": team, "is_pause": ending == Chapters.PAUSE,
 		"survivors": maxi(team - EndingFlags.lost().size(), 0),
 		"clips": (clips as Array).size() if clips is Array else 0, "best": best, "endings": endings_found,
 		"burned": bool(flag(&"barn_burned")),

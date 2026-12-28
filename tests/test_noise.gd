@@ -91,6 +91,7 @@ func test_dropping_a_shared_load_frees_both() -> void:
 	first.inventory.pick_up(item)
 	item._on_interacted(second)
 	first.inventory._request_drop.rpc_id(1)
+	await wait_seconds(CharacterAnimator.PUT_DOWN_SECONDS + 0.1)
 	assert_eq(item.state, WorldItem.State.IN_WORLD)
 	assert_eq(first.inventory.model.heavy, "")
 	assert_eq(second.inventory.model.heavy, "")

@@ -92,6 +92,7 @@ func test_carried_items_come_back_to_their_character() -> void:
 	_player.inventory.pick_up(stone)
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(_snapshot())) as Dictionary
 	_player.inventory._request_drop.rpc_id(1)
+	await wait_seconds(CharacterAnimator.PUT_DOWN_SECONDS + 0.1)
 	assert_eq(stone.state, WorldItem.State.IN_WORLD)
 	_service.restore(_level, saved)
 	await wait_physics_frames(3)

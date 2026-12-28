@@ -135,6 +135,9 @@ func _ready() -> void:
 		old.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		old.add_theme_color_override(&"font_color", Color(0.8, 0.5, 0.3))
 		_buttons.add_child(old)
+	elif _is_saved_in_a_draft():
+		# Saved in chapter 3 or 4 before the released game ended after the farm: "Checkpoints" still goes back to the farm.
+		_hide_button("MENU_CONTINUE")
 	add_child(_version_line())
 	_write_counted()
 	# The first button takes the focus, so a gamepad or the keyboard can drive the menu at once.
@@ -142,6 +145,13 @@ func _ready() -> void:
 		if child is Button:
 			(child as Button).grab_focus()
 			break
+
+
+func _is_saved_in_a_draft() -> bool:
+	if not SaveData.exists():
+		return false
+	var loaded: Dictionary = SaveData.load_save()
+	return bool(loaded["ok"]) and CheckpointHistory.chapter_of(loaded["save"] as Dictionary) > Chapters.last()
 
 
 func _hide_button(key: String) -> void:

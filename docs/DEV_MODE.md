@@ -9,6 +9,9 @@
 look for updates: start `CowHorror.bat` once first to get the newest build. Nothing inside the game, and no other player, can
 switch the mode on. Code: `core/dev_mode.gd`.
 
+The released game ends after chapter 2 ("To be continued"). In developer mode the farm goes on into the drafts of chapters 3
+and 4 (`Chapters.last`).
+
 ## F6: the panel
 
 Jumps to every chapter, map and checkpoint, and "Nobody dies" (whoever would have died is put back where they last stood

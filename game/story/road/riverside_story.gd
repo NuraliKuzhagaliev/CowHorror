@@ -516,6 +516,7 @@ func _cross(is_saved: bool = true) -> void:
 
 
 func _enter(next: Phase) -> void:
+	PhaseLog.note("riverside", str(Phase.find_key(next)), get_tree())
 	phase = next
 	phase_time = 0.0
 	_hurry_clock = 0.0

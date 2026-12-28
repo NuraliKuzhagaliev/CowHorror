@@ -116,7 +116,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Owner: to the eyes. The phone goes into the pocket first.
 func raise(with_night: bool = false) -> void:
-	if camera() == null or is_raised or player.is_dead or player.input_locked:
+	if camera() == null or is_raised or player.is_dead or player.hiding.is_in_spot() or (player.input_locked and player.vehicle == null):
+		return
+	if player.is_pushing():
+		player.show_message("MSG_HANDS_FULL")
 		return
 	_night_next = with_night
 	if player.pocket_light.kind == PocketLight.Kind.PHONE:
@@ -145,7 +148,7 @@ func _request_raise(up: bool) -> void:
 	if not up:
 		host_lower()
 		return
-	if camera() == null or player.is_dead or player.carrier != null:
+	if camera() == null or player.is_dead or player.carrier != null or player.hiding.is_in_spot():
 		return
 	if player.inventory.model.heavy != "":
 		player.show_message("MSG_HANDS_FULL")

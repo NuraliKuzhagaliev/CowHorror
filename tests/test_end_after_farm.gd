@@ -1,0 +1,25 @@
+extends GutTest
+## The released game ends after the farm with "To be continued" (the owner's word of 2026-12-28); the drafts of chapters 3
+## and 4 are played in developer mode only.
+
+
+func test_only_a_developer_goes_on_to_the_drafts() -> void:
+	assert_eq(Chapters.last(false), 2)
+	assert_eq(Chapters.last(true), Chapters.count())
+	assert_eq(String(Chapters.info(Chapters.LAST_FINISHED)["title"]), "N2_TITLE")
+
+
+func test_the_pause_has_its_card_and_is_no_ending_of_the_story() -> void:
+	assert_eq(Chapters.ENDING_CARDS[Chapters.PAUSE], ["END_TO_BE_CONTINUED"])
+	assert_false(Chapters.is_known_ending(Chapters.PAUSE))
+	assert_true(Achievements.for_ending(Chapters.PAUSE).is_empty())
+
+
+func test_its_summary_counts_no_endings() -> void:
+	var words: Callable = func(key: String) -> String: return key
+	var summary: Dictionary = {"seconds": 3700, "deaths": 2, "team": 3, "survivors": 3, "clips": 4, "best": 2, "endings": 0}
+	assert_true(EndingScreen.summary_text(summary, words).contains("END_STAT_ENDINGS"))
+	summary["is_pause"] = true
+	var text: String = EndingScreen.summary_text(summary, words)
+	assert_false(text.contains("END_STAT_ENDINGS"))
+	assert_true(text.contains("END_STAT_BEST_CLIP"))
