@@ -201,7 +201,7 @@ func test_she_takes_his_lantern_and_it_follows_them() -> void:
 	var show: FarmFinaleShow = _finale.show
 	assert_has(show.seen, &"takes")
 	assert_not_null(show.hand)
-	assert_lt(show._lantern.global_position.distance_to(show.hand.palm), GiantRig.LANTERN_DROP + 0.1, "it hangs from her hand")
+	assert_lt(show._lantern.global_position.distance_to(show.hand.palm), GiantRig.LANTERN_DROP + FarmFinaleShow.FROM_CLAWS + 0.1, "it hangs from her claws")
 	var start: Vector3 = _truck.global_position
 	var ahead: Vector3 = (start - show.global_position).normalized() * Vector3(1.0, 0.0, 1.0)
 	_truck.set_physics_process(false)
@@ -212,7 +212,7 @@ func test_she_takes_his_lantern_and_it_follows_them() -> void:
 		if step > 120:
 			nearest = minf(nearest, FarmFinale._flat(show.her_place(), _truck.global_position))
 	assert_gte(nearest, FarmFinaleShow.NEAREST - 0.6, "never nearer")
-	assert_lt(FarmFinale._flat(show.her_place(), _truck.global_position), 30.0, "and not left behind")
+	assert_lt(FarmFinale._flat(show.her_place(), _truck.global_position), FarmFinaleShow.FARTHEST + 0.6, "the light does not get smaller")
 	assert_gt(show.her_place().distance_to(show.global_position), 5.0, "she walks")
 	assert_has(show.seen, &"whistle_0")
 	# The truck stands: from where she is she comes for them.
@@ -220,6 +220,26 @@ func test_she_takes_his_lantern_and_it_follows_them() -> void:
 	_finale.tick(FarmFinale.PATIENCE + 0.1, true)
 	assert_eq(_finale.stage, FarmFinale.Stage.RUSH)
 	assert_lt(show._rush_from.origin.distance_to(place), 1.0)
+
+
+## Whoever sits in the cab leans to the rear window to see it, and is back in their seat when the engine catches.
+func test_the_driver_leans_to_the_rear_window() -> void:
+	_drive_to("marker_exit_stall")
+	_player.vehicle = _truck
+	_player.seat = 0
+	_truck.occupants[0] = 1
+	_finale._apply_stage(FarmFinale.Stage.STALL, 0.0)
+	_finale.tick(FarmFinale.EYES[1].x + 0.1, true)
+	await wait_seconds(1.0)
+	var leant: Vector3 = _truck.global_basis.inverse() * _player.eyes_leant
+	assert_gt(leant.x, 0.3, "to the middle of the cab")
+	assert_gt(leant.z, 0.5, "and back to the window")
+	_finale._apply_stage(FarmFinale.Stage.GO, 0.0)
+	await wait_seconds(1.0)
+	assert_eq(_player.eyes_leant, Vector3.ZERO)
+	assert_eq(_finale._lean_of(_player).y, 0.0)
+	_player.seat = 5
+	assert_eq(_finale._lean_of(_player), Vector3.ZERO, "from the open bed one sees it as it is")
 
 
 func test_what_they_say_at_the_end() -> void:

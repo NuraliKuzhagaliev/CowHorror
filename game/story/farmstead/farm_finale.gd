@@ -25,8 +25,17 @@ const ASIDE: float = 0.9
 ## From the last cough of the engine to the first step of the farmer.
 const HE_COMES_AFTER: float = 1.0
 ## Everybody looks back at him: when he sets out, for a moment; and from his first finger until she has the lantern. The
-## engine is dead and nobody can be hurt in this time. [this stage's clock, seconds, degrees of view].
-const EYES: Array[Vector3] = [Vector3(1.6, 2.6, 0.0), Vector3(HE_COMES_AFTER + FarmFinaleShow.RUN_SECONDS + FarmFinaleShow.COUNTS_FROM - 0.4, 9.9, 46.0)]
+## engine is dead and nobody can be hurt in this time. [this stage's clock, seconds, degrees of view]; the last one goes on
+## where the one before it ends (`LookLock.LONGEST`).
+const EYES: Array[Vector3] = [
+	Vector3(1.6, 2.6, 0.0),
+	Vector3(HE_COMES_AFTER + FarmFinaleShow.RUN_SECONDS + FarmFinaleShow.COUNTS_FROM - 0.4, 9.9, 46.0),
+	Vector3(HE_COMES_AFTER + FarmFinaleShow.RUN_SECONDS + FarmFinaleShow.STRIKE + 0.1, FarmFinaleShow.ENGINE_AFTER + 0.1, 46.0),
+]
+## Whoever sits in the cab turns round and leans to its middle, to see through the rear window: so near it the eyes come
+## (the truck's own space; only along and across), and so fast (a share a second).
+const LEANS_TO: Array[Vector2] = [Vector2(-0.04, 0.5), Vector2(0.04, 0.5), Vector2(-0.2, 0.95), Vector2(0.2, 0.95)]
+const LEANS_IN: float = 1.6
 const EYES_ABOVE: float = 1.9
 ## [this stage's clock (STALL, then GO), the talk].
 const COUNTED_AT: float = HE_COMES_AFTER + FarmFinaleShow.RUN_SECONDS + FarmFinaleShow.COUNTS_FROM + 0.5
@@ -52,6 +61,8 @@ var _hunters: FarmHunters
 var _narrator: StoryNarrator
 var _clock: float = 0.0
 var _eyes: LookLock
+## This peer: how far the own player leans to the rear window (0 to 1).
+var _leant: float = 0.0
 ## Host: what of this stage has been done (index of `EYES`, talks).
 var _done: Dictionary[StringName, bool] = {}
 var _idle: float = 0.0
@@ -82,6 +93,31 @@ static func create(level: Node3D, farm: Node3D, truck: Vehicle, hunters: FarmHun
 
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_send_state)
+
+
+func _process(delta: float) -> void:
+	var leans: bool = stage == Stage.STALL and _eyes.is_on()
+	if not leans and _leant <= 0.0:
+		return
+	_leant = move_toward(_leant, 1.0 if leans else 0.0, delta * LEANS_IN)
+	for player: Player in Graybox.players(get_tree()):
+		if player.is_multiplayer_authority():
+			player.eyes_leant = _lean_of(player) * smoothstep(0.0, 1.0, _leant)
+
+
+## The level goes with somebody still leaning: the player stays, with their eyes in their own head.
+func _exit_tree() -> void:
+	for player: Player in Graybox.players(get_tree()):
+		if _leant > 0.0 and player.is_multiplayer_authority():
+			player.eyes_leant = Vector3.ZERO
+
+
+## From where the eyes of this rider are to the rear window (world space); nothing for whoever sits in the open bed.
+func _lean_of(player: Player) -> Vector3:
+	if player.vehicle != _truck or player.seat < 0 or player.seat >= LEANS_TO.size():
+		return Vector3.ZERO
+	var seat: Vector3 = _truck.seat_offsets[player.seat]
+	return _truck.global_basis * Vector3(LEANS_TO[player.seat].x - seat.x, 0.0, LEANS_TO[player.seat].y - seat.z)
 
 
 ## The truck is out of the farm: from here on nobody hunts but in this scene.

@@ -22,15 +22,16 @@ const RAIN_GONE_DB: float = -26.0
 ## He hangs in the air between her arms from the first to the second, limp from the third on.
 const LIFTED: Vector3 = Vector3(1.3, 2.5, 4.3)
 ## There (the stage's space, his feet): before the fire, over the lantern.
-const HELD: Vector3 = Vector3(0.1, 1.3, 1.5)
+const HELD: Vector3 = Vector3(0.1, 0.95, 1.5)
 ## She comes apart with him, and the bolt that ends it.
 const TORN: float = 5.2
 const STRIKE: float = 6.0
-## On two legs she does not move for a second, then bends to the lantern and has it; that is when the engine catches.
+## On two legs she does not move for a second, then bends to the lantern and has it. She stands up and lifts it to look
+## into the truck, the way he did; that is when the engine catches.
 const BENDS: float = STRIKE + 1.0
 const TAKES: float = STRIKE + 1.8
-const ENGINE_AFTER: float = 1.8
 const UPRIGHT_AGAIN: float = TAKES + 1.1
+const ENGINE_AFTER: float = 3.2
 ## [this scene's clock, second of `CowFarmerBeats`]: after he is gone she swallows.
 const BEATS: Array = [
 	[-0.75, 5.4], [0.0, 10.0], [0.25, 11.9], [0.55, 12.9], [1.2, 14.3], [1.9, 15.2], [TORN, 15.5], [TORN + 0.3, 19.0], [STRIKE, 20.9],
@@ -55,9 +56,16 @@ const WARM: Color = Color(1.0, 0.58, 0.22)
 ## How far she bends, and where she carries the light (her own space, metres; -Z ahead of her).
 const BEND: float = 1.12
 const CARRIES: Vector3 = Vector3(0.85, 1.95, -0.95)
-## Behind the truck: how fast she walks at most, how near she comes, how soon she goes that fast.
+const LIFTS_IT: Vector3 = Vector3(1.25, 3.25, -0.7)
+## So long after they drive off it sinks again (from, to).
+const SINKS: Vector2 = Vector2(0.5, 1.8)
+## It hangs from the tips of her claws, not in her palm: its glass is not behind them.
+const FROM_CLAWS: float = 0.34
+## Behind the truck: how fast she walks at most, how near she comes, how soon she goes that fast. However fast they
+## drive, the light does not get smaller than from the farthest.
 const WALK: float = 7.0
 const NEAREST: float = 14.0
+const FARTHEST: float = 17.0
 const WALK_UP: float = 3.5
 ## Then she is black, and only the lightning shows her: a light that swings in the dark, and something carries it.
 const BLACK: Color = Color(0.012, 0.01, 0.012)
@@ -410,10 +418,11 @@ func _carry_the_light() -> void:
 			return
 	var down: float = smoothstep(BENDS, TAKES, clock) * (1.0 - smoothstep(TAKES + 0.1, UPRIGHT_AGAIN, clock))
 	var has_it: bool = clock >= TAKES
+	var lifted: float = smoothstep(TAKES + 0.2, UPRIGHT_AGAIN, clock) * (1.0 - smoothstep(SINKS.x, SINKS.y, gone_for))
 	hand.bend = lerpf(0.1 if has_it else 0.0, BEND, down)
 	hand.weight = smoothstep(BENDS, BENDS + 0.5, clock)
 	var beat: float = clock * TAU * clampf(form.speed / 3.2, 0.55, 1.35)
-	var carried: Vector3 = _cow.global_transform * (CARRIES + Vector3(sin(beat) * 0.05, absf(cos(beat)) * 0.07, sin(beat) * 0.12) * clampf(form.speed / 3.0, 0.15, 1.0))
+	var carried: Vector3 = _cow.global_transform * (CARRIES.lerp(LIFTS_IT, lifted) + Vector3(sin(beat) * 0.05, absf(cos(beat)) * 0.07, sin(beat) * 0.12) * clampf(form.speed / 3.0, 0.15, 1.0))
 	hand.goal = carried.lerp(lantern_lies() + Vector3.UP * GiantRig.LANTERN_DROP, down) if has_it else lantern_lies() + Vector3.UP * GiantRig.LANTERN_DROP
 	if not has_it or not hand.palm.is_finite():
 		return
@@ -422,7 +431,7 @@ func _carry_the_light() -> void:
 		_sound(FOLDER + "lib/hit_metal_1.ogg", _lantern.global_position, -4.0, 1.35)
 	var swing: float = sin(beat) * clampf(form.speed / 3.0, 0.12, 1.0) * 0.5
 	var hang: Basis = Basis(Vector3.UP, _cow.global_rotation.y) * Basis(Vector3.RIGHT, swing) * Basis(Vector3.BACK, cos(beat * 0.5) * swing * 0.4)
-	_lantern.global_transform = Transform3D(hang, hand.palm + hang * Vector3.DOWN * GiantRig.LANTERN_DROP)
+	_lantern.global_transform = Transform3D(hang, hand.palm + hang * Vector3.DOWN * (GiantRig.LANTERN_DROP + FROM_CLAWS * smoothstep(TAKES, UPRIGHT_AGAIN, clock)))
 
 
 func _build_fire() -> void:
@@ -494,7 +503,7 @@ func _follow() -> void:
 		_trail_length += last.distance_to(here)
 	var room: float = _trail_length - NEAREST - _walked
 	_pace = move_toward(_pace, clampf(room, 0.0, WALK), WALK_UP * delta)
-	_walked = minf(_walked + _pace * delta, maxf(_trail_length - NEAREST, _walked))
+	_walked = clampf(_walked + _pace * delta, _trail_length - FARTHEST, maxf(_trail_length - NEAREST, _walked))
 	var at: Vector3 = _on_ground(_along(_walked))
 	var to: Vector3 = _along(_walked + 2.0) - at
 	if to.length() < 0.3:
