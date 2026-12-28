@@ -96,6 +96,8 @@ var clock: GaitClock
 var style: Vector4 = STYLES[1]
 ## On its own feet: not in a seat, not hiding, climbing, carried or lying. Fades by itself.
 var on_foot: bool = false
+## The arms swing with the steps (a clip may want them for itself).
+var arms_go: bool = true
 var weight: float = 0.0
 ## Which way the body goes, seen from its own front (radians, to the right above 0).
 var way: float = 0.0
@@ -554,7 +556,7 @@ func _pose_arm(skeleton: Skeleton3D, side: int, going: float, phase: float) -> v
 	if crawl.arms != null and crawl.arms.hands != null:
 		# An arm that holds something is not swung: the hand would keep its place and the sleeve turn round it at each step.
 		share *= 1.0 - clampf(crawl.arms.hands.weight[side], 0.0, 1.0)
-	if share <= 0.0:
+	if share <= 0.0 or not arms_go:
 		return
 	var facing: float = cos(way)
 	# Against the leg of the same side, a moment late.

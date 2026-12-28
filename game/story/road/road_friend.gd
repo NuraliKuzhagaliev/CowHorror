@@ -103,6 +103,7 @@ var _film_clock: float = 0.0
 var _filmed: Player
 var _body_yaw: float = 0.0
 var _head: HeadLook
+var _gait: NpcGait
 var _push_weight: float = 0.0
 var _reach_weight: float = 0.0
 var _reach_last: Vector3 = Vector3.ZERO
@@ -157,6 +158,8 @@ func _ready() -> void:
 	_pose.name = "InteractionPose"
 	_pose.rig = RigMeasure.from_skeleton(_skeleton)
 	_skeleton.add_child(_pose)
+	_gait = NpcGait.add_to(body, _skeleton, _pose)
+	_gait.solid = solid
 	# The head goes after the camcorder (a modifier after the arms').
 	_head = HeadLook.new()
 	_head.name = "HeadLook"
@@ -267,6 +270,8 @@ static func floor_height(world: World3D, at: Vector3, up: float, down: float) ->
 func _process(delta: float) -> void:
 	if delta <= 0.0:
 		return
+	_gait.on_foot = not is_riding and not is_taken and (_pace > 0.25 or idle_clip == &"idle")
+	_gait.swings_arms = body.current_clip() != ArmanNpc.CLIP_PANIC
 	# Even while a scene poses him the camcorder in his hand keeps turning to the others.
 	_aim_camera(delta)
 	if is_taken:
