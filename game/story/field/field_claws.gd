@@ -54,7 +54,7 @@ const SINKS: float = 0.7
 const FOLDS: float = 2.2
 ## The head: its tip stays so far from the eyes, first and after some seconds, and goes from face to face so fast.
 const SNOUT: float = 0.72
-const FROM_THE_FACE: Vector2 = Vector2(0.85, 0.5)
+const FROM_THE_FACE: Vector2 = Vector2(0.75, 0.32)
 const COMES_CLOSER: float = 4.0
 const OVER_THE_EYES: float = 0.2
 const HEAD_SPEED: float = 1.7
@@ -221,9 +221,14 @@ func pull(index: int, seconds: float) -> void:
 
 ## They walk again, all of them.
 func let_go() -> void:
-	for claw: Claw in claws:
-		if claw.mode in [Mode.RAISED, Mode.STAYS, Mode.PULLED]:
-			claw.mode = Mode.PLANTED
+	for index: int in claws.size():
+		free_claw(index)
+
+
+## This one walks again.
+func free_claw(index: int) -> void:
+	if claws[index].mode in [Mode.RAISED, Mode.STAYS, Mode.PULLED]:
+		claws[index].mode = Mode.PLANTED
 
 
 ## The one that strikes something on this side of her (the world).
@@ -296,6 +301,9 @@ func home(index: int) -> Vector3:
 
 func _move(index: int, delta: float) -> void:
 	var claw: Claw = claws[index]
+	if not claw.tip.is_finite() and claw.mode not in [Mode.PLANTED, Mode.SWING]:
+		# She has only just come into this world, and it is wanted somewhere already.
+		claw.tip = _ground(home(index))
 	if not claw.tip.is_finite() or claw.mode in [Mode.PLANTED, Mode.SWING] and claw.tip.distance_to(home(index)) > MOVED:
 		claw.tip = _ground(home(index))
 		claw.mode = Mode.PLANTED

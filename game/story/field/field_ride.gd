@@ -428,9 +428,14 @@ func _send_state(peer_id: int) -> void:
 
 # ---- every peer ---------------------------------------------------------------------------------------------------------
 
+## Everybody of this session who lives.
+func everybody() -> Array[Player]:
+	return Graybox.players(get_tree()).filter(func(player: Player) -> bool: return player.multiplayer == multiplayer)
+
+
 ## The player at this machine.
 func me() -> Player:
-	for player: Player in Graybox.players(get_tree()):
+	for player: Player in everybody():
 		if player.is_multiplayer_authority():
 			return player
 	return null
@@ -500,7 +505,7 @@ func _mind_the_bar(bike: Vehicle) -> void:
 
 ## Whose face her head hangs before.
 func _eyes_of(peer: int) -> Vector3:
-	for player: Player in Graybox.players(get_tree()):
+	for player: Player in everybody():
 		if player.get_multiplayer_authority() == peer:
 			return player.view_transform().origin
 	return Vector3.INF
@@ -594,9 +599,11 @@ func _move_claw(kind: FieldHunt.Kind, at: Vector3, index: int) -> void:
 		FieldHunt.Kind.PULL:
 			claws.pull(_striker, FieldHunt.PULLS_FOR)
 		FieldHunt.Kind.BAR:
-			claws.stamp(claws.striker(at), at, HANGS_FOR)
+			_striker = claws.striker(at)
+			claws.stamp(_striker, at, HANGS_FOR)
 		FieldHunt.Kind.UNBAR:
-			claws.let_go()
+			# Only that one: the two behind them stand already when the ring closes.
+			claws.free_claw(_striker)
 		FieldHunt.Kind.CLAW:
 			var is_left: bool = route.project(at).y < 0.0
 			if index < 2:

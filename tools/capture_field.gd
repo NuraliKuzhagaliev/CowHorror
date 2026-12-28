@@ -77,6 +77,8 @@ func _ready() -> void:
 		_bikes[index].set_physics_process(false)
 		_bikes[index].seat(_players[index])
 	_place()
+	for index: int in riders:
+		_players[index].global_position = _ride.ground(_places[index])
 	_ride.side_of_ride = 1.0
 	_ride.said.connect(func(line: FieldHunt.Line, _peer: int) -> void: print("%.2f SAYS %s" % [_time, FieldHunt.Line.keys()[line]]))
 	_ride.caught.connect(func(who: Player) -> void:

@@ -215,19 +215,33 @@ func test_a_loud_team_is_warned_and_then_loses_one() -> void:
 ## The rule is heard within a second and a half: quiet again, she stands still and falls behind.
 func test_quiet_riding_loses_her_at_once() -> void:
 	var how: Callable = func(ride: Ride, _bot: Bot) -> float:
-		return FieldHunt.FULL if ride.time < 15.0 else 2.6
+		return FieldHunt.FULL if ride.time < 12.5 else 2.6
 	var ride: Ride = _ride(_team(1, how))
-	_play(ride, func(now: Ride) -> bool: return now.time >= 15.0)
+	_play(ride, func(now: Ride) -> bool: return now.time >= 12.5)
 	var loud: float = ride.hunt.closeness
 	var gap: float = ride.first() - ride.cow.x
 	assert_gt(loud, 0.45)
 	var stood: Array[bool] = [false]
 	_play(ride, func(now: Ride) -> bool:
-		stood[0] = stood[0] or now.hunt.speed < 0.1 and now.time > 15.2
-		return now.time >= 17.7)
+		stood[0] = stood[0] or now.hunt.speed < 0.1 and now.time > 12.7
+		return now.time >= 15.2)
 	assert_true(stood[0], "her steps stop")
 	assert_lt(ride.hunt.closeness, loud - 0.05)
 	assert_gt(ride.first() - ride.cow.x, gap + 1.5, "and she is farther behind")
+
+
+## Once she comes to listen by herself; the quiet are not found, and she goes on along the other side.
+func test_she_comes_to_listen_once() -> void:
+	var near: Array[float] = [INF]
+	var ride: Ride = _play(_ride(_team(2, _wise)), func(now: Ride) -> bool:
+		if now.hunt.act == FieldHunt.Act.LISTEN and now.first() > FieldHunt.COMES_TO_LISTEN:
+			near[0] = minf(near[0], now.cow.distance_to(now.bots[0].at))
+		return now.hunt.act == FieldHunt.Act.HUSH)
+	assert_almost_eq(ride.closest, FieldHunt.LISTENS_AT, 0.02)
+	assert_between(near[0], 4.0, 10.0, "a few steps beside them")
+	assert_eq(ride.taken.size(), 0)
+	assert_eq(ride.hunt.side, -1.0, "she has crossed behind them")
+	assert_lt(ride.hunt.closeness, 0.3, "and lost them")
 
 
 func test_a_light_on_her_and_a_bell_draw_her() -> void:
@@ -328,7 +342,7 @@ func test_who_stands_or_dawdles_for_a_minute_is_never_taken_before_the_end() -> 
 			return _wise(ride, bot) if ride.hunt.is_over_them() or ride.hunt.act in [FieldHunt.Act.HUSH, FieldHunt.Act.WHISTLE] else pace
 		var ride: Ride = _play(_ride(_team(1, how)), func(now: Ride) -> bool: return now.time > 75.0 or now.hunt.act == FieldHunt.Act.LULL)
 		assert_eq(ride.taken.size(), 0, "at %.1f m/s" % pace)
-		assert_lt(ride.closest, 0.5, "at %.1f m/s" % pace)
+		assert_lte(ride.closest, FieldHunt.LISTENS_AT, "at %.1f m/s" % pace)
 
 
 ## The first is stopped by a claw across the track until the last is there; nobody waits for one who sits still for ever.

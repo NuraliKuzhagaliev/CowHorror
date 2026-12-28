@@ -99,6 +99,12 @@ const FASTEST_WALK: float = 9.0
 const LISTENS_FOR: float = 1.7
 const STEP_LATER: Vector2 = Vector2(0.55, 0.8)
 const MOVES_FROM: float = 0.8
+## Once, from this metre on, she comes to listen though they are quiet: so near, for so long. Then she loses them, and
+## walks on over the track behind them and along the other side.
+const COMES_TO_LISTEN: float = 92.0
+const LISTENS_AT: float = 0.72
+const VISIT_FOR: float = 7.5
+const VISIT_RATE: float = 0.22
 ## The warning: the claw hangs over the track for so long, comes down so far before the middle of the bike (the front wheel
 ## and a metre and a half), stands there, is pulled out, and she listens again.
 const RAISED_FOR: float = 0.55
@@ -154,10 +160,12 @@ const HEAD_UP_AFTER: float = 2.1
 const LEAVES_AFTER: float = 4.0
 const NOTES_AGAIN: float = 4.6
 const WHISTLE_LINE: float = 1.8
-const GOES_AT: float = 5.6
-const GOES_BESIDE: float = 13.0
-const GONE_FROM: float = 46.0
-const GOES_LIMIT: float = 13.0
+const GOES_AT: float = 7.2
+const GOES_BESIDE: float = 7.0
+## So far off, or after so long, she folds down into the corn, and a moment later she is gone.
+const GONE_FROM: float = 40.0
+const GOES_LIMIT: float = 11.0
+const FOLDS_FOR: float = 1.6
 
 # ---- act 4 ---------------------------------------------------------------------------------------------------------
 ## The tall corn ends here; the last of them is so far past it when she breaks out of it.
@@ -227,6 +235,8 @@ var ring: Array[Vector2] = []
 var burst_at: float = INF
 
 var _is_short: bool = false
+var _is_lull_short: bool = false
+var _visit: float = -1.0
 var _solo: bool = false
 var _step: float = 0.0
 var _score: Dictionary[int, float] = {}
@@ -374,7 +384,7 @@ func cross() -> void:
 ## Host: straight into the last lull (a retry on the farm's side).
 func begin_in_the_lull() -> void:
 	cross()
-	_is_short = true
+	_is_lull_short = true
 
 
 ## Host: another one runs her from here.
@@ -435,7 +445,25 @@ func _come_nearer(riders: Array[Rider]) -> void:
 	elif rate > LOUD_RATE * 0.3:
 		_was_loud = true
 		_listens = 0.0
+	_come_to_listen(riders)
 	closeness = clampf(closeness, 0.0, LEARN_CAP if _learnt < LEARN_FOR else 1.0)
+
+
+## The one time she comes near by herself: only whoever is loud then is found.
+func _come_to_listen(riders: Array[Rider]) -> void:
+	if _visit < 0.0:
+		if _first(riders).place.x >= COMES_TO_LISTEN and closeness < LISTENS_AT:
+			_visit = 0.0
+		return
+	if _visit >= VISIT_FOR:
+		return
+	_visit += _step
+	_listens = 0.0
+	if closeness < LISTENS_AT:
+		closeness = minf(closeness + (VISIT_RATE + LOSES) * _step, LISTENS_AT)
+	if _visit >= VISIT_FOR:
+		side = -side
+		_listens = LISTENS_FOR
 
 
 ## 0: quiet. 1: as loud as a bike gets.
@@ -698,7 +726,7 @@ func _go(cow: Vector2, riders: Array[Rider]) -> void:
 	stands = 1.0
 	var first: Rider = _first(riders)
 	goal = Vector2(cow.x + 9.0, side * GOES_BESIDE)
-	speed = maxf(GOES_AT, first.pace + 2.0)
+	speed = maxf(GOES_AT, first.pace + 3.0)
 	if _stage == 0 and clock >= WHISTLE_LINE:
 		_stage = 1
 		_say(Line.WHISTLE)
@@ -706,6 +734,10 @@ func _go(cow: Vector2, riders: Array[Rider]) -> void:
 		_stage = 2
 		_tell(Kind.NOTE_AGAIN, first.place)
 	if _stage == 2 and (cow.x - first.place.x > GONE_FROM or clock >= GOES_LIMIT):
+		_stage = 3
+		_over_until = clock + FOLDS_FOR
+	stands = 0.0 if _stage == 3 else 1.0
+	if _stage == 3 and clock >= _over_until:
 		is_away = true
 		speed = 0.0
 		_tell(Kind.GONE)
@@ -725,14 +757,14 @@ func _lull(riders: Array[Rider]) -> void:
 	var pack: Array[Rider] = pack_of(riders)
 	var last: Rider = _last(pack)
 	if _relief_at < 0.0:
-		if _first(pack).place.x >= RELIEF_FROM and _lull_on_farm >= (0.8 if _is_short else 2.0) or _lull_on_farm > LULL_LIMIT * 0.8:
+		if _first(pack).place.x >= RELIEF_FROM and _lull_on_farm >= (0.8 if _is_lull_short else 2.0) or _lull_on_farm > LULL_LIMIT * 0.8:
 			_relief_at = _lull_on_farm
-			if not _is_short:
+			if not _is_lull_short:
 				_say(Line.RELIEF)
 		return
 	var since: float = _lull_on_farm - _relief_at
 	var is_out: bool = last.place.x + maxf(last.pace, 0.0) * BEEP_FOR >= CORN_ENDS + PAST_THE_CORN
-	if since >= (0.8 if _is_short else LULL_AFTER_LINE) and is_out or _lull_on_farm > LULL_LIMIT:
+	if since >= (0.8 if _is_lull_short else LULL_AFTER_LINE) and is_out or _lull_on_farm > LULL_LIMIT:
 		_tell(Kind.BEEP)
 		_enter(Act.BEEP)
 

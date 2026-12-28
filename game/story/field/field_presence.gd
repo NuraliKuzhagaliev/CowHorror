@@ -284,7 +284,7 @@ func whistle(take: int, from: float) -> void:
 ## Arman's camera on somebody's strap: its battery, as at the very beginning.
 func _beep() -> void:
 	var at: Vector3 = Vector3.INF
-	for player: Player in Graybox.players(get_tree()):
+	for player: Player in ride.everybody():
 		if player.camera_strap.camera() != null:
 			at = player.global_position + Vector3.UP * 1.1
 	var own: Player = ride.me()
@@ -559,7 +559,7 @@ func _light_the_chase() -> void:
 		return
 	var last: float = INF
 	var her: Vector2 = ride.route.project(ride.cow.global_position)
-	for player: Player in Graybox.players(get_tree()):
+	for player: Player in ride.everybody():
 		if not player.is_dead:
 			var metre: float = ride.route.project(player.global_position).x
 			if metre > her.x:
@@ -576,7 +576,7 @@ func _light_the_chase() -> void:
 
 ## Where the lights throw no shadows (the low quality) the riders' shadows are laid onto the track by hand.
 func _lay_the_shadows() -> void:
-	var riders: Array[Player] = Graybox.players(get_tree())
+	var riders: Array[Player] = ride.everybody()
 	for index: int in _shadows.size():
 		var shadow: Decal = _shadows[index]
 		shadow.visible = not _throw.shadow_enabled and _throw.visible and index < riders.size() and not riders[index].is_dead
@@ -622,7 +622,7 @@ static func _burst(particles: CPUParticles3D, at: Vector3, amount: float) -> voi
 
 func _show_crack(at: Vector3) -> void:
 	_crack_age = 0.0
-	_crack_for = FieldHunt.SOLO_CRACKS_FOR if Graybox.players(get_tree()).size() <= 1 else FieldHunt.CRACKS_FOR
+	_crack_for = FieldHunt.SOLO_CRACKS_FOR if ride.everybody().size() <= 1 else FieldHunt.CRACKS_FOR
 	_crack.global_position = at + Vector3.UP * 0.05
 	_crack.rotation.y = randf() * TAU
 	_crack.visible = true
