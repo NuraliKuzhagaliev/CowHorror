@@ -194,6 +194,9 @@ func toggle() -> void:
 	_wants_out = true
 	_lit_under = false
 	_player.pocket_light.shine(PocketLight.Kind.NONE)
+	if _player.inspect != null and _player.inspect.shows(torch):
+		# It is being looked over: enough of that, light is wanted.
+		_player.inspect.close()
 	click(true)
 	if not _knows_the_key:
 		_knows_the_key = true

@@ -193,6 +193,21 @@ func test_a_long_press_brings_one_out_of_the_pocket_and_leaves_it_there() -> voi
 	assert_true(_player.flashlight.is_out)
 
 
+func test_the_key_ends_the_looking_over_and_lights_it() -> void:
+	var torch: WorldItem = _item("flashlight")
+	_player.inventory.pick_up(torch)
+	await wait_seconds(0.5)
+	_player.inspect.open_item(torch)
+	await wait_seconds(0.4)
+	assert_true(_player.inspect.is_open())
+	_press(true)
+	await wait_seconds(0.08)
+	_press(false)
+	await wait_seconds(0.7)
+	assert_false(_player.inspect.is_open())
+	assert_true(_player.flashlight.visible, "it shines from the hand")
+
+
 func test_the_glass_of_a_dark_flashlight_does_not_glow() -> void:
 	_player.inventory.pick_up(_item("flashlight"))
 	await wait_seconds(0.4)
