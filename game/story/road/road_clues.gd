@@ -104,8 +104,22 @@ func _apply_lifted() -> void:
 			WorldSfx.play_at(self, "grass_pick", camera_at)
 		if _prop.global_position.distance_to(camera_at) < NEAR_ITS_PLACE:
 			item.global_transform = _prop.global_transform.orthonormalized()
-		_prop.visible = false
+		var filming: ArmanCamcorder = _prop as ArmanCamcorder
+		if filming != null and filming.light_on and not camera_free:
+			filming.leave_the_light()
+		else:
+			_prop.visible = false
 	item.set_dormant(false)
+
+
+## It is still filming when it is lifted: its light goes with whoever has it until the tape begins.
+func _process(_delta: float) -> void:
+	if not is_lifted or not is_instance_valid(_prop) or not _prop.visible:
+		return
+	if (_prop as ArmanCamcorder).light_on and is_instance_valid(item) and not camera_free:
+		_prop.global_transform = item.global_transform.orthonormalized()
+	else:
+		_prop.visible = false
 
 
 ## Host.

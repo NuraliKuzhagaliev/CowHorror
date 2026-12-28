@@ -71,6 +71,13 @@ func crack(broken: Node3D) -> void:
 	_look.visible = false
 
 
+## Somebody has it in their hands: the camera itself is their item now, only its light is still this one's.
+func leave_the_light() -> void:
+	for part: Node in get_children():
+		if part is Node3D and part != _beam:
+			(part as Node3D).visible = false
+
+
 ## Where it films from, in the world: the lens, looking out of the front.
 func lens() -> Transform3D:
 	return global_transform * Transform3D(Basis.IDENTITY, CamcorderLook.LENS)

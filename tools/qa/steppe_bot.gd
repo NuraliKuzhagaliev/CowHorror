@@ -242,6 +242,8 @@ func take_camera(s: SteppeStory) -> bool:
 			await bot.tap(&"interact")
 			await bot.wait(0.3)
 			if s.phase != SteppeStory.Phase.SEARCH:
+				await bot.wait(0.6)
+				bot.shot("camera_lifted")
 				return true
 		await bot.go([at], 1.2 - attempt * 0.1, false, Callable(), 1.0)
 	bot.log_("CAMERA NOT TAKEN: at %s camera %s prompt %s phase %d" % [bot._where(), at, bot._prompt(), s.phase])

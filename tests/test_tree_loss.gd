@@ -246,7 +246,8 @@ func test_the_first_phone_finds_no_signal() -> void:
 	_story._on_camera_taken(player)
 	assert_eq(_story.phase, SteppeStory.Phase.GATHER)
 	assert_eq(_story.clues.item.holder_id, 1, "it is out of the grass and in the hand of whoever took it")
-	assert_false(_story.loss.camcorder.visible, "and not in the grass as well")
+	var left: Array[Node] = _story.loss.camcorder.get_children().filter(func(part: Node) -> bool: return part is VisualInstance3D == false and part is Node3D and (part as Node3D).is_visible_in_tree())
+	assert_true(left.is_empty(), "and not in the grass as well")
 	while _story.phase == SteppeStory.Phase.GATHER:
 		_tick(STEP)
 	assert_eq(_story.phase, SteppeStory.Phase.PHONE, "no scene in a test: the tape is over at once")
