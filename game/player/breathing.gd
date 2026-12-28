@@ -19,6 +19,8 @@ const GIRLS: Array[int] = [1, 3]
 ## A breath held over some work is let out after it: for so long, and so hard at first (effort).
 const LETS_OUT: float = 1.6
 const LET_OUT: float = 0.6
+## Somebody stands before the hiding place and listens: now one hears oneself, more when he is nearly sure.
+const LISTENED_TO: Vector2 = Vector2(0.3, 0.6)
 
 @export var stamina: Stamina
 @export var hiding: HideController
@@ -72,6 +74,8 @@ func _process(delta: float) -> void:
 	var effort: float = maxf(
 		effort_of(stamina.value / Stamina.MAXIMUM, stamina.is_winded, stamina.is_exhausted), LET_OUT * _held_out / LETS_OUT
 	)
+	if hiding.is_listened_to:
+		effort = maxf(effort, lerpf(LISTENED_TO.x, LISTENED_TO.y, hiding.doubt))
 	if is_zero_approx(effort):
 		_stop_all()
 		return

@@ -5,6 +5,9 @@ extends FarmFarmer
 ## the farm: he never leaves the world and comes back elsewhere. When he loses somebody he walks from place to place
 ## looking for them and for the others. Whom he gets he carries to a cage (`FarmCarry`).
 
+## Host: he has listened before this place and heard nobody.
+signal visit_survived(spot: HideSpot)
+
 ## Half as fast again as the farmer of the old chapters.
 const PACE: float = 1.5
 ## With somebody on his shoulder: three times the old run.
@@ -75,6 +78,16 @@ const LOW_CLEARANCE_FROM: float = 0.55
 const ERRAND_AT: float = 0.7
 const ERRAND_LIMIT: float = 45.0
 const GAUNT_WHISTLE: float = 2.5
+## Before a hiding place: so near to where one steps out of it he stands; held up by a table so near, after a moment.
+const VISIT_AT: float = 0.4
+const VISIT_NEAR: float = 1.3
+const VISIT_SETTLES: float = 0.7
+const SETTLES: float = 2.5
+## A place he looks at while searching lies this near to where one steps out of a hiding place.
+const PLACE_NEAR: float = 1.9
+## He does not come back to a place he has just listened at for so long, and goes at least so far from it.
+const LETS_BE_SECONDS: float = 60.0
+const LEAVES_PLACE: float = 18.0
 ## A place this much higher or lower is on another floor.
 const FLOOR_APART: float = 0.9
 
@@ -114,9 +127,18 @@ var quarry: Player
 var crawls: Array[AABB] = []
 ## Since he took them all: thin, bent and jerky, and on all fours in the holes.
 var is_gaunt: bool = false
+## How long something has held him up right before a hiding place.
+var _stand_for: float = 0.0
 var _errand: Vector3 = Vector3.INF
 var _errand_left: float = 0.0
 var _errand_limit: float = 0.0
+## Host: he stands at a hiding place, or is on his way to it. What all of them see of it is `visit_show`.
+var visit: HideVisit
+var visit_show: VisitShow
+## What his body does besides walking.
+var pose: FarmerPose = FarmerPose.new()
+## Host: the hiding places he has let be, and when: he does not come back to them at once.
+var _let_be: Dictionary[HideSpot, float] = {}
 
 
 func _ready() -> void:
@@ -130,6 +152,11 @@ func _ready() -> void:
 	min_noise_radius = HEARS_FROM
 	hearing_bonus = HEARING
 	keeps_way = true
+	visit_show = VisitShow.new()
+	visit_show.name = "Visit"
+	visit_show.farmer = self
+	add_child(visit_show)
+	FarmerWords.create(self)
 	_agent.path_desired_distance = WAY_POINT_REACH
 	# The way lies up to 0.6 m over the ground beside a sill; with less he would stand under such a point for ever.
 	_agent.path_height_offset = WAY_ABOVE_GROUND
@@ -173,6 +200,7 @@ func _sync_difficulty() -> void:
 func activate(at: Vector3) -> void:
 	_last_stand = Vector3.INF
 	_deaf_until = 0.0
+	_let_be.clear()
 	drop_errand()
 	super.activate(at)
 
@@ -296,9 +324,11 @@ func _update_rig(delta: float) -> void:
 	# A jump (he wakes somewhere else) is no step.
 	if flat.length() < 1.5:
 		_ground_speed = lerpf(_ground_speed, flat.length() / delta, 1.0 - exp(-10.0 * delta))
-	_clear = minf(_free_height(), lerpf(GiantRig.TALL + 0.2, GiantRig.FOLDED, bend))
+	_pose_body(delta)
+	# What he looks into is no ceiling over him.
+	_clear = minf(_height_over_him() if visit_show.is_before_it() else _free_height(), lerpf(GiantRig.TALL + 0.2, GiantRig.FOLDED, bend))
 	rig().effort = 1.0 if is_hunting() else 0.0
-	rig().look_at = _stares_at()
+	rig().look_at = pose.look_at if pose.look_at.is_finite() else _stares_at()
 	rig().on_all_fours = UndergroundRules.crawls(_clear, rig().on_all_fours, _is_among_crawls())
 	_fit_body()
 	rig().drive(delta, _ground_speed, _clear)
@@ -306,6 +336,30 @@ func _update_rig(delta: float) -> void:
 	if not _went:
 		_going_at = move_toward(_going_at, 0.0, SPEED_UP * 2.0 * delta)
 	_went = false
+
+
+## Every peer: his hands and his back, when nobody else moves them (`FarmCarry`, a scene).
+func _pose_body(delta: float) -> void:
+	if carry != null and carry.is_on():
+		pose.drop()
+		return
+	pose.begin()
+	visit_show.wish(pose)
+	if pose.ease(delta):
+		pose.put_on(self)
+
+
+## The wardrobes and chests of the level he walks in, if it has any.
+func furniture() -> Openables:
+	return get_parent().get(&"furniture") as Openables
+
+
+func _height_over_him() -> float:
+	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+		global_position + Vector3.UP * CLEARANCE_FROM, global_position + Vector3.UP * CLEARANCE_TO, 1, [get_rid()]
+	)
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(ray)
+	return CLEARANCE_TO if hit.is_empty() else (hit["position"] as Vector3).y - global_position.y
 
 
 func _free_height() -> float:
@@ -460,6 +514,10 @@ func sees_player(offset: Vector3, is_lit: bool, is_running: bool) -> bool:
 func _on_noise(at: Vector3, radius: float, kind: int, source_peer: int) -> void:
 	if _last_stand.is_finite() or (_clock < _deaf_until and at.distance_to(_deaf_at) < DEAF_WITHIN):
 		return
+	if visit != null and is_instance_valid(visit.spot) and visit.spot.occupants.has(source_peer):
+		if radius >= min_noise_radius and _flat_distance(at) <= HideVisit.HEARS_WITHIN:
+			visit.hear()
+		return
 	super._on_noise(at, radius, kind, source_peer)
 
 
@@ -513,6 +571,8 @@ func _consider_charge(target: Player) -> void:
 ## Out of sight he goes on after them for a moment as if he still saw them; where he lost them he does not stand and
 ## wait, he starts looking round at once.
 func _chase_goal(target: Player, sees: bool) -> Vector3:
+	if target != null and target.hiding.is_hidden() and target.hiding.was_seen_by(get_instance_id()) and _begin_visit(target.hiding.spot, true):
+		return _last_known
 	if sees or target == null or target.is_dead or target.hiding.is_hidden():
 		return _last_known
 	if _lost_for <= HUNCH_SECONDS:
@@ -542,6 +602,10 @@ func _enter(next: State, seconds: float) -> void:
 		_looking_for = LOOK_SECONDS
 	if next != State.PATROL:
 		drop_errand()
+	if next == State.CHECK_SPOT:
+		_set_out_for_a_visit()
+	elif visit != null:
+		_end_visit()
 	if had_somebody:
 		# A flare, the end of the world: whatever made him stop, he lets go of them.
 		carry.drop()
@@ -614,7 +678,7 @@ func is_checking() -> bool:
 
 ## Too busy to feel a hand at his belt.
 func is_busy() -> bool:
-	return is_crawling() or is_checking() or (carry != null and carry.phase in [FarmCarry.Phase.RUN, FarmCarry.Phase.PUT, FarmCarry.Phase.SHUT])
+	return is_crawling() or is_checking() or (visit != null and visit.is_listening()) or (carry != null and carry.phase in [FarmCarry.Phase.RUN, FarmCarry.Phase.PUT, FarmCarry.Phase.SHUT])
 
 
 func _run_errand(delta: float) -> void:
@@ -672,6 +736,8 @@ func _think(candidates: Array[Dictionary], delta: float) -> void:
 func _look_round(delta: float) -> void:
 	if _places.is_empty():
 		_places = _places_near(_last_known)
+	if _flat_distance(_last_known) <= 1.6 and _begin_visit(_taken_place_at(_last_known), false):
+		return
 	if _looking_for > 0.0 and _flat_distance(_last_known) <= 1.6:
 		_looking_for -= delta
 		rotation.y += SEARCH_TURN_SPEED * 1.6 * delta * (1.0 if _places.size() % 2 == 0 else -1.0)
@@ -693,8 +759,8 @@ func _places_near(at: Vector3) -> Array[Vector3]:
 		if point.global_position.distance_to(at) < LOOK_WITHIN:
 			near.append(point.global_position)
 	for node: Node in get_tree().get_nodes_in_group(&"hide_spots"):
-		var spot: Node3D = node as Node3D
-		if spot.global_position.distance_to(at) < LOOK_WITHIN * 0.6:
+		var spot: HideSpot = node as HideSpot
+		if spot.global_position.distance_to(at) < LOOK_WITHIN * 0.6 and not _lets_be(spot):
 			near.append(spot.global_position + spot.global_basis.z * -1.2)
 	for index: int in range(near.size() - 1, 0, -1):
 		var other: int = _rng.randi() % (index + 1)
@@ -724,6 +790,153 @@ func _pick_patrol_goal() -> void:
 			near.append(point.global_position)
 	if not near.is_empty():
 		_goal = near[_rng.randi() % near.size()]
+
+
+# ---- before a hiding place -----------------------------------------------------------------------------------
+
+## Whom he saw go in he always goes for; a sound from inside is a matter of luck, as before.
+func _consider_checks() -> void:
+	for node: Node in get_tree().get_nodes_in_group(&"hide_spots"):
+		var spot: HideSpot = node as HideSpot
+		if _flat_distance(spot.global_position) <= CHECK_REACH and _saw_go_into(spot) and _begin_visit(spot, true):
+			return
+	super._consider_checks()
+
+
+func _saw_go_into(spot: HideSpot) -> bool:
+	for peer: int in spot.occupants:
+		var player: Player = _player_of(peer)
+		if player != null and player.hiding.is_hidden() and player.hiding.was_seen_by(get_instance_id()):
+			return true
+	return false
+
+
+## The hiding place with somebody in it that this point lies in front of, or null.
+func _taken_place_at(at: Vector3) -> HideSpot:
+	for node: Node in get_tree().get_nodes_in_group(&"hide_spots"):
+		var spot: HideSpot = node as HideSpot
+		if not spot.occupants.is_empty() and not _lets_be(spot) and spot.exit_position().distance_to(at) <= PLACE_NEAR:
+			return spot
+	return null
+
+
+func _lets_be(spot: HideSpot) -> bool:
+	return _let_be.has(spot) and _clock - _let_be[spot] < LETS_BE_SECONDS
+
+
+## Host: he goes and stands before this place. False when he cannot, or there is nobody in it.
+func _begin_visit(spot: HideSpot, saw_them: bool) -> bool:
+	if spot == null or spot.occupants.is_empty() or not checks_enabled or not HidingRules.reachable_by(spot.kind, true) or visit != null:
+		return false
+	if _has_navigation() and not can_get_to(spot.exit_position()):
+		return false
+	_check_spot = spot
+	if saw_them:
+		_player_of(spot.occupants[0]).hiding.mark_seen_by(get_instance_id())
+	_enter(State.CHECK_SPOT, HideVisit.COME_LIMIT)
+	return true
+
+
+func _set_out_for_a_visit() -> void:
+	visit = HideVisit.new(_check_spot, team, _saw_go_into(_check_spot))
+	visit.stepped.connect(_on_visit_step)
+	_stand_for = 0.0
+	_on_visit_step(visit.step, visit.left)
+
+
+func _on_visit_step(step: HideVisit.Step, seconds: float) -> void:
+	visit_show.tell(step, seconds, visit.spot)
+	if step == HideVisit.Step.OPEN and furniture() != null:
+		furniture().fling(visit.spot)
+
+
+func _end_visit() -> void:
+	visit = null
+	visit_show.tell(HideVisit.Step.NONE, 0.0, null)
+
+
+## Host, every tick at a hiding place or on the way to it.
+func _check(delta: float) -> void:
+	var place: HideSpot = visit.spot
+	if not is_instance_valid(place):
+		_enter(State.SEARCH, difficulty.search_seconds)
+		return
+	if place.occupants.is_empty() and visit.step != HideVisit.Step.LEAVE:
+		_they_got_out()
+		return
+	var stand: Vector3 = place.exit_position()
+	var is_there: bool = _flat_distance(stand) <= VISIT_AT or _is_held_up_before(stand, delta)
+	if visit.step == HideVisit.Step.COME and not is_there:
+		_walk_to(stand, chase_speed if visit.knows else trot_speed * speed_scale, delta)
+	else:
+		var off: Vector3 = (_feet_for(place, stand) - global_position) * Vector3(1.0, 0.0, 1.0)
+		velocity.x = off.x * SETTLES
+		velocity.z = off.z * SETTLES
+		_face((place.global_position - stand) * Vector3(1.0, 0.0, 1.0), delta, TURN_RUNNING)
+	var loudest: Player = _loudest_in(place)
+	var stamina: Stamina = loudest.get_node(^"%Stamina") as Stamina if loudest != null else null
+	visit.tick(
+		delta, is_there, loudest == null or loudest.hiding.holding_breath, stamina != null and stamina.is_exhausted,
+		stamina.breath_factor() if stamina != null else 1.0
+	)
+	visit_show.tell_doubt(visit.doubt, delta)
+	if visit.has_opened():
+		_catch(loudest, true)
+	elif visit.is_over():
+		_leave_the_place()
+
+
+## Where his feet go for his face to come before the gap: folded his head is a long way ahead of them.
+func _feet_for(place: HideSpot, stand: Vector3) -> Vector3:
+	if visit.step == HideVisit.Step.COME or visit.step == HideVisit.Step.OPEN:
+		return stand
+	var ahead: float = -rig().face().z
+	var out: Vector3 = -place.global_basis.z
+	return visit_show.face_place() + out * ahead
+
+
+## A table or a wall is where he would stand: near enough is near enough after a moment.
+func _is_held_up_before(stand: Vector3, delta: float) -> bool:
+	if _flat_distance(stand) > VISIT_NEAR:
+		_stand_for = 0.0
+		return false
+	_stand_for += delta
+	return _stand_for >= VISIT_SETTLES
+
+
+## Whoever breathes, if any of them does.
+func _loudest_in(place: HideSpot) -> Player:
+	var found: Player = null
+	for peer: int in place.occupants:
+		var player: Player = _player_of(peer)
+		if player != null and (found == null or not player.hiding.holding_breath):
+			found = player
+	return found
+
+
+## They climb out in front of him.
+func _they_got_out() -> void:
+	for player: Player in Graybox.players(get_tree()):
+		if visit.is_listening() and _flat_distance(player.global_position) <= FEELS and not _is_left_alone(player.get_multiplayer_authority()):
+			selector.current = player.get_multiplayer_authority()
+			_last_known = player.global_position
+			_enter(State.CHASE, 0.0)
+			return
+	_enter(State.SEARCH, difficulty.search_seconds)
+
+
+## Nobody in there, he thinks. He goes on, and not just round the corner.
+func _leave_the_place() -> void:
+	var place: HideSpot = visit.spot
+	var heard_out: bool = visit.round_number >= HideVisit.ROUNDS
+	_let_be[place] = _clock
+	for peer: int in place.occupants:
+		_rolled_at[peer] = _clock
+		_player_of(peer).hiding.has_cue = false
+	_enter(State.PATROL, 0.0)
+	_go_at_least(LEAVES_PLACE)
+	if heard_out and not place.occupants.is_empty():
+		visit_survived.emit(place)
 
 
 # ---- whom he gets --------------------------------------------------------------------------------------------
@@ -779,13 +992,20 @@ func let_go() -> void:
 	sight_meter = 0.0
 	selector.current = 0
 	_enter(State.PATROL, 0.0)
-	var far: Array[Vector3] = []
-	for point: Node3D in ZoneRoute.points(get_tree(), POINTS, zones):
-		if point.global_position.distance_to(from) >= LEAVES_CAGE:
-			far.append(point.global_position)
-	if far.is_empty():
+	if not _go_at_least(LEAVES_CAGE):
 		return
-	_goal = far[_rng.randi() % far.size()]
 	_hurry_until = _clock + RUNS_OFF_SECONDS
 	_deaf_until = _clock + DEAF_SECONDS
 	_deaf_at = from
+
+
+## Host: his round goes on at a place this far from here. False when there is none.
+func _go_at_least(metres: float) -> bool:
+	var far: Array[Vector3] = []
+	for point: Node3D in ZoneRoute.points(get_tree(), POINTS, zones):
+		if point.global_position.distance_to(global_position) >= metres:
+			far.append(point.global_position)
+	if far.is_empty():
+		return false
+	_goal = far[_rng.randi() % far.size()]
+	return true

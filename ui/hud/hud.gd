@@ -94,7 +94,8 @@ func _process(delta: float) -> void:
 	if _stamina != null:
 		# Only a winded player's view darkens (7 s of non-stop sprint), like the breathing.
 		var tired: float = clampf(1.0 - _stamina.value / Stamina.MAXIMUM / DARKEN_BELOW, 0.0, 1.0) if _stamina.is_winded else 0.0
-		(_darkness.material as ShaderMaterial).set_shader_parameter(&"strength", tired * DARKEN_STRENGTH)
+		var strain: float = _player.hiding.strain if _player != null else 0.0
+		(_darkness.material as ShaderMaterial).set_shader_parameter(&"strength", maxf(tired * DARKEN_STRENGTH, strain))
 
 
 ## A card at the top of the screen (`HudNotice`): "objective updated" or a hint. Both are translation keys.

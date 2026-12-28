@@ -134,7 +134,9 @@ func _process(delta: float) -> void:
 	_update_screen(throb)
 	_update_camera(player)
 	_update_bar(director != null and director.own_active and player != null and not player.is_dead, throb, director != null and director.own_shielded)
-	_update_heart(throb)
+	# Before a hiding place the heart is beaten elsewhere (`VisitShow`).
+	if player == null or not player.hiding.is_listened_to:
+		_update_heart(throb)
 
 
 ## How strong the heartbeat is right now, 0..1 (tests and captures wait for a beat).

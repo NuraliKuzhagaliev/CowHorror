@@ -9,6 +9,8 @@ const FOLDER: String = "res://assets/audio/sfx/farmer/%s.ogg"
 const MOUTH: float = 2.75
 ## How far each thing is heard (metres), and its level (dB).
 const WHISTLE: Vector2 = Vector2(75.0, 0.0)
+## In the same room it is no louder than some ten metres away: one hears that he is there, not how near.
+const WHISTLE_NEAR_DB: float = -6.0
 const TALK: Vector2 = Vector2(38.0, 0.0)
 const ROAR: Vector2 = Vector2(110.0, 6.0)
 const SCREAM: Vector2 = Vector2(110.0, 11.0)
@@ -18,6 +20,9 @@ const PRESENCE: Vector2 = Vector2(30.0, -2.0)
 ## While he kills the drone goes down by this much (dB) under the choking.
 const PRESENCE_HUSH: float = -14.0
 const HUSH_PER_SECOND: float = 20.0
+## At a hiding place there is only his breath; while he holds it, nothing at all.
+const PRESENCE_VISIT: float = -10.0
+const PRESENCE_LISTENS: float = -30.0
 const STEP_WALK: Vector2 = Vector2(26.0, -5.0)
 const STEP_RUN: Vector2 = Vector2(60.0, 4.0)
 const SQUEAK: Vector2 = Vector2(16.0, -6.0)
@@ -30,6 +35,19 @@ const LAMP_REACH: float = 13.0
 ## On all fours underground: nails and cloth over the clay, and a breath that is heard round the bend.
 const SCRATCH: Vector2 = Vector2(28.0, 0.0)
 const BREATH_LOW: Vector2 = Vector2(26.0, 4.0)
+## Before a hiding place: every breath of his is meant for whoever is in there, a room away it is hardly heard.
+const BREATH_NEAR: Vector2 = Vector2(18.0, 2.0)
+const CATCH_NEAR: Vector2 = Vector2(12.0, 0.0)
+const HAND_NEAR: Vector2 = Vector2(14.0, 1.0)
+const FLING_NEAR: Vector2 = Vector2(40.0, 4.0)
+const BOARD_NEAR: Vector2 = Vector2(16.0, -1.0)
+const SILENT_DB: float = -60.0
+const LUNGS_FADE: float = 90.0
+## Sound -> how many takes of it there are (files are <sound>_1 ... <sound>_N, tools/farmer/make_him_sounds.py).
+const TAKES: Dictionary[String, int] = {
+	"breath_out": 3, "breath_stop": 2, "hand_wood": 2, "door_fling": 1, "board_creak": 3, "sniffing": 2, "grunt_low": 2,
+	"chop": 3, "bucket_pour": 1, "bed_springs": 1, "chalk": 3, "cough_bent": 1, "sit_groan": 1,
+}
 
 var farmer: FarmsteadFarmer
 ## Every sound he started, by name (tests read it).
@@ -50,11 +68,14 @@ var _last_step: int = 0
 var _lamps: Dictionary[Light3D, float] = {}
 var _clock: float = 0.0
 var _is_low: bool = false
+var _lungs_db: float = BREATH_CALM.y
+var _last_take: Dictionary[String, int] = {}
 
 
 func _ready() -> void:
 	_tune = _speaker(WHISTLE, MOUTH)
 	_tune.stream = FarmsteadFarmer.WHISTLE
+	_tune.max_db = WHISTLE_NEAR_DB
 	_mouth = _speaker(TALK, MOUTH)
 	_lungs = _speaker(BREATH_CALM, MOUTH)
 	_drone = _speaker(PRESENCE, 1.5)
@@ -71,7 +92,10 @@ func _process(delta: float) -> void:
 	var there: bool = farmer.visible and farmer.is_active
 	_keep(_drone, there)
 	var kills: bool = farmer.carry != null and farmer.carry.is_choking()
-	_drone.volume_db = move_toward(_drone.volume_db, PRESENCE.y + (PRESENCE_HUSH if kills else 0.0), HUSH_PER_SECOND * delta)
+	var hush: float = PRESENCE_HUSH if kills else 0.0
+	if farmer.visit_show.is_hushed():
+		hush = PRESENCE_LISTENS if farmer.visit_show.step == HideVisit.Step.LISTEN else PRESENCE_VISIT
+	_drone.volume_db = move_toward(_drone.volume_db, PRESENCE.y + hush, (HUSH_PER_SECOND if hush > PRESENCE_LISTENS else LUNGS_FADE) * delta)
 	_keep(_lungs, there)
 	if not there:
 		_tune.stop()
@@ -82,6 +106,10 @@ func _process(delta: float) -> void:
 	var busy: bool = farmer.is_hunting()
 	# Killing he stands still: he does not pant as if he ran.
 	_breathe(busy and not kills)
+	# What he breathes at a hiding place is heard breath by breath.
+	_lungs.volume_db = move_toward(_lungs.volume_db, SILENT_DB if farmer.visit_show.is_hushed() else _lungs_db, LUNGS_FADE * delta)
+	_mouth.position = farmer.rig().face()
+	_lungs.position = _mouth.position
 	_flicker()
 	_tune_in -= delta
 	_throat_in -= delta
@@ -136,8 +164,42 @@ func scream() -> void:
 	_throat_in = 2.2
 
 
+## Every peer: he does something else at a hiding place (`VisitShow`).
+func visit(step: HideVisit.Step, spot: HideSpot, has_doors: bool) -> void:
+	var front: Vector3 = spot.exit_position()
+	match step:
+		HideVisit.Step.STOP:
+			if _ground(front) == &"wood":
+				_put(_thuds[0], _take("board_creak"), front, BOARD_NEAR, randf_range(0.9, 1.0))
+				heard.append("board_creak")
+		HideVisit.Step.OUT:
+			_say("breath_out", BREATH_NEAR)
+		HideVisit.Step.LISTEN:
+			_say("breath_stop", CATCH_NEAR)
+		HideVisit.Step.HAND:
+			_say("breath_out", BREATH_NEAR)
+			_put(_lantern, _take("hand_wood"), farmer.visit_show.hand_place(), HAND_NEAR, randf_range(0.92, 1.0))
+			heard.append("hand_wood")
+		HideVisit.Step.OPEN:
+			if has_doors:
+				_put(_lantern, _take("door_fling"), farmer.visit_show.hand_place(), FLING_NEAR, 1.0)
+				heard.append("door_fling")
+		HideVisit.Step.LEAVE:
+			_say("grunt_low", TALK)
+			_throat_in = MURMUR_EVERY.x
+
+
+## A take of a sound, not the one heard last time.
+func _take(sound: String) -> AudioStream:
+	if not TAKES.has(sound):
+		return load(FOLDER % sound) as AudioStream
+	var take: int = FootstepBank.pick(TAKES[sound], int(_last_take.get(sound, 0)), randf())
+	_last_take[sound] = take
+	return load(FOLDER % ("%s_%d" % [sound, take])) as AudioStream
+
+
 func _say(sound: String, how: Vector2) -> void:
-	_mouth.stream = load(FOLDER % sound) as AudioStream
+	_mouth.stream = _take(sound)
 	_mouth.volume_db = how.y
 	_mouth.max_distance = how.x
 	_mouth.pitch_scale = randf_range(0.94, 1.05)
@@ -154,6 +216,7 @@ func _breathe(busy: bool) -> void:
 	_is_low = low
 	_lungs.stream = wanted
 	_lungs.max_distance = how.x
+	_lungs_db = how.y
 	_lungs.volume_db = how.y
 	_lungs.play()
 
@@ -171,9 +234,7 @@ func _on_step(at: Vector3, running: float) -> void:
 	_put(_feet[index], FootstepBank.stream(_ground(at), _last_step), at, Vector2(how.x * 0.7, how.y - 2.0), randf_range(0.62, 0.72))
 	_put(_thuds[index], load(FOLDER % ("stomp_%d" % randi_range(1, 3))) as AudioStream, at, how, randf_range(0.85, 1.0))
 	if _steps % SQUEAK_EVERY == 0:
-		_lantern.stream = load(FOLDER % "squeak") as AudioStream
-		_lantern.pitch_scale = randf_range(0.85, 1.15)
-		_lantern.play()
+		_put(_lantern, load(FOLDER % "squeak") as AudioStream, farmer.to_global(farmer.rig().hand(GiantStride.RIGHT)), SQUEAK, randf_range(0.85, 1.15))
 
 
 func _scratch(at: Vector3, index: int) -> void:

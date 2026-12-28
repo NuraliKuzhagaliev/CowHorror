@@ -49,6 +49,11 @@ var cue_habit: bool = false
 var cue_seen_by: Dictionary[int, bool] = {}
 ## A noise cue that faded: the farmer may still check it once his escalation allows (GDD 9.3).
 var weak_cue: bool = false
+## The own player's: somebody stands before the place and listens (`VisitShow`), how sure he is that one breathes in here
+## (0 to 1), and how dark it gets at the edges of the view.
+var is_listened_to: bool = false
+var doubt: float = 0.0
+var strain: float = 0.0
 
 var _tween: Tween
 var _enter_left: float = 0.0
