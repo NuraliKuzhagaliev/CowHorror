@@ -128,10 +128,14 @@ func _shop_and_pay(ride: RiversideStory) -> void:
 	# Once the menu is up the keys are the menu's: a stuck bot's jump would press Pay.
 	await bot.go(_world([Vector3(1576.9, 9.2, -103.3), Vector3(1579.9, 9.2, -103.2), AzsShop.COUNTER_SPOT]), 0.6, false, func() -> bool: return is_instance_valid(shop.menu))
 	await bot.wait_for(func() -> bool: return is_instance_valid(shop.menu), 5.0, "the till's menu")
-	await bot.wait(0.4)
+	bot.look_at_point(shop.to_global(CounterShow.FIRST))
+	await bot.wait(0.8)
 	bot.shot("till_menu")
 	if is_instance_valid(shop.menu):
 		(shop.menu.find_child("Pay", true, false) as Button).pressed.emit()
+	for index: int in 4:
+		await bot.wait(0.45)
+		bot.shot("rung_up_%d" % index)
 	await bot.wait_for(func() -> bool: return ride.phase >= RiversideStory.Phase.PAID, 5.0, "PAID")
 	bot.log_("purse %d, menu open %s" % [shop.ledger.purse, is_instance_valid(shop.menu)])
 

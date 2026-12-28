@@ -13,6 +13,7 @@ const PAPER: Color = Color(0.86, 0.82, 0.72)
 const DIM: Color = Color(0.62, 0.58, 0.5)
 const WARN: Color = Color(0.9, 0.42, 0.3)
 const BACK: Color = Color(0.06, 0.055, 0.05, 0.9)
+const MARGIN: float = 40.0
 
 var _shop: AzsShop
 var _player: Player
@@ -73,11 +74,14 @@ func _build() -> void:
 	box.set_border_width_all(2)
 	box.set_content_margin_all(22.0)
 	panel.add_theme_stylebox_override(&"panel", box)
-	panel.anchor_left = 0.5
-	panel.anchor_right = 0.5
+	# At the side: what the team has taken lies on the counter in the middle of the view (CounterShow).
+	panel.anchor_left = 1.0
+	panel.anchor_right = 1.0
 	panel.anchor_top = 0.5
 	panel.anchor_bottom = 0.5
-	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.offset_left = -MARGIN
+	panel.offset_right = -MARGIN
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	panel.custom_minimum_size = Vector2(560.0, 0.0)
 	add_child(panel)
