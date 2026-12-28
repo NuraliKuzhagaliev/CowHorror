@@ -151,6 +151,11 @@ func test_5_the_bill_is_paid_and_the_way_is_free() -> void:
 	var spot: Vector3 = AzsShop.COUNTER_SPOT
 	_stand(spot.x, spot.z)
 	assert_true(await _until(func() -> bool: return is_instance_valid(_shop.menu), 1.0), "the till's menu opens")
+	var on_the_bill: int = 0
+	for count: int in _shop.ledger.unpaid():
+		on_the_bill += count
+	var laid: Array = _shop.counter.get(&"_laid")
+	assert_true(await _until(func() -> bool: return laid.size() == on_the_bill, 3.0), "what they owe lies on the counter")
 	_shop.request_put_back(ShopGoods.ALL.find(ShopGoods.Good.TAPE))
 	assert_eq(_shop.ledger.bill(), 200, "the tape stays")
 	_shop.request_pay()
@@ -159,6 +164,9 @@ func test_5_the_bill_is_paid_and_the_way_is_free() -> void:
 	assert_false(_story.shop_door.is_locked)
 	await wait_physics_frames(3)
 	assert_false(is_instance_valid(_shop.menu), "nothing left to pay")
+	assert_eq(laid.size(), on_the_bill, "he rings it up piece by piece")
+	assert_true(await _until(func() -> bool: return laid.is_empty(), CounterShow.seconds_for(on_the_bill) + 1.0), "and they have it back")
+	assert_lt(CounterShow.seconds_for(24), 5.0, "a long bill holds nobody up")
 	assert_true(await _until(func() -> bool: return _story.phase == RiversideStory.Phase.TO_DOOR, 20.0), "Arman goes to the toilet")
 	_stand(1577.0, -94.5)
 	await wait_seconds(0.8)

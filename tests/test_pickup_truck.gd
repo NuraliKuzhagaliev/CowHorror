@@ -269,6 +269,23 @@ func test_the_wheel_and_the_left_elbow_stay_inside_the_glass() -> void:
 		Input.action_release(key)
 
 
+## The right hand goes to the key while the engine is being started, and back to the wheel.
+func test_a_hand_turns_the_key() -> void:
+	await _get_in(Vector3(-1.9, 0.1, -0.2), 1)
+	await wait_seconds(0.6)
+	_truck.set_physics_process(false)
+	var pose: InteractionPose = (_player.get_node(^"%Animator") as CharacterAnimator).pose_modifier()
+	var hand: Callable = func() -> Vector3: return pose.get_skeleton().global_transform * pose.rig.to_skeleton(pose.hand_position[RigMeasure.RIGHT])
+	var on_the_wheel: float = (hand.call() as Vector3).distance_to(_truck.body.key_place())
+	_truck.engine = Vehicle.EngineState.CRANKING
+	await wait_seconds(0.5)
+	assert_lt((hand.call() as Vector3).distance_to(_truck.body.key_place()), 0.16, "at the key")
+	assert_gt(on_the_wheel, 0.2)
+	_truck.engine = Vehicle.EngineState.RUNNING
+	await wait_seconds(0.5)
+	assert_almost_eq((hand.call() as Vector3).distance_to(_truck.body.key_place()), on_the_wheel, 0.05, "back at the wheel")
+
+
 func test_the_hands_of_the_driver_stay_on_the_wheel() -> void:
 	for character: int in [0, 1]:
 		await _get_in(Vector3(-1.9, 0.1, -0.2), character)

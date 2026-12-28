@@ -433,6 +433,67 @@ func test_the_key_comes_off_only_from_behind_and_only_when_he_is_busy() -> void:
 	assert_eq(_level.parts["pickup_keys"].holder_id, 1)
 
 
+## It takes a moment with the breath held; he turns, and the hand comes back with nothing.
+func test_the_key_is_worked_loose_and_not_if_he_turns() -> void:
+	await _at(FarmsteadStory.Phase.KEY)
+	_story.set_physics_process(false)
+	_farmer.set_physics_process(false)
+	_farmer._errand = _farmer.global_position
+	_player.set_physics_process(false)
+	_player.global_position = _farmer.global_transform * Vector3(0.0, 0.1, 1.2)
+	var use: Interactable = _under.belt.get_node(_under.belt.get_path_to(_farmer.get_node(^"RingTouch/Interactable"))) as Interactable
+	assert_true(use.is_breathless)
+	use.set_holding(_player, true)
+	await wait_seconds(UndergroundRules.KEY_SECONDS * 0.5)
+	assert_eq(_under.belt.at, UndergroundRules.KeyAt.BELT, "not at once")
+	assert_gt(use.progress, 0.2)
+	_farmer.rotation.y += PI
+	await wait_seconds(UndergroundRules.KEY_SECONDS)
+	assert_eq(_under.belt.at, UndergroundRules.KeyAt.BELT, "he has turned round")
+	assert_true(use.holders().is_empty())
+	assert_almost_eq(use.progress, 0.0, 0.01, "nothing of it is left")
+	_farmer.rotation.y -= PI
+	use.set_holding(_player, true)
+	await wait_seconds(UndergroundRules.KEY_SECONDS + 0.2)
+	assert_eq(_under.belt.at, UndergroundRules.KeyAt.TAKEN)
+	assert_eq(_level.parts["pickup_keys"].holder_id, 1)
+
+
+## On the artist's nail, not on a shelf; and there again when a checkpoint puts them back.
+func test_the_keys_hang_on_their_nail() -> void:
+	var keys: WorldItem = _level.parts["pickup_keys"]
+	var nail: Vector3 = keys.global_position
+	await wait_seconds(0.5)
+	assert_almost_eq(keys.global_position, nail, Vector3.ONE * 0.001, "they do not fall")
+	var saved: Dictionary = keys.get_state()
+	_player.inventory.pick_up(keys)
+	assert_eq(keys.state, WorldItem.State.HELD)
+	keys.release(nail + Vector3(0.0, 0.3, 1.0), Vector3.ZERO)
+	await wait_seconds(0.5)
+	assert_lt(keys.global_position.y, nail.y, "elsewhere they fall like anything else")
+	keys.set_state(saved)
+	await wait_seconds(0.4)
+	assert_almost_eq(keys.global_position, nail, Vector3.ONE * 0.001)
+
+
+## Two carry one thing: the hands of both are under it, each at their end.
+func test_two_carry_one_thing_with_their_hands_on_it() -> void:
+	var battery: WorldItem = _level.parts["pickup_battery"]
+	var friend: Player = _friend(_player.global_position + Vector3(0.0, 0.0, -1.4))
+	friend.rotation.y = PI
+	_player.inventory.pick_up(battery)
+	battery._apply_helper(FRIEND)
+	for tick: int in 40:
+		friend.animator.update(Vector3.ZERO, false, PI, 0.0, 1.0 / 60.0)
+		await wait_physics_frames(1)
+	for bearer: Player in [_player, friend] as Array[Player]:
+		var ends: Array[Vector3] = battery.ends_for(-1.0 if bearer == _player else 1.0)
+		assert_lt(ends[0].distance_to(bearer.global_position), ends[0].distance_to((friend if bearer == _player else _player).global_position), "the near end")
+		var out: PoseTargets = bearer.animator.current_targets()
+		for side: int in 2:
+			assert_gt(out.arm_weight[side], 0.9, "%s: both hands are at it" % bearer.name)
+
+
 func test_the_key_stays_when_its_thief_dies() -> void:
 	await _at(FarmsteadStory.Phase.KEY)
 	_story.set_physics_process(false)

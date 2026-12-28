@@ -103,6 +103,8 @@ var _bears: float = 0.0
 var _borne: Array[Vector3] = []
 ## How far the driver's right hand is at the ignition key, and where that is (world).
 const KEY_SECONDS: float = 0.28
+const KEY_SHOULDER: float = 0.16
+const KEY_LEAN: float = 0.12
 var _at_key: float = 0.0
 var _key_place: Vector3 = Vector3.ZERO
 var _clip_ride: bool = false
@@ -463,7 +465,7 @@ func _plan_ride_hands(ctx: InteractionContext, out: PoseTargets, delta: float) -
 			ride = _plan_car_driver(delta)
 		_:
 			return
-	_reach_for_the_key(ride, delta)
+	_reach_for_the_key(ride, out, delta)
 	# The baked clip sits up straight; the trunk leans on top of it as far as the planner leans a rider to reach.
 	if not _clip_ride:
 		out.lean_pitch += minf(ride.hips_pitch + ride.spine_pitch, CLIP_RIDER_LEAN) * _ride_hands
@@ -501,7 +503,7 @@ func _plan_bearing(ctx: InteractionContext, out: PoseTargets, delta: float) -> v
 
 
 ## The driver's right hand goes from the wheel to the key and turns it.
-func _reach_for_the_key(ride: PoseTargets, delta: float) -> void:
+func _reach_for_the_key(ride: PoseTargets, out: PoseTargets, delta: float) -> void:
 	var key: Vector3 = _vehicle.key_in_hand() if mode_for(_vehicle, _seat) == Mode.CAR_DRIVER else Vector3.INF
 	_at_key = move_toward(_at_key, 1.0 if key.is_finite() else 0.0, delta / KEY_SECONDS)
 	if key.is_finite():
@@ -512,6 +514,10 @@ func _reach_for_the_key(ride: PoseTargets, delta: float) -> void:
 	PosePlanner.take(rig, rig.world_to_canon(_skeleton) * _key_place, PosePlanner.HELD_AT, there)
 	var right: int = RigMeasure.RIGHT
 	var share: float = smoothstep(0.0, 1.0, _at_key)
+	# The dashboard is further off than the wheel: the shoulder goes there too.
+	out.shoulder_shift[right] = KEY_SHOULDER * share
+	if not is_own:
+		out.lean_pitch += KEY_LEAN * share
 	ride.arm_target[right] = ride.arm_target[right].lerp(there.arm_target[right], share)
 	ride.hand_normal[right] = ride.hand_normal[right].slerp(there.hand_normal[right], share).normalized()
 	ride.hand_thumb[right] = ride.hand_thumb[right].slerp(there.hand_thumb[right], share).normalized()

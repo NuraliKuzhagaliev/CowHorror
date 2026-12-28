@@ -245,6 +245,8 @@ func test_the_first_phone_finds_no_signal() -> void:
 	_story.loss.skip_to_end()
 	_story._on_camera_taken(player)
 	assert_eq(_story.phase, SteppeStory.Phase.GATHER)
+	assert_eq(_story.clues.item.holder_id, 1, "it is out of the grass and in the hand of whoever took it")
+	assert_false(_story.loss.camcorder.visible, "and not in the grass as well")
 	while _story.phase == SteppeStory.Phase.GATHER:
 		_tick(STEP)
 	assert_eq(_story.phase, SteppeStory.Phase.PHONE, "no scene in a test: the tape is over at once")
