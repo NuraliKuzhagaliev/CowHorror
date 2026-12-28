@@ -62,6 +62,8 @@ var _riding: bool = false
 ## The vehicle's low-passed height while riding a bike; INF while not riding.
 var _ride_height: float = INF
 var _roll_now: float = 0.0
+## A heavy thing in the hands (HandFeel).
+var _load: LoadFeel = LoadFeel.new()
 
 
 func _process(delta: float) -> void:
@@ -72,6 +74,9 @@ func _process(delta: float) -> void:
 	var is_swaying: bool = stamina.is_exhausted and Settings.camera_shake > 0.0
 	rotation.z = sin(_sway_time * SWAY_SPEED) * SWAY_ROLL if is_swaying else 0.0
 	rotation.z += _ride_roll(delta)
+	_load.step(player, _bob_phase, delta)
+	v_offset += _load.dip
+	rotation.z += _load.roll
 	_update_ride(delta)
 
 
@@ -83,6 +88,11 @@ func add_trauma(amount: float) -> void:
 ## As long as something shakes the ground or the air (said again every frame): it trembles at least so much.
 func hold_trauma(level: float) -> void:
 	_trauma = maxf(_trauma, clampf(level, 0.0, 1.0))
+
+
+## The knees give under what the hands have just lifted (metres).
+func nod(metres: float) -> void:
+	_load.nod(metres)
 
 
 func _update_bob(delta: float) -> void:

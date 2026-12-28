@@ -259,6 +259,7 @@ func setup(model: Node3D, is_own: bool) -> void:
 	_hands.is_own = is_own
 	if is_own:
 		_hands.sway = HandSway.new()
+		_hands.lifted.connect(HandFeel.lifted.bind(get_parent() as Player))
 	_driver.is_own = is_own
 	_feet = FootPlanter.new()
 	_feet.name = "FootPlanter"
@@ -421,6 +422,11 @@ func is_taking(item: WorldItem) -> bool:
 	return item == _taking
 
 
+## The hand is still at the place it went to, and has not begun to come back.
+func is_out_there() -> bool:
+	return _driver.hand_weight() > HeldHands.LIFTS_OFF
+
+
 ## Every peer: an item that lay at `lay` belongs to this body from now on. The hand that goes for it (the gesture) finds it
 ## there and brings it.
 ## `has_it`: the hand is at it already (it has just worked it loose), so it is in it from this moment.
@@ -453,6 +459,8 @@ func eat(way: MouthPose.Way) -> void:
 func stop_eating() -> void:
 	if _meal >= 0.0 and _meal < MouthPose.DONE[_meal_way]:
 		_meal = -1.0
+		# Nothing of it is used up before the last gulp.
+		ItemInside.fill(_hands.item, 1.0)
 
 
 ## Every peer, each frame it lasts: what the hands hold is brought to `place` in the world, `share` of the way (0 to 1).
@@ -460,6 +468,16 @@ func offer(place: Transform3D, share: float) -> void:
 	_hands.offer = place
 	_offer_wanted = share
 	_offered_for = OFFER_LASTS
+
+
+## Every peer: a blow through what the right hand holds (world, metres a second).
+func jolt(push: Vector3) -> void:
+	_hands.heft.kick(push)
+
+
+## Own body: what is looked over lies on the hand (`under`: HeldHands.study).
+func study(under: Callable) -> void:
+	_hands.study = under
 
 
 ## Every peer, each frame it lasts: this body bears one end of a thing, its hands (left, right) under it there (world).
@@ -481,7 +499,7 @@ func lay_by() -> void:
 
 ## The turn of the hands behind the view, for the beam to go with the lamp (radians about the axes of the view).
 func sway_turn() -> Vector3:
-	return _hands.sway.turn if _hands.sway != null else Vector3.ZERO
+	return _hands.light_turn()
 
 
 ## Where a thing on a strap hangs in the world: at the hip, a hand's width before it, moving with the trunk.
@@ -568,6 +586,7 @@ func update(
 		if hiding:
 			offset = OWN_HIDING_OFFSET[hide_pose]
 		_offset_now = _offset_now.move_toward(offset + Vector3.FORWARD * own_ahead, OFFSET_SPEED * delta)
+		_hands.behind = maxf(_offset_now.z + own_ahead - OWN_HOLDING_OFFSET.z, 0.0)
 	var parent: Node3D = _model.get_parent() as Node3D
 	var slide: Vector3 = parent.global_basis.inverse() * ride_slide() if parent != null else Vector3.ZERO
 	# Reaching for something a little too far, the body goes ahead with the hand.
@@ -720,6 +739,7 @@ func _update_hands(delta: float) -> void:
 	_hands.lift = camera_lift
 	_hands.phone_lift = phone_lift if _phone != null else 0.0
 	_hands.fear = fear
+	_hands.reaching = _driver.hand_weight() if _driver.gesture_side() == RigMeasure.RIGHT else 0.0
 	if _phone != null:
 		_phone.set_lamp(phone_lamp)
 	_hands.shake = move_toward(_hands.shake, 1.0 if light_shaken else 0.0, delta * SHAKE_SPEED)
@@ -807,8 +827,10 @@ func _eat_on(delta: float) -> void:
 	if _meal < 0.0:
 		_hands.at_mouth = move_toward(_hands.at_mouth, 0.0, delta / MouthPose.DOWN)
 		return
-	for bite: float in MouthPose.BITES[_meal_way]:
+	var bites: Array = MouthPose.BITES[_meal_way]
+	for bite: float in bites:
 		if _meal < bite and _meal + delta >= bite:
+			ItemInside.fill(_hands.item, ItemInside.left_after(bites.find(bite) + 1, bites.size()))
 			ItemSounds.play(get_parent() as Node3D, "drink_gulp" if _meal_way == MouthPose.Way.DRINK else "eat_bite", -8.0, 8.0)
 	_meal += delta
 	_hands.at_mouth = MouthPose.amount(_meal_way, _meal)
@@ -837,7 +859,8 @@ func _rustle(side: int, delta: float) -> void:
 func _draw_as_own() -> void:
 	var height: float = float(get_window().size.y) if is_inside_tree() else 0.0
 	phone_angle = PhonePose.angle_at(_hands.phone_lift, _view_angle(), PhonePose.angle_for(height)) if _hands.phone_lift > 0.0 else 0.0
-	var near: float = lerpf(HeldLook.near_for(_hands.item), 1.0, _driver.hand_weight())
+	# At its real depth while it goes out there, and under what is looked over, which is drawn at its own.
+	var near: float = lerpf(HeldLook.near_for(_hands.item), 1.0, maxf(_driver.hand_weight(), _hands.study_share()))
 	_drawn_for += 1
 	if _drawn.is_equal_approx(Vector2(phone_angle, near)) and _drawn_for < LOOK_AGAIN:
 		return

@@ -87,6 +87,11 @@ func _process(delta: float) -> void:
 		_gasp.stop()
 
 
+## The breath that was held over a heavy lift is let out.
+func let_out() -> void:
+	_held_out = LETS_OUT
+
+
 ## The streams follow the character (it can be picked after this node is ready).
 func _pick_voice() -> void:
 	var body: Node = get_parent()

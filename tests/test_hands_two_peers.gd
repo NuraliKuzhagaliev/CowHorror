@@ -206,6 +206,35 @@ func test_a_guest_puts_the_flashlight_down_and_no_screen_shows_two() -> void:
 	pass_test("the hand is empty everywhere")
 
 
+func test_a_guest_lays_the_bottle_down_where_they_look_and_it_stands_there_on_both_screens() -> void:
+	_bottle(_host).take(_player(_host, _client_id))
+	var guest: Player = _player(_client, _client_id)
+	guest.set_pitch(-1.0)
+	await wait_seconds(0.8)
+	guest.inventory.put_down()
+	assert_true(guest.inventory.is_laying(), "the own hand does not wait for the host")
+	var place: Vector3 = guest.inventory._laying_at.origin
+	await wait_seconds(0.2)
+	assert_true(_player(_host, _client_id).inventory.is_laying(), "the host sees the hand go there")
+	await wait_seconds(1.2)
+	for side: SubViewport in [_host, _client]:
+		assert_eq(_bottle(side).state, WorldItem.State.IN_WORLD)
+		assert_lt(_bottle(side).global_position.distance_to(place), 0.03, String(side.name))
+	assert_false(guest.inventory.is_laying())
+
+
+func test_a_guest_cannot_lay_a_thing_through_the_world() -> void:
+	_bottle(_host).take(_player(_host, _client_id))
+	await wait_seconds(0.8)
+	var guest: Player = _player(_client, _client_id)
+	var far: Transform3D = Transform3D(Basis.IDENTITY, guest.global_position + Vector3(0.0, 0.2, -5.0))
+	guest.inventory._lay(_bottle(_client), far)
+	guest.inventory._request_lay.rpc_id(1, far)
+	await wait_seconds(0.8)
+	assert_eq(_bottle(_host).state, WorldItem.State.HELD, "five metres away: the host does not believe it")
+	assert_false(guest.inventory.is_laying(), "and the hand comes back")
+
+
 func test_a_throw_swings_the_arm_then_leaves_the_hand_along_the_look() -> void:
 	await _hold_and_look_up()
 	var host_copy: Player = _player(_host, _client_id)

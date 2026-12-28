@@ -272,6 +272,11 @@ func _flat_distance(point: Vector3) -> float:
 	return super._flat_distance(point) + maxf(absf(point.y - global_position.y) - FLOOR_APART, 0.0) * 8.0
 
 
+## Walking about his house he opens doors by hand: a door that is thrown open means that he hunts.
+func _opens_by_hand() -> bool:
+	return not is_hunting()
+
+
 ## The navigation knows nothing of the leaf of an open door: he pushes past it.
 func _handle_doors() -> void:
 	super._handle_doors()

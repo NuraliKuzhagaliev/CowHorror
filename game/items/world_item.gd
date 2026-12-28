@@ -617,7 +617,11 @@ func _leave_an_empty() -> void:
 	var world: Node = ThrownAway.world_of(drinker)
 	if world != null:
 		var view: Basis = drinker.view_transform().basis
-		ThrownAway.toss(world, data.model, global_transform, view.x - view.z * 0.5, "can_drop")
+		var empty: ThrownAway = ThrownAway.toss(world, data.model, global_transform, view.x - view.z * 0.5, "can_drop")
+		var drop: Liquid = ItemInside.liquid_in(empty)
+		if drop != null:
+			drop.level = 0.0
+			drop.wanted = 0.0
 
 
 func _leave_hands() -> void:

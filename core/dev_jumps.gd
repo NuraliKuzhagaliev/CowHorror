@@ -80,7 +80,7 @@ static func _forest() -> Array[Dictionary]:
 static func _with_parts(save: Dictionary, count: int) -> Dictionary:
 	var steps: Array = FARM_PARTS.slice(0, count)
 	if steps.has(FarmsteadRules.Step.JACK_DOWN):
-		steps.append_array([FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.WHEEL_ON])
+		steps.append_array([FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.NUTS, FarmsteadRules.Step.WHEEL_ON])
 	(save["world"] as Dictionary)["Pickup"] = {"covered": false, "steps": steps}
 	return save
 

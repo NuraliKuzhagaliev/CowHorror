@@ -7,9 +7,13 @@ const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 const CELL: Vector2i = Vector2i(384, 216)
 const PAIRS: int = 8
+## The side of the bedroom door one stands on: 1 before its +Z.
+const EASED_FROM: float = 1.0
 
 var _level: Node3D
 var _player: Player
+## What the eyes turn to in the second half of the film.
+var _looks_after: Vector3 = Vector3.INF
 
 
 func _ready() -> void:
@@ -42,6 +46,19 @@ func _stage(called: String) -> Array:
 			under.set_physics_process(false)
 			under._apply_stage(UndergroundRules.Stage.OPEN, true)
 			return [Vector3(79.35, -2.95, -88.5), (under.get(&"_pry") as RepairPoint).interactable().grip, 5.1, 6.2]
+		"spanner", "nuts":
+			var jacked: PickupTruck = _level.pickup.vehicle as PickupTruck
+			_level.pickup._apply_all(false, [FarmsteadRules.Step.JACK_UP])
+			var tool_item: WorldItem = _level.parts[FarmPickup.SPANNER] as WorldItem
+			var by: Vector3 = jacked.global_transform * Vector3(2.05, 0.1, 2.0)
+			await _wait(20)
+			print("SPANNER ", tool_item.global_position, " truck ", jacked.global_position)
+			if called == "spanner":
+				return [jacked.global_transform * Vector3(2.3, 0.1, 2.75), tool_item, 0.0, 2.0]
+			_player.global_position = by
+			_player.inventory.pick_up(tool_item)
+			await _wait(20)
+			return [by, _level.pickup._points[FarmsteadRules.Step.NUTS].get_child(0), 7.9, 8.2]
 		"keys":
 			var ring: WorldItem = _level.parts["pickup_keys"] as WorldItem
 			return [Vector3(64.75, 3.65, -40.45), ring.get_node(^"Shape"), 0.0, 1.2]
@@ -91,6 +108,20 @@ func _stage(called: String) -> Array:
 			await _wait(240)
 			print("SEATS ", truck.occupants, " key ", truck.body.key_place(), " me ", _player.global_position)
 			return [_player.global_position, truck.body.get(&"_key"), 1.7, 3.2]
+	if called == "ease":
+		# The bedroom door, held down for two seconds, and he stands behind it with his back to it.
+		var door: Door = _level.find_child("BedroomDoor", true, false) as Door
+		var grip: DoorHandle = door.find_child("HandleFront" if EASED_FROM > 0.0 else "HandleBack", true, false) as DoorHandle
+		var out: Vector3 = grip.global_basis.z.normalized()
+		var behind: Vector3 = door.global_transform * Vector3(0.75, 0.0, 0.0) - out * 2.2
+		var him: FarmsteadFarmer = _level.hunters.farmer as FarmsteadFarmer
+		him.activate(Vector3(behind.x, _floor_under(behind + Vector3.UP), behind.z))
+		him.set_physics_process(false)
+		him.rotation.y = atan2(out.x, out.z)
+		var stand: Vector3 = door.global_transform * Vector3(0.62, 0.0, 0.0) + out * 0.8
+		_looks_after = him.global_position + Vector3.UP * 1.5
+		print("DOOR cries at ", rad_to_deg(door.easing.cry_at()), " he is at ", him.global_position, " free ", door.easing.is_held())
+		return [Vector3(stand.x, _floor_under(stand + Vector3.UP), stand.z), grip, 1.9, 2.4]
 	if called.begins_with("hide_"):
 		var spot: HideSpot = _level.get_node(NodePath(called.to_pascal_case())) as HideSpot
 		return [spot.exit_position(), spot, 0.0, 1.5]
@@ -184,6 +215,10 @@ func _film(path: String, called: String) -> void:
 	for frame: int in every * PAIRS:
 		if frame == maxi(roundi(float(plan[2]) * 30.0), 2):
 			_key(false)
+		if _looks_after.is_finite() and frame > every * PAIRS / 3:
+			var way: Vector3 = _looks_after - own.global_position
+			_player.rotation.y = lerp_angle(_player.rotation.y, atan2(-way.x, -way.z), 0.12)
+			_player.set_pitch(lerpf(_player.get_pitch(), atan2(way.y, Vector2(way.x, way.z).length()), 0.12))
 		if frame % every == every / 2:
 			var at: int = frame / every
 			for view: int in 2:

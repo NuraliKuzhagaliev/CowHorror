@@ -97,6 +97,8 @@ var character: int = 0
 var input_locked: bool = false
 ## A scene holds the player where they stand: no step, no jump, nothing used, but they look round freely (BridgeIntro).
 var feet_locked: bool = false
+## A hand on a door that is eased open has the feet too: they go along with the handle (world, metres a second). INF: free.
+var door_step: Vector3 = Vector3.INF
 ## Caught: a spectator now, without a body that others can see or bump into.
 var is_dead: bool = false
 ## The vehicle this player sits in, and the seat, or null. Only the owner's peer sets them.
@@ -636,6 +638,8 @@ var _push_eye: float = 0.0
 ## On the knees at some low work the body leans in to it by so much (metres), so fast (metres a second).
 const LEAN_IN: float = 0.28
 const LEAN_SPEED: float = 1.4
+## How far ahead on the knees now: the Interactor brings the eyes nearer to work that is out of an arm's reach.
+var lean_ahead: float = LEAN_IN
 var _lean_in: float = 0.0
 ## The view turns to where a seat or a hiding place faces, it is not cut there: from this heading, for so long, beginning
 ## after a share of the time.
@@ -684,7 +688,7 @@ func _update_head() -> void:
 	# Walking a bike the eyes come forward over the handlebar, so they are not inside the own chest. Still well
 	# within the body's capsule, so no wall is nearer to them than before.
 	_push_eye = move_toward(_push_eye, BikePush.EYE_FORWARD if is_pushing() else 0.0, get_process_delta_time())
-	_lean_in = move_toward(_lean_in, LEAN_IN if _stance.kneels else 0.0, get_process_delta_time() * LEAN_SPEED)
+	_lean_in = move_toward(_lean_in, lean_ahead if _stance.kneels else 0.0, get_process_delta_time() * LEAN_SPEED)
 	animator.own_ahead = _lean_in
 	eyes -= global_basis.z * (_push_eye + _lean_in)
 	_head.global_position = eyes
@@ -715,6 +719,8 @@ func _wants_to_sprint(input: Vector2) -> bool:
 
 
 func _target_velocity(input: Vector2) -> Vector3:
+	if door_step.is_finite():
+		return door_step
 	if is_sprinting:
 		var direction: Vector3 = Vector3(input.x, 0.0, input.y).normalized()
 		return global_basis * direction * sprint_speed * inventory.speed_factor() * _stamina.haste_factor()

@@ -6,6 +6,8 @@ extends Node
 ## holding at the same time. The host measures the time, so nobody can shorten it.
 
 signal interacted(player: Player)
+## Host: a hand that keeps the button down on something that eases does this now (DoorEase.Way; 0: it lets go).
+signal eased(player: Player, way: int)
 signal progress_changed(value: float)
 ## Every peer: a hold has come to its end.
 signal finished
@@ -38,6 +40,17 @@ const DRAIN_FACTOR: float = 3.0
 ## Whoever does it holds their breath, and lets it out after.
 @export var is_breathless: bool = false
 
+## It is done with what the right hand holds (a spanner on a nut), which is brought there by whoever owns the work: the
+## other hand keeps out of it.
+@export var is_done_with_the_thing: bool = false
+
+## TAP only: with the button kept down it is moved slowly instead (an old door).
+var eases: bool = false
+## Every peer: it trembles under the hand.
+var trembles: bool = false
+## While `interact` runs: how long the hand has been on its way to it already (seconds).
+var head_start: float = 0.0
+
 ## What the hand takes it by; null: where the eyes meet it.
 var grip: DoorHandle
 ## What lights up when somebody looks at it; null: its body.
@@ -52,6 +65,12 @@ var _sent: float = 0.0
 
 func interact(player: Player) -> void:
 	interacted.emit(player)
+
+
+## Host only: a hand that keeps the button down on it.
+func ease_by(player: Player, way: int) -> void:
+	if eases:
+		eased.emit(player, way)
 
 
 func required_holders() -> int:

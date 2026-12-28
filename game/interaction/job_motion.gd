@@ -12,6 +12,11 @@ class Beat:
 	var sound: String
 	var volume_db: float
 	var pitch: float
+	## How far it is heard by whoever hunts (metres); below 0: as far as the job itself is.
+	var loud: float = -1.0
+
+## Every peer: this beat is heard now.
+signal heard(one: Beat)
 
 ## The host tells the share in steps; the picture goes there no slower than the work itself, and faster when it is behind.
 const PACE: float = 1.25
@@ -30,12 +35,13 @@ var _heard_goal: float = 0.0
 var _since: float = STILL_AT_IT
 
 
-static func beat(at: float, sound: String, volume_db: float = 0.0, pitch: float = 1.0) -> Beat:
+static func beat(at: float, sound: String, volume_db: float = 0.0, pitch: float = 1.0, loud: float = -1.0) -> Beat:
 	var made: Beat = Beat.new()
 	made.at = at
 	made.sound = sound
 	made.volume_db = volume_db
 	made.pitch = pitch
+	made.loud = loud
 	return made
 
 
@@ -119,6 +125,8 @@ func _on_finished() -> void:
 
 func _hear(one: Beat) -> void:
 	var body: Node3D = _target.get_parent() as Node3D
-	WorldSfx.play_at(self, one.sound, body.global_position, one.volume_db, one.pitch, maxf(_target.loudness * 2.0, LEAST_REACH))
-	if multiplayer.is_server() and _target.loudness > 0.0:
-		NoiseSystem.report(body.global_position, _target.loudness, NoiseSystem.Kind.ITEM)
+	var loud: float = one.loud if one.loud >= 0.0 else _target.loudness
+	WorldSfx.play_at(self, one.sound, body.global_position, one.volume_db, one.pitch, maxf(loud * 2.0, LEAST_REACH))
+	if multiplayer.is_server() and loud > 0.0:
+		NoiseSystem.report(body.global_position, loud, NoiseSystem.Kind.ITEM)
+	heard.emit(one)

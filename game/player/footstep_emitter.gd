@@ -88,6 +88,7 @@ func _physics_process(delta: float) -> void:
 		_walked = 0.0
 		var level: float = FootstepBank.volume_db(gait, player.is_multiplayer_authority(), randf_range(-1.0, 1.0))
 		_step(surface, step_radius(gait, surface), NoiseSystem.Kind.FOOTSTEP, level, 1.0, FootstepBank.REACH[gait])
+		ItemInside.jolt(player, gait)
 
 
 ## Out of breath, a player pants: the host hears it from the owner's replicated state.

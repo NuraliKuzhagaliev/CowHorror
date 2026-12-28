@@ -183,7 +183,7 @@ func _handle_doors() -> void:
 	var forward: Vector3 = -global_basis.z
 	for node: Node in get_tree().get_nodes_in_group(Door.GROUP):
 		var door: Door = node as Door
-		if door == null or door.is_open:
+		if door == null or door.is_wide():
 			continue
 		var offset: Vector3 = door.global_position - global_position
 		if absf(offset.y) > DOOR_FLOOR:
@@ -193,7 +193,7 @@ func _handle_doors() -> void:
 			continue
 		if not door.is_locked:
 			_own_noise = true
-			var opened: bool = door.monster_open(global_position, true)
+			var opened: bool = door.monster_open(global_position, true, _opens_by_hand())
 			_own_noise = false
 			if opened:
 				_ducking = DUCK_SECONDS
@@ -203,6 +203,11 @@ func _handle_doors() -> void:
 			_break_left = BREAK_SECONDS
 			_break_noise_in = 0.0
 			return
+
+
+## Whether he takes the handle now; else he throws the door open.
+func _opens_by_hand() -> bool:
+	return false
 
 
 ## Whether a point lies on the way to the place he is heading for (his goal, or where he last saw somebody).

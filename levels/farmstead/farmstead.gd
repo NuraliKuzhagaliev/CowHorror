@@ -273,6 +273,18 @@ func _build_parts() -> void:
 			item.hang(_on_the_nail(item.data))
 		keeper.guard(item)
 		parts[PARTS[part]] = item
+	_lay_the_spanner(keeper)
+
+
+## The spanner of the farmer lies behind the bare hub, where he dropped it.
+func _lay_the_spanner(keeper: KeyItemKeeper) -> void:
+	var spanner: WorldItem = StartKit.WORLD_ITEM.instantiate() as WorldItem
+	spanner.name = "Spanner"
+	spanner.data = N2Items.data(FarmPickup.SPANNER)
+	spanner.transform = pickup.vehicle.transform * Transform3D(Basis(Vector3.UP, 0.8), FarmPickup.SPANNER_AT)
+	add_child(spanner)
+	keeper.guard(spanner)
+	parts[FarmPickup.SPANNER] = spanner
 
 
 ## The bunch of keys on the artist's nail: its ring over the nail, the keys down.

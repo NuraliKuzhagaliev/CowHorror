@@ -15,6 +15,10 @@ const SETS: Dictionary[String, int] = {
 	"locker_open": 2, "locker_shut": 2, "machine_drop": 2, "machine_kick": 1, "nozzle_dry": 2,
 	"nozzle_hang": 1, "nozzle_lift": 1, "nut_turn": 4, "rummage_empty": 3, "shop_bell": 1, "tap_run": 1, "tarp_fall": 1,
 	"tarp_pull": 2, "till_drawer": 1, "till_shut": 1, "tin_shake": 1, "wheel_set": 1,
+	# The hands (tools/make_touch_sounds.py).
+	"set_glass": 2, "set_metal": 2, "set_light": 2, "set_soft": 1, "set_heavy": 2, "on_wood": 2, "on_metal": 2, "on_stone": 1, "on_ground": 1,
+	"spanner_on": 2, "nut_squeal": 2, "nut_crack": 3, "nut_drop": 2, "water_slosh": 3, "fuel_slosh": 3, "matches_rattle": 2,
+	"wood_tighten": 2, "latch_soft": 1,
 }
 
 static var _last: Dictionary[String, int] = {}

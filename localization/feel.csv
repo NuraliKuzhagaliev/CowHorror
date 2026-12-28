@@ -1,2 +1,9 @@
 keys,en,ru
+FEEL_MSG_DOOR_HOLD,"Everybody heard that door. Keep [%s] down and it comes slowly, without a sound. Step back and it comes shut.","Эту дверь слышали все. Держи [%s], и она пойдёт медленно, без звука. Шаг назад, и она закроется."
+FEEL_MSG_DOOR_TIGHT,The wood is about to cry. Let go for a moment.,Сейчас скрипнет. Отпусти на секунду.
+FEEL_MSG_KEYS_RING,The keys ring at every step. In the backpack they keep quiet.,Ключи звенят на каждом шагу. В рюкзаке они молчат.
+FEEL_PROMPT_NUTS,Undo the nuts,Открутить гайки
+FEEL_MSG_NEED_SPANNER,Rusted solid. You need the spanner in your hand.,Прикипели намертво. Нужен ключ в руке.
+FEEL_MSG_NUTS_FIRST,The old nuts have to come off first.,Сначала открутите старые гайки.
+FEEL_HINT_NUTS,Rusted nuts are still on the hub. There is a spanner on the floor by the wheel.,На ступице остались ржавые гайки. Рожковый ключ лежит на полу у колеса.
 FEEL_FILE,feel,feel

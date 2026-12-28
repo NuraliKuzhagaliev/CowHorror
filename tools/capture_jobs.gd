@@ -6,11 +6,12 @@ extends Node3D
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 const ITEM: PackedScene = preload("res://game/items/world_item.tscn")
 const CELL: Vector2i = Vector2i(384, 216)
-const PAIRS: int = 8
+const PAIRS: int = 12
 ## job -> [step of the truck, thing in the hands ("" none), where one stands (the truck's own space), where one looks]
 const JOBS: Dictionary[String, Array] = {
 	"tarp": [-1, "", Vector3(1.9, 0.0, 3.0), Vector3(0.6, 1.2, 2.0)],
 	"jack_up": [FarmsteadRules.Step.JACK_UP, "pickup_jack", Vector3(2.0, 0.0, 1.5), Vector3(0.95, 0.35, 1.45)],
+	"nuts": [FarmsteadRules.Step.NUTS, "wrench", Vector3(1.95, 0.0, 1.95), Vector3(0.8, 0.4, 1.77)],
 	"wheel": [FarmsteadRules.Step.WHEEL_ON, "pickup_wheel", Vector3(2.05, 0.0, 1.77), Vector3(0.95, 0.45, 1.77)],
 	"jack_down": [FarmsteadRules.Step.JACK_DOWN, "", Vector3(2.0, 0.0, 1.5), Vector3(0.95, 0.35, 1.45)],
 	"battery": [FarmsteadRules.Step.BATTERY, "pickup_battery", Vector3(-0.44, 0.0, -3.4), Vector3(-0.44, 0.95, -2.3)],
@@ -47,8 +48,10 @@ func _film(path: String, job: String) -> void:
 	await _wait(3)
 	if step >= 0:
 		var before: Array = []
-		if step == FarmsteadRules.Step.WHEEL_ON:
+		if step == FarmsteadRules.Step.NUTS:
 			before = [FarmsteadRules.Step.JACK_UP]
+		elif step == FarmsteadRules.Step.WHEEL_ON:
+			before = [FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.NUTS]
 		elif step == FarmsteadRules.Step.JACK_DOWN:
 			before = [FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.WHEEL_ON]
 		_pickup._apply_all(false, before)
