@@ -96,6 +96,9 @@ static func seconds_for(base: float, is_assisted: bool, holders: int) -> float:
 
 ## Whether this player may hold now; says why not.
 func check(player: Player) -> bool:
+	if collision_layer == 0:
+		# Nothing to be done here now: only a request that did not come from a hand gets this far.
+		return false
 	if needs_in_hands != null:
 		var held: WorldItem = player.inventory.held_item()
 		if held == null or held.data != needs_in_hands:

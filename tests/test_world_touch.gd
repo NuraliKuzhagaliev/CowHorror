@@ -173,3 +173,47 @@ func test_every_named_sound_is_there() -> void:
 			assert_true(sound == "" or WorldSfx.has(sound), sound)
 	for leaf: int in Door.Leaf.values():
 		assert_eq((Door.SOUNDS[leaf as Door.Leaf] as Array).size(), 4)
+
+
+## Whoever dies, sleeps or is carried off lets go; a thing that is shut away is given to nobody.
+func test_nobody_works_who_cannot_and_nobody_takes_what_is_shut_away() -> void:
+	await _stand()
+	var point: RepairPoint = _point(2.0)
+	point.interactable().set_holding(_player, true)
+	await wait_seconds(0.3)
+	assert_eq(point.interactable().holders().size(), 1)
+	_player.is_dead = true
+	await wait_physics_frames(2)
+	assert_true(point.interactable().holders().is_empty(), "the dead let go")
+	_player.is_dead = false
+	var item: WorldItem = Graybox.item(_stage, "Can", ItemCatalog.data(ItemCatalog.WATER), Vector3(0.0, 1.0, -0.7))
+	await wait_physics_frames(2)
+	item.set_dormant(true)
+	item._on_interacted(_player)
+	assert_eq(item.state, WorldItem.State.IN_WORLD, "shut away")
+	item.set_dormant(false)
+	item._on_interacted(_player)
+	assert_eq(item.holder_id, 1)
+
+
+## A body baked into the map stands at the map's middle: how far it is counts from its shape.
+func test_a_baked_thing_is_as_far_as_its_shape() -> void:
+	var body: StaticBody3D = add_child_autofree(StaticBody3D.new()) as StaticBody3D
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var baked: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
+	baked.set_faces(PackedVector3Array([Vector3(1500.0, 0.0, 0.0), Vector3(1501.0, 0.0, 0.0), Vector3(1501.0, 2.0, 0.0)]))
+	shape.shape = baked
+	body.add_child(shape)
+	assert_almost_eq(Interactable.gap_to(body, Vector3(1500.5, 1.0, 2.0)), 2.0, 0.01)
+
+
+## So many requests a second from one guest and no more; one press now and then always counts.
+func test_a_flood_of_requests_is_cut_short() -> void:
+	await _stand()
+	var hand: Interactor = _player.get_node(^"%Interactor") as Interactor
+	var passed: int = 0
+	for press: int in 60:
+		passed += 0 if hand._is_flooding() else 1
+	assert_between(passed, 6, 9)
+	await wait_seconds(0.5)
+	assert_false(hand._is_flooding())

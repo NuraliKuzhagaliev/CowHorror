@@ -96,6 +96,8 @@ func _build(farm: Node3D, door_name: String, mark: String) -> void:
 		_level.add_child(bolt)
 		bolt.collision_layer = 0
 		bolt.completed.connect(func(_player: Player) -> void: open(index))
+		# Each side of the bolt is for whoever is on that side of the door.
+		bolt.may_start = func(player: Player) -> bool: return (inside.get(player.get_multiplayer_authority(), -1) == index) == from_inside
 		bolt.interactable().grip = bar.handle
 		bolt.interactable().shows = bar
 		var shoves: int = PRY_SHOVES if from_inside else OPEN_JERKS

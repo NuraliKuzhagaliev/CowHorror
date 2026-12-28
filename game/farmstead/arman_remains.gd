@@ -30,6 +30,9 @@ const POOLS: Array[Array] = [
 var body: KillBody
 ## Host: how often each player has looked.
 var _looks: Dictionary[int, int] = {}
+## Host: his clothes are heard no oftener than this (seconds).
+const TOUCH_EVERY: float = 0.8
+var _quiet_until: float = 0.0
 
 
 ## `feet` on the floor; `yaw` turns the body so that its head lies along the node's +Z.
@@ -144,7 +147,10 @@ func _on_look(player: Player) -> void:
 	var peer: int = player.get_multiplayer_authority()
 	var before: int = _looks.get(peer, 0)
 	_looks[peer] = before + 1
-	_apply_touched.rpc()
+	var now: float = Time.get_ticks_msec() / 1000.0
+	if now >= _quiet_until:
+		_quiet_until = now + TOUCH_EVERY
+		_apply_touched.rpc()
 	if before > 0:
 		player.show_message(AGAIN[(before - 1) % AGAIN.size()])
 	looked_at.emit(player)

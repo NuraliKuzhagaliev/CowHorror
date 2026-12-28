@@ -28,6 +28,10 @@ var _prompt_key: String = ""
 var _holding: Interactable
 ## The host said no to what is held: the key has to be pressed anew.
 var _is_refused: bool = false
+## Host: how many requests this player may still make right now.
+const REQUESTS_A_SECOND: float = 8.0
+var _requests_left: float = REQUESTS_A_SECOND
+var _asked_at: float = 0.0
 var _aside_for: float = 0.0
 ## The place of low work (world) while the eyes go down to it and come up; INF: none.
 var _low_place: Vector3 = Vector3.INF
@@ -183,12 +187,26 @@ func _set_hold(target: Interactable, is_holding: bool) -> void:
 ## Host: a request counts only from the peer that owns this player, and not while the player is dead (MA-38) or in the
 ## farmer's hands: pressed a moment before he took them, it arrives after.
 func accepts_request_from(sender: int) -> bool:
-	return multiplayer.is_server() and sender == player.get_multiplayer_authority() and not player.is_dead and not player.is_asleep and player.carrier == null
+	return multiplayer.is_server() and sender == player.get_multiplayer_authority() and player.has_free_hands()
+
+
+## Host: so many requests a second and no more: each may be heard and seen by everybody.
+func _is_flooding() -> bool:
+	var now: float = Time.get_ticks_msec() / 1000.0
+	_requests_left = minf(_requests_left + (now - _asked_at) * REQUESTS_A_SECOND, REQUESTS_A_SECOND)
+	_asked_at = now
+	if _requests_left < 1.0:
+		return true
+	_requests_left -= 1.0
+	return false
 
 
 @rpc("any_peer", "call_remote", "reliable")
 func _request_hold(path: NodePath, is_holding: bool) -> void:
-	if not accepts_request_from(multiplayer.get_remote_sender_id()):
+	var sender: int = multiplayer.get_remote_sender_id()
+	# Letting go always counts, whatever has become of them meanwhile.
+	var may: bool = multiplayer.is_server() and sender == player.get_multiplayer_authority() if not is_holding else accepts_request_from(sender) and not _is_flooding()
+	if not may:
 		return
 	var target: Interactable = get_node_or_null(path) as Interactable
 	if target != null and not target.is_local:
@@ -198,7 +216,7 @@ func _request_hold(path: NodePath, is_holding: bool) -> void:
 ## Host side. Never trusts the request (docs/TECH_ARCHITECTURE.md section 5.4).
 @rpc("any_peer", "call_remote", "reliable")
 func _request_interact(path: NodePath) -> void:
-	if not accepts_request_from(multiplayer.get_remote_sender_id()):
+	if not accepts_request_from(multiplayer.get_remote_sender_id()) or _is_flooding():
 		return
 	var target: Interactable = get_node_or_null(path) as Interactable
 	if target == null or target.is_local:
@@ -208,12 +226,12 @@ func _request_interact(path: NodePath) -> void:
 		target.interact(player)
 
 
-## From the player's feet to a thing: to the middle of it, or to the nearest side of a vehicle longer than an arm's reach.
+## From the player's feet to a thing: to the nearest side of it.
 func _distance_to(body: Node3D) -> float:
 	var at: Vector3 = player.global_position
 	var car: Vehicle = body as Vehicle
 	if car == null or car.own_size == Vector3.ZERO:
-		return at.distance_to(body.global_position)
+		return Interactable.gap_to(body, at)
 	var inside: Vector3 = car.to_local(at)
 	var half: Vector3 = car.own_size / 2.0
 	return inside.distance_to(inside.clamp(Vector3(-half.x, 0.0, -half.z), Vector3(half.x, car.own_size.y, half.z)))

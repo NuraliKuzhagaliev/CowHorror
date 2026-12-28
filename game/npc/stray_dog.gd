@@ -213,7 +213,9 @@ func _build_pet() -> void:
 	var use: Interactable = Graybox.add_interactable(_pet, PET_PROMPT)
 	use.hand = &"work"
 	use.shows = _pet
-	use.interacted.connect(func(_player: Player) -> void: _apply_petted.rpc())
+	use.interacted.connect(func(_player: Player) -> void:
+		if _pet.collision_layer != 0 and _petted_for <= 0.0:
+			_apply_petted.rpc())
 
 
 @rpc("authority", "call_local", "reliable")

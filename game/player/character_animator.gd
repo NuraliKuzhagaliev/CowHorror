@@ -908,7 +908,10 @@ func ride_slide() -> Vector3:
 ## The body has got on a bike, off it, into hiding or out: it goes there from where it was, and everybody near hears it.
 func _watch_the_place(delta: float) -> void:
 	_go_left = maxf(_go_left - delta, 0.0)
-	var anchor: Vector3 = (get_parent() as Node3D).global_position
+	var body: Node3D = get_parent() as Node3D
+	if body == null:
+		return
+	var anchor: Vector3 = body.global_position
 	var is_on_bike: bool = seated and InteractionDriver.is_alive(ride) and ride.kind == Vehicle.Kind.BIKE
 	var now: Place = Place.SADDLE if is_on_bike else (Place.HIDING if hiding else Place.FEET)
 	if now != _place:

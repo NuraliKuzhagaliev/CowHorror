@@ -403,6 +403,9 @@ func _on_interacted(player: Player) -> void:
 			player.inspect.open_item(self)
 		return
 	if state == State.IN_WORLD:
+		# Shut away in a drawer, in the stock of the shop or in the story: no hand gets there.
+		if dormant or collision_layer == 0:
+			return
 		player.inventory.pick_up(self)
 	elif _can_help(player):
 		_apply_helper.rpc(player.get_multiplayer_authority())

@@ -117,6 +117,10 @@ func _use(use: Interactable, body: CollisionObject3D) -> String:
 	_told.clear()
 	_player.message_requested.connect(func(key: String) -> void: _told.append(key))
 	await wait_physics_frames(2)
+	var reach: float = (_player.get_node(^"%Interactor") as Interactor)._distance_to(body)
+	if reach > Interactor.MAX_REQUEST_DISTANCE:
+		_put_back(body)
+		return "a guest is told no: %.1f m away for the host" % reach
 	var family: Array[Node3D] = _family(use, body)
 	var before: Array = _state(family)
 	_sounds.clear()

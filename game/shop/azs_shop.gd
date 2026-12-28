@@ -34,6 +34,9 @@ var is_till_open: bool = false
 var shelves: Dictionary[int, ShopShelf] = {}
 var menu: ShopMenu
 var counter: CounterShow
+## Host: a thing set down on its shelf again is heard no oftener than this (seconds; good -> when next).
+const PUT_BACK_EVERY: float = 0.5
+var _put_back_after: Dictionary[int, float] = {}
 ## Host: the senior man rings the till when the bill is paid (may be null in a test).
 var cashier: CashierNpc
 
@@ -136,7 +139,10 @@ func take(player: Player, good: int) -> void:
 		problem = "MSG_BACKPACK_FULL"
 	if problem != "":
 		player.show_message(problem)
-		_apply_put_back.rpc(good)
+		var now: float = Time.get_ticks_msec() / 1000.0
+		if now >= _put_back_after.get(good, 0.0):
+			_put_back_after[good] = now + PUT_BACK_EVERY
+			_apply_put_back.rpc(good)
 		return
 	var shelf: ShopShelf = shelves[good]
 	var index: int = ledger.take(slot, shelf.piece_looked_at(player.view_transform()))

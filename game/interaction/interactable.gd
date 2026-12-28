@@ -14,6 +14,7 @@ enum Kind { TAP, HOLD, COOP_HOLD }
 
 ## The ring grows only while someone is within this distance of the body.
 const MAX_HOLD_DISTANCE: float = 3.5
+const BOX_ROUND: StringName = &"box_round"
 const SEND_STEP: float = 0.05
 ## An interrupted ring drains this many times faster than it filled.
 const DRAIN_FACTOR: float = 3.0
@@ -83,7 +84,7 @@ func _physics_process(delta: float) -> void:
 	var body: Node3D = get_parent() as Node3D
 	for peer_id: int in _holders.keys():
 		var holder: Player = _holders[peer_id]
-		if not is_instance_valid(holder) or gap_to(body, holder.global_position) > MAX_HOLD_DISTANCE:
+		if not is_instance_valid(holder) or not holder.has_free_hands() or gap_to(body, holder.global_position) > MAX_HOLD_DISTANCE:
 			_holders.erase(peer_id)
 	var before: float = progress
 	if _holders.size() >= required_holders():
@@ -109,18 +110,36 @@ func start_over() -> void:
 	progress_changed.emit(0.0)
 
 
-## How far a point is from a body: from the nearest side of its box when it has one (a tarp over a whole truck), else from
-## its middle.
+## How far a point is from a body: from the nearest side of the box round its shape (a tarp over a whole truck; a thing
+## baked into the map, whose own node stands at the map's middle), or from its middle when that is nearer.
 static func gap_to(body: Node3D, point: Vector3) -> float:
 	var least: float = body.global_position.distance_to(point)
 	for node: Node in body.get_children():
 		var shape: CollisionShape3D = node as CollisionShape3D
-		if shape == null or not shape.shape is BoxShape3D:
+		if shape == null or shape.shape == null:
 			continue
+		var box: AABB = _box_round(shape.shape)
 		var inside: Vector3 = shape.global_transform.affine_inverse() * point
-		var half: Vector3 = (shape.shape as BoxShape3D).size / 2.0
-		least = minf(least, (shape.global_transform * inside.clamp(-half, half)).distance_to(point))
+		least = minf(least, (shape.global_transform * inside.clamp(box.position, box.end)).distance_to(point))
 	return least
+
+
+## The box round a shape, in its own space; worked out once for a shape of many corners.
+static func _box_round(shape: Shape3D) -> AABB:
+	if shape is BoxShape3D:
+		var size: Vector3 = (shape as BoxShape3D).size
+		return AABB(-size / 2.0, size)
+	if not shape.has_meta(BOX_ROUND):
+		var corners: PackedVector3Array = PackedVector3Array()
+		if shape is ConcavePolygonShape3D:
+			corners = (shape as ConcavePolygonShape3D).get_faces()
+		elif shape is ConvexPolygonShape3D:
+			corners = (shape as ConvexPolygonShape3D).points
+		var box: AABB = AABB(corners[0], Vector3.ZERO) if not corners.is_empty() else AABB()
+		for corner: Vector3 in corners:
+			box = box.expand(corner)
+		shape.set_meta(BOX_ROUND, box)
+	return shape.get_meta(BOX_ROUND) as AABB
 
 
 @rpc("authority", "call_local", "unreliable_ordered")

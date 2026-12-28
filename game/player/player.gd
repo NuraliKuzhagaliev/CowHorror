@@ -380,6 +380,11 @@ func turn_view(yaw: float, pitch: float) -> void:
 
 
 ## Shows a HUD line to whoever plays this body.
+## Alive, awake, in nobody's hands and in no hiding place: whoever is not works at nothing.
+func has_free_hands() -> bool:
+	return not is_dead and not is_asleep and carrier == null and not hiding.is_in_spot()
+
+
 func show_message(message_key: String) -> void:
 	if is_multiplayer_authority():
 		message_requested.emit(message_key)
