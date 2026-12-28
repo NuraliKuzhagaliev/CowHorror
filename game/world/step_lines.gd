@@ -10,6 +10,8 @@ const JUST_THE_FENCE: String = "GAIT_FENCE"
 const AFTER_THE_BOARD: float = 0.9
 const AFTER_THE_FENCE: float = 1.2
 
+static var current: StepLines
+
 var _narrator: StoryNarrator
 var _farmer: FarmsteadFarmer
 var _said: Dictionary[String, bool] = {}
@@ -17,6 +19,8 @@ var _said: Dictionary[String, bool] = {}
 var _next: String = ""
 var _next_in: float = 0.0
 var _speaker: Player
+var _answer: String = ""
+var _answer_in: float = 0.0
 
 
 static func create(level: Node3D, narrator: StoryNarrator, farmer: FarmsteadFarmer) -> StepLines:
@@ -26,6 +30,15 @@ static func create(level: Node3D, narrator: StoryNarrator, farmer: FarmsteadFarm
 	lines._farmer = farmer
 	level.add_child(lines)
 	return lines
+
+
+func _enter_tree() -> void:
+	current = self
+
+
+func _exit_tree() -> void:
+	if current == self:
+		current = null
 
 
 func _ready() -> void:
@@ -46,6 +59,9 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(_speaker) and _speaker.is_inside_tree() and not _speaker.is_dead and not _farmer.is_hunting():
 		_said[line] = true
 		_narrator.player_line(line, _speaker.global_position, [_speaker.character])
+		if _answer != "":
+			say_once(_answer, _speaker, _answer_in)
+	_answer = ""
 
 
 ## Host: `who` says it in `after` seconds, if nobody has said it yet and nobody is hunted then.
@@ -55,6 +71,16 @@ func say_once(line: String, who: Player, after: float) -> void:
 	_next = line
 	_next_in = after
 	_speaker = who
+
+
+## Host: the same, but only as the answer to a line that this hero has said.
+func say_after(line: String, answer: String, who: Player, after: float) -> void:
+	if _next == line or (_said.has(line) and who == _speaker):
+		_answer = answer
+		_answer_in = after
+		if _next == "":
+			say_once(answer, who, after)
+			_answer = ""
 
 
 func _on_noise(_at: Vector3, _radius: float, kind: NoiseSystem.Kind, source_peer: int) -> void:

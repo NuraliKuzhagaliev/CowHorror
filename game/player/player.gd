@@ -97,6 +97,8 @@ var view_yaw_offset: float = 0.0
 var fov_override: float = 0.0
 
 var is_climbing: bool = false
+## Something holds this body by its clothes: it goes no faster than this (m/s; INF: nothing does; FenceSnag).
+var pace_cap: float = INF
 ## How far the eyes are still behind the feet after a kerb, at the last tick and the one before it (metres, up above 0).
 var _kerb: float = 0.0
 var _kerb_before: float = 0.0
@@ -564,6 +566,9 @@ func respawn(at: Vector3) -> void:
 		_climb.kill()
 	is_climbing = false
 	velocity = Vector3.ZERO
+	pace_cap = INF
+	pull_back(0.0)
+	_kerb = 0.0
 	_step_debt = 0.0
 	_pitch = 0.0
 	rotation = Vector3.ZERO
@@ -779,8 +784,27 @@ func _target_velocity(input: Vector2) -> Vector3:
 	return global_basis * local * speed * inventory.speed_factor() * _stamina.haste_factor()
 
 
+## Where the player at this machine wants to go now (world, flat, up to 1).
+func wished_way() -> Vector3:
+	if input_locked or feet_locked or down_left > 0.0:
+		return Vector3.ZERO
+	var input: Vector2 = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
+	return global_basis * Vector3(input.x, 0.0, input.y)
+
+
+## The clothes are caught: the view is held back by a share of what it can be (0: free).
+func pull_back(share: float) -> void:
+	_camera.tug = share
+
+
+## Suddenly free, the weight falls forward.
+func lurch() -> void:
+	_camera.skid()
+	animator.jolt(0.02)
+
+
 func _apply_movement(input: Vector2, delta: float) -> void:
-	var target: Vector3 = _target_velocity(input)
+	var target: Vector3 = _target_velocity(input).limit_length(pace_cap)
 	_feel_the_stop(target)
 
 	var rate: float = air_acceleration

@@ -39,6 +39,10 @@ const SKID_AHEAD: float = 0.04
 const KNEE_DOWN: float = 0.09
 const KNEE_ROLL: float = deg_to_rad(2.2)
 const KNEE_PACE: float = 8.3
+## Held by the jacket the view is dragged back (metres) and aside (radians).
+const TUG_BACK: float = 0.05
+const TUG_ROLL: float = deg_to_rad(2.0)
+const TUG_FOLLOW: float = 12.0
 const SHAKE_OFFSET: float = 0.12
 const SHAKE_DECAY: float = 1.5
 const SWAY_ROLL: float = deg_to_rad(1.2)
@@ -80,6 +84,9 @@ var _sink: BodySpring = BodySpring.new(SINK_PACE)
 var _lurch: BodySpring = BodySpring.new(11.0, 0.55)
 var _knee: BodySpring = BodySpring.new(KNEE_PACE)
 var _knee_side: float = 1.0
+## Something holds the clothes: how much (0 to 1), and how much of it the view has now.
+var tug: float = 0.0
+var _tugged: float = 0.0
 var _trauma: float = 0.0
 var _sway_time: float = 0.0
 var _ride_phase: float = 0.0
@@ -135,7 +142,9 @@ func _update_blows(delta: float) -> void:
 	v_offset -= sunk + knee
 	rotation.x = -SINK_NOD * sunk / SINK_MOST - SKID_NOD * ahead
 	rotation.z += KNEE_ROLL * _knee_side * knee / KNEE_DOWN
-	position.z = -SKID_AHEAD * ahead
+	_tugged = lerpf(_tugged, tug * amount, 1.0 - exp(-TUG_FOLLOW * delta))
+	position.z = -SKID_AHEAD * ahead + TUG_BACK * _tugged
+	rotation.z += TUG_ROLL * _tugged
 
 
 ## The walk in the eyes; returns how far the view leans over to the foot that stands.
