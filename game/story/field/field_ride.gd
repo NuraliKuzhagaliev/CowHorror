@@ -436,6 +436,11 @@ func me() -> Player:
 	return null
 
 
+## Every peer: how much of the night is taken away now (0 to 1).
+func hush_now() -> float:
+	return presence.hush()
+
+
 ## Every peer: a hunt is under way.
 func is_on_the_way() -> bool:
 	return act != FieldHunt.Act.DONE

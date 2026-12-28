@@ -327,7 +327,7 @@ func dread_cow_shown() -> bool:
 
 
 func dread_quiet() -> bool:
-	return phase in [Phase.RIDE, Phase.STOP, Phase.REPAIR, Phase.MENDED, Phase.SCREAM, Phase.SEARCH, Phase.GATHER, Phase.TAPE, Phase.PHONE, Phase.AFTER]
+	return field != null and field.is_on or phase in [Phase.RIDE, Phase.STOP, Phase.REPAIR, Phase.MENDED, Phase.SCREAM, Phase.SEARCH, Phase.GATHER, Phase.TAPE, Phase.PHONE, Phase.AFTER]
 
 
 func dread_corn() -> bool:

@@ -136,7 +136,7 @@ func dread_cow_shown() -> bool:
 
 
 func dread_quiet() -> bool:
-	return phase == Phase.MEETING or phase == Phase.CAPTURE or phase >= Phase.ESCAPE
+	return _field.is_on or phase == Phase.MEETING or phase == Phase.CAPTURE or phase >= Phase.ESCAPE
 
 
 func dread_corn() -> bool:
