@@ -32,6 +32,9 @@ func _ride(story: Node, friend: RoadFriend, active: Player, seconds: float) -> v
 		active.global_position = friend.global_position + Vector3(0.0, 0.2, 1.0)
 		story.call(&"tick", 0.1)
 		friend.advance(0.1)
+		if story is SteppeStory:
+			# The swarm goes by its own clock.
+			(story as SteppeStory).swarm._process(0.1)
 
 
 func test_the_steppe_ride_goes_on_without_the_idle_one() -> void:
