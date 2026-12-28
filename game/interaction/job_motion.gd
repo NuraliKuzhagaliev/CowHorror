@@ -17,6 +17,8 @@ class Beat:
 const PACE: float = 1.25
 const CATCH_UP: float = 7.0
 const LEAST_REACH: float = 14.0
+## Somebody is at it for so long after the last word that it goes on (seconds): the words come in steps.
+const STILL_AT_IT: float = 0.6
 
 ## 0 nothing done, 1 done: as it is shown now.
 var share: float = 0.0
@@ -24,6 +26,8 @@ var beats: Array[Beat] = []
 
 var _target: Interactable
 var _pose: Callable
+var _heard_goal: float = 0.0
+var _since: float = STILL_AT_IT
 
 
 static func beat(at: float, sound: String, volume_db: float = 0.0, pitch: float = 1.0) -> Beat:
@@ -40,6 +44,13 @@ static func rhythm(sound: String, count: int, from: float = 0.05, to: float = 0.
 	var made: Array[Beat] = []
 	for index: int in count:
 		made.append(beat(lerpf(from, to, float(index) / maxf(count - 1.0, 1.0)), sound, volume_db))
+	return made
+
+
+## The same after a first sound.
+static func rhythm_after(first: Beat, sound: String, count: int, from: float, to: float) -> Array[Beat]:
+	var made: Array[Beat] = rhythm(sound, count, from, to)
+	made.push_front(first)
 	return made
 
 
@@ -69,8 +80,15 @@ func rest() -> void:
 		_pose.call(0.0)
 
 
+## Every peer: somebody works at it now.
+func is_working() -> bool:
+	return _since < STILL_AT_IT
+
+
 func _process(delta: float) -> void:
 	var goal: float = _target.progress
+	_since = 0.0 if goal > _heard_goal else _since + delta
+	_heard_goal = goal
 	if is_equal_approx(share, goal):
 		return
 	_go_to(move_toward(share, goal, delta * maxf(PACE / maxf(_target.hold_seconds, 0.05), absf(goal - share) * CATCH_UP)))
@@ -89,6 +107,8 @@ func _go_to(next: float) -> void:
 func _on_finished() -> void:
 	_go_to(1.0)
 	share = 0.0
+	_heard_goal = 0.0
+	_since = STILL_AT_IT
 
 
 func _hear(one: Beat) -> void:

@@ -21,6 +21,8 @@ const KEEPS_FROM: float = 1.5
 @export var seconds: float = 3.0
 ## A second player holding E on the same point at the same moment halves the time.
 @export var assisted: bool = false
+## The work is low: whoever does it goes down on their knees.
+@export var kneels: bool = false
 ## The box the E ray can hit, in metres.
 @export var size: Vector3 = Vector3(0.5, 0.5, 0.5)
 @export var noise_radius: float = 0.0:
@@ -63,6 +65,7 @@ func _ready() -> void:
 	_interactable.hold_seconds = seconds
 	_interactable.keeps_progress = seconds >= KEEPS_FROM
 	_interactable.loudness = noise_radius
+	_interactable.kneels = kneels
 	_interactable.interacted.connect(_on_interacted)
 
 

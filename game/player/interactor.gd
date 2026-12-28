@@ -10,6 +10,11 @@ signal hold_changed(progress: float)
 ## The ray length plus the size of the largest object, with some slack for lag.
 const MAX_REQUEST_DISTANCE: float = 3.5
 
+## A look aside no longer than this does not end what is held (seconds).
+const LOOK_ASIDE: float = 0.4
+## Going down on the knees and up again the eyes stay on the work: the most the view turns for it (radians a second).
+const FOLLOW_SPEED: float = 3.0
+
 ## While the use button is held, everybody hears this often that the hand is still at it (seconds).
 const WORK_EVERY: float = 0.4
 
@@ -21,6 +26,11 @@ var _prompt_key: String = ""
 var _holding: Interactable
 ## The host said no to what is held: the key has to be pressed anew.
 var _is_refused: bool = false
+var _aside_for: float = 0.0
+## The place of low work (world) while the eyes go down to it and come up; INF: none.
+var _low_place: Vector3 = Vector3.INF
+var _last_eyes: float = 0.0
+var _still_for: float = 0.0
 var _work_clock: float = 0.0
 var _shown_progress: float = 0.0
 var _lit: Node3D
@@ -32,7 +42,14 @@ func _physics_process(delta: float) -> void:
 		player.is_climbing or player.input_locked or player.feet_locked or player.is_dead or player.hiding.is_in_spot() or player.down_left > 0.0
 		or NotebookPanel.blocks_interaction() or (player.inspect != null and player.inspect.blocks_interaction())
 	)
-	focus = null if blocked else _find_interactable()
+	var found: Interactable = null if blocked else _find_interactable()
+	if found == null and not blocked and is_instance_valid(_holding) and _aside_for < LOOK_ASIDE:
+		_aside_for += delta
+		found = _holding
+	else:
+		_aside_for = 0.0
+	focus = found
+	_go_down_to_it(delta)
 	_highlight(_glowing(focus))
 	var key: String = focus.prompt_key if focus != null else ""
 	if key != _prompt_key:
@@ -64,6 +81,27 @@ func _physics_process(delta: float) -> void:
 		if _work_clock <= 0.0 and is_colliding():
 			_work_clock = WORK_EVERY
 			(player.get_node(^"Sync") as PlayerSync).gesture(&"work", get_collision_point())
+
+
+## Low work is done on the knees, and the eyes stay on it on the way down and up.
+func _go_down_to_it(delta: float) -> void:
+	var stance: Stance = player.get_node(^"%Stance") as Stance
+	var works_low: bool = is_instance_valid(_holding) and _holding == focus and _holding.kneels
+	if works_low and not stance.kneels and is_colliding():
+		_low_place = get_collision_point()
+	stance.kneels = works_low
+	var moved: float = absf(stance.eye_height - _last_eyes)
+	_last_eyes = stance.eye_height
+	if not _low_place.is_finite():
+		return
+	_still_for = _still_for + delta if moved < 0.0001 else 0.0
+	if _still_for > 0.0:
+		if not works_low and _still_for > 0.1:
+			_low_place = Vector3.INF
+		return
+	var way: Vector3 = _low_place - (player.global_position + Vector3.UP * stance.eye_height)
+	var wanted: float = atan2(way.y, Vector2(way.x, way.z).length())
+	player.set_pitch(move_toward(player.get_pitch(), wanted, FOLLOW_SPEED * delta))
 
 
 func _use(target: Interactable) -> void:

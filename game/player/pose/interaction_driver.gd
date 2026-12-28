@@ -604,7 +604,19 @@ func _plan_gesture(ctx: InteractionContext, out: PoseTargets, delta: float) -> v
 			gesture_kind = Gesture.NONE
 		else:
 			_shape_gesture(ctx, out)
+	if modifier.hands != null and modifier.hands.offer_share > 0.0:
+		_lean_to_offer(out)
 	reach_slide = move_toward(reach_slide, _slide_wanted, SLIDE_SPEED * delta)
+
+
+## The body comes along with what its hands bring to a place.
+func _lean_to_offer(out: PoseTargets) -> void:
+	var leaning: PoseTargets = PoseTargets.new()
+	var side: int = _gesture_side
+	_gesture_side = RigMeasure.RIGHT
+	_come_closer(rig.world_to_canon(_skeleton) * modifier.hands.offer.origin, smoothstep(0.0, 1.0, modifier.hands.offer_share), leaning)
+	_gesture_side = side
+	out.lean_pitch += leaning.lean_pitch
 
 
 func _shape_gesture(ctx: InteractionContext, out: PoseTargets) -> void:

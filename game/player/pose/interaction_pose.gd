@@ -65,7 +65,7 @@ func _process_modification_with_delta(delta: float) -> void:
 					closed = hands.oriented[side]
 				weight = maxf(weight, hands.weight[side])
 			if weight > 0.001:
-				_shift_shoulder(skeleton, side, goal, targets.shoulder_shift[side] * weight)
+				_shift_shoulder(skeleton, side, goal, maxf(targets.shoulder_shift[side], hands.shoulder_out() if holding else 0.0) * weight)
 				solve_limb(skeleton, rig.upper_arm[side], rig.forearm[side], rig.upper_arm_vec[side], rig.forearm_vec[side], goal, pole, weight)
 				if turn > 0.001 and rig.has_hands():
 					_turn_hand(skeleton, side, goal, pole, weight, rig.hand_basis(side, palm_normal, thumb_way), turn)

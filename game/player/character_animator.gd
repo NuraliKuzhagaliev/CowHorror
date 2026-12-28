@@ -55,6 +55,8 @@ const SCOOP_UNTIL: float = 0.3
 ## Putting down: the hand goes there and opens (Inventory lets go of the item then).
 const PUT_DOWN_SECONDS: float = 0.13
 ## A wall or a steep look down lowers and raises the hands no faster than this (a share a second).
+const OFFER_LASTS: float = 0.1
+const OFFER_SPEED: float = 3.2
 const TUCK_DOWN: float = 6.5
 const TUCK_UP: float = 4.5
 ## Hand sounds of one hand are at least this far apart (seconds).
@@ -146,6 +148,10 @@ var _over_seconds: float = OVER_SECONDS
 var _meal: float = -1.0
 var _meal_way: MouthPose.Way = MouthPose.Way.EAT
 var _putting_down: float = -1.0
+## What is held goes to a place: how far, and how long that word still counts (seconds).
+var _offer_wanted: float = 0.0
+var _offered_for: float = 0.0
+var _laid_by_for: float = 0.0
 var _was_up: Array[bool] = [false, false]
 var _rustled: Array[float] = [1.0, 1.0]
 ## The fear of whoever plays this body (0..1), for their own hands.
@@ -404,6 +410,19 @@ func stop_eating() -> void:
 		_meal = -1.0
 
 
+## Every peer, each frame it lasts: what the hands hold is brought to `place` in the world, `share` of the way (0 to 1).
+func offer(place: Transform3D, share: float) -> void:
+	_hands.offer = place
+	_offer_wanted = share
+	_offered_for = OFFER_LASTS
+
+
+## Every peer, each frame it lasts: what the right hand holds is what the work itself shows now (the belt on its wheels,
+## the jack under the truck): it is not in the hand meanwhile.
+func lay_by() -> void:
+	_laid_by_for = OFFER_LASTS
+
+
 ## The turn of the hands behind the view, for the beam to go with the lamp (radians about the axes of the view).
 func sway_turn() -> Vector3:
 	return _hands.sway.turn if _hands.sway != null else Vector3.ZERO
@@ -584,6 +603,9 @@ func _update_hands(delta: float) -> void:
 	if in_hands != null and _driver.works_with(RigMeasure.RIGHT) and in_hands.hold_grip().style == ItemGrip.Style.ONE_HAND:
 		# Two hands full and something to be done: the thing goes into the pocket for as long as the work lasts.
 		in_hands = null
+	_laid_by_for -= delta
+	if _laid_by_for > 0.0:
+		in_hands = null
 	if right.thing != null and not _still_holds(right.thing):
 		right.let_go()
 		_dress_as_own(null)
@@ -604,6 +626,8 @@ func _update_hands(delta: float) -> void:
 		if _putting_down > PUT_DOWN_SECONDS * 3.0:
 			_putting_down = -1.0
 	_hands.put_down = smoothstep(0.0, PUT_DOWN_SECONDS, _putting_down) * (1.0 - smoothstep(PUT_DOWN_SECONDS * 2.0, PUT_DOWN_SECONDS * 3.0, _putting_down))
+	_offered_for -= delta
+	_hands.offer_share = move_toward(_hands.offer_share, _offer_wanted if _offered_for > 0.0 else 0.0, delta * OFFER_SPEED)
 	_hands.kept_at = hip_place().origin if _hands.item != null and _hands.item.data.is_on_strap else Vector3.INF
 	var tuck_goal: float = tuck if camera_lift <= 0.0 else 0.0
 	_hands.tuck_amount = move_toward(_hands.tuck_amount, tuck_goal, delta * (TUCK_DOWN if tuck_goal > _hands.tuck_amount else TUCK_UP))

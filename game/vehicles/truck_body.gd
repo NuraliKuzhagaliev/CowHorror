@@ -63,7 +63,11 @@ var hood_wanted: float = 0.0
 var hood_now: float = 0.0
 ## False while the rear right corner has no wheel, true while the jack carries it.
 var has_wheel: bool = true
-var on_jack: bool = false
+var on_jack: bool:
+	get:
+		return jack_share >= 1.0
+## How far the jack has lifted it: 0 it only stands there, 1 all the way.
+var jack_share: float = 0.0
 
 var _model: Node3D
 var _jack: Node3D
@@ -76,6 +80,7 @@ var _rim: Node3D
 var _key: Node3D
 var _pedals: Array[Node3D] = []
 var _parts: Dictionary[StringName, Node3D] = {}
+var _part_rest: Dictionary[StringName, Transform3D] = {}
 var _ground: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _corner: float = 0.0
 var _roll_angle: float = 0.0
@@ -214,14 +219,39 @@ func frame() -> Transform3D:
 
 ## Shows a part once it is in. The wheel and the jack have their own switches: the truck stands on them.
 func show_part(part: StringName, on: bool) -> void:
+	if _part_rest.has(part):
+		_parts[part].transform = _part_rest[part]
 	_parts[part].visible = on
 
 
 func set_corner(wheel_on: bool, jack_under: bool) -> void:
 	has_wheel = wheel_on
-	on_jack = jack_under
 	_pivots[Corner.REAR_RIGHT].visible = wheel_on
-	_jack.visible = jack_under
+	work_the_jack(1.0 if jack_under else 0.0, jack_under)
+
+
+## The jack under it, lifting or letting down.
+func work_the_jack(share: float, is_there: bool = true) -> void:
+	jack_share = share
+	_jack.visible = is_there
+
+
+## A part on its way in: so far from its place (the truck's own space, nose to -Z), turned by so much there.
+func bring_part(part: StringName, is_seen: bool, off: Vector3, turn: Vector3 = Vector3.ZERO) -> void:
+	var node: Node3D = _parts[part]
+	if not _part_rest.has(part):
+		_part_rest[part] = node.transform
+	var rest: Transform3D = _part_rest[part]
+	# The artist's nose is +Z.
+	node.transform = Transform3D(rest.basis * Basis.from_euler(turn), rest.origin + Vector3(-off.x, off.y, -off.z))
+	node.visible = is_seen
+
+
+## Where a part that is in stands (world): the middle of it.
+func part_middle(part: StringName) -> Vector3:
+	var mesh: MeshInstance3D = _parts[part] as MeshInstance3D
+	var rest: Transform3D = _part_rest.get(part, mesh.transform)
+	return (mesh.get_parent() as Node3D).global_transform * rest * mesh.mesh.get_aabb().get_center()
 
 
 ## Everything where it ends up, without the way there (a checkpoint, a truck just built).
@@ -272,9 +302,7 @@ func _pose_wanted() -> Vector3:
 
 
 func _corner_wanted() -> float:
-	if on_jack:
-		return JACKED
-	return 0.0 if has_wheel else SAG
+	return lerpf(0.0 if has_wheel else SAG, JACKED, jack_share)
 
 
 func _feel_the_ground(delta: float, exclude: Array[RID]) -> void:

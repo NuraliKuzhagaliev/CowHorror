@@ -31,6 +31,9 @@ const DRAIN_FACTOR: float = 3.0
 ## The work is heard this far by whoever hunts (metres, 0: not at all); the ring on the screen shows it.
 @export var loudness: float = 0.0
 
+## The work is low: whoever does it goes down on their knees for as long as they hold.
+@export var kneels: bool = false
+
 ## What lights up when somebody looks at it; null: its body.
 var shows: Node3D
 
@@ -66,7 +69,7 @@ func _physics_process(delta: float) -> void:
 	var body: Node3D = get_parent() as Node3D
 	for peer_id: int in _holders.keys():
 		var holder: Player = _holders[peer_id]
-		if not is_instance_valid(holder) or holder.global_position.distance_to(body.global_position) > MAX_HOLD_DISTANCE:
+		if not is_instance_valid(holder) or gap_to(body, holder.global_position) > MAX_HOLD_DISTANCE:
 			_holders.erase(peer_id)
 	var before: float = progress
 	if _holders.size() >= required_holders():
@@ -90,6 +93,20 @@ func start_over() -> void:
 	progress = 0.0
 	_sent = 0.0
 	progress_changed.emit(0.0)
+
+
+## How far a point is from a body: from the nearest side of its box when it has one (a tarp over a whole truck), else from
+## its middle.
+static func gap_to(body: Node3D, point: Vector3) -> float:
+	var least: float = body.global_position.distance_to(point)
+	for node: Node in body.get_children():
+		var shape: CollisionShape3D = node as CollisionShape3D
+		if shape == null or not shape.shape is BoxShape3D:
+			continue
+		var inside: Vector3 = shape.global_transform.affine_inverse() * point
+		var half: Vector3 = (shape.shape as BoxShape3D).size / 2.0
+		least = minf(least, (shape.global_transform * inside.clamp(-half, half)).distance_to(point))
+	return least
 
 
 @rpc("authority", "call_local", "unreliable_ordered")

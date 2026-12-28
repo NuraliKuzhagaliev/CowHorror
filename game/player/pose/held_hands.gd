@@ -60,6 +60,13 @@ var at_mouth: float = 0.0
 var gulp: float = 0.0
 ## 0 held, 1 the hand is where it opens to put the item down.
 var put_down: float = 0.0
+## The item is brought to a place in the world (a part to the truck, a can to the filler): there, and how much of the way
+## (0 to 1). At the end of it the item is exactly there, the hands on it as far as they reach.
+var offer: Transform3D = Transform3D.IDENTITY
+var offer_share: float = 0.0
+## The shoulders come out this far for it (metres): more on the viewer's own body, whose shoulders are out of sight.
+const OFFER_SHOULDER: float = 0.12
+const OWN_OFFER_SHOULDER: float = 0.42
 ## A thing just taken out there goes over into the hand from where it lay: per hand, that place and how much of it is left.
 var from: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var from_share: Array[float] = [0.0, 0.0]
@@ -103,6 +110,11 @@ func is_hugging() -> bool:
 	return _has_hold() and grip.style == ItemGrip.Style.HUG
 
 
+## How far the shoulders come out for what is brought somewhere.
+func shoulder_out() -> float:
+	return (OWN_OFFER_SHOULDER if is_own else OFFER_SHOULDER) * smoothstep(0.0, 1.0, offer_share) if offer_share > 0.0 else 0.0
+
+
 ## This thing goes with the hand on `side` from where it lies, on its way into the backpack.
 func scoop_up(thing: WorldItem, side: int, lay: Transform3D) -> void:
 	scoop = thing
@@ -131,6 +143,12 @@ func plan(rig: RigMeasure, skeleton: Skeleton3D) -> void:
 	if _has_hold():
 		var share: float = HandPath.arm_share(draw)
 		match grip.style:
+			_ when offer_share > 0.0:
+				var brought: Transform3D = _offered(rig, skeleton, eyes)
+				for side: int in 2:
+					if side == RIGHT or grip.two_handed():
+						_contact[side] = _grip_hand(hands, side, grip, grip.palm if side == RIGHT else grip.palm_left, brought.basis, share)
+						_aim_hand(side, brought * _contact[side], share)
 			ItemGrip.Style.ONE_HAND, ItemGrip.Style.TWO_HANDS:
 				var frame: Transform3D = _item_frame(eyes, hands)
 				_contact[RIGHT] = _grip_hand(hands, RIGHT, grip, grip.palm, frame.basis, share)
@@ -156,6 +174,20 @@ func plan(rig: RigMeasure, skeleton: Skeleton3D) -> void:
 		var up: float = HandPath.arm_share(torch_amount)
 		_torch_contact = _grip_hand(hands, side, torch_grip, torch_grip.palm, lit.basis, up)
 		_aim_hand(side, lit.origin, up)
+
+
+## Where the item is on its way from the hands to the place it is brought to.
+func _offered(rig: RigMeasure, skeleton: Skeleton3D, eyes: Transform3D) -> Transform3D:
+	var held: Transform3D
+	match grip.style:
+		ItemGrip.Style.HANG:
+			var body: Basis = _body_basis(rig, skeleton) * grip.turn
+			held = Transform3D(body, _body_point(rig, skeleton, _hang_point(rig)) - body * grip.palm)
+		ItemGrip.Style.HUG:
+			held = Transform3D(_body_basis(rig, skeleton) * grip.turn, _body_point(rig, skeleton, _hug_origin(rig)))
+		_:
+			held = HeldPose.item_from_palm(_item_frame(eyes, rig.has_hands()), grip, _held_at(rig.has_hands()))
+	return held.orthonormalized().interpolate_with(offer.orthonormalized(), smoothstep(0.0, 1.0, offer_share))
 
 
 ## Which way this arm's elbow points (seen from the body, for the right one).
@@ -248,7 +280,9 @@ func place(rig: RigMeasure, skeleton: Skeleton3D, palms: Array[Vector3]) -> void
 	var world_palm: Array[Vector3] = [shown * rig.to_skeleton(palms[LEFT]), shown * rig.to_skeleton(palms[RIGHT])]
 	if _has_item():
 		var in_hand: Transform3D
-		if lift > 0.0:
+		if offer_share > 0.0:
+			in_hand = _offered(rig, skeleton, eyes)
+		elif lift > 0.0:
 			# Before the eyes it is exactly where the picture needs it; the hand follows.
 			var hold: Transform3D = _item_frame(eyes, rig.has_hands())
 			in_hand = HeldPose.item_from_palm(hold, grip, _held_at(rig.has_hands()))

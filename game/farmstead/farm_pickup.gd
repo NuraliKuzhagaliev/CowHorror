@@ -3,6 +3,8 @@ extends Node3D
 ## The farmer's truck of chapter 2 (docs/story/SCRIPT_2026-12-16.md): under a tarp in the garage, without a battery, a
 ## belt, the keys and a rear wheel. The team lifts the tarp, sees what is missing and puts the parts in, in any order; each
 ## of them shows up in its place on the truck. It is a `PickupTruck`; the host decides every step.
+## Every step is work that is seen while it is done (JobMotion): the heavy parts are brought in by both arms, the jack
+## lifts with each stroke, the nuts turn one by one. Half done it stays half done.
 
 signal uncovered
 signal part_installed(part: StringName)
@@ -28,13 +30,18 @@ const PROMPTS: Dictionary[int, String] = {
 	FarmsteadRules.Step.FUEL: "F2_PROMPT_FUEL",
 }
 const TARP_SECONDS: float = 1.5
-## The tarp along the truck: z and how high it lies there.
-const TARP_LINE: Array[Vector2] = [
-	Vector2(-2.95, 1.16), Vector2(-1.35, 1.34), Vector2(-0.65, 2.16), Vector2(1.1, 2.16), Vector2(1.4, 1.32), Vector2(2.85, 1.24),
-]
-const TARP_HALF: float = 1.08
-const TARP_FLARE: float = 1.35
-const TARP_HEM: float = 0.22
+## How long the parts of a step take, as shares of it: the part is in its place, then it is made fast.
+const WHEEL_ON_HUB: float = 0.24
+const BATTERY_IN: float = 0.34
+const CAN_TILTED: float = 0.16
+const STROKES: int = 5
+## Whoever holds the part is no further from its place than this.
+const HOLDER_NEAR: float = 3.6
+## The can at the filler, tipped over (the truck's own space), and where the empty one is put down.
+const CAN_AT: Vector3 = Vector3(-1.66, 1.12, 1.0)
+const CAN_TIP: float = deg_to_rad(68.0)
+const EMPTY_CAN_AT: Vector3 = Vector3(-1.55, 0.0, 1.75)
+const EMPTY_CAN: String = "pickup_fuel"
 
 var vehicle: PickupTruck
 var done: Dictionary = {}
@@ -42,8 +49,9 @@ var is_covered: bool = true
 
 
 var _points: Dictionary[int, RepairPoint] = {}
-var _tarp: MeshInstance3D
+var _tarp: TruckTarp
 var _tarp_point: RepairPoint
+var _empty_can: Node3D
 var _level: Node3D
 
 
@@ -72,15 +80,17 @@ func _build(cloth: Material) -> void:
 	vehicle.set_multiplayer_authority(1)
 	vehicle.coughs_left = FarmsteadRules.COUGHS
 	vehicle.engine_changed.connect(_on_engine)
-	_tarp = MeshInstance3D.new()
-	_tarp.name = "Tarp"
-	_tarp.mesh = _tarp_mesh()
-	_tarp.material_override = cloth
+	_tarp = TruckTarp.make(cloth)
 	vehicle.add_child(_tarp)
 	_tarp_point = VehicleParts.hold_pad(vehicle, "TarpPad", Vector3(2.7, 1.6, 6.0), Vector3(0.0, 1.0, 0.0), "F2_PROMPT_TARP", TARP_SECONDS,
 		func(_player: Player) -> void: _apply_uncovered.rpc())
+	_tarp_point.moves(_tarp.lay, [JobMotion.beat(0.02, "tarp_pull"), JobMotion.beat(0.94, "tarp_fall")] as Array[JobMotion.Beat])
 	for step: int in POINTS:
 		_build_point(step)
+	_empty_can = PsxMaterial.spawn(N2Items.data(EMPTY_CAN).model, 1.0)
+	_empty_can.name = "EmptyCan"
+	add_child(_empty_can)
+	_empty_can.global_transform = vehicle.global_transform * Transform3D(Basis(Vector3.UP, 0.7), EMPTY_CAN_AT)
 	_fill()
 	_refresh()
 	vehicle.body.settle()
@@ -91,6 +101,7 @@ func _build_point(step: int) -> void:
 		FarmsteadRules.HOLD_SECONDS[step as FarmsteadRules.Step], complete_step.bind(step))
 	point.assisted = step == FarmsteadRules.Step.WHEEL_ON
 	point.noise_radius = FarmsteadRules.STEP_NOISE[step as FarmsteadRules.Step]
+	point.interactable().kneels = step in FarmsteadRules.WHEEL_STEPS
 	point.needs_message = "F2_MSG_NEED"
 	point.may_start = _may_start.bind(step)
 	var needed: ItemData = item_for(step)
@@ -98,7 +109,92 @@ func _build_point(step: int) -> void:
 		point.needs_in_hands = needed
 	else:
 		point.needs_in_slots = needed
+	point.moves(_work.bind(step), beats_of(step))
 	_points[step] = point
+
+
+## What is heard of a step, and when.
+static func beats_of(step: int) -> Array[JobMotion.Beat]:
+	match step:
+		FarmsteadRules.Step.JACK_UP:
+			return JobMotion.rhythm("jack_stroke", STROKES, 0.06, 0.86)
+		FarmsteadRules.Step.WHEEL_ON:
+			return JobMotion.rhythm_after(JobMotion.beat(WHEEL_ON_HUB, "wheel_set"), "nut_turn", 4, 0.36, 0.9)
+		FarmsteadRules.Step.JACK_DOWN:
+			return [JobMotion.beat(0.03, "jack_hiss")]
+		FarmsteadRules.Step.BATTERY:
+			return [JobMotion.beat(BATTERY_IN, "battery_set"), JobMotion.beat(0.6, "battery_clamp"), JobMotion.beat(0.88, "battery_clamp")]
+		FarmsteadRules.Step.BELT:
+			return JobMotion.rhythm("belt_stretch", 3, 0.28, 0.88)
+		FarmsteadRules.Step.KEYS:
+			return [JobMotion.beat(0.2, "key_in")]
+		FarmsteadRules.Step.FUEL:
+			return JobMotion.rhythm_after(JobMotion.beat(0.02, "cap_unscrew"), "veh:glug", 6, CAN_TILTED + 0.06, 0.92)
+	return []
+
+
+## Every peer: what moves on the truck itself while somebody works at a step. What is in the hands: `_process`.
+func _work(share: float, step: int) -> void:
+	var body: TruckBody = vehicle.body
+	match step:
+		FarmsteadRules.Step.JACK_UP:
+			body.work_the_jack(stroked(share), share > 0.0)
+		FarmsteadRules.Step.JACK_DOWN:
+			body.work_the_jack(1.0 - smoothstep(0.0, 1.0, share))
+		FarmsteadRules.Step.BELT:
+			# Over one wheel after the other: it comes down on each and is pulled on to the next.
+			var left: float = 1.0 - stroked(share, 3)
+			body.bring_part(&"belt", share > 0.0, Vector3(0.05 * left, 0.16 * left, -0.05 * left), Vector3(0.0, 0.0, 0.5 * left))
+		FarmsteadRules.Step.KEYS:
+			body.bring_part(&"keys", share > 0.0, Vector3(0.0, 0.0, 0.07 * (1.0 - smoothstep(0.0, 0.4, share))))
+
+
+## Work in strokes: each of them goes quickly and ends in a rest.
+static func stroked(share: float, count: int = STROKES) -> float:
+	var at: float = clampf(share, 0.0, 1.0) * count
+	return minf((floorf(at) + smoothstep(0.1, 0.75, at - floorf(at))) / count, 1.0)
+
+
+## Every peer: the heavy parts go in from the arms of whoever holds them, for as long as they work.
+func _process(_delta: float) -> void:
+	for step: int in [FarmsteadRules.Step.WHEEL_ON, FarmsteadRules.Step.BATTERY, FarmsteadRules.Step.FUEL]:
+		var motion: JobMotion = _points[step].motion
+		if not motion.is_working():
+			continue
+		var holder: Player = _holder_of(item_for(step), _points[step].global_position)
+		if holder != null:
+			_bring(holder, step, motion.share)
+	for step: int in [FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.BELT, FarmsteadRules.Step.KEYS]:
+		var holder: Player = _holder_of(item_for(step), _points[step].global_position) if _points[step].motion.is_working() else null
+		if holder != null:
+			holder.animator.lay_by()
+
+
+func _bring(holder: Player, step: int, share: float) -> void:
+	var truck: Transform3D = vehicle.body.frame()
+	match step:
+		FarmsteadRules.Step.WHEEL_ON:
+			# Lying flat as an item, it stands on its hub; with each nut it is turned a little.
+			var turned: float = (stroked(clampf((share - WHEEL_ON_HUB) / (1.0 - WHEEL_ON_HUB), 0.0, 1.0), 4) * 4.0) * 0.22
+			var hub: Transform3D = Transform3D(Basis(Vector3.BACK, -PI / 2.0) * Basis(Vector3.UP, turned), TruckBody.HUBS[TruckBody.Corner.REAR_RIGHT] + Vector3.UP * TruckBody.JACKED)
+			holder.animator.offer(vehicle.global_transform * hub, share / WHEEL_ON_HUB)
+		FarmsteadRules.Step.BATTERY:
+			var down: float = smoothstep(0.35, 1.0, share / BATTERY_IN)
+			var place: Transform3D = Transform3D(truck.basis, vehicle.body.part_middle(&"battery") + Vector3.UP * 0.24 * (1.0 - down))
+			holder.animator.offer(place, share / BATTERY_IN * 2.0)
+		FarmsteadRules.Step.FUEL:
+			var tip: float = smoothstep(CAN_TILTED * 0.5, CAN_TILTED * 1.4, share) * CAN_TIP * (1.0 - smoothstep(0.95, 1.0, share))
+			var can: Transform3D = Transform3D(Basis(Vector3.BACK, -tip) * Basis(Vector3.UP, 0.0), CAN_AT)
+			holder.animator.offer(truck * can, share / CAN_TILTED * 1.6)
+
+
+## Who holds a part near a place; null when nobody does.
+func _holder_of(part: ItemData, near: Vector3) -> Player:
+	for player: Player in Graybox.players(get_tree()):
+		var item: WorldItem = player.inventory.held_item()
+		if item != null and item.data == part and player.global_position.distance_to(near) < HOLDER_NEAR:
+			return player
+	return null
 
 
 ## What a step needs: in the hands if it is heavy, else in a pocket. Null: nothing.
@@ -166,7 +262,6 @@ func _apply_step(step: int) -> void:
 	done[step] = true
 	_fill()
 	_refresh()
-	Sfx.play_at(self, "hit_metal", vehicle.global_position + Vector3.UP, -4.0, 1.1, 20.0)
 	for part: StringName in FarmsteadRules.PARTS:
 		if int(FarmsteadRules.PARTS[part]) == step:
 			part_installed.emit(part)
@@ -178,7 +273,6 @@ func _apply_uncovered() -> void:
 		return
 	is_covered = false
 	_refresh()
-	VehSfx.play_at(self, "rummage", vehicle.global_position + Vector3.UP, 0.0, 0.8, 12.0)
 	uncovered.emit()
 
 
@@ -192,13 +286,24 @@ func _on_engine(state: int) -> void:
 
 ## Only what can be done now can be aimed at: the tarp first, then the step of the wheel that is next.
 func _refresh() -> void:
-	_tarp.visible = is_covered
+	_leave_the_tarp(not is_covered)
 	_enable(_tarp_point, is_covered)
+	_empty_can.visible = done.has(FarmsteadRules.Step.FUEL)
 	for step: int in _points:
 		var place: int = FarmsteadRules.WHEEL_STEPS.find(step)
 		var is_next: bool = place <= 0 or done.has(int(FarmsteadRules.WHEEL_STEPS[place - 1]))
 		_enable(_points[step], not is_covered and is_next and not done.has(step))
 	_show_parts()
+
+
+## Off the truck the tarp lies in a heap where the truck stood, and does not drive along.
+func _leave_the_tarp(off: bool) -> void:
+	_tarp.lay(1.0 if off else 0.0)
+	var home: Node = self if off else vehicle
+	if _tarp.get_parent() != home:
+		_tarp.reparent(home, true)
+	if not off:
+		_tarp.transform = Transform3D.IDENTITY
 
 
 ## What is in, as it looks on the truck. The bonnet stands open until there is nothing more to do under it.
@@ -234,31 +339,6 @@ func checklist() -> Dictionary:
 	return codes
 
 
-static func _tarp_mesh() -> ArrayMesh:
-	var tool: SurfaceTool = SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	tool.set_smooth_group(-1)
-	var rows: Array[PackedVector3Array] = []
-	for at: Vector2 in TARP_LINE:
-		rows.append(PackedVector3Array([
-			Vector3(-TARP_FLARE, TARP_HEM, at.x), Vector3(-TARP_HALF, at.y, at.x), Vector3(TARP_HALF, at.y, at.x), Vector3(TARP_FLARE, TARP_HEM, at.x),
-		]))
-	for index: int in rows.size() - 1:
-		for side: int in 3:
-			_quad(tool, rows[index][side], rows[index][side + 1], rows[index + 1][side + 1], rows[index + 1][side])
-	_quad(tool, rows[0][3], rows[0][2], rows[0][1], rows[0][0])
-	var last: PackedVector3Array = rows[rows.size() - 1]
-	_quad(tool, last[0], last[1], last[2], last[3])
-	tool.generate_normals()
-	return tool.commit()
-
-
-static func _quad(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
-	for corner: Vector3 in [a, b, c, a, c, d]:
-		tool.set_uv(Vector2(corner.z, corner.x + corner.y))
-		tool.add_vertex(corner)
-
-
 # ---- checkpoints and late peers ---------------------------------------------------------------------------
 
 func get_state() -> Dictionary:
@@ -285,6 +365,9 @@ func _apply_all(covered: bool, steps: Array) -> void:
 	for step: Variant in steps:
 		if FarmsteadRules.Step.values().has(int(step)):
 			done[int(step)] = true
+	for point: RepairPoint in _points.values():
+		point.start_over()
+	_tarp_point.start_over()
 	_fill()
 	_refresh()
 	vehicle.body.settle()

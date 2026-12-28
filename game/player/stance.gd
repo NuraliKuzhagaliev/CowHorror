@@ -24,6 +24,9 @@ var stand_only: bool = false
 ## Set while the body lies where it was knocked down (Player.knock): low, the eyes near the ground.
 var is_down: bool = false
 const DOWN_EYE: float = 0.45
+## Set while the hands work at something low (Interactable.kneels): the body is down, the eyes stay over the arms.
+var kneels: bool = false
+const KNEEL_EYE: float = 1.12
 
 
 func _ready() -> void:
@@ -41,13 +44,14 @@ func update(delta: float) -> void:
 		_wants_crouch = Input.is_action_pressed(&"crouch")
 	if stand_only:
 		_wants_crouch = false
-	var wants: bool = _wants_crouch or is_down
+	var wants: bool = _wants_crouch or is_down or (kneels and not stand_only)
 
 	if wants and not is_crouched:
 		_set_crouched(true)
 	elif not wants and is_crouched and _has_headroom():
 		_set_crouched(false)
-	var eye_target: float = DOWN_EYE if is_down else (CROUCH_EYE if is_crouched else STAND_EYE)
+	var low_eye: float = KNEEL_EYE if kneels and not _wants_crouch else CROUCH_EYE
+	var eye_target: float = DOWN_EYE if is_down else (low_eye if is_crouched else STAND_EYE)
 	eye_height = move_toward(eye_height, eye_target, EYE_SPEED * delta)
 
 
