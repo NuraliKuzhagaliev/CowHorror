@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bamdaaqtf2eac"
+
+[deps]
+
+files=["res://localization/swarm.en.translation", "res://localization/swarm.ru.translation"]
+
+source_file="res://localization/swarm.csv"
+dest_files=["res://localization/swarm.en.translation", "res://localization/swarm.ru.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

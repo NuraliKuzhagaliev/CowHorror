@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dh6v17utl3cuw"
+
+[deps]
+
+files=["res://localization/light.en.translation", "res://localization/light.ru.translation"]
+
+source_file="res://localization/light.csv"
+dest_files=["res://localization/light.en.translation", "res://localization/light.ru.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

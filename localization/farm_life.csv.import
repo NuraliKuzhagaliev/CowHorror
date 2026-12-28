@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dy2hkvcohgfvc"
+
+[deps]
+
+files=["res://localization/farm_life.en.translation", "res://localization/farm_life.ru.translation"]
+
+source_file="res://localization/farm_life.csv"
+dest_files=["res://localization/farm_life.en.translation", "res://localization/farm_life.ru.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true
