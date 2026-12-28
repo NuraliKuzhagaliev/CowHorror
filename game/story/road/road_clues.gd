@@ -9,6 +9,8 @@ signal camera_taken(player: Player)
 const PATTERN: String = "event_tree_*"
 const PROMPT: String = "ROAD_PROMPT_LIFT_CAMERA"
 const TAKEN_HINT: String = "ROAD_CAMERA_TAKEN"
+## What lies in the grass is believed to lie there (metres).
+const NEAR_ITS_PLACE: float = 1.0
 const ITEM_NODE: String = "ArmanCamcorderItem"
 
 var shown: bool = false
@@ -100,7 +102,8 @@ func _apply_lifted() -> void:
 	if is_instance_valid(_prop):
 		if shown and not camera_free:
 			WorldSfx.play_at(self, "grass_pick", camera_at)
-		item.global_transform = _prop.global_transform.orthonormalized()
+		if _prop.global_position.distance_to(camera_at) < NEAR_ITS_PLACE:
+			item.global_transform = _prop.global_transform.orthonormalized()
 		_prop.visible = false
 	item.set_dormant(false)
 

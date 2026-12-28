@@ -162,7 +162,7 @@ func test_after_the_tape_the_camcorder_can_be_taken_along() -> void:
 	assert_eq(_story.phase, SteppeStory.Phase.PHONE, "no scene in a test: the tape is over at once")
 	assert_false(clues.item.dormant, "an item now")
 	assert_false(_story.loss.camcorder.visible, "the one in the grass is that item now")
-	assert_lt(clues.item.global_position.distance_to(clues.camera_at), 0.5)
+	assert_eq(clues.item.holder_id, 1, "with whoever lifted it")
 
 
 ## The zone it is used by stands on the same spot: asked again, the ground was the top of that zone.
