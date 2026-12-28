@@ -62,7 +62,7 @@ const FULL_ENERGY: float = 2.75
 const LOW_ENERGY: float = 1.25
 const FULL_RANGE: float = 18.0
 ## The light falls off slower than a bare lamp's (a mirror throws it), and the picture of the lens (TorchBeam) does its rim.
-const FALLOFF: float = 0.45
+const FALLOFF: float = 0.3
 const RIM: float = 1.6
 const MONSTER_WARNING_DISTANCE: float = 10.0
 ## Weak or near a monster the beam dips: once in each of these spans (seconds), for this long, down to this share.

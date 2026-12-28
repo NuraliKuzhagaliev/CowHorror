@@ -5,6 +5,8 @@ extends Node
 ## cow). One in each level, local to every peer.
 
 const NEAR: float = 26.0
+## A bulb lights a room: past its reach and this much more (metres), or from another room, its shadows are not seen.
+const BULB_NEAR: float = 4.0
 const LOOK_EVERY: float = 0.25
 ## A lamp takes the place of another only when it is this much nearer: nobody standing between two sees them change.
 const CLEARLY_NEARER: float = 2.0
@@ -15,6 +17,7 @@ const NORMAL_BIAS: float = 1.2
 var casting: Array[Light3D] = []
 
 var _clock: float = 0.0
+var _rooms: RoomLight
 
 
 static func create(level: Node3D) -> LampShadows:
@@ -41,6 +44,7 @@ func _process(delta: float) -> void:
 ## Gives the shadows to `most` lamps near this point and takes them from the others.
 func choose(eye: Vector3, most: int) -> void:
 	var far: Dictionary[Light3D, float] = {}
+	_rooms = RoomLight.current
 	for node: Node in get_tree().get_nodes_in_group(LampTable.CASTS):
 		_weigh(node as Light3D, eye, 0.0, far)
 	for node: Node in get_tree().get_nodes_in_group(LampTable.CASTS_FIRST):
@@ -64,5 +68,9 @@ func _weigh(lamp: Light3D, eye: Vector3, ahead: float, far: Dictionary[Light3D, 
 	if lamp == null or not lamp.is_visible_in_tree() or lamp.light_energy <= 0.0 or lamp.has_meta(&"lit_energy") and not lamp.visible:
 		return
 	var way: float = lamp.global_position.distance_to(eye)
+	var bulb: OmniLight3D = lamp as OmniLight3D
+	if bulb != null and ahead >= 0.0:
+		if way > bulb.omni_range + BULB_NEAR or (_rooms != null and _rooms.number_at(eye) != _rooms.number_at(lamp.global_position)):
+			return
 	if way <= NEAR:
 		far[lamp] = way + ahead - (CLEARLY_NEARER if casting.has(lamp) else 0.0)

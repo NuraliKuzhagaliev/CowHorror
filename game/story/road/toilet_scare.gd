@@ -11,6 +11,7 @@ enum State { AWAY, REACHING, PULLING_BACK }
 ## The artist's own five short tentacles are not used: these are the limbs she really has.
 const ARTISTS: String = "event_wc_tentacles"
 const LAMP: String = "light_d_azs_wc_flicker"
+const LAMP_SHADE: String = "azs_wc_lamp_shade"
 const CLAWS_SOUND: String = "toilet_claws"
 const SOUND_REACH: float = 22.0
 ## The ways of the limbs (model coordinates): up the wall outside, in at the window (the third point), then along the
@@ -84,6 +85,10 @@ func _ready() -> void:
 		_lamp.strength = BULB
 		# It is the only light in there, and the limbs throw their shadows on the tiles.
 		_lamp.add_to_group(LampTable.CASTS_FIRST)
+		var shade: MeshInstance3D = _station.find_child(LAMP_SHADE, true, false) as MeshInstance3D
+		if shade != null:
+			# They climb along the ceiling, over the edge of the shade: it must not hide them.
+			shade.layers = LampTable.SHADE_LAYER
 	_night = OmniLight3D.new()
 	_night.name = "NightAtTheWindow"
 	_night.light_color = NIGHT_COLOUR

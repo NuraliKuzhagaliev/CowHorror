@@ -168,6 +168,7 @@ func _ready() -> void:
 	RiversideAmbience.create(self)
 	RoomLight.create(self, farm, RoomPlans.farm())
 	LampShadows.create(self)
+	LampHum.create(self)
 	AirDust.create(self)
 	DreadDirector.create(self, story)
 	add_child(RoomReverb.new())

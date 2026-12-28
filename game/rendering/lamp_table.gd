@@ -5,11 +5,13 @@ extends RefCounted
 ## make pools with real dark between them: a pool is where one is safe to stand, the dark is what has to be ridden through.
 
 enum Form { SPOT, OMNI }
-enum Kind { STREET, PARK, CANOPY, HALL, BULB, YARD, NEON, COLD_BULB, GREEN_BULB }
+enum Kind { STREET, PARK, CANOPY, HALL, BULB, YARD, NEON, COLD_BULB, GREEN_BULB, UNDERPASS, SPILL }
 
 const SODIUM: Color = Color("d9893a")
 const PARK: Color = Color("e8b070")
 const FLUORESCENT: Color = Color("c8d8b0")
+const TUBE: Color = Color("a6b88c")
+const WINDOW: Color = Color("ffe9b8")
 const BULB: Color = Color("f0c070")
 const COLD: Color = Color("cfe0ff")
 const GREENISH: Color = Color("c8e0b8")
@@ -25,6 +27,8 @@ const TABLE: Dictionary[Kind, Dictionary] = {
 	Kind.COLD_BULB: {"form": Form.OMNI, "energy": 1.5, "range": 7.0, "falloff": 1.0, "colour": COLD, "halo": 0.8, "pool": 0.0, "casts": true},
 	Kind.GREEN_BULB: {"form": Form.OMNI, "energy": 1.5, "range": 7.0, "falloff": 1.0, "colour": GREENISH, "halo": 0.8, "pool": 0.0, "casts": true},
 	Kind.YARD: {"form": Form.SPOT, "energy": 6.5, "range": 18.0, "angle": 48.0, "falloff": 0.6, "edge": 0.9, "colour": SODIUM, "halo": 3.4, "pool": 7.5, "casts": true},
+	Kind.UNDERPASS: {"form": Form.OMNI, "energy": 1.8, "range": 9.0, "falloff": 1.0, "colour": TUBE, "halo": 0.0, "pool": 0.0, "casts": false},
+	Kind.SPILL: {"form": Form.SPOT, "energy": 2.4, "range": 7.5, "angle": 45.0, "falloff": 0.6, "edge": 0.8, "colour": WINDOW, "halo": 0.0, "pool": 0.0, "casts": false},
 	Kind.NEON: {"form": Form.OMNI, "energy": 0.7, "range": 3.5, "falloff": 1.0, "colour": Color.WHITE, "halo": 0.0, "pool": 0.0, "casts": false},
 }
 ## The colour of a sign is the third part of its light's name (`light_n_red_10`).
@@ -35,7 +39,7 @@ const NEON: Dictionary[String, Color] = {
 ## Parts of a name that make a lamp what it is, the first that fits (each building of the farm has a light of its own).
 const NAMED: Dictionary[String, Kind] = {
 	"light_s_farm": Kind.YARD, "light_u_azs_00": Kind.CANOPY, "light_u_azs_01": Kind.CANOPY, "light_u_azs_02": Kind.CANOPY,
-	"light_u_azs_03": Kind.CANOPY, "light_d_farm_garage": Kind.COLD_BULB, "light_d_farm_slaughter": Kind.GREEN_BULB,
+	"light_u_azs_03": Kind.CANOPY, "light_u_azs_spill": Kind.SPILL, "light_u_azs": Kind.HALL, "light_d_garage": Kind.COLD_BULB, "light_d_slaughter": Kind.GREEN_BULB,
 }
 ## A lamp's own shade must not swallow its light: what hangs round it is drawn on this layer, which no lamp takes for its
 ## shadows.
@@ -48,6 +52,8 @@ const SHADOW_FADE: float = 24.0
 ## In this group are the lamps that may throw shadows, and in the other those that come first.
 const CASTS: StringName = &"casting_lamps"
 const CASTS_FIRST: StringName = &"shadow_lamps"
+## The steady street lamps: they hum (LampHum; the broken ones buzz by themselves).
+const HUMS: StringName = &"humming_lamps"
 
 
 static func kind_of(item_name: String) -> Kind:
@@ -60,7 +66,7 @@ static func kind_of(item_name: String) -> Kind:
 		return Kind.BULB
 	if item_name.begins_with("light_p_"):
 		return Kind.PARK
-	return Kind.HALL if item_name.begins_with("light_u_") else Kind.STREET
+	return Kind.UNDERPASS if item_name.begins_with("light_u_") else Kind.STREET
 
 
 ## The light of a lamp of this name, not in the tree yet.
@@ -90,6 +96,8 @@ static func make(item_name: String) -> Light3D:
 	light.distance_fade_shadow = SHADOW_FADE
 	if numbers["casts"]:
 		light.add_to_group(CASTS)
+	if kind in [Kind.STREET, Kind.YARD] and not item_name.ends_with("_flicker"):
+		light.add_to_group(HUMS)
 	return light
 
 

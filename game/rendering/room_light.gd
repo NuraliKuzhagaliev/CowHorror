@@ -226,6 +226,11 @@ func is_lit_at(eye: Vector3) -> bool:
 			return true
 	for lamp: Light3D in _lamps:
 		if is_instance_valid(lamp) and lamp.is_visible_in_tree() and lamp.light_energy > 0.05 and lamp.global_position.distance_to(eye) <= LAMP_NEAR \
-				and number_at(lamp.global_position) == here:
+				and number_at(lamp.global_position) == here and _shines_on(lamp.global_position, eye):
 			return true
 	return false
+
+
+## No wall between the lamp and the eyes.
+func _shines_on(lamp: Vector3, eye: Vector3) -> bool:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eye, lamp.move_toward(eye, 0.4), 1)).is_empty()

@@ -14,6 +14,12 @@ const MIST_GROUP: StringName = &"ground_mist"
 const HALO_REACH: float = 250.0
 const CONE_REACH: float = 110.0
 const CONE_HEIGHT: float = 9.0
+## The light on the ground is seen from this far on, where that of the lamp itself is too far off to be drawn: between the
+## two distances it takes over, and it is gone at the third (metres).
+const POOL_FROM: Vector2 = Vector2(55.0, 75.0)
+const POOL_REACH: float = 175.0
+const POOL_LIFT: float = 0.12
+const POOL_POWER: float = 0.16
 
 static var _glows: Dictionary[String, ShaderMaterial] = {}
 
@@ -81,8 +87,9 @@ static func _film(arrays: Array, source: StandardMaterial3D) -> ShaderMaterial:
 	return film
 
 
-## A halo round a lit lamp and, under a street lamp, its cone. They are the lamp's children: hide them with it.
-static func glow(lamp: Light3D, size: float) -> void:
+## A halo round a lit lamp and, under a street lamp, its cone and the pool of light at its foot as one sees it from far
+## off (`pool` metres to each side, `height` metres under the lamp). They are the lamp's children: hide them with it.
+static func glow(lamp: Light3D, size: float, pool: float = 0.0, height: float = CONE_HEIGHT) -> void:
 	var halo: MeshInstance3D = MeshInstance3D.new()
 	halo.name = "Halo"
 	halo.mesh = QuadMesh.new()
@@ -111,13 +118,38 @@ static func glow(lamp: Light3D, size: float) -> void:
 	# The lamp looks down its own -Z; the cone hangs along the world's Y.
 	cone.transform = Transform3D(lamp.transform.basis.inverse(), Vector3(0.0, 0.0, -CONE_HEIGHT / 2.0))
 	lamp.add_child(cone)
+	if pool > 0.0:
+		var ground: MeshInstance3D = MeshInstance3D.new()
+		ground.name = "Pool"
+		var plate: PlaneMesh = PlaneMesh.new()
+		plate.size = Vector2.ONE * pool * 2.0
+		ground.mesh = plate
+		ground.material_override = _pool_material(lamp.light_color)
+		ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ground.visibility_range_begin = POOL_FROM.x - 5.0
+		ground.visibility_range_end = POOL_REACH + 10.0
+		ground.transform = Transform3D(lamp.transform.basis.inverse(), Vector3(0.0, 0.0, -height + POOL_LIFT))
+		lamp.add_child(ground)
 
 
 ## In fog the glows are not seen from as far: a share of their reach (RoadFog).
 static func set_glow_reach(metres: float) -> void:
 	for key: String in _glows:
-		var full: float = CONE_REACH if key.ends_with("cone") else HALO_REACH
+		var full: float = CONE_REACH if key.ends_with("cone") else (POOL_REACH if key.ends_with("pool") else HALO_REACH)
 		_glows[key].set_shader_parameter(&"range_m", minf(full, metres))
+
+
+static func _pool_material(colour: Color) -> ShaderMaterial:
+	var key: String = "%s pool" % colour.to_html()
+	if not _glows.has(key):
+		var material: ShaderMaterial = _made(GLOW, "lamp_glow")
+		material.set_shader_parameter(&"color", colour)
+		material.set_shader_parameter(&"power", POOL_POWER)
+		material.set_shader_parameter(&"pool", true)
+		material.set_shader_parameter(&"pool_from", POOL_FROM)
+		material.set_shader_parameter(&"range_m", POOL_REACH)
+		_glows[key] = material
+	return _glows[key]
 
 
 ## The look of a beam seen from aside (TorchBeam.bar): that of the cone under a lamp.

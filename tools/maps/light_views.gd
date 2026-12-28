@@ -73,6 +73,7 @@ func _ready() -> void:
 	Settings.psx_effect = PsxMaterial.Effect.DEFAULT
 	Settings.psx_dither = true
 	Settings.psx_vignette = true
+	Settings.brightness = 1.0
 	Settings.field_of_view = 75.0
 	Settings.head_bob = true
 	Settings.camera_shake = 1.0
@@ -205,7 +206,8 @@ func _run(light: Flashlight) -> void:
 func _name_lamps() -> void:
 	for node: Node in _level.find_children("Light", "Light3D", true, false):
 		var lamp: Light3D = node as Light3D
-		print("LAMP %s %s %s energy=%.2f under=%s" % [lamp.get_parent().name, lamp.global_position.snapped(Vector3.ONE * 0.01), lamp.get_class(), lamp.light_energy, lamp.get_parent().get_parent().name])
+		var body: VisualInstance3D = lamp.get_parent().get_parent() as VisualInstance3D
+		print("LAMP %s %s %s energy=%.2f under=%s layers=%x mask=%x shadow=%s" % [lamp.get_parent().name, lamp.global_position.snapped(Vector3.ONE * 0.01), lamp.get_class(), lamp.light_energy, lamp.get_parent().get_parent().name, body.layers if body != null else 0, lamp.shadow_caster_mask, lamp.shadow_enabled])
 
 
 ## For the boxes of RoomLight: rays from a point to every side.
@@ -237,6 +239,7 @@ func _road() -> void:
 			_level.story.claws.set_physics_process(false)
 			_level.story.claws._apply_state(ToiletScare.State.REACHING, 3.0, 0.0)
 		await _see(view, RiversideKit.to_world(ROAD[view][0]), RiversideKit.to_world(ROAD[view][1]), ROAD[view][2])
+	await _see("12_forecourt", RiversideKit.to_world(Vector3(1571.0, 10.9, -86.0)), RiversideKit.to_world(Vector3(1578.0, 9.8, -98.0)), false)
 	var bridge: Vector3 = (_level.find_child("marker_bridge_entry", true, false) as Node3D).global_position
 	await _see("07_bridge", bridge + Vector3(0.0, 1.6, 0.0), RiversideKit.to_world(BridgeCollapse.HILL_FOOT) + Vector3.UP, false)
 
@@ -245,6 +248,7 @@ func _steppe() -> void:
 	var story: SteppeStory = _level.story
 	var start: Vector3 = _mark("spawn_loc03") + Vector3(0.0, 1.6, 0.0)
 	await _see("08_lamps", start, start + Vector3(30.0, -0.4, 0.0), false)
+	await _see("09_row", start + Vector3(-2.0, 6.0, 5.0), start + Vector3(120.0, -4.0, 0.0), false)
 	var way: Vector3 = _on_the_road(44.0) + Vector3(0.0, 1.6, 0.0)
 	await _see("09_mid_road", way, way + Vector3(30.0, -0.4, 0.0), false)
 	var bikes: Vector3 = _mark("marker_bikes_parked")

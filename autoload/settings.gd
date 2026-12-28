@@ -24,6 +24,8 @@ const BUS_AMBIENCE: StringName = &"Ambience"
 ## The languages of the game and what each calls itself.
 const LANGUAGES: Dictionary[String, String] = {"en": "English", "ru": "Русский"}
 const FALLBACK_LANGUAGE: String = "en"
+## The darkest and the brightest a player may choose.
+const BRIGHTNESS: Vector2 = Vector2(0.8, 1.6)
 const LAMP_SHADOWS: Array[int] = [0, 1, 3]
 const SHADOW_ATLAS: Array[int] = [1024, 2048, 4096]
 
@@ -58,6 +60,10 @@ var volume_ambience: float = 1.0
 var psx_effect: PsxMaterial.Effect = PsxMaterial.Effect.DEFAULT
 var psx_dither: bool = true
 var psx_vignette: bool = true
+## How bright this player's screen shows the dark (a gamma): 1.0 is the picture as it was made.
+var brightness: float = 1.0
+## The screen that asks for it has been seen (BrightnessScreen).
+var brightness_seen: bool = false
 ## Subtitle text size: 1.0 is normal.
 var subtitle_size: float = 1.0
 ## Graphics preset (a Quality value kept as a number so the menu slider can change it).
@@ -73,7 +79,7 @@ var _keys: PackedStringArray = [
 	"language", "screen", "field_of_view", "mouse_sensitivity", "invert_y", "crouch_toggle", "head_bob", "camera_shake",
 	"subtitles", "hints", "voice_mode", "voice_gate", "mic_detection", "volume_master", "volume_sfx",
 	"volume_voice", "volume_music", "psx_effect", "psx_dither", "psx_vignette", "quality", "subtitle_size",
-	"volume_ambience",
+	"volume_ambience", "brightness", "brightness_seen",
 ]
 
 
@@ -148,6 +154,7 @@ func load_from_disk() -> void:
 	mouse_sensitivity = clampf(mouse_sensitivity, 0.1, 10.0)
 	camera_shake = clampf(camera_shake, 0.0, 1.0)
 	voice_gate = clampf(voice_gate, 0.0, 0.5)
+	brightness = clampf(brightness if is_finite(brightness) else 1.0, BRIGHTNESS.x, BRIGHTNESS.y)
 	voice_mode = clampi(int(voice_mode), 0, VoiceMode.size() - 1) as VoiceMode
 	quality = clampi(quality, Quality.LOW, Quality.HIGH)
 	subtitle_size = clampf(subtitle_size if is_finite(subtitle_size) else 1.0, 0.8, 1.8)
@@ -211,6 +218,7 @@ func apply() -> void:
 		set_shader(parameter, psx[parameter])
 	set_shader(&"psx_dither", 1.0 if psx_dither else 0.0)
 	set_shader(&"psx_vignette", 0.3 if psx_vignette else 0.0)
+	set_shader(&"psx_gamma", brightness)
 	set_wind(WindField.strength_now(), WindField.DIRECTION, WindField.travel_now())
 	if not _shader_parameters.has(RoomLight.TABLE):
 		# The shaders of the world read the rooms of the level (RoomLight): there are none until a level names them.
