@@ -75,6 +75,13 @@ func _physics_process(delta: float) -> void:
 		animator.fear = StressDirector.current.own_value / StressMeter.MAXIMUM if StressDirector.current != null and StressDirector.current.own_active else 0.0
 	animator.tuck = HeldPose.tuck(player.view_transform(), HeldPose.wall_distance(player, player.view_transform()))
 	animator.hiding_kind = player.hiding.spot.kind if player.hiding != null and player.hiding.spot != null else -1
+	if player.hiding != null and player.hiding.spot != null:
+		var spot: HideSpot = player.hiding.spot
+		animator.hide_pose = spot.pose
+		animator.hide_yaw = spot.global_rotation.y + spot.body_turn
+		animator.hide_back = spot.body_back
+		animator.hide_bend = spot.bend()
+		animator.hides_own = spot.bend() > 0.0 or not is_zero_approx(spot.body_turn)
 	animator.carried_by = player.carrier
 	animator.hiding = player.hiding != null and player.hiding.is_in_spot()
 	var push: BikePush = BikePush.of_peer(peer, get_tree())

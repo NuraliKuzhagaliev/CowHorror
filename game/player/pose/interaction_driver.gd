@@ -9,7 +9,7 @@ enum Mode { NONE, BIKE, CAR_DRIVER, CAR_PASSENGER }
 ## REACH presses something, TAKE grabs an item, HANDLE works a door, WORK goes on while the use button is held.
 enum Gesture { NONE, THROW, REACH, PICKUP, CLIMB, TAKE, HANDLE, WORK }
 ## What the arms do when nothing else asks for them (held items and the torch are HeldHands' job).
-enum Base { NONE, HIDE, THROW_READY }
+enum Base { NONE, HIDE, THROW_READY, HUDDLE }
 
 ## Seconds to blend a ride pose in (mounting) and out (dismounting).
 const BLEND_IN: float = 0.35
@@ -226,7 +226,7 @@ func eye_world() -> Vector3:
 
 ## What the head must add to the look pitch to keep looking where the player looks.
 func head_pitch_comp() -> float:
-	return _current.head_pitch_comp * ride_weight
+	return _current.head_pitch_comp * maxf(ride_weight, _base_weight if _base_shown == Base.HUDDLE else 0.0)
 
 
 func current_targets() -> PoseTargets:
@@ -538,7 +538,7 @@ func _plan_push(ctx: InteractionContext, out: PoseTargets, delta: float) -> void
 
 ## The arms while standing: cowering in a hiding place or a throw held ready, crossfaded when it changes.
 func _plan_base(ctx: InteractionContext, out: PoseTargets, delta: float) -> void:
-	var wanted: Base = base_for(ctx.hiding, ctx.throw_ready)
+	var wanted: Base = Base.HUDDLE if ctx.huddled else base_for(ctx.hiding, ctx.throw_ready)
 	var rate: float = delta / BASE_BLEND_SECONDS
 	if wanted == _base_shown:
 		_base_weight = move_toward(_base_weight, 1.0 if wanted != Base.NONE else 0.0, rate)
@@ -551,8 +551,9 @@ func _plan_base(ctx: InteractionContext, out: PoseTargets, delta: float) -> void
 			PosePlanner.cower(rig, out)
 		Base.THROW_READY:
 			PosePlanner.throw_ready(rig, out)
-	for side: int in 2:
-		out.arm_weight[side] *= _base_weight
+		Base.HUDDLE:
+			PosePlanner.huddle(rig, out, ctx.bend)
+	_scale_weights(out, _base_weight)
 
 
 ## The trunk while moving: the chest turns after the head, and the body leans into speeding up, slopes and turns and

@@ -145,16 +145,51 @@ static func _side_sign(side: int) -> float:
 	return 1.0 if side == RIGHT else -1.0
 
 
-## Cowering in a hiding place: both hands up by the head, elbows in.
+## Holding still in a narrow place: both hands before the mouth, the elbows in. Nothing of it is further out than a
+## wardrobe is deep.
 static func cower(rig: RigMeasure, out: PoseTargets) -> void:
 	var scale: float = rig.scale
 	for side: int in 2:
 		out.arm_weight[side] = 1.0
 		out.arm_in_spine[side] = true
-		out.arm_target[side] = Vector3(_side_sign(side) * 0.13 * scale, 1.50 * scale, -0.16 * scale)
-		out.arm_pole[side] = Vector3(_side_sign(side) * 0.4, -1.0, 0.2)
-		# The palms to the head, the fingers up and over.
-		_turn_palm(out, side, Vector3(-_side_sign(side), 0.0, 0.35), Vector3(0.0, 0.8, 0.6), HandRig.cupped())
+		out.arm_target[side] = Vector3(_side_sign(side) * 0.05 * scale, 1.40 * scale, -0.16 * scale)
+		out.arm_pole[side] = Vector3(_side_sign(side) * 0.35, -1.0, 0.1)
+		_turn_palm(out, side, Vector3(-_side_sign(side) * 0.5, 0.0, 1.0), Vector3(-_side_sign(side) * 0.5, 0.9, 0.0), HandRig.cupped())
+
+
+## Where the hips are when somebody sits huddled (canonical, scale 1), how far the trunk is bent, where the feet stand and
+## where the hands hold the shins.
+const HUDDLE_HIPS: Vector3 = Vector3(0.0, 0.17, 0.16)
+const HUDDLE_LEAN: float = deg_to_rad(8.0)
+const HUDDLE_SPINE: float = deg_to_rad(34.0)
+const HUDDLE_FEET: Vector3 = Vector3(0.085, 0.0, -0.20)
+const HUDDLE_HANDS: Vector3 = Vector3(0.045, 0.36, -0.33)
+
+
+## Under a table: bent down so far more, the arms lower.
+const HUDDLE_BEND: float = deg_to_rad(30.0)
+const HUDDLE_LOW_HANDS: float = 0.13
+
+
+## Sitting on the ground with the knees to the chin and the arms round them; `bend` (0 to 1): with the head down.
+static func huddle(rig: RigMeasure, out: PoseTargets, bend: float = 0.0) -> void:
+	var scale: float = rig.scale
+	out.hips_weight = 1.0
+	out.hips_position = HUDDLE_HIPS * scale
+	out.hips_pitch = HUDDLE_LEAN
+	out.spine_weight = 1.0
+	out.spine_pitch = HUDDLE_SPINE + HUDDLE_BEND * bend
+	out.head_pitch_comp = HUDDLE_LEAN + out.spine_pitch
+	for side: int in 2:
+		var sign: float = _side_sign(side)
+		out.leg_weight[side] = 1.0
+		out.leg_target[side] = Vector3(sign * HUDDLE_FEET.x, 0.0, HUDDLE_FEET.z) * scale + Vector3.UP * rig.ankle_drop()
+		out.leg_pole[side] = Vector3(sign * 0.12, 1.0, -0.5)
+		out.arm_weight[side] = 1.0
+		out.arm_in_spine[side] = false
+		out.arm_target[side] = Vector3(sign * HUDDLE_HANDS.x, HUDDLE_HANDS.y - HUDDLE_LOW_HANDS * bend, HUDDLE_HANDS.z) * scale
+		out.arm_pole[side] = Vector3(sign * 1.0, -0.25, 0.25)
+		_turn_palm(out, side, Vector3(-sign * 0.2, -0.25, 1.0), Vector3(-sign, 0.0, -0.1), HandRig.shape(Vector3(30.0, 34.0, 20.0), Vector3(10.0, 16.0, 16.0)))
 
 
 ## A throw held ready: the right hand cocked back over the shoulder, waiting for the button to be let go.

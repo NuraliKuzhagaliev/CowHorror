@@ -59,16 +59,19 @@ func test_the_lighter_burns_at_the_tape_and_only_then() -> void:
 	var bike: Vehicle = _bike()
 	bike.tyres.puncture()
 	bike.tyres.interactable().progress = 0.4
+	bike.tyres.motion._process(0.1)
 	bike.tyres._process(0.1)
-	assert_null(bike.tyres.get_node_or_null(^"LighterFlame"), "the tape first")
+	assert_null(bike.tyres.get_node_or_null(^"Hold/LighterFlame"), "the tape first")
 	bike.tyres.set_to(BikeTyres.State.TAPED)
 	bike.tyres.interactable().progress = 0.4
+	bike.tyres.motion._process(0.1)
 	bike.tyres._process(0.1)
-	assert_true((bike.tyres.get_node(^"LighterFlame") as Node3D).visible)
+	assert_true((bike.tyres.get_node(^"Hold/LighterFlame") as Node3D).visible)
 	bike.tyres.set_to(BikeTyres.State.SEALED)
 	bike.tyres.interactable().progress = 0.4
+	bike.tyres.motion._process(0.1)
 	bike.tyres._process(0.1)
-	assert_false((bike.tyres.get_node(^"LighterFlame") as Node3D).visible)
+	assert_false((bike.tyres.get_node(^"Hold/LighterFlame") as Node3D).visible)
 	assert_almost_eq(bike.tyres.done(), 2.0 / 3.0, 0.001)
 	var all: float = 0.0
 	for state: BikeTyres.State in BikeTyres.SECONDS:

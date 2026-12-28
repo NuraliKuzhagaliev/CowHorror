@@ -10,6 +10,17 @@ const EXIT_DISTANCE: float = 0.9
 
 ## What the spot is, for the per-monster rules (`HidingRules`, docs/GDD.md section 9.7).
 enum Kind { OTHER, LOCKER, UNDER_BED, DESK, HAY, TALL_GRASS }
+## How whoever hides here holds still: on their feet, huddled with the knees to the chin, or flat on the ground.
+enum Pose { STAND, HUDDLE, LIE }
+const EYES: Dictionary[Pose, float] = {Pose.STAND: 1.55, Pose.HUDDLE: 0.74, Pose.LIE: 0.34}
+## The eyes stay this far under the top of a place.
+const EYES_UNDER: float = 0.14
+## Lying, the head is where the eyes are and the body goes back into the place by this much.
+const LIES_BACK: float = 0.72
+## Lying across, the arms stretched out ahead stay inside with the body this far back.
+const ACROSS_BACK: float = 0.42
+## Under so little room somebody huddled bends down lower, all the way at the second height.
+const BENDS_UNDER: Vector2 = Vector2(0.9, 0.7)
 
 @export var kind: Kind = Kind.OTHER
 ## Inside size in metres (width, height, depth).
@@ -17,12 +28,31 @@ enum Kind { OTHER, LOCKER, UNDER_BED, DESK, HAY, TALL_GRASS }
 @export var capacity: int = 1
 ## Height of the eyes inside: low for a bed.
 @export var eye_height: float = 1.55
+@export var pose: Pose = Pose.STAND
+## Which way the body lies against the way it looks out (radians), and how far back from the middle of the place.
+@export var body_turn: float = 0.0
+@export var body_back: float = 0.0
+## Where exactly one sits, from the middle of the place (its own space): nearer to what covers them. The way in and out stays.
+@export var seat: Vector3 = Vector3.ZERO
 ## The place is part of the map already: nothing is drawn for it.
 @export var bare: bool = false
 @export var colour: Color = Color(0.25, 0.2, 0.15)
 
 ## Host and everyone: peer ids in the spot, in the order they entered.
 var occupants: Array[int] = []
+
+
+## Everything that goes with one way of hiding here. `room` is the height there is.
+func hide_as(how: Pose, turn: float = 0.0) -> void:
+	pose = how
+	eye_height = minf(EYES[how], size.y - EYES_UNDER)
+	body_turn = turn
+	body_back = 0.0 if how != Pose.LIE else (LIES_BACK if is_zero_approx(turn) else ACROSS_BACK)
+
+
+## How far down somebody huddled has to bend here (0 to 1).
+func bend() -> float:
+	return clampf(inverse_lerp(BENDS_UNDER.x, BENDS_UNDER.y, size.y), 0.0, 1.0)
 
 
 ## The kind a spot gets when the level did not say: the names the graybox levels use.
@@ -54,7 +84,7 @@ func _ready() -> void:
 func slot_position(slot: int) -> Vector3:
 	var spread: float = size.x / 2.0 - 0.3 if capacity > 1 else 0.0
 	var side: float = (slot - (capacity - 1) / 2.0) * spread * 2.0 / maxf(capacity - 1, 1)
-	return global_transform * Vector3(side, 0.05, 0.0)
+	return global_transform * (Vector3(side, 0.05, 0.0) + seat)
 
 
 func exit_position() -> Vector3:

@@ -26,11 +26,14 @@ const SPAWN_BELOW: Vector3 = Vector3(81.0, -2.85, -92.5)
 const CRAWLS: String = "zone_crawl_*"
 ## Hiding places under the ground: marker -> the way out of it (degrees), its size and the height of the eyes in it.
 const HIDES: Dictionary[String, Array] = {
-	"hide_ug_collector_pipes": [0.0, Vector3(0.9, 1.7, 0.9), 1.45], "hide_ug_den_clothes": [90.0, Vector3(0.9, 1.7, 0.9), 1.45],
-	"hide_ug_garage_pit": [270.0, Vector3(0.9, 1.2, 0.9), 0.8], "hide_ug_niche_hangar": [90.0, Vector3(0.8, 1.0, 0.8), 0.7],
-	"hide_ug_niche_shelter": [270.0, Vector3(0.8, 1.0, 0.8), 0.7], "hide_ug_niche_west": [180.0, Vector3(0.8, 1.0, 0.8), 0.7],
-	"hide_ug_shelter_bunk": [0.0, Vector3(1.6, 0.5, 0.8), 0.32],
+	"hide_ug_collector_pipes": [0.0, Vector3(0.9, 1.7, 0.9)], "hide_ug_den_clothes": [90.0, Vector3(0.9, 1.7, 0.9)],
+	"hide_ug_garage_pit": [270.0, Vector3(0.9, 1.2, 0.9)], "hide_ug_niche_hangar": [90.0, Vector3(0.8, 1.0, 0.8)],
+	"hide_ug_niche_shelter": [270.0, Vector3(0.8, 1.0, 0.8)], "hide_ug_niche_west": [180.0, Vector3(0.8, 1.0, 0.8)],
+	"hide_ug_shelter_bunk": [0.0, Vector3(1.6, 0.5, 0.8)],
 }
+## Lower than this one lies flat, and along a place that is as long as that.
+const LIES_UNDER: float = 0.62
+const LIES_ALONG: float = 1.5
 ## His key opens the steel door when he comes this near on his way through it; it shuts behind him this far off.
 const DOOR_NEAR: float = 2.4
 const DOOR_FAR: float = 4.5
@@ -317,7 +320,7 @@ func _show_hides(shown: bool) -> void:
 		spot.name = mark.to_pascal_case()
 		spot.bare = true
 		spot.size = HIDES[mark][1]
-		spot.eye_height = HIDES[mark][2]
+		spot.hide_as(HideSpot.Pose.LIE if spot.size.y < LIES_UNDER else HideSpot.Pose.HUDDLE, PI / 2.0 if spot.size.x > LIES_ALONG else 0.0)
 		spot.position = SteppeKit.marker(_farm, mark)
 		spot.rotation_degrees.y = HIDES[mark][0]
 		Graybox.add_interactable(spot)

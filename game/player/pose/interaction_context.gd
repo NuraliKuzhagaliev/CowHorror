@@ -24,6 +24,10 @@ var look_pitch: float = 0.0
 var velocity: Vector3 = Vector3.ZERO
 var crouched: bool = false
 var hiding: bool = false
+## Huddled on the ground in a hiding place.
+var huddled: bool = false
+## How far down they bend there (0 to 1).
+var bend: float = 0.0
 ## The throw button is held down with something throwable in the hand: the arm is cocked back.
 var throw_ready: bool = false
 ## Where the body faces (radians) and how far the head is turned away from it (look minus body).

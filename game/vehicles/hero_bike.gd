@@ -26,7 +26,6 @@ const SAG: float = 0.022
 ## The pump while it is used: its foot on the ground beside the rear wheel, the handle going this far up and down.
 const PUMP_AT: Vector3 = Vector3(0.24, 0.2, 0.42)
 const PUMP_STROKE: float = 0.07
-const PUMP_RATE: float = 9.0
 
 var tyres: Tyres = Tyres.WHOLE
 
@@ -41,7 +40,6 @@ var _pump_home: Transform3D
 var _pump_handle: Node3D
 var _handle_home: Vector3
 var _pumping: bool = false
-var _clock: float = 0.0
 
 
 ## A bike of this colour, ready to add.
@@ -85,7 +83,6 @@ func _build(scene: PackedScene) -> void:
 	_pump_handle = _part("pickup_pump_*_handle")
 	_handle_home = _pump_handle.position
 	set_tyres(Tyres.WHOLE)
-	set_process(false)
 
 
 func _part(pattern: String) -> Node3D:
@@ -127,20 +124,31 @@ func set_tyres(state: Tyres) -> void:
 	_look.position.y = -SAG if no_air else 0.0
 
 
-## The pump off the frame, working beside the rear wheel, or back in its place.
+## The tape as it goes on, one wheel after the other.
+func show_patches(rear: bool, front: bool) -> void:
+	_part("*_patch_rear").visible = rear
+	_part("*_patch_front").visible = front
+
+
+## The pump off the frame, standing beside the rear wheel, or back in its place.
 func set_pumping(on: bool) -> void:
 	if on == _pumping:
 		return
 	_pumping = on
-	_clock = 0.0
 	_pump_handle.position = _handle_home
 	_pump.transform = _model.transform.affine_inverse() * Transform3D(Basis(Vector3.BACK, PI / 2.0), PUMP_AT) if on else _pump_home
-	set_process(on)
 
 
-func _process(delta: float) -> void:
-	_clock += delta
-	_pump_handle.position = _handle_home + Vector3.RIGHT * PUMP_STROKE * (0.5 - 0.5 * cos(_clock * PUMP_RATE))
+## So many strokes of it done (a whole number: the handle is up), and how full the tyres are with that (0 to 1): the bike
+## comes up on them.
+func pump(strokes: float, full: float) -> void:
+	_pump_handle.position = _handle_home + Vector3.RIGHT * PUMP_STROKE * (0.5 + 0.5 * cos(strokes * TAU))
+	_look.position.y = -SAG * (1.0 - full)
+
+
+## What a hand takes the pump by: its handle goes up and down with the hand.
+func pump_grip() -> DoorHandle:
+	return DoorHandle.on(_pump_handle, DoorHandle.Kind.RAIL, Transform3D(Basis(Vector3.BACK, -PI / 2.0), Vector3.ZERO), true)
 
 
 ## The pedals where a rider's feet are (`BikeCrank.phase`); the footrests stay level.

@@ -6,7 +6,7 @@ extends Node3D
 ## ending (chapter flag `dog_fed`). The host decides and moves it; every peer sees the same.
 ## It goes the way they went (FollowTrail), beside a bike as fast as the bike, over the broken bridge too. Left behind for
 ## good (they were put somewhere, nothing leads to them) it comes up again behind them where nobody looks (`_rejoin`): it
-## never just disappears. The next level has a dog of its own that shows itself when the first was fed (`join`).
+## never just disappears. Awake and standing still it can be petted by anybody. The next level has a dog of its own that shows itself when the first was fed (`join`).
 ## When she hunts them (`danger`) it runs ahead along `escape` to its end, sits down there, whines and stays: the end of
 ## its way. Nothing hurts it and it stands in nobody's way.
 
@@ -24,6 +24,16 @@ const FED_FLAG: StringName = &"dog_fed"
 const FOOD_FILE: String = "dog_food.tres"
 const FEED_SECONDS: float = 1.5
 const EAT_SECONDS: float = 3.5
+const EAT_BITE_EVERY: float = 1.1
+## While it is fed it lifts its head, then gets up: from this share of the work on it is on its way up.
+const WAKES_AT: float = 0.3
+const LIES_LOW: float = 0.24
+## The tin over the bowl: how high, and how far it is tipped.
+const TIN_UP: float = 0.34
+const TIN_TIP: float = 2.2
+const HOLDER_NEAR: float = 2.6
+const PET_PROMPT: String = "DOG_PROMPT_PET"
+const PET_SECONDS: float = 1.5
 const WHINES: Array[AudioStream] = [
 	preload("res://assets/audio/sfx/dog/dog_whine_1.wav"), preload("res://assets/audio/sfx/dog/dog_whine_2.wav"),
 ]
@@ -83,6 +93,9 @@ var _bowl_feed: RepairPoint
 var _food: Node3D
 var _bowl_at: Vector3 = Vector3.INF
 var _parts: Dictionary[StringName, Node3D] = {}
+var _pet: StaticBody3D
+var _petted_for: float = 0.0
+var _bite_in: float = 0.0
 var _speed: float = 0.0
 var _eat_left: float = 0.0
 var _send: float = 0.0
@@ -173,7 +186,57 @@ func _build() -> void:
 	_feed.may_start = _has_food
 	_feed.position = Vector3(0.0, 0.3, 0.0)
 	add_child(_feed)
-	_feed.completed.connect(_on_fed)
+	_make_feeding(_feed)
+	_build_pet()
+
+
+## Feeding is seen: the tin is tipped over the bowl, and the dog wakes and gets up meanwhile.
+func _make_feeding(point: RepairPoint) -> void:
+	point.completed.connect(_on_fed)
+	point.interactable().kneels = true
+	point.interactable().keeps_progress = false
+	point.moves(_wake, JobMotion.rhythm("tin_shake", 3, 0.35, 0.85))
+
+
+func _build_pet() -> void:
+	_pet = StaticBody3D.new()
+	_pet.name = "Pet"
+	_pet.collision_mask = 0
+	_pet.collision_layer = 0
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(0.45, 0.6, 0.95)
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	shape.shape = box
+	shape.position.y = 0.4
+	_pet.add_child(shape)
+	add_child(_pet)
+	var use: Interactable = Graybox.add_interactable(_pet, PET_PROMPT)
+	use.hand = &"work"
+	use.shows = _pet
+	use.interacted.connect(func(_player: Player) -> void: _apply_petted.rpc())
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_petted() -> void:
+	if _petted_for <= 0.0:
+		WorldSfx.play_at(self, "dog_happy", global_position + Vector3.UP * 0.5, -4.0, 1.0, 14.0)
+	_petted_for = PET_SECONDS
+
+
+## Every peer: how far it is awake while somebody feeds it. It lies again when they stop.
+func _wake(share: float) -> void:
+	if state != State.SLEEPING or _sleeping == null:
+		return
+	var up: float = smoothstep(WAKES_AT, 1.0, share)
+	_sleeping.visible = share < WAKES_AT
+	_walker.visible = share >= WAKES_AT
+	_walker.position.y = -LIES_LOW * (1.0 - up)
+	for leg: StringName in [&"LegFL", &"LegFR", &"LegBL", &"LegBR"]:
+		_turn(leg, 1.25 * (1.0 - up))
+	if _parts.has(&"Head"):
+		_parts[&"Head"].rotation.x = lerpf(-0.35, 0.25, up)
+	if _food != null:
+		_food.visible = share > 0.55
 
 
 func _find_bowl(map: Node3D) -> void:
@@ -193,7 +256,7 @@ func _find_bowl(map: Node3D) -> void:
 	add_child(_bowl_feed)
 	_bowl_feed.top_level = true
 	_bowl_feed.global_position = _bowl_at + Vector3.UP * 0.12
-	_bowl_feed.completed.connect(_on_fed)
+	_make_feeding(_bowl_feed)
 
 
 func get_state() -> Dictionary:
@@ -266,8 +329,31 @@ func _apply_state(new_state: int, at: Vector3, yaw: float) -> void:
 		_bowl_feed.collision_layer = 0 if awake else VehicleParts.LAYER
 	if _food != null:
 		_food.visible = state == State.EATING
-	if state == State.EATING:
-		Sfx.play_at(self, "click", global_position + Vector3.UP * 0.3, -6.0, 0.7, 12.0)
+	_bite_in = 0.4
+
+
+## Every peer: the tin of whoever feeds it goes over the bowl (over its nose, where there is no bowl near them).
+func _process(delta: float) -> void:
+	_petted_for = maxf(_petted_for - delta, 0.0)
+	_pet.collision_layer = VehicleParts.LAYER if state in [State.FOLLOWING, State.WAITING] and _speed < STANDS else 0
+	if state == State.EATING and _speed < 0.1:
+		_bite_in -= delta
+		if _bite_in <= 0.0:
+			_bite_in = EAT_BITE_EVERY
+			WorldSfx.play_at(self, "dog_eat", global_position + Vector3.UP * 0.2, -6.0, 1.0, 14.0)
+	if state != State.SLEEPING:
+		return
+	for point: RepairPoint in [_feed, _bowl_feed]:
+		if point == null or not point.motion.is_working():
+			continue
+		for player: Player in Graybox.players(get_tree()):
+			if not is_food(player.inventory.held_item()) or player.global_position.distance_to(point.global_position) > HOLDER_NEAR:
+				continue
+			var over: Vector3 = _bowl_at if _bowl_at.is_finite() and player.global_position.distance_to(_bowl_at) < HOLDER_NEAR else point.global_position
+			var tip: float = smoothstep(0.15, 0.4, point.motion.share) * TIN_TIP
+			var side: Vector3 = (over - player.global_position).cross(Vector3.UP).normalized()
+			player.animator.offer(Transform3D(Basis(side, -tip), over + Vector3.UP * TIN_UP), point.motion.share * 4.0)
+			break
 
 
 func _physics_process(delta: float) -> void:
@@ -526,8 +612,12 @@ func _animate(delta: float) -> void:
 	if _parts.has(&"Head"):
 		# Positive turns the nose down: into the food while it eats, a small nod with each step.
 		_parts[&"Head"].rotation.x = 0.6 + sin(Time.get_ticks_msec() / 180.0) * 0.1 if eating else absf(swing) * 0.15
+	var is_glad: bool = _petted_for > 0.0
+	if is_glad and _parts.has(&"Head"):
+		# Into the hand, and up at them.
+		_parts[&"Head"].rotation.x = -0.35 + sin(Time.get_ticks_msec() / 160.0) * 0.12
 	if _parts.has(&"Tail"):
-		_parts[&"Tail"].rotation.z = sin(Time.get_ticks_msec() / 90.0) * (0.5 if eating or _speed > 0.5 else 0.25)
+		_parts[&"Tail"].rotation.z = sin(Time.get_ticks_msec() / (55.0 if is_glad else 90.0)) * (0.7 if is_glad else (0.5 if eating or _speed > 0.5 else 0.25))
 	if _sitting:
 		_turn(&"LegBL", 1.1)
 		_turn(&"LegBR", 1.1)

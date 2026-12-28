@@ -31,8 +31,6 @@ const HIDE_HEIGHT: float = 1.7
 ## Under this table: a paper lies on it, so the spot ends below its top.
 const LOW_HIDE: String = "hide_summer_kitchen_table"
 const UNDER_TABLE: float = 0.7
-## The eyes are this far under the top of a place.
-const EYES_UNDER: float = 0.14
 ## Hiding places of the map: marker -> which way one looks out (degrees) and how deep the place is.
 const HIDES: Dictionary[String, Vector2] = {
 	"hide_barn_sacks": Vector2(90.0, 0.9), "hide_bedroom_wardrobe": Vector2(90.0, 0.5), "hide_closet": Vector2(90.0, 0.9),
@@ -44,6 +42,19 @@ const HIDES: Dictionary[String, Vector2] = {
 	"hide_hangar_tyres": Vector2(270.0, 0.9), "hide_hangar_under_truck": Vector2(180.0, 0.9), "hide_nw_wardrobe": Vector2(90.0, 0.5),
 	"hide_summer_kitchen_table": Vector2(180.0, 0.9), "hide_under_back_stair": Vector2(270.0, 0.9),
 }
+## On one's feet only in a wardrobe and up to the waist in the grain of the silo; flat under the truck and in the hay; huddled
+## everywhere else.
+const STANDS_IN: Array[String] = [
+	"hide_bedroom_wardrobe", "hide_grandpa_wardrobe", "hide_nw_wardrobe", "hide_landing_wardrobe", "hide_silo",
+]
+const LIES_IN: Array[String] = ["hide_hangar_under_truck", "hide_hayloft", "hide_haystack"]
+## Closer to what covers them than the artist's mark is (the place's own space, -Z the way out).
+const SEATS: Dictionary[String, Vector3] = {
+	"hide_barn_sacks": Vector3(-0.25, 0.0, 0.95), "hide_hangar_tyres": Vector3(-0.5, 0.0, 0.1), "hide_drying_sheets": Vector3(-0.85, 0.0, 0.0),
+}
+## The map has bare ground there: a heap of hay to lie under, of the same hay as this piece of it.
+const IN_HAY: Array[String] = ["hide_hayloft", "hide_haystack"]
+const HAY_LIKE: String = "ug_cover_haybarn_hay"
 ## The wardrobes one can stand in: their doors close behind whoever hides there. The one on the landing has no mark.
 const WARDROBES: Dictionary[String, String] = {
 	"hide_bedroom_wardrobe": "house_bedroom_wardrobe", "hide_grandpa_wardrobe": "house_grandpa_wardrobe",
@@ -291,11 +302,16 @@ func _hide(called: String, at: Vector3, way: Vector2, height: float = HIDE_HEIGH
 	spot.name = called.to_pascal_case()
 	spot.bare = true
 	spot.size = Vector3(0.9, height, way.y)
-	spot.eye_height = minf(spot.eye_height, height - EYES_UNDER)
+	spot.hide_as(HideSpot.Pose.STAND if STANDS_IN.has(called) else (HideSpot.Pose.LIE if LIES_IN.has(called) else HideSpot.Pose.HUDDLE))
 	spot.position = at
 	spot.rotation_degrees.y = way.x
-	Graybox.add_interactable(spot)
+	spot.seat = SEATS.get(called, Vector3.ZERO)
+	var use: Interactable = Graybox.add_interactable(spot)
 	add_child(spot)
+	if IN_HAY.has(called):
+		var heap: HayHeap = HayHeap.make((farm.find_child(HAY_LIKE, true, false) as MeshInstance3D).get_active_material(0), called.hash())
+		spot.add_child(heap)
+		use.shows = heap
 	return spot
 
 

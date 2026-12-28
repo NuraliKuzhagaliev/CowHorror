@@ -32,6 +32,10 @@ const OWN_NECK_DROP: float = 0.07
 ## A crouched body leans forward and is taller than the crouched camera.
 const OWN_CROUCHED_OFFSET: Vector3 = Vector3(0.0, -0.18, 0.40)
 const OFFSET_SPEED: float = 2.0
+## In a hiding place the own body sits a little behind the eyes.
+const OWN_HIDING_OFFSET: Dictionary[HideSpot.Pose, Vector3] = {
+	HideSpot.Pose.STAND: Vector3(0.0, 0.0, 0.14), HideSpot.Pose.HUDDLE: Vector3(0.0, 0.0, 0.12), HideSpot.Pose.LIE: Vector3(0.0, 0.0, 0.12),
+}
 ## Looking down moves it further back still, or the chest would hide the legs.
 const LOOK_DOWN_EXTRA: float = 0.14
 const LOOK_DOWN_FULL: float = deg_to_rad(65.0)
@@ -75,6 +79,13 @@ const HOLDING_TURN_START: float = deg_to_rad(15.0)
 
 ## The kind (HideSpot.Kind) of the spot a hiding body is in: hay and grass use another clip than a locker.
 var hiding_kind: int = -1
+## How the body holds still there (HideSpot.Pose), which way it faces (radians, the world) and how far back it lies.
+var hide_pose: HideSpot.Pose = HideSpot.Pose.STAND
+var hide_yaw: float = 0.0
+var hide_back: float = 0.0
+var hide_bend: float = 0.0
+## The own body lies across its own view there, or is bent into it: nothing of it is drawn.
+var hides_own: bool = false
 
 var _player: AnimationPlayer
 var _model: Node3D
@@ -144,6 +155,10 @@ const GET_UP_SECONDS: float = 1.7
 ## A lying body is as long as it was high: it is moved forward by half of that, so that its middle is where it stood.
 const LYING_SHIFT: float = 0.85
 var _lying: float = 0.0
+## The older model lies on its belly: its feet so far behind the middle of it, its front so high over the ground.
+const FLAT_FEET_BACK: float = 0.9
+const FLAT_HEIGHT: float = 0.17
+var _flat: float = 0.0
 var _limp: KillPose
 
 var _context: InteractionContext = InteractionContext.new()
@@ -503,6 +518,11 @@ func update(
 		_turn.reset(ride.global_rotation.y)
 		body_offset = angle_difference(look_yaw, _turn.yaw)
 		twist = clampf(-body_offset, -BodyTurn.MAX_TWIST, BodyTurn.MAX_TWIST)
+	elif hiding:
+		# The body keeps still, only the head turns.
+		_turn.reset(hide_yaw)
+		body_offset = angle_difference(look_yaw, _turn.yaw)
+		twist = clampf(-body_offset, -BodyTurn.MAX_TWIST, BodyTurn.MAX_TWIST)
 	elif InteractionDriver.is_alive(pushed):
 		# The bike turns with the player at once: the body faces its bars, or they would swing round behind the back.
 		_turn.hold_front(look_yaw, delta)
@@ -527,6 +547,8 @@ func update(
 			offset = OWN_PUSHING_OFFSET
 		if _is_riding():
 			offset = Vector3.ZERO
+		if hiding:
+			offset = OWN_HIDING_OFFSET[hide_pose]
 		_offset_now = _offset_now.move_toward(offset, OFFSET_SPEED * delta)
 	var parent: Node3D = _model.get_parent() as Node3D
 	var slide: Vector3 = parent.global_basis.inverse() * ride_slide() if parent != null else Vector3.ZERO
@@ -537,9 +559,27 @@ func update(
 		_feet.grounded = carried_by == null and not seated and not hiding and not climbing and _gesture_left <= 0.0 \
 			and absf(velocity.y) <= AIR_SPEED
 		_feet.floor_height = (get_parent() as Node3D).global_position.y if get_parent() is Node3D else 0.0
+	_lay_flat(body_offset)
+	if _is_own:
+		_model.visible = not (hiding and hides_own)
 	if _human:
 		_seat_human(parent, delta, slide)
 	_lie(delta, body_offset)
+
+
+## Flat on the belly in a hiding place, the head where the eyes are. The human models have a clip for it; the older one is
+## tipped over whole.
+func _lay_flat(body_offset: float) -> void:
+	var wanted: float = 1.0 if hiding and hide_pose == HideSpot.Pose.LIE else 0.0
+	_flat = move_toward(_flat, wanted, get_physics_process_delta_time() / LIE_DOWN_SECONDS)
+	if _flat <= 0.0:
+		return
+	var amount: float = smoothstep(0.0, 1.0, _flat)
+	var back: Vector3 = Basis(Vector3.UP, body_offset) * Vector3.BACK
+	_model.position += back * hide_back * amount
+	if not _human:
+		_model.position += (back * FLAT_FEET_BACK + Vector3.UP * FLAT_HEIGHT) * amount
+		_model.rotation.x = -PI / 2.0 * amount
 
 
 ## Lies down or gets up: the whole model tips over backwards while its limbs go limp.
@@ -922,8 +962,10 @@ func _update_interaction(
 	_context.look_pitch = look_pitch
 	_context.velocity = velocity
 	_context.crouched = crouched
-	# In a wardrobe the clip holds the hands before the chest: raised, they would come through its doors.
-	_context.hiding = hiding and not (_human and hiding_kind == HideSpot.Kind.LOCKER)
+	# The human models have a clip with the hands before the chest.
+	_context.hiding = hiding and not _human and hide_pose == HideSpot.Pose.STAND and not _is_own
+	_context.bend = hide_bend
+	_context.huddled = hiding and hide_pose == HideSpot.Pose.HUDDLE
 	_context.throw_ready = throw_ready and not seated and not hiding
 	_context.body_yaw = look_yaw - twist
 	_context.twist = twist
@@ -975,7 +1017,7 @@ func _animate(velocity: Vector3, crouched: bool) -> void:
 	if _human:
 		_animate_human(velocity, crouched)
 		return
-	var wanted: StringName = pick(velocity, crouched, seated, carrying)
+	var wanted: StringName = pick(velocity, crouched or (hiding and hide_pose == HideSpot.Pose.HUDDLE), seated, carrying)
 	var rate: float = 1.0
 	if DRAWN_SPEED.has(wanted):
 		rate = Vector2(velocity.x, velocity.z).length() / DRAWN_SPEED[wanted]
@@ -999,7 +1041,7 @@ func _animate_human(velocity: Vector3, crouched: bool) -> void:
 		if wanted == &"bike_ride":
 			rate = HumanRig.pace(wanted, absf(ride.speed))
 	elif hiding:
-		wanted = &"hay_hide" if hiding_kind in [HideSpot.Kind.HAY, HideSpot.Kind.TALL_GRASS] else &"locker_idle"
+		wanted = {HideSpot.Pose.STAND: &"locker_idle", HideSpot.Pose.HUDDLE: &"crouch_idle", HideSpot.Pose.LIE: &"hay_hide"}[hide_pose]
 	else:
 		wanted = HumanRig.pick(speed, crouched, absf(velocity.y) > AIR_SPEED)
 		rate = HumanRig.pace(wanted, speed)
