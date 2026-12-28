@@ -38,6 +38,20 @@ func test_each_make_paints_its_own_picture() -> void:
 	assert_eq(TorchBeam.picture(&"no_such_thing"), TorchBeam.picture(ItemCatalog.FLASHLIGHT))
 
 
+## In an open yard no wall gives the light back: the ground before the feet must get some of it.
+func test_more_of_the_light_goes_before_the_feet_than_to_the_ceiling() -> void:
+	for make: StringName in Flashlight.MAKES:
+		var image: Image = TorchBeam.paint(make)
+		var middle: int = image.get_width() / 2
+		var aside: int = int(middle * 0.5)
+		var down: float = 0.0
+		var up: float = 0.0
+		for x: int in range(middle - 8, middle + 8):
+			down += image.get_pixel(x, middle + aside).srgb_to_linear().g
+			up += image.get_pixel(x, middle - aside).srgb_to_linear().g
+		assert_gt(down, up * 1.3, String(make))
+
+
 ## The mean light (linear) in a ring round the middle.
 func _mean(image: Image, from: float, to: float) -> float:
 	var sum: float = 0.0

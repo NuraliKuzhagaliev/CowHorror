@@ -8,6 +8,8 @@ const SIZE: int = 128
 ## Nothing is lit outside this (1 is the edge of the cone).
 const EDGE: float = 0.92
 const SPECKS: int = 14
+## The pool is this much brighter towards the feet: in the open there is no wall, and what one walks on must be seen.
+const DOWN: float = 0.95
 ## How each make shines. `core`: how wide the hot spot is; `pool`: how bright the soft light round it; `rings`: where they
 ## lie; `ring`: how strong; `filament`: the smear of the wire in the bulb; `holder`: the dark dot of the bulb's own foot.
 const MAKES: Dictionary[StringName, Dictionary] = {
@@ -68,7 +70,8 @@ static func light_at(look: Dictionary, at: Vector2, noise: FastNoiseLite) -> flo
 	var bright: float = exp(-pow(far / core, 2.0))
 	# The pool is a little uneven, as a cheap mirror makes it.
 	var uneven: float = 1.0 + 0.16 * noise.get_noise_2d(cos(angle) * 2.2 + far * 3.0, sin(angle) * 2.2)
-	bright = maxf(bright, float(look["pool"]) * (1.0 - smoothstep(0.24, 0.88, far)) * uneven)
+	var feet: float = 1.0 + DOWN * smoothstep(0.12, 0.5, at.y)
+	bright = maxf(bright, float(look["pool"]) * (1.0 - smoothstep(0.24, 0.88, far)) * uneven * feet)
 	for ring: float in look["rings"]:
 		var broken: float = clampf(0.62 + 0.9 * noise.get_noise_2d(cos(angle) * 3.1 + ring * 9.0, sin(angle) * 3.1), 0.05, 1.0)
 		bright += float(look["ring"]) * exp(-pow((far - ring) / 0.045, 2.0)) * broken

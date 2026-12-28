@@ -5,6 +5,7 @@ extends Node
 ## (`light_compare.py` lays the two side by side).
 ## godot --path . --resolution 1280x720 res://tools/maps/light_views.tscn -- OUT_FOLDER road|steppe|farm|wall [only=05,06] [quality=0..2] [clean=1] [dark=SECONDS] [fast=1]
 ##   clean=1: the "Clean" preset as well (no PS1 effect, dither, vignette, shake or head bob), as some people play.
+##   cost=1: what the shadow of the own torch, those of the lamps and the ground spots cost, each switched off in turn.
 ##   spots=1: names every spot on the ground; spots=0: without them; torch_shadow=0: the own torch without its shadows.
 ##   wall: no map, a plaster wall lit by each make of flashlight from 1, 3 and 8 m, and a run past a table (`run=1`).
 ##   his=1 (farm): what is seen of the farmer: his light under a door, dust from the ceiling, the bulb, his shadow.
@@ -50,6 +51,7 @@ var _dark: float = 0.0
 var _is_fast: bool = false
 var _has_torch_shadow: bool = true
 var _names_spots: bool = false
+var _counts_cost: bool = false
 var _level: Node3D
 var _player: Player
 var _world: SubViewport
@@ -74,6 +76,8 @@ func _ready() -> void:
 			_dark = float(arg.trim_prefix("dark="))
 		elif arg == "fast=1":
 			_is_fast = true
+		elif arg == "cost=1":
+			_counts_cost = true
 		elif arg == "torch_shadow=0":
 			_has_torch_shadow = false
 	# The game as it comes, whatever the owner of this computer has chosen for themselves (nothing is saved).
@@ -390,12 +394,44 @@ func _see(view: String, eye: Vector3, look: Vector3, torch: bool) -> void:
 	elif _dark > 0.0:
 		await get_tree().create_timer(_dark).timeout
 	print(await _measure(view))
+	if _counts_cost:
+		await _cost(view, light)
 	if _names_spots:
 		for spot: Node in _level.get_node(^"GroundSpots").get_children():
 			var lies: Decal = spot as Decal
 			print("SPOT %s %s %s alpha %.2f" % [view, lies.global_position.snapped(Vector3.ONE * 0.01), lies.size, lies.modulate.a])
 	if _eyes.global_position.distance_to(eye) > 0.1 or (-_eyes.global_basis.z).angle_to(way) > 0.05:
 		push_warning("%s: the eyes are at %s and look %s, not %s and %s" % [view, _eyes.global_position, -_eyes.global_basis.z, eye, way.normalized()])
+
+
+## Everything, then without one part, turn by turn in the same second: the clock of the graphics card is the same for all.
+func _cost(view: String, light: Flashlight) -> void:
+	var lamps: LampShadows = _level.get_node(^"LampShadows") as LampShadows
+	var spots: Node3D = _level.get_node(^"GroundSpots") as Node3D
+	var names: Array[String] = ["all", "no torch shadow", "no lamp shadow", "no spots"]
+	var gpu: Array[PackedFloat32Array] = [[], [], [], []]
+	var cpu: Array[PackedFloat32Array] = [[], [], [], []]
+	var casts: bool = light.shadow_enabled
+	lamps.set_process(false)
+	for turn: int in 6:
+		for part: int in names.size():
+			light.shadow_enabled = casts and part != 1
+			lamps.choose(_eyes.global_position, 0 if part == 2 else Settings.lamp_shadows())
+			spots.visible = part != 3
+			for frame: int in 30:
+				await get_tree().process_frame
+				if frame >= 10:
+					gpu[part].append(RenderingServer.viewport_get_measured_render_time_gpu(_world.get_viewport_rid()))
+					cpu[part].append(RenderingServer.viewport_get_measured_render_time_cpu(_world.get_viewport_rid()))
+	light.shadow_enabled = casts
+	spots.visible = true
+	lamps.set_process(true)
+	var said: String = "COST %s" % view
+	for part: int in names.size():
+		gpu[part].sort()
+		cpu[part].sort()
+		said += "  %s %.2f+%.2f" % [names[part], gpu[part][gpu[part].size() / 2], cpu[part][cpu[part].size() / 2]]
+	print(said)
 
 
 func _measure(view: String) -> String:
