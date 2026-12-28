@@ -368,10 +368,10 @@ func look(mouse_delta: Vector2) -> void:
 
 
 ## Turns the body and the head by angles (radians), within what a seat, a carrier and a hiding place allow.
-func turn_view(yaw: float, pitch: float) -> void:
+func turn_view(yaw: float, pitch: float, rider_limit: float = RIDE_LOOK_LIMIT) -> void:
 	if vehicle != null or carrier != null:
 		# Somebody who has just turned to a seat may still look further back than a seated one can.
-		var limit: float = maxf(RIDE_LOOK_LIMIT, absf(_ride_look))
+		var limit: float = maxf(rider_limit, absf(_ride_look))
 		_ride_look = clampf(_ride_look + yaw, -limit, limit)
 	else:
 		rotate_y(yaw)

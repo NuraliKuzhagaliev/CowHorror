@@ -121,6 +121,7 @@ func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> v
 	_finale = parts["finale"] as FarmFinale
 	_finale.lost.connect(_on_lost)
 	_finale.driven_off.connect(_finish)
+	_finale.wants_said.connect(func(beats: Array) -> void: say(beats, _pickup.vehicle.global_position))
 	_garage.broken.connect(_on_garage_open)
 	_gate.broken.connect(_on_gate_open)
 	add_to_group(&"stateful")
@@ -598,9 +599,20 @@ func _finish() -> void:
 	# Black, with the engine and the rain still in the ears.
 	var scene: CutscenePlayer = CutscenePlayer.play_story_scene(_level, FarmsteadScenes.TO_VILLAGE, {"origin": _pickup.vehicle.global_position})
 	if scene != null:
+		_go_dark.rpc()
 		scene.finished.connect(_complete.unbind(2), CONNECT_ONE_SHOT)
 	else:
 		_complete()
+
+
+## Every peer: over the black the engine and the rain go, and what is left is the light and the tune.
+@rpc("authority", "call_local", "reliable")
+func _go_dark() -> void:
+	DarkLantern.begin(_level, CutsceneOverlay.LAYER_ABOVE_HUD + 1)
+	create_tween().tween_property(_finale.storm, ^"hush_db", -60.0, DarkLantern.QUIET_FROM)
+	if multiplayer.is_server():
+		get_tree().create_timer(DarkLantern.QUIET_FROM, false).timeout.connect(func() -> void:
+			_pickup.vehicle.set_engine(Vehicle.EngineState.OFF))
 
 
 func _complete() -> void:

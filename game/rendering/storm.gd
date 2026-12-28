@@ -47,6 +47,8 @@ var power: float = 0.0
 
 ## How bad it gets: 1 a thunderstorm, less a calmer rain with rarer and paler flashes.
 var strength: float = 1.0
+## Added to the sound of the rain: a scene that wants it quiet turns it down (dB, 0 or less). Quiet, the drops hang in the air.
+var hush_db: float = 0.0
 
 var _environment: Environment
 var _clouds: SkyRig
@@ -116,6 +118,7 @@ func calm() -> void:
 	if not is_on:
 		return
 	is_on = false
+	hush_db = 0.0
 	set_process(false)
 	for tween: Tween in [_rising, _flicker] as Array[Tween]:
 		if tween != null:
@@ -216,7 +219,7 @@ func _process(delta: float) -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera != null:
 		_follow(camera, delta)
-	_sound.volume_db = lerpf(-60.0, RAIN_DB, sqrt(power)) + (0.0 if _cover == Cover.OPEN else ROOF_DB)
+	_sound.volume_db = lerpf(-60.0, RAIN_DB, sqrt(power)) + (0.0 if _cover == Cover.OPEN else ROOF_DB) + hush_db
 	if power > LIGHTNING_FROM:
 		_next -= delta
 		if _next <= 0.0:
@@ -249,6 +252,7 @@ func _follow(camera: Camera3D, delta: float) -> void:
 	_rain.global_position = at + Vector3.UP * ABOVE + _camera_speed * Vector3(1.0, 0.0, 1.0) * LEAD
 	_rain.emitting = power > 0.05 and _cover != Cover.ROOF
 	_rain.amount_ratio = clampf(power, 0.05, 1.0)
+	_rain.speed_scale = clampf(1.0 + hush_db / 25.0, 0.02, 1.0)
 	_splash.emitting = _rain.emitting and _splash.global_position.distance_to(at) < SPLASH_REACH
 
 

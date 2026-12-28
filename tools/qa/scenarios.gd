@@ -1631,9 +1631,9 @@ func _farm_way_out(truck: PickupTruck) -> void:
 	await bot.go([SteppeKit.marker(farm, "marker_exit_stall")], 2.5)
 	await bot.wait_for(func() -> bool: return finale.stage >= FarmFinale.Stage.STALL, 6.0, "the engine dies")
 	bot.player().set(&"_ride_look", 2.7)
-	await bot.wait_for(func() -> bool: return finale.show != null and finale.show.clock > 2.4, 14.0, "the cow has him")
+	await bot.wait_for(func() -> bool: return finale.show != null and finale.show.clock > 3.4, 18.0, "the cow has him")
 	bot.shot("look_back")
-	await bot.wait_for(func() -> bool: return finale.stage == FarmFinale.Stage.GO, 6.0, "the engine catches")
+	await bot.wait_for(func() -> bool: return finale.stage == FarmFinale.Stage.GO, 8.0, "the engine catches")
 	bot.shot("she_stands")
 	bot.player().set(&"_ride_look", 0.0)
 	var points: Array = []

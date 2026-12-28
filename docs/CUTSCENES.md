@@ -73,11 +73,16 @@ own eyes. Only the plain fade `f2_to_village` is left for the moment the truck r
 
 * Rules, host: `FarmFinale` (`game/story/farmstead/farm_finale.gd`). Out of the gate with everybody aboard: the storm
   (`Storm`, `game/rendering/storm.gd`, each peer its own). Some thirty metres on the engine dies and only coughs. The
-  farmer runs up the track, the cow comes out of the corn, beats him down and tears him apart; a bolt, she stands on two
-  legs (S4) and the engine catches at that moment. Nine seconds of standing still, or driving back to her: she is in
-  every face at once, back to the checkpoint `cp2_start`. At `marker_exit_end`: black, chapter 3.
+  farmer runs up the track, stops, lifts his lantern and points at each head in the truck (`counted_now`); the rain stops
+  in the air (`Storm.hush_db`); the cow bursts out of the corn and holds him up over his lantern, before the fire of its
+  oil (clock 2.5 to 5.2); a bolt, she stands on two legs (S4), bends and takes the lantern (`LanternHand`, clock 7 to 7.8)
+  and the engine catches at that moment. She follows the truck with it (`follow`), 14 m behind at the nearest, unlit but
+  for the lightning, whistling. Eyes are drawn back to him twice (`FarmFinale.EYES`, `LookLock`). Nine seconds of standing
+  still, or driving back to her: she is in every face at once, back to the checkpoint. At `marker_exit_end`: black, quiet,
+  and `DarkLantern`: the light swings and the tune breaks off.
 * Figures: `FarmFinaleShow` extends `CowFarmerFight` and plays the best seconds of `CowFarmerBeats` at its own pace
   (`BEATS`: this clock -> second of the long choreography). Every peer plays it by its own clock from one RPC.
-* Pictures: `tools/farmer/capture_finale.tscn` (`view=back|own|side`, `rush=SECOND`). Tests: `tests/test_farm_finale.gd`,
+* Pictures: `tools/farmer/capture_farm_story.tscn` (cases `end_driver`, `end_near`, `end_drive`, `dark`) and
+  `tools/farmer/capture_finale.tscn` (`view=back|own|side`, `rush=SECOND`). Tests: `tests/test_farm_finale.gd`,
   the figures alone `tests/test_cow_vs_farmer.gd`.
 * The sounds are unheard by whoever wrote it and need the owner's ear.

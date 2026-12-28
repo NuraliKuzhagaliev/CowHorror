@@ -266,3 +266,115 @@ func _case_board() -> void:
 	await _shoot("right")
 	_watch(HerdBoard.AT + Vector3(0.6, 0.0, -1.2), HerdBoard.AT + Vector3(0.6, 0.0, 0.0), 50.0)
 	await _shoot("left")
+
+
+# ---- the end of the chapter --------------------------------------------------------------------------------------
+
+func _aboard(seat: int, more: Array = []) -> PickupTruck:
+	var truck: PickupTruck = (_level.get(&"pickup") as FarmPickup).vehicle
+	var farm: Node3D = _level.get(&"farm") as Node3D
+	var from: Vector3 = SteppeKit.marker(farm, "marker_farmer_caught")
+	var at: Vector3 = SteppeKit.marker(farm, "marker_exit_stall")
+	truck.global_position = at + Vector3.UP * 0.4
+	# As it comes round the bend of the track.
+	truck.rotation.y = atan2(from.x - at.x, from.z - at.z) + 0.2
+	truck.reset_physics_interpolation()
+	truck.occupants[seat] = 1
+	_player.vehicle = truck
+	_player.seat = seat
+	for index: int in more.size():
+		var friend: Player = await _join(index + 2, [0, 1, 3][index])
+		truck.occupants[more[index]] = index + 2
+		friend.vehicle = truck
+		friend.seat = more[index]
+	(_level.get(&"gate") as YardGate)._apply_hits(YardGate.HITS, false)
+	await _wait(40)
+	return truck
+
+
+## From this seat: he counts, she has him, she holds him up, she takes the light.
+func _film_the_end(seat: int, more: Array, times: Array, from_near: bool = false) -> void:
+	await _aboard(seat, more)
+	var finale: FarmFinale = _level.get(&"finale")
+	finale.storm.begin(0.5)
+	_player.camera().make_current()
+	await _wait(30)
+	finale._apply_stage(FarmFinale.Stage.STALL, FarmFinale.HE_COMES_AFTER + FarmFinaleShow.RUN_SECONDS - 5.0)
+	var show: FarmFinaleShow = finale.show
+	show.set_process(false)
+	for time: float in times:
+		var until: int = 0
+		while show.clock < time and until < 3000:
+			until += 1
+			finale._clock = show.clock + FarmFinale.HE_COMES_AFTER + FarmFinaleShow.RUN_SECONDS
+			finale._look_back()
+			show._process(1.0 / 60.0)
+			await get_tree().physics_frame
+		if from_near:
+			_watch(show.to_global(Vector3(1.6, 1.7, -5.2)), show.to_global(Vector3(0.0, 2.1, 1.0)), 62.0)
+		await _shoot(("m%.1f" % -time if time < 0.0 else "%.1f" % time))
+	print("END seen %s hand %s place %s truck %s" % [show.seen, show.hand != null and show.hand.palm.is_finite(), show.her_place(), show.truck.global_position])
+
+
+func _case_end_driver() -> void:
+	await _film_the_end(0, [1, 4, 5], [-3.9, -3.0, -2.0, -0.6, 0.1, 0.45, 1.6, 3.4, 4.9, 5.4, 6.1, 6.9, 7.5, 7.85, 9.0])
+
+
+func _case_end_bed() -> void:
+	await _film_the_end(4, [0, 1, 5], [-3.0, -0.5, 0.45, 2.0, 3.6, 4.9, 6.1, 7.6, 9.0])
+
+
+func _case_end_near() -> void:
+	await _film_the_end(4, [0, 1, 5], [-3.0, -2.5, -0.4, 0.1, 0.45, 0.9, 1.6, 2.4, 3.4, 4.8, 5.3, 6.1, 7.3, 7.8, 8.3, 9.2], true)
+
+
+## Behind the truck as it drives.
+func _case_end_drive() -> void:
+	var truck: PickupTruck = await _aboard(4, [0, 1, 5])
+	var finale: FarmFinale = _level.get(&"finale")
+	finale.storm.begin(0.5)
+	await _wait(30)
+	finale._apply_stage(FarmFinale.Stage.STALL, FarmFinale.HE_COMES_AFTER + FarmFinaleShow.RUN_SECONDS + FarmFinaleShow.TAKES - 0.3)
+	await _seconds(0.5)
+	finale._apply_stage(FarmFinale.Stage.GO, 0.0)
+	var farm: Node3D = _level.get(&"farm") as Node3D
+	var points: Array[Vector3] = [truck.global_position]
+	for mark: String in ["path_exit_after", "path_exit_02", "path_exit_03", "marker_exit_end"]:
+		points.append(SteppeKit.marker(farm, mark) + Vector3.UP * 0.4)
+	truck.set_physics_process(false)
+	_player.camera().make_current()
+	var gone: float = 0.0
+	var next: float = 1.0
+	for tick: int in 60 * 10:
+		gone += minf(tick / 60.0 * 3.0, 9.0) / 60.0
+		var left: float = gone
+		for index: int in points.size() - 1:
+			var leg: float = points[index].distance_to(points[index + 1])
+			if left <= leg:
+				var way: Vector3 = points[index + 1] - points[index]
+				truck.global_position = points[index].lerp(points[index + 1], left / leg)
+				truck.rotation.y = lerp_angle(truck.rotation.y, atan2(-way.x, -way.z), 0.04)
+				break
+			left -= leg
+		finale._eyes.hold_own(finale.show.her_place() + Vector3.UP * 1.8, 0.5)
+		await get_tree().physics_frame
+		if tick / 60.0 >= next:
+			next += 1.5
+			await _shoot("%.1f" % (tick / 60.0))
+			print("END drive %.1f her %.1f m behind, pace %.1f" % [tick / 60.0, finale.show.her_place().distance_to(truck.global_position), finale.show.get(&"_pace")])
+
+
+func _case_dark() -> void:
+	var dark: DarkLantern = DarkLantern.begin(_level, 101)
+	var black: ColorRect = ColorRect.new()
+	black.color = Color.BLACK
+	black.size = Vector2(4000.0, 4000.0)
+	var under: CanvasLayer = CanvasLayer.new()
+	under.layer = 100
+	under.add_child(black)
+	_level.add_child(under)
+	for time: float in [4.4, 4.9, 5.6, 6.6]:
+		while is_instance_valid(dark) and dark.clock < time:
+			await get_tree().process_frame
+		await _shoot("%.1f" % time)
+

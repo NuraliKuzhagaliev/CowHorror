@@ -2,11 +2,12 @@ class_name FarmsteadScenes
 extends RefCounted
 ## The scripted end of chapter 2, registered from the level's `_ready` on every peer.
 ##
-## `TO_VILLAGE`: the plain fade when the truck is at the end of the track, with the engine still heard. What comes before
-## it is live (`FarmFinale`).
+## `TO_VILLAGE`: the fade when the truck is at the end of the track, with the engine still heard; then it is quiet, and then
+## the light and the tune in the dark (`DarkLantern`, which has the same clock). What comes before it is live (`FarmFinale`).
 
 const TO_VILLAGE: StringName = &"f2_to_village"
-
+## A moment of nothing after the tune has broken off.
+const END: float = 8.0
 
 
 static func register() -> void:
@@ -20,7 +21,7 @@ static func to_village(args: Dictionary) -> CutsceneScript:
 	scene.skippable = false
 	scene.at(0.0).fade(1.0, 2.0)
 	_rattle(scene, 2.2, origin)
-	scene.at(3.8)
+	scene.at(END)
 	return scene
 
 

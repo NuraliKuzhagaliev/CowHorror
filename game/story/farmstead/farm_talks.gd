@@ -24,6 +24,11 @@ const BOARD: Array = [["*", "FST_BOARD_1"], ["KIR>DAN>TIM", "FST_BOARD_2", 0.4],
 const BOARD_AGAIN: Array = [["TIM>*", "FST_BOARD_0417"]]
 const BOARD_TAGGED: Array = [["*", "FST_BOARD_US"]]
 
+# The end: from the stalled truck, and with the light behind them.
+const COUNTS: Array = [["ALI>TIM", "FST_COUNTS"]]
+const LANTERN: Array = [["KIR>DAN>TIM", "FST_LANTERN"]]
+const NOT_HIM: Array = [["TIM>*", "FST_NOT_HIM"]]
+
 const WHISPER: Array[String] = [
 	"FST_DOWN", "FST_CLINK", "FST_SACK_5", "FST_ARMAN_SEE", "FST_ARMAN_BLANKET", "FST_ARMAN_LATE", "FST_TAG_1", "FST_TAG_2", "FST_KEY_BELT", "FST_BOARD_US",
 	"FST_COUNTS", "FST_NOT_HIM",
