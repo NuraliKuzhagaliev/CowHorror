@@ -39,6 +39,7 @@ func _ready() -> void:
 	# On every peer from the start: the host's call to play a recording must find it (as M-01 in MECHANICS_REVIEW_2).
 	CutscenePlayer.ensure(self)
 	RiversideAmbience.create(self)
+	AirDust.create(self)
 	DreadDirector.create(self, story)
 	MapBounds.add_to(self, preload("res://levels/steppe_road/bounds.tres"))
 	Papers.create(self, self)

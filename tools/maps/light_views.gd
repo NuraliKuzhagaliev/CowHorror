@@ -3,7 +3,8 @@ extends Node
 ## the game (the world at 640x360, the last step of the PS1 look, twice as large on screen). For each a picture and numbers:
 ## how bright the ground and the sky are, how much is burnt out, what it costs. The same places before and after a change
 ## (`light_compare.py` lays the two side by side).
-## godot --path . --resolution 1280x720 res://tools/maps/light_views.tscn -- OUT_FOLDER road|steppe|farm [only=05,06] [quality=0..2] [dark=SECONDS] [fast=1]
+## godot --path . --resolution 1280x720 res://tools/maps/light_views.tscn -- OUT_FOLDER road|steppe|farm|wall [only=05,06] [quality=0..2] [dark=SECONDS] [fast=1]
+##   wall: no map, a plaster wall lit by each make of flashlight from 1, 3 and 8 m, and a run past a table (`run=1`).
 ##   lamps=1: names every lamp of the map; walls=NAME|x,y,z;NAME|x,y,z: how far the walls, floor and ceiling are from a point.
 ##   dark: so long the torch has been off when a view without a light is taken (the eyes get used to the dark).
 
@@ -67,9 +68,19 @@ func _ready() -> void:
 			_dark = float(arg.trim_prefix("dark="))
 		elif arg == "fast=1":
 			_is_fast = true
+	# The game as it comes, whatever the owner of this computer has chosen for themselves (nothing is saved).
+	Settings.psx_effect = PsxMaterial.Effect.DEFAULT
+	Settings.psx_dither = true
+	Settings.psx_vignette = true
 	Settings.field_of_view = 75.0
+	Settings.head_bob = true
+	Settings.camera_shake = 1.0
 	Settings.apply()
 	_build_screen()
+	if args[1] == "wall":
+		await _wall(args.has("run=1"))
+		get_tree().quit()
+		return
 	await _build_level(args[1])
 	for arg: String in args.slice(2):
 		if arg == "lamps=1":
@@ -99,6 +110,7 @@ func _build_screen() -> void:
 	screen.material = post
 	_world = SubViewport.new()
 	_world.audio_listener_enable_3d = true
+	_world.positional_shadow_atlas_size = Settings.shadow_atlas()
 	screen.add_child(_world)
 	add_child(screen)
 	RenderingServer.viewport_set_measure_render_time(_world.get_viewport_rid(), true)
@@ -124,6 +136,69 @@ func _build_level(which: String) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_eyes = _player.get_node(^"%Camera") as Camera3D
 	_eyes.make_current()
+
+
+## Each flashlight alone with a wall.
+func _wall(runs: bool) -> void:
+	_world.add_child(NoiseSystem.new())
+	add_child(Notebook.new())
+	_level = Node3D.new()
+	_world.add_child(_level)
+	var sky: WorldEnvironment = WorldEnvironment.new()
+	sky.environment = Environment.new()
+	sky.environment.background_mode = Environment.BG_COLOR
+	sky.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	sky.environment.ambient_light_color = Color(0.2, 0.22, 0.35)
+	sky.environment.ambient_light_energy = 0.12
+	_level.add_child(sky)
+	Graybox.box(_level, Vector3(20.0, 0.2, 40.0), Vector3(0.0, -0.1, 0.0), Color(0.3, 0.25, 0.2))
+	Graybox.box(_level, Vector3(20.0, 4.0, 0.2), Vector3(0.0, 2.0, -12.0), Color(0.6, 0.58, 0.52))
+	Graybox.box(_level, Vector3(1.2, 0.08, 0.7), Vector3(-0.6, 0.8, -9.6), Color(0.4, 0.28, 0.18))
+	for leg: Vector3 in [Vector3(-1.1, 0.4, -9.3), Vector3(-0.1, 0.4, -9.3), Vector3(-1.1, 0.4, -9.9), Vector3(-0.1, 0.4, -9.9)]:
+		Graybox.box(_level, Vector3(0.07, 0.8, 0.07), leg, Color(0.4, 0.28, 0.18))
+	PsxMaterial.apply_to(_level)
+	var dust: AirDust = AirDust.create(_level)
+	dust.open_air = 0.6
+	_player = PLAYER.instantiate() as Player
+	_player.name = "1"
+	_world.add_child(_player)
+	await get_tree().create_timer(0.3).timeout
+	_eyes = _player.get_node(^"%Camera") as Camera3D
+	_eyes.make_current()
+	_player.set_process_unhandled_input(false)
+	_player.set_physics_process(runs)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var light: Flashlight = _player.get_node(^"%Flashlight") as Flashlight
+	if runs:
+		await _run(light)
+		return
+	for kind: StringName in Flashlight.MAKES:
+		var torch: WorldItem = StartKit.WORLD_ITEM.instantiate() as WorldItem
+		torch.data = ItemCatalog.data(kind)
+		_world.add_child(torch)
+		torch.global_position = _player.global_position
+		await get_tree().physics_frame
+		_player.inventory.pick_up(torch)
+		await get_tree().create_timer(0.3).timeout
+		light.use(torch)
+		for far: float in [1.0, 3.0, 8.0]:
+			await _see("w_%s_%d" % [kind, int(far)], Vector3(3.0, 1.62, -11.9 + far), Vector3(3.0, 1.62, -12.0), true)
+
+
+## Eight frames of the shadows while somebody runs by.
+func _run(light: Flashlight) -> void:
+	_player.global_position = Vector3(1.0, 0.1, -3.0)
+	light.set_on(true)
+	await get_tree().create_timer(0.8).timeout
+	Input.action_press(&"move_forward")
+	Input.action_press(&"sprint")
+	for index: int in 8:
+		await get_tree().create_timer(0.1).timeout
+		await RenderingServer.frame_post_draw
+		var image: Image = get_viewport().get_texture().get_image()
+		image.resize(PICTURE.x, PICTURE.y, Image.INTERPOLATE_NEAREST)
+		image.save_png("%s/run_%d.png" % [_out, index])
+		print("RUN %d lamp %s" % [index, light.position.snapped(Vector3.ONE * 0.001)])
 
 
 func _name_lamps() -> void:

@@ -185,7 +185,7 @@ func _show_flashlight() -> void:
 	var viewer: Camera3D = player.get_viewport().get_camera_3d() if player.is_inside_tree() else null
 	if viewer != null:
 		var distance: float = viewer.global_position.distance_to(flashlight.global_position)
-		flashlight.shadow_enabled = distance <= SHADOW_DISTANCE
+		flashlight.shadow_enabled = distance <= SHADOW_DISTANCE and Settings.flashlight_shadows()
 
 
 func _on_synchronized() -> void:

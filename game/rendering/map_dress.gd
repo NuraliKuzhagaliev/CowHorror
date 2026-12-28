@@ -120,6 +120,11 @@ static func set_glow_reach(metres: float) -> void:
 		_glows[key].set_shader_parameter(&"range_m", minf(full, metres))
 
 
+## The look of a beam seen from aside (TorchBeam.bar): that of the cone under a lamp.
+static func beam_material(colour: Color, power: float) -> ShaderMaterial:
+	return _glow_material(colour, power, true)
+
+
 static func _glow_material(colour: Color, power: float, is_cone: bool) -> ShaderMaterial:
 	var key: String = "%s %.2f %s" % [colour.to_html(), power, "cone" if is_cone else "halo"]
 	if not _glows.has(key):

@@ -79,6 +79,12 @@ var light: DirectionalLight3D
 var material: ShaderMaterial
 ## The numbers on screen now.
 var look: Look
+## How much more of the night this player's eyes see when they have got used to the dark (RoomLight; 1 is no more).
+var eyes: float = 1.0:
+	set(value):
+		eyes = value
+		if look != null:
+			environment.ambient_light_energy = look.ambient_energy * eyes
 
 var _from: Look
 var _to: Look
@@ -253,7 +259,7 @@ func _step(share: float) -> void:
 	light.light_color = look.sun_colour
 	light.light_energy = look.sun_energy
 	environment.ambient_light_color = look.ambient
-	environment.ambient_light_energy = look.ambient_energy
+	environment.ambient_light_energy = look.ambient_energy * eyes
 	environment.ambient_light_sky_contribution = look.ambient_sky
 	environment.fog_light_color = look.fog
 	environment.fog_depth_begin = look.fog_depth.x

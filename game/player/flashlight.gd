@@ -27,16 +27,29 @@ const CLICK_EVERY: float = 0.17
 ## It gives light from here on of its way up into the hand (HandSlot.amount), and points at the ground until then.
 const SHINES_FROM: float = 0.5
 ## The beam goes with the lamp when the hand is late behind the view (a share of the hand's turn).
-const BEAM_SWAY: float = 0.35
+const BEAM_SWAY: float = 0.8
+## The lamp swings in the hand this many times as far as the hand is seen to go, so that shadows leap when one runs; it
+## never goes further than this from its place (metres), and what the hand does for long (it sinks at a run) is not a swing.
+const SWING: float = 4.5
+const SWING_MOST: float = 0.07
+const SWING_SETTLES: float = 2.5
+## With a wall between the eyes and the lamp it is drawn back to this share of the way to the wall.
+const BEFORE_A_WALL: float = 0.6
+const BACK_TO_PLACE: float = 3.0
+## It hangs low and to the left of the eyes and is held so that its beam meets the look this far ahead (metres).
+const MEETS_THE_LOOK: float = 8.0
+## Weak, it goes brown; each time its bad contact lets it sink below half, it crackles.
+const WEAK_COLOUR: Color = Color(1.0, 0.6, 0.32)
+const CRACKLES_BELOW: float = 0.5
 ## The words about shaking come this many times, then everybody knows.
 const SHAKE_HINTS: int = 3
 ## Told once, with the first light.
 const MSG_KEYS: String = "MSG_TORCH_KEYS"
 ## The makes: how far the beam goes, its angle, its colour, and how much sooner than usual it sinks.
 const MAKES: Dictionary[StringName, Dictionary] = {
-	ItemCatalog.FLASHLIGHT: {"range": FULL_RANGE, "angle": 30.0, "colour": Color(1.0, 0.93, 0.8), "often": 1.0},
-	ItemCatalog.FLASHLIGHT_YELLOW: {"range": 16.0, "angle": 36.0, "colour": Color(1.0, 0.95, 0.8), "often": 1.0},
-	ItemCatalog.FLASHLIGHT_ARMY: {"range": 23.0, "angle": 22.0, "colour": Color(1.0, 0.84, 0.58), "often": 0.72},
+	ItemCatalog.FLASHLIGHT: {"range": FULL_RANGE, "angle": 34.0, "colour": Color(1.0, 0.93, 0.8), "often": 1.0},
+	ItemCatalog.FLASHLIGHT_YELLOW: {"range": 16.0, "angle": 40.0, "colour": Color(1.0, 0.95, 0.8), "often": 1.0},
+	ItemCatalog.FLASHLIGHT_ARMY: {"range": 23.0, "angle": 25.0, "colour": Color(1.0, 0.84, 0.58), "often": 0.72},
 }
 ## Shaking it rattles: heard this far, told to the host this often.
 const RATTLE_RADIUS: float = 3.0
@@ -45,9 +58,12 @@ const RATTLE_EVERY: float = 0.13
 const THROW_AFTER: float = 1.6
 const LENS_GLOW: float = 2.2
 const LOW_CHARGE: float = 0.15
-const FULL_ENERGY: float = 4.0
-const LOW_ENERGY: float = 2.2
+const FULL_ENERGY: float = 2.75
+const LOW_ENERGY: float = 1.25
 const FULL_RANGE: float = 18.0
+## The light falls off slower than a bare lamp's (a mirror throws it), and the picture of the lens (TorchBeam) does its rim.
+const FALLOFF: float = 0.45
+const RIM: float = 1.6
 const MONSTER_WARNING_DISTANCE: float = 10.0
 ## Weak or near a monster the beam dips: once in each of these spans (seconds), for this long, down to this share.
 const DIP_SPAN: float = 0.45
@@ -102,11 +118,26 @@ var _dead_item: WorldItem
 var _lens: StandardMaterial3D
 var _lens_model: Node3D
 
+## Where the lamp is in the hand, seen from the eyes; the slow part of the hand's way; how much of the way to it is free.
+var _rest: Vector3
+var _hand_place: Vector3 = Vector3.ZERO
+var _free_way: float = 1.0
+var _way_to_lamp: PhysicsRayQueryParameters3D
+var _was_low: bool = false
+## Another player's body: the beam seen from aside.
+var _bar: MeshInstance3D
+
 static var _knows_the_key: bool = false
 
 
 func _ready() -> void:
 	visible = false
+	_rest = position
+	add_to_group(RoomLight.CARRIED)
+	spot_attenuation = FALLOFF
+	spot_angle_attenuation = RIM
+	light_projector = TorchBeam.picture(kind())
+	spot_angle = MAKES[kind()]["angle"]
 	_follow_quality()
 	Settings.applied.connect(_follow_quality)
 	light_energy = FULL_ENERGY
@@ -132,8 +163,10 @@ func spare_own_body(layer: int) -> void:
 	add_child(_spill)
 
 
+## The picture of the lens is drawn with the shadows alone: one's own torch always has them. A friend's follows the
+## graphics setting and how far they are (PlayerSync).
 func _follow_quality() -> void:
-	shadow_enabled = Settings.flashlight_shadows()
+	shadow_enabled = Settings.own_torch_shadow() if is_multiplayer_authority() else Settings.flashlight_shadows()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -262,6 +295,8 @@ func _mind_the_hand() -> void:
 func follow(out: bool, on: bool) -> void:
 	_is_lost = _is_lost and (out or on)
 	is_out = out and not _is_lost
+	if _bar == null:
+		_bar = TorchBeam.bar(self)
 	var shines: bool = on and not _is_lost
 	if is_on != shines and _since_click >= CLICK_EVERY:
 		_since_click = 0.0
@@ -313,10 +348,13 @@ func _take_the_make() -> void:
 	spot_range = make["range"]
 	spot_angle = make["angle"]
 	light_color = make["colour"]
+	light_projector = TorchBeam.picture(kind())
 	contact = TorchContact.new()
 	contact.plan(charge, make["often"])
 	if _spill != null:
 		_spill.light_color = light_color
+	if _bar != null:
+		_bar.material_override = MapDress.beam_material(light_color, TorchBeam.BAR_POWER)
 
 
 ## Owner, while it shines: the contact goes, and comes back when it is shaken.
@@ -466,9 +504,18 @@ func _process(delta: float) -> void:
 		energy *= _flicker()
 	energy *= contact.glow
 	light_energy = energy
+	light_color = (MAKES[kind()]["colour"] as Color) * WEAK_COLOUR.lerp(Color.WHITE, smoothstep(0.1, 0.6, energy / FULL_ENERGY))
+	_crackle()
 	_light_the_lens(energy / FULL_ENERGY)
 	if _spill != null:
 		_spill.light_energy = SPILL_ENERGY * energy / FULL_ENERGY
+
+
+func _crackle() -> void:
+	var is_low: bool = contact.is_sinking and contact.glow < CRACKLES_BELOW
+	if is_low and not _was_low:
+		ItemSounds.play(self, "fl_zap", -20.0, 6.0)
+	_was_low = is_low
 
 
 ## Owner: the key held down puts it away; a click that came too soon is done now.
@@ -503,6 +550,33 @@ func _follow_the_hand() -> void:
 		var time: float = Time.get_ticks_msec() * 0.001
 		turn += Vector3(sin(time * 27.0), sin(time * 23.0), 0.0) * 0.07
 	rotation = Vector3(turn.x, turn.y, 0.0)
+	if is_multiplayer_authority():
+		_swing(get_process_delta_time())
+		rotation += Vector3(-_rest.y, _rest.x, 0.0) / MEETS_THE_LOOK
+
+
+## Owner: the lamp goes with the hand that holds it, farther than the hand is seen to go: the shadows live by it. (Others
+## see it shine from the torch in this body's hand, PlayerSync.)
+func _swing(delta: float) -> void:
+	var hand: Vector3 = _player.animator.sway_offset()
+	_hand_place = _hand_place.lerp(hand, 1.0 - exp(-SWING_SETTLES * delta))
+	var swing: Vector3 = (_hand_place + (hand - _hand_place) * SWING).limit_length(SWING_MOST)
+	position = (_rest + swing) * _free_way
+
+
+## Owner: the lamp hangs aside of the eyes and must not shine from inside a wall.
+func _physics_process(delta: float) -> void:
+	if not visible or _player == null or not is_multiplayer_authority():
+		return
+	var eyes: Node3D = get_parent_node_3d()
+	if _way_to_lamp == null:
+		_way_to_lamp = PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, 1)
+	_way_to_lamp.from = eyes.global_position
+	_way_to_lamp.to = eyes.global_transform * (_rest * 1.25)
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(_way_to_lamp)
+	var free: float = 1.0 if hit.is_empty() else clampf(_way_to_lamp.from.distance_to(hit["position"]) / _rest.length() * BEFORE_A_WALL, 0.0, 1.0)
+	# Out of the wall at once, back to its place gently.
+	_free_way = minf(free, _free_way + BACK_TO_PLACE * delta)
 
 
 ## The click is heard when the light comes and goes, by everybody near.

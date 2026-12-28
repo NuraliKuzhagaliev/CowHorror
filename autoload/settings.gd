@@ -13,6 +13,8 @@ enum Quality { LOW, MEDIUM, HIGH }
 signal applied
 
 const PATH: String = "user://settings.cfg"
+## What a test run uses in place of PATH: the tests press every button of the menu, "Clean" too, and save what it did.
+const TEST_PATH: String = "user://settings_test.cfg"
 const SECTION: String = "player"
 const BUS_SFX: StringName = &"SFX"
 const BUS_VOICE: StringName = &"Voice"
@@ -22,6 +24,8 @@ const BUS_AMBIENCE: StringName = &"Ambience"
 ## The languages of the game and what each calls itself.
 const LANGUAGES: Dictionary[String, String] = {"en": "English", "ru": "Русский"}
 const FALLBACK_LANGUAGE: String = "en"
+const LAMP_SHADOWS: Array[int] = [0, 1, 3]
+const SHADOW_ATLAS: Array[int] = [1024, 2048, 4096]
 
 ## The chosen language (a key of LANGUAGES); empty until the player picks one: English.
 var language: String = ""
@@ -119,14 +123,14 @@ func choose_screen(choice: String) -> void:
 
 ## The wind the plants follow (WindField calls this every frame). `travel` is how far its waves have gone so far.
 func set_wind(strength: float, direction: Vector2, travel: float) -> void:
-	_set_shader(&"wind_strength", strength)
-	_set_shader(&"wind_travel", travel)
-	_set_shader(&"wind_dir", direction)
+	set_shader(&"wind_strength", strength)
+	set_shader(&"wind_travel", travel)
+	set_shader(&"wind_dir", direction)
 
 
 func load_from_disk() -> void:
 	var config: ConfigFile = ConfigFile.new()
-	if config.load(PATH) != OK:
+	if config.load(path()) != OK:
 		return
 	for key: String in _keys:
 		var value: Variant = config.get_value(SECTION, key, get(key))
@@ -176,13 +180,17 @@ static func migrate_psx_effect(stored: Variant, old_jitter: Variant, old_affine:
 	return PsxMaterial.Effect.DEFAULT
 
 
+static func path() -> String:
+	return TEST_PATH if SaveData.is_test_run(OS.get_cmdline_args()) else PATH
+
+
 ## Writes every setting, keeping what other parts of the file hold.
 func save() -> void:
 	var config: ConfigFile = ConfigFile.new()
-	config.load(PATH)
+	config.load(path())
 	for key: String in _keys:
 		config.set_value(SECTION, key, get(key))
-	config.save(PATH)
+	config.save(path())
 
 
 ## Kept for the temporary development menu.
@@ -200,10 +208,15 @@ func apply() -> void:
 	AudioMix.set_volume(BUS_AMBIENCE, volume_ambience)
 	var psx: Dictionary[StringName, Variant] = PsxMaterial.globals_for(psx_effect)
 	for parameter: StringName in psx:
-		_set_shader(parameter, psx[parameter])
-	_set_shader(&"psx_dither", 1.0 if psx_dither else 0.0)
-	_set_shader(&"psx_vignette", 0.3 if psx_vignette else 0.0)
+		set_shader(parameter, psx[parameter])
+	set_shader(&"psx_dither", 1.0 if psx_dither else 0.0)
+	set_shader(&"psx_vignette", 0.3 if psx_vignette else 0.0)
 	set_wind(WindField.strength_now(), WindField.DIRECTION, WindField.travel_now())
+	if not _shader_parameters.has(RoomLight.TABLE):
+		# The shaders of the world read the rooms of the level (RoomLight): there are none until a level names them.
+		set_shader(RoomLight.TABLE, RoomLight.empty_table())
+		for parameter: StringName in RoomLight.NUMBERS:
+			set_shader(parameter, 0.0)
 	applied.emit()
 
 
@@ -230,6 +243,21 @@ func flashlight_shadows() -> bool:
 	return quality != Quality.LOW
 
 
+## One's own torch always casts them: without shadows the renderer leaves out the picture of its lens too (TorchBeam).
+func own_torch_shadow() -> bool:
+	return true
+
+
+## How many lamps of the map cast shadows at once (LampShadows).
+func lamp_shadows() -> int:
+	return LAMP_SHADOWS[clampi(quality, Quality.LOW, Quality.HIGH)]
+
+
+## The side of the picture all the shadows of lamps and torches share (pixels), for the viewport of the world.
+func shadow_atlas() -> int:
+	return SHADOW_ATLAS[clampi(quality, Quality.LOW, Quality.HIGH)]
+
+
 ## Whether the mist is drawn.
 func fog_enabled() -> bool:
 	return quality != Quality.LOW
@@ -240,12 +268,15 @@ func shader_value(parameter: StringName) -> Variant:
 	return _shader_parameters.get(parameter)
 
 
-func _set_shader(parameter: StringName, value: Variant) -> void:
+## Gives all shaders of the game one value (a number, a pair or a texture). It is made the first time.
+func set_shader(parameter: StringName, value: Variant) -> void:
 	# The list of existing parameters can only be asked in the editor, so we remember our own.
 	if not _shader_parameters.has(parameter):
-		var kind: RenderingServer.GlobalShaderParameterType = (
-			RenderingServer.GLOBAL_VAR_TYPE_VEC2 if value is Vector2 else RenderingServer.GLOBAL_VAR_TYPE_FLOAT
-		)
+		var kind: RenderingServer.GlobalShaderParameterType = RenderingServer.GLOBAL_VAR_TYPE_FLOAT
+		if value is Vector2:
+			kind = RenderingServer.GLOBAL_VAR_TYPE_VEC2
+		elif value is Texture2D:
+			kind = RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D
 		RenderingServer.global_shader_parameter_add(parameter, kind, value)
 	else:
 		RenderingServer.global_shader_parameter_set(parameter, value)

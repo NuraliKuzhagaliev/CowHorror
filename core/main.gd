@@ -425,6 +425,7 @@ func _build_main_menu() -> void:
 ## The low preset draws the picture at fewer pixels.
 func _follow_quality() -> void:
 	($Screen as SubViewportContainer).stretch_shrink = Settings.render_shrink()
+	($Screen/SubViewport as SubViewport).positional_shadow_atlas_size = Settings.shadow_atlas()
 
 
 ## Host or solo: a new run from chapter 1 (the main menu's Play and the lobby's Start).

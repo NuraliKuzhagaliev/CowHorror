@@ -484,6 +484,11 @@ func sway_turn() -> Vector3:
 	return _hands.sway.turn if _hands.sway != null else Vector3.ZERO
 
 
+## How far the hands are from their place because of the steps, the breath and the fear (metres, seen from the eyes).
+func sway_offset() -> Vector3:
+	return _hands.sway.offset if _hands.sway != null else Vector3.ZERO
+
+
 ## Where a thing on a strap hangs in the world: at the hip, a hand's width before it, moving with the trunk.
 func hip_place() -> Transform3D:
 	var pose: InteractionPose = pose_modifier()

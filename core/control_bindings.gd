@@ -5,6 +5,8 @@ extends RefCounted
 ## code so the same actions work with an Xbox-style pad out of the box.
 
 const PATH: String = "user://bindings.cfg"
+## What a test run uses in place of PATH.
+const TEST_PATH: String = "user://bindings_test.cfg"
 const SECTION: String = "keys"
 ## What the controls screen lets the player change.
 const REBINDABLE: Array[StringName] = [
@@ -106,8 +108,12 @@ static func rebind(action: StringName, event: InputEvent) -> bool:
 static func reset() -> void:
 	InputMap.load_from_project_settings()
 	Inventory.add_controls()
-	DirAccess.remove_absolute(PATH)
+	DirAccess.remove_absolute(path())
 	setup()
+
+
+static func path() -> String:
+	return TEST_PATH if SaveData.is_test_run(OS.get_cmdline_args()) else PATH
 
 
 static func save() -> void:
@@ -120,12 +126,12 @@ static func save() -> void:
 			config.set_value(SECTION, action, ["mouse", (event as InputEventMouseButton).button_index])
 		else:
 			config.set_value(SECTION, action, ["none", 0])
-	config.save(PATH)
+	config.save(path())
 
 
 static func load_saved() -> void:
 	var config: ConfigFile = ConfigFile.new()
-	if config.load(PATH) != OK:
+	if config.load(path()) != OK:
 		return
 	for action: StringName in REBINDABLE:
 		var value: Variant = config.get_value(SECTION, action)
