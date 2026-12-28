@@ -93,6 +93,9 @@ var weight: float = 0.0
 var way: float = 0.0
 ## The model is drawn so far from the body (world): the own body sits a little behind the eyes. The feet go with that.
 var shift: Vector3 = Vector3.ZERO
+## On hands and knees, and flat after a fall; how far the viewer's own eyes are ahead of the model (INF: seen by others).
+var crawl: CrawlPose = CrawlPose.new()
+var eyes_at: float = INF
 
 ## After the last pose: the ankles (canonical), whether each shoe stands on the ground, how far the hips are down (metres).
 var ankle_out: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
@@ -215,6 +218,17 @@ func _pose(skeleton: Skeleton3D, delta: float) -> void:
 	_pose_trunk(skeleton, trunk_was, head_was, going, phase, share)
 	for side: int in 2:
 		_pose_arm(skeleton, side, going, phase)
+	var low: float = smoothstep(0.0, 1.0, maxf(clock.crawl, clock.flat)) * weight
+	if low <= 0.0 and crawl.arms != null:
+		crawl.arms.own_shoulder = InteractionPose.OWN_SHOULDER
+	if low > 0.0:
+		crawl.rig = rig
+		crawl.apply(skeleton, low, smoothstep(0.0, 1.0, clock.flat), phase, going, way, eyes_at)
+		is_planted = [false, false]
+		if not rig.human:
+			# The shoes of a shin that lies on the ground point down.
+			for side: int in 2:
+				_turn_stiff_shoe(skeleton, side, 0.0, low)
 
 
 func _pose_hips(skeleton: Skeleton3D, was: Transform3D, going: float, phase: float, share: float) -> void:
@@ -279,7 +293,7 @@ func _pose_leg(skeleton: Skeleton3D, side: int, goal: Vector3, yaw: float, tip: 
 		rig.to_skeleton(ankle), rig.to_skeleton(_knee_way(side, yaw)), weight
 	)
 	if not rig.human:
-		_turn_stiff_shoe(skeleton, side, yaw)
+		_turn_stiff_shoe(skeleton, side, yaw, 0.0)
 		return
 	var rest: Basis = skeleton.get_bone_global_rest(rig.foot[side]).basis
 	var turned: Basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -tip)
@@ -328,10 +342,11 @@ static func _stiff_basis(shin: Vector3, ahead: Vector3) -> Basis:
 	return Basis(up.cross(back), up, back)
 
 
-func _turn_stiff_shoe(skeleton: Skeleton3D, side: int, yaw: float) -> void:
+func _turn_stiff_shoe(skeleton: Skeleton3D, side: int, yaw: float, down: float) -> void:
 	var pose: Transform3D = skeleton.get_bone_global_pose(rig.shin[side])
 	var shin: Vector3 = rig.to_canon(pose.origin - pose * rig.shin_vec[side])
-	var wanted: Basis = rig.basis_to_skeleton(_stiff_basis(shin, Basis(Vector3.UP, yaw) * Vector3.FORWARD)) * skeleton.get_bone_global_rest(rig.shin[side]).basis
+	var toes: Vector3 = (Basis(Vector3.UP, yaw) * Vector3.FORWARD).lerp(Vector3.DOWN, down)
+	var wanted: Basis = rig.basis_to_skeleton(_stiff_basis(shin, toes)) * skeleton.get_bone_global_rest(rig.shin[side]).basis
 	pose.basis = Basis(pose.basis.get_rotation_quaternion().slerp(wanted.get_rotation_quaternion(), weight))
 	skeleton.set_bone_global_pose(rig.shin[side], pose)
 

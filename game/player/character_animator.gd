@@ -32,6 +32,8 @@ const OWN_NECK_DROP: float = 0.07
 ## A crouched body leans forward and is taller than the crouched camera.
 const OWN_CROUCHED_OFFSET: Vector3 = Vector3(0.0, -0.18, 0.40)
 const OFFSET_SPEED: float = 2.0
+## On all fours the eyes are where the face is, a little over the hands.
+const OWN_CRAWLING_OFFSET: Vector3 = Vector3(0.0, 0.0, 0.28)
 ## In a hiding place the own body sits a little behind the eyes.
 const OWN_HIDING_OFFSET: Dictionary[HideSpot.Pose, Vector3] = {
 	HideSpot.Pose.STAND: Vector3(0.0, 0.0, 0.14), HideSpot.Pose.HUDDLE: Vector3(0.0, 0.0, 0.12), HideSpot.Pose.LIE: Vector3(0.0, 0.0, 0.12),
@@ -277,6 +279,7 @@ func setup(model: Node3D, is_own: bool) -> void:
 	gait = GaitPose.new()
 	gait.name = "GaitPose"
 	gait.rig = _driver.rig
+	gait.crawl.arms = _driver.modifier
 	_skeleton.add_child(gait)
 	_skeleton.move_child(gait, _feet.get_index())
 	_build_torch()
@@ -583,6 +586,8 @@ func update(
 			offset = OWN_HOLDING_OFFSET
 		if not crouched:
 			offset.z += LOOK_DOWN_EXTRA * clampf(-look_pitch / LOOK_DOWN_FULL, 0.0, 1.0)
+		if maxf(clock.crawl, clock.flat) > 0.0:
+			offset = offset.lerp(OWN_CRAWLING_OFFSET, maxf(clock.crawl, clock.flat))
 		if pushed != null:
 			offset = OWN_PUSHING_OFFSET
 		if _is_riding():
@@ -611,6 +616,7 @@ func update(
 func _walk_on(velocity: Vector3, crouched: bool, body_yaw: float, in_air: bool, delta: float) -> void:
 	if not clock_is_turned:
 		clock.crouched = crouched
+		clock.bend_down(delta)
 		if in_air:
 			clock.fly(delta)
 		else:
@@ -624,6 +630,7 @@ func _walk_on(velocity: Vector3, crouched: bool, body_yaw: float, in_air: bool, 
 	gait.style = GaitPose.STYLES[clampi(character, 0, GaitPose.STYLES.size() - 1)]
 	gait.on_foot = is_on_foot()
 	gait.way = angle_difference(atan2(-clock.heading.x, -clock.heading.z), body_yaw)
+	gait.eyes_at = _offset_now.z if _is_own else INF
 	var stage: Node3D = _model.get_parent() as Node3D
 	gait.shift = stage.global_basis * _offset_now if stage != null and stage.is_inside_tree() else Vector3.ZERO
 

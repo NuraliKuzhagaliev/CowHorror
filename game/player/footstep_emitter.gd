@@ -13,6 +13,12 @@ const SURFACE_FACTOR: Dictionary[StringName, float] = {
 	&"concrete": 1.0, &"metal": 1.5, &"gravel": 1.3, &"wood": 1.1, &"grass": 0.7, &"hay": 0.6,
 	&"water": 1.4,
 }
+## Lower than this over a crouched body it crawls (metres); how often it looks, and how long it stays down after it.
+const ROOF: float = 1.35
+const ROOF_AGAIN: float = 0.1
+const ROOF_LINGER: float = 0.25
+const PAT_DB: float = -2.0
+const PAT_PITCH: float = 1.25
 ## A loose board under a step: how far the monsters hear it (metres) and its level (dB).
 const CREAKS: Dictionary[Gait, Vector2] = {
 	Gait.CROUCH: Vector2(StepSurface.CREAK_CROUCHED, -9.0), Gait.WALK: Vector2(StepSurface.CREAK_WALKING, -3.0),
@@ -56,6 +62,10 @@ var _next_speaker: int = 0
 var _ran_ago: float = INF
 var _skids_in: float = -1.0
 var _was_spent: bool = false
+var _roof_in: float = 0.0
+var _was_open: bool = false
+var _roof_query: PhysicsShapeQueryParameters3D
+var _pats: int = 0
 var _breath: BreathNoise = BreathNoise.new()
 
 
@@ -115,6 +125,8 @@ func _physics_process(delta: float) -> void:
 		return
 	clock.touch_down()
 	clock.crouched = _gait() == Gait.CROUCH
+	_feel_the_roof(delta)
+	clock.bend_down(delta)
 	clock.heavy = player.inventory != null and player.inventory.model.heavy != ""
 	clock.advance(moved, delta)
 	_watch_the_legs(delta)
@@ -150,6 +162,45 @@ func _scrape(extra_db: float) -> void:
 	_step(_under, 0.0, NoiseSystem.Kind.FOOTSTEP, level, 0.8, FootstepBank.REACH[Gait.SPRINT])
 
 
+## A crouched body under something lower than ROOF goes down on its hands and knees: every peer looks for itself.
+func _feel_the_roof(delta: float) -> void:
+	var clock: GaitClock = player.gait
+	if not clock.crouched:
+		clock.crawls = false
+		_roof_in = 0.0
+		return
+	_roof_in -= delta
+	if _roof_in > 0.0:
+		return
+	var is_low: bool = _is_low_here()
+	# It stays down a moment longer than the roof: gaps between two beams are no reason to get up.
+	_roof_in = ROOF_AGAIN if is_low == clock.crawls or is_low else ROOF_LINGER
+	if is_low or _was_open:
+		clock.crawls = is_low
+	_was_open = not is_low
+
+
+## A box over the body and a little ahead of it: also the thin edge of a fence is found, that a ray would miss.
+func _is_low_here() -> bool:
+	if _roof_query == null:
+		var box: BoxShape3D = BoxShape3D.new()
+		box.size = Vector3(0.3, ROOF - Stance.CROUCH_HEIGHT - 0.06, 0.75)
+		_roof_query = PhysicsShapeQueryParameters3D.new()
+		_roof_query.shape = box
+		_roof_query.collision_mask = 1
+	var ahead: Vector3 = -player.global_basis.z * 0.22
+	_roof_query.transform = Transform3D(player.global_basis, player.global_position + ahead + Vector3.UP * (ROOF + Stance.CROUCH_HEIGHT + 0.06) / 2.0)
+	return not player.get_world_3d().direct_space_state.intersect_shape(_roof_query, 1).is_empty()
+
+
+## A hand and a knee on the ground: softer than a shoe, and every second time the cloth.
+func _pat(level: float) -> void:
+	_step(_under, step_radius(Gait.CROUCH, _under), NoiseSystem.Kind.FOOTSTEP, level + PAT_DB, PAT_PITCH, FootstepBank.REACH[Gait.CROUCH])
+	_pats += 1
+	if _pats % 2 == 0:
+		WorldSfx.play_at(player, "body_cloth", player.global_position + Vector3.UP * 0.4, level + PAT_DB - 6.0, 1.1, 6.0)
+
+
 ## A shoe is on the ground: heard, and by the host reported. One only set round while standing is a scuff nobody else hears.
 func _on_foot_down(_side: int, is_soft: bool) -> void:
 	if player.is_dead or not player.is_inside_tree():
@@ -159,6 +210,9 @@ func _on_foot_down(_side: int, is_soft: bool) -> void:
 	var level: float = FootstepBank.volume_db(gait, player.is_multiplayer_authority(), randf_range(-1.0, 1.0))
 	if is_soft:
 		_step(surface, 0.0, NoiseSystem.Kind.FOOTSTEP, minf(level, FootstepBank.GAIT_DB[Gait.WALK]) + FootstepBank.SCUFF_DB, 1.0, FootstepBank.REACH[Gait.CROUCH])
+		return
+	if player.gait.crawl > 0.5:
+		_pat(level)
 		return
 	_step(surface, step_radius(gait, surface), NoiseSystem.Kind.FOOTSTEP, level, 1.0, FootstepBank.REACH[gait])
 	if StepSurface.is_loose_board(_under, _under_at):

@@ -19,7 +19,9 @@ const CROUCH_PER_SPEED: float = 50.0
 const WALK_TO: float = 2.0
 const RUN_FROM: float = 2.4
 ## On all fours a hand or a knee goes this far (metres).
-const CRAWL_STEP: float = 0.5
+const CRAWL_STEP: float = 0.36
+## Down onto the hands, and up again, in so many seconds.
+const CRAWL_SECONDS: float = 0.25
 ## Something heavy in the arms, or real fear: shorter, quicker steps.
 const HEAVY_PACE: float = 1.06
 const FEAR_PACE: float = 1.08
@@ -45,8 +47,11 @@ var crouched: bool = false
 var heavy: bool = false
 ## 0 none to 3 close to breaking.
 var fear: int = 0
-## 0 on the feet, 1 on all fours.
+## 0 on the feet, 1 on all fours; whether the roof over the body wants it there.
 var crawl: float = 0.0
+var crawls: bool = false
+## 0 to 1: knocked down, on the chest.
+var flat: float = 0.0
 ## The steps a minute of this person against everybody's.
 var cadence: float = 1.0
 ## Seconds off the ground (0 on it), and seconds since the last landing and how hard it was (m/s).
@@ -142,6 +147,11 @@ func rest() -> void:
 	is_going = false
 	air_for = 0.0
 	_before = phase
+
+
+## One tick of going down on all fours or coming up again.
+func bend_down(delta: float) -> void:
+	crawl = move_toward(crawl, 1.0 if crawls and crouched else 0.0, delta / CRAWL_SECONDS)
 
 
 ## A foot was set round or closed up while the body stands.

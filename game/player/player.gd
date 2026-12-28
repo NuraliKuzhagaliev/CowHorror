@@ -249,6 +249,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_stance.stand_only = is_pushing()
 	_stance.is_down = down_left > 0.0
+	_stance.is_crawling = gait.crawls
 	_stance.update(delta)
 	var input: Vector2 = Vector2.ZERO
 	if not input_locked and not feet_locked and down_left <= 0.0:

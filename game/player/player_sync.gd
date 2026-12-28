@@ -212,7 +212,7 @@ func _held_item() -> WorldItem:
 
 
 func _show_flashlight() -> void:
-	head.position.y = Stance.CROUCH_EYE if net_crouched else Stance.STAND_EYE
+	head.position.y = lerpf(Stance.CROUCH_EYE, Stance.CRAWL_EYE, player.gait.crawl) if net_crouched else Stance.STAND_EYE
 	if animator.eye_weight() > 0.0:
 		head.global_position = head.global_position.lerp(animator.ride_eye(), animator.eye_weight())
 	head.rotation.x = net_pitch

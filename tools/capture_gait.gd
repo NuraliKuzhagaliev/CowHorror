@@ -17,6 +17,10 @@ const STATES: Array[Dictionary] = [
 	{"name": "diagonal", "to": Vector3(-2.6, 0, -2.6), "every": 3, "from": Vector3(1.6, 0.1, -3.0)},
 	{"name": "backleft", "to": Vector3(-2.0, 0, 2.0), "every": 3, "from": Vector3(1.6, 0.1, -3.0)},
 	{"name": "crouch", "to": Vector3(0, 0, -1.4), "crouched": true, "every": 4},
+	{"name": "crawl", "to": Vector3(0, 0, -1.2), "crouched": true, "crawl": true, "every": 5},
+	{"name": "crawl_behind", "to": Vector3(0, 0, -1.2), "crouched": true, "crawl": true, "every": 5, "from": Vector3(1.2, 0.3, 3.0)},
+	{"name": "crawl_down", "to": Vector3(0, 0, -1.2), "crouched": true, "crawl": true, "every": 3, "wait": 2},
+	{"name": "flat", "crouched": true, "flat": true, "every": 3, "wait": 2},
 	{"name": "ramp", "to": Vector3(0, 0, -3.0), "ramp": 36.0, "every": 3},
 	{"name": "turn", "turn": 3.0, "every": 5, "wait": 6, "from": Vector3(1.4, 0.2, -3.0)},
 	{"name": "stop", "to": Vector3(0, 0, -3.74), "stop": true, "every": 5, "wait": 48},
@@ -148,6 +152,9 @@ func _run(state: Dictionary, holder: Node3D, animator: CharacterAnimator, camera
 		holder.global_position.y = holder.global_position.z * tan(ramp) + high
 		holder.rotation.y = yaw
 		var moved: Vector3 = Vector3(pace.x, rising if high > 0.0 else pace.z * tan(ramp) * 0.5, pace.z)
+		animator.clock.crawls = bool(state.get("crawl", false)) and tick > 1
+		if bool(state.get("flat", false)):
+			animator.clock.flat = move_toward(animator.clock.flat, 1.0, TICK / 0.18)
 		animator.update(moved, bool(state.get("crouched", false)), yaw, 0.0, TICK)
 		var from: Vector3 = state.get("from", Vector3(3.6, 0.0, 0.0))
 		camera.global_position = holder.global_position - Vector3(0.0, high * 0.7, 0.0) + Vector3(0.0, 0.95, 0.0) + from
