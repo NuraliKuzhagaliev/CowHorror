@@ -82,6 +82,8 @@ func _physics_process(delta: float) -> void:
 	animator.camera_lift = player.camera_strap.shown_lift()
 	animator.light_shaken = flashlight.is_shaking
 	animator.is_sprinting = player.is_sprinting
+	player.gait.fear = shown_fear()
+	player.gait.lies = says_it_lies() and ridden == null and player.carrier == null and not player.is_dead
 	if is_multiplayer_authority():
 		animator.fear = StressDirector.current.own_value / StressMeter.MAXIMUM if StressDirector.current != null and StressDirector.current.own_active else 0.0
 	animator.tuck = HeldPose.tuck(player.view_transform(), HeldPose.wall_distance(player, player.view_transform()))
@@ -169,7 +171,7 @@ func _publish() -> void:
 	net_sprinting = player.is_sprinting
 	net_exhausted = (player.get_node(^"%Stamina") as Stamina).is_exhausted
 	net_throw_ready = player.inventory != null and player.inventory.is_charging_throw()
-	net_body = (BODY_STANDS if player.is_on_floor() else 0) | (BODY_LIES if player.down_left > 0.0 else 0) | (_own_fear() << BODY_FEAR)
+	net_body = (BODY_STANDS if player.is_on_floor() else 0) | (BODY_LIES if player.down_left > Stance.RISES_FOR else 0) | (_own_fear() << BODY_FEAR)
 
 
 ## How afraid whoever plays here is, as the others see it.

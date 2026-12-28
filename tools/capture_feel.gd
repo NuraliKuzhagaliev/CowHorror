@@ -18,6 +18,7 @@ const STATES: Array[Dictionary] = [
 	{"name": "crawl", "keys": [&"move_forward", &"crouch"], "wait": 1.6, "every": 9, "count": 8, "pitch": -30.0, "roof": true},
 	{"name": "crawl_ahead", "keys": [&"move_forward", &"crouch"], "wait": 1.6, "every": 9, "count": 8, "pitch": -5.0, "roof": true},
 	{"name": "fall", "keys": [&"move_forward"], "wait": 0.6, "every": 11, "count": 12, "then": &"knock", "pitch": -8.0},
+	{"name": "fall_up", "keys": [&"move_forward"], "wait": 0.6, "every": 4, "count": 16, "then": &"knock", "skip": 0.75, "pitch": -8.0},
 ]
 
 var _out: String = "res://captures/feel"
@@ -111,6 +112,8 @@ func _film(state: Dictionary) -> void:
 				Input.action_release(key)
 		&"knock":
 			_player.knock.rpc_id(1, Vector3(0.0, 1.0, -3.0), 1.3)
+	if state.has("skip"):
+		await get_tree().create_timer(float(state["skip"])).timeout
 	for index: int in count:
 		await RenderingServer.frame_post_draw
 		var shot: Image = get_viewport().get_texture().get_image()

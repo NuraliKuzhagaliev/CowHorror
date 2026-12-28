@@ -64,6 +64,7 @@ var _skids_in: float = -1.0
 var _was_spent: bool = false
 var _roof_in: float = 0.0
 var _was_open: bool = false
+var _lay: bool = false
 var _roof_query: PhysicsShapeQueryParameters3D
 var _pats: int = 0
 var _breath: BreathNoise = BreathNoise.new()
@@ -126,6 +127,7 @@ func _physics_process(delta: float) -> void:
 	clock.touch_down()
 	clock.crouched = _gait() == Gait.CROUCH
 	_feel_the_roof(delta)
+	_hear_a_fall()
 	clock.bend_down(delta)
 	clock.heavy = player.inventory != null and player.inventory.model.heavy != ""
 	clock.advance(moved, delta)
@@ -160,6 +162,23 @@ func skid() -> void:
 func _scrape(extra_db: float) -> void:
 	var level: float = FootstepBank.volume_db(Gait.SPRINT, player.is_multiplayer_authority(), 0.0) + extra_db
 	_step(_under, 0.0, NoiseSystem.Kind.FOOTSTEP, level, 0.8, FootstepBank.REACH[Gait.SPRINT])
+
+
+## Thrown on the ground: the body, then the hands that push it up again.
+func _hear_a_fall() -> void:
+	var lies: bool = player.gait.lies
+	if lies == _lay:
+		return
+	_lay = lies
+	var own_db: float = FootstepBank.OWN_DB * 0.5 if player.is_multiplayer_authority() else 0.0
+	var at: Vector3 = player.global_position + Vector3.UP * 0.3
+	if lies:
+		WorldSfx.play_at(player, "body_thud", at, own_db + 1.0, 0.9, 18.0)
+		_step(_under, LANDING_RADIUS, NoiseSystem.Kind.LANDING, FootstepBank.landing_db(true, player.is_multiplayer_authority(), 0.0), 0.8, FootstepBank.LANDING_REACH)
+		return
+	WorldSfx.play_at(player, "body_cloth", at, own_db - 5.0, 0.95, 10.0)
+	if player.is_multiplayer_authority():
+		player.get_node(^"%Breathing").call(&"let_out")
 
 
 ## A crouched body under something lower than ROOF goes down on its hands and knees: every peer looks for itself.

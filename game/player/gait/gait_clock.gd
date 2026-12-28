@@ -22,6 +22,11 @@ const RUN_FROM: float = 2.4
 const CRAWL_STEP: float = 0.36
 ## Down onto the hands, and up again, in so many seconds.
 const CRAWL_SECONDS: float = 0.25
+## Thrown on the ground in so long; from the chest onto the knees in so long.
+const FALL_SECONDS: float = 0.18
+const PUSH_UP_SECONDS: float = 0.3
+## Then a moment on the knees before the feet are under the body: this long after it stopped lying.
+const KNEES_SECONDS: float = 0.5
 ## Something heavy in the arms, or real fear: shorter, quicker steps.
 const HEAVY_PACE: float = 1.06
 const FEAR_PACE: float = 1.08
@@ -50,8 +55,9 @@ var fear: int = 0
 ## 0 on the feet, 1 on all fours; whether the roof over the body wants it there.
 var crawl: float = 0.0
 var crawls: bool = false
-## 0 to 1: knocked down, on the chest.
+## 0 to 1: knocked down, on the chest; whether it still lies there or is pushing itself up already.
 var flat: float = 0.0
+var lies: bool = false
 ## The steps a minute of this person against everybody's.
 var cadence: float = 1.0
 ## Seconds off the ground (0 on it), and seconds since the last landing and how hard it was (m/s).
@@ -62,6 +68,7 @@ var landed_at: float = 0.0
 ## The phase of the tick before: what is drawn lies between the two.
 var _before: float = READY
 var _stood_for: float = 0.0
+var _knees_left: float = 0.0
 
 
 ## Steps a minute at a speed (m/s).
@@ -146,12 +153,20 @@ func rest() -> void:
 	speed = 0.0
 	is_going = false
 	air_for = 0.0
+	crawls = false
+	crawl = 0.0
+	lies = false
+	flat = 0.0
+	_knees_left = 0.0
 	_before = phase
 
 
-## One tick of going down on all fours or coming up again.
+## One tick of going down on all fours or coming up again. Whoever was thrown down comes up over the hands and knees.
 func bend_down(delta: float) -> void:
-	crawl = move_toward(crawl, 1.0 if crawls and crouched else 0.0, delta / CRAWL_SECONDS)
+	flat = move_toward(flat, 1.0 if lies else 0.0, delta / (FALL_SECONDS if lies else PUSH_UP_SECONDS))
+	_knees_left = KNEES_SECONDS if lies else maxf(_knees_left - delta, 0.0)
+	var is_low: bool = (crawls and crouched) or flat > 0.0 or _knees_left > 0.0
+	crawl = move_toward(crawl, 1.0 if is_low else 0.0, delta / (FALL_SECONDS if lies else CRAWL_SECONDS))
 
 
 ## A foot was set round or closed up while the body stands.

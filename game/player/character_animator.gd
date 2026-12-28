@@ -34,6 +34,7 @@ const OWN_CROUCHED_OFFSET: Vector3 = Vector3(0.0, -0.18, 0.40)
 const OFFSET_SPEED: float = 2.0
 ## On all fours the eyes are where the face is, a little over the hands.
 const OWN_CRAWLING_OFFSET: Vector3 = Vector3(0.0, 0.0, 0.28)
+const OWN_FALLEN_OFFSET: Vector3 = Vector3(0.0, 0.0, 0.78)
 ## In a hiding place the own body sits a little behind the eyes.
 const OWN_HIDING_OFFSET: Dictionary[HideSpot.Pose, Vector3] = {
 	HideSpot.Pose.STAND: Vector3(0.0, 0.0, 0.14), HideSpot.Pose.HUDDLE: Vector3(0.0, 0.0, 0.12), HideSpot.Pose.LIE: Vector3(0.0, 0.0, 0.12),
@@ -168,6 +169,11 @@ const FLAT_HEIGHT: float = 0.17
 var _flat: float = 0.0
 var _limp: KillPose
 var _idle_rate: float = 1.0
+const GLANCE_EVERY: Vector2 = Vector2(2.5, 5.0)
+const GLANCE_SECONDS: float = 0.5
+const GLANCE_TURN: float = 0.75
+var _glance_in: float = 2.5
+var _glance_side: float = 1.0
 
 var _context: InteractionContext = InteractionContext.new()
 var _hands: HeldHands = HeldHands.new()
@@ -578,7 +584,7 @@ func update(
 	_model.rotation.y = body_offset
 	if _head_look != null:
 		# Standing, the chest takes a share of the turn (InteractionDriver) and the head the rest.
-		_head_look.twist = twist if riding else twist * (1.0 - InteractionDriver.SPINE_TWIST_SHARE)
+		_head_look.twist = twist if riding else twist * (1.0 - InteractionDriver.SPINE_TWIST_SHARE) + _glance(delta)
 		_head_look.pitch = look_pitch + _driver.head_pitch_comp()
 	if _is_own:
 		var offset: Vector3 = OWN_CROUCHED_OFFSET if crouched else OWN_STANDING_OFFSET
@@ -587,7 +593,7 @@ func update(
 		if not crouched:
 			offset.z += LOOK_DOWN_EXTRA * clampf(-look_pitch / LOOK_DOWN_FULL, 0.0, 1.0)
 		if maxf(clock.crawl, clock.flat) > 0.0:
-			offset = offset.lerp(OWN_CRAWLING_OFFSET, maxf(clock.crawl, clock.flat))
+			offset = offset.lerp(OWN_CRAWLING_OFFSET.lerp(OWN_FALLEN_OFFSET, clock.flat), maxf(clock.crawl, clock.flat))
 		if pushed != null:
 			offset = OWN_PUSHING_OFFSET
 		if _is_riding():
@@ -641,6 +647,21 @@ func is_on_foot() -> bool:
 		carried_by == null and not seated and not hiding and not asleep and _lying <= 0.0 and not _is_riding()
 		and not (_human and (_go_left > 0.0 or _gesture_left > 0.0)) and _driver.gesture_kind != InteractionDriver.Gesture.CLIMB
 	)
+
+
+## Whoever is close to breaking looks round at nothing: the head snaps aside and comes back (radians). Only a friend sees it.
+func _glance(delta: float) -> float:
+	if _is_own or clock.fear < GaitClock.FEARFUL or not is_on_foot():
+		_glance_in = GLANCE_EVERY.x
+		return 0.0
+	_glance_in -= delta
+	if _glance_in <= -GLANCE_SECONDS:
+		_glance_in = randf_range(GLANCE_EVERY.x, GLANCE_EVERY.y) / (1.6 if clock.fear > GaitClock.FEARFUL else 1.0)
+		_glance_side = -1.0 if randf() < 0.5 else 1.0
+	if _glance_in > 0.0:
+		return 0.0
+	var part: float = -_glance_in / GLANCE_SECONDS
+	return _glance_side * GLANCE_TURN * smoothstep(0.0, 0.18, part) * (1.0 - smoothstep(0.7, 1.0, part))
 
 
 ## Flat on the belly in a hiding place, the head where the eyes are. The human models have a clip for it; the older one is
@@ -1135,7 +1156,7 @@ func _animate_human(velocity: Vector3, crouched: bool) -> void:
 	elif hiding:
 		wanted = {HideSpot.Pose.STAND: &"locker_idle", HideSpot.Pose.HUDDLE: &"crouch_idle", HideSpot.Pose.LIE: &"hay_hide"}[hide_pose]
 	else:
-		wanted = &"crouch_idle" if crouched else &"idle"
+		wanted = &"crouch_idle" if crouched else (&"idle_scared" if clock.fear >= GaitClock.FEARFUL and not _is_own else &"idle")
 		rate = _idle_rate
 	_player.speed_scale = rate
 	if _player.assigned_animation != wanted:

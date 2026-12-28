@@ -60,6 +60,10 @@ const CLIMB_NOISE_RADIUS: float = 4.0
 const SHOVE_FRICTION: float = 4.5
 const SHOVE_SECONDS: float = 0.8
 const DOWN_ROLL: float = 0.45
+## Lying on the chest one has the ground before the eyes, and one's own palms on it (radians down; less with less camera shake).
+const DOWN_FACE: float = 0.44
+const DOWN_FACE_RATE: Vector2 = Vector2(5.5, 2.4)
+var _faced: float = 0.0
 const KNOCK_TRAUMA: float = 0.55
 ## How fast the right stick turns the view at full tilt, in mouse pixels per second.
 const GAMEPAD_LOOK_PIXELS_PER_SECOND: float = 900.0
@@ -251,6 +255,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_stance.stand_only = is_pushing()
 	_stance.is_down = down_left > 0.0
+	_stance.is_rising = down_left <= Stance.RISES_FOR
 	_stance.is_crawling = gait.crawls
 	_stance.update(delta)
 	var input: Vector2 = Vector2.ZERO
@@ -754,7 +759,9 @@ func _update_head() -> void:
 	_tumble = move_toward(_tumble, 1.0 if down_left > 0.0 else 0.0, get_process_delta_time() * 2.5)
 	if watched == null:
 		var roll: float = DOWN_ROLL * smoothstep(0.0, 1.0, _tumble)
-		_head.global_rotation = Vector3(_pitch, _eased_heading(global_rotation.y) + view_yaw_offset + (_ride_look if carrier != null else 0.0), roll)
+		_faced = move_toward(_faced, 1.0 if gait.lies else 0.0, get_process_delta_time() * (DOWN_FACE_RATE.x if gait.lies else DOWN_FACE_RATE.y))
+		var face_down: float = DOWN_FACE * clampf(Settings.camera_shake, 0.0, 1.0) * smoothstep(0.0, 1.0, _faced)
+		_head.global_rotation = Vector3(maxf(_pitch - face_down, -PI * 0.49), _eased_heading(global_rotation.y) + view_yaw_offset + (_ride_look if carrier != null else 0.0), roll)
 
 
 ## Sprinting works forward and diagonally, and only while the body really moves.

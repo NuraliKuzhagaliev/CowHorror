@@ -82,6 +82,12 @@ const LAND_UP: float = 0.35
 ## Further from its feet than this the body was put somewhere else (metres).
 const PUT_ELSEWHERE: float = 1.2
 const FADE_RATE: float = 8.0
+## Afraid (GaitClock.fear, from FEARFUL on) one goes bent, the knees soft, the elbows at the ribs and the hands before the
+## chest: by how much of it at each level, and how quickly it comes (a share a second).
+const FEAR_SHOWN: Array[float] = [0.0, 0.0, 0.65, 1.0]
+const FEAR_RATE: float = 1.6
+const FEAR_BENT: float = 0.17
+const FEAR_LOW: float = 0.04
 
 var rig: RigMeasure
 var clock: GaitClock
@@ -112,6 +118,7 @@ var _run: float = 0.0
 var _sprint: float = 0.0
 var _crouch: float = 0.0
 var _air: float = 0.0
+var _fear: float = 0.0
 ## Standing: where each foot is (world, without `shift`), how it is turned, how high it was and how long it is on its way.
 var _spot: Array[Vector3] = [Vector3.INF, Vector3.INF]
 var _spot_yaw: Array[float] = [0.0, 0.0]
@@ -158,6 +165,7 @@ func _follow_the_clock(delta: float) -> void:
 	_sprint = smoothstep(SPRINT_FROM, SPRINT_FULL, speed) * (1.0 - _crouch)
 	_crouch = move_toward(_crouch, 1.0 if clock.crouched else 0.0, delta * 5.0)
 	_air = move_toward(_air, 1.0 if clock.air_for > AIR_AFTER else 0.0, delta * AIR_RATE * (1.0 if clock.air_for > 0.0 else 2.5))
+	_fear = move_toward(_fear, FEAR_SHOWN[clampi(clock.fear, 0, 3)], delta * FEAR_RATE)
 	var limit: float = BACKWARD + (-BACKWARD_GIVE if _is_back else BACKWARD_GIVE)
 	if clock.is_going:
 		_is_back = absf(way) > limit
@@ -241,8 +249,9 @@ func _pose_hips(skeleton: Skeleton3D, was: Transform3D, going: float, phase: flo
 	var facing: float = cos(way)
 	var turn: float = -cos(TAU * phase) * lerpf(PELVIS_TURN.x, PELVIS_TURN.y, _run) * facing
 	var drop: float = -cos(over_left) * style.y * lerpf(1.0, 0.7, _run)
-	hips_down = low * going + landing() + _air * -0.02
-	var off: Vector3 = Vector3(sway, bob - low, 0.0) * going - Vector3(0.0, landing(), 0.0)
+	var bent: float = landing() + FEAR_LOW * _fear * (1.0 - _crouch)
+	hips_down = low * going + bent + _air * -0.02
+	var off: Vector3 = Vector3(sway, bob - low, 0.0) * going - Vector3(0.0, bent, 0.0)
 	var turned: Basis = Basis(Vector3.UP, (_hips_yaw + turn * going)) * Basis(Vector3.BACK, drop * going)
 	var pose: Transform3D = was
 	pose.origin += rig.to_skeleton(off * rig.scale) * weight
@@ -525,7 +534,7 @@ func _pose_trunk(skeleton: Skeleton3D, was: Basis, head_was: Basis, going: float
 	var over_left: float = TAU * (phase - share / 2.0)
 	var counter: float = cos(TAU * phase) * style.x * lerpf(0.8, 1.2, _run) * cos(way) * going
 	var level: float = cos(over_left) * style.y * 0.35 * going
-	var bent: float = -landing() * 1.1 - _air * 0.12
+	var bent: float = -landing() * 1.1 - _air * 0.12 - FEAR_BENT * _fear
 	var turned: Basis = Basis(Vector3.UP, counter) * Basis(Vector3.BACK, level) * Basis(Vector3.RIGHT, bent)
 	var spine: Transform3D = skeleton.get_bone_global_pose(rig.spine)
 	spine.basis = Basis(spine.basis.get_rotation_quaternion().slerp((rig.basis_to_skeleton(turned) * was).get_rotation_quaternion(), weight))
@@ -537,7 +546,11 @@ func _pose_trunk(skeleton: Skeleton3D, was: Basis, head_was: Basis, going: float
 
 func _pose_arm(skeleton: Skeleton3D, side: int, going: float, phase: float) -> void:
 	var out: float = 1.0 if side == RIGHT else -1.0
-	var share: float = maxf(going * (1.0 - 0.45 * _crouch), _air) * weight
+	# The shared rig has a clip for a frightened stand; the older one gets the arms from here.
+	var share: float = maxf(maxf(going * (1.0 - 0.45 * _crouch), _air), 0.0 if rig.human else _fear * 0.9) * weight
+	if crawl.arms != null and crawl.arms.hands != null:
+		# An arm that holds something is not swung: the hand would keep its place and the sleeve turn round it at each step.
+		share *= 1.0 - clampf(crawl.arms.hands.weight[side], 0.0, 1.0)
 	if share <= 0.0:
 		return
 	var facing: float = cos(way)
@@ -545,18 +558,20 @@ func _pose_arm(skeleton: Skeleton3D, side: int, going: float, phase: float) -> v
 	var beat: float = -cos(TAU * (phase - 0.04) + (0.0 if side == LEFT else PI)) * (signf(facing) * maxf(absf(facing), 0.35))
 	var swing: float = beat * lerpf(lerpf(ARM_SWING.x, ARM_SWING.y, _run), ARM_SWING.z, _sprint) - ARMS_BACK * _run
 	var bend: float = lerpf(lerpf(ELBOW.x, ELBOW.y, _run), ELBOW.z, _sprint) + beat * lerpf(0.12, 0.3, _run)
-	var wide: float = style.z
+	var wide: float = lerpf(style.z, -0.04, _fear)
+	swing = lerpf(swing, 0.12 + swing * 0.4 * going, _fear)
+	bend = lerpf(bend, maxf(bend, 1.95), _fear)
 	if _air > 0.0:
 		swing = lerpf(swing, 0.35 - 0.2 * out, _air)
 		bend = lerpf(bend, 0.7, _air)
 		wide = lerpf(wide, 0.75, _air)
 	var chest: Basis = _chest_turn(skeleton)
 	var upper_way: Vector3 = chest * (Basis(Vector3.RIGHT, swing) * Vector3(out * wide, -1.0, 0.0).normalized())
-	var fore_way: Vector3 = chest * (Basis(Vector3.RIGHT, swing + bend) * Vector3(out * wide * 0.15 - out * 0.18 * _run, -1.0, 0.0).normalized())
+	var fore_way: Vector3 = chest * (Basis(Vector3.RIGHT, swing + bend) * Vector3(out * wide * 0.15 - out * maxf(0.18 * _run, 0.5 * _fear), -1.0, 0.0).normalized())
 	_aim(skeleton, rig.upper_arm[side], rig.upper_arm_vec[side], upper_way, share)
 	_aim(skeleton, rig.forearm[side], rig.forearm_vec[side], fore_way, share)
 	if rig.digits[side] != null:
-		rig.digits[side].close(skeleton, HALF_FIST * _run * share)
+		rig.digits[side].close(skeleton, HALF_FIST * maxf(_run, _fear) * share)
 
 
 ## How the chest is turned from its rest, round the upright only.

@@ -21,7 +21,11 @@ const STATES: Array[Dictionary] = [
 	{"name": "crawl_behind", "to": Vector3(0, 0, -1.2), "crouched": true, "crawl": true, "every": 5, "from": Vector3(1.2, 0.3, 3.0)},
 	{"name": "crawl_down", "to": Vector3(0, 0, -1.2), "crouched": true, "crawl": true, "every": 3, "wait": 2},
 	{"name": "flat", "crouched": true, "flat": true, "every": 3, "wait": 2},
+	{"name": "afraid", "to": Vector3.ZERO, "fear": 3, "every": 9, "wait": 80, "from": Vector3(1.4, 0.2, -3.0)},
+	{"name": "afraid_walk", "to": Vector3(0, 0, -1.6), "fear": 3, "every": 4, "wait": 80, "from": Vector3(2.4, 0.2, -2.4)},
+	{"name": "get_up", "crouched": true, "fell": true, "every": 6, "wait": 1, "from": Vector3(3.0, 0.4, -1.4)},
 	{"name": "ramp", "to": Vector3(0, 0, -3.0), "ramp": 36.0, "every": 3},
+	{"name": "stairs", "to": Vector3(0, 0, -1.5), "ramp": 31.3, "steps": true, "every": 5},
 	{"name": "turn", "turn": 3.0, "every": 5, "wait": 6, "from": Vector3(1.4, 0.2, -3.0)},
 	{"name": "stop", "to": Vector3(0, 0, -3.74), "stop": true, "every": 5, "wait": 48},
 	{"name": "jump", "to": Vector3(0, 0, -3.0), "jump": true, "every": 7, "wait": 48},
@@ -89,10 +93,33 @@ func _floor(ramp: float) -> StaticBody3D:
 	return body
 
 
+## A flight of stairs down along -Z whose edges lie on the line the body is led along.
+func _stairs() -> StaticBody3D:
+	var body: StaticBody3D = StaticBody3D.new()
+	for i: int in range(-6, 24):
+		var box: BoxShape3D = BoxShape3D.new()
+		box.size = Vector3(3.0, 1.0, 0.28)
+		var shape: CollisionShape3D = CollisionShape3D.new()
+		shape.shape = box
+		shape.position = Vector3(0.0, -0.17 * i - 0.5, -0.28 * i + 0.14)
+		body.add_child(shape)
+		var tread: MeshInstance3D = MeshInstance3D.new()
+		var cube: BoxMesh = BoxMesh.new()
+		cube.size = box.size
+		var paint: StandardMaterial3D = StandardMaterial3D.new()
+		paint.albedo_color = Color(0.3, 0.29, 0.27) if i % 2 == 0 else Color(0.5, 0.48, 0.44)
+		cube.material = paint
+		tread.mesh = cube
+		tread.position = shape.position
+		body.add_child(tread)
+	add_child(body)
+	return body
+
+
 func _film(state: Dictionary) -> void:
 	var sheet: Image = Image.create(FRAME.x * COUNT, FRAME.y * _who.size(), false, Image.FORMAT_RGB8)
 	for row: int in _who.size():
-		var ground: StaticBody3D = _floor(float(state.get("ramp", 0.0)))
+		var ground: StaticBody3D = _stairs() if state.has("steps") else _floor(float(state.get("ramp", 0.0)))
 		var holder: Node3D = Node3D.new()
 		var stand: Node3D = Node3D.new()
 		var model: Node3D = Player.BODY_MODELS[int(_who[row])].instantiate() as Node3D
@@ -155,7 +182,10 @@ func _run(state: Dictionary, holder: Node3D, animator: CharacterAnimator, camera
 		animator.clock.crawls = bool(state.get("crawl", false)) and tick > 1
 		if bool(state.get("flat", false)):
 			animator.clock.flat = move_toward(animator.clock.flat, 1.0, TICK / 0.18)
-		animator.update(moved, bool(state.get("crouched", false)), yaw, 0.0, TICK)
+		animator.clock.fear = int(state.get("fear", 0))
+		if bool(state.get("fell", false)):
+			animator.clock.lies = tick < 24
+		animator.update(moved, bool(state.get("crouched", false)) and not (state.has("fell") and tick > 56), yaw, 0.0, TICK)
 		var from: Vector3 = state.get("from", Vector3(3.6, 0.0, 0.0))
 		camera.global_position = holder.global_position - Vector3(0.0, high * 0.7, 0.0) + Vector3(0.0, 0.95, 0.0) + from
 		camera.look_at(holder.global_position - Vector3(0.0, high * 0.7, 0.0) + Vector3(0.0, 0.9, 0.0))
