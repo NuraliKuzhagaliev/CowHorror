@@ -5,7 +5,7 @@ extends RefCounted
 
 const BODY: Color = Color(0.40, 0.33, 0.17)
 const BELLY: Color = Color(0.52, 0.45, 0.26)
-const WING: Color = Color(0.68, 0.62, 0.46)
+const WING: Color = Color(0.47, 0.41, 0.27)
 const LEG: Color = Color(0.32, 0.24, 0.12)
 const EYE: Color = Color(0.10, 0.07, 0.04)
 const LONG: float = 0.036

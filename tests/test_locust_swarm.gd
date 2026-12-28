@@ -43,6 +43,7 @@ func _come_before_it(swarm: LocustSwarm) -> void:
 		if swarm.state == LocustSwarm.State.BURST:
 			return
 		bike.global_position = PathWalker.point_at(_story()._route, maxf(_story().friend.distance - 5.0, 0.0)) + Vector3.UP * 0.3
+		_player.global_position = bike.global_position
 		_tick(0.1)
 
 
