@@ -21,6 +21,8 @@ var mode: Mode = Mode.HOLD
 ## Where and how fast she goes while `mode` is DRIVE.
 var drive_goal: Vector3 = Vector3.ZERO
 var drive_speed: float = 0.0
+## She goes to the side or back without turning round: this is the way she looks meanwhile (INF: where she goes).
+var slide_yaw: float = INF
 ## A run that is no hunt (she makes off): no chase breathing, no roars.
 var is_calm: bool = false
 ## Whether she leaps over what is low and in her way (`CowStage` lets her).
@@ -120,6 +122,13 @@ func drive_to(goal: Vector3, speed: float) -> void:
 	mode = Mode.DRIVE
 	drive_goal = goal
 	drive_speed = speed
+	slide_yaw = INF
+
+
+## The same with her face kept to one side: among people, over their heads (`FieldRide`).
+func slide_to(goal: Vector3, speed: float, yaw: float) -> void:
+	drive_to(goal, speed)
+	slide_yaw = yaw
 
 
 ## The telegraph: head down and a bellow (the sound follows the state). She keeps standing.
@@ -176,6 +185,9 @@ func _think(candidates: Array[Dictionary], delta: float) -> void:
 	if mode != Mode.DRIVE:
 		return
 	# Breathing and the bell follow the state: a run is a CHASE, a walk is a PATROL.
+	if is_finite(slide_yaw):
+		_slide(delta)
+		return
 	var wanted: State = State.CHASE if drive_speed > TROT_SPEED + 0.5 and not is_calm else State.PATROL
 	if state != wanted:
 		_enter(wanted, 0.0)
@@ -191,3 +203,14 @@ func _think(candidates: Array[Dictionary], delta: float) -> void:
 	if global_position.x >= x_limit and velocity.x > 0.0:
 		velocity.x = 0.0
 	last_speed = Vector2(velocity.x, velocity.z).length()
+
+
+func _slide(delta: float) -> void:
+	if state != State.PATROL:
+		_enter(State.PATROL, 0.0)
+	rotation.y = rotate_toward(rotation.y, slide_yaw, TURN_RATE * delta)
+	var way: Vector3 = (drive_goal - global_position) * Vector3(1.0, 0.0, 1.0)
+	var pace: Vector3 = way.normalized() * minf(drive_speed, way.length() / maxf(delta, 0.001))
+	velocity.x = pace.x
+	velocity.z = pace.z
+	last_speed = pace.length()

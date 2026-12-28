@@ -407,6 +407,13 @@ func _process(delta: float) -> void:
 ## breathing and growling follows her, with the gallop of her hooves while she runs (docs/GDD.md section 9.2).
 ## Generated sounds (AiSfx, CowSfx.CHASE_LOOP).
 func _update_audio(delta: float) -> void:
+	if is_hushed:
+		_audio_state = state
+		if _chase_audio:
+			_chase_audio = false
+			CowSfx.stop_chase_loop(self)
+		_update_hooves(false, delta)
+		return
 	if state != _audio_state:
 		_audio_state = state
 		if state in [State.ALERT, State.WINDUP]:
@@ -1751,6 +1758,8 @@ func _update_form() -> void:
 			form.cue(ZorkaClips.Intent.LOSE_TARGET if before in [State.CHASE, State.CHARGE] else ZorkaClips.Intent.SNIFF)
 
 
+## Every peer: a story makes every sound of her itself (`FieldPresence`): no bell, no hooves, no breath of her own accord.
+var is_hushed: bool = false
 ## Every peer: a story keeps her out of sight whatever her state says.
 var is_kept_hidden: bool = false
 ## A client: poses sent before she was put somewhere else may still arrive for so long (milliseconds).

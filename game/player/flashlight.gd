@@ -139,6 +139,8 @@ func _follow_quality() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed(ACTION) or event.is_echo() or _player.keys_are_taken():
 		return
+	if is_instance_valid(_player.vehicle) and _player.vehicle.press_light_key(_player):
+		return
 	if _clicks_late:
 		# Down again before the last press was seen to end.
 		_clicks_late = false

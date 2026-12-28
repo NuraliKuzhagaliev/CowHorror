@@ -71,7 +71,7 @@ var _garage: GarageGate
 var _finale: FarmFinale
 ## Host: the cow behind them on the way in.
 var _chase: ArrivalChase
-## Her waves in the field before it, when the team comes riding out of the steppe.
+## The end of the ride through the field before it, when the team comes riding out of the steppe.
 var _field: FieldEnd
 var _whistle_said: bool = false
 ## Host: what is said on the way in (the end of chapter 1's script).
@@ -98,6 +98,7 @@ func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> v
 	_chase = ArrivalChase.new(_hunters, level.get(&"farm") as Node3D)
 	_chase.rang.connect(_on_bell_behind)
 	_field = FieldEnd.new(level, _hunters, _chase)
+	_field.ride.said.connect(_on_field_line)
 	_finale = parts["finale"] as FarmFinale
 	_finale.lost.connect(_on_lost)
 	_finale.driven_off.connect(_finish)
@@ -140,6 +141,11 @@ func dread_quiet() -> bool:
 
 func dread_corn() -> bool:
 	return false
+
+
+## The ride out of the steppe's field is still going on.
+func is_in_the_field() -> bool:
+	return _field.is_on
 
 
 ## Host: one step of the story. With nobody in the world nothing moves.
@@ -196,6 +202,13 @@ func _on_thrown_off(player: Player) -> void:
 		_talk.play([["*", "S11_UP", 1.2]], player.global_position, player.get_multiplayer_authority())
 
 
+## What somebody says in the last of the corn.
+func _on_field_line(line: FieldHunt.Line, peer: int) -> void:
+	var team: Array[Player] = Graybox.players(get_tree())
+	if not team.is_empty():
+		_talk.play(ChapterOneTalks.FIELD[line], team[0].global_position, peer)
+
+
 func _arrive(team: Array[Player]) -> void:
 	_mind_the_first_checkpoint(team)
 	for player: Player in team:
@@ -208,7 +221,7 @@ func _arrive(team: Array[Player]) -> void:
 ## with it, wherever on the track.
 func _mind_the_first_checkpoint(team: Array[Player]) -> void:
 	var service: CheckpointService = CheckpointService.current
-	if service == null or not service.last.is_empty():
+	if service == null or _field.is_on or not service.last.is_empty() and service.last.get("checkpoint_id", "") != FieldEnd.CHECKPOINT:
 		return
 	var spawn: Vector3 = _level.get(&"spawn_point")
 	if team.any(func(player: Player) -> bool: return not player.is_dead and player.global_position.z <= spawn.z):
@@ -526,7 +539,7 @@ func _complete_deferred() -> void:
 # ---- checkpoints -----------------------------------------------------------------------------------------
 
 func get_state() -> Dictionary:
-	return {"phase": int(phase), "body_found": body_found}
+	return {"phase": int(phase), "body_found": body_found, "in_the_field": _field.is_on}
 
 
 ## Host (a checkpoint reload). The meeting is played once; after it he walks his round, far from where they get up.
@@ -554,6 +567,8 @@ func set_state(state: Dictionary) -> void:
 	if back_to <= Phase.MEETING:
 		_hunters.rest_farmer()
 		_enter(Phase.ARRIVE)
+		if back_to == Phase.ARRIVE and state.get("in_the_field", false) is bool and state.get("in_the_field", false):
+			_field.begin_again()
 		return
 	_begin_search(FarmHunters.REST_AT)
 	if back_to > Phase.SEARCH:

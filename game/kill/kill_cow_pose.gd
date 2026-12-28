@@ -64,6 +64,8 @@ static func take(skeleton: Skeleton3D) -> KillCowPose:
 	for child: Node in skeleton.get_children():
 		if child is KillCowPose:
 			(child as KillCowPose).detach()
+		elif child is FieldClaws:
+			(child as FieldClaws).relax()
 	var pose: KillCowPose = KillCowPose.new()
 	pose.attach(skeleton)
 	return pose

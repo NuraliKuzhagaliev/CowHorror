@@ -29,6 +29,17 @@ const BED_FADE_DB: float = 15.0
 const HUSH_FROM: float = 30.0
 const HUSH_DB: float = -7.0
 const CORN_FADE_DB: float = 60.0
+## The hunt in the field (`FieldPresence`) takes the night away layer by layer as she comes nearer (`hush`): the insects of
+## the night bed are gone first, the wind last. At the first number of each a layer begins to sink, at the second it is out.
+const HUSH_NIGHT: Vector2 = Vector2(0.0, 0.8)
+const HUSH_WIND: Vector2 = Vector2(0.45, 1.0)
+const HUSH_CORN: Vector2 = Vector2(0.9, 1.0)
+const HUSH_MOST: float = -30.0
+const HUSH_FALLS: float = 40.0
+const HUSH_RETURNS: float = 12.0
+
+## 0: the whole night is heard. 1: nothing. Below 0: nobody asks for it, and a cow near by does it (HUSH_DB).
+var hush: float = -1.0
 
 var _level: Node
 var _players: Dictionary[String, AudioStreamPlayer] = {}
@@ -55,6 +66,12 @@ static func targets(night: bool, in_corn: bool, speed: float) -> Dictionary[Stri
 	return {DUSK: SILENT_DB if night else BED_DB, NIGHT: BED_DB if night else SILENT_DB, CORN: corn}
 
 
+## The level of a layer (dB) at this much of the hush: it sinks evenly to HUSH_MOST and is out at the end.
+static func hushed(level: float, amount: float, over: Vector2) -> float:
+	var share: float = clampf(inverse_lerp(over.x, over.y, amount), 0.0, 1.0)
+	return SILENT_DB if share >= 1.0 else maxf(level + HUSH_MOST * share, SILENT_DB)
+
+
 func _ready() -> void:
 	for loop_name: String in [DUSK, NIGHT, CORN, WIND]:
 		var player: AudioStreamPlayer = AudioStreamPlayer.new()
@@ -77,12 +94,18 @@ func _process(delta: float) -> void:
 			speed = absf(bike.speed)
 	var wanted: Dictionary[String, float] = targets(night, _in_corn(), speed)
 	wanted[WIND] = wind_db(WindField.strength_now())
-	if rider != null and _cow_is_near(rider.global_position):
+	if hush >= 0.0:
+		wanted[NIGHT] = hushed(wanted[NIGHT], hush, HUSH_NIGHT)
+		wanted[WIND] = hushed(wanted[WIND], hush, HUSH_WIND)
+		wanted[CORN] = hushed(wanted[CORN], hush, HUSH_CORN)
+	elif rider != null and _cow_is_near(rider.global_position):
 		for bed: String in [DUSK, NIGHT, WIND]:
 			wanted[bed] = maxf(wanted[bed] + HUSH_DB, SILENT_DB)
 	for loop_name: String in _players:
 		var player: AudioStreamPlayer = _players[loop_name]
 		var fade: float = CORN_FADE_DB if loop_name == CORN else BED_FADE_DB
+		if hush >= 0.0 and loop_name != CORN:
+			fade = HUSH_FALLS if wanted[loop_name] < player.volume_db else HUSH_RETURNS
 		player.volume_db = move_toward(player.volume_db, wanted[loop_name], fade * delta)
 		if loop_name == CORN:
 			player.pitch_scale = lerpf(CORN_PITCH.x, CORN_PITCH.y, clampf(speed / CORN_FULL_SPEED, 0.0, 1.0))

@@ -50,8 +50,8 @@ func watch_the_field() -> Timer:
 			# The second copy knows only what it is shown.
 			bot.log_("FIELD seen: %.0f m; she %s %.0f ahead, %.0f beside, legs %.1f" % [me.x, ride.cow.visible, she.x - me.x, she.y, ride.cow.leg_length])
 			return
-		bot.log_("FIELD %.0f m, %.1f beside; she %.0f ahead, %.0f beside, %s %s, waves %s" % [me.x, me.y, she.x - me.x, she.y,
-			FieldHunt.State.keys()[ride.hunt.state], FieldWave.Kind.keys()[ride.hunt.wave.kind], ride.hunt.past.size()]))
+		bot.log_("FIELD %.0f m, %.1f beside; she %.0f ahead, %.0f beside, %s %.1f s, closeness %.2f" % [me.x, me.y, she.x - me.x, she.y,
+			FieldHunt.Act.keys()[ride.hunt.act], ride.hunt.clock, ride.hunt.closeness]))
 	bot.add_child(timer)
 	return timer
 

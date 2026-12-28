@@ -79,13 +79,21 @@ const BEHIND: Array = [["ALI?", "S10_BEHIND"], ["1:*", "S10_BEHIND"]]
 const JUMPED: Array = [["KIR>TIM", "S10_JUMPED"]]
 const TURN_RIGHT: Array = [["ALI>TIM", "S11_RIGHT"]]
 const GET_UP: Array = [["TIM", "S11_UP"]]
+# Through the field (localization/field.csv): what somebody says there, by the line the hunt asks for.
+const FIELD: Dictionary[FieldHunt.Line, Array] = {
+	FieldHunt.Line.SLOW: [["KIR>TIM", "FIELD_SLOW"]], FieldHunt.Line.HEARD: [["*", "FIELD_HEARD"]],
+	FieldHunt.Line.LIGHTS: [["ALI>TIM", "FIELD_LIGHTS"]], FieldHunt.Line.WHISTLE: [["TIM>KIR", "FIELD_WHISTLE"]],
+	FieldHunt.Line.RELIEF: [["DAN>TIM", "FIELD_RELIEF"]], FieldHunt.Line.GO: [["TIM", "FIELD_GO"]],
+}
 
 ## Text keys (without the variant for one or for many) that are said in panic, and those that are whispered.
 const PANIC: Array[String] = [
 	"S4_HEY", "S4_SORRY", "S5_THING", "S6_MOVE", "S6_GO", "S9_WHAT", "S9_THINGS", "S9_WHISTLE", "S9_NO_SIGNAL", "S10_BIKES", "S10_BEHIND",
-	"S10_JUMPED", "S11_RIGHT",
+	"S10_JUMPED", "S11_RIGHT", "FIELD_GO",
 ]
-const WHISPER: Array[String] = ["S4_HOME", "S5_NOTHING_LEFT", "S10_JUST_COW"]
+const WHISPER: Array[String] = [
+	"S4_HOME", "S5_NOTHING_LEFT", "S10_JUST_COW", "FIELD_SLOW", "FIELD_HEARD", "FIELD_LIGHTS", "FIELD_WHISTLE", "FIELD_RELIEF",
+]
 
 
 static func is_one_of(text_key: String, bases: Array[String]) -> bool:

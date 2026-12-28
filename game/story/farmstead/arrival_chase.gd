@@ -1,8 +1,8 @@
 class_name ArrivalChase
 extends RefCounted
 ## The way in through the corn at the start of chapter 2 (docs/story/SCRIPT_2026-12-22.md, "Arrival"): the chase of the
-## steppe goes on. The cow is behind the last of the team, never nearer than some metres; at the fence she stops and goes
-## off into the corn, and two seconds later her bell rings behind them. Whoever dawdles on the way so that she has to wait
+## steppe goes on. The cow is behind the last of the team, never nearer than some metres; at the fence she stops as if at a
+## wall and listens; a man whistles near by, once, and she goes off into the corn; two seconds later her bell rings behind them. Whoever dawdles on the way so that she has to wait
 ## is hers after a while and a warning (the owner's change 8 of 2026-12-23); whoever is at the gap already is the business
 ## of `FarmGapRule`. Host only, ticked by `FarmsteadStory`.
 
@@ -30,12 +30,16 @@ const WARNS_AFTER: float = 14.0
 const TAKES_AFTER: float = 20.0
 const WARNING: String = "FR_CLOSE"
 const ARRIVED: float = 2.0
-## At the fence: she stands and roars so long, goes, and the bell rings so long after.
-const STANDS: float = 2.4
+## At the fence: she stands high over the light and listens. So long after, on the other side of the fence, the farmer's
+## tune; she goes, and the bell rings so long after.
+const WHISTLE_AFTER: float = 1.6
+const STANDS: float = 4.6
 const BELL_AFTER: float = 2.0
 const ROAR_EVERY: float = 7.0
 
 var state: State = State.WAIT
+## The ride through the field: her claws, and the whistle, on every peer.
+var ride: FieldRide
 
 var _hunters: FarmHunters
 var _points: Array[Vector3] = []
@@ -48,6 +52,7 @@ var _has_long_legs: bool = false
 ## Seconds she had to wait so far, and whether she has said so.
 var _held_up: float = 0.0
 var _warned: bool = false
+var _is_whistled: bool = false
 
 
 func _init(hunters: FarmHunters, farm: Node3D) -> void:
@@ -65,6 +70,7 @@ func restart(is_over: bool) -> void:
 	_is_placed = false
 	_held_up = 0.0
 	_warned = false
+	_is_whistled = false
 	_on_long_legs(false)
 
 
@@ -93,6 +99,10 @@ func tick(delta: float, team: Array[Player]) -> void:
 		State.CHASE:
 			_chase(delta, behind)
 		State.STAND:
+			if not _is_whistled and _clock >= WHISTLE_AFTER:
+				_is_whistled = true
+				if ride != null:
+					ride.whistle_near()
 			if _clock >= STANDS:
 				_go_off()
 		State.LEAVING:
@@ -155,8 +165,7 @@ func _chase(delta: float, outside: Array[Player]) -> void:
 	while _next < _points.size() and cow.global_position.z < _points[_next].z + ARRIVED:
 		_next += 1
 	if _next >= _points.size() or outside.is_empty():
-		cow.bellow()
-		cow.voice.speak(&"cow_roar")
+		cow.hold()
 		_enter(State.STAND)
 		return
 	_roar_in -= delta
@@ -203,6 +212,9 @@ func _on_long_legs(on: bool) -> void:
 		return
 	_has_long_legs = on
 	var cow: N1Zorka = _hunters.cow
+	if ride != null:
+		ride.wear(on)
+		return
 	if on:
 		cow.set_combat(true, false)
 		cow.set_leg_length(Zorka.GIANT_LEGS, 0.05)

@@ -35,6 +35,8 @@ var seconds: float = GROW_SECONDS
 var amount: float = 0.0
 ## 0 = on her own hooves, 1 = up on the flesh legs.
 var stand: float = 0.0
+## A story holds her body so high over the ground instead (metres; below 0: as high as the legs are long), `FieldClaws`.
+var held_lift: float = -1.0
 
 var _bones: Array[int] = []
 var _own_lengths: Array[float] = []
@@ -66,8 +68,13 @@ func _process(delta: float) -> void:
 func lift() -> float:
 	if length <= 0.0 and amount <= 0.0 or not _find_bones():
 		return 0.0
-	_lifted = maxf(length * ROOT_HEIGHT - _root_height, 0.0) if length > 0.0 else _lifted
-	return _lifted * smoothstep(0.0, 1.0, amount) * smoothstep(0.0, 1.0, stand)
+	_lifted = high() if length > 0.0 else _lifted
+	return (_lifted if held_lift < 0.0 else held_lift) * smoothstep(0.0, 1.0, amount) * smoothstep(0.0, 1.0, stand)
+
+
+## The same with her legs nearly straight (metres).
+func high() -> float:
+	return maxf(length * ROOT_HEIGHT - _root_height, 0.0) if _find_bones() else 0.0
 
 
 func _process_modification_with_delta(_delta: float) -> void:

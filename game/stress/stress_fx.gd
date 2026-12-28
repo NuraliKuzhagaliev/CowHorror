@@ -37,6 +37,8 @@ const CALM_COLOUR: Color = Color(0.82, 0.78, 0.68, 0.55)
 const UNEASY_COLOUR: Color = Color(0.86, 0.6, 0.26, 0.8)
 const PANIC_COLOUR: Color = Color(0.75, 0.08, 0.06, 0.95)
 
+## A scene beats the heart itself (`FieldPresence`): this one is silent.
+var is_heart_lent: bool = false
 ## The shown stress, 0 to 100 (follows StressDirector.own_value).
 var shown: float = 0.0
 
@@ -267,7 +269,7 @@ func _build_heart() -> void:
 
 
 func _update_heart(throb: float) -> void:
-	if shown < StressMeter.UNEASY_FROM + 10.0:
+	if shown < StressMeter.UNEASY_FROM + 10.0 or is_heart_lent:
 		_beat_played = false
 		return
 	# One thump at the start of every beat.
