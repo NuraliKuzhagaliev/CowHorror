@@ -34,3 +34,13 @@ SHOP_ERR_USED,"It is used up, now it has to be paid for.","Уже не верн�
 SHOP_PUT_BACK,Not paid for: it goes back on the shelf.,Не оплачено: возвращается на полку.
 SHOP_OBJ_TAPE,Take duct tape and something for the road.,Взять скотч и что-нибудь в дорогу.
 SHOP_OBJ_PAY,Pay at the till.,Заплатить на кассе.
+STATION_PROMPT_NOZZLE,Take the nozzle,Снять пистолет
+STATION_PROMPT_MACHINE,Press the button,Нажать кнопку
+STATION_PROMPT_TAP,Turn the tap,Открыть кран
+STATION_PROMPT_BELL,Ring the bell,Позвонить
+STATION_PROMPT_LOOK,Look,Посмотреть
+STATION_MSG_DRY,Dry. Not a drop.,Сухо. Ни капли.
+STATION_MSG_SOLD_OUT,Sold out. It only hums.,"Всё продано. Только гудит."
+STATION_MSG_STUCK,Something fell inside and got stuck.,"Что-то упало внутри и застряло."
+STATION_MSG_NOT_THIS,That is not what we need.,Нам нужно не это.
+STATION_MSG_STAFF,Staff only.,Только для персонала.

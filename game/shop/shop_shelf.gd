@@ -53,6 +53,7 @@ func _take_pieces(box: MeshInstance3D, kind: String) -> void:
 	shape.shape = solid
 	add_child(shape)
 	var interactable: Interactable = Graybox.add_interactable(self, "PROMPT_TAKE")
+	interactable.hand = &"take"
 	interactable.interacted.connect(func(player: Player) -> void: take_requested.emit(player))
 	for piece: MeshInstance3D in _pieces:
 		# Ours holds the whole box; a piece that is gone must hold nothing.
@@ -77,6 +78,21 @@ func stock() -> int:
 
 func piece(index: int) -> MeshInstance3D:
 	return _pieces[index]
+
+
+## The piece in the box that somebody looks at: the nearest to the line of their eyes, or -1 when it is empty.
+func piece_looked_at(eyes: Transform3D) -> int:
+	var best: int = -1
+	var best_off: float = INF
+	for index: int in _pieces.size():
+		if not _pieces[index].visible:
+			continue
+		var to: Vector3 = MeshCut.middle(_pieces[index]) - eyes.origin
+		var off: float = to.cross(-eyes.basis.z.normalized()).length()
+		if off < best_off:
+			best_off = off
+			best = index
+	return best
 
 
 ## Every peer: whether this piece is in the box.

@@ -106,6 +106,7 @@ func _ready() -> void:
 	shop = AzsShop.create(far, story.cashier)
 	story.open_shop(shop, ShopDoor.create(far).door)
 	dog = StrayDog.create(far, StrayDog.find_sleeper(far))
+	StationThings.create(far)
 	couple = BenchCouple.create(self, near, story.narrator)
 	story.couple = couple
 	# On every peer from the start: the host's call to play a recording must find it (as M-01 in MECHANICS_REVIEW_2).

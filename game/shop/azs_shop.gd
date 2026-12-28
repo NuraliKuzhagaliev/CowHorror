@@ -33,6 +33,7 @@ var ledger: ShopLedger = ShopLedger.new()
 var is_till_open: bool = false
 var shelves: Dictionary[int, ShopShelf] = {}
 var menu: ShopMenu
+var counter: CounterShow
 ## Host: the senior man rings the till when the bill is paid (may be null in a test).
 var cashier: CashierNpc
 
@@ -61,6 +62,7 @@ func _ready() -> void:
 	add_to_group(&"stateful")
 	for good: int in ShopGoods.ALL:
 		_build_good(good)
+	counter = CounterShow.create(self)
 	multiplayer.peer_connected.connect(_send_book)
 	_show_book.call_deferred()
 
@@ -136,9 +138,13 @@ func take(player: Player, good: int) -> void:
 	if not has_room(player.inventory.model, ShopGoods.data(good).is_heavy):
 		player.show_message("MSG_BACKPACK_FULL")
 		return
-	var item: WorldItem = _pools[good][ledger.take(slot)] as WorldItem
+	var shelf: ShopShelf = shelves[good]
+	var index: int = ledger.take(slot, shelf.piece_looked_at(player.view_transform()))
+	var item: WorldItem = _pools[good][index] as WorldItem
+	# From where the piece lay, turned as it was: the hand finds it there.
+	var from: Vector3 = MeshCut.middle(shelf.piece(index)) if index < shelf.stock() else shelf.global_position
 	_publish()
-	item.release(shelves[good].global_position, Vector3.ZERO)
+	item.release(from, Vector3.ZERO, Basis(Vector3.UP, shelf.global_rotation.y))
 	player.inventory.pick_up(item)
 
 
@@ -153,10 +159,12 @@ func request_pay() -> void:
 	var player: Player = _customer()
 	if player == null:
 		return
+	var bill: PackedInt32Array = ledger.unpaid()
 	var problem: String = ledger.pay()
 	if problem != "":
 		player.show_message(problem)
 		return
+	_apply_rung_up.rpc(bill)
 	player.show_message("SHOP_PAID")
 	if cashier != null and is_instance_valid(cashier) and not cashier.is_busy():
 		cashier.ring_up()
@@ -312,6 +320,11 @@ func _send_book(peer_id: int) -> void:
 
 
 # ---- every peer -------------------------------------------------------------------------------------------
+
+@rpc("authority", "call_local", "reliable")
+func _apply_rung_up(bill: PackedInt32Array) -> void:
+	counter.ring_up(bill)
+
 
 @rpc("authority", "call_local", "reliable")
 func _apply_book(state: Dictionary, till_open: bool) -> void:

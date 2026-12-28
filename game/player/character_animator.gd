@@ -184,6 +184,8 @@ var _rustled: Array[float] = [1.0, 1.0]
 ## The fear of whoever plays this body (0..1), for their own hands.
 var fear: float = 0.0
 var is_sprinting: bool = false
+## The own eyes are so far ahead of the feet, the body goes with them (metres; Player).
+var own_ahead: float = 0.0
 ## Own body: the phone's angle and the share of the depth the hands were last drawn with, and ticks since then.
 var _drawn: Vector2 = Vector2.INF
 var _drawn_for: int = 0
@@ -549,7 +551,7 @@ func update(
 			offset = Vector3.ZERO
 		if hiding:
 			offset = OWN_HIDING_OFFSET[hide_pose]
-		_offset_now = _offset_now.move_toward(offset, OFFSET_SPEED * delta)
+		_offset_now = _offset_now.move_toward(offset + Vector3.FORWARD * own_ahead, OFFSET_SPEED * delta)
 	var parent: Node3D = _model.get_parent() as Node3D
 	var slide: Vector3 = parent.global_basis.inverse() * ride_slide() if parent != null else Vector3.ZERO
 	# Reaching for something a little too far, the body goes ahead with the hand.

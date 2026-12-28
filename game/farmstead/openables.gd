@@ -85,12 +85,13 @@ var _sheltering: Dictionary[HideSpot, bool] = {}
 var _first: PackedByteArray = []
 
 
-static func create(level: Node3D, model: Node3D) -> Openables:
+## `named`: only the pieces with such names (of a map where others move them).
+static func create(level: Node3D, model: Node3D, named: String = "open_*") -> Openables:
 	var made: Openables = Openables.new()
 	made.name = NODE_NAME
 	made._model = model
 	level.add_child(made)
-	made._find_parts()
+	made._find_parts(named)
 	return made
 
 
@@ -101,10 +102,10 @@ func _ready() -> void:
 
 # ---- the pieces ----------------------------------------------------------------------------------------------------
 
-func _find_parts() -> void:
+func _find_parts(named: String) -> void:
 	for node: Node in _model.find_children("openable_*", "MeshInstance3D", true, false):
 		_bodies[String(node.name).trim_prefix("openable_")] = node as Node3D
-	for node: Node in _model.find_children("open_*", "MeshInstance3D", true, false):
+	for node: Node in _model.find_children(named, "MeshInstance3D", true, false):
 		var part: Part = read_part(node as MeshInstance3D)
 		if part == null:
 			continue

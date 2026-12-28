@@ -256,6 +256,7 @@ const WORK_RATE: float = 1.6
 ## From the middle of the palm to the tip of the pointing finger, and to the middle of a cupped hand's hollow.
 const FINGERTIP: float = 0.105
 const HOLLOW: float = 0.06
+const PALM_OFF: float = 0.015
 
 
 ## Turns a hand: the palm's way and where the fingers point (both canonical), with a shape.
@@ -287,6 +288,13 @@ static func reach(rig: RigMeasure, point: Vector3, seconds: float, out: PoseTarg
 	var way: Vector3 = _way(rig, side, point)
 	_arm_to(out, side, point - way * (FINGERTIP if rig.has_hands() else 0.0), weight)
 	_turn_palm(out, side, Vector3(-_side_sign(side) * 0.35, -1.0, 0.0), way, HandRig.pointing())
+
+
+## Pushing or slapping something: the open palm is laid against the point, the fingers up.
+static func push(rig: RigMeasure, point: Vector3, seconds: float, out: PoseTargets, side: int = RIGHT) -> void:
+	var way: Vector3 = _way(rig, side, point)
+	_arm_to(out, side, point - way * PALM_OFF, reach_weight(seconds))
+	_turn_palm(out, side, way, Vector3(-_side_sign(side) * 0.15, 1.0, 0.0), HandRig.open_palm())
 
 
 ## Taking something at hand: the cupped hand goes to it and closes.

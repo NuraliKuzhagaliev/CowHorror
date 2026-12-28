@@ -6,7 +6,7 @@ extends MultiplayerSynchronizer
 const SHADOW_DISTANCE: float = 20.0
 ## What a body may be told to do with its hands.
 const GESTURES: Array[StringName] = [
-	&"throw", &"interact", &"door", &"take", &"take_light", &"work", &"climb", &"put_down", &"eat", &"drink", &"stop",
+	&"throw", &"interact", &"door", &"take", &"take_light", &"work", &"push", &"climb", &"put_down", &"eat", &"drink", &"stop",
 ]
 ## A gesture's target point further than this from the body is ignored.
 const MAX_GESTURE_POINT_DISTANCE: float = 8.0

@@ -14,6 +14,8 @@ const MAX_REQUEST_DISTANCE: float = 3.5
 const LOOK_ASIDE: float = 0.4
 ## Going down on the knees and up again the eyes stay on the work: the most the view turns for it (radians a second).
 const FOLLOW_SPEED: float = 3.0
+## Down there they find the work within this long (seconds), then they are free.
+const SETTLES: float = 0.35
 
 ## While the use button is held, everybody hears this often that the hand is still at it (seconds).
 const WORK_EVERY: float = 0.4
@@ -87,8 +89,9 @@ func _physics_process(delta: float) -> void:
 func _go_down_to_it(delta: float) -> void:
 	var stance: Stance = player.get_node(^"%Stance") as Stance
 	var works_low: bool = is_instance_valid(_holding) and _holding == focus and _holding.kneels
-	if works_low and not stance.kneels and is_colliding():
-		_low_place = get_collision_point()
+	# A handle may only now be where it is used (a pump off its frame): the eyes follow it for a moment.
+	if works_low and (not stance.kneels or (is_instance_valid(_holding.grip) and _still_for < SETTLES)):
+		_low_place = _place_of(_holding)
 	stance.kneels = works_low
 	var moved: float = absf(stance.eye_height - _last_eyes)
 	_last_eyes = stance.eye_height
@@ -98,10 +101,13 @@ func _go_down_to_it(delta: float) -> void:
 	if _still_for > 0.0:
 		if not works_low and _still_for > 0.1:
 			_low_place = Vector3.INF
-		return
+		if not works_low or _still_for > SETTLES:
+			return
 	var way: Vector3 = _low_place - (player.global_position + Vector3.UP * stance.eye_height)
 	var wanted: float = atan2(way.y, Vector2(way.x, way.z).length())
 	player.set_pitch(move_toward(player.get_pitch(), wanted, FOLLOW_SPEED * delta))
+	if works_low:
+		player.rotation.y = rotate_toward(player.rotation.y, atan2(-way.x, -way.z), FOLLOW_SPEED * 0.6 * delta)
 
 
 func _use(target: Interactable) -> void:

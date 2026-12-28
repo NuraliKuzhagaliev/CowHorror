@@ -628,6 +628,10 @@ func _track_fall(was_airborne: bool) -> void:
 
 
 var _push_eye: float = 0.0
+## On the knees at some low work the body leans in to it by so much (metres), so fast (metres a second).
+const LEAN_IN: float = 0.28
+const LEAN_SPEED: float = 1.4
+var _lean_in: float = 0.0
 ## The view turns to where a seat or a hiding place faces, it is not cut there: from this heading, for so long, beginning
 ## after a share of the time.
 var _turn_from: float = 0.0
@@ -670,7 +674,9 @@ func _update_head() -> void:
 	# Walking a bike the eyes come forward over the handlebar, so they are not inside the own chest. Still well
 	# within the body's capsule, so no wall is nearer to them than before.
 	_push_eye = move_toward(_push_eye, BikePush.EYE_FORWARD if is_pushing() else 0.0, get_process_delta_time())
-	eyes -= global_basis.z * _push_eye
+	_lean_in = move_toward(_lean_in, LEAN_IN if _stance.kneels else 0.0, get_process_delta_time() * LEAN_SPEED)
+	animator.own_ahead = _lean_in
+	eyes -= global_basis.z * (_push_eye + _lean_in)
 	_head.global_position = eyes
 	if carrier != null:
 		_head.global_position = carrier.eye_place()

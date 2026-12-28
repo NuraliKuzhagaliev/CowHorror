@@ -78,6 +78,7 @@ func test_the_body_keeps_still_while_the_head_looks_round() -> void:
 	var friend: Player = await _friend(1, spot)
 	var hips: int = friend.animator.pose_modifier().rig.hips
 	var before: Vector3 = await _bone(friend, hips)
+	friend.rotation.y = 0.9
 	for _tick: int in 30:
 		friend.animator.update(Vector3.ZERO, false, 0.9, 0.0, 1.0 / 60.0)
 		await wait_physics_frames(1)

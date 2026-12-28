@@ -28,6 +28,7 @@ const TILL_AT: AABB = AABB(Vector3(1581.68, 10.15, -100.66), Vector3(0.56, 0.45,
 const TILL_KEYS: float = 0.2
 const TILL_DRAWER: String = "open_drawer_azs_cash*"
 const TILL_PAST: float = 0.2
+const DRAWER_WAY: float = 0.2
 ## An invisible wall over the counter keeps everybody on their own side of it, and the ray of the eyes as well: E on him
 ## is taken before it, over the till (his own space).
 const TALK_AT: AABB = AABB(Vector3(-0.45, 1.0, 0.7), Vector3(0.9, 0.9, 0.1))
@@ -45,6 +46,9 @@ var talk: Conversation:
 		talk.said.connect(_on_said)
 var is_at_counter: bool = true
 var register: MeshInstance3D
+## The money drawer under it.
+var drawer: Node3D
+var _drawer_shut: Vector3
 
 var _narrator: StoryNarrator
 var _shape: CollisionShape3D
@@ -170,12 +174,15 @@ func _on_said(key: String) -> void:
 		_apply_clip.rpc(CLIP_TALK)
 
 
-## Host: one press of a key on the till.
+## Host: his hand goes to the keys of the till (what is seen and heard of the sale is CounterShow's).
 func ring_up() -> void:
 	_apply_clip.rpc(CLIP_COUNTER)
-	await get_tree().create_timer(PRESS_AT).timeout
-	if is_inside_tree():
-		_narrator.cue("click", to_global(PRESS_POINT), 0.0, 0.8, 15.0)
+
+
+## Every peer: the money drawer so far out (0 to 1), towards him.
+func pull_drawer(share: float) -> void:
+	if drawer != null:
+		drawer.position = _drawer_shut - drawer.basis.z.normalized() * DRAWER_WAY * share
 
 
 @rpc("authority", "call_local", "reliable")
@@ -226,66 +233,24 @@ func _add_lamp() -> void:
 ## right hand presses. `station` is the space of the map's model.
 func take_register(station: Node3D) -> void:
 	var props: MeshInstance3D = station.find_child("azs_interior_props*", true, false) as MeshInstance3D
-	var to_station: Transform3D = station.global_transform.affine_inverse() * props.global_transform
-	var rest: ArrayMesh = ArrayMesh.new()
-	var till: ArrayMesh = ArrayMesh.new()
-	var box: AABB = AABB()
-	var taken_points: int = 0
-	for surface: int in props.mesh.get_surface_count():
-		var arrays: Array = props.mesh.surface_get_arrays(surface)
-		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-		var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-		var kept: SurfaceTool = SurfaceTool.new()
-		var taken: SurfaceTool = SurfaceTool.new()
-		kept.begin(Mesh.PRIMITIVE_TRIANGLES)
-		taken.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var here: int = 0
-		for first: int in range(0, order.size(), 3):
-			var corners: PackedInt32Array = order.slice(first, first + 3)
-			var is_till: bool = (TILL_AT.has_point(to_station * points[corners[0]])
-				and TILL_AT.has_point(to_station * points[corners[1]]) and TILL_AT.has_point(to_station * points[corners[2]]))
-			var tool: SurfaceTool = taken if is_till else kept
-			for index: int in corners:
-				tool.set_normal(normals[index])
-				tool.set_uv(uvs[index])
-				tool.add_vertex(points[index])
-				if is_till:
-					var at: Vector3 = to_station * points[index]
-					box = AABB(at, Vector3.ZERO) if taken_points == 0 else box.expand(at)
-					taken_points += 1
-					here += 1
-		var material: Material = props.get_active_material(surface)
-		kept.commit(rest)
-		rest.surface_set_material(rest.get_surface_count() - 1, material)
-		if here > 0:
-			taken.commit(till)
-			till.surface_set_material(till.get_surface_count() - 1, material)
-	if taken_points == 0:
-		push_error("CashierNpc: the map's till is not where it was")
+	register = MeshCut.take(props, station, TILL_AT, "Register")
+	if register == null:
 		return
-	props.mesh = rest
-	for surface: int in rest.get_surface_count():
-		props.set_surface_override_material(surface, null)
-	for shape: Node in props.find_children("*", "CollisionShape3D", true, false):
-		(shape as CollisionShape3D).shape = rest.create_trimesh_shape()
-	register = MeshInstance3D.new()
-	register.name = "Register"
-	register.mesh = till
-	add_child(register)
+	register.reparent(self)
+	var box: AABB = (station.global_transform.affine_inverse() * register.global_transform) * register.mesh.get_aabb()
 	# Its bottom stays on the counter; its middle goes a little past the finger, towards the customer.
 	var goal: Vector3 = station.to_local(to_global(Vector3(PRESS_POINT.x, 0.0, PRESS_POINT.z + TILL_PAST)))
 	var from: Vector3 = box.get_center()
 	goal.y = from.y
 	var turned: Transform3D = station.global_transform * Transform3D(Basis(Vector3.UP, PI), goal) \
 		* Transform3D(Basis.IDENTITY, -from) * station.global_transform.affine_inverse()
-	register.global_transform = turned * props.global_transform
-	var drawer: Node3D = station.find_child(TILL_DRAWER, true, false) as Node3D
+	register.global_transform = turned * register.global_transform
+	drawer = station.find_child(TILL_DRAWER, true, false) as Node3D
 	if drawer != null:
 		drawer.global_transform = turned * drawer.global_transform
+		_drawer_shut = drawer.position
 	var solid: StaticBody3D = StaticBody3D.new()
 	var shape: CollisionShape3D = CollisionShape3D.new()
-	shape.shape = till.create_trimesh_shape()
+	shape.shape = register.mesh.create_trimesh_shape()
 	solid.add_child(shape)
 	register.add_child(solid)

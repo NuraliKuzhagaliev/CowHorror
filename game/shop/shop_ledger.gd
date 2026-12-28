@@ -101,11 +101,13 @@ func refusal(slot: int) -> String:
 	return ""
 
 
-## Takes one off the shelf, onto the bill. Which one, or -1 when it cannot be taken.
-func take(slot: int) -> int:
+## Takes one off the shelf, onto the bill: `wanted` when it is there, else the first. Which one, or -1 when it cannot be
+## taken.
+func take(slot: int, wanted: int = -1) -> int:
 	if refusal(slot) != "":
 		return -1
-	var index: int = _things[slot].find(Where.SHELF)
+	var is_there: bool = wanted >= 0 and wanted < _things[slot].size() and _things[slot][wanted] == Where.SHELF
+	var index: int = wanted if is_there else _things[slot].find(Where.SHELF)
 	_things[slot][index] = Where.UNPAID
 	return index
 

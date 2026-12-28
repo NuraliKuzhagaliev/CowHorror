@@ -10,6 +10,8 @@ const SIGN: String = "azs_door_sign"
 const OPENS_AT: float = 1.5
 const STAYS_TO: float = 2.0
 const HEIGHT: float = 2.0
+## The little bell over the door.
+const BELL_UP: float = 2.1
 ## The plate: how far it swings after a move (after a slam), and how it dies down.
 const SWING: float = 0.5
 const SWING_SLAM: float = 1.0
@@ -54,6 +56,8 @@ func _process(delta: float) -> void:
 	if door.is_open != _was_open:
 		_was_open = door.is_open
 		_swing = SWING_SLAM if door.is_locked else SWING
+		if door.is_open:
+			WorldSfx.play_at(self, "shop_bell", _middle + Vector3.UP * BELL_UP, -6.0, 1.0, 20.0)
 	if _swing <= 0.002:
 		return
 	_swing = maxf(0.0, _swing - delta * (0.12 + _swing * 0.45))

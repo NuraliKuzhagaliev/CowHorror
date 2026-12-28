@@ -101,13 +101,19 @@ func _build() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override(&"separation", 18)
 	column.add_child(row)
-	_pay = _button(tr("SHOP_PAY"), func() -> void: _shop.request_pay.rpc_id(1))
+	_pay = _button(tr("SHOP_PAY"), _on_pay)
 	_pay.custom_minimum_size = Vector2(160.0, 44.0)
 	_pay.name = "Pay"
 	row.add_child(_pay)
 	var leave: Button = _button(tr("SHOP_LEAVE"), queue_free)
 	leave.custom_minimum_size = Vector2(160.0, 44.0)
 	row.add_child(leave)
+
+
+## The hand with the money goes over the counter, the host does the rest.
+func _on_pay() -> void:
+	(_player.get_node(^"Sync") as PlayerSync).gesture(&"take", _shop.to_global(CounterShow.FIRST + Vector3.UP * 0.12))
+	_shop.request_pay.rpc_id(1)
 
 
 func _label(text: String, size: int, colour: Color, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> Label:

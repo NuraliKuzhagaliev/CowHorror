@@ -6,8 +6,8 @@ extends RefCounted
 ## from locally measured data, so nothing here is replicated.
 
 enum Mode { NONE, BIKE, CAR_DRIVER, CAR_PASSENGER }
-## REACH presses something, TAKE grabs an item, HANDLE works a door, WORK goes on while the use button is held.
-enum Gesture { NONE, THROW, REACH, PICKUP, CLIMB, TAKE, HANDLE, WORK }
+## REACH presses something, PUSH lays the open palm against it, TAKE grabs an item, HANDLE works a door, WORK goes on while the use button is held.
+enum Gesture { NONE, THROW, REACH, PICKUP, CLIMB, TAKE, HANDLE, WORK, PUSH }
 ## What the arms do when nothing else asks for them (held items and the torch are HeldHands' job).
 enum Base { NONE, HIDE, THROW_READY, HUDDLE }
 
@@ -158,6 +158,8 @@ static func gesture_for(clip: StringName, point_is_low: bool, has_point: bool) -
 			return Gesture.THROW
 		&"climb":
 			return Gesture.CLIMB
+		&"push":
+			return Gesture.PUSH if has_point else Gesture.NONE
 		&"interact", &"door":
 			if not has_point:
 				return Gesture.NONE
@@ -175,7 +177,7 @@ static func gesture_seconds(kind: Gesture) -> float:
 	match kind:
 		Gesture.THROW:
 			return PosePlanner.THROW_SECONDS
-		Gesture.REACH, Gesture.TAKE:
+		Gesture.REACH, Gesture.TAKE, Gesture.PUSH:
 			return PosePlanner.REACH_SECONDS
 		Gesture.HANDLE:
 			return PosePlanner.HANDLE_SECONDS
@@ -635,6 +637,9 @@ func _shape_gesture(ctx: InteractionContext, out: PoseTargets) -> void:
 		Gesture.REACH:
 			_come_closer(to_model * _gesture_point, PosePlanner.reach_weight(_gesture_time), gesture)
 			PosePlanner.reach(rig, to_model * _gesture_point, _gesture_time, gesture, _gesture_side)
+		Gesture.PUSH:
+			_come_closer(to_model * _gesture_point, PosePlanner.reach_weight(_gesture_time), gesture)
+			PosePlanner.push(rig, to_model * _gesture_point, _gesture_time, gesture, _gesture_side)
 		Gesture.TAKE:
 			_come_closer(to_model * _gesture_point, PosePlanner.reach_weight(_gesture_time), gesture)
 			PosePlanner.take(rig, to_model * _gesture_point, _gesture_time, gesture, _gesture_side)
@@ -658,7 +663,7 @@ func _shape_gesture(ctx: InteractionContext, out: PoseTargets) -> void:
 			gesture.arm_in_spine = [false, false]
 			PosePlanner.climb(rig, to_model * (edge - across), to_model * (edge + across), _gesture_time, gesture)
 	_gesture_weight = gesture.arm_weight[_gesture_side]
-	if _gesture_side == RigMeasure.RIGHT and gesture_kind in [Gesture.REACH, Gesture.TAKE, Gesture.HANDLE] and modifier.hands != null and modifier.hands.is_busy(RigMeasure.RIGHT):
+	if _gesture_side == RigMeasure.RIGHT and gesture_kind in [Gesture.REACH, Gesture.TAKE, Gesture.PUSH, Gesture.HANDLE] and modifier.hands != null and modifier.hands.is_busy(RigMeasure.RIGHT):
 		# Full, it only touches with what it holds: the fingers stay closed on that.
 		gesture.hand_weight[RigMeasure.RIGHT] = 0.0
 		gesture.keeps_hold[RigMeasure.RIGHT] = true
@@ -709,7 +714,7 @@ func _come_closer(target: Vector3, weight: float, gesture: PoseTargets) -> float
 
 ## A hand reaches for something (the body comes forward for it).
 func is_reaching() -> bool:
-	return gesture_kind in [Gesture.REACH, Gesture.TAKE, Gesture.HANDLE, Gesture.WORK]
+	return gesture_kind in [Gesture.REACH, Gesture.TAKE, Gesture.PUSH, Gesture.HANDLE, Gesture.WORK]
 
 
 ## True for every gesture that takes a hand somewhere.
