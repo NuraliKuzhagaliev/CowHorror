@@ -15,6 +15,8 @@ const SETS: Dictionary[String, int] = {
 	"locker_open": 2, "locker_shut": 2, "machine_drop": 2, "machine_kick": 1, "nozzle_dry": 2,
 	"nozzle_hang": 1, "nozzle_lift": 1, "nut_turn": 4, "rummage_empty": 3, "shop_bell": 1, "tap_run": 1, "tarp_fall": 1,
 	"tarp_pull": 2, "till_drawer": 1, "till_shut": 1, "tin_shake": 1, "wheel_set": 1,
+	# The flat tyres (tools/make_road_sounds.py).
+	"pump_push": 3, "tape_pull": 3, "tape_tear": 1, "thorn_pop": 2, "thorn_tick": 2, "tyre_rub": 3,
 }
 
 static var _last: Dictionary[String, int] = {}

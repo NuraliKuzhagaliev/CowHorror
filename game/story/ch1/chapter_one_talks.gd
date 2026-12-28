@@ -70,7 +70,13 @@ const LOCUSTS_GONE: Array = [
 	["ARM", "SW_COME_ON", 0.9],
 ]
 const QUIET: Array = [["ALI>TIM", "S8_QUIET"], ["DAN?", "S8_FOG"], ["ARM", "S8_NOT_FAR"]]
-const THORNS: Array = [["KIR>TIM", "S8_THORNS"], ["DAN?", "S8_TAPE"], ["ARM", "S8_TREE"], ["KIR>TIM", "S8_PUMP"]]
+const THORNS: Array = [
+	["KIR>TIM", "S8_THORNS"], ["DAN?", "S8_TAPE"], ["2:KIR>ARM", "C1_LISTEN"], ["1:ARM", "C1_LISTEN"], ["ARM", "S8_TREE"], ["KIR>TIM", "S8_PUMP"],
+]
+## The second thorn has a curl of wire round it.
+const WIRE: Array = [["*", "C1_WIRE"], ["2:DAN>ALI>TIM", "C1_WHO", 0.5]]
+## They have called him, and he hums no more.
+const MISSED: Array = [["KIR>TIM", "C1_MISSED"]]
 const GIVE_ME: Array = [["ARM", "S8_GIVE_ME"]]
 const READY: Array = [["TIM", "S8_READY"]]
 # Scene 9: behind the tree.
@@ -93,7 +99,7 @@ const PANIC: Array[String] = [
 	"S4_HEY", "S4_SORRY", "S5_THING", "S6_MOVE", "S6_GO", "S9_WHAT", "S9_THINGS", "S9_WHISTLE", "S9_NO_SIGNAL", "S10_BIKES", "S10_BEHIND",
 	"S10_JUMPED", "S11_RIGHT",
 ]
-const WHISPER: Array[String] = ["S4_HOME", "S5_NOTHING_LEFT", "S10_JUST_COW"]
+const WHISPER: Array[String] = ["S4_HOME", "S5_NOTHING_LEFT", "S10_JUST_COW", "C1_WIRE", "C1_MISSED"]
 
 
 static func is_one_of(text_key: String, bases: Array[String]) -> bool:

@@ -54,6 +54,14 @@ const ROUND_TRUNK: Vector3 = Vector3(180.0, 4.4, 12.2)
 const TRUNK: Vector3 = Vector3(178.0, 4.4, 13.3)
 ## The bikes are mended and he is behind the tree: so long until he screams.
 const SCREAM_AFTER: float = 2.5
+## He hums behind the tree from so long after he has come there (seconds). Whatever is in the bushes draws its breath when
+## the first flame is so far with its tape, or after so long, but never before he has hummed for a while; and from this
+## share of the work on he hums no more. Nobody says so until they have called him and it has been quiet for so long.
+const HUMS_AFTER: float = 0.8
+const BREATH_AT_FLAME: float = 0.55
+const BREATH_AFTER: Vector2 = Vector2(3.0, 14.0)
+const HUM_ENDS_AT: float = 0.88
+const MISSED_AFTER: float = 1.6
 ## From the scream until it is quiet and they can go and look for him.
 const QUIET_AFTER: float = 6.0
 const FOG_OPENS: float = 6.0
@@ -164,6 +172,9 @@ var _tell_clock: float = 0.0
 var _taker: int = 0
 ## He stands behind the trunk (seconds), -1 on the way there.
 var _behind_for: float = -1.0
+var _is_missed: bool = false
+## Who has the thorn with the wire in the fingers (a peer), until it is said.
+var _wire_by: int = 0
 var _fog_closed: bool = false
 ## Host: how thick the fog has been made since the stop (RoadFog.clear_to).
 var _fog_to: float = RoadFog.CLEAR_NONE
@@ -237,6 +248,7 @@ func _ready() -> void:
 	add_to_group(&"stateful")
 	thorns = ThornStop.create(_level, _steppe, friend)
 	thorns.spare_given.connect(_on_spare_given)
+	thorns.wire_found.connect(func(peer: int) -> void: _wire_by = peer)
 	leash = FogLeash.create(_level, _marks["marker_bikes_parked"], TRUNK, _marks["marker_group_wait"])
 	reveal = CowReveal.create(self, cow, stage, fog, LookLock.create(_level), narrator, _steppe)
 	reveal.finished.connect(_on_revealed)
@@ -261,6 +273,7 @@ func _build_loss() -> void:
 	if not is_inside_tree():
 		return
 	loss = TreeLoss.create(_level, friend, hiding_place(), TRUNK - _marks["marker_bikes_parked"], _cracked)
+	narrator.said.connect(loss.hum.on_said)
 	footage.camcorder = loss.camcorder
 	clues.place_camera(loss.camera_rest().origin, loss.camcorder)
 	bush = FearBush.create(_level, loss.beside(0.0, TreeLoss.BUSHES_ON), loss.on, loss.grounded)
@@ -388,7 +401,11 @@ func tick(delta: float) -> void:
 			leash.tick(team)
 			if not talk.is_over():
 				phase_time = 0.0
-			if phase_time >= SCREAM_AFTER and _behind_for >= SCREAM_AFTER:
+			if loss.hum.is_missed() and not _is_missed:
+				if phase_time >= MISSED_AFTER:
+					_is_missed = true
+					talk.play(ChapterOneTalks.MISSED, _marks["marker_bikes_parked"])
+			elif phase_time >= SCREAM_AFTER and _behind_for >= SCREAM_AFTER:
 				_scream()
 		Phase.SCREAM:
 			_scream_step()
@@ -547,7 +564,8 @@ func _on_said(key: String) -> void:
 ## Whoever is led back out of the fog hears him.
 func _call_back(delta: float) -> void:
 	_give_me_clock -= delta
-	if leash.is_leading() and _give_me_clock <= 0.0 and talk.is_over() and _gone_for >= 0.0:
+	# Whoever calls him when he hums no more gets no answer.
+	if leash.is_leading() and _give_me_clock <= 0.0 and talk.is_over() and _gone_for >= 0.0 and not loss.hum.is_missed():
 		_give_me_clock = BUSH_LINE_EVERY
 		talk.play(ChapterOneTalks.GIVE_ME, friend.global_position)
 
@@ -695,12 +713,28 @@ func _repair(team: Array[Player], delta: float) -> void:
 	var share: float = thorns.progress(team.size())
 	if share > 0.0:
 		_close_fog(RoadFog.closed_by_repair(share), RoadFog.REPAIR_SECONDS)
+	_hum(share)
+	if _wire_by != 0 and talk.is_over():
+		talk.play(ChapterOneTalks.WIRE, _marks["marker_bikes_parked"], _wire_by)
+		_wire_by = 0
 	if not thorns.is_mended(team.size()):
 		return
 	thorns.finish(team)
+	loss.hum.cut()
 	_enter(Phase.MENDED)
 	talk.play(ChapterOneTalks.READY, _marks["marker_bikes_parked"])
 	_checkpoint("cp1_3", _marks["marker_group_wait"])
+
+
+## Host: how far they are with the bikes (0 to 1) tells what is heard from behind the tree.
+func _hum(share: float) -> void:
+	var hum: TreeHum = loss.hum
+	if hum.state == TreeHum.State.BEFORE and _behind_for >= HUMS_AFTER and share < HUM_ENDS_AT:
+		hum.begin()
+	elif share >= HUM_ENDS_AT:
+		hum.cut()
+	elif hum.hummed >= BREATH_AFTER.y or (hum.hummed >= BREATH_AFTER.x and thorns.is_melting(BREATH_AT_FLAME)):
+		hum.breathe()
 
 
 ## Behind the trunk he films the fog where they are.

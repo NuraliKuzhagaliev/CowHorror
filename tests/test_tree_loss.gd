@@ -52,12 +52,13 @@ func _mend_all() -> void:
 
 ## The shortest time from the stop until `players` can have mended a bike each, two at one bike being twice as quick.
 func _quickest(players: int) -> float:
-	var one: float = 0.0
-	for state: BikeTyres.State in BikeTyres.SECONDS:
-		one += RepairPoint.seconds_for(BikeTyres.SECONDS[state], true, 1)
-	var pair: float = 0.0
-	for state: BikeTyres.State in BikeTyres.SECONDS:
-		pair += RepairPoint.seconds_for(BikeTyres.SECONDS[state], true, 2)
+	# The thorns: the least way of the wheel to one and to the other, and the fingers that close.
+	var found: float = (TyreFeel.NOT_AT_FIRST + TyreFeel.APART) / TyreFeel.TURN_SPEED + 2.0 * TyreFeel.CLOSES + BikeTyres.THORN_HELD + BikeTyres.AFTER_THORNS
+	var wound: float = 0.0
+	for state: BikeTyres.State in [BikeTyres.State.PULLED, BikeTyres.State.TAPED]:
+		wound += BikeTyres.SECONDS[state]
+	var one: float = found + wound + BikeTyres.quickest_pumping()
+	var pair: float = found + wound * RepairPoint.ASSIST_FACTOR + BikeTyres.quickest_pumping()
 	return SteppeStory.REPAIR_AFTER + (one if players == 1 else minf(one, pair * 2.0))
 
 
@@ -120,6 +121,65 @@ func test_he_does_not_scream_while_a_bike_is_flat() -> void:
 	assert_eq(_story.phase, SteppeStory.Phase.REPAIR)
 	assert_does_not_have(_story.narrator.heard, "S8_READY_S")
 	assert_true(_story.friend.visible)
+
+
+## He hums behind the trunk; once something breathes and all the flames lean to it; before the bikes are ready it is quiet,
+## and only then somebody notices. The scream comes last.
+func test_the_humming_stops_before_anybody_notices() -> void:
+	var player: Player = _player_at(_mark("marker_group_wait") + Vector3.UP * 0.3)
+	await wait_physics_frames(2)
+	_stop()
+	var hum: TreeHum = _story.loss.hum
+	while _story._behind_for < 0.0:
+		_tick(STEP)
+		assert_eq(hum.state, TreeHum.State.BEFORE, "not while he walks")
+	_tick(SteppeStory.HUMS_AFTER + 0.2)
+	assert_eq(hum.state, TreeHum.State.HUMS)
+	assert_eq(_story.phase, SteppeStory.Phase.REPAIR)
+	var bike: Vehicle = _story.thorns.bikes_here()[0]
+	bike.tyres.set_to(BikeTyres.State.TAPED)
+	bike.tyres.interactable().progress = 0.6
+	_tick(0.1)
+	assert_false(hum.has_breathed, "he has hardly begun")
+	hum._process(SteppeStory.BREATH_AFTER.x + 0.1)
+	_tick(0.1)
+	assert_true(hum.has_breathed)
+	hum._process(TreeHum.HUSHED.x + 0.05)
+	assert_true(hum.is_hushed(), "he holds his breath for that one")
+	hum._process(0.6)
+	assert_gt((player.lighter.get(&"_draught") as Vector3).dot(hum.on), 0.7, "every flame leans to the bushes")
+	hum._process(TreeHum.HUSHED.y)
+	assert_almost_eq((player.lighter.get(&"_draught") as Vector3).length(), 0.0, 0.01, "and stands straight again")
+	assert_false(hum.is_hushed())
+	bike.tyres.set_to(BikeTyres.State.SEALED)
+	bike.tyres.set(&"_strokes", 4)
+	_tick(0.1)
+	assert_eq(hum.state, TreeHum.State.CUT, "two strokes before the end")
+	assert_does_not_have(_story.narrator.heard, "C1_MISSED")
+	assert_eq(_story.phase, SteppeStory.Phase.REPAIR)
+	_mend_all()
+	_tick(0.2)
+	assert_eq(_story.phase, SteppeStory.Phase.MENDED)
+	while not _story.narrator.heard.has("C1_MISSED") and _story.phase == SteppeStory.Phase.MENDED:
+		_tick(STEP)
+	assert_eq(_story.phase, SteppeStory.Phase.MENDED, "noticed before the scream")
+	assert_gt(_story.narrator.heard.find("C1_MISSED"), _story.narrator.heard.find("S8_READY_S"))
+	while _story.phase == SteppeStory.Phase.MENDED:
+		_tick(STEP)
+	assert_eq(_story.phase, SteppeStory.Phase.SCREAM)
+
+
+func test_the_wire_is_spoken_of_once() -> void:
+	_player_at(_mark("marker_group_wait") + Vector3.UP * 0.3)
+	await wait_physics_frames(2)
+	_stop()
+	_tick(SteppeStory.REPAIR_AFTER + 0.2)
+	_story.talk.stop()
+	for round_: int in 2:
+		_story.thorns._on_thorn(TyreFeel.THORNS, 1)
+		_tick(0.2)
+		_story.talk.stop()
+	assert_eq(_story.narrator.heard.count("C1_WIRE"), 1)
 
 
 ## No wall: who goes after him comes out of the fog by the bikes again, and only that one.

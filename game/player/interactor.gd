@@ -16,6 +16,8 @@ const LOOK_ASIDE: float = 0.4
 const FOLLOW_SPEED: float = 3.0
 ## Down there they find the work within this long (seconds), then they are free.
 const SETTLES: float = 0.35
+## Between two presses of work that goes press by press one stays on the knees for so long (seconds).
+const STAYS_LOW: float = 1.2
 
 ## While the use button is held, everybody hears this often that the hand is still at it (seconds).
 const WORK_EVERY: float = 0.4
@@ -40,6 +42,7 @@ var _aside_for: float = 0.0
 var _low_place: Vector3 = Vector3.INF
 var _last_eyes: float = 0.0
 var _still_for: float = 0.0
+var _let_go_for: float = INF
 var _work_clock: float = 0.0
 var _shown_progress: float = 0.0
 var _lit: Node3D
@@ -96,9 +99,11 @@ func _physics_process(delta: float) -> void:
 func _go_down_to_it(delta: float) -> void:
 	var stance: Stance = player.get_node(^"%Stance") as Stance
 	var works_low: bool = is_instance_valid(_holding) and _holding == focus and _holding.kneels
+	_let_go_for = 0.0 if works_low else _let_go_for + delta
+	works_low = works_low or (focus != null and focus.by_presses and focus.kneels and _let_go_for < STAYS_LOW)
 	# A handle may only now be where it is used (a pump off its frame): the eyes follow it for a moment.
-	if works_low and (not stance.kneels or (is_instance_valid(_holding.grip) and _still_for < SETTLES)):
-		_low_place = _place_of(_holding)
+	if works_low and (not stance.kneels or (is_instance_valid(focus.grip) and _still_for < SETTLES)):
+		_low_place = _place_of(focus)
 	stance.kneels = works_low
 	var moved: float = absf(stance.eye_height - _last_eyes)
 	_last_eyes = stance.eye_height
@@ -133,6 +138,11 @@ func _place_of(target: Interactable) -> Vector3:
 	if is_instance_valid(target.grip):
 		return target.grip.global_position
 	return get_collision_point() if is_colliding() else (target.get_parent() as Node3D).global_position
+
+
+## The own hand is at something that the keys for left and right work at: they move no feet meanwhile.
+func is_steering() -> bool:
+	return is_instance_valid(_holding) and _holding.steers
 
 
 ## The own hand is at something that is done with the breath held.
@@ -183,6 +193,7 @@ static func gesture_of(target: Interactable) -> StringName:
 func _set_hold(target: Interactable, is_holding: bool) -> void:
 	if not is_instance_valid(target):
 		return
+	target.own_hand = player if is_holding else null
 	if multiplayer.is_server():
 		target.set_holding(player, is_holding)
 	else:

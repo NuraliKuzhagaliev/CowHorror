@@ -164,7 +164,7 @@ func _write_prompt() -> void:
 		_prompt.text = ""
 		return
 	var focus: Interactable = _focus()
-	var how: String = PROMPT_HOLD if focus != null and focus.kind != Interactable.Kind.TAP else PROMPT_TAP
+	var how: String = PROMPT_HOLD if focus != null and focus.kind != Interactable.Kind.TAP and not focus.by_presses else PROMPT_TAP
 	_prompt.text = _with_keys(tr(how) % tr(_prompt_key))
 
 
@@ -176,6 +176,7 @@ func _focus() -> Interactable:
 static func _with_keys(text: String) -> String:
 	return text.format({
 		"use": ControlBindings.label_of(&"interact"), "walk": ControlBindings.label_of(&"push_bike"), "breath": ControlBindings.label_of(&"hold_breath"),
+		"left": ControlBindings.label_of(&"move_left"), "right": ControlBindings.label_of(&"move_right"),
 	})
 
 

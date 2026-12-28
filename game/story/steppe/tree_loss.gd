@@ -43,6 +43,8 @@ const BUSHES_ON: float = 6.6
 
 ## His camcorder with its video light: with him on the way, then in the grass.
 var camcorder: ArmanCamcorder
+## What he does there while they mend their bikes.
+var hum: TreeHum
 var lamp_on: bool = false
 var is_running: bool = false
 var is_over: bool = false
@@ -84,6 +86,7 @@ func _ready() -> void:
 	camcorder.name = "Camcorder"
 	add_child(camcorder)
 	friend.carry_camera(camcorder)
+	hum = TreeHum.create(self, spot, on)
 	_warm_up()
 	set_process(false)
 
@@ -108,6 +111,7 @@ func skip_to_end() -> void:
 ## Brings a peer that joins now up to date.
 func send_state(peer_id: int) -> void:
 	_apply_lamp.rpc_id(peer_id, lamp_on)
+	hum.send_state(peer_id)
 	if is_over or _fallen:
 		_apply_over.rpc_id(peer_id)
 	elif is_running:
