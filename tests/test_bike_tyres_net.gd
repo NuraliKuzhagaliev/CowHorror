@@ -124,6 +124,26 @@ func test_only_the_rider_switches_the_lamp() -> void:
 	assert_false(there.lamp.is_lit)
 
 
+## The host takes no more clicks than a thumb makes, and whoever was too quick is told how it is.
+func test_the_host_takes_only_so_many_clicks_of_a_lamp() -> void:
+	var here: Vehicle = _host.get_node(^"Bike1") as Vehicle
+	var there: Vehicle = _client.get_node(^"Bike1") as Vehicle
+	here.seat(_guest(_host))
+	await wait_until(func() -> bool: return there.driver() == _client_api.get_unique_id(), 2.0)
+	var changes: Array[bool] = []
+	for click: int in 20:
+		there.lamp._request_lit.rpc_id(1, click % 2 == 1)
+		await wait_physics_frames(1)
+		if changes.is_empty() or changes.back() != here.lamp.is_lit:
+			changes.append(here.lamp.is_lit)
+	await wait_seconds(0.2)
+	assert_lte(changes.size(), 4, "20 clicks in a third of a second")
+	assert_eq(there.lamp.is_lit, here.lamp.is_lit)
+	assert_false(VehicleRules.takes_switch(true, true, 100000), "it is so already")
+	assert_false(VehicleRules.takes_switch(false, true, VehicleRules.SWITCH_MSEC - 1))
+	assert_true(VehicleRules.takes_switch(false, true, VehicleRules.SWITCH_MSEC))
+
+
 func test_a_guest_pumps_press_by_press() -> void:
 	_tyres(_host).set_to(BikeTyres.State.SEALED)
 	await wait_until(func() -> bool: return _tyres(_client).state == BikeTyres.State.SEALED, 2.0)

@@ -103,6 +103,28 @@ func test_the_dark_comes_by_their_own_hand() -> void:
 	assert_false("C1_CHICKEN" in _said)
 
 
+## Two keys work at the lamp of a bike (F every light, L the lamp): neither brings it back before he says so.
+func test_while_he_waits_for_the_dark_both_keys_only_put_out() -> void:
+	var team: Array[Player] = _at_the_bus_stop()
+	var bike: Vehicle = Vehicle.of_peer(1, get_tree())
+	_tick(team, 0.2)
+	assert_eq(_events.state, RoadEvents.State.ASKED)
+	assert_true(bike.press_light_key(team[0]))
+	assert_false(bike.lamp.is_lit)
+	bike.press_light_key(team[0])
+	assert_false(bike.lamp.is_lit, "the same key again")
+	bike.set_headlights(true)
+	assert_false(bike.lamp.is_lit, "the other key")
+	_tick(team, 0.9)
+	assert_eq(_events.state, RoadEvents.State.DARK)
+	bike.press_light_key(team[0])
+	assert_false(bike.lamp.is_lit, "nor while the lamps die")
+	while not "C1_LIGHTS_ON" in _said and _events.state == RoadEvents.State.DARK:
+		_tick(team, STEP)
+	bike.press_light_key(team[0])
+	assert_true(bike.lamp.is_lit, "lights on, he says")
+
+
 func test_a_light_left_on_is_mocked_and_not_waited_for_for_ever() -> void:
 	var team: Array[Player] = _at_the_bus_stop()
 	watch_signals(_events)

@@ -297,6 +297,24 @@ func test_state_round_trip_keeps_place_health_and_wreck() -> void:
 	assert_false(fresh.is_wrecked)
 
 
+## A loaded checkpoint leaves nobody in the dark: the lamp of a bike is as it was saved, and lit in a save without a word of it.
+func test_a_restore_keeps_the_lamp_of_a_bike() -> void:
+	var bike: Vehicle = _vehicle(Vehicle.Kind.BIKE, "Bike")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(bike.get_state())) as Dictionary
+	bike.lamp.set_lit(false)
+	var dark: Dictionary = JSON.parse_string(JSON.stringify(bike.get_state())) as Dictionary
+	bike.set_state(saved)
+	assert_true(bike.lamp.is_lit)
+	bike.set_state(dark)
+	assert_false(bike.lamp.is_lit)
+	saved.erase("lamp")
+	bike.set_state(saved)
+	assert_true(bike.lamp.is_lit)
+	saved["lamp"] = "no"
+	bike.set_state(saved)
+	assert_true(bike.lamp.is_lit)
+
+
 func test_a_restore_puts_nobody_in_the_seats_and_stops_the_vehicle() -> void:
 	var car: Vehicle = _vehicle(Vehicle.Kind.CAR)
 	var player: Player = _player(1)

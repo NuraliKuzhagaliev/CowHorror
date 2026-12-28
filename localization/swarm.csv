@@ -23,8 +23,8 @@ C1_LIGHTS_ON,"Okay, got it. Lights on. Lights ON. Go, GO!","Всё, снял. В
 C1_ONE_BY_ONE,"They keep going out. Right behind us.","Они гаснут. Прямо за нами."
 C1_WIRING,"It's the wiring. Old wiring. ...Just pedal.","Это проводка. Старая проводка. ...Крути давай."
 C1_IN_FRONT,"That one was in FRONT of us!","А этот был ВПЕРЕДИ!"
-C1_HINT_DARK,"Put out your lights: {lamp} the bike's lamp, {torch} the flashlight","Погаси свет: {lamp} фара велика, {torch} фонарик"
-C1_HINT_LIGHT,"{lamp}: the bike's lamp","{lamp}: фара велика"
+C1_HINT_DARK,Put out your lights: {torch},Погаси весь свет: {torch}
+C1_HINT_LIGHT,"{torch}: the bike's lamp","{torch}: фара велика"
 ACT_WAVE,"Wave","Помахать"
 C1_HINT_WAVE,"[%s] wave","[%s] помахать"
 C1_WAVE_ME_G,"Come on, somebody wave. You all look like passport photos.","Ну помашите хоть кто-нибудь. Стоите, как на фото в паспорт."

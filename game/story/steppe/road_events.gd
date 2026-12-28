@@ -120,6 +120,7 @@ func tick(delta: float, team: Array[Player], is_silent: bool) -> void:
 
 func _ask() -> void:
 	_enter(State.ASKED)
+	_apply_waits.rpc(true)
 	says.emit(ChapterOneTalks.KILL_LIGHTS)
 
 
@@ -193,6 +194,7 @@ func _let_them_die(team: Array[Player]) -> void:
 		if _at(StringName("step%d" % int(one.y)), one.x):
 			_apply_step.rpc(_behind(team, one.y))
 	if _at(&"lights_on", LIGHTS_ON_AT):
+		_apply_waits.rpc(false)
 		says.emit(ChapterOneTalks.LIGHTS_ON)
 		_his_lights(true)
 	if clock >= RIDES_AT:
@@ -235,6 +237,7 @@ func _follow_them(delta: float, team: Array[Player], is_silent: bool) -> void:
 ## Host: behind them already (a checkpoint after it): dark, and nobody sees it happen. `with_hush`: before the scream.
 func skip(with_hush: bool) -> void:
 	state = State.PAST
+	_apply_waits.rpc(false)
 	var dark: Array[int] = [RoadLamps.BUS_STOP]
 	for index: int in lamps.posts.size():
 		var x: float = lamps.posts[index].global_position.x
@@ -254,6 +257,8 @@ func send_state(peer_id: int) -> void:
 	lamps.send_state(peer_id)
 	if hush > 0.0:
 		_apply_hush.rpc_id(peer_id, hush)
+	if is_in_group(BikeLamp.KEEPS_DARK):
+		_apply_waits.rpc_id(peer_id, true)
 
 
 ## Nobody rides on alone into the dark.
@@ -281,6 +286,15 @@ static func _last(team: Array[Player]) -> Player:
 
 
 # ---- every peer -----------------------------------------------------------------------------------------------------
+
+## Every peer: from his asking until he says "lights on" the key of a bike's lamp only puts it out.
+@rpc("authority", "call_local", "reliable")
+func _apply_waits(on: bool) -> void:
+	if on:
+		add_to_group(BikeLamp.KEEPS_DARK)
+	elif is_in_group(BikeLamp.KEEPS_DARK):
+		remove_from_group(BikeLamp.KEEPS_DARK)
+
 
 @rpc("authority", "call_local", "reliable")
 func _apply_hush(share: float) -> void:

@@ -641,12 +641,10 @@ func _apply_wave_hint() -> void:
 	_tell_own(tr("C1_HINT_WAVE") % ControlBindings.label_of(HandSignals.ACTION))
 
 
-## The one whose light is still on, or not on again: the keys for it.
+## The one whose light is still on, or not on again: the key for it (in a saddle it is the key of every light).
 @rpc("authority", "call_local", "reliable")
 func _apply_light_hint(on: bool) -> void:
-	_tell_own(tr("C1_HINT_LIGHT" if on else "C1_HINT_DARK").format({
-		"lamp": ControlBindings.label_of(&"headlights"), "torch": ControlBindings.label_of(&"flashlight"),
-	}))
+	_tell_own(tr("C1_HINT_LIGHT" if on else "C1_HINT_DARK").format({"torch": ControlBindings.label_of(&"flashlight")}))
 
 
 ## Every peer: nobody has the phone in the hand while the tape plays.

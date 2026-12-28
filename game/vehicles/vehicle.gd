@@ -168,6 +168,8 @@ signal parts_changed
 ## Cranks that only cough before the engine runs (the first start after a repair: 1, then the second crank runs).
 var coughs_left: int = 0
 var lights_on: bool = false
+## Host: when the driver's last request for the headlights was taken.
+var _switched_msec: int = -VehicleRules.SWITCH_MSEC
 var hood_open: bool = false
 var glovebox_opened: bool = false
 var cabin_searched: bool = false
@@ -283,6 +285,9 @@ func press_light_key(rider: Player) -> bool:
 		return false
 	var torch: Flashlight = rider.flashlight
 	_light_key_for = 0.0
+	if lamp.is_kept_dark():
+		# He waits for the dark: held or not, it only puts out.
+		_light_key_for = -1.0
 	if not lamp.is_lit and not torch.is_on and not rider.pocket_light.is_shining():
 		set_headlights(true)
 		return true
@@ -308,7 +313,9 @@ func set_headlights(on: bool) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _request_lights(on: bool) -> void:
-	if multiplayer.is_server() and multiplayer.get_remote_sender_id() == driver():
+	var now: int = Time.get_ticks_msec()
+	if multiplayer.is_server() and multiplayer.get_remote_sender_id() == driver() and VehicleRules.takes_switch(on and not is_wrecked, lights_on, now - _switched_msec):
+		_switched_msec = now
 		_apply_lights.rpc(on and not is_wrecked)
 
 
@@ -1675,6 +1682,8 @@ func get_state() -> Dictionary:
 		state["storage"] = storage.get_state()
 	if tyres != null:
 		state["tyres"] = int(tyres.state)
+	if kind == Kind.BIKE and lamp != null:
+		state["lamp"] = lamp.is_lit
 	return state
 
 
@@ -1716,7 +1725,11 @@ func _restore_extras(state: Dictionary) -> void:
 		tyres.set_to(BikeTyres.state_from(state.get("tyres")))
 	coughs_left = clampi(int(state.get("coughs", coughs_left)) if (state.get("coughs", 0) is int or state.get("coughs", 0) is float) else coughs_left, 0, 4)
 	_apply_parts.rpc(str(state.get("hood", false)) == "true", str(state.get("glovebox", false)) == "true", str(state.get("cabin", false)) == "true")
-	_apply_lights.rpc(false)
+	if kind == Kind.BIKE and lamp != null:
+		var was_lit: Variant = state.get("lamp")
+		lamp.put((was_lit if was_lit is bool else true) and not is_wrecked)
+	else:
+		_apply_lights.rpc(false)
 	# What was found before the save is out of its hiding place again; where it lies or who has it, it tells itself.
 	if glovebox_opened:
 		_let_out(glovebox_items)

@@ -85,6 +85,15 @@ static func bike_steer_factor(surface: StringName) -> float:
 	return BIKE_STEER.get(surface, 1.0)
 
 
+## Between two clicks of one switch at least so long.
+const SWITCH_MSEC: int = int(Flashlight.CLICK_EVERY * 1000.0)
+
+
+## Host: whether a request for a light is taken: not the state it is in already, and no quicker than a thumb clicks.
+static func takes_switch(wanted: bool, is_on: bool, since_msec: int) -> bool:
+	return wanted != is_on and since_msec >= SWITCH_MSEC
+
+
 ## Which action holding E gives in a seat.
 static func seat_action(seat: int, engine_off: bool, ignition_required: bool, speed: float) -> SeatAction:
 	if seat == 0:

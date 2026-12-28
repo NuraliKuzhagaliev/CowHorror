@@ -18,10 +18,15 @@ const REACH: float = 28.0
 const ANGLE: float = 38.0
 const ENERGY: float = 2.2
 
+## While somebody in this group waits for the dark (`RoadEvents`) a lamp can only be put out.
+const KEEPS_DARK: StringName = &"keeps_lamps_dark"
+
 var is_lit: bool = true
 
 var _light: SpotLight3D
 var _glass: StandardMaterial3D
+## Host: when the rider's last request was taken.
+var _taken_msec: int = -VehicleRules.SWITCH_MSEC
 
 
 ## Puts a lamp on a bike's model (idempotent). Null when the model has no `Front`.
@@ -45,6 +50,8 @@ func _ready() -> void:
 
 ## The one in the saddle at this machine: the key.
 func press() -> void:
+	if not is_lit and is_kept_dark():
+		return
 	set_lit(not is_lit)
 	VehSfx.play_at(self, "dry_click", global_position, -8.0, 1.2, 9.0)
 	if multiplayer.is_server():
@@ -53,21 +60,33 @@ func press() -> void:
 		_request_lit.rpc_id(1, is_lit)
 
 
+func is_kept_dark() -> bool:
+	return get_tree().get_first_node_in_group(KEEPS_DARK) != null
+
+
 ## Host: lit or dark for everybody.
 func put(lit: bool) -> void:
 	if multiplayer.is_server():
 		_apply_lit.rpc(lit)
 
 
-## Host: only who rides the bike switches its lamp.
+## Host: only who rides the bike switches its lamp, no quicker than a thumb clicks. Whoever was too quick, or lights it while
+## it has to be dark, is told how it is.
 @rpc("any_peer", "call_remote", "reliable")
 func _request_lit(lit: bool) -> void:
 	var up: Node = get_parent()
 	while up != null and not up is Vehicle:
 		up = up.get_parent()
 	var bike: Vehicle = up as Vehicle
-	if multiplayer.is_server() and bike != null and bike.driver() == multiplayer.get_remote_sender_id():
-		_apply_lit.rpc(lit and not bike.is_wrecked)
+	var sender: int = multiplayer.get_remote_sender_id()
+	if not multiplayer.is_server() or bike == null or bike.driver() != sender or lit == is_lit:
+		return
+	var now: int = Time.get_ticks_msec()
+	if not VehicleRules.takes_switch(lit, is_lit, now - _taken_msec) or lit and (bike.is_wrecked or is_kept_dark()):
+		_apply_lit.rpc_id(sender, is_lit)
+		return
+	_taken_msec = now
+	_apply_lit.rpc(lit)
 
 
 @rpc("authority", "call_local", "reliable")
