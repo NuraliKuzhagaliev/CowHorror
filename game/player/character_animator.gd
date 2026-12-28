@@ -32,6 +32,9 @@ const OWN_NECK_DROP: float = 0.07
 ## A crouched body leans forward and is taller than the crouched camera.
 const OWN_CROUCHED_OFFSET: Vector3 = Vector3(0.0, -0.18, 0.40)
 const OFFSET_SPEED: float = 2.0
+## On all fours the eyes are where the face is, a little over the hands.
+const OWN_CRAWLING_OFFSET: Vector3 = Vector3(0.0, 0.0, 0.28)
+const OWN_FALLEN_OFFSET: Vector3 = Vector3(0.0, 0.0, 0.78)
 ## In a hiding place the own body sits a little behind the eyes.
 const OWN_HIDING_OFFSET: Dictionary[HideSpot.Pose, Vector3] = {
 	HideSpot.Pose.STAND: Vector3(0.0, 0.0, 0.14), HideSpot.Pose.HUDDLE: Vector3(0.0, 0.0, 0.12), HideSpot.Pose.LIE: Vector3(0.0, 0.0, 0.12),
@@ -96,6 +99,11 @@ var _skeleton: Skeleton3D
 var _human_ride: float = 0.0
 var _head_look: HeadLook
 var _feet: FootPlanter
+## The legs, the trunk and the arms of a body on foot, and the clock they go by. A player's own clock is turned by the
+## ground covered (FootstepEmitter); a body without one is turned here.
+var gait: GaitPose
+var clock: GaitClock = GaitClock.new()
+var clock_is_turned: bool = false
 var _turn: BodyTurn = BodyTurn.new()
 var _is_own: bool = false
 ## Set by the owner of the body before each update: in a vehicle seat, or hugging a heavy thing.
@@ -160,6 +168,12 @@ const FLAT_FEET_BACK: float = 0.9
 const FLAT_HEIGHT: float = 0.17
 var _flat: float = 0.0
 var _limp: KillPose
+var _idle_rate: float = 1.0
+const GLANCE_EVERY: Vector2 = Vector2(2.5, 5.0)
+const GLANCE_SECONDS: float = 0.5
+const GLANCE_TURN: float = 0.75
+var _glance_in: float = 2.5
+var _glance_side: float = 1.0
 
 var _context: InteractionContext = InteractionContext.new()
 var _hands: HeldHands = HeldHands.new()
@@ -250,7 +264,10 @@ func setup(model: Node3D, is_own: bool) -> void:
 	else:
 		for animation_name: StringName in LOOPED:
 			_player.get_animation(animation_name).loop_mode = Animation.LOOP_LINEAR
+	# Four people standing together do not breathe in step.
+	_idle_rate = randf_range(0.93, 1.07)
 	_player.play(&"idle")
+	_player.seek(randf() * _player.current_animation_length)
 	# Modifiers run in child order: the feet first (they lower the hips onto a step), then the interaction layer
 	# (so the hands and what they hold follow the lowered body), then the head.
 	_driver.setup(_skeleton, not _human)
@@ -266,6 +283,12 @@ func setup(model: Node3D, is_own: bool) -> void:
 	_feet.rig = _driver.rig
 	_skeleton.add_child(_feet)
 	_skeleton.move_child(_feet, _driver.modifier.get_index())
+	gait = GaitPose.new()
+	gait.name = "GaitPose"
+	gait.rig = _driver.rig
+	gait.crawl.arms = _driver.modifier
+	_skeleton.add_child(gait)
+	_skeleton.move_child(gait, _feet.get_index())
 	_build_torch()
 	if is_own:
 		_hide_own_head()
@@ -497,6 +520,12 @@ func lay_by() -> void:
 	_laid_by_for = OFFER_LASTS
 
 
+## The viewer's own hands give under a blow (metres).
+func shock(metres: float) -> void:
+	if _hands.sway != null:
+		_hands.sway.jolt(metres)
+
+
 ## The turn of the hands behind the view, for the beam to go with the lamp (radians about the axes of the view).
 func sway_turn() -> Vector3:
 	return _hands.light_turn()
@@ -539,7 +568,8 @@ func update(
 		_update_in_truck(truck, look_yaw, look_pitch, delta)
 		return
 	_leave_truck(delta)
-	_hands.pace = Vector2(velocity.x, velocity.z).length() if not seated and absf(velocity.y) <= AIR_SPEED else 0.0
+	var in_air: bool = clock.air_for > GaitPose.AIR_AFTER if clock_is_turned else absf(velocity.y) > AIR_SPEED
+	_hands.pace = Vector2(velocity.x, velocity.z).length() if not seated and not in_air else 0.0
 	_hands.is_running = is_sprinting and _hands.pace > RUN_SPEED
 	if _gesture_left <= 0.0:
 		_animate(velocity, crouched)
@@ -567,11 +597,12 @@ func update(
 		var start: float = HOLDING_TURN_START if _holds_up() else BodyTurn.START_ANGLE
 		twist = _turn.step(look_yaw, moving, delta, start)
 		body_offset = -twist
+	_context.grounded = not in_air
 	_update_interaction(velocity, crouched, look_yaw, look_pitch, twist, delta)
 	_model.rotation.y = body_offset
 	if _head_look != null:
 		# Standing, the chest takes a share of the turn (InteractionDriver) and the head the rest.
-		_head_look.twist = twist if riding else twist * (1.0 - InteractionDriver.SPINE_TWIST_SHARE)
+		_head_look.twist = twist if riding else twist * (1.0 - InteractionDriver.SPINE_TWIST_SHARE) + _glance(delta)
 		_head_look.pitch = look_pitch + _driver.head_pitch_comp()
 	if _is_own:
 		var offset: Vector3 = OWN_CROUCHED_OFFSET if crouched else OWN_STANDING_OFFSET
@@ -579,6 +610,8 @@ func update(
 			offset = OWN_HOLDING_OFFSET
 		if not crouched:
 			offset.z += LOOK_DOWN_EXTRA * clampf(-look_pitch / LOOK_DOWN_FULL, 0.0, 1.0)
+		if maxf(clock.crawl, clock.flat) > 0.0:
+			offset = offset.lerp(OWN_CRAWLING_OFFSET.lerp(OWN_FALLEN_OFFSET, clock.flat), maxf(clock.crawl, clock.flat))
 		if pushed != null:
 			offset = OWN_PUSHING_OFFSET
 		if _is_riding():
@@ -592,16 +625,62 @@ func update(
 	# Reaching for something a little too far, the body goes ahead with the hand.
 	_model.position = _offset_now + slide + Basis(Vector3.UP, body_offset) * Vector3.FORWARD * _driver.reach_slide
 	if _feet != null:
-		var climbing: bool = _driver.gesture_kind == InteractionDriver.Gesture.CLIMB
-		_feet.grounded = carried_by == null and not seated and not hiding and not climbing and _gesture_left <= 0.0 \
-			and absf(velocity.y) <= AIR_SPEED
+		_feet.grounded = is_on_foot() and not in_air
 		_feet.floor_height = (get_parent() as Node3D).global_position.y if get_parent() is Node3D else 0.0
+	_walk_on(velocity, crouched, look_yaw + body_offset, in_air, delta)
 	_lay_flat(body_offset)
 	if _is_own:
 		_model.visible = not (hiding and hides_own)
 	if _human:
 		_seat_human(parent, delta, slide)
 	_lie(delta, body_offset)
+
+
+## The legs of a body on foot go by the ground it covers; in a seat, a hiding place, somebody's arms or at a ledge the clip
+## and the pose of that place have them.
+func _walk_on(velocity: Vector3, crouched: bool, body_yaw: float, in_air: bool, delta: float) -> void:
+	if not clock_is_turned:
+		clock.crouched = crouched
+		clock.bend_down(delta)
+		if in_air:
+			clock.fly(delta)
+		else:
+			if clock.air_for > GaitPose.AIR_AFTER:
+				clock.land(velocity.y)
+			clock.touch_down()
+			clock.advance(velocity * delta, delta)
+	gait.clock = clock
+	if _hands.sway != null:
+		_hands.sway.clock = clock
+	gait.style = GaitPose.STYLES[clampi(character, 0, GaitPose.STYLES.size() - 1)]
+	gait.on_foot = is_on_foot()
+	gait.way = angle_difference(atan2(-clock.heading.x, -clock.heading.z), body_yaw)
+	gait.eyes_at = _offset_now.z if _is_own else INF
+	var stage: Node3D = _model.get_parent() as Node3D
+	gait.shift = stage.global_basis * _offset_now if stage != null and stage.is_inside_tree() else Vector3.ZERO
+
+
+## On its own feet: nothing else has its legs.
+func is_on_foot() -> bool:
+	return (
+		carried_by == null and not seated and not hiding and not asleep and _lying <= 0.0 and not _is_riding()
+		and not (_human and (_go_left > 0.0 or _gesture_left > 0.0)) and _driver.gesture_kind != InteractionDriver.Gesture.CLIMB
+	)
+
+
+## Whoever is close to breaking looks round at nothing: the head snaps aside and comes back (radians). Only a friend sees it.
+func _glance(delta: float) -> float:
+	if _is_own or clock.fear < GaitClock.FEARFUL or not is_on_foot():
+		_glance_in = GLANCE_EVERY.x
+		return 0.0
+	_glance_in -= delta
+	if _glance_in <= -GLANCE_SECONDS:
+		_glance_in = randf_range(GLANCE_EVERY.x, GLANCE_EVERY.y) / (1.6 if clock.fear > GaitClock.FEARFUL else 1.0)
+		_glance_side = -1.0 if randf() < 0.5 else 1.0
+	if _glance_in > 0.0:
+		return 0.0
+	var part: float = -_glance_in / GLANCE_SECONDS
+	return _glance_side * GLANCE_TURN * smoothstep(0.0, 0.18, part) * (1.0 - smoothstep(0.7, 1.0, part))
 
 
 ## Flat on the belly in a hiding place, the head where the eyes are. The human models have a clip for it; the older one is
@@ -1024,7 +1103,6 @@ func _update_interaction(
 	_context.borne = _borne if _borne_for > 0.0 else NOTHING_BORNE
 	_context.body_yaw = look_yaw - twist
 	_context.twist = twist
-	_context.grounded = absf(velocity.y) <= AIR_SPEED
 	_driver.update(_context, delta)
 
 
@@ -1074,9 +1152,12 @@ func _animate(velocity: Vector3, crouched: bool) -> void:
 		return
 	var wanted: StringName = pick(velocity, crouched or (hiding and hide_pose == HideSpot.Pose.HUDDLE), seated, carrying)
 	var rate: float = 1.0
+	if is_on_foot():
+		# The legs are GaitPose's: the clip under them only breathes, or hugs what the arms are round.
+		wanted = &"crouch_idle" if crouched else (&"carry" if carrying else &"idle")
 	if DRAWN_SPEED.has(wanted):
 		rate = Vector2(velocity.x, velocity.z).length() / DRAWN_SPEED[wanted]
-	_player.speed_scale = rate
+	_player.speed_scale = rate if DRAWN_SPEED.has(wanted) else _idle_rate
 	if _player.assigned_animation != wanted:
 		_player.play(wanted, BLEND_SECONDS)
 
@@ -1098,8 +1179,8 @@ func _animate_human(velocity: Vector3, crouched: bool) -> void:
 	elif hiding:
 		wanted = {HideSpot.Pose.STAND: &"locker_idle", HideSpot.Pose.HUDDLE: &"crouch_idle", HideSpot.Pose.LIE: &"hay_hide"}[hide_pose]
 	else:
-		wanted = HumanRig.pick(speed, crouched, absf(velocity.y) > AIR_SPEED)
-		rate = HumanRig.pace(wanted, speed)
+		wanted = &"crouch_idle" if crouched else (&"idle_scared" if clock.fear >= GaitClock.FEARFUL and not _is_own else &"idle")
+		rate = _idle_rate
 	_player.speed_scale = rate
 	if _player.assigned_animation != wanted:
 		_player.play(wanted, BLEND_SECONDS)

@@ -7,3 +7,8 @@ FEEL_MSG_NEED_SPANNER,Rusted solid. You need the spanner in your hand.,Прик�
 FEEL_MSG_NUTS_FIRST,The old nuts have to come off first.,Сначала открутите старые гайки.
 FEEL_HINT_NUTS,Rusted nuts are still on the hub. There is a spanner on the floor by the wheel.,На ступице остались ржавые гайки. Рожковый ключ лежит на полу у колеса.
 FEEL_FILE,feel,feel
+GAIT_BOARD,That board creaks. Remember it.,Эта доска скрипит. Запомни.
+GAIT_BOARD_S,That board creaks. I'll remember.,Эта доска скрипит. Запомню.
+GAIT_CAUGHT,Something's got me. By the back.,Меня что-то держит. За спину.
+GAIT_FENCE,It's the fence. Just the fence.,Это забор. Просто забор.
+MSG_GAIT_FENCE,"Ease back to unhook, or keep pulling and tear it.","Подайся назад, чтобы отцепиться, или тяни дальше и порви."

@@ -22,16 +22,14 @@ var roll: float = 0.0
 var _down: float = 0.0
 var _speed: float = 0.0
 var _walks: float = 0.0
-var _last_phase: float = 0.0
-var _side: float = 1.0
 
 
 func nod(metres: float) -> void:
 	_speed -= metres * KNEES * PUSH
 
 
-## One drawn frame; `phase` is the one of the head bob (0 to TAU for a step), so that both go with the same foot.
-func step(player: Player, phase: float, delta: float) -> void:
+## One drawn frame; `angle` is where the legs are for the head bob (TAU for a step), so that both go with the same foot.
+func step(player: Player, angle: float, delta: float) -> void:
 	var steps: int = maxi(ceili(delta / LONGEST_STEP), 1)
 	var part: float = delta / steps
 	for i: int in steps:
@@ -41,8 +39,5 @@ func step(player: Player, phase: float, delta: float) -> void:
 	var bears: bool = held != null and held.helper_id == 0 and ItemMatter.is_a_lift(held.data)
 	var pace: float = Vector2(player.velocity.x, player.velocity.z).length() if player.is_on_floor() and player.vehicle == null else 0.0
 	_walks = lerpf(_walks, clampf(pace / FULL_WALK, 0.0, 1.0) if bears and Settings.head_bob else 0.0, 1.0 - exp(-COMES_IN * delta))
-	dip = _down * Settings.camera_shake + sin(phase) * STEP_DEEPER * _walks
-	if absf(phase - _last_phase) > PI:
-		_side = -_side
-	_last_phase = phase
-	roll = sin(phase * 0.5) * STEP_ROLL * _side * _walks
+	dip = _down * Settings.camera_shake - cos(angle) * STEP_DEEPER * _walks
+	roll = cos(angle * 0.5) * STEP_ROLL * _walks

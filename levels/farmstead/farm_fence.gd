@@ -68,6 +68,7 @@ static func create(level: Node3D, farm: Node3D) -> FarmFence:
 	_raise_the_lintel(farm)
 	fence._build_dismount(level)
 	fence._light_the_gap()
+	FenceSnag.create(fence)
 	return fence
 
 

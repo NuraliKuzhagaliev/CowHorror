@@ -18,10 +18,12 @@ const CLEARING: float = 2.0
 ## After CameraFeel (priority 0) has placed the camera this frame.
 const LATE: int = 100
 const SHAKE_METRES: float = 0.012
-const SWAY_ROLL: float = deg_to_rad(3.5)
-## The view bobs up and down with the sway (metres; v_offset, which CameraFeel sets anew each frame).
-const SWAY_LIFT: float = 0.02
-const SWAY_SPEED: float = 1.3
+## Panic shivers through the view, it does not rock it like a boat: small and quick (a slow sway makes one sick, a quick
+## one is one's own heart), in waves with quiet between them.
+const SWAY_ROLL: float = deg_to_rad(1.2)
+const SWAY_LIFT: float = 0.006
+const SWAY_HZ: float = 0.9
+const SWAY_WAVE: float = 3.6
 ## Heartbeats per minute: calm at the start of unease, racing at the top.
 const BEAT_SLOW: float = 70.0
 const BEAT_FAST: float = 150.0
@@ -180,8 +182,14 @@ func _update_camera(player: Player) -> void:
 	camera.v_offset += randf_range(-shake, shake)
 	var panic: float = panic_of(shown) * amount
 	if panic > 0.0:
-		camera.rotation.z += sin(_clock * SWAY_SPEED) * SWAY_ROLL * panic
-		camera.v_offset += sin(_clock * SWAY_SPEED * 0.71 + 1.3) * SWAY_LIFT * panic
+		var wave: float = sway_wave(_clock) * panic
+		camera.rotation.z += sin(_clock * TAU * SWAY_HZ) * SWAY_ROLL * wave
+		camera.v_offset += sin(_clock * TAU * SWAY_HZ * 1.31 + 1.3) * SWAY_LIFT * wave
+
+
+## How strong the shiver is now (0.15 to 1): it comes and goes.
+static func sway_wave(time: float) -> float:
+	return lerpf(0.15, 1.0, smoothstep(0.2, 0.9, 0.5 - 0.5 * cos(TAU * time / SWAY_WAVE)))
 
 
 func _build_bar(hud: Control) -> void:

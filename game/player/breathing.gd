@@ -87,7 +87,7 @@ func _process(delta: float) -> void:
 		_gasp.stop()
 
 
-## The breath that was held over a heavy lift is let out.
+## One gasp: the breath held over a heavy lift is let out, a knee has given, a fall has ended.
 func let_out() -> void:
 	_held_out = LETS_OUT
 

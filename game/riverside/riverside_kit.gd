@@ -198,6 +198,8 @@ static func two_sided_collision(model: Node3D) -> void:
 		var shape: ConcavePolygonShape3D = (node as CollisionShape3D).shape as ConcavePolygonShape3D
 		if shape != null:
 			shape.backface_collision = true
+	# While the meshes still have the artist's names: what a shoe sounds like on each of them.
+	StepSurface.tag(model)
 
 
 static func build_lights_and_led(holder: Node3D) -> void:
