@@ -488,7 +488,7 @@ func _on_locked_in(player: Player) -> void:
 		return
 	for friend: Player in Graybox.players(get_tree()):
 		if friend != player and not _is_taken(friend.get_multiplayer_authority()):
-			friend.show_message("F2_MSG_FRIEND_CAGED")
+			friend.show_message("FST_MSG_FRIEND_BELOW" if _cages.has_below(player.get_multiplayer_authority()) else "F2_MSG_FRIEND_CAGED")
 
 
 func _on_woke(player: Player) -> void:

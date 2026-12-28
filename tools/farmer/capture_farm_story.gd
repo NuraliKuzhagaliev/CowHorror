@@ -317,7 +317,7 @@ func _film_the_end(seat: int, more: Array, times: Array, from_near: bool = false
 
 
 func _case_end_driver() -> void:
-	await _film_the_end(0, [1, 4, 5], [-3.9, -3.0, -2.0, -0.6, 0.1, 0.45, 1.6, 3.4, 4.9, 5.4, 6.1, 6.9, 7.5, 7.85, 9.0])
+	await _film_the_end(0, [1, 4, 5], [-3.0, -0.6, 0.1, 0.45, 1.6, 3.4, 4.9, 6.1, 6.9, 7.5, 8.0, 8.4, 8.9, 9.1])
 
 
 func _case_end_bed() -> void:
@@ -334,7 +334,7 @@ func _case_end_drive() -> void:
 	var finale: FarmFinale = _level.get(&"finale")
 	finale.storm.begin(0.5)
 	await _wait(30)
-	finale._apply_stage(FarmFinale.Stage.STALL, FarmFinale.HE_COMES_AFTER + FarmFinaleShow.RUN_SECONDS + FarmFinaleShow.TAKES - 0.3)
+	finale._apply_stage(FarmFinale.Stage.STALL, FarmFinale.HE_COMES_AFTER + FarmFinaleShow.RUN_SECONDS + FarmFinaleShow.STRIKE + FarmFinaleShow.ENGINE_AFTER - 0.3)
 	await _seconds(0.5)
 	finale._apply_stage(FarmFinale.Stage.GO, 0.0)
 	var farm: Node3D = _level.get(&"farm") as Node3D
@@ -344,7 +344,8 @@ func _case_end_drive() -> void:
 	truck.set_physics_process(false)
 	_player.camera().make_current()
 	var gone: float = 0.0
-	var next: float = 1.0
+	# The second and the fourth: while the lightning shows her.
+	var times: Array[float] = [1.0, FarmFinaleShow.SHOWN_AT[0] + 0.1, 5.0, FarmFinaleShow.SHOWN_AT[1] + 0.1, 9.0, INF]
 	for tick: int in 60 * 10:
 		gone += minf(tick / 60.0 * 3.0, 9.0) / 60.0
 		var left: float = gone
@@ -358,8 +359,8 @@ func _case_end_drive() -> void:
 			left -= leg
 		finale._eyes.hold_own(finale.show.her_place() + Vector3.UP * 1.8, 0.5)
 		await get_tree().physics_frame
-		if tick / 60.0 >= next:
-			next += 1.5
+		if tick / 60.0 >= times[0]:
+			times.remove_at(0)
 			await _shoot("%.1f" % (tick / 60.0))
 			print("END drive %.1f her %.1f m behind, pace %.1f" % [tick / 60.0, finale.show.her_place().distance_to(truck.global_position), finale.show.get(&"_pace")])
 
@@ -396,3 +397,27 @@ func _case_lamps() -> void:
 			_watch(Vector3(84.0, 1.7, -66.0), Vector3(70.0, 2.6, -50.0), 75.0)
 			await _wait(6)
 			await _shoot("house_%d" % parts)
+
+
+## The first one awake in the basement: the face at the bars, the ring, his back, the door.
+func _case_belt() -> void:
+	var under: FarmUnderground = _level.get(&"under") as FarmUnderground
+	var cages: FarmCages = _level.get(&"cages") as FarmCages
+	var story: FarmsteadStory = _level.get(&"story") as FarmsteadStory
+	for step: int in FarmsteadRules.Step.values():
+		(_level.get(&"pickup") as FarmPickup)._apply_step(step)
+	cages.in_basement = true
+	cages.move_below(_player)
+	story._begin_search(Vector3(84.0, -2.9, -90.0))
+	story._enter(FarmsteadStory.Phase.BASEMENT)
+	cages.dreams._leave_dream()
+	await _wait(150)
+	cages.dreams.wake(1)
+	cages.dreams._leave_dream()
+	_player.camera().make_current()
+	for index: int in 14:
+		await _seconds(0.8)
+		var farmer: FarmsteadFarmer = _level.hunters.farmer as FarmsteadFarmer
+		(_level.get(&"finale") as FarmFinale)._eyes.hold_own(farmer.global_position + Vector3.UP * 1.3, 0.7)
+		await _shoot(KeyShown.Step.keys()[under.shown.step].to_lower())
+		print("BELT %s at %s in hand %.1f heard %s" % [KeyShown.Step.keys()[under.shown.step], farmer.global_position.snappedf(0.1), under.belt.in_hand, story.narrator.heard])
