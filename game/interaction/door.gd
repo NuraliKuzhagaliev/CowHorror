@@ -251,7 +251,8 @@ func _apply_refused(as_far_as: float, seconds: float, bumps: bool) -> void:
 	_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	_tween.tween_interval(HAND_SECONDS)
 	if not bumps:
-		_tween.tween_callback(func() -> void: Sfx.play_at(self, "door_locked", _slam_zone.global_position, -4.0, 1.0, 14.0))
+		var rattle: String = "door_shove" if leaf == Leaf.WOOD else "lib:door_locked"
+		_tween.tween_callback(func() -> void: WorldSfx.play_at(self, rattle, _slam_zone.global_position, -4.0, 1.0, 14.0))
 	_tween.tween_property(self, "rotation:y", as_far_as, seconds)
 	if bumps:
 		_tween.tween_callback(func() -> void: WorldSfx.play_at(self, "body_thud", _slam_zone.global_position, -6.0, 1.0, 14.0))

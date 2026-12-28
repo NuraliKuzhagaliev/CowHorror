@@ -12,7 +12,7 @@ const SETS: Dictionary[String, int] = {
 	"chest_shut": 2, "counter_bell": 1, "cupboard_open": 3, "cupboard_shut": 3, "dog_eat": 2, "dog_happy": 1, "door_shove": 2,
 	"drawer_slide": 3, "drawer_stop": 3, "freezer_open": 1, "fridge_open": 2, "fridge_shut": 2, "glass_door_open": 2,
 	"glass_door_shut": 2, "goods_down": 2, "grass_pick": 1, "grate_screech": 2, "jack_hiss": 1, "jack_stroke": 3, "key_in": 1,
-	"locker_open": 2, "locker_shut": 2, "machine_coin": 1, "machine_drop": 2, "machine_kick": 1, "nozzle_dry": 2,
+	"locker_open": 2, "locker_shut": 2, "machine_drop": 2, "machine_kick": 1, "nozzle_dry": 2,
 	"nozzle_hang": 1, "nozzle_lift": 1, "nut_turn": 4, "rummage_empty": 3, "shop_bell": 1, "tap_run": 1, "tarp_fall": 1,
 	"tarp_pull": 2, "till_drawer": 1, "till_shut": 1, "tin_shake": 1, "wheel_set": 1,
 }

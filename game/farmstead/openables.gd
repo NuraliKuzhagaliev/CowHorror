@@ -220,6 +220,7 @@ func _on_used(player: Player, part: Part) -> void:
 	_apply.rpc(part.index, State.OPEN if opens else State.SHUT, true)
 	if opens and player != null and not _holds_anything(part):
 		player.show_message(MSG_EMPTY)
+		_apply_rummaged.rpc(part.index)
 
 
 ## Whether something lies in the piece, or behind it when it is a door or a lid.
@@ -241,6 +242,19 @@ func set_open(part: Part, open: bool) -> void:
 func _set_state_of(part: Part, state: State) -> void:
 	if multiplayer.is_server() and part.state != state:
 		_apply.rpc(part.index, state, false)
+
+
+## Every peer: a hand feels about in it, once it is open, and finds nothing.
+@rpc("authority", "call_local", "unreliable")
+func _apply_rummaged(index: int) -> void:
+	if index < 0 or index >= parts.size():
+		return
+	var part: Part = parts[index]
+	var feels: Tween = part.node.create_tween()
+	feels.tween_interval(Door.HAND_SECONDS + SECONDS[part.kind])
+	feels.tween_callback(func() -> void:
+		if part.state == State.OPEN:
+			WorldSfx.play_at(self, "rummage_empty", part.node.global_position, SOUND_DB - 6.0, 1.0, SOUND_REACH * 0.6))
 
 
 @rpc("authority", "call_local", "reliable")

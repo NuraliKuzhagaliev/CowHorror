@@ -97,7 +97,6 @@ TAKES = [
          "no voice, no music.", 1, 0.4, 1.8, 0.5),
     take("till_shut", 5, f"Close: the money drawer of an old cash register is pushed shut, coins rattle, one click, two separate times {QUIET}", 1, 0.15, 1.0, 0.2),
     take("banknote", 5, f"Very close dry recording: one paper banknote is handed over and smoothed with the fingers, three separate times {QUIET}", 2, 0.2, 0.8, 0.2),
-    take("machine_coin", 5, "Close: a coin is pushed into an old drinks vending machine and rattles down inside it, once, no voice, no music.", 1, 0.4, 1.8, 0.4),
     take("machine_drop", 5, f"Close: a can falls down inside an old vending machine and lands in the tray with a hollow thump, two separate times {QUIET}",
          2, 0.25, 1.3, 0.3),
     take("machine_kick", 5, f"Close: an open palm slaps the side of an old steel vending machine, a hollow boom, three separate times {QUIET}", 2, 0.15, 0.9, 0.15),
