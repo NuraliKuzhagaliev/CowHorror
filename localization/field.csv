@@ -1,2 +1,11 @@
 keys,en,ru
-FIELD_FILE,field,field
+FIELD_SLOW_G,Slow down... She's listening.,Сбавьте... Она слушает.
+FIELD_SLOW_S,Slow... She's listening.,Тише... Она слушает.
+FIELD_HEARD,She heard that.,Она услышала.
+FIELD_LIGHTS_G,Lights. Off. Don't move.,Свет. Вырубите. И не шевелитесь.
+FIELD_LIGHTS_S,The light. Off. Don't move.,Свет. Выруби. И замри.
+FIELD_WHISTLE,Is somebody... whistling?,Там кто-то... свистит?
+FIELD_RELIEF,I think she's gone... I'm never eating corn again.,"Кажись, ушла... Всё, кукурузу я больше не ем."
+FIELD_GO_G,GO! GO! GO!,ЖМИТЕ! ЖМИТЕ!!!
+FIELD_GO_S,FUCK— GO! GO!,БЛЯДЬ— ЖМИ! ЖМИ!!!
+FIELD_SOFT,Hold %s to pedal softly,Держи %s — педали крутятся тихо

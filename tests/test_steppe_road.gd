@@ -164,6 +164,9 @@ func test_the_story_from_the_stop_to_the_farm() -> void:
 	assert_true(story._bikes().all(func(parked: Vehicle) -> bool: return parked.not_yet == ""), "now they may")
 	assert_eq(story.phase, SteppeStory.Phase.FIELD)
 	player.global_position = _mark("path_field_guide_20")
+	story.field.begin([player] as Array[Player])
+	story.field.hunt._enter(FieldHunt.Act.LULL)
+	story.field.hunt.is_away = true
 	_tick(story, 0.5)
 	assert_eq(story.phase, SteppeStory.Phase.DONE, "end of the chapter at the far edge of the field")
 

@@ -46,6 +46,15 @@ func set_lit(lit: bool) -> void:
 	_glass.emission_enabled = lit
 
 
+## The ground has jumped under the wheel: the filament sinks and comes back (0 to 1).
+func tremble(amount: float) -> void:
+	if not is_lit or not is_inside_tree() or amount < 0.05:
+		return
+	var dip: Tween = create_tween()
+	dip.tween_property(_light, ^"light_energy", ENERGY * (1.0 - clampf(amount, 0.0, 0.92)), 0.03)
+	dip.tween_property(_light, ^"light_energy", ENERGY, 0.05 + 0.22 * amount)
+
+
 func _build() -> void:
 	_part(HOUSING, _material(PAINT, 0.5, 0.2))
 	_part(RIM, _material(CHROME, 0.35, 0.7))

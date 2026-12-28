@@ -8,7 +8,7 @@ extends Node
 ## them (`CowReveal`). She runs them down the road into the corn that leads to the farm.
 ## Every decision is the host's; the other peers get the sounds, lines and the cow's presence by RPC.
 
-## The numbers are saved with a checkpoint (MENDED, AFTER, REVEAL): never renumber them.
+## The numbers are saved with a checkpoint (MENDED, AFTER, REVEAL, FIELD): never renumber them.
 ## GATHER, TAPE and PHONE: they come together round the camera, watch it, and look for a signal. The numbers are saved.
 enum Phase { SEAT, RIDE, STOP, REPAIR, MENDED, SCREAM, SEARCH, TAPE, AFTER = 9, REVEAL, WALK, FIELD, DONE, GATHER, PHONE }
 
@@ -82,14 +82,18 @@ const HEAD_START: float = 14.0
 const CLOSE: float = 10.0
 const TRIGGER_REACH: float = 3.5
 const CORN_HALF_WIDTH: float = 45.0
-## The field (metres along its track, `FieldRide`): her waves begin when all of them are in the corn, or the first is so far.
-const WAVES_FROM: float = 30.0
-## The farm's level takes the place of this one in the first silence between two waves with the first of them past CUT_FROM
-## and the last past CUT_LAST; from CUT_ALONE on nobody is waited for, at CUT_LATEST not even a silence.
+## The field (metres along its track, `FieldRide`): her roar breaks off when all of them are in the corn, or the first is so far.
+const HUNT_FROM: float = 30.0
+## The farm's level takes the place of this one when she has gone after the whistle and nobody is hunted, with the first of
+## them past CUT_FROM and the last past CUT_LAST; from CUT_ALONE on nobody is waited for.
 const CUT_FROM: float = 220.0
 const CUT_LAST: float = 100.0
 const CUT_ALONE: float = 270.0
-const CUT_LATEST: float = 330.0
+## A retry in the field: everybody in the saddle, so far into the corn and so far behind one another (metres), rolling.
+const FIELD_CHECKPOINT: String = "cp1_6"
+const RIDES_IN_AT: float = 9.0
+const RIDES_APART: float = 2.2
+const RIDES_AT: float = 3.0
 ## The fog has become the farm's night by then.
 const FOG_GOES: float = 12.0
 const RETRY_AFTER: float = 1.4
@@ -139,7 +143,7 @@ var herd: Array[HerdCow] = []
 var scatter: HerdScatter
 ## Back on the bikes after the tape: she runs them down the road, out of the herd and through the corn (`SteppeChase`).
 var chase: SteppeChase
-## Through the field to the farm: she comes in waves.
+## Through the field to the farm: she hunts them by ear.
 var field: FieldRide
 ## The camera of the tree is watched.
 var tape_seen: bool = false
@@ -181,6 +185,9 @@ var _cracked: Node3D
 var _retry_at: Vector3 = Vector3.INF
 var _marks: Dictionary[String, Vector3] = {}
 var _saved: Dictionary = {}
+## Host: they have reached the corn: whoever dies from here on begins in it again. And they are being put into the saddle there.
+var _is_in_the_field: bool = false
+var _is_mounting: bool = false
 var _patience: TeamPatience = TeamPatience.new()
 
 
@@ -251,6 +258,7 @@ func _ready() -> void:
 	chase.landed.connect(func() -> void: talk.play(ChapterOneTalks.TURN_RIGHT, _marks["trigger_herd_warn"]))
 	field = FieldRide.create(_level, cow, stage, FieldRoute.of(_steppe, _level.get_node(^"FarmField") as Node3D))
 	field.caught.connect(_on_chase_caught)
+	field.said.connect(_on_field_line)
 	_retry_at = _marks["marker_group_wait"]
 
 
@@ -333,7 +341,7 @@ func dread_cow_shown() -> bool:
 
 
 func dread_quiet() -> bool:
-	return phase in [Phase.RIDE, Phase.STOP, Phase.REPAIR, Phase.MENDED, Phase.SCREAM, Phase.SEARCH, Phase.GATHER, Phase.TAPE, Phase.PHONE, Phase.AFTER]
+	return field != null and field.is_on or phase in [Phase.RIDE, Phase.STOP, Phase.REPAIR, Phase.MENDED, Phase.SCREAM, Phase.SEARCH, Phase.GATHER, Phase.TAPE, Phase.PHONE, Phase.AFTER]
 
 
 func dread_corn() -> bool:
@@ -440,7 +448,7 @@ func set_state(state: Dictionary) -> void:
 	var saved: Variant = state.get("phase")
 	if not multiplayer.is_server() or not (saved is int or saved is float):
 		return
-	if int(saved) in [Phase.MENDED, Phase.AFTER, Phase.REVEAL]:
+	if int(saved) in [Phase.MENDED, Phase.AFTER, Phase.REVEAL, Phase.FIELD]:
 		thorns.skip()
 		swarm.skip()
 	if int(saved) == Phase.MENDED:
@@ -452,7 +460,7 @@ func set_state(state: Dictionary) -> void:
 		_fog_closed = true
 		_at_the_tree()
 		_enter(Phase.MENDED)
-	elif int(saved) in [Phase.AFTER, Phase.REVEAL]:
+	elif int(saved) in [Phase.AFTER, Phase.REVEAL, Phase.FIELD]:
 		friend.halt()
 		friend.dismount(Transform3D(Basis(Vector3.UP, -PI / 2.0), ground_route([_marks["marker_bikes_parked"]])[0]))
 		loss.skip_to_end()
@@ -465,6 +473,10 @@ func set_state(state: Dictionary) -> void:
 		if int(saved) == Phase.AFTER:
 			fog.clear_to(RoadFog.CLEAR_TAPE, 0.0)
 			_enter(Phase.AFTER)
+		elif int(saved) == Phase.FIELD:
+			reveal.show_done()
+			_enter(Phase.FIELD)
+			_start_in_the_field()
 		else:
 			_retry_at = _marks["marker_group_wait"]
 			reveal.show_done()
@@ -883,9 +895,7 @@ func _walk(team: Array[Player], delta: float) -> void:
 		_chase_begins(team)
 	if _is_in_the_corn(team):
 		_enter(Phase.FIELD)
-		fog.hand_over(FOG_GOES)
-		if ChapterDirector.current != null:
-			ChapterDirector.current.expect_next_level(1)
+		_open_the_field(FOG_GOES)
 		return
 	if chase.is_on():
 		chase.tick(delta, team)
@@ -894,20 +904,104 @@ func _walk(team: Array[Player], delta: float) -> void:
 		talk.play(ChapterOneTalks.BEHIND, _marks["marker_bikes_parked"])
 
 
-## Through the field: first she is still behind the last of them, then she comes in waves. In a silence between two of them
-## the farm's level takes over.
+## The fog becomes the farm's night, and the farm's level is read in the background.
+func _open_the_field(fog_goes: float) -> void:
+	fog.hand_over(fog_goes)
+	if ChapterDirector.current != null:
+		ChapterDirector.current.expect_next_level(1)
+
+
+## The first of the corn is a checkpoint: a death in the field never costs the road again. Not while she has somebody.
+func _reach_the_field() -> void:
+	_is_in_the_field = true
+	var waits: Array[Player] = Graybox.players(get_tree()).filter(func(player: Player) -> bool: return player.is_dead)
+	_checkpoint(FIELD_CHECKPOINT, _marks["trigger_field_enter"])
+	if DeathDirector.current != null and DeathDirector.current.dead_count() > 0:
+		# Without a save running (a test, a joined game) they get up here all the same.
+		DeathDirector.current.on_checkpoint(_marks["trigger_field_enter"] + Vector3.UP * 0.4)
+	_seat_the_risen(waits)
+
+
+## Whoever fell on the road rides in behind the last of the others, not on foot before her.
+func _seat_the_risen(risen: Array[Player]) -> void:
+	if risen.is_empty():
+		return
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not is_inside_tree() or phase != Phase.FIELD:
+		return
+	var others: Array[Player] = living(Graybox.players(get_tree())).filter(func(player: Player) -> bool: return not risen.has(player))
+	var last: float = field.spread(others).y if not others.is_empty() else RIDES_IN_AT
+	_mount(risen.filter(func(player: Player) -> bool: return is_instance_valid(player) and not player.is_dead), last - RIDES_APART)
+
+
+## Host: these sit on free bikes on the track of the field, the first at this metre, the others behind, and roll.
+func _mount(team: Array[Player], first: float) -> void:
+	var free: Array[Vehicle] = _bikes().filter(func(bike: Vehicle) -> bool:
+		return bike.driver() == 0 or team.any(func(player: Player) -> bool: return bike.driver() == player.get_multiplayer_authority()))
+	for index: int in mini(team.size(), free.size()):
+		var at: Vector2 = Vector2(first - RIDES_APART * index, 0.0)
+		var way: Vector3 = field.route.way_at(maxf(at.x, 0.0))
+		var bike: Vehicle = free[index]
+		bike.rotation.y = atan2(-way.x, -way.z)
+		bike.return_to(field.ground(at) + Vector3.UP * 0.1)
+		Arrivals.send(team[index], field.ground(at) + Vector3.UP * 0.1)
+		bike.seat(team[index])
+		bike.roll(RIDES_AT)
+
+
+## Host: the whole team in the saddle at the first of the corn (a retry, or a save from there); they know the silence.
+func _start_in_the_field() -> void:
+	_is_mounting = true
+	_is_in_the_field = true
+	_open_the_field(0.5)
+	# A save puts everybody on their feet at its spawn point a moment from now.
+	for frame: int in 4:
+		await get_tree().physics_frame
+		if not is_inside_tree():
+			return
+	_hide_cow()
+	chase.give_her_away()
+	_mount(living(Graybox.players(get_tree())), RIDES_IN_AT)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if is_inside_tree() and phase == Phase.FIELD:
+		field.begin(living(Graybox.players(get_tree())), true)
+	_is_mounting = false
+
+
+func _on_field_line(line: FieldHunt.Line, peer: int) -> void:
+	var team: Array[Player] = living(Graybox.players(get_tree()))
+	if team.is_empty():
+		return
+	talk.play(ChapterOneTalks.FIELD[line], team[0].global_position, peer)
+	if line == FieldHunt.Line.HEARD:
+		_apply_soft_hint.rpc()
+
+
+## Every peer: only whoever has been too loud is told that there is a quiet way.
+@rpc("authority", "call_local", "reliable")
+func _apply_soft_hint() -> void:
+	_tell_own(tr("FIELD_SOFT") % ControlBindings.label_of(&"crouch"))
+
+
+## Through the field: first she is still behind the last of them, then she hunts them. When she has gone and nobody is
+## hunted the farm's level takes over.
 func _field(team: Array[Player], delta: float) -> void:
+	if _is_mounting:
+		return
 	var ahead: Vector2 = field.spread(team)
 	if not field.is_on:
 		if _restarting or chase.phase == SteppeChase.Phase.HELD:
 			return
-		if ahead.y < 0.0 and ahead.x < WAVES_FROM:
+		if not _is_in_the_field:
+			_reach_the_field()
+		if ahead.y < 0.0 and ahead.x < HUNT_FROM:
 			if chase.is_on():
 				chase.tick(delta, team)
 			return
 		chase.give_her_away()
 		field.begin(team)
-	field.hunt.holds_back = is_time_for_the_farm(ahead, true)
 	field.tick(delta, team)
 	if _restarting or field.is_held:
 		return
@@ -919,9 +1013,9 @@ func _field(team: Array[Player], delta: float) -> void:
 		ChapterDirector.current.complete_chapter(1, true)
 
 
-## `ahead`: how far the first (x) and the last (y) of them are.
+## `ahead`: how far the first (x) and the last (y) of them are. Never while she has any of them under her.
 static func is_time_for_the_farm(ahead: Vector2, is_quiet: bool) -> bool:
-	return ahead.x >= CUT_LATEST or is_quiet and ahead.x >= CUT_FROM and (ahead.y >= CUT_LAST or ahead.x >= CUT_ALONE)
+	return is_quiet and ahead.x >= CUT_FROM and (ahead.y >= CUT_LAST or ahead.x >= CUT_ALONE)
 
 
 # ---- the cow ------------------------------------------------------------------------------------------
@@ -1056,10 +1150,17 @@ func _start_over(victim_peer: int, _kill_id: String) -> void:
 	_hide_cow()
 	field.stop()
 	chase.reset()
+	var back_to: Vector3 = _marks["trigger_field_enter"] if _is_in_the_field else _retry_at
 	if deaths != null:
-		deaths.revive_all(_retry_at + Vector3.UP * 0.3)
-	_level.call(&"back_to", _retry_at)
+		deaths.revive_all(back_to + Vector3.UP * 0.3)
+	_level.call(&"back_to", back_to)
 	_give_the_camera_back()
+	if _is_in_the_field:
+		_restarting = false
+		reveal.show_done()
+		_enter(Phase.FIELD)
+		_start_in_the_field()
+		return
 	_warned = false
 	_patience.waited = 0.0
 	_restarting = false

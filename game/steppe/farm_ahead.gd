@@ -21,6 +21,9 @@ const FULL: float = 340.0
 const HALF_WIDTH: float = 45.0
 const TREMBLE: float = 0.18
 
+## 0 to 1: something stands before the lights (`FieldPresence`): these glows are drawn over everything and would shine through.
+var covered: float = 0.0
+
 var _far: Array[MeshInstance3D] = []
 var _looks: Array[StandardMaterial3D] = []
 var _time: float = 0.0
@@ -57,7 +60,7 @@ func strength_for(point: Vector3) -> float:
 func _process(delta: float) -> void:
 	_time += delta
 	var camera: Camera3D = get_viewport().get_camera_3d()
-	var strength: float = strength_for(camera.global_position) if camera != null else 0.0
+	var strength: float = strength_for(camera.global_position) * (1.0 - covered) if camera != null else 0.0
 	for index: int in _far.size():
 		var mesh: MeshInstance3D = _far[index]
 		mesh.visible = strength > 0.0

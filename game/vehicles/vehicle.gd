@@ -85,6 +85,10 @@ const HELD_SECONDS: float = 0.8
 ## From this speed on `pull_handlebar` has its full effect.
 const PULL_SPEED: float = 1.5
 const HELD_TELL_SECONDS: float = 10.0
+## With the crouch key held a rider pedals softly: no faster than this (m/s), and hardly to be heard.
+const SOFT_PEDALS: float = 2.8
+## The flashlight key held for so long on a bike takes the torch into the hand.
+const TORCH_AFTER: float = 0.4
 const MSG_WAIT_FOR_TEAM: String = "MSG_WAIT_FOR_TEAM"
 
 @export var kind: Kind = Kind.BIKE
@@ -210,6 +214,8 @@ var _hold_active: bool = false
 var _hold_time: float = 0.0
 var _filler: RepairPoint
 var _corn_clock: float = 0.0
+## The rider's peer: how long the flashlight key is held on a bike (below 0: it is not).
+var _light_key_for: float = -1.0
 var _ticks: int = 0
 var _target_pose: Transform3D
 var _noise_clock: float = 0.0
@@ -270,10 +276,31 @@ func configure(vehicle_kind: Kind, needs_ignition: bool = false) -> void:
 		add_child(storage)
 
 
-## Headlights on or off (key L, the driver). The host decides and tells everybody; a client asks. A wreck has none.
+## On a bike the flashlight key is the key of every light there is: whatever burns goes out at once, lamp, torch and phone;
+## in the dark the lamp comes on. Held, it takes the torch. True when it has done it (`Flashlight`).
+func press_light_key(rider: Player) -> bool:
+	if kind != Kind.BIKE or lamp == null or driver() != rider.get_multiplayer_authority():
+		return false
+	var torch: Flashlight = rider.flashlight
+	_light_key_for = 0.0
+	if not lamp.is_lit and not torch.is_on and not rider.pocket_light.is_shining():
+		set_headlights(true)
+		return true
+	set_headlights(false)
+	if torch.is_on:
+		torch.click(false)
+	rider.pocket_light.shine(PocketLight.Kind.NONE)
+	return true
+
+
+## Headlights on or off (key L, the driver; the lamp of a bike: `press_light_key`). The host decides and tells everybody; a
+## client asks. A wreck has none.
 func set_headlights(on: bool) -> void:
-	if kind != Kind.CAR:
-		return
+	if kind == Kind.BIKE:
+		if lamp == null or lamp.is_lit == on:
+			return
+		# The hand is on the switch: its own peer does not wait for the word of the host.
+		lamp.set_lit(on and not is_wrecked)
 	if multiplayer.is_server():
 		_apply_lights.rpc(on and not is_wrecked)
 	else:
@@ -292,8 +319,10 @@ func _apply_lights(on: bool) -> void:
 	if sender != 0 and sender != 1:
 		return
 	lights_on = on
-	for lamp: SpotLight3D in _lights:
-		lamp.visible = on
+	if kind == Kind.BIKE and lamp != null:
+		lamp.set_lit(on)
+	for headlight: SpotLight3D in _lights:
+		headlight.visible = on
 	if is_inside_tree():
 		VehSfx.play_at(self, "dry_click", global_position, -6.0, 1.4, 10.0)
 
@@ -438,6 +467,12 @@ func _process(delta: float) -> void:
 		seat_hold_progress = 0.0
 		return
 	var seat_now: int = seat_of(rider.get_multiplayer_authority())
+	if _light_key_for >= 0.0:
+		_light_key_for = _light_key_for + delta if Input.is_action_pressed(Flashlight.ACTION) else -1.0
+		if _light_key_for >= TORCH_AFTER:
+			_light_key_for = -1.0
+			if not rider.flashlight.is_on:
+				rider.flashlight.toggle()
 	if _hold_active:
 		_hold_time += delta
 		var action: VehicleRules.SeatAction = _seat_action(seat_now)
@@ -648,6 +683,8 @@ func _simulate(delta: float) -> void:
 	var top: float = VehicleRules.bike_slope_top(max_speed, rise) if kind == Kind.BIKE else max_speed
 	var held: float = _held_top(steer, throttle, rider, delta)
 	top = minf(top, held)
+	if kind == Kind.BIKE and rider != null and Input.is_action_pressed(&"crouch"):
+		top = minf(top, SOFT_PEDALS)
 	# The pedals never add speed above the slope's top; what the bike already has the slope takes away (bike_on_slope).
 	speed = next_speed(speed, throttle, brake, delta, acceleration, maxf(top, absf(speed)), reverse_speed, braking, BikeTyres.ROLL_OUT if is_flat else drag)
 	if kind == Kind.BIKE:
@@ -1544,6 +1581,8 @@ func _send_everything(peer_id: int) -> void:
 		storage.send_state(peer_id)
 	if fuel != null:
 		fuel.send_state(peer_id)
+	if kind == Kind.BIKE and lamp != null and not lamp.is_lit:
+		_apply_lights.rpc_id(peer_id, false)
 	_send_state(peer_id)
 
 

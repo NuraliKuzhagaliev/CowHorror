@@ -179,9 +179,10 @@ func is_calm() -> bool:
 	return false
 
 
-## What RiversideAmbience asks: nobody is led through the corn here.
+## What RiversideAmbience asks: the last of the tall corn, on the way in from the steppe.
 func is_leading_through_corn() -> bool:
-	return false
+	var ride: FieldRide = get_node_or_null(NodePath(FieldRide.NODE_NAME)) as FieldRide
+	return ride != null and ride.is_on_the_way() and ride.is_in_tall_corn()
 
 
 func _build_slabs() -> void:
@@ -357,6 +358,8 @@ func _build_bikes() -> void:
 
 func _build_first_checkpoint() -> void:
 	var point: GatedCheckpoint = GatedCheckpoint.new()
+	# Not while she runs them past it: the story takes it as soon as they are at the fence.
+	point.arm(not story.is_in_the_field())
 	point.name = "Checkpoint0"
 	point.checkpoint_id = FarmsteadStory.FIRST_CHECKPOINT
 	point.level_index = FarmsteadStory.LEVEL_INDEX

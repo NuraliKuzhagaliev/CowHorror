@@ -51,6 +51,8 @@ class Traveller:
 	## The bike from the body, in the new level.
 	var ride_from_body: Vector3
 	var ride: Vehicle
+	## The lamp of the bike burned.
+	var is_lamp_lit: bool = true
 
 
 ## True on this peer while a level is being changed under the team: what can be built a moment later may wait.
@@ -154,6 +156,7 @@ func _traveller(player: Player, level: Node3D) -> Traveller:
 	if ride != null and ride.kind == Vehicle.Kind.BIKE and ride.driver() == player.get_multiplayer_authority():
 		one.is_riding = true
 		one.speed = ride.speed
+		one.is_lamp_lit = ride.lamp == null or ride.lamp.is_lit
 		one.ride_yaw = wrapf(ride.rotation.y + _turn, -PI, PI)
 		one.ride_from_body = _join.basis * (ride.global_position - player.global_position)
 		moving = -ride.global_basis.z * ride.speed
@@ -215,6 +218,8 @@ func _give_bikes() -> void:
 		_team[riders[index]].ride = bike
 		if bike != null:
 			bike.process_mode = Node.PROCESS_MODE_DISABLED
+			if bike.lamp != null:
+				bike.lamp.set_lit(_team[riders[index]].is_lamp_lit)
 
 
 func _process(delta: float) -> void:

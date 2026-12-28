@@ -331,6 +331,11 @@ func farm_cut() -> void:
 	await _steppe().farm_cut()
 
 
+## The hunt in the field, from the corn to the fence: `until=wise`, `loud`, `lamp`, `stands`.
+func field() -> void:
+	await _steppe().field()
+
+
 func camera_files() -> void:
 	await _steppe().files()
 

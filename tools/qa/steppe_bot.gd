@@ -50,8 +50,8 @@ func watch_the_field() -> Timer:
 			# The second copy knows only what it is shown.
 			bot.log_("FIELD seen: %.0f m; she %s %.0f ahead, %.0f beside, legs %.1f" % [me.x, ride.cow.visible, she.x - me.x, she.y, ride.cow.leg_length])
 			return
-		bot.log_("FIELD %.0f m, %.1f beside; she %.0f ahead, %.0f beside, %s %s, waves %s" % [me.x, me.y, she.x - me.x, she.y,
-			FieldHunt.State.keys()[ride.hunt.state], FieldWave.Kind.keys()[ride.hunt.wave.kind], ride.hunt.past.size()]))
+		bot.log_("FIELD %.0f m, %.1f beside; she %.0f ahead, %.0f beside, %s %.1f s, closeness %.2f" % [me.x, me.y, she.x - me.x, she.y,
+			FieldHunt.Act.keys()[ride.hunt.act], ride.hunt.clock, ride.hunt.closeness]))
 	bot.add_child(timer)
 	return timer
 
@@ -916,3 +916,89 @@ func net(s: SteppeStory) -> void:
 
 func _tyres(s: SteppeStory) -> Array:
 	return s.thorns.bikes_here().map(func(bike: Vehicle) -> String: return BikeTyres.State.keys()[bike.tyres.state])
+
+
+# ---- the hunt in the field --------------------------------------------------------------------------------------------------
+
+## From the checkpoint at the first of the corn to the fence, with real keys in the real game. `until=wise`: obeys the ear.
+## `until=loud`: full speed all the way. `until=lamp`: keeps the lamp on under her. `until=stands`: stops in the last run.
+func field() -> void:
+	var s: SteppeStory = await jump()
+	await bot.wait(3.0)
+	s.set_state({"phase": int(SteppeStory.Phase.FIELD)})
+	await bot.wait_for(func() -> bool: return s.field.is_on, 20.0, "the hunt")
+	bot.log_("IN THE SADDLE %s at %s, lamp %s" % [bot.player().vehicle != null, bot._where(), bot.player().vehicle.lamp.is_lit if bot.player().vehicle != null else "-"])
+	bot.shot("saddle")
+	var watch: Timer = watch_the_field()
+	var fell: Array[bool] = [false]
+	var deaths: int = 0
+	var began: int = Time.get_ticks_msec()
+	var act: int = -1
+	var longest: float = 0.0
+	while Time.get_ticks_msec() - began < 240000:
+		await bot.get_tree().physics_frame
+		longest = maxf(longest, Performance.get_monitor(Performance.TIME_PROCESS))
+		var me: Player = bot.player()
+		var ride: FieldRide = bot.level().get_node_or_null(NodePath(FieldRide.NODE_NAME)) as FieldRide if bot.level() != null else null
+		if me == null or ride == null:
+			continue
+		if int(ride.act) != act:
+			act = int(ride.act)
+			bot.log_("ACT %s at %.0f m, she %s, worst process %.1f ms" % [FieldHunt.Act.keys()[act], ride.route.project(me.global_position).x, ride.cow.visible, longest * 1000.0])
+			longest = 0.0
+			bot.shot("act_%s" % str(FieldHunt.Act.keys()[act]).to_lower())
+		if me.is_dead:
+			deaths += 1
+			bot.release_all()
+			bot.log_("DEAD at %s" % bot._where())
+			bot.shot("dead")
+			await bot.wait_for(func() -> bool: return bot.player() != null and not bot.player().is_dead, 40.0, "up again")
+			await bot.wait(2.0)
+			bot.log_("AGAIN at %s, in the saddle %s, story %s, rides %s" % [bot._where(), bot.player().vehicle != null, bot.story().get_script().get_global_name(),
+				(bot.level().get_node(NodePath(FieldRide.NODE_NAME)) as FieldRide).is_on])
+			bot.shot("again")
+			if deaths >= 2:
+				break
+			continue
+		if me.vehicle == null:
+			if bot.story() is FarmsteadStory and not ride.is_on:
+				fell[0] = true
+				break
+			continue
+		_ride_the_field(ride, me)
+	bot.release_all()
+	bot.log_("FIELD END: at the fence %s, deaths %d, %.0f s, heard %s" % [fell[0], deaths, (Time.get_ticks_msec() - began) / 1000.0,
+		(bot.story().get(&"narrator") as StoryNarrator).heard])
+	for index: int in 14:
+		var cow: N1Zorka = (bot.level().get(&"hunters") as FarmHunters).cow if bot.story() is FarmsteadStory else null
+		if cow != null and bot.player() != null:
+			bot.log_("FENCE she %s, %.1f m off, legs %.1f" % [cow.visible, cow.global_position.distance_to(bot.player().global_position), cow.leg_length])
+			bot.look_at_point(cow.global_position + Vector3.UP * 4.0)
+		bot.shot("fence_%02d" % index)
+		await bot.wait(0.7)
+	watch.queue_free()
+
+
+func _ride_the_field(ride: FieldRide, me: Player) -> void:
+	var bike: Vehicle = me.vehicle
+	var place: Vector2 = ride.route.project(bike.global_position)
+	var act: FieldHunt.Act = ride.act
+	var must_stand: bool = act in [FieldHunt.Act.RING, FieldHunt.Act.OVER, FieldHunt.Act.WHISTLE] or bot.until == "stands" and act == FieldHunt.Act.CHASE
+	if bot.until == "loud" and not act in [FieldHunt.Act.CHASE]:
+		must_stand = false
+	if must_stand:
+		bot.key(&"move_forward", false)
+		bot.key(&"move_left", false)
+		bot.key(&"move_right", false)
+		bot.key(&"jump", bike.speed > 0.1)
+		if bike.lamp.is_lit and bot.until != "lamp" and Engine.get_physics_frames() % 30 == 0:
+			bot.tap(&"flashlight")
+		return
+	bot.key(&"jump", false)
+	var aside: float = 0.0
+	if act == FieldHunt.Act.CHASE and ride.presence._crack_age >= 0.35:
+		var mark: Vector2 = ride.route.project(ride.presence._crack.global_position)
+		aside = place.y - signf(mark.y - place.y) * 2.0
+	var goal: Vector3 = ride.route.at(Vector2(place.x + 6.0, aside))
+	bot._steer(me, (goal - bike.global_position) * Vector3(1.0, 0.0, 1.0), false, 0.0)
+	bot.key(&"crouch", bot.until != "loud" and act in [FieldHunt.Act.LISTEN, FieldHunt.Act.HUSH, FieldHunt.Act.GOES, FieldHunt.Act.GATE])

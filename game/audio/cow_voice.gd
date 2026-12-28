@@ -136,7 +136,7 @@ func _physics_process(delta: float) -> void:
 
 ## Host: one step of her voice (called by the physics step; tests call it).
 func advance(delta: float) -> void:
-	var next: Layer = _layer_now()
+	var next: Layer = _layer_now() if not _cow.is_hushed else Layer.SILENT
 	if next != layer:
 		layer = next
 		if layer != Layer.SILENT:
@@ -227,6 +227,11 @@ func _say(set_name: StringName, file: String, pitch: float, at: Vector3) -> void
 	speaker.play()
 
 
+## This peer: whatever comes out of her mouth breaks off in the middle.
+func cut_off() -> void:
+	_mouth.stop()
+
+
 func _process(delta: float) -> void:
 	_pace_clock += delta
 	if _pace_clock < PACE_SECONDS:
@@ -238,7 +243,7 @@ func _process(delta: float) -> void:
 	if pace > PACE_LIMIT:
 		pace = 0.0
 	_pace_clock = 0.0
-	if not _cow.visible or pace > GALLOP or pace <= 0.0:
+	if not _cow.visible or _cow.is_hushed or pace > GALLOP or pace <= 0.0:
 		return
 	_walked += moved
 	if _walked >= STEP_METRES:

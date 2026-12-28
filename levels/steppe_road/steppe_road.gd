@@ -74,9 +74,9 @@ func insect_share() -> float:
 	return story.swarm.insect_share() if story.swarm != null else 1.0
 
 
-## True while the team is led through the corn (the riverside level's rider guide; not used here).
+## True while the player at this machine rides between tall stalks: their rustle is heard (RiversideAmbience).
 func is_leading_through_corn() -> bool:
-	return false
+	return story != null and story.field != null and story.field.is_in_tall_corn()
 
 
 ## Every peer: the screen goes black with a line on it, and comes back unless `stays`.

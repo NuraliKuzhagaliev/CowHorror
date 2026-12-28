@@ -66,6 +66,19 @@ static func bend(at: Vector3, reach: float) -> void:
 		_cache[key].set_shader_parameter(&"pushed_by", Vector4(at.x, at.y, at.z, reach))
 
 
+## The way something big has just come through the plants: they lie down along it and their tops still shudder. Up to
+## WAKES places, each x and z in the world, how much is left of it (0 to 1) and its reach (metres). This peer only.
+const WAKES: int = 6
+
+
+static func wake(places: Array[Vector4]) -> void:
+	var all: PackedVector4Array = PackedVector4Array(places.slice(0, WAKES))
+	all.resize(WAKES)
+	for key: String in _cache:
+		_cache[key].set_shader_parameter(&"wake", all)
+		_cache[key].set_shader_parameter(&"has_wake", not places.is_empty())
+
+
 static func _material_for(source: StandardMaterial3D, lean: float, fade: Vector2) -> ShaderMaterial:
 	var key: String = "%d_%s" % [source.get_instance_id(), fade]
 	if _cache.has(key) and is_instance_valid(_cache[key]):

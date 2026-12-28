@@ -11,6 +11,8 @@ const FARM_PARTS: Array[FarmsteadRules.Step] = [
 const STEPPE_ROAD: Vector3 = Vector3(-300.0, 6.4, 1.6)
 const STEPPE_WAIT: Vector3 = Vector3(171.0, 7.1, -4.4)
 const STEPPE_TREE: Vector3 = Vector3(179.0, 6.8, 16.5)
+## And trigger_field_enter, the first of the corn.
+const STEPPE_CORN: Vector3 = Vector3(293.1, 1.6, 41.6)
 
 
 static func all() -> Array[Dictionary]:
@@ -41,6 +43,7 @@ static func _steppe() -> Array[Dictionary]:
 		_save("cp1_3", 1, level, SteppeStory.Phase.MENDED, STEPPE_WAIT),
 		_save("cp1_4", 1, level, SteppeStory.Phase.AFTER, STEPPE_TREE),
 		_save("cp1_5", 1, level, SteppeStory.Phase.REVEAL, STEPPE_WAIT),
+		_save(SteppeStory.FIELD_CHECKPOINT, 1, level, SteppeStory.Phase.FIELD, STEPPE_CORN),
 	]
 
 
