@@ -27,9 +27,6 @@ const CHANGE: float = 1.6
 
 ## How dusty the open air of this level is; a level may raise it.
 var open_air: float = OPEN_AIR
-## Asked for the place the eye is in (a world point), when the level knows its rooms: how dusty it is, below 0 = open air.
-var dust_at: Callable = Callable()
-
 var _look: ShaderMaterial
 var _at: PackedVector4Array = []
 var _to: PackedVector4Array = []
@@ -130,7 +127,7 @@ func _process(delta: float) -> void:
 	if _look_clock <= 0.0:
 		_look_clock = LOOK_EVERY
 		_near_lamps = nearest_lamps(eye)
-	var room: float = dust_at.call(eye) if dust_at.is_valid() else -1.0
+	var room: float = RoomLight.current.dust_at(eye) if RoomLight.current != null else -1.0
 	_dustiness = move_toward(_dustiness, room if room >= 0.0 else open_air, CHANGE * delta)
 	for index: int in FALLS:
 		if _falls[index].w >= 0.0:

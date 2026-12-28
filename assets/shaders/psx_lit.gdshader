@@ -11,6 +11,8 @@ render_mode specular_disabled;
 // also capped to a pixel or a few of the low-res picture, so a long polygon wobbles a little
 // instead of stretching.
 
+#include "res://assets/shaders/room_light.gdshaderinc"
+
 // Snap grid in screen cells (0 = off) and how much of the snap is applied (0..1).
 global uniform vec2 psx_snap_grid;
 global uniform float psx_jitter_strength;
@@ -34,6 +36,7 @@ uniform float affine_scale : hint_range(0.0, 1.0) = 1.0;
 
 varying vec2 uv_affine;
 varying float clip_w;
+varying float room_number;
 
 void vertex() {
 	vec4 clip = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
@@ -81,4 +84,18 @@ void fragment() {
 	}
 	ALBEDO = colour;
 	ROUGHNESS = roughness;
+	vec2 room = room_before(VERTEX, NORMAL, INV_VIEW_MATRIX);
+	AO = room.x;
+	AO_LIGHT_AFFECT = 0.0;
+	room_number = room.y;
+}
+
+// Plain Lambert. A lamp that hangs in a room lights nothing outside its walls, shadows or not: which room is its own it
+// tells by its highlight, which this look has no use for (RoomLight.mark; the shader gets twice that number).
+void light() {
+	float only = floor(SPECULAR_AMOUNT * 50.0 + 0.5);
+	bool is_kept_out = only >= 1.0 && only <= 24.0 && abs(only - room_number) > 0.5;
+	if (!is_kept_out) {
+		DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
+	}
 }

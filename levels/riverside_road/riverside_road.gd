@@ -124,6 +124,8 @@ func _ready() -> void:
 	collapse.way_back_gone.connect(func() -> void: spawn_point = RiversideKit.to_world(BridgeCollapse.HILL_FOOT) + Vector3.UP * 0.4)
 	# The bed of sound (every peer) and the far sounds in the dark (the host picks them).
 	RiversideAmbience.create(self)
+	RoomLight.create(self, far, RoomPlans.station())
+	LampShadows.create(self)
 	AirDust.create(self)
 	DreadDirector.create(self, story)
 	MapBounds.add_to(self, preload("res://levels/riverside_road/bounds.tres"))

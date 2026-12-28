@@ -68,7 +68,7 @@ static func light_at(look: Dictionary, at: Vector2, noise: FastNoiseLite) -> flo
 	var bright: float = exp(-pow(far / core, 2.0))
 	# The pool is a little uneven, as a cheap mirror makes it.
 	var uneven: float = 1.0 + 0.16 * noise.get_noise_2d(cos(angle) * 2.2 + far * 3.0, sin(angle) * 2.2)
-	bright = maxf(bright, float(look["pool"]) * (1.0 - smoothstep(0.35, 0.86, far)) * uneven)
+	bright = maxf(bright, float(look["pool"]) * (1.0 - smoothstep(0.24, 0.88, far)) * uneven)
 	for ring: float in look["rings"]:
 		var broken: float = clampf(0.62 + 0.9 * noise.get_noise_2d(cos(angle) * 3.1 + ring * 9.0, sin(angle) * 3.1), 0.05, 1.0)
 		bright += float(look["ring"]) * exp(-pow((far - ring) / 0.045, 2.0)) * broken

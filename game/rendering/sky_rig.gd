@@ -109,7 +109,7 @@ static func looks(which: Kind) -> Look:
 		Kind.ECLIPSE:
 			return Look.new("sky_6_dream_eclipse", Vector3.ZERO, [Color("ff5a48"), 0.26, 30.0], [Color("401820"), 1.2, 0.55],
 				[Color("180408"), Vector4(6.0, 180.0, 0.7, 0.97), Vector2(0.35, 0.0)], Vector2(0.95, 0.4))
-	return Look.new("sky_3_night_clouds", Vector3(0.0, 1.0, 1.0), [Color("8f9ac8"), MOON_ENERGY * 0.6, 36.0], [Color("30365a"), 1.18, 0.55],
+	return Look.new("sky_3_night_clouds", Vector3(0.0, 1.0, 1.0), [Color("8f9ac8"), MOON_ENERGY * 0.6, 36.0], [Color("30365a"), 1.5, 0.55],
 		[Color("14162a"), Vector4(6.0, 170.0, 0.7, 0.97), Vector2(0.48, 0.12)], Vector2(0.9, 0.5))
 
 

@@ -37,6 +37,7 @@ const FARM: Dictionary[String, Array] = {
 	"18_cowshed": [Vector3(38.0, 1.6, -9.0), Vector3(38.0, 1.4, -34.0), true],
 	"19_basement": [Vector3(85.0, -1.4, -88.0), Vector3(82.0, -2.0, -96.0), true],
 	"20_tunnel_dark": [Vector3(30.0, -1.6, -57.0), Vector3(26.8, -1.8, -58.4), false],
+	"17_upstairs_dark": [Vector3(66.6, 5.1, -33.6), Vector3(63.2, 4.6, -42.0), false],
 	"21_yard_torch": [Vector3(76.0, 1.65, -20.0), Vector3(62.0, 1.2, -38.0), true],
 }
 

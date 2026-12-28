@@ -166,6 +166,8 @@ func _ready() -> void:
 	StartKit.place(self, spawn_point + Vector3(2.0, 0.0, -1.0), CHAPTER)
 	CutscenePlayer.ensure(self)
 	RiversideAmbience.create(self)
+	RoomLight.create(self, farm, RoomPlans.farm())
+	LampShadows.create(self)
 	AirDust.create(self)
 	DreadDirector.create(self, story)
 	add_child(RoomReverb.new())

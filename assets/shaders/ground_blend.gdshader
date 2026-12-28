@@ -2,6 +2,8 @@ shader_type spatial;
 // Overlays of the ground (sand, soil, trampled grass): a dithered edge in whole texels instead of a see-through film.
 render_mode cull_back, diffuse_lambert, specular_disabled;
 
+#include "res://assets/shaders/room_light.gdshaderinc"
+
 uniform sampler2D albedo_tex : source_color, filter_nearest_mipmap, repeat_enable;
 uniform float texels = 128.0;
 uniform float blob_size = 1.1;
@@ -32,4 +34,6 @@ void fragment() {
 	if (COLOR.a <= th) { discard; }
 	ALBEDO = texture(albedo_tex, UV).rgb;
 	ROUGHNESS = 1.0;
+	AO = room_before(VERTEX, NORMAL, INV_VIEW_MATRIX).x;
+	AO_LIGHT_AFFECT = 0.0;
 }

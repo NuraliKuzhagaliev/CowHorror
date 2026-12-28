@@ -123,21 +123,31 @@ static func table(of_rooms: Array[Room]) -> Image:
 		var middle: Vector3 = room.box.get_center()
 		image.set_pixel(0, index, Color(middle.x, middle.z, room.box.size.x * 0.5, room.box.size.z * 0.5))
 		image.set_pixel(1, index, Color(cos(room.yaw), sin(room.yaw), room.box.position.y, room.box.end.y))
-		image.set_pixel(2, index, Color(room.share, float(index + 1), 0.0, 0.0))
+		image.set_pixel(2, index, Color(room.share, float(_number(of_rooms, index)), 0.0, 0.0))
 	return image
 
 
-## The number of the room a point is in (its place in `rooms` and one more), 0 in the open.
+## The number of a room is the place of the first box of its name, and one more.
+static func _number(of_rooms: Array[Room], index: int) -> int:
+	for first: int in index:
+		if of_rooms[first].called == of_rooms[index].called:
+			return first + 1
+	return index + 1
+
+
+## The number of the room a point is in, 0 in the open.
 func number_at(point: Vector3) -> int:
 	for index: int in rooms.size():
 		if rooms[index].depth(point) > 0.0:
-			return index + 1
+			return _number(rooms, index)
 	return 0
 
 
 func room_at(point: Vector3) -> Room:
-	var number: int = number_at(point)
-	return rooms[number - 1] if number > 0 else null
+	for room: Room in rooms:
+		if room.depth(point) > 0.0:
+			return room
+	return null
 
 
 ## The share of the light of the open air on a face here, as the shader reckons it.
