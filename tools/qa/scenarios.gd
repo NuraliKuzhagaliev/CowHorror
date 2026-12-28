@@ -2625,6 +2625,9 @@ func net_bump() -> void:
 func hands() -> void:
 	await _farm_begin()
 	_blind_farmer()
+	# Not the arrival with the cow behind: the quiet search of the farm.
+	(bot.story() as FarmsteadStory)._begin_search(FarmHunters.REST_AT)
+	await bot.wait(1.0)
 	var me: Player = bot.player()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	var torch: WorldItem = bot.level().find_child("TorchHallSofa", true, false) as WorldItem
@@ -2658,12 +2661,14 @@ func hands() -> void:
 	bot.look_at_point(me.global_position + Vector3(0.0, 1.5, -4.0))
 	await bot.wait(0.3)
 	bot.shot("both_hands")
-	await bot.tap(&"throw_item")
+	await _act(&"throw_item")
 	await bot.wait(0.45)
 	bot.shot("eats")
 	await bot.wait(1.2)
 	_check("eaten", bar.state == WorldItem.State.CONSUMED)
 	var can: WorldItem = await _give("soda", 0.9)
+	can.global_position = bar.home + Vector3.UP * 0.15
+	await bot.wait(0.5)
 	bot.look_at_point(can.global_position)
 	await bot.wait(0.5)
 	await bot.tap(&"interact")
@@ -2671,7 +2676,7 @@ func hands() -> void:
 	if me.inspect.is_open():
 		await bot.tap(&"interact")
 	await bot.wait(0.4)
-	await bot.tap(&"drop_item")
+	await _act(&"drop_item")
 	await bot.wait(0.1)
 	bot.shot("puts_down")
 	await bot.wait(0.8)
@@ -2685,6 +2690,16 @@ func hands() -> void:
 	await bot.wait(0.3)
 	_check("held_puts_away", not me.flashlight.is_out and me.animator.light_amount(me.flashlight.kind()) == 0.0)
 	bot.shot("empty_hands")
+
+
+## An action that has no key in the bot's list, pressed for a moment.
+func _act(action: StringName) -> void:
+	for down: bool in [true, false]:
+		var event: InputEventAction = InputEventAction.new()
+		event.action = action
+		event.pressed = down
+		Input.parse_input_event(event)
+		await bot.wait(0.08)
 
 
 ## Stands at `aside` of a thing, looks at it, presses E; pictures of the hand on its way.

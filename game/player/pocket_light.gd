@@ -89,8 +89,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var memory: PhoneMemory = PhoneMemory.of(player.character)
 	if not finds_network(player):
-		player.show_message(MSG_NO_SIGNAL)
-	elif not memory.is_explained:
+		if not memory.knows_no_signal:
+			memory.knows_no_signal = true
+			player.show_message(MSG_NO_SIGNAL)
+		return
+	memory.knows_no_signal = false
+	if not memory.is_explained:
 		memory.is_explained = true
 		player.show_message("PHONE_HOW")
 

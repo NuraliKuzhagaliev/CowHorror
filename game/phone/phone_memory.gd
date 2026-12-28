@@ -21,6 +21,8 @@ var calls: Array[PhoneMessage] = []
 var snake_best: int = 0
 ## They were told which keys drive it.
 var is_explained: bool = false
+## They were told that there is no network here (the bars on the screen say it from then on).
+var knows_no_signal: bool = false
 var key_tones: bool = true
 var tone: int = 0
 var wallpaper: int = 0
