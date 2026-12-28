@@ -104,20 +104,23 @@ func test_kept_down_the_leaf_comes_slowly_stays_where_it_is_left_and_nobody_hear
 	assert_almost_eq(_off(), 100.0, 0.5, "a tap swings it the rest of the way")
 
 
-func test_stepping_back_draws_it_shut_without_a_sound_and_the_feet_stand() -> void:
-	Input.action_press(&"interact")
-	await wait_physics_frames(50)
-	assert_gt(_off(), 10.0)
+func test_the_feet_go_along_and_stepping_back_draws_it_shut_without_a_sound() -> void:
 	var at: Vector3 = _player.global_position
-	Input.action_press(&"move_back")
+	Input.action_press(&"interact")
 	await wait_physics_frames(60)
+	assert_gt(_off(), 10.0)
+	assert_gt(at.z - _player.global_position.z, 0.15, "in with the door")
+	var handle: Node3D = _door.find_child("HandleFront", true, false) as Node3D
+	assert_lt(Vector2(handle.global_position.x - _player.global_position.x, handle.global_position.z - _player.global_position.z).length(), 0.95, "the hand stays on it")
+	Input.action_press(&"move_back")
+	await wait_physics_frames(90)
 	assert_almost_eq(_off(), 0.0, 0.01)
 	assert_false(_door.is_open)
-	assert_lt(_player.global_position.distance_to(at), 0.1)
+	assert_lt(_player.global_position.distance_to(at), 0.2, "and back out of it")
 	assert_lt(_loudest(), 2.0)
 	Input.action_release(&"interact")
 	await wait_physics_frames(3)
-	assert_eq(_player.door_pace, 1.0)
+	assert_false(_player.door_step.is_finite(), "the feet are free")
 
 
 func test_held_through_the_tight_place_it_cries_there_every_time() -> void:

@@ -97,8 +97,8 @@ var character: int = 0
 var input_locked: bool = false
 ## A scene holds the player where they stand: no step, no jump, nothing used, but they look round freely (BridgeIntro).
 var feet_locked: bool = false
-## A hand on a door that is eased open slows the feet to this share.
-var door_pace: float = 1.0
+## A hand on a door that is eased open has the feet too: they go along with the handle (world, metres a second). INF: free.
+var door_step: Vector3 = Vector3.INF
 ## Caught: a spectator now, without a body that others can see or bump into.
 var is_dead: bool = false
 ## The vehicle this player sits in, and the seat, or null. Only the owner's peer sets them.
@@ -714,6 +714,8 @@ func _wants_to_sprint(input: Vector2) -> bool:
 
 
 func _target_velocity(input: Vector2) -> Vector3:
+	if door_step.is_finite():
+		return door_step
 	if is_sprinting:
 		var direction: Vector3 = Vector3(input.x, 0.0, input.y).normalized()
 		return global_basis * direction * sprint_speed * inventory.speed_factor() * _stamina.haste_factor()
@@ -724,7 +726,6 @@ func _target_velocity(input: Vector2) -> Vector3:
 		speed *= BikePush.PACE
 	elif pocket_light.is_reading:
 		speed *= READING_PACE
-	speed *= door_pace
 	return global_basis * local * speed * inventory.speed_factor() * _stamina.haste_factor()
 
 

@@ -12,6 +12,8 @@ const EASED_FROM: float = 1.0
 
 var _level: Node3D
 var _player: Player
+## What the eyes turn to in the second half of the film.
+var _looks_after: Vector3 = Vector3.INF
 
 
 func _ready() -> void:
@@ -117,6 +119,7 @@ func _stage(called: String) -> Array:
 		him.set_physics_process(false)
 		him.rotation.y = atan2(out.x, out.z)
 		var stand: Vector3 = door.global_transform * Vector3(0.62, 0.0, 0.0) + out * 0.8
+		_looks_after = him.global_position + Vector3.UP * 1.5
 		print("DOOR cries at ", rad_to_deg(door.easing.cry_at()), " he is at ", him.global_position, " free ", door.easing.is_held())
 		return [Vector3(stand.x, _floor_under(stand + Vector3.UP), stand.z), grip, 1.9, 2.4]
 	if called.begins_with("hide_"):
@@ -212,6 +215,10 @@ func _film(path: String, called: String) -> void:
 	for frame: int in every * PAIRS:
 		if frame == maxi(roundi(float(plan[2]) * 30.0), 2):
 			_key(false)
+		if _looks_after.is_finite() and frame > every * PAIRS / 3:
+			var way: Vector3 = _looks_after - own.global_position
+			_player.rotation.y = lerp_angle(_player.rotation.y, atan2(-way.x, -way.z), 0.12)
+			_player.set_pitch(lerpf(_player.get_pitch(), atan2(way.y, Vector2(way.x, way.z).length()), 0.12))
 		if frame % every == every / 2:
 			var at: int = frame / every
 			for view: int in 2:

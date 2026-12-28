@@ -30,9 +30,12 @@ const OFF_THE_WALL: float = 0.35
 const WORK_EVERY: float = 0.4
 
 ## What can be eased (an old door) is swung when the button is let go before this, and comes slowly from the moment the
-## hand is there; the feet go along at this share of their pace. The pad trembles this much when the door does.
+## hand is there; the feet go along so that the handle stays this near to the body (metres, flat), so quickly for each
+## metre it is further, and no faster than this. The pad trembles this much when the door does.
 const TAPPED_WITHIN: float = 0.3
-const DOOR_PACE: float = 0.3
+const HANDLE_NEAR: float = 0.78
+const GOES_ALONG: float = 8.0
+const GOES_ALONG_MOST: float = 0.8
 const TREMBLE_PAD: float = 0.3
 const TREMBLE_EVERY: float = 0.1
 
@@ -79,7 +82,7 @@ func _physics_process(delta: float) -> void:
 		or NotebookPanel.blocks_interaction() or (player.inspect != null and player.inspect.blocks_interaction())
 	)
 	var found: Interactable = null if blocked else _find_interactable()
-	if _door_use != null or player.door_pace < 1.0:
+	if _door_use != null or player.door_step.is_finite():
 		found = _work_the_door(found, blocked, delta)
 	if found != _holding and not blocked and is_instance_valid(_holding) and _aside_for < LOOK_ASIDE and Input.is_action_pressed(&"interact"):
 		_aside_for += delta
@@ -190,8 +193,7 @@ func _work_the_door(found: Interactable, blocked: bool, delta: float) -> Interac
 		return target
 	var feet: float = Input.get_axis(&"move_forward", &"move_back")
 	var way: int = DoorEase.Way.DRAW if feet > 0.5 else (DoorEase.Way.PUSH if feet < -0.5 else DoorEase.Way.ON)
-	# Drawing it to oneself one stands; pushing it one goes along.
-	player.door_pace = 0.0 if way == DoorEase.Way.DRAW else DOOR_PACE
+	player.door_step = _step_with_the_handle(way == DoorEase.Way.DRAW)
 	if way != _door_way:
 		_door_way = way
 		_set_ease(target, way)
@@ -206,13 +208,22 @@ func _work_the_door(found: Interactable, blocked: bool, delta: float) -> Interac
 	return target
 
 
+## The leaf takes the body along, so that the hand stays on it: in with the door, and back out when it is drawn to.
+func _step_with_the_handle(draws: bool) -> Vector3:
+	if not is_instance_valid(_door_grip):
+		return Vector3.ZERO
+	var way: Vector3 = (_door_grip.global_position - player.global_position) * Vector3(1.0, 0.0, 1.0)
+	var pace: float = clampf((way.length() - HANDLE_NEAR) * GOES_ALONG, -GOES_ALONG_MOST if draws else 0.0, GOES_ALONG_MOST)
+	return way.normalized() * pace
+
+
 func _leave_the_door() -> void:
 	if _door_way != DoorEase.Way.LET_GO and is_instance_valid(_door_use):
 		_set_ease(_door_use, DoorEase.Way.LET_GO)
 	_door_way = DoorEase.Way.LET_GO
 	_door_use = null
 	_door_grip = null
-	player.door_pace = 1.0
+	player.door_step = Vector3.INF
 
 
 func _set_ease(target: Interactable, way: int) -> void:
