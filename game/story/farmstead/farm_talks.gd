@@ -17,8 +17,15 @@ const ARMAN_SEEN: Array = [["*", "FST_ARMAN_SEE", 0.6], ["2:DAN?", "FST_ARMAN_GE
 const ARMAN_BLANKET: Array = [["KIR>TIM", "FST_ARMAN_BLANKET", 5.0]]
 const ARMAN_LATE: Array = [["TIM>*", "FST_ARMAN_LATE", 1.6]]
 
+# The tag on the wrist, by the one who wakes; the board in the barn, by whoever reads it, then on a second look.
+const TAG_FIRST: Array = [["*", "FST_TAG_1", 2.9]]
+const TAG_RED: Array = [["*", "FST_TAG_2", 2.9]]
+const BOARD: Array = [["*", "FST_BOARD_1"], ["KIR>DAN>TIM", "FST_BOARD_2", 0.4], ["ALI>TIM", "FST_BOARD_3", 0.7]]
+const BOARD_AGAIN: Array = [["TIM>*", "FST_BOARD_0417"]]
+const BOARD_TAGGED: Array = [["*", "FST_BOARD_US"]]
+
 const WHISPER: Array[String] = [
-	"FST_DOWN", "FST_CLINK", "FST_SACK_5", "FST_ARMAN_SEE", "FST_ARMAN_BLANKET", "FST_ARMAN_LATE", "FST_TAG_1", "FST_TAG_2", "FST_KEY_BELT",
+	"FST_DOWN", "FST_CLINK", "FST_SACK_5", "FST_ARMAN_SEE", "FST_ARMAN_BLANKET", "FST_ARMAN_LATE", "FST_TAG_1", "FST_TAG_2", "FST_KEY_BELT", "FST_BOARD_US",
 	"FST_COUNTS", "FST_NOT_HIM",
 ]
 const PANIC: Array[String] = ["FST_SACK_HOPE"]

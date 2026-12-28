@@ -42,6 +42,8 @@ const HE_COMES_ROUND: float = 9.0
 const HE_IS_NEAREST: float = 31.0
 ## The sack is heard to clink from so far.
 const CLINK_WITHIN: float = 36.0
+## What a red tag means is told so long after somebody woke with one.
+const RED_TOLD_AFTER: float = 5.5
 ## Dropped, it lies this far behind him on his way.
 const DROPPED_BEHIND: float = 0.8
 const CRANK_PULLS: float = 60.0
@@ -91,6 +93,9 @@ var _talk: Conversation
 var _talk_at: Vector3 = Vector3.INF
 ## Host: the talks of the yard and of the meeting that have been said.
 var _said: Dictionary[StringName, bool] = {}
+## Host: the colour of the tag each has woken to already; how often the board was read.
+var _tags_seen: Dictionary[int, int] = {}
+var _board_reads: int = 0
 var _look_in: float = 0.0
 var _looked: float = 0.0
 var _all_in: float = 0.0
@@ -123,7 +128,7 @@ func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> v
 	var fence: WalkBikeZone = level.find_child("GapWalkBikes", true, false) as WalkBikeZone
 	if fence != null:
 		fence.thrown_off.connect(_on_thrown_off)
-	_hunters.farmer.is_out_of_play = _cages.is_held
+	_hunters.farmer.is_out_of_play = _cages.is_spared
 	_hunters.corn_warned.connect(_on_corn)
 	_cages.locked_in.connect(_on_locked_in)
 	_cages.woke.connect(_on_woke)
@@ -131,6 +136,7 @@ func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> v
 	_walk.laid_down.connect(func() -> void: _sack.lay(FarmSack.PLACE, FarmSack.PLACE_YAW))
 	_sack = parts["sack"] as FarmSack
 	_sack.opened.connect(_on_sack_opened)
+	(parts["board"] as HerdBoard).read.connect(_on_board_read)
 	_arman = parts["arman"] as ArmanRemains
 	_arman.seen.connect(func(player: Player) -> void: say(FarmTalks.ARMAN_SEEN, _arman.global_position, player.get_multiplayer_authority()))
 	(parts["heads"] as CarcassHeads).mooed.connect(_on_moo)
@@ -485,6 +491,32 @@ func _on_locked_in(player: Player) -> void:
 
 func _on_woke(player: Player) -> void:
 	player.show_message("F2_MSG_CAGE_WAIT" if _cages.is_anybody_free() else "F2_MSG_CAGE")
+	_wonder_at_the_tag(player)
+
+
+## Host: whoever wakes with a tag they have not seen yet looks at it (`EarTag` lifts their wrist) and says so.
+func _wonder_at_the_tag(player: Player) -> void:
+	var peer: int = player.get_multiplayer_authority()
+	var colour: EarTag.Colour = _cages.tag_of(peer)
+	if colour <= int(_tags_seen.get(peer, 0)):
+		return
+	_tags_seen[peer] = colour
+	if _talk.is_over():
+		say(FarmTalks.TAG_RED if colour == EarTag.Colour.RED else FarmTalks.TAG_FIRST, player.global_position, peer)
+	if colour == EarTag.Colour.RED:
+		get_tree().create_timer(RED_TOLD_AFTER, false).timeout.connect(func() -> void:
+			if is_instance_valid(player) and _cages.tag_of(peer) == EarTag.Colour.RED:
+				player.show_message("FST_MSG_TAG_RED"))
+
+
+## Host: whoever reads it says what it is; somebody with a tag on their own wrist finds their nail empty.
+func _on_board_read(player: Player) -> void:
+	_board_reads += 1
+	var beats: Array = FarmTalks.BOARD if _board_reads == 1 else FarmTalks.BOARD_AGAIN
+	if _board_reads > 2:
+		beats = FarmTalks.BOARD_TAGGED if _cages.tag_of(player.get_multiplayer_authority()) != EarTag.Colour.NONE else FarmTalks.BOARD_AGAIN
+	if _talk.is_over() or _board_reads == 1:
+		say(beats, player.global_position, player.get_multiplayer_authority())
 
 
 func _on_moo(at: Vector3) -> void:
@@ -596,6 +628,8 @@ func set_state(state: Dictionary) -> void:
 	_arman.was_seen = body_found or str(state.get("arman_seen", false)) == "true"
 	_talk.stop()
 	_said.clear()
+	for peer: int in _tags_seen:
+		_tags_seen[peer] = EarTag.Colour.YELLOW
 	hints.reset()
 	_is_finished = false
 	_finale.reset()

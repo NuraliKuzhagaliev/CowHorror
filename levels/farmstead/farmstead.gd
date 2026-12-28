@@ -93,6 +93,8 @@ var narrator: StoryNarrator
 var pickup: FarmPickup
 var hunters: FarmHunters
 var cages: FarmCages
+## His fourteen numbers, on the wall across from the cages.
+var board: HerdBoard
 ## Wardrobes, drawers, lids and fridges.
 var furniture: Openables
 var carry: FarmCarry
@@ -144,6 +146,7 @@ func _ready() -> void:
 	_build_body_of_the_friend()
 	hunters = FarmHunters.create(self, farm, FarmPickup.AT)
 	cages = FarmCages.create(self, farm)
+	board = HerdBoard.create(self, farm, cages)
 	carry = FarmCarry.create(self, hunters.farmer, cages)
 	hunters.farmer.throat.watch_lamps(farm)
 	heads = CarcassHeads.create(self, farm)
@@ -162,7 +165,7 @@ func _ready() -> void:
 	add_child(story)
 	story.setup(self, narrator, {
 		"pickup": pickup, "hunters": hunters, "cages": cages, "carry": carry, "walk": walk, "heads": heads, "crows": crows, "gate": gate,
-		"garage_gate": garage_gate, "finale": finale, "sack": sack, "arman": arman,
+		"garage_gate": garage_gate, "finale": finale, "sack": sack, "arman": arman, "board": board,
 	})
 	under = FarmUnderground.create(self, farm, story, {"pickup": pickup, "hunters": hunters, "cages": cages, "carry": carry})
 	_build_first_checkpoint()

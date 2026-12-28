@@ -210,3 +210,59 @@ func _case_arman() -> void:
 	await _shoot("over_the_trough")
 	_watch(chest + Vector3(-1.2, 1.5, 0.9), chest + Vector3(-0.2, 0.0, 0.0), 60.0)
 	await _shoot("above")
+
+
+## The wrist on waking, yellow and red; the tag beside the flashlight; a friend's red one; the board from the cage and near.
+func _case_tag() -> void:
+	var cages: FarmCages = _level.get(&"cages") as FarmCages
+	cages.dreams.set_physics_process(false)
+	var bed: Vector3 = cages.bed(0)
+	for colour: EarTag.Colour in [EarTag.Colour.YELLOW, EarTag.Colour.RED]:
+		_player.global_position = bed
+		_player.rotation.y = PI
+		_player.reset_physics_interpolation()
+		cages.catches[1] = int(colour)
+		_player.set_asleep(true)
+		cages.shut_in(1, 0)
+		cages.dreams._leave_dream()
+		await _wait(30)
+		cages.dreams._apply_reset()
+		_player.camera().make_current()
+		for pause: float in [1.2, 0.5, 0.5, 0.8, 1.0, 1.0]:
+			await _seconds(pause)
+			await _shoot(EarTag.Colour.keys()[colour].to_lower())
+	print("TAG ", cages.tags)
+	await _stand(bed + Vector3(-0.6, 0.0, 0.7), HerdBoard.AT)
+	await _shoot("board_from_the_cage")
+	cages.reset()
+	await _light()
+	await _stand(Vector3(16.0, 0.1, -66.4), Vector3(16.2, 0.4, -69.0))
+	await _shoot("beside_the_light")
+	var friend: Player = await _join(2, 3)
+	friend.global_position = Vector3(16.6, 0.1, -68.2)
+	friend.rotation.y = 0.7
+	cages._apply_tag(2, EarTag.Colour.RED, 2, false)
+	await _wait(20)
+	await _shoot("friend")
+	_watch(Vector3(16.1, 1.2, -66.7), Vector3(16.5, 0.85, -68.2), 45.0)
+	await _shoot("friend_near")
+
+
+func _case_board() -> void:
+	var cages: FarmCages = _level.get(&"cages") as FarmCages
+	for friend: Array in [[2, 0], [3, 1], [4, 3]]:
+		await _join(friend[0], friend[1])
+	cages._apply_tag(1, EarTag.Colour.RED, 2, false)
+	cages._apply_tag(3, EarTag.Colour.YELLOW, 1, false)
+	await _light()
+	await _stand(HerdBoard.AT * Vector3(1.0, 0.0, 1.0) + Vector3(0.0, 0.1, -3.4), HerdBoard.AT)
+	await _seconds(0.6)
+	await _shoot("room")
+	await _stand(HerdBoard.AT * Vector3(1.0, 0.0, 1.0) + Vector3(0.0, 0.1, -1.6), HerdBoard.AT)
+	var focus: Interactable = (_player.get_node(^"%Interactor") as Interactor).focus
+	print("BOARD focus ", focus.prompt_key if focus != null else "NOTHING")
+	await _shoot("near")
+	_watch(HerdBoard.AT + Vector3(-0.6, 0.0, -1.2), HerdBoard.AT + Vector3(-0.6, 0.0, 0.0), 50.0)
+	await _shoot("right")
+	_watch(HerdBoard.AT + Vector3(0.6, 0.0, -1.2), HerdBoard.AT + Vector3(0.6, 0.0, 0.0), 50.0)
+	await _shoot("left")
