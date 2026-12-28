@@ -62,12 +62,14 @@ const STRAYS: float = 7.0
 ## The lamp over her burns bright and steady while she stands there, and a red glow lies on her claws.
 const LAMP_HEIGHT: float = 7.6
 const LAMP_COLOUR: Color = Color(1.0, 0.66, 0.34)
-const LAMP_ENERGY: float = 7.0
+const LAMP_ENERGY: float = 13.0
+const LAMP_FALLOFF: float = 0.6
 ## She stands in the cone of the street lamp, not beside it: so far from the artist's mark (the middle of the road) to it.
 const UNDER_THE_LAMP: float = 0.75
 ## The light of the lamp on her face and chest, that one sees from the bikes what walks in there.
 const WARM_ENERGY: float = 4.5
-const GLOW_COLOUR: Color = Color(1.0, 0.42, 0.3)
+## Red is hers alone: no lamp of the game has this colour.
+const GLOW_COLOUR: Color = Color(1.0, 0.2, 0.12)
 const GLOW_ENERGY: float = 5.0
 const GLOW_SECONDS: float = 0.25
 ## The brown-out: down, held, and back (seconds), and what is left of the light meanwhile.
@@ -149,6 +151,9 @@ func _ready() -> void:
 	_lamp.spot_angle = 34.0
 	_lamp.light_color = LAMP_COLOUR
 	_lamp.light_energy = LAMP_ENERGY
+	_lamp.spot_attenuation = LAMP_FALLOFF
+	# Her claws lie across the road as shadows, up to the wheels of whoever stands there.
+	_lamp.add_to_group(LampTable.CASTS_FIRST)
 	_lamp.visible = false
 	add_child(_lamp)
 	_buzz = AudioStreamPlayer3D.new()

@@ -77,22 +77,12 @@ const CORNER_FENCE_WALL: float = 4.0
 ## Where the river flows, in the world (along the road, the way the story rides).
 const RIVER_FLOW: Vector2 = Vector2(0.0, -1.0)
 const FLICKER: Script = preload("res://game/riverside/lamp_flicker.gd")
-const SODIUM: Color = Color("d9893a")
-const PARK: Color = Color("e8b070")
-const FLUORESCENT: Color = Color("a6b88c")
-const DIM: Color = Color("e0a050")
-## Light starts to fade this far away: the stretch has about fifty light points.
-const FADE_BEGIN: float = 70.0
-const FADE_LENGTH: float = 15.0
-## The colour is the third part of the name of a sign's light (`light_n_red_10`).
-const NEON: Dictionary[String, Color] = {
-	"white": Color("e8f0ff"), "red": Color("ff2a3a"), "blue": Color("3a6aff"), "pink": Color("ff4ab8"), "cyan": Color("3ae8ff"),
-	"yellow": Color("ffe23a"), "amber": Color("ffa22a"), "green": Color("3aff6a"), "orange": Color("ff7a2a"),
-}
+const PARK: Color = LampTable.PARK
+## A lamp of the map is no longer than this, and a street lamp hangs so high when its foot is not known (metres).
+const LAMP_SIZE: float = 14.0
+const STREET_HEIGHT: float = 8.6
 ## The signs of the model glow three times over: from outside they were white blobs without a colour.
 const NEON_GLOW: float = 1.1
-const SODIUM_ENERGY: float = 2.5
-const PARK_ENERGY: float = 1.6
 
 
 ## A world point in the model's own coordinates (the inverse of to_world).
@@ -224,54 +214,19 @@ static func build_lights_and_led(holder: Node3D) -> void:
 
 static func _add_light(anchor: Node3D) -> void:
 	var item_name: String = String(anchor.name)
-	var light: Light3D
-	if item_name.begins_with("light_n_"):
-		var tube: OmniLight3D = OmniLight3D.new()
-		tube.omni_range = 3.5
-		tube.light_color = NEON.get(item_name.get_slice("_", 2), NEON["white"])
-		tube.light_energy = 0.7
-		light = tube
-	elif item_name.begins_with("light_d_"):
-		var bulb: OmniLight3D = OmniLight3D.new()
-		bulb.omni_range = 4.5
-		bulb.light_color = DIM
-		bulb.light_energy = 0.7
-		light = bulb
-	elif item_name.begins_with("light_p_") or item_name.begins_with("light_u_"):
-		var omni: OmniLight3D = OmniLight3D.new()
-		var under: bool = item_name.begins_with("light_u_")
-		omni.omni_range = 9.0 if under else 8.0
-		omni.light_color = FLUORESCENT if under else PARK
-		omni.light_energy = PARK_ENERGY
-		light = omni
-	else:
-		var spot: SpotLight3D = SpotLight3D.new()
-		spot.spot_range = 16.0
-		spot.spot_angle = 65.0
-		spot.light_color = SODIUM
-		spot.light_energy = SODIUM_ENERGY
-		spot.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-		light = spot
-	light.name = "Light"
-	light.distance_fade_enabled = true
-	light.distance_fade_begin = FADE_BEGIN
-	light.distance_fade_length = FADE_LENGTH
+	var light: Light3D = LampTable.make(item_name)
+	var lamp: MeshInstance3D = anchor.get_parent() as MeshInstance3D
+	var height: float = STREET_HEIGHT
+	if lamp != null and lamp.mesh != null and lamp.get_aabb().get_longest_axis_size() <= LAMP_SIZE:
+		# Its own shade and pole do not stand in its light (LampShadows).
+		lamp.layers = LampTable.SHADE_LAYER
+		height = anchor.position.y - lamp.get_aabb().position.y
 	if item_name.ends_with("_flicker"):
 		# The script goes onto the light itself (a Light3D cannot be made on its own).
 		light.set_script(FLICKER)
-		var lamp: Node = anchor.get_parent()
-		if lamp is MeshInstance3D:
+		if lamp != null:
 			light.set(&"lamp_mesh", lamp)
-	var glow: float = _glow_size(light, item_name)
-	if glow > 0.0:
-		MapDress.glow(light, glow)
+	var halo: float = LampTable.halo_of(item_name)
+	if halo > 0.0:
+		MapDress.glow(light, halo, LampTable.pool_of(item_name), height)
 	anchor.add_child(light)
-
-
-## The halo of a lamp (metres across): street lamps, park lamps and the dim bulb have one.
-static func _glow_size(light: Light3D, item_name: String) -> float:
-	if light is SpotLight3D:
-		return 3.4
-	if item_name.begins_with("light_p_"):
-		return 1.9
-	return 0.8 if item_name.begins_with("light_d_") else 0.0

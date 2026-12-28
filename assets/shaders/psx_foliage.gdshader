@@ -5,6 +5,8 @@ render_mode cull_disabled, specular_disabled;
 // stay put. Texture, alpha cut and nearest filtering are those of the plain alpha-cut material it replaces
 // (WindSway builds it). The wind itself is two global parameters set by WindDriver every frame.
 
+#include "res://assets/shaders/room_light.gdshaderinc"
+
 global uniform float wind_strength;
 global uniform vec2 wind_dir;
 // How far the waves have travelled (the wind's speed summed over time, WindField): TIME * wind_strength would jump.
@@ -84,4 +86,6 @@ void fragment() {
 	// towards the eye lights the crossed cards of one tuft nearly alike.
 	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	NORMAL = normalize(NORMAL * CARD_SHARE + up * UP_SHARE + VIEW * EYE_SHARE);
+	AO = room_before(VERTEX, vec3(0.0), INV_VIEW_MATRIX).x;
+	AO_LIGHT_AFFECT = 0.0;
 }

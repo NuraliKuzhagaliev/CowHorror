@@ -79,6 +79,12 @@ var light: DirectionalLight3D
 var material: ShaderMaterial
 ## The numbers on screen now.
 var look: Look
+## How much more of the night this player's eyes see when they have got used to the dark (RoomLight; 1 is no more).
+var eyes: float = 1.0:
+	set(value):
+		eyes = value
+		if look != null:
+			environment.ambient_light_energy = look.ambient_energy * eyes
 
 var _from: Look
 var _to: Look
@@ -103,7 +109,7 @@ static func looks(which: Kind) -> Look:
 		Kind.ECLIPSE:
 			return Look.new("sky_6_dream_eclipse", Vector3.ZERO, [Color("ff5a48"), 0.26, 30.0], [Color("401820"), 1.2, 0.55],
 				[Color("180408"), Vector4(6.0, 180.0, 0.7, 0.97), Vector2(0.35, 0.0)], Vector2(0.95, 0.4))
-	return Look.new("sky_3_night_clouds", Vector3(0.0, 1.0, 1.0), [Color("8f9ac8"), MOON_ENERGY * 0.6, 36.0], [Color("30365a"), 1.18, 0.55],
+	return Look.new("sky_3_night_clouds", Vector3(0.0, 1.0, 1.0), [Color("8f9ac8"), MOON_ENERGY * 0.6, 36.0], [Color("30365a"), 1.7, 0.55],
 		[Color("14162a"), Vector4(6.0, 170.0, 0.7, 0.97), Vector2(0.48, 0.12)], Vector2(0.9, 0.5))
 
 
@@ -253,7 +259,7 @@ func _step(share: float) -> void:
 	light.light_color = look.sun_colour
 	light.light_energy = look.sun_energy
 	environment.ambient_light_color = look.ambient
-	environment.ambient_light_energy = look.ambient_energy
+	environment.ambient_light_energy = look.ambient_energy * eyes
 	environment.ambient_light_sky_contribution = look.ambient_sky
 	environment.fog_light_color = look.fog
 	environment.fog_depth_begin = look.fog_depth.x

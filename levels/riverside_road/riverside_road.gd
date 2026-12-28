@@ -30,6 +30,9 @@ const PLUGS: Array[AABB] = [
 ]
 ## The broken bridge and its approach (world): bikes are only walked here.
 const BRIDGE_WALK: AABB = AABB(Vector3(-17.3, 3.0, -1107.0), Vector3(81.3, 9.0, 24.0))
+## Outside the windows of the shop (model coordinates), and how steeply their light falls (degrees).
+const SPILLS: PackedVector3Array = [Vector3(1573.6, 11.6, -97.3), Vector3(1577.4, 11.6, -97.3), Vector3(1581.2, 11.6, -97.3)]
+const SPILL_FALLS: float = 35.0
 ## The first cut: the clock of the camcorder in the corner of the black picture.
 const CLOCK_AFTER_CUT: String = "21:40"
 const CLOCK_SECONDS: float = 1.0
@@ -89,6 +92,7 @@ func _ready() -> void:
 	_evening_traffic = CityTraffic.create(near, false, EVENING_CARS)
 	_night_traffic = CityTraffic.create(far, true, NIGHT_CARS, RiversideKit.FAR_LANES)
 	YardProps.add_to(far)
+	_light_the_forecourt(far)
 	_town_ahead = TownAhead.create(self, near)
 	_build_safety_floors()
 	_build_plugs()
@@ -128,9 +132,27 @@ func _ready() -> void:
 	# The bed of sound (every peer) and the far sounds in the dark (the host picks them).
 	RiversideAmbience.create(self)
 	NightInsects.create(self)
+	RoomLight.create(self, far, RoomPlans.station())
+	LampShadows.create(self)
+	LampHum.create(self)
+	GroundSpots.create(self)
+	AirDust.create(self)
 	DreadDirector.create(self, story)
 	MapBounds.add_to(self, preload("res://levels/riverside_road/bounds.tres"))
 	Papers.create(self, self)
+
+
+## The light of the shop falls out of its windows onto the concrete, one square after another. Named like the lamps of the
+## station, so they sink with them (CashierScare).
+func _light_the_forecourt(station: Node3D) -> void:
+	for index: int in SPILLS.size():
+		var window: Node3D = Node3D.new()
+		window.name = "light_u_azs_spill_%d" % index
+		window.position = SPILLS[index]
+		var light: Light3D = LampTable.make(window.name)
+		light.rotation_degrees = Vector3(-SPILL_FALLS, 180.0, 0.0)
+		window.add_child(light)
+		station.add_child(window)
 
 
 ## The n-th place in a single file on the path at the start of location 2.

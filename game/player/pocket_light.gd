@@ -54,6 +54,7 @@ static func create(of: Player, head: Node3D) -> PocketLight:
 func _ready() -> void:
 	shadow_enabled = false
 	visible = false
+	add_to_group(RoomLight.CARRIED)
 	if is_multiplayer_authority():
 		PhoneScreen.create(self)
 	multiplayer.peer_connected.connect(_tell_newcomer)

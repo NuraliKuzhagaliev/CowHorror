@@ -3,6 +3,8 @@
 // in torn blotches; `reveal` dissolves the surface in or out with a wet dark-red edge. Both use the same blotchy noise,
 // fixed to the texture, so every peer sees the same tear at the same moment.
 
+#include "res://assets/shaders/room_light.gdshaderinc"
+
 global uniform vec2 psx_snap_grid;
 global uniform float psx_affine_strength;
 
@@ -83,4 +85,6 @@ void fragment() {
 	ALBEDO = colour;
 	ROUGHNESS = mix(roughness, 0.35, edge);
 	EMISSION = emission_color;
+	AO = room_before(VERTEX, NORMAL, INV_VIEW_MATRIX).x;
+	AO_LIGHT_AFFECT = 0.0;
 }

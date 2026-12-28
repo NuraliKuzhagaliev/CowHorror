@@ -49,15 +49,15 @@ func _ready() -> void:
 			lamp_mesh.set_surface_override_material(1, _shade)
 
 
-## Its light when it is whole.
-func full_energy() -> float:
+## Its light when it burns.
+func full() -> float:
 	return _base * strength
 
 
 ## Somebody else has it from now on (RoadLamps): it burns steadily, or it is dead and its buzz with it.
 func hold(lit: bool) -> void:
 	set_process(false)
-	light_energy = full_energy() if lit else 0.0
+	light_energy = full() if lit else 0.0
 	_buzz.volume_db = BUZZ_DB if lit else SILENT_DB
 	for glow: MeshInstance3D in _glows:
 		glow.visible = true
@@ -75,7 +75,12 @@ func _process(delta: float) -> void:
 		return
 	var lit: bool = _random.randf() < on_chance
 	_left = _random.randf_range(0.03, 0.12) if _random.randf() < 0.7 else _random.randf_range(0.4, 2.0)
-	light_energy = _base * strength * (_random.randf_range(0.6, 1.0) if lit else 0.0)
+	show_lit(lit, _random.randf_range(0.6, 1.0))
+
+
+## Burning, with this share of its light, or dark: the light, its buzz, its halo and its shade together.
+func show_lit(lit: bool, share: float = 1.0) -> void:
+	light_energy = full() * share if lit else 0.0
 	_buzz_target = BUZZ_DB if lit else SILENT_DB
 	for glow: MeshInstance3D in _glows:
 		glow.visible = lit

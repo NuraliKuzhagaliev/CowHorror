@@ -57,6 +57,8 @@ func _process(delta: float) -> void:
 	if amount <= 0.0:
 		_give_back()
 		return
+	# It needs no light of the sky: the walls of a room are nothing to it.
+	Settings.set_shader(&"room_off", amount)
 	_lamp.light_energy = LAMP_ENERGY * amount * (0.4 + 0.6 * clampf(charge * 5.0, 0.0, 1.0))
 	_clock -= delta
 	if _clock <= 0.0 or is_on != (amount >= 1.0):
@@ -78,6 +80,8 @@ func _take_air() -> void:
 
 
 func _give_back() -> void:
+	if _air != null:
+		Settings.set_shader(&"room_off", 0.0)
 	if _air != null and is_instance_valid(_camera):
 		_camera.environment = _before
 	_air = null

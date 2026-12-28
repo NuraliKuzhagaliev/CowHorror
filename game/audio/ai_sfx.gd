@@ -19,10 +19,12 @@ const SETS: Dictionary[String, int] = {
 	# Map set v23 (tools/make_v23_sounds.py).
 	"gate_ram": 2, "gate_burst": 1, "wire_spark": 2, "cupboard": 2, "drawer": 2, "bridge_strip": 1,
 	"corn_rush": 3, "bike_pile": 1, "toilet_claws": 1, "under_map": 1,
-	# The locusts (tools/make_swarm_sounds.py).
 	# Behind the lone tree (tools/make_road_sounds.py).
 	"arman_hum": 2, "breath_huge": 1, "lamp_die": 2, "lamp_on": 1,
+	# The locusts (tools/make_swarm_sounds.py).
 	"fence_burst": 1, "fence_groan": 1, "swarm_rise": 1, "swarm_tail": 1, "locust_pass": 4, "locust_hit": 7, "locust_crunch": 6, "board_fall": 1,
+	# What the light tells (tools/make_light_sounds.py): he walks overhead, a bulb swings, a moth knocks on the glass.
+	"board_groan": 3, "dust_sift": 3, "bulb_wire": 3, "moth_tick": 4,
 }
 ## Loops (one file each, played with loop on).
 const LOOPS: Array[String] = [

@@ -4,10 +4,11 @@ extends PanelContainer
 
 signal closed
 
-enum Kind { SLIDER, CHECK, CHOICE }
+enum Kind { SLIDER, CHECK, CHOICE, BRIGHTNESS }
 
 ## Each row: translation key, setting name, kind, then minimum, maximum, step (a slider) or the
 ## translation keys of the choices in order (a choice: the setting holds the chosen index).
+## The brightness is not set here but in the dark: its row opens BrightnessScreen.
 const ROWS: Array[Array] = [
 	["SET_VOLUME_MASTER", "volume_master", Kind.SLIDER, 0.0, 1.0, 0.05],
 	["SET_VOLUME_SFX", "volume_sfx", Kind.SLIDER, 0.0, 1.0, 0.05],
@@ -16,6 +17,7 @@ const ROWS: Array[Array] = [
 	["SET_VOLUME_AMBIENCE", "volume_ambience", Kind.SLIDER, 0.0, 1.0, 0.05],
 	["SET_MOUSE_SENSITIVITY", "mouse_sensitivity", Kind.SLIDER, 0.1, 10.0, 0.1],
 	["SET_FIELD_OF_VIEW", "field_of_view", Kind.SLIDER, 60.0, 100.0, 1.0],
+	["SET_BRIGHTNESS", "brightness", Kind.BRIGHTNESS],
 	["SET_INVERT_Y", "invert_y", Kind.CHECK],
 	["SET_CROUCH_TOGGLE", "crouch_toggle", Kind.CHECK],
 	["SET_HEAD_BOB", "head_bob", Kind.CHECK],
@@ -174,6 +176,13 @@ func _make_row(row: Array) -> Control:
 		choice.selected = clampi(int(Settings.get(setting)), 0, choice.item_count - 1)
 		choice.item_selected.connect(_changed.bind(setting))
 		line.add_child(choice)
+	elif row[2] == Kind.BRIGHTNESS:
+		var open: Button = Button.new()
+		open.name = "Brightness"
+		open.text = "BRIGHT_SET"
+		open.custom_minimum_size = Vector2(CONTROL_WIDTH, 0.0)
+		open.pressed.connect(func() -> void: BrightnessScreen.open(self, self))
+		line.add_child(open)
 	else:
 		var slider: HSlider = HSlider.new()
 		slider.min_value = row[3]

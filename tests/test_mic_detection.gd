@@ -7,12 +7,12 @@ var _saved_file: String = ""
 
 func before_each() -> void:
 	_saved_mode = Settings.mic_detection
-	_saved_file = FileAccess.get_file_as_string(Settings.PATH) if FileAccess.file_exists(Settings.PATH) else ""
+	_saved_file = FileAccess.get_file_as_string(Settings.path()) if FileAccess.file_exists(Settings.path()) else ""
 
 
 func after_each() -> void:
 	Settings.mic_detection = _saved_mode
-	var file: FileAccess = FileAccess.open(Settings.PATH, FileAccess.WRITE)
+	var file: FileAccess = FileAccess.open(Settings.path(), FileAccess.WRITE)
 	file.store_string(_saved_file)
 	file.close()
 
@@ -21,7 +21,7 @@ func _write(value: Variant) -> void:
 	var config: ConfigFile = ConfigFile.new()
 	if value != null:
 		config.set_value(Settings.SECTION, "mic_detection", value)
-	config.save(Settings.PATH)
+	config.save(Settings.path())
 
 
 func test_the_default_is_reduced() -> void:

@@ -11,6 +11,7 @@ enum State { AWAY, REACHING, PULLING_BACK }
 ## The artist's own five short tentacles are not used: these are the limbs she really has.
 const ARTISTS: String = "event_wc_tentacles"
 const LAMP: String = "light_d_azs_wc_flicker"
+const LAMP_SHADE: String = "azs_wc_lamp_shade"
 const CLAWS_SOUND: String = "toilet_claws"
 const SOUND_REACH: float = 22.0
 ## The ways of the limbs (model coordinates): up the wall outside, in at the window (the third point), then along the
@@ -40,8 +41,8 @@ const GROPES: float = 3.0
 const SWAY: float = 0.09
 const PULL_SECONDS: float = 0.8
 ## The bulb: always weak, and weaker while they are there. The night at the window shows the limbs.
-const BULB: float = 0.45
-const BULB_SAGS: float = 0.2
+const BULB: float = 0.7
+const BULB_SAGS: float = 0.4
 const NIGHT_AT: Vector3 = Vector3(1572.0, 11.3, -106.5)
 const NIGHT_COLOUR: Color = Color(0.5, 0.6, 0.85)
 const NIGHT_ENERGY: float = 0.45
@@ -82,6 +83,12 @@ func _ready() -> void:
 	_lamp = anchor.get_node_or_null(^"Light") as LampFlicker if anchor != null else null
 	if _lamp != null:
 		_lamp.strength = BULB
+		# It is the only light in there, and the limbs throw their shadows on the tiles.
+		_lamp.add_to_group(LampTable.CASTS_FIRST)
+		var shade: MeshInstance3D = _station.find_child(LAMP_SHADE, true, false) as MeshInstance3D
+		if shade != null:
+			# They climb along the ceiling, over the edge of the shade: it must not hide them.
+			shade.layers = LampTable.SHADE_LAYER
 	_night = OmniLight3D.new()
 	_night.name = "NightAtTheWindow"
 	_night.light_color = NIGHT_COLOUR
