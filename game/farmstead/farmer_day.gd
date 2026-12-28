@@ -13,11 +13,11 @@ const ROUND_LATE: Array[Job] = [Job.CHOP, Job.TRUCK, Job.TALLY, Job.PEN, Job.TRU
 const LATE_FROM: int = 3
 ## Where he stands for it, and the point he turns to (the artist's map).
 const PLACES: Dictionary[Job, Vector3] = {
-	Job.CHOP: Vector3(79.25, 0.0, -63.2), Job.BED: Vector3(63.3, 3.6, -43.7), Job.TALLY: Vector3(11.6, 0.0, -64.5),
+	Job.CHOP: Vector3(79.25, 0.0, -63.2), Job.BED: Vector3(63.3, 3.6, -43.7), Job.TALLY: Vector3(19.45, 0.0, -64.5),
 	Job.PEN: Vector3(37.0, 0.0, -6.6), Job.TRUCK: Vector3(91.6, 0.0, -68.3),
 }
 const FACES: Dictionary[Job, Vector3] = {
-	Job.CHOP: Vector3(80.6, 0.5, -63.2), Job.BED: Vector3(63.3, 4.9, -41.5), Job.TALLY: Vector3(11.6, 1.9, -63.57),
+	Job.CHOP: Vector3(80.6, 0.5, -63.2), Job.BED: Vector3(63.3, 4.9, -41.5), Job.TALLY: Vector3(19.45, 1.9, -63.57),
 	Job.PEN: Vector3(35.0, 0.3, -6.7), Job.TRUCK: Vector3(92.6, 1.15, -69.1),
 }
 const SECONDS: Dictionary[Job, float] = {

@@ -32,8 +32,8 @@ const BUCKET_AT: Vector3 = Vector3(36.75, 0.02, -5.55)
 const BUCKET_HAND: Vector3 = Vector3(-0.25, 1.5, -0.95)
 const POURS: float = 3.8
 const TIPS: float = 1.75
-## The wall: the first stroke, between two strokes, two gates, two rows; so many are there from before.
-const WALL: Vector3 = Vector3(12.75, 2.3, -63.575)
+## The wall, on the other side of the door from the board of the herd (HerdBoard): the first stroke, between two strokes, two gates, two rows; so many are there from before.
+const WALL: Vector3 = Vector3(20.6, 2.3, -63.575)
 const STROKE_NEXT: float = 0.06
 const GATE_NEXT: Vector2 = Vector2(0.4, 0.42)
 const GATES_IN_ROW: int = 7
