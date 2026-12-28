@@ -29,7 +29,7 @@ const LAMP_FALLOFF: float = 0.6
 ## Red is hers alone: no lamp of the game has this colour.
 const GLOW_COLOUR: Color = Color(1.0, 0.2, 0.12)
 ## The lamp of the road that stands so near her goes down with the one over her (metres).
-const ROAD_LAMP_NEAR: float = 22.0
+const ROAD_LAMP_NEAR: float = 8.0
 const GLOW_ENERGY: float = 3.0
 ## Goes on standing where she is and still counts as hunting (she never heals back to a plain cow).
 const RESTLESS: float = 13.0

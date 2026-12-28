@@ -49,6 +49,11 @@ func _ready() -> void:
 			lamp_mesh.set_surface_override_material(1, _shade)
 
 
+## Its light when it burns.
+func full() -> float:
+	return _base * strength
+
+
 func _process(delta: float) -> void:
 	_buzz.volume_db = move_toward(_buzz.volume_db, _buzz_target, BUZZ_RAMP_DB * delta)
 	_left -= delta

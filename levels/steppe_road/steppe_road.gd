@@ -42,6 +42,7 @@ func _ready() -> void:
 	RoomLight.create(self, steppe, [] as Array[RoomLight.Room])
 	LampShadows.create(self)
 	LampHum.create(self)
+	GroundSpots.create(self)
 	AirDust.create(self).open_air = 0.3
 	DreadDirector.create(self, story)
 	MapBounds.add_to(self, preload("res://levels/steppe_road/bounds.tres"))

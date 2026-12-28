@@ -3,7 +3,9 @@ extends Node
 ## the game (the world at 640x360, the last step of the PS1 look, twice as large on screen). For each a picture and numbers:
 ## how bright the ground and the sky are, how much is burnt out, what it costs. The same places before and after a change
 ## (`light_compare.py` lays the two side by side).
-## godot --path . --resolution 1280x720 res://tools/maps/light_views.tscn -- OUT_FOLDER road|steppe|farm|wall [only=05,06] [quality=0..2] [dark=SECONDS] [fast=1]
+## godot --path . --resolution 1280x720 res://tools/maps/light_views.tscn -- OUT_FOLDER road|steppe|farm|wall [only=05,06] [quality=0..2] [clean=1] [dark=SECONDS] [fast=1]
+##   clean=1: the "Clean" preset as well (no PS1 effect, dither, vignette, shake or head bob), as some people play.
+##   spots=1: names every spot on the ground; spots=0: without them; torch_shadow=0: the own torch without its shadows.
 ##   wall: no map, a plaster wall lit by each make of flashlight from 1, 3 and 8 m, and a run past a table (`run=1`).
 ##   his=1 (farm): what is seen of the farmer: his light under a door, dust from the ceiling, the bulb, his shadow.
 ##   lamps=1: names every lamp of the map; walls=NAME|x,y,z;NAME|x,y,z: how far the walls, floor and ceiling are from a point.
@@ -46,6 +48,8 @@ var _out: String
 var _only: PackedStringArray = []
 var _dark: float = 0.0
 var _is_fast: bool = false
+var _has_torch_shadow: bool = true
+var _names_spots: bool = false
 var _level: Node3D
 var _player: Player
 var _world: SubViewport
@@ -70,6 +74,8 @@ func _ready() -> void:
 			_dark = float(arg.trim_prefix("dark="))
 		elif arg == "fast=1":
 			_is_fast = true
+		elif arg == "torch_shadow=0":
+			_has_torch_shadow = false
 	# The game as it comes, whatever the owner of this computer has chosen for themselves (nothing is saved).
 	Settings.psx_effect = PsxMaterial.Effect.DEFAULT
 	Settings.psx_dither = true
@@ -78,6 +84,13 @@ func _ready() -> void:
 	Settings.field_of_view = 75.0
 	Settings.head_bob = true
 	Settings.camera_shake = 1.0
+	if args.has("clean=1"):
+		# What Settings.apply_clean_preset does, but it would write the file of whoever owns this computer.
+		Settings.psx_effect = PsxMaterial.Effect.OFF
+		Settings.psx_dither = false
+		Settings.psx_vignette = false
+		Settings.head_bob = false
+		Settings.camera_shake = 0.0
 	Settings.apply()
 	_build_screen()
 	if args[1] == "wall":
@@ -88,6 +101,10 @@ func _ready() -> void:
 	for arg: String in args.slice(2):
 		if arg == "lamps=1":
 			_name_lamps()
+		elif arg == "spots=1":
+			_names_spots = true
+		elif arg == "spots=0":
+			_level.get_node(^"GroundSpots").free()
 		elif arg.begins_with("walls="):
 			_name_walls(arg.trim_prefix("walls="), args[1] == "road")
 	match args[1]:
@@ -281,6 +298,8 @@ func _road() -> void:
 	await _see("01_town", _level.spawn_point + Vector3(0.0, 1.35, 0.0), _level.spawn_point + Vector3(0.0, 1.0, -20.0), false)
 	var bench: Vector3 = _level.couple.global_position
 	await _see("02_bench", bench + Vector3(-3.0, 1.5, 2.0), bench + Vector3(0.0, 0.6, 0.0), false)
+	var bikes: Vector3 = (get_tree().get_nodes_in_group(&"vehicles")[0] as Node3D).global_position
+	await _see("02_bikes", bikes + Vector3(-1.6, 1.3, 1.8), bikes + Vector3(0.2, 0.2, -0.6), false)
 	_level.set_night(true)
 	var road: Vector3 = _level.far_spot(0)
 	await _see("03_road", road + Vector3(0.0, 1.35, 0.0), RiversideKit.to_world(Vector3(1576.0, 11.0, -90.0)), false)
@@ -361,10 +380,15 @@ func _see(view: String, eye: Vector3, look: Vector3, torch: bool) -> void:
 		for frame: int in WARM_UP:
 			await get_tree().process_frame
 	if torch:
+		light.shadow_enabled = light.shadow_enabled and _has_torch_shadow
 		await get_tree().create_timer(0.7).timeout
 	elif _dark > 0.0:
 		await get_tree().create_timer(_dark).timeout
 	print(await _measure(view))
+	if _names_spots:
+		for spot: Node in _level.get_node(^"GroundSpots").get_children():
+			var lies: Decal = spot as Decal
+			print("SPOT %s %s %s alpha %.2f" % [view, lies.global_position.snapped(Vector3.ONE * 0.01), lies.size, lies.modulate.a])
 	if _eyes.global_position.distance_to(eye) > 0.1 or (-_eyes.global_basis.z).angle_to(way) > 0.05:
 		push_warning("%s: the eyes are at %s and look %s, not %s and %s" % [view, _eyes.global_position, -_eyes.global_basis.z, eye, way.normalized()])
 

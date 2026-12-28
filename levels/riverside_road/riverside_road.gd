@@ -131,6 +131,7 @@ func _ready() -> void:
 	RoomLight.create(self, far, RoomPlans.station())
 	LampShadows.create(self)
 	LampHum.create(self)
+	GroundSpots.create(self)
 	AirDust.create(self)
 	DreadDirector.create(self, story)
 	MapBounds.add_to(self, preload("res://levels/riverside_road/bounds.tres"))

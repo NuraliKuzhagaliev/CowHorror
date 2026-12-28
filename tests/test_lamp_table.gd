@@ -140,6 +140,7 @@ func test_a_lamp_gives_up_for_a_moment_and_comes_back_as_it_was() -> void:
 	assert_eq(LampDip.lamp_over(get_tree(), Vector3(3.0, 0.0, 0.0), 10.0), light)
 	LampDip.play(light)
 	LampDip.play(light)
+	assert_eq(light.find_children("Dies*", "AudioStreamPlayer3D", false, false).size(), 1, "one hears it give up, once")
 	await wait_seconds(0.25)
 	assert_lt(light.light_energy, base * 0.2, "nearly dark")
 	assert_false((light.get_node(^"Cone") as Node3D).visible, "its cone goes with it")
