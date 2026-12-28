@@ -115,6 +115,16 @@ func _advance_notice(delta: float, objective: String, is_dead: bool) -> void:
 		Input.is_action_pressed(&"notebook"))
 
 
+## A scene that wants the eyes for itself and in which they still speak: nothing is left on the screen but the lines (and
+## what darkens it). By the layer, so that it never fights with what each part does with its own `visible`.
+func only_speech(on: bool) -> void:
+	var stays: Array[CanvasItem] = [_subtitle, _aside, _fade, _darkness]
+	for node: Node in get_children():
+		var part: CanvasItem = node as CanvasItem
+		if part != null and not stays.has(part):
+			part.visibility_layer = 0 if on else 1
+
+
 ## The line under the FPS counter that says whether anyone is connected.
 func show_connection(text: String) -> void:
 	_connection.text = text
@@ -164,7 +174,7 @@ func _write_prompt() -> void:
 		_prompt.text = ""
 		return
 	var focus: Interactable = _focus()
-	var how: String = PROMPT_HOLD if focus != null and focus.kind != Interactable.Kind.TAP else PROMPT_TAP
+	var how: String = PROMPT_HOLD if focus != null and focus.kind != Interactable.Kind.TAP and not focus.by_presses else PROMPT_TAP
 	_prompt.text = _with_keys(tr(how) % tr(_prompt_key))
 
 
@@ -176,6 +186,7 @@ func _focus() -> Interactable:
 static func _with_keys(text: String) -> String:
 	return text.format({
 		"use": ControlBindings.label_of(&"interact"), "walk": ControlBindings.label_of(&"push_bike"), "breath": ControlBindings.label_of(&"hold_breath"),
+		"left": ControlBindings.label_of(&"move_left"), "right": ControlBindings.label_of(&"move_right"),
 	})
 
 

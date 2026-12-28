@@ -32,6 +32,8 @@ var tyres: Tyres = Tyres.WHOLE
 ## Everything seen, so that it can sag without moving the bike itself.
 var _look: Node3D
 var _model: Node3D
+## Between the rear axle and the wheel: a hand turns it here, the road turns the axle.
+var _rear_turn: Node3D
 var _crank: Node3D
 var _pedals: Array[Node3D] = []
 var _stand: Node3D
@@ -75,6 +77,13 @@ func _build(scene: PackedScene) -> void:
 	_hang("Front", PIVOT, _part("*_head"))
 	_hang("WheelF", AXLE_FRONT, _part("*_wheel_front"))
 	_hang("WheelR", AXLE_REAR, _part("*_wheel_rear"))
+	_rear_turn = Node3D.new()
+	_rear_turn.name = "ByHand"
+	var axle: Node = _look.get_node(^"WheelR")
+	var wheel: Node = axle.get_child(0)
+	axle.remove_child(wheel)
+	axle.add_child(_rear_turn)
+	_rear_turn.add_child(wheel)
 	_crank = _part("*_crank")
 	_pedals = [_part("*_pedal_L"), _part("*_pedal_R")]
 	_stand = _part("*_stand")
@@ -122,6 +131,16 @@ func set_tyres(state: Tyres) -> void:
 		_part("*_tire_%s_flat" % end).visible = no_air
 		_part("*_patch_" + end).visible = taped
 	_look.position.y = -SAG if no_air else 0.0
+
+
+## A hand turns the rear wheel on its stand so far (radians, + as if it rolled ahead).
+func turn_rear(angle: float) -> void:
+	_rear_turn.rotation.x = -angle
+
+
+## What goes round with the rear wheel, its axle in the middle.
+func rear_wheel() -> Node3D:
+	return _rear_turn
 
 
 ## The tape as it goes on, one wheel after the other.

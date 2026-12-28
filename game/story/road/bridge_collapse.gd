@@ -52,9 +52,14 @@ const SETTLE: float = 0.75
 const SETTLE_DROP: float = 1.7
 const ROLL: float = deg_to_rad(2.6)
 ## Then the narrow edge: the pause before it, between one piece and the next, how far and how long each gives way before
-## it lets go, and how it sinks (seconds, metres).
-const STRIP_PAUSE: float = 0.55
+## it lets go, and how it sinks (seconds, metres). By the first piece the eyes of everybody are on it (`RiversideStory`);
+## the last three go slowly, and the very last one long after all the others, when nobody counts on it any more.
+const STRIP_PAUSE: float = 1.1
 const STRIP_STEP: float = 0.17
+const STRIPS_IN_ALL: int = 11
+const LAST_STRIPS: int = 3
+const LAST_STEP: float = 0.28
+const VERY_LAST: float = 1.5
 const STRIP_GIVES: Vector2 = Vector2(0.12, 0.12)
 const STRIP_SINKS: Vector2 = Vector2(1.3, 4.5)
 const STRIP_REACH: float = 140.0
@@ -80,7 +85,7 @@ const FILL_AT: Vector3 = Vector3(-7.0, 6.0, 30.0)
 const FILL_RANGE: float = 30.0
 const FILL_ENERGY: float = 6.0
 const FILL_FADE: float = 0.4
-const FILL_SECONDS: float = 5.5
+const FILL_SECONDS: float = 7.5
 ## Which pieces of the edge throw the water up (counted from the far part), the height of the river (model), its colour
 ## and speed.
 const SPLASHES_OF: Array[int] = [0, 3, 6, 9]
@@ -183,8 +188,11 @@ func gone_seconds() -> float:
 
 
 ## When the piece at this place in the row (0 at the far part) gives way, in seconds of GONE.
-static func strip_falls_at(index: int) -> float:
-	return SETTLE + STRIP_PAUSE + STRIP_STEP * index
+static func strip_falls_at(index: int, count: int = STRIPS_IN_ALL) -> float:
+	if index > 0 and index == count - 1:
+		return strip_falls_at(index - 1, count + 1) + VERY_LAST
+	var slow: int = maxi(index - (STRIPS_IN_ALL - LAST_STRIPS) + 1, 0)
+	return SETTLE + STRIP_PAUSE + STRIP_STEP * index + LAST_STEP * slow
 
 
 ## How long it takes from there to the water.

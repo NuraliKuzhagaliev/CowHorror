@@ -74,6 +74,11 @@ func insect_share() -> float:
 	return story.swarm.insect_share() if story.swarm != null else 1.0
 
 
+## How dead the air is (RiversideAmbience): from the bus stop to the scream not even the wind is left.
+func hush_share() -> float:
+	return story.events.hush if story.events != null else 0.0
+
+
 ## True while the player at this machine rides between tall stalks: their rustle is heard (RiversideAmbience).
 func is_leading_through_corn() -> bool:
 	return story != null and story.field != null and story.field.is_in_tall_corn()

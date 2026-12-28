@@ -293,14 +293,13 @@ func press_light_key(rider: Player) -> bool:
 	return true
 
 
-## Headlights on or off (key L, the driver; the lamp of a bike: `press_light_key`). The host decides and tells everybody; a
-## client asks. A wreck has none.
+## Headlights on or off (key L, the driver; on a bike `press_light_key` too, and the lamp tells the others itself). The host
+## decides and tells everybody; a client asks. A wreck has none.
 func set_headlights(on: bool) -> void:
 	if kind == Kind.BIKE:
-		if lamp == null or lamp.is_lit == on:
-			return
-		# The hand is on the switch: its own peer does not wait for the word of the host.
-		lamp.set_lit(on and not is_wrecked)
+		if lamp != null and lamp.is_lit != (on and not is_wrecked):
+			lamp.press()
+		return
 	if multiplayer.is_server():
 		_apply_lights.rpc(on and not is_wrecked)
 	else:
@@ -319,8 +318,6 @@ func _apply_lights(on: bool) -> void:
 	if sender != 0 and sender != 1:
 		return
 	lights_on = on
-	if kind == Kind.BIKE and lamp != null:
-		lamp.set_lit(on)
 	for headlight: SpotLight3D in _lights:
 		headlight.visible = on
 	if is_inside_tree():
@@ -455,6 +452,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_request_signal.rpc_id(1)
 	elif kind == Kind.CAR and event.is_action_pressed(&"headlights") and seat_now == 0:
 		set_headlights(not lights_on)
+	elif kind == Kind.BIKE and event.is_action_pressed(&"headlights") and seat_now == 0 and lamp != null:
+		set_headlights(not lamp.is_lit)
 	elif kind == Kind.CAR and event.is_action_pressed(&"crouch"):
 		_ask_cycle()
 
@@ -1582,8 +1581,6 @@ func _send_everything(peer_id: int) -> void:
 		storage.send_state(peer_id)
 	if fuel != null:
 		fuel.send_state(peer_id)
-	if kind == Kind.BIKE and lamp != null and not lamp.is_lit:
-		_apply_lights.rpc_id(peer_id, false)
 	_send_state(peer_id)
 
 
@@ -2134,6 +2131,9 @@ func _build_look() -> Node3D:
 	var model: Node3D = own_body
 	if model == null:
 		model = HeroBike.spawn(HeroBike.colour_by_name(name)) if kind == Kind.BIKE else PsxMaterial.spawn(CAR_MODEL)
+	if kind == Kind.BIKE:
+		# Its lamp is switched over the net: the same path on every peer.
+		model.name = "HeroBike"
 	add_child(model)
 	if kind == Kind.BIKE:
 		RideMarkers.add_bike(model)

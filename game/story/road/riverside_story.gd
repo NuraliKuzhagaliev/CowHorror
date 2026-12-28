@@ -105,6 +105,11 @@ const EDGE_SEEN_FROM: float = 1.5
 const GAP_SECONDS: float = 4.5
 ## Where the gap is (model coordinates).
 const GAP_AT: Vector3 = Vector3(1505.0, 7.0, -22.0)
+## All of them over: the eyes of everybody are drawn round once, gently, and see the edge they ran on let go piece by
+## piece (seconds; `BridgeCollapse.strip_falls_at`). Then nobody says a word for a moment.
+const GAP_LOOK: float = 4.6
+const GAP_SOFT: float = 0.9
+const GAP_SILENCE: float = 1.4
 ## His bike stands so far to his right meanwhile.
 const GAP_BIKE_ASIDE: float = 0.9
 const RUN_OVER_SPEED: float = 3.4
@@ -193,6 +198,8 @@ var collapse: BridgeCollapse:
 		collapse = value
 		collapse.collapsed.connect(_on_bridge_falls)
 		collapse.way_back_gone.connect(_on_way_back_gone)
+## Draws their eyes round to the bridge when it goes; none in a test that has the story alone.
+var look: LookLock
 ## The builders' fence before the bridge; none in a test that has the story alone.
 var gate: BridgeGate
 ## Waiting for the whole team, but not for ever (the level asks it who is away from the keyboard).
@@ -744,13 +751,20 @@ func _on_way_back_gone() -> void:
 	friend.halt()
 	var beside: Vector3 = friend.global_position + friend.global_basis.x * GAP_BIKE_ASIDE
 	friend.dismount(Transform3D(Basis(Vector3.UP, friend.rotation.y), beside))
-	talk.play(ChapterOneTalks.NO_WAY_BACK, friend.global_position)
+	_gap_clock = GAP_SILENCE
+	if look != null:
+		look.hold_on(RiversideKit.to_world(GAP_AT), GAP_LOOK, 0.0, GAP_SOFT, true)
+		_gap_clock += GAP_LOOK
 
 
 func _film_the_gap(delta: float) -> void:
 	friend.turn_to(PathWalker.yaw_of(RiversideKit.to_world(GAP_AT) - friend.global_position), TURN_TO_TALK, delta)
 	if _gap == GapStep.TALKING:
-		if talk.is_over():
+		if _gap_clock > 0.0:
+			_gap_clock -= delta
+			if _gap_clock <= 0.0:
+				talk.play(ChapterOneTalks.NO_WAY_BACK, friend.global_position)
+		elif talk.is_over():
 			_gap = GapStep.FILMING
 			_gap_clock = GAP_SECONDS
 			friend.film(true)

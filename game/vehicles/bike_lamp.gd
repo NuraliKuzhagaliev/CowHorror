@@ -39,6 +39,49 @@ static func add_to(model: Node3D, lit: bool = true) -> BikeLamp:
 	return lamp
 
 
+func _ready() -> void:
+	multiplayer.peer_connected.connect(_on_peer)
+
+
+## The one in the saddle at this machine: the key.
+func press() -> void:
+	set_lit(not is_lit)
+	VehSfx.play_at(self, "dry_click", global_position, -8.0, 1.2, 9.0)
+	if multiplayer.is_server():
+		_apply_lit.rpc(is_lit)
+	else:
+		_request_lit.rpc_id(1, is_lit)
+
+
+## Host: lit or dark for everybody.
+func put(lit: bool) -> void:
+	if multiplayer.is_server():
+		_apply_lit.rpc(lit)
+
+
+## Host: only who rides the bike switches its lamp.
+@rpc("any_peer", "call_remote", "reliable")
+func _request_lit(lit: bool) -> void:
+	var up: Node = get_parent()
+	while up != null and not up is Vehicle:
+		up = up.get_parent()
+	var bike: Vehicle = up as Vehicle
+	if multiplayer.is_server() and bike != null and bike.driver() == multiplayer.get_remote_sender_id():
+		_apply_lit.rpc(lit and not bike.is_wrecked)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_lit(lit: bool) -> void:
+	if lit != is_lit:
+		VehSfx.play_at(self, "dry_click", global_position, -8.0, 1.2, 9.0)
+	set_lit(lit)
+
+
+func _on_peer(peer_id: int) -> void:
+	if multiplayer.is_server() and not is_lit:
+		_apply_lit.rpc_id(peer_id, false)
+
+
 func set_lit(lit: bool) -> void:
 	is_lit = lit
 	_light.visible = lit

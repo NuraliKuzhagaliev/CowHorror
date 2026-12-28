@@ -138,10 +138,11 @@ func test_the_lamps_burst_as_she_runs_under_them() -> void:
 	assert_gt(story.chase.lamp_count(), 5, "the road has its lamps")
 	var player: Player = await _riding(story, Vector3(196.0, 7.0, -3.3))
 	_tick(story, 0.1)
-	assert_eq(story.chase.lamps_burst, 1, "the one she stood under goes first")
+	assert_eq(story.chase.lamps_burst, 0, "the one she stands under has burst before, as she showed herself")
+	assert_true(story.lamps.out.has(story.lamps.nearest_to(_mark("marker_cow_stage4").x)))
 	story.cow.global_position = Vector3(214.0, story.cow.global_position.y, -3.4)
 	story.chase.tick(0.05, [player])
-	assert_eq(story.chase.lamps_burst, 2, "the lamp over her")
+	assert_eq(story.chase.lamps_burst, 1, "the lamp over her")
 	await wait_seconds(0.4)
 	var dark: int = 0
 	for node: Node in (_level.get(&"steppe") as Node3D).find_children("light_s_l3_*", "Node3D", true, false):

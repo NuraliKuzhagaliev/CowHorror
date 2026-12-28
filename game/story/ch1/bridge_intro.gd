@@ -16,6 +16,10 @@ const FADE_IN: float = 2.3
 const ARC: float = 3.1
 const APART: float = 0.42
 const TURN_RATE: float = 3.0
+## The key for a wave is shown so long after he has turned his lens to them; whoever does not wave at all is asked for it
+## once, and gets so long for it (seconds).
+const SHOWS_THE_KEY: float = 2.0
+const WAITS_FOR_A_WAVE: float = 2.4
 ## The tape he makes of it.
 const CLIP_SECONDS: float = 60.0
 
@@ -31,6 +35,9 @@ var _is_dark: bool = true
 var _is_on: bool = false
 var _placed: Array[int] = []
 var _to_meet: Array[String] = []
+var _met_for: float = 0.0
+var _has_waved: bool = false
+var _asked_for: float = -1.0
 ## Every peer: nobody walks while this is so.
 var _holds: bool = true
 
@@ -130,6 +137,7 @@ func _meet(team: Array[Player], delta: float) -> void:
 	for player: Player in team:
 		if player.get_multiplayer_authority() == _friend.filmed_peer:
 			_friend.turn_to(PathWalker.yaw_of(player.global_position - _friend.global_position), TURN_RATE, delta)
+	_look_for_a_wave(team, delta)
 	talk.tick(delta, _friend.global_position)
 	if not talk.is_over():
 		return
@@ -140,9 +148,32 @@ func _meet(team: Array[Player], delta: float) -> void:
 				_friend.film_whom(player.get_multiplayer_authority())
 				talk.play(ChapterOneTalks.MEET[tag], player.global_position, player.get_multiplayer_authority())
 				return
+	if not _has_waved and _asked_for < WAITS_FOR_A_WAVE:
+		# Once more: the key is learned here, where it is a joke.
+		if _asked_for < 0.0:
+			_asked_for = 0.0
+			talk.play(ChapterOneTalks.WAVE_AT_ME, _friend.global_position)
+			_show_the_key.rpc()
+		_asked_for += delta
+		return
 	step = Step.PLAN
 	_friend.film_whom(RoadFriend.FILMS_THE_WAY)
 	talk.play(ChapterOneTalks.PLAN, _friend.global_position)
+
+
+func _look_for_a_wave(team: Array[Player], delta: float) -> void:
+	var before: float = _met_for
+	_met_for += delta
+	_has_waved = _has_waved or team.any(func(player: Player) -> bool: return player.signals.is_waving())
+	if before < SHOWS_THE_KEY and _met_for >= SHOWS_THE_KEY and not _has_waved:
+		_show_the_key.rpc()
+
+
+@rpc("authority", "call_local", "reliable")
+func _show_the_key() -> void:
+	for player: Player in Graybox.players(get_tree()):
+		if player.is_multiplayer_authority():
+			player.message_requested.emit(tr("C1_HINT_WAVE") % ControlBindings.label_of(HandSignals.ACTION))
 
 
 ## Host: everybody has a place on the arc before him, also somebody who comes in while he talks.

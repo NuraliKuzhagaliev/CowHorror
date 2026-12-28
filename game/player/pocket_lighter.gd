@@ -58,6 +58,8 @@ var _hiss: AudioStreamPlayer3D
 var _power: float = 0.0
 var _lean: float = 0.0
 var _wind: float = 0.0
+## A draught from somewhere (the world, 0 to 1 long): the flame leans with it.
+var _draught: Vector3 = Vector3.ZERO
 var _time: float = 0.0
 var _last_place: Vector3 = Vector3.ZERO
 var _speed: Vector3 = Vector3.ZERO
@@ -138,8 +140,8 @@ func restore(value: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_multiplayer_authority() or player.is_dead or not event.is_action_pressed(ACTION) or event.is_echo():
 		return
-	# At a wheel the same key is the headlights.
-	if player.is_driving() or player.keys_are_taken():
+	# At a wheel and in the saddle the same key is the headlights.
+	if (is_instance_valid(player.vehicle) and player.seat == 0) or player.keys_are_taken():
 		return
 	press()
 
@@ -282,9 +284,11 @@ func _show(delta: float, is_out: bool) -> void:
 	_find_the_model(is_out)
 	_power = move_toward(_power, 1.0 if is_burning else 0.0, delta * (5.0 if is_burning else 8.0))
 	var aside: float = -_speed.dot(player.view_transform().basis.x) * 0.22 + (0.5 + 0.5 * sin(_time * 1.7)) * _wind * 0.6
-	_lean = lerpf(_lean, clampf(aside, -0.9, 0.9), minf(1.0, delta * 7.0))
+	aside += _draught.dot(player.view_transform().basis.x) * 1.4
+	_lean = lerpf(_lean, clampf(aside, -0.9, 0.9), minf(1.0, delta * (7.0 + 12.0 * _draught.length())))
 	var running: float = clampf((Vector2(_speed.x, _speed.z).length() - RUN_FROM) / (RUN_FULL - RUN_FROM), 0.0, 1.0)
 	var size: float = flame_size(gas, running, _wind)
+	size *= 1.0 - 0.45 * _draught.length()
 	size *= 1.0 - smoothstep(WEAK_FROM, 0.0, gas) * 0.35 * maxf(0.0, sin(_time * 9.0) * sin(_time * 3.7))
 	var power: float = _power * size
 	if _look != null and is_instance_valid(_look):
@@ -304,6 +308,11 @@ func _find_the_model(is_out: bool) -> void:
 		return
 	_model = model
 	_look = LighterLook.dress(model, player.animator.light_layers())
+
+
+## Every peer: a draught of air bends the flame, whatever the wind does (the world, 0 to 1 long).
+func draught(way: Vector3) -> void:
+	_draught = way
 
 
 ## The owner's gas goes to the host (which saves it at a checkpoint) and the others.

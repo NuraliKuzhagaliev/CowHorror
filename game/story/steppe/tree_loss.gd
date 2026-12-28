@@ -43,6 +43,8 @@ const BUSHES_ON: float = 6.6
 
 ## His camcorder with its video light: with him on the way, then in the grass.
 var camcorder: ArmanCamcorder
+## What he does there while they mend their bikes.
+var hum: TreeHum
 var lamp_on: bool = false
 var is_running: bool = false
 var is_over: bool = false
@@ -84,6 +86,7 @@ func _ready() -> void:
 	camcorder.name = "Camcorder"
 	add_child(camcorder)
 	friend.carry_camera(camcorder)
+	hum = TreeHum.create(self, spot, on)
 	_warm_up()
 	set_process(false)
 
@@ -100,6 +103,11 @@ func set_lamp(lit: bool) -> void:
 	_apply_lamp.rpc(lit)
 
 
+## His light turned right on them, or not any more.
+func glare(on: bool) -> void:
+	_apply_glare.rpc(on)
+
+
 ## Past it already (a checkpoint).
 func skip_to_end() -> void:
 	_apply_over.rpc()
@@ -108,6 +116,7 @@ func skip_to_end() -> void:
 ## Brings a peer that joins now up to date.
 func send_state(peer_id: int) -> void:
 	_apply_lamp.rpc_id(peer_id, lamp_on)
+	hum.send_state(peer_id)
 	if is_over or _fallen:
 		_apply_over.rpc_id(peer_id)
 	elif is_running:
@@ -125,6 +134,11 @@ func has_fallen() -> bool:
 func _apply_lamp(lit: bool) -> void:
 	lamp_on = lit
 	camcorder.set_light(lit)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_glare(on: bool) -> void:
+	camcorder.glare(on)
 
 
 @rpc("authority", "call_local", "reliable")

@@ -94,10 +94,37 @@ func ride(s: SteppeStory) -> void:
 	bot.shot("start")
 	scenarios._shots_while(s, SteppeStory.Phase.RIDE, EVERY * 1.5, "ride")
 	_measure_his_height(s)
-	await bot.go(road(s), 3.0, false, func() -> bool: return s.phase > SteppeStory.Phase.RIDE, 20.0)
+	_kill_the_light(s)
+	await bot.go(road(s), 3.0, false, func() -> bool: return s.events.state > RoadEvents.State.WAITING, 40.0)
+	await bot.wait_for(func() -> bool: return not is_instance_valid(s) or s.events.state >= RoadEvents.State.GOING_OUT, 60.0, "lights on again")
+	await bot.go(road(s).filter(func(at: Vector3) -> bool: return at.x > bot.player().global_position.x + 3.0), 3.0, false,
+		func() -> bool: return s.phase > SteppeStory.Phase.RIDE, 20.0)
 	await _phase_is(s, SteppeStory.Phase.STOP, 60.0)
 	bot.log_("fog %.2f, sees %.0f m, bike flat: %s" % [s.fog.level, RoadFog.sight_at(s.fog.level), s.thorns.bikes_here().map(func(b: Vehicle) -> bool: return b.tyres.is_flat())])
 	bot.shot("stopped")
+
+
+## At the bus stop: the lamp of the bike goes out when he asks for it, and on again when he shouts.
+func _kill_the_light(s: SteppeStory) -> void:
+	await bot.wait_for(func() -> bool: return is_instance_valid(s) and s.events.state >= RoadEvents.State.ASKED, 180.0, "the bus stop")
+	bot.shot("bus_stop_asked")
+	await bot.wait(4.0)
+	await bot.tap(&"headlights")
+	bot.log_("DARK lamp lit %s, state %s" % [bot.player().vehicle.lamp.is_lit, RoadEvents.State.keys()[s.events.state]])
+	var dead: int = 0
+	while is_instance_valid(s) and s.events.state <= RoadEvents.State.DARK:
+		await bot.wait(0.2)
+		if s.lamps.out.size() > dead:
+			dead = s.lamps.out.size()
+			bot.log_("DARK %.1f: %d lamps dead, hush %.1f, sees %.0f m" % [s.events.clock, dead, s.events.hush, RoadFog.sight_at(s.fog.level * (1.0 - s.fog.cleared))])
+	bot.shot("bus_stop_after")
+	await bot.tap(&"headlights")
+	while is_instance_valid(s) and s.phase == SteppeStory.Phase.RIDE:
+		await bot.wait(0.2)
+		if s.lamps.out.size() > dead:
+			dead = s.lamps.out.size()
+			var last: float = s.lamps.posts[s.lamps.out.keys()[-1]].global_position.x
+			bot.log_("DARK the lamp at %.0f, %.0f m from me" % [last, last - bot.player().global_position.x])
 
 
 ## How far his wheels are from the ground on the whole ride.
@@ -130,6 +157,7 @@ func _measure_his_height(s: SteppeStory) -> void:
 func repair(s: SteppeStory) -> void:
 	var stopped: int = Time.get_ticks_msec()
 	_watch_him(s, stopped)
+	_wave_at_him(s)
 	if bot.until == "watch":
 		for index: int in 10:
 			bot.look_at_point(s.friend.global_position + Vector3.UP)
@@ -145,6 +173,15 @@ func repair(s: SteppeStory) -> void:
 	bot.log_("STOP mended %.1f s after the stop" % ((Time.get_ticks_msec() - stopped) / 1000.0))
 	await _phase_is(s, SteppeStory.Phase.MENDED, 30.0)
 	bot.log_("tape after the repair: %s" % ThornStop.has_tape(Graybox.players(bot.get_tree())))
+
+
+## He turns round at the edge of the fog: a hand for his last shot.
+func _wave_at_him(s: SteppeStory) -> void:
+	await bot.wait_for(func() -> bool: return is_instance_valid(s) and s.goodbye.step >= ArmanGoodbye.Step.FILMS, 60.0, "the last shot")
+	await bot.wait(0.8)
+	bot.log_("WAVE %s, he is %.0f m off" % [bot.player().signals.wave(), s.friend.global_position.distance_to(bot.player().global_position)])
+	await bot.wait(5.0)
+	bot.log_("WAVE seen from %s, frames %s, heard %s" % [s.goodbye.waved, s.footage.counts(), s.narrator.heard.slice(-3)])
 
 
 ## When he gets behind the trunk, and pictures of him walking off as the player sees it.
@@ -174,18 +211,28 @@ func _fetch(item: WorldItem) -> void:
 	bot.log_("COULD NOT TAKE THE TAPE, prompt %s" % bot._prompt())
 
 
-## Holds E at the bike until it rides: the tape, the pump.
+## The thorns by the ear (the bot knows how near the hiss is), the tape and the flame held, the pump press by press.
 func _mend(bike: Vehicle) -> void:
 	if not bike.tyres.is_flat():
 		return
 	var beside: Vector3 = bike.global_position + bike.global_basis.x * 1.3
 	await bot.go([beside], 0.6, false, Callable(), 4.0)
-	for step: int in 8:
+	bot.look_at_point(bike.tyres.global_position + Vector3.DOWN * 0.15)
+	await bot.wait(0.3)
+	var began: int = Time.get_ticks_msec()
+	if bike.tyres.state == BikeTyres.State.FLAT:
+		await _feel_for_the_thorns(bike.tyres)
+	bot.log_("the thorns of %s: %.1f s" % [bike.name, (Time.get_ticks_msec() - began) / 1000.0])
+	for step: int in 14:
 		if not bike.tyres.is_flat():
 			break
 		bot.look_at_point(bike.tyres.global_position + Vector3.DOWN * 0.15)
 		await bot.wait(0.3)
 		var before: BikeTyres.State = bike.tyres.state
+		if before == BikeTyres.State.SEALED:
+			await bot.tap(&"interact")
+			await bot.wait(0.15)
+			continue
 		bot.key(&"interact", true)
 		await bot.wait(1.2)
 		bot.shot("mending_%s" % BikeTyres.State.keys()[before])
@@ -196,6 +243,28 @@ func _mend(bike: Vehicle) -> void:
 	await bot.wait(0.3)
 	bot.shot("mended")
 	bot.log_("%s: %s" % [bike.name, BikeTyres.State.keys()[bike.tyres.state]])
+
+
+## Turns the wheel one way and stops where it is loudest, as somebody with ears does.
+func _feel_for_the_thorns(tyres: BikeTyres) -> void:
+	bot.key(&"interact", true)
+	await bot.wait(0.9)
+	bot.shot("feeling_for_the_thorn")
+	var until: int = Time.get_ticks_msec() + 25000
+	while tyres.state == BikeTyres.State.FLAT and Time.get_ticks_msec() < until:
+		var feel: TyreFeel = tyres.feel
+		var index: int = feel.nearest()
+		var way: float = wrapf(feel.palm - feel.holes[index] - feel.angle, -PI, PI) if index >= 0 else 0.0
+		var side: float = tyres._side_of(bot.player())
+		var turns: bool = absf(way) > deg_to_rad(6.0) + absf(feel.speed) * 0.1
+		bot.key(&"move_right", turns and way * side > 0.0)
+		bot.key(&"move_left", turns and way * side < 0.0)
+		await bot.wait(0.03)
+	bot.key(&"move_right", false)
+	bot.key(&"move_left", false)
+	bot.shot("thorns_out")
+	bot.key(&"interact", false)
+	await bot.wait(0.2)
 
 
 ## The scream out of the fog, and the way down to the tree.
@@ -353,7 +422,7 @@ func back_to_the_bikes(s: SteppeStory) -> void:
 	await bot.go(marks(["marker_friend_path_03", "marker_slide_bottom_04", "marker_climb_up_04", "marker_slide_down_04", "marker_group_wait"]),
 		1.5, true, func() -> bool: return s.phase >= SteppeStory.Phase.REVEAL)
 	await _phase_is(s, SteppeStory.Phase.REVEAL, 70.0)
-	for index: int in 8:
+	for index: int in 15:
 		await bot.wait(0.6)
 		bot.shot("reveal_%.1f" % s.reveal.clock)
 		bot.log_("reveal %.1f: legs %.1f, cleared %.2f, tentacles %s, %.0f m away" % [s.reveal.clock, s.cow.leg_length, s.fog.cleared,

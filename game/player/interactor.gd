@@ -16,6 +16,8 @@ const LOOK_ASIDE: float = 0.4
 const FOLLOW_SPEED: float = 3.0
 ## Down there they find the work within this long (seconds), then they are free.
 const SETTLES: float = 0.35
+## Between two presses of work that goes press by press one stays on the knees for so long (seconds).
+const STAYS_LOW: float = 1.2
 
 ## A thing whose middle is this near to where one looks is looked at there (metres).
 const NEAR_ITS_MIDDLE: float = 0.6
@@ -61,6 +63,7 @@ var _low_place: Vector3 = Vector3.INF
 var _bends_for: float = 0.0
 var _last_eyes: float = 0.0
 var _still_for: float = 0.0
+var _let_go_for: float = INF
 var _work_clock: float = 0.0
 ## A door under the hand since the button went down, for so long, and what the hand does with it now (DoorEase.Way).
 var _door_use: Interactable
@@ -133,9 +136,11 @@ func _physics_process(delta: float) -> void:
 func _go_down_to_it(delta: float) -> void:
 	var stance: Stance = player.get_node(^"%Stance") as Stance
 	var works_low: bool = is_instance_valid(_holding) and _holding == focus and _holding.kneels
+	_let_go_for = 0.0 if works_low else _let_go_for + delta
+	works_low = works_low or (focus != null and focus.by_presses and focus.kneels and _let_go_for < STAYS_LOW)
 	# A handle may only now be where it is used (a pump off its frame): the eyes follow it for a moment.
-	if works_low and (not stance.kneels or (is_instance_valid(_holding.grip) and _still_for < SETTLES)):
-		_low_place = _middle_of(_holding)
+	if works_low and (not stance.kneels or (is_instance_valid(focus.grip) and _still_for < SETTLES)):
+		_low_place = _middle_of(focus)
 		player.lean_ahead = _lean_for(_low_place)
 	_bends_for = maxf(_bends_for - delta, 0.0)
 	var is_down: bool = works_low or _bends_for > 0.0
@@ -286,6 +291,11 @@ func _middle_of(target: Interactable) -> Vector3:
 	return body.global_position
 
 
+## The own hand is at something that the keys for left and right work at: they move no feet meanwhile.
+func is_steering() -> bool:
+	return is_instance_valid(_holding) and _holding.steers
+
+
 ## The own hand is at something that is done with the breath held.
 func holds_breath() -> bool:
 	return (is_instance_valid(_holding) and _holding.is_breathless) or _door_way != DoorEase.Way.LET_GO
@@ -334,6 +344,7 @@ static func gesture_of(target: Interactable) -> StringName:
 func _set_hold(target: Interactable, is_holding: bool) -> void:
 	if not is_instance_valid(target):
 		return
+	target.own_hand = player if is_holding else null
 	if multiplayer.is_server():
 		target.set_holding(player, is_holding)
 	else:

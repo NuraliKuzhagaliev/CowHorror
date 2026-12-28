@@ -30,14 +30,14 @@ const NEAR_TEAM: float = 18.0
 const SEAT_DELAY: float = 1.5
 ## Seconds after the stop until those who still sit on a bike are put on their feet.
 const DISMOUNT_AFTER: float = 7.0
-## The repair can begin so long after he has set off: nobody sees where he stops (the quickest repair takes six seconds).
-const REPAIR_AFTER: float = 3.0
+## The repair can begin so long after he has set off: whoever does not wave at him is down at the wheel already.
+const REPAIR_AFTER: float = 0.5
 ## The first sound of the cow: so long after the picture is back, from so far in the fields; they talk about it a moment later.
 const MOO_AT: float = 2.0
 const MOO_FROM: Vector3 = Vector3(60.0, 0.0, 130.0)
 const MOO_TALK_AFTER: float = 2.2
-## They ride on after the swarm, and so long after it somebody notices how quiet it is.
-const QUIET_AFTER_SWARM: float = 6.0
+## They ride on after the swarm, and so long after it somebody notices how quiet it is: said before the bus stop.
+const QUIET_AFTER_SWARM: float = 2.5
 ## He brakes like this before the swarm (m/s2).
 const SKID: float = 5.5
 ## What is said in it, and when (LocustSwarm.clock).
@@ -54,6 +54,14 @@ const ROUND_TRUNK: Vector3 = Vector3(180.0, 4.4, 12.2)
 const TRUNK: Vector3 = Vector3(178.0, 4.4, 13.3)
 ## The bikes are mended and he is behind the tree: so long until he screams.
 const SCREAM_AFTER: float = 2.5
+## He hums behind the tree from so long after he has come there (seconds). Whatever is in the bushes draws its breath when
+## the first flame is so far with its tape, or after so long, but never before he has hummed for a while; and from this
+## share of the work on he hums no more. Nobody says so until they have called him and it has been quiet for so long.
+const HUMS_AFTER: float = 0.8
+const BREATH_AT_FLAME: float = 0.55
+const BREATH_AFTER: Vector2 = Vector2(3.0, 14.0)
+const HUM_ENDS_AT: float = 0.88
+const MISSED_AFTER: float = 1.6
 ## From the scream until it is quiet and they can go and look for him.
 const QUIET_AFTER: float = 6.0
 const FOG_OPENS: float = 6.0
@@ -128,6 +136,9 @@ var loss: TreeLoss
 var leash: FogLeash
 ## On the way there the insects of the whole steppe run over the road.
 var swarm: LocustSwarm
+## The street lamps, and how they die on the way to the tree.
+var lamps: RoadLamps
+var events: RoadEvents
 ## The flat tyres and their repair.
 var thorns: ThornStop
 ## She stands on the road behind them.
@@ -159,6 +170,9 @@ var _is_quiet_said: bool = false
 var _swarm_said: int = 0
 ## They have ridden on in the silence after the swarm for so long.
 var _silence: float = 0.0
+## How he takes his leave of them.
+var goodbye: ArmanGoodbye
+var _is_wave_missed: bool = false
 ## At the stop: he has set off (seconds), -1 until he has said that he goes.
 var _gone_for: float = -1.0
 var _give_me_clock: float = 0.0
@@ -168,6 +182,9 @@ var _tell_clock: float = 0.0
 var _taker: int = 0
 ## He stands behind the trunk (seconds), -1 on the way there.
 var _behind_for: float = -1.0
+var _is_missed: bool = false
+## Who has the thorn with the wire in the fingers (a peer), until it is said.
+var _wire_by: int = 0
 var _fog_closed: bool = false
 ## Host: how thick the fog has been made since the stop (RoadFog.clear_to).
 var _fog_to: float = RoadFog.CLEAR_NONE
@@ -242,16 +259,23 @@ func _ready() -> void:
 	_build_rim()
 	stage = CowStage.new(cow, func(shown: bool, at: Vector3, yaw: float) -> void: _apply_cow.rpc(shown, at, yaw))
 	add_to_group(&"stateful")
+	lamps = RoadLamps.create(_level, _steppe)
+	events = RoadEvents.create(_level, lamps, friend, fog)
+	events.says.connect(func(beats: Array) -> void: talk.play(beats, friend.global_position))
+	events.hints.connect(func(peer: int, on: bool) -> void: _apply_light_hint.rpc_id(peer, on))
 	thorns = ThornStop.create(_level, _steppe, friend)
 	thorns.spare_given.connect(_on_spare_given)
+	thorns.wire_found.connect(func(peer: int) -> void: _wire_by = peer)
 	leash = FogLeash.create(_level, _marks["marker_bikes_parked"], TRUNK, _marks["marker_group_wait"])
-	reveal = CowReveal.create(self, cow, stage, fog, LookLock.create(_level), narrator, _steppe)
+	reveal = CowReveal.create(self, cow, stage, fog, LookLock.create(_level), narrator, _steppe, lamps)
 	reveal.finished.connect(_on_revealed)
+	reveal.lamp_is_back.connect(func() -> void: talk.play(ChapterOneTalks.LAMP_IS_BACK, _marks["marker_bikes_parked"]))
 	reveal.stood.connect(func() -> void: talk.play(ChapterOneTalks.A_COW, _marks["marker_bikes_parked"]))
+	reveal.bursts.connect(func(lamp: int) -> void: chase.burst(lamp))
 	_build_loss()
 	_build_herd()
 	scatter = HerdScatter.create(self, cow, stage, herd)
-	chase = SteppeChase.create(self, cow, stage, scatter, narrator, _steppe)
+	chase = SteppeChase.create(self, cow, stage, scatter, narrator, _steppe, lamps)
 	chase.fog = fog
 	chase.caught.connect(_on_chase_caught)
 	chase.jumped.connect(func() -> void: talk.play(ChapterOneTalks.JUMPED, _marks["trigger_herd_warn"]))
@@ -269,7 +293,10 @@ func _build_loss() -> void:
 	if not is_inside_tree():
 		return
 	loss = TreeLoss.create(_level, friend, hiding_place(), TRUNK - _marks["marker_bikes_parked"], _cracked)
+	narrator.said.connect(loss.hum.on_said)
+	events.film_with(loss)
 	footage.camcorder = loss.camcorder
+	goodbye = ArmanGoodbye.new(friend, talk, footage, loss, WALK_SPEED)
 	clues.place_camera(loss.camera_rest().origin, loss.camcorder)
 	bush = FearBush.create(_level, loss.beside(0.0, TreeLoss.BUSHES_ON), loss.on, loss.grounded)
 	swarm = LocustSwarm.create(_level, _steppe, ground_route(road_way()))
@@ -325,6 +352,7 @@ func _on_peer(peer_id: int) -> void:
 		thorns.send_state(peer_id)
 		fog.send_state(peer_id)
 		reveal.send_state(peer_id)
+		events.send_state(peer_id)
 		_apply_cow.rpc_id(peer_id, cow.visible, cow.global_position, cow.rotation.y)
 		chase.send_state(peer_id)
 		if bush != null and bush.is_dreadful:
@@ -372,6 +400,8 @@ func tick(delta: float) -> void:
 			_follow(team, delta)
 			_ride_into_the_swarm(team, delta)
 			_talk_on_the_ride(delta)
+			if swarm.is_over():
+				events.tick(delta, team, talk.is_over())
 			if friend.is_moving and _lead.is_waiting:
 				_patience.wait_for(team, _patience.awake(team).filter(
 					func(player: Player) -> bool: return _behind(player) > RideLead.GO_AT), delta, friend.global_position)
@@ -396,7 +426,11 @@ func tick(delta: float) -> void:
 			leash.tick(team)
 			if not talk.is_over():
 				phase_time = 0.0
-			if phase_time >= SCREAM_AFTER and _behind_for >= SCREAM_AFTER:
+			if loss.hum.is_missed() and not _is_missed:
+				if phase_time >= MISSED_AFTER:
+					_is_missed = true
+					talk.play(ChapterOneTalks.MISSED, _marks["marker_bikes_parked"])
+			elif phase_time >= SCREAM_AFTER and _behind_for >= SCREAM_AFTER:
 				_scream()
 		Phase.SCREAM:
 			_scream_step()
@@ -451,6 +485,7 @@ func set_state(state: Dictionary) -> void:
 	if int(saved) in [Phase.MENDED, Phase.AFTER, Phase.REVEAL, Phase.FIELD]:
 		thorns.skip()
 		swarm.skip()
+		events.skip(int(saved) == Phase.MENDED)
 	if int(saved) == Phase.MENDED:
 		friend.halt()
 		friend.dismount(Transform3D(Basis(Vector3.UP, -PI / 2.0), ground_route([_marks["marker_bikes_parked"]])[0]))
@@ -510,9 +545,9 @@ func _seat(team: Array[Player]) -> void:
 	_checkpoint("cp1_2", _marks["spawn_loc03"])
 
 
-## Where he comes to a stand: the end of the ride, or before the swarm until it is over.
+## Where he comes to a stand: before the swarm until it is over, at the bus stop until he has filmed the dark, at the end.
 func _he_stops_at() -> float:
-	return PathWalker.length(_route) if swarm.is_over() else minf(PathWalker.length(_route), _swarm_at() - LocustSwarm.STANDS_OFF)
+	return minf(PathWalker.length(_route), events.holds_him_at(_route) if swarm.is_over() else _swarm_at() - LocustSwarm.STANDS_OFF)
 
 
 func _swarm_at() -> float:
@@ -549,17 +584,17 @@ func _talk_on_the_ride(delta: float) -> void:
 		talk.play(ChapterOneTalks.QUIET, friend.global_position)
 
 
-## He says that he goes, and goes.
+## He says that he goes; he goes when he has said it.
 func _on_said(key: String) -> void:
 	if key.begins_with("S8_TREE") and phase == Phase.STOP:
-		_gone_for = 0.0
-		friend.start(_route, WALK_SPEED)
+		goodbye.begin(SpeechVoice.seconds(SPEAKER, tr(key), SpeechVoice.mood_of(key)))
 
 
 ## Whoever is led back out of the fog hears him.
 func _call_back(delta: float) -> void:
 	_give_me_clock -= delta
-	if leash.is_leading() and _give_me_clock <= 0.0 and talk.is_over() and _gone_for >= 0.0:
+	# Whoever calls him when he hums no more gets no answer.
+	if leash.is_leading() and _give_me_clock <= 0.0 and talk.is_over() and _gone_for >= 0.0 and not loss.hum.is_missed():
 		_give_me_clock = BUSH_LINE_EVERY
 		talk.play(ChapterOneTalks.GIVE_ME, friend.global_position)
 
@@ -598,6 +633,20 @@ func _apply_count(key: String, here: int, all: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_phone_hint() -> void:
 	_tell_own(tr("CH1_PHONE_HINT") % ControlBindings.label_of(&"phone"))
+
+
+## Every peer: his lens is on them.
+@rpc("authority", "call_local", "reliable")
+func _apply_wave_hint() -> void:
+	_tell_own(tr("C1_HINT_WAVE") % ControlBindings.label_of(HandSignals.ACTION))
+
+
+## The one whose light is still on, or not on again: the keys for it.
+@rpc("authority", "call_local", "reliable")
+func _apply_light_hint(on: bool) -> void:
+	_tell_own(tr("C1_HINT_LIGHT" if on else "C1_HINT_DARK").format({
+		"lamp": ControlBindings.label_of(&"headlights"), "torch": ControlBindings.label_of(&"flashlight"),
+	}))
 
 
 ## Every peer: nobody has the phone in the hand while the tape plays.
@@ -643,8 +692,10 @@ func enter_walk_for_test() -> void:
 func _stop() -> void:
 	friend.dismount(Transform3D(Basis(Vector3.UP, friend.rotation.y), friend.global_position))
 	talk.play(ChapterOneTalks.THORNS, friend.global_position)
+	if events.state != RoadEvents.State.PAST:
+		events.skip(true)
 	_gone_for = -1.0
-	footage.close(ArmanFootage.Part.RIDE)
+	footage.pause()
 	_fog_to = RoadFog.CLEAR_NONE
 	_close_fog(RoadFog.THICK, FOG_CLOSES)
 	_behind_for = -1.0
@@ -656,6 +707,12 @@ func _stop() -> void:
 
 ## Host, from the stop to the scream: what he still says, the fog closing behind him, and his place behind the trunk.
 func _see_him_off(delta: float) -> void:
+	if goodbye.tick(delta, living(Graybox.players(get_tree()))):
+		_apply_wave_hint.rpc()
+	if goodbye.is_leaving():
+		goodbye.set_off()
+		_gone_for = 0.0
+		friend.start(_route, WALK_SPEED)
 	if _gone_for < 0.0:
 		return
 	_gone_for += delta
@@ -707,12 +764,28 @@ func _repair(team: Array[Player], delta: float) -> void:
 	var share: float = thorns.progress(team.size())
 	if share > 0.0:
 		_close_fog(RoadFog.closed_by_repair(share), RoadFog.REPAIR_SECONDS)
+	_hum(share)
+	if _wire_by != 0 and talk.is_over():
+		talk.play(ChapterOneTalks.WIRE, _marks["marker_bikes_parked"], _wire_by)
+		_wire_by = 0
 	if not thorns.is_mended(team.size()):
 		return
 	thorns.finish(team)
+	loss.hum.cut()
 	_enter(Phase.MENDED)
 	talk.play(ChapterOneTalks.READY, _marks["marker_bikes_parked"])
 	_checkpoint("cp1_3", _marks["marker_group_wait"])
+
+
+## Host: how far they are with the bikes (0 to 1) tells what is heard from behind the tree.
+func _hum(share: float) -> void:
+	var hum: TreeHum = loss.hum
+	if hum.state == TreeHum.State.BEFORE and _behind_for >= HUMS_AFTER and share < HUM_ENDS_AT:
+		hum.begin()
+	elif share >= HUM_ENDS_AT:
+		hum.cut()
+	elif hum.hummed >= BREATH_AFTER.y or (hum.hummed >= BREATH_AFTER.x and thorns.is_melting(BREATH_AT_FLAME)):
+		hum.breathe()
 
 
 ## Behind the trunk he films the fog where they are.
@@ -720,6 +793,7 @@ func _at_the_tree() -> void:
 	var at: Vector3 = hiding_place()
 	friend.place(at, PathWalker.yaw_of(TRUNK - at))
 	friend.stand_with(ArmanNpc.CLIP_AT_TREE)
+	footage.close(ArmanFootage.Part.RIDE)
 	footage.start(ArmanFootage.Part.TREE)
 	_behind_for = 0.0
 	_gone_for = maxf(_gone_for, 0.0)
@@ -742,6 +816,7 @@ func _scream_step() -> void:
 	if phase_time < QUIET_AFTER or not loss.is_over:
 		return
 	fog.clear_to(RoadFog.CLEAR_TREE, FOG_OPENS)
+	events.silence(0.0)
 	_seen_remains = false
 	_enter(Phase.SEARCH)
 	_apply_dread.rpc(true)
@@ -834,6 +909,9 @@ func _after(team: Array[Player], delta: float) -> void:
 	clues.tell_the_taker()
 	var bikes_at: Vector3 = _marks["marker_bikes_parked"]
 	var late: Array[Player] = team.filter(func(player: Player) -> bool: return player.global_position.distance_to(bikes_at) > BIKES_REACH)
+	if not _is_wave_missed and not goodbye.waved.is_empty() and talk.is_over() and phase_time >= 1.0:
+		_is_wave_missed = true
+		talk.play(ChapterOneTalks.HE_ASKED, bikes_at, goodbye.waved[0])
 	_tell_clock -= delta
 	if not late.is_empty() and late.size() < team.size() and _tell_clock <= 0.0:
 		_tell_clock = TELL_EVERY
@@ -891,7 +969,7 @@ func _walk(team: Array[Player], delta: float) -> void:
 	if _restarting or _calm > 0.0:
 		return
 	if not chase.is_on():
-		reveal.keep_her()
+		reveal.keep_her(delta)
 		_chase_begins(team)
 	if _is_in_the_corn(team):
 		_enter(Phase.FIELD)

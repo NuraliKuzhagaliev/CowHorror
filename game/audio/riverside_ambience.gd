@@ -43,6 +43,12 @@ const HUSH_MOST: float = -30.0
 const HUSH_FALLS: float = 40.0
 const HUSH_RETURNS: float = 12.0
 
+## A level may let the air go dead (`hush_share`, 0 to 1): the beds sink to nothing quickly, and what is left is the
+## pressure in one's own ears.
+const DEAD: String = "amb_dead_air"
+const DEAD_DB: float = -5.0
+const DIES_DB: float = 38.0
+
 ## 0: the whole night is heard. 1: nothing. Below 0: nobody asks for it, and a cow near by does it (HUSH_DB).
 var hush: float = -1.0
 
@@ -78,7 +84,7 @@ static func hushed(level: float, amount: float, over: Vector2) -> float:
 
 
 func _ready() -> void:
-	for loop_name: String in [DUSK, NIGHT, CORN, WIND]:
+	for loop_name: String in [DUSK, NIGHT, CORN, WIND, DEAD]:
 		var player: AudioStreamPlayer = AudioStreamPlayer.new()
 		player.name = loop_name.to_pascal_case()
 		player.stream = AiSfx.loop(loop_name)
@@ -106,13 +112,18 @@ func _process(delta: float) -> void:
 	elif rider != null and _cow_is_near(rider.global_position):
 		for bed: String in [DUSK, NIGHT, WIND]:
 			wanted[bed] = maxf(wanted[bed] + HUSH_DB, SILENT_DB)
+	# The dead air of the road, before the scream.
+	var dead: float = clampf(float(_level.call(&"hush_share")), 0.0, 1.0) if _level.has_method(&"hush_share") else 0.0
+	wanted[DEAD] = lerpf(SILENT_DB, DEAD_DB, sqrt(dead))
+	for bed: String in [DUSK, NIGHT, WIND]:
+		wanted[bed] = lerpf(wanted[bed], SILENT_DB, dead)
 	var is_still: bool = get_tree().get_first_node_in_group(STILL) != null
 	if is_still:
 		for bed: String in wanted:
 			wanted[bed] = maxf(wanted[bed] + STILL_DB, SILENT_DB)
 	for loop_name: String in _players:
 		var player: AudioStreamPlayer = _players[loop_name]
-		var fade: float = CORN_FADE_DB if loop_name == CORN else BED_FADE_DB
+		var fade: float = CORN_FADE_DB if loop_name == CORN else (DIES_DB if dead > 0.0 else BED_FADE_DB)
 		if is_still:
 			fade = maxf(fade, STILL_FADE_DB)
 		elif hush >= 0.0 and loop_name != CORN:
