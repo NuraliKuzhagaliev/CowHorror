@@ -1,0 +1,273 @@
+extends Node
+## The measuring tool of the light: fixed places in the maps, seen through a player's own eyes and through the whole chain of
+## the game (the world at 640x360, the last step of the PS1 look, twice as large on screen). For each a picture and numbers:
+## how bright the ground and the sky are, how much is burnt out, what it costs. The same places before and after a change
+## (`light_compare.py` lays the two side by side).
+## godot --path . --resolution 1280x720 res://tools/maps/light_views.tscn -- OUT_FOLDER road|steppe|farm [only=05,06] [quality=0..2] [dark=SECONDS] [fast=1]
+##   lamps=1: names every lamp of the map; walls=NAME|x,y,z;NAME|x,y,z: how far the walls, floor and ceiling are from a point.
+##   dark: so long the torch has been off when a view without a light is taken (the eyes get used to the dark).
+
+const PLAYER: PackedScene = preload("res://game/player/player.tscn")
+const POST: Shader = preload("res://assets/shaders/psx_post.gdshader")
+const LEVELS: Dictionary[String, String] = {
+	"road": "res://levels/riverside_road/riverside_road.tscn", "steppe": "res://levels/steppe_road/steppe_road.tscn",
+	"farm": "res://levels/farmstead/farmstead.tscn",
+}
+const WARM_UP: int = 40
+const FRAMES: int = 120
+const PICTURE: Vector2i = Vector2i(640, 360)
+## Bands of the picture (shares of its size): the ground before the feet and the sky.
+const GROUND: Rect2 = Rect2(0.25, 0.62, 0.5, 0.33)
+const SKY: Rect2 = Rect2(0.0, 0.0, 1.0, 0.25)
+const DARK: int = 32
+const BURNT: int = 250
+## Name -> eye, look, torch lit. The farm in world metres, the road in the model's own (RiversideKit.to_world).
+const ROAD: Dictionary[String, Array] = {
+	"04_canopy": [Vector3(1560.0, 10.9, -80.0), Vector3(1576.0, 10.4, -90.0), false],
+	"05_shop": [Vector3(1576.7, 10.8, -98.5), Vector3(1575.0, 10.6, -106.0), false],
+	"06_toilet": [Vector3(1572.5, 10.8, -104.9), Vector3(1572.0, 10.6, -107.4), false],
+}
+const FARM: Dictionary[String, Array] = {
+	"13_yard_from_gap": [Vector3(76.0, 1.65, -3.0), Vector3(84.0, 2.0, -40.0), false],
+	"14_yard_to_house": [Vector3(84.0, 1.65, -44.0), Vector3(66.0, 3.0, -46.0), false],
+	"15_kitchen_dark": [Vector3(60.0, 2.2, -42.6), Vector3(63.6, 1.5, -46.4), false],
+	"16_kitchen_torch": [Vector3(60.0, 2.2, -42.6), Vector3(63.6, 1.5, -46.4), true],
+	"17_upstairs": [Vector3(66.6, 5.1, -33.6), Vector3(63.2, 4.6, -42.0), true],
+	"18_cowshed": [Vector3(38.0, 1.6, -9.0), Vector3(38.0, 1.4, -34.0), true],
+	"19_basement": [Vector3(85.0, -1.4, -88.0), Vector3(82.0, -2.0, -96.0), true],
+	"20_tunnel_dark": [Vector3(30.0, -1.6, -57.0), Vector3(26.8, -1.8, -58.4), false],
+	"21_yard_torch": [Vector3(76.0, 1.65, -20.0), Vector3(62.0, 1.2, -38.0), true],
+}
+
+var _out: String
+var _only: PackedStringArray = []
+var _dark: float = 0.0
+var _is_fast: bool = false
+var _level: Node3D
+var _player: Player
+var _world: SubViewport
+var _eyes: Camera3D
+
+
+func _ready() -> void:
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	_out = args[0]
+	DirAccess.make_dir_recursive_absolute(_out)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	get_window().size = PICTURE * 2
+	# Somebody else may be working on this computer: the window takes neither the keys nor the mouse.
+	get_window().unfocusable = true
+	Settings.quality = Settings.Quality.HIGH
+	for arg: String in args.slice(2):
+		if arg.begins_with("only="):
+			_only = arg.trim_prefix("only=").split(",")
+		elif arg.begins_with("quality="):
+			Settings.quality = int(arg.trim_prefix("quality="))
+		elif arg.begins_with("dark="):
+			_dark = float(arg.trim_prefix("dark="))
+		elif arg == "fast=1":
+			_is_fast = true
+	Settings.field_of_view = 75.0
+	Settings.apply()
+	_build_screen()
+	await _build_level(args[1])
+	for arg: String in args.slice(2):
+		if arg == "lamps=1":
+			_name_lamps()
+		elif arg.begins_with("walls="):
+			_name_walls(arg.trim_prefix("walls="), args[1] == "road")
+	match args[1]:
+		"road":
+			await _road()
+		"steppe":
+			await _steppe()
+		"farm":
+			for view: String in FARM:
+				await _see(view, FARM[view][0], FARM[view][1], FARM[view][2])
+	get_tree().quit()
+
+
+## The chain of core/main.gd.
+func _build_screen() -> void:
+	var screen: SubViewportContainer = SubViewportContainer.new()
+	screen.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	screen.set_anchors_preset(Control.PRESET_FULL_RECT)
+	screen.stretch = true
+	screen.stretch_shrink = Settings.render_shrink()
+	var post: ShaderMaterial = ShaderMaterial.new()
+	post.shader = POST
+	screen.material = post
+	_world = SubViewport.new()
+	_world.audio_listener_enable_3d = true
+	screen.add_child(_world)
+	add_child(screen)
+	RenderingServer.viewport_set_measure_render_time(_world.get_viewport_rid(), true)
+
+
+func _build_level(which: String) -> void:
+	_world.add_child(NoiseSystem.new())
+	add_child(Notebook.new())
+	_level = (load(LEVELS[which]) as PackedScene).instantiate() as Node3D
+	_world.add_child(_level)
+	_player = PLAYER.instantiate() as Player
+	_player.name = "1"
+	_player.position = _level.get(&"spawn_point")
+	_world.add_child(_player)
+	await get_tree().create_timer(1.0).timeout
+	(_level.get(&"story") as Node).set_physics_process(false)
+	_player.set_physics_process(false)
+	# The eyes may stand in a table: nobody is to be helped out of it.
+	for bounds: Node in _level.find_children("*", "MapBounds", true, false):
+		bounds.process_mode = Node.PROCESS_MODE_DISABLED
+	_player.set_process_input(false)
+	_player.set_process_unhandled_input(false)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_eyes = _player.get_node(^"%Camera") as Camera3D
+	_eyes.make_current()
+
+
+func _name_lamps() -> void:
+	for node: Node in _level.find_children("Light", "Light3D", true, false):
+		var lamp: Light3D = node as Light3D
+		print("LAMP %s %s %s energy=%.2f under=%s" % [lamp.get_parent().name, lamp.global_position.snapped(Vector3.ONE * 0.01), lamp.get_class(), lamp.light_energy, lamp.get_parent().get_parent().name])
+
+
+## For the boxes of RoomLight: rays from a point to every side.
+func _name_walls(points: String, is_model: bool) -> void:
+	var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
+	for one: String in points.split(";"):
+		var at: PackedFloat64Array = one.get_slice("|", 1).split_floats(",")
+		var from: Vector3 = Vector3(at[0], at[1], at[2])
+		var line: String = "WALLS %s" % one
+		for way: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK, Vector3.DOWN, Vector3.UP]:
+			var start: Vector3 = RiversideKit.to_world(from) if is_model else from
+			var end: Vector3 = RiversideKit.to_world(from + way * 60.0) if is_model else from + way * 60.0
+			var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(start, end, 1))
+			var far: float = start.distance_to(hit["position"]) if not hit.is_empty() else INF
+			line += "  %s%.2f" % [["-x ", "+x ", "-z ", "+z ", "-y ", "+y "][[Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK, Vector3.DOWN, Vector3.UP].find(way)], (from + way * far).dot(way.abs()) if is_finite(far) else INF]
+		print(line)
+
+
+func _road() -> void:
+	_level.cover(false, 0.0)
+	await _see("01_town", _level.spawn_point + Vector3(0.0, 1.35, 0.0), _level.spawn_point + Vector3(0.0, 1.0, -20.0), false)
+	var bench: Vector3 = _level.couple.global_position
+	await _see("02_bench", bench + Vector3(-3.0, 1.5, 2.0), bench + Vector3(0.0, 0.6, 0.0), false)
+	_level.set_night(true)
+	var road: Vector3 = _level.far_spot(0)
+	await _see("03_road", road + Vector3(0.0, 1.35, 0.0), RiversideKit.to_world(Vector3(1576.0, 11.0, -90.0)), false)
+	for view: String in ROAD:
+		if view == "06_toilet":
+			_level.story.claws.set_physics_process(false)
+			_level.story.claws._apply_state(ToiletScare.State.REACHING, 3.0, 0.0)
+		await _see(view, RiversideKit.to_world(ROAD[view][0]), RiversideKit.to_world(ROAD[view][1]), ROAD[view][2])
+	var bridge: Vector3 = (_level.find_child("marker_bridge_entry", true, false) as Node3D).global_position
+	await _see("07_bridge", bridge + Vector3(0.0, 1.6, 0.0), RiversideKit.to_world(BridgeCollapse.HILL_FOOT) + Vector3.UP, false)
+
+
+func _steppe() -> void:
+	var story: SteppeStory = _level.story
+	var start: Vector3 = _mark("spawn_loc03") + Vector3(0.0, 1.6, 0.0)
+	await _see("08_lamps", start, start + Vector3(30.0, -0.4, 0.0), false)
+	var way: Vector3 = _on_the_road(44.0) + Vector3(0.0, 1.6, 0.0)
+	await _see("09_mid_road", way, way + Vector3(30.0, -0.4, 0.0), false)
+	var bikes: Vector3 = _mark("marker_bikes_parked")
+	story.fog.clear_to(RoadFog.CLEAR_TREE, 0.0)
+	await _see("10_tree", bikes + Vector3(0.0, 1.6, 0.0), _mark("marker_tree_evidence") + Vector3.UP, false)
+	await _see("10_tree_torch", bikes + Vector3(0.0, 1.6, 0.0), _mark("marker_tree_evidence") + Vector3.UP, true)
+	story.enter_walk_for_test()
+	story.reveal.show_done()
+	await get_tree().create_timer(1.0).timeout
+	var cow: Vector3 = _mark("marker_cow_stage4")
+	await _see("11_reveal", bikes + Vector3(4.0, 1.6, 0.0), cow + Vector3.UP * 2.0, false)
+	await _see("11_reveal_near", cow + (bikes - cow).normalized() * 12.0 + Vector3.UP * 1.6, cow + Vector3.UP * 2.0, false)
+
+
+## The middle of the road so far along it (world x).
+func _on_the_road(x: float) -> Vector3:
+	var way: PackedVector3Array = SteppeKit.markers(_level.steppe, "path_road_")
+	for index: int in way.size() - 1:
+		if way[index].x <= x and way[index + 1].x > x:
+			return way[index].lerp(way[index + 1], inverse_lerp(way[index].x, way[index + 1].x, x))
+	return way[0]
+
+
+func _mark(called: String) -> Vector3:
+	return SteppeKit.marker(_level.steppe, called)
+
+
+func _wants(view: String) -> bool:
+	return _only.is_empty() or _only.has(view.get_slice("_", 0)) or _only.has(view)
+
+
+## The player stands so that the eyes are at `eye`, the torch lit or put away.
+func _see(view: String, eye: Vector3, look: Vector3, torch: bool) -> void:
+	if not _wants(view):
+		return
+	var light: Flashlight = _player.get_node(^"%Flashlight") as Flashlight
+	if light.is_on != torch:
+		if torch:
+			light.set_on(true)
+		else:
+			light.stow()
+	var way: Vector3 = look - eye
+	_player.rotation = Vector3(0.0, atan2(-way.x, -way.z), 0.0)
+	_player.set_pitch(atan2(way.y, Vector2(way.x, way.z).length()))
+	for turn: int in 2:
+		_player.global_position += eye - _eyes.global_position
+		_player.reset_physics_interpolation()
+		for frame: int in WARM_UP:
+			await get_tree().process_frame
+	if torch:
+		await get_tree().create_timer(0.7).timeout
+	elif _dark > 0.0:
+		await get_tree().create_timer(_dark).timeout
+	print(await _measure(view))
+	if _eyes.global_position.distance_to(eye) > 0.1 or (-_eyes.global_basis.z).angle_to(way) > 0.05:
+		push_warning("%s: the eyes are at %s and look %s, not %s and %s" % [view, _eyes.global_position, -_eyes.global_basis.z, eye, way.normalized()])
+
+
+func _measure(view: String) -> String:
+	var gpu: Array[float] = []
+	var cpu: Array[float] = []
+	for frame: int in (4 if _is_fast else FRAMES):
+		await get_tree().process_frame
+		gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(_world.get_viewport_rid()))
+		cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(_world.get_viewport_rid()))
+	gpu.sort()
+	cpu.sort()
+	var draws: int = RenderingServer.viewport_get_render_info(_world.get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	var shadows: int = RenderingServer.viewport_get_render_info(_world.get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	await RenderingServer.frame_post_draw
+	var image: Image = get_viewport().get_texture().get_image()
+	image.convert(Image.FORMAT_RGB8)
+	image.resize(PICTURE.x, PICTURE.y, Image.INTERPOLATE_NEAREST)
+	image.save_png("%s/%s.png" % [_out, view])
+	var ground: PackedInt32Array = _lumas(image, GROUND)
+	var sky: PackedInt32Array = _lumas(image, SKY)
+	var whole: PackedInt32Array = _lumas(image, Rect2(0.0, 0.0, 1.0, 1.0))
+	return "VIEW %s ground=%d under32=%.0f%% sky=%d all=%d burnt=%.1f%% gpu=%.2f/%.2fms cpu=%.2fms draws=%d shadow=%d" % [
+		view, ground[ground.size() / 2], 100.0 * _share(ground, func(luma: int) -> bool: return luma < DARK), sky[sky.size() / 2],
+		whole[whole.size() / 2], 100.0 * _share(whole, func(luma: int) -> bool: return luma > BURNT),
+		gpu[gpu.size() / 10], gpu[gpu.size() / 2], cpu[cpu.size() / 2], draws, shadows,
+	]
+
+
+static func _lumas(image: Image, part: Rect2) -> PackedInt32Array:
+	var data: PackedByteArray = image.get_data()
+	var size: Vector2i = image.get_size()
+	var values: PackedInt32Array = []
+	for y: int in range(int(part.position.y * size.y), int(part.end.y * size.y), 2):
+		for x: int in range(int(part.position.x * size.x), int(part.end.x * size.x), 2):
+			var at: int = (y * size.x + x) * 3
+			values.append(int(data[at] * 0.299 + data[at + 1] * 0.587 + data[at + 2] * 0.114))
+	values.sort()
+	return values
+
+
+static func _share(values: PackedInt32Array, holds: Callable) -> float:
+	var count: int = 0
+	for value: int in values:
+		if holds.call(value):
+			count += 1
+	return float(count) / maxf(values.size(), 1.0)
