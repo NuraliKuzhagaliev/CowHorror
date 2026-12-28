@@ -58,13 +58,14 @@ const BEND_HIGH: float = 2.4
 const GLOW_AT: Vector3 = Vector3(0.0, 4.4, -4.0)
 const GLOW_RANGE: float = 17.0
 const GLOW_ENERGY: float = 3.2
-const THROW_BEHIND: float = 7.0
-const THROW_HIGH: float = 2.5
-const THROW_ENERGY: float = 9.0
+const THROW_BEHIND: float = 8.0
+const THROW_HIGH: float = 3.6
+const THROW_ENERGY: float = 4.2
 const THROW_RANGE: float = 46.0
 const THROW_ANGLE: float = 44.0
+const SHADOW_LONG: float = 7.5
 ## Under her a breath of the night's light on her skull, on her alone, so that it is a skull and not a hole in the sky.
-const RIM_ENERGY: float = 0.55
+const RIM_ENERGY: float = 0.95
 const RIM_RANGE: float = 3.2
 const RIM_COLOUR: Color = Color(0.55, 0.66, 0.9)
 const OWN_LUNGS: GDScript = preload("res://game/player/breathing.gd")
@@ -112,6 +113,7 @@ var _wake_in: float = 0.0
 var _earth: Array[CPUParticles3D] = []
 var _chaff: Array[CPUParticles3D] = []
 var _next_burst: int = 0
+var _shadows: Array[Decal] = []
 var _drop: MeshInstance3D
 var _drop_to: float = 0.0
 var _drop_speed: float = 0.0
@@ -341,12 +343,14 @@ func _shake(at: Vector3, amount: float) -> void:
 	var reach: float = CHASE_REACH if _act == FieldHunt.Act.CHASE else SHAKE_REACH
 	var share: float = 1.0 - clampf(player.global_position.distance_to(at) / reach, 0.0, 1.0)
 	player.shake(amount * share)
+	ride.jolt(amount * share * 1.4)
 
 
 # ---- every frame ------------------------------------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
 	_since += delta
+	_cover_the_lights(delta)
 	if _act == FieldHunt.Act.SILENCE and _since >= ROAR_CUT and _since - delta < ROAR_CUT:
 		ride.cow.voice.cut_off()
 	_hush()
@@ -530,6 +534,21 @@ func _push_the_corn(delta: float) -> void:
 		WindSway.wake(_wake)
 
 
+## With her head before one's face the light of the farm is behind it.
+func _cover_the_lights(delta: float) -> void:
+	var lights: FarmAhead = ride.get_parent().get_node_or_null(^"FarmAhead") as FarmAhead
+	if lights == null:
+		return
+	var is_behind_her: bool = false
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera != null and _claws != null and ride.cow.visible and _act in [FieldHunt.Act.OVER, FieldHunt.Act.WHISTLE]:
+		var end: Vector3 = ride.route.at(Vector2(ride.route.length(), 0.0))
+		var way: Vector2 = Vector2(end.x - camera.global_position.x, end.z - camera.global_position.z)
+		var head: Vector3 = _claws.head() - camera.global_position
+		is_behind_her = head.y < 0.75 and absf(way.angle_to(Vector2(head.x, head.z))) < 0.3 and head.length() < 6.0
+	lights.covered = move_toward(lights.covered, 1.0 if is_behind_her else 0.0, delta * 5.0)
+
+
 ## The red light behind the last of them: their own shadows run before them.
 func _light_the_chase() -> void:
 	_rim.visible = _claws != null and _claws.look > 0.2 and _act == FieldHunt.Act.OVER
@@ -551,7 +570,25 @@ func _light_the_chase() -> void:
 	var way: Vector3 = ride.route.way_at(at)
 	_throw.global_position = ride.route.at(Vector2(at, 0.0)) * Vector3(1.0, 0.0, 1.0) + Vector3.UP * (ride.cow.global_position.y + THROW_HIGH)
 	_throw.look_at(_throw.global_position + way * 10.0 + Vector3.DOWN * 1.1)
+	_lay_the_shadows()
 	_throw.light_energy = THROW_ENERGY * (0.86 + 0.14 * sin(_since * 19.0) * sin(_since * 7.3))
+
+
+## Where the lights throw no shadows (the low quality) the riders' shadows are laid onto the track by hand.
+func _lay_the_shadows() -> void:
+	var riders: Array[Player] = Graybox.players(get_tree())
+	for index: int in _shadows.size():
+		var shadow: Decal = _shadows[index]
+		shadow.visible = not _throw.shadow_enabled and _throw.visible and index < riders.size() and not riders[index].is_dead
+		if not shadow.visible:
+			continue
+		var feet: Vector3 = riders[index].global_position
+		var bike: Vehicle = Vehicle.of_peer(riders[index].get_multiplayer_authority(), get_tree())
+		if bike != null:
+			feet = bike.get_global_transform_interpolated().origin
+		var way: Vector3 = ((feet - _throw.global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
+		shadow.global_position = feet + way * (SHADOW_LONG * 0.5 + 0.2)
+		shadow.rotation = Vector3(0.0, atan2(-way.x, -way.z), 0.0)
 
 
 ## Between the hole and the claw that comes out of it.
@@ -638,11 +675,20 @@ func _build_dirt() -> void:
 		_earth.append(_particles("Earth%d" % index, EARTH, 26, Vector3(0.09, 0.07, 0.08), 0.95))
 		_chaff.append(_particles("Chaff%d" % index, CHAFF, 20, Vector3(0.03, 0.2, 0.012), 1.5))
 		_chaff[index].gravity = Vector3(0.0, -4.0, 0.0)
+	for index: int in 4:
+		var shadow: Decal = Decal.new()
+		shadow.name = "Shadow%d" % index
+		shadow.size = Vector3(3.0, 2.4, SHADOW_LONG)
+		shadow.texture_albedo = shadow_picture()
+		shadow.top_level = true
+		shadow.visible = false
+		add_child(shadow)
+		_shadows.append(shadow)
 	_drop = _mesh("Drop", BoxMesh.new(), SLIME)
 	_drop.scale = Vector3(0.02, 0.09, 0.02)
 	_string = _mesh("Slime", BoxMesh.new(), SLIME)
 	var plate: PlaneMesh = PlaneMesh.new()
-	plate.size = Vector2(2.6, 2.6)
+	plate.size = Vector2(3.6, 3.6)
 	_crack = _mesh("Crack", plate, Color.WHITE)
 	var look: StandardMaterial3D = _crack.material_override as StandardMaterial3D
 	look.albedo_texture = crack_picture()
@@ -715,9 +761,32 @@ static func crack_picture() -> ImageTexture:
 						continue
 					var is_deep: bool = absi(x) + absi(y) < wide
 					if is_deep or picture.get_pixelv(spot).a == 0.0:
-						picture.set_pixelv(spot, Color(0.62, 0.05, 0.02) if is_deep else Color(0.03, 0.02, 0.02))
+						picture.set_pixelv(spot, Color(0.72, 0.07, 0.03) if is_deep else Color(0.03, 0.02, 0.02))
 			way += dice.randf_range(-0.45, 0.45)
 			at += Vector2.from_angle(way)
+	return ImageTexture.create_from_image(picture)
+
+
+## Somebody on a bike with a light low behind them, drawn out long: the wheel at the near end, the head at the far one.
+static func shadow_picture() -> ImageTexture:
+	var picture: Image = Image.create_empty(26, 75, false, Image.FORMAT_RGBA8)
+	for y: int in 75:
+		# From the wheel (0) to the head (1): the legs, the hips, the trunk with the elbows out, the neck, the head.
+		var up: float = 1.0 - float(y) / 74.0
+		var wide: float = 3.4
+		if up >= 0.89:
+			wide = 2.7 * sqrt(maxf(1.0 - pow((up - 0.945) / 0.055, 2.0), 0.0))
+		elif up >= 0.86:
+			wide = 1.5
+		elif up >= 0.6:
+			wide = lerpf(7.6, 4.4, absf(up - 0.7) / 0.16)
+		elif up >= 0.42:
+			wide = 3.4
+		for x: int in 26:
+			var off: float = absf(x - 12.5)
+			# Between the legs a little light comes through.
+			if off < wide and not (up < 0.36 and off < 0.9 and up > 0.06):
+				picture.set_pixel(x, y, Color(0.02, 0.01, 0.01, lerpf(0.95, 0.8, up)))
 	return ImageTexture.create_from_image(picture)
 
 

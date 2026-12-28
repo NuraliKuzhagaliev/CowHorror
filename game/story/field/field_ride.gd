@@ -52,6 +52,11 @@ const STOPS_BEFORE: float = 1.6
 ## The bike that a claw has stopped, or thrown aside, is wrenched round at this rate (rad/s) for so long.
 const WRENCH: float = 1.5
 const WRENCH_FOR: float = 0.3
+## And by each of her steps near by: hardly, for a blink.
+const JOLT: float = 1.1
+const JOLT_FOR: float = 0.07
+## On legs of five metres no bank is steep for her: where the two maps meet there is one (radians).
+const STEEPEST: float = 1.3
 ## Things of the fields and the walls at their edges that do not hold her up.
 const PASSES: Array[String] = ["Walls", "env_field_haystacks", "env_field_landmarks", "lamp_*", "loc03_bounds*", "env_farm_bounds*", "env_loc03_guardrail*"]
 ## The events every peer is told; the others are the host's own business.
@@ -168,6 +173,7 @@ func _start() -> void:
 		stage.let_go()
 	cow.x_limit = INF
 	cow.shrugs_off_bikes = true
+	cow.floor_max_angle = STEEPEST
 	_nothing_stops_her()
 	_told_act = FieldHunt.Act.DONE
 	wear(true)
@@ -347,11 +353,21 @@ func spread(living: Array[Player]) -> Vector2:
 	return Vector2(most, least)
 
 
-## The ground at a place of the field.
+## The ground at a place of the field, not the bike that stands on it.
 func ground(place: Vector2) -> Vector3:
 	var at: Vector3 = route.at(place)
-	var found: Vector3 = stage.ground_at(at)
-	return found if found.is_finite() else at
+	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at + Vector3.UP * 25.0, at + Vector3.DOWN * 25.0, 1, not_ground())
+	var hit: Dictionary = cow.get_world_3d().direct_space_state.intersect_ray(ray)
+	return hit["position"] as Vector3 if not hit.is_empty() else at
+
+
+## What a ray for the ground passes through: she and the bikes.
+func not_ground() -> Array[RID]:
+	var bodies: Array[RID] = [cow.get_rid()]
+	for vehicle: Node in get_tree().get_nodes_in_group(&"vehicles"):
+		if vehicle is CollisionObject3D:
+			bodies.append((vehicle as CollisionObject3D).get_rid())
+	return bodies
 
 
 func _take(player: Player) -> void:
@@ -490,6 +506,8 @@ func _apply_claws(on: bool) -> void:
 	if on and claws == null:
 		claws = FieldClaws.take(cow)
 		if claws != null:
+			claws.passes_through = not_ground
+		if claws != null:
 			presence.follow(claws)
 	elif not on and claws != null:
 		claws.leave()
@@ -536,8 +554,13 @@ func _apply_event(kind: int, at: Vector3, peer: int, index: int) -> void:
 	match kind:
 		FieldHunt.Kind.BAR:
 			bar = route.project(at).x
+		FieldHunt.Kind.STAB when act == FieldHunt.Act.WARNING:
+			# Nobody rides through a leg as thick as a tree: they stand until it is out of the ground.
+			bar = route.project(at).x
 		FieldHunt.Kind.UNBAR:
 			bar = INF
+		FieldHunt.Kind.BURST:
+			_shake_the_lamp_out()
 		FieldHunt.Kind.DOWN:
 			if peer == multiplayer.get_unique_id():
 				_wrench_left = WRENCH_FOR
@@ -545,12 +568,20 @@ func _apply_event(kind: int, at: Vector3, peer: int, index: int) -> void:
 	presence.happen(kind as FieldHunt.Kind, at, peer, index)
 
 
+## The blow of her coming puts the lamp of this peer's own bike out: from here on only her red shows the way.
+func _shake_the_lamp_out() -> void:
+	var player: Player = me()
+	var bike: Vehicle = Vehicle.of_peer(player.get_multiplayer_authority(), get_tree()) if player != null else null
+	if bike != null and bike.driver() == player.get_multiplayer_authority():
+		bike.set_headlights(false)
+
+
 ## Which of her claws does it, and what.
 func _move_claw(kind: FieldHunt.Kind, at: Vector3, index: int) -> void:
 	match kind:
 		FieldHunt.Kind.RAISE, FieldHunt.Kind.MARK:
 			_striker = claws.striker(at)
-			claws.raise(_striker, at)
+			claws.raise(_striker, at, 0.25 if kind == FieldHunt.Kind.MARK else 0.4)
 		FieldHunt.Kind.STAB:
 			claws.strike(_striker, at)
 			if act == FieldHunt.Act.CHASE:
@@ -567,6 +598,20 @@ func _move_claw(kind: FieldHunt.Kind, at: Vector3, index: int) -> void:
 				claws.stamp(FieldClaws.REAR_LEFT if is_left else FieldClaws.REAR_RIGHT, at, HANGS_FOR)
 			else:
 				claws.stamp(FieldClaws.FRONT_LEFT if is_left else FieldClaws.FRONT_RIGHT, at, HANGS_FOR)
+
+
+## The ground has jumped under this peer's wheel: a small jerk of the handlebar and a wink of the lamp. It is felt with the
+## shaking of the view switched off, too.
+func jolt(amount: float) -> void:
+	var player: Player = me()
+	var bike: Vehicle = Vehicle.of_peer(player.get_multiplayer_authority(), get_tree()) if player != null else null
+	if bike == null:
+		return
+	if bike.lamp != null:
+		bike.lamp.tremble(amount)
+	if _wrench_left <= 0.0 and bike.speed > 1.0:
+		_wrench_left = JOLT_FOR
+		_wrench = JOLT * amount * (1.0 if randf() < 0.5 else -1.0)
 
 
 func _pull_soon(index: int) -> void:

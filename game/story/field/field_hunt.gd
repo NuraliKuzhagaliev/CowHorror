@@ -141,6 +141,8 @@ const SNATCHES: float = 7.0
 ## Her head comes down after so long, visits everybody, and stays longest with the noisiest.
 const HEAD_AFTER: float = 1.5
 const HEAD_TAKES: float = 2.8
+## Her body hangs so far before the one she looks at (metres), so that the head comes down before the face.
+const BODY_BEFORE: float = 1.15
 const VISIT: float = 1.25
 const OVER_FOR: float = 8.2
 const OVER_MORE: float = 0.75
@@ -187,7 +189,9 @@ const CRACKS_FOR: float = 0.85
 const SOLO_CRACKS_FOR: float = 1.0
 ## So far beside the line of the one it is meant for, towards the side with less room; within this reach it hits.
 const STAB_ASIDE: float = 0.85
-const STAB_HALF: Vector2 = Vector2(1.5, 1.35)
+const STAB_HALF: Vector2 = Vector2(1.7, 1.35)
+## It comes down so far before the bike, where one sees it.
+const STAB_AHEAD: float = 1.4
 const HITS_TO_DIE: int = 2
 
 var act: Act = Act.SILENCE
@@ -492,6 +496,7 @@ func _warn(cow: Vector2, riders: Array[Rider]) -> void:
 			_tell(Kind.RAISE, _mark, one.peer)
 		if clock >= RAISED_FOR:
 			_stage = 1
+			bar = _mark.x
 			_tell(Kind.STAB, _mark, one.peer)
 			for rider: Rider in riders:
 				if rider.place.x < _mark.x and _mark.x - rider.place.x < 7.0 and absf(rider.place.y - _mark.y) < 2.5:
@@ -501,6 +506,8 @@ func _warn(cow: Vector2, riders: Array[Rider]) -> void:
 		_tell(Kind.PULL, _mark, one.peer)
 	elif _stage == 2 and clock >= RAISED_FOR + STANDS_FOR + PULLS_FOR:
 		_stage = 3
+		bar = INF
+		_tell(Kind.UNBAR)
 		_say(Line.HEARD, one.peer)
 	elif _stage == 3 and clock >= RAISED_FOR + STANDS_FOR + PULLS_FOR + LISTENS_AFTER:
 		is_warned = true
@@ -628,7 +635,9 @@ func _visiting_order(under: Array[Rider]) -> Array[int]:
 ## Four metres over them, dripping. The head comes down, along the bikes, to the face of the noisiest.
 func _stand_over(cow: Vector2, riders: Array[Rider]) -> void:
 	stands = 1.0
-	_walk_to(cow, Vector2(_middle, 0.0), 0.0, 2.2)
+	var face: Rider = _of(watches, riders)
+	goal = Vector2(_middle + 0.6, 0.0) if face == null else Vector2(face.place.x + BODY_BEFORE, face.place.y * 0.8)
+	speed = 2.2
 	if _visits.is_empty():
 		_visits = _visiting_order(_near(riders, _middle, UNDER_HER) if not _near(riders, _middle, UNDER_HER).is_empty() else riders)
 	head_down = clampf((clock - HEAD_AFTER) / HEAD_TAKES, 0.0, 1.0)
@@ -803,7 +812,7 @@ func _stab(cow: Vector2, before: Array[Rider]) -> void:
 	var warning: float = SOLO_CRACKS_FOR if _solo else CRACKS_FOR
 	# Towards the side they ride on, so that the middle of the track and beyond it stay free.
 	var towards: float = signf(one.place.y) if absf(one.place.y) > 0.3 else side * (1.0 if _stabs_done % 2 == 1 else -1.0)
-	_mark = Vector2(one.place.x + maxf(one.pace, 0.0) * warning, one.place.y + towards * STAB_ASIDE)
+	_mark = Vector2(one.place.x + maxf(one.pace, 0.0) * warning + STAB_AHEAD, one.place.y + towards * STAB_ASIDE)
 	_target = one.peer
 	_stab_in = warning
 	_tell(Kind.MARK, _mark, one.peer)
@@ -812,7 +821,7 @@ func _stab(cow: Vector2, before: Array[Rider]) -> void:
 func _come_down(before: Array[Rider]) -> void:
 	_tell(Kind.STAB, _mark, _target)
 	for rider: Rider in before:
-		var off: Vector2 = (rider.place - _mark).abs()
+		var off: Vector2 = (rider.place + Vector2(STAB_AHEAD, 0.0) - _mark).abs()
 		if off.x >= STAB_HALF.x or off.y >= STAB_HALF.y:
 			continue
 		_hits[rider.peer] = _hits.get(rider.peer, 0) + 1

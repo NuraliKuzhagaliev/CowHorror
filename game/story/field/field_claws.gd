@@ -35,27 +35,34 @@ const STEP_HIGH: float = 1.1
 ## Farther from its place than this she has been moved, not walked: the claws are simply there.
 const MOVED: float = 11.0
 ## A claw that waits over its mark hangs so high, and comes down in so many seconds.
-const HANGS: float = 3.1
+const HANGS: float = 2.6
 const FALLS_FOR: float = 0.11
 const PULLED_UP: float = 2.6
 ## How far the legs stretch along their bones, and the last piece of them.
 const STRETCH_MOST: float = 6.0
-const CLAW_STRETCH_MOST: float = 1.7
+const CLAW_STRETCH_MOST: float = 1.5
+## A leg that reaches far is as thick as a trunk, not a thread.
+const THICKER: float = 1.8
+const THICK_FROM: Vector2 = Vector2(1.3, 3.0)
 const NEARLY_STRAIGHT: float = 0.93
 ## Her body over the ground (metres): folded into the corn, and with her head at somebody's face. Standing it is as high as
 ## the legs make it. How fast it goes up and down.
 const FOLDED: float = 0.12
-const STOOPS: float = 1.15
+const STOOPS: float = 1.95
 const RISES: float = 3.4
-const SINKS: float = 1.15
+const SINKS: float = 0.7
 const FOLDS: float = 2.2
-## The head: its tip stays so far from the eyes, a little under them, and goes from face to face so fast.
+## The head: its tip stays so far from the eyes, first and after some seconds, and goes from face to face so fast.
 const SNOUT: float = 0.72
-const FROM_THE_FACE: float = 0.92
+const FROM_THE_FACE: Vector2 = Vector2(0.85, 0.5)
+const COMES_CLOSER: float = 4.0
 const OVER_THE_EYES: float = 0.2
 const HEAD_SPEED: float = 1.7
 const HEAD_TAKES: float = 2.6
-const NECK_MOST: float = 5.0
+const NECK_MOST: float = 6.0
+## Her own four legs hang from her as dead things do: drawn up a little before somebody's face (radians).
+const OWN_LEGS: Array[String] = ["leg_front_upper.L", "leg_front_upper.R", "leg_rear_upper.L", "leg_rear_upper.R"]
+const DRAWN_UP: float = 0.75
 ## What the breath does to it.
 const SWAY: Vector3 = Vector3(0.05, 0.035, 0.05)
 
@@ -73,6 +80,7 @@ class Claw:
 	var takes: float = 0.4
 	var stretch: float = 1.0
 	var end_stretch: float = 1.0
+	var thick: float = 1.0
 	## RAISED: it comes down here by itself (INF: when it is told).
 	var comes_down: Vector3 = Vector3.INF
 
@@ -84,6 +92,8 @@ var claws: Array[Claw] = []
 var stands: bool = true
 ## Whose face the head goes to: gives the eyes in the world, or INF. While it is valid she stoops.
 var face_of: Callable = Callable()
+## What the rays for the ground leave out (she and the bikes).
+var passes_through: Callable = Callable()
 ## 0 to 1: how far the head is on its way down.
 var look: float = 0.0
 ## Her breathing, 0 to 1 and back (FieldPresence moves it together with the sound): the head and the jaw follow it.
@@ -100,6 +110,7 @@ var _clock: float = 0.0
 var _head_at: Vector3 = Vector3.INF
 var _eyes: Vector3 = Vector3.INF
 var _neck_stretch: float = 1.0
+var _stares_for: float = 0.0
 var _jaw_sign: float = 1.0
 ## Mesh -> its own skin; and for each copy: the original, the copy, [bind, bone] of what is stretched.
 var _skins: Dictionary[MeshInstance3D, Skin] = {}
@@ -141,7 +152,7 @@ func leave() -> void:
 
 
 func _read(skeleton: Skeleton3D) -> void:
-	for bone: String in ["neck", "head", "jaw"]:
+	for bone: String in ["neck", "head", "jaw"] + OWN_LEGS:
 		_bones[bone] = skeleton.find_bone(bone)
 	var stretched: Dictionary[int, bool] = {_bones["neck"]: true}
 	for leg: Array in ZorkaLegGrowth.LEGS:
@@ -230,6 +241,7 @@ func relax() -> void:
 	for claw: Claw in claws:
 		claw.stretch = 1.0
 		claw.end_stretch = 1.0
+		claw.thick = 1.0
 	_stretch_binds()
 
 
@@ -357,10 +369,8 @@ func _lift_claw(index: int, after: float) -> void:
 
 func _ground(at: Vector3) -> Vector3:
 	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
-		Vector3(at.x, cow.global_position.y + 6.0, at.z), Vector3(at.x, cow.global_position.y - 6.0, at.z), 1, [cow.get_rid()])
-	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
-		if node is CollisionObject3D:
-			ray.exclude += [(node as CollisionObject3D).get_rid()]
+		Vector3(at.x, cow.global_position.y + 6.0, at.z), Vector3(at.x, cow.global_position.y - 6.0, at.z), 1)
+	ray.exclude = passes_through.call() if passes_through.is_valid() else [cow.get_rid()]
 	var hit: Dictionary = cow.get_world_3d().direct_space_state.intersect_ray(ray)
 	return hit["position"] as Vector3 if not hit.is_empty() else Vector3(at.x, cow.global_position.y, at.z)
 
@@ -376,6 +386,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	for index: int in claws.size():
 		if claws[index].tip.is_finite():
 			_plant(skeleton, index, to_local * claws[index].tip)
+	_draw_up_her_legs(skeleton)
 	_pose_head(skeleton, to_local, delta)
 	_stretch_binds()
 
@@ -388,6 +399,7 @@ func _plant(skeleton: Skeleton3D, index: int, at: Vector3) -> void:
 	var mid: int = _bones[str(leg[1])]
 	var end: int = _bones[str(leg[2])]
 	var root: Vector3 = skeleton.get_bone_global_pose(upper).origin
+	skeleton.set_bone_pose_scale(upper, skeleton.get_bone_pose_scale(upper) * claw.thick)
 	var thick: float = skeleton.get_bone_global_pose(upper).basis.get_scale().y
 	var first: float = skeleton.get_bone_rest(mid).origin.length() * thick
 	var second: float = skeleton.get_bone_rest(end).origin.length() * thick
@@ -398,6 +410,7 @@ func _plant(skeleton: Skeleton3D, index: int, at: Vector3) -> void:
 	var wanted: float = clampf(root.distance_to(ankle) / ((first + second) * NEARLY_STRAIGHT), 1.0, STRETCH_MOST)
 	claw.stretch = lerpf(claw.stretch, wanted, 0.5) if wanted < claw.stretch else wanted
 	claw.end_stretch = clampf(lerpf(1.0, claw.stretch, 0.4), 1.0, CLAW_STRETCH_MOST)
+	claw.thick = lerpf(claw.thick, lerpf(1.0, THICKER, smoothstep(THICK_FROM.x, THICK_FROM.y, root.distance_to(at) / maxf(growth.length, 1.0))), 0.4)
 	ankle = at - entry * last * claw.end_stretch
 	var far: float = smoothstep(1.4, 3.0, claw.stretch)
 	var pole: Vector3 = Vector3(side * lerpf(1.0, 0.25, far), lerpf(0.8, 1.0, far), signf(at.z - root.z) * 0.3)
@@ -418,6 +431,19 @@ static func _aim(skeleton: Skeleton3D, bone: int, way: Vector3) -> void:
 	skeleton.set_bone_global_pose(bone, pose)
 
 
+func _draw_up_her_legs(skeleton: Skeleton3D) -> void:
+	var amount: float = smoothstep(0.0, 0.8, look) * DRAWN_UP
+	if amount <= 0.0:
+		return
+	for index: int in OWN_LEGS.size():
+		var bone: int = _bones[OWN_LEGS[index]]
+		var pose: Transform3D = skeleton.get_bone_global_pose(bone)
+		var swing: float = sin(_clock * 1.1 + index * 1.7) * 0.07
+		# The front ones forwards, the hind ones back.
+		pose.basis = Basis(Vector3.RIGHT, (amount + swing) * (-1.0 if index < 2 else 1.0)) * pose.basis
+		skeleton.set_bone_global_pose(bone, pose)
+
+
 ## The head hangs down before somebody's face and looks into it. The neck grows as long as that needs.
 func _pose_head(skeleton: Skeleton3D, to_local: Transform3D, delta: float) -> void:
 	_neck_stretch = 1.0
@@ -432,7 +458,9 @@ func _pose_head(skeleton: Skeleton3D, to_local: Transform3D, delta: float) -> vo
 		_head_at = Vector3.INF
 		return
 	var ahead: Vector3 = -cow.global_basis.z
-	var wanted: Vector3 = _eyes + ahead * (FROM_THE_FACE + SNOUT) + Vector3.UP * OVER_THE_EYES
+	_stares_for = _stares_for + delta if look >= 1.0 and _head_at.is_finite() and _head_at.distance_to(_eyes) < 2.2 else 0.0
+	var tip_from: float = lerpf(FROM_THE_FACE.x, FROM_THE_FACE.y, smoothstep(0.0, COMES_CLOSER, _stares_for))
+	var wanted: Vector3 = _eyes + ahead * (tip_from + SNOUT) + Vector3.UP * OVER_THE_EYES
 	wanted += Vector3(sin(_clock * 0.83) * SWAY.x, sin(_clock * 0.61 + 1.0) * SWAY.y - breath * 0.03, 0.0) + ahead * (sin(_clock * 0.47) - breath) * SWAY.z
 	_head_at = wanted if not _head_at.is_finite() else _head_at.move_toward(wanted, HEAD_SPEED * delta)
 	var base: Vector3 = skeleton.get_bone_global_pose(neck).origin
