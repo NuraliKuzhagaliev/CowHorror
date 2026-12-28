@@ -309,6 +309,8 @@ func _steppe() -> void:
 	story.reveal.show_done()
 	await get_tree().create_timer(1.0).timeout
 	var cow: Vector3 = _mark("marker_cow_stage4")
+	if _wants("11_grows"):
+		await _grow(cow, bikes)
 	await _see("11_reveal", bikes + Vector3(4.0, 1.6, 0.0), cow + Vector3.UP * 2.0, false)
 	await _see("11_reveal_near", cow + (bikes - cow).normalized() * 12.0 + Vector3.UP * 1.6, cow + Vector3.UP * 2.0, false)
 
@@ -320,6 +322,16 @@ func _on_the_road(x: float) -> Vector3:
 		if way[index].x <= x and way[index + 1].x > x:
 			return way[index].lerp(way[index + 1], inverse_lerp(way[index].x, way[index + 1].x, x))
 	return way[0]
+
+
+## The moment she changes, a picture every few tenths of a second.
+func _grow(cow: Vector3, bikes: Vector3) -> void:
+	await _see("11_grows_before", cow + (bikes - cow).normalized() * 14.0 + Vector3.UP * 1.6, cow + Vector3.UP * 2.0, false)
+	_level.story.reveal._apply_shake()
+	for shot: int in 8:
+		await get_tree().create_timer(0.12).timeout
+		await _shoot("11_grows_%d" % shot)
+		print("LAMP %.2f" % _level.story.reveal._lamp.light_energy)
 
 
 func _mark(called: String) -> Vector3:

@@ -131,3 +131,19 @@ func test_only_the_steady_lamps_near_hum() -> void:
 	hum.follow(hum.nearest(Vector3.ZERO))
 	hum.follow(hum.nearest(Vector3.ZERO))
 	assert_eq(hum._at.count(steady), 1, "one voice at one lamp")
+
+
+func test_a_lamp_gives_up_for_a_moment_and_comes_back_as_it_was() -> void:
+	var light: Light3D = _lamp("light_h_05", Vector3(0.0, HEIGHT, 0.0))
+	MapDress.glow(light, 3.4, 7.5, HEIGHT)
+	var base: float = light.light_energy
+	assert_eq(LampDip.lamp_over(get_tree(), Vector3(3.0, 0.0, 0.0), 10.0), light)
+	LampDip.play(light)
+	LampDip.play(light)
+	await wait_seconds(0.25)
+	assert_lt(light.light_energy, base * 0.2, "nearly dark")
+	assert_false((light.get_node(^"Cone") as Node3D).visible, "its cone goes with it")
+	await wait_seconds(0.8)
+	assert_almost_eq(light.light_energy, base, 0.001, "asked twice, it still comes back to what it was")
+	assert_true((light.get_node(^"Cone") as Node3D).visible)
+	assert_false(LampDip.is_down(light))

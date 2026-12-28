@@ -24,8 +24,12 @@ const VIEW: float = 25.0
 ## The lamp over her burns bright and steady while she stands there, and a red glow lies on her claws.
 const LAMP_HEIGHT: float = 7.6
 const LAMP_COLOUR: Color = Color(1.0, 0.66, 0.34)
-const LAMP_ENERGY: float = 7.0
-const GLOW_COLOUR: Color = Color(1.0, 0.42, 0.3)
+const LAMP_ENERGY: float = 13.0
+const LAMP_FALLOFF: float = 0.6
+## Red is hers alone: no lamp of the game has this colour.
+const GLOW_COLOUR: Color = Color(1.0, 0.2, 0.12)
+## The lamp of the road that stands so near her goes down with the one over her (metres).
+const ROAD_LAMP_NEAR: float = 22.0
 const GLOW_ENERGY: float = 3.0
 ## Goes on standing where she is and still counts as hunting (she never heals back to a plain cow).
 const RESTLESS: float = 13.0
@@ -74,6 +78,9 @@ func _ready() -> void:
 	_lamp.spot_angle = 48.0
 	_lamp.light_color = LAMP_COLOUR
 	_lamp.light_energy = LAMP_ENERGY
+	_lamp.spot_attenuation = LAMP_FALLOFF
+	# Her claws lie across the road as shadows, up to the wheels of whoever stands there.
+	_lamp.add_to_group(LampTable.CASTS_FIRST)
 	_lamp.visible = false
 	add_child(_lamp)
 	_glow = OmniLight3D.new()
@@ -182,6 +189,9 @@ func _apply_light(on: bool) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _apply_shake() -> void:
+	# The crack of the bones, and the lamps over her brown out: for a moment only her own red is left on her.
+	LampDip.play(_lamp)
+	LampDip.play(LampDip.lamp_over(get_tree(), _stand, ROAD_LAMP_NEAR))
 	for player: Player in Graybox.players(get_tree()):
 		if player.is_multiplayer_authority():
 			var near: float = 1.0 - clampf(player.global_position.distance_to(_stand) / SHAKE_REACH, 0.0, 1.0)
