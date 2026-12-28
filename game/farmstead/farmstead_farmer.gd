@@ -94,6 +94,8 @@ const PLACE_NEAR: float = 1.9
 ## He does not come back to a place he has just listened at for so long, and goes at least so far from it.
 const LETS_BE_SECONDS: float = 60.0
 const CHASES: Array[State] = [State.CHASE, State.WINDUP, State.CHARGE, State.RECOVER]
+## Whoever threw something at him is no further away than this.
+const THROWN_FROM: float = 30.0
 ## What he may be at when something catches his eye.
 const WONDERS: Array[State] = [State.PATROL, State.ALERT, State.INVESTIGATE, State.SEARCH]
 ## A noise from the one he is looking at says so much (a share of the meter); a near miss frightens by so much.
@@ -180,6 +182,8 @@ var _settles_for: float = 0.0
 ## Host: he has hunted somebody since he last rested, and until when he has no eyes for anybody.
 var _has_hunted: bool = false
 var _spent_until: float = 0.0
+## Host: whom he has just let go of, and until when he does not take them again.
+var _spared: Dictionary[int, float] = {}
 ## Where he heard something: his head turns there at once (every peer), his shoulders a moment later.
 var _heard_at: Vector3 = Vector3.INF
 ## Host: how fast each player moves, where they were, and until when he takes one for a post or a bush.
@@ -265,6 +269,7 @@ func activate(at: Vector3) -> void:
 	_trusts_until.clear()
 	_has_hunted = false
 	_spent_until = 0.0
+	_spared.clear()
 	wary.reset()
 	drop_errand()
 	_leave_work()
@@ -504,7 +509,7 @@ func _stares_at() -> Vector3:
 	if carry != null and carry.is_choking():
 		return carry.choke.gaze()
 	if carry != null and carry.is_on():
-		return Vector3.INF
+		return carry.burst if carry.phase == FarmCarry.Phase.STARTLED else Vector3.INF
 	if not is_hunting():
 		return _wonders_at()
 	var prey: Player = null
@@ -588,6 +593,8 @@ func sees_player(offset: Vector3, is_lit: bool, is_running: bool) -> bool:
 
 ## Right after he has shut a cage nothing from in there brings him back.
 func _on_noise(at: Vector3, radius: float, kind: int, source_peer: int) -> void:
+	if carry != null and carry.startle(at, radius, kind):
+		return
 	if day.is_on:
 		var loud: float = radius
 		radius *= _hears_over_himself()
@@ -753,9 +760,9 @@ func _can_reach(player: Player) -> bool:
 	return not _is_left_alone(player.get_multiplayer_authority()) and super._can_reach(player)
 
 
-## In a cage or on his shoulder.
+## In a cage, on his shoulder, or just slipped off it.
 func _is_left_alone(peer: int) -> bool:
-	return (carry != null and carry.holds(peer)) or (is_out_of_play.is_valid() and bool(is_out_of_play.call(peer)))
+	return _spared.get(peer, 0.0) > _clock or (carry != null and carry.holds(peer)) or (is_out_of_play.is_valid() and bool(is_out_of_play.call(peer)))
 
 
 # ---- the chase ------------------------------------------------------------------------------------------------
@@ -1323,7 +1330,33 @@ func _hold_caught(delta: float) -> void:
 			to = carry.gate_point() + Vector3.FORWARD * 3.0
 		FarmCarry.Phase.PUT, FarmCarry.Phase.SHUT:
 			to = global_position + Vector3.FORWARD
+		FarmCarry.Phase.STARTLED:
+			to = carry.burst
 	_face((to - global_position) * Vector3(1.0, 0.0, 1.0), delta, TURN_RUNNING)
+
+
+## Host: he does not take this one again for so long.
+func spare(peer: int, seconds: float) -> void:
+	_spared[peer] = _clock + seconds
+
+
+## Host: something was thrown at him and burst here. He takes the nearest free one for the thrower: he has nearly made them
+## out already, lifts the lantern at them, and goes there.
+func turn_on(at: Vector3) -> void:
+	_hurry_until = 0.0
+	_deaf_until = 0.0
+	day.strolls = false
+	var thrower: Player = null
+	for player: Player in Graybox.players(get_tree()):
+		if player.is_dead or player.hiding.is_hidden() or _is_left_alone(player.get_multiplayer_authority()):
+			continue
+		if thrower == null or player.global_position.distance_to(at) < thrower.global_position.distance_to(at):
+			thrower = player
+	if thrower == null or thrower.global_position.distance_to(at) > THROWN_FROM:
+		investigate(at)
+		return
+	_meters[thrower.get_multiplayer_authority()] = FarmerWary.FROM[FarmerWary.NEARLY - 1] + 0.05
+	investigate(thrower.global_position)
 
 
 func is_at(point: Vector3) -> bool:

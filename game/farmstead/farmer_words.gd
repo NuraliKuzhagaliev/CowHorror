@@ -6,6 +6,7 @@ extends Node
 const GOES_AFTER: float = 2.6
 const LOOKED_AFTER: float = 2.2
 const DUET_AFTER: float = 1.4
+const SLIPPED_AFTER: float = 1.2
 const DEAFENED_AFTER: float = 0.7
 ## Somebody near enough to see what he does (metres), and how long they look first.
 const SEES_WORK: float = 32.0
@@ -31,6 +32,8 @@ func _ready() -> void:
 		if _farmer.work.job == FarmerDay.Job.CHOP:
 			_say("HIM_AXE", at, DEAFENED_AFTER))
 	_farmer.work_begun.connect(_on_work)
+	# He gets his hands (`FarmCarry`) after his words.
+	_listen_to_his_hands.call_deferred()
 	_farmer.visit_survived.connect(func(spot: HideSpot) -> void: _say("HIM_GOES", spot.global_position, GOES_AFTER))
 
 
@@ -49,6 +52,18 @@ func _on_wary(level: int, peer: int) -> void:
 		for player: Player in Graybox.players(get_tree()):
 			if player.get_multiplayer_authority() == peer:
 				_say("HIM_DUET", player.global_position, DUET_AFTER)
+
+
+func _listen_to_his_hands() -> void:
+	if _farmer.carry != null:
+		_farmer.carry.slipped.connect(_on_slipped)
+
+
+## Said by whoever is free again, once he is after somebody else: even while he hunts.
+func _on_slipped(peer: int, at: Vector3) -> void:
+	for player: Player in Graybox.players(get_tree()):
+		if player.get_multiplayer_authority() == peer:
+			_say("HIM_BOTTLE", at, SLIPPED_AFTER, true)
 
 
 ## What they make of his day: what he counts, that he is only an old man, that it is always the same round, and that his
@@ -78,14 +93,14 @@ func _nearest_within(metres: float) -> Player:
 
 
 ## Said by the player nearest to `at`, if he has not come back meanwhile.
-func _say(key: String, at: Vector3, after: float = 0.0) -> void:
+func _say(key: String, at: Vector3, after: float = 0.0, is_hunt_no_matter: bool = false) -> void:
 	if _said.has(key) or not multiplayer.is_server():
 		return
 	_said[key] = true
 	if after > 0.0:
 		await get_tree().create_timer(after, false).timeout
 	var narrator: StoryNarrator = _farmer.get_parent().get(&"narrator") as StoryNarrator
-	if narrator == null or _farmer.is_hunting():
+	if narrator == null or (_farmer.is_hunting() and not is_hunt_no_matter):
 		_said.erase(key)
 		return
 	narrator.player_line(key, at)

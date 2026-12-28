@@ -168,6 +168,12 @@ func grab() -> void:
 	_throat_in = 2.2
 
 
+## Something burst at his feet: his breath stops.
+func startle() -> void:
+	_say("breath_stop", ROAR)
+	_throat_in = 2.0
+
+
 ## In the face of somebody he has got.
 func scream() -> void:
 	_say("roar_1", SCREAM)

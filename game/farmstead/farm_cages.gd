@@ -36,6 +36,8 @@ const SETTLE_MSEC: int = 2000
 
 ## Peer -> how often he got them since the last checkpoint.
 var catches: Dictionary[int, int] = {}
+## Host: whom he has let go of once already because of a bottle.
+var _dropped: Dictionary[int, bool] = {}
 ## Peer -> cage, while the cage is shut.
 var inside: Dictionary[int, int] = {}
 
@@ -148,6 +150,16 @@ func has_below(peer: int) -> bool:
 func count_catch(peer: int) -> bool:
 	catches[peer] = int(catches.get(peer, 0)) + 1
 	return catches[peer] > CATCHES
+
+
+## Host: he has let this one go on the way: it does not count. That works once.
+func forgive(peer: int) -> void:
+	catches[peer] = maxi(int(catches.get(peer, 0)) - 1, 0)
+	_dropped[peer] = true
+
+
+func was_dropped(peer: int) -> bool:
+	return _dropped.has(peer)
 
 
 func emptiest() -> int:
@@ -326,6 +338,7 @@ func _show_bolts() -> void:
 ## Host: a checkpoint was loaded: nobody is held and nobody was caught yet.
 func reset() -> void:
 	catches.clear()
+	_dropped.clear()
 	dreams.reset()
 	# All of them: the save may have been made while one was shut.
 	for cage: int in _doors.size():

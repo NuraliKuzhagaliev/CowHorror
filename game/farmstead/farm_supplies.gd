@@ -31,6 +31,15 @@ const HARD_TO_GET: Dictionary[String, Array] = {
 	"SodaSlaughterCorner": [&"soda", Vector3(80.5, 0.08, -90.7)],
 	"EnergyCatwalkEnd": [ItemCatalog.ENERGY, Vector3(129.4, 4.0, -27.2)],
 }
+## Empty bottles: thrown far off they draw him away, at his feet they make him let go of a friend (`FarmCarry.startle`).
+const BOTTLES: Dictionary[String, Array] = {
+	"BottleBarnTable": [&"bottle", Vector3(18.2, 0.95, -64.3)],
+	"BottleKitchenTable": [&"bottle", Vector3(60.2, 1.36, -42.8)],
+	"BottleGarageBench": [&"bottle", Vector3(92.6, 0.95, -67.1)],
+	"BottleSlaughterTable": [&"bottle", Vector3(84.0, 0.92, -96.2)],
+	"BottleWoodpile": [&"bottle", Vector3(77.3, 0.02, -64.4)],
+	"BottleHayShed": [&"bottle", Vector3(15.3, 0.72, -29.9)],
+}
 
 var items: Dictionary[String, WorldItem] = {}
 
@@ -39,7 +48,7 @@ var items: Dictionary[String, WorldItem] = {}
 static func create(level: Node, furniture: Openables) -> FarmSupplies:
 	var supplies: FarmSupplies = FarmSupplies.new()
 	supplies.name = NODE_NAME
-	for table: Dictionary[String, Array] in [IN_SIGHT, HARD_TO_GET]:
+	for table: Dictionary[String, Array] in [IN_SIGHT, HARD_TO_GET, BOTTLES]:
 		for place: String in table:
 			supplies._lay(place, table[place][0], table[place][1])
 	for place: String in IN_FURNITURE:
