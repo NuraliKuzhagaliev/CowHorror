@@ -6,7 +6,9 @@ extends Node
 signal state_changed
 
 const ENTER_SECONDS: float = 0.8
-const LEAVE_SECONDS: float = 0.6
+const LEAVE_SECONDS: float = 0.35
+## Stepping in one turns round: from this share of the way on.
+const TURNS_FROM: float = 0.3
 const LOOK_ARC: float = deg_to_rad(60.0)
 const PITCH_ARC: float = deg_to_rad(40.0)
 const BREATH_COST_PER_SECOND: float = 12.0
@@ -136,6 +138,7 @@ func begin(new_spot: HideSpot, place: int) -> void:
 		cue_habit = true
 	if player.is_multiplayer_authority():
 		player.velocity = Vector3.ZERO
+		player.ease_view(ENTER_SECONDS, TURNS_FROM)
 		player.global_position = spot.slot_position(place)
 		player.rotation.y = spot.global_rotation.y
 		player.reset_physics_interpolation()

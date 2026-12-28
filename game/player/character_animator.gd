@@ -132,6 +132,13 @@ var carried_by: CarrySeat
 var _carried: CarriedPose
 ## Asleep: the body lies on its back, limp; waking it gets up (`Player.set_asleep`).
 var asleep: bool = false
+## Where a body is: on its feet, on a bike, in a hiding place. From one to the other it goes, with a clip where the model
+## has one, instead of being there at once.
+enum Place { FEET, SADDLE, HIDING }
+const GO_SECONDS: Dictionary[Place, float] = {Place.FEET: 0.5, Place.SADDLE: 0.62, Place.HIDING: 0.7}
+const GO_HOP: Dictionary[Place, float] = {Place.FEET: 0.04, Place.SADDLE: 0.1, Place.HIDING: 0.0}
+## Further than this it was put there (a checkpoint, a respawn).
+const GO_FARTHEST: float = 4.0
 const LIE_DOWN_SECONDS: float = 0.5
 const GET_UP_SECONDS: float = 1.7
 ## A lying body is as long as it was high: it is moved forward by half of that, so that its middle is where it stood.
@@ -166,6 +173,12 @@ var is_sprinting: bool = false
 var _drawn: Vector2 = Vector2.INF
 var _drawn_for: int = 0
 const LOOK_AGAIN: int = 12
+var _place: Place = Place.FEET
+var _place_known: bool = false
+var _go_clip: StringName = &""
+var _go_from: Vector3 = Vector3.ZERO
+var _go_left: float = 0.0
+var _anchor_last: Vector3 = Vector3.ZERO
 var _torch: Node3D
 var _lights: Dictionary[StringName, Node3D] = {}
 ## The phone, when the light in the hand is one.
@@ -469,6 +482,7 @@ func update(
 	if _player == null:
 		return
 	_gesture_left = maxf(_gesture_left - delta, 0.0)
+	_watch_the_place(delta)
 	var truck: PickupTruck = ride as PickupTruck if InteractionDriver.is_alive(ride) else null
 	if truck != null and truck.shown_seat(ride_peer) >= 0:
 		_update_in_truck(truck, look_yaw, look_pitch, delta)
@@ -515,7 +529,7 @@ func update(
 			offset = Vector3.ZERO
 		_offset_now = _offset_now.move_toward(offset, OFFSET_SPEED * delta)
 	var parent: Node3D = _model.get_parent() as Node3D
-	var slide: Vector3 = parent.global_basis.inverse() * _driver.slide() if parent != null and _driver.is_riding() else Vector3.ZERO
+	var slide: Vector3 = parent.global_basis.inverse() * ride_slide() if parent != null else Vector3.ZERO
 	# Reaching for something a little too far, the body goes ahead with the hand.
 	_model.position = _offset_now + slide + Basis(Vector3.UP, body_offset) * Vector3.FORWARD * _driver.reach_slide
 	if _feet != null:
@@ -524,7 +538,7 @@ func update(
 			and absf(velocity.y) <= AIR_SPEED
 		_feet.floor_height = (get_parent() as Node3D).global_position.y if get_parent() is Node3D else 0.0
 	if _human:
-		_seat_human(parent, delta)
+		_seat_human(parent, delta, slide)
 	_lie(delta, body_offset)
 
 
@@ -818,9 +832,41 @@ func ride_eye() -> Vector3:
 	return _driver.eye_world()
 
 
-## The mount or dismount slide, for the owner's camera to follow.
+## What is left of the way onto a bike, off it, into a hiding place or out of it (world), for the owner's camera to follow.
 func ride_slide() -> Vector3:
-	return _driver.slide() if _driver.is_riding() else Vector3.ZERO
+	if _driver.is_riding():
+		return _driver.slide()
+	if _go_left <= 0.0:
+		return Vector3.ZERO
+	var gone: float = 1.0 - _go_left / GO_SECONDS[_place]
+	return _go_from * (1.0 - smoothstep(0.0, 1.0, gone)) + Vector3.UP * GO_HOP[_place] * sin(PI * gone)
+
+
+## The body has got on a bike, off it, into hiding or out: it goes there from where it was, and everybody near hears it.
+func _watch_the_place(delta: float) -> void:
+	_go_left = maxf(_go_left - delta, 0.0)
+	var anchor: Vector3 = (get_parent() as Node3D).global_position
+	var is_on_bike: bool = seated and InteractionDriver.is_alive(ride) and ride.kind == Vehicle.Kind.BIKE
+	var now: Place = Place.SADDLE if is_on_bike else (Place.HIDING if hiding else Place.FEET)
+	if now != _place:
+		var before: Place = _place
+		_place = now
+		var jump: Vector3 = _anchor_last - anchor
+		if _place_known and jump.length() <= GO_FARTHEST and not (seated and not is_on_bike):
+			_go_from = jump
+			# The older rig has its own way onto a saddle and off it (InteractionDriver).
+			_go_left = GO_SECONDS[now] if _human or Place.SADDLE not in [now, before] else 0.0
+			_go_clip = {Place.SADDLE: &"bike_mount", Place.HIDING: &"locker_enter", Place.FEET: &"bike_dismount" if before == Place.SADDLE else &"locker_exit"}[now]
+			_hear_the_way(now if now != Place.FEET else before)
+	_place_known = true
+	_anchor_last = anchor
+
+
+func _hear_the_way(place: Place) -> void:
+	var sound: String = "bike_stand"
+	if place == Place.HIDING:
+		sound = "body_hay" if hiding_kind in [HideSpot.Kind.HAY, HideSpot.Kind.TALL_GRASS] else "body_cloth"
+	WorldSfx.play_at(self, sound, (get_parent() as Node3D).global_position + Vector3.UP * 0.6, -6.0, 1.0, 12.0)
 
 
 ## The pose the interaction layer asked for last (tests).
@@ -839,7 +885,7 @@ func _is_riding() -> bool:
 
 
 ## Puts the bone `bike_seat` of a human model on the saddle (or the car seat) while seated, blended in and out.
-func _seat_human(parent: Node3D, delta: float) -> void:
+func _seat_human(parent: Node3D, delta: float, slide: Vector3) -> void:
 	var alive: bool = InteractionDriver.is_alive(ride) and seated
 	_human_ride = move_toward(_human_ride, 1.0 if alive else 0.0, delta / 0.3)
 	if not alive or parent == null or _human_ride <= 0.0:
@@ -853,7 +899,7 @@ func _seat_human(parent: Node3D, delta: float) -> void:
 	var rest_offset: Vector3 = _skeleton.global_basis * _skeleton.get_bone_global_rest(seat_bone).origin
 	var anchor: Node3D = get_parent() as Node3D
 	var goal: Vector3 = parent.global_basis.inverse() * (target - rest_offset - anchor.global_position)
-	_model.position = _model.position.lerp(goal, smoothstep(0.0, 1.0, _human_ride))
+	_model.position = _model.position.lerp(goal + slide, smoothstep(0.0, 1.0, _human_ride))
 
 
 func _update_interaction(
@@ -876,7 +922,8 @@ func _update_interaction(
 	_context.look_pitch = look_pitch
 	_context.velocity = velocity
 	_context.crouched = crouched
-	_context.hiding = hiding
+	# In a wardrobe the clip holds the hands before the chest: raised, they would come through its doors.
+	_context.hiding = hiding and not (_human and hiding_kind == HideSpot.Kind.LOCKER)
 	_context.throw_ready = throw_ready and not seated and not hiding
 	_context.body_yaw = look_yaw - twist
 	_context.twist = twist
@@ -941,6 +988,11 @@ func _animate_human(velocity: Vector3, crouched: bool) -> void:
 	var speed: float = Vector2(velocity.x, velocity.z).length()
 	var wanted: StringName
 	var rate: float = 1.0
+	if _go_left > 0.0 and _player.has_animation(_go_clip) and (_place != Place.FEET or speed < MOVING_SPEED):
+		_player.speed_scale = _player.get_animation(_go_clip).length / GO_SECONDS[_place]
+		if _player.assigned_animation != _go_clip:
+			_player.play(_go_clip, BLEND_SECONDS * 0.5 * _player.speed_scale)
+		return
 	if seated:
 		var pedalling: bool = InteractionDriver.is_alive(ride) and absf(ride.speed) > 0.3
 		wanted = &"bike_ride" if pedalling and ride.kind == Vehicle.Kind.BIKE else &"bike_idle"

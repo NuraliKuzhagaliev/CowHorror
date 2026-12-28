@@ -18,6 +18,7 @@ const NODE_NAME: String = "Openables"
 const SECONDS: Dictionary[StringName, float] = {&"door": 0.55, &"drawer": 0.42, &"lid": 0.6}
 ## Whoever hides behind the doors looks out through this much of a gap.
 const GAP: float = 0.14
+const DRAWN_TO_AFTER: float = 0.6
 ## The artist left some of them open: from this share on a piece counts as open.
 const COUNTS_AS_OPEN: float = 0.4
 const SOUND_REACH: float = 16.0
@@ -296,8 +297,17 @@ func _tend_shelters() -> void:
 		if taken == bool(_sheltering.get(spot, false)):
 			continue
 		_sheltering[spot] = taken
+		# Shut ones open for whoever steps in, and are drawn to behind them.
 		for part: Part in parts_of(_shelters[spot]):
-			_set_state_of(part, State.AJAR if taken else State.OPEN)
+			_set_state_of(part, State.OPEN)
+		if taken:
+			get_tree().create_timer(DRAWN_TO_AFTER, false, true).timeout.connect(_draw_to.bind(spot))
+
+
+func _draw_to(spot: HideSpot) -> void:
+	if is_instance_valid(spot) and not spot.occupants.is_empty():
+		for part: Part in parts_of(_shelters[spot]):
+			_set_state_of(part, State.AJAR)
 
 
 # ---- what lies inside ------------------------------------------------------------------------------------------------

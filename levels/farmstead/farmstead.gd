@@ -31,6 +31,8 @@ const HIDE_HEIGHT: float = 1.7
 ## Under this table: a paper lies on it, so the spot ends below its top.
 const LOW_HIDE: String = "hide_summer_kitchen_table"
 const UNDER_TABLE: float = 0.7
+## The eyes are this far under the top of a place.
+const EYES_UNDER: float = 0.14
 ## Hiding places of the map: marker -> which way one looks out (degrees) and how deep the place is.
 const HIDES: Dictionary[String, Vector2] = {
 	"hide_barn_sacks": Vector2(90.0, 0.9), "hide_bedroom_wardrobe": Vector2(90.0, 0.5), "hide_closet": Vector2(90.0, 0.9),
@@ -289,6 +291,7 @@ func _hide(called: String, at: Vector3, way: Vector2, height: float = HIDE_HEIGH
 	spot.name = called.to_pascal_case()
 	spot.bare = true
 	spot.size = Vector3(0.9, height, way.y)
+	spot.eye_height = minf(spot.eye_height, height - EYES_UNDER)
 	spot.position = at
 	spot.rotation_degrees.y = way.x
 	Graybox.add_interactable(spot)

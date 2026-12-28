@@ -89,7 +89,7 @@ func test_the_doors_close_behind_whoever_hides() -> void:
 		await wait_physics_frames(2)
 		assert_true(player.fits_at(spot.exit_position() + Vector3.UP * 0.1), "%s: one can get out" % called)
 		spot._on_interacted(player)
-		await wait_physics_frames(3)
+		await wait_seconds(Openables.DRAWN_TO_AFTER + 0.15)
 		for door: Openables.Part in doors:
 			assert_eq(door.state, Openables.State.AJAR, called)
 			door.prompt.interact(player)

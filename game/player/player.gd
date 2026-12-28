@@ -395,6 +395,8 @@ func _receive_message(message_key: String) -> void:
 
 ## Sits down in a vehicle: carried along by it, free to look around but not to walk.
 func board(ride: Vehicle, seat_index: int) -> void:
+	if ride.kind == Vehicle.Kind.BIKE and global_position.distance_to(ride.global_position) < CharacterAnimator.GO_FARTHEST:
+		ease_view(CharacterAnimator.GO_SECONDS[CharacterAnimator.Place.SADDLE])
 	vehicle = ride
 	seat = seat_index
 	# Back in a saddle is back on one's feet.
@@ -626,6 +628,28 @@ func _track_fall(was_airborne: bool) -> void:
 
 
 var _push_eye: float = 0.0
+## The view turns to where a seat or a hiding place faces, it is not cut there: from this heading, for so long, beginning
+## after a share of the time.
+var _turn_from: float = 0.0
+var _turn_left: float = 0.0
+var _turn_total: float = 1.0
+var _turn_after: float = 0.0
+
+
+## The owner's body is about to be turned by something else than their hand.
+func ease_view(seconds: float, after: float = 0.0) -> void:
+	_turn_from = _head.global_rotation.y
+	_turn_left = seconds
+	_turn_total = seconds
+	_turn_after = after
+
+
+## The heading of the eyes on its way from the old one to `wanted`.
+func _eased_heading(wanted: float) -> float:
+	if _turn_left <= 0.0:
+		return wanted
+	_turn_left -= get_process_delta_time()
+	return lerp_angle(_turn_from, wanted, smoothstep(_turn_after, 1.0, 1.0 - maxf(_turn_left, 0.0) / _turn_total))
 
 
 ## A jolt of this player's own camera (something heavy hits or breaks near them).
@@ -637,9 +661,10 @@ func _update_head() -> void:
 	var feet: Vector3 = get_global_transform_interpolated().origin
 	var eyes: Vector3 = feet + Vector3.UP * _stance.eye_height
 	var riding: float = animator.eye_weight()
+	eyes += animator.ride_slide()
 	if riding > 0.0:
 		# On a bike or in a seat the eyes are the rider's real head, not a standing person's.
-		eyes = (eyes + animator.ride_slide()).lerp(animator.ride_eye(), riding)
+		eyes = eyes.lerp(animator.ride_eye(), riding)
 	if hiding.blend > 0.0 and hiding.spot != null:
 		eyes = eyes.lerp(hiding.spot.view_position(hiding.slot), hiding.blend)
 	# Walking a bike the eyes come forward over the handlebar, so they are not inside the own chest. Still well
@@ -659,7 +684,7 @@ func _update_head() -> void:
 	_tumble = move_toward(_tumble, 1.0 if down_left > 0.0 else 0.0, get_process_delta_time() * 2.5)
 	if watched == null:
 		var roll: float = DOWN_ROLL * smoothstep(0.0, 1.0, _tumble)
-		_head.global_rotation = Vector3(_pitch, global_rotation.y + view_yaw_offset + (_ride_look if carrier != null else 0.0), roll)
+		_head.global_rotation = Vector3(_pitch, _eased_heading(global_rotation.y) + view_yaw_offset + (_ride_look if carrier != null else 0.0), roll)
 
 
 ## Sprinting works forward and diagonally, and only while the body really moves.

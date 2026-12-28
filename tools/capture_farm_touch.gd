@@ -42,6 +42,15 @@ func _stage(called: String) -> Array:
 			under.set_physics_process(false)
 			under._apply_stage(UndergroundRules.Stage.OPEN, true)
 			return [Vector3(79.35, -2.95, -88.5), (under.get(&"_pry") as RepairPoint).interactable().grip, 5.1, 6.2]
+	if called.begins_with("hide_"):
+		var spot: HideSpot = _level.get_node(NodePath(called.to_pascal_case())) as HideSpot
+		return [spot.exit_position(), spot, 0.0, 1.5]
+	if called == "bike":
+		var bike: Vehicle = Vehicle.create(Vehicle.Kind.BIKE)
+		bike.name = "TheBike"
+		bike.position = Vector3(60.0, 0.2, -20.0)
+		add_child(bike)
+		return [Vector3(61.3, 0.1, -20.4), bike, 0.0, 1.2]
 	var furniture: Openables = _level.get(&"furniture") as Openables
 	for part: Openables.Part in furniture.parts:
 		if part.id == called:
@@ -73,7 +82,7 @@ func _film(path: String, called: String) -> void:
 	lamp.light_energy = 1.4
 	add_child(lamp)
 	lamp.global_position = _player.global_position + Vector3(0.3, 2.0, 0.0)
-	var to: Vector3 = target.global_position - (_player.global_position + Vector3.UP * 1.62)
+	var to: Vector3 = target.global_position + (Vector3.UP * (1.2 if called.begins_with("hide_") else 0.7) if target is CollisionObject3D else Vector3.ZERO) - (_player.global_position + Vector3.UP * 1.62)
 	_player.rotation.y = atan2(-to.x, -to.z)
 	_player.set_pitch(atan2(to.y, Vector2(to.x, to.z).length()))
 	await _wait(25)
@@ -88,7 +97,8 @@ func _film(path: String, called: String) -> void:
 	add_child(side)
 	var flat: Vector3 = Vector3(to.x, 0.0, to.z).normalized()
 	var middle: Vector3 = _player.global_position + flat * 0.45 + Vector3.UP * 1.0
-	side.global_position = middle + flat.cross(Vector3.UP) * 1.5 + Vector3.UP * 0.5 - flat * 0.7
+	var far: float = 2.0 if target is CollisionObject3D else 1.5
+	side.global_position = middle + flat.cross(Vector3.UP) * far + Vector3.UP * 0.5 - flat * 0.7
 	side.look_at(middle)
 	var strip: Image = Image.create_empty(CELL.x * 4, CELL.y * (PAIRS / 2), false, Image.FORMAT_RGB8)
 	var every: int = maxi(roundi(float(plan[3]) * 30.0 / PAIRS), 1)
