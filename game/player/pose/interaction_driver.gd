@@ -57,6 +57,8 @@ const EASY_REACH: float = 0.9
 ## sends them every WORK_EVERY) puts the clock back to WORK_IN, well before the hand starts to leave, with time to spare
 ## for a slow network.
 const WORK_SECONDS: float = 1.1
+## A hand that works holds on to a handle this near to the place (metres) and goes with it.
+const HOLDS_WITHIN: float = 0.2
 ## Walking a bike: how far the chest turns to it and the trunk leans (radians), and how far the hand on the far
 ## grip comes in along the bar towards the stem (share of the bar between the grips).
 const PUSH_TWIST: float = deg_to_rad(18.0)
@@ -247,9 +249,13 @@ func start_gesture(clip: StringName, world_point: Vector3, forward: Vector3) -> 
 		# Still at it: the hand stays, only the end moves on.
 		_gesture_time = minf(_gesture_time, PosePlanner.WORK_IN)
 		_gesture_point = world_point
+		if not is_instance_valid(_gesture_handle):
+			_gesture_handle = DoorHandle.nearest(_skeleton.get_tree(), world_point, _skeleton.global_position, HOLDS_WITHIN)
 		return
 	var side: int = _free_side(kind, clip == &"take_light")
 	_gesture_handle = null
+	if kind == Gesture.WORK:
+		_gesture_handle = DoorHandle.nearest(_skeleton.get_tree(), world_point, _skeleton.global_position, HOLDS_WITHIN)
 	if clip == &"door":
 		_gesture_handle = DoorHandle.nearest(_skeleton.get_tree(), world_point, _skeleton.global_position)
 		if _gesture_handle != null:
@@ -631,6 +637,8 @@ func _shape_gesture(ctx: InteractionContext, out: PoseTargets) -> void:
 		Gesture.TAKE:
 			_come_closer(to_model * _gesture_point, PosePlanner.reach_weight(_gesture_time), gesture)
 			PosePlanner.take(rig, to_model * _gesture_point, _gesture_time, gesture, _gesture_side)
+		Gesture.WORK when is_instance_valid(_gesture_handle) and _gesture_handle.is_inside_tree():
+			_plan_handle(to_model, gesture, PosePlanner.work_weight(_gesture_time, WORK_SECONDS))
 		Gesture.WORK:
 			_come_closer(to_model * _gesture_point, PosePlanner.work_weight(_gesture_time, WORK_SECONDS), gesture)
 			PosePlanner.work(rig, to_model * _gesture_point, _gesture_time, WORK_SECONDS, Time.get_ticks_msec() * 0.001, gesture, _gesture_side)
@@ -638,7 +646,7 @@ func _shape_gesture(ctx: InteractionContext, out: PoseTargets) -> void:
 			if not is_instance_valid(_gesture_handle) or not _gesture_handle.is_inside_tree():
 				gesture_kind = Gesture.NONE
 				return
-			_plan_handle(to_model, gesture)
+			_plan_handle(to_model, gesture, PosePlanner.handle_weight(_gesture_time))
 		Gesture.PICKUP:
 			PosePlanner.pickup(rig, to_model * _gesture_point, _gesture_time, gesture, _gesture_side, not is_own)
 			gesture.shoulder_shift[_gesture_side] = OWN_REACH_SHOULDER if is_own else REACH_SHOULDER
@@ -658,14 +666,14 @@ func _shape_gesture(ctx: InteractionContext, out: PoseTargets) -> void:
 
 ## The hand on a door's handle: it closes round it, rides along as the door swings and lets go, sooner when the handle
 ## gets out of reach. While the handle is still too far off the open palm goes out to meet it, and takes it when it comes.
-func _plan_handle(to_model: Transform3D, gesture: PoseTargets) -> void:
+func _plan_handle(to_model: Transform3D, gesture: PoseTargets, how_far: float) -> void:
 	var side: int = _gesture_side
 	var place: Transform3D = to_model * _gesture_handle.global_transform.orthonormalized()
 	var hold: HandGrip = _gesture_handle.grip(side) if rig.has_hands() else null
 	if hold == null:
 		PosePlanner.take(rig, place.origin, _gesture_time, gesture, side)
 		return
-	var weight: float = PosePlanner.handle_weight(_gesture_time)
+	var weight: float = how_far
 	var target: Vector3 = place * hold.contact
 	var out_of_reach: float = _come_closer(target, weight, gesture)
 	_handle_held = _handle_held or (weight > 0.8 and out_of_reach <= 0.0)

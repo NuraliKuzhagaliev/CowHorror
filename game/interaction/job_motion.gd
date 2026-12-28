@@ -47,6 +47,12 @@ static func rhythm(sound: String, count: int, from: float = 0.05, to: float = 0.
 	return made
 
 
+## Work in strokes: how much of it is done at a share of the time, each stroke quick and ending in a rest.
+static func stroked(done: float, count: int) -> float:
+	var at: float = clampf(done, 0.0, 1.0) * count
+	return minf((floorf(at) + smoothstep(0.1, 0.75, at - floorf(at))) / count, 1.0)
+
+
 ## The same after a first sound.
 static func rhythm_after(first: Beat, sound: String, count: int, from: float, to: float) -> Array[Beat]:
 	var made: Array[Beat] = rhythm(sound, count, from, to)

@@ -14,6 +14,8 @@ signal woke(player: Player, how: StringName)
 const SEND_EVERY: float = 0.2
 ## A packet of voice is felt this long (seconds): they come a few times a second.
 const HEARD_LASTS: float = 0.4
+## A friend shakes so many times until a sleeper wakes.
+const SHAKES: int = 9
 const TOUCH_SIZE: Vector3 = Vector3(0.9, 0.7, 2.0)
 
 static var current: DreamDirector
@@ -357,7 +359,9 @@ func _build_touch(player: Player, sleeper: Sleeper) -> void:
 	var hold: Interactable = Graybox.add_interactable(touch, "F2_PROMPT_SHAKE")
 	hold.kind = Interactable.Kind.HOLD
 	hold.hold_seconds = DreamRules.SHAKE_SECONDS
+	hold.kneels = true
 	hold.interacted.connect(func(_by: Player) -> void: wake(peer, &"shaken"))
+	JobMotion.add_to(hold, func(share: float) -> void: player.animator.rock(share > 0.0), JobMotion.rhythm("body_cloth", SHAKES, 0.04, 0.92, -4.0))
 	add_child(touch)
 	sleeper.touch = touch
 

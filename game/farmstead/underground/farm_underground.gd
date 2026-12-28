@@ -11,7 +11,12 @@ const GRATE: String = "farm_basement_vent_grate*"
 ## The lower edge of the grate, about which it falls into the basement.
 const GRATE_FOOT: Vector3 = Vector3(78.35, -2.98, -88.55)
 const GRATE_POINT: Vector3 = Vector3(78.4, -2.45, -88.55)
+## Where the hand pulls: one of its upright bars.
+const GRATE_GRIP: Vector3 = Vector3(78.4, -2.3, -88.55)
 const GRATE_FALL_SECONDS: float = 0.45
+## Each pull bends it out a little further (a share of its way down), then it breaks.
+const GRATE_PULLS: int = 3
+const GRATE_BENDS: float = 0.13
 ## Where the team gets up when it fails down there: between the cages and the grate.
 ## Both between the last part (cp2_5) and the start (cp2_6). Numbers, so that the point in the corn (cp2_0) never
 ## replaces them.
@@ -135,6 +140,11 @@ func _build_pry() -> void:
 	_level.add_child(_pry)
 	_pry.collision_layer = 0
 	_pry.completed.connect(func(_player: Player) -> void: open_grate())
+	_pry.interactable().kneels = true
+	_pry.interactable().shows = _grate
+	_pry.moves(_bend_grate, JobMotion.rhythm("grate_screech", GRATE_PULLS, 0.06, 0.72))
+	_pry.interactable().grip = DoorHandle.on(_grate, DoorHandle.Kind.BAR,
+		Transform3D(Basis(Vector3.UP, PI / 2.0), _grate_shut.affine_inverse() * GRATE_GRIP), true)
 
 
 # ---- the host follows the story ---------------------------------------------------------------------------------
@@ -324,6 +334,8 @@ func open_grate() -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _apply_grate(open: bool, quietly: bool) -> void:
+	if quietly:
+		_pry.start_over()
 	_show_grate(open, quietly)
 
 
@@ -341,7 +353,12 @@ func _show_grate(open: bool, quietly: bool) -> void:
 		return
 	Sfx.play_at(self, "slam_metal", GRATE_FOOT, 2.0, 1.1, 40.0)
 	_grate_tween = create_tween()
-	_grate_tween.tween_method(_tip_grate, 0.0, 1.0, GRATE_FALL_SECONDS).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	_grate_tween.tween_method(_tip_grate, GRATE_BENDS, 1.0, GRATE_FALL_SECONDS).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+
+
+func _bend_grate(share: float) -> void:
+	if not grate_open:
+		_tip_grate(JobMotion.stroked(share, GRATE_PULLS) * GRATE_BENDS)
 
 
 ## 0 in its frame, 1 flat on the floor of the basement (which lies towards +X).

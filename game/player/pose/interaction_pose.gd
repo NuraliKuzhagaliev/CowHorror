@@ -22,6 +22,13 @@ var hips_out: Vector3 = Vector3.ZERO
 const FOREARM_TWIST_SHARE: float = 0.7
 ## An arm this straight (share of its length) reaches no further by itself.
 const STRAIGHT_ARM: float = 0.97
+## The viewer's own shoulder comes out no further than this (metres): its open end would come into the picture.
+const OWN_SHOULDER: float = 0.12
+
+## The bones of each arm as they are now: the upper arm, the forearm to the palm, the forearm to the wrist.
+var _upper: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _fore: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _wrist: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 
 
 func _process_modification_with_delta(delta: float) -> void:
@@ -65,8 +72,8 @@ func _process_modification_with_delta(delta: float) -> void:
 					closed = hands.oriented[side]
 				weight = maxf(weight, hands.weight[side])
 			if weight > 0.001:
-				_shift_shoulder(skeleton, side, goal, maxf(targets.shoulder_shift[side], hands.shoulder_out() if holding else 0.0) * weight)
-				solve_limb(skeleton, rig.upper_arm[side], rig.forearm[side], rig.upper_arm_vec[side], rig.forearm_vec[side], goal, pole, weight)
+				_reach_out(skeleton, side, goal, maxf(targets.shoulder_shift[side], hands.shoulder_out() if holding else 0.0) * weight)
+				solve_limb(skeleton, rig.upper_arm[side], rig.forearm[side], _upper[side], _fore[side], goal, pole, weight)
 				if turn > 0.001 and rig.has_hands():
 					_turn_hand(skeleton, side, goal, pole, weight, rig.hand_basis(side, palm_normal, thumb_way), turn)
 			_pose_fingers(skeleton, side, shape, closed)
@@ -83,16 +90,28 @@ func _process_modification_with_delta(delta: float) -> void:
 		hands.place(rig, skeleton, hand_position)
 
 
-## Moves a shoulder towards a goal the arm does not quite reach, by `most` metres at the most. The bone is moved in the
-## posed skeleton only, so nothing is left over in the next frame.
-func _shift_shoulder(skeleton: Skeleton3D, side: int, goal: Vector3, most: float) -> void:
+## A goal the arm does not quite reach: the shoulder comes out towards it, by `most` metres at the most. The viewer's own
+## shoulder stays out of sight: past OWN_SHOULDER the arm itself grows longer, which nobody sees from behind it. The bones
+## are moved in the posed skeleton only, so nothing is left over in the next frame.
+func _reach_out(skeleton: Skeleton3D, side: int, goal: Vector3, most: float) -> void:
+	_upper[side] = rig.upper_arm_vec[side]
+	_fore[side] = rig.forearm_vec[side]
+	_wrist[side] = rig.wrist_vec[side]
 	if most <= 0.0:
 		return
 	var bone: int = rig.upper_arm[side]
 	var shoulder: Vector3 = skeleton.get_bone_global_pose(bone).origin
-	var shift: float = clampf(goal.distance_to(shoulder) - rig.arm_length(side) * STRAIGHT_ARM, 0.0, most)
-	if shift <= 0.0:
+	var missing: float = clampf(goal.distance_to(shoulder) - rig.arm_length(side) * STRAIGHT_ARM, 0.0, most)
+	if missing <= 0.0:
 		return
+	var shift: float = minf(missing, OWN_SHOULDER) if hands != null and hands.is_own and rig.has_hands() else missing
+	var longer: float = (missing - shift) / 2.0
+	if longer > 0.0:
+		for part: Array in [[rig.forearm[side], _upper], [rig.hand[side], _wrist]]:
+			var way: Vector3 = (part[1] as Array[Vector3])[side].normalized() * longer
+			skeleton.set_bone_pose_position(part[0], skeleton.get_bone_pose_position(part[0]) + way)
+			(part[1] as Array[Vector3])[side] += way
+		_fore[side] += _wrist[side].normalized() * longer
 	var parent: Basis = skeleton.get_bone_global_pose(skeleton.get_bone_parent(bone)).basis
 	var moved: Vector3 = parent.inverse() * (shoulder.direction_to(goal) * shift)
 	skeleton.set_bone_pose_position(bone, skeleton.get_bone_pose_position(bone) + moved)
@@ -108,7 +127,7 @@ func _turn_hand(
 	var now: Basis = skeleton.get_bone_global_pose(hand_bone).basis.orthonormalized()
 	var turned: Basis = Basis(now.get_rotation_quaternion().slerp(wanted.get_rotation_quaternion(), amount))
 	var wrist: Vector3 = goal - turned * rig.palm_in_hand[side]
-	solve_limb(skeleton, rig.upper_arm[side], rig.forearm[side], rig.upper_arm_vec[side], rig.wrist_vec[side], wrist, pole, weight)
+	solve_limb(skeleton, rig.upper_arm[side], rig.forearm[side], _upper[side], _wrist[side], wrist, pole, weight)
 	var forearm_bone: int = rig.forearm[side]
 	var forearm: Basis = skeleton.get_bone_global_pose(forearm_bone).basis.orthonormalized()
 	var axis: Vector3 = rig.wrist_vec[side].normalized()

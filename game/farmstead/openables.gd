@@ -192,7 +192,7 @@ func _make_usable(part: Part) -> void:
 	part.prompt.hand = &"door"
 	part.prompt.shows = part.node
 	part.prompt.interacted.connect(_on_used.bind(part))
-	DoorHandle.on(part.node, DoorHandle.Kind.BAR if part.kind == &"door" else DoorHandle.Kind.RAIL, handle_of(part), true)
+	part.prompt.grip = DoorHandle.on(part.node, DoorHandle.Kind.BAR if part.kind == &"door" else DoorHandle.Kind.RAIL, handle_of(part), true)
 	_refresh(part)
 
 

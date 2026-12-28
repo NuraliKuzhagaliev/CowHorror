@@ -138,21 +138,15 @@ func _work(share: float, step: int) -> void:
 	var body: TruckBody = vehicle.body
 	match step:
 		FarmsteadRules.Step.JACK_UP:
-			body.work_the_jack(stroked(share), share > 0.0)
+			body.work_the_jack(JobMotion.stroked(share, STROKES), share > 0.0)
 		FarmsteadRules.Step.JACK_DOWN:
 			body.work_the_jack(1.0 - smoothstep(0.0, 1.0, share))
 		FarmsteadRules.Step.BELT:
 			# Over one wheel after the other: it comes down on each and is pulled on to the next.
-			var left: float = 1.0 - stroked(share, 3)
+			var left: float = 1.0 - JobMotion.stroked(share, 3)
 			body.bring_part(&"belt", share > 0.0, Vector3(0.05 * left, 0.16 * left, -0.05 * left), Vector3(0.0, 0.0, 0.5 * left))
 		FarmsteadRules.Step.KEYS:
 			body.bring_part(&"keys", share > 0.0, Vector3(0.0, 0.0, 0.07 * (1.0 - smoothstep(0.0, 0.4, share))))
-
-
-## Work in strokes: each of them goes quickly and ends in a rest.
-static func stroked(share: float, count: int = STROKES) -> float:
-	var at: float = clampf(share, 0.0, 1.0) * count
-	return minf((floorf(at) + smoothstep(0.1, 0.75, at - floorf(at))) / count, 1.0)
 
 
 ## Every peer: the heavy parts go in from the arms of whoever holds them, for as long as they work.
@@ -175,7 +169,7 @@ func _bring(holder: Player, step: int, share: float) -> void:
 	match step:
 		FarmsteadRules.Step.WHEEL_ON:
 			# Lying flat as an item, it stands on its hub; with each nut it is turned a little.
-			var turned: float = (stroked(clampf((share - WHEEL_ON_HUB) / (1.0 - WHEEL_ON_HUB), 0.0, 1.0), 4) * 4.0) * 0.22
+			var turned: float = (JobMotion.stroked(clampf((share - WHEEL_ON_HUB) / (1.0 - WHEEL_ON_HUB), 0.0, 1.0), 4) * 4.0) * 0.22
 			var hub: Transform3D = Transform3D(Basis(Vector3.BACK, -PI / 2.0) * Basis(Vector3.UP, turned), TruckBody.HUBS[TruckBody.Corner.REAR_RIGHT] + Vector3.UP * TruckBody.JACKED)
 			holder.animator.offer(vehicle.global_transform * hub, share / WHEEL_ON_HUB)
 		FarmsteadRules.Step.BATTERY:

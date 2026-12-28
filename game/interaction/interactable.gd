@@ -34,6 +34,8 @@ const DRAIN_FACTOR: float = 3.0
 ## The work is low: whoever does it goes down on their knees for as long as they hold.
 @export var kneels: bool = false
 
+## What the hand takes it by; null: where the eyes meet it.
+var grip: DoorHandle
 ## What lights up when somebody looks at it; null: its body.
 var shows: Node3D
 

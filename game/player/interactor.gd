@@ -78,9 +78,9 @@ func _physics_process(delta: float) -> void:
 	if is_pressed:
 		# The hand works at it for as long as the button is held: everybody is told now and then.
 		_work_clock -= delta
-		if _work_clock <= 0.0 and is_colliding():
+		if _work_clock <= 0.0 and (is_colliding() or is_instance_valid(focus.grip)):
 			_work_clock = WORK_EVERY
-			(player.get_node(^"Sync") as PlayerSync).gesture(&"work", get_collision_point())
+			(player.get_node(^"Sync") as PlayerSync).gesture(&"work", _place_of(focus))
 
 
 ## Low work is done on the knees, and the eyes stay on it on the way down and up.
@@ -105,8 +105,7 @@ func _go_down_to_it(delta: float) -> void:
 
 
 func _use(target: Interactable) -> void:
-	var reached: Vector3 = get_collision_point() if is_colliding() else (target.get_parent() as Node3D).global_position
-	(player.get_node(^"Sync") as PlayerSync).gesture(gesture_of(target), reached)
+	(player.get_node(^"Sync") as PlayerSync).gesture(gesture_of(target), _place_of(target))
 	var item: WorldItem = target.get_parent() as WorldItem
 	if item != null and not item.data.is_lore and player.inspect != null:
 		player.inspect.expect(item)
@@ -114,6 +113,13 @@ func _use(target: Interactable) -> void:
 		target.interact(player)
 	else:
 		_request_interact.rpc_id(1, target.get_path())
+
+
+## Where the hand goes for it (world).
+func _place_of(target: Interactable) -> Vector3:
+	if is_instance_valid(target.grip):
+		return target.grip.global_position
+	return get_collision_point() if is_colliding() else (target.get_parent() as Node3D).global_position
 
 
 ## Host: this player cannot do what they hold the key for: the hand comes back.
@@ -234,7 +240,7 @@ static func _make_glow() -> StandardMaterial3D:
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glow.albedo_color = Color(1.0, 0.85, 0.4, 0.22)
+	glow.albedo_color = Color(1.0, 0.85, 0.5, 0.1)
 	return glow
 
 

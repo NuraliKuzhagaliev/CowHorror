@@ -5,6 +5,9 @@ extends Node3D
 ## The host decides; every peer plays the same swing. A locked one gives a little under the hand and rattles, and says why
 ## it stays shut; one that somebody stands behind bumps against them.
 
+## Every peer: it has been locked or opened.
+signal locked_changed(locked: bool)
+
 enum Leaf { WOOD, GLASS, FRIDGE, CAGE }
 
 const OPEN_ANGLE: float = deg_to_rad(100.0)
@@ -146,6 +149,7 @@ func set_state(state: Dictionary) -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_locked_quietly(locked: bool) -> void:
 	is_locked = locked
+	locked_changed.emit(locked)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -153,6 +157,7 @@ func _apply_locked(locked: bool) -> void:
 	if is_locked and not locked:
 		Sfx.play_at(self, "door_unlock", _slam_zone.global_position, 0.0, 1.0, 20.0)
 	is_locked = locked
+	locked_changed.emit(locked)
 
 
 ## Brings a newly connected peer up to date.

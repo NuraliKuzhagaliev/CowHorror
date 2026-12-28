@@ -56,6 +56,10 @@ const SCOOP_UNTIL: float = 0.3
 const PUT_DOWN_SECONDS: float = 0.13
 ## A wall or a steep look down lowers and raises the hands no faster than this (a share a second).
 const OFFER_LASTS: float = 0.1
+## Shaken by a friend, a sleeper's body rolls so far (radians), so often (radians a second), and this long after a word of it.
+const ROCK: float = 0.07
+const ROCK_RATE: float = 11.0
+const ROCK_LASTS: float = 0.35
 const OFFER_SPEED: float = 3.2
 const TUCK_DOWN: float = 6.5
 const TUCK_UP: float = 4.5
@@ -152,6 +156,7 @@ var _putting_down: float = -1.0
 var _offer_wanted: float = 0.0
 var _offered_for: float = 0.0
 var _laid_by_for: float = 0.0
+var _rocked_for: float = 0.0
 var _was_up: Array[bool] = [false, false]
 var _rustled: Array[float] = [1.0, 1.0]
 ## The fear of whoever plays this body (0..1), for their own hands.
@@ -417,6 +422,11 @@ func offer(place: Transform3D, share: float) -> void:
 	_offered_for = OFFER_LASTS
 
 
+## Every peer, as long as it goes on: somebody shakes this sleeping body.
+func rock(on: bool) -> void:
+	_rocked_for = ROCK_LASTS if on else 0.0
+
+
 ## Every peer, each frame it lasts: what the right hand holds is what the work itself shows now (the belt on its wheels,
 ## the jack under the truck): it is not in the hand meanwhile.
 func lay_by() -> void:
@@ -532,6 +542,8 @@ func _lie(delta: float, body_offset: float) -> void:
 		_limp.setup(_skeleton, _human)
 	_limp.active = amount > 0.0
 	_limp.limp = amount
+	_rocked_for -= delta
+	_model.rotation.z = sin(Time.get_ticks_msec() * 0.001 * ROCK_RATE) * ROCK * amount * clampf(_rocked_for / ROCK_LASTS, 0.0, 1.0)
 	_model.rotation.x = amount * (PI / 2.0 + (carried_by.tip() if carried_by != null else 0.0))
 	_model.position += Vector3.UP * KillBody.LIE_HEIGHT * amount + Basis(Vector3.UP, body_offset) * Vector3.FORWARD * LYING_SHIFT * amount
 	if _feet != null:

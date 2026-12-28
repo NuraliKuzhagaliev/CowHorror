@@ -15,6 +15,9 @@ const COUNT: int = 3
 const BASEMENT_COUNT: int = 4
 const OPEN_SECONDS: float = 3.0
 const PRY_SECONDS: float = 12.0
+## The bolt gives by so many jerks from outside and shoves from inside: each is seen, and heard as far as its noise goes.
+const OPEN_JERKS: int = 2
+const PRY_SHOVES: int = 6
 const PRY_NOISE: float = 12.0
 ## The third time he gets somebody there is no cage.
 const CATCHES: int = 2
@@ -77,6 +80,8 @@ func _build(farm: Node3D, door_name: String, mark: String) -> void:
 	# He does not break his own cages: the prisoner would be free and still count as held.
 	door.breakable_by_monsters = false
 	_doors.append(door)
+	var leaf: AABB = _leaf_of(door)
+	var bar: CageBolt = CageBolt.on(door, leaf.end.x, leaf.end.z)
 	_at.append(SteppeKit.marker(farm, mark))
 	# The cages lie north of their doors.
 	for from_inside: bool in [false, true]:
@@ -91,7 +96,20 @@ func _build(farm: Node3D, door_name: String, mark: String) -> void:
 		_level.add_child(bolt)
 		bolt.collision_layer = 0
 		bolt.completed.connect(func(_player: Player) -> void: open(index))
+		bolt.interactable().grip = bar.handle
+		bolt.interactable().shows = bar
+		var shoves: int = PRY_SHOVES if from_inside else OPEN_JERKS
+		var beats: Array[JobMotion.Beat] = JobMotion.rhythm("bolt_scrape", shoves, 0.5 / shoves, 1.0 - 0.5 / shoves)
+		beats.append(JobMotion.beat(0.97, "bolt_clank"))
+		bolt.moves(func(share: float) -> void: bar.draw_out(JobMotion.stroked(share, shoves)), beats)
 		_bolts.append(bolt)
+
+
+## The leaf of a door in the door's own space.
+static func _leaf_of(door: Door) -> AABB:
+	var panel: Node3D = door.get_node(^"Panel") as Node3D
+	var solid: BoxShape3D = (panel.get_node(^"CollisionShape3D") as CollisionShape3D).shape as BoxShape3D
+	return AABB(panel.position - solid.size / 2.0, solid.size)
 
 
 ## In a shut cage, or asleep still in an open one: nobody's prey.
@@ -204,6 +222,7 @@ func _lock_up(peer: int, cage: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_shut_in(peer: int, cage: int) -> void:
 	inside[peer] = cage
+	_start_over(cage)
 	_show_bolts()
 	Sfx.play_at(self, "slam_metal", door_at(cage) + Vector3(0.5, 1.2, 0.0), 3.0, 0.9, 45.0)
 
@@ -220,7 +239,15 @@ func _apply_opened(cage: int) -> void:
 	for peer: int in inside.keys():
 		if inside[peer] == cage:
 			inside.erase(peer)
+	_start_over(cage)
 	_show_bolts()
+
+
+## Nothing is done yet at the bolt of this cage.
+func _start_over(cage: int) -> void:
+	for index: int in 2:
+		_bolts[cage * 2 + index].interactable().start_over()
+		_bolts[cage * 2 + index].motion.share = 0.0
 
 
 @rpc("authority", "call_local", "reliable")
