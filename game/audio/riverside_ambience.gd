@@ -29,8 +29,8 @@ const BED_FADE_DB: float = 15.0
 const HUSH_FROM: float = 30.0
 const HUSH_DB: float = -7.0
 const CORN_FADE_DB: float = 60.0
-## The hunt in the field (`FieldPresence`) takes the night away layer by layer as she comes nearer (`hush`): the insects of
-## the night bed are gone first, the wind last. At the first number of each a layer begins to sink, at the second it is out.
+## The hunt in the field (`FieldPresence`) takes the night away layer by layer as she comes nearer (`hush`): the wide
+## bed of the night is gone first, the wind last. At the first number of each a layer begins to sink, at the second it is out.
 const HUSH_NIGHT: Vector2 = Vector2(0.0, 0.8)
 const HUSH_WIND: Vector2 = Vector2(0.45, 1.0)
 const HUSH_CORN: Vector2 = Vector2(0.9, 1.0)

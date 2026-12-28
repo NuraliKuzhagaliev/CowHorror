@@ -71,7 +71,7 @@ func test_a_test_run_never_touches_the_players_file() -> void:
 func test_every_checkpoint_of_the_game_has_a_name_in_both_languages() -> void:
 	var was: String = TranslationServer.get_locale()
 	var ids: Array = DevJumps.all().map(func(save: Dictionary) -> String: return save["checkpoint_id"])
-	ids.append_array(["cp2_0", "cp3_0", "cp4_0"])
+	ids.append_array(["cp2_0", FieldEnd.CHECKPOINT, "cp3_0", "cp4_0"])
 	for locale: String in ["en", "ru"]:
 		TranslationServer.set_locale(locale)
 		for id: String in ids:

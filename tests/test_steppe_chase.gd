@@ -274,7 +274,8 @@ func test_after_a_kill_the_team_survives_the_chase_goes_on() -> void:
 	assert_eq(story.chase.phase, SteppeChase.Phase.ROAD, "and on as she was")
 
 
-## One of them is caught while others live: that one dies, Arman's camera passes on, and nobody waits for the dead.
+## One of them is caught while others live: that one dies, Arman's camera passes on, and nobody waits for the dead; they
+## ride again from the first of the corn.
 func test_the_dead_one_stays_behind_and_the_living_ride_on_with_the_camera() -> void:
 	var deaths: DeathDirector = DeathDirector.new()
 	add_child_autofree(deaths)
@@ -305,9 +306,17 @@ func test_the_dead_one_stays_behind_and_the_living_ride_on_with_the_camera() -> 
 	story.chase.end()
 	_tick(story, 0.2)
 	assert_eq(story.phase, SteppeStory.Phase.FIELD, "not while she hunts them")
+	await wait_physics_frames(4)
+	assert_false(victim.is_dead, "the first of the corn is a checkpoint: the dead one gets up there")
+	var saddle: Vehicle = Vehicle.of_peer(2, get_tree())
+	assert_not_null(saddle, "in a saddle, not on foot on the road")
+	if saddle != null:
+		assert_gt(story.field.route.project(saddle.global_position).x, SteppeStory.CUT_LAST, "behind the last of the others")
+		# Nobody is at the other end of this peer, who would go there themselves.
+		victim.global_position = saddle.global_position
 	_she_has_gone(story, SteppeStory.living(Graybox.players(get_tree())))
 	_tick(story, 0.2)
-	assert_eq(story.phase, SteppeStory.Phase.DONE, "the farm does not wait for the dead one")
+	assert_eq(story.phase, SteppeStory.Phase.DONE, "and nobody waits for them before the farm")
 	assert_not_null(rider)
 
 
