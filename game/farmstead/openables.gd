@@ -17,8 +17,9 @@ enum State { SHUT, OPEN, AJAR }
 const NODE_NAME: String = "Openables"
 const SECONDS: Dictionary[StringName, float] = {&"door": 0.55, &"drawer": 0.42, &"lid": 0.6}
 ## Whoever hides behind the doors looks out through this much of a gap.
-const GAP: float = 0.14
+const GAP: float = 0.23
 const DRAWN_TO_AFTER: float = 0.6
+const FLUNG_SECONDS: float = 0.16
 ## The artist left some of them open: from this share on a piece counts as open.
 const COUNTS_AS_OPEN: float = 0.4
 const SOUND_REACH: float = 16.0
@@ -299,6 +300,55 @@ static func _share_of(state: State) -> float:
 
 func shelter(spot: HideSpot, furniture: String) -> void:
 	_shelters[spot] = furniture
+
+
+func is_shelter(spot: HideSpot) -> bool:
+	return _shelters.has(spot)
+
+
+## The middle of the gap that the doors leave to whoever hides behind them (the world, as high as they are hung), or INF.
+func gap_of(spot: HideSpot) -> Vector3:
+	var edges: Vector3 = Vector3.ZERO
+	var leaves: int = 0
+	for part: Part in parts_of(str(_shelters.get(spot, ""))):
+		if part.kind != &"door":
+			continue
+		var leaf: AABB = part.node.mesh.get_aabb()
+		var free_edge: float = leaf.end.x if absf(leaf.end.x) > absf(leaf.position.x) else leaf.position.x
+		edges += part.node.global_transform * Vector3(free_edge, 0.0, leaf.get_center().z)
+		leaves += 1
+	return edges / leaves if leaves > 0 else Vector3.INF
+
+
+## Every peer: a hand lies on the doors somebody hides behind: they give this much further (a share of their way).
+func nudge(spot: HideSpot, by: float) -> void:
+	if not _shelters.has(spot):
+		return
+	for part: Part in parts_of(_shelters[spot]):
+		if part.state == State.AJAR and (part.tween == null or not part.tween.is_running()):
+			part.pose(GAP + by)
+
+
+## Host: the doors somebody hides behind are torn open.
+func fling(spot: HideSpot) -> void:
+	if not multiplayer.is_server() or not _shelters.has(spot):
+		return
+	for part: Part in parts_of(_shelters[spot]):
+		_apply_flung.rpc(part.index)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_flung(index: int) -> void:
+	if index < 0 or index >= parts.size():
+		return
+	var part: Part = parts[index]
+	part.state = State.OPEN
+	_refresh(part)
+	if part.tween != null:
+		part.tween.kill()
+	part.tween = create_tween()
+	part.tween.tween_method(part.pose, part.share, 1.0, FLUNG_SECONDS).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	moved.emit(part)
 
 
 func _is_sheltering(furniture: String) -> bool:

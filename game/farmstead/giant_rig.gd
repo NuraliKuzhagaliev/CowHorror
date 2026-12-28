@@ -20,6 +20,12 @@ const HAT: float = 0.2
 const LANTERN_DROP: float = 0.26
 ## The lantern's light; held up to a face it shines brighter.
 const LIGHT: float = 2.0
+## How far it reaches (metres), hanging and held up.
+const LIGHT_REACH: Vector2 = Vector2(11.0, 17.0)
+## The glass of the lantern: how it glows, its colour burning and out.
+const GLASS_GLOW: float = 2.5
+const GLASS_LIT: Color = Color(1.0, 0.72, 0.36)
+const GLASS_DEAD: Color = Color(0.09, 0.08, 0.07)
 ## So far to each side his head turns (radians).
 const HEAD_TURN: float = 1.1
 
@@ -40,6 +46,10 @@ var show_light: float = 0.0
 var lantern_light: float = LIGHT
 ## 0 to 1: nothing of his hunch is left.
 var upright: float = 0.0
+## 0 to 1: he sits. His back bent forward by so much (radians). 0 to 1: the lantern is turned down till it is out.
+var sit: float = 0.0
+var bow: float = 0.0
+var lantern_out: float = 0.0
 ## A point he looks at, or INF for straight ahead.
 var look_at: Vector3 = Vector3.INF
 var effort: float = 0.0
@@ -51,6 +61,7 @@ var _model: Node3D
 ## Part of his body -> its own mesh, while he wears the thin one.
 var _full: Dictionary[MeshInstance3D, Mesh] = {}
 var _stoop: float = 0.0
+var _glass_out: float = 0.0
 
 
 func setup(model: Node3D) -> void:
@@ -75,7 +86,10 @@ func drive(delta: float, speed: float, clearance: float) -> void:
 	# Down quickly, up again slowly: he never straightens up into a lintel.
 	_stoop = move_toward(_stoop, wanted, STOOP_RATE * (1.0 if wanted > _stoop else 0.45) * delta)
 	stride.speed = speed / SCALE
-	stride.stoop = _stoop
+	# Sitting he has room enough over him.
+	stride.stoop = _stoop * (1.0 - sit)
+	stride.sit = sit
+	stride.bow = bow
 	stride.crawl = move_toward(stride.crawl, 1.0 if on_all_fours else 0.0, CRAWL_RATE * delta)
 	stride.carry = carry
 	stride.reach = reach
@@ -171,6 +185,13 @@ func wrist() -> Vector3:
 	return _model.transform * stride.wrist_out
 
 
+## He stands as usual, his lantern burns.
+func rest_body() -> void:
+	sit = 0.0
+	bow = 0.0
+	lantern_out = 0.0
+
+
 ## Both hands are his own again.
 func rest_hands() -> void:
 	carry = 0.0
@@ -199,9 +220,23 @@ func _process(_delta: float) -> void:
 	# It hangs from the hand and swings with the steps.
 	var beat: float = TAU * stride.phase
 	var swing: float = clampf(stride.speed / 3.0, 0.0, 1.0) * 0.4
-	(lantern.get_node(^"Light") as Light3D).light_energy = lantern_light * lerpf(1.0, 1.9, stride.show_light)
+	var light: OmniLight3D = lantern.get_node(^"Light") as OmniLight3D
+	light.light_energy = lantern_light * lerpf(1.0, 1.9, stride.show_light) * (1.0 - lantern_out)
+	light.visible = lantern_out < 1.0
+	_dim_glass()
+	light.omni_range = lerpf(LIGHT_REACH.x, LIGHT_REACH.y, stride.show_light)
 	var hang: Basis = Basis(Vector3.RIGHT, sin(beat * 2.0) * swing) * Basis(Vector3.BACK, cos(beat) * swing * 0.6)
 	lantern.transform = Transform3D(hang, hand(GiantStride.RIGHT) + hang * Vector3.DOWN * LANTERN_DROP)
+
+
+## The glass is as bright as its flame.
+func _dim_glass() -> void:
+	if is_equal_approx(_glass_out, lantern_out):
+		return
+	_glass_out = lantern_out
+	var glow: StandardMaterial3D = ((lantern as MeshInstance3D).mesh as BoxMesh).material as StandardMaterial3D
+	glow.emission_energy_multiplier = GLASS_GLOW * (1.0 - lantern_out)
+	glow.albedo_color = GLASS_LIT.lerp(GLASS_DEAD, lantern_out)
 
 
 func _on_foot_down(side: int) -> void:

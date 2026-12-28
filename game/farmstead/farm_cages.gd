@@ -41,6 +41,8 @@ const SPARED_MSEC: int = 8000
 
 ## Peer -> how often he got them since the last checkpoint.
 var catches: Dictionary[int, int] = {}
+## Host: whom he has let go of once already because of a bottle.
+var _dropped: Dictionary[int, bool] = {}
 ## Peer -> cage, while the cage is shut.
 var inside: Dictionary[int, int] = {}
 ## Every peer: peer -> [EarTag.Colour, strokes on the board], for whoever wears a tag.
@@ -174,6 +176,16 @@ func has_below(peer: int) -> bool:
 func count_catch(peer: int) -> bool:
 	catches[peer] = int(catches.get(peer, 0)) + 1
 	return catches[peer] > CATCHES
+
+
+## Host: he has let this one go on the way: it does not count. That works once.
+func forgive(peer: int) -> void:
+	catches[peer] = maxi(int(catches.get(peer, 0)) - 1, 0)
+	_dropped[peer] = true
+
+
+func was_dropped(peer: int) -> bool:
+	return _dropped.has(peer)
 
 
 func emptiest() -> int:
@@ -409,6 +421,7 @@ func _show_bolts() -> void:
 ## Host: a checkpoint was loaded: nobody is held and nobody was caught yet.
 func reset() -> void:
 	catches.clear()
+	_dropped.clear()
 	_held_at.clear()
 	for peer: int in tags.keys():
 		_tag(peer, false)
@@ -425,6 +438,7 @@ func _on_peer_left(peer: int) -> void:
 	catches.erase(peer)
 	tags.erase(peer)
 	_held_at.erase(peer)
+	_dropped.erase(peer)
 	_show_bolts()
 	# Nobody is left in it to work the bolt; a friend may stand inside.
 	if cage >= 0 and not inside.values().has(cage):

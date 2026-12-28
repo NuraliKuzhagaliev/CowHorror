@@ -8,8 +8,10 @@ extends Node
 
 ## Host: he is done with this player (in the cage, or dead).
 signal finished(peer: int)
+## Host: a bottle at his feet has made him let this one go.
+signal slipped(peer: int, at: Vector3)
 
-enum Phase { NONE, SCREAM, GRAB, RUN, PUT, SHUT, CHOKE }
+enum Phase { NONE, SCREAM, GRAB, RUN, PUT, SHUT, CHOKE, STARTLED }
 
 ## They are turned round to him and have to look at him for so long.
 const SCREAM_SECONDS: float = 0.9
@@ -26,6 +28,14 @@ const CLOSE_ENOUGH: float = 0.45
 const RUN_LIMIT: float = 30.0
 ## Dragged off to die, one still sees the hole go by for so long.
 const LAST_DRAG: float = 2.2
+## Something thrown that is heard at least so far and bursts so near to him makes him let go, before he is at the cage.
+const STARTLES_LOUD: float = 8.0
+const STARTLES_WITHIN: float = 3.0
+const STARTLED_IN: Array[Phase] = [Phase.SCREAM, Phase.GRAB, Phase.RUN]
+## He stops dead for so long; meanwhile they slide off him (from, to). Then he has no eyes for them for so long.
+const STARTLED_SECONDS: float = 0.75
+const SLIDES: Vector2 = Vector2(0.12, 0.6)
+const SPARED_SECONDS: float = 8.0
 ## So often he drags somebody by a leg instead of taking them on his shoulder (above the ground too).
 const BY_LEG: float = 0.5
 
@@ -36,7 +46,12 @@ var seat: CarrySeat
 ## While he kills with his hand.
 var choke: FarmChoke
 
+## Where it burst at his feet.
+var burst: Vector3 = Vector3.INF
+
 var _clock: float = 0.0
+## How high they were when he let go.
+var _slid_from: float = 0.0
 var _farmer: FarmsteadFarmer
 var _cages: FarmCages
 ## Host: the story takes them all (`StoryCapture`): not counted, never the last time.
@@ -181,6 +196,8 @@ func _pose() -> void:
 			hold = smoothstep(0.1, 0.4, _clock)
 		Phase.SHUT:
 			hold = 1.0 - smoothstep(0.35, SHUT_SECONDS, _clock)
+		Phase.STARTLED:
+			seat.up = _slid_from * (1.0 - smoothstep(SLIDES.x, SLIDES.y, _clock))
 	seat.shoulder = rig.shoulder()
 	seat.upright = 1.0 - rig.crawl()
 	rig.carry = smoothstep(0.5, 1.0, seat.up) if phase != Phase.SHUT and seat.pose == CarrySeat.Pose.SHOULDER else 0.0
@@ -251,6 +268,45 @@ func _decide() -> void:
 		Phase.CHOKE:
 			if choke == null or choke.is_over():
 				_finish_kill()
+		Phase.STARTLED:
+			if _clock >= STARTLED_SECONDS:
+				_let_slip()
+
+
+## Host: something burst here, heard so far. True when it makes him let go of whoever he has: once for each of them until a
+## checkpoint is loaded, never when the story takes them all or when it is the last time.
+func startle(at: Vector3, radius: float, kind: int) -> bool:
+	if phase not in STARTLED_IN or is_story or _dies or kind != NoiseSystem.Kind.ITEM or radius < STARTLES_LOUD:
+		return false
+	var player: Player = captive()
+	if player == null or _cages.was_dropped(peer) or _farmer.global_position.distance_to(at) > STARTLES_WITHIN:
+		return false
+	_apply_startled.rpc(at, _free_spot(player))
+	return true
+
+
+## Every peer: he stops dead, his head goes to the glass, and they slide off him.
+@rpc("authority", "call_local", "reliable")
+func _apply_startled(at: Vector3, beside: Vector3) -> void:
+	burst = at
+	_slid_from = seat.up if phase != Phase.SCREAM else 0.0
+	if phase != Phase.SCREAM:
+		seat.ground.origin = beside
+	_set_phase(Phase.STARTLED)
+	_farmer.throat.startle()
+	WorldSfx.play_at(self, "body_thud", beside, 0.0, 1.0, 26.0)
+
+
+## Host: they are free and this catch does not count; he turns on whoever threw it.
+func _let_slip() -> void:
+	var who: int = peer
+	var at: Vector3 = burst
+	_cages.forgive(who)
+	_apply_dropped.rpc(seat.ground.origin)
+	_end()
+	_farmer.spare(who, SPARED_SECONDS)
+	_farmer.turn_on(at)
+	slipped.emit(who, at)
 
 
 ## Host: it is done, or he was made to let go when it was too late for them.

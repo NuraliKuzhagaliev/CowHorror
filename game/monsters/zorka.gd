@@ -1054,6 +1054,11 @@ func sees(peer_id: int) -> bool:
 	return _could_see.get(peer_id, false)
 
 
+## The Director does not send this one about: it has a round of its own (`FarmsteadFarmer`).
+func keeps_own_day() -> bool:
+	return false
+
+
 ## Host only: the Director sends her to look around the zone of this position: the patrol
 ## point nearest to it, never the exact spot.
 func patrol_towards(position_hint: Vector3) -> void:

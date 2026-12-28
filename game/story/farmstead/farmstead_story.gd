@@ -198,7 +198,7 @@ func tick(delta: float) -> void:
 			_look_round(delta)
 		Phase.MEETING:
 			_meet(team)
-		Phase.SEARCH, Phase.KEY, Phase.START:
+		Phase.KEY, Phase.START:
 			_keep_an_eye_on_the_truck(delta)
 		Phase.ESCAPE:
 			_escape(team, delta)
@@ -209,6 +209,7 @@ func _enter(next: Phase) -> void:
 	PhaseLog.note("farm", str(Phase.find_key(next)), get_tree())
 	phase = next
 	phase_time = 0.0
+	_hunters.farmer.keep_day(next == Phase.SEARCH)
 	# Whoever rides in out of the steppe's field is not to notice that a chapter has begun: the first checkpoint tells.
 	if next != Phase.ARRIVE or not SeamlessCut.is_crossing:
 		_tell_objective()
@@ -367,7 +368,8 @@ func _write_checklist() -> void:
 		Notebook.current.set_page("f2_truck", "F2_NOTE_TITLE", "F2_NOTE_TEXT", _pickup.checklist())
 
 
-## The farmer comes to look at the truck, the more often the more is in it.
+## The farmer comes to look at the truck, the more often the more is in it. While they search it is one of the jobs of his
+## day (`FarmerDay`).
 func _keep_an_eye_on_the_truck(delta: float) -> void:
 	_look_in -= delta
 	if _look_in <= 0.0:

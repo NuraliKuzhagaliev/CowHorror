@@ -60,6 +60,8 @@ const WARDROBES: Dictionary[String, String] = {
 	"hide_bedroom_wardrobe": "house_bedroom_wardrobe", "hide_grandpa_wardrobe": "house_grandpa_wardrobe",
 	"hide_nw_wardrobe": "house_nw_wardrobe",
 }
+## Somebody hid in the bedroom before them: so high over the foot of the door they cut what they had learned.
+const SCRATCH_HIGH: float = 1.66
 const LANDING_WARDROBE: Vector3 = Vector3(52.5, 3.6, -35.35)
 ## The parts of the truck: the item and the artist's place for it, one word for both (`part_spawn_<word>_01`; `_02` is
 ## the other place he drew for it).
@@ -322,6 +324,7 @@ func _build_hides() -> void:
 		if WARDROBES.has(mark):
 			furniture.shelter(spot, WARDROBES[mark])
 	furniture.shelter(_hide("hide_landing_wardrobe", LANDING_WARDROBE, Vector2(270.0, 0.5)), "house_landing_wardrobe")
+	WoodScratch.in_wardrobe(furniture, WARDROBES["hide_bedroom_wardrobe"], "HIM_SCRATCH_WARDROBE", SCRATCH_HIGH)
 
 
 func _hide(called: String, at: Vector3, way: Vector2, height: float = HIDE_HEIGHT) -> HideSpot:

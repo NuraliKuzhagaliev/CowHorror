@@ -287,6 +287,7 @@ func rest_farmer() -> void:
 ## Host: how watchful he is now (after every part that goes into the truck).
 func tune(parts: int) -> void:
 	farmer.hum_every = FarmsteadRules.by_parts(FarmsteadRules.WHISTLE_EVERY, parts)
+	farmer.day.parts = parts
 
 
 # ---- the corn ---------------------------------------------------------------------------------------------
@@ -416,6 +417,10 @@ static func hidden_by_corn(eye: Vector3, point: Vector3) -> bool:
 ## Nobody sees her, everybody hears her: she goes to and fro in the corn along the side of the farm the team is on.
 func _prowl(delta: float, team: Array[Player]) -> void:
 	if stage.is_there() or _prey != null:
+		cow.voice.ghost = Vector3.INF
+		return
+	# When his tune breaks off she stands still in the corn, and so does her bell.
+	if farmer.is_active and farmer.has_fallen_silent():
 		cow.voice.ghost = Vector3.INF
 		return
 	var ring: Rect2 = FarmsteadRules.WARNING.grow(PROWL_OUT)
