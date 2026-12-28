@@ -77,6 +77,12 @@ func test_he_asks_once_he_stands_and_nobody_speaks() -> void:
 	_put(team[0], RoadEvents.BUS_STOP_X - 40.0)
 	_tick(team, 0.5)
 	assert_eq(_events.state, RoadEvents.State.WAITING, "nobody is there")
+	_put(team[0], RoadEvents.BUS_STOP_X + 25.0)
+	_tick(team, RoadEvents.ASKS_ANYWAY + 0.3)
+	assert_eq(_events.state, RoadEvents.State.ASKED, "somebody far ahead is not waited for for ever")
+	_events.state = RoadEvents.State.WAITING
+	_events.clock = 0.0
+	_said.clear()
 	_put(team[0], RoadEvents.BUS_STOP_X - 6.0)
 	_tick(team, 0.2)
 	assert_eq(_events.state, RoadEvents.State.ASKED)

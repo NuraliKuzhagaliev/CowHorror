@@ -16,8 +16,11 @@ const QUIET_GROUP: StringName = &"dead_quiet"
 ## He stands here (world x, beside the shelter), and speaks when one of them is so near.
 const BUS_STOP_X: float = -54.0
 const NEAR: float = 14.0
-## They stop with him: nobody rides on past him further than this in the dark.
+## They stop with him: nobody rides on past him further than this in the dark, from the moment he is so near to the place.
+## Whoever has got further ahead before is not waited for for ever.
 const PAST_HIM: float = 7.0
+const HOLDS_FROM: float = 14.0
+const ASKS_ANYWAY: float = 6.0
 const HOLD_EVERY: float = 0.2
 ## Whoever still has a light on hears which keys put it out after so long, is mocked, and is not waited for any longer.
 const HINT_AFTER: float = 3.0
@@ -99,7 +102,11 @@ func tick(delta: float, team: Array[Player], is_silent: bool) -> void:
 	clock += delta
 	match state:
 		State.WAITING:
-			if _friend.speed < 0.1 and absf(_friend.global_position.x - BUS_STOP_X) < 4.0 and is_silent and _any_near(team):
+			if _friend.global_position.x > BUS_STOP_X - HOLDS_FROM:
+				_hold(delta, team)
+			if _friend.speed >= 0.1 or absf(_friend.global_position.x - BUS_STOP_X) > 4.0 or not is_silent:
+				clock = 0.0
+			elif _any_near(team) or clock >= ASKS_ANYWAY:
 				_ask()
 		State.ASKED:
 			_hold(delta, team)

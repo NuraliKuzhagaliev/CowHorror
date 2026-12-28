@@ -94,10 +94,37 @@ func ride(s: SteppeStory) -> void:
 	bot.shot("start")
 	scenarios._shots_while(s, SteppeStory.Phase.RIDE, EVERY * 1.5, "ride")
 	_measure_his_height(s)
-	await bot.go(road(s), 3.0, false, func() -> bool: return s.phase > SteppeStory.Phase.RIDE, 20.0)
+	_kill_the_light(s)
+	await bot.go(road(s), 3.0, false, func() -> bool: return s.events.state > RoadEvents.State.WAITING, 40.0)
+	await bot.wait_for(func() -> bool: return not is_instance_valid(s) or s.events.state >= RoadEvents.State.GOING_OUT, 60.0, "lights on again")
+	await bot.go(road(s).filter(func(at: Vector3) -> bool: return at.x > bot.player().global_position.x + 3.0), 3.0, false,
+		func() -> bool: return s.phase > SteppeStory.Phase.RIDE, 20.0)
 	await _phase_is(s, SteppeStory.Phase.STOP, 60.0)
 	bot.log_("fog %.2f, sees %.0f m, bike flat: %s" % [s.fog.level, RoadFog.sight_at(s.fog.level), s.thorns.bikes_here().map(func(b: Vehicle) -> bool: return b.tyres.is_flat())])
 	bot.shot("stopped")
+
+
+## At the bus stop: the lamp of the bike goes out when he asks for it, and on again when he shouts.
+func _kill_the_light(s: SteppeStory) -> void:
+	await bot.wait_for(func() -> bool: return is_instance_valid(s) and s.events.state >= RoadEvents.State.ASKED, 180.0, "the bus stop")
+	bot.shot("bus_stop_asked")
+	await bot.wait(4.0)
+	await bot.tap(&"headlights")
+	bot.log_("DARK lamp lit %s, state %s" % [bot.player().vehicle.lamp.is_lit, RoadEvents.State.keys()[s.events.state]])
+	var dead: int = 0
+	while is_instance_valid(s) and s.events.state <= RoadEvents.State.DARK:
+		await bot.wait(0.2)
+		if s.lamps.out.size() > dead:
+			dead = s.lamps.out.size()
+			bot.log_("DARK %.1f: %d lamps dead, hush %.1f, sees %.0f m" % [s.events.clock, dead, s.events.hush, RoadFog.sight_at(s.fog.level * (1.0 - s.fog.cleared))])
+	bot.shot("bus_stop_after")
+	await bot.tap(&"headlights")
+	while is_instance_valid(s) and s.phase == SteppeStory.Phase.RIDE:
+		await bot.wait(0.2)
+		if s.lamps.out.size() > dead:
+			dead = s.lamps.out.size()
+			var last: float = s.lamps.posts[s.lamps.out.keys()[-1]].global_position.x
+			bot.log_("DARK the lamp at %.0f, %.0f m from me" % [last, last - bot.player().global_position.x])
 
 
 ## How far his wheels are from the ground on the whole ride.
