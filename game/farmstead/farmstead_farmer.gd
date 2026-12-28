@@ -7,6 +7,8 @@ extends FarmFarmer
 
 ## Host: he has listened before this place and heard nobody.
 signal visit_survived(spot: HideSpot)
+## Host: he had stopped and lifted his lantern at this one, and has let it be.
+signal near_miss(peer: int)
 
 ## Half as fast again as the farmer of the old chapters.
 const PACE: float = 1.5
@@ -78,15 +80,26 @@ const LOW_CLEARANCE_FROM: float = 0.55
 const ERRAND_AT: float = 0.7
 const ERRAND_LIMIT: float = 45.0
 const GAUNT_WHISTLE: float = 2.5
-## Before a hiding place: so near to where one steps out of it he stands; held up by a table so near, after a moment.
+## Before a hiding place: so near to where one steps out of it he stands; held up by a table he stands there, after a moment.
 const VISIT_AT: float = 0.4
-const VISIT_NEAR: float = 1.3
-const VISIT_SETTLES: float = 0.7
+const HELD_UP_SPEED: float = 0.6
+const VISIT_SETTLES: float = 0.4
 const SETTLES: float = 2.5
 ## A place he looks at while searching lies this near to where one steps out of a hiding place.
 const PLACE_NEAR: float = 1.9
 ## He does not come back to a place he has just listened at for so long, and goes at least so far from it.
 const LETS_BE_SECONDS: float = 60.0
+## What he may be at when something catches his eye.
+const WONDERS: Array[State] = [State.PATROL, State.ALERT, State.INVESTIGATE, State.SEARCH]
+## A noise from the one he is looking at says so much (a share of the meter); a near miss frightens by so much.
+const GIVEN_AWAY: float = 0.35
+const MISS_FRIGHT: float = 6.0
+const NEARLY_BENDS: float = 0.25
+const CREEP_SPEED: float = 0.9
+const CREEPS: float = 1.5
+## Crouched in the dark one is seen from this share of the usual distance.
+const CROUCHED_SHARE: float = 0.5
+const SHOULDERS_AFTER: float = 0.25
 const LEAVES_PLACE: float = 18.0
 ## A place this much higher or lower is on another floor.
 const FLOOR_APART: float = 0.9
@@ -135,8 +148,21 @@ var _errand_limit: float = 0.0
 ## Host: he stands at a hiding place, or is on his way to it. What all of them see of it is `visit_show`.
 var visit: HideVisit
 var visit_show: VisitShow
+## Host: what he has made out of somebody before he hunts. The step and whom it is about, on every peer.
+var wary: FarmerWary = FarmerWary.new()
+var wary_level: int = FarmerWary.CALM
+var wary_peer: int = 0
+var nerves: FarmerNerves
 ## What his body does besides walking.
 var pose: FarmerPose = FarmerPose.new()
+## Where he heard something: his head turns there at once (every peer), his shoulders a moment later.
+var _heard_at: Vector3 = Vector3.INF
+## Host: how fast each player moves, where they were, and until when he takes one for a post or a bush.
+var _speeds: Dictionary[int, float] = {}
+var _places_of: Dictionary[int, Vector3] = {}
+var _trusts_until: Dictionary[int, float] = {}
+var _crept: float = 0.0
+var _alert_for: float = 0.0
 ## Host: the hiding places he has let be, and when: he does not come back to them at once.
 var _let_be: Dictionary[HideSpot, float] = {}
 
@@ -156,6 +182,12 @@ func _ready() -> void:
 	visit_show.name = "Visit"
 	visit_show.farmer = self
 	add_child(visit_show)
+	nerves = FarmerNerves.new()
+	nerves.name = "Nerves"
+	nerves.farmer = self
+	add_child(nerves)
+	wary.changed.connect(func(level: int, peer: int) -> void: _apply_wary.rpc(level, peer))
+	wary.missed.connect(_on_missed)
 	FarmerWords.create(self)
 	_agent.path_desired_distance = WAY_POINT_REACH
 	# The way lies up to 0.6 m over the ground beside a sill; with less he would stand under such a point for ever.
@@ -201,6 +233,8 @@ func activate(at: Vector3) -> void:
 	_last_stand = Vector3.INF
 	_deaf_until = 0.0
 	_let_be.clear()
+	_trusts_until.clear()
+	wary.reset()
 	drop_errand()
 	super.activate(at)
 
@@ -344,7 +378,10 @@ func _pose_body(delta: float) -> void:
 		pose.drop()
 		return
 	pose.begin()
-	visit_show.wish(pose)
+	if visit_show.is_on():
+		visit_show.wish(pose)
+	else:
+		_wish_to_see(pose)
 	if pose.ease(delta):
 		pose.put_on(self)
 
@@ -429,8 +466,10 @@ static func _is_door(body: Node) -> bool:
 func _stares_at() -> Vector3:
 	if carry != null and carry.is_choking():
 		return carry.choke.gaze()
-	if not is_hunting() or (carry != null and carry.is_on()):
+	if carry != null and carry.is_on():
 		return Vector3.INF
+	if not is_hunting():
+		return _wonders_at()
 	var prey: Player = null
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
 		var player: Player = node as Player
@@ -518,19 +557,26 @@ func _on_noise(at: Vector3, radius: float, kind: int, source_peer: int) -> void:
 		if radius >= min_noise_radius and _flat_distance(at) <= HideVisit.HEARS_WITHIN:
 			visit.hear()
 		return
+	var reaches_him: bool = global_position.distance_to(at) <= radius * HEARING
+	if reaches_him and wary.level >= FarmerWary.NOTICED and wary.peer == source_peer and _meters.has(source_peer):
+		_meters[source_peer] = minf(_meters[source_peer] + GIVEN_AWAY, 1.0)
+		_trusts_until.erase(source_peer)
 	super._on_noise(at, radius, kind, source_peer)
 
 
-## At once when near, and still soon at the edge of what he sees.
+## At once when near; across the yard he needs time to make somebody out (`FarmerWary`).
 func sight_rate(distance: float) -> float:
-	return lerpf(2.4, 0.9, clampf((distance - CLOSE_SIGHT) / maxf(sight_dark - CLOSE_SIGHT, 1.0), 0.0, 1.0))
+	return FarmerWary.rate(distance, sight_dark)
 
 
 ## From his own height he looks over what hides somebody from a man, and under it as well.
 func _has_line_of_sight(player: Player) -> bool:
 	# Somebody behind him is only felt, and not if they creep.
 	var to: Vector3 = ((player.global_position - global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
-	if (-global_basis.z).dot(to) < cos(sight_half_angle) and (player.get_node(^"%Stance") as Stance).is_crouched:
+	var crouched: bool = (player.get_node(^"%Stance") as Stance).is_crouched
+	if (-global_basis.z).dot(to) < cos(sight_half_angle) and crouched:
+		return false
+	if crouched and _flat_distance(player.global_position) > sight_dark * CROUCHED_SHARE and not _is_lit(player):
 		return false
 	if super._has_line_of_sight(player):
 		return true
@@ -540,6 +586,108 @@ func _has_line_of_sight(player: Player) -> bool:
 		to_global(rig().face()), player.global_position + Vector3.UP * sight_heights(player)[0], 1, [get_rid()]
 	)
 	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+## In the light of a lamp or of their own torch.
+func _is_lit(player: Player) -> bool:
+	return (player.get_node(^"%Flashlight") as Flashlight).is_on or LitArea.any_contains(get_tree(), player.global_position + Vector3.UP)
+
+
+# ---- before he is sure (`FarmerWary`) ----------------------------------------------------------------------------
+
+## Whoever does not stir in the dark he never quite makes out, and whom he has let be he does not look at again.
+func _update_sight(candidates: Array[Dictionary], delta: float) -> void:
+	var shows: Dictionary[int, bool] = {}
+	for one: Dictionary in candidates:
+		var peer: int = int(one["id"])
+		shows[peer] = FarmerWary.stands_out(float(one["distance"]), float(one["in_light"]) > 0.0, _speed_of(peer, delta))
+		if shows[peer]:
+			continue
+		if _trusts_until.get(peer, 0.0) > _clock:
+			one["visible"] = 0.0
+		elif _meters.has(peer):
+			_meters[peer] = minf(_meters[peer], FarmerWary.STILL_MOST)
+	super._update_sight(candidates, delta)
+	if state in WONDERS:
+		wary.tick(delta, _meters, func(peer: int) -> bool: return shows.get(peer, false))
+	else:
+		wary.reset()
+
+
+func _speed_of(peer: int, delta: float) -> float:
+	var player: Player = _player_of(peer)
+	var moved: float = player.global_position.distance_to(_places_of.get(peer, player.global_position)) / maxf(delta, 0.001)
+	_places_of[peer] = player.global_position
+	_speeds[peer] = lerpf(_speeds.get(peer, 0.0), moved, 1.0 - exp(-8.0 * delta))
+	return _speeds[peer]
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_wary(level: int, peer: int) -> void:
+	var before: int = wary_level
+	wary_level = clampi(level, FarmerWary.CALM, FarmerWary.NEARLY)
+	wary_peer = peer
+	_crept = 0.0 if wary_level < FarmerWary.NEARLY else _crept
+	throat.wary(before, wary_level)
+
+
+func _on_missed(peer: int) -> void:
+	_meters.erase(peer)
+	_trusts_until[peer] = _clock + FarmerWary.TRUSTS
+	near_miss.emit(peer)
+	if StressDirector.current != null:
+		StressDirector.current.add_stress(peer, MISS_FRIGHT)
+	if peer == multiplayer.get_unique_id() or multiplayer.get_peers().has(peer):
+		_apply_relief.rpc_id(peer)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_relief() -> void:
+	nerves.relieve()
+
+
+## Every peer: his lantern is up and his eyes are on this one.
+func stares_at(player: Player) -> bool:
+	return wary_level >= FarmerWary.NOTICED and is_active and player.get_multiplayer_authority() == wary_peer
+
+
+## His tune is broken off: he looks or listens.
+func is_hushed() -> bool:
+	return wary_level > FarmerWary.CALM or state == State.ALERT or visit_show.is_hushed()
+
+
+## Every peer: the one he has half made out, or where he heard something, or INF.
+func _wonders_at() -> Vector3:
+	if wary_level > FarmerWary.CALM:
+		var player: Player = _player_of(wary_peer)
+		return player.global_position + Vector3.UP * 1.2 if player != null else Vector3.INF
+	return _heard_at if state == State.ALERT else Vector3.INF
+
+
+func _wish_to_see(wanted: FarmerPose) -> void:
+	if wary_level >= FarmerWary.NOTICED:
+		wanted.wants_light = 1.0
+	if wary_level >= FarmerWary.NEARLY:
+		wanted.wants_bend = NEARLY_BENDS
+
+
+## Host: he has stopped and looks; nearly sure he comes a step or two nearer.
+func _stare(delta: float) -> void:
+	velocity.x = 0.0
+	velocity.z = 0.0
+	var player: Player = _player_of(wary.peer)
+	if player == null:
+		return
+	_face((player.global_position - global_position) * Vector3(1.0, 0.0, 1.0), delta, TURN_WALKING)
+	if wary.level >= FarmerWary.NEARLY and _crept < CREEPS:
+		_crept += CREEP_SPEED * delta
+		velocity.x = -global_basis.z.x * CREEP_SPEED
+		velocity.z = -global_basis.z.z * CREEP_SPEED
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_heard(at: Vector3) -> void:
+	_heard_at = at
 
 
 func _candidates() -> Array[Dictionary]:
@@ -602,6 +750,9 @@ func _enter(next: State, seconds: float) -> void:
 		_looking_for = LOOK_SECONDS
 	if next != State.PATROL:
 		drop_errand()
+	if next == State.ALERT:
+		_alert_for = 0.0
+		_apply_heard.rpc(_goal + Vector3.UP * 1.2)
 	if next == State.CHECK_SPOT:
 		_set_out_for_a_visit()
 	elif visit != null:
@@ -715,6 +866,9 @@ func _think(candidates: Array[Dictionary], delta: float) -> void:
 	if is_instance_valid(quarry) and state not in [State.HOLD, State.STUNNED, State.FLEE]:
 		_hunt_quarry(delta)
 		return
+	if wary.level >= FarmerWary.NOTICED and state in WONDERS and not _last_stand.is_finite():
+		_stare(delta)
+		return
 	if state == State.PATROL and _errand.is_finite():
 		_run_errand(delta)
 		return
@@ -723,6 +877,10 @@ func _think(candidates: Array[Dictionary], delta: float) -> void:
 		return
 	if state != State.SEARCH:
 		super._think(candidates, delta)
+		if state == State.ALERT:
+			_alert_for += delta
+			if _alert_for >= SHOULDERS_AFTER:
+				_face((_goal - global_position) * Vector3(1.0, 0.0, 1.0), delta, TURN_WALKING)
 		return
 	_timer -= delta
 	velocity.x = 0.0
@@ -895,9 +1053,9 @@ func _feet_for(place: HideSpot, stand: Vector3) -> Vector3:
 	return visit_show.face_place() + out * ahead
 
 
-## A table or a wall is where he would stand: near enough is near enough after a moment.
+## A table or a wall is where he would stand: as near as he gets with his arms' length to spare is near enough.
 func _is_held_up_before(stand: Vector3, delta: float) -> bool:
-	if _flat_distance(stand) > VISIT_NEAR:
+	if _flat_distance(stand) > ARMS or _ground_speed > HELD_UP_SPEED:
 		_stand_for = 0.0
 		return false
 	_stand_for += delta

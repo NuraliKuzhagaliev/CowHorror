@@ -43,6 +43,9 @@ const FLING_NEAR: Vector2 = Vector2(40.0, 4.0)
 const BOARD_NEAR: Vector2 = Vector2(16.0, -1.0)
 const SILENT_DB: float = -60.0
 const LUNGS_FADE: float = 90.0
+## He whistles on so long after he had stopped for somebody, and after a mere turn of the head (seconds).
+const TUNE_AGAIN: Vector2 = Vector2(4.0, 7.0)
+const TUNE_SOON: float = 2.5
 ## Sound -> how many takes of it there are (files are <sound>_1 ... <sound>_N, tools/farmer/make_him_sounds.py).
 const TAKES: Dictionary[String, int] = {
 	"breath_out": 3, "breath_stop": 2, "hand_wood": 2, "door_fling": 1, "board_creak": 3, "sniffing": 2, "grunt_low": 2,
@@ -118,7 +121,7 @@ func _process(delta: float) -> void:
 			_throat_in = randf_range(PANT_EVERY.x, PANT_EVERY.y)
 			_say("grunt" if randf() < 0.7 else "chuckle", TALK)
 		return
-	if _state not in [Zorka.State.PATROL, Zorka.State.SEARCH, Zorka.State.INVESTIGATE]:
+	if _state not in [Zorka.State.PATROL, Zorka.State.SEARCH, Zorka.State.INVESTIGATE] or farmer.wary_level > FarmerWary.CALM:
 		return
 	if _state == Zorka.State.PATROL and _tune_in <= 0.0 and not _mouth.playing and not farmer.is_crawling():
 		_tune_in = farmer.hum_every * (FarmsteadFarmer.GAUNT_WHISTLE if farmer.is_gaunt else 1.0) + _length(_tune)
@@ -131,15 +134,12 @@ func _process(delta: float) -> void:
 
 
 func _on_state(before: Zorka.State, now: Zorka.State) -> void:
-	if now != Zorka.State.PATROL and _tune.playing:
-		# In the middle of the tune.
-		create_tween().tween_property(_tune, "volume_db", -60.0, 0.06)
-		get_tree().create_timer(0.08).timeout.connect(_tune.stop)
-		heard.append("silence")
+	if now != Zorka.State.PATROL:
+		_break_off()
 	var hunted: bool = before in [Zorka.State.CHASE, Zorka.State.WINDUP, Zorka.State.CHARGE, Zorka.State.RECOVER, Zorka.State.HOLD]
 	match now:
 		Zorka.State.ALERT:
-			_say("sniff", TALK)
+			_say("sniffing", TALK)
 			_throat_in = MURMUR_EVERY.x
 		Zorka.State.CHASE, Zorka.State.WINDUP:
 			if not hunted:
@@ -162,6 +162,35 @@ func scream() -> void:
 	_say("roar_1", SCREAM)
 	_mouth.pitch_scale = 1.15
 	_throat_in = 2.2
+
+
+## Every peer: he has made something out, or has let it be again (`FarmerWary`).
+func wary(before: int, now: int) -> void:
+	if now > FarmerWary.CALM:
+		if _break_off() and now < FarmerWary.NOTICED:
+			# The breath he would have whistled with.
+			_say("breath_stop", TALK)
+		if now == FarmerWary.NOTICED and before < FarmerWary.NOTICED:
+			_say("sniffing", TALK)
+		return
+	_throat_in = MURMUR_EVERY.x
+	if before >= FarmerWary.NOTICED and not farmer.is_hunting():
+		_say("grunt_low", TALK)
+	_tune_in = randf_range(TUNE_AGAIN.x, TUNE_AGAIN.y) if before >= FarmerWary.NOTICED else TUNE_SOON
+
+
+func is_whistling() -> bool:
+	return _tune.playing
+
+
+## In the middle of the tune. False when he was not whistling.
+func _break_off() -> bool:
+	if not _tune.playing:
+		return false
+	create_tween().tween_property(_tune, "volume_db", -60.0, 0.06)
+	get_tree().create_timer(0.08).timeout.connect(_tune.stop)
+	heard.append("silence")
+	return true
 
 
 ## Every peer: he does something else at a hiding place (`VisitShow`).

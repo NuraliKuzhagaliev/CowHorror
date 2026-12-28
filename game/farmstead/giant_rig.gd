@@ -20,6 +20,8 @@ const HAT: float = 0.2
 const LANTERN_DROP: float = 0.26
 ## The lantern's light; held up to a face it shines brighter.
 const LIGHT: float = 2.0
+## How far it reaches (metres), hanging and held up.
+const LIGHT_REACH: Vector2 = Vector2(11.0, 17.0)
 ## So far to each side his head turns (radians).
 const HEAD_TURN: float = 1.1
 
@@ -199,7 +201,9 @@ func _process(_delta: float) -> void:
 	# It hangs from the hand and swings with the steps.
 	var beat: float = TAU * stride.phase
 	var swing: float = clampf(stride.speed / 3.0, 0.0, 1.0) * 0.4
-	(lantern.get_node(^"Light") as Light3D).light_energy = lantern_light * lerpf(1.0, 1.9, stride.show_light)
+	var light: OmniLight3D = lantern.get_node(^"Light") as OmniLight3D
+	light.light_energy = lantern_light * lerpf(1.0, 1.9, stride.show_light)
+	light.omni_range = lerpf(LIGHT_REACH.x, LIGHT_REACH.y, stride.show_light)
 	var hang: Basis = Basis(Vector3.RIGHT, sin(beat * 2.0) * swing) * Basis(Vector3.BACK, cos(beat) * swing * 0.6)
 	lantern.transform = Transform3D(hang, hand(GiantStride.RIGHT) + hang * Vector3.DOWN * LANTERN_DROP)
 

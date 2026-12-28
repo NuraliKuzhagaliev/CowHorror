@@ -418,6 +418,10 @@ func _prowl(delta: float, team: Array[Player]) -> void:
 	if stage.is_there() or _prey != null:
 		cow.voice.ghost = Vector3.INF
 		return
+	# When his tune breaks off she stands still in the corn, and so does her bell.
+	if farmer.is_active and farmer.is_hushed():
+		cow.voice.ghost = Vector3.INF
+		return
 	var ring: Rect2 = FarmsteadRules.WARNING.grow(PROWL_OUT)
 	_prowl_look -= delta
 	if _prowl_look <= 0.0:

@@ -1,7 +1,7 @@
 class_name VisitShow
 extends Node
 ## Every peer: what is seen and heard of the farmer at a hiding place (`HideVisit`, which only the host has), and what the
-## one in there feels: the own breath that he may hear, the heart that grows loud over a held one, the dark at the edges.
+## one in there feels of it (`FarmerNerves` lets them have it).
 
 ## How often the others are told how sure he is (seconds).
 const DOUBT_EVERY: float = 0.2
@@ -35,11 +35,7 @@ const DOOR_GIVES: float = 0.05
 const STRAIN_THERE: float = 0.1
 const STRAIN_SURE: float = 0.1
 const STRAIN_HELD: float = 0.15
-const STRAIN_RATE: float = 0.35
-## Beats a minute and loudness (dB) of the own heart: he is there; the breath held for as long as it goes.
-const HEART: AudioStream = preload("res://assets/audio/sfx/heart_close.wav")
-const BEAT: Vector2 = Vector2(82.0, 148.0)
-const HEART_DB: Vector2 = Vector2(-20.0, -3.0)
+## With the breath held for so long the heart cannot beat any louder (seconds).
 const HELD_FULL: float = 4.0
 
 var farmer: FarmsteadFarmer
@@ -51,23 +47,11 @@ var clock: float = 0.0
 
 var _seconds: float = 0.0
 var _send_in: float = 0.0
-var _heart: AudioStreamPlayer
-var _beat_in: float = 0.0
 var _held_for: float = 0.0
-var _feels: Player
 
 
 func _ready() -> void:
-	_heart = AudioStreamPlayer.new()
-	_heart.name = "Heart"
-	_heart.stream = HEART
-	_heart.bus = Settings.BUS_SFX
-	add_child(_heart)
 	multiplayer.peer_connected.connect(_send_state)
-
-
-func _exit_tree() -> void:
-	_stop_feeling()
 
 
 func is_on() -> bool:
@@ -115,8 +99,8 @@ func _apply_step(next: int, seconds: float, path: NodePath) -> void:
 	if step != HideVisit.Step.HAND:
 		_nudge(0.0)
 	farmer.throat.visit(step, spot, _is_behind_doors())
-	if step == HideVisit.Step.OPEN and _own() != null:
-		_own().shake(0.55)
+	if step == HideVisit.Step.OPEN:
+		_shake_whoever_is_in_there()
 
 
 @rpc("authority", "call_local", "unreliable_ordered")
@@ -210,6 +194,12 @@ func hand_place() -> Vector3:
 	return Vector3(at.x, high, at.z)
 
 
+func _shake_whoever_is_in_there() -> void:
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		if node.is_multiplayer_authority() and spot.occupants.has(node.get_multiplayer_authority()):
+			(node as Player).shake(0.55)
+
+
 func _is_behind_doors() -> bool:
 	var furniture: Openables = farmer.furniture()
 	return furniture != null and furniture.is_shelter(spot)
@@ -221,67 +211,24 @@ func _nudge(share: float) -> void:
 		furniture.nudge(spot, share)
 
 
-# ---- what the one in there feels -------------------------------------------------------------------------------------
+# ---- what the one in there feels (`FarmerNerves`) --------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
 	clock += delta
 
 
-func _process(delta: float) -> void:
-	var player: Player = _own()
-	if player == null or player.is_dead or (step == HideVisit.Step.COME and not _is_close(player)):
-		_stop_feeling()
-		return
-	_feels = player
-	_shade(true)
+## Whether this is the one he listens for, now that he is there.
+func is_felt_by(player: Player) -> bool:
+	if not is_on() or not spot.occupants.has(player.get_multiplayer_authority()):
+		_held_for = 0.0
+		return false
+	return step != HideVisit.Step.COME or farmer.global_position.distance_to(player.global_position) <= FEEL_WITHIN
+
+
+## The dark at the edges of their view (x) and the fear in their heart (y, 0 to 1), a frame later.
+func strain_of(player: Player, delta: float) -> Vector2:
 	var held: bool = player.hiding.holding_breath
 	_held_for = _held_for + delta if held else maxf(_held_for - delta * 2.0, 0.0)
-	player.hiding.is_listened_to = true
-	player.hiding.doubt = doubt
-	var wanted: float = STRAIN_THERE + STRAIN_SURE * doubt + (STRAIN_HELD if held else 0.0)
-	player.hiding.strain = move_toward(player.hiding.strain, wanted, STRAIN_RATE * delta)
-	_beat(delta, clampf(maxf(_held_for / HELD_FULL, doubt * 0.8), 0.0, 1.0))
-
-
-func _beat(delta: float, fear: float) -> void:
-	_beat_in -= delta
-	if _beat_in > 0.0:
-		return
-	_beat_in = 60.0 / lerpf(BEAT.x, BEAT.y, fear)
-	_heart.volume_db = lerpf(HEART_DB.x, HEART_DB.y, fear)
-	_heart.pitch_scale = lerpf(0.94, 1.12, fear)
-	_heart.play()
-
-
-func _stop_feeling() -> void:
-	if is_instance_valid(_feels):
-		_shade(false)
-		_feels.hiding.strain = 0.0
-		_feels.hiding.is_listened_to = false
-		_feels.hiding.doubt = 0.0
-	_feels = null
-	_held_for = 0.0
-	_beat_in = 0.0
-
-
-func _is_close(player: Player) -> bool:
-	return farmer.global_position.distance_to(player.global_position) <= FEEL_WITHIN
-
-
-## The one in there sees his lantern only through the gap: for them alone it throws shadows.
-func _shade(on: bool) -> void:
-	var light: Light3D = farmer.rig().lantern.get_node_or_null(^"Light") as Light3D if farmer.rig().lantern != null else null
-	if light != null and light.shadow_enabled != on:
-		light.shadow_enabled = on
-
-
-## This peer's own player, if it is they who sit in there.
-func _own() -> Player:
-	if not is_on():
-		return null
-	for peer: int in spot.occupants:
-		if peer == multiplayer.get_unique_id():
-			for node: Node in get_tree().get_nodes_in_group(&"players"):
-				if node.get_multiplayer_authority() == peer:
-					return node as Player
-	return null
+	return Vector2(
+		STRAIN_THERE + STRAIN_SURE * doubt + (STRAIN_HELD if held else 0.0), clampf(maxf(_held_for / HELD_FULL, doubt * 0.8), 0.0, 1.0)
+	)

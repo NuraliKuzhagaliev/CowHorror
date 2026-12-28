@@ -134,8 +134,8 @@ func _process(delta: float) -> void:
 	_update_screen(throb)
 	_update_camera(player)
 	_update_bar(director != null and director.own_active and player != null and not player.is_dead, throb, director != null and director.own_shielded)
-	# Before a hiding place the heart is beaten elsewhere (`VisitShow`).
-	if player == null or not player.hiding.is_listened_to:
+	# While the farmer looks at them the heart is beaten elsewhere (`FarmerNerves`).
+	if player == null or player.hiding.strain <= 0.0:
 		_update_heart(throb)
 
 

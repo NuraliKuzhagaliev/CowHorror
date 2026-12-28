@@ -62,6 +62,11 @@ static func voice_of(character: int) -> String:
 	return "female" if GIRLS.has(character) else "male"
 
 
+## A fright is over: what was held in goes out.
+func let_out() -> void:
+	_held_out = LETS_OUT
+
+
 func _process(delta: float) -> void:
 	if hiding.holding_breath:
 		_stop_all()
