@@ -7,6 +7,8 @@ const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 const CELL: Vector2i = Vector2i(384, 216)
 const PAIRS: int = 8
+## The side of the bedroom door one stands on: 1 before its +Z.
+const EASED_FROM: float = 1.0
 
 var _level: Node3D
 var _player: Player
@@ -104,6 +106,19 @@ func _stage(called: String) -> Array:
 			await _wait(240)
 			print("SEATS ", truck.occupants, " key ", truck.body.key_place(), " me ", _player.global_position)
 			return [_player.global_position, truck.body.get(&"_key"), 1.7, 3.2]
+	if called == "ease":
+		# The bedroom door, held down for two seconds, and he stands behind it with his back to it.
+		var door: Door = _level.find_child("BedroomDoor", true, false) as Door
+		var grip: DoorHandle = door.find_child("HandleFront" if EASED_FROM > 0.0 else "HandleBack", true, false) as DoorHandle
+		var out: Vector3 = grip.global_basis.z.normalized()
+		var behind: Vector3 = door.global_transform * Vector3(0.75, 0.0, 0.0) - out * 2.2
+		var him: FarmsteadFarmer = _level.hunters.farmer as FarmsteadFarmer
+		him.activate(Vector3(behind.x, _floor_under(behind + Vector3.UP), behind.z))
+		him.set_physics_process(false)
+		him.rotation.y = atan2(out.x, out.z)
+		var stand: Vector3 = door.global_transform * Vector3(0.62, 0.0, 0.0) + out * 0.8
+		print("DOOR cries at ", rad_to_deg(door.easing.cry_at()), " he is at ", him.global_position, " free ", door.easing.is_held())
+		return [Vector3(stand.x, _floor_under(stand + Vector3.UP), stand.z), grip, 1.9, 2.4]
 	if called.begins_with("hide_"):
 		var spot: HideSpot = _level.get_node(NodePath(called.to_pascal_case())) as HideSpot
 		return [spot.exit_position(), spot, 0.0, 1.5]

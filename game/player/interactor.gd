@@ -29,6 +29,13 @@ const OFF_THE_WALL: float = 0.35
 ## While the use button is held, everybody hears this often that the hand is still at it (seconds).
 const WORK_EVERY: float = 0.4
 
+## What can be eased (an old door) is swung when the button is let go before this, and comes slowly from the moment the
+## hand is there; the feet go along at this share of their pace. The pad trembles this much when the door does.
+const TAPPED_WITHIN: float = 0.3
+const DOOR_PACE: float = 0.3
+const TREMBLE_PAD: float = 0.3
+const TREMBLE_EVERY: float = 0.1
+
 @export var player: Player
 
 var focus: Interactable
@@ -52,6 +59,11 @@ var _bends_for: float = 0.0
 var _last_eyes: float = 0.0
 var _still_for: float = 0.0
 var _work_clock: float = 0.0
+## A door under the hand since the button went down, for so long, and what the hand does with it now (DoorEase.Way).
+var _door_use: Interactable
+var _door_grip: DoorHandle
+var _door_for: float = 0.0
+var _door_way: int = DoorEase.Way.LET_GO
 var _shown_progress: float = 0.0
 var _lit: Node3D
 var _glow: StandardMaterial3D = _make_glow()
@@ -67,6 +79,8 @@ func _physics_process(delta: float) -> void:
 		or NotebookPanel.blocks_interaction() or (player.inspect != null and player.inspect.blocks_interaction())
 	)
 	var found: Interactable = null if blocked else _find_interactable()
+	if _door_use != null or player.door_pace < 1.0:
+		found = _work_the_door(found, blocked, delta)
 	if found != _holding and not blocked and is_instance_valid(_holding) and _aside_for < LOOK_ASIDE and Input.is_action_pressed(&"interact"):
 		_aside_for += delta
 		found = _holding
@@ -74,8 +88,10 @@ func _physics_process(delta: float) -> void:
 		_aside_for = 0.0
 	focus = found
 	_go_down_to_it(delta)
-	_highlight(_glowing(focus))
-	var key: String = focus.prompt_key if focus != null else ""
+	# With the hand on a door the eyes are for what is behind it.
+	var is_shown: bool = focus != null and _door_way == DoorEase.Way.LET_GO
+	_highlight(_glowing(focus if is_shown else null))
+	var key: String = focus.prompt_key if is_shown else ""
 	if key != _prompt_key:
 		_prompt_key = key
 		prompt_changed.emit(key)
@@ -89,8 +105,11 @@ func _physics_process(delta: float) -> void:
 	if focus == null:
 		return
 	if focus.kind == Interactable.Kind.TAP:
-		if Input.is_action_just_pressed(&"interact"):
-			_use(focus)
+		if Input.is_action_just_pressed(&"interact") and focus != _door_use:
+			if focus.eases:
+				_take_the_handle(focus)
+			else:
+				_use(focus)
 		return
 	var is_pressed: bool = Input.is_action_pressed(&"interact")
 	_is_refused = _is_refused and is_pressed
@@ -141,15 +160,89 @@ func bend_to(place: Vector3, seconds: float) -> void:
 	_bends_for = seconds
 
 
+## The hand goes to the door at once; what it does there is told by how long the button stays down.
+func _take_the_handle(target: Interactable) -> void:
+	_door_use = target
+	_door_for = 0.0
+	_door_way = DoorEase.Way.LET_GO
+	_work_clock = 0.0
+	var place: Vector3 = _place_of(target)
+	_door_grip = DoorHandle.nearest(get_tree(), place, player.global_position)
+	(player.get_node(^"Sync") as PlayerSync).gesture(gesture_of(target), place)
+
+
+## Let go soon it swings. Kept down it comes a finger at a time, for as long as the button is held and wherever the eyes
+## are meanwhile: at the crack. Returns what the hand is at.
+func _work_the_door(found: Interactable, blocked: bool, delta: float) -> Interactable:
+	if not is_instance_valid(_door_use) or blocked:
+		_leave_the_door()
+		return found
+	var target: Interactable = _door_use
+	var is_down: bool = Input.is_action_pressed(&"interact")
+	_door_for += delta
+	if not is_down:
+		_leave_the_door()
+		if _door_for < TAPPED_WITHIN:
+			DoorEase.tell(player, target)
+			_ask(target, _door_for)
+		return found
+	if _door_for < Door.HAND_SECONDS:
+		return target
+	var feet: float = Input.get_axis(&"move_forward", &"move_back")
+	var way: int = DoorEase.Way.DRAW if feet > 0.5 else (DoorEase.Way.PUSH if feet < -0.5 else DoorEase.Way.ON)
+	# Drawing it to oneself one stands; pushing it one goes along.
+	player.door_pace = 0.0 if way == DoorEase.Way.DRAW else DOOR_PACE
+	if way != _door_way:
+		_door_way = way
+		_set_ease(target, way)
+	_work_clock -= delta
+	if _work_clock <= 0.0:
+		_work_clock = TREMBLE_EVERY if target.trembles else WORK_EVERY
+		if is_instance_valid(_door_grip):
+			(player.get_node(^"Sync") as PlayerSync).gesture(&"work", _door_grip.global_position)
+		if target.trembles:
+			HandFeel.rumble(player, TREMBLE_PAD, 0.0, TREMBLE_EVERY * 1.3)
+			DoorEase.tell(player, target)
+	return target
+
+
+func _leave_the_door() -> void:
+	if _door_way != DoorEase.Way.LET_GO and is_instance_valid(_door_use):
+		_set_ease(_door_use, DoorEase.Way.LET_GO)
+	_door_way = DoorEase.Way.LET_GO
+	_door_use = null
+	_door_grip = null
+	player.door_pace = 1.0
+
+
+func _set_ease(target: Interactable, way: int) -> void:
+	if multiplayer.is_server():
+		target.ease_by(player, way)
+	else:
+		_request_ease.rpc_id(1, target.get_path(), way)
+
+
 func _use(target: Interactable) -> void:
 	(player.get_node(^"Sync") as PlayerSync).gesture(gesture_of(target), _place_of(target))
 	var item: WorldItem = target.get_parent() as WorldItem
 	if item != null and not item.data.is_lore and player.inspect != null:
 		player.inspect.expect(item)
+	_ask(target)
+
+
+## `waited`: how long the hand has been on its way to it already (seconds).
+func _ask(target: Interactable, waited: float = 0.0) -> void:
 	if target.is_local or multiplayer.is_server():
-		target.interact(player)
+		_interact_with(target, waited)
 	else:
-		_request_interact.rpc_id(1, target.get_path())
+		_request_interact.rpc_id(1, target.get_path(), waited)
+
+
+func _interact_with(target: Interactable, waited: float) -> void:
+	target.head_start = clampf(waited, 0.0, 1.0) if is_finite(waited) else 0.0
+	target.interact(player)
+	if is_instance_valid(target):
+		target.head_start = 0.0
 
 
 ## Where the hand goes for it (world).
@@ -184,7 +277,7 @@ func _middle_of(target: Interactable) -> Vector3:
 
 ## The own hand is at something that is done with the breath held.
 func holds_breath() -> bool:
-	return is_instance_valid(_holding) and _holding.is_breathless
+	return (is_instance_valid(_holding) and _holding.is_breathless) or _door_way != DoorEase.Way.LET_GO
 
 
 ## Host: this player cannot do what they hold the key for: the hand comes back.
@@ -265,9 +358,22 @@ func _request_hold(path: NodePath, is_holding: bool) -> void:
 		target.set_holding(player, is_holding)
 
 
+## Host: a guest's hand on a door. Letting go always counts, like with a hold.
+@rpc("any_peer", "call_remote", "reliable")
+func _request_ease(path: NodePath, way: int) -> void:
+	var sender: int = multiplayer.get_remote_sender_id()
+	if not multiplayer.is_server() or sender != player.get_multiplayer_authority() or way < DoorEase.Way.LET_GO or way > DoorEase.Way.DRAW:
+		return
+	if way != DoorEase.Way.LET_GO and (not accepts_request_from(sender) or _is_flooding()):
+		return
+	var target: Interactable = get_node_or_null(path) as Interactable
+	if target != null and not target.is_local:
+		target.ease_by(player, way)
+
+
 ## Host side. Never trusts the request (docs/TECH_ARCHITECTURE.md section 5.4).
 @rpc("any_peer", "call_remote", "reliable")
-func _request_interact(path: NodePath) -> void:
+func _request_interact(path: NodePath, waited: float = 0.0) -> void:
 	if not accepts_request_from(multiplayer.get_remote_sender_id()) or _is_flooding():
 		return
 	var target: Interactable = get_node_or_null(path) as Interactable
@@ -275,7 +381,7 @@ func _request_interact(path: NodePath) -> void:
 		return
 	var body: Node3D = target.get_parent() as Node3D
 	if _distance_to(body) <= MAX_REQUEST_DISTANCE:
-		target.interact(player)
+		_interact_with(target, waited)
 
 
 ## From the player's feet to a thing: to the nearest side of it.

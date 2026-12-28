@@ -97,6 +97,8 @@ var character: int = 0
 var input_locked: bool = false
 ## A scene holds the player where they stand: no step, no jump, nothing used, but they look round freely (BridgeIntro).
 var feet_locked: bool = false
+## A hand on a door that is eased open slows the feet to this share.
+var door_pace: float = 1.0
 ## Caught: a spectator now, without a body that others can see or bump into.
 var is_dead: bool = false
 ## The vehicle this player sits in, and the seat, or null. Only the owner's peer sets them.
@@ -722,6 +724,7 @@ func _target_velocity(input: Vector2) -> Vector3:
 		speed *= BikePush.PACE
 	elif pocket_light.is_reading:
 		speed *= READING_PACE
+	speed *= door_pace
 	return global_basis * local * speed * inventory.speed_factor() * _stamina.haste_factor()
 
 

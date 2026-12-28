@@ -3,7 +3,7 @@ extends Node3D
 ## A hinged door: E opens and closes it, sprinting into it slams it open.
 ## The node's origin is the hinge; the panel extends along +X.
 ## The host decides; every peer plays the same swing. A locked one gives a little under the hand and rattles, and says why
-## it stays shut; one that somebody stands behind bumps against them.
+## it stays shut; one that somebody stands behind bumps against them. An old wooden one can also be eased open (DoorEase).
 
 ## Every peer: it has been locked or opened.
 signal locked_changed(locked: bool)
@@ -13,6 +13,8 @@ enum Leaf { WOOD, GLASS, FRIDGE, CAGE }
 const OPEN_ANGLE: float = deg_to_rad(100.0)
 const OPEN_SECONDS: float = 0.5
 const SLAM_SECONDS: float = 0.15
+## The farmer who hunts nobody opens it like anybody would, only heavier.
+const CALM_SECONDS: float = 0.9
 ## A hand needs this long to take the handle before the door moves.
 const HAND_SECONDS: float = 0.16
 ## A door worked by hand: how long it swings, and how far it has come (shares) after the slow part, while the hand is on
@@ -45,6 +47,10 @@ const PLAYER_RADIUS: float = 0.3
 ## A slam request from further away than this is ignored.
 const MAX_SLAM_DISTANCE: float = 3.0
 
+## A leaf that a hand has left this far off its frame stands open; from here on wide enough for a body (radians).
+const AJAR_FROM: float = deg_to_rad(8.0)
+const WIDE_FROM: float = deg_to_rad(60.0)
+
 const GROUP: StringName = &"doors"
 
 @export var is_locked: bool = false
@@ -63,6 +69,10 @@ const GROUP: StringName = &"doors"
 @export_range(-1, 1) var swings_only: int = 0
 
 var is_open: bool = false
+## A hand has left it standing at a crack: too narrow for a body, and the next tap swings it the rest of the way.
+var is_ajar: bool = false
+## Null for what is only swung (glass, a fridge, a cage).
+var easing: DoorEase
 
 var _tween: Tween
 var _closed_angle: float = 0.0
@@ -80,6 +90,9 @@ func _ready() -> void:
 	if find_children("*", "DoorHandle", true, false).is_empty():
 		var half: float = ((get_node(^"Panel/CollisionShape3D") as CollisionShape3D).shape as BoxShape3D).size.z / 2.0
 		add_handles(Vector3(PANEL_LENGTH - HANDLE_IN, HANDLE_HEIGHT, 0.0), half, half)
+	if leaf == Leaf.WOOD and swings_only == 0:
+		easing = DoorEase.create(self, _interactable)
+		add_child(easing)
 	_update_prompt()
 	multiplayer.peer_connected.connect(_send_state)
 
@@ -100,14 +113,14 @@ func add_handles(at: Vector3, front: float, back: float) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if is_open or is_locked or swings_only != 0 or (_tween != null and _tween.is_running()):
+	if is_wide() or is_locked or swings_only != 0 or (_tween != null and _tween.is_running()):
 		return
 	for body: Node3D in _slam_zone.get_overlapping_bodies():
 		var player: Player = body as Player
 		# Each peer watches its own player, so a slam does not wait for the network.
 		if player == null or not player.is_multiplayer_authority():
 			continue
-		if player.is_sprinting and _is_running_at_door(player):
+		if player.is_sprinting and _gives_way_to(player) and _is_running_at_door(player):
 			if multiplayer.is_server():
 				_set_open(player, SLAM_SECONDS)
 			else:
@@ -116,14 +129,14 @@ func _physics_process(_delta: float) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _request_slam() -> void:
-	if not multiplayer.is_server() or is_open or is_locked:
+	if not multiplayer.is_server() or is_wide() or is_locked:
 		return
 	var sender: int = multiplayer.get_remote_sender_id()
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
 		var player: Player = node as Player
 		if player == null or player.get_multiplayer_authority() != sender:
 			continue
-		if may_slam(player):
+		if may_slam(player) and _gives_way_to(player):
 			_set_open(player, SLAM_SECONDS)
 
 
@@ -133,6 +146,41 @@ func may_slam(player: Player) -> bool:
 	if player.is_dead or not player.is_sprinting or player.vehicle != null or player.hiding.is_in_spot():
 		return false
 	return player.global_position.distance_to(_slam_zone.global_position) <= MAX_SLAM_DISTANCE
+
+
+## Open, and wide enough for a body.
+func is_wide() -> bool:
+	return is_open and not is_ajar
+
+
+## A leaf that stands at a crack towards somebody cannot be run open by them.
+func _gives_way_to(player: Player) -> bool:
+	return not is_ajar or signf(lean()) == side_of(player.global_position)
+
+
+## How far the leaf stands off its frame (radians, signed).
+func lean() -> float:
+	return angle_difference(_closed_angle, rotation.y)
+
+
+## The side of the shut door a place is on: 1 before its +Z, -1 before its -Z. Pushed from there it swings that way.
+func side_of(point: Vector3) -> float:
+	return 1.0 if _to_closed_space(point).z >= 0.0 else -1.0
+
+
+## Every peer: whatever swing goes on ends where it is.
+func halt() -> void:
+	if _tween != null:
+		_tween.kill()
+
+
+## Every peer: a hand has the leaf so far off its frame (DoorEase); `shake` is only seen.
+func hold_leaf(off: float, shake: float = 0.0) -> void:
+	_target_angle = _closed_angle + off
+	rotation.y = _target_angle + shake
+	is_open = absf(off) >= AJAR_FROM
+	is_ajar = is_open and absf(off) < WIDE_FROM
+	_update_prompt()
 
 
 func get_state() -> Dictionary:
@@ -169,20 +217,22 @@ func _send_state(peer_id: int) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _apply_state(open: bool, angle: float, seconds: float, by_hand: bool = false) -> void:
+func _apply_state(open: bool, angle: float, seconds: float, by_hand: bool = false, hand_wait: float = HAND_SECONDS) -> void:
+	if easing != null:
+		easing.drop()
 	is_open = open
 	_target_angle = angle
+	is_ajar = open and easing != null and is_zero_approx(seconds) and absf(angle_difference(_closed_angle, angle)) < WIDE_FROM
 	_update_prompt()
-	if _tween != null:
-		_tween.kill()
+	halt()
 	if is_zero_approx(seconds):
 		rotation.y = angle
 		return
 	_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	var is_slam: bool = is_equal_approx(seconds, SLAM_SECONDS)
 	var length: float = BY_HAND_SECONDS if by_hand else seconds
-	if by_hand:
-		_tween.tween_interval(HAND_SECONDS)
+	if by_hand and hand_wait > 0.0:
+		_tween.tween_interval(minf(hand_wait, HAND_SECONDS))
 	_tween.tween_callback(_play_start.bind(open, is_slam))
 	var from: float = rotation.y
 	var way: Callable = func(time: float) -> void: rotation.y = lerpf(from, angle, time if is_slam else swing_share(time, open))
@@ -228,18 +278,28 @@ func unbolt() -> void:
 
 func _on_interacted(player: Player) -> void:
 	if is_locked:
-		player.show_message(locked_message)
-		_apply_refused.rpc(rotation.y + JOLT * (signf(_to_closed_space(player.global_position).z) if swings_only == 0 else float(swings_only)), JOLT_SECONDS, false)
+		refuse(player)
 		return
-	if is_open:
+	if is_wide():
 		if _is_swing_blocked():
 			player.show_message(MSG_IN_THE_WAY)
 			_apply_refused.rpc(lerp_angle(rotation.y, _closed_angle, BUMP_SHARE), BUMP_SECONDS, true)
 			return
-		_apply_state.rpc(false, _closed_angle, OPEN_SECONDS, true)
+		_apply_state.rpc(false, _closed_angle, OPEN_SECONDS, true, _hand_wait())
 		_make_noise(NoiseSystem.DOOR_RADIUS)
 	else:
 		_open_away_from(player.global_position, OPEN_SECONDS, true)
+
+
+## The hand may have been on its way since the button went down.
+func _hand_wait() -> float:
+	return maxf(HAND_SECONDS - _interactable.head_start, 0.0)
+
+
+## Host: it is locked: it gives a little under this player's hand, and says why.
+func refuse(player: Player) -> void:
+	player.show_message(locked_message)
+	_apply_refused.rpc(rotation.y + JOLT * (signf(_to_closed_space(player.global_position).z) if swings_only == 0 else float(swings_only)), JOLT_SECONDS, false)
 
 
 ## Every peer: it does not give way: it goes a little and comes back. `bumps`: against somebody, else against its lock.
@@ -287,6 +347,20 @@ func _is_swing_blocked() -> bool:
 	return false
 
 
+## Whether a leaf that goes from one place to the next (radians off its frame) comes against a player.
+func leaf_meets_somebody(from: float, to: float) -> bool:
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var local: Vector3 = _to_closed_space((node as Node3D).global_position)
+		var distance: float = Vector2(local.x, local.z).length()
+		if distance > PANEL_LENGTH + PLAYER_RADIUS or absf(local.y) > HANDLE_HEIGHT:
+			continue
+		var stands: float = atan2(-local.z, local.x)
+		var gap: float = absf(angle_difference(to, stands))
+		if gap < asin(minf(PLAYER_RADIUS / maxf(distance, 0.001), 1.0)) and gap < absf(angle_difference(from, stands)):
+			return true
+	return false
+
+
 ## Host only: a story opens or shuts the door, swinging away from `from`.
 func swing(open: bool, from: Vector3, seconds: float = OPEN_SECONDS) -> void:
 	if not multiplayer.is_server() or open == is_open:
@@ -311,17 +385,18 @@ func lock(on: bool) -> void:
 
 
 ## Host only: a monster pushes the door open from where it stands. A locked door gives way only
-## to one that breaks doors, loudly. Returns whether the door is now open.
-func monster_open(from: Vector3, breaks: bool) -> bool:
+## to one that breaks doors, loudly. `calmly`: by its handle, not thrown. Returns whether the door is now open.
+func monster_open(from: Vector3, breaks: bool, calmly: bool = false) -> bool:
 	if not multiplayer.is_server():
 		return false
-	if is_open:
+	if is_wide():
 		return true
 	if is_locked and not breaks:
 		return false
+	var is_calm: bool = calmly and not is_locked
 	if is_locked:
 		_apply_locked.rpc(false)
-	_open_away_from(from, SLAM_SECONDS)
+	_open_away_from(from, CALM_SECONDS if is_calm else SLAM_SECONDS)
 	return true
 
 
@@ -334,8 +409,11 @@ func _open_away_from(point: Vector3, seconds: float, by_hand: bool = false) -> v
 	var side: float = signf(_to_closed_space(point).z)
 	if swings_only != 0:
 		side = swings_only
+	elif is_ajar:
+		# On the way it stands already.
+		side = signf(lean())
 	var angle: float = _closed_angle + OPEN_ANGLE * (side if side != 0.0 else 1.0)
-	_apply_state.rpc(true, angle, seconds, by_hand)
+	_apply_state.rpc(true, angle, seconds, by_hand, _hand_wait())
 	var is_slam: bool = is_equal_approx(seconds, SLAM_SECONDS)
 	_make_noise(NoiseSystem.SLAM_RADIUS if is_slam else NoiseSystem.DOOR_RADIUS)
 
@@ -359,4 +437,4 @@ func _make_noise(radius: float) -> void:
 
 
 func _update_prompt() -> void:
-	_interactable.prompt_key = "PROMPT_CLOSE" if is_open else "PROMPT_OPEN"
+	_interactable.prompt_key = "PROMPT_CLOSE" if is_wide() else "PROMPT_OPEN"

@@ -1,7 +1,8 @@
 extends Node3D
 ## What comes into the hands and goes out of them, frame by frame, with the real keys: a filmstrip per case, the owner's
 ## view (or, with "side", a look from outside). For before/after comparisons of the hands. Not shipped.
-## godot --path . --fixed-fps 30 --resolution 1280x720 res://tools/capture_hand_film.tscn -- OUT_PREFIX own|side [hero=0..3] [case ...]
+## godot --path . --fixed-fps 30 --resolution 1280x720 res://tools/capture_hand_film.tscn -- OUT_PREFIX own|side [hero=0..3] [near] [case ...]
+## `near`: only the part of the picture round the right hand.
 
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 const ITEM: PackedScene = preload("res://game/items/world_item.tscn")
@@ -52,6 +53,7 @@ const ON_TABLE: Dictionary[String, String] = {
 
 var _player: Player
 var _hero: int = 0
+var _is_near: bool = false
 var _on_table: String = ""
 ## A turn of the view that goes on: radians a second, and seconds left.
 var _turning: float = 0.0
@@ -72,6 +74,9 @@ func _ready() -> void:
 	for case_name: String in names:
 		if case_name.begins_with("hero="):
 			_hero = int(case_name.trim_prefix("hero="))
+			continue
+		if case_name == "near":
+			_is_near = true
 			continue
 		_on_table = ON_TABLE.get(case_name, "")
 		await _film(args[0] + case_name + ("_side" if args[1] == "side" else ""), CASES[case_name], args[1] == "side")
@@ -134,6 +139,9 @@ func _film(path: String, plan: Array, from_side: bool) -> void:
 		if frame % EVERY == 0:
 			var shot: Image = get_viewport().get_texture().get_image()
 			shot.convert(Image.FORMAT_RGB8)
+			if _is_near:
+				var size: Vector2i = shot.get_size()
+				shot = shot.get_region(Rect2i(size.x / 2, size.y * 5 / 8, size.x * 3 / 8, size.y * 3 / 8))
 			shot.resize(CELL.x, CELL.y, Image.INTERPOLATE_BILINEAR)
 			var at: int = frame / EVERY
 			strip.blit_rect(shot, Rect2i(Vector2i.ZERO, CELL), Vector2i(at % COLUMNS, at / COLUMNS) * CELL)
