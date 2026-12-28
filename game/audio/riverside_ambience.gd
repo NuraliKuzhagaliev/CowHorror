@@ -28,6 +28,11 @@ const BED_FADE_DB: float = 15.0
 ## The night holds its breath: with the cow this near to the local player the beds sink by so much.
 const HUSH_FROM: float = 30.0
 const HUSH_DB: float = -7.0
+## A moment in this group stops the whole night: the beds are gone within a second, for as long as it is there (Arman is
+## seen on the farm; the farmer lifts his lantern at the truck).
+const STILL: StringName = &"night_stands_still"
+const STILL_DB: float = -34.0
+const STILL_FADE_DB: float = 45.0
 const CORN_FADE_DB: float = 60.0
 
 var _level: Node
@@ -80,9 +85,13 @@ func _process(delta: float) -> void:
 	if rider != null and _cow_is_near(rider.global_position):
 		for bed: String in [DUSK, NIGHT, WIND]:
 			wanted[bed] = maxf(wanted[bed] + HUSH_DB, SILENT_DB)
+	var is_still: bool = get_tree().get_first_node_in_group(STILL) != null
+	if is_still:
+		for bed: String in wanted:
+			wanted[bed] = maxf(wanted[bed] + STILL_DB, SILENT_DB)
 	for loop_name: String in _players:
 		var player: AudioStreamPlayer = _players[loop_name]
-		var fade: float = CORN_FADE_DB if loop_name == CORN else BED_FADE_DB
+		var fade: float = CORN_FADE_DB if loop_name == CORN else (STILL_FADE_DB if is_still else BED_FADE_DB)
 		player.volume_db = move_toward(player.volume_db, wanted[loop_name], fade * delta)
 		if loop_name == CORN:
 			player.pitch_scale = lerpf(CORN_PITCH.x, CORN_PITCH.y, clampf(speed / CORN_FULL_SPEED, 0.0, 1.0))

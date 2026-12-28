@@ -97,6 +97,8 @@ var cages: FarmCages
 var furniture: Openables
 var carry: FarmCarry
 var walk: SackWalk
+## What he carried: it stays in the barn.
+var sack: FarmSack
 var heads: CarcassHeads
 var crows: FarmCrows
 ## Arman's body in the barn.
@@ -117,6 +119,7 @@ var parts: Dictionary[String, WorldItem] = {}
 
 func _ready() -> void:
 	FarmsteadScenes.register()
+	FarmTalks.set_moods()
 	farm = FarmsteadKit.place(self)
 	# Some 90 m before the fence, where the field of the steppe ends: whoever begins the chapter here stands there.
 	spawn_point = SteppeKit.marker(farm, "spawn_farm") + Vector3.UP * 0.3
@@ -152,13 +155,14 @@ func _ready() -> void:
 	walk.name = "SackWalk"
 	add_child(walk)
 	walk.load_sack(cloth)
+	sack = FarmSack.create(self, cloth)
 	finale = FarmFinale.create(self, farm, pickup.vehicle, hunters, narrator)
 	story = FarmsteadStory.new()
 	story.name = "Story"
 	add_child(story)
 	story.setup(self, narrator, {
 		"pickup": pickup, "hunters": hunters, "cages": cages, "carry": carry, "walk": walk, "heads": heads, "crows": crows, "gate": gate,
-		"garage_gate": garage_gate, "finale": finale,
+		"garage_gate": garage_gate, "finale": finale, "sack": sack, "arman": arman,
 	})
 	under = FarmUnderground.create(self, farm, story, {"pickup": pickup, "hunters": hunters, "cages": cages, "carry": carry})
 	_build_first_checkpoint()

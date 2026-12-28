@@ -35,6 +35,11 @@ func hold_on(point: Vector3, seconds: float, view: float = 0.0) -> void:
 		_apply_hold.rpc(point, seconds, view)
 
 
+## This peer alone: the own player's eyes go to `point` (somebody has found something small to read).
+func hold_own(point: Vector3, seconds: float, view: float = 0.0) -> void:
+	_apply_hold(point, seconds, view)
+
+
 @rpc("authority", "call_local", "reliable")
 func _apply_hold(point: Vector3, seconds: float, view: float = 0.0) -> void:
 	if point.is_finite() and is_finite(seconds) and is_finite(view):

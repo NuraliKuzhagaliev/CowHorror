@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tools/farmer/capture_farm_story.gd" id="1"]
+
+[node name="CaptureFarmStory" type="Node"]
+script = ExtResource("1")

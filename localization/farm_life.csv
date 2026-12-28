@@ -1,2 +1,50 @@
 keys,en,ru
+FST_LAMPS,No dog. No light in the windows. So who lit the lamps out there?,Собаки нет. В окнах темно. А фонари в поле кто тогда зажёг?
+FST_HELLO,Hello? We're not here to rob you! ...Not yet.,"Эй, хозяева! Мы не воры! ...Пока что."
+FST_DOWN,Lights off. Get down.,Фонарики выключите. Пригнитесь.
+FST_CLINK,That's a body he's got. ...Why does it clink?,У него там тело. ...А почему оно звенит?
+FST_PROMPT_SACK,Untie the sack,Развязать мешок
+FST_PROMPT_MUGS,Look at the mugs,Рассмотреть кружки
+FST_SACK_1_G,Blankets. Mugs. One for each of us.,Одеяла. Кружки. На каждого из нас.
+FST_SACK_1_S,Blankets. Two mugs.,Одеяла. Две кружки.
+FST_SACK_2,That's my name. Why is my name on it?,Тут моё имя. Почему тут моё имя?
+FST_SACK_3,That's Arman's writing.,Это Арман писал. Его почерк.
+FST_SACK_4,He asked who else was coming. And Arman told him. He thought it was help.,"Он спросил, кто ещё приедет. И Арман сказал. Он думал, это помощь."
+FST_SACK_5_G,"His mug is still wet inside. We were pumping up tyres, and he was alive.","Его кружка внутри ещё мокрая. Мы шины качали, а он был живой."
+FST_SACK_5_S,"His mug is still wet inside. I had the pump in my hands, and he was alive.","Его кружка внутри ещё мокрая. Я качал шину, а он был живой."
+FST_SACK_5_S_ALI,"His mug is still wet inside. I had the pump in my hands, and he was alive.","Его кружка внутри ещё мокрая. Я качала шину, а он был живой."
+FST_SACK_5_S_KIR,"His mug is still wet inside. I had the pump in my hands, and he was alive.","Его кружка внутри ещё мокрая. Я качала шину, а он был живой."
+FST_SACK_HOPE,His mug is still wet inside. He's alive. He's here somewhere!,Его кружка внутри ещё мокрая. Он живой. Он где-то здесь!
+FST_SACK_MILK,The milk in the can is still warm.,Молоко в бидоне ещё тёплое.
+FST_SACK_WASHED,The mugs are clean. The blankets smell of soap. He got everything ready.,Кружки чистые. Одеяла пахнут мылом. Он всё приготовил.
+FST_ARMAN_SEE,...Arman?,...Арман?
+FST_ARMAN_GET_UP,"Get up. Come on, man, it's not funny. Get up.","Вставай. Арман, хорош, не смешно. Вставай."
+FST_ARMAN_BLANKET,Somebody put a blanket under his head.,Ему кто-то одеяло под голову положил.
+FST_ARMAN_LATE,His mug was still wet.,Кружка была ещё мокрая.
+FST_ARMAN_COLD,He is cold. His hand is clean. Somebody washed it.,Он холодный. Рука чистая. Её кто-то вымыл.
+FST_ARMAN_FLIES,No flies on him. Not one.,На нём нет мух. Ни одной.
+FST_TAG_1,There's a tag on my wrist. A cow tag.,У меня бирка на руке. Как у коровы.
+FST_TAG_2,It's red now.,Она теперь красная.
+FST_MSG_TAG_RED,Red tags are for slaughter. The third time he will not lock you up.,Красная бирка значит на убой. В третий раз он запирать не станет.
+FST_PROMPT_BOARD,Look at the board,Осмотреть доску
+FST_BOARD_1,"Fourteen nails, fourteen numbers. Like cattle.","Четырнадцать гвоздей, четырнадцать номеров. Как у скота."
+FST_BOARD_2,The numbers are cows. The names are people.,Номера коровьи. А имена человеческие.
+FST_BOARD_3,He lost his herd. He's getting a new one.,Он потерял стадо. И набирает новое.
+FST_BOARD_0417,"0417. The one from the paper. No name, and the nail is torn out.","0417. Та самая, из газеты. Имени нет, и гвоздь вырван."
+FST_BOARD_US,These nails had cows on them. Now it's us.,На этих гвоздях были коровы. Теперь мы.
+FST_NAME_VET,VET,ВЕТЕРИНАР
+FST_NAME_POST,POSTMAN,ПОЧТАЛЬОН
+FST_NAME_ASEL,ASEL,АСЕЛЬ
+FST_NAME_NONE,NO NAME,БЕЗ ИМЕНИ
+FST_KEY_BELT,The key. It's on his belt.,Ключ. Он у него на поясе.
+FST_MSG_NOT_BUSY,He would feel your hand. Wait until he is busy.,"Он почувствует руку. Дождитесь, пока он будет занят."
+FST_DEN,"The ringing stopped. He left the keys down there, in his hole.","Звон стих. Он оставил ключи внизу, у себя в норе."
+FST_OBJ_DEN,Search his den under the ground,Обыщите его логово под землёй
+FST_MSG_FRIEND_BELOW,A friend lies asleep in a cage in the basement. Open it and wake them.,Друг спит в клетке в подвале. Откройте её и разбудите его.
+FST_LAMP_1,The lamps by the fence. They went out.,Фонари у забора. Они погасли.
+FST_LAMP_3,He's turning them off. He isn't expecting anybody else.,Он их гасит. Больше он никого не ждёт.
+FST_COUNTS_G,He's not angry. He's counting us.,Он не злится. Он нас считает.
+FST_COUNTS_S,He's not angry. He's counting.,Он не злится. Он считает.
+FST_LANTERN,There's a light behind us. He's alive?,"Сзади свет. Он что, живой?"
+FST_NOT_HIM,That's not him.,Это не он.
 FARM_LIFE_FILE,farm_life,farm_life
