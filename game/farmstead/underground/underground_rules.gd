@@ -50,7 +50,9 @@ const CHECK_NOT_WITHIN: float = 8.0
 ## Nobody has pulled the key from his belt for so long: he leaves it in his den.
 const LEAVES_KEY_AFTER: float = 150.0
 ## An arm's reach to the ring at his back, and how far round behind him one has to be (the cosine).
-const KEY_REACH: float = 2.6
+const KEY_REACH: float = 1.8
+## So long one works at the ring (seconds).
+const KEY_SECONDS: float = 1.2
 const KEY_BEHIND: float = 0.35
 
 

@@ -75,8 +75,8 @@ const FRIEND_LENGTH: float = 1.8
 ## down the aisle and near enough to be looked at over the trough.
 const FRIEND_PEN: String = "cage_calf_pen"
 const FRIEND_ASIDE: Vector3 = Vector3(1.05, 0.0, -0.75)
-## The keys hang by the bedroom door: a peg in the wall holds them (and holds them again after a checkpoint).
-const PEG: Vector3 = Vector3(0.16, 0.02, 0.14)
+## The keys hang by the bedroom door. The top of their ring from inside, in the model's own space (it lies flat there).
+const KEYS_LOOP: Vector3 = Vector3(0.0025, 0.001, 0.0325)
 ## The thresholds of the house are 0.4 m, more than anybody steps over: a board lies before the main and the north door.
 const DOOR_STEPS: Array[AABB] = [
 	AABB(Vector3(73.2, 0.1, -40.5), Vector3(0.45, 0.3, 1.4)), AABB(Vector3(66.4, 0.1, -59.4), Vector3(1.4, 0.3, 0.55)),
@@ -262,24 +262,25 @@ func _build_parts() -> void:
 	keeper.name = "Keeper"
 	keeper.out_of_reach = func(at: Vector3) -> bool: return at.y < -5.0 or FarmsteadRules.corn_at(at) != FarmsteadRules.Corn.SAFE
 	add_child(keeper)
-	var peg: StaticBody3D = StaticBody3D.new()
-	peg.name = "KeyPeg"
-	peg.position = SteppeKit.marker(farm, "part_spawn_key_01") + Vector3.DOWN * 0.02
-	var shape: CollisionShape3D = CollisionShape3D.new()
-	var box: BoxShape3D = BoxShape3D.new()
-	box.size = PEG
-	shape.shape = box
-	peg.add_child(shape)
-	add_child(peg)
-	Graybox.visual(peg, PEG, Vector3.ZERO, Color(0.2, 0.15, 0.11))
 	for part: String in PARTS:
 		var item: WorldItem = StartKit.WORLD_ITEM.instantiate() as WorldItem
 		item.name = "Part" + part.to_pascal_case()
 		item.data = N2Items.data(PARTS[part])
 		item.position = SteppeKit.marker(farm, "part_spawn_%s_01" % part) + Vector3.UP * ITEM_LIFT
 		add_child(item)
+		if part == "key":
+			item.hang(_on_the_nail(item.data))
 		keeper.guard(item)
 		parts[PARTS[part]] = item
+
+
+## The bunch of keys on the artist's nail: its ring over the nail, the keys down.
+func _on_the_nail(keys: ItemData) -> Transform3D:
+	var nail: MeshInstance3D = farm.find_child("farm_house_key_nail", true, false) as MeshInstance3D
+	var iron: AABB = nail.global_transform * nail.get_aabb()
+	var down: Basis = Basis(Vector3.RIGHT, -PI / 2.0)
+	var over: Vector3 = Vector3(iron.get_center().x, iron.end.y, lerpf(iron.position.z, iron.end.z, 0.65))
+	return Transform3D(down, over - down * (KEYS_LOOP + Vector3.UP * keys.model_lift()))
 
 
 ## One by one, where the team goes anyway, as the old ones die (`FlashlightSpares`, which comes with the items of the new

@@ -152,6 +152,10 @@ func wheel_turn() -> float:
 	return body.steer_share() if body != null else 0.0
 
 
+func key_in_hand() -> Vector3:
+	return body.key_place() if is_being_started() else Vector3.INF
+
+
 func wheel_radius() -> float:
 	return WHEEL_RADIUS_HELD
 

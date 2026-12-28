@@ -2,8 +2,8 @@ class_name BeltKey
 extends Node
 ## The key of the truck after the farmer has taken it back (docs/story/SCRIPT_2026-12-22.md): the ring with the cow bell
 ## hangs at the back of his belt and jingles with his steps, so one hears where he is. It can be pulled off only from
-## behind and only while he is busy: with somebody in his hands, before one of his cages, on all fours in a hole. When
-## nobody has dared for a while he leaves it in his den. The host decides; the ring itself is the level's own part.
+## behind and only while he is busy: with somebody in his hands, before one of his cages, on all fours in a hole. It takes
+## a moment, with the breath held: should he turn or be done before that, the hand comes back empty. When nobody has dared for a while he leaves it in his den. The host decides; the ring itself is the level's own part.
 
 const RING: PackedScene = preload("res://assets/farm/models/prop_pickup_key.glb")
 ## The ring is small: at his belt it is drawn bigger than it lies in a hand, to be seen by the light of a torch.
@@ -17,6 +17,9 @@ const JINGLE_DB: float = -4.0
 const DEN_MARK: String = "marker_key_den_alt"
 const DEN_NEAR: float = 2.2
 const GROANS_AFTER: float = 1.6
+## The ring comes away from him by so much under the hand, trembling.
+const PULLED: Vector3 = Vector3(0.0, 0.05, 0.13)
+const TREMBLE: float = 0.006
 
 signal taken(player: Player)
 
@@ -31,6 +34,8 @@ var _ring: Node3D
 var _touch: StaticBody3D
 var _swing: float = 0.0
 var _waited: float = 0.0
+var _pull: Interactable
+var _pulled: float = 0.0
 
 
 static func create(parent: Node, level: Node3D, farmer: FarmsteadFarmer, farm: Node3D) -> BeltKey:
@@ -64,8 +69,17 @@ func _build() -> void:
 	box.size = TOUCH
 	shape.shape = box
 	_touch.add_child(shape)
-	var pull: Interactable = Graybox.add_interactable(_touch, "F2_PROMPT_PULL_KEY")
-	pull.interacted.connect(_on_pulled)
+	_pull = Graybox.add_interactable(_touch, "F2_PROMPT_PULL_KEY")
+	_pull.kind = Interactable.Kind.HOLD
+	_pull.hold_seconds = UndergroundRules.KEY_SECONDS
+	_pull.shows = _ring
+	_pull.is_breathless = true
+	_pull.grip = DoorHandle.on(_touch, DoorHandle.Kind.RAIL, Transform3D.IDENTITY, true)
+	_pull.interacted.connect(_on_pulled)
+	JobMotion.add_to(_pull, func(share: float) -> void: _pulled = share, [
+		JobMotion.beat(0.02, "body_cloth", -14.0), JobMotion.beat(0.3, "lib:keys", -16.0, 0.9),
+		JobMotion.beat(0.72, "lib:keys", -13.0, 1.0), JobMotion.beat(0.98, "belt_snap", -8.0),
+	])
 	_farmer.add_child(_touch)
 	_farmer.rig().stepped.connect(_on_step)
 
@@ -105,14 +119,27 @@ func _leave_in_den() -> void:
 	_farmer.check_cage(_den, 1.0)
 
 
+## Host: whether this player could have it right now.
+func can_pull(player: Player) -> bool:
+	return at == UndergroundRules.KeyAt.BELT and _farmer.is_busy() \
+		and UndergroundRules.is_behind(_farmer.global_transform, player.global_position)
+
+
+## Host: he has turned, or is done with what kept him busy: whoever was at it lets go.
+func _watch_the_hands() -> void:
+	for player: Player in _pull.holders():
+		if not can_pull(player):
+			_pull.set_holding(player, false)
+			(player.get_node(^"%Interactor") as Interactor).refuse()
+
+
 func _on_pulled(player: Player) -> void:
-	if not multiplayer.is_server() or at != UndergroundRules.KeyAt.BELT or not _farmer.is_busy():
-		return
-	if not UndergroundRules.is_behind(_farmer.global_transform, player.global_position):
+	if not multiplayer.is_server() or not can_pull(player):
 		return
 	player.inventory.pick_up(item())
 	if item().state != WorldItem.State.HELD:
 		return
+	_apply_snapped.rpc(player.get_multiplayer_authority())
 	_set_at(UndergroundRules.KeyAt.TAKEN)
 	taken.emit(player)
 	# A moment later he misses the weight of it.
@@ -138,6 +165,14 @@ func _apply_at(where: UndergroundRules.KeyAt) -> void:
 		is_loose = false
 
 
+## The ring goes with the hand that has it.
+@rpc("authority", "call_local", "reliable")
+func _apply_snapped(peer: int) -> void:
+	for player: Player in Graybox.players(get_tree()):
+		if player.get_multiplayer_authority() == peer and player.animator != null:
+			player.animator.take(item(), _ring.global_transform.orthonormalized(), true)
+
+
 @rpc("authority", "call_local", "reliable")
 func _apply_loose(loose: bool) -> void:
 	is_loose = loose
@@ -157,7 +192,9 @@ func _process(delta: float) -> void:
 		return
 	_swing = lerpf(_swing, 0.0, 1.0 - exp(-3.0 * delta))
 	var his: Transform3D = _farmer.get_global_transform_interpolated()
-	var place: Vector3 = his * (_farmer.rig().hips() + back_for(_farmer.rig().crawl()))
+	var place: Vector3 = his * (_farmer.rig().hips() + back_for(_farmer.rig().crawl()) + PULLED * _pulled)
+	if _pulled > 0.0:
+		place += Vector3(sin(Time.get_ticks_msec() * 0.043), cos(Time.get_ticks_msec() * 0.037), 0.0) * TREMBLE
 	var hang: Basis = Basis(Vector3.UP, his.basis.get_euler().y) * Basis(Vector3.RIGHT, _swing * sin(Time.get_ticks_msec() * 0.012))
 	_ring.global_transform = Transform3D(hang.scaled(Vector3.ONE * RING_SCALE), place)
 
@@ -168,8 +205,10 @@ static func back_for(crawl: float) -> Vector3:
 
 
 func _physics_process(_delta: float) -> void:
+	if multiplayer.is_server():
+		_watch_the_hands()
 	var place: Vector3 = _farmer.rig().hips() + back_for(_farmer.rig().crawl()) if _ring.visible else Vector3.ZERO
-	_touch.position = place
+	_touch.position = place + PULLED * _pulled if _ring.visible else place
 	_touch.collision_layer = VehicleParts.LAYER if _ring.visible and is_loose and _am_behind() else 0
 
 

@@ -714,6 +714,7 @@ func _on_camera_taken(player: Player) -> void:
 	_enter(Phase.GATHER)
 	_tell_clock = TELL_EVERY * 0.5
 	clues.put_away()
+	clues.lift(player)
 	talk.play(ChapterOneTalks.CAMERA, player.global_position, _taker)
 
 

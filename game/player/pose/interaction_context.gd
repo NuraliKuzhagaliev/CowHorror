@@ -28,6 +28,8 @@ var hiding: bool = false
 var huddled: bool = false
 ## How far down they bend there (0 to 1).
 var bend: float = 0.0
+## Where the hands are under a thing carried between two (the world: left, right); empty: nothing.
+var borne: Array[Vector3] = []
 ## The throw button is held down with something throwable in the hand: the arm is cocked back.
 var throw_ready: bool = false
 ## Where the body faces (radians) and how far the head is turned away from it (look minus body).

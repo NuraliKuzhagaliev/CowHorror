@@ -169,6 +169,9 @@ var _slots: Array[HandSlot] = [HandSlot.new(), HandSlot.new()]
 var _taking: WorldItem
 var _taking_lay: Transform3D = Transform3D.IDENTITY
 var _taking_for: float = 0.0
+var _has_it: bool = false
+## What the hand has just worked loose stays in it while it comes back from the work.
+var _worked_loose: WorldItem
 var _over_seconds: float = OVER_SECONDS
 ## The meal: seconds since it began, or -1 (MouthPose).
 var _meal: float = -1.0
@@ -178,6 +181,8 @@ var _putting_down: float = -1.0
 var _offer_wanted: float = 0.0
 var _offered_for: float = 0.0
 var _laid_by_for: float = 0.0
+var _borne: Array[Vector3] = []
+var _borne_for: float = 0.0
 var _rocked_for: float = 0.0
 var _was_up: Array[bool] = [false, false]
 var _rustled: Array[float] = [1.0, 1.0]
@@ -190,6 +195,7 @@ var own_ahead: float = 0.0
 var _drawn: Vector2 = Vector2.INF
 var _drawn_for: int = 0
 const LOOK_AGAIN: int = 12
+const NOTHING_BORNE: Array[Vector3] = []
 var _place: Place = Place.FEET
 var _place_known: bool = false
 var _go_clip: StringName = &""
@@ -415,7 +421,8 @@ func is_taking(item: WorldItem) -> bool:
 
 ## Every peer: an item that lay at `lay` belongs to this body from now on. The hand that goes for it (the gesture) finds it
 ## there and brings it.
-func take(item: WorldItem, lay: Transform3D) -> void:
+## `has_it`: the hand is at it already (it has just worked it loose), so it is in it from this moment.
+func take(item: WorldItem, lay: Transform3D, has_it: bool = false) -> void:
 	_forget_what_is_taken()
 	var anchor: Node3D = get_parent() as Node3D
 	if _player == null or anchor == null or not hands_free() or lay.origin.distance_to(anchor.global_position + Vector3.UP * 1.3) > TAKE_REACH:
@@ -423,6 +430,7 @@ func take(item: WorldItem, lay: Transform3D) -> void:
 	_taking = item
 	_taking_lay = lay
 	_taking_for = 0.0
+	_has_it = has_it
 
 
 ## The left hand opens, if it is this light that it holds: it goes on its own from now on (a dead flashlight, an empty
@@ -450,6 +458,12 @@ func offer(place: Transform3D, share: float) -> void:
 	_hands.offer = place
 	_offer_wanted = share
 	_offered_for = OFFER_LASTS
+
+
+## Every peer, each frame it lasts: this body bears one end of a thing, its hands (left, right) under it there (world).
+func bear(under: Array[Vector3]) -> void:
+	_borne = under
+	_borne_for = OFFER_LASTS
 
 
 ## Every peer, as long as it goes on: somebody shakes this sleeping body.
@@ -668,7 +682,9 @@ func _update_hands(delta: float) -> void:
 	var in_hands: WorldItem = held if is_instance_valid(held) and held != _taking else null
 	if in_hands != null and not hands_free() and not (_is_passenger() and (in_hands.data.is_on_strap or in_hands.hold_grip().style == ItemGrip.Style.ONE_HAND)):
 		in_hands = null
-	if in_hands != null and _driver.works_with(RigMeasure.RIGHT) and in_hands.hold_grip().style == ItemGrip.Style.ONE_HAND:
+	if not _driver.works_with(RigMeasure.RIGHT):
+		_worked_loose = null
+	if in_hands != null and in_hands != _worked_loose and _driver.works_with(RigMeasure.RIGHT) and in_hands.hold_grip().style == ItemGrip.Style.ONE_HAND:
 		# Two hands full and something to be done: the thing goes into the pocket for as long as the work lasts.
 		in_hands = null
 	_laid_by_for -= delta
@@ -743,13 +759,16 @@ func _bring_what_is_taken(delta: float) -> void:
 	if not is_instance_valid(_taking) or _taking.state != WorldItem.State.HELD or not hands_free():
 		_taking = null
 		return
-	var comes: bool = _driver.uses_a_hand()
-	if comes and _driver.hand_weight() < HAND_IS_THERE and _taking_for < WAIT_FOR_HAND:
+	var comes: bool = _driver.uses_a_hand() or _has_it
+	if _has_it and _taking != held and _taking_for < WAIT_FOR_HAND:
+		return
+	if not _has_it and comes and _driver.hand_weight() < HAND_IS_THERE and _taking_for < WAIT_FOR_HAND:
 		return
 	if not comes and _taking_for < NO_HAND_COMES:
 		return
 	var item: WorldItem = _taking
 	_taking = null
+	_worked_loose = item if _has_it else null
 	if not comes:
 		# Nobody reached for it: out of the pocket like anything else.
 		return
@@ -969,6 +988,8 @@ func _update_interaction(
 	_context.bend = hide_bend
 	_context.huddled = hiding and hide_pose == HideSpot.Pose.HUDDLE
 	_context.throw_ready = throw_ready and not seated and not hiding
+	_borne_for -= delta
+	_context.borne = _borne if _borne_for > 0.0 else NOTHING_BORNE
 	_context.body_yaw = look_yaw - twist
 	_context.twist = twist
 	_context.grounded = absf(velocity.y) <= AIR_SPEED

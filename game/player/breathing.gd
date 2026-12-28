@@ -16,11 +16,17 @@ const SILENT_DB: float = -60.0
 ## Characters with a girl's voice (indexes into PlayerRegistry.CHARACTERS: Alina, Kira).
 const GIRLS: Array[int] = [1, 3]
 
+## A breath held over some work is let out after it: for so long, and so hard at first (effort).
+const LETS_OUT: float = 1.6
+const LET_OUT: float = 0.6
+
 @export var stamina: Stamina
 @export var hiding: HideController
 
 var _gasp: AudioStreamPlayer
 var _voice: String = ""
+var _held_out: float = 0.0
+@onready var _hand: Interactor = hiding.get_node_or_null(^"%Interactor") as Interactor
 
 
 func _ready() -> void:
@@ -54,11 +60,18 @@ static func voice_of(character: int) -> String:
 	return "female" if GIRLS.has(character) else "male"
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if hiding.holding_breath:
 		_stop_all()
 		return
-	var effort: float = effort_of(stamina.value / Stamina.MAXIMUM, stamina.is_winded, stamina.is_exhausted)
+	if _hand != null and _hand.holds_breath():
+		_held_out = LETS_OUT
+		_stop_all()
+		return
+	_held_out = maxf(_held_out - delta, 0.0)
+	var effort: float = maxf(
+		effort_of(stamina.value / Stamina.MAXIMUM, stamina.is_winded, stamina.is_exhausted), LET_OUT * _held_out / LETS_OUT
+	)
 	if is_zero_approx(effort):
 		_stop_all()
 		return

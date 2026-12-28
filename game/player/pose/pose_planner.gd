@@ -290,6 +290,15 @@ static func reach(rig: RigMeasure, point: Vector3, seconds: float, out: PoseTarg
 	_turn_palm(out, side, Vector3(-_side_sign(side) * 0.35, -1.0, 0.0), way, HandRig.pointing())
 
 
+## Bearing one end of something heavy: the open hands lie under it.
+static func bear(rig: RigMeasure, under: Array[Vector3], weight: float, out: PoseTargets) -> void:
+	for side: int in 2:
+		var way: Vector3 = _way(rig, side, under[side])
+		_arm_to(out, side, under[side], weight)
+		_turn_palm(out, side, Vector3.UP, way, HandRig.cupped())
+		out.hand_weight[side] = weight
+
+
 ## Pushing or slapping something: the open palm is laid against the point, the fingers up.
 static func push(rig: RigMeasure, point: Vector3, seconds: float, out: PoseTargets, side: int = RIGHT) -> void:
 	var way: Vector3 = _way(rig, side, point)
@@ -313,6 +322,10 @@ static func work(rig: RigMeasure, point: Vector3, seconds: float, length: float,
 	var round_: Vector3 = Vector3(cos(turn), sin(turn), 0.0) * WORK_ROUND
 	_arm_to(out, side, point - way * (HOLLOW if rig.has_hands() else 0.0) + round_, weight)
 	_turn_palm(out, side, Vector3(-_side_sign(side) * 0.6, -0.8, 0.0), way, HandRig.shape(Vector3(42.0, 55.0, 30.0), Vector3(14.0, 24.0, 24.0)))
+
+
+## The moment of a reach at which the hand is wholly there.
+const HELD_AT: float = 0.4
 
 
 ## How far a hand is at what it presses or takes: there, a moment, back.

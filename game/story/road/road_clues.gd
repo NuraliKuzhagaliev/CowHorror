@@ -1,20 +1,22 @@
 class_name RoadClues
 extends Node
 ## What is left behind the lone tree: his backpack and the blood of the artist's model, and his camcorder, which a
-## player can watch with E. When the tape has been watched the camcorder is a real item, for good with whoever takes it
-## (`ITEM_NODE`, the key item `camcorder`). Hidden until the host shows them; the same on every peer.
+## player lifts out of the grass with E: from then on it is a real item (`ITEM_NODE`, the key item `camcorder`) with whoever
+## took it, and they all watch its last tape. Hidden until the host shows them; the same on every peer.
 
 signal camera_taken(player: Player)
 
 const PATTERN: String = "event_tree_*"
-const PROMPT: String = "PROMPT_WATCH_TAPE"
+const PROMPT: String = "ROAD_PROMPT_LIFT_CAMERA"
 const TAKEN_HINT: String = "ROAD_CAMERA_TAKEN"
 const ITEM_NODE: String = "ArmanCamcorderItem"
 
 var shown: bool = false
 ## Where the camera lies (world).
 var camera_at: Vector3 = Vector3.ZERO
-## The tape is watched: the camcorder is an item in the world (or in somebody's bag).
+## Somebody has lifted it: what lay in the grass is the item now.
+var is_lifted: bool = false
+## The tape is watched: what the camera has seen is on its reel.
 var camera_free: bool = false
 ## The camcorder as an item: shut away (dormant) until the tape is watched.
 var item: WorldItem
@@ -51,6 +53,7 @@ func _ready() -> void:
 	var use: Interactable = Interactable.new()
 	use.name = "Interactable"
 	use.prompt_key = PROMPT
+	use.hand = &"take"
 	use.interacted.connect(func(player: Player) -> void:
 		if multiplayer.is_server() and shown:
 			camera_taken.emit(player))
@@ -60,7 +63,7 @@ func _ready() -> void:
 
 
 ## Every peer, while the level is built: the camcorder lies at `at`, shown by `prop` until
-## the tape is watched; then the item takes its place.
+## somebody lifts it; then the item takes its place.
 func place_camera(at: Vector3, prop: Node3D) -> void:
 	camera_at = at
 	_prop = prop
@@ -79,6 +82,29 @@ func _apply_put_away() -> void:
 	_camera.collision_layer = 0
 
 
+## Host: it comes out of the grass into this player's hand. With no hand free for it it lies there as an item.
+func lift(player: Player) -> void:
+	_apply_lifted.rpc()
+	if is_instance_valid(item):
+		player.inventory.pick_up(item)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_lifted() -> void:
+	if is_lifted:
+		return
+	is_lifted = true
+	_camera.collision_layer = 0
+	if not is_instance_valid(item):
+		return
+	if is_instance_valid(_prop):
+		if shown and not camera_free:
+			WorldSfx.play_at(self, "grass_pick", camera_at)
+		item.global_transform = _prop.global_transform.orthonormalized()
+		_prop.visible = false
+	item.set_dormant(false)
+
+
 ## Host.
 func show_clues() -> void:
 	_apply_shown.rpc()
@@ -87,11 +113,13 @@ func show_clues() -> void:
 func send_state(peer_id: int) -> void:
 	if shown:
 		_apply_shown.rpc_id(peer_id)
+	if is_lifted:
+		_apply_lifted.rpc_id(peer_id)
 	if camera_free:
 		_apply_camera_free.rpc_id(peer_id)
 
 
-## Host: the tape is watched; the camcorder can be taken along now.
+## Host: the tape is watched.
 func free_camera() -> void:
 	_apply_camera_free.rpc()
 
@@ -114,11 +142,7 @@ func _apply_camera_free() -> void:
 	var footage: ArmanFootage = ArmanFootage.of(get_parent())
 	if footage != null:
 		footage.keep_on_reel()
-	_camera.collision_layer = 0
-	if _prop != null and is_instance_valid(_prop):
-		_prop.visible = false
-	if item != null and is_instance_valid(item):
-		item.set_dormant(false)
+	_apply_lifted()
 
 
 @rpc("authority", "call_local", "reliable")

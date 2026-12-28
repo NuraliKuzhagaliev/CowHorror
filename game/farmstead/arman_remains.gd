@@ -9,6 +9,9 @@ extends Node3D
 
 signal looked_at(player: Player)
 
+## What somebody finds who has seen him already and looks again, one after another.
+const AGAIN: Array[String] = ["F2_ARMAN_COLD", "F2_ARMAN_POCKETS", "F2_ARMAN_ENOUGH"]
+
 const GORE: PackedScene = preload("res://assets/models/characters/p5/arman_gore.glb")
 ## Gore piece (a mesh of the glb) -> the bone it hangs on (any case).
 const PIECES: Dictionary[String, String] = {
@@ -25,6 +28,8 @@ const POOLS: Array[Array] = [
 ]
 
 var body: KillBody
+## Host: how often each player has looked.
+var _looks: Dictionary[int, int] = {}
 
 
 ## `feet` on the floor; `yaw` turns the body so that its head lies along the node's +Z.
@@ -113,7 +118,9 @@ func _build_look() -> void:
 	shape.position = Vector3(0.0, LOOK_SIZE.y / 2.0, LOOK_SIZE.z / 2.0)
 	spot.add_child(shape)
 	add_child(spot)
-	Graybox.add_interactable(spot, "F2_PROMPT_LOOK_ARMAN").interacted.connect(_on_look)
+	var use: Interactable = Graybox.add_interactable(spot, "F2_PROMPT_LOOK_ARMAN")
+	use.hand = &"take"
+	use.interacted.connect(_on_look)
 
 
 ## Pools under him, once his bones are where the pose puts them.
@@ -129,6 +136,20 @@ func _spill_blood() -> void:
 		KillVfx.pool(self, at + global_basis * (pool[1] as Vector3), float(pool[2]), 0.0, 71 + index)
 
 
+## Host: the first look tells what has happened; whoever looks again finds a little more, and the cloth is heard under
+## the hand.
 func _on_look(player: Player) -> void:
-	if multiplayer.is_server():
-		looked_at.emit(player)
+	if not multiplayer.is_server():
+		return
+	var peer: int = player.get_multiplayer_authority()
+	var before: int = _looks.get(peer, 0)
+	_looks[peer] = before + 1
+	_apply_touched.rpc()
+	if before > 0:
+		player.show_message(AGAIN[(before - 1) % AGAIN.size()])
+	looked_at.emit(player)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_touched() -> void:
+	WorldSfx.play_at(self, "body_cloth", body.bone_position(&"chest"), -8.0, 0.8, 10.0)

@@ -128,6 +128,11 @@ func _place_of(target: Interactable) -> Vector3:
 	return get_collision_point() if is_colliding() else (target.get_parent() as Node3D).global_position
 
 
+## The own hand is at something that is done with the breath held.
+func holds_breath() -> bool:
+	return is_instance_valid(_holding) and _holding.is_breathless
+
+
 ## Host: this player cannot do what they hold the key for: the hand comes back.
 func refuse() -> void:
 	if player.is_multiplayer_authority():

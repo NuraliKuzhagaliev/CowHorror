@@ -378,6 +378,16 @@ func _exit_tree() -> void:
 		rider.view_yaw_offset = 0.0
 
 
+## Where the driver's hand turns the key right now (world); INF: it is at the wheel, or this car shows no key.
+func key_in_hand() -> Vector3:
+	return Vector3.INF
+
+
+## Somebody starts the engine: it cranks, or this peer's own hand is about to make it.
+func is_being_started() -> bool:
+	return engine == EngineState.CRANKING or _hold_active and seat_hold_progress > 0.0 and engine_off()
+
+
 ## True when the car must be cranked before it drives and the engine is not running.
 func engine_off() -> bool:
 	return engine == EngineState.OFF or engine == EngineState.STALLED

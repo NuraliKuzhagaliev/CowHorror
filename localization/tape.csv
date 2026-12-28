@@ -79,3 +79,4 @@ CAM_MSG_GIVEN,You handed the camera over.,Вы отдали камеру.
 CAM_MSG_YOURS,You carry the camera now [Z].,Теперь камера у вас [Z].
 CAM_MSG_NIGHT_RESTS,Night vision needs a moment.,Ночному зрению нужно отдохнуть.
 CAM_UI_NIGHT_RESTS,NIGHT VISION RESTS %d,НОЧНОЕ ЗРЕНИЕ ОТДЫХАЕТ %d
+ROAD_PROMPT_LIFT_CAMERA,"Pick up Arman's camera","Поднять камеру Армана"

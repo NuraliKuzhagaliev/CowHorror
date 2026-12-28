@@ -42,6 +42,55 @@ func _stage(called: String) -> Array:
 			under.set_physics_process(false)
 			under._apply_stage(UndergroundRules.Stage.OPEN, true)
 			return [Vector3(79.35, -2.95, -88.5), (under.get(&"_pry") as RepairPoint).interactable().grip, 5.1, 6.2]
+		"keys":
+			var ring: WorldItem = _level.parts["pickup_keys"] as WorldItem
+			return [Vector3(64.75, 3.65, -40.45), ring.get_node(^"Shape"), 0.0, 1.2]
+		"arman":
+			var chest: Vector3 = (_level.get(&"arman") as ArmanRemains).body.bone_position(&"chest")
+			var mark: Marker3D = Marker3D.new()
+			add_child(mark)
+			mark.global_position = chest
+			return [_beside(chest), mark, 0.0, 1.2]
+		"belt_key":
+			var ways: FarmUnderground = FarmUnderground.current
+			ways.set_physics_process(false)
+			var farmer: FarmsteadFarmer = _level.hunters.farmer as FarmsteadFarmer
+			farmer.activate(Vector3(60.0, 0.2, -20.0))
+			farmer.set_physics_process(false)
+			farmer.rotation.y = 0.0
+			farmer.set(&"_errand", farmer.global_position)
+			ways.belt._apply_at(UndergroundRules.KeyAt.BELT)
+			ways.belt._apply_loose(true)
+			await _wait(6)
+			print("FARMER ", farmer.global_position, " shown ", farmer.visible, " ring ", (ways.belt.get(&"_ring") as Node3D).global_position)
+			return [Vector3(60.0, 0.1, -18.75), ways.belt.get(&"_ring"), 1.3, 1.9]
+		"bear_battery", "bear_wheel":
+			var load: WorldItem = _level.parts["pickup_" + called.trim_prefix("bear_")] as WorldItem
+			var friend: Player = PLAYER.instantiate() as Player
+			friend.name = "2"
+			friend.character = 2
+			friend.set_multiplayer_authority(2)
+			add_child(friend)
+			friend.global_position = Vector3(60.0, 0.1, -21.5)
+			friend.rotation.y = PI
+			var word: PlayerSync = friend.get_node(^"Sync") as PlayerSync
+			word.net_position = friend.global_position
+			word.net_yaw = PI
+			_player.global_position = Vector3(60.0, 0.1, -20.0)
+			_player.inventory.pick_up(load)
+			load._apply_helper(2)
+			return [Vector3(60.0, 0.1, -20.0), friend, 0.0, 1.0]
+		"ignition":
+			var truck: PickupTruck = _level.pickup.vehicle as PickupTruck
+			for step: int in FarmsteadRules.Step.values():
+				_level.pickup._apply_step(step)
+			truck.set_boardable(true)
+			_player.global_position = truck.to_global(truck.seat_offsets[0] + Vector3(-1.3, 0.0, 0.0)) * Vector3(1.0, 0.0, 1.0) + Vector3.UP * 0.1
+			await _wait(5)
+			truck._take_seat(_player, truck.seat_offsets[0] + Vector3(-0.8, 0.0, 0.0))
+			await _wait(240)
+			print("SEATS ", truck.occupants, " key ", truck.body.key_place(), " me ", _player.global_position)
+			return [_player.global_position, truck.body.get(&"_key"), 1.7, 3.2]
 	if called.begins_with("hide_"):
 		var spot: HideSpot = _level.get_node(NodePath(called.to_pascal_case())) as HideSpot
 		return [spot.exit_position(), spot, 0.0, 1.5]
@@ -68,6 +117,27 @@ func _stage(called: String) -> Array:
 	return []
 
 
+## A step from a place, on whichever side there is room to stand.
+func _beside(at: Vector3) -> Vector3:
+	for index: int in 12:
+		var out: Vector3 = at + Vector3.RIGHT.rotated(Vector3.UP, TAU * index / 12.0) * 0.95
+		var eyes: Vector3 = Vector3(out.x, _floor_under(out) + 1.6, out.z)
+		var way: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eyes, at + (eyes - at).normalized() * 0.12, 1)
+		var body: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+		var form: CapsuleShape3D = CapsuleShape3D.new()
+		form.radius = 0.28
+		form.height = 1.5
+		body.shape = form
+		body.transform.origin = eyes + Vector3.DOWN * 0.7
+		body.collision_mask = 1
+		var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+		var wall: Dictionary = space.intersect_ray(way)
+		if (wall.is_empty() or (wall["position"] as Vector3).distance_to(at) < 0.3) and space.intersect_shape(body, 1).is_empty():
+			return eyes + Vector3.DOWN * 1.55
+	print("NO ROOM by ", at)
+	return at + Vector3(0.9, 0.1, 0.0)
+
+
 func _floor_under(at: Vector3) -> float:
 	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.2, at + Vector3.DOWN * 3.0, 1)
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(ray)
@@ -80,7 +150,8 @@ func _film(path: String, called: String) -> void:
 	_player.character = 1
 	add_child(_player)
 	await _wait(2)
-	var plan: Array = _stage(called)
+	@warning_ignore("redundant_await")
+	var plan: Array = await _stage(called)
 	_player.global_position = plan[0]
 	_player.reset_physics_interpolation()
 	var target: Node3D = plan[1]
@@ -125,6 +196,10 @@ func _film(path: String, called: String) -> void:
 				strip.blit_rect(shot, Rect2i(Vector2i.ZERO, CELL), Vector2i((at % 2) * 2 + view, at / 2) * CELL)
 		await get_tree().process_frame
 	strip.save_jpg(path + ".jpg", 0.85)
+	for other: Node in get_tree().get_nodes_in_group(&"players"):
+		if other != _player:
+			var driver: Object = (other as Player).animator.get(&"_driver")
+			print("FOCUS FRIEND bears ", driver.get(&"_bears"), " at ", driver.get(&"_borne"))
 	print("FILM ", path)
 	side.free()
 	lamp.free()
@@ -137,6 +212,13 @@ func _key(down: bool) -> void:
 	event.action = &"interact"
 	event.pressed = down
 	Input.parse_input_event(event)
+
+
+## Nobody plays the friend: their body is told here what it does.
+func _physics_process(delta: float) -> void:
+	for other: Node in get_tree().get_nodes_in_group(&"players"):
+		if other != _player and other is Player:
+			(other as Player).animator.update(Vector3.ZERO, false, (other as Player).rotation.y, 0.0, delta)
 
 
 func _wait(frames: int) -> void:

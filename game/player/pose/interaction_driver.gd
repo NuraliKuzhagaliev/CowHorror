@@ -98,6 +98,13 @@ var _slide_total: float = 0.0
 var _hips_height: float = INF
 ## How far a human-rig rider's hands are on the bars or the wheel (its body rides on baked clips).
 var _ride_hands: float = 0.0
+## How far the hands are under a thing carried by two, and where it was last.
+var _bears: float = 0.0
+var _borne: Array[Vector3] = []
+## How far the driver's right hand is at the ignition key, and where that is (world).
+const KEY_SECONDS: float = 0.28
+var _at_key: float = 0.0
+var _key_place: Vector3 = Vector3.ZERO
 var _clip_ride: bool = false
 var _braking: float = 0.0
 var _current: PoseTargets = PoseTargets.new()
@@ -326,6 +333,7 @@ func update(ctx: InteractionContext, delta: float) -> void:
 		if not rides or ctx.clip_ride or _clip_ride:
 			_plan_ride_hands(ctx, planned, delta)
 		_plan_push(ctx, planned, delta)
+		_plan_bearing(ctx, planned, delta)
 	_plan_gesture(ctx, planned, delta)
 	_current = planned
 	modifier.targets = planned
@@ -455,6 +463,7 @@ func _plan_ride_hands(ctx: InteractionContext, out: PoseTargets, delta: float) -
 			ride = _plan_car_driver(delta)
 		_:
 			return
+	_reach_for_the_key(ride, delta)
 	# The baked clip sits up straight; the trunk leans on top of it as far as the planner leans a rider to reach.
 	if not _clip_ride:
 		out.lean_pitch += minf(ride.hips_pitch + ride.spine_pitch, CLIP_RIDER_LEAN) * _ride_hands
@@ -472,6 +481,41 @@ func _plan_ride_hands(ctx: InteractionContext, out: PoseTargets, delta: float) -
 		out.hand_normal[side] = ride.hand_normal[side]
 		out.hand_thumb[side] = ride.hand_thumb[side]
 		out.hand_shape[side] = ride.hand_shape[side]
+
+
+## Both hands under a thing that two carry between them.
+func _plan_bearing(ctx: InteractionContext, out: PoseTargets, delta: float) -> void:
+	_bears = move_toward(_bears, 1.0 if not ctx.borne.is_empty() else 0.0, delta / BLEND_IN)
+	if not ctx.borne.is_empty():
+		_borne = ctx.borne
+	if _bears <= 0.0 or _borne.size() < 2:
+		return
+	var to_model: Transform3D = rig.world_to_canon(_skeleton)
+	var share: float = smoothstep(0.0, 1.0, _bears)
+	PosePlanner.bear(rig, [to_model * _borne[0], to_model * _borne[1]], share, out)
+	var side: int = _gesture_side
+	for hand: int in 2:
+		_gesture_side = hand
+		_come_closer(to_model * _borne[hand], share, out)
+	_gesture_side = side
+
+
+## The driver's right hand goes from the wheel to the key and turns it.
+func _reach_for_the_key(ride: PoseTargets, delta: float) -> void:
+	var key: Vector3 = _vehicle.key_in_hand() if mode_for(_vehicle, _seat) == Mode.CAR_DRIVER else Vector3.INF
+	_at_key = move_toward(_at_key, 1.0 if key.is_finite() else 0.0, delta / KEY_SECONDS)
+	if key.is_finite():
+		_key_place = key
+	if _at_key <= 0.0:
+		return
+	var there: PoseTargets = PoseTargets.new()
+	PosePlanner.take(rig, rig.world_to_canon(_skeleton) * _key_place, PosePlanner.HELD_AT, there)
+	var right: int = RigMeasure.RIGHT
+	var share: float = smoothstep(0.0, 1.0, _at_key)
+	ride.arm_target[right] = ride.arm_target[right].lerp(there.arm_target[right], share)
+	ride.hand_normal[right] = ride.hand_normal[right].slerp(there.hand_normal[right], share).normalized()
+	ride.hand_thumb[right] = ride.hand_thumb[right].slerp(there.hand_thumb[right], share).normalized()
+	ride.hand_shape[right] = HandRig.blend(ride.hand_shape[right], there.hand_shape[right], share)
 
 
 ## The driver's right foot is at the gas and goes over to the brake; either goes down under it. The knee stays up.

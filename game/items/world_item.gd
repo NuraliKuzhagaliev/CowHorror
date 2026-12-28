@@ -28,8 +28,9 @@ const ARRIVED: float = 0.002
 ## It goes on by itself this long without a word from the host (seconds).
 const GLIDES_ON: float = 0.15
 ## Two carriers further apart than this lose each other's end.
-const CARRY_REACH: float = 3.0
+const CARRY_REACH: float = 2.0
 const CARRY_HEIGHT: float = 0.9
+const HANDS_APART: float = 0.22
 ## A key item that falls this far below where it began, or is carried this far away, goes home.
 const KILL_DEPTH: float = 12.0
 const MAX_DISTANCE_FROM_HOME: float = 700.0
@@ -56,6 +57,9 @@ var charge: float = 1.0
 ## True while the item is shut away in a `SearchSpot`: invisible, out of reach, not simulated. On every peer.
 var dormant: bool = false
 var _dormant_snapshot: Dictionary = {}
+## What hangs on a nail hangs there again when it is put back to that very place (a checkpoint, a lost key).
+var _nail: Transform3D = Transform3D(Basis.IDENTITY, Vector3.INF)
+const AT_THE_NAIL: float = 0.05
 var _speed_before_hit: float = 0.0
 ## Clients: where the host has it now and how fast it goes there, while it is on its way; and how old that word is.
 var _goal: Transform3D = Transform3D.IDENTITY
@@ -233,6 +237,14 @@ func get_state() -> Dictionary:
 	if data.tool == ItemData.Tool.TORCH:
 		saved["charge"] = charge
 	return saved
+
+
+## Every peer, as the level is built: it hangs here (world) until somebody takes it.
+func hang(at: Transform3D) -> void:
+	_nail = at
+	global_transform = at
+	home = at.origin
+	freeze = true
 
 
 ## Shuts the item away (a search spot that was not searched yet) or lets it out. A snapshot restored while it was
@@ -424,12 +436,13 @@ func _apply_released(at: Vector3, velocity: Vector3, turn: Basis = Basis.IDENTIT
 	visible = true
 	collision_layer = LAYER
 	collision_mask = MASK
-	global_transform = Transform3D(turn, at)
+	var hangs: bool = _nail.is_finite() and velocity.is_zero_approx() and at.distance_to(_nail.origin) < AT_THE_NAIL
+	global_transform = _nail if hangs else Transform3D(turn, at)
 	_goal = global_transform
 	_glide = velocity
 	_word_age = 0.0
 	_is_following = not multiplayer.is_server()
-	freeze = not multiplayer.is_server()
+	freeze = hangs or not multiplayer.is_server()
 	linear_velocity = velocity
 	angular_velocity = spin
 	sleeping = false
@@ -557,6 +570,23 @@ func _hang_between(carrier: Player, helper: Player) -> void:
 	var along: Vector3 = Vector3(to.x - from.x, 0.0, to.z - from.z)
 	var facing: Basis = Basis.looking_at(along) if along.length() > 0.1 else carrier.global_basis
 	global_transform = Transform3D(facing, (from + to) / 2.0 + Vector3.UP * CARRY_HEIGHT)
+	for bearer: Player in [carrier, helper] as Array[Player]:
+		if bearer.animator != null:
+			bearer.animator.bear(ends_for(-1.0 if bearer == carrier else 1.0))
+
+
+## Where a bearer's hands are under this thing (world): the left, the right. `end` is -1 for the one its -Z points away
+## from (the carrier), 1 for the helper.
+func ends_for(end: float) -> Array[Vector3]:
+	var aside: float = minf(data.size.x / 2.0, HANDS_APART)
+	# Something round is taken where its rim is.
+	var along: float = data.size.z / 2.0
+	if data.size.x > HANDS_APART * 2.0:
+		along = sqrt(maxf(along * along - aside * aside, 0.0))
+	var under: float = -data.size.y / 2.0
+	return [
+		global_transform * Vector3(aside * end, under, -along * end), global_transform * Vector3(-aside * end, under, -along * end),
+	]
 
 
 ## Every peer: an empty bottle or can is thrown aside by whoever drank it.

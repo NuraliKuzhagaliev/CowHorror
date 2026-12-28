@@ -34,6 +34,9 @@ const DRAIN_FACTOR: float = 3.0
 ## The work is low: whoever does it goes down on their knees for as long as they hold.
 @export var kneels: bool = false
 
+## Whoever does it holds their breath, and lets it out after.
+@export var is_breathless: bool = false
+
 ## What the hand takes it by; null: where the eyes meet it.
 var grip: DoorHandle
 ## What lights up when somebody looks at it; null: its body.
@@ -63,6 +66,15 @@ func set_holding(player: Player, is_holding: bool) -> void:
 		_holders[peer_id] = player
 	else:
 		_holders.erase(peer_id)
+
+
+## Host: who holds the button on it now.
+func holders() -> Array[Player]:
+	var found: Array[Player] = []
+	for player: Player in _holders.values():
+		if is_instance_valid(player):
+			found.append(player)
+	return found
 
 
 func _physics_process(delta: float) -> void:

@@ -24,6 +24,8 @@ const GATE_OPEN: float = PI / 2.0
 const DOOR_SPEED: float = 1.0 / 0.35
 const HOOD_SPEED: float = 2.0
 const KEY_TURN: float = 0.9
+## Radians a second.
+const KEY_TURNS: float = 7.0
 const PEDAL_TURN: float = 0.22
 
 ## The springs: how fast the body swings (rad/s), how soon that dies down, how far it can go.
@@ -78,6 +80,7 @@ var _gate: Node3D
 var _hood: Node3D
 var _rim: Node3D
 var _key: Node3D
+var _key_angle: float = 0.0
 var _pedals: Array[Node3D] = []
 var _parts: Dictionary[StringName, Node3D] = {}
 var _part_rest: Dictionary[StringName, Transform3D] = {}
@@ -284,7 +287,13 @@ func tick(delta: float, speed: float, exclude: Array[RID]) -> void:
 		door_now[index] = move_toward(door_now[index], door_wanted[index], DOOR_SPEED * delta)
 		_hear_door(index)
 	hood_now = move_toward(hood_now, hood_wanted, HOOD_SPEED * delta)
+	_key_angle = move_toward(_key_angle, KEY_TURN if key_turned else 0.0, KEY_TURNS * delta)
 	_show()
+
+
+## Where the driver's fingers take the key (world).
+func key_place() -> Vector3:
+	return _key.global_position
 
 
 ## The way the body's wheels stand on the ground right now, as height, pitch and roll.
@@ -330,7 +339,7 @@ func _show() -> void:
 	_gate.rotation.x = -smoothstep(0.0, 1.0, door_now[TruckLayout.GATE]) * GATE_OPEN
 	_hood.rotation.x = -smoothstep(0.0, 1.0, hood_now) * HOOD_OPEN
 	_rim.basis = Basis(Vector3.BACK, steer_share() * PosePlanner.WHEEL_LOCK)
-	_key.rotation.z = KEY_TURN if key_turned else 0.0
+	_key.rotation.z = _key_angle
 	_pedals[0].rotation.x = _pedal_rest - gas * PEDAL_TURN
 	_pedals[1].rotation.x = _pedal_rest - brake * PEDAL_TURN
 
