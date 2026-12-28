@@ -74,9 +74,10 @@ func _physics_process(delta: float) -> void:
 	if is_multiplayer_authority():
 		animator.fear = StressDirector.current.own_value / StressMeter.MAXIMUM if StressDirector.current != null and StressDirector.current.own_active else 0.0
 	animator.tuck = HeldPose.tuck(player.view_transform(), HeldPose.wall_distance(player, player.view_transform()))
-	animator.hiding_kind = player.hiding.spot.kind if player.hiding != null and player.hiding.spot != null else -1
-	if player.hiding != null and player.hiding.spot != null:
-		var spot: HideSpot = player.hiding.spot
+	# The place may leave the world a moment before the player does (another level).
+	var spot: HideSpot = player.hiding.spot if player.hiding != null and is_instance_valid(player.hiding.spot) else null
+	animator.hiding_kind = spot.kind if spot != null else -1
+	if spot != null and spot.is_inside_tree():
 		animator.hide_pose = spot.pose
 		animator.hide_yaw = spot.global_rotation.y + spot.body_turn
 		animator.hide_back = spot.body_back
