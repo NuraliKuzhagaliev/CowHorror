@@ -342,13 +342,16 @@ func raise_strap(up: bool) -> void:
 
 ## Host only.
 func pick_up(item: WorldItem) -> void:
-	var path: String = String(item.get_path())
-	# Tried on a copy, so that a refusal changes nothing.
-	if not model.copy().add(path, item.data.is_heavy, item.data.is_on_strap, item.data.tool == ItemData.Tool.TORCH):
+	if not has_room_for(item):
 		var key: String = "MSG_HANDS_FULL" if model.heavy != "" else "MSG_BACKPACK_FULL"
 		player.show_message("CAM_MSG_ONE" if item.data.is_on_strap else key)
 		return
 	item.take(player)
+
+
+## Tried on a copy, so that a refusal changes nothing.
+func has_room_for(item: WorldItem) -> bool:
+	return model.copy().add(String(item.get_path()), item.data.is_heavy, item.data.is_on_strap, item.data.tool == ItemData.Tool.TORCH)
 
 
 ## Every peer, when an item reaches this player.

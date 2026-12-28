@@ -459,6 +459,66 @@ func test_the_key_is_worked_loose_and_not_if_he_turns() -> void:
 	assert_eq(_level.parts["pickup_keys"].holder_id, 1)
 
 
+## On all fours he is quicker than whoever creeps after him: the ring is off sooner and from a little further.
+func test_the_key_can_be_pulled_off_him_as_he_crawls() -> void:
+	await _at(FarmsteadStory.Phase.KEY)
+	_story.set_physics_process(false)
+	_farmer.set_physics_process(false)
+	_farmer._errand = _farmer.global_position
+	_player.set_physics_process(false)
+	var use: Interactable = _farmer.get_node(^"RingTouch/Interactable") as Interactable
+	_player.global_position = _farmer.global_transform * Vector3(0.0, 0.1, 2.0)
+	assert_false(_under.belt.can_pull(_player), "too far off while he stands")
+	_farmer.rig().stride.crawl = 1.0
+	assert_eq(_farmer.rig().crawl(), 1.0)
+	assert_true(_under.belt.can_pull(_player))
+	await wait_physics_frames(2)
+	assert_eq(use.hold_seconds, UndergroundRules.KEY_SECONDS_CRAWLING)
+	# He gains 0.8 m/s on them: from a metre behind there is time enough.
+	assert_gt((UndergroundRules.KEY_REACH_CRAWLING - 1.0) / 0.8, UndergroundRules.KEY_SECONDS_CRAWLING + 0.3)
+
+
+## With no room for it they are told at once, and the ring hangs where it hung.
+func test_a_full_backpack_is_told_before_the_pull() -> void:
+	await _at(FarmsteadStory.Phase.KEY)
+	_story.set_physics_process(false)
+	_farmer.set_physics_process(false)
+	_farmer._errand = _farmer.global_position
+	_player.set_physics_process(false)
+	_player.global_position = _farmer.global_transform * Vector3(0.0, 0.1, 1.2)
+	var told: Array[String] = []
+	_player.message_requested.connect(func(key: String) -> void: told.append(key))
+	var index: int = 0
+	while _player.inventory.has_room_for(_level.parts["pickup_keys"]) and index < 20:
+		_player.inventory.model.add("stone%d" % index, false)
+		index += 1
+	var use: Interactable = _farmer.get_node(^"RingTouch/Interactable") as Interactable
+	use.set_holding(_player, true)
+	await wait_seconds(0.3)
+	assert_has(told, "MSG_BACKPACK_FULL")
+	assert_true(use.holders().is_empty())
+	await wait_seconds(1.2)
+	assert_almost_eq(float(_under.belt.get(&"_pulled")), 0.0, 0.01)
+
+
+## The other end of a heavy thing is taken from near by; from further off one is told to come closer.
+func test_the_other_end_is_taken_from_near() -> void:
+	var battery: WorldItem = _level.parts["pickup_battery"]
+	_player.inventory.pick_up(battery)
+	var friend: Player = _friend(_player.global_position + Vector3(0.0, 0.0, -2.3))
+	battery._on_interacted(friend)
+	assert_eq(battery.helper_id, 0, "too far off")
+	friend.global_position = _player.global_position + Vector3(0.0, 0.0, -1.8)
+	battery._on_interacted(friend)
+	assert_eq(battery.helper_id, FRIEND)
+	friend.global_position = _player.global_position + Vector3(0.0, 0.0, -2.3)
+	await wait_physics_frames(3)
+	assert_eq(battery.helper_id, FRIEND, "one step does not lose it")
+	friend.global_position = _player.global_position + Vector3(0.0, 0.0, -3.0)
+	await wait_physics_frames(3)
+	assert_eq(battery.helper_id, 0)
+
+
 ## On the artist's nail, not on a shelf; and there again when a checkpoint puts them back.
 func test_the_keys_hang_on_their_nail() -> void:
 	var keys: WorldItem = _level.parts["pickup_keys"]

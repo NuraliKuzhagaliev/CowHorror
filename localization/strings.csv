@@ -69,6 +69,7 @@ ITEM_STETHOSCOPE,Stethoscope,Стетоскоп
 ITEM_EARRING,Earring,Серьга
 ITEM_POLICE_BADGE,Police badge,Полицейский жетон
 PROMPT_HELP_CARRY,Take the other end,Взяться вдвоём
+MSG_HELP_CLOSER,Step closer to take the other end.,"Подойдите ближе, чтобы взяться за другой конец."
 PROMPT_HIDE,Hide,Спрятаться
 PROMPT_LEAVE_SPOT,[{use}] Leave   [{breath}] Hold breath,[{use}] Выйти   [{breath}] Задержать дыхание
 MSG_SPOT_FULL,No room here.,Здесь нет места.

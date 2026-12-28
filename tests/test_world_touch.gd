@@ -217,3 +217,30 @@ func test_a_flood_of_requests_is_cut_short() -> void:
 	assert_between(passed, 6, 9)
 	await wait_seconds(0.5)
 	assert_false(hand._is_flooding())
+
+
+## Whoever leaves the game in the middle of their work leaves no trace in it.
+func test_somebody_leaves_the_game_while_they_work() -> void:
+	await _stand()
+	var point: RepairPoint = _point(2.0)
+	var other: Player = PLAYER.instantiate() as Player
+	other.name = "5"
+	other.position = Vector3(0.6, 0.05, 0.0)
+	_stage.add_child(other)
+	point.interactable().set_holding(other, true)
+	point.interactable()._holders[5] = other
+	await wait_physics_frames(3)
+	other.free()
+	await wait_physics_frames(3)
+	assert_true(point.interactable().holders().is_empty())
+
+
+## Each refusal is heard, not only the first.
+func test_every_refusal_is_heard() -> void:
+	await _stand()
+	var hand: Interactor = _player.get_node(^"%Interactor") as Interactor
+	var before: int = get_tree().get_nodes_in_group(Sfx.GROUP).size()
+	hand.refuse()
+	await wait_seconds(Interactor.REFUSED_EVERY + 0.05)
+	hand.refuse()
+	assert_eq(get_tree().get_nodes_in_group(Sfx.GROUP).size(), before + 2)

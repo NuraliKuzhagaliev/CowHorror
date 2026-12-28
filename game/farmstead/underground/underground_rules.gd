@@ -51,8 +51,11 @@ const CHECK_NOT_WITHIN: float = 8.0
 const LEAVES_KEY_AFTER: float = 150.0
 ## An arm's reach to the ring at his back, and how far round behind him one has to be (the cosine).
 const KEY_REACH: float = 1.8
-## So long one works at the ring (seconds).
+## So long one works at the ring (seconds). On all fours he is quicker than whoever creeps after him: it is off sooner, and
+## a little further off.
 const KEY_SECONDS: float = 1.2
+const KEY_SECONDS_CRAWLING: float = 0.6
+const KEY_REACH_CRAWLING: float = 2.1
 const KEY_BEHIND: float = 0.35
 
 
@@ -76,12 +79,12 @@ static func must_snatch(hunted_for: float, no_way_for: float, taking_for: float)
 
 
 ## Whether `at` is behind somebody who stands at `his` place (-Z forward), near enough to reach his belt.
-static func is_behind(his: Transform3D, at: Vector3) -> bool:
+static func is_behind(his: Transform3D, at: Vector3, reach: float = KEY_REACH) -> bool:
 	var to: Vector3 = at - his.origin
 	if absf(to.y) > 1.6:
 		return false
 	to.y = 0.0
-	if to.length() > KEY_REACH or to.length() < 0.01:
+	if to.length() > reach or to.length() < 0.01:
 		return false
 	return to.normalized().dot((his.basis.z * Vector3(1.0, 0.0, 1.0)).normalized()) >= KEY_BEHIND
 

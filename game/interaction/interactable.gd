@@ -72,9 +72,9 @@ func set_holding(player: Player, is_holding: bool) -> void:
 ## Host: who holds the button on it now.
 func holders() -> Array[Player]:
 	var found: Array[Player] = []
-	for player: Player in _holders.values():
-		if is_instance_valid(player):
-			found.append(player)
+	for peer_id: int in _holders:
+		if is_instance_valid(_holders[peer_id]):
+			found.append(_holders[peer_id])
 	return found
 
 
@@ -83,8 +83,12 @@ func _physics_process(delta: float) -> void:
 		return
 	var body: Node3D = get_parent() as Node3D
 	for peer_id: int in _holders.keys():
+		# Whoever has left the game is gone already: not to be put into a variable.
+		if not is_instance_valid(_holders[peer_id]):
+			_holders.erase(peer_id)
+			continue
 		var holder: Player = _holders[peer_id]
-		if not is_instance_valid(holder) or not holder.has_free_hands() or gap_to(body, holder.global_position) > MAX_HOLD_DISTANCE:
+		if not holder.has_free_hands() or gap_to(body, holder.global_position) > MAX_HOLD_DISTANCE:
 			_holders.erase(peer_id)
 	var before: float = progress
 	if _holders.size() >= required_holders():

@@ -36,6 +36,7 @@ var _swing: float = 0.0
 var _waited: float = 0.0
 var _pull: Interactable
 var _pulled: float = 0.0
+var _motion: JobMotion
 
 
 static func create(parent: Node, level: Node3D, farmer: FarmsteadFarmer, farm: Node3D) -> BeltKey:
@@ -76,7 +77,7 @@ func _build() -> void:
 	_pull.is_breathless = true
 	_pull.grip = DoorHandle.on(_touch, DoorHandle.Kind.RAIL, Transform3D.IDENTITY, true)
 	_pull.interacted.connect(_on_pulled)
-	JobMotion.add_to(_pull, func(share: float) -> void: _pulled = share, [
+	_motion = JobMotion.add_to(_pull, func(share: float) -> void: _pulled = share, [
 		JobMotion.beat(0.02, "body_cloth", -14.0), JobMotion.beat(0.3, "lib:keys", -16.0, 0.9),
 		JobMotion.beat(0.72, "lib:keys", -13.0, 1.0), JobMotion.beat(0.98, "belt_snap", -8.0),
 	])
@@ -121,14 +122,25 @@ func _leave_in_den() -> void:
 
 ## Host: whether this player could have it right now.
 func can_pull(player: Player) -> bool:
-	return at == UndergroundRules.KeyAt.BELT and _farmer.is_busy() \
-		and UndergroundRules.is_behind(_farmer.global_transform, player.global_position)
+	return at == UndergroundRules.KeyAt.BELT and _farmer.is_busy() and _is_at_his_back(player)
+
+
+func _is_at_his_back(player: Player) -> bool:
+	var reach: float = UndergroundRules.KEY_REACH_CRAWLING if _on_all_fours() else UndergroundRules.KEY_REACH
+	return UndergroundRules.is_behind(_farmer.global_transform, player.global_position, reach)
+
+
+func _on_all_fours() -> bool:
+	return _farmer.rig().crawl() > 0.5
 
 
 ## Host: he has turned, or is done with what kept him busy: whoever was at it lets go.
 func _watch_the_hands() -> void:
 	for player: Player in _pull.holders():
-		if not can_pull(player):
+		var has_room: bool = player.inventory.has_room_for(item())
+		if not has_room:
+			player.show_message("MSG_HANDS_FULL" if player.inventory.model.heavy != "" else "MSG_BACKPACK_FULL")
+		if not has_room or not can_pull(player):
 			_pull.set_holding(player, false)
 			(player.get_node(^"%Interactor") as Interactor).refuse()
 
@@ -191,6 +203,9 @@ func _process(delta: float) -> void:
 	if not _ring.visible or not _farmer.visible:
 		return
 	_swing = lerpf(_swing, 0.0, 1.0 - exp(-3.0 * delta))
+	if _pulled > 0.0 and not _motion.is_working():
+		# Let go of, whatever had been done.
+		_pulled = maxf(_pulled - delta * 4.0, 0.0)
 	var his: Transform3D = _farmer.get_global_transform_interpolated()
 	var place: Vector3 = his * (_farmer.rig().hips() + back_for(_farmer.rig().crawl()) + PULLED * _pulled)
 	if _pulled > 0.0:
@@ -205,6 +220,7 @@ static func back_for(crawl: float) -> Vector3:
 
 
 func _physics_process(_delta: float) -> void:
+	_pull.hold_seconds = UndergroundRules.KEY_SECONDS_CRAWLING if _on_all_fours() else UndergroundRules.KEY_SECONDS
 	if multiplayer.is_server():
 		_watch_the_hands()
 	var place: Vector3 = _farmer.rig().hips() + back_for(_farmer.rig().crawl()) if _ring.visible else Vector3.ZERO
@@ -215,7 +231,7 @@ func _physics_process(_delta: float) -> void:
 func _am_behind() -> bool:
 	for player: Player in Graybox.players(get_tree()):
 		if player.is_multiplayer_authority():
-			return UndergroundRules.is_behind(_farmer.global_transform, player.global_position)
+			return _is_at_his_back(player)
 	return false
 
 

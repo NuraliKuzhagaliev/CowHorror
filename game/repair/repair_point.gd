@@ -123,12 +123,12 @@ func _tell(player: Player, key: String) -> void:
 func _physics_process(delta: float) -> void:
 	if _interactable == null or not multiplayer.is_server():
 		return
-	var holders: Dictionary = _interactable.get(&"_holders") as Dictionary
-	for peer: int in holders.keys():
-		var player: Player = holders[peer] as Player
-		if is_instance_valid(player) and not check(player):
+	var holders: Array[Player] = _interactable.holders()
+	for player: Player in holders:
+		if not check(player):
 			_interactable.set_holding(player, false)
 			(player.get_node(^"%Interactor") as Interactor).refuse()
+	holders = _interactable.holders()
 	_interactable.hold_seconds = seconds_for(seconds, assisted, holders.size())
 	if noise_radius > 0.0 and motion == null and _interactable.progress > 0.0 and not holders.is_empty():
 		_noise_clock -= delta

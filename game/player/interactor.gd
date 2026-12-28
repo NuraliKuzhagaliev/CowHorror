@@ -28,6 +28,9 @@ var _prompt_key: String = ""
 var _holding: Interactable
 ## The host said no to what is held: the key has to be pressed anew.
 var _is_refused: bool = false
+## A refusal is heard no oftener than this (seconds).
+const REFUSED_EVERY: float = 0.25
+var _refused_at: float = -REFUSED_EVERY
 ## Host: how many requests this player may still make right now.
 const REQUESTS_A_SECOND: float = 8.0
 var _requests_left: float = REQUESTS_A_SECOND
@@ -153,9 +156,11 @@ func _apply_refused() -> void:
 
 ## The hand comes back with nothing done: seen, and heard a little by whoever it belongs to.
 func _draw_back() -> void:
-	if _is_refused:
-		return
 	_is_refused = true
+	var now: float = Time.get_ticks_msec() / 1000.0
+	if now < _refused_at + REFUSED_EVERY:
+		return
+	_refused_at = now
 	var at: Vector3 = get_collision_point() if is_colliding() else player.global_position + Vector3.UP
 	WorldSfx.play_at(self, "body_cloth", at, -14.0, 1.25, 8.0)
 

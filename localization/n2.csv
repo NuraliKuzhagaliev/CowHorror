@@ -163,7 +163,7 @@ F2_MSG_CROUCH,Too low to stand. Crouch [{crouch}] to get in.,Здесь не в�
 F2_MSG_KEY_TAKEN,You have the key. Back to the truck!,Ключ у вас. Назад к пикапу!
 F2_GRP_KEY_GONE,"The key was in the lock. Now it rings on his belt.","Ключ был в замке. Теперь он звенит у него на поясе."
 F2_HINT_VENT,"There is a grate low in the west wall of the basement. Behind it is a way out, but only crouched.","Внизу западной стены подвала есть решётка. За ней выход, но пройти можно только пригнувшись."
-F2_HINT_KEY_BACK,"His ring of keys hangs at his back. Come from behind while he looks at a cage, carries somebody or crawls. Sometimes he leaves it in his den underground.","Связка висит у него за спиной. Подойдите сзади, пока он смотрит на клетку, несёт кого-то или ползёт. Иногда он оставляет её в своём логове под землёй."
+F2_HINT_KEY_BACK,"His ring of keys hangs at his back. Creep up from behind, crouched, while he looks at a cage, locks it or crawls. Sometimes he leaves it in his den underground.","Связка висит у него за спиной. Подкрадитесь сзади пригнувшись, пока он смотрит на клетку, запирает её или ползёт. Иногда он оставляет её в своём логове под землёй."
 F2_DREAM_HINT_BRIDGE,This is a dream. Go to the tall fire before it burns down.,"Это сон. Идите к высокому огню, пока он не догорел."
 F2_DREAM_HINT_HOUSE,This is a dream. Go to the door with the light. Do not look back.,"Это сон. Идите к двери, из-под которой свет. Не оглядывайтесь."
 F2_DREAM_HINT_FIELD,This is a dream. Walk towards the bell and the light. Do not run.,Это сон. Идите на колокольчик и на свет. Не бегите.

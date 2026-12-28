@@ -1392,8 +1392,29 @@ func _keep_calm() -> void:
 ## worked with real keys, the key is pulled off his belt from behind and turned in the lock.
 func farm_under() -> void:
 	await _farm_begin(true)
+	# The level still sees to it that everybody has come where the chapter begins (Arrivals).
+	await bot.wait(5.0)
 	_fill_truck(Vector3(91.0, 0.3, -67.0))
 	await _be_taken()
+	await _leave_basement()
+	await _fetch_key()
+
+
+## Killed in the basement, back at its checkpoint: one can get out of it all the same.
+func farm_under_again() -> void:
+	await _farm_begin(true)
+	await bot.wait(5.0)
+	_fill_truck(Vector3(91.0, 0.3, -67.0))
+	await _be_taken()
+	await bot.wait_for(func() -> bool: return (bot.story() as FarmsteadStory).phase == FarmsteadStory.Phase.BASEMENT, 90.0, "BASEMENT")
+	await bot.wait(4.0)
+	var before: Node = bot.level()
+	DeathDirector.current.kill(1)
+	await bot.wait_for(func() -> bool: return bot.level() != null and bot.level() != before and bot.story() is FarmsteadStory and not bot.player().is_dead, 40.0, "back at the checkpoint")
+	await bot.wait(8.0)
+	var cages: FarmCages = bot.level().get(&"cages") as FarmCages
+	bot.log_("again: phase %s, held %s, asleep %s, %s" % [FarmsteadStory.Phase.keys()[(bot.story() as FarmsteadStory).phase], cages.inside, bot.player().is_asleep, bot._where()])
+	bot.shot("again")
 	await _leave_basement()
 	await _fetch_key()
 
@@ -1562,8 +1583,11 @@ func _fetch_key() -> void:
 		await bot.wait(0.1)
 	bot.log_("at his back: prompt %s" % bot._prompt())
 	bot.shot("belt")
-	await bot.tap(&"interact")
+	bot.key(&"interact", true)
+	await bot.wait(0.7)
+	bot.shot("pulling")
 	await bot.wait_for(func() -> bool: return under.belt.at == UndergroundRules.KeyAt.TAKEN, 3.0, "the key is mine")
+	bot.key(&"interact", false)
 	bot.shot("got_it")
 	bot.teleport(Vector3(91.0, 0.3, -67.0))
 	await _farm_step(FarmsteadRules.Step.KEYS)

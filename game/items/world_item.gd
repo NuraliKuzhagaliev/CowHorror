@@ -28,7 +28,9 @@ const ARRIVED: float = 0.002
 ## It goes on by itself this long without a word from the host (seconds).
 const GLIDES_ON: float = 0.15
 ## Two carriers further apart than this lose each other's end.
-const CARRY_REACH: float = 2.0
+const CARRY_REACH: float = 2.4
+## The other end is taken from this near only, so that a step does not lose it again.
+const HELP_REACH: float = 2.0
 const CARRY_HEIGHT: float = 0.9
 const HANDS_APART: float = 0.22
 ## A key item that falls this far below where it began, or is carried this far away, goes home.
@@ -408,6 +410,10 @@ func _on_interacted(player: Player) -> void:
 			return
 		player.inventory.pick_up(self)
 	elif _can_help(player):
+		if player.global_position.distance_to(_holder().global_position) > HELP_REACH:
+			player.show_message("MSG_HELP_CLOSER")
+			(player.get_node(^"%Interactor") as Interactor).refuse()
+			return
 		_apply_helper.rpc(player.get_multiplayer_authority())
 
 
