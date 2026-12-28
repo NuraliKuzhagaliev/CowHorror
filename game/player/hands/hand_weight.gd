@@ -34,6 +34,8 @@ const CUT: float = 0.5
 ## Where the thing is, seen from the place the hand is meant to be at (world, metres).
 var offset: Vector3 = Vector3.ZERO
 var kg: float = 0.0
+## How much the hand has changed its speed in this frame (metres a second): what pushes what is inside the thing.
+var push: Vector3 = Vector3.ZERO
 
 var _speed: Vector3 = Vector3.ZERO
 var _goal: Vector3 = Vector3.INF
@@ -65,6 +67,7 @@ static func sag(mass: float) -> float:
 ## One drawn frame: the hand is meant to be at `goal` (world).
 func step(goal: Vector3, mass: float, delta: float) -> void:
 	kg = mass
+	push = Vector3.ZERO
 	if delta <= 0.0:
 		return
 	if not _goal.is_finite() or goal.distance_to(_goal) > CUT:
@@ -78,6 +81,7 @@ func step(goal: Vector3, mass: float, delta: float) -> void:
 	var stiff: float = stiffness(mass)
 	var drag: float = 2.0 * damping(mass) * stiff
 	var most: float = limit(mass)
+	var began: Vector3 = _goal_speed
 	for i: int in steps:
 		var before: Vector3 = _goal_speed
 		_goal_speed = _goal_speed.lerp(wanted, 1.0 - exp(-SPEED_FOLLOW * part))
@@ -89,6 +93,7 @@ func step(goal: Vector3, mass: float, delta: float) -> void:
 			var out: Vector3 = offset / far
 			offset = out * most
 			_speed -= out * maxf(_speed.dot(out), 0.0)
+	push = _goal_speed - began
 
 
 ## The hand has just lifted it off: it pulls the arm down, then comes up past its place and settles.

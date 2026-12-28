@@ -73,6 +73,8 @@ var sway: HandSway
 ## The weight of what the right hand holds, and of the light in the other one: everybody's, worked out by every peer.
 var heft: HandWeight = HandWeight.new()
 var torch_heft: HandWeight = HandWeight.new()
+## Own body: what is inside the thing in the hand, heard as the hand moves it.
+var inside: ItemInside = ItemInside.new()
 ## How far the right hand is still at something out there (0 to 1).
 var reaching: float = 0.0
 ## Own body: asked with the way a palm faces (seen from the eyes), it says where the underside of what is looked over is
@@ -206,6 +208,10 @@ func plan(rig: RigMeasure, skeleton: Skeleton3D) -> void:
 				_contact[LEFT] = _grip_hand(hands, LEFT, grip, grip.palm_left, hugged.basis, share)
 				_aim_hand(RIGHT, hugged * _contact[RIGHT], share)
 				_aim_hand(LEFT, hugged * _contact[LEFT], share)
+		if is_own and _has_item() and item.visible:
+			var strength: float = inside.step(heft.push, delta)
+			if strength > 0.0:
+				ItemInside.whisper(item, strength)
 	var side: int = torch_side()
 	if torch != null and torch_grip != null and side >= 0 and torch_amount > 0.0:
 		torch_heft.step(_way_of_the_light(eyes, side).origin, ItemMatter.kg(ItemCatalog.data(torch_grip.kind)), delta)
@@ -282,6 +288,7 @@ func _take_the_weight() -> void:
 	if now != _hung:
 		_hung = now
 		heft.still()
+		inside.still()
 		_is_to_lift = now != null and from_share[RIGHT] > 0.0
 	if _is_to_lift and reaching < LIFTS_OFF:
 		_is_to_lift = false

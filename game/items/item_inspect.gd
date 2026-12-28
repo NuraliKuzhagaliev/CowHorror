@@ -32,6 +32,8 @@ const MOVE_FROM: float = 0.2
 ## Seconds from the hand (or from where it lies) before the eyes, and back.
 const COME_SECONDS: float = 0.28
 const GO_SECONDS: float = 0.15
+## A turn before the eyes shakes what is inside it (metres a second for a radian).
+const SHAKES: float = 2.6
 ## The light on the thing touches nothing else.
 const LAYER: int = 1 << 18
 const LIGHT_ENERGY: float = 0.5
@@ -70,6 +72,8 @@ var _behind: Vector3 = Vector3.ZERO
 var _behind_speed: Vector3 = Vector3.ZERO
 var _heft: HandWeight = HandWeight.new()
 var _kg: float = 0.0
+var _inside: ItemInside = ItemInside.new()
+var _shaken: Vector3 = Vector3.ZERO
 var _bounds: AABB = AABB()
 var _time: float = 0.0
 var _going: Node3D
@@ -167,6 +171,7 @@ func open_model(model: Node3D, key: String, source: Node3D = null, start: Transf
 	_behind = Vector3.ZERO
 	_behind_speed = Vector3.ZERO
 	_heft.still()
+	_inside.still()
 	var bounds: AABB = ItemGrip.bounds_of(model)
 	_bounds = bounds
 	model.position = -(model.transform.basis * bounds.get_center())
@@ -274,6 +279,10 @@ func _weigh(delta: float) -> void:
 		return
 	_time += delta
 	_heft.step(_way.position + _pivot.position, _kg, delta)
+	var strength: float = _inside.step(_heft.push + _shaken, delta)
+	_shaken = Vector3.ZERO
+	if strength > 0.0 and is_instance_valid(_item):
+		ItemInside.whisper(_item, strength)
 	var stiff: float = HandWeight.stiffness(_kg) * TURN_SOFTER
 	var steps: int = maxi(ceili(delta / HandWeight.LONGEST_STEP), 1)
 	var part: float = delta / steps
@@ -327,6 +336,7 @@ func turn(by: Vector2) -> void:
 	if is_open():
 		_pivot.basis = (Basis(Vector3.UP, by.x) * Basis(Vector3.RIGHT, by.y) * _pivot.basis).orthonormalized()
 		_behind = (_behind - Vector3(by.y, by.x, 0.0)).limit_length(TURN_LAG_MOST)
+		_shaken += Vector3(by.x, -by.y, 0.0) * SHAKES * minf(by.length() * 8.0, 1.0)
 		_heft.kick(Vector3(by.x * 0.5, -by.length(), 0.0) * GIVES * HandWeight.felt(_kg))
 
 

@@ -459,6 +459,8 @@ func eat(way: MouthPose.Way) -> void:
 func stop_eating() -> void:
 	if _meal >= 0.0 and _meal < MouthPose.DONE[_meal_way]:
 		_meal = -1.0
+		# Nothing of it is used up before the last gulp.
+		ItemInside.fill(_hands.item, 1.0)
 
 
 ## Every peer, each frame it lasts: what the hands hold is brought to `place` in the world, `share` of the way (0 to 1).
@@ -825,8 +827,10 @@ func _eat_on(delta: float) -> void:
 	if _meal < 0.0:
 		_hands.at_mouth = move_toward(_hands.at_mouth, 0.0, delta / MouthPose.DOWN)
 		return
-	for bite: float in MouthPose.BITES[_meal_way]:
+	var bites: Array = MouthPose.BITES[_meal_way]
+	for bite: float in bites:
 		if _meal < bite and _meal + delta >= bite:
+			ItemInside.fill(_hands.item, ItemInside.left_after(bites.find(bite) + 1, bites.size()))
 			ItemSounds.play(get_parent() as Node3D, "drink_gulp" if _meal_way == MouthPose.Way.DRINK else "eat_bite", -8.0, 8.0)
 	_meal += delta
 	_hands.at_mouth = MouthPose.amount(_meal_way, _meal)

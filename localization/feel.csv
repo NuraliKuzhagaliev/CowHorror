@@ -1,4 +1,5 @@
 keys,en,ru
+FEEL_MSG_KEYS_RING,The keys ring at every step. In the backpack they keep quiet.,Ключи звенят на каждом шагу. В рюкзаке они молчат.
 FEEL_PROMPT_NUTS,Undo the nuts,Открутить гайки
 FEEL_MSG_NEED_SPANNER,Rusted solid. You need the spanner in your hand.,Прикипели намертво. Нужен ключ в руке.
 FEEL_MSG_NUTS_FIRST,The old nuts have to come off first.,Сначала открутите старые гайки.
