@@ -30,6 +30,10 @@ const KNEES_SECONDS: float = 0.5
 ## Something heavy in the arms, or real fear: shorter, quicker steps.
 const HEAVY_PACE: float = 1.06
 const FEAR_PACE: float = 1.08
+## On stairs and steep ground the steps are shorter and quicker: so much longer a pace at STEEP, and the ground is felt so fast.
+const STAIR_PACE: float = 1.35
+const STEEP: float = 0.6
+const SLOPE_FOLLOW: float = 5.0
 const FEARFUL: int = 2
 ## Slower than STOPS it stands, faster than STARTS it goes (m/s): two numbers, so that a halting body does not flicker.
 const STARTS: float = 0.4
@@ -58,6 +62,8 @@ var crawls: bool = false
 ## 0 to 1: knocked down, on the chest; whether it still lies there or is pushing itself up already.
 var flat: float = 0.0
 var lies: bool = false
+## How the ground goes along the way, metres up for each metre on (below 0 down): stairs are about 0.6.
+var slope: float = 0.0
 ## The steps a minute of this person against everybody's.
 var cadence: float = 1.0
 ## Seconds off the ground (0 on it), and seconds since the last landing and how hard it was (m/s).
@@ -87,11 +93,17 @@ func stride() -> float:
 		pace *= HEAVY_PACE
 	if fear >= FEARFUL:
 		pace *= FEAR_PACE
+	pace *= lerpf(1.0, STAIR_PACE, steepness())
 	var on_feet: float = 120.0 * maxf(speed, STOPS) / pace
 	return lerpf(on_feet, CRAWL_STEP * 2.0, crawl)
 
 
-## One physics tick on the ground: the body has gone `moved` (metres, its height does not count).
+## 0 on the level to 1 on stairs, up or down. A kerb or a gentle hill is nothing.
+func steepness() -> float:
+	return smoothstep(0.2, STEEP, absf(slope))
+
+
+## One physics tick on the ground: the body has gone `moved` (metres; its height only says how the ground goes).
 func advance(moved: Vector3, delta: float) -> void:
 	_before = phase
 	landed_for += delta
@@ -105,6 +117,7 @@ func advance(moved: Vector3, delta: float) -> void:
 	else:
 		is_going = way / delta > STARTS
 	if not is_going:
+		slope = 0.0
 		_stood_for += delta
 		if _stood_for > FORGET_AFTER:
 			phase = READY if phase < 0.5 else READY + 0.5
@@ -113,6 +126,7 @@ func advance(moved: Vector3, delta: float) -> void:
 	_stood_for = 0.0
 	if way > 0.0001:
 		heading = flat / way
+		slope = lerpf(slope, clampf(moved.y / way, -1.0, 1.0), 1.0 - exp(-SLOPE_FOLLOW * delta))
 	phase = fposmod(phase + way / stride(), 1.0)
 	if phase < _before:
 		foot_down.emit(0, false)
@@ -151,6 +165,7 @@ func touch_down() -> void:
 ## Nothing of this body is on the ground by itself: carried, in a saddle, put somewhere.
 func rest() -> void:
 	speed = 0.0
+	slope = 0.0
 	is_going = false
 	air_for = 0.0
 	crawls = false

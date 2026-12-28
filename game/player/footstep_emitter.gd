@@ -90,6 +90,7 @@ func _physics_process(delta: float) -> void:
 	var here: Vector3 = player.global_position
 	if player.is_dead:
 		_last = here
+		_lay = false
 		_breath.tick(delta, false)
 		return
 	_breathe(delta)
@@ -98,6 +99,7 @@ func _physics_process(delta: float) -> void:
 	_last = here
 	if not moved.is_finite() or moved.length() > TELEPORT_METRES or player.is_climbing or player.carrier != null or player.animator.seated:
 		clock.rest()
+		_lay = false
 		_peak = here.y
 		_was_grounded = true
 		return

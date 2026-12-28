@@ -19,6 +19,8 @@ const FRONT: Vector4 = Vector4(0.36, 0.28, 0.30, 0.31)
 const BACK: Vector4 = Vector4(0.46, 0.48, 0.60, 0.31)
 const ASIDE_CONTACT: float = 0.68
 const BACK_CONTACT: float = 0.85
+## Down stairs a foot is picked up soon after the body has passed over it, or the leg would trail on the steps above.
+const DOWN_TRAILS: float = 0.4
 ## No more than this share of the cycle on the ground: a slow walk makes small steps.
 const MOST_CONTACT: float = 0.62
 ## Between these speeds the walk becomes a run, and the run a sprint (m/s).
@@ -381,6 +383,7 @@ static func _roll(tip: float, ball: float, heel: float, high: float, ahead: Vect
 func contact() -> Vector2:
 	var front: float = lerpf(lerpf(lerpf(FRONT.x, FRONT.y, _run), FRONT.z, _sprint), FRONT.w, _crouch)
 	var back: float = lerpf(lerpf(lerpf(BACK.x, BACK.y, _run), BACK.z, _sprint), BACK.w, _crouch)
+	back *= lerpf(1.0, DOWN_TRAILS, clock.steepness() if clock.slope < 0.0 else 0.0)
 	var most: float = MOST_CONTACT * clock.stride()
 	# Aside and back nobody reaches as far as ahead.
 	var whole: Vector2 = Vector2(front, back) * rig.scale * lerpf(1.0, ASIDE_CONTACT, absf(sin(way))) * lerpf(1.0, BACK_CONTACT, _back)

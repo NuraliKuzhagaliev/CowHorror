@@ -26,6 +26,8 @@ const STATES: Array[Dictionary] = [
 	{"name": "get_up", "crouched": true, "fell": true, "every": 6, "wait": 1, "from": Vector3(3.0, 0.4, -1.4)},
 	{"name": "ramp", "to": Vector3(0, 0, -3.0), "ramp": 36.0, "every": 3},
 	{"name": "stairs", "to": Vector3(0, 0, -1.5), "ramp": 31.3, "steps": true, "every": 5},
+	{"name": "stairs_up", "to": Vector3(0, 0, -1.5), "ramp": -31.3, "steps": true, "every": 5},
+	{"name": "stairs_run", "to": Vector3(0, 0, -3.4), "ramp": 31.3, "steps": true, "every": 3},
 	{"name": "turn", "turn": 3.0, "every": 5, "wait": 6, "from": Vector3(1.4, 0.2, -3.0)},
 	{"name": "stop", "to": Vector3(0, 0, -3.74), "stop": true, "every": 5, "wait": 48},
 	{"name": "jump", "to": Vector3(0, 0, -3.0), "jump": true, "every": 7, "wait": 48},
@@ -93,15 +95,15 @@ func _floor(ramp: float) -> StaticBody3D:
 	return body
 
 
-## A flight of stairs down along -Z whose edges lie on the line the body is led along.
-func _stairs() -> StaticBody3D:
+## A flight of stairs along -Z (down 1, up -1) whose edges lie on the line the body is led along.
+func _stairs(down: float) -> StaticBody3D:
 	var body: StaticBody3D = StaticBody3D.new()
-	for i: int in range(-6, 24):
+	for i: int in range(-6, 34):
 		var box: BoxShape3D = BoxShape3D.new()
 		box.size = Vector3(3.0, 1.0, 0.28)
 		var shape: CollisionShape3D = CollisionShape3D.new()
 		shape.shape = box
-		shape.position = Vector3(0.0, -0.17 * i - 0.5, -0.28 * i + 0.14)
+		shape.position = Vector3(0.0, -0.17 * down * i - 0.5, -0.28 * i + 0.14 * down)
 		body.add_child(shape)
 		var tread: MeshInstance3D = MeshInstance3D.new()
 		var cube: BoxMesh = BoxMesh.new()
@@ -119,7 +121,7 @@ func _stairs() -> StaticBody3D:
 func _film(state: Dictionary) -> void:
 	var sheet: Image = Image.create(FRAME.x * COUNT, FRAME.y * _who.size(), false, Image.FORMAT_RGB8)
 	for row: int in _who.size():
-		var ground: StaticBody3D = _stairs() if state.has("steps") else _floor(float(state.get("ramp", 0.0)))
+		var ground: StaticBody3D = _stairs(signf(float(state["ramp"]))) if state.has("steps") else _floor(float(state.get("ramp", 0.0)))
 		var holder: Node3D = Node3D.new()
 		var stand: Node3D = Node3D.new()
 		var model: Node3D = Player.BODY_MODELS[int(_who[row])].instantiate() as Node3D
@@ -179,6 +181,8 @@ func _run(state: Dictionary, holder: Node3D, animator: CharacterAnimator, camera
 		holder.global_position.y = holder.global_position.z * tan(ramp) + high
 		holder.rotation.y = yaw
 		var moved: Vector3 = Vector3(pace.x, rising if high > 0.0 else pace.z * tan(ramp) * 0.5, pace.z)
+		# Half of the fall, or the body alone would take it for a jump: how steep it is is said here.
+		animator.clock.slope = -tan(ramp)
 		animator.clock.crawls = bool(state.get("crawl", false)) and tick > 1
 		if bool(state.get("flat", false)):
 			animator.clock.flat = move_toward(animator.clock.flat, 1.0, TICK / 0.18)

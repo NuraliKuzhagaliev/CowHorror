@@ -81,7 +81,7 @@ func _measure(mover: Mover, index: int, seconds: float) -> Dictionary:
 	var skeleton: Skeleton3D = pose.get_skeleton()
 	var rig: RigMeasure = pose.rig
 	var gait: GaitPose = mover.animator.gait
-	var out: Dictionary = {"slide": 0.0, "lowest": 10.0, "planted": 0, "hips": 0.0, "stretch": 0.0}
+	var out: Dictionary = {"slide": 0.0, "lowest": 10.0, "planted": 0, "hips": 0.0, "drop": 0.0}
 	var held: Array[Vector3] = [Vector3.INF, Vector3.INF]
 	var by_heel: Array[bool] = [false, false]
 	var look: Callable = func() -> void:
@@ -89,6 +89,7 @@ func _measure(mover: Mover, index: int, seconds: float) -> Dictionary:
 			var ends: Array[Vector3] = _shoe(skeleton, rig, side, index)
 			out["lowest"] = minf(out["lowest"], minf(ends[0].y, ends[1].y))
 			out["hips"] = maxf(out["hips"], gait.hips_down)
+			out["drop"] = maxf(out["drop"], -mover.animator._feet.hips_drop)
 			if not gait.is_planted[side]:
 				held[side] = Vector3.INF
 				continue
@@ -170,6 +171,47 @@ func test_coming_to_a_stop_closes_the_feet_and_then_nothing_moves() -> void:
 		assert_eq(_steps.size(), 0, "it stands still")
 		assert_lt(float(seen["slide"]), 0.01)
 		mover.free()
+
+
+## Stairs are taken in shorter, quicker steps, and it is over as soon as the floor is level again.
+func test_stairs_shorten_the_steps() -> void:
+	var clock: GaitClock = GaitClock.new()
+	for i: int in 60:
+		clock.advance(Vector3(0.0, 0.0, -1.5 * TICK), TICK)
+	var level: float = clock.stride()
+	for i: int in 60:
+		clock.advance(Vector3(0.0, -0.91 * TICK, -1.5 * TICK), TICK)
+	assert_almost_eq(clock.slope, -0.607, 0.01)
+	assert_almost_eq(clock.stride(), level / GaitClock.STAIR_PACE, 0.02)
+	for i: int in 30:
+		clock.advance(Vector3(0.0, 0.0, -1.5 * TICK), TICK)
+	assert_almost_eq(clock.stride(), level, 0.01, "half a second on the level")
+
+
+## Down and up a real flight: a shoe stays on its tread, and the hips do not drop onto the heels.
+func test_a_shoe_stays_on_its_tread() -> void:
+	for up: float in [-1.0, 1.0]:
+		var flight: StaticBody3D = StaticBody3D.new()
+		for i: int in range(-6, 24):
+			var shape: CollisionShape3D = CollisionShape3D.new()
+			var box: BoxShape3D = BoxShape3D.new()
+			box.size = Vector3(3.0, 1.0, 0.28)
+			shape.shape = box
+			shape.position = Vector3(0.0, 0.17 * up * i - 0.5, -0.28 * i - 0.14 * up)
+			flight.add_child(shape)
+		add_child(flight)
+		for index: int in 2:
+			var mover: Mover = _mover(index)
+			mover.velocity = Vector3(0.0, 0.91 * up, -1.5)
+			await wait_seconds(0.8)
+			var seen: Dictionary = await _measure(mover, index, 1.4)
+			gut.p("body %d %s stairs: slide %.3f m, planted %d, hips down %.3f and %.3f m" % [index, "up" if up > 0.0 else "down", seen["slide"], seen["planted"], seen["hips"], seen["drop"]])
+			assert_gt(int(seen["planted"]), 5)
+			# The older body's shoe is one piece with its shin: bent for a tread it tips over its toes, the ankle stays.
+			assert_lt(float(seen["slide"]), 0.08 if index == 0 else 0.03, "a shoe stays on its tread")
+			assert_lt(float(seen["hips"]) + float(seen["drop"]), 0.36)
+			mover.free()
+		flight.free()
 
 
 ## Another player's body goes down a ramp with the network's word only: it walks, it does not hop into the air.
