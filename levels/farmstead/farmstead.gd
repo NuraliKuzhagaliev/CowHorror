@@ -99,6 +99,8 @@ var board: HerdBoard
 var furniture: Openables
 var carry: FarmCarry
 var walk: SackWalk
+## The lamps that go out, part after part.
+var dusk: FarmDusk
 ## What he carried: it stays in the barn.
 var sack: FarmSack
 var heads: CarcassHeads
@@ -159,13 +161,14 @@ func _ready() -> void:
 	add_child(walk)
 	walk.load_sack(cloth)
 	sack = FarmSack.create(self, cloth)
+	dusk = FarmDusk.create(self, farm, pickup)
 	finale = FarmFinale.create(self, farm, pickup.vehicle, hunters, narrator)
 	story = FarmsteadStory.new()
 	story.name = "Story"
 	add_child(story)
 	story.setup(self, narrator, {
 		"pickup": pickup, "hunters": hunters, "cages": cages, "carry": carry, "walk": walk, "heads": heads, "crows": crows, "gate": gate,
-		"garage_gate": garage_gate, "finale": finale, "sack": sack, "arman": arman, "board": board,
+		"garage_gate": garage_gate, "finale": finale, "sack": sack, "arman": arman, "board": board, "dusk": dusk,
 	})
 	under = FarmUnderground.create(self, farm, story, {"pickup": pickup, "hunters": hunters, "cages": cages, "carry": carry})
 	_build_first_checkpoint()

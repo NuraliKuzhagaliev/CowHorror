@@ -138,6 +138,7 @@ func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> v
 	_sack = parts["sack"] as FarmSack
 	_sack.opened.connect(_on_sack_opened)
 	(parts["board"] as HerdBoard).read.connect(_on_board_read)
+	(parts["dusk"] as FarmDusk).went_out.connect(_on_lamps_out)
 	_arman = parts["arman"] as ArmanRemains
 	_arman.seen.connect(func(player: Player) -> void: say(FarmTalks.ARMAN_SEEN, _arman.global_position, player.get_multiplayer_authority()))
 	(parts["heads"] as CarcassHeads).mooed.connect(_on_moo)
@@ -508,6 +509,12 @@ func _wonder_at_the_tag(player: Player) -> void:
 		get_tree().create_timer(RED_TOLD_AFTER, false).timeout.connect(func() -> void:
 			if is_instance_valid(player) and _cages.tag_of(peer) == EarTag.Colour.RED:
 				player.show_message("FST_MSG_TAG_RED"))
+
+
+## Host: the first lanterns, and the lamp of the yard: somebody says what they see.
+func _on_lamps_out(step: int) -> void:
+	if multiplayer.is_server() and FarmTalks.LAMPS.has(step) and phase < Phase.CAPTURE and _talk.is_over():
+		say(FarmTalks.LAMPS[step], _pickup.vehicle.global_position)
 
 
 ## Host: whoever reads it says what it is; somebody with a tag on their own wrist finds their nail empty.

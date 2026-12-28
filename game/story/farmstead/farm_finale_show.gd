@@ -59,8 +59,8 @@ const CARRIES: Vector3 = Vector3(0.85, 1.95, -0.95)
 const WALK: float = 7.0
 const NEAREST: float = 14.0
 const WALK_UP: float = 3.5
-## Then no lamp but the lightning falls on her: a light that swings in the dark, and something carries it.
-const UNLIT_LAYER: int = 1 << 17
+## Then she is black, and only the lightning shows her: a light that swings in the dark, and something carries it.
+const BLACK: Color = Color(0.012, 0.01, 0.012)
 const TRAIL_STEP: float = 0.6
 ## Since the team drives: she whistles, and the lightning shows her.
 const WHISTLES: Array[float] = [1.3, 10.5]
@@ -102,6 +102,7 @@ var _trail_length: float = 0.0
 var _walked: float = 0.0
 var _pace: float = 0.0
 var _voice: AudioStreamPlayer3D
+var _is_dark: bool = false
 var _light: OmniLight3D
 var _chunks: Array[MeshInstance3D] = []
 var _throws: PackedVector3Array = []
@@ -485,7 +486,7 @@ func _follow() -> void:
 	var delta: float = get_process_delta_time()
 	var here: Vector3 = truck.global_position
 	if _trail.is_empty():
-		_hide_from_the_light()
+		(_glow.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color = Color(0.9, 0.9, 0.9)
 		_trail.append(_on_ground(global_position.lerp(here, STANDS)))
 	var last: Vector3 = _trail[_trail.size() - 1]
 	if last.distance_to(here) >= TRAIL_STEP:
@@ -502,6 +503,7 @@ func _follow() -> void:
 	_cow.global_rotation.y = lerp_angle(_cow.global_rotation.y, atan2(-to.x, -to.z), 1.0) if _pace > 0.05 else atan2(at.x - here.x, at.z - here.z)
 	_moon.visible = false
 	_maw.visible = false
+	_show_dark(storm == null or not storm.is_flashing())
 	for index: int in WHISTLES.size():
 		if gone_for >= WHISTLES[index] and not seen.has(StringName("whistle_%d" % index)):
 			seen.append(StringName("whistle_%d" % index))
@@ -513,13 +515,12 @@ func _follow() -> void:
 				storm.flash(0.95)
 
 
-func _hide_from_the_light() -> void:
-	for node: Node in _cow.find_children("*", "GeometryInstance3D", true, false):
-		(node as GeometryInstance3D).layers = UNLIT_LAYER
-	for light: Light3D in [_light, _lantern.get_node_or_null(^"Light") as Light3D, _fire_light] as Array[Light3D]:
-		if light != null:
-			light.light_cull_mask &= ~UNLIT_LAYER
-	(_glow.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color = Color(0.9, 0.9, 0.9)
+func _show_dark(dark: bool) -> void:
+	if dark == _is_dark:
+		return
+	_is_dark = dark
+	for node: Node in form.find_children("*", "MeshInstance3D", true, false):
+		(node as MeshInstance3D).material_override = FarmThings.paint(BLACK, 1.0) if dark else null
 
 
 func _along(metres: float) -> Vector3:
@@ -576,6 +577,7 @@ func rush() -> void:
 	if _rush_at >= 0.0:
 		return
 	_rush_at = 0.0
+	_show_dark(false)
 	_rush_from = _cow.global_transform
 	_sound(RUSH_SOUND, _cow.global_position, 8.0, 1.0)
 

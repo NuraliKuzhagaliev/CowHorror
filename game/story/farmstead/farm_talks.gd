@@ -24,6 +24,8 @@ const BOARD: Array = [["*", "FST_BOARD_1"], ["KIR>DAN>TIM", "FST_BOARD_2", 0.4],
 const BOARD_AGAIN: Array = [["TIM>*", "FST_BOARD_0417"]]
 const BOARD_TAGGED: Array = [["*", "FST_BOARD_US"]]
 
+# The lamps go out: by the fence, and in the yard (`FarmDusk`, steps 1 and 3).
+const LAMPS: Dictionary[int, Array] = {1: [["ALI>TIM", "FST_LAMP_1", 1.4]], 3: [["DAN>TIM", "FST_LAMP_3", 1.2]]}
 # The end: from the stalled truck, and with the light behind them.
 const COUNTS: Array = [["ALI>TIM", "FST_COUNTS"]]
 const LANTERN: Array = [["KIR>DAN>TIM", "FST_LANTERN"]]

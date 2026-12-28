@@ -378,3 +378,21 @@ func _case_dark() -> void:
 			await get_tree().process_frame
 		await _shoot("%.1f" % time)
 
+
+
+## The yard, the fence and the house with nothing, two and four parts in the truck, from the same places.
+func _case_lamps() -> void:
+	var dusk: FarmDusk = _level.get(&"dusk") as FarmDusk
+	dusk.set_process(false)
+	for parts: int in [0, 1, 2, 3, 4]:
+		dusk._show(parts)
+		_watch(Vector3(58.0, 5.5, -22.0), Vector3(82.0, 1.5, -30.0), 80.0)
+		await _wait(6)
+		await _shoot("yard_%d" % parts)
+		if parts in [0, 4]:
+			_watch(Vector3(76.0, 1.7, -22.0), Vector3(76.0, 3.0, 0.0), 75.0)
+			await _wait(6)
+			await _shoot("fence_%d" % parts)
+			_watch(Vector3(84.0, 1.7, -66.0), Vector3(70.0, 2.6, -50.0), 75.0)
+			await _wait(6)
+			await _shoot("house_%d" % parts)

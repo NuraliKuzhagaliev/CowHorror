@@ -283,6 +283,11 @@ static func _is_in_a_cab(camera: Camera3D) -> bool:
 
 # ---- lightning ------------------------------------------------------------------------------------------------
 
+## Everything is as bright as day at this moment.
+func is_flashing() -> bool:
+	return is_on and _sun.light_energy > PEAK * 0.12
+
+
 ## Somewhere in the clouds; the thunder comes after it.
 func flash(bright: float = 1.0) -> void:
 	if not is_on:
