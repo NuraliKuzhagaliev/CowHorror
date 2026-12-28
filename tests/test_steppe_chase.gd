@@ -304,6 +304,9 @@ func test_the_dead_one_stays_behind_and_the_living_ride_on_with_the_camera() -> 
 		other.global_position = mark + Vector3.UP * 0.5
 	story.chase.end()
 	_tick(story, 0.2)
+	assert_eq(story.phase, SteppeStory.Phase.FIELD, "not while she hunts them")
+	_she_has_gone(story, SteppeStory.living(Graybox.players(get_tree())))
+	_tick(story, 0.2)
 	assert_eq(story.phase, SteppeStory.Phase.DONE, "the farm does not wait for the dead one")
 	assert_not_null(rider)
 
@@ -410,9 +413,16 @@ func test_the_farm_begins_when_the_last_of_the_living_is_far_enough() -> void:
 	var first: Player = _player_at(_mark("path_field_guide_20") + Vector3.UP * 0.4, 2)
 	await wait_physics_frames(2)
 	story.phase = SteppeStory.Phase.FIELD
+	_she_has_gone(story, Graybox.players(get_tree()))
 	_tick(story, 1.0)
 	assert_eq(story.phase, SteppeStory.Phase.FIELD, "one is missing")
 	var rider: Player = Graybox.players(get_tree()).filter(func(player: Player) -> bool: return player != first)[0]
 	rider.global_position = _mark("path_field_guide_20") + Vector3(2.0, 0.4, 0.0)
 	_tick(story, 0.2)
 	assert_eq(story.phase, SteppeStory.Phase.DONE)
+
+## They are through the hunt in the corn: she has gone after the whistle (`FieldHunt`).
+static func _she_has_gone(story: SteppeStory, team: Array[Player]) -> void:
+	story.field.begin(team)
+	story.field.hunt._enter(FieldHunt.Act.LULL)
+	story.field.hunt.is_away = true
