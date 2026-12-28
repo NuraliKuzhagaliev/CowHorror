@@ -2620,7 +2620,98 @@ func net_bump() -> void:
 	await bot.wait(2.0)
 
 
-## A flashlight in the pocket, if there is none yet, and its beam on (the F key alone lights the lighter).
+## The hands in the real farmhouse at night, with the real keys: a flashlight and a snack are taken where they lie, the
+## light clicks, the phone borrows the hand, the snack is eaten, something is put down, a wardrobe hides. Many pictures.
+func hands() -> void:
+	await _farm_begin()
+	_blind_farmer()
+	var me: Player = bot.player()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var torch: WorldItem = bot.level().find_child("TorchHallSofa", true, false) as WorldItem
+	await _walk_up_and_take(torch, Vector3(0.0, 0.0, 0.95), "torch")
+	_check("torch_left", me.flashlight.is_out and not me.flashlight.is_on and me.inventory.held_item() == null)
+	bot.raw_key(KEY_F, true)
+	bot.raw_key(KEY_F, false)
+	await bot.wait(0.3)
+	_check("torch_on", me.flashlight.is_on and me.flashlight.visible)
+	bot.shot("torch_on")
+	for _press: int in 9:
+		bot.raw_key(KEY_F, true)
+		bot.raw_key(KEY_F, false)
+		await bot.wait(0.06)
+	await bot.wait(0.3)
+	_check("torch_steady", me.animator.light_amount(me.flashlight.kind()) == 1.0)
+	if not me.flashlight.is_on:
+		await bot.tap(&"flashlight")
+	await bot.tap_key(_key_of(&"phone"))
+	await bot.wait(0.35)
+	bot.shot("phone_comes")
+	await bot.wait(0.6)
+	_check("phone_up", me.pocket_light.lift == 1.0 and is_equal_approx(me.camera().fov, Settings.field_of_view), "the world is not nearer")
+	bot.shot("phone_up")
+	await bot.tap_key(_key_of(&"phone"))
+	await bot.wait(0.8)
+	_check("light_back", me.flashlight.is_on)
+	var bar: WorldItem = bot.level().find_child("BarKitchenTable", true, false) as WorldItem
+	await _walk_up_and_take(bar, Vector3(0.0, 0.0, 0.8), "bar")
+	_check("bar_right", me.inventory.held_item() == bar and me.flashlight.is_on)
+	bot.look_at_point(me.global_position + Vector3(0.0, 1.5, -4.0))
+	await bot.wait(0.3)
+	bot.shot("both_hands")
+	await bot.tap(&"throw_item")
+	await bot.wait(0.45)
+	bot.shot("eats")
+	await bot.wait(1.2)
+	_check("eaten", bar.state == WorldItem.State.CONSUMED)
+	var can: WorldItem = await _give("soda", 0.9)
+	bot.look_at_point(can.global_position)
+	await bot.wait(0.5)
+	await bot.tap(&"interact")
+	await bot.wait(0.8)
+	if me.inspect.is_open():
+		await bot.tap(&"interact")
+	await bot.wait(0.4)
+	await bot.tap(&"drop_item")
+	await bot.wait(0.1)
+	bot.shot("puts_down")
+	await bot.wait(0.8)
+	_check("put_down", can.state == WorldItem.State.IN_WORLD)
+	bot.look_at_point(can.global_position)
+	await bot.wait(0.4)
+	bot.shot("lies")
+	bot.raw_key(KEY_F, true)
+	await bot.wait(0.6)
+	bot.raw_key(KEY_F, false)
+	await bot.wait(0.3)
+	_check("held_puts_away", not me.flashlight.is_out and me.animator.light_amount(me.flashlight.kind()) == 0.0)
+	bot.shot("empty_hands")
+
+
+## Stands at `aside` of a thing, looks at it, presses E; pictures of the hand on its way.
+func _walk_up_and_take(thing: WorldItem, aside: Vector3, shot_name: String) -> void:
+	bot.teleport(thing.global_position * Vector3(1.0, 0.0, 1.0) + Vector3(0.0, 0.45, 0.0) + aside)
+	await bot.wait(0.8)
+	bot.look_at_point(thing.global_position)
+	await bot.wait(0.4)
+	bot.shot(shot_name + "_lies")
+	await bot.tap(&"interact")
+	for step: int in 4:
+		await bot.wait(0.07)
+		bot.shot("%s_%d" % [shot_name, step])
+	await bot.wait(0.5)
+	var me: Player = bot.player()
+	_check(shot_name + "_taken", me.inventory.carries(thing), me.inventory.model.hand)
+	if me.inspect.is_open():
+		bot.shot(shot_name + "_looked_over")
+		await bot.tap(&"interact")
+		await bot.tap(&"interact")
+		await bot.wait(0.4)
+	if me.inspect.is_open():
+		me.inspect.close()
+	await bot.wait(0.4)
+
+
+## A flashlight in the pocket, if there is none yet, and its beam on (without one the F key lights the phone).
 func _light_on() -> void:
 	var me: Player = bot.player()
 	if me.inventory.best_torch() == null and bot.multiplayer.is_server():
