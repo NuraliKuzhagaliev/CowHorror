@@ -66,6 +66,8 @@ var spawn_point: Vector3 = RiversideKit.SPAWN + Vector3(0.0, 0.4, 0.0)
 
 ## False near sunset at the start, true after the time skip.
 var is_night: bool = false
+const EVENING_INSECTS: float = 0.3
+const NIGHT_INSECTS: float = 0.75
 
 var _quiet: float = 1.0
 ## Host: who has not crossed the end of location 1 yet is waited for, but not for ever.
@@ -124,6 +126,7 @@ func _ready() -> void:
 	collapse.way_back_gone.connect(func() -> void: spawn_point = RiversideKit.to_world(BridgeCollapse.HILL_FOOT) + Vector3.UP * 0.4)
 	# The bed of sound (every peer) and the far sounds in the dark (the host picks them).
 	RiversideAmbience.create(self)
+	NightInsects.create(self)
 	DreadDirector.create(self, story)
 	MapBounds.add_to(self, preload("res://levels/riverside_road/bounds.tres"))
 	Papers.create(self, self)
@@ -422,3 +425,8 @@ func set_night(night: bool) -> void:
 		story.camcorder.set_light(night)
 	_sky.heading = NIGHT_HEADING if night else DUSK_HEADING
 	_sky.apply(SkyRig.Kind.NIGHT_STARS if night else SkyRig.Kind.SUNSET)
+
+
+## The first crickets of the evening, then the whole loud August night (NightInsects).
+func insect_share() -> float:
+	return NIGHT_INSECTS if is_night else EVENING_INSECTS

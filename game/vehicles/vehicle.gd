@@ -119,6 +119,7 @@ var _bump_clock: float = 0.0
 var _held_to: float = INF
 var _held_way: Vector3 = Vector3.FORWARD
 var _held_left: float = 0.0
+var _held_tells: bool = true
 var _pull: float = 0.0
 var _held_tell_clock: float = 0.0
 ## The fastest this vehicle went lately, as this peer saw it (fades at RECENT_FADE m/s²): what the host checks a claimed
@@ -757,14 +758,16 @@ func _pass_the_others() -> void:
 
 ## Host: for the next moment the rider gets no faster than `limit` (m/s) along `way`: they are far ahead of their team. Said
 ## again a few times a second for as long as it holds.
-func hold_back(limit: float, way: Vector3) -> void:
+## `tells`: what they are told is that they are far ahead; a story that holds them for a reason they see says nothing.
+func hold_back(limit: float, way: Vector3, tells: bool = true) -> void:
 	if multiplayer.is_server() and driver() != 0:
-		_set_held.rpc_id(driver(), limit, way)
+		_set_held.rpc_id(driver(), limit, way, tells)
 
 
 @rpc("any_peer", "call_local", "unreliable_ordered")
-func _set_held(limit: float, way: Vector3) -> void:
+func _set_held(limit: float, way: Vector3, tells: bool) -> void:
 	if multiplayer.get_remote_sender_id() in [0, 1] and is_finite(limit) and way.is_finite():
+		_held_tells = tells
 		_held_to = maxf(limit, 0.0)
 		_held_way = way
 		_held_left = HELD_SECONDS
@@ -777,7 +780,7 @@ func _held_top(steer: float, throttle: float, rider: Player, delta: float) -> fl
 	if _held_left <= 0.0 or speed < -0.1 or throttle < 0.0:
 		return INF
 	var held: float = VehicleRules.held_top(_held_to, -global_basis.z, _held_way, steer)
-	if held < 1.0 and throttle > 0.0 and rider != null and _held_tell_clock <= 0.0:
+	if _held_tells and held < 1.0 and throttle > 0.0 and rider != null and _held_tell_clock <= 0.0:
 		_held_tell_clock = HELD_TELL_SECONDS
 		rider.message_requested.emit(MSG_WAIT_FOR_TEAM)
 	return held

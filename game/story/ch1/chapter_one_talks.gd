@@ -61,6 +61,14 @@ const FILMED: Array = [["ARM", "S6_GOT_IT"]]
 const SIGN: Array = [["ARM", "S7_SIGN"], ["KIR>TIM", "S7_FORWARD"], ["DAN?", "S7_OTHER_ROAD"], ["ARM", "S7_LOOP"]]
 # Scene 8: the embankment, the thorns, the repair.
 const MOO: Array = [["TIM", "S8_COW"], ["ALI?", "S8_FLYER"], ["DAN?", "S8_JUST_COW"], ["ARM", "S8_HERD"]]
+## The locusts: before, in the middle of it (nobody waits until the other has been heard), and when the last board has fallen.
+const LOCUSTS_COME: Array = [["2:DAN>TIM", "SW_LOUD"], ["1:ARM", "SW_LOUD"]]
+const LOCUSTS_BURST: Array = [["2:KIR>ALI", "SW_STOP"], ["1:ARM", "SW_STOP"]]
+const LOCUSTS_FILMED: Array = [["ARM", "SW_FILMING"]]
+const LOCUSTS_GONE: Array = [
+	["2:TIM>KIR", "SW_LOCUSTS"], ["1:*", "SW_LOCUSTS"], ["DAN?", "SW_MOUTH"], ["2:ALI>TIM", "SW_NOT_AT_US"], ["1:ARM", "SW_NOT_AT_US_ARM"],
+	["ARM", "SW_COME_ON", 0.9],
+]
 const QUIET: Array = [["ALI>TIM", "S8_QUIET"], ["DAN?", "S8_FOG"], ["ARM", "S8_NOT_FAR"]]
 const THORNS: Array = [["KIR>TIM", "S8_THORNS"], ["DAN?", "S8_TAPE"], ["ARM", "S8_TREE"], ["KIR>TIM", "S8_PUMP"]]
 const GIVE_ME: Array = [["ARM", "S8_GIVE_ME"]]

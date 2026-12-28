@@ -1,2 +1,9 @@
 keys,en,ru
-SWARM_FILE,swarm,swarm
+SW_LOUD,"Is it just me, or are the crickets getting louder?","Мне кажется, или сверчки орут всё громче?"
+SW_STOP,"BRAKE! BRAKE! WHAT IS THAT?!","ТОРМОЗИ! ТОРМОЗИ! ЭТО ЧТО?!"
+SW_FILMING,"I'M FILMING! I'M FILMING IT!","СНИМАЮ! Я СНИМАЮ!"
+SW_LOCUSTS,"Locusts. It's... it's just locusts.","Саранча. Это... это просто саранча."
+SW_MOUTH,"One was in my mouth. In my MOUTH.","Мне одна в рот залетела. В РОТ."
+SW_NOT_AT_US,"They weren't flying at us. They were running away from something.","Они не на нас летели. Они от чего-то убегали."
+SW_NOT_AT_US_ARM,"Dude... they weren't after us. They were running away from something.","Чувак... они же не за нами. Они от чего-то убегали."
+SW_COME_ON,"Yeah. From over there. Where we're going. ...Come on, let's go.","Ага. Оттуда. Куда мы едем. ...Ладно, погнали."

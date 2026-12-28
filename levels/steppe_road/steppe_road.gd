@@ -39,6 +39,7 @@ func _ready() -> void:
 	# On every peer from the start: the host's call to play a recording must find it (as M-01 in MECHANICS_REVIEW_2).
 	CutscenePlayer.ensure(self)
 	RiversideAmbience.create(self)
+	NightInsects.create(self)
 	DreadDirector.create(self, story)
 	MapBounds.add_to(self, preload("res://levels/steppe_road/bounds.tres"))
 	Papers.create(self, self)
@@ -66,6 +67,11 @@ func is_calm() -> bool:
 ## She stands on the road, runs them down, and is lost in the corn: the camera records that by itself (PlaceRules).
 func is_big_moment() -> bool:
 	return story.phase in [SteppeStory.Phase.SCREAM, SteppeStory.Phase.REVEAL, SteppeStory.Phase.WALK]
+
+
+## How loud the insects are (NightInsects): louder and louder towards the swarm, and after it not one, all night.
+func insect_share() -> float:
+	return story.swarm.insect_share() if story.swarm != null else 1.0
 
 
 ## True while the team is led through the corn (the riverside level's rider guide; not used here).

@@ -666,6 +666,11 @@ func shake(amount: float) -> void:
 	_camera.add_trauma(amount)
 
 
+## The same for as long as it goes on: every frame anew.
+func tremble(level: float) -> void:
+	_camera.hold_trauma(level)
+
+
 func _update_head() -> void:
 	var feet: Vector3 = get_global_transform_interpolated().origin
 	var eyes: Vector3 = feet + Vector3.UP * _stance.eye_height

@@ -80,6 +80,11 @@ func add_trauma(amount: float) -> void:
 	_trauma = minf(_trauma + amount, 1.0)
 
 
+## As long as something shakes the ground or the air (said again every frame): it trembles at least so much.
+func hold_trauma(level: float) -> void:
+	_trauma = maxf(_trauma, clampf(level, 0.0, 1.0))
+
+
 func _update_bob(delta: float) -> void:
 	var speed: float = Vector2(player.velocity.x, player.velocity.z).length()
 	var target: float = 0.0

@@ -36,8 +36,15 @@ const REPAIR_AFTER: float = 3.0
 const MOO_AT: float = 2.0
 const MOO_FROM: Vector3 = Vector3(60.0, 0.0, 130.0)
 const MOO_TALK_AFTER: float = 2.2
-## In the thick of the fog, at this share of the way, they notice how quiet it is.
-const QUIET_AT: float = 0.45
+## They ride on after the swarm, and so long after it somebody notices how quiet it is.
+const QUIET_AFTER_SWARM: float = 6.0
+## He brakes like this before the swarm (m/s2).
+const SKID: float = 5.5
+## What is said in it, and when (LocustSwarm.clock).
+const LOCUST_WORDS: Dictionary[LocustSwarm.State, Array] = {
+	LocustSwarm.State.COMING: [[-INF, ChapterOneTalks.LOCUSTS_COME]],
+	LocustSwarm.State.BURST: [[0.5, ChapterOneTalks.LOCUSTS_BURST], [4.6, ChapterOneTalks.LOCUSTS_FILMED]],
+}
 ## So near to the end of his way (metres) the fog closes behind him, and takes so long for it.
 const FOG_CLOSES_AT: float = 9.0
 const FOG_CLOSES: float = 3.0
@@ -115,6 +122,8 @@ var clues: RoadClues
 var loss: TreeLoss
 ## Nobody goes after him while the bikes are flat.
 var leash: FogLeash
+## On the way there the insects of the whole steppe run over the road.
+var swarm: LocustSwarm
 ## The flat tyres and their repair.
 var thorns: ThornStop
 ## She stands on the road behind them.
@@ -143,6 +152,9 @@ var _held_clock: float = 0.0
 var _is_moo_heard: bool = false
 var _is_moo_talked: bool = false
 var _is_quiet_said: bool = false
+var _swarm_said: int = 0
+## They have ridden on in the silence after the swarm for so long.
+var _silence: float = 0.0
 ## At the stop: he has set off (seconds), -1 until he has said that he goes.
 var _gone_for: float = -1.0
 var _give_me_clock: float = 0.0
@@ -252,6 +264,8 @@ func _build_loss() -> void:
 	footage.camcorder = loss.camcorder
 	clues.place_camera(loss.camera_rest().origin, loss.camcorder)
 	bush = FearBush.create(_level, loss.beside(0.0, TreeLoss.BUSHES_ON), loss.on, loss.grounded)
+	swarm = LocustSwarm.create(_level, _steppe, ground_route(road_way()))
+	swarm.passed.connect(func() -> void: talk.play(ChapterOneTalks.LOCUSTS_GONE, friend.global_position))
 	if not _saved.is_empty():
 		set_state(_saved)
 
@@ -348,7 +362,8 @@ func tick(delta: float) -> void:
 		Phase.RIDE:
 			thorns.watch()
 			_follow(team, delta)
-			_talk_on_the_ride()
+			_ride_into_the_swarm(team, delta)
+			_talk_on_the_ride(delta)
 			if friend.is_moving and _lead.is_waiting:
 				_patience.wait_for(team, _patience.awake(team).filter(
 					func(player: Player) -> bool: return _behind(player) > RideLead.GO_AT), delta, friend.global_position)
@@ -427,6 +442,7 @@ func set_state(state: Dictionary) -> void:
 		return
 	if int(saved) in [Phase.MENDED, Phase.AFTER, Phase.REVEAL]:
 		thorns.skip()
+		swarm.skip()
 	if int(saved) == Phase.MENDED:
 		friend.halt()
 		friend.dismount(Transform3D(Basis(Vector3.UP, -PI / 2.0), ground_route([_marks["marker_bikes_parked"]])[0]))
@@ -482,15 +498,41 @@ func _seat(team: Array[Player]) -> void:
 	_checkpoint("cp1_2", _marks["spawn_loc03"])
 
 
-## Far off in the fields a cow, the first of the night; then the fog and the quiet.
-func _talk_on_the_ride() -> void:
+## Where he comes to a stand: the end of the ride, or before the swarm until it is over.
+func _he_stops_at() -> float:
+	return PathWalker.length(_route) if swarm.is_over() else minf(PathWalker.length(_route), _swarm_at() - LocustSwarm.STANDS_OFF)
+
+
+func _swarm_at() -> float:
+	return PathWalker.project(_route, swarm.spot)
+
+
+## The grass gets louder and louder, somebody says so; then they come. Nobody is interrupted for it.
+func _ride_into_the_swarm(team: Array[Player], delta: float) -> void:
+	var ahead: float = _swarm_at() - friend.distance
+	if swarm.state == LocustSwarm.State.WAITING and not _is_moo_talked:
+		return
+	var was: LocustSwarm.State = swarm.state
+	swarm.tick(delta, team, ahead)
+	if was != swarm.state:
+		_swarm_said = 0
+	var words: Array = LOCUST_WORDS.get(swarm.state, [])
+	if _swarm_said < words.size() and swarm.clock >= float(words[_swarm_said][0]) and (swarm.state == LocustSwarm.State.BURST or talk.is_over()):
+		talk.play(words[_swarm_said][1] as Array, friend.global_position)
+		_swarm_said += 1
+
+
+## Far off in the fields a cow, the first of the night; then the insects, the fog and the quiet.
+func _talk_on_the_ride(delta: float) -> void:
 	if not _is_moo_heard and phase_time >= MOO_AT:
 		_is_moo_heard = true
 		narrator.cue(StoryNarrator.MOO, friend.global_position + MOO_FROM, 9.0, 0.92, 300.0)
 	if not _is_moo_talked and phase_time >= MOO_AT + MOO_TALK_AFTER:
 		_is_moo_talked = true
 		talk.play(ChapterOneTalks.MOO, friend.global_position)
-	if not _is_quiet_said and talk.is_over() and friend.distance >= PathWalker.length(_route) * QUIET_AT:
+	if swarm.is_over() and friend.is_moving:
+		_silence += delta
+	if not _is_quiet_said and talk.is_over() and _silence >= QUIET_AFTER_SWARM:
 		_is_quiet_said = true
 		talk.play(ChapterOneTalks.QUIET, friend.global_position)
 
@@ -1074,7 +1116,11 @@ func _follow(team: Array[Player], delta: float) -> void:
 	var riders: Array[float] = []
 	for player: Player in awake:
 		riders.append(RideLead.progress(_route, player.global_position))
-	friend.speed = _lead.pace(friend.distance, riders, PathWalker.length(_route), delta)
+	if swarm.is_blocking():
+		_lead.reset()
+		friend.speed = move_toward(friend.speed, 0.0, SKID * delta)
+		return
+	friend.speed = _lead.pace(friend.distance, riders, _he_stops_at(), delta)
 	_held_clock -= delta
 	if _held_clock <= 0.0:
 		_held_clock = HOLD_EVERY
