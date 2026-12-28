@@ -2118,6 +2118,7 @@ func net_backpack() -> void:
 		await bot.wait(1.6)
 		_check("camcorder_back", them.inventory.held_item() == null and them.inventory.strap_item() == things[-1])
 		await bot.tap_key(KEY_I)
+		await bot.tap_key(KEY_I)
 		await bot.wait(0.3)
 		_check("closes", not panel.visible and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 		bot.shot("hud_hand")
@@ -2129,8 +2130,9 @@ func net_backpack() -> void:
 		return
 	var stood: Vector3 = them.global_position
 	await bot.wait(4.5)
+	# All but the camcorder: that one goes to somebody else of the team.
 	var dropped: int = things.filter(func(thing: WorldItem) -> bool: return is_instance_valid(thing) and thing.state != WorldItem.State.HELD and thing.global_position.distance_to(stood) < 3.0).size()
-	_check("left_behind", dropped == things.size(), "%d of %d lie where the client stood" % [dropped, things.size()])
+	_check("left_behind", dropped == things.size() - 1, "%d of %d lie where the client stood" % [dropped, things.size()])
 
 
 func _left_click() -> void:
