@@ -104,7 +104,10 @@ func test_the_story_from_the_stop_to_the_farm() -> void:
 	assert_eq(story.phase, SteppeStory.Phase.STOP)
 	_tick(story, SteppeStory.DISMOUNT_AFTER + 0.5)
 	assert_null(Vehicle.of_peer(player.get_multiplayer_authority(), get_tree()), "put on his feet")
-	_tick(story, SteppeStory.REPAIR_AFTER + 3.0)
+	# He says his line to its end, and goes.
+	while story.goodbye.step < ArmanGoodbye.Step.WALKS:
+		_tick(story, 0.1)
+	_tick(story, SteppeStory.REPAIR_AFTER + 0.2)
 	assert_eq(story.phase, SteppeStory.Phase.REPAIR)
 	assert_true(bike.tyres.is_flat(), "the thorns: a flat tyre")
 	_tick(story, 5.0)

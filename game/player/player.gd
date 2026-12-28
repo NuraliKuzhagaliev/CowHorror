@@ -132,6 +132,7 @@ var _spectated: Player
 @onready var animator: CharacterAnimator = %Animator
 ## The camcorder of the team while this player carries it.
 @onready var camera_strap: CameraStrap = CameraStrap.create(self)
+@onready var signals: HandSignals = HandSignals.create(self)
 ## Looking a thing over before the eyes; only the player at this machine has it, else null.
 var inspect: ItemInspect
 

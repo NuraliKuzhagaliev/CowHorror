@@ -30,8 +30,8 @@ const NEAR_TEAM: float = 18.0
 const SEAT_DELAY: float = 1.5
 ## Seconds after the stop until those who still sit on a bike are put on their feet.
 const DISMOUNT_AFTER: float = 7.0
-## The repair can begin so long after he has set off: nobody sees where he stops (the quickest repair takes six seconds).
-const REPAIR_AFTER: float = 3.0
+## The repair can begin so long after he has set off: whoever does not wave at him is down at the wheel already.
+const REPAIR_AFTER: float = 0.5
 ## The first sound of the cow: so long after the picture is back, from so far in the fields; they talk about it a moment later.
 const MOO_AT: float = 2.0
 const MOO_FROM: Vector3 = Vector3(60.0, 0.0, 130.0)
@@ -166,6 +166,9 @@ var _is_quiet_said: bool = false
 var _swarm_said: int = 0
 ## They have ridden on in the silence after the swarm for so long.
 var _silence: float = 0.0
+## How he takes his leave of them.
+var goodbye: ArmanGoodbye
+var _is_wave_missed: bool = false
 ## At the stop: he has set off (seconds), -1 until he has said that he goes.
 var _gone_for: float = -1.0
 var _give_me_clock: float = 0.0
@@ -283,6 +286,7 @@ func _build_loss() -> void:
 	narrator.said.connect(loss.hum.on_said)
 	events.film_with(loss)
 	footage.camcorder = loss.camcorder
+	goodbye = ArmanGoodbye.new(friend, talk, footage, loss, WALK_SPEED)
 	clues.place_camera(loss.camera_rest().origin, loss.camcorder)
 	bush = FearBush.create(_level, loss.beside(0.0, TreeLoss.BUSHES_ON), loss.on, loss.grounded)
 	swarm = LocustSwarm.create(_level, _steppe, ground_route(road_way()))
@@ -566,11 +570,10 @@ func _talk_on_the_ride(delta: float) -> void:
 		talk.play(ChapterOneTalks.QUIET, friend.global_position)
 
 
-## He says that he goes, and goes.
+## He says that he goes; he goes when he has said it.
 func _on_said(key: String) -> void:
 	if key.begins_with("S8_TREE") and phase == Phase.STOP:
-		_gone_for = 0.0
-		friend.start(_route, WALK_SPEED)
+		goodbye.begin(SpeechVoice.seconds(SPEAKER, tr(key), SpeechVoice.mood_of(key)))
 
 
 ## Whoever is led back out of the fog hears him.
@@ -616,6 +619,12 @@ func _apply_count(key: String, here: int, all: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_phone_hint() -> void:
 	_tell_own(tr("CH1_PHONE_HINT") % ControlBindings.label_of(&"phone"))
+
+
+## Every peer: his lens is on them.
+@rpc("authority", "call_local", "reliable")
+func _apply_wave_hint() -> void:
+	_tell_own(tr("C1_HINT_WAVE") % ControlBindings.label_of(HandSignals.ACTION))
 
 
 ## The one whose light is still on, or not on again: the keys for it.
@@ -672,7 +681,7 @@ func _stop() -> void:
 	if events.state != RoadEvents.State.PAST:
 		events.skip(true)
 	_gone_for = -1.0
-	footage.close(ArmanFootage.Part.RIDE)
+	footage.pause()
 	_fog_to = RoadFog.CLEAR_NONE
 	_close_fog(RoadFog.THICK, FOG_CLOSES)
 	_behind_for = -1.0
@@ -684,6 +693,12 @@ func _stop() -> void:
 
 ## Host, from the stop to the scream: what he still says, the fog closing behind him, and his place behind the trunk.
 func _see_him_off(delta: float) -> void:
+	if goodbye.tick(delta, living(Graybox.players(get_tree()))):
+		_apply_wave_hint.rpc()
+	if goodbye.is_leaving():
+		goodbye.set_off()
+		_gone_for = 0.0
+		friend.start(_route, WALK_SPEED)
 	if _gone_for < 0.0:
 		return
 	_gone_for += delta
@@ -764,6 +779,7 @@ func _at_the_tree() -> void:
 	var at: Vector3 = hiding_place()
 	friend.place(at, PathWalker.yaw_of(TRUNK - at))
 	friend.stand_with(ArmanNpc.CLIP_AT_TREE)
+	footage.close(ArmanFootage.Part.RIDE)
 	footage.start(ArmanFootage.Part.TREE)
 	_behind_for = 0.0
 	_gone_for = maxf(_gone_for, 0.0)
@@ -879,6 +895,9 @@ func _after(team: Array[Player], delta: float) -> void:
 	clues.tell_the_taker()
 	var bikes_at: Vector3 = _marks["marker_bikes_parked"]
 	var late: Array[Player] = team.filter(func(player: Player) -> bool: return player.global_position.distance_to(bikes_at) > BIKES_REACH)
+	if not _is_wave_missed and not goodbye.waved.is_empty() and talk.is_over() and phase_time >= 1.0:
+		_is_wave_missed = true
+		talk.play(ChapterOneTalks.HE_ASKED, bikes_at, goodbye.waved[0])
 	_tell_clock -= delta
 	if not late.is_empty() and late.size() < team.size() and _tell_clock <= 0.0:
 		_tell_clock = TELL_EVERY

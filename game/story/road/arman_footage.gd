@@ -38,6 +38,8 @@ const SATURATION: float = 0.65
 
 ## The camcorder that films; null: nothing is filmed.
 var camcorder: ArmanCamcorder
+## How near the lens brings them (its field of view now, degrees).
+var zoom: float = FOV
 ## The part being filmed now (host), -1 for none.
 var recording: int = -1
 
@@ -86,6 +88,11 @@ func start(part: Part) -> void:
 	if multiplayer.is_server() and not _closed[part]:
 		recording = part
 		_clock = EVERY[part]
+
+
+## Host: nothing is filmed for a while; the part goes on with `start`.
+func pause() -> void:
+	recording = -1
 
 
 ## Host: that part is over; its frames go to everybody.
@@ -221,6 +228,7 @@ func _shoot() -> PackedByteArray:
 	_busy = true
 	_build_view()
 	_camera.global_transform = camcorder.lens()
+	_camera.fov = zoom
 	_heads_out = _show_own_head()
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw

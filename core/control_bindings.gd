@@ -10,11 +10,11 @@ const SECTION: String = "keys"
 const REBINDABLE: Array[StringName] = [
 	&"move_forward", &"move_back", &"move_left", &"move_right", &"sprint", &"crouch", &"jump", &"interact",
 	&"flashlight", &"lighter", &"drop_item", &"backpack", &"inspect", &"notebook", &"phone", &"push_to_talk", &"aim", &"reload",
-	&"camcorder", &"camera_mode",
+	&"camcorder", &"camera_mode", &"wave",
 ]
 ## Actions of the game that project.godot does not list, with their key (added at start, before the saved keys). L is also
-## the headlights: only in a car, where nobody lights a lighter.
-const CODE_KEYS: Dictionary[StringName, Key] = {&"backpack": KEY_I, &"inspect": KEY_X, &"lighter": KEY_L, &"camcorder": KEY_Z}
+## the headlights: only in a car and in a saddle, where nobody lights a lighter; H is the horn there, on foot one waves.
+const CODE_KEYS: Dictionary[StringName, Key] = {&"backpack": KEY_I, &"inspect": KEY_X, &"lighter": KEY_L, &"camcorder": KEY_Z, &"wave": KEY_H}
 ## Right stick looks around; these actions only exist for the pad.
 const LOOK_ACTIONS: Dictionary[StringName, Array] = {
 	&"look_left": [JOY_AXIS_RIGHT_X, -1.0], &"look_right": [JOY_AXIS_RIGHT_X, 1.0],

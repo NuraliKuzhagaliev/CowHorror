@@ -103,6 +103,11 @@ func set_lamp(lit: bool) -> void:
 	_apply_lamp.rpc(lit)
 
 
+## His light turned right on them, or not any more.
+func glare(on: bool) -> void:
+	_apply_glare.rpc(on)
+
+
 ## Past it already (a checkpoint).
 func skip_to_end() -> void:
 	_apply_over.rpc()
@@ -129,6 +134,11 @@ func has_fallen() -> bool:
 func _apply_lamp(lit: bool) -> void:
 	lamp_on = lit
 	camcorder.set_light(lit)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_glare(on: bool) -> void:
+	camcorder.glare(on)
 
 
 @rpc("authority", "call_local", "reliable")

@@ -71,6 +71,45 @@ func _from(at: Vector3, towards: Vector3) -> void:
 	_eye.make_current()
 
 
+# ---- the last shot of the day ----------------------------------------------------------------------------------------
+
+## Arman at the edge of the fog, his light on them; the own hand up, a friend's hand, and what is on his tape.
+func goodbye() -> void:
+	var parked: Vector3 = _mark("marker_bikes_parked")
+	_story.events.skip(true)
+	_story.fog.level = 1.0
+	_story.friend.place(parked, -PI / 2.0)
+	var team: Array[Player] = [_spawn(1, 1, _mark("marker_group_wait") + Vector3(0.6, 0.3, 0.6), parked + Vector3(0.0, 1.4, 6.0))]
+	await _wait(10)
+	_story.player_stops_for_test()
+	_story.talk.play([["ARM", "S8_TREE"]], parked)
+	while _story.goodbye.step != ArmanGoodbye.Step.FILMS:
+		_story.tick(1.0 / 30.0)
+		await _wait(1)
+		if _story.goodbye.step == ArmanGoodbye.Step.WALKS and _story.goodbye.clock > 1.4 and _story.goodbye.clock < 1.44:
+			_look(team[0], _story.friend.global_position + Vector3.UP * 1.4)
+			await _shot("bye_1_he_goes")
+	for frame: int in 130:
+		_look(team[0], _story.friend.global_position + Vector3.UP * 1.3)
+		_story.tick(1.0 / 30.0)
+		await _wait(1)
+		match frame:
+			14:
+				await _shot("bye_2_his_light")
+				team[0].signals.wave()
+			28:
+				await _shot("bye_3_own_hand")
+				_from(team[0].global_position + Vector3(1.5, 1.5, -2.0), team[0].global_position + Vector3(0.1, 1.5, 0.6))
+			32:
+				await _shot("bye_4_from_beside")
+				team[0].camera().make_current()
+	await _wait(10)
+	print("NOTE frames ", _story.footage.counts())
+	for index: int in _story.footage.counts()[0]:
+		_story.footage.image(0, index).save_png("%s/bye_tape_%02d.png" % [_out, index])
+	team[0].queue_free()
+
+
 # ---- the bus stop ----------------------------------------------------------------------------------------------------
 
 ## Two at the bus stop, all lights out: what they see over the shoulder as the lamps die, and from beside.

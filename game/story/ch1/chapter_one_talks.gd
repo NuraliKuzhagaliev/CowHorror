@@ -15,6 +15,8 @@ const MEET: Dictionary[String, Array] = {
 	"KIR": [["ARM", "S1_KIR"], ["KIR", "S1_PUMP"]],
 	"ALI": [["ARM", "S1_ALI"], ["ALI", "S1_LOST"]],
 }
+## Nobody has waved into his lens.
+const WAVE_AT_ME: Array = [["ARM", "C1_WAVE_ME"]]
 const PLAN: Array = [["ARM", "S1_PLAN"]]
 const HOP_ON: Array = [["ARM", "S1_HOP"]]
 # Scene 2: the ride along the river.
@@ -81,6 +83,10 @@ const IN_FRONT: Array = [["2:KIR>TIM", "C1_IN_FRONT"], ["1:ARM", "C1_IN_FRONT"]]
 const THORNS: Array = [
 	["KIR>TIM", "S8_THORNS"], ["DAN?", "S8_TAPE"], ["2:KIR>ARM", "C1_LISTEN"], ["1:ARM", "C1_LISTEN"], ["ARM", "S8_TREE"], ["KIR>TIM", "S8_PUMP"],
 ]
+## At the edge of the fog he turns round (ArmanGoodbye).
+const LAST_SHOT: Array = [["ARM", "C1_LAST_SHOT"]]
+const WAVED_BACK: Array = [["ARM", "C1_THERE"]]
+const TOUGH_CROWD: Array = [["ARM", "C1_TOUGH"]]
 ## The second thorn has a curl of wire round it.
 const WIRE: Array = [["*", "C1_WIRE"], ["2:DAN>ALI>TIM", "C1_WHO", 0.5]]
 ## They have called him, and he hums no more.
@@ -92,6 +98,8 @@ const SCREAM: Array = [["TIM", "S9_WHAT"]]
 const REMAINS: Array = [["ALI>TIM", "S9_THINGS"]]
 const CAMERA: Array = [["*", "S9_CAMERA"]]
 const WHISTLE: Array = [["DAN>TIM", "S9_WHISTLE"], ["KIR>DAN>TIM", "S9_PHONES"]]
+## On the way back to the bikes one of those who waved remembers it.
+const HE_ASKED: Array = [["*", "C1_ASKED"]]
 const BUSHES: Array = [["*", "S9_NO_WAY"]]
 const NO_SIGNAL: Array = [["*", "S9_NO_SIGNAL"]]
 # Scenes 10 and 11: the cow, the chase, the farm.
@@ -107,7 +115,7 @@ const PANIC: Array[String] = [
 	"S4_HEY", "S4_SORRY", "S5_THING", "S6_MOVE", "S6_GO", "S9_WHAT", "S9_THINGS", "S9_WHISTLE", "S9_NO_SIGNAL", "S10_BIKES", "S10_BEHIND",
 	"S10_JUMPED", "S11_RIGHT", "C1_LIGHTS_ON", "C1_IN_FRONT",
 ]
-const WHISPER: Array[String] = ["S4_HOME", "S5_NOTHING_LEFT", "S10_JUST_COW", "C1_WIRE", "C1_MISSED", "C1_DARK", "C1_LAMPS", "C1_ONE_BY_ONE"]
+const WHISPER: Array[String] = ["S4_HOME", "S5_NOTHING_LEFT", "S10_JUST_COW", "C1_WIRE", "C1_MISSED", "C1_DARK", "C1_LAMPS", "C1_ONE_BY_ONE", "C1_ASKED"]
 
 
 static func is_one_of(text_key: String, bases: Array[String]) -> bool:

@@ -59,10 +59,11 @@ func _quickest(players: int) -> float:
 		wound += BikeTyres.SECONDS[state]
 	var one: float = found + wound + BikeTyres.quickest_pumping()
 	var pair: float = found + wound * RepairPoint.ASSIST_FACTOR + BikeTyres.quickest_pumping()
-	return SteppeStory.REPAIR_AFTER + (one if players == 1 else minf(one, pair * 2.0))
+	return (one if players == 1 else minf(one, pair * 2.0))
 
 
-func test_he_is_behind_the_tree_before_the_quickest_repair_is_done() -> void:
+## He takes his leave first, and is behind the tree soon: long before anybody who does not hurry is done.
+func test_he_is_soon_behind_the_tree() -> void:
 	_player_at(_mark("marker_group_wait") + Vector3.UP * 0.3)
 	await wait_physics_frames(2)
 	_stop()
@@ -71,8 +72,8 @@ func test_he_is_behind_the_tree_before_the_quickest_repair_is_done() -> void:
 		_tick(STEP)
 		spent += STEP
 	gut.p("behind the tree after %.1f s; quickest repair: 1 player %.1f s, 4 players %.1f s" % [spent, _quickest(1), _quickest(4)])
-	for players: int in [1, 4]:
-		assert_lt(spent, _quickest(players), "%d players" % players)
+	assert_eq(_story.goodbye.step, ArmanGoodbye.Step.OVER, "he has filmed them")
+	assert_lt(spent, _quickest(1) + 6.0)
 	assert_lt(_story.friend.global_position.distance_to(_story.hiding_place()), 0.2)
 
 
@@ -80,7 +81,7 @@ func test_behind_the_trunk_nobody_at_the_bikes_can_see_him() -> void:
 	_player_at(_mark("marker_group_wait") + Vector3.UP * 0.3)
 	await wait_physics_frames(2)
 	_stop()
-	_tick(12.0)
+	_tick(16.0)
 	# The fog moves with the pictures, not with the host's clock.
 	await wait_seconds(SteppeStory.FOG_CLOSES + 0.3)
 	assert_gte(_story._behind_for, 0.0)

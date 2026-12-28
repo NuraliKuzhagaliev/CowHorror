@@ -7,7 +7,8 @@ extends RefCounted
 
 enum Mode { NONE, BIKE, CAR_DRIVER, CAR_PASSENGER }
 ## REACH presses something, PUSH lays the open palm against it, TAKE grabs an item, HANDLE works a door, WORK goes on while the use button is held.
-enum Gesture { NONE, THROW, REACH, PICKUP, CLIMB, TAKE, HANDLE, WORK, PUSH }
+## WAVE raises the free hand beside the head.
+enum Gesture { NONE, THROW, REACH, PICKUP, CLIMB, TAKE, HANDLE, WORK, PUSH, WAVE }
 ## What the arms do when nothing else asks for them (held items and the torch are HeldHands' job).
 enum Base { NONE, HIDE, THROW_READY, HUDDLE }
 
@@ -167,6 +168,8 @@ static func gesture_for(clip: StringName, point_is_low: bool, has_point: bool) -
 			return Gesture.THROW
 		&"climb":
 			return Gesture.CLIMB
+		&"wave":
+			return Gesture.WAVE
 		&"push":
 			return Gesture.PUSH if has_point else Gesture.NONE
 		&"interact", &"door":
@@ -196,6 +199,8 @@ static func gesture_seconds(kind: Gesture) -> float:
 			return PosePlanner.PICKUP_SECONDS
 		Gesture.CLIMB:
 			return PosePlanner.CLIMB_SECONDS
+		Gesture.WAVE:
+			return PosePlanner.WAVE_SECONDS
 	return 0.0
 
 
@@ -684,6 +689,8 @@ func _shape_gesture(ctx: InteractionContext, out: PoseTargets) -> void:
 	match gesture_kind:
 		Gesture.THROW:
 			PosePlanner.throw_arm(rig, _look_in_model(ctx), _gesture_time, gesture)
+		Gesture.WAVE:
+			PosePlanner.wave(rig, _gesture_time, gesture, _gesture_side)
 		Gesture.REACH:
 			_come_closer(to_model * _gesture_point, PosePlanner.reach_weight(_gesture_time), gesture)
 			PosePlanner.reach(rig, to_model * _gesture_point, _gesture_time, gesture, _gesture_side)

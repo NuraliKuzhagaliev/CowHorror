@@ -157,6 +157,7 @@ func _measure_his_height(s: SteppeStory) -> void:
 func repair(s: SteppeStory) -> void:
 	var stopped: int = Time.get_ticks_msec()
 	_watch_him(s, stopped)
+	_wave_at_him(s)
 	if bot.until == "watch":
 		for index: int in 10:
 			bot.look_at_point(s.friend.global_position + Vector3.UP)
@@ -172,6 +173,15 @@ func repair(s: SteppeStory) -> void:
 	bot.log_("STOP mended %.1f s after the stop" % ((Time.get_ticks_msec() - stopped) / 1000.0))
 	await _phase_is(s, SteppeStory.Phase.MENDED, 30.0)
 	bot.log_("tape after the repair: %s" % ThornStop.has_tape(Graybox.players(bot.get_tree())))
+
+
+## He turns round at the edge of the fog: a hand for his last shot.
+func _wave_at_him(s: SteppeStory) -> void:
+	await bot.wait_for(func() -> bool: return is_instance_valid(s) and s.goodbye.step >= ArmanGoodbye.Step.FILMS, 60.0, "the last shot")
+	await bot.wait(0.8)
+	bot.log_("WAVE %s, he is %.0f m off" % [bot.player().signals.wave(), s.friend.global_position.distance_to(bot.player().global_position)])
+	await bot.wait(5.0)
+	bot.log_("WAVE seen from %s, frames %s, heard %s" % [s.goodbye.waved, s.footage.counts(), s.narrator.heard.slice(-3)])
 
 
 ## When he gets behind the trunk, and pictures of him walking off as the player sees it.
