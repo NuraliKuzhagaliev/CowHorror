@@ -38,6 +38,10 @@ const DRAIN_FACTOR: float = 3.0
 ## Whoever does it holds their breath, and lets it out after.
 @export var is_breathless: bool = false
 
+## It is done with what the right hand holds (a spanner on a nut), which is brought there by whoever owns the work: the
+## other hand keeps out of it.
+@export var is_done_with_the_thing: bool = false
+
 ## What the hand takes it by; null: where the eyes meet it.
 var grip: DoorHandle
 ## What lights up when somebody looks at it; null: its body.

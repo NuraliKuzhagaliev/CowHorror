@@ -17,6 +17,15 @@ const FOLLOW_SPEED: float = 3.0
 ## Down there they find the work within this long (seconds), then they are free.
 const SETTLES: float = 0.35
 
+## A thing whose middle is this near to where one looks is looked at there (metres).
+const NEAR_ITS_MIDDLE: float = 0.6
+
+## On the knees the eyes come this near to the middle of the work (metres, flat), no further ahead than this, and stay so
+## far from a wall.
+const WORKS_AT: float = 0.45
+const LEANS_MOST: float = 0.6
+const OFF_THE_WALL: float = 0.35
+
 ## While the use button is held, everybody hears this often that the hand is still at it (seconds).
 const WORK_EVERY: float = 0.4
 
@@ -58,7 +67,7 @@ func _physics_process(delta: float) -> void:
 		or NotebookPanel.blocks_interaction() or (player.inspect != null and player.inspect.blocks_interaction())
 	)
 	var found: Interactable = null if blocked else _find_interactable()
-	if found == null and not blocked and is_instance_valid(_holding) and _aside_for < LOOK_ASIDE:
+	if found != _holding and not blocked and is_instance_valid(_holding) and _aside_for < LOOK_ASIDE and Input.is_action_pressed(&"interact"):
 		_aside_for += delta
 		found = _holding
 	else:
@@ -90,7 +99,7 @@ func _physics_process(delta: float) -> void:
 		_holding = focus if is_pressed else null
 		_set_hold(focus, is_pressed)
 		_work_clock = 0.0
-	if is_pressed:
+	if is_pressed and not focus.is_done_with_the_thing:
 		# The hand works at it for as long as the button is held: everybody is told now and then.
 		_work_clock -= delta
 		if _work_clock <= 0.0 and (is_colliding() or is_instance_valid(focus.grip)):
@@ -104,7 +113,8 @@ func _go_down_to_it(delta: float) -> void:
 	var works_low: bool = is_instance_valid(_holding) and _holding == focus and _holding.kneels
 	# A handle may only now be where it is used (a pump off its frame): the eyes follow it for a moment.
 	if works_low and (not stance.kneels or (is_instance_valid(_holding.grip) and _still_for < SETTLES)):
-		_low_place = _place_of(_holding)
+		_low_place = _middle_of(_holding)
+		player.lean_ahead = _lean_for(_low_place)
 	_bends_for = maxf(_bends_for - delta, 0.0)
 	var is_down: bool = works_low or _bends_for > 0.0
 	stance.kneels = is_down
@@ -151,6 +161,25 @@ func _place_of(target: Interactable) -> Vector3:
 		# By its handle.
 		return item.global_transform * item.hold_grip().palm
 	return get_collision_point() if is_colliding() else (target.get_parent() as Node3D).global_position
+
+
+## How far ahead the eyes go for work there: nearer than the feet can, but into nothing solid.
+func _lean_for(place: Vector3) -> float:
+	var flat: Vector3 = (place - player.global_position) * Vector3(1.0, 0.0, 1.0)
+	var wanted: float = clampf(flat.length() - WORKS_AT, Player.LEAN_IN, LEANS_MOST)
+	var from: Vector3 = player.global_position + Vector3.UP * Stance.KNEEL_EYE
+	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + flat.normalized() * (wanted + OFF_THE_WALL), 1, [player.get_rid()])
+	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(ray)
+	return wanted if hit.is_empty() else clampf(from.distance_to(hit["position"] as Vector3) - OFF_THE_WALL, 0.0, wanted)
+
+
+## Where the eyes stay while they go down to it (world): its middle, for from lower down its upper edge is soon looked over.
+func _middle_of(target: Interactable) -> Vector3:
+	var place: Vector3 = _place_of(target)
+	var body: Node3D = target.get_parent() as Node3D
+	if is_instance_valid(target.grip) or body == null or body.global_position.distance_to(place) > NEAR_ITS_MIDDLE:
+		return place
+	return body.global_position
 
 
 ## The own hand is at something that is done with the breath held.

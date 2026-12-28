@@ -22,7 +22,8 @@ var hips_out: Vector3 = Vector3.ZERO
 const FOREARM_TWIST_SHARE: float = 0.7
 ## An arm this straight (share of its length) reaches no further by itself.
 const STRAIGHT_ARM: float = 0.97
-## The viewer's own shoulder comes out no further than this (metres): its open end would come into the picture.
+## The viewer's own shoulder comes out no further than this (metres): its open end would come into the picture. A body that
+## is further behind its eyes than usual (on the knees) has so much more to give (HeldHands.behind).
 const OWN_SHOULDER: float = 0.12
 
 ## The bones of each arm as they are now: the upper arm, the forearm to the palm, the forearm to the wrist.
@@ -104,7 +105,7 @@ func _reach_out(skeleton: Skeleton3D, side: int, goal: Vector3, most: float) -> 
 	var missing: float = clampf(goal.distance_to(shoulder) - rig.arm_length(side) * STRAIGHT_ARM, 0.0, most)
 	if missing <= 0.0:
 		return
-	var shift: float = minf(missing, OWN_SHOULDER) if hands != null and hands.is_own and rig.has_hands() else missing
+	var shift: float = minf(missing, OWN_SHOULDER + hands.behind) if hands != null and hands.is_own and rig.has_hands() else missing
 	var longer: float = (missing - shift) / 2.0
 	if longer > 0.0:
 		for part: Array in [[rig.forearm[side], _upper], [rig.hand[side], _wrist]]:

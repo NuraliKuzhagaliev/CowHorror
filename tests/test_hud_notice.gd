@@ -152,8 +152,9 @@ func test_a_hint_comes_after_ten_minutes_on_one_step() -> void:
 func test_what_the_stuck_team_and_the_driver_are_told() -> void:
 	var step: Dictionary = FarmsteadRules.Step
 	assert_eq(FarmsteadRules.stuck_hint({}, true), "F2_HINT_TARP")
-	assert_eq(FarmsteadRules.stuck_hint({step.JACK_UP: true}, false), "F2_HINT_WHEEL_ON")
-	assert_eq(FarmsteadRules.stuck_hint({step.JACK_UP: true, step.WHEEL_ON: true}, false), "F2_HINT_JACK_DOWN")
+	assert_eq(FarmsteadRules.stuck_hint({step.JACK_UP: true}, false), "FEEL_HINT_NUTS")
+	assert_eq(FarmsteadRules.stuck_hint({step.JACK_UP: true, step.NUTS: true}, false), "F2_HINT_WHEEL_ON")
+	assert_eq(FarmsteadRules.stuck_hint({step.JACK_UP: true, step.NUTS: true, step.WHEEL_ON: true}, false), "F2_HINT_JACK_DOWN")
 	assert_eq(FarmsteadRules.stuck_hint({}, false), "F2_HINT_FIND_FUEL")
 	var all_in: Dictionary = {}
 	for value: int in step.values():
@@ -165,7 +166,7 @@ func test_what_the_stuck_team_and_the_driver_are_told() -> void:
 	assert_eq(FarmsteadRules.wont_start(all_in), "F2_WONT_WHEEL")
 	for locale: String in ["en", "ru"]:
 		Settings.choose_language(locale)
-		for key: String in ["HUD_OBJ_UPDATED", "HUD_HINT", "F2_HINT_TARP", "F2_HINT_WHEEL_ON", "F2_HINT_JACK_DOWN", "F2_HINT_FIND_WHEEL",
+		for key: String in ["HUD_OBJ_UPDATED", "HUD_HINT", "F2_HINT_TARP", "FEEL_HINT_NUTS", "F2_HINT_WHEEL_ON", "F2_HINT_JACK_DOWN", "F2_HINT_FIND_WHEEL",
 				"F2_HINT_FIND_BATTERY", "F2_HINT_FIND_BELT", "F2_HINT_FIND_KEYS", "F2_HINT_CRANK", "F2_HINT_GATE", "F2_WONT_JACK", "F2_WONT_WHEEL",
 				"F2_WONT_BATTERY", "F2_WONT_BELT", "F2_WONT_KEYS"]:
 			assert_ne(tr(key), key, "%s %s" % [locale, key])

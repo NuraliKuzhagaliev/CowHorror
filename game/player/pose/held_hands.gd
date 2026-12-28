@@ -66,6 +66,8 @@ var lift: float = 0.0
 ## How far the phone in the place of the torch is on its way to the face (PhonePose), its owner's own view or not.
 var phone_lift: float = 0.0
 var is_own: bool = false
+## Own body: so much further behind the eyes than while it holds something standing up (metres).
+var behind: float = 0.0
 ## The viewer's own hands move a little of themselves (HandSway); null for everybody else.
 var sway: HandSway
 ## The weight of what the right hand holds, and of the light in the other one: everybody's, worked out by every peer.

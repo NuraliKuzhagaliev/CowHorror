@@ -1273,6 +1273,8 @@ func farm() -> void:
 	await bot.wait_for(func() -> bool: return story.phase == FarmsteadStory.Phase.SEARCH, 60.0, "SEARCH")
 	await _farm_fetch("pickup_jack")
 	await _farm_step(FarmsteadRules.Step.JACK_UP)
+	await _farm_fetch("wrench")
+	await _farm_step(FarmsteadRules.Step.NUTS)
 	await _farm_fetch("pickup_wheel")
 	# The doors opened on the way out stand in the straight line back, and the bot does not walk round a leaf.
 	bot.teleport(Vector3(84.0, 0.3, -60.0))
@@ -1326,6 +1328,8 @@ func farm_full() -> void:
 	await _farm_use("tarp", pickup.vehicle.global_position + Vector3.UP, func() -> bool: return not pickup.is_covered, 4.0)
 	await _farm_fetch("pickup_jack")
 	await _farm_step(FarmsteadRules.Step.JACK_UP)
+	await _farm_fetch("wrench")
+	await _farm_step(FarmsteadRules.Step.NUTS)
 	await _farm_fetch("pickup_wheel")
 	await _farm_step(FarmsteadRules.Step.WHEEL_ON)
 	bot.teleport(Vector3(78.0, 0.3, -38.0))

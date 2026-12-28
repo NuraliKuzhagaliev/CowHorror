@@ -468,6 +468,11 @@ func offer(place: Transform3D, share: float) -> void:
 	_offered_for = OFFER_LASTS
 
 
+## Every peer: a blow through what the right hand holds (world, metres a second).
+func jolt(push: Vector3) -> void:
+	_hands.heft.kick(push)
+
+
 ## Own body: what is looked over lies on the hand (`under`: HeldHands.study).
 func study(under: Callable) -> void:
 	_hands.study = under
@@ -579,6 +584,7 @@ func update(
 		if hiding:
 			offset = OWN_HIDING_OFFSET[hide_pose]
 		_offset_now = _offset_now.move_toward(offset + Vector3.FORWARD * own_ahead, OFFSET_SPEED * delta)
+		_hands.behind = maxf(_offset_now.z + own_ahead - OWN_HOLDING_OFFSET.z, 0.0)
 	var parent: Node3D = _model.get_parent() as Node3D
 	var slide: Vector3 = parent.global_basis.inverse() * ride_slide() if parent != null else Vector3.ZERO
 	# Reaching for something a little too far, the body goes ahead with the hand.

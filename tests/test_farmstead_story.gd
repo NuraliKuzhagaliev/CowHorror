@@ -44,7 +44,9 @@ func _install(step: FarmsteadRules.Step) -> void:
 func test_the_rules_of_the_repair() -> void:
 	var step: Dictionary = FarmsteadRules.Step
 	assert_eq(FarmsteadRules.refusal(step.WHEEL_ON, {}), "F2_MSG_JACK_FIRST")
-	assert_eq(FarmsteadRules.refusal(step.JACK_DOWN, {step.JACK_UP: true}), "F2_MSG_ON_FIRST")
+	assert_eq(FarmsteadRules.refusal(step.WHEEL_ON, {step.JACK_UP: true}), "FEEL_MSG_NUTS_FIRST")
+	assert_eq(FarmsteadRules.refusal(step.JACK_DOWN, {step.JACK_UP: true}), "FEEL_MSG_NUTS_FIRST", "the first thing that is not done")
+	assert_eq(FarmsteadRules.refusal(step.JACK_DOWN, {step.JACK_UP: true, step.NUTS: true}), "F2_MSG_ON_FIRST")
 	assert_eq(FarmsteadRules.refusal(step.BELT, {}), "", "the parts go in in any order")
 	assert_eq(FarmsteadRules.parts_in({step.WHEEL_ON: true}).size(), 0, "a wheel on the jack is not in yet")
 	assert_eq(FarmsteadRules.corn_at(_level.gap_point), FarmsteadRules.Corn.SAFE)
@@ -154,7 +156,7 @@ func test_the_whole_repair_the_third_crank_and_the_gate_end_the_chapter() -> voi
 	_player.global_position = FarmPickup.AT + Vector3(0.0, 0.3, 3.0)
 	_level.pickup._apply_uncovered()
 	for step: FarmsteadRules.Step in [FarmsteadRules.Step.FUEL, FarmsteadRules.Step.BELT, FarmsteadRules.Step.KEYS, FarmsteadRules.Step.BATTERY,
-			FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.WHEEL_ON, FarmsteadRules.Step.JACK_DOWN]:
+			FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.NUTS, FarmsteadRules.Step.WHEEL_ON, FarmsteadRules.Step.JACK_DOWN]:
 		await _install(step)
 	assert_eq(_level.pickup.parts(), 5)
 	assert_eq(_story().phase, FarmsteadStory.Phase.START)
@@ -201,7 +203,7 @@ func test_a_jack_left_under_it_says_so_and_then_it_starts() -> void:
 	_player.global_position = FarmPickup.AT + Vector3(0.0, 0.3, 3.0)
 	_level.pickup._apply_uncovered()
 	for step: FarmsteadRules.Step in [FarmsteadRules.Step.FUEL, FarmsteadRules.Step.BELT, FarmsteadRules.Step.KEYS, FarmsteadRules.Step.BATTERY,
-			FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.WHEEL_ON]:
+			FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.NUTS, FarmsteadRules.Step.WHEEL_ON]:
 		await _install(step)
 	var truck: PickupTruck = _level.pickup.vehicle
 	_player.global_position = truck.to_global(Vector3(-1.6, 0.2, -0.1))
@@ -230,7 +232,7 @@ func test_ten_minutes_with_the_jack_under_it_bring_the_hint() -> void:
 	_story()._begin_search(FarmHunters.REST_AT)
 	_level.hunters.farmer.is_out_of_play = func(_who: int) -> bool: return true
 	_level.pickup._apply_uncovered()
-	for step: FarmsteadRules.Step in [FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.WHEEL_ON]:
+	for step: FarmsteadRules.Step in [FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.NUTS, FarmsteadRules.Step.WHEEL_ON]:
 		await _install(step)
 	watch_signals(Notebook.current)
 	_story().set_physics_process(false)
@@ -272,7 +274,7 @@ func test_the_last_part_during_the_meeting_wakes_the_farmer() -> void:
 	_story()._enter(FarmsteadStory.Phase.MEETING)
 	_level.walk.play()
 	for step: FarmsteadRules.Step in [FarmsteadRules.Step.FUEL, FarmsteadRules.Step.BELT, FarmsteadRules.Step.KEYS, FarmsteadRules.Step.BATTERY,
-			FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.WHEEL_ON, FarmsteadRules.Step.JACK_DOWN]:
+			FarmsteadRules.Step.JACK_UP, FarmsteadRules.Step.NUTS, FarmsteadRules.Step.WHEEL_ON, FarmsteadRules.Step.JACK_DOWN]:
 		await _install(step)
 	assert_eq(_story().phase, FarmsteadStory.Phase.CAPTURE)
 	assert_true(_level.hunters.farmer.is_active)

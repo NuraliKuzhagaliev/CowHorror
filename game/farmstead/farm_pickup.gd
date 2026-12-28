@@ -18,13 +18,14 @@ const DEEP_RUTS_X: float = 140.0
 ## Where each part goes in: under the bonnet, at the empty hub and the jacking point beside it, at the driver's window, at
 ## the filler behind the cab on the driver's side.
 const POINTS: Dictionary[int, Vector3] = {
-	FarmsteadRules.Step.JACK_UP: Vector3(1.05, 0.3, 1.3), FarmsteadRules.Step.WHEEL_ON: Vector3(1.05, 0.4, 1.77),
+	FarmsteadRules.Step.JACK_UP: Vector3(1.05, 0.3, 1.3), FarmsteadRules.Step.NUTS: Vector3(1.05, 0.4, 1.77),
+	FarmsteadRules.Step.WHEEL_ON: Vector3(1.05, 0.4, 1.77),
 	FarmsteadRules.Step.JACK_DOWN: Vector3(1.05, 0.3, 1.3), FarmsteadRules.Step.BATTERY: Vector3(-0.44, 0.95, -2.6),
 	FarmsteadRules.Step.BELT: Vector3(0.1, 0.95, -2.6), FarmsteadRules.Step.KEYS: Vector3(-1.0, 1.25, -0.2),
 	FarmsteadRules.Step.FUEL: Vector3(-1.05, 0.95, 1.0),
 }
 const PROMPTS: Dictionary[int, String] = {
-	FarmsteadRules.Step.JACK_UP: "N2_PROMPT_JACK_UP",
+	FarmsteadRules.Step.JACK_UP: "N2_PROMPT_JACK_UP", FarmsteadRules.Step.NUTS: "FEEL_PROMPT_NUTS",
 	FarmsteadRules.Step.WHEEL_ON: "N2_PROMPT_WHEEL", FarmsteadRules.Step.JACK_DOWN: "N2_PROMPT_JACK_DOWN",
 	FarmsteadRules.Step.BATTERY: "N2_PROMPT_BATTERY", FarmsteadRules.Step.BELT: "F2_PROMPT_BELT", FarmsteadRules.Step.KEYS: "F2_PROMPT_KEYS",
 	FarmsteadRules.Step.FUEL: "F2_PROMPT_FUEL",
@@ -42,6 +43,15 @@ const CAN_AT: Vector3 = Vector3(-1.66, 1.12, 1.0)
 const CAN_TIP: float = deg_to_rad(68.0)
 const EMPTY_CAN_AT: Vector3 = Vector3(-1.55, 0.0, 1.75)
 const EMPTY_CAN: String = "pickup_fuel"
+## The spanner for the rusted nuts: it lies on the floor behind the bare hub (the truck's own space), and stays the team's.
+const SPANNER: String = "wrench"
+const SPANNER_AT: Vector3 = Vector3(1.5, 0.12, 2.45)
+## A nut that breaks loose goes through the hand and the eyes of whoever pulls: the thing in the hand (metres a second),
+## the view, the pad.
+const CRACK_KICK: Vector3 = Vector3(0.0, -0.9, 0.0)
+const CRACK_SHAKE: float = 0.3
+const STRAIN_EVERY: float = 0.1
+const STRAIN_PAD: float = 0.35
 
 var vehicle: PickupTruck
 var done: Dictionary = {}
@@ -52,6 +62,8 @@ var _points: Dictionary[int, RepairPoint] = {}
 var _tarp: TruckTarp
 var _tarp_point: RepairPoint
 var _empty_can: Node3D
+var _nuts: WheelNuts
+var _strain_clock: float = 0.0
 var _level: Node3D
 
 
@@ -85,8 +97,11 @@ func _build(cloth: Material) -> void:
 	_tarp_point = VehicleParts.hold_pad(vehicle, "TarpPad", Vector3(2.7, 1.6, 6.0), Vector3(0.0, 1.0, 0.0), "F2_PROMPT_TARP", TARP_SECONDS,
 		func(_player: Player) -> void: _apply_uncovered.rpc())
 	_tarp_point.moves(_tarp.lay, [JobMotion.beat(0.02, "tarp_pull"), JobMotion.beat(0.94, "tarp_fall")] as Array[JobMotion.Beat])
+	_nuts = WheelNuts.make(vehicle, vehicle.body.sprung, TruckBody.HUBS[TruckBody.Corner.REAR_RIGHT])
+	add_child(_nuts)
 	for step: int in POINTS:
 		_build_point(step)
+	_points[FarmsteadRules.Step.NUTS].motion.heard.connect(_on_nut_heard)
 	_empty_can = PsxMaterial.spawn(N2Items.data(EMPTY_CAN).model, 1.0)
 	_empty_can.name = "EmptyCan"
 	add_child(_empty_can)
@@ -102,10 +117,13 @@ func _build_point(step: int) -> void:
 	point.assisted = step == FarmsteadRules.Step.WHEEL_ON
 	point.noise_radius = FarmsteadRules.STEP_NOISE[step as FarmsteadRules.Step]
 	point.interactable().kneels = step in FarmsteadRules.WHEEL_STEPS
-	point.needs_message = "F2_MSG_NEED"
+	point.interactable().is_done_with_the_thing = step == FarmsteadRules.Step.NUTS
+	point.needs_message = "F2_MSG_NEED" if step != FarmsteadRules.Step.NUTS else "FEEL_MSG_NEED_SPANNER"
 	point.may_start = _may_start.bind(step)
 	var needed: ItemData = item_for(step)
-	if needed != null and needed.is_heavy:
+	if step == FarmsteadRules.Step.NUTS:
+		point.needs_in_hands = N2Items.data(SPANNER)
+	elif needed != null and needed.is_heavy:
 		point.needs_in_hands = needed
 	else:
 		point.needs_in_slots = needed
@@ -118,6 +136,8 @@ static func beats_of(step: int) -> Array[JobMotion.Beat]:
 	match step:
 		FarmsteadRules.Step.JACK_UP:
 			return JobMotion.rhythm("jack_stroke", STROKES, 0.06, 0.86)
+		FarmsteadRules.Step.NUTS:
+			return WheelNuts.beats()
 		FarmsteadRules.Step.WHEEL_ON:
 			return JobMotion.rhythm_after(JobMotion.beat(WHEEL_ON_HUB, "wheel_set"), "nut_turn", 4, 0.36, 0.9)
 		FarmsteadRules.Step.JACK_DOWN:
@@ -150,7 +170,8 @@ func _work(share: float, step: int) -> void:
 
 
 ## Every peer: the heavy parts go in from the arms of whoever holds them, for as long as they work.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_undo_the_nuts(delta)
 	for step: int in [FarmsteadRules.Step.WHEEL_ON, FarmsteadRules.Step.BATTERY, FarmsteadRules.Step.FUEL]:
 		var motion: JobMotion = _points[step].motion
 		if not motion.is_working():
@@ -162,6 +183,34 @@ func _process(_delta: float) -> void:
 		var holder: Player = _holder_of(item_for(step), _points[step].global_position) if _points[step].motion.is_working() else null
 		if holder != null:
 			holder.animator.lay_by()
+
+
+## The spanner on the nut and the hand on the spanner; the nuts are where the work has got them to.
+func _undo_the_nuts(delta: float) -> void:
+	var motion: JobMotion = _points[FarmsteadRules.Step.NUTS].motion
+	var is_off: bool = done.has(int(FarmsteadRules.Step.NUTS))
+	var holder: Player = _holder_of(N2Items.data(SPANNER), _points[FarmsteadRules.Step.NUTS].global_position) if motion.is_working() and not is_off else null
+	_nuts.show_share(1.0 if is_off else motion.share, holder != null)
+	if holder == null:
+		return
+	holder.animator.offer(_nuts.spanner(), 1.0)
+	_strain_clock -= delta
+	var strain: float = WheelNuts.strain(motion.share)
+	if strain > 0.0 and _strain_clock <= 0.0:
+		_strain_clock = STRAIN_EVERY
+		HandFeel.rumble(holder, strain * STRAIN_PAD, 0.0, STRAIN_EVERY * 1.3)
+
+
+## Every peer: a nut has broken loose. Whoever pulled feels it.
+func _on_nut_heard(one: JobMotion.Beat) -> void:
+	if one.sound != "nut_crack":
+		return
+	var holder: Player = _holder_of(N2Items.data(SPANNER), _points[FarmsteadRules.Step.NUTS].global_position)
+	if holder != null:
+		holder.animator.jolt(CRACK_KICK)
+	if holder != null and holder.is_multiplayer_authority():
+		holder.shake(CRACK_SHAKE)
+		HandFeel.rumble(holder, 0.3, 0.8, 0.12)
 
 
 func _bring(holder: Player, step: int, share: float) -> void:
@@ -359,6 +408,9 @@ func _apply_all(covered: bool, steps: Array) -> void:
 	for step: Variant in steps:
 		if FarmsteadRules.Step.values().has(int(step)):
 			done[int(step)] = true
+	if done.has(int(FarmsteadRules.Step.WHEEL_ON)) or done.has(int(FarmsteadRules.Step.JACK_DOWN)):
+		# A save from before there were nuts.
+		done[int(FarmsteadRules.Step.NUTS)] = true
 	for point: RepairPoint in _points.values():
 		point.start_over()
 	_tarp_point.start_over()

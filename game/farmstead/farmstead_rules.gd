@@ -3,21 +3,22 @@ extends RefCounted
 ## The pure rules of chapter 2 on the artist's farm (docs/chapters/ch2_farmstead.md). No nodes: tests read these.
 
 const CHAPTER: int = 2
-## The numbers are in the saves: the one that was taking off the flat wheel is free (the truck has none there any more).
-enum Step { JACK_UP = 0, WHEEL_ON = 2, JACK_DOWN = 3, BATTERY = 4, BELT = 5, KEYS = 6, FUEL = 7 }
+## The numbers are in the saves; an old save knows no nuts (FarmPickup._apply_all).
+enum Step { JACK_UP = 0, NUTS = 1, WHEEL_ON = 2, JACK_DOWN = 3, BATTERY = 4, BELT = 5, KEYS = 6, FUEL = 7 }
 
 ## The five parts, in any order (the can stands by the truck); a part is in when its last step is done. Only the wheel has steps before that.
 const PARTS: Dictionary[StringName, Step] = {
 	&"fuel": Step.FUEL, &"battery": Step.BATTERY, &"wheel": Step.JACK_DOWN, &"belt": Step.BELT, &"keys": Step.KEYS,
 }
-const WHEEL_STEPS: Array[Step] = [Step.JACK_UP, Step.WHEEL_ON, Step.JACK_DOWN]
+const WHEEL_STEPS: Array[Step] = [Step.JACK_UP, Step.NUTS, Step.WHEEL_ON, Step.JACK_DOWN]
 const HOLD_SECONDS: Dictionary[Step, float] = {
-	Step.JACK_UP: 4.0, Step.WHEEL_ON: 7.0, Step.JACK_DOWN: 3.0, Step.BATTERY: 4.0, Step.BELT: 4.0, Step.KEYS: 1.0,
+	Step.JACK_UP: 4.0, Step.NUTS: 7.4, Step.WHEEL_ON: 4.5, Step.JACK_DOWN: 2.5, Step.BATTERY: 4.0, Step.BELT: 4.0, Step.KEYS: 1.0,
 	Step.FUEL: 4.0,
 }
-## How far a step is heard. The farmer takes no notice of anything under 9 m: only the wheel is loud.
+## How far a step is heard. The farmer takes no notice of anything under 9 m: only the wheel is loud, and
+## most of all its rusted nuts (WheelNuts.beats: each squeal, each crack has its own reach).
 const STEP_NOISE: Dictionary[Step, float] = {
-	Step.JACK_UP: 8.0, Step.WHEEL_ON: 20.0, Step.JACK_DOWN: 8.0, Step.BATTERY: 6.0, Step.BELT: 6.0, Step.KEYS: 0.0,
+	Step.JACK_UP: 8.0, Step.NUTS: 20.0, Step.WHEEL_ON: 12.0, Step.JACK_DOWN: 8.0, Step.BATTERY: 6.0, Step.BELT: 6.0, Step.KEYS: 0.0,
 	Step.FUEL: 0.0,
 }
 ## Cranks that only cough: it runs at the third.
@@ -63,8 +64,13 @@ static func refusal(step: Step, done: Dictionary) -> String:
 	if done.has(int(step)):
 		return "N2_MSG_ALREADY_DONE"
 	var place: int = WHEEL_STEPS.find(step)
+	for before: int in range(1, place):
+		if not done.has(int(WHEEL_STEPS[before - 1])):
+			# The first one that is missing is what they are told.
+			place = before
+			break
 	if place > 0 and not done.has(int(WHEEL_STEPS[place - 1])):
-		return ["", "F2_MSG_JACK_FIRST", "F2_MSG_ON_FIRST"][place]
+		return ["", "F2_MSG_JACK_FIRST", "FEEL_MSG_NUTS_FIRST", "F2_MSG_ON_FIRST"][place]
 	return ""
 
 
@@ -79,6 +85,8 @@ static func stuck_hint(done: Dictionary, covered: bool) -> String:
 	if covered:
 		return "F2_HINT_TARP"
 	if done.has(int(Step.JACK_UP)) and not done.has(int(Step.JACK_DOWN)):
+		if not done.has(int(Step.NUTS)):
+			return "FEEL_HINT_NUTS"
 		return "F2_HINT_JACK_DOWN" if done.has(int(Step.WHEEL_ON)) else "F2_HINT_WHEEL_ON"
 	var missing: StringName = first_missing(done)
 	return "F2_HINT_CRANK" if missing == &"" else "F2_HINT_FIND_%s" % String(missing).to_upper()

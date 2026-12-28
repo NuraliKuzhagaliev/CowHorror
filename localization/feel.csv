@@ -1,2 +1,6 @@
 keys,en,ru
+FEEL_PROMPT_NUTS,Undo the nuts,Открутить гайки
+FEEL_MSG_NEED_SPANNER,Rusted solid. You need the spanner in your hand.,Прикипели намертво. Нужен ключ в руке.
+FEEL_MSG_NUTS_FIRST,The old nuts have to come off first.,Сначала открутите старые гайки.
+FEEL_HINT_NUTS,Rusted nuts are still on the hub. There is a spanner on the floor by the wheel.,На ступице остались ржавые гайки. Рожковый ключ лежит на полу у колеса.
 FEEL_FILE,feel,feel

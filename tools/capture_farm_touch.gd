@@ -42,6 +42,19 @@ func _stage(called: String) -> Array:
 			under.set_physics_process(false)
 			under._apply_stage(UndergroundRules.Stage.OPEN, true)
 			return [Vector3(79.35, -2.95, -88.5), (under.get(&"_pry") as RepairPoint).interactable().grip, 5.1, 6.2]
+		"spanner", "nuts":
+			var jacked: PickupTruck = _level.pickup.vehicle as PickupTruck
+			_level.pickup._apply_all(false, [FarmsteadRules.Step.JACK_UP])
+			var tool_item: WorldItem = _level.parts[FarmPickup.SPANNER] as WorldItem
+			var by: Vector3 = jacked.global_transform * Vector3(2.05, 0.1, 2.0)
+			await _wait(20)
+			print("SPANNER ", tool_item.global_position, " truck ", jacked.global_position)
+			if called == "spanner":
+				return [jacked.global_transform * Vector3(2.3, 0.1, 2.75), tool_item, 0.0, 2.0]
+			_player.global_position = by
+			_player.inventory.pick_up(tool_item)
+			await _wait(20)
+			return [by, _level.pickup._points[FarmsteadRules.Step.NUTS].get_child(0), 7.9, 8.2]
 		"keys":
 			var ring: WorldItem = _level.parts["pickup_keys"] as WorldItem
 			return [Vector3(64.75, 3.65, -40.45), ring.get_node(^"Shape"), 0.0, 1.2]
