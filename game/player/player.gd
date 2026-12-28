@@ -116,6 +116,8 @@ var is_asleep: bool = false
 
 var _pitch: float = 0.0
 var _ride_look: float = 0.0
+## In a seat: the eyes are leant out of their place by so much (world space, metres), to see past something (`FarmFinale`).
+var eyes_leant: Vector3 = Vector3.ZERO
 var _fall_start_height: float = 0.0
 ## Velocity before the last move was cut short by a collision.
 var _approach_velocity: Vector3 = Vector3.ZERO
@@ -370,10 +372,10 @@ func look(mouse_delta: Vector2) -> void:
 
 
 ## Turns the body and the head by angles (radians), within what a seat, a carrier and a hiding place allow.
-func turn_view(yaw: float, pitch: float) -> void:
+func turn_view(yaw: float, pitch: float, rider_limit: float = RIDE_LOOK_LIMIT) -> void:
 	if vehicle != null or carrier != null:
 		# Somebody who has just turned to a seat may still look further back than a seated one can.
-		var limit: float = maxf(RIDE_LOOK_LIMIT, absf(_ride_look))
+		var limit: float = maxf(rider_limit, absf(_ride_look))
 		_ride_look = clampf(_ride_look + yaw, -limit, limit)
 	else:
 		rotate_y(yaw)
@@ -682,7 +684,7 @@ func _update_head() -> void:
 	eyes += animator.ride_slide()
 	if riding > 0.0:
 		# On a bike or in a seat the eyes are the rider's real head, not a standing person's.
-		eyes = eyes.lerp(animator.ride_eye(), riding)
+		eyes = eyes.lerp(animator.ride_eye(), riding) + eyes_leant * riding
 	if hiding.blend > 0.0 and hiding.spot != null:
 		eyes = eyes.lerp(hiding.spot.view_position(hiding.slot), hiding.blend)
 	# Walking a bike the eyes come forward over the handlebar, so they are not inside the own chest. Still well

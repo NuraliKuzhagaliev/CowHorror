@@ -35,6 +35,17 @@ const LOOKED_AFTER: float = 25.0
 ## The man with the sack drops it all if one comes near.
 const SEEN_BY_HIM: float = 6.0
 const WHISTLE_LINE_AFTER: float = 9.0
+## Inside the fence for so long: somebody wonders who has lit the lamps.
+const YARD_TALK_AFTER: float = 6.0
+## The man with the sack comes round the house, and passes nearest to the back door of the garage (metres of his way).
+const HE_COMES_ROUND: float = 9.0
+const HE_IS_NEAREST: float = 31.0
+## The sack is heard to clink from so far.
+const CLINK_WITHIN: float = 36.0
+## What a red tag means is told so long after somebody woke with one.
+const RED_TOLD_AFTER: float = 5.5
+## Dropped, it lies this far behind him on his way.
+const DROPPED_BEHIND: float = 0.8
 const CRANK_PULLS: float = 60.0
 const ALL_IN_EVERY: float = 12.0
 ## The truck this near the shut main gate: the team is told to ram it, again after so long.
@@ -66,6 +77,8 @@ var _hunters: FarmHunters
 var _cages: FarmCages
 var _carry: FarmCarry
 var _walk: SackWalk
+var _sack: FarmSack
+var _arman: ArmanRemains
 var _gate: YardGate
 var _garage: GarageGate
 var _finale: FarmFinale
@@ -74,8 +87,15 @@ var _chase: ArrivalChase
 ## The end of the ride through the field before it, when the team comes riding out of the steppe.
 var _field: FieldEnd
 var _whistle_said: bool = false
-## Host: what is said on the way in (the end of chapter 1's script).
+## Host: what the team says to each other here (`FarmTalks`), and on the way in (the end of chapter 1's script).
 var _talk: Conversation
+## Where it is about something; INF: about the team.
+var _talk_at: Vector3 = Vector3.INF
+## Host: the talks of the yard and of the meeting that have been said.
+var _said: Dictionary[StringName, bool] = {}
+## Host: the colour of the tag each has woken to already; how often the board was read.
+var _tags_seen: Dictionary[int, int] = {}
+var _board_reads: int = 0
 var _look_in: float = 0.0
 var _looked: float = 0.0
 var _all_in: float = 0.0
@@ -102,6 +122,7 @@ func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> v
 	_finale = parts["finale"] as FarmFinale
 	_finale.lost.connect(_on_lost)
 	_finale.driven_off.connect(_finish)
+	_finale.wants_said.connect(func(beats: Array) -> void: say(beats, _pickup.vehicle.global_position))
 	_garage.broken.connect(_on_garage_open)
 	_gate.broken.connect(_on_gate_open)
 	add_to_group(&"stateful")
@@ -109,11 +130,18 @@ func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> v
 	var fence: WalkBikeZone = level.find_child("GapWalkBikes", true, false) as WalkBikeZone
 	if fence != null:
 		fence.thrown_off.connect(_on_thrown_off)
-	_hunters.farmer.is_out_of_play = _cages.is_held
+	_hunters.farmer.is_out_of_play = _cages.is_spared
 	_hunters.corn_warned.connect(_on_corn)
 	_cages.locked_in.connect(_on_locked_in)
 	_cages.woke.connect(_on_woke)
 	_walk.finished.connect(_on_sack_delivered)
+	_walk.laid_down.connect(func() -> void: _sack.lay(FarmSack.PLACE, FarmSack.PLACE_YAW))
+	_sack = parts["sack"] as FarmSack
+	_sack.opened.connect(_on_sack_opened)
+	(parts["board"] as HerdBoard).read.connect(_on_board_read)
+	(parts["dusk"] as FarmDusk).went_out.connect(_on_lamps_out)
+	_arman = parts["arman"] as ArmanRemains
+	_arman.seen.connect(func(player: Player) -> void: say(FarmTalks.ARMAN_SEEN, _arman.global_position, player.get_multiplayer_authority()))
 	(parts["heads"] as CarcassHeads).mooed.connect(_on_moo)
 	(parts["crows"] as FarmCrows).flew.connect(func(at: Vector3) -> void: _hunters.farmer.investigate(at * Vector3(1.0, 0.0, 1.0)))
 	_pickup.uncovered.connect(_on_uncovered)
@@ -154,7 +182,7 @@ func tick(delta: float) -> void:
 	if not multiplayer.is_server() or team.is_empty() or _is_finished:
 		return
 	phase_time += delta
-	_talk.tick(delta, team[0].global_position)
+	_talk.tick(delta, _talk_at if _talk_at.is_finite() else team[0].global_position)
 	# In the field she is the ride's; besides, just after the cut another peer's player may still be where it was in the steppe.
 	_hunters.tick(delta, team, func(player: Player) -> bool:
 		return _field.is_on or phase >= Phase.ESCAPE or _is_taken(player.get_multiplayer_authority()))
@@ -195,6 +223,19 @@ func _tell_objective() -> void:
 
 
 # ---- the corn, the empty farm and the man with the sack ----------------------------------------------------------------
+
+## Host: a talk about something at this place; `doer` is the peer whose deed it is (0: nobody's).
+func say(beats: Array, at: Vector3, doer: int = 0) -> void:
+	_talk_at = at
+	_talk.play(beats, at, doer)
+
+
+## Host: a talk that is said once a game (until a checkpoint before it).
+func _say_once(called: StringName, beats: Array, at: Vector3) -> void:
+	if not _said.has(called):
+		_said[called] = true
+		say(beats, at)
+
 
 ## Too fast for the fence: the first of them who gets up says where to.
 func _on_thrown_off(player: Player) -> void:
@@ -240,6 +281,8 @@ func _on_bell_behind(at: Vector3) -> void:
 ## Nobody is at home: no light, no whistle. The farmer comes out only when the team has seen his truck: the tarp off
 ## and somebody in the cab (or a while later, or with the first part in it).
 func _look_round(delta: float) -> void:
+	if phase_time >= YARD_TALK_AFTER and _talk.is_over():
+		_say_once(&"yard", FarmTalks.YARD, _hunters.farmer.global_position)
 	if _pickup.is_covered:
 		return
 	_looked += delta
@@ -266,6 +309,10 @@ func _meet(team: Array[Player]) -> void:
 		narrator.player_line("F2_GRP_WHISTLE", _walk.global_position)
 	if not _walk.is_playing:
 		return
+	if _walk.walked() >= HE_COMES_ROUND:
+		_say_once(&"down", FarmTalks.DOWN, _pickup.vehicle.global_position)
+	if _walk.walked() >= HE_IS_NEAREST and team.any(func(one: Player) -> bool: return one.global_position.distance_to(_walk.global_position) < CLINK_WITHIN):
+		_say_once(&"clink", FarmTalks.CLINK, _walk.global_position)
 	for player: Player in team:
 		if player.global_position.distance_to(_walk.global_position) <= SEEN_BY_HIM and not player.hiding.is_hidden():
 			_drop_the_sack()
@@ -273,9 +320,16 @@ func _meet(team: Array[Player]) -> void:
 			return
 
 
-## Host: the walk is cut short and he hunts from where he is.
+## Host: the walk is cut short and he hunts from where he is. What he carried falls where he stood.
 func _drop_the_sack() -> void:
 	var at: Vector3 = _walk.global_position if _walk.is_playing else FarmHunters.REST_AT
+	if _walk.is_playing:
+		var behind: Vector3 = at + _walk.global_basis.z * DROPPED_BEHIND
+		_sack.lay(FarmSack.on_the_ground(_walk, behind), _walk.rotation.y + PI / 2.0)
+		narrator.cue("res://assets/audio/sfx/world/body_thud_1.wav", behind, 2.0, 0.7, 40.0)
+		narrator.cue("res://assets/audio/sfx/world/enamel_clink_2.wav", behind, 4.0, 0.95, 45.0)
+	else:
+		_sack.lay(FarmSack.PLACE, FarmSack.PLACE_YAW)
 	_stop_walk.rpc()
 	_begin_search(at)
 
@@ -289,6 +343,7 @@ func _on_gate_open() -> void:
 ## On every peer (each walks him itself); the host goes on with the story.
 func _on_sack_delivered() -> void:
 	if multiplayer.is_server() and phase == Phase.MEETING:
+		_sack.lay(FarmSack.PLACE, FarmSack.PLACE_YAW)
 		_begin_search(FarmHunters.REST_AT)
 		_save(CP_SEARCH)
 
@@ -423,6 +478,16 @@ func find_body(at: Vector3) -> void:
 		return
 	body_found = true
 	narrator.player_line("F2_GRP_FRIEND", at)
+	_talk_at = at
+	_talk.add(FarmTalks.ARMAN_BLANKET)
+	if _sack.is_open:
+		_talk.add(FarmTalks.ARMAN_LATE)
+
+
+## Host: the cloth has fallen open. Who has not seen Arman takes the wet mug for hope; who has knows how late they were.
+func _on_sack_opened(player: Player) -> void:
+	say(FarmTalks.SACK + (FarmTalks.SACK_LATE if body_found or _arman.was_seen else FarmTalks.SACK_HOPE), _sack.global_position,
+		player.get_multiplayer_authority())
 
 
 ## In a cage or on the farmer's shoulder: nobody else's prey.
@@ -436,11 +501,43 @@ func _on_locked_in(player: Player) -> void:
 		return
 	for friend: Player in Graybox.players(get_tree()):
 		if friend != player and not _is_taken(friend.get_multiplayer_authority()):
-			friend.show_message("F2_MSG_FRIEND_CAGED")
+			friend.show_message("FST_MSG_FRIEND_BELOW" if _cages.has_below(player.get_multiplayer_authority()) else "F2_MSG_FRIEND_CAGED")
 
 
 func _on_woke(player: Player) -> void:
 	player.show_message("F2_MSG_CAGE_WAIT" if _cages.is_anybody_free() else "F2_MSG_CAGE")
+	_wonder_at_the_tag(player)
+
+
+## Host: whoever wakes with a tag they have not seen yet looks at it (`EarTag` lifts their wrist) and says so.
+func _wonder_at_the_tag(player: Player) -> void:
+	var peer: int = player.get_multiplayer_authority()
+	var colour: EarTag.Colour = _cages.tag_of(peer)
+	if colour <= int(_tags_seen.get(peer, 0)):
+		return
+	_tags_seen[peer] = colour
+	if _talk.is_over():
+		say(FarmTalks.TAG_RED if colour == EarTag.Colour.RED else FarmTalks.TAG_FIRST, player.global_position, peer)
+	if colour == EarTag.Colour.RED:
+		get_tree().create_timer(RED_TOLD_AFTER, false).timeout.connect(func() -> void:
+			if is_instance_valid(player) and _cages.tag_of(peer) == EarTag.Colour.RED:
+				player.show_message("FST_MSG_TAG_RED"))
+
+
+## Host: the first lanterns, and the lamp of the yard: somebody says what they see.
+func _on_lamps_out(step: int) -> void:
+	if multiplayer.is_server() and FarmTalks.LAMPS.has(step) and phase < Phase.CAPTURE and _talk.is_over():
+		say(FarmTalks.LAMPS[step], _pickup.vehicle.global_position)
+
+
+## Host: whoever reads it says what it is; somebody with a tag on their own wrist finds their nail empty.
+func _on_board_read(player: Player) -> void:
+	_board_reads += 1
+	var beats: Array = FarmTalks.BOARD if _board_reads == 1 else FarmTalks.BOARD_AGAIN
+	if _board_reads > 2:
+		beats = FarmTalks.BOARD_TAGGED if _cages.tag_of(player.get_multiplayer_authority()) != EarTag.Colour.NONE else FarmTalks.BOARD_AGAIN
+	if _talk.is_over() or _board_reads == 1:
+		say(beats, player.global_position, player.get_multiplayer_authority())
 
 
 func _on_moo(at: Vector3) -> void:
@@ -522,9 +619,20 @@ func _finish() -> void:
 	# Black, with the engine and the rain still in the ears.
 	var scene: CutscenePlayer = CutscenePlayer.play_story_scene(_level, FarmsteadScenes.TO_VILLAGE, {"origin": _pickup.vehicle.global_position})
 	if scene != null:
+		_go_dark.rpc()
 		scene.finished.connect(_complete.unbind(2), CONNECT_ONE_SHOT)
 	else:
 		_complete()
+
+
+## Every peer: over the black the engine and the rain go, and what is left is the light and the tune.
+@rpc("authority", "call_local", "reliable")
+func _go_dark() -> void:
+	DarkLantern.begin(_level, CutsceneOverlay.LAYER_ABOVE_HUD + 1)
+	create_tween().tween_property(_finale.storm, ^"hush_db", -60.0, DarkLantern.QUIET_FROM)
+	if multiplayer.is_server():
+		get_tree().create_timer(DarkLantern.QUIET_FROM, false).timeout.connect(func() -> void:
+			_pickup.vehicle.set_engine(Vehicle.EngineState.OFF))
 
 
 func _complete() -> void:
@@ -539,7 +647,7 @@ func _complete_deferred() -> void:
 # ---- checkpoints -----------------------------------------------------------------------------------------
 
 func get_state() -> Dictionary:
-	return {"phase": int(phase), "body_found": body_found, "in_the_field": _field.is_on}
+	return {"phase": int(phase), "body_found": body_found, "arman_seen": _arman.was_seen, "in_the_field": _field.is_on}
 
 
 ## Host (a checkpoint reload). The meeting is played once; after it he walks his round, far from where they get up.
@@ -549,6 +657,12 @@ func set_state(state: Dictionary) -> void:
 	var saved: Variant = state.get("phase", 0)
 	var back_to: int = clampi(int(saved), 0, Phase.START) if saved is int or saved is float else 0
 	body_found = str(state.get("body_found", false)) == "true"
+	_arman.was_seen = body_found or str(state.get("arman_seen", false)) == "true"
+	_talk.stop()
+	_talk_at = Vector3.INF
+	_said.clear()
+	for peer: int in _tags_seen:
+		_tags_seen[peer] = EarTag.Colour.YELLOW
 	hints.reset()
 	_is_finished = false
 	_finale.reset()

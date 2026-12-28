@@ -82,6 +82,8 @@ func test_the_man_with_the_sack_crosses_the_yard_and_then_the_farmer_walks() -> 
 	assert_true(_level.walk.visible)
 	_level.walk._walked = SackWalk.length()
 	await wait_physics_frames(4)
+	assert_eq(_story().phase, FarmsteadStory.Phase.MEETING, "he lays it down first (test_farm_sack.gd)")
+	await wait_seconds(SackWalk.LAY_SECONDS + SackWalk.RISE_SECONDS)
 	assert_eq(_story().phase, FarmsteadStory.Phase.SEARCH)
 	assert_true(_level.hunters.farmer.is_active)
 	assert_false(_level.walk.visible)

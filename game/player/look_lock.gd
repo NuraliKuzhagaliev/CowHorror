@@ -9,6 +9,8 @@ const PULL: float = 5.0
 const LONGEST: float = 10.0
 ## The eyes narrow on the point too, when asked for: the narrowest view (degrees) and the time in and out (seconds).
 const NARROWEST: float = 20.0
+## Whoever sits in a truck is turned further round than they would turn themselves (radians to each side).
+const RIDER_LIMIT: float = 2.95
 const NARROW_IN: float = 1.4
 const NARROW_OUT: float = 0.5
 
@@ -33,6 +35,11 @@ func is_on() -> bool:
 func hold_on(point: Vector3, seconds: float, view: float = 0.0) -> void:
 	if multiplayer.is_server():
 		_apply_hold.rpc(point, seconds, view)
+
+
+## This peer alone: the own player's eyes go to `point` (somebody has found something small to read).
+func hold_own(point: Vector3, seconds: float, view: float = 0.0) -> void:
+	_apply_hold(point, seconds, view)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -77,4 +84,4 @@ func _turn(player: Player, share: float) -> void:
 	var ahead: Vector3 = -view.basis.z
 	var yaw: float = wrapf(PathWalker.yaw_of(to) - PathWalker.yaw_of(ahead), -PI, PI)
 	var pitch: float = atan2(to.y, Vector2(to.x, to.z).length())
-	player.turn_view(yaw * share, (pitch - player.get_pitch()) * share)
+	player.turn_view(yaw * share, (pitch - player.get_pitch()) * share, RIDER_LIMIT)

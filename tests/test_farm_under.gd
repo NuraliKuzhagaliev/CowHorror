@@ -606,3 +606,79 @@ func test_a_checkpoint_before_the_taking_shuts_it_all_again() -> void:
 	assert_false(_farmer.is_gaunt)
 	assert_false(_level.cages.in_basement)
 	assert_eq(_under.belt.at, UndergroundRules.KeyAt.NOWHERE)
+
+
+# ---- he shows them the key ---------------------------------------------------------------------------------------------
+
+## The first one awake sees him come to the bars, hang the ring on his belt and go; the friends are woken for it.
+func test_he_shows_the_key_to_the_first_one_awake() -> void:
+	var friend: Player = _friend(GARAGE + Vector3.RIGHT)
+	_fill_the_truck()
+	_level.cages.in_basement = true
+	for player: Player in [_player, friend] as Array[Player]:
+		_level.cages.move_below(player)
+	_story._begin_search(KeyShown.WAIT_AT)
+	_story._enter(FarmsteadStory.Phase.BASEMENT)
+	var shown: KeyShown = _under.shown
+	await wait_until(func() -> bool: return shown.step == KeyShown.Step.WAITS and _farmer.is_checking(), 10.0)
+	assert_eq(shown.step, KeyShown.Step.WAITS, "he stands among the sleepers")
+	_level.cages.dreams.wake(1)
+	assert_eq(shown.step, KeyShown.Step.COMES)
+	await wait_seconds(1.2)
+	assert_false(_level.cages.dreams.is_asleep(FRIEND), "the others are to see it too")
+	await wait_until(func() -> bool: return shown.step == KeyShown.Step.LOOKS, KeyShown.COMES_WITHIN)
+	assert_eq(shown.step, KeyShown.Step.LOOKS)
+	var bars: Vector3 = _level.cages.door_at(_level.cages.inside[1])
+	assert_lt(_farmer.global_position.distance_to(bars), 2.2, "at the bars of that cage")
+	await wait_seconds(1.0)
+	assert_almost_eq(_under.belt.in_hand, 1.0, 0.05, "the ring in his hand")
+	assert_gt(_farmer.rig().show_light, 0.9)
+	await wait_until(func() -> bool: return shown.step == KeyShown.Step.LEAVES, 4.0)
+	await wait_seconds(KeyShown.SAID_AFTER + 0.4)
+	assert_almost_eq(_under.belt.in_hand, 0.0, 0.05, "and now at his belt")
+	assert_has(_story.narrator.heard, "FST_KEY_BELT")
+	await wait_until(func() -> bool: return shown.is_over(), KeyShown.LEAVES_WITHIN + 1.0)
+	assert_gt(_farmer.global_position.y, UndergroundRules.BELOW, "gone up the stairs")
+	assert_eq(_story.phase, FarmsteadStory.Phase.BASEMENT)
+
+
+func test_nobody_asleep_nothing_shown() -> void:
+	_level.cages.in_basement = true
+	_player.global_position = FarmUnderground.SPAWN_BELOW
+	await _at(FarmsteadStory.Phase.BASEMENT)
+	assert_eq(_under.shown.step, KeyShown.Step.NONE, "after a checkpoint they stand there awake")
+
+
+func test_with_his_hands_free_one_is_told_to_wait() -> void:
+	await _at(FarmsteadStory.Phase.KEY)
+	watch_signals(_player)
+	_farmer.set_physics_process(false)
+	_farmer.global_position = Vector3(60.0, 0.1, -20.0)
+	_farmer.rotation.y = 0.0
+	_player.global_position = _farmer.global_position + Vector3(0.0, 0.1, 1.2)
+	_under.belt._apply_loose(false)
+	_under.set_physics_process(false)
+	await wait_physics_frames(6)
+	assert_eq(_under.belt._touch.collision_layer, 0)
+	assert_signal_emitted_with_parameters(_player, "message_requested", ["FST_MSG_NOT_BUSY"])
+	var told: int = get_signal_emit_count(_player, "message_requested")
+	await wait_seconds(0.5)
+	assert_signal_emit_count(_player, "message_requested", told, "not at every step")
+
+
+func test_the_team_is_told_when_he_leaves_the_key_in_his_den() -> void:
+	await _at(FarmsteadStory.Phase.KEY)
+	_farmer.set_physics_process(false)
+	_farmer.global_position = _under.belt._den
+	watch_signals(_under.belt)
+	_under.belt._leave_in_den()
+	assert_signal_emitted(_under.belt, "left_in_den")
+	assert_eq(_under.belt.at, UndergroundRules.KeyAt.DEN)
+	assert_eq(Notebook.current.objective_key, "FST_OBJ_DEN")
+	_story._talk.tick(0.1, _player.global_position)
+	assert_has(_story.narrator.heard, "FST_DEN")
+	_player.global_position = _under.belt._den + Vector3(0.6, 0.1, 0.0)
+	_player.inventory.pick_up(_under.belt.item())
+	_under.belt.tick(0.2, FarmsteadStory.Phase.KEY)
+	assert_eq(_under.belt.at, UndergroundRules.KeyAt.TAKEN)
+	assert_signal_emitted(_under.belt, "taken")

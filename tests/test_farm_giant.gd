@@ -216,6 +216,8 @@ func test_whoever_is_let_out_is_prey_again() -> void:
 	_level.cages.dreams.wake(1)
 	await wait_seconds(Dream.EYES_SHUT + 0.3)
 	assert_false(_level.cages.is_held(1))
+	assert_true(_farmer._is_left_alone(1), "for a moment he does not wait at the door of the cage")
+	await wait_seconds(FarmCages.SPARED_MSEC / 1000.0)
 	assert_false(_farmer._is_left_alone(1), "he hunts them again")
 	assert_false(_player.input_locked)
 	assert_false(_player.is_dead)

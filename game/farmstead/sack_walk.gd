@@ -1,9 +1,12 @@
 class_name SackWalk
 extends Node3D
 ## The first meeting: a lantern comes across the yard, the farmer carries something heavy in sackcloth to the barn and
-## whistles. Only to be looked at: every peer walks him along the same line from the same start (`play`).
+## whistles; with every other step something in it clinks. In the barn he bends and lays it down with care. Only to be
+## looked at: every peer walks him along the same line from the same start (`play`).
 
 signal finished
+## The sack is on the ground (every peer; the host tells where it stays: `FarmSack`).
+signal laid_down
 
 ## Under a load: some three quarters of a minute from the house to the barn.
 const SPEED: float = 2.4
@@ -16,11 +19,22 @@ const WAY: Array[Vector3] = [
 const WHISTLE_EVERY: float = 7.0
 ## Half as loud to the ear as when he is met later (dB): the tune lies under the scene, not over it.
 const WHISTLE_LEVEL: float = -10.0
+## He bends, the sack is on the ground after so long, and he is up again (seconds).
+const LAY_SECONDS: float = 1.7
+const RISE_SECONDS: float = 1.1
+## So low he folds over it (the free height his body is told).
+const BENT: float = 2.05
+const CLINK_DB: float = -3.0
+const CLINK_REACH: float = 45.0
 
 var is_playing: bool = false
 
 var _rig: GiantRig
 var _sack: MeshInstance3D
+var _steps: int = 0
+## Since he has come to the end of his way.
+var _laying: float = 0.0
+var _is_down: bool = false
 var _walked: float = 0.0
 var _voice: AudioStreamPlayer3D
 var _whistle_in: float = 0.5
@@ -50,34 +64,40 @@ func _ready() -> void:
 
 ## The sack over his shoulder.
 func load_sack(cloth: Material) -> void:
-	var sack: MeshInstance3D = MeshInstance3D.new()
-	sack.name = "Sack"
-	var form: CapsuleMesh = CapsuleMesh.new()
-	form.radius = 0.24
-	form.height = 1.35
-	form.radial_segments = 7
-	form.rings = 2
-	sack.mesh = form
-	sack.material_override = cloth
-	sack.rotation_degrees = Vector3(78.0, 0.0, 8.0)
+	var sack: MeshInstance3D = FarmSack.bundle(cloth)
 	sack.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(sack)
 	_sack = sack
 
 
 func _process(_delta: float) -> void:
-	if is_playing and _sack != null:
-		_sack.position = _rig.shoulder() + Vector3(0.0, -0.02, 0.1)
+	if not is_playing or _sack == null or _is_down:
+		return
+	# Along his back; laid down it lies as it stays there.
+	var carried: Transform3D = Transform3D(Basis(Vector3.BACK, 0.12) * Basis(Vector3.RIGHT, -0.2) * Basis(Vector3.UP, PI / 2.0), _rig.shoulder() + Vector3(0.0, -0.2, 0.1))
+	var down: float = smoothstep(0.25, LAY_SECONDS, _laying)
+	if down > 0.0:
+		var there: Transform3D = global_transform.affine_inverse() * Transform3D(Basis(Vector3.UP, FarmSack.PLACE_YAW), FarmSack.PLACE)
+		carried = carried.interpolate_with(there, down)
+	_sack.transform = carried
 
 
 func _on_step(_at: Vector3, _running: float) -> void:
 	if is_playing:
 		_feet.stream = load(FarmVoice.FOLDER % ("stomp_%d" % randi_range(1, 3))) as AudioStream
 		_feet.play()
+		_steps += 1
+		if _steps % 2 == 0:
+			WorldSfx.play_at(self, "enamel_clink", to_global(_rig.shoulder()), CLINK_DB, 1.0, CLINK_REACH)
 
 
 func play() -> void:
 	_walked = 0.0
+	_laying = 0.0
+	_is_down = false
+	_steps = 0
+	if _sack != null:
+		_sack.visible = true
 	is_playing = true
 	visible = true
 	add_to_group(MusicDirector.QUIET)
@@ -88,9 +108,16 @@ func play() -> void:
 func stop() -> void:
 	is_playing = false
 	visible = false
+	_rig.rest_hands()
+	_rig.carry = 1.0
 	if is_in_group(MusicDirector.QUIET):
 		remove_from_group(MusicDirector.QUIET)
 	_voice.stop()
+
+
+## Metres of his way behind him.
+func walked() -> float:
+	return _walked
 
 
 static func length() -> float:
@@ -103,6 +130,9 @@ static func length() -> float:
 func _physics_process(delta: float) -> void:
 	if not is_playing:
 		return
+	if _walked >= length():
+		_lay_down(delta)
+		return
 	_walked += SPEED * delta
 	_place()
 	_rig.drive(delta, SPEED, FarmsteadFarmer.free_height(self, []))
@@ -110,7 +140,24 @@ func _physics_process(delta: float) -> void:
 	if _whistle_in <= 0.0:
 		_whistle_in = WHISTLE_EVERY
 		_voice.play()
-	if _walked >= length():
+
+
+## He turns to the place by the wall, folds over it and lets it down slowly: he is careful with it.
+func _lay_down(delta: float) -> void:
+	_laying += delta
+	var to: Vector3 = FarmSack.PLACE - position
+	rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-4.0 * delta))
+	var bent: float = smoothstep(0.0, LAY_SECONDS * 0.8, _laying) - smoothstep(LAY_SECONDS + 0.15, LAY_SECONDS + RISE_SECONDS, _laying)
+	_rig.carry = 1.0 - smoothstep(0.2, 0.9, _laying)
+	_rig.reach = bent
+	_rig.reach_to = _sack.global_position + Vector3.UP * 0.2 if _sack != null else FarmSack.PLACE
+	_rig.drive(delta, 0.0, lerpf(GiantRig.TALL + 0.2, BENT, bent))
+	if _laying >= LAY_SECONDS and not _is_down:
+		_is_down = true
+		if _sack != null:
+			_sack.visible = false
+		laid_down.emit()
+	if _laying >= LAY_SECONDS + RISE_SECONDS:
 		stop()
 		finished.emit()
 

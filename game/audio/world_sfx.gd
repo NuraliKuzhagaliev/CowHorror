@@ -19,6 +19,8 @@ const SETS: Dictionary[String, int] = {
 	"set_glass": 2, "set_metal": 2, "set_light": 2, "set_soft": 1, "set_heavy": 2, "on_wood": 2, "on_metal": 2, "on_stone": 1, "on_ground": 1,
 	"spanner_on": 2, "nut_squeal": 2, "nut_crack": 3, "nut_drop": 2, "water_slosh": 3, "fuel_slosh": 3, "matches_rattle": 2,
 	"wood_tighten": 2, "latch_soft": 1,
+	# What the farm tells (tools/farmer/make_story_sounds.py).
+	"chalk_stroke": 3, "cloth_fall": 2, "enamel_clink": 3, "lamp_out": 2, "tag_tick": 3, "tag_wire": 1,
 }
 
 static var _last: Dictionary[String, int] = {}

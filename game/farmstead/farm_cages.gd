@@ -3,7 +3,8 @@ extends Node
 ## The cages in the barn and, after the team has been taken, in the basement of the slaughterhouse
 ## (docs/chapters/ch2_farmstead.md, "Being caught"). The farmer puts people in and bolts the door;
 ## a prisoner cannot get out, a friend opens it from outside. Only when nobody is left free can the bolt be worked loose
-## from inside, slowly and loudly. Whoever is out of a cage, by whatever way, is free: nothing of it stays with them.
+## from inside, slowly and loudly. Whoever is out of a cage, by whatever way, is free: nothing of it stays with them but
+## the tag on their wrist (`EarTag`), yellow after the first time, red after the second.
 
 ## The door has fallen shut behind this player, who sleeps now.
 signal locked_in(player: Player)
@@ -31,13 +32,19 @@ const LOOK_EVERY: float = 0.5
 ## A prisoner's stress never goes above this: the catch alone brings it to the top, a heart holds twelve seconds there,
 ## and the bolt takes as long. Only the third catch kills.
 const STRESS_AT_MOST: float = 60.0
+const TAG_META: StringName = &"ear_tag"
+const TAG_DB: float = -6.0
 ## A friend's machine hears of the cage a moment later than the host: nobody counts as outside before that.
 const SETTLE_MSEC: int = 2000
+## Let out and awake, one is left alone for so long: he does not wait at the door of the cage.
+const SPARED_MSEC: int = 8000
 
 ## Peer -> how often he got them since the last checkpoint.
 var catches: Dictionary[int, int] = {}
 ## Peer -> cage, while the cage is shut.
 var inside: Dictionary[int, int] = {}
+## Every peer: peer -> [EarTag.Colour, strokes on the board], for whoever wears a tag.
+var tags: Dictionary[int, Array] = {}
 
 ## Who is put into a cage dreams (DreamDirector).
 var dreams: DreamDirector
@@ -52,6 +59,8 @@ var _bolts: Array[RepairPoint] = []
 var _look_in: float = 0.0
 ## Peer -> when they were put in (the host's clock).
 var _since: Dictionary[int, int] = {}
+## Peer -> when they were last seen shut in or asleep there (the host's clock).
+var _held_at: Dictionary[int, int] = {}
 
 
 static func create(level: Node3D, farm: Node3D) -> FarmCages:
@@ -117,6 +126,23 @@ static func _leaf_of(door: Door) -> AABB:
 ## In a shut cage, or asleep still in an open one: nobody's prey.
 func is_held(peer: int) -> bool:
 	return inside.has(peer) or dreams.is_asleep(peer)
+
+
+## Host: held, or out of it and awake for a moment only: he does not take them again at once.
+func is_spared(peer: int) -> bool:
+	if is_held(peer):
+		_held_at[peer] = Time.get_ticks_msec()
+		return true
+	return _held_at.has(peer) and Time.get_ticks_msec() - _held_at[peer] < SPARED_MSEC
+
+
+func tag_of(peer: int) -> EarTag.Colour:
+	return tags[peer][0] as EarTag.Colour if tags.has(peer) else EarTag.Colour.NONE
+
+
+## So many strokes of chalk stand under their name.
+func strokes_of(peer: int) -> int:
+	return int(tags[peer][1]) if tags.has(peer) else 0
 
 
 ## The hinge of a cage's door, on the ground.
@@ -218,7 +244,58 @@ func _on_woke(player: Player, _how: StringName) -> void:
 
 func _lock_up(peer: int, cage: int) -> void:
 	_since[peer] = Time.get_ticks_msec()
+	_held_at[peer] = _since[peer]
 	_apply_shut_in.rpc(peer, cage)
+	_tag(peer, true)
+
+
+## Host: the tag for as often as he got them; the taking of them all counts as none, but nobody is left without one.
+func _tag(peer: int, is_heard: bool) -> void:
+	var times: int = mini(int(catches.get(peer, 0)), CATCHES)
+	var colour: EarTag.Colour = EarTag.Colour.RED if times >= CATCHES else EarTag.Colour.YELLOW
+	if tag_of(peer) != colour or strokes_of(peer) != times:
+		_apply_tag.rpc(peer, colour, times, is_heard)
+
+
+## He wires it on while they fall asleep.
+@rpc("authority", "call_local", "reliable")
+func _apply_tag(peer: int, colour: EarTag.Colour, times: int, is_heard: bool) -> void:
+	tags[peer] = [colour, times]
+	var player: Player = _player_of(peer)
+	if player == null:
+		return
+	_wear_tags()
+	if is_heard and player.is_multiplayer_authority():
+		var heard: AudioStreamPlayer = AudioStreamPlayer.new()
+		heard.stream = WorldSfx.stream("tag_wire")
+		heard.volume_db = TAG_DB
+		heard.bus = Settings.BUS_SFX
+		heard.finished.connect(heard.queue_free)
+		add_child(heard)
+		heard.play()
+	elif is_heard:
+		WorldSfx.play_at(self, "tag_wire", player.global_position + Vector3.UP * 0.4, -2.0)
+
+
+## Every peer: whoever has a tag wears it, also with a body that was made anew.
+func _wear_tags() -> void:
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		var colour: EarTag.Colour = tag_of(player.get_multiplayer_authority())
+		var worn: EarTag = player.get_meta(TAG_META, null) as EarTag if player.has_meta(TAG_META) and is_instance_valid(player.get_meta(TAG_META)) else null
+		if worn != null:
+			worn.show_colour(colour)
+		elif colour != EarTag.Colour.NONE:
+			player.set_meta(TAG_META, EarTag.on(player, colour))
+
+
+## The farm is left behind: nobody wears it on.
+func _exit_tree() -> void:
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		if node.has_meta(TAG_META):
+			if is_instance_valid(node.get_meta(TAG_META)):
+				(node.get_meta(TAG_META) as Node).queue_free()
+			node.remove_meta(TAG_META)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -263,9 +340,12 @@ func _physics_process(delta: float) -> void:
 	if _look_in > 0.0:
 		return
 	_look_in = LOOK_EVERY
+	_wear_tags()
 	# Who is free changes without a word from here: the last friend is caught, dies or leaves.
 	_show_bolts()
 	if multiplayer.is_server():
+		for peer: int in _held_at:
+			is_spared(peer)
 		_let_go_of_those_outside()
 		_forgive_the_dead()
 		_steady_their_hearts()
@@ -283,8 +363,11 @@ func _steady_their_hearts() -> void:
 ## Who has died and is raised again starts from nothing.
 func _forgive_the_dead() -> void:
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var peer: int = node.get_multiplayer_authority()
 		if (node as Player).is_dead:
-			catches.erase(node.get_multiplayer_authority())
+			catches.erase(peer)
+			if tags.has(peer):
+				_tag(peer, false)
 
 
 ## A prisoner who is not in the cage any more (pushed through, moved by the story, dead) is nobody's prisoner.
@@ -326,6 +409,9 @@ func _show_bolts() -> void:
 ## Host: a checkpoint was loaded: nobody is held and nobody was caught yet.
 func reset() -> void:
 	catches.clear()
+	_held_at.clear()
+	for peer: int in tags.keys():
+		_tag(peer, false)
 	dreams.reset()
 	# All of them: the save may have been made while one was shut.
 	for cage: int in _doors.size():
@@ -337,6 +423,8 @@ func _on_peer_left(peer: int) -> void:
 	var cage: int = inside.get(peer, -1)
 	inside.erase(peer)
 	catches.erase(peer)
+	tags.erase(peer)
+	_held_at.erase(peer)
 	_show_bolts()
 	# Nobody is left in it to work the bolt; a friend may stand inside.
 	if cage >= 0 and not inside.values().has(cage):
@@ -345,12 +433,14 @@ func _on_peer_left(peer: int) -> void:
 
 func _send_state(peer: int) -> void:
 	if multiplayer.is_server():
-		_apply_all.rpc_id(peer, inside)
+		_apply_all.rpc_id(peer, inside, tags)
 
 
 @rpc("authority", "reliable")
-func _apply_all(held: Dictionary) -> void:
+func _apply_all(held: Dictionary, worn: Dictionary) -> void:
 	inside.assign(held)
+	tags.assign(worn)
+	_wear_tags()
 	_show_bolts()
 
 

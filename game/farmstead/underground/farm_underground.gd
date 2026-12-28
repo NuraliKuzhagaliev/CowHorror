@@ -52,6 +52,8 @@ var stage: UndergroundRules.Stage = UndergroundRules.Stage.SHUT
 var grate_open: bool = false
 var capture: StoryCapture
 var belt: BeltKey
+## He shows them once where the key is.
+var shown: KeyShown
 ## The low ways under the ground.
 var crawls: Array[AABB] = []
 
@@ -121,6 +123,8 @@ func _build(pickup: FarmPickup, carry: FarmCarry) -> void:
 	capture.all_taken.connect(_on_all_taken)
 	belt = BeltKey.create(self, _level, _farmer, _farm)
 	belt.taken.connect(func(player: Player) -> void: player.show_message("F2_MSG_KEY_TAKEN"))
+	belt.left_in_den.connect(_on_left_in_den)
+	shown = KeyShown.create(self, _story, _farmer, _cages, belt)
 	_story.has_underground = true
 	_story.all_parts_in.connect(_on_all_parts_in)
 	# While he takes them the truck does not start any more.
@@ -175,6 +179,13 @@ func _physics_process(delta: float) -> void:
 		_story.out_of_basement()
 		_story.narrator.player_line("F2_GRP_KEY_GONE", FarmPickup.AT)
 		_save(CP_KEY, FarmsteadStory.SPAWN_BY_TRUCK)
+
+
+## Host: the yard is quiet all of a sudden: he has gone back without his keys.
+func _on_left_in_den() -> void:
+	_story.say(FarmTalks.DEN, FarmPickup.AT)
+	if Notebook.current != null:
+		Notebook.current.set_objective("FST_OBJ_DEN")
 
 
 func _on_all_taken() -> void:
@@ -264,7 +275,7 @@ func _stands_somebody_in_it(middle: Vector3) -> bool:
 
 ## Now and then he walks to one of his cages and looks at its bolt, his back to whoever creeps up on him.
 func _check_a_cage() -> void:
-	if belt.at != UndergroundRules.KeyAt.BELT or _farmer.is_checking():
+	if belt.at != UndergroundRules.KeyAt.BELT or _farmer.is_checking() or shown.is_on():
 		return
 	_check_in -= LOOK_EVERY
 	if _check_in > 0.0:
@@ -401,6 +412,7 @@ func set_state(state: Dictionary) -> void:
 		return
 	_was_below.clear()
 	_check_in = UndergroundRules.CHECK_EVERY
+	shown.reset()
 	_go_to(UndergroundRules.stage_for(_story.phase))
 	_apply_grate.rpc(stage == UndergroundRules.Stage.OPEN and str(state.get("grate", false)) == "true", true)
 	var saved: Variant = state.get("key", 0)
