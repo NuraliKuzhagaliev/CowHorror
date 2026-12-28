@@ -50,11 +50,17 @@ func _process_modification_with_delta(delta: float) -> void:
 	if hips_drop < 0.0:
 		skeleton.set_bone_pose_position(rig.hips, skeleton.get_bone_pose_position(rig.hips) + _parent_space(skeleton, up * hips_drop))
 	for side: int in 2:
+		# The shoe keeps the way it was tipped: only the leg is bent again.
+		var shoe: Basis = skeleton.get_bone_global_pose(rig.foot[side]).basis if rig.human else Basis.IDENTITY
 		var goal: Vector3 = ankles[side] + up * offsets[side]
 		InteractionPose.solve_limb(
 			skeleton, rig.thigh[side], rig.shin[side], rig.thigh_vec[side], rig.shin_vec[side], goal,
 			rig.to_skeleton(KNEE_POLE), 1.0
 		)
+		if rig.human:
+			var pose: Transform3D = skeleton.get_bone_global_pose(rig.foot[side])
+			pose.basis = shoe
+			skeleton.set_bone_global_pose(rig.foot[side], pose)
 
 
 ## How far above the body's floor the ground under a world point is (0 when there is none, or it is a ledge).

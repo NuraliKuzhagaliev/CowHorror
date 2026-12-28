@@ -33,6 +33,14 @@ var net_exhausted: bool = false
 var net_throw_ready: bool = false
 ## The owner's word on whether the body is solid to the other players (Player.wants_solid).
 var net_solid: bool = true
+## How the body is, in bits: 1 it stands on a floor, 2 it lies knocked down, 4 and 8 how afraid it is (0 to 3).
+var net_body: int = 0
+const BODY_STANDS: int = 1
+const BODY_LIES: int = 2
+const BODY_FEAR: int = 2
+const BODY_MOST: int = 15
+## The fear bar from which on the others see it in the body: uneasy, afraid, close to breaking.
+const FEAR_LEVELS: Array[float] = [30.0, 50.0, 75.0]
 ## Every peer: how the body moves, also another player's.
 var motion: Vector3 = Vector3.ZERO
 
@@ -43,6 +51,9 @@ var _light_rest: Transform3D = Transform3D.IDENTITY
 
 func _ready() -> void:
 	animator.view_source = player.hands_view
+	animator.clock = player.gait
+	animator.clock_is_turned = true
+	player.gait.cadence = GaitPose.STYLES[clampi(player.character, 0, GaitPose.STYLES.size() - 1)].w
 	_light_rest = flashlight.transform
 	if is_multiplayer_authority():
 		_publish()
@@ -158,6 +169,35 @@ func _publish() -> void:
 	net_sprinting = player.is_sprinting
 	net_exhausted = (player.get_node(^"%Stamina") as Stamina).is_exhausted
 	net_throw_ready = player.inventory != null and player.inventory.is_charging_throw()
+	net_body = (BODY_STANDS if player.is_on_floor() else 0) | (BODY_LIES if player.down_left > 0.0 else 0) | (_own_fear() << BODY_FEAR)
+
+
+## How afraid whoever plays here is, as the others see it.
+func _own_fear() -> int:
+	var stress: StressDirector = StressDirector.current
+	if stress == null or not stress.own_active:
+		return 0
+	return fear_level(stress.own_value)
+
+
+static func fear_level(value: float) -> int:
+	var level: int = 0
+	for from: float in FEAR_LEVELS:
+		level += 1 if value >= from else 0
+	return level
+
+
+func says_it_stands() -> bool:
+	return net_body & BODY_STANDS != 0
+
+
+func says_it_lies() -> bool:
+	return net_body & BODY_LIES != 0
+
+
+## 0 none to 3 close to breaking.
+func shown_fear() -> int:
+	return (net_body >> BODY_FEAR) & 3
 
 
 ## The item in this player's hands for the animator: not one carried between two (it hangs between them).
@@ -189,6 +229,7 @@ func _show_flashlight() -> void:
 
 
 func _on_synchronized() -> void:
+	net_body &= BODY_MOST
 	net_pitch = clampf(net_pitch, -PI / 2.0, PI / 2.0) if is_finite(net_pitch) else 0.0
 	# A place that is none would stay in the body, and in everything that measures its distance to it.
 	if not PoseCheck.is_place(net_position) or not PoseCheck.is_angle(net_yaw):

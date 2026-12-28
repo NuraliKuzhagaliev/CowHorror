@@ -76,6 +76,8 @@ const BODY_MODELS: Array[PackedScene] = [
 @export var step_height: float = 0.3
 
 var is_sprinting: bool = false
+## Where in its step this body is, on every peer: turned by the ground it covers (FootstepEmitter).
+var gait: GaitClock = GaitClock.new()
 ## Turns the view away from the body's direction, in radians, on the owner's peer only (the driver's look back is PI).
 ## 0 = the camera looks where the body looks.
 var view_yaw_offset: float = 0.0

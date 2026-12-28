@@ -122,6 +122,12 @@ func clip_shape(skeleton: Skeleton3D) -> PackedFloat32Array:
 	return out
 
 
+## A loose hand closes by so much more than the clip has it (radians): the half fist of somebody who runs.
+func close(skeleton: Skeleton3D, by: float) -> void:
+	if _clip_bone >= 0:
+		skeleton.set_bone_pose_rotation(_clip_bone, skeleton.get_bone_pose_rotation(_clip_bone) * Quaternion(_clip_axis, by))
+
+
 func apply(skeleton: Skeleton3D, angles: PackedFloat32Array) -> void:
 	for index: int in bones.size():
 		skeleton.set_bone_pose_rotation(bones[index], joint_rotation(index, angles[index], angles[THUMB_SWING]))

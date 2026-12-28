@@ -18,6 +18,8 @@ const OWN_DB: float = -9.0
 ## A landing (a drop of LANDING_HEIGHT or more) and a fall (more than FALL_HEIGHT) hit harder.
 const LANDING_DB: float = 2.0
 const FALL_DB: float = 5.0
+## A foot set round or closed up while standing.
+const SCUFF_DB: float = -14.0
 const LANDING_PITCH: float = 0.9
 ## Random spread of every step: +-5 % pitch, +-1.5 dB level.
 const PITCH_JITTER: float = 0.05

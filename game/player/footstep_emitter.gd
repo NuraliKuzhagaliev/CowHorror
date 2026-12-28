@@ -1,14 +1,13 @@
 class_name FootstepEmitter
 extends Node
 ## Footsteps and landings of one player, on every peer, from where its body really is. So nobody
-## sends their own steps over the network; the host also turns them into noise. A step plays each time the body
-## has walked one stride (distance, not a timer), so steps follow the real pace. What it sounds like and how loud
-## it is lives in FootstepBank; the noise radii here are gameplay (what monsters hear), not loudness.
+## sends their own steps over the network; the host also turns them into noise. It turns the player's GaitClock by the
+## ground really covered, and a step plays when that clock puts a foot down: the moment the shoe is seen to land. What it
+## sounds like and how loud it is lives in FootstepBank; the noise radii here are gameplay (what monsters hear), not loudness.
 
 enum Gait { CROUCH, WALK, SPRINT }
 
-## Metres walked between two steps, and how far a step is heard.
-const STRIDE: Dictionary[Gait, float] = {Gait.CROUCH: 0.65, Gait.WALK: 0.9, Gait.SPRINT: 1.25}
+## How far a step is heard.
 const RADIUS: Dictionary[Gait, float] = {Gait.CROUCH: 1.0, Gait.WALK: 5.0, Gait.SPRINT: 14.0}
 const SURFACE_FACTOR: Dictionary[StringName, float] = {
 	&"concrete": 1.0, &"metal": 1.5, &"gravel": 1.3, &"wood": 1.1, &"grass": 0.7, &"hay": 0.6,
@@ -23,13 +22,19 @@ const LANDING_HEIGHT: float = 0.45
 const GROUND_REACH: float = 0.2
 ## Moving further than this in one tick is a respawn, not a step.
 const TELEPORT_METRES: float = 1.0
+const GRAVITY: float = 9.8
+## The owner's word that the body stands runs ahead of the body as others see it (NetInterpolator.DELAY): believed only
+## when it has held so long (seconds).
+const STANDS_AFTER: float = 0.15
 
 @export var player: Player
 
 var _last: Vector3 = Vector3.INF
-var _walked: float = 0.0
 var _peak: float = 0.0
 var _was_grounded: bool = true
+## What the shoes are on, and for how long already the owner says that the body stands.
+var _under: StringName = DEFAULT_SURFACE
+var _stood_for: float = 0.0
 var _last_variant: Dictionary[StringName, int] = {}
 ## Two players taking turns: a quick step starts on the other one, so the last step rings out instead of being cut
 ## (changing a player's stream stops what it plays).
@@ -43,6 +48,7 @@ static func step_radius(gait: Gait, surface: StringName) -> float:
 
 
 func _ready() -> void:
+	player.gait.foot_down.connect(_on_foot_down)
 	for _index: int in 2:
 		var speaker: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
 		speaker.unit_size = FootstepBank.UNIT_SIZE
@@ -60,34 +66,52 @@ func _physics_process(delta: float) -> void:
 		_breath.tick(delta, false)
 		return
 	_breathe(delta)
+	var clock: GaitClock = player.gait
 	var moved: Vector3 = here - _last
 	_last = here
-	if not moved.is_finite() or moved.length() > TELEPORT_METRES or player.is_climbing or player.carrier != null:
-		_walked = 0.0
+	if not moved.is_finite() or moved.length() > TELEPORT_METRES or player.is_climbing or player.carrier != null or player.animator.seated:
+		clock.rest()
 		_peak = here.y
 		_was_grounded = true
 		return
 	var ground: Dictionary = _ground()
-	if ground.is_empty():
+	# On the edge of something nothing is right under the middle of the body, and yet it stands.
+	_stood_for = _stood_for + delta if _says_it_stands() else 0.0
+	if ground.is_empty() and _stood_for < STANDS_AFTER:
+		clock.fly(delta)
 		_peak = here.y if _was_grounded else maxf(_peak, here.y)
 		_was_grounded = false
 		return
-	var surface: StringName = _surface(ground["collider"] as Node)
+	if not ground.is_empty():
+		_under = _surface(ground["collider"] as Node)
 	if not _was_grounded:
 		_was_grounded = true
 		var drop: float = _peak - here.y
+		clock.touch_down()
 		if drop >= LANDING_HEIGHT:
+			clock.land(sqrt(2.0 * GRAVITY * drop))
 			var is_fall: bool = drop > FALL_HEIGHT
 			var radius: float = FALL_RADIUS if is_fall else LANDING_RADIUS
 			var level: float = FootstepBank.landing_db(is_fall, player.is_multiplayer_authority(), randf_range(-1.0, 1.0))
-			_step(surface, radius, NoiseSystem.Kind.LANDING, level, FootstepBank.LANDING_PITCH, FootstepBank.LANDING_REACH)
+			_step(_under, radius, NoiseSystem.Kind.LANDING, level, FootstepBank.LANDING_PITCH, FootstepBank.LANDING_REACH)
 		return
-	_walked += Vector2(moved.x, moved.z).length()
+	clock.touch_down()
+	clock.crouched = _gait() == Gait.CROUCH
+	clock.heavy = player.inventory != null and player.inventory.model.heavy != ""
+	clock.advance(moved, delta)
+
+
+## A shoe is on the ground: heard, and by the host reported. One only set round while standing is a scuff nobody else hears.
+func _on_foot_down(_side: int, is_soft: bool) -> void:
+	if player.is_dead or not player.is_inside_tree():
+		return
 	var gait: Gait = _gait()
-	if _walked >= STRIDE[gait]:
-		_walked = 0.0
-		var level: float = FootstepBank.volume_db(gait, player.is_multiplayer_authority(), randf_range(-1.0, 1.0))
-		_step(surface, step_radius(gait, surface), NoiseSystem.Kind.FOOTSTEP, level, 1.0, FootstepBank.REACH[gait])
+	var surface: StringName = _under
+	var level: float = FootstepBank.volume_db(gait, player.is_multiplayer_authority(), randf_range(-1.0, 1.0))
+	if is_soft:
+		_step(surface, 0.0, NoiseSystem.Kind.FOOTSTEP, minf(level, FootstepBank.GAIT_DB[Gait.WALK]) + FootstepBank.SCUFF_DB, 1.0, FootstepBank.REACH[Gait.CROUCH])
+		return
+	_step(surface, step_radius(gait, surface), NoiseSystem.Kind.FOOTSTEP, level, 1.0, FootstepBank.REACH[gait])
 
 
 ## Out of breath, a player pants: the host hears it from the owner's replicated state.
@@ -112,6 +136,13 @@ func _gait() -> Gait:
 	if player.is_sprinting if is_own else sync.net_sprinting:
 		return Gait.SPRINT
 	return Gait.WALK
+
+
+## What the owner of the body says of it: it is on a floor.
+func _says_it_stands() -> bool:
+	if player.is_multiplayer_authority():
+		return player.is_on_floor()
+	return (player.get_node(^"Sync") as PlayerSync).says_it_stands()
 
 
 ## What is just under the feet, if anything.
@@ -143,4 +174,6 @@ func _step(surface: StringName, radius: float, kind: NoiseSystem.Kind, level_db:
 	speaker.max_distance = reach
 	speaker.global_position = player.global_position
 	speaker.play()
+	if radius <= 0.0:
+		return
 	NoiseSystem.report(player.global_position, radius, kind, player.get_multiplayer_authority())

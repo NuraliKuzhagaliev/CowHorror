@@ -58,7 +58,10 @@ func test_a_throw_swings_the_arm_and_the_legs_keep_walking() -> void:
 	animator.update(Vector3(0, 0, -3.74), false, 0.0, 0.0, 0.016)
 	animator.gesture(&"throw")
 	animator.update(Vector3(0, 0, -3.74), false, 0.0, 0.0, 0.016)
-	assert_eq(clips.assigned_animation, &"walk", "the legs go on walking")
+	assert_eq(clips.assigned_animation, &"idle", "the clip only breathes")
+	var before: float = animator.clock.phase
+	animator.update(Vector3(0, 0, -3.74), false, 0.0, 0.0, 0.016)
+	assert_ne(animator.clock.phase, before, "the legs go on walking")
 	assert_eq(animator.current_targets().arm_weight[RigMeasure.RIGHT] > 0.0, true, "the arm is posed by the throw")
 
 
