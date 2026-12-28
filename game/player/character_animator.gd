@@ -95,6 +95,8 @@ var held: WorldItem
 var light_on: bool = false
 ## Which light it is: the flashlight or the phone (item kinds).
 var light_kind: StringName = ItemGrip.TORCH_KIND
+## The carried flashlight that is meant, null for a pocket light.
+var light_item: WorldItem
 ## The hand shakes the light.
 var light_shaken: bool = false
 ## How far the camcorder in the hands is on its way to the eyes (CamcorderPose).
@@ -360,6 +362,11 @@ func shows_item(item: WorldItem) -> bool:
 	return item == _taking or item == _hands.scoop or item_amount(item) > SEEN
 
 
+## The right hand can hold something: also beside or behind the driver of the pickup.
+func right_hand_free() -> bool:
+	return hands_free() or _is_passenger()
+
+
 ## The hand is still on its way to this.
 func is_taking(item: WorldItem) -> bool:
 	return item == _taking
@@ -377,9 +384,13 @@ func take(item: WorldItem, lay: Transform3D) -> void:
 	_taking_for = 0.0
 
 
-## What the left hand held flies on its own from now on (a dead flashlight, an empty lighter).
-func let_go_of_light() -> void:
+## The left hand opens, if it is this light that it holds: it goes on its own from now on (a dead flashlight, an empty
+## lighter, one that is put down).
+func let_go_of_light(kind: StringName) -> void:
+	if light_amount(kind) <= 0.0:
+		return
 	_slots[RigMeasure.LEFT].let_go()
+	_torch.visible = false
 
 
 ## Food in the right hand goes to the mouth.
@@ -518,6 +529,8 @@ func lying() -> float:
 func _update_in_truck(truck: PickupTruck, look_yaw: float, look_pitch: float, delta: float) -> void:
 	_gesture_left = 0.0
 	_human_ride = 0.0
+	_hands.pace = 0.0
+	_hands.is_running = false
 	TruckClips.add_to(_player, character)
 	_truck.update(truck, ride_peer, character, _model, delta)
 	if _truck.is_on_foot():
@@ -566,7 +579,7 @@ func _update_hands(delta: float) -> void:
 	var right: HandSlot = _slots[RigMeasure.RIGHT]
 	_bring_what_is_taken(delta)
 	var in_hands: WorldItem = held if is_instance_valid(held) and held != _taking else null
-	if in_hands != null and not hands_free() and not (_is_passenger() and in_hands.data.is_on_strap):
+	if in_hands != null and not hands_free() and not (_is_passenger() and (in_hands.data.is_on_strap or in_hands.hold_grip().style == ItemGrip.Style.ONE_HAND)):
 		in_hands = null
 	if in_hands != null and _driver.works_with(RigMeasure.RIGHT) and in_hands.hold_grip().style == ItemGrip.Style.ONE_HAND:
 		# Two hands full and something to be done: the thing goes into the pocket for as long as the work lasts.
@@ -577,7 +590,9 @@ func _update_hands(delta: float) -> void:
 	right.wanted = in_hands
 	if right.step(delta):
 		_dress_as_own(right.thing as WorldItem)
-	left.wanted = light_kind if light_on and light_hand_free() else null
+	# A flashlight that the hand is still reaching for is not in it yet.
+	var is_coming: bool = _taking != null and _taking == light_item
+	left.wanted = light_kind if light_on and light_hand_free() and not is_coming else null
 	if left.step(delta) and left.thing != null:
 		_change_torch(left.thing as StringName)
 	for side: int in 2:

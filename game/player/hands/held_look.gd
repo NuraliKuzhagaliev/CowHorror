@@ -50,8 +50,16 @@ static func show(node: Node3D, angle: float, near: float) -> void:
 		mesh.set_instance_shader_parameter(&"held_angle", angle)
 		mesh.set_instance_shader_parameter(&"held_near", near)
 		for plain: BaseMaterial3D in _plain_ones(mesh):
+			plain.use_z_clip_scale = near < 1.0
 			plain.z_clip_scale = near
-			plain.fov_override = angle if angle > 0.0 else Settings.field_of_view
+			plain.use_fov_override = angle > 0.0
+			if angle > 0.0:
+				plain.fov_override = angle
+
+
+## A material that somebody else has made for the one thing it is on, and goes on changing: it is not copied again.
+static func adopt(material: Material) -> void:
+	material.set_meta(OWN, true)
 
 
 static func _dress(mesh: GeometryInstance3D) -> void:
@@ -60,14 +68,9 @@ static func _dress(mesh: GeometryInstance3D) -> void:
 		var own: ShaderMaterial = mesh.material_override as ShaderMaterial
 		if own != null:
 			_give_variant(own)
-		else:
-			_open(mesh.material_override as BaseMaterial3D)
 		return
 	var solid: MeshInstance3D = mesh as MeshInstance3D
 	if solid == null or solid.mesh == null:
-		var burst: CPUParticles3D = mesh as CPUParticles3D
-		if burst != null and burst.mesh is PrimitiveMesh:
-			_open((burst.mesh as PrimitiveMesh).material as BaseMaterial3D)
 		return
 	for surface: int in solid.mesh.get_surface_count():
 		if solid.get_surface_override_material(surface) != null and solid.get_surface_override_material(surface).has_meta(OWN):
@@ -80,8 +83,6 @@ static func _dress(mesh: GeometryInstance3D) -> void:
 		material.set_meta(OWN, true)
 		if material is ShaderMaterial:
 			_give_variant(material as ShaderMaterial)
-		else:
-			_open(material as BaseMaterial3D)
 		solid.set_surface_override_material(surface, material)
 
 
@@ -89,12 +90,6 @@ static func _give_variant(material: ShaderMaterial) -> void:
 	if material.shader == null or material.shader.get_mode() != Shader.MODE_SPATIAL or _variants.values().has(material.shader):
 		return
 	material.shader = variant(material.shader)
-
-
-static func _open(material: BaseMaterial3D) -> void:
-	if material != null and not material.use_z_clip_scale:
-		material.use_z_clip_scale = true
-		material.use_fov_override = true
 
 
 static func _plain_ones(mesh: GeometryInstance3D) -> Array[BaseMaterial3D]:

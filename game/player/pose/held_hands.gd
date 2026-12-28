@@ -259,7 +259,7 @@ func place(rig: RigMeasure, skeleton: Skeleton3D, palms: Array[Vector3]) -> void
 		item.global_transform = _come_from(RIGHT, in_hand)
 	var side: int = torch_side()
 	if torch != null and torch_grip != null:
-		torch.visible = side >= 0 and torch_amount > 0.02 and (slots.is_empty() or not slots[LEFT].is_letting_go)
+		torch.visible = side >= 0 and torch_amount > 0.02 and (slots.is_empty() or slots[LEFT].thing != null)
 		if torch.visible:
 			var frame: Transform3D = _torch_frame(eyes, side)
 			var held: Transform3D = _in_hand(rig, skeleton, shown, side, torch_grip.hand_grip(side)) if rig.has_hands() \

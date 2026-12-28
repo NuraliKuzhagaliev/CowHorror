@@ -23,3 +23,12 @@ func test_its_summary_counts_no_endings() -> void:
 	var text: String = EndingScreen.summary_text(summary, words)
 	assert_false(text.contains("END_STAT_ENDINGS"))
 	assert_true(text.contains("END_STAT_BEST_CLIP"))
+
+
+func test_the_list_of_chapters_ends_there_too() -> void:
+	var menu: MainMenu = add_child_autofree(MainMenu.new()) as MainMenu
+	menu.call(&"_toggle_chapters")
+	assert_lte((menu.get(&"_chapter_list") as Node).get_child_count(), Chapters.last())
+	assert_eq(menu.chapters_offered(4, false), 2, "reached in an older version")
+	assert_eq(menu.chapters_offered(4, true), 4)
+	assert_eq(menu.chapters_offered(1, false), 1)

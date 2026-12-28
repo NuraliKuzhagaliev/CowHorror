@@ -26,6 +26,7 @@ ITEM_TEXT_NOTE_CASHIER,Gone to the toilet. Back in 5. I COUNT EVERYTHING.,Ото
 ITEM_TEXT_NOTE_MISSING,MISSING LIVESTOCK — Ear tag #0417. Last seen near the old steppe road. Do not approach. Call district office.,ПРОПАЛ СКОТ — Бирка №0417. В последний раз видели у старой степной дороги. Не приближаться. Звонить в районную контору.
 ITEM_TEXT_NOTE_ARMAN,1 charge cam. 2 tape!! 3 dont tell my mom. 4 FILM IT.,1 зарядить камеру. 2 скотч!! 3 маме не говорить. 4 СНЯТЬ ЭТО.
 ITEM_TEXT_BACKPACK,AUGUST 2006,АВГУСТ 2006
+MSG_TORCH_KEYS,[%s] switches the flashlight. Hold [%s] to put it away.,[%s] включает и выключает фонарик. Удерживайте [%s]: уберёте его.
 MSG_TORCH_DEAD,The flashlight is dead. You throw it away.,Фонарик сел совсем. Выбрасываю.
 MSG_NO_TORCH,There is no flashlight to put it in.,Некуда вставить: нет фонарика.
 MSG_NO_SIGNAL,No signal.,Нет сети.

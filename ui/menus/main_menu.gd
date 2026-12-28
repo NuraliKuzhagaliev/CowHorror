@@ -247,13 +247,17 @@ func _toggle_chapters() -> void:
 		child.queue_free()
 	if not _chapter_list.visible:
 		return
-	var reached: int = Profile.new().reached_chapter()
-	for chapter: int in range(1, reached + 1):
+	for chapter: int in range(1, chapters_offered(Profile.new().reached_chapter()) + 1):
 		var button: Button = Button.new()
 		button.text = String(Chapters.info(chapter)["title"])
 		button.custom_minimum_size = Vector2(300.0, 34.0)
 		button.pressed.connect(_on_chapter.bind(chapter))
 		_chapter_list.add_child(button)
+
+
+## Drafts that an older version has let somebody play are not offered any more.
+static func chapters_offered(reached: int, is_dev: bool = DevMode.is_enabled()) -> int:
+	return mini(reached, Chapters.last(is_dev))
 
 
 func _on_chapter(chapter: int) -> void:

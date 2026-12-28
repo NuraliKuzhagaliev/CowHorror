@@ -9,6 +9,9 @@ const VARIANTS: Dictionary[String, int] = {
 	"lighter_strike": 2, "fl_shake": 3, "hand_out": 3, "hand_in": 2, "take_light": 3, "take_soft": 3, "take_metal": 3, "take_heavy": 2,
 	"eat_bite": 3, "drink_gulp": 3,
 }
+## No more of them at once: whatever a friend's game sends, nobody drowns in clicks.
+const MOST: int = 20
+const GROUP: StringName = &"item_one_shot"
 ## A thing is taken with the sound of what it is made of: heavy, metal (what lands like metal), soft (food in paper), light.
 const SOFT: Array[StringName] = [&"chocolate", &"kurt", &"matches"]
 
@@ -24,8 +27,11 @@ static func stream(sound: String) -> AudioStreamWAV:
 
 ## A sound that plays from `parent` once.
 static func play(parent: Node3D, sound: String, volume_db: float = 0.0, reach: float = 12.0) -> AudioStreamPlayer3D:
+	if parent == null or not parent.is_inside_tree() or parent.get_tree().get_node_count_in_group(GROUP) >= MOST:
+		return null
 	var speaker: AudioStreamPlayer3D = _speaker(parent, stream(sound), volume_db, reach)
 	if speaker != null:
+		speaker.add_to_group(GROUP)
 		speaker.finished.connect(speaker.queue_free)
 		speaker.play()
 	return speaker

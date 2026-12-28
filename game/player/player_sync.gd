@@ -33,6 +33,8 @@ var net_exhausted: bool = false
 var net_throw_ready: bool = false
 ## The owner's word on whether the body is solid to the other players (Player.wants_solid).
 var net_solid: bool = true
+## Every peer: how the body moves, also another player's.
+var motion: Vector3 = Vector3.ZERO
 
 var _interpolator: NetInterpolator = NetInterpolator.new()
 ## Where the flashlight sits under the head when it is not shining from a torch in the hand.
@@ -84,10 +86,12 @@ func _physics_process(delta: float) -> void:
 		if push != null:
 			# Placed now, before the hands are posed on it.
 			push.place(player)
+		motion = player.velocity
 		animator.update(player.velocity, net_crouched, net_yaw, net_pitch, delta)
 	elif player.carrier != null:
 		# Every peer sees the one who carries them: no waiting for word from the owner.
 		player.hang()
+		motion = Vector3.ZERO
 		animator.update(Vector3.ZERO, false, player.rotation.y, 0.0, delta)
 	elif _interpolator.sample(_now()):
 		var travelled: Vector3 = _interpolator.position - player.global_position
@@ -101,6 +105,7 @@ func _physics_process(delta: float) -> void:
 			travelled = Vector3.ZERO
 		# A jump of several metres is a respawn, not running.
 		var velocity: Vector3 = travelled / delta if travelled.length() < TELEPORT_METRES else Vector3.ZERO
+		motion = velocity
 		animator.throw_ready = net_throw_ready
 		if push != null:
 			push.place(player)
@@ -116,6 +121,7 @@ func _show_the_left_hand(has_a_bike: bool) -> void:
 	animator.light_on = (has_torch or pocket != PocketLight.Kind.NONE) and not player.is_dead
 	if animator.light_on:
 		animator.light_kind = PocketLight.IDS[pocket] if pocket != PocketLight.Kind.NONE else flashlight.kind()
+	animator.light_item = flashlight.item if pocket == PocketLight.Kind.NONE and is_instance_valid(flashlight.item) else null
 
 
 ## The owner did something with its hands: everyone sees the clip on this body. `point` is what the hand
@@ -162,9 +168,7 @@ func _show_flashlight() -> void:
 	if animator.eye_weight() > 0.0:
 		head.global_position = head.global_position.lerp(animator.ride_eye(), animator.eye_weight())
 	head.rotation.x = net_pitch
-	if flashlight.is_on != net_flashlight:
-		flashlight.set_on(net_flashlight)
-	flashlight.is_out = net_torch_out or net_flashlight
+	flashlight.follow(net_torch_out or net_flashlight, net_flashlight)
 	flashlight.position = _light_rest.origin
 	if animator.torch_in_hand():
 		# Another player's beam starts at the torch in their hand but keeps shining where they look.

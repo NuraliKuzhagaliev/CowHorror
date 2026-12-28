@@ -163,6 +163,49 @@ func test_a_guests_dead_flashlight_is_thrown_away_on_both_screens() -> void:
 	assert_gt(_player(_host, _client_id).animator.light_amount(ItemCatalog.PHONE), 0.9, "so the phone can be seen there")
 
 
+func test_a_grabbed_guests_flashlight_is_in_no_hand_on_the_hosts_screen() -> void:
+	for side: SubViewport in [_host, _client]:
+		var torch: WorldItem = ITEM_SCENE.instantiate() as WorldItem
+		torch.name = "Torch"
+		torch.data = ItemCatalog.data(ItemCatalog.FLASHLIGHT)
+		side.add_child(torch)
+		torch.global_position = Vector3(6.0, 0.2, 5.0)
+	await wait_seconds(0.2)
+	(_host.get_node(^"Torch") as WorldItem).take(_player(_host, _client_id))
+	await wait_seconds(0.6)
+	var seen: Player = _player(_host, _client_id)
+	assert_true(seen.flashlight.is_out)
+	var seat: CarrySeat = CarrySeat.new()
+	_host.add_child(seat)
+	seen.be_carried(seat)
+	assert_false(seen.flashlight.is_out)
+	seen.carrier = null
+
+
+func test_a_guest_puts_the_flashlight_down_and_no_screen_shows_two() -> void:
+	for side: SubViewport in [_host, _client]:
+		var torch: WorldItem = ITEM_SCENE.instantiate() as WorldItem
+		torch.name = "Torch"
+		torch.data = ItemCatalog.data(ItemCatalog.FLASHLIGHT_YELLOW)
+		side.add_child(torch)
+		torch.global_position = Vector3(6.0, 0.2, 5.0)
+	await wait_seconds(0.2)
+	(_host.get_node(^"Torch") as WorldItem).take(_player(_host, _client_id))
+	await wait_seconds(0.8)
+	(_player(_client, _client_id).inventory as Inventory).put_down()
+	for _tick: int in 30:
+		await wait_physics_frames(1)
+		for side: SubViewport in [_host, _client]:
+			if (side.get_node(^"Torch") as WorldItem).state != WorldItem.State.IN_WORLD:
+				continue
+			for kind: StringName in Flashlight.MAKES:
+				var amount: float = _player(side, _client_id).animator.light_amount(kind)
+				if amount > 0.0:
+					fail_test("%s still has a %s in the hand (%.2f)" % [side.name, kind, amount])
+					return
+	pass_test("the hand is empty everywhere")
+
+
 func test_a_throw_swings_the_arm_then_leaves_the_hand_along_the_look() -> void:
 	await _hold_and_look_up()
 	var host_copy: Player = _player(_host, _client_id)

@@ -461,6 +461,7 @@ func be_carried(by: CarrySeat) -> void:
 	apply_solid(false)
 	var light: Flashlight = %Flashlight
 	light.set_on(false)
+	light.is_out = false
 	light.locked_off = true
 	if is_multiplayer_authority():
 		input_locked = true

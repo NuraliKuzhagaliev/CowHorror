@@ -1286,6 +1286,7 @@ func farm_house() -> void:
 	pickup._apply_uncovered()
 	for step: FarmsteadRules.Step in FarmsteadRules.WHEEL_STEPS:
 		pickup._apply_step(step)
+	await bot.wait(1.5)
 	bot.teleport(Vector3(78.0, 0.3, -38.0))
 	await _farm_fetch("pickup_keys")
 	await _farm_fetch("pickup_battery")

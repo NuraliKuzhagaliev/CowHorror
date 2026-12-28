@@ -7,7 +7,7 @@ const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 const ITEM: PackedScene = preload("res://game/items/world_item.tscn")
 const CELL: Vector2i = Vector2i(320, 180)
 const COLUMNS: int = 6
-const CASES: PackedStringArray = ["bike", "push", "passenger_phone", "passenger_camera", "dead", "look_over"]
+const CASES: PackedStringArray = ["bike", "push", "passenger_phone", "passenger_camera", "passenger_item", "dead", "look_over"]
 
 var _player: Player
 var _frames: Array[Image] = []
@@ -108,6 +108,16 @@ func _passenger_camera() -> void:
 	await _shoot(1, 0.0)
 	_player.camera_strap.raise()
 	await _shoot(5, 0.25)
+
+
+func _passenger_item() -> void:
+	_give("water")
+	await _seat_beside_the_driver()
+	await _wait(0.6)
+	await _shoot(3, 0.1)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_player.inventory.eat_held()
+	await _shoot(3, 0.35)
 
 
 func _dead() -> void:

@@ -24,6 +24,8 @@ const DROP_FORWARD: float = 0.55
 ## Something put down leaves the hand this fast, ahead and down (m/s), and turns a little (radians a second).
 const PUT_DOWN_SPEED: Vector2 = Vector2(0.7, -0.4)
 const PUT_DOWN_SPIN: float = 1.6
+## Put down while walking, it goes along no faster than this.
+const PUT_DOWN_ALONG: float = 1.5
 const THROW_SPIN: float = 7.0
 const HEAVY_SPEED_FACTOR: float = 0.7
 ## The flare pistol hits the first target on a straight line (docs/MOVEMENT_CONTROLS.md).
@@ -69,6 +71,8 @@ func _ready() -> void:
 
 ## Only the player's own peer reads the controls.
 func _process(delta: float) -> void:
+	if is_multiplayer_authority():
+		_go_on_eating(delta)
 	if not is_multiplayer_authority() or player.is_dead or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		_charge = -1.0
 		tool_aim(false)
@@ -79,7 +83,6 @@ func _process(delta: float) -> void:
 		tool_aim(false)
 		return
 	_update_tool_aim()
-	_go_on_eating(delta)
 	if Input.is_action_just_pressed(NEXT_ACTION) and _wheel_zooms():
 		tool_secondary(ItemTools.ZOOM_OUT)
 	if Input.is_action_just_pressed(PREVIOUS_ACTION) and _wheel_zooms():
@@ -104,10 +107,13 @@ func _process(delta: float) -> void:
 		_charge = -1.0
 
 
-## Owner: what is in the right hand is put down, else the flashlight in the left one.
+## Owner: what is in the right hand is put down, else the flashlight in the left one. Not with the hands on a bike or in
+## the pickup; in a hiding place, yes, and it is heard (WorldItem).
 func put_down() -> void:
+	if player.vehicle != null or player.carrier != null or player.down_left > 0.0 or BikePush.of_peer(player.get_multiplayer_authority(), get_tree()) != null:
+		return
 	var light: Flashlight = player.flashlight
-	if held_item() == null and light.is_out and is_instance_valid(light.item):
+	if held_item() == null and light.is_out and is_instance_valid(light.item) and player.pocket_light.kind == PocketLight.Kind.NONE:
 		_request_drop_light.rpc_id(1, String(light.item.get_path()))
 		return
 	if held_item() != null and held_item() != strap_item():
@@ -131,7 +137,8 @@ func _go_on_eating(delta: float) -> void:
 	if _meal_for < 0.0:
 		return
 	_meal_for += delta
-	if not is_instance_valid(_meal) or held_item() != _meal or player.hiding.is_in_spot() or player.carrier != null or player.down_left > 0.0:
+	var is_looked_at: bool = player.inspect != null and is_instance_valid(_meal) and player.inspect.shows(_meal)
+	if not is_instance_valid(_meal) or held_item() != _meal or is_looked_at or player.is_dead or player.hiding.is_in_spot() or player.carrier != null or player.down_left > 0.0:
 		_meal_for = -1.0
 		(player.get_node(^"Sync") as PlayerSync).gesture(&"stop")
 		return
@@ -152,7 +159,7 @@ func is_eating() -> bool:
 func use_held(charge: float) -> void:
 	var aim: Vector3 = -player.view_transform().basis.z
 	var held: WorldItem = held_item()
-	if held == null:
+	if held == null or not player.animator.right_hand_free():
 		return
 	if held.data.tool == ItemData.Tool.BATTERY:
 		_request_battery.rpc_id(1)
@@ -166,7 +173,7 @@ func use_held(charge: float) -> void:
 ## The throw button is held down with something throwable in the hands (owner's peer): the arm waits cocked back.
 func is_charging_throw() -> bool:
 	var held: WorldItem = held_item()
-	return _charge >= 0.0 and held != null and held.data.is_throwable and ItemTools.handler_of(held) == null
+	return _charge >= 0.0 and held != null and held.data.is_throwable and ItemTools.handler_of(held) == null and player.animator.right_hand_free()
 
 
 # ---- tools with a handler (ItemTools) -------------------------------------------------------------
@@ -470,14 +477,18 @@ func _request_drop_light(path: String) -> void:
 		_let_fall(torch)
 
 
-## Host: the hand is down and opens.
-func _let_fall(item: WorldItem) -> void:
+## Host: the hand is down and opens. (Untyped: the level may have gone with the thing meanwhile.)
+func _let_fall(what: Variant) -> void:
 	_putting_down = null
-	if not is_instance_valid(item) or not is_inside_tree() or item.state != WorldItem.State.HELD or player.is_dead or not carries(item):
+	if not is_instance_valid(what) or not is_inside_tree():
+		return
+	var item: WorldItem = what as WorldItem
+	if item.state != WorldItem.State.HELD or player.is_dead or not carries(item) or item.holder_id != player.get_multiplayer_authority():
 		return
 	var ahead: Vector3 = -player.global_basis.z
 	var place: Transform3D = _place_in_hand(item)
-	item.release(release_point(place.origin), ahead * PUT_DOWN_SPEED.x + Vector3.UP * PUT_DOWN_SPEED.y + player.velocity, place.basis, player.global_basis.x * -PUT_DOWN_SPIN)
+	var along: Vector3 = ((player.get_node(^"Sync") as PlayerSync).motion * Vector3(1.0, 0.0, 1.0)).limit_length(PUT_DOWN_ALONG)
+	item.release(release_point(place.origin), ahead * PUT_DOWN_SPEED.x + Vector3.UP * PUT_DOWN_SPEED.y + along, place.basis, player.global_basis.x * -PUT_DOWN_SPIN)
 
 
 ## Where a carried thing is drawn in its hand: the item itself, or the model of the light in the left one.
@@ -508,10 +519,13 @@ static func throw_direction(look: Vector3) -> Vector3:
 	return (look.normalized() + Vector3.UP * THROW_LIFT).normalized()
 
 
-## Host: the release moment of a throw. Nothing happens if the item left the hands in the meantime.
-func _release_throw(item: WorldItem, aim: Vector3, speed: float) -> void:
+## Host: the release moment of a throw. Nothing happens if the item left the hands (or the world) in the meantime.
+func _release_throw(what: Variant, aim: Vector3, speed: float) -> void:
 	_throw_pending = false
-	if not is_instance_valid(item) or item.state != WorldItem.State.HELD or player.is_dead:
+	if not is_instance_valid(what) or not is_inside_tree():
+		return
+	var item: WorldItem = what as WorldItem
+	if item.state != WorldItem.State.HELD or player.is_dead:
 		return
 	if item.holder_id != player.get_multiplayer_authority() or held_item() != item:
 		return
@@ -592,9 +606,12 @@ func _apply_recharge(amount: float) -> void:
 	Sfx.play_flat(player, "click", -2.0)
 
 
-## Everybody sees the flare streak out and burst where it lands.
-@rpc("authority", "call_local", "reliable")
+## Everybody sees the flare streak out and burst where it lands. Only the host says so (this node belongs to its player).
+@rpc("any_peer", "call_local", "reliable")
 func _apply_flare_shot(from: Vector3, to: Vector3) -> void:
+	var sender: int = multiplayer.get_remote_sender_id()
+	if (sender != 0 and sender != 1) or not from.is_finite() or not to.is_finite():
+		return
 	Sfx.play_at(player, "bang", from, 0.0, 1.4, 60.0)
 	Vfx.flash(player, from, Color(1.0, 0.4, 0.25), 3.0, 6.0, 0.15)
 	var streak: Node3D = Node3D.new()

@@ -64,7 +64,8 @@ func request_eat(item_path: NodePath) -> void:
 	var item: WorldItem = get_node_or_null(item_path) as WorldItem
 	if item == null or item.data == null or item.data.tool != ItemData.Tool.EAT:
 		return
-	if item.state != WorldItem.State.HELD or item.holder_id != from:
+	var eater: Player = _player_of(from)
+	if item.state != WorldItem.State.HELD or item.holder_id != from or eater == null or eater.inventory.held_item() != item:
 		return
 	var calm: float = maxf(item.data.calm, 0.0)
 	item._apply_consumed.rpc()

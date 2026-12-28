@@ -8,7 +8,8 @@ extends SpotLight3D
 ##
 ## The key is the button on the flashlight: pressed, it clicks, and the flashlight stays in the left hand, lit or dark.
 ## Held, it puts the flashlight away. In the hand (`is_out`) and lit (`is_on`) are two things. Whatever takes the left
-## hand for a while (the phone, something heavy, a hiding place) gives it back afterwards.
+## hand for a while (the phone, something heavy, a hiding place) gives it back afterwards. A dark one lights up when the key
+## comes up again: whoever hides it in the dark must not flash with it first.
 
 ## A newcomer has this body and what it carries after this long.
 const NEWCOMER_SECONDS: float = 2.0
@@ -29,6 +30,8 @@ const SHINES_FROM: float = 0.5
 const BEAM_SWAY: float = 0.35
 ## The words about shaking come this many times, then everybody knows.
 const SHAKE_HINTS: int = 3
+## Told once, with the first light.
+const MSG_KEYS: String = "MSG_TORCH_KEYS"
 ## The makes: how far the beam goes, its angle, its colour, and how much sooner than usual it sinks.
 const MAKES: Dictionary[StringName, Dictionary] = {
 	ItemCatalog.FLASHLIGHT: {"range": FULL_RANGE, "angle": 30.0, "colour": Color(1.0, 0.93, 0.8), "often": 1.0},
@@ -88,12 +91,18 @@ var _lit_under: bool = false
 var _since_click: float = CLICK_EVERY
 var _next_click: int = -1
 var _held_for: float = -1.0
+## Owner: the click comes when the key is let go.
+var _clicks_late: bool = false
+## Another player's body: its flashlight has just left the hand, and its owner has not said so yet.
+var _is_lost: bool = false
 var _rattle_clock: float = 0.0
 ## Seconds until a dead one flies, -1 when there is none in the hand.
 var _throw_clock: float = -1.0
 var _dead_item: WorldItem
 var _lens: StandardMaterial3D
 var _lens_model: Node3D
+
+static var _knows_the_key: bool = false
 
 
 func _ready() -> void:
@@ -128,9 +137,17 @@ func _follow_quality() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(ACTION) and not event.is_echo() and not _player.keys_are_taken():
+	if not event.is_action_pressed(ACTION) or event.is_echo() or _player.keys_are_taken():
+		return
+	if _clicks_late:
+		# Down again before the last press was seen to end.
+		_clicks_late = false
 		toggle()
-		_held_for = 0.0
+	var is_here: bool = is_out and _player.pocket_light.kind == PocketLight.Kind.NONE
+	_held_for = 0.0 if is_here else -1.0
+	_clicks_late = is_here and not is_on and _next_click != 1
+	if not _clicks_late:
+		toggle()
 
 
 ## The make of the flashlight that shines.
@@ -178,6 +195,10 @@ func toggle() -> void:
 	_lit_under = false
 	_player.pocket_light.shine(PocketLight.Kind.NONE)
 	click(true)
+	if not _knows_the_key:
+		_knows_the_key = true
+		var key: String = ControlBindings.label_of(ACTION)
+		_player.message_requested.emit(tr(MSG_KEYS) % [key, key])
 
 
 ## Owner: the button. Pressed again too soon, the last press is kept until the beam may change.
@@ -234,6 +255,27 @@ func _mind_the_hand() -> void:
 	is_out = may
 
 
+## Another player's body: what its owner says of the flashlight. Its light changes no more often than theirs may.
+func follow(out: bool, on: bool) -> void:
+	_is_lost = _is_lost and (out or on)
+	is_out = out and not _is_lost
+	var shines: bool = on and not _is_lost
+	if is_on != shines and _since_click >= CLICK_EVERY:
+		_since_click = 0.0
+		set_on(shines)
+
+
+## Every peer: it left the hand, which opens. (Whose it is learns of it a moment before or after the others.)
+func _lose_it() -> void:
+	_player.animator.let_go_of_light(kind())
+	item = null
+	_wants_out = false
+	_next_click = -1
+	set_on(false)
+	is_out = false
+	_is_lost = not is_multiplayer_authority()
+
+
 ## Owner: this carried flashlight is the one that shines from now on.
 func use(torch: WorldItem) -> void:
 	if torch != item:
@@ -259,6 +301,7 @@ func _apply_item(path: NodePath) -> void:
 		item = torch
 		charge = torch.charge
 		_synced_charge = charge
+		_is_lost = false
 		_take_the_make()
 
 
@@ -326,12 +369,7 @@ func _on_carried_changed() -> void:
 		set_on(false)
 	if item == null or (is_instance_valid(item) and _player.inventory.carries(item)):
 		return
-	item = null
-	if is_multiplayer_authority():
-		_wants_out = false
-		_next_click = -1
-		is_out = false
-		set_on(false)
+	_lose_it()
 
 
 ## Owner: a battery goes into the flashlight that shines, or the emptiest one carried.
@@ -353,6 +391,8 @@ func _burn_out() -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _report_dead() -> void:
+	if _throw_clock >= 0.0:
+		return
 	# The last charge packets are unreliable: nobody may find a glimmer left in it.
 	_set_charge(0.0)
 	_synced_charge = charge
@@ -363,23 +403,29 @@ func _report_dead() -> void:
 		FlashlightSpares.current.battery_dead(_player.global_position)
 
 
-## Every peer: the dead one flies aside. As an item it is gone.
+## Every peer: the dead one flies aside, at once when the hand is wanted for something else. As an item it is gone (the host
+## says so; nobody waits for that with a flashlight in the hand).
 func _throw_away(delta: float) -> void:
 	if _throw_clock < 0.0:
 		return
 	_throw_clock -= delta
-	if _throw_clock > 0.0 and not _player.is_dead:
+	var is_replaced: bool = item != _dead_item or _player.pocket_light.kind != PocketLight.Kind.NONE
+	if _throw_clock > 0.0 and not _player.is_dead and not is_replaced:
 		return
 	_throw_clock = -1.0
 	if not is_instance_valid(_dead_item) or not _player.inventory.carries(_dead_item):
 		return
-	var model: Node3D = _player.animator.light_model(ItemCatalog.id_of(_dead_item.data))
+	var make: StringName = ItemCatalog.id_of(_dead_item.data)
+	var model: Node3D = _player.animator.light_model(make)
 	var from: Transform3D = model.global_transform if model != null and model.visible else global_transform
 	var view: Basis = _player.view_transform().basis
 	var world: Node = ThrownAway.world_of(_player)
 	if world != null:
 		ThrownAway.toss(world, _dead_item.data.model, from, view.x * 0.7 - view.z, "can_drop")
-	_player.animator.let_go_of_light()
+	if item == _dead_item:
+		_lose_it()
+	else:
+		_player.animator.let_go_of_light(make)
 	_dead_item.use_up()
 
 
@@ -390,12 +436,15 @@ func _set_charge(value: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_since_click += delta
 	_publish_charge(delta)
 	_throw_away(delta)
 	if is_multiplayer_authority():
 		_mind_the_key(delta)
 		_mind_the_hand()
 	_follow_the_hand()
+	if not visible and _lens != null:
+		_lens.emission_energy_multiplier = 0.0
 	if not is_on:
 		return
 	contact.tick(delta, is_shaking)
@@ -421,17 +470,20 @@ func _process(delta: float) -> void:
 
 ## Owner: the key held down puts it away; a click that came too soon is done now.
 func _mind_the_key(delta: float) -> void:
-	_since_click += delta
 	if _next_click >= 0 and _since_click >= CLICK_EVERY:
 		click(_next_click == 1)
 	if _held_for < 0.0:
 		return
 	if not Input.is_action_pressed(ACTION):
 		_held_for = -1.0
+		if _clicks_late:
+			_clicks_late = false
+			toggle()
 		return
 	_held_for += delta
 	if _held_for >= PUT_AWAY_AFTER:
 		_held_for = -1.0
+		_clicks_late = false
 		if is_out:
 			stow()
 
@@ -474,6 +526,8 @@ func _light_the_lens(share: float) -> void:
 			_lens.cull_mode = BaseMaterial3D.CULL_DISABLED
 			_lens.emission_enabled = true
 			_lens.emission = light_color
+			if is_multiplayer_authority():
+				HeldLook.adopt(_lens)
 			glass.set_surface_override_material(0, _lens)
 	if _lens != null:
 		_lens.emission_energy_multiplier = LENS_GLOW * share

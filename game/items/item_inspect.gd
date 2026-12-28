@@ -119,18 +119,18 @@ func open_item(item: WorldItem) -> void:
 	_seen[item.data.resource_path] = true
 	if item.data.is_heavy or item.data.two_person:
 		return
-	open_model(item.look_copy(), item.data.text_key, item if item.data.is_lore else null, item.look_place())
-	if not item.data.is_lore:
+	if open_model(item.look_copy(), item.data.text_key, item if item.data.is_lore else null, item.look_place()) and not item.data.is_lore:
 		_item = item
 
 
 ## Any model at all (it is freed on closing). `source` stays in the world and is hidden meanwhile. A child node named
 ## `*_label_anchor` (its +Z looks out of the label) says where the text is; without one it can be read from any side.
 ## `start`: where the model is now in the world; from there it comes before the eyes (not finite: it is there at once).
-func open_model(model: Node3D, key: String, source: Node3D = null, start: Transform3D = Transform3D(Basis.IDENTITY, Vector3.INF)) -> void:
+## False: not now.
+func open_model(model: Node3D, key: String, source: Node3D = null, start: Transform3D = Transform3D(Basis.IDENTITY, Vector3.INF)) -> bool:
 	if not _is_free():
 		model.queue_free()
-		return
+		return false
 	close()
 	_be_gone()
 	text_key = key
@@ -162,6 +162,7 @@ func open_model(model: Node3D, key: String, source: Node3D = null, start: Transf
 	_armed = false
 	_was_readable = is_readable()
 	changed.emit()
+	return true
 
 
 func close() -> void:
@@ -191,8 +192,12 @@ func _way_of(model: Node3D) -> Transform3D:
 
 ## The thing goes back into the hand, or to where it lay, while the world goes on.
 func _go_back() -> void:
-	var home: WorldItem = _item if _item != null else _source as WorldItem
-	if not is_instance_valid(home) or not home.is_inside_tree() or home.state == WorldItem.State.CONSUMED:
+	var home: WorldItem = null
+	if is_instance_valid(_item):
+		home = _item
+	elif is_instance_valid(_source):
+		home = _source as WorldItem
+	if home == null or not home.is_inside_tree() or home.state == WorldItem.State.CONSUMED:
 		if is_instance_valid(_source):
 			_source.visible = true
 		_way.queue_free()

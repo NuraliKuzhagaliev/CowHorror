@@ -253,7 +253,7 @@ func _throw_away() -> void:
 	var from: Transform3D = _model.global_transform if is_instance_valid(_model) and _model.visible else global_transform
 	var view: Transform3D = player.view_transform()
 	ThrownAway.toss(world, ItemCatalog.data(ItemCatalog.LIGHTER).model, from, view.basis.x - view.basis.z * 0.6, "lighter_drop")
-	player.animator.let_go_of_light()
+	player.animator.let_go_of_light(ItemCatalog.LIGHTER)
 
 
 func _put_out() -> void:
