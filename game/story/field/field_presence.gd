@@ -20,7 +20,7 @@ const HUSH: Dictionary[FieldHunt.Act, float] = {
 	FieldHunt.Act.RING: 1.0, FieldHunt.Act.OVER: 1.0, FieldHunt.Act.WHISTLE: 1.0, FieldHunt.Act.GOES: 0.85, FieldHunt.Act.LULL: 0.72,
 	FieldHunt.Act.BEEP: 1.0, FieldHunt.Act.CHASE: 0.6,
 }
-const LISTEN_HUSH: Vector2 = Vector2(0.25, 1.0)
+const LISTEN_HUSH: Vector2 = Vector2(0.08, 1.0)
 ## The roar behind them breaks off after so long.
 const ROAR_CUT: float = 0.95
 ## In these nothing of her steps is heard.
@@ -28,7 +28,7 @@ const SILENT_STEPS: Array[FieldHunt.Act] = [FieldHunt.Act.SILENCE, FieldHunt.Act
 ## Her breath: in, out, and the rest after it (s); beside them only from this closeness on, and softer (dB).
 const REST_AFTER_BREATH: float = 0.45
 const BREATH_FROM: float = 0.55
-const BREATH_BESIDE: float = -5.0
+const BREATH_BESIDE: float = 3.0
 const THROAT_EVERY: Vector2 = Vector2(6.0, 11.0)
 const DRIP_EVERY: Vector2 = Vector2(0.8, 2.1)
 const JOINT_CHANCE: float = 0.3
@@ -217,7 +217,7 @@ func happen(kind: FieldHunt.Kind, at: Vector3, peer: int, _index: int) -> void:
 		FieldHunt.Kind.CRACK:
 			# The first of her steps: one, and nothing after it.
 			_play("stalks", at, 5.0)
-			_play("claw_far", at, 4.0)
+			_play("claw_far", at, 10.0)
 			_shake(at, STEP_SHAKE)
 		FieldHunt.Kind.RAISE:
 			_play("limb", at + Vector3.UP * 3.0)
@@ -309,7 +309,7 @@ func _on_landed(index: int, at: Vector3, force: float) -> void:
 	var is_blow: bool = force >= 1.0
 	var ear: float = _ear().distance_to(at)
 	var near: float = 1.0 - smoothstep(NEAR_STEP.x, NEAR_STEP.y, ear)
-	var softer: float = 0.0 if is_blow else lerpf(-7.0, -1.0, force)
+	var softer: float = step_level(force)
 	if near > 0.05:
 		_play("claw_near", at, softer + linear_to_db(near))
 	if near < 0.95:
@@ -324,6 +324,11 @@ func _on_landed(index: int, at: Vector3, force: float) -> void:
 	_shake(at, (BLOW_SHAKE if is_blow else STEP_SHAKE * (0.6 + force)))
 	if index == FieldClaws.FRONT_LEFT and ear < 9.0:
 		_rattle_the_bike()
+
+
+## A step is softer than a blow, a slow one softer than a running one (dB).
+static func step_level(force: float) -> float:
+	return 0.0 if force >= 1.0 else lerpf(-7.0, -1.0, force)
 
 
 func _rattle_the_bike() -> void:

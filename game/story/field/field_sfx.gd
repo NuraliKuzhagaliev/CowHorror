@@ -12,11 +12,11 @@ const SETS: Dictionary[String, int] = {
 const LOOPS: Array[String] = ["flies_loop", "under_loop"]
 ## Set -> level (dB), full at (m), heard to (m).
 const SPECS: Dictionary[String, Vector3] = {
-	"breath_in": Vector3(2.0, 2.5, 30.0), "breath_out": Vector3(3.0, 2.5, 30.0), "burst": Vector3(5.0, 16.0, 160.0),
-	"claw_far": Vector3(6.0, 22.0, 140.0), "claw_near": Vector3(3.0, 5.0, 45.0), "crack": Vector3(4.0, 9.0, 50.0),
+	"breath_in": Vector3(2.0, 1.4, 30.0), "breath_out": Vector3(3.0, 1.4, 30.0), "burst": Vector3(5.0, 16.0, 160.0),
+	"claw_far": Vector3(-2.5, 22.0, 140.0), "claw_near": Vector3(7.0, 5.0, 45.0), "crack": Vector3(4.0, 9.0, 50.0),
 	"drip": Vector3(2.0, 2.0, 14.0), "earth": Vector3(2.0, 4.0, 25.0), "joint": Vector3(4.0, 4.5, 40.0), "limb": Vector3(4.0, 6.0, 40.0),
 	"pull": Vector3(4.0, 4.0, 40.0), "slap": Vector3(0.0, 1.0, 8.0), "stab": Vector3(4.0, 7.0, 90.0), "stalks": Vector3(5.0, 7.0, 60.0),
-	"throat": Vector3(3.0, 3.0, 25.0), "whistle_far": Vector3(8.0, 32.0, 400.0), "flies_loop": Vector3(4.0, 2.5, 22.0),
+	"throat": Vector3(3.0, 3.0, 25.0), "whistle_far": Vector3(4.5, 32.0, 400.0), "flies_loop": Vector3(4.0, 2.5, 22.0),
 }
 
 static var _last: Dictionary[String, int] = {}
@@ -46,6 +46,12 @@ static func tune(speaker: AudioStreamPlayer3D, sound: String, softer: float = 0.
 	speaker.volume_db = spec.x + softer
 	speaker.unit_size = spec.y
 	speaker.max_distance = spec.z
+
+
+## What is left of a set at this distance, against its file (dB).
+static func gain_at(sound: String, distance: float, softer: float = 0.0) -> float:
+	var spec: Vector3 = SPECS[sound]
+	return CowVoice.speaker_gain(spec.x + softer, spec.y, spec.z, distance)
 
 
 static func all_paths() -> Array[String]:

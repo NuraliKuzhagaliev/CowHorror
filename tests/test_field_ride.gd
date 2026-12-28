@@ -349,6 +349,26 @@ func test_every_sound_has_its_file_and_its_level() -> void:
 			assert_true(FieldSfx.SPECS.has(sound), sound)
 
 
+## Loudest 400 ms of the files (LUFS, tools/audio_measure.py): a step beside them, one far behind them, the first crack, the
+## chain of a quiet ride (VehicleRideSound), the night. The ear has to tell near from far, and all of it from the chain.
+func test_the_ear_can_tell_near_from_far() -> void:
+	var slow: float = FieldPresence.step_level(0.45)
+	var beside: float = -13.0 + FieldSfx.gain_at("claw_near", 6.0, slow)
+	var behind: float = -19.0 + FieldSfx.gain_at("claw_far", 24.5, slow)
+	var chain: float = -18.4 + lerpf(VehicleRideSound.CHAIN_DB.x, VehicleRideSound.CHAIN_DB.y, 2.8 / 6.5)
+	var crack: float = -19.0 + FieldSfx.gain_at("claw_far", 17.5, 10.0)
+	gut.p("beside %.1f, behind %.1f, crack %.1f, chain %.1f" % [beside, behind, crack, chain])
+	assert_gt(beside, behind + 10.0)
+	assert_gt(behind, chain + 6.0)
+	assert_gt(crack, chain + 10.0)
+	assert_between(-20.0 + FieldSfx.gain_at("whistle_far", FieldPresence.WHISTLE_FROM), -26.0, -22.0, "from the farm, not from beside them")
+	# The night goes, layer by layer.
+	assert_almost_eq(RiversideAmbience.hushed(0.0, 0.0, RiversideAmbience.HUSH_NIGHT), 0.0, 0.01)
+	assert_between(RiversideAmbience.hushed(0.0, 0.4, RiversideAmbience.HUSH_NIGHT), -18.0, -10.0)
+	assert_eq(RiversideAmbience.hushed(0.0, 0.4, RiversideAmbience.HUSH_WIND), 0.0, "the insects first")
+	assert_eq(RiversideAmbience.hushed(0.0, 1.0, RiversideAmbience.HUSH_WIND), RiversideAmbience.SILENT_DB)
+
+
 func test_every_line_is_there_in_both_languages() -> void:
 	var before: String = TranslationServer.get_locale()
 	for line: FieldHunt.Line in ChapterOneTalks.FIELD:
