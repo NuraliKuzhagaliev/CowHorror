@@ -26,7 +26,7 @@ const LANGUAGES: Dictionary[String, String] = {"en": "English", "ru": "Русс�
 const FALLBACK_LANGUAGE: String = "en"
 ## The darkest and the brightest a player may choose.
 const BRIGHTNESS: Vector2 = Vector2(0.8, 1.6)
-const LAMP_SHADOWS: Array[int] = [0, 1, 3]
+const LAMP_SHADOWS: Array[int] = [1, 1, 3]
 const SHADOW_ATLAS: Array[int] = [1024, 2048, 4096]
 
 ## The chosen language (a key of LANGUAGES); empty until the player picks one: English.
@@ -265,6 +265,12 @@ func own_torch_shadow() -> bool:
 ## How many lamps of the map cast shadows at once (LampShadows).
 func lamp_shadows() -> int:
 	return LAMP_SHADOWS[clampi(quality, Quality.LOW, Quality.HIGH)]
+
+
+## Whether a street lamp may be one of them. The low preset pays only for a bulb in a room, whose shade keeps the walls
+## dark, and for the lamps of the story: without their shadows nothing frightens indoors.
+func street_lamp_shadows() -> bool:
+	return quality != Quality.LOW
 
 
 ## The side of the picture all the shadows of lamps and torches share (pixels), for the viewport of the world.

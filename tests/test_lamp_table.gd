@@ -66,8 +66,26 @@ func test_as_many_lamps_cast_shadows_as_the_setting_pays_for() -> void:
 	for quality: int in [Settings.Quality.LOW, Settings.Quality.MEDIUM, Settings.Quality.HIGH]:
 		Settings.quality = quality
 		shadows.choose(Vector3.ZERO, Settings.lamp_shadows())
-		assert_eq(shadows.casting.size(), [0, 1, 3][quality])
+		assert_eq(shadows.casting.size(), [0, 1, 3][quality], "the low setting pays for no street lamp")
 		assert_eq(_casting(), [0, 1, 3][quality], "and the others do not")
+
+
+func test_the_low_setting_keeps_the_bulb_of_the_room_and_his_lantern() -> void:
+	Settings.quality = Settings.Quality.LOW
+	_lamp("light_s_00", Vector3(1.0, HEIGHT, 0.0))
+	var bulb: OmniLight3D = OmniLight3D.new()
+	bulb.omni_range = 6.0
+	bulb.position = Vector3(2.0, 2.0, 0.0)
+	bulb.add_to_group(LampTable.CASTS)
+	_level.add_child(bulb)
+	var shadows: LampShadows = LampShadows.create(_level)
+	shadows.set_process(false)
+	shadows.choose(Vector3.ZERO, Settings.lamp_shadows())
+	assert_eq(shadows.casting, [bulb] as Array[Light3D])
+	var lantern: Light3D = _lamp("light_l_his", Vector3(5.0, 1.0, 0.0))
+	lantern.add_to_group(LampTable.CASTS_FIRST)
+	shadows.choose(Vector3.ZERO, Settings.lamp_shadows())
+	assert_eq(shadows.casting, [lantern] as Array[Light3D], "one at a time, and his comes first")
 
 
 func _casting() -> int:

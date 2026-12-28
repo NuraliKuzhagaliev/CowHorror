@@ -153,6 +153,11 @@ func _build_level(which: String) -> void:
 	# The eyes may stand in a table: nobody is to be helped out of it.
 	for bounds: Node in _level.find_children("*", "MapBounds", true, false):
 		bounds.process_mode = Node.PROCESS_MODE_DISABLED
+	# A broken lamp burns: two runs must show the same thing.
+	for node: Node in _level.find_children("*", "Light3D", true, false):
+		if node is LampFlicker:
+			node.set_process(false)
+			(node as LampFlicker).show_lit(true)
 	_player.set_process_input(false)
 	_player.set_process_unhandled_input(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

@@ -2,7 +2,7 @@ class_name LampShadows
 extends Node
 ## Which lamps throw shadows. Light is cheap, shadows are not: only the lamps nearest to the eye get them, as many as the
 ## graphics setting pays for (Settings.lamp_shadows), and those of the story first (the farmer's lantern, the lamp over the
-## cow). One in each level, local to every peer.
+## cow). On the low setting it is one, and never a street lamp. One in each level, local to every peer.
 
 const NEAR: float = 26.0
 ## A bulb lights a room: past its reach and this much more (metres), or from another room, its shadows are not seen.
@@ -69,6 +69,8 @@ func _weigh(lamp: Light3D, eye: Vector3, ahead: float, far: Dictionary[Light3D, 
 		return
 	var way: float = lamp.global_position.distance_to(eye)
 	var bulb: OmniLight3D = lamp as OmniLight3D
+	if bulb == null and ahead >= 0.0 and not Settings.street_lamp_shadows():
+		return
 	if bulb != null and ahead >= 0.0:
 		if way > bulb.omni_range + BULB_NEAR or (_rooms != null and _rooms.number_at(eye) != _rooms.number_at(lamp.global_position)):
 			return
