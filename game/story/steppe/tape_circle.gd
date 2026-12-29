@@ -18,6 +18,8 @@ const PROMPT: String = "CAM_PROMPT_LOOK"
 const NOBODY: int = 0
 ## Everybody is there and presses nothing for so long: it starts by itself (seconds).
 const STARTS_AFTER: float = 15.0
+## So long after everybody was there for the first time it starts whatever is pressed: nobody keeps the others there.
+const STARTS_AT_LAST: float = 90.0
 ## So near one can look (metres, with some slack for lag); farther from a new holder than this one is not in the circle.
 const REACH: float = 3.4
 const STAYS_WITHIN: float = 3.8
@@ -69,6 +71,8 @@ var _files_for: int = 1
 var _item: WorldItem
 var _patience: TeamPatience = TeamPatience.new()
 var _idle: float = 0.0
+## Since everybody was there for the first time (seconds); no key and no step aside puts it back.
+var _since_all: float = 0.0
 var _lies: float = 0.0
 var _viewing_since: int = 0
 var _is_asked: bool = false
@@ -166,6 +170,7 @@ func begin(item: WorldItem, player: Player, team: Array[Player]) -> void:
 	is_playing = false
 	_is_asked = false
 	_idle = 0.0
+	_since_all = 0.0
 	_lies = 0.0
 	_patience = TeamPatience.new()
 	_follow_the_item(team)
@@ -195,12 +200,13 @@ func tick(delta: float, team: Array[Player], may_start: bool) -> void:
 	if before != [holder, seats, here, needed]:
 		_idle = 0.0
 		_send()
-	if _is_asked and is_complete() and may_start:
+	var starts_by_itself: bool = false
+	if team.size() > 1:
+		_idle += delta if is_complete() else 0.0
+		_since_all += delta if is_complete() or _since_all > 0.0 else 0.0
+		starts_by_itself = _idle >= STARTS_AFTER or _since_all >= STARTS_AT_LAST
+	if is_complete() and may_start and (_is_asked or starts_by_itself):
 		_ask_for_the_tape()
-	elif is_complete() and team.size() > 1:
-		_idle += delta
-		if _idle >= STARTS_AFTER and may_start:
-			_ask_for_the_tape()
 
 
 func _ask_for_the_tape() -> void:

@@ -90,6 +90,17 @@ func record_dead_chars(dead: Array) -> void:
 	SaveData.write(save)
 
 
+## Host only: what comes once and not again when the team gets up at the last checkpoint: `value` goes into what this
+## node of the level had saved there. The older points of the run (`history`) stay as they were.
+func keep(level: Node, node: Node, key: String, value: Variant) -> void:
+	if not multiplayer.is_server() or not last.get("world") is Dictionary:
+		return
+	var saved: Variant = (last["world"] as Dictionary).get(str(level.get_path_to(node)))
+	if saved is Dictionary:
+		(saved as Dictionary)[key] = value
+		SaveData.write(last)
+
+
 ## Host only: for the next few seconds no checkpoint counts (a level is loading and restoring).
 func quiet_for(seconds: float) -> void:
 	_quiet_until_msec = Time.get_ticks_msec() + int(seconds * 1000.0)
