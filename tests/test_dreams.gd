@@ -356,6 +356,26 @@ func test_a_runner_dissolves_before_a_calm_sleeper_and_catches_a_woken_one() -> 
 	assert_signal_emitted_with_parameters(dream, "died", [&"shadow"])
 
 
+func test_the_big_lean_obeys_the_camera_shake_but_the_feet_slide_all_the_same() -> void:
+	var before: float = Settings.camera_shake
+	var walker: DreamWalker = DreamWalker.create(Environment.new())
+	add_child_autofree(walker)
+	walker.tilt = Dream.LEAN.y
+	Settings.camera_shake = 0.0
+	walker._process(0.016)
+	assert_lt(walker.camera.global_basis.y.angle_to(Vector3.UP), deg_to_rad(3.0), "whoever gets sick sees nearly nothing of it")
+	var slides: Vector3 = walker._slide()
+	assert_gt(slides.length(), 1.0)
+	Settings.camera_shake = 0.5
+	walker._process(0.016)
+	assert_between(walker.camera.global_basis.y.angle_to(Vector3.UP), Dream.LEAN.y * 0.45, Dream.LEAN.y * 0.6)
+	Settings.camera_shake = 1.0
+	walker._process(0.016)
+	assert_almost_eq(walker.camera.global_basis.y.angle_to(Vector3.UP), Dream.LEAN.y, 0.01)
+	assert_eq(walker._slide(), slides, "whatever the setting")
+	Settings.camera_shake = before
+
+
 func test_the_sky_breaks_faster_when_woken() -> void:
 	var dream: Dream = Dream.create(2, 9, [-1] as Array[int])
 	add_child_autofree(dream)
