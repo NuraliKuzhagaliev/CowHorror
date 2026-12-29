@@ -79,17 +79,30 @@ func test_1c_the_purse_follows_the_team_until_it_is_paid() -> void:
 	assert_eq(_shop.ledger.purse, 500)
 
 
-## Whoever bends over the newspaper on the counter finds the notice; nobody else speaks of it.
-func test_1d_the_notice_is_in_the_newspaper() -> void:
+## The notice hangs outside on the glass door and is read aloud once by whoever stands before it; the cashier's note lies on
+## his counter.
+func test_1d_the_notice_hangs_on_the_door_and_the_note_lies_on_the_counter() -> void:
 	_story._enter(RiversideStory.Phase.SHOPPING)
-	_stand(1577.0, -99.9)
-	var paper: Vector3 = RiversideKit.to_world(RiversideStory.PAPER_AT)
-	_player.rotation.y = PathWalker.yaw_of(paper - _player.global_position)
+	var notice: Node3D = _story.notes.notice
+	var out: Vector3 = notice.global_basis.z
+	assert_almost_eq(out.y, 0.0, 0.01)
+	var inside: Vector3 = RiversideKit.to_world(Vector3(1576.7, 9.2, -99.9))
+	assert_lt(out.dot(inside - notice.global_position), 0.0, "it is turned to the yard")
+	assert_true((_story.shop_door.get_node(^"Panel") as Node).is_ancestor_of(notice), "it goes with the door")
+	_player.global_position = inside + Vector3.UP * 0.1
+	_player.rotation.y = PathWalker.yaw_of(notice.global_position - _player.global_position)
 	await wait_physics_frames(3)
-	assert_does_not_have(_story.narrator.heard, "S3_FLYER")
-	_stand(1580.6, -99.9)
-	_player.rotation.y = PathWalker.yaw_of(paper - _player.global_position)
+	assert_does_not_have(_story.narrator.heard, "S3_FLYER", "not from behind it")
+	var before: Vector3 = notice.global_position + out * 2.0
+	_player.global_position = Vector3(before.x, RiversideKit.to_world(Vector3(1576.7, 9.3, -95.6)).y, before.z)
+	_player.rotation.y = PathWalker.yaw_of(notice.global_position - _player.global_position)
 	assert_true(await _until(func() -> bool: return _story.narrator.heard.has("S3_FLYER"), 15.0))
+	assert_eq(_story.narrator.heard.count("S3_FLYER"), 1)
+	var note: Node3D = _level.find_child("CashierNote", true, false) as Node3D
+	assert_gt(note.global_basis.z.normalized().y, 0.99, "it lies flat, its writing up")
+	watch_signals(_player)
+	(note.get_node(^"Paper/Interactable") as Interactable).interact(_player)
+	assert_signal_emitted_with_parameters(_player, "message_requested", ["ITEM_TEXT_NOTE_CASHIER"])
 	_story._enter(RiversideStory.Phase.GATHER)
 
 

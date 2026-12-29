@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ddjw72nc51ply"
-path="res://.godot/imported/MOV_0026.jpg-c11f06570e893e3b4177de62e446e77f.ctex"
+uid="uid://cxedmsuo1hxsp"
+path="res://.godot/imported/VID_04_TREE.jpg-0aa5b31a3cdb82488b37392aff85baa5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/items/camcorder/MOV_0026.jpg"
-dest_files=["res://.godot/imported/MOV_0026.jpg-c11f06570e893e3b4177de62e446e77f.ctex"]
+source_file="res://assets/items/camcorder/VID_04_TREE.jpg"
+dest_files=["res://.godot/imported/VID_04_TREE.jpg-0aa5b31a3cdb82488b37392aff85baa5.ctex"]
 
 [params]
 

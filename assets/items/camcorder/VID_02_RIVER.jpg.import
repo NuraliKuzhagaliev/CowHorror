@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cb8nnhmse7r3g"
-path="res://.godot/imported/MOV_0034.jpg-2c13a43446399fa84a77aed841911570.ctex"
+uid="uid://d0vumcjr7tf84"
+path="res://.godot/imported/VID_02_RIVER.jpg-5b81f5cba2b6dcfcd74f4b6b2e8b7da8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/items/camcorder/MOV_0034.jpg"
-dest_files=["res://.godot/imported/MOV_0034.jpg-2c13a43446399fa84a77aed841911570.ctex"]
+source_file="res://assets/items/camcorder/VID_02_RIVER.jpg"
+dest_files=["res://.godot/imported/VID_02_RIVER.jpg-5b81f5cba2b6dcfcd74f4b6b2e8b7da8.ctex"]
 
 [params]
 

@@ -6,10 +6,10 @@ extends RefCounted
 ## frames: the camera shows that file as damaged.
 
 const UNDER_THE_BRIDGE: StringName = &"under_the_bridge"
-const GAS_STATION: StringName = &"gas_station"
+const BY_THE_RIVER: StringName = &"by_the_river"
 const AFTER_THE_BRIDGE: StringName = &"after_the_bridge"
 const BEHIND_THE_TREE: StringName = &"behind_the_tree"
-const KEYS: Array[StringName] = [UNDER_THE_BRIDGE, GAS_STATION, AFTER_THE_BRIDGE, BEHIND_THE_TREE]
+const KEYS: Array[StringName] = [UNDER_THE_BRIDGE, BY_THE_RIVER, AFTER_THE_BRIDGE, BEHIND_THE_TREE]
 ## No recording keeps more frames than this (the newest).
 const MAX_FRAMES: int = 70
 

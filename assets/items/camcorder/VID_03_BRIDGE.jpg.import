@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dfiqx8gseogvv"
-path="res://.godot/imported/MOV_0036.jpg-00b792ac8b3d629bce0cc74401da76aa.ctex"
+uid="uid://b0ek02ctjx66r"
+path="res://.godot/imported/VID_03_BRIDGE.jpg-376fed51d468d83b589a6688bc54dea0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/items/camcorder/MOV_0036.jpg"
-dest_files=["res://.godot/imported/MOV_0036.jpg-00b792ac8b3d629bce0cc74401da76aa.ctex"]
+source_file="res://assets/items/camcorder/VID_03_BRIDGE.jpg"
+dest_files=["res://.godot/imported/VID_03_BRIDGE.jpg-376fed51d468d83b589a6688bc54dea0.ctex"]
 
 [params]
 

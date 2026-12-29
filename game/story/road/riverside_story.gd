@@ -54,6 +54,8 @@ const FLEE_BRAKING: float = 6.0
 ## Then he goes to his bike, quickly, on foot.
 const TO_BIKE_SPEED: float = 2.2
 ## He turns to whom he talks to at this rate (radians a second).
+## So long his hand is stretched out to the sign at the fork (seconds).
+const POINTS_FOR: float = 3.5
 const TURN_TO_TALK: float = 4.0
 ## The talks of the first ride begin at these metres of his route; between them the team passes the bench (BenchCouple).
 const RIDE_TALKS_AT: Array[float] = [12.0, 205.0]
@@ -81,8 +83,7 @@ const AT_DOOR_INDEX: int = 4
 const CASHIER_AT: Vector3 = Vector3(1582.8, 9.19, -99.98)
 const CASHIER_YAW: float = -1.718
 ## The newspaper on the counter (paper_news_02), with the smeared notice about the cow; read from this near.
-const PAPER_AT: Vector3 = Vector3(1581.55, 10.18, -99.92)
-const PAPER_REACH: float = 1.5
+const NOTICE_REACH: float = 2.4
 ## The toilet room in model coordinates (x and z): the artist's 2.7 x 2.9 m room in the far left corner of the hall.
 const TOILET: Rect2 = Rect2(1570.9, -107.5, 3.0, 3.1)
 ## Back to the bridge, over it on foot, and on down the road to the time skip (model coordinates).
@@ -106,9 +107,12 @@ const GAP_SECONDS: float = 4.5
 ## Where the gap is (model coordinates).
 const GAP_AT: Vector3 = Vector3(1505.0, 7.0, -22.0)
 ## All of them over: the eyes of everybody are drawn round once, gently, and see the edge they ran on let go piece by
-## piece (seconds; `BridgeCollapse.strip_falls_at`). Then nobody says a word for a moment.
-const GAP_LOOK: float = 4.6
+## piece and then the whole span break and go down into the river (seconds; `BridgeCollapse.strikes_at`). Then nobody says
+## a word for a moment.
+const GAP_LOOK: float = 7.6
 const GAP_SOFT: float = 0.9
+## Their eyes narrow on it so far meanwhile (degrees).
+const GAP_VIEW: float = 40.0
 const GAP_SILENCE: float = 1.4
 ## His bike stands so far to his right meanwhile.
 const GAP_BIKE_ASIDE: float = 0.9
@@ -198,6 +202,13 @@ var collapse: BridgeCollapse:
 		collapse = value
 		collapse.collapsed.connect(_on_bridge_falls)
 		collapse.way_back_gone.connect(_on_way_back_gone)
+## The notice on the glass door and the note on the counter; none in a test that has the story alone.
+var notes: ShopNotes:
+	set(value):
+		notes = value
+		notes.read.connect(_on_note_read)
+## The old sign at the fork; none in a test that has the story alone.
+var fork_sign: VillageSign
 ## Draws their eyes round to the bridge when it goes; none in a test that has the story alone.
 var look: LookLock
 ## The builders' fence before the bridge; none in a test that has the story alone.
@@ -393,6 +404,11 @@ func tick(delta: float) -> void:
 				_enter(Phase.SIGN)
 				talk.play(ChapterOneTalks.SIGN, friend.global_position)
 		Phase.SIGN:
+			if fork_sign != null:
+				# He shows it to them, until it is said.
+				var to_it: Vector3 = fork_sign.board() - friend.global_position
+				friend.turn_to(PathWalker.yaw_of(to_it), TURN_TO_TALK, delta)
+				friend.reach_for(Vector3.INF if talk.is_over() or phase_time > POINTS_FOR else fork_sign.board())
 			if talk.is_over():
 				if _level.has_method(&"let_them_ride"):
 					_level.call(&"let_them_ride")
@@ -481,8 +497,6 @@ func _resume_at_the_station() -> void:
 	var parked: Vector3 = on_ground([PARKING])[0]
 	friend.dismount(Transform3D(Basis(Vector3.UP, PI), parked))
 	friend.film(true)
-	if not ArmanReel.has(ArmanReel.GAS_STATION):
-		footage.film_clip(ArmanReel.GAS_STATION, CLIP_SECONDS)
 	friend.place(on_ground([WAY_IN[0]])[0], PI)
 	_go(WAY_IN.slice(0, AT_DOOR_INDEX + 1), WALK_SPEED, Phase.TO_DOOR)
 
@@ -643,6 +657,8 @@ func may_cut(waited: float) -> bool:
 func begin_last_words() -> float:
 	if phase != Phase.RIDE:
 		return 0.0
+	# On the back of his bike it films them all the way; what the camera keeps of the river ends in the middle of this word.
+	footage.film_clip(ArmanReel.BY_THE_RIVER, LAST_WORDS_LIMIT)
 	talk.play(ChapterOneTalks.CUT_OFF, friend.global_position)
 	talk.tick(0.0, friend.global_position)
 	var words: String = TranslationServer.translate("S2_CUT")
@@ -662,7 +678,6 @@ func _far_ride(team: Array[Player], delta: float) -> void:
 	var spot: Transform3D = Transform3D(Basis(Vector3.UP, friend.rotation.y), on_ground([PARKING])[0])
 	friend.dismount(spot)
 	talk.add(ChapterOneTalks.DOG)
-	footage.film_clip(ArmanReel.GAS_STATION, CLIP_SECONDS)
 	friend.film(true)
 	_shop_step = 0
 	_nag_at = SHOP_NAG_EVERY
@@ -753,7 +768,7 @@ func _on_way_back_gone() -> void:
 	friend.dismount(Transform3D(Basis(Vector3.UP, friend.rotation.y), beside))
 	_gap_clock = GAP_SILENCE
 	if look != null:
-		look.hold_on(RiversideKit.to_world(GAP_AT), GAP_LOOK, 0.0, GAP_SOFT, true)
+		look.hold_on(RiversideKit.to_world(GAP_AT), GAP_LOOK, GAP_VIEW, GAP_SOFT, true)
 		_gap_clock += GAP_LOOK
 
 
@@ -829,7 +844,7 @@ func _shopping(team: Array[Player], delta: float) -> void:
 	if not _is_smart_said and shop.ledger.bill() > 0:
 		_is_smart_said = true
 		talk.add(ChapterOneTalks.SMART)
-	_mind_the_paper(team)
+	_mind_the_notice(team)
 	var is_taken: bool = shop.ledger.has_tape()
 	if is_taken and not _is_tape_seen:
 		_is_tape_seen = true
@@ -1053,17 +1068,26 @@ func _go_out() -> void:
 		talk.play(ChapterOneTalks.DOG_FOOD, friend.global_position)
 
 
-## Host: whoever stands over the newspaper on the counter reads the notice in it aloud, once.
-func _mind_the_paper(team: Array[Player]) -> void:
-	if not talk.is_over() or narrator.heard.has("S3_FLYER"):
+## Host: whoever stands before the notice on the glass door reads it aloud, once, whether they press a key or not.
+func _mind_the_notice(team: Array[Player]) -> void:
+	if notes == null or not talk.is_over():
 		return
-	var paper: Vector3 = RiversideKit.to_world(PAPER_AT)
 	for player: Player in team:
-		var way: Vector3 = paper - player.global_position
+		var way: Vector3 = notes.notice.global_position - player.global_position
 		way.y = 0.0
-		if way.length() <= PAPER_REACH and (-player.global_basis.z).dot(way.normalized()) >= LOOK_DOT:
-			talk.play(ChapterOneTalks.FLYER, player.global_position, player.get_multiplayer_authority())
+		if way.length() <= NOTICE_REACH and way.dot(notes.notice.global_basis.z) < 0.0 and (-player.global_basis.z).dot(way.normalized()) >= LOOK_DOT:
+			_read_the_notice(player)
 			return
+
+
+func _on_note_read(player: Player, which: ShopNotes.Which) -> void:
+	if which == ShopNotes.Which.MISSING and talk.is_over():
+		_read_the_notice(player)
+
+
+func _read_the_notice(player: Player) -> void:
+	if not narrator.heard.has("S3_FLYER"):
+		talk.play(ChapterOneTalks.FLYER, player.global_position, player.get_multiplayer_authority())
 
 
 ## Host: the bridge is fenced off until the shop is paid for; whoever goes there first is told why.
