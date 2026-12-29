@@ -61,6 +61,8 @@ var _low_place: Vector3 = Vector3.INF
 var _bends_for: float = 0.0
 var _last_eyes: float = 0.0
 var _still_for: float = 0.0
+## What the low work is held by now.
+var _worked_by: DoorHandle
 var _work_clock: float = 0.0
 ## A door under the hand since the button went down, for so long, and what the hand does with it now (DoorEase.Way).
 var _door_use: Interactable
@@ -133,6 +135,12 @@ func _physics_process(delta: float) -> void:
 func _go_down_to_it(delta: float) -> void:
 	var stance: Stance = player.get_node(^"%Stance") as Stance
 	var works_low: bool = is_instance_valid(_holding) and _holding == focus and _holding.kneels
+	var handle: DoorHandle = focus.grip if works_low and is_instance_valid(focus.grip) else null
+	if handle != _worked_by:
+		# The work goes on at another place (from the wheel to the pump): the hand and the eyes go there at once.
+		_worked_by = handle
+		_still_for = 0.0
+		_work_clock = 0.0
 	# A handle may only now be where it is used (a pump off its frame): the eyes follow it for a moment.
 	if works_low and (not stance.kneels or (is_instance_valid(focus.grip) and _still_for < SETTLES)):
 		_low_place = _middle_of(focus)

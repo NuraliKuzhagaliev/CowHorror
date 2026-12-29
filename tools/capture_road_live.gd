@@ -173,7 +173,7 @@ func tyre() -> void:
 	await _wait(12)
 	player.flashlight.set_on(true)
 	Input.action_press(&"interact")
-	for share: float in [0.2, 0.44, 0.56, 0.62, 0.9]:
+	for share: float in [0.2, 0.44, 0.53, 0.6, 0.68, 0.9]:
 		while bike.tyres.is_flat() and bike.tyres.motion.share < share:
 			await _wait(1)
 		await _shot("tyre_%02d" % roundi(share * 100.0))
