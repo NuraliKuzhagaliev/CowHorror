@@ -161,17 +161,18 @@ func _add_link(called: String, from: Vector3, to: Vector3) -> NavigationLink3D:
 
 ## Host: the ways underground are open (`crawls`) or shut again. He knows them from now on and creeps under what is a
 ## metre high; `gone` are the pieces of the map that no longer stand in his way (the baker does not see that a shape is
-## switched off). A third of a second.
+## switched off). It takes a third of a second in the background: the picture would freeze for it. Until then he goes by the
+## old map.
 func rebake(crawls: bool, gone: Array[StaticBody3D]) -> void:
 	var open: Array[StaticBody3D] = []
 	if crawls:
 		open = gone
-	_bake_into_region(NAV_HEIGHT_CRAWLING if crawls else NAV_HEIGHT, open)
+	_bake_into_region(NAV_HEIGHT_CRAWLING if crawls else NAV_HEIGHT, open, true)
 
 
 ## The doors stay out of the mesh (he opens them) and the truck is an obstacle where it stands. While the team rides from
-## the steppe into this level the baking itself runs in the background: he sleeps for a long time yet.
-func _bake_into_region(height: float, gone: Array[StaticBody3D]) -> void:
+## the steppe into this level the first baking runs in the background too: he sleeps for a long time yet.
+func _bake_into_region(height: float, gone: Array[StaticBody3D], in_the_background: bool = false) -> void:
 	_bakes += 1
 	var mine: int = _bakes
 	var only_for_the_bake: Array[StaticBody3D] = [_bake_box(_farm, AABB(_truck_at - Vector3(2.7, 0.0, 1.3), Vector3(5.4, 2.0, 2.6)))]
@@ -201,7 +202,7 @@ func _bake_into_region(height: float, gone: Array[StaticBody3D]) -> void:
 		gone[index].collision_layer = layers[index]
 	for body: StaticBody3D in only_for_the_bake:
 		body.free()
-	if not SeamlessCut.is_crossing:
+	if not in_the_background and not SeamlessCut.is_crossing:
 		NavigationServer3D.bake_from_source_geometry_data(mesh, source)
 		region.navigation_mesh = mesh
 		return
