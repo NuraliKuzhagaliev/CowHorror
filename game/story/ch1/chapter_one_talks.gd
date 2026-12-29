@@ -115,6 +115,7 @@ const FIELD: Dictionary[FieldHunt.Line, Array] = {
 	FieldHunt.Line.SLOW: [["KIR>TIM", "FIELD_SLOW"]], FieldHunt.Line.HEARD: [["*", "FIELD_HEARD"]],
 	FieldHunt.Line.LIGHTS: [["ALI>TIM", "FIELD_LIGHTS"]], FieldHunt.Line.WHISTLE: [["TIM>KIR", "FIELD_WHISTLE"]],
 	FieldHunt.Line.RELIEF: [["DAN>TIM", "FIELD_RELIEF"]], FieldHunt.Line.GO: [["TIM", "FIELD_GO"]],
+	FieldHunt.Line.WAIT: [["*", "FIELD_WAIT"]], FieldHunt.Line.RIDE_ON: [["ALI>TIM", "FIELD_RIDE_ON"]],
 }
 
 ## Text keys (without the variant for one or for many) that are said in panic, and those that are whispered.
@@ -124,6 +125,7 @@ const PANIC: Array[String] = [
 ]
 const WHISPER: Array[String] = [
 	"S4_HOME", "S5_NOTHING_LEFT", "S10_JUST_COW", "FIELD_SLOW", "FIELD_HEARD", "FIELD_LIGHTS", "FIELD_WHISTLE", "FIELD_RELIEF",
+	"FIELD_WAIT", "FIELD_RIDE_ON",
 	"C1_WIRE", "C1_MISSED", "C1_DARK", "C1_LAMPS", "C1_ONE_BY_ONE", "C1_ASKED", "C1_LAMP_BACK",
 ]
 

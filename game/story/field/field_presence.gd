@@ -14,6 +14,9 @@ const BLOW_SHAKE: float = 0.75
 const SHAKE_REACH: float = 26.0
 const CHASE_REACH: float = 34.0
 const VOICES: int = 8
+## The big sounds have speakers of their own: her steps, eight a second in the chase, never cut one of them off.
+const BIG: Array[String] = ["burst", "stab", "earth", "crack"]
+const BIG_VOICES: int = 3
 ## How much of the night is gone (RiversideAmbience.hush) in each act; in LISTEN her closeness says it.
 const HUSH: Dictionary[FieldHunt.Act, float] = {
 	FieldHunt.Act.SILENCE: 0.88, FieldHunt.Act.WARNING: 1.0, FieldHunt.Act.TAKE: 1.0, FieldHunt.Act.GATE: 0.85, FieldHunt.Act.HUSH: 1.0,
@@ -61,9 +64,20 @@ const GLOW_ENERGY: float = 3.2
 const THROW_BEHIND: float = 8.0
 const THROW_HIGH: float = 3.6
 const THROW_ENERGY: float = 4.2
+const THROW_NEARER: float = 1.4
 const THROW_RANGE: float = 46.0
 const THROW_ANGLE: float = 44.0
 const SHADOW_LONG: float = 7.5
+## The place a claw is about to hit: the ground breaks open so wide (metres, from the first moment to the blow), the crops
+## round it lie down, dust stands over it as high as she has lifted the claw, and the riders' shadows get out of the way.
+const CRACK_WIDE: Vector2 = Vector2(2.4, 4.4)
+const CRACK_STAYS: float = 1.0
+const CRACK_BEND: float = 5.0
+const CRACK_FLAT: Vector2 = Vector2(3.4, 3.0)
+const CRACK_RISES: float = 0.5
+const SHADOW_LEFT: float = 0.2
+const SHADOW_FADES: float = 7.0
+const DUST_HIGH: float = 2.6
 ## Under her a breath of the night's light on her skull, on her alone, so that it is a skull and not a hole in the sky.
 const RIM_ENERGY: float = 0.95
 const RIM_RANGE: float = 3.2
@@ -74,6 +88,10 @@ const THUNDER_DB: float = 5.0
 const THUNDER_REACH: float = 130.0
 const EARTH: Color = Color(0.13, 0.1, 0.07)
 const CHAFF: Color = Color(0.42, 0.4, 0.24)
+const DUST: Color = Color(0.52, 0.43, 0.34)
+## The broken edge of a crack, and what is below it.
+const CRACK_LIP: Color = Color(0.5, 0.38, 0.28)
+const CRACK_DEEP: Color = Color(0.008, 0.005, 0.005)
 const SLIME: Color = Color(0.3, 0.12, 0.1, 0.85)
 const POOL: int = 6
 
@@ -85,6 +103,7 @@ var _claws: FieldClaws
 var _act: FieldHunt.Act = FieldHunt.Act.DONE
 var _since: float = 0.0
 var _voices: Array[AudioStreamPlayer3D] = []
+var _big_voices: Array[AudioStreamPlayer3D] = []
 var _next_voice: int = 0
 var _head_voice: AudioStreamPlayer3D
 var _throat: AudioStreamPlayer3D
@@ -120,7 +139,9 @@ var _string: MeshInstance3D
 var _string_from: Vector3 = Vector3.INF
 var _string_claw: int = 0
 var _string_left: float = 0.0
-var _crack: MeshInstance3D
+var _crack: Decal
+var _dust: CPUParticles3D
+var _shadow_share: float = 1.0
 var _crack_age: float = -1.0
 var _crack_for: float = 1.0
 
@@ -136,6 +157,8 @@ static func create(of: FieldRide) -> FieldPresence:
 func _ready() -> void:
 	for index: int in VOICES:
 		_voices.append(_speaker("claw_near"))
+	for index: int in BIG_VOICES:
+		_big_voices.append(_speaker("burst"))
 	_head_voice = _speaker("breath_in")
 	_throat = _speaker("throat")
 	_tune = _speaker("whistle_far")
@@ -224,16 +247,15 @@ func happen(kind: FieldHunt.Kind, at: Vector3, peer: int, _index: int) -> void:
 			_dig(at, 1.0)
 			_shake(at, BLOW_SHAKE)
 			if _act == FieldHunt.Act.CHASE:
-				_crack_age = -1.0
-				_crack.visible = false
+				# What the claw leaves stays open until they are past it.
+				_crack_age = _crack_for
+				_dust.emitting = false
 		FieldHunt.Kind.HALT:
 			if is_mine:
-				_nod = 0.0
-				_nodded = 0.0
+				_throw_forward()
 		FieldHunt.Kind.DOWN:
 			if is_mine:
-				_nod = 0.0
-				_nodded = 0.0
+				_throw_forward()
 				ride.me().shake(0.9)
 			_play("earth", at)
 		FieldHunt.Kind.PULL:
@@ -262,6 +284,7 @@ func happen(kind: FieldHunt.Kind, at: Vector3, peer: int, _index: int) -> void:
 		FieldHunt.Kind.NEAR:
 			if is_mine:
 				ride.me().shake(0.5)
+				ride.jolt(1.0)
 
 
 ## Every peer: the farmer's tune from the farm; the first or the fainter take, from so far off.
@@ -496,6 +519,13 @@ func _drip(delta: float) -> void:
 	_drop.visible = _drop.global_position.y > _drop_to
 
 
+## Stopped twice in a moment is thrown once: the view must come back to where it was.
+func _throw_forward() -> void:
+	if _nod < 0.0:
+		_nod = 0.0
+		_nodded = 0.0
+
+
 ## Whoever a claw has stopped is thrown over the handlebar and comes back up.
 func _nod_the_view(delta: float) -> void:
 	if _nod < 0.0:
@@ -520,7 +550,11 @@ func _push_the_corn(delta: float) -> void:
 	var is_there: bool = _claws != null and ride.cow.visible and _act != FieldHunt.Act.DONE
 	if is_there:
 		var at: Vector3 = ride.cow.global_position
-		WindSway.bend(at, BEND_HIGH if _claws.stands else BEND_LOW)
+		if _crack_age >= 0.0:
+			# She is behind them now: what they have to see is where the claw comes down.
+			WindSway.bend(_crack.global_position, CRACK_BEND * _crack_lies())
+		else:
+			WindSway.bend(at, BEND_HIGH if _claws.stands else BEND_LOW)
 		_wake_in -= delta
 		if _wake_in <= 0.0 and _claws.pace > 0.6:
 			_wake_in = WAKE_EVERY
@@ -529,7 +563,14 @@ func _push_the_corn(delta: float) -> void:
 				_wake.pop_back()
 	elif _act != FieldHunt.Act.DONE:
 		WindSway.bend(Vector3.ZERO, 0.0)
-	if is_there or not _wake.is_empty():
+	if _crack_age >= 0.0:
+		# Right down, and trembling: several places in one.
+		var flat: Vector4 = Vector4(_crack.global_position.x, _crack.global_position.z, _crack_lies(), CRACK_FLAT.x)
+		var places: Array[Vector4] = []
+		places.resize(int(CRACK_FLAT.y))
+		places.fill(flat)
+		WindSway.wake(places)
+	elif is_there or not _wake.is_empty():
 		WindSway.wake(_wake)
 
 
@@ -569,8 +610,12 @@ func _light_the_chase() -> void:
 	var way: Vector3 = ride.route.way_at(at)
 	_throw.global_position = ride.route.at(Vector2(at, 0.0)) * Vector3(1.0, 0.0, 1.0) + Vector3.UP * (ride.cow.global_position.y + THROW_HIGH)
 	_throw.look_at(_throw.global_position + way * 10.0 + Vector3.DOWN * 1.1)
+	_shadow_share = move_toward(_shadow_share, SHADOW_LEFT if _crack_age >= 0.0 else 1.0, get_process_delta_time() * SHADOW_FADES)
+	_throw.shadow_opacity = _shadow_share
 	_lay_the_shadows()
-	_throw.light_energy = THROW_ENERGY * (0.86 + 0.14 * sin(_since * 19.0) * sin(_since * 7.3))
+	# The nearer she is, the harder it burns: seen without looking back.
+	var near: float = 1.0 - smoothstep(FieldHunt.SURGE_TO, FieldHunt.GAP - 1.0, last - her.x)
+	_throw.light_energy = THROW_ENERGY * (1.0 + near * THROW_NEARER) * (0.86 + 0.14 * sin(_since * 19.0) * sin(_since * 7.3))
 
 
 ## Where the lights throw no shadows (the low quality) the riders' shadows are laid onto the track by hand.
@@ -587,6 +632,7 @@ func _lay_the_shadows() -> void:
 			feet = bike.get_global_transform_interpolated().origin
 		var way: Vector3 = ((feet - _throw.global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
 		shadow.global_position = feet + way * (SHADOW_LONG * 0.5 + 0.2)
+		shadow.albedo_mix = _shadow_share
 		shadow.rotation = Vector3(0.0, atan2(-way.x, -way.z), 0.0)
 
 
@@ -622,21 +668,29 @@ static func _burst(particles: CPUParticles3D, at: Vector3, amount: float) -> voi
 func _show_crack(at: Vector3) -> void:
 	_crack_age = 0.0
 	_crack_for = FieldHunt.SOLO_CRACKS_FOR if ride.everybody().size() <= 1 else FieldHunt.CRACKS_FOR
-	_crack.global_position = at + Vector3.UP * 0.05
+	_crack.global_position = at
 	_crack.rotation.y = randf() * TAU
 	_crack.visible = true
-	_burst(_earth[_next_burst], at, 0.1)
+	_dust.global_position = at + Vector3.UP * DUST_HIGH * 0.5
+	_dust.restart()
+	_burst(_earth[_next_burst], at, 0.35)
 
 
 func _open_the_crack(delta: float) -> void:
 	if _crack_age < 0.0:
 		return
 	_crack_age += delta
-	var share: float = clampf(_crack_age / _crack_for, 0.0, 1.0)
-	_crack.scale = Vector3(lerpf(0.5, 1.25, sqrt(share)), 1.0, lerpf(0.5, 1.25, sqrt(share)))
-	if _crack_age > _crack_for + 1.0:
+	var wide: float = lerpf(CRACK_WIDE.x, CRACK_WIDE.y, sqrt(clampf(_crack_age / _crack_for, 0.0, 1.0)))
+	_crack.size = Vector3(wide, _crack.size.y, wide)
+	if _crack_age > _crack_for + CRACK_STAYS:
 		_crack_age = -1.0
 		_crack.visible = false
+		_dust.emitting = false
+
+
+## 1: the crops round the crack lie on the ground; at the end they stand up again.
+func _crack_lies() -> float:
+	return clampf((_crack_for + CRACK_STAYS - _crack_age) / CRACK_RISES, 0.0, 1.0)
 
 
 func _build_lights() -> void:
@@ -686,14 +740,38 @@ func _build_dirt() -> void:
 	_drop = _mesh("Drop", BoxMesh.new(), SLIME)
 	_drop.scale = Vector3(0.02, 0.09, 0.02)
 	_string = _mesh("Slime", BoxMesh.new(), SLIME)
-	var plate: PlaneMesh = PlaneMesh.new()
-	plate.size = Vector2(3.6, 3.6)
-	_crack = _mesh("Crack", plate, Color.WHITE)
-	var look: StandardMaterial3D = _crack.material_override as StandardMaterial3D
-	look.albedo_texture = crack_picture()
-	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# Laid onto the ground as it is, hollow or hump, and lit like it.
+	_crack = Decal.new()
+	_crack.name = "Crack"
+	_crack.size = Vector3(CRACK_WIDE.x, 1.6, CRACK_WIDE.x)
+	_crack.texture_albedo = crack_picture()
+	_crack.sorting_offset = 10.0
+	_crack.top_level = true
+	_crack.visible = false
+	add_child(_crack)
+	_dust = _particles("CrackDust", DUST, 34, Vector3.ONE * 0.1, 0.75)
+	_dust.one_shot = false
+	_dust.explosiveness = 0.0
+	_dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_dust.emission_box_extents = Vector3(0.25, DUST_HIGH * 0.5, 0.25)
+	_dust.spread = 25.0
+	_dust.initial_velocity_min = 0.3
+	_dust.initial_velocity_max = 1.3
+	_dust.gravity = Vector3(0.0, 0.6, 0.0)
+	_dust.scale_amount_min = 0.7
+	_dust.scale_amount_max = 1.2
+	var puff: QuadMesh = QuadMesh.new()
+	puff.size = Vector2.ONE * 0.62
+	var look: StandardMaterial3D = StandardMaterial3D.new()
+	look.albedo_color = DUST
+	look.albedo_texture = puff_picture()
 	look.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	look.billboard_keep_scale = true
+	look.roughness = 1.0
+	puff.material = look
+	_dust.mesh = puff
 
 
 func _mesh(called: String, mesh: Mesh, colour: Color) -> MeshInstance3D:
@@ -742,27 +820,40 @@ func _particles(called: String, colour: Color, amount: int, size: Vector3, lifet
 	return made
 
 
-## Jagged lines from the middle, dark at the rim and red at the bottom, 48 pixels wide.
+## A handful of dust: specks, close in the middle and lost at the edge.
+static func puff_picture() -> ImageTexture:
+	var size: int = 40
+	var picture: Image = Image.create_empty(size, size, false, Image.FORMAT_RGBA8)
+	var dice: RandomNumberGenerator = RandomNumberGenerator.new()
+	dice.seed = 11
+	for y: int in size:
+		for x: int in size:
+			var off: float = Vector2(x + 0.5, y + 0.5).distance_to(Vector2.ONE * size * 0.5) / (size * 0.5)
+			if dice.randf() > 0.6 + off * 0.45:
+				picture.set_pixel(x, y, Color.WHITE.darkened(dice.randf() * 0.45))
+	return ImageTexture.create_from_image(picture)
+
+
+## Thin jagged lines from a hole in the middle, black, with a lip of broken earth along one side of them that takes the
+## light; 64 pixels wide.
 static func crack_picture() -> ImageTexture:
-	var picture: Image = Image.create_empty(48, 48, false, Image.FORMAT_RGBA8)
+	var size: int = 64
+	var picture: Image = Image.create_empty(size, size, false, Image.FORMAT_RGBA8)
 	var dice: RandomNumberGenerator = RandomNumberGenerator.new()
 	dice.seed = 6
-	for arm: int in 9:
-		var at: Vector2 = Vector2(24.0, 24.0)
-		var way: float = TAU * arm / 9.0 + dice.randf_range(-0.25, 0.25)
-		var long: int = dice.randi_range(13, 22)
-		for step: int in long:
-			var wide: int = 2 if step < 7 else 1
-			for x: int in range(-wide, wide + 1):
-				for y: int in range(-wide, wide + 1):
-					var spot: Vector2i = Vector2i(at) + Vector2i(x, y)
-					if spot.x < 0 or spot.y < 0 or spot.x > 47 or spot.y > 47:
-						continue
-					var is_deep: bool = absi(x) + absi(y) < wide
-					if is_deep or picture.get_pixelv(spot).a == 0.0:
-						picture.set_pixelv(spot, Color(0.72, 0.07, 0.03) if is_deep else Color(0.03, 0.02, 0.02))
-			way += dice.randf_range(-0.45, 0.45)
+	for arm: int in 11:
+		var at: Vector2 = Vector2.ONE * size * 0.5
+		var way: float = TAU * arm / 11.0 + dice.randf_range(-0.2, 0.2)
+		for step: int in dice.randi_range(19, 30):
+			var wide: int = 3 if step < 4 else 2 if step < 13 else 1
+			picture.fill_rect(Rect2i(Vector2i(at) - Vector2i.ONE * (wide >> 1), Vector2i.ONE * wide), CRACK_DEEP)
+			way += dice.randf_range(-0.5, 0.5)
 			at += Vector2.from_angle(way)
+	var lines: Image = picture.duplicate() as Image
+	for y: int in range(1, size - 1):
+		for x: int in range(1, size - 1):
+			if lines.get_pixel(x, y).a == 0.0 and (lines.get_pixel(x, y + 1).a > 0.0 or lines.get_pixel(x + 1, y).a > 0.0):
+				picture.set_pixel(x, y, CRACK_LIP)
 	return ImageTexture.create_from_image(picture)
 
 
@@ -795,13 +886,27 @@ func _play(sound: String, at: Vector3, softer: float = 0.0) -> void:
 	if not at.is_finite():
 		return
 	var speaker: AudioStreamPlayer3D = _voices[_next_voice]
-	_next_voice = (_next_voice + 1) % VOICES
+	if sound in BIG:
+		speaker = _free_big_voice()
+	else:
+		_next_voice = (_next_voice + 1) % VOICES
 	speaker.stream = FieldSfx.stream(sound)
 	FieldSfx.tune(speaker, sound, softer)
 	speaker.pitch_scale = randf_range(0.93, 1.05)
 	speaker.global_position = at
 	speaker.play()
 	heard.append(sound)
+
+
+## One that is silent, else the one that has played the longest.
+func _free_big_voice() -> AudioStreamPlayer3D:
+	var oldest: AudioStreamPlayer3D = _big_voices[0]
+	for speaker: AudioStreamPlayer3D in _big_voices:
+		if not speaker.playing:
+			return speaker
+		if speaker.get_playback_position() > oldest.get_playback_position():
+			oldest = speaker
+	return oldest
 
 
 func _speaker(like: String) -> AudioStreamPlayer3D:

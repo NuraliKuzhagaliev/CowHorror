@@ -49,12 +49,22 @@ class Ride:
 	var mark: Vector2 = Vector2.INF
 	var mark_age: float = 0.0
 	var crossed_at: float = INF
+	## A kill takes her so long (s): the hunt stands still meanwhile, the riders do not.
+	var kill_for: float = 0.0
+	var held: float = 0.0
+	var halted: Dictionary[int, float] = {}
+	var said_at: Dictionary[FieldHunt.Line, Array] = {}
+	## When something was done to frighten them in the chase.
+	var beats: Array[float] = []
 
 	func living() -> Array[Bot]:
 		return bots.filter(func(bot: Bot) -> bool: return not bot.is_dead)
 
 	func first() -> float:
 		return living().reduce(func(most: float, bot: Bot) -> float: return maxf(most, bot.at.x), -INF)
+
+	func last_said(line: FieldHunt.Line) -> float:
+		return said_at[line][-1] if said_at.has(line) else INF
 
 	func step(delta: float) -> void:
 		time += delta
@@ -72,6 +82,11 @@ class Ride:
 			var rider: FieldHunt.Rider = FieldHunt.Rider.new(bot.peer, bot.at, bot.speed)
 			rider.is_lit = bot.is_lit
 			riders.append(rider)
+		if held > 0.0:
+			held -= delta
+			if held <= 0.0:
+				hunt.go_on()
+			return
 		hunt.step(delta, cow, riders)
 		cow += (hunt.goal - cow).limit_length(hunt.speed * delta)
 		if acts.is_empty() or acts[-1] != hunt.act:
@@ -90,17 +105,23 @@ class Ride:
 			for bot: Bot in bots:
 				if bot.peer == hunt.taken:
 					bot.is_dead = true
-			hunt.go_on()
+			held = kill_for
+			if held <= 0.0:
+				hunt.go_on()
 
 	func _happens(event: FieldHunt.Event) -> void:
 		heard.append(event.kind)
 		if not when.has(event.kind):
 			when[event.kind] = time
+		if hunt.act == FieldHunt.Act.CHASE and event.kind in [FieldHunt.Kind.STAB, FieldHunt.Kind.NEAR]:
+			beats.append(time)
 		match event.kind:
 			FieldHunt.Kind.SAY:
 				said.append(event.index as FieldHunt.Line)
+				said_at.get_or_add(event.index as FieldHunt.Line, []).append(time)
 			FieldHunt.Kind.HALT:
 				_bot(event.peer).speed = 0.0
+				halted[event.peer] = time
 			FieldHunt.Kind.DOWN:
 				downs += 1
 				_bot(event.peer).speed *= 0.2
@@ -389,8 +410,9 @@ func test_full_speed_with_a_swerve_always_gets_away() -> void:
 			var ride: Ride = _play(_ride(_team(count, _wise, apart), 1.0 if count % 2 == 0 else -1.0))
 			assert_eq(ride.downs, 0, "%d riders %.1f m apart" % [count, apart])
 			assert_eq(ride.taken.size(), 0, "%d riders %.1f m apart" % [count, apart])
-			assert_eq(ride.heard.count(FieldHunt.Kind.MARK), FieldHunt.SOLO_STABS if count == 1 else FieldHunt.STABS.size())
-			assert_between(ride.nearest_in_chase, 8.0, 22.0, "%d riders: near, not on them" % count)
+			var beats: Array[FieldHunt.Beat] = FieldHunt.SOLO_BEATS if count == 1 else FieldHunt.BEATS
+			assert_eq(ride.heard.count(FieldHunt.Kind.MARK), beats.size() - beats.count(FieldHunt.Beat.SURGE))
+			assert_between(ride.nearest_in_chase, FieldHunt.SURGE_TO, 22.0, "%d riders: near, not on them" % count)
 
 
 func test_one_hit_costs_the_lead_and_two_are_death() -> void:
@@ -461,3 +483,169 @@ func test_the_lull_does_not_last_for_ever() -> void:
 	var ride: Ride = _play(_ride(_team(1, how)), func(now: Ride) -> bool: return now.hunt.act == FieldHunt.Act.CHASE)
 	assert_eq(ride.hunt.act, FieldHunt.Act.CHASE)
 	assert_lt(ride.time - ride.crossed_at, FieldHunt.LULL_LIMIT + 3.0)
+
+
+# ---- nobody dies without being told and without the time to obey -----------------------------------------------------
+
+## A friend is taken under her, and the kill takes nine seconds. Whoever rides away meanwhile, quietly or as fast as they
+## can, has got away: she has nobody under her any more, and the whistle comes.
+func test_who_rides_off_while_she_has_a_friend_has_got_away() -> void:
+	for count: int in [2, 4]:
+		for pace: float in [2.7, FieldHunt.FULL]:
+			var how: Callable = func(ride: Ride, bot: Bot) -> float:
+				if bot.peer == 1 and ride.hunt.act == FieldHunt.Act.OVER and ride.hunt.clock > 4.0:
+					return 1.6
+				if not ride.taken.is_empty() and ride.hunt.act != FieldHunt.Act.CHASE:
+					return pace
+				return _wise(ride, bot)
+			var ride: Ride = _ride(_team(count, how))
+			ride.kill_for = 9.0
+			_play(ride)
+			assert_eq(ride.taken, [1] as Array[int], "%d riders at %.1f m/s" % [count, pace])
+			assert_has(ride.acts, FieldHunt.Act.WHISTLE)
+			assert_gte(ride.first(), RIDE)
+
+
+## Whoever is still under her when she is done is told again, stopped, and has the whole grace again.
+func test_who_is_still_under_her_after_a_kill_is_told_again() -> void:
+	for obeys: bool in [true, false]:
+		var how: Callable = func(ride: Ride, bot: Bot) -> float:
+			if bot.peer == 1 and ride.hunt.act == FieldHunt.Act.OVER and ride.hunt.clock > 4.0:
+				return 1.6
+			if bot.peer == 2 and ride.taken == ([1] as Array[int]) and ride.hunt.act == FieldHunt.Act.OVER:
+				# Sets out at the end of the kill, and stops two seconds after the line.
+				if ride.held > 0.0:
+					return 2.7 if ride.held < 2.0 else 0.0
+				return 0.0 if obeys and ride.time - ride.last_said(FieldHunt.Line.LIGHTS) > 2.0 else 2.7
+			return _wise(ride, bot)
+		var ride: Ride = _ride(_team(3, how))
+		ride.kill_for = 9.0
+		var dead_at: Array[float] = []
+		_play(ride, func(now: Ride) -> bool:
+			if dead_at.size() < now.taken.size():
+				dead_at.append(now.time)
+			return now.hunt.act == FieldHunt.Act.GOES)
+		assert_eq(ride.taken, ([1] if obeys else [1, 2]) as Array[int])
+		var again: float = ride.last_said(FieldHunt.Line.LIGHTS)
+		assert_between(again - dead_at[0], 9.0, 9.5, "said again as soon as the kill is over")
+		assert_between(ride.halted[2] - again, 0.0, 0.6, "a claw stops the wheel")
+		if not obeys:
+			assert_gte(dead_at[1] - again, FieldHunt.GRACE)
+
+
+## Six seconds after somebody and still far from them: she has not got them.
+func test_she_takes_nobody_whom_she_has_not_reached() -> void:
+	for runs_after: bool in [true, false]:
+		var hunt: FieldHunt = FieldHunt.new(1.0)
+		hunt._enter(FieldHunt.Act.TAKE)
+		hunt._target = 1
+		hunt._runs_after = runs_after
+		var seen: Array[int] = [0]
+		for step: int in int((FieldHunt.TAKE_LIMIT + 0.5) / STEP):
+			if hunt.act == FieldHunt.Act.TAKE:
+				hunt.step(STEP, Vector2(100.0, 0.0), [FieldHunt.Rider.new(1, Vector2(140.0, 0.0), 6.0)])
+				seen[0] = maxi(seen[0], hunt.taken)
+		assert_eq(seen[0], 0)
+		assert_eq(hunt.act, FieldHunt.Act.WHISTLE if runs_after else FieldHunt.Act.LISTEN)
+
+
+## Alone, at full speed, not knowing the rule. It is told with the first whisper and again after the stab; whoever obeys
+## even slowly lives.
+func test_one_alone_who_learns_the_rule_from_the_hint_lives() -> void:
+	for lesson: FieldHunt.Line in [FieldHunt.Line.SLOW, FieldHunt.Line.HEARD]:
+		for thinks_for: float in [1.0, 5.0]:
+			var how: Callable = func(ride: Ride, bot: Bot) -> float:
+				if ride.hunt.act in [FieldHunt.Act.LISTEN, FieldHunt.Act.WARNING, FieldHunt.Act.TAKE]:
+					return 2.8 if ride.time - ride.last_said(lesson) > thinks_for else FieldHunt.FULL
+				return _wise(ride, bot)
+			var ride: Ride = _play(_ride(_team(1, how)))
+			var what: String = "%s, obeyed after %.1f s" % [FieldHunt.Line.keys()[lesson], thinks_for]
+			assert_eq(ride.taken.size(), 0, what)
+			assert_gte(ride.first(), RIDE, what)
+			assert_eq(ride.heard.has(FieldHunt.Kind.RAISE), lesson == FieldHunt.Line.HEARD, what + ": the stab is the second lesson")
+
+
+## The last run never goes flat: from the first claw to the fence something happens at least every eight seconds.
+func test_the_chase_has_no_empty_stretch() -> void:
+	for count: int in [1, 2, 4]:
+		var ride: Ride = _play(_ride(_team(count, _wise)))
+		var times: Array[float] = ride.beats.duplicate()
+		times.append(ride.time)
+		var longest: float = 0.0
+		for index: int in range(1, times.size()):
+			longest = maxf(longest, times[index] - times[index - 1])
+		gut.p("%d riders: beats %s, longest gap %.1f s" % [count, times, longest])
+		assert_lte(longest, 8.0, "%d riders" % count)
+		assert_eq(ride.taken.size(), 0)
+
+
+## She has one of two in the chase, the other rides on for nine seconds: no claw comes down on them from sixty metres away,
+## and what was due meanwhile does not come all at once.
+func test_no_claw_reaches_farther_than_she_is() -> void:
+	var how: Callable = func(ride: Ride, bot: Bot) -> float:
+		return 0.0 if bot.peer == 2 and ride.hunt.act == FieldHunt.Act.CHASE and ride.first() > ride.hunt.burst_at + 20.0 else _wise(ride, bot)
+	var ride: Ride = _ride(_team(2, how))
+	ride.kill_for = 9.0
+	var farthest: Array[float] = [0.0]
+	_play(ride, func(now: Ride) -> bool:
+		if now.held <= 0.0 and now.hunt.events.any(func(event: FieldHunt.Event) -> bool: return event.kind == FieldHunt.Kind.MARK):
+			farthest[0] = maxf(farthest[0], now.first() - now.cow.x)
+		return false)
+	assert_eq(ride.taken, [2] as Array[int])
+	assert_gte(ride.first(), RIDE)
+	assert_lt(farthest[0], FieldHunt.CLAWS_REACH + 1.0)
+	for index: int in range(1, ride.beats.size()):
+		assert_gt(ride.beats[index] - ride.beats[index - 1], 3.0)
+
+
+## Alone, only the first two claws are meant for one: what comes after them frightens and cannot kill.
+func test_the_later_beats_do_not_kill_one_alone() -> void:
+	var how: Callable = func(ride: Ride, bot: Bot) -> float: return _wise(ride, bot)
+	var bots: Array[Bot] = _team(1, how)
+	var ride: Ride = _play(_ride(bots), func(now: Ride) -> bool:
+		now.bots[0].swerves = now.first() < now.hunt.burst_at + 100.0 or not is_finite(now.hunt.burst_at)
+		return false)
+	assert_eq(ride.downs, 0)
+	assert_eq(ride.taken.size(), 0)
+	assert_gte(ride.first(), RIDE)
+
+
+## Sixty metres behind and as quiet as can be: she stands over the others already. They come under her, are stopped and
+## told, and have their own grace from there.
+func test_a_straggler_is_told_when_they_come_under_her() -> void:
+	for behind: float in [50.0, 60.0, 70.0]:
+		var how: Callable = func(ride: Ride, bot: Bot) -> float:
+			if bot.peer == 2 and ride.hunt.act in [FieldHunt.Act.HUSH, FieldHunt.Act.RING, FieldHunt.Act.OVER]:
+				# Knows nothing until it concerns them; then two seconds to understand.
+				return 0.0 if ride.halted.has(2) and ride.time - ride.halted[2] > 2.0 else 2.7
+			return 2.7 if bot.peer == 2 and ride.hunt.act == FieldHunt.Act.SILENCE else _wise(ride, bot)
+		var bots: Array[Bot] = _team(2, how)
+		bots[1].at.x = bots[0].at.x - behind
+		var ride: Ride = _play(_ride(bots))
+		assert_eq(ride.taken.size(), 0, "%.0f m behind" % behind)
+		assert_has(ride.said, FieldHunt.Line.WAIT, "the first is told to wait, the last to hurry")
+		assert_gte(ride.first(), RIDE)
+
+
+## The hunt knows why it has taken somebody: the card says it.
+func test_the_cause_of_a_death_is_known() -> void:
+	var loud: Ride = _play(_ride(_team(1, _always_fast)))
+	assert_eq(loud.hunt.cause, FieldHunt.Cause.HEARD)
+	var bots: Array[Bot] = _team(1, _wise)
+	bots[0].shines = func(ride: Ride, _bot: Bot) -> bool: return ride.hunt.act == FieldHunt.Act.OVER
+	assert_eq(_play(_ride(bots)).hunt.cause, FieldHunt.Cause.LIGHT)
+	var how: Callable = func(ride: Ride, bot: Bot) -> float: return 1.6 if ride.hunt.act == FieldHunt.Act.OVER else _wise(ride, bot)
+	assert_eq(_play(_ride(_team(1, how))).hunt.cause, FieldHunt.Cause.MOVED)
+	how = func(ride: Ride, bot: Bot) -> float: return 0.0 if ride.hunt.act == FieldHunt.Act.CHASE else _wise(ride, bot)
+	assert_eq(_play(_ride(_team(1, how))).hunt.cause, FieldHunt.Cause.CHASED)
+
+
+## She has gone, and they still stand there: somebody says that they should go, once; after that only the far whistle.
+func test_who_stays_put_in_the_lull_is_told_to_ride_on() -> void:
+	var how: Callable = func(ride: Ride, bot: Bot) -> float: return 0.0 if ride.hunt.act == FieldHunt.Act.LULL else _wise(ride, bot)
+	var ride: Ride = _play(_ride(_team(1, how)), func(now: Ride) -> bool:
+		return now.act_at.has(FieldHunt.Act.LULL) and now.time - now.act_at[FieldHunt.Act.LULL] > 60.0)
+	assert_eq(ride.said.count(FieldHunt.Line.RIDE_ON), 1)
+	assert_between(ride.last_said(FieldHunt.Line.RIDE_ON) - ride.act_at[FieldHunt.Act.LULL], 14.0, 17.0)
+	assert_gt(ride.heard.count(FieldHunt.Kind.NOTE_AGAIN), 1, "the silence has an end")
+	assert_does_not_have(_play(_ride(_team(2, _wise))).said, FieldHunt.Line.RIDE_ON, "not to whoever rides")

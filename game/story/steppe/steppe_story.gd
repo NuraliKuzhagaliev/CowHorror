@@ -1057,11 +1057,11 @@ func _on_field_line(line: FieldHunt.Line, peer: int) -> void:
 	if team.is_empty():
 		return
 	talk.play(ChapterOneTalks.FIELD[line], team[0].global_position, peer)
-	if line == FieldHunt.Line.HEARD:
+	if line in [FieldHunt.Line.SLOW, FieldHunt.Line.HEARD]:
 		_apply_soft_hint.rpc()
 
 
-## Every peer: only whoever has been too loud is told that there is a quiet way.
+## Every peer: with the rule comes the key that obeys it, and again after the warning.
 @rpc("authority", "call_local", "reliable")
 func _apply_soft_hint() -> void:
 	_tell_own(tr("FIELD_SOFT") % ControlBindings.label_of(&"crouch"))
@@ -1224,7 +1224,7 @@ func _start_over(victim_peer: int, _kill_id: String) -> void:
 	if deaths != null and victim_peer != 0:
 		deaths.fall(victim_peer)
 	if _level.has_method(&"card"):
-		_level.card.rpc("MSG_CAUGHT", false)
+		_level.card.rpc(_card_of_the_death(), false)
 	await get_tree().create_timer(RETRY_AFTER).timeout
 	if not is_inside_tree() or (deaths != null and deaths.is_going_back()):
 		_restarting = false
@@ -1251,6 +1251,13 @@ func _start_over(victim_peer: int, _kill_id: String) -> void:
 	_park_the_bikes()
 	reveal.show_done()
 	_enter(Phase.WALK)
+
+
+## In the field the card says what gave them away; on the road only a second time is "again".
+func _card_of_the_death() -> String:
+	if field.is_on and field.hunt != null:
+		return FieldRide.CARDS[field.hunt.cause]
+	return "MSG_CAUGHT" if _kills > 1 else FieldRide.CARDS[FieldHunt.Cause.CHASED]
 
 
 func _give_the_camera_back() -> void:
