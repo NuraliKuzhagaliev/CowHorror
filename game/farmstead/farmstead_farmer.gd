@@ -766,6 +766,12 @@ func _candidates() -> Array[Dictionary]:
 	return super._candidates().filter(func(one: Dictionary) -> bool: return not _is_left_alone(int(one["id"])))
 
 
+## Whom he has let be, and who is out of play, he does not see though they stand before him.
+func sees(peer_id: int) -> bool:
+	return super.sees(peer_id) and not _is_left_alone(peer_id) and _trusts_until.get(peer_id, 0.0) <= _clock
+
+
+## In his arms: near enough on the flat, not too high for his hands, nothing solid between.
 func _can_reach(player: Player) -> bool:
 	return not _is_left_alone(player.get_multiplayer_authority()) and super._can_reach(player)
 

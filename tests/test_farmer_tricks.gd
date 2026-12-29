@@ -1,0 +1,123 @@
+extends GutTest
+## What players tried to switch the farmer of chapter 2 off (review of 2026-12-29): staying near him, climbing on
+## something, standing still again and again, a friend in his face while he listens, stones without end.
+
+const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
+const PLAYER: PackedScene = preload("res://game/player/player.tscn")
+const FRIEND: int = 7
+const YARD: Vector3 = Vector3(60.0, 0.1, -70.0)
+const FAR_OFF: Vector3 = Vector3(76.0, 0.1, 20.0)
+const CHOP: FarmerDay.Job = FarmerDay.Job.CHOP
+## He is at the block, the wall of the garage between them.
+const BEHIND_THE_GARAGE: Vector3 = Vector3(91.2, 0.1, -63.4)
+const BLOCKS: Vector3 = Vector3(121.5, 1.85, -49.5)
+const CART: Vector3 = Vector3(28.0, 1.15, -43.0)
+
+var _level: Node3D
+var _player: Player
+var _farmer: FarmsteadFarmer
+var _director: MonsterDirector
+var _scenes_before: bool = false
+
+
+func before_each() -> void:
+	_scenes_before = CutscenePlayer.enabled
+	CutscenePlayer.enabled = false
+	add_child_autofree(NoiseSystem.new())
+	add_child_autofree(DeathDirector.new())
+	_director = add_child_autofree(MonsterDirector.new())
+	_director.set_physics_process(false)
+	_level = add_child_autofree(LEVEL.instantiate())
+	_player = add_child_autofree(PLAYER.instantiate())
+	_farmer = _level.hunters.farmer
+	_player.global_position = FAR_OFF
+	await wait_physics_frames(4)
+	_level.story.set_physics_process(false)
+	_level.carry.by_leg_chance = 0.0
+
+
+func after_each() -> void:
+	CutscenePlayer.enabled = _scenes_before
+	Engine.time_scale = 1.0
+	Engine.physics_ticks_per_second = 60
+
+
+func _wake(at: Vector3, keeps_day: bool = true) -> void:
+	_level.hunters.wake_farmer(at)
+	_farmer.keep_day(keeps_day)
+	await wait_physics_frames(3)
+
+
+func _befriend(at: Vector3) -> Player:
+	var friend: Player = PLAYER.instantiate()
+	friend.name = str(FRIEND)
+	friend.set_multiplayer_authority(FRIEND)
+	add_child_autofree(friend)
+	friend.global_position = at
+	return friend
+
+
+func _team() -> Array[Player]:
+	return Graybox.players(get_tree())
+
+
+func _light(player: Player, on: bool = true) -> void:
+	(player.get_node(^"%Flashlight") as Flashlight).is_on = on
+
+
+## So many seconds of the director in steps of a tenth.
+func _direct(seconds: float) -> void:
+	for step: int in roundi(seconds * 10.0):
+		_director._update_menace(_team(), 0.1)
+		_director._apply_peak_rule(0.1)
+
+
+func _quicker(times: int) -> void:
+	Engine.time_scale = times
+	Engine.physics_ticks_per_second = 60 * times
+
+
+# ---- staying near him ------------------------------------------------------------------------------------------------
+
+func test_near_him_behind_a_wall_nothing_tires_him() -> void:
+	await _wake(FarmerDay.PLACES[CHOP] + Vector3.UP * 0.1)
+	_player.global_position = BEHIND_THE_GARAGE
+	await wait_physics_frames(3)
+	assert_lt(_player.global_position.distance_to(_farmer.global_position), MonsterDirector.CLOSE_RANGE)
+	assert_false(_farmer.sees(1))
+	_direct(30.0)
+	assert_eq(_director.menace_of(1), 0.0, "he never knew")
+
+
+func test_a_hunt_lasts_long_enough_to_be_one() -> void:
+	await _wake(YARD)
+	_farmer.set_physics_process(false)
+	_farmer.selector.current = 1
+	_farmer._enter(Zorka.State.CHASE, 0.0)
+	_director._menace[1] = 100.0
+	_direct(MonsterDirector.SHORTEST_HUNT - 1.0)
+	assert_eq(_farmer.state, Zorka.State.CHASE, "somebody tense before it began does not end it at once")
+	_direct(1.5)
+	assert_eq(_farmer.day.job, FarmerDay.Job.WINDED, "then it is enough")
+
+
+func test_a_friend_he_has_looked_at_does_not_end_the_hunt_for_another() -> void:
+	_befriend(FAR_OFF + Vector3(2.0, 0.0, 0.0))
+	await _wake(YARD)
+	_farmer.set_physics_process(false)
+	_farmer.selector.current = 1
+	_farmer._enter(Zorka.State.CHASE, 0.0)
+	_director._menace[FRIEND] = 100.0
+	_direct(16.0)
+	assert_eq(_farmer.state, Zorka.State.CHASE)
+	_direct(16.0)
+	assert_ne(_farmer.state, Zorka.State.CHASE, "but no hunt goes on for ever")
+
+
+func test_whom_he_takes_for_a_post_he_does_not_see() -> void:
+	await _wake(YARD, true)
+	_player.global_position = YARD + Vector3(0.0, 0.0, -10.0)
+	_farmer._could_see[1] = true
+	assert_true(_farmer.sees(1))
+	_farmer._on_missed(1)
+	assert_false(_farmer.sees(1), "or every statue would shorten his hunts")
