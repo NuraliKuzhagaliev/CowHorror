@@ -625,6 +625,7 @@ func test_he_shows_the_key_to_the_first_one_awake() -> void:
 	_level.cages.dreams.wake(1)
 	assert_eq(shown.step, KeyShown.Step.COMES)
 	await wait_seconds(1.2)
+	assert_eq(_farmer.state, Zorka.State.PATROL, "waking on the ground is no fall that would call him elsewhere")
 	assert_false(_level.cages.dreams.is_asleep(FRIEND), "the others are to see it too")
 	await wait_until(func() -> bool: return shown.step == KeyShown.Step.LOOKS, KeyShown.COMES_WITHIN)
 	assert_eq(shown.step, KeyShown.Step.LOOKS)
