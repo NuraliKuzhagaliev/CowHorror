@@ -287,6 +287,26 @@ func test_f8_he_runs_after_whoever_is_far_ahead() -> void:
 	story._hold_at = before["hold"]
 
 
+## Two of them ran down the hill far from each other, neither stands on the bridge any more: it comes down all the same.
+func test_f9_it_falls_when_all_have_run_down_the_hill() -> void:
+	_stress.set_physics_process(false)
+	var other: Player = PLAYER.instantiate() as Player
+	other.name = "2"
+	add_child_autofree(other)
+	var foot: Vector3 = BridgeCollapse.HILL_FOOT + Vector3.UP * 0.5
+	other.global_position = RiversideKit.to_world(ON_DECK + Vector3(0.0, 0.0, -30.0))
+	_put(foot)
+	_bridge._apply_state(BridgeCollapse.State.CREAKING, 0.0)
+	_bridge._waits = 0.0
+	await wait_physics_frames(6)
+	assert_eq(_bridge.state, BridgeCollapse.State.CREAKING, "one is still on the near side")
+	assert_gt(_bridge._waits, 0.0, "but the time for the straggler runs")
+	other.global_position = RiversideKit.to_world(foot + Vector3(1.5, 0.0, 0.0))
+	await wait_physics_frames(6)
+	assert_eq(_bridge.state, BridgeCollapse.State.FALLING)
+	_stress.set_physics_process(true)
+
+
 func test_g_a_bike_left_behind_comes_along() -> void:
 	var bridge: BridgeCollapse = _bridge
 	bridge._apply_state(BridgeCollapse.State.FALLING, 10.0)
