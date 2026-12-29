@@ -50,6 +50,7 @@ static func create(parent: Node, story: FarmsteadStory, farmer: FarmsteadFarmer,
 	made._cages = cages
 	made._belt = belt
 	parent.add_child(made)
+	cages.key_scene = made
 	cages.woke.connect(made._on_woke)
 	return made
 

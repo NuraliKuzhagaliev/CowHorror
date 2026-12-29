@@ -772,3 +772,27 @@ func test_nothing_calls_him_back_before_he_is_out() -> void:
 	assert_lt(shown._clock, 0.5)
 	assert_false(_farmer.is_checking(), "and he does not stay there")
 	assert_false(_under.grate_open)
+
+
+## The own forearm was before the ring he showed: the wrist with the new tag, and the word about it, wait till he is gone.
+func test_the_tag_is_looked_at_after_he_has_gone() -> void:
+	_level.cages.in_basement = true
+	_level.cages.move_below(_player)
+	_level.cages._apply_tag(1, EarTag.Colour.YELLOW, 1, false)
+	_story._begin_search(KeyShown.WAIT_AT)
+	_story._enter(FarmsteadStory.Phase.BASEMENT)
+	var shown: KeyShown = _under.shown
+	await wait_until(func() -> bool: return shown.step == KeyShown.Step.WAITS and _farmer.is_checking(), 10.0)
+	var tag: EarTag = _player.get_meta(FarmCages.TAG_META) as EarTag
+	_level.cages.dreams.wake(1)
+	var highest: float = 0.0
+	while shown.is_on():
+		await wait_physics_frames(1)
+		highest = maxf(highest, tag.lifted() if shown.is_on() else 0.0)
+	assert_eq(highest, 0.0, "nothing before the ring")
+	assert_does_not_have(_story.narrator.heard, "FST_TAG_1")
+	assert_has(_story.narrator.heard, "FST_KEY_BELT")
+	await wait_seconds(EarTag.LIFT_SECONDS + 0.3)
+	assert_almost_eq(tag.lifted(), 1.0, 0.01, "now it is looked at")
+	await wait_until(func() -> bool: return _story.narrator.heard.has("FST_TAG_1"), 20.0)
+	assert_has(_story.narrator.heard, "FST_TAG_1")

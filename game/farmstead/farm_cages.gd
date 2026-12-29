@@ -48,6 +48,8 @@ var catches: Dictionary[int, int] = {}
 var _dropped: Dictionary[int, bool] = {}
 ## Peer -> cage, while the cage is shut.
 var inside: Dictionary[int, int] = {}
+## What he shows them below when they wake (none on a farm without a basement).
+var key_scene: KeyShown
 ## Every peer: peer -> [EarTag.Colour, strokes on the board], for whoever wears a tag.
 var tags: Dictionary[int, Array] = {}
 
@@ -299,6 +301,11 @@ func _apply_tag(peer: int, colour: EarTag.Colour, times: int, is_heard: bool) ->
 		WorldSfx.play_at(self, "tag_wire", player.global_position + Vector3.UP * 0.4, -2.0)
 
 
+## Every peer: he stands before the bars with the key, or is still on his way up: nobody looks at their own wrist.
+func is_he_seen_first() -> bool:
+	return is_instance_valid(key_scene) and key_scene.is_on()
+
+
 ## Every peer: whoever has a tag wears it, also with a body that was made anew.
 func _wear_tags() -> void:
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
@@ -311,7 +318,10 @@ func _wear_tags() -> void:
 		elif worn != null:
 			worn.show_colour(colour)
 		elif colour != EarTag.Colour.NONE:
-			player.set_meta(TAG_META, EarTag.on(player, colour))
+			var tag: EarTag = EarTag.on(player, colour)
+			player.set_meta(TAG_META, tag)
+			if tag != null:
+				tag.waits = is_he_seen_first
 
 
 ## The farm is left behind: nobody wears it on.

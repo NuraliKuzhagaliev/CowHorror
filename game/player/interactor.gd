@@ -297,6 +297,11 @@ func _middle_of(target: Interactable) -> Vector3:
 	return body.global_position
 
 
+## The own hand holds on to something now.
+func is_at_work() -> bool:
+	return is_instance_valid(_holding)
+
+
 ## The own hand is at something that is done with the breath held.
 func holds_breath() -> bool:
 	return (is_instance_valid(_holding) and _holding.is_breathless) or _door_way != DoorEase.Way.LET_GO
