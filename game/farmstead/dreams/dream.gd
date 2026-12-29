@@ -121,23 +121,23 @@ func _people(characters: Array[int]) -> void:
 	friends.blink_wanted.connect(func() -> void: world.go_dark(0.35))
 	add_child(friends)
 	scares = DreamScares.create(world, characters)
-	scares.set_physics_process(false)
 	scares.caught.connect(func() -> void: die(&"shadow"))
 	scares.happened.connect(_on_scare)
 	add_child(scares)
 	way = DreamWay.create(world)
-	way.set_physics_process(false)
 	way.reached.connect(_on_mark)
 	add_child(way)
 	follower = DreamFollower.create(world)
 	follower.caught.connect(func() -> void: die(&"behind"))
 	add_child(follower)
 	_lay_trap()
+	# While the friends walk ahead all is as in reality. Only now that they are in the tree: `ready` switches it on.
+	for asleep: Node in [scares, way, trap]:
+		asleep.set_physics_process(false)
 
 
 func _lay_trap() -> void:
 	trap = DreamTrap.create(world)
-	trap.set_physics_process(false)
 	if trap is DreamTrapRoom:
 		(trap as DreamTrapRoom).watch(way as DreamWayHouse)
 	trap.entered.connect(func() -> void:

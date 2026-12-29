@@ -376,3 +376,27 @@ func test_the_holes_are_where_the_ground_says() -> void:
 		assert_gt(holes, 20, "%s has holes" % theme)
 		assert_eq(wrong, 0, theme)
 		world.free()
+
+
+func test_nothing_of_the_nightmare_works_while_the_friends_still_walk_ahead() -> void:
+	for theme: int in DreamRules.THEMES.size():
+		var dream: Dream = Dream.create(theme, 9, [-1, 0] as Array[int])
+		add_child(dream)
+		await wait_physics_frames(3)
+		watch_signals(dream.scares)
+		watch_signals(dream.way)
+		# On the brink of the first scare; and long enough for the places of a fork to be found.
+		dream.scares._clock = 1000.0
+		await wait_physics_frames(150)
+		assert_false(dream.is_realized, dream.theme)
+		assert_false(dream.way.is_physics_processing(), "%s: the way" % dream.theme)
+		assert_false(dream.scares.is_physics_processing(), "%s: the scares" % dream.theme)
+		assert_false(dream.trap.is_physics_processing(), "%s: the trap" % dream.theme)
+		assert_signal_not_emitted(dream.scares, "happened", dream.theme)
+		assert_signal_not_emitted(dream.way, "reached", dream.theme)
+		assert_eq(dream.way.find_children("*", "DreamMark", true, false).size(), 0, "%s: marks" % dream.theme)
+		assert_false(dream.way.right_place().is_finite(), dream.theme)
+		assert_eq(dream.scale_of_it.value, 0.0, dream.theme)
+		dream.friends.finish()
+		assert_true(dream.way.is_physics_processing() and dream.scares.is_physics_processing() and dream.trap.is_physics_processing(), "%s: now it does" % dream.theme)
+		dream.free()
