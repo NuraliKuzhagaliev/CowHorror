@@ -117,6 +117,13 @@ func _build(mark: String) -> void:
 			_crate(Vector3(-0.28, 0.0, 0.92), Vector3(0.5, 0.62, 0.46), -6.0)
 			_crate(Vector3(0.26, 0.0, 0.9), Vector3(0.48, 0.62, 0.44), 4.0)
 			_crate(Vector3(0.0, 0.62, 0.92), Vector3(0.5, 0.4, 0.4), 9.0)
+		"hide_hangar_under_truck":
+			# To both sides of the head and the arms; in front one sees out, and his face.
+			for layer: int in 2:
+				_sack(Vector3(-0.74, layer * 0.2, -0.22), 84.0 + layer * 9.0)
+				_sack(Vector3(0.76, layer * 0.2, -0.26), 97.0 - layer * 8.0)
+				_sack(Vector3(-0.8, layer * 0.2, 0.44), 92.0 - layer * 5.0)
+				_sack(Vector3(0.8, layer * 0.2, 0.4), 88.0 + layer * 6.0)
 		"hide_slaughter":
 			_crate(Vector3(-0.37, 0.0, -0.66), Vector3(0.44, 0.6, 0.44), 3.0)
 			_crate(Vector3(-0.36, 0.6, -0.65), Vector3(0.4, 0.62, 0.4), -4.0)
