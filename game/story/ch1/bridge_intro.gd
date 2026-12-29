@@ -64,9 +64,11 @@ func _exit_tree() -> void:
 	_hold(false)
 
 
-## Every peer: its own player stands still, whenever they come into the world.
+## Every peer: its own player stands still, whenever they come into the world. It lets go once: later in this level other
+## scenes hold the feet (LookLock at the bridge).
 func _physics_process(_delta: float) -> void:
-	_hold(_holds)
+	if _holds:
+		_hold(true)
 
 
 func _hold(on: bool) -> void:

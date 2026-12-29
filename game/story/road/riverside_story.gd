@@ -117,8 +117,10 @@ const GAP_SILENCE: float = 1.4
 ## His bike stands so far to his right meanwhile.
 const GAP_BIKE_ASIDE: float = 0.9
 const RUN_OVER_SPEED: float = 3.4
-## Everybody has run past him: he comes after them so fast, for it falls when he is over too. On the far part he waits here
-## for the last of them (model coordinates): from there one still sees it.
+## Somebody is this far before him on the bridge (metres), or all are over and he is not: he runs after them so fast until he
+## is with them, for it falls when he is over too, and by then they must not be down the hill. On the far part he waits
+## here for the last of them (model coordinates): from there one still sees it.
+const RUN_AFTER_FROM: float = 6.0
 const RUN_AFTER_SPEED: float = 5.8
 const WAITS_OVER_AT: Vector3 = Vector3(1498.6, 6.5, 10.0)
 ## From the gap in the parapet of the embankment, where they get on (marker_bike_mount), along the old road past the blue
@@ -238,6 +240,8 @@ var _is_at_gate: bool = false
 var _way_out: PackedVector3Array
 ## The metres of the way over the bridge where he waits for the fall.
 var _hold_at: float = INF
+## Over the bridge he runs after somebody who is far before him.
+var _runs_after: bool = false
 var _is_edge_seen: bool = false
 var _route: PackedVector3Array
 var _busy_clock: float = -100.0
@@ -742,13 +746,17 @@ func _go_over(team: Array[Player], delta: float) -> void:
 		_film_the_gap(delta)
 		return
 	var is_open: bool = collapse == null or collapse.is_down()
+	var first: float = team.reduce(func(most: float, player: Player) -> float: return maxf(most, _along(_route, player.global_position)), 0.0)
+	_runs_after = first - friend.distance > (0.0 if _runs_after else RUN_AFTER_FROM)
 	if is_open:
 		var is_gone: bool = collapse == null or collapse.is_way_back_gone()
 		_hold_at = INF if is_gone else PathWalker.project(_route, RiversideKit.to_world(WAITS_OVER_AT))
 		var is_last: bool = not is_gone and not collapse.is_over(friend.global_position) and team.all(
 			func(player: Player) -> bool: return collapse.is_over(player.global_position))
-		_lead.top = RUN_AFTER_SPEED if is_last else RUN_OVER_SPEED
-	elif not _is_edge_seen and friend.distance >= _hold_at - EDGE_SEEN_FROM:
+		_lead.top = RUN_AFTER_SPEED if is_last or _runs_after else RUN_OVER_SPEED
+	else:
+		_lead.top = RUN_AFTER_SPEED if _runs_after else PUSH_SPEED * CATCH_UP
+	if not is_open and not _is_edge_seen and friend.distance >= _hold_at - EDGE_SEEN_FROM:
 		_is_edge_seen = true
 		talk.play(ChapterOneTalks.DROP, friend.global_position)
 	_follow(team, delta)
