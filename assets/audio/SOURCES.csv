@@ -531,3 +531,23 @@ sfx/ai/moth_tick_1.ogg,own,CowHorror,,2026-12-29,synthesised by tools/make_light
 sfx/ai/moth_tick_2.ogg,own,CowHorror,,2026-12-29,synthesised by tools/make_light_sounds.py
 sfx/ai/moth_tick_3.ogg,own,CowHorror,,2026-12-29,synthesised by tools/make_light_sounds.py
 sfx/ai/moth_tick_4.ogg,own,CowHorror,,2026-12-29,synthesised by tools/make_light_sounds.py
+dream/crop_rush.wav,own,CowHorror,,2026-12-29,"synthesised by the project's artist (make_audio_v25.py, map set v25)"
+dream/dream_abyss.wav,own,CowHorror,,2026-12-29,"synthesised by the project's artist (make_audio_v25.py, map set v25)"
+dream/dream_breath.wav,own,CowHorror,,2026-12-29,"synthesised by the project's artist (make_audio_v25.py, map set v25)"
+dream/dream_crack_1.wav,own,CowHorror,,2026-12-29,"synthesised by the project's artist (make_audio_v25.py, map set v25)"
+dream/dream_crack_2.wav,own,CowHorror,,2026-12-29,"synthesised by the project's artist (make_audio_v25.py, map set v25)"
+dream/dream_crack_3.wav,own,CowHorror,,2026-12-29,"synthesised by the project's artist (make_audio_v25.py, map set v25)"
+dream/dream_door_locked.wav,own,CowHorror,,2026-12-29,"synthesised by the project's artist (make_audio_v25.py, map set v25)"
+dream/dream_door_open.wav,own,CowHorror,,2026-12-29,"synthesised by the project's artist (make_audio_v25.py, map set v25)"
+dream/dream_door_slam.wav,own,CowHorror,,2026-12-29,"synthesised by the project's artist (make_audio_v25.py, map set v25)"
+dream/dream_fire.wav,own,CowHorror,,2026-12-29,"synthesised by the project's artist (make_audio_v25.py, map set v25)"
+dream/dream_hush.wav,own,CowHorror,,2026-12-29,"synthesised by the project's artist (make_audio_v25.py, map set v25)"
+dream/dream_rush.wav,own,CowHorror,,2026-12-29,"synthesised by the project's artist (make_audio_v25.py, map set v25)"
+dream/dream_scream.wav,own,CowHorror,,2026-12-29,"synthesised by the project's artist (make_audio_v25.py, map set v25)"
+dream/dream_step_1.wav,own,CowHorror,,2026-12-29,"synthesised by the project's artist (make_audio_v25.py, map set v25)"
+dream/dream_step_2.wav,own,CowHorror,,2026-12-29,"synthesised by the project's artist (make_audio_v25.py, map set v25)"
+dream/dream_step_3.wav,own,CowHorror,,2026-12-29,"synthesised by the project's artist (make_audio_v25.py, map set v25)"
+dream/dream_step_4.wav,own,CowHorror,,2026-12-29,"synthesised by the project's artist (make_audio_v25.py, map set v25)"
+dream/dream_step_5.wav,own,CowHorror,,2026-12-29,"synthesised by the project's artist (make_audio_v25.py, map set v25)"
+dream/dream_whisper_1.wav,own,CowHorror,,2026-12-29,"synthesised by the project's artist (make_audio_v25.py, map set v25)"
+dream/dream_whisper_2.wav,own,CowHorror,,2026-12-29,"synthesised by the project's artist (make_audio_v25.py, map set v25)"
