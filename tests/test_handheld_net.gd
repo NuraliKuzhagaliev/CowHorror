@@ -159,18 +159,6 @@ func test_a_forged_message_is_not_taken() -> void:
 	assert_eq(at_host.size(), 0)
 
 
-func test_the_flame_is_seen_by_the_other() -> void:
-	var own: Player = _player(_client, _client_id)
-	var seen: Player = _player(_host, _client_id)
-	own.pocket_light.shine(PocketLight.Kind.LIGHTER)
-	await wait_until(func() -> bool: return own.lighter.is_burning, 6.0)
-	await wait_seconds(0.4)
-	assert_true(seen.lighter.is_burning)
-	own.pocket_light.shine(PocketLight.Kind.NONE)
-	await wait_seconds(0.4)
-	assert_false(seen.lighter.is_burning)
-
-
 func test_the_raised_camcorder_is_seen_and_told_to_a_newcomer() -> void:
 	_camera(_host).take(_player(_host, _client_id))
 	await wait_seconds(0.4)

@@ -1,4 +1,4 @@
-// The flame of the lighter: a 1x1 plane with the wick at the middle of its lower edge. Big pixels, stepped colours, no blur.
+// A small live flame (his lantern): a 1x1 plane with the wick at the middle of its lower edge. Big pixels, stepped colours, no blur.
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, shadows_disabled, fog_disabled, depth_draw_never;
 

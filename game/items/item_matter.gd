@@ -7,7 +7,7 @@ const LIFT: float = 4.0
 ## By item kind (ItemGrip.kind_of).
 const KG: Dictionary[StringName, float] = {
 	&"matches": 0.02, &"earring": 0.02, &"student_card": 0.02, &"note": 0.02, &"chocolate": 0.1, &"kurt": 0.15, &"seeds": 0.12,
-	&"car_keys": 0.12, &"pickup_keys": 0.15, &"desk_key": 0.04, &"shed_key": 0.05, &"whistle": 0.03, &"lighter": 0.05,
+	&"car_keys": 0.12, &"pickup_keys": 0.15, &"desk_key": 0.04, &"shed_key": 0.05, &"whistle": 0.03,
 	&"phone": 0.1, &"arman_phone": 0.1, &"spark_plug": 0.06, &"rotor": 0.05, &"battery": 0.2, &"tape": 0.25,
 	&"flashlight": 0.3, &"flashlight_yellow": 0.3, &"flashlight_army": 0.38, &"walkie_talkie": 0.3, &"wire_cutters": 0.4,
 	&"soda": 0.36, &"energy_drink": 0.5, &"water": 0.55, &"bottle": 0.5, &"dog_food": 0.45, &"camcorder": 0.55, &"alarm_clock": 0.35,

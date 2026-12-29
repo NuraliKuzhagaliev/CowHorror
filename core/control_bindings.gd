@@ -11,12 +11,12 @@ const SECTION: String = "keys"
 ## What the controls screen lets the player change.
 const REBINDABLE: Array[StringName] = [
 	&"move_forward", &"move_back", &"move_left", &"move_right", &"sprint", &"crouch", &"jump", &"interact",
-	&"flashlight", &"lighter", &"drop_item", &"backpack", &"inspect", &"notebook", &"phone", &"push_to_talk", &"aim", &"reload",
+	&"flashlight", &"drop_item", &"backpack", &"inspect", &"notebook", &"phone", &"push_to_talk", &"aim", &"reload",
 	&"camcorder", &"camera_mode", &"wave",
 ]
-## Actions of the game that project.godot does not list, with their key (added at start, before the saved keys). L is also
-## the headlights: only in a car and in a saddle, where nobody lights a lighter; H is the horn there, on foot one waves.
-const CODE_KEYS: Dictionary[StringName, Key] = {&"backpack": KEY_I, &"inspect": KEY_X, &"lighter": KEY_L, &"camcorder": KEY_Z, &"wave": KEY_H}
+## Actions of the game that project.godot does not list, with their key (added at start, before the saved keys). H is the
+## horn in a car and in a saddle; on foot one waves.
+const CODE_KEYS: Dictionary[StringName, Key] = {&"backpack": KEY_I, &"inspect": KEY_X, &"camcorder": KEY_Z, &"wave": KEY_H}
 ## Right stick looks around; these actions only exist for the pad.
 const LOOK_ACTIONS: Dictionary[StringName, Array] = {
 	&"look_left": [JOY_AXIS_RIGHT_X, -1.0], &"look_right": [JOY_AXIS_RIGHT_X, 1.0],
@@ -27,7 +27,7 @@ const PAD_BUTTONS: Dictionary[StringName, JoyButton] = {
 	&"jump": JOY_BUTTON_A, &"crouch": JOY_BUTTON_B, &"interact": JOY_BUTTON_X, &"flashlight": JOY_BUTTON_Y,
 	&"sprint": JOY_BUTTON_LEFT_STICK, &"backpack": JOY_BUTTON_RIGHT_SHOULDER,
 	&"drop_item": JOY_BUTTON_DPAD_DOWN, &"notebook": JOY_BUTTON_BACK, &"pause": JOY_BUTTON_START,
-	&"phone": JOY_BUTTON_DPAD_UP, &"lighter": JOY_BUTTON_RIGHT_STICK, &"camcorder": JOY_BUTTON_LEFT_SHOULDER,
+	&"phone": JOY_BUTTON_DPAD_UP, &"camcorder": JOY_BUTTON_LEFT_SHOULDER,
 	# D-pad up is the phone, so NightShot and reload take the other two D-pad directions.
 	&"camera_mode": JOY_BUTTON_DPAD_RIGHT, &"reload": JOY_BUTTON_DPAD_LEFT,
 }

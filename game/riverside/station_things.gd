@@ -38,7 +38,9 @@ const TAP: AABB = AABB(Vector3(-0.10, 0.853, -0.125), Vector3(0.085, 0.085, 0.08
 const SPOUT: Vector3 = Vector3(-0.19, 0.905, 0.0)
 const BASIN_Y: float = 0.72
 const MACHINES: Array[String] = ["azs_vending_chipsoni", "azs_vending_fantaz", "azs_vending_kola_koka", "azs_vending_pipisi"]
-const OTHER_BOXES: Array[String] = ["candy", "chips", "juice", "lighter", "noodles", "soda"]
+const OTHER_BOXES: Array[String] = ["candy", "chips", "juice", "noodles", "soda"]
+## The map has a box of lighters among them: nobody in this story has one, and it is taken off the shelf.
+const NOT_SOLD: String = "*azs_lighter*"
 const GATE: String = "azs_gate_staff"
 const FREEZER: String = "open_lid_azs_freezer*"
 ## The bell on the counter, by the till, on the customer's side.
@@ -89,6 +91,8 @@ func _build() -> void:
 			_add_whole(Thing.MACHINE, mesh)
 	_build_tap()
 	_add(Thing.BELL, _bell(), Vector3(0.2, 0.2, 0.2))
+	for node: Node in _station.find_children(NOT_SOLD, "", true, false):
+		node.queue_free()
 	for word: String in OTHER_BOXES:
 		var box: MeshInstance3D = _station.find_child(ShopShelf.BOX % word, true, false) as MeshInstance3D
 		if box != null:

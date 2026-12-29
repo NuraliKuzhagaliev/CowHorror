@@ -307,7 +307,7 @@ func _walk_the_steppe(light: PocketLight.Kind, seconds: int) -> Vector2:
 
 func test_alone_in_the_dark_steppe_the_phone_is_enough() -> void:
 	var walk: Vector2 = _walk_the_steppe(PocketLight.Kind.PHONE, 600)
-	gut.p("steppe by the lighter: top %.0f" % walk.x)
+	gut.p("steppe by the phone: top %.0f" % walk.x)
 	assert_eq(walk.y, -1.0, "the heart holds")
 	assert_gt(walk.x, StressMeter.PANIC_FROM, "but it is frightening")
 
@@ -315,7 +315,7 @@ func test_alone_in_the_dark_steppe_the_phone_is_enough() -> void:
 func test_alone_in_the_pitch_dark_the_heart_gives_out_in_the_end() -> void:
 	var walk: Vector2 = _walk_the_steppe(PocketLight.Kind.NONE, 600)
 	gut.p("steppe with no light: the heart gave out at %.0f s" % walk.y)
-	assert_gt(walk.y, 90.0, "there is time to think of the lighter")
+	assert_gt(walk.y, 90.0, "there is time to think of the phone")
 
 
 func _scared_by(players: int) -> float:

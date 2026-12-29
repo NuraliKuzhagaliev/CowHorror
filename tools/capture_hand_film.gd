@@ -17,7 +17,6 @@ const CASES: Dictionary[String, Array] = {
 	"f_spam": [["flashlight"], [0.2, "flashlight"], [0.33, "flashlight"], [0.46, "flashlight"], [0.6, "flashlight"], [0.73, "flashlight"], [0.86, "flashlight"], [1.0, "flashlight"], [1.13, "flashlight"], [1.26, "flashlight"], [1.4, "flashlight"]],
 	"f_then_q": [["flashlight"], [0.1, "flashlight"], [0.8, "phone"], [1.5, "phone"]],
 	"q_once": [[], [0.2, "phone"], [1.2, "phone"]],
-	"lighter": [[], [0.2, "lighter"], [1.3, "lighter"]],
 	"camera": [["camcorder"], [0.2, "camcorder"], [1.3, "camcorder"]],
 	"bottle": [["water"], [0.2, "slot_1"], [1.2, "slot_1"]],
 	"bottle_f_q": [["water", "flashlight"], [0.1, "slot_1"], [0.6, "flashlight"], [1.2, "phone"]],

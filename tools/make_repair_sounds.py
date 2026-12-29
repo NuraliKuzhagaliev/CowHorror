@@ -1,7 +1,7 @@
-"""Sounds of a flat tyre and its repair (own work, synthesised): the hiss, the tape, the lighter and the pump.
+"""Sounds of a flat tyre and its repair (own work, synthesised): the hiss, the tape and the pump.
 
 Run from the repository root: python tools/make_repair_sounds.py
-Writes assets/audio/sfx/vehicles/{tyre_hiss,tape_rip,lighter_flick,pump_stroke}.wav (mono, 48 kHz, seeded).
+Writes assets/audio/sfx/vehicles/{tyre_hiss,tape_rip,pump_stroke}.wav (mono, 48 kHz, seeded).
 """
 
 from __future__ import annotations
@@ -42,18 +42,6 @@ def tape_rip(rng: np.random.Generator) -> np.ndarray:
     return out + place(length, (tear, 0.46, 3.0))
 
 
-def lighter_flick(rng: np.random.Generator) -> np.ndarray:
-    """The wheel over the flint, and the small flame."""
-    length = 0.6
-    out = np.zeros(int(length * 48000))
-    for index in range(9):
-        tick = filt(noise(rng, 0.006), "bandpass", (3000.0, 9000.0)) * envelope(0.006, 0.0003, 0.0015)
-        start = int((0.02 + index * 0.0065) * 48000)
-        out[start:start + len(tick)] += tick * rng.uniform(0.6, 1.0)
-    flame = filt(noise(rng, 0.5), "bandpass", (180.0, 900.0)) * envelope(0.5, 0.03, 0.16)
-    return out + place(length, (flame, 0.08, -8.0))
-
-
 def pump_stroke(rng: np.random.Generator) -> np.ndarray:
     """One stroke of a frame pump: the rod goes in against the air, a knock, the valve ticks."""
     length = 0.6
@@ -66,7 +54,7 @@ def pump_stroke(rng: np.random.Generator) -> np.ndarray:
 
 def main() -> None:
     for seed, (maker, loudness) in enumerate(
-        [(tyre_hiss, -20.0), (tape_rip, -23.0), (lighter_flick, -25.0), (pump_stroke, -23.0)]
+        [(tyre_hiss, -20.0), (tape_rip, -23.0), (pump_stroke, -23.0)]
     ):
         rng = np.random.default_rng(2200 + seed)
         write(OUT / f"{maker.__name__}.wav", level_to(soft_clip(maker(rng), 1.2), loudness), rng)

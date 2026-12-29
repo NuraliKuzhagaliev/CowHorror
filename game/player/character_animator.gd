@@ -322,7 +322,7 @@ func _notification(what: int) -> void:
 			light.free()
 
 
-## The light in the hand (flashlight, lighter, phone): a real model, on every peer. Each is made once and kept.
+## The light in the hand (flashlight, phone): a real model, on every peer. Each is made once and kept.
 func _build_torch() -> void:
 	var is_new: bool = not _lights.has(_torch_kind)
 	if is_new:
@@ -464,8 +464,8 @@ func take(item: WorldItem, lay: Transform3D, has_it: bool = false) -> void:
 	_has_it = has_it
 
 
-## The left hand opens, if it is this light that it holds: it goes on its own from now on (a dead flashlight, an empty
-## lighter, one that is put down).
+## The left hand opens, if it is this light that it holds: it goes on its own from now on (a dead flashlight,
+## one that is put down).
 func let_go_of_light(kind: StringName) -> void:
 	if light_amount(kind) <= 0.0:
 		return

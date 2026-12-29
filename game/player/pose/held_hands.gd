@@ -1,6 +1,6 @@
 class_name HeldHands
 extends RefCounted
-## What a body holds this frame: a light in the left hand (a flashlight, the lighter, the phone), an item in the right one.
+## What a body holds this frame: a light in the left hand (a flashlight, the phone), an item in the right one.
 ## Asked by InteractionPose while it solves, so the hands follow the newest view, and again after the solve, so that what
 ## is held sits exactly in the palms that were posed: a thing never travels by itself, only in a hand (HandPath).
 ## Same inputs on every peer (the replicated view, the item, the light), so everybody sees the same hold.

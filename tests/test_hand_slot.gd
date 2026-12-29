@@ -60,11 +60,11 @@ func test_a_wish_that_changes_half_way_turns_the_hand_round_without_a_jump() -> 
 	var slot: HandSlot = HandSlot.new()
 	var last: float = 0.0
 	for tick: int in 120:
-		slot.wanted = &"lighter" if (tick / 5) % 2 == 0 else null
+		slot.wanted = &"phone" if (tick / 5) % 2 == 0 else null
 		slot.step(STEP)
 		assert_lt(absf(slot.amount - last), 0.25, "tick %d" % tick)
 		last = slot.amount
-	slot.wanted = &"lighter"
+	slot.wanted = &"phone"
 	_run(slot, 0.4)
 	assert_eq(slot.amount, 1.0, "the last wish counts")
 
@@ -261,7 +261,7 @@ func test_what_stands_is_drunk_and_what_lies_is_eaten() -> void:
 
 
 func test_the_left_grip_of_every_light_is_the_right_one_in_a_mirror() -> void:
-	for kind: StringName in [ItemCatalog.FLASHLIGHT, ItemCatalog.FLASHLIGHT_YELLOW, ItemCatalog.FLASHLIGHT_ARMY, ItemCatalog.LIGHTER, ItemCatalog.PHONE]:
+	for kind: StringName in [ItemCatalog.FLASHLIGHT, ItemCatalog.FLASHLIGHT_YELLOW, ItemCatalog.FLASHLIGHT_ARMY, ItemCatalog.PHONE]:
 		var right: HandGrip = HandGrip.of(kind, RigMeasure.RIGHT)
 		var left: HandGrip = HandGrip.of(kind, RigMeasure.LEFT)
 		assert_almost_eq(left.thumb.x, -right.thumb.x, 0.02, "%s: the thumb" % kind)

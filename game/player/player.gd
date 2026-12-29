@@ -157,7 +157,6 @@ var _spectated: Player
 ## The beam of the flashlight they carry, and the phone they always have.
 @onready var flashlight: Flashlight = %Flashlight
 @onready var pocket_light: PocketLight = PocketLight.create(self, %Head as Node3D)
-@onready var lighter: PocketLighter = PocketLighter.create(self, %Head as Node3D)
 @onready var animator: CharacterAnimator = %Animator
 ## The camcorder of the team while this player carries it.
 @onready var camera_strap: CameraStrap = CameraStrap.create(self)
@@ -264,7 +263,7 @@ func _physics_process(delta: float) -> void:
 	_stance.is_crawling = gait.crawls
 	_stance.update(delta)
 	var input: Vector2 = Vector2.ZERO
-	if not input_locked and not feet_locked and down_left <= 0.0 and not (%Interactor as Interactor).is_steering():
+	if not input_locked and not feet_locked and down_left <= 0.0:
 		input = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
 	is_sprinting = _wants_to_sprint(input)
 	_stamina.tick(delta, is_sprinting)
@@ -703,8 +702,6 @@ func _on_out_of_breath() -> void:
 var _push_eye: float = 0.0
 ## On the knees at some low work the body leans in to it by so much (metres), so fast (metres a second).
 const LEAN_IN: float = 0.28
-## With the ear at the work (a leak in a tyre) so much further.
-const LISTENS_IN: float = 0.14
 const LEAN_SPEED: float = 1.4
 ## How far ahead on the knees now: the Interactor brings the eyes nearer to work that is out of an arm's reach.
 var lean_ahead: float = LEAN_IN
@@ -757,7 +754,7 @@ func _update_head() -> void:
 	# Walking a bike the eyes come forward over the handlebar, so they are not inside the own chest. Still well
 	# within the body's capsule, so no wall is nearer to them than before.
 	_push_eye = move_toward(_push_eye, BikePush.EYE_FORWARD if is_pushing() else 0.0, get_process_delta_time())
-	_lean_in = move_toward(_lean_in, _lean_wanted() if _stance.kneels else 0.0, get_process_delta_time() * LEAN_SPEED)
+	_lean_in = move_toward(_lean_in, lean_ahead if _stance.kneels else 0.0, get_process_delta_time() * LEAN_SPEED)
 	animator.own_ahead = _lean_in
 	eyes -= global_basis.z * (_push_eye + _lean_in)
 	_head.global_position = eyes
@@ -779,11 +776,6 @@ func _update_head() -> void:
 
 
 ## Sprinting works forward and diagonally, and only while the body really moves.
-## With the ear at the work at least so far, wherever the hands have it.
-func _lean_wanted() -> float:
-	return maxf(lean_ahead, LEAN_IN + LISTENS_IN) if (%Interactor as Interactor).is_steering() else lean_ahead
-
-
 func _wants_to_sprint(input: Vector2) -> bool:
 	if not Input.is_action_pressed(&"sprint") or input.y >= 0.0:
 		return false

@@ -325,7 +325,7 @@ func riders_of(living: Array[Player], delta: float) -> Array[FieldHunt.Rider]:
 	return riders
 
 
-## Any light of theirs: the torch, the phone, the lighter, the lamp of the bike they sit on.
+## Any light of theirs: the torch, the phone, the lamp of the bike they sit on.
 func is_lit(player: Player) -> bool:
 	var bike: Vehicle = Vehicle.of_peer(player.get_multiplayer_authority(), get_tree())
 	return player.flashlight.is_on or player.pocket_light.is_shining() or bike != null and bike.lamp != null and bike.lamp.is_lit
