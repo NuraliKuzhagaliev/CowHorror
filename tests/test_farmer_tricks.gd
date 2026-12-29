@@ -285,6 +285,33 @@ func test_a_guest_out_of_breath_is_as_loud_as_the_host() -> void:
 	assert_true(_farmer.is_out_of_breath(_player))
 
 
+func test_a_guest_holds_only_the_breath_they_have() -> void:
+	var friend: Player = _befriend(FAR_OFF)
+	var told: PlayerSync = friend.get_node(^"Sync") as PlayerSync
+	told.set_physics_process(false)
+	friend.hiding._set_breath(true)
+	await wait_physics_frames(3)
+	assert_false(friend.hiding.holding_breath, "not out in the yard")
+	(_level.get_node(^"HideBarnSacks") as HideSpot)._apply_enter(FRIEND)
+	friend.hiding._set_breath(true)
+	await wait_physics_frames(3)
+	assert_false(friend.hiding.holding_breath, "nor on the way in")
+	await wait_physics_frames(60)
+	assert_true(friend.hiding.holding_breath)
+	var changes: int = 0
+	for index: int in 30:
+		var before: bool = friend.hiding.holding_breath
+		friend.hiding._set_breath(index % 2 == 1)
+		await wait_physics_frames(1)
+		changes += int(before != friend.hiding.holding_breath)
+	assert_lt(changes, 12, "a storm of words is not a storm of breaths")
+	await wait_physics_frames(10)
+	assert_true(friend.hiding.holding_breath, "the last word counts")
+	told.net_exhausted = true
+	await wait_physics_frames(10)
+	assert_false(friend.hiding.holding_breath, "nobody holds a breath they have not got")
+
+
 func test_before_the_hay_he_goes_down_to_look() -> void:
 	var spot: HideSpot = _level.get_node(^"HideHaystack")
 	_player.global_position = spot.exit_position()
