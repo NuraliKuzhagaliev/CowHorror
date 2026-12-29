@@ -1051,11 +1051,11 @@ func _on_field_line(line: FieldHunt.Line, peer: int) -> void:
 	if team.is_empty():
 		return
 	talk.play(ChapterOneTalks.FIELD[line], team[0].global_position, peer)
-	if line == FieldHunt.Line.HEARD:
+	if line in [FieldHunt.Line.SLOW, FieldHunt.Line.HEARD]:
 		_apply_soft_hint.rpc()
 
 
-## Every peer: only whoever has been too loud is told that there is a quiet way.
+## Every peer: with the rule comes the key that obeys it, and again after the warning.
 @rpc("authority", "call_local", "reliable")
 func _apply_soft_hint() -> void:
 	_tell_own(tr("FIELD_SOFT") % ControlBindings.label_of(&"crouch"))

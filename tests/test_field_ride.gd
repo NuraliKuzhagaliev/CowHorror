@@ -181,6 +181,19 @@ func test_the_light_key_puts_every_light_out_at_once() -> void:
 	assert_true(bike.lamp.is_lit, "in the dark it comes on again")
 
 
+## The rule comes with the key that obeys it, before anybody has been punished, and once more after the warning.
+func test_the_whisper_brings_the_key_of_the_quiet_way() -> void:
+	var level: Node3D = await _level(STEPPE)
+	var story: SteppeStory = level.get(&"story") as SteppeStory
+	var player: Player = _player()
+	var told: Array[String] = []
+	player.message_requested.connect(func(words: String) -> void: told.append(words))
+	var hint: String = tr("FIELD_SOFT") % ControlBindings.label_of(&"crouch")
+	for line: FieldHunt.Line in [FieldHunt.Line.SLOW, FieldHunt.Line.LIGHTS, FieldHunt.Line.HEARD]:
+		story._on_field_line(line, 1)
+	assert_eq(told, [hint, hint] as Array[String])
+
+
 func test_what_is_loud() -> void:
 	assert_eq(FieldRide.loudness_of(NoiseSystem.Kind.VOICE, 2.0), 0.0, "talking is not shouting")
 	assert_gt(FieldRide.loudness_of(NoiseSystem.Kind.VOICE, 6.0), 0.0)

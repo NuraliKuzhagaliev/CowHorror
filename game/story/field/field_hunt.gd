@@ -95,6 +95,7 @@ const LEARN_FOR: float = 5.0
 const LEARN_CAP: float = 0.6
 const FIRST_CLOSENESS: float = 0.18
 const AFTER_WARNING: float = 0.45
+const SOLO_AFTER_WARNING: float = 0.2
 ## Where she walks: far off behind them and beside them at closeness 0, right beside them at 1. Never on the track.
 const BEHIND: Vector2 = Vector2(21.0, -1.0)
 const BESIDE: Vector2 = Vector2(12.5, 5.6)
@@ -551,7 +552,9 @@ func _warn(cow: Vector2, riders: Array[Rider]) -> void:
 		_say(Line.HEARD, one.peer)
 	elif _stage == 3 and clock >= RAISED_FOR + STANDS_FOR + PULLS_FOR + LISTENS_AFTER:
 		is_warned = true
-		closeness = AFTER_WARNING
+		closeness = SOLO_AFTER_WARNING if _solo else AFTER_WARNING
+		# They have been told how to be quiet once more: the same time to do it.
+		_learnt = 0.0
 		_was_loud = false
 		_enter(Act.LISTEN)
 
