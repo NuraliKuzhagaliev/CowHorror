@@ -4,7 +4,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, shadows_disabled, fog_disabled, depth_draw_never;
 
 uniform float power : hint_range(0.0, 1.0) = 1.0;
-// Where it leans to in the world; its length (0..1) is how far.
+// Where it leans to in the world; its length (0 to about 1.2) is how far.
 uniform vec3 lean_to = vec3(0.0);
 uniform float seed = 0.0;
 const vec2 PIXELS = vec2(38.0, 22.0);

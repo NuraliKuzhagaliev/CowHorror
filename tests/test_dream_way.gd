@@ -176,7 +176,7 @@ func test_a_right_mark_points_to_the_next_right_one_and_the_false_ones_look_at_t
 			var to_sleeper: Vector3 = DreamWay.flat(dream.walker.position - mark.position).normalized()
 			if theme == 0:
 				var lean: Vector3 = mark._flames[0].get_shader_parameter(&"lean_to")
-				assert_almost_eq(lean.length(), DreamMark.LEAN if mark.is_right else 0.0, 0.01)
+				assert_almost_eq(lean.length(), DreamMark.FIRST_LEAN if mark.is_right else 0.0, 0.01, "the first fork is plainer")
 				assert_eq(mark._crackle != null, mark.is_right, "a false one does not crackle")
 			elif not mark.is_right:
 				assert_gt((-mark.basis.z).dot(to_sleeper), 0.95, "%s: it looks at them" % dream.theme)
@@ -187,6 +187,10 @@ func test_a_right_mark_points_to_the_next_right_one_and_the_false_ones_look_at_t
 		dream.walker.place(at + Vector3.UP * 0.1)
 		await wait_until(func() -> bool: return way.right_marks == 1 and way.right_place().is_finite(), 8.0)
 		assert_gt(DreamWay.flat(way.right_place() - at).normalized().dot(pointed), 0.99, "%s: there it is" % dream.theme)
+		if theme == 0:
+			for mark: DreamMark in way.marks:
+				if mark.is_right:
+					assert_almost_eq((mark._flames[0].get_shader_parameter(&"lean_to") as Vector3).length(), DreamMark.LEAN, 0.01, "from the second on less plain")
 		dream.free()
 
 

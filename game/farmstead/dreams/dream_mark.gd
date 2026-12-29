@@ -11,6 +11,10 @@ const LIT: float = 2.6
 ## The energy of its lamp in the dark and lit.
 const ENERGY: Dictionary[StringName, Vector2] = {&"bridge": Vector2(0.75, 1.55), &"field": Vector2(0.05, 3.25), &"tree": Vector2(0.1, 1.4)}
 const LEAN: float = 0.85
+## At the first fork of a dream the difference is plainer, so that one can learn what to look for: the flame leans so far, and
+## the cameras, all of them, are so large.
+const FIRST_LEAN: float = 1.2
+const FIRST_SIZE: float = 2.1
 ## A false one turns after the sleeper in jerks, so many seconds apart.
 const JERKS: Vector2 = Vector2(0.18, 0.5)
 const DIES_IN: float = 1.2
@@ -32,7 +36,7 @@ var _crackle: AudioStreamPlayer3D
 var _smoke: Array[CPUParticles3D] = []
 
 
-static func create(world: DreamWorld, at: Vector3, right: bool, to_next: Vector3, phase: float) -> DreamMark:
+static func create(world: DreamWorld, at: Vector3, right: bool, to_next: Vector3, phase: float, is_first: bool = false) -> DreamMark:
 	var mark: DreamMark = DreamMark.new()
 	mark.name = "Mark"
 	mark._world = world
@@ -43,13 +47,13 @@ static func create(world: DreamWorld, at: Vector3, right: bool, to_next: Vector3
 	var build: DreamBuilder = DreamBuilder.new()
 	match world.scenery.theme:
 		&"bridge":
-			mark._build_fire(build)
+			mark._build_fire(build, FIRST_LEAN if is_first else LEAN)
 		&"field":
 			DreamScenery.scarecrow(build, Vector3.ZERO)
 			# The moon falls on it.
 			mark.lamp = world.scenery.lamp(mark, Vector3(0.9, 4.3, 0.9), Color(0.62, 0.74, 1.0), 0.0, 7.5)
 		_:
-			DreamScenery.tripod(build, Vector3.ZERO)
+			DreamScenery.tripod(build, Vector3.ZERO, FIRST_SIZE if is_first else DreamScenery.CAMERA_SIZE)
 			mark.lamp = world.scenery.lamp(mark, Vector3(0.1, 1.75, -0.45), Color(1.0, 0.24, 0.16), 0.0, 4.5)
 	world.show_built(build, mark)
 	if right:
@@ -65,7 +69,7 @@ func _face(way: Vector3) -> void:
 		rotation.y = atan2(-way.x, -way.z)
 
 
-func _build_fire(build: DreamBuilder) -> void:
+func _build_fire(build: DreamBuilder, leans: float) -> void:
 	build.barrel(Vector3.ZERO)
 	build.turned(Vector3.UP * 0.78, [Vector2(0.27, 0.0), Vector2(0.001, 0.01)], &"dream_fire")
 	# Holes in its foot, and the glow in them.
@@ -75,7 +79,7 @@ func _build_fire(build: DreamBuilder) -> void:
 		var at: Vector3 = out * 0.276 + Vector3.UP * (0.12 if hole % 2 == 0 else 0.17)
 		build.face(&"dream_fire", at - side, at + side, at + side + Vector3.UP * 0.05, at - side + Vector3.UP * 0.05, out,
 			PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]))
-	var lean: Vector3 = onward * LEAN
+	var lean: Vector3 = onward * leans
 	for tongue: int in 2:
 		_flames.append(_add_flame(tongue, lean))
 	for smoke: bool in [false, true]:
