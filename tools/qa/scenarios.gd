@@ -94,6 +94,19 @@ func riverside() -> void:
 ## The notice on the shop's door, cattle tag 0417: whoever stands before it reads it out.
 func _read_the_notice(ride: RiversideStory) -> void:
 	var notice: Node3D = ride.notes.notice
+	# It hangs on the leaf of the door, and the door opens by itself for whoever comes near: what is seen of it from where?
+	var door: Door = bot.level().find_children("ShopDoor", "ShopDoor", true, false)[0].get(&"door") as Door
+	var out: Vector3 = notice.global_basis.z.normalized() * (-1.0 if ride.notes.notice.global_basis.z.dot(bot.player().global_position - notice.global_position) < 0.0 else 1.0)
+	var hangs: Vector3 = notice.global_position
+	for far: float in [2.6, 2.1, 1.8, 1.5, 1.2]:
+		bot.teleport(Vector3(hangs.x, bot.player().global_position.y + 0.1, hangs.z) + out * far)
+		await bot.wait(0.4)
+		bot.look_at_point(notice.global_position)
+		await bot.wait(0.8)
+		var to_me: Vector3 = (bot.player().global_position - notice.global_position) * Vector3(1.0, 0.0, 1.0)
+		bot.log_("NOTICE from %.1f m: door open %s, prompt %s, the sheet is turned %.0f deg from me, said %s" % [
+			far, door.is_open, bot._prompt(), rad_to_deg(notice.global_basis.z.angle_to(to_me)), ride.narrator.heard.has("S3_FLYER")])
+		bot.shot("notice_%d_cm" % roundi(far * 100.0))
 	await bot.go(_world(RiversideStory.WAY_IN.slice(0, 1)) + [notice.global_position + notice.global_basis.z * 1.3], 0.5, false, Callable(), 4.0)
 	bot.look_at_point(notice.global_position)
 	await bot.wait(0.5)
@@ -105,6 +118,9 @@ func _read_the_notice(ride: RiversideStory) -> void:
 	bot.shot("notice_near")
 	await bot.tap(&"interact")
 	await bot.wait(0.3)
+	if bot.until == "notice":
+		bot.get_tree().quit()
+		await bot.wait(60.0)
 
 
 ## The tape off its shelf, to the door with it, the cashier's scene, and the bill paid at the till.
@@ -1727,7 +1743,8 @@ func _watch_him_and_arman(under: FarmUnderground) -> void:
 			bot.look_at_point(at)
 			await bot.wait(0.05)
 			bot.shot("key_%s" % (KeyShown.Step.keys()[step] as String).to_lower())
-			bot.log_("KEY his day's work on: %s, he at %s, facing %.0f deg, I at %s, the ring %.1f m off" % [farmer.day.is_on, farmer.global_position.snapped(Vector3.ONE * 0.1), rad_to_deg(farmer.rotation.y), bot._where(), at.distance_to(bot.player().global_position)])
+			bot.log_("KEY %s, goal %s, waits %.1f s, speed %.1f, day %s, he at %s, facing %.0f deg, I at %s, the ring %.1f m off" % [Zorka.State.keys()[farmer.state], (farmer.get(&"_goal") as Vector3).snapped(Vector3.ONE * 0.1), float(farmer.get(&"_patrol_until")) - float(farmer.get(&"_clock")),
+				farmer.velocity.length(), farmer.day.is_on, farmer.global_position.snapped(Vector3.ONE * 0.1), rad_to_deg(farmer.rotation.y), bot._where(), at.distance_to(bot.player().global_position)])
 		if him.was_seen and step == KeyShown.Step.DONE:
 			break
 		await bot.wait(0.25)
