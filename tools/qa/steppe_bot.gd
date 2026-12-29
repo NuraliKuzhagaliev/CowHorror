@@ -761,12 +761,45 @@ func _at_the_bikes(s: SteppeStory) -> void:
 ## From the end of the tape on: the steps in the field, the bikes, she grows, the chase.
 func after_the_tape() -> void:
 	var s: SteppeStory = await jump()
+	# Arrivals puts everybody back at the beginning of the level for some seconds.
+	await bot.wait(8.0)
 	await _at_the_bikes(s)
 	bot.teleport(bot.marker("marker_tree_evidence") + Vector3(-1.0, 0.5, -2.0))
 	s.set_state({"phase": int(SteppeStory.Phase.AFTER)})
-	await back_to_the_bikes(s)
+	if bot.until in ["phone", "phone_on"]:
+		await _with_the_phone(s)
+		if bot.until == "phone":
+			return
+	else:
+		await back_to_the_bikes(s)
 	if bot.until != "reveal":
 		await chase(s)
+
+
+## Back to the bikes with the phone out, as the game asks for it at the tree: when she comes it goes away by itself, and
+## can be taken out again afterwards.
+func _with_the_phone(s: SteppeStory) -> void:
+	await bot.wait(2.0)
+	await bot.tap_key(scenarios._key_of(&"phone"))
+	await bot.wait(0.8)
+	var light: PocketLight = bot.player().pocket_light
+	bot.log_("PHONE out: kind %s, reading %s, clock %.1f" % [light.kind, light.is_reading, PhoneMemory.time_now()])
+	bot.shot("phone_out")
+	var last_seen: Array[int] = [0]
+	await bot.go(marks(["marker_friend_path_03", "marker_slide_bottom_04", "marker_climb_up_04", "marker_slide_down_04", "marker_group_wait"]),
+		1.5, false, func() -> bool:
+			if s.phase < SteppeStory.Phase.REVEAL:
+				last_seen[0] = light.kind
+			return s.phase >= SteppeStory.Phase.REVEAL)
+	scenarios._check("the phone was out until she came", last_seen[0] == PocketLight.Kind.PHONE, "kind %s" % last_seen[0])
+	await _phase_is(s, SteppeStory.Phase.REVEAL, 90.0)
+	await bot.wait(0.8)
+	scenarios._check("the phone is away", light.kind == PocketLight.Kind.NONE, "kind %s, reading %s" % [light.kind, light.is_reading])
+	for index: int in 12:
+		bot.shot("phone_reveal")
+		await bot.wait(0.8)
+	await _phase_is(s, SteppeStory.Phase.WALK, 20.0)
+	bot.log_("PHONE afterwards: kind %s, feet locked %s, input locked %s" % [light.kind, bot.player().feet_locked, bot.player().input_locked])
 
 
 ## Does not stop with the friend: rides on past him, to the herd, before anything has happened.

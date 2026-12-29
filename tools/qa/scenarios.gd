@@ -91,6 +91,73 @@ func riverside() -> void:
 	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 30.0, "steppe level")
 
 
+## The glass door of the shop with the notice on it, straight from the menu: how long is it shut before somebody who just
+## walks in with W down (`until=walk`; `until=quiet`: and nobody is talking), who stands and reads (`until=read`), or who reaches for its handle (`until=hand`)?
+func shop_door() -> void:
+	await menu_solo()
+	await bot.wait(5.0)
+	var ride: RiversideStory = bot.story() as RiversideStory
+	ride.intro.end()
+	bot.level().call(&"cut_to_far")
+	await bot.wait(8.0)
+	for node: Node in bot.get_tree().get_nodes_in_group(&"vehicles"):
+		(node as Vehicle).release_rider(1)
+	ride.friend.dismount(Transform3D(Basis(Vector3.UP, ride.friend.rotation.y), ride.on_ground([RiversideStory.PARKING])[0]))
+	ride._shop_step = 0
+	ride._go(RiversideStory.WAY_IN.slice(0, RiversideStory.AT_DOOR_INDEX + 1), RiversideStory.IN_SPEED, RiversideStory.Phase.SHOPPING)
+	# The longest talk of the way here, still being said when one stands at the door.
+	ride.talk.play(ChapterOneTalks.MONEY + ChapterOneTalks.DOG + ChapterOneTalks.MONEY, ride.friend.global_position)
+	var door: Door = bot.level().find_children("ShopDoor", "ShopDoor", true, false)[0].get(&"door") as Door
+	var notice: Node3D = ride.notes.notice
+	var out: Vector3 = notice.global_basis.z.normalized()
+	var hangs: Vector3 = notice.global_position
+	bot.teleport(Vector3(hangs.x, bot.player().global_position.y + 0.1, hangs.z) + out * 5.0)
+	await bot.wait(0.5)
+	bot.log_("SHOP he is %s, door open %s, my floor %.1f" % [RiversideKit.to_model(ride.friend.global_position), door.is_open, bot.player().global_position.y])
+	await bot.wait_for(func() -> bool: return door.is_open, 40.0, "he goes in")
+	await bot.wait_for(func() -> bool: return not door.is_open, 20.0, "it falls shut behind him")
+	if bot.until == "quiet":
+		await bot.wait_for(ride.talk.is_over, 30.0, "nobody talks")
+	else:
+		ride.talk.play(ChapterOneTalks.MONEY + ChapterOneTalks.DOG + ChapterOneTalks.MONEY, ride.friend.global_position)
+	bot.look_at_point(hangs)
+	bot.shot("before")
+	bot.key(&"move_forward", true)
+	var near_at: int = -1
+	var opened_at: int = -1
+	var from: int = Time.get_ticks_msec()
+	var pressed: bool = false
+	while Time.get_ticks_msec() - from < 15000 and opened_at < 0:
+		await bot.get_tree().physics_frame
+		var gap: float = ((bot.player().global_position - hangs) * Vector3(1.0, 0.0, 1.0)).length()
+		if near_at < 0 and gap < 1.5:
+			near_at = Time.get_ticks_msec()
+			bot.shot("near")
+			if not bot.until in ["walk", "quiet"]:
+				bot.key(&"move_forward", false)
+		if near_at > 0 and bot.until == "hand" and not pressed and Time.get_ticks_msec() - near_at > 700:
+			pressed = true
+			for height: float in [0.0, 0.1, -0.1, 0.2, -0.3]:
+				bot.look_at_point(door.to_global(Vector3(0.8, 1.05 + height, 0.0)))
+				await bot.wait(0.1)
+				if bot._prompt() == "PROMPT_OPEN":
+					break
+			bot.log_("SHOP the hand at the door: prompt %s, open %s" % [bot._prompt(), door.is_open])
+			bot.shot("hand")
+			near_at = Time.get_ticks_msec()
+			bot.tap(&"interact")
+		if near_at > 0 and door.is_open:
+			opened_at = Time.get_ticks_msec()
+	bot.log_("SHOP %s: open %.2f s after %s, waits left %.1f, notice said %s" % [bot.until, (opened_at - near_at) / 1000.0, "E" if pressed else "coming near", float(ride.get(&"_door_waits")), ride.narrator.heard.has("S3_FLYER")])
+	_check("it opens", opened_at > 0)
+	bot.shot("open")
+	bot.key(&"move_forward", true)
+	await bot.wait(2.5)
+	bot.release_all()
+	bot.log_("SHOP inside: %s, heard %s" % [ride.shop.is_inside(bot.player().global_position), ride.narrator.heard])
+	_check("gets in", ride.shop.is_inside(bot.player().global_position), "%s" % RiversideKit.to_model(bot.player().global_position))
+
+
 ## The notice on the shop's door, cattle tag 0417: whoever stands before it reads it out.
 func _read_the_notice(ride: RiversideStory) -> void:
 	var notice: Node3D = ride.notes.notice
@@ -217,6 +284,12 @@ func _over_the_bridge(ride: RiversideStory, from: int = 1) -> void:
 	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(0, 1)), 0.3)
 	bot.log_("at the gap, pushing: %s" % bot.player().is_pushing())
 	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(1, 2)), 0.6)
+	(bot.level().get(&"collapse") as BridgeCollapse).way_back_gone.connect(func() -> void:
+		var me: Vector3 = bot.player().global_position
+		bot.log_("BRIDGE goes now: I at %s, in sight %s, he at %s" % [RiversideKit.to_model(me).snapped(Vector3.ONE * 0.1), (bot.level().get(&"collapse") as BridgeCollapse).is_seen_from(me), RiversideKit.to_model(ride.friend.global_position).snapped(Vector3.ONE * 0.1)])
+		await bot.wait(1.5)
+		bot.shot("goes_now")
+		bot.log_("BRIDGE 1.5 s later: feet locked %s, looks to %.0f degrees" % [bot.player().feet_locked, rad_to_deg(bot.player().rotation.y)]))
 	# On the far part he turns round for his friend, as people do; `until=ahead` runs on without looking.
 	var turns_at: int = RiversideStory.ROUTE_OVER.size() if bot.until == "ahead" else 10
 	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2, turns_at)), 1.2, bot.until == "ahead")
@@ -1100,7 +1173,7 @@ func net_bridge_apart() -> void:
 	_check("the steppe comes", await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe level"))
 
 
-## Two copies under the last card: the host leaves first. The guest keeps the card, closes it, stands in the menu, and
+## Two copies under the last card: the host leaves first (`until=continue`: then the guest goes on with their own save). The guest keeps the card, closes it, stands in the menu, and
 ## plays a game of their own; the save they had before is the same file as before (a profile of its own: APPDATA).
 func net_end() -> void:
 	await _lobby()
@@ -1132,13 +1205,22 @@ func net_end() -> void:
 	_check("the mouse is free", Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "mouse %d" % Input.mouse_mode)
 	var buttons: Array = bot.main.find_children("*", "Button", true, false).filter(func(one: Node) -> bool: return (one as Button).is_visible_in_tree()).map(
 		func(one: Node) -> String: return (one as Button).text)
-	_check("only the card's button", buttons == ["END_TO_MENU"], "%s" % [buttons])
-	await bot.click("END_TO_MENU")
+	bot.log_("END buttons in the tree (the card covers the rest): %s" % [buttons])
+	# Keys that open or work a menu elsewhere must not take the card or the mouse away.
+	for code: Key in [KEY_ESCAPE, KEY_TAB, KEY_ENTER, KEY_SPACE, KEY_E] as Array[Key]:
+		await bot.tap_key(code)
+		await bot.wait(0.4)
+		var focus: Control = bot.get_viewport().gui_get_focus_owner()
+		_check("%s under the card" % OS.get_keycode_string(code), Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and ChapterDirector.current.is_last_card_up(),
+			"mouse %d, card %s, focus %s" % [Input.mouse_mode, ChapterDirector.current.is_last_card_up(), (focus as Button).text if focus is Button else str(focus)])
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if ChapterDirector.current.is_last_card_up():
+		await bot.click("END_TO_MENU")
 	await bot.wait(2.0)
 	bot.shot("menu")
 	_state("after the card")
 	_check("my save is untouched", _save_now() == before, _save_now())
-	await bot.click("MENU_SOLO")
+	await bot.click("MENU_CONTINUE" if bot.until == "continue" else "MENU_SOLO")
 	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory, 60.0, "my own game")
 	await bot.wait(8.0)
 	bot.shot("my_own_game")
@@ -1483,6 +1565,10 @@ func _the_wheel(pickup: FarmPickup) -> void:
 	await _farm_step(FarmsteadRules.Step.JACK_UP)
 	await _farm_fetch("wrench")
 	await _farm_step(FarmsteadRules.Step.NUTS)
+	if bot.until == "wheel":
+		# The bot does not get round the leaf of the garage's back door, a player does; here only the work counts.
+		bot.teleport(_stand_by((bot.level().parts["pickup_wheel"] as WorldItem).global_position) + Vector3(1.0, 0.3, 0.0))
+		await bot.wait(0.5)
 	await _farm_fetch("pickup_wheel")
 	# The doors opened on the way out stand in the straight line back, and the bot does not walk round a leaf.
 	bot.teleport(Vector3(91.5, 0.3, -67.6))
