@@ -1280,7 +1280,11 @@ func _farm_step(step: int) -> void:
 	var at: Vector3 = pickup.vehicle.global_transform * (FarmPickup.POINTS[step] as Vector3)
 	var out: Vector3 = (at - pickup.vehicle.global_position) * Vector3(1.0, 0.0, 1.0)
 	var side: Vector3 = pickup.vehicle.global_basis.z * -1.0 if absf((FarmPickup.POINTS[step] as Vector3).z) > 2.0 else pickup.vehicle.global_basis.x * signf((FarmPickup.POINTS[step] as Vector3).x)
+	# From 1.1 m straight before the jack the hold is lost on the way down to the knees (a fault of the game, 2026-12-29).
 	await _farm_go(Vector3(at.x, 0.1, at.z) + side * 1.1, 0.5)
+	if step in FarmsteadRules.WHEEL_STEPS:
+		bot.teleport(Vector3(at.x, 0.15, at.z) + side * 0.8)
+		await bot.wait(0.3)
 	await _farm_use("step %d (out %.1f)" % [step, out.length()], at, func() -> bool: return pickup.done.has(step), FarmsteadRules.HOLD_SECONDS[step as FarmsteadRules.Step] + 3.0)
 
 
@@ -1331,14 +1335,14 @@ func farm() -> void:
 
 func _the_wheel(pickup: FarmPickup) -> void:
 	await _farm_fetch("pickup_jack")
-	if bot.until == "wheel":
+	if bot.until == "wheel" and bot.save_from != "short":
 		await _the_jack_from_near(pickup)
 	await _farm_step(FarmsteadRules.Step.JACK_UP)
 	await _farm_fetch("wrench")
 	await _farm_step(FarmsteadRules.Step.NUTS)
 	await _farm_fetch("pickup_wheel")
 	# The doors opened on the way out stand in the straight line back, and the bot does not walk round a leaf.
-	bot.teleport(Vector3(84.0, 0.3, -60.0))
+	bot.teleport(Vector3(91.5, 0.3, -67.6))
 	await _farm_step(FarmsteadRules.Step.WHEEL_ON)
 	await _farm_step(FarmsteadRules.Step.JACK_DOWN)
 	bot.log_("parts in: %d, checkpoint %s" % [pickup.parts(), CheckpointService.current.last.get("checkpoint_id", "")])
@@ -1723,7 +1727,7 @@ func _watch_him_and_arman(under: FarmUnderground) -> void:
 			bot.look_at_point(at)
 			await bot.wait(0.05)
 			bot.shot("key_%s" % (KeyShown.Step.keys()[step] as String).to_lower())
-			bot.log_("KEY he at %s, facing %.0f deg, I at %s, the ring %.1f m off" % [farmer.global_position.snapped(Vector3.ONE * 0.1), rad_to_deg(farmer.rotation.y), bot._where(), at.distance_to(bot.player().global_position)])
+			bot.log_("KEY his day's work on: %s, he at %s, facing %.0f deg, I at %s, the ring %.1f m off" % [farmer.day.is_on, farmer.global_position.snapped(Vector3.ONE * 0.1), rad_to_deg(farmer.rotation.y), bot._where(), at.distance_to(bot.player().global_position)])
 		if him.was_seen and step == KeyShown.Step.DONE:
 			break
 		await bot.wait(0.25)
@@ -1889,7 +1893,11 @@ func _end_as_released() -> void:
 
 ## Black, the lantern and the tune; then the last card, the numbers and the main menu.
 func _the_end(story: FarmsteadStory) -> void:
-	await bot.wait_for(func() -> bool: return story.phase == FarmsteadStory.Phase.DONE, 30.0, "DONE")
+	if bot.multiplayer.is_server():
+		await bot.wait_for(func() -> bool: return story.phase == FarmsteadStory.Phase.DONE, 30.0, "DONE")
+	else:
+		# The phase is the host's; a guest sees the black come.
+		await bot.wait_for(func() -> bool: return CutscenePlayer.is_any_running(), 120.0, "the dark at the end")
 	var began: int = Time.get_ticks_msec()
 	while CutscenePlayer.is_any_running() and Time.get_ticks_msec() - began < 60000:
 		bot.shot("dark_lantern")
@@ -2765,7 +2773,9 @@ func net_farm_freed() -> void:
 		var door: Door = level.get(&"farm").get_node("BarnCage%d" % (cage + 1)) as Door
 		bot.teleport(door.global_position + Vector3(0.5, 0.3, 1.3))
 		await bot.wait(0.4)
-		await _farm_use("unbolt", door.global_position + Vector3(0.5, 1.1, 0.26), func() -> bool: return not cages.is_held(peer), 6.0)
+		await _farm_use("unbolt", door.global_position + Vector3(0.5, 1.1, 0.26), func() -> bool: return door.is_open, 6.0)
+		for sleeper: int in cages.dreams.sleepers():
+			await _shake(cages, sleeper, cage)
 	await bot.wait_for(func() -> bool: return not cages.is_held(peer), 20.0, "let out")
 	bot.log_("out: dead=%s locked=%s spot=%s vehicle=%s" % [caught.is_dead, caught.input_locked, caught.hiding.spot, caught.vehicle])
 	if is_host:
