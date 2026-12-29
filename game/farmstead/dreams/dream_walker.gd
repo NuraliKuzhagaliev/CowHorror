@@ -11,6 +11,9 @@ const ACCELERATION: float = 11.0
 const STRIDE: float = 1.5
 const SLIDE: float = 4.5
 const BOB: float = 0.03
+## What is left of the lean of the view for whoever has switched the shaking of the camera off (Settings.camera_shake 0): a
+## hint of why the feet slide, two degrees instead of thirty.
+const LEAN_WHEN_STILL: float = 0.07
 
 ## Set while the friends walk ahead: one follows slowly and cannot run.
 var slow: bool = true
@@ -18,7 +21,8 @@ var frozen: bool = false
 var surface: StringName = &"concrete"
 var camera: Camera3D
 
-## The lean of the world: about this level axis by this angle (radians).
+## The lean of the world: about this level axis by this angle (radians). The feet slide by it, the view leans as far as the
+## setting of the camera shake lets it.
 var tilt_axis: Vector3 = Vector3.RIGHT
 var tilt: float = 0.0
 ## The slow lean of the horizon (DreamHorizon): the view only, no foot slides.
@@ -90,7 +94,7 @@ func _process(delta: float) -> void:
 			look(stick * Player.GAMEPAD_LOOK_PIXELS_PER_SECOND * delta)
 	_trauma = maxf(_trauma - delta * 1.3, 0.0)
 	var strength: float = _trauma * _trauma * Settings.camera_shake
-	var lean: Basis = Basis(tilt_axis, tilt)
+	var lean: Basis = Basis(tilt_axis, tilt * lerpf(LEAN_WHEN_STILL, 1.0, clampf(Settings.camera_shake, 0.0, 1.0)))
 	var feet: Vector3 = get_global_transform_interpolated().origin
 	var bob: float = absf(sin(_walked / STRIDE * PI)) * BOB
 	var look_at: Basis = Basis.from_euler(Vector3(_pitch, global_rotation.y, 0.0))

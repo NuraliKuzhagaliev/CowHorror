@@ -91,10 +91,18 @@ func _go_out() -> void:
 	_let_go()
 
 
-## Stalk by stalk, just higher than the eyes. `is_free` says where none stands (a place of the dream -> bool).
-static func dense(build: DreamBuilder, node: Node3D, rng: RandomNumberGenerator, is_free: Callable) -> void:
+## Soil, and stalk by stalk, just higher than the eyes. `is_free` says where none stands (a place of the dream -> bool).
+static func dense(piece: DreamPiece, is_free: Callable) -> void:
+	const ROWS: int = 30
+	const AT_ONCE: int = 5
+	piece.then(func() -> void: piece.build.box(Vector3(-8.0, -0.3, -8.0), Vector3(8.0, 0.0, 8.0), &"mat_field_soil", 3.0))
+	for row: int in range(0, ROWS, AT_ONCE):
+		piece.then(_rows.bind(piece.build, piece.node, piece.rng, is_free, row, row + AT_ONCE))
+
+
+static func _rows(build: DreamBuilder, node: Node3D, rng: RandomNumberGenerator, is_free: Callable, first: int, end: int) -> void:
 	const HALF: float = DreamScenery.PIECE / 2.0
-	for row: int in 30:
+	for row: int in range(first, end):
 		var z: float = -HALF + 0.27 + row * 0.53
 		var x: float = -HALF + rng.randf_range(0.0, 0.4)
 		while x < HALF:
@@ -105,7 +113,5 @@ static func dense(build: DreamBuilder, node: Node3D, rng: RandomNumberGenerator,
 
 
 ## The patch in the fields (`is_swallowed` false), or the corn on all sides.
-static func build_piece(build: DreamBuilder, scenery: DreamScenery, node: Node3D, rng: RandomNumberGenerator) -> DreamGround:
-	build.box(Vector3(-8.0, -0.3, -8.0), Vector3(8.0, 0.0, 8.0), &"mat_field_soil", 3.0)
-	dense(build, node, rng, func(at: Vector3) -> bool: return scenery.is_swallowed and DreamWay.flat(at - scenery.clearing).length() < CLEARING)
-	return DreamGround.whole()
+static func plan_piece(piece: DreamPiece, scenery: DreamScenery) -> void:
+	dense(piece, func(at: Vector3) -> bool: return scenery.is_swallowed and DreamWay.flat(at - scenery.clearing).length() < CLEARING)

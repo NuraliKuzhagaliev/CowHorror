@@ -30,6 +30,8 @@ const EYES: Dictionary[StringName, String] = {&"mat_graffiti_a": "eyes_a", &"mat
 const SHINING: Dictionary[StringName, float] = {&"lamp_bulb": 1.5, &"lamp_tube": 1.35, &"lamp_shade_in": 0.55}
 const RECORDING: Color = Color(1.0, 0.08, 0.05)
 const LENS: Color = Color(0.25, 0.35, 0.5)
+## The bones of the one behind: long in the ground.
+const OLD_BONE: Color = Color(0.66, 0.6, 0.5)
 const CORD: Color = Color(0.045, 0.04, 0.036)
 
 static var _materials: Dictionary[StringName, Material] = {}
@@ -72,6 +74,8 @@ static func _read() -> void:
 		if part == "cloth":
 			skin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 			skin.alpha_scissor_threshold = 0.5
+		elif part == "bone":
+			skin.albedo_color = OLD_BONE
 		_materials[StringName("creature_" + part)] = skin
 	_materials[&"dream_fire"] = _glowing(FIRE, 3.0)
 	_materials[&"dream_recording"] = _glowing(RECORDING, 3.0)

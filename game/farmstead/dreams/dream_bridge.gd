@@ -21,17 +21,30 @@ func is_long(_at: Vector3) -> bool:
 	return true
 
 
-func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: RandomNumberGenerator) -> DreamGround:
-	var far: int = maxi(absi(piece.x), absi(piece.y))
-	var floor_of: StringName = &"mat_ug_mudfloor" if posmod(piece.x + piece.y, 3) != 0 else &"mat_l3_asphalt"
-	var ground: DreamGround = DreamGround.whole()
-	var is_trap: bool = is_trap_piece(piece)
+func plan_piece(piece: DreamPiece) -> void:
+	var floor_of: StringName = &"mat_ug_mudfloor" if posmod(piece.place.x + piece.place.y, 3) != 0 else &"mat_l3_asphalt"
+	var is_trap: bool = is_trap_piece(piece.place)
 	if is_trap:
-		DreamTrapStairs.build_piece(build, self, node, piece, floor_of)
-		ground = DreamGround.with_well(DreamTrapStairs.OPENING)
+		DreamTrapStairs.plan_piece(piece, self, floor_of)
+		piece.ground = DreamGround.with_well(DreamTrapStairs.OPENING)
 	else:
-		ground = DreamGround.lay(build, self, piece, floor_of, &"pit_mat_bridge_old_concrete", 3.0)
-	if far < GAPS_FROM or roll(piece.x, piece.y, 9) >= 18:
+		DreamGround.plan(piece, self, floor_of, &"pit_mat_bridge_old_concrete", 3.0)
+	piece.then(_deck.bind(piece))
+	if in_intro(piece.node.position.x, piece.node.position.z, 6.0):
+		return
+	piece.then(func() -> void:
+		var rng: RandomNumberGenerator = piece.rng
+		for index: int in rng.randi_range(1, 4):
+			var at: Vector3 = Vector3(rng.randf_range(-6.0, 6.0), 0.0, rng.randf_range(-6.0, 6.0))
+			if not (is_trap and absf(at.x) < 4.5 and at.z > -6.0):
+				_thing(piece.build, piece.node, at, rng))
+
+
+## Overhead, and what bears it.
+func _deck(piece: DreamPiece) -> void:
+	var build: DreamBuilder = piece.build
+	var node: Node3D = piece.node
+	if maxi(absi(piece.place.x), absi(piece.place.y)) < GAPS_FROM or roll(piece.place.x, piece.place.y, 9) >= 18:
 		build.box(Vector3(-8.0, DECK, -8.0), Vector3(8.0, 7.4, 8.0), CONCRETE, 4.0, false)
 		for z: float in [-4.0, 4.0]:
 			build.box(Vector3(-8.0, BEAM, z - 0.5), Vector3(8.0, DECK, z + 0.5), CONCRETE, 2.0, false)
@@ -40,13 +53,6 @@ func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: Random
 			# One at the edge hangs over the hole; in the middle of it there is none.
 			if has_floor(node, Vector3(x, 0.0, z), -1.2):
 				_pillar(build, node.position, x, z)
-	if in_intro(node.position.x, node.position.z, 6.0):
-		return ground
-	for index: int in rng.randi_range(1, 4):
-		var at: Vector3 = Vector3(rng.randf_range(-6.0, 6.0), 0.0, rng.randf_range(-6.0, 6.0))
-		if not (is_trap and absf(at.x) < 4.5 and at.z > -6.0):
-			_thing(build, node, at, rng)
-	return ground
 
 
 func _pillar(build: DreamBuilder, at: Vector3, x: float, z: float) -> void:

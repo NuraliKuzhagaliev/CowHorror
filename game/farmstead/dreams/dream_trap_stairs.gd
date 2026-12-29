@@ -114,7 +114,18 @@ func _vanish_when_near(thing: Node3D, storey: int, feet: float) -> void:
 # ---- the well --------------------------------------------------------------------------------------------------
 
 ## The piece of the world with the well in it: a hole in the floor, a small house over it, storeys below. Open to +Z.
-static func build_piece(build: DreamBuilder, scenery: DreamScenery, node: Node3D, piece: Vector2i, floor_of: StringName) -> void:
+static func plan_piece(piece: DreamPiece, scenery: DreamScenery, floor_of: StringName) -> void:
+	piece.then(func() -> void:
+		_build_top(piece.build, scenery, piece.node, floor_of)
+		var well: Node3D = Node3D.new()
+		well.name = "Well"
+		piece.node.add_child(well)
+		scenery.wells[piece.place] = well)
+	for index: int in STOREYS:
+		piece.then(func() -> void: _add_storey(scenery.wells[piece.place], scenery, index))
+
+
+static func _build_top(build: DreamBuilder, scenery: DreamScenery, node: Node3D, floor_of: StringName) -> void:
 	const WALL: StringName = &"mat_bridge_old_concrete"
 	for slab: Array in [[Vector3(-8.0, -0.3, -8.0), Vector3(8.0, 0.0, -3.1)], [Vector3(-8.0, -0.3, 2.9), Vector3(8.0, 0.0, 8.0)], [Vector3(-8.0, -0.3, -3.1), Vector3(-1.5, 0.0, 2.9)], [Vector3(1.5, -0.3, -3.1), Vector3(8.0, 0.0, 2.9)]]:
 		build.box(slab[0], slab[1], floor_of, 3.0)
@@ -127,21 +138,19 @@ static func build_piece(build: DreamBuilder, scenery: DreamScenery, node: Node3D
 	build.box(Vector3(0.1, 0.0, 1.6), Vector3(1.4, 2.6, 1.75), WALL, 3.0)
 	build.bulb(Vector3(-0.7, 2.6, 2.5), 0.14)
 	scenery.lamp(node, Vector3(-0.7, 2.15, 2.5), LAMP, 0.8, 6.0)
-	var well: Node3D = Node3D.new()
-	well.name = "Well"
-	node.add_child(well)
-	scenery.wells[piece] = well
-	for index: int in STOREYS:
-		var storey: Node3D = Node3D.new()
-		storey.position.y = -STOREY * index
-		well.add_child(storey)
-		var parts: DreamBuilder = DreamBuilder.new()
-		_build_storey(parts)
-		# All storeys rot alike, or one would see the lift.
-		parts.commit(storey, DreamKit.materials()).add_to_group(DreamWorld.ROTS_ALIKE)
-		for at: Vector3 in [Vector3(-0.7, 2.3, 2.3), Vector3(0.0, 0.85, -2.5)]:
-			if index > 0 or at.z < 0.0:
-				scenery.lamp(storey, at, LAMP, 0.55, 4.2)
+
+
+static func _add_storey(well: Node3D, scenery: DreamScenery, index: int) -> void:
+	var storey: Node3D = Node3D.new()
+	storey.position.y = -STOREY * index
+	well.add_child(storey)
+	var parts: DreamBuilder = DreamBuilder.new()
+	_build_storey(parts)
+	# All storeys rot alike, or one would see the lift.
+	parts.commit(storey, DreamKit.materials()).add_to_group(DreamWorld.ROTS_ALIKE)
+	for at: Vector3 in [Vector3(-0.7, 2.3, 2.3), Vector3(0.0, 0.85, -2.5)]:
+		if index > 0 or at.z < 0.0:
+			scenery.lamp(storey, at, LAMP, 0.55, 4.2)
 
 
 ## The landing (y 0, at +Z), a flight down on the left, the landing at -1.5 (at -Z), a flight down on the right to the next one.

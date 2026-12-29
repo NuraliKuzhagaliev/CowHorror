@@ -205,7 +205,7 @@ func _add_mark(at: Vector3, is_right: bool, to_next: Vector3, phase: float) -> v
 		if old.position.distance_to(at) < 3.0:
 			_spent.erase(old)
 			old.queue_free()
-	var mark: DreamMark = DreamMark.create(world, at, is_right, to_next, phase)
+	var mark: DreamMark = DreamMark.create(world, at, is_right, to_next, phase, right_marks + false_marks == 0)
 	add_child(mark)
 	marks.append(mark)
 

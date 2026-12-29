@@ -18,9 +18,11 @@ signal fell
 ## Something of the world is heard: a name of DreamEars.NOISES, where.
 signal sound(what: StringName, at: Vector3)
 
-## Pieces kept round the sleeper. Far ones are made one in so many ticks: a piece costs several milliseconds.
+## Pieces kept round the sleeper. Far ones are begun so many ticks apart, and made for so many microseconds a tick: a whole
+## piece costs 5 to 20 milliseconds.
 const REACH: int = 3
 const BUILD_EVERY: int = 3
+const BUILD_FOR: int = 1500
 const NEAR_LAMPS: float = 26.0
 const FALL_DEPTH: float = -14.0
 ## The rot is looked after so often (seconds). What the sleeper looks at, or stands on, rots no faster than this (per second);
@@ -60,6 +62,8 @@ var _end: Node3D
 ## Pieces that stand, but are to be another thing now.
 var _stale: Dictionary[Vector2i, bool] = {}
 var _builds_in: int = 0
+## The piece in work (null: none).
+var _work: DreamPiece
 
 
 static func create(theme: StringName, seed_value: int) -> DreamWorld:
@@ -70,6 +74,7 @@ static func create(theme: StringName, seed_value: int) -> DreamWorld:
 
 
 func _exit_tree() -> void:
+	_leave_work()
 	DreamKit.light_lamps(1.0)
 
 
@@ -157,17 +162,40 @@ func _spread_rot(delta: float) -> void:
 	_rot_for = 0.0
 
 
-func _build(piece: Vector2i) -> void:
-	var node: Node3D = Node3D.new()
-	node.name = "Piece_%d_%d" % [piece.x, piece.y]
-	node.position = Vector3(piece.x, 0.0, piece.y) * DreamScenery.PIECE
-	add_child(node)
-	_pieces[piece] = node
-	var build: DreamBuilder = DreamBuilder.new(node.position)
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = scenery.number(piece.x, piece.y, 77)
-	_grounds[piece] = scenery.build_piece(build, node, piece, rng)
-	show_built(build, node)
+## A whole piece at once.
+func _build(place: Vector2i) -> void:
+	_put(_begin(place))
+
+
+## A piece of which nothing is made yet.
+func _begin(place: Vector2i) -> DreamPiece:
+	var piece: DreamPiece = DreamPiece.create(place)
+	add_child(piece.node)
+	piece.rng.seed = scenery.number(place.x, place.y, 77)
+	scenery.plan_piece(piece)
+	piece.then(func() -> void: show_built(piece.build, piece.node))
+	return piece
+
+
+## What is still to be made of it, at once; from now on it is there, in the place of an older one.
+func _put(piece: DreamPiece) -> void:
+	var place: Vector2i = piece.place
+	if _pieces.has(place):
+		_pieces[place].queue_free()
+		# What is there no more must not hold the feet, nor be in the way of the new one.
+		for body: Node in _pieces[place].find_children("*", "StaticBody3D", true, false):
+			(body as StaticBody3D).collision_layer = 0
+		_pieces[place].visible = false
+	_stale.erase(place)
+	piece.finish()
+	_pieces[place] = piece.node
+	_grounds[place] = piece.ground
+
+
+func _leave_work() -> void:
+	if _work != null:
+		_work.drop()
+		_work = null
 
 
 func _physics_process(delta: float) -> void:
@@ -175,10 +203,7 @@ func _physics_process(delta: float) -> void:
 	if walker == null:
 		return
 	var at: Vector3 = walker.position
-	_builds_in -= 1
-	if _builds_in <= 0 or _lacks_near(piece_of(at)):
-		_builds_in = BUILD_EVERY
-		_follow(piece_of(at))
+	_go_on_building(piece_of(at))
 	_look_in -= delta
 	if _look_in <= 0.0:
 		_look_in = 0.5
@@ -192,6 +217,19 @@ func _physics_process(delta: float) -> void:
 	_spread_rot(delta)
 
 
+func _go_on_building(here: Vector2i) -> void:
+	_builds_in -= 1
+	if _lacks_near(here):
+		_follow(here, true)
+	elif _work != null:
+		if _work.work(BUILD_FOR):
+			_put(_work)
+			_work = null
+	elif _builds_in <= 0:
+		_builds_in = BUILD_EVERY
+		_follow(here, false)
+
+
 ## Something beside the sleeper is not made yet: that cannot wait.
 func _lacks_near(here: Vector2i) -> bool:
 	for z: int in range(-1, 2):
@@ -202,8 +240,8 @@ func _lacks_near(here: Vector2i) -> bool:
 	return false
 
 
-## One new piece at a time, the nearest first; those left far behind go.
-func _follow(here: Vector2i) -> void:
+## One new piece at a time, the nearest first, begun or made `at_once`; those left far behind go.
+func _follow(here: Vector2i, at_once: bool = true) -> void:
 	if _end != null:
 		_end.position = Vector3(here.x, 0.0, here.y) * DreamScenery.PIECE
 	var nearest: Vector2i = Vector2i.MAX
@@ -217,7 +255,11 @@ func _follow(here: Vector2i) -> void:
 				best = gap
 				nearest = piece
 	if best < 1 << 30:
-		_make_anew(nearest)
+		if at_once:
+			_make_anew(nearest)
+		else:
+			_leave_work()
+			_work = _begin(nearest)
 	for piece: Vector2i in _pieces.keys():
 		if maxi(absi(piece.x - here.x), absi(piece.y - here.y)) > REACH + 1:
 			_pieces[piece].queue_free()
@@ -226,19 +268,18 @@ func _follow(here: Vector2i) -> void:
 			_stale.erase(piece)
 
 
-func _make_anew(piece: Vector2i) -> void:
-	if _pieces.has(piece):
-		_pieces[piece].queue_free()
-		# What is there no more must not hold the feet, nor be in the way of the new one.
-		for body: Node in _pieces[piece].find_children("*", "StaticBody3D", true, false):
-			(body as StaticBody3D).collision_layer = 0
-		_pieces[piece].visible = false
-	_stale.erase(piece)
-	_build(piece)
+func _make_anew(place: Vector2i) -> void:
+	if _work != null and _work.place == place:
+		_put(_work)
+		_work = null
+	else:
+		_build(place)
 
 
 ## The world has become another one (a trap, or out of it): at once round the sleeper, then outwards.
 func renew() -> void:
+	# What is half made belongs to the world as it was.
+	_leave_work()
 	for piece: Vector2i in _pieces:
 		_stale[piece] = true
 	# The start of the dream stands in no piece.
@@ -252,6 +293,7 @@ func renew() -> void:
 
 ## The pieces round a place are to be made anew.
 func renew_near(at: Vector3) -> void:
+	_leave_work()
 	for x: float in [-6.0, 6.0]:
 		for z: float in [-6.0, 6.0]:
 			var piece: Vector2i = piece_of(at + Vector3(x, 0.0, z))
