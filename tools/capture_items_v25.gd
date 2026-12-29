@@ -168,6 +168,7 @@ func looker() -> void:
 
 ## The whole way alone, with the real scene: into the folder, his last recording, and what comes after it, once.
 func tape() -> void:
+	CutscenePlayer.enabled = true
 	var player: Player = _spawn(1, 0, _by_the_tree(), 0.6)
 	await _wait(0.6)
 	_story.phase = SteppeStory.Phase.SEARCH
@@ -183,8 +184,8 @@ func tape() -> void:
 		if _story.phase != SteppeStory.Phase.GATHER:
 			break
 		await _wait(0.25)
-	await _wait(0.1)
 	await _shot("tape_1_grows")
+	print("while it plays: playing ", _story.circle.is_playing, " may leave ", _story.circle.host_leave(1), " keys taken ", player.keys_go_elsewhere())
 	await _wait(2.5)
 	await _shot("tape_2_runs")
 	var seen: Array[String] = []
