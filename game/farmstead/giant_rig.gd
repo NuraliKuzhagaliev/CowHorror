@@ -18,6 +18,8 @@ const STOOP_RATE: float = 2.6
 const CRAWL_RATE: float = 3.2
 const HAT: float = 0.2
 const LANTERN_DROP: float = 0.26
+## Set down it stands beside his hand: so far outwards and ahead of it, its middle so high.
+const LANTERN_DOWN: Vector3 = Vector3(0.3, 0.17, -0.12)
 ## The lantern's light; held up to a face it shines brighter.
 const LIGHT: float = 2.0
 ## How far it reaches (metres), hanging and held up.
@@ -56,6 +58,8 @@ var effort: float = 0.0
 var lantern: Node3D
 ## He goes on hands and knees.
 var on_all_fours: bool = false
+## Down there he has set his lantern on the ground; else he goes without a light (the holes).
+var sets_light_down: bool = false
 
 var _model: Node3D
 ## Part of his body -> its own mesh, while he wears the thin one.
@@ -91,6 +95,7 @@ func drive(delta: float, speed: float, clearance: float) -> void:
 	stride.sit = sit
 	stride.bow = bow
 	stride.crawl = move_toward(stride.crawl, 1.0 if on_all_fours else 0.0, CRAWL_RATE * delta)
+	stride.peer = move_toward(stride.peer, 1.0 if sets_light_down else 0.0, CRAWL_RATE * delta)
 	stride.carry = carry
 	stride.reach = reach
 	stride.one_hand = one_hand
@@ -216,7 +221,7 @@ func _process(_delta: float) -> void:
 	if lantern == null or stride == null:
 		return
 	# In the holes he goes without a light.
-	lantern.visible = stride.crawl < 0.5
+	lantern.visible = stride.crawl < 0.5 or sets_light_down
 	# It hangs from the hand and swings with the steps.
 	var beat: float = TAU * stride.phase
 	var swing: float = clampf(stride.speed / 3.0, 0.0, 1.0) * 0.4
@@ -227,6 +232,10 @@ func _process(_delta: float) -> void:
 	light.omni_range = lerpf(LIGHT_REACH.x, LIGHT_REACH.y, stride.show_light)
 	var hang: Basis = Basis(Vector3.RIGHT, sin(beat * 2.0) * swing) * Basis(Vector3.BACK, cos(beat) * swing * 0.6)
 	lantern.transform = Transform3D(hang, hand(GiantStride.RIGHT) + hang * Vector3.DOWN * LANTERN_DROP)
+	if sets_light_down and stride.crawl > 0.0:
+		var palm: Vector3 = hand(GiantStride.RIGHT)
+		var ground: Vector3 = Vector3(palm.x + LANTERN_DOWN.x, LANTERN_DOWN.y, palm.z + LANTERN_DOWN.z)
+		lantern.transform = lantern.transform.interpolate_with(Transform3D(Basis.IDENTITY, ground), stride.crawl)
 
 
 ## The glass is as bright as its flame.

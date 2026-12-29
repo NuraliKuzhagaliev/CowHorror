@@ -16,6 +16,8 @@ const RISE_SEEN: float = 4.0
 const RISE_CHASED: float = 3.0
 const FALL: float = 2.0
 const DISPATCH_EVERY: float = 20.0
+## A hunt of a monster with a day of its own lasts at least so long, however tense its prey was before.
+const SHORTEST_HUNT: float = 12.0
 const QUIET_MENACE: float = 20.0
 const SCARE_EVERY: float = 45.0
 const IGNORED_FULL_SECONDS: float = 60.0
@@ -241,9 +243,9 @@ func _rise_from(monster: Zorka, player: Player, peer: int) -> float:
 		return 0.0
 	if monster.selector.current == peer and monster.state in CHASING:
 		return RISE_CHASED
-	if player.global_position.distance_to(monster.global_position) <= CLOSE_RANGE or monster.sees(peer):
-		return RISE_SEEN
-	return 0.0
+	# Who has a day of their own is near somebody all the time: only their eyes press, not a wall they work behind.
+	var is_near: bool = not monster.keeps_own_day() and player.global_position.distance_to(monster.global_position) <= CLOSE_RANGE
+	return RISE_SEEN if is_near or monster.sees(peer) else 0.0
 
 
 ## A chase that peaked or dragged on ends: the monster that hunts goes backstage for a pause.
@@ -259,11 +261,19 @@ func _apply_peak_rule(delta: float) -> void:
 		_chase_by[id] = _chase_by.get(id, 0.0) + delta if chasing else 0.0
 		if monster.state == Zorka.State.BACKSTAGE or not monster.is_hunting():
 			continue
-		if highest > PEAK_MENACE or _chase_by[id] > LONG_CHASE_SECONDS:
+		if _is_peak(monster, highest) or _chase_by[id] > LONG_CHASE_SECONDS:
 			monster.go_backstage(pause_seconds(_random()))
 			_chase_by[id] = 0.0
 			for peer: int in _menace.keys():
 				_menace[peer] = minf(_menace[peer], 40.0)
+
+
+## Whether it is enough for now. Who has a day of their own hunts for a while first, and only the one they are after counts:
+## a friend who was looked at before saves nobody.
+func _is_peak(monster: Zorka, highest: float) -> bool:
+	if not monster.keeps_own_day():
+		return highest > PEAK_MENACE
+	return _menace.get(monster.selector.current, 0.0) > PEAK_MENACE and _chase_by[monster.get_instance_id()] >= SHORTEST_HUNT
 
 
 ## How long a pause lasts for a roll from 0 to 1.

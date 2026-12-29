@@ -82,6 +82,13 @@ func test_what_he_cannot_get_to_he_lets_be() -> void:
 	assert_eq(visit.step, HideVisit.Step.LEAVE)
 
 
+func test_for_a_long_way_he_takes_the_time_it_needs() -> void:
+	assert_eq(HideVisit.comes_within(5.0, 3.0), HideVisit.COME_LIMIT, "near by as ever")
+	assert_gt(HideVisit.comes_within(120.0, 3.0), 50.0)
+	assert_lt(HideVisit.comes_within(120.0, 3.0), 90.0, "but not for ever")
+	assert_true(is_finite(HideVisit.comes_within(120.0, 0.0)))
+
+
 # ---- the wardrobe ----------------------------------------------------------------------------------------------------
 
 func _open_the_farm(place: NodePath = ^"HideBedroomWardrobe", from: float = 3.0) -> void:

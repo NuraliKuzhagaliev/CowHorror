@@ -30,6 +30,11 @@ const NARROW_WAY_Y: float = 0.125
 const CATWALK_STAIR: Array[Vector3] = [Vector3(130.125, 0.75, -18.95), Vector3(130.125, 2.2, -21.4)]
 ## Where he is out of the world until the story wakes him.
 const REST_AT: Vector3 = Vector3(15.3, 0.05, -66.0)
+## Two more places where he fits and the bake finds no way: the west stair to the same catwalk, and the corner behind the
+## hangar's tank. Without them one is out of his reach there for good.
+const TIGHT_WAYS: Dictionary[Vector3, Vector3] = {
+	Vector3(103.8, 0.1, -17.9): Vector3(103.8, 4.1, -25.8), Vector3(123.8, 0.1, -6.6): Vector3(124.4, 0.1, -6.6),
+}
 const HOUSE_POINTS: Array[String] = ["marker_bedroom_door", "marker_cellar_hatch", "marker_house_main_door"]
 ## His rounds on this map: the artist's rows of markers and the zone each belongs to.
 const ROUNDS: Dictionary[String, StringName] = {
@@ -140,6 +145,8 @@ func _bake(farm: Node3D, truck_at: Vector3) -> void:
 	var gate_at: Vector3 = SteppeKit.marker(farm, GATE_MARK)
 	_garage_way = _add_link("GarageWay", gate_at + Vector3(-GATE_STEP, 0.1, GATE_ASIDE), gate_at + Vector3(GATE_STEP, 0.1, GATE_ASIDE))
 	_garage_way.enabled = false
+	for from: Vector3 in TIGHT_WAYS:
+		_add_link("TightWay%d" % from.x, from, TIGHT_WAYS[from])
 
 
 func _add_link(called: String, from: Vector3, to: Vector3) -> NavigationLink3D:

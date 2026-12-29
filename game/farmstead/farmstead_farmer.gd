@@ -71,6 +71,9 @@ const CHEST_GIRTH: float = 0.5
 const MONSTER_LAYER: int = 1 << 3
 const STEP_RISES: Array[float] = [0.22, 0.42, 0.62]
 const STEP_AHEAD: float = 0.14
+## What he steps on is as flat as a floor (the height of its normal); a lump no higher than the lowest step may be steeper.
+const FLAT: float = 0.7
+const FLAT_LUMP: float = 0.5
 const WAY_ABOVE_GROUND: float = 0.2
 ## Nearer than usual: at the foot of the stairs he must not turn before he is round the post.
 const WAY_POINT_REACH: float = 0.4
@@ -122,6 +125,15 @@ const SPENT_SECONDS: float = 12.0
 const REST_AFTER_LOST: float = 40.0
 ## A place this much higher or lower is on another floor.
 const FLOOR_APART: float = 0.9
+## Somebody up to so high over his feet, or down to so far under them, his arms get hold of: three metres tall he takes them
+## off a cart or a pile by the ankles. A gallery and the next floor are higher.
+const ARMS_UP: float = 2.4
+const ARMS_DOWN: float = 1.5
+## Whom he has let be within this of the same place before he takes for a post.
+const SAME_PLACE: float = 1.0
+## So many things that fall somewhere, one after the other within so long, he goes and looks at. Then he comes for the hand.
+const LURES_BELIEVED: int = 3
+const LURES_WITHIN: float = 90.0
 
 ## Takes people away; without it he kills like the farmer of the old chapters.
 var carry: FarmCarry
@@ -192,6 +204,10 @@ var _heard_at: Vector3 = Vector3.INF
 var _speeds: Dictionary[int, float] = {}
 var _places_of: Dictionary[int, Vector3] = {}
 var _trusts_until: Dictionary[int, float] = {}
+## Host: where he let each of them be the last time.
+var _let_be_at: Dictionary[int, Vector3] = {}
+## Host: when he last went to look at something that was thrown.
+var _lures: Array[float] = []
 var _crept: float = 0.0
 var _alert_for: float = 0.0
 ## Host: the hiding places he has let be, and when: he does not come back to them at once.
@@ -269,6 +285,14 @@ func activate(at: Vector3) -> void:
 	_deaf_until = 0.0
 	_let_be.clear()
 	_trusts_until.clear()
+	_let_be_at.clear()
+	_lures.clear()
+	_meters.clear()
+	_heat.clear()
+	sight_meter = 0.0
+	selector.current = 0
+	_hurry_until = 0.0
+	_lunge_until = 0.0
 	_has_hunted = false
 	_spent_until = 0.0
 	_spared.clear()
@@ -414,7 +438,8 @@ func _update_rig(delta: float) -> void:
 	_clear = minf(_height_over_him() if visit_show.is_before_it() else _free_height(), lerpf(GiantRig.TALL + 0.2, GiantRig.FOLDED, bend))
 	rig().effort = 1.0 if is_hunting() else 0.0
 	rig().look_at = pose.look_at if pose.look_at.is_finite() else _stares_at()
-	rig().on_all_fours = UndergroundRules.crawls(_clear, rig().on_all_fours, _is_among_crawls())
+	rig().sets_light_down = visit_show.is_down()
+	rig().on_all_fours = visit_show.is_down() or UndergroundRules.crawls(_clear, rig().on_all_fours, _is_among_crawls())
 	_fit_body()
 	rig().drive(delta, _ground_speed, _clear)
 	_place_upper()
@@ -467,8 +492,9 @@ func _is_among_crawls() -> bool:
 	return crawls.any(func(way: AABB) -> bool: return way.grow(UndergroundRules.CRAWL_MARGIN).has_point(chest))
 
 
+## On his way through a hole, not on his knees before the hay.
 func is_crawling() -> bool:
-	return rig().on_all_fours
+	return rig().on_all_fours and not visit_show.is_down()
 
 
 ## Whether a point lies in one of the holes.
@@ -587,7 +613,7 @@ func _step_up(ahead: Vector3) -> void:
 		if test_move(global_transform, up) or test_move(raised, ahead):
 			continue
 		var landing: KinematicCollision3D = KinematicCollision3D.new()
-		if test_move(raised.translated(ahead), -up, landing) and landing.get_normal().y > 0.7:
+		if test_move(raised.translated(ahead), -up, landing) and landing.get_normal().y > (FLAT_LUMP if rise == STEP_RISES[0] else FLAT):
 			global_position.y = raised.origin.y + landing.get_travel().y + 0.01
 			return
 
@@ -624,7 +650,21 @@ func _on_noise(at: Vector3, radius: float, kind: int, source_peer: int) -> void:
 	if reaches_him and wary.level >= FarmerWary.NOTICED and wary.peer == source_peer and _meters.has(source_peer):
 		_meters[source_peer] = minf(_meters[source_peer] + GIVEN_AWAY, 1.0)
 		_trusts_until.erase(source_peer)
+	var was: State = state
+	var went_to: Vector3 = _goal
 	super._on_noise(at, radius, kind, source_peer)
+	var goes_there: bool = state == State.ALERT and (was not in [State.ALERT, State.INVESTIGATE] or _goal.distance_to(went_to) >= NEW_ALERT_DISTANCE)
+	if goes_there and kind == NoiseSystem.Kind.ITEM and source_peer == 0:
+		_be_led_there(at)
+
+
+## Host: something fell there. Too often is too often: he knows that things do not throw themselves.
+func _be_led_there(at: Vector3) -> void:
+	_lures = _lures.filter(func(when: float) -> bool: return _clock - when < LURES_WITHIN)
+	_lures.append(_clock)
+	if _lures.size() > LURES_BELIEVED:
+		_lures.clear()
+		turn_on(at)
 
 
 func _would_hear(at: Vector3, radius: float) -> bool:
@@ -650,7 +690,8 @@ func _has_line_of_sight(player: Player) -> bool:
 	var crouched: bool = player.is_low()
 	if (-global_basis.z).dot(to) < cos(sight_half_angle) and crouched:
 		return false
-	if crouched and _flat_distance(player.global_position) > sight_dark * CROUCHED_SHARE and not _is_lit(player):
+	var gap: float = global_position.distance_to(player.global_position)
+	if crouched and gap > sight_dark * CROUCHED_SHARE and not _is_lit(player):
 		return false
 	if super._has_line_of_sight(player):
 		return true
@@ -684,10 +725,30 @@ func _update_sight(candidates: Array[Dictionary], delta: float) -> void:
 		elif _meters.has(peer):
 			_meters[peer] = minf(_meters[peer], FarmerWary.STILL_MOST)
 	super._update_sight(candidates, delta)
+	_look_up_from_it(candidates)
 	if state in WONDERS:
 		wary.tick(delta, _meters, func(peer: int) -> bool: return shows.get(peer, false))
 	else:
 		wary.reset()
+
+
+## Before a hiding place all his mind is on the door, and he has eyes all the same: who steps before them, upright or with a
+## light, he goes for. Behind his back they may creep up to his belt.
+func _look_up_from_it(candidates: Array[Dictionary]) -> void:
+	if state != State.CHECK_SPOT or visit == null or visit.knows or visit.step == HideVisit.Step.OPEN or not _may_hunt():
+		return
+	for one: Dictionary in candidates:
+		var peer: int = int(one["id"])
+		if float(one["visible"]) <= 0.0 or float(one["distance"]) > FEELS or _meters.get(peer, 0.0) < 1.0:
+			continue
+		var player: Player = _player_of(peer)
+		var creeps: bool = player.is_low() and not _is_lit(player)
+		if creeps or not in_cone(-global_basis.z, player.global_position - global_position, sight_half_angle):
+			continue
+		selector.current = peer
+		_last_known = player.global_position
+		_enter(State.CHASE, 0.0)
+		return
 
 
 func _speed_of(peer: int, delta: float) -> float:
@@ -709,7 +770,11 @@ func _apply_wary(level: int, peer: int) -> void:
 
 func _on_missed(peer: int) -> void:
 	_meters.erase(peer)
-	_trusts_until[peer] = _clock + FarmerWary.TRUSTS
+	var player: Player = _player_of(peer)
+	if player != null:
+		var is_a_post: bool = _let_be_at.has(peer) and _let_be_at[peer].distance_to(player.global_position) <= SAME_PLACE
+		_trusts_until[peer] = _clock + (FarmerWary.TRUSTS_A_POST if is_a_post else FarmerWary.TRUSTS)
+		_let_be_at[peer] = player.global_position
 	near_miss.emit(peer)
 	if StressDirector.current != null:
 		StressDirector.current.add_stress(peer, MISS_FRIGHT)
@@ -770,8 +835,20 @@ func _candidates() -> Array[Dictionary]:
 	return super._candidates().filter(func(one: Dictionary) -> bool: return not _is_left_alone(int(one["id"])))
 
 
+## Whom he has let be, and who is out of play, he does not see though they stand before him.
+func sees(peer_id: int) -> bool:
+	return super.sees(peer_id) and not _is_left_alone(peer_id) and _trusts_until.get(peer_id, 0.0) <= _clock
+
+
+## In his arms: near enough on the flat, not too high for his hands, nothing solid between.
 func _can_reach(player: Player) -> bool:
-	return not _is_left_alone(player.get_multiplayer_authority()) and super._can_reach(player)
+	if _is_left_alone(player.get_multiplayer_authority()) or player.is_dead or player.hiding.is_hidden():
+		return false
+	var off: Vector3 = player.global_position - global_position
+	var reach: float = attack_range + (VEHICLE_REACH_BONUS if player.is_riding() else 0.0)
+	if off.y > ARMS_UP or off.y < -ARMS_DOWN or Vector2(off.x, off.z).length() > reach:
+		return false
+	return not LightFearZone.blocks(get_tree(), player.global_position) and _has_line_of_sight(player)
 
 
 ## In a cage, on his shoulder, or just slipped off it.
@@ -894,8 +971,9 @@ func _do_the_day(delta: float) -> void:
 	_settle_on(place, delta)
 	if _flat_distance(place) <= WORK_AT or _settles_for >= WORK_SETTLES:
 		day.is_at_it = true
-		work.tell(day.job, day.seconds(), day.parts)
-		work_begun.emit(day.job)
+		work.tell(day.job, day.seconds(), day.parts, day.done_for)
+		if day.done_for <= 0.0:
+			work_begun.emit(day.job)
 
 
 func _next_job(is_caged: bool) -> void:
@@ -926,11 +1004,11 @@ func _settle_on(place: Vector3, delta: float) -> void:
 		_face((FarmerDay.FACES[day.job] - place) * Vector3(1.0, 0.0, 1.0), delta, TURN_WALKING)
 
 
-## Host: whatever he was at, he lets it lie. He comes back to it.
+## Host: whatever he was at, he lets it lie. He comes back to it and goes on from there.
 func _leave_work() -> void:
+	day.leave_it(work.clock if work != null else 0.0)
 	if work != null and work.is_on():
 		work.tell(FarmerDay.Job.NONE, 0.0, day.parts)
-	day.leave_it()
 	_work_limit = WORK_LIMIT
 	_settles_for = 0.0
 
@@ -1204,9 +1282,23 @@ func _begin_visit(spot: HideSpot, saw_them: bool) -> bool:
 
 func _set_out_for_a_visit() -> void:
 	visit = HideVisit.new(_check_spot, team, _saw_go_into(_check_spot))
+	visit.left = HideVisit.comes_within(_metres_to(_check_spot.exit_position()), _visit_pace())
 	visit.stepped.connect(_on_visit_step)
 	_stand_for = 0.0
 	_on_visit_step(visit.step, visit.left)
+
+
+func _visit_pace() -> float:
+	return chase_speed if visit.knows else trot_speed * speed_scale
+
+
+## How long his way there is (metres).
+func _metres_to(point: Vector3) -> float:
+	var way: PackedVector3Array = NavigationServer3D.map_get_path(nav_map, global_position, point, true)
+	var metres: float = 0.0
+	for index: int in range(1, way.size()):
+		metres += way[index - 1].distance_to(way[index])
+	return metres
 
 
 func _on_visit_step(step: HideVisit.Step, seconds: float) -> void:
@@ -1232,7 +1324,7 @@ func _check(delta: float) -> void:
 	var stand: Vector3 = place.exit_position()
 	var is_there: bool = _flat_distance(stand) <= VISIT_AT or _is_held_up_before(stand, delta)
 	if visit.step == HideVisit.Step.COME and not is_there:
-		_walk_to(stand, chase_speed if visit.knows else trot_speed * speed_scale, delta)
+		_walk_to(stand, _visit_pace(), delta)
 	else:
 		var off: Vector3 = (_feet_for(place, stand) - global_position) * Vector3(1.0, 0.0, 1.0)
 		velocity.x = off.x * SETTLES
@@ -1241,7 +1333,7 @@ func _check(delta: float) -> void:
 	var loudest: Player = _loudest_in(place)
 	var stamina: Stamina = loudest.get_node(^"%Stamina") as Stamina if loudest != null else null
 	visit.tick(
-		delta, is_there, loudest == null or loudest.hiding.holding_breath, stamina != null and stamina.is_exhausted,
+		delta, is_there, loudest == null or loudest.hiding.holding_breath, loudest != null and is_out_of_breath(loudest),
 		stamina.breath_factor() if stamina != null else 1.0
 	)
 	visit_show.tell_doubt(visit.doubt, delta)
@@ -1277,6 +1369,13 @@ func _loudest_in(place: HideSpot) -> Player:
 		if player != null and (found == null or not player.hiding.holding_breath):
 			found = player
 	return found
+
+
+## Host: only the owner's copy of a player counts their stamina; the others are told by it.
+func is_out_of_breath(player: Player) -> bool:
+	if player.is_multiplayer_authority():
+		return (player.get_node(^"%Stamina") as Stamina).is_exhausted
+	return (player.get_node(^"Sync") as PlayerSync).net_exhausted
 
 
 ## They climb out in front of him.

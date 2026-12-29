@@ -21,6 +21,8 @@ const STILL_SPEED: float = 0.35
 const STILL_MOST: float = 0.9
 ## Whom he has let be he does not see again for so long, as long as they do not stir.
 const TRUSTS: float = 7.0
+## The same one in the same place once more: he knows that post now and does not stop for it again for so long.
+const TRUSTS_A_POST: float = 60.0
 ## Another one draws his eyes only when he has made out clearly more of them.
 const MORE_BY: float = 0.15
 ## How fast he makes somebody out, by the distance (metres): right before him, across a room, across the yard.

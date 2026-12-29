@@ -32,6 +32,9 @@ const OPEN_SECONDS: float = 0.3
 const LEAVE_SECONDS: float = 1.1
 ## Something stands in his way for so long: he lets it be.
 const COME_LIMIT: float = 14.0
+## From far off he has half as long again as the bare way takes him, and a little for the doors.
+const WAY_SLACK: float = 1.5
+const WAY_EXTRA: float = 4.0
 ## A word or a thing that falls in there, this near to him.
 const HEARS_WITHIN: float = 3.0
 
@@ -46,6 +49,11 @@ var left: float = COME_LIMIT
 
 var _listens_for: float
 var _silent_for: float = 0.0
+
+
+## So long he may be on his way, so many metres at his pace (m/s).
+static func comes_within(metres: float, speed: float) -> float:
+	return maxf(COME_LIMIT, metres / maxf(speed, 0.5) * WAY_SLACK + WAY_EXTRA)
 
 
 func _init(place: HideSpot, team: int, saw_them: bool) -> void:
