@@ -654,7 +654,7 @@ func _complete_deferred() -> void:
 # ---- checkpoints -----------------------------------------------------------------------------------------
 
 func get_state() -> Dictionary:
-	return {"phase": int(phase), "body_found": body_found, "arman_seen": _arman.was_seen, "in_the_field": _field.is_on, "tagged": _cages.tagged()}
+	return {"phase": int(phase), "body_found": body_found, "arman_seen": _arman.was_seen, "arman_owed": _arman.owed(), "in_the_field": _field.is_on, "tagged": _cages.tagged()}
 
 
 ## Host (a checkpoint reload). The meeting is played once; after it he walks his round, far from where they get up.
@@ -666,7 +666,7 @@ func set_state(state: Dictionary) -> void:
 	# Nobody has seen him before the basement: in saves of before 2026-12-29 he lay in the cowshed.
 	var knows: bool = back_to >= Phase.BASEMENT
 	body_found = knows and str(state.get("body_found", false)) == "true"
-	_arman.was_seen = body_found or knows and str(state.get("arman_seen", false)) == "true"
+	_arman.restore(body_found or knows and str(state.get("arman_seen", false)) == "true", state.get("arman_owed"))
 	_talk.stop()
 	_talk_at = Vector3.INF
 	_said.clear()

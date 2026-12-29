@@ -659,6 +659,27 @@ func test_he_shows_the_key_though_somebody_works_at_a_bolt() -> void:
 	assert_eq(shown.step, KeyShown.Step.LOOKS)
 
 
+## From the checkpoint of the basement everybody is awake and he shows nothing: Arman can be seen at once.
+func test_after_the_checkpoint_of_the_basement_arman_is_seen_down_there() -> void:
+	var arman: ArmanRemains = _level.arman
+	_level.cages.in_basement = true
+	_level.cages.move_below(_player)
+	_story._begin_search(KeyShown.WAIT_AT)
+	_story._enter(FarmsteadStory.Phase.BASEMENT)
+	await wait_physics_frames(3)
+	assert_false(bool(arman.may_be_seen.call()), "while they sleep and he comes to the bars it waits")
+	var story_then: Dictionary = JSON.parse_string(JSON.stringify(_story.get_state())) as Dictionary
+	var under_then: Dictionary = JSON.parse_string(JSON.stringify(_under.get_state())) as Dictionary
+	_story.set_state(story_then)
+	_under.set_state(under_then)
+	_player.global_position = arman.global_position + Vector3(0.0, 0.15, -2.5)
+	_player.set_physics_process(false)
+	await wait_seconds(ArmanRemains.DRAWN_AFTER + 1.5)
+	assert_eq(_story.phase, FarmsteadStory.Phase.BASEMENT)
+	assert_eq(_under.shown.step, KeyShown.Step.NONE)
+	assert_true(arman.was_seen)
+
+
 func test_nobody_asleep_nothing_shown() -> void:
 	_level.cages.in_basement = true
 	_player.global_position = FarmUnderground.SPAWN_BELOW

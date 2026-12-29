@@ -76,9 +76,10 @@ func is_over() -> bool:
 	return step == Step.DONE
 
 
-## Host: he has turned away from the bars and is some steps off: what hangs behind him can be seen.
+## Host: he has turned away from the bars and is some steps off: what hangs behind him can be seen. After a checkpoint
+## nobody sleeps and he does not come at all: there is nothing to wait for.
 func has_turned_away() -> bool:
-	return is_over() or (step == Step.LEAVES and _clock >= CLEARS_AFTER)
+	return is_over() or (step == Step.NONE and _cages.dreams.sleepers().is_empty()) or (step == Step.LEAVES and _clock >= CLEARS_AFTER)
 
 
 ## He is at it, and nothing else is asked of him.

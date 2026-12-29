@@ -41,6 +41,13 @@ func _join(peer: int, character: int) -> void:
 	await wait_physics_frames(2)
 
 
+func _friend(peer: int) -> Player:
+	for player: Player in Graybox.players(get_tree()):
+		if player.get_multiplayer_authority() == peer:
+			return player
+	return null
+
+
 ## Says everything that is to be said, without the seconds of it.
 func _hear_out() -> Array[String]:
 	var team: Array[Player] = Graybox.players(get_tree())
@@ -271,16 +278,23 @@ func test_whoever_could_not_see_him_has_the_moment_on_the_way_out() -> void:
 	_player.set_physics_process(false)
 	_player.is_asleep = true
 	await wait_physics_frames(3)
-	arman._apply_seen(true)
+	await _join(7, 3)
+	arman._be_seen_by(_friend(7), true)
 	await wait_seconds(0.6)
-	assert_true(arman._is_owed)
+	assert_eq(arman.owed(), [_player.character] as Array[int], "the friend stands far off: nobody owes them anything")
 	assert_false(arman._gaze.is_on(), "nobody stares at a pillar")
 	assert_null(get_tree().get_first_node_in_group(RiversideAmbience.STILL))
+	# The checkpoint is loaded before they are out: as a file has it, and into a level built anew.
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(_story.get_state())) as Dictionary
+	saved["phase"] = float(FarmsteadStory.Phase.KEY)
+	arman.restore(false, null)
+	_story.set_state(saved)
+	assert_eq(arman.owed(), [_player.character] as Array[int], "it still waits for them")
 	_player.is_asleep = false
 	_player.global_position = arman.global_position + Vector3(0.0, 0.15, -2.5)
 	_look(arman.global_position + Vector3(4.0, 1.5, -2.5))
 	await wait_seconds(1.4)
-	assert_false(arman._is_owed)
+	assert_eq(arman.owed(), [] as Array[int])
 	assert_true(arman._looks_at_him(_player), "the eyes are drawn to him now")
 	assert_not_null(get_tree().get_first_node_in_group(RiversideAmbience.STILL), "and the night stands still")
 
@@ -299,7 +313,7 @@ func test_the_night_goes_on_after_a_while() -> void:
 	await wait_seconds(0.3)
 	bed.volume_db = RiversideAmbience.BED_DB
 	_player.global_position = _level.arman.global_position + Vector3(0.0, 0.15, -2.0)
-	_level.arman._apply_seen(false)
+	_level.arman._be_seen_by(_player, false)
 	await wait_seconds(1.0)
 	assert_lt(bed.volume_db, -30.0, "within a second")
 	_level.arman._still.free()
