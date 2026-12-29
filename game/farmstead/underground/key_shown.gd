@@ -115,6 +115,8 @@ func _physics_process(delta: float) -> void:
 			if _clock >= TURNS:
 				_leave()
 		Step.LEAVES:
+			# All the way up: what else sends him about (the Director, a round of his own) waits until he is out.
+			_farmer.check_cage(GOES_TO, 1.0)
 			if not _said and _clock >= SAID_AFTER and _hung:
 				_said = true
 				_story.say(FarmTalks.KEY_BELT, _farmer.global_position)
@@ -124,13 +126,15 @@ func _physics_process(delta: float) -> void:
 
 func _go_on(next: Step) -> void:
 	_clock = 0.0
-	_farmer.has_eyes_for_one = next in [Step.COMES, Step.LOOKS]
+	_farmer.has_eyes_for_one = next in [Step.COMES, Step.LOOKS, Step.LEAVES]
+	if next == Step.DONE:
+		_farmer.drop_errand()
+		_farmer.patrol_towards(GOES_TO)
 	_apply_step.rpc(next, _hung if next != Step.LOOKS else false)
 
 
 func _leave() -> void:
 	_farmer.drop_errand()
-	_farmer.patrol_towards(GOES_TO)
 	_go_on(Step.LEAVES)
 
 

@@ -80,6 +80,13 @@ const WAY_POINT_REACH: float = 0.4
 ## Not a hand further in this time (seconds): he thinks of a new way from where he stands.
 const STUCK_LOOK: float = 1.0
 const STUCK_MOVE: float = 0.15
+## A corner his way leads close round can hold him where he should slide past it. He gets on by less than this share of his
+## speed for so long (seconds): then he steps off what touches him (so near, metres), so fast, for a moment.
+const HELD_SHARE: float = 0.15
+const HELD_AFTER: float = 0.2
+const TOUCHES: float = 0.05
+const STEPS_OFF_AT: float = 0.8
+const STEPS_OFF_FOR: float = 0.15
 ## On all fours his body is only so high (the holes under the farm are 1.1 m).
 const LOW: float = 0.8
 const LOW_CLEARANCE_FROM: float = 0.55
@@ -171,10 +178,16 @@ var quarry: Player
 var crawls: Array[AABB] = []
 ## Since he took them all: thin, bent and jerky, and on all fours in the holes.
 var is_gaunt: bool = false
+## Host: how long he has come no further though he goes, from where, and which way he steps off what holds him.
+var _held_for: float = 0.0
+var _held_at: Vector3 = Vector3.INF
+var _steps_off: Vector3 = Vector3.ZERO
+var _steps_off_for: float = 0.0
 ## How long something has held him up right before a hiding place.
 var _stand_for: float = 0.0
 var _errand: Vector3 = Vector3.INF
-## Host: he comes to the bars to look at somebody (`KeyShown`): a bolt worked at from inside does not turn him away.
+## Host: he comes to the bars to look at somebody and goes up again (`KeyShown`): a bolt worked at from inside does not
+## turn him away.
 var has_eyes_for_one: bool = false
 var _errand_left: float = 0.0
 var _errand_limit: float = 0.0
@@ -596,9 +609,44 @@ func _walk_to(goal: Vector3, speed: float, delta: float) -> void:
 	var straight: float = maxf(forward.dot(way), 0.0)
 	velocity.x = forward.x * _going_at * straight * straight
 	velocity.z = forward.z * _going_at * straight * straight
+	_step_off_a_corner(delta)
 	var flat: Vector3 = Vector3(velocity.x, 0.0, velocity.z)
 	if is_on_floor() and flat.length() > 0.1:
 		_step_up(flat.normalized() * STEP_AHEAD)
+
+
+func _step_off_a_corner(delta: float) -> void:
+	var got_on: float = Vector2(global_position.x - _held_at.x, global_position.z - _held_at.z).length() if _held_at.is_finite() else INF
+	_held_at = global_position
+	var wanted: float = Vector2(velocity.x, velocity.z).length() * delta
+	if _steps_off_for > 0.0:
+		_steps_off_for -= delta
+	else:
+		_held_for = _held_for + delta if wanted > 0.001 and got_on < wanted * HELD_SHARE else 0.0
+		if _held_for < HELD_AFTER:
+			return
+		_held_for = 0.0
+		_steps_off = _away_from_what_touches_him()
+		_steps_off_for = STEPS_OFF_FOR
+	velocity.x += _steps_off.x * STEPS_OFF_AT
+	velocity.z += _steps_off.z * STEPS_OFF_AT
+
+
+## Flat, from the wall or the post that is right at his body; zero when nothing is.
+func _away_from_what_touches_him() -> Vector3:
+	var around: CylinderShape3D = CylinderShape3D.new()
+	around.radius = GIRTH / 2.0 + TOUCHES
+	# Over the floor and what lies on it.
+	around.height = LOW * 0.5
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	query.shape = around
+	query.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP * LOW * 0.65)
+	query.collision_mask = 1
+	query.exclude = [get_rid()]
+	var hit: Dictionary = get_world_3d().direct_space_state.get_rest_info(query)
+	if hit.is_empty():
+		return Vector3.ZERO
+	return ((global_position - (hit["point"] as Vector3)) * Vector3(1.0, 0.0, 1.0)).normalized()
 
 
 ## Blocked at the feet but free a step higher: he is lifted to the height of the step's top and his own move takes

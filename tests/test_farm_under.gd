@@ -720,3 +720,55 @@ func test_the_team_is_told_when_he_leaves_the_key_in_his_den() -> void:
 	_under.belt.tick(0.2, FarmsteadStory.Phase.KEY)
 	assert_eq(_under.belt.at, UndergroundRules.KeyAt.TAKEN)
 	assert_signal_emitted(_under.belt, "taken")
+
+
+## The post before the cages held his round body from some places at the bars and not from others (a centimetre decides:
+## each of these has held him once). He stood there for eight seconds, went on some round of his, and knocked the grate
+## out from inside: the way out was open without work. Now he is out by the steel door within the time from all of them.
+func test_he_goes_up_by_the_steel_door_from_wherever_he_stood_at_the_bars() -> void:
+	_level.cages.in_basement = true
+	_level.cages.move_below(_player)
+	_story._begin_search(KeyShown.WAIT_AT)
+	_story._enter(FarmsteadStory.Phase.BASEMENT)
+	await wait_physics_frames(20)
+	var shown: KeyShown = _under.shown
+	for at: Vector2 in [Vector2(79.76, -94.2), Vector2(79.78, -94.2), Vector2(79.74, -94.15), Vector2(79.78, -94.1), Vector2(79.72, -94.05)] as Array[Vector2]:
+		_farmer.drop_errand()
+		_farmer._enter(Zorka.State.PATROL, 0.0)
+		_farmer.global_position = Vector3(at.x, -2.999, at.y)
+		_farmer.rotation.y = 0.0
+		_farmer.velocity = Vector3.ZERO
+		shown._leave()
+		var longest: float = 0.0
+		var stood: float = 0.0
+		var by_the_door: bool = false
+		while not shown.is_over():
+			var was: Vector3 = _farmer.global_position
+			await wait_physics_frames(1)
+			stood = stood + 1.0 / 60.0 if shown._clock > 1.0 and was.distance_to(_farmer.global_position) < 0.002 else 0.0
+			longest = maxf(longest, stood)
+			by_the_door = by_the_door or _farmer.global_position.distance_to(_under._door.global_position) < 2.0
+		assert_lt(longest, 0.4, "nothing holds him, from %s" % at)
+		assert_gt(_farmer.global_position.y, UndergroundRules.BELOW, "he is up within the time, from %s" % at)
+		assert_true(by_the_door, "by the steel door, from %s" % at)
+		assert_false(_under.grate_open, "the grate still sits, from %s" % at)
+
+
+## On his way up the Director wants him elsewhere, and somebody works at a bolt: they still see him go.
+func test_nothing_calls_him_back_before_he_is_out() -> void:
+	_level.cages.in_basement = true
+	_level.cages.move_below(_player)
+	_story._begin_search(KeyShown.WAIT_AT)
+	_story._enter(FarmsteadStory.Phase.BASEMENT)
+	var shown: KeyShown = _under.shown
+	await wait_until(func() -> bool: return shown.step == KeyShown.Step.WAITS and _farmer.is_checking(), 10.0)
+	_level.cages.dreams.wake(1)
+	await wait_until(func() -> bool: return shown.step == KeyShown.Step.LEAVES, KeyShown.COMES_WITHIN + 4.0)
+	await wait_seconds(2.0)
+	_farmer.patrol_towards(Vector3(50.0, 0.6, -49.5))
+	NoiseSystem.report(Vector3(75.4, -2.98, -90.7), 12.0, NoiseSystem.Kind.ITEM)
+	await wait_until(func() -> bool: return shown.is_over(), KeyShown.LEAVES_WITHIN + 1.0)
+	assert_gt(_farmer.global_position.y, UndergroundRules.BELOW, "gone up the stairs")
+	assert_lt(shown._clock, 0.5)
+	assert_false(_farmer.is_checking(), "and he does not stay there")
+	assert_false(_under.grate_open)

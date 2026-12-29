@@ -266,7 +266,8 @@ func _work_the_doors() -> void:
 			_door.lock(false)
 	elif gap >= DOOR_FAR and not _stands_somebody_in_it(middle):
 		_door.shut()
-	if stage == UndergroundRules.Stage.OPEN and not grate_open:
+	# While he shows them the key and goes, the grate stays theirs to pull out.
+	if stage == UndergroundRules.Stage.OPEN and not grate_open and not shown.is_on():
 		if _farmer.global_position.distance_to(GRATE_FOOT) <= GRATE_NEAR and _farmer.goes_by(GRATE_FOOT, 0.8):
 			open_grate()
 
