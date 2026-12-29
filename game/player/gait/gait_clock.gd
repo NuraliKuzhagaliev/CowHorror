@@ -59,6 +59,8 @@ var fear: int = 0
 ## 0 on the feet, 1 on all fours; whether the roof over the body wants it there.
 var crawl: float = 0.0
 var crawls: bool = false
+## 0 to 1: how low the back is kept on all fours, under a table that has no room for more (TableCrawl.lowness).
+var ducks: float = 0.0
 ## 0 to 1: knocked down, on the chest; whether it still lies there or is pushing itself up already.
 var flat: float = 0.0
 var lies: bool = false
@@ -169,6 +171,7 @@ func rest() -> void:
 	is_going = false
 	air_for = 0.0
 	crawls = false
+	ducks = 0.0
 	crawl = 0.0
 	lies = false
 	flat = 0.0
@@ -178,7 +181,7 @@ func rest() -> void:
 
 ## One tick of going down on all fours or coming up again. Whoever was thrown down comes up over the hands and knees.
 func bend_down(delta: float) -> void:
-	flat = move_toward(flat, 1.0 if lies else 0.0, delta / (FALL_SECONDS if lies else PUSH_UP_SECONDS))
+	flat = move_toward(flat, 1.0 if lies else (ducks if crawls and crouched else 0.0), delta / (FALL_SECONDS if lies else PUSH_UP_SECONDS))
 	_knees_left = KNEES_SECONDS if lies else maxf(_knees_left - delta, 0.0)
 	var is_low: bool = (crawls and crouched) or flat > 0.0 or _knees_left > 0.0
 	crawl = move_toward(crawl, 1.0 if is_low else 0.0, delta / (FALL_SECONDS if lies else CRAWL_SECONDS))

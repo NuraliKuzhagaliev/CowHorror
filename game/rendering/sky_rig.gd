@@ -99,18 +99,18 @@ static func looks(which: Kind) -> Look:
 				[Color("c98a88"), Vector4(20.0, 620.0, 0.9, 0.86), Vector2(0.85, 0.0)], Vector2(0.95, 0.0))
 		Kind.NIGHT_STARS:
 			return Look.new("sky_2_night_stars", Vector3(1.0, 0.0, 0.0), [Color("a9b4ff"), MOON_ENERGY, 34.0], [Color("3c4488"), 1.15, 0.65],
-				[Color("2a2856"), Vector4(14.0, 330.0, 0.85, 0.94), Vector2(0.8, 0.0)], Vector2(0.95, 1.0))
+				[Color("121128"), Vector4(14.0, 330.0, 0.85, 0.94), Vector2(0.8, 0.0)], Vector2(0.95, 1.0))
 		Kind.DAWN:
 			return Look.new("sky_4_dawn", Vector3(0.9, 0.0, 0.0), [Color("ffc79a"), 0.7, 11.0], [Color("8f8fc0"), 0.85, 0.75],
 				[Color("c9a2a4"), Vector4(10.0, 420.0, 0.75, 0.92), Vector2(0.85, 0.0)], Vector2(0.95, 0.0))
 		Kind.RED_MOON:
-			return Look.new("sky_5_dream_red_moon", Vector3.ZERO, [Color("ffb0a0"), 0.42, 26.0], [Color("6a2430"), 1.25, 0.55],
-				[Color("30080d"), Vector4(8.0, 240.0, 0.75, 0.95), Vector2(0.4, 0.0)], Vector2(0.95, 0.8))
+			return Look.new("sky_5_dream_red_moon", Vector3.ZERO, [Color("ffb0a0"), 0.24, 26.0], [Color("6a2430"), 0.8, 0.55],
+				[Color("16040a"), Vector4(8.0, 240.0, 0.75, 0.95), Vector2(0.4, 0.0)], Vector2(0.95, 0.8))
 		Kind.ECLIPSE:
-			return Look.new("sky_6_dream_eclipse", Vector3.ZERO, [Color("ff5a48"), 0.26, 30.0], [Color("401820"), 1.2, 0.55],
-				[Color("180408"), Vector4(6.0, 180.0, 0.7, 0.97), Vector2(0.35, 0.0)], Vector2(0.95, 0.4))
-	return Look.new("sky_3_night_clouds", Vector3(0.0, 1.0, 1.0), [Color("8f9ac8"), MOON_ENERGY * 0.6, 36.0], [Color("30365a"), 1.7, 0.55],
-		[Color("14162a"), Vector4(6.0, 170.0, 0.7, 0.97), Vector2(0.48, 0.12)], Vector2(0.9, 0.5))
+			return Look.new("sky_6_dream_eclipse", Vector3.ZERO, [Color("ff5a48"), 0.16, 30.0], [Color("401820"), 0.8, 0.55],
+				[Color("0c0205"), Vector4(6.0, 180.0, 0.7, 0.97), Vector2(0.35, 0.0)], Vector2(0.95, 0.4))
+	return Look.new("sky_3_night_clouds", Vector3(0.0, 1.0, 0.4), [Color("8f9ac8"), MOON_ENERGY * 0.6, 36.0], [Color("30365a"), 1.7, 0.55],
+		[Color("0a0b16"), Vector4(6.0, 170.0, 0.7, 0.97), Vector2(0.48, 0.12)], Vector2(0.9, 0.5))
 
 
 ## `light_name` is what the level calls its sun or moon.

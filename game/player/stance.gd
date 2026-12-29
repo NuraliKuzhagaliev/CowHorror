@@ -5,6 +5,8 @@ extends Node
 const STAND_HEIGHT: float = 1.75
 ## Low enough for the crawls under the farm (1.1 m high, the artist's own check used this).
 const CROUCH_HEIGHT: float = 0.95
+## Under a table (TableCrawl).
+const TABLE_HEIGHT: float = 0.62
 const STAND_EYE: float = 1.62
 const CROUCH_EYE: float = 0.82
 const EYE_SPEED: float = 4.0
@@ -31,6 +33,9 @@ const RISE_SPEED: float = 0.4
 ## On hands and knees under something low (GaitClock.crawls).
 var is_crawling: bool = false
 const CRAWL_EYE: float = 0.62
+const TABLE_EYE: float = 0.46
+## In below the top of a table, or on the way there.
+var is_under_table: bool = false
 ## Set while the hands work at something low (Interactable.kneels): the body is down, the eyes stay over the arms.
 var kneels: bool = false
 const KNEEL_EYE: float = 1.12
@@ -57,9 +62,12 @@ func update(delta: float) -> void:
 		_set_crouched(true)
 	elif not wants and is_crouched and _has_headroom():
 		_set_crouched(false)
+	_go_under_tables()
 	var low_eye: float = KNEEL_EYE if kneels and not _wants_crouch else CROUCH_EYE
 	if is_crawling and is_crouched:
 		low_eye = CRAWL_EYE
+	if is_under_table:
+		low_eye = TABLE_EYE
 	var eye_target: float = DOWN_EYE if is_down else (low_eye if is_crouched else STAND_EYE)
 	if is_down and is_rising:
 		eye_target = CRAWL_EYE
@@ -67,11 +75,31 @@ func update(delta: float) -> void:
 
 
 func _has_headroom() -> bool:
-	var rise: Vector3 = Vector3.UP * (STAND_HEIGHT - CROUCH_HEIGHT)
+	var rise: Vector3 = Vector3.UP * (STAND_HEIGHT - _capsule.height)
 	return not body.test_move(body.global_transform, rise)
 
 
 func _set_crouched(crouched: bool) -> void:
 	is_crouched = crouched
-	_capsule.height = CROUCH_HEIGHT if crouched else STAND_HEIGHT
+	is_under_table = false
+	_fit(CROUCH_HEIGHT if crouched else STAND_HEIGHT)
+
+
+## Whoever goes for a table crouched gets low enough for it by themselves, and up again behind it.
+func _go_under_tables() -> void:
+	var goes: bool = is_crouched and not is_down and not kneels and TableCrawl.goes_under(body.global_position, _wish(), is_under_table)
+	if goes == is_under_table or (not goes and body.test_move(body.global_transform, Vector3.UP * (CROUCH_HEIGHT - TABLE_HEIGHT))):
+		return
+	is_under_table = goes
+	_fit(TABLE_HEIGHT if goes else CROUCH_HEIGHT)
+
+
+## Where the feet want to go (the world).
+func _wish() -> Vector3:
+	var input: Vector2 = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
+	return body.global_basis * Vector3(input.x, 0.0, input.y)
+
+
+func _fit(height: float) -> void:
+	_capsule.height = height
 	collision.position.y = _capsule.height / 2.0

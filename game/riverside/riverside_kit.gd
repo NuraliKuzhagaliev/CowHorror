@@ -205,6 +205,7 @@ static func build_lights_and_led(holder: Node3D) -> void:
 		# A level may have lit a lamp of its own kind there already (FarmLights).
 		if not anchor.has_node(^"Light"):
 			_add_light(anchor)
+	LampGlass.create(holder)
 	if not segments.is_empty():
 		var led: BridgeLed = BridgeLed.new()
 		led.name = "BridgeLed"

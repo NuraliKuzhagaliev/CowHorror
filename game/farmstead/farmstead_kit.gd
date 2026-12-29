@@ -140,6 +140,7 @@ static func _add_model(holder: Node3D, scene: PackedScene) -> void:
 	_unwheel(model)
 	RiversideKit.two_sided_collision(model)
 	MapDress.materials(model)
+	HouseDress.materials(model)
 	PsxMaterial.apply_to(model)
 	WindSway.apply_to(model, CORN_FADE)
 

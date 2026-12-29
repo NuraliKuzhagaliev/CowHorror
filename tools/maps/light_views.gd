@@ -43,6 +43,18 @@ const FARM: Dictionary[String, Array] = {
 	"20_tunnel_dark": [Vector3(30.0, -1.6, -57.0), Vector3(26.8, -1.8, -58.4), false],
 	"17_upstairs_dark": [Vector3(66.6, 5.1, -33.6), Vector3(63.2, 4.6, -42.0), false],
 	"21_yard_torch": [Vector3(76.0, 1.65, -20.0), Vector3(62.0, 1.2, -38.0), true],
+	"22_nursery": [Vector3(65.3, 5.2, -37.6), Vector3(61.6, 4.0, -33.0), true],
+	"22_nursery_dark": [Vector3(65.3, 5.2, -37.6), Vector3(61.6, 4.0, -33.0), false],
+	"23_nursery_door": [Vector3(61.0, 5.2, -33.4), Vector3(65.4, 4.2, -37.6), true],
+	"24_wife_room": [Vector3(67.1, 5.2, -37.8), Vector3(70.6, 4.2, -33.0), true],
+	"25_wife_mirrors": [Vector3(68.4, 5.0, -34.6), Vector3(71.6, 4.4, -36.9), true],
+	"26_basement_hang": [Vector3(87.2, -1.4, -91.2), Vector3(82.5, -1.7, -91.75), true],
+	"26_basement_hang_dark": [Vector3(87.2, -1.4, -91.2), Vector3(82.5, -1.7, -91.75), false],
+	"27_basement_tools": [Vector3(87.8, -1.4, -94.6), Vector3(88.1, -1.9, -97.4), true],
+	"28_bedroom": [Vector3(66.5, 5.2, -45.5), Vector3(70.8, 4.2, -43.0), true],
+	"29_hall": [Vector3(66.0, 2.2, -39.5), Vector3(57.5, 1.4, -35.0), true],
+	"30_grandpa": [Vector3(60.5, 5.2, -52.0), Vector3(62.8, 4.2, -56.5), true],
+	"31_stairs": [Vector3(55.5, 2.2, -45.5), Vector3(52.5, 3.4, -40.5), true],
 }
 
 var _out: String
@@ -322,11 +334,25 @@ func _road() -> void:
 	await _see("07_bridge", bridge + Vector3(0.0, 1.6, 0.0), RiversideKit.to_world(BridgeCollapse.HILL_FOOT) + Vector3.UP, false)
 
 
+	for lamp: String in ["light_u_00", "light_u_02"]:
+		await _see_lamp("32_" + lamp, lamp, Vector3(2.0, -1.3, 7.0))
+	await _see_lamp("33_canopy", "light_u_azs_01_canopy", Vector3(6.0, -2.3, 5.0))
+	await _see_lamp("34_sign", "light_d_sign_directions_1", Vector3(5.0, -2.2, 1.0))
+
+
+## A lamp of the map, from so far beside it.
+func _see_lamp(view: String, lamp: String, from: Vector3) -> void:
+	var at: Vector3 = (_level.find_child(lamp, true, false) as Node3D).global_position
+	await _see(view, at + from, at + Vector3.DOWN * 0.4, false)
+
+
 func _steppe() -> void:
 	var story: SteppeStory = _level.story
 	var start: Vector3 = _mark("spawn_loc03") + Vector3(0.0, 1.6, 0.0)
 	await _see("08_lamps", start, start + Vector3(30.0, -0.4, 0.0), false)
 	await _see("09_row", start + Vector3(-2.0, 6.0, 5.0), start + Vector3(120.0, -4.0, 0.0), false)
+	await _see_lamp("35_bus_stop", "light_d_busstop_flicker", Vector3(1.5, -1.0, -7.0))
+	await _see_lamp("36_farm_sign", "light_d_sign_farm_flicker", Vector3(-7.0, -2.2, -4.0))
 	var way: Vector3 = _on_the_road(44.0) + Vector3(0.0, 1.6, 0.0)
 	await _see("09_mid_road", way, way + Vector3(30.0, -0.4, 0.0), false)
 	var bikes: Vector3 = _mark("marker_bikes_parked")

@@ -18,7 +18,7 @@ const BEGIN: Vector3 = Vector3(24.0, 4.0, 1.1)
 const END: Vector3 = Vector3(210.0, 26.0, 6.5)
 const CURVE: Vector3 = Vector3(1.0, 0.62, 0.8)
 const DENSITY: Vector3 = Vector3(0.8, 0.985, 1.0)
-const COLOURS: Array[Color] = [Color(0.074, 0.08, 0.132), Color(0.04, 0.046, 0.056), Color(0.026, 0.03, 0.037)]
+const COLOURS: Array[Color] = [Color(0.038, 0.041, 0.074), Color(0.04, 0.046, 0.056), Color(0.026, 0.03, 0.037)]
 ## The sky goes under between these thicknesses, and the fog takes no colour from it any more.
 const SKY_UNDER: Vector2 = Vector2(0.3, 0.96)
 const SKY_COLOUR_GOES: Vector2 = Vector2(0.1, 0.8)
