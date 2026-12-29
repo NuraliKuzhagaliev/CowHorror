@@ -396,7 +396,8 @@ func _request_interact(path: NodePath, waited: float = 0.0) -> void:
 	if not accepts_request_from(multiplayer.get_remote_sender_id()) or _is_flooding():
 		return
 	var target: Interactable = get_node_or_null(path) as Interactable
-	if target == null or target.is_local:
+	# What is held is done by the host's clock alone (`_request_hold`): a tap on it would finish it at once.
+	if target == null or target.is_local or target.kind != Interactable.Kind.TAP:
 		return
 	var body: Node3D = target.get_parent() as Node3D
 	if _distance_to(body) <= MAX_REQUEST_DISTANCE:
