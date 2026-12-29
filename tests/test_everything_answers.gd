@@ -53,7 +53,10 @@ func _go_through(path: String, least: int) -> void:
 	get_tree().node_added.connect(_on_node)
 	var used: int = 0
 	var silent: PackedStringArray = PackedStringArray()
-	for node: Node in _level.find_children("*", "", true, false):
+	for node: Variant in _level.find_children("*", "", true, false):
+		if not is_instance_valid(node):
+			# Drawn anew while the others were used (the names on the board).
+			continue
 		var use: Interactable = node as Interactable
 		if use == null:
 			continue

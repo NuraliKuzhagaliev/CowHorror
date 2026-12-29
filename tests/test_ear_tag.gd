@@ -152,7 +152,10 @@ func test_fourteen_nails_and_only_those_who_play() -> void:
 	assert_eq(entries[410]["tag"], EarTag.Colour.YELLOW, "his tag still hangs there")
 	assert_eq(entries[409]["name"], "", "Alina is not in the game")
 	assert_eq(entries[412]["name"], FarmSack.ARMAN)
-	assert_true(entries[404]["gone"] and entries[412]["gone"])
+	assert_true(entries[404]["gone"])
+	assert_false(entries[412]["gone"], "nobody knows of Arman yet")
+	_level.arman.was_seen = true
+	assert_true(_level.board.entries_now()[412]["gone"], "and now they do")
 	assert_eq(entries[417]["tag"], EarTag.Colour.NONE)
 	_cages._apply_tag(1, EarTag.Colour.RED, 2, false)
 	entries = _board.entries_now()

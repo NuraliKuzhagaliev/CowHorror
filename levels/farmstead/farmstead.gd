@@ -160,6 +160,7 @@ func _ready() -> void:
 	HisLight.create(self, hunters.farmer, farm, narrator)
 	cages = FarmCages.create(self, farm)
 	board = HerdBoard.create(self, farm, cages)
+	board.friend = arman
 	carry = FarmCarry.create(self, hunters.farmer, cages)
 	hunters.farmer.throat.watch_lamps(farm)
 	heads = CarcassHeads.create(self, farm)

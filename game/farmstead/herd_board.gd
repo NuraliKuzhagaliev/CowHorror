@@ -29,6 +29,8 @@ const STROKE_AFTER: float = 2.2
 ## Host: somebody has read it.
 signal read(player: Player)
 
+## Arman, who hangs in the basement (null: no such body).
+var friend: ArmanRemains
 var _cages: FarmCages
 var _wood: Material
 var _drawn: String = ""
@@ -136,7 +138,8 @@ func entries_now() -> Dictionary[int, Dictionary]:
 		found[number] = {"name": "", "gone": false, "tag": EarTag.Colour.YELLOW, "strokes": 0}
 	for number: int in GONE:
 		found[number] = {"name": GONE[number], "gone": true, "tag": EarTag.Colour.RED, "strokes": 2}
-	found[ARMAN] = {"name": FarmSack.ARMAN, "gone": true, "tag": EarTag.Colour.YELLOW, "strokes": 0}
+	# His name stands there from the first; that it is struck out is seen by nobody before they know it.
+	found[ARMAN] = {"name": FarmSack.ARMAN, "gone": friend != null and friend.was_seen, "tag": EarTag.Colour.YELLOW, "strokes": 0}
 	found[LAST]["tag"] = EarTag.Colour.NONE
 	if is_inside_tree():
 		for node: Node in get_tree().get_nodes_in_group(&"players"):
