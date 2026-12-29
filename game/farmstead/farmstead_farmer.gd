@@ -705,10 +705,30 @@ func _update_sight(candidates: Array[Dictionary], delta: float) -> void:
 		elif _meters.has(peer):
 			_meters[peer] = minf(_meters[peer], FarmerWary.STILL_MOST)
 	super._update_sight(candidates, delta)
+	_look_up_from_it(candidates)
 	if state in WONDERS:
 		wary.tick(delta, _meters, func(peer: int) -> bool: return shows.get(peer, false))
 	else:
 		wary.reset()
+
+
+## Before a hiding place all his mind is on the door, and he has eyes all the same: who steps before them, upright or with a
+## light, he goes for. Behind his back they may creep up to his belt.
+func _look_up_from_it(candidates: Array[Dictionary]) -> void:
+	if state != State.CHECK_SPOT or visit == null or visit.knows or visit.step == HideVisit.Step.OPEN or not _may_hunt():
+		return
+	for one: Dictionary in candidates:
+		var peer: int = int(one["id"])
+		if float(one["visible"]) <= 0.0 or float(one["distance"]) > FEELS or _meters.get(peer, 0.0) < 1.0:
+			continue
+		var player: Player = _player_of(peer)
+		var creeps: bool = _is_low(player) and not _is_lit(player)
+		if creeps or not in_cone(-global_basis.z, player.global_position - global_position, sight_half_angle):
+			continue
+		selector.current = peer
+		_last_known = player.global_position
+		_enter(State.CHASE, 0.0)
+		return
 
 
 func _speed_of(peer: int, delta: float) -> float:

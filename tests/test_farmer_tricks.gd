@@ -207,6 +207,60 @@ func test_a_post_that_has_stood_there_before_he_trusts_for_longer() -> void:
 	assert_almost_eq(_farmer._trusts_until[1] - _farmer._clock, FarmerWary.TRUSTS, 0.1, "somewhere else it is a new one")
 
 
+# ---- at a hiding place -----------------------------------------------------------------------------------------------
+
+## He listens at the wardrobe of the bedroom with the player in it; the friend comes to where he has room, `before` him or
+## behind his back.
+func _listens_with_a_friend(before: bool, crouched: bool, lit: bool) -> void:
+	var spot: HideSpot = _level.get_node(^"HideBedroomWardrobe")
+	_player.global_position = spot.exit_position()
+	spot._apply_enter(1)
+	var friend: Player = _befriend(FAR_OFF)
+	friend.set_physics_process(false)
+	(friend.get_node(^"Sync") as Node).set_physics_process(false)
+	await wait_physics_frames(75)
+	await _wake(spot.exit_position() - spot.global_basis.z * 2.0, false)
+	Input.action_press(&"hold_breath")
+	assert_true(_farmer._begin_visit(spot, false))
+	await wait_until(func() -> bool: return _farmer.visit != null and _farmer.visit.step == HideVisit.Step.OUT and _farmer.visit.left < 1.0, 5.0)
+	assert_true(_farmer.visit != null and _farmer.visit.is_listening())
+	var at: Vector3 = _room_near_him(friend, before)
+	assert_true(at.is_finite(), "there is room for them")
+	friend.global_position = at
+	(friend.get_node(^"Sync") as PlayerSync).net_crouched = crouched
+	_light(friend, lit)
+	await wait_physics_frames(50)
+	Input.action_release(&"hold_breath")
+
+
+func _room_near_him(friend: Player, before: bool) -> Vector3:
+	for metres: float in [1.6, 2.0, 2.4, 2.8, 3.2]:
+		for degrees: float in ([35.0, -35.0, 50.0, -50.0] if before else [180.0, 165.0, -165.0, 150.0, -150.0]):
+			var at: Vector3 = _farmer.to_global(Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(degrees)) * metres) + Vector3.UP * 0.1
+			var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+				_farmer.global_position + Vector3.UP * 1.4, at + Vector3.UP * 1.1, 1, [_farmer.get_rid()])
+			if friend.fits_at(at) and _farmer.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+				return at
+	return Vector3.INF
+
+
+func test_listening_he_sees_a_friend_who_steps_before_him(lit: bool = use_parameters([true, false])) -> void:
+	await _listens_with_a_friend(true, false, lit)
+	assert_true(_farmer.is_hunting())
+	assert_eq(_farmer.selector.current if not _level.carry.is_on() else int(_level.carry.peer), FRIEND)
+
+
+func test_listening_he_does_not_notice_who_creeps_up_behind_him() -> void:
+	await _listens_with_a_friend(false, true, false)
+	assert_false(_farmer.is_hunting())
+	assert_not_null(_farmer.visit)
+
+
+func test_listening_he_does_not_notice_who_stands_behind_his_back() -> void:
+	await _listens_with_a_friend(false, false, false)
+	assert_false(_farmer.is_hunting(), "all his mind is on the door")
+
+
 func test_a_guest_who_crouches_in_the_dark_is_as_hard_to_see_as_the_host() -> void:
 	await _wake(YARD, false)
 	_farmer.set_physics_process(false)
