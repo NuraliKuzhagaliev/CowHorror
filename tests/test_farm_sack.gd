@@ -343,6 +343,29 @@ func test_the_last_checkpoint_does_not_give_the_moment_again() -> void:
 	SaveData.remove(SaveData.PATH)
 
 
+## The lamp beside him is a broken one: it burns steadily while they look, then flickers as before.
+func test_he_is_never_shown_in_the_dark() -> void:
+	var arman: ArmanRemains = _level.arman
+	var lamp: LampFlicker = null
+	for node: Node in _level.find_children("*", "Light3D", true, false):
+		if node is LampFlicker and (node as LampFlicker).global_position.distance_to(arman.global_position) < 5.0:
+			lamp = node as LampFlicker
+	assert_not_null(lamp, "there is one")
+	if lamp == null:
+		return
+	lamp.on_chance = 0.0
+	await wait_seconds(2.2)
+	assert_eq(lamp.light_energy, 0.0)
+	arman._stand_still(false)
+	var darkest: float = INF
+	for look: int in 25:
+		await wait_seconds(0.1)
+		darkest = minf(darkest, lamp.light_energy)
+	assert_almost_eq(darkest, lamp.full(), 0.001)
+	await wait_seconds(ArmanRemains.STILL_SECONDS)
+	assert_eq(lamp.light_energy, 0.0, "it is broken again")
+
+
 ## In older saves he lay in the cowshed and may have been seen there: in the basement he is new to them.
 func test_an_older_save_of_before_the_basement_has_not_seen_him() -> void:
 	_story.set_state({"phase": FarmsteadStory.Phase.SEARCH, "body_found": true, "arman_seen": true})

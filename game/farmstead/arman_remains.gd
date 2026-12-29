@@ -30,8 +30,10 @@ const SEEN_EVERY: float = 0.25
 const DRAWN_AFTER: float = 3.0
 const DRAWN_FOR: float = 2.6
 const DRAWN_VIEW: float = 44.0
-## Then nothing is heard of the night for so long, and it goes to the heart.
+## Then nothing is heard of the night for so long, and it goes to the heart. The broken lamp this near to him (metres)
+## burns steadily meanwhile: nobody is shown the dark.
 const STILL_SECONDS: float = 7.0
+const LAMP_WITHIN: float = 5.0
 const FRIGHT: float = 15.0
 
 const GORE: PackedScene = preload("res://assets/models/characters/p5/arman_gore.glb")
@@ -70,6 +72,8 @@ var _look_in: float = 0.0
 var _overlooked: float = 0.0
 ## Host: who has had that moment (their characters: a peer has another number in the next game).
 var _had: Array[int] = []
+## The own machine: the lamp that is held lit for it.
+var _lamp: LampFlicker
 var _still: Node
 var _gaze: LookLock
 ## Where the iron holds his wrist (the parent's space); the chain goes on so far up (0: the map has one).
@@ -354,7 +358,31 @@ func _stand_still(draws_eyes: bool) -> void:
 	_still.add_to_group(MusicDirector.QUIET)
 	_still.add_to_group(RiversideAmbience.STILL)
 	add_child(_still)
-	get_tree().create_timer(STILL_SECONDS, false).timeout.connect(_still.queue_free)
+	_lamp = _lamp_beside()
+	if _lamp != null:
+		_lamp.show_lit(true)
+		_lamp.hold(true)
+	get_tree().create_timer(STILL_SECONDS, false).timeout.connect(_go_on)
+
+
+func _go_on() -> void:
+	if is_instance_valid(_still):
+		_still.queue_free()
+	if is_instance_valid(_lamp):
+		_lamp.let_go()
+	_lamp = null
+
+
+## The broken lamp he hangs by, or null.
+func _lamp_beside() -> LampFlicker:
+	var found: LampFlicker = null
+	var best: float = LAMP_WITHIN
+	for node: Node in get_parent().find_children("*", "Light3D", true, false):
+		var lamp: LampFlicker = node as LampFlicker
+		if lamp != null and lamp.global_position.distance_to(global_position) < best:
+			best = lamp.global_position.distance_to(global_position)
+			found = lamp
+	return found
 
 
 ## Host: the first look tells what has happened; whoever looks again finds a little more, and the cloth is heard under
