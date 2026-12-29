@@ -1153,6 +1153,8 @@ func _farm_begin(with_under: bool = false) -> void:
 	await bot.wait(3.0)
 	bot.shot("farm_start")
 	await light_up()
+	# The level sees to it that everybody has come where the chapter begins (Arrivals): who is put elsewhere sooner is sent back.
+	await bot.wait(5.0)
 
 
 ## Walks by the farmer's navigation mesh, as a player who knows the way, and opens the doors that are in it.
