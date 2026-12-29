@@ -7,7 +7,7 @@ extends Node
 const MAIN: PackedScene = preload("res://core/main.tscn")
 const NAMES: Dictionary[int, String] = {0: "low", 1: "medium", 2: "high"}
 const LOADS_WITHIN: float = 90.0
-const SETTLES: float = 6.0
+const SETTLES: float = 9.0
 
 var _out: String
 var _main: Node
@@ -34,6 +34,10 @@ func _ready() -> void:
 	await _wait(1.0)
 	for menu: Node in _main.find_children("*", "MainMenu", true, false):
 		(menu as MainMenu).dismiss()
+	# The mouse stays free, which the game takes for a pause.
+	var pause: CanvasItem = _main.get_node(^"%PauseMenu") as CanvasItem
+	pause.process_mode = Node.PROCESS_MODE_DISABLED
+	pause.modulate.a = 0.0
 	for quality: String in qualities:
 		Settings.quality = int(quality)
 		Settings.apply()
