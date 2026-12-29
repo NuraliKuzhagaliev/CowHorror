@@ -91,7 +91,8 @@ static func _build_forearm(build: DreamBuilder) -> void:
 static func _build_skull(build: DreamBuilder) -> void:
 	_hull(build, [[0.13, 0.07, 0.13, 0.095, 0.05, 0.055, -0.05], [-0.05, 0.085, 0.175, 0.185, 0.095, 0.085, -0.06], [-0.135, 0.04, 0.1, 0.066, -0.005, 0.06, -0.085],
 		[-0.33, 0.036, 0.03, 0.06, -0.035, 0.046, -0.1], [-0.44, 0.033, -0.028, 0.051, -0.07, 0.04, -0.112], [-0.468, 0.02, -0.046, 0.034, -0.074, 0.026, -0.1]],
-		{Vector2i(1, 0): 0.78, Vector2i(1, 4): 0.78, Vector2i(3, 5): 0.74})
+		{Vector2i(1, 0): 0.66, Vector2i(1, 4): 0.66})
+	_nose(build)
 	build.limb(Vector3(0.1, 0.11, 0.02), Vector3(0.32, 0.17, 0.0), 0.042, 0.032, BONE)
 	build.limb(Vector3(0.32, 0.17, 0.0), Vector3(0.44, 0.38, -0.06), 0.032, 0.006, BONE)
 	build.limb(Vector3(-0.1, 0.11, 0.02), Vector3(-0.25, 0.15, 0.01), 0.042, 0.034, BONE)
@@ -103,6 +104,31 @@ static func _build_skull(build: DreamBuilder) -> void:
 			build.limb(Vector3(side * 0.052, -0.085 - tooth * 0.003, z), Vector3(side * 0.05, -0.122 - tooth * 0.003 + 0.01 * (tooth % 2), z), 0.015, 0.008, BONE)
 
 
+## Two black slits, a bridge of bone between them. They lie a hair above the bone, whose upper side is level across.
+static func _nose(build: DreamBuilder) -> void:
+	const ABOVE: float = 0.006
+	# From the forehead to the mouth: z, then the inner and the outer edge.
+	const EDGES: Array[Vector3] = [Vector3(-0.265, 0.006, 0.01), Vector3(-0.33, 0.004, 0.02), Vector3(-0.385, 0.005, 0.029), Vector3(-0.432, 0.01, 0.018)]
+	# The upper side of the skull there: z and height.
+	const TOP: Array[Vector2] = [Vector2(-0.135, 0.1), Vector2(-0.33, 0.03), Vector2(-0.44, -0.028)]
+	var blank: PackedVector2Array = PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN])
+	for part: int in EDGES.size() - 1:
+		var high: Vector3 = EDGES[part]
+		var low: Vector3 = EDGES[part + 1]
+		var y_high: float = _height_on(TOP, high.x) + ABOVE
+		var y_low: float = _height_on(TOP, low.x) + ABOVE
+		for side: float in [-1.0, 1.0]:
+			build.face(HOLE, Vector3(side * high.y, y_high, high.x), Vector3(side * high.z, y_high, high.x), Vector3(side * low.z, y_low, low.x),
+				Vector3(side * low.y, y_low, low.x), Vector3.UP, blank)
+
+
+static func _height_on(line: Array[Vector2], z: float) -> float:
+	for index: int in line.size() - 1:
+		if z >= line[index + 1].x:
+			return lerpf(line[index].y, line[index + 1].y, inverse_lerp(line[index].x, line[index + 1].x, z))
+	return line[-1].y
+
+
 static func _build_jaw(build: DreamBuilder) -> void:
 	_hull(build, [[0.0, 0.05, -0.02, 0.066, -0.06, 0.045, -0.1], [-0.22, 0.036, -0.055, 0.05, -0.08, 0.03, -0.105], [-0.41, 0.03, -0.085, 0.042, -0.1, 0.024, -0.118]], {})
 	for tooth: int in 5:
@@ -111,7 +137,7 @@ static func _build_jaw(build: DreamBuilder) -> void:
 
 
 ## A faceted tube along Z of six-cornered rings: [z, half width and height of the top, of the middle, of the foot]. In some
-## of its faces (ring, face) is a hole of this size: the sockets and the slit of the nose, black inside.
+## of its faces (ring, face) is a hole of this size: the sockets, black inside.
 static func _hull(build: DreamBuilder, rings: Array[Array], holes: Dictionary[Vector2i, float]) -> void:
 	var corners: Array[PackedVector3Array] = []
 	for ring: Array in rings:
