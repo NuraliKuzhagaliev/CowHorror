@@ -6,7 +6,9 @@ extends Node3D
 ## wounds are those of an animal, but somebody has hung him there: the game does not say who killed him. He does not move.
 ## Built alike on every peer from these numbers alone. E on him looks at him (`looked_at`, host).
 ##
-## Whoever wakes in a cage has him before them. The first time a player sees him the night stands still (`seen`, host).
+## Whoever wakes in a cage has him before them. The first time a player sees him the night stands still (`seen`, host). Who
+## slept then, or had the pillar of the fourth cage between, has that moment later, on their way out: each machine keeps
+## it for its own player.
 ##
 ## Children: `KillBody` (this node is on the floor under the wrist, +Z the way he faces), `Look` (the prompt), the chain,
 ## blood pools.
@@ -65,6 +67,8 @@ var was_seen: bool = false
 var may_be_seen: Callable = Callable()
 var _look_in: float = 0.0
 var _overlooked: float = 0.0
+## Every peer: the player of this machine has not seen him while the others have.
+var _is_owed: bool = false
 var _still: Node
 var _gaze: LookLock
 ## Where the iron holds his wrist (the parent's space); the chain goes on so far up (0: the map has one).
@@ -220,16 +224,21 @@ static func _glass() -> StandardMaterial3D:
 
 ## Host: whether somebody sees him for the first time. Nobody looks past him for long.
 func _physics_process(delta: float) -> void:
-	if was_seen or not multiplayer.is_server():
+	if was_seen and not _is_owed or not was_seen and not multiplayer.is_server():
 		return
 	_look_in -= delta
 	if _look_in > 0.0:
 		return
 	_look_in = SEEN_EVERY
+	if was_seen:
+		var own: Player = _own_player()
+		if own != null and _can_see(own):
+			_is_owed = false
+			_stand_still(true)
+		return
 	if may_be_seen.is_valid() and not bool(may_be_seen.call()):
 		return
-	var here: Array[Player] = Graybox.players(get_tree()).filter(
-		func(player: Player) -> bool: return _is_before_him(player) and _is_in_sight(player))
+	var here: Array[Player] = Graybox.players(get_tree()).filter(_can_see)
 	if here.is_empty():
 		return
 	_overlooked += SEEN_EVERY
@@ -247,6 +256,17 @@ func _be_seen_by(player: Player, draws_eyes: bool) -> void:
 	if StressDirector.current != null:
 		StressDirector.current.add_stress(player.get_multiplayer_authority(), FRIGHT)
 	seen.emit(player)
+
+
+func _can_see(player: Player) -> bool:
+	return _is_before_him(player) and _is_in_sight(player)
+
+
+func _own_player() -> Player:
+	for player: Player in Graybox.players(get_tree()):
+		if player.is_multiplayer_authority():
+			return player
+	return null
 
 
 ## Awake, down here with him and near enough.
@@ -285,11 +305,19 @@ func _looks_at_him(player: Player) -> bool:
 @rpc("authority", "call_local", "reliable")
 func _apply_seen(draws_eyes: bool) -> void:
 	was_seen = true
-	var is_near: bool = Graybox.players(get_tree()).any(func(player: Player) -> bool:
-		return player.is_multiplayer_authority() and player.global_position.distance_to(global_position) <= STILL_REACH)
-	if is_near and draws_eyes:
+	var own: Player = _own_player()
+	if own == null or own.global_position.distance_to(global_position) > STILL_REACH:
+		return
+	_is_owed = not _can_see(own)
+	if not _is_owed:
+		_stand_still(draws_eyes)
+
+
+## Every peer: nothing of the night is heard for a while, and the own eyes may be drawn to him.
+func _stand_still(draws_eyes: bool) -> void:
+	if draws_eyes:
 		_gaze.hold_own(body.bone_position(&"chest") + Vector3.UP * 0.15, DRAWN_FOR, DRAWN_VIEW)
-	if not is_near or is_instance_valid(_still):
+	if is_instance_valid(_still):
 		return
 	_still = Node.new()
 	_still.add_to_group(MusicDirector.QUIET)

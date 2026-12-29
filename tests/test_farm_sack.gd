@@ -261,6 +261,30 @@ func test_the_eyes_of_whoever_looks_past_him_are_drawn_to_him() -> void:
 	assert_true(arman._looks_at_him(_player), "his eyes are on him")
 
 
+## While a friend sees him, whoever sleeps still, or has the pillar of the fourth cage between, has nothing to look at. On
+## their way out they have the moment too.
+func test_whoever_could_not_see_him_has_the_moment_on_the_way_out() -> void:
+	var arman: ArmanRemains = _level.arman
+	watch_signals(arman)
+	var cage: int = FarmCages.COUNT + FarmCages.BASEMENT_COUNT - 1
+	_player.put_down(_level.cages.bed(cage), PI)
+	_player.set_physics_process(false)
+	_player.is_asleep = true
+	await wait_physics_frames(3)
+	arman._apply_seen(true)
+	await wait_seconds(0.6)
+	assert_true(arman._is_owed)
+	assert_false(arman._gaze.is_on(), "nobody stares at a pillar")
+	assert_null(get_tree().get_first_node_in_group(RiversideAmbience.STILL))
+	_player.is_asleep = false
+	_player.global_position = arman.global_position + Vector3(0.0, 0.15, -2.5)
+	_look(arman.global_position + Vector3(4.0, 1.5, -2.5))
+	await wait_seconds(1.4)
+	assert_false(arman._is_owed)
+	assert_true(arman._looks_at_him(_player), "the eyes are drawn to him now")
+	assert_not_null(get_tree().get_first_node_in_group(RiversideAmbience.STILL), "and the night stands still")
+
+
 ## In older saves he lay in the cowshed and may have been seen there: in the basement he is new to them.
 func test_an_older_save_of_before_the_basement_has_not_seen_him() -> void:
 	_story.set_state({"phase": FarmsteadStory.Phase.SEARCH, "body_found": true, "arman_seen": true})

@@ -2,5 +2,5 @@
 
 [ext_resource type="Script" path="res://tools/qa/arman_cages.gd" id="1"]
 
-[node name="ArmanCages" type="Node"]
+[node name="FromBehindBars" type="Node"]
 script = ExtResource("1")
