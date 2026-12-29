@@ -426,3 +426,26 @@ func test_the_screen_and_its_keys_fit_the_picture() -> void:
 			var seen: Vector2 = size * 0.5 + Vector2(at.x, -at.y) / (-at.z * tan(deg_to_rad(angle) * 0.5)) * height * 0.5
 			assert_true(Rect2(Vector2.ZERO, size).has_point(seen), "%s at %d: %s" % [key, height, seen])
 			assert_lt(seen.x, glass[0].x, "beside the screen")
+
+
+## Only the little screen shines there: a lit flashlight goes dark meanwhile and burns again afterwards.
+func test_a_flashlight_goes_dark_for_the_tape() -> void:
+	var team: Array[Player] = await _begin(1)
+	_circle.finish()
+	await wait_process_frames(2)
+	var torch: WorldItem = ITEM.instantiate() as WorldItem
+	torch.name = "Torch"
+	torch.data = ItemCatalog.data(ItemCatalog.FLASHLIGHT)
+	_level.add_child(torch)
+	await wait_physics_frames(2)
+	team[0].inventory.pick_up(torch)
+	await wait_process_frames(2)
+	team[0].flashlight.hold(torch)
+	team[0].flashlight.set_on(true)
+	assert_true(team[0].flashlight.is_on)
+	_circle.begin(_camera, team[0], team)
+	await wait_process_frames(2)
+	assert_false(team[0].flashlight.is_on)
+	_circle.finish()
+	await wait_process_frames(2)
+	assert_true(team[0].flashlight.is_on)
