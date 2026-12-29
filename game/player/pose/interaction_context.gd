@@ -35,5 +35,7 @@ var throw_ready: bool = false
 ## Where the body faces (radians) and how far the head is turned away from it (look minus body).
 var body_yaw: float = 0.0
 var twist: float = 0.0
+## The trunk is bent over what the eyes rest on, so far (radians).
+var bent: float = 0.0
 ## Standing on something (no lean is measured in the air).
 var grounded: bool = true

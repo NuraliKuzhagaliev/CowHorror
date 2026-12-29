@@ -8,6 +8,8 @@ extends CanvasLayer
 const LAYER_INDEX: int = 8
 ## The date his camcorder was set to (it was never set right).
 const STAMP: String = "JAN 01 1998"
+## The picture grows out of the flip screen before their eyes until it fills everything (seconds).
+const GROWS: float = 0.45
 const TINT: Color = Color(0.86, 0.9, 0.84)
 
 var clock: float = 0.0
@@ -72,7 +74,11 @@ func _draw_tape() -> void:
 	var area: Vector2 = _view.size
 	_view.draw_rect(Rect2(Vector2.ZERO, area), Color.BLACK, true)
 	var picture: Rect2 = TapeDraw.frame_43(area)
-	var size: int = maxi(int(area.y * 0.04), 14)
+	if clock < GROWS and CameraMenu.last_glass.has_area():
+		var share: float = smoothstep(0.0, 1.0, clock / GROWS)
+		var from: Rect2 = Rect2(CameraMenu.last_glass.position * area, CameraMenu.last_glass.size * area)
+		picture = Rect2(from.position.lerp(picture.position, share), from.size.lerp(picture.size, share))
+	var size: int = maxi(int(picture.size.y * 0.04), 14)
 	_rng.seed = int(clock * 24.0)
 	var at: Dictionary = RoadScenes.frame_at(clock, counts)
 	var part: int = int(at["part"])

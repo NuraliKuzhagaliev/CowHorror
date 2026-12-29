@@ -122,6 +122,10 @@ var character: int = 0
 var input_locked: bool = false
 ## A scene holds the player where they stand: no step, no jump, nothing used, but they look round freely (BridgeIntro).
 var feet_locked: bool = false
+## Something small before the face has every key: words are typed on the phone (PhoneScreen), the files of the camera are
+## watched together (TapeCircle). No step, nothing used, thrown or put down meanwhile. Only on the owner's peer; whoever
+## set it takes it back.
+var key_owner: Node
 ## A hand on a door that is eased open has the feet too: they go along with the handle (world, metres a second). INF: free.
 var door_step: Vector3 = Vector3.INF
 ## Caught: a spectator now, without a body that others can see or bump into.
@@ -263,7 +267,7 @@ func _physics_process(delta: float) -> void:
 	_stance.is_crawling = gait.crawls
 	_stance.update(delta)
 	var input: Vector2 = Vector2.ZERO
-	if not input_locked and not feet_locked and down_left <= 0.0:
+	if not input_locked and not feet_locked and not keys_go_elsewhere() and down_left <= 0.0:
 		input = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
 	is_sprinting = _wants_to_sprint(input)
 	_stamina.tick(delta, is_sprinting)
@@ -341,6 +345,11 @@ func _add_model(is_own: bool) -> void:
 	name_tag.visible = not is_own
 
 
+## The name over the head, never over one's own.
+func show_name(on: bool) -> void:
+	(%NameTag as Label3D).visible = on and not is_multiplayer_authority()
+
+
 func _show_head_of(other: Player, is_shown: bool) -> void:
 	if is_instance_valid(other):
 		(other.get_node(^"%Animator") as CharacterAnimator).show_head(is_shown)
@@ -394,7 +403,11 @@ func is_driving() -> bool:
 
 ## A page, the backpack or the till has the keys now: nothing is taken out behind it.
 func keys_are_taken() -> bool:
-	return NotebookPanel.blocks_interaction() or BackpackPanel.is_open or (input_locked and vehicle == null)
+	return NotebookPanel.blocks_interaction() or BackpackPanel.is_open or keys_go_elsewhere() or (input_locked and vehicle == null)
+
+
+func keys_go_elsewhere() -> bool:
+	return is_instance_valid(key_owner)
 
 
 ## Turns the body (left/right) and the head (up/down) by a mouse movement in pixels.
@@ -652,7 +665,7 @@ func _apply_jump_and_gravity(delta: float) -> void:
 		velocity += get_gravity() * delta
 		return
 	var can_jump: bool = not _stance.is_crouched and not _stamina.is_exhausted and not is_pushing() and not pocket_light.is_reading and down_left <= 0.0
-	if can_jump and not input_locked and not feet_locked and Input.is_action_just_pressed(&"jump"):
+	if can_jump and not input_locked and not feet_locked and not keys_go_elsewhere() and Input.is_action_just_pressed(&"jump"):
 		velocity.y = sqrt(2.0 * get_gravity().length() * jump_height)
 		_stamina.spend(jump_stamina_cost)
 
@@ -811,7 +824,7 @@ func _target_velocity(input: Vector2) -> Vector3:
 
 ## Where the player at this machine wants to go now (world, flat, up to 1).
 func wished_way() -> Vector3:
-	if input_locked or feet_locked or down_left > 0.0:
+	if input_locked or feet_locked or keys_go_elsewhere() or down_left > 0.0:
 		return Vector3.ZERO
 	var input: Vector2 = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
 	return global_basis * Vector3(input.x, 0.0, input.y)
@@ -944,7 +957,8 @@ func is_riding() -> bool:
 ## The owner's word on whether this body is solid to the other players now (see BODY_LAYER); PlayerSync sends it, so
 ## every peer agrees (climbing and the last moment in a hiding place are only known to the owner).
 func wants_solid() -> bool:
-	return not is_dead and not is_asleep and carrier == null and not is_climbing and not hiding.is_in_spot() and not is_riding() and _passing_left <= 0.0
+	return not is_dead and not is_asleep and carrier == null and not is_climbing and not hiding.is_in_spot() and not is_riding() and _passing_left <= 0.0 \
+			and not key_owner is TapeCircle
 
 
 ## On every peer, each tick: the body is solid to the other players as its owner says (never while dead).

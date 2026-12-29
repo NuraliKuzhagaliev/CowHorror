@@ -74,9 +74,8 @@ const GRASS_REACH: float = 6.0
 const REMAINS_REACH: float = 5.5
 ## The frames of the fallen camera that join the team's tape (shares of it).
 const TEAM_TAPE_AT: Array[float] = [0.1, 0.2, 0.3, 0.45]
-## They gather so near to the camera before the tape plays; whoever does not come is waited for so long.
+## They gather so near to the camera before the tape plays (TapeCircle).
 const GATHER_REACH: float = 3.0
-const GATHER_LIMIT: float = 25.0
 const TELL_EVERY: float = 4.0
 ## The fear of everybody after the tape (of 100): the meter shows for the first time.
 const TAPE_FEAR: float = 60.0
@@ -130,6 +129,8 @@ var narrator: StoryNarrator
 var talk: Conversation
 var bush: FearBush
 var clues: RoadClues
+## They look at his camera together.
+var circle: TapeCircle
 ## What happens behind the tree, and what is left there.
 var loss: TreeLoss
 ## Nobody goes after him while the bikes are flat.
@@ -251,6 +252,10 @@ func _ready() -> void:
 	_level.add_child(_cracked)
 	clues = RoadClues.create(_level, _steppe, SteppeKit.marker(_steppe, "marker_arman_camera"))
 	clues.camera_taken.connect(_on_camera_taken)
+	circle = TapeCircle.create(_level)
+	circle.tape_wanted.connect(func() -> void:
+		if phase == Phase.GATHER:
+			_play_the_tape())
 	footage = ArmanFootage.create(_level)
 	ArmanTapeView.attach.call_deferred(_level, footage)
 	_let_her_through_the_herd()
@@ -344,6 +349,7 @@ func _on_peer(peer_id: int) -> void:
 	if multiplayer.is_server():
 		friend.send_state(peer_id)
 		clues.send_state(peer_id)
+		circle.send_state(peer_id)
 		if loss != null:
 			loss.send_state(peer_id)
 		thorns.send_state(peer_id)
@@ -480,6 +486,7 @@ func set_state(state: Dictionary) -> void:
 	var saved: Variant = state.get("phase")
 	if not multiplayer.is_server() or not (saved is int or saved is float):
 		return
+	circle.finish()
 	if int(saved) in [Phase.MENDED, Phase.AFTER, Phase.REVEAL, Phase.FIELD]:
 		thorns.skip()
 		swarm.skip()
@@ -843,22 +850,29 @@ func _on_camera_taken(player: Player) -> void:
 	_tell_clock = TELL_EVERY * 0.5
 	clues.put_away()
 	clues.lift(player)
+	circle.begin(clues.item, player, living(Graybox.players(get_tree())))
 	talk.play(ChapterOneTalks.CAMERA, player.global_position, _taker)
 
 
 func _gather(team: Array[Player], delta: float) -> void:
-	var here: int = team.filter(func(player: Player) -> bool: return player.global_position.distance_to(clues.camera_at) <= GATHER_REACH).size()
-	if (here >= team.size() or phase_time >= GATHER_LIMIT) and talk.is_over():
+	circle.tick(delta, team, talk.is_over())
+	if phase != Phase.GATHER:
+		return
+	if not CutscenePlayer.enabled and talk.is_over() and team.all(func(player: Player) -> bool: return player.global_position.distance_to(clues.camera_at) <= GATHER_REACH):
+		# A level built on its own has no scenes: the story goes by its own clock.
 		_play_the_tape()
 		return
 	_tell_clock -= delta
-	if here < team.size() and _tell_clock <= 0.0:
+	if circle.here < team.size() and _tell_clock <= 0.0:
 		_tell_clock = TELL_EVERY
-		_apply_count.rpc("CH1_GATHER", here, team.size())
+		for player: Player in team:
+			if not circle.has_in(player.get_multiplayer_authority()):
+				_apply_count.rpc_id(player.get_multiplayer_authority(), "CH1_GATHER", circle.here, team.size())
 
 
 func _play_the_tape() -> void:
 	_enter(Phase.TAPE)
+	circle.play()
 	_apply_phones_away.rpc()
 	loss.set_lamp(false)
 	var args: Dictionary = {"spot": loss.spot, "away": loss.on, "counts": footage.counts()}
@@ -872,6 +886,7 @@ func _play_the_tape() -> void:
 ## They have heard the whistling. From here on fear is real; somebody thinks of the phones.
 func _tape_over() -> void:
 	tape_seen = true
+	circle.finish()
 	clues.free_camera()
 	fog.clear_to(RoadFog.CLEAR_TAPE, FOG_THINS)
 	_keep_on_the_team_tape()

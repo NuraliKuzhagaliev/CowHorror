@@ -1,6 +1,6 @@
 class_name PhoneLook
 extends Node3D
-## The phone TELKO M2 as it is seen: four cases, one for each hero, with a live screen, keys that go in, and the lamp.
+## The phone M2 as it is seen: four cases, one for each hero, with a live screen, keys that go in, and the lamp.
 ## It stands upright: the keys and the screen look at its owner (+Z), the lamp on its back away from them. Root of
 ## data/models/phone.tscn.
 
@@ -25,12 +25,30 @@ const GLOW_ENERGY: float = 0.35
 const GLOW_REACH: float = 0.6
 ## On the viewer's own fingers the same light is close and in the way of the eyes: this much of it.
 const OWN_GLOW: float = 0.3
-const PRESS_DEPTH: float = 0.0009
-const PRESS_SECONDS: float = 0.12
+## A key goes in as deep as the case, no deeper: the case would cover it. The middle of the joystick goes deeper, its edge
+## leans (radians) and slides a little.
+const PRESS_DEPTH: float = 0.0010
+const JOY_DEPTH: float = 0.0015
+const JOY_LEAN: float = 0.34
+const JOY_SLIDES: float = 0.0006
+## How the case nods towards a key: for each metre the key is off its middle (radians a second), and how it is pushed back.
+const MIDDLE: Vector2 = Vector2(0.0, 0.05)
+const NOD: Vector3 = Vector3(-26.0, 34.0, -5.0)
+const JOY_REACH: float = 0.012
+const PUSHED: float = -0.085
+## Half the size of a key, and how far from its middle the joystick is pressed and leant (metres): for the cursor.
+const KEY_HALF: Vector2 = Vector2(0.0063, 0.0028)
+const JOY_MIDDLE: float = 0.0026
+const JOY_EDGE: float = 0.0066
+## The height of the keys over the middle of the case: the cursor points at this plane.
+const KEYS_AT: float = 0.0105
 const LENS_GLOW: float = 4.0
 const KEY_NODES: Dictionary[StringName, String] = {
 	&"star": "key_s", &"hash": "key_h", &"soft_l": "key_soft_l", &"soft_r": "key_soft_r", &"call": "key_call", &"end": "key_end",
-	&"up": "key_joy", &"down": "key_joy", &"left": "key_joy", &"right": "key_joy", &"ok": "key_joy",
+}
+const JOYSTICK: String = "key_joy"
+const JOY_WAYS: Dictionary[StringName, Vector2] = {
+	&"up": Vector2(0.0, 1.0), &"down": Vector2(0.0, -1.0), &"left": Vector2.LEFT, &"right": Vector2.RIGHT, &"ok": Vector2.ZERO,
 }
 
 ## In the viewer's own hand: no glow round the lamp on its back, which only others can see, and a weaker screen light.
@@ -44,7 +62,8 @@ var _glass: ShaderMaterial = ShaderMaterial.new()
 var _lens: StandardMaterial3D
 var _halo: MeshInstance3D
 var _glow: OmniLight3D = OmniLight3D.new()
-var _presses: Dictionary[Node3D, Tween] = {}
+## Its keys, and the nod of the case under them.
+var keys: LivingKeys = LivingKeys.new()
 
 
 func _init() -> void:
@@ -76,7 +95,6 @@ func dress(case: StringName) -> void:
 	if case == _case or not CASES.has(case):
 		return
 	if _body != null:
-		_presses.clear()
 		remove_child(_body)
 		_body.free()
 	_case = case
@@ -84,6 +102,7 @@ func dress(case: StringName) -> void:
 	_body.name = "Case"
 	add_child(_body)
 	(_body.find_child("phone_screen", true, false) as MeshInstance3D).material_override = _glass
+	_build_keys()
 	_build_lamp()
 	set_lamp(false)
 	rest()
@@ -135,17 +154,45 @@ func rest() -> void:
 	_glass.set_shader_parameter(&"backlight", 0.6)
 
 
-## The key goes in and comes out again.
-func press(key: StringName) -> void:
-	var node: Node3D = _body.find_child(KEY_NODES.get(key, "key_" + String(key)), true, false) as Node3D
-	if node == null or not is_inside_tree():
-		return
-	if _presses.has(node):
-		_presses[node].kill()
-		node.position.z = node.get_meta(&"rest_z")
-	node.set_meta(&"rest_z", node.position.z)
-	var tween: Tween = node.create_tween()
-	tween.tween_property(node, ^"position:z", node.position.z - PRESS_DEPTH, PRESS_SECONDS * 0.35)
-	tween.tween_property(node, ^"position:z", node.position.z, PRESS_SECONDS * 0.65)
-	tween.finished.connect(func() -> void: _presses.erase(node))
-	_presses[node] = tween
+func _build_keys() -> void:
+	keys = LivingKeys.new()
+	for key: StringName in PhoneUi.KEYS:
+		var way: Vector2 = JOY_WAYS.get(key, Vector2.ZERO)
+		var is_joystick: bool = JOY_WAYS.has(key)
+		var node: MeshInstance3D = _body.find_child(JOYSTICK if is_joystick else KEY_NODES.get(key, "key_" + String(key)), true, false) as MeshInstance3D
+		if node == null:
+			continue
+		var travel: Vector3 = Vector3(way.x, way.y, 0.0) * JOY_SLIDES
+		if way == Vector2.ZERO:
+			travel.z = -JOY_DEPTH if is_joystick else -PRESS_DEPTH
+		var off: Vector2 = Vector2(node.position.x, node.position.y) - MIDDLE + way * JOY_REACH
+		keys.add(key, node, travel, Vector3(-way.y, way.x, 0.0) * JOY_LEAN, Vector3(off.y, off.x, off.x) * NOD, PUSHED)
+
+
+func _process(delta: float) -> void:
+	if keys.tick(delta):
+		_body.transform = nod()
+
+
+## How the case has nodded under a key (its place in this node).
+func nod() -> Transform3D:
+	return Transform3D(Basis.from_euler(keys.turn), Vector3(0.0, 0.0, keys.push))
+
+
+## The key at a point of the plane of the keys (x, y in the model, metres), or &"".
+func key_at(point: Vector2) -> StringName:
+	for key: StringName in PhoneUi.KEYS:
+		var rest: Vector3 = keys.rest_of(key)
+		if not rest.is_finite():
+			continue
+		var off: Vector2 = point - Vector2(rest.x, rest.y)
+		if JOY_WAYS.has(key):
+			if off.length() < JOY_MIDDLE:
+				return &"ok"
+			if off.length() < JOY_EDGE:
+				if absf(off.x) > absf(off.y):
+					return &"right" if off.x > 0.0 else &"left"
+				return &"up" if off.y > 0.0 else &"down"
+		elif absf(off.x) < KEY_HALF.x and absf(off.y) < KEY_HALF.y:
+			return key
+	return &""

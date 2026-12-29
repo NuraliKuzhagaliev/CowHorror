@@ -166,6 +166,21 @@ class Write:
 		_last = name
 		_again = AGAIN_SECONDS
 
+	## A letter typed on the keyboard goes in as it is.
+	func type_sign(sign: String) -> void:
+		if sign.length() != 1 or PhonePost.clean("." + sign + ".").length() != 3 or text.length() >= LONGEST:
+			return
+		_again = 0.0
+		text += sign.to_upper() if _start_of(&"") else sign
+		_before = text.length()
+
+	## The key of the phone that has this sign, or &"".
+	static func key_with(sign: String) -> StringName:
+		for number_key: int in LATIN.size():
+			if LATIN[number_key].contains(sign.to_lower()) or CYRILLIC[number_key].contains(sign.to_lower()):
+				return name_of_key(number_key)
+		return &"star"
+
 	func _send() -> void:
 		if text.strip_edges() == "":
 			return

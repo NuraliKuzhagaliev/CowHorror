@@ -1,10 +1,13 @@
 class_name CameraMenu
 extends CanvasLayer
 ## The files on Arman's camcorder, on its own flip screen: the folders of the days (the last one first, some do not open),
-## the files in a folder with a small picture of the chosen one, and the file itself. W/S or the arrows choose, a click
-## opens, A/D go to the neighbours of an open file, a click on it or Esc goes back. The row after the folders is the
-## team's own tape (`TapeGallery`). Local to the player who holds the camcorder; the host only hears that they are
-## watching (`TapeLog.ask_watching`), so that no heart gives out meanwhile.
+## the files in a folder with a small picture of the chosen one, and the file itself. The camera itself is before the face
+## and its keys go in; this draws what its screen shows, and that again sharp over the glass in the full picture, as
+## PhoneScreen does. W/S or the arrows choose, a click opens, A/D go to the neighbours of an open file, a click on it or Esc
+## goes back. The row after the folders is the team's own tape (`TapeGallery`). Local to the player who holds the camcorder;
+## the host only hears that they are watching (`TapeLog.ask_watching`), so that no heart gives out meanwhile.
+##
+## Watched together (`share`, TapeCircle) it only shows what the one with the camera does: the keys are not its own then.
 
 signal tape_wanted
 
@@ -16,9 +19,6 @@ const ROW_HEIGHT: int = 22
 const LIST_TOP: int = 24
 const LIST_WIDTH: int = 158
 const PREVIEW: Rect2 = Rect2(172.0, 26.0, 140.0, 105.0)
-const SHADE: Color = Color(0.0, 0.0, 0.0, 0.6)
-const CASE: Color = Color(0.06, 0.06, 0.07)
-const CASE_EDGE: Color = Color(0.3, 0.3, 0.32)
 const GLASS: Color = Color(0.03, 0.045, 0.085)
 const BAR: Color = Color(0.10, 0.16, 0.32)
 const CHOSEN: Color = Color(0.20, 0.34, 0.66)
@@ -31,17 +31,36 @@ const WHISTLE_BEFORE_END: float = 2.6
 const WHISTLE_DB: float = -14.0
 const CLIP_DB: float = -8.0
 
-var folders: Array[CameraFiles.Folder] = []
-var folder_index: int = 0
+## Where the flip screen was last seen (shares of the window): the last recording grows out of it (ArmanTapeView).
+static var last_glass: Rect2 = Rect2()
+
+var browser: CameraBrowser = CameraBrowser.new()
+var folders: Array[CameraFiles.Folder]:
+	get: return browser.folders
+var folder_index: int:
+	get: return browser.folder_index
+	set(value): browser.folder_index = value
 ## The files are on the screen, not the folders.
-var in_folder: bool = false
-var index: int = 0
+var in_folder: bool:
+	get: return browser.in_folder
+var index: int:
+	get: return browser.index
 ## The chosen file fills the screen.
-var is_viewing: bool = false
+var is_viewing: bool:
+	get: return browser.is_viewing
+## Watched together: his last recording is locked, and this many of so many are there.
+var here: int = 0
+var needed: int = 0
+## Watched together by somebody without the camera: a copy of it is before their face, and this says whether it is there.
+var copy: CamcorderLook
+var is_copy_square: bool = false
 
 var _view: Control
 var _paper: Control
-var _glass: TextureRect
+var _port: SubViewport
+var _glass: Polygon2D
+## Whose keys these are not (`share`).
+var _circle: TapeCircle
 var _log: TapeLog
 var _player: Player
 var _item: WorldItem
@@ -59,12 +78,20 @@ var _frame: Texture2D
 var _frame_of: String = ""
 
 
+## Sharp, over the game's own low picture, like the phone's screen.
+static func create(parent: Node) -> CameraMenu:
+	var made: CameraMenu = CameraMenu.new()
+	made.name = "CameraMenu"
+	made.custom_viewport = parent.get_tree().root
+	parent.add_child(made, true)
+	return made
+
+
 func _ready() -> void:
 	layer = LAYER_INDEX
 	_view = Control.new()
 	_view.name = "Screen"
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_view.add_to_group(CutscenePlayer.HUD_GROUP)
 	_view.draw.connect(_draw_screen)
 	_view.visible = false
@@ -81,28 +108,29 @@ func _ready() -> void:
 	add_child(_whistle)
 
 
-## The screen is drawn small, in its own pixels, and shown big.
+## The screen is drawn small, in its own pixels.
 func _build_flip_screen() -> void:
-	var port: SubViewport = SubViewport.new()
-	port.name = "Flip"
-	port.size = SCREEN
-	port.disable_3d = true
-	port.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
-	add_child(port)
+	_port = SubViewport.new()
+	_port.name = "Flip"
+	_port.size = SCREEN
+	_port.disable_3d = true
+	_port.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	add_child(_port)
 	_paper = Control.new()
 	_paper.size = SCREEN
 	_paper.draw.connect(_draw_paper)
-	port.add_child(_paper)
+	_port.add_child(_paper)
 	var look: ShaderMaterial = ShaderMaterial.new()
 	look.shader = FLIP
 	look.set_shader_parameter(&"crack_tex", CRACK)
-	_glass = TextureRect.new()
+	_glass = Polygon2D.new()
 	_glass.name = "Glass"
-	_glass.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_glass.texture = port.get_texture()
+	_glass.texture = _port.get_texture()
 	_glass.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_glass.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	var size_px: Vector2 = Vector2(SCREEN)
+	_glass.uv = PackedVector2Array([Vector2.ZERO, Vector2(size_px.x, 0.0), size_px, Vector2(0.0, size_px.y)])
 	_glass.material = look
+	_glass.visible = false
 	_view.add_child(_glass)
 
 
@@ -118,21 +146,57 @@ func open(player: Player, item: WorldItem, log: TapeLog) -> void:
 	_player = player
 	_item = item
 	_log = log
-	folders = CameraFiles.folders(get_tree().get_node_count_in_group(&"players"))
-	folder_index = clampi(folder_index, 0, folders.size())
-	index = clampi(index, 0, maxi(_files().size() - 1, 0))
-	_said_left = 0.0
-	_frame_of = ""
-	is_viewing = false
-	_pressed = false
-	_clock = 0.0
-	_open = true
-	_view.visible = true
+	browser.folders = CameraFiles.folders(get_tree().get_node_count_in_group(&"players"))
+	browser.is_viewing = false
+	browser.restore(browser.state())
+	_show()
 	if not player.inventory.changed.is_connected(_look_at_the_hands):
 		player.inventory.changed.connect(_look_at_the_hands)
 	player.input_locked = true
 	log.ask_watching(true)
 	TapeSounds.play_flat(self, "click", -10.0)
+
+
+func _show() -> void:
+	_said_left = 0.0
+	_frame_of = ""
+	_pressed = false
+	_clock = 0.0
+	_open = true
+	_view.visible = true
+	_glass.visible = false
+
+
+## The files as they all see them: `together` is moved by the circle, nobody presses anything here. `item` is the camera
+## for whoever holds it, null for one who looks over their shoulder at `with_copy`.
+func share(circle: TapeCircle, player: Player, item: WorldItem, with_copy: CamcorderLook, together: CameraBrowser) -> void:
+	_circle = circle
+	_player = player
+	_item = item
+	_log = TapeLog.current
+	copy = with_copy
+	browser = together
+	_show()
+
+
+## Watched together: a key was pressed on the camera, and this is what it did. `second`: how long the file runs already.
+func follow(did: CameraBrowser.Did, second: float = 0.0) -> void:
+	if did == CameraBrowser.Did.REFUSED:
+		_say(tr(browser.folders[browser.folder_index].locked_key))
+	elif did == CameraBrowser.Did.LAST_TAPE:
+		_say(wait_words())
+	else:
+		_said_left = 0.0
+		_restart_clip(second)
+
+
+## "WAIT FOR THE OTHERS (2/4)".
+func wait_words() -> String:
+	return tr("CAM_WAIT").format({"here": here, "all": needed})
+
+
+func is_locked(file: CameraFiles.Entry) -> bool:
+	return _circle != null and here < needed and CameraBrowser.is_the_last(file)
 
 
 func close() -> void:
@@ -142,6 +206,8 @@ func close() -> void:
 	_view.visible = false
 	_whistle.stop()
 	_sound.stop()
+	if _circle != null:
+		return
 	if is_instance_valid(_player):
 		_player.input_locked = false
 		if _player.inventory.changed.is_connected(_look_at_the_hands):
@@ -152,24 +218,16 @@ func close() -> void:
 
 ## The chosen file, or null among the folders.
 func current() -> CameraFiles.Entry:
-	return _files()[index] if in_folder and index < _files().size() else null
+	return browser.current()
 
 
-## The files of the chosen folder; none on the row of the team's tape.
 func _files() -> Array[CameraFiles.Entry]:
-	return folders[folder_index].files if folder_index < folders.size() else [] as Array[CameraFiles.Entry]
+	return browser.files()
 
 
 ## Up (-1) or down (+1).
 func step(direction: int) -> void:
-	var before: int = index if in_folder else folder_index
-	if in_folder:
-		index = clampi(index + direction, 0, maxi(_files().size() - 1, 0))
-	else:
-		folder_index = clampi(folder_index + direction, 0, folders.size())
-	if before != (index if in_folder else folder_index):
-		_restart_clip()
-		_click("cam_nav")
+	_do(CameraBrowser.Press.UP if direction < 0 else CameraBrowser.Press.DOWN)
 
 
 func press() -> void:
@@ -178,54 +236,55 @@ func press() -> void:
 
 ## A click opens the folder or the file, or goes back from it.
 func release() -> void:
-	if not _pressed:
-		return
-	_pressed = false
-	if is_viewing:
-		back()
-	elif in_folder:
-		is_viewing = current() != null
-		_restart_clip()
-		_click("cam_denied" if current().is_damaged() else "cam_nav")
-	elif folder_index >= folders.size():
-		close()
-		tape_wanted.emit()
-	else:
-		_open_folder(folders[folder_index])
-
-
-func _open_folder(folder: CameraFiles.Folder) -> void:
-	if folder.locked_key != "":
-		_said = tr(folder.locked_key)
-		_said_left = SAID_SECONDS
-		_click("cam_denied")
-		return
-	in_folder = true
-	index = 0
-	_click("cam_nav")
+	if _pressed:
+		_pressed = false
+		_do(CameraBrowser.Press.OK)
 
 
 ## Out of the file, out of the folder, or out of the menu.
 func back() -> void:
-	if is_viewing:
-		is_viewing = false
-		_restart_clip()
-	elif in_folder:
-		in_folder = false
-		_click("cam_nav")
-	else:
-		close()
+	_do(CameraBrowser.Press.BACK)
+
+
+## A key of the camera, pressed by whoever holds it alone.
+func _do(key: CameraBrowser.Press) -> void:
+	var shown: CamcorderLook = look()
+	if shown != null:
+		shown.keys.tap(CamcorderLook.KEYS[key])
+	match browser.press(key):
+		CameraBrowser.Did.MOVED:
+			_restart_clip()
+			_click("cam_nav")
+		CameraBrowser.Did.WENT_IN:
+			_restart_clip()
+			_click("cam_denied" if is_viewing and current().is_damaged() else "cam_nav")
+		CameraBrowser.Did.WENT_BACK:
+			_restart_clip()
+			_click("cam_nav")
+		CameraBrowser.Did.REFUSED:
+			_say(tr(folders[folder_index].locked_key))
+			_click("cam_denied")
+		CameraBrowser.Did.TEAM_TAPE:
+			close()
+			tape_wanted.emit()
+		CameraBrowser.Did.LEFT_IT:
+			close()
+
+
+func _say(words: String) -> void:
+	_said = words
+	_said_left = SAID_SECONDS
 
 
 ## The clip starts from its beginning; the artist's with its own sound.
-func _restart_clip() -> void:
-	_clock = 0.0
+func _restart_clip(second: float = 0.0) -> void:
+	_clock = second
 	_whistle.stop()
 	_sound.stop()
 	var file: CameraFiles.Entry = current()
 	if is_viewing and file != null and file.is_video and not file.is_damaged() and not file.is_filmed():
 		_sound.stream = ItemSounds.stream(CameraFiles.CLIP_SOUND % file.id)
-		_sound.play()
+		_sound.play(clampf(second, 0.0, _sound.stream.get_length()) if _sound.stream != null else 0.0)
 
 
 func _click(sound: String) -> void:
@@ -233,14 +292,18 @@ func _click(sound: String) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not _open:
+	if not _open or _circle != null:
 		return
 	var up: bool = event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"move_forward")
 	var down: bool = event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"move_back")
-	if up or event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"move_left"):
+	if up:
 		step(-1)
-	elif down or event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"move_right"):
+	elif down:
 		step(1)
+	elif event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"move_left"):
+		_do(CameraBrowser.Press.LEFT)
+	elif event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"move_right"):
+		_do(CameraBrowser.Press.RIGHT)
 	elif event.is_action_pressed(&"pause") or event.is_action_pressed(&"ui_cancel"):
 		back()
 	else:
@@ -261,13 +324,14 @@ func _is_in_hand() -> bool:
 func _process(delta: float) -> void:
 	if not _open:
 		return
-	if not _is_in_hand():
+	if (_circle == null and not _is_in_hand()) or not is_instance_valid(_player):
 		close()
 		return
 	var before: float = _clock
 	_clock += delta
 	_said_left = maxf(_said_left - delta, 0.0)
 	_whistle_at_the_end(before)
+	_view.size = get_tree().root.get_visible_rect().size
 	_place_glass()
 	_view.queue_redraw()
 	_paper.queue_redraw()
@@ -308,30 +372,48 @@ func _part_of(file: CameraFiles.Entry, picture: Texture2D, box: Vector2) -> Rect
 	return Rect2(cell * CameraFiles.SHEET_FRAME, CameraFiles.SHEET_FRAME)
 
 
-# ---- the case round the screen, in the picture of the game ----------------------------------------------------
+# ---- the flip screen in the picture of the game ----------------------------------------------------------------
 
+## The camera before this player's face.
+func look() -> CamcorderLook:
+	if is_instance_valid(copy):
+		return copy
+	return CamcorderLook.inside(_item) if is_instance_valid(_item) else null
+
+
+## The glass of the camera in the full picture, as PhoneScreen does it.
 func _place_glass() -> void:
-	var area: Vector2 = _view.size
-	var room: Rect2 = TapeDraw.frame_43(area * 0.8)
-	# Whole pixels of the small screen, or the letters lose their legs.
-	var scale: float = maxf(floorf(room.size.y / SCREEN.y), 1.0) if room.size.y >= SCREEN.y else room.size.y / SCREEN.y
-	_glass.size = Vector2(SCREEN) * scale
-	_glass.position = ((area - _glass.size) * 0.5 - Vector2(0.0, area.y * 0.03)).round()
+	var shown: CamcorderLook = look()
+	if shown != null:
+		shown.set_picture(_port.get_texture(), Vector2(SCREEN), false)
+	_glass.visible = shown != null and (is_copy_square if copy != null else _player.camera_strap.is_square())
+	if not _glass.visible:
+		return
+	var angle: float = CamcorderPose.leaf_angle(float(get_tree().root.size.y))
+	var frame: SubViewportContainer = _player.camera().get_viewport().get_parent() as SubViewportContainer
+	var area: Vector2 = frame.size if frame != null else _view.size
+	var corners: PackedVector2Array = CamcorderPose.leaf_glass(area, angle, shown.nod())
+	_glass.polygon = frame.get_global_transform() * corners if frame != null else corners
+	last_glass = Rect2(_glass.polygon[0] / _view.size, (_glass.polygon[2] - _glass.polygon[0]) / _view.size)
 
 
 func _draw_screen() -> void:
 	if not _open:
 		return
 	var area: Vector2 = _view.size
-	_view.draw_rect(Rect2(Vector2.ZERO, area), SHADE, true)
-	var screen: Rect2 = Rect2(_glass.position, _glass.size)
-	_view.draw_rect(screen.grow(14.0), CASE, true)
-	_view.draw_rect(screen.grow(14.0), CASE_EDGE, false, 3.0)
 	var size: int = maxi(int(area.y * 0.028), 12)
-	var hint: String = "CAM_HINT_LIST"
+	var at: Vector2 = Vector2(area.x * 0.5, area.y - size * 1.4)
+	TapeDraw.text(_view, at, _hint(), size, TapeDraw.INK, HORIZONTAL_ALIGNMENT_CENTER, area.x * 0.95)
+
+
+func _hint() -> String:
+	if _circle != null:
+		if _circle.holds(_player):
+			return tr("CAM_HINT_HOLDER")
+		return tr("CAM_HINT_LOOKER")
 	if in_folder:
-		hint = "CAM_HINT_FILE" if is_viewing else "CAM_HINT_FOLDER"
-	TapeDraw.text(_view, Vector2(screen.get_center().x, screen.end.y + 14.0 + size * 1.5), tr(hint), size, TapeDraw.DIM, HORIZONTAL_ALIGNMENT_CENTER, area.x * 0.95)
+		return tr("CAM_HINT_FILE" if is_viewing else "CAM_HINT_FOLDER")
+	return tr("CAM_HINT_LIST")
 
 
 # ---- the screen itself, 320 x 240 -------------------------------------------------------------------------------
@@ -345,14 +427,25 @@ func _draw_paper() -> void:
 	else:
 		_draw_list()
 	if _said_left > 0.0:
-		var box: Rect2 = Rect2(70.0, 96.0, 180.0, 40.0)
-		_paper.draw_rect(box, Color.BLACK, true)
-		_paper.draw_rect(box, TapeDraw.REC_RED, false, 2.0)
-		Pixel.centred(_paper, box.get_center() - Vector2(0.0, 7.0), _said, TapeDraw.INK, 2 if Pixel.width_of(_said, 2) < 170 else 1)
+		_draw_said()
+
+
+## A word of the camera over the picture: big when it fits, else in lines.
+func _draw_said() -> void:
+	var big: PackedStringArray = Pixel.wrap(_said, 116)
+	var scale: int = 2 if big.size() <= 2 else 1
+	var lines: PackedStringArray = big if scale == 2 else Pixel.wrap(_said, 232)
+	var line: float = Pixel.LINE * scale
+	var box: Rect2 = Rect2(34.0, 0.0, 252.0, lines.size() * line + 22.0)
+	box.position.y = roundf(SCREEN.y * 0.5 - box.size.y * 0.5)
+	_paper.draw_rect(box, Color.BLACK, true)
+	_paper.draw_rect(box, TapeDraw.REC_RED, false, 2.0)
+	for number: int in lines.size():
+		Pixel.centred(_paper, Vector2(SCREEN.x * 0.5, box.position.y + 12.0 + number * line), lines[number], TapeDraw.INK, scale)
 
 
 func _draw_list() -> void:
-	var rows: int = _files().size() if in_folder else folders.size() + 1
+	var rows: int = _files().size() if in_folder else browser.rows()
 	var chosen: int = index if in_folder else folder_index
 	_paper.draw_rect(Rect2(0.0, 0.0, SCREEN.x, 18.0), BAR, true)
 	Pixel.text(_paper, Vector2(8.0, 5.0), folders[folder_index].name if in_folder else tr("CAM_TITLE"), TapeDraw.AMBER)
@@ -395,7 +488,7 @@ func _draw_file_row(box: Rect2, file: CameraFiles.Entry) -> void:
 	else:
 		_paper.draw_rect(Rect2(at + Vector2(0.5, 0.5), Vector2(9.0, 6.0)), ink, false, 1.0)
 	Pixel.text(_paper, at + Vector2(17.0, 0.0), file.id, ink)
-	var side: String = tr("CAM_DAMAGED_SHORT") if damaged else file.time
+	var side: String = tr("CAM_DAMAGED_SHORT") if damaged else (Pixel.LOCK if is_locked(file) else file.time)
 	Pixel.to_the_right(_paper, Vector2(box.end.x - 5.0, at.y), Pixel.cut(side, 72), TapeDraw.REC_RED if damaged else TapeDraw.DIM)
 
 
@@ -416,6 +509,14 @@ func _draw_preview() -> void:
 		return
 	_draw_picture(PREVIEW, file)
 	Pixel.text(_paper, PREVIEW.position + Vector2(0.0, PREVIEW.size.y + 8.0), "%s  %s" % [file.date, file.time], TapeDraw.DIM)
+	if is_locked(file):
+		_paper.draw_rect(PREVIEW, Color(0.0, 0.0, 0.0, 0.72), true)
+		Pixel.centred(_paper, PREVIEW.get_center() - Vector2(0.0, 12.0), Pixel.LOCK, TapeDraw.AMBER, 3)
+		var at: Vector2 = Vector2(PREVIEW.position.x, PREVIEW.end.y + 22.0)
+		for line: String in Pixel.wrap(wait_words(), int(PREVIEW.size.x)):
+			Pixel.text(_paper, at, line, TapeDraw.AMBER)
+			at.y += Pixel.LINE
+		return
 	_draw_note(Vector2(PREVIEW.position.x, PREVIEW.end.y + 22.0), PREVIEW.size.x, file)
 
 

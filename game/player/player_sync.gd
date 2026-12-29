@@ -80,6 +80,8 @@ func _physics_process(delta: float) -> void:
 	animator.phone_lift = player.pocket_light.lift if player.pocket_light != null else 0.0
 	animator.phone_lamp = player.pocket_light != null and player.pocket_light.is_lamp_on
 	animator.camera_lift = player.camera_strap.shown_lift()
+	animator.camera_leaf = player.camera_strap.leaf
+	animator.camera_shared = player.camera_strap.shown_shared()
 	animator.light_shaken = flashlight.is_shaking
 	animator.is_sprinting = player.is_sprinting
 	player.gait.fear = shown_fear()
@@ -138,7 +140,8 @@ func _physics_process(delta: float) -> void:
 func _show_the_left_hand(has_a_bike: bool) -> void:
 	var pocket: PocketLight.Kind = player.pocket_light.kind if player.pocket_light != null else PocketLight.Kind.NONE
 	var is_looked_at: bool = player.inspect != null and flashlight.item != null and player.inspect.shows(flashlight.item)
-	var has_torch: bool = flashlight.is_in_hand() and (flashlight.is_on or not has_a_bike) and not is_looked_at
+	# (With the camera held for all to see the other hand is under it.)
+	var has_torch: bool = flashlight.is_in_hand() and (flashlight.is_on or not has_a_bike) and not is_looked_at and player.camera_strap.shown_shared() <= 0.0
 	animator.light_on = (has_torch or pocket != PocketLight.Kind.NONE) and not player.is_dead
 	if animator.light_on:
 		animator.light_kind = PocketLight.IDS[pocket] if pocket != PocketLight.Kind.NONE else flashlight.kind()

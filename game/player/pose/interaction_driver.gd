@@ -652,7 +652,7 @@ func _plan_motion(ctx: InteractionContext, out: PoseTargets, delta: float) -> vo
 	var follow: float = clampf(delta * LEAN_SMOOTHING, 0.0, 1.0)
 	_lean_pitch = lerpf(_lean_pitch, pitch_goal, follow)
 	_lean_roll = lerpf(_lean_roll, roll_goal, follow)
-	out.lean_pitch = _lean_pitch
+	out.lean_pitch = _lean_pitch + ctx.bent
 	out.lean_roll = _lean_roll
 	_last_velocity = ctx.velocity
 	_last_yaw = ctx.body_yaw

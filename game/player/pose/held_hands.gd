@@ -63,6 +63,13 @@ var torch_amount: float = 0.0
 var torch_hand: int = LEFT
 ## How far the camcorder is on its way from the hand to the eyes (CamcorderPose).
 var lift: float = 0.0
+## How far it has come round for its files (CamcorderPose.place).
+var leaf: float = 0.0
+## How far it is held before the breast for others to look too (CamcorderPose.shared_place). Its holder never sees that.
+var shared: float = 0.0
+## The head with the heading of the body, before the hands are posed (world), and the size of the body.
+var _head: Transform3D = Transform3D.IDENTITY
+var _scale: float = 1.0
 ## How far the phone in the place of the torch is on its way to the face (PhonePose), its owner's own view or not.
 var phone_lift: float = 0.0
 var is_own: bool = false
@@ -178,6 +185,9 @@ func plan(rig: RigMeasure, skeleton: Skeleton3D) -> void:
 	if sway != null:
 		sway.step(eyes, pace, is_running, fear, delta)
 	_take_the_weight()
+	if shared > 0.0:
+		_scale = rig.scale
+		_head = Transform3D(_body_basis(rig, skeleton), RigMeasure.shown(skeleton) * skeleton.get_bone_global_pose(rig.head).origin)
 	if _has_hold():
 		var share: float = HandPath.arm_share(draw)
 		match grip.style:
@@ -196,6 +206,8 @@ func plan(rig: RigMeasure, skeleton: Skeleton3D) -> void:
 					var placed: Transform3D = HeldPose.item_from_palm(frame, grip, _contact[RIGHT])
 					_contact[LEFT] = _grip_hand(hands, LEFT, grip, grip.palm_left, frame.basis, share)
 					_aim_hand(LEFT, placed * _contact[LEFT], share)
+				elif shared > 0.0 and hands and torch_amount <= 0.0:
+					_support(HeldPose.item_from_palm(frame, grip, _held_at(hands)), share * smoothstep(0.0, 1.0, shared * lift))
 			ItemGrip.Style.HANG:
 				heft.step(_hang_place(rig, skeleton, eyes).origin, _mass(), delta)
 				var hangs: Transform3D = _hanging(rig, skeleton, eyes)
@@ -220,6 +232,15 @@ func plan(rig: RigMeasure, skeleton: Skeleton3D) -> void:
 		_torch_contact = _grip_hand(hands, side, torch_grip, torch_grip.palm, lit.basis, up)
 		_aim_hand(side, lit.origin, up)
 	_hold_up_for_a_look()
+
+
+## The left hand comes under the front of the camera that is held for others.
+func _support(camera: Transform3D, amount: float) -> void:
+	_aim_hand(LEFT, camera * CamcorderPose.UNDER_AT, amount)
+	normal[LEFT] = (camera.basis * CamcorderPose.UNDER_PALM).normalized()
+	thumb[LEFT] = (camera.basis * CamcorderPose.UNDER_PALM.cross(CamcorderPose.UNDER_FINGERS)).normalized()
+	oriented[LEFT] = clampf(amount, 0.0, 1.0)
+	shape[LEFT] = HandRig.cupped()
 
 
 ## The hand lies under what its owner looks over (ItemInspect), instead of holding it as usual.
@@ -351,7 +372,11 @@ func _item_frame(eyes: Transform3D, hands: bool) -> Transform3D:
 	if at_mouth > 0.0:
 		var sips: Transform3D = MouthPose.place(eyes, HeldPose.item_from_palm(frame, grip, at), grip.bounds, at_mouth, gulp)
 		return Transform3D(sips.basis, sips * at)
-	var placed: Transform3D = CamcorderPose.place(eyes, HeldPose.item_from_palm(frame, grip, at), lift)
+	var in_hand: Transform3D = HeldPose.item_from_palm(frame, grip, at)
+	var placed: Transform3D = CamcorderPose.place(eyes, in_hand, lift, leaf)
+	if shared > 0.0:
+		var low: Transform3D = in_hand.interpolate_with(CamcorderPose.shared_place(_head, _scale), smoothstep(0.0, 1.0, lift))
+		placed = placed.interpolate_with(low, smoothstep(0.0, 1.0, shared))
 	return Transform3D(placed.basis, placed * at)
 
 
@@ -375,13 +400,19 @@ func _way_of_the_light(eyes: Transform3D, side: int) -> Transform3D:
 	return sway.apply(frame, eyes, 1.0 - phone_lift) if sway != null else frame
 
 
+## Before the reader's own face the hand is behind the keys (PhonePose.HAND_OFF).
+func _under_the_phone() -> Vector3:
+	return PhonePose.HAND_OFF * smoothstep(0.0, 1.0, phone_lift) if is_own else Vector3.ZERO
+
+
 ## Where the palm with the torch is, shaken or not.
 func _torch_frame(eyes: Transform3D, side: int) -> Transform3D:
 	var frame: Transform3D = torch_heft.apply(_way_of_the_light(eyes, side), HeldPose.steady_basis(eyes), 1.0 - phone_lift)
 	if phone_lift > 0.0:
 		var at: Vector3 = torch_grip.hand_grip(side).contact
+		var under: Vector3 = _under_the_phone()
 		var placed: Transform3D = PhonePose.place(eyes, HeldPose.item_from_palm(frame, torch_grip, at), phone_lift, is_own)
-		frame = Transform3D(placed.basis, placed * at)
+		frame = Transform3D(placed.basis, placed * (at + under))
 	frame = HandPath.on_the_way(frame, eyes, torch_grip.aims, side, torch_amount, is_own)
 	if shake <= 0.0:
 		return frame
@@ -445,7 +476,7 @@ func place(rig: RigMeasure, skeleton: Skeleton3D, palms: Array[Vector3]) -> void
 				else HeldPose.item_from_palm(Transform3D(frame.basis, world_palm[side]), torch_grip, _torch_contact)
 			if phone_lift > 0.0:
 				# Before the face it is exactly where it is read; the hand follows.
-				var read: Transform3D = HeldPose.item_from_palm(frame, torch_grip, torch_grip.hand_grip(side).contact)
+				var read: Transform3D = HeldPose.item_from_palm(frame, torch_grip, torch_grip.hand_grip(side).contact + _under_the_phone())
 				held = held.orthonormalized().interpolate_with(read.orthonormalized(), smoothstep(0.7, 1.0, torch_amount))
 			torch.global_transform = _come_from(side, held)
 	if is_instance_valid(scoop):

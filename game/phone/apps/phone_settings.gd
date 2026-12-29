@@ -38,7 +38,7 @@ class About:
 	func draw() -> void:
 		sheet(ui.tr("PHONE_ABOUT"))
 		var lines: Array[Array] = [
-			["PHONE_MODEL", "TELKO M2"], ["PHONE_MY_NUMBER", PhoneBook.number_of(ui.memory.character)], ["PHONE_MADE", "08.2005"],
+			["PHONE_MODEL", "M2"], ["PHONE_MY_NUMBER", PhoneBook.number_of(ui.memory.character)], ["PHONE_MADE", "08.2005"],
 			["PHONE_SNAKE", str(ui.memory.snake_best)],
 		]
 		for index: int in lines.size():
