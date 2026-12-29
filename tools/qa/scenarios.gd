@@ -202,7 +202,7 @@ func _over_the_bridge(ride: RiversideStory, from: int = 1) -> void:
 	bot.log_("at the gap, pushing: %s" % bot.player().is_pushing())
 	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(1, 2)), 0.6)
 	# On the far part he turns round for his friend, as people do; `until=ahead` runs on without looking.
-	var turns_at: int = RiversideStory.ROUTE_OVER.size() if bot.until == "ahead" else 9
+	var turns_at: int = RiversideStory.ROUTE_OVER.size() if bot.until == "ahead" else 10
 	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2, turns_at)), 1.2, bot.until == "ahead")
 	bot.look_at_point(RiversideKit.to_world(Vector3(1503.8, 9.5, -7.0)))
 	var collapse: BridgeCollapse = bot.level().get(&"collapse")
@@ -1622,6 +1622,8 @@ func _leave_basement() -> void:
 	await bot.wait(1.0)
 	cages.dreams.wake(1)
 	await _watch_him_and_arman(under)
+	if bot.until == "shown":
+		return
 	await bot.tap_key(_key_of(&"flashlight"))
 	await bot.wait(0.5)
 	bot.shot("cage_torch")
@@ -1657,17 +1659,20 @@ func _watch_him_and_arman(under: FarmUnderground) -> void:
 	var him: ArmanRemains = bot.level().get(&"arman") as ArmanRemains
 	var farmer: FarmsteadFarmer = (bot.level().get(&"hunters") as FarmHunters).farmer
 	var step: int = -1
-	for index: int in 40:
+	for index: int in 160:
 		if int(under.shown.step) != step:
 			step = under.shown.step
 			bot.log_("KEY SHOWN %s, he is %.1f m off" % [KeyShown.Step.keys()[step], farmer.global_position.distance_to(bot.player().global_position)])
-		if step == KeyShown.Step.LOOKS or step == KeyShown.Step.COMES:
-			bot.look_at_point(farmer.global_position + Vector3.UP * 1.5)
-			await bot.wait(0.2)
-			bot.shot("key_shown")
+		if step in [KeyShown.Step.COMES, KeyShown.Step.LOOKS, KeyShown.Step.LEAVES]:
+			# While he looks in: at the ring in his hand; then at the back of his belt.
+			var at: Vector3 = farmer.global_transform * KeyShown.HOLDS if step == KeyShown.Step.LOOKS else farmer.to_global(farmer.rig().hips())
+			bot.look_at_point(at)
+			await bot.wait(0.05)
+			bot.shot("key_%s" % (KeyShown.Step.keys()[step] as String).to_lower())
+			bot.log_("KEY he at %s, facing %.0f deg, I at %s, the ring %.1f m off" % [farmer.global_position.snapped(Vector3.ONE * 0.1), rad_to_deg(farmer.rotation.y), bot._where(), at.distance_to(bot.player().global_position)])
 		if him.was_seen and step == KeyShown.Step.DONE:
 			break
-		await bot.wait(0.6)
+		await bot.wait(0.25)
 	bot.shot("arman_from_the_cage")
 	_check("arman is seen from the cage", him.was_seen, "%s" % [(bot.story() as FarmsteadStory).narrator.heard.slice(-6)])
 	await bot.wait(7.0)
