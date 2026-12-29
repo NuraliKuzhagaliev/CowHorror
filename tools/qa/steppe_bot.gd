@@ -531,7 +531,7 @@ func chase_only() -> void:
 
 
 ## From the stop on: he leaves, the repair, the scream, the way to the tree, the camera. `until=lost`: after him first,
-## `until=watch`: looks after him first.
+## `until=watch`: looks after him first; `until=tape`: his recording as well.
 func from_the_stop() -> void:
 	var s: SteppeStory = await jump()
 	await _phase_is(s, SteppeStory.Phase.RIDE, 20.0)
@@ -551,6 +551,8 @@ func from_the_stop() -> void:
 	await repair(s)
 	await scream(s)
 	await take_camera(s)
+	if bot.until == "tape":
+		await tape(s)
 
 
 ## Straight after him: the fog leads back to the bikes.
