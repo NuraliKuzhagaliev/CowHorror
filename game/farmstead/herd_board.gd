@@ -26,6 +26,9 @@ const LOOK_EVERY: float = 0.5
 ## He makes the stroke after he has shut the cage (seconds).
 const STROKE_AFTER: float = 2.2
 
+## How a plate hangs when nobody touches it (radians).
+const HANGS: StringName = &"hangs"
+
 ## Host: somebody has read it.
 signal read(player: Player)
 
@@ -35,6 +38,7 @@ var _cages: FarmCages
 var _wood: Material
 var _drawn: String = ""
 var _rows: Node3D
+var _plates: Array[MeshInstance3D] = []
 var _strokes: int = 0
 var _look_in: float = 0.0
 
@@ -96,6 +100,12 @@ func _on_read(player: Player) -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_touched() -> void:
 	WorldSfx.play_at(self, "tag_tick", global_position, -4.0, 0.8)
+	for plate: MeshInstance3D in _plates:
+		if is_instance_valid(plate) and plate.is_inside_tree():
+			var hangs: float = plate.get_meta(HANGS, 0.0)
+			var swing: Tween = plate.create_tween()
+			swing.tween_property(plate, ^"rotation:z", hangs + randf_range(0.12, 0.3), 0.1)
+			swing.tween_property(plate, ^"rotation:z", hangs, 0.9).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
 func _process(delta: float) -> void:
@@ -122,6 +132,7 @@ func _draw() -> void:
 	_drawn = now
 	if _rows != null:
 		_rows.queue_free()
+	_plates.clear()
 	_rows = Node3D.new()
 	_rows.name = "Rows"
 	add_child(_rows)
@@ -169,6 +180,8 @@ func _draw_nail(number: int, entry: Dictionary) -> void:
 	if tag != EarTag.Colour.NONE:
 		var plate: MeshInstance3D = FarmThings.box(_rows, TAG, nail + Vector3(0.0, -0.075, 0.016), EarTag.PLASTIC[tag].darkened(0.1))
 		plate.rotation.z = sin(index * 2.3) * 0.12
+		plate.set_meta(HANGS, plate.rotation.z)
+		_plates.append(plate)
 		FarmThings.written(plate, written, Vector3(0.0, -0.012, TAG.z * 0.5 + 0.001), Vector2(TAG.x, TAG.y * 0.5), EarTag.INK)
 	if str(entry["name"]) == "":
 		return
