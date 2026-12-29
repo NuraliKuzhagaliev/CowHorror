@@ -83,7 +83,7 @@ func _build(mark: String) -> void:
 			_hang(WOOL, Vector3(0.62, 1.72, -0.5), Vector3(0.62, 1.72, 0.6), 1.62)
 			_cord(Vector3(0.62, 1.72, -0.5), Vector3(1.82, 1.72, -0.5))
 		"hide_under_stairs":
-			_curtain(SACKING, -0.5, 0.62, -0.74, 1.24, 0.04)
+			_curtain(SACKING, -0.5, 0.62, -0.59, 1.24, 0.04, 0.0, 2.2)
 		"hide_summer_kitchen_table":
 			# The cloth of the table hangs down to the floor on the side of the room.
 			_curtain(TICKING, -0.86, 2.26, -0.59, 0.775, 0.06)
@@ -155,7 +155,8 @@ func _build(mark: String) -> void:
 # ---- cloth -----------------------------------------------------------------------------------------------------------
 
 ## Two halves on one line across the way out, the gap between them. `ragged`: the hem is torn up to so high (metres).
-func _curtain(cloth: String, from: float, to: float, z: float, top: float, bottom: float, ragged: float = 0.0) -> void:
+## `shuts`: where the halves would meet, when the cloth hangs from something lower than that.
+func _curtain(cloth: String, from: float, to: float, z: float, top: float, bottom: float, ragged: float = 0.0, shuts: float = 0.0) -> void:
 	var tool: SurfaceTool = _tool(cloth)
 	for half: int in 2:
 		var outer: float = from if half == 0 else to
@@ -167,7 +168,7 @@ func _curtain(cloth: String, from: float, to: float, z: float, top: float, botto
 			var y: float = lerpf(top, bottom, down)
 			var line: PackedVector3Array = PackedVector3Array()
 			for fold: int in folds + 1:
-				var x: float = lerpf(outer, side * gap_at(y, top), float(fold) / folds)
+				var x: float = lerpf(outer, side * gap_at(y, maxf(top, shuts)), float(fold) / folds)
 				line.append(Vector3(x, y + _dice.randf() * ragged * down, z + _wave(fold, down)))
 			rows.append(line)
 		_weave(tool, rows)

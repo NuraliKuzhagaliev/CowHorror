@@ -31,15 +31,16 @@ const HIDE_HEIGHT: float = 1.7
 ## Under this table: a paper lies on it, so the spot ends below its top.
 const LOW_HIDE: String = "hide_summer_kitchen_table"
 const UNDER_TABLE: float = 0.7
-## Hiding places of the map: marker -> which way one looks out (degrees) and how deep the place is.
+## Hiding places of the map: marker -> which way one looks out (degrees) and how deep the place is: his face comes to its
+## front. Under something low the front is further off, or one would see no more of him than his belt.
 const HIDES: Dictionary[String, Vector2] = {
 	"hide_barn_sacks": Vector2(90.0, 0.9), "hide_bedroom_wardrobe": Vector2(90.0, 0.5), "hide_closet": Vector2(270.0, 0.9),
 	"hide_combine": Vector2(250.0, 0.9), "hide_cowshed_stall": Vector2(270.0, 0.9), "hide_garage_shelf": Vector2(270.0, 0.9),
 	"hide_hayloft": Vector2(270.0, 0.9), "hide_haystack": Vector2(90.0, 0.9), "hide_pantry": Vector2(180.0, 0.9),
 	"hide_ruined_room": Vector2(225.0, 0.9), "hide_silo": Vector2(180.0, 1.3), "hide_slaughter": Vector2(270.0, 0.9),
-	"hide_under_stairs": Vector2(0.0, 0.9), "hide_drying_sheets": Vector2(180.0, 0.9), "hide_grandpa_wardrobe": Vector2(90.0, 0.5),
+	"hide_under_stairs": Vector2(0.0, 2.3), "hide_drying_sheets": Vector2(180.0, 0.9), "hide_grandpa_wardrobe": Vector2(90.0, 0.5),
 	"hide_hangar_bales": Vector2(180.0, 0.9), "hide_hangar_catwalk_end": Vector2(90.0, 0.9), "hide_hangar_tank": Vector2(270.0, 0.9),
-	"hide_hangar_tyres": Vector2(180.0, 0.9), "hide_hangar_under_truck": Vector2(180.0, 0.9), "hide_nw_wardrobe": Vector2(90.0, 0.5),
+	"hide_hangar_tyres": Vector2(180.0, 0.9), "hide_hangar_under_truck": Vector2(180.0, 1.4), "hide_nw_wardrobe": Vector2(90.0, 0.5),
 	"hide_summer_kitchen_table": Vector2(180.0, 0.9), "hide_under_back_stair": Vector2(234.0, 0.9),
 }
 ## On one's feet only in a wardrobe and up to the waist in the grain of the silo; flat under the truck and in the hay; huddled
@@ -55,7 +56,7 @@ const MOVED: Dictionary[String, Vector3] = {
 	"hide_drying_sheets": Vector3(-1.64, 0.0, 0.0), "hide_garage_shelf": Vector3(0.0, 0.0, 0.15), "hide_hangar_catwalk_end": Vector3(-0.25, 0.0, 0.0),
 	"hide_hangar_tank": Vector3(0.7, 0.0, 0.05), "hide_hangar_tyres": Vector3(-0.4, 0.0, -0.8), "hide_hangar_under_truck": Vector3(0.0, 0.0, 0.5),
 	"hide_pantry": Vector3(0.0, 0.0, -0.2), "hide_ruined_room": Vector3(-0.05, 0.0, -0.1), "hide_summer_kitchen_table": Vector3(0.7, 0.0, 0.0),
-	"hide_under_stairs": Vector3(-0.3, 0.0, -0.05),
+	"hide_under_stairs": Vector3(-0.3, 0.0, -0.2),
 }
 ## Lower than the floor of the place (its own space): up to the neck in the grain.
 const SEATS: Dictionary[String, Vector3] = {"hide_silo": Vector3(0.0, -0.55, 0.0)}
