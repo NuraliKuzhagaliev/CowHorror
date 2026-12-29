@@ -2,8 +2,10 @@ extends Node
 ## QA lab (not shipped): where on the farm can somebody stand that the farmer of chapter 2 cannot take them from?
 ##   godot --headless --fixed-fps 60 --path . res://tools/qa/farmer_perches.tscn -- OUT.json            (count them)
 ##   godot --headless --fixed-fps 60 --path . res://tools/qa/farmer_perches.tscn -- OUT.json play=0-20  (send him to them)
+## Asking: `hides [nolinks]` (does his way lead to every hiding place), `way X Y Z X Y Z ...`, `look X0 X1 Z0 Z1`,
+## `holes X0 X1 Z0 Z1` instead of OUT.json.
 ## Counting: a grid over the yard, every floor of every column a body fits on. From wherever his ways lead he takes whom
-## his arms reach (`FarmsteadFarmer._is_in_arms`); what is left counts when a jump or a step leads there from the ground
+## his arms reach (`FarmsteadFarmer._can_reach`); what is left counts when a jump or a step leads there from the ground
 ## or from another such place. Playing: somebody stands there with a torch, he hunts them, and the lab waits.
 
 const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
@@ -241,15 +243,11 @@ func _takes_from_somewhere(at: Vector3) -> bool:
 				var stands: Vector3 = Vector3((middle.x + x) * CELL, y, (middle.y + z) * CELL)
 				var off: Vector2 = Vector2(at.x - stands.x, at.z - stands.z)
 				# A little less than his arms: his ways end where they end.
-				if off.length() > FarmsteadFarmer.ARMS - 0.2 or at.y - y > HIS_REACH_UP or y - at.y > HIS_REACH_DOWN:
+				if off.length() > FarmsteadFarmer.ARMS - 0.2 or at.y - y > FarmsteadFarmer.ARMS_UP or y - at.y > FarmsteadFarmer.ARMS_DOWN:
 					continue
 				if _is_free(stands + Vector3.UP * 1.4, at + Vector3.UP * 1.1) or _is_free(stands + Vector3.UP * 2.6, at + Vector3.UP * 1.1):
 					return true
 	return false
-
-
-const HIS_REACH_UP: float = 2.4
-const HIS_REACH_DOWN: float = 1.5
 
 
 func _is_free(from: Vector3, to: Vector3) -> bool:
