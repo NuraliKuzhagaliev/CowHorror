@@ -2,8 +2,8 @@ class_name FarmCages
 extends Node
 ## The cages in the barn and, after the team has been taken, in the basement of the slaughterhouse
 ## (docs/chapters/ch2_farmstead.md, "Being caught"). The farmer puts people in and bolts the door;
-## a prisoner cannot get out, a friend opens it from outside. Only when nobody is left free can the bolt be worked loose
-## from inside, slowly and loudly. Whoever is out of a cage, by whatever way, is free: nothing of it stays with them but
+## a friend opens it from outside in a moment. From inside whoever is awake can work the bolt loose, loudly: slowly when
+## nobody is left free, and twice as slowly while a friend could come. Whoever is out of a cage, by whatever way, is free: nothing of it stays with them but
 ## the tag on their wrist (`EarTag`), yellow after the first time, red after the second.
 
 ## The door has fallen shut behind this player, who sleeps now.
@@ -16,9 +16,12 @@ const COUNT: int = 3
 const BASEMENT_COUNT: int = 4
 const OPEN_SECONDS: float = 3.0
 const PRY_SECONDS: float = 12.0
+## While somebody is free (the owner's decision of 2026-12-29).
+const PRY_SLOW_SECONDS: float = 25.0
 ## The bolt gives by so many jerks from outside and shoves from inside: each is seen, and heard as far as its noise goes.
 const OPEN_JERKS: int = 2
 const PRY_SHOVES: int = 6
+const PRY_SLOW_SHOVES: int = 12
 const PRY_NOISE: float = 12.0
 ## The third time he gets somebody there is no cage.
 const CATCHES: int = 2
@@ -58,6 +61,7 @@ var _doors: Array[Door] = []
 var _at: PackedVector3Array = []
 ## Two for each cage: the bolt from outside, the bolt from inside.
 var _bolts: Array[RepairPoint] = []
+var _bars: Array[CageBolt] = []
 var _look_in: float = 0.0
 ## Peer -> when they were put in (the host's clock).
 var _since: Dictionary[int, int] = {}
@@ -75,7 +79,6 @@ static func create(level: Node3D, farm: Node3D) -> FarmCages:
 	for index: int in BASEMENT_COUNT:
 		cages._build(farm, "BasementCage%d" % (index + 1), "cage_drop_%02d" % (index + 1))
 	cages.dreams = DreamDirector.create(level)
-	cages.dreams.is_anybody_free = cages.is_anybody_free
 	cages.dreams.woke.connect(cages._on_woke)
 	return cages
 
@@ -111,11 +114,18 @@ func _build(farm: Node3D, door_name: String, mark: String) -> void:
 		bolt.may_start = func(player: Player) -> bool: return (inside.get(player.get_multiplayer_authority(), -1) == index) == from_inside
 		bolt.interactable().grip = bar.handle
 		bolt.interactable().shows = bar
-		var shoves: int = PRY_SHOVES if from_inside else OPEN_JERKS
-		var beats: Array[JobMotion.Beat] = JobMotion.rhythm("bolt_scrape", shoves, 0.5 / shoves, 1.0 - 0.5 / shoves)
-		beats.append(JobMotion.beat(0.97, "bolt_clank"))
-		bolt.moves(func(share: float) -> void: bar.draw_out(JobMotion.stroked(share, shoves)), beats)
+		_give_strokes(bolt, bar, PRY_SHOVES if from_inside else OPEN_JERKS)
 		_bolts.append(bolt)
+		_bars.append(bar)
+
+
+## The bolt goes back in so many strokes, each seen and heard.
+static func _give_strokes(bolt: RepairPoint, bar: CageBolt, strokes: int) -> void:
+	var beats: Array[JobMotion.Beat] = JobMotion.rhythm("bolt_scrape", strokes, 0.5 / strokes, 1.0 - 0.5 / strokes)
+	beats.append(JobMotion.beat(0.97, "bolt_clank"))
+	var done: float = bolt.motion.share if bolt.motion != null else 0.0
+	# What has been heard of it is not heard again.
+	bolt.moves(func(share: float) -> void: bar.draw_out(JobMotion.stroked(share, strokes)), beats).share = done
 
 
 ## The leaf of a door in the door's own space.
@@ -411,11 +421,15 @@ func is_anybody_free() -> bool:
 
 
 func _show_bolts() -> void:
-	var nobody: bool = not is_anybody_free()
+	var is_slow: bool = is_anybody_free()
 	for index: int in _bolts.size():
-		var from_inside: bool = index % 2 == 1
-		var shown: bool = inside.values().has(floori(index / 2.0)) and (nobody or not from_inside)
-		_bolts[index].collision_layer = VehicleParts.LAYER if shown else 0
+		_bolts[index].collision_layer = VehicleParts.LAYER if inside.values().has(floori(index / 2.0)) else 0
+		var seconds: float = PRY_SLOW_SECONDS if is_slow else PRY_SECONDS
+		if index % 2 == 1 and _bolts[index].seconds != seconds:
+			# What has been done stays done; only the rest goes faster or slower.
+			_bolts[index].seconds = seconds
+			_bolts[index].interactable().hold_seconds = seconds
+			_give_strokes(_bolts[index], _bars[index], PRY_SLOW_SHOVES if is_slow else PRY_SHOVES)
 
 
 ## Host: a checkpoint was loaded: nobody is held and nobody was caught yet.
