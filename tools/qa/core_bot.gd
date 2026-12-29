@@ -129,6 +129,9 @@ func _late_host(chapter: int) -> void:
 
 ## Things that are not as the level builds them, for the newcomer to be told of.
 func _change_things() -> void:
+	# The first scene holds everybody's feet; whoever comes in after it must not be held by it.
+	if bot.story() is RiversideStory:
+		(bot.story() as RiversideStory).intro.end()
 	var bikes: Array[Vehicle] = _bikes()
 	if bikes.size() > 1:
 		bikes[1].rotation.y = 1.0
@@ -166,6 +169,7 @@ func _checkpoint(chapter: int, parts: int) -> void:
 func _check_alive(when: String) -> void:
 	var team: Array[Player] = _players()
 	_check("%s: two bodies, all alive" % when, team.size() == 2 and team.all(func(one: Player) -> bool: return not one.is_dead))
+	_check("%s: my feet are free" % when, not bot.player().feet_locked)
 	if team.size() == 2:
 		var apart: float = team[0].global_position.distance_to(team[1].global_position)
 		_check("%s: together" % when, apart < TOGETHER, "%.1f m apart, %s" % [apart, team[0].global_position.snapped(Vector3.ONE * 0.1)])

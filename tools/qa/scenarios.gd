@@ -91,6 +91,73 @@ func riverside() -> void:
 	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 30.0, "steppe level")
 
 
+## The glass door of the shop with the notice on it, straight from the menu: how long is it shut before somebody who just
+## walks in with W down (`until=walk`; `until=quiet`: and nobody is talking), who stands and reads (`until=read`), or who reaches for its handle (`until=hand`)?
+func shop_door() -> void:
+	await menu_solo()
+	await bot.wait(5.0)
+	var ride: RiversideStory = bot.story() as RiversideStory
+	ride.intro.end()
+	bot.level().call(&"cut_to_far")
+	await bot.wait(8.0)
+	for node: Node in bot.get_tree().get_nodes_in_group(&"vehicles"):
+		(node as Vehicle).release_rider(1)
+	ride.friend.dismount(Transform3D(Basis(Vector3.UP, ride.friend.rotation.y), ride.on_ground([RiversideStory.PARKING])[0]))
+	ride._shop_step = 0
+	ride._go(RiversideStory.WAY_IN.slice(0, RiversideStory.AT_DOOR_INDEX + 1), RiversideStory.IN_SPEED, RiversideStory.Phase.SHOPPING)
+	# The longest talk of the way here, still being said when one stands at the door.
+	ride.talk.play(ChapterOneTalks.MONEY + ChapterOneTalks.DOG + ChapterOneTalks.MONEY, ride.friend.global_position)
+	var door: Door = bot.level().find_children("ShopDoor", "ShopDoor", true, false)[0].get(&"door") as Door
+	var notice: Node3D = ride.notes.notice
+	var out: Vector3 = notice.global_basis.z.normalized()
+	var hangs: Vector3 = notice.global_position
+	bot.teleport(Vector3(hangs.x, bot.player().global_position.y + 0.1, hangs.z) + out * 5.0)
+	await bot.wait(0.5)
+	bot.log_("SHOP he is %s, door open %s, my floor %.1f" % [RiversideKit.to_model(ride.friend.global_position), door.is_open, bot.player().global_position.y])
+	await bot.wait_for(func() -> bool: return door.is_open, 40.0, "he goes in")
+	await bot.wait_for(func() -> bool: return not door.is_open, 20.0, "it falls shut behind him")
+	if bot.until == "quiet":
+		await bot.wait_for(ride.talk.is_over, 30.0, "nobody talks")
+	else:
+		ride.talk.play(ChapterOneTalks.MONEY + ChapterOneTalks.DOG + ChapterOneTalks.MONEY, ride.friend.global_position)
+	bot.look_at_point(hangs)
+	bot.shot("before")
+	bot.key(&"move_forward", true)
+	var near_at: int = -1
+	var opened_at: int = -1
+	var from: int = Time.get_ticks_msec()
+	var pressed: bool = false
+	while Time.get_ticks_msec() - from < 15000 and opened_at < 0:
+		await bot.get_tree().physics_frame
+		var gap: float = ((bot.player().global_position - hangs) * Vector3(1.0, 0.0, 1.0)).length()
+		if near_at < 0 and gap < 1.5:
+			near_at = Time.get_ticks_msec()
+			bot.shot("near")
+			if not bot.until in ["walk", "quiet"]:
+				bot.key(&"move_forward", false)
+		if near_at > 0 and bot.until == "hand" and not pressed and Time.get_ticks_msec() - near_at > 700:
+			pressed = true
+			for height: float in [0.0, 0.1, -0.1, 0.2, -0.3]:
+				bot.look_at_point(door.to_global(Vector3(0.8, 1.05 + height, 0.0)))
+				await bot.wait(0.1)
+				if bot._prompt() == "PROMPT_OPEN":
+					break
+			bot.log_("SHOP the hand at the door: prompt %s, open %s" % [bot._prompt(), door.is_open])
+			bot.shot("hand")
+			near_at = Time.get_ticks_msec()
+			bot.tap(&"interact")
+		if near_at > 0 and door.is_open:
+			opened_at = Time.get_ticks_msec()
+	bot.log_("SHOP %s: open %.2f s after %s, waits left %.1f, notice said %s" % [bot.until, (opened_at - near_at) / 1000.0, "E" if pressed else "coming near", float(ride.get(&"_door_waits")), ride.narrator.heard.has("S3_FLYER")])
+	_check("it opens", opened_at > 0)
+	bot.shot("open")
+	bot.key(&"move_forward", true)
+	await bot.wait(2.5)
+	bot.release_all()
+	bot.log_("SHOP inside: %s, heard %s" % [ride.shop.is_inside(bot.player().global_position), ride.narrator.heard])
+	_check("gets in", ride.shop.is_inside(bot.player().global_position), "%s" % RiversideKit.to_model(bot.player().global_position))
+
+
 ## The notice on the shop's door, cattle tag 0417: whoever stands before it reads it out.
 func _read_the_notice(ride: RiversideStory) -> void:
 	var notice: Node3D = ride.notes.notice
@@ -217,6 +284,12 @@ func _over_the_bridge(ride: RiversideStory, from: int = 1) -> void:
 	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(0, 1)), 0.3)
 	bot.log_("at the gap, pushing: %s" % bot.player().is_pushing())
 	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(1, 2)), 0.6)
+	(bot.level().get(&"collapse") as BridgeCollapse).way_back_gone.connect(func() -> void:
+		var me: Vector3 = bot.player().global_position
+		bot.log_("BRIDGE goes now: I at %s, in sight %s, he at %s" % [RiversideKit.to_model(me).snapped(Vector3.ONE * 0.1), (bot.level().get(&"collapse") as BridgeCollapse).is_seen_from(me), RiversideKit.to_model(ride.friend.global_position).snapped(Vector3.ONE * 0.1)])
+		await bot.wait(1.5)
+		bot.shot("goes_now")
+		bot.log_("BRIDGE 1.5 s later: feet locked %s, looks to %.0f degrees" % [bot.player().feet_locked, rad_to_deg(bot.player().rotation.y)]))
 	# On the far part he turns round for his friend, as people do; `until=ahead` runs on without looking.
 	var turns_at: int = RiversideStory.ROUTE_OVER.size() if bot.until == "ahead" else 10
 	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2, turns_at)), 1.2, bot.until == "ahead")
@@ -1024,6 +1097,142 @@ func net_bridge() -> void:
 	await bot.wait(4.0)
 
 
+## Two copies at the bridge, one far from the other. `until=ahead`: the guest runs over it and on down the hill while the host
+## has not come yet; `until=behind`: the guest stands before it while the host runs on; `until=both`: the guest runs down the
+## hill and the host after them, eighteen seconds later. Who is held, what is before the
+## eyes when it falls, and whether everybody gets on a bike and away afterwards.
+func net_bridge_apart() -> void:
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside on both")
+	await bot.wait(4.0)
+	var is_host: bool = bot.role == "host"
+	if is_host:
+		(bot.story() as RiversideStory).intro.end()
+		bot.level().call(&"cut_to_far")
+	await bot.wait_for(func() -> bool: return bool(bot.level().get(&"is_night")), 20.0, "night")
+	await bot.wait(8.0)
+	var ride: RiversideStory = bot.story() as RiversideStory
+	if is_host:
+		for node: Node in bot.get_tree().get_nodes_in_group(&"vehicles"):
+			for peer: int in (node as Vehicle).occupants:
+				if peer != 0:
+					(node as Vehicle).release_rider(peer)
+		ride.gate.open_at_once()
+		ride.friend.walk_bike(true)
+		ride._go(RiversideStory.ROUTE_OVER, RiversideStory.PUSH_SPEED, RiversideStory.Phase.CROSSING)
+	await bot.wait(1.0)
+	bot.teleport(RiversideKit.to_world(Vector3(1505.6, 9.8, -59.0 if is_host else -62.0)))
+	await bot.wait(0.5)
+	var collapse: BridgeCollapse = bot.level().get(&"collapse")
+	var watch: Timer = Timer.new()
+	watch.wait_time = 1.0
+	watch.timeout.connect(func() -> void:
+		if not is_instance_valid(collapse) or bot.player() == null:
+			return
+		bot.log_("APART %s %.1f; I %s feet locked %s, he %s" % [BridgeCollapse.State.keys()[collapse.state], collapse.clock, RiversideKit.to_model(bot.player().global_position).snapped(Vector3.ONE * 0.1),
+			bot.player().feet_locked, RiversideKit.to_model(ride.friend.global_position).snapped(Vector3.ONE * 0.1)]))
+	bot.add_child(watch)
+	watch.start()
+	var is_first: bool = is_host == (bot.until == "behind")
+	if not is_first:
+		await bot.wait(18.0 if bot.until == "both" else 25.0)
+	var runs_down: bool = is_first or bot.until == "both"
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(0, 2)), 0.6)
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2, 13 if runs_down else 10)), 1.3, runs_down)
+	bot.log_("APART over: %s, gone %s" % ["first" if is_first else "last", collapse.is_way_back_gone()])
+	bot.look_at_point(RiversideKit.to_world(Vector3(1503.8, 9.5, -7.0)))
+	var fell: bool = await bot.wait_for(func() -> bool: return collapse.is_way_back_gone(), 90.0, "the way back falls")
+	if not fell and is_host:
+		bot.shot("nothing_falls")
+		bot.log_("APART nothing for 90 s: %s, waited %.1f s; back up the hill to him" % [BridgeCollapse.State.keys()[collapse.state], float(collapse.get(&"_waits"))])
+		await bot.go(_world([RiversideStory.ROUTE_OVER[11], RiversideStory.ROUTE_OVER[10], RiversideStory.ROUTE_OVER[9]]), 1.3)
+		bot.look_at_point(ride.friend.global_position + Vector3.UP)
+		fell = await bot.wait_for(func() -> bool: return collapse.is_way_back_gone(), 60.0, "the way back falls when one has gone back up")
+	_check("it falls", fell, "I at %s, he at %s" % [RiversideKit.to_model(bot.player().global_position), RiversideKit.to_model(ride.friend.global_position)])
+	var began: int = Time.get_ticks_msec()
+	var held: float = 0.0
+	for index: int in 24:
+		await bot.wait(0.5)
+		if bot.player().feet_locked:
+			held = (Time.get_ticks_msec() - began) / 1000.0
+		if index % 2 == 0:
+			bot.shot("falls")
+	_check("nobody is held on", not bot.player().feet_locked, "held for %.1f s" % held)
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(12 if runs_down else 10)), 1.5)
+	var bikes: Array = bot.get_tree().get_nodes_in_group(&"vehicles").map(func(node: Node) -> Vector3: return RiversideKit.to_model((node as Node3D).global_position).snapped(Vector3.ONE * 0.1))
+	bot.log_("APART bikes %s" % [bikes])
+	# The phase is the host's; a guest looks whether a bike can be had.
+	if is_host:
+		await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.TO_SKIP, 90.0, "TO_SKIP")
+	else:
+		await bot.wait_for(func() -> bool: return _phase_now() == "R:TO_SKIP", 90.0, "TO_SKIP of the host")
+	_check("on a bike again", await bot.mount())
+	bot.shot("on_again")
+	watch.stop()
+	await bot.go(_world(RiversideStory.ROUTE_ROAD.slice(1)), 2.5, false, func() -> bool: return bot.story() is SteppeStory)
+	_check("the steppe comes", await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe level"))
+
+
+## Two copies under the last card: the host leaves first (`until=continue`: then the guest goes on with their own save). The guest keeps the card, closes it, stands in the menu, and
+## plays a game of their own; the save they had before is the same file as before (a profile of its own: APPDATA).
+func net_end() -> void:
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside on both")
+	await bot.wait(3.0)
+	var is_host: bool = bot.role == "host"
+	if is_host:
+		bot.main.call(&"_start_chapter", 2)
+	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory and bot.player() != null, 60.0, "farm on both")
+	await bot.wait(8.0)
+	var before: String = _save_now()
+	bot.log_("END my save before: %s" % before)
+	if is_host:
+		(bot.story() as FarmsteadStory)._go_dark.rpc()
+		await bot.wait(4.0)
+		ChapterDirector.current.finish_game(Chapters.PAUSE)
+		await bot.wait(5.0)
+		bot.shot("host_card")
+		bot.log_("END the host leaves")
+		return
+	await bot.wait_for(func() -> bool: return ChapterDirector.current.is_last_card_up(), 60.0, "the last card")
+	bot.shot("card")
+	var gone: bool = await bot.wait_for(func() -> bool: return bot.main.multiplayer.multiplayer_peer is OfflineMultiplayerPeer, 60.0, "the host has gone")
+	await bot.wait(0.5)
+	_check("the card stays", gone and ChapterDirector.current.is_last_card_up(), "mouse %d" % Input.mouse_mode)
+	for index: int in 6:
+		bot.shot("card_alone_%d" % index)
+		await bot.wait(2.5)
+	_check("the mouse is free", Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "mouse %d" % Input.mouse_mode)
+	var buttons: Array = bot.main.find_children("*", "Button", true, false).filter(func(one: Node) -> bool: return (one as Button).is_visible_in_tree()).map(
+		func(one: Node) -> String: return (one as Button).text)
+	bot.log_("END buttons in the tree (the card covers the rest): %s" % [buttons])
+	# Keys that open or work a menu elsewhere must not take the card or the mouse away.
+	for code: Key in [KEY_ESCAPE, KEY_TAB, KEY_ENTER, KEY_SPACE, KEY_E] as Array[Key]:
+		await bot.tap_key(code)
+		await bot.wait(0.4)
+		var focus: Control = bot.get_viewport().gui_get_focus_owner()
+		_check("%s under the card" % OS.get_keycode_string(code), Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and ChapterDirector.current.is_last_card_up(),
+			"mouse %d, card %s, focus %s" % [Input.mouse_mode, ChapterDirector.current.is_last_card_up(), (focus as Button).text if focus is Button else str(focus)])
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if ChapterDirector.current.is_last_card_up():
+		await bot.click("END_TO_MENU")
+	await bot.wait(2.0)
+	bot.shot("menu")
+	_state("after the card")
+	_check("my save is untouched", _save_now() == before, _save_now())
+	await bot.click("MENU_CONTINUE" if bot.until == "continue" else "MENU_SOLO")
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory, 60.0, "my own game")
+	await bot.wait(8.0)
+	bot.shot("my_own_game")
+	_check("my own game runs", bot.player() != null and not bot.player().is_dead, "chapter %d, %s, story %s" % [ChapterDirector.current.chapter, bot._where(), bot.story().get(&"phase")])
+
+
+## The save on the disk as a fingerprint.
+func _save_now() -> String:
+	var path: String = SaveData.resolve(SaveData.PATH)
+	return "%s %s" % [path, FileAccess.get_md5(path) if FileAccess.file_exists(path) else "none"]
+
+
 ## Alone past the two on the bench, with a picture after each of the three lines.
 func bench() -> void:
 	await menu_solo()
@@ -1356,6 +1565,10 @@ func _the_wheel(pickup: FarmPickup) -> void:
 	await _farm_step(FarmsteadRules.Step.JACK_UP)
 	await _farm_fetch("wrench")
 	await _farm_step(FarmsteadRules.Step.NUTS)
+	if bot.until == "wheel":
+		# The bot does not get round the leaf of the garage's back door, a player does; here only the work counts.
+		bot.teleport(_stand_by((bot.level().parts["pickup_wheel"] as WorldItem).global_position) + Vector3(1.0, 0.3, 0.0))
+		await bot.wait(0.5)
 	await _farm_fetch("pickup_wheel")
 	# The doors opened on the way out stand in the straight line back, and the bot does not walk round a leaf.
 	bot.teleport(Vector3(91.5, 0.3, -67.6))
