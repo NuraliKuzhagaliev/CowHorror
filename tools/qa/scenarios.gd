@@ -383,6 +383,12 @@ func net_steppe() -> void:
 	await _steppe().net_only()
 
 
+## `net_steppe` as far as the mended tyres.
+func net_tyre() -> void:
+	stops_mended = true
+	await _steppe().net_only()
+
+
 func net_steppe_death() -> void:
 	await _steppe().net_death()
 
@@ -567,6 +573,8 @@ func continue_from() -> void:
 # ---- two processes (host and client) ---------------------------------------------------------------------
 
 const BOARD: String = "/../net_board.json"
+## The ride of two ends with the mended tyres.
+var stops_mended: bool = false
 
 
 func _post(data: Dictionary) -> void:
@@ -605,12 +613,19 @@ func _report_states() -> void:
 			parts.append("%s=%s%s%s" % [b.name, b.global_position.snapped(Vector3.ONE * 0.1), " wreck" if b.is_wrecked else "", b.occupants])
 		bot.log_("SEE @%d %s" % [int(Time.get_unix_time_from_system()) / 2, " | ".join(parts)])
 		if bot.role == "host":
-			_post({"phase": bot._phase_seen, "done": false})
+			_post({"phase": bot._phase_seen, "done": false, "dark": _dark_now()})
 		await bot.wait(2.0 - fmod(Time.get_unix_time_from_system(), 2.0) + 0.01)
 
 
 func _phase_now() -> String:
 	return str(_read_board().get("phase", "")) if bot.role == "join" else str(bot._phase_seen)
+
+
+## How far the dark at the bus stop has come (RoadEvents.State): only the host knows, the other copy reads its board.
+func _dark_now() -> int:
+	if bot.role == "join":
+		return int(_read_board().get("dark", 0))
+	return (bot.story() as SteppeStory).events.state if bot.story() is SteppeStory else 0
 
 
 func _until(phase: String, seconds: float) -> bool:

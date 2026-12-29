@@ -94,6 +94,7 @@ func ride(s: SteppeStory) -> void:
 	bot.shot("start")
 	scenarios._shots_while(s, SteppeStory.Phase.RIDE, EVERY * 1.5, "ride")
 	_measure_his_height(s)
+	_watch_the_swarm(s)
 	_kill_the_light(s)
 	await bot.go(road(s), 3.0, false, func() -> bool: return s.events.state > RoadEvents.State.WAITING, 40.0)
 	await bot.wait_for(func() -> bool: return not is_instance_valid(s) or s.events.state >= RoadEvents.State.GOING_OUT, 60.0, "lights on again")
@@ -102,6 +103,14 @@ func ride(s: SteppeStory) -> void:
 	await _phase_is(s, SteppeStory.Phase.STOP, 60.0)
 	bot.log_("fog %.2f, sees %.0f m, bike flat: %s" % [s.fog.level, RoadFog.sight_at(s.fog.level), s.thorns.bikes_here().map(func(b: Vehicle) -> bool: return b.tyres.is_flat())])
 	bot.shot("stopped")
+
+
+## Pictures of the swarm at the fence, close together: it holds them there for some seconds.
+func _watch_the_swarm(s: SteppeStory) -> void:
+	await bot.wait_for(func() -> bool: return is_instance_valid(s) and bot.player().global_position.x > -175.0, 90.0, "the swarm")
+	while is_instance_valid(s) and bot.player().global_position.x < -120.0:
+		bot.shot("swarm")
+		await bot.wait(1.2)
 
 
 ## At the bus stop: the lamp of the bike goes out when he asks for it, and on again when he shouts.
@@ -238,21 +247,35 @@ func _mend(bike: Vehicle) -> void:
 	bot.log_("%s: %s after %.1f s" % [bike.name, BikeTyres.State.find_key(bike.tyres.state), (Time.get_ticks_msec() - began) / 1000.0])
 
 
-## The second pair of hands at the same tyre: as soon as the tape goes on, he kneels on the other side and holds as well.
-func _help(s: SteppeStory) -> void:
+## Round the bike to a place from which its tyre can be worked at; the bike lies at any angle and the other one may be in the way.
+func _kneel_by(bike: Vehicle, side: float) -> bool:
+	for place: Vector3 in [Vector3(1.3 * side, 0.0, 0.0), Vector3(1.1 * side, 0.0, 0.7), Vector3(1.1 * side, 0.0, -0.7), Vector3(0.0, 0.0, 1.7), Vector3(0.0, 0.0, -1.7)]:
+		await bot.go([bike.global_transform * place], 0.5, false, Callable(), 3.0)
+		for height: float in [-0.15, 0.1, 0.35]:
+			bot.look_at_point(bike.tyres.global_position + Vector3.UP * height)
+			await bot.wait(0.25)
+			if bot._prompt() == BikeTyres.PROMPTS[BikeTyres.State.FLAT] or bot._prompt() == BikeTyres.PROMPTS[BikeTyres.State.TAPED]:
+				return true
+	return false
+
+
+## Two at the same tyre: the host begins a second later than the guest; how long it takes from then is in the log.
+func _mend_by_two(s: SteppeStory, is_host: bool) -> void:
 	for bike: Vehicle in s.thorns.bikes_here():
 		if not bike.tyres.is_flat():
 			continue
-		await bot.go([bike.global_position - bike.global_basis.x * 1.3], 0.6, false, Callable(), 6.0)
-		bot.look_at_point(bike.tyres.global_position + Vector3.DOWN * 0.15)
-		await bot.wait(0.3)
-		bot.log_("HELP at %s, prompt %s" % [bike.name, bot._prompt()])
+		var there: bool = await _kneel_by(bike, 1.0 if is_host else -1.0)
+		bot.log_("TWO at %s: a place %s, prompt %s, at %s" % [bike.name, there, bot._prompt(), bot._where()])
+		# Both look at the same clock: the work begins together at the next full ten seconds.
+		await bot.wait(10.0 - fmod(Time.get_unix_time_from_system(), 10.0))
+		var began: int = Time.get_ticks_msec()
 		bot.key(&"interact", true)
-		await bot.wait(1.5)
+		await bot.wait(1.0)
 		bot.shot("mending_by_two")
-		await bot.wait_for(func() -> bool: return not bike.tyres.is_flat(), 40.0, "the tyre by two, prompt %s" % bot._prompt())
+		await bot.wait_for(func() -> bool: return not bike.tyres.is_flat(), 12.0, "the tyre by two, prompt %s" % bot._prompt())
 		bot.key(&"interact", false)
-		bot.log_("HELP %s is %s" % [bike.name, BikeTyres.State.find_key(bike.tyres.state)])
+		bot.log_("TWO %s is %s after %.1f s (alone %.1f)" % [bike.name, BikeTyres.State.find_key(bike.tyres.state), (Time.get_ticks_msec() - began) / 1000.0, BikeTyres.SECONDS])
+		await bot.wait(1.0)
 
 
 ## The scream out of the fog, and the way down to the tree.
@@ -923,20 +946,32 @@ func net(s: SteppeStory) -> void:
 	await scenarios._until("S:RIDE", 30.0)
 	await bot.wait(1.5)
 	bot.log_("seated=%s" % (bot.player().vehicle != null))
+	# At the bus stop he asks for the dark: the lamp out, and on again when he rides.
+	_watch_the_swarm(s)
+	var side: float = -1.2 if is_host else 1.2
+	await bot.go(road(s, side), 3.0, false, func() -> bool: return scenarios._dark_now() > RoadEvents.State.WAITING, 40.0)
+	await bot.wait(4.0)
+	await bot.tap(&"headlights")
+	bot.log_("DARK my lamp lit %s, state %s" % [bot.player().vehicle.lamp.is_lit, RoadEvents.State.keys()[scenarios._dark_now()]])
+	await bot.wait_for(func() -> bool: return scenarios._dark_now() >= RoadEvents.State.GOING_OUT, 60.0, "lights on again")
+	bot.shot("bus_stop_after")
+	bot.log_("the road goes on: %d lamps dead, hush %.1f" % [s.lamps.out.size(), s.events.hush])
+	await bot.tap(&"headlights")
 	# (Empty: the board of the host was read while it was being written.)
-	await bot.go(road(s, -1.2 if is_host else 1.2), 3.0, false, func() -> bool: return not scenarios._phase_now() in ["S:RIDE", ""], 20.0)
+	await bot.go(road(s, side).filter(func(at: Vector3) -> bool: return at.x > bot.player().global_position.x + 3.0), 3.0, false,
+		func() -> bool: return not scenarios._phase_now() in ["S:RIDE", "S:SEAT", ""], 20.0)
 	await scenarios._until("S:REPAIR", 60.0)
 	await bot.wait(1.0)
 	bot.log_("FLAT %s, friend %s, spare lies there %s" % [_tyres(s), s.friend.tyres, not s.thorns.spare.dormant])
 	bot.shot("flat")
 	if is_host:
 		await _fetch(s.thorns.spare)
-		for bike: Vehicle in s.thorns.bikes_here():
-			await _mend(bike)
-	else:
-		await _help(s)
+	await _mend_by_two(s, is_host)
 	await scenarios._until("S:MENDED", 90.0)
 	bot.log_("MENDED %s, spare gone %s, friend at %s" % [_tyres(s), not is_instance_valid(s.thorns.spare) or s.thorns.spare.state == WorldItem.State.CONSUMED, s.friend.global_position])
+	if scenarios.stops_mended:
+		await bot.wait(2.0)
+		return
 	await scenarios._until("S:SCREAM", 40.0)
 	bot.shot("scream")
 	await scenarios._until("S:SEARCH", 30.0)
