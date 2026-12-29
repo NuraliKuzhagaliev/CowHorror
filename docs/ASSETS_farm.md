@@ -2,6 +2,19 @@
 
 > **Map set v15 (2026-12-22):** the models in `assets/farm/models` are the ones of v15 (`env_farm`, `env_farm_gore`, `env_farm_dreams`: tunnels, crawl gap, dreams). The layout below describes v3; for what the game uses now see `docs/chapters/ch2_farmstead.md`.
 
+> **Map set v25 (2026-12-29)**, what is new and how the game uses it (coordinates of Godot):
+> - **Upstairs** the big room is two, with a breach between them: the nursery (x 60 to 66, z -38.4 to -32) and the wife's room (x 66 to 72), both
+>   with furniture that opens (`Openables` finds it by name). More furniture, rugs, curtains and cobwebs everywhere (`farm_house25_*`).
+> - **Old photographs:** materials `mat_farm_photo_01` to `_12`, pictures `assets/farm/photos/photo_01.png` to `photo_12.png` (placeholders; 4:3,
+>   192x144 is enough). Replace a file and the picture changes wherever it hangs (`HouseDress`): 1 wedding, 2 the family by the house, 3 the
+>   child with a calf, 4 the farmer with a cow, 5 the wife, 6 the child on a chair, 7 the farmer, 8 the house, 9 the family at table, 10 the
+>   child on a swing, 11 a cow, 12 the family with their faces scratched out.
+> - **Tables:** 19 marks `crawl_under_*`, the middle of a table on the floor, scale = half the table and the room under it (`TableCrawl`).
+> - **Basement of the slaughterhouse:** tools on a board, a rail with hooks, and a place to hang a body across from the cages:
+>   `marker_arman_hang` (2 m over the floor, where the wrists are), `marker_arman_hook`, `marker_friend_body` (the floor under it).
+> - The sackcloth in the barn (`marker_friend_sacking`, `prop_friend_sacking_empty`) is empty; the game takes it out and lays its own (`FarmSack`).
+> - Lamps on all maps are tubes and bulbs now; what hangs apart from its light goes dark with it (`LampGlass`).
+
 - `assets/farm/models/env_farm.glb` — the location: structures, furniture, gameplay objects and markers.
 - `assets/farm/models/env_farm_gore.glb` — **a separate gore layer**: blood, meat chunks, bones, cow skulls, carcasses on hooks, the dead dog and calf. Add it as a child of the farm scene when you need it. Skip it for playtests so the map stays light. It uses the same coordinates as the main file, so it sits on top of it without any offset.
 - Demo scene: `godot/demo_farm.tscn`. It loads both files and starts the camera at the spawn in the corn. Hang the scene root on `cowhorror_setup.gd`.

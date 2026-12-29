@@ -55,6 +55,13 @@ const FARM: Dictionary[String, Array] = {
 	"29_hall": [Vector3(66.0, 2.2, -39.5), Vector3(57.5, 1.4, -35.0), true],
 	"30_grandpa": [Vector3(60.5, 5.2, -52.0), Vector3(62.8, 4.2, -56.5), true],
 	"31_stairs": [Vector3(55.5, 2.2, -45.5), Vector3(52.5, 3.4, -40.5), true],
+	"37_photos_wife": [Vector3(67.4, 5.15, -36.2), Vector3(66.08, 5.15, -35.8), true],
+	"38_photos_stairs": [Vector3(53.9, 4.0, -33.7), Vector3(54.1, 3.0, -32.16), true],
+	"39_photos_desk": [Vector3(70.2, 5.0, -44.6), Vector3(70.9, 4.35, -45.3), true],
+	"40_photos_scratched": [Vector3(63.4, 5.2, -44.6), Vector3(62.1, 5.2, -44.73), true],
+	"41_under_table": [Vector3(60.4, 1.06, -42.4), Vector3(60.4, 1.0, -46.0), true],
+	"42_tools_near": [Vector3(88.1, -1.4, -96.0), Vector3(88.2, -1.6, -97.4), true],
+	"43_nursery_toys": [Vector3(63.4, 5.0, -36.2), Vector3(64.6, 3.7, -34.6), true],
 }
 
 var _out: String
