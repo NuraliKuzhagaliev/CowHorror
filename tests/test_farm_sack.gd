@@ -125,6 +125,17 @@ func test_untied_it_stays_open() -> void:
 	assert_not_null(_sack.get_node_or_null(^"Inside"))
 
 
+## A save is a file: nonsense in it lays the sack in its place and writes no strange names on the mugs.
+func test_nonsense_in_a_save_does_no_harm() -> void:
+	_sack.set_state({"laid": true, "open": true, "at": [INF, "x", 0.0], "yaw": NAN, "side": "left", "names": ["CHAR_TIMUR", 7, "<b>", "CHAR_TIMUR", FarmSack.ARMAN]})
+	assert_almost_eq(_sack.position, FarmSack.PLACE, Vector3.ONE * 0.001)
+	assert_almost_eq(_sack.rotation.y, FarmSack.PLACE_YAW, 0.001)
+	assert_eq(_sack.names, ["CHAR_TIMUR", FarmSack.ARMAN] as Array[String])
+	_sack.set_state({"laid": true, "at": 5, "yaw": [], "names": "all"})
+	assert_almost_eq(_sack.position, FarmSack.PLACE, Vector3.ONE * 0.001)
+	assert_eq(_sack.names.size(), 0)
+
+
 func test_whoever_has_not_seen_arman_hopes() -> void:
 	_sack.lay(FarmSack.PLACE, FarmSack.PLACE_YAW)
 	_story._on_sack_opened(_player)

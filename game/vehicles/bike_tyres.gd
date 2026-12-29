@@ -563,7 +563,8 @@ func _make_leak(sound: String) -> AudioStreamPlayer3D:
 
 ## Host: a press of the button. Pressed too early it is kept for the moment the handle is up again.
 func _on_pressed(player: Player) -> void:
-	if state == State.SEALED and _next_in < 0.0 and check(player):
+	var is_near: bool = Interactable.gap_to(self, player.global_position) <= Interactable.MAX_HOLD_DISTANCE
+	if is_near and state == State.SEALED and _next_in < 0.0 and check(player):
 		_is_stroke_asked = true
 
 

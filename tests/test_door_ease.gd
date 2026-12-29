@@ -194,6 +194,17 @@ func test_a_locked_door_only_rattles_and_what_is_swung_only_does_not_ease() -> v
 	assert_false((fridge.get_node(^"%Interactable") as Interactable).eases)
 
 
+## A guest names any door they like: a locked one far away neither rattles nor tells them that it is locked.
+func test_a_locked_door_out_of_reach_does_not_answer() -> void:
+	_door.is_locked = true
+	_player.global_position = Vector3(8.0, 0.05, 6.0)
+	watch_signals(_player)
+	_use.ease_by(_player, DoorEase.Way.ON)
+	await wait_seconds(0.4)
+	assert_signal_not_emitted(_player, "message_requested")
+	assert_almost_eq(_off(), 0.0, 0.01)
+
+
 func test_a_monster_and_a_checkpoint_find_an_ajar_door() -> void:
 	_use.ease_by(_player, DoorEase.Way.ON)
 	await wait_physics_frames(40)

@@ -84,6 +84,7 @@ var _target_angle: float = 0.0
 
 func _ready() -> void:
 	_closed_angle = rotation.y
+	_target_angle = _closed_angle
 	add_to_group(&"stateful")
 	add_to_group(GROUP)
 	_interactable.interacted.connect(_on_interacted)
@@ -184,7 +185,7 @@ func hold_leaf(off: float, shake: float = 0.0) -> void:
 
 
 func get_state() -> Dictionary:
-	return {"open": is_open, "locked": is_locked, "angle": _target_angle if is_open else _closed_angle}
+	return {"open": is_open, "locked": is_locked, "angle": _target_angle}
 
 
 ## Host only: every peer sets the door as the snapshot had it.
@@ -211,9 +212,10 @@ func _apply_locked(locked: bool) -> void:
 ## Brings a newly connected peer up to date.
 func _send_state(peer_id: int) -> void:
 	if multiplayer.is_server():
-		var angle: float = _target_angle if is_open else _closed_angle
 		_apply_locked_quietly.rpc_id(peer_id, is_locked)
-		_apply_state.rpc_id(peer_id, is_open, angle, 0.0)
+		_apply_state.rpc_id(peer_id, is_open, _target_angle, 0.0)
+		if easing != null:
+			easing.send_state(peer_id)
 
 
 @rpc("authority", "call_local", "reliable")

@@ -103,10 +103,10 @@ func _on_eased(player: Player, way: int) -> void:
 		if _hand == player:
 			_way = way as Way
 		return
+	if not may_hold(player):
+		return
 	if _door.is_locked:
 		_door.refuse(player)
-		return
-	if not may_hold(player):
 		return
 	_hand = player
 	_way = way as Way
@@ -127,6 +127,12 @@ func let_go() -> void:
 	_way = Way.LET_GO
 	_rested_from = Engine.get_physics_frames()
 	_end.rpc(_leaf)
+
+
+## Host: whoever joins while a hand is at it sees the leaf go on with it.
+func send_state(peer_id: int) -> void:
+	if is_held():
+		_begin.rpc_id(peer_id, _hold)
 
 
 ## Every peer: the door is swung or thrown: no hand holds it any more.
@@ -241,12 +247,15 @@ func _go_on(hold: int, leaf: float, tight: bool) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _end(leaf: float) -> void:
+	if not is_held():
+		# Whoever has not seen it begin goes from where the leaf stands here.
+		_leaf = _door.lean()
 	_hold = 0
 	_wanted = leaf
 	_show_tight(false)
 	if multiplayer.is_server():
 		_door.hold_leaf(leaf)
-		set_physics_process(false)
+	set_physics_process(not multiplayer.is_server())
 
 
 @rpc("authority", "call_local", "reliable")

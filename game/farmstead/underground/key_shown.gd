@@ -52,6 +52,16 @@ static func create(parent: Node, story: FarmsteadStory, farmer: FarmsteadFarmer,
 	return made
 
 
+func _ready() -> void:
+	multiplayer.peer_connected.connect(_send_state)
+
+
+## Host: whoever joins while he is at it sees the ring where it is.
+func _send_state(peer: int) -> void:
+	if multiplayer.is_server() and step != Step.NONE:
+		_apply_step.rpc_id(peer, step, _hung)
+
+
 ## Host: a checkpoint: nobody sleeps there now, or everybody is taken again.
 func reset() -> void:
 	step = Step.NONE

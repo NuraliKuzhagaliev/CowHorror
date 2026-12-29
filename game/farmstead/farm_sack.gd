@@ -349,7 +349,35 @@ func set_state(state: Dictionary) -> void:
 	if not multiplayer.is_server():
 		return
 	_looks = 0
-	_apply_state.rpc(state)
+	_apply_state.rpc(checked(state))
+
+
+## What a save says of it, as far as it can be true: a save is a file, and anybody can write into it.
+static func checked(state: Dictionary) -> Dictionary:
+	var at: Array[float] = []
+	var place: Variant = state.get("at")
+	if place is Array and (place as Array).size() == 3:
+		for part: Variant in place as Array:
+			if _is_number(part):
+				at.append(float(part))
+	var yaw: Variant = state.get("yaw")
+	var side: Variant = state.get("side")
+	var known: Array[String] = []
+	var said: Variant = state.get("names")
+	if said is Array:
+		for key: Variant in said as Array:
+			var is_known: bool = key is String and (PlayerRegistry.CHARACTERS.has(key as String) or key as String == ARMAN)
+			if is_known and not known.has(key as String):
+				known.append(key as String)
+	return {
+		"laid": str(state.get("laid", false)) == "true", "open": str(state.get("open", false)) == "true",
+		"at": at if at.size() == 3 else [PLACE.x, PLACE.y, PLACE.z] as Array[float],
+		"yaw": float(yaw) if _is_number(yaw) else PLACE_YAW, "side": float(side) if _is_number(side) else 1.0, "names": known,
+	}
+
+
+static func _is_number(value: Variant) -> bool:
+	return (value is float or value is int) and is_finite(float(value))
 
 
 @rpc("authority", "call_local", "reliable")

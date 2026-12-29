@@ -77,6 +77,22 @@ func test_whoever_joins_late_sees_the_same_tags() -> void:
 	assert_eq(_cages.tag_of(1), EarTag.Colour.NONE)
 
 
+## The next evening the game goes on from its save, and they are other peers: who was in a cage still wears the tag.
+func test_the_tag_is_in_the_save() -> void:
+	await _lock_up(2)
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(_story.get_state())) as Dictionary
+	_cages._on_peer_left(1)
+	await wait_seconds(FarmCages.LOOK_EVERY + 0.1)
+	assert_eq(_cages.tag_of(1), EarTag.Colour.NONE)
+	_story.set_state(saved)
+	assert_eq(_cages.tag_of(1), EarTag.Colour.YELLOW)
+	assert_eq(_worn().colour, EarTag.Colour.YELLOW)
+	_cages._on_peer_left(1)
+	for nonsense: Variant in [null, "all", [NAN, "0", [], -4]]:
+		_cages.tag_again(nonsense)
+	assert_eq(_cages.tag_of(1), EarTag.Colour.NONE)
+
+
 func test_it_goes_when_the_farm_goes() -> void:
 	_cages._apply_tag(1, EarTag.Colour.YELLOW, 1, false)
 	var tag: EarTag = _worn()

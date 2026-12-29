@@ -82,6 +82,45 @@ func _build_world(side: SubViewport) -> void:
 	side.add_child(player)
 
 
+## They come while a hand is at the door: they see the leaf go on, and stop where it stops for the others.
+func test_whoever_joins_while_a_hand_is_at_it_sees_the_same_crack() -> void:
+	var there: Door = _host.get_node(^"Stage/Door") as Door
+	var here: Door = _client.get_node(^"Stage/Door") as Door
+	var hand: Player = _host.get_node(NodePath(str(_client_id))) as Player
+	await wait_seconds(0.4)
+	there.easing._on_eased(hand, DoorEase.Way.ON)
+	await wait_seconds(0.4)
+	# As with a level that was just built: nothing has been heard of the door yet.
+	here.easing.drop()
+	here.hold_leaf(0.0)
+	await wait_physics_frames(4)
+	assert_almost_eq(here.lean(), 0.0, 0.001)
+	there._send_state(_client_id)
+	await wait_seconds(0.4)
+	assert_true(here.easing.is_held())
+	assert_almost_eq(here.lean(), there.lean(), deg_to_rad(6.0), "it goes on for them too")
+	here.easing.drop()
+	there.easing.let_go()
+	await wait_seconds(0.8)
+	assert_almost_eq(here.lean(), there.lean(), 0.001, "whatever they have missed of it, they see the same crack")
+
+
+## Less than what counts as open is still a crack: a late guest and a save have it too.
+func test_a_leaf_left_just_off_its_frame_is_told_as_it_stands() -> void:
+	var there: Door = _host.get_node(^"Stage/Door") as Door
+	var here: Door = _client.get_node(^"Stage/Door") as Door
+	await wait_seconds(0.4)
+	there.hold_leaf(Door.AJAR_FROM * 0.6)
+	assert_false(there.is_open)
+	there._send_state(_client_id)
+	await wait_seconds(0.3)
+	assert_almost_eq(here.lean(), Door.AJAR_FROM * 0.6, 0.001)
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(there.get_state())) as Dictionary
+	there.hold_leaf(0.0)
+	there.set_state(saved)
+	assert_almost_eq(there.lean(), Door.AJAR_FROM * 0.6, 0.001)
+
+
 func test_the_host_moves_the_leaf_for_a_guest_and_both_see_the_same_crack() -> void:
 	var there: Door = _host.get_node(^"Stage/Door") as Door
 	var here: Door = _client.get_node(^"Stage/Door") as Door

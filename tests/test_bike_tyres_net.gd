@@ -144,6 +144,20 @@ func test_the_host_takes_only_so_many_clicks_of_a_lamp() -> void:
 	assert_true(VehicleRules.takes_switch(false, true, VehicleRules.SWITCH_MSEC))
 
 
+func test_nobody_pumps_from_across_the_map() -> void:
+	_tyres(_host).set_to(BikeTyres.State.SEALED)
+	var use: Interactable = _tyres(_host).interactable()
+	# The guest's own machine says where they are.
+	_guest(_client).global_position = Vector3(40.0, 0.0, 0.0)
+	await wait_until(func() -> bool: return _guest(_host).global_position.x > 39.0, 3.0)
+	assert_gt(_guest(_host).global_position.x, 39.0)
+	for press: int in 3:
+		use.set_holding(_guest(_host), true)
+		await wait_seconds(0.4)
+		use.set_holding(_guest(_host), false)
+	assert_eq(_tyres(_host)._strokes, 0)
+
+
 func test_a_guest_pumps_press_by_press() -> void:
 	_tyres(_host).set_to(BikeTyres.State.SEALED)
 	await wait_until(func() -> bool: return _tyres(_client).state == BikeTyres.State.SEALED, 2.0)

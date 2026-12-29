@@ -649,7 +649,7 @@ func _complete_deferred() -> void:
 # ---- checkpoints -----------------------------------------------------------------------------------------
 
 func get_state() -> Dictionary:
-	return {"phase": int(phase), "body_found": body_found, "arman_seen": _arman.was_seen, "in_the_field": _field.is_on}
+	return {"phase": int(phase), "body_found": body_found, "arman_seen": _arman.was_seen, "in_the_field": _field.is_on, "tagged": _cages.tagged()}
 
 
 ## Host (a checkpoint reload). The meeting is played once; after it he walks his round, far from where they get up.
@@ -679,6 +679,7 @@ func set_state(state: Dictionary) -> void:
 	_stop_walk.rpc()
 	_carry.drop()
 	_cages.reset()
+	_cages.tag_again(state.get("tagged"))
 	_hunters.reset()
 	if back_to <= Phase.MEETING:
 		_hunters.rest_farmer()

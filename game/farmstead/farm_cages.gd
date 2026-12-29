@@ -432,6 +432,28 @@ func reset() -> void:
 			open(cage)
 
 
+## Host: who wears a tag (their characters: a peer has another number in the next game). For the save.
+func tagged() -> Array[int]:
+	var found: Array[int] = []
+	for peer: int in tags:
+		var player: Player = _player_of(peer)
+		if player != null:
+			found.append(player.character)
+	return found
+
+
+## Host: after `reset`: whoever wore one when the game was saved wears it again, the yellow one: no catch counts any more.
+func tag_again(characters: Variant) -> void:
+	if not multiplayer.is_server() or not characters is Array:
+		return
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		# Numbers of a JSON file come back as floats.
+		for character: Variant in characters as Array:
+			if (character is float or character is int) and is_equal_approx(float(character), player.character):
+				_tag(player.get_multiplayer_authority(), false)
+
+
 func _on_peer_left(peer: int) -> void:
 	var cage: int = inside.get(peer, -1)
 	inside.erase(peer)
