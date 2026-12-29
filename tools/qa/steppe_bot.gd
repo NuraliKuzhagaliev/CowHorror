@@ -238,6 +238,23 @@ func _mend(bike: Vehicle) -> void:
 	bot.log_("%s: %s after %.1f s" % [bike.name, BikeTyres.State.find_key(bike.tyres.state), (Time.get_ticks_msec() - began) / 1000.0])
 
 
+## The second pair of hands at the same tyre: as soon as the tape goes on, he kneels on the other side and holds as well.
+func _help(s: SteppeStory) -> void:
+	for bike: Vehicle in s.thorns.bikes_here():
+		if not bike.tyres.is_flat():
+			continue
+		await bot.go([bike.global_position - bike.global_basis.x * 1.3], 0.6, false, Callable(), 6.0)
+		bot.look_at_point(bike.tyres.global_position + Vector3.DOWN * 0.15)
+		await bot.wait(0.3)
+		bot.log_("HELP at %s, prompt %s" % [bike.name, bot._prompt()])
+		bot.key(&"interact", true)
+		await bot.wait(1.5)
+		bot.shot("mending_by_two")
+		await bot.wait_for(func() -> bool: return not bike.tyres.is_flat(), 40.0, "the tyre by two, prompt %s" % bot._prompt())
+		bot.key(&"interact", false)
+		bot.log_("HELP %s is %s" % [bike.name, BikeTyres.State.find_key(bike.tyres.state)])
+
+
 ## The scream out of the fog, and the way down to the tree.
 func scream(s: SteppeStory) -> void:
 	bot.look_at_point(s.friend.global_position + Vector3.UP)
@@ -916,6 +933,8 @@ func net(s: SteppeStory) -> void:
 		await _fetch(s.thorns.spare)
 		for bike: Vehicle in s.thorns.bikes_here():
 			await _mend(bike)
+	else:
+		await _help(s)
 	await scenarios._until("S:MENDED", 90.0)
 	bot.log_("MENDED %s, spare gone %s, friend at %s" % [_tyres(s), not is_instance_valid(s.thorns.spare) or s.thorns.spare.state == WorldItem.State.CONSUMED, s.friend.global_position])
 	await scenarios._until("S:SCREAM", 40.0)

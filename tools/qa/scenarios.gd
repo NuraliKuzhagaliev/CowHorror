@@ -1213,6 +1213,10 @@ static func _is_only_a_seat(prompt: String) -> bool:
 ## Looks at a point and holds E until `done` (or too long).
 func _farm_use(what: String, at: Vector3, done: Callable, seconds: float) -> bool:
 	await bot.wait(0.6)
+	if bot.player().inspect.is_open():
+		# What was just taken is before the eyes for the first time: "[E] puts it away".
+		await bot.tap(&"interact")
+		await bot.wait(0.5)
 	for height: float in [0.0, 0.08, -0.08, 0.2, -0.2]:
 		bot.look_at_point(at + Vector3.UP * height)
 		await bot.wait(0.3)
@@ -1285,6 +1289,13 @@ func farm() -> void:
 	var story: FarmsteadStory = bot.story() as FarmsteadStory
 	var pickup: FarmPickup = level.get(&"pickup") as FarmPickup
 	_blind_farmer()
+	if bot.until == "wheel":
+		# Only the work at the wheel: the meeting is behind him.
+		story._begin_search(FarmHunters.REST_AT)
+		pickup._apply_uncovered.rpc()
+		bot.teleport(Vector3(84.0, 0.3, -60.0))
+		await _the_wheel(pickup)
+		return
 	await _farm_crawl_in()
 	await bot.wait_for(func() -> bool: return story.phase == FarmsteadStory.Phase.LOOK, 5.0, "LOOK")
 	await _farm_go(_stand_by(pickup.vehicle.to_global(Vector3(-1.9, 0.8, 0.0))), 0.6)
@@ -1298,6 +1309,10 @@ func farm() -> void:
 		await bot.wait(9.0)
 	await bot.wait_for(func() -> bool: return story.phase == FarmsteadStory.Phase.SEARCH, 60.0, "SEARCH")
 	await _empty_sack()
+	await _the_wheel(pickup)
+
+
+func _the_wheel(pickup: FarmPickup) -> void:
 	await _farm_fetch("pickup_jack")
 	await _farm_step(FarmsteadRules.Step.JACK_UP)
 	await _farm_fetch("wrench")
@@ -2053,8 +2068,7 @@ func net_farm() -> void:
 		await bot.wait_for(func() -> bool: return truck.moves.is_empty(), 8.0, "sits in the bed")
 		bot.log_("client aboard: %s seat %d" % [bot.player().vehicle != null, pickup.vehicle.seat_of(bot.player().get_multiplayer_authority())])
 		bot.shot("client_seat")
-		await bot.wait_for(func() -> bool: return bot.story() is N3Story, 120.0, "chapter 3")
-		bot.log_("client in: %s" % bot.level().scene_file_path.get_file())
+		await _the_end(story)
 
 
 ## The client quits in the middle of the farm: the host must go on where they were.
