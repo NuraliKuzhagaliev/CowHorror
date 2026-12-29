@@ -46,7 +46,7 @@ func _ready() -> void:
 	get_tree().quit()
 
 
-func _look_at_level(level: int, called: String) -> void:
+func _load_level(level: int) -> void:
 	_main.call(&"_go_to_level", level)
 	await _wait(1.0)
 	var loading: CanvasItem = _main.get(&"_loading") as CanvasItem
@@ -55,6 +55,10 @@ func _look_at_level(level: int, called: String) -> void:
 		await get_tree().process_frame
 	await _wait(SETTLES)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _look_at_level(level: int, called: String) -> void:
+	await _load_level(level)
 	await _shoot("%d_%s_start" % [level, called])
 	var player: Player = get_tree().get_first_node_in_group(&"players") as Player
 	if player.flashlight.is_on:

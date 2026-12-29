@@ -114,7 +114,7 @@ def river() -> None:
     for _ in range(26):
         lump = 0.10 + 0.16 * dice.random()
         put(out, band(lump, 120, 900) * np.exp(-seconds(lump) / 0.05), 0.5 + 2.6 * dice.random() ** 1.3, 0.35 * dice.random())
-    save_loop("bridge_water_1", fades(out, 0.002, 0.8), -18.5)
+    save_loop("bridge_water_1", fades(out, 0.002, 0.8), -19.1)
 
 
 def tapes() -> None:
