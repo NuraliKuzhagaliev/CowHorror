@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cpng1y52ywkpi"
-path="res://.godot/imported/env_steppe_loc03_tex_light_fluorescent.png-c429c841c7b8740e834aee723c4e0035.ctex"
+uid="uid://8yohpbsgx8l2"
+path="res://.godot/imported/env_farm_tex_fh_wallpaper_kid.png-8aaa54f80af1d60f99d7773af893eafd.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "e3b0d4b505b4cb1beb7fff5be1e13e96"
 }
 
 [deps]
 
-source_file="res://assets/steppe/models/env_steppe_loc03_tex_light_fluorescent.png"
-dest_files=["res://.godot/imported/env_steppe_loc03_tex_light_fluorescent.png-c429c841c7b8740e834aee723c4e0035.ctex"]
+source_file="res://assets/farm/models/env_farm_tex_fh_wallpaper_kid.png"
+dest_files=["res://.godot/imported/env_farm_tex_fh_wallpaper_kid.png-8aaa54f80af1d60f99d7773af893eafd.ctex"]
 
 [params]
 
