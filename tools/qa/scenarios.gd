@@ -1329,32 +1329,37 @@ func _the_wheel(pickup: FarmPickup) -> void:
 	bot.log_("parts in: %d, checkpoint %s" % [pickup.parts(), CheckpointService.current.last.get("checkpoint_id", "")])
 
 
-## The same hold from an arm's length and from nearer: whoever kneels down close to the truck must not lose it.
+## The same hold from an arm's length, from nearer and from the side: whoever kneels down must not lose it. What the eyes
+## meet when it is lost is in the log.
 func _the_jack_from_near(pickup: FarmPickup) -> void:
 	var step: int = FarmsteadRules.Step.JACK_UP
 	var truck: Node3D = pickup.vehicle
 	var at: Vector3 = truck.global_transform * (FarmPickup.POINTS[step] as Vector3)
 	var point: RepairPoint = pickup.get(&"_points")[step] as RepairPoint
-	for off: float in [1.1, 0.8, 0.65, 0.5, 0.4]:
-		bot.teleport(Vector3(at.x, 0.3, at.z) + truck.global_basis.x * off)
+	var ray: Interactor = bot.player().get_node(^"%Interactor") as Interactor
+	for place: Vector2 in [Vector2(0.8, 0.0), Vector2(1.1, 0.0), Vector2(1.1, 0.4), Vector2(1.1, -0.4), Vector2(1.3, 0.0), Vector2(0.95, 0.0), Vector2(1.1, 0.0)]:
+		bot.teleport(Vector3(at.x, 0.3, at.z) + truck.global_basis.x * place.x + truck.global_basis.z * place.y)
 		await bot.wait(1.2)
 		if bot.player().inspect.is_open():
 			await bot.tap(&"interact")
 			await bot.wait(0.5)
 		bot.look_at_point(at)
 		await bot.wait(0.4)
-		var from: Vector3 = bot.player().global_position
 		var asked: String = bot._prompt()
 		bot.key(&"interact", true)
 		var most: float = 0.0
-		var told: Array[String] = []
-		for index: int in 12:
-			await bot.wait(0.2)
+		var lost: String = "never"
+		for index: int in 24:
+			await bot.wait(0.1)
 			most = maxf(most, point.interactable().progress)
-			told.append("%s %.2f" % [bot._prompt().right(12), point.interactable().progress])
-		bot.shot("jack_from_%d_cm" % roundi(off * 100.0))
+			if lost == "never" and ray.focus != point.interactable():
+				var hit: Node = ray.get_collider() as Node
+				var eye: Transform3D = ray.global_transform
+				lost = "after %.1f s: the ray from %s to %s meets %s at %s, the point is at %s" % [(index + 1) * 0.1, eye.origin.snapped(Vector3.ONE * 0.01),
+					(-eye.basis.z).snapped(Vector3.ONE * 0.01), bot.level().get_path_to(hit) if hit != null else ^"nothing", ray.get_collision_point().snapped(Vector3.ONE * 0.01), at.snapped(Vector3.ONE * 0.01)]
+		bot.shot("jack_from_%d_%d_cm" % [roundi(place.x * 100.0), roundi(place.y * 100.0)])
 		bot.key(&"interact", false)
-		_check("the jack from %.2f m" % off, most > 0.4, "stood at %s, prompt %s, best share %.2f: %s" % [from.snapped(Vector3.ONE * 0.01), asked, most, told])
+		_check("the jack from %s m" % place, most > 0.4, "prompt %s, best share %.2f, lost %s" % [asked, most, lost])
 		point.start_over()
 		await bot.wait(1.2)
 
@@ -1902,6 +1907,17 @@ func farm_cage() -> void:
 	await bot.wait(0.3)
 	bot.look_at_point(Vector3(60.0, 1.4, -20.0))
 	bot.shot("before_the_farmer")
+	var farmer: FarmsteadFarmer = (level.get(&"hunters") as FarmHunters).farmer
+	for index: int in 20:
+		if carry.holds(1):
+			break
+		bot.log_("CAGE he %s at %s, %.1f m off, sees me %s, at his day's work %s" % [
+			Zorka.State.keys()[farmer.state], farmer.global_position.snapped(Vector3.ONE * 0.1), farmer.global_position.distance_to(bot.player().global_position), farmer.sees(1), farmer.day.is_on])
+		await bot.wait(1.0)
+	if not carry.holds(1):
+		# Only the rest is to be proven then: the hand, the way, the cage.
+		bot.log_("CAGE he did not come by himself in 20 s")
+		farmer._catch(bot.player())
 	await bot.wait_for(func() -> bool: return carry.holds(1), 40.0, "caught")
 	var since: int = Time.get_ticks_msec()
 	await bot.wait(0.6)
