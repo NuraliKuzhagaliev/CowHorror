@@ -2728,7 +2728,8 @@ func net_farm_freed() -> void:
 	if is_host:
 		bot.main.call(&"_start_chapter", 2)
 	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory and bot.player() != null, 30.0, "farm on both")
-	await bot.wait(3.0)
+	# Till the level has counted who has arrived.
+	await bot.wait(6.0)
 	var level: Node3D = bot.level() as Node3D
 	var story: FarmsteadStory = bot.story() as FarmsteadStory
 	var cages: FarmCages = level.get(&"cages") as FarmCages
