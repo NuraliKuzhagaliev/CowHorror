@@ -26,9 +26,11 @@ const FOLD_DEEP: float = 0.045
 const CLOTH_ROWS: int = 4
 ## A cloth thrown over somebody, from the crown to the floor: how far out it is (metres) and how high (a share of its height).
 const THROWN: Array[Vector2] = [
-	Vector2(0.02, 1.0), Vector2(0.17, 0.97), Vector2(0.27, 0.86), Vector2(0.42, 0.68), Vector2(0.52, 0.45), Vector2(0.58, 0.2), Vector2(0.68, 0.0),
+	Vector2(0.03, 1.0), Vector2(0.2, 0.985), Vector2(0.33, 0.9), Vector2(0.43, 0.7), Vector2(0.5, 0.45), Vector2(0.58, 0.2), Vector2(0.7, 0.0),
 ]
 const THROWN_SIDES: int = 16
+## Over the eyes its two edges meet (metres).
+const THROWN_SHUTS: float = 0.96
 ## Half the gap between two stacks of bales.
 const BETWEEN_BALES: float = 0.12
 ## A bale of the hangar.
@@ -88,15 +90,15 @@ func _build(mark: String) -> void:
 			_hang(TICKING, Vector3(-0.87, 0.775, 0.58), Vector3(-0.87, 0.775, -0.59), 0.7)
 			_hang(TICKING, Vector3(2.27, 0.775, -0.59), Vector3(2.27, 0.775, 0.58), 0.7)
 		"hide_ug_shelter_bunk":
-			_curtain(WOOL, -0.67, 1.37, -0.56, 0.5, 0.03)
-			_hang(WOOL, Vector3(-0.67, 0.5, 0.25), Vector3(-0.67, 0.5, -0.56), 0.46)
-			_hang(WOOL, Vector3(1.37, 0.5, -0.56), Vector3(1.37, 0.5, 0.25), 0.46)
+			_curtain(WOOL, -0.67, 1.37, -0.78, 0.5, 0.03)
+			_hang(WOOL, Vector3(-0.67, 0.5, 0.05), Vector3(-0.67, 0.5, -0.78), 0.46)
+			_hang(WOOL, Vector3(1.37, 0.5, -0.78), Vector3(1.37, 0.5, 0.05), 0.46)
 		"hide_combine":
 			# Straw of many years hangs from the reel.
 			_curtain(HAY, -0.95, 0.95, -0.62, 1.16, 0.02, 0.4)
 		"hide_cowshed_stall":
 			_bales(-BETWEEN_BALES - BALE_SIZE.x, 3, -0.62)
-			_bales(BETWEEN_BALES, 2, -0.62)
+			_bales(BETWEEN_BALES, 3, -0.62)
 			for side: float in [-1.0, 1.0]:
 				_over_the_rail(WOOL if side < 0.0 else SACKING, side * 0.8, 1.17, Vector2(-0.5, 1.25))
 		"hide_hangar_bales":
@@ -106,9 +108,9 @@ func _build(mark: String) -> void:
 			_bales(-0.14, 3, 0.62)
 		"hide_hangar_tank":
 			_crate(Vector3(-0.36, 0.0, -0.66), Vector3(0.44, 0.56, 0.42), 4.0)
-			_crate(Vector3(-0.35, 0.56, -0.66), Vector3(0.4, 0.5, 0.38), -5.0)
+			_crate(Vector3(-0.35, 0.56, -0.66), Vector3(0.4, 0.66, 0.38), -5.0)
 			_crate(Vector3(0.36, 0.0, -0.66), Vector3(0.42, 0.62, 0.42), -3.0)
-			_crate(Vector3(0.37, 0.62, -0.65), Vector3(0.4, 0.42, 0.36), 6.0)
+			_crate(Vector3(0.37, 0.62, -0.65), Vector3(0.4, 0.6, 0.36), 6.0)
 			for at: float in [-0.34, 0.12, 0.56]:
 				_sack(Vector3(-0.58, 0.0, at), 88.0)
 				_sack(Vector3(-0.58, 0.2, at + 0.05), 94.0)
@@ -117,10 +119,10 @@ func _build(mark: String) -> void:
 			_crate(Vector3(0.0, 0.62, 0.92), Vector3(0.5, 0.4, 0.4), 9.0)
 		"hide_slaughter":
 			_crate(Vector3(-0.37, 0.0, -0.66), Vector3(0.44, 0.6, 0.44), 3.0)
-			_crate(Vector3(-0.36, 0.6, -0.65), Vector3(0.4, 0.48, 0.4), -4.0)
+			_crate(Vector3(-0.36, 0.6, -0.65), Vector3(0.4, 0.62, 0.4), -4.0)
 			_crate(Vector3(0.34, 0.0, -0.66), Vector3(0.4, 0.5, 0.44), 0.0)
-			_crate(Vector3(0.34, 0.5, -0.66), Vector3(0.38, 0.5, 0.4), 2.0)
-			_hang(HIDE, Vector3(-0.62, 1.1, -0.89), Vector3(-0.15, 1.1, -0.89), 0.75)
+			_crate(Vector3(0.34, 0.5, -0.66), Vector3(0.38, 0.76, 0.4), 2.0)
+			_hang(HIDE, Vector3(-0.62, 1.23, -0.89), Vector3(-0.15, 1.23, -0.89), 0.85)
 		"hide_barn_sacks":
 			for layer: int in 5:
 				var high: float = layer * 0.2
@@ -210,7 +212,7 @@ func _throw_over(cloth: String, wide: float, high: float, trail: float) -> void:
 			var loose: float = lerpf(1.0, folds[step], 1.0 - level.y)
 			var at: Vector3 = Vector3(-sin(angle) * wide, 0.0, -cos(angle) * (1.0 if cos(angle) > 0.0 else trail)) * level.x * loose
 			if step == 0 or step == THROWN_SIDES:
-				at.x = (-1.0 if step == 0 else 1.0) * gap_at(y, high)
+				at.x = (-1.0 if step == 0 else 1.0) * gap_at(y, THROWN_SHUTS)
 				at.z = -level.x
 			row.append(at + Vector3.UP * y)
 		rows.append(row)

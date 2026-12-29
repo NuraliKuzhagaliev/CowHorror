@@ -115,7 +115,8 @@ func test_one_gets_out_of_every_place_and_he_gets_to_it() -> void:
 		_check(spot)
 
 
-func test_his_face_at_the_gap_is_seen_from_the_seat() -> void:
+## As high as the eyes: under the table and under the truck he does not get so low, one sees his legs there.
+func test_the_gap_before_the_eyes_is_open() -> void:
 	for spot: HideSpot in _places():
 		var eyes: Vector3 = spot.view_position(0)
 		var face: Vector3 = spot.global_position - spot.global_basis.z * FACE
@@ -126,6 +127,26 @@ func test_his_face_at_the_gap_is_seen_from_the_seat() -> void:
 func test_he_gets_up_to_the_catwalk() -> void:
 	for at: Vector3 in [Vector3(130.1, 4.05, -25.8), Vector3(118.0, 4.05, -26.5), Vector3(129.0, 4.05, -27.0)] as Array[Vector3]:
 		assert_lt(_gap_to(at), NEAR, "%.1v" % at)
+
+
+## Not only on the map of his ways: he goes up the stair between its rails and stands before whoever hides up there.
+func test_he_comes_to_the_end_of_the_catwalk_to_listen() -> void:
+	var hunters: FarmHunters = _level.get(&"hunters") as FarmHunters
+	var farmer: FarmsteadFarmer = hunters.farmer
+	var spot: HideSpot = _level.get_node(^"HideHangarCatwalkEnd") as HideSpot
+	_player.global_position = spot.exit_position()
+	spot._apply_enter(1)
+	await wait_seconds(1.5)
+	hunters.wake_farmer(Vector3(130.1, 0.1, -15.0))
+	await wait_physics_frames(3)
+	assert_true(farmer._begin_visit(spot, false))
+	await wait_until(func() -> bool: return farmer.visit == null or farmer.visit.step != HideVisit.Step.COME, HideVisit.COME_LIMIT + 1.0)
+	assert_not_null(farmer.visit)
+	assert_gt(farmer.global_position.y, 3.8, "he is up there")
+	assert_lt(farmer.global_position.distance_to(spot.exit_position()), 0.6, "before the place")
+	hunters.rest_farmer()
+	_player.hiding.reset()
+	spot.occupants.clear()
 
 
 func test_the_hand_finds_the_place_on_its_cover() -> void:

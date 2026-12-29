@@ -32,7 +32,7 @@ const HIDES: Dictionary[String, Array] = {
 	"hide_ug_shelter_bunk": [0.0, Vector3(1.6, 0.5, 0.8)],
 }
 ## One lies all the way under the bunk, the feet too: so far from the artist's mark.
-const MOVED: Dictionary[String, Vector3] = {"hide_ug_shelter_bunk": Vector3(-0.35, 0.0, 0.1)}
+const MOVED: Dictionary[String, Vector3] = {"hide_ug_shelter_bunk": Vector3(-0.35, 0.0, 0.32)}
 ## Lower than this one lies flat, and along a place that is as long as that.
 const LIES_UNDER: float = 0.62
 const LIES_ALONG: float = 1.5
