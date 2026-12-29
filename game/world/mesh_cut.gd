@@ -84,3 +84,58 @@ static func _only(arrays: Array, indices: PackedInt32Array) -> Array:
 ## The middle of a mesh in the world.
 static func middle(mesh: MeshInstance3D) -> Vector3:
 	return mesh.global_transform * mesh.mesh.get_aabb().get_center()
+
+
+## The two halves of a mesh on either side of a plane across Z of the space that `to_space` leads into: below `at_z`, and
+## above it. Every triangle on the plane is cut along it. The mesh itself stays as it is.
+static func halves(from: MeshInstance3D, to_space: Transform3D, at_z: float) -> Array[ArrayMesh]:
+	var out: Array[ArrayMesh] = [ArrayMesh.new(), ArrayMesh.new()]
+	for surface: int in from.mesh.get_surface_count():
+		var arrays: Array = from.mesh.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var uvs: Variant = arrays[Mesh.ARRAY_TEX_UV]
+		var colours: Variant = arrays[Mesh.ARRAY_COLOR]
+		var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var tools: Array[SurfaceTool] = [SurfaceTool.new(), SurfaceTool.new()]
+		var used: Array[bool] = [false, false]
+		for tool: SurfaceTool in tools:
+			tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for first: int in range(0, order.size(), 3):
+			var offs: Array[float] = []
+			for corner: int in 3:
+				offs.append((to_space * points[order[first + corner]]).z - at_z)
+			for side: int in 2:
+				var ring: Array[Vector3] = _side_of(offs, side)
+				for corner: int in range(1, ring.size() - 1):
+					used[side] = true
+					for weight: Vector3 in [ring[0], ring[corner], ring[corner + 1]] as Array[Vector3]:
+						var a: int = order[first]
+						var b: int = order[first + 1]
+						var c: int = order[first + 2]
+						tools[side].set_normal((normals[a] * weight.x + normals[b] * weight.y + normals[c] * weight.z).normalized())
+						if uvs != null:
+							tools[side].set_uv((uvs as PackedVector2Array)[a] * weight.x + (uvs as PackedVector2Array)[b] * weight.y + (uvs as PackedVector2Array)[c] * weight.z)
+						if colours != null:
+							tools[side].set_color((colours as PackedColorArray)[a] * weight.x + (colours as PackedColorArray)[b] * weight.y + (colours as PackedColorArray)[c] * weight.z)
+						tools[side].add_vertex(points[a] * weight.x + points[b] * weight.y + points[c] * weight.z)
+		for side: int in 2:
+			if used[side]:
+				tools[side].index()
+				tools[side].commit(out[side])
+				out[side].surface_set_material(out[side].get_surface_count() - 1, from.get_active_material(surface))
+	return out
+
+
+## The part of a triangle on one side of a plane (0 below it, 1 above), as weights of its corners, in their order; `offs`
+## is how far each corner is off the plane.
+static func _side_of(offs: Array[float], side: int) -> Array[Vector3]:
+	var corners: Array[Vector3] = [Vector3.RIGHT, Vector3.UP, Vector3.BACK]
+	var ring: Array[Vector3] = []
+	for index: int in 3:
+		var next: int = (index + 1) % 3
+		if (offs[index] >= 0.0) == (side == 1):
+			ring.append(corners[index])
+		if (offs[index] >= 0.0) != (offs[next] >= 0.0):
+			ring.append(corners[index].lerp(corners[next], offs[index] / (offs[index] - offs[next])))
+	return ring

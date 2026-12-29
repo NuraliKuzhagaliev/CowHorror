@@ -20,7 +20,7 @@ const SETS: Dictionary[String, int] = {
 	"gate_ram": 2, "gate_burst": 1, "wire_spark": 2, "cupboard": 2, "drawer": 2, "bridge_strip": 1,
 	"corn_rush": 3, "bike_pile": 1, "toilet_claws": 1, "under_map": 1,
 	# Behind the lone tree (tools/make_road_sounds.py).
-	"arman_hum": 2, "breath_huge": 1, "lamp_die": 2, "lamp_on": 1,
+	"arman_hum": 2, "bridge_water": 1, "breath_huge": 1, "lamp_die": 2, "lamp_on": 1,
 	# The locusts (tools/make_swarm_sounds.py).
 	"fence_burst": 1, "fence_groan": 1, "swarm_rise": 1, "swarm_tail": 1, "locust_pass": 4, "locust_hit": 7, "locust_crunch": 6, "board_fall": 1,
 	# What the light tells (tools/make_light_sounds.py): he walks overhead, a bulb swings, a moth knocks on the glass.
@@ -31,7 +31,7 @@ const LOOPS: Array[String] = [
 	"cow_hooves_loop", "amb_night_field", "amb_dusk_river", "amb_corn_ride", "amb_wind_gusts", "lamp_buzz_loop",
 	"amb_insects_night", "swarm_roar", "cricket_1", "cricket_2", "cricket_3",
 	"breath_male_heavy", "breath_male_exhausted", "breath_female_heavy", "breath_female_exhausted",
-	"tyre_leak", "tyre_leak_palm", "amb_dead_air",
+	"tyre_leak", "amb_dead_air",
 ]
 
 static var _last: Dictionary[String, int] = {}

@@ -1,4 +1,4 @@
-"""The small sounds of the road to the lone tree (chapter 1): the leak in a tyre, thorns, tape, the pump, the street lamps that
+"""The small sounds of the road to the lone tree (chapter 1): the leak in a tyre, tape, the pump, the street lamps that
 die. Synthesized (own work), no credits spent; the hum and the breath behind the tree come from ElevenLabs (`generate`, `cut`).
 
 Usage (needs ffmpeg and NumPy; `generate` also ELEVENLABS_API_KEY, see make_cow_voice.py):
@@ -96,29 +96,25 @@ def save_loop(name: str, sound: np.ndarray, rms_db: float) -> None:
 
 
 def leaks() -> None:
-    """Air out of a pinhole in rubber; the same choked under a palm: a low fluttering breath between the fingers."""
+    """Air out of a pinhole in rubber; it gets thinner in the game."""
     long = 3.0
     air = band(long, 2500, 6000) * wobble(long, [13, 19, 31], 0.10) + 0.35 * band(long, 3650, 4050, 0.08) * wobble(long, [7, 11], 0.3)
     save_loop("tyre_leak", air, -21)
-    flutter = 0.55 + 0.45 * np.clip(np.sin(2 * np.pi * 63 * seconds(long) / long + 1.2 * np.sin(2 * np.pi * 5 * seconds(long) / long)), -0.6, 1)
-    save_loop("tyre_leak_palm", band(long, 220, 950) * flutter + 0.12 * band(long, 1500, 2600) * flutter, -21)
 
 
-def thorns() -> None:
-    for number in (1, 2):
-        out = np.zeros(int(0.5 * RATE))
-        put(out, band(0.09, 300, 1400) * np.linspace(0, 1, int(0.09 * RATE)) ** 3, 0.0, 0.10)
-        put(out, ring(0.06, 520 + 60 * number, 0.012, -5200), 0.09, 1.0)
-        put(out, band(0.004, 1500, 9000), 0.09, 0.35)
-        air = band(0.38, 1800, 7000)
-        put(out, air * np.exp(-seconds(0.38) / 0.09), 0.095, 0.30)
-        save_wav(f"thorn_pop_{number}", fades(out), -4)
-        tick = np.zeros(int(0.16 * RATE))
-        put(tick, ring(0.03, 2900 + 300 * number, 0.004), 0.002, 1.0)
-        put(tick, ring(0.03, 1700, 0.006), 0.002, 0.6)
-        put(tick, ring(0.03, 3300, 0.003), 0.05 + 0.02 * number, 0.4)
-        put(tick, ring(0.03, 2500, 0.003), 0.095 + 0.01 * number, 0.18)
-        save_wav(f"thorn_tick_{number}", fades(tick), -9)
+def river() -> None:
+    """Forty metres of a bridge go into the water (bridge_water_1.ogg): the blow, a deep body, the wall of water, rain of drops."""
+    length = 5.5
+    out = np.zeros(int(length * RATE))
+    put(out, band(0.5, 40, 180) * np.exp(-seconds(0.5) / 0.12), 0.0, 1.0)
+    put(out, ring(1.6, 46, 0.5, -9), 0.0, 1.1)
+    rush = seconds(3.6)
+    put(out, band(3.6, 180, 2600) * np.clip(rush / 0.18, 0, 1) * np.exp(-rush / 0.95), 0.03, 0.85)
+    put(out, band(4.6, 1400, 7000) * np.clip(seconds(4.6) / 0.7, 0, 1) * np.exp(-seconds(4.6) / 1.3), 0.35, 0.22)
+    for _ in range(26):
+        lump = 0.10 + 0.16 * dice.random()
+        put(out, band(lump, 120, 900) * np.exp(-seconds(lump) / 0.05), 0.5 + 2.6 * dice.random() ** 1.3, 0.35 * dice.random())
+    save_loop("bridge_water_1", fades(out, 0.002, 0.8), -18.5)
 
 
 def tapes() -> None:
@@ -154,14 +150,6 @@ def pump() -> None:
         put(out, ring(0.06, 980 + 60 * number, 0.008), 0.03 + push, 0.35)
         put(out, band(0.22, 250, 900) * np.sin(np.pi * seconds(0.22) / 0.22) ** 2, 0.3 + 0.015 * number, 0.10)
         save_wav(f"pump_push_{number}", fades(out, 0.002, 0.08), -5)
-
-
-def rubber() -> None:
-    for number in (1, 2, 3):
-        length = 0.16 + 0.03 * number
-        shape = np.sin(np.pi * seconds(length) / length) ** 1.4
-        squeak = np.sin(2 * np.pi * np.cumsum(620 + 80 * number + 90 * band(length, 8, 24)) / RATE)
-        save_wav(f"tyre_rub_{number}", fades(band(length, 180, 900) * shape + 0.22 * squeak * shape ** 3, 0.01, 0.05), -8)
 
 
 # The tune behind the tree: half tones over the voice's own pitch and seconds, phrase by phrase. Nobody's melody.
@@ -323,10 +311,9 @@ def ogg_ends(name: str, sound: np.ndarray, peak_db: float) -> None:
 
 def synth() -> None:
     leaks()
-    thorns()
     tapes()
     pump()
-    rubber()
+    river()
     lamps()
     dead_air()
 

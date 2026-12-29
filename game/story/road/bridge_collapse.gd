@@ -4,9 +4,10 @@ extends Node
 ## STANDING  whole; its far end hangs 2 m over the rest of the bridge
 ## CREAKING  somebody has walked onto it: it creaks and crumbs fall
 ## FALLING   somebody is near its end and all of them are on it: the pier gives way and the end comes down on the far part; now one can run on
-## GONE      the last one is on the far part: the near end slips off its support, the deck stays crooked, and the narrow
-##           edge they came over falls into the river piece by piece, the piece at their feet first. Twenty metres of
-##           nothing are left: there is no way back.
+## GONE      the last one is on the far part: the near end slips off its support, and the narrow edge they came over falls
+##           into the river piece by piece, the piece at their feet first. When the last piece at the deck is gone it is
+##           quiet for a breath; then the pier gives way, the deck breaks in two and all of it goes down into the river.
+##           Forty metres of nothing are left: there is no way back (the owner, 2026-12-29).
 ## The collapse itself kills nobody; stepping off the bridge does (FallWatch). The host decides when; every peer moves
 ## the same deck, its collision included, by the seconds since then, and whoever joins later is told both.
 
@@ -47,22 +48,33 @@ const FALL: float = 0.95
 const BOUNCE: Vector2 = Vector2(0.12, 0.14)
 const BOUNCE_BACK: float = 0.93
 const TIP_DROP: float = 2.0
-## The settling: the near end slips down so far in so many seconds (the far end lies where it lies), and stays so crooked.
+## The settling: the near end slips down so far in so many seconds (the far end lies where it lies), and hangs so crooked.
 const SETTLE: float = 0.75
 const SETTLE_DROP: float = 1.7
 const ROLL: float = deg_to_rad(2.6)
 ## Then the narrow edge: the pause before it, between one piece and the next, how far and how long each gives way before
-## it lets go, and how it sinks (seconds, metres). By the first piece the eyes of everybody are on it (`RiversideStory`);
-## the last three go slowly, and the very last one long after all the others, when nobody counts on it any more.
+## it lets go, and how it sinks (seconds, metres). By the first piece the eyes of everybody are on it (`RiversideStory`).
 const STRIP_PAUSE: float = 1.1
 const STRIP_STEP: float = 0.17
 const STRIPS_IN_ALL: int = 11
-const LAST_STRIPS: int = 3
-const LAST_STEP: float = 0.28
-const VERY_LAST: float = 1.5
 const STRIP_GIVES: Vector2 = Vector2(0.12, 0.12)
 const STRIP_SINKS: Vector2 = Vector2(1.3, 4.5)
 const STRIP_REACH: float = 140.0
+## Then the whole span: the breath before it breaks (seconds), where (along the deck), how long its two halves still hang
+## on their outer ends while the middle goes down and how far the near one turns meanwhile, how they turn on in the air
+## (radians a second, the near half and the far one) and how fast they are by then; and how they go under.
+const BREAK_BREATH: float = 0.5
+const BREAKS_AT: float = 13.0
+const FOLD: float = 0.8
+const FOLD_TURN: float = 0.42
+const TUMBLE: Vector2 = Vector2(0.55, -0.3)
+const LET_GO_SPEED: float = 2.2
+const HALF_SINKS: Vector2 = Vector2(2.4, 9.0)
+const PIER_LEANS: float = 0.3
+const PIER_SINKS: float = 14.0
+const BREAK_SOUND: String = "bridge_break"
+const WATER_SOUND: String = "bridge_water"
+const BREAK_REACH: float = 260.0
 ## All of them over for this long before it goes. A bike somebody left on the other bank is waited for a little longer,
 ## then it is found on the embankment beyond the bridge (model coordinates).
 const OVER_SECONDS: float = 1.0
@@ -85,11 +97,25 @@ const FILL_AT: Vector3 = Vector3(-7.0, 6.0, 30.0)
 const FILL_RANGE: float = 30.0
 const FILL_ENERGY: float = 6.0
 const FILL_FADE: float = 0.4
-const FILL_SECONDS: float = 7.5
+const FILL_SECONDS: float = 10.5
+## It goes along to where the deck breaks (its place along the deck by then).
+const FILL_BREAK_Z: float = 15.0
+const FILL_BREAK_ENERGY: float = 16.0
 ## Which pieces of the edge throw the water up (counted from the far part), the height of the river (model), its colour
 ## and speed.
 const SPLASHES_OF: Array[int] = [0, 3, 6, 9]
+## And where the halves of the deck strike it (along the deck).
+const DECK_SPLASHES: Array[float] = [7.0, 14.0, 24.0]
+## The water stands higher than the edge they look over from.
+const DECK_SPLASH_SPEED: float = 19.0
+const DECK_DUST_SPEED: float = 5.5
+const BIG: float = 2.2
 const WATER_Y: float = -3.6
+## The halves fall about so far to it (metres).
+const DECK_HEIGHT: float = 9.0
+const DUST_COLOUR: Color = Color(0.42, 0.4, 0.37)
+## The big clouds are seen from the other end of the night: they carry the light of the moon in them.
+const MOONLIT_DUST: Color = Color(0.3, 0.3, 0.36)
 const SPLASH_COLOUR: Color = Color(0.6, 0.68, 0.78)
 const SPLASH_SPEED: float = 7.0
 
@@ -108,13 +134,21 @@ var _friend: Node3D
 ## Where the deck and the pier stand whole (in their parent's space), and the deck in the world.
 var _sag_from: Transform3D
 var _pier_from: Vector3
+var _pier_turn: float = 0.0
 var _whole: Transform3D
 ## The pieces of the narrow edge from the far part to the deck, and where they are whole (in the space of the deck).
 var _strips: Array[Node3D] = []
 var _strip_from: Array[Transform3D] = []
+## The deck as two halves (near, far), made from its meshes with the level; the meshes themselves until it breaks.
+var _halves: Array[Node3D] = []
+var _whole_meshes: Array[MeshInstance3D] = []
+var _is_broken: bool = false
+## Of the break: heard and seen to go, struck the water.
+var _break_moments: int = 0
 var _dust: Array[CPUParticles3D] = []
 var _splash: Array[CPUParticles3D] = []
 var _sparks: CPUParticles3D
+var _break_sparks: CPUParticles3D
 var _fill: OmniLight3D
 var _over_for: float = 0.0
 var _waits: float = 0.0
@@ -153,12 +187,18 @@ func _ready() -> void:
 		_chunk_at.append(INF)
 	for strip: Node3D in _strips:
 		_strip_from.append(_sag.global_transform.affine_inverse() * strip.global_transform)
+	_halve_the_deck()
 	for spot: Vector3 in [Vector3(0.0, 0.5, LENGTH), Vector3(0.0, 0.0, PIER_AT), Vector3(0.0, 0.5, 0.0)]:
 		_dust.append(_make_dust(_sag, spot))
+	_dust.append(_make_dust(_sag, Vector3(0.0, 0.5, BREAKS_AT), MOONLIT_DUST, DECK_DUST_SPEED, BIG))
 	for index: int in SPLASHES_OF:
 		var at: Vector3 = _strips[index].global_position
 		_splash.append(_make_dust(self, Vector3(at.x, RiversideKit.OFFSET.y + WATER_Y, at.z), SPLASH_COLOUR, SPLASH_SPEED))
+	for along: float in DECK_SPLASHES:
+		var under: Vector3 = _whole * Vector3(0.0, 0.0, along)
+		_splash.append(_make_dust(self, Vector3(under.x, RiversideKit.OFFSET.y + WATER_Y, under.z), SPLASH_COLOUR, DECK_SPLASH_SPEED, BIG))
 	_sparks = _make_sparks(Vector3(0.0, 0.5, LENGTH))
+	_break_sparks = _make_sparks(Vector3(0.0, 0.3, BREAKS_AT), 0.09)
 	_build_fill()
 	multiplayer.peer_connected.connect(_on_peer)
 
@@ -182,17 +222,28 @@ static func fall_seconds() -> float:
 	return DREAD + FALL + BOUNCE.x + BOUNCE.y
 
 
-## Until the last piece of the narrow edge is under water.
-func gone_seconds() -> float:
-	return strip_falls_at(_strips.size() - 1) + strip_seconds(_strips.size() - 1) + STRIP_SINKS.x
+## Until the last of the deck is under water.
+static func gone_seconds() -> float:
+	return strikes_at() + HALF_SINKS.x
 
 
 ## When the piece at this place in the row (0 at the far part) gives way, in seconds of GONE.
-static func strip_falls_at(index: int, count: int = STRIPS_IN_ALL) -> float:
-	if index > 0 and index == count - 1:
-		return strip_falls_at(index - 1, count + 1) + VERY_LAST
-	var slow: int = maxi(index - (STRIPS_IN_ALL - LAST_STRIPS) + 1, 0)
-	return SETTLE + STRIP_PAUSE + STRIP_STEP * index + LAST_STEP * slow
+static func strip_falls_at(index: int) -> float:
+	return SETTLE + STRIP_PAUSE + STRIP_STEP * index
+
+
+## When the deck breaks, and when its halves strike the water, in seconds of GONE.
+static func breaks_at() -> float:
+	return strip_falls_at(STRIPS_IN_ALL - 1) + BREAK_BREATH
+
+
+static func strikes_at() -> float:
+	return breaks_at() + FOLD + _air_seconds()
+
+
+## From letting go to the water: from so high, already so fast.
+static func _air_seconds() -> float:
+	return (sqrt(LET_GO_SPEED * LET_GO_SPEED + 2.0 * GRAVITY * DECK_HEIGHT) - LET_GO_SPEED) / GRAVITY
 
 
 ## How long it takes from there to the water.
@@ -296,7 +347,7 @@ func _watch_the_run(team: Array[Player], delta: float) -> void:
 	missing = maxi(missing, left.filter(func(bike: Vehicle) -> bool: return _is_over(bike.global_position, 0.0)).size())
 	for number: int in missing:
 		left[number].return_to(RiversideKit.to_world(HILL_FOOT) + Vector3(-1.2 * number, 0.4, 0.0))
-	_enter(State.GONE, CRASH_SOUND, _sag.global_position, 4.0)
+	_enter(State.GONE, CREAK_SOUND, _sag.global_position, 5.0)
 
 
 # ---- every peer -----------------------------------------------------------------------------
@@ -307,6 +358,7 @@ func _apply_state(next: int, seconds: float) -> void:
 	clock = seconds
 	_has_hit = seconds > _hit_at()
 	_strip_moments = 0 if state != State.GONE or seconds < strip_falls_at(0) else SPLASHES_OF.size() + 1
+	_break_moments = 0 if state != State.GONE or seconds < breaks_at() else 2
 	match state:
 		State.CREAKING:
 			_shiver_left = SHIVER_EVERY
@@ -330,6 +382,7 @@ func _show() -> void:
 		_sag.transform = _posed(pose)
 		_pier.position = _pier_from + Vector3.DOWN * (pose.y + sin(pose.x) * PIER_AT)
 	_show_strips()
+	_show_the_break()
 	if state in [State.FALLING, State.GONE] and not _has_hit and clock >= _hit_at():
 		_has_hit = true
 		_hit()
@@ -342,7 +395,8 @@ func _show() -> void:
 	var bright: float = 0.0
 	if state in [State.FALLING, State.GONE]:
 		bright = minf(clampf(clock / FILL_FADE, 0.0, 1.0), clampf((FILL_SECONDS - clock) / FILL_FADE, 0.0, 1.0))
-	_fill.light_energy = FILL_ENERGY * bright
+		_fill.global_position = _whole * Vector3(FILL_AT.x, FILL_AT.y, lerpf(FILL_AT.z, FILL_BREAK_Z, smoothstep(strip_falls_at(3), breaks_at(), clock) if state == State.GONE else 0.0))
+	_fill.light_energy = (FILL_BREAK_ENERGY if _is_broken else FILL_ENERGY) * bright
 	_fill.visible = bright > 0.0
 
 
@@ -390,6 +444,97 @@ func _show_strips() -> void:
 		_hear_the_strips()
 
 
+## The deck and the pier from the moment it breaks. The meshes are those of the map until then.
+func _show_the_break() -> void:
+	var since: float = clock - breaks_at() if state == State.GONE else -1.0
+	_set_broken(since >= 0.0)
+	if since < 0.0:
+		return
+	for index: int in _halves.size():
+		_halves[index].visible = clock < gone_seconds()
+		if _halves[index].visible:
+			_halves[index].global_transform = _half_pose(index, since)
+	_pier.visible = clock < gone_seconds()
+	var sunk: float = minf(0.5 * GRAVITY * since * since, PIER_SINKS)
+	_pier.position = _pier_from + Vector3.DOWN * (SETTLE_DROP + sunk)
+	_pier.rotation.x = _pier_turn + PIER_LEANS * sunk / PIER_SINKS
+	if _break_moments == 0:
+		_break_moments = 1
+		_shake(1.4, _sag.to_global(Vector3(0.0, 0.0, PIER_AT)))
+		_dust[3].restart()
+		_break_sparks.restart()
+		_dust[2].restart()
+		AiSfx.play_at(self, BREAK_SOUND, _sag.to_global(Vector3(0.0, 0.0, BREAKS_AT)), 6.0, BREAK_REACH)
+	elif _break_moments == 1 and clock >= strikes_at():
+		_break_moments = 2
+		_shake(0.7, _sag.to_global(Vector3(0.0, 0.0, PIER_AT)))
+		AiSfx.play_at(self, WATER_SOUND, _splash[-2].global_position, 6.0, BREAK_REACH)
+		for index: int in DECK_SPLASHES.size():
+			_splash[SPLASHES_OF.size() + index].restart()
+
+
+## A half `since` seconds after the break: first it turns about its outer end, which still holds, then it falls, turning on
+## about its own middle, and goes under. The inner ends of both go down together.
+func _half_pose(index: int, since: float) -> Transform3D:
+	var holds: Vector3 = Vector3.ZERO if index == 0 else Vector3(0.0, 0.0, LENGTH)
+	var folded: float = FOLD_TURN * pow(minf(since / FOLD, 1.0), 2.0)
+	var hangs: Transform3D = _turned_about(holds, folded if index == 0 else -asin(BREAKS_AT * sin(folded) / (LENGTH - BREAKS_AT)))
+	var air: float = clampf(since - FOLD, 0.0, _air_seconds())
+	var under: float = clampf((since - FOLD - _air_seconds()) / HALF_SINKS.x, 0.0, 1.0)
+	var down: float = LET_GO_SPEED * air + 0.5 * GRAVITY * air * air + HALF_SINKS.y * (1.0 - pow(1.0 - under, 2.0))
+	var middle: Vector3 = hangs * Vector3(0.0, 0.0, (holds.z + BREAKS_AT) / 2.0)
+	return Transform3D(Basis.IDENTITY, Vector3.DOWN * down) * _sag.global_transform * _turned_about(middle, TUMBLE[index] * (air + 0.4 * under)) * hangs
+
+
+static func _turned_about(point: Vector3, angle: float) -> Transform3D:
+	var turn: Basis = Basis(Vector3.RIGHT, angle)
+	return Transform3D(turn, point - turn * point)
+
+
+## The halves in place of the meshes of the map, or the other way round; nothing broken holds anybody.
+func _set_broken(on: bool) -> void:
+	if _is_broken == on:
+		return
+	_is_broken = on
+	for mesh: MeshInstance3D in _whole_meshes:
+		mesh.visible = not on
+		_set_solid(mesh, not on)
+	for half: Node3D in _halves:
+		half.visible = on
+	_pier.visible = true
+	_pier.rotation.x = _pier_turn
+	_set_solid(_pier, not on)
+
+
+static func _set_solid(part: Node3D, on: bool) -> void:
+	for shape: Node in part.find_children("*", "CollisionShape3D", true, false):
+		(shape as CollisionShape3D).set_deferred(&"disabled", not on)
+
+
+## Made with the level, so that nothing is reckoned in the moment it breaks.
+func _halve_the_deck() -> void:
+	_pier_turn = _pier.rotation.x
+	for index: int in 2:
+		var half: Node3D = Node3D.new()
+		half.name = "Half%d" % index
+		half.visible = false
+		_sag.add_child(half)
+		_halves.append(half)
+	for node: Node in _sag.find_children("*", "MeshInstance3D", true, false):
+		var mesh: MeshInstance3D = node as MeshInstance3D
+		if _strips.has(mesh) or _strips.any(func(strip: Node3D) -> bool: return strip.is_ancestor_of(mesh)):
+			continue
+		_whole_meshes.append(mesh)
+		var place: Transform3D = _sag.global_transform.affine_inverse() * mesh.global_transform
+		var cut: Array[ArrayMesh] = MeshCut.halves(mesh, place, BREAKS_AT)
+		for index: int in 2:
+			if cut[index].get_surface_count() > 0:
+				var piece: MeshInstance3D = MeshInstance3D.new()
+				piece.mesh = cut[index]
+				piece.transform = place
+				_halves[index].add_child(piece)
+
+
 ## A piece `falls` seconds after it began to give way: it sags, drops turning over, and sinks slowly.
 func _strip_pose(index: int, falls: float) -> Transform3D:
 	var hangs: Transform3D = _sag.global_transform * _strip_from[index]
@@ -421,7 +566,7 @@ func _hear_the_strips() -> void:
 		_shake(0.4, _strips[0].global_position)
 		AiSfx.play_at(self, STRIP_SOUND, _strips[_strips.size() / 2].global_position, 5.0, STRIP_REACH)
 	while _strip_moments in range(1, SPLASHES_OF.size() + 1):
-		var index: int = SPLASHES_OF[_strip_moments - 1]
+		var index: int = mini(SPLASHES_OF[_strip_moments - 1], _strips.size() - 1)
 		if clock < strip_falls_at(index) + strip_seconds(index):
 			return
 		_splash[_strip_moments - 1].restart()
@@ -473,13 +618,15 @@ func _build_fill() -> void:
 
 ## Concrete dust at a place of the deck (`under` it, in its space), or water thrown up. Made with the level: the first one
 ## made in the middle of the fall froze the picture.
-func _make_dust(under: Node, spot: Vector3, colour: Color = Color(0.42, 0.4, 0.37), upward: float = 2.6) -> CPUParticles3D:
+func _make_dust(under: Node, spot: Vector3, colour: Color = DUST_COLOUR, upward: float = 2.6, big: float = 1.0) -> CPUParticles3D:
 	var dust: CPUParticles3D = CPUParticles3D.new()
 	var quad: QuadMesh = QuadMesh.new()
 	quad.size = Vector2(1.6, 1.6)
 	var look: StandardMaterial3D = StandardMaterial3D.new()
 	look.albedo_texture = PUFF
 	look.vertex_color_use_as_albedo = true
+	if big > 1.0:
+		look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	look.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -489,7 +636,7 @@ func _make_dust(under: Node, spot: Vector3, colour: Color = Color(0.42, 0.4, 0.3
 	fade.set_color(0, Color(colour, 0.55))
 	fade.set_color(1, Color(colour, 0.0))
 	dust.color_ramp = fade
-	dust.amount = 34
+	dust.amount = roundi(34 * big)
 	dust.lifetime = 3.2
 	dust.one_shot = true
 	dust.explosiveness = 0.92
@@ -501,8 +648,8 @@ func _make_dust(under: Node, spot: Vector3, colour: Color = Color(0.42, 0.4, 0.3
 	dust.initial_velocity_min = upward * 0.25
 	dust.initial_velocity_max = upward
 	dust.gravity = Vector3(0.0, -5.0 if is_water else -0.25, 0.0)
-	dust.scale_amount_min = 0.8
-	dust.scale_amount_max = 2.6
+	dust.scale_amount_min = 0.8 * big
+	dust.scale_amount_max = 2.6 * big
 	dust.emitting = false
 	under.add_child(dust)
 	dust.position = spot
@@ -510,10 +657,10 @@ func _make_dust(under: Node, spot: Vector3, colour: Color = Color(0.42, 0.4, 0.3
 
 
 ## Sparks of the bent iron where the end strikes.
-func _make_sparks(spot: Vector3) -> CPUParticles3D:
+func _make_sparks(spot: Vector3, size: float = 0.025) -> CPUParticles3D:
 	var sparks: CPUParticles3D = CPUParticles3D.new()
 	var grain: BoxMesh = BoxMesh.new()
-	grain.size = Vector3.ONE * 0.025
+	grain.size = Vector3.ONE * size
 	var look: StandardMaterial3D = StandardMaterial3D.new()
 	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	look.albedo_color = Color(1.0, 0.72, 0.3)
