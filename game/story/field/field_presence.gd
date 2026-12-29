@@ -64,6 +64,7 @@ const GLOW_ENERGY: float = 3.2
 const THROW_BEHIND: float = 8.0
 const THROW_HIGH: float = 3.6
 const THROW_ENERGY: float = 4.2
+const THROW_NEARER: float = 1.4
 const THROW_RANGE: float = 46.0
 const THROW_ANGLE: float = 44.0
 const SHADOW_LONG: float = 7.5
@@ -612,7 +613,9 @@ func _light_the_chase() -> void:
 	_shadow_share = move_toward(_shadow_share, SHADOW_LEFT if _crack_age >= 0.0 else 1.0, get_process_delta_time() * SHADOW_FADES)
 	_throw.shadow_opacity = _shadow_share
 	_lay_the_shadows()
-	_throw.light_energy = THROW_ENERGY * (0.86 + 0.14 * sin(_since * 19.0) * sin(_since * 7.3))
+	# The nearer she is, the harder it burns: seen without looking back.
+	var near: float = 1.0 - smoothstep(FieldHunt.SURGE_TO, FieldHunt.GAP - 1.0, last - her.x)
+	_throw.light_energy = THROW_ENERGY * (1.0 + near * THROW_NEARER) * (0.86 + 0.14 * sin(_since * 19.0) * sin(_since * 7.3))
 
 
 ## Where the lights throw no shadows (the low quality) the riders' shadows are laid onto the track by hand.
