@@ -31,6 +31,8 @@ const HIDES: Dictionary[String, Array] = {
 	"hide_ug_niche_shelter": [270.0, Vector3(0.8, 1.0, 0.8)], "hide_ug_niche_west": [180.0, Vector3(0.8, 1.0, 0.8)],
 	"hide_ug_shelter_bunk": [0.0, Vector3(1.6, 0.5, 0.8)],
 }
+## One lies all the way under the bunk, the feet too: so far from the artist's mark.
+const MOVED: Dictionary[String, Vector3] = {"hide_ug_shelter_bunk": Vector3(-0.35, 0.0, 0.32)}
 ## Lower than this one lies flat, and along a place that is as long as that.
 const LIES_UNDER: float = 0.62
 const LIES_ALONG: float = 1.5
@@ -332,10 +334,11 @@ func _show_hides(shown: bool) -> void:
 		spot.bare = true
 		spot.size = HIDES[mark][1]
 		spot.hide_as(HideSpot.Pose.LIE if spot.size.y < LIES_UNDER else HideSpot.Pose.HUDDLE, PI / 2.0 if spot.size.x > LIES_ALONG else 0.0)
-		spot.position = SteppeKit.marker(_farm, mark)
+		spot.position = SteppeKit.marker(_farm, mark) + MOVED.get(mark, Vector3.ZERO)
 		spot.rotation_degrees.y = HIDES[mark][0]
 		Graybox.add_interactable(spot)
 		_level.add_child(spot)
+		HideCover.dress(spot, mark, null)
 		_hides.append(spot)
 
 
