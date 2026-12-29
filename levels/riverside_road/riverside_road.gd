@@ -442,6 +442,7 @@ func _build_sky() -> void:
 
 func set_night(night: bool) -> void:
 	is_night = night
+	PhoneMemory.it_is(PhoneMemory.AT_THE_STATION if night else PhoneMemory.EVENING)
 	_evening_traffic.set_running(not night)
 	_night_traffic.set_running(night)
 	_town_ahead.visible = not night

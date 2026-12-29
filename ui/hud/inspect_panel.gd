@@ -4,6 +4,9 @@ extends Control
 ## label says, once the player has turned the label to the camera and pressed E.
 
 const TEXT_WIDTH: float = 340.0
+## Where the line with the keys is (shares of the height): over the messages (0.72), the subtitles and the hand, which are
+## all there at the same time (`hud.tscn`).
+const LINE_FROM_TO: Vector2 = Vector2(0.665, 0.715)
 const BACK: Color = Color(0.05, 0.05, 0.06, 0.88)
 const ACCENT: Color = Color(0.86, 0.68, 0.36)
 
@@ -18,10 +21,12 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hint = _label(20)
 	_hint.name = "Hint"
-	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_hint.anchor_left = 0.5
+	_hint.anchor_right = 0.5
+	_hint.anchor_top = LINE_FROM_TO.x
+	_hint.anchor_bottom = LINE_FROM_TO.y
 	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_hint.offset_top = -118.0
-	_hint.offset_bottom = -84.0
+	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	# The hands are right behind these words.
 	var plate: StyleBoxFlat = StyleBoxFlat.new()
 	plate.bg_color = Color(BACK, 0.6)

@@ -51,6 +51,8 @@ var _cut: SeamlessCut
 var _arrivals: Arrivals
 ## This peer is coming into a game that already runs: the loading screen stays until its body is there.
 var _is_coming_in: bool = false
+## The host has left while the last card was up: the run that ends when it is closed was theirs.
+var _is_guests_end: bool = false
 ## A level asked for while another was still loading (-1 = none).
 var _pending_level: int = -1
 ## Counts the levels loaded alone: only the latest one opens the screen.
@@ -152,7 +154,7 @@ func _ready() -> void:
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_menu.call.bind(&"show_status", "NET_CONNECTED"))
 	multiplayer.connection_failed.connect(_drop_to_solo.bind("MSG_CONNECT_FAILED"))
-	multiplayer.server_disconnected.connect(_drop_to_solo.bind("MSG_HOST_LEFT"))
+	multiplayer.server_disconnected.connect(_on_host_left)
 	_spawn(1)
 	_apply_command_line()
 
@@ -475,8 +477,10 @@ func _start_chapter(chapter: int) -> void:
 ## The ending screen was closed.
 func _back_to_main_menu() -> void:
 	# The run is over: its save, hints and dead players must not leak into the next one.
-	if multiplayer.is_server():
+	# A guest whose host has gone is their own host by now, but it was not their run.
+	if multiplayer.is_server() and not _is_guests_end:
 		_forget_the_old_run()
+	_is_guests_end = false
 	_return_to_solo("DEV_SOLO")
 	_build_main_menu()
 
@@ -760,6 +764,19 @@ func _on_loading_changed(is_loading: bool) -> void:
 	elif not await _cut.open():
 		return
 	_players.process_mode = Node.PROCESS_MODE_DISABLED if is_loading else Node.PROCESS_MODE_INHERIT
+
+
+## The host closed the game. Under the last card nobody is thrown out of it: the story is over, they read to its end and go
+## to the menu by themselves, without a word about the host.
+func _on_host_left() -> void:
+	if not _chapters.is_last_card_up():
+		_drop_to_solo("MSG_HOST_LEFT")
+		return
+	SteamService.note("the host left under the last card")
+	_is_guests_end = true
+	_return_to_solo("DEV_SOLO")
+	# The body of the empty room has taken the mouse, and the card has a button.
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _drop_to_solo(message_key: String) -> void:

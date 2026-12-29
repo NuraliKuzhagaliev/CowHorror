@@ -87,6 +87,8 @@ const PULL_SPEED: float = 1.5
 const HELD_TELL_SECONDS: float = 10.0
 ## With the crouch key held a rider pedals softly: no faster than this (m/s), and hardly to be heard.
 const SOFT_PEDALS: float = 2.8
+## Whoever is faster than that when the key goes down stops pedalling, whatever else is held, and feathers the brake so much.
+const SOFT_BRAKE: float = 0.12
 ## The flashlight key held for so long on a bike takes the torch into the hand.
 const TORCH_AFTER: float = 0.4
 const MSG_WAIT_FOR_TEAM: String = "MSG_WAIT_FOR_TEAM"
@@ -674,6 +676,10 @@ func _simulate(delta: float) -> void:
 		if balance.foot_left > 0.0:
 			throttle = 0.0
 			brake = maxf(brake, BikeBalance.FOOT_BRAKE)
+	var is_soft: bool = kind == Kind.BIKE and rider != null and Input.is_action_pressed(&"crouch")
+	if is_soft and speed > SOFT_PEDALS:
+		throttle = minf(throttle, 0.0)
+		brake = maxf(brake, SOFT_BRAKE)
 	if not _may_drive():
 		throttle = 0.0
 		brake = 1.0
@@ -689,7 +695,7 @@ func _simulate(delta: float) -> void:
 	var top: float = VehicleRules.bike_slope_top(max_speed, rise) if kind == Kind.BIKE else max_speed
 	var held: float = _held_top(steer, throttle, rider, delta)
 	top = minf(top, held)
-	if kind == Kind.BIKE and rider != null and Input.is_action_pressed(&"crouch"):
+	if is_soft:
 		top = minf(top, SOFT_PEDALS)
 	# The pedals never add speed above the slope's top; what the bike already has the slope takes away (bike_on_slope).
 	speed = next_speed(speed, throttle, brake, delta, acceleration, maxf(top, absf(speed)), reverse_speed, braking, BikeTyres.ROLL_OUT if is_flat else drag)

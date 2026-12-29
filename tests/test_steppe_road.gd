@@ -149,6 +149,7 @@ func test_the_story_from_the_stop_to_the_farm() -> void:
 	# The camera goes back to its strap before the phone comes out.
 	await wait_until(func() -> bool: return not player.camera_strap.is_out(), 4.0)
 	player.pocket_light.shine(PocketLight.Kind.PHONE)
+	assert_gte(PhoneMemory.time_now(), PhoneMemory.THE_TAPE_PLAYS, "later than the last file of his camera")
 	_tick(story, 0.2)
 	story.talk.stop()
 	_tick(story, 3.0)
@@ -160,6 +161,7 @@ func test_the_story_from_the_stop_to_the_farm() -> void:
 	player.global_position = _mark("marker_bikes_parked") + Vector3(0.0, 0.3, 2.0)
 	_tick(story, 0.2)
 	assert_eq(story.phase, SteppeStory.Phase.REVEAL)
+	assert_eq(player.pocket_light.kind, PocketLight.Kind.NONE, "the phone is not before their eyes when she comes")
 	assert_true(story.cow.visible, "she stands behind them")
 	assert_lt(story.cow.global_position.distance_to(_mark("marker_cow_stage4")), CowReveal.STEPS_IN + 1.0, "she comes under the lamp")
 	assert_almost_eq(story.fog.cleared, 0.0, 0.05, "the fog only begins to part")

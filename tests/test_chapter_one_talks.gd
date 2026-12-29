@@ -120,7 +120,7 @@ func test_nobody_answers_somebody_who_is_not_there() -> void:
 func test_the_one_who_did_it_speaks() -> void:
 	_team([TIM, DAN])
 	var talk: Conversation = Conversation.new(_narrator)
-	talk.play(ChapterOneTalks.FLYER, Vector3.ZERO, 2)
+	talk.play([["*", "S3_FLYER"]], Vector3.ZERO, 2)
 	# Both test players belong to peer 1: an unknown peer falls back to the nearest.
 	talk.tick(0.1, Vector3.ZERO)
 	assert_eq(_said, ["S3_FLYER"] as Array[String])

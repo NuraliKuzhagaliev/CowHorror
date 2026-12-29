@@ -32,6 +32,8 @@ func before_all() -> void:
 	add_child(_player)
 	await wait_physics_frames(6)
 	_level.story.set_physics_process(false)
+	# As in the game: the scene under the bridge is long over.
+	(_level.story as RiversideStory).intro.end()
 	_bridge = _level.collapse
 
 
@@ -215,6 +217,74 @@ func test_f4_their_eyes_are_drawn_round_to_it() -> void:
 	await wait_seconds(1.35)
 	var view: Transform3D = _player.view_transform()
 	assert_lt((-view.basis.z).angle_to(RiversideKit.to_world(RiversideStory.GAP_AT) - view.origin), 0.12)
+
+
+## Whoever runs on down the hill, their bike left behind: it goes before they are out of sight of it, not five seconds later.
+func test_f6_it_goes_while_the_first_of_them_still_sees_it() -> void:
+	_bridge._apply_state(BridgeCollapse.State.FALLING, 60.0)
+	_bridge._over_for = 0.0
+	for index: int in _level.BIKE_COUNT:
+		(_level.get_node("Bike%d" % index) as Vehicle).return_to(RiversideKit.to_world(ON_DECK) + Vector3(-0.8 * index - 12.0, 0.3, 0.0))
+	(_level.story.friend as RoadFriend).place(RiversideKit.to_world(OVER), 0.0)
+	_put(OVER)
+	await wait_seconds(0.5)
+	assert_false(_bridge.is_way_back_gone(), "near it their bikes are waited for a little")
+	_put(Vector3(1497.2, 6.4, BridgeCollapse.SEEN_FROM.y + 0.5))
+	await wait_seconds(0.3)
+	assert_true(_bridge.is_way_back_gone())
+	assert_true(_bridge.is_seen_from(_player.global_position), "and is seen from there")
+
+
+## At the foot of the hill there is nothing to see: nobody's eyes and feet are held there.
+func test_f7_nobody_is_held_to_look_at_a_hill() -> void:
+	var story: RiversideStory = _level.story
+	var eyes: LookLock = story.look
+	eyes._left = 0.0
+	eyes._hold_feet(false)
+	var before: RiversideStory.Phase = story.phase
+	story.phase = RiversideStory.Phase.CROSSING
+	for place: Array in [[Vector3(1493.6, 4.6, 40.0), false], [OVER, true]]:
+		_put(place[0])
+		await wait_physics_frames(2)
+		assert_eq(_bridge.is_seen_from(_player.global_position), place[1], str(place[0]))
+		story._on_way_back_gone()
+		assert_eq(eyes.is_on(), place[1], "held at %s" % place[0])
+		assert_eq(_player.feet_locked, place[1])
+		await wait_physics_frames(4)
+		assert_eq(_player.feet_locked, place[1], "nothing else in the level lets them go")
+	eyes._left = 0.0
+	eyes._hold_feet(false)
+	story.phase = before
+	story._gap = RiversideStory.GapStep.BEFORE
+
+
+## Whoever runs on over the bridge does not leave him behind: it falls only when he is over too, and by then they would be
+## down the hill. Who walks beside him does not make him run.
+func test_f8_he_runs_after_whoever_is_far_ahead() -> void:
+	var story: RiversideStory = _level.story
+	var before: Dictionary = {"phase": story.phase, "gap": story._gap, "route": story._route, "lead": story._lead, "hold": story._hold_at}
+	var was: BridgeCollapse.State = _bridge.state
+	_bridge.state = BridgeCollapse.State.CREAKING
+	story._gap = RiversideStory.GapStep.BEFORE
+	story._route = story.on_ground(RiversideStory.ROUTE_OVER)
+	story._lead = RideLead.new()
+	story.friend.start(story._route, 0.0)
+	for ahead: Array in [[3.0, false], [9.0, true], [3.0, true], [-1.0, false], [3.0, false]]:
+		var way: PackedVector3Array = story._route
+		_player.global_position = PathWalker.point_at(way, story.friend.distance + 20.0 + float(ahead[0]))
+		story.friend.distance += 20.0
+		story._go_over([_player] as Array[Player], 0.0)
+		story.friend.distance -= 20.0
+		assert_eq(story._lead.top == RiversideStory.RUN_AFTER_SPEED, ahead[1], "%s m ahead" % ahead[0])
+	story.friend.halt()
+	(story.friend as RoadFriend).place(RiversideKit.to_world(OVER), 0.0)
+	_bridge.state = was
+	story._runs_after = false
+	story.phase = before["phase"]
+	story._gap = before["gap"]
+	story._route = before["route"]
+	story._lead = before["lead"]
+	story._hold_at = before["hold"]
 
 
 func test_g_a_bike_left_behind_comes_along() -> void:

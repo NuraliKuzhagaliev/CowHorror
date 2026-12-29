@@ -76,3 +76,21 @@ func _way_length(from: Vector3, to: Vector3) -> float:
 	for index: int in range(1, way.size()):
 		length += way[index].distance_to(way[index - 1])
 	return length if not way.is_empty() and way[way.size() - 1].distance_to(to) < 1.0 else INF
+
+
+## The ways underground open while they play: the new map is made in the background (the picture stood still for a third of
+## a second), he goes by the old one until then, and of two orders the later one counts.
+func test_a_new_map_comes_without_a_freeze_and_the_last_order_counts() -> void:
+	var hunters: FarmHunters = _level.hunters
+	var old: NavigationMesh = hunters.region.navigation_mesh
+	hunters.rebake(true, [])
+	assert_eq(hunters.region.navigation_mesh, old, "nobody waits for it")
+	assert_lt(_gap_to(SteppeKit.marker(_level.farm, "farmer_patrol_01")), 0.8, "he has his ways meanwhile")
+	await wait_until(func() -> bool: return hunters.region.navigation_mesh != old, 5.0)
+	assert_almost_eq(hunters.region.navigation_mesh.agent_height, FarmHunters.NAV_HEIGHT_CRAWLING, 0.01)
+	hunters.rebake(true, [])
+	hunters.rebake(false, [])
+	await wait_until(func() -> bool: return hunters.region.navigation_mesh.agent_height > 1.0, 5.0)
+	await wait_seconds(0.8)
+	assert_almost_eq(hunters.region.navigation_mesh.agent_height, FarmHunters.NAV_HEIGHT, 0.01, "shut again, though both were asked for")
+	assert_gt(hunters.region.navigation_mesh.get_polygon_count(), 100)

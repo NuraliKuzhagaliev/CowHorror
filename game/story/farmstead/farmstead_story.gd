@@ -95,6 +95,8 @@ var _talk_at: Vector3 = Vector3.INF
 var _said: Dictionary[StringName, bool] = {}
 ## Host: the colour of the tag each has woken to already; how often the board was read.
 var _tags_seen: Dictionary[int, int] = {}
+## Host: who woke with a new tag while he was before their eyes (`KeyShown`): they look at it when he is gone.
+var _wonder_later: Array[Player] = []
 var _board_reads: int = 0
 var _look_in: float = 0.0
 var _looked: float = 0.0
@@ -206,6 +208,7 @@ func tick(delta: float) -> void:
 		Phase.ESCAPE:
 			_escape(team, delta)
 	_hint_if_stuck(delta)
+	_wonder_now()
 
 
 func _enter(next: Phase) -> void:
@@ -525,6 +528,10 @@ func _wonder_at_the_tag(player: Player) -> void:
 	var colour: EarTag.Colour = _cages.tag_of(peer)
 	if colour <= int(_tags_seen.get(peer, 0)):
 		return
+	if _cages.is_he_seen_first():
+		if not _wonder_later.has(player):
+			_wonder_later.append(player)
+		return
 	_tags_seen[peer] = colour
 	if _talk.is_over():
 		say(FarmTalks.TAG_RED if colour == EarTag.Colour.RED else FarmTalks.TAG_FIRST, player.global_position, peer)
@@ -532,6 +539,17 @@ func _wonder_at_the_tag(player: Player) -> void:
 		get_tree().create_timer(RED_TOLD_AFTER, false).timeout.connect(func() -> void:
 			if is_instance_valid(player) and _cages.tag_of(peer) == EarTag.Colour.RED:
 				player.show_message("FST_MSG_TAG_RED"))
+
+
+## Host: he is gone and they have said what they had to say: now their wrists.
+func _wonder_now() -> void:
+	if _wonder_later.is_empty() or _cages.is_he_seen_first() or not _talk.is_over():
+		return
+	var waiting: Array[Player] = _wonder_later.duplicate()
+	_wonder_later.clear()
+	for player: Player in waiting:
+		if is_instance_valid(player) and not player.is_dead:
+			_wonder_at_the_tag(player)
 
 
 ## Host: the first lanterns, and the lamp of the yard: somebody says what they see.
@@ -635,14 +653,20 @@ func _finish() -> void:
 		_complete()
 
 
-## Every peer: over the black the engine and the rain go, and what is left is the light and the tune.
+## Every peer: over the black the engine and the rain go, and what is left is the light and the tune. Nothing of the screen
+## (hand, fear, the gauge of the truck) stays over it until the last card; the level takes it with it when it goes.
 @rpc("authority", "call_local", "reliable")
 func _go_dark() -> void:
+	HudCurtain.lower(self)
 	DarkLantern.begin(_level, CutsceneOverlay.LAYER_ABOVE_HUD + 1)
 	create_tween().tween_property(_finale.storm, ^"hush_db", -60.0, DarkLantern.QUIET_FROM)
 	if multiplayer.is_server():
 		get_tree().create_timer(DarkLantern.QUIET_FROM, false).timeout.connect(func() -> void:
 			_pickup.vehicle.set_engine(Vehicle.EngineState.OFF))
+
+
+func _exit_tree() -> void:
+	HudCurtain.raise(self)
 
 
 func _complete() -> void:
@@ -672,7 +696,9 @@ func set_state(state: Dictionary) -> void:
 	_arman.restore(body_found or knows and str(state.get("arman_seen", false)) == "true", state.get("arman_had"))
 	_talk.stop()
 	_talk_at = Vector3.INF
+	HudCurtain.raise(self)
 	_said.clear()
+	_wonder_later.clear()
 	for peer: int in _tags_seen:
 		_tags_seen[peer] = EarTag.Colour.YELLOW
 	hints.reset()

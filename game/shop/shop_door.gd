@@ -17,6 +17,8 @@ const SWING: float = 0.5
 const SWING_SLAM: float = 1.0
 
 var door: Door
+## Host: whom it does not give way to by itself just now (func(player: Player) -> bool): they read what hangs on it.
+var stays_shut_for: Callable
 
 var _plate: Node3D
 var _plate_from: Vector3
@@ -84,7 +86,7 @@ func _physics_process(_delta: float) -> void:
 
 func _who_is_near(reach: float) -> Vector3:
 	for player: Player in Graybox.players(get_tree()):
-		if player.vehicle == null and _is_within(player.global_position, reach):
+		if player.vehicle == null and _is_within(player.global_position, reach) and not (stays_shut_for.is_valid() and stays_shut_for.call(player)):
 			return player.global_position
 	for node: Node in get_tree().get_nodes_in_group(RoadFriend.GROUP):
 		if not (node as RoadFriend).is_riding and _is_within((node as RoadFriend).global_position, reach):

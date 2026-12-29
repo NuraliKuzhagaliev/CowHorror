@@ -83,7 +83,12 @@ const AT_DOOR_INDEX: int = 4
 const CASHIER_AT: Vector3 = Vector3(1582.8, 9.19, -99.98)
 const CASHIER_YAW: float = -1.718
 ## The newspaper on the counter (paper_news_02), with the smeared notice about the cow; read from this near.
-const NOTICE_REACH: float = 2.4
+const NOTICE_REACH: float = 2.6
+## So much of its face has to be turned to them (1: straight), and the door waits for them this long at the most: for the
+## others to finish their line, then from the first word of the reading (seconds): it would take the sheet away from their eyes.
+const NOTICE_FACES: float = 0.35
+const NOTICE_WAITS: Vector2 = Vector2(4.5, 2.2)
+const NOTICE_LINE: String = "S3_FLYER"
 ## The toilet room in model coordinates (x and z): the artist's 2.7 x 2.9 m room in the far left corner of the hall.
 const TOILET: Rect2 = Rect2(1570.9, -107.5, 3.0, 3.1)
 ## Back to the bridge, over it on foot, and on down the road to the time skip (model coordinates).
@@ -117,6 +122,12 @@ const GAP_SILENCE: float = 1.4
 ## His bike stands so far to his right meanwhile.
 const GAP_BIKE_ASIDE: float = 0.9
 const RUN_OVER_SPEED: float = 3.4
+## Somebody is this far before him on the bridge (metres), or all are over and he is not: he runs after them so fast until he
+## is with them, for it falls when he is over too, and by then they must not be down the hill. On the far part he waits
+## here for the last of them (model coordinates): from there one still sees it.
+const RUN_AFTER_FROM: float = 6.0
+const RUN_AFTER_SPEED: float = 5.8
+const WAITS_OVER_AT: Vector3 = Vector3(1498.6, 6.5, 10.0)
 ## From the gap in the parapet of the embankment, where they get on (marker_bike_mount), along the old road past the blue
 ## sign, where the picture cuts to the evening on the river road.
 const ROUTE_ROAD: PackedVector3Array = [
@@ -203,7 +214,13 @@ var collapse: BridgeCollapse:
 		collapse.collapsed.connect(_on_bridge_falls)
 		collapse.way_back_gone.connect(_on_way_back_gone)
 ## The notice on the glass door and the note on the counter; none in a test that has the story alone.
-var notes: ShopNotes
+var notes: ShopNotes:
+	set(value):
+		notes = value
+		if value != null and value.door != null:
+			value.door.stays_shut_for = _door_waits_for
+var _door_waits: float = NOTICE_WAITS.x
+var _is_notice_next: bool = false
 ## The old sign at the fork; none in a test that has the story alone.
 var fork_sign: VillageSign
 ## Draws their eyes round to the bridge when it goes; none in a test that has the story alone.
@@ -234,6 +251,8 @@ var _is_at_gate: bool = false
 var _way_out: PackedVector3Array
 ## The metres of the way over the bridge where he waits for the fall.
 var _hold_at: float = INF
+## Over the bridge he runs after somebody who is far before him.
+var _runs_after: bool = false
 var _is_edge_seen: bool = false
 var _route: PackedVector3Array
 var _busy_clock: float = -100.0
@@ -738,10 +757,17 @@ func _go_over(team: Array[Player], delta: float) -> void:
 		_film_the_gap(delta)
 		return
 	var is_open: bool = collapse == null or collapse.is_down()
+	var first: float = team.reduce(func(most: float, player: Player) -> float: return maxf(most, _along(_route, player.global_position)), 0.0)
+	_runs_after = first - friend.distance > (0.0 if _runs_after else RUN_AFTER_FROM)
 	if is_open:
-		_hold_at = INF
-		_lead.top = RUN_OVER_SPEED
-	elif not _is_edge_seen and friend.distance >= _hold_at - EDGE_SEEN_FROM:
+		var is_gone: bool = collapse == null or collapse.is_way_back_gone()
+		_hold_at = INF if is_gone else PathWalker.project(_route, RiversideKit.to_world(WAITS_OVER_AT))
+		var is_last: bool = not is_gone and not collapse.is_over(friend.global_position) and team.all(
+			func(player: Player) -> bool: return collapse.is_over(player.global_position))
+		_lead.top = RUN_AFTER_SPEED if is_last or _runs_after else RUN_OVER_SPEED
+	else:
+		_lead.top = RUN_AFTER_SPEED if _runs_after else PUSH_SPEED * CATCH_UP
+	if not is_open and not _is_edge_seen and friend.distance >= _hold_at - EDGE_SEEN_FROM:
 		_is_edge_seen = true
 		talk.play(ChapterOneTalks.DROP, friend.global_position)
 	_follow(team, delta)
@@ -765,7 +791,9 @@ func _on_way_back_gone() -> void:
 	friend.dismount(Transform3D(Basis(Vector3.UP, friend.rotation.y), beside))
 	_gap_clock = GAP_SILENCE
 	if look != null:
-		look.hold_on(RiversideKit.to_world(GAP_AT), GAP_LOOK, GAP_VIEW, GAP_SOFT, true)
+		var see_it: Array[Player] = Graybox.players(get_tree()).filter(
+			func(player: Player) -> bool: return not player.is_dead and collapse.is_seen_from(player.global_position))
+		look.hold_those(see_it, RiversideKit.to_world(GAP_AT), GAP_LOOK, GAP_VIEW, GAP_SOFT, true)
 		_gap_clock += GAP_LOOK
 
 
@@ -841,7 +869,7 @@ func _shopping(team: Array[Player], delta: float) -> void:
 	if not _is_smart_said and shop.ledger.bill() > 0:
 		_is_smart_said = true
 		talk.add(ChapterOneTalks.SMART)
-	_mind_the_notice(team)
+	_mind_the_notice(team, delta)
 	var is_taken: bool = shop.ledger.has_tape()
 	if is_taken and not _is_tape_seen:
 		_is_tape_seen = true
@@ -1065,16 +1093,36 @@ func _go_out() -> void:
 		talk.play(ChapterOneTalks.DOG_FOOD, friend.global_position)
 
 
-## Host: whoever stands before the notice on the glass door reads it aloud, once, whether they press a key or not.
-func _mind_the_notice(team: Array[Player]) -> void:
-	if notes == null or not talk.is_over() or narrator.heard.has("S3_FLYER"):
+## Host: whoever stands before the notice on the glass door reads it aloud, once, whether they press a key or not. They do
+## not wait until the others have said everything: by then the door is open and the sheet out of sight.
+func _mind_the_notice(team: Array[Player], delta: float) -> void:
+	if notes == null:
 		return
-	for player: Player in team:
-		var way: Vector3 = notes.notice.global_position - player.global_position
-		way.y = 0.0
-		if way.length() <= NOTICE_REACH and way.dot(notes.notice.global_basis.z) < 0.0 and (-player.global_basis.z).dot(way.normalized()) >= LOOK_DOT:
-			talk.play(ChapterOneTalks.FLYER, player.global_position, player.get_multiplayer_authority())
-			return
+	if narrator.heard.has(NOTICE_LINE):
+		if _is_notice_next and _door_waits > 0.0:
+			_door_waits = NOTICE_WAITS.y
+		_is_notice_next = false
+		_door_waits -= delta
+		return
+	var readers: Array[Player] = team.filter(_reads_the_notice)
+	if readers.is_empty():
+		return
+	_door_waits -= delta
+	if not _is_notice_next or talk.is_over():
+		_is_notice_next = true
+		talk.put_in([[Conversation.tag_of(readers[0]), NOTICE_LINE]])
+
+
+## Its face is before their eyes, near enough for its big letters.
+func _reads_the_notice(player: Player) -> bool:
+	var way: Vector3 = (notes.notice.global_position - player.global_position) * Vector3(1.0, 0.0, 1.0)
+	return way.length() <= NOTICE_REACH and -way.normalized().dot(notes.notice.global_basis.z.normalized()) >= NOTICE_FACES \
+		and (-player.global_basis.z).dot(way.normalized()) >= LOOK_DOT
+
+
+## Host: the glass door does not swing the sheet away from whoever has just begun to read it. A hand opens it at any time.
+func _door_waits_for(player: Player) -> bool:
+	return phase == Phase.SHOPPING and _door_waits > 0.0 and _reads_the_notice(player)
 
 
 ## Host: the bridge is fenced off until the shop is paid for; whoever goes there first is told why.

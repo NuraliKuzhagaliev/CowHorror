@@ -37,6 +37,8 @@ const BEFORE_EYES: Vector3 = Vector3(-0.05, 0.02, -0.37)
 const ELBOW: Vector3 = Vector3(-0.75, -0.75, -0.1)
 
 var colour: Colour = Colour.NONE
+## `func() -> bool`: there is something before their eyes that goes first (`KeyShown`); the wrist waits. Invalid: never.
+var waits: Callable = Callable()
 
 var _player: Player
 var _rig: RigMeasure
@@ -154,10 +156,17 @@ func _wake_up(delta: float) -> void:
 			_is_new = false
 			_looking = 0.0
 	if _looking >= 0.0:
-		_looking += delta
+		_looking = minf(_looking + delta, LOOK_AFTER) if _has_to_wait() else _looking + delta
 		if _looking > LOOK_AFTER + LOOK_SECONDS:
 			_looking = -1.0
 	_lift = move_toward(_lift, 1.0 if _looking > LOOK_AFTER else 0.0, delta / LIFT_SECONDS)
+
+
+## Something else is to be seen first, or the own hands are at work: the arm would be before it.
+func _has_to_wait() -> bool:
+	if waits.is_valid() and bool(waits.call()):
+		return true
+	return _looking <= LOOK_AFTER and (_player.get_node(^"%Interactor") as Interactor).is_at_work()
 
 
 ## As one looks at a watch: the forearm across the view, the back of the hand to the eyes, the plate hangs from it.

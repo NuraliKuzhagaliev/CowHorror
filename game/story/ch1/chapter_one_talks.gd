@@ -36,7 +36,6 @@ const BRIDGE_SEEN: Array = [["TIM", "S3_BRIDGE"], ["ARM", "S3_CARRY"]]
 const TO_THE_STATION: Array = [["2:KIR>ARM", "S3_TIRE"], ["1:ARM", "S3_TIRE"]]
 const MONEY: Array = [["2:ALI>TIM", "S3_MONEY"], ["1:*", "S3_MONEY"], ["DAN?", "S3_RELAX"], ["1:ARM", "S3_RELAX_ARM"]]
 const DOG: Array = [["ALI>TIM", "S3_DOG"]]
-const FLYER: Array = [["*", "S3_FLYER"]]
 const NO_TAPE: Array = [["KIR>ARM", "S3_NOT_WITHOUT_TAPE"]]
 # Scene 4: the shop.
 const NOBODY: Array = [["2:DAN>ARM", "S4_NOBODY"], ["1:ARM", "S4_NOBODY"], ["TIM", "S4_NOTE"]]

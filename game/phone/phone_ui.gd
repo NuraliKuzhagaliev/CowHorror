@@ -133,7 +133,7 @@ static func _tone_of(name: StringName) -> String:
 ## Somebody's message arrives, wherever one is in the phone.
 func receive(character: int, words: String) -> void:
 	var number: String = PhoneBook.number_of(character)
-	PhoneMemory.remember(memory.inbox, PhoneMessage.make(number, words, PhoneBook.DATE, clock(), false))
+	PhoneMemory.remember(memory.inbox, PhoneMessage.make(number, words, date(), clock(), false))
 	say(tr("PHONE_NEW_MESSAGE"))
 
 
@@ -144,7 +144,7 @@ func send(number: String, words: String) -> void:
 		beeped.emit("phone_fail")
 		say(tr("PHONE_NOT_SENT"))
 		return
-	PhoneMemory.remember(memory.sent, PhoneMessage.make(number, words, PhoneBook.DATE, clock(), true))
+	PhoneMemory.remember(memory.sent, PhoneMessage.make(number, words, date(), clock(), true))
 	beeped.emit("phone_sent")
 	say(tr("PHONE_SENT"))
 	if PhoneBook.hero_of(number) >= 0:
@@ -167,6 +167,10 @@ func clock() -> String:
 	return "%02d:%02d" % [whole / 60, whole % 60]
 
 
+func date() -> String:
+	return PhoneBook.DATE if memory.minutes < PhoneMemory.DAY else PhoneBook.NEXT_DATE
+
+
 ## True for the first `share` of every `period` seconds.
 func blink(period: float, share: float) -> bool:
 	return fmod(_time, period) < share
@@ -184,7 +188,6 @@ func rest() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	memory.minutes += delta / 60.0
 	if memory.stopwatch_runs:
 		memory.stopwatch += delta
 	_said_left = maxf(_said_left - delta, 0.0)

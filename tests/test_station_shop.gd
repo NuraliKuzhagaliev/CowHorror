@@ -106,6 +106,52 @@ func test_1d_the_notice_hangs_on_the_door_and_the_note_lies_on_the_counter() -> 
 	_story._enter(RiversideStory.Phase.GATHER)
 
 
+## Whoever walks up to it, with somebody else in the middle of a talk: it is the paper that E reads, from near and from as
+## far as the hand reaches; it is read aloud after the line that is being said, and the door leaves it before their eyes
+## that long. Beside it the door is a door.
+func test_1e_the_notice_is_read_before_the_door_takes_it_away() -> void:
+	_story.narrator.heard.erase("S3_FLYER")
+	# As in the game: the scene under the bridge is long over and nobody is held.
+	_story.intro.end()
+	await wait_physics_frames(2)
+	_story._is_notice_next = false
+	_story._door_waits = RiversideStory.NOTICE_WAITS.x
+	_story._enter(RiversideStory.Phase.SHOPPING)
+	_stand(1576.7, -90.0)
+	var door: Door = _story.shop_door
+	assert_true(await _until(func() -> bool: return not door.is_open and absf(door.rotation.y - door._closed_angle) < 0.01, 4.0))
+	var notice: Node3D = _story.notes.notice
+	var out: Vector3 = (notice.global_basis.z * Vector3(1.0, 0.0, 1.0)).normalized()
+	var ray: Interactor = _player.get_node(^"%Interactor") as Interactor
+	_story.set_physics_process(false)
+	for far: float in [2.0, 1.8, 1.65]:
+		await _face(notice.global_position, out, far)
+		assert_eq(ray.focus.prompt_key if ray.focus != null else "", "PROMPT_READ", "at %.2f m" % far)
+	await _face(notice.global_position + Vector3.DOWN * 0.7, out, 1.65)
+	assert_eq(ray.focus.get_parent().get_parent() if ray.focus != null else null, door, "below it is the door")
+	_story.set_physics_process(true)
+	_story.talk.play([["ARM", "S4_SMART"], ["ARM", "S4_NOBODY"]], _player.global_position)
+	await _face(notice.global_position, out, 1.2)
+	assert_true(await _until(func() -> bool: return _story.narrator.heard.has("S3_FLYER"), RiversideStory.NOTICE_WAITS.x))
+	assert_false(door.is_open, "the sheet is still before their eyes")
+	await wait_physics_frames(60)
+	assert_false(door.is_open)
+	assert_true(await _until(func() -> bool: return door.is_open, 3.0), "then it gives way as ever")
+	_story.talk.stop()
+	_story._enter(RiversideStory.Phase.GATHER)
+
+
+func _face(what: Vector3, out: Vector3, far: float) -> void:
+	_player.global_position = Vector3(what.x + out.x * far, RiversideKit.to_world(Vector3(1576.7, 9.22, -95.6)).y, what.z + out.z * far)
+	_player.velocity = Vector3.ZERO
+	_player.rotation.y = PathWalker.yaw_of(-out)
+	await wait_physics_frames(15)
+	var way: Vector3 = what - _player.view_transform().origin
+	_player.rotation.y = PathWalker.yaw_of(way)
+	_player.set_pitch(atan2(way.y, Vector2(way.x, way.z).length()))
+	await wait_physics_frames(3)
+
+
 func test_2_the_glass_door_opens_by_itself_and_shuts() -> void:
 	var door: Door = _story.shop_door
 	_stand(1576.7, -98.9)

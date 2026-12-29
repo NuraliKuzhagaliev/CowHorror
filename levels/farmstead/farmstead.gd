@@ -146,6 +146,7 @@ var parts: Dictionary[String, WorldItem] = {}
 
 
 func _ready() -> void:
+	PhoneMemory.it_is(PhoneMemory.AT_THE_FARM)
 	FarmsteadScenes.register()
 	FarmTalks.set_moods()
 	farm = FarmsteadKit.place(self)

@@ -273,6 +273,19 @@ func test_the_light_in_the_dark() -> void:
 	assert_false(is_instance_valid(dark))
 
 
+## Hand and fear are not written over that black, and a checkpoint loaded after it gives them back.
+func test_nothing_stays_over_the_black() -> void:
+	var hud: Control = add_child_autofree((load("res://ui/hud/hud.tscn") as PackedScene).instantiate()) as Control
+	var story: FarmsteadStory = _level.story
+	story._go_dark()
+	assert_false(hud.visible)
+	story.set_state(story.get_state())
+	assert_true(hud.visible)
+	for child: Node in _level.get_children():
+		if child is DarkLantern:
+			child.free()
+
+
 ## The story ends the chapter with it: the flags go on, the screen goes black with the engine still heard.
 func test_the_story_ends_when_they_are_away() -> void:
 	var story: FarmsteadStory = _level.story

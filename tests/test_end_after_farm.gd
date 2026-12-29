@@ -17,12 +17,12 @@ func test_the_pause_has_its_card_and_is_no_ending_of_the_story() -> void:
 
 func test_its_summary_counts_no_endings() -> void:
 	var words: Callable = func(key: String) -> String: return key
-	var summary: Dictionary = {"seconds": 3700, "deaths": 2, "team": 3, "survivors": 3, "clips": 4, "best": 2, "endings": 0}
+	var summary: Dictionary = {"seconds": 3700, "deaths": 2, "team": 3, "survivors": 3, "endings": 0}
 	assert_true(EndingScreen.summary_text(summary, words).contains("END_STAT_ENDINGS"))
 	summary["is_pause"] = true
 	var text: String = EndingScreen.summary_text(summary, words)
 	assert_false(text.contains("END_STAT_ENDINGS"))
-	assert_true(text.contains("END_STAT_BEST_CLIP"))
+	assert_true(text.ends_with("END_STAT_SURVIVORS: 3 / 3"))
 
 
 func test_the_list_of_chapters_ends_there_too() -> void:
