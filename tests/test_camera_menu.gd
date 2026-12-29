@@ -90,7 +90,7 @@ func test_the_folders_hold_every_file_once_and_some_do_not_open() -> void:
 		if folder.locked_key != "":
 			assert_ne(tr(folder.locked_key), folder.locked_key)
 			assert_true(folder.files.is_empty())
-	assert_eq(names, PackedStringArray(["100_1608", "101_1508", "102_1308", "103_1208", "PRIVATE", "104_0208", "LOST.DIR"]))
+	assert_eq(names, PackedStringArray(["100_1808", "101_1508", "102_1308", "103_1208", "PRIVATE", "104_0208", "LOST.DIR"]))
 	assert_eq(files, 18)
 
 

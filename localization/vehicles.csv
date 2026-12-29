@@ -5,7 +5,7 @@ VEH_PROMPT_HOOD,Hood,Капот
 VEH_PROMPT_TRUNK,Trunk,Багажник
 VEH_PROMPT_GLOVEBOX,Glovebox,Бардачок
 VEH_MSG_COUGH,It coughs and dies. Again.,Прокашлялся и заглох. Ещё раз.
-VEH_MSG_FLAT,"The tyre is flat. Mend it first: tape, a lighter, the pump.","Колесо спущено. Сначала почините: скотч, зажигалка, насос."
+VEH_MSG_FLAT,"The tyre is flat. Mend it first: tape, then the pump.","Колесо спущено. Сначала почините: скотч, потом насос."
 VEH_MSG_NO_FUEL,No petrol.,Бензина нет.
 VEH_MSG_WONT_START,It will not start. Something is missing.,Не заводится. Чего-то не хватает.
 VEH_MSG_NEED_ITEM,You need something for this.,Для этого нужна вещь.
@@ -34,6 +34,5 @@ FUEL_ITEM_CANISTER_EMPTY,Empty canister,Пустая канистра
 FUEL_ITEM_HOSE,Hose,Шланг
 MSG_BIKES_BROKEN,"The bikes are broken. Go on foot.","Велосипеды сломаны, идите пешком"
 PROMPT_TYRE_TAPE,"Tape over the holes","Заклеить проколы скотчем"
-PROMPT_TYRE_LIGHTER,"Melt the tape on with the lighter","Приплавить скотч зажигалкой"
 PROMPT_TYRE_PUMP,"Pump up the tyres","Накачать шины насосом"
 VEH_MSG_NEED_TAPE,"There is nothing to patch it with. Tape is needed.","Нечем заклеить. Нужен скотч."

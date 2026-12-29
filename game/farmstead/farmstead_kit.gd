@@ -32,8 +32,8 @@ const LATER: Array[String] = ["ug_dug_*", "event_farmer_blood", "farm_garage_gat
 ## What closes the ways underground until then; the lock of the shelter's hut goes with them.
 const COVERS: Array[String] = ["ug_cover_*", "lock_shelter_hut"]
 const DUG: String = "ug_dug_*"
-## Taken out of the map for good, with its collision: the bars and the door of the calf pen in the cowshed. Arman lies
-## in the open pen (the owner, 2026-12-23). The cages of the barn and the basement are the players' own (FarmCages).
+## Taken out of the map for good, with its collision: the bars and the door of the calf pen in the cowshed,
+## which stands open (the owner, 2026-12-23). The cages of the barn and the basement are the players' own (FarmCages).
 ## `farm_cowshed_calf_pen` is the collision of the bars, a piece of its own.
 const REMOVED: Array[String] = ["farm_cowshed_calf_pen_bars", "farm_cowshed_calf_pen", "cage_calf_pen_door"]
 ## The strips of the endless field and other scenery far beyond the fence are not drawn from further away than this (the

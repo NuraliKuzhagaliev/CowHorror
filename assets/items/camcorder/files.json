@@ -1,22 +1,22 @@
 {
  "comment": "Folders of the camcorder. today = the folder of the last day; story = the clip that moves the plot. locked = shown, but cannot be opened. IMG_0028 has 4 versions: _p1.._p4 by the number of players.",
- "story": "MOV_0036",
+ "story": "VID_04_TREE",
  "folders": [
   {
-   "name": "100_1608",
-   "date": "16.08.2006",
+   "name": "100_1808",
+   "date": "18.08.2006",
    "today": true,
    "files": [
-    "MOV_0036",
+    "VID_04_TREE",
     "IMG_0035",
-    "MOV_0034",
+    "VID_03_BRIDGE",
     "IMG_0033",
     "IMG_0032",
-    "MOV_0031",
+    "VID_02_RIVER",
     "IMG_0030",
     "IMG_0029",
     "IMG_0028",
-    "MOV_0026"
+    "VID_01_BRIDGE"
    ]
   },
   {
@@ -63,10 +63,10 @@
   }
  ],
  "files": {
-  "MOV_0036": {
-   "id": "MOV_0036",
+  "VID_04_TREE": {
+   "id": "VID_04_TREE",
    "type": "video",
-   "date": "16.08.2006",
+   "date": "18.08.2006",
    "time": "23:39",
    "ok": true,
    "note": "Filmed from behind the tree. A scream. The camera falls. Fast steps.",
@@ -77,15 +77,15 @@
   "IMG_0035": {
    "id": "IMG_0035",
    "type": "photo",
-   "date": "16.08.2006",
+   "date": "18.08.2006",
    "time": "23:38",
    "ok": true,
    "note": "They have no idea I am filming."
   },
-  "MOV_0034": {
-   "id": "MOV_0034",
+  "VID_03_BRIDGE": {
+   "id": "VID_03_BRIDGE",
    "type": "video",
-   "date": "16.08.2006",
+   "date": "18.08.2006",
    "time": "23:21",
    "ok": true,
    "note": "The bridge behind us. Everybody talks at once.",
@@ -96,7 +96,7 @@
   "IMG_0033": {
    "id": "IMG_0033",
    "type": "photo",
-   "date": "16.08.2006",
+   "date": "18.08.2006",
    "time": "23:05",
    "ok": true,
    "note": "Closed. We go anyway."
@@ -104,18 +104,18 @@
   "IMG_0032": {
    "id": "IMG_0032",
    "type": "photo",
-   "date": "16.08.2006",
+   "date": "18.08.2006",
    "time": "22:49",
    "ok": true,
    "note": "Good boy."
   },
-  "MOV_0031": {
-   "id": "MOV_0031",
+  "VID_02_RIVER": {
+   "id": "VID_02_RIVER",
    "type": "video",
-   "date": "16.08.2006",
-   "time": "22:52",
+   "date": "18.08.2006",
+   "time": "20:31",
    "ok": true,
-   "note": "After the shop. Somebody is still shaking.",
+   "note": "Along the river. Cut off in the middle of a word.",
    "frames": 48,
    "fps": 8,
    "cols": 10
@@ -123,7 +123,7 @@
   "IMG_0030": {
    "id": "IMG_0030",
    "type": "photo",
-   "date": "16.08.2006",
+   "date": "18.08.2006",
    "time": "22:41",
    "ok": true,
    "note": "Gas station. Tape, food, and go."
@@ -131,7 +131,7 @@
   "IMG_0029": {
    "id": "IMG_0029",
    "type": "photo",
-   "date": "16.08.2006",
+   "date": "18.08.2006",
    "time": "20:20",
    "ok": true,
    "note": "Last normal photo."
@@ -139,15 +139,15 @@
   "IMG_0028": {
    "id": "IMG_0028",
    "type": "photo",
-   "date": "16.08.2006",
+   "date": "18.08.2006",
    "time": "20:12",
    "ok": true,
    "note": "Everybody came. Under the bridge, like we agreed."
   },
-  "MOV_0026": {
-   "id": "MOV_0026",
+  "VID_01_BRIDGE": {
+   "id": "VID_01_BRIDGE",
    "type": "video",
-   "date": "16.08.2006",
+   "date": "18.08.2006",
    "time": "20:09",
    "ok": true,
    "note": "Under the bridge. Arman explains the plan.",

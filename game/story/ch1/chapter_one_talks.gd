@@ -81,14 +81,12 @@ const LIGHTS_ON: Array = [["ARM", "C1_LIGHTS_ON"]]
 const WIRING: Array = [["ALI>TIM", "C1_ONE_BY_ONE"], ["ARM", "C1_WIRING"]]
 const IN_FRONT: Array = [["2:KIR>TIM", "C1_IN_FRONT"], ["1:ARM", "C1_IN_FRONT"]]
 const THORNS: Array = [
-	["KIR>TIM", "S8_THORNS"], ["DAN?", "S8_TAPE"], ["2:KIR>ARM", "C1_LISTEN"], ["1:ARM", "C1_LISTEN"], ["ARM", "S8_TREE"], ["KIR>TIM", "S8_PUMP"],
+	["KIR>TIM", "S8_THORNS"], ["DAN?", "S8_TAPE"], ["ARM", "S8_TREE"], ["KIR>TIM", "S8_PUMP"],
 ]
 ## At the edge of the fog he turns round (ArmanGoodbye).
 const LAST_SHOT: Array = [["ARM", "C1_LAST_SHOT"]]
 const WAVED_BACK: Array = [["ARM", "C1_THERE"]]
 const TOUGH_CROWD: Array = [["ARM", "C1_TOUGH"]]
-## The second thorn has a curl of wire round it.
-const WIRE: Array = [["*", "C1_WIRE"], ["2:DAN>ALI>TIM", "C1_WHO", 0.5]]
 ## They have called him, and he hums no more.
 const MISSED: Array = [["KIR>TIM", "C1_MISSED"]]
 const GIVE_ME: Array = [["ARM", "S8_GIVE_ME"]]
@@ -126,7 +124,7 @@ const PANIC: Array[String] = [
 const WHISPER: Array[String] = [
 	"S4_HOME", "S5_NOTHING_LEFT", "S10_JUST_COW", "FIELD_SLOW", "FIELD_HEARD", "FIELD_LIGHTS", "FIELD_WHISTLE", "FIELD_RELIEF",
 	"FIELD_WAIT", "FIELD_RIDE_ON",
-	"C1_WIRE", "C1_MISSED", "C1_DARK", "C1_LAMPS", "C1_ONE_BY_ONE", "C1_ASKED", "C1_LAMP_BACK",
+	"C1_MISSED", "C1_DARK", "C1_LAMPS", "C1_ONE_BY_ONE", "C1_ASKED", "C1_LAMP_BACK",
 ]
 
 

@@ -51,25 +51,6 @@ func _process(_delta: float) -> void:
 	sync._on_synchronized()
 
 
-func _shot_lighter_full() -> void:
-	await _lighter(1.0, "lighter_full")
-
-
-func _shot_lighter_low() -> void:
-	await _lighter(0.06, "lighter_low")
-
-
-func _lighter(gas: float, shot: String) -> void:
-	_player.lighter.restore(gas)
-	_player.lighter.press()
-	for _try: int in 100:
-		if _player.lighter.is_burning:
-			break
-		await _wait(0.1)
-	await _wait(0.6)
-	await _both(shot)
-
-
 func _shot_torches() -> void:
 	for id: StringName in ItemCatalog.FLASHLIGHTS:
 		var torch: WorldItem = await _give(id)

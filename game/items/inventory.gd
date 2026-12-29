@@ -478,7 +478,7 @@ func snapshot(level: Node) -> Dictionary:
 	var heavy: WorldItem = _items.get(model.heavy)
 	var carried: Dictionary = {
 		"slots": slots, "heavy": str(level.get_path_to(heavy)) if heavy != null else "",
-		"flashlight": _flashlight_charge(), "lighter": player.lighter.gas,
+		"flashlight": _flashlight_charge(),
 	}
 	if strap_item() != null and TapeLog.current != null:
 		carried["camera"] = [TapeLog.current.camera.battery, TapeLog.current.camera.night_charge]
@@ -488,9 +488,6 @@ func snapshot(level: Node) -> Dictionary:
 ## Host only: takes the items a snapshot lists, if they are still there.
 func restore_from(level: Node, carried: Dictionary) -> void:
 	_restore_flashlight(carried)
-	var gas: Variant = carried.get("lighter")
-	if gas is float or gas is int:
-		player.lighter.restore(float(gas))
 	if carried.has("camera") and TapeLog.current != null:
 		TapeLog.current.host_restore_camera(carried["camera"])
 	var paths: Array = CheckpointService.item_paths(carried)

@@ -169,6 +169,7 @@ func _case_walk() -> void:
 	print("WALK playing %s laying %.2f" % [walk.is_playing, float(walk.get(&"_laying"))])
 
 
+## Tied, then empty as they find it: from the door of the barn, over the cloth, and the names.
 func _case_sack() -> void:
 	var sack: FarmSack = _level.get(&"sack") as FarmSack
 	for friend: Array in [[2, 0], [3, 1], [4, 3]]:
@@ -176,40 +177,47 @@ func _case_sack() -> void:
 	sack.lay(FarmSack.PLACE, FarmSack.PLACE_YAW)
 	var front: Vector3 = sack.global_basis.z
 	await _stand(FarmSack.PLACE + front * 2.6 + Vector3(0.0, 0.1, 0.6), FarmSack.PLACE + Vector3.UP * 0.2)
-	await _shoot("lamp_only")
 	await _light()
-	await _shoot("closed")
-	await _stand(FarmSack.PLACE + front * 0.95 + Vector3.UP * 0.1, FarmSack.PLACE + Vector3.UP * 0.2)
+	await _shoot("tied")
+	sack._apply_empty()
+	await _stand(Vector3(16.4, 0.1, -61.8), FarmSack.PLACE)
+	await _shoot("from_the_door")
+	await _stand(FarmSack.PLACE + front * 2.2 + Vector3(0.0, 0.1, 0.4), sack.names_at() + Vector3.DOWN * 0.2)
+	await _shoot("over_the_cloth")
+	await _stand(FarmSack.PLACE + front * 0.55 + Vector3.UP * 0.1, sack.names_at())
 	var focus: Interactable = (_player.get_node(^"%Interactor") as Interactor).focus
-	print("SACK focus ", focus.prompt_key if focus != null else "NOTHING")
+	print("SACK focus ", focus.prompt_key if focus != null else "NOTHING", " names ", sack.names)
+	await _shoot("names")
 	_key(&"interact", true)
-	for pause: int in [22, 20, 20, 22, 40, 60, 60]:
-		await _wait(pause)
-		if sack.is_open:
-			_key(&"interact", false)
-		await _shoot("opens")
-	print("SACK open %s names %s side %s" % [sack.is_open, sack.names, sack.get(&"_side")])
-	await _stand(FarmSack.PLACE + front * 1.2 + Vector3.UP * 0.1, sack.names_at())
-	await _shoot("open")
-	_watch(FarmSack.PLACE + front * 1.1 + Vector3.UP * 1.0, sack.names_at(), 40.0)
-	await _shoot("near")
+	await _wait(4)
+	_key(&"interact", false)
+	await _wait(70)
+	await _shoot("reads")
 
 
+## As whoever wakes sees him: out of two of the cages, by the lamps alone, then by their own light; near; and past him.
 func _case_arman() -> void:
 	var arman: ArmanRemains = _level.get(&"arman") as ArmanRemains
 	var chest: Vector3 = arman.body.bone_position(&"chest")
-	await _light()
-	await _stand(Vector3(37.8, 0.1, -10.5), chest)
-	print("ARMAN seen from far ", arman.was_seen)
-	await _shoot("aisle")
-	await _stand(Vector3(37.6, 0.1, -7.6), chest)
+	print("ARMAN wrist ", arman.body.bone_position(&"hand.r"), " chest ", chest, " foot ", arman.body.bone_position(&"foot.r"), " head ", arman.body.bone_position(&"head"))
+	await _stand(Vector3(81.7, -2.85, -96.6), chest)
 	await _wait(20)
+	await _shoot("cage_2")
+	await _stand(Vector3(85.5, -2.85, -96.6), chest)
+	await _wait(10)
+	await _shoot("cage_4")
 	print("ARMAN seen ", arman.was_seen)
+	await _light()
+	await _stand(Vector3(83.6, -2.85, -96.6), chest)
+	await _shoot("cage_3_phone")
+	await _stand(arman.global_position + Vector3(0.5, 0.1, -2.0), chest)
 	await _shoot("near")
-	await _stand(Vector3(37.2, 0.1, -6.75), arman.body.bone_position(&"head"))
-	await _shoot("over_the_trough")
-	_watch(chest + Vector3(-1.2, 1.5, 0.9), chest + Vector3(-0.2, 0.0, 0.0), 60.0)
-	await _shoot("above")
+	await _stand(arman.global_position + Vector3(-1.3, 0.1, -0.9), chest + Vector3.UP * 0.2)
+	await _shoot("side")
+	_watch(arman.global_position + Vector3(-0.3, 1.5, -2.6), arman.global_position + Vector3.UP * 1.1, 55.0)
+	await _shoot("whole")
+	_watch(arman.global_position + Vector3(2.0, 1.5, 1.4), arman.global_position + Vector3.UP * 1.1, 55.0)
+	await _shoot("behind")
 
 
 ## The wrist on waking, yellow and red; the tag beside the flashlight; a friend's red one; the board from the cage and near.

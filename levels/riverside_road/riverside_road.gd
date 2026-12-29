@@ -110,7 +110,10 @@ func _ready() -> void:
 	story = RiversideStory.create(self)
 	# The shop of the station: its shelves and till, the glass door, the cashier who is not there at first.
 	shop = AzsShop.create(far, story.cashier)
-	story.open_shop(shop, ShopDoor.create(far).door)
+	var glass: ShopDoor = ShopDoor.create(far)
+	story.open_shop(shop, glass.door)
+	story.notes = ShopNotes.create(far, glass)
+	story.fork_sign = VillageSign.create(far)
 	dog = StrayDog.create(far, StrayDog.find_sleeper(far))
 	StationThings.create(far)
 	couple = BenchCouple.create(self, near, story.narrator)

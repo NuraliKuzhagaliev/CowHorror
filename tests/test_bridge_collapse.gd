@@ -108,12 +108,16 @@ func test_f_all_of_it_goes_down_when_all_are_over() -> void:
 	await wait_seconds(BridgeCollapse.OVER_SECONDS + 0.6)
 	assert_false(_bridge.is_way_back_gone(), "he is still on the fallen side")
 	friend.place(RiversideKit.to_world(OVER + Vector3(0.0, 0.0, 3.0)), 0.0)
-	await wait_seconds(BridgeCollapse.OVER_SECONDS + _bridge.gone_seconds() + 0.8)
+	await wait_seconds(BridgeCollapse.OVER_SECONDS + BridgeCollapse.gone_seconds() + 0.8)
 	assert_true(_bridge.is_way_back_gone())
 	assert_gt(_ground(Vector3(1507.0, 10.6, -46.5)), 9.0, "what stands on the near bank stands")
 	for strip: Vector3 in STRIPS:
 		assert_lt(_ground(strip), 5.8, "nothing to walk on at %s" % strip)
-	assert_gt(_ground(Vector3(1503.0, 9.2, -30.0)), 7.0, "the rest of the deck stays, crooked")
+	for along: float in [-42.0, -36.0, -30.0, -24.0]:
+		assert_lt(_ground(Vector3(1503.0, 9.2, along)), 5.0, "nothing of the deck is left at %.0f" % along)
+	assert_false(_bridge._sag.find_children("*", "MeshInstance3D", true, false).any(
+		func(mesh: Node) -> bool: return (mesh as MeshInstance3D).is_visible_in_tree()), "all of it is in the river")
+	assert_false(_bridge._pier.visible)
 	assert_gt(_ground(Vector3(1501.0, 8.0, 3.0)), 6.0, "the far part stands")
 	var back: Node = _level.find_child(BridgeCollapse.BACK_WALL, true, false)
 	for shape: Node in back.find_children("*", "CollisionShape3D", true, false):
@@ -137,27 +141,69 @@ func test_f2_the_edge_falls_from_the_far_part_and_is_the_same_for_late_comers() 
 	assert_false(_bridge._is_loose(_bridge._strips[6]), "the next one still hangs")
 	_bridge._apply_state(BridgeCollapse.State.GONE, half)
 	assert_almost_eq(_bridge._strips[0].global_position, first, Vector3.ONE * 0.001)
-	_bridge._apply_state(BridgeCollapse.State.GONE, _bridge.gone_seconds() + 1.0)
+	_bridge._apply_state(BridgeCollapse.State.GONE, BridgeCollapse.gone_seconds() + 1.0)
 	for strip: Node3D in _bridge._strips:
 		assert_false(strip.visible, "under water")
 
 
-## The last three pieces hang on longer, and the very last one goes when nobody waits for it any more.
-func test_f3_the_last_pieces_take_their_time() -> void:
-	var before: float = 0.0
-	for index: int in BridgeCollapse.STRIPS_IN_ALL:
-		var at: float = BridgeCollapse.strip_falls_at(index)
-		if index in range(1, 8):
-			assert_almost_eq(at - before, BridgeCollapse.STRIP_STEP, 0.001)
-		elif index in [8, 9]:
-			assert_almost_eq(at - before, BridgeCollapse.STRIP_STEP + BridgeCollapse.LAST_STEP, 0.001)
-		elif index == 10:
-			assert_almost_eq(at - before, BridgeCollapse.VERY_LAST, 0.001)
-		before = at
+## The edge runs back to the deck, then a breath of nothing, then the deck breaks: all of it before their eyes.
+func test_f3_when_the_edge_is_gone_the_whole_deck_breaks() -> void:
 	assert_eq(_bridge._strips.size(), BridgeCollapse.STRIPS_IN_ALL)
 	assert_gt(BridgeCollapse.strip_falls_at(0), RiversideStory.GAP_SOFT + 0.4, "the eyes are there first")
-	assert_lt(BridgeCollapse.strip_falls_at(9), RiversideStory.GAP_LOOK, "this one they see")
-	assert_gt(BridgeCollapse.strip_falls_at(10), RiversideStory.GAP_LOOK, "and this one is not shown to them")
+	assert_lt(BridgeCollapse.strikes_at() + 1.0, RiversideStory.GAP_LOOK, "and see it strike the water")
+	var breaks: float = BridgeCollapse.breaks_at()
+	assert_almost_eq(breaks - BridgeCollapse.strip_falls_at(BridgeCollapse.STRIPS_IN_ALL - 1), BridgeCollapse.BREAK_BREATH, 0.001)
+	_bridge._apply_state(BridgeCollapse.State.GONE, breaks - 0.1)
+	assert_false(_bridge._is_broken)
+	assert_true(_bridge._whole_meshes.all(func(mesh: MeshInstance3D) -> bool: return mesh.visible))
+	var hangs: Transform3D = _bridge._sag.global_transform
+	_bridge._apply_state(BridgeCollapse.State.GONE, breaks + 0.0001)
+	assert_true(_bridge._is_broken)
+	for half: Node3D in _bridge._halves:
+		assert_true(half.visible)
+		assert_almost_eq(half.global_position, hangs.origin, Vector3.ONE * 0.01, "it begins where the deck hung")
+	# While it folds the inner ends of the halves go down together and the outer ones hold.
+	var inner: Vector3 = Vector3(0.0, 0.0, BridgeCollapse.BREAKS_AT)
+	_bridge._apply_state(BridgeCollapse.State.GONE, breaks + BridgeCollapse.FOLD * 0.8)
+	var near: Transform3D = _bridge._halves[0].global_transform
+	var far: Transform3D = _bridge._halves[1].global_transform
+	assert_almost_eq(near.origin, hangs.origin, Vector3.ONE * 0.01)
+	assert_almost_eq((near * inner).y, (far * inner).y, 0.05)
+	assert_lt((near * inner).y, (hangs * inner).y - 2.0)
+	# Then it falls without a jump, and late comers see the same.
+	var last: float = (near * inner).y
+	for step: int in 40:
+		_bridge._apply_state(BridgeCollapse.State.GONE, breaks + BridgeCollapse.FOLD * 0.8 + step * 0.04)
+		var now: float = (_bridge._halves[0].global_transform * inner).y
+		assert_between(last - now, -0.6, 1.2, "step %d" % step)
+		last = now
+	assert_lt(last, RiversideKit.OFFSET.y + BridgeCollapse.WATER_Y, "under water")
+	_bridge._apply_state(BridgeCollapse.State.FALLING, 60.0)
+	assert_false(_bridge._is_broken, "a checkpoint before it: whole again")
+	assert_true(_bridge._whole_meshes.all(func(mesh: MeshInstance3D) -> bool: return mesh.visible))
+	assert_true(_bridge._pier.visible)
+
+
+## Nothing is lost and nothing doubled where the deck is cut in two.
+func test_f5_the_halves_are_the_whole_deck() -> void:
+	var box: BoxMesh = BoxMesh.new()
+	box.size = Vector3(2.0, 1.0, 10.0)
+	var made: ArrayMesh = ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, box.get_mesh_arrays())
+	var whole: MeshInstance3D = autofree(MeshInstance3D.new())
+	whole.mesh = made
+	var cut: Array[ArrayMesh] = MeshCut.halves(whole, Transform3D.IDENTITY, 1.0)
+	assert_almost_eq(cut[0].get_aabb().end.z, 1.0, 0.001)
+	assert_almost_eq(cut[1].get_aabb().position.z, 1.0, 0.001)
+	assert_almost_eq(_area(cut[0]) + _area(cut[1]), _area(made), 0.001)
+
+
+func _area(mesh: Mesh) -> float:
+	var faces: PackedVector3Array = mesh.get_faces()
+	var sum: float = 0.0
+	for first: int in range(0, faces.size(), 3):
+		sum += (faces[first + 1] - faces[first]).cross(faces[first + 2] - faces[first]).length() / 2.0
+	return sum
 
 
 ## All over: their eyes are drawn round to it (that the feet stand still meanwhile: test_look_lock).

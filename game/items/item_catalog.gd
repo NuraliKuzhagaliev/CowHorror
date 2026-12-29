@@ -5,7 +5,6 @@ extends RefCounted
 
 const DIR: String = "res://game/items/data/"
 const TAPE: StringName = &"tape"
-const LIGHTER: StringName = &"lighter"
 const PHONE: StringName = &"phone"
 const BIKE_PUMP: StringName = &"bike_pump"
 const FLASHLIGHT: StringName = &"flashlight"
@@ -23,9 +22,8 @@ const CAMERA: StringName = &"camcorder"
 const ALIASES: Dictionary[StringName, StringName] = {
 	&"bar": BAR, &"energy": ENERGY, &"dogfood": DOG_FOOD, &"camera": CAMERA,
 }
-## Everybody has these from the first minute, outside the backpack: they are never picked up or lost. Only the lighter can
-## be gone: when it is empty (PocketLighter).
-const ALWAYS_CARRIED: Array[StringName] = [PHONE, LIGHTER]
+## Everybody has this from the first minute, outside the backpack: it is never picked up or lost.
+const ALWAYS_CARRIED: Array[StringName] = [PHONE]
 ## What a player still carries when a level ends goes on into the next one with them (ShopService). The camcorder and
 ## the flare pistol are in the chapters' own kits.
 const CARRIED_ON: Array[StringName] = [
@@ -54,8 +52,6 @@ static func is_item(item: WorldItem, id: StringName) -> bool:
 
 ## Does this player have the thing on them (hand, backpack, or always carried)?
 static func has(player: Player, id: StringName) -> bool:
-	if id == LIGHTER:
-		return player != null and player.lighter.has_gas()
 	return ALWAYS_CARRIED.has(ALIASES.get(id, id)) or carried(player, id) != null
 
 

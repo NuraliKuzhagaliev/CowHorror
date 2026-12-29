@@ -130,7 +130,7 @@ func _stage(called: String) -> Array:
 		flat.name = called.to_pascal_case()
 		flat.position = Vector3(60.0, 0.2, -20.0)
 		add_child(flat)
-		flat.tyres.set_to({"tyre_tape": BikeTyres.State.FLAT, "tyre_flame": BikeTyres.State.TAPED, "tyre_pump": BikeTyres.State.SEALED}[called])
+		flat.tyres.set_to({"tyre_tape": BikeTyres.State.FLAT, "tyre_pump": BikeTyres.State.TAPED}[called])
 		return [Vector3(61.0, 0.1, -19.45), flat.tyres.interactable().grip, 2.05, 2.6]
 	if called == "bike":
 		var bike: Vehicle = Vehicle.create(Vehicle.Kind.BIKE)

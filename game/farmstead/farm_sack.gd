@@ -1,18 +1,19 @@
 class_name FarmSack
 extends StaticBody3D
-## What the man with the sack carried into the barn (or dropped in the yard, when somebody came too near). It looks like a
-## body and clinks. Untied it falls open: blankets, a can of milk still warm, and a mug for everybody who came, each with a
-## name in Arman's handwriting; the last one says ARMAN and is wet inside. The farmer had got everything ready.
+## What the man with the sack carried into the barn (or dropped in the yard, when somebody came too near). Tied it looks
+## like a body, and nobody gets the knots open. As soon as nobody looks he has come back for it: from then on only the
+## sackcloth lies in the barn, empty and full of blood, with marks of something dragged away from it, and on a crate
+## behind it stands a mug for everybody who came, each with a name in Arman's handwriting; the last one says ARMAN and is
+## wet inside. Whose blood that is they learn in the basement (the owner, 2026-12-29).
 ##
-## The host lays it down and decides that it is open; the names are those of the players in the game at that moment.
+## The host lays it down and decides when it is empty; the names are those of the players in the game when it was laid.
 
-## Host: the cloth has fallen open under this player's hands.
-signal opened(player: Player)
+## Host: somebody looks at the empty cloth and the mugs for the first time.
+signal read(player: Player)
 
 const PLACE: Vector3 = Vector3(13.2, 0.02, -65.5)
 ## In the barn its open side looks at the lamp, away from the wall.
 const PLACE_YAW: float = PI / 2.0 - 0.35
-const HOLD_SECONDS: float = 1.2
 ## The bundle: half its length, half its width on the ground, and its height at the thickest.
 const HALF: Vector2 = Vector2(0.82, 0.3)
 const HIGH: float = 0.37
@@ -21,40 +22,55 @@ const RIBS: int = 5
 ## belly, chest, shoulders, neck, head, the tied end.
 const THICK: Array[float] = [0.3, 0.44, 0.4, 0.56, 0.8, 0.82, 1.0, 0.98, 0.56, 0.62, 0.5, 0.14]
 const WIDE: Array[float] = [0.34, 0.46, 0.44, 0.52, 0.8, 0.78, 0.94, 1.0, 0.5, 0.5, 0.42, 0.1]
-## Rope round it at these sections; undone, it lies beside.
+## Rope round it at these sections; undone, it is gone.
 const ROPES: Array[int] = [2, 5, 8]
 const ROPE: Color = Color(0.3, 0.23, 0.14)
 ## The cloth lies this far out on the floor when it is open, with folds in it.
 const LIES: float = 0.62
 const FOLD: float = 0.035
-## What is in it is there to be seen from this share of the work on.
-const SHOWS_FROM: float = 0.12
 const TOUCH: Vector3 = Vector3(1.6, 0.55, 0.8)
-const MUGS_FROM: Vector3 = Vector3(0.12, 0.035, 0.235)
-const MUG_GAP: float = 0.128
-## They lean back against the blankets, so that whoever kneels before them reads the names.
-const MUG_LEANS: float = -0.72
-## The eyes of whoever opened it go to the names for a moment (seconds; degrees of view).
+## The crate behind the empty cloth and the mugs on it.
+const CRATE: Vector3 = Vector3(0.82, 0.62, 0.36)
+const CRATE_AT: Vector3 = Vector3(0.0, 0.0, -0.86)
+const CRATE_WOOD: Color = Color(0.25, 0.18, 0.12)
+const MUG_GAP: float = 0.135
+## Blood on the empty cloth: offset, radius; and what was dragged away from it: from here so far, in so many smears.
+const POOLS: Array[Array] = [[Vector3(0.2, 0.0, 0.05), 0.46], [Vector3(-0.35, 0.0, -0.1), 0.24], [Vector3(0.62, 0.0, 0.24), 0.16]]
+const DRAGGED_FROM: Vector3 = Vector3(0.1, 0.0, 0.7)
+const DRAGGED_BY: Vector3 = Vector3(-0.35, 0.0, 0.8)
+const SMEARS: int = 4
+const SMEAR: Vector2 = Vector2(0.34, 1.05)
+## He has been back for it when nobody has looked, or been near, for so long (seconds). So near one would hear him, so far
+## off one sees it, in so wide a view (the cosine).
+const LOOK_EVERY: float = 0.5
+const EMPTY_AFTER: float = 10.0
+const HEARD_WITHIN: float = 6.0
+const SEEN_WITHIN: float = 45.0
+const SEEN_AHEAD: float = 0.5
+## The eyes of whoever reads the names go to them for a moment (seconds; degrees of view).
 const GAZE: Vector2 = Vector2(2.3, 36.0)
-## What one finds on looking again, one after another.
-const AGAIN: Array[String] = ["FST_SACK_MILK", "FST_SACK_WASHED"]
+## What one finds at the tied sack, one after another, and on looking at the mugs again.
+const TIED: Array[String] = ["FST_SACK_TIED", "FST_SACK_HEAVY"]
+const AGAIN: Array[String] = ["FST_SACK_MARKS", "FST_SACK_COLD"]
 const ARMAN: String = "N1_SPK_ARMAN"
 
 var is_laid: bool = false
-var is_open: bool = false
+## Only the cloth is left.
+var is_empty: bool = false
+## Host: somebody has read the names.
+var is_read: bool = false
 ## Keys of the names on the mugs, Arman's last.
 var names: Array[String] = []
 
 var _cloth: Material
 var _sheet: MeshInstance3D
 var _rope: Node3D
-var _inside: Node3D
+var _left_behind: Node3D
 var _use: Interactable
-var _motion: JobMotion
+var _shape: CollisionShape3D
 var _gaze: LookLock
-## The open side: +1 towards the node's +Z, -1 away from it (whoever unties it has it before them).
-var _side: float = 1.0
-var _shown: float = -1.0
+var _look_in: float = 0.0
+var _unseen_for: float = 0.0
 var _looks: int = 0
 
 
@@ -75,29 +91,18 @@ func _ready() -> void:
 	multiplayer.peer_connected.connect(_send_state)
 	collision_layer = 0
 	collision_mask = 0
-	var shape: CollisionShape3D = CollisionShape3D.new()
-	var box: BoxShape3D = BoxShape3D.new()
-	box.size = TOUCH
-	shape.shape = box
-	shape.position.y = TOUCH.y / 2.0
-	add_child(shape)
+	_shape = CollisionShape3D.new()
+	_shape.shape = BoxShape3D.new()
+	add_child(_shape)
 	_sheet = MeshInstance3D.new()
 	_sheet.name = "Cloth"
 	_sheet.material_override = _cloth
 	add_child(_sheet)
 	_rope = tie(_sheet)
 	_use = Graybox.add_interactable(self, "FST_PROMPT_SACK")
-	_use.hold_seconds = HOLD_SECONDS
-	_use.kneels = true
-	_use.keeps_progress = true
-	_use.hand = &"work"
+	_use.hand = &"take"
 	_use.shows = _sheet
 	_use.interacted.connect(_on_used)
-	_use.grip = DoorHandle.on(self, DoorHandle.Kind.RAIL, Transform3D(Basis.IDENTITY, Vector3(0.0, HIGH * 0.92, 0.06)), true)
-	var beats: Array[JobMotion.Beat] = JobMotion.rhythm("body_cloth", 3, 0.08, 0.62, -3.0)
-	beats.append(JobMotion.beat(0.8, "cloth_fall", 0.0))
-	beats.append(JobMotion.beat(0.94, "enamel_clink", -5.0))
-	_motion = JobMotion.add_to(_use, _on_worked, beats)
 	_gaze = LookLock.create(self)
 	_refresh()
 
@@ -114,7 +119,42 @@ static func on_the_ground(near: Node3D, at: Vector3) -> Vector3:
 ## Host: it lies here from now on, with the names of those who are in the game.
 func lay(at: Vector3, yaw: float) -> void:
 	if multiplayer.is_server() and not is_laid:
+		_unseen_for = 0.0
 		_apply_laid.rpc(at, yaw, _who_is_here())
+
+
+func _physics_process(delta: float) -> void:
+	if not is_laid or is_empty or not multiplayer.is_server():
+		return
+	_look_in -= delta
+	if _look_in > 0.0:
+		return
+	_look_in = LOOK_EVERY
+	_unseen_for = 0.0 if _is_watched() else _unseen_for + LOOK_EVERY
+	if _unseen_for >= EMPTY_AFTER:
+		_apply_empty.rpc()
+
+
+## Somebody is near it, or has it (or the place in the barn where the cloth will lie) before their eyes.
+func _is_watched() -> bool:
+	for player: Player in Graybox.players(get_tree()):
+		for place: Vector3 in [global_position, PLACE] as Array[Vector3]:
+			if player.is_asleep:
+				continue
+			var far: float = player.global_position.distance_to(place)
+			if far <= HEARD_WITHIN and player.carrier == null and not _is_shut_in(player):
+				return true
+			var eyes: Transform3D = player.view_transform()
+			var to: Vector3 = place + Vector3.UP * 0.3 - eyes.origin
+			if far <= SEEN_WITHIN and (-eyes.basis.z).dot(to.normalized()) >= SEEN_AHEAD \
+					and get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eyes.origin, eyes.origin + to, 1)).is_empty():
+				return true
+	return false
+
+
+## A prisoner of the barn is always near: it is enough that they look away.
+static func _is_shut_in(player: Player) -> bool:
+	return player.has_meta(FarmCages.TAG_META) and player.global_position.distance_to(PLACE) <= HEARD_WITHIN * 2.0
 
 
 ## The names on the mugs: everybody who plays, dead or alive, and Arman.
@@ -135,13 +175,15 @@ func _who_is_here() -> Array[String]:
 func _on_used(player: Player) -> void:
 	if not multiplayer.is_server() or not is_laid:
 		return
-	if is_open:
-		_looks += 1
-		player.show_message(AGAIN[(_looks - 1) % AGAIN.size()])
-		_apply_looked_at.rpc(player.get_multiplayer_authority())
+	var texts: Array[String] = AGAIN if is_empty else TIED
+	if is_empty and not is_read:
+		is_read = true
+		_apply_looked_at.rpc(player.get_multiplayer_authority(), not _is_hunted(player))
+		read.emit(player)
 		return
-	_apply_open.rpc(player.get_multiplayer_authority(), not _is_hunted(player))
-	opened.emit(player)
+	player.show_message(texts[_looks % texts.size()])
+	_looks += 1
+	_apply_looked_at.rpc(player.get_multiplayer_authority(), false)
 
 
 ## With the farmer after them nobody's eyes are held.
@@ -158,110 +200,76 @@ func _is_hunted(player: Player) -> bool:
 @rpc("authority", "call_local", "reliable")
 func _apply_laid(at: Vector3, yaw: float, keys: Array) -> void:
 	is_laid = true
-	is_open = false
+	is_empty = false
 	names.assign(keys)
 	position = at
 	rotation.y = yaw
 	_refresh()
 
 
+## Wherever it fell: the cloth lies in the barn now.
 @rpc("authority", "call_local", "reliable")
-func _apply_side(side: float) -> void:
-	if side != _side:
-		_side = side
-		_shown = -1.0
-		_unpack()
-		_unfold(_motion.share)
-
-
-@rpc("authority", "call_local", "reliable")
-func _apply_open(by: int, holds_eyes: bool) -> void:
-	is_open = true
+func _apply_empty() -> void:
+	is_empty = true
+	_looks = 0
+	position = PLACE
+	rotation.y = PLACE_YAW
 	_refresh()
-	if holds_eyes:
-		_look(by)
 
 
 @rpc("authority", "call_local", "reliable")
-func _apply_looked_at(by: int) -> void:
-	WorldSfx.play_at(self, "enamel_clink", global_position + Vector3.UP * 0.1, -7.0, 1.05)
-	_look(by)
-
-
-## The own eyes of whoever did it narrow on the names.
-func _look(by: int) -> void:
-	if by == multiplayer.get_unique_id():
+func _apply_looked_at(by: int, holds_eyes: bool) -> void:
+	WorldSfx.play_at(self, "enamel_clink" if is_empty else "body_cloth", global_position + Vector3.UP * 0.1, -7.0, 1.05)
+	if holds_eyes and by == multiplayer.get_unique_id():
 		_gaze.hold_own(names_at(), GAZE.x, GAZE.y)
 
 
 ## The middle of the row of mugs (the world).
 func names_at() -> Vector3:
-	return to_global(Vector3(0.0, 0.1, 0.27 * _side))
-
-
-## Whoever unties it has the mugs before them: the host sees on which side they are when the work begins.
-func _on_worked(share: float) -> void:
-	if multiplayer.is_server() and share > 0.0 and share < SHOWS_FROM:
-		for holder: Player in _use.holders():
-			var side: float = 1.0 if to_local(holder.global_position).z >= 0.0 else -1.0
-			if side != _side:
-				_apply_side.rpc(side)
-	_unfold(share)
+	return to_global(CRATE_AT + Vector3(0.0, CRATE.y + FarmThings.MUG.y / 2.0, 0.0))
 
 
 func _refresh() -> void:
 	visible = is_laid
 	collision_layer = VehicleParts.LAYER if is_laid else 0
-	_use.kind = Interactable.Kind.TAP if is_open else Interactable.Kind.HOLD
-	_use.prompt_key = "FST_PROMPT_MUGS" if is_open else "FST_PROMPT_SACK"
-	_use.hand = &"take" if is_open else &"work"
-	_use.kneels = not is_open
-	_use.grip.visible = not is_open
-	_shown = -1.0
-	_unfold(1.0 if is_open else 0.0)
-
-
-func _unfold(share: float) -> void:
-	if is_open:
-		share = 1.0
-	if is_equal_approx(share, _shown):
+	_use.prompt_key = "FST_PROMPT_MUGS" if is_empty else "FST_PROMPT_SACK"
+	_sheet.mesh = sheet(1.0 if is_empty else 0.0, 1.0)
+	_rope.visible = not is_empty
+	# The sack itself, or the crate with the mugs on it: over the empty cloth one walks.
+	var touch: Vector3 = TOUCH if not is_empty else CRATE + Vector3(0.06, 0.16, 0.06)
+	(_shape.shape as BoxShape3D).size = touch
+	_shape.position = Vector3.UP * touch.y / 2.0 + (CRATE_AT if is_empty else Vector3.ZERO)
+	if is_empty == (_left_behind != null):
 		return
-	_shown = share
-	_sheet.mesh = sheet(share, _side)
-	_rope.visible = share <= 0.0
-	if share < SHOWS_FROM:
-		_unpack()
-	elif _inside == null:
-		_pack()
+	if is_empty:
+		_leave_behind()
+	else:
+		_left_behind.queue_free()
+		_left_behind = null
 
 
-func _unpack() -> void:
-	if _inside != null:
-		_inside.queue_free()
-		_inside = null
-
-
-## Blankets for them all, the can, the mugs in a row.
-func _pack() -> void:
-	_inside = Node3D.new()
-	_inside.name = "Inside"
-	add_child(_inside)
-	for index: int in 3:
-		var blanket: Node3D = FarmThings.blanket(Vector3(0.62 - 0.03 * index, 0.075, 0.3), index)
-		blanket.position = Vector3(0.14 + 0.012 * index, 0.012 + 0.074 * index, -0.06 * _side)
-		blanket.rotation.y = 0.05 * (index - 1) + (0.0 if _side > 0.0 else PI)
-		_inside.add_child(blanket)
-	var can: Node3D = FarmThings.can()
-	can.transform = Transform3D(Basis(Vector3.BACK, PI / 2.0 - 0.06), Vector3(-0.23, 0.125, -0.02 * _side))
-	_inside.add_child(can)
+## The blood, the marks on the floor, the crate and the mugs in a row.
+func _leave_behind() -> void:
+	_left_behind = Node3D.new()
+	_left_behind.name = "LeftBehind"
+	add_child(_left_behind)
+	for index: int in POOLS.size():
+		KillVfx.pool(_left_behind, POOLS[index][0] as Vector3, float(POOLS[index][1]), 0.0, 31 + index)
+	for index: int in SMEARS:
+		var smear: Decal = KillVfx.pool(_left_behind, DRAGGED_FROM + DRAGGED_BY * index, SMEAR.x, 0.0, 47 + index)
+		smear.size = Vector3(SMEAR.x, smear.size.y, SMEAR.y)
+		smear.rotation.y = atan2(DRAGGED_BY.x, DRAGGED_BY.z) + 0.12 * (index % 2)
+		smear.albedo_mix = 0.8 - 0.16 * index
+	var crate: MeshInstance3D = FarmThings.box(_left_behind, CRATE, CRATE_AT + Vector3.UP * CRATE.y / 2.0, CRATE_WOOD)
+	crate.name = "Crate"
+	for board: int in 4:
+		FarmThings.box(_left_behind, Vector3(CRATE.x + 0.02, 0.1, 0.012), CRATE_AT + Vector3(0.0, 0.08 + 0.15 * board, CRATE.z / 2.0 + 0.004), CRATE_WOOD.lightened(0.06 * (board + 1)))
 	for index: int in names.size():
 		var mug: Node3D = FarmThings.mug(names[index], names[index] == ARMAN)
-		var along: float = (index - (names.size() - 1) / 2.0) * MUG_GAP
 		mug.name = "Mug%d" % index
-		mug.transform = Transform3D(
-			Basis(Vector3.UP, 0.0 if _side > 0.0 else PI) * Basis(Vector3.RIGHT, MUG_LEANS) * Basis(Vector3.UP, 0.07 * (index % 3 - 1)),
-			Vector3(along * _side + 0.05, MUGS_FROM.y, MUGS_FROM.z * _side))
-		_inside.add_child(mug)
+		mug.position = CRATE_AT + Vector3((index - (names.size() - 1) / 2.0) * MUG_GAP, CRATE.y, 0.05 + 0.02 * (index % 2))
+		mug.rotation.y = 0.09 * (index % 3 - 1)
+		_left_behind.add_child(mug)
 
 
 # ---- the cloth ---------------------------------------------------------------------------------------------------
@@ -342,17 +350,19 @@ static func _point(section: int, rib: int, half: float, gone: float) -> Vector3:
 # ---- checkpoints and late joiners --------------------------------------------------------------------------------
 
 func get_state() -> Dictionary:
-	return {"laid": is_laid, "open": is_open, "at": [position.x, position.y, position.z], "yaw": rotation.y, "side": _side, "names": names}
+	return {"laid": is_laid, "empty": is_empty, "read": is_read, "at": [position.x, position.y, position.z], "yaw": rotation.y, "names": names}
 
 
 func set_state(state: Dictionary) -> void:
 	if not multiplayer.is_server():
 		return
 	_looks = 0
+	_unseen_for = 0.0
 	_apply_state.rpc(checked(state))
 
 
-## What a save says of it, as far as it can be true: a save is a file, and anybody can write into it.
+## What a save says of it, as far as it can be true: a save is a file, and anybody can write into it. In saves of before
+## 2026-12-29 the sack could be untied: `open` says so.
 static func checked(state: Dictionary) -> Dictionary:
 	var at: Array[float] = []
 	var place: Variant = state.get("at")
@@ -361,18 +371,17 @@ static func checked(state: Dictionary) -> Dictionary:
 			if _is_number(part):
 				at.append(float(part))
 	var yaw: Variant = state.get("yaw")
-	var side: Variant = state.get("side")
 	var known: Array[String] = []
 	var said: Variant = state.get("names")
 	if said is Array:
 		for key: Variant in said as Array:
-			var called: String = str(key)
-			if (called == ARMAN or PlayerRegistry.CHARACTERS.has(called)) and not known.has(called):
-				known.append(called)
+			var written: String = str(key)
+			if (PlayerRegistry.CHARACTERS.has(written) or written == ARMAN) and not known.has(written):
+				known.append(written)
 	return {
-		"laid": str(state.get("laid", false)) == "true", "open": str(state.get("open", false)) == "true",
-		"at": at if at.size() == 3 else [PLACE.x, PLACE.y, PLACE.z] as Array[float],
-		"yaw": float(yaw) if _is_number(yaw) else PLACE_YAW, "side": float(side) if _is_number(side) else 1.0, "names": known,
+		"laid": str(state.get("laid", false)) == "true", "empty": str(state.get("empty", false)) == "true" or str(state.get("open", false)) == "true",
+		"read": str(state.get("read", false)) == "true", "at": at if at.size() == 3 else [PLACE.x, PLACE.y, PLACE.z] as Array[float],
+		"yaw": float(yaw) if _is_number(yaw) else PLACE_YAW, "names": known,
 	}
 
 
@@ -384,17 +393,20 @@ static func _is_number(value: Variant) -> bool:
 func _apply_state(state: Dictionary) -> void:
 	var at: Array = state.get("at", [0.0, 0.0, 0.0]) as Array
 	is_laid = str(state.get("laid", false)) == "true"
-	is_open = is_laid and str(state.get("open", false)) == "true"
+	is_empty = is_laid and str(state.get("empty", false)) == "true"
+	is_read = is_empty and str(state.get("read", false)) == "true"
 	if at.size() == 3:
 		position = Vector3(float(at[0]), float(at[1]), float(at[2]))
 	rotation.y = float(state.get("yaw", 0.0))
-	_side = -1.0 if float(state.get("side", 1.0)) < 0.0 else 1.0
+	if is_empty:
+		position = PLACE
+		rotation.y = PLACE_YAW
 	names.clear()
 	for key: Variant in state.get("names", []) as Array:
 		names.append(str(key))
-	_unpack()
-	_use.start_over()
-	_motion.share = 0.0
+	if _left_behind != null:
+		_left_behind.free()
+		_left_behind = null
 	_refresh()
 
 

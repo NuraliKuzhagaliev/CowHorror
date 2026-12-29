@@ -23,6 +23,14 @@ const LIMP_SHIN: float = 0.9
 ## The torn arm's own pose (`bent_arm`): the elbow bent forward (the rigs have no hand bones). The pulled arm takes it
 ## before the rip and the torn piece is cut in it, so the arm that flies off is the arm that was on the body.
 const ELBOW_BEND: float = 1.1
+## Hung up: how far the back rounds, the chin goes down and the head falls away from the arm, and each leg bends (radians;
+## the right one, the left one).
+const HANG_SPINE: float = 0.16
+const HANG_CHIN: float = 0.62
+const HANG_HEAD_ASIDE: float = 0.42
+const HANG_THIGH: Vector2 = Vector2(0.16, 0.3)
+const HANG_SHIN: Vector2 = Vector2(0.34, 0.62)
+const HANG_FOOT: float = 0.75
 
 ## 1.0 pulls the upper arm of `pull_side` (0 right, 1 left) along `pull_toward` (a world direction).
 var pull: float = 0.0
@@ -33,6 +41,10 @@ var curl: float = 0.0
 var arch: float = 0.0
 var flail: float = 0.0
 var limp: float = 0.0
+## Dead and hung up by the right wrist (0 or 1): the whole weight on that arm, the head and the legs as they fall.
+var hung: float = 0.0
+## That arm is drawn so far out to the side (radians from upright; 0: he hangs straight under his wrist).
+var hung_aside: float = 0.0
 ## Seconds that drive the struggle (the scene's clock, so every peer flails alike), and a phase per body.
 var clock: float = 0.0
 var phase: float = 0.0
@@ -55,7 +67,7 @@ func setup(skeleton: Skeleton3D, faces_back: bool) -> void:
 	var names: Dictionary[String, int] = {}
 	for index: int in skeleton.get_bone_count():
 		names[skeleton.get_bone_name(index).to_lower()] = index
-	for key: String in ["spine", "chest", "neck", "head", "upper_arm.r", "upper_arm.l", "forearm.r", "forearm.l", "thigh.r", "thigh.l", "shin.r", "shin.l"]:
+	for key: String in ["spine", "chest", "neck", "head", "upper_arm.r", "upper_arm.l", "forearm.r", "forearm.l", "thigh.r", "thigh.l", "shin.r", "shin.l", "hand.r", "foot.r", "foot.l"]:
 		if names.has(key):
 			_bones[StringName(key)] = names[key]
 
@@ -143,8 +155,38 @@ func _process_modification_with_delta(_delta: float) -> void:
 		_turn(skeleton, StringName("shin." + tag), bend_axis, limp * LIMP_SHIN * (1.0 if side == 0 else 0.5))
 	if pull > 0.0:
 		_aim_arm(skeleton, pull_side)
+	if hung > 0.0:
+		_hang_limp(skeleton, bend_axis)
 	for index: int in skeleton.get_bone_count():
 		_final[index] = skeleton.get_bone_global_pose(index)
+
+
+## From the wrist down everything only follows its weight: the arm in one line with the chain, the rest let go.
+func _hang_limp(skeleton: Skeleton3D, bend_axis: Vector3) -> void:
+	_turn(skeleton, &"spine", bend_axis, HANG_SPINE * hung)
+	_turn(skeleton, &"neck", bend_axis, HANG_CHIN * 0.5 * hung)
+	_turn(skeleton, &"head", bend_axis, HANG_CHIN * 0.5 * hung)
+	_turn(skeleton, &"neck", _forward, -HANG_HEAD_ASIDE * hung)
+	for side: int in 2:
+		var tag: String = "r" if side == 0 else "l"
+		_turn(skeleton, StringName("thigh." + tag), bend_axis, -HANG_THIGH[side] * hung)
+		_turn(skeleton, StringName("shin." + tag), bend_axis, HANG_SHIN[side] * hung)
+		_turn(skeleton, StringName("foot." + tag), bend_axis, HANG_FOOT * hung)
+	var up: Vector3 = (skeleton.global_basis.inverse() * Vector3.UP).normalized().rotated(_forward, hung_aside)
+	_point(skeleton, &"upper_arm.r", &"forearm.r", up)
+	_point(skeleton, &"forearm.r", &"hand.r", up)
+
+
+## Turns a bone the short way, so that the next joint lies in this direction from it (the skeleton's space).
+func _point(skeleton: Skeleton3D, key: StringName, next: StringName, way: Vector3) -> void:
+	if bone(key) < 0 or bone(next) < 0:
+		return
+	var pose: Transform3D = skeleton.get_bone_global_pose(bone(key))
+	var along: Vector3 = skeleton.get_bone_global_pose(bone(next)).origin - pose.origin
+	if along.length() < 0.001:
+		return
+	pose.basis = Basis(Quaternion(along.normalized(), way)) * pose.basis
+	skeleton.set_bone_global_pose(bone(key), pose)
 
 
 ## A bone's skeleton-space pose as last drawn, with this pose on it (before the first frame: the skeleton's own).

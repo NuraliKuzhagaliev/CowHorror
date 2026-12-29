@@ -1740,15 +1740,16 @@ func farm_cage() -> void:
 	await bot.wait(1.0)
 	var out: bool = await bot.go([Vector3(12.6, 0.0, -70.4), Vector3(12.6, 0.0, -68.6), Vector3(14.0, 0.0, -67.0)], 0.5, false, Callable(), 5.0)
 	bot.shot("out_of_the_cage")
-	# Arman lies in the open calf pen of the cowshed: from the aisle, over the trough.
-	var chest: Vector3 = (bot.level().get(&"arman") as ArmanRemains).body.bone_position(&"chest")
-	bot.teleport(Vector3(38.2, 0.1, -9.0))
+	# Arman hangs in the basement opposite the cages.
+	var him: ArmanRemains = bot.level().get(&"arman") as ArmanRemains
+	var chest: Vector3 = him.body.bone_position(&"chest")
+	bot.teleport(him.global_position + Vector3(0.0, 0.1, -3.4))
 	bot.look_at_point(chest)
 	await bot.wait(0.5)
-	bot.shot("arman_from_the_aisle")
-	await bot.go([Vector3(37.5, 0.0, -6.8)], 0.4, false, Callable(), 6.0)
+	bot.shot("arman_from_the_cages")
+	await bot.go([him.global_position + Vector3(0.0, 0.0, -1.2)], 0.4, false, Callable(), 6.0)
 	await _farm_use("arman", chest, func() -> bool: return story.body_found, 1.0)
-	bot.shot("arman_in_the_pen")
+	bot.shot("arman_near")
 	bot.log_("out %s, body found %s" % [out, story.body_found])
 
 
@@ -2859,10 +2860,10 @@ func items_look() -> void:
 	bot.shot("rim_dark")
 	await bot.tap(&"flashlight")
 	await bot.wait(0.6)
-	_check("lighter", me.pocket_light.kind == PocketLight.Kind.PHONE)
+	_check("weak_light", me.pocket_light.kind == PocketLight.Kind.PHONE)
 	bot.look_at_point(laid[3].global_position)
 	await bot.wait(0.4)
-	bot.shot("rim_lighter_focus")
+	bot.shot("rim_phone_focus")
 	bot.look_at_point(laid[0].global_position)
 	await bot.wait(0.3)
 	await bot.tap(&"interact")
@@ -2905,7 +2906,7 @@ func items_look() -> void:
 	_check("note_stays", note.visible and note.state == WorldItem.State.IN_WORLD)
 	me.set_pitch(-0.1)
 	await bot.wait(0.4)
-	bot.shot("light_lighter")
+	bot.shot("light_phone")
 	await bot.tap_key(KEY_Q)
 	await bot.wait(0.6)
 	bot.shot("light_phone")
@@ -2923,7 +2924,7 @@ func items_look() -> void:
 	bot.shot("stress_80")
 
 
-## Two players face to face in the village: each sees the other's lighter, then phone, then flashlight; the client's
+## Two players face to face in the village: each sees the other's phone, then flashlight; the client's
 ## burned-out flashlight stays dead on the host; the client looks over what it took.
 func net_lights() -> void:
 	if not await bot.wait_for(func() -> bool: return Net.registry.entries.size() == 2, 20.0, "two players in the lobby"):
@@ -2944,8 +2945,8 @@ func net_lights() -> void:
 	bot.look_at_point(other.global_position + Vector3.UP * 1.1)
 	await bot.tap(&"flashlight")
 	await bot.wait(1.0)
-	_check("other_lighter", other.pocket_light.kind == PocketLight.Kind.PHONE)
-	bot.shot("other_lighter")
+	_check("other_light", other.pocket_light.kind == PocketLight.Kind.PHONE)
+	bot.shot("other_light")
 	await bot.tap_key(KEY_Q)
 	await bot.wait(1.0)
 	_check("other_phone", other.pocket_light.kind == PocketLight.Kind.PHONE)

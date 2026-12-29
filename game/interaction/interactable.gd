@@ -11,8 +11,6 @@ signal eased(player: Player, way: int)
 signal progress_changed(value: float)
 ## Every peer: a hold has come to its end.
 signal finished
-## Host: somebody has pressed the button on it (each press of it once, however long it is held).
-signal taken_up(player: Player)
 
 enum Kind { TAP, HOLD, COOP_HOLD }
 
@@ -53,13 +51,6 @@ var trembles: bool = false
 ## While `interact` runs: how long the hand has been on its way to it already (seconds).
 var head_start: float = 0.0
 
-## While it is held the keys for left and right work at it (a wheel that turns under the palm) and move nobody's feet.
-@export var steers: bool = false
-## It is done press by press and not by holding (the strokes of a pump): between two of them one stays down at it.
-@export var by_presses: bool = false
-
-## The player of this machine while their hand is at it, else null.
-var own_hand: Player
 ## What the hand takes it by; null: where the eyes meet it.
 var grip: DoorHandle
 ## What lights up when somebody looks at it; null: its body.
@@ -93,7 +84,6 @@ func set_holding(player: Player, is_holding: bool) -> void:
 	var peer_id: int = player.get_multiplayer_authority()
 	if is_holding:
 		_holders[peer_id] = player
-		taken_up.emit(player)
 	else:
 		_holders.erase(peer_id)
 

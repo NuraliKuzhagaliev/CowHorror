@@ -17,7 +17,7 @@ const MENU_REACH: float = 1.5
 ## A request at the till counts only this near the counter (the host's check).
 const PAY_REACH: float = 2.5
 ## The artist's word for each good: its box is `item_box_azs_<word>`. Water and energy drinks stand behind the third door
-## of the fridge (RiversideKit hangs it). His other boxes (candy, chips, juice, noodles, soda, lighters) are not for sale.
+## of the fridge (RiversideKit hangs it). His other boxes (candy, chips, juice, noodles, soda) are not for sale.
 const BOXES: Dictionary[int, String] = {
 	ShopGoods.Good.CHOCOLATE: "bar", ShopGoods.Good.ENERGY: "energy", ShopGoods.Good.DOG_FOOD: "dogfood",
 	ShopGoods.Good.WATER: "water", ShopGoods.Good.TAPE: "tape", ShopGoods.Good.FLASHLIGHT: "flashlight",

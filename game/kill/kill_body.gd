@@ -14,6 +14,8 @@ const HELD_CLIPS: Array[StringName] = [&"idle_scared", &"idle"]
 ## Blood-red caps on the stumps.
 const STUMP_COLOR: Color = Color(0.32, 0.02, 0.02)
 const STUMP_SIZE: Vector3 = Vector3(0.11, 0.05, 0.11)
+## Hung up by one arm the body swings under it (radians about its own forward).
+const HANG_TILT: float = 0.13
 
 var character: int = 0
 ## The model when it is not a player's (`create_from`).
@@ -156,6 +158,15 @@ func set_lying(amount: float) -> void:
 	pivot.position.y = t * LIE_HEIGHT
 	if pose != null:
 		pose.limp = t
+
+
+## Dead, hung up by the right wrist: the shoulder on that side is drawn up. With `aside` the arm goes out to the side so far
+## (radians), and something at his back holds the rest of him.
+func set_hanging(aside: float = 0.0) -> void:
+	pivot.rotation.z = HANG_TILT * (1.0 - minf(aside, 1.0) * 0.6)
+	if pose != null:
+		pose.hung = 1.0
+		pose.hung_aside = aside
 
 
 ## Where a bone is in the world (its joint, as last drawn), or this body's origin when the rig has no such bone.

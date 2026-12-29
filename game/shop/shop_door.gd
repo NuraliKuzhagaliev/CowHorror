@@ -47,6 +47,11 @@ static func create(station: Node3D) -> ShopDoor:
 	return made
 
 
+## The plate OPEN on the leaf: what hangs beside it goes along with the door.
+func plate() -> Node3D:
+	return _plate
+
+
 func _ready() -> void:
 	_middle = door.to_global(_middle)
 

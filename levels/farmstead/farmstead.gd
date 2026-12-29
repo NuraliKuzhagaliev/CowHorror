@@ -71,14 +71,20 @@ const PARTS: Dictionary[String, String] = {
 }
 const SPARES: String = "res://game/items/flashlight_spares.gd"
 const ITEM_LIFT: float = 0.12
-## The empty sackcloth on the floor of the barn: what the farmer carries in there is the game's own (FarmSack).
-const SACKING: String = "prop_friend_sacking_empty"
-## Arman lying, feet to the top of his head.
-const FRIEND_LENGTH: float = 1.8
-## The calf pen in the cowshed: he lies on its straw between the rails, the head at the trough, in sight of whoever walks
-## down the aisle and near enough to be looked at over the trough.
-const FRIEND_PEN: String = "cage_calf_pen"
-const FRIEND_ASIDE: Vector3 = Vector3(1.05, 0.0, -0.75)
+## Where Arman hangs: the artist's mark (the height of the wrists, the middle between his two irons; the arm that is left is
+## in the one on his right, the other iron is empty, and the hook holds his back), or a place reckoned from the two middle cages of the
+## basement for a map without it: so far before their doors, so high over the floor, under a ceiling so high.
+const FRIEND_MARK: String = "marker_arman_hang"
+const FRIEND_IRON_ASIDE: float = 0.6
+const FRIEND_ARM_ASIDE: float = 0.95
+const FRIEND_CAGES: Array[String] = ["cage_drop_02", "cage_drop_03"]
+const FRIEND_BEFORE_CAGES: float = 5.07
+const FRIEND_WRIST: float = 2.0
+const BASEMENT_CEILING: float = 2.7
+## He is not quite square to them.
+const FRIEND_YAW: float = PI + 0.22
+## The artist's sackcloth in the barn (with a body under it in his older maps): ours lies there once it has been brought.
+const SACKCLOTHS: Array[String] = ["prop_friend_body_covered", "prop_friend_sacking_empty"]
 ## The keys hang by the bedroom door. The top of their ring from inside, in the model's own space (it lies flat there).
 const KEYS_LOOP: Vector3 = Vector3(0.0025, 0.001, 0.0325)
 ## The thresholds of the house are 0.4 m, more than anybody steps over: a board lies before the main and the north door.
@@ -109,7 +115,7 @@ var dusk: FarmDusk
 var sack: FarmSack
 var heads: CarcassHeads
 var crows: FarmCrows
-## Arman's body in the barn.
+## Arman, hung up in the basement.
 var arman: ArmanRemains
 var gate: YardGate
 var garage_gate: GarageGate
@@ -131,7 +137,7 @@ func _ready() -> void:
 	farm = FarmsteadKit.place(self)
 	# Some 90 m before the fence, where the field of the steppe ends: whoever begins the chapter here stands there.
 	spawn_point = SteppeKit.marker(farm, "spawn_farm") + Vector3.UP * 0.3
-	var cloth: Material = (farm.find_child(SACKING, true, false) as MeshInstance3D).get_active_material(0)
+	var cloth: Material = _take_sackcloth()
 	_build_slabs()
 	_build_track_walls()
 	_build_door_step()
@@ -155,6 +161,7 @@ func _ready() -> void:
 	HisLight.create(self, hunters.farmer, farm, narrator)
 	cages = FarmCages.create(self, farm)
 	board = HerdBoard.create(self, farm, cages)
+	board.friend = arman
 	carry = FarmCarry.create(self, hunters.farmer, cages)
 	hunters.farmer.throat.watch_lamps(farm)
 	heads = CarcassHeads.create(self, farm)
@@ -178,6 +185,7 @@ func _ready() -> void:
 	})
 	StepLines.create(self, narrator, hunters.farmer)
 	under = FarmUnderground.create(self, farm, story, {"pickup": pickup, "hunters": hunters, "cages": cages, "carry": carry})
+	arman.may_be_seen = func() -> bool: return story.phase != FarmsteadStory.Phase.BASEMENT or under.shown.has_turned_away()
 	_build_first_checkpoint()
 	FarmGapRule.create(self)
 	StartKit.place(self, spawn_point + Vector3(2.0, 0.0, -1.0), CHAPTER)
@@ -354,15 +362,29 @@ func _hide(called: String, at: Vector3, way: Vector2, height: float = HIDE_HEIGH
 	return spot
 
 
-## Arman, dead, in the open pen of the cowshed (the owner, 2026-12-22: the body torn open for all to see). The artist's
-## sackcloth in the barn goes: its material stays in use for the sacks and the pickup.
+## The artist's sackcloth goes; its material stays in use for the sack and the pickup.
+func _take_sackcloth() -> Material:
+	for called: String in SACKCLOTHS:
+		var sheet: MeshInstance3D = farm.find_child(called, true, false) as MeshInstance3D
+		if sheet != null:
+			var cloth: Material = sheet.get_active_material(0)
+			sheet.get_parent().remove_child(sheet)
+			sheet.queue_free()
+			return cloth
+	push_error("Farmstead: the map has no sackcloth")
+	return null
+
+
+## Arman, dead, by one wrist on a chain, opposite the cages in the basement of the slaughterhouse. Nobody comes there before
+## the farmer brings them.
 func _build_body_of_the_friend() -> void:
-	var sack: MeshInstance3D = farm.find_child(SACKING, true, false) as MeshInstance3D
-	sack.get_parent().remove_child(sack)
-	sack.queue_free()
-	var middle: Vector3 = SteppeKit.marker(farm, FRIEND_PEN) + FRIEND_ASIDE
-	# Across the pen, the head towards the aisle.
-	arman = ArmanRemains.create(self, middle - Vector3.RIGHT * FRIEND_LENGTH / 2.0, PI / 2.0)
+	var floor_y: float = SteppeKit.marker(farm, FRIEND_CAGES[0]).y
+	if farm.find_child(FRIEND_MARK, true, false) != null:
+		var iron: Vector3 = SteppeKit.marker(farm, FRIEND_MARK) + Vector3.RIGHT * FRIEND_IRON_ASIDE
+		arman = ArmanRemains.create(self, iron, floor_y, PI, 0.0, FRIEND_ARM_ASIDE)
+	else:
+		var middle: Vector3 = (SteppeKit.marker(farm, FRIEND_CAGES[0]) + SteppeKit.marker(farm, FRIEND_CAGES[1])) / 2.0
+		arman = ArmanRemains.create(self, middle + Vector3(0.0, FRIEND_WRIST, FRIEND_BEFORE_CAGES), floor_y, FRIEND_YAW, BASEMENT_CEILING - FRIEND_WRIST)
 	arman.looked_at.connect(func(_player: Player) -> void: story.find_body(arman.body.bone_position(&"chest")))
 
 

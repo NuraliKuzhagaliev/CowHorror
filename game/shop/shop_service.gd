@@ -47,8 +47,8 @@ func _exit_tree() -> void:
 		current = null
 
 
-## Host: a save or a new run begins. What the players of the level before it hold (behind the menu everybody has a full
-## lighter) must not take the place of the saved pockets.
+## Host: a save or a new run begins. What the players of the level before it hold (behind the menu)
+## must not take the place of the saved pockets.
 func start_afresh() -> void:
 	_is_fresh_start = true
 
@@ -104,15 +104,13 @@ func _player_of(peer: int) -> Player:
 	return null
 
 
-## The [character, item id, charge] rows of everything the players hold now that goes on with them. The lighter is no
-## item: its row only says how much gas is left. The camcorder lies in the kit of the next chapter: its row says whose it is.
+## The [character, item id, charge] rows of everything the players hold now that goes on with them. The camcorder lies in the kit of the next chapter: its row says whose it is.
 static func pockets_of(players: Array[Player]) -> Array:
 	var found: Array = []
 	for player: Player in players:
 		for path: String in player.inventory.model.slots:
 			_note(found, player, path)
 		_note(found, player, player.inventory.model.heavy)
-		found.append([player.character, String(ItemCatalog.LIGHTER), player.lighter.gas])
 		if player.camera_strap.camera() != null:
 			found.append([player.character, String(ItemCatalog.CAMERA), 1.0])
 	return found
@@ -251,9 +249,6 @@ func _hand_out() -> void:
 	for index: int in _to_hand.size():
 		var item: WorldItem = holder.get_node_or_null("Pocket%d" % index) as WorldItem
 		var player: Player = _player_of_character(int(_to_hand[index][0]))
-		if player != null and str(_to_hand[index][1]) == String(ItemCatalog.LIGHTER):
-			player.lighter.restore(float(_to_hand[index][2]))
-			continue
 		if player != null and str(_to_hand[index][1]) == String(ItemCatalog.CAMERA):
 			_give_camera(player)
 			continue

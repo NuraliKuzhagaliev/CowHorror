@@ -1,19 +1,19 @@
 extends Node
-## Frames of Arman's body in the calf pen (ArmanRemains), lit by a lamp at the eye like a torch. Not shipped.
-## godot --path . --resolution 1280x720 res://tools/maps/arman_body_view.tscn -- OUT_PREFIX
+## Frames of Arman hung up in the basement (ArmanRemains), lit by a lamp at the eye like a torch. Not shipped.
+## godot --path . --resolution 1280x720 res://tools/maps/arman_body_view.tscn -- OUT_PREFIX [aside]
+## With `aside` as on a map that has the artist's irons: the arm out to the side.
 
 const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
 ## Name, bone looked at, where the eye is from it (world offset).
 const SHOTS: Array[Array] = [
-	["stand", &"spine", Vector3(1.4, 1.55, 1.1)],
-	["stand_other", &"spine", Vector3(-1.5, 1.55, -0.9)],
-	["face", &"head", Vector3(0.35, 0.55, 0.15)],
-	["face_side", &"head", Vector3(-0.1, 0.4, 0.45)],
-	["chest", &"chest", Vector3(0.2, 0.75, 0.3)],
-	["guts", &"spine", Vector3(0.6, 0.8, -0.5)],
-	["shin", &"shin.r", Vector3(0.3, 0.6, 0.3)],
-	["stump", &"chest", Vector3(0.5, 0.6, -0.6)],
-	["top", &"spine", Vector3(0.01, 2.6, 0.0)],
+	["front", &"spine", Vector3(0.2, 0.5, -2.2)],
+	["left", &"spine", Vector3(1.7, 0.5, -0.9)],
+	["right", &"spine", Vector3(-1.7, 0.5, -0.7)],
+	["back", &"spine", Vector3(0.4, 0.5, 2.0)],
+	["face", &"head", Vector3(0.25, -0.05, -0.75)],
+	["guts", &"spine", Vector3(0.4, 0.2, -0.9)],
+	["shin", &"shin.r", Vector3(-0.3, 0.3, -0.8)],
+	["wrist", &"hand.r", Vector3(-0.5, 0.1, -0.7)],
 ]
 
 var _camera: Camera3D
@@ -35,7 +35,13 @@ func _ready() -> void:
 	await get_tree().create_timer(1.5).timeout
 	for node: Node in level.find_children("*", "Player", true, false):
 		(node as Node3D).global_position += Vector3(0.0, -200.0, 0.0)
-	var body: KillBody = (level.get(&"arman") as ArmanRemains).body
+	var remains: ArmanRemains = level.get(&"arman") as ArmanRemains
+	if OS.get_cmdline_user_args().has("aside"):
+		var iron: Vector3 = Vector3(83.15, -1.0, -91.75)
+		remains.queue_free()
+		remains = ArmanRemains.create(level, iron, -3.0, PI, 0.001, 0.95)
+		await get_tree().create_timer(0.5).timeout
+	var body: KillBody = remains.body
 	for shot: Array in SHOTS:
 		var at: Vector3 = body.bone_position(shot[1])
 		var offset: Vector3 = shot[2]

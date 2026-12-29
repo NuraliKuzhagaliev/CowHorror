@@ -1,6 +1,6 @@
 class_name ThrownAway
 extends RigidBody3D
-## A thing of no more use that somebody threw away (an empty lighter, a dead flashlight): it falls, clinks and stays
+## A thing of no more use that somebody threw away (a dead flashlight, an empty can): it falls, clinks and stays
 ## where it lies. Only for the eye: every peer drops its own, nothing can be done with it and nothing bumps into it.
 
 ## It stops being a physics body after this long, once it lies still.

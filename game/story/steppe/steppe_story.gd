@@ -54,12 +54,12 @@ const ROUND_TRUNK: Vector3 = Vector3(180.0, 4.4, 12.2)
 const TRUNK: Vector3 = Vector3(178.0, 4.4, 13.3)
 ## The bikes are mended and he is behind the tree: so long until he screams.
 const SCREAM_AFTER: float = 2.5
-## He hums behind the tree from so long after he has come there (seconds). Whatever is in the bushes draws its breath when
-## the first flame is so far with its tape, or after so long, but never before he has hummed for a while; and from this
-## share of the work on he hums no more. Nobody says so until they have called him and it has been quiet for so long.
+## He hums behind the tree from so long after he has come there (seconds). Whatever is in the bushes draws its breath after
+## he has hummed for a while; and from this share of the work on he hums no more, if he has hummed for so long. Nobody says
+## so until they have called him and it has been quiet for so long.
 const HUMS_AFTER: float = 0.8
-const BREATH_AT_FLAME: float = 0.55
-const BREATH_AFTER: Vector2 = Vector2(3.0, 14.0)
+const BREATH_AFTER: float = 3.0
+const HUMS_AT_LEAST: float = 6.5
 const HUM_ENDS_AT: float = 0.88
 const MISSED_AFTER: float = 1.6
 ## From the scream until it is quiet and they can go and look for him.
@@ -183,8 +183,6 @@ var _taker: int = 0
 ## He stands behind the trunk (seconds), -1 on the way there.
 var _behind_for: float = -1.0
 var _is_missed: bool = false
-## Who has the thorn with the wire in the fingers (a peer), until it is said.
-var _wire_by: int = 0
 var _fog_closed: bool = false
 ## Host: how thick the fog has been made since the stop (RoadFog.clear_to).
 var _fog_to: float = RoadFog.CLEAR_NONE
@@ -265,7 +263,6 @@ func _ready() -> void:
 	events.hints.connect(_show_light_hint)
 	thorns = ThornStop.create(_level, _steppe, friend)
 	thorns.spare_given.connect(_on_spare_given)
-	thorns.wire_found.connect(func(peer: int) -> void: _wire_by = peer)
 	leash = FogLeash.create(_level, _marks["marker_bikes_parked"], TRUNK, _marks["marker_group_wait"])
 	reveal = CowReveal.create(self, cow, stage, fog, LookLock.create(_level), narrator, _steppe, lamps)
 	reveal.finished.connect(_on_revealed)
@@ -424,7 +421,8 @@ func tick(delta: float) -> void:
 		Phase.MENDED:
 			_see_him_off(delta)
 			leash.tick(team)
-			if not talk.is_over():
+			_hum(1.0)
+			if not talk.is_over() or not loss.hum.is_missed():
 				phase_time = 0.0
 			if loss.hum.is_missed() and not _is_missed:
 				if phase_time >= MISSED_AFTER:
@@ -769,26 +767,23 @@ func _repair(team: Array[Player], delta: float) -> void:
 	if share > 0.0:
 		_close_fog(RoadFog.closed_by_repair(share), RoadFog.REPAIR_SECONDS)
 	_hum(share)
-	if _wire_by != 0 and talk.is_over():
-		talk.play(ChapterOneTalks.WIRE, _marks["marker_bikes_parked"], _wire_by)
-		_wire_by = 0
 	if not thorns.is_mended(team.size()):
 		return
 	thorns.finish(team)
-	loss.hum.cut()
 	_enter(Phase.MENDED)
 	talk.play(ChapterOneTalks.READY, _marks["marker_bikes_parked"])
 	_checkpoint("cp1_3", _marks["marker_group_wait"])
 
 
-## Host: how far they are with the bikes (0 to 1) tells what is heard from behind the tree.
+## Host: how far they are with the bikes (0 to 1) tells what is heard from behind the tree. However quick they were, he is
+## heard there first, and then he is not.
 func _hum(share: float) -> void:
 	var hum: TreeHum = loss.hum
-	if hum.state == TreeHum.State.BEFORE and _behind_for >= HUMS_AFTER and share < HUM_ENDS_AT:
+	if hum.state == TreeHum.State.BEFORE and _behind_for >= HUMS_AFTER:
 		hum.begin()
-	elif share >= HUM_ENDS_AT:
+	elif share >= HUM_ENDS_AT and hum.hummed >= HUMS_AT_LEAST:
 		hum.cut()
-	elif hum.hummed >= BREATH_AFTER.y or (hum.hummed >= BREATH_AFTER.x and thorns.is_melting(BREATH_AT_FLAME)):
+	elif hum.hummed >= BREATH_AFTER:
 		hum.breathe()
 
 

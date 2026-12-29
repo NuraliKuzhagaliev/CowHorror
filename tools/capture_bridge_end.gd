@@ -1,12 +1,12 @@
 extends Node3D
-## The narrow edge of the bridge lets go piece by piece while their eyes are drawn round to it (chapter 1), as the last one
+## The narrow edge of the bridge lets go piece by piece and the whole span breaks after it, while their eyes are drawn round to it (chapter 1), as the last one
 ## over sees it. Not shipped.
 ## godot --path . --fixed-fps 30 --resolution 960x540 res://tools/capture_bridge_end.tscn -- OUT_DIR
 
 const LEVEL: PackedScene = preload("res://levels/riverside_road/riverside_road.tscn")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 const OVER: Vector3 = Vector3(1500.6, 7.6, 4.6)
-const SHOTS: Array[float] = [0.3, 0.9, 1.4, 2.1, 2.6, 3.2, 3.8, 4.5, 5.0, 5.9]
+const SHOTS: Array[float] = [2.1, 3.9, 4.4, 4.7, 5.0, 5.3, 5.6, 5.9, 6.2, 6.5, 6.9, 7.4, 8.2, 9.8]
 
 
 func _ready() -> void:
@@ -22,6 +22,7 @@ func _ready() -> void:
 	add_child(player)
 	var story: RiversideStory = level.get(&"story") as RiversideStory
 	story.set_physics_process(false)
+	level.call(&"begin_at_night")
 	level.call(&"cover", false, 0.0)
 	for frame: int in 40:
 		await get_tree().process_frame

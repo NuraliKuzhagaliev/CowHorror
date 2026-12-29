@@ -1,5 +1,5 @@
 extends GutTest
-## An empty lighter or a dead flashlight thrown away in the real game. It used to land among the players, Main took it for
+## A dead flashlight thrown away in the real game. It used to land among the players, Main took it for
 ## one and bound the HUD to nothing: an error here, but in the exported game the host's copy crashed (2026-12-26).
 
 const MAIN: PackedScene = preload("res://core/main.tscn")
@@ -18,13 +18,6 @@ func before_each() -> void:
 
 func _thrown_in(place: Node) -> int:
 	return place.get_children().filter(func(node: Node) -> bool: return node is ThrownAway).size()
-
-
-func test_an_empty_lighter_lands_in_the_level() -> void:
-	_player.lighter.call(&"_throw_away")
-	await wait_physics_frames(2)
-	assert_eq(_thrown_in(_players), 0)
-	assert_eq(_thrown_in(_players.get_node(^"../Level")), 1)
 
 
 func test_a_dead_flashlight_lands_in_the_level() -> void:

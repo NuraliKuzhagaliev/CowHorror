@@ -90,7 +90,7 @@ func test_one_player_alone_gets_the_lines_for_one() -> void:
 	_team([TIM])
 	assert_eq(_hear(ChapterOneTalks.RIDE_2), ["S2_SKY_S", "S2_WORTH", "S2_HOW_FAR"] as Array[String])
 	assert_eq(_hear(ChapterOneTalks.MEET_ALONE), ["S1_MEET_S_TIM", "S1_EMPTY"] as Array[String])
-	assert_eq(_hear(ChapterOneTalks.NOBODY), ["S4_NOBODY", "S4_NOTE"] as Array[String])
+	assert_eq(_hear(ChapterOneTalks.NOBODY), ["S4_NOBODY_S", "S4_NOTE"] as Array[String])
 	assert_eq(_speakers, ["N1_SPK_ARMAN", "CHAR_TIMUR"] as Array[String])
 
 

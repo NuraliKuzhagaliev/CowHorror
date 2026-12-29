@@ -51,7 +51,7 @@ const FIRE_AT: Vector3 = Vector3(-0.4, 0.0, 3.6)
 const FLAMES: int = 7
 const FIRE_LIGHT: float = 3.2
 const FIRE_REACH: float = 13.0
-const FLAME: Shader = preload("res://assets/shaders/lighter_flame.gdshader")
+const FLAME: Shader = preload("res://assets/shaders/small_flame.gdshader")
 const WARM: Color = Color(1.0, 0.58, 0.22)
 ## How far she bends, and where she carries the light (her own space, metres; -Z ahead of her).
 const BEND: float = 1.12

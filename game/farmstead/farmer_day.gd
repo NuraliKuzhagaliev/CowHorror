@@ -1,7 +1,7 @@
 class_name FarmerDay
 extends RefCounted
 ## Host: his day on the farm, always the same round: wood at the block, a rest on the bed, the tally in the barn, a bucket
-## for what lies in the cowshed, a look at the truck. Whoever watches him for a few minutes knows where he goes next, and
+## into the trough of the cows that died long ago, a look at the truck. Whoever watches him for a few minutes knows where he goes next, and
 ## his own noise is their cover: over the blow of the axe he hears nothing. Once three parts are in he does not rest any
 ## more and comes back to the truck after every other job, and stands there in the dark. Everything that all peers need of
 ## it (places, beats, how long) is static; the show of it is `WorkShow`.

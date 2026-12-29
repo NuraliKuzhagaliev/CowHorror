@@ -195,7 +195,7 @@ func nearest_lamps(eye: Vector3) -> Array[Light3D]:
 	var near: Array[Light3D] = []
 	var best: Array[float] = []
 	for lamp: Light3D in _lamps:
-		if not is_instance_valid(lamp):
+		if not is_instance_valid(lamp) or not lamp.is_inside_tree():
 			continue
 		var far: float = lamp.global_position.distance_to(eye)
 		if far > BULB_REACH + (lamp as SpotLight3D).spot_range * 0.5 if lamp is SpotLight3D else far > BULB_REACH:

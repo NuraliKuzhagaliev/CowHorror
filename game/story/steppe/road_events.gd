@@ -165,7 +165,7 @@ func _his_lights(on: bool) -> void:
 		_loss.set_lamp(on)
 
 
-## Whether this player lights anything: the lamp of their bike, a flashlight, the phone, a lighter.
+## Whether this player lights anything: the lamp of their bike, a flashlight, the phone.
 static func has_light(player: Player) -> bool:
 	var bike: Vehicle = Vehicle.of_peer(player.get_multiplayer_authority(), player.get_tree())
 	if bike != null and bike.lamp != null and bike.lamp.is_lit:

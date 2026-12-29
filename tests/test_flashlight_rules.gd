@@ -1,6 +1,6 @@
 extends GutTest
 ## MA-22 (flashlight part) and the flashlight rules of GDD 10 / MOVEMENT_CONTROLS 5: charge drain, the
-## battery refill, the low-charge dim and flicker, the lighter when no flashlight works, lit detection, hiding, and the
+## battery refill, the low-charge dim and flicker, the phone when no flashlight works, lit detection, hiding, and the
 ## battery level that a checkpoint saves and a reload puts back.
 
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
@@ -338,3 +338,33 @@ func test_a_snack_makes_faster_and_the_sprint_cheaper_for_its_time() -> void:
 	assert_almost_eq(stamina.thrift_factor(), 0.5, 0.001)
 	stamina.tick(20.0, false)
 	assert_eq(stamina.thrift_factor(), 1.0)
+
+
+func test_nobody_holds_a_light_with_something_heavy_in_both_hands() -> void:
+	_player.pocket_light.shine(PocketLight.Kind.PHONE)
+	assert_eq(_player.pocket_light.kind, PocketLight.Kind.PHONE)
+	_player.inventory.model.heavy = "Battery"
+	_player.pocket_light._process(0.1)
+	assert_eq(_player.pocket_light.kind, PocketLight.Kind.NONE, "it is put away")
+	watch_signals(_player)
+	_player.pocket_light.toggle(PocketLight.Kind.PHONE)
+	_player.flashlight.toggle()
+	assert_eq(_player.pocket_light.kind, PocketLight.Kind.NONE)
+	assert_false(_player.flashlight.is_on)
+	assert_signal_emitted(_player, "message_requested", "and one is told why")
+	_player.inventory.model.heavy = ""
+	_player.pocket_light.toggle(PocketLight.Kind.PHONE)
+	assert_eq(_player.pocket_light.kind, PocketLight.Kind.PHONE, "the hands are free again")
+
+
+## The lighter is gone from the story: what an older save, an older key file or an older peer says of it is passed over.
+func test_a_lighter_of_older_saves_is_passed_over() -> void:
+	assert_null(ItemCatalog.data(&"lighter"))
+	assert_null(ShopService.item_of_row([0, "lighter", 0.4]))
+	assert_false(ControlBindings.REBINDABLE.has(&"lighter"))
+	assert_false(InputMap.has_action(&"lighter"))
+	_player.inventory.restore_from(self, {"slots": [], "heavy": "", "lighter": 0.4})
+	assert_eq("".join(_player.inventory.model.slots), "", "nothing in the pockets")
+	assert_false(_player.inventory.snapshot(self).has("lighter"))
+	_player.pocket_light._apply_kind(1, false, true)
+	assert_eq(_player.pocket_light.kind, PocketLight.Kind.NONE)

@@ -160,7 +160,7 @@ func bus_stop() -> void:
 
 # ---- the thorns -----------------------------------------------------------------------------------------------------
 
-## On the knees at the wheel: the palm, a thorn in the tyre, one between the fingers, the tape, the flame, the pump.
+## On the knees at the wheel: the tape goes round, then the pump, in one hold.
 func tyre() -> void:
 	var bike: Vehicle = _story.thorns.bikes()[0]
 	var at: Vector3 = _mark("marker_bike_01")
@@ -173,45 +173,15 @@ func tyre() -> void:
 	await _wait(12)
 	player.flashlight.set_on(true)
 	Input.action_press(&"interact")
-	await _wait(40)
-	await _shot("tyre_1_palm")
-	Input.action_press(&"move_right")
-	await _wait(14)
-	await _shot("tyre_2_turning")
-	Input.action_release(&"move_right")
-	var feel: TyreFeel = bike.tyres.feel
-	feel.angle = wrapf(feel.palm - feel.holes[0] - 0.42, -PI, PI)
-	await _wait(3)
-	await _shot("tyre_3_stub_beside_the_palm")
-	for thorn: int in 2:
-		feel.angle = wrapf(feel.palm - feel.holes[feel.nearest()], -PI, PI)
-		while bike.tyres.get(&"_held_thorn") == null:
+	for share: float in [0.2, 0.44, 0.53, 0.6, 0.68, 0.9]:
+		while bike.tyres.is_flat() and bike.tyres.motion.share < share:
 			await _wait(1)
-		await _wait(16)
-		await _shot("tyre_4_thorn_%d" % thorn)
-		await _wait(16)
-	await _wait(30)
-	await _shot("tyre_5_tape")
-	while bike.tyres.state == BikeTyres.State.PULLED:
+		await _shot("tyre_%02d" % roundi(share * 100.0))
+	while bike.tyres.is_flat():
 		await _wait(1)
 	Input.action_release(&"interact")
 	await _wait(6)
-	Input.action_press(&"interact")
-	await _wait(16)
-	await _shot("tyre_6_flame")
-	_story.loss.hum._apply_breath()
-	await _wait(18)
-	await _shot("tyre_7_flame_leans")
-	while bike.tyres.state == BikeTyres.State.TAPED:
-		await _wait(1)
-	for stroke: int in 3:
-		Input.action_release(&"interact")
-		await _wait(5)
-		Input.action_press(&"interact")
-		await _wait(5)
-		await _shot("tyre_8_pump_%d" % stroke)
-		await _wait(6)
-	Input.action_release(&"interact")
+	await _shot("tyre_mended")
 	player.queue_free()
 	await _wait(3)
 

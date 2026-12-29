@@ -6,7 +6,7 @@ extends Node
 ##   a fright of the story      SteppeStory's phase turns to the scream, the tape, the cow on the road
 ##   a scary sound              StoryNarrator.cued (her far call, the bell, a scream, a drag)
 ##   being hunted, a cow near   the group "monsters" (is_hunting(), visible bodies within reach)
-##   sitting in the dark        no flashlight, no lamp, no lit place near (and no sun up); by a lighter or a phone half
+##   sitting in the dark        no flashlight, no lamp, no lit place near (and no sun up); by a phone half
 ##                              as much, and never past DARK_CEILING
 ## It ebbs by itself; sweets bring it down (`relieve`). Held at the top too long the heart gives out: `heart_attack`
 ## and the player dies through DeathDirector. Steady fear reaches the very top only in

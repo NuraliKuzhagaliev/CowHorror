@@ -1,8 +1,8 @@
 class_name ThornStop
 extends Node
 ## Chapter 1, the thorns across the steppe road (docs/story/SCRIPT_2026-12-22.md): nobody sees them in the fog, every
-## bike that rolls over them has two flat tyres and rolls out by the lone tree. Then the tyres are mended with tape,
-## a lighter and the pump from the frame (`BikeTyres`), and the tape is used up; Arman leaves his own as it is. Without tape in the
+## bike that rolls over them has two flat tyres and rolls out by the lone tree. Then the tyres are mended with tape
+## and the pump from the frame (`BikeTyres`), and the tape is used up; Arman leaves his own as it is. Without tape in the
 ## team nobody is stuck: Arman has a roll in his bag, and there is always another when that one is lost.
 ## The story asks (`is_mended`) and moves on; every decision is the host's.
 
@@ -19,8 +19,6 @@ const TAPE_NEAR: float = 25.0
 const LOOK_EVERY: float = 1.0
 ## Host: a roll of Arman's lies there now (the story lets him say so).
 signal spare_given
-## Host: the first thorn with a curl of wire on it is in the fingers of this peer.
-signal wire_found(peer: int)
 
 var spare: WorldItem
 var friend: RoadFriend
@@ -33,7 +31,6 @@ var _armed: bool = true
 ## Everybody has stopped: the tyres can be mended.
 var _begun: bool = false
 var _look_in: float = 0.0
-var _is_wire_found: bool = false
 
 
 static func create(level: Node3D, steppe: Node3D, of_friend: RoadFriend) -> ThornStop:
@@ -50,8 +47,6 @@ static func create(level: Node3D, steppe: Node3D, of_friend: RoadFriend) -> Thor
 
 
 func _ready() -> void:
-	for bike: Vehicle in bikes():
-		bike.tyres.thorn_pulled.connect(_on_thorn)
 	spare = Graybox.item(_level, SPARE, TAPE, _parking + Vector3(3.2, 0.3, 0.6))
 	spare.set_dormant(true)
 
@@ -67,7 +62,7 @@ func watch() -> void:
 		return
 	for bike: Vehicle in bikes():
 		if is_over(bike.global_position):
-			bike.tyres.may_start = may_mend.bind(bike.tyres)
+			bike.tyres.may_start = may_mend
 			bike.tyres.puncture()
 	if friend.is_riding and is_over(friend.global_position):
 		friend.set_tyres(HeroBike.Tyres.FLAT)
@@ -81,21 +76,8 @@ func begin(team_size: int) -> void:
 	bring_bikes(team_size)
 	for bike: Vehicle in bikes_here():
 		bike.tyres.puncture()
-		bike.tyres.may_start = may_mend.bind(bike.tyres)
+		bike.tyres.may_start = may_mend
 	friend.set_tyres(HeroBike.Tyres.FLAT)
-
-
-## The second thorn of a wheel has the wire: once for the whole team.
-func _on_thorn(out: int, peer: int) -> void:
-	if multiplayer.is_server() and _begun and out == TyreFeel.THORNS and not _is_wire_found:
-		_is_wire_found = true
-		wire_found.emit(peer)
-
-
-## Host: the edge of the tape on one of the bikes here has been under the flame for this share of its time.
-func is_melting(share: float) -> bool:
-	return bikes_here().any(func(bike: Vehicle) -> bool:
-		return bike.tyres.state == BikeTyres.State.TAPED and bike.tyres.interactable().progress >= share)
 
 
 ## Host: bikes that were left far behind stand at the parking place, until there is one for each of the team.
@@ -168,12 +150,11 @@ func skip() -> void:
 	friend.set_tyres(HeroBike.Tyres.FLAT)
 
 
-## The step may start while anybody of the team has the tape (it goes from hand to hand); says why not. Thorns are pulled
-## without it.
-func may_mend(player: Player, tyres: BikeTyres = null) -> bool:
+## The step may start while anybody of the team has the tape (it goes from hand to hand); says why not.
+func may_mend(player: Player) -> bool:
 	if not _begun:
 		return false
-	if (tyres != null and tyres.state == BikeTyres.State.FLAT) or has_tape(Graybox.players(get_tree())):
+	if has_tape(Graybox.players(get_tree())):
 		return true
 	player.show_message("VEH_MSG_NEED_TAPE")
 	return false
