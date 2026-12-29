@@ -66,6 +66,12 @@ const TOLD: Array[FieldHunt.Kind] = [
 	FieldHunt.Kind.BEEP, FieldHunt.Kind.BURST, FieldHunt.Kind.MARK, FieldHunt.Kind.DOWN, FieldHunt.Kind.NEAR,
 ]
 
+## What the card says when she has had the last of them.
+const CARDS: Dictionary[FieldHunt.Cause, String] = {
+	FieldHunt.Cause.HEARD: "FIELD_DIED_HEARD", FieldHunt.Cause.LIGHT: "FIELD_DIED_LIGHT",
+	FieldHunt.Cause.MOVED: "FIELD_DIED_MOVED", FieldHunt.Cause.CHASED: "FIELD_DIED_CHASED",
+}
+
 ## The hunt on its way from the old level to the new one (host).
 static var _on_the_way: FieldHunt
 

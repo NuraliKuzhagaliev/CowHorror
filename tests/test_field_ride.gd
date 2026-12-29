@@ -194,6 +194,25 @@ func test_the_whisper_brings_the_key_of_the_quiet_way() -> void:
 	assert_eq(told, [hint, hint] as Array[String])
 
 
+## The card says what gave them away; the first death is not "again".
+func test_the_card_says_why() -> void:
+	var level: Node3D = await _level(STEPPE)
+	var story: SteppeStory = level.get(&"story") as SteppeStory
+	story._kills = 1
+	assert_eq(story._card_of_the_death(), "FIELD_DIED_CHASED", "on the road, the first time")
+	story._kills = 2
+	assert_eq(story._card_of_the_death(), "MSG_CAUGHT")
+	story.field.begin([_player()] as Array[Player])
+	var before: String = TranslationServer.get_locale()
+	for cause: FieldHunt.Cause in FieldRide.CARDS:
+		story.field.hunt.cause = cause
+		assert_eq(story._card_of_the_death(), FieldRide.CARDS[cause])
+		for code: String in ["en", "ru"]:
+			TranslationServer.set_locale(code)
+			assert_ne(tr(FieldRide.CARDS[cause]), FieldRide.CARDS[cause], code)
+	TranslationServer.set_locale(before)
+
+
 func test_what_is_loud() -> void:
 	assert_eq(FieldRide.loudness_of(NoiseSystem.Kind.VOICE, 2.0), 0.0, "talking is not shouting")
 	assert_gt(FieldRide.loudness_of(NoiseSystem.Kind.VOICE, 6.0), 0.0)

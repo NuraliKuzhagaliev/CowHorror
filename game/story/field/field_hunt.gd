@@ -188,6 +188,9 @@ const RELIEF_FROM: float = 236.0
 const LULL_AFTER_LINE: float = 2.6
 const BEEP_FOR: float = 1.6
 const LULL_LIMIT: float = 34.0
+## Nobody moves although she has gone: so long after, somebody says it once; then the whistle again, every so often.
+const STAYS_PUT: float = 15.0
+const WHISTLES_EVERY: float = 22.0
 ## The ones who ride together: nobody farther behind the first than this is hunted with them.
 const PACK: float = 40.0
 ## She breaks out so far behind the last, and at full speed stays this far behind; she gains on whoever is slower than
@@ -293,6 +296,8 @@ var _middle: float = 0.0
 var _visits: Array[int] = []
 var _relief_at: float = -1.0
 var _lull_on_farm: float = 0.0
+var _put_for: float = 0.0
+var _is_told_to_ride: bool = false
 var _near_for: float = 0.0
 var _beats_done: int = 0
 var _is_beside: bool = false
@@ -449,6 +454,7 @@ func _listen(cow: Vector2, riders: Array[Rider]) -> void:
 	_walk_beside(cow, one, riders)
 	if closeness >= 1.0:
 		_target = one.peer
+		cause = Cause.LIGHT if one.finds_her else Cause.HEARD
 		_enter(Act.TAKE if is_warned else Act.WARNING)
 		return
 	_mind_the_freeze(cow, riders)
@@ -761,6 +767,7 @@ func _judge(cow: Vector2, riders: Array[Rider]) -> void:
 		_seen_for[peer] = _seen_for.get(peer, 0.0) + _step if gives_away else 0.0
 		if _seen_for[peer] < NOTICED_AFTER and _loud_now.get(peer, 0.0) <= 0.0:
 			continue
+		cause = Cause.HEARD if _seen_for[peer] < NOTICED_AFTER else Cause.MOVED if rider.speed > STILL else Cause.LIGHT
 		if cow.distance_to(rider.place) <= SNATCHES:
 			taken = peer
 		else:
@@ -823,6 +830,7 @@ func _lull(riders: Array[Rider]) -> void:
 	closeness = 0.0
 	stands = 0.0
 	speed = 0.0
+	_mind_who_stays_put(riders)
 	if not may_end:
 		return
 	_lull_on_farm += _step
@@ -839,6 +847,22 @@ func _lull(riders: Array[Rider]) -> void:
 	if since >= (0.8 if _is_lull_short else LULL_AFTER_LINE) and is_out or _lull_on_farm > LULL_LIMIT:
 		_tell(Kind.BEEP)
 		_enter(Act.BEEP)
+
+
+## The silence has an end for whoever does not dare to ride on, too.
+func _mind_who_stays_put(riders: Array[Rider]) -> void:
+	if riders.any(func(rider: Rider) -> bool: return rider.speed > MOVES_FROM):
+		_put_for = 0.0
+		return
+	_put_for += _step
+	if _put_for < (WHISTLES_EVERY if _is_told_to_ride else STAYS_PUT):
+		return
+	_put_for = 0.0
+	if _is_told_to_ride:
+		_tell(Kind.NOTE_AGAIN, _first(riders).place)
+	else:
+		_is_told_to_ride = true
+		_say(Line.RIDE_ON)
 
 
 ## The ones who ride together with the first: whoever sits at home before the screen, far back, is left alone.
@@ -889,6 +913,7 @@ func _chase(cow: Vector2, riders: Array[Rider]) -> void:
 		_near_for = 0.0
 	if cow.distance_to(one.place) < GRABS_AT:
 		if _near_for >= NEAR_FOR or _doomed != 0:
+			cause = Cause.CHASED
 			taken = one.peer
 			return
 		speed = minf(speed, maxf(one.pace, 0.0))
