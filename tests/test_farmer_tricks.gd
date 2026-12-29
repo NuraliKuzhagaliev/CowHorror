@@ -299,3 +299,68 @@ func test_before_the_hay_he_goes_down_to_look() -> void:
 	var face: Vector3 = _farmer.to_global(_farmer.rig().face())
 	assert_almost_eq(face.y, spot.view_position(0).y, 0.55, "eye to eye")
 	assert_true(_farmer.rig().lantern.visible, "and there is light on his face")
+
+
+# ---- led about -------------------------------------------------------------------------------------------------------
+
+func test_a_checkpoint_in_the_middle_of_a_hunt_leaves_nothing_of_it() -> void:
+	await _wake(YARD)
+	_player.global_position = YARD + Vector3(0.0, 0.0, -9.0)
+	_farmer._meters[1] = 1.0
+	_farmer.selector.current = 1
+	_farmer._enter(Zorka.State.CHASE, 0.0)
+	_farmer._hurry_until = INF
+	_farmer._lunge_until = INF
+	await wait_physics_frames(20)
+	_player.global_position = FAR_OFF
+	_level.hunters.wake_farmer(FarmHunters.REST_AT)
+	assert_eq(_farmer.state, Zorka.State.PATROL)
+	assert_true(_farmer._meters.is_empty(), "he has made out nobody yet")
+	assert_eq(_farmer.selector.current, 0)
+	assert_false(_farmer.is_lunging())
+	assert_eq(_farmer._hurry_until, 0.0)
+	await wait_physics_frames(30)
+	assert_false(_farmer.is_hunting())
+
+
+## Whoever throws one thing after another from where he does not see them leads him about; the fourth time he comes for the
+## hand and not for the thing.
+func test_stones_without_end_bring_him_to_the_hand_that_throws() -> void:
+	await _wake(YARD)
+	var hand: Vector3 = YARD + Vector3(-14.0, 0.0, -14.0)
+	_player.global_position = hand
+	(_player.get_node(^"%Stance") as Stance).is_crouched = true
+	_farmer.sight_dark = 0.0
+	_farmer.sight_lit = 0.0
+	var goals: Array[Vector3] = []
+	for index: int in 4:
+		NoiseSystem.report(YARD + Vector3(12.0 if index % 2 == 0 else -12.0, 0.0, 8.0), 24.0, NoiseSystem.Kind.ITEM)
+		assert_eq(_farmer.state, Zorka.State.ALERT)
+		goals.append(_farmer._goal)
+		await wait_physics_frames(150)
+	for index: int in 3:
+		assert_gt(goals[index].distance_to(hand), 8.0, "%d: he goes and looks where it fell" % index)
+	assert_lt(goals[3].distance_to(hand), 1.5, "now he goes for the one who throws")
+
+
+func test_a_bottle_thrown_by_hand_from_afar_frees_a_friend() -> void:
+	var friend: Player = _befriend(YARD + Vector3(1.6, 0.0, 0.0))
+	await _wake(YARD, false)
+	for degrees: int in range(0, 360, 20):
+		_player.global_position = YARD + Vector3(0.0, 0.0, 9.0).rotated(Vector3.UP, deg_to_rad(degrees))
+		var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(_player.global_position + Vector3.UP * 1.6, YARD + Vector3.UP * 0.7, 1, [_farmer.get_rid(), _player.get_rid()])
+		if _player.fits_at(_player.global_position) and _player.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+			break
+	var bottle: WorldItem = (_level.get_node(FarmSupplies.NODE_NAME) as FarmSupplies).items["BottleWoodpile"]
+	bottle.global_position = _player.global_position + Vector3(0.0, 1.0, -0.4)
+	_player.inventory.pick_up(bottle)
+	await wait_physics_frames(40)
+	assert_eq(_player.inventory.held_item(), bottle)
+	_farmer._catch(friend)
+	await wait_until(func() -> bool: return _level.carry.phase == FarmCarry.Phase.SCREAM, 2.0)
+	var to: Vector3 = _farmer.global_position + Vector3(0.0, 0.6, 0.0) - (_player.global_position + Vector3.UP * 1.6)
+	_player.inventory._request_throw.rpc_id(1, Inventory.MAX_CHARGE, to)
+	await wait_until(func() -> bool: return _level.carry.phase == FarmCarry.Phase.STARTLED, 2.5)
+	assert_eq(_level.carry.phase, FarmCarry.Phase.STARTLED, "the bottle is %s at %.1v, he at %.1v" % [bottle.state, bottle.global_position, _farmer.global_position])
+	await wait_until(func() -> bool: return not _level.carry.is_on(), 2.0)
+	assert_null(friend.carrier)

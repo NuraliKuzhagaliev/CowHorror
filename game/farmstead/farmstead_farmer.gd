@@ -280,6 +280,14 @@ func activate(at: Vector3) -> void:
 	_deaf_until = 0.0
 	_let_be.clear()
 	_trusts_until.clear()
+	_let_be_at.clear()
+	_lures.clear()
+	_meters.clear()
+	_heat.clear()
+	sight_meter = 0.0
+	selector.current = 0
+	_hurry_until = 0.0
+	_lunge_until = 0.0
 	_has_hunted = false
 	_spent_until = 0.0
 	_spared.clear()
@@ -635,7 +643,21 @@ func _on_noise(at: Vector3, radius: float, kind: int, source_peer: int) -> void:
 	if reaches_him and wary.level >= FarmerWary.NOTICED and wary.peer == source_peer and _meters.has(source_peer):
 		_meters[source_peer] = minf(_meters[source_peer] + GIVEN_AWAY, 1.0)
 		_trusts_until.erase(source_peer)
+	var was: State = state
+	var went_to: Vector3 = _goal
 	super._on_noise(at, radius, kind, source_peer)
+	var goes_there: bool = state == State.ALERT and (was not in [State.ALERT, State.INVESTIGATE] or _goal.distance_to(went_to) >= NEW_ALERT_DISTANCE)
+	if goes_there and kind == NoiseSystem.Kind.ITEM and source_peer == 0:
+		_be_led_there(at)
+
+
+## Host: something fell there. Too often is too often: he knows that things do not throw themselves.
+func _be_led_there(at: Vector3) -> void:
+	_lures = _lures.filter(func(when: float) -> bool: return _clock - when < LURES_WITHIN)
+	_lures.append(_clock)
+	if _lures.size() > LURES_BELIEVED:
+		_lures.clear()
+		turn_on(at)
 
 
 func _would_hear(at: Vector3, radius: float) -> bool:
