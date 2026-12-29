@@ -79,6 +79,9 @@ const BREAK_REACH: float = 260.0
 ## then it is found on the embankment beyond the bridge (model coordinates).
 const OVER_SECONDS: float = 1.0
 const BIKE_SECONDS: float = 5.0
+## From the far part one sees it go, up to here (z of the model); further on the hill is before it. When the first of them
+## gets this far (y) and the last is over, nothing is waited for any more.
+const SEEN_FROM: Vector2 = Vector2(23.0, 15.0)
 ## Somebody stands at the end of the deck: the others are waited for so long, then it comes down (whoever is behind can still
 ## go over it).
 const STRAGGLER_LIMIT: float = 30.0
@@ -218,6 +221,11 @@ func is_moving() -> bool:
 	return state == State.FALLING and clock <= fall_seconds() + 0.1 or state == State.GONE and clock <= gone_seconds() + 0.1
 
 
+## Whether whoever stands here has the falling bridge before them, not the hill they have run down.
+func is_seen_from(world: Vector3) -> bool:
+	return is_over(world) and RiversideKit.to_model(world).z <= SEEN_FROM.x
+
+
 static func fall_seconds() -> float:
 	return DREAD + FALL + BOUNCE.x + BOUNCE.y
 
@@ -317,15 +325,15 @@ func _is_past(player: Player, along: float) -> bool:
 
 
 ## Over it: on the far part, or anywhere on down the hill.
-func _is_over(world: Vector3, along: float = OVER_AT) -> bool:
+func is_over(world: Vector3, along: float = OVER_AT) -> bool:
 	return (_whole.affine_inverse() * world).z > along
 
 
 func _watch_the_run(team: Array[Player], delta: float) -> void:
 	if not is_down() or clock < fall_seconds():
 		return
-	if team.is_empty() or not _is_over(_friend.global_position) or not team.all(
-			func(player: Player) -> bool: return _is_over(player.global_position)):
+	if team.is_empty() or not is_over(_friend.global_position) or not team.all(
+			func(player: Player) -> bool: return is_over(player.global_position)):
 		_over_for = 0.0
 		return
 	_over_for += delta
@@ -333,18 +341,19 @@ func _watch_the_run(team: Array[Player], delta: float) -> void:
 	var across: int = 0
 	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
 		var bike: Vehicle = node as Vehicle
-		if bike != null and _is_over(bike.global_position, BIKE_OVER_AT):
+		if bike != null and is_over(bike.global_position, BIKE_OVER_AT):
 			across += 1
 		elif bike != null:
 			left.append(bike)
 	var missing: int = mini(team.size() - across, left.size())
-	if _over_for < (OVER_SECONDS if missing <= 0 else BIKE_SECONDS):
+	var goes_out_of_sight: bool = team.any(func(player: Player) -> bool: return RiversideKit.to_model(player.global_position).z >= SEEN_FROM.y)
+	if not goes_out_of_sight and _over_for < (OVER_SECONDS if missing <= 0 else BIKE_SECONDS):
 		return
 	# One for each of them, and every other one that stands on what goes down.
 	for index: int in range(left.size() - 1, -1, -1):
-		if _is_over(left[index].global_position, 0.0):
+		if is_over(left[index].global_position, 0.0):
 			left.push_front(left.pop_at(index))
-	missing = maxi(missing, left.filter(func(bike: Vehicle) -> bool: return _is_over(bike.global_position, 0.0)).size())
+	missing = maxi(missing, left.filter(func(bike: Vehicle) -> bool: return is_over(bike.global_position, 0.0)).size())
 	for number: int in missing:
 		left[number].return_to(RiversideKit.to_world(HILL_FOOT) + Vector3(-1.2 * number, 0.4, 0.0))
 	_enter(State.GONE, CREAK_SOUND, _sag.global_position, 5.0)

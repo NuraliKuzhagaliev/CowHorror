@@ -52,6 +52,17 @@ func hold_on(point: Vector3, seconds: float, view: float = 0.0, soft: float = 0.
 		_apply_hold.rpc(point, seconds, view, soft, feet)
 
 
+## Host: the same for these players only; the others keep their eyes and their feet (what is behind a hill for them is no
+## sight).
+func hold_those(who: Array[Player], point: Vector3, seconds: float, view: float = 0.0, soft: float = 0.0, feet: bool = false) -> void:
+	if not multiplayer.is_server():
+		return
+	for player: Player in who:
+		var peer: int = player.get_multiplayer_authority()
+		if peer == multiplayer.get_unique_id() or multiplayer.get_peers().has(peer):
+			_apply_hold.rpc_id(peer, point, seconds, view, soft, feet)
+
+
 ## This peer alone: the own player's eyes go to `point` (somebody has found something small to read).
 func hold_own(point: Vector3, seconds: float, view: float = 0.0) -> void:
 	_apply_hold(point, seconds, view)

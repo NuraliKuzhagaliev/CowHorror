@@ -117,6 +117,10 @@ const GAP_SILENCE: float = 1.4
 ## His bike stands so far to his right meanwhile.
 const GAP_BIKE_ASIDE: float = 0.9
 const RUN_OVER_SPEED: float = 3.4
+## Everybody has run past him: he comes after them so fast, for it falls when he is over too. On the far part he waits here
+## for the last of them (model coordinates): from there one still sees it.
+const RUN_AFTER_SPEED: float = 5.8
+const WAITS_OVER_AT: Vector3 = Vector3(1498.6, 6.5, 10.0)
 ## From the gap in the parapet of the embankment, where they get on (marker_bike_mount), along the old road past the blue
 ## sign, where the picture cuts to the evening on the river road.
 const ROUTE_ROAD: PackedVector3Array = [
@@ -739,8 +743,11 @@ func _go_over(team: Array[Player], delta: float) -> void:
 		return
 	var is_open: bool = collapse == null or collapse.is_down()
 	if is_open:
-		_hold_at = INF
-		_lead.top = RUN_OVER_SPEED
+		var is_gone: bool = collapse == null or collapse.is_way_back_gone()
+		_hold_at = INF if is_gone else PathWalker.project(_route, RiversideKit.to_world(WAITS_OVER_AT))
+		var is_last: bool = not is_gone and not collapse.is_over(friend.global_position) and team.all(
+			func(player: Player) -> bool: return collapse.is_over(player.global_position))
+		_lead.top = RUN_AFTER_SPEED if is_last else RUN_OVER_SPEED
 	elif not _is_edge_seen and friend.distance >= _hold_at - EDGE_SEEN_FROM:
 		_is_edge_seen = true
 		talk.play(ChapterOneTalks.DROP, friend.global_position)
@@ -765,7 +772,9 @@ func _on_way_back_gone() -> void:
 	friend.dismount(Transform3D(Basis(Vector3.UP, friend.rotation.y), beside))
 	_gap_clock = GAP_SILENCE
 	if look != null:
-		look.hold_on(RiversideKit.to_world(GAP_AT), GAP_LOOK, GAP_VIEW, GAP_SOFT, true)
+		var see_it: Array[Player] = Graybox.players(get_tree()).filter(
+			func(player: Player) -> bool: return not player.is_dead and collapse.is_seen_from(player.global_position))
+		look.hold_those(see_it, RiversideKit.to_world(GAP_AT), GAP_LOOK, GAP_VIEW, GAP_SOFT, true)
 		_gap_clock += GAP_LOOK
 
 

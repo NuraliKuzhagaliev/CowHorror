@@ -217,6 +217,43 @@ func test_f4_their_eyes_are_drawn_round_to_it() -> void:
 	assert_lt((-view.basis.z).angle_to(RiversideKit.to_world(RiversideStory.GAP_AT) - view.origin), 0.12)
 
 
+## Whoever runs on down the hill, their bike left behind: it goes before they are out of sight of it, not five seconds later.
+func test_f6_it_goes_while_the_first_of_them_still_sees_it() -> void:
+	_bridge._apply_state(BridgeCollapse.State.FALLING, 60.0)
+	_bridge._over_for = 0.0
+	for index: int in _level.BIKE_COUNT:
+		(_level.get_node("Bike%d" % index) as Vehicle).return_to(RiversideKit.to_world(ON_DECK) + Vector3(-0.8 * index - 12.0, 0.3, 0.0))
+	(_level.story.friend as RoadFriend).place(RiversideKit.to_world(OVER), 0.0)
+	_put(OVER)
+	await wait_seconds(0.5)
+	assert_false(_bridge.is_way_back_gone(), "near it their bikes are waited for a little")
+	_put(Vector3(1497.2, 6.4, BridgeCollapse.SEEN_FROM.y + 0.5))
+	await wait_seconds(0.3)
+	assert_true(_bridge.is_way_back_gone())
+	assert_true(_bridge.is_seen_from(_player.global_position), "and is seen from there")
+
+
+## At the foot of the hill there is nothing to see: nobody's eyes and feet are held there.
+func test_f7_nobody_is_held_to_look_at_a_hill() -> void:
+	var story: RiversideStory = _level.story
+	var eyes: LookLock = story.look
+	eyes._left = 0.0
+	eyes._hold_feet(false)
+	var before: RiversideStory.Phase = story.phase
+	story.phase = RiversideStory.Phase.CROSSING
+	for place: Array in [[Vector3(1493.6, 4.6, 40.0), false], [OVER, true]]:
+		_put(place[0])
+		await wait_physics_frames(2)
+		assert_eq(_bridge.is_seen_from(_player.global_position), place[1], str(place[0]))
+		story._on_way_back_gone()
+		assert_eq(eyes.is_on(), place[1], "held at %s" % place[0])
+		assert_eq(_player.feet_locked, place[1])
+	eyes._left = 0.0
+	eyes._hold_feet(false)
+	story.phase = before
+	story._gap = RiversideStory.GapStep.BEFORE
+
+
 func test_g_a_bike_left_behind_comes_along() -> void:
 	var bridge: BridgeCollapse = _bridge
 	bridge._apply_state(BridgeCollapse.State.FALLING, 10.0)
