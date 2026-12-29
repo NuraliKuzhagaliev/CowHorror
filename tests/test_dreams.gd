@@ -102,6 +102,50 @@ func test_the_same_seed_makes_the_same_world() -> void:
 		assert_ne(one, _solids(_world(theme, 43)), theme)
 
 
+## Every corner of what is seen of a piece, and its solid things.
+func _corners(piece: Node3D) -> Array:
+	var found: Array = []
+	for node: Node in piece.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (node as MeshInstance3D).mesh
+		for surface: int in mesh.get_surface_count():
+			found.append(mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX])
+	for node: Node in piece.find_children("*", "CollisionShape3D", true, false):
+		found.append((node as CollisionShape3D).position)
+	return found
+
+
+func test_a_far_piece_is_made_over_some_ticks_and_is_the_same_as_one_made_at_once() -> void:
+	for theme: StringName in DreamRules.THEMES:
+		var world: DreamWorld = _world(theme, 42)
+		for at: Vector2i in [Vector2i(5, 4), Vector2i(4, 5), Vector2i(-5, 4)]:
+			var work: DreamPiece = world._begin(at)
+			var ticks: int = 1
+			while not work.work(0):
+				ticks += 1
+				assert_false(work.node.visible, "%s: nobody sees it half made" % theme)
+			assert_gt(ticks, 4, "%s: in small steps" % theme)
+			world._put(work)
+			assert_true(work.node.visible)
+			var slowly: Array = _corners(work.node)
+			world._build(at)
+			assert_false(work.node.visible, "the older one is gone")
+			assert_eq(slowly, _corners(world._pieces[at]), "%s %s" % [theme, at])
+
+
+func test_what_is_half_made_when_the_world_changes_is_left() -> void:
+	var dream: Dream = Dream.create(2, 9, [-1] as Array[int])
+	add_child_autofree(dream)
+	var world: DreamWorld = dream.world
+	await wait_until(func() -> bool: return world._work != null, 3.0)
+	var half_made: Node3D = world._work.node
+	world.renew()
+	assert_null(world._work)
+	assert_true(half_made.is_queued_for_deletion())
+	await wait_until(func() -> bool: return world._stale.is_empty() and world._work == null and world.piece_count() == 49, 10.0)
+	assert_eq(world.piece_count(), 49, "all of it stands")
+	assert_true(world._stale.is_empty())
+
+
 func test_every_material_of_the_worlds_is_in_the_artists_file() -> void:
 	for theme: StringName in DreamRules.THEMES:
 		for number: int in [1, 2]:

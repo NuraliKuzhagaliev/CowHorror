@@ -56,8 +56,8 @@ static func create(theme_of: StringName, seed_number: int) -> DreamScenery:
 @abstract func intro_area() -> Rect2
 
 
-## Fills one piece; `node` stands in its middle. Returns its ground.
-@abstract func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: RandomNumberGenerator) -> DreamGround
+## Says what fills one piece, step by step (DreamPiece.then); its node stands in its middle.
+@abstract func plan_piece(piece: DreamPiece) -> void
 
 
 @abstract func build_intro(build: DreamBuilder, node: Node3D, rng: RandomNumberGenerator) -> void
