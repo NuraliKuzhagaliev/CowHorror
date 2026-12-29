@@ -149,6 +149,8 @@ const STILL: float = 0.7
 const NOTICED_AFTER: float = 0.25
 ## She is above everybody this near to the middle of them, and has whoever is this near to her without a step.
 const UNDER_HER: float = 11.0
+## The line about the lights is not said again for somebody new sooner than this after the last time.
+const TOLD_JUST_NOW: float = 2.5
 const SNATCHES: float = 7.0
 ## Her head comes down after so long, visits everybody, and stays longest with the noisiest.
 const HEAD_AFTER: float = 1.5
@@ -260,6 +262,7 @@ var _caged: Array[int] = []
 var _runs_after: bool = false
 ## She has had one from under her, and comes back to whoever is still there.
 var _is_back: bool = false
+var _since_told: float = INF
 var _is_ring_again: bool = false
 var _was_loud: bool = false
 var _listens: float = 0.0
@@ -305,6 +308,7 @@ func step(delta: float, cow: Vector2, riders: Array[Rider]) -> void:
 		return
 	_solo = riders.size() == 1
 	clock += delta
+	_since_told += delta
 	_keep_the_score(riders)
 	match act:
 		Act.SILENCE:
@@ -591,6 +595,7 @@ func _mind_the_freeze(cow: Vector2, riders: Array[Rider]) -> void:
 	bar = first.place.x + BAR_BEFORE + maxf(first.pace, 0.0) * 0.25
 	_tell(Kind.BAR, Vector2(bar, first.place.y * 0.5))
 	_tell(Kind.HALT, first.place, first.peer)
+	_say(Line.WAIT, first.peer)
 	goal = Vector2(cow.x + 4.0, cow.y)
 	_enter(Act.GATE)
 
@@ -727,6 +732,8 @@ func _judge(cow: Vector2, riders: Array[Rider]) -> void:
 		if absf(rider.place.x - _middle) > UNDER_HER and not _caged.has(peer):
 			_under_for[peer] = 0.0
 			continue
+		if _under_for.get(peer, 0.0) <= 0.0 and not _caged.has(peer):
+			_stop_the_late(rider)
 		_under_for[peer] = _under_for.get(peer, 0.0) + _step
 		if _under_for[peer] < GRACE or clock < GRACE:
 			continue
@@ -741,6 +748,13 @@ func _judge(cow: Vector2, riders: Array[Rider]) -> void:
 			_runs_after = true
 			_enter(Act.TAKE)
 		return
+
+
+## Somebody who was far behind has only now come under her: stopped and told as the others were.
+func _stop_the_late(rider: Rider) -> void:
+	_tell(Kind.HALT, rider.place, rider.peer)
+	if _since_told >= TOLD_JUST_NOW:
+		_say(Line.LIGHTS)
 
 
 ## From the farm, far off, a man whistles. She stops breathing, the head goes up, she turns to it.
@@ -926,6 +940,8 @@ func _tell(kind: Kind, at: Vector2 = Vector2.ZERO, peer: int = 0, index: int = 0
 
 
 func _say(line: Line, peer: int = 0) -> void:
+	if line == Line.LIGHTS:
+		_since_told = 0.0
 	_tell(Kind.SAY, Vector2.ZERO, peer, line)
 
 
