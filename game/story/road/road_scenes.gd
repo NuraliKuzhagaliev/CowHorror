@@ -89,6 +89,8 @@ static func tape(args: Dictionary = {}) -> CutsceneScript:
 	var taken_at: float = (plan["start"] as Array[float])[ArmanFootage.Part.TAKEN]
 	var eye: Vector3 = spot + Vector3.UP * 1.55
 	var s: CutsceneScript = CutsceneScript.new(TAPE)
+	# They watch it to its end (TapeCircle).
+	s.skippable = false
 	# The picture is the full-screen tape; the camera only stands where the sounds are heard well.
 	s.camera(eye, eye + away * 10.0, 0.0, 58.0)
 	s.sound("synth:static", eye, -26.0, 1.0, 20.0)

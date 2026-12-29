@@ -44,7 +44,9 @@ func _ready() -> void:
 
 ## Call once per physics frame.
 func update(delta: float) -> void:
-	if Settings.crouch_toggle:
+	if (body as Player) != null and (body as Player).keys_go_elsewhere():
+		pass # The key types a letter now.
+	elif Settings.crouch_toggle:
 		if Input.is_action_just_pressed(&"crouch"):
 			_wants_crouch = not _wants_crouch
 	else:

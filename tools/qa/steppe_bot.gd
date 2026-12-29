@@ -320,7 +320,29 @@ func take_camera(s: SteppeStory) -> bool:
 	return false
 
 
+## Whoever has the camera opens his last recording, the first file of the first folder; the others come up and look.
+func gather_round(s: SteppeStory) -> void:
+	for attempt: int in 40:
+		if s.phase != SteppeStory.Phase.GATHER:
+			return
+		var circle: TapeCircle = s.circle
+		if circle.holds(bot.player()):
+			if circle.is_complete():
+				bot.shot("circle_complete")
+				await bot.tap(&"interact")
+		elif circle.is_on() and not circle.has_in(bot.player().get_multiplayer_authority()):
+			var carrier: Player = circle._player(circle.holder)
+			await bot.go([carrier.global_position], 1.3, false, Callable(), 2.0)
+			bot.look_at_point(carrier.global_position + Vector3.UP * TapeCircle.ZONE_AT)
+			await bot.wait(0.2)
+			if bot._prompt() == TapeCircle.PROMPT:
+				await bot.tap(&"interact")
+		await bot.wait(0.8)
+	bot.log_("CIRCLE holder %d, %d of %d" % [s.circle.holder, s.circle.here, s.circle.needed])
+
+
 func tape(s: SteppeStory) -> void:
+	await gather_round(s)
 	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.TAPE, 30.0, "TAPE (they have gathered)")
 	scenarios._save_footage(s)
 	for index: int in 20:
@@ -954,6 +976,8 @@ func net(s: SteppeStory) -> void:
 				bot.log_("CAMERA pressed %d times, not taken yet" % (attempt + 1))
 				continue
 			await bot.go([at], 0.9, false, Callable(), 1.0)
+	await bot.wait_for(func() -> bool: return s.phase in [SteppeStory.Phase.GATHER, SteppeStory.Phase.TAPE, SteppeStory.Phase.PHONE], 40.0, "GATHER")
+	await gather_round(s)
 	await scenarios._until("S:TAPE", 40.0)
 	await bot.wait(8.0)
 	bot.shot("tape")

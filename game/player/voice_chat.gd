@@ -186,7 +186,7 @@ func _follow_walkie_key() -> void:
 ## Whether this player has a handset or the phone out to talk through, and a mic to talk with.
 func _can_use_walkie() -> bool:
 	var me: Player = get_parent() as Player
-	if me == null or me.is_dead or multiplayer.get_peers().is_empty() or Settings.voice_mode == Settings.VoiceMode.OFF:
+	if me == null or me.is_dead or me.key_owner is PhoneScreen or multiplayer.get_peers().is_empty() or Settings.voice_mode == Settings.VoiceMode.OFF:
 		return false
 	var phone: PhoneRadio = _phone()
 	return WalkieHub.handset_of(get_tree(), get_multiplayer_authority()) != null or (phone != null and phone.can_talk())
@@ -207,7 +207,7 @@ func _wants_to_record() -> bool:
 		Settings.VoiceMode.OPEN_MIC:
 			return true
 		Settings.VoiceMode.PUSH_TO_TALK:
-			return Input.is_action_pressed(ACTION)
+			return Input.is_action_pressed(ACTION) and not (get_parent() as Player != null and (get_parent() as Player).key_owner is PhoneScreen)
 	return false
 
 

@@ -78,3 +78,7 @@ PHONE_SMS_IF_YOU_GO,If you go I go. Deal?,"Если ты едешь, то и я.
 PHONE_SMS_SNAKE,66 in snake. Beat that!,"66 в змейке. Попробуй, побей!"
 PHONE_SMS_BORING,Bring your music or it will be boring,"Возьми музыку, а то скучно будет"
 PHONE_HOW,"Phone: arrows or wheel, Enter or left button, Backspace or right button, digits","Телефон: стрелки или колесо, Enter или левая кнопка, Backspace или правая, цифры"
+SET_PHONE_CONTROL,Phone control,Управление телефоном
+SET_PHONE_ARROWS,Arrows,Стрелки
+SET_PHONE_MOUSE,Mouse,Мышь
+PHONE_HOW_MOUSE,"Phone: point at a key and click. Digits, arrows and Enter work too","Телефон: наведите на кнопку и нажмите. Цифры, стрелки и Enter тоже работают"

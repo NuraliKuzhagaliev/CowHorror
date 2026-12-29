@@ -97,7 +97,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	memory.knows_no_signal = false
 	if not memory.is_explained:
 		memory.is_explained = true
-		player.show_message("PHONE_HOW")
+		player.show_message("PHONE_HOW_MOUSE" if Settings.phone_control == Settings.PHONE_MOUSE else "PHONE_HOW")
 
 
 ## Whether the phone finds a network: only where the level says so (up to the broken bridge).

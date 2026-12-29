@@ -1,6 +1,6 @@
 class_name PhoneUi
 extends Control
-## What runs in the button phone TELKO M2: a screen of 128 x 160 with the screens of `PhoneApp` one over the other. It
+## What runs in the button phone M2: a screen of 128 x 160 with the screens of `PhoneApp` one over the other. It
 ## lives in a SubViewport (`PhoneScreen`) and only draws and thinks; keys come through `press`, the rest of the game hears
 ## its signals. After the artist's phone (items pack v22), in our words and with our network.
 
@@ -109,6 +109,18 @@ func press(name: StringName) -> void:
 			pocket_wanted.emit()
 		return
 	top().key(name)
+
+
+## A sign typed on the keyboard, while words are being written. False when nothing is.
+func type_sign(sign: String) -> bool:
+	var page: PhoneMail.Write = top() as PhoneMail.Write
+	if page == null:
+		return false
+	page.type_sign(sign)
+	if memory.key_tones:
+		beeped.emit("phone_key_" + _tone_of(PhoneMail.Write.key_with(sign)))
+	queue_redraw()
+	return true
 
 
 static func _tone_of(name: StringName) -> String:

@@ -80,6 +80,7 @@ func _physics_process(delta: float) -> void:
 	animator.phone_lift = player.pocket_light.lift if player.pocket_light != null else 0.0
 	animator.phone_lamp = player.pocket_light != null and player.pocket_light.is_lamp_on
 	animator.camera_lift = player.camera_strap.shown_lift()
+	animator.camera_leaf = player.camera_strap.leaf
 	animator.light_shaken = flashlight.is_shaking
 	animator.is_sprinting = player.is_sprinting
 	player.gait.fear = shown_fear()

@@ -4,10 +4,11 @@ extends PanelContainer
 
 signal closed
 
-enum Kind { SLIDER, CHECK, CHOICE, BRIGHTNESS }
+enum Kind { SLIDER, CHECK, CHOICE, WORD, BRIGHTNESS }
 
 ## Each row: translation key, setting name, kind, then minimum, maximum, step (a slider) or the
-## translation keys of the choices in order (a choice: the setting holds the chosen index).
+## translation keys of the choices in order (a choice: the setting holds the chosen index; a word: it holds the word of
+## the list after the keys).
 ## The brightness is not set here but in the dark: its row opens BrightnessScreen.
 const ROWS: Array[Array] = [
 	["SET_VOLUME_MASTER", "volume_master", Kind.SLIDER, 0.0, 1.0, 0.05],
@@ -20,6 +21,7 @@ const ROWS: Array[Array] = [
 	["SET_BRIGHTNESS", "brightness", Kind.BRIGHTNESS],
 	["SET_INVERT_Y", "invert_y", Kind.CHECK],
 	["SET_CROUCH_TOGGLE", "crouch_toggle", Kind.CHECK],
+	["SET_PHONE_CONTROL", "phone_control", Kind.WORD, ["SET_PHONE_ARROWS", "SET_PHONE_MOUSE"], ["arrows", "mouse"]],
 	["SET_HEAD_BOB", "head_bob", Kind.CHECK],
 	["SET_CAMERA_SHAKE", "camera_shake", Kind.SLIDER, 0.0, 1.0, 0.5],
 	["SET_SUBTITLES", "subtitles", Kind.CHECK],
@@ -176,6 +178,15 @@ func _make_row(row: Array) -> Control:
 		choice.selected = clampi(int(Settings.get(setting)), 0, choice.item_count - 1)
 		choice.item_selected.connect(_changed.bind(setting))
 		line.add_child(choice)
+	elif row[2] == Kind.WORD:
+		var word: OptionButton = OptionButton.new()
+		word.name = "Word"
+		word.custom_minimum_size = Vector2(CONTROL_WIDTH, 0.0)
+		for key: String in row[3]:
+			word.add_item(key)
+		word.selected = maxi((row[4] as Array).find(Settings.get(setting)), 0)
+		word.item_selected.connect(func(index: int) -> void: _changed((row[4] as Array)[index], setting))
+		line.add_child(word)
 	elif row[2] == Kind.BRIGHTNESS:
 		var open: Button = Button.new()
 		open.name = "Brightness"

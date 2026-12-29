@@ -80,3 +80,7 @@ CAM_MSG_YOURS,You carry the camera now [Z].,Теперь камера у вас 
 CAM_MSG_NIGHT_RESTS,Night vision needs a moment.,Ночному зрению нужно отдохнуть.
 CAM_UI_NIGHT_RESTS,NIGHT VISION RESTS %d,НОЧНОЕ ЗРЕНИЕ ОТДЫХАЕТ %d
 ROAD_PROMPT_LIFT_CAMERA,"Pick up Arman's camera","Поднять камеру Армана"
+CAM_WAIT,WAIT FOR THE OTHERS ({here}/{all}),ЖДЁМ ОСТАЛЬНЫХ ({here}/{all})
+CAM_PROMPT_LOOK,Look,Посмотреть
+CAM_HINT_HOLDER,W / S: choose   E or click: open   Esc: back,W / S: выбрать   E или клик: открыть   Esc: назад
+CAM_HINT_LOOKER,Your friend has the camera   Esc: step away,Камера у друга   Esc: отойти

@@ -39,6 +39,8 @@ var player: Player
 ## Every peer: up or going up.
 var is_raised: bool = false
 var lift: float = 0.0
+## Owner: how far it has come round from the lens to its files (CamcorderPose.leaf_place).
+var leaf: float = 0.0
 ## Owner: how much of the camera's picture lies over the screen (0..1), and what disturbs it (0..1).
 var view_amount: float = 0.0
 var interference: float = 0.0
@@ -50,6 +52,8 @@ var _look: CamcorderLook
 var _look_of: WorldItem
 var _live: SubViewport
 var _live_camera: Camera3D
+## Something else than the live picture was on the flip screen.
+var _live_is_off: bool = false
 var _night: NightEye
 var _band: StrapBand
 
@@ -84,8 +88,15 @@ func is_viewing() -> bool:
 
 ## Owner: the files on the flip screen are open: the picture waits meanwhile.
 func is_browsing() -> bool:
+	if not is_multiplayer_authority():
+		return false
 	var tool: CamcorderTool = _tool()
-	return is_multiplayer_authority() and tool != null and tool.is_browsing()
+	return player.key_owner is TapeCircle or (tool != null and tool.is_browsing())
+
+
+## Owner: the flip screen stands square before the eyes.
+func is_square() -> bool:
+	return leaf >= 1.0 and lift >= CamcorderPose.OPEN and player.camera().current
 
 
 func _tool() -> CamcorderTool:
@@ -157,6 +168,16 @@ func _request_raise(up: bool) -> void:
 	if ride != null and ride.seat_of(get_multiplayer_authority()) == 0:
 		player.show_message(MSG_DRIVING)
 		return
+	_apply_raised.rpc(true)
+
+
+## Host: the story has it before their face (TapeCircle), whatever else was in the hands.
+func host_raise() -> void:
+	if camera() == null or is_raised or player.is_dead:
+		return
+	var heavy: WorldItem = player.inventory.held_item() if player.inventory.model.heavy != "" else null
+	if heavy != null:
+		heavy.release(player.global_position + Vector3.UP * 0.5, Vector3.ZERO)
 	_apply_raised.rpc(true)
 
 
@@ -271,6 +292,7 @@ func _process(delta: float) -> void:
 		lift = CamcorderPose.step(lift, goal, delta)
 		if before > 0.3 and lift <= 0.3:
 			ItemSounds.play(player, "cam_close", -12.0, 8.0)
+	leaf = move_toward(leaf, 1.0 if is_browsing() else 0.0, delta / CamcorderPose.LEAF_SECONDS)
 	_look.set_open(lift)
 	if is_multiplayer_authority():
 		_see_through(item, delta)
@@ -310,6 +332,7 @@ func _raise_when_free() -> void:
 func _stop(item: WorldItem) -> void:
 	if lift > 0.0 or is_raised:
 		lift = 0.0
+		leaf = 0.0
 		is_raised = false
 		if is_multiplayer_authority():
 			_let_go_of_the_view(item)
@@ -352,7 +375,7 @@ func _see_through(item: WorldItem, delta: float) -> void:
 
 ## A small picture of what is ahead on the flip screen, only while it can be seen there.
 func _show_live(log: TapeLog) -> void:
-	var is_seen: bool = lift > 0.1 and view_amount < 1.0
+	var is_seen: bool = lift > 0.1 and view_amount < 1.0 and not is_browsing()
 	if _live == null:
 		if not is_seen or DisplayServer.get_name() == "headless":
 			return
@@ -362,6 +385,11 @@ func _show_live(log: TapeLog) -> void:
 		_live_camera = Camera3D.new()
 		_live.add_child(_live_camera)
 		add_child(_live)
+		_look.set_picture(_live.get_texture(), Vector2(LIVE_SIZE), true)
+	if is_browsing():
+		_live_is_off = true
+	elif _live_is_off:
+		_live_is_off = false
 		_look.set_picture(_live.get_texture(), Vector2(LIVE_SIZE), true)
 	_live.render_target_update_mode = SubViewport.UPDATE_ALWAYS if is_seen else SubViewport.UPDATE_DISABLED
 	var eye: Camera3D = player.camera()

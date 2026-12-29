@@ -26,6 +26,10 @@ const LANGUAGES: Dictionary[String, String] = {"en": "English", "ru": "Русс�
 const FALLBACK_LANGUAGE: String = "en"
 ## The darkest and the brightest a player may choose.
 const BRIGHTNESS: Vector2 = Vector2(0.8, 1.6)
+## How the button phone is used: with the arrows and the digits, or with a cursor on its keys.
+const PHONE_ARROWS: String = "arrows"
+const PHONE_MOUSE: String = "mouse"
+const PHONE_CONTROLS: Array[String] = [PHONE_ARROWS, PHONE_MOUSE]
 const LAMP_SHADOWS: Array[int] = [1, 1, 3]
 const SHADOW_ATLAS: Array[int] = [1024, 2048, 4096]
 
@@ -37,6 +41,8 @@ var field_of_view: float = 75.0
 var mouse_sensitivity: float = 2.0
 var invert_y: bool = false
 var crouch_toggle: bool = true
+## One of PHONE_CONTROLS.
+var phone_control: String = PHONE_ARROWS
 var head_bob: bool = true
 ## 1.0 = on, 0.5 = reduced, 0.0 = off.
 var camera_shake: float = 1.0
@@ -79,7 +85,7 @@ var _keys: PackedStringArray = [
 	"language", "screen", "field_of_view", "mouse_sensitivity", "invert_y", "crouch_toggle", "head_bob", "camera_shake",
 	"subtitles", "hints", "voice_mode", "voice_gate", "mic_detection", "volume_master", "volume_sfx",
 	"volume_voice", "volume_music", "psx_effect", "psx_dither", "psx_vignette", "quality", "subtitle_size",
-	"volume_ambience", "brightness", "brightness_seen",
+	"volume_ambience", "brightness", "brightness_seen", "phone_control",
 ]
 
 
@@ -150,6 +156,8 @@ func load_from_disk() -> void:
 			set(key, value)
 	if not ScreenMode.is_choice(screen):
 		screen = ""
+	if not PHONE_CONTROLS.has(phone_control):
+		phone_control = PHONE_ARROWS
 	mic_detection = migrate_mic_detection(config.get_value(SECTION, "mic_detection", mic_detection))
 	var stored_effect: Variant = config.get_value(SECTION, "psx_effect") if config.has_section_key(SECTION, "psx_effect") else null
 	psx_effect = migrate_psx_effect(stored_effect, config.get_value(SECTION, "psx_jitter", 1.0), config.get_value(SECTION, "psx_affine", true))

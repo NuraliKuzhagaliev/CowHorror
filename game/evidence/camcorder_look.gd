@@ -1,6 +1,7 @@
 class_name CamcorderLook
 extends Node3D
-## The camcorder OPTIKA DV-30 as it is seen: the flip screen that opens, the lamps, the cracks. It is whole while Arman
+## The camcorder OPTIKA DV-30 as it is seen: the flip screen that opens, the cross of keys beside it, the lamps, the cracks.
+## The keys on its side (PLAY, DISP, EDIT, MENU) are only there to be seen. It is whole while Arman
 ## films with it; the one that fell behind the tree is cracked (glass, cover, lens). Root of camcorder_model.tscn.
 
 const TEXTURES: String = "res://assets/items/textures/%s.png"
@@ -14,6 +15,21 @@ const SCREEN_SIZE: Vector2 = Vector2(0.052, 0.039)
 ## Pieces that hang or bend: no hand closes on them, they do not count for how it is held.
 const LOOSE: Array[StringName] = [&"cam_lanyard", &"cam_strap"]
 const LAMP_GLOW: float = 4.0
+## The keys beside the flip screen: up, down, left, right, the middle and back. How deep one goes in, how the case nods for
+## it (radians a second), and the colour it lights up in.
+const KEYS: Array[StringName] = [&"up", &"down", &"left", &"right", &"ok", &"back"]
+const WAYS: Dictionary[StringName, Vector2] = {
+	&"up": Vector2(0.0, 1.0), &"down": Vector2(0.0, -1.0), &"left": Vector2(-1.0, 0.0), &"right": Vector2(1.0, 0.0),
+}
+const KEY_DEPTH: Vector3 = Vector3(-0.0014, 0.0, 0.0)
+const KEY_NOD: float = 0.42
+const KEY_NODS_ALL: Vector3 = Vector3(-0.12, -0.35, 0.0)
+const KEY_PUSH: float = -0.05
+const KEY_COLOUR: Color = Color(1.0, 0.52, 0.16)
+## What the open screen throws on the faces before it.
+const FACE_LIGHT: Color = Color(0.7, 0.82, 1.0)
+const FACE_REACH: float = 1.7
+const FACE_AT: Vector3 = Vector3(-0.059, 0.037, 0.075)
 
 @export var cracked: bool = true:
 	set(value):
@@ -21,6 +37,9 @@ const LAMP_GLOW: float = 4.0
 		if is_node_ready():
 			_dress()
 
+var keys: LivingKeys = LivingKeys.new(KEY_COLOUR)
+
+var _faces: OmniLight3D
 var _lid: Node3D
 var _glass: ShaderMaterial
 var _rec: StandardMaterial3D
@@ -35,7 +54,39 @@ func _ready() -> void:
 	(find_child("cam_lcd_screen", true, false) as MeshInstance3D).material_override = _glass
 	_rec = _lamp("cam_rec_lamp")
 	_infrared = _lamp("cam_ir_lamp")
+	for key: StringName in KEYS:
+		var way: Vector2 = WAYS.get(key, Vector2.ZERO)
+		var nods: Vector3 = Vector3(-way.y, way.x, 0.0) * KEY_NOD + KEY_NODS_ALL
+		keys.add(key, find_child("cam_key_" + key, true, false) as MeshInstance3D, KEY_DEPTH, Vector3.ZERO, nods, KEY_PUSH)
 	_dress()
+
+
+func _process(delta: float) -> void:
+	if keys.tick(delta):
+		(get_child(0) as Node3D).transform = nod()
+
+
+## How the case has nodded under a key (the place of the model in this node).
+func nod() -> Transform3D:
+	return Transform3D(Basis.from_euler(keys.turn), Vector3(0.0, 0.0, keys.push))
+
+
+## The screen lights the faces round it, so strongly (0: it does not).
+func light_faces(energy: float) -> void:
+	if _faces == null:
+		if energy <= 0.0:
+			return
+		_faces = OmniLight3D.new()
+		_faces.name = "FaceLight"
+		_faces.light_color = FACE_LIGHT
+		_faces.omni_range = FACE_REACH
+		_faces.omni_attenuation = 0.7
+		_faces.light_specular = 0.0
+		_faces.position = FACE_AT
+		_faces.add_to_group(RoomLight.CARRIED)
+		add_child(_faces)
+	_faces.light_energy = energy
+	_faces.visible = energy > 0.0
 
 
 ## Its own materials are taken off before the meshes go: the renderer asks a mesh that is freed for them once more.

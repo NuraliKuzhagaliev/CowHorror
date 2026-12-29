@@ -126,6 +126,9 @@ var light_item: WorldItem
 var light_shaken: bool = false
 ## How far the camcorder in the hands is on its way to the eyes (CamcorderPose).
 var camera_lift: float = 0.0
+## How far the camcorder has come round for its files, and the angle of view it is drawn with then (0: the eyes' own).
+var camera_leaf: float = 0.0
+var camera_angle: float = 0.0
 ## How far the phone is on its way to the face (PhonePose), and whether its lamp burns.
 var phone_lift: float = 0.0
 var phone_lamp: bool = false
@@ -206,7 +209,7 @@ var is_sprinting: bool = false
 ## The own eyes are so far ahead of the feet, the body goes with them (metres; Player).
 var own_ahead: float = 0.0
 ## Own body: the phone's angle and the share of the depth the hands were last drawn with, and ticks since then.
-var _drawn: Vector2 = Vector2.INF
+var _drawn: Vector3 = Vector3.INF
 var _drawn_for: int = 0
 const LOOK_AGAIN: int = 12
 const NOTHING_BORNE: Array[Vector3] = []
@@ -365,7 +368,7 @@ func _change_torch(kind: StringName) -> void:
 	_torch.name = "Kept_%s" % _torch_kind
 	_torch_kind = kind
 	_build_torch()
-	_drawn = Vector2.INF
+	_drawn = Vector3.INF
 
 
 ## False in a seat or a hiding place: the hands hold the bars or the body cowers, and items stay in the pocket.
@@ -821,6 +824,7 @@ func _update_hands(delta: float) -> void:
 	var tuck_goal: float = tuck if camera_lift <= 0.0 else 0.0
 	_hands.tuck_amount = move_toward(_hands.tuck_amount, tuck_goal, delta * (TUCK_DOWN if tuck_goal > _hands.tuck_amount else TUCK_UP))
 	_hands.lift = camera_lift
+	_hands.leaf = camera_leaf
 	_hands.phone_lift = phone_lift if _phone != null else 0.0
 	_hands.fear = fear
 	_hands.reaching = _driver.hand_weight() if _driver.gesture_side() == RigMeasure.RIGHT else 0.0
@@ -851,7 +855,7 @@ func _dress_as_own(item: WorldItem) -> void:
 	_hands.grip = item.hold_grip()
 	if _is_own:
 		_light_as_own(item, true)
-	_drawn = Vector2.INF
+	_drawn = Vector3.INF
 
 
 ## What was just taken stays where it lies until the hand is there, then goes with it: into the hand, or past it into the
@@ -943,19 +947,21 @@ func _rustle(side: int, delta: float) -> void:
 func _draw_as_own() -> void:
 	var height: float = float(get_window().size.y) if is_inside_tree() else 0.0
 	phone_angle = PhonePose.angle_at(_hands.phone_lift, _view_angle(), PhonePose.angle_for(height)) if _hands.phone_lift > 0.0 else 0.0
+	var leaf: float = camera_leaf * minf(camera_lift, 1.0)
+	camera_angle = PhonePose.angle_at(leaf, _view_angle(), CamcorderPose.leaf_angle(height)) if leaf > 0.0 else 0.0
 	# At its real depth while it goes out there, and under what is looked over, which is drawn at its own.
 	var near: float = lerpf(HeldLook.near_for(_hands.item), 1.0, maxf(_driver.hand_weight(), _hands.study_share()))
 	_drawn_for += 1
-	if _drawn.is_equal_approx(Vector2(phone_angle, near)) and _drawn_for < LOOK_AGAIN:
+	if _drawn.is_equal_approx(Vector3(phone_angle, near, camera_angle)) and _drawn_for < LOOK_AGAIN:
 		return
 	# Also now and then without a change: a flame or a screen may have been made for the thing meanwhile.
 	_drawn_for = 0
-	_drawn = Vector2(phone_angle, near)
-	OwnBodyLook.show_arms(_own_meshes, phone_angle, near, 0.0 if _human else smoothstep(0.35, 0.95, _hands.phone_lift))
+	_drawn = Vector3(phone_angle, near, camera_angle)
+	OwnBodyLook.show_arms(_own_meshes, maxf(phone_angle, camera_angle), near, 0.0 if _human else smoothstep(0.35, 0.95, _hands.phone_lift), camera_angle > 0.0)
 	if _torch != null and _torch.visible:
 		HeldLook.show(_torch, phone_angle if _phone != null else 0.0, near)
 	if is_instance_valid(_hands.item):
-		HeldLook.show(_hands.item, 0.0, near)
+		HeldLook.show(_hands.item, camera_angle, near)
 
 
 func _view_angle() -> float:

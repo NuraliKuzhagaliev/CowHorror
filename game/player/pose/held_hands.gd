@@ -63,6 +63,8 @@ var torch_amount: float = 0.0
 var torch_hand: int = LEFT
 ## How far the camcorder is on its way from the hand to the eyes (CamcorderPose).
 var lift: float = 0.0
+## How far it has come round for its files (CamcorderPose.place).
+var leaf: float = 0.0
 ## How far the phone in the place of the torch is on its way to the face (PhonePose), its owner's own view or not.
 var phone_lift: float = 0.0
 var is_own: bool = false
@@ -351,7 +353,7 @@ func _item_frame(eyes: Transform3D, hands: bool) -> Transform3D:
 	if at_mouth > 0.0:
 		var sips: Transform3D = MouthPose.place(eyes, HeldPose.item_from_palm(frame, grip, at), grip.bounds, at_mouth, gulp)
 		return Transform3D(sips.basis, sips * at)
-	var placed: Transform3D = CamcorderPose.place(eyes, HeldPose.item_from_palm(frame, grip, at), lift)
+	var placed: Transform3D = CamcorderPose.place(eyes, HeldPose.item_from_palm(frame, grip, at), lift, leaf)
 	return Transform3D(placed.basis, placed * at)
 
 
