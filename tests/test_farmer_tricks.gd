@@ -165,3 +165,43 @@ func test_he_gets_to_the_end_of_the_gallery() -> void:
 	await wait_until(func() -> bool: return _farmer.can_get_to(place.exit_position()), 3.0)
 	assert_true(_farmer.can_get_to(place.exit_position()), "his way ends at %.1v" % NavigationServer3D.map_get_path(_farmer.nav_map, _farmer.global_position, place.exit_position(), true)[-1])
 	assert_true(await _takes_from(place.exit_position() + Vector3(-2.0, 0.0, 0.0), Vector3(122.0, 0.1, -17.0), 16.0), "and takes them there")
+
+
+# ---- standing still --------------------------------------------------------------------------------------------------
+
+func test_who_stands_still_in_the_dark_does_not_stop_his_day() -> void:
+	watch_signals(_farmer)
+	_player.global_position = Vector3(88.0, 0.1, -61.0)
+	await _wake(FarmerDay.PLACES[CHOP] + Vector3.UP * 0.1)
+	_quicker(4)
+	var seconds: float = 0.0
+	while seconds < 75.0 and _farmer.day.job == CHOP:
+		await wait_physics_frames(6)
+		seconds += 0.1
+	assert_lt(seconds, 60.0, "the wood gets done all the same")
+	assert_false(_farmer.is_hunting())
+	assert_between(get_signal_emit_count(_farmer, "near_miss"), 1, 3, "he did stop and look")
+
+
+func test_what_he_was_at_goes_on_where_it_was() -> void:
+	await _wake(FarmerDay.PLACES[CHOP] + Vector3.UP * 0.1)
+	await wait_until(func() -> bool: return _farmer.work.job == CHOP and _farmer.work.clock > 5.5, 9.0)
+	var done: int = FarmerDay.beats_by(CHOP, _farmer.work.clock)
+	_farmer._enter(Zorka.State.SEARCH, 1.0)
+	assert_false(_farmer.work.is_on())
+	_farmer._enter(Zorka.State.PATROL, 0.0)
+	await wait_until(func() -> bool: return _farmer.work.is_on(), 5.0)
+	assert_eq(FarmerDay.beats_by(CHOP, _farmer.work.clock), done, "no blow twice, none left out")
+	assert_gt(_farmer.work.clock, 4.0)
+
+
+func test_a_post_that_has_stood_there_before_he_trusts_for_longer() -> void:
+	await _wake(YARD)
+	_player.global_position = YARD + Vector3(0.0, 0.0, -10.0)
+	_farmer._on_missed(1)
+	assert_almost_eq(_farmer._trusts_until[1] - _farmer._clock, FarmerWary.TRUSTS, 0.1)
+	_farmer._on_missed(1)
+	assert_almost_eq(_farmer._trusts_until[1] - _farmer._clock, FarmerWary.TRUSTS_A_POST, 0.1)
+	_player.global_position += Vector3(3.0, 0.0, 0.0)
+	_farmer._on_missed(1)
+	assert_almost_eq(_farmer._trusts_until[1] - _farmer._clock, FarmerWary.TRUSTS, 0.1, "somewhere else it is a new one")

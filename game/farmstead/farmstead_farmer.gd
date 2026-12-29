@@ -199,6 +199,10 @@ var _heard_at: Vector3 = Vector3.INF
 var _speeds: Dictionary[int, float] = {}
 var _places_of: Dictionary[int, Vector3] = {}
 var _trusts_until: Dictionary[int, float] = {}
+## Host: where he let each of them be the last time.
+var _let_be_at: Dictionary[int, Vector3] = {}
+## Host: when he last went to look at something that was thrown.
+var _lures: Array[float] = []
 var _crept: float = 0.0
 var _alert_for: float = 0.0
 ## Host: the hiding places he has let be, and when: he does not come back to them at once.
@@ -715,7 +719,11 @@ func _apply_wary(level: int, peer: int) -> void:
 
 func _on_missed(peer: int) -> void:
 	_meters.erase(peer)
-	_trusts_until[peer] = _clock + FarmerWary.TRUSTS
+	var player: Player = _player_of(peer)
+	if player != null:
+		var is_a_post: bool = _let_be_at.has(peer) and _let_be_at[peer].distance_to(player.global_position) <= SAME_PLACE
+		_trusts_until[peer] = _clock + (FarmerWary.TRUSTS_A_POST if is_a_post else FarmerWary.TRUSTS)
+		_let_be_at[peer] = player.global_position
 	near_miss.emit(peer)
 	if StressDirector.current != null:
 		StressDirector.current.add_stress(peer, MISS_FRIGHT)
@@ -912,8 +920,9 @@ func _do_the_day(delta: float) -> void:
 	_settle_on(place, delta)
 	if _flat_distance(place) <= WORK_AT or _settles_for >= WORK_SETTLES:
 		day.is_at_it = true
-		work.tell(day.job, day.seconds(), day.parts)
-		work_begun.emit(day.job)
+		work.tell(day.job, day.seconds(), day.parts, day.done_for)
+		if day.done_for <= 0.0:
+			work_begun.emit(day.job)
 
 
 func _next_job(is_caged: bool) -> void:
@@ -944,11 +953,11 @@ func _settle_on(place: Vector3, delta: float) -> void:
 		_face((FarmerDay.FACES[day.job] - place) * Vector3(1.0, 0.0, 1.0), delta, TURN_WALKING)
 
 
-## Host: whatever he was at, he lets it lie. He comes back to it.
+## Host: whatever he was at, he lets it lie. He comes back to it and goes on from there.
 func _leave_work() -> void:
+	day.leave_it(work.clock if work != null else 0.0)
 	if work != null and work.is_on():
 		work.tell(FarmerDay.Job.NONE, 0.0, day.parts)
-	day.leave_it()
 	_work_limit = WORK_LIMIT
 	_settles_for = 0.0
 

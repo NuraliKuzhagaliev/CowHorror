@@ -33,6 +33,8 @@ const BEATS: Dictionary[Job, Vector3] = {
 ## So long after a beat (and `EARLY` before it) his own noise is in his ears, and what is left then of everybody else's.
 const LOUD_FOR: Dictionary[Job, float] = {Job.CHOP: 0.6, Job.BED: 1.2, Job.PEN: 4.0, Job.TRUCK: 0.6, Job.WINDED: 3.4}
 const EARLY: float = 0.3
+## Taking something up again he needs a moment before the next beat of it.
+const TAKES_UP: float = 1.0
 const OVER_A_BLOW: float = 0.2
 const OVER_THE_REST: float = 0.4
 const OVER_THE_TUNE: float = 0.6
@@ -52,6 +54,8 @@ var is_at_it: bool = false
 var strolls: bool = false
 ## Rounds he has done since the day began.
 var rounds: int = 0
+## Seconds of the job that are done already: something made him let it lie, and he goes on from there.
+var done_for: float = 0.0
 var _step: int = 0
 var _seconds: float = 0.0
 var _rest: float = 0.0
@@ -106,12 +110,21 @@ static func seconds_of(which: Job, parts_in: int) -> float:
 	return LURKS if lurks(which, parts_in) else SECONDS.get(which, 0.0)
 
 
+## Where he goes on with a job he left at `clock`: no beat is heard twice and none right away.
+static func resumes_at(which: Job, clock: float) -> float:
+	var done: int = beats_by(which, clock)
+	if not BEATS.has(which) or done >= int(BEATS[which].z):
+		return clock
+	return maxf(minf(clock, BEATS[which].x + done * BEATS[which].y - TAKES_UP), 0.0)
+
+
 # ---- the host's ------------------------------------------------------------------------------------------------------
 
 func begin() -> void:
 	is_on = true
 	job = Job.NONE
 	is_at_it = false
+	done_for = 0.0
 	strolls = false
 	rounds = 0
 	_step = -1
@@ -128,6 +141,7 @@ func stop() -> void:
 func go_on(is_caged: bool) -> void:
 	var all: Array[Job] = round_for(parts)
 	is_at_it = false
+	done_for = 0.0
 	for tries: int in all.size():
 		_step += 1
 		if _step >= all.size():
@@ -143,6 +157,7 @@ func go_on(is_caged: bool) -> void:
 func give_up(rests_for: float) -> void:
 	job = Job.WINDED
 	is_at_it = false
+	done_for = 0.0
 	strolls = false
 	_seconds = SECONDS[Job.WINDED]
 	_rest = rests_for
@@ -151,6 +166,7 @@ func give_up(rests_for: float) -> void:
 func go_home() -> void:
 	job = Job.BED
 	is_at_it = false
+	done_for = 0.0
 	_step = ROUND.find(Job.BED)
 	_seconds = _rest
 
@@ -159,8 +175,11 @@ func seconds() -> float:
 	return _seconds
 
 
-## Something came between: he will begin with it again. Out of breath he is only once.
-func leave_it() -> void:
+## Something came between after so many seconds of it: he will go on with it, or whoever stands about in the dark would keep
+## him at the first blow for ever. Out of breath he is only once.
+func leave_it(clock: float = 0.0) -> void:
+	if is_at_it:
+		done_for = resumes_at(job, clock)
 	is_at_it = false
 	if job == Job.WINDED:
 		go_home()
