@@ -121,3 +121,47 @@ func test_whom_he_takes_for_a_post_he_does_not_see() -> void:
 	assert_true(_farmer.sees(1))
 	_farmer._on_missed(1)
 	assert_false(_farmer.sees(1), "or every statue would shorten his hunts")
+
+
+# ---- up on something -------------------------------------------------------------------------------------------------
+
+## He hunts whoever stands there; true when he has them within so many seconds.
+func _takes_from(place: Vector3, from: Vector3, seconds: float = 9.0) -> bool:
+	_player.global_position = place
+	_light(_player)
+	await _wake(from, false)
+	assert_almost_eq(_player.global_position.y, place.y, 0.2, "they stand up there")
+	_farmer.selector.current = 1
+	_farmer._last_known = place
+	_farmer._enter(Zorka.State.CHASE, 0.0)
+	await wait_until(func() -> bool: return _level.carry.is_on(), seconds)
+	return _level.carry.is_on()
+
+
+func test_he_takes_them_off_the_pile_of_blocks() -> void:
+	assert_true(await _takes_from(BLOCKS, BLOCKS * Vector3(1.0, 0.0, 1.0) + Vector3(-7.0, 0.1, 0.0)))
+
+
+func test_he_takes_them_off_the_cart() -> void:
+	assert_true(await _takes_from(CART, CART * Vector3(1.0, 0.0, 1.0) + Vector3(7.0, 0.1, 0.0)))
+
+
+func test_his_arms_go_so_high_and_no_higher() -> void:
+	await _wake(YARD, false)
+	_farmer.set_physics_process(false)
+	_player.set_physics_process(false)
+	_light(_player)
+	for one: Array in [[0.0, true], [1.2, true], [2.3, true], [2.6, false], [3.6, false]]:
+		_player.global_position = _farmer.global_position + Vector3(0.0, one[0] as float, -1.6)
+		await wait_physics_frames(1)
+		assert_eq(_farmer._can_reach(_player), one[1] as bool, "%.1f m up" % (one[0] as float))
+	_player.global_position = _farmer.global_position + Vector3(0.0, 1.2, -2.9)
+	assert_false(_farmer._can_reach(_player), "nor further than they are long")
+
+
+func test_he_gets_to_the_end_of_the_gallery() -> void:
+	await _wake(Vector3(110.0, 0.1, -21.0), false)
+	var place: HideSpot = _level.get_node(^"HideHangarCatwalkEnd")
+	await wait_until(func() -> bool: return _farmer.can_get_to(place.exit_position()), 3.0)
+	assert_true(_farmer.can_get_to(place.exit_position()), "his way ends at %.1v" % NavigationServer3D.map_get_path(_farmer.nav_map, _farmer.global_position, place.exit_position(), true)[-1])
+	assert_true(await _takes_from(place.exit_position() + Vector3(-2.0, 0.0, 0.0), Vector3(122.0, 0.1, -17.0), 16.0), "and takes them there")

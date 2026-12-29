@@ -122,6 +122,15 @@ const SPENT_SECONDS: float = 12.0
 const REST_AFTER_LOST: float = 40.0
 ## A place this much higher or lower is on another floor.
 const FLOOR_APART: float = 0.9
+## Somebody up to so high over his feet, or down to so far under them, his arms get hold of: three metres tall he takes them
+## off a cart or a pile by the ankles. A gallery and the next floor are higher.
+const ARMS_UP: float = 2.4
+const ARMS_DOWN: float = 1.5
+## Whom he has let be within this of the same place before he takes for a post.
+const SAME_PLACE: float = 1.0
+## So many things that fall somewhere, one after the other within so long, he goes and looks at. Then he comes for the hand.
+const LURES_BELIEVED: int = 3
+const LURES_WITHIN: float = 90.0
 
 ## Takes people away; without it he kills like the farmer of the old chapters.
 var carry: FarmCarry
@@ -646,7 +655,8 @@ func _has_line_of_sight(player: Player) -> bool:
 	var crouched: bool = (player.get_node(^"%Stance") as Stance).is_crouched
 	if (-global_basis.z).dot(to) < cos(sight_half_angle) and crouched:
 		return false
-	if crouched and _flat_distance(player.global_position) > sight_dark * CROUCHED_SHARE and not _is_lit(player):
+	var gap: float = global_position.distance_to(player.global_position)
+	if crouched and gap > sight_dark * CROUCHED_SHARE and not _is_lit(player):
 		return false
 	if super._has_line_of_sight(player):
 		return true
@@ -773,7 +783,13 @@ func sees(peer_id: int) -> bool:
 
 ## In his arms: near enough on the flat, not too high for his hands, nothing solid between.
 func _can_reach(player: Player) -> bool:
-	return not _is_left_alone(player.get_multiplayer_authority()) and super._can_reach(player)
+	if _is_left_alone(player.get_multiplayer_authority()) or player.is_dead or player.hiding.is_hidden():
+		return false
+	var off: Vector3 = player.global_position - global_position
+	var reach: float = attack_range + (VEHICLE_REACH_BONUS if player.is_riding() else 0.0)
+	if off.y > ARMS_UP or off.y < -ARMS_DOWN or Vector2(off.x, off.z).length() > reach:
+		return false
+	return not LightFearZone.blocks(get_tree(), player.global_position) and _has_line_of_sight(player)
 
 
 ## In a cage, on his shoulder, or just slipped off it.

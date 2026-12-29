@@ -26,6 +26,11 @@ const KERB_STEPS: Array[AABB] = [AABB(Vector3(36.05, -0.2, -37.0), Vector3(1.1, 
 ## stall beside it, where the belt lies. They must touch the baked mesh at one end.
 const NARROW_WAYS: Array[Rect2] = [Rect2(39.9, -5.7, 3.6, 0.2)]
 const NARROW_WAY_Y: float = 0.125
+## The two stairs to the gallery of the hangar, foot and head: between their rails (1 m) the bake finds no way, and up there
+## one was out of his reach for good. He fits.
+const GALLERY_STAIRS: Dictionary[Vector3, Vector3] = {
+	Vector3(130.2, 0.1, -17.9): Vector3(130.2, 4.1, -25.8), Vector3(103.8, 0.1, -17.9): Vector3(103.8, 4.1, -25.8),
+}
 ## Where he is out of the world until the story wakes him.
 const REST_AT: Vector3 = Vector3(15.3, 0.05, -66.0)
 const HOUSE_POINTS: Array[String] = ["marker_bedroom_door", "marker_cellar_hatch", "marker_house_main_door"]
@@ -134,14 +139,22 @@ func _bake(farm: Node3D, truck_at: Vector3) -> void:
 	_bake_into_region(NAV_HEIGHT, [])
 	for way: Rect2 in NARROW_WAYS:
 		_add_way(way)
+	for foot: Vector3 in GALLERY_STAIRS:
+		_link("GalleryStairs%d" % foot.x, foot, GALLERY_STAIRS[foot])
 	var gate_at: Vector3 = SteppeKit.marker(farm, GATE_MARK)
-	_garage_way = NavigationLink3D.new()
-	_garage_way.name = "GarageWay"
-	_garage_way.enabled = false
-	_garage_way.start_position = gate_at + Vector3(-GATE_STEP, 0.1, GATE_ASIDE)
-	_garage_way.end_position = gate_at + Vector3(GATE_STEP, 0.1, GATE_ASIDE)
-	add_child(_garage_way)
-	_garage_way.set_navigation_map(farmer_map)
+	_garage_way = _link("GarageWay", gate_at + Vector3(-GATE_STEP, 0.1, GATE_ASIDE), gate_at + Vector3(GATE_STEP, 0.1, GATE_ASIDE), false)
+
+
+## A way of his the bake does not find, straight from here to there and back.
+func _link(called: String, from: Vector3, to: Vector3, is_open: bool = true) -> NavigationLink3D:
+	var link: NavigationLink3D = NavigationLink3D.new()
+	link.name = called
+	link.enabled = is_open
+	link.start_position = from
+	link.end_position = to
+	add_child(link)
+	link.set_navigation_map(farmer_map)
+	return link
 
 
 ## Host: the ways underground are open (`crawls`) or shut again. He knows them from now on and creeps under what is a
