@@ -81,16 +81,16 @@ func is_long(at: Vector3) -> bool:
 
 # ---- the pieces ------------------------------------------------------------------------------------------------
 
-func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: RandomNumberGenerator) -> DreamGround:
-	var ground: DreamGround = DreamGround.lay(build, self, piece, &"mat_fh_floor", &"pit_mat_wood_planks", 2.0)
+func plan_piece(piece: DreamPiece) -> void:
+	DreamGround.plan(piece, self, &"mat_fh_floor", &"pit_mat_wood_planks", 2.0)
+	var row: int = piece.place.y
 	for half: int in 2:
-		var gx: int = piece.x * 2 + half
-		if is_corridor(gx, piece.y):
-			_corridor(build, node, gx, piece.y)
+		var gx: int = piece.place.x * 2 + half
+		if is_corridor(gx, row):
+			piece.then(_corridor.bind(piece.build, piece.node, gx, row))
 		for side: int in [-1, 1]:
-			if is_room(gx, piece.y, side):
-				_room(build, node, gx, piece.y, side, rng)
-	return ground
+			if is_room(gx, row, side):
+				piece.then(_room.bind(piece.build, piece.node, gx, row, side, piece.rng))
 
 
 func _corridor(build: DreamBuilder, node: Node3D, gx: int, row: int) -> void:

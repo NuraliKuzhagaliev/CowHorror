@@ -29,9 +29,9 @@ const CLOUDS: Vector3 = Vector3(0.0, 1.0, 1.0)
 const DUSK_YAW: float = 0.35
 ## The air and the light of the moon under the sky of the nightmare.
 const DREAM_AIR: Dictionary[StringName, Color] = {
-	&"bridge": Color(0.29, 0.10, 0.11), &"house": Color(0.35, 0.14, 0.16), &"field": Color(0.35, 0.14, 0.16), &"tree": Color(0.29, 0.10, 0.11),
+	&"bridge": Color(0.29, 0.10, 0.11), &"house": Color(0.35, 0.14, 0.16), &"field": Color(0.35, 0.14, 0.16), &"tree": Color(0.34, 0.17, 0.15),
 }
-const DREAM_AIR_ENERGY: Dictionary[StringName, float] = {&"bridge": 0.95, &"house": 1.15, &"field": 1.15, &"tree": 1.05}
+const DREAM_AIR_ENERGY: Dictionary[StringName, float] = {&"bridge": 0.95, &"house": 1.15, &"field": 1.8, &"tree": 3.0}
 const DREAM_MOON: Dictionary[StringName, Color] = {&"field": Color(1.0, 0.72, 0.52), &"tree": Color(1.0, 0.3, 0.18)}
 const AMBIENT_ENERGY: Dictionary[StringName, float] = {&"bridge": 0.45, &"house": 0.5, &"field": 0.75, &"tree": 0.8}
 const FLOORS: Dictionary[StringName, StringName] = {&"bridge": &"concrete", &"house": &"wood", &"field": &"grass", &"tree": &"grass"}
@@ -121,23 +121,23 @@ func _people(characters: Array[int]) -> void:
 	friends.blink_wanted.connect(func() -> void: world.go_dark(0.35))
 	add_child(friends)
 	scares = DreamScares.create(world, characters)
-	scares.set_physics_process(false)
 	scares.caught.connect(func() -> void: die(&"shadow"))
 	scares.happened.connect(_on_scare)
 	add_child(scares)
 	way = DreamWay.create(world)
-	way.set_physics_process(false)
 	way.reached.connect(_on_mark)
 	add_child(way)
 	follower = DreamFollower.create(world)
 	follower.caught.connect(func() -> void: die(&"behind"))
 	add_child(follower)
 	_lay_trap()
+	# While the friends walk ahead all is as in reality. Only now that they are in the tree: `ready` switches it on.
+	for asleep: Node in [scares, way, trap]:
+		asleep.set_physics_process(false)
 
 
 func _lay_trap() -> void:
 	trap = DreamTrap.create(world)
-	trap.set_physics_process(false)
 	if trap is DreamTrapRoom:
 		(trap as DreamTrapRoom).watch(way as DreamWayHouse)
 	trap.entered.connect(func() -> void:

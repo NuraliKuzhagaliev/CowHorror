@@ -13,6 +13,9 @@ const RIM_THINGS: Dictionary[StringName, float] = {&"house": 0.42, &"bridge": 0.
 
 ## The distances to the nearest edge at the corners of the grid, row by row; empty when the piece is whole.
 var _edges: PackedFloat32Array = PackedFloat32Array()
+## While it is made: the smallest of them, and the edges of what is not there (two points each).
+var _least: float = DreamHoles.NOTHING_NEAR
+var _rim: Array[PackedVector3Array] = []
 ## A square opening in a piece that is whole otherwise (x, z).
 var _well: Rect2 = Rect2()
 
@@ -28,22 +31,41 @@ static func with_well(well: Rect2) -> DreamGround:
 	return ground
 
 
-## Builds the floor of the piece that stands at `origin`, `pit` being the material of the walls of its holes.
-static func lay(build: DreamBuilder, scenery: DreamScenery, piece: Vector2i, floor_of: StringName, pit: StringName, tile: float) -> DreamGround:
+## The floor of a piece, `pit` being the material of the walls of its holes. Round holes it is a lot of work: in parts.
+static func plan(piece: DreamPiece, scenery: DreamScenery, floor_of: StringName, pit: StringName, tile: float) -> void:
+	const PARTS: int = 4
 	var ground: DreamGround = DreamGround.new()
-	var origin: Vector3 = Vector3(piece.x, 0.0, piece.y) * DreamScenery.PIECE
-	if scenery.holes.is_near(piece):
-		ground._measure(scenery.holes, origin)
-	if ground._edges.is_empty():
-		build.box(Vector3(-HALF, -0.3, -HALF), Vector3(HALF, 0.0, HALF), floor_of, tile)
-		return ground
-	var rim: Array[PackedVector3Array] = ground._cut(build, floor_of, tile)
-	for edge: PackedVector3Array in rim:
-		_wall(build, scenery, origin, edge, pit)
-	build.face(&"dream_dark", Vector3(-HALF, BOTTOM, -HALF), Vector3(HALF, BOTTOM, -HALF), Vector3(HALF, BOTTOM, HALF), Vector3(-HALF, BOTTOM, HALF),
-		Vector3.UP, PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]))
-	_dress_rim(build, scenery, piece, origin, rim)
-	return ground
+	piece.ground = ground
+	var build: DreamBuilder = piece.build
+	var origin: Vector3 = piece.node.position
+	if scenery.holes.is_near(piece.place):
+		for part: int in PARTS:
+			piece.then(func() -> void: ground._measure(scenery.holes, origin, _share(CELLS + 1, part, PARTS)))
+	piece.then(func() -> void:
+		if ground._least > 0.0:
+			ground._edges.clear()
+			build.box(Vector3(-HALF, -0.3, -HALF), Vector3(HALF, 0.0, HALF), floor_of, tile))
+	if not scenery.holes.is_near(piece.place):
+		return
+	for part: int in PARTS:
+		piece.then(func() -> void: ground._cut(build, floor_of, tile, _share(CELLS, part, PARTS)))
+	for part: int in PARTS:
+		piece.then(func() -> void:
+			var edges: Vector2i = _share(ground._rim.size(), part, PARTS)
+			for index: int in range(edges.x, edges.y):
+				_wall(build, scenery, origin, ground._rim[index], pit))
+	piece.then(func() -> void:
+		if not ground._rim.is_empty():
+			build.face(&"dream_dark", Vector3(-HALF, BOTTOM, -HALF), Vector3(HALF, BOTTOM, -HALF), Vector3(HALF, BOTTOM, HALF), Vector3(-HALF, BOTTOM, HALF),
+				Vector3.UP, PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]))
+			_dress_rim(build, scenery, piece.place, origin, ground._rim)
+			ground._rim.clear())
+
+
+## The first and the last (not itself in it) of `count` things that are done in this part of so many.
+static func _share(count: int, part: int, parts: int) -> Vector2i:
+	@warning_ignore("integer_division")
+	return Vector2i(count * part / parts, count * (part + 1) / parts)
 
 
 ## Ground everywhere within `margin` of a place (in the space of the piece).
@@ -64,22 +86,20 @@ func _edge_at(x: float, z: float) -> float:
 	return lerpf(lerpf(_edges[at], _edges[at + 1], along), lerpf(_edges[at + CELLS + 1], _edges[at + CELLS + 2], along), fposmod(v, 1.0))
 
 
-func _measure(holes: DreamHoles, origin: Vector3) -> void:
-	var least: float = DreamHoles.NOTHING_NEAR
-	for row: int in CELLS + 1:
+func _measure(holes: DreamHoles, origin: Vector3, rows: Vector2i) -> void:
+	for row: int in range(rows.x, rows.y):
 		for column: int in CELLS + 1:
 			var gap: float = holes.distance(origin.x - HALF + column * STEP, origin.z - HALF + row * STEP)
 			_edges.append(gap)
-			least = minf(least, gap)
-	if least > 0.0:
-		_edges.clear()
+			_least = minf(_least, gap)
 
 
 ## The ground that is left, and the edges of what is not (two points each).
-func _cut(build: DreamBuilder, floor_of: StringName, tile: float) -> Array[PackedVector3Array]:
+func _cut(build: DreamBuilder, floor_of: StringName, tile: float, rows: Vector2i) -> void:
 	const CORNERS: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]
-	var rim: Array[PackedVector3Array] = []
-	for row: int in CELLS:
+	if _edges.is_empty():
+		return
+	for row: int in range(rows.x, rows.y):
 		for column: int in CELLS:
 			var left: PackedVector3Array = PackedVector3Array()
 			var edge: PackedVector3Array = PackedVector3Array()
@@ -97,8 +117,7 @@ func _cut(build: DreamBuilder, floor_of: StringName, tile: float) -> Array[Packe
 			for index: int in range(1, left.size() - 1):
 				build.ground(floor_of, left[0], left[index], left[index + 1], tile)
 			for index: int in range(0, edge.size() - 1, 2):
-				rim.append(PackedVector3Array([edge[index], edge[index + 1]]))
-	return rim
+				_rim.append(PackedVector3Array([edge[index], edge[index + 1]]))
 
 
 static func _place(corner: Vector2i) -> Vector3:

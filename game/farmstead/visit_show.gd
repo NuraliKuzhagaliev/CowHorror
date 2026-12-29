@@ -16,6 +16,8 @@ const LIGHT_AT_FACE: float = 0.8
 ## His face is this far outside the place, when he listens and when he looks for the eyes in there; listening it is so much
 ## higher than they are.
 const FACE_OUT: Vector2 = Vector2(0.5, 0.22)
+## Before shut doors so much further, or the brim of his hat comes through them.
+const BRIM: float = 0.15
 ## Upright before the doors he and his lantern keep this far off them.
 const STANDS_OUT: float = 1.0
 const LISTENS_ABOVE: float = 0.38
@@ -66,6 +68,14 @@ func is_before_it() -> bool:
 ## He stands before it and hears every breath: he makes no sound of his own but the one that is part of it.
 func is_hushed() -> bool:
 	return is_on() and step != HideVisit.Step.COME and step != HideVisit.Step.LEAVE
+
+
+## Who lies in the hay sees nothing of him above his knees: sure of it he goes down on all fours to look in there, and sets
+## his lantern on the ground.
+func is_down() -> bool:
+	if not is_on() or spot.pose != HideSpot.Pose.LIE:
+		return false
+	return step == HideVisit.Step.OPEN or (step in [HideVisit.Step.OUT, HideVisit.Step.LISTEN] and doubt >= HideVisit.LEANS_FROM)
 
 
 # ---- the host tells --------------------------------------------------------------------------------------------------
@@ -169,7 +179,7 @@ func face_place() -> Vector3:
 	var through: Vector3 = ((gap - eyes) * Vector3(1.0, 0.0, 1.0)).normalized()
 	# Whoever is looked for sees all of it; listening he keeps a little off.
 	var is_sure: bool = doubt >= HideVisit.LEANS_FROM or step == HideVisit.Step.OPEN
-	var off: float = STANDS_OUT if step == HideVisit.Step.STOP or step == HideVisit.Step.LEAVE else (FACE_OUT.y if is_sure else FACE_OUT.x)
+	var off: float = STANDS_OUT if step == HideVisit.Step.STOP or step == HideVisit.Step.LEAVE else (FACE_OUT.y + (BRIM if _is_behind_doors() else 0.0) if is_sure else FACE_OUT.x)
 	var at: Vector3 = gap + through * off
 	return Vector3(at.x, eyes.y + (0.0 if is_sure else LISTENS_ABOVE), at.z)
 

@@ -102,6 +102,50 @@ func test_the_same_seed_makes_the_same_world() -> void:
 		assert_ne(one, _solids(_world(theme, 43)), theme)
 
 
+## Every corner of what is seen of a piece, and its solid things.
+func _corners(piece: Node3D) -> Array:
+	var found: Array = []
+	for node: Node in piece.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (node as MeshInstance3D).mesh
+		for surface: int in mesh.get_surface_count():
+			found.append(mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX])
+	for node: Node in piece.find_children("*", "CollisionShape3D", true, false):
+		found.append((node as CollisionShape3D).position)
+	return found
+
+
+func test_a_far_piece_is_made_over_some_ticks_and_is_the_same_as_one_made_at_once() -> void:
+	for theme: StringName in DreamRules.THEMES:
+		var world: DreamWorld = _world(theme, 42)
+		for at: Vector2i in [Vector2i(5, 4), Vector2i(4, 5), Vector2i(-5, 4)]:
+			var work: DreamPiece = world._begin(at)
+			var ticks: int = 1
+			while not work.work(0):
+				ticks += 1
+				assert_false(work.node.visible, "%s: nobody sees it half made" % theme)
+			assert_gt(ticks, 4, "%s: in small steps" % theme)
+			world._put(work)
+			assert_true(work.node.visible)
+			var slowly: Array = _corners(work.node)
+			world._build(at)
+			assert_false(work.node.visible, "the older one is gone")
+			assert_eq(slowly, _corners(world._pieces[at]), "%s %s" % [theme, at])
+
+
+func test_what_is_half_made_when_the_world_changes_is_left() -> void:
+	var dream: Dream = Dream.create(2, 9, [-1] as Array[int])
+	add_child_autofree(dream)
+	var world: DreamWorld = dream.world
+	await wait_until(func() -> bool: return world._work != null, 3.0)
+	var half_made: Node3D = world._work.node
+	world.renew()
+	assert_null(world._work)
+	assert_true(half_made.is_queued_for_deletion())
+	await wait_until(func() -> bool: return world._stale.is_empty() and world._work == null and world.piece_count() == 49, 10.0)
+	assert_eq(world.piece_count(), 49, "all of it stands")
+	assert_true(world._stale.is_empty())
+
+
 func test_every_material_of_the_worlds_is_in_the_artists_file() -> void:
 	for theme: StringName in DreamRules.THEMES:
 		for number: int in [1, 2]:
@@ -312,6 +356,26 @@ func test_a_runner_dissolves_before_a_calm_sleeper_and_catches_a_woken_one() -> 
 	assert_signal_emitted_with_parameters(dream, "died", [&"shadow"])
 
 
+func test_the_big_lean_obeys_the_camera_shake_but_the_feet_slide_all_the_same() -> void:
+	var before: float = Settings.camera_shake
+	var walker: DreamWalker = DreamWalker.create(Environment.new())
+	add_child_autofree(walker)
+	walker.tilt = Dream.LEAN.y
+	Settings.camera_shake = 0.0
+	walker._process(0.016)
+	assert_lt(walker.camera.global_basis.y.angle_to(Vector3.UP), deg_to_rad(3.0), "whoever gets sick sees nearly nothing of it")
+	var slides: Vector3 = walker._slide()
+	assert_gt(slides.length(), 1.0)
+	Settings.camera_shake = 0.5
+	walker._process(0.016)
+	assert_between(walker.camera.global_basis.y.angle_to(Vector3.UP), Dream.LEAN.y * 0.45, Dream.LEAN.y * 0.6)
+	Settings.camera_shake = 1.0
+	walker._process(0.016)
+	assert_almost_eq(walker.camera.global_basis.y.angle_to(Vector3.UP), Dream.LEAN.y, 0.01)
+	assert_eq(walker._slide(), slides, "whatever the setting")
+	Settings.camera_shake = before
+
+
 func test_the_sky_breaks_faster_when_woken() -> void:
 	var dream: Dream = Dream.create(2, 9, [-1] as Array[int])
 	add_child_autofree(dream)
@@ -376,3 +440,27 @@ func test_the_holes_are_where_the_ground_says() -> void:
 		assert_gt(holes, 20, "%s has holes" % theme)
 		assert_eq(wrong, 0, theme)
 		world.free()
+
+
+func test_nothing_of_the_nightmare_works_while_the_friends_still_walk_ahead() -> void:
+	for theme: int in DreamRules.THEMES.size():
+		var dream: Dream = Dream.create(theme, 9, [-1, 0] as Array[int])
+		add_child(dream)
+		await wait_physics_frames(3)
+		watch_signals(dream.scares)
+		watch_signals(dream.way)
+		# On the brink of the first scare; and long enough for the places of a fork to be found.
+		dream.scares._clock = 1000.0
+		await wait_physics_frames(150)
+		assert_false(dream.is_realized, dream.theme)
+		assert_false(dream.way.is_physics_processing(), "%s: the way" % dream.theme)
+		assert_false(dream.scares.is_physics_processing(), "%s: the scares" % dream.theme)
+		assert_false(dream.trap.is_physics_processing(), "%s: the trap" % dream.theme)
+		assert_signal_not_emitted(dream.scares, "happened", dream.theme)
+		assert_signal_not_emitted(dream.way, "reached", dream.theme)
+		assert_eq(dream.way.find_children("*", "DreamMark", true, false).size(), 0, "%s: marks" % dream.theme)
+		assert_false(dream.way.right_place().is_finite(), dream.theme)
+		assert_eq(dream.scale_of_it.value, 0.0, dream.theme)
+		dream.friends.finish()
+		assert_true(dream.way.is_physics_processing() and dream.scares.is_physics_processing() and dream.trap.is_physics_processing(), "%s: now it does" % dream.theme)
+		dream.free()

@@ -529,7 +529,7 @@ func drop_all(for_good: bool = false) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _request_take_out(path: String) -> void:
-	if not _is_from_owner() or not model.backpack.has(path):
+	if not _is_from_owner() or not model.backpack.has(path) or not _may_ask_again():
 		return
 	if model.copy().take_out(path):
 		_apply_take_out.rpc(path)
@@ -539,7 +539,7 @@ func _request_take_out(path: String) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _request_put_away() -> void:
-	if not _is_from_owner() or model.hand == "":
+	if not _is_from_owner() or model.hand == "" or not _may_ask_again():
 		return
 	if model.copy().put_away():
 		_apply_put_away.rpc()
@@ -763,6 +763,11 @@ func _is_from_host() -> bool:
 
 func _interactor() -> RayCast3D:
 	return player.get_node(^"%Interactor") as RayCast3D
+
+
+## Host: so many requests a second and no more: each is heard and seen by everybody.
+func _may_ask_again() -> bool:
+	return (_interactor() as Interactor).may_ask_again()
 
 
 ## Only the host acts on requests, and only on those of this player.

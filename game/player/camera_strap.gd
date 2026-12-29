@@ -162,7 +162,7 @@ func ask_hand_over() -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _request_raise(up: bool) -> void:
-	if not _is_from_owner():
+	if not _is_from_owner() or up == is_raised or not _may_ask_again():
 		return
 	if not up:
 		host_lower()
@@ -197,7 +197,7 @@ func host_lower() -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _request_hand_over() -> void:
-	if _is_from_owner():
+	if _is_from_owner() and camera() != null and _may_ask_again():
 		host_hand_over()
 
 
@@ -256,6 +256,11 @@ func _others() -> Array[Player]:
 				and other.inventory.strap_item() == null:
 			team.append(other)
 	return team
+
+
+## Host: so many requests a second and no more: each is heard and seen by everybody.
+func _may_ask_again() -> bool:
+	return (player.get_node(^"%Interactor") as Interactor).may_ask_again()
 
 
 func _is_from_owner() -> bool:

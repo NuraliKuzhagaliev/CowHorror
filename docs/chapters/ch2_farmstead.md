@@ -10,7 +10,8 @@ Mark **[D]** = a decision where the script or the map is silent, or where the tw
 
 | File | What |
 |---|---|
-| `levels/farmstead/farmstead.gd` | builds the level on every peer: map, night, slabs under the ground, items, gate, hiding places |
+| `levels/farmstead/farmstead.gd` | builds the level on every peer: map, night, slabs under the ground, items, gate, hiding places (`HIDES`, `MOVED`, `WAYS_OUT`) |
+| `game/farmstead/hide_cover.gd` | what stands or hangs in front of each hiding place: curtains, sacks, crates, bales, thrown-over cloth, each with a gap to look out through |
 | `game/farmstead/farmstead_kit.gd` | places the artist's models, hangs the doors, takes pieces out of the map |
 | `game/farmstead/farmstead_rules.gd` | pure numbers and rules (tests read these) |
 | `game/farmstead/farm_pickup.gd` | the truck: tarp, seven steps, six things to find (`docs/PICKUP_TRUCK.md`) |

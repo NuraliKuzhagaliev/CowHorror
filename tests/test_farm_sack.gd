@@ -41,6 +41,13 @@ func _join(peer: int, character: int) -> void:
 	await wait_physics_frames(2)
 
 
+func _friend(peer: int) -> Player:
+	for player: Player in Graybox.players(get_tree()):
+		if player.get_multiplayer_authority() == peer:
+			return player
+	return null
+
+
 ## Says everything that is to be said, without the seconds of it.
 func _hear_out() -> Array[String]:
 	var team: Array[Player] = Graybox.players(get_tree())
@@ -271,18 +278,92 @@ func test_whoever_could_not_see_him_has_the_moment_on_the_way_out() -> void:
 	_player.set_physics_process(false)
 	_player.is_asleep = true
 	await wait_physics_frames(3)
-	arman._apply_seen(true)
+	await _join(7, 3)
+	arman._be_seen_by(_friend(7), true)
 	await wait_seconds(0.6)
-	assert_true(arman._is_owed)
+	assert_does_not_have(arman.had(), _player.character)
 	assert_false(arman._gaze.is_on(), "nobody stares at a pillar")
 	assert_null(get_tree().get_first_node_in_group(RiversideAmbience.STILL))
+	# The checkpoint is loaded before they are out: as a file has it, and into a level built anew.
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(_story.get_state())) as Dictionary
+	saved["phase"] = float(FarmsteadStory.Phase.KEY)
+	arman.restore(false, null)
+	_story.set_state(saved)
+	assert_does_not_have(arman.had(), _player.character, "it still waits for them")
 	_player.is_asleep = false
 	_player.global_position = arman.global_position + Vector3(0.0, 0.15, -2.5)
 	_look(arman.global_position + Vector3(4.0, 1.5, -2.5))
 	await wait_seconds(1.4)
-	assert_false(arman._is_owed)
+	assert_has(arman.had(), _player.character)
 	assert_true(arman._looks_at_him(_player), "the eyes are drawn to him now")
 	assert_not_null(get_tree().get_first_node_in_group(RiversideAmbience.STILL), "and the night stands still")
+
+
+## Up in the yard when the first one sees him (or not in the game yet): it is before them when they come down. Once.
+func test_whoever_was_far_away_has_the_moment_too_and_only_once() -> void:
+	var arman: ArmanRemains = _level.arman
+	await _join(7, 3)
+	arman._be_seen_by(_friend(7), true)
+	await wait_seconds(0.4)
+	assert_null(get_tree().get_first_node_in_group(RiversideAmbience.STILL), "nothing up there")
+	_player.set_physics_process(false)
+	_player.global_position = arman.global_position + Vector3(0.0, 0.15, -2.5)
+	await wait_seconds(0.6)
+	assert_not_null(get_tree().get_first_node_in_group(RiversideAmbience.STILL), "the night stands still for them")
+	arman._still.free()
+	await wait_seconds(0.6)
+	assert_null(get_tree().get_first_node_in_group(RiversideAmbience.STILL), "once")
+
+
+## They die after it and get up at the point from before it: that point knows by then that they have had it. An older
+## point of the run does not: whoever goes back there by choice has everything before them again.
+func test_the_last_checkpoint_does_not_give_the_moment_again() -> void:
+	var points: CheckpointService = add_child_autofree(CheckpointService.new()) as CheckpointService
+	var path: String = str(_level.get_path_to(_story))
+	points.last = {"world": {path: _story.get_state()}}
+	points.history.add(points.last)
+	var arman: ArmanRemains = _level.arman
+	_player.set_physics_process(false)
+	_player.global_position = arman.global_position + Vector3(0.0, 0.15, -2.5)
+	_look(arman.global_position + Vector3.UP)
+	await wait_until(func() -> bool: return is_instance_valid(arman._still), 5.0)
+	var kept: Dictionary = (points.last["world"] as Dictionary)[path]
+	assert_eq(kept["arman_had"], [_player.character] as Array[int])
+	assert_eq(((points.history.saves[0]["world"] as Dictionary)[path] as Dictionary)["arman_had"], [] as Array[int])
+	arman._still.free()
+	kept = JSON.parse_string(JSON.stringify(kept)) as Dictionary
+	kept["phase"] = float(FarmsteadStory.Phase.KEY)
+	_story.set_state(kept)
+	assert_false(arman.was_seen)
+	_player.global_position = arman.global_position + Vector3(0.0, 0.15, -2.5)
+	_look(arman.global_position + Vector3.UP)
+	await wait_seconds(0.8)
+	assert_true(arman.was_seen, "the story goes on from there")
+	assert_null(get_tree().get_first_node_in_group(RiversideAmbience.STILL), "but it does not stand still twice")
+	SaveData.remove(SaveData.PATH)
+
+
+## The lamp beside him is a broken one: it burns steadily while they look, then flickers as before.
+func test_he_is_never_shown_in_the_dark() -> void:
+	var arman: ArmanRemains = _level.arman
+	var lamp: LampFlicker = null
+	for node: Node in _level.find_children("*", "Light3D", true, false):
+		if node is LampFlicker and (node as LampFlicker).global_position.distance_to(arman.global_position) < 5.0:
+			lamp = node as LampFlicker
+	assert_not_null(lamp, "there is one")
+	if lamp == null:
+		return
+	lamp.on_chance = 0.0
+	await wait_seconds(2.2)
+	assert_eq(lamp.light_energy, 0.0)
+	arman._stand_still(false)
+	var darkest: float = INF
+	for look: int in 25:
+		await wait_seconds(0.1)
+		darkest = minf(darkest, lamp.light_energy)
+	assert_almost_eq(darkest, lamp.full(), 0.001)
+	await wait_seconds(ArmanRemains.STILL_SECONDS)
+	assert_eq(lamp.light_energy, 0.0, "it is broken again")
 
 
 ## In older saves he lay in the cowshed and may have been seen there: in the basement he is new to them.
@@ -299,7 +380,7 @@ func test_the_night_goes_on_after_a_while() -> void:
 	await wait_seconds(0.3)
 	bed.volume_db = RiversideAmbience.BED_DB
 	_player.global_position = _level.arman.global_position + Vector3(0.0, 0.15, -2.0)
-	_level.arman._apply_seen(false)
+	_level.arman._be_seen_by(_player, false)
 	await wait_seconds(1.0)
 	assert_lt(bed.volume_db, -30.0, "within a second")
 	_level.arman._still.free()

@@ -12,6 +12,8 @@ const TURNS_FROM: float = 0.3
 const LOOK_ARC: float = deg_to_rad(60.0)
 const PITCH_ARC: float = deg_to_rad(40.0)
 const BREATH_COST_PER_SECOND: float = 12.0
+## What another peer says of its breath counts no oftener than this (seconds), the last word always.
+const BREATH_EVERY: float = 0.1
 const GASP_RADIUS: float = 6.0
 const REPEAT_CUE: int = 3
 ## A noise cue with no new noise for this long is forgotten: nobody was near enough to use it.
@@ -28,6 +30,9 @@ var blend: float = 0.0
 ## Which place of the spot this player has.
 var slot: int = 0
 var holding_breath: bool = false
+## What the owner said last, and how long until another change is taken from them.
+var _told_breath: bool = false
+var _breath_in: float = 0.0
 ## Host only: some cue makes the spot unsafe (docs/GDD.md section 9.7). Reading is "any cue".
 ## Assigning true is a noise cue (it fades after a quiet period); assigning false clears every cue.
 var has_cue: bool:
@@ -105,6 +110,8 @@ func _exit_tree() -> void:
 func _physics_process(delta: float) -> void:
 	_enter_left = maxf(_enter_left - delta, 0.0)
 	_age_cue(delta)
+	if not player.is_multiplayer_authority():
+		_take_told_breath(delta)
 	if not player.is_multiplayer_authority() or spot == null:
 		return
 	var wants: bool = Input.is_action_pressed(&"hold_breath") and not stamina.is_exhausted and blend >= 1.0
@@ -161,6 +168,7 @@ func finish() -> void:
 		return
 	_is_leaving = true
 	holding_breath = false
+	_told_breath = false
 	var leaving: HideSpot = spot
 	if player.is_multiplayer_authority():
 		_fade(0.0, LEAVE_SECONDS)
@@ -190,6 +198,7 @@ func reset() -> void:
 	blend = 0.0
 	_enter_left = 0.0
 	holding_breath = false
+	_told_breath = false
 	has_cue = false
 	weak_cue = false
 	flashlight.locked_off = false
@@ -214,7 +223,19 @@ func _fade(target: float, seconds: float) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _set_breath(is_on: bool) -> void:
-	holding_breath = is_on
+	_told_breath = is_on
+	if player.is_multiplayer_authority():
+		holding_breath = is_on
+
+
+## Every other peer (the farmer listens on the host's copy): only somebody hidden who has breath left can hold it, whatever
+## their peer says and however often.
+func _take_told_breath(delta: float) -> void:
+	_breath_in = maxf(_breath_in - delta, 0.0)
+	var holds: bool = _told_breath and is_hidden() and not (player.get_node(^"Sync") as PlayerSync).net_exhausted
+	if holds != holding_breath and _breath_in <= 0.0:
+		holding_breath = holds
+		_breath_in = BREATH_EVERY
 
 
 func _on_exhausted() -> void:

@@ -151,7 +151,7 @@ func test_every_item_has_a_model_and_a_name() -> void:
 		assert_not_null(data.model, file)
 		assert_ne(tr(data.name_key), data.name_key, file)
 		count += 1
-	assert_eq(count, 62)
+	assert_eq(count, 61)
 
 
 

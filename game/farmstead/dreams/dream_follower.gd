@@ -280,11 +280,13 @@ func _scream(out: Vector3) -> void:
 	_breath.stop()
 	_world.walker.shake(1.0)
 	_face_light = OmniLight3D.new()
-	_face_light.light_color = Color(1.0, 0.42, 0.3)
-	_face_light.light_energy = 1.3
-	_face_light.omni_range = 3.0
+	# Weak, pale and from the side, with a shadow: dirty bone, and half the skull in the dark. The red is the sky's.
+	_face_light.light_color = Color(0.8, 0.78, 0.72)
+	_face_light.light_energy = 0.5
+	_face_light.omni_range = 2.0
+	_face_light.shadow_enabled = true
 	_face_light.light_cull_mask = DreamBuilder.LAYER
 	_face_light.layers = DreamBuilder.LAYER
 	creature.add_child(_face_light)
-	_face_light.position = Vector3(0.3, 1.75, -1.25)
+	_face_light.position = Vector3(-0.5, 1.7, -1.15)
 	_world.walker.rotation.y = atan2(-out.x, -out.z)

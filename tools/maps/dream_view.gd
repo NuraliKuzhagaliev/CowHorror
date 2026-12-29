@@ -1,8 +1,10 @@
 extends Node
 ## Pictures of one dream from the sleeper's eyes, for judging it: the quiet start with the friends, a fork of the way (from
 ## where one stands, the right mark and a false one from nearer), further off, and all of it again when the place has rotted;
-## then the trap of this dream (with "trap" at the end nothing but it), a black figure with open eyes, his shadow and the end. Drawn small and enlarged, as in the game.
-## godot --path . --resolution 1280x720 res://tools/maps/dream_view.tscn -- THEME(0-3) OUT_PREFIX [SEED]
+## then the trap of this dream (with "trap" at the end nothing but it), a black figure with open eyes, his shadow and the end
+## (with "end" nothing but that). Drawn small, as in the game on the preset LOW. It also prints how bright the lower half of
+## each picture is (its median, 0..255, and the share below 16).
+## godot --path . --resolution 1280x720 res://tools/maps/dream_view.tscn -- THEME(0-3) OUT_PREFIX [SEED] [trap|end]
 
 const FAR_OFF: Array[Vector3] = [Vector3(34.0, 0.0, -46.0), Vector3(-30.0, 0.0, -16.0), Vector3(26.0, 0.0, -44.0), Vector3(34.0, 0.0, -40.0)]
 
@@ -18,6 +20,8 @@ func _ready() -> void:
 	_screen.size = Vector2i(640, 360)
 	_screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_screen.own_world_3d = true
+	Settings.quality = Settings.Quality.LOW
+	_screen.positional_shadow_atlas_size = Settings.shadow_atlas()
 	add_child(_screen)
 	_dream = Dream.create(int(args[0]), int(args[2]) if args.size() > 2 else 11, [-1, 1, 2, 3] as Array[int])
 	_screen.add_child(_dream)
@@ -43,16 +47,14 @@ func _ready() -> void:
 		await _trap()
 		get_tree().quit()
 		return
+	if args.has("end"):
+		_rot_through()
+		await _wait(0.5)
+		await _the_end()
+		get_tree().quit()
+		return
 	await _views("clean")
-	_dream.scale_of_it.known_for = DreamScale.ROT_SECONDS - 1.0
-	_dream.scale_of_it.value = 30.0
-	_dream.sky_broken = 1.0
-	_dream._sky_in = 0.0
-	# The scales stand still from here on.
-	_dream.set_physics_process(false)
-	_dream.world.rot = 1.0
-	for one: DreamWorld.Rotting in _dream.world._rotting:
-		one.show_rot(1.0)
+	_rot_through()
 	await _views("rotten")
 	await _watchers()
 	var since: int = Time.get_ticks_usec()
@@ -62,6 +64,18 @@ func _ready() -> void:
 	print("DREAM_VIEW fps %d pieces %d draws %d" % [Engine.get_frames_per_second(), _dream.world.piece_count(),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 	get_tree().quit()
+
+
+func _rot_through() -> void:
+	_dream.scale_of_it.known_for = DreamScale.ROT_SECONDS - 1.0
+	_dream.scale_of_it.value = 30.0
+	_dream.sky_broken = 1.0
+	_dream._sky_in = 0.0
+	# The scales stand still from here on.
+	_dream.set_physics_process(false)
+	_dream.world.rot = 1.0
+	for one: DreamWorld.Rotting in _dream.world._rotting:
+		one.show_rot(1.0)
 
 
 ## A black one with its eyes open; his shadow, a lamp behind; and he himself.
@@ -86,7 +100,11 @@ func _watchers() -> void:
 	await _wait(1.0)
 	await _shot("w_shadow")
 	lamp.queue_free()
-	_look(here, Vector3.FORWARD, 0.0)
+	await _the_end()
+
+
+func _the_end() -> void:
+	_look(_dream.walker.position, Vector3.FORWARD, 0.0)
 	_dream.follower.come_round()
 	await _wait(DreamFollower.ROUND_IN + DreamFollower.LUNGE_IN + 0.12)
 	await _shot("w_end")
@@ -221,5 +239,15 @@ func _wait(seconds: float) -> void:
 func _shot(shot_name: String) -> void:
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
-	print("%s: at %s, rot %.2f, scale %.0f, %d ms" % [shot_name, _dream.walker.position, _dream.scale_of_it.rot(), _dream.scale_of_it.value, Time.get_ticks_msec()])
-	_screen.get_texture().get_image().save_png("%s%s.png" % [_prefix, shot_name])
+	var picture: Image = _screen.get_texture().get_image()
+	print("%s: at %s, rot %.2f, scale %.0f, %s" % [shot_name, _dream.walker.position, _dream.scale_of_it.rot(), _dream.scale_of_it.value, _brightness(picture)])
+	picture.save_png("%s%s.png" % [_prefix, shot_name])
+
+
+## Of the lower half: there is the ground one walks on.
+static func _brightness(picture: Image) -> String:
+	var ground: Image = picture.get_region(Rect2i(0, picture.get_height() >> 1, picture.get_width(), picture.get_height() >> 1))
+	ground.convert(Image.FORMAT_L8)
+	var values: PackedByteArray = ground.get_data()
+	values.sort()
+	return "median %d, below 16: %d %%" % [values[values.size() >> 1], roundi(100.0 * values.bsearch(16) / values.size())]

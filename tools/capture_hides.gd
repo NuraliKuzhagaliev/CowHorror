@@ -1,13 +1,13 @@
 extends Node3D
 ## Every hiding place of the farm: what whoever hides sees (before, inside: ahead, left, right) and what friends see of
-## them (from the front, from both sides), one row a place, eight rows a sheet. Not shipped.
+## them (from the front, from both sides, from above), two rows a place, three places a sheet, at quality LOW. Not shipped.
 ## godot --path . --resolution 640x360 res://tools/capture_hides.tscn -- OUT_PREFIX hero=0..3 [from=N] [to=N] [Name ...]
 
 const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
-const CELL: Vector2i = Vector2i(320, 180)
-const COLUMNS: int = 8
-const ROWS: int = 8
+const CELL: Vector2i = Vector2i(400, 225)
+const COLUMNS: int = 4
+const PLACES: int = 3
 const FRIEND: int = 2
 
 var _level: Node3D
@@ -32,6 +32,7 @@ func _ready() -> void:
 			to = int(word.get_slice("=", 1))
 		else:
 			names.append(word)
+	Settings.quality = Settings.Quality.LOW
 	_level = LEVEL.instantiate() as Node3D
 	add_child(_level)
 	(_level.get(&"story") as Node).set_physics_process(false)
@@ -56,15 +57,15 @@ func _ready() -> void:
 	spots = spots.slice(from, to)
 	var sheet: Image
 	for index: int in spots.size():
-		var row: int = index % ROWS
+		var row: int = index % PLACES
 		if row == 0:
-			sheet = Image.create_empty(CELL.x * COLUMNS, CELL.y * mini(ROWS, spots.size() - index), false, Image.FORMAT_RGB8)
+			sheet = Image.create_empty(CELL.x * COLUMNS, CELL.y * 2 * mini(PLACES, spots.size() - index), false, Image.FORMAT_RGB8)
 		var shots: Array[Image] = await _look(spots[index], hero)
 		for column: int in shots.size():
-			sheet.blit_rect(shots[column], Rect2i(Vector2i.ZERO, CELL), Vector2i(column, row) * CELL)
+			sheet.blit_rect(shots[column], Rect2i(Vector2i.ZERO, CELL), Vector2i(column % COLUMNS, row * 2 + column / COLUMNS) * CELL)
 		print("ROW %d %s kind %s size %.2v eyes %.2f" % [row, spots[index].name, HideSpot.Kind.keys()[spots[index].kind], spots[index].size, spots[index].eye_height])
-		if row == ROWS - 1 or index == spots.size() - 1:
-			sheet.save_jpg("%s_%d.jpg" % [args[0], from + index / ROWS * ROWS], 0.86)
+		if row == PLACES - 1 or index == spots.size() - 1:
+			sheet.save_jpg("%s_%d.jpg" % [args[0], from + index / PLACES * PLACES], 0.86)
 	get_tree().quit()
 
 

@@ -56,5 +56,11 @@ cutting: `tools/make_cow_voice.py`. Steam asks for AI content to be disclosed.
 The flat tyre and its repair (`sfx/vehicles/tyre_hiss|tape_rip|pump_stroke.wav`): our own, synthesised by
 `tools/make_repair_sounds.py` (2026-12-22); no third-party recordings.
 
-`papers/*.wav` (five rustles) and `map_v23/*.wav` (nine drafts: falling bikes, furniture, corn, gate, item, under the map, water, wire) came with the map artist's
-pack of 2026-12-25. The pack does not say how they were made: ask the artist before a commercial release.
+From the project's artist: `map_v15/*.wav` (nine drafts; the artist's README says they are synthesised by code, see
+docs/reference/artist_v15) and `dream/*.wav` (made by their `make_audio_v25.py`). `map_v23/*.wav` (nine drafts),
+`papers/*.wav` (five rustles) and the camera, phone, radio, flashlight, can and Arman's clips in `sfx/items/` came unchanged with
+the packs of 2026-12-25. Those packs hold scripts that synthesise files of these names (`make_audio.py`, `make_audio_v20.py`),
+but no licence: their rows say `unknown` and the ship gate says BLOCKED until the artist has confirmed them.
+
+Every other sound generated with ElevenLabs (things, steps, the farmer, the corn, Arman's cries) has its row, with the script that
+holds its prompt, in `SOURCES.csv`.

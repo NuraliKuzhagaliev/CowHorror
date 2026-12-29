@@ -26,8 +26,15 @@ const KERB_STEPS: Array[AABB] = [AABB(Vector3(36.05, -0.2, -37.0), Vector3(1.1, 
 ## stall beside it, where the belt lies. They must touch the baked mesh at one end.
 const NARROW_WAYS: Array[Rect2] = [Rect2(39.9, -5.7, 3.6, 0.2)]
 const NARROW_WAY_Y: float = 0.125
+## The stair to the catwalk of the hangar: between its rails the baked mesh breaks off for three steps.
+const CATWALK_STAIR: Array[Vector3] = [Vector3(130.125, 0.75, -18.95), Vector3(130.125, 2.2, -21.4)]
 ## Where he is out of the world until the story wakes him.
 const REST_AT: Vector3 = Vector3(15.3, 0.05, -66.0)
+## Two more places where he fits and the bake finds no way: the west stair to the same catwalk, and the corner behind the
+## hangar's tank. Without them one is out of his reach there for good.
+const TIGHT_WAYS: Dictionary[Vector3, Vector3] = {
+	Vector3(103.8, 0.1, -17.9): Vector3(103.8, 4.1, -25.8), Vector3(123.8, 0.1, -6.6): Vector3(124.4, 0.1, -6.6),
+}
 const HOUSE_POINTS: Array[String] = ["marker_bedroom_door", "marker_cellar_hatch", "marker_house_main_door"]
 ## His rounds on this map: the artist's rows of markers and the zone each belongs to.
 const ROUNDS: Dictionary[String, StringName] = {
@@ -134,14 +141,22 @@ func _bake(farm: Node3D, truck_at: Vector3) -> void:
 	_bake_into_region(NAV_HEIGHT, [])
 	for way: Rect2 in NARROW_WAYS:
 		_add_way(way)
+	_add_link("CatwalkStair", CATWALK_STAIR[0], CATWALK_STAIR[1])
 	var gate_at: Vector3 = SteppeKit.marker(farm, GATE_MARK)
-	_garage_way = NavigationLink3D.new()
-	_garage_way.name = "GarageWay"
+	_garage_way = _add_link("GarageWay", gate_at + Vector3(-GATE_STEP, 0.1, GATE_ASIDE), gate_at + Vector3(GATE_STEP, 0.1, GATE_ASIDE))
 	_garage_way.enabled = false
-	_garage_way.start_position = gate_at + Vector3(-GATE_STEP, 0.1, GATE_ASIDE)
-	_garage_way.end_position = gate_at + Vector3(GATE_STEP, 0.1, GATE_ASIDE)
-	add_child(_garage_way)
-	_garage_way.set_navigation_map(farmer_map)
+	for from: Vector3 in TIGHT_WAYS:
+		_add_link("TightWay%d" % from.x, from, TIGHT_WAYS[from])
+
+
+func _add_link(called: String, from: Vector3, to: Vector3) -> NavigationLink3D:
+	var link: NavigationLink3D = NavigationLink3D.new()
+	link.name = called
+	link.start_position = from
+	link.end_position = to
+	add_child(link)
+	link.set_navigation_map(farmer_map)
+	return link
 
 
 ## Host: the ways underground are open (`crawls`) or shut again. He knows them from now on and creeps under what is a

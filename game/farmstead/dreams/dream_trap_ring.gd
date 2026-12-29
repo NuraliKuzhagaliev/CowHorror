@@ -119,16 +119,14 @@ func _go_out() -> void:
 # ---- the pieces ------------------------------------------------------------------------------------------------
 
 ## The ring in the labyrinth, or one of the endless ones, or the corn and the paths between them.
-static func build_piece(build: DreamBuilder, scenery: DreamScenery, node: Node3D, piece: Vector2i, rng: RandomNumberGenerator) -> DreamGround:
-	var middle: Vector3 = scenery.clearing if scenery.is_swallowed else node.position
-	build.box(Vector3(-8.0, -0.3, -8.0), Vector3(8.0, 0.0, 8.0), &"mat_field_soil", 3.0)
-	DreamTrapCorn.dense(build, node, rng, func(at: Vector3) -> bool:
+static func plan_piece(piece: DreamPiece, scenery: DreamScenery) -> void:
+	var middle: Vector3 = scenery.clearing if scenery.is_swallowed else piece.node.position
+	DreamTrapCorn.dense(piece, func(at: Vector3) -> bool:
 		var off: Vector2 = Vector2(absf(wrapf(at.x - middle.x, -APART / 2.0, APART / 2.0)), absf(wrapf(at.z - middle.z, -APART / 2.0, APART / 2.0)))
 		return off.x < PATH_HALF or off.y < PATH_HALF or off.length() < TRAMPLED)
-	var from: Vector3 = (node.position - middle) / APART
+	var from: Vector3 = (piece.node.position - middle) / APART
 	if from.is_equal_approx(from.round()):
-		scenery.rings[piece] = _ring(build, scenery, node)
-	return DreamGround.whole()
+		piece.then(func() -> void: scenery.rings[piece.place] = _ring(piece.build, scenery, piece.node))
 
 
 static func _ring(build: DreamBuilder, scenery: DreamScenery, node: Node3D) -> Node3D:

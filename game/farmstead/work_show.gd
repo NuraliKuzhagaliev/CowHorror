@@ -115,8 +115,9 @@ func is_winded() -> bool:
 
 # ---- the host tells --------------------------------------------------------------------------------------------------
 
-func tell(which: FarmerDay.Job, seconds: float, parts: int) -> void:
-	_apply_work.rpc(int(which), seconds, 0.0, FarmerDay.lurks(which, parts), strokes)
+## `since`: so many seconds of it he has done before.
+func tell(which: FarmerDay.Job, seconds: float, parts: int, since: float = 0.0) -> void:
+	_apply_work.rpc(int(which), seconds, since, FarmerDay.lurks(which, parts), strokes)
 
 
 func _send_state(peer: int) -> void:

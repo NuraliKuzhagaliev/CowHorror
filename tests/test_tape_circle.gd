@@ -117,6 +117,28 @@ func test_all_there_and_nobody_presses_it_starts_by_itself() -> void:
 	assert_eq(_asked, 1)
 
 
+## Whoever has the camera and never stops leafing, and a friend who steps away and comes back, keep the others no longer
+## than this.
+func test_no_key_and_no_step_aside_keeps_the_team_there_for_ever() -> void:
+	var team: Array[Player] = await _begin(2)
+	_tick(team, 30.0)
+	assert_eq(_asked, 0, "the clock begins when everybody is there")
+	_look(team[1])
+	for second: int in int(TapeCircle.STARTS_AT_LAST) - 2:
+		_press(1, CameraBrowser.Press.DOWN)
+		if second == 40:
+			_circle._asked_at.clear()
+			assert_true(_circle.host_leave(2))
+		elif second == 41:
+			_look(team[1])
+		_tick(team, 1.0)
+	assert_eq(_asked, 0)
+	for second: int in 3:
+		_press(1, CameraBrowser.Press.DOWN)
+		_tick(team, 1.0)
+	assert_gt(_asked, 0, "it starts whatever is pressed")
+
+
 func test_nobody_is_cut_short() -> void:
 	var team: Array[Player] = await _begin(1)
 	_to_the_last()

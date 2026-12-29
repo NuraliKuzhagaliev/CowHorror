@@ -30,25 +30,27 @@ static func crossing_near(at: Vector3) -> Vector3:
 	return Vector3(roundf((at.x - MIDDLE) / EVERY) * EVERY + MIDDLE, 0.0, roundf((at.z - MIDDLE) / EVERY) * EVERY + MIDDLE)
 
 
-func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: RandomNumberGenerator) -> DreamGround:
-	if is_swallowed or is_trap_piece(piece):
-		return DreamTrapRing.build_piece(build, self, node, piece, rng)
-	var ground: DreamGround = DreamGround.lay(build, self, piece, &"mat_field_soil", &"pit_mat_field_soil", 3.0)
+func plan_piece(piece: DreamPiece) -> void:
+	if is_swallowed or is_trap_piece(piece.place):
+		DreamTrapRing.plan_piece(piece, self)
+		return
+	DreamGround.plan(piece, self, &"mat_field_soil", &"pit_mat_field_soil", 3.0)
 	for row: int in 4:
 		for column: int in 4:
-			var gx: int = piece.x * 4 - 2 + column
-			var gz: int = piece.y * 4 - 2 + row
-			if in_intro(gx * CELL + 2.0, gz * CELL + 2.0, 0.5):
-				continue
-			var x: float = gx * CELL - node.position.x
-			var z: float = gz * CELL - node.position.z
-			if is_path(gx, gz):
-				var is_crossing: bool = posmod(gx, PATHS) == 0 and posmod(gz, PATHS) == 0
-				if not is_crossing and has_floor(node, Vector3(x + 2.0, 0.0, z + 2.0), 1.8):
-					_thing(build, Vector3(x + 2.0, 0.0, z + 2.0), rng)
-			else:
-				_corn(build, node, x, z, rng)
-	return ground
+			piece.then(_cell.bind(piece, piece.place.x * 4 - 2 + column, piece.place.y * 4 - 2 + row))
+
+
+func _cell(piece: DreamPiece, gx: int, gz: int) -> void:
+	if in_intro(gx * CELL + 2.0, gz * CELL + 2.0, 0.5):
+		return
+	var x: float = gx * CELL - piece.node.position.x
+	var z: float = gz * CELL - piece.node.position.z
+	if is_path(gx, gz):
+		var is_crossing: bool = posmod(gx, PATHS) == 0 and posmod(gz, PATHS) == 0
+		if not is_crossing and has_floor(piece.node, Vector3(x + 2.0, 0.0, z + 2.0), 1.8):
+			_thing(piece.build, Vector3(x + 2.0, 0.0, z + 2.0), piece.rng)
+	else:
+		_corn(piece.build, piece.node, x, z, piece.rng)
 
 
 static func _thing(build: DreamBuilder, at: Vector3, rng: RandomNumberGenerator) -> void:

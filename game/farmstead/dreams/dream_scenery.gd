@@ -8,6 +8,8 @@ extends RefCounted
 const PIECE: float = 16.0
 const CELL: float = 4.0
 const WALK: float = 1.9
+## How much larger than life Arman's camera stands in a dream (`tripod`).
+const CAMERA_SIZE: float = 1.7
 ## Things stand at least this far from the edge of a hole.
 const FROM_EDGE: float = 1.2
 ## Where the traps of the open worlds stand: in every so many-th piece (z) along a slant of x and y.
@@ -56,8 +58,8 @@ static func create(theme_of: StringName, seed_number: int) -> DreamScenery:
 @abstract func intro_area() -> Rect2
 
 
-## Fills one piece; `node` stands in its middle. Returns its ground.
-@abstract func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: RandomNumberGenerator) -> DreamGround
+## Says what fills one piece, step by step (DreamPiece.then); its node stands in its middle.
+@abstract func plan_piece(piece: DreamPiece) -> void
 
 
 @abstract func build_intro(build: DreamBuilder, node: Node3D, rng: RandomNumberGenerator) -> void
@@ -178,20 +180,19 @@ static func scarecrow(build: DreamBuilder, at: Vector3) -> void:
 
 ## Arman's camera on its tripod, the lens to -Z: a long barrel in front with a ring that glints, the little screen folded out,
 ## the red lamp of recording. Larger than it was: in the dusk one must see which way it looks.
-static func tripod(build: DreamBuilder, at: Vector3) -> void:
+static func tripod(build: DreamBuilder, at: Vector3, size: float = CAMERA_SIZE) -> void:
 	const IRON: StringName = &"mat_metal_rust"
 	const BODY: StringName = &"mat_pickup_body"
-	const SIZE: float = 1.7
 	for leg: int in 3:
 		var way: Vector3 = Vector3(cos(leg * TAU / 3.0 + 0.5), 0.0, sin(leg * TAU / 3.0 + 0.5))
 		build.limb(at + way * 0.46, at + way * 0.04 + Vector3.UP * 1.3, 0.02, 0.024, IRON)
 		build.limb(at + way * 0.28 + Vector3.UP * 0.5, at + Vector3.UP * 0.62, 0.012, 0.012, IRON)
 	var top: Vector3 = at + Vector3.UP * 1.32
 	build.limb(at + Vector3.UP * 0.6, top, 0.02, 0.02, IRON)
-	build.box(top + Vector3(-0.055, 0.0, -0.16) * SIZE, top + Vector3(0.055, 0.13, 0.15) * SIZE, BODY, 1.0, false)
-	build.limb(top + Vector3(0.0, 0.07, -0.15) * SIZE, top + Vector3(0.0, 0.07, -0.3) * SIZE, 0.058 * SIZE, 0.066 * SIZE, &"dream_dark")
-	build.limb(top + Vector3(0.0, 0.07, -0.3) * SIZE, top + Vector3(0.0, 0.07, -0.305) * SIZE, 0.05 * SIZE, 0.001, &"dream_lens")
-	build.box(top + Vector3(-0.23, 0.015, -0.07) * SIZE, top + Vector3(-0.055, 0.12, -0.055) * SIZE, BODY, 1.0, false)
-	build.box(top + Vector3(-0.215, 0.025, -0.054) * SIZE, top + Vector3(-0.07, 0.11, -0.05) * SIZE, &"dream_lens", 1.0, false)
-	build.box(top + Vector3(0.02, 0.13, -0.12) * SIZE, top + Vector3(0.045, 0.148, -0.095) * SIZE, &"dream_recording", 1.0, false)
-	build.box(top + Vector3(-0.012, 0.105, -0.166) * SIZE, top + Vector3(0.012, 0.125, -0.16) * SIZE, &"dream_recording", 1.0, false)
+	build.box(top + Vector3(-0.055, 0.0, -0.16) * size, top + Vector3(0.055, 0.13, 0.15) * size, BODY, 1.0, false)
+	build.limb(top + Vector3(0.0, 0.07, -0.15) * size, top + Vector3(0.0, 0.07, -0.3) * size, 0.058 * size, 0.066 * size, &"dream_dark")
+	build.limb(top + Vector3(0.0, 0.07, -0.3) * size, top + Vector3(0.0, 0.07, -0.305) * size, 0.05 * size, 0.001, &"dream_lens")
+	build.box(top + Vector3(-0.23, 0.015, -0.07) * size, top + Vector3(-0.055, 0.12, -0.055) * size, BODY, 1.0, false)
+	build.box(top + Vector3(-0.215, 0.025, -0.054) * size, top + Vector3(-0.07, 0.11, -0.05) * size, &"dream_lens", 1.0, false)
+	build.box(top + Vector3(0.02, 0.13, -0.12) * size, top + Vector3(0.045, 0.148, -0.095) * size, &"dream_recording", 1.0, false)
+	build.box(top + Vector3(-0.012, 0.105, -0.166) * size, top + Vector3(0.012, 0.125, -0.16) * size, &"dream_recording", 1.0, false)

@@ -11,25 +11,37 @@ func intro_area() -> Rect2:
 	return Rect2(-12.0, -36.0, 24.0, 48.0)
 
 
-func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: RandomNumberGenerator) -> DreamGround:
-	if is_swallowed or is_trap_piece(piece):
-		return DreamTrapCorn.build_piece(build, self, node, rng)
-	var ground: DreamGround = DreamGround.lay(build, self, piece, &"mat_ground_grass_dry", &"pit_mat_field_soil", 3.0)
-	for k: int in 40:
+func plan_piece(piece: DreamPiece) -> void:
+	if is_swallowed or is_trap_piece(piece.place):
+		DreamTrapCorn.plan_piece(piece, self)
+		return
+	DreamGround.plan(piece, self, &"mat_ground_grass_dry", &"pit_mat_field_soil", 3.0)
+	for part: int in 4:
+		piece.then(_grass.bind(piece, 10))
+	if in_intro(piece.node.position.x, piece.node.position.z, 4.0):
+		return
+	piece.then(func() -> void:
+		var trunk: Vector3 = Vector3(piece.rng.randf_range(-3.0, 3.0), 0.0, piece.rng.randf_range(-3.0, 3.0))
+		if posmod(piece.place.x * 3 + piece.place.y * 5, 4) == 0 and has_floor(piece.node, trunk):
+			_that_tree(piece.build, trunk, piece.rng))
+	piece.then(_things.bind(piece))
+
+
+func _grass(piece: DreamPiece, tufts: int) -> void:
+	var rng: RandomNumberGenerator = piece.rng
+	for k: int in tufts:
 		var at: Vector3 = Vector3(rng.randf_range(-7.5, 7.5), -0.03, rng.randf_range(-7.5, 7.5))
-		if not in_intro(node.position.x + at.x, node.position.z + at.z, 0.5) and has_floor(node, at, 0.4):
-			build.tuft(at, rng.randf() * PI, rng.randf_range(0.8, 1.5), rng.randf_range(0.4, 0.9), rng.randi())
-	if in_intro(node.position.x, node.position.z, 4.0):
-		return ground
-	var trunk: Vector3 = Vector3(rng.randf_range(-3.0, 3.0), 0.0, rng.randf_range(-3.0, 3.0))
-	if posmod(piece.x * 3 + piece.y * 5, 4) == 0 and has_floor(node, trunk):
-		_that_tree(build, trunk, rng)
-	_thing(build, node, rng)
+		if not in_intro(piece.node.position.x + at.x, piece.node.position.z + at.z, 0.5) and has_floor(piece.node, at, 0.4):
+			piece.build.tuft(at, rng.randf() * PI, rng.randf_range(0.8, 1.5), rng.randf_range(0.4, 0.9), rng.randi())
+
+
+func _things(piece: DreamPiece) -> void:
+	var rng: RandomNumberGenerator = piece.rng
+	_thing(piece.build, piece.node, rng)
 	for k: int in 3:
 		var at: Vector3 = Vector3(rng.randf_range(-7.0, 7.0), -0.03, rng.randf_range(-7.0, 7.0))
-		if has_floor(node, at, 0.4):
-			build.tuft(at, rng.randf() * PI, rng.randf_range(1.0, 1.6), rng.randf_range(1.1, 1.5), rng.randi())
-	return ground
+		if has_floor(piece.node, at, 0.4):
+			piece.build.tuft(at, rng.randf() * PI, rng.randf_range(1.0, 1.6), rng.randf_range(1.1, 1.5), rng.randi())
 
 
 ## The same tree, branch for branch, wherever it stands.
