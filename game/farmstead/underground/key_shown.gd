@@ -37,6 +37,7 @@ var _hung: bool = false
 var _said: bool = false
 var _sleepers: Array[int] = []
 var _wake_in: float = 0.0
+var _comes_to: Vector3 = Vector3.INF
 var _light: float = 0.0
 
 
@@ -65,6 +66,7 @@ func _send_state(peer: int) -> void:
 ## Host: a checkpoint: nobody sleeps there now, or everybody is taken again.
 func reset() -> void:
 	step = Step.NONE
+	_farmer.has_eyes_for_one = false
 	_sleepers.clear()
 	_apply_step.rpc(Step.NONE, false)
 
@@ -94,6 +96,8 @@ func _physics_process(delta: float) -> void:
 		Step.WAITS:
 			_farmer.check_cage(WAIT_AT, WAITS_FOR)
 		Step.COMES:
+			# Something may have taken him elsewhere just before they woke.
+			_farmer.check_cage(_comes_to, TURNS + 1.0)
 			if _farmer.is_checking():
 				_go_on(Step.LOOKS)
 			elif _clock > COMES_WITHIN:
@@ -113,6 +117,7 @@ func _physics_process(delta: float) -> void:
 
 func _go_on(next: Step) -> void:
 	_clock = 0.0
+	_farmer.has_eyes_for_one = next in [Step.COMES, Step.LOOKS]
 	_apply_step.rpc(next, _hung if next != Step.LOOKS else false)
 
 
@@ -127,7 +132,8 @@ func _on_woke(player: Player) -> void:
 	if not multiplayer.is_server() or step != Step.WAITS or not _cages.has_below(player.get_multiplayer_authority()):
 		return
 	_farmer.drop_errand()
-	_farmer.check_cage(_cages.door_at(_cages.inside[player.get_multiplayer_authority()]) + FarmCarry.BEFORE_DOOR, TURNS + 1.0)
+	_comes_to = _cages.door_at(_cages.inside[player.get_multiplayer_authority()]) + FarmCarry.BEFORE_DOOR
+	_farmer.check_cage(_comes_to, TURNS + 1.0)
 	_go_on(Step.COMES)
 	_said = false
 	_sleepers = _cages.dreams.sleepers().duplicate()

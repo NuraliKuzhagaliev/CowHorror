@@ -162,6 +162,8 @@ var is_gaunt: bool = false
 ## How long something has held him up right before a hiding place.
 var _stand_for: float = 0.0
 var _errand: Vector3 = Vector3.INF
+## Host: he comes to the bars to look at somebody (`KeyShown`): whatever stirs in the other cages, he does not turn to it.
+var has_eyes_for_one: bool = false
 var _errand_left: float = 0.0
 var _errand_limit: float = 0.0
 ## Host: he stands at a hiding place, or is on his way to it. What all of them see of it is `visit_show`.
@@ -604,6 +606,8 @@ func sees_player(offset: Vector3, is_lit: bool, is_running: bool) -> bool:
 ## Right after he has shut a cage nothing from in there brings him back.
 func _on_noise(at: Vector3, radius: float, kind: int, source_peer: int) -> void:
 	if carry != null and carry.startle(at, radius, kind):
+		return
+	if has_eyes_for_one:
 		return
 	if day.is_on:
 		var loud: float = radius
