@@ -47,6 +47,17 @@ func add(beats: Array) -> void:
 	_skip_the_absent()
 
 
+## Somebody has a word in between: these come when the line that is being said is over, then the talk goes on.
+func put_in(beats: Array) -> void:
+	_beats = beats + _beats
+	_skip_the_absent()
+
+
+## Who this player is in a table of beats.
+static func tag_of(player: Player) -> String:
+	return TAGS[player.character]
+
+
 func is_over() -> bool:
 	return _beats.is_empty() and _wait <= 0.0
 

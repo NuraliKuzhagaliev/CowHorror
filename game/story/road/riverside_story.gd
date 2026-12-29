@@ -83,7 +83,12 @@ const AT_DOOR_INDEX: int = 4
 const CASHIER_AT: Vector3 = Vector3(1582.8, 9.19, -99.98)
 const CASHIER_YAW: float = -1.718
 ## The newspaper on the counter (paper_news_02), with the smeared notice about the cow; read from this near.
-const NOTICE_REACH: float = 2.4
+const NOTICE_REACH: float = 2.6
+## So much of its face has to be turned to them (1: straight), and the door waits for them this long at the most: for the
+## others to finish their line, then from the first word of the reading (seconds): it would take the sheet away from their eyes.
+const NOTICE_FACES: float = 0.35
+const NOTICE_WAITS: Vector2 = Vector2(4.5, 2.2)
+const NOTICE_LINE: String = "S3_FLYER"
 ## The toilet room in model coordinates (x and z): the artist's 2.7 x 2.9 m room in the far left corner of the hall.
 const TOILET: Rect2 = Rect2(1570.9, -107.5, 3.0, 3.1)
 ## Back to the bridge, over it on foot, and on down the road to the time skip (model coordinates).
@@ -209,7 +214,13 @@ var collapse: BridgeCollapse:
 		collapse.collapsed.connect(_on_bridge_falls)
 		collapse.way_back_gone.connect(_on_way_back_gone)
 ## The notice on the glass door and the note on the counter; none in a test that has the story alone.
-var notes: ShopNotes
+var notes: ShopNotes:
+	set(value):
+		notes = value
+		if value != null and value.door != null:
+			value.door.stays_shut_for = _door_waits_for
+var _door_waits: float = NOTICE_WAITS.x
+var _is_notice_next: bool = false
 ## The old sign at the fork; none in a test that has the story alone.
 var fork_sign: VillageSign
 ## Draws their eyes round to the bridge when it goes; none in a test that has the story alone.
@@ -858,7 +869,7 @@ func _shopping(team: Array[Player], delta: float) -> void:
 	if not _is_smart_said and shop.ledger.bill() > 0:
 		_is_smart_said = true
 		talk.add(ChapterOneTalks.SMART)
-	_mind_the_notice(team)
+	_mind_the_notice(team, delta)
 	var is_taken: bool = shop.ledger.has_tape()
 	if is_taken and not _is_tape_seen:
 		_is_tape_seen = true
@@ -1082,16 +1093,36 @@ func _go_out() -> void:
 		talk.play(ChapterOneTalks.DOG_FOOD, friend.global_position)
 
 
-## Host: whoever stands before the notice on the glass door reads it aloud, once, whether they press a key or not.
-func _mind_the_notice(team: Array[Player]) -> void:
-	if notes == null or not talk.is_over() or narrator.heard.has("S3_FLYER"):
+## Host: whoever stands before the notice on the glass door reads it aloud, once, whether they press a key or not. They do
+## not wait until the others have said everything: by then the door is open and the sheet out of sight.
+func _mind_the_notice(team: Array[Player], delta: float) -> void:
+	if notes == null:
 		return
-	for player: Player in team:
-		var way: Vector3 = notes.notice.global_position - player.global_position
-		way.y = 0.0
-		if way.length() <= NOTICE_REACH and way.dot(notes.notice.global_basis.z) < 0.0 and (-player.global_basis.z).dot(way.normalized()) >= LOOK_DOT:
-			talk.play(ChapterOneTalks.FLYER, player.global_position, player.get_multiplayer_authority())
-			return
+	if narrator.heard.has(NOTICE_LINE):
+		if _is_notice_next and _door_waits > 0.0:
+			_door_waits = NOTICE_WAITS.y
+		_is_notice_next = false
+		_door_waits -= delta
+		return
+	var readers: Array[Player] = team.filter(_reads_the_notice)
+	if readers.is_empty():
+		return
+	_door_waits -= delta
+	if not _is_notice_next or talk.is_over():
+		_is_notice_next = true
+		talk.put_in([[Conversation.tag_of(readers[0]), NOTICE_LINE]])
+
+
+## Its face is before their eyes, near enough for its big letters.
+func _reads_the_notice(player: Player) -> bool:
+	var way: Vector3 = (notes.notice.global_position - player.global_position) * Vector3(1.0, 0.0, 1.0)
+	return way.length() <= NOTICE_REACH and -way.normalized().dot(notes.notice.global_basis.z.normalized()) >= NOTICE_FACES \
+		and (-player.global_basis.z).dot(way.normalized()) >= LOOK_DOT
+
+
+## Host: the glass door does not swing the sheet away from whoever has just begun to read it. A hand opens it at any time.
+func _door_waits_for(player: Player) -> bool:
+	return phase == Phase.SHOPPING and _door_waits > 0.0 and _reads_the_notice(player)
 
 
 ## Host: the bridge is fenced off until the shop is paid for; whoever goes there first is told why.

@@ -15,6 +15,9 @@ const RUSTLE_REACH: float = 8.0
 const SHEET: Vector2 = Vector2(0.3, 0.4)
 const UNDER_THE_PLATE: Vector3 = Vector3(0.0, -0.71, 0.004)
 const BIGGER: float = 1.25
+## What the hand feels of it reaches this far out before the glass (metres): the leaf of the door is thicker than the sheet,
+## and whoever looks at the paper wants the paper, not the door.
+const BEFORE_THE_GLASS: float = 0.12
 const PAPER: Color = Color(0.66, 0.63, 0.53)
 const TAPE: Color = Color(0.5, 0.44, 0.3)
 const INK: Color = Color(0.13, 0.12, 0.12)
@@ -32,18 +35,20 @@ const NOTE_SCALE: float = 1.35
 
 ## The notice in the world, for whoever looks at it.
 var notice: Node3D
+var door: ShopDoor
 
 
 static func create(station: Node3D, door: ShopDoor) -> ShopNotes:
 	var made: ShopNotes = ShopNotes.new()
 	made.name = "ShopNotes"
+	made.door = door
 	station.add_child(made)
-	made._hang_the_notice(door)
+	made._hang_the_notice()
 	made._lay_the_note(station)
 	return made
 
 
-func _hang_the_notice(door: ShopDoor) -> void:
+func _hang_the_notice() -> void:
 	notice = Node3D.new()
 	notice.name = "Notice"
 	var plate: Node3D = door.plate()
@@ -55,7 +60,7 @@ func _hang_the_notice(door: ShopDoor) -> void:
 		strip.rotation.z = -PI / 4.0 * corner.x * corner.y
 	for line: Array in LINES:
 		FarmThings.written(notice, str(line[0]), Vector3(0.0, float(line[1]), 0.0025), line[2] as Vector2, RED if IN_RED.has(str(line[0])) else INK)
-	_can_be_read(notice, Which.MISSING, Vector3(SHEET.x, SHEET.y, 0.05))
+	_can_be_read(notice, Which.MISSING, Vector3(SHEET.x, SHEET.y, BEFORE_THE_GLASS), Vector3(0.0, 0.0, BEFORE_THE_GLASS * 0.5))
 
 
 func _lay_the_note(station: Node3D) -> void:
@@ -63,10 +68,10 @@ func _lay_the_note(station: Node3D) -> void:
 	note.name = "CashierNote"
 	station.add_child(note)
 	note.transform = Transform3D(Basis(Vector3.BACK, Vector3.RIGHT, Vector3.UP).rotated(Vector3.UP, 0.14).scaled(Vector3.ONE * NOTE_SCALE), ON_COUNTER)
-	_can_be_read(note, Which.CASHIER, Vector3(0.18, 0.18, 0.05))
+	_can_be_read(note, Which.CASHIER, Vector3(0.18, 0.18, 0.05), Vector3(0.0, 0.075, 0.0))
 
 
-func _can_be_read(paper: Node3D, which: Which, size: Vector3) -> void:
+func _can_be_read(paper: Node3D, which: Which, size: Vector3, middle: Vector3) -> void:
 	var body: StaticBody3D = StaticBody3D.new()
 	body.name = "Paper"
 	body.collision_layer = VehicleParts.LAYER
@@ -75,7 +80,7 @@ func _can_be_read(paper: Node3D, which: Which, size: Vector3) -> void:
 	var box: BoxShape3D = BoxShape3D.new()
 	box.size = size
 	shape.shape = box
-	shape.position = Vector3(0.0, 0.0 if which == Which.MISSING else 0.075, 0.0)
+	shape.position = middle
 	body.add_child(shape)
 	paper.add_child(body)
 	var use: Interactable = Graybox.add_interactable(body, "PROMPT_READ")
