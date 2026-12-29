@@ -2,13 +2,15 @@ class_name DreamDirector
 extends Node
 ## Who dreams. Every capture on the farm ends in a dream: the farmer's cages in the barn and the cells of the basement both
 ## call `sleep`. The host keeps the sleepers, gives each a world nobody else is in, gathers what wakes them (voices beside
-## the body, shaking hands, or nobody being left free) and wakes them, or hears that they found the way out themselves; the sleeper's own machine makes the dream (Dream).
+## the body, shaking hands) and wakes them, or hears that they found the way out themselves or died in it; the sleeper's own
+## machine makes the dream (Dream) and keeps its scales (DreamScale).
 ## The body stays where it lies on every machine: there is only one.
 ##
 ## Host: `sleep(peer)`, `set_wake_pressure(peer, 0..1)`, `wake(peer, how)`, `reset()`. Every peer: `is_asleep(peer)`.
 
 signal fell_asleep(player: Player)
-## `how`: "shadow" or "fall" (died in the dream), "shaken", "loud", "alone" (the dream ran out), "found" (the way out of it), "called" (the story).
+## `how`: "shadow", "fall" or "behind" (died in the dream: the heart pounds for a minute), "shaken", "loud", "found" (the way
+## out of it), "over" (it lasted too long), "called" (the story).
 signal woke(player: Player, how: StringName)
 
 const SEND_EVERY: float = 0.2
@@ -20,8 +22,6 @@ const TOUCH_SIZE: Vector3 = Vector3(0.9, 0.7, 2.0)
 
 static var current: DreamDirector
 
-## Whether somebody could come and wake a sleeper (the cages know). Without it: anybody alive and awake.
-var is_anybody_free: Callable = Callable()
 ## The viewer's own dream, or null.
 var dream: Dream
 
@@ -46,7 +46,6 @@ class Sleeper:
 	var least: float = 0.0
 	var voice: float = 0.0
 	var heard: float = 0.0
-	var alone_for: float = 0.0
 	var loud_for: float = 0.0
 	var since_lethal: float = INF
 	var send_in: float = 0.0
@@ -64,6 +63,8 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	# What the dreams are made of is read with the level, not when the first one falls asleep: the host's game would stop.
+	DreamKit.materials()
 	multiplayer.peer_connected.connect(_send_state)
 	multiplayer.peer_disconnected.connect(_on_peer_left)
 
@@ -140,6 +141,8 @@ func wake(peer: int, how: StringName = &"called") -> void:
 	_apply_wake.rpc(peer)
 	var player: Player = _player_of(peer)
 	if player != null:
+		if StressDirector.current != null and DreamRules.leaves_a_pounding_heart(how):
+			StressDirector.current.pound(peer, DreamRules.POUNDING_STRESS, DreamRules.POUNDING_SECONDS)
 		woke.emit(player, how)
 
 
@@ -228,7 +231,7 @@ func _apply_pressure(value: float) -> void:
 		dream.set_pressure(value)
 
 
-## A sleeper died in the dream. Believed only when it could kill a moment ago; otherwise the dream goes on.
+## A sleeper died in the dream. Believed only when it could have killed; otherwise the dream goes on.
 @rpc("any_peer", "call_local", "reliable")
 func _ask_died(reason: StringName) -> void:
 	if not multiplayer.is_server():
@@ -236,7 +239,7 @@ func _ask_died(reason: StringName) -> void:
 	var peer: int = _sender()
 	if not _sleepers.has(peer):
 		return
-	if reason in [&"shadow", &"fall"] and DreamRules.believes_death(_sleepers[peer].since_lethal):
+	if DreamRules.believes_death(reason, _sleepers[peer].since_lethal, _sleepers[peer].asleep_for):
 		wake(peer, reason)
 	elif _is_there(peer):
 		_apply_go_on.rpc_id(peer)
@@ -276,28 +279,24 @@ func _physics_process(delta: float) -> void:
 	if not multiplayer.is_server() or _sleepers.is_empty():
 		return
 	_listen()
-	var alone: bool = not _somebody_free()
 	for peer: int in _sleepers.keys():
 		var player: Player = _player_of(peer)
 		if player == null or player.is_dead or player.carrier != null:
 			wake(peer)
 			continue
-		_tick(peer, _sleepers[peer], alone, delta)
+		_tick(peer, _sleepers[peer], delta)
 
 
-func _tick(peer: int, sleeper: Sleeper, alone: bool, delta: float) -> void:
+func _tick(peer: int, sleeper: Sleeper, delta: float) -> void:
 	sleeper.asleep_for += delta
-	if alone:
-		sleeper.alone_for += delta
 	sleeper.voice = DreamRules.follow_voice(sleeper.voice, sleeper.heard, delta)
 	sleeper.heard = move_toward(sleeper.heard, 0.0, delta / HEARD_LASTS)
-	var risen: float = maxf(DreamRules.rise(sleeper.alone_for), sleeper.least)
 	var shaken: float = _touch_of(sleeper).progress
-	sleeper.pressure = DreamRules.pressure(risen, sleeper.voice, shaken)
+	sleeper.pressure = DreamRules.pressure(sleeper.least, sleeper.voice, shaken)
 	sleeper.since_lethal = 0.0 if DreamRules.is_lethal(sleeper.pressure) else sleeper.since_lethal + delta
 	sleeper.loud_for = sleeper.loud_for + delta if sleeper.voice >= DreamRules.LOUD_FROM else 0.0
-	if DreamRules.must_end(sleeper.alone_for, sleeper.loud_for):
-		wake(peer, &"alone" if sleeper.loud_for < DreamRules.LOUD_SECONDS else &"loud")
+	if DreamRules.must_end(sleeper.asleep_for, sleeper.loud_for):
+		wake(peer, &"over" if sleeper.loud_for < DreamRules.LOUD_SECONDS else &"loud")
 		return
 	sleeper.send_in -= delta
 	if sleeper.send_in <= 0.0:
@@ -317,12 +316,6 @@ func _follow_bodies() -> void:
 ## Whether a message can reach this peer (they may be leaving just now).
 func _is_there(peer: int) -> bool:
 	return peer == multiplayer.get_unique_id() or multiplayer.get_peers().has(peer)
-
-
-func _somebody_free() -> bool:
-	if is_anybody_free.is_valid():
-		return bool(is_anybody_free.call())
-	return Graybox.players(get_tree()).any(func(player: Player) -> bool: return not player.is_asleep)
 
 
 ## The voices of everybody who is awake are followed (players come and go).

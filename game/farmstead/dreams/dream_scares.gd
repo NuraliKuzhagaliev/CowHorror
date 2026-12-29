@@ -1,6 +1,6 @@
 class_name DreamScares
 extends Node3D
-## What frightens in a dream once the sleeper knows it is one: a tall shadow far off that is gone when looked at, a breath
+## What frightens in a dream once the sleeper knows it is one: a black figure far off that is gone when looked at, a breath
 ## behind, a friend who stands with his back turned, the lamps, somebody running up. It kills only while the dream may
 ## (`lethal`); before that the runner dissolves a step away.
 
@@ -11,6 +11,10 @@ signal happened(what: StringName, at: Vector3)
 
 enum Kind { PEEK, BEHIND, FRIEND, RUNNER }
 
+## Out of the corn, from behind a pillar, out of the dark of a room: so fast, and from so near at the side.
+const LEAP_SPEED: float = 10.5
+const LEAP_FROM: float = 4.2
+
 const NOISES: Array[StringName] = [&"whisper", &"steps", &"bell", &"whistle", &"scream", &"slam", &"breath"]
 const FAKE_SPEED: float = 6.5
 ## The first scare comes a little later.
@@ -19,8 +23,12 @@ const BREATHING_SPACE: float = -4.0
 var world: DreamWorld
 var pressure: float = 0.0
 var lethal: bool = false
-## How near the way out is (0..1): the nearer, the more often something happens.
-var tension: float = 0.0
+## How bad the scale of the dream stands (0..1, DreamScale.dread): the worse, the more often something happens.
+var dread: float = 0.0
+## Nothing new comes: the dream is at its end, one way or the other.
+var is_quiet: bool = false
+## How wide the eyes of the black ones are open (0..1): blind until nearly all has rotted.
+var open_eyes: float = 0.0
 var characters: Array[int] = [-1]
 
 var _clock: float = BREATHING_SPACE
@@ -54,7 +62,7 @@ func _physics_process(delta: float) -> void:
 	if world.walker == null:
 		return
 	_clock += delta
-	if _clock >= DreamRules.scare_period(maxf(pressure, tension)):
+	if not is_quiet and _clock >= DreamScale.scare_period(maxf(pressure, dread)):
 		_clock = _rng.randf_range(-3.0, 0.0)
 		scare(_rng.randf())
 	for ghost: Ghost in _ghosts.duplicate():
@@ -105,6 +113,18 @@ func _run(kills: bool) -> void:
 	happened.emit(&"runner", at)
 
 
+## At a false mark something leaps out: from `at`, or (INF) from the side. It dissolves a step away.
+func leap(at: Vector3) -> void:
+	if not at.is_finite():
+		var side: float = 1.0 if _rng.randf() < 0.5 else -1.0
+		at = world.walker.position + world.walker.forward().rotated(Vector3.UP, side * _rng.randf_range(0.75, 1.0)) * LEAP_FROM
+	var ghost: Ghost = _ghost(DreamFigure.shadow(), Kind.RUNNER, at, 3.0)
+	ghost.speed = LEAP_SPEED
+	happened.emit(&"leap", at + Vector3.UP)
+	# No second one on its heels.
+	_clock = minf(_clock, 0.0)
+
+
 ## A place on solid ground before the sleeper with nothing in between, or INF.
 func _spot(near: float, far: float, spread: float) -> Vector3:
 	var here: Vector3 = world.walker.position
@@ -129,6 +149,7 @@ func _ghost(figure: DreamFigure, kind: Kind, at: Vector3, life: float) -> Ghost:
 
 
 func _haunt(ghost: Ghost, delta: float) -> void:
+	ghost.figure.open_eyes(open_eyes)
 	ghost.life -= delta
 	var to: Vector3 = (world.walker.position - ghost.figure.position) * Vector3(1.0, 0.0, 1.0)
 	var gap: float = to.length()

@@ -36,6 +36,10 @@ var failed: bool = false
 var shield_share: float = 0.0
 var shield_left: float = 0.0
 
+## The heart pounds after a death in a dream: for so many seconds more nothing brings it below this.
+var pounding_at: float = 0.0
+var pounding_left: float = 0.0
+
 var _since_fright: float = CALM_DELAY
 
 
@@ -58,7 +62,7 @@ func add(amount: float) -> void:
 		return
 	if amount > 0.0:
 		amount *= 1.0 - shield_share
-	value = clampf(value + amount, 0.0, MAXIMUM)
+	value = clampf(value + amount, minf(pounding_at, value), MAXIMUM)
 	if amount > 0.0:
 		_since_fright = 0.0
 
@@ -75,13 +79,16 @@ func tick(delta: float, pressure: float, ceiling: float = MAXIMUM) -> bool:
 	shield_left = maxf(shield_left - delta, 0.0)
 	if shield_left <= 0.0:
 		shield_share = 0.0
+	pounding_left = maxf(pounding_left - delta, 0.0)
+	if pounding_left <= 0.0:
+		pounding_at = 0.0
 	if pressure > 0.0 and is_finite(pressure) and (value < ceiling or ceiling >= MAXIMUM):
 		value = minf(value + pressure * felt_seconds, ceiling)
 		_since_fright = 0.0
 	else:
 		_since_fright += delta
 		if _since_fright >= (TOP_DELAY if value >= MAXIMUM - 0.001 else CALM_DELAY):
-			value = maxf(value - CALM_PER_SECOND * delta, 0.0)
+			value = maxf(value - CALM_PER_SECOND * delta, minf(pounding_at, value))
 	if value >= MAXIMUM - 0.001:
 		at_top += delta
 	else:
@@ -111,6 +118,19 @@ func is_shielded() -> bool:
 	return shield_share > 0.0 and shield_left > 0.0
 
 
+## The heart starts to pound: at once at least `floor_at`, and not below it for `seconds`.
+func pound(floor_at: float, seconds: float) -> void:
+	if failed or not is_finite(floor_at) or not is_finite(seconds) or seconds <= 0.0:
+		return
+	pounding_at = clampf(floor_at, 0.0, PANIC_FROM)
+	pounding_left = seconds
+	value = maxf(value, pounding_at)
+
+
+func is_pounding() -> bool:
+	return pounding_left > 0.0
+
+
 ## Back to calm (a new life, a checkpoint).
 func reset() -> void:
 	value = 0.0
@@ -118,4 +138,6 @@ func reset() -> void:
 	failed = false
 	shield_share = 0.0
 	shield_left = 0.0
+	pounding_at = 0.0
+	pounding_left = 0.0
 	_since_fright = CALM_DELAY

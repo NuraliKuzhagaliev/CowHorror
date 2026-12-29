@@ -12,11 +12,19 @@ const BESIDE_INTRO: float = 13.0
 ## In so many of a hundred pieces.
 const CHANCE: Dictionary[StringName, int] = {&"house": 46, &"bridge": 34, &"field": 36, &"tree": 40}
 const NOTHING_NEAR: float = 99.0
+const SPARES: float = 14.0
+const BESIDE_TRAP: float = 1.0
+
+## Whether a trap stands in a piece (DreamScenery.is_trap_piece): there the ground is whole, a step further too.
+var is_trap: Callable = Callable()
 
 var _theme: StringName
 var _seed: int
 var _intro: Rect2
 var _made: Dictionary[Vector2i, Array] = {}
+var _traps: Dictionary[Vector2i, PackedVector2Array] = {}
+## Where somebody was put down: whole ground round it (x, z, radius).
+var _spared: PackedVector3Array = PackedVector3Array()
 
 
 class Hole:
@@ -85,7 +93,31 @@ func distance(x: float, z: float) -> float:
 			for hole: Hole in of(here + Vector2i(dx, dz)):
 				if at.distance_to(hole.middle) <= hole.reach * 1.6 + 5.0:
 					best = minf(best, hole.distance(at, _noise(x, z, hole.salt)))
+	if best > SPARES:
+		return best
+	for spot: Vector3 in _spared:
+		best = maxf(best, spot.z - at.distance_to(Vector2(spot.x, spot.y)))
+	for middle: Vector2 in _traps_near(here):
+		var off: Vector2 = (at - middle).abs()
+		best = maxf(best, DreamScenery.PIECE / 2.0 + BESIDE_TRAP - maxf(off.x, off.y))
 	return best
+
+
+## The middles of the traps in a piece and round it.
+func _traps_near(here: Vector2i) -> PackedVector2Array:
+	if not _traps.has(here):
+		var found: PackedVector2Array = PackedVector2Array()
+		for dz: int in range(-1, 2):
+			for dx: int in range(-1, 2):
+				if is_trap.is_valid() and bool(is_trap.call(here + Vector2i(dx, dz))):
+					found.append(Vector2(here + Vector2i(dx, dz)) * DreamScenery.PIECE)
+		_traps[here] = found
+	return _traps[here]
+
+
+## The ground round this place is whole from now on.
+func spare(at: Vector3) -> void:
+	_spared.append(Vector3(at.x, at.z, SPARES))
 
 
 static func _noise(x: float, z: float, salt: float) -> float:
@@ -106,8 +138,9 @@ func _make(piece: Vector2i) -> Array:
 	var kind: float = dice.randf()
 	if _theme == &"house":
 		for count: int in 2 if kind < 0.3 else 1:
-			var room: Vector2 = Vector2(dice.randi_range(-2, 1), dice.randi_range(-2, 1)) * DreamScenery.CELL + Vector2.ONE * DreamScenery.CELL / 2.0
-			made.append(_washout(middle + room, dice, Vector2(0.95, 1.55), Vector2(0.7, 1.4), 0.45))
+			# In the rooms only: the corridor between them stays whole, and so do the thresholds.
+			var room: Vector2 = Vector2(dice.randi_range(-2, 1) * DreamScenery.CELL + 2.0, 4.7 if dice.randf() < 0.5 else -4.7)
+			made.append(_washout(middle + room, dice, Vector2(0.95, 1.45), Vector2(0.8, 1.25), 0.35))
 	elif kind < 0.36:
 		made.append(_washout(middle + _aside(dice, 3.0), dice, Vector2(1.8, 3.9), Vector2(0.55, 1.6), 1.0))
 	elif kind < 0.68:

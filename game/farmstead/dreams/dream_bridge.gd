@@ -1,6 +1,6 @@
 class_name DreamBridge
 extends DreamScenery
-## The endless way under a bridge: pillars, the deck overhead, graffiti, puddles, barrels with fire. Further on the deck
+## The endless way under a bridge: pillars, the deck overhead, graffiti, puddles, cold barrels (one that burns is a mark of the way: DreamMark). Further on the deck
 ## has holes and the ground is torn open.
 
 const DECK: float = 6.5
@@ -16,9 +16,21 @@ func intro_area() -> Rect2:
 	return Rect2(-10.0, -34.0, 20.0, 46.0)
 
 
+## The whole way under a bridge is one long corridor.
+func is_long(_at: Vector3) -> bool:
+	return true
+
+
 func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: RandomNumberGenerator) -> DreamGround:
 	var far: int = maxi(absi(piece.x), absi(piece.y))
-	var ground: DreamGround = DreamGround.lay(build, self, piece, &"mat_ug_mudfloor" if posmod(piece.x + piece.y, 3) != 0 else &"mat_l3_asphalt", &"pit_mat_bridge_old_concrete", 3.0)
+	var floor_of: StringName = &"mat_ug_mudfloor" if posmod(piece.x + piece.y, 3) != 0 else &"mat_l3_asphalt"
+	var ground: DreamGround = DreamGround.whole()
+	var is_trap: bool = is_trap_piece(piece)
+	if is_trap:
+		DreamTrapStairs.build_piece(build, self, node, piece, floor_of)
+		ground = DreamGround.with_well(DreamTrapStairs.OPENING)
+	else:
+		ground = DreamGround.lay(build, self, piece, floor_of, &"pit_mat_bridge_old_concrete", 3.0)
 	if far < GAPS_FROM or roll(piece.x, piece.y, 9) >= 18:
 		build.box(Vector3(-8.0, DECK, -8.0), Vector3(8.0, 7.4, 8.0), CONCRETE, 4.0, false)
 		for z: float in [-4.0, 4.0]:
@@ -31,7 +43,9 @@ func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: Random
 	if in_intro(node.position.x, node.position.z, 6.0):
 		return ground
 	for index: int in rng.randi_range(1, 4):
-		_thing(build, node, Vector3(rng.randf_range(-6.0, 6.0), 0.0, rng.randf_range(-6.0, 6.0)), rng)
+		var at: Vector3 = Vector3(rng.randf_range(-6.0, 6.0), 0.0, rng.randf_range(-6.0, 6.0))
+		if not (is_trap and absf(at.x) < 4.5 and at.z > -6.0):
+			_thing(build, node, at, rng)
 	return ground
 
 
@@ -63,9 +77,11 @@ func _thing(build: DreamBuilder, node: Node3D, at: Vector3, rng: RandomNumberGen
 		var size: Vector3 = Vector3(half, 0.0, 0.15) if rng.randf() < 0.5 else Vector3(0.15, 0.0, half)
 		build.box(at - size, at + size + Vector3.UP * height, &"mat_graffiti_b" if rng.randf() < 0.5 else &"mat_graffiti_a", PAINT_TILE)
 	elif kind < 0.5:
-		build.box(at + Vector3(-0.3, 0.0, -0.3), at + Vector3(0.3, 0.9, 0.3), &"mat_metal_rust", 1.0)
-		build.box(at + Vector3(-0.22, 0.9, -0.22), at + Vector3(0.22, 1.0, 0.22), &"dream_fire", 1.0, false)
-		lamp(node, at + Vector3.UP * 1.4, Color(1.0, 0.5, 0.2), 1.2, 7.0, true)
+		if rng.randf() < 0.6:
+			build.barrel(at)
+			build.wall_off(at + Vector3.UP * 0.44, Vector3(0.5, 0.88, 0.5))
+		else:
+			build.limb(at + Vector3(-0.44, 0.27, 0.0), at + Vector3(0.44, 0.27, 0.1), 0.29, 0.29, &"mat_metal_rust")
 	elif kind < 0.7:
 		build.puddle(at, rng.randf_range(2.0, 4.0), rng.randf_range(1.5, 3.0), &"dream_water", rng)
 	elif kind < 0.82:
@@ -91,11 +107,12 @@ func build_intro(build: DreamBuilder, node: Node3D, rng: RandomNumberGenerator) 
 	for k: int in 5:
 		var at: Vector3 = Vector3((1.0 if k % 2 == 0 else -1.0) * rng.randf_range(5.6, 8.6), 0.0, 7.0 - k * 8.0)
 		build.box(at + Vector3(-0.5, 0.0, -0.3), at + Vector3(0.5, rng.randf_range(0.2, 0.7), 0.3), &"mat_bloody_clothes" if k == 3 else &"mat_metal_rust", 1.0, k != 3)
-	lamp(node, Vector3(0.0, 5.0, 3.0), Color(1.0, 0.55, 0.25), 1.3, 11.0)
-	lamp(node, Vector3(0.0, 5.0, -13.0), Color(1.0, 0.55, 0.25), 1.0, 10.0)
-	lamp(node, Vector3(0.0, 5.0, -27.0), Color(1.0, 0.45, 0.2), 0.5, 8.0)
+	lamp(node, Vector3(0.0, 5.0, 3.0), Color(0.92, 0.98, 0.86), 1.2, 11.0)
+	lamp(node, Vector3(0.0, 5.0, -13.0), Color(0.92, 0.98, 0.86), 0.9, 10.0)
+	lamp(node, Vector3(0.0, 5.0, -27.0), Color(0.92, 0.98, 0.86), 0.5, 8.0)
 	for z: float in [3.0, -13.0, -27.0]:
-		build.box(Vector3(-0.25, 5.25, z - 0.1), Vector3(0.25, 5.35, z + 0.1), &"dream_fire", 1.0, false)
+		build.limb(Vector3(0.0, 5.3, z), Vector3(0.0, DECK, z), 0.01, 0.01, &"lamp_cord")
+		build.tubes(Vector3(0.0, 5.3, z), Vector3.BACK, 1.8, 0 if z > 0.0 else 1, z < -20.0)
 	routes = [
 		DreamRoute.create([Vector3(0.0, 0.0, 2.2), Vector3(0.0, 0.0, -14.0), Vector3(-1.9, 0.0, -21.8)], 0.5, WALK * 1.08)
 			.hidden_behind(Vector3(-3.8, 0.0, -20.0), 1.45),

@@ -55,15 +55,22 @@ func test_a_shout_beside_the_body_wakes_and_a_whisper_far_away_does_not() -> voi
 func test_a_dream_kills_only_from_half_the_pressure() -> void:
 	assert_false(DreamRules.is_lethal(0.49))
 	assert_true(DreamRules.is_lethal(0.5))
-	assert_true(DreamRules.believes_death(1.0))
-	assert_false(DreamRules.believes_death(INF))
+	assert_true(DreamRules.believes_death(&"shadow", 1.0, 5.0))
+	assert_false(DreamRules.believes_death(&"shadow", INF, 5.0))
+	assert_true(DreamRules.believes_death(&"behind", INF, DreamRules.SOONEST_DEATH), "their scale can be down by now")
+	assert_false(DreamRules.believes_death(&"nonsense", 0.0, 100.0))
 
 
-func test_with_nobody_free_a_dream_rises_and_ends_by_itself() -> void:
-	assert_eq(DreamRules.rise(0.0), 0.0)
-	assert_eq(DreamRules.rise(DreamRules.RISE_SECONDS), 1.0)
-	assert_false(DreamRules.must_end(DreamRules.RISE_SECONDS, 0.0))
-	assert_true(DreamRules.must_end(DreamRules.RISE_SECONDS + DreamRules.END_AFTER_TOP, 0.0))
+func test_only_a_death_in_the_dream_leaves_a_pounding_heart() -> void:
+	for how: StringName in DreamRules.DEATHS:
+		assert_true(DreamRules.leaves_a_pounding_heart(how), how)
+	for how: StringName in [&"shaken", &"loud", &"found", &"over", &"called"]:
+		assert_false(DreamRules.leaves_a_pounding_heart(how), how)
+
+
+func test_no_dream_goes_on_for_ever() -> void:
+	assert_false(DreamRules.must_end(DreamRules.LONGEST - 1.0, 0.0))
+	assert_true(DreamRules.must_end(DreamRules.LONGEST, 0.0))
 	assert_true(DreamRules.must_end(0.0, DreamRules.LOUD_SECONDS))
 
 
@@ -181,7 +188,7 @@ func test_a_friend_at_the_body_can_shake_them_awake() -> void:
 	var hold: Interactable = DreamDirector._touch_of(_dreams._sleepers[FRIEND])
 	assert_eq(hold.hold_seconds, DreamRules.SHAKE_SECONDS)
 	hold.progress = 0.7
-	_dreams._tick(FRIEND, _dreams._sleepers[FRIEND], false, 0.016)
+	_dreams._tick(FRIEND, _dreams._sleepers[FRIEND], 0.016)
 	assert_true(DreamRules.is_lethal(_dreams.pressure_of(FRIEND)), "shaking makes the dream deadly")
 	hold.interacted.emit(_me)
 	assert_false(_dreams.is_asleep(FRIEND))
@@ -201,18 +208,34 @@ func test_a_death_is_believed_only_when_the_dream_can_kill() -> void:
 	assert_false(_dreams.is_asleep(1))
 
 
-func test_a_dream_rises_only_while_nobody_is_free() -> void:
-	_friend(FRIEND, Vector3(3.0, 0.1, 0.0))
+func test_who_dies_in_the_dream_wakes_with_a_pounding_heart_and_who_is_shaken_does_not() -> void:
+	var stress: StressDirector = StressDirector.new()
+	stress.name = "DreamTestStress"
+	stress.forced_active = true
+	add_child_autofree(stress)
 	await wait_physics_frames(2)
 	_dreams.sleep(1)
-	_dreams._tick(1, _dreams._sleepers[1], _dreams._somebody_free() == false, 60.0)
-	assert_eq(_dreams.pressure_of(1), 0.0, "a friend is awake")
-	_dreams.sleep(FRIEND)
-	assert_false(_dreams._somebody_free())
-	_dreams._tick(1, _dreams._sleepers[1], true, 75.0)
-	assert_almost_eq(_dreams.pressure_of(1), 0.5, 0.01)
-	_dreams._tick(1, _dreams._sleepers[1], true, 101.0)
-	assert_false(_dreams.is_asleep(1), "it ends without a death too")
+	_dreams.wake(1, &"shaken")
+	assert_lt(stress.value_of(1), 5.0, "only the dark they stand in")
+	await wait_seconds(Dream.EYES_SHUT + 0.2)
+	_dreams.sleep(1)
+	_dreams._sleepers[1].asleep_for = DreamRules.SOONEST_DEATH
+	_dreams._ask_died(&"behind")
+	assert_false(_dreams.is_asleep(1))
+	assert_eq(stress.value_of(1), DreamRules.POUNDING_STRESS)
+	stress.relieve(1, 60.0)
+	assert_eq(stress.value_of(1), DreamRules.POUNDING_STRESS, "no sweet helps")
+	await wait_until(func() -> bool: return stress.own_pounding, 3.0)
+	assert_true(stress.own_pounding, "their own machine shows and beats it")
+
+
+func test_a_dream_that_will_not_end_is_ended() -> void:
+	_dreams.sleep(1)
+	_dreams._tick(1, _dreams._sleepers[1], DreamRules.LONGEST - 1.0)
+	assert_true(_dreams.is_asleep(1))
+	assert_eq(_dreams.pressure_of(1), 0.0, "nobody woke them")
+	_dreams._tick(1, _dreams._sleepers[1], 2.0)
+	assert_false(_dreams.is_asleep(1))
 
 
 func test_a_reset_wakes_everybody_at_once() -> void:
@@ -283,6 +306,7 @@ func test_a_runner_dissolves_before_a_calm_sleeper_and_catches_a_woken_one() -> 
 	assert_eq(dream.scares.ghost_count(), 0)
 	assert_signal_not_emitted(dream, "died")
 	dream.set_pressure(1.0)
+	await wait_physics_frames(2)
 	dream.scares.scare(0.1)
 	await wait_until(func() -> bool: return dream.is_over, 10.0)
 	assert_signal_emitted_with_parameters(dream, "died", [&"shadow"])
@@ -294,11 +318,11 @@ func test_the_sky_breaks_faster_when_woken() -> void:
 	await wait_physics_frames(2)
 	dream.friends.finish()
 	dream._break_sky(DreamRules.SKY_DELAY)
-	dream._break_sky(2.2)
+	dream._break_sky(12.0)
 	assert_almost_eq(dream.sky_broken, 0.1, 0.02)
 	dream.set_pressure(1.0)
-	dream._break_sky(2.2)
-	assert_almost_eq(dream.sky_broken, 0.6, 0.03)
+	dream._break_sky(1.5)
+	assert_almost_eq(dream.sky_broken, 0.61, 0.03)
 
 
 func test_the_noise_comes_with_what_happens_and_ebbs() -> void:
@@ -341,7 +365,9 @@ func test_the_holes_are_where_the_ground_says() -> void:
 				var at: Vector3 = Vector3(x + 0.13, 0.0, z + 0.31)
 				var gap: float = world.scenery.holes.distance(at.x, at.z)
 				holes += int(gap < 0.0)
-				if absf(gap) > 0.6 and world.has_ground(at) != (gap > 0.0):
+				# The wells of the stairs are openings of their own.
+				var is_trap: bool = world.scenery.is_trap_piece(DreamWorld.piece_of(at))
+				if absf(gap) > 0.6 and not is_trap and world.has_ground(at) != (gap > 0.0):
 					wrong += 1
 				if world.is_ground(at, 0.31):
 					wrong += int(not world.has_ground(at))

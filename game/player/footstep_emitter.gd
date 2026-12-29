@@ -24,6 +24,7 @@ const CREAKS: Dictionary[Gait, Vector2] = {
 	Gait.CROUCH: Vector2(StepSurface.CREAK_CROUCHED, -9.0), Gait.WALK: Vector2(StepSurface.CREAK_WALKING, -3.0),
 	Gait.SPRINT: Vector2(StepSurface.CREAK_RUNNING, 1.0),
 }
+const WAKES_WITHIN: float = 0.5
 const LANDING_RADIUS: float = 6.0
 const FALL_RADIUS: float = 8.0
 const FALL_HEIGHT: float = 2.0
@@ -65,6 +66,8 @@ var _was_spent: bool = false
 var _roof_in: float = 0.0
 var _was_open: bool = false
 var _lay: bool = false
+## Seconds since they slept (DreamDirector).
+var _slept_ago: float = INF
 var _roof_query: PhysicsShapeQueryParameters3D
 var _pats: int = 0
 var _breath: BreathNoise = BreathNoise.new()
@@ -168,10 +171,14 @@ func _scrape(extra_db: float) -> void:
 
 ## Thrown on the ground: the body, then the hands that push it up again.
 func _hear_a_fall() -> void:
+	_slept_ago = 0.0 if player.is_asleep else _slept_ago + get_physics_process_delta_time()
 	var lies: bool = player.gait.lies
 	if lies == _lay:
 		return
 	_lay = lies
+	if lies and _slept_ago < WAKES_WITHIN:
+		# They wake on the ground they lay on: nobody has fallen, and nobody comes to look.
+		return
 	var own_db: float = FootstepBank.OWN_DB * 0.5 if player.is_multiplayer_authority() else 0.0
 	var at: Vector3 = player.global_position + Vector3.UP * 0.3
 	if lies:

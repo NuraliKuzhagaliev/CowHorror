@@ -363,3 +363,23 @@ func test_the_tape_is_a_sharp_picture() -> void:
 	var view: ArmanTapeView = ArmanTapeView.new()
 	add_child_autofree(view)
 	assert_true(view.is_in_group(StressFx.SHARP_GROUP), "the haze of fear stays off it")
+
+
+func test_a_pounding_heart_does_not_calm_down_before_its_time() -> void:
+	var meter: StressMeter = StressMeter.new()
+	meter.pound(65.0, 60.0)
+	assert_eq(meter.value, 65.0)
+	meter.add(20.0)
+	meter.add(-80.0)
+	assert_eq(meter.value, 65.0, "a sweet brings it down to there and no further")
+	for second: int in 59:
+		meter.tick(1.0, 0.0)
+	assert_true(meter.is_pounding())
+	assert_eq(meter.value, 65.0)
+	for second: int in 10:
+		meter.tick(1.0, 0.0)
+	assert_false(meter.is_pounding())
+	assert_lt(meter.value, 50.0)
+	meter.pound(65.0, 60.0)
+	meter.reset()
+	assert_false(meter.is_pounding(), "a checkpoint takes it away")

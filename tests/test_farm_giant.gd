@@ -193,11 +193,12 @@ func test_he_carries_you_to_a_cage_and_bolts_it() -> void:
 	assert_null(_player.carrier)
 	assert_true(_player.is_asleep and _player.input_locked, "shut in, they dream")
 	assert_ne(_player.collision_layer, 0)
-	assert_eq(_level.cages._bolts[1].collision_layer, 0, "no way out from inside while a friend is free")
+	assert_eq(_level.cages._bolts[1].seconds, FarmCages.PRY_SLOW_SECONDS, "while a friend is free it is slow work from inside")
 	assert_ne(_level.cages._bolts[0].collision_layer, 0, "the friend can open it")
 	friend.is_dead = true
 	await wait_seconds(FarmCages.LOOK_EVERY + 0.1)
-	assert_ne(_level.cages._bolts[1].collision_layer, 0, "nobody is left: the bolt can be worked loose")
+	assert_ne(_level.cages._bolts[1].collision_layer, 0)
+	assert_eq(_level.cages._bolts[1].seconds, FarmCages.PRY_SECONDS, "nobody is left: the bolt gives sooner")
 
 
 func test_whoever_is_let_out_is_prey_again() -> void:
@@ -502,14 +503,17 @@ func test_the_last_one_alive_gets_out_of_the_cage(dead: int = use_parameters([1,
 	_level.cages.shut_in(1, 0)
 	await wait_seconds(FarmCages.LOOK_EVERY + 0.1)
 	var bolt: RepairPoint = _level.cages._bolts[1]
-	assert_eq(bolt.collision_layer, 0, "friends are free: they open it")
+	assert_ne(bolt.collision_layer, 0)
+	bolt.interactable().progress = 0.4
 	for friend: Player in friends:
-		assert_eq(bolt.collision_layer, 0, "somebody is still free")
+		assert_eq(bolt.interactable().hold_seconds, FarmCages.PRY_SLOW_SECONDS, "somebody is still free")
 		friend.is_dead = true
 		await wait_seconds(FarmCages.LOOK_EVERY + 0.1)
-	assert_ne(bolt.collision_layer, 0, "nobody is left to open it")
-	# Whoever is put in there sleeps, and with nobody left to shake them the dream runs out by itself.
-	_level.cages.dreams._sleepers[1].alone_for = DreamRules.RISE_SECONDS + DreamRules.END_AFTER_TOP - 0.5
+	assert_eq(bolt.interactable().hold_seconds, FarmCages.PRY_SECONDS, "nobody is left to open it")
+	assert_almost_eq(bolt.interactable().progress, 0.4, 0.001, "what was done stays done")
+	bolt.start_over()
+	# Whoever is put in there sleeps, and the dream ends by itself.
+	_level.cages.dreams._sleepers[1].asleep_for = DreamRules.LONGEST - 0.5
 	await wait_until(func() -> bool: return not _level.cages.dreams.is_asleep(1), 5.0)
 	assert_false(_level.cages.dreams.is_asleep(1), "awake again")
 	var camera: Camera3D = _player.get_node(^"%Camera") as Camera3D

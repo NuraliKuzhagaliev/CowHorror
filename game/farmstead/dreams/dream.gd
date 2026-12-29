@@ -2,7 +2,7 @@ class_name Dream
 extends Node3D
 ## One dream, on the sleeper's own machine: the world far below the farm, the sleeper's second body, the sky that breaks,
 ## and the rules of what frightens and what kills. The host says how hard the sleeper is being woken (`set_pressure`) and
-## when the dream ends; the dream says when the sleeper died in it (`died`) or found the way out of it (`found`: DreamGoal).
+## when the dream ends; the dream says when the sleeper died in it (`died`) or walked the way out of it (`found`: DreamWay, DreamScale).
 
 signal died(reason: StringName)
 signal found
@@ -41,12 +41,10 @@ const LEAN_EVERY: float = 9.0
 const LEAN: Vector2 = Vector2(0.32, 0.55)
 const LEAN_HOLDS: float = 2.6
 const LEAN_TEASE: float = 0.1
+## The living eyes open when so much of the place has rotted: in the third minute.
+const EYES_FROM: float = 0.6
 const EYES_OPEN: float = 1.4
 const EYES_SHUT: float = 0.7
-const HINT_SECONDS: float = 7.0
-## Of the height of the picture, which is drawn small and enlarged.
-const HINT_SIZE: float = 0.036
-const HINT_FOOT: float = 0.1
 
 var theme: StringName
 var pressure: float = 0.0
@@ -62,7 +60,10 @@ var walker: DreamWalker
 var friends: DreamFriends
 var scares: DreamScares
 var ears: DreamEars
-var goal: DreamGoal
+var way: DreamWay
+var follower: DreamFollower
+var trap: DreamTrap
+var scale_of_it: DreamScale = DreamScale.new()
 
 var _sky: ShaderMaterial
 var _shell: MeshInstance3D
@@ -76,9 +77,10 @@ var _flash: float = 0.0
 var _known_for: float = 0.0
 ## The last shock: its strength now, how long it still holds, how long it ebbs.
 var _shock: Vector3 = Vector3(0.0, 0.0, 1.0)
-var _goal_in: float = DreamRules.GOAL_AFTER
-var _hint: Label
-var _saying: Tween
+## Seconds until the eyes shut on the way out, and until the one comes that kills (below 0: not yet).
+var _out_in: float = -1.0
+var _horizon: DreamHorizon = DreamHorizon.new()
+var _doom_in: float = -1.0
 
 
 static func create(theme_index: int, seed_value: int, characters: Array[int]) -> Dream:
@@ -108,6 +110,7 @@ func _build(seed_value: int, characters: Array[int]) -> void:
 	add_child(ears)
 	_build_screen()
 	world.fell.connect(_on_fell)
+	world.sound.connect(func(what: StringName, at: Vector3) -> void: ears.play(what, at))
 	_people.call_deferred(characters)
 
 
@@ -122,12 +125,30 @@ func _people(characters: Array[int]) -> void:
 	scares.caught.connect(func() -> void: die(&"shadow"))
 	scares.happened.connect(_on_scare)
 	add_child(scares)
-	goal = DreamGoal.create(world, theme)
-	goal.set_physics_process(false)
-	goal.happened.connect(_on_scare)
-	goal.hint_wanted.connect(say)
-	goal.reached_end.connect(_on_way_out)
-	add_child(goal)
+	way = DreamWay.create(world)
+	way.set_physics_process(false)
+	way.reached.connect(_on_mark)
+	add_child(way)
+	follower = DreamFollower.create(world)
+	follower.caught.connect(func() -> void: die(&"behind"))
+	add_child(follower)
+	_lay_trap()
+
+
+func _lay_trap() -> void:
+	trap = DreamTrap.create(world)
+	trap.set_physics_process(false)
+	if trap is DreamTrapRoom:
+		(trap as DreamTrapRoom).watch(way as DreamWayHouse)
+	trap.entered.connect(func() -> void:
+		way.pause()
+		scares.is_quiet = true)
+	trap.left.connect(func() -> void:
+		way.resume()
+		scares.is_quiet = way.is_over)
+	trap.leapt.connect(func(from: Vector3) -> void: scares.leap(from))
+	trap.blinked.connect(func() -> void: _blink(1.0, 0.0, 0.5))
+	add_child(trap)
 
 
 func _build_sky() -> void:
@@ -174,18 +195,6 @@ func _build_screen() -> void:
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rect.material = _screen
 	layer.add_child(rect)
-	# The HUD is hidden in a dream: what has to be said is said here.
-	_hint = Label.new()
-	_hint.name = "Hint"
-	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE, Control.PRESET_MODE_MINSIZE)
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hint.add_theme_color_override(&"font_outline_color", Color.BLACK)
-	_hint.add_theme_constant_override(&"outline_size", 4)
-	_hint.modulate.a = 0.0
-	layer.add_child(_hint)
 	add_child(layer)
 
 
@@ -199,28 +208,11 @@ func _blink(from: float, to: float, seconds: float) -> void:
 	create_tween().tween_method(func(amount: float) -> void: _screen.set_shader_parameter(&"shut", amount), from, to, seconds)
 
 
-## A line of help at the foot of the picture, for a while.
-func say(key: String) -> void:
-	var height: float = get_viewport().get_visible_rect().size.y
-	_hint.add_theme_font_size_override(&"font_size", maxi(roundi(height * HINT_SIZE), 11))
-	_hint.offset_bottom = -height * HINT_FOOT
-	_hint.text = tr(key)
-	if _saying != null:
-		_saying.kill()
-	_saying = create_tween()
-	_saying.tween_property(_hint, "modulate:a", 1.0, 0.6)
-	_saying.tween_interval(HINT_SECONDS)
-	_saying.tween_property(_hint, "modulate:a", 0.0, 1.2)
-
-
 func set_pressure(value: float) -> void:
 	if value > pressure + 0.04:
 		walker.shake((value - pressure) * 1.5)
 	pressure = clampf(value, 0.0, 1.0)
 	world.pressure = pressure
-	if scares != null:
-		scares.pressure = pressure
-		scares.lethal = DreamRules.is_lethal(pressure)
 	# Shaken in earnest nobody goes on dreaming of a walk with friends.
 	if pressure > 0.25 and friends != null and not is_realized:
 		friends.finish()
@@ -231,6 +223,10 @@ func _on_realized() -> void:
 	walker.slow = false
 	_sky_in = DreamRules.SKY_DELAY
 	scares.set_physics_process(true)
+	way.set_physics_process(true)
+	way.begin()
+	follower.come()
+	trap.set_physics_process(true)
 
 
 func _process(delta: float) -> void:
@@ -245,9 +241,9 @@ func _process(delta: float) -> void:
 
 func _break_sky(delta: float) -> void:
 	if _sky_in > 0.0:
-		_sky_in -= delta * (1.0 + 3.0 * pressure)
+		_sky_in -= delta * (1.0 + DreamRules.SKY_DELAY_WOKEN * pressure)
 	else:
-		sky_broken = minf(sky_broken + delta * (1.0 + 4.0 * pressure) / DreamRules.SKY_SECONDS, 1.0)
+		sky_broken = minf(sky_broken + delta * (1.0 + DreamRules.SKY_WOKEN * pressure) / DreamRules.SKY_SECONDS, 1.0)
 
 
 ## What happens tears at the sky: suddenly, and then it ebbs.
@@ -289,8 +285,10 @@ func _paint_sky() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if goal != null and not is_over:
-		_call_on(delta)
+	if is_realized and not is_over:
+		_weigh(delta)
+	_horizon.advance(delta, world.scenery.is_long(walker.position), world.rot, Settings.camera_shake)
+	walker.roll = _horizon.angle
 	if pressure < LEAN_FROM or is_over or not is_realized:
 		return
 	_lean_in -= delta
@@ -299,26 +297,51 @@ func _physics_process(delta: float) -> void:
 		lean(randf_range(LEAN.x, LEAN.y), 2.0)
 
 
-## The way out calls from the first moments on; its rules count once one knows that it is a dream.
-func _call_on(delta: float) -> void:
-	if _goal_in > 0.0:
-		_goal_in -= delta
-		if _goal_in <= 0.0:
-			goal.set_physics_process(true)
-			goal.begin()
-	goal.is_armed = is_realized
-	# Who is already on the way needs no friends to follow.
-	if goal.index > 0 and not is_realized:
-		friends.finish()
-	scares.tension = DreamRules.GOAL_TENSION * goal.index / (DreamRules.GOAL_MARKS - 1)
+## The scale one tick later, and what comes of it.
+func _weigh(delta: float) -> void:
+	scale_of_it.advance(delta)
+	var dread: float = scale_of_it.dread()
+	ears.dread = dread
+	follower.dread = dread
+	follower.hush = ears.hushed()
+	scares.open_eyes = smoothstep(EYES_FROM, 1.0, world.rot)
+	scares.pressure = pressure
+	scares.dread = dread
+	scares.lethal = is_deadly()
+	world.rot = scale_of_it.rot()
+	if _out_in > 0.0:
+		_out_in -= delta
+		if _out_in <= 0.0:
+			fade_out()
+			found.emit()
+	elif scale_of_it.is_doomed():
+		_come_to_an_end(delta)
 
 
-## Out: the eyes shut, and the host is told.
-func _on_way_out() -> void:
-	if is_over:
+## Down at -100: nothing any more for a moment, then the one who was behind them all the time comes round.
+func _come_to_an_end(delta: float) -> void:
+	if _doom_in < 0.0:
+		_doom_in = randf_range(DreamRules.DOOM_AFTER.x, DreamRules.DOOM_AFTER.y)
+		way.is_over = true
+		scares.is_quiet = true
+	_doom_in -= delta
+	if _doom_in <= 0.0:
+		_doom_in = DreamRules.DOOM_AFTER.y
+		follower.come_round()
+
+
+func _on_mark(is_right: bool, from: Vector3) -> void:
+	if not is_right:
+		scale_of_it.fall_for_it()
+		scares.leap(from)
 		return
-	fade_out()
-	found.emit()
+	scale_of_it.reach(way.gain())
+	ears.hush(walker.position)
+	if scale_of_it.is_out():
+		# The last mark is the way out.
+		way.is_over = true
+		scares.is_quiet = true
+		_out_in = DreamRules.OUT_AFTER
 
 
 ## The world leans over about the sleeper and comes back.
@@ -341,12 +364,18 @@ func _on_scare(what: StringName, at: Vector3) -> void:
 		&"lean":
 			lean(LEAN_TEASE, 1.0)
 		&"jump":
+			scale_of_it.be_scared()
 			walker.shake(1.0)
 			_flash = 0.6
 
 
+## It kills now: they are being woken hard, or the scale is down at its end.
+func is_deadly() -> bool:
+	return DreamRules.is_lethal(pressure) or scale_of_it.is_doomed()
+
+
 func _on_fell() -> void:
-	if DreamRules.is_lethal(pressure):
+	if is_deadly():
 		die(&"fall")
 		return
 	world.return_to_safe()
@@ -355,7 +384,7 @@ func _on_fell() -> void:
 
 ## The sleeper dies in the dream: the picture goes black and the host is told. Believed only while the dream may kill.
 func die(reason: StringName) -> void:
-	if is_over or not DreamRules.is_lethal(pressure):
+	if is_over or not is_deadly():
 		return
 	fade_out()
 	ears.play(&"death", walker.position + walker.forward())
@@ -369,6 +398,8 @@ func fade_out() -> void:
 	walker.frozen = true
 	if scares != null:
 		scares.set_physics_process(false)
+	if ears != null:
+		ears.dread = -1.0
 	_blink(0.0, 1.0, EYES_SHUT)
 
 
@@ -377,8 +408,9 @@ func go_on() -> void:
 	is_over = false
 	walker.frozen = false
 	world.return_to_safe()
-	if goal != null and goal.is_over:
-		goal.go_on()
+	follower.go_back()
+	if scale_of_it.is_out():
+		_out_in = DreamRules.DOOM_AFTER.y
 	if scares != null and is_realized:
 		scares.set_physics_process(true)
 	_blink(1.0, 0.0, EYES_SHUT)

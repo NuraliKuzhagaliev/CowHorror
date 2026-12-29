@@ -29,6 +29,9 @@ const BEAT_SLOW: float = 70.0
 const BEAT_FAST: float = 150.0
 ## How fast the shown value follows the host's (per second), so that 10 updates a second do not step.
 const FOLLOW: float = 4.0
+## A heart that pounds after a death in a dream: how hard the edges of the picture throb (0..1) and how loud it is at least.
+const POUNDING_THROB: float = 0.55
+const POUNDING_DB: float = -9.0
 ## The HUD bar: size in pixels and the colours from calm to panic.
 const BAR_SIZE: Vector2 = Vector2(150.0, 5.0)
 ## The bar's frame, and its colour while a snack shields the player (a cool blue, thicker, the caption blue too).
@@ -56,6 +59,7 @@ var _beat_phase: float = 0.0
 var _beat_played: bool = false
 var _clear_for: float = 0.0
 var _dimness: float = 1.0
+var _pounding: float = 0.0
 
 
 func _ready() -> void:
@@ -135,6 +139,7 @@ func _process(delta: float) -> void:
 	var beat: float = beat_of(shown)
 	_beat_phase = fmod(_beat_phase + delta * beat / 60.0, 1.0)
 	var throb: float = _throb(_beat_phase)
+	_pounding = move_toward(_pounding, 1.0 if director != null and director.own_active and director.own_pounding else 0.0, delta)
 	_update_screen(throb)
 	_update_camera(player)
 	_update_bar(director != null and director.own_active and player != null and not player.is_dead, throb, director != null and director.own_shielded)
@@ -165,7 +170,7 @@ func _update_screen(throb: float) -> void:
 		return
 	_material.set_shader_parameter(&"haze", haze)
 	_material.set_shader_parameter(&"double_vision", panic * _dimness * (0.6 + 0.4 * sin(_clock * 0.6)))
-	_material.set_shader_parameter(&"pulse", panic * throb)
+	_material.set_shader_parameter(&"pulse", maxf(panic, POUNDING_THROB * _pounding) * throb)
 	_material.set_shader_parameter(&"clock", _clock)
 
 
@@ -286,6 +291,7 @@ func _update_heart(throb: float) -> void:
 	if throb > 0.6 and not _beat_played:
 		_beat_played = true
 		_heart.volume_db = lerpf(-26.0, -6.0, clampf((shown - 40.0) / 60.0, 0.0, 1.0))
+		_heart.volume_db = maxf(_heart.volume_db, lerpf(-26.0, POUNDING_DB, _pounding))
 		_heart.play()
 	elif throb < 0.2:
 		_beat_played = false

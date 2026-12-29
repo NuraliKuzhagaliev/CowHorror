@@ -18,31 +18,54 @@ const NOISES: Dictionary[StringName, String] = {
 	&"breath": "res://assets/audio/sfx/farmer/breath_calm.ogg", &"behind": "res://assets/audio/sfx/farmer/breath_run.ogg",
 	&"runner": "res://assets/audio/sfx/farmer/sniff.ogg", &"jump": "res://assets/audio/sfx/farmer/roar_2.ogg",
 	&"dark": "res://assets/audio/map_v15/lamp_pop.wav", &"flash": "res://assets/audio/sfx/radio/static_burst.wav",
-	&"death": "res://assets/audio/sfx/farmer/roar_1.ogg", &"fire": "res://assets/audio/sfx/radio/crackle.wav",
-	&"door": "res://assets/audio/sfx/lib/door_creak_open.ogg", &"goal_bell": "res://assets/audio/sfx/ai/cow_bell_1.ogg",
-	&"beep": "res://assets/audio/map_v15/camera_beep_stop.wav", &"corn": "res://assets/audio/sfx/ai/corn_stalker_1.ogg",
+	&"death": "res://assets/audio/sfx/farmer/roar_1.ogg", &"door": "res://assets/audio/dream/dream_door_open.wav",
+	&"door_locked": "res://assets/audio/dream/dream_door_locked.wav", &"leap": "res://assets/audio/dream/dream_rush.wav",
+	&"hush": "res://assets/audio/dream/dream_hush.wav", &"abyss": "res://assets/audio/dream/dream_abyss.wav",
+	&"crack": "res://assets/audio/dream/dream_crack_2.wav", &"corn": "res://assets/audio/dream/crop_rush.wav",
 }
 const LEVELS: Dictionary[StringName, float] = {
 	&"whisper": -6.0, &"steps": -2.0, &"bell": -6.0, &"whistle": -10.0, &"scream": -6.0, &"slam": 0.0, &"breath": 0.0,
 	&"behind": 2.0, &"runner": -4.0, &"jump": 0.0, &"dark": -6.0, &"flash": -8.0, &"death": 2.0,
-	&"fire": 4.0, &"door": 0.0, &"goal_bell": 2.0, &"beep": 0.0, &"corn": 2.0,
+	&"door": -5.0, &"door_locked": -4.0, &"leap": 1.0, &"hush": -9.0, &"abyss": -8.0, &"crack": 4.0,
+	&"corn": 0.0,
 }
 const BEDS: Dictionary[StringName, String] = {
 	&"bridge": "res://assets/audio/sfx/ai/lamp_buzz_loop.ogg", &"house": "res://assets/audio/sfx/ai/lamp_buzz_loop.ogg",
 	&"field": "res://assets/audio/sfx/ai/amb_night_field.ogg", &"tree": "res://assets/audio/sfx/ai/amb_wind_gusts.ogg",
 }
 const BED_DB: Dictionary[StringName, float] = {&"bridge": -26.0, &"house": -22.0, &"field": -12.0, &"tree": -10.0}
+## After a right mark everything falls silent for so long, down by so much, and the heart beats slower.
+const HUSH_SECONDS: float = 2.4
+const HUSH_DB: float = -30.0
+const HUSH_RATE: float = 1.6
+## Beats a minute and loudness of one's own heart: hushed, at nought, at -100 of the scale.
+const HEART_HUSHED: float = 44.0
+const HEART: Vector2 = Vector2(66.0, 138.0)
+const HEART_DB: Vector2 = Vector2(-22.0, -8.0)
 const STATIC: String = "res://assets/audio/sfx/radio/crackle.wav"
 
 ## Peer -> the player that says their voice into the dream.
 var _voices: Dictionary[int, AudioStreamPlayer] = {}
 var _static: AudioStreamPlayer
+var _bed: AudioStreamPlayer
+var _bed_db: float = 0.0
+var _heart: AudioStreamPlayer
+## How bad the scale stands (0..1), below 0 before one knows that it is a dream: then no heart is heard.
+var dread: float = -1.0
+var _hush_for: float = 0.0
+var _hush: float = 0.0
+var _beat: float = 0.0
 
 
 static func create(theme: StringName) -> DreamEars:
 	var ears: DreamEars = DreamEars.new()
 	ears.name = "Ears"
-	ears._loop(BEDS[theme], BED_DB[theme])
+	ears._bed_db = BED_DB[theme]
+	ears._bed = ears._loop(BEDS[theme], BED_DB[theme])
+	ears._heart = AudioStreamPlayer.new()
+	ears._heart.stream = StressFx.heartbeat_sound()
+	ears._heart.bus = AudioMix.SFX
+	ears.add_child(ears._heart)
 	ears._static = ears._loop(STATIC, -80.0)
 	return ears
 
@@ -52,8 +75,29 @@ func _enter_tree() -> void:
 
 
 ## Each frame anew: the settings menu sets the buses again when it closes.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_mute_the_farm(true)
+	_hush_for = maxf(_hush_for - delta, 0.0)
+	_hush = move_toward(_hush, 1.0 if _hush_for > 0.0 else 0.0, delta * HUSH_RATE)
+	_bed.volume_db = _bed_db + HUSH_DB * _hush
+	if dread < 0.0:
+		return
+	_beat += delta * lerpf(lerpf(HEART.x, HEART.y, dread), HEART_HUSHED, _hush) / 60.0
+	if _beat >= 1.0:
+		_beat = 0.0
+		_heart.volume_db = lerpf(HEART_DB.x, HEART_DB.y, dread)
+		_heart.play()
+
+
+## How silent it is because of a right mark (0..1).
+func hushed() -> float:
+	return _hush
+
+
+## A right mark was reached: that is all that tells it.
+func hush(at: Vector3) -> void:
+	_hush_for = HUSH_SECONDS
+	play(&"hush", at)
 
 
 func _exit_tree() -> void:

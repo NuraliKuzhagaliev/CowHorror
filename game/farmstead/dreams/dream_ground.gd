@@ -13,10 +13,19 @@ const RIM_THINGS: Dictionary[StringName, float] = {&"house": 0.42, &"bridge": 0.
 
 ## The distances to the nearest edge at the corners of the grid, row by row; empty when the piece is whole.
 var _edges: PackedFloat32Array = PackedFloat32Array()
+## A square opening in a piece that is whole otherwise (x, z).
+var _well: Rect2 = Rect2()
 
 
 static func whole() -> DreamGround:
 	return DreamGround.new()
+
+
+## Whole but for a square opening.
+static func with_well(well: Rect2) -> DreamGround:
+	var ground: DreamGround = DreamGround.new()
+	ground._well = well
+	return ground
 
 
 ## Builds the floor of the piece that stands at `origin`, `pit` being the material of the walls of its holes.
@@ -40,7 +49,7 @@ static func lay(build: DreamBuilder, scenery: DreamScenery, piece: Vector2i, flo
 ## Ground everywhere within `margin` of a place (in the space of the piece).
 func is_solid(x: float, z: float, margin: float) -> bool:
 	if _edges.is_empty():
-		return true
+		return not _well.has_area() or not _well.grow(margin).has_point(Vector2(x, z))
 	return (
 		_edge_at(x + margin, z + margin) > 0.0 and _edge_at(x - margin, z + margin) > 0.0
 		and _edge_at(x + margin, z - margin) > 0.0 and _edge_at(x - margin, z - margin) > 0.0 and _edge_at(x, z) > 0.0

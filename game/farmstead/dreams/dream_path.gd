@@ -2,6 +2,7 @@ class_name DreamPath
 extends RefCounted
 ## Finds a place some metres away that the sleeper can walk to, and the way there: from their feet it feels its way over
 ## the ground of the dream towards a heading, a little each tick. Whatever is found has been walked, so it can be reached.
+## With `to` it looks whether one certain place can be walked to (`is_there`).
 
 ## The usual grid, and the fine one that finds a doorway of 0.95 m.
 const CELL: float = 0.4
@@ -19,7 +20,7 @@ const ROOM: int = 2
 ## What a metre of way costs against a metre in the wanted direction.
 const DETOUR: float = 0.6
 ## So much further than asked it looks for a place with room, and no further: from too far off nothing calls
-## (DreamGoal.TOO_FAR), and its place would be looked for again and again.
+## (DreamWay.TOO_FAR), and its place would be looked for again and again.
 const FURTHER: float = 8.0
 ## A straight line is looked over for holes at such steps (metres).
 const LOOK: float = 0.35
@@ -27,6 +28,8 @@ const LOOK: float = 0.35
 const WEDGED: int = 60
 
 var is_done: bool = false
+## The certain place was reached.
+var is_there: bool = false
 
 var _world: DreamWorld
 var _from: Vector3
@@ -39,6 +42,7 @@ var _steps: Dictionary[Vector2i, int] = {}
 var _open: PackedVector3Array = PackedVector3Array()
 var _query: PhysicsShapeQueryParameters3D
 var _end: Vector2i = Vector2i.ZERO
+var _target: Vector3 = Vector3.INF
 
 
 ## From these feet to a place `metres` away as the crow flies, rather towards `heading`; `slim`: a thinner body, for feet
@@ -59,6 +63,14 @@ static func create(world: DreamWorld, from: Vector3, heading: Vector3, metres: f
 	path._came[Vector2i.ZERO] = Vector2i.ZERO
 	path._steps[Vector2i.ZERO] = 0
 	path._open.append(Vector3.ZERO)
+	return path
+
+
+## From these feet to that place: the way there, or none (`is_there` stays false).
+static func to(world: DreamWorld, from: Vector3, target: Vector3, cell: float = CELL) -> DreamPath:
+	var there: Vector3 = (target - from) * Vector3(1.0, 0.0, 1.0)
+	var path: DreamPath = create(world, from, there.normalized(), there.length(), cell)
+	path._target = path._from + there
 	return path
 
 
@@ -89,7 +101,13 @@ func leads_somewhere() -> bool:
 
 func _look_round(cell: Vector2i, space: PhysicsDirectSpaceState3D) -> void:
 	var off: float = Vector2(cell).length() * _cell
-	if off >= _metres and _has_room(cell, space):
+	if _target.is_finite():
+		if _place(cell).distance_to(_target) < _cell:
+			_end = cell
+			is_there = true
+			is_done = true
+			return
+	elif off >= _metres and _has_room(cell, space):
 		_end = cell
 		is_done = true
 		return
@@ -102,6 +120,8 @@ func _look_round(cell: Vector2i, space: PhysicsDirectSpaceState3D) -> void:
 		_came[to] = cell
 		_steps[to] = _steps[cell] + 1
 		var onward: float = Vector3(to.x, 0.0, to.y).dot(_heading) * _cell
+		if _target.is_finite():
+			onward = -2.0 * _place(to).distance_to(_target)
 		var entry: Vector3 = Vector3(onward - DETOUR * _steps[to] * _cell, to.x, to.y)
 		_open.insert(_open.bsearch(entry), entry)
 
