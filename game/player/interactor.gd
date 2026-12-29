@@ -59,7 +59,7 @@ var _aside_for: float = 0.0
 var _low_place: Vector3 = Vector3.INF
 ## The body is down for this long still, for something the hand does by itself (laying a thing on the floor).
 var _bends_for: float = 0.0
-var _last_eyes: float = 0.0
+var _last_eyes: Vector2 = Vector2.ZERO
 var _still_for: float = 0.0
 ## What the low work is held by now.
 var _worked_by: DoorHandle
@@ -148,8 +148,10 @@ func _go_down_to_it(delta: float) -> void:
 	_bends_for = maxf(_bends_for - delta, 0.0)
 	var is_down: bool = works_low or _bends_for > 0.0
 	stance.kneels = is_down
-	var moved: float = absf(stance.eye_height - _last_eyes)
-	_last_eyes = stance.eye_height
+	# How low the eyes are, and on the way down also how far ahead.
+	var eyes: Vector2 = Vector2(stance.eye_height, player.animator.own_ahead if is_down else 0.0)
+	var moved: float = eyes.distance_to(_last_eyes)
+	_last_eyes = eyes
 	if not _low_place.is_finite():
 		return
 	_still_for = _still_for + delta if moved < 0.0001 else 0.0
@@ -158,7 +160,8 @@ func _go_down_to_it(delta: float) -> void:
 			_low_place = Vector3.INF
 		if not is_down or _still_for > SETTLES:
 			return
-	var way: Vector3 = _low_place - (player.global_position + Vector3.UP * stance.eye_height)
+	# From where the eyes are, not from over the feet: the body leans in to the work, and from there it is steeper down.
+	var way: Vector3 = _low_place - global_position
 	var wanted: float = atan2(way.y, Vector2(way.x, way.z).length())
 	player.set_pitch(move_toward(player.get_pitch(), wanted, FOLLOW_SPEED * delta))
 	if works_low:
