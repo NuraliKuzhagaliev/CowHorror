@@ -34,6 +34,9 @@ const FEET_AHEAD: float = 0.3
 const HIPS_CRAWL: float = 0.46
 const CRAWL_BACK: float = -0.34
 const CRAWL_LEAN: float = 1.5
+## Looking in under something: so much further down goes the chest, and so far over his head lies.
+const PEER_LEAN: float = 0.32
+const PEER_ROLL: float = 0.75
 const CRAWL_STEP: float = 0.2
 const CRAWL_SHARE: float = 0.6
 const CRAWL_LIFT: float = 0.07
@@ -57,6 +60,8 @@ var speed: float = 0.0
 var stoop: float = 0.0
 ## 0 on his feet, 1 on all fours.
 var crawl: float = 0.0
+## Down there he puts his head to the ground, on its side, to look in under something: the brim would hide his face.
+var peer: float = 0.0
 ## 0 to 1: starved and bent, and something pulls at him now and then.
 var gaunt: float = 0.0
 ## 0 to 1: the left arm lies over somebody on the shoulder.
@@ -206,7 +211,7 @@ func _pose_trunk(going: float, run: float, over_left: float, breath: float) -> v
 	var on_knees: Vector3 = Vector3(sway * 0.6, HIPS_CRAWL + absf(step) * 0.015 + breath * 0.004, CRAWL_BACK)
 	_set_hips(
 		on_feet.lerp(on_knees, crawl),
-		Basis(Vector3.UP, hip_turn) * Basis(Vector3.BACK, hip_drop) * Basis(Vector3.RIGHT, lerpf(lean, CRAWL_LEAN, crawl))
+		Basis(Vector3.UP, hip_turn) * Basis(Vector3.BACK, hip_drop) * Basis(Vector3.RIGHT, lerpf(lean, CRAWL_LEAN + PEER_LEAN * peer, crawl))
 	)
 	# He walks hunched; the shoulders turn against the hips.
 	var hunch: float = (lerpf(0.1, 0.13, run) + effort * 0.05 + reach * 0.08 + gaunt * 0.13) * (1.0 - upright) - 0.05 * upright + bow * 0.5
@@ -217,8 +222,8 @@ func _pose_trunk(going: float, run: float, over_left: float, breath: float) -> v
 	_bend("chest", Basis(Vector3.UP, counter * 0.6 - carry * 0.1) * Basis(Vector3.BACK, -hip_drop * 0.6 - carry * 0.07 + step * 0.14 * crawl + _twitch.z * 0.3) * Basis(Vector3.RIGHT, (hunch + stoop * 0.4) * level + breath * 0.025 * (1.0 + effort)))
 	# The face stays where he goes, whatever the trunk does; a little to one side, as if he listened.
 	var trunk: Basis = _turn[_bones[&"chest"]]
-	var ahead: Basis = Basis(Vector3.UP, look_yaw + _twitch.y) * Basis(Vector3.RIGHT, 0.12 - look_pitch + _twitch.x + 0.8 * crawl)
-	ahead *= Basis(Vector3.BACK, 0.09 + 0.12 * gaunt + 0.03 * sin(_time * 0.8) + _twitch.z)
+	var ahead: Basis = Basis(Vector3.UP, look_yaw + _twitch.y) * Basis(Vector3.RIGHT, 0.12 - look_pitch + _twitch.x + 0.8 * crawl * (1.0 - peer))
+	ahead *= Basis(Vector3.BACK, 0.09 + 0.12 * gaunt + 0.03 * sin(_time * 0.8) + _twitch.z + PEER_ROLL * peer)
 	var neck: Basis = Basis(trunk.get_rotation_quaternion().slerp(ahead.get_rotation_quaternion(), 0.45))
 	_set_turn("neck", neck)
 	_set_turn("head", Basis(trunk.get_rotation_quaternion().slerp(ahead.get_rotation_quaternion(), 0.9)))

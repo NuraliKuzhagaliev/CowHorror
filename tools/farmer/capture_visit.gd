@@ -2,7 +2,7 @@ extends Node3D
 ## The farmer at a hiding place as whoever is in there sees it, and from the side, moment after moment, on the real farm.
 ## For looking at what moves. Not shipped.
 ## For the sound: --write-movie FILE.avi and film=1.
-## godot --path . --fixed-fps 30 --resolution 960x540 res://tools/farmer/capture_visit.tscn -- OUT_PREFIX [spot=HideBedroomWardrobe] [breathes=1] [seen=1]
+## godot --path . --fixed-fps 30 --resolution 960x540 res://tools/farmer/capture_visit.tscn -- OUT_PREFIX [spot=HideBedroomWardrobe] [breathes=1] [seen=1] [low=1]
 
 const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
@@ -25,6 +25,8 @@ func _ready() -> void:
 	for word: String in args.slice(1):
 		_args[word.get_slice("=", 0)] = word.get_slice("=", 1)
 	_breathes = _args.has("breathes")
+	if _args.has("low"):
+		Settings.quality = Settings.Quality.LOW
 	add_child(NoiseSystem.new())
 	_level = LEVEL.instantiate() as Node3D
 	add_child(_level)
@@ -68,6 +70,9 @@ func _ready() -> void:
 			await _shoot("caught")
 			break
 		if step != last:
+			if is_instance_valid(_farmer.visit_show.spot):
+				var eyes: Vector3 = _farmer.visit_show.spot.view_position(0)
+				print("  face %.2v wanted %.2v eyes %.2v crawl %.2f" % [_farmer.to_global(_farmer.rig().face()), _farmer.visit_show.face_place(), eyes, _farmer.rig().crawl()])
 			print("%.2f step %s at %.2v stoop %.2f doubt %.2f stamina %.0f" % [tick / 60.0, HideVisit.Step.keys()[step], _farmer.global_position, _farmer.rig().stoop(), _farmer.visit_show.doubt, (_player.get_node(^"%Stamina") as Stamina).value])
 			last = step
 			if step == 0:

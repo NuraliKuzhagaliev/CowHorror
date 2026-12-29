@@ -95,6 +95,7 @@ func drive(delta: float, speed: float, clearance: float) -> void:
 	stride.sit = sit
 	stride.bow = bow
 	stride.crawl = move_toward(stride.crawl, 1.0 if on_all_fours else 0.0, CRAWL_RATE * delta)
+	stride.peer = move_toward(stride.peer, 1.0 if sets_light_down else 0.0, CRAWL_RATE * delta)
 	stride.carry = carry
 	stride.reach = reach
 	stride.one_hand = one_hand
