@@ -262,7 +262,7 @@ func _ready() -> void:
 	lamps = RoadLamps.create(_level, _steppe)
 	events = RoadEvents.create(_level, lamps, friend, fog)
 	events.says.connect(func(beats: Array) -> void: talk.play(beats, friend.global_position))
-	events.hints.connect(func(peer: int, on: bool) -> void: _apply_light_hint.rpc_id(peer, on))
+	events.hints.connect(_show_light_hint)
 	thorns = ThornStop.create(_level, _steppe, friend)
 	thorns.spare_given.connect(_on_spare_given)
 	thorns.wire_found.connect(func(peer: int) -> void: _wire_by = peer)
@@ -639,6 +639,12 @@ func _apply_phone_hint() -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_wave_hint() -> void:
 	_tell_own(tr("C1_HINT_WAVE") % ControlBindings.label_of(HandSignals.ACTION))
+
+
+## Host: whoever has just left the game needs none.
+func _show_light_hint(peer: int, on: bool) -> void:
+	if peer == multiplayer.get_unique_id() or multiplayer.get_peers().has(peer):
+		_apply_light_hint.rpc_id(peer, on)
 
 
 ## The one whose light is still on, or not on again: the key for it (in a saddle it is the key of every light).

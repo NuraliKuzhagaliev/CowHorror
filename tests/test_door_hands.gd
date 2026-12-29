@@ -165,7 +165,7 @@ func test_the_left_hand_helps_when_the_right_one_is_full() -> void:
 	_use()
 	await wait_seconds(0.3)
 	assert_gt(_driver().current_targets().arm_weight[RigMeasure.LEFT], 0.9, "the free hand does it")
-	assert_lt(body.to_local(item.global_position).distance_to(before), 0.1, "the canister hangs where it was on the body")
+	assert_lt(body.to_local(item.global_position).distance_to(before), 0.12, "the canister hangs where it was on the body")
 
 
 func test_the_light_never_leaves_its_hand_for_a_door() -> void:

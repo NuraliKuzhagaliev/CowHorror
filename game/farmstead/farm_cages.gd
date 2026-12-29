@@ -295,7 +295,10 @@ func _wear_tags() -> void:
 		var player: Player = node as Player
 		var colour: EarTag.Colour = tag_of(player.get_multiplayer_authority())
 		var worn: EarTag = player.get_meta(TAG_META, null) as EarTag if player.has_meta(TAG_META) and is_instance_valid(player.get_meta(TAG_META)) else null
-		if worn != null:
+		if worn != null and colour == EarTag.Colour.NONE:
+			worn.queue_free()
+			player.remove_meta(TAG_META)
+		elif worn != null:
 			worn.show_colour(colour)
 		elif colour != EarTag.Colour.NONE:
 			player.set_meta(TAG_META, EarTag.on(player, colour))
