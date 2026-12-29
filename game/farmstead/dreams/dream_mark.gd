@@ -9,7 +9,7 @@ extends Node3D
 const LIT_EVERY: float = 5.6
 const LIT: float = 2.6
 ## The energy of its lamp in the dark and lit.
-const ENERGY: Dictionary[StringName, Vector2] = {&"bridge": Vector2(0.75, 1.55), &"field": Vector2(0.05, 3.25), &"tree": Vector2(0.1, 0.85)}
+const ENERGY: Dictionary[StringName, Vector2] = {&"bridge": Vector2(0.75, 1.55), &"field": Vector2(0.05, 3.25), &"tree": Vector2(0.1, 1.4)}
 const LEAN: float = 0.85
 ## A false one turns after the sleeper in jerks, so many seconds apart.
 const JERKS: Vector2 = Vector2(0.18, 0.5)

@@ -29,9 +29,9 @@ const CLOUDS: Vector3 = Vector3(0.0, 1.0, 1.0)
 const DUSK_YAW: float = 0.35
 ## The air and the light of the moon under the sky of the nightmare.
 const DREAM_AIR: Dictionary[StringName, Color] = {
-	&"bridge": Color(0.29, 0.10, 0.11), &"house": Color(0.35, 0.14, 0.16), &"field": Color(0.35, 0.14, 0.16), &"tree": Color(0.29, 0.10, 0.11),
+	&"bridge": Color(0.29, 0.10, 0.11), &"house": Color(0.35, 0.14, 0.16), &"field": Color(0.35, 0.14, 0.16), &"tree": Color(0.34, 0.17, 0.15),
 }
-const DREAM_AIR_ENERGY: Dictionary[StringName, float] = {&"bridge": 0.95, &"house": 1.15, &"field": 1.15, &"tree": 1.05}
+const DREAM_AIR_ENERGY: Dictionary[StringName, float] = {&"bridge": 0.95, &"house": 1.15, &"field": 1.8, &"tree": 3.0}
 const DREAM_MOON: Dictionary[StringName, Color] = {&"field": Color(1.0, 0.72, 0.52), &"tree": Color(1.0, 0.3, 0.18)}
 const AMBIENT_ENERGY: Dictionary[StringName, float] = {&"bridge": 0.45, &"house": 0.5, &"field": 0.75, &"tree": 0.8}
 const FLOORS: Dictionary[StringName, StringName] = {&"bridge": &"concrete", &"house": &"wood", &"field": &"grass", &"tree": &"grass"}
