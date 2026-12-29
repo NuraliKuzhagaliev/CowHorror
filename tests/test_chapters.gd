@@ -128,25 +128,22 @@ func test_finishing_without_a_forced_ending_asks_the_flags() -> void:
 	DirAccess.remove_absolute(wiped.profile_path)
 
 
-func test_the_summary_lists_time_deaths_survivors_clips_best_and_endings_of_two() -> void:
-	var summary: Dictionary = {"seconds": 125, "deaths": 2, "survivors": 3, "team": 4, "clips": 5, "best": 82, "endings": 1}
+## Nobody films clips of their own in this story: there is no line for them, it could only ever say 0.
+func test_the_summary_lists_time_deaths_survivors_and_endings_of_two() -> void:
+	var summary: Dictionary = {"seconds": 125, "deaths": 2, "survivors": 3, "team": 4, "endings": 1}
 	var text: String = EndingScreen.summary_text(summary, func(key: String) -> String: return key)
 	assert_string_contains(text, "02:05")
 	assert_string_contains(text, "END_STAT_SURVIVORS: 3 / 4")
-	assert_string_contains(text, "END_STAT_CLIPS: 5")
-	assert_string_contains(text, "END_STAT_BEST_CLIP: 82")
+	assert_false(text.contains("CLIP"))
 	assert_string_contains(text, "1 / 2")
 	assert_false(text.contains("/ 3"))
 
 
-func test_the_ending_summary_counts_clips_and_survivors_from_the_flags() -> void:
+func test_the_ending_summary_counts_survivors_from_the_flags() -> void:
 	var director: ChapterDirector = ChapterDirector.new()
 	add_child_autofree(director)
-	director.set_flag(&"tape", [{"quality": 35}, {"quality": 90}, "junk"])
 	director.set_flag(&"dead_chars", ["CHAR_KIRA"])
 	var summary: Dictionary = director.ending_summary(61, 2)
-	assert_eq(summary["clips"], 3)
-	assert_eq(summary["best"], 90)
 	assert_eq(summary["team"], 1)
 	assert_eq(summary["survivors"], 0, "one player, one dead")
 

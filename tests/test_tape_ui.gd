@@ -57,6 +57,21 @@ func test_the_focus_brackets_lock_on_a_well_filmed_cow_and_not_on_an_empty_view(
 	assert_false(finder._locked)
 
 
+## Through the camcorder the scale of the zoom is where the hand and the backpack are written.
+func test_the_hand_is_not_written_over_the_scale_of_the_zoom() -> void:
+	var hud: Hud = add_child_autofree((load("res://ui/hud/hud.tscn") as PackedScene).instantiate()) as Hud
+	var hand: Control = hud.get_node(^"%Slots") as Control
+	await wait_process_frames(2)
+	assert_true(hand.visible)
+	_log.local_aim(_player, _lab.camcorder, true)
+	await wait_process_frames(2)
+	assert_true(_log.view_is_up())
+	assert_false(hand.visible)
+	_log.local_aim(_player, _lab.camcorder, false)
+	await wait_seconds(0.6)
+	assert_true(hand.visible)
+
+
 func test_low_light_shows_for_a_dark_subject() -> void:
 	_lab.set_lamp(false)
 	_log.local_aim(_player, _lab.camcorder, true)

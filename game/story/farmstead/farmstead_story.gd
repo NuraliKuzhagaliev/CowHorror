@@ -653,14 +653,20 @@ func _finish() -> void:
 		_complete()
 
 
-## Every peer: over the black the engine and the rain go, and what is left is the light and the tune.
+## Every peer: over the black the engine and the rain go, and what is left is the light and the tune. Nothing of the screen
+## (hand, fear, the gauge of the truck) stays over it until the last card; the level takes it with it when it goes.
 @rpc("authority", "call_local", "reliable")
 func _go_dark() -> void:
+	HudCurtain.lower(self)
 	DarkLantern.begin(_level, CutsceneOverlay.LAYER_ABOVE_HUD + 1)
 	create_tween().tween_property(_finale.storm, ^"hush_db", -60.0, DarkLantern.QUIET_FROM)
 	if multiplayer.is_server():
 		get_tree().create_timer(DarkLantern.QUIET_FROM, false).timeout.connect(func() -> void:
 			_pickup.vehicle.set_engine(Vehicle.EngineState.OFF))
+
+
+func _exit_tree() -> void:
+	HudCurtain.raise(self)
 
 
 func _complete() -> void:
@@ -690,6 +696,7 @@ func set_state(state: Dictionary) -> void:
 	_arman.restore(body_found or knows and str(state.get("arman_seen", false)) == "true", state.get("arman_had"))
 	_talk.stop()
 	_talk_at = Vector3.INF
+	HudCurtain.raise(self)
 	_said.clear()
 	_wonder_later.clear()
 	for peer: int in _tags_seen:

@@ -134,10 +134,11 @@ func _draw_view() -> void:
 	_draw_focus(frame)
 
 
-## What is left of NightShot, lower left: a moon and a bar; it blinks near its end and says so while it rests.
+## What is left of NightShot, under the clock of the recording (below, the fear is written there): its key and a bar; it
+## blinks near its end and says so while it rests.
 func _draw_night(log: TapeLog, frame: Rect2, margin: float, size: int) -> void:
 	var camera: CamState = log.camera
-	var at: Vector2 = frame.position + Vector2(margin, frame.size.y - margin)
+	var at: Vector2 = frame.position + Vector2(margin, margin + size * 2.6)
 	var rests: bool = camera.night_rest > 0.0
 	var blinks: bool = int(Time.get_ticks_msec() / 250) % 2 == 0
 	var ink: Color = TapeDraw.DIM
@@ -149,7 +150,7 @@ func _draw_night(log: TapeLog, frame: Rect2, margin: float, size: int) -> void:
 		TapeDraw.text(_view, at, tr("CAM_UI_NIGHT_RESTS") % ceili(camera.night_rest), size, ink)
 		return
 	TapeDraw.text(_view, at, "%s [%s]" % [tr("TAPE_UI_NIGHTSHOT"), ControlBindings.label_of(&"camera_mode")], size, ink)
-	var bar: Rect2 = Rect2(at + Vector2(0.0, -size * 1.9), Vector2(size * 7.0, size * 0.45))
+	var bar: Rect2 = Rect2(at + Vector2(0.0, size * 0.5), Vector2(size * 7.0, size * 0.45))
 	_view.draw_rect(bar, Color(0.0, 0.0, 0.0, 0.5), true)
 	_view.draw_rect(Rect2(bar.position, Vector2(bar.size.x * camera.night_charge, bar.size.y)), ink, true)
 

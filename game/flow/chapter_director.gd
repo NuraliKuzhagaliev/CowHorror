@@ -288,19 +288,13 @@ func _apply_ending(picked: StringName, seconds: int) -> void:
 	_screen.closed.connect(_on_screen_closed)
 
 
-## The numbers of the ending screen: time, team deaths, survivors, clips filmed, the best clip, endings found.
+## The numbers of the ending screen: time, team deaths, survivors, endings found.
 func ending_summary(seconds: int, endings_found: int) -> Dictionary:
 	var team: int = maxi(Net.registry.entries.size(), 1)
-	var clips: Variant = flag(&"tape", [])
-	var best: int = 0
-	if clips is Array:
-		for clip: Variant in clips as Array:
-			if clip is Dictionary:
-				best = maxi(best, int((clip as Dictionary).get("quality", 0)))
 	return {
 		"seconds": seconds, "deaths": deaths, "team": team, "is_pause": ending == Chapters.PAUSE,
 		"survivors": maxi(team - EndingFlags.lost().size(), 0),
-		"clips": (clips as Array).size() if clips is Array else 0, "best": best, "endings": endings_found,
+		"endings": endings_found,
 		"burned": bool(flag(&"barn_burned")),
 	}
 
@@ -308,6 +302,11 @@ func ending_summary(seconds: int, endings_found: int) -> Dictionary:
 func _on_screen_closed() -> void:
 	ending = &""
 	game_finished.emit()
+
+
+## The last card of the story is up: the run is over, whatever becomes of the session.
+func is_last_card_up() -> bool:
+	return is_instance_valid(_screen) and not _screen.is_queued_for_deletion()
 
 
 ## Takes down an open ending screen or title card: the session is over (the host left).

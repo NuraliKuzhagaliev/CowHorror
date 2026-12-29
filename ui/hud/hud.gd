@@ -78,9 +78,11 @@ func _process(delta: float) -> void:
 	_was_dead = is_dead
 	if is_dead:
 		var watched: Player = _player.spectator.target()
-		_prompt.text = tr("UI_SPECTATING") % (tr(PlayerRegistry.CHARACTERS[watched.character]) if watched != null else "-")
+		_prompt.text = tr("UI_SPECTATING") % tr(PlayerRegistry.CHARACTERS[watched.character]) if watched != null else ""
 	elif _player != null and _player.hiding.is_in_spot():
 		_prompt.text = _with_keys(tr("PROMPT_LEAVE_SPOT")) if _player.hiding.can_leave() else ""
+	# The scale of the camcorder is where the hand and the backpack are written, and the hand holds the camcorder.
+	_slots.visible = TapeLog.current == null or not TapeLog.current.view_is_up()
 	_message_left = maxf(_message_left - delta, 0.0)
 	var objective: String = Notebook.current.objective_key if Notebook.current != null else ""
 	_goal_hint.advance(delta, objective, _player != null and not is_dead and is_visible_in_tree() and not NotebookPanel.blocks_interaction(),
