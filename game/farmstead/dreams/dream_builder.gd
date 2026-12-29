@@ -74,6 +74,19 @@ func _side(material: StringName, corners: PackedVector3Array, pick: Array[int], 
 	face(material, corners[pick[0]], corners[pick[1]], corners[pick[2]], corners[pick[3]], normal, uv)
 
 
+## A slope to walk on, without a picture: its four corners round.
+func ramp(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	_ground.append_array(PackedVector3Array([a, b, c, a, c, d]))
+
+
+## A paraffin lantern, `at` the middle of its glass.
+func lantern(at: Vector3, size: float = 1.0) -> void:
+	const IRON: StringName = &"mat_metal_rust"
+	turned(at, _sized([Vector2(0.05, -0.2), Vector2(0.1, -0.19), Vector2(0.1, -0.13), Vector2(0.06, -0.105)], size), IRON)
+	turned(at, _sized([Vector2(0.045, -0.105), Vector2(0.078, -0.04), Vector2(0.078, 0.03), Vector2(0.05, 0.1)], size), &"lamp_bulb")
+	turned(at, _sized([Vector2(0.06, 0.1), Vector2(0.09, 0.115), Vector2(0.05, 0.165), Vector2(0.001, 0.205)], size), IRON)
+
+
 ## Something solid without a picture.
 func wall_off(centre: Vector3, size: Vector3) -> void:
 	_box_centres.append(centre)
@@ -181,7 +194,73 @@ func puddle(at: Vector3, wide: float, deep: float, material: StringName, rng: Ra
 		face(material, middle, rim[k], rim[k + 1], rim[(k + 2) % SIDES], Vector3.UP, uv)
 
 
-func commit(node: Node3D, materials: Dictionary[StringName, Material]) -> void:
+## A thing turned round the upright line through `at`: its rings from the first to the last as (radius, height). The picture
+## goes `turns` times round it and from `v.x` to `v.y` along it.
+func turned(at: Vector3, rings: Array[Vector2], material: StringName, sides: int = 8, v: Vector2 = Vector2(0.0, 1.0), turns: float = 1.0) -> void:
+	for ring: int in rings.size() - 1:
+		var from: Vector2 = rings[ring]
+		var to: Vector2 = rings[ring + 1]
+		var v_from: float = lerpf(v.x, v.y, float(ring) / (rings.size() - 1))
+		var v_to: float = lerpf(v.x, v.y, float(ring + 1) / (rings.size() - 1))
+		for side: int in sides:
+			var one: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, side * TAU / sides)
+			var next: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, (side + 1) * TAU / sides)
+			var normal: Vector3 = ((one + next).normalized() * absf(from.y - to.y) + Vector3.UP * (from.x - to.x) * signf(to.y - from.y)).normalized()
+			var u: float = float(side) / sides * turns
+			var u_next: float = float(side + 1) / sides * turns
+			face(material, at + one * from.x + Vector3.UP * from.y, at + next * from.x + Vector3.UP * from.y, at + next * to.x + Vector3.UP * to.y,
+				at + one * to.x + Vector3.UP * to.y, normal, PackedVector2Array([Vector2(u, v_from), Vector2(u_next, v_from), Vector2(u_next, v_to), Vector2(u, v_to)]))
+
+
+## An open iron barrel with its hoops, standing.
+func barrel(at: Vector3) -> void:
+	turned(at, [Vector2(0.29, 0.0), Vector2(0.29, 0.88)], &"mat_metal_rust", 8, Vector2(1.0, 0.12), 2.0)
+	for hoop: float in [0.02, 0.3, 0.58, 0.84]:
+		turned(at, [Vector2(0.29, hoop), Vector2(0.308, hoop), Vector2(0.308, hoop + 0.035), Vector2(0.29, hoop + 0.035)], &"mat_metal_rust")
+
+
+## A bulb on its wire, `drop` metres under the ceiling at `at`, with or without a dirty tin cone.
+func bulb(at: Vector3, drop: float = 0.26, cone: bool = true, size: float = 1.0) -> void:
+	var foot: Vector3 = at + Vector3.DOWN * drop
+	var bend: Vector3 = at.lerp(foot, 0.5) + Vector3(0.008, 0.0, -0.006) * size
+	limb(at, bend, 0.007 * size, 0.007 * size, &"lamp_cord")
+	limb(bend, foot, 0.007 * size, 0.007 * size, &"lamp_cord")
+	turned(foot, _sized([Vector2(0.01, 0.012), Vector2(0.021, 0.0), Vector2(0.021, -0.045), Vector2(0.017, -0.055)], size), &"lamp_cord", 6)
+	turned(foot, _sized([Vector2(0.014, -0.053), Vector2(0.034, -0.098), Vector2(0.037, -0.118), Vector2(0.028, -0.142), Vector2(0.004, -0.155)], size), &"lamp_bulb")
+	if cone:
+		turned(foot, _sized([Vector2(0.024, -0.004), Vector2(0.05, -0.022), Vector2(0.166, -0.1)], size), &"lamp_shade", 10, Vector2(0.02, 0.48), 2.0)
+		turned(foot, _sized([Vector2(0.022, -0.012), Vector2(0.046, -0.03), Vector2(0.158, -0.104)], size), &"lamp_shade_in", 10, Vector2(0.55, 0.98), 2.0)
+
+
+static func _sized(rings: Array[Vector2], size: float) -> Array[Vector2]:
+	var made: Array[Vector2] = []
+	for ring: Vector2 in rings:
+		made.append(ring * size)
+	return made
+
+
+## A rusty fitting with two long tubes under the ceiling, along `way`. `dead`: how many of the two do not burn; one dead one
+## in a lamp that still burns has come off at one end and hangs (`hangs`).
+func tubes(at: Vector3, way: Vector3, length: float = 1.2, dead: int = 0, hangs: bool = false) -> void:
+	var side: Vector3 = way.cross(Vector3.UP).normalized()
+	var half: Vector3 = way * length / 2.0
+	for wing: float in [-1.0, 1.0]:
+		var top: Vector3 = at + side * wing * 0.05
+		var edge: Vector3 = at + side * wing * 0.15 + Vector3.DOWN * 0.05
+		face(&"lamp_fitting", top - half, top + half, edge + half, edge - half, (Vector3.DOWN + side * wing * 0.3).normalized(),
+			PackedVector2Array([Vector2(0.0, 0.5), Vector2(1.0, 0.5), Vector2(1.0, 0.95), Vector2(0.0, 0.95)]))
+		var is_dead: bool = dead == 2 or (dead == 1 and wing > 0.0)
+		var from: Vector3 = at + side * wing * 0.052 + Vector3.DOWN * 0.078 - half * 0.96
+		var to: Vector3 = from + half * 1.92
+		if is_dead and hangs:
+			to = from + (way * 0.72 + Vector3.DOWN * 0.69 + side * 0.12).normalized() * length * 0.96
+		limb(from, to, 0.018, 0.018, &"lamp_tube_dead" if is_dead else &"lamp_tube")
+	limb(at - half + Vector3.DOWN * 0.03, at + half + Vector3.DOWN * 0.03, 0.045, 0.045, &"lamp_fitting")
+
+
+## Returns what is seen of it (null: nothing).
+func commit(node: Node3D, materials: Dictionary[StringName, Material]) -> MeshInstance3D:
+	var shown: MeshInstance3D = null
 	if not _surfaces.is_empty():
 		var mesh: ArrayMesh = ArrayMesh.new()
 		for material: StringName in _surfaces:
@@ -193,13 +272,13 @@ func commit(node: Node3D, materials: Dictionary[StringName, Material]) -> void:
 			arrays[Mesh.ARRAY_TEX_UV] = surface.uvs
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 			mesh.surface_set_material(mesh.get_surface_count() - 1, materials.get(material))
-		var shown: MeshInstance3D = MeshInstance3D.new()
+		shown = MeshInstance3D.new()
 		shown.mesh = mesh
 		shown.layers = LAYER
 		shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(shown)
 	if _box_centres.is_empty() and _ground.is_empty():
-		return
+		return shown
 	var body: StaticBody3D = StaticBody3D.new()
 	for index: int in _box_centres.size():
 		var shape: CollisionShape3D = CollisionShape3D.new()
@@ -216,3 +295,4 @@ func commit(node: Node3D, materials: Dictionary[StringName, Material]) -> void:
 		shape.shape = form
 		body.add_child(shape)
 	node.add_child(body)
+	return shown

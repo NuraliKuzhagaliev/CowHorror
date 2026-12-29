@@ -1,8 +1,11 @@
 class_name DreamField
 extends DreamScenery
-## The labyrinth in the corn: rows higher than a head, paths, scarecrows, carcasses, rusty machines.
+## The labyrinth in the corn: rows higher than a head, straight paths every 12 m, carcasses, rusty machines. Where two paths
+## cross nothing stands: there the marks of the way appear, scarecrows (DreamWayField).
 
 const CORN: StringName = &"mat_l3_corn_row"
+## Every third line of cells is a path.
+const PATHS: int = 3
 const FORK: Vector2 = Vector2(0.0, -15.0)
 const ARMS: Array[Vector2] = [Vector2(-11.0, -24.0), Vector2(11.0, -21.5), Vector2(1.0, -31.5)]
 
@@ -12,12 +15,24 @@ func intro_area() -> Rect2:
 
 
 func is_path(gx: int, gz: int) -> bool:
-	if posmod(gx, 3) == 0 or posmod(gz, 3) == 0:
-		return roll(gx, gz, 31) < 80
-	return roll(gx, gz, 32) < 12
+	return posmod(gx, PATHS) == 0 or posmod(gz, PATHS) == 0 or roll(gx, gz, 32) < 12
+
+
+func is_long(at: Vector3) -> bool:
+	var off: Vector3 = (at - crossing_near(at)).abs()
+	return off.x < CELL / 2.0 or off.z < CELL / 2.0
+
+
+## The middle of the crossing nearest to a place.
+static func crossing_near(at: Vector3) -> Vector3:
+	const EVERY: float = PATHS * CELL
+	const MIDDLE: float = CELL / 2.0
+	return Vector3(roundf((at.x - MIDDLE) / EVERY) * EVERY + MIDDLE, 0.0, roundf((at.z - MIDDLE) / EVERY) * EVERY + MIDDLE)
 
 
 func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: RandomNumberGenerator) -> DreamGround:
+	if is_swallowed or is_trap_piece(piece):
+		return DreamTrapRing.build_piece(build, self, node, piece, rng)
 	var ground: DreamGround = DreamGround.lay(build, self, piece, &"mat_field_soil", &"pit_mat_field_soil", 3.0)
 	for row: int in 4:
 		for column: int in 4:
@@ -28,7 +43,8 @@ func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: Random
 			var x: float = gx * CELL - node.position.x
 			var z: float = gz * CELL - node.position.z
 			if is_path(gx, gz):
-				if has_floor(node, Vector3(x + 2.0, 0.0, z + 2.0), 1.8):
+				var is_crossing: bool = posmod(gx, PATHS) == 0 and posmod(gz, PATHS) == 0
+				if not is_crossing and has_floor(node, Vector3(x + 2.0, 0.0, z + 2.0), 1.8):
 					_thing(build, Vector3(x + 2.0, 0.0, z + 2.0), rng)
 			else:
 				_corn(build, node, x, z, rng)
@@ -37,15 +53,13 @@ func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: Random
 
 static func _thing(build: DreamBuilder, at: Vector3, rng: RandomNumberGenerator) -> void:
 	var kind: float = rng.randf()
-	if kind < 0.05:
-		scarecrow(build, at)
-	elif kind < 0.09:
+	if kind < 0.06:
 		build.box(at + Vector3(-1.0, 0.0, -0.45), at + Vector3(1.0, 0.7, 0.45), &"mat_bloody_clothes", 1.0)
 		build.patch(at, 2.6, 2.0, rng.randf() * TAU, &"mat_blood_decal")
-	elif kind < 0.11:
+	elif kind < 0.075:
 		build.box(at + Vector3(-1.6, 0.0, -1.2), at + Vector3(1.6, 2.4, 1.2), &"mat_metal_rust", 1.5)
 		build.box(at + Vector3(-1.9, 0.3, -1.5), at + Vector3(-1.6, 1.1, 1.5), &"mat_metal_rust", 1.0)
-	elif kind < 0.14:
+	elif kind < 0.11:
 		build.box(at + Vector3(-0.6, 0.0, -0.45), at + Vector3(0.6, 0.9, 0.45), &"mat_hay", 1.0)
 
 
@@ -75,7 +89,6 @@ func build_intro(build: DreamBuilder, _node: Node3D, rng: RandomNumberGenerator)
 	for gz: int in range(-8, 3):
 		for gx: int in range(-3, 3):
 			_corn_beside_path(build, gx * CELL, gz * CELL, rng)
-	scarecrow(build, Vector3(1.9, 0.0, -17.2))
 	routes = [
 		DreamRoute.create([Vector3(0.0, 0.0, 2.4), Vector3(0.0, 0.0, -15.6), Vector3(0.5, 0.0, -23.0), Vector3(4.6, 0.0, -25.5)], 0.5, WALK * 1.08).lost_in_corn(),
 		DreamRoute.create([Vector3(-0.5, 0.0, 1.4), Vector3(-0.3, 0.0, -14.6), Vector3(-5.0, 0.0, -19.1), Vector3(-5.6, 0.0, -23.6)], 0.4, WALK).lost_in_corn(),

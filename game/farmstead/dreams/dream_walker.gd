@@ -21,6 +21,10 @@ var camera: Camera3D
 ## The lean of the world: about this level axis by this angle (radians).
 var tilt_axis: Vector3 = Vector3.RIGHT
 var tilt: float = 0.0
+## The slow lean of the horizon (DreamHorizon): the view only, no foot slides.
+var roll: float = 0.0
+## How fast they can fall (m/s): slowly where a trap wants it so.
+var falls_at_most: float = INF
 
 var _pitch: float = 0.0
 var _walked: float = 0.0
@@ -90,7 +94,7 @@ func _process(delta: float) -> void:
 	var feet: Vector3 = get_global_transform_interpolated().origin
 	var bob: float = absf(sin(_walked / STRIDE * PI)) * BOB
 	var look_at: Basis = Basis.from_euler(Vector3(_pitch, global_rotation.y, 0.0))
-	look_at = look_at * Basis.from_euler(Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * strength * 0.05)
+	look_at = look_at * Basis.from_euler(Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * strength * 0.05 + Vector3(0.0, 0.0, roll))
 	camera.global_transform = Transform3D(lean * look_at, feet + Vector3.UP * (EYE + bob))
 
 
@@ -105,6 +109,7 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3(flat.x, velocity.y, flat.z)
 	else:
 		velocity += get_gravity() * delta
+		velocity.y = maxf(velocity.y, -falls_at_most)
 	move_and_slide()
 	if is_on_floor():
 		_step(delta)
