@@ -115,6 +115,54 @@ func test_the_host_sees_the_bottle_held_the_way_the_client_holds_it() -> void:
 	assert_between(seen.global_position.distance_to(eyes), 0.25, 0.75, "held up in front, not at the hip")
 
 
+## A changed game of the client: the backpack and the camera answer it so many times a second and no more, for each is
+## heard and seen by everybody. Whoever presses now and then is always answered.
+func test_a_flood_from_the_client_is_cut_short() -> void:
+	for side: SubViewport in [_host, _client]:
+		var camera: WorldItem = ITEM_SCENE.instantiate() as WorldItem
+		camera.name = "Camcorder"
+		camera.data = ItemCatalog.data(ItemCatalog.CAMERA)
+		side.add_child(camera)
+		camera.global_position = Vector3(5.0, 0.2, 6.0)
+	await _hold_and_look_up()
+	(_host.get_node(^"Camcorder") as WorldItem).take(_player(_host, _client_id))
+	await wait_seconds(0.8)
+	var own: Player = _player(_client, _client_id)
+	var seen: Player = _player(_host, _client_id)
+	var path: String = String(_bottle(_host).get_path())
+	var turns: Array[int] = [0]
+	seen.inventory.changed.connect(func() -> void: turns[0] += 1)
+	for turn: int in 20:
+		own.inventory._request_put_away.rpc_id(1)
+		own.inventory._request_take_out.rpc_id(1, path)
+	await wait_seconds(0.3)
+	assert_between(turns[0], 1, 12, "of forty")
+	await wait_seconds(1.2)
+	turns[0] = 0
+	own.inventory._request_put_away.rpc_id(1)
+	own.inventory._request_take_out.rpc_id(1, path)
+	await wait_seconds(0.3)
+	assert_gt(turns[0], 0, "honest presses count again")
+	await wait_seconds(1.2)
+	var flips: int = 0
+	var began: int = Time.get_ticks_msec()
+	for turn: int in 40:
+		var before: bool = seen.camera_strap.is_raised
+		own.camera_strap._request_raise.rpc_id(1, turn % 2 == 0)
+		await wait_physics_frames(2)
+		flips += int(before != seen.camera_strap.is_raised)
+	# As many as the budget holds, and what comes back to it meanwhile: a busy computer takes longer over the forty.
+	var most: float = Interactor.REQUESTS_A_SECOND * (1.0 + (Time.get_ticks_msec() - began) / 1000.0)
+	assert_between(flips, 1, ceili(most), "of forty")
+	await wait_seconds(1.2)
+	own.camera_strap._request_raise.rpc_id(1, true)
+	await wait_until(func() -> bool: return seen.camera_strap.is_raised and own.camera_strap.is_raised, 1.0)
+	assert_true(own.camera_strap.is_raised, "and it goes up for whoever asks once")
+	own.camera_strap._request_raise.rpc_id(1, false)
+	await wait_until(func() -> bool: return not own.camera_strap.is_raised, 1.0)
+	assert_false(own.camera_strap.is_raised)
+
+
 func test_the_clients_flashlight_is_a_torch_in_the_hand_on_the_hosts_screen() -> void:
 	await _hold_and_look_up()
 	(_player(_client, _client_id).get_node(^"%Flashlight") as Flashlight).set_on(true)

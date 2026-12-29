@@ -365,6 +365,12 @@ func _is_flooding() -> bool:
 	return false
 
 
+## Host: whether one more request of this player may be answered, of the hands or of what they carry (Inventory,
+## CameraStrap): one budget for all. The host's own keys are not counted.
+func may_ask_again() -> bool:
+	return player.is_multiplayer_authority() or not _is_flooding()
+
+
 @rpc("any_peer", "call_remote", "reliable")
 func _request_hold(path: NodePath, is_holding: bool) -> void:
 	var sender: int = multiplayer.get_remote_sender_id()
