@@ -4,6 +4,8 @@ extends Node
 ##   godot --path . res://tools/qa/qa_bot.tscn -- out=<folder> run=<scenario> [speed=3] [host|join]
 ## Two copies: add host or join, and port=<number> so that tests running side by side do not join each other.
 ## size=1920x1080 sets the window. Scenarios: see `_run()`.
+## It plays with the settings of the owner (quality LOW, no camera shake, no head bob); quality=1 or 2 looks at another.
+## fps=0 lets the frames run free (for `perf_` runs only: it heats a laptop).
 
 const MAIN: PackedScene = preload("res://core/main.tscn")
 const KEYS: Dictionary[StringName, Key] = {
@@ -12,6 +14,9 @@ const KEYS: Dictionary[StringName, Key] = {
 	&"crouch": KEY_CTRL,
 }
 const SPIKE_MS: float = 25.0
+## What a player feels as a jerk.
+const JERK_MS: float = 40.0
+const FPS_CAP: int = 90
 const EXTRA_NODES: int = 37
 ## The two copies may start minutes apart (a busy computer) and share the folder `out`: the second waits for the first.
 const HOST_FIRST: Array[String] = ["net_cuts"]
@@ -42,6 +47,8 @@ var _saved: String = ""
 var save_from: String = ""
 ## `torch`: the steppe after the tree and the farm are walked with the flashlight on, as a player would.
 var torch: bool = false
+var quality: int = Settings.Quality.LOW
+var fps_cap: int = FPS_CAP
 
 
 func _ready() -> void:
@@ -61,6 +68,10 @@ func _ready() -> void:
 			get_window().size = Vector2i(int(sides[0]), int(sides[1]))
 		elif arg.begins_with("port="):
 			port = arg.trim_prefix("port=").to_int()
+		elif arg.begins_with("quality="):
+			quality = arg.trim_prefix("quality=").to_int()
+		elif arg.begins_with("fps="):
+			fps_cap = arg.trim_prefix("fps=").to_int()
 		elif arg == "torch":
 			torch = true
 		elif arg in ["host", "join"]:
@@ -71,7 +82,8 @@ func _ready() -> void:
 	_t0 = Time.get_ticks_msec()
 	get_window().set_flag(Window.FLAG_NO_FOCUS, true)
 	get_window().position = Vector2i(40 if role != "join" else 700, 60)
-	Engine.max_fps = 0
+	_play_like_the_owner()
+	Engine.max_fps = fps_cap
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	process_priority = 1000
 	_set_speed(speed)
@@ -95,6 +107,17 @@ func _ready() -> void:
 	log_("boot done; scenario %s, window %s, picture %s, screen %s" % [scenario, get_window().size, get_viewport().get_visible_rect().size, DisplayServer.screen_get_size()])
 	await _run()
 	_finish()
+
+
+## Not saved: only this run.
+func _play_like_the_owner() -> void:
+	Settings.quality = quality
+	Settings.camera_shake = 0.0
+	Settings.head_bob = false
+	Settings.psx_vignette = false
+	Settings.psx_effect = PsxMaterial.Effect.OFF
+	Settings.brightness_seen = true
+	Settings.apply()
 
 
 ## What the menu's host and join do, on our own port.
@@ -138,9 +161,9 @@ func _finish() -> void:
 		var low: float = 0.0
 		for i: int in worst:
 			low += float(list[n - 1 - i])
-		log_("%-26s n=%6d avg=%6.2f median=%6.2f p99=%6.2f low1%%avg=%6.2f max=%7.1f  over25=%d" % [
+		log_("%-26s n=%6d avg=%6.2f median=%6.2f p99=%6.2f low1%%avg=%6.2f max=%7.1f  over25=%d over40=%d" % [
 			tag, n, total / n, list[n / 2], list[int(n * 0.99)], low / worst, list[n - 1],
-			list.filter(func(v: float) -> bool: return v > SPIKE_MS).size()])
+			list.filter(func(v: float) -> bool: return v > SPIKE_MS).size(), list.filter(func(v: float) -> bool: return v > JERK_MS).size()])
 	log_("---- spikes ----")
 	for s: String in _spikes:
 		log_(s)

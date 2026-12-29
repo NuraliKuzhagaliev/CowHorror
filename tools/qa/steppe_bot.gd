@@ -50,7 +50,7 @@ func watch_the_field() -> Timer:
 			# The second copy knows only what it is shown.
 			bot.log_("FIELD seen: %.0f m; she %s %.0f ahead, %.0f beside, legs %.1f" % [me.x, ride.cow.visible, she.x - me.x, she.y, ride.cow.leg_length])
 			return
-		bot.log_("FIELD %.0f m, %.1f beside; she %.0f ahead, %.0f beside, %s %.1f s, closeness %.2f" % [me.x, me.y, she.x - me.x, she.y,
+		bot.log_("FIELD %.0f m, %.1f beside, %.1f m/s; she %.0f ahead, %.0f beside, %s %.1f s, closeness %.2f" % [me.x, me.y, bot.player().vehicle.speed if bot.player().vehicle != null else 0.0, she.x - me.x, she.y,
 			FieldHunt.Act.keys()[ride.hunt.act], ride.hunt.clock, ride.hunt.closeness]))
 	bot.add_child(timer)
 	return timer
@@ -94,6 +94,7 @@ func ride(s: SteppeStory) -> void:
 	bot.shot("start")
 	scenarios._shots_while(s, SteppeStory.Phase.RIDE, EVERY * 1.5, "ride")
 	_measure_his_height(s)
+	_watch_the_swarm(s)
 	_kill_the_light(s)
 	await bot.go(road(s), 3.0, false, func() -> bool: return s.events.state > RoadEvents.State.WAITING, 40.0)
 	await bot.wait_for(func() -> bool: return not is_instance_valid(s) or s.events.state >= RoadEvents.State.GOING_OUT, 60.0, "lights on again")
@@ -102,6 +103,14 @@ func ride(s: SteppeStory) -> void:
 	await _phase_is(s, SteppeStory.Phase.STOP, 60.0)
 	bot.log_("fog %.2f, sees %.0f m, bike flat: %s" % [s.fog.level, RoadFog.sight_at(s.fog.level), s.thorns.bikes_here().map(func(b: Vehicle) -> bool: return b.tyres.is_flat())])
 	bot.shot("stopped")
+
+
+## Pictures of the swarm at the fence, close together: it holds them there for some seconds.
+func _watch_the_swarm(s: SteppeStory) -> void:
+	await bot.wait_for(func() -> bool: return is_instance_valid(s) and bot.player().global_position.x > -175.0, 90.0, "the swarm")
+	while is_instance_valid(s) and bot.player().global_position.x < -120.0:
+		bot.shot("swarm")
+		await bot.wait(1.2)
 
 
 ## At the bus stop: the lamp of the bike goes out when he asks for it, and on again when he shouts.
@@ -236,6 +245,37 @@ func _mend(bike: Vehicle) -> void:
 	await bot.wait(0.3)
 	bot.shot("mended")
 	bot.log_("%s: %s after %.1f s" % [bike.name, BikeTyres.State.find_key(bike.tyres.state), (Time.get_ticks_msec() - began) / 1000.0])
+
+
+## Round the bike to a place from which its tyre can be worked at; the bike lies at any angle and the other one may be in the way.
+func _kneel_by(bike: Vehicle, side: float) -> bool:
+	for place: Vector3 in [Vector3(1.3 * side, 0.0, 0.0), Vector3(1.1 * side, 0.0, 0.7), Vector3(1.1 * side, 0.0, -0.7), Vector3(0.0, 0.0, 1.7), Vector3(0.0, 0.0, -1.7)]:
+		await bot.go([bike.global_transform * place], 0.5, false, Callable(), 3.0)
+		for height: float in [-0.15, 0.1, 0.35]:
+			bot.look_at_point(bike.tyres.global_position + Vector3.UP * height)
+			await bot.wait(0.25)
+			if bot._prompt() == BikeTyres.PROMPTS[BikeTyres.State.FLAT] or bot._prompt() == BikeTyres.PROMPTS[BikeTyres.State.TAPED]:
+				return true
+	return false
+
+
+## Two at the same tyre: the host begins a second later than the guest; how long it takes from then is in the log.
+func _mend_by_two(s: SteppeStory, is_host: bool) -> void:
+	for bike: Vehicle in s.thorns.bikes_here():
+		if not bike.tyres.is_flat():
+			continue
+		var there: bool = await _kneel_by(bike, 1.0 if is_host else -1.0)
+		bot.log_("TWO at %s: a place %s, prompt %s, at %s" % [bike.name, there, bot._prompt(), bot._where()])
+		# Both look at the same clock: the work begins together at the next full ten seconds.
+		await bot.wait(10.0 - fmod(Time.get_unix_time_from_system(), 10.0))
+		var began: int = Time.get_ticks_msec()
+		bot.key(&"interact", true)
+		await bot.wait(1.0)
+		bot.shot("mending_by_two")
+		await bot.wait_for(func() -> bool: return not bike.tyres.is_flat(), 12.0, "the tyre by two, prompt %s" % bot._prompt())
+		bot.key(&"interact", false)
+		bot.log_("TWO %s is %s after %.1f s (alone %.1f)" % [bike.name, BikeTyres.State.find_key(bike.tyres.state), (Time.get_ticks_msec() - began) / 1000.0, BikeTyres.SECONDS])
+		await bot.wait(1.0)
 
 
 ## The scream out of the fog, and the way down to the tree.
@@ -456,20 +496,13 @@ func chase(s: SteppeStory) -> void:
 		bot.player().vehicle.speed = 0.0
 		await bot.wait(1.0)
 	await bot.go(marks(DOWN_TO_THE_CORN), 2.5, false, over, 15.0)
-	var field: Timer = watch_the_field()
-	if is_instance_valid(s) and not over.call():
-		scenarios._shots_while(s, s.phase, 1.0, "corn")
-		await bot.go(along_the_field(4.0), 2.5, false, over, 15.0)
 	timer.queue_free()
 	if film != null:
 		film.queue_free()
 	if is_instance_valid(s):
 		bot.log_("CHASE END: caught=%s phase %s lamps %d of %d thrown %d dead %d shied %d, me %s" % [s.get(&"_restarting"),
 			SteppeStory.Phase.find_key(s.phase), s.chase.lamps_burst, s.chase.lamp_count(), s.scatter.thrown, s.scatter.dead.size(), s.scatter.shied, bot._where()])
-	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory, 40.0, "the farm level")
-	bot.shot("farm_at_once")
-	await to_the_fence()
-	field.queue_free()
+	await through_the_field()
 
 
 func _report_chase(s: SteppeStory) -> void:
@@ -913,18 +946,32 @@ func net(s: SteppeStory) -> void:
 	await scenarios._until("S:RIDE", 30.0)
 	await bot.wait(1.5)
 	bot.log_("seated=%s" % (bot.player().vehicle != null))
+	# At the bus stop he asks for the dark: the lamp out, and on again when he rides.
+	_watch_the_swarm(s)
+	var side: float = -1.2 if is_host else 1.2
+	await bot.go(road(s, side), 3.0, false, func() -> bool: return scenarios._dark_now() > RoadEvents.State.WAITING, 40.0)
+	await bot.wait(4.0)
+	await bot.tap(&"headlights")
+	bot.log_("DARK my lamp lit %s, state %s" % [bot.player().vehicle.lamp.is_lit, RoadEvents.State.keys()[scenarios._dark_now()]])
+	await bot.wait_for(func() -> bool: return scenarios._dark_now() >= RoadEvents.State.GOING_OUT, 60.0, "lights on again")
+	bot.shot("bus_stop_after")
+	bot.log_("the road goes on: %d lamps dead, hush %.1f" % [s.lamps.out.size(), s.events.hush])
+	await bot.tap(&"headlights")
 	# (Empty: the board of the host was read while it was being written.)
-	await bot.go(road(s, -1.2 if is_host else 1.2), 3.0, false, func() -> bool: return not scenarios._phase_now() in ["S:RIDE", ""], 20.0)
+	await bot.go(road(s, side).filter(func(at: Vector3) -> bool: return at.x > bot.player().global_position.x + 3.0), 3.0, false,
+		func() -> bool: return not scenarios._phase_now() in ["S:RIDE", "S:SEAT", ""], 20.0)
 	await scenarios._until("S:REPAIR", 60.0)
 	await bot.wait(1.0)
 	bot.log_("FLAT %s, friend %s, spare lies there %s" % [_tyres(s), s.friend.tyres, not s.thorns.spare.dormant])
 	bot.shot("flat")
 	if is_host:
 		await _fetch(s.thorns.spare)
-		for bike: Vehicle in s.thorns.bikes_here():
-			await _mend(bike)
+	await _mend_by_two(s, is_host)
 	await scenarios._until("S:MENDED", 90.0)
 	bot.log_("MENDED %s, spare gone %s, friend at %s" % [_tyres(s), not is_instance_valid(s.thorns.spare) or s.thorns.spare.state == WorldItem.State.CONSUMED, s.friend.global_position])
+	if scenarios.stops_mended:
+		await bot.wait(2.0)
+		return
 	await scenarios._until("S:SCREAM", 40.0)
 	bot.shot("scream")
 	await scenarios._until("S:SEARCH", 30.0)
@@ -973,11 +1020,9 @@ func net(s: SteppeStory) -> void:
 	await scenarios._until("S:WALK", 15.0)
 	await bot.mount()
 	scenarios._shots_while(s, s.phase, 2.0, "chase")
-	await bot.go(TO_THE_TURN.map(func(at: Vector3) -> Vector3: return at + Vector3(0.0, 0.0, -0.8 if is_host else 1.0)) + marks(DOWN_TO_THE_CORN) + along_the_field(4.0), 3.0, false,
+	await bot.go(TO_THE_TURN.map(func(at: Vector3) -> Vector3: return at + Vector3(0.0, 0.0, -0.8 if is_host else 1.0)) + marks(DOWN_TO_THE_CORN), 3.0, false,
 		func() -> bool: return bot.story() != s, 15.0)
-	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory, 60.0, "farm on both")
-	bot.shot("farm")
-	await to_the_fence()
+	await through_the_field()
 
 
 func _tyres(s: SteppeStory) -> Array:
@@ -995,6 +1040,11 @@ func field() -> void:
 	await bot.wait_for(func() -> bool: return s.field.is_on, 20.0, "the hunt")
 	bot.log_("IN THE SADDLE %s at %s, lamp %s" % [bot.player().vehicle != null, bot._where(), bot.player().vehicle.lamp.is_lit if bot.player().vehicle != null else "-"])
 	bot.shot("saddle")
+	await through_the_field()
+
+
+## The hunt and the last run, until the bike is thrown down at the fence, or the second death.
+func through_the_field() -> void:
 	var watch: Timer = watch_the_field()
 	var fell: Array[bool] = [false]
 	var deaths: int = 0
@@ -1067,4 +1117,7 @@ func _ride_the_field(ride: FieldRide, me: Player) -> void:
 		aside = place.y - signf(mark.y - place.y) * 2.0
 	var goal: Vector3 = ride.route.at(Vector2(place.x + 6.0, aside))
 	bot._steer(me, (goal - bike.global_position) * Vector3(1.0, 0.0, 1.0), false, 0.0)
+	# `until=coast`: lets go of the pedals until the bike is slow enough by itself; else W stays down with the crouch key, as the hint says.
+	if bot.until == "coast" and bike.speed > Vehicle.SOFT_PEDALS and act in [FieldHunt.Act.LISTEN, FieldHunt.Act.HUSH]:
+		bot.key(&"move_forward", false)
 	bot.key(&"crouch", bot.until != "loud" and act in [FieldHunt.Act.LISTEN, FieldHunt.Act.HUSH, FieldHunt.Act.GOES, FieldHunt.Act.GATE])
