@@ -50,7 +50,7 @@ func watch_the_field() -> Timer:
 			# The second copy knows only what it is shown.
 			bot.log_("FIELD seen: %.0f m; she %s %.0f ahead, %.0f beside, legs %.1f" % [me.x, ride.cow.visible, she.x - me.x, she.y, ride.cow.leg_length])
 			return
-		bot.log_("FIELD %.0f m, %.1f beside; she %.0f ahead, %.0f beside, %s %.1f s, closeness %.2f" % [me.x, me.y, she.x - me.x, she.y,
+		bot.log_("FIELD %.0f m, %.1f beside, %.1f m/s; she %.0f ahead, %.0f beside, %s %.1f s, closeness %.2f" % [me.x, me.y, bot.player().vehicle.speed if bot.player().vehicle != null else 0.0, she.x - me.x, she.y,
 			FieldHunt.Act.keys()[ride.hunt.act], ride.hunt.clock, ride.hunt.closeness]))
 	bot.add_child(timer)
 	return timer
@@ -1063,4 +1063,7 @@ func _ride_the_field(ride: FieldRide, me: Player) -> void:
 		aside = place.y - signf(mark.y - place.y) * 2.0
 	var goal: Vector3 = ride.route.at(Vector2(place.x + 6.0, aside))
 	bot._steer(me, (goal - bike.global_position) * Vector3(1.0, 0.0, 1.0), false, 0.0)
+	# `until=coast`: lets go of the pedals until the bike is slow enough by itself; else W stays down with the crouch key, as the hint says.
+	if bot.until == "coast" and bike.speed > Vehicle.SOFT_PEDALS and act in [FieldHunt.Act.LISTEN, FieldHunt.Act.HUSH]:
+		bot.key(&"move_forward", false)
 	bot.key(&"crouch", bot.until != "loud" and act in [FieldHunt.Act.LISTEN, FieldHunt.Act.HUSH, FieldHunt.Act.GOES, FieldHunt.Act.GATE])
