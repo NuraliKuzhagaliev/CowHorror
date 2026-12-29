@@ -5,6 +5,8 @@ extends GutTest
 const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 const TABLES: int = 19
+## So far in under the edge of the top the middle of the body gets at every table (metres).
+const IN: float = 0.12
 
 var _level: Node3D
 var _player: Player
@@ -46,13 +48,17 @@ func _way_into(table: TableCrawl.Table) -> Array[Vector3]:
 	if table.half.y < table.half.x:
 		ways.reverse()
 	for side: Vector3 in ways:
-		var far: float = (table.half.x if side.x != 0.0 else table.half.y) + 0.55
+		var edge: float = table.half.x if side.x != 0.0 else table.half.y
+		var wide: float = table.half.y if side.x != 0.0 else table.half.x
 		for aside: float in [0.0, 0.3, -0.3, 0.6, -0.6]:
+			if absf(aside) > wide - IN:
+				continue
 			var across: Vector3 = Vector3(side.z, 0.0, side.x).abs() * aside
-			var at: Vector3 = out * (side * far + across) + Vector3.UP * 0.06
-			if _fits(at, Stance.CROUCH_HEIGHT) and _fits(out * across + Vector3.UP * 0.06, Stance.TABLE_HEIGHT) \
-					and _fits(out * (side * far * 0.6 + across) + Vector3.UP * 0.06, Stance.TABLE_HEIGHT):
-				return [at, out.basis * -side]
+			var is_free: bool = _fits(out * (side * (edge + 0.55) + across), Stance.CROUCH_HEIGHT)
+			for far: float in [0.3, 0.15, 0.0, -IN - 0.02]:
+				is_free = is_free and _fits(out * (side * (edge + far) + across), Stance.TABLE_HEIGHT)
+			if is_free:
+				return [out * (side * (edge + 0.55) + across) + Vector3.UP * 0.05, out.basis * -side]
 	return []
 
 
@@ -62,7 +68,7 @@ func _fits(at: Vector3, height: float) -> bool:
 	body.height = height
 	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	query.shape = body
-	query.transform.origin = at + Vector3.UP * height * 0.5
+	query.transform.origin = at + Vector3.UP * (height * 0.5 + 0.02)
 	query.collision_mask = 1
 	query.margin = 0.0
 	return _level.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
@@ -85,9 +91,9 @@ func test_one_crawls_under_every_table_and_out_again() -> void:
 		await wait_physics_frames(12)
 		assert_false(_stance.is_under_table, "table %d: beside it one only crouches" % [index + 1])
 		Input.action_press(&"move_forward")
-		await wait_until(func() -> bool: return table.outside(_player.global_position) < -0.2, 3.0)
+		await wait_until(func() -> bool: return table.outside(_player.global_position) < -IN, 3.0)
 		Input.action_release(&"move_forward")
-		assert_lt(table.outside(_player.global_position), -0.15, "table %d: in under the top" % [index + 1])
+		assert_lt(table.outside(_player.global_position), -IN * 0.7, "table %d: in under the top" % [index + 1])
 		assert_true(_stance.is_under_table)
 		Input.action_release(&"crouch")
 		await wait_physics_frames(20)
@@ -131,5 +137,6 @@ func test_only_who_goes_for_it_goes_under() -> void:
 	assert_false(TableCrawl.goes_under(beside, Vector3.ZERO, false), "standing still")
 	assert_false(TableCrawl.goes_under(beside, -way_in, false), "going away")
 	assert_true(TableCrawl.goes_under(beside, way_in, false))
+	assert_false(TableCrawl.goes_under(beside, way_in.cross(Vector3.UP), false), "along its edge")
 	assert_true(TableCrawl.goes_under(table.middle, -way_in, true), "still under it")
 	assert_false(TableCrawl.goes_under(beside, -way_in, true), "out again")

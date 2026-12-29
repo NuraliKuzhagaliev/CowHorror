@@ -7,7 +7,7 @@ const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 const PICTURE: Vector2i = Vector2i(640, 360)
 ## The number of the table, and from where it is looked at (metres from its middle).
 const TABLES: Dictionary[int, Vector3] = {
-	1: Vector3(0.6, 0.75, 1.9), 6: Vector3(0.9, 0.8, -1.7), 9: Vector3(-1.9, 0.8, 0.3), 13: Vector3(0.7, 0.8, -1.9), 17: Vector3(0.4, 0.8, 2.0),
+	6: Vector3(0.9, 0.8, -1.7), 13: Vector3(0.7, 0.8, -1.9),
 }
 
 var _out: String

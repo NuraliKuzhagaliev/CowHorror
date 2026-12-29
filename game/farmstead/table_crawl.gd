@@ -13,8 +13,8 @@ const SAME_FLOOR: float = 0.35
 ## Going for a table one is low this far before its edge, and up again this far behind it (metres from the body's skin).
 const BEFORE: float = 0.14
 const BEHIND: float = 0.02
-## How straight at the table one has to go (cosine).
-const AT_IT: float = 0.45
+## Whoever goes on like this for so far (metres) is under the top: past its corner nobody goes down.
+const AHEAD: Array[float] = [0.25, 0.54]
 ## The body of a crawler is seen this far in: from there on it lies as low as the top wants it.
 const SEEN_LOW: float = 0.1
 ## Under this much room the back is level, and as low as it gets at the second (metres).
@@ -85,18 +85,7 @@ static func goes_under(feet: Vector3, wish: Vector3, is_under: bool) -> bool:
 		return false
 	if is_under and table.outside(feet) <= RADIUS + BEHIND:
 		return true
-	var to: Vector3 = (table.middle - feet) * Vector3(1.0, 0.0, 1.0)
-	return wish.length() > 0.1 and wish.normalized().dot(_way_in(table, feet, to)) > AT_IT
-
-
-## The shortest way under the top: a long table is not entered towards its middle.
-static func _way_in(table: Table, feet: Vector3, otherwise: Vector3) -> Vector3:
-	var at: Vector3 = table.into * feet
-	var inner: Vector2 = table.half * 0.6
-	var way: Vector3 = Vector3(clampf(at.x, -inner.x, inner.x) - at.x, 0.0, clampf(at.z, -inner.y, inner.y) - at.z)
-	if way.length() < 0.05:
-		way = table.into.basis * otherwise
-	return (table.into.basis.inverse() * way).normalized()
+	return wish.length() > 0.1 and AHEAD.any(func(far: float) -> bool: return table.outside(feet + wish.normalized() * far) < 0.0)
 
 
 ## 0 to 1: how flat a crawling body makes itself here for others to see, 0 where no table is over it.
