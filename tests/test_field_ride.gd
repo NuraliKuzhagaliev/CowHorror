@@ -384,6 +384,25 @@ func test_the_farm_alone_has_no_hunt() -> void:
 	assert_true((farm.get_node(^"Checkpoint0") as GatedCheckpoint).armed)
 
 
+## Her steps in the chase, a dozen sounds a second, never cut off the corn bursting, the stab or the earth.
+func test_her_steps_do_not_cut_off_the_big_sounds() -> void:
+	var level: Node3D = await _level(STEPPE)
+	var presence: FieldPresence = _ride_of(level).presence
+	var said: Array[String] = ["burst", "stab", "earth"]
+	for sound: String in said:
+		presence._play(sound, Vector3.UP)
+	var before: Array[AudioStream] = []
+	for speaker: AudioStreamPlayer3D in presence._big_voices:
+		before.append(speaker.stream)
+	for step: int in 40:
+		presence._play("claw_near", Vector3.UP)
+		presence._play("stalks", Vector3.UP)
+	for index: int in FieldPresence.BIG_VOICES:
+		assert_eq(presence._big_voices[index].stream, before[index])
+		assert_string_contains(before[index].resource_path, said[index])
+		assert_true(presence._big_voices[index].playing, said[index])
+
+
 func test_every_sound_has_its_file_and_its_level() -> void:
 	for path: String in FieldSfx.all_paths():
 		assert_true(ResourceLoader.exists(path), path)

@@ -14,6 +14,9 @@ const BLOW_SHAKE: float = 0.75
 const SHAKE_REACH: float = 26.0
 const CHASE_REACH: float = 34.0
 const VOICES: int = 8
+## The big sounds have speakers of their own: her steps, eight a second in the chase, never cut one of them off.
+const BIG: Array[String] = ["burst", "stab", "earth", "crack"]
+const BIG_VOICES: int = 3
 ## How much of the night is gone (RiversideAmbience.hush) in each act; in LISTEN her closeness says it.
 const HUSH: Dictionary[FieldHunt.Act, float] = {
 	FieldHunt.Act.SILENCE: 0.88, FieldHunt.Act.WARNING: 1.0, FieldHunt.Act.TAKE: 1.0, FieldHunt.Act.GATE: 0.85, FieldHunt.Act.HUSH: 1.0,
@@ -85,6 +88,7 @@ var _claws: FieldClaws
 var _act: FieldHunt.Act = FieldHunt.Act.DONE
 var _since: float = 0.0
 var _voices: Array[AudioStreamPlayer3D] = []
+var _big_voices: Array[AudioStreamPlayer3D] = []
 var _next_voice: int = 0
 var _head_voice: AudioStreamPlayer3D
 var _throat: AudioStreamPlayer3D
@@ -136,6 +140,8 @@ static func create(of: FieldRide) -> FieldPresence:
 func _ready() -> void:
 	for index: int in VOICES:
 		_voices.append(_speaker("claw_near"))
+	for index: int in BIG_VOICES:
+		_big_voices.append(_speaker("burst"))
 	_head_voice = _speaker("breath_in")
 	_throat = _speaker("throat")
 	_tune = _speaker("whistle_far")
@@ -260,6 +266,7 @@ func happen(kind: FieldHunt.Kind, at: Vector3, peer: int, _index: int) -> void:
 		FieldHunt.Kind.NEAR:
 			if is_mine:
 				ride.me().shake(0.5)
+				ride.jolt(1.0)
 
 
 ## Every peer: the farmer's tune from the farm; the first or the fainter take, from so far off.
@@ -800,13 +807,27 @@ func _play(sound: String, at: Vector3, softer: float = 0.0) -> void:
 	if not at.is_finite():
 		return
 	var speaker: AudioStreamPlayer3D = _voices[_next_voice]
-	_next_voice = (_next_voice + 1) % VOICES
+	if sound in BIG:
+		speaker = _free_big_voice()
+	else:
+		_next_voice = (_next_voice + 1) % VOICES
 	speaker.stream = FieldSfx.stream(sound)
 	FieldSfx.tune(speaker, sound, softer)
 	speaker.pitch_scale = randf_range(0.93, 1.05)
 	speaker.global_position = at
 	speaker.play()
 	heard.append(sound)
+
+
+## One that is silent, else the one that has played the longest.
+func _free_big_voice() -> AudioStreamPlayer3D:
+	var oldest: AudioStreamPlayer3D = _big_voices[0]
+	for speaker: AudioStreamPlayer3D in _big_voices:
+		if not speaker.playing:
+			return speaker
+		if speaker.get_playback_position() > oldest.get_playback_position():
+			oldest = speaker
+	return oldest
 
 
 func _speaker(like: String) -> AudioStreamPlayer3D:
