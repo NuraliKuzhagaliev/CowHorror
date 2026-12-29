@@ -1,6 +1,6 @@
 extends GutTest
-## A host and a guest in one process (as in test_tree_loss_net.gd): a guest who kneels at a flat tyre turns the wheel with
-## their keys, whoever does not hold it cannot, and both see the same thorns, out and in.
+## A host and a guest in one process (as in test_tree_loss_net.gd): a guest mends a flat tyre, both see it, and whoever
+## comes later finds it as far as it is.
 
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 
@@ -41,7 +41,6 @@ func before_each() -> void:
 
 
 func after_each() -> void:
-	Input.action_release(&"move_right")
 	var paths: Array[NodePath] = []
 	for side: SubViewport in [_client, _host]:
 		paths.append(side.get_path())
@@ -72,41 +71,21 @@ func _guest(side: SubViewport) -> Player:
 	return side.get_node(NodePath(str(_client_api.get_unique_id()))) as Player
 
 
-func test_only_the_hand_on_the_wheel_turns_it() -> void:
+func test_a_guest_mends_it_and_both_see_it() -> void:
 	_tyres(_host).puncture()
 	await wait_until(func() -> bool: return _tyres(_client).state == BikeTyres.State.FLAT, 2.0)
-	assert_eq(_tyres(_client).feel.holes, _tyres(_host).feel.holes, "the same thorns on both")
-	for attempt: int in 10:
-		_tyres(_client)._request_turn.rpc_id(1, 1.0)
-	await wait_seconds(0.3)
-	assert_almost_eq(_tyres(_host).feel.angle, 0.0, 0.0001, "nobody holds it")
-	# The guest holds it, and presses the key.
-	_tyres(_client).interactable().own_hand = _guest(_client)
 	_tyres(_host).interactable().set_holding(_guest(_host), true)
-	Input.action_press(&"move_right")
-	await wait_seconds(0.5)
-	assert_gt(absf(_tyres(_client).feel.angle), 0.5, "it answers at once here")
-	assert_gt(absf(_tyres(_host).feel.angle), 0.3, "and turns at the host")
-	Input.action_release(&"move_right")
-	await wait_seconds(0.6)
-	assert_almost_eq(_tyres(_client).feel.angle, _tyres(_host).feel.angle, 0.06, "and comes to rest at the same place")
-	_tyres(_client)._request_turn.rpc_id(1, NAN)
-	await wait_seconds(0.1)
-	assert_true(is_finite(_tyres(_host).feel.angle))
-
-
-func test_the_thorns_come_out_on_both_and_a_late_guest_finds_them_out() -> void:
-	_tyres(_host).puncture()
-	_tyres(_host).interactable().set_holding(_guest(_host), true)
-	var feel: TyreFeel = _tyres(_host).feel
-	feel.angle = wrapf(feel.palm - feel.holes[1], -PI, PI)
-	await wait_until(func() -> bool: return _tyres(_client).feel != null and _tyres(_client).feel.is_out[1], 2.0)
-	assert_true(_tyres(_client).feel.is_out[1])
-	assert_false(_tyres(_client).feel.is_out[0])
+	await wait_until(func() -> bool: return _tyres(_client).state == BikeTyres.State.TAPED, 5.0)
+	assert_eq(_tyres(_client).state, BikeTyres.State.TAPED, "the tape after three seconds")
+	assert_gt(_tyres(_client).motion.share, 0.3, "and it was seen going on there")
 	_tyres(_client).state = BikeTyres.State.WHOLE
+	_tyres(_client).start_over()
 	_tyres(_host).send_state(_client_api.get_unique_id())
-	await wait_until(func() -> bool: return _tyres(_client).state == BikeTyres.State.FLAT, 2.0)
-	assert_eq(_tyres(_client).feel.is_out, feel.is_out, "whoever comes later finds one out and one in")
+	await wait_until(func() -> bool: return _tyres(_client).state == BikeTyres.State.TAPED, 2.0)
+	assert_gte(_tyres(_client).done(), BikeTyres.TAPE_SHARE, "whoever comes later finds the tape on")
+	await wait_until(func() -> bool: return _tyres(_client).state == BikeTyres.State.MENDED, 5.0)
+	assert_eq(_tyres(_client).state, BikeTyres.State.MENDED)
+	assert_false(_tyres(_host).is_flat())
 
 
 ## The lamp of a bike is switched by who rides it, and by nobody else.
@@ -143,15 +122,3 @@ func test_the_host_takes_only_so_many_clicks_of_a_lamp() -> void:
 	assert_false(VehicleRules.takes_switch(false, true, VehicleRules.SWITCH_MSEC - 1))
 	assert_true(VehicleRules.takes_switch(false, true, VehicleRules.SWITCH_MSEC))
 
-
-func test_a_guest_pumps_press_by_press() -> void:
-	_tyres(_host).set_to(BikeTyres.State.SEALED)
-	await wait_until(func() -> bool: return _tyres(_client).state == BikeTyres.State.SEALED, 2.0)
-	var use: Interactable = _tyres(_host).interactable()
-	for press: int in BikeTyres.STROKES:
-		use.set_holding(_guest(_host), true)
-		await wait_seconds(0.05)
-		use.set_holding(_guest(_host), false)
-		await wait_seconds(0.35)
-	await wait_until(func() -> bool: return _tyres(_client).state == BikeTyres.State.MENDED, 2.0)
-	assert_eq(_tyres(_client).state, BikeTyres.State.MENDED)

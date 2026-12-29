@@ -211,60 +211,31 @@ func _fetch(item: WorldItem) -> void:
 	bot.log_("COULD NOT TAKE THE TAPE, prompt %s" % bot._prompt())
 
 
-## The thorns by the ear (the bot knows how near the hiss is), the tape and the flame held, the pump press by press.
+## Six seconds on the knees with the button held: the tape, then the pump.
 func _mend(bike: Vehicle) -> void:
 	if not bike.tyres.is_flat():
 		return
 	var beside: Vector3 = bike.global_position + bike.global_basis.x * 1.3
 	await bot.go([beside], 0.6, false, Callable(), 4.0)
-	bot.look_at_point(bike.tyres.global_position + Vector3.DOWN * 0.15)
-	await bot.wait(0.3)
 	var began: int = Time.get_ticks_msec()
-	if bike.tyres.state == BikeTyres.State.FLAT:
-		await _feel_for_the_thorns(bike.tyres)
-	bot.log_("the thorns of %s: %.1f s" % [bike.name, (Time.get_ticks_msec() - began) / 1000.0])
-	for step: int in 14:
-		if not bike.tyres.is_flat():
-			break
+	for attempt: int in 4:
 		bot.look_at_point(bike.tyres.global_position + Vector3.DOWN * 0.15)
 		await bot.wait(0.3)
-		var before: BikeTyres.State = bike.tyres.state
-		if before == BikeTyres.State.SEALED:
-			await bot.tap(&"interact")
-			await bot.wait(0.15)
-			continue
 		bot.key(&"interact", true)
 		await bot.wait(1.2)
-		bot.shot("mending_%s" % BikeTyres.State.keys()[before])
-		await bot.wait_for(func() -> bool: return bike.tyres.state != before, 6.0, "tyre step %s, prompt %s" % [before, bot._prompt()])
+		bot.shot("mending_tape")
+		await bot.wait_for(func() -> bool: return bike.tyres.state != BikeTyres.State.FLAT, 4.0, "the tape, prompt %s" % bot._prompt())
+		await bot.wait(1.0)
+		bot.shot("mending_pump")
+		await bot.wait_for(func() -> bool: return not bike.tyres.is_flat(), 4.0, "the pump, prompt %s" % bot._prompt())
 		bot.key(&"interact", false)
 		await bot.wait(0.3)
+		if not bike.tyres.is_flat():
+			break
 	bot.look_at_point(bike.global_position + Vector3.UP * 0.4)
 	await bot.wait(0.3)
 	bot.shot("mended")
-	bot.log_("%s: %s" % [bike.name, BikeTyres.State.keys()[bike.tyres.state]])
-
-
-## Turns the wheel one way and stops where it is loudest, as somebody with ears does.
-func _feel_for_the_thorns(tyres: BikeTyres) -> void:
-	bot.key(&"interact", true)
-	await bot.wait(0.9)
-	bot.shot("feeling_for_the_thorn")
-	var until: int = Time.get_ticks_msec() + 25000
-	while tyres.state == BikeTyres.State.FLAT and Time.get_ticks_msec() < until:
-		var feel: TyreFeel = tyres.feel
-		var index: int = feel.nearest()
-		var way: float = wrapf(feel.palm - feel.holes[index] - feel.angle, -PI, PI) if index >= 0 else 0.0
-		var side: float = tyres._side_of(bot.player())
-		var turns: bool = absf(way) > deg_to_rad(6.0) + absf(feel.speed) * 0.1
-		bot.key(&"move_right", turns and way * side > 0.0)
-		bot.key(&"move_left", turns and way * side < 0.0)
-		await bot.wait(0.03)
-	bot.key(&"move_right", false)
-	bot.key(&"move_left", false)
-	bot.shot("thorns_out")
-	bot.key(&"interact", false)
-	await bot.wait(0.2)
+	bot.log_("%s: %s after %.1f s" % [bike.name, BikeTyres.State.find_key(bike.tyres.state), (Time.get_ticks_msec() - began) / 1000.0])
 
 
 ## The scream out of the fog, and the way down to the tree.
@@ -984,7 +955,7 @@ func net(s: SteppeStory) -> void:
 
 
 func _tyres(s: SteppeStory) -> Array:
-	return s.thorns.bikes_here().map(func(bike: Vehicle) -> String: return BikeTyres.State.keys()[bike.tyres.state])
+	return s.thorns.bikes_here().map(func(bike: Vehicle) -> String: return BikeTyres.State.find_key(bike.tyres.state))
 
 
 # ---- the hunt in the field --------------------------------------------------------------------------------------------------

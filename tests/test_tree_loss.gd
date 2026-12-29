@@ -43,6 +43,8 @@ func _tick(seconds: float) -> void:
 	for step: int in int(seconds / STEP):
 		_story.tick(STEP)
 		_story.friend._physics_process(STEP)
+		if _story.loss.hum.is_processing():
+			_story.loss.hum._process(STEP)
 
 
 func _mend_all() -> void:
@@ -51,15 +53,8 @@ func _mend_all() -> void:
 
 
 ## The shortest time from the stop until `players` can have mended a bike each, two at one bike being twice as quick.
-func _quickest(players: int) -> float:
-	# The thorns: the least way of the wheel to one and to the other, and the fingers that close.
-	var found: float = (TyreFeel.NOT_AT_FIRST + TyreFeel.APART) / TyreFeel.TURN_SPEED + 2.0 * TyreFeel.CLOSES + BikeTyres.THORN_HELD + BikeTyres.AFTER_THORNS
-	var wound: float = 0.0
-	for state: BikeTyres.State in [BikeTyres.State.PULLED, BikeTyres.State.TAPED]:
-		wound += BikeTyres.SECONDS[state]
-	var one: float = found + wound + BikeTyres.quickest_pumping()
-	var pair: float = found + wound * RepairPoint.ASSIST_FACTOR + BikeTyres.quickest_pumping()
-	return (one if players == 1 else minf(one, pair * 2.0))
+func _quickest(_players: int) -> float:
+	return BikeTyres.SECONDS
 
 
 ## He takes his leave first, and is behind the tree soon: long before anybody who does not hurry is done.
@@ -73,7 +68,7 @@ func test_he_is_soon_behind_the_tree() -> void:
 		spent += STEP
 	gut.p("behind the tree after %.1f s; quickest repair: 1 player %.1f s, 4 players %.1f s" % [spent, _quickest(1), _quickest(4)])
 	assert_eq(_story.goodbye.step, ArmanGoodbye.Step.OVER, "he has filmed them")
-	assert_lt(spent, _quickest(1) + 6.0)
+	assert_lt(spent, _quickest(1) + 12.0)
 	assert_lt(_story.friend.global_position.distance_to(_story.hiding_place()), 0.2)
 
 
@@ -107,10 +102,16 @@ func test_the_scream_waits_until_he_is_behind_the_trunk() -> void:
 	while _story._behind_for < 0.0:
 		_tick(STEP)
 		assert_eq(_story.phase, SteppeStory.Phase.MENDED)
-	_tick(SteppeStory.SCREAM_AFTER - 0.3)
-	assert_eq(_story.phase, SteppeStory.Phase.MENDED, "a moment behind it first")
-	_tick(0.6)
+	_tick(SteppeStory.HUMS_AFTER + SteppeStory.HUMS_AT_LEAST - 0.3)
+	assert_eq(_story.loss.hum.state, TreeHum.State.HUMS, "they were quick, and hear him all the same")
+	var spent: float = 0.0
+	while _story.phase == SteppeStory.Phase.MENDED and spent < 30.0:
+		_tick(STEP)
+		spent += STEP
 	assert_eq(_story.phase, SteppeStory.Phase.SCREAM)
+	assert_true(_story.loss.hum.is_missed(), "he fell silent before it")
+	assert_between(spent, SteppeStory.MISSED_AFTER + SteppeStory.SCREAM_AFTER, 20.0)
+	assert_has(_story.narrator.heard, "C1_MISSED")
 	assert_has(_story.narrator.heard, "S8_READY_S")
 
 
@@ -124,10 +125,10 @@ func test_he_does_not_scream_while_a_bike_is_flat() -> void:
 	assert_true(_story.friend.visible)
 
 
-## He hums behind the trunk; once something breathes and all the flames lean to it; before the bikes are ready it is quiet,
-## and only then somebody notices. The scream comes last.
+## He hums behind the trunk; once something breathes; before the bikes are ready it is quiet, and only then somebody
+## notices. The scream comes last.
 func test_the_humming_stops_before_anybody_notices() -> void:
-	var player: Player = _player_at(_mark("marker_group_wait") + Vector3.UP * 0.3)
+	_player_at(_mark("marker_group_wait") + Vector3.UP * 0.3)
 	await wait_physics_frames(2)
 	_stop()
 	var hum: TreeHum = _story.loss.hum
@@ -138,24 +139,20 @@ func test_the_humming_stops_before_anybody_notices() -> void:
 	assert_eq(hum.state, TreeHum.State.HUMS)
 	assert_eq(_story.phase, SteppeStory.Phase.REPAIR)
 	var bike: Vehicle = _story.thorns.bikes_here()[0]
-	bike.tyres.set_to(BikeTyres.State.TAPED)
-	bike.tyres.interactable().progress = 0.6
-	_tick(0.1)
+	bike.tyres.interactable().progress = 0.3
 	assert_false(hum.has_breathed, "he has hardly begun")
-	hum._process(SteppeStory.BREATH_AFTER.x + 0.1)
-	_tick(0.1)
+	_tick(SteppeStory.BREATH_AFTER + 0.2)
 	assert_true(hum.has_breathed)
-	hum._process(TreeHum.HUSHED.x + 0.05)
+	_tick(TreeHum.HUSHED.x)
 	assert_true(hum.is_hushed(), "he holds his breath for that one")
-	hum._process(0.6)
-	assert_gt((player.lighter.get(&"_draught") as Vector3).dot(hum.on), 0.7, "every flame leans to the bushes")
-	hum._process(TreeHum.HUSHED.y)
-	assert_almost_eq((player.lighter.get(&"_draught") as Vector3).length(), 0.0, 0.01, "and stands straight again")
+	_tick(TreeHum.HUSHED.y)
 	assert_false(hum.is_hushed())
-	bike.tyres.set_to(BikeTyres.State.SEALED)
-	bike.tyres.set(&"_strokes", 4)
+	bike.tyres.set_to(BikeTyres.State.TAPED)
+	_tick(1.0)
+	assert_eq(hum.state, TreeHum.State.HUMS)
+	bike.tyres.interactable().progress = 0.9
 	_tick(0.1)
-	assert_eq(hum.state, TreeHum.State.CUT, "two strokes before the end")
+	assert_eq(hum.state, TreeHum.State.CUT, "with the last strokes of the pump")
 	assert_does_not_have(_story.narrator.heard, "C1_MISSED")
 	assert_eq(_story.phase, SteppeStory.Phase.REPAIR)
 	_mend_all()
@@ -168,19 +165,6 @@ func test_the_humming_stops_before_anybody_notices() -> void:
 	while _story.phase == SteppeStory.Phase.MENDED:
 		_tick(STEP)
 	assert_eq(_story.phase, SteppeStory.Phase.SCREAM)
-
-
-func test_the_wire_is_spoken_of_once() -> void:
-	_player_at(_mark("marker_group_wait") + Vector3.UP * 0.3)
-	await wait_physics_frames(2)
-	_stop()
-	_tick(SteppeStory.REPAIR_AFTER + 0.2)
-	_story.talk.stop()
-	for round_: int in 2:
-		_story.thorns._on_thorn(TyreFeel.THORNS, 1)
-		_tick(0.2)
-		_story.talk.stop()
-	assert_eq(_story.narrator.heard.count("C1_WIRE"), 1)
 
 
 ## No wall: who goes after him comes out of the fog by the bikes again, and only that one.
@@ -256,8 +240,12 @@ func test_a_saved_game_goes_on_with_the_scream() -> void:
 	assert_eq(_story.phase, SteppeStory.Phase.MENDED, "the number old saves carry")
 	assert_true(_story.friend.visible)
 	assert_gte(_story._behind_for, 0.0, "he is behind the tree already")
-	_tick(SteppeStory.SCREAM_AFTER + 0.3)
+	var spent: float = 0.0
+	while _story.phase == SteppeStory.Phase.MENDED and spent < 30.0:
+		_tick(STEP)
+		spent += STEP
 	assert_eq(_story.phase, SteppeStory.Phase.SCREAM)
+	assert_true(_story.loss.hum.is_missed(), "his humming breaks off once more")
 
 
 ## The host's call to play a recording finds its node on every peer, on both levels of the road.

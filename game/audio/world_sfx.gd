@@ -23,7 +23,7 @@ const SETS: Dictionary[String, int] = {
 	# What the farm tells (tools/farmer/make_story_sounds.py).
 	"chalk_stroke": 3, "cloth_fall": 2, "enamel_clink": 3, "lamp_out": 2, "tag_tick": 3, "tag_wire": 1,
 	# The flat tyres (tools/make_road_sounds.py).
-	"pump_push": 3, "tape_pull": 3, "tape_tear": 1, "thorn_pop": 2, "thorn_tick": 2, "tyre_rub": 3,
+	"pump_push": 3, "tape_pull": 3, "tape_tear": 1,
 }
 
 static var _last: Dictionary[String, int] = {}
