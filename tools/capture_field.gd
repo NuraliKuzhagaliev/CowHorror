@@ -1,10 +1,11 @@
 extends Node
 ## Films the hunt in the field, act by act, in the real levels: riders without players' hands ride along the track, the hunt
 ## runs as in the game, and pictures are taken from the saddle and from outside.
-## godot --path . --resolution 960x540 res://tools/capture_field.tscn -- OUT_PREFIX SCENE [riders=N] [out] [every=S] [lamp] [reduced]
+## godot --path . --resolution 960x540 res://tools/capture_field.tscn -- OUT_PREFIX SCENE [riders=N] [out] [every=S] [lamp] [reduced] [low] [marks] [stay]
 ##
 ## SCENE: listen (loud on purpose: she comes beside them, the warning), over (she stands over them), leave (the whistle, she
 ## goes), chase (the farm's side: beep, burst, claws), quiet (the whole steppe side, ridden as one should).
+## `marks`: only the moments when the ground cracks and she surges, a picture every 0.14 s. `stay`: nobody swerves.
 ## `out`: a camera beside the track instead of the eyes. `look=DEG,DEG`: the head turned aside and up.
 
 const FULL: float = 6.45
@@ -26,6 +27,9 @@ var _look: Vector2 = Vector2.ZERO
 var _is_ready: bool = false
 var _time: float = 0.0
 var _lamp: bool = false
+var _only_marks: bool = false
+var _stays: bool = false
+var _mark_left: float = 0.0
 var _worst: float = 0.0
 var _frames: int = 0
 
@@ -36,6 +40,8 @@ func _ready() -> void:
 	_scene = args[1]
 	_is_out = args.has("out")
 	_lamp = args.has("lamp")
+	_only_marks = args.has("marks")
+	_stays = args.has("stay")
 	var riders: int = 1
 	for arg: String in args:
 		if arg.begins_with("riders="):
@@ -157,7 +163,10 @@ func _physics_process(delta: float) -> void:
 			_speeds[event.peer - 1] *= 0.0 if event.kind == FieldHunt.Kind.HALT else 0.2
 		if event.kind in [FieldHunt.Kind.STAB, FieldHunt.Kind.BURST, FieldHunt.Kind.CLAW]:
 			_shot_in = 0.06
-		if event.kind == FieldHunt.Kind.MARK and _scene == "chase":
+		if event.kind in [FieldHunt.Kind.MARK, FieldHunt.Kind.NEAR]:
+			_mark_left = 1.7
+			_shot_in = 0.0
+		if event.kind == FieldHunt.Kind.MARK and _scene == "chase" and not _stays:
 			_swerve(event.peer - 1, _places[event.peer - 1].y - signf(event.at.y - _places[event.peer - 1].y) * 1.4)
 	var ends: Dictionary = {"listen": _time > 26.0, "over": _ride.hunt.act == FieldHunt.Act.WHISTLE, "leave": _ride.hunt.act == FieldHunt.Act.LULL,
 		"chase": _places[0].x > 470.0, "quiet": _ride.hunt.act == FieldHunt.Act.LULL}
@@ -192,8 +201,11 @@ func _process(delta: float) -> void:
 		me._pitch = _look.y
 	_shot_in -= delta
 	var is_wanted: bool = _scene in ["listen", "quiet", "chase"] or _ride.hunt.act not in [FieldHunt.Act.LISTEN]
+	_mark_left -= delta
+	if _only_marks:
+		is_wanted = _mark_left > 0.0
 	if _shot_in <= 0.0 and is_wanted:
-		_shot_in = _every
+		_shot_in = 0.14 if _only_marks else _every
 		_grab()
 
 
