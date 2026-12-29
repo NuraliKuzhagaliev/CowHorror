@@ -41,6 +41,9 @@ var is_raised: bool = false
 var lift: float = 0.0
 ## Owner: how far it has come round from the lens to its files (CamcorderPose.leaf_place).
 var leaf: float = 0.0
+## Every peer: it is held for others to look too (TapeCircle says so), and how far it has come down to the breast for it.
+var is_shared: bool = false
+var shared: float = 0.0
 ## Owner: how much of the camera's picture lies over the screen (0..1), and what disturbs it (0..1).
 var view_amount: float = 0.0
 var interference: float = 0.0
@@ -106,6 +109,11 @@ func _tool() -> CamcorderTool:
 ## `lift` as the body shows it: quite at the eye the camera would be inside the head for everybody else.
 func shown_lift() -> float:
 	return lift if is_multiplayer_authority() else minf(lift, SEEN_LIFT)
+
+
+## `shared` as the body shows it: whoever holds it has it before their own eyes all the same.
+func shown_shared() -> float:
+	return 0.0 if is_multiplayer_authority() else shared
 
 
 # ---- the owner's keys --------------------------------------------------------------------------------------
@@ -293,6 +301,9 @@ func _process(delta: float) -> void:
 		if before > 0.3 and lift <= 0.3:
 			ItemSounds.play(player, "cam_close", -12.0, 8.0)
 	leaf = move_toward(leaf, 1.0 if is_browsing() else 0.0, delta / CamcorderPose.LEAF_SECONDS)
+	if is_shared or is_raised:
+		# (Lowered from there it goes straight to the strap, not by way of the eyes.)
+		shared = move_toward(shared, 1.0 if is_shared else 0.0, delta / CamcorderPose.SHARED_SECONDS)
 	_look.set_open(lift)
 	if is_multiplayer_authority():
 		_see_through(item, delta)
@@ -330,6 +341,7 @@ func _raise_when_free() -> void:
 
 
 func _stop(item: WorldItem) -> void:
+	shared = 0.0
 	if lift > 0.0 or is_raised:
 		lift = 0.0
 		leaf = 0.0

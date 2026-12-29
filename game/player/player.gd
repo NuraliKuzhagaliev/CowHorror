@@ -341,6 +341,11 @@ func _add_model(is_own: bool) -> void:
 	name_tag.visible = not is_own
 
 
+## The name over the head, never over one's own.
+func show_name(on: bool) -> void:
+	(%NameTag as Label3D).visible = on and not is_multiplayer_authority()
+
+
 func _show_head_of(other: Player, is_shown: bool) -> void:
 	if is_instance_valid(other):
 		(other.get_node(^"%Animator") as CharacterAnimator).show_head(is_shown)
@@ -955,7 +960,8 @@ func is_riding() -> bool:
 ## The owner's word on whether this body is solid to the other players now (see BODY_LAYER); PlayerSync sends it, so
 ## every peer agrees (climbing and the last moment in a hiding place are only known to the owner).
 func wants_solid() -> bool:
-	return not is_dead and not is_asleep and carrier == null and not is_climbing and not hiding.is_in_spot() and not is_riding() and _passing_left <= 0.0
+	return not is_dead and not is_asleep and carrier == null and not is_climbing and not hiding.is_in_spot() and not is_riding() and _passing_left <= 0.0 \
+			and not key_owner is TapeCircle
 
 
 ## On every peer, each tick: the body is solid to the other players as its owner says (never while dead).

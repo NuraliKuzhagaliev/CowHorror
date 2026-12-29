@@ -23,6 +23,15 @@ const LEAF_LEAST: float = 16.0
 const LEAF_MOST: float = 36.0
 ## At 2 the screen is this far ahead: at the lens's own angle it fills the height of the picture.
 const NEAR_EYE: Vector3 = Vector3(0.0, 0.0, -0.056)
+## Held for others to look too (TapeCircle), as everybody but its holder sees it: the middle of the screen before the breast,
+## a bit below the chin (from the head bone of a body of scale 1, along its heading), tipped up to the face (degrees).
+const SHARED_OFF: Vector3 = Vector3(0.03, -0.13, -0.31)
+const SHARED_TIP: float = -32.0
+const SHARED_SECONDS: float = 0.3
+## The left hand under its front there: the point in the palm, where the palm faces and the fingers point (camera space).
+const UNDER_AT: Vector3 = Vector3(-0.012, 0.004, -0.03)
+const UNDER_PALM: Vector3 = Vector3(0.0, 1.0, 0.0)
+const UNDER_FINGERS: Vector3 = Vector3(0.5, 0.0, -0.866)
 
 
 ## One step of `lift` towards `goal`.
@@ -42,6 +51,11 @@ static func place(eyes: Transform3D, in_hand: Transform3D, lift: float, leaf: fl
 	if lift <= OPEN:
 		return in_hand.interpolate_with(before, smoothstep(0.0, 1.0, lift))
 	return before.interpolate_with(eyes * _screen_at(NEAR_EYE, Basis.IDENTITY), smoothstep(0.0, 1.0, lift - OPEN))
+
+
+## Where the camera is, held for others to look too. `head`: the head bone's place with the heading of the body.
+static func shared_place(head: Transform3D, scale: float) -> Transform3D:
+	return head * _screen_at(SHARED_OFF * scale, Basis(Vector3.RIGHT, deg_to_rad(SHARED_TIP)))
 
 
 static func _screen_at(point: Vector3, turn: Basis) -> Transform3D:

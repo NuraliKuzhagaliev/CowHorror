@@ -28,9 +28,20 @@ const KEY_PUSH: float = -0.05
 const KEY_COLOUR: Color = Color(1.0, 0.52, 0.16)
 const KEY_FLASH: float = 0.5
 ## What the open screen throws on the faces before it.
-const FACE_LIGHT: Color = Color(0.7, 0.82, 1.0)
-const FACE_REACH: float = 1.7
-const FACE_AT: Vector3 = Vector3(-0.059, 0.037, 0.075)
+const FACE_LIGHT: Color = Color(0.64, 0.79, 1.0)
+const FACE_REACH: float = 1.5
+## It leaves the glass here, thrown up and back (degrees from square to the glass) in a wide cone (degrees off its middle):
+## faces round it are lit from below, chests and the ground hardly.
+const FACE_AT: Vector3 = Vector3(-0.059, 0.037, -0.01)
+const FACE_TIP: float = 52.0
+const FACE_CONE: float = 84.0
+const FACE_EDGE: float = 0.15
+## So little of it is lost on the way: the far faces are as light as the near one.
+const FACE_LOSS: float = 0.2
+## Before one's own eyes it lights the case and the keys beside it instead, a little.
+const CASE_LIGHT: float = 0.4
+const CASE_REACH: float = 0.6
+const CASE_AT: Vector3 = Vector3(-0.059, 0.037, 0.075)
 
 @export var cracked: bool = true:
 	set(value):
@@ -40,7 +51,8 @@ const FACE_AT: Vector3 = Vector3(-0.059, 0.037, 0.075)
 
 var keys: LivingKeys = LivingKeys.new(KEY_COLOUR, KEY_FLASH)
 
-var _faces: OmniLight3D
+var _faces: SpotLight3D
+var _case: OmniLight3D
 var _lid: Node3D
 var _glass: ShaderMaterial
 var _rec: StandardMaterial3D
@@ -77,17 +89,39 @@ func light_faces(energy: float) -> void:
 	if _faces == null:
 		if energy <= 0.0:
 			return
-		_faces = OmniLight3D.new()
+		_faces = SpotLight3D.new()
 		_faces.name = "FaceLight"
 		_faces.light_color = FACE_LIGHT
-		_faces.omni_range = FACE_REACH
-		_faces.omni_attenuation = 0.7
+		_faces.spot_range = FACE_REACH
+		_faces.spot_attenuation = FACE_LOSS
+		_faces.spot_angle = FACE_CONE
+		_faces.spot_angle_attenuation = FACE_EDGE
+		_faces.shadow_enabled = false
 		_faces.light_specular = 0.0
-		_faces.position = FACE_AT
+		_faces.transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(FACE_TIP), PI, 0.0)), FACE_AT)
 		_faces.add_to_group(RoomLight.CARRIED)
 		add_child(_faces)
 	_faces.light_energy = energy
 	_faces.visible = energy > 0.0
+
+
+## Before one's own eyes: so much (0..1) of the light on the case and its keys.
+func light_case(share: float) -> void:
+	if _case == null:
+		if share <= 0.0:
+			return
+		_case = OmniLight3D.new()
+		_case.name = "CaseLight"
+		_case.light_color = FACE_LIGHT
+		_case.omni_range = CASE_REACH
+		_case.omni_attenuation = 0.7
+		_case.light_specular = 0.0
+		_case.shadow_enabled = false
+		_case.position = CASE_AT
+		_case.add_to_group(RoomLight.CARRIED)
+		add_child(_case)
+	_case.light_energy = CASE_LIGHT * share
+	_case.visible = share > 0.0
 
 
 ## Its own materials are taken off before the meshes go: the renderer asks a mesh that is freed for them once more.

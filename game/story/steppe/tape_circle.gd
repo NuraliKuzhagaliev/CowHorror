@@ -26,19 +26,24 @@ const LIES_FOR: float = 4.0
 ## Two keys and two requests of one player are at least this far apart (ms).
 const KEY_EVERY: int = 70
 const ASK_EVERY: int = 200
-## The places round the screen, beside and behind the one who holds it: the angle to their back (radians) and how far from it.
-const SEAT_ANGLES: Array[float] = [0.78, -0.78, 1.5]
-const SEAT_AWAY: float = 0.92
-const SCREEN_AHEAD: float = 0.42
+## The places shoulder to shoulder with the one who holds it: how far to their right and behind them (metres). The third
+## looks over the right shoulder. SCREEN_AHEAD: the screen before the holder's middle.
+const SEATS: Array[Vector2] = [Vector2(0.5, -0.12), Vector2(-0.5, -0.06), Vector2(0.22, 0.42)]
+const SCREEN_AHEAD: float = 0.33
+## For whoever holds it here it is before their own eyes: the others look at this height of theirs (metres).
+const SCREEN_HEIGHT: float = 1.35
+## Nobody is pushed off their place by less than this (metres).
+const STAYS_PUT: float = 0.4
 ## The step into the circle, and the way of the copy to the face (seconds). From farther off one is simply there (metres).
 const STEP_SECONDS: float = 0.4
 const NEAR_SECONDS: float = 0.35
 const GLIDES: float = 3.5
 ## The copy comes up from here (from the eyes, metres).
 const COMES_FROM: Vector3 = Vector3(0.05, -0.3, -0.2)
-const FACE_LIGHT: float = 2.0
-## Whoever holds it sees its case before their eyes: it does not blind them.
-const OWN_SHARE: float = 0.2
+const FACE_LIGHT: float = 2.9
+## The film flickers on them: so much of the light, so quickly (a second).
+const FLICKER: float = 0.22
+const FLICKER_RATE: float = 7.0
 const ZONE_AT: float = 1.3
 const ZONE_SIZE: Vector3 = Vector3(0.7, 0.9, 0.7)
 ## Physics layer of things one uses.
@@ -71,6 +76,11 @@ var _keyed_at: int = -KEY_EVERY
 var _asked_at: Dictionary[int, int] = {}
 ## The light of the screen on the camera that is really there.
 var _light: float = 0.0
+var _flickers: float = 0.0
+var _lit: CamcorderLook
+## The names over the heads are put out.
+var _names_are_off: bool = false
+var _shared_by: int = NOBODY
 var _zone: StaticBody3D
 # This machine's player while they are in it.
 var _me: Player
@@ -112,6 +122,10 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_let_go()
+	_show_names(true)
+	_share_the_camera(NOBODY)
+	if is_instance_valid(_lit):
+		_put_out(_lit)
 
 
 static func _new_browser(players: int) -> CameraBrowser:
@@ -417,13 +431,24 @@ func _real_look() -> CamcorderLook:
 
 
 func _player(peer: int) -> Player:
-	if peer == NOBODY or not is_inside_tree():
+	if peer == NOBODY:
 		return null
-	for player: Player in Graybox.players(get_tree()):
-		# (In a test two games run side by side.)
-		if player.get_multiplayer_authority() == peer and player.multiplayer == multiplayer:
+	for player: Player in _players():
+		if not player.is_dead and player.get_multiplayer_authority() == peer:
 			return player
 	return null
+
+
+## Everybody of this game, the dead too. (In a test two games run side by side.)
+func _players() -> Array[Player]:
+	var found: Array[Player] = []
+	if not is_inside_tree():
+		return found
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if player != null and player.is_node_ready() and player.multiplayer == multiplayer:
+			found.append(player)
+	return found
 
 
 static func _of(peer: int, team: Array[Player]) -> Player:
@@ -435,15 +460,22 @@ static func _of(peer: int, team: Array[Player]) -> Player:
 
 ## The place in the circle, facing the screen (world).
 static func seat_of(carrier: Player, seat: int) -> Transform3D:
-	var heading: Basis = Basis(Vector3.UP, carrier.global_rotation.y)
-	var screen: Vector3 = carrier.global_position - heading.z * SCREEN_AHEAD
-	var angle: float = SEAT_ANGLES[clampi(seat, 0, SEAT_ANGLES.size() - 1)]
-	var off: Vector3 = heading * Vector3(sin(angle), 0.0, cos(angle)) * SEAT_AWAY
-	return Transform3D(Basis.looking_at(-off.normalized(), Vector3.UP), screen + off)
+	var place: Vector2 = SEATS[clampi(seat, 0, SEATS.size() - 1)]
+	var at: Vector3 = carrier.global_position + Basis(Vector3.UP, carrier.global_rotation.y) * Vector3(place.x, 0.0, place.y)
+	return Transform3D(Basis.looking_at(screen_of(carrier) - at, Vector3.UP), at)
+
+
+## The screen over the ground, at the height of the holder's feet (world).
+static func screen_of(carrier: Player) -> Vector3:
+	return carrier.global_position - Basis(Vector3.UP, carrier.global_rotation.y).z * SCREEN_AHEAD
 
 
 func _process(delta: float) -> void:
 	_find_me()
+	if is_on() or _names_are_off:
+		_show_names(not is_on())
+	_share_the_camera(holder)
+	_bend_the_heads()
 	_shine(delta)
 	if _me == null:
 		return
@@ -465,6 +497,42 @@ func _physics_process(delta: float) -> void:
 		(_zone.get_node(^"Interactable") as Interactable).shows = carrier.camera_strap.camera()
 	if _me != null and _goes < 1.0:
 		_step_in(delta)
+	elif _me != null:
+		var off: Vector3 = (_to.origin - _me.global_position) * Vector3(1.0, 0.0, 1.0)
+		if off.length() < STAYS_PUT:
+			_me.global_position += off
+
+
+## The names over the heads of all, also of whoever came later: out while they stand there.
+func _show_names(on: bool) -> void:
+	if on and not _names_are_off:
+		return
+	_names_are_off = not on
+	for player: Player in _players():
+		player.show_name(on)
+
+
+## The camera of this one is held low for all to see, everybody else's as usual.
+func _share_the_camera(peer: int) -> void:
+	if peer == _shared_by and peer == NOBODY:
+		return
+	_shared_by = peer
+	for player: Player in _players():
+		player.camera_strap.is_shared = player.get_multiplayer_authority() == peer
+
+
+## Everybody in it looks at the screen, wherever their own view points.
+func _bend_the_heads() -> void:
+	var carrier: Player = _player(holder)
+	if carrier == null:
+		return
+	var look: CamcorderLook = _real_look()
+	var at: Vector3 = screen_of(carrier) + Vector3.UP * SCREEN_HEIGHT
+	if look != null and not carrier.is_multiplayer_authority():
+		at = look.global_transform * CamcorderLook.SCREEN_AT
+	for player: Player in _players():
+		if has_in(player.get_multiplayer_authority()):
+			player.animator.gaze_at(at)
 
 
 ## Its screen lights the faces round it, for everybody who sees them.
@@ -473,8 +541,29 @@ func _shine(delta: float) -> void:
 	var carrier: Player = _player(holder)
 	var is_open: bool = carrier != null and carrier.camera_strap.lift > 0.4
 	_light = move_toward(_light, FACE_LIGHT if is_open else 0.0, delta * 2.0)
+	_flickers += delta * FLICKER_RATE
+	if is_instance_valid(_lit) and _lit != look:
+		_put_out(_lit)
+	_lit = look
 	if look != null:
-		look.light_faces(_light * (OWN_SHARE if carrier.is_multiplayer_authority() else 1.0))
+		# Whoever holds it has its case before their eyes: it does not blind them.
+		var is_own: bool = carrier.is_multiplayer_authority()
+		look.light_faces(0.0 if is_own else _light * flicker(_flickers))
+		look.light_case(_light / FACE_LIGHT if is_own else 0.0)
+	if is_instance_valid(_copy):
+		_copy.light_case(_near)
+
+
+static func _put_out(look: CamcorderLook) -> void:
+	look.light_faces(0.0)
+	look.light_case(0.0)
+
+
+## How bright the film is at this moment (0..1): steady for whoever wants nothing to move.
+static func flicker(at: float) -> float:
+	if Settings.camera_shake <= 0.0 and not Settings.head_bob:
+		return 1.0
+	return 1.0 - FLICKER * (0.5 + 0.3 * sin(at) + 0.2 * sin(at * 2.7 + 1.3))
 
 
 # ---- this machine's player ---------------------------------------------------------------------------------
@@ -497,6 +586,8 @@ func _come_in(own: Player) -> void:
 	_me = own
 	own.key_owner = self
 	own.pocket_light.shine(PocketLight.Kind.NONE)
+	# Only the screen shines here.
+	own.flashlight.make_room()
 	_from = own.global_transform
 	_from_pitch = own.get_pitch()
 	_goes = 0.0
@@ -527,6 +618,7 @@ func _let_go() -> void:
 	if is_instance_valid(_me):
 		if _me.key_owner == self:
 			_me.key_owner = null
+			_me.flashlight.come_back()
 		if TapeLog.current != null and TapeLog.current.is_inside_tree():
 			TapeLog.current.ask_watching(false)
 	_me = null
@@ -537,8 +629,7 @@ func _free_place(own: Player, seat: Transform3D) -> Transform3D:
 	var at: Vector3 = FreeSpot.first_on_ground(own, _player(holder).global_position, [seat.origin], Vector3.INF)
 	if not at.is_finite():
 		at = FreeSpot.near(own, seat.origin)
-	var screen: Vector3 = seat.origin - seat.basis.z * SEAT_AWAY
-	var way: Vector3 = (screen - at) * Vector3(1.0, 0.0, 1.0)
+	var way: Vector3 = (screen_of(_player(holder)) - at) * Vector3(1.0, 0.0, 1.0)
 	return Transform3D(Basis.looking_at(way.normalized(), Vector3.UP) if way.length() > 0.05 else seat.basis, at)
 
 

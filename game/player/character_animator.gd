@@ -129,6 +129,18 @@ var camera_lift: float = 0.0
 ## How far the camcorder has come round for its files, and the angle of view it is drawn with then (0: the eyes' own).
 var camera_leaf: float = 0.0
 var camera_angle: float = 0.0
+## How far it is held before the breast for others to look too (CameraStrap.shown_shared).
+var camera_shared: float = 0.0
+## Somebody else's body: what the eyes rest on, wherever the view of its owner points (`gaze_at`).
+const GAZE_SECONDS: float = 0.35
+const GAZE_LASTS: float = 0.15
+## The eyes are so far over the head bone (metres).
+const EYES_OVER_HEAD: float = 0.09
+## Bent over what is looked at, the trunk leans so far (radians).
+const GAZE_LEAN: float = 0.12
+var _gaze: Vector3 = Vector3.ZERO
+var _gazes_for: float = 0.0
+var _gaze_share: float = 0.0
 ## How far the phone is on its way to the face (PhonePose), and whether its lamp burns.
 var phone_lift: float = 0.0
 var phone_lamp: bool = false
@@ -612,6 +624,7 @@ func update(
 		# Standing, the chest takes a share of the turn (InteractionDriver) and the head the rest.
 		_head_look.twist = twist if riding else twist * (1.0 - InteractionDriver.SPINE_TWIST_SHARE) + _glance(delta)
 		_head_look.pitch = look_pitch + _driver.head_pitch_comp()
+		_rest_the_eyes(look_yaw + body_offset, delta)
 	if _is_own:
 		var offset: Vector3 = OWN_CROUCHED_OFFSET if crouched else OWN_STANDING_OFFSET
 		if not crouched and (_holds_up() or _driver.is_reaching()):
@@ -642,6 +655,26 @@ func update(
 	if _human:
 		_seat_human(parent, delta, slide)
 	_lie(delta, body_offset)
+
+
+## Every peer, each frame it lasts: the head bends to this point (world).
+func gaze_at(point: Vector3) -> void:
+	_gaze = point
+	_gazes_for = GAZE_LASTS
+
+
+## The head goes over from the look of its owner to what the eyes rest on, and back.
+func _rest_the_eyes(body_yaw: float, delta: float) -> void:
+	_gazes_for -= delta
+	_gaze_share = move_toward(_gaze_share, 1.0 if _gazes_for > 0.0 else 0.0, delta / GAZE_SECONDS)
+	if _gaze_share <= 0.0:
+		return
+	var eyes: Vector3 = RigMeasure.shown(_skeleton) * _skeleton.get_bone_global_pose(_skeleton.find_bone(HeadLook.HEAD_BONE)).origin
+	var way: Vector3 = _gaze - eyes - Vector3.UP * EYES_OVER_HEAD
+	var share: float = smoothstep(0.0, 1.0, _gaze_share)
+	var turned: float = clampf(angle_difference(body_yaw, atan2(-way.x, -way.z)), -BodyTurn.MAX_TWIST, BodyTurn.MAX_TWIST)
+	_head_look.twist = lerpf(_head_look.twist, turned, share)
+	_head_look.pitch = lerpf(_head_look.pitch, atan2(way.y, Vector2(way.x, way.z).length()) + GAZE_LEAN, share)
 
 
 ## The legs of a body on foot go by the ground it covers; in a seat, a hiding place, somebody's arms or at a ledge the clip
@@ -825,6 +858,7 @@ func _update_hands(delta: float) -> void:
 	_hands.tuck_amount = move_toward(_hands.tuck_amount, tuck_goal, delta * (TUCK_DOWN if tuck_goal > _hands.tuck_amount else TUCK_UP))
 	_hands.lift = camera_lift
 	_hands.leaf = camera_leaf
+	_hands.shared = camera_shared
 	_hands.phone_lift = phone_lift if _phone != null else 0.0
 	_hands.fear = fear
 	_hands.reaching = _driver.hand_weight() if _driver.gesture_side() == RigMeasure.RIGHT else 0.0
@@ -1114,6 +1148,7 @@ func _update_interaction(
 	_context.borne = _borne if _borne_for > 0.0 else NOTHING_BORNE
 	_context.body_yaw = look_yaw - twist
 	_context.twist = twist
+	_context.bent = GAZE_LEAN * smoothstep(0.0, 1.0, _gaze_share)
 	_driver.update(_context, delta)
 
 

@@ -205,34 +205,61 @@ func tape() -> void:
 # ---- from outside ----------------------------------------------------------------------------------------------------
 
 func circle() -> void:
+	await _from_outside([2, 3, 4], "circle", [Vector3(0.5, 0.15, -1.9), Vector3(-2.0, 0.25, -0.7), Vector3(1.9, 0.3, -0.9), Vector3(0.9, 0.9, 2.1)])
+
+
+## Each of the four with the camera in their hands, from near.
+func hands() -> void:
+	for character: int in 4:
+		var team: Array[Player] = await _circle(2, 5, character)
+		await _wait(1.6)
+		var head: Vector3 = team[1].global_position + Vector3.UP * 1.42
+		var heading: Basis = Basis(Vector3.UP, team[1].global_rotation.y)
+		for side: int in 2:
+			_eye.global_position = head + heading * [Vector3(-0.55, 0.1, -0.95), Vector3(-0.45, 0.35, 0.6)][side]
+			_eye.look_at(head + heading * Vector3(0.0, -0.05, -0.2))
+			_eye.make_current()
+			await _wait(0.3)
+			await _shot("hands_%d_%d" % [character, side])
+		await _end(team)
+
+
+func pair() -> void:
+	await _from_outside([4], "pair", [Vector3(-0.7, 0.15, -1.5), Vector3(1.5, 0.3, -1.0), Vector3(-1.7, 0.2, 0.2)])
+
+
+## Peer 2 has the camera, these of the team look on; peer 1, whose machine this is, stands far off.
+func _from_outside(lookers: Array[int], called: String, ways: Array[Vector3]) -> void:
 	var team: Array[Player] = await _circle(2, 5)
-	for number: int in [2, 3, 4]:
+	for number: int in lookers:
 		_story.circle.host_look(team[number])
 		var place: Transform3D = TapeCircle.seat_of(team[1], _story.circle.seats.find(number + 1))
 		team[number].set_meta(&"at", _on_the_ground(place.origin))
 		team[number].set_meta(&"yaw", place.basis.get_euler().y)
 	_story.circle.tick(0.1, team, true)
-	await _wait(1.5)
+	for number: int in range(2, 5):
+		if not lookers.has(number):
+			team[number].set_meta(&"at", _by_the_tree() + Vector3(12.0, 0.5, 10.0 - number))
+	await _wait(1.6)
 	var middle: Vector3 = team[1].global_position - team[1].global_basis.z * TapeCircle.SCREEN_AHEAD + Vector3.UP * 1.45
 	var heading: Basis = Basis(Vector3.UP, team[1].global_rotation.y)
-	var ways: Array[Vector3] = [Vector3(0.3, 0.1, -2.4), Vector3(-2.3, 0.3, -1.0), Vector3(2.4, 0.4, -0.7), Vector3(1.2, 1.1, 2.6)]
 	for index: int in ways.size():
 		_eye.global_position = middle + heading * ways[index]
 		_eye.look_at(middle - Vector3.UP * 0.12)
 		_eye.make_current()
 		await _wait(0.3)
-		await _shot("circle_%d" % (index + 1))
+		await _shot("%s_%d" % [called, index + 1])
 	await _end(team)
 
 
 ## So many players by the tree, peer `holder` with the camera; peer 1 is this machine's.
-func _circle(holder: int, count: int) -> Array[Player]:
+func _circle(holder: int, count: int, shown: int = -1) -> Array[Player]:
 	var team: Array[Player] = []
 	for number: int in count:
 		var at: Vector3 = _by_the_tree() + Vector3(0.0 if number + 1 == holder else (1.1 if number < 4 else 0.0), 0.0, number * 0.7 if number + 1 != holder else 0.0)
 		if holder == 2 and count > 4 and number == 0:
 			at = _by_the_tree() + Vector3(12.0, 0.5, 12.0)
-		team.append(_spawn(number + 1, number % 4, _on_the_ground(at), 0.6))
+		team.append(_spawn(number + 1, shown if shown >= 0 and number + 1 == holder else number % 4, _on_the_ground(at), 0.6))
 	await _wait(0.8)
 	_story.clues.lift(team[holder - 1])
 	await _wait(0.2)

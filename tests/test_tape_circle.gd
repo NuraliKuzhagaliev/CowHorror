@@ -230,14 +230,140 @@ func test_somebody_who_never_comes_is_brought() -> void:
 	assert_eq(_asked, 1, "the team goes on")
 
 
-func test_the_places_stand_round_the_screen_and_face_it() -> void:
+func test_the_places_stand_close_round_the_screen_and_face_it() -> void:
 	var team: Array[Player] = await _begin(1)
-	var screen: Vector3 = team[0].global_position - team[0].global_basis.z * TapeCircle.SCREEN_AHEAD
-	for seat: int in TapeCircle.SEAT_ANGLES.size():
+	var screen: Vector3 = TapeCircle.screen_of(team[0])
+	for seat: int in TapeCircle.SEATS.size():
 		var place: Transform3D = TapeCircle.seat_of(team[0], seat)
-		assert_almost_eq(place.origin.distance_to(screen), TapeCircle.SEAT_AWAY, 0.01)
+		assert_between(place.origin.distance_to(screen), 0.5, 0.8, "near the screen")
 		assert_gt((-place.basis.z).dot((screen - place.origin).normalized()), 0.99)
-		assert_gt(place.origin.distance_to(team[0].global_position), 0.6, "not in each other")
+
+
+## The trunk of a body seen from above: from shoulder to shoulder, so thick (metres).
+const TRUNK: float = 0.22
+
+
+## Whoever of the four stands at whichever place, no trunk is in another, for two, three and four people.
+func test_no_two_bodies_are_in_each_other() -> void:
+	var team: Array[Player] = []
+	for number: int in 4:
+		var player: Player = PLAYER.instantiate() as Player
+		player.name = str(number + 1)
+		player.character = number
+		player.position = Vector3(number * 2.0, 0.1, 0.0)
+		_level.add_child(player)
+		team.append(player)
+	await wait_physics_frames(3)
+	for holds: int in 4:
+		var places: Array[Transform3D] = [team[holds].global_transform]
+		for seat: int in TapeCircle.SEATS.size():
+			places.append(TapeCircle.seat_of(team[holds], seat))
+		for one: int in places.size():
+			for other: int in range(one + 1, places.size()):
+				for who: int in 4:
+					for whom: int in 4:
+						if who == whom or (one == 0 and who != holds) or whom == holds:
+							continue
+						var a: PackedVector3Array = _shoulders(team[who], places[one])
+						var b: PackedVector3Array = _shoulders(team[whom], places[other])
+						var near: PackedVector3Array = Geometry3D.get_closest_points_between_segments(a[0], a[1], b[0], b[1])
+						assert_gt(near[0].distance_to(near[1]), TRUNK, "%d at %d, %d at %d" % [who, one, whom, other])
+
+
+func _shoulders(player: Player, place: Transform3D) -> PackedVector3Array:
+	var rig: RigMeasure = player.animator.pose_modifier().rig
+	var ends: PackedVector3Array = []
+	for side: int in 2:
+		var at: Vector3 = place * rig.shoulder_rest[side]
+		ends.append(Vector3(at.x, 0.0, at.z))
+	return ends
+
+
+func _name_of(player: Player) -> bool:
+	return (player.get_node(^"%NameTag") as Label3D).visible
+
+
+func test_the_names_are_out_while_they_stand_there() -> void:
+	var team: Array[Player] = await _begin(3)
+	await wait_process_frames(2)
+	assert_eq([_name_of(team[1]), _name_of(team[2])], [false, false], "from the first grab")
+	var late: Player = _join(4, Vector3(4.0, 0.1, 0.0))
+	await wait_process_frames(2)
+	assert_false(_name_of(late), "somebody who comes later")
+	_circle.play()
+	await wait_process_frames(2)
+	assert_false(_name_of(team[1]), "the tape runs")
+	_circle.finish()
+	await wait_process_frames(2)
+	assert_eq([_name_of(team[1]), _name_of(team[2]), _name_of(late)], [true, true, true])
+	assert_false(_name_of(team[0]), "never one's own")
+
+
+func test_the_names_come_back_when_the_holder_dies_or_the_level_goes() -> void:
+	var team: Array[Player] = await _begin(3)
+	await wait_process_frames(2)
+	team[1].is_dead = true
+	_camera.release(Vector3(0.0, 0.3, 1.0), Vector3.ZERO)
+	_tick(team, 0.1)
+	await wait_process_frames(2)
+	assert_false(_circle.is_on())
+	assert_eq([_name_of(team[1]), _name_of(team[2])], [true, true], "the dead one's too")
+	team[0].inventory.pick_up(_camera)
+	_tick(team, 0.1)
+	await wait_process_frames(2)
+	assert_false(_name_of(team[2]))
+	_circle.free()
+	assert_true(_name_of(team[2]), "a checkpoint is loaded")
+
+
+## Its owner's word that it stands where it is, which moves the body of a player who is not at this machine.
+func _stands(player: Player) -> bool:
+	var sync: PlayerSync = player.get_node(^"Sync") as PlayerSync
+	sync._interpolator.push(sync._now(), player.global_position, player.rotation.y)
+	return true
+
+
+## As the others see it: before the breast under the chin, both hands on it, and it lights them; its holder has it at the eyes.
+func test_a_friend_holds_it_low_in_both_hands() -> void:
+	var team: Array[Player] = await _begin(2)
+	_camera.take(team[1])
+	_tick(team, 0.1)
+	_look(team[0])
+	await wait_until(func() -> bool: return _stands(team[1]) and team[1].camera_strap.shown_shared() >= 1.0 and team[1].camera_strap.lift >= 1.0, 4.0)
+	await wait_until(func() -> bool: return not _stands(team[1]), 0.6)
+	assert_eq(_circle.holder, 2)
+	assert_almost_eq(team[0].camera_strap.shown_shared(), 0.0, 0.001)
+	var look: CamcorderLook = CamcorderLook.inside(_camera)
+	var pose: InteractionPose = team[1].animator.pose_modifier()
+	var skeleton: Skeleton3D = pose.get_skeleton()
+	var head: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(pose.rig.head).origin
+	var screen: Vector3 = look.global_transform * CamcorderLook.SCREEN_AT
+	assert_between(head.y - screen.y, 0.05, 0.3, "below the chin")
+	assert_between(Vector2(head.x - screen.x, head.z - screen.z).length(), 0.2, 0.42, "before the breast")
+	assert_gt((look.global_basis.z).dot((head - screen).normalized()), 0.8, "turned up to the face")
+	var hands: HeldHands = pose.hands
+	for side: int in 2:
+		assert_gt(hands.weight[side], 0.9, "both hands")
+		assert_lt(hands.target[side].distance_to(_camera.global_position), 0.12)
+	var light: SpotLight3D = look.find_child("FaceLight", true, false) as SpotLight3D
+	assert_true(light.visible and not light.shadow_enabled)
+	_circle.finish()
+	await wait_until(func() -> bool: return _stands(team[1]) and not team[1].camera_strap.is_out(), 4.0)
+	assert_false(light.visible, "it goes out")
+	assert_eq(team[1].camera_strap.shared, 0.0)
+
+
+func test_the_light_is_steady_for_whoever_wants_no_movement() -> void:
+	var before: Array = [Settings.camera_shake, Settings.head_bob]
+	Settings.camera_shake = 1.0
+	assert_ne(TapeCircle.flicker(0.3), TapeCircle.flicker(1.9))
+	for step: int in 60:
+		assert_between(TapeCircle.flicker(step * 0.21), 1.0 - TapeCircle.FLICKER, 1.0)
+	Settings.camera_shake = 0.0
+	Settings.head_bob = false
+	assert_eq(TapeCircle.flicker(0.3), TapeCircle.flicker(1.9))
+	Settings.camera_shake = before[0]
+	Settings.head_bob = before[1]
 
 
 # ---- the files -------------------------------------------------------------------------------------------------
