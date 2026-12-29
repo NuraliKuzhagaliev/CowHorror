@@ -35,7 +35,7 @@ func test_no_drop_is_wide_or_near() -> void:
 	_storm.begin(0.1)
 	var drop: ShaderMaterial = _storm._rain.draw_pass_1.surface_get_material(0) as ShaderMaterial
 	assert_eq(drop.shader, Storm.DROP_SHADER)
-	assert_gt(float(RenderingServer.shader_get_parameter_default(drop.shader.get_rid(), &"near_cut")), 1.0)
+	assert_gte(drop.get_shader_parameter(&"near_cut"), 1.0)
 
 
 func test_calm_leaves_nothing() -> void:

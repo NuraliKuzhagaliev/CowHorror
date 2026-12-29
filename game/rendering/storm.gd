@@ -17,6 +17,8 @@ const ABOVE: float = 7.0
 const FALL: Vector3 = Vector3(0.12, -1.0, 0.05)
 const SPEED: Vector2 = Vector2(15.0, 19.0)
 const DROP: Vector2 = Vector2(0.014, 0.62)
+## No drop is drawn nearer to the eye than this.
+const DROP_NEAREST: float = 1.1
 const DROP_COLOUR: Color = Color(0.62, 0.69, 0.78, 0.3)
 const SPLASHES: int = 180
 const SPLASH_REACH: float = 9.0
@@ -180,6 +182,7 @@ func _build_rain() -> void:
 	var thin: ShaderMaterial = ShaderMaterial.new()
 	thin.shader = DROP_SHADER
 	thin.set_shader_parameter(&"tint", DROP_COLOUR)
+	thin.set_shader_parameter(&"near_cut", DROP_NEAREST)
 	(_rain.draw_pass_1 as QuadMesh).material = thin
 	_rain.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 

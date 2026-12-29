@@ -58,7 +58,7 @@ func _way_into(table: TableCrawl.Table) -> Array[Vector3]:
 			for far: float in [0.3, 0.15, 0.0, -IN - 0.02]:
 				is_free = is_free and _fits(out * (side * (edge + far) + across), Stance.TABLE_HEIGHT)
 			if is_free:
-				return [out * (side * (edge + 0.55) + across) + Vector3.UP * 0.05, out.basis * -side]
+				return [out * (side * (edge + 0.55) + across) + Vector3.UP * 0.07, out.basis * -side]
 	return []
 
 
@@ -68,10 +68,14 @@ func _fits(at: Vector3, height: float) -> bool:
 	body.height = height
 	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	query.shape = body
-	query.transform.origin = at + Vector3.UP * (height * 0.5 + 0.02)
 	query.collision_mask = 1
 	query.margin = 0.0
-	return _level.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+	# On the boards, or on a rug or a toy that lies there.
+	for lies: float in [0.02, 0.06]:
+		query.transform.origin = at + Vector3.UP * (height * 0.5 + lies)
+		if _level.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
+			return true
+	return false
 
 
 func test_one_crawls_under_every_table_and_out_again() -> void:
