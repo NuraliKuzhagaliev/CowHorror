@@ -456,20 +456,13 @@ func chase(s: SteppeStory) -> void:
 		bot.player().vehicle.speed = 0.0
 		await bot.wait(1.0)
 	await bot.go(marks(DOWN_TO_THE_CORN), 2.5, false, over, 15.0)
-	var field: Timer = watch_the_field()
-	if is_instance_valid(s) and not over.call():
-		scenarios._shots_while(s, s.phase, 1.0, "corn")
-		await bot.go(along_the_field(4.0), 2.5, false, over, 15.0)
 	timer.queue_free()
 	if film != null:
 		film.queue_free()
 	if is_instance_valid(s):
 		bot.log_("CHASE END: caught=%s phase %s lamps %d of %d thrown %d dead %d shied %d, me %s" % [s.get(&"_restarting"),
 			SteppeStory.Phase.find_key(s.phase), s.chase.lamps_burst, s.chase.lamp_count(), s.scatter.thrown, s.scatter.dead.size(), s.scatter.shied, bot._where()])
-	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory, 40.0, "the farm level")
-	bot.shot("farm_at_once")
-	await to_the_fence()
-	field.queue_free()
+	await through_the_field()
 
 
 func _report_chase(s: SteppeStory) -> void:
@@ -973,11 +966,9 @@ func net(s: SteppeStory) -> void:
 	await scenarios._until("S:WALK", 15.0)
 	await bot.mount()
 	scenarios._shots_while(s, s.phase, 2.0, "chase")
-	await bot.go(TO_THE_TURN.map(func(at: Vector3) -> Vector3: return at + Vector3(0.0, 0.0, -0.8 if is_host else 1.0)) + marks(DOWN_TO_THE_CORN) + along_the_field(4.0), 3.0, false,
+	await bot.go(TO_THE_TURN.map(func(at: Vector3) -> Vector3: return at + Vector3(0.0, 0.0, -0.8 if is_host else 1.0)) + marks(DOWN_TO_THE_CORN), 3.0, false,
 		func() -> bool: return bot.story() != s, 15.0)
-	await bot.wait_for(func() -> bool: return bot.story() is FarmsteadStory, 60.0, "farm on both")
-	bot.shot("farm")
-	await to_the_fence()
+	await through_the_field()
 
 
 func _tyres(s: SteppeStory) -> Array:
@@ -995,6 +986,11 @@ func field() -> void:
 	await bot.wait_for(func() -> bool: return s.field.is_on, 20.0, "the hunt")
 	bot.log_("IN THE SADDLE %s at %s, lamp %s" % [bot.player().vehicle != null, bot._where(), bot.player().vehicle.lamp.is_lit if bot.player().vehicle != null else "-"])
 	bot.shot("saddle")
+	await through_the_field()
+
+
+## The hunt and the last run, until the bike is thrown down at the fence, or the second death.
+func through_the_field() -> void:
 	var watch: Timer = watch_the_field()
 	var fell: Array[bool] = [false]
 	var deaths: int = 0
