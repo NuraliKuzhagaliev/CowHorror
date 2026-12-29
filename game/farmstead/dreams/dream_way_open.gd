@@ -7,7 +7,7 @@ const STEP: float = 11.5
 const REACHED: float = 2.3
 ## The next right place lies so far aside of the way so far (radians): never straight on, or one would not see which way a flame
 ## leans. The false ones lie so far aside of the right one.
-const TURN: Vector2 = Vector2(0.4, 0.95)
+const TURN: Vector2 = Vector2(0.6, 1.05)
 const ASIDE: Vector2 = Vector2(0.8, 1.25)
 ## Marks stand so far from each other, and from the sleeper when they appear.
 const APART: float = 6.0
