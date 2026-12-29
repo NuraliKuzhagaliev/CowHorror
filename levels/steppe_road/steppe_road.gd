@@ -26,6 +26,7 @@ var _title: Label
 
 
 func _ready() -> void:
+	PhoneMemory.it_is(PhoneMemory.ON_THE_ROAD)
 	steppe = SteppeKit.place(self)
 	# Four players side by side across the road (the guardrails stand at its edges).
 	spawn_point = SteppeKit.marker(steppe, "spawn_loc03") + Vector3(0.0, 0.3, -1.3)

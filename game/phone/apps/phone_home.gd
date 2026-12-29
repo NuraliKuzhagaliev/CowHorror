@@ -20,7 +20,7 @@ func draw() -> void:
 	status()
 	_shaded(18.0, ui.tr("PHONE_NET") if ui.bars > 0 else ui.tr("PHONE_NO_SERVICE"), 1)
 	_shaded(30.0, ui.clock(), 3)
-	_shaded(56.0, PhoneBook.DATE, 1)
+	_shaded(56.0, ui.date(), 1)
 	var news: String = _news()
 	if news != "":
 		var lines: PackedStringArray = Pixel.wrap(news, 98)

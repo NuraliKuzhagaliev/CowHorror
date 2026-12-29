@@ -43,7 +43,7 @@ func opened() -> void:
 
 func closed() -> void:
 	ui.looped.emit("")
-	PhoneMemory.remember(ui.memory.calls, PhoneMessage.make(number, str(int(_talked)), PhoneBook.DATE, ui.clock(), true))
+	PhoneMemory.remember(ui.memory.calls, PhoneMessage.make(number, str(int(_talked)), ui.date(), ui.clock(), true))
 
 
 func key(name: StringName) -> void:

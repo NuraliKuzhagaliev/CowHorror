@@ -509,6 +509,7 @@ func set_state(state: Dictionary) -> void:
 		clues.free_camera()
 		tape_seen = true
 		_apply_dread.rpc(true)
+		_apply_phones_away.rpc()
 		_frighten()
 		if int(saved) == Phase.AFTER:
 			fog.clear_to(RoadFog.CLEAR_TAPE, 0.0)
@@ -624,6 +625,8 @@ static func _nearest_to(team: Array[Player], at: Vector3) -> Player:
 
 @rpc("authority", "call_local", "reliable")
 func _apply_dread(on: bool) -> void:
+	if on:
+		PhoneMemory.it_is_past(PhoneMemory.HE_SCREAMS)
 	if bush != null:
 		bush.frighten(on)
 
@@ -658,9 +661,11 @@ func _apply_light_hint(on: bool) -> void:
 	_tell_own(tr("C1_HINT_LIGHT" if on else "C1_HINT_DARK").format({"torch": ControlBindings.label_of(&"flashlight")}))
 
 
-## Every peer: nobody has the phone in the hand while the tape plays.
+## Every peer: nobody has the phone in the hand while the tape plays, nor before their eyes when she comes: they were asked to
+## take it out at the tree.
 @rpc("authority", "call_local", "reliable")
 func _apply_phones_away() -> void:
+	PhoneMemory.it_is_past(PhoneMemory.THE_TAPE_PLAYS)
 	for player: Player in Graybox.players(get_tree()):
 		if player.is_multiplayer_authority():
 			player.pocket_light.shine(PocketLight.Kind.NONE)
@@ -934,6 +939,7 @@ func _after(team: Array[Player], delta: float) -> void:
 		return
 	_retry_at = _marks["marker_group_wait"]
 	_enter(Phase.REVEAL)
+	_apply_phones_away.rpc()
 	_off_the_bikes()
 	reveal.begin()
 

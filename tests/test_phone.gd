@@ -84,6 +84,30 @@ func test_nobody_reads_with_something_heavy_in_both_hands() -> void:
 	_player.inventory.model.heavy = ""
 
 
+## One clock for the phone, the picture of the cut and the files of Arman's camera.
+func test_the_phone_says_the_time_of_the_story() -> void:
+	assert_eq(_screen.ui.clock(), "20:05")
+	assert_eq(_screen.ui.date(), PhoneBook.DATE)
+	PhoneMemory.it_is(PhoneMemory.AT_THE_STATION)
+	assert_eq(_screen.ui.clock(), (load("res://levels/riverside_road/riverside_road.gd") as GDScript).get_script_constant_map()["CLOCK_AFTER_CUT"])
+	var files: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(CameraFiles.FOLDERS)) as Dictionary)["files"]
+	var at: Callable = func(id: String) -> float:
+		var words: PackedStringArray = String(files[id]["time"]).split(":")
+		return float(words[0]) * 60.0 + float(words[1])
+	assert_eq(at.call("VID_03_BRIDGE"), PhoneMemory.BRIDGE_FALLS)
+	assert_between(float(at.call("VID_01_BRIDGE")), PhoneMemory.EVENING, PhoneMemory.EVENING + 6.0)
+	assert_eq(at.call("VID_04_TREE"), PhoneMemory.HE_SCREAMS)
+	PhoneMemory.it_is_past(PhoneMemory.THE_TAPE_PLAYS)
+	assert_eq(_screen.ui.clock(), "23:47")
+	PhoneMemory.it_is_past(PhoneMemory.BRIDGE_FALLS)
+	assert_eq(_screen.ui.clock(), "23:47", "it never goes back")
+	PhoneMemory.it_is(PhoneMemory.AT_THE_FARM)
+	assert_eq(_screen.ui.clock(), "00:12")
+	assert_eq(_screen.ui.date(), PhoneBook.NEXT_DATE)
+	PhoneMemory._set_at -= 180000
+	assert_eq(_screen.ui.clock(), "00:15", "it goes on in the pocket")
+
+
 func test_which_keys_are_the_phones() -> void:
 	var event: InputEventKey = InputEventKey.new()
 	for pair: Array in [[KEY_7, &"7"], [KEY_KP_3, &"3"], [KEY_UP, &"up"], [KEY_ENTER, &"ok"], [KEY_BACKSPACE, &"soft_r"], [KEY_W, &""], [KEY_ESCAPE, &""]]:

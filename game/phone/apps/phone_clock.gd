@@ -22,7 +22,7 @@ func draw() -> void:
 	ui.draw_line(centre, centre + _hand(fmod(ui.memory.minutes, 720.0) / 720.0) * 15.0, INK, 3.0)
 	ui.draw_line(centre, centre + _hand(fmod(ui.memory.minutes, 60.0) / 60.0) * 24.0, INK, 2.0)
 	ui.draw_line(centre, centre + _hand(fmod(ui.memory.minutes, 1.0)) * 26.0, Color("e03a3a"), 1.0)
-	Pixel.centred(ui, Vector2(64.0, 98.0), "%s  %s" % [ui.clock(), PhoneBook.DATE], PAPER)
+	Pixel.centred(ui, Vector2(64.0, 98.0), "%s  %s" % [ui.clock(), ui.date()], PAPER)
 	var run: float = ui.memory.stopwatch
 	Pixel.centred(ui, Vector2(64.0, 112.0), "%02d:%02d.%d" % [int(run) / 60, int(run) % 60, int(fmod(run, 1.0) * 10.0)], WARM, 2)
 	Pixel.centred(ui, Vector2(64.0, 133.0), ui.tr("PHONE_RESET"), Color(PAPER, 0.5))

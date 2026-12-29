@@ -16,6 +16,7 @@ const HERO_NUMBERS: Array[String] = ["262740", "264471", "267305", "269912"]
 const CASES: Array[StringName] = [&"m1", &"f1", &"m2", &"f2"]
 const SNAKE_BEST: Array[int] = [44, 31, 66, 18]
 const DATE: String = "18.08.2006"
+const NEXT_DATE: String = "19.08.2006"
 
 const PEOPLE: Dictionary[String, String] = {ARMAN: "N1_SPK_ARMAN", MOM: "PHONE_MOM", TAXI: "PHONE_TAXI"}
 ## Who else has a name when they are called.

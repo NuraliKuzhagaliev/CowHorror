@@ -379,6 +379,7 @@ func _apply_state(next: int, seconds: float) -> void:
 			collapsed.emit()
 		State.GONE:
 			_crumble(_chunks.size())
+			PhoneMemory.it_is_past(PhoneMemory.BRIDGE_FALLS)
 			way_back_gone.emit()
 	_show()
 
