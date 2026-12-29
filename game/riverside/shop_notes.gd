@@ -1,16 +1,16 @@
 class_name ShopNotes
 extends Node
 ## The two papers of the petrol station that are read where they hang and lie: the notice of a missing cow on the outer side
-## of the glass door (ear tag 0417, "do not approach"), and what the cashier has left on the counter. E reads them; whoever
-## stands before the notice reads it aloud by themselves (`RiversideStory`). The words are printed in the player's language.
-
-## Host: somebody has read this one.
-signal read(player: Player, which: Which)
+## of the glass door (ear tag 0417, "do not approach"), and what the cashier has left on the counter. E reads them, each for
+## themselves; whoever stands before the notice reads it aloud (`RiversideStory`). The words are in the player's language.
 
 enum Which { MISSING, CASHIER }
 
 const CASHIER_NOTE: PackedScene = preload("res://assets/items/models/item_note_cashier.glb")
 const TEXTS: Dictionary[Which, String] = {Which.MISSING: "ITEM_TEXT_NOTE_MISSING", Which.CASHIER: "ITEM_TEXT_NOTE_CASHIER"}
+const RUSTLE: String = "res://assets/audio/papers/paper_turn_%d.wav"
+const RUSTLE_DB: float = -8.0
+const RUSTLE_REACH: float = 8.0
 ## The sheet on the door: its size (metres) and its place under the plate OPEN, in the plate's own space.
 const SHEET: Vector2 = Vector2(0.3, 0.4)
 const UNDER_THE_PLATE: Vector3 = Vector3(0.0, -0.71, 0.004)
@@ -81,6 +81,20 @@ func _can_be_read(paper: Node3D, which: Which, size: Vector3) -> void:
 	var use: Interactable = Graybox.add_interactable(body, "PROMPT_READ")
 	use.hand = &"take"
 	use.shows = paper
+	# Only read: the host has nothing to decide.
+	use.is_local = true
 	use.interacted.connect(func(player: Player) -> void:
-		player.show_message(TEXTS[which])
-		read.emit(player, which))
+		_rustle(paper.global_position)
+		player.show_message(TEXTS[which]))
+
+
+func _rustle(at: Vector3) -> void:
+	var speaker: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+	speaker.stream = load(RUSTLE % randi_range(1, 2)) as AudioStream
+	speaker.volume_db = RUSTLE_DB
+	speaker.max_distance = RUSTLE_REACH
+	speaker.bus = Settings.BUS_SFX
+	speaker.finished.connect(speaker.queue_free)
+	add_child(speaker)
+	speaker.global_position = at
+	speaker.play()

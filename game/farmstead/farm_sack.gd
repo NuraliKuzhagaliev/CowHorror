@@ -375,9 +375,9 @@ static func checked(state: Dictionary) -> Dictionary:
 	var said: Variant = state.get("names")
 	if said is Array:
 		for key: Variant in said as Array:
-			var is_known: bool = key is String and (PlayerRegistry.CHARACTERS.has(key as String) or key as String == ARMAN)
-			if is_known and not known.has(key as String):
-				known.append(key as String)
+			var written: String = str(key)
+			if (PlayerRegistry.CHARACTERS.has(written) or written == ARMAN) and not known.has(written):
+				known.append(written)
 	return {
 		"laid": str(state.get("laid", false)) == "true", "empty": str(state.get("empty", false)) == "true" or str(state.get("open", false)) == "true",
 		"read": str(state.get("read", false)) == "true", "at": at if at.size() == 3 else [PLACE.x, PLACE.y, PLACE.z] as Array[float],

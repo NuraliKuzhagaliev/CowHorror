@@ -149,6 +149,25 @@ func test_a_hand_at_work_does_not_twitch_between_two_words_of_it() -> void:
 	assert_gt(least, 0.95)
 
 
+## From the wheel to the pump: told of another handle the working hand takes that one, and a handle that moves is kept.
+func test_a_hand_at_work_goes_over_to_another_handle() -> void:
+	await _stage(DoorHandle.Kind.LEVER)
+	var sync: PlayerSync = _player.get_node(^"Sync") as PlayerSync
+	var bars: Array[DoorHandle] = []
+	for aside: float in [0.0, 0.5]:
+		var bar: Node3D = add_child_autofree(Node3D.new())
+		bar.global_position = _player.global_position + Vector3(aside, 0.9, -0.6)
+		bars.append(DoorHandle.on(bar, DoorHandle.Kind.RAIL, Transform3D.IDENTITY, true))
+	sync.gesture(&"work", bars[0].global_position)
+	assert_eq(_driver()._gesture_handle, bars[0])
+	(bars[0].get_parent() as Node3D).position += Vector3(0.05, 0.05, 0.0)
+	sync.gesture(&"work", bars[0].global_position)
+	assert_eq(_driver()._gesture_handle, bars[0])
+	sync.gesture(&"work", bars[1].global_position)
+	assert_eq(_driver()._gesture_handle, bars[1])
+	assert_eq(_driver().gesture_kind, InteractionDriver.Gesture.WORK)
+
+
 func test_only_a_door_is_taken_by_its_handle() -> void:
 	await _stage(DoorHandle.Kind.LEVER)
 	assert_eq(Interactor.gesture_of(_door.get_node(^"%Interactable") as Interactable), &"door")

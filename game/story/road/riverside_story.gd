@@ -203,10 +203,7 @@ var collapse: BridgeCollapse:
 		collapse.collapsed.connect(_on_bridge_falls)
 		collapse.way_back_gone.connect(_on_way_back_gone)
 ## The notice on the glass door and the note on the counter; none in a test that has the story alone.
-var notes: ShopNotes:
-	set(value):
-		notes = value
-		notes.read.connect(_on_note_read)
+var notes: ShopNotes
 ## The old sign at the fork; none in a test that has the story alone.
 var fork_sign: VillageSign
 ## Draws their eyes round to the bridge when it goes; none in a test that has the story alone.
@@ -1070,24 +1067,14 @@ func _go_out() -> void:
 
 ## Host: whoever stands before the notice on the glass door reads it aloud, once, whether they press a key or not.
 func _mind_the_notice(team: Array[Player]) -> void:
-	if notes == null or not talk.is_over():
+	if notes == null or not talk.is_over() or narrator.heard.has("S3_FLYER"):
 		return
 	for player: Player in team:
 		var way: Vector3 = notes.notice.global_position - player.global_position
 		way.y = 0.0
 		if way.length() <= NOTICE_REACH and way.dot(notes.notice.global_basis.z) < 0.0 and (-player.global_basis.z).dot(way.normalized()) >= LOOK_DOT:
-			_read_the_notice(player)
+			talk.play(ChapterOneTalks.FLYER, player.global_position, player.get_multiplayer_authority())
 			return
-
-
-func _on_note_read(player: Player, which: ShopNotes.Which) -> void:
-	if which == ShopNotes.Which.MISSING and talk.is_over():
-		_read_the_notice(player)
-
-
-func _read_the_notice(player: Player) -> void:
-	if not narrator.heard.has("S3_FLYER"):
-		talk.play(ChapterOneTalks.FLYER, player.global_position, player.get_multiplayer_authority())
 
 
 ## Host: the bridge is fenced off until the shop is paid for; whoever goes there first is told why.

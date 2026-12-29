@@ -60,6 +60,8 @@ const EASY_REACH: float = 0.9
 const WORK_SECONDS: float = 1.1
 ## A hand that works holds on to a handle this near to the place (metres) and goes with it.
 const HOLDS_WITHIN: float = 0.2
+## Told of a place this far from the handle it holds, it takes the one that is there.
+const LEAVES_FROM: float = 0.12
 ## Walking a bike: how far the chest turns to it and the trunk leans (radians), and how far the hand on the far
 ## grip comes in along the bar towards the stem (share of the bar between the grips).
 const PUSH_TWIST: float = deg_to_rad(18.0)
@@ -265,8 +267,13 @@ func start_gesture(clip: StringName, world_point: Vector3, forward: Vector3) -> 
 		# Still at it: the hand stays, only the end moves on.
 		_gesture_time = minf(_gesture_time, PosePlanner.WORK_IN)
 		_gesture_point = world_point
-		if not is_instance_valid(_gesture_handle):
-			_gesture_handle = DoorHandle.nearest(_skeleton.get_tree(), world_point, _skeleton.global_position, HOLDS_WITHIN)
+		var has_left: bool = is_instance_valid(_gesture_handle) and _gesture_handle.global_position.distance_to(world_point) > LEAVES_FROM
+		if not is_instance_valid(_gesture_handle) or has_left:
+			var next: DoorHandle = DoorHandle.nearest(_skeleton.get_tree(), world_point, _skeleton.global_position, HOLDS_WITHIN)
+			if next != null and next != _gesture_handle:
+				# The work goes on at another handle (from the wheel to the pump): the hand reaches out for it anew.
+				_gesture_time = 0.0 if has_left else _gesture_time
+				_gesture_handle = next
 		return
 	var side: int = _free_side(kind, clip == &"take_light")
 	_gesture_handle = null

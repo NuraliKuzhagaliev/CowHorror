@@ -228,7 +228,8 @@ func _physics_process(delta: float) -> void:
 	_look_in = SEEN_EVERY
 	if may_be_seen.is_valid() and not bool(may_be_seen.call()):
 		return
-	var here: Array[Player] = Graybox.players(get_tree()).filter(_is_before_him)
+	var here: Array[Player] = Graybox.players(get_tree()).filter(
+		func(player: Player) -> bool: return _is_before_him(player) and _is_in_sight(player))
 	if here.is_empty():
 		return
 	_overlooked += SEEN_EVERY
@@ -248,10 +249,31 @@ func _be_seen_by(player: Player, draws_eyes: bool) -> void:
 	seen.emit(player)
 
 
-## Awake, down here with him and near enough: there is no wall in the basement, only bars.
+## Awake, down here with him and near enough.
 func _is_before_him(player: Player) -> bool:
 	return not player.is_asleep and player.carrier == null and absf(player.global_position.y - global_position.y) < 1.5 \
 		and player.global_position.distance_to(global_position) <= SEEN_WITHIN
+
+
+## Nothing but bars between their eyes and his chest or his head: a pillar hides him from one of the cages.
+func _is_in_sight(player: Player) -> bool:
+	var eyes: Vector3 = player.view_transform().origin
+	return [&"chest", &"head"].any(func(bone: StringName) -> bool: return is_clear(eyes, body.bone_position(bone)))
+
+
+## The bars of a cage are solid to a ray, but one looks through them.
+func is_clear(from: Vector3, to: Vector3) -> bool:
+	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to, 1)
+	var bars: Array[RID] = []
+	for attempt: int in 8:
+		ray.exclude = bars
+		var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(ray)
+		if hit.is_empty():
+			return true
+		if not String((hit["collider"] as Node).get_path()).to_lower().contains("cage"):
+			return false
+		bars.append(hit["rid"] as RID)
+	return false
 
 
 func _looks_at_him(player: Player) -> bool:

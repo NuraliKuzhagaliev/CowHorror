@@ -87,4 +87,8 @@ func _build() -> void:
 	add_child(touch)
 	var use: Interactable = Graybox.add_interactable(touch, "STATION_PROMPT_LOOK")
 	use.hand = &"take"
-	use.interacted.connect(func(player: Player) -> void: player.show_message("CH1_SIGN_LOOK"))
+	use.is_local = true
+	use.interacted.connect(func(player: Player) -> void:
+		# A knock on the loose tin.
+		WorldSfx.play_at(self, "tin_shake", board(), -14.0, 0.8, 9.0)
+		player.show_message("CH1_SIGN_LOOK"))

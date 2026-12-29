@@ -119,8 +119,13 @@ func test_the_story_from_the_stop_to_the_farm() -> void:
 	_tick(story, 0.2)
 	assert_eq(story.phase, SteppeStory.Phase.MENDED)
 	story.talk.stop()
-	_tick(story, SteppeStory.SCREAM_AFTER + 0.3)
-	assert_eq(story.phase, SteppeStory.Phase.SCREAM)
+	for step: int in 400:
+		if story.phase != SteppeStory.Phase.MENDED:
+			break
+		_tick(story, 0.1)
+		if story.loss.hum.is_processing():
+			story.loss.hum._process(0.1)
+	assert_eq(story.phase, SteppeStory.Phase.SCREAM, "after his humming has broken off")
 	while story.loss.is_running:
 		story.loss.advance(0.05)
 	assert_false(story.friend.visible, "he is gone")

@@ -159,7 +159,7 @@ func test_gesture_selection() -> void:
 	assert_eq(InteractionDriver.gesture_for(&"interact", false, true), InteractionDriver.Gesture.REACH)
 	assert_eq(InteractionDriver.gesture_for(&"interact", true, true), InteractionDriver.Gesture.PICKUP)
 	assert_eq(InteractionDriver.gesture_for(&"interact", true, false), InteractionDriver.Gesture.NONE, "no known point, no reach")
-	assert_eq(InteractionDriver.gesture_for(&"wave", false, true), InteractionDriver.Gesture.NONE)
+	assert_eq(InteractionDriver.gesture_for(&"no_such_clip", false, true), InteractionDriver.Gesture.NONE)
 
 
 func test_arm_direction_keeps_the_arm_in_front_of_the_body() -> void:
