@@ -162,7 +162,7 @@ var is_gaunt: bool = false
 ## How long something has held him up right before a hiding place.
 var _stand_for: float = 0.0
 var _errand: Vector3 = Vector3.INF
-## Host: he comes to the bars to look at somebody (`KeyShown`): whatever stirs in the other cages, he does not turn to it.
+## Host: he comes to the bars to look at somebody (`KeyShown`): a bolt worked at from inside does not turn him away.
 var has_eyes_for_one: bool = false
 var _errand_left: float = 0.0
 var _errand_limit: float = 0.0

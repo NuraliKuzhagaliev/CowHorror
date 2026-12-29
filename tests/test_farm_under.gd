@@ -643,6 +643,22 @@ func test_he_shows_the_key_to_the_first_one_awake() -> void:
 	assert_eq(_story.phase, FarmsteadStory.Phase.BASEMENT)
 
 
+## Whoever is awake can work at the bolt from inside, and it is loud: they still see the key.
+func test_he_shows_the_key_though_somebody_works_at_a_bolt() -> void:
+	_level.cages.in_basement = true
+	_level.cages.move_below(_player)
+	_story._begin_search(KeyShown.WAIT_AT)
+	_story._enter(FarmsteadStory.Phase.BASEMENT)
+	var shown: KeyShown = _under.shown
+	await wait_until(func() -> bool: return shown.step == KeyShown.Step.WAITS and _farmer.is_checking(), 10.0)
+	_level.cages.dreams.wake(1)
+	for shove: int in 6:
+		NoiseSystem.report(_level.cages.door_at(FarmCages.COUNT + FarmCages.BASEMENT_COUNT - 1), FarmCages.PRY_NOISE, NoiseSystem.Kind.ITEM)
+		await wait_seconds(0.4)
+	await wait_until(func() -> bool: return shown.step == KeyShown.Step.LOOKS, KeyShown.COMES_WITHIN)
+	assert_eq(shown.step, KeyShown.Step.LOOKS)
+
+
 func test_nobody_asleep_nothing_shown() -> void:
 	_level.cages.in_basement = true
 	_player.global_position = FarmUnderground.SPAWN_BELOW
