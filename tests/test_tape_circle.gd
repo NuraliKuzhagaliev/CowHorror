@@ -320,6 +320,7 @@ func test_the_names_come_back_when_the_holder_dies_or_the_level_goes() -> void:
 func _stands(player: Player) -> bool:
 	var sync: PlayerSync = player.get_node(^"Sync") as PlayerSync
 	sync._interpolator.push(sync._now(), player.global_position, player.rotation.y)
+	sync.net_solid = not _circle.has_in(player.get_multiplayer_authority())
 	return true
 
 
@@ -333,6 +334,9 @@ func test_a_friend_holds_it_low_in_both_hands() -> void:
 	await wait_until(func() -> bool: return not _stands(team[1]), 0.6)
 	assert_eq(_circle.holder, 2)
 	assert_almost_eq(team[0].camera_strap.shown_shared(), 0.0, 0.001)
+	var seat: Vector3 = TapeCircle.seat_of(team[1], _circle.seats.find(1)).origin
+	assert_lt(Vector2(team[0].global_position.x - seat.x, team[0].global_position.z - seat.z).length(), 0.03, "this machine's player stays at their place, so near")
+	assert_false(team[0].wants_solid(), "nobody pushes them apart")
 	var look: CamcorderLook = CamcorderLook.inside(_camera)
 	var pose: InteractionPose = team[1].animator.pose_modifier()
 	var skeleton: Skeleton3D = pose.get_skeleton()

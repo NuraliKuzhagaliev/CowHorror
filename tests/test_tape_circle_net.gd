@@ -108,6 +108,10 @@ func test_both_see_the_same_files_and_only_the_holder_leafs() -> void:
 	assert_true(_circle(_client).has_in(_guest))
 	assert_true(_there[_guest].keys_go_elsewhere(), "the guest stands in it")
 	assert_not_null(_circle(_client)._copy, "with the screen before the face")
+	for tag: Player in [_here[_guest], _there[1]] as Array[Player]:
+		assert_false((tag.get_node(^"%NameTag") as Label3D).visible, "no names over the heads")
+	assert_true(_there[1].camera_strap.is_shared, "the guest sees it held low")
+	assert_eq(_here[1].camera_strap.shown_shared(), 0.0, "its holder has it before the eyes")
 	_circle(_host).press(CameraBrowser.Press.OK)
 	await wait_seconds(0.2)
 	assert_eq(_circle(_client).browser.state(), _circle(_host).browser.state())
@@ -147,6 +151,8 @@ func test_the_guest_steps_away_and_the_host_ends_it() -> void:
 	await wait_seconds(0.2)
 	assert_false(_circle(_client).is_on())
 	assert_false(_there[_guest].keys_go_elsewhere())
+	for tag: Player in [_here[_guest], _there[1]] as Array[Player]:
+		assert_true((tag.get_node(^"%NameTag") as Label3D).visible, "the names are back")
 
 
 func test_a_peer_that_joins_later_gets_the_whole_state() -> void:
