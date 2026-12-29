@@ -57,6 +57,7 @@ func riverside() -> void:
 	await bot.tap(&"interact")
 	await bot.wait(0.5)
 	bot.log_("dismounted: %s at %s" % [bot.player().vehicle == null, bot._where()])
+	await _read_the_notice(ride)
 	var inside: Array = _world(RiversideStory.WAY_IN.slice(0, 3))
 	await bot.go(inside, 0.9)
 	bot.look_at_point(RiversideKit.to_world(RiversideStory.CASHIER_AT) + Vector3.UP * 1.5)
@@ -88,6 +89,22 @@ func riverside() -> void:
 	_shots_while(ride, RiversideStory.Phase.TO_SKIP, 8.0, "to_skip")
 	await bot.go(_world(RiversideStory.ROUTE_ROAD.slice(1)), 2.5, false, func() -> bool: return ride.phase == RiversideStory.Phase.SKIP)
 	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 30.0, "steppe level")
+
+
+## The notice on the shop's door, cattle tag 0417: whoever stands before it reads it out.
+func _read_the_notice(ride: RiversideStory) -> void:
+	var notice: Node3D = ride.notes.notice
+	await bot.go(_world(RiversideStory.WAY_IN.slice(0, 1)) + [notice.global_position + notice.global_basis.z * 1.3], 0.5, false, Callable(), 4.0)
+	bot.look_at_point(notice.global_position)
+	await bot.wait(0.5)
+	bot.shot("notice")
+	var is_said: bool = await bot.wait_for(func() -> bool: return ride.narrator.heard.has("S3_FLYER"), 12.0, "the notice is read out")
+	_check("notice_read", is_said, "prompt %s at %s" % [bot._prompt(), bot._where()])
+	await bot.tap(&"interact")
+	await bot.wait(0.5)
+	bot.shot("notice_near")
+	await bot.tap(&"interact")
+	await bot.wait(0.3)
 
 
 ## The tape off its shelf, to the door with it, the cashier's scene, and the bill paid at the till.
@@ -184,19 +201,23 @@ func _over_the_bridge(ride: RiversideStory, from: int = 1) -> void:
 	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(0, 1)), 0.3)
 	bot.log_("at the gap, pushing: %s" % bot.player().is_pushing())
 	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(1, 2)), 0.6)
-	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2)), 1.5)
+	# On the far part he turns round for his friend, as people do; `until=ahead` runs on without looking.
+	var turns_at: int = RiversideStory.ROUTE_OVER.size() if bot.until == "ahead" else 9
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2, turns_at)), 1.2, bot.until == "ahead")
 	bot.look_at_point(RiversideKit.to_world(Vector3(1503.8, 9.5, -7.0)))
 	var collapse: BridgeCollapse = bot.level().get(&"collapse")
 	await bot.wait_for(func() -> bool: return collapse.is_way_back_gone(), 40.0, "the way back falls")
-	for i: int in 5:
-		await bot.wait(0.6)
+	bot.log_("BRIDGE he is at %s, I at %s" % [RiversideKit.to_model(ride.friend.global_position).snapped(Vector3.ONE * 0.1), RiversideKit.to_model(bot.player().global_position).snapped(Vector3.ONE * 0.1)])
+	for i: int in 16:
+		await bot.wait(0.5)
 		bot.shot("bridge_falls")
+	bot.log_("BRIDGE feet locked %s, looks to %.0f degrees" % [bot.player().feet_locked, rad_to_deg(bot.player().rotation.y)])
 	# He waits for him where they get on again. Straight towards him is over the parapet and into the river.
 	for index: int in 5:
 		bot.look_at_point(ride.friend.global_position + Vector3.UP * 1.3)
 		await bot.wait(3.0)
 		bot.shot("gap_%d" % index)
-	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(-2)), 1.5)
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(mini(turns_at, RiversideStory.ROUTE_OVER.size() - 2))), 1.5)
 	bot.look_at_point((bot.level().find_child("sign_directions", true, false) as VisualInstance3D).global_transform * Vector3(1531.4, 3.8, 63.6))
 	await bot.wait(0.5)
 	bot.shot("sign")
@@ -1276,6 +1297,7 @@ func farm() -> void:
 		bot.shot("meeting_%d" % index)
 		await bot.wait(9.0)
 	await bot.wait_for(func() -> bool: return story.phase == FarmsteadStory.Phase.SEARCH, 60.0, "SEARCH")
+	await _empty_sack()
 	await _farm_fetch("pickup_jack")
 	await _farm_step(FarmsteadRules.Step.JACK_UP)
 	await _farm_fetch("wrench")
@@ -1286,6 +1308,49 @@ func farm() -> void:
 	await _farm_step(FarmsteadRules.Step.WHEEL_ON)
 	await _farm_step(FarmsteadRules.Step.JACK_DOWN)
 	bot.log_("parts in: %d, checkpoint %s" % [pickup.parts(), CheckpointService.current.last.get("checkpoint_id", "")])
+
+
+## He has been back for his sack while nobody looked: the cloth, the blood, the mugs with the names.
+func _empty_sack() -> void:
+	var sack: FarmSack = bot.level().get_node(^"FarmSack") as FarmSack
+	await bot.wait_for(func() -> bool: return sack.is_empty, 40.0, "the sack is empty")
+	bot.log_("sack laid %s, empty %s, names %s" % [sack.is_laid, sack.is_empty, sack.names])
+	await _farm_go(sack.to_global(Vector3(0.0, 0.0, 1.4)), 0.6)
+	bot.look_at_point(sack.global_position)
+	await bot.wait(0.5)
+	bot.shot("empty_sack")
+	await bot.go([sack.to_global(Vector3(0.0, 0.0, 0.35))], 0.4, false, Callable(), 3.0)
+	await _farm_use("mugs", sack.names_at(), func() -> bool: return sack.is_read, 2.0)
+	await bot.wait(1.2)
+	bot.shot("mugs")
+	_check("the names are read", sack.is_read, "%s" % [sack.names])
+	await bot.wait(8.0)
+	bot.log_("said of the sack: %s" % [(bot.story() as FarmsteadStory).narrator.heard.slice(-6)])
+
+
+## The two rooms of map set v25 upstairs, and the diary in the wife's wardrobe.
+func _rooms_upstairs() -> void:
+	var farm: Node3D = bot.level().get(&"farm") as Node3D
+	for room: String in ["marker_nursery", "marker_wife_room"]:
+		_check(room, await _farm_go(SteppeKit.marker(farm, room), 0.7), bot._where())
+		for quarter: int in 4:
+			bot.player().rotation.y = quarter * PI / 2.0 + 0.4
+			bot.player().set_pitch(-0.15)
+			await bot.wait(0.4)
+			bot.shot("%s_%d" % [room.trim_prefix("marker_"), quarter])
+	await _farm_go(Vector3(66.7, 3.6, -34.2), 0.5)
+	for height: float in [4.6, 4.2, 5.0]:
+		bot.look_at_point(Vector3(66.4, height, -32.8))
+		await bot.wait(0.3)
+		bot.log_("the wife's wardrobe: %s" % bot._prompt())
+		if bot._prompt() != "-":
+			await bot.tap(&"interact")
+			break
+	await bot.wait(1.0)
+	bot.look_at_point(Vector3(66.75, 3.95, -32.75))
+	await bot.wait(0.4)
+	bot.log_("in the wardrobe: %s" % bot._prompt())
+	bot.shot("diary")
 
 
 func farm_house() -> void:
@@ -1300,6 +1365,7 @@ func farm_house() -> void:
 	await bot.wait(1.5)
 	bot.teleport(Vector3(78.0, 0.3, -38.0))
 	await _farm_fetch("pickup_keys")
+	await _rooms_upstairs()
 	await _farm_fetch("pickup_battery")
 	await _farm_step(FarmsteadRules.Step.KEYS)
 	await _farm_step(FarmsteadRules.Step.BATTERY)
@@ -1310,7 +1376,8 @@ func farm_house() -> void:
 	await _farm_fetch("pickup_fuel")
 	await _farm_step(FarmsteadRules.Step.FUEL)
 	bot.log_("parts in: %d, checkpoint %s" % [pickup.parts(), CheckpointService.current.last.get("checkpoint_id", "")])
-	await _farm_drive(pickup, story)
+	if bot.until != "parts":
+		await _farm_drive(pickup, story)
 
 
 ## The whole truck with real keys, the way the owner played it: the tarp, the jack, the wheel, and the jack left under it.
@@ -1539,8 +1606,7 @@ func _leave_basement() -> void:
 	_blind_farmer()
 	await bot.wait(1.0)
 	cages.dreams.wake(1)
-	await bot.wait(3.0)
-	bot.shot("cage")
+	await _watch_him_and_arman(under)
 	await bot.tap_key(_key_of(&"flashlight"))
 	await bot.wait(0.5)
 	bot.shot("cage_torch")
@@ -1554,6 +1620,7 @@ func _leave_basement() -> void:
 		await _farm_use("a friend's bolt", cages.door_at(other) + Vector3(0.5, 1.1, 0.26), func() -> bool: return not cages.inside.has(peer), FarmCages.OPEN_SECONDS + 3.0)
 		await _shake(cages, peer, other)
 	bot.shot("basement")
+	await _up_to_arman(story)
 	await _farm_go(Vector3(79.6, -2.9, -88.55), 0.5)
 	bot.shot("vent")
 	await _farm_use("the grate", FarmUnderground.GRATE_POINT, func() -> bool: return under.grate_open, UndergroundRules.GRATE_SECONDS + 3.0)
@@ -1568,6 +1635,35 @@ func _leave_basement() -> void:
 	await _farm_go(Vector3(78.0, 0.0, -79.4), 0.8)
 	await bot.wait_for(func() -> bool: return story.phase == FarmsteadStory.Phase.KEY, 5.0, "KEY")
 	bot.shot("out")
+
+
+## Awake in the cage: the farmer at the bars with the key; when he has gone, Arman opposite, and the eyes go there.
+func _watch_him_and_arman(under: FarmUnderground) -> void:
+	var him: ArmanRemains = bot.level().get(&"arman") as ArmanRemains
+	var farmer: FarmsteadFarmer = (bot.level().get(&"hunters") as FarmHunters).farmer
+	var step: int = -1
+	for index: int in 40:
+		if int(under.shown.step) != step:
+			step = under.shown.step
+			bot.log_("KEY SHOWN %s, he is %.1f m off" % [KeyShown.Step.keys()[step], farmer.global_position.distance_to(bot.player().global_position)])
+		if step == KeyShown.Step.LOOKS or step == KeyShown.Step.COMES:
+			bot.look_at_point(farmer.global_position + Vector3.UP * 1.5)
+			await bot.wait(0.2)
+			bot.shot("key_shown")
+		if him.was_seen and step == KeyShown.Step.DONE:
+			break
+		await bot.wait(0.6)
+	bot.shot("arman_from_the_cage")
+	_check("arman is seen from the cage", him.was_seen, "%s" % [(bot.story() as FarmsteadStory).narrator.heard.slice(-6)])
+	await bot.wait(7.0)
+
+
+func _up_to_arman(story: FarmsteadStory) -> void:
+	var him: ArmanRemains = bot.level().get(&"arman") as ArmanRemains
+	await _farm_go(him.global_position + him.global_basis.z * 1.2, 0.6)
+	await _farm_use("arman", him.body.bone_position(&"chest"), func() -> bool: return story.body_found, 1.5)
+	bot.shot("arman_near")
+	_check("arman is looked at", story.body_found)
 
 
 ## Host: he is sent to look at a cage of the barn; the key is pulled from behind and brought back to the truck.
@@ -1699,10 +1795,45 @@ func _farm_drive(pickup: FarmPickup, story: FarmsteadStory) -> void:
 	var eye: Camera3D = bot.get_viewport().get_camera_3d() if bot.player().get_viewport() == null else bot.player().get_viewport().get_camera_3d()
 	bot.log_("eye over the truck: %s" % (truck.global_transform.affine_inverse() * eye.global_position))
 	bot.shot("headlights")
+	if bot.until != "village":
+		_end_as_released()
 	await _farm_way_out(truck)
-	await bot.wait_for(func() -> bool: return bot.story() is N3Story, 60.0, "chapter 3")
-	await bot.wait(3.0)
-	bot.shot("village")
+	if bot.until == "village":
+		await bot.wait_for(func() -> bool: return bot.story() is N3Story, 60.0, "chapter 3")
+		await bot.wait(3.0)
+		bot.shot("village")
+		return
+	await _the_end(story)
+
+
+## A development build goes on to the drafts of chapter 3. The released game ends here: `ChapterDirector.complete_chapter`
+## calls `finish_game(PAUSE)`. The bot keeps the first from happening and does the second.
+func _end_as_released() -> void:
+	(bot.level().get(&"finale") as FarmFinale).driven_off.connect(func() -> void:
+		ChapterDirector.current.set(&"_busy_until_msec", Time.get_ticks_msec() + 600000))
+
+
+## Black, the lantern and the tune; then the last card, the numbers and the main menu.
+func _the_end(story: FarmsteadStory) -> void:
+	await bot.wait_for(func() -> bool: return story.phase == FarmsteadStory.Phase.DONE, 30.0, "DONE")
+	var began: int = Time.get_ticks_msec()
+	while CutscenePlayer.is_any_running() and Time.get_ticks_msec() - began < 60000:
+		bot.shot("dark_lantern")
+		await bot.wait(1.5)
+	bot.log_("the dark took %.1f s" % ((Time.get_ticks_msec() - began) / 1000.0))
+	if bot.multiplayer.is_server():
+		ChapterDirector.current.finish_game(Chapters.PAUSE)
+	for index: int in 6:
+		await bot.wait(1.5)
+		bot.shot("ending_%d" % index)
+	var buttons: Array = bot.main.find_children("*", "Button", true, false).filter(func(one: Node) -> bool: return (one as Button).is_visible_in_tree()).map(
+		func(one: Node) -> String: return (one as Button).text)
+	bot.log_("ending %s, buttons %s, mouse %d" % [ChapterDirector.current.ending, buttons, Input.mouse_mode])
+	if not buttons.is_empty():
+		await bot.click(buttons[-1])
+		await bot.wait(2.5)
+		_state("after the end")
+		bot.shot("menu_again")
 
 
 ## Walks up to the farmer, is caught, gets out of the cage alone.
@@ -1732,25 +1863,87 @@ func farm_cage() -> void:
 	await bot.wait(0.3)
 	bot.shot("in_the_cage")
 	bot.log_("cage: at %s held %s" % [bot._where(), cages.is_held(1)])
-	# Whoever is put in there dreams; the dreams have their own checks.
-	cages.dreams.wake(1)
+	await _dream()
 	await bot.wait_for(func() -> bool: return not bot.player().is_asleep, 10.0, "awake")
+	bot.log_("tag %s, he %s" % [EarTag.Colour.keys()[cages.tag_of(1)], Zorka.State.keys()[(level.get(&"hunters") as FarmHunters).farmer.state]])
+	bot.shot("awake")
 	await bot.wait(3.0)
 	await _farm_use("pry", Vector3(12.6, 1.1, -69.75), func() -> bool: return not cages.is_held(1), FarmCages.PRY_SECONDS + 4.0)
 	await bot.wait(1.0)
 	var out: bool = await bot.go([Vector3(12.6, 0.0, -70.4), Vector3(12.6, 0.0, -68.6), Vector3(14.0, 0.0, -67.0)], 0.5, false, Callable(), 5.0)
 	bot.shot("out_of_the_cage")
-	# Arman hangs in the basement opposite the cages.
-	var him: ArmanRemains = bot.level().get(&"arman") as ArmanRemains
-	var chest: Vector3 = him.body.bone_position(&"chest")
-	bot.teleport(him.global_position + Vector3(0.0, 0.1, -3.4))
-	bot.look_at_point(chest)
-	await bot.wait(0.5)
-	bot.shot("arman_from_the_cages")
-	await bot.go([him.global_position + Vector3(0.0, 0.0, -1.2)], 0.4, false, Callable(), 6.0)
-	await _farm_use("arman", chest, func() -> bool: return story.body_found, 1.0)
-	bot.shot("arman_near")
-	bot.log_("out %s, body found %s" % [out, story.body_found])
+	bot.log_("out %s, held %s" % [out, cages.is_held(1)])
+
+
+## Walks the dream to its end with the keys: from right mark to right mark, as somebody who has understood them.
+## `until=lost`: stands still until the place has rotted.
+func _dream() -> void:
+	var dreams: DreamDirector = (bot.level().get(&"cages") as FarmCages).dreams
+	if not await bot.wait_for(func() -> bool: return dreams.dream != null and dreams.dream.way != null, 15.0, "the dream"):
+		return
+	var began: int = Time.get_ticks_msec()
+	var how: Array[StringName] = [&""]
+	dreams.woke.connect(func(_who: Player, reason: StringName) -> void: how[0] = reason, CONNECT_ONE_SHOT)
+	bot.log_("DREAM %s" % dreams.dream.theme)
+	bot.tag("dream_%s" % dreams.dream.theme)
+	var next: float = 0.0
+	var way: Array[Vector3] = []
+	var goal: Vector3 = Vector3.INF
+	while is_instance_valid(dreams) and dreams.dream != null and bot.player().is_asleep:
+		await bot.get_tree().physics_frame
+		var dream: Dream = dreams.dream
+		if dream == null or dream.walker == null:
+			continue
+		var past: float = (Time.get_ticks_msec() - began) / 1000.0
+		if past >= next:
+			next += 10.0
+			bot.log_("DREAM %.0f s: scale %.0f, right %d, false %d, trap %s, at %s" % [past, dream.scale_of_it.value, dream.way.right_marks,
+				dream.way.false_marks, dream.way.is_waiting, dream.walker.position.snapped(Vector3.ONE * 0.1)])
+			bot.shot("dream_%s" % dream.theme)
+		if bot.until == "lost":
+			continue
+		var right: Vector3 = dream.way.right_place()
+		if right != goal:
+			goal = right
+			way = await _way_in_dream(dream, right)
+		_step_in_dream(dream, way)
+	bot.release_all()
+	bot.log_("DREAM over after %.0f s: %s" % [(Time.get_ticks_msec() - began) / 1000.0, how[0]])
+
+
+## The points to the right mark; in the house through its door, the two rooms and into the next corridor.
+func _way_in_dream(dream: Dream, right: Vector3) -> Array[Vector3]:
+	var points: Array[Vector3] = []
+	if not right.is_finite():
+		return points
+	var house: DreamWayHouse = dream.way as DreamWayHouse
+	var legs: Array[Vector3] = [right]
+	if house != null:
+		var key: Vector3i = house.right_door
+		var beyond: Vector3i = Vector3i(key.x, key.y + key.z, -key.z)
+		legs = [house._place_of(key, -0.7), house._place_of(key, 0.75), house._place_of(beyond, 0.75), house._place_of(beyond, -0.8)]
+	var from: Vector3 = dream.walker.position
+	for index: int in legs.size():
+		# A shut door is no way for the search: straight through it.
+		if house == null or index in [0, 2]:
+			var search: DreamPath = DreamPath.to(dream.world, from, legs[index], DreamPath.FINE if house != null else DreamPath.CELL)
+			while is_instance_valid(dream) and not search.advance():
+				await bot.get_tree().physics_frame
+			if search.is_there:
+				points.append_array(Array(search.way()))
+		points.append(legs[index])
+		from = legs[index]
+	return points
+
+
+func _step_in_dream(dream: Dream, way: Array[Vector3]) -> void:
+	var walker: DreamWalker = dream.walker
+	while not way.is_empty() and DreamWay.flat(way[0] - walker.position).length() < 0.45:
+		way.remove_at(0)
+	if not way.is_empty():
+		var to: Vector3 = way[0] - walker.position
+		walker.rotation.y = atan2(-to.x, -to.z)
+	bot.key(&"move_forward", not way.is_empty() or dream.walker.slow)
 
 
 ## Into the corn until she comes.
