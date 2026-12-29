@@ -1341,8 +1341,10 @@ func _has_line_of_sight(player: Player) -> bool:
 func sight_heights(player: Player) -> Array[float]:
 	var stance: Stance = player.get_node_or_null(^"%Stance") as Stance
 	if stance != null and player.is_low():
+		if TableCrawl.table_at(player.global_position) == null:
+			return [0.9, 0.6, 0.25]
 		# Under a table: below its top, or she would look through it.
-		return [0.9, 0.6, 0.25] if TableCrawl.table_at(player.global_position) == null else [0.45, 0.35, 0.2]
+		return [0.45, 0.35, 0.2]
 	return [1.55, 1.1, 0.3]
 
 

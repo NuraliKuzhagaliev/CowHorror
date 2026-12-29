@@ -50,6 +50,8 @@ func _not_in_the_field(out: PackedVector3Array) -> PackedVector3Array:
 ## Runs last: the doors are taken out of the way for it.
 func test_a_walk_over_the_farm_finds_no_way_out_and_reaches_every_place() -> void:
 	var farm: Node3D = _level.get(&"farm") as Node3D
+	# The cages look after bolts on doors that are gone now.
+	(_level.find_children("*", "FarmCages", true, false)[0] as FarmCages).process_mode = Node.PROCESS_MODE_DISABLED
 	for entry: Array in FarmsteadKit.DOORS.values():
 		if not String(entry[0]) in FarmsteadKit.LOCKED:
 			(farm.get_node(NodePath(String(entry[0]))) as Door).free()

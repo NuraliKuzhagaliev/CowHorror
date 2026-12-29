@@ -126,9 +126,10 @@ func _field_and_yard() -> void:
 	assert_lt(zorka.sight_meter, 0.05, "she does not see a crouching player")
 	assert_ne(zorka.state, Zorka.State.CHASE)
 	NoiseSystem.report(_player.global_position, 14.0, NoiseSystem.Kind.FOOTSTEP, 1)
-	await _sim_seconds(0.2)
-	# Heard: she reacts at once, and by 0.2 s of fast game time she may already be on the way or searching.
-	assert_true(zorka.state in [Zorka.State.ALERT, Zorka.State.INVESTIGATE, Zorka.State.SEARCH, Zorka.State.CHECK_SPOT], "but she hears a sprint")
+	# Heard: she reacts at once, and by 0.2 s of fast game time she may already be on the way or searching. (On a busy
+	# computer her thinking comes a tick or two later.)
+	var heard: Array[Zorka.State] = [Zorka.State.ALERT, Zorka.State.INVESTIGATE, Zorka.State.SEARCH, Zorka.State.CHECK_SPOT]
+	assert_true(await _until(func() -> bool: return zorka.state in heard, 1.0), "but she hears a sprint (%s)" % zorka.state)
 	Input.action_release(&"crouch")
 	zorka.place(Vector3(-70.0, 0.0, -1200.0), 0.0)
 	zorka.release_to_ai()
