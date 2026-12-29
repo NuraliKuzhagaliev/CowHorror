@@ -1316,6 +1316,8 @@ func farm() -> void:
 
 func _the_wheel(pickup: FarmPickup) -> void:
 	await _farm_fetch("pickup_jack")
+	if bot.until == "wheel":
+		await _the_jack_from_near(pickup)
 	await _farm_step(FarmsteadRules.Step.JACK_UP)
 	await _farm_fetch("wrench")
 	await _farm_step(FarmsteadRules.Step.NUTS)
@@ -1325,6 +1327,36 @@ func _the_wheel(pickup: FarmPickup) -> void:
 	await _farm_step(FarmsteadRules.Step.WHEEL_ON)
 	await _farm_step(FarmsteadRules.Step.JACK_DOWN)
 	bot.log_("parts in: %d, checkpoint %s" % [pickup.parts(), CheckpointService.current.last.get("checkpoint_id", "")])
+
+
+## The same hold from an arm's length and from nearer: whoever kneels down close to the truck must not lose it.
+func _the_jack_from_near(pickup: FarmPickup) -> void:
+	var step: int = FarmsteadRules.Step.JACK_UP
+	var truck: Node3D = pickup.vehicle
+	var at: Vector3 = truck.global_transform * (FarmPickup.POINTS[step] as Vector3)
+	var point: RepairPoint = pickup.get(&"_points")[step] as RepairPoint
+	for off: float in [1.1, 0.8, 0.65, 0.5, 0.4]:
+		bot.teleport(Vector3(at.x, 0.3, at.z) + truck.global_basis.x * off)
+		await bot.wait(1.2)
+		if bot.player().inspect.is_open():
+			await bot.tap(&"interact")
+			await bot.wait(0.5)
+		bot.look_at_point(at)
+		await bot.wait(0.4)
+		var from: Vector3 = bot.player().global_position
+		var asked: String = bot._prompt()
+		bot.key(&"interact", true)
+		var most: float = 0.0
+		var told: Array[String] = []
+		for index: int in 12:
+			await bot.wait(0.2)
+			most = maxf(most, point.interactable().progress)
+			told.append("%s %.2f" % [bot._prompt().right(12), point.interactable().progress])
+		bot.shot("jack_from_%d_cm" % roundi(off * 100.0))
+		bot.key(&"interact", false)
+		_check("the jack from %.2f m" % off, most > 0.4, "stood at %s, prompt %s, best share %.2f: %s" % [from.snapped(Vector3.ONE * 0.01), asked, most, told])
+		point.start_over()
+		await bot.wait(1.2)
 
 
 ## He has been back for his sack while nobody looked: the cloth, the blood, the mugs with the names.
