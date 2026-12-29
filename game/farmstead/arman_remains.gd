@@ -109,6 +109,16 @@ static func create(parent: Node3D, wrist: Vector3, floor_y: float, yaw: float, c
 	return remains
 
 
+func _ready() -> void:
+	multiplayer.peer_connected.connect(_tell_newcomer)
+
+
+## Host: whoever joins later reads his name struck out on the board like the others.
+func _tell_newcomer(peer: int) -> void:
+	if multiplayer.is_server() and was_seen:
+		_apply_known.rpc_id(peer, true)
+
+
 ## The atlas with his wounds (the glb keeps only the usual one), on copies: the materials are shared.
 func _put_on_dead_texture() -> void:
 	for mesh: MeshInstance3D in body.meshes():
@@ -280,7 +290,7 @@ func owed() -> Array[int]:
 
 ## Host: as a checkpoint has it. Numbers of a JSON file come back as floats.
 func restore(is_known: bool, owed_to: Variant) -> void:
-	was_seen = is_known
+	_apply_known.rpc(is_known)
 	_overlooked = 0.0
 	_owed.clear()
 	if not is_known or not owed_to is Array:
