@@ -18,6 +18,7 @@ const COMES_WITHIN: float = 9.0
 const HANGS: float = 1.7
 const TURNS: float = 2.8
 const SAID_AFTER: float = 1.1
+const CLEARS_AFTER: float = 3.2
 const LEAVES_WITHIN: float = 16.0
 ## Out of the slaughterhouse, across the yard.
 const GOES_TO: Vector3 = Vector3(100.0, 0.0, -92.0)
@@ -61,6 +62,11 @@ func reset() -> void:
 
 func is_over() -> bool:
 	return step == Step.DONE
+
+
+## Host: he has turned away from the bars and is some steps off: what hangs behind him can be seen.
+func has_turned_away() -> bool:
+	return is_over() or (step == Step.LEAVES and _clock >= CLEARS_AFTER)
 
 
 ## He is at it, and nothing else is asked of him.

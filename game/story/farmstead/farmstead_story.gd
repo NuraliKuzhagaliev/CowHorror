@@ -137,11 +137,11 @@ func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> v
 	_walk.finished.connect(_on_sack_delivered)
 	_walk.laid_down.connect(func() -> void: _sack.lay(FarmSack.PLACE, FarmSack.PLACE_YAW))
 	_sack = parts["sack"] as FarmSack
-	_sack.opened.connect(_on_sack_opened)
+	_sack.read.connect(_on_sack_read)
 	(parts["board"] as HerdBoard).read.connect(_on_board_read)
 	(parts["dusk"] as FarmDusk).went_out.connect(_on_lamps_out)
 	_arman = parts["arman"] as ArmanRemains
-	_arman.seen.connect(func(player: Player) -> void: say(FarmTalks.ARMAN_SEEN, _arman.global_position, player.get_multiplayer_authority()))
+	_arman.seen.connect(_on_arman_seen)
 	(parts["heads"] as CarcassHeads).mooed.connect(_on_moo)
 	(parts["crows"] as FarmCrows).flew.connect(func(at: Vector3) -> void: _hunters.farmer.investigate(at * Vector3(1.0, 0.0, 1.0)))
 	_pickup.uncovered.connect(_on_uncovered)
@@ -474,20 +474,25 @@ func stuck_hint() -> String:
 
 # ---- what is found, who is caught ------------------------------------------------------------------------
 
-## Host: somebody looked at Arman in the calf pen of the cowshed (the level's interactable).
+## Host: the first of them who woke has Arman before their eyes, opposite the cages. Now they know whom he carried past them.
+func _on_arman_seen(player: Player) -> void:
+	# The words about the key come to their end first.
+	say(FarmTalks.ARMAN_SEEN if _talk.is_over() else [["*", "FST_ARMAN_SEE", 1.6]] + FarmTalks.ARMAN_SEEN.slice(1), player.global_position,
+		player.get_multiplayer_authority())
+	if _sack.is_laid:
+		_talk.add(FarmTalks.ARMAN_CARRIED)
+
+
+## Host: somebody went up to Arman and looked at him (the level's interactable).
 func find_body(at: Vector3) -> void:
 	if not multiplayer.is_server() or body_found:
 		return
 	body_found = true
 	narrator.player_line("F2_GRP_FRIEND", at)
-	_talk_at = at
-	_talk.add(FarmTalks.ARMAN_BLANKET)
-	if _sack.is_open:
-		_talk.add(FarmTalks.ARMAN_LATE)
 
 
-## Host: the cloth has fallen open. Who has not seen Arman takes the wet mug for hope; who has knows how late they were.
-func _on_sack_opened(player: Player) -> void:
+## Host: the empty cloth and the names. Who has not seen Arman takes the wet mug for hope; who has knows whose blood it is.
+func _on_sack_read(player: Player) -> void:
 	say(FarmTalks.SACK + (FarmTalks.SACK_LATE if body_found or _arman.was_seen else FarmTalks.SACK_HOPE), _sack.global_position,
 		player.get_multiplayer_authority())
 
@@ -658,8 +663,10 @@ func set_state(state: Dictionary) -> void:
 		return
 	var saved: Variant = state.get("phase", 0)
 	var back_to: int = clampi(int(saved), 0, Phase.START) if saved is int or saved is float else 0
-	body_found = str(state.get("body_found", false)) == "true"
-	_arman.was_seen = body_found or str(state.get("arman_seen", false)) == "true"
+	# Nobody has seen him before the basement: in saves of before 2026-12-29 he lay in the cowshed.
+	var knows: bool = back_to >= Phase.BASEMENT
+	body_found = knows and str(state.get("body_found", false)) == "true"
+	_arman.was_seen = body_found or knows and str(state.get("arman_seen", false)) == "true"
 	_talk.stop()
 	_talk_at = Vector3.INF
 	_said.clear()

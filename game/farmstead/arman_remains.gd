@@ -1,14 +1,15 @@
 class_name ArmanRemains
 extends Node3D
-## Arman's body as the farmer left it in the open calf pen of the cowshed (the owner, 2026-12-22 and 23): his own model on its back, the arm the
-## tentacle took gone at the shoulder, and our own gore hung on his bones (tools/farm/build_arman_gore.py): half the face
-## torn off to the skull with the eye out on its nerve, the ribs open, the guts spilled onto the floor, the shin opened to
-## the bone. Built alike on every peer from these numbers alone. E on him looks at him (`looked_at`, host).
+## Arman as the farmer hung him up in the basement of the slaughterhouse, opposite the cages (the owner, 2026-12-29): his
+## own model by one wrist on a chain, the other arm gone at the shoulder, and our own gore on his bones
+## (tools/farm/build_arman_gore.py): half the face torn off, the ribs and the belly open, the shin opened to the bone. The
+## wounds are those of an animal, but somebody has hung him there: the game does not say who killed him. He does not move.
+## Built alike on every peer from these numbers alone. E on him looks at him (`looked_at`, host).
 ##
-## And somebody was kind to him: a folded blanket lies under his head, a basin stands beside him, his hand has been washed.
-## The first time a player sees him the night stands still for a while (`seen`, host).
+## Whoever wakes in a cage has him before them. The first time a player sees him the night stands still (`seen`, host).
 ##
-## Children: `KillBody` (lying; feet at this node, head along +Z), `Look` (the prompt), blood pools.
+## Children: `KillBody` (this node is on the floor under the wrist, +Z the way he faces), `Look` (the prompt), the chain,
+## blood pools.
 
 signal looked_at(player: Player)
 ## Host: somebody has just seen him, once a game.
@@ -18,40 +19,57 @@ signal seen(player: Player)
 const AGAIN: Array[String] = ["FST_ARMAN_COLD", "FST_ARMAN_FLIES", "F2_ARMAN_POCKETS", "F2_ARMAN_ENOUGH"]
 
 ## He is seen from so near, by eyes turned to him by at least so much (the cosine), looked for so often (seconds).
-const SEEN_WITHIN: float = 7.0
-const SEEN_AHEAD: float = 0.8
+const SEEN_WITHIN: float = 9.0
+const SEEN_AHEAD: float = 0.86
 const SEEN_EVERY: float = 0.25
-## Of these at least two are in clear sight: a post of the pen hides one.
-const SEEN_BONES: Array[StringName] = [&"head", &"chest", &"shin.r"]
+## Whoever is awake down here and has not looked at him in so long (seconds) has their eyes drawn there, for so long.
+const DRAWN_AFTER: float = 3.0
+const DRAWN_FOR: float = 2.6
+const DRAWN_VIEW: float = 44.0
 ## Then nothing is heard of the night for so long, as far as this from him; and it goes to the heart.
 const STILL_SECONDS: float = 7.0
 const STILL_REACH: float = 14.0
 const FRIGHT: float = 15.0
-## What lies under his head and stands beside him (his own space: the head along +Z).
-const PILLOW: Vector3 = Vector3(0.46, 0.075, 0.34)
-const PILLOW_BEYOND: float = 0.1
-const BASIN_BESIDE: Vector3 = Vector3(0.56, 0.0, 0.1)
 
 const GORE: PackedScene = preload("res://assets/models/characters/p5/arman_gore.glb")
 ## Gore piece (a mesh of the glb) -> the bone it hangs on (any case).
 const PIECES: Dictionary[String, String] = {
 	"Face": "head", "Chest": "chest", "Belly": "spine", "Shin": "shin.r", "Stump": "shoulder.l",
 }
+## The guts were made spilled out beside a body that lies: here they hang down before him, turned about this point of the
+## model at rest.
+const BELLY_FROM: Vector3 = Vector3(0.0, 1.05, 0.12)
+const BELLY_TURN: Vector3 = Vector3(-0.72, 0.0, -1.35)
 ## KillBody's key for a model that is no player's: its cut pieces are cached apart.
 const BODY_KEY: int = -5
-## The prompt's box round the lying body (local: x across, z along).
-const LOOK_SIZE: Vector3 = Vector3(1.0, 0.5, 1.9)
-## Blood pools: bone, offset in this node's space, radius.
-const POOLS: Array[Array] = [
-	[&"chest", Vector3(0.0, 0.0, 0.0), 0.55], [&"head", Vector3(0.12, 0.0, 0.05), 0.3],
-	[&"spine", Vector3(0.38, 0.0, 0.0), 0.4], [&"shin.r", Vector3(0.0, 0.0, 0.0), 0.22],
-]
+## So many pictures until the pose is on his bones and the wrist in its place.
+const SETTLES: int = 4
+## The prompt's box round the body: nobody walks through him.
+const LOOK_SIZE: Vector3 = Vector3(0.62, 1.9, 0.5)
+## Blood on the floor under him: offset, radius.
+const POOLS: Array[Array] = [[Vector3(0.04, 0.0, 0.06), 0.62], [Vector3(-0.3, 0.0, 0.34), 0.3], [Vector3(0.34, 0.0, -0.22), 0.22]]
+## From the middle of his body to a wrist held out to the side (metres).
+const REACHES: float = 0.74
+const LINK: Vector3 = Vector3(0.016, 0.062, 0.034)
+## The chain of a map that has none there yet: from the ceiling to the iron round his wrist; and its bulb.
+const BULB: Vector3 = Vector3(0.35, 0.42, 0.55)
+const BULB_COLOUR: Color = Color(1.0, 0.8, 0.52)
+const BULB_REACH: float = 3.6
+const BULB_ENERGY: float = 0.95
+const IRON: Color = Color(0.17, 0.12, 0.09)
 
 var body: KillBody
 ## Host: he has been seen (saved with the story).
 var was_seen: bool = false
+## Host: whether anybody can see him by now (the farmer has gone from the bars). Unset: yes.
+var may_be_seen: Callable = Callable()
 var _look_in: float = 0.0
+var _overlooked: float = 0.0
 var _still: Node
+var _gaze: LookLock
+## Where the iron holds his wrist (the parent's space); the chain goes on so far up (0: the map has one).
+var iron: Vector3
+var _chain: float = 0.0
 ## Host: how often each player has looked.
 var _looks: Dictionary[int, int] = {}
 ## Host: his clothes are heard no oftener than this (seconds).
@@ -59,23 +77,31 @@ const TOUCH_EVERY: float = 0.8
 var _quiet_until: float = 0.0
 
 
-## `feet` on the floor; `yaw` turns the body so that its head lies along the node's +Z.
-static func create(parent: Node3D, feet: Vector3, yaw: float) -> ArmanRemains:
+## `wrist`: where the iron holds it (the parent's space), over the floor at `floor_y`; he faces along `yaw`. `chain`: so
+## long a chain is made over it and a bulb beside it, none for 0: the map has its own. `aside`: his arm is drawn out to
+## the side so far (`KillBody.set_hanging`).
+static func create(parent: Node3D, wrist: Vector3, floor_y: float, yaw: float, chain: float = 0.0, aside: float = 0.0) -> ArmanRemains:
 	var remains: ArmanRemains = ArmanRemains.new()
 	remains.name = "ArmanRemains"
-	remains.position = feet
+	remains.position = Vector3(wrist.x, floor_y, wrist.z) - Vector3(sin(aside), 0.0, 0.0).rotated(Vector3.UP, yaw + PI) * REACHES
+	remains.iron = wrist
 	remains.rotation.y = yaw
+	remains._chain = chain
 	remains.body = KillBody.create_from(ArmanNpc.MODEL, BODY_KEY)
+	# The body's forward is its -Z.
+	remains.body.rotation.y = PI
 	remains.add_child(remains.body)
 	# Not `KillBody.remove_part`: our stump replaces its plain red cap.
 	remains.body.pose.remove_part(KillPose.ARM_LEFT)
-	remains.body.set_lying(1.0)
+	remains.body.set_hanging(aside)
 	remains.body.freeze_clip()
 	remains._put_on_dead_texture()
 	remains._hang_gore()
 	remains._build_look()
+	remains._build_chain()
+	remains._gaze = LookLock.create(remains)
 	parent.add_child(remains)
-	remains._spill_blood.call_deferred()
+	remains._hang_there.call_deferred()
 	return remains
 
 
@@ -120,6 +146,9 @@ func _hang_gore() -> void:
 		skeleton.add_child(attachment)
 		piece.get_parent().remove_child(piece)
 		piece.owner = null
+		if piece_name == "Belly":
+			var turned: Basis = Basis.from_euler(BELLY_TURN)
+			place = Transform3D(turned, BELLY_FROM - turned * BELLY_FROM) * place
 		piece.transform = (rig * skeleton.get_bone_global_rest(bone)).affine_inverse() * place
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		attachment.add_child(piece)
@@ -142,7 +171,7 @@ func _build_look() -> void:
 	var box: BoxShape3D = BoxShape3D.new()
 	box.size = LOOK_SIZE
 	shape.shape = box
-	shape.position = Vector3(0.0, LOOK_SIZE.y / 2.0, LOOK_SIZE.z / 2.0)
+	shape.position = Vector3.UP * LOOK_SIZE.y / 2.0
 	spot.add_child(shape)
 	add_child(spot)
 	var use: Interactable = Graybox.add_interactable(spot, "F2_PROMPT_LOOK_ARMAN")
@@ -150,34 +179,46 @@ func _build_look() -> void:
 	use.interacted.connect(_on_look)
 
 
-## Pools under him, once his bones are where the pose puts them.
-func _spill_blood() -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
-	if not is_inside_tree():
-		return
-	_care_for_him()
+## Once his bones are where the pose puts them, the wrist goes to its iron; what ran out of him is on the floor.
+func _hang_there() -> void:
+	for frame: int in SETTLES:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+		body.global_position += get_parent_node_3d().to_global(iron) - body.bone_position(&"hand.r")
 	for index: int in POOLS.size():
-		var pool: Array = POOLS[index]
-		var at: Vector3 = body.bone_position(pool[0])
-		at.y = global_position.y
-		KillVfx.pool(self, at + global_basis * (pool[1] as Vector3), float(pool[2]), 0.0, 71 + index)
+		KillVfx.pool(self, POOLS[index][0] as Vector3, float(POOLS[index][1]), 0.0, 71 + index)
 
 
-## A blanket folded under his head and the basin his hand was washed in.
-func _care_for_him() -> void:
-	var head: Vector3 = to_local(body.bone_position(&"head"))
-	var pillow: Node3D = FarmThings.blanket(PILLOW, 1)
-	pillow.name = "Pillow"
-	pillow.position = Vector3(head.x, 0.0, head.z + PILLOW_BEYOND)
-	pillow.rotation.y = 0.12
-	add_child(pillow)
-	var basin: Node3D = FarmThings.basin()
-	basin.position = Vector3(head.x + BASIN_BESIDE.x, 0.0, head.z - BASIN_BESIDE.z)
-	add_child(basin)
+## The iron round his wrist and the links up to the ceiling, each across the one before.
+func _build_chain() -> void:
+	if _chain <= 0.0:
+		return
+	var high: float = iron.y - position.y
+	FarmThings.drum(self, 0.042, 0.045, Vector3.UP * (high - 0.03), IRON, 8)
+	var links: int = ceili(_chain / (LINK.y * 0.8))
+	for index: int in links:
+		var link: MeshInstance3D = FarmThings.box(self, LINK, Vector3.UP * (high + 0.03 + (index + 0.5) * _chain / links), IRON)
+		link.rotation.y = PI / 2.0 * (index % 2) + 0.2
+	var bulb: OmniLight3D = OmniLight3D.new()
+	bulb.name = "Bulb"
+	bulb.light_color = BULB_COLOUR
+	bulb.light_energy = BULB_ENERGY
+	bulb.omni_range = BULB_REACH
+	bulb.light_specular = 0.0
+	bulb.position = Vector3.UP * high + BULB
+	add_child(bulb)
+	FarmThings.drum(self, 0.03, 0.07, bulb.position, BULB_COLOUR, 6).material_override = _glass()
 
 
-## Host: whether somebody sees him for the first time.
+static func _glass() -> StandardMaterial3D:
+	var glass: StandardMaterial3D = StandardMaterial3D.new()
+	glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glass.albedo_color = BULB_COLOUR
+	return glass
+
+
+## Host: whether somebody sees him for the first time. Nobody looks past him for long.
 func _physics_process(delta: float) -> void:
 	if was_seen or not multiplayer.is_server():
 		return
@@ -185,38 +226,47 @@ func _physics_process(delta: float) -> void:
 	if _look_in > 0.0:
 		return
 	_look_in = SEEN_EVERY
-	for player: Player in Graybox.players(get_tree()):
-		if _is_seen_by(player):
-			was_seen = true
-			_apply_seen.rpc()
-			if StressDirector.current != null:
-				StressDirector.current.add_stress(player.get_multiplayer_authority(), FRIGHT)
-			seen.emit(player)
+	if may_be_seen.is_valid() and not bool(may_be_seen.call()):
+		return
+	var here: Array[Player] = Graybox.players(get_tree()).filter(_is_before_him)
+	if here.is_empty():
+		return
+	_overlooked += SEEN_EVERY
+	for player: Player in here:
+		if _looks_at_him(player):
+			_be_seen_by(player, false)
 			return
+	if _overlooked >= DRAWN_AFTER:
+		_be_seen_by(here[0], true)
 
 
-func _is_seen_by(player: Player) -> bool:
-	if player.is_asleep or player.carrier != null:
-		return false
-	var chest: Vector3 = body.bone_position(&"chest")
-	if player.global_position.distance_to(chest) > SEEN_WITHIN:
-		return false
+func _be_seen_by(player: Player, draws_eyes: bool) -> void:
+	was_seen = true
+	_apply_seen.rpc(draws_eyes)
+	if StressDirector.current != null:
+		StressDirector.current.add_stress(player.get_multiplayer_authority(), FRIGHT)
+	seen.emit(player)
+
+
+## Awake, down here with him and near enough: there is no wall in the basement, only bars.
+func _is_before_him(player: Player) -> bool:
+	return not player.is_asleep and player.carrier == null and absf(player.global_position.y - global_position.y) < 1.5 \
+		and player.global_position.distance_to(global_position) <= SEEN_WITHIN
+
+
+func _looks_at_him(player: Player) -> bool:
 	var eyes: Transform3D = player.view_transform()
-	if (-eyes.basis.z).dot((chest - eyes.origin).normalized()) < SEEN_AHEAD:
-		return false
-	var clear: int = 0
-	for bone: StringName in SEEN_BONES:
-		var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eyes.origin, body.bone_position(bone) + Vector3.UP * 0.1, 1)
-		clear += int(get_world_3d().direct_space_state.intersect_ray(ray).is_empty())
-	return clear >= 2
+	return (-eyes.basis.z).dot((body.bone_position(&"chest") - eyes.origin).normalized()) >= SEEN_AHEAD
 
 
 ## Every peer: whoever is near him hears nothing of the night any more, for a while.
 @rpc("authority", "call_local", "reliable")
-func _apply_seen() -> void:
+func _apply_seen(draws_eyes: bool) -> void:
 	was_seen = true
 	var is_near: bool = Graybox.players(get_tree()).any(func(player: Player) -> bool:
 		return player.is_multiplayer_authority() and player.global_position.distance_to(global_position) <= STILL_REACH)
+	if is_near and draws_eyes:
+		_gaze.hold_own(body.bone_position(&"chest") + Vector3.UP * 0.15, DRAWN_FOR, DRAWN_VIEW)
 	if not is_near or is_instance_valid(_still):
 		return
 	_still = Node.new()

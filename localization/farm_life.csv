@@ -3,25 +3,26 @@ FST_LAMPS,No dog. Nobody comes out. So who lit the lamps in the field?,Соба�
 FST_HELLO,Hello? We're not here to rob you! ...Not yet.,"Эй, хозяева! Мы не воры! ...Пока что."
 FST_DOWN,Lights off. Get down.,Фонарики выключите. Пригнитесь.
 FST_CLINK,That's a body he's got. ...Why does it clink?,У него там тело. ...А почему оно звенит?
-FST_PROMPT_SACK,Untie the sack,Развязать мешок
+FST_PROMPT_SACK,Look at the sack,Осмотреть мешок
 FST_PROMPT_MUGS,Look at the mugs,Рассмотреть кружки
-FST_SACK_1_G,Blankets. Mugs. One for each of us.,Одеяла. Кружки. На каждого из нас.
-FST_SACK_1_S,Blankets. Two mugs.,Одеяла. Две кружки.
+FST_SACK_TIED,The knots are pulled tight. The cloth is wet.,Узлы затянуты намертво. Мешковина мокрая.
+FST_SACK_HEAVY,Heavy. It won't move.,Тяжёлый. Не сдвинуть.
+FST_SACK_1_G,Empty. And it's soaked in blood.,Пусто. И всё в крови.
+FST_SACK_1_S,Empty. And it's soaked in blood.,Пусто. И всё в крови.
 FST_SACK_2,That's my name. Why is my name on it?,Тут моё имя. Почему тут моё имя?
 FST_SACK_3,That's Arman's writing.,Это Арман писал. Его почерк.
-FST_SACK_4,He asked who else was coming. And Arman told him. He thought it was help.,"Он спросил, кто ещё приедет. И Арман сказал. Он думал, это помощь."
-FST_SACK_5_G,"His mug is still wet inside. We were pumping up tyres, and he was alive.","Его кружка внутри ещё мокрая. Мы шины качали, а он был живой."
-FST_SACK_5_S,"His mug is still wet inside. I had the pump in my hands, and he was alive.","Его кружка внутри ещё мокрая. Я качал шину, а он был живой."
-FST_SACK_5_S_ALI,"His mug is still wet inside. I had the pump in my hands, and he was alive.","Его кружка внутри ещё мокрая. Я качала шину, а он был живой."
-FST_SACK_5_S_KIR,"His mug is still wet inside. I had the pump in my hands, and he was alive.","Его кружка внутри ещё мокрая. Я качала шину, а он был живой."
+FST_SACK_4,Somebody asked him who else was coming. And he told.,"Его спросили, кто ещё едет. И он сказал."
+FST_SACK_5_G,So it was him in there. He was carried right past us.,"Значит, в нём был он. Его пронесли прямо мимо нас."
+FST_SACK_5_S,So it was him in there. He was carried right past me.,"Значит, в нём был он. Его пронесли прямо мимо меня."
 FST_SACK_HOPE,His mug is still wet inside. He's alive. He's here somewhere!,Его кружка внутри ещё мокрая. Он живой. Он где-то здесь!
-FST_SACK_MILK,The milk in the can is still warm.,Молоко в бидоне ещё тёплое.
-FST_SACK_WASHED,The mugs are clean. The blankets smell of soap. He got everything ready.,Кружки чистые. Одеяла пахнут мылом. Он всё приготовил.
+FST_SACK_MARKS,Something was dragged out of here.,Отсюда что-то волокли.
+FST_SACK_COLD,The blood is already cold.,Кровь уже холодная.
 FST_ARMAN_SEE,...Arman?,...Арман?
-FST_ARMAN_GET_UP,"Get up. Come on, man, it's not funny. Get up.","Вставай. Арман, хорош, не смешно. Вставай."
-FST_ARMAN_BLANKET,Somebody put a blanket under his head.,Ему кто-то одеяло под голову положил.
-FST_ARMAN_LATE,His mug was still wet.,Кружка была ещё мокрая.
-FST_ARMAN_COLD,He is cold. His hand is clean. Somebody washed it.,Он холодный. Рука чистая. Её кто-то вымыл.
+FST_ARMAN_NO,"No. No, no, no.",Нет. Нет-нет-нет.
+FST_ARMAN_WOUNDS,"Something tore him open, like an animal would. And then somebody hung him up.","Его разорвали, как зверь рвёт. А потом кто-то подвесил."
+FST_ARMAN_CARRIED_G,It was him in the sack. He was carried right past us.,Это он был в мешке. Его пронесли прямо мимо нас.
+FST_ARMAN_CARRIED_S,It was him in the sack. He was carried right past me.,Это он был в мешке. Его пронесли прямо мимо меня.
+FST_ARMAN_COLD,He is cold. Nobody closed his eyes.,Он холодный. Глаза ему никто не закрыл.
 FST_ARMAN_FLIES,No flies on him. Not one.,На нём нет мух. Ни одной.
 FST_TAG_1,There's a tag on my wrist. A cow tag.,У меня бирка на руке. Как у коровы.
 FST_TAG_2,It's red now.,Она теперь красная.

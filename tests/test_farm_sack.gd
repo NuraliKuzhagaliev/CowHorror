@@ -1,5 +1,6 @@
 extends GutTest
-## What the man with the sack carried (`FarmSack`), who is told about it, and Arman seen for the first time (`ArmanRemains`).
+## What the man with the sack carried (`FarmSack`), what is left of it, who is told about it, and Arman seen for the first
+## time (`ArmanRemains`).
 
 const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
@@ -92,42 +93,86 @@ func test_a_mug_for_each_of_them_and_the_last_one_for_arman() -> void:
 	_sack.lay(FarmSack.PLACE, 0.0)
 	assert_eq(_sack.names.size(), 5)
 	assert_eq(_sack.names[-1], FarmSack.ARMAN)
-	_sack._apply_open(0, false)
+	assert_eq(_sack.find_children("Mug*", "Node3D", true, false).size(), 0, "tied, it shows nothing")
+	_sack._apply_empty()
 	assert_eq(_sack.find_children("Mug*", "Node3D", true, false).size(), 5)
 
 
-## Held for its time it falls open once, and stays open through a checkpoint.
-func test_untied_it_stays_open() -> void:
-	_sack.lay(FarmSack.PLACE, FarmSack.PLACE_YAW)
-	watch_signals(_sack)
-	_player.global_position = _sack.global_position - _sack.global_basis.z * 0.9 + Vector3.UP * 0.1
+## The knots do not open, and nobody finds out while they look; as soon as they do not, only the cloth is left.
+func test_it_is_empty_as_soon_as_nobody_looks() -> void:
+	_sack.lay(Vector3(60.0, 0.02, -30.0), 0.0)
+	_player.global_position = Vector3(60.0, 0.1, -27.0)
+	_look(_sack.global_position)
 	await wait_physics_frames(3)
 	var use: Interactable = _sack.get_node(^"Interactable") as Interactable
-	assert_eq(use.kind, Interactable.Kind.HOLD)
-	use.set_holding(_player, true)
-	await wait_seconds(FarmSack.HOLD_SECONDS + 0.4)
-	assert_true(_sack.is_open)
-	assert_signal_emit_count(_sack, "opened", 1)
-	assert_eq(_sack._side, -1.0, "the mugs are before whoever unties it")
-	assert_eq(use.kind, Interactable.Kind.TAP, "one can look again")
+	assert_eq(use.kind, Interactable.Kind.TAP)
+	watch_signals(_player)
+	watch_signals(_sack)
+	use.interact(_player)
+	assert_signal_emitted_with_parameters(_player, "message_requested", ["FST_SACK_TIED"])
+	assert_signal_not_emitted(_sack, "read")
+	for step: int in 60:
+		_sack._physics_process(FarmSack.LOOK_EVERY)
+	assert_false(_sack.is_empty, "half a minute beside it")
+	_player.global_position = Vector3(60.0, 0.1, -10.0)
+	await wait_physics_frames(2)
+	for step: int in 60:
+		_sack._physics_process(FarmSack.LOOK_EVERY)
+	assert_false(_sack.is_empty, "from further off, their eyes on it")
+	_player.rotation.y += PI
+	await wait_physics_frames(2)
+	for step: int in ceili(FarmSack.EMPTY_AFTER / FarmSack.LOOK_EVERY) - 1:
+		_sack._physics_process(FarmSack.LOOK_EVERY)
+	assert_false(_sack.is_empty)
+	_sack._physics_process(FarmSack.LOOK_EVERY)
+	assert_true(_sack.is_empty)
+	assert_almost_eq(_sack.position, FarmSack.PLACE, Vector3.ONE * 0.01, "in the barn, wherever it fell")
+
+
+func test_the_names_are_read_once_and_stay_through_a_checkpoint() -> void:
+	_sack.lay(FarmSack.PLACE, FarmSack.PLACE_YAW)
+	_sack._apply_empty()
+	_player.global_position = _sack.global_position + _sack.global_basis.z * 0.9 + Vector3.UP * 0.1
+	await wait_physics_frames(3)
+	var use: Interactable = _sack.get_node(^"Interactable") as Interactable
+	assert_eq(use.prompt_key, "FST_PROMPT_MUGS")
+	watch_signals(_sack)
 	watch_signals(_player)
 	use.interact(_player)
-	assert_signal_emitted_with_parameters(_player, "message_requested", ["FST_SACK_MILK"])
-	assert_signal_emit_count(_sack, "opened", 1)
+	assert_signal_emit_count(_sack, "read", 1)
+	use.interact(_player)
+	assert_signal_emit_count(_sack, "read", 1)
+	assert_signal_emitted_with_parameters(_player, "message_requested", ["FST_SACK_MARKS"])
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(_sack.get_state())) as Dictionary
 	_sack.set_state({})
 	assert_false(_sack.visible, "a checkpoint before it")
 	assert_eq(_sack.collision_layer, 0)
+	assert_null(_sack.get_node_or_null(^"LeftBehind"))
 	_sack.set_state(saved)
-	assert_true(_sack.is_open and _sack.visible)
+	assert_true(_sack.is_empty and _sack.is_read and _sack.visible)
 	assert_almost_eq(_sack.position, FarmSack.PLACE, Vector3.ONE * 0.01)
 	assert_eq(_sack.names.size(), 2)
-	assert_not_null(_sack.get_node_or_null(^"Inside"))
+	assert_not_null(_sack.get_node_or_null(^"LeftBehind"))
+	_sack.set_state({"laid": true, "open": true, "at": [1.0, 0.0, 1.0], "names": ["CHAR_TIMUR"]})
+	assert_true(_sack.is_empty, "untied in an older save")
+	_sack.set_state({"laid": true, "open": false, "at": [1.0, 0.0, 1.0], "names": ["CHAR_TIMUR"]})
+	assert_false(_sack.is_empty)
+
+
+## A save is a file: nonsense in it lays the sack in its place and writes no strange names on the mugs.
+func test_nonsense_in_a_save_does_no_harm() -> void:
+	_sack.set_state({"laid": true, "at": [INF, "x", 0.0], "yaw": NAN, "names": ["CHAR_TIMUR", 7, "<b>", "CHAR_TIMUR", FarmSack.ARMAN]})
+	assert_almost_eq(_sack.position, FarmSack.PLACE, Vector3.ONE * 0.001)
+	assert_almost_eq(_sack.rotation.y, FarmSack.PLACE_YAW, 0.001)
+	assert_eq(_sack.names, ["CHAR_TIMUR", FarmSack.ARMAN] as Array[String])
+	_sack.set_state({"laid": true, "at": 5, "yaw": [], "names": "all"})
+	assert_almost_eq(_sack.position, FarmSack.PLACE, Vector3.ONE * 0.001)
+	assert_eq(_sack.names.size(), 0)
 
 
 func test_whoever_has_not_seen_arman_hopes() -> void:
 	_sack.lay(FarmSack.PLACE, FarmSack.PLACE_YAW)
-	_story._on_sack_opened(_player)
+	_story._on_sack_read(_player)
 	var heard: Array[String] = await _hear_out()
 	assert_true(_story._talk.is_over())
 	assert_has(heard, "FST_SACK_1_S")
@@ -140,7 +185,7 @@ func test_four_of_them_say_it_when_he_is_dead() -> void:
 	for friend: Array in [[2, 1], [3, 2], [4, 3]]:
 		await _join(friend[0], friend[1])
 	_story.body_found = true
-	_story._on_sack_opened(_player)
+	_story._on_sack_read(_player)
 	var heard: Array[String] = await _hear_out()
 	assert_eq(heard, ["FST_SACK_1_G", "FST_SACK_2", "FST_SACK_3", "FST_SACK_4", "FST_SACK_5_G"] as Array[String])
 	assert_eq(SpeechVoice.mood_of("FST_SACK_5_G"), SpeechVoice.Mood.WHISPER)
@@ -152,12 +197,12 @@ func test_every_word_of_the_farm_is_there_in_both_languages() -> void:
 	for locale: String in ["en", "ru"]:
 		TranslationServer.set_locale(locale)
 		for table: Array in [FarmTalks.YARD, FarmTalks.DOWN, FarmTalks.CLINK, FarmTalks.SACK, FarmTalks.SACK_HOPE, FarmTalks.SACK_LATE,
-				FarmTalks.ARMAN_SEEN, FarmTalks.ARMAN_BLANKET, FarmTalks.ARMAN_LATE]:
+				FarmTalks.ARMAN_SEEN, FarmTalks.ARMAN_CARRIED]:
 			for beat: Array in table:
 				for solo: bool in [true, false]:
 					for character: int in 4:
 						assert_ne(DialogueDirector.resolve(str(beat[1]), character, solo), "", "%s %s" % [locale, beat[1]])
-		for key: String in FarmSack.AGAIN + ArmanRemains.AGAIN + (["FST_PROMPT_SACK", "FST_PROMPT_MUGS"] as Array[String]):
+		for key: String in FarmSack.TIED + FarmSack.AGAIN + ArmanRemains.AGAIN + (["FST_PROMPT_SACK", "FST_PROMPT_MUGS"] as Array[String]):
 			assert_ne(tr(key), key, "%s %s" % [locale, key])
 			assert_ne(words.get(key, ""), tr(key), "%s is translated" % key)
 			words[key] = tr(key)
@@ -172,27 +217,56 @@ func _look(at: Vector3) -> void:
 	_player.set_pitch(atan2(to.y, Vector2(to.x, to.z).length()))
 
 
-func test_arman_is_seen_once_from_the_aisle_and_not_through_a_wall() -> void:
+func test_arman_is_seen_once_by_whoever_wakes_and_not_from_above() -> void:
 	var arman: ArmanRemains = _level.arman
 	var chest: Vector3 = arman.body.bone_position(&"chest")
 	watch_signals(arman)
-	# Outside, behind the wall of the cowshed, turned to him.
-	_player.global_position = Vector3(chest.x, 0.3, -1.0)
+	# In the slaughterhouse, right over him.
+	_player.global_position = Vector3(chest.x, 0.3, chest.z - 1.0)
 	_look(chest)
 	await wait_seconds(0.6)
 	assert_signal_not_emitted(arman, "seen")
-	# In the aisle, with one's back to him.
-	_player.global_position = Vector3(37.6, 0.2, -7.6)
-	_look(chest + (Vector3(37.6, 0.0, -7.6) - chest) * 2.0)
+	# In a cage, asleep.
+	_player.global_position = Vector3(83.6, -2.85, -96.8)
+	_player.is_asleep = true
+	_look(chest)
 	await wait_seconds(0.6)
 	assert_signal_not_emitted(arman, "seen")
-	_look(chest)
+	_player.is_asleep = false
+	arman.may_be_seen = func() -> bool: return false
+	await wait_seconds(0.6)
+	assert_signal_not_emitted(arman, "seen", "the farmer still stands at the bars")
+	arman.may_be_seen = func() -> bool: return true
+	_sack.lay(FarmSack.PLACE, 0.0)
 	await wait_seconds(0.6)
 	assert_signal_emit_count(arman, "seen", 1)
 	assert_not_null(get_tree().get_first_node_in_group(RiversideAmbience.STILL), "the night stands still")
 	await wait_seconds(0.6)
 	assert_signal_emit_count(arman, "seen", 1)
-	assert_has(await _hear_out(), "FST_ARMAN_SEE")
+	var heard: Array[String] = await _hear_out()
+	assert_has(heard, "FST_ARMAN_SEE")
+	assert_has(heard, "FST_ARMAN_CARRIED_S", "now they know whom he carried")
+
+
+func test_the_eyes_of_whoever_looks_past_him_are_drawn_to_him() -> void:
+	var arman: ArmanRemains = _level.arman
+	arman.may_be_seen = Callable()
+	watch_signals(arman)
+	_player.global_position = Vector3(83.6, -2.85, -96.8)
+	_look(Vector3(83.6, -2.0, -99.0))
+	await wait_seconds(ArmanRemains.DRAWN_AFTER - 0.6)
+	assert_signal_not_emitted(arman, "seen")
+	await wait_seconds(1.8)
+	assert_signal_emit_count(arman, "seen", 1)
+	assert_true(arman._looks_at_him(_player), "his eyes are on him")
+
+
+## In older saves he lay in the cowshed and may have been seen there: in the basement he is new to them.
+func test_an_older_save_of_before_the_basement_has_not_seen_him() -> void:
+	_story.set_state({"phase": FarmsteadStory.Phase.SEARCH, "body_found": true, "arman_seen": true})
+	assert_false(_story.body_found or _level.arman.was_seen)
+	_story.set_state({"phase": FarmsteadStory.Phase.KEY, "body_found": false, "arman_seen": true})
+	assert_true(_level.arman.was_seen)
 
 
 func test_the_night_goes_on_after_a_while() -> void:
@@ -200,8 +274,8 @@ func test_the_night_goes_on_after_a_while() -> void:
 	var bed: AudioStreamPlayer = beds._players[RiversideAmbience.NIGHT]
 	await wait_seconds(0.3)
 	bed.volume_db = RiversideAmbience.BED_DB
-	_player.global_position = _level.arman.global_position + Vector3(0.0, 0.3, 2.0)
-	_level.arman._apply_seen()
+	_player.global_position = _level.arman.global_position + Vector3(0.0, 0.15, -2.0)
+	_level.arman._apply_seen(false)
 	await wait_seconds(1.0)
 	assert_lt(bed.volume_db, -30.0, "within a second")
 	_level.arman._still.free()

@@ -1,6 +1,6 @@
 class_name FarmTalks
 extends RefCounted
-## Who says what on the farm (chapter 2): the empty yard, the man with the sack, what is in it, Arman, the tag, the board,
+## Who says what on the farm (chapter 2): the empty yard, the man with the sack, what is left of it, Arman, the tag, the board,
 ## the lamps, the end. The words are in localization/farm_life.csv. How to read a beat: see `Conversation`.
 
 # The empty yard.
@@ -8,14 +8,13 @@ const YARD: Array = [["KIR>TIM", "FST_LAMPS"], ["DAN?", "FST_HELLO", 0.5]]
 # The man with the sack crosses it.
 const DOWN: Array = [["2:ALI>TIM", "FST_DOWN"]]
 const CLINK: Array = [["DAN>KIR", "FST_CLINK"]]
-# What is in the sack. Whoever has not seen Arman yet takes the wet mug for a good sign.
+# The empty sackcloth and the mugs. Whoever has not seen Arman yet takes the wet mug for a good sign.
 const SACK: Array = [["*", "FST_SACK_1"], ["DAN>*", "FST_SACK_2", 0.3], ["KIR>TIM", "FST_SACK_3"], ["ALI>TIM", "FST_SACK_4", 1.2]]
 const SACK_HOPE: Array = [["TIM>*", "FST_SACK_HOPE", 0.8]]
 const SACK_LATE: Array = [["TIM>*", "FST_SACK_5", 0.8]]
 # Arman.
-const ARMAN_SEEN: Array = [["*", "FST_ARMAN_SEE", 0.6], ["2:DAN?", "FST_ARMAN_GET_UP", 1.4]]
-const ARMAN_BLANKET: Array = [["KIR>TIM", "FST_ARMAN_BLANKET", 5.0]]
-const ARMAN_LATE: Array = [["TIM>*", "FST_ARMAN_LATE", 1.6]]
+const ARMAN_SEEN: Array = [["*", "FST_ARMAN_SEE", 0.6], ["2:DAN>ALI>TIM", "FST_ARMAN_NO", 1.2], ["KIR>TIM", "FST_ARMAN_WOUNDS", 1.6]]
+const ARMAN_CARRIED: Array = [["TIM>*", "FST_ARMAN_CARRIED", 1.4]]
 
 # The tag on the wrist, by the one who wakes; the board in the barn, by whoever reads it, then on a second look.
 const TAG_FIRST: Array = [["*", "FST_TAG_1", 2.9]]
@@ -35,7 +34,7 @@ const LANTERN: Array = [["KIR>DAN>TIM", "FST_LANTERN"]]
 const NOT_HIM: Array = [["TIM>*", "FST_NOT_HIM"]]
 
 const WHISPER: Array[String] = [
-	"FST_DOWN", "FST_CLINK", "FST_SACK_5", "FST_ARMAN_SEE", "FST_ARMAN_BLANKET", "FST_ARMAN_LATE", "FST_TAG_1", "FST_TAG_2", "FST_KEY_BELT", "FST_BOARD_US",
+	"FST_DOWN", "FST_CLINK", "FST_SACK_1", "FST_SACK_5", "FST_ARMAN_SEE", "FST_ARMAN_NO", "FST_ARMAN_WOUNDS", "FST_ARMAN_CARRIED", "FST_TAG_1", "FST_TAG_2", "FST_KEY_BELT", "FST_BOARD_US",
 	"FST_COUNTS", "FST_NOT_HIM",
 ]
 const PANIC: Array[String] = ["FST_SACK_HOPE"]
