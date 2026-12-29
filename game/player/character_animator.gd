@@ -27,6 +27,10 @@ const OWN_HOLDING_OFFSET: Vector3 = Vector3(0.0, 0.0, 0.06)
 const OWN_NECK_HIDE: float = 0.2
 ## A rider's arms reach forward close under the neck: only the neck and collar go.
 const OWN_NECK_HIDE_RIDING: float = 0.13
+## In the saddle the body stays with the bars while the eyes go round: looking back over the shoulder they are inside the
+## own collar. From the first angle (degrees off the way of the body) to the second the hidden ball grows to this.
+const OWN_NECK_HIDE_BACK: float = 0.42
+const LOOKS_BACK: Vector2 = Vector2(65.0, 110.0)
 ## The ball's centre is this far below the head bone (the middle of the neck).
 const OWN_NECK_DROP: float = 0.07
 ## A crouched body leans forward and is taller than the crouched camera.
@@ -1268,6 +1272,9 @@ func _hide_own_neck() -> void:
 		return
 	var head: Vector3 = RigMeasure.shown(_skeleton) * _skeleton.get_bone_global_pose(rig.head).origin
 	var radius: float = OWN_NECK_HIDE_RIDING if _is_riding() or pushed != null else OWN_NECK_HIDE
+	if _is_riding():
+		var back: float = smoothstep(LOOKS_BACK.x, LOOKS_BACK.y, rad_to_deg(absf(wrapf(_model.rotation.y, -PI, PI))))
+		radius = lerpf(radius, OWN_NECK_HIDE_BACK, back)
 	OwnBodyLook.hide_sphere(_own_meshes, head + Vector3.DOWN * OWN_NECK_DROP * rig.scale, radius * rig.scale)
 
 
