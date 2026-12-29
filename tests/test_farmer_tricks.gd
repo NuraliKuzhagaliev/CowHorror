@@ -205,3 +205,27 @@ func test_a_post_that_has_stood_there_before_he_trusts_for_longer() -> void:
 	_player.global_position += Vector3(3.0, 0.0, 0.0)
 	_farmer._on_missed(1)
 	assert_almost_eq(_farmer._trusts_until[1] - _farmer._clock, FarmerWary.TRUSTS, 0.1, "somewhere else it is a new one")
+
+
+func test_a_guest_who_crouches_in_the_dark_is_as_hard_to_see_as_the_host() -> void:
+	await _wake(YARD, false)
+	_farmer.set_physics_process(false)
+	_farmer.rotation.y = 0.0
+	var friend: Player = _befriend(YARD + Vector3(0.0, 0.1, -12.0))
+	friend.set_physics_process(false)
+	var told: PlayerSync = friend.get_node(^"Sync") as PlayerSync
+	told.set_physics_process(false)
+	await wait_physics_frames(2)
+	assert_true(_farmer._has_line_of_sight(friend))
+	told.net_crouched = true
+	assert_false(_farmer._has_line_of_sight(friend))
+
+
+func test_a_guest_out_of_breath_is_as_loud_as_the_host() -> void:
+	var friend: Player = _befriend(FAR_OFF)
+	assert_false(_farmer.is_out_of_breath(friend))
+	(friend.get_node(^"Sync") as PlayerSync).net_exhausted = true
+	assert_true(_farmer.is_out_of_breath(friend), "told by the owner's copy")
+	assert_false(_farmer.is_out_of_breath(_player))
+	(_player.get_node(^"%Stamina") as Stamina).is_exhausted = true
+	assert_true(_farmer.is_out_of_breath(_player))

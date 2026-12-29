@@ -656,7 +656,7 @@ func sight_rate(distance: float) -> float:
 func _has_line_of_sight(player: Player) -> bool:
 	# Somebody behind him is only felt, and not if they creep.
 	var to: Vector3 = ((player.global_position - global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
-	var crouched: bool = (player.get_node(^"%Stance") as Stance).is_crouched
+	var crouched: bool = _is_low(player)
 	if (-global_basis.z).dot(to) < cos(sight_half_angle) and crouched:
 		return false
 	var gap: float = global_position.distance_to(player.global_position)
@@ -670,6 +670,17 @@ func _has_line_of_sight(player: Player) -> bool:
 		to_global(rig().face()), player.global_position + Vector3.UP * sight_heights(player)[0], 1, [get_rid()]
 	)
 	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+## Crouched. Only the owner's copy of a player has the stance itself; a guest's is told (`PlayerSync`).
+func _is_low(player: Player) -> bool:
+	if player.is_multiplayer_authority():
+		return (player.get_node(^"%Stance") as Stance).is_crouched
+	return (player.get_node(^"Sync") as PlayerSync).net_crouched
+
+
+func sight_heights(player: Player) -> Array[float]:
+	return [0.9, 0.6, 0.25] if _is_low(player) else [1.55, 1.1, 0.3]
 
 
 ## In the light of a lamp or of their own torch.
@@ -1268,7 +1279,7 @@ func _check(delta: float) -> void:
 	var loudest: Player = _loudest_in(place)
 	var stamina: Stamina = loudest.get_node(^"%Stamina") as Stamina if loudest != null else null
 	visit.tick(
-		delta, is_there, loudest == null or loudest.hiding.holding_breath, stamina != null and stamina.is_exhausted,
+		delta, is_there, loudest == null or loudest.hiding.holding_breath, loudest != null and is_out_of_breath(loudest),
 		stamina.breath_factor() if stamina != null else 1.0
 	)
 	visit_show.tell_doubt(visit.doubt, delta)
@@ -1304,6 +1315,13 @@ func _loudest_in(place: HideSpot) -> Player:
 		if player != null and (found == null or not player.hiding.holding_breath):
 			found = player
 	return found
+
+
+## Host: only the owner's copy of a player counts their stamina; the others are told by it.
+func is_out_of_breath(player: Player) -> bool:
+	if player.is_multiplayer_authority():
+		return (player.get_node(^"%Stamina") as Stamina).is_exhausted
+	return (player.get_node(^"Sync") as PlayerSync).net_exhausted
 
 
 ## They climb out in front of him.
