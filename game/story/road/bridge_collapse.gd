@@ -305,9 +305,9 @@ func _physics_process(delta: float) -> void:
 			if team.any(_is_past.bind(WARN_AT)):
 				_enter(State.CREAKING, CREAK_SOUND, _sag.global_position, 2.0)
 		State.CREAKING:
-			if team.any(_is_past.bind(COLLAPSE_AT)):
+			if team.any(_has_passed.bind(COLLAPSE_AT)):
 				_waits += delta
-				if team.all(_is_past.bind(WARN_AT)) or _waits >= STRAGGLER_LIMIT:
+				if team.all(_has_passed.bind(WARN_AT)) or _waits >= STRAGGLER_LIMIT:
 					_enter(State.FALLING, CREAK_SOUND, _pier.global_position, 4.0)
 		State.FALLING:
 			_watch_the_run(team, delta)
@@ -322,6 +322,11 @@ func _enter(next: State, sound: String, at: Vector3, volume: float) -> void:
 func _is_past(player: Player, along: float) -> bool:
 	var at: Vector3 = _whole.affine_inverse() * player.global_position
 	return at.z > along and at.z < along + LENGTH and absf(at.x) < REACH.x and absf(at.y) < REACH.y
+
+
+## Host: past it on the bridge, or already far down the hill: who has run on ahead must not keep it from falling.
+func _has_passed(player: Player, along: float) -> bool:
+	return _is_past(player, along) or is_over(player.global_position)
 
 
 ## Over it: on the far part, or anywhere on down the hill.
