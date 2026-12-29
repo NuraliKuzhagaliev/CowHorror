@@ -33,14 +33,14 @@ const LOW_HIDE: String = "hide_summer_kitchen_table"
 const UNDER_TABLE: float = 0.7
 ## Hiding places of the map: marker -> which way one looks out (degrees) and how deep the place is.
 const HIDES: Dictionary[String, Vector2] = {
-	"hide_barn_sacks": Vector2(90.0, 0.9), "hide_bedroom_wardrobe": Vector2(90.0, 0.5), "hide_closet": Vector2(90.0, 0.9),
-	"hide_combine": Vector2(90.0, 0.9), "hide_cowshed_stall": Vector2(270.0, 0.9), "hide_garage_shelf": Vector2(270.0, 0.9),
+	"hide_barn_sacks": Vector2(90.0, 0.9), "hide_bedroom_wardrobe": Vector2(90.0, 0.5), "hide_closet": Vector2(270.0, 0.9),
+	"hide_combine": Vector2(250.0, 0.9), "hide_cowshed_stall": Vector2(270.0, 0.9), "hide_garage_shelf": Vector2(270.0, 0.9),
 	"hide_hayloft": Vector2(270.0, 0.9), "hide_haystack": Vector2(90.0, 0.9), "hide_pantry": Vector2(180.0, 0.9),
 	"hide_ruined_room": Vector2(225.0, 0.9), "hide_silo": Vector2(180.0, 1.3), "hide_slaughter": Vector2(270.0, 0.9),
-	"hide_under_stairs": Vector2(270.0, 0.9), "hide_drying_sheets": Vector2(180.0, 0.9), "hide_grandpa_wardrobe": Vector2(90.0, 0.5),
-	"hide_hangar_bales": Vector2(180.0, 0.9), "hide_hangar_catwalk_end": Vector2(90.0, 0.9), "hide_hangar_tank": Vector2(0.0, 0.9),
-	"hide_hangar_tyres": Vector2(270.0, 0.9), "hide_hangar_under_truck": Vector2(180.0, 0.9), "hide_nw_wardrobe": Vector2(90.0, 0.5),
-	"hide_summer_kitchen_table": Vector2(180.0, 0.9), "hide_under_back_stair": Vector2(270.0, 0.9),
+	"hide_under_stairs": Vector2(0.0, 0.9), "hide_drying_sheets": Vector2(180.0, 0.9), "hide_grandpa_wardrobe": Vector2(90.0, 0.5),
+	"hide_hangar_bales": Vector2(180.0, 0.9), "hide_hangar_catwalk_end": Vector2(90.0, 0.9), "hide_hangar_tank": Vector2(270.0, 0.9),
+	"hide_hangar_tyres": Vector2(180.0, 0.9), "hide_hangar_under_truck": Vector2(180.0, 0.9), "hide_nw_wardrobe": Vector2(90.0, 0.5),
+	"hide_summer_kitchen_table": Vector2(180.0, 0.9), "hide_under_back_stair": Vector2(234.0, 0.9),
 }
 ## On one's feet only in a wardrobe and up to the waist in the grain of the silo; flat under the truck and in the hay; huddled
 ## everywhere else.
@@ -48,9 +48,20 @@ const STANDS_IN: Array[String] = [
 	"hide_bedroom_wardrobe", "hide_grandpa_wardrobe", "hide_nw_wardrobe", "hide_landing_wardrobe", "hide_silo",
 ]
 const LIES_IN: Array[String] = ["hide_hangar_under_truck", "hide_hayloft", "hide_haystack"]
-## Closer to what covers them than the artist's mark is (the place's own space, -Z the way out).
-const SEATS: Dictionary[String, Vector3] = {
-	"hide_barn_sacks": Vector3(-0.25, 0.0, 0.95), "hide_hangar_tyres": Vector3(-0.5, 0.0, 0.1), "hide_drying_sheets": Vector3(-0.85, 0.0, 0.0),
+## So far from the artist's mark (the world): with the back to a wall, behind what stands there, out of the machine's iron.
+const MOVED: Dictionary[String, Vector3] = {
+	"hide_barn_sacks": Vector3(0.95, 0.0, -0.12), "hide_closet": Vector3(-0.2, 0.0, -0.7), "hide_combine": Vector3(0.05, 0.0, 0.6),
+	"hide_drying_sheets": Vector3(-1.64, 0.0, 0.0), "hide_garage_shelf": Vector3(0.0, 0.0, 0.15), "hide_hangar_catwalk_end": Vector3(-0.25, 0.0, 0.0),
+	"hide_hangar_tank": Vector3(0.7, 0.0, 0.05), "hide_hangar_tyres": Vector3(-0.4, 0.0, -0.8), "hide_pantry": Vector3(0.0, 0.0, -0.2),
+	"hide_ruined_room": Vector3(-0.05, 0.0, -0.1), "hide_summer_kitchen_table": Vector3(0.7, 0.0, 0.0), "hide_under_stairs": Vector3(-0.3, 0.0, -0.05),
+}
+## Lower than the floor of the place (its own space): up to the neck in the grain.
+const SEATS: Dictionary[String, Vector3] = {"hide_silo": Vector3(0.0, -0.55, 0.0)}
+## Where one stands who comes out, and he who listens there (the place's own space): over the edge of the machine, before
+## the hatch of the silo, beside the truck, on this side of the table, past the torn door. Everywhere else straight ahead (HideSpot).
+const WAYS_OUT: Dictionary[String, Vector3] = {
+	"hide_combine": Vector3(0.0, 0.0, -2.2), "hide_drying_sheets": Vector3(0.0, 0.0, -1.24),
+	"hide_hangar_under_truck": Vector3(0.0, 0.0, -1.9), "hide_silo": Vector3(0.0, -0.06, -3.7), "hide_under_back_stair": Vector3(0.0, 0.0, -1.6),
 }
 ## The map has bare ground there: a heap of hay to lie under, of the same hay as this piece of it.
 const IN_HAY: Array[String] = ["hide_hayloft", "hide_haystack"]
@@ -342,15 +353,19 @@ func _hide(called: String, at: Vector3, way: Vector2, height: float = HIDE_HEIGH
 	spot.bare = true
 	spot.size = Vector3(0.9, height, way.y)
 	spot.hide_as(HideSpot.Pose.STAND if STANDS_IN.has(called) else (HideSpot.Pose.LIE if LIES_IN.has(called) else HideSpot.Pose.HUDDLE))
-	spot.position = at
+	spot.position = at + MOVED.get(called, Vector3.ZERO)
 	spot.rotation_degrees.y = way.x
 	spot.seat = SEATS.get(called, Vector3.ZERO)
+	spot.way_out = WAYS_OUT.get(called, Vector3.ZERO)
 	var use: Interactable = Graybox.add_interactable(spot)
 	add_child(spot)
 	if IN_HAY.has(called):
 		var heap: HayHeap = HayHeap.make((farm.find_child(HAY_LIKE, true, false) as MeshInstance3D).get_active_material(0), called.hash())
 		spot.add_child(heap)
 		use.shows = heap
+	var cover: HideCover = HideCover.dress(spot, called, farm)
+	if cover != null:
+		use.shows = cover
 	return spot
 
 

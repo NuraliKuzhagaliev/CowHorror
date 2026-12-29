@@ -34,6 +34,9 @@ const BENDS_UNDER: Vector2 = Vector2(0.9, 0.7)
 @export var body_back: float = 0.0
 ## Where exactly one sits, from the middle of the place (its own space): nearer to what covers them. The way in and out stays.
 @export var seat: Vector3 = Vector3.ZERO
+## Where one stands who comes out (its own space, on the floor), for a place whose way out is not straight ahead. Whoever
+## listens at the place comes here too. Zero: straight ahead.
+@export var way_out: Vector3 = Vector3.ZERO
 ## The place is part of the map already: nothing is drawn for it.
 @export var bare: bool = false
 @export var colour: Color = Color(0.25, 0.2, 0.15)
@@ -88,7 +91,8 @@ func slot_position(slot: int) -> Vector3:
 
 
 func exit_position() -> Vector3:
-	return global_transform * Vector3(0.0, 0.05, -(size.z / 2.0 + EXIT_DISTANCE))
+	var feet: Vector3 = way_out if not way_out.is_zero_approx() else Vector3.FORWARD * (size.z / 2.0 + EXIT_DISTANCE)
+	return global_transform * (feet + Vector3.UP * 0.05)
 
 
 ## The eyes of someone inside.
