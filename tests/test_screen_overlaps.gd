@@ -39,3 +39,14 @@ func test_the_dead_watch_somebody_or_read_nothing() -> void:
 	assert_string_contains((hud.get_node(^"%Prompt") as Label).text, tr(PlayerRegistry.CHARACTERS[1]))
 	hud.unbind()
 
+
+## The keys of a thing that is looked over are not written over what is said, what is told or what is in the hand.
+func test_the_keys_of_a_thing_in_the_hand_have_their_own_line() -> void:
+	var hud: Hud = _hud()
+	var line: Label = hud.get_node(^"Inspect/Hint") as Label
+	(hud.get_node(^"Inspect") as Control).visible = true
+	line.text = tr("UI_INSPECT_READ")
+	await wait_process_frames(2)
+	assert_gt(line.get_global_rect().size.y, 20.0)
+	for other: String in ["%Message", "%Subtitle", "%Slots"]:
+		assert_false(line.get_global_rect().intersects((hud.get_node(NodePath(other)) as Control).get_global_rect()), other)
