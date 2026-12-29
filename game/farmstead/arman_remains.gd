@@ -6,9 +6,9 @@ extends Node3D
 ## wounds are those of an animal, but somebody has hung him there: the game does not say who killed him. He does not move.
 ## Built alike on every peer from these numbers alone. E on him looks at him (`looked_at`, host).
 ##
-## Whoever wakes in a cage has him before them. The first time a player sees him the night stands still (`seen`, host). Who
-## slept then, or had the pillar of the fourth cage between, has that moment later, on their way out: the host keeps it for
-## them, over a checkpoint too.
+## Whoever wakes in a cage has him before them. The first time a player sees him the night stands still, once for each of
+## them, whatever the others have seen (`seen`, host: the first of all). Who slept then, was elsewhere, joined later or had
+## the pillar of the fourth cage between has that moment later: the host knows who has had it, over a checkpoint too.
 ##
 ## Children: `KillBody` (this node is on the floor under the wrist, +Z the way he faces), `Look` (the prompt), the chain,
 ## blood pools.
@@ -16,6 +16,8 @@ extends Node3D
 signal looked_at(player: Player)
 ## Host: somebody has just seen him, once a game.
 signal seen(player: Player)
+## Host: one more of them has had that moment (`had`).
+signal moment_given
 
 ## What somebody finds who has seen him already and looks again, one after another.
 const AGAIN: Array[String] = ["FST_ARMAN_COLD", "FST_ARMAN_FLIES", "F2_ARMAN_POCKETS", "F2_ARMAN_ENOUGH"]
@@ -28,9 +30,8 @@ const SEEN_EVERY: float = 0.25
 const DRAWN_AFTER: float = 3.0
 const DRAWN_FOR: float = 2.6
 const DRAWN_VIEW: float = 44.0
-## Then nothing is heard of the night for so long, as far as this from him; and it goes to the heart.
+## Then nothing is heard of the night for so long, and it goes to the heart.
 const STILL_SECONDS: float = 7.0
-const STILL_REACH: float = 14.0
 const FRIGHT: float = 15.0
 
 const GORE: PackedScene = preload("res://assets/models/characters/p5/arman_gore.glb")
@@ -67,8 +68,8 @@ var was_seen: bool = false
 var may_be_seen: Callable = Callable()
 var _look_in: float = 0.0
 var _overlooked: float = 0.0
-## Host: who has not seen him while the others have (their characters: a peer has another number in the next game).
-var _owed: Array[int] = []
+## Host: who has had that moment (their characters: a peer has another number in the next game).
+var _had: Array[int] = []
 var _still: Node
 var _gaze: LookLock
 ## Where the iron holds his wrist (the parent's space); the chain goes on so far up (0: the map has one).
@@ -234,7 +235,7 @@ static func _glass() -> StandardMaterial3D:
 
 ## Host: whether somebody sees him for the first time. Nobody looks past him for long.
 func _physics_process(delta: float) -> void:
-	if not multiplayer.is_server() or was_seen and _owed.is_empty():
+	if not multiplayer.is_server():
 		return
 	_look_in -= delta
 	if _look_in > 0.0:
@@ -242,8 +243,7 @@ func _physics_process(delta: float) -> void:
 	_look_in = SEEN_EVERY
 	if was_seen:
 		for player: Player in Graybox.players(get_tree()):
-			if _owed.has(player.character) and _can_see(player):
-				_owed.erase(player.character)
+			if not _had.has(player.character) and _can_see(player):
 				_show_to(player, true)
 		return
 	if may_be_seen.is_valid() and not bool(may_be_seen.call()):
@@ -262,14 +262,9 @@ func _physics_process(delta: float) -> void:
 
 func _be_seen_by(player: Player, draws_eyes: bool) -> void:
 	_apply_known.rpc(true)
-	_owed.clear()
 	for other: Player in Graybox.players(get_tree()):
-		if other.global_position.distance_to(global_position) > STILL_REACH:
-			continue
-		if _can_see(other):
+		if not _had.has(other.character) and _can_see(other):
 			_show_to(other, draws_eyes)
-		else:
-			_owed.append(other.character)
 	if StressDirector.current != null:
 		StressDirector.current.add_stress(player.get_multiplayer_authority(), FRIGHT)
 	seen.emit(player)
@@ -277,27 +272,29 @@ func _be_seen_by(player: Player, draws_eyes: bool) -> void:
 
 ## Host: the night stands still for this one player, on their machine.
 func _show_to(player: Player, draws_eyes: bool) -> void:
+	_had.append(player.character)
+	moment_given.emit()
 	if player.is_multiplayer_authority():
 		_stand_still(draws_eyes)
 	elif multiplayer.get_peers().has(player.get_multiplayer_authority()):
 		_apply_moment.rpc_id(player.get_multiplayer_authority(), draws_eyes)
 
 
-## Host: who still has that moment before them (characters), for the save.
-func owed() -> Array[int]:
-	return _owed.duplicate()
+## Host: who has had that moment (characters), for the save.
+func had() -> Array[int]:
+	return _had.duplicate()
 
 
-## Host: as a checkpoint has it. Numbers of a JSON file come back as floats.
-func restore(is_known: bool, owed_to: Variant) -> void:
+## Host: as a checkpoint has it. Numbers of a JSON file come back as floats. A save that does not say who has had the moment
+## is from before it was kept: whoever knew of him then has had it.
+func restore(is_known: bool, had_by: Variant) -> void:
 	_apply_known.rpc(is_known)
 	_overlooked = 0.0
-	_owed.clear()
-	if not is_known or not owed_to is Array:
-		return
-	for character: Variant in owed_to as Array:
+	_had.clear()
+	var listed: Array = had_by as Array if had_by is Array else (range(PlayerRegistry.CHARACTERS.size()) if is_known else [])
+	for character: Variant in listed:
 		if character is float or character is int:
-			_owed.append(int(character))
+			_had.append(int(character))
 
 
 func _can_see(player: Player) -> bool:

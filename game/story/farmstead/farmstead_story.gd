@@ -142,6 +142,9 @@ func setup(level: Node3D, story_narrator: StoryNarrator, parts: Dictionary) -> v
 	(parts["dusk"] as FarmDusk).went_out.connect(_on_lamps_out)
 	_arman = parts["arman"] as ArmanRemains
 	_arman.seen.connect(_on_arman_seen)
+	_arman.moment_given.connect(func() -> void:
+		if CheckpointService.current != null:
+			CheckpointService.current.keep(_level, self, "arman_had", _arman.had()))
 	(parts["heads"] as CarcassHeads).mooed.connect(_on_moo)
 	(parts["crows"] as FarmCrows).flew.connect(func(at: Vector3) -> void: _hunters.farmer.investigate(at * Vector3(1.0, 0.0, 1.0)))
 	_pickup.uncovered.connect(_on_uncovered)
@@ -654,7 +657,7 @@ func _complete_deferred() -> void:
 # ---- checkpoints -----------------------------------------------------------------------------------------
 
 func get_state() -> Dictionary:
-	return {"phase": int(phase), "body_found": body_found, "arman_seen": _arman.was_seen, "arman_owed": _arman.owed(), "in_the_field": _field.is_on, "tagged": _cages.tagged()}
+	return {"phase": int(phase), "body_found": body_found, "arman_seen": _arman.was_seen, "arman_had": _arman.had(), "in_the_field": _field.is_on, "tagged": _cages.tagged()}
 
 
 ## Host (a checkpoint reload). The meeting is played once; after it he walks his round, far from where they get up.
@@ -666,7 +669,7 @@ func set_state(state: Dictionary) -> void:
 	# Nobody has seen him before the basement: in saves of before 2026-12-29 he lay in the cowshed.
 	var knows: bool = back_to >= Phase.BASEMENT
 	body_found = knows and str(state.get("body_found", false)) == "true"
-	_arman.restore(body_found or knows and str(state.get("arman_seen", false)) == "true", state.get("arman_owed"))
+	_arman.restore(body_found or knows and str(state.get("arman_seen", false)) == "true", state.get("arman_had"))
 	_talk.stop()
 	_talk_at = Vector3.INF
 	_said.clear()
