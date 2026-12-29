@@ -283,3 +283,19 @@ func test_a_guest_out_of_breath_is_as_loud_as_the_host() -> void:
 	assert_false(_farmer.is_out_of_breath(_player))
 	(_player.get_node(^"%Stamina") as Stamina).is_exhausted = true
 	assert_true(_farmer.is_out_of_breath(_player))
+
+
+func test_before_the_hay_he_goes_down_to_look() -> void:
+	var spot: HideSpot = _level.get_node(^"HideHaystack")
+	_player.global_position = spot.exit_position()
+	spot._apply_enter(1)
+	await wait_physics_frames(75)
+	await _wake(spot.exit_position() - spot.global_basis.z * 2.0, false)
+	_farmer._begin_visit(spot, false)
+	await wait_until(func() -> bool: return _farmer.visit == null or (_farmer.visit.round_number == 1 and _farmer.visit.left < 0.3), 12.0)
+	assert_not_null(_farmer.visit, "warned, not found yet")
+	assert_true(_farmer.rig().on_all_fours, "sure of it, he is down on hands and knees")
+	assert_false(_farmer.is_crawling(), "but not under way in a hole")
+	var face: Vector3 = _farmer.to_global(_farmer.rig().face())
+	assert_almost_eq(face.y, spot.view_position(0).y, 0.55, "eye to eye")
+	assert_true(_farmer.rig().lantern.visible, "and there is light on his face")

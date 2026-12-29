@@ -425,7 +425,8 @@ func _update_rig(delta: float) -> void:
 	_clear = minf(_height_over_him() if visit_show.is_before_it() else _free_height(), lerpf(GiantRig.TALL + 0.2, GiantRig.FOLDED, bend))
 	rig().effort = 1.0 if is_hunting() else 0.0
 	rig().look_at = pose.look_at if pose.look_at.is_finite() else _stares_at()
-	rig().on_all_fours = UndergroundRules.crawls(_clear, rig().on_all_fours, _is_among_crawls())
+	rig().sets_light_down = visit_show.is_down()
+	rig().on_all_fours = visit_show.is_down() or UndergroundRules.crawls(_clear, rig().on_all_fours, _is_among_crawls())
 	_fit_body()
 	rig().drive(delta, _ground_speed, _clear)
 	_place_upper()
@@ -478,8 +479,9 @@ func _is_among_crawls() -> bool:
 	return crawls.any(func(way: AABB) -> bool: return way.grow(UndergroundRules.CRAWL_MARGIN).has_point(chest))
 
 
+## On his way through a hole, not on his knees before the hay.
 func is_crawling() -> bool:
-	return rig().on_all_fours
+	return rig().on_all_fours and not visit_show.is_down()
 
 
 ## Whether a point lies in one of the holes.
