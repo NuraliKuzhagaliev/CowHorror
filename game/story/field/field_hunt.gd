@@ -25,8 +25,12 @@ enum Act { SILENCE, LISTEN, WARNING, TAKE, GATE, HUSH, RING, OVER, WHISTLE, GOES
 ## of the corn. MARK: the ground cracks where a claw will come down. DOWN: it hit somebody. NEAR: she is right behind.
 enum Kind { CRACK, RAISE, STAB, HALT, PULL, BAR, UNBAR, CLAW, OVER_THEM, NOTE, NOTE_AGAIN, GONE, BEEP, BURST, MARK, DOWN, NEAR, SAY }
 
-## The lines of the scene (SAY, `index`).
-enum Line { SLOW, HEARD, LIGHTS, WHISTLE, RELIEF, GO }
+## The lines of the scene (SAY, `index`). WAIT: a claw bars the track and not everybody is here. RIDE_ON: she has gone, and
+## they still stand there.
+enum Line { SLOW, HEARD, LIGHTS, WHISTLE, RELIEF, GO, WAIT, RIDE_ON }
+
+## Why she has taken the last one: they were heard, their light was seen, they moved under her, or they were run down.
+enum Cause { HEARD, LIGHT, MOVED, CHASED }
 
 
 ## A rider as the hunt sees one.
@@ -219,6 +223,8 @@ var watches: int = 0
 var events: Array[Event] = []
 ## The peer she has now (0: nobody): `FieldRide` plays the rest and calls `go_on`.
 var taken: int = 0
+## Why (the last one).
+var cause: Cause = Cause.HEARD
 ## They have had their warning.
 var is_warned: bool = false
 ## She is out of the world.

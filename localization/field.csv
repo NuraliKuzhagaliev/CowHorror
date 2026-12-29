@@ -9,3 +9,10 @@ FIELD_RELIEF,I think she's gone... I'm never eating corn again.,"Кажись, �
 FIELD_GO_G,GO! GO! GO!,ЖМИТЕ! ЖМИТЕ!!!
 FIELD_GO_S,FUCK— GO! GO!,БЛЯДЬ— ЖМИ! ЖМИ!!!
 FIELD_SOFT,Hold %s to pedal softly,Держи %s — педали крутятся тихо
+FIELD_WAIT_G,Wait. We're not all here... Catch up. Quietly.,Стойте. Мы не все... Догоняй. Только тихо.
+FIELD_RIDE_ON_G,Come on... while she's gone.,Поехали... Пока её нет.
+FIELD_RIDE_ON_S,Go... while she's gone.,Ехать надо... Пока её нет.
+FIELD_DIED_HEARD,She heard you.,Она тебя услышала.
+FIELD_DIED_LIGHT,She saw the light.,Она увидела свет.
+FIELD_DIED_MOVED,You moved.,Не надо было шевелиться.
+FIELD_DIED_CHASED,She caught up with you.,Она догнала.
