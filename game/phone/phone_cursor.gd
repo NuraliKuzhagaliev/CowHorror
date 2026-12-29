@@ -18,7 +18,7 @@ const SHADOW_LOW: Color = Color("3ad8ff")
 const SHADE: Color = Color("cfe4ff")
 const SPARK: Color = Color("fff27a")
 ## One pixel of the cursor for so many pixels of the window's height.
-const PIXEL_OF: float = 270.0
+const PIXEL_OF: float = 180.0
 
 ## Over a key, and with the button down.
 var is_over: bool = false

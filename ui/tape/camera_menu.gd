@@ -31,7 +31,7 @@ const WHISTLE_BEFORE_END: float = 2.6
 const WHISTLE_DB: float = -14.0
 const CLIP_DB: float = -8.0
 
-## Where the flip screen was last seen in the picture (pixels): the last recording grows out of it (ArmanTapeView).
+## Where the flip screen was last seen (shares of the window): the last recording grows out of it (ArmanTapeView).
 static var last_glass: Rect2 = Rect2()
 
 var browser: CameraBrowser = CameraBrowser.new()
@@ -78,12 +78,20 @@ var _frame: Texture2D
 var _frame_of: String = ""
 
 
+## Sharp, over the game's own low picture, like the phone's screen.
+static func create(parent: Node) -> CameraMenu:
+	var made: CameraMenu = CameraMenu.new()
+	made.name = "CameraMenu"
+	made.custom_viewport = parent.get_tree().root
+	parent.add_child(made, true)
+	return made
+
+
 func _ready() -> void:
 	layer = LAYER_INDEX
 	_view = Control.new()
 	_view.name = "Screen"
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_view.add_to_group(CutscenePlayer.HUD_GROUP)
 	_view.draw.connect(_draw_screen)
 	_view.visible = false
@@ -323,6 +331,7 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_said_left = maxf(_said_left - delta, 0.0)
 	_whistle_at_the_end(before)
+	_view.size = get_tree().root.get_visible_rect().size
 	_place_glass()
 	_view.queue_redraw()
 	_paper.queue_redraw()
@@ -385,7 +394,7 @@ func _place_glass() -> void:
 	var area: Vector2 = frame.size if frame != null else _view.size
 	var corners: PackedVector2Array = CamcorderPose.leaf_glass(area, angle, shown.nod())
 	_glass.polygon = frame.get_global_transform() * corners if frame != null else corners
-	last_glass = Rect2(_glass.polygon[0], _glass.polygon[2] - _glass.polygon[0])
+	last_glass = Rect2(_glass.polygon[0] / _view.size, (_glass.polygon[2] - _glass.polygon[0]) / _view.size)
 
 
 func _draw_screen() -> void:

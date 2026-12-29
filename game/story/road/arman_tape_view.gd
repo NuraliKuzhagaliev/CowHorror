@@ -76,7 +76,7 @@ func _draw_tape() -> void:
 	var picture: Rect2 = TapeDraw.frame_43(area)
 	if clock < GROWS and CameraMenu.last_glass.has_area():
 		var share: float = smoothstep(0.0, 1.0, clock / GROWS)
-		var from: Rect2 = CameraMenu.last_glass
+		var from: Rect2 = Rect2(CameraMenu.last_glass.position * area, CameraMenu.last_glass.size * area)
 		picture = Rect2(from.position.lerp(picture.position, share), from.size.lerp(picture.size, share))
 	var size: int = maxi(int(picture.size.y * 0.04), 14)
 	_rng.seed = int(clock * 24.0)

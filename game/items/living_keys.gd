@@ -16,7 +16,7 @@ const LIT: float = 0.9
 const POINTED_AT: float = 2.2
 const PRESSED: float = 5.2
 ## Pressed, the whole key glows and not only the sign on it.
-const FLASH: float = 0.32
+const FLASH: float = 0.16
 const FLASH_COLOUR: Color = Color(0.72, 0.86, 1.0)
 ## The spring that brings the case back after a press, and its brake.
 const SPRING: float = 900.0
@@ -60,13 +60,15 @@ var pointed: StringName = &"":
 var _pieces: Dictionary[Node3D, Piece] = {}
 var _keys: Dictionary[StringName, Stud] = {}
 var _colour: Color = FLASH_COLOUR
+var _flash: float = FLASH
 var _turning: Vector3 = Vector3.ZERO
 var _pushing: float = 0.0
 var _is_still: bool = false
 
 
-func _init(colour: Color = FLASH_COLOUR) -> void:
+func _init(colour: Color = FLASH_COLOUR, flash: float = FLASH) -> void:
 	_colour = colour
+	_flash = flash
 
 
 ## A key of the thing. Several may share one piece of the model (the five of a joystick).
@@ -178,5 +180,5 @@ func _move(piece: Piece, delta: float) -> bool:
 	piece.node.rotation = piece.node.rotation.lerp(lean, share)
 	piece.hot = move_toward(piece.hot, 1.0 if is_pressed else 0.0, delta * (LIGHTS_UP if is_pressed else GOES_DARK))
 	piece.material.emission_energy_multiplier = LIT + PRESSED * piece.hot + (POINTED_AT if is_pointed else 0.0)
-	piece.material.emission = _colour * (FLASH * piece.hot + (FLASH * 0.25 if is_pointed else 0.0))
+	piece.material.emission = _colour * (_flash * piece.hot + (_flash * 0.25 if is_pointed else 0.0))
 	return is_pressed or piece.hot > 0.0 or piece.node.position.distance_to(piece.rest) > 0.000005

@@ -36,7 +36,9 @@ const NEAR_SECONDS: float = 0.35
 const GLIDES: float = 3.5
 ## The copy comes up from here (from the eyes, metres).
 const COMES_FROM: Vector3 = Vector3(0.05, -0.3, -0.2)
-const FACE_LIGHT: float = 0.6
+const FACE_LIGHT: float = 2.0
+## Whoever holds it sees its case before their eyes: it does not blind them.
+const OWN_SHARE: float = 0.2
 const ZONE_AT: float = 1.3
 const ZONE_SIZE: Vector3 = Vector3(0.7, 0.9, 0.7)
 ## Physics layer of things one uses.
@@ -472,7 +474,7 @@ func _shine(delta: float) -> void:
 	var is_open: bool = carrier != null and carrier.camera_strap.lift > 0.4
 	_light = move_toward(_light, FACE_LIGHT if is_open else 0.0, delta * 2.0)
 	if look != null:
-		look.light_faces(_light)
+		look.light_faces(_light * (OWN_SHARE if carrier.is_multiplayer_authority() else 1.0))
 
 
 # ---- this machine's player ---------------------------------------------------------------------------------
@@ -504,9 +506,7 @@ func _come_in(own: Player) -> void:
 	else:
 		_to = _free_place(own, seat_of(_player(holder), seats.find(own.get_multiplayer_authority())))
 		_copy = _make_copy(own)
-	_menu = CameraMenu.new()
-	_menu.name = "Together"
-	(TapeLog.current as Node if TapeLog.current != null else self as Node).add_child(_menu)
+	_menu = CameraMenu.create(self)
 	_menu.here = here
 	_menu.needed = needed
 	_menu.share(self, own, item, _copy, browser)

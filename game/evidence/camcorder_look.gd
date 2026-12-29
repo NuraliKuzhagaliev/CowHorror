@@ -26,6 +26,7 @@ const KEY_NOD: float = 0.42
 const KEY_NODS_ALL: Vector3 = Vector3(-0.12, -0.35, 0.0)
 const KEY_PUSH: float = -0.05
 const KEY_COLOUR: Color = Color(1.0, 0.52, 0.16)
+const KEY_FLASH: float = 0.5
 ## What the open screen throws on the faces before it.
 const FACE_LIGHT: Color = Color(0.7, 0.82, 1.0)
 const FACE_REACH: float = 1.7
@@ -37,7 +38,7 @@ const FACE_AT: Vector3 = Vector3(-0.059, 0.037, 0.075)
 		if is_node_ready():
 			_dress()
 
-var keys: LivingKeys = LivingKeys.new(KEY_COLOUR)
+var keys: LivingKeys = LivingKeys.new(KEY_COLOUR, KEY_FLASH)
 
 var _faces: OmniLight3D
 var _lid: Node3D

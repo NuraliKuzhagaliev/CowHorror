@@ -88,8 +88,7 @@ func _gallery_is_open() -> bool:
 
 func _open_menu(player: Player, item: WorldItem, log: TapeLog) -> void:
 	if not is_instance_valid(_menu):
-		_menu = CameraMenu.new()
-		log.add_child(_menu)
+		_menu = CameraMenu.create(log)
 	for connection: Dictionary in _menu.tape_wanted.get_connections():
 		_menu.tape_wanted.disconnect(connection["callable"] as Callable)
 	_menu.tape_wanted.connect(_open_gallery.bind(player, item, log))

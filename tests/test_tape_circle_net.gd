@@ -169,9 +169,9 @@ func test_a_guest_who_is_gone_leaves_the_camera_to_the_others() -> void:
 	await _begin(_guest)
 	_circle(_client).press(CameraBrowser.Press.DOWN)
 	await wait_seconds(0.2)
-	# Whoever is gone sends nothing any more.
-	_there[_guest].process_mode = Node.PROCESS_MODE_DISABLED
-	await wait_seconds(0.2)
+	_client_api.multiplayer_peer.close()
+	_client_api.multiplayer_peer = OfflineMultiplayerPeer.new()
+	await wait_until(func() -> bool: return _host_api.get_peers().is_empty(), 3.0)
 	_here[_guest].camera_strap.pass_on()
 	_here[_guest].queue_free()
 	await wait_seconds(0.2)

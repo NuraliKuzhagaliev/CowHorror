@@ -317,9 +317,9 @@ func _lay_the_band(item: WorldItem) -> void:
 
 ## Running, climbing or over the files it is only held before the face.
 func _may_come_near() -> bool:
-	if not is_multiplayer_authority() or TapeLog.current == null:
-		return true
-	return TapeLog.current.can_raise(player) and not is_browsing()
+	if is_browsing():
+		return false
+	return not is_multiplayer_authority() or TapeLog.current == null or TapeLog.current.can_raise(player)
 
 
 ## Owner: the phone is away, now the camera.

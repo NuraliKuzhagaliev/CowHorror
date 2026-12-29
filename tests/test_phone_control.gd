@@ -132,3 +132,15 @@ func test_putting_the_phone_away_gives_the_keys_back() -> void:
 func test_the_brand_is_gone() -> void:
 	assert_eq(FileAccess.get_file_as_string("res://localization/phone.csv").findn("telko"), -1)
 	assert_eq(FileAccess.get_file_as_string("res://game/phone/apps/phone_settings.gd").findn("telko"), -1)
+
+
+## Whatever the window, every key of the phone is in the picture while it is read.
+func test_the_whole_phone_is_in_the_picture() -> void:
+	for height: float in [540.0, 720.0, 768.0, 900.0, 1080.0, 1200.0, 1440.0, 2160.0]:
+		var tall: float = tan(deg_to_rad(PhonePose.angle_for(height)) * 0.5)
+		for key: StringName in PhoneUi.KEYS:
+			var rest: Vector3 = _look().keys.rest_of(key)
+			var seen: Vector3 = PhonePose.before_eyes(true) * rest
+			assert_lt((absf(seen.y) + PhoneLook.KEY_HALF.y) / (-seen.z * tall), 1.0, "%s at %d" % [key, height])
+		for corner: Vector2 in PhonePose.glass_in(Vector2(height * 1.6, height), PhonePose.angle_for(height)):
+			assert_true(Rect2(0.0, 0.0, height * 1.6, height).has_point(corner))

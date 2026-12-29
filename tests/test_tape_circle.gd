@@ -274,3 +274,25 @@ func test_the_wait_has_words() -> void:
 	menu.needed = 4
 	assert_string_contains(menu.wait_words(), "2/4")
 	assert_ne(tr("CAM_PROMPT_LOOK"), "CAM_PROMPT_LOOK")
+
+
+## At every usual height of a window the whole flip screen and the cross of keys left of it are in the picture, and a pixel
+## of the one is a whole number of pixels of the other.
+func test_the_screen_and_its_keys_fit_the_picture() -> void:
+	var look: CamcorderLook = add_child_autofree(TapeCircle.MODEL.instantiate()) as CamcorderLook
+	look.set_open(1.0)
+	for height: float in [540.0, 720.0, 768.0, 900.0, 1080.0, 1200.0, 1440.0, 2160.0]:
+		var size: Vector2 = Vector2(height * (1.6 if height > 540.0 else 16.0 / 9.0), height)
+		var angle: float = CamcorderPose.leaf_angle(height)
+		var glass: PackedVector2Array = CamcorderPose.leaf_glass(size, angle)
+		for corner: Vector2 in glass:
+			assert_true(Rect2(Vector2.ZERO, size).has_point(corner), "%d %s" % [height, corner])
+		var tall: float = (glass[3].y - glass[0].y) / CameraMenu.SCREEN.y
+		assert_almost_eq(tall, roundf(tall), 0.02, str(height))
+		assert_gt((glass[3].y - glass[0].y) / height, 0.4, "near")
+		for key: StringName in CamcorderLook.KEYS:
+			var node: Node3D = look.find_child("cam_key_" + key, true, false) as Node3D
+			var at: Vector3 = CamcorderPose.leaf_place() * (look.global_transform.affine_inverse() * node.global_position)
+			var seen: Vector2 = size * 0.5 + Vector2(at.x, -at.y) / (-at.z * tan(deg_to_rad(angle) * 0.5)) * height * 0.5
+			assert_true(Rect2(Vector2.ZERO, size).has_point(seen), "%s at %d: %s" % [key, height, seen])
+			assert_lt(seen.x, glass[0].x, "beside the screen")

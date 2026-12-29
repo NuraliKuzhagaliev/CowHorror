@@ -140,6 +140,9 @@ func test_the_story_from_the_stop_to_the_farm() -> void:
 	_tick(story, 0.2)
 	assert_eq(story.phase, SteppeStory.Phase.PHONE, "the recording is over (no scene in a test)")
 	story.talk.stop()
+	assert_false(player.keys_go_elsewhere(), "the circle has let go")
+	# The camera goes back to its strap before the phone comes out.
+	await wait_until(func() -> bool: return not player.camera_strap.is_out(), 4.0)
 	player.pocket_light.shine(PocketLight.Kind.PHONE)
 	_tick(story, 0.2)
 	story.talk.stop()

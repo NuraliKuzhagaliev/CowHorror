@@ -42,6 +42,14 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+## The bodies of the others stand still only when somebody says so, as their own peers would.
+func _process(_delta: float) -> void:
+	for player: Player in Graybox.players(get_tree()):
+		if player.name != &"1":
+			var sync: PlayerSync = player.get_node(^"Sync") as PlayerSync
+			sync._interpolator.push(sync._now(), player.get_meta(&"at", player.global_position) as Vector3, player.get_meta(&"yaw", player.rotation.y) as float)
+
+
 func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
 
@@ -59,11 +67,19 @@ func _spawn(peer: int, character: int, at: Vector3, yaw: float) -> Player:
 	player.position = at
 	player.rotation.y = yaw
 	_view.add_child(player)
+	player.set_meta(&"at", at)
+	player.set_meta(&"yaw", yaw)
 	return player
 
 
 func _by_the_tree() -> Vector3:
-	return _story.loss.spot + Vector3(2.0, 0.3, 1.0)
+	return _on_the_ground(_story.loss.spot + Vector3(2.0, 0.3, 1.0))
+
+
+func _on_the_ground(at: Vector3) -> Vector3:
+	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at + Vector3.UP * 1.5, at + Vector3.DOWN * 4.0, 1)
+	var hit: Dictionary = _view.find_world_3d().direct_space_state.intersect_ray(ray)
+	return hit["position"] as Vector3 if not hit.is_empty() else at
 
 
 # ---- the phone -------------------------------------------------------------------------------------------------------
@@ -150,6 +166,41 @@ func looker() -> void:
 	await _end(team)
 
 
+## The whole way alone, with the real scene: into the folder, his last recording, and what comes after it, once.
+func tape() -> void:
+	var player: Player = _spawn(1, 0, _by_the_tree(), 0.6)
+	await _wait(0.6)
+	_story.phase = SteppeStory.Phase.SEARCH
+	_story.loss.skip_to_end()
+	_story.set_physics_process(true)
+	_story._on_camera_taken(player)
+	await _wait(1.5)
+	print("phase ", SteppeStory.Phase.find_key(_story.phase), " circle ", _story.circle.here, "/", _story.circle.needed)
+	for press: int in 2:
+		_story.circle.press(CameraBrowser.Press.OK)
+		await _wait(0.4)
+	for step: int in 60:
+		if _story.phase != SteppeStory.Phase.GATHER:
+			break
+		await _wait(0.25)
+	await _wait(0.1)
+	await _shot("tape_1_grows")
+	await _wait(2.5)
+	await _shot("tape_2_runs")
+	var seen: Array[String] = []
+	for step: int in 120:
+		var now: String = SteppeStory.Phase.find_key(_story.phase)
+		if seen.is_empty() or seen.back() != now:
+			seen.append(now)
+		if _story.phase == SteppeStory.Phase.PHONE:
+			break
+		await _wait(0.5)
+	await _wait(1.0)
+	await _shot("tape_3_after")
+	print("phases ", seen, " circle on ", _story.circle.is_on(), " keys taken ", player.keys_go_elsewhere(), " locked ", player.input_locked,
+		" whistle heard ", _story.narrator.heard.count("S9_WHISTLE_S"), " camera out ", player.camera_strap.is_out())
+
+
 # ---- from outside ----------------------------------------------------------------------------------------------------
 
 func circle() -> void:
@@ -157,7 +208,8 @@ func circle() -> void:
 	for number: int in [2, 3, 4]:
 		_story.circle.host_look(team[number])
 		var place: Transform3D = TapeCircle.seat_of(team[1], _story.circle.seats.find(number + 1))
-		team[number].global_transform = place
+		team[number].set_meta(&"at", _on_the_ground(place.origin))
+		team[number].set_meta(&"yaw", place.basis.get_euler().y)
 	_story.circle.tick(0.1, team, true)
 	await _wait(1.5)
 	var middle: Vector3 = team[1].global_position - team[1].global_basis.z * TapeCircle.SCREEN_AHEAD + Vector3.UP * 1.45
@@ -179,7 +231,7 @@ func _circle(holder: int, count: int) -> Array[Player]:
 		var at: Vector3 = _by_the_tree() + Vector3(0.0 if number + 1 == holder else (1.1 if number < 4 else 0.0), 0.0, number * 0.7 if number + 1 != holder else 0.0)
 		if holder == 2 and count > 4 and number == 0:
 			at = _by_the_tree() + Vector3(12.0, 0.5, 12.0)
-		team.append(_spawn(number + 1, number % 4, at, 0.6))
+		team.append(_spawn(number + 1, number % 4, _on_the_ground(at), 0.6))
 	await _wait(0.8)
 	_story.clues.lift(team[holder - 1])
 	await _wait(0.2)
@@ -201,6 +253,8 @@ func _key(key: CameraBrowser.Press, called: String) -> void:
 func _end(team: Array[Player]) -> void:
 	_story.circle.finish()
 	_story.clues.item.release(_by_the_tree(), Vector3.ZERO)
+	# The hands let go of it first.
+	await _wait(0.6)
 	for player: Player in team:
 		player.queue_free()
 	await _wait(0.4)

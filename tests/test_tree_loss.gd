@@ -316,8 +316,43 @@ func test_the_first_phone_finds_no_signal() -> void:
 	_tick(16.0)
 	assert_has(_story.narrator.heard, "S9_PHONES_S")
 	assert_eq(_story.phase, SteppeStory.Phase.PHONE, "somebody has to look")
+	await wait_until(func() -> bool: return not player.camera_strap.is_out(), 4.0)
 	player.pocket_light.shine(PocketLight.Kind.PHONE)
 	assert_false(PocketLight.finds_network(player))
 	_tick(0.3)
 	assert_eq(_story.phase, SteppeStory.Phase.AFTER)
 	assert_has(_story.narrator.heard, "S9_NO_SIGNAL_S")
+
+
+## The one who took the camera stands with it before the face; the recording is asked for once, whatever comes again.
+func test_the_recording_goes_on_once() -> void:
+	var player: Player = _player_at(_story.clues.camera_at + Vector3(0.0, 0.3, 1.0))
+	await wait_physics_frames(2)
+	_story.phase = SteppeStory.Phase.SEARCH
+	_story.loss.skip_to_end()
+	_story._on_camera_taken(player)
+	assert_true(_story.circle.holds(player))
+	assert_true(player.keys_go_elsewhere())
+	_story.circle.tape_wanted.emit()
+	assert_eq(_story.phase, SteppeStory.Phase.PHONE)
+	assert_true(_story.tape_seen)
+	assert_false(_story.circle.is_on())
+	_tick(16.0)
+	_story.circle.tape_wanted.emit()
+	_tick(1.0)
+	assert_eq(_story.phase, SteppeStory.Phase.PHONE)
+	assert_eq(_story.narrator.heard.count("S9_WHISTLE_S"), 1)
+
+
+## Loaded again in the middle of it nobody is left standing with the camera, and it lies in the grass again.
+func test_a_checkpoint_in_the_middle_lets_everybody_go() -> void:
+	var player: Player = _player_at(_story.clues.camera_at + Vector3(0.0, 0.3, 1.0))
+	await wait_physics_frames(2)
+	_story.phase = SteppeStory.Phase.SEARCH
+	_story.loss.skip_to_end()
+	_story._on_camera_taken(player)
+	var saved: Dictionary = _story.get_state()
+	assert_true(player.keys_go_elsewhere())
+	_story.set_state(saved)
+	assert_false(_story.circle.is_on())
+	assert_false(player.keys_go_elsewhere())

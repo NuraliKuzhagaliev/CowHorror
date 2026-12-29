@@ -6,8 +6,10 @@ extends RefCounted
 const SECONDS: float = 0.28
 ## Where the phone's foot is from the eyes of who reads, and its tilt (degrees); others see it held further off, so that
 ## it does not stand in the reader's nose.
-const OWN: Vector3 = Vector3(0.02, -0.080, -0.178)
+const OWN: Vector3 = Vector3(0.0, -0.053, -0.178)
 const SEEN: Vector3 = Vector3(0.02, -0.25, -0.34)
+## The reader's own hand is so much lower on the case and behind it (in the phone): no finger lies on a key.
+const HAND_OFF: Vector3 = Vector3(0.0, -0.036, -0.017)
 ## The phone and the arm with it have an angle of view of their own while they are read (HeldLook): the phone stays at an
 ## arm's natural distance, is big enough to read, and the world behind it does not swell. The angle is chosen near ANGLE so
 ## that a pixel of the little screen is a whole number of pixels of the window: then its letters are not bent.
