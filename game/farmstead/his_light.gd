@@ -40,7 +40,7 @@ const SLAM_KICK: float = 0.12
 const SLAM_REACH: float = 5.0
 const BULBS: Array[String] = [
 	"farm_house_bulb_cellar", "farm_house_bulb_kitchen", "farm_house_bulb_trophy", "farm_cowshed_bulb_14", "farm_cowshed_bulb_30",
-	"farm_slaughter_bulb", "farm_basement_bulb",
+	"farm_slaughter_bulb", "farm_basement_bulb", "farm_basement_bulb_arman",
 ]
 ## So many of his steps over somebody's head, one after the other, and somebody whispers it (once in a game).
 const STEPS_TO_NOTICE: int = 3

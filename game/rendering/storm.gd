@@ -4,6 +4,7 @@ extends Node3D
 ## rain falls round the camera of this peer and not under a roof, lightning comes by itself now and then, and `strike`
 ## draws a bolt to a place. The clouds of a `SkyRig` darken with it and light up from inside. Only looks and sounds: every peer runs its own, nothing here decides anything.
 
+const DROP_SHADER: Shader = preload("res://assets/shaders/rain_drop.gdshader")
 const FOLDER: String = "res://assets/audio/map_v15/%s.wav"
 const DROPS: int = 1100
 const FALL_SECONDS: float = 0.75
@@ -16,6 +17,8 @@ const ABOVE: float = 7.0
 const FALL: Vector3 = Vector3(0.12, -1.0, 0.05)
 const SPEED: Vector2 = Vector2(15.0, 19.0)
 const DROP: Vector2 = Vector2(0.014, 0.62)
+## No drop is drawn nearer to the eye than this.
+const DROP_NEAREST: float = 1.1
 const DROP_COLOUR: Color = Color(0.62, 0.69, 0.78, 0.3)
 const SPLASHES: int = 180
 const SPLASH_REACH: float = 9.0
@@ -23,7 +26,7 @@ const SPLASH_REACH: float = 9.0
 const LEAD: float = 0.4
 const ROOF_REACH: float = 14.0
 const LOOK_UP_EVERY: float = 0.1
-const FOG: Color = Color(0.075, 0.09, 0.115)
+const FOG: Color = Color(0.036, 0.043, 0.056)
 const FLASH_SKY: Color = Color(0.55, 0.62, 0.75)
 const FLASH_LIGHT: Color = Color(0.72, 0.8, 1.0)
 ## Between two flashes (seconds).
@@ -175,6 +178,12 @@ func _build_rain() -> void:
 	_falling.scale_min = 0.7
 	_falling.scale_max = 1.25
 	_rain = _emitter("Rain", DROPS, FALL_SECONDS, _falling, DROP)
+	# Thin however near it falls, and nothing right before the eyes.
+	var thin: ShaderMaterial = ShaderMaterial.new()
+	thin.shader = DROP_SHADER
+	thin.set_shader_parameter(&"tint", DROP_COLOUR)
+	thin.set_shader_parameter(&"near_cut", DROP_NEAREST)
+	(_rain.draw_pass_1 as QuadMesh).material = thin
 	_rain.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 
 

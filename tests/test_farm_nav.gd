@@ -6,7 +6,7 @@ const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
 const FROM: String = "marker_farmer_spawn"
 ## Where he has to get to besides his rounds, and how near the mesh must come (a bench or a shelf holds some parts).
 const PLACES: Dictionary[String, float] = {
-	"marker_garage_back_door": 0.8, "marker_passage_house_cowshed": 0.8, "marker_friend_body": 1.2, "marker_gate_lock": 1.0,
+	"marker_garage_back_door": 0.8, "marker_passage_house_cowshed": 0.8, "marker_friend_sacking": 1.2, "marker_gate_lock": 1.0,
 	"marker_house_north_door": 0.8, "marker_house_west_door": 0.8, "marker_farmer_first_seen": 0.8,
 	"part_spawn_battery_01": 1.8, "part_spawn_wheel_01": 1.6, "part_spawn_jack_01": 1.8, "part_spawn_fanbelt_01": 1.8,
 	"part_spawn_key_01": 2.0, "part_spawn_fuel_can_01": 1.6,

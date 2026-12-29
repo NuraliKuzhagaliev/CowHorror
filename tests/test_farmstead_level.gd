@@ -7,7 +7,7 @@ const LEVEL_INDEX: int = 14
 const PLACES: Array[String] = [
 	"spawn_farm", "trigger_cow_stop_fence", "marker_fence_crawl_out", "marker_fence_crawl_in", "marker_farmer_first_seen",
 	"marker_farmer_spawn", "marker_house_main_door", "marker_house_north_door", "marker_house_west_door", "marker_bedroom_door",
-	"marker_cellar_hatch", "marker_friend_body", "marker_garage_back_door", "marker_passage_house_cowshed", "marker_gate_lock",
+	"marker_cellar_hatch", "marker_friend_sacking", "marker_garage_back_door", "marker_passage_house_cowshed", "marker_gate_lock",
 	"marker_exit_stall", "marker_exit_end", "trigger_cowshed_heads", "cage_barn_01", "cage_barn_02", "cage_barn_03",
 	"part_spawn_battery_01", "part_spawn_wheel_01", "part_spawn_fuel_can_01", "farmer_hangar_patrol_04",
 ]

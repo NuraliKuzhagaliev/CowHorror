@@ -188,12 +188,14 @@ func _feel_the_roof(delta: float) -> void:
 	var clock: GaitClock = player.gait
 	if not clock.crouched:
 		clock.crawls = false
+		clock.ducks = 0.0
 		_roof_in = 0.0
 		return
 	_roof_in -= delta
 	if _roof_in > 0.0:
 		return
-	var is_low: bool = _is_low_here()
+	clock.ducks = TableCrawl.lowness(player.global_position)
+	var is_low: bool = clock.ducks > 0.0 or _is_low_here()
 	# It stays down a moment longer than the roof: gaps between two beams are no reason to get up.
 	_roof_in = ROOF_AGAIN if is_low == clock.crawls or is_low else ROOF_LINGER
 	if is_low or _was_open:

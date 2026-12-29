@@ -71,6 +71,8 @@ const PARTS: Dictionary[String, String] = {
 }
 const SPARES: String = "res://game/items/flashlight_spares.gd"
 const ITEM_LIFT: float = 0.12
+## The empty sackcloth on the floor of the barn: what the farmer carries in there is the game's own (FarmSack).
+const SACKING: String = "prop_friend_sacking_empty"
 ## Arman lying, feet to the top of his head.
 const FRIEND_LENGTH: float = 1.8
 ## The calf pen in the cowshed: he lies on its straw between the rails, the head at the trough, in sight of whoever walks
@@ -129,7 +131,7 @@ func _ready() -> void:
 	farm = FarmsteadKit.place(self)
 	# Some 90 m before the fence, where the field of the steppe ends: whoever begins the chapter here stands there.
 	spawn_point = SteppeKit.marker(farm, "spawn_farm") + Vector3.UP * 0.3
-	var cloth: Material = (farm.find_child("prop_friend_body_covered", true, false) as MeshInstance3D).get_active_material(0)
+	var cloth: Material = (farm.find_child(SACKING, true, false) as MeshInstance3D).get_active_material(0)
 	_build_slabs()
 	_build_track_walls()
 	_build_door_step()
@@ -147,6 +149,7 @@ func _ready() -> void:
 	garage_gate = GarageGate.create(self, farm)
 	furniture = Openables.create(self, farm)
 	_build_hides()
+	TableCrawl.create(self, farm)
 	_build_body_of_the_friend()
 	hunters = FarmHunters.create(self, farm, FarmPickup.AT)
 	HisLight.create(self, hunters.farmer, farm, narrator)
@@ -351,10 +354,10 @@ func _hide(called: String, at: Vector3, way: Vector2, height: float = HIDE_HEIGH
 	return spot
 
 
-## Arman, dead, lying in the barn where the artist laid his body under the sackcloth (the owner, 2026-12-22: no cloth,
-## the body torn open for all to see). The cloth goes; its material stays in use for the sacks and the pickup.
+## Arman, dead, in the open pen of the cowshed (the owner, 2026-12-22: the body torn open for all to see). The artist's
+## sackcloth in the barn goes: its material stays in use for the sacks and the pickup.
 func _build_body_of_the_friend() -> void:
-	var sack: MeshInstance3D = farm.find_child("prop_friend_body_covered", true, false) as MeshInstance3D
+	var sack: MeshInstance3D = farm.find_child(SACKING, true, false) as MeshInstance3D
 	sack.get_parent().remove_child(sack)
 	sack.queue_free()
 	var middle: Vector3 = SteppeKit.marker(farm, FRIEND_PEN) + FRIEND_ASIDE

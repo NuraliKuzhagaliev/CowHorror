@@ -278,6 +278,11 @@ func _physics_process(delta: float) -> void:
 	_recover_from_the_void()
 
 
+## Crouched or lower, as every peer knows it.
+func is_low() -> bool:
+	return _stance.is_crouched if is_multiplayer_authority() else (get_node(^"Sync") as PlayerSync).net_crouched
+
+
 func _move(delta: float) -> void:
 	if _step_debt > 0.0:
 		_step_debt -= Vector2(velocity.x, velocity.z).length() * delta

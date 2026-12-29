@@ -48,7 +48,10 @@ vec2 atlas(vec3 fu) {
 
 vec3 to_lin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 
-const vec3 NIGHT[7] = { vec3(1.0, 1.0, 3.0), vec3(2.0, 2.0, 5.0), vec3(4.0, 4.0, 8.0), vec3(6.0, 7.0, 12.0), vec3(9.0, 10.0, 16.0), vec3(14.0, 16.0, 21.0), vec3(22.0, 24.0, 28.0) };
+// The tones of the night clouds (of 31). The night of map set v24 is half as bright, dark even before the moon; only a
+// lightning still lights them as they were (NIGHT_LIT).
+const vec3 NIGHT[7] = { vec3(0.0, 0.0, 1.0), vec3(1.0, 1.0, 2.0), vec3(2.0, 2.0, 4.0), vec3(4.0, 4.0, 7.0), vec3(5.0, 6.0, 9.0), vec3(7.0, 8.0, 11.0), vec3(10.0, 11.0, 14.0) };
+const vec3 NIGHT_LIT[7] = { vec3(1.0, 1.0, 3.0), vec3(2.0, 2.0, 5.0), vec3(4.0, 4.0, 8.0), vec3(6.0, 7.0, 12.0), vec3(9.0, 10.0, 16.0), vec3(14.0, 16.0, 21.0), vec3(22.0, 24.0, 28.0) };
 
 vec3 night_clouds(vec4 cl, float ahead, float ang, float up, float crescent, float moon, float fl, vec2 px) {
 	float b = bayer4(px);
@@ -58,7 +61,8 @@ vec3 night_clouds(vec4 cl, float ahead, float ang, float up, float crescent, flo
 	float torn = 0.03 + cl.g * (0.34 + 0.20 * wide) + clamp((cl.r - ahead) * 1.4, 0.0, 1.0) * (0.12 + 0.60 * near) + 0.13 * near + 0.05 * wide + fl * (0.15 + 0.65 * cl.g);
 	float t = cl.r > 0.45 + b * 0.5 ? torn : veil;
 	t = mix(t, 0.35 + 0.26 * wide + 0.3 * fl, 0.85 * smoothstep(0.22, 0.02, up));
-	return NIGHT[int(clamp(floor(t * 6.0 + 0.5 + b * 0.55), 0.0, 6.0))] / 31.0;
+	int tone = int(clamp(floor(t * 6.0 + 0.5 + b * 0.55), 0.0, 6.0));
+	return mix(NIGHT[tone], NIGHT_LIT[tone], clamp(fl * 2.0, 0.0, 1.0)) / 31.0;
 }
 
 vec3 layer(vec4 base, vec3 k, vec3 star, vec3 night) {

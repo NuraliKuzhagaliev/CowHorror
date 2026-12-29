@@ -30,6 +30,14 @@ func test_the_clouds_darken_and_lightning_lights_them() -> void:
 	assert_almost_eq(_clouds(&"flash"), 1.0, 0.001)
 
 
+## A drop before the nose was a grey stripe over half the picture.
+func test_no_drop_is_wide_or_near() -> void:
+	_storm.begin(0.1)
+	var drop: ShaderMaterial = _storm._rain.draw_pass_1.surface_get_material(0) as ShaderMaterial
+	assert_eq(drop.shader, Storm.DROP_SHADER)
+	assert_gte(drop.get_shader_parameter(&"near_cut"), 1.0)
+
+
 func test_calm_leaves_nothing() -> void:
 	var fog: Color = _sky.environment.fog_light_color
 	_storm.begin(0.1)

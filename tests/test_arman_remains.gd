@@ -21,7 +21,7 @@ func test_he_lies_in_the_calf_pen_and_the_cloth_is_gone() -> void:
 	var arman: ArmanRemains = _level.get(&"arman") as ArmanRemains
 	assert_not_null(arman)
 	var farm: Node3D = _level.get(&"farm") as Node3D
-	assert_null(farm.find_child("prop_friend_body_covered", true, false), "no second body under a cloth")
+	assert_null(farm.find_child("prop_friend_sacking_empty", true, false), "no second body under a cloth")
 	var marker: Vector3 = SteppeKit.marker(farm, "cage_calf_pen")
 	var chest: Vector3 = arman.body.bone_position(&"chest")
 	assert_lt(Vector2(chest.x, chest.z).distance_to(Vector2(marker.x, marker.z)), 2.0, "in the pen")

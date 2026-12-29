@@ -36,8 +36,6 @@ const HANDLE_DEPTH: float = 0.012
 const MSG_EMPTY: String = "MSG_NOTHING_INSIDE"
 ## An item this near to its mark lies in the furniture (again: a checkpoint, a hand).
 const IN_PLACE: float = 0.75
-## A drawer the artist left open in a desk that is no `openable_*`: how far (metres).
-const LEFT_OPEN: Dictionary[String, float] = {"house_desk_b": 0.15}
 const LAYER_SHUT: int = 1
 ## Open, it stops the hand and not the feet.
 const LAYER_OPEN: int = 1 << 2
@@ -167,10 +165,10 @@ func furniture_of(id: String) -> String:
 ## Some pieces stand open in the map already: where they are shut is told by the furniture they belong to.
 func _find_rest(part: Part) -> void:
 	var body: Node3D = _bodies.get(furniture_of(part.id)) as Node3D
-	if body == null and not LEFT_OPEN.has(part.id):
+	if body == null:
 		return
 	if part.kind == &"drawer":
-		var out: float = LEFT_OPEN[part.id] if body == null else (body.transform.affine_inverse() * part.node.transform.origin).z
+		var out: float = (body.transform.affine_inverse() * part.node.transform.origin).z
 		if out > 0.02:
 			part.share = clampf(out / part.reach, 0.0, 1.0)
 			part.rest.origin -= part.rest.basis.z.normalized() * out

@@ -647,7 +647,7 @@ func sight_rate(distance: float) -> float:
 func _has_line_of_sight(player: Player) -> bool:
 	# Somebody behind him is only felt, and not if they creep.
 	var to: Vector3 = ((player.global_position - global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
-	var crouched: bool = (player.get_node(^"%Stance") as Stance).is_crouched
+	var crouched: bool = player.is_low()
 	if (-global_basis.z).dot(to) < cos(sight_half_angle) and crouched:
 		return false
 	if crouched and _flat_distance(player.global_position) > sight_dark * CROUCHED_SHARE and not _is_lit(player):
