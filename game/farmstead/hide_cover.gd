@@ -29,8 +29,10 @@ const THROWN: Array[Vector2] = [
 	Vector2(0.03, 1.0), Vector2(0.2, 0.985), Vector2(0.33, 0.9), Vector2(0.43, 0.7), Vector2(0.5, 0.45), Vector2(0.58, 0.2), Vector2(0.7, 0.0),
 ]
 const THROWN_SIDES: int = 16
-## Over the eyes its two edges meet (metres).
+## Over the eyes its two edges nearly meet (metres).
 const THROWN_SHUTS: float = 0.96
+## Half of the slit that stays up there: his face, bent down to it, is seen through it.
+const THROWN_SLIT: float = 0.045
 ## Half the gap between two stacks of bales.
 const BETWEEN_BALES: float = 0.12
 ## A bale of the hangar.
@@ -220,7 +222,7 @@ func _throw_over(cloth: String, wide: float, high: float, trail: float) -> void:
 			var loose: float = lerpf(1.0, folds[step], 1.0 - level.y)
 			var at: Vector3 = Vector3(-sin(angle) * wide, 0.0, -cos(angle) * (1.0 if cos(angle) > 0.0 else trail)) * level.x * loose
 			if step == 0 or step == THROWN_SIDES:
-				at.x = (-1.0 if step == 0 else 1.0) * gap_at(y, THROWN_SHUTS)
+				at.x = (-1.0 if step == 0 else 1.0) * maxf(gap_at(y, THROWN_SHUTS), THROWN_SLIT)
 				at.z = -level.x
 			row.append(at + Vector3.UP * y)
 		rows.append(row)
