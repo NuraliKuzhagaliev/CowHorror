@@ -96,6 +96,8 @@ func test_alone_the_field_becomes_the_farm_without_a_loading_screen() -> void:
 	player.rotation.y = PI + 0.3
 	player.set_pitch(-0.2)
 	await wait_physics_frames(3)
+	# Another test may have left a hunt on its way over the cut.
+	FieldRide._on_the_way = null
 	var shown: Array[bool] = [false]
 	(main.get_node(^"%Loading") as Control).visibility_changed.connect(func() -> void: shown[0] = true)
 	var astray: Array[float] = [0.0]
