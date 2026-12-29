@@ -228,12 +228,10 @@ func happen(kind: FieldHunt.Kind, at: Vector3, peer: int, _index: int) -> void:
 				_crack.visible = false
 		FieldHunt.Kind.HALT:
 			if is_mine:
-				_nod = 0.0
-				_nodded = 0.0
+				_throw_forward()
 		FieldHunt.Kind.DOWN:
 			if is_mine:
-				_nod = 0.0
-				_nodded = 0.0
+				_throw_forward()
 				ride.me().shake(0.9)
 			_play("earth", at)
 		FieldHunt.Kind.PULL:
@@ -494,6 +492,13 @@ func _drip(delta: float) -> void:
 	_drop_to = ride.cow.global_position.y + (0.95 if randf() < 0.5 else 0.03)
 	_drop_speed = 0.0
 	_drop.visible = _drop.global_position.y > _drop_to
+
+
+## Stopped twice in a moment is thrown once: the view must come back to where it was.
+func _throw_forward() -> void:
+	if _nod < 0.0:
+		_nod = 0.0
+		_nodded = 0.0
 
 
 ## Whoever a claw has stopped is thrown over the handlebar and comes back up.

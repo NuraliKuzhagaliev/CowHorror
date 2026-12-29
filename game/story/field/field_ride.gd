@@ -205,6 +205,9 @@ func resume() -> void:
 	if not is_on:
 		return
 	is_held = false
+	# How they rode before the kill says nothing about now.
+	_paces.clear()
+	_places.clear()
 	stage.let_go()
 	hunt.go_on()
 	_told_act = FieldHunt.Act.DONE

@@ -120,7 +120,9 @@ const LISTENS_AFTER: float = 1.4
 const TELLS_FOR: float = 0.9
 const TAKES_AT: float = 9.5
 const REACH: float = 2.6
+## After so long she gives up on whoever is not at least this near.
 const TAKE_LIMIT: float = 6.0
+const NEARLY: float = 4.0
 ## Whoever runs away from under her: so much faster than they are she is after them.
 const RUNS_AFTER: float = 13.0
 const FASTER: float = 6.0
@@ -156,8 +158,10 @@ const BODY_BEFORE: float = 1.15
 const VISIT: float = 1.25
 const OVER_FOR: float = 8.2
 const OVER_MORE: float = 0.75
-## After she has had one of them the others still lie under her for so long.
-const OVER_AGAIN: float = 4.0
+## After she has had one of them her claws come down again round whoever is still there, one this soon after the other, and
+## they lie under her for so long.
+const CLAW_AGAIN: float = 0.22
+const OVER_AGAIN: float = 5.0
 ## Nothing, not even a heart, before the whistle; the head goes up, she turns, she goes.
 const NOTE_AFTER: float = 1.2
 const HEAD_UP_AFTER: float = 2.1
@@ -254,6 +258,9 @@ var _hits: Dictionary[int, int] = {}
 ## The ones the four claws came down round: running away does not help them.
 var _caged: Array[int] = []
 var _runs_after: bool = false
+## She has had one from under her, and comes back to whoever is still there.
+var _is_back: bool = false
+var _is_ring_again: bool = false
 var _was_loud: bool = false
 var _listens: float = 0.0
 var _quiet_for: float = 0.0
@@ -354,13 +361,8 @@ func go_on() -> void:
 	_near_for = 0.0
 	match act:
 		Act.OVER, Act.RING:
-			# They still lie under her: she stands up over them again.
-			clock = maxf(clock, GRACE - 1.6)
-			_over_until = clock + OVER_AGAIN
-			_visits.clear()
-			_under_for.clear()
-			_seen_for.clear()
-			act = Act.OVER
+			_is_back = true
+			_enter(Act.RING)
 		Act.CHASE:
 			_stab_in = -1.0
 		Act.TAKE when _runs_after:
@@ -563,8 +565,16 @@ func _take(cow: Vector2, riders: Array[Rider]) -> void:
 		return
 	goal = one.place
 	speed = maxf(RUNS_AFTER if _runs_after else TAKES_AT, one.pace + (FASTER if _runs_after else 4.0))
-	if cow.distance_to(one.place) < REACH or clock > TAKE_LIMIT:
+	var off: float = cow.distance_to(one.place)
+	if off < REACH or clock > TAKE_LIMIT and off < NEARLY:
 		taken = one.peer
+	elif clock > TAKE_LIMIT and _runs_after:
+		_runs_after = false
+		_enter(Act.WHISTLE)
+	elif clock > TAKE_LIMIT:
+		# Lost in the corn: they are still where she hunts by ear.
+		closeness = AFTER_WARNING
+		_enter(Act.LISTEN)
 
 
 # ---- act 3: she stands over them ------------------------------------------------------------------------------------
@@ -618,15 +628,36 @@ func _together(riders: Array[Rider]) -> Array[Rider]:
 	return riders.filter(func(rider: Rider) -> bool: return first.place.x - rider.place.x <= TOGETHER + 1.5)
 
 
-## Thud, thud, thud, thud. Two behind them, two before them.
+## She has had one. Whoever has ridden off meanwhile has got away; whoever is still there is told again.
+func _come_back(riders: Array[Rider]) -> void:
+	_is_back = false
+	_is_ring_again = true
+	ring.clear()
+	_caged.clear()
+	for rider: Rider in _near(riders, _middle, UNDER_HER):
+		_caged.append(rider.peer)
+		_tell(Kind.HALT, rider.place, rider.peer)
+	if not _caged.is_empty():
+		_say(Line.LIGHTS)
+
+
+## Thud, thud, thud, thud. Two behind them, two before them. After a kill the same again, fast, with the whole grace after it.
 func _ring(cow: Vector2, riders: Array[Rider]) -> void:
 	stands = 1.0
+	if _is_back:
+		_come_back(riders)
 	var under: Array[Rider] = _together(riders)
+	if _is_ring_again:
+		under = riders.filter(func(rider: Rider) -> bool: return _caged.has(rider.peer))
+	if under.is_empty():
+		# Nobody is left there: she stands alone in the dark, and the whistle calls her.
+		_enter(Act.WHISTLE)
+		return
 	var first: Rider = _first(under)
 	var last: Rider = _last(under)
 	_middle = (first.place.x + last.place.x) / 2.0
 	_walk_to(cow, Vector2(_middle - 2.5, 0.0), 0.0, 3.0)
-	if clock < CLAW_EVERY * _stage:
+	if clock < (CLAW_AGAIN if _is_ring_again else CLAW_EVERY) * _stage:
 		return
 	var out: Array[float] = [-side, side, side, -side]
 	var place: Vector2
@@ -639,13 +670,14 @@ func _ring(cow: Vector2, riders: Array[Rider]) -> void:
 		_tell(Kind.UNBAR)
 		for rider: Rider in under:
 			_tell(Kind.HALT, rider.place, rider.peer)
-		_say(Line.LIGHTS)
+		if not _is_ring_again:
+			_say(Line.LIGHTS)
 	ring.append(place)
 	_tell(Kind.CLAW, place, 0, _stage)
 	_stage += 1
 	if _stage == 4:
 		_visits = _visiting_order(under)
-		_over_until = OVER_FOR + OVER_MORE * (under.size() - 1)
+		_over_until = OVER_AGAIN if _is_ring_again else OVER_FOR + OVER_MORE * (under.size() - 1)
 		_under_for.clear()
 		_seen_for.clear()
 		_caged.assign(under.map(func(rider: Rider) -> int: return rider.peer))
