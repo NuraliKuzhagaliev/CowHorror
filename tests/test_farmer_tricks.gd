@@ -167,6 +167,39 @@ func test_he_gets_to_the_end_of_the_gallery() -> void:
 	assert_true(await _takes_from(place.exit_position() + Vector3(-2.0, 0.0, 0.0), Vector3(122.0, 0.1, -17.0), 16.0), "and takes them there")
 
 
+func test_from_afar_he_finds_the_way_behind_the_tank() -> void:
+	await _wake(FarmHunters.REST_AT, false)
+	var place: HideSpot = _level.get_node(^"HideHangarTank")
+	await wait_until(func() -> bool: return _farmer.can_get_to(place.exit_position()), 3.0)
+	assert_true(_farmer.can_get_to(place.exit_position()))
+
+
+func test_a_long_way_to_a_hiding_place_he_walks_to_its_end(called: String = use_parameters(["HideHangarCatwalkEnd", "HideBedroomWardrobe", "HideHayloft"])) -> void:
+	var place: HideSpot = _level.get_node(NodePath(called))
+	_player.global_position = place.exit_position()
+	place._apply_enter(1)
+	await wait_physics_frames(75)
+	await _wake(YARD, false)
+	await wait_until(func() -> bool: return _farmer.can_get_to(place.exit_position()), 3.0)
+	assert_true(_farmer._begin_visit(place, false))
+	await wait_until(func() -> bool: return _farmer.visit == null or _farmer.visit.step != HideVisit.Step.COME, 60.0)
+	assert_true(_farmer.visit != null and _farmer.visit.is_listening(), "he is at %.1v, %s, visit %s, %d in there" % [_farmer.global_position, Zorka.State.keys()[_farmer.state], HideVisit.Step.keys()[_farmer.visit.step] if _farmer.visit != null else "-", place.occupants.size()])
+
+
+## The sill of the hayloft is a wedge steeper than a floor: he hung on it two times out of three.
+func test_no_doorsill_holds_him_up() -> void:
+	var place: HideSpot = _level.get_node(^"HideHayloft")
+	_player.global_position = place.exit_position()
+	place._apply_enter(1)
+	await wait_physics_frames(75)
+	for turn: int in 6:
+		await _wake(Vector3(25.1 + turn * 0.2, 0.05, -33.4 - turn * 0.25), false)
+		assert_true(_farmer._begin_visit(place, false))
+		await wait_until(func() -> bool: return _farmer.visit == null or _farmer.visit.step != HideVisit.Step.COME, 5.0)
+		assert_eq(_farmer.visit.step if _farmer.visit != null else HideVisit.Step.NONE, HideVisit.Step.STOP, "he is at %.1v" % _farmer.global_position)
+		_farmer._enter(Zorka.State.PATROL, 0.0)
+
+
 # ---- standing still --------------------------------------------------------------------------------------------------
 
 func test_who_stands_still_in_the_dark_does_not_stop_his_day() -> void:
@@ -324,7 +357,10 @@ func test_before_the_hay_he_goes_down_to_look() -> void:
 	assert_true(_farmer.rig().on_all_fours, "sure of it, he is down on hands and knees")
 	assert_false(_farmer.is_crawling(), "but not under way in a hole")
 	var face: Vector3 = _farmer.to_global(_farmer.rig().face())
-	assert_almost_eq(face.y, spot.view_position(0).y, 0.55, "eye to eye")
+	assert_almost_eq(face.y, spot.view_position(0).y, 0.25, "eye to eye")
+	var head: Basis = _farmer.rig().stride.global_basis * _farmer.rig().stride._turn[_farmer.rig().stride._bones[&"head"]]
+	var to_eyes: Vector3 = face.direction_to(spot.view_position(0))
+	assert_gt(head.z.normalized().dot(to_eyes), 0.8, "it is the face one sees, not the hat")
 	assert_true(_farmer.rig().lantern.visible, "and there is light on his face")
 
 

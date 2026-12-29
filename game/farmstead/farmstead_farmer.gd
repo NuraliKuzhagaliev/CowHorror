@@ -71,6 +71,9 @@ const CHEST_GIRTH: float = 0.5
 const MONSTER_LAYER: int = 1 << 3
 const STEP_RISES: Array[float] = [0.22, 0.42, 0.62]
 const STEP_AHEAD: float = 0.14
+## What he steps on is as flat as a floor (the height of its normal); a lump no higher than the lowest step may be steeper.
+const FLAT: float = 0.7
+const FLAT_LUMP: float = 0.5
 const WAY_ABOVE_GROUND: float = 0.2
 ## Nearer than usual: at the foot of the stairs he must not turn before he is round the post.
 const WAY_POINT_REACH: float = 0.4
@@ -608,7 +611,7 @@ func _step_up(ahead: Vector3) -> void:
 		if test_move(global_transform, up) or test_move(raised, ahead):
 			continue
 		var landing: KinematicCollision3D = KinematicCollision3D.new()
-		if test_move(raised.translated(ahead), -up, landing) and landing.get_normal().y > 0.7:
+		if test_move(raised.translated(ahead), -up, landing) and landing.get_normal().y > (FLAT_LUMP if rise == STEP_RISES[0] else FLAT):
 			global_position.y = raised.origin.y + landing.get_travel().y + 0.01
 			return
 
@@ -1286,9 +1289,23 @@ func _begin_visit(spot: HideSpot, saw_them: bool) -> bool:
 
 func _set_out_for_a_visit() -> void:
 	visit = HideVisit.new(_check_spot, team, _saw_go_into(_check_spot))
+	visit.left = HideVisit.comes_within(_metres_to(_check_spot.exit_position()), _visit_pace())
 	visit.stepped.connect(_on_visit_step)
 	_stand_for = 0.0
 	_on_visit_step(visit.step, visit.left)
+
+
+func _visit_pace() -> float:
+	return chase_speed if visit.knows else trot_speed * speed_scale
+
+
+## How long his way there is (metres).
+func _metres_to(point: Vector3) -> float:
+	var way: PackedVector3Array = NavigationServer3D.map_get_path(nav_map, global_position, point, true)
+	var metres: float = 0.0
+	for index: int in range(1, way.size()):
+		metres += way[index - 1].distance_to(way[index])
+	return metres
 
 
 func _on_visit_step(step: HideVisit.Step, seconds: float) -> void:
@@ -1314,7 +1331,7 @@ func _check(delta: float) -> void:
 	var stand: Vector3 = place.exit_position()
 	var is_there: bool = _flat_distance(stand) <= VISIT_AT or _is_held_up_before(stand, delta)
 	if visit.step == HideVisit.Step.COME and not is_there:
-		_walk_to(stand, chase_speed if visit.knows else trot_speed * speed_scale, delta)
+		_walk_to(stand, _visit_pace(), delta)
 	else:
 		var off: Vector3 = (_feet_for(place, stand) - global_position) * Vector3(1.0, 0.0, 1.0)
 		velocity.x = off.x * SETTLES

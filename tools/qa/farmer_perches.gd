@@ -41,7 +41,14 @@ func _ready() -> void:
 	for tick: int in 10:
 		await get_tree().physics_frame
 	_space = _level.get_world_3d().direct_space_state
-	if args[0] == "way":
+	if args[0] == "hides":
+		if args.has("nolinks"):
+			for link: Node in _level.find_children("*", "NavigationLink3D", true, false):
+				(link as NavigationLink3D).enabled = false
+			for index: int in 30:
+				await get_tree().physics_frame
+		_show_hides()
+	elif args[0] == "way":
 		_show_ways(args.slice(1))
 	elif args[0] == "holes":
 		_look_for_holes(args.slice(1))
@@ -76,6 +83,16 @@ func _look_for_holes(args: PackedStringArray) -> void:
 		for x: int in range(roundi(args[0].to_float() * 10.0), roundi(args[1].to_float() * 10.0)):
 			told += "." if _is_free(Vector3(x / 10.0, y, args[2].to_float()), Vector3(x / 10.0, y, args[3].to_float())) else "#"
 		print("HOLE y %.2f %s" % [y, told])
+
+
+## Every hiding place: how far from its front his way from the yard ends.
+func _show_hides() -> void:
+	var map: RID = (_level.get(&"hunters") as FarmHunters).farmer_map
+	for node: Node in _level.find_children("*", "HideSpot", true, false):
+		var spot: HideSpot = node as HideSpot
+		var front: Vector3 = spot.exit_position()
+		var ends: Vector3 = NavigationServer3D.map_get_path(map, FarmHunters.REST_AT, front, true)[-1]
+		print("HIDE %s at %.1v: his way ends %.2f m from it" % [spot.name, front, ends.distance_to(front)])
 
 
 ## His way through some points (x y z each), leg by leg.
