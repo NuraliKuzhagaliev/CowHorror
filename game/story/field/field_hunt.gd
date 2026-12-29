@@ -201,13 +201,26 @@ const CHASE_TOP: float = 13.5
 const NEAR_AT: float = 7.5
 const NEAR_FOR: float = 1.1
 const GRABS_AT: float = 2.6
-## Her claw comes down so many metres after the burst (alone: the first two), this long after the ground has cracked.
-const STABS: Array[float] = [36.0, 82.0, 126.0]
-const SOLO_STABS: int = 2
+## What she does so many metres after the burst, so that the run never goes flat. STAB: a claw before one of them, to swerve
+## from. SURGE: she comes up right behind the last with a roar, and falls back. BESIDE: a claw beside the track, which hits
+## nobody. Alone only the first two can cost anything.
+enum Beat { STAB, SURGE, BESIDE }
+const BEATS_AT: Array[float] = [36.0, 82.0, 126.0, 168.0, 206.0]
+const BEATS: Array[Beat] = [Beat.STAB, Beat.STAB, Beat.STAB, Beat.STAB, Beat.SURGE]
+const SOLO_BEATS: Array[Beat] = [Beat.STAB, Beat.STAB, Beat.SURGE, Beat.BESIDE, Beat.SURGE]
+## A surge: how long, how near, how fast she closes up, and from when on it is heard and felt.
+const SURGE_FOR: float = 2.6
+const SURGE_TO: float = 8.0
+const SURGE_GAIN: float = 1.2
+const SURGE_NEAR: float = 10.0
+## The claw comes down so long after the ground has cracked.
 const CRACKS_FOR: float = 0.85
 const SOLO_CRACKS_FOR: float = 1.0
 ## So far beside the line of the one it is meant for, towards the side with less room; within this reach it hits.
 const STAB_ASIDE: float = 0.85
+const BESIDE_ASIDE: float = 2.7
+## Her claws reach nobody farther before her than this (after a kill she is far behind at first).
+const CLAWS_REACH: float = 30.0
 const STAB_HALF: Vector2 = Vector2(1.7, 1.35)
 ## It comes down so far before the bike, where one sees it.
 const STAB_AHEAD: float = 1.4
@@ -281,7 +294,10 @@ var _visits: Array[int] = []
 var _relief_at: float = -1.0
 var _lull_on_farm: float = 0.0
 var _near_for: float = 0.0
-var _stabs_done: int = 0
+var _beats_done: int = 0
+var _is_beside: bool = false
+var _surge_left: float = 0.0
+var _surge_told: bool = false
 var _stab_in: float = -1.0
 var _doomed: int = 0
 
@@ -370,6 +386,7 @@ func go_on() -> void:
 			_enter(Act.RING)
 		Act.CHASE:
 			_stab_in = -1.0
+			_surge_left = 0.0
 		Act.TAKE when _runs_after:
 			# She has left the others for the one who ran: there is nothing left but the whistle.
 			_runs_after = false
@@ -837,7 +854,7 @@ func _beep(_cow: Vector2, riders: Array[Rider]) -> void:
 	burst_at = last.place.x
 	is_away = false
 	stands = 1.0
-	_stabs_done = 0
+	_beats_done = 0
 	_tell(Kind.BURST, Vector2(last.place.x - BURST_BEHIND, side * 1.0))
 	_enter(Act.CHASE)
 
@@ -860,6 +877,8 @@ func _chase(cow: Vector2, riders: Array[Rider]) -> void:
 	var gap: float = one.place.x - cow.x
 	goal = Vector2(cow.x + 9.0, one.place.y * 0.6) if gap > 9.0 else one.place
 	speed = chase_pace(one.pace, gap, _solo)
+	if _surge_left > 0.0:
+		speed = maxf(speed, _surge(one, gap))
 	if _doomed != 0:
 		speed = CHASE_TOP
 	if gap < NEAR_AT:
@@ -873,7 +892,16 @@ func _chase(cow: Vector2, riders: Array[Rider]) -> void:
 			taken = one.peer
 			return
 		speed = minf(speed, maxf(one.pace, 0.0))
-	_stab(cow, before)
+	_next_beat(cow, before)
+
+
+## Up behind the last of them, never nearer than SURGE_TO by it. The roar when she is there.
+func _surge(one: Rider, gap: float) -> float:
+	_surge_left -= _step
+	if not _surge_told and (gap < SURGE_NEAR or _surge_left <= 0.0):
+		_surge_told = true
+		_tell(Kind.NEAR, one.place, one.peer)
+	return clampf(maxf(one.pace, 0.0) + (gap - SURGE_TO) * SURGE_GAIN, 0.0, CHASE_TOP)
 
 
 ## How fast she comes with the last of them so far ahead: at full speed she stays where she is.
@@ -881,25 +909,36 @@ static func chase_pace(pace: float, gap: float, alone: bool) -> float:
 	return clampf(maxf(pace, 0.0) + (gap - GAP) * GAIN, SOLO_PACE if alone else OWN_PACE, CHASE_TOP)
 
 
-## The ground cracks before one of them, on one side of the track: whoever swerves to the other gets by.
-func _stab(cow: Vector2, before: Array[Rider]) -> void:
+## The ground cracks before one of them, on one side of the track: whoever swerves to the other gets by. Or she surges.
+func _next_beat(cow: Vector2, before: Array[Rider]) -> void:
 	if _stab_in >= 0.0:
 		_stab_in -= _step
 		if _stab_in < 0.0:
 			_come_down(before)
 		return
-	if _stabs_done >= (SOLO_STABS if _solo else STABS.size()) or _doomed != 0:
+	if _beats_done >= BEATS_AT.size() or _doomed != 0:
 		return
-	var order: Array[Rider] = before.duplicate()
+	var order: Array[Rider] = before.filter(func(rider: Rider) -> bool: return rider.place.x - cow.x < CLAWS_REACH)
+	if order.is_empty():
+		# What was due while she was far behind does not come all at once when she is back.
+		if _last(before).place.x >= burst_at + BEATS_AT[_beats_done]:
+			_beats_done += 1
+		return
 	order.sort_custom(func(a: Rider, b: Rider) -> bool: return a.peer < b.peer)
-	var one: Rider = order[_stabs_done % order.size()]
-	if one.place.x < burst_at + STABS[_stabs_done] or one.place.x - cow.x < 4.0:
+	var one: Rider = order[_beats_done % order.size()]
+	if one.place.x < burst_at + BEATS_AT[_beats_done] or one.place.x - cow.x < 4.0:
 		return
-	_stabs_done += 1
+	var beat: Beat = SOLO_BEATS[_beats_done] if _solo else BEATS[_beats_done]
+	_beats_done += 1
+	if beat == Beat.SURGE:
+		_surge_left = SURGE_FOR
+		_surge_told = false
+		return
+	_is_beside = beat == Beat.BESIDE
 	var warning: float = SOLO_CRACKS_FOR if _solo else CRACKS_FOR
 	# Towards the side they ride on, so that the middle of the track and beyond it stay free.
-	var towards: float = signf(one.place.y) if absf(one.place.y) > 0.3 else side * (1.0 if _stabs_done % 2 == 1 else -1.0)
-	_mark = Vector2(one.place.x + maxf(one.pace, 0.0) * warning + STAB_AHEAD, one.place.y + towards * STAB_ASIDE)
+	var towards: float = signf(one.place.y) if absf(one.place.y) > 0.3 else side * (1.0 if _beats_done % 2 == 1 else -1.0)
+	_mark = Vector2(one.place.x + maxf(one.pace, 0.0) * warning + STAB_AHEAD, one.place.y + towards * (BESIDE_ASIDE if _is_beside else STAB_ASIDE))
 	_target = one.peer
 	_stab_in = warning
 	_tell(Kind.MARK, _mark, one.peer)
@@ -907,6 +946,8 @@ func _stab(cow: Vector2, before: Array[Rider]) -> void:
 
 func _come_down(before: Array[Rider]) -> void:
 	_tell(Kind.STAB, _mark, _target)
+	if _is_beside:
+		return
 	for rider: Rider in before:
 		var off: Vector2 = (rider.place + Vector2(STAB_AHEAD, 0.0) - _mark).abs()
 		if off.x >= STAB_HALF.x or off.y >= STAB_HALF.y:

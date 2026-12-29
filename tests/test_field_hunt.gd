@@ -410,8 +410,9 @@ func test_full_speed_with_a_swerve_always_gets_away() -> void:
 			var ride: Ride = _play(_ride(_team(count, _wise, apart), 1.0 if count % 2 == 0 else -1.0))
 			assert_eq(ride.downs, 0, "%d riders %.1f m apart" % [count, apart])
 			assert_eq(ride.taken.size(), 0, "%d riders %.1f m apart" % [count, apart])
-			assert_eq(ride.heard.count(FieldHunt.Kind.MARK), FieldHunt.SOLO_STABS if count == 1 else FieldHunt.STABS.size())
-			assert_between(ride.nearest_in_chase, 8.0, 22.0, "%d riders: near, not on them" % count)
+			var beats: Array[FieldHunt.Beat] = FieldHunt.SOLO_BEATS if count == 1 else FieldHunt.BEATS
+			assert_eq(ride.heard.count(FieldHunt.Kind.MARK), beats.size() - beats.count(FieldHunt.Beat.SURGE))
+			assert_between(ride.nearest_in_chase, FieldHunt.SURGE_TO, 22.0, "%d riders: near, not on them" % count)
 
 
 func test_one_hit_costs_the_lead_and_two_are_death() -> void:
@@ -576,6 +577,25 @@ func test_the_chase_has_no_empty_stretch() -> void:
 		gut.p("%d riders: beats %s, longest gap %.1f s" % [count, times, longest])
 		assert_lte(longest, 8.0, "%d riders" % count)
 		assert_eq(ride.taken.size(), 0)
+
+
+## She has one of two in the chase, the other rides on for nine seconds: no claw comes down on them from sixty metres away,
+## and what was due meanwhile does not come all at once.
+func test_no_claw_reaches_farther_than_she_is() -> void:
+	var how: Callable = func(ride: Ride, bot: Bot) -> float:
+		return 0.0 if bot.peer == 2 and ride.hunt.act == FieldHunt.Act.CHASE and ride.first() > ride.hunt.burst_at + 20.0 else _wise(ride, bot)
+	var ride: Ride = _ride(_team(2, how))
+	ride.kill_for = 9.0
+	var farthest: Array[float] = [0.0]
+	_play(ride, func(now: Ride) -> bool:
+		if now.held <= 0.0 and now.hunt.events.any(func(event: FieldHunt.Event) -> bool: return event.kind == FieldHunt.Kind.MARK):
+			farthest[0] = maxf(farthest[0], now.first() - now.cow.x)
+		return false)
+	assert_eq(ride.taken, [2] as Array[int])
+	assert_gte(ride.first(), RIDE)
+	assert_lt(farthest[0], FieldHunt.CLAWS_REACH + 1.0)
+	for index: int in range(1, ride.beats.size()):
+		assert_gt(ride.beats[index] - ride.beats[index - 1], 3.0)
 
 
 ## Alone, only the first two claws are meant for one: what comes after them frightens and cannot kill.
