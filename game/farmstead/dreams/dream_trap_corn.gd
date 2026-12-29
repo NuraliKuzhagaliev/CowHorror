@@ -12,6 +12,7 @@ const MOVES_AFTER: float = 0.55
 const LEAPS: Vector2 = Vector2(7.0, 13.0)
 const PATCH: float = 4.6
 const CLEARING: float = 5.0
+const LANTERN: Vector3 = Vector3(2.4, 5.2, 0.6)
 
 var _tree: Node3D
 var _unseen: float = 0.0
@@ -37,8 +38,13 @@ func _enter() -> void:
 	var dice: RandomNumberGenerator = RandomNumberGenerator.new()
 	dice.seed = 4
 	DreamTree.huge_tree(build, dice)
+	# The lantern on a branch is seen over the tops from afar.
+	var lantern: Vector3 = DreamTree.TREE_AT + LANTERN
+	build.limb(DreamTree.TREE_AT + Vector3.UP * (LANTERN.y + 0.9), lantern + Vector3.UP * 0.9, 0.16, 0.06, DreamTree.BARK)
+	build.limb(lantern + Vector3.UP * 0.9, lantern + Vector3.UP * 0.5, 0.012, 0.012, &"lamp_cord")
+	build.lantern(lantern, 2.6)
 	world.show_built(build, trunk)
-	world.scenery.lamp(_tree, Vector3(1.8, 4.6, 1.2), Color(1.0, 0.62, 0.3), 2.2, 13.0)
+	world.scenery.lamp(_tree, LANTERN, Color(1.0, 0.62, 0.3), 2.2, 13.0)
 	_place_tree(world.walker.position + world.walker.forward().rotated(Vector3.UP, randf_range(-0.6, 0.6)) * TREE_FROM)
 	world.renew()
 

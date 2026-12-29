@@ -13,8 +13,8 @@ uniform float seed = 0.0;
 uniform mat4 to_rest = mat4(1.0);
 uniform vec3 between = vec3(0.0, 1.6, 0.0);
 // Half the way from eye to eye, and the width of one (metres).
-uniform float apart = 0.034;
-uniform float width = 0.062;
+uniform float apart = 0.039;
+uniform float width = 0.076;
 varying vec3 place;
 varying float ahead;
 varying flat float grown;

@@ -365,7 +365,9 @@ func test_the_holes_are_where_the_ground_says() -> void:
 				var at: Vector3 = Vector3(x + 0.13, 0.0, z + 0.31)
 				var gap: float = world.scenery.holes.distance(at.x, at.z)
 				holes += int(gap < 0.0)
-				if absf(gap) > 0.6 and world.has_ground(at) != (gap > 0.0):
+				# The wells of the stairs are openings of their own.
+				var is_trap: bool = world.scenery.is_trap_piece(DreamWorld.piece_of(at))
+				if absf(gap) > 0.6 and not is_trap and world.has_ground(at) != (gap > 0.0):
 					wrong += 1
 				if world.is_ground(at, 0.31):
 					wrong += int(not world.has_ground(at))

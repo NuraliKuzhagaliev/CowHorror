@@ -8,6 +8,8 @@ const STOREYS: int = 4
 const FALLS_FROM: float = -40.0
 ## Half the well.
 const INSIDE: Vector2 = Vector2(1.45, 3.0)
+## The hole in the floor of its piece (x, z).
+const OPENING: Rect2 = Rect2(-1.5, -3.1, 3.0, 6.0)
 ## The landing between two flights begins here.
 const LANDING: float = -1.78
 const LAMP: Color = Color(1.0, 0.76, 0.48)

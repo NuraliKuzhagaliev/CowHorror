@@ -58,6 +58,8 @@ func _hold(delta: float) -> void:
 
 ## Through the low door, and they stand in the corridor again, before the door they had opened. It is shut.
 func _go_back() -> void:
+	if _hall == null:
+		return
 	blinked.emit()
 	world.falls_from = DreamWorld.FALL_DEPTH
 	world.walker.falls_at_most = INF
@@ -65,6 +67,8 @@ func _go_back() -> void:
 	_hall.queue_free()
 	_hall = null
 	_let_go()
+	# Another door may stand ajar at once: whoever opens it is taken.
+	_rests = 0.0
 
 
 func _build_hall() -> void:

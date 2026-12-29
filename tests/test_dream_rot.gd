@@ -15,7 +15,8 @@ func _known_dream(theme: int) -> Dream:
 func _rots(dream: Dream, behind: bool) -> Array[float]:
 	var found: Array[float] = []
 	for one: DreamWorld.Rotting in dream.world._rotting:
-		if not is_instance_valid(one.mesh):
+		# The storeys of a stairwell rot by themselves, all alike.
+		if not is_instance_valid(one.mesh) or one.mesh.is_in_group(DreamWorld.ROTS_ALIKE):
 			continue
 		var to: Vector3 = DreamWay.flat(one.middle - dream.walker.position)
 		if to.length() > 12.0 and (dream.walker.forward().dot(to.normalized()) < -0.2) == behind and absf(dream.walker.forward().dot(to.normalized())) > 0.2:
@@ -46,7 +47,7 @@ func test_what_is_made_later_is_as_far_gone_as_the_rest() -> void:
 	dream.walker.place(Vector3(80.0, 0.1, -80.0))
 	await wait_physics_frames(60)
 	for one: DreamWorld.Rotting in dream.world._rotting:
-		if is_instance_valid(one.mesh) and one.middle.distance_to(dream.walker.position) < 30.0:
+		if is_instance_valid(one.mesh) and not one.mesh.is_in_group(DreamWorld.ROTS_ALIKE) and one.middle.distance_to(dream.walker.position) < 30.0:
 			assert_eq(one.rot, 0.8)
 
 

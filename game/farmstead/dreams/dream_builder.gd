@@ -28,17 +28,28 @@ func _init(origin: Vector3 = Vector3.ZERO) -> void:
 
 ## One four-sided face. Whatever order the corners come in, it is seen from the side of its normal.
 func face(material: StringName, a: Vector3, b: Vector3, c: Vector3, d: Vector3, normal: Vector3, uv: PackedVector2Array) -> void:
-	if not _surfaces.has(material):
-		_surfaces[material] = PieceSurface.new()
-	var surface: PieceSurface = _surfaces[material]
-	var order: PackedInt32Array = PackedInt32Array([0, 1, 2, 0, 2, 3])
-	if (b - a).cross(c - a).dot(normal) > 0.0:
-		order = PackedInt32Array([0, 2, 1, 0, 3, 2])
-	var corners: PackedVector3Array = PackedVector3Array([a, b, c, d])
-	for index: int in order:
-		surface.points.append(corners[index])
+	var surface: PieceSurface = _surfaces.get(material)
+	if surface == null:
+		surface = PieceSurface.new()
+		_surfaces[material] = surface
+	# Thousands of these are made for one piece while somebody walks: no arrays in between.
+	var is_turned: bool = (b - a).cross(c - a).dot(normal) > 0.0
+	var second: Vector3 = c if is_turned else b
+	var third: Vector3 = b if is_turned else c
+	surface.points.append(a)
+	surface.points.append(second)
+	surface.points.append(third)
+	surface.points.append(a)
+	surface.points.append(d if is_turned else c)
+	surface.points.append(c if is_turned else d)
+	for corner: int in 6:
 		surface.normals.append(normal)
-		surface.uvs.append(uv[index])
+	surface.uvs.append(uv[0])
+	surface.uvs.append(uv[2] if is_turned else uv[1])
+	surface.uvs.append(uv[1] if is_turned else uv[2])
+	surface.uvs.append(uv[0])
+	surface.uvs.append(uv[3] if is_turned else uv[2])
+	surface.uvs.append(uv[2] if is_turned else uv[3])
 
 
 ## `whole`: the picture begins at the corner of the box and not at that of the world, so a tile as wide as the box is

@@ -28,6 +28,7 @@ func build_piece(build: DreamBuilder, node: Node3D, piece: Vector2i, rng: Random
 	var is_trap: bool = is_trap_piece(piece)
 	if is_trap:
 		DreamTrapStairs.build_piece(build, self, node, piece, floor_of)
+		ground = DreamGround.with_well(DreamTrapStairs.OPENING)
 	else:
 		ground = DreamGround.lay(build, self, piece, floor_of, &"pit_mat_bridge_old_concrete", 3.0)
 	if far < GAPS_FROM or roll(piece.x, piece.y, 9) >= 18:

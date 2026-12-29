@@ -258,8 +258,8 @@ func _go_round(delta: float, feet: Vector3) -> void:
 	var angle: float = look + PI * smoothstep(0.0, 1.0, minf(_end / ROUND_IN, 1.0))
 	var out: Vector3 = Vector3(sin(angle), 0.0, cos(angle))
 	var lunge: float = smoothstep(ROUND_IN, ROUND_IN + LUNGE_IN, _end)
-	var far: float = lerpf(1.9, 1.24 - 0.1 * absf(sin(_end * 23.0)), lunge)
-	far = maxf(minf(far, _room_behind(feet, out, far)), 1.12 * lunge)
+	var far: float = lerpf(1.9, 1.12 - 0.08 * absf(sin(_end * 23.0)), lunge)
+	far = maxf(minf(far, _room_behind(feet, out, far)), 1.0 * lunge)
 	creature.position = feet + out * far
 	creature.rotation.y = angle
 	creature.jaw = lunge * (0.85 + 0.15 * sin(_end * 60.0))
@@ -281,10 +281,10 @@ func _scream(out: Vector3) -> void:
 	_world.walker.shake(1.0)
 	_face_light = OmniLight3D.new()
 	_face_light.light_color = Color(1.0, 0.42, 0.3)
-	_face_light.light_energy = 1.6
-	_face_light.omni_range = 2.4
+	_face_light.light_energy = 1.3
+	_face_light.omni_range = 3.0
 	_face_light.light_cull_mask = DreamBuilder.LAYER
 	_face_light.layers = DreamBuilder.LAYER
 	creature.add_child(_face_light)
-	_face_light.position = Vector3(0.0, 1.25, -0.75)
+	_face_light.position = Vector3(0.3, 1.75, -1.25)
 	_world.walker.rotation.y = atan2(-out.x, -out.z)

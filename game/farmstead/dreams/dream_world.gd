@@ -18,8 +18,9 @@ signal fell
 ## Something of the world is heard: a name of DreamEars.NOISES, where.
 signal sound(what: StringName, at: Vector3)
 
-## Pieces kept round the sleeper, and how many are made in one tick.
+## Pieces kept round the sleeper. Far ones are made one in so many ticks: a piece costs several milliseconds.
 const REACH: int = 3
+const BUILD_EVERY: int = 3
 const NEAR_LAMPS: float = 26.0
 const FALL_DEPTH: float = -14.0
 ## The rot is looked after so often (seconds). What the sleeper looks at, or stands on, rots no faster than this (per second);
@@ -58,6 +59,7 @@ var _rot_alike: float = 0.0
 var _end: Node3D
 ## Pieces that stand, but are to be another thing now.
 var _stale: Dictionary[Vector2i, bool] = {}
+var _builds_in: int = 0
 
 
 static func create(theme: StringName, seed_value: int) -> DreamWorld:
@@ -173,7 +175,10 @@ func _physics_process(delta: float) -> void:
 	if walker == null:
 		return
 	var at: Vector3 = walker.position
-	_follow(piece_of(at))
+	_builds_in -= 1
+	if _builds_in <= 0 or _lacks_near(piece_of(at)):
+		_builds_in = BUILD_EVERY
+		_follow(piece_of(at))
 	_look_in -= delta
 	if _look_in <= 0.0:
 		_look_in = 0.5
@@ -187,7 +192,17 @@ func _physics_process(delta: float) -> void:
 	_spread_rot(delta)
 
 
-## One new piece a tick, the nearest first; those left far behind go.
+## Something beside the sleeper is not made yet: that cannot wait.
+func _lacks_near(here: Vector2i) -> bool:
+	for z: int in range(-1, 2):
+		for x: int in range(-1, 2):
+			var piece: Vector2i = here + Vector2i(x, z)
+			if not _pieces.has(piece) or _stale.has(piece):
+				return true
+	return false
+
+
+## One new piece at a time, the nearest first; those left far behind go.
 func _follow(here: Vector2i) -> void:
 	if _end != null:
 		_end.position = Vector3(here.x, 0.0, here.y) * DreamScenery.PIECE
