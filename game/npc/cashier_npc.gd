@@ -11,6 +11,8 @@ const SPEAKER: String = "SPK_CASHIER"
 const HIS_LINES: Array[String] = ["S4_HEY", "S4_COUNTER", "S4_HOME", "S5_NOTHING_LEFT", "S5_OLD_PAPER", "S5_GET_OUT"]
 const COLOUR: Color = Color(0.72, 0.78, 0.55)
 const CLIP_IDLE: StringName = &"cashier_idle"
+const CLIP_LUNGE: StringName = &"cashier_lunge"
+const CLIP_AT_GLASS: StringName = &"cashier_at_glass"
 const CLIP_TALK: StringName = &"cashier_talk"
 const CLIP_COUNTER: StringName = &"cashier_counter"
 const BLEND: float = 0.2
@@ -33,7 +35,6 @@ const TILL_PAST: float = 0.2
 const DRAWER_WAY: float = 0.2
 ## How far his finger goes when he points (metres from the shoulder).
 const POINTS: float = 0.62
-const PRESS_LEAN: float = 0.13
 ## An invisible wall over the counter keeps everybody on their own side of it, and the ray of the eyes as well: E on him
 ## is taken before it, over the till (his own space).
 const TALK_AT: AABB = AABB(Vector3(-0.45, 1.0, 0.7), Vector3(0.9, 0.9, 0.1))
@@ -103,12 +104,13 @@ func _ready() -> void:
 	_solid.disabled = true
 	body.add_child(_solid)
 	figure.add_child(body)
-	var model: Node3D = CashierFace.model().instantiate() as Node3D
+	var model: Node3D = CashierFace.MODEL.instantiate() as Node3D
 	model.name = "Model"
 	figure.add_child(model)
 	PsxMaterial.apply_to(model)
 	animation = model.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 	animation.get_animation(CLIP_IDLE).loop_mode = Animation.LOOP_LINEAR
+	animation.get_animation(CLIP_AT_GLASS).loop_mode = Animation.LOOP_LINEAR
 	animation.get_animation(CLIP_TALK).loop_mode = Animation.LOOP_NONE
 	animation.get_animation(CLIP_COUNTER).loop_mode = Animation.LOOP_NONE
 	animation.animation_finished.connect(func(_clip: StringName) -> void: animation.play(CLIP_IDLE, BLEND))
@@ -167,6 +169,11 @@ func return_to_counter() -> void:
 	_solid.set_deferred(&"disabled", true)
 
 
+## Every peer: he throws himself at somebody.
+func lunge() -> void:
+	animation.play(CLIP_LUNGE)
+
+
 ## Every peer: he is not to be spoken to just now, though he stands there.
 func hush_him(on: bool) -> void:
 	_talk_shape.set_deferred(&"disabled", on)
@@ -206,24 +213,9 @@ func point_at(world: Vector3, weight: float) -> void:
 	targets.hand_shape[PoseTargets.RIGHT] = HandRig.pointing()
 
 
-## Every peer: he stands against a pane of glass with both palms on it (`middle` between the palms, `into` the way through
-## it; world); 0 lets go.
-func press_on_glass(middle: Vector3, into: Vector3, weight: float) -> void:
-	var rig: RigMeasure = hands.rig
-	var targets: PoseTargets = hands.targets
-	var to_canon: Transform3D = rig.world_to_canon(hands.get_skeleton())
-	var way: Vector3 = (to_canon.basis * into).normalized()
-	var aside: Vector3 = way.cross(Vector3.UP).normalized()
-	targets.lean_pitch = PRESS_LEAN * weight
-	for side: int in 2:
-		var out: float = -1.0 if side == PoseTargets.LEFT else 1.0
-		targets.arm_weight[side] = weight
-		targets.arm_in_spine[side] = false
-		targets.arm_target[side] = to_canon * middle + aside * out * 0.27
-		targets.hand_weight[side] = 1.0
-		targets.hand_normal[side] = way
-		targets.hand_thumb[side] = -aside * out
-		targets.hand_shape[side] = HandRig.open_palm()
+## Every peer: he stands with his brow and both palms on the pane of glass 0.22 m before him.
+func press_on_glass() -> void:
+	animation.play(CLIP_AT_GLASS)
 
 
 ## Every peer: his arms are his own again.

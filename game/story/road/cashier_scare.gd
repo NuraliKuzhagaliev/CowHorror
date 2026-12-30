@@ -56,6 +56,8 @@ const TURNED: float = deg_to_rad(52.0)
 # HIT.
 const FACE: float = 0.62
 const LUNGE: float = 0.07
+## So much of the night is left in the hall for the one who has his face before them.
+const FACE_NIGHT: float = 0.02
 const LUNGE_FROM: float = 0.5
 ## When his hand turns them round, the scream waits until they face him.
 const BY_HAND: float = 0.13
@@ -80,7 +82,7 @@ const ARMAN: int = 0
 const NOBODY: int = -1
 # LEAVING.
 const ROWS_OUT: PackedFloat32Array = [0.0, 1.3, 9.5]
-const AT_THE_GLASS: Vector3 = Vector3(1575.4, 9.19, -98.22)
+const AT_THE_GLASS: Vector3 = Vector3(1575.4, 9.19, -98.27)
 const GLASS_WAY: Vector3 = Vector3(-0.139, 0.0, 0.99)
 const AS_FAR_AS: float = 13.0
 const STILL_SEEN: float = 60.0
@@ -445,7 +447,7 @@ func _apply_state(next: int, seconds: float, whom: int, at: Vector3) -> void:
 			# The lamps hang behind him: enough light from the front that one sees an ordinary tired face.
 			_glimmer.visible = true
 			_glimmer.omni_range = 1.5
-			_glimmer.light_energy = 0.8
+			_glimmer.light_energy = 0.55
 			_glimmer.global_position = _cashier.face.middle() + _way_to_victim() * 0.55 + Vector3.UP * 0.25
 		State.WALKING:
 			_put_him(true)
@@ -488,9 +490,13 @@ func _apply_hit(by_hand: bool) -> void:
 
 func _scream() -> void:
 	_shown = 1
-	_cashier.face.scream(1.0)
+	_cashier.face.scream()
+	_cashier.lunge()
 	var at: Vector3 = _cashier.face.middle()
 	if is_mine():
+		# Nothing is lit but the face: the red of the sign has gone too.
+		mirror.switch(false)
+		power.dim(FACE_NIGHT)
 		_kit.hit("cashier_scream")
 		_kit.tear()
 		_kit.jolt(0.65)
@@ -528,7 +534,7 @@ func _end_of_hit() -> void:
 	_glimmer.visible = false
 	_glimmer.omni_range = GLIMMER_REACH
 	_kit.dark()
-	_cashier.face.scream(0.0)
+	_cashier.face.rest()
 	_cashier.face.glint(0.0)
 	_cashier.rest_arms()
 	_cashier.figure.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
@@ -674,7 +680,8 @@ func _show_hit() -> void:
 		_kit.keep_eyes_on(goal)
 	_cashier.stare.at = eye
 	_cashier.stare.settle()
-	_cashier.grab_at(eye)
+	if not is_mine():
+		_cashier.grab_at(eye)
 	if _shown > 0:
 		_kit.light_face(_cashier.face.middle(), eye)
 
@@ -756,7 +763,6 @@ func _show_leaving() -> void:
 		if _shown == 2:
 			_go_to_the_glass()
 	if _shown >= 2 and _shown < ROWS_OUT.size():
-		_cashier.press_on_glass(_cashier.figure.global_position + _station.global_basis * GLASS_WAY * 0.33 + Vector3.UP * 1.45, _station.global_basis * GLASS_WAY, 1.0)
 		_light_him_at_the_glass()
 	elif _shown == ROWS_OUT.size():
 		_shown += 1
@@ -773,6 +779,7 @@ func _go_to_the_glass() -> void:
 	_cashier.place_figure(_station.to_global(AT_THE_GLASS), _station.global_basis * GLASS_WAY, false)
 	_cashier.figure.reset_physics_interpolation()
 	_cashier.gait.on_foot = false
+	_cashier.press_on_glass()
 	_kit.hit("palms_on_glass", _station.to_global(AT_THE_GLASS) + Vector3.UP * 1.4, 2.0, 60.0)
 
 

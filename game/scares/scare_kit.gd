@@ -5,6 +5,9 @@ extends Node
 ## meanwhile, the look torn round, the blood in the ears afterwards. All of it knows the soft mode of this player and works without any
 ## camera shake. Get it with `ScareKit.of(level)`; it goes with the level and leaves everything as it was.
 
+## So far behind a lit face the room turns black, and how black.
+const BLACK_BEHIND: float = 0.75
+const BLACK: float = 0.8
 const NODE_NAME: String = "ScareKit"
 ## The beds are gone so soon, and come back so slowly (seconds).
 const HUSH_DOWN: float = 0.3
@@ -38,6 +41,8 @@ var _look_left: float = 0.0
 var _look_turn: float = 0.0
 var _key: SpotLight3D
 var _fill: OmniLight3D
+## The black behind a face: whatever else is in the room must not be read beside it.
+var _black: MeshInstance3D
 var _heart: AudioStreamPlayer
 ## What is left in the ears while everything else is hushed.
 var _silence: AudioStreamPlayer
@@ -62,6 +67,8 @@ func _ready() -> void:
 	_key.visible = false
 	_key.spot_range = 2.2
 	_key.spot_angle = 34.0
+	_key.shadow_enabled = true
+	_key.shadow_bias = 0.02
 	_key.light_volumetric_fog_energy = 0.0
 	add_child(_key)
 	_fill = OmniLight3D.new()
@@ -70,6 +77,8 @@ func _ready() -> void:
 	_fill.omni_range = 1.1
 	_fill.light_volumetric_fog_energy = 0.0
 	add_child(_fill)
+	_black = _black_sheet()
+	add_child(_black)
 	_heart = AudioStreamPlayer.new()
 	_heart.name = EARS
 	_heart.stream = load(ScareSounds.HEART) as AudioStream
@@ -222,23 +231,47 @@ func is_screen_hidden() -> bool:
 	return _hidden_for > 0.0
 
 
-## A face stands out of the dark: lit from below by a hard light and a little from the side of the eye. Say it again every
+## A face stands out of the dark: one hard light from the side and a little below, the other half of it stays black. Say it again every
 ## frame while it is shown (`at` the middle of the face, `from` the eye); `dark()` ends it.
-func light_face(at: Vector3, from: Vector3, energy: float = 1.0, colour: Color = Color(0.82, 0.95, 0.88)) -> void:
+func light_face(at: Vector3, from: Vector3, energy: float = 1.0, colour: Color = Color(1.0, 0.92, 0.8)) -> void:
 	var way: Vector3 = (from - at).normalized()
 	var side: Vector3 = way.cross(Vector3.UP).normalized()
-	_key.global_position = at + way * 0.3 + Vector3.DOWN * 0.4 + side * 0.13
+	_key.global_position = at + way * 0.32 + Vector3.DOWN * 0.16 - side * 0.5
 	_key.look_at(at + Vector3.UP * 0.02, Vector3.UP if absf(way.y) < 0.95 else side)
 	_key.light_color = colour
-	_key.light_energy = 1.5 * energy
+	_key.light_energy = 2.4 * energy
 	_key.visible = true
-	_fill.global_position = at + way * 0.4 + Vector3.UP * 0.1 - side * 0.2
+	_fill.global_position = at + way * 0.4 + side * 0.2
 	_fill.light_color = colour
-	_fill.light_energy = 0.1 * energy
+	_fill.light_energy = 0.035 * energy
 	_fill.visible = true
+	_black.global_position = at - way * BLACK_BEHIND
+	_black.look_at(from, Vector3.UP if absf(way.y) < 0.95 else side)
+	# Only before the eyes that have it in front of them: from aside it would be a sheet in the room.
+	var own_eye: Camera3D = eye()
+	_black.visible = own_eye != null and own_eye.global_position.distance_to(from) < 0.3
+
+
+static func _black_sheet() -> MeshInstance3D:
+	var look: StandardMaterial3D = StandardMaterial3D.new()
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.cull_mode = BaseMaterial3D.CULL_DISABLED
+	look.disable_fog = true
+	look.albedo_color = Color(0.004, 0.004, 0.006, BLACK)
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = Vector2.ONE * 12.0
+	quad.material = look
+	var sheet: MeshInstance3D = MeshInstance3D.new()
+	sheet.name = "BlackBehind"
+	sheet.mesh = quad
+	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sheet.visible = false
+	return sheet
 
 
 func dark() -> void:
+	_black.visible = false
 	_key.visible = false
 	_fill.visible = false
 

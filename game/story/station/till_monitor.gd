@@ -95,7 +95,7 @@ func _ready() -> void:
 
 ## The same man, standing with his arms down.
 func _make_man() -> void:
-	_man = CashierFace.model().instantiate() as Node3D
+	_man = CashierFace.MODEL.instantiate() as Node3D
 	_man.name = "ManOnTheScreen"
 	_man.visible = false
 	_station.add_child.call_deferred(_man)
@@ -103,8 +103,7 @@ func _make_man() -> void:
 		var mesh: MeshInstance3D = node as MeshInstance3D
 		mesh.layers = MAN_LAYER
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if CashierFace.SCREAM_PARTS.has(String(mesh.name)):
-			mesh.visible = false
+	ScareFace.of(_man)
 	var clips: AnimationPlayer = _man.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 	clips.play(CashierNpc.CLIP_IDLE)
 	clips.advance(0.0)

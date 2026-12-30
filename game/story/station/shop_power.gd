@@ -120,6 +120,12 @@ func cut() -> void:
 	_let_night_in(NIGHT_LEFT)
 
 
+## While it is cut: so much of the night comes in, and no more.
+func dim(part: float) -> void:
+	if not is_on:
+		_let_night_in(part)
+
+
 func _exit_tree() -> void:
 	_let_night_in(1.0)
 
