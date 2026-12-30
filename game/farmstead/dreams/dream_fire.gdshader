@@ -25,8 +25,10 @@ void vertex() {
 	vec3 z = normalize(vec3(CAMERA_POSITION_WORLD.x - at.x, 0.0001, CAMERA_POSITION_WORLD.z - at.z));
 	vec3 x = normalize(cross(up, z));
 	lean = dot(lean_to, x);
-	float wide = length(MODEL_MATRIX[0].xyz), high = length(MODEL_MATRIX[1].xyz) * (1.0 - 0.28 * length(lean_to));
-	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(x * wide, 0.0), vec4(up * high, 0.0), vec4(z * wide, 0.0), vec4(at, 1.0));
+	// What leans towards one or away lies down over the rim: lower, and nearer or farther with its tip.
+	float deep = dot(lean_to, z);
+	float wide = length(MODEL_MATRIX[0].xyz), high = length(MODEL_MATRIX[1].xyz) * (1.0 - 0.28 * length(lean_to) - 0.2 * abs(deep));
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(x * wide, 0.0), vec4(up * high + z * deep * 0.8, 0.0), vec4(z * wide, 0.0), vec4(at, 1.0));
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 }
 

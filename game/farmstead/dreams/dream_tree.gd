@@ -6,6 +6,9 @@ const PLANKS: StringName = &"mat_wood_planks"
 const BARK: StringName = &"mat_tree_bark"
 const TREE_AT: Vector3 = Vector3(0.0, 0.0, -26.0)
 
+## Where that tree stands, by its piece: somebody can hang in it (DreamFrightHanging).
+var trees: Dictionary[Vector2i, Vector3] = {}
+
 
 func intro_area() -> Rect2:
 	return Rect2(-12.0, -36.0, 24.0, 48.0)
@@ -23,6 +26,7 @@ func plan_piece(piece: DreamPiece) -> void:
 	piece.then(func() -> void:
 		var trunk: Vector3 = Vector3(piece.rng.randf_range(-3.0, 3.0), 0.0, piece.rng.randf_range(-3.0, 3.0))
 		if posmod(piece.place.x * 3 + piece.place.y * 5, 4) == 0 and has_floor(piece.node, trunk):
+			trees[piece.place] = piece.node.position + trunk
 			_that_tree(piece.build, trunk, piece.rng))
 	piece.then(_things.bind(piece))
 

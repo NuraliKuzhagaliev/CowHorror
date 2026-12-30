@@ -22,12 +22,20 @@ const NOISES: Dictionary[StringName, String] = {
 	&"door_locked": "res://assets/audio/dream/dream_door_locked.wav", &"leap": "res://assets/audio/dream/dream_rush.wav",
 	&"hush": "res://assets/audio/dream/dream_hush.wav", &"abyss": "res://assets/audio/dream/dream_abyss.wav",
 	&"crack": "res://assets/audio/dream/dream_crack_2.wav", &"corn": "res://assets/audio/dream/crop_rush.wav",
+	&"torch_out": "res://assets/audio/map_v15/lamp_pop.wav", &"faceless": "res://assets/audio/dream/dream_crack_1.wav",
+	&"hit_1": "res://assets/audio/dream/dream_hit_1.wav", &"hit_2": "res://assets/audio/dream/dream_hit_2.wav",
+	&"hit_3": "res://assets/audio/dream/dream_hit_3.wav", &"fire_out": "res://assets/audio/dream/dream_fire_out.wav",
+	&"servo": "res://assets/audio/dream/dream_servo.wav", &"relay": "res://assets/audio/dream/dream_relay.wav",
+	&"creak": "res://assets/audio/dream/dream_creak.wav",
+	&"door_eases": "res://assets/audio/dream/dream_door_open.wav",
 }
 const LEVELS: Dictionary[StringName, float] = {
 	&"whisper": -6.0, &"steps": -2.0, &"bell": -6.0, &"whistle": -10.0, &"scream": -6.0, &"slam": 0.0, &"breath": 0.0,
-	&"behind": 2.0, &"runner": -4.0, &"jump": 0.0, &"dark": -6.0, &"flash": -8.0, &"death": 2.0,
+	&"behind": 2.0, &"runner": -4.0, &"jump": 0.0, &"dark": -6.0, &"flash": -8.0, &"death": 2.0, &"faceless": 4.0,
 	&"door": -5.0, &"door_locked": -4.0, &"leap": 1.0, &"hush": -9.0, &"abyss": -8.0, &"crack": 4.0,
-	&"corn": 0.0,
+	&"corn": 0.0, &"door_eases": -13.0,
+	&"torch_out": -14.0, &"hit_1": -1.0, &"hit_2": -1.0, &"hit_3": -1.0, &"fire_out": -3.0, &"servo": -4.0, &"relay": -2.0,
+	&"creak": -3.0,
 }
 const BEDS: Dictionary[StringName, String] = {
 	&"bridge": "res://assets/audio/sfx/ai/lamp_buzz_loop.ogg", &"house": "res://assets/audio/sfx/ai/lamp_buzz_loop.ogg",
@@ -38,6 +46,9 @@ const BED_DB: Dictionary[StringName, float] = {&"bridge": -26.0, &"house": -22.0
 const HUSH_SECONDS: float = 2.4
 const HUSH_DB: float = -30.0
 const HUSH_RATE: float = 1.6
+const SILENCE_RATE: float = 2.5
+## These are as loud as they are at the ear, however near.
+const NEVER_LOUDER: Array[StringName] = [&"hit_1", &"hit_2", &"hit_3"]
 ## Beats a minute and loudness of one's own heart: hushed, at nought, at -100 of the scale.
 const HEART_HUSHED: float = 44.0
 const HEART: Vector2 = Vector2(66.0, 138.0)
@@ -54,6 +65,9 @@ var _heart: AudioStreamPlayer
 var dread: float = -1.0
 var _hush_for: float = 0.0
 var _hush: float = 0.0
+## Silence before a fright (`silence`): the heart goes on beating.
+var _silence_for: float = 0.0
+var _silent: float = 0.0
 var _beat: float = 0.0
 
 
@@ -79,7 +93,9 @@ func _process(delta: float) -> void:
 	_mute_the_farm(true)
 	_hush_for = maxf(_hush_for - delta, 0.0)
 	_hush = move_toward(_hush, 1.0 if _hush_for > 0.0 else 0.0, delta * HUSH_RATE)
-	_bed.volume_db = _bed_db + HUSH_DB * _hush
+	_silence_for = maxf(_silence_for - delta, 0.0)
+	_silent = move_toward(_silent, 1.0 if _silence_for > 0.0 else 0.0, delta * SILENCE_RATE)
+	_bed.volume_db = _bed_db + HUSH_DB * hushed()
 	if dread < 0.0:
 		return
 	_beat += delta * lerpf(lerpf(HEART.x, HEART.y, dread), HEART_HUSHED, _hush) / 60.0
@@ -89,9 +105,18 @@ func _process(delta: float) -> void:
 		_heart.play()
 
 
-## How silent it is because of a right mark (0..1).
+## How silent it is (0..1).
 func hushed() -> float:
-	return _hush
+	return maxf(_hush, _silent)
+
+
+## The dream holds its breath for so long: what comes then is heard twice as well. Sometimes nothing comes.
+func silence(seconds: float) -> void:
+	_silence_for = maxf(_silence_for, seconds)
+
+
+func end_silence() -> void:
+	_silence_for = 0.0
 
 
 ## A right mark was reached: that is all that tells it.
@@ -155,6 +180,9 @@ func play(what: StringName, at: Vector3) -> void:
 	speaker.volume_db = LEVELS[what]
 	speaker.pitch_scale = randf_range(0.82, 0.95)
 	speaker.unit_size = 5.0
+	if what in NEVER_LOUDER:
+		speaker.pitch_scale = randf_range(0.96, 1.04)
+		speaker.max_db = LEVELS[what]
 	speaker.max_distance = REACH
 	speaker.bus = AudioMix.SFX
 	speaker.position = at

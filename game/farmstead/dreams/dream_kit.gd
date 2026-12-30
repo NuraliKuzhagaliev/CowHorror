@@ -29,7 +29,13 @@ const EYES: Dictionary[StringName, String] = {&"mat_graffiti_a": "eyes_a", &"mat
 ## Lamps and what is on them: how bright each shines by itself.
 const SHINING: Dictionary[StringName, float] = {&"lamp_bulb": 1.5, &"lamp_tube": 1.35, &"lamp_shade_in": 0.55}
 const RECORDING: Color = Color(1.0, 0.08, 0.05)
-const LENS: Color = Color(0.25, 0.35, 0.5)
+const LENS: Color = Color(0.4, 0.62, 0.95)
+const CAMERA: Color = Color(0.55, 0.57, 0.62)
+## The glow on the bottom of a barrel that burns: under the flame, never brighter than it.
+const EMBERS: Color = Color(0.5, 0.1, 0.02)
+## The sackcloth of a scarecrow's face: pale, and in the darkest corn still a shade lighter than all round it.
+const SACK: Color = Color(1.0, 0.9, 0.72)
+const SACK_SHINES: float = 0.1
 ## The bones of the one behind: long in the ground.
 const OLD_BONE: Color = Color(0.66, 0.6, 0.5)
 const CORD: Color = Color(0.045, 0.04, 0.036)
@@ -80,6 +86,16 @@ static func _read() -> void:
 	_materials[&"dream_fire"] = _glowing(FIRE, 3.0)
 	_materials[&"dream_recording"] = _glowing(RECORDING, 3.0)
 	_materials[&"dream_lens"] = _glowing(LENS, 0.9)
+	_materials[&"dream_embers"] = _glowing(EMBERS, 1.0)
+	var sack: StandardMaterial3D = _plain("cr_sack", SACK_SHINES)
+	sack.albedo_color = SACK
+	_materials[&"dream_sack"] = sack
+	var hood: StandardMaterial3D = _plain("planks_b", 0.0)
+	hood.albedo_color = Color(0.16, 0.15, 0.17)
+	_materials[&"dream_hood"] = hood
+	var body: StandardMaterial3D = _plain("metal_a", 0.0)
+	body.albedo_color = CAMERA
+	_materials[&"dream_camera"] = body
 	_materials[&"lamp_bulb"] = _plain("lamp_bulb", SHINING[&"lamp_bulb"])
 	_materials[&"lamp_tube"] = _plain("lamp_tube", SHINING[&"lamp_tube"])
 	_materials[&"lamp_tube_dead"] = _plain("lamp_tube", 0.0)

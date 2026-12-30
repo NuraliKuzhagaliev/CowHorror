@@ -223,6 +223,18 @@ func turned(at: Vector3, rings: Array[Vector2], material: StringName, sides: int
 				at + one * to.x + Vector3.UP * to.y, normal, PackedVector2Array([Vector2(u, v_from), Vector2(u_next, v_from), Vector2(u_next, v_to), Vector2(u, v_to)]))
 
 
+## A round glass that looks to -Z.
+func turned_to(at: Vector3, radius: float, material: StringName) -> void:
+	const SIDES: int = 8
+	var uv: PackedVector2Array = PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN])
+	for side: int in range(0, SIDES, 2):
+		var rim: Array[Vector3] = []
+		for corner: int in 3:
+			var angle: float = TAU * (side + corner + 0.5) / SIDES
+			rim.append(at + Vector3(cos(angle), sin(angle), 0.0) * radius)
+		face(material, at, rim[0], rim[1], rim[2], Vector3.FORWARD, uv)
+
+
 ## An open iron barrel with its hoops, standing.
 func barrel(at: Vector3) -> void:
 	turned(at, [Vector2(0.29, 0.0), Vector2(0.29, 0.88)], &"mat_metal_rust", 8, Vector2(1.0, 0.12), 2.0)

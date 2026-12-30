@@ -9,6 +9,9 @@ const REACHED: float = 2.3
 ## leans. The false ones lie so far aside of the right one.
 const TURN: Vector2 = Vector2(0.6, 1.05)
 const ASIDE: Vector2 = Vector2(0.8, 1.25)
+## At the first fork the right one points so clearly sideways, as one comes to it; found ground may bend that so far.
+const FIRST_TURN: Vector2 = Vector2(1.2, 1.55)
+const SIDEWAYS: Vector2 = Vector2(0.85, 2.1)
 ## Marks stand so far from each other, and from the sleeper when they appear.
 const APART: float = 6.0
 const NOT_NEARER: float = 6.0
@@ -18,6 +21,8 @@ const KNOWN_GROUND: float = 30.0
 
 ## The marks of the fork now; empty while it is looked for.
 var marks: Array[DreamMark] = []
+## The right one they came to last.
+var last_right: DreamMark
 ## Seconds the coming fork has been looked for.
 var looked_for: float = 0.0
 
@@ -36,6 +41,8 @@ var _is_for_right: bool = false
 var _wait: float = 0.0
 var _lost_for: float = 0.0
 var _spent: Array[DreamMark] = []
+## The coming fork follows a right mark: its right one shows itself.
+var _greets: bool = false
 
 
 func begin() -> void:
@@ -56,11 +63,21 @@ func resume() -> void:
 	_start_from(world.walker.position, world.walker.forward(), FIRST_AFTER)
 
 
-func right_place() -> Vector3:
+func right_mark() -> DreamMark:
 	for mark: DreamMark in marks:
 		if mark.is_right:
-			return mark.position
-	return Vector3.INF
+			return mark
+	return null
+
+
+func right_place() -> Vector3:
+	var right: DreamMark = right_mark()
+	return right.position if right != null else Vector3.INF
+
+
+func right_way() -> Vector3:
+	var right: DreamMark = right_mark()
+	return right.onward if right != null else Vector3.ZERO
 
 
 func _start_from(at: Vector3, heading: Vector3, wait: float) -> void:
@@ -73,6 +90,7 @@ func _start_from(at: Vector3, heading: Vector3, wait: float) -> void:
 	_from = flat(at)
 	_heading = heading
 	_wait = wait
+	_greets = false
 	_new_fork()
 
 
@@ -123,8 +141,16 @@ func _way_to(index: int) -> Vector3:
 
 func _path_to_right(from: Vector3, heading: Vector3) -> DreamPath:
 	var side: float = 1.0 if _rng.randf() < 0.5 else -1.0
-	var turn: float = side * _rng.randf_range(TURN.x, TURN.y) if not _ahead.is_empty() else _rng.randf_range(-0.3, 0.3)
+	var bend: Vector2 = FIRST_TURN if _is_first_leg() else TURN
+	var turn: float = side * _rng.randf_range(bend.x, bend.y) if not _ahead.is_empty() else _rng.randf_range(-0.3, 0.3)
+	if _is_first_leg():
+		return DreamPath.create(world, from, heading.rotated(Vector3.UP, turn - side * 0.3 * floorf(_tries / 2.0)), STEP, DreamPath.CELL)
 	return DreamPath.create(world, from, heading.rotated(Vector3.UP, turn + 0.9 * _tries), STEP, DreamPath.CELL)
+
+
+## From the first right place to the second: what the first mark of the dream points along.
+func _is_first_leg() -> bool:
+	return right_marks + false_marks == 0 and marks.is_empty() and _ahead.size() == 1
 
 
 func _path_to_false(from: Vector3, right_way: Vector3) -> DreamPath:
@@ -156,6 +182,12 @@ func _is_good(at: Vector3, _search_of_it: DreamPath) -> bool:
 		return false
 	if _is_for_right:
 		var from: Vector3 = _ahead[-1] if not _ahead.is_empty() else _from
+		if _ahead.is_empty() and right_marks + false_marks == 0 and _tries < TRIES and not _is_seen_from_here(at):
+			return false
+		if _is_first_leg() and _tries < TRIES - 1:
+			var bent: float = absf(flat(at - from).signed_angle_to(flat(from - _from), Vector3.UP))
+			if bent < SIDEWAYS.x or bent > SIDEWAYS.y:
+				return false
 		var before: Vector3 = _from if _ahead.size() == 1 else (_ahead[-2] if _ahead.size() > 1 else Vector3.INF)
 		return at.distance_to(from) > STEP * 0.6 and (not before.is_finite() or at.distance_to(before) > APART)
 	if at.distance_to(flat(world.walker.position)) < NOT_NEARER or at.distance_to(_from) < STEP * 0.6:
@@ -163,6 +195,11 @@ func _is_good(at: Vector3, _search_of_it: DreamPath) -> bool:
 	if _is_in_the_way(at):
 		return false
 	return not _ahead.slice(0, 2).any(func(other: Vector3) -> bool: return other.distance_to(at) < APART) and not _false_places.any(func(other: Vector3) -> bool: return other.distance_to(at) < APART)
+
+
+## The first right one is to be seen from where they stand: not behind a pillar, nor behind the trunk.
+func _is_seen_from_here(at: Vector3) -> bool:
+	return world.is_clear(world.walker.position + Vector3.UP * DreamWalker.EYE, at + Vector3.UP * 1.3)
 
 
 ## Nobody is to walk into a false one on the way to the right one.
@@ -195,6 +232,8 @@ func _show_fork() -> void:
 	for place: Vector3 in _false_places:
 		phase += 1.9
 		_add_mark(place, false, Vector3.ZERO, phase)
+	if _greets:
+		marks[0].greet()
 	# Nothing in the order of the nodes gives it away either.
 	marks.shuffle()
 	_tries = 0
@@ -210,7 +249,20 @@ func _add_mark(at: Vector3, is_right: bool, to_next: Vector3, phase: float) -> v
 	marks.append(mark)
 
 
+## While the right one has its moment the false ones are dark; afterwards they come one after the other as ever.
+func _let_it_greet() -> void:
+	var right: DreamMark = right_mark()
+	if right == null or not right.is_greeting():
+		return
+	var turn: int = 0
+	for mark: DreamMark in marks:
+		if not mark.is_right:
+			mark.rest(0.6 + 1.9 * turn)
+			turn += 1
+
+
 func _watch(delta: float) -> void:
+	_let_it_greet()
 	var feet: Vector3 = flat(world.walker.position)
 	var nearest: DreamMark = marks[0]
 	for mark: DreamMark in marks:
@@ -219,6 +271,8 @@ func _watch(delta: float) -> void:
 	var gap: float = nearest.position.distance_to(feet)
 	if gap < REACHED:
 		if nearest.is_right:
+			last_right = nearest
+			nearest.answer()
 			_go_on_from_right()
 		else:
 			_start_from(feet, Vector3.FORWARD.rotated(Vector3.UP, _rng.randf() * TAU), AFTER_FALSE)
@@ -242,6 +296,7 @@ func _go_on_from_right() -> void:
 	_from = _ahead.pop_front()
 	_ways.pop_front()
 	_wait = NEXT_AFTER
+	_greets = true
 	var known: DreamPath = _search if _is_for_right else null
 	_new_fork()
 	_search = known
@@ -250,6 +305,8 @@ func _go_on_from_right() -> void:
 ## Marks whose fork is over are gone as soon as nobody looks.
 func _sweep() -> void:
 	for mark: DreamMark in _spent.duplicate():
+		if mark.is_kept:
+			continue
 		var to: Vector3 = flat(mark.position - world.walker.position)
 		if to.length() > 30.0 or (to.length() > 4.0 and world.walker.forward().dot(to.normalized()) < 0.1):
 			_spent.erase(mark)

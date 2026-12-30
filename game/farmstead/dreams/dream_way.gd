@@ -58,6 +58,20 @@ func gain() -> float:
 @abstract func right_place() -> Vector3
 
 
+## The first fork is there and nobody has chosen yet: Arman shows it (DreamLesson).
+func is_first_fork() -> bool:
+	return right_marks + false_marks == 0 and right_place().is_finite()
+
+
+## Where the right one points, level and of length 1.
+@abstract func right_way() -> Vector3
+
+
+## By which places somebody goes to the right mark who keeps to the paths (none: straight on).
+func path_there() -> PackedVector3Array:
+	return PackedVector3Array()
+
+
 ## So long nothing of it moves on: a trap has them (DreamTrap).
 var is_waiting: bool = false
 

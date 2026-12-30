@@ -11,6 +11,9 @@ const GAPS_FROM: int = 3
 const PAINT_TILE: float = 3.6
 const CONCRETE: StringName = &"mat_bridge_old_concrete"
 
+## Where pillars have been built so far (x, z), and half their width: somebody can stand behind them (DreamFrightPillar).
+var pillars: Dictionary[Vector2i, float] = {}
+
 
 func intro_area() -> Rect2:
 	return Rect2(-10.0, -34.0, 20.0, 46.0)
@@ -60,6 +63,7 @@ func _pillar(build: DreamBuilder, at: Vector3, x: float, z: float) -> void:
 	var wz: int = int(at.z + z)
 	if in_intro(wx, wz, 1.0) or roll(wx, wz, 21) >= 70:
 		return
+	pillars[Vector2i(wx, wz)] = 0.7
 	build.box(Vector3(x - 0.7, 0.0, z - 0.7), Vector3(x + 0.7, BEAM, z + 0.7), _paint(number(wx, wz, 22)), PAINT_TILE)
 
 
@@ -102,6 +106,7 @@ func build_intro(build: DreamBuilder, node: Node3D, rng: RandomNumberGenerator) 
 	for side: float in [-1.0, 1.0]:
 		for row: int in 5:
 			var z: float = 4.0 - row * 8.0
+			pillars[Vector2i(roundi(side * 3.8), int(z))] = 0.95
 			build.box(Vector3(side * 3.8 - 0.8, 0.0, z - 0.8), Vector3(side * 3.8 + 0.8, BEAM, z + 0.8), _paint(row + int(side > 0.0)), PAINT_TILE)
 			build.box(Vector3(side * 3.8 - 1.0, 5.3, z - 1.0), Vector3(side * 3.8 + 1.0, 5.75, z + 1.0), CONCRETE, 2.0, false)
 		# The side walls hide the sky.

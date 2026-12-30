@@ -34,6 +34,9 @@ const ROT_BEHIND_FROM: float = 9.0
 const ROTS_ALIKE: StringName = &"dream_rots_alike"
 ## In the corn without end one does not see further than so many pieces.
 const REACH_SWALLOWED: int = 2
+const GLOOM_IN: float = 12.0
+## A lamp that somebody has put out (`put_out`).
+const OUT: StringName = &"out"
 const START_AT: Vector3 = Vector3(0.0, 0.05, 8.5)
 ## Bodies of the dream's things are on the layer of the world.
 const SOLID: int = 1
@@ -45,6 +48,11 @@ var pressure: float = 0.0
 var rot: float = 0.0
 ## Below this the sleeper has fallen out of the world.
 var falls_from: float = FALL_DEPTH
+
+## All lamps are out until this is taken back, and how far the dark is there (0..1): the air has no light either then.
+var is_black: bool = false
+var gloom: float = 0.0
+var least_gloom: float = 0.0
 
 var _materials: Dictionary[StringName, Material] = {}
 var _pieces: Dictionary[Vector2i, Node3D] = {}
@@ -316,9 +324,33 @@ func go_dark(seconds: float) -> void:
 	_dark_for = maxf(_dark_for, seconds)
 
 
+## One lamp goes out, or burns again, and the bulb or tube of its piece with it.
+func put_out(lamp: OmniLight3D, is_out: bool) -> void:
+	if not is_instance_valid(lamp):
+		return
+	if is_out:
+		lamp.set_meta(OUT, true)
+	elif lamp.has_meta(OUT):
+		lamp.remove_meta(OUT)
+	var piece: Node3D = _pieces.get(piece_of(to_local(lamp.global_position)))
+	if piece == null:
+		return
+	for child: Node in piece.get_children():
+		var shown: MeshInstance3D = child as MeshInstance3D
+		if shown == null or shown.mesh == null:
+			continue
+		for surface: int in shown.mesh.get_surface_count():
+			for shining: StringName in DreamKit.SHINING:
+				if shown.mesh.surface_get_material(surface) == _materials[shining]:
+					shown.set_surface_override_material(surface, _materials[&"lamp_tube_dead"] if is_out else null)
+
+
 func _burn(delta: float) -> void:
 	_dark_for = maxf(_dark_for - delta, 0.0)
-	var glow: float = 1.0 if _dark_for <= 0.0 else (0.04 if fmod(_clock * 13.0, 1.0) < 0.85 else 0.4)
+	var is_dark: bool = _dark_for > 0.0 or is_black
+	gloom = move_toward(gloom, 1.0 if is_dark else least_gloom, delta * GLOOM_IN)
+	var glow: float = 0.0 if is_dark else 1.0
+	scenery.is_dark = is_dark
 	if glow != _glow:
 		_glow = glow
 		DreamKit.light_lamps(glow)
@@ -327,12 +359,13 @@ func _burn(delta: float) -> void:
 			continue
 		var full: float = lamp.get_meta(&"energy")
 		var share: float = 1.0
-		if _dark_for > 0.0:
-			share = 0.0 if fmod(_clock * 13.0 + absf(lamp.position.x), 1.0) < 0.85 else 0.3
+		if is_dark or lamp.has_meta(OUT):
+			share = 0.0
 		elif bool(lamp.get_meta(&"fire")):
 			share = 0.8 + 0.25 * sin(_clock * 9.0 + lamp.position.z) + 0.1 * sin(_clock * 23.0)
 		elif pressure > 0.3:
-			share = 1.0 if fmod(_clock * (2.0 + 6.0 * pressure) + absf(lamp.position.z), 1.0) > 0.15 * pressure else 0.1
+			# Out and on again is two changes of light: never more in a second.
+			share = 1.0 if fmod(_clock * lerpf(0.4, 1.0, pressure) + absf(lamp.position.z), 1.0) > 0.18 * pressure else 0.1
 		lamp.light_energy = full * share
 
 

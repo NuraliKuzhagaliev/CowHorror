@@ -23,6 +23,12 @@ func begin() -> void:
 	_wanted = 2
 
 
+## By the fork of the start, and along the arm.
+func path_there() -> PackedVector3Array:
+	var fork: Vector3 = Vector3(DreamField.FORK.x, 0.0, DreamField.FORK.y)
+	return PackedVector3Array([fork]) if _arms.has(right_place()) else PackedVector3Array()
+
+
 ## The first ones are seen from the fork, and that may be far off.
 func _too_far() -> float:
 	return INF if _arms.has(marks[0].position) else TOO_FAR
@@ -60,6 +66,10 @@ func _path_to_one_of(from: Vector3, heading: Vector3, is_from_arm: bool) -> Drea
 				there.append(at)
 	if there.is_empty():
 		return DreamPath.create(world, from, heading.rotated(Vector3.UP, 1.3 * _tries), STEP, DreamPath.CELL)
+	if _is_first_leg() and is_from_arm:
+		# The first scarecrow looks clearly aside of the way one comes.
+		there.sort_custom(func(a: Vector3, b: Vector3) -> bool: return absf(flat(a - from).normalized().dot(heading)) < absf(flat(b - from).normalized().dot(heading)))
+		return DreamPath.to(world, from, there[_tries % there.size()])
 	if from.distance_to(middle) >= 1.0 or is_from_arm:
 		there.sort_custom(func(a: Vector3, b: Vector3) -> bool: return flat(a - from).normalized().dot(heading) - a.distance_to(from) * 0.03 > flat(b - from).normalized().dot(heading) - b.distance_to(from) * 0.03)
 		return DreamPath.to(world, from, there[_tries % there.size()])

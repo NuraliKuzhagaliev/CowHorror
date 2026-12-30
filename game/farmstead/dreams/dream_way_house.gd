@@ -33,6 +33,9 @@ var _offered: Array[Vector3i] = []
 var _search: DreamPath
 var _slams: Dictionary[Vector3i, float] = {}
 var _is_begun: bool = false
+## They have just come through a right door: the next one shows itself.
+var _greets: bool = false
+var _came_by: Vector3i = Vector3i.MAX
 
 
 func gain() -> float:
@@ -48,6 +51,47 @@ func right_place() -> Vector3:
 	return _place_of(right_door, 0.0) if has_right else Vector3.INF
 
 
+func right_way() -> Vector3:
+	return Vector3(0.0, 0.0, right_door.z) if has_right else Vector3.ZERO
+
+
+# ---- Arman at the right door (DreamLesson) -----------------------------------------------------------------------
+
+## The door they came into this room by (null: gone), when they went through a right one.
+func door_behind() -> DreamDoor:
+	return _house.standing().get(_came_by)
+
+
+func before_right_door(metres: float) -> Vector3:
+	return _place_of(right_door, -metres)
+
+
+func _right_door_now() -> DreamDoor:
+	return _house.standing().get(right_door) if has_right else null
+
+
+## It answers him as it answers the sleeper.
+func answer_for_somebody() -> void:
+	var door: DreamDoor = _right_door_now()
+	if door != null:
+		door.answer(world)
+
+
+func open_for_somebody() -> void:
+	var door: DreamDoor = _right_door_now()
+	if door != null and not door.is_open:
+		door.open(world)
+
+
+## It falls to behind him, and is still the right one.
+func shut_after_somebody() -> void:
+	var door: DreamDoor = _right_door_now()
+	if door != null:
+		door.shut(world, false)
+
+
+# ---- the doors ---------------------------------------------------------------------------------------------------
+
 ## A place before a door, `into` metres towards the room (below 0: in the corridor).
 func _place_of(key: Vector3i, into: float) -> Vector3:
 	return Vector3(_house.door_x(key.x, key.y, key.z), 0.0, key.y * DreamScenery.PIECE + key.z * (DreamHouse.CORRIDOR + DreamHouse.HALF_WALL + into))
@@ -57,6 +101,7 @@ func _tick(delta: float) -> void:
 	if not _is_begun:
 		return
 	_use_doors(delta)
+	_let_it_greet()
 	_slam(delta)
 	if _search != null or not _offered.is_empty():
 		_find_right()
@@ -106,6 +151,21 @@ func _find_right() -> void:
 	_house.set_kind(right_door, DreamDoor.Kind.RIGHT)
 	_offered.clear()
 	_choose_false()
+	if _greets and _house.standing().has(right_door):
+		_greets = false
+		_house.doors[right_door].greet()
+
+
+## While the right one has its moment the false ones are dark.
+func _let_it_greet() -> void:
+	var right: DreamDoor = _right_door_now()
+	if right == null or not right.is_greeting():
+		return
+	var turn: int = 0
+	for key: Vector3i in _house.standing():
+		if _house.doors[key].kind == DreamDoor.Kind.FALSE:
+			_house.doors[key].rest(0.6 + 1.9 * turn)
+			turn += 1
 
 
 func _choose_false() -> void:
@@ -147,19 +207,24 @@ func _use_doors(delta: float) -> void:
 			elif key == right_door and has_right and off.z > 0.45 and off.z < 6.0 and absf(off.x) < 5.0:
 				_go_through()
 				return
-		elif door.push(world, feet, look, delta) and off.z < 0.0:
+			continue
+		door.heed(world, feet, look, delta)
+		if door.push(world, feet, look, delta) and off.z < 0.0:
 			if door.kind == DreamDoor.Kind.TRAP:
 				_trap_door = key
 				is_trap_open = true
 				return
 			if door.kind == DreamDoor.Kind.FALSE:
 				_slams[key] = SLAMS_AFTER
+				_greets = false
 				_tell(false, _place_of(key, 1.6))
 
 
 func _go_through() -> void:
+	_came_by = right_door
 	has_right = false
 	_needs_new = true
+	_greets = true
 	_house.set_kind(right_door, DreamDoor.Kind.PLAIN)
 	_tell(true)
 

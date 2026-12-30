@@ -9,7 +9,9 @@ const PIECE: float = 16.0
 const CELL: float = 4.0
 const WALK: float = 1.9
 ## How much larger than life Arman's camera stands in a dream (`tripod`).
-const CAMERA_SIZE: float = 1.7
+const CAMERA_SIZE: float = 1.6
+## Its plate over the ground.
+const CAMERA_HIGH: float = 1.32
 ## Things stand at least this far from the edge of a hole.
 const FROM_EDGE: float = 1.2
 ## Where the traps of the open worlds stand: in every so many-th piece (z) along a slant of x and y.
@@ -28,6 +30,8 @@ var lamps: Array[OmniLight3D] = []
 var routes: Array[DreamRoute] = []
 var realize_at: Vector3 = Vector3.ZERO
 var realize_radius: float = 3.0
+## All lamps are out now (DreamWorld): under the doors it is dark too.
+var is_dark: bool = false
 ## A trap has the sleeper (DreamTrap): the world is another one, without end, and `clearing` is its middle.
 var is_swallowed: bool = false
 var clearing: Vector3 = Vector3.INF
@@ -147,13 +151,22 @@ static func dead_tree(build: DreamBuilder, at: Vector3, rng: RandomNumberGenerat
 	build.branch(at + Vector3.UP * (height - 0.1), Vector3.UP, 2.2 * size, 0.17 * size, &"mat_tree_bark", rng)
 
 
-## A scarecrow in a ragged coat, its face of sackcloth to -Z.
+## A scarecrow in a ragged coat, its face of sackcloth to -Z, all in one (`DreamCrow` is one that moves).
 static func scarecrow(build: DreamBuilder, at: Vector3) -> void:
-	const COAT: StringName = &"mat_bloody_clothes"
+	crow_post(build, at)
+	crow_coat(build, at)
+	crow_head(build, at + DreamCrow.NECK)
+	crow_mouth(build, at + DreamCrow.NECK + CROW_MOUTH)
+
+
+static func crow_post(build: DreamBuilder, at: Vector3) -> void:
 	const POST: StringName = &"mat_wood_planks"
-	const STRAW: StringName = &"mat_hay"
-	build.limb(at + Vector3(0.0, -0.1, 0.06), at + Vector3(0.03, 2.35, 0.05), 0.06, 0.045, POST)
+	build.limb(at + Vector3(0.0, -0.1, 0.06), at + Vector3(0.03, 2.2, 0.05), 0.06, 0.045, POST)
 	build.limb(at + Vector3(-0.86, 1.74, 0.0), at + Vector3(0.86, 1.84, 0.02), 0.045, 0.04, POST)
+
+
+static func crow_coat(build: DreamBuilder, at: Vector3) -> void:
+	const COAT: StringName = &"mat_bloody_clothes"
 	for rag: int in 7:
 		var one: Vector3 = Vector3(cos(TAU * rag / 7.0), 0.0, sin(TAU * rag / 7.0))
 		var next: Vector3 = Vector3(cos(TAU * (rag + 1) / 7.0), 0.0, sin(TAU * (rag + 1) / 7.0))
@@ -167,32 +180,72 @@ static func scarecrow(build: DreamBuilder, at: Vector3) -> void:
 			build.face(COAT, at + Vector3(side * 0.8, 1.33, 0.04 * front), at + Vector3(side * 0.2, 1.43, 0.11 * front), at + Vector3(side * 0.2, 1.86, 0.09 * front),
 				at + Vector3(side * 0.8, 1.87, 0.04 * front), Vector3.BACK * front, PackedVector2Array([Vector2(0.0, 0.6), Vector2(0.5, 0.6), Vector2(0.5, 0.0), Vector2.ZERO]))
 		for straw: int in 4:
-			build.limb(at + Vector3(side * 0.82, 1.82, 0.0), at + Vector3(side * (1.0 + 0.05 * straw), 1.72 - 0.09 * straw, 0.07 * (straw - 1.5)), 0.014, 0.005, STRAW)
-	# The head, a sack a little askew, its hat, two eyes and a mouth.
-	build.limb(at + Vector3(0.02, 1.86, 0.0), at + Vector3(0.05, 2.3, -0.03), 0.17, 0.15, STRAW)
-	build.limb(at + Vector3(0.05, 2.28, -0.03), at + Vector3(0.09, 2.52, 0.03), 0.2, 0.05, COAT)
+			build.limb(at + Vector3(side * 0.82, 1.82, 0.0), at + Vector3(side * (1.0 + 0.05 * straw), 1.72 - 0.09 * straw, 0.07 * (straw - 1.5)), 0.014, 0.005, &"mat_hay")
+
+
+## The head over the neck `at`: a pale stuffed face that stands out in front, round it a dark hood, a hat.
+static func crow_head(build: DreamBuilder, at: Vector3) -> void:
+	const SACK: StringName = &"dream_sack"
+	const HOOD: StringName = &"dream_hood"
+	build.box(at + Vector3(-0.175, -0.04, -0.06), at + Vector3(0.175, 0.43, 0.17), HOOD, 0.4, false)
+	build.limb(at + Vector3(0.0, 0.4, 0.05), at + Vector3(0.05, 0.68, 0.12), 0.25, 0.04, HOOD)
+	# The face bulges: a smaller square in front of a larger one, and the slopes between them.
+	const BACK_TO: float = -0.06
+	const FRONT_TO: float = -0.2
+	var back: Array[Vector2] = [Vector2(-0.15, 0.0), Vector2(0.15, 0.0), Vector2(0.16, 0.4), Vector2(-0.16, 0.4)]
+	var front: Array[Vector2] = [Vector2(-0.1, 0.03), Vector2(0.09, 0.02), Vector2(0.115, 0.36), Vector2(-0.12, 0.35)]
+	var uv: PackedVector2Array = PackedVector2Array()
+	for corner: Vector2 in front:
+		uv.append(corner * 2.0)
+	build.face(SACK, _on_face(at, front[0], FRONT_TO), _on_face(at, front[1], FRONT_TO), _on_face(at, front[2], FRONT_TO), _on_face(at, front[3], FRONT_TO), Vector3.FORWARD, uv)
+	for side: int in 4:
+		var next: int = (side + 1) % 4
+		var out: Vector2 = (back[side] + back[next]) / 2.0 - Vector2(0.0, 0.2)
+		build.face(SACK, _on_face(at, back[side], BACK_TO), _on_face(at, back[next], BACK_TO), _on_face(at, front[next], FRONT_TO), _on_face(at, front[side], FRONT_TO),
+			Vector3(out.x, out.y, -0.12).normalized(), PackedVector2Array([Vector2.ZERO, Vector2(0.6, 0.0), Vector2(0.6, 0.3), Vector2(0.0, 0.3)]))
+	for eye: float in [-0.062, 0.058]:
+		var middle: Vector2 = Vector2(eye, 0.245 + eye * 0.12)
+		build.face(&"dream_dark", _on_face(at, middle + Vector2(-0.036, -0.04), -0.205), _on_face(at, middle + Vector2(0.034, -0.05), -0.205),
+			_on_face(at, middle + Vector2(0.04, 0.036), -0.205), _on_face(at, middle + Vector2(-0.03, 0.045), -0.205), Vector3.FORWARD, uv)
+
+
+## The middle of the mouth, from the neck.
+const CROW_MOUTH: Vector3 = Vector3(0.0, 0.115, -0.205)
+
+
+## A slit a little askew, sewn over with three stitches.
+static func crow_mouth(build: DreamBuilder, at: Vector3) -> void:
 	var blank: PackedVector2Array = PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN])
-	for eye: float in [-0.055, 0.115]:
-		build.face(&"dream_dark", at + Vector3(eye - 0.04, 2.06, -0.19), at + Vector3(eye + 0.045, 2.05, -0.19), at + Vector3(eye + 0.035, 2.14, -0.19),
-			at + Vector3(eye - 0.03, 2.13, -0.19), Vector3.FORWARD, blank)
-	build.face(&"dream_dark", at + Vector3(-0.09, 1.93, -0.19), at + Vector3(0.13, 1.95, -0.19), at + Vector3(0.11, 1.99, -0.19), at + Vector3(-0.07, 1.98, -0.19), Vector3.FORWARD, blank)
+	build.face(&"dream_dark", at + Vector3(-0.075, -0.008, 0.0), at + Vector3(0.07, -0.014, 0.0), at + Vector3(0.062, 0.014, 0.0), at + Vector3(-0.065, 0.01, 0.0), Vector3.FORWARD, blank)
+	for stitch: int in 3:
+		var x: float = -0.042 + stitch * 0.04
+		build.face(&"dream_sack", at + Vector3(x, -0.017, -0.003), at + Vector3(x + 0.007, -0.017, -0.003), at + Vector3(x + 0.012, 0.017, -0.003), at + Vector3(x + 0.004, 0.017, -0.003), Vector3.FORWARD, blank)
 
 
-## Arman's camera on its tripod, the lens to -Z: a long barrel in front with a ring that glints, the little screen folded out,
-## the red lamp of recording. Larger than it was: in the dusk one must see which way it looks.
-static func tripod(build: DreamBuilder, at: Vector3, size: float = CAMERA_SIZE) -> void:
+static func _on_face(at: Vector3, place: Vector2, z: float) -> Vector3:
+	return at + Vector3(place.x, place.y, z)
+
+
+## The three legs under Arman's camera.
+static func tripod(build: DreamBuilder, at: Vector3) -> void:
 	const IRON: StringName = &"mat_metal_rust"
-	const BODY: StringName = &"mat_pickup_body"
 	for leg: int in 3:
 		var way: Vector3 = Vector3(cos(leg * TAU / 3.0 + 0.5), 0.0, sin(leg * TAU / 3.0 + 0.5))
 		build.limb(at + way * 0.46, at + way * 0.04 + Vector3.UP * 1.3, 0.02, 0.024, IRON)
 		build.limb(at + way * 0.28 + Vector3.UP * 0.5, at + Vector3.UP * 0.62, 0.012, 0.012, IRON)
-	var top: Vector3 = at + Vector3.UP * 1.32
-	build.limb(at + Vector3.UP * 0.6, top, 0.02, 0.02, IRON)
-	build.box(top + Vector3(-0.055, 0.0, -0.16) * size, top + Vector3(0.055, 0.13, 0.15) * size, BODY, 1.0, false)
-	build.limb(top + Vector3(0.0, 0.07, -0.15) * size, top + Vector3(0.0, 0.07, -0.3) * size, 0.058 * size, 0.066 * size, &"dream_dark")
-	build.limb(top + Vector3(0.0, 0.07, -0.3) * size, top + Vector3(0.0, 0.07, -0.305) * size, 0.05 * size, 0.001, &"dream_lens")
-	build.box(top + Vector3(-0.23, 0.015, -0.07) * size, top + Vector3(-0.055, 0.12, -0.055) * size, BODY, 1.0, false)
-	build.box(top + Vector3(-0.215, 0.025, -0.054) * size, top + Vector3(-0.07, 0.11, -0.05) * size, &"dream_lens", 1.0, false)
-	build.box(top + Vector3(0.02, 0.13, -0.12) * size, top + Vector3(0.045, 0.148, -0.095) * size, &"dream_recording", 1.0, false)
-	build.box(top + Vector3(-0.012, 0.105, -0.166) * size, top + Vector3(0.012, 0.125, -0.16) * size, &"dream_recording", 1.0, false)
+	build.limb(at + Vector3.UP * 0.6, at + Vector3.UP * CAMERA_HIGH, 0.02, 0.02, IRON)
+
+
+## The camera itself on its plate `top`, the lens to -Z: a long dark barrel, and in it the glass, the brightest thing of all.
+## Its little screen is folded in: at the side it would take the eye off the lens. Larger than it was in life.
+static func camera(build: DreamBuilder, top: Vector3, size: float = CAMERA_SIZE) -> void:
+	const BODY: StringName = &"dream_camera"
+	build.box(top + Vector3(-0.055, 0.0, -0.1) * size, top + Vector3(0.055, 0.13, 0.17) * size, BODY, 1.0, false)
+	build.box(top + Vector3(-0.066, 0.02, -0.05) * size, top + Vector3(-0.055, 0.115, 0.12) * size, &"mat_metal_rust", 1.0, false)
+	build.box(top + Vector3(-0.02, 0.13, -0.08) * size, top + Vector3(0.02, 0.165, 0.09) * size, BODY, 1.0, false)
+	# The barrel in rings, the shade in front of the glass wider than all.
+	build.limb(top + Vector3(0.0, 0.067, -0.09) * size, top + Vector3(0.0, 0.067, -0.2) * size, 0.062 * size, 0.062 * size, &"dream_dark")
+	build.limb(top + Vector3(0.0, 0.067, -0.2) * size, top + Vector3(0.0, 0.067, -0.27) * size, 0.07 * size, 0.088 * size, BODY)
+	build.turned_to(top + Vector3(0.0, 0.067, -0.272) * size, 0.076 * size, &"dream_dark")
+	build.turned_to(top + Vector3(0.0, 0.067, -0.275) * size, 0.058 * size, &"dream_lens")
+	build.box(top + Vector3(0.02, 0.13, 0.05) * size, top + Vector3(0.045, 0.148, 0.075) * size, &"dream_recording", 1.0, false)

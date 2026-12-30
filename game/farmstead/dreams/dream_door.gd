@@ -2,7 +2,8 @@ class_name DreamDoor
 extends Node3D
 ## A door in a corridor of the endless flat (DreamHouse). It opens when one walks against it. Most are locked; some have a
 ## strip of light under them that comes for a moment and goes: a clean one under the right door, with the shadow of
-## somebody's legs in it under a false one. From the room it always opens. Its face looks to -Z, to the corridor.
+## somebody's legs in it under a false one, who takes one step. The right one answers whoever stops before it (`heed`): its
+## light grows warm and it opens a hand's breadth. From the room it always opens. Its face looks to -Z, to the corridor.
 
 signal opened(door: DreamDoor)
 
@@ -20,6 +21,18 @@ const SIZE: Vector2 = Vector2(0.94, 2.075)
 const PUSH_SECONDS: float = 0.22
 const OPEN_ANGLE: float = -1.85
 const AJAR: float = -0.09
+## The answer of the right one: so far it opens, so soon after somebody has stopped before it, from so near; and its light.
+const ANSWER_ANGLE: float = -0.24
+const ANSWERS_AFTER: float = 0.12
+const HEEDS: Vector3 = Vector3(0.62, 1.0, 1.35)
+const ANSWER_ENERGY: float = 1.7
+const GLOW: Color = Color(1.0, 0.66, 0.3)
+## In a new corridor the right one shows itself for so long, as soon as they look along it, and waits no longer than this.
+const GREETS: float = 1.7
+const WAITS_FOR_EYES: float = 7.0
+## Somebody behind a false door takes his one step so long after the light has come, over so much of the picture.
+const STEPS_AT: float = 1.5
+const STEP_WIDE: float = 0.07
 ## The light comes so often, for so long (seconds).
 const LIT_EVERY: float = 6.4
 const LIT: float = 3.4
@@ -47,6 +60,13 @@ var _swinging: Tween
 var _phase: float = 0.0
 var _rests: float = 0.0
 var _pushed: float = 0.0
+var _heeded: float = 0.0
+var _is_answering: bool = false
+var _greets_for: float = 0.0
+var _waits_for: float = 0.0
+var _rests_dark: float = 0.0
+## Which foot the one behind it stands on (0 or 1).
+var _foot: int = 0
 
 
 static func create(scenery: DreamScenery, at_key: Vector3i) -> DreamDoor:
@@ -96,6 +116,9 @@ func set_kind(what: Kind) -> void:
 		# The right half of the picture has the legs in it.
 		_strip_look.uv1_offset.x = 0.5 if kind == Kind.FALSE else 0.0
 		_strip_look.albedo_color = Color.BLACK
+	_is_answering = false
+	_waits_for = 0.0
+	_greets_for = 0.0
 	if not is_open:
 		_hinge.rotation.y = AJAR if kind == Kind.TRAP else 0.0
 
@@ -109,9 +132,11 @@ func _build_strip() -> void:
 
 ## What falls out under the door onto the floor of the corridor, and the gap itself.
 static func strip() -> MeshInstance3D:
+	# Over more than half of the corridor: whoever comes along it sees the legs from afar.
+	const REACHES: float = 1.5
 	if _strip_mesh == null:
 		var build: DreamBuilder = DreamBuilder.new()
-		build.face(&"strip", Vector3(-0.46, 0.012, -0.1), Vector3(0.46, 0.012, -0.1), Vector3(0.6, 0.012, -0.85), Vector3(-0.6, 0.012, -0.85), Vector3.UP,
+		build.face(&"strip", Vector3(-0.46, 0.012, -0.1), Vector3(0.46, 0.012, -0.1), Vector3(0.68, 0.012, -REACHES), Vector3(-0.68, 0.012, -REACHES), Vector3.UP,
 			PackedVector2Array([Vector2.ZERO, Vector2(0.5, 0.0), Vector2(0.5, 1.0), Vector2.DOWN]))
 		build.face(&"strip", Vector3(-0.46, 0.0, -0.045), Vector3(0.46, 0.0, -0.045), Vector3(0.46, 0.028, -0.045), Vector3(-0.46, 0.028, -0.045), Vector3.FORWARD,
 			PackedVector2Array([Vector2(0.0, 0.02), Vector2(0.5, 0.02), Vector2(0.5, 0.04), Vector2(0.0, 0.04)]))
@@ -138,13 +163,72 @@ func _process(delta: float) -> void:
 	_rests = maxf(_rests - delta, 0.0)
 	if _strip == null or not _strip.visible:
 		return
-	_phase = fmod(_phase + delta, LIT_EVERY)
-	lit = 0.0 if is_open else (1.0 if kind == Kind.TRAP else light_at(_phase, LIT))
-	_strip_look.albedo_color = Color(_lamp.light_color * lit * 0.85, 1.0)
-	_lamp.set_meta(&"energy", LIT_ENERGY * lit)
+	var before: float = _phase
+	_rests_dark = maxf(_rests_dark - delta, 0.0)
+	if _rests_dark <= 0.0:
+		_phase = fmod(_phase + delta, LIT_EVERY)
+	_greets_for = maxf(_greets_for - delta, 0.0)
+	lit = 0.0 if is_open or _scenery.is_dark else (1.0 if kind == Kind.TRAP or _is_answering or _greets_for > 0.0 else (0.0 if _rests_dark > 0.0 else light_at(_phase, LIT)))
+	if kind != Kind.TRAP:
+		_lamp.light_color = _lamp.light_color.lerp(GLOW if _is_answering else WARM, minf(delta * 5.0, 1.0))
+	_strip_look.albedo_color = Color(_lamp.light_color * lit * (1.0 if _is_answering else 0.85), 1.0)
+	_lamp.set_meta(&"energy", (ANSWER_ENERGY if _is_answering or _greets_for > 0.0 else LIT_ENERGY) * lit)
 	if kind == Kind.FALSE:
-		# Whoever stands behind it shifts from foot to foot.
-		_strip_look.uv1_offset.x = 0.518 if fmod(_phase, 1.7) < 0.35 else 0.5
+		if before < STEPS_AT and _phase >= STEPS_AT:
+			_foot = 1 - _foot
+		_strip_look.uv1_offset.x = 0.5 + STEP_WIDE * _foot
+
+
+## The right door of a new corridor, after a right one: it shows itself once when they look this way.
+func greet() -> void:
+	_waits_for = WAITS_FOR_EYES
+	rest(WAITS_FOR_EYES)
+
+
+## It has its moment now, or still waits for their eyes: the false ones are to stay dark.
+func is_greeting() -> bool:
+	return _waits_for > 0.0 or _greets_for > 0.0
+
+
+## Dark for so many seconds, then its round begins with its light.
+func rest(seconds: float) -> void:
+	_rests_dark = seconds
+	_phase = 0.0
+
+
+func is_answering() -> bool:
+	return _is_answering
+
+
+## One tick of a sleeper at `at` who looks along `look`: the right door answers whoever stops before it, and shuts again
+## when they turn away.
+func heed(world: DreamWorld, at: Vector3, look: Vector3, delta: float) -> void:
+	if kind != Kind.RIGHT or is_open:
+		return
+	var off: Vector3 = side_of(world, at)
+	if _waits_for > 0.0:
+		_waits_for -= delta
+		if look.dot(((global_position - world.to_global(at)) * Vector3(1.0, 0.0, 1.0)).normalized()) > 0.8 and off.z < 0.0 and off.z > -2.5:
+			_waits_for = 0.0
+			_greets_for = GREETS
+			rest(LIT_EVERY)
+	var is_before: bool = absf(off.x) < HEEDS.x and absf(off.y) < HEEDS.y and off.z < 0.0 and off.z > -HEEDS.z and look.dot(global_basis.z.normalized()) > 0.62
+	_heeded = maxf(_heeded + (delta if is_before else -delta), 0.0)
+	if is_before and _heeded >= ANSWERS_AFTER:
+		_heeded = ANSWERS_AFTER + 0.5
+		answer(world)
+	elif _heeded <= 0.0 and _is_answering:
+		answer(world, false)
+
+
+## Its light grows warm and it opens a hand's breadth, or it shuts again.
+func answer(world: DreamWorld, is_on: bool = true) -> void:
+	if _is_answering == is_on or is_open:
+		return
+	_is_answering = is_on
+	_swing(ANSWER_ANGLE if is_on else 0.0, 0.5)
+	if is_on:
+		world.sound.emit(&"door_eases", world.to_local(global_position) + Vector3.UP)
 
 
 ## How bright a mark is at a moment of its round: it comes and goes by four steps, right and false ones the same.
@@ -187,10 +271,24 @@ func _rattle(world: DreamWorld) -> void:
 
 func open(world: DreamWorld, seconds: float = 0.75) -> void:
 	is_open = true
+	_is_answering = false
 	_shape.set_deferred(&"disabled", true)
 	_swing(OPEN_ANGLE, seconds)
 	world.sound.emit(&"door", world.to_local(global_position) + Vector3.UP)
 	opened.emit(self)
+
+
+## It opens by itself, slowly, and nobody can go through (DreamFrightDoor); `shut_again` ends that with a bang.
+func gape(world: DreamWorld) -> void:
+	_rests = 60.0
+	_swing(OPEN_ANGLE, 1.3)
+	world.sound.emit(&"door", world.to_local(global_position) + Vector3.UP)
+
+
+func shut_again(world: DreamWorld) -> void:
+	_rests = 0.8
+	_swing(0.0, 0.09)
+	world.sound.emit(&"slam", world.to_local(global_position) + Vector3.UP)
 
 
 func shut(world: DreamWorld, slams: bool) -> void:
