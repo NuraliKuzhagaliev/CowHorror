@@ -1,0 +1,496 @@
+{
+ "title": "Звуки скримеров",
+ "note": "Осторожно, первая группа громкая: начните с половины громкости. Лучше в наушниках. Оцените то, что не страшно, смешно или режет ухо.",
+ "groups": [
+  {
+   "part": "Удары: лицо вплотную",
+   "mp3": "hits",
+   "name": "Кассир, крик первый",
+   "when": "S1: он за плечом",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/hit_man_1.ogg"
+   ]
+  },
+  {
+   "part": "Удары: лицо вплотную",
+   "mp3": "hits",
+   "name": "Кассир, крик второй",
+   "when": "S1, другой вариант, под ним второй голос ниже",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/hit_man_2.ogg"
+   ]
+  },
+  {
+   "part": "Удары: лицо вплотную",
+   "mp3": "hits",
+   "name": "Асель, крик переходит в мычание",
+   "when": "S8: за дверцей холодильника",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/hit_asel_1.ogg"
+   ]
+  },
+  {
+   "part": "Удары: лицо вплотную",
+   "mp3": "hits",
+   "name": "Асель, второй вариант",
+   "when": "Крик рваный, срывается раньше",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/hit_asel_2.ogg"
+   ]
+  },
+  {
+   "part": "Удары: лицо вплотную",
+   "mp3": "hits",
+   "name": "Пасть коровы",
+   "when": "S7: из стеблей в полуметре, в конце щёлкают зубы",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/hit_cow.ogg"
+   ]
+  },
+  {
+   "part": "Удары: лицо вплотную",
+   "mp3": "hits",
+   "name": "Фермер, рёв одним воздухом",
+   "when": "Без голоса",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/hit_farmer.ogg"
+   ]
+  },
+  {
+   "part": "Удары: лицо вплотную",
+   "mp3": "hits",
+   "name": "Сухой удар: тело, стекло, дерево",
+   "when": "Когда кричать некому",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/hit_crash.ogg"
+   ]
+  },
+  {
+   "part": "Удары: лицо вплотную",
+   "mp3": "hits",
+   "name": "Ладонь в стекло машины",
+   "when": "S15: вторая попытка завести",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/palm_car_glass.ogg"
+   ]
+  },
+  {
+   "part": "Кассир и магазин",
+   "mp3": "cashier",
+   "name": "Холодильники",
+   "when": "Гудят вместе, потом глохнут по одному, четыре щелчка",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/fridge_hum_1_loop.ogg",
+    "assets/audio/sfx/scares/fridge_hum_2_loop.ogg",
+    "assets/audio/sfx/scares/fridge_hum_3_loop.ogg",
+    "assets/audio/sfx/scares/fridge_hum_4_loop.ogg",
+    "assets/audio/sfx/scares/fridge_stop_1.ogg",
+    "assets/audio/sfx/scares/fridge_stop_2.ogg",
+    "assets/audio/sfx/scares/fridge_stop_3.ogg",
+    "assets/audio/sfx/scares/fridge_stop_4.ogg"
+   ]
+  },
+  {
+   "part": "Кассир и магазин",
+   "mp3": "cashier",
+   "name": "Рубильник",
+   "when": "Свет гаснет",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/main_switch.ogg"
+   ]
+  },
+  {
+   "part": "Кассир и магазин",
+   "mp3": "cashier",
+   "name": "Дыхание за ухом",
+   "when": "Он стоит за спиной",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/breath_ear.ogg"
+   ]
+  },
+  {
+   "part": "Кассир и магазин",
+   "mp3": "cashier",
+   "name": "Ладонь на плечо",
+   "when": "Первая",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/palm_shoulder_1.ogg"
+   ]
+  },
+  {
+   "part": "Кассир и магазин",
+   "mp3": "cashier",
+   "name": "Ладонь на плечо",
+   "when": "Вторая",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/palm_shoulder_2.ogg"
+   ]
+  },
+  {
+   "part": "Кассир и магазин",
+   "mp3": "cashier",
+   "name": "Ладони и лоб на стекле",
+   "when": "Уезжаете, он прижался к витрине",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/glass_lean.ogg"
+   ]
+  },
+  {
+   "part": "Кассир и магазин",
+   "mp3": "cashier",
+   "name": "Касса печатает сама",
+   "when": "В пустом магазине",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/till_print.ogg"
+   ]
+  },
+  {
+   "part": "Звонок и телефоны",
+   "mp3": "bell_phones",
+   "name": "Обычный звонок велосипеда",
+   "when": "Он уже есть в игре, для сравнения",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/ai/bell_one_1.ogg"
+   ]
+  },
+  {
+   "part": "Звонок и телефоны",
+   "mp3": "bell_phones",
+   "name": "Корова повторяет звонок, далеко",
+   "when": "S4: два удара, ниже и расстроенные",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/bell_cow_far.ogg"
+   ]
+  },
+  {
+   "part": "Звонок и телефоны",
+   "mp3": "bell_phones",
+   "name": "Корова повторяет звонок, близко",
+   "when": "S4: второй раз, метров двадцать",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/bell_cow_near.ogg"
+   ]
+  },
+  {
+   "part": "Звонок и телефоны",
+   "mp3": "bell_phones",
+   "name": "Телефон Армана",
+   "when": "Мелодия своя, 2006 год",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/arman_ring_loop.ogg"
+   ]
+  },
+  {
+   "part": "Звонок и телефоны",
+   "mp3": "bell_phones",
+   "name": "Телефон Армана внутри неё",
+   "when": "S7: глухо, из живота",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/arman_ring_body_loop.ogg"
+   ]
+  },
+  {
+   "part": "Звонок и телефоны",
+   "mp3": "bell_phones",
+   "name": "Телефон-автомат звонит",
+   "when": "У заправки",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/payphone_ring_loop.ogg"
+   ]
+  },
+  {
+   "part": "Звонок и телефоны",
+   "mp3": "bell_phones",
+   "name": "Дыхание в трубке",
+   "when": "Снял трубку",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/payphone_breath.ogg"
+   ]
+  },
+  {
+   "part": "Звонок и телефоны",
+   "mp3": "bell_phones",
+   "name": "Твой звонок в трубке",
+   "when": "После дыхания",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/payphone_bell.ogg"
+   ]
+  },
+  {
+   "part": "Асель",
+   "mp3": "asel",
+   "name": "Дышит в шкафу",
+   "when": "S9: второе дыхание, не твоё",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/asel_breath_loop.ogg"
+   ]
+  },
+  {
+   "part": "Асель",
+   "mp3": "asel",
+   "name": "Тихое «ш-ш»",
+   "when": "S9: палец у губ",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/asel_shh.ogg"
+   ]
+  },
+  {
+   "part": "Асель",
+   "mp3": "asel",
+   "name": "Бежит на четвереньках, доски",
+   "when": "Удаляется",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/asel_crawl_wood.ogg"
+   ]
+  },
+  {
+   "part": "Асель",
+   "mp3": "asel",
+   "name": "Бежит на четвереньках, солома",
+   "when": "Удаляется",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/asel_crawl_straw.ogg"
+   ]
+  },
+  {
+   "part": "Асель",
+   "mp3": "asel",
+   "name": "Бежит на четвереньках, бетон",
+   "when": "Удаляется",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/asel_crawl_stone.ogg"
+   ]
+  },
+  {
+   "part": "Асель",
+   "mp3": "asel",
+   "name": "Мычит, первый раз",
+   "when": "Женщина, которая разучилась говорить",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/asel_moo_1.ogg"
+   ]
+  },
+  {
+   "part": "Асель",
+   "mp3": "asel",
+   "name": "Мычит, второй раз",
+   "when": "Ещё один вариант",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/asel_moo_2.ogg"
+   ]
+  },
+  {
+   "part": "Асель",
+   "mp3": "asel",
+   "name": "Шёпот, который наполовину мычание",
+   "when": "S13: из ниши",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/asel_whisper_moo.ogg"
+   ]
+  },
+  {
+   "part": "Асель",
+   "mp3": "asel",
+   "name": "Миска упала этажом ниже",
+   "when": "S8: после крика",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/bowl_below.ogg"
+   ]
+  },
+  {
+   "part": "Ферма, первая часть",
+   "mp3": "farm_a",
+   "name": "Пальто дышит",
+   "when": "S11",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/coat_breath_loop.ogg"
+   ]
+  },
+  {
+   "part": "Ферма, первая часть",
+   "mp3": "farm_a",
+   "name": "Чиркнула спичка",
+   "when": "S14: логово",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/match_strike.ogg"
+   ]
+  },
+  {
+   "part": "Ферма, первая часть",
+   "mp3": "farm_a",
+   "name": "Зажёгся фонарь",
+   "when": "S14",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/lantern_light.ogg"
+   ]
+  },
+  {
+   "part": "Ферма, первая часть",
+   "mp3": "farm_a",
+   "name": "Под мешковиной открылись глаза",
+   "when": "S12: очень маленький влажный звук",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/sack_eyes.ogg"
+   ]
+  },
+  {
+   "part": "Ферма, первая часть",
+   "mp3": "farm_a",
+   "name": "Брезент шевелится",
+   "when": "S16: кузов",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/tarp_move.ogg"
+   ]
+  },
+  {
+   "part": "Ферма, первая часть",
+   "mp3": "farm_a",
+   "name": "Миска на бетоне",
+   "when": "У клеток",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/bowl_concrete.ogg"
+   ]
+  },
+  {
+   "part": "Ферма, вторая часть",
+   "mp3": "farm_b",
+   "name": "Крышку сундука толкнули изнутри",
+   "when": "Первый раз",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/lid_push_1.ogg"
+   ]
+  },
+  {
+   "part": "Ферма, вторая часть",
+   "mp3": "farm_b",
+   "name": "Крышку сундука толкнули изнутри",
+   "when": "Второй раз, сильнее",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/lid_push_2.ogg"
+   ]
+  },
+  {
+   "part": "Ферма, вторая часть",
+   "mp3": "farm_b",
+   "name": "Колыбель",
+   "when": "Качается сама",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/cradle_loop.ogg"
+   ]
+  },
+  {
+   "part": "Ферма, вторая часть",
+   "mp3": "farm_b",
+   "name": "Корова на колёсиках",
+   "when": "Выкатилась в коридор",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/toy_cow_roll.ogg"
+   ]
+  },
+  {
+   "part": "Ферма, вторая часть",
+   "mp3": "farm_b",
+   "name": "Нога манекена, треск",
+   "when": "Повернулся",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/mannequin_turn_1.ogg"
+   ]
+  },
+  {
+   "part": "Ферма, вторая часть",
+   "mp3": "farm_b",
+   "name": "Нога манекена, скрип",
+   "when": "Повернулся",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/mannequin_turn_2.ogg"
+   ]
+  },
+  {
+   "part": "Неправильная тишина",
+   "mp3": "silence",
+   "name": "Давление",
+   "when": "В игре едва слышно, в mp3 на 14 дБ громче. Нужны наушники",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/silence_pressure_loop.ogg"
+   ],
+   "up": 14
+  },
+  {
+   "part": "Неправильная тишина",
+   "mp3": "silence",
+   "name": "Далёкое железо",
+   "when": "В игре едва слышно, в mp3 на 14 дБ громче. Нужны наушники",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/silence_iron_loop.ogg"
+   ],
+   "up": 14
+  },
+  {
+   "part": "Неправильная тишина",
+   "mp3": "silence",
+   "name": "Своя кровь в ушах",
+   "when": "В игре едва слышно, в mp3 на 14 дБ громче. Нужны наушники",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/silence_blood_loop.ogg"
+   ],
+   "up": 14
+  },
+  {
+   "part": "Неправильная тишина",
+   "mp3": "silence",
+   "name": "Сверчки замолчали",
+   "when": "Перед ударом: сами обрываются один за другим",
+   "db": 0,
+   "files": [
+    "assets/audio/sfx/scares/hush_crickets.ogg"
+   ]
+  }
+ ]
+}
