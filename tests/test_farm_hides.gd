@@ -170,7 +170,9 @@ func test_the_places_underground_too() -> void:
 	var under: FarmUnderground = FarmUnderground.current
 	under.set_physics_process(false)
 	under._go_to(UndergroundRules.Stage.OPEN)
-	await wait_physics_frames(30)
+	# The engine puts the new ways into the map in the background: until it has, nobody gets anywhere down there.
+	var below: HideSpot = _level.get_node(^"HideUgGaragePit") as HideSpot
+	await wait_until(func() -> bool: return _gap_to(below.exit_position()) < NEAR, 30.0)
 	var checked: int = 0
 	for spot: HideSpot in _places():
 		if String(spot.name).begins_with("HideUg"):
