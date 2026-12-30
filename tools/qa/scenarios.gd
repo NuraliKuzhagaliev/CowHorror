@@ -198,6 +198,7 @@ func _give_him_a_hand(ride: RiversideStory) -> void:
 	for index: int in 5:
 		await bot.wait(0.7)
 		bot.shot("held_%d" % index)
+		bot.log_("PACE at %.2f s: held by %d and %d" % [ride.hand.seconds(), ride.hand.main, ride.hand.second])
 	await bot.wait(BridgeHand.climbs_at() - ride.hand.seconds() + 0.6)
 	bot.key(&"interact", false)
 	bot.log_("PACE held him: by %d and %d, helped %s" % [ride.hand.main, ride.hand.second, ride.hand.was_helped])

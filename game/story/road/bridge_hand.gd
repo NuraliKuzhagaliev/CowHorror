@@ -25,6 +25,8 @@ const PROMPT_JACKET: String = "PROMPT_HOLD_JACKET"
 const EDGE_AT: Vector3 = Vector3(3.8, -2.6, 42.0)
 ## Whoever is this near to the edge may give him a hand: they run to him (metres).
 const REACH: float = 14.0
+## Both can be asked for from anywhere in it: the host drops a hold on something that is further off than an arm.
+const CALLS: Vector3 = Vector3(18.0, 5.0, 18.0)
 ## Where they get down for it, and the one who holds them (x aside, z in from the edge).
 const MAIN_AT: Vector3 = Vector3(-0.3, 0.0, 0.52)
 const SECOND_AT: Vector3 = Vector3(-0.72, 0.0, 1.2)
@@ -109,8 +111,8 @@ func _ready() -> void:
 	process_physics_priority = 10
 	process_priority = 10
 	_edge = _collapse.edge_at(EDGE_AT)
-	_hand = _build_call("Hand", _edge * Vector3(0.0, 0.0, 7.0), Vector3(18.0, 5.0, 18.0), PROMPT_HAND)
-	_jacket = _build_call("Jacket", _edge * Vector3(-0.3, 0.55, 0.85), Vector3(0.5, 0.6, 0.5), PROMPT_JACKET)
+	_hand = _build_call("Hand", _edge * Vector3(0.0, 0.1, 0.3), PROMPT_HAND)
+	_jacket = _build_call("Jacket", _edge * Vector3(-0.3, 0.55, 0.85), PROMPT_JACKET)
 	_jacket.kneels = true
 	_hook = Node3D.new()
 	_hook.name = "Wrist"
@@ -118,15 +120,16 @@ func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer)
 
 
-## Something to hold E for that nobody has to aim at (`Interactor.called_to`): its box says from how near.
-func _build_call(called_so: String, at: Vector3, size: Vector3, prompt: String) -> Interactable:
+## Something to hold E for that nobody has to aim at (`Interactor.called_to`): it is where the hand goes, its box says from how
+## near.
+func _build_call(called_so: String, at: Vector3, prompt: String) -> Interactable:
 	var body: StaticBody3D = StaticBody3D.new()
 	body.name = called_so
 	body.collision_layer = 0
 	body.collision_mask = 0
 	var shape: CollisionShape3D = CollisionShape3D.new()
 	var box: BoxShape3D = BoxShape3D.new()
-	box.size = size
+	box.size = CALLS
 	shape.shape = box
 	body.add_child(shape)
 	var call_: Interactable = Interactable.new()
@@ -139,6 +142,7 @@ func _build_call(called_so: String, at: Vector3, size: Vector3, prompt: String) 
 	body.add_child(call_)
 	add_child(body)
 	body.global_transform = Transform3D(_edge.basis, at)
+	shape.global_transform = _edge * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 7.0))
 	return call_
 
 

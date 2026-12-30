@@ -231,6 +231,22 @@ func test_from_further_down_they_run_to_him() -> void:
 	assert_almost_eq(_player.global_position.y, _hand.edge().origin.y, 0.3)
 
 
+## The jacket is asked for from as far as the hand is: the host does not drop the hold of somebody who still has to run there.
+func test_the_second_may_come_from_further_down() -> void:
+	var other: Player = PLAYER.instantiate() as Player
+	other.name = "2"
+	add_child_autofree(other)
+	await wait_physics_frames(1)
+	await _begin()
+	await _until(0.5)
+	_hold(_player, true)
+	await _until(0.7)
+	other.global_position = _hand.edge() * Vector3(-1.2, -0.6, 9.0)
+	_hold(other, true, _hand._jacket)
+	await wait_physics_frames(4)
+	assert_eq([_hand.main, _hand.second], [1, 2])
+
+
 ## Both hands are one shape turned round, palm to palm: each is on the other's wrist.
 func test_the_two_hands_are_the_same_from_both_sides() -> void:
 	var frame: Transform3D = WristClasp.frame(Vector3(1.0, 2.0, 3.0), Vector3(0.3, 0.8, 0.5), Vector3.RIGHT)
