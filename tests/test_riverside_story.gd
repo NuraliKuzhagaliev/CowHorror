@@ -239,7 +239,8 @@ func test_over_the_bridge_and_down_the_road_to_the_time_skip() -> void:
 			break
 		# The team keeps right behind him, and his rides are hurried along.
 		_player.global_position = friend.global_position + Vector3(0.0, 0.2, 0.0) + friend.global_basis.z * 1.5
-		if friend.is_riding and friend.is_moving:
+		if friend.is_riding and friend.is_moving and (_story.phase != RiversideStory.Phase.TO_SKIP or _story.talk.is_over()):
+			# Down the hill they have the time to say what they say there.
 			friend.distance += 1.5
 		if friend.is_walking_bike:
 			if not saw_walking:

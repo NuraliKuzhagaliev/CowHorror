@@ -56,6 +56,8 @@ const START_FOR: float = 2.4
 const TRICK_AFTER: float = 5.5
 const TRICK_WAITS: float = 2.2
 const TRICK_BEHIND: float = 3.6
+## The one calm stretch of it lasts as long as they talk, at the most this long (seconds).
+const BREATH_AT_MOST: float = 15.0
 ## Somebody this far behind him has to come first (metres): no tag without them.
 const LOST: float = 24.0
 
@@ -88,7 +90,7 @@ const SILENT_FOR: float = 0.9
 const POUNCES_AT_MOST: float = 3.0
 
 ## The mug on a handlebar (the steering part's own space), on a player's belt, in metres.
-const ON_BAR: Vector3 = Vector3(-0.12, 0.24, -0.03)
+const ON_BAR: Vector3 = Vector3(-0.36, 0.25, 0.07)
 const ON_BELT: Vector3 = Vector3(0.2, 0.95, 0.05)
 
 const HINT_DASH: String = "C1_HINT_DASH"
@@ -100,6 +102,7 @@ signal hung(from: int, to: int)
 var holder: int = ARMAN
 var stage: Stage = Stage.CARRIED
 var look: MugLook
+var badge: MugBadge
 
 ## Host: whether the tag may begin now (the story: nobody speaks, no other key is being shown).
 var may_begin: Callable = func() -> bool: return true
@@ -124,6 +127,9 @@ var _left_alone: Dictionary[int, bool] = {}
 var _asked_at: Dictionary[int, int] = {}
 var _has_tricked: bool = false
 var _is_give_said: bool = false
+var _has_breathed: bool = false
+var _is_breathing: bool = false
+var _mood_before: Mood = Mood.REST
 var _hinted: Dictionary[String, bool] = {}
 ## Host, at night: when he began to listen, until when nobody is heard, whose sound holds his ear and until when.
 var _listened: float = 0.0
@@ -146,6 +152,9 @@ static func create(level: Node, friend: RoadFriend, talk: Conversation = null) -
 	game._friend = friend
 	game.look = MugLook.new()
 	game.look.name = "Mug"
+	game.badge = MugBadge.new()
+	game.badge.name = "Badge"
+	game.add_child(game.badge)
 	level.add_child(game.look)
 	level.add_child(game)
 	return game
@@ -220,8 +229,9 @@ func _place_it() -> void:
 	look.pace = 0.0
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_place_it()
+	badge.show_it(holder == multiplayer.get_unique_id() and _bike_of(holder) != null, look.swing(), delta)
 
 
 ## Everybody alive in this session.
@@ -321,6 +331,7 @@ func _ask(peer: int, whom: int) -> void:
 func _give(to: int, rings: bool = true, now: Stage = stage) -> void:
 	_note("%s -> %s" % [_name_of(holder), _name_of(to)])
 	_giver = holder
+	_mood_before = _mood
 	_lock_left = LOCK
 	_had_for = 0.0
 	_apply.rpc(to, now, rings)
@@ -378,6 +389,17 @@ func tick(delta: float) -> void:
 	if holder != ARMAN and (_player(holder) == null or _player(holder).is_dead):
 		# Whoever dies or leaves gives it to him.
 		_give(ARMAN, false)
+
+
+## Host: once in the tag he rides beside them for a while, his mug in peace, and they talk as they always did.
+func _take_a_breath() -> void:
+	if _has_breathed:
+		return
+	_has_breathed = true
+	_is_breathing = true
+	_note("a breath")
+	if _talk != null:
+		_talk.add(ChapterOneTalks.BREATHER)
 
 
 ## Host: a line of his, if nobody is speaking; `at_once`: right after what is being said.
@@ -484,6 +506,12 @@ func _without_it(riders: Array[Player], way: PackedVector3Array, delta: float) -
 	var his: Vector3 = _his()
 	if _mood not in [Mood.REST, Mood.HUNT, Mood.TRICK]:
 		_to_mood(Mood.REST)
+	if _is_breathing:
+		_is_breathing = _mood_for < BREATH_AT_MOST and (_talk == null or not _talk.is_over())
+		if not _is_breathing and _talk != null:
+			# What was not said by then is not said: they play again.
+			_talk.stop()
+		return false
 	if _mood == Mood.REST:
 		var whom: Player = _whom_to_hunt(riders)
 		if _mood_for < RESTS_FOR or whom == null:
@@ -537,9 +565,11 @@ func _whom_to_hunt(riders: Array[Player]) -> Player:
 
 func _after_a_hang(to: int) -> void:
 	if to == ARMAN:
-		# He gives them their start.
+		# He gives them their start; after the first time they get their breath back together.
 		_to_mood(Mood.REST)
 		_mood_for = RESTS_FOR
+		if _mood_before in [Mood.FLEE, Mood.OFFER]:
+			_take_a_breath()
 		return
 	_tag.reset(_friend.speed)
 	_to_mood(Mood.FLEE)
@@ -575,6 +605,8 @@ func _with_it(riders: Array[Player], way: PackedVector3Array, is_over: bool, del
 				_give(ARMAN)
 				_say(ChapterOneTalks.MUG_CARRY, true)
 				_mood_for = 0.0
+				if not is_over:
+					_take_a_breath()
 		_:
 			_mood = Mood.FLEE
 			_tag.flee(his, there, delta, _had_for < OFF_FOR)

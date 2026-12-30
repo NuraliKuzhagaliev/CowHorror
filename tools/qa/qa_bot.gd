@@ -408,7 +408,8 @@ func go(points: Array, reach: float = 1.2, sprint: bool = false, stop: Callable 
 			if since > 3.0 and since < 3.02:
 				await tap(&"jump")
 			if since > give_up:
-				log_("STUCK at %s heading to %s (%.1f m left), phase %s" % [_where(), goal.snapped(Vector3.ONE * 0.1), distance, _phase_seen])
+				log_("STUCK at %s heading to %s (%.1f m left), phase %s, against %s, feet held %s, at %s" % [
+					_where(), goal.snapped(Vector3.ONE * 0.1), distance, _phase_seen, _touching(me), me.feet_locked, me.velocity.snapped(Vector3.ONE * 0.01)])
 				shot("stuck")
 				release_all()
 				return false
@@ -444,7 +445,7 @@ func _steer(me: Player, flat: Vector3, sprint: bool, since: float) -> void:
 ## Something is in the way of the bike: back off, swing to one side, go on; the other side the next time.
 func _dodge(clock: float) -> void:
 	if clock < 0.03:
-		log_("bike blocked at %s by %s, going round" % [_where(), _touching(player().vehicle)])
+		log_("bike blocked at %s by %s, %.1f m/s, going round" % [_where(), _touching(player().vehicle), player().vehicle.speed])
 	var side: StringName = &"move_left" if int(clock / 3.0) % 2 == 0 else &"move_right"
 	var other: StringName = &"move_right" if side == &"move_left" else &"move_left"
 	var at: float = fmod(clock, 3.0)
@@ -454,8 +455,8 @@ func _dodge(clock: float) -> void:
 	key(other, at >= 2.1 and at < 2.6)
 
 
-## What the bike runs against, by name.
-func _touching(bike: Vehicle) -> Array[String]:
+## What the bike (or the player on foot) runs against, by name.
+func _touching(bike: CharacterBody3D) -> Array[String]:
 	var names: Array[String] = []
 	for index: int in bike.get_slide_collision_count():
 		var body: Node = bike.get_slide_collision(index).get_collider() as Node

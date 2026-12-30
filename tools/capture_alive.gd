@@ -196,6 +196,49 @@ func mug() -> void:
 	await _close()
 
 
+## Where the bots' bikes ran against something on the way to the bridge.
+func block() -> void:
+	var at: Vector3 = Vector3(-18.9, 9.2, -1114.1)
+	_open(RIVERSIDE, at + Vector3(0.0, 0.3, -4.0))
+	var story: RiversideStory = _level.get(&"story") as RiversideStory
+	story.set_physics_process(false)
+	_level.call(&"begin_at_night")
+	_level.call(&"cover", false, 0.0)
+	await _wait(20)
+	_player.set_physics_process(false)
+	var lamp: OmniLight3D = OmniLight3D.new()
+	lamp.omni_range = 25.0
+	lamp.light_energy = 3.0
+	add_child(lamp)
+	lamp.global_position = at + Vector3.UP * 5.0
+	var eye: Camera3D = Camera3D.new()
+	add_child(eye)
+	for side: int in 2:
+		eye.global_position = at + Vector3(-5.0 if side == 0 else 5.0, 5.0, -5.0)
+		eye.look_at(at)
+		eye.make_current()
+		await _wait(3)
+		await _shot("block_%d" % side)
+	# From above, the way in white: a post beside it is as good as a wall to a bike.
+	for step: int in 60:
+		var ball: MeshInstance3D = MeshInstance3D.new()
+		var dot: SphereMesh = SphereMesh.new()
+		dot.radius = 0.12
+		dot.height = 0.24
+		ball.mesh = dot
+		add_child(ball)
+		ball.global_position = PathWalker.point_at(story.on_ground(RiversideStory.ROUTE_BACK), 25.0 + step) + Vector3.UP * 0.2
+	eye.projection = Camera3D.PROJECTION_ORTHOGONAL
+	eye.size = 18.0
+	eye.global_position = at + Vector3.UP * 14.0
+	eye.look_at(at, Vector3.FORWARD)
+	await _wait(3)
+	await _shot("block_top")
+	print("BLOCK model %s, way %s" % [RiversideKit.to_model(at), RiversideStory.ROUTE_BACK])
+	lamp.queue_free()
+	await _close()
+
+
 var _rode: float = 0.0
 
 

@@ -5,13 +5,14 @@ extends Node3D
 ## as soon as somebody rides faster than softly (MugGame.QUIET).
 
 ## From the string's knot at the bar to the ear of the mug, and the mug itself (metres).
-const STRING: float = 0.055
-const RADIUS: float = 0.043
-const HEIGHT: float = 0.078
+## A big camping mug, bigger than life: in a picture of 640 by 360 one has to see from behind who has it.
+const STRING: float = 0.05
+const RADIUS: float = 0.07
+const HEIGHT: float = 0.125
 const SIDES: int = 10
 const WALL: float = 0.003
-const EAR_OUT: float = 0.03
-const EAR_TUBE: float = 0.0045
+const EAR_OUT: float = 0.045
+const EAR_TUBE: float = 0.008
 const ENAMEL: Color = Color(0.86, 0.85, 0.78)
 const INSIDE: Color = Color(0.93, 0.92, 0.88)
 const RIM: Color = Color(0.06, 0.09, 0.26)
@@ -19,7 +20,7 @@ const RUST: Color = Color(0.22, 0.1, 0.05)
 const CORD: Color = Color(0.45, 0.13, 0.1)
 ## The dent: which side of it, and how deep (metres).
 const DENT_SIDE: int = 3
-const DENT: float = 0.011
+const DENT: float = 0.018
 ## It hangs on its ear, so the mug lies a little on its side (radians).
 const HANGS: float = 1.05
 
@@ -101,6 +102,11 @@ func _feel(knot: Vector3, turned: Basis, delta: float) -> void:
 		_clink_in = randf_range(0.65, 1.35) / lerpf(CLINKS.x, CLINKS.y, share)
 		_kick(KICK * (0.6 + share))
 		WorldSfx.play_at(self, SOUND, knot, CLINK_DB + 5.0 * share, randf_range(1.15, 1.3), CLINK_REACH)
+
+
+## How far it swings to the side now (radians).
+func swing() -> float:
+	return _swing.y
 
 
 ## Somebody has hung it here.

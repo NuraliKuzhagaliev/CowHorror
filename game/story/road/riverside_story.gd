@@ -811,7 +811,7 @@ func _ride(team: Array[Player], delta: float) -> void:
 			talk.play([ChapterOneTalks.RIDE_1, ChapterOneTalks.RIDE_2][_line], friend.global_position)
 		elif _line == 1:
 			# Until then the river is the tag's.
-			talk.play(ChapterOneTalks.RIDE_AFTER_THE_TAG, friend.global_position)
+			talk.play(ChapterOneTalks.AFTER_THE_TAG, friend.global_position)
 		_line += 1
 
 
@@ -866,11 +866,14 @@ func _far_ride(team: Array[Player], delta: float) -> void:
 		_ride_on(team, delta)
 	if mug != null and _line == NIGHT_LINE and phase_time >= NIGHT_TALK_AFTER:
 		_line += 1
-		talk.play(ChapterOneTalks.NIGHT_WITH_THE_MUG, friend.global_position)
-	if not _is_bridge_seen and friend.distance >= PathWalker.project(_route, RiversideKit.to_world(FIRST_VIEW)) and (mug == null or talk.is_over()):
+		talk.play(ChapterOneTalks.RIDE_1, friend.global_position)
+	if not _is_bridge_seen and friend.distance >= PathWalker.project(_route, RiversideKit.to_world(FIRST_VIEW)):
 		_is_bridge_seen = true
-		# With the mug the last of the road is quiet: they speak of the tape and the money when they are there.
-		talk.play(ChapterOneTalks.BRIDGE_SEEN + (ChapterOneTalks.TO_THE_STATION + ChapterOneTalks.MONEY if mug == null else []), friend.global_position)
+		if mug == null:
+			talk.play(ChapterOneTalks.BRIDGE_SEEN + ChapterOneTalks.TO_THE_STATION + ChapterOneTalks.MONEY, friend.global_position)
+		else:
+			# The last of the road is quiet: they speak of the tape and the money when they are there.
+			talk.put_in(ChapterOneTalks.BRIDGE_SEEN)
 	if friend.is_moving:
 		return
 	var spot: Transform3D = Transform3D(Basis(Vector3.UP, friend.rotation.y), on_ground([PARKING])[0])

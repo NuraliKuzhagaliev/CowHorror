@@ -72,7 +72,8 @@ func _pace(plays: bool) -> void:
 	await bot.mount()
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.TO_BRIDGE, 50.0, "TO_BRIDGE")
 	await _pace_over_the_bridge(ride)
-	await bot.go(_world(RiversideStory.ROUTE_ROAD), 2.5, false, func() -> bool: return bot.story() is SteppeStory, 40.0)
+	await bot.go(_world(RiversideStory.ROUTE_ROAD), 2.5, false, func() -> bool: return ride.phase == RiversideStory.Phase.SKIP, 40.0)
+	bot.log_("PACE by the river heard %s" % [ride.narrator.heard])
 	if not await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe level"):
 		return
 	bot.release_all()
@@ -90,6 +91,7 @@ func _tag(ride: RiversideStory, way: PackedVector3Array, stop: Callable) -> void
 	var could: float = 0.0
 	var still: float = 0.0
 	var stood: int = 0
+	var rings_in: float = 2.0
 	while not stop.call() and bot.player() != null:
 		await bot.get_tree().physics_frame
 		var me: Player = bot.player()
@@ -113,6 +115,10 @@ func _tag(ride: RiversideStory, way: PackedVector3Array, stop: Callable) -> void
 		bot._steer(me, (goal - me.global_position) * Vector3(1.0, 0.0, 1.0), false, 0.0)
 		bot.key(&"sprint", not quiet and ride.mug.stage == MugGame.Stage.TAG and (has_it and gap > 0.5 or not has_it and gap < 0.0 and gap > -8.0))
 		bot.key(&"crouch", quiet)
+		rings_in -= 1.0 / 60.0
+		if quiet and not has_it and rings_in <= 0.0:
+			rings_in = 3.0
+			bot.tap(&"bike_bell")
 		still = still + 1.0 / 60.0 if bike.speed < 0.8 else 0.0
 		if still > 1.0:
 			stood += 1
@@ -123,6 +129,16 @@ func _tag(ride: RiversideStory, way: PackedVector3Array, stop: Callable) -> void
 			await _click()
 	bot.log_("TAG stood still for %d s" % stood)
 	bot.release_all()
+
+
+## Every change of hands as this copy sees it, and how far from the holder's bike the mug is then drawn: both logs must agree.
+func _watch_the_mug(ride: RiversideStory) -> void:
+	ride.mug.hung.connect(func(from: int, to: int) -> void:
+		await bot.wait(0.3)
+		var bike: Node3D = ride.mug.look.anchor
+		bot.log_("SEEN %d -> %d, stage %d, drawn on %s at %.2f m" % [
+			from, to, ride.mug.stage, bike.get_path() if bike != null else ^"nothing",
+			ride.mug.look.global_position.distance_to(bike.global_position) if bike != null else -1.0]))
 
 
 func _click() -> void:
@@ -944,6 +960,15 @@ func net() -> void:
 ## Two copies the whole way from the opening to the locusts, each at a player's own keys: the host shops and pays, the guest is
 ## with him and lays hands on the fence. arg role=host|join.
 func net_pace() -> void:
+	await _net_pace(false)
+
+
+## The same two copies, both of whom play with Arman's mug; at night whoever does not have it rings the bell behind his back.
+func net_mug() -> void:
+	await _net_pace(true)
+
+
+func _net_pace(plays: bool) -> void:
 	await _lobby()
 	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside on both")
 	var is_host: bool = bot.role == "host"
@@ -954,9 +979,15 @@ func net_pace() -> void:
 	await bot.tap(&"bike_bell")
 	var aside: Vector3 = Vector3(-0.6 if is_host else 0.9, 0.0, 0.0)
 	var is_night: Callable = func() -> bool: return bool(bot.level().get(&"is_night"))
-	await bot.go(Array(RiversideKit.ROUTE).map(func(p: Vector3) -> Vector3: return p + aside), 3.0, false, is_night)
+	if plays:
+		_watch_the_mug(ride)
+		await _tag(ride, PackedVector3Array(RiversideKit.ROUTE), is_night)
+	else:
+		await bot.go(Array(RiversideKit.ROUTE).map(func(p: Vector3) -> Vector3: return p + aside), 3.0, false, is_night)
 	await bot.wait_for(is_night, 60.0, "night")
 	await bot.wait(4.0)
+	if plays:
+		await _tag(ride, PackedVector3Array(_world(RiversideStory.ROUTE_FAR)), func() -> bool: return _phase_now() == "R:SHOPPING")
 	await bot.go(_world(RiversideStory.ROUTE_FAR).map(func(p: Vector3) -> Vector3: return p + Vector3(0.0, 0.0, aside.x)), 3.0, false,
 		func() -> bool: return _phase_now() == "R:SHOPPING", 40.0)
 	await _until("R:SHOPPING", 60.0)

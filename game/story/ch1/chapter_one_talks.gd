@@ -36,9 +36,12 @@ const MUG_HEARD: Array = [["ARM", "MUG_HEARD"]]
 const MUG_HERE: Array = [["ARM", "MUG_HERE"]]
 const MUG_ALWAYS: Array = [["ARM", "MUG_ALWAYS"]]
 # Scene 2: the ride along the river.
-## With the tag the river has room for what `CUT_OFF` answers; where he heard of the village they ask him at night.
-const RIDE_AFTER_THE_TAG: Array = [["DAN>TIM", "S2_FAR_ASK"]]
-const NIGHT_WITH_THE_MUG: Array = [["TIM", "S2_WHERE"], ["ARM", "S2_COUSIN"]]
+## With the tag they talk of the sky when he takes a breath, and ask what `CUT_OFF` answers when it is over; RIDE_1 is said at
+## night. Not said then: S2_SURVIVE and S2_HOW_FAR, which answer a line that is long over by that time.
+const BREATHER: Array = [
+	["2:ALI>TIM", "S2_SKY"], ["1:*", "S2_SKY"], ["1:ARM", "S2_WORTH"], ["DAN?", "S2_MIDNIGHT"], ["DAN&KIR?", "S2_EAT"],
+]
+const AFTER_THE_TAG: Array = [["DAN>TIM", "S2_FAR_ASK"]]
 const RIDE_1: Array = [
 	["TIM", "S2_WHERE"], ["ARM", "S2_COUSIN"], ["DAN?", "S2_GAME"], ["KIR?", "S2_EYES"], ["2:~KIR/TIM", "S2_EYES_ALONE"],
 	["1:*", "S2_EYES_ALONE"], ["ARM", "S2_TIED"],

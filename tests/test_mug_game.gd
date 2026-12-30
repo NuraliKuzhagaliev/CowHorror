@@ -207,7 +207,7 @@ func test_the_trick_once() -> void:
 func test_it_is_over_before_the_cut_and_he_has_it() -> void:
 	_by_the_river()
 	_story.friend.mount()
-	_ride(90.0, PACE, func() -> bool: return _along >= _story._cut_at() - 60.0)
+	_ride(90.0, PACE, func() -> bool: return _along >= _story._cut_at() - MugGame.TAG_ENDS_BEFORE + 15.0)
 	assert_eq(_mug.stage, MugGame.Stage.CARRIED)
 	assert_eq(_mug.holder, MugGame.ARMAN)
 	assert_false(_bike.is_playing, "a wall is a wall again")

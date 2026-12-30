@@ -123,7 +123,9 @@ func test_who_does_not_have_it_or_is_far_is_refused() -> void:
 	await wait_seconds(0.2)
 	assert_eq(_mug(_host).holder, 1, "a guest cannot take it from somebody else's handlebar")
 	_mug(_host)._apply.rpc(peer, MugGame.Stage.TAG, false)
-	(_host.get_node(NodePath(str(peer))) as Player).position.x = 30.0
+	# Their own machine says where they are.
+	for side: SubViewport in [_host, _client]:
+		(side.get_node(NodePath(str(peer))) as Player).position.x = 30.0
 	await wait_seconds(0.3)
 	_mug(_client)._request_hang.rpc_id(1, MugGame.ARMAN)
 	await wait_seconds(0.2)
@@ -141,6 +143,7 @@ func test_whoever_joins_later_sees_it_where_it_is() -> void:
 	_client_api.multiplayer_peer = joiner
 	get_tree().set_multiplayer(_client_api, _client.get_path())
 	_place(_client)
+	_seat(_client, 1, 0)
 	await wait_until(func() -> bool: return _mug(_client).holder == 1, 5.0)
 	assert_eq(_mug(_client).holder, 1)
 	assert_eq(_mug(_client).stage, MugGame.Stage.TAG)
@@ -152,7 +155,8 @@ func test_a_guest_who_leaves_gives_it_to_him() -> void:
 	var peer: int = await _join()
 	_mug(_host)._apply.rpc(peer, MugGame.Stage.TAG, false)
 	await wait_seconds(0.2)
-	(_host.get_node(NodePath(str(peer))) as Player).free()
+	for side: SubViewport in [_client, _host]:
+		(side.get_node(NodePath(str(peer))) as Player).free()
 	_mug(_host).tick(0.1)
 	await wait_seconds(0.2)
 	assert_eq(_mug(_host).holder, MugGame.ARMAN)
