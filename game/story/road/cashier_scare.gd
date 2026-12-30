@@ -1,30 +1,34 @@
 class_name CashierScare
 extends Node
-## The cashier catches them (after the artist's `cashier_scare.gd` of map set v15): nobody at the till, somebody makes for
-## the door with the tape, and the door of the toilet flies open. He is at the exit in half a second, black as a clot of
-## the dark; the lamps sag, the door slams. Then his real look comes through. After the talk he goes behind the counter.
-## The host says when (RiversideStory); every peer plays the same scene by the seconds since then, and whoever joins later
-## is told both. The doors and the players are moved by the host only.
+## The cashier catches them (S1 in docs/SCARES.md). Nobody at the till, somebody makes for the door with the tape, and the
+## shop begins to die: the compressors of the fridges stop one after the other, then the lamps go, once. The glass of the shut door is a mirror
+## now, and behind the shoulder in it there is a face. Whoever turns round has him before them, his mouth open further than a mouth opens;
+## whoever does not feels a palm on the shoulder. Then the lamps burn, he stands a step away with his mouth shut, an ordinary man, and
+## asks where they think they are going. At the till he counts them with his finger, and it does not add up. When they ride
+## away the hall goes dark row by row and he stands at the last lit glass.
+##
+## The host says when (RiversideStory) and keeps the time; every peer plays the same by the seconds since then, and whoever joins later is told
+## both and gets no part of the hit. The one it is about (`victim`) sees him from close by; that they have turned
+## round is seen on their own machine first, which shows it at once and tells the host. The doors and the players are moved by the host only.
 
-## Host: he stands in the way (the scream), his look is back, he is behind the counter.
+## Host: he speaks, he has said it and stands there, he is behind the counter and has counted.
 signal blocked
 signal revealed
 signal at_counter
 
-enum State { AWAY, CAUGHT, WALKING, AT_COUNTER }
+enum State { AWAY, CAUGHT, BEHIND, HIT, STANDING, WALKING, COUNTING, AT_COUNTER, LEAVING }
 
-const BLACK: Shader = preload("res://game/story/road/cashier_black.gdshader")
-const PUFF: Texture2D = preload("res://assets/weather/textures/tex_fog_puff.png")
-const SLAM_SOUND: String = "res://assets/audio/map_v15/door_slam.wav"
-## His way out of the toilet and round the end of the counter (model coordinates, the artist's markers).
-const RUN: PackedVector3Array = [
-	Vector3(1572.63, 9.19, -105.55), Vector3(1572.4, 9.19, -104.01), Vector3(1577.05, 9.19, -103.32),
-	Vector3(1576.45, 9.19, -99.32), Vector3(1576.8, 9.19, -98.61),
-]
+const ID: String = "cashier"
+## The door they make for, on the inside (model coordinates, the artist's marker), and the hall before it.
+const DOOR_AT: Vector3 = Vector3(1576.8, 9.19, -98.61)
+const INSIDE: Vector3 = Vector3(1577.0, 9.19, -99.94)
+## Out of this door he has come: it stands open when the lamps burn again.
+const WC_AT: Vector3 = Vector3(1572.63, 9.19, -105.55)
 const WALK: PackedVector3Array = [
 	Vector3(1576.8, 9.19, -98.61), Vector3(1576.45, 9.19, -99.32), Vector3(1577.05, 9.19, -103.0), Vector3(1579.5, 9.19, -103.05),
 	Vector3(1581.6, 9.19, -102.95), Vector3(1582.83, 9.19, -102.76), Vector3(1582.95, 9.19, -101.18),
 ]
+const WALK_SPEED: float = 1.7
 ## The STAFF ONLY gate at the end of the counter gives way to him alone: it swings to the staff's side while he is this
 ## near its line (metres along his way before and after it), so far (radians). What holds the players back stays shut.
 const GATE: String = "azs_gate_staff"
@@ -32,46 +36,107 @@ const GATE_BEFORE: float = 1.1
 const GATE_AFTER: float = 1.3
 const GATE_SWING: float = 0.45
 const GATE_ANGLE: float = deg_to_rad(-95.0)
-## He stands in the door with his face to this point; whoever stood where he comes is put there.
-const INSIDE: Vector3 = Vector3(1577.0, 9.19, -99.94)
-const RUN_SPEED: float = 15.0
-const WALK_SPEED: float = 1.7
-const HOLD_BLACK: float = 1.3
-const REVEAL_SECONDS: float = 2.6
-## The lamps of the station: how much is left of them, and how long they take to come back.
-const DIM: float = 0.12
-const DIM_BACK: float = 1.4
-const LAMPS: String = "light_u_azs_*"
+
+# CAUGHT, in seconds: the compressors, the silence, the dark, and him standing there.
+const STOPS: PackedFloat32Array = [0.0, 0.42, 0.84, 1.26]
+const SILENT: float = 1.5
+const DARK: float = 2.6
+const STANDS: float = 3.0
+const DOOR_SHUTS: float = 0.35
+# BEHIND: his face in the glass comes out of the dark, one hears him, and the palm.
+const FACE_COMES: float = 0.45
+const DRAWN_AHEAD: float = 0.06
+const BREATH: float = 0.3
+const GLIMMER_REACH: float = 0.75
+const HAND: float = 1.75
+## This far off he keeps behind them, and so far round they have to turn to have him before their eyes (radians).
+const NEAR_BEHIND: float = 0.66
+## Not straight behind: over their shoulder, or the glass would show only themselves (radians).
+const ASIDE: float = 0.5
+const TURNED: float = deg_to_rad(52.0)
+# HIT.
+const FACE: float = 0.62
+const LUNGE: float = 0.07
+## So much of the night is left in the hall for the one who has his face before them.
+const FACE_NIGHT: float = 0.02
+const LUNGE_FROM: float = 0.5
+## When his hand turns them round, the scream waits until they face him.
+const BY_HAND: float = 0.13
+const TREMBLE: float = 0.007
+## His head on one side: no man comes at one like that (radians).
+const TILT: float = 0.17
+const FEET: String = "CashierScare"
+# STANDING: a step away, the lamps on, and for a moment nobody says a word.
+const STEP_AWAY: float = 1.2
+const SPEAKS: float = 0.8
+const HAS_SPOKEN: float = 3.3
+const SOFT_LIGHT: float = 0.8
+# COUNTING.
+const COUNT_FROM: float = 0.7
+const COUNT_STEP: float = 0.62
+## The last one, who is not there, for longer.
+const COUNT_LAST: float = 1.5
+const COUNT_SAID: float = 2.2
+const DOES_NOT_ADD_UP: String = "CS_DOESNT_ADD_UP"
+## Arman among the peers he counts, and the one more.
+const ARMAN: int = 0
+const NOBODY: int = -1
+# LEAVING.
+const ROWS_OUT: PackedFloat32Array = [0.0, 1.3, 9.5]
+const AT_THE_GLASS: Vector3 = Vector3(1575.4, 9.19, -98.27)
+const GLASS_WAY: Vector3 = Vector3(-0.139, 0.0, 0.99)
+const AS_FAR_AS: float = 13.0
+const STILL_SEEN: float = 60.0
+
 const PERSONAL: float = 0.95
 const SHAKE_REACH: float = 25.0
+const SOUNDS: Array[String] = [
+	"cashier_scream", "fridge_stop_0", "fridge_stop_1", "fridge_stop_2", "fridge_stop_3", "lights_out", "breath_behind", "hand_on_shoulder",
+	"palms_on_glass", "row_off",
+]
 
 var state: State = State.AWAY
 ## Seconds in the state.
 var clock: float = 0.0
+## The machine of the one it is about; 0: nobody is left for it.
+var victim_id: int = 0
+var power: ShopPower
+var mirror: DoorMirror
+var monitor: TillMonitor
 
 var _cashier: CashierNpc
 var _station: Node3D
 var _shop_door: Door
 var _wc_door: Door
 var _narrator: StoryNarrator
+var _friend: RoadFriend
+var _kit: ScareKit
 var _gate: Node3D
 var _gate_from: Basis
 ## The metres of his way to the counter at which he goes through the gate.
 var _gate_along: float = 0.0
-var _run: PackedVector3Array
 var _walk: PackedVector3Array
-var _mist: CPUParticles3D
-## Each surface of his model: [mesh, surface, its own look, the black one].
-var _skins: Array[Array] = []
-var _lamps: Dictionary[Light3D, float] = {}
-var _is_black: bool = false
+## Where he stands on this machine, in the world.
+var _spot: Vector3
+## From there he joins his way to the counter: metres to the joint, and how far along the way it is.
+var _to_joint: float = 0.0
+var _joint: float = 0.0
 ## Host: who made for the door with unpaid things: they are brought back in, however far they have got.
 var _caught: Array[Player] = []
-## What has been done once in this state (the slam, the end of it).
+## What has been done once in this state: by the host, and in what is shown and heard here.
 var _done: int = 0
+var _shown: int = 0
+var _by_hand: bool = false
+var _counted: PackedInt32Array = []
+var _glimmer: OmniLight3D
+var _held: Array[Resource] = []
+var _has_feet: bool = false
+var _is_ahead: bool = false
 
 
-static func create(level: Node, station: Node3D, cashier: CashierNpc, narrator: StoryNarrator, shop_door: Door, wc_door: Door) -> CashierScare:
+static func create(
+	level: Node3D, station: Node3D, cashier: CashierNpc, narrator: StoryNarrator, shop_door: Door, wc_door: Door, friend: RoadFriend = null
+) -> CashierScare:
 	var scare: CashierScare = CashierScare.new()
 	scare.name = "CashierScare"
 	scare._station = station
@@ -79,25 +144,46 @@ static func create(level: Node, station: Node3D, cashier: CashierNpc, narrator: 
 	scare._narrator = narrator
 	scare._shop_door = shop_door
 	scare._wc_door = wc_door
+	scare._friend = friend
+	scare._kit = ScareKit.of(level)
+	scare.power = ShopPower.create(station)
+	scare.monitor = TillMonitor.create(station)
+	scare.mirror = DoorMirror.create(station, _leaf_of(shop_door, station.to_global(INSIDE)))
 	level.add_child(scare)
 	return scare
 
 
+## The middle of the shut leaf at the floor, +Z into the shop.
+static func _leaf_of(door: Door, inside: Vector3) -> Transform3D:
+	var panel: Node3D = door.get_node(^"Panel") as Node3D
+	var middle: Vector3 = door.to_global(Vector3(panel.position.x, 0.0, 0.0))
+	var out: Vector3 = door.global_basis.z.normalized()
+	if out.dot(inside - middle) < 0.0:
+		out = -out
+	return Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), middle)
+
+
 func _ready() -> void:
-	for point: Vector3 in RUN:
-		_run.append(_station.to_global(point))
+	# After the eyes have moved, before the kit lights the face.
+	process_priority = 50
 	for point: Vector3 in WALK:
 		_walk.append(_station.to_global(point))
 	_walk.append(_cashier.counter_floor())
 	_take_gate()
-	for node: Node in _station.find_children(LAMPS, "", true, false):
-		for lamp: Node in node.find_children("*", "Light3D", true, false):
-			_lamps[lamp as Light3D] = (lamp as Light3D).light_energy
-	_prepare_black()
-	_mist = _make_mist()
-	_cashier.figure.add_child(_mist)
+	_glimmer = OmniLight3D.new()
+	_glimmer.name = "Glimmer"
+	_glimmer.visible = false
+	_glimmer.omni_range = GLIMMER_REACH
+	_glimmer.light_color = Color(0.72, 0.86, 0.84)
+	_glimmer.light_volumetric_fog_energy = 0.0
+	add_child(_glimmer)
+	_held = ScareSounds.warm(SOUNDS)
 	_cashier.leave_counter(false)
 	multiplayer.peer_connected.connect(_on_peer)
+
+
+func _exit_tree() -> void:
+	_free_the_feet()
 
 
 ## The gate's picture swings; its collision is left where it stands.
@@ -129,22 +215,27 @@ func _swing_gate(share: float) -> void:
 
 # ---- the host ---------------------------------------------------------------------------------------------
 
-## Host: out he comes, for these players.
-func catch_them(runners: Array[Player] = []) -> void:
+## Seconds from the first compressor to his voice, at the most.
+static func longest() -> float:
+	return STANDS + HAND + BY_HAND + FACE + SPEAKS
+
+
+## Host: it begins, for `victim` (who carries the tape to the door); `runners` are all who have unpaid things on them.
+func catch_them(runners: Array[Player] = [], victim: Player = null) -> void:
 	if not multiplayer.is_server() or state != State.AWAY:
 		return
 	_caught = runners
 	_shop_door.lock(true)
-	_wc_door.lock(false)
-	_wc_door.swing(true, _run[0], Door.SLAM_SECONDS)
-	_narrator.cue(SLAM_SOUND, _run[1], 5.0, 1.0, 60.0)
-	_apply_state.rpc(int(State.CAUGHT), 0.0)
+	_shop_door.swing(false, _station.to_global(DOOR_AT), DOOR_SHUTS)
+	var whom: Player = victim if victim != null else _next_victim()
+	_apply_state.rpc(int(State.CAUGHT), 0.0, whom.get_multiplayer_authority() if whom != null else 0, Vector3.ZERO)
+	_tell_director(true)
 
 
 ## Host: he goes to the till.
 func walk_to_counter() -> void:
-	if multiplayer.is_server() and state == State.CAUGHT:
-		_apply_state.rpc(int(State.WALKING), 0.0)
+	if multiplayer.is_server() and state == State.STANDING:
+		_apply_state.rpc(int(State.WALKING), 0.0, 0, _spot)
 
 
 ## Host: all this is over (a saved game): he stands behind the counter and both doors are free.
@@ -153,163 +244,567 @@ func skip() -> void:
 		return
 	_shop_door.lock(false)
 	_wc_door.lock(false)
-	_apply_state.rpc(int(State.AT_COUNTER), 0.0)
+	_apply_state.rpc(int(State.AT_COUNTER), 0.0, 0, Vector3.ZERO)
+
+
+## Host: they ride away. Once all of them are far enough off, and one of them near enough to see it, the hall goes dark.
+func watch_them_leave(team: Array[Player]) -> void:
+	if state != State.AT_COUNTER or team.is_empty():
+		return
+	var door: Vector3 = _station.to_global(DOOR_AT)
+	var far: Callable = func(player: Player) -> bool: return player.global_position.distance_to(door) >= AS_FAR_AS
+	var sees: Callable = func(player: Player) -> bool: return player.global_position.distance_to(door) <= STILL_SEEN
+	if team.all(far) and team.any(sees):
+		_shop_door.lock(true)
+		_apply_state.rpc(int(State.LEAVING), 0.0, 0, Vector3.ZERO)
 
 
 func _on_peer(peer_id: int) -> void:
 	if multiplayer.is_server() and state != State.AWAY:
-		_apply_state.rpc_id(peer_id, int(state), clock)
+		_apply_state.rpc_id(peer_id, int(state), maxf(clock, 0.01), victim_id, _spot)
+
+
+func _tell_director(begins: bool) -> void:
+	var director: ScareDirector = ScareDirector.of(get_parent())
+	if director == null:
+		return
+	if begins:
+		director.story_scare(ID, victim_id, ScareRhythm.Way.BEHIND, &"face")
+	else:
+		director.story_scare_over()
+
+
+## Host: whoever stands nearest to the door inside: for when nobody has it, or the one who had it is gone.
+func _next_victim() -> Player:
+	var door: Vector3 = _station.to_global(DOOR_AT)
+	var best: Player = null
+	for player: Player in Graybox.players(get_tree()):
+		if _is_in_the_hall(player) and (best == null or player.global_position.distance_to(door) < best.global_position.distance_to(door)):
+			best = player
+	return best
+
+
+func _is_in_the_hall(player: Player) -> bool:
+	var at: Vector3 = _station.to_local(player.global_position)
+	return at.z < DOOR_AT.z + 0.4 and at.z > -108.0 and at.x > 1569.0 and at.x < 1584.0 and absf(at.y - DOOR_AT.y) < 2.0
+
+
+func _host_tick() -> void:
+	match state:
+		State.CAUGHT:
+			if _done == 0 and clock >= DARK + 0.1:
+				_done = 1
+				_gather_them()
+			if clock >= STANDS:
+				_stand_behind()
+		State.BEHIND:
+			if _victim() == null:
+				_stand_behind()
+			elif clock >= HAND:
+				_apply_hit.rpc(true)
+		State.HIT:
+			if clock >= FACE + (BY_HAND if _by_hand else 0.0) or _victim() == null:
+				_come_to_light()
+		State.STANDING:
+			if _done == 0 and clock >= SPEAKS:
+				_done = 1
+				blocked.emit()
+			if _done == 1 and clock >= HAS_SPOKEN:
+				_done = 2
+				revealed.emit()
+
+
+## Host: in the dark, whoever has run out with something or stands in the doorway stands inside again, before the glass.
+func _gather_them() -> void:
+	_shop_door.swing(false, _station.to_global(DOOR_AT), 0.0)
+	_wc_door.lock(false)
+	_wc_door.swing(true, _station.to_global(WC_AT), DOOR_SHUTS)
+	var number: int = 0
+	for player: Player in Graybox.players(get_tree()):
+		var local: Vector3 = _station.to_local(player.global_position)
+		var in_the_door: bool = Vector2(local.x - DOOR_AT.x, local.z - DOOR_AT.z).length() < 1.3 and local.z > DOOR_AT.z
+		if in_the_door or _caught.has(player) and local.z > DOOR_AT.z:
+			var to: Vector3 = _station.to_global(INSIDE + Vector3(0.6 * number, 0.1, 0.0))
+			TeamPatience.bring(player, to, PathWalker.yaw_of(_station.to_global(DOOR_AT) - to))
+			number += 1
+
+
+## Host: he is there, behind the back of the one it is about; with nobody left for it he only stands at the door.
+func _stand_behind() -> void:
+	var whom: Player = _victim()
+	if whom == null:
+		whom = _next_victim()
+	if whom == null:
+		_come_to_light()
+		return
+	var back: Vector3 = _flat(whom.view_transform().basis.z).rotated(Vector3.UP, ASIDE)
+	_apply_state.rpc(int(State.BEHIND), 0.0, whom.get_multiplayer_authority(), _free_place(whom, back, NEAR_BEHIND))
+
+
+## Host: a step away from them, where there is room for a man.
+func _come_to_light() -> void:
+	var whom: Player = _victim()
+	var at: Vector3 = _station.to_global(DOOR_AT)
+	if whom != null:
+		at = _free_place(whom, _flat(_spot - whom.global_position), STEP_AWAY)
+	_apply_state.rpc(int(State.STANDING), 0.0, victim_id if whom != null else 0, at)
+
+
+## So far from somebody in this direction, or as near to it as there is room; on the floor of the hall.
+func _free_place(whom: Player, way: Vector3, away: float) -> Vector3:
+	var from: Vector3 = whom.global_position
+	for turn: float in [0.0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1]:
+		var at: Vector3 = from + way.rotated(Vector3.UP, turn) * away
+		if _is_in_the_open(from, at):
+			return Vector3(at.x, _station.to_global(DOOR_AT).y, at.z)
+	var near: Vector3 = from + way * minf(away, 0.45)
+	return Vector3(near.x, _station.to_global(DOOR_AT).y, near.z)
+
+
+func _is_in_the_open(from: Vector3, to: Vector3) -> bool:
+	var way: Vector3 = (to - from).normalized() * 0.25
+	for height: float in [0.6, 1.4]:
+		var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from + Vector3.UP * height, to + way + Vector3.UP * height, 1)
+		if not _cashier.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+			return false
+	return true
+
+
+func _flat(way: Vector3) -> Vector3:
+	var flat: Vector3 = Vector3(way.x, 0.0, way.z)
+	return flat.normalized() if flat.length() > 0.01 else Vector3.BACK
+
+
+## Host: everybody alive in the hall, Arman, and one more.
+func _count_them() -> void:
+	var ids: PackedInt32Array = []
+	var team: Array[Player] = Graybox.players(get_tree()).filter(_is_in_the_hall)
+	var till: Vector3 = _cashier.global_position
+	team.sort_custom(func(one: Player, other: Player) -> bool: return one.global_position.distance_to(till) > other.global_position.distance_to(till))
+	for player: Player in team:
+		ids.append(player.get_multiplayer_authority())
+	if _friend != null:
+		ids.append(ARMAN)
+	ids.append(NOBODY)
+	_apply_counting.rpc(ids)
+
+
+# ---- the one it is about ------------------------------------------------------------------------------------
+
+func _victim() -> Player:
+	for player: Player in Graybox.players(get_tree()):
+		if player.get_multiplayer_authority() == victim_id:
+			return player
+	return null
+
+
+func is_mine() -> bool:
+	return victim_id != 0 and victim_id == multiplayer.get_unique_id()
+
+
+## From the one it is about: they have turned round and have him before their eyes.
+@rpc("any_peer", "call_remote", "reliable")
+func _request_turned() -> void:
+	if multiplayer.is_server() and state == State.BEHIND and multiplayer.get_remote_sender_id() == victim_id:
+		_apply_hit.rpc(false)
+
+
+func _has_turned() -> bool:
+	var whom: Player = _victim()
+	if whom == null:
+		return false
+	var view: Transform3D = whom.view_transform()
+	return _flat(-view.basis.z).angle_to(_flat(_spot - view.origin)) < TURNED
 
 
 # ---- every peer -------------------------------------------------------------------------------------------
 
 @rpc("authority", "call_local", "reliable")
-func _apply_state(next: int, seconds: float) -> void:
+func _apply_state(next: int, seconds: float, whom: int, at: Vector3) -> void:
+	# Somebody who joins in the middle has the end of it, not the hit.
+	var is_late: bool = seconds > 0.0
 	state = next as State
 	clock = seconds
+	victim_id = whom
 	_done = 0
-	if state == State.AT_COUNTER:
-		_paint(false)
-		_cashier.return_to_counter()
-		_swing_gate(0.0)
+	_shown = 0
+	_spot = at
+	_by_hand = false
+	_end_of_hit()
+	match state:
+		State.CAUGHT:
+			# A guest who comes now hears no compressor: the dark comes for them as well.
+			_shown = STOPS.size() if is_late else 0
+			_cashier.leave_counter(false)
+		State.BEHIND:
+			_put_him(true)
+			_cut_the_light()
+			mirror.switch(true)
+		State.HIT:
+			_shown = 1 if is_late else 0
+			_put_him(true)
+			_cut_the_light()
+		State.STANDING:
+			_put_him(true)
+			_show_light(is_late)
+			# The lamps hang behind him: enough light from the front that one sees an ordinary tired face.
+			_glimmer.visible = true
+			_glimmer.omni_range = 1.5
+			_glimmer.light_energy = 0.55
+			_glimmer.global_position = _cashier.face.middle() + _way_to_victim() * 0.55 + Vector3.UP * 0.25
+		State.WALKING:
+			_put_him(true)
+			_show_light(is_late)
+			_join_the_way()
+		State.COUNTING, State.AT_COUNTER, State.LEAVING:
+			_stand_at_counter()
+			_choke_the_camera(false)
+			power.give_back()
+			if state == State.LEAVING:
+				monitor.show_as(TillMonitor.Shows.DARK)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_counting(ids: PackedInt32Array) -> void:
+	_apply_state(int(State.COUNTING), 0.0, 0, Vector3.ZERO)
+	_counted = ids
+
+
+## Every peer; on the machine of the one it is about it may run already.
+@rpc("authority", "call_local", "reliable")
+func _apply_hit(by_hand: bool) -> void:
+	if state != State.BEHIND:
 		return
-	_cashier.leave_counter(true)
-	if state == State.CAUGHT:
-		_shake(0.35, _run[0])
-	_show()
+	state = State.HIT
+	clock = 0.0
+	_shown = 0
+	_by_hand = by_hand
+	_glimmer.visible = false
+	_cashier.face.glint(0.0)
+	_kit.hide_screen(FACE + BY_HAND + 0.4)
+	_kit.cut_off("breath_behind")
+	if by_hand and is_mine():
+		_kit.hit("hand_on_shoulder", _kit.eye().global_position + _flat(_spot - _kit.eye().global_position) * 0.25)
+	if is_mine():
+		_hold_the_feet()
+		_kit.seize(ID, _face_goal(0.4), FACE + (BY_HAND if by_hand else 0.0))
+	if not by_hand:
+		_scream()
 
 
-static func run_seconds() -> float:
-	return PathWalker.length(RUN) / RUN_SPEED
+func _scream() -> void:
+	_shown = 1
+	_cashier.face.scream()
+	_cashier.lunge()
+	var at: Vector3 = _cashier.face.middle()
+	if is_mine():
+		# Nothing is lit but the face: the red of the sign has gone too.
+		mirror.switch(false)
+		power.dim(FACE_NIGHT)
+		_kit.hit("cashier_scream")
+		_kit.tear()
+		_kit.jolt(0.65)
+	else:
+		_kit.hit("cashier_scream", at)
+		_shake(0.35, at)
+
+
+## The lamps, and the one light of theirs that hangs in the middle of the hall: it would show everything.
+func _cut_the_light() -> void:
+	power.cut()
+	_choke_the_camera(true)
+
+
+func _choke_the_camera(on: bool) -> void:
+	if is_instance_valid(_friend) and _friend.camcorder is ArmanCamcorder:
+		(_friend.camcorder as ArmanCamcorder).choke(on)
+
+
+func _show_light(is_late: bool) -> void:
+	_choke_the_camera(false)
+	if power.is_on:
+		return
+	power.give_back(SOFT_LIGHT if ScareKit.is_soft() else 0.0)
+	if not is_late:
+		_kit.hit("lights_on", power.row_place(1), 0.0, 30.0)
+		_kit.aftermath()
+	_kit.show_screen()
+
+
+## The dark, the mirror, the face and the held feet are over.
+func _end_of_hit() -> void:
+	if state != State.BEHIND:
+		mirror.switch(false)
+	_glimmer.visible = false
+	_glimmer.omni_range = GLIMMER_REACH
+	_kit.dark()
+	_cashier.face.rest()
+	_cashier.face.glint(0.0)
+	_cashier.rest_arms()
+	_cashier.figure.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+	_cashier.stare.follows = false
+	_cashier.stare.at = Vector3.INF
+	_free_the_feet()
+
+
+func _hold_the_feet() -> void:
+	var own: Player = _kit.own()
+	if own != null and not own.feet_locked:
+		own.feet_locked = true
+		_has_feet = true
+
+
+func _free_the_feet() -> void:
+	if _has_feet and is_instance_valid(_kit) and _kit.is_inside_tree() and _kit.own() != null:
+		_kit.own().feet_locked = false
+	_has_feet = false
+
+
+## He is shown where `_spot` says, his face to the one it is about.
+func _put_him(shown: bool) -> void:
+	_cashier.leave_counter(shown)
+	_cashier.place_figure(_spot, _way_to_victim(), state != State.STANDING)
+	_cashier.figure.reset_physics_interpolation()
+	_cashier.gait.on_foot = false
+	_cashier.stare.follows = state == State.STANDING
+	_cashier.stare.settle()
+
+
+func _way_to_victim() -> Vector3:
+	var whom: Player = _victim()
+	if whom != null:
+		return _flat(whom.global_position - _spot)
+	return _flat(_station.to_global(INSIDE) - _spot) if _spot.distance_to(_station.to_global(INSIDE)) > 0.1 else Vector3.BACK
+
+
+func _stand_at_counter() -> void:
+	_cashier.return_to_counter()
+	_cashier.figure.reset_physics_interpolation()
+	_cashier.hide_from_monitor(true)
+	_cashier.stare.follows = true
+	_cashier.hush_him(state == State.COUNTING)
+	monitor.show_as(TillMonitor.Shows.TILL)
+	_swing_gate(0.0)
 
 
 func _physics_process(delta: float) -> void:
 	if state == State.AWAY or state == State.AT_COUNTER:
 		return
 	clock += delta
-	_show()
-
-
-func _show() -> void:
 	match state:
 		State.CAUGHT:
-			_show_caught()
+			_show_dying()
+		State.BEHIND:
+			_show_behind()
 		State.WALKING:
 			_show_walking()
+		State.COUNTING:
+			_show_counting()
+		State.LEAVING:
+			_show_leaving()
+	if multiplayer.is_server():
+		_host_tick()
 
 
-func _show_caught() -> void:
-	var arrives: float = run_seconds()
-	var is_running: bool = clock < arrives
-	var at: Vector3 = PathWalker.point_at(_run, minf(clock, arrives) * RUN_SPEED)
-	var facing: Vector3 = PathWalker.heading_at(_run, clock * RUN_SPEED) if is_running else _station.to_global(INSIDE) - at
-	_cashier.place_figure(at, facing, is_running)
-	# The lamps: down at once, back after he has stopped.
-	var light: float = lerpf(DIM, 1.0, clampf((clock - arrives) / DIM_BACK, 0.0, 1.0))
-	for lamp: Light3D in _lamps:
-		lamp.light_energy = _lamps[lamp] * light
-	var reveal: float = clampf((clock - arrives - HOLD_BLACK) / REVEAL_SECONDS, 0.0, 1.0)
-	_paint(reveal < 1.0)
-	for skin: Array in _skins:
-		(skin[3] as ShaderMaterial).set_shader_parameter(&"reveal", reveal)
-	_mist.emitting = reveal < 0.45
-	if _done == 0 and not is_running:
-		_done = 1
-		_shake(0.45, at)
+## The face goes with the eyes of the one it is about, frame by frame.
+func _process(_delta: float) -> void:
+	if state == State.HIT:
+		_show_hit()
+
+
+func _show_dying() -> void:
+	while _shown < STOPS.size() and clock >= STOPS[_shown]:
+		power.stop_compressor(_shown, _kit)
+		_shown += 1
+	if _shown == STOPS.size() and clock >= SILENT:
+		_shown += 1
+		_kit.hush(ScareKit.HUSH_DOWN, 12.0)
+	if _shown == STOPS.size() + 1 and clock >= DARK:
+		_shown += 1
+		_kit.hit("lights_out", power.row_place(1))
+		_kit.hide_screen(STANDS - DARK + HAND + FACE + 1.0)
+		_cut_the_light()
+		mirror.switch(true)
+
+
+## In the first moments of the dark, when nothing can be seen yet, all that the hit will show is drawn once: what a card
+## draws for the first time takes it two frames, and those are not to fall on the scream.
+func _draw_it_ahead() -> void:
+	var is_ahead: bool = clock < DRAWN_AHEAD and is_mine() and _kit.eye() != null
+	if is_ahead:
+		_cashier.face.ready_the_scream()
+		_kit.light_face(_cashier.face.middle(), _kit.eye().global_position, 0.001, Color.WHITE, true)
+	elif _is_ahead:
+		_cashier.face.rest()
+		_kit.dark()
+	_is_ahead = is_ahead
+
+
+func _show_behind() -> void:
+	_draw_it_ahead()
+	var whom: Player = _victim()
+	if whom != null:
+		# He keeps behind them as they go, and never comes round with them.
+		var away: Vector3 = _spot - whom.global_position
+		away.y = 0.0
+		if away.length() > NEAR_BEHIND:
+			var at: Vector3 = whom.global_position + away.normalized() * NEAR_BEHIND
+			_spot = Vector3(at.x, _spot.y, at.z)
+	_cashier.place_figure(_spot, _way_to_victim(), true)
+	_cashier.gait.on_foot = false
+	# Two points and a pale oval: hardly any light, right before his face.
+	var facing: Vector3 = _way_to_victim()
+	_glimmer.visible = true
+	_glimmer.global_position = _cashier.face.middle() + facing * 0.3 + Vector3.DOWN * 0.08
+	_glimmer.light_energy = 1.1 * smoothstep(0.0, FACE_COMES, clock)
+	_cashier.face.glint(smoothstep(0.0, FACE_COMES, clock))
+	if _shown == 0 and clock >= BREATH:
+		_shown = 1
+		if is_mine():
+			_kit.hit("breath_behind", _cashier.face.middle(), 0.0, 6.0)
+	if is_mine() and _has_turned():
 		if multiplayer.is_server():
-			_stop_them(at)
-			blocked.emit()
-	if _done == 1 and reveal >= 1.0:
-		_done = 2
-		if multiplayer.is_server():
-			revealed.emit()
+			_apply_hit.rpc(false)
+		else:
+			_request_turned.rpc_id(1)
+			_apply_hit(false)
 
 
-## Host: he is in the way: the door falls shut behind him and nobody is left standing inside him or behind his back.
-func _stop_them(at: Vector3) -> void:
-	_shop_door.swing(false, at, Door.SLAM_SECONDS)
-	_narrator.cue(SLAM_SOUND, at, 4.0, 1.0, 60.0)
-	var number: int = 0
-	for player: Player in Graybox.players(get_tree()):
-		var local: Vector3 = _station.to_local(player.global_position)
-		var near: bool = Vector2(player.global_position.x - at.x, player.global_position.z - at.z).length() < PERSONAL
-		var in_the_door: bool = Vector2(local.x - RUN[4].x, local.z - RUN[4].z).length() < 1.3 and local.z > RUN[4].z
-		var ran_out: bool = _caught.has(player) and local.z > RUN[4].z
-		if near or in_the_door or ran_out:
-			TeamPatience.bring(player, _station.to_global(INSIDE + Vector3(0.5 * number, 0.1, -0.3)), PathWalker.yaw_of(player.global_position - at))
-			number += 1
+## Where the middle of his face is to be: on the side he stood at, at the height of the eyes, this far from them.
+func _face_goal(away: float) -> Vector3:
+	var eye: Camera3D = _kit.eye()
+	return eye.global_position + _flat(_spot - eye.global_position) * away + Vector3.DOWN * 0.012
+
+
+func _show_hit() -> void:
+	if _shown == 0 and clock >= BY_HAND:
+		_scream()
+	var whom: Player = _victim()
+	if whom == null:
+		return
+	var body: Node3D = _cashier.figure
+	body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var facing: Vector3 = _way_to_victim()
+	body.global_transform = Transform3D(Basis(facing, TILT) * Basis(Vector3.UP, atan2(facing.x, facing.z)), _spot)
+	var eye: Vector3 = whom.view_transform().origin
+	if is_mine() and _kit.eye() != null:
+		# In their face, as large as this screen has to have it.
+		var since: float = clampf((clock - (BY_HAND if _by_hand else 0.0)) / LUNGE, 0.0, 1.0)
+		var away: float = _kit.face_distance(CashierFace.HEIGHT) + CashierFace.MIDDLE.z * 0.5 + LUNGE_FROM * (1.0 - since)
+		var tremble: Vector3 = Vector3(sin(clock * 83.0), cos(clock * 71.0), 0.0) * TREMBLE * (0.0 if ScareKit.is_soft() else 1.0)
+		var goal: Vector3 = _face_goal(away)
+		eye = _kit.eye().global_position
+		body.global_position += goal - _cashier.face.middle() + body.global_basis * tremble
+		_kit.keep_eyes_on(goal)
+	_cashier.stare.at = eye
+	_cashier.stare.settle()
+	if not is_mine():
+		_cashier.grab_at(eye)
+	if _shown > 0:
+		_kit.light_face(_cashier.face.middle(), eye)
+
+
+func _join_the_way() -> void:
+	var from: Vector3 = _spot
+	_joint = 0.0
+	var best: float = INF
+	for index: int in WALK.size() - 1:
+		var at: Vector3 = _walk[index]
+		if from.distance_to(at) < best and _is_in_the_open(from, at):
+			best = from.distance_to(at)
+			_joint = PathWalker.length(_walk.slice(0, index + 1))
+	_to_joint = from.distance_to(PathWalker.point_at(_walk, _joint))
 
 
 func _show_walking() -> void:
-	_paint(false)
-	_mist.emitting = false
-	var length: float = PathWalker.length(_walk)
 	var metres: float = clock * WALK_SPEED
-	if metres >= length:
+	var along: float = _joint + metres - _to_joint
+	if along >= PathWalker.length(_walk):
 		if multiplayer.is_server():
-			_apply_state.rpc(int(State.AT_COUNTER), 0.0)
-			at_counter.emit()
+			_count_them()
 		return
-	_swing_gate(gate_share(metres))
-	_cashier.place_figure(PathWalker.point_at(_walk, metres), PathWalker.heading_at(_walk, metres), false)
+	_swing_gate(gate_share(along))
+	if metres < _to_joint:
+		var joint: Vector3 = PathWalker.point_at(_walk, _joint)
+		_cashier.place_figure(_spot.lerp(joint, metres / _to_joint), joint - _spot, false)
+	else:
+		_cashier.place_figure(PathWalker.point_at(_walk, along), PathWalker.heading_at(_walk, along), false)
 
 
-func _prepare_black() -> void:
-	for node: Node in _cashier.figure.find_children("*", "MeshInstance3D", true, false):
-		var mesh: MeshInstance3D = node as MeshInstance3D
-		for surface: int in mesh.mesh.get_surface_count():
-			var own: Material = mesh.get_surface_override_material(surface)
-			var black: ShaderMaterial = ShaderMaterial.new()
-			black.shader = BLACK
-			var plain: StandardMaterial3D = mesh.get_active_material(surface) as StandardMaterial3D
-			if plain != null:
-				black.set_shader_parameter(&"albedo_tex", plain.albedo_texture)
-				black.set_shader_parameter(&"tint", plain.albedo_color)
-			var skin: ShaderMaterial = mesh.get_active_material(surface) as ShaderMaterial
-			if skin != null:
-				black.set_shader_parameter(&"albedo_tex", skin.get_shader_parameter(&"albedo_tex"))
-				black.set_shader_parameter(&"tint", skin.get_shader_parameter(&"albedo"))
-			_skins.append([mesh, surface, own, black])
+## Seconds until he has counted so many.
+func _count_ends() -> float:
+	return COUNT_FROM + COUNT_STEP * (_counted.size() - 1) + COUNT_LAST
 
 
-func _paint(on: bool) -> void:
-	if on == _is_black:
-		return
-	_is_black = on
-	for skin: Array in _skins:
-		(skin[0] as MeshInstance3D).set_surface_override_material(int(skin[1]), (skin[3] if on else skin[2]) as Material)
+func _show_counting() -> void:
+	var ends: float = _count_ends() if not _counted.is_empty() else 0.0
+	var index: int = clampi(int((clock - COUNT_FROM) / COUNT_STEP), 0, maxi(_counted.size() - 1, 0))
+	if clock >= COUNT_FROM and clock < ends + 0.3 and not _counted.is_empty():
+		var goal: Vector3 = _place_of(index)
+		var last: Vector3 = _place_of(maxi(index - 1, 0))
+		var into: float = clampf((clock - COUNT_FROM - COUNT_STEP * index) / 0.16, 0.0, 1.0)
+		var at: Vector3 = last.lerp(goal, smoothstep(0.0, 1.0, into))
+		_cashier.point_at(at, smoothstep(0.0, 0.25, clock - COUNT_FROM) * (1.0 - smoothstep(ends, ends + 0.3, clock)))
+		_cashier.stare.at = goal
+	elif _shown == 0 and clock >= ends:
+		_shown = 1
+		_cashier.point_at(Vector3.ZERO, 0.0)
+		_cashier.stare.at = Vector3.INF
+		if multiplayer.is_server():
+			_cashier.say(DOES_NOT_ADD_UP)
+	if multiplayer.is_server() and clock >= ends + COUNT_SAID:
+		_apply_state.rpc(int(State.AT_COUNTER), 0.0, 0, Vector3.ZERO)
+		_tell_director(false)
+		at_counter.emit()
 
 
-func _make_mist() -> CPUParticles3D:
-	var mist: CPUParticles3D = CPUParticles3D.new()
-	mist.name = "Mist"
-	mist.emitting = false
-	mist.amount = 46
-	mist.lifetime = 0.9
-	mist.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	mist.emission_box_extents = Vector3(0.3, 0.85, 0.25)
-	mist.gravity = Vector3(0.0, 0.8, 0.0)
-	mist.initial_velocity_max = 0.5
-	mist.spread = 180.0
-	mist.scale_amount_min = 0.5
-	mist.scale_amount_max = 1.2
-	var fade: Gradient = Gradient.new()
-	fade.set_color(0, Color(0.0, 0.0, 0.0, 0.75))
-	fade.set_color(1, Color(0.0, 0.0, 0.0, 0.0))
-	mist.color_ramp = fade
-	var quad: QuadMesh = QuadMesh.new()
-	quad.size = Vector2(0.55, 0.55)
-	var look: StandardMaterial3D = StandardMaterial3D.new()
-	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	look.vertex_color_use_as_albedo = true
-	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	look.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	look.albedo_texture = PUFF
-	quad.material = look
-	mist.mesh = quad
-	mist.position.y = 0.95
-	return mist
+## The breast of the one he counts; the last is nobody: past the shoulder of the one before.
+func _place_of(index: int) -> Vector3:
+	var id: int = _counted[index]
+	if id == ARMAN and _friend != null:
+		return _friend.global_position + Vector3.UP * 1.3
+	for player: Player in Graybox.players(get_tree()):
+		if player.get_multiplayer_authority() == id:
+			return player.global_position + Vector3.UP * 1.3
+	for player: Player in Graybox.players(get_tree()):
+		if _is_in_the_hall(player):
+			var way: Vector3 = _flat(player.global_position - _cashier.global_position)
+			return player.global_position + way * 1.2 + way.cross(Vector3.UP) * 0.75 + Vector3.UP * 1.35
+	return _station.to_global(INSIDE) + Vector3.UP * 1.35
+
+
+func _show_leaving() -> void:
+	while _shown < ROWS_OUT.size() and clock >= ROWS_OUT[_shown]:
+		power.row_out(_shown)
+		_kit.hit("row_off", power.row_place(_shown), 0.0, 60.0)
+		_shown += 1
+		if _shown == 2:
+			_go_to_the_glass()
+	if _shown >= 2 and _shown < ROWS_OUT.size():
+		_light_him_at_the_glass()
+	elif _shown == ROWS_OUT.size():
+		_shown += 1
+		_glimmer.visible = false
+		_cashier.rest_arms()
+		_cashier.leave_counter(false)
+
+
+func _go_to_the_glass() -> void:
+	_cashier.leave_counter(true)
+	_cashier.hide_from_monitor(false)
+	_cashier.stare.follows = false
+	_cashier.stare.at = Vector3.INF
+	_cashier.place_figure(_station.to_global(AT_THE_GLASS), _station.global_basis * GLASS_WAY, false)
+	_cashier.figure.reset_physics_interpolation()
+	_cashier.gait.on_foot = false
+	_cashier.press_on_glass()
+	_kit.hit("palms_on_glass", _station.to_global(AT_THE_GLASS) + Vector3.UP * 1.4, 2.0, 60.0)
+
+
+func _light_him_at_the_glass() -> void:
+	_glimmer.visible = true
+	_glimmer.global_position = _cashier.face.middle() + _station.global_basis * GLASS_WAY * 0.35 + Vector3.UP * 0.2
+	_glimmer.light_energy = 0.7
 
 
 func _shake(amount: float, at: Vector3) -> void:

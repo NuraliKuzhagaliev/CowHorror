@@ -36,7 +36,7 @@ func _ready() -> void:
 	_buzz = AudioStreamPlayer3D.new()
 	_buzz.name = "Buzz"
 	_buzz.stream = AiSfx.loop("lamp_buzz_loop")
-	_buzz.bus = Settings.BUS_SFX
+	_buzz.bus = AudioMix.HUM
 	_buzz.unit_size = BUZZ_UNIT
 	_buzz.max_distance = BUZZ_REACH
 	_buzz.area_mask = 1

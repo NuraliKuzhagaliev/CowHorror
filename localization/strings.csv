@@ -116,6 +116,9 @@ SET_INVERT_Y,Invert Y axis,Инвертировать ось Y
 SET_CROUCH_TOGGLE,Crouch toggles,Приседание по нажатию
 SET_HEAD_BOB,Head bob,Покачивание камеры
 SET_CAMERA_SHAKE,Camera shake,Тряска камеры
+SET_SCARES,Scares,Скримеры
+SET_SCARES_FULL,Full,Полные
+SET_SCARES_SOFT,Soft,Мягкие
 SET_SUBTITLES,Subtitles,Субтитры
 SET_HINTS,Hints,Подсказки
 SET_PSX_EFFECT,PS1 effect,Эффект PS1
@@ -233,6 +236,7 @@ CS_HEY,STOP!,СТОЯТЬ!
 CS_WHY,Why are you stealing?,Почему воруете?
 CS_COUNT,I count everything. To the till.,Я всё считаю. К кассе.
 CS_PAY,Pay.,Платите.
+CS_DOESNT_ADD_UP,It doesn't add up.,Не сходится.
 CS_FREE,It adds up. The toilet is free now.,Сходится. Туалет теперь свободен.
 FR_PARK,Leave the bikes here. We need tape and something to eat. And I need the toilet.,Велики ставим тут. Нужен скотч и что-нибудь пожевать. А мне в туалет.
 FR_BUSY,"Come out first. I am not doing it with you in there.","Сначала выйди. Я при тебе не буду."

@@ -66,7 +66,7 @@ func test_who_ran_out_with_the_tape_is_brought_back() -> void:
 	_player.global_position = _model(1576.7, -99.3)
 	assert_true(await _until(func() -> bool: return _story.phase == RiversideStory.Phase.CAUGHT, 0.5))
 	_player.global_position = _model(1577.0, -95.6)
-	await wait_seconds(CashierScare.run_seconds() + 0.4)
+	await wait_seconds(CashierScare.longest() + 0.4)
 	assert_true(_shop.is_inside(_player.global_position), "back in the shop")
 	assert_not_null(_tape())
 	assert_eq(_shop.ledger.bill(), 100)

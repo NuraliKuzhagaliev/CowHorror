@@ -24,6 +24,7 @@ const ROWS: Array[Array] = [
 	["SET_PHONE_CONTROL", "phone_control", Kind.WORD, ["SET_PHONE_ARROWS", "SET_PHONE_MOUSE"], ["arrows", "mouse"]],
 	["SET_HEAD_BOB", "head_bob", Kind.CHECK],
 	["SET_CAMERA_SHAKE", "camera_shake", Kind.SLIDER, 0.0, 1.0, 0.5],
+	["SET_SCARES", "scares", Kind.CHOICE, ["SET_SCARES_FULL", "SET_SCARES_SOFT"]],
 	["SET_SUBTITLES", "subtitles", Kind.CHECK],
 	["SET_SUBTITLE_SIZE", "subtitle_size", Kind.SLIDER, 0.8, 1.8, 0.2],
 	["SET_HINTS", "hints", Kind.CHECK],

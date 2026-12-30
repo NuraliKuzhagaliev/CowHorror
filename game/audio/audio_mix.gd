@@ -4,6 +4,8 @@ extends RefCounted
 ##
 ##   Master  <- hard limiter (nothing clips, whatever piles up)
 ##     SFX       world and object sounds (RoomReverb adds a reverb here inside the barn)
+##       Hum     what never stops by itself: lamps, fridges
+##     Scare     the hits of the scares (ScareKit), past everything that is hushed for them
 ##     Ambience  beds and room tone (MusicDirector's ambience loop)
 ##     Music     drone and chase layers
 ##     Voice     voice chat and dialogue: rumble cut, gentle compressor, limiter (an even, unclipped level)
@@ -18,17 +20,23 @@ const AMBIENCE: StringName = &"Ambience"
 const MUSIC: StringName = &"Music"
 const VOICE: StringName = &"Voice"
 const RADIO: StringName = &"Radio"
+const HUM: StringName = &"Hum"
+const SCARE: StringName = &"Scare"
 
 ## Bus -> the bus it sends to, in creation order (a send target must exist first).
 const LAYOUT: Dictionary[StringName, StringName] = {
-	SFX: MASTER, AMBIENCE: MASTER, MUSIC: MASTER, VOICE: MASTER, RADIO: VOICE,
+	SFX: MASTER, AMBIENCE: MASTER, MUSIC: MASTER, VOICE: MASTER, RADIO: VOICE, HUM: SFX, SCARE: MASTER,
 }
 ## Level of each bus at slider 1.0, dB.
 const BASE_DB: Dictionary[StringName, float] = {
-	MASTER: 0.0, SFX: 0.0, AMBIENCE: -3.0, MUSIC: -5.0, VOICE: 0.0, RADIO: 0.0,
+	MASTER: 0.0, SFX: 0.0, AMBIENCE: -3.0, MUSIC: -5.0, VOICE: 0.0, RADIO: 0.0, HUM: 0.0, SCARE: 0.0,
 }
-## Master limiter: the mix never goes over this.
-const MASTER_CEILING_DB: float = -1.0
+## The beds: a hush (ScareKit) takes these down and leaves the steps and the voices.
+const HUSHED: Array[StringName] = [AMBIENCE, MUSIC, HUM]
+const HUSH_DB: float = -60.0
+## Master limiter: the mix never goes over this. It counts the samples: what the converter draws between them may be up to
+## half a decibel more, and that has to stay under -1 dBTP.
+const MASTER_CEILING_DB: float = -1.6
 ## Voice: low cut, compressor (2.5:1 above -18 dB, +3 dB make-up), limiter ceiling.
 const VOICE_LOW_CUT_HZ: float = 90.0
 const VOICE_THRESHOLD_DB: float = -18.0
@@ -42,6 +50,11 @@ const RADIO_DRIVE: float = 0.22
 const RADIO_THRESHOLD_DB: float = -22.0
 const RADIO_RATIO: float = 6.0
 const RADIO_MAKEUP_DB: float = 4.0
+
+## 0: the beds as the sliders have them; 1: gone.
+static var _hush: float = 0.0
+## What the sliders gave each bus (dB).
+static var _levels: Dictionary[StringName, float] = {}
 
 
 ## Every bus of the layout exists, sends where it should and has its effects (safe to call again).
@@ -68,8 +81,29 @@ static func set_volume(bus_name: StringName, linear: float) -> void:
 	var index: int = AudioServer.get_bus_index(bus_name)
 	if index < 0:
 		return
-	AudioServer.set_bus_volume_db(index, volume_db_for(bus_name, linear))
+	_levels[bus_name] = volume_db_for(bus_name, linear)
+	AudioServer.set_bus_volume_db(index, _levels[bus_name] + (hush_db(_hush) if HUSHED.has(bus_name) else 0.0))
 	AudioServer.set_bus_mute(index, linear <= 0.0)
+
+
+## How far the beds are down (0 to 1), on top of the sliders.
+static func set_hush(share: float) -> void:
+	if is_equal_approx(share, _hush):
+		return
+	_hush = clampf(share, 0.0, 1.0)
+	for bus_name: StringName in HUSHED:
+		var index: int = AudioServer.get_bus_index(bus_name)
+		if index >= 0:
+			AudioServer.set_bus_volume_db(index, _levels.get(bus_name, BASE_DB[bus_name]) + hush_db(_hush))
+
+
+static func hush() -> float:
+	return _hush
+
+
+## Even to the ear on the way down and up.
+static func hush_db(share: float) -> float:
+	return HUSH_DB if share >= 1.0 else maxf(linear_to_db(pow(1.0 - share, 2.0)), HUSH_DB)
 
 
 static func _configure_master() -> void:
