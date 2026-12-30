@@ -30,6 +30,8 @@ var huddled: bool = false
 var bend: float = 0.0
 ## Where the hands are under a thing carried between two (the world: left, right); empty: nothing.
 var borne: Array[Vector3] = []
+## Hands a scene has on something out there (HandHold), at most one for each side.
+var hands_out: Array[HandHold] = []
 ## The throw button is held down with something throwable in the hand: the arm is cocked back.
 var throw_ready: bool = false
 ## Where the body faces (radians) and how far the head is turned away from it (look minus body).

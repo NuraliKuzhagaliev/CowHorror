@@ -25,6 +25,8 @@ const STRAIGHT_ARM: float = 0.97
 const OWN_SHOULDER: float = 0.12
 ## On all fours the shoulders are behind the eyes: there they may come out further (CrawlPose says how far).
 var own_shoulder: float = OWN_SHOULDER
+## An arm that goes across the own view (a scene's hold): no further than this, whatever else is allowed (INF: no such arm).
+var shoulder_cap: float = INF
 
 ## The bones of each arm as they are now: the upper arm, the forearm to the palm, the forearm to the wrist.
 var _upper: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
@@ -108,7 +110,7 @@ func _reach_out(skeleton: Skeleton3D, side: int, goal: Vector3, most: float) -> 
 	var missing: float = clampf(goal.distance_to(shoulder) - rig.arm_length(side) * STRAIGHT_ARM, 0.0, most)
 	if missing <= 0.0:
 		return
-	var shift: float = minf(missing, own_shoulder + hands.behind) if hands != null and hands.is_own and rig.has_hands() else missing
+	var shift: float = minf(missing, minf(own_shoulder + hands.behind, shoulder_cap)) if hands != null and hands.is_own and rig.has_hands() else missing
 	var longer: float = (missing - shift) / 2.0
 	if longer > 0.0:
 		for part: Array in [[rig.forearm[side], _upper], [rig.hand[side], _wrist]]:

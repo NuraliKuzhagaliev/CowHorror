@@ -42,6 +42,9 @@ const TREMBLE_EVERY: float = 0.1
 @export var player: Player
 
 var focus: Interactable
+## Something near that needs no aiming: a friend who hangs over the edge (BridgeHand). It goes before what the eyes meet, and
+## a scene that holds the feet leaves the hand for it.
+var called_to: Interactable
 
 var _prompt_key: String = ""
 var _holding: Interactable
@@ -80,7 +83,7 @@ func _input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	var blocked: bool = (
-		player.is_climbing or player.input_locked or player.feet_locked or player.keys_go_elsewhere() or player.is_dead or player.hiding.is_in_spot() or player.down_left > 0.0
+		player.is_climbing or player.input_locked or (player.feet_locked and called_to == null) or player.keys_go_elsewhere() or player.is_dead or player.hiding.is_in_spot() or player.down_left > 0.0
 		or NotebookPanel.blocks_interaction() or (player.inspect != null and player.inspect.blocks_interaction())
 	)
 	var found: Interactable = null if blocked else _find_interactable()
@@ -475,6 +478,8 @@ static func _make_glow() -> StandardMaterial3D:
 
 
 func _find_interactable() -> Interactable:
+	if is_instance_valid(called_to):
+		return called_to
 	var body: Node = get_collider() as Node
 	if body == null:
 		return null

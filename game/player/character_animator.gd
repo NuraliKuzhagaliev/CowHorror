@@ -40,6 +40,8 @@ const OWN_CROUCHED_OFFSET: Vector3 = Vector3(0.0, -0.18, 0.40)
 const OFFSET_SPEED: float = 2.0
 ## On all fours the eyes are where the face is, a little over the hands.
 const OWN_CRAWLING_OFFSET: Vector3 = Vector3(0.0, 0.0, 0.28)
+## With a hand out over an edge the shoulder stays this much further behind the eyes, or they would look into the sleeve.
+const OWN_HOLDS_OUT: float = 0.2
 const OWN_FALLEN_OFFSET: Vector3 = Vector3(0.0, 0.0, 0.78)
 ## In a hiding place the own body sits a little behind the eyes.
 const OWN_HIDING_OFFSET: Dictionary[HideSpot.Pose, Vector3] = {
@@ -233,6 +235,8 @@ var _drawn: Vector3 = Vector3.INF
 var _drawn_for: int = 0
 const LOOK_AGAIN: int = 12
 const NOTHING_BORNE: Array[Vector3] = []
+var _held_out: Array[HandHold] = []
+var _held_out_for: float = 0.0
 var _place: Place = Place.FEET
 ## A bike is walked by its handlebar.
 var _walked_one: bool = false
@@ -532,6 +536,12 @@ func bear(under: Array[Vector3]) -> void:
 	_borne_for = OFFER_LASTS
 
 
+## Every peer, each frame it lasts: a scene has these hands on something out there (a wrist, a friend's jacket).
+func hold_out(hands: Array[HandHold]) -> void:
+	_held_out = hands
+	_held_out_for = OFFER_LASTS
+
+
 ## Every peer, as long as it goes on: somebody shakes this sleeping body.
 func rock(on: bool) -> void:
 	_rocked_for = ROCK_LASTS if on else 0.0
@@ -643,6 +653,7 @@ func update(
 			offset.z += LOOK_DOWN_EXTRA * clampf(-look_pitch / LOOK_DOWN_FULL, 0.0, 1.0)
 		if maxf(clock.crawl, clock.flat) > 0.0:
 			offset = offset.lerp(OWN_CRAWLING_OFFSET.lerp(OWN_FALLEN_OFFSET, clock.flat), maxf(clock.crawl, clock.flat))
+			offset.z += OWN_HOLDS_OUT * _driver.hands_out
 		if pushed != null:
 			offset = OWN_PUSHING_OFFSET
 		if _is_riding():
@@ -1015,7 +1026,7 @@ func _draw_as_own() -> void:
 	var leaf: float = camera_leaf * minf(camera_lift, 1.0)
 	camera_angle = PhonePose.angle_at(leaf, _view_angle(), CamcorderPose.leaf_angle(height)) if leaf > 0.0 else 0.0
 	# At its real depth while it goes out there, and under what is looked over, which is drawn at its own.
-	var near: float = lerpf(HeldLook.near_for(_hands.item), 1.0, maxf(_driver.hand_weight(), _hands.study_share()))
+	var near: float = lerpf(HeldLook.near_for(_hands.item), 1.0, maxf(maxf(_driver.hand_weight(), _driver.hands_out), _hands.study_share()))
 	_drawn_for += 1
 	if _drawn.is_equal_approx(Vector3(phone_angle, near, camera_angle)) and _drawn_for < LOOK_AGAIN:
 		return
@@ -1177,6 +1188,10 @@ func _update_interaction(
 	_context.throw_ready = throw_ready and not seated and not hiding
 	_borne_for -= delta
 	_context.borne = _borne if _borne_for > 0.0 else NOTHING_BORNE
+	_held_out_for -= delta
+	if _held_out_for <= 0.0 and not _held_out.is_empty():
+		_held_out = []
+	_context.hands_out = _held_out
 	_context.body_yaw = look_yaw - twist
 	_context.twist = twist
 	_context.bent = GAZE_LEAN * smoothstep(0.0, 1.0, _gaze_share)
