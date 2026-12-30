@@ -163,7 +163,7 @@ func _show() -> void:
 	_pressed = false
 	_clock = 0.0
 	_open = true
-	_view.visible = true
+	HudCurtain.put(_view, true)
 	_glass.visible = false
 
 
@@ -203,7 +203,7 @@ func close() -> void:
 	if not _open:
 		return
 	_open = false
-	_view.visible = false
+	HudCurtain.put(_view, false)
 	_whistle.stop()
 	_sound.stop()
 	if _circle != null:

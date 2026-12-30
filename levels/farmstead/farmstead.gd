@@ -219,6 +219,8 @@ func _ready() -> void:
 	GroundSpots.create(self)
 	AirDust.create(self)
 	DreadDirector.create(self, story)
+	# It has no card yet: it counts the catches and the hunts of the evening.
+	ScareDirector.create(self, story)
 	add_child(RoomReverb.new())
 	MapBounds.add_to(self, preload("res://levels/farmstead/bounds.tres"))
 	papers = Papers.create(self, farm)

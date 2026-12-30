@@ -127,6 +127,11 @@ class Glb:
                 for key in part["attributes"]:
                     part["attributes"][key] = keep(part["attributes"][key])
                     targets[part["attributes"][key]] = 34962
+                # Blend shapes (the screaming heads of tools/scares).
+                for shape in part.get("targets", []):
+                    for key in shape:
+                        shape[key] = keep(shape[key])
+                        targets[shape[key]] = 34962
                 part["indices"] = keep(part["indices"])
                 targets[part["indices"]] = 34963
         for skin in j["skins"]:

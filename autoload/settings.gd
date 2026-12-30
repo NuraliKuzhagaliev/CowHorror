@@ -10,6 +10,9 @@ enum MicDetection { OFF, REDUCED, FULL }
 enum Quality { VERY_LOW, LOW, MEDIUM, HIGH }
 ## How the world's small picture fills the window: hard pixels (the default), or smooth by FSR 2 (WorldPicture).
 enum Picture { PIXELS, SMOOTH }
+## How hard the scares hit: as they were made, or with a smaller face, further off and quieter. The way through the game is
+## the same (docs/SCARES.md).
+enum Scares { FULL, SOFT }
 
 ## Emitted after apply(), so screens can follow the quality preset.
 signal applied
@@ -49,6 +52,8 @@ var phone_control: String = PHONE_ARROWS
 var head_bob: bool = true
 ## 1.0 = on, 0.5 = reduced, 0.0 = off.
 var camera_shake: float = 1.0
+## A Scares value kept as a number.
+var scares: int = Scares.FULL
 ## Subtitles for everything characters say.
 var subtitles: bool = true
 ## Hint ladder (docs/GDD.md section 12): the team is nudged when stuck.
@@ -97,7 +102,7 @@ var _keys: PackedStringArray = [
 	"subtitles", "hints", "voice_mode", "voice_gate", "mic_detection", "volume_master", "volume_sfx",
 	"volume_voice", "volume_music", "psx_effect", "psx_dither", "psx_vignette", "quality", "subtitle_size",
 	"volume_ambience", "brightness", "brightness_seen", "phone_control", "frame_limit", "vsync", "show_fps",
-	"picture",
+	"picture", "scares",
 ]
 
 
@@ -191,6 +196,8 @@ func load_from_disk() -> void:
 		quality = migrate_quality(quality, config.get_value(SECTION, VERSION_KEY, 1))
 	if picture != Picture.SMOOTH:
 		picture = Picture.PIXELS
+	if scares != Scares.SOFT:
+		scares = Scares.FULL
 	if not FramePace.is_choice(frame_limit):
 		frame_limit = 60
 	subtitle_size = clampf(subtitle_size if is_finite(subtitle_size) else 1.0, 0.8, 1.8)
@@ -256,6 +263,8 @@ func apply() -> void:
 	AudioMix.set_volume(BUS_VOICE, volume_voice)
 	AudioMix.set_volume(BUS_MUSIC, volume_music)
 	AudioMix.set_volume(BUS_AMBIENCE, volume_ambience)
+	AudioMix.set_volume(AudioMix.HUM, 1.0)
+	AudioMix.set_volume(AudioMix.SCARE, volume_sfx)
 	var psx: Dictionary[StringName, Variant] = PsxMaterial.globals_for(psx_effect)
 	if is_smooth():
 		psx.merge(PsxMaterial.UNSNAPPED, true)
@@ -289,6 +298,11 @@ func apply_clean_preset() -> void:
 ## What the chosen level says about one thing (GraphicsLevels).
 func _level(what: StringName) -> Variant:
 	return GraphicsLevels.value(quality, what)
+
+
+## Whether the scares are to be soft on this machine.
+func soft_scares() -> bool:
+	return scares == Scares.SOFT
 
 
 ## How many screen pixels make one picture pixel: the low levels draw fewer.

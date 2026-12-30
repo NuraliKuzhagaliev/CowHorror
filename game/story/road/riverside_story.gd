@@ -397,7 +397,7 @@ func open_shop(goods: AzsShop, entrance: Door) -> void:
 	wc.is_locked = true
 	wc.locked_message = "MSG_LOCKED_INSIDE"
 	shop_door.locked_message = "MSG_LOCKED_HELD"
-	scare = CashierScare.create(_level, _level.get_node(^"RiversideFar") as Node3D, cashier, narrator, shop_door, wc)
+	scare = CashierScare.create(_level, _level.get_node(^"RiversideFar") as Node3D, cashier, narrator, shop_door, wc, friend)
 	scare.blocked.connect(func() -> void: talk.play(ChapterOneTalks.HEY, cashier.figure.global_position))
 	scare.revealed.connect(_on_cashier_revealed)
 	scare.at_counter.connect(_on_cashier_at_counter)
@@ -476,6 +476,7 @@ func tick(delta: float) -> void:
 				if gate.work(friend, delta):
 					_cross()
 				return
+			scare.watch_them_leave(team)
 			_ride_on(team, delta)
 			_come_to_the_gate(team, delta)
 		Phase.CROSSING:
@@ -495,6 +496,11 @@ func tick(delta: float) -> void:
 				phase_time = -INF
 				_keep_the_tape(team)
 				_level.call(&"cut_to_steppe")
+
+
+## What ScareDirector asks: nothing of the deck comes while somebody speaks or the story has its own at hand.
+func scares_wait() -> bool:
+	return not talk.is_over() or phase not in [Phase.RIDE, Phase.FAR_RIDE, Phase.SHOPPING, Phase.TO_BRIDGE, Phase.TO_SKIP]
 
 
 ## What DreadDirector asks: the cow is never shown on these maps, nothing is scripted silent, no corn grows near yet.
@@ -1138,14 +1144,15 @@ func _shopping(team: Array[Player], delta: float) -> void:
 	if phase_time >= _nag_at and _shop_step > 0 and talk.is_over():
 		_nag_at = phase_time + SHOP_NAG_EVERY
 		narrator.say(SPEAKER, "FR_JUST_GO" if is_taken else "FR_TAPE_HINT")
-	if _shop_step >= 2 and is_taken and team.any(_leaves_with_tape):
+	var leaving: Array[Player] = team.filter(_leaves_with_tape)
+	if _shop_step >= 2 and is_taken and not leaving.is_empty():
 		var out: Vector3 = RiversideKit.to_world(WAY_TO_WAIT[0])
 		if friend.global_position.distance_to(out) >= WC_CLEAR:
 			_enter(Phase.CAUGHT)
 			talk.stop()
 			narrator.cut_speech()
-			shop.look_away(CashierScare.run_seconds() + 0.5)
-			scare.catch_them(team.filter(shop.owes))
+			shop.look_away(CashierScare.longest() + 0.5)
+			scare.catch_them(team.filter(shop.owes), leaving[0])
 
 
 func _next_shop_step() -> void:
@@ -1154,13 +1161,13 @@ func _next_shop_step() -> void:
 
 
 func _leaves_with_tape(player: Player) -> bool:
-	var door: Vector3 = RiversideKit.to_world(CashierScare.RUN[4])
+	var door: Vector3 = RiversideKit.to_world(CashierScare.DOOR_AT)
 	return (shop.is_inside(player.global_position)
 		and Vector2(player.global_position.x - door.x, player.global_position.z - door.z).length() <= CATCH_NEAR
 		and ItemCatalog.carried(player, ItemCatalog.TAPE) != null)
 
 
-## His own look is back: Arman finds words, and the cashier wants to see everything on the counter.
+## He has asked where they think they are going: Arman finds words, and the cashier wants to see everything on the counter.
 func _on_cashier_revealed() -> void:
 	_enter(Phase.TALK)
 	talk.add(ChapterOneTalks.SORRY)

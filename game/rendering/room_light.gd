@@ -47,6 +47,7 @@ class Room:
 	var box: AABB
 	var yaw: float
 	var share: float
+	var full_share: float
 	var dust: float
 	var cold: bool
 
@@ -54,6 +55,7 @@ class Room:
 		called = name_of
 		box = box_of
 		share = share_of
+		full_share = share_of
 		dust = dust_of
 		cold = is_cold
 		yaw = yaw_of
@@ -150,6 +152,17 @@ func room_at(point: Vector3) -> Room:
 		if room.depth(point) > 0.0:
 			return room
 	return null
+
+
+## A scene makes a room darker than the night leaves it: only this part of its share comes in (1: all of it again).
+func darken(point: Vector3, part: float) -> void:
+	var room: Room = room_at(point)
+	if room == null:
+		return
+	for one: Room in rooms:
+		if one.called == room.called:
+			one.share = one.full_share * part
+	Settings.set_shader(TABLE, ImageTexture.create_from_image(table(rooms)))
 
 
 ## The share of the light of the open air on a face here, as the shader reckons it.

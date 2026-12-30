@@ -768,6 +768,11 @@ func net_cuts() -> void:
 	await _core().cuts()
 
 
+## Two copies: the cashier behind the guest's back.
+func net_cashier() -> void:
+	await _core().cashier()
+
+
 ## Two copies: the second one comes into the running game (chapter 1), drops out and comes back.
 func net_late() -> void:
 	await _core().late(1)

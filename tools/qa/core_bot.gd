@@ -67,6 +67,57 @@ func cuts() -> void:
 		await bot.wait(1.0)
 
 
+## S1 with the guest as the one it is about: they carry the tape to the door, look into the glass and turn round. Each side says what it
+## shows and when; the guest's own machine must have the face before the host does.
+func cashier() -> void:
+	await _riverside()
+	await bot.wait(5.0)
+	var story: RiversideStory = bot.story() as RiversideStory
+	var is_guest: bool = bot.role == "join"
+	bot.teleport(RiversideKit.to_world(Vector3(1577.4 if is_guest else 1577.8, 9.3, -102.8 if is_guest else -103.6)))
+	story.intro.end()
+	bot.level().call(&"set_night", true)
+	bot.level().call(&"cover", false, 0.0)
+	if not is_guest:
+		story.friend.dismount(Transform3D(Basis.IDENTITY, RiversideKit.to_world(Vector3(1565.5, 9.2, -97.3))))
+		story.friend.place(RiversideKit.to_world(Vector3(1578.6, 9.2, -104.2)), 0.0)
+		story._shop_step = 3
+		story._enter(RiversideStory.Phase.SHOPPING)
+		await bot.wait(1.0)
+		for player: Player in _players():
+			if not player.is_multiplayer_authority():
+				story.shop.take(player, ShopGoods.Good.TAPE)
+	await bot.wait(3.0)
+	if is_guest:
+		bot.teleport(RiversideKit.to_world(Vector3(1576.75, 9.3, -99.25)))
+	var states: Dictionary[int, float] = {}
+	var clock: float = 0.0
+	var shown: float = 0.0
+	while clock < 36.0 and not states.has(CashierScare.State.AT_COUNTER):
+		await bot.get_tree().process_frame
+		clock += bot.get_process_delta_time()
+		var scare: CashierScare = story.scare
+		if not states.has(scare.state):
+			states[scare.state] = clock
+			bot.log_("CASHIER %s at %d ms, lamps %s, mouth %.1f, mine %s, heard %s" % [
+				CashierScare.State.find_key(scare.state), Time.get_ticks_msec(), scare.power.is_on, scare._cashier.face.open, scare.is_mine(), story.narrator.heard.back()])
+			shown = 0.0
+		shown += bot.get_process_delta_time()
+		if shown > 0.3 and shown < 0.32 + bot.get_process_delta_time():
+			bot.shot("cashier_%s" % str(CashierScare.State.find_key(scare.state)).to_lower())
+			shown = 1000.0
+		var look: Vector3 = RiversideKit.to_world(CashierScare.DOOR_AT) + Vector3.UP * 1.5
+		if is_guest and scare.state == CashierScare.State.BEHIND and scare.clock > 0.8 or scare.state >= CashierScare.State.STANDING:
+			look = scare._cashier.figure.global_position + Vector3.UP * 1.6
+		if scare.state != CashierScare.State.HIT:
+			bot.look_at_point(look)
+	for state: CashierScare.State in [CashierScare.State.BEHIND, CashierScare.State.HIT, CashierScare.State.STANDING, CashierScare.State.COUNTING, CashierScare.State.AT_COUNTER]:
+		_check("cashier: %s was shown" % CashierScare.State.find_key(state), states.has(state))
+	_check("cashier: he speaks", story.narrator.heard.has("S4_HEY") or is_guest, str(story.narrator.heard))
+	_check("cashier: free to walk", not bot.player().feet_locked)
+	await bot.wait(2.0)
+
+
 # ---- coming into the running game ------------------------------------------------------------------------------------
 
 const TOGETHER: float = 20.0

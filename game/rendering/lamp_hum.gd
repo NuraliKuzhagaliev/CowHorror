@@ -29,7 +29,7 @@ func _ready() -> void:
 	for index: int in VOICES:
 		var voice: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
 		voice.stream = AiSfx.loop(LOOP)
-		voice.bus = Settings.BUS_SFX
+		voice.bus = AudioMix.HUM
 		voice.unit_size = UNIT
 		voice.max_distance = REACH + 6.0
 		voice.volume_db = SILENT_DB

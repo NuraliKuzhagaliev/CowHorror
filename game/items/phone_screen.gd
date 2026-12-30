@@ -100,11 +100,12 @@ func _build() -> void:
 
 
 func _on_shone(kind: PocketLight.Kind) -> void:
-	visible = kind == PocketLight.Kind.PHONE
+	var is_out: bool = kind == PocketLight.Kind.PHONE
+	HudCurtain.put(self, is_out)
 	ui.is_lamp_on = _light.is_lamp_on
-	ui.visible = visible
-	_live.render_target_update_mode = SubViewport.UPDATE_ALWAYS if visible else SubViewport.UPDATE_DISABLED
-	if visible:
+	ui.visible = is_out
+	_live.render_target_update_mode = SubViewport.UPDATE_ALWAYS if is_out else SubViewport.UPDATE_DISABLED
+	if is_out:
 		ui.memory = PhoneMemory.of(_light.player.character)
 		_look_for_a_network()
 	else:

@@ -1,8 +1,9 @@
 class_name HudCurtain
 extends RefCounted
 ## Hides the screens of group `CutscenePlayer.HUD_GROUP` while somebody wants the picture alone. Several scenes may
-## want it at once (a kill scene runs into the scene of the death): each screen comes back as it was when the last of
-## them lets go, whatever the order.
+## want it at once (a kill scene runs into the scene of the death): each screen comes back when the last of them lets go,
+## whatever the order. A screen that opens or shuts by itself says so through `put`: taken out behind the curtain, the phone
+## is there when it rises, and one that was put away meanwhile is not.
 
 class Hidden:
 	var was_visible: bool = true
@@ -26,6 +27,15 @@ static func lower(holder: Node) -> void:
 		if not _hidden[id].holders.has(holder.get_instance_id()):
 			_hidden[id].holders.append(holder.get_instance_id())
 		item.set(&"visible", false)
+
+
+## A screen of the group opens or shuts: at once, or when the curtain rises.
+static func put(item: Node, shown: bool) -> void:
+	var entry: Hidden = _hidden.get(item.get_instance_id())
+	if entry == null:
+		item.set(&"visible", shown)
+	else:
+		entry.was_visible = shown
 
 
 static func raise(holder: Node) -> void:

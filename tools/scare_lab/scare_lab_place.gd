@@ -1,0 +1,28 @@
+class_name ScareLabPlace
+extends RefCounted
+## Where and how the bench starts one scare. A new scare: a class with a `run`, and its id in ALL.
+
+const ALL: Dictionary[String, String] = {
+	"s1": "res://tools/scare_lab/lab_s1.gd",
+	"s1_after": "res://tools/scare_lab/lab_s1_after.gd",
+	"monitor": "res://tools/scare_lab/lab_monitor.gd",
+	"shop": "res://tools/scare_lab/lab_shop.gd",
+}
+
+var lab: Node
+
+
+static func names() -> Array:
+	return ALL.keys()
+
+
+static func of(id: String, bench: Node) -> ScareLabPlace:
+	if not ALL.has(id):
+		return null
+	var made: ScareLabPlace = (load(ALL[id]) as GDScript).new() as ScareLabPlace
+	made.lab = bench
+	return made
+
+
+func run() -> void:
+	pass
