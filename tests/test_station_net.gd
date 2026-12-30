@@ -100,3 +100,37 @@ func test_the_limit_reaches_the_rider_and_lapses() -> void:
 	assert_almost_eq(theirs._held_top(0.0, 1.0, null, 0.01), 1.5, 0.001)
 	assert_eq(ours._held_top(0.0, 1.0, null, 0.01), INF, "only on the rider's machine")
 	assert_eq(theirs._held_top(0.0, 1.0, null, Vehicle.HELD_SECONDS), INF, "not said again, it is over")
+
+
+## A guest lays hands on the fence: the host lets it be moved, counts their work, and it stands open on both machines.
+func test_a_guest_moves_the_fence_and_both_see_it_open() -> void:
+	_place(_host)
+	await _join_client()
+	var peer: int = _client_api.get_unique_id()
+	var theirs: BridgeGate = _client.get_node(^"BridgeGate") as BridgeGate
+	var ours: BridgeGate = _host.get_node(^"BridgeGate") as BridgeGate
+	var hands: Array[Player] = []
+	for side: SubViewport in [_host, _client]:
+		var guest: Player = (load("res://game/player/player.tscn") as PackedScene).instantiate() as Player
+		guest.name = str(peer)
+		guest.position = ours.point.global_position + ours.point.global_basis.z * 0.9 + Vector3.DOWN * 0.8
+		side.add_child(guest)
+		guest.set_physics_process(false)
+		hands.append(guest)
+	var interactor: Interactor = hands[1].get_node(^"%Interactor") as Interactor
+	interactor.set_physics_process(false)
+	# Two machines have the same path for it, these two branches of one tree do not: the host's is asked for.
+	var wanted: NodePath = ours.point.interactable().get_path()
+	interactor._request_hold.rpc_id(1, wanted, true)
+	await wait_seconds(0.5)
+	assert_true(ours.point.interactable().holders().is_empty(), "not before he lets them")
+	ours.let_them(true)
+	await wait_seconds(0.3)
+	assert_true(theirs.may_be_moved(), "the guest is told")
+	interactor._request_hold.rpc_id(1, wanted, true)
+	await wait_seconds(1.0)
+	assert_false(ours.is_left_alone(0.1), "somebody has a hand on it: he does not do it for them")
+	assert_gt(theirs.point.interactable().progress, 0.1, "and sees it go")
+	await wait_seconds(BridgeGate.HEAVE_SECONDS)
+	assert_true(ours.is_open)
+	assert_true(theirs.is_open)
