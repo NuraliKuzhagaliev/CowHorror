@@ -312,3 +312,30 @@ func test_he_has_shown_them_the_sign_before() -> void:
 	gut.p("the sign at %.0f of %.0f m, he may come from %.0f m" % [sign_at, end, end * MugGame.PLACES.min()])
 	assert_gt(end * MugGame.PLACES.min(), sign_at - RiversideStory.SIGN_FROM + 8.0, "his word about it is begun")
 	assert_lt(end * MugGame.PLACES.max() + 30.0, end - RiversideStory.AT_THE_END + 8.0, "and there is road left for it")
+
+
+func test_what_he_bursts_in_on_goes_on_after_him() -> void:
+	var talk: Conversation = _story.talk
+	talk.play([["ARM", "S6_FILM"], ["ARM", "S6_GOT_IT"]], Vector3.ZERO)
+	talk.tick(0.1, Vector3.ZERO)
+	talk.burst_in(ChapterOneTalks.MUG_ALWAYS, Vector3.ZERO)
+	for tick: int in 30:
+		talk.tick(1.0, Vector3.ZERO)
+	assert_true(talk.is_over())
+	assert_lt(_story.narrator.heard.find("MUG_ALWAYS"), _story.narrator.heard.find("S6_GOT_IT"))
+	assert_eq(_heard("MUG_ALWAYS"), 1)
+
+
+func test_whoever_has_it_sees_it_in_the_corner_of_any_picture() -> void:
+	var view: SubViewport = SubViewport.new()
+	add_child_autofree(view)
+	var badge: MugBadge = MugBadge.new()
+	view.add_child(badge)
+	for size: Vector2i in [Vector2i(640, 360), Vector2i(426, 240), Vector2i(960, 540)]:
+		view.size = size
+		badge.show_it(true, 0.0, 1.0)
+		assert_true(badge.visible)
+		var low: Vector2 = badge.get_child(0).get(&"transform") * (Vector2(0.0, MugBadge.STRING) + MugBadge.BODY)
+		assert_true(Rect2(Vector2.ZERO, size).has_point(low), "%s in %s" % [low, size])
+	badge.show_it(false, 0.0, 1.0)
+	assert_false(badge.visible)

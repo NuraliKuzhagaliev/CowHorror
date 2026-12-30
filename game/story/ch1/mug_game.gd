@@ -56,6 +56,8 @@ const START_FOR: float = 2.4
 const TRICK_AFTER: float = 5.5
 const TRICK_WAITS: float = 2.2
 const TRICK_BEHIND: float = 3.6
+## In the last of it he hunts nobody: hung on them now he would have to take it back at once (metres).
+const LAST_HUNT: float = 16.0
 ## The one calm stretch of it lasts as long as they talk, at the most this long (seconds).
 const BREATH_AT_MOST: float = 15.0
 ## Somebody this far behind him has to come first (metres): no tag without them.
@@ -483,7 +485,11 @@ func play_by_the_river(team: Array[Player], way: PackedVector3Array, cut_at: flo
 	if _tag.speed <= 0.0:
 		_tag.reset(_friend.speed)
 	_mood_for += delta
-	var plays: bool = _with_it(riders, way, is_over, delta) if holder != ARMAN else _without_it(riders, way, delta)
+	var plays: bool = false
+	if holder != ARMAN:
+		plays = _with_it(riders, way, is_over, delta)
+	elif _friend.distance < cut_at - TAG_ENDS_BEFORE - LAST_HUNT:
+		plays = _without_it(riders, way, delta)
 	if plays:
 		_drive()
 	else:
