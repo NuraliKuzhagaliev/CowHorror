@@ -11,9 +11,11 @@ Works on the .glb itself, so the body, its clips and its other bones stay exactl
   * the forearm is joined to it (`join_forearm`): its end is brought round the wrist (a cuff closes on it), hand and forearm
     share the weights of the joint by the same rule, and a bone `forearm_twist.L/R` rolls the forearm's lower end.
 The old `fingers`, `thumb` and `hand_item` bones stay: the clips move them and the game reads them. UVs, materials and
-textures of the body are never changed; only the hand's own small texture is painted.
+textures of the body are never changed; only the hand's own small texture is painted. On a bare arm its first rows are the
+colours the clean picture of the body has round the wrist (WORN); tools/heroes/make_hero_looks.py does the same for the dirty
+hand, so run it with `hands` after this.
 Run it on the models of commit 1649f27b (`git show 1649f27b:assets/models/characters/...`). On its own output it replaces the
-hands and leaves the forearms as they are; only the skater must always come from the older file (`take_shadow_strip`).
+hands and leaves the forearms as they are.
 
 The hand is bound straight and rests slightly bent (REST): the game's HandRig has the same numbers.
 """
@@ -57,15 +59,23 @@ AROUND_PALM, AROUND_DIGIT = 10, 6
 # bare forearm ends and the hand goes on (along f); how far up a sleeve the wrist begins; the cuff's half width.
 BARE = {"timur_skater.glb": "R", "char_p2.glb": "LR", "char_p3.glb": "L"}
 WRIST = (0.0250, 0.0200)
+BARE_WRIST = (0.0228, 0.0190)
 SEAM = -0.002
 IN_SLEEVE = -0.045
 CUFF = 0.0300
 # The hand takes over from the forearm between these two (along f), a cuff only by this share of it.
 JOINT = (-0.032, 0.028)
+# From here to the hand every place of a bare arm has one normal.
+WELDED = -0.075
 CUFF_SHARE = 0.35
-# A face of a scanned bare arm darker than this share of its skin is not skin.
-SCANNED = "timur_skater.glb"
-STRIP_SHADE = 0.80
+# The pictures the heroes with a bare arm wear, by a part of the material's name: clean, dirty (HeroLook.PICTURES).
+MODELS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "models", "characters")
+WORN = {
+    "timur_skater.glb": {"Front": ("timur_skater/tex_timur_clean_front.png", "timur_skater/timur_skater_Character.png"),
+                         "Back": ("timur_skater/tex_timur_clean_back.png", "timur_skater/timur_skater_Back.png")},
+    "char_p2.glb": {"body": ("p2/tex_p2_clean.png", "p2/char_p2_tex_p2_body.png")},
+    "char_p3.glb": {"body": ("p3/tex_p3_clean.png", "p3/char_p3_tex_p3_body.png")},
+}
 
 
 # ------------------------------------------------------------------ glb in and out
@@ -223,6 +233,17 @@ class Builder:
         for i in range(len(low) - 1):
             self.faces += [(low[i], low[i + 1], high[i + 1]), (low[i], high[i + 1], high[i])]
 
+    def lace(self, low, low_at, high, high_at):
+        """As `bridge`, between strips of different lengths: always on by the nearer of the two next points."""
+        i, k = 0, 0
+        while i < len(low) - 1 or k < len(high) - 1:
+            if k == len(high) - 1 or i < len(low) - 1 and low_at[i + 1] <= high_at[k + 1]:
+                self.faces.append((low[i], low[i + 1], high[k]))
+                i += 1
+            else:
+                self.faces.append((low[i], high[k + 1], high[k]))
+                k += 1
+
     def cap(self, ring, centre, uv, weights):
         tip = self.ring([centre], [uv], weights)[0]
         for i in range(len(ring) - 1):
@@ -254,8 +275,9 @@ def joint_weights(along):
     return {name: w for name, w in (("hand", hand), ("forearm_twist", 1.0 - hand)) if w > 0.001}
 
 
-def hand_mesh(start):
-    """`start`: the rings of points (hand frame) the skin begins with, from the arm to the palm."""
+def hand_mesh(start, loop):
+    """`start`: the rings of points (hand frame) the skin begins with, from the arm to the palm; `loop`: the end of a bare arm,
+    that it goes on from."""
     b = Builder()
     angles = around(AROUND_PALM)
     rings = []
@@ -272,6 +294,11 @@ def hand_mesh(start):
             hollow = 0.0022 if c > 0.5 and abs(s) < 0.6 and 0.03 < along < 0.08 else 0.0
             points.append((cu + half_u * s * k, along, cn + half_n * c * k - hollow))
         rings.append(b.ring(points, [tile_uv(PALM_TILE, i / AROUND_PALM, (along + 0.015) / 0.111) for i in range(AROUND_PALM + 1)], joint_weights(along)))
+    if loop:
+        turns = [math.atan2(p[0], -p[2]) / (2 * math.pi) for p in loop]
+        turns = [t + 1.0 if t < turns[0] else t for t in turns] + [turns[0] + 1.0]
+        ring = b.ring(loop + loop[:1], [tile_uv(PALM_TILE, t, (SEAM + 0.015) / 0.111) for t in turns], joint_weights(SEAM))
+        b.lace(ring, turns, rings[0], [i / AROUND_PALM for i in range(AROUND_PALM + 1)])
     for low, high in zip(rings, rings[1:]):
         b.bridge(low, high)
     b.cap(rings[-1], (PALM[-1][1], PALM[-1][0] + 0.002, PALM[-1][4]), tile_uv(PALM_TILE, 0.25, 1.0), {"hand": 1.0})
@@ -304,9 +331,15 @@ def hand_mesh(start):
 
 
 # ------------------------------------------------------------------ the painted skin
-def paint(tone, arm=None, grain=1):
+def wrist_share():
+    """How much each row of the hand's picture is the forearm's: all of it at the seam (row 7), none from the heel of the palm on."""
+    x = np.clip((np.arange(TEXTURE) - 9) / 27.0, 0.0, 1.0)
+    return 1.0 - x * x * (3 - 2 * x)
+
+
+def paint(tone, arm=None):
     """A 128 x 128 skin: the palm's wrap on top (the middle column is the palm's centre), the five digits below. Towards the
-    wrist it goes over into `arm`, colours picked from the skin of the bare forearm, in blocks as big as that one's."""
+    wrist it goes over into `arm`, the colours round a bare forearm's end, one for each column (`wrist_columns`)."""
     rng = np.random.default_rng(7)
     shade = np.ones((TEXTURE, TEXTURE))
     red = np.zeros((TEXTURE, TEXTURE))
@@ -354,19 +387,15 @@ def paint(tone, arm=None, grain=1):
     tone = np.asarray(tone, float)
     colour = tone[None, None] * shade[..., None]
     colour *= 1 + red[..., None] * np.array([0.07, -0.10, -0.10])
-    if arm is not None and len(arm):
-        arm = np.asarray(arm, float)
-        picks = arm[rng.integers(0, len(arm), (64 // grain + 1, 128 // grain + 1))]
-        # Calmer than the arm itself: strong blocks make a bracelet of the seam.
-        picks = arm.mean(0) + (picks - arm.mean(0)) * 0.45
-        picks = picks.repeat(grain, 0).repeat(grain, 1)[:64, :128]
-        share = np.clip(1.0 - (along - 0.12) / 0.42, 0.0, 1.0)[..., None]
-        colour[:64] = colour[:64] * (1 - share) + picks * np.clip(top, 0.85, 1.05)[..., None] * share
+    if arm is not None:
+        share = wrist_share()[:64, None, None]
+        # No shade of the palm's own on the very seam: there it is the arm's colour and nothing else.
+        colour[:64] = colour[:64] * (1 - share) + arm[None] * (1 + rng.normal(0, 0.012, (64, 128)))[..., None] * share
     light = tone + (np.array([232, 205, 190]) - tone) * 0.28
     colour[nail] = light[None] * shade[nail][:, None]
     image = Image.fromarray(np.clip(colour, 0, 255).astype(np.uint8), "RGB")
     out = io.BytesIO()
-    image.quantize(40, dither=Image.Dither.NONE).convert("RGB").save(out, "PNG")
+    image.quantize(40 if arm is None else 64, dither=Image.Dither.NONE).convert("RGB").save(out, "PNG")
     return out.getvalue()
 
 
@@ -419,8 +448,8 @@ def outline(points):
     return middle, at
 
 
-def wrist_radius(a, scale=1.0):
-    return scale / math.hypot(math.sin(a) / WRIST[0], math.cos(a) / WRIST[1])
+def wrist_radius(a, scale=1.0, size=WRIST):
+    return scale / math.hypot(math.sin(a) / size[0], math.cos(a) / size[1])
 
 
 def cuff_radius(a):
@@ -467,7 +496,7 @@ def join_forearm(glb, body, names, rest, side, bare):
                 share = smooth(gather, min(far - 0.012, -0.004), f)
                 a = math.atan2(u - middle[0], -(n - middle[1]))
                 size = math.hypot(u - middle[0], n - middle[1])
-                wanted = wrist_radius(a) if bare else cuff_radius(a)
+                wanted = wrist_radius(a, 1.0, BARE_WRIST) if bare else cuff_radius(a)
                 scale = 1.0 + (min(wanted / max(edge(a), 1e-6), 1.0 if not bare else 9.0) - 1.0) * share
                 centre = middle * (1.0 - share)
                 new[i, 0] = centre[0] + math.sin(a) * size * scale
@@ -568,97 +597,127 @@ def close_cuff(glb, parts, from_hand):
         copies += [x, y, x, y]
 
 
-def seam_ring(glb, body, names, rest, side):
-    """The edge of a bare forearm's end as it is now, from the places its faces reach furthest."""
+def arm_points(glb, body, names, rest, side):
+    """For every part of the body: its points in the hand's frame, and which of them hang on this arm below the elbow."""
     to_hand = np.linalg.inv(hand_frame(rest, side))
-    ends = []
+    own = [names.index("hand.%s" % side), names.index("forearm_twist.%s" % side), forearm_bone(names, side)]
     for part in body["primitives"]:
-        points = glb.accessors[part["attributes"]["POSITION"]].astype(float)
-        joints = glb.accessors[part["attributes"]["JOINTS_0"]]
-        local = (to_hand @ np.c_[points, np.ones(len(points))].T).T[:, :3]
-        mine = np.where(joints == names.index("hand.%s" % side), glb.accessors[part["attributes"]["WEIGHTS_0"]], 0).sum(1) > 0.2
-        ends.append(local[mine & (np.abs(local[:, 1] - SEAM) < 0.002)])
-    return outline(np.concatenate(ends)[:, [0, 2]])
-
-
-def arm_colours(glb, body, names, rest, sides):
-    """The colours on the bare forearms above the wrist, and how many of the hand's texels one of theirs is wide."""
-    colours, sizes = [], []
-    rng = np.random.default_rng(3)
-    for side in sides:
-        to_hand = np.linalg.inv(hand_frame(rest, side))
-        for part in body["primitives"]:
-            material = glb.json["materials"][part["material"]]["pbrMetallicRoughness"]
-            if "baseColorTexture" not in material:
-                continue
-            image = np.asarray(Image.open(io.BytesIO(glb.images[glb.json["textures"][material["baseColorTexture"]["index"]]["source"]])).convert("RGB"))
-            attributes = part["attributes"]
-            points = glb.accessors[attributes["POSITION"]].astype(float)
-            uv = glb.accessors[attributes["TEXCOORD_0"]].astype(float)
-            local = (to_hand @ np.c_[points, np.ones(len(points))].T).T[:, :3]
-            mine = np.isin(glb.accessors[attributes["JOINTS_0"]][:, 0], [names.index("hand.%s" % side), names.index("forearm_twist.%s" % side), forearm_bone(names, side)])
-            for face in glb.accessors[part["indices"]].reshape(-1, 3):
-                if not mine[face].all() or local[face][:, 1].mean() < -0.11:
-                    continue
-                corner = points[face]
-                area = np.linalg.norm(np.cross(corner[1] - corner[0], corner[2] - corner[0])) / 2
-                flat = uv[face] * [image.shape[1], image.shape[0]]
-                texels = abs((flat[1] - flat[0])[0] * (flat[2] - flat[0])[1] - (flat[1] - flat[0])[1] * (flat[2] - flat[0])[0]) / 2
-                sizes.append((area, texels))
-                for _ in range(max(1, int(area * 4e5))):
-                    a, b = rng.random(2)
-                    if a + b > 1:
-                        a, b = 1 - a, 1 - b
-                    x, y = flat[0] + (flat[1] - flat[0]) * a + (flat[2] - flat[0]) * b
-                    colours.append(image[int(y) % image.shape[0], int(x) % image.shape[1]])
-    if not colours:
-        return None, 1
-    colours = np.array(colours)
-    # Marks and dirt are the arm's own: only the usual skin goes on over the hand.
-    light = colours @ np.array([0.3, 0.6, 0.1])
-    low, high = np.percentile(light, (15, 90))
-    area, texels = np.sum(sizes, 0)
-    grain = math.sqrt(area / max(texels, 1e-9)) / (2 * math.pi * 0.0225 / TEXTURE)
-    return colours[(light >= low) & (light <= high)], int(min(max(round(grain), 1), 4))
-
-
-def take_shadow_strip(glb, body, names, rest, side, tone):
-    """A scanned arm has no skin where its two halves meet: a dark strip of the photo's background runs down to the wrist
-    and stops there in a hard line. Those faces leave the body and are given back as (points, normals, uvs, bones, shares,
-    faces) in the hand's skin, on the rows of its texture that are painted as the forearm."""
-    to_hand = np.linalg.inv(hand_frame(rest, side))
-    arm = [names.index("hand.%s" % side), names.index("forearm_twist.%s" % side), forearm_bone(names, side)]
-    usual = float(np.dot(tone, (0.3, 0.6, 0.1)))
-    out = []
-    for part in body["primitives"]:
-        material = glb.json["materials"][part["material"]]
-        if material["name"] == "mat_hand" or "baseColorTexture" not in material["pbrMetallicRoughness"]:
-            continue
-        image = np.asarray(Image.open(io.BytesIO(glb.images[glb.json["textures"][material["pbrMetallicRoughness"]["baseColorTexture"]["index"]]["source"]])).convert("RGB"))
         attributes = part["attributes"]
-        points, uv = glb.accessors[attributes["POSITION"]].astype(float), glb.accessors[attributes["TEXCOORD_0"]].astype(float)
-        bones, shares = glb.accessors[attributes["JOINTS_0"]], glb.accessors[attributes["WEIGHTS_0"]]
-        local = (to_hand @ np.c_[points, np.ones(len(points))].T).T[:, :3]
-        mine = np.where(np.isin(bones, arm), shares, 0).sum(1) > 0.99
+        points = glb.accessors[attributes["POSITION"]].astype(float)
+        weights = np.where(np.isin(glb.accessors[attributes["JOINTS_0"]], own), glb.accessors[attributes["WEIGHTS_0"]], 0).sum(1)
+        yield part, (to_hand @ np.c_[points, np.ones(len(points))].T).T[:, :3], weights > 0.9
+
+
+def seam_loop(glb, body, names, rest, side):
+    """The very points the bare forearm ends in, in order round the arm from the one nearest to the middle of its back. The hand
+    begins with the same ones: a ring of its own, however near, would cut the corners of this one and leave a ledge."""
+    found = [local[own & (np.abs(local[:, 1] - SEAM) < 3e-4)] for _part, local, own in arm_points(glb, body, names, rest, side)]
+    loop = {}
+    for point in np.concatenate(found):
+        loop.setdefault(tuple(point.round(5)), point)
+    loop = sorted(loop.values(), key=lambda p: math.atan2(p[0], -p[2]))
+    start = min(range(len(loop)), key=lambda i: abs(math.atan2(loop[i][0], -loop[i][2])))
+    return loop[start:] + loop[:start]
+
+
+def open_end(glb, body, names, rest, side):
+    """A scanned arm is closed with a lid at its end; under the hand nobody sees it, and it would turn the light at the seam."""
+    for part, local, own in arm_points(glb, body, names, rest, side):
         faces = glb.accessors[part["indices"]].reshape(-1, 3)
-        gone = np.zeros(len(faces), bool)
-        for k, face in enumerate(faces):
-            if mine[face].all():
-                corners = uv[face]
-                spots = [corners.T @ (a, b, 1 - a - b) for a in np.arange(0.1, 0.9, 0.1) for b in np.arange(0.1, 0.95 - a, 0.1)]
-                texels = [image[int(v * image.shape[0]) % image.shape[0], int(u * image.shape[1]) % image.shape[1]] for u, v in spots]
-                # Most of the face, not some ink on it: the tattoo stays.
-                gone[k] = np.percentile(np.array(texels) @ (0.3, 0.6, 0.1), 60) < usual * STRIP_SHADE
-        if not gone.any():
-            continue
-        rows, again = np.unique(faces[gone], return_inverse=True)
-        along = np.clip(-local[rows, 1] / 0.30, 0.0, 1.0)
-        across = np.mod(np.arctan2(local[rows, 0], -local[rows, 2]), math.pi) / math.pi
-        out.append((points[rows], glb.accessors[attributes["NORMAL"]][rows], np.column_stack([(0.5 + along * 127) / TEXTURE, (0.5 + across * 6) / TEXTURE]),
-                    bones[rows], shares[rows], again.reshape(-1, 3)))
-        part["indices"] = glb.add(faces[~gone].reshape(-1, 1), "SCALAR")
-        print("  %d faces of the dark strip in %s take the hand's skin" % (gone.sum(), material["name"]))
-    return out
+        lid = (own[faces] & (np.abs(local[faces][:, :, 1] - SEAM) < 3e-4)).all(1)
+        if lid.any():
+            part["indices"] = glb.add(faces[~lid].reshape(-1, 1), "SCALAR")
+
+
+def weld_light(glb, body, names, rest, side, world, faces, smooth):
+    """One normal for one place on the bare forearm's lower end and on the hand's first ring, whichever skin it belongs to: the
+    light does not break where one goes over into the other. Changes `smooth` (the hand's normals) and the body's own."""
+    to_hand = np.linalg.inv(hand_frame(rest, side))
+    local = (to_hand @ np.c_[world, np.ones(len(world))].T).T[:, :3]
+    skins = [[None, world, faces, smooth, np.abs(local[:, 1] - SEAM) < 3e-4]]
+    for part, at, own in arm_points(glb, body, names, rest, side):
+        if own.any():
+            skins.append([part, glb.accessors[part["attributes"]["POSITION"]].astype(float), glb.accessors[part["indices"]].reshape(-1, 3).astype(int),
+                          glb.accessors[part["attributes"]["NORMAL"]].astype(float).copy(), own & (at[:, 1] > WELDED)])
+    sums = {}
+    for _part, points, tris, _normals, near in skins:
+        corner = points[tris]
+        out = np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0])
+        for face, normal in zip(tris, out):
+            for i in face:
+                if near[i]:
+                    key = tuple(points[i].round(5))
+                    sums[key] = sums.get(key, 0.0) + normal
+    for part, points, _tris, normals, near in skins:
+        for i in np.where(near)[0]:
+            total = sums.get(tuple(points[i].round(5)))
+            if total is not None and np.linalg.norm(total) > 1e-12:
+                normals[i] = unit(total)
+        if part is not None:
+            part["attributes"]["NORMAL"] = glb.add(normals.astype(np.float32), "VEC3")
+
+
+def wrist_columns(glb, body, names, rest, sides, model, is_dirty):
+    """The colours round a bare arm just above the wrist, one for each column of the hand's picture (128 x 3)."""
+    pictures = {part: np.asarray(Image.open(os.path.join(MODELS, pair[is_dirty])).convert("RGB")).astype(float) for part, pair in WORN[model].items()}
+    out = []
+    for side in sides:
+        faces, texels, images = [], [], []
+        for part, local, own in arm_points(glb, body, names, rest, side):
+            name = glb.json["materials"][part["material"]]["name"]
+            image = next((image for key, image in pictures.items() if key in name), None)
+            if image is None:
+                continue
+            uv = glb.accessors[part["attributes"]["TEXCOORD_0"]].astype(float)
+            for face in glb.accessors[part["indices"]].reshape(-1, 3):
+                if own[face].all() and local[face][:, 1].max() > -0.03:
+                    faces.append(local[face]), texels.append(uv[face]), images.append(image)
+        rows = []
+        for column in range(TEXTURE):
+            a = 2 * math.pi * column / (TEXTURE - 1)
+            way = np.array([math.sin(a), 0.0, -math.cos(a)])
+            seen = []
+            for along in np.linspace(-0.020, -0.004, 9):
+                best = (0.0, None)
+                for (p, q, o), uv, image in zip(faces, texels, images):
+                    system = np.column_stack([way, p - q, p - o])
+                    if abs(np.linalg.det(system)) < 1e-15:
+                        continue
+                    far, b, c = np.linalg.solve(system, p - np.array([0.0, along, 0.0]))
+                    if far > best[0] and b >= -1e-3 and c >= -1e-3 and b + c <= 1.001:
+                        at = uv[0] + (uv[1] - uv[0]) * b + (uv[2] - uv[0]) * c
+                        best = (far, image[int(at[1] * image.shape[0]) % image.shape[0], int(at[0] * image.shape[1]) % image.shape[1]])
+                if best[1] is not None:
+                    seen.append(best[1])
+            rows.append(np.median(seen, axis=0) if seen else np.full(3, np.nan))
+        rows = np.array(rows)
+        good = ~np.isnan(rows[:, 0])
+        rows = np.column_stack([np.interp(np.arange(TEXTURE), np.where(good)[0], rows[good, k]) for k in range(3)])
+        out.append(rows)
+    round_arm = np.mean(out, axis=0)
+    # Three texels to each side: the arm's own blocks are bigger than the hand's.
+    return np.mean([np.roll(round_arm, step, 0) for step in range(-3, 4)], axis=0)
+
+
+def read(path):
+    """A model with what the functions above ask for: the file, its body, the bones' names, their rest, their binds."""
+    glb = Glb(path)
+    j = glb.json
+    skin = j["skins"][0]
+    names = [j["nodes"][i]["name"] for i in skin["joints"]]
+    binds = glb.accessors[skin["inverseBindMatrices"]].reshape(-1, 4, 4).transpose(0, 2, 1).astype(float)
+    rest = {name: np.linalg.inv(binds[i]) for i, name in enumerate(names)}
+    body = next(m for m in j["meshes"] if not m["name"].lower().split(".")[0].endswith("head"))
+    return glb, body, names, rest, binds
+
+
+def worn_wrist(path):
+    """For make_hero_looks.py: the colours round the wrist of a finished model, clean and dirty. None: no bare arm."""
+    model = os.path.basename(path)
+    if model not in WORN:
+        return None
+    glb, body, names, rest, _binds = read(path)
+    return [wrist_columns(glb, body, names, rest, BARE[model], model, is_dirty) for is_dirty in (0, 1)]
 
 
 def add_twist_bones(glb, skin, names, index_of, rest, all_binds):
@@ -669,13 +728,9 @@ def add_twist_bones(glb, skin, names, index_of, rest, all_binds):
 
 
 def give_hands(path, out_path):
-    glb = Glb(path)
+    glb, body, names, rest, binds = read(path)
     j = glb.json
     skin = j["skins"][0]
-    names = [j["nodes"][i]["name"] for i in skin["joints"]]
-    binds = glb.accessors[skin["inverseBindMatrices"]].reshape(-1, 4, 4).transpose(0, 2, 1).astype(float)
-    rest = {name: np.linalg.inv(binds[i]) for i, name in enumerate(names)}
-    body = next(m for m in j["meshes"] if not m["name"].lower().split(".")[0].endswith("head"))
     kept = j["asset"].setdefault("extras", {}).get("hands")
     if kept is None:
         part = body["primitives"][0]
@@ -715,23 +770,18 @@ def give_hands(path, out_path):
     if not kept.get("joined"):
         for side in SIDES:
             join_forearm(glb, body, names, rest, side, side in bare)
+            if side in bare:
+                open_end(glb, body, names, rest, side)
         kept["joined"] = True
-    arm, grain = arm_colours(glb, body, names, rest, bare)
+    arm = wrist_columns(glb, body, names, rest, bare, os.path.basename(path), 0) if bare else None
     tone = kept["tone"] if arm is None else np.median(arm, axis=0).tolist()
     positions, normals, uvs, bones, shares, triangles = [], [], [], [], [], []
-    if os.path.basename(path) == SCANNED:
-        # Kept in the file as faces of the hand, so another run starts from the untouched model.
-        for side in bare:
-            for part in take_shadow_strip(glb, body, names, rest, side, tone):
-                triangles.append(part[5] + sum(len(p) for p in positions))
-                positions.append(part[0]), normals.append(part[1]), uvs.append(part[2])
-                bones += part[3].tolist()
-                shares += part[4].tolist()
     for side in SIDES:
         frame = hand_frame(rest, side)
         # Straight bones for the bind, bent ones for the rest pose.
         elbow = (np.linalg.inv(frame) @ rest[names[forearm_bone(names, side)]][:, 3])[:3]
-        b = hand_mesh(first_rings(seam_ring(glb, body, names, rest, side) if side in bare else None, elbow))
+        loop = seam_loop(glb, body, names, rest, side) if side in bare else None
+        b = hand_mesh([] if loop else first_rings(elbow), loop)
         for digit, (joints_at, bases, _radii) in digits().items():
             parent, parent_world = "hand.%s" % side, rest["hand.%s" % side]
             for i in range(3):
@@ -767,6 +817,8 @@ def give_hands(path, out_path):
         for group in keys.values():
             smooth[group] = smooth[group].sum(0)
         smooth /= np.maximum(np.linalg.norm(smooth, axis=1, keepdims=True), 1e-12)
+        if loop:
+            weld_light(glb, body, names, rest, side, world, faces, smooth)
         offset = sum(len(p) for p in positions)
         positions.append(world), normals.append(smooth), uvs.append(np.array(b.uvs)), triangles.append(faces + offset)
         for weights in b.weights:
@@ -783,7 +835,7 @@ def give_hands(path, out_path):
             "WEIGHTS_0": glb.add(np.array(shares, np.float32), "VEC4"),
         },
         "indices": glb.add(np.concatenate(triangles).reshape(-1, 1).astype(np.uint16), "SCALAR"),
-        "material": hand_material(glb, paint(tone, arm, grain)),
+        "material": hand_material(glb, paint(tone, arm)),
     })
     glb.write(out_path)
     count = sum(len(t) for t in triangles[-2:])
@@ -806,15 +858,9 @@ def hand_frame(rest, side):
     return placed(np.column_stack([np.array([0.0, 0.0, facing]), f, n]), hand[:3, 3])
 
 
-def first_rings(edge, elbow):
-    """The rings the hand's skin begins with: on a bare arm a skirt inside the forearm and its very edge, else a wrist that
-    starts up the sleeve, on the way to the elbow."""
+def first_rings(elbow):
+    """The rings the hand's skin begins with in a sleeve: a wrist that starts up in it, on the way to the elbow."""
     angles = around(AROUND_PALM)
-    if edge is not None:
-        middle, at = edge
-        def ring(along, scale):
-            return [(middle[0] + at(a) * scale * math.sin(a), along, middle[1] - at(a) * scale * math.cos(a)) for a in angles]
-        return [ring(SEAM - 0.010, 0.90), ring(SEAM, 1.004)]
     def round_wrist(along, scale):
         off = elbow * (along / elbow[1])
         return [(off[0] + wrist_radius(a, scale) * math.sin(a), along, off[2] - wrist_radius(a, scale) * math.cos(a)) for a in angles]

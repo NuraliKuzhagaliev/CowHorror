@@ -218,6 +218,66 @@ func test_the_skin_of_hand_and_forearm_moves_together() -> void:
 		_model.free()
 
 
+## A bare arm and its hand end and begin in the very same points, lit and moved alike: no ledge, no line of light, no gap.
+func test_a_bare_arm_and_its_hand_meet_in_the_same_points() -> void:
+	var bare: Dictionary[int, Array] = {0: [RigMeasure.RIGHT], 1: [RigMeasure.LEFT, RigMeasure.RIGHT], 2: [RigMeasure.LEFT]}
+	for index: int in bare:
+		_stand(MODELS[index])
+		for side: int in bare[index]:
+			var wrist: Transform3D = _pose.get_skeleton().get_bone_global_rest(_pose.rig.hand[side])
+			var hand: Dictionary[Vector3i, Array] = _skin_at(wrist, true)
+			var arm: Dictionary[Vector3i, Array] = _skin_at(wrist, false)
+			var met: int = 0
+			for place: Vector3i in arm:
+				if not hand.has(place):
+					continue
+				met += 1
+				assert_lt(rad_to_deg((arm[place][0] as Vector3).angle_to(hand[place][0])), 1.0, "lit alike")
+				assert_almost_eq(float(arm[place][1]), float(hand[place][1]), 0.01, "moved alike")
+			assert_gt(met, 6, "%s, hand %d: they share the ring of the wrist" % [MODELS[index].get_file(), side])
+			assert_eq(_strays(arm, hand, wrist, side), 0, "%s, hand %d: no point of the arm's end stands beside the hand" % [MODELS[index].get_file(), side])
+		_model.free()
+
+
+## The points near a wrist of the hand's skin or of the arm's: place (a tenth of a millimetre) -> normal, the hand bone's share.
+func _skin_at(wrist: Transform3D, of_hand: bool) -> Dictionary[Vector3i, Array]:
+	var out: Dictionary[Vector3i, Array] = {}
+	for node: Node in _model.find_children("*", "MeshInstance3D", true, false):
+		var solid: MeshInstance3D = node as MeshInstance3D
+		if HumanRig.is_head_mesh(solid.name) or solid.skin == null:
+			continue
+		for surface: int in solid.mesh.get_surface_count():
+			if (solid.mesh.surface_get_material(surface).resource_name == "mat_hand") != of_hand:
+				continue
+			var arrays: Array = solid.mesh.surface_get_arrays(surface)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+			var per: int = bones.size() / points.size()
+			for index: int in points.size():
+				if points[index].distance_to(wrist.origin) > 0.035:
+					continue
+				var share: float = 0.0
+				for slot: int in per:
+					if String(solid.skin.get_bind_name(bones[index * per + slot])).begins_with("hand."):
+						share += weights[index * per + slot]
+				out[Vector3i((points[index] * 10000.0).round())] = [(arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)[index], share]
+	return out
+
+
+## How many of the arm's points at its very end the hand does not have.
+func _strays(arm: Dictionary[Vector3i, Array], hand: Dictionary[Vector3i, Array], wrist: Transform3D, side: int) -> int:
+	var along: Vector3 = (wrist.basis * _pose.rig.finger_dir[side]).normalized()
+	var end: float = -INF
+	for place: Vector3i in arm:
+		end = maxf(end, (Vector3(place) / 10000.0 - wrist.origin).dot(along))
+	var count: int = 0
+	for place: Vector3i in arm:
+		if (Vector3(place) / 10000.0 - wrist.origin).dot(along) > end - 0.0005 and not hand.has(place):
+			count += 1
+	return count
+
+
 ## How many points near the joint are moved by the hand and the forearm's end together.
 func _shared_at(solid: MeshInstance3D, surface: int, wrist: Transform3D, rig: RigMeasure, side: int) -> int:
 	var arrays: Array = solid.mesh.surface_get_arrays(surface)

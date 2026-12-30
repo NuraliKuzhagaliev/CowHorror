@@ -191,8 +191,12 @@ Now:
 
 - **Models.** `tools/hands/build_hands.py` (moved into git from `art_source/`) joins them: the forearm ends in the wrist, or its cuff closes
   round it; hand and forearm share the joint's weights by one rule; `forearm_twist.L/R` (new bones, not in any clip) roll the
-  forearm's lower end. UVs, materials and textures of the body are unchanged; 11 dark faces under the skater's bare forearm (no skin in
-  the scan) were moved to the hand's material. The hand's small texture (`tex_hand`) goes over into the forearm's colours at the wrist.
+  forearm's lower end. UVs, materials and textures of the body are unchanged. On a bare arm (Timur right, Alina both, Danil left)
+  the hand begins with the forearm's own last points, with one normal for both skins (`seam_loop`, `weld_light`); a ring of its own,
+  sampled round that edge, cut its corners and left a ledge of 2 to 4 mm.
+- **Tone.** The first rows of the hand's picture have the colours the forearm has at the same place round the wrist: `tex_hand` those of
+  the clean body picture, the dirty hand those of the dirty one. So after a change of a body picture: `make_hero_looks.py <hero>`,
+  `build_hands.py`, import, `make_hero_looks.py hands`; the import turns mipmaps on again in `*_tex_hand.png.import` (put them off).
 - **Limits.** `WristJoint`: 65 degrees to the palm and the back, 22 to the thumb, 30 to the little finger. `InteractionPose` turns the elbow up to
   28 degrees round for a wrist that needs more; what is still too much the hand gives up, and what it holds goes with it.
   A hold before the eyes gives it up by the view alone (`WristJoint.eased`, from `HeldHands`): the first try used the living

@@ -3,7 +3,7 @@
     python tools/heroes/make_hero_looks.py [timur|alina|danil|kira|hands]        (all of them without a name)
 
 Sources, never written to: skater_Character.png and skater_Back.png (Timur's scan), pN/tex_pN_body.png, and the hand
-pictures inside the models. NumPy and ffmpeg only; the same pictures come out every time.
+pictures inside the models. NumPy and ffmpeg only (the hands also tools/hands/build_hands.py and its Pillow); the same pictures come out every time.
 The dirty pictures of Timur, Alina and Danil take the place of those the import took out of their models (without the
 `generator_parameters` in the .import file Godot leaves them alone when a model is imported again).
 A region is cleaned by taking its light and dark (the folds) apart from its colour: spots of a foreign colour are filled
@@ -99,7 +99,17 @@ def alina() -> np.ndarray:
     repaint(image, px.rect(shape, 193, 205, 256, 256), CANVAS, flat=0.4, steps=4)
     skin = px.rect(shape, 112, 205, 193, 256) & ~px.rect(shape, 167, 231, 191, 246)
     repaint(image, skin, px.hexes("b9836d cb937d"), stain=light < 0.42, smooth=(3, 0.05), flat=0.0, steps=2, dither=0.2)
+    _even_wrist(image)
     return px.reduce(image, 128)
+
+
+def _even_wrist(image: np.ndarray) -> None:
+    """The last rows of Alina's bare forearm: her mottle lay in bars across the arm there, one of them right along the wrist."""
+    rows = slice(238, 254)
+    arm = image[rows, 112:158]
+    column = np.stack([px.blur(np.repeat(arm[:, :, k].mean(0)[None], 9, 0), 2.0)[4] for k in range(3)], axis=-1)
+    share = np.clip(np.arange(16) / 6.0, 0.0, 1.0)[:, None, None]
+    arm += (column[None] - arm) * share
 
 
 def _alina_head(image: np.ndarray, light: np.ndarray) -> None:
@@ -254,9 +264,23 @@ def kira() -> np.ndarray:
 WRIST_ROWS = 10
 
 
-def dirty_hand(clean: Path, seed: int) -> np.ndarray:
+def _wrist_goes_on(image: np.ndarray, model: Path) -> bool:
+    """A clean hand's first rows have the colours of the clean forearm; on the dirty one they take those of the dirty forearm."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "hands"))
+    import build_hands
+
+    wrist = build_hands.worn_wrist(str(model))
+    if wrist is None:
+        return False
+    clean, dirty = (np.asarray(one) / 255.0 for one in wrist)
+    image *= 1.0 + (dirty / clean - 1.0)[None] * build_hands.wrist_share()[:, None, None]
+    return True
+
+
+def dirty_hand(clean: Path, model: Path, seed: int) -> np.ndarray:
     """Above the palm (its middle) and the back (its sides), below the ten halves of the fingers, their tips at the bottom."""
     image = px.load(clean)
+    is_bare = _wrist_goes_on(image, model)
     before = image.copy()
     shape = image.shape[:2]
     whole = np.ones(shape, bool)
@@ -282,7 +306,7 @@ def dirty_hand(clean: Path, seed: int) -> np.ndarray:
     scratch(image, (15, 18), (11, 26), 0.55)
     # The first rows are the wrist, painted in the colours of the forearm: earth on them would draw a line across the arm.
     wrist = np.clip((np.arange(128) - WRIST_ROWS) / 12.0, 0.0, 1.0)[:, None, None]
-    return px.reduce(before + (image - before) * wrist, 32)
+    return px.reduce(before + (image - before) * wrist, 64 if is_bare else 32)
 
 
 # ---- Timur: two painted views ------------------------------------------------------------------------------------------
@@ -370,11 +394,28 @@ def _shod(image: np.ndarray, area: Mask, sole: Mask, toe: Mask) -> None:
         repaint(image, area & part, RUBBER, smooth=(4, 0.12), flat=0.7, steps=6, dither=0.0, span=(0.15, 1.0))
 
 
+FRONT_ARM = [(238, 742), (262, 728), (292, 768), (240, 802), (168, 852), (145, 910), (120, 932), (70, 932), (75, 880), (110, 830), (155, 790), (205, 742)]
+BACK_ARM = [(655, 757), (690, 733), (708, 734), (780, 780), (815, 825), (870, 928), (830, 934), (793, 908), (770, 852), (698, 807)]
+
+
+def _tattoo(shape: tuple[int, int], light: np.ndarray) -> Mask:
+    return px.rect(shape, 214, 754, 248, 788) & (light < px.blur(light, 5.0) - 0.05)
+
+
+def _dirty_arm(image: np.ndarray, arm: Mask, ink: Mask, places: Sequence[tuple[float, float, float, float]], seed: int) -> None:
+    """The dirty set is the scan as it is, but for the bare arm: the shadow of the wall beside it runs down it as a green strip
+    and ends at the wrist in a hard line. The skin is painted as on the clean one, a little darker, with earth rubbed in."""
+    _cloth(image, arm & ~ink, ARM * 0.93, (0.12, 0.28), arm & (px.luma(image) < 0.36), flat=0.35, span=(0.35, 0.95))
+    smear(image, arm & ~ink, places, EARTH, 0.55, seed, 9.0)
+
+
 def timur_front(is_clean: bool) -> np.ndarray:
     image = px.load(SKATER / "skater_Character.png")
     shape = image.shape[:2]
     figure = _figure(image)
     if not is_clean:
+        arm = px.polygon(shape, FRONT_ARM) & figure
+        _dirty_arm(image, arm, _tattoo(shape, px.luma(image)), [(160, 828, 24, 22), (258, 752, 20, 14)], 5)
         return px.reduce(_settle(image, figure), 160)
     top, low = (330, 430), (330, 870)
     part = lambda corner, outline: px.polygon(shape, _at(corner, outline)) & figure
@@ -384,7 +425,7 @@ def timur_front(is_clean: bool) -> np.ndarray:
     tee |= part(low, "165,40 300,36 400,20 480,0 690,0 700,72 940,50 980,378 830,380 580,277 445,202 410,120 165,74")
     neck = part(top, "448,490 674,490 674,590 712,640 660,655 640,672 520,676 425,632 450,590")
     tee &= ~neck
-    arm = px.polygon(shape, [(238, 742), (262, 728), (292, 768), (240, 802), (168, 852), (145, 910), (120, 932), (70, 932), (75, 880), (110, 830), (155, 790), (205, 742)]) & figure
+    arm = px.polygon(shape, FRONT_ARM) & figure
     hand = px.polygon(shape, [(776, 878), (800, 868), (826, 866), (852, 928), (830, 934), (796, 908)]) & figure
     zips = part(top, "450,815 478,815 478,1000 505,1240 528,1340 516,1600 500,1740 470,1740 490,1500 505,1360 480,1240 455,1000")
     zips |= part(top, "665,820 692,800 692,1000 700,1300 698,1740 676,1740 676,1300 662,1000")
@@ -407,7 +448,7 @@ def timur_front(is_clean: bool) -> np.ndarray:
     _cloth(image, cuff, CUFF, None, flat=0.5)
     _cloth(image, pouch & (light < 0.6), LEATHER, (0.03, 0.2), flat=0.3)
     skin = arm | hand | part(low, "160,1228 334,1250 328,1346 166,1342")
-    ink = px.rect(shape, 214, 754, 248, 788) & (light < px.blur(light, 5.0) - 0.05)
+    ink = _tattoo(shape, light)
     _cloth(image, skin & ~ink, ARM, (0.12, 0.28), skin & (light < 0.36), flat=0.35, span=(0.5, 0.95))
     _cloth(image, part(low, "155,1342 328,1342 326,1470 156,1466"), SOCK, None, flat=0.5, detail=0.8)
     right = part(low, "160,1440 320,1440 366,1560 370,1725 342,1772 34,1770 34,1685 60,1600 92,1480")
@@ -452,6 +493,7 @@ def timur_back(is_clean: bool) -> np.ndarray:
     shape = image.shape[:2]
     figure = _figure(image)
     if not is_clean:
+        _dirty_arm(image, px.polygon(shape, BACK_ARM) & figure, np.zeros(shape, bool), [(738, 785, 26, 18), (806, 842, 18, 24)], 9)
         return px.reduce(_settle(image, figure), 160)
     top, low = (260, 430), (260, 870)
     part = lambda corner, outline: px.polygon(shape, _at(corner, outline)) & figure
@@ -459,7 +501,7 @@ def timur_back(is_clean: bool) -> np.ndarray:
     tint = image[..., 0] - image[..., 2]
     cap = part(top, "634,268 642,170 676,88 755,34 840,20 925,32 1010,98 1046,180 1046,268 1038,372 980,398 840,406 690,398 648,350")
     hair = part(top, "570,325 640,262 1046,262 1110,320 1100,405 1050,470 1020,525 978,555 952,578 726,578 700,552 645,505 585,402") & ~cap
-    arm = px.polygon(shape, [(655, 757), (690, 733), (708, 734), (780, 780), (815, 825), (870, 928), (830, 934), (793, 908), (770, 852), (698, 807)]) & figure
+    arm = px.polygon(shape, BACK_ARM) & figure
     hand = px.polygon(shape, [(103, 862), (152, 882), (157, 905), (120, 934), (88, 934)]) & figure
     jacket = figure & px.rect(shape, 0, 574, 941, 888) & ~arm & ~hand & ~hair
     tee = part(low, "455,60 840,56 1232,46 1232,86 590,378 408,376 426,250") & ~jacket
@@ -491,7 +533,9 @@ def main() -> None:
     wanted = sys.argv[1:] or ["timur", "alina", "danil", "kira", "hands"]
     if "alina" in wanted:
         px.save(HOME / "p2/tex_p2_clean.png", alina())
-        px.save(HOME / "p2/char_p2_tex_p2_body.png", soiled(HOME / "p2/tex_p2_body.png", [(18, 84, 13, 15), (68, 62, 11, 15), (104, 40, 17, 14), (146, 88, 17, 17)], 60))
+        dirty = soiled(HOME / "p2/tex_p2_body.png", [(18, 84, 13, 15), (68, 62, 11, 15), (104, 40, 17, 14), (146, 88, 17, 17)], 60)
+        _even_wrist(dirty)
+        px.save(HOME / "p2/char_p2_tex_p2_body.png", dirty)
     if "danil" in wanted:
         px.save(HOME / "p3/tex_p3_clean.png", danil())
         dirty = soiled(HOME / "p3/tex_p3_body.png", [(52, 92, 16, 14), (14, 44, 11, 13), (106, 74, 17, 16), (150, 36, 14, 13)], 80)
@@ -512,7 +556,7 @@ def main() -> None:
             HOME / "p3/char_p3_tex_hand.png": HOME / "p3/tex_p3_hand_dirty.png",
             HOME / "p4/char_p4_tex_hand.png": HOME / "p4/tex_p4_hand_dirty.png",
         }.items()):
-            px.save(made, dirty_hand(clean, 40 + index * 7))
+            px.save(made, dirty_hand(clean, clean.with_name(clean.name.replace("_tex_hand.png", ".glb")), 40 + index * 7))
 
 
 if __name__ == "__main__":
