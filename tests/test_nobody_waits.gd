@@ -41,6 +41,7 @@ func _run(seconds: float) -> void:
 	for step: int in int(seconds / STEP):
 		_story.tick(STEP)
 		_story.friend.advance(STEP)
+		_story.spill._physics_process(STEP)
 
 
 # ---- by the bikes -------------------------------------------------------------------------------------------------------
@@ -206,7 +207,10 @@ func test_the_players_move_the_fence_and_two_are_faster() -> void:
 	await wait_seconds(BridgeGate.HEAVE_SECONDS * 0.5)
 	assert_true(gate.is_open)
 	assert_false(gate.may_be_moved())
-	_run(1.0)
+	assert_false(_player.feet_locked, "the way is free for them at once")
+	# Two are quicker than he is on his feet again: he sets off when he has got up.
+	assert_true(_story.spill.is_on())
+	_run(ArmanSpill.LIES_FOR + HangPose.UP_SECONDS)
 	assert_eq(_story.phase, RiversideStory.Phase.CROSSING)
 	assert_does_not_have(_story.narrator.heard, "FR_GATE", "he had nothing to do")
 

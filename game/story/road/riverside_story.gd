@@ -623,15 +623,18 @@ func _come_to_the_gate(team: Array[Player], delta: float) -> void:
 		gate.let_them(true)
 	if is_shut and spill != null and not spill.has_been and friend.is_riding and PathWalker.length(_route) - friend.distance < FALLS_BEFORE:
 		spill.begin()
-	if friend.is_moving or not _ready_here(team, delta) or spill != null and spill.is_on():
+	if friend.is_moving or not _ready_here(team, delta):
 		return
+	# While he lies there he goes nowhere, but the fence waits for nobody: his fall makes nothing longer.
+	var is_down: bool = spill != null and spill.is_on()
 	if not is_shut:
-		_cross()
+		if not is_down:
+			_cross()
 		return
 	if not _is_fence_told:
 		_is_fence_told = true
 		_show_key.rpc("C1_HINT_FENCE", &"interact")
-	if gate.is_left_alone(delta):
+	if gate.is_left_alone(delta) and not is_down:
 		_is_at_gate = true
 		narrator.say(SPEAKER, "FR_GATE")
 
