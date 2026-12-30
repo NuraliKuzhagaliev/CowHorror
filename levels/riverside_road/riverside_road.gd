@@ -87,6 +87,7 @@ var _waits_for_words: float = 0.0
 var _is_cutting: bool = false
 ## Behind the bridge the bikes are still pushed, until the last of it is down.
 var _hill_walk: WalkBikeZone
+var _bridge_walk: WalkBikeZone
 
 
 func _ready() -> void:
@@ -103,6 +104,7 @@ func _ready() -> void:
 	walk.name = "BridgeWalk"
 	walk.box = BRIDGE_WALK
 	add_child(walk)
+	_bridge_walk = walk
 	_hill_walk = WalkBikeZone.new()
 	_hill_walk.name = "HillWalk"
 	_hill_walk.box = _around(RiversideStory.ROUTE_OVER.slice(6), Vector3(16.0, 8.0, 7.0))
@@ -178,6 +180,8 @@ static func _around(points: PackedVector3Array, room: Vector3) -> AABB:
 ## Host: the bridge is behind them, and whoever wants to gets on.
 func let_them_ride() -> void:
 	_hill_walk.box = AABB()
+	# The zone of the bridge reaches as far as the head of the hill, where they stand when it has fallen.
+	_bridge_walk.box = AABB()
 
 
 ## Whether a phone finds a network here: until the bridge is down.

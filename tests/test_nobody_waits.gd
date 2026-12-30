@@ -233,3 +233,28 @@ func test_the_door_of_the_toilet_holds_nobody_up_for_longer_than_twelve_seconds(
 	assert_lte(waited, RiversideStory.DOOR_LIMIT + 0.2)
 	assert_has(_story.narrator.heard, "S5_THING_S_TIM", "he has said what he saw")
 	assert_eq(_story.phase, RiversideStory.Phase.LEAVE)
+
+
+# ---- after the bridge ---------------------------------------------------------------------------------------------------
+
+func test_whoever_is_over_the_bridge_gets_on_as_soon_as_the_feet_are_free() -> void:
+	var top: Vector3 = RiversideKit.to_world(RiversideStory.ROUTE_OVER[8])
+	_level.collapse._apply_state(BridgeCollapse.State.FALLING, 60.0)
+	_player.global_position = top + Vector3.UP * 0.3
+	_story.friend.place(top, 0.0)
+	_story._go(RiversideStory.ROUTE_OVER.slice(8), 0.0, RiversideStory.Phase.CROSSING)
+	_story._on_way_back_gone()
+	assert_true(WalkBikeZone.covers(get_tree(), top), "not while it falls")
+	_run(RiversideStory.GAP_LOOK + RiversideStory.GAP_SILENCE + 0.2)
+	for at: Vector3 in RiversideStory.ROUTE_OVER.slice(6):
+		assert_false(WalkBikeZone.covers(get_tree(), RiversideKit.to_world(at) + Vector3.UP * 0.5), "one may ride at %s" % at)
+	assert_eq(_story.phase, RiversideStory.Phase.CROSSING, "he still films")
+	(_level.get_node(^"Bike0") as Vehicle).seat(_player)
+	await wait_physics_frames(2)
+	var waited: float = 0.0
+	while _story.phase == RiversideStory.Phase.CROSSING and waited < 30.0:
+		_run(STEP)
+		waited += STEP
+	gut.p("he comes after %.1f s" % waited)
+	assert_eq(_story.phase, RiversideStory.Phase.TO_SKIP)
+	assert_true(_story.friend.is_riding)

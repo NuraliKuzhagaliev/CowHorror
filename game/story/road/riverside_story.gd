@@ -77,6 +77,10 @@ const CROSSES_AHEAD: float = 3.0
 const KEEPS_HIS_COMPANION: float = 4.0
 ## By the river nobody is held who is no further ahead than this (metres): there is room to race.
 const FREE_BY_THE_RIVER: float = 25.0
+## Down the hill and to the end of this map nobody is held at all: he films, they roll. The picture is cut as soon as all of
+## them are this near to the end (metres), wherever he is by then.
+const FREE_DOWN_THE_HILL: float = 250.0
+const AT_THE_END: float = 8.0
 ## He is this near to the fence of the bridge: the players may lay hands on it (metres).
 const GATE_NEAR: float = 30.0
 ## The talks of the first ride begin at these metres of his route; between them the team passes the bench (BenchCouple).
@@ -460,7 +464,7 @@ func tick(delta: float) -> void:
 		Phase.TO_SKIP:
 			_ride_on(team, delta)
 			_pass_the_sign()
-			if not friend.is_moving and _ready_here(team, delta):
+			if _are_at_the_end(team) or (not friend.is_moving and _ready_here(team, delta)):
 				_enter(Phase.SKIP)
 		Phase.SKIP:
 			if phase_time >= SKIP_AFTER_SECONDS and _level.has_method(&"cut_to_steppe"):
@@ -853,6 +857,12 @@ func _follow(team: Array[Player], delta: float) -> void:
 		_nag(delta)
 
 
+func _free_ahead() -> float:
+	if phase == Phase.TO_SKIP:
+		return FREE_DOWN_THE_HILL
+	return FREE_BY_THE_RIVER if phase <= Phase.RIDE else RideLead.FREE_AHEAD
+
+
 ## By day: the one of them he rides beside, the nearest in a saddle. At night he rides before them: null.
 func _companion_among(team: Array[Player]) -> Player:
 	if phase != Phase.RIDE:
@@ -876,7 +886,7 @@ func _hold_back_the_foremost(team: Array[Player], way: PackedVector3Array, his: 
 	if _held_clock > 0.0:
 		return
 	_held_clock = HOLD_EVERY
-	RideLead.hold_back_the_foremost(patience.awake(team), way, his, FREE_BY_THE_RIVER if phase <= Phase.RIDE else RideLead.FREE_AHEAD)
+	RideLead.hold_back_the_foremost(patience.awake(team), way, his, _free_ahead())
 
 
 static func _along(way: PackedVector3Array, at: Vector3) -> float:
@@ -936,16 +946,18 @@ func _film_the_gap(delta: float) -> void:
 		if _gap_clock > 0.0:
 			_gap_clock -= delta
 			if _gap_clock <= 0.0:
+				# Their heads and feet are their own again: whoever wants to gets on and rolls.
+				_let_them_ride()
 				talk.play(ChapterOneTalks.NO_WAY_BACK, friend.global_position)
-		elif talk.is_over():
-			_gap = GapStep.FILMING
-			_gap_clock = GAP_SECONDS
-			friend.film(true)
-			friend.film_whom(RoadFriend.FILMS_THE_WAY)
-			footage.film_clip(ArmanReel.AFTER_THE_BRIDGE, GAP_SECONDS)
+				# He films while they talk: whoever rolls already is not to wait for him below.
+				_gap = GapStep.FILMING
+				_gap_clock = GAP_SECONDS
+				friend.film(true)
+				friend.film_whom(RoadFriend.FILMS_THE_WAY)
+				footage.film_clip(ArmanReel.AFTER_THE_BRIDGE, GAP_SECONDS)
 		return
 	_gap_clock -= delta
-	if _gap_clock > 0.0:
+	if _gap_clock > 0.0 or not talk.is_over():
 		return
 	_gap = GapStep.AFTER
 	beep()
@@ -954,22 +966,34 @@ func _film_the_gap(delta: float) -> void:
 	_roll_down()
 
 
-## Host: over the bridge everybody may get on at once: the hill is rolled down, past the sign and on along the old road.
-func _roll_down() -> void:
+func _let_them_ride() -> void:
 	if _level.has_method(&"let_them_ride"):
 		_level.call(&"let_them_ride")
+
+
+## Host: he gets on as well: the hill is rolled down, past the sign and on along the old road.
+func _roll_down() -> void:
+	_let_them_ride()
 	friend.mount()
 	var way: PackedVector3Array = _rest_of_way if not _rest_of_way.is_empty() else PackedVector3Array([friend.global_position])
 	way.append_array(on_ground(ROUTE_ROAD.slice(1)))
 	_go(way, 0.0, Phase.TO_SKIP, false)
 
 
+func _are_at_the_end(team: Array[Player]) -> bool:
+	var end: float = PathWalker.length(_route) - AT_THE_END
+	return _is_sign_seen and talk.is_over() and team.all(func(player: Player) -> bool:
+		return _is_riding(player) and _along(_route, player.global_position) >= end)
+
+
 ## The old sign: he points at it as he comes by, and nobody stops for it.
 func _pass_the_sign() -> void:
 	if fork_sign == null:
 		return
-	var left: float = PathWalker.project(_route, fork_sign.board()) - friend.distance
-	if not _is_sign_seen and left <= SIGN_FROM:
+	var sign_at: float = PathWalker.project(_route, fork_sign.board())
+	var left: float = sign_at - friend.distance
+	var is_near: Callable = func(player: Player) -> bool: return sign_at - _along(_route, player.global_position) <= SIGN_FROM
+	if not _is_sign_seen and (left <= SIGN_FROM or Graybox.players(get_tree()).any(is_near)):
 		_is_sign_seen = true
 		talk.play(ChapterOneTalks.SIGN, friend.global_position)
 	friend.reach_for(fork_sign.board() if left <= POINTS_FROM and left >= -POINTS_UNTIL else Vector3.INF)
