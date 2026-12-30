@@ -455,6 +455,7 @@ func _draw_list() -> void:
 		var number: int = first + row
 		var box: Rect2 = Rect2(4.0, LIST_TOP + row * ROW_HEIGHT, LIST_WIDTH, ROW_HEIGHT - 2)
 		if number == chosen:
+			box.position += _row_shake()
 			_paper.draw_rect(box, CHOSEN, true)
 		if in_folder:
 			_draw_file_row(box, _files()[number])
@@ -464,6 +465,11 @@ func _draw_list() -> void:
 		_draw_preview()
 	elif folder_index < folders.size():
 		_draw_folder_preview(folders[folder_index])
+
+
+## How far the row under the cursor is off its place now (CameraOpening).
+func _row_shake() -> Vector2:
+	return Vector2.ZERO
 
 
 func _draw_folder_row(box: Rect2, number: int) -> void:
