@@ -29,6 +29,75 @@ func station() -> void:
 	await riverside()
 
 
+## Chapter 1 from the black screen to the end of the locusts the way somebody plays it who wants to get on: nothing is waited for
+## that a player would not wait for. What it was made of is in the lines "STORY ... spent" of the log (PhaseMeter).
+func pace() -> void:
+	await menu_solo()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside level")
+	var ride: RiversideStory = bot.story() as RiversideStory
+	await bot.wait_for(func() -> bool: return bot.player().feet_locked, 5.0, "the first scene")
+	await bot.wait_for(func() -> bool: return not bot.player().feet_locked, 150.0, "feet free")
+	await bot.mount()
+	await bot.go(Array(RiversideKit.ROUTE), 2.5, false, func() -> bool: return ride.phase >= RiversideStory.Phase.FAR_RIDE, 60.0)
+	await bot.wait_for(func() -> bool: return ride.phase >= RiversideStory.Phase.FAR_RIDE, 60.0, "FAR_RIDE (time skip)")
+	await bot.wait(1.7)
+	await bot.go(_world(RiversideStory.ROUTE_FAR), 2.5, false, func() -> bool: return ride.phase >= RiversideStory.Phase.SHOPPING, 40.0)
+	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.SHOPPING, 40.0, "SHOPPING")
+	await bot.tap(&"interact")
+	await bot.go(_world(RiversideStory.WAY_IN.slice(0, 1)) + [ride.notes.notice.global_position + ride.notes.notice.global_basis.z * 1.3], 0.5, false, Callable(), 4.0)
+	bot.look_at_point(ride.notes.notice.global_position)
+	await bot.wait(2.0)
+	await bot.go(_world(RiversideStory.WAY_IN.slice(0, 3)), 0.9)
+	await _shop_and_pay(ride)
+	await bot.go(_world([Vector3(1579.9, 9.2, -103.2), Vector3(1576.8, 9.2, -103.3), Vector3(1573.3, 9.2, -102.7)]), 0.4, false, Callable(), 6.0)
+	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CHECK, 60.0, "CHECK (he ran out)")
+	await bot.go(_world(RiversideStory.WAY_IN.slice(2)), 0.8, false, func() -> bool: return ride.phase >= RiversideStory.Phase.LEAVE, 6.0)
+	bot.look_at_point(RiversideKit.to_world(Vector3(1571.2, 11.0, -107.4)))
+	await bot.wait_for(func() -> bool: return ride.phase >= RiversideStory.Phase.LEAVE, 45.0, "LEAVE")
+	await _back_out()
+	await bot.mount()
+	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.TO_BRIDGE, 50.0, "TO_BRIDGE")
+	await _pace_over_the_bridge(ride)
+	await bot.go(_world(RiversideStory.ROUTE_ROAD), 2.5, false, func() -> bool: return bot.story() is SteppeStory, 40.0)
+	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 30.0, "steppe level")
+	bot.release_all()
+	var s: SteppeStory = bot.story() as SteppeStory
+	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.RIDE, 20.0, "RIDE in the steppe")
+	await bot.go(_steppe().road(s), 3.0, false, func() -> bool: return s.swarm.is_over(), 40.0)
+	await bot.wait_for(func() -> bool: return s.swarm.is_over(), 60.0, "the locusts are gone")
+	PhaseLog.note("steppe", "AFTER_THE_LOCUSTS", bot.get_tree())
+	bot.log_("PACE heard %s" % [s.narrator.heard])
+
+
+## As `_over_the_bridge`, without the pictures: over it, a look at the fall, and down to where one may ride again.
+func _pace_over_the_bridge(ride: RiversideStory) -> void:
+	var bike: Vehicle = bot.player().vehicle
+	if bike != null:
+		var way: Vector3 = RiversideKit.to_world(RiversideStory.ROUTE_BACK[1]) - bike.global_position
+		bike.rotation.y = atan2(-way.x, -way.z)
+	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(1)), 2.5, false, func() -> bool: return bot.player().vehicle == null)
+	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(4)), 2.0)
+	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CROSSING, 60.0, "CROSSING")
+	bike = bot.player().vehicle
+	if bike != null:
+		bike.return_to(RiversideKit.to_world(Vector3(1505.4, 9.6, -61.5)) + Vector3.UP * 0.3)
+		bike.rotation.y = PathWalker.yaw_of(Vector3.RIGHT)
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(0, 1)), 0.3)
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(1, 2)), 0.6)
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2, 10)), 1.2)
+	bot.look_at_point(RiversideKit.to_world(Vector3(1503.8, 9.5, -7.0)))
+	await bot.wait_for(func() -> bool: return ride.collapse.is_way_back_gone(), 40.0, "the way back falls")
+	await bot.wait(0.5)
+	await bot.wait_for(func() -> bool: return not bot.player().feet_locked, 20.0, "feet free after the fall")
+	bot.log_("PACE the fall is over, feet free")
+	var may_ride: Callable = func() -> bool: return not WalkBikeZone.covers(bot.get_tree(), bot.player().global_position)
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(10)), 1.5, false, may_ride)
+	await bot.wait_for(may_ride, 90.0, "one may ride again")
+	if bot.player().is_pushing():
+		await bot.tap_key(_key_of(&"push_bike"))
+	await bot.mount()
+
+
 func riverside() -> void:
 	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory, 60.0, "riverside level")
 	await bot.wait(2.0)

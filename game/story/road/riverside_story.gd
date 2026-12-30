@@ -254,6 +254,7 @@ var _hold_at: float = INF
 ## Over the bridge he runs after somebody who is far before him.
 var _runs_after: bool = false
 var _is_edge_seen: bool = false
+var _is_noted: bool = false
 var _route: PackedVector3Array
 var _busy_clock: float = -100.0
 ## What climbs in at the window of the toilet, and is gone when they look.
@@ -326,6 +327,7 @@ func _ready() -> void:
 	cashier.take_register(station)
 	cashier.talk = talk
 	claws = ToiletScare.create(_level, station)
+	PhaseMeter.add_to(_level)
 
 
 ## Every peer: the shop of the station with its glass door. The toilet is locked until the cashier comes out of it.
@@ -357,6 +359,9 @@ func tick(delta: float) -> void:
 	var team: Array[Player] = Graybox.players(get_tree())
 	if not multiplayer.is_server() or team.is_empty():
 		return
+	if not _is_noted:
+		_is_noted = true
+		PhaseLog.note("riverside", str(Phase.find_key(phase)), get_tree())
 	phase_time += delta
 	if couple != null and phase in [Phase.GATHER, Phase.RIDE]:
 		couple.overhear(team, narrator, delta)

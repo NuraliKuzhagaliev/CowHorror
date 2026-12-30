@@ -286,6 +286,7 @@ func _ready() -> void:
 	field.caught.connect(_on_chase_caught)
 	field.said.connect(_on_field_line)
 	_retry_at = _marks["marker_group_wait"]
+	PhaseMeter.add_to(_level)
 
 
 func _build_loss() -> void:
