@@ -2,7 +2,9 @@ class_name LightTalk
 extends Node
 ## The far light answers (docs/CHAPTER1_ALIVE.md 3.6). Somebody blinks at it with whatever light they have; a second of nothing;
 ## it blinks back. It answers each of them once. When it has been quiet for a while it does it by itself, slowly, once for every
-## person down here, Arman too. If nobody ever blinks it counts them all the same: somebody out there has seen them.
+## person down here, Arman too. If nobody ever blinks it counts them all the same: somebody out there has seen them. Then, when they
+## have said what they think of it and it has been quiet, once more: whoever counts them in this game gets one too many. Nobody says
+## a word about that, nothing is heard and no head is turned to it.
 ##
 ## The host watches the lights and decides; every peer shows the blinks (FarLight). What it has done already goes on into the next
 ## level (`_done`), so it neither answers nor counts twice on one evening.
@@ -20,6 +22,8 @@ const WORDS_AFTER: float = 0.5
 ## It begins to count after so long without a blink; when nobody has blinked at all, after so long of being looked at.
 const COUNTS_AFTER: float = 6.0
 const COUNTS_ANYWAY: float = 18.0
+## The one too many comes after so long in which nobody spoke and nobody blinked (seconds).
+const ONE_TOO_MANY_AFTER: float = 3.0
 ## How to do it is said once, after so long.
 const HINT_AFTER: float = 3.0
 const HINT: String = "FL_HINT"
@@ -32,6 +36,8 @@ static var _has_counted: bool = false
 ## How long nobody has blinked, and how long it could be seen (seconds).
 static var _quiet: float = 0.0
 static var _seen_for: float = 0.0
+## How long until it blinks the once too often; 0: it is not due, or it has.
+static var _one_too_many_in: float = 0.0
 
 var light: FarLight
 
@@ -62,6 +68,7 @@ static func forget() -> void:
 	_has_counted = false
 	_quiet = 0.0
 	_seen_for = 0.0
+	_one_too_many_in = 0.0
 
 
 static func has_counted() -> bool:
@@ -81,6 +88,11 @@ func tick(team: Array[Player], count: int, delta: float) -> void:
 		_next_in -= delta
 		if _next_in <= 0.0:
 			_go_on(team)
+		return
+	if _one_too_many_in > 0.0 and _talk.is_over():
+		_one_too_many_in -= delta
+		if _one_too_many_in <= 0.0:
+			_blink(1, FarLight.SLOW, Next.NOTHING)
 		return
 	var waits: float = COUNTS_AFTER if not _done.is_empty() else COUNTS_ANYWAY
 	if not _has_counted and _quiet >= waits and _talk.is_over():
@@ -127,6 +139,9 @@ func _has_blinked(player: Player) -> bool:
 
 func _blinked(peer: int) -> void:
 	_quiet = 0.0
+	# Not to be taken for an answer.
+	if _one_too_many_in > 0.0:
+		_one_too_many_in = ONE_TOO_MANY_AFTER
 	if _done.has(peer) or _next != Next.NOTHING:
 		return
 	_to = peer
@@ -147,6 +162,7 @@ func _go_on(team: Array[Player]) -> void:
 				_talk.put_in(ChapterOneTalks.about_the_light(ChapterOneTalks.IT_ANSWERED, _tag_of(_to, team)))
 		Next.COUNTED:
 			_next = Next.NOTHING
+			_one_too_many_in = ONE_TOO_MANY_AFTER
 			var who: Player = team.pick_random() if not team.is_empty() else null
 			_talk.put_in(ChapterOneTalks.about_the_light(ChapterOneTalks.ONE_FOR_EACH, Conversation.tag_of(who) if who != null else "TIM"))
 

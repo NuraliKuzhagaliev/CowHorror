@@ -99,8 +99,50 @@ func test_it_counts_them_and_him_even_when_nobody_blinks() -> void:
 	assert_false(_light.is_blinking())
 	_talk.tick(STEP, Vector3.ZERO)
 	assert_true(_narrator.heard.any(func(key: String) -> bool: return key.begins_with("FL_ONE_EACH")), str(_narrator.heard))
+	_finish_talking()
+	_run(LightTalk.ONE_TOO_MANY_AFTER + 4.0)
 	_run(LightTalk.COUNTS_ANYWAY * 2.0)
 	assert_false(_light.is_blinking(), "once an evening")
+
+
+func test_then_once_more_and_nobody_says_a_word() -> void:
+	_run(LightTalk.COUNTS_ANYWAY + 0.2)
+	_run(10.0)
+	_run(LightTalk.ONE_TOO_MANY_AFTER * 2.0)
+	assert_false(_light.is_blinking(), "not while they still talk about it")
+	_finish_talking()
+	var heard: int = _narrator.heard.size()
+	_run(LightTalk.ONE_TOO_MANY_AFTER - 0.5)
+	assert_false(_light.is_blinking(), "it is quiet first")
+	_run(0.7)
+	assert_eq(_light._blinks, 1, "one too many")
+	_run(3.0)
+	_finish_talking()
+	assert_eq(_narrator.heard.size(), heard)
+	_run(LightTalk.COUNTS_ANYWAY)
+	assert_false(_light.is_blinking(), "only the once")
+
+
+func test_the_one_too_many_is_not_taken_for_an_answer() -> void:
+	_run(LightTalk.COUNTS_ANYWAY + 0.2)
+	_run(10.0)
+	_finish_talking()
+	_run(LightTalk.ONE_TOO_MANY_AFTER - 0.8)
+	_blink(_team[0])
+	_run(LightTalk.ANSWERS_AFTER + 0.2)
+	assert_eq(_light._blinks, LightTalk.ANSWERS, "whoever blinks now is answered first")
+	_run(2.0)
+	_finish_talking()
+	_run(LightTalk.ONE_TOO_MANY_AFTER + 0.3)
+	assert_eq(_light._blinks, 1)
+
+
+func _finish_talking() -> void:
+	for step: int in 400:
+		if _talk.is_over():
+			return
+		_talk.tick(STEP, Vector3.ZERO)
+	fail_test("they never stop talking")
 
 
 func test_what_is_dark_when() -> void:
