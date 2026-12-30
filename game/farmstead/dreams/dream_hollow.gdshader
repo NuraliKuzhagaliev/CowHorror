@@ -11,6 +11,8 @@ uniform float gape : hint_range(0.0, 1.0) = 0.4;
 uniform float glow : hint_range(0.0, 2.0) = 0.5;
 // 0: they still look like themselves, 1: drained, and the holes are there.
 uniform float drained : hint_range(0.0, 1.0) = 1.0;
+// How much of its colour is left when it is drained: little in a skin, nearly all in sackcloth.
+uniform float colour_left : hint_range(0.0, 1.0) = 0.22;
 uniform mat4 to_rest = mat4(1.0);
 uniform vec3 between = vec3(0.0, 1.6, 0.0);
 varying vec3 place;
@@ -31,7 +33,7 @@ void fragment() {
 	vec3 c = texture(skin, UV).rgb * tint;
 	float grey = dot(c, vec3(0.3, 0.5, 0.2));
 	// Drained: hardly a colour left.
-	c = mix(c, mix(vec3(grey), c, 0.22) * vec3(0.92, 0.96, 0.9), drained);
+	c = mix(c, mix(vec3(grey), c, colour_left) * vec3(0.92, 0.96, 0.9), drained);
 	float head = smoothstep(0.34, 0.22, length(place * vec3(1.0, 0.8, 0.8)));
 	float dark = 1.0;
 	vec3 point = vec3(0.0);
@@ -45,7 +47,7 @@ void fragment() {
 		float nearest = min(sockets, mouth);
 		dark = smoothstep(0.82, 1.55, nearest);
 		// Skin pulled grey towards the holes.
-		c = mix(c, vec3(grey * 1.5 + 0.12) * vec3(0.95, 0.98, 0.9), 0.55 * head);
+		c = mix(c, mix(vec3(grey * 1.5 + 0.12) * vec3(0.95, 0.98, 0.9), c, colour_left), 0.55 * head);
 		point = vec3(0.9, 0.95, 1.0) * step(length(eye - vec2(0.0, 0.002)), 0.0042) * step(0.01, glow);
 	}
 	ALBEDO = c * dark;

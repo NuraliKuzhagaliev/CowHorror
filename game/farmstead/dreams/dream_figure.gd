@@ -7,6 +7,8 @@ extends Node3D
 const ARMAN: PackedScene = preload("res://assets/models/characters/p5/char_p5.glb")
 ## Between the eyes of a model without a bone for the camera (Timur, who also looks the other way), as it was drawn.
 const EYES_DRAWN: Vector3 = Vector3(0.0, 1.64, -0.1)
+## As old as the head of a scarecrow (DreamCrow).
+const SACKCLOTH: Color = Color(0.78, 0.6, 0.38)
 ## In so many of them the eyes run about.
 const RESTLESS: float = 0.4
 
@@ -52,6 +54,8 @@ static func hollow(character: int, skin_of: String = "") -> DreamFigure:
 			skin.shader = preload("res://game/farmstead/dreams/dream_hollow.gdshader")
 			if skin_of != "":
 				skin.set_shader_parameter(&"skin", DreamKit.picture(skin_of))
+				skin.set_shader_parameter(&"tint", SACKCLOTH)
+				skin.set_shader_parameter(&"colour_left", 0.9)
 			elif before != null:
 				skin.set_shader_parameter(&"skin", before.get_shader_parameter(&"albedo_tex"))
 				var tint: Variant = before.get_shader_parameter(&"albedo")

@@ -106,7 +106,7 @@ func _watchers() -> void:
 func _the_end() -> void:
 	_look(_dream.walker.position, Vector3.FORWARD, 0.0)
 	_dream.follower.come_round()
-	await _wait(DreamFollower.ROUND_IN + DreamFollower.LUNGE_IN + 0.12)
+	await _wait(DreamFollower.ROUND_IN + 0.3)
 	await _shot("w_end")
 	await _wait(0.35)
 	await _shot("w_end_2")

@@ -70,7 +70,7 @@ func advance(delta: float) -> bool:
 	if since >= RUSTLES and since - delta < RUSTLES:
 		ears.play(&"corn", eyes() + world.walker.basis.x * _side * 2.2)
 	if since >= STRIKES and DreamLunge.has_room(world):
-		strike(_lunge, eyes() + world.walker.basis.x * _side * 1.6 + world.walker.forward() * 0.7, HOLDS, 0.8, Hit.IRON)
+		strike(_lunge, eyes() + world.walker.basis.x * _side * 1.6 + world.walker.forward() * 0.7, HOLDS, 0.22, Hit.IRON)
 	return since > STRIKES + 3.0 and not has_struck
 
 

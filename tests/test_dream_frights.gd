@@ -377,6 +377,22 @@ func test_a_runner_is_gone_after_his_face_and_the_one_at_the_back_after_a_glimps
 	assert_eq(_dream.scares.get_children().filter(func(node: Node) -> bool: return (node is DreamLunge or node is DreamFigure) and not node.is_queued_for_deletion()).size(), 0)
 
 
+func test_nobody_stands_there_before_the_lamps_go_out() -> void:
+	await _asleep(1)
+	_stand(Vector3(-20.0, 0.0, -16.0), Vector3.LEFT)
+	await wait_seconds(0.5)
+	_dream.scares.scare(0.45)
+	assert_eq(_dream.scares.ghost_count(), 1)
+	var figure: DreamFigure = _dream.scares._ghosts[0].figure
+	assert_false(figure.visible)
+	await wait_seconds(0.5)
+	assert_false(figure.visible, "in the dark neither")
+	await wait_until(func() -> bool: return figure.visible, 3.0)
+	assert_true(figure.visible, "but when they burn again")
+	await wait_until(func() -> bool: return _dream.scares.ghost_count() == 0, 2.0)
+	assert_eq(_dream.scares.ghost_count(), 0)
+
+
 func test_every_character_has_a_face_to_lose() -> void:
 	for who: int in range(-1, Player.BODY_MODELS.size()):
 		var figure: DreamFigure = DreamFigure.hollow(who)

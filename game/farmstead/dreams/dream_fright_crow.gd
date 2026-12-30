@@ -73,7 +73,7 @@ func advance(delta: float) -> bool:
 	if _stage == PLACES.size() - 1:
 		if is_seen and _seen > 0.18 and DreamLunge.has_room(world):
 			put_away(_crow)
-			strike(_lunge, _crow.position + Vector3.UP * 2.0, HOLDS, 0.8, Hit.IRON)
+			strike(_lunge, _crow.position + Vector3.UP * 2.0, HOLDS, 0.22, Hit.IRON)
 	elif _seen >= LOOKED and facing(_crow.position) < AWAY:
 		_stage += 1
 		_creaked = 0
@@ -83,7 +83,7 @@ func advance(delta: float) -> bool:
 		_creaked += 1
 		if _creaked >= PATIENCE and DreamLunge.has_room(world):
 			put_away(_crow)
-			strike(_lunge, eyes() - world.walker.forward() * 0.4 + world.walker.basis.x * 0.8, HOLDS, 0.8, Hit.IRON)
+			strike(_lunge, eyes() - world.walker.forward() * 0.4 + world.walker.basis.x * 0.8, HOLDS, 0.22, Hit.IRON)
 			return false
 		if _creaked >= GIVES_UP:
 			return true

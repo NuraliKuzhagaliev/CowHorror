@@ -112,7 +112,9 @@ func scare(dice: float) -> void:
 		world.go_dark(seconds)
 		var at: Vector3 = _spot(2.6, 4.0, 0.3)
 		if at.is_finite():
-			_ghost(DreamFigure.shadow(), Kind.GLIMPSE, at, seconds + AFTER_DARK).figure.face(here - at)
+			var ghost: Ghost = _ghost(DreamFigure.shadow(), Kind.GLIMPSE, at, seconds + AFTER_DARK)
+			ghost.figure.face(here - at)
+			ghost.figure.visible = false
 		happened.emit(&"dark", here)
 	elif dice < 0.62:
 		var at: Vector3 = _spot(7.0, 12.0, 0.6)
@@ -213,6 +215,9 @@ func _haunt(ghost: Ghost, delta: float) -> void:
 			gone = gone or ghost.looked_at > CAUGHT_SIGHT
 		Kind.FRIEND:
 			gone = _turn_round(ghost, to, gap, delta) or gone
+		Kind.GLIMPSE:
+			# Nobody was there before the dark.
+			ghost.figure.visible = ghost.life < AFTER_DARK + 0.2
 		Kind.RUNNER:
 			gone = _run_up(ghost, to, gap, delta) or gone
 	if gone:

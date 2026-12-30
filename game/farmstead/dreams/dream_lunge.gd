@@ -122,7 +122,7 @@ func _hold() -> void:
 	near += Vector3(sin(beat * 2.4), sin(beat * 3.7), sin(beat * 1.9)) * TREMBLES
 	body.rotation = Vector3(0.0, atan2(look.x, look.z), PI if hangs else 0.0)
 	if body is DreamFigure:
-		(body as DreamFigure).gape(lerpf(0.35, 1.0, arrived()), 0.5)
+		(body as DreamFigure).gape(lerpf(0.35, 1.0, arrived()), 0.32)
 		(body as DreamFigure).open_eyes(1.0)
 	elif body is DreamCreature:
 		(body as DreamCreature).jaw = arrived() * (0.88 + 0.12 * sin(beat))
