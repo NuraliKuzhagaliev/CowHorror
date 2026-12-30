@@ -20,10 +20,14 @@ const ANSWERS: int = 2
 ## The words come so long after the last of its blinks.
 const WORDS_AFTER: float = 0.5
 ## It begins to count after so long without a blink; when nobody has blinked at all, after so long of being looked at.
-const COUNTS_AFTER: float = 6.0
+const COUNTS_AFTER: float = 3.5
 const COUNTS_ANYWAY: float = 18.0
-## The one too many comes after so long in which nobody spoke and nobody blinked (seconds).
+## The one too many comes so long after his "...Hm" (seconds), if nobody blinks meanwhile; when somebody has talked them out of
+## saying it, so long after the count.
 const ONE_TOO_MANY_AFTER: float = 3.0
+const HM: String = "FL_HM"
+const HM_LASTS: float = 0.8
+const UNSAID_AFTER: float = 8.0
 ## How to do it is said once, after so long.
 const HINT_AFTER: float = 3.0
 const HINT: String = "FL_HINT"
@@ -58,6 +62,7 @@ static func create(level: Node, of_light: FarLight, talk: Conversation) -> Light
 	made.name = NODE_NAME
 	made.light = of_light
 	made._talk = talk
+	talk.said.connect(made._on_said)
 	level.add_child(made)
 	return made
 
@@ -75,8 +80,9 @@ static func has_counted() -> bool:
 	return _has_counted
 
 
-## Host, as long as it can be seen and there is time for it. `count`: how many people are down here.
-func tick(team: Array[Player], count: int, delta: float) -> void:
+## Host, as long as it can be seen and there is time for it. `count`: how many people are down here; `left`: how many seconds until
+## the picture changes (it does not begin to count when it could not end).
+func tick(team: Array[Player], count: int, delta: float, left: float = INF) -> void:
 	_clock += delta
 	_seen_for += delta
 	_quiet += delta
@@ -89,13 +95,14 @@ func tick(team: Array[Player], count: int, delta: float) -> void:
 		if _next_in <= 0.0:
 			_go_on(team)
 		return
-	if _one_too_many_in > 0.0 and _talk.is_over():
+	if _one_too_many_in > 0.0:
 		_one_too_many_in -= delta
 		if _one_too_many_in <= 0.0:
 			_blink(1, FarLight.SLOW, Next.NOTHING)
 		return
 	var waits: float = COUNTS_AFTER if not _done.is_empty() else COUNTS_ANYWAY
-	if not _has_counted and _quiet >= waits and _talk.is_over():
+	var lasts: float = (FarLight.SLOW.x + FarLight.SLOW.y) * count + WORDS_AFTER
+	if not _has_counted and _quiet >= waits and lasts <= left:
 		_has_counted = true
 		_blink(count, FarLight.SLOW, Next.COUNTED)
 
@@ -162,9 +169,14 @@ func _go_on(team: Array[Player]) -> void:
 				_talk.put_in(ChapterOneTalks.about_the_light(ChapterOneTalks.IT_ANSWERED, _tag_of(_to, team)))
 		Next.COUNTED:
 			_next = Next.NOTHING
-			_one_too_many_in = ONE_TOO_MANY_AFTER
+			_one_too_many_in = UNSAID_AFTER
 			var who: Player = team.pick_random() if not team.is_empty() else null
 			_talk.put_in(ChapterOneTalks.about_the_light(ChapterOneTalks.ONE_FOR_EACH, Conversation.tag_of(who) if who != null else "TIM"))
+
+
+func _on_said(line: String) -> void:
+	if _one_too_many_in > 0.0 and line.begins_with(HM):
+		_one_too_many_in = HM_LASTS + ONE_TOO_MANY_AFTER
 
 
 static func _tag_of(peer: int, team: Array[Player]) -> String:

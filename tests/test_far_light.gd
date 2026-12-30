@@ -108,11 +108,9 @@ func test_it_counts_them_and_him_even_when_nobody_blinks() -> void:
 func test_then_once_more_and_nobody_says_a_word() -> void:
 	_run(LightTalk.COUNTS_ANYWAY + 0.2)
 	_run(10.0)
-	_run(LightTalk.ONE_TOO_MANY_AFTER * 2.0)
-	assert_false(_light.is_blinking(), "not while they still talk about it")
 	_finish_talking()
 	var heard: int = _narrator.heard.size()
-	_run(LightTalk.ONE_TOO_MANY_AFTER - 0.5)
+	_run(LightTalk.HM_LASTS + LightTalk.ONE_TOO_MANY_AFTER - 0.5)
 	assert_false(_light.is_blinking(), "it is quiet first")
 	_run(0.7)
 	assert_eq(_light._blinks, 1, "one too many")
@@ -121,6 +119,14 @@ func test_then_once_more_and_nobody_says_a_word() -> void:
 	assert_eq(_narrator.heard.size(), heard)
 	_run(LightTalk.COUNTS_ANYWAY)
 	assert_false(_light.is_blinking(), "only the once")
+
+
+func test_it_does_not_begin_to_count_when_it_could_not_end() -> void:
+	for step: int in roundi((LightTalk.COUNTS_ANYWAY + 1.0) / STEP):
+		_light_talk.tick(_team, 3, STEP, 4.0)
+	assert_false(LightTalk.has_counted(), "the picture changes before that")
+	_run(STEP * 2.0)
+	assert_true(LightTalk.has_counted(), "in the next one it does")
 
 
 func test_the_one_too_many_is_not_taken_for_an_answer() -> void:

@@ -213,6 +213,19 @@ func _blink_at_the_light(answers: LightTalk) -> void:
 		await bot.tap(&"flashlight")
 		await bot.wait(0.7)
 	bot.log_("PACE blinked; the light blinks back: %s" % await bot.wait_for(func() -> bool: return answers.light.is_blinking(), 4.0, "it answers"))
+	_watch_the_light()
+
+
+## Through both levels: when the far light blinks from here on, and how often.
+func _watch_the_light() -> void:
+	var was: int = 0
+	for tick: int in 9000:
+		await bot.get_tree().physics_frame
+		var light: FarLight = bot.level().get(&"far_light") as FarLight if is_instance_valid(bot.level()) else null
+		var now: int = light._blinks if light != null else 0
+		if now > 0 and was == 0:
+			bot.log_("PACE the light blinks %d times, covered %.2f, phase %s" % [now, light.covered, _phase_now()])
+		was = now
 
 
 ## Into the saddle where the feet are free again, and down past the sign (the host alone knows where one may ride: a guest just

@@ -453,7 +453,7 @@ func tick(delta: float) -> void:
 	if _may_speak(team):
 		talk.tick(delta, friend.global_position)
 	if light_talk != null and (phase == Phase.TO_SKIP or phase == Phase.CROSSING and _gap in [GapStep.FILMING, GapStep.AFTER]):
-		light_talk.tick(team, team.size() + 1, delta)
+		light_talk.tick(team, team.size() + 1, delta, _until_the_cut(team) if phase == Phase.TO_SKIP else INF)
 	_mind_the_bridge(team, delta)
 	_mind_the_city(team, delta)
 	match phase:
@@ -1150,6 +1150,14 @@ func _are_at_the_end(team: Array[Player]) -> bool:
 	var end: float = PathWalker.length(_route) - AT_THE_END
 	return _is_sign_seen and talk.is_over() and team.all(func(player: Player) -> bool:
 		return _is_riding(player) and _along(_route, player.global_position) >= end)
+
+
+## How long at the least until the last of them is at the end (seconds).
+func _until_the_cut(team: Array[Player]) -> float:
+	var last: float = INF
+	for player: Player in team:
+		last = minf(last, _along(_route, player.global_position))
+	return maxf(PathWalker.length(_route) - AT_THE_END - last, 0.0) / RIDE_SPEED
 
 
 ## The cut waits a little for whoever is about to hang his mug on them.
