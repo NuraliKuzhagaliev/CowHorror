@@ -1,6 +1,6 @@
 class_name ScareDirector
 extends Node
-## The deck of small scares and the rhythm of all (docs/SCARES.md, sections 3, 5 and 6). The host decides: when, which one, for
+## The rhythm of all scares and the few that are not the story's own (docs/SCARES.md, sections 3, 4 and 6). The host decides: when, which one, for
 ## whom and where; one message, and every peer plays it from the same seed. A level makes one with `create`, adds its cards on every
 ## peer, and its story tells it about its own big scares (`story_scare`, `story_scare_over`). Late guests get what is left
 ## of those that leave something, never the scare; one whose victim leaves is cut short.
@@ -14,6 +14,13 @@ const LOOK_EVERY: float = 0.5
 const SETTLES_FOR: float = 25.0
 ## The guests are asked so long after the level stands or they have come.
 const ASK_AFTER: float = 5.0
+
+## The scares the stories have of their own: story -> its phase -> [what it is, how strong]. They are counted and pushed nowhere,
+## so that nothing is put close behind them; a hunt, a catch and the locusts are seen by themselves (`_watch_the_world`).
+const OF_THE_STORY: Dictionary[String, Dictionary] = {
+	"RiversideStory": {"COMING_OUT": ["toilet_limbs", ScareRhythm.Kind.MEDIUM], "CROSSING": ["bridge", ScareRhythm.Kind.MEDIUM]},
+	"SteppeStory": {"STOP": ["bus_stop", ScareRhythm.Kind.MEDIUM], "REVEAL": ["cow_under_the_lamp", ScareRhythm.Kind.BIG]},
+}
 
 ## The evening's, over every level.
 static var rhythm: ScareRhythm = ScareRhythm.new()
@@ -37,6 +44,9 @@ var _comes_in: float = 0.0
 var _look_in: float = LOOK_EVERY
 var _phase: Variant = null
 var _story_has_it: bool = false
+var _was_hunted: bool = false
+var _was_held: bool = false
+var _was_swarm: bool = false
 var _ask_in: float = ASK_AFTER
 ## What stays in the world: id -> where.
 var _left: Dictionary[String, Transform3D] = {}
@@ -59,6 +69,7 @@ static func of(level: Node) -> ScareDirector:
 ## A new evening: nothing has been yet.
 static func forget_the_evening() -> void:
 	rhythm.start_anew()
+	ScareLog.start_anew()
 	evening.clear()
 	ScareKit.forget_seized()
 
@@ -96,15 +107,22 @@ func playing() -> String:
 
 # ---- the story's own ---------------------------------------------------------------------------------------------------
 
+## Host: one has come.
+func _note(id: String, kind: ScareRhythm.Kind, victim_peer: int = 0, way: ScareRhythm.Way = ScareRhythm.Way.NONE, sort: StringName = &"", uses_up: bool = true) -> void:
+	_drop_the_chosen()
+	rhythm.note(kind, way, sort, uses_up)
+	ScareLog.note(rhythm.now, kind, id, ScareLog.slot_of(victim_peer, team()))
+
+
 ## Host: a big scare of the story begins now. The deck lies still until `story_scare_over`, and for minutes after it.
-func story_scare(id: String, side: ScareRhythm.Way = ScareRhythm.Way.NONE) -> void:
+func story_scare(id: String, victim_peer: int = 0, way: ScareRhythm.Way = ScareRhythm.Way.NONE, sort: StringName = &"") -> void:
 	if not multiplayer.is_server():
 		return
 	_drop_the_chosen()
 	if _card != null:
 		_apply_stop.rpc()
 	_story_has_it = true
-	rhythm.note(ScareRhythm.Kind.BIG, side)
+	_note(id, ScareRhythm.Kind.BIG, victim_peer, way, sort)
 	_apply_seen.rpc(id)
 
 
@@ -123,6 +141,7 @@ func _physics_process(delta: float) -> void:
 	rhythm.advance(delta)
 	_ask_guests(delta)
 	_watch_the_story()
+	_watch_the_world()
 	if _card != null and not _may_go_on():
 		_apply_stop.rpc()
 	if _chosen != null:
@@ -169,6 +188,39 @@ func _watch_the_story() -> void:
 		_phase = phase
 		rhythm.story_beat()
 		_drop_the_chosen()
+		var own: Array = of_the_story(_story, int(phase))
+		if not own.is_empty():
+			_note(own[0], own[1])
+
+
+## The scare a story has in this phase of its own, as in OF_THE_STORY; none: empty.
+static func of_the_story(story: Node, phase: int) -> Array:
+	var script: Script = story.get_script() as Script
+	var phases: Variant = script.get_script_constant_map().get("Phase") if script != null else null
+	if not phases is Dictionary or not OF_THE_STORY.has(String(script.get_global_name())):
+		return []
+	return OF_THE_STORY[String(script.get_global_name())].get((phases as Dictionary).find_key(phase), [])
+
+
+## A hunt that begins, somebody who is caught, the locusts in the air: each is a hit once, when it begins.
+func _watch_the_world() -> void:
+	var caught: Array[Player] = team().filter(func(player: Player) -> bool: return player.carrier != null)
+	var swarm: LocustSwarm = _level.get_node_or_null(LocustSwarm.NODE_NAME) as LocustSwarm
+	note_world(_is_hunted(), caught[0].get_multiplayer_authority() if not caught.is_empty() else 0,
+		swarm != null and swarm.state in [LocustSwarm.State.COMING, LocustSwarm.State.BURST])
+
+
+## How often one is hunted and caught is up to the players: that pushes the next scare back but uses up nothing of the evening.
+func note_world(hunted: bool, caught_peer: int, swarm_flies: bool) -> void:
+	if hunted and not _was_hunted:
+		_note("hunt", ScareRhythm.Kind.BIG, 0, ScareRhythm.Way.NONE, &"", false)
+	if caught_peer != 0 and not _was_held:
+		_note("caught", ScareRhythm.Kind.BIG, caught_peer, ScareRhythm.Way.NONE, &"", false)
+	if swarm_flies and not _was_swarm:
+		_note("locusts", ScareRhythm.Kind.MEDIUM)
+	_was_hunted = hunted
+	_was_held = caught_peer != 0
+	_was_swarm = swarm_flies
 
 
 ## The one the team has seen least, of those that may come now; between equals by lot.
@@ -178,7 +230,7 @@ func _choose() -> void:
 	var least: int = 1 << 30
 	for id: String in _cards:
 		var card: ScareCard = _cards[id]
-		if evening.has(id) or not rhythm.may(card.kind) or not rhythm.may_from(card.side) or not card.is_ready(run):
+		if evening.has(id) or not rhythm.may(card.kind) or not rhythm.is_new(card.way, card.sort) or not card.is_ready(run):
 			continue
 		var age: int = _age_of(id)
 		if age < least:
@@ -210,7 +262,7 @@ func _start_the_chosen() -> void:
 	start(card.id, _chosen_for)
 
 
-## Host: this one, for this player, now (the bench and the tests call it too). An empty hush takes the place of every third.
+## Host: this one, for this player, now (the bench and the tests call it too). An empty hush takes the place of a third of them.
 func start(id: String, victim_peer: int) -> void:
 	if not multiplayer.is_server() or not _cards.has(id) or is_playing():
 		return
@@ -219,7 +271,7 @@ func start(id: String, victim_peer: int) -> void:
 		card = _cards[EmptyHush.ID]
 	var run: ScareRun = _new_run(victim_peer, Transform3D.IDENTITY, 1)
 	run.place = card.pick_place(run)
-	rhythm.note(card.kind, card.side)
+	_note(card.id, card.kind, victim_peer, card.way, card.sort)
 	if card.id != EmptyHush.ID:
 		evening.append(card.id)
 	_apply_run.rpc(card.id, victim_peer, run.place, _rng.randi())

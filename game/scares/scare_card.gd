@@ -1,20 +1,20 @@
 class_name ScareCard
 extends RefCounted
-## One scare of the deck (docs/SCARES.md, section 5). A new one is a class of its own with an `id`, handed to
+## One scare that is not a scene of the story (docs/SCARES.md, section 5: the odd things, the false alarms, some medium ones). A new one is a class of its own with an `id`, handed to
 ## ScareDirector.add() on EVERY peer when the level is built. The host asks `is_ready` and `pick_victim`; then every peer calls
 ## `begin`, `tick` and `end` with the same victim, place and seed. What happens is looks and sound only: a card never kills, never moves a player,
 ## never touches the story.
 
-const Kind := ScareRhythm.Kind
-const Way := ScareRhythm.Way
 ## Alone: nobody else within this (metres).
 const ALONE_FROM: float = 9.0
 
 ## A word of small letters, digits and _: it is kept in the profile.
 var id: String = ""
-var kind: ScareRhythm.Kind = ScareRhythm.Kind.SMALL
+var kind: ScareRhythm.Kind = ScareRhythm.Kind.ODD
 ## Where it comes from, as the victim stands: never twice running from the same side.
-var side: ScareRhythm.Way = ScareRhythm.Way.NONE
+var way: ScareRhythm.Way = ScareRhythm.Way.NONE
+## What one would say it was (&"face", &"hand"): never the same twice running either.
+var sort: StringName = &""
 ## Seconds between its conditions being met and its beginning, drawn between the two: nobody learns the moment.
 var delay: Vector2 = Vector2(0.0, 20.0)
 ## It is over after so many seconds, whatever it does.

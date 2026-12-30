@@ -2,6 +2,7 @@ extends GutTest
 ## The rhythm of the scares, the deck and what the team has seen, the hush and the soft mode (docs/SCARES.md, sections 3, 5 and 6).
 
 const PROFILE: String = "user://test_scare_memory.cfg"
+const LOG: String = "user://test_scares_log.csv"
 
 
 ## A card that says what is done with it.
@@ -11,7 +12,7 @@ class Told:
 	var ready: bool = true
 	var stays: bool = false
 
-	func _init(called: String, of_kind: ScareRhythm.Kind = ScareRhythm.Kind.SMALL) -> void:
+	func _init(called: String, of_kind: ScareRhythm.Kind = ScareRhythm.Kind.ODD) -> void:
 		id = called
 		kind = of_kind
 		delay = Vector2.ZERO
@@ -82,54 +83,106 @@ func _calm_over() -> void:
 
 # ---- the rhythm --------------------------------------------------------------------------------------------------------
 
-func test_after_a_big_one_there_is_calm_for_minutes() -> void:
+func test_after_a_hit_there_is_quiet_and_then_the_gaps_hold() -> void:
 	var rhythm: ScareRhythm = ScareRhythm.new(7)
 	assert_true(rhythm.may(ScareRhythm.Kind.BIG))
-	rhythm.note(ScareRhythm.Kind.BIG, ScareRhythm.Way.BEHIND)
-	rhythm.advance(170.0)
-	for kind: ScareRhythm.Kind in [ScareRhythm.Kind.BIG, ScareRhythm.Kind.SMALL, ScareRhythm.Kind.FALSE]:
+	rhythm.note(ScareRhythm.Kind.BIG, ScareRhythm.Way.BEHIND, &"face")
+	rhythm.advance(59.0)
+	for kind: ScareRhythm.Kind in ScareRhythm.Kind.values():
 		assert_false(rhythm.may(kind))
-	rhythm.advance(195.0)
-	assert_true(rhythm.may(ScareRhythm.Kind.SMALL))
-	assert_false(rhythm.may_from(ScareRhythm.Way.BEHIND), "not twice running from one side")
-	assert_true(rhythm.may_from(ScareRhythm.Way.ABOVE))
+	rhythm.advance(62.0)
+	assert_true(rhythm.may(ScareRhythm.Kind.ODD))
+	assert_false(rhythm.may(ScareRhythm.Kind.MEDIUM))
+	rhythm.advance(30.0)
+	assert_true(rhythm.may(ScareRhythm.Kind.MEDIUM))
+	assert_false(rhythm.may(ScareRhythm.Kind.BIG))
+	rhythm.advance(330.0)
+	assert_true(rhythm.may(ScareRhythm.Kind.BIG))
+	assert_false(rhythm.is_new(ScareRhythm.Way.BEHIND, &"hand"), "not twice running from one side")
+	assert_false(rhythm.is_new(ScareRhythm.Way.ABOVE, &"face"), "nor the same thing")
+	assert_true(rhythm.is_new(ScareRhythm.Way.ABOVE, &"hand"))
 
 
-func test_an_hour_has_room_for_so_many() -> void:
+func test_an_evening_has_room_for_so_many() -> void:
 	var rhythm: ScareRhythm = ScareRhythm.new(3)
-	var big: int = 0
-	var small: int = 0
-	var most_big: int = 0
-	for second: int in 3 * 3600:
+	var hits: PackedFloat32Array = []
+	for second: int in 90 * 60:
 		rhythm.advance(1.0)
-		if rhythm.may(ScareRhythm.Kind.BIG) and second % 7 == 0:
-			rhythm.note(ScareRhythm.Kind.BIG)
-			big += 1
-		elif rhythm.may(ScareRhythm.Kind.SMALL):
-			rhythm.note(ScareRhythm.Kind.SMALL)
-			small += 1
-		most_big = maxi(most_big, rhythm.count(ScareRhythm.Kind.BIG))
-	gut.p("three hours: %d big, %d small, at most %d big in an hour" % [big, small, most_big])
-	assert_lte(most_big, 6)
-	assert_lte(rhythm.count(ScareRhythm.Kind.SMALL), 12)
-	assert_gt(small, 9)
+		for kind: ScareRhythm.Kind in ScareRhythm.Kind.values():
+			if rhythm.may(kind):
+				rhythm.note(kind)
+				if ScareRhythm.is_hit(kind):
+					hits.append(rhythm.now)
+	var counts: Array = ScareRhythm.Kind.values().map(func(kind: ScareRhythm.Kind) -> int: return rhythm.count(kind))
+	gut.p("90 minutes with a deck that always has one: %s, hits at %s" % [counts, hits])
+	for kind: ScareRhythm.Kind in [ScareRhythm.Kind.BIG, ScareRhythm.Kind.MEDIUM]:
+		assert_lte(rhythm.count(kind), ScareRhythm.AN_EVENING[kind])
+	for index: int in range(1, hits.size()):
+		assert_gte(hits[index] - hits[index - 1], ScareRhythm.NUMBERS[&"quiet_least"])
 
 
-func test_every_third_hush_is_empty() -> void:
+func test_a_share_of_the_hushes_is_empty_and_never_the_first() -> void:
 	var rhythm: ScareRhythm = ScareRhythm.new(3)
-	var empty: Array[bool] = []
-	for one: int in 6:
-		empty.append(rhythm.next_hush_is_empty())
-	assert_eq(empty, [false, false, true, false, false, true] as Array[bool])
+	assert_false(rhythm.next_hush_is_empty())
+	var empty: int = 0
+	for one: int in 99:
+		empty += int(rhythm.next_hush_is_empty())
+	assert_almost_eq(empty / 100.0, ScareRhythm.EMPTY_SHARE, 0.02)
+
+
+func test_after_a_very_long_calm_there_is_a_sign_but_no_hit() -> void:
+	var rhythm: ScareRhythm = ScareRhythm.new(3)
+	for kind: ScareRhythm.Kind in ScareRhythm.Kind.values():
+		for one: int in ScareRhythm.AN_EVENING[kind]:
+			rhythm.note(kind)
+	rhythm.advance(ScareRhythm.NUMBERS[&"longest_calm"] - 1.0)
+	assert_false(rhythm.may(ScareRhythm.Kind.ODD))
+	rhythm.advance(2.0)
+	assert_true(rhythm.may(ScareRhythm.Kind.ODD))
+	assert_false(rhythm.may(ScareRhythm.Kind.MEDIUM))
 
 
 func test_nothing_comes_near_the_story() -> void:
 	var rhythm: ScareRhythm = ScareRhythm.new(3)
 	rhythm.story_beat()
-	rhythm.advance(ScareRhythm.STORY_GAP - 1.0)
-	assert_false(rhythm.may(ScareRhythm.Kind.SMALL))
+	rhythm.advance(ScareRhythm.NUMBERS[&"story_gap"] - 1.0)
+	assert_false(rhythm.may(ScareRhythm.Kind.ODD))
 	rhythm.advance(2.0)
-	assert_true(rhythm.may(ScareRhythm.Kind.SMALL))
+	assert_true(rhythm.may(ScareRhythm.Kind.ODD))
+
+
+## The scares a story has of its own are named by its phases: one that is renamed must be renamed there too.
+func test_the_storys_own_scares_are_phases_it_has() -> void:
+	for named: String in ScareDirector.OF_THE_STORY:
+		var path: String = ""
+		for one: Dictionary in ProjectSettings.get_global_class_list():
+			if one["class"] == named:
+				path = one["path"]
+		var phases: Dictionary = (load(path) as Script).get_script_constant_map()["Phase"]
+		for phase: String in ScareDirector.OF_THE_STORY[named]:
+			assert_has(phases, phase, named)
+
+
+func test_a_hunt_and_a_catch_push_the_next_one_back_and_use_up_nothing() -> void:
+	for tick: int in 5:
+		_director.note_world(tick > 0, 1 if tick in [2, 3] else 0, tick > 3)
+	assert_eq(ScareDirector.rhythm.count(ScareRhythm.Kind.BIG), 0)
+	assert_eq(ScareDirector.rhythm.count(ScareRhythm.Kind.MEDIUM), 1, "the locusts")
+	assert_gt(ScareDirector.rhythm.calm_left(), 50.0)
+	_calm_over()
+	assert_false(ScareDirector.rhythm.may(ScareRhythm.Kind.BIG))
+
+
+func test_the_log_has_a_time_an_id_and_a_seat_and_no_names() -> void:
+	DirAccess.remove_absolute(LOG)
+	ScareLog.note(61.25, ScareRhythm.Kind.BIG, "S1", 2, LOG)
+	ScareLog.note(700.0, ScareRhythm.Kind.ODD, "dog", 0, LOG)
+	var lines: PackedStringArray = FileAccess.get_file_as_string(LOG).strip_edges().split("\n")
+	assert_eq(lines.size(), 3)
+	assert_eq(lines[0], ScareLog.HEAD)
+	assert_true(lines[1].ends_with(",61.3,BIG,S1,2") or lines[1].ends_with(",61.2,BIG,S1,2"), lines[1])
+	assert_false(ScareLog.is_kept(), "a test writes none of its own")
+	DirAccess.remove_absolute(LOG)
 
 
 # ---- what has been seen -------------------------------------------------------------------------------------------------
@@ -199,7 +252,7 @@ func test_a_big_scare_of_the_story_stops_a_card_and_brings_calm() -> void:
 	assert_eq(card.log, PackedStringArray(["begin 1", "end"]))
 	_director.story_scare_over()
 	assert_false(_director.is_playing())
-	assert_gt(ScareDirector.rhythm.calm_left(), 100.0)
+	assert_gt(ScareDirector.rhythm.calm_left(), 50.0)
 	assert_eq(_director.memory.age_of("S1"), _director.memory.seen().size(), "the newest of all")
 
 
@@ -312,8 +365,7 @@ func test_every_sound_of_the_table_is_there_and_the_mix_stays_under_the_ceiling(
 	for sound: String in ScareSounds.TABLE:
 		assert_gt(ScareSounds.layers(sound).size(), 0, sound)
 	for sound: String in ScareSounds.LOOPS:
-		if sound != "heart":
-			assert_not_null(ScareSounds.loop(sound), sound)
+		assert_not_null(ScareSounds.loop(sound), sound)
 	var master: int = AudioServer.get_bus_index(AudioMix.MASTER)
 	var last: AudioEffectHardLimiter = AudioServer.get_bus_effect(master, AudioServer.get_bus_effect_count(master) - 1) as AudioEffectHardLimiter
 	assert_not_null(last, "the limiter is the last thing on the way out")

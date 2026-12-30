@@ -370,6 +370,11 @@ func _physics_process(delta: float) -> void:
 	tick(delta)
 
 
+## What ScareDirector asks: only on the road and when all is said.
+func scares_wait() -> bool:
+	return not talk.is_over() or phase not in [Phase.RIDE, Phase.WALK]
+
+
 ## What DreadDirector asks of a story.
 func dread_cow_shown() -> bool:
 	return cow.visible

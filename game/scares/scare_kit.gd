@@ -19,6 +19,8 @@ const SEIZE_TURN: float = 0.2
 const TEAR_SECONDS: float = 0.16
 const TEAR: Shader = preload("res://game/scares/torn_picture.gdshader")
 const EARS: String = "HeartInTheEars"
+const SILENCE: String = "silence"
+const SILENCE_UP: float = 24.0
 
 ## Chapter -> the scare that has taken the look in it (a scare played again after a death may do it again).
 static var _seized: Dictionary[int, String] = {}
@@ -37,6 +39,8 @@ var _look_turn: float = 0.0
 var _key: SpotLight3D
 var _fill: OmniLight3D
 var _heart: AudioStreamPlayer
+## What is left in the ears while everything else is hushed.
+var _silence: AudioStreamPlayer
 
 
 ## The kit of a level; it is made the first time.
@@ -71,6 +75,12 @@ func _ready() -> void:
 	_heart.stream = load(ScareSounds.HEART) as AudioStream
 	_heart.bus = AudioMix.SCARE
 	add_child(_heart)
+	_silence = AudioStreamPlayer.new()
+	_silence.name = "Silence"
+	_silence.stream = ScareSounds.loop(SILENCE)
+	_silence.bus = AudioMix.SCARE
+	_silence.volume_db = -60.0
+	add_child(_silence)
 	_build_tear()
 
 
@@ -296,6 +306,12 @@ func _run_hush(delta: float) -> void:
 	if _hush != _hush_goal:
 		_hush = move_toward(_hush, _hush_goal, _hush_rate * delta)
 	AudioMix.set_hush(_hush)
+	var full: float = ScareSounds.loop_db(SILENCE)
+	_silence.volume_db = move_toward(_silence.volume_db, full if _hush > 0.8 else -60.0, SILENCE_UP * delta)
+	if _silence.volume_db > -59.0 and not _silence.playing:
+		_silence.play()
+	elif _silence.volume_db <= -59.0 and _silence.playing:
+		_silence.stop()
 
 
 ## Through the player's own `turn_view`, so that a rider's limits hold as with the mouse.
