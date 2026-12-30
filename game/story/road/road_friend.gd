@@ -93,6 +93,10 @@ var is_walking_bike: bool = false
 
 ## A scene moves and poses him now (TreeLoss): he no longer follows his path, his pace or the players around him.
 var is_taken: bool = false
+## A scene that has him turns his head so (radians: round, up); INF: it does not.
+var scene_head: Vector2 = Vector2.INF
+## What his mug hangs from while no bike of his is near his hands (his wrist, on the bridge); null: his handlebar.
+var mug_hook: Node3D
 ## What he does while he stands (a clip of `ArmanNpc`).
 var idle_clip: StringName = &"idle"
 
@@ -640,6 +644,9 @@ func _aim_camera(delta: float) -> void:
 	_head_at = Vector2(_film_yaw, _film_pitch) if films and on_foot else _head_at.lerp(Vector2(heeded, 0.0), follow)
 	_head.twist = _head_at.x + _said.x
 	_head.pitch = _head_at.y + _said.y
+	if is_taken and scene_head.is_finite():
+		_head.twist = scene_head.x + _said.x
+		_head.pitch = scene_head.y + _said.y
 
 
 ## The part of an angle beyond `within`.
@@ -741,6 +748,50 @@ func give_to_scene() -> void:
 	body.position = Vector3.ZERO
 	_solid.disabled = true
 	_pose.targets = PoseTargets.new()
+
+
+## Every peer: a scene poses his limbs so this frame, and has put his root where it is (`give_to_scene`).
+func pose_as(targets: PoseTargets) -> void:
+	_pose.targets = targets
+
+
+## His measures and his bones, for a scene that poses him.
+func rig() -> RigMeasure:
+	return _pose.rig
+
+
+func skeleton() -> Skeleton3D:
+	return _skeleton
+
+
+## Every peer: the scene is over, he stands on his own feet where it left him.
+func take_back() -> void:
+	is_taken = false
+	scene_head = Vector2.INF
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+	rotation = Vector3(0.0, rotation.y, 0.0)
+	_target = transform
+	_last = global_position
+	_pace = 0.0
+	_push_weight = 0.0
+	_solid.disabled = is_riding
+	_pose.targets = PoseTargets.new()
+	body.play(idle_clip)
+	reset_physics_interpolation()
+
+
+## Every peer, for a scene: his bike has left his hands and is there now.
+func let_go_of_bike(at: Transform3D) -> void:
+	_apply_dismount(at)
+	_set_walking(false)
+	var lamp_: BikeLamp = parked_bike().find_child(String(BikeLamp.NODE_NAME), true, false) as BikeLamp
+	if lamp_ != null:
+		lamp_.set_lit(true)
+
+
+## Every peer: the bike that stands or lies about without him, or null.
+func parked_bike() -> HeroBike:
+	return get_parent().get_node_or_null(PARKED_NODE) as HeroBike
 
 
 ## Host: what he does while he stands.

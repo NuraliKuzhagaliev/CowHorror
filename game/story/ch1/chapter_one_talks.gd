@@ -77,8 +77,15 @@ const DOG_FOOD: Array = [["ALI?", "S5_DOG_FOOD"], ["1:ARM", "S5_DOG_FOOD_ARM"]]
 # Scene 6: the bridge.
 const DROP: Array = [["KIR>TIM", "S6_DROP"]]
 const FALLS: Array = [["ARM", "S6_MOVE"], ["DAN?", "S6_GO"]]
+## He hangs over the edge (BridgeHand); then he is out, by somebody's hand or by himself.
+const YOUR_HAND: Array = [["ARM", "BH_YOUR_HAND"]]
+const OWES_A_LIFE: Array = [["ARM", "BH_OWES_A_LIFE"]]
+const NO_HURRY: Array = [["ARM", "BH_NO_HURRY"]]
 const NO_WAY_BACK: Array = [["TIM", "S6_OKAY"], ["ALI>TIM", "S6_GONE"], ["ARM", "S6_FILM"]]
 const FILMED: Array = [["ARM", "S6_GOT_IT"]]
+## The far light (LightTalk): it has blinked back, and later it has counted them.
+const IT_ANSWERED: Array = [["*", "FL_ANSWERED"]]
+const ONE_FOR_EACH: Array = [["*", "FL_ONE_EACH"], ["ARM", "FL_HM", 0.6]]
 # Scene 7: the fork.
 const SIGN: Array = [["ARM", "S7_SIGN"], ["KIR>TIM", "S7_FORWARD"]]
 # Scene 8: the embankment, the thorns, the repair.
@@ -119,7 +126,7 @@ const WHISTLE: Array = [["DAN>TIM", "S9_WHISTLE"], ["KIR>DAN>TIM", "S9_PHONES"]]
 ## On the way back to the bikes one of those who waved remembers it.
 const HE_ASKED: Array = [["*", "C1_ASKED"]]
 const BUSHES: Array = [["*", "S9_NO_WAY"]]
-const NO_SIGNAL: Array = [["*", "S9_NO_SIGNAL"]]
+const NO_SIGNAL: Array = [["*", "S9_NO_SIGNAL"], ["KIR>TIM>*", "S9_THE_LIGHT"]]
 # Scenes 10 and 11: the cow, the chase, the farm.
 const LAMP_IS_BACK: Array = [["KIR>DAN>TIM", "C1_LAMP_BACK"]]
 const A_COW: Array = [["DAN>TIM", "S10_JUST_COW"]]
@@ -138,7 +145,7 @@ const FIELD: Dictionary[FieldHunt.Line, Array] = {
 
 ## Text keys (without the variant for one or for many) that are said in panic, and those that are whispered.
 const PANIC: Array[String] = [
-	"S4_HEY", "S4_SORRY", "S5_THING", "S6_MOVE", "S6_GO", "S9_WHAT", "S9_THINGS", "S9_WHISTLE", "S9_NO_SIGNAL", "S10_BIKES", "S10_BEHIND",
+	"S4_HEY", "S4_SORRY", "S5_THING", "S6_MOVE", "S6_GO", "BH_YOUR_HAND", "S9_WHAT", "S9_THINGS", "S9_WHISTLE", "S9_NO_SIGNAL", "S10_BIKES", "S10_BEHIND",
 	"S10_JUMPED", "S11_RIGHT", "FIELD_GO", "C1_LIGHTS_ON", "C1_IN_FRONT",
 ]
 const WHISPER: Array[String] = [
@@ -146,6 +153,16 @@ const WHISPER: Array[String] = [
 	"FIELD_WAIT", "FIELD_RIDE_ON",
 	"C1_MISSED", "C1_DARK", "C1_LAMPS", "C1_ONE_BY_ONE", "C1_ASKED", "C1_LAMP_BACK",
 ]
+
+
+## The light has blinked: `tag` says it in the place of "*" (whoever blinked, or anybody).
+static func about_the_light(beats: Array, tag: String) -> Array:
+	return beats.map(func(beat: Array) -> Array: return [tag if beat[0] == "*" else beat[0]] + beat.slice(1))
+
+
+## When he is out: somebody asks, he answers, and they see what is left.
+static func after_the_bridge(was_helped: bool) -> Array:
+	return NO_WAY_BACK.slice(0, 1) + (OWES_A_LIFE if was_helped else NO_HURRY) + NO_WAY_BACK.slice(1)
 
 
 static func is_one_of(text_key: String, bases: Array[String]) -> bool:

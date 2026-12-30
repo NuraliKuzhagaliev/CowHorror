@@ -161,7 +161,8 @@ func work(friend: RoadFriend, delta: float) -> bool:
 		Step.WAITING:
 			let_them(false)
 			_back_at = friend.global_position
-			friend.dismount(friend.global_transform * Transform3D(Basis.IDENTITY, Vector3(BikePush.SIDE, 0.0, BikePush.ALONG)))
+			if friend.parked_bike() == null:
+				friend.dismount(friend.global_transform * Transform3D(Basis.IDENTITY, Vector3(BikePush.SIDE, 0.0, BikePush.ALONG)))
 			_walk(friend, [_back_at, _hand_stand(0.0)], WALK, Step.WALKING_UP)
 		Step.WALKING_UP:
 			if not friend.is_moving:

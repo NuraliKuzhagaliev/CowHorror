@@ -129,6 +129,8 @@ var bell: ArmanBell
 var narrator: StoryNarrator
 ## Host: what is being said now.
 var talk: Conversation
+## The light out in the steppe (it is made with the level, after the story).
+var light_talk: LightTalk
 var bush: FearBush
 var clues: RoadClues
 ## They look at his camera together.
@@ -407,6 +409,9 @@ func tick(delta: float) -> void:
 			_follow(team, delta)
 			_ride_into_the_swarm(team, delta)
 			_talk_on_the_ride(delta)
+			# Until the locusts: what they leave behind is to be silent.
+			if light_talk != null and _is_moo_talked and swarm.state == LocustSwarm.State.WAITING:
+				light_talk.tick(team, team.size() + 1, delta)
 			if swarm.is_over():
 				events.tick(delta, team, talk.is_over())
 			if friend.is_moving and _lead.is_waiting:

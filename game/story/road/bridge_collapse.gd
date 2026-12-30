@@ -4,8 +4,8 @@ extends Node
 ## STANDING  whole; its far end hangs 2 m over the rest of the bridge
 ## CREAKING  somebody has walked onto it: it creaks and crumbs fall
 ## FALLING   somebody is near its end and all of them are on it: the pier gives way and the end comes down on the far part; now one can run on
-## GONE      the last one is on the far part: the near end slips off its support, and the narrow edge they came over falls
-##           into the river piece by piece, the piece at their feet first. When the last piece at the deck is gone it is
+## GONE      the players are on the far part and Arman comes behind them: the near end slips off its support, and the narrow
+##           edge they came over falls into the river piece by piece, the piece under his feet first (BridgeHand). When the last piece at the deck is gone it is
 ##           quiet for a breath; then the pier gives way, the deck breaks in two and all of it goes down into the river.
 ##           Forty metres of nothing are left: there is no way back (the owner, 2026-12-29).
 ## The collapse itself kills nobody; stepping off the bridge does (FallWatch). The host decides when; every peer moves
@@ -39,6 +39,9 @@ const HALF_WIDTH: float = 5.3
 const WARN_AT: float = 4.2
 const COLLAPSE_AT: float = 32.2
 const OVER_AT: float = 51.0
+## Past the end of what falls, on the far part. Arman comes last: it goes when he is no further back than this.
+const PAST_EDGE: float = 43.2
+const HE_FROM: float = 33.0
 ## How far to the sides and up or down of the deck's line somebody still counts as on the bridge.
 const REACH: Vector2 = Vector2(9.0, 8.0)
 ## The fall: the seconds of creaking before it, of the fall itself and of the two halves of the bounce; how far the end
@@ -77,7 +80,7 @@ const WATER_SOUND: String = "bridge_water"
 const BREAK_REACH: float = 260.0
 ## All of them over for this long before it goes. A bike somebody left on the other bank is waited for a little longer,
 ## then it is found on the embankment beyond the bridge (model coordinates).
-const OVER_SECONDS: float = 1.0
+const OVER_SECONDS: float = 0.25
 const BIKE_SECONDS: float = 5.0
 ## From the far part one sees it go, up to here (z of the model); further on the hill is before it. When the first of them
 ## gets this far (y) and the last is over, nothing is waited for any more.
@@ -227,7 +230,12 @@ func is_moving() -> bool:
 
 ## Whether whoever stands here has the falling bridge before them, not the hill they have run down.
 func is_seen_from(world: Vector3) -> bool:
-	return is_over(world) and RiversideKit.to_model(world).z <= SEEN_FROM.x
+	return is_over(world, PAST_EDGE) and RiversideKit.to_model(world).z <= SEEN_FROM.x
+
+
+## Every peer: a place of the whole deck in the world, turned as the deck is (+Z on to the far bank).
+func edge_at(place: Vector3) -> Transform3D:
+	return Transform3D(_whole.basis.orthonormalized(), _whole * place)
 
 
 static func fall_seconds() -> float:
@@ -330,7 +338,7 @@ func _is_past(player: Player, along: float) -> bool:
 
 ## Host: past it on the bridge, or already far down the hill: who has run on ahead must not keep it from falling.
 func _has_passed(player: Player, along: float) -> bool:
-	return _is_past(player, along) or is_over(player.global_position)
+	return _is_past(player, along) or is_over(player.global_position, PAST_EDGE)
 
 
 ## Over it: on the far part, or anywhere on down the hill.
@@ -341,8 +349,8 @@ func is_over(world: Vector3, along: float = OVER_AT) -> bool:
 func _watch_the_run(team: Array[Player], delta: float) -> void:
 	if not is_down() or clock < fall_seconds():
 		return
-	if team.is_empty() or not is_over(_friend.global_position) or not team.all(
-			func(player: Player) -> bool: return is_over(player.global_position)):
+	if team.is_empty() or not is_over(_friend.global_position, HE_FROM) or not team.all(
+			func(player: Player) -> bool: return is_over(player.global_position, PAST_EDGE)):
 		_over_for = 0.0
 		return
 	_over_for += delta

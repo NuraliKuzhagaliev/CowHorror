@@ -90,3 +90,15 @@ PROMPT_MOVE_FENCE,Move the fence,Сдвинуть сетку
 C1_HINT_DASH,Hold [%s]: stand on the pedals,Держите [%s]: рвануть
 C1_HINT_HANG,[%s] beside a rider: hang the mug,[%s] рядом с кем-то: повесить Кружку
 C1_HINT_SOFT,Hold [%s]: pedal softly,Держите [%s]: ехать тихо
+BH_YOUR_HAND,YOUR HAND!,РУКУ!
+BH_OWES_A_LIFE,I owe you my life. And a water.,Я тебе жизнь должен. И воду.
+BH_NO_HURRY_G,"No, no. Take your time.",Не-не. Не торопитесь.
+BH_NO_HURRY_S,"No, no. Take your time.",Не-не. Не торопись.
+PROMPT_GIVE_HAND,Hold his hand,Держать его за руку
+PROMPT_HOLD_JACKET,Hold them by the jacket,Держать за куртку
+FL_ANSWERED,It answered.,Он ответил.
+FL_ONE_EACH,One for each of us. Polite.,По одному на каждого. Вежливый.
+FL_HM,...Hm.,...Хм.
+FL_HINT,{torch}: blink at the light,{torch}: мигнуть огоньку
+S9_THE_LIGHT,The light! Someone blinked at us. They'll help!,Огонёк! Нам же кто-то мигал. Там помогут!
+PROMPT_HELP_UP,Help him up,Помочь подняться

@@ -80,6 +80,7 @@ const NIGHT_INSECTS: float = 0.75
 var _quiet: float = 1.0
 ## Host: who has not crossed the end of location 1 yet is waited for, but not for ever.
 var _patience: TeamPatience = TeamPatience.new()
+var far_light: FarLight
 var _sky: SkyRig
 var _black: ColorRect
 var _title: Label
@@ -130,9 +131,18 @@ func _ready() -> void:
 	_build_end_fence()
 	gate = BridgeGate.create(self)
 	story.gate = gate
+	story.spill = ArmanSpill.create(self, story.friend)
 	collapse = BridgeCollapse.create(self, story.narrator, story.friend)
 	story.collapse = collapse
 	story.look = LookLock.create(self)
+	story.spill.look = story.look
+	story.hand = BridgeHand.create(self, collapse, story.friend, story.look)
+	# Out of the steppe behind the river: nobody sees it before there is no way back.
+	LightTalk.forget()
+	far_light = FarLight.create(self, RiversideStory.farm_place(), FarLight.OVER_THE_HILLS)
+	far_light.is_lit = false
+	collapse.way_back_gone.connect(func() -> void: far_light.is_lit = true)
+	story.light_talk = LightTalk.create(self, far_light, story.talk)
 	# The first scene begins in the dark.
 	cover(true, 0.0)
 	# Past the bridge there is not a soul: the last cars drive away.

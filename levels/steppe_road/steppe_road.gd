@@ -7,6 +7,8 @@ const BIKE_COUNT: int = 4
 ## The area of the map (world x, z), the same as the outline in bounds.tres.
 const FLOOR_FROM: Vector2 = Vector2(-372.0, -70.0)
 const FLOOR_SIZE: Vector2 = Vector2(812.0, 470.0)
+## The farm's yard on the farm's map: there the farmer's lantern is (FarLight).
+const FARM_YARD: Vector3 = Vector3(40.0, 6.0, 20.0)
 const FADE_SECONDS: float = 1.2
 const BLACK_SECONDS: float = 1.8
 
@@ -23,6 +25,8 @@ var exit_join: Transform3D = FieldJoin.TO_FARM
 
 var _black: ColorRect
 var _title: Label
+var far_light: FarLight
+var _farm_ahead: FarmAhead
 
 
 func _ready() -> void:
@@ -32,10 +36,12 @@ func _ready() -> void:
 	spawn_point = SteppeKit.marker(steppe, "spawn_loc03") + Vector3(0.0, 0.3, -1.3)
 	_build_safety_floor()
 	fog = RoadFog.create(self, steppe, SteppeNight.build(self, RoadFog.FIRST_HEADING))
-	FarmAhead.create(self, FieldJoin.add_farm(self, steppe), FieldJoin.TO_FARM.affine_inverse())
+	_farm_ahead = FarmAhead.create(self, FieldJoin.add_farm(self, steppe), FieldJoin.TO_FARM.affine_inverse())
+	far_light = FarLight.create(self, FieldJoin.TO_FARM.affine_inverse() * FARM_YARD, FarLight.OVER_THE_CORN)
 	_build_card()
 	_build_bikes()
 	story = SteppeStory.create(self)
+	story.light_talk = LightTalk.create(self, far_light, story.talk)
 	SteppeDog.create(self, steppe, story)
 	# On every peer from the start: the host's call to play a recording must find it (as M-01 in MECHANICS_REVIEW_2).
 	CutscenePlayer.ensure(self)
@@ -50,6 +56,13 @@ func _ready() -> void:
 	DreadDirector.create(self, story)
 	MapBounds.add_to(self, preload("res://levels/steppe_road/bounds.tres"))
 	Papers.create(self, self)
+
+
+func _process(_delta: float) -> void:
+	var eye: Camera3D = get_viewport().get_camera_3d()
+	if eye != null:
+		var at: Vector3 = eye.global_position
+		far_light.covered = FarLight.cover_at(at.x, fog.level * (1.0 - fog.cleared), _farm_ahead.strength_for(at))
 
 
 ## The artist's ground stops a rider; this floor, under the whole area, only catches what gets past it.

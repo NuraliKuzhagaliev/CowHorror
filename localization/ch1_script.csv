@@ -126,8 +126,8 @@ S9_WHISTLE_S,What was that whistling?! Someone grabbed him... right behind me!,�
 S9_NO_WAY,No... no way I'm going into those bushes!,Нет... я ни за что в эти кусты не полезу!
 S9_PHONES_G,Check your phones! Maybe we've got signal out here — call for help!,Проверьте связь! Вдруг тут ловит — надо звать на помощь!
 S9_PHONES_S,(Need to check my phone... maybe there's signal out here.),(Надо проверить связь... вдруг тут телефон ловит.)
-S9_NO_SIGNAL_G,Nothing! Still no signal! We can't call anyone and we're NOT going in there — back to the bikes! We need to get help!,"Пусто! Связи нет! Никому не дозвониться, и в кусты мы точно не полезем — обратно к великам! Надо гнать за помощью!"
-S9_NO_SIGNAL_S,Nothing... still no signal! I can't call anyone and I'm NOT going in there — back to the bike! I need to get help!,"Пусто... связи нет! Никому не дозвониться, и в кусты я точно не полезу — обратно к велику! Надо гнать за помощью!"
+S9_NO_SIGNAL_G,"Nothing. No signal.","Пусто. Связи нет."
+S9_NO_SIGNAL_S,"Nothing. No signal.","Пусто. Связи нет."
 S10_JUST_COW,Wait... is that just a cow?,"Погоди... это что, просто корова?"
 S10_BIKES_G,WHAT THE FUCK— GET ON THE BIKES! GO! GO!,ЧТО ЗА ХУЙНЯ— НА ВЕЛИКИ! ГОНИ! ГОНИ!
 S10_BIKES_S,WHAT THE FUCK— THE BIKE! GO! GO!,ЧТО ЗА ХУЙНЯ— НА ВЕЛИК! ГОНИ! ГОНИ!
@@ -135,7 +135,7 @@ S10_BEHIND_G,IT'S RIGHT BEHIND US! DON'T STOP!,ОНА ПРЯМО ЗА НАМИ! 
 S10_BEHIND_S,IT'S RIGHT BEHIND ME! DON'T STOP!,ОНА ПРЯМО ЗА МНОЙ! НЕ ТОРМОЗИ!
 S10_JUMPED_G,IT JUMPED OVER US! IT'S COMING STRAIGHT AT US!,ОНА ПЕРЕПРЫГНУЛА ЧЕРЕЗ НАС! ОНА НЕСЁТСЯ ПРЯМО НАВСТРЕЧУ!
 S10_JUMPED_S,IT JUMPED OVER ME! IT'S COMING STRAIGHT AT ME!,ОНА ПЕРЕПРЫГНУЛА ЧЕРЕЗ МЕНЯ! ОНА НЕСЁТСЯ ПРЯМО НА МЕНЯ!
-S11_RIGHT,RIGHT! TURN INTO THE FIELDS! THERE'S LIGHTS — A FARM!,НАПРАВО! В ПОЛЯ! ТАМ ОГНИ — ФЕРМА!
+S11_RIGHT,THAT'S THE LIGHT! GO RIGHT! A FARM!,ТОТ САМЫЙ ОГОНЁК! НАПРАВО! ФЕРМА!
 S11_UP_G,"Get up! It stopped... no, it's still in the bushes! Through the fence — NOW!","Вставайте! Она остановилась... нет, она всё ещё в кустах! За забор — БЫСТРО!"
 S11_UP_S,"Shit... it stopped... no, it's still in the bushes! Through the fence — NOW!","Блин... она остановилась... нет, она всё ещё в кустах! За забор — БЫСТРО!"
 CH1_GATHER,Gather around the camera to watch the tape (%s/%s),"Соберитесь у камеры, чтобы посмотреть запись (%s/%s)"
