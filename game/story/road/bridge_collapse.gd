@@ -30,7 +30,7 @@ const CHUNKS: String = "bridge_fall_chunk_*"
 const CREAK_SOUND: String = "res://assets/audio/map_v15/bridge_creak.wav"
 const CRASH_SOUND: String = "res://assets/audio/map_v15/bridge_crash.wav"
 const STRIP_SOUND: String = "bridge_strip"
-const PUFF: Texture2D = preload("res://assets/weather/textures/tex_fog_puff.png")
+const CLOUD: Texture2D = preload("res://assets/weather/textures/tex_dust_cloud.png")
 ## The deck in its own space: from the hinge along +Z to its end, and to the pier (metres); half its width.
 const LENGTH: float = 42.0
 const PIER_AT: float = 24.0
@@ -118,15 +118,12 @@ const SPLASHES_OF: Array[int] = [0, 3, 6, 9]
 const DECK_SPLASHES: Array[float] = [7.0, 14.0, 24.0]
 ## The water stands higher than the edge they look over from.
 const DECK_SPLASH_SPEED: float = 19.0
-const DECK_DUST_SPEED: float = 5.5
 const BIG: float = 2.2
 const WATER_Y: float = -3.6
 ## The halves fall about so far to it (metres).
 const DECK_HEIGHT: float = 9.0
-const DUST_COLOUR: Color = Color(0.42, 0.4, 0.37)
-## The big clouds are seen from the other end of the night: they carry the light of the moon in them.
-const MOONLIT_DUST: Color = Color(0.3, 0.3, 0.36)
-const SPLASH_COLOUR: Color = Color(0.6, 0.68, 0.78)
+const DUST_COLOUR: Color = Color(0.31, 0.275, 0.26)
+const SPLASH_COLOUR: Color = Color(0.22, 0.25, 0.36)
 const SPLASH_SPEED: float = 7.0
 
 var state: State = State.STANDING
@@ -199,14 +196,14 @@ func _ready() -> void:
 		_strip_from.append(_sag.global_transform.affine_inverse() * strip.global_transform)
 	_halve_the_deck()
 	for spot: Vector3 in [Vector3(0.0, 0.5, LENGTH), Vector3(0.0, 0.0, PIER_AT), Vector3(0.0, 0.5, 0.0)]:
-		_dust.append(_make_dust(_sag, spot))
-	_dust.append(_make_dust(_sag, Vector3(0.0, 0.5, BREAKS_AT), MOONLIT_DUST, DECK_DUST_SPEED, BIG))
+		_dust.append(_make_dust(spot))
+	_dust.append(_make_dust(Vector3(0.0, 0.5, BREAKS_AT), BIG))
 	for index: int in SPLASHES_OF:
 		var at: Vector3 = _strips[index].global_position
-		_splash.append(_make_dust(self, Vector3(at.x, RiversideKit.OFFSET.y + WATER_Y, at.z), SPLASH_COLOUR, SPLASH_SPEED))
+		_splash.append(_make_splash(Vector3(at.x, RiversideKit.OFFSET.y + WATER_Y, at.z), SPLASH_SPEED))
 	for along: float in DECK_SPLASHES:
 		var under: Vector3 = _whole * Vector3(0.0, 0.0, along)
-		_splash.append(_make_dust(self, Vector3(under.x, RiversideKit.OFFSET.y + WATER_Y, under.z), SPLASH_COLOUR, DECK_SPLASH_SPEED, BIG))
+		_splash.append(_make_splash(Vector3(under.x, RiversideKit.OFFSET.y + WATER_Y, under.z), DECK_SPLASH_SPEED, BIG))
 	_sparks = _make_sparks(Vector3(0.0, 0.5, LENGTH))
 	_break_sparks = _make_sparks(Vector3(0.0, 0.3, BREAKS_AT), 0.09)
 	_build_fill()
@@ -645,44 +642,82 @@ func _build_fill() -> void:
 		(shown as VisualInstance3D).layers |= FigureLight.LAYER
 
 
-## Concrete dust at a place of the deck (`under` it, in its space), or water thrown up. Made with the level: the first one
+## Concrete dust at a place of the deck (in its space): a few wide thin sheets that roll out to the sides, hang and sink. No brighter
+## than the bank behind it: no light of the scene falls on it, its colour is that of the night. Made with the level: the first one
 ## made in the middle of the fall froze the picture.
-func _make_dust(under: Node, spot: Vector3, colour: Color = DUST_COLOUR, upward: float = 2.6, big: float = 1.0) -> CPUParticles3D:
-	var dust: CPUParticles3D = CPUParticles3D.new()
-	var quad: QuadMesh = QuadMesh.new()
-	quad.size = Vector2(1.6, 1.6)
+func _make_dust(spot: Vector3, big: float = 1.0) -> CPUParticles3D:
+	var dust: CPUParticles3D = _make_cloud(4.2 * big, DUST_COLOUR, 0.5)
+	dust.amount = roundi(9.0 * big)
+	dust.lifetime = 5.5
+	dust.emission_box_extents = Vector3(3.4, 0.4, 2.4) * big
+	dust.spread = 85.0
+	dust.initial_velocity_min = 0.6 * big
+	dust.initial_velocity_max = 3.4 * big
+	dust.damping_min = 1.0
+	dust.damping_max = 2.2
+	dust.gravity = Vector3(0.0, -0.55, 0.0)
+	_sag.add_child(dust)
+	dust.position = spot
+	return dust
+
+
+## Water thrown up where a piece strikes it: narrow, quickly down again.
+func _make_splash(at: Vector3, upward: float, big: float = 1.0) -> CPUParticles3D:
+	var splash: CPUParticles3D = _make_cloud(1.7 * big, SPLASH_COLOUR, 0.55)
+	splash.amount = roundi(16.0 * big)
+	splash.lifetime = 2.2
+	splash.emission_box_extents = Vector3(3.0, 0.2, 1.6)
+	splash.spread = 22.0
+	splash.initial_velocity_min = upward * 0.3
+	splash.initial_velocity_max = upward
+	splash.gravity = Vector3(0.0, -7.0, 0.0)
+	add_child(splash)
+	splash.global_position = at
+	return splash
+
+
+## Flat torn clouds, each turned another way, that grow and thin out.
+static func _make_cloud(size: float, colour: Color, thick: float) -> CPUParticles3D:
 	var look: StandardMaterial3D = StandardMaterial3D.new()
-	look.albedo_texture = PUFF
+	look.albedo_texture = CLOUD
 	look.vertex_color_use_as_albedo = true
-	if big > 1.0:
-		look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# The colours above are as they are seen, not as light: else dust in the night is nearly white.
+	look.vertex_color_is_srgb = true
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	look.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = Vector2.ONE * size
 	quad.material = look
-	dust.mesh = quad
+	var cloud: CPUParticles3D = CPUParticles3D.new()
+	cloud.mesh = quad
+	cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var fade: Gradient = Gradient.new()
-	fade.set_color(0, Color(colour, 0.55))
+	fade.set_color(0, Color(colour, 0.0))
 	fade.set_color(1, Color(colour, 0.0))
-	dust.color_ramp = fade
-	dust.amount = roundi(34 * big)
-	dust.lifetime = 3.2
-	dust.one_shot = true
-	dust.explosiveness = 0.92
-	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	dust.emission_box_extents = Vector3(3.4, 0.2, 2.4)
-	dust.direction = Vector3.UP
-	var is_water: bool = under != _sag
-	dust.spread = 25.0 if is_water else 75.0
-	dust.initial_velocity_min = upward * 0.25
-	dust.initial_velocity_max = upward
-	dust.gravity = Vector3(0.0, -5.0 if is_water else -0.25, 0.0)
-	dust.scale_amount_min = 0.8 * big
-	dust.scale_amount_max = 2.6 * big
-	dust.emitting = false
-	under.add_child(dust)
-	dust.position = spot
-	return dust
+	fade.add_point(0.07, Color(colour, thick))
+	fade.add_point(0.45, Color(colour, thick * 0.55))
+	cloud.color_ramp = fade
+	var grows: Curve = Curve.new()
+	grows.add_point(Vector2(0.0, 0.35))
+	grows.add_point(Vector2(0.3, 0.75))
+	grows.add_point(Vector2(1.0, 1.0))
+	cloud.scale_amount_curve = grows
+	cloud.scale_amount_min = 0.7
+	cloud.scale_amount_max = 1.5
+	cloud.angle_min = -180.0
+	cloud.angle_max = 180.0
+	cloud.angular_velocity_min = -9.0
+	cloud.angular_velocity_max = 9.0
+	cloud.one_shot = true
+	# All at once and a step ahead: a particle has no colour in the picture it is born in, it is a black sheet there.
+	cloud.explosiveness = 1.0
+	cloud.preprocess = 0.1
+	cloud.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	cloud.direction = Vector3.UP
+	cloud.emitting = false
+	return cloud
 
 
 ## Sparks of the bent iron where the end strikes.
