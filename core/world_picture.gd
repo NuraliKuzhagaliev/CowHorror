@@ -27,8 +27,11 @@ static func shrink_for(level_shrink: int, smooth: bool) -> int:
 ## Puts one of the two ways to work on the screen of the world.
 static func show_on(screen: SubViewportContainer, world: SubViewport, shrink: int, smooth: bool) -> void:
 	screen.stretch_shrink = 1 if smooth else shrink
-	# In a window of more than twice 1280x720 the picture is blown up once more.
+	# In a window bigger than 1280x720 the finished picture is stretched once more.
 	screen.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if smooth else CanvasItem.TEXTURE_FILTER_NEAREST
+	var last_step: ShaderMaterial = screen.material as ShaderMaterial
+	if last_step != null:
+		last_step.set_shader_parameter(&"dither_by_screen", smooth)
 	world.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if smooth else Viewport.SCALING_3D_MODE_BILINEAR
 	world.scaling_3d_scale = 1.0 / shrink if smooth else 1.0
 	world.fsr_sharpness = SOFTNESS

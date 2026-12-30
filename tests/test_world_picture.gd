@@ -142,6 +142,31 @@ func test_every_word_has_both_languages() -> void:
 			assert_ne(String(words.get_message(key)), "", "%s %s" % [key, language])
 
 
+## Regression: at 1920x1080 a pattern of the picture's own pixels made the smooth picture up to 2 % darker, in stripes.
+func test_the_dither_is_as_fine_as_the_screen_in_the_smooth_picture_only() -> void:
+	var screen: SubViewportContainer = _screen()
+	var last_step: ShaderMaterial = ShaderMaterial.new()
+	last_step.shader = load("res://assets/shaders/psx_post.gdshader") as Shader
+	screen.material = last_step
+	for smooth: bool in [true, false]:
+		WorldPicture.show_on(screen, screen.get_child(0) as SubViewport, 2, smooth)
+		assert_eq(bool(last_step.get_shader_parameter(&"dither_by_screen")), smooth)
+
+
+## Regression: a drop as pale as in the pixels all but vanished in the smooth picture.
+func test_the_rain_is_as_thick_in_both_pictures() -> void:
+	var level: Node3D = add_child_autofree(Node3D.new())
+	var storm: Storm = Storm.create(level)
+	storm.begin(0.1)
+	for picture: int in Settings.Picture.values():
+		Settings.picture = picture
+		Settings.apply()
+		var rain: GPUParticles3D = storm.find_child("Rain", false, false) as GPUParticles3D
+		var drop: ShaderMaterial = (rain.draw_pass_1 as QuadMesh).material as ShaderMaterial
+		var wanted: float = Storm.DROP_SMOOTH if Settings.is_smooth() else Storm.DROP_COLOUR.a
+		assert_almost_eq((drop.get_shader_parameter(&"tint") as Color).a, wanted, 0.001)
+
+
 ## Regression: a burst that went between the physics step and the drawing smeared the cow in the smooth picture.
 func test_bursts_and_flashes_go_in_the_physics_step() -> void:
 	var at_the_wrong_time: Array[String] = []

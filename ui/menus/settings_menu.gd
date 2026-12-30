@@ -142,13 +142,14 @@ func _make_line(key: String) -> HBoxContainer:
 
 
 ## A small line under a row that says what the choice does not do.
-func _make_hint(key: String) -> Label:
+func _make_hint(key: String) -> Control:
+	var line: HBoxContainer = _make_line("")
 	var hint: Label = Label.new()
 	hint.text = key
 	hint.add_theme_font_size_override(&"font_size", HINT_SIZE)
 	hint.add_theme_color_override(&"font_color", HINT_COLOUR)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	return hint
+	line.add_child(hint)
+	return line
 
 
 ## Each language under its own name, so it can be found from any other one.

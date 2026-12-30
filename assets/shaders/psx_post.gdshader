@@ -9,6 +9,9 @@ global uniform float psx_vignette;
 global uniform float psx_gamma;
 
 uniform float levels = 32.0;
+// The pattern in pixels of the screen, not of the picture: the smooth picture (WorldPicture) is not stretched in whole
+// steps, and there a pattern of its own pixels turns into stripes and darkens it.
+uniform bool dither_by_screen = false;
 // Colour grade: less colour, cold shadows, a sickly warm in the lights. 0 turns it off.
 uniform float grade : hint_range(0.0, 1.0) = 0.55;
 
@@ -34,7 +37,7 @@ void fragment() {
 	float edge = smoothstep(0.30, 0.80, length(centred * vec2(1.0, 0.95)) * 1.15);
 	colour *= 1.0 - psx_vignette * edge * 1.4;
 	if (psx_dither > 0.5) {
-		ivec2 cell = ivec2(UV / TEXTURE_PIXEL_SIZE) % 4;
+		ivec2 cell = ivec2(dither_by_screen ? FRAGCOORD.xy : UV / TEXTURE_PIXEL_SIZE) % 4;
 		float threshold = BAYER[cell.x][cell.y] / 16.0 - 0.5;
 		vec3 curved = pow(max(colour, vec3(0.0)), vec3(STEP_CURVE)) * (levels - 1.0);
 		colour = pow(max(floor(curved + 0.5 + threshold * 0.9), vec3(0.0)) / (levels - 1.0), vec3(1.0 / STEP_CURVE));
