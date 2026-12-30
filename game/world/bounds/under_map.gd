@@ -43,7 +43,7 @@ func _ready() -> void:
 	_picture.shader = SHADER
 	_picture.set_shader_parameter(&"sky_tex", load(MOON))
 	# The level is drawn at half the size of the screen.
-	_picture.set_shader_parameter(&"pixel", 2.0)
+	_picture.set_shader_parameter(&"pixel", 2.0 * Settings.world_grain())
 	var whole: ColorRect = ColorRect.new()
 	whole.set_anchors_preset(Control.PRESET_FULL_RECT)
 	whole.mouse_filter = Control.MOUSE_FILTER_IGNORE

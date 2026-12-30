@@ -39,6 +39,10 @@ const PRESETS: Array[Dictionary] = [
 	},
 ]
 
+## What the smooth picture changes in them: it is made of several frames, each looked at from a hair's breadth aside, and
+## snapped vertices would jump from cell to cell in every one of them.
+const UNSNAPPED: Dictionary[StringName, Variant] = {&"psx_jitter_strength": 0.0, &"psx_snap_grid": Vector2.ZERO}
+
 const DRAIN: String = """	float light = dot(colour, vec3(0.35, 0.5, 0.15));
 	float skin = smoothstep(0.02, 0.1, colour.r - colour.b) * smoothstep(-0.02, 0.02, colour.g - colour.b * 0.92);
 	// Very blue, because the light it is seen by is a lantern's.

@@ -68,6 +68,7 @@ var _map: Node3D
 var _space_heights: PackedFloat32Array = PackedFloat32Array()
 var _layers: Array[ShaderMaterial] = []
 var _swarm: Node3D
+var _is_stirred: bool = false
 var _dead: MultiMeshInstance3D
 var _riders: Dictionary[Vehicle, LocustGuests] = {}
 var _roar: AudioStreamPlayer3D
@@ -271,6 +272,9 @@ func _run(delta: float) -> void:
 	fence.advance(clock, delta)
 	for layer: ShaderMaterial in _layers:
 		layer.set_shader_parameter(&"clock", clock)
+		layer.set_shader_parameter(&"told_at", ShaderClock.now)
+	if Settings.is_smooth():
+		_stir()
 	var thick: float = thickness(clock)
 	_roar.position = Vector3(0.0, 1.5, lerpf(12.0, 0.0, smoothstep(-1.5, 0.4, clock)) - 22.0 * smoothstep(LASTS - 1.5, FREE_AT, clock))
 	_roar.volume_db = lerpf(-13.0, ROAR_DB, clampf(thick, 0.0, 1.0)) if clock < LASTS - 2.0 else lerpf(-60.0, ROAR_DB, pow(thick, 0.35))
@@ -284,6 +288,17 @@ func _run(delta: float) -> void:
 	if clock > 0.35:
 		_dead.visible = true
 	_beset(delta, thick)
+
+
+## The engine looks for the way things have come only where something stands elsewhere than a picture ago, and the insects
+## are moved by their shader alone: each layer is shifted by a tenth of a millimetre and back.
+func _stir() -> void:
+	_is_stirred = not _is_stirred
+	for many: Node in _swarm.get_children():
+		var layer: MultiMeshInstance3D = many as MultiMeshInstance3D
+		if layer != null:
+			var shift: Vector3 = Vector3.UP * (0.0001 if _is_stirred else 0.0)
+			RenderingServer.instance_set_transform(layer.get_instance(), layer.global_transform.translated(shift))
 
 
 ## 0..1: how much of the swarm is over the road now.

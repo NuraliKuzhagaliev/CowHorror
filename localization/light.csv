@@ -20,3 +20,8 @@ SET_LIMIT_SCREEN,As the screen,Как у экрана
 SET_LIMIT_NONE,No limit,Без ограничения
 SET_VSYNC,Vertical sync (no torn picture),Вертикальная синхронизация
 SET_SHOW_FPS,Show frames per second,Показывать кадры в секунду
+SET_PICTURE,Picture,Картинка
+SET_PICTURE_PIXELS,Pixels (PS1),Пиксели (PS1)
+SET_PICTURE_SMOOTH,Smooth (FSR 2),Гладкая (FSR 2)
+SET_PICTURE_HINT,Smooth does not make the game faster.,Гладкая картинка не ускоряет игру.
+SET_PICTURE_ONLY,This computer can only show the pixels.,Этот компьютер показывает только пиксели.

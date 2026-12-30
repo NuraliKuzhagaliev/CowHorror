@@ -3,6 +3,8 @@ extends RefCounted
 ## Small particle effects in the same crude style as the rest of the picture: flat, unlit
 ## squares that pop, fall and fade. Everything here is cosmetic: it runs on each peer from
 ## events they already receive, and nothing is sent over the network for it.
+## Bursts and flashes go in the physics step, never between it and the drawing: whatever is deleted there makes the
+## engine forget for one picture where moving things came from, and FSR 2 (WorldPicture) smears them.
 
 const BURST_LIFETIME: float = 0.8
 
@@ -56,7 +58,7 @@ static func burst(anchor: Node, where: Vector3, color: Color, count: int = 16, s
 		var tween: Tween = piece.create_tween()
 		tween.tween_method(func(t: float) -> void:
 			piece.position = velocity * t + Vector3(0.0, -0.5 * gravity * t * t, 0.0), 0.0, life, life)
-	anchor.get_tree().create_timer(life).timeout.connect(holder.queue_free)
+	anchor.get_tree().create_timer(life, true, true).timeout.connect(holder.queue_free)
 	return holder
 
 
@@ -100,7 +102,7 @@ static func flash(anchor: Node, where: Vector3, color: Color, energy: float = 3.
 	light.shadow_enabled = false
 	anchor.get_tree().root.add_child(light)
 	light.global_position = where
-	var tween: Tween = light.create_tween()
+	var tween: Tween = light.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tween.tween_property(light, "light_energy", 0.0, seconds)
 	tween.tween_callback(light.queue_free)
 	return light

@@ -29,6 +29,7 @@ const ROWS: Array[Array] = [
 	["SET_HINTS", "hints", Kind.CHECK],
 	["SET_MIC_DETECTION", "mic_detection", Kind.CHOICE, ["SET_MIC_OFF", "SET_MIC_REDUCED", "SET_MIC_FULL"]],
 	["SET_QUALITY", "quality", Kind.CHOICE, GraphicsLevels.NAMES],
+	["SET_PICTURE", "picture", Kind.CHOICE, ["SET_PICTURE_PIXELS", "SET_PICTURE_SMOOTH"]],
 	["SET_FRAME_LIMIT", "frame_limit", Kind.WORD, FramePace.NAMES, FramePace.LIMITS],
 	["SET_VSYNC", "vsync", Kind.CHECK],
 	["SET_SHOW_FPS", "show_fps", Kind.CHECK],
@@ -44,6 +45,8 @@ const BACK: Color = Color(0.05, 0.05, 0.06, 0.94)
 const PADDING: float = 16.0
 ## Wide enough for "Full screen: 2560 × 1600" in Russian.
 const CONTROL_WIDTH: float = 300.0
+const HINT_SIZE: int = 13
+const HINT_COLOUR: Color = Color(0.7, 0.7, 0.68)
 
 var _scroll: ScrollContainer
 var _rows: VBoxContainer
@@ -73,6 +76,8 @@ func _ready() -> void:
 	_rows.add_child(_make_screen_row())
 	for row: Array in ROWS:
 		_rows.add_child(_make_row(row))
+		if row[1] == "picture":
+			_rows.add_child(_make_hint("SET_PICTURE_HINT" if WorldPicture.can_be_smooth() else "SET_PICTURE_ONLY"))
 	var clean: Button = Button.new()
 	clean.text = "UI_CLEAN_PRESET"
 	clean.pressed.connect(_clean_preset)
@@ -136,6 +141,16 @@ func _make_line(key: String) -> HBoxContainer:
 	return line
 
 
+## A small line under a row that says what the choice does not do.
+func _make_hint(key: String) -> Label:
+	var hint: Label = Label.new()
+	hint.text = key
+	hint.add_theme_font_size_override(&"font_size", HINT_SIZE)
+	hint.add_theme_color_override(&"font_color", HINT_COLOUR)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	return hint
+
+
 ## Each language under its own name, so it can be found from any other one.
 func _make_language_row() -> Control:
 	var line: HBoxContainer = _make_line("SET_LANGUAGE")
@@ -179,6 +194,10 @@ func _make_row(row: Array) -> Control:
 		for key: String in row[3]:
 			choice.add_item(key)
 		choice.selected = clampi(int(Settings.get(setting)), 0, choice.item_count - 1)
+		if setting == "picture" and not WorldPicture.can_be_smooth():
+			# What is stored stays: the same file may be used with a better card.
+			choice.selected = Settings.Picture.PIXELS
+			choice.set_item_disabled(Settings.Picture.SMOOTH, true)
 		choice.item_selected.connect(_changed.bind(setting))
 		line.add_child(choice)
 	elif row[2] == Kind.WORD:

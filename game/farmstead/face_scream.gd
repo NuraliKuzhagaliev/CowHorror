@@ -20,6 +20,7 @@ static func begin(parent: Node, seconds: float) -> FaceScream:
 func _run(seconds: float) -> void:
 	var torn: ShaderMaterial = ShaderMaterial.new()
 	torn.shader = SHADER
+	torn.set_shader_parameter(&"pixel", 3.0 * Settings.world_grain())
 	var sheet: ColorRect = ColorRect.new()
 	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
 	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE

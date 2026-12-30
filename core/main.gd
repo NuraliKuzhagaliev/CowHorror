@@ -88,6 +88,7 @@ func _ready() -> void:
 	post.shader = preload("res://assets/shaders/psx_post.gdshader")
 	($Screen as CanvasItem).material = post
 	Settings.applied.connect(_follow_quality)
+	($Screen as Control).resized.connect(_follow_quality)
 	_follow_quality()
 	get_tree().node_added.connect(_click_when_pressed)
 	_show_main_menu()
@@ -442,9 +443,9 @@ func _build_main_menu() -> void:
 	menu.lobby_code_requested.connect(_join_steam)
 
 
-## The low preset draws the picture at fewer pixels.
+## The low preset draws the picture at fewer pixels; the smooth picture is laid out for the size of the window.
 func _follow_quality() -> void:
-	($Screen as SubViewportContainer).stretch_shrink = Settings.render_shrink()
+	WorldPicture.show_on($Screen as SubViewportContainer, $Screen/SubViewport as SubViewport, Settings.render_shrink(), Settings.is_smooth())
 	($Screen/SubViewport as SubViewport).positional_shadow_atlas_size = Settings.shadow_atlas()
 	RenderingServer.directional_shadow_atlas_set_size(Settings.sun_atlas(), true)
 

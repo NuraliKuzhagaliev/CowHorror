@@ -8,6 +8,8 @@ enum VoiceMode { PUSH_TO_TALK, OPEN_MIC, OFF }
 enum MicDetection { OFF, REDUCED, FULL }
 ## The graphics levels: what the picture costs. What each one changes stands in one table, GraphicsLevels.
 enum Quality { VERY_LOW, LOW, MEDIUM, HIGH }
+## How the world's small picture fills the window: hard pixels (the default), or smooth by FSR 2 (WorldPicture).
+enum Picture { PIXELS, SMOOTH }
 
 ## Emitted after apply(), so screens can follow the quality preset.
 signal applied
@@ -75,6 +77,8 @@ var brightness_seen: bool = false
 var subtitle_size: float = 1.0
 ## Graphics level (a Quality value kept as a number, the place in the list of the menu).
 var quality: int = Quality.MEDIUM
+## A Picture value kept as a number. What is really shown says is_smooth().
+var picture: int = Picture.PIXELS
 ## At most so many pictures a second (one of FramePace.LIMITS).
 var frame_limit: int = 60
 ## The screen shows only whole pictures.
@@ -93,6 +97,7 @@ var _keys: PackedStringArray = [
 	"subtitles", "hints", "voice_mode", "voice_gate", "mic_detection", "volume_master", "volume_sfx",
 	"volume_voice", "volume_music", "psx_effect", "psx_dither", "psx_vignette", "quality", "subtitle_size",
 	"volume_ambience", "brightness", "brightness_seen", "phone_control", "frame_limit", "vsync", "show_fps",
+	"picture",
 ]
 
 
@@ -105,6 +110,7 @@ func _ready() -> void:
 	add_child(screen_mode)
 	# The wind of the open maps: the shaders read two global parameters that this node keeps moving.
 	add_child(WindField.new())
+	add_child(ShaderClock.new())
 
 
 ## The language the game speaks: the player's stored choice, else English (the owner, 2026-12-22), whatever
@@ -183,6 +189,8 @@ func load_from_disk() -> void:
 	voice_mode = clampi(int(voice_mode), 0, VoiceMode.size() - 1) as VoiceMode
 	if config.has_section_key(SECTION, "quality"):
 		quality = migrate_quality(quality, config.get_value(SECTION, VERSION_KEY, 1))
+	if picture != Picture.SMOOTH:
+		picture = Picture.PIXELS
 	if not FramePace.is_choice(frame_limit):
 		frame_limit = 60
 	subtitle_size = clampf(subtitle_size if is_finite(subtitle_size) else 1.0, 0.8, 1.8)
@@ -249,6 +257,8 @@ func apply() -> void:
 	AudioMix.set_volume(BUS_MUSIC, volume_music)
 	AudioMix.set_volume(BUS_AMBIENCE, volume_ambience)
 	var psx: Dictionary[StringName, Variant] = PsxMaterial.globals_for(psx_effect)
+	if is_smooth():
+		psx.merge(PsxMaterial.UNSNAPPED, true)
 	for parameter: StringName in psx:
 		set_shader(parameter, psx[parameter])
 	set_shader(&"psx_dither", 1.0 if psx_dither else 0.0)
@@ -283,7 +293,17 @@ func _level(what: StringName) -> Variant:
 
 ## How many screen pixels make one picture pixel: the low levels draw fewer.
 func render_shrink() -> int:
-	return _level(GraphicsLevels.SHRINK)
+	return WorldPicture.shrink_for(_level(GraphicsLevels.SHRINK), is_smooth())
+
+
+## Whether the smooth picture is chosen and this computer can show it. Where it cannot, the pixels stay.
+func is_smooth() -> bool:
+	return picture == Picture.SMOOTH and WorldPicture.can_be_smooth()
+
+
+## How many pixels of the world's finished picture one drawn pixel covers: noise laid over it keeps its grain.
+func world_grain() -> int:
+	return render_shrink() if is_smooth() else 1
 
 
 ## Whether the flashlight casts shadows (the most expensive light of the game).
