@@ -43,7 +43,7 @@ func open(log: TapeLog, screen: TapeScreen) -> void:
 	ticked.clear()
 	cursor = 0
 	_open = true
-	_view.visible = true
+	HudCurtain.put(_view, true)
 	_player = log.local_player()
 	if _player != null:
 		_player.input_locked = true
@@ -51,7 +51,7 @@ func open(log: TapeLog, screen: TapeScreen) -> void:
 
 func close() -> void:
 	_open = false
-	_view.visible = false
+	HudCurtain.put(_view, false)
 	if is_instance_valid(_player):
 		_player.input_locked = false
 

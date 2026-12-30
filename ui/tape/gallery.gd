@@ -52,7 +52,7 @@ func open(player: Player, item: WorldItem, log: TapeLog) -> void:
 	armed = false
 	_clock = 0.0
 	_open = true
-	_view.visible = true
+	HudCurtain.put(_view, true)
 	if not player.inventory.changed.is_connected(_look_at_the_hands):
 		player.inventory.changed.connect(_look_at_the_hands)
 	player.input_locked = true
@@ -66,7 +66,7 @@ func close() -> void:
 	_open = false
 	_holding = false
 	armed = false
-	_view.visible = false
+	HudCurtain.put(_view, false)
 	if is_instance_valid(_player):
 		_player.input_locked = false
 		if _player.inventory.changed.is_connected(_look_at_the_hands):

@@ -28,3 +28,19 @@ func test_the_curtain_takes_the_phone_too() -> void:
 	assert_false(screen.visible)
 	HudCurtain.raise(self)
 	assert_true(screen.visible)
+
+
+## What opens or shuts behind the curtain is so when it rises.
+func test_the_curtain_rises_on_what_was_opened_and_shut_behind_it() -> void:
+	var player: Player = _player()
+	var screen: PhoneScreen = player.pocket_light.get_node(^"PhoneScreen") as PhoneScreen
+	HudCurtain.lower(self)
+	player.pocket_light.shine(PocketLight.Kind.PHONE)
+	assert_false(screen.visible, "still down")
+	assert_true(screen.ui.visible, "but it works")
+	HudCurtain.raise(self)
+	assert_true(screen.visible)
+	HudCurtain.lower(self)
+	player.pocket_light.shine(PocketLight.Kind.NONE)
+	HudCurtain.raise(self)
+	assert_false(screen.visible, "put away meanwhile")
