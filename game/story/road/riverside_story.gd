@@ -84,10 +84,10 @@ const CASHIER_AT: Vector3 = Vector3(1582.8, 9.19, -99.98)
 const CASHIER_YAW: float = -1.718
 ## The newspaper on the counter (paper_news_02), with the smeared notice about the cow; read from this near.
 const NOTICE_REACH: float = 2.6
-## So much of its face has to be turned to them (1: straight), and the door waits for them this long at the most: for the
-## others to finish their line, then from the first word of the reading (seconds): it would take the sheet away from their eyes.
+## So much of its face has to be turned to them (1: straight), and the door hangs back for them this long, once (seconds):
+## the big letters are seen, and whoever just walks in does not run against the glass. The words are read out either way.
 const NOTICE_FACES: float = 0.35
-const NOTICE_WAITS: Vector2 = Vector2(4.5, 2.2)
+const NOTICE_WAITS: float = 0.3
 const NOTICE_LINE: String = "S3_FLYER"
 ## The toilet room in model coordinates (x and z): the artist's 2.7 x 2.9 m room in the far left corner of the hall.
 const TOILET: Rect2 = Rect2(1570.9, -107.5, 3.0, 3.1)
@@ -219,7 +219,7 @@ var notes: ShopNotes:
 		notes = value
 		if value != null and value.door != null:
 			value.door.stays_shut_for = _door_waits_for
-var _door_waits: float = NOTICE_WAITS.x
+var _door_waits: float = NOTICE_WAITS
 var _is_notice_next: bool = false
 ## The old sign at the fork; none in a test that has the story alone.
 var fork_sign: VillageSign
@@ -1099,8 +1099,6 @@ func _mind_the_notice(team: Array[Player], delta: float) -> void:
 	if notes == null:
 		return
 	if narrator.heard.has(NOTICE_LINE):
-		if _is_notice_next and _door_waits > 0.0:
-			_door_waits = NOTICE_WAITS.y
 		_is_notice_next = false
 		_door_waits -= delta
 		return
