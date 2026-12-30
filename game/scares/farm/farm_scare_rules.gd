@@ -19,6 +19,8 @@ const NUMBERS: Dictionary[StringName, float] = {
 	# The match: the end of the chapter, so nearer to what was before; so long he sits there, and nobody comes.
 	&"match_after_hit": 45.0,
 	&"match_waits": 260.0,
+	# The starter: they sit in the truck and he has heard it. So long after the last hit.
+	&"starter_after_hit": 30.0,
 }
 
 

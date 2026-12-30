@@ -202,8 +202,8 @@ var wary: FarmerWary = FarmerWary.new()
 var wary_level: int = FarmerWary.CALM
 var wary_peer: int = 0
 var nerves: FarmerNerves
-## He sits in the dark of his den and lets them come (`DenLurk`), if the level has such a den.
-var lurk: DenLurk
+## A scare may have him for a while.
+var stand: FarmerStand = FarmerStand.new()
 ## What his body does besides walking.
 var pose: FarmerPose = FarmerPose.new()
 ## Host: his day. What all of them see of it is `work`.
@@ -475,7 +475,7 @@ func _pose_body(delta: float) -> void:
 		return
 	pose.begin()
 	if is_lurking():
-		lurk.wish(pose)
+		stand.wish(pose)
 	elif visit_show.is_on():
 		visit_show.wish(pose)
 	elif work.is_on():
@@ -1178,9 +1178,9 @@ func is_busy() -> bool:
 	return is_crawling() or is_checking() or (visit != null and visit.is_listening()) or (carry != null and carry.phase in [FarmCarry.Phase.RUN, FarmCarry.Phase.PUT, FarmCarry.Phase.SHUT])
 
 
-## Every peer: he sits and waits, or is just getting up from it.
+## Every peer: a scare has him; he sees and hears nobody.
 func is_lurking() -> bool:
-	return lurk != null and lurk.is_on()
+	return stand.is_on()
 
 
 ## Host: this one, now; he has let them come near enough.
@@ -1223,10 +1223,10 @@ func _hunt_quarry(delta: float) -> void:
 
 func _think(candidates: Array[Dictionary], delta: float) -> void:
 	if is_lurking():
-		var off: Vector3 = (lurk.seat() - global_position) * Vector3(1.0, 0.0, 1.0)
+		var off: Vector3 = (stand.seat - global_position) * Vector3(1.0, 0.0, 1.0)
 		velocity.x = off.x * SETTLES
 		velocity.z = off.z * SETTLES
-		_face(lurk.faces(), delta, TURN_WALKING)
+		_face(stand.faces, delta, TURN_WALKING)
 		return
 	if is_instance_valid(quarry) and state not in [State.HOLD, State.STUNNED, State.FLEE]:
 		_hunt_quarry(delta)

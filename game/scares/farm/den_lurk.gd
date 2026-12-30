@@ -60,7 +60,6 @@ static func create(level: Node3D, farm: Node3D, who: FarmsteadFarmer) -> DenLurk
 	var made: DenLurk = DenLurk.new()
 	made.name = "DenLurk"
 	made.farmer = who
-	who.lurk = made
 	made._lamp = farm.find_child(LAMP, true, false) as Node3D
 	level.add_child(made)
 	return made
@@ -163,7 +162,7 @@ func stop() -> void:
 
 
 ## Host: whoever has him in the light of a torch, or before his knees.
-func who_sees_him(team: Array[Player]) -> Player:
+func who_sees_him(team: Array[Player], delta: float) -> Player:
 	if step != Step.SITS:
 		return null
 	var at: Vector3 = SEAT + Vector3.UP * 1.3
@@ -172,7 +171,7 @@ func who_sees_him(team: Array[Player]) -> Player:
 		if gap < TOUCHES:
 			return player
 		if (player.get_node(^"%Flashlight") as Flashlight).is_on and HouseSigns.sees(player, at, SEEN_WITHIN, SEEN_AHEAD):
-			_seen_for += FarmScares.LOOK_EVERY
+			_seen_for += delta
 			return player if _seen_for >= SEEN_FOR else null
 	_seen_for = 0.0
 	return null
@@ -194,6 +193,11 @@ func show_step(to: Step) -> void:
 		_tick_in = 1.0
 		WorldSfx.play_at(self, "lamp_out", LAMP_AT, -8.0, 1.0, 12.0)
 	step = to
+	if step == Step.OFF:
+		farmer.stand.give_back(self)
+	else:
+		farmer.stand.take(self, wish)
+		_place_him()
 	_burns_for = 0.0
 	_smoke.emitting = step == Step.SITS
 	_smoke.visible = step == Step.SITS
@@ -209,6 +213,7 @@ func show_step(to: Step) -> void:
 func leap(at: Vector3) -> void:
 	show_step(Step.UP)
 	_looks_at = at
+	_place_him()
 	farmer.pose.sit = 0.0
 	# His neck is slower than his back: he starts nearly upright, or there is only the hat to be seen.
 	farmer.pose.bow = 0.1
@@ -221,6 +226,12 @@ func leap(at: Vector3) -> void:
 
 func look_at_them(at: Vector3) -> void:
 	_looks_at = at
+	_place_him()
+
+
+func _place_him() -> void:
+	farmer.stand.seat = seat()
+	farmer.stand.faces = faces()
 
 
 ## `FarmsteadFarmer._pose_body`.

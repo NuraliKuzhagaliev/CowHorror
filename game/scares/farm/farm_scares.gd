@@ -34,6 +34,9 @@ var _niche: AselNiche
 var lurk: DenLurk
 var _match: DenMatch
 var _belt: BeltKey
+var glass: FarmerAtGlass
+var _pickup: FarmPickup
+var _tries: int = 0
 ## Host: how often somebody has gone by each hollow, and who is before it now.
 var _gone_by: Dictionary[String, int] = {}
 var _before_it: Dictionary[String, bool] = {}
@@ -83,6 +86,12 @@ func _ready() -> void:
 	_belt = (_level.get(&"under") as FarmUnderground).belt
 	_belt.left_in_den.connect(_on_left_in_den)
 	_belt.taken.connect(_strike)
+	_pickup = _level.get(&"pickup") as FarmPickup
+	glass = FarmerAtGlass.create(_level, _hunters.farmer, _pickup.vehicle)
+	var palm: StarterPalm = StarterPalm.new()
+	palm.glass = glass
+	director.add(palm)
+	_pickup.vehicle.engine_changed.connect(_on_engine)
 	_furniture.moved.connect(_on_moved)
 	ScareWarmUp.show_once(_level, asel)
 
@@ -243,7 +252,7 @@ func _watch_the_den(delta: float) -> void:
 	if _belt.at != UndergroundRules.KeyAt.DEN and not director.is_playing() or _story.phase != FarmsteadStory.Phase.KEY or not lurk.tick(delta):
 		lurk.stop()
 		return
-	var seen_by: Player = lurk.who_sees_him(director.team())
+	var seen_by: Player = lurk.who_sees_him(director.team(), delta)
 	if seen_by != null:
 		_strike(seen_by)
 
@@ -257,6 +266,51 @@ func _strike(player: Player) -> void:
 		lurk.stop()
 		return
 	director.start(DenMatch.ID, player.get_multiplayer_authority())
+
+
+# ---- the starter ---------------------------------------------------------------------------------------------------------
+
+## The engine has coughed and is off again: that was a try. The first brings him past the gate, the second to the window.
+func _on_engine(state: int) -> void:
+	if not multiplayer.is_server():
+		return
+	if state != Vehicle.EngineState.OFF or _story.phase != FarmsteadStory.Phase.START or _pickup.vehicle.coughs_left >= FarmsteadRules.COUGHS:
+		if state == Vehicle.EngineState.RUNNING:
+			_tries = 0
+			glass.stop()
+		return
+	_tries += 1
+	if _tries == 1 and may_starter():
+		glass.pass_by()
+	elif _tries >= 2 and glass.is_on():
+		_to_the_window()
+
+
+## Somebody is at the wheel, he is not after anybody, and nobody sees that he comes.
+func may_starter() -> bool:
+	var farmer: FarmsteadFarmer = _hunters.farmer
+	if _has_been(StarterPalm.ID) or not director.is_free() or _since_hit < FarmScareRules.NUMBERS[&"starter_after_hit"] or _pickup.vehicle.driver() == 0:
+		return false
+	if not farmer.is_active or farmer.stand.is_on() or farmer.is_hunting():
+		return false
+	return _is_unseen(farmer.global_position) and _is_unseen(FarmerAtGlass.PASSES_FROM)
+
+
+func _is_unseen(feet: Vector3) -> bool:
+	return not director.team().any(func(player: Player) -> bool:
+		return HouseSigns.sees(player, feet + Vector3.UP * 1.6, 60.0, 0.3) or player.global_position.distance_to(feet) < 5.0)
+
+
+## Whoever stands beside the truck and looks that way would see him come out of nothing: then he does not come.
+func _to_the_window() -> void:
+	var driver: int = _pickup.vehicle.driver()
+	var at: Vector3 = _pickup.vehicle.to_global(FarmerAtGlass.AT_WINDOW)
+	var is_in_the_way: bool = director.team().any(func(player: Player) -> bool:
+		return not _pickup.vehicle.occupants.has(player.get_multiplayer_authority()) and (player.global_position.distance_to(at) < 1.6 or HouseSigns.sees(player, at + Vector3.UP * 1.6, 12.0, 0.4)))
+	if driver == 0 or is_in_the_way or not director.is_free() or _has_been(StarterPalm.ID):
+		glass.stop()
+		return
+	director.start(StarterPalm.ID, driver)
 
 
 # ---- a saved game -------------------------------------------------------------------------------------------------------
@@ -273,6 +327,8 @@ func set_state(state: Dictionary) -> void:
 	_open_for = -1.0
 	_since_hit = 0.0
 	lurk.stop()
+	glass.stop()
+	_tries = 0
 	hidings = _whole(state.get("hidings"), 0)
 	hidings_at_fridge = mini(_whole(state.get("hidings_at_fridge"), -1), hidings)
 	var gone_by: Variant = state.get("gone_by")

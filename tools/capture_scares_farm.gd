@@ -399,3 +399,41 @@ func _match() -> void:
 	await _strip("match", [0.1, 0.25, 0.4, 0.7, 1.1, 1.4, 1.47, 1.55, 1.7, 2.0, 2.5, 3.2] as Array[float], [4, 6, 7, 8, 10, 11])
 	await _wait(0.6)
 	print("NOTE state ", farmer.state, " gap ", farmer.global_position.distance_to(_player.global_position))
+
+
+## The starter: [starter SEAT?]: 0 the driver, 1 beside him, 4 in the bed.
+func _starter() -> void:
+	await _allow()
+	var story: FarmsteadStory = _level.get(&"story") as FarmsteadStory
+	var farmer: FarmsteadFarmer = (_level.get(&"hunters") as FarmHunters).farmer
+	var under: FarmUnderground = _level.get(&"under") as FarmUnderground
+	var pickup: FarmPickup = _level.get(&"pickup") as FarmPickup
+	under._apply_stage(UndergroundRules.Stage.OPEN, true)
+	pickup._apply_all(false, FarmsteadRules.Step.values())
+	story.phase = FarmsteadStory.Phase.START
+	farmer.set_gaunt(true)
+	farmer.activate(Vector3(60.0, 0.1, -20.0))
+	_stand(Vector3(94.0, 0.2, -72.4), Vector3(94.0, 1.0, -70.0))
+	await _wait(1.0)
+	_scares()._since_hit = 500.0
+	pickup.vehicle.seat(_player)
+	await _wait(3.0)
+	_torch(false)
+	print("NOTE seat ", pickup.vehicle.driver(), " may ", _scares().may_starter(), " eyes ", pickup.vehicle.to_local(_player.view_transform().origin))
+	_turn_to(Vector3(99.0, 1.3, -70.0))
+	pickup.vehicle._begin_crank()
+	await _wait(1.25)
+	print("NOTE step ", _scares().glass.step, " coughs ", pickup.vehicle.coughs_left)
+	await _strip("lantern", [0.3, 0.8, 1.2, 1.5, 1.8, 2.1, 2.4, 2.7, 3.0, 3.3, 3.6, 4.0] as Array[float], [4, 6])
+	print("NOTE step ", _scares().glass.step, " at ", farmer.global_position)
+	if _args.has("aside"):
+		_turn_to(pickup.vehicle.to_global(Vector3(-1.4, 1.6, -0.6)))
+	pickup.vehicle._begin_crank()
+	await _wait(1.2)
+	_is_timing = true
+	if _args.has("time"):
+		await _wait(8.0)
+		print("SLOWEST %.1f ms, step %d" % [_slowest * 1000.0, _scares().glass.step])
+		return
+	await _strip("palm", [0.3, 0.6, 0.66, 0.8, 1.1, 1.4, 1.6, 1.9, 2.4, 3.0, 3.6, 5.0] as Array[float], [2, 4, 6, 8])
+	print("NOTE step ", _scares().glass.step, " at ", farmer.global_position, " playing ", _scares().director.playing())
