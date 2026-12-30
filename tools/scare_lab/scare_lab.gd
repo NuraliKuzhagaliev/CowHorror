@@ -41,6 +41,7 @@ func _ready() -> void:
 	Settings.brightness_seen = true
 	Settings.quality = int(_value("quality", str(Settings.Quality.MEDIUM)))
 	Settings.show_fps = false
+	Settings.scares = Settings.Scares.SOFT if has("soft") else Settings.Scares.FULL
 	Settings.apply()
 	main = MAIN.instantiate()
 	main.name = "Main"
