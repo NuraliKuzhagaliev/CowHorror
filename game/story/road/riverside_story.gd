@@ -180,7 +180,7 @@ const WC_DOOR: Vector3 = Vector3(1572.77, 10.2, -104.46)
 const SKIP_AFTER_SECONDS: float = 0.2
 ## With the mug: this many talks are behind them when the night begins, and so long after it they go on (seconds).
 const NIGHT_LINE: int = 2
-const NIGHT_TALK_AFTER: float = 1.2
+const NIGHT_TALK_AFTER: float = 4.0
 ## Somebody behind them with a mug has so long for it (seconds).
 const BEHIND_AT_MOST: float = 18.0
 ## Between two keys nobody has needed before (seconds).
@@ -1076,8 +1076,8 @@ func _pass_the_sign() -> void:
 		if mug == null:
 			talk.play(ChapterOneTalks.SIGN, friend.global_position)
 		else:
-			# He is behind them, they have not talked themselves out at the edge yet.
-			talk.add(ChapterOneTalks.SIGN)
+			# He is behind them, they have not talked themselves out at the edge yet: the sign comes first, it goes by.
+			talk.put_in(ChapterOneTalks.SIGN)
 	friend.reach_for(fork_sign.board() if left <= POINTS_FROM and left >= -POINTS_UNTIL else Vector3.INF)
 
 

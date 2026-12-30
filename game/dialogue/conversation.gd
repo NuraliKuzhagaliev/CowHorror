@@ -53,10 +53,10 @@ func put_in(beats: Array) -> void:
 	_skip_the_absent()
 
 
-## Somebody bursts in: what is being said stops in the middle of a word, and the rest of the talk is never said.
+## Somebody bursts in: what is being said stops in the middle of a word; after them the talk goes on with its next line.
 func burst_in(beats: Array, at: Vector3) -> void:
 	_narrator.cut_speech()
-	play(beats, at)
+	play(beats + _beats, at)
 
 
 ## Who this player is in a table of beats.
