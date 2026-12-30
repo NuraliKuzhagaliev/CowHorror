@@ -1,12 +1,13 @@
 extends Node3D
 ## Capture helper (not shipped): the small life of stage 11 in strips of frames: the gait of the dog and of the cashier, the
 ## farmer on the stair of the hangar, what a body does while its line is typed, the moths at the lamps.
-## godot --path . --fixed-fps 60 --resolution 960x540 res://tools/capture_life.tscn -- OUT_DIR dog,cashier,farmer,talk,moths
+## godot --path . --fixed-fps 60 --resolution 960x540 res://tools/capture_life.tscn -- OUT_DIR dog,cashier,farmer,talk,busy,moths
 
 const CELL: Vector2i = Vector2i(240, 240)
 const COUNT: int = 8
 const TICK: float = 1.0 / 60.0
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
+const ITEM: PackedScene = preload("res://game/items/world_item.tscn")
 ## Name, speed (m/s), turn (radians a second), ticks between two pictures, ticks before the first, stops at the first.
 const DOG: Array[Array] = [
 	["walk", 1.6, 0.0, 6, 60, false], ["trot", 3.6, 0.0, 3, 60, false], ["run", 8.5, 0.0, 2, 90, false],
@@ -227,12 +228,67 @@ func _film_talk() -> void:
 	stage.free()
 
 
+## The same four with a bottle in the hand (the other one talks), with a canister at the side, and on a bike (only the head).
+func _film_busy() -> void:
+	var stage: Node3D = Node3D.new()
+	add_child(stage)
+	_stage(stage)
+	var sheet: Image = _sheet(3)
+	for row: int in 3:
+		var player: Player = PLAYER.instantiate() as Player
+		player.name = str(row + 2)
+		player.character = row
+		player.set_multiplayer_authority(row + 2)
+		stage.add_child(player)
+		player.set_physics_process(false)
+		player.global_position = Vector3(0.0, 0.0, -6.0 * row)
+		var bike: Vehicle = null
+		if row == 2:
+			bike = Vehicle.create(Vehicle.Kind.BIKE)
+			stage.add_child(bike)
+			bike.set_physics_process(false)
+			bike.global_transform = player.global_transform
+			bike.occupants[0] = 4
+			player.vehicle = bike
+			player.animator.ride = bike
+			player.animator.ride_seat = 0
+			player.animator.ride_peer = 4
+			player.animator.seated = true
+		else:
+			var item: WorldItem = ITEM.instantiate() as WorldItem
+			item.data = load("res://game/items/data/%s.tres" % ["bottle", "canister"][row]) as ItemData
+			stage.add_child(item)
+			item.global_position = player.global_position + Vector3.FORWARD
+			player.inventory.pick_up(item)
+		var stand: Callable = func(ticks: int) -> void:
+			for tick: int in ticks:
+				await get_tree().physics_frame
+				player.animator.update(Vector3.ZERO, false, player.rotation.y, 0.0, TICK)
+		await stand.call(90)
+		for index: int in COUNT:
+			var gesture: SpeechGesture = SpeechGesture.new()
+			gesture.kind = (index / 2) as SpeechGesture.Kind
+			gesture.seconds = 3.0
+			player.animator.speech = gesture
+			await stand.call(27 if index % 2 == 0 else 60)
+			var at: Vector3 = player.global_position
+			_look(at + Vector3(1.6, 1.6, -2.7), at + Vector3.UP * 1.0)
+			await _shoot(sheet, index, row)
+			gesture.end()
+			await stand.call(40)
+	sheet.save_png(_out.path_join("busy.png"))
+	stage.free()
+
+
 func _film_moths() -> void:
 	var paths: Array[String] = ["res://levels/riverside_road/riverside_road.tscn", "res://levels/steppe_road/steppe_road.tscn", "res://levels/farmstead/farmstead.tscn"]
 	for path: String in paths:
 		var level: Node3D = (load(path) as PackedScene).instantiate() as Node3D
 		add_child(level)
-		await get_tree().create_timer(18.0 if path.contains("riverside") else 5.0).timeout
+		await get_tree().create_timer(3.0).timeout
+		if level.get(&"story") is RiversideStory:
+			(level.get(&"story") as RiversideStory).intro.end()
+		await get_tree().create_timer(3.0).timeout
 		var all: Array[Node] = level.find_children("LampMoths*", "Node3D", false, false)
 		for index: int in all.size():
 			var moths: LampMoths = all[index] as LampMoths
