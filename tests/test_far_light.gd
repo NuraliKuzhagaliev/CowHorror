@@ -110,7 +110,7 @@ func test_then_once_more_and_nobody_says_a_word() -> void:
 	_run(10.0)
 	_finish_talking()
 	var heard: int = _narrator.heard.size()
-	_run(LightTalk.HM_LASTS + LightTalk.ONE_TOO_MANY_AFTER - 0.5)
+	_run(LightTalk.WORDS["FL_HM"] + LightTalk.ONE_TOO_MANY_AFTER - 0.5)
 	assert_false(_light.is_blinking(), "it is quiet first")
 	_run(0.7)
 	assert_eq(_light._blinks, 1, "one too many")

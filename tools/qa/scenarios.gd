@@ -219,6 +219,9 @@ func _blink_at_the_light(answers: LightTalk) -> void:
 ## Through both levels: when the far light blinks from here on, and how often.
 func _watch_the_light() -> void:
 	var was: int = 0
+	var ride: RiversideStory = bot.story() as RiversideStory
+	if ride != null:
+		ride.talk.said.connect(func(line: String) -> void: bot.log_("PACE says %s" % line))
 	for tick: int in 9000:
 		await bot.get_tree().physics_frame
 		var light: FarLight = bot.level().get(&"far_light") as FarLight if is_instance_valid(bot.level()) else null

@@ -21,13 +21,16 @@ const ANSWERS: int = 2
 const WORDS_AFTER: float = 0.5
 ## It begins to count after so long without a blink; when nobody has blinked at all, after so long of being looked at.
 const COUNTS_AFTER: float = 3.5
+## Somebody says first that it has answered: it counts so soon after that is begun, and waits for the words no longer than this.
+const COUNTS_AFTER_WORDS: float = 2.0
+const WAITS_FOR_WORDS: float = 4.0
+const ANSWERED_LINE: String = "FL_ANSWERED"
 const COUNTS_ANYWAY: float = 18.0
-## The one too many comes so long after his "...Hm" (seconds), if nobody blinks meanwhile; when somebody has talked them out of
-## saying it, so long after the count.
+## The one too many comes after so many quiet seconds, if nobody blinks meanwhile: they begin when the words about the count are
+## over (each line, and how long it is read). When other talk leaves no room for any of them, so long after the count.
 const ONE_TOO_MANY_AFTER: float = 3.0
-const HM: String = "FL_HM"
-const HM_LASTS: float = 0.8
-const UNSAID_AFTER: float = 8.0
+const WORDS: Dictionary[String, float] = {"FL_ONE_EACH": 3.4, "FL_HM": 0.8}
+const UNSAID_AFTER: float = 14.0
 ## How to do it is said once, after so long.
 const HINT_AFTER: float = 3.0
 const HINT: String = "FL_HINT"
@@ -166,6 +169,7 @@ func _go_on(team: Array[Player]) -> void:
 			_next = Next.NOTHING
 			# Said once: the others see it for themselves.
 			if _done.size() == 1:
+				_quiet = -WAITS_FOR_WORDS
 				_talk.put_in(ChapterOneTalks.about_the_light(ChapterOneTalks.IT_ANSWERED, _tag_of(_to, team)))
 		Next.COUNTED:
 			_next = Next.NOTHING
@@ -175,8 +179,11 @@ func _go_on(team: Array[Player]) -> void:
 
 
 func _on_said(line: String) -> void:
-	if _one_too_many_in > 0.0 and line.begins_with(HM):
-		_one_too_many_in = HM_LASTS + ONE_TOO_MANY_AFTER
+	if line.begins_with(ANSWERED_LINE):
+		_quiet = COUNTS_AFTER - COUNTS_AFTER_WORDS
+	for key: String in WORDS:
+		if _one_too_many_in > 0.0 and line.begins_with(key):
+			_one_too_many_in = WORDS[key] + ONE_TOO_MANY_AFTER
 
 
 static func _tag_of(peer: int, team: Array[Player]) -> String:
