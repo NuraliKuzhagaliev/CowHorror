@@ -411,6 +411,32 @@ func test_he_goes_on_all_fours_through_a_crawl() -> void:
 	assert_false(_farmer.is_crawling(), "up again in his den")
 
 
+## Whatever his starved body does down there (`GiantStride._jerk` throws his head about at random) and wherever he looks,
+## the hat stays under the ceiling of the holes.
+func test_no_jerk_of_his_lifts_the_hat_through_the_ceiling() -> void:
+	await _at(FarmsteadStory.Phase.KEY)
+	_farmer.set_physics_process(false)
+	var rig: GiantRig = _farmer.rig() as GiantRig
+	rig.set_gaunt(true)
+	rig.on_all_fours = true
+	for tick: int in 60:
+		rig.drive(1.0 / 60.0, UndergroundRules.CRAWL_SPEED, INF)
+	var most: Vector3 = GiantStride.JERKS
+	for aside: float in [-1.0, 0.0, 1.0]:
+		for up: float in [-1.0, 0.0, 1.0]:
+			for eyes: Vector3 in [Vector3.INF, Vector3(0.0, 0.4, -6.0), Vector3(3.0, 2.5, -2.0)]:
+				rig.look_at = _farmer.to_global(eyes) if eyes.is_finite() else Vector3.INF
+				var top: float = 0.0
+				for tick: int in 45:
+					rig.stride._twitch = Vector3(most.x * up, most.y * aside, most.z * aside)
+					rig.stride._twitch_left = 1.0
+					rig.stride._twitch_in = 1.0
+					rig.drive(1.0 / 60.0, UndergroundRules.CRAWL_SPEED, INF)
+					rig.stride._process_modification_with_delta(1.0 / 60.0)
+					top = maxf(top, rig.top_height(0.0))
+				assert_lt(top, 1.1, "thrown %.0f %.0f, looking to %s" % [up, aside, eyes])
+
+
 # ---- the key -------------------------------------------------------------------------------------------------------
 
 func test_the_key_comes_off_only_from_behind_and_only_when_he_is_busy() -> void:

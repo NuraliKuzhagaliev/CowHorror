@@ -176,6 +176,9 @@ var _last_look: Node3D
 var quarry: Player
 ## The low ways under the farm, from the level.
 var crawls: Array[AABB] = []
+## The engine works his map out in the background, on a busy computer for seconds after the farm is there. Until then he has
+## no way to anywhere and stands; that is not being stuck, and what he was sent to do still holds.
+var _waits_for_the_map: bool = false
 ## Since he took them all: thin, bent and jerky, and on all fours in the holes.
 var is_gaunt: bool = false
 ## Host: how long he has come no further though he goes, from where, and which way he steps off what holds him.
@@ -590,6 +593,11 @@ func _walk_to(goal: Vector3, speed: float, delta: float) -> void:
 	if _has_navigation() and not _agent.is_navigation_finished():
 		next = _agent.get_next_path_position()
 	var way: Vector3 = (next - global_position) * Vector3(1.0, 0.0, 1.0)
+	_waits_for_the_map = _has_navigation() and _agent.get_current_navigation_path().is_empty()
+	if _waits_for_the_map:
+		if _clock < _hurry_until:
+			_hurry_until += delta
+		return
 	if way.length() < 0.05:
 		return
 	way = way.normalized()
@@ -616,6 +624,14 @@ func _walk_to(goal: Vector3, speed: float, delta: float) -> void:
 
 
 func _step_off_a_corner(delta: float) -> void:
+func _is_stuck(delta: float) -> bool:
+	if _waits_for_the_map:
+		_stuck_timer = 0.0
+		_stuck_at = global_position
+		return false
+	return super._is_stuck(delta)
+
+
 	var got_on: float = Vector2(global_position.x - _held_at.x, global_position.z - _held_at.z).length() if _held_at.is_finite() else INF
 	_held_at = global_position
 	var wanted: float = Vector2(velocity.x, velocity.z).length() * delta

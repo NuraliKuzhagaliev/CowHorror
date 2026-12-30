@@ -225,6 +225,61 @@ func test_from_three_parts_on_his_light_is_out_beside_the_truck() -> void:
 	assert_eq(_farmer.rig().lantern_out, 0.0, "and burns again when he goes")
 
 
+## Every place he may go to from the cage, and his way from there on: none leads past it again.
+func test_no_way_of_his_leads_back_past_the_cage() -> void:
+	await _begin(Vector3(17.0, 0.1, -64.0))
+	var map: RID = _level.hunters.farmer_map
+	var from: Vector3 = _farmer.global_position
+	assert_true(await wait_until(func() -> bool: return not NavigationServer3D.map_get_path(map, from, FarmerDay.PLACES[CHOP], true).is_empty(), 20.0))
+	var bed: Vector3 = _level.cages.bed(0)
+	var stops: Array[Vector3] = []
+	for job: FarmerDay.Job in FarmerDay.ROUND:
+		if FarmerDay.is_open(job, true):
+			stops.append(FarmerDay.PLACES[job])
+	for index: int in stops.size():
+		assert_gt(_nearest_to(bed, map, stops[index], stops[(index + 1) % stops.size()]), 40.0, "his round from %s" % stops[index])
+	var goals: int = 0
+	for point: Node3D in ZoneRoute.points(get_tree(), FarmsteadFarmer.POINTS, _farmer.zones):
+		if point.global_position.distance_to(from) >= FarmsteadFarmer.LEAVES_CAGE:
+			goals += 1
+			assert_gt(_nearest_to(bed, map, point.global_position, stops[0]), 40.0, "to his work from %s" % point.global_position)
+	assert_gt(goals, 10)
+
+
+func _nearest_to(what: Vector3, map: RID, from: Vector3, to: Vector3) -> float:
+	var way: PackedVector3Array = NavigationServer3D.map_get_path(map, from, to, true)
+	var near: float = INF
+	for index: int in range(1, way.size()):
+		near = minf(near, Geometry3D.get_closest_point_to_segment(what, way[index - 1], way[index]).distance_to(what))
+	return near
+
+
+## A busy computer: the map of the farm is not worked out yet when he leaves the cage. He waits for it and then goes where
+## he was going, still at a run (he used to give up the way and walk off to his work, seconds late).
+func test_he_sets_out_when_his_map_is_ready() -> void:
+	await _begin(Vector3(17.0, 0.1, -64.0))
+	var map: RID = _level.hunters.farmer_map
+	var not_yet: RID = NavigationServer3D.map_create()
+	NavigationServer3D.map_set_active(not_yet, true)
+	var region: RID = NavigationServer3D.region_create()
+	NavigationServer3D.region_set_map(region, not_yet)
+	await wait_physics_frames(2)
+	_farmer._agent.set_navigation_map(not_yet)
+	_player.global_position = _level.cages.bed(0)
+	_level.cages.shut_in(1, 0)
+	_farmer._enter(Zorka.State.HOLD, INF)
+	_farmer.let_go()
+	var from: Vector3 = _farmer.global_position
+	await wait_seconds(Zorka.STUCK_SECONDS * 2.0 + 0.5)
+	assert_true(_farmer.day.strolls, "he still means to")
+	assert_lt(_farmer.global_position.distance_to(from), 0.3, "and does not run into the wall")
+	_farmer._agent.set_navigation_map(map)
+	await wait_seconds(4.0)
+	assert_gt(_farmer.global_position.distance_to(from), 10.0, "off he runs")
+	NavigationServer3D.free_rid(region)
+	NavigationServer3D.free_rid(not_yet)
+
+
 func test_alone_in_a_cage_one_is_left_alone() -> void:
 	await _begin(Vector3(17.0, 0.1, -64.0))
 	_player.global_position = _level.cages.bed(0)
@@ -236,9 +291,12 @@ func test_alone_in_a_cage_one_is_left_alone() -> void:
 	var away: float = 0.0
 	Engine.time_scale = 2.0
 	Engine.physics_ticks_per_second = 120
+	var let_go_at: float = _farmer._clock
 	while away < 60.0:
 		await wait_physics_frames(6)
-		away += 6.0 / 60.0
+		if _farmer._waits_for_the_map:
+			let_go_at = _farmer._clock
+		away = _farmer._clock - let_go_at
 		if away > 25.0:
 			nearest = minf(nearest, _farmer.global_position.distance_to(_player.global_position))
 	Engine.time_scale = 1.0

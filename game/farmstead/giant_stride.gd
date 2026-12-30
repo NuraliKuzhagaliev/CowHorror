@@ -33,7 +33,10 @@ const FEET_AHEAD: float = 0.3
 ## On all fours: the knees and the hands on the ground, the back flat under a ceiling of 1.1 m (0.73 of the model).
 const HIPS_CRAWL: float = 0.46
 const CRAWL_BACK: float = -0.34
-const CRAWL_LEAN: float = 1.5
+const CRAWL_LEAN: float = 1.58
+## ... and wherever he looks and however his head is thrown, his nose does not come up further than this: the hat would go
+## through the ceiling (radians down from level).
+const CRAWL_NOSE: float = 0.85
 ## Looking in under something: so much further down goes the chest, and so far over his head lies.
 const PEER_LEAN: float = 0.32
 const PEER_ROLL: float = 0.75
@@ -42,6 +45,16 @@ const CRAWL_SHARE: float = 0.6
 const CRAWL_LIFT: float = 0.07
 const KNEE: float = 0.07
 const PALM: float = 0.05
+## Starved, his head is thrown this far at the most: up or down, round, onto the shoulder (radians).
+const JERKS: Vector3 = Vector3(0.3, 0.6, 0.5)
+## Stairs: his steps get so much shorter on them, and a foot comes so much higher than the edge it goes over.
+const STAIR_STRIDE: float = 0.62
+const STAIR_LIFT: float = 0.1
+## Standing or folding down, a foot finds the ground this fast (metres a second), and the hips come up again so fast.
+const FEELS_FOR: float = 1.6
+const HIPS_COME_UP: float = 1.2
+## A leg is never pulled straighter than this.
+const LEG_REACH: float = 0.985
 const FOOT_APART: float = 0.1
 const ANKLE: float = 0.088
 ## The middle of the shoulder somebody lies on, above the joint.
@@ -171,7 +184,7 @@ func _jerk(delta: float) -> void:
 	if _twitch_in <= 0.0:
 		_twitch_in = randf_range(0.25, 1.9)
 		_twitch_left = randf_range(0.05, 0.13)
-		_twitch = Vector3(randf_range(-0.25, 0.35), randf_range(-0.6, 0.6), randf_range(-0.5, 0.5))
+		_twitch = Vector3(randf_range(-JERKS.x, JERKS.x), randf_range(-JERKS.y, JERKS.y), randf_range(-JERKS.z, JERKS.z))
 	elif _twitch_left <= 0.0:
 		_twitch = Vector3.ZERO
 
@@ -222,7 +235,9 @@ func _pose_trunk(going: float, run: float, over_left: float, breath: float) -> v
 	_bend("chest", Basis(Vector3.UP, counter * 0.6 - carry * 0.1) * Basis(Vector3.BACK, -hip_drop * 0.6 - carry * 0.07 + step * 0.14 * crawl + _twitch.z * 0.3) * Basis(Vector3.RIGHT, (hunch + stoop * 0.4) * level + breath * 0.025 * (1.0 + effort)))
 	# The face stays where he goes, whatever the trunk does; a little to one side, as if he listened.
 	var trunk: Basis = _turn[_bones[&"chest"]]
-	var ahead: Basis = Basis(Vector3.UP, look_yaw + _twitch.y) * Basis(Vector3.RIGHT, 0.12 - look_pitch + _twitch.x + 0.8 * crawl * (1.0 - peer))
+	var nose: float = 0.12 - look_pitch + _twitch.x + 0.8 * crawl * (1.0 - peer)
+	nose = lerpf(nose, maxf(nose, CRAWL_NOSE), crawl * (1.0 - peer))
+	var ahead: Basis = Basis(Vector3.UP, look_yaw + _twitch.y) * Basis(Vector3.RIGHT, nose)
 	ahead *= Basis(Vector3.BACK, 0.09 + 0.12 * gaunt + 0.03 * sin(_time * 0.8) + _twitch.z + PEER_ROLL * peer)
 	var neck: Basis = Basis(trunk.get_rotation_quaternion().slerp(ahead.get_rotation_quaternion(), 0.45))
 	_set_turn("neck", neck)
