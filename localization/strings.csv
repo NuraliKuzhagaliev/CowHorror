@@ -236,6 +236,7 @@ CS_HEY,STOP!,СТОЯТЬ!
 CS_WHY,Why are you stealing?,Почему воруете?
 CS_COUNT,I count everything. To the till.,Я всё считаю. К кассе.
 CS_PAY,Pay.,Платите.
+CS_DOESNT_ADD_UP,It doesn't add up.,Не сходится.
 CS_FREE,It adds up. The toilet is free now.,Сходится. Туалет теперь свободен.
 FR_PARK,Leave the bikes here. We need tape and something to eat. And I need the toilet.,Велики ставим тут. Нужен скотч и что-нибудь пожевать. А мне в туалет.
 FR_BUSY,"Come out first. I am not doing it with you in there.","Сначала выйди. Я при тебе не буду."

@@ -220,20 +220,24 @@ func test_4_the_cashier_catches_the_one_with_the_tape() -> void:
 	_stand(1576.7, -99.3)
 	assert_true(await _until(func() -> bool: return _story.phase == RiversideStory.Phase.CAUGHT, 0.5))
 	assert_true(_story.shop_door.is_locked)
-	await wait_seconds(CashierScare.run_seconds() + 0.3)
+	var scare: CashierScare = _story.scare
+	assert_true(await _until(func() -> bool: return scare.state == CashierScare.State.BEHIND, CashierScare.STANDS + 0.5))
+	assert_false(scare.power.is_on, "the lamps are out")
+	assert_true(await _until(func() -> bool: return scare.state == CashierScare.State.STANDING, CashierScare.longest()))
+	assert_true(scare.power.is_on, "and burn again")
 	var figure: Node3D = _story.cashier.figure
 	assert_true(figure.visible)
-	assert_lt(figure.global_position.distance_to(RiversideKit.to_world(CashierScare.RUN[4])), 0.2, "he stands in the way")
-	assert_true(_story.scare._is_black)
+	assert_eq(scare.victim_id, _player.get_multiplayer_authority())
 	var apart: Vector3 = _player.global_position - figure.global_position
 	assert_between(Vector2(apart.x, apart.z).length(), 0.7, 2.5, "nobody stands inside him, nobody was thrown away")
 	assert_false(_story.shop_door.is_open, "the door has fallen shut")
 	assert_true(await _until(func() -> bool: return _story.phase == RiversideStory.Phase.TALK, 6.0))
-	assert_false(_story.scare._is_black, "his own look again")
+	assert_eq(scare._cashier.face.open, 0.0, "his mouth is shut")
 	assert_true(await _until(func() -> bool: return _story.phase == RiversideStory.Phase.PAYING, 25.0))
 	assert_true(_story.cashier.is_at_counter)
 	for key: String in ["S4_HEY", "S4_SORRY", "S4_COUNTER"]:
 		assert_has(_story.narrator.heard, key)
+	assert_has(_story.narrator.heard, CashierScare.DOES_NOT_ADD_UP, "he has counted them")
 
 
 func test_5_the_bill_is_paid_and_the_way_is_free() -> void:

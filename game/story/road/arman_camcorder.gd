@@ -22,6 +22,7 @@ const HALO: Texture2D = preload("res://assets/sky/textures/tex_lamp_halo.png")
 
 var light_on: bool = false
 
+var _is_choked: bool = false
 var _beam: SpotLight3D
 var _glass: MeshInstance3D
 var _look: CamcorderLook
@@ -62,9 +63,16 @@ func set_light(on: bool) -> void:
 	light_on = on
 	if _beam == null:
 		return
-	_beam.visible = on
-	_glass.visible = on
+	_beam.visible = on and not _is_choked
+	_glass.visible = on and not _is_choked
 	_look.set_recording(on)
+
+
+## Every peer: its light gives out while something kills the lamps round it, and comes back with them.
+func choke(on: bool) -> void:
+	if on != _is_choked:
+		_is_choked = on
+		set_light(light_on)
 
 
 ## Every peer: the light is turned right on them (or not any more).

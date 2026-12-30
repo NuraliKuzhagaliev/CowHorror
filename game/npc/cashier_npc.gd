@@ -6,7 +6,6 @@ extends StaticBody3D
 ## (CashierScare moves him) and come back. Away from it he goes on his own feet (NpcGait): the steps are those of the way
 ## he really covers.
 
-const MODEL: PackedScene = preload("res://assets/models/characters/cashier/char_cashier.glb")
 const SPEAKER: String = "SPK_CASHIER"
 ## What he says in the talks of the story: he moves his hands to it.
 const HIS_LINES: Array[String] = ["S4_HEY", "S4_COUNTER", "S4_HOME", "S5_NOTHING_LEFT", "S5_OLD_PAPER", "S5_GET_OUT"]
@@ -32,6 +31,9 @@ const TILL_KEYS: float = 0.2
 const TILL_DRAWER: String = "open_drawer_azs_cash*"
 const TILL_PAST: float = 0.2
 const DRAWER_WAY: float = 0.2
+## How far his finger goes when he points (metres from the shoulder).
+const POINTS: float = 0.62
+const PRESS_LEAN: float = 0.13
 ## An invisible wall over the counter keeps everybody on their own side of it, and the ray of the eyes as well: E on him
 ## is taken before it, over the till (his own space).
 const TALK_AT: AABB = AABB(Vector3(-0.45, 1.0, 0.7), Vector3(0.9, 0.9, 0.1))
@@ -55,6 +57,9 @@ var _drawer_shut: Vector3
 
 ## His legs and his steps away from the counter.
 var gait: NpcGait
+var face: CashierFace
+var stare: CashierStare
+var hands: InteractionPose
 
 var _narrator: StoryNarrator
 var _shape: CollisionShape3D
@@ -98,7 +103,7 @@ func _ready() -> void:
 	_solid.disabled = true
 	body.add_child(_solid)
 	figure.add_child(body)
-	var model: Node3D = MODEL.instantiate() as Node3D
+	var model: Node3D = CashierFace.model().instantiate() as Node3D
 	model.name = "Model"
 	figure.add_child(model)
 	PsxMaterial.apply_to(model)
@@ -109,12 +114,14 @@ func _ready() -> void:
 	animation.animation_finished.connect(func(_clip: StringName) -> void: animation.play(CLIP_IDLE, BLEND))
 	animation.play(CLIP_IDLE)
 	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-	var hands: InteractionPose = InteractionPose.new()
+	hands = InteractionPose.new()
 	hands.name = "InteractionPose"
 	hands.rig = RigMeasure.from_skeleton(skeleton)
 	skeleton.add_child(hands)
 	gait = NpcGait.add_to(figure, skeleton, hands)
 	gait.solid = body
+	face = CashierFace.add_to(figure, skeleton)
+	stare = CashierStare.add_to(figure, skeleton)
 	_add_board()
 	_add_lamp()
 	_add_talk_zone()
@@ -158,6 +165,76 @@ func return_to_counter() -> void:
 	_shape.set_deferred(&"disabled", false)
 	_talk_shape.set_deferred(&"disabled", false)
 	_solid.set_deferred(&"disabled", true)
+
+
+## Every peer: he is not to be spoken to just now, though he stands there.
+func hush_him(on: bool) -> void:
+	_talk_shape.set_deferred(&"disabled", on)
+
+
+## Every peer: both hands reach for somebody's shoulders (`eyes` of theirs; world), his head on one side.
+func grab_at(eyes: Vector3) -> void:
+	var to_canon: Transform3D = hands.rig.world_to_canon(hands.get_skeleton())
+	var middle: Vector3 = to_canon * eyes
+	for side: int in 2:
+		var out: float = -1.0 if side == PoseTargets.LEFT else 1.0
+		hands.targets.arm_weight[side] = 1.0
+		hands.targets.arm_in_spine[side] = false
+		hands.targets.arm_target[side] = middle + Vector3(0.24 * out, -0.2 - 0.05 * out, 0.1)
+		hands.targets.arm_pole[side] = Vector3(out, -0.6, 0.0)
+		hands.targets.hand_weight[side] = 1.0
+		hands.targets.hand_normal[side] = Vector3(-0.35 * out, -0.35, -1.0).normalized()
+		hands.targets.hand_thumb[side] = Vector3(-out, 0.0, 0.35 * -out * out).normalized()
+		hands.targets.hand_shape[side] = HandRig.shape(Vector3(0.5, 0.75, 0.5), Vector3(0.2, 0.3, 0.2))
+
+
+## Every peer: his right arm out, the finger at a point of the world; `weight` 0 takes it back.
+func point_at(world: Vector3, weight: float) -> void:
+	var rig: RigMeasure = hands.rig
+	var targets: PoseTargets = hands.targets
+	targets.arm_weight[PoseTargets.RIGHT] = weight
+	if weight <= 0.0:
+		return
+	var skeleton: Skeleton3D = hands.get_skeleton()
+	var shoulder: Vector3 = rig.to_canon(skeleton.get_bone_global_pose(rig.upper_arm[PoseTargets.RIGHT]).origin)
+	var way: Vector3 = (rig.world_to_canon(skeleton) * world - shoulder).normalized()
+	targets.arm_target[PoseTargets.RIGHT] = shoulder + way * POINTS
+	targets.arm_in_spine[PoseTargets.RIGHT] = false
+	targets.hand_weight[PoseTargets.RIGHT] = 1.0
+	targets.hand_thumb[PoseTargets.RIGHT] = Vector3.UP.cross(way).normalized()
+	targets.hand_normal[PoseTargets.RIGHT] = targets.hand_thumb[PoseTargets.RIGHT].cross(way)
+	targets.hand_shape[PoseTargets.RIGHT] = HandRig.pointing()
+
+
+## Every peer: he stands against a pane of glass with both palms on it (`middle` between the palms, `into` the way through
+## it; world); 0 lets go.
+func press_on_glass(middle: Vector3, into: Vector3, weight: float) -> void:
+	var rig: RigMeasure = hands.rig
+	var targets: PoseTargets = hands.targets
+	var to_canon: Transform3D = rig.world_to_canon(hands.get_skeleton())
+	var way: Vector3 = (to_canon.basis * into).normalized()
+	var aside: Vector3 = way.cross(Vector3.UP).normalized()
+	targets.lean_pitch = PRESS_LEAN * weight
+	for side: int in 2:
+		var out: float = -1.0 if side == PoseTargets.LEFT else 1.0
+		targets.arm_weight[side] = weight
+		targets.arm_in_spine[side] = false
+		targets.arm_target[side] = to_canon * middle + aside * out * 0.27
+		targets.hand_weight[side] = 1.0
+		targets.hand_normal[side] = way
+		targets.hand_thumb[side] = -aside * out
+		targets.hand_shape[side] = HandRig.open_palm()
+
+
+## Every peer: his arms are his own again.
+func rest_arms() -> void:
+	hands.targets = PoseTargets.new()
+
+
+## Every peer: the monitor over the till has him (TillMonitor), or it has everything but him.
+func hide_from_monitor(on: bool) -> void:
+	for node: Node in figure.find_children("*", "MeshInstance3D", true, false):
+		(node as MeshInstance3D).layers = TillMonitor.HIS_LAYER if on else 1
 
 
 ## The floor where he stands at the counter (world).

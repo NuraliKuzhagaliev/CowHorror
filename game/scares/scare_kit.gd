@@ -10,8 +10,8 @@ const NODE_NAME: String = "ScareKit"
 const HUSH_DOWN: float = 0.3
 const HUSH_BACK: float = 4.0
 ## A face fills this much of the picture's height; in the soft mode it stays smaller and further off.
-const FACE_SHARE: float = 0.62
-const SOFT_FACE_SHARE: float = 0.28
+const FACE_SHARE: float = 0.74
+const SOFT_FACE_SHARE: float = 0.3
 ## The look is taken from the player no longer than this, and for one scare of a chapter only.
 const SEIZE_MOST: float = 1.5
 const SEIZE_TURN: float = 0.2
@@ -86,7 +86,8 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	AudioMix.set_hush(0.0)
-	HudCurtain.raise(self)
+	if _hidden_for > 0.0:
+		show_screen()
 	if is_instance_valid(_tear):
 		_tear.queue_free()
 
@@ -202,11 +203,19 @@ func aftermath(seconds: float = 5.0, volume_db: float = -7.0) -> void:
 func hide_screen(seconds: float) -> void:
 	_hidden_for = maxf(_hidden_for, seconds)
 	HudCurtain.lower(self)
+	_show_names(false)
 
 
 func show_screen() -> void:
 	_hidden_for = 0.0
 	HudCurtain.raise(self)
+	_show_names(true)
+
+
+## The names over the heads of the others are writing on the screen as well.
+func _show_names(on: bool) -> void:
+	for player: Player in Graybox.players(get_tree()):
+		player.show_name(on)
 
 
 func is_screen_hidden() -> bool:
@@ -218,14 +227,14 @@ func is_screen_hidden() -> bool:
 func light_face(at: Vector3, from: Vector3, energy: float = 1.0, colour: Color = Color(0.82, 0.95, 0.88)) -> void:
 	var way: Vector3 = (from - at).normalized()
 	var side: Vector3 = way.cross(Vector3.UP).normalized()
-	_key.global_position = at + way * 0.34 + Vector3.DOWN * 0.42 + side * 0.16
+	_key.global_position = at + way * 0.3 + Vector3.DOWN * 0.4 + side * 0.13
 	_key.look_at(at + Vector3.UP * 0.02, Vector3.UP if absf(way.y) < 0.95 else side)
 	_key.light_color = colour
-	_key.light_energy = 3.4 * energy
+	_key.light_energy = 1.5 * energy
 	_key.visible = true
 	_fill.global_position = at + way * 0.4 + Vector3.UP * 0.1 - side * 0.2
 	_fill.light_color = colour
-	_fill.light_energy = 0.42 * energy
+	_fill.light_energy = 0.1 * energy
 	_fill.visible = true
 
 
