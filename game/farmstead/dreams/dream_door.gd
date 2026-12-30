@@ -100,8 +100,15 @@ func set_kind(what: Kind) -> void:
 		_hinge.rotation.y = AJAR if kind == Kind.TRAP else 0.0
 
 
-## What falls out under the door onto the floor of the corridor, and the gap itself.
 func _build_strip() -> void:
+	_strip = strip()
+	_strip_look = _strip.material_override as StandardMaterial3D
+	add_child(_strip)
+	_lamp = _scenery.lamp(self, Vector3(0.0, 0.16, -0.45), WARM, 0.0, 2.4)
+
+
+## What falls out under the door onto the floor of the corridor, and the gap itself.
+static func strip() -> MeshInstance3D:
 	if _strip_mesh == null:
 		var build: DreamBuilder = DreamBuilder.new()
 		build.face(&"strip", Vector3(-0.46, 0.012, -0.1), Vector3(0.46, 0.012, -0.1), Vector3(0.6, 0.012, -0.85), Vector3(-0.6, 0.012, -0.85), Vector3.UP,
@@ -112,20 +119,19 @@ func _build_strip() -> void:
 		build.commit(holder, {})
 		_strip_mesh = (holder.get_child(0) as MeshInstance3D).mesh as ArrayMesh
 		holder.free()
-	_strip_look = StandardMaterial3D.new()
-	_strip_look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_strip_look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_strip_look.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_strip_look.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_strip_look.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_strip_look.albedo_texture = DreamKit.picture("doorlight")
-	_strip = MeshInstance3D.new()
-	_strip.mesh = _strip_mesh
-	_strip.material_override = _strip_look
-	_strip.layers = DreamBuilder.LAYER
-	_strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_strip)
-	_lamp = _scenery.lamp(self, Vector3(0.0, 0.16, -0.45), WARM, 0.0, 2.4)
+	var look: StandardMaterial3D = StandardMaterial3D.new()
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	look.cull_mode = BaseMaterial3D.CULL_DISABLED
+	look.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	look.albedo_texture = DreamKit.picture("doorlight")
+	var made: MeshInstance3D = MeshInstance3D.new()
+	made.mesh = _strip_mesh
+	made.material_override = look
+	made.layers = DreamBuilder.LAYER
+	made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return made
 
 
 func _process(delta: float) -> void:
