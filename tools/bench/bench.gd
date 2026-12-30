@@ -7,6 +7,7 @@ extends Node
 ##   cost=1  each part of the picture and of the scripts switched off in turn;  show=1  no measuring, only pictures
 ##   sets=farm,power  the last places again with frame limits: what the processor and the card do meanwhile (sampled by power.sh)
 ##   strip=lods,shadow  the maps without what the import adds to their forms: every place as it is, then without
+##   picture=pixels,smooth  each place in both ways the world is brought to the window;  look=default  dither and all, not "Clean"
 ##   nodes=1  how many nodes of each script are asked every frame;  casters=1  what the lamps with shadows have to draw.
 ## Nothing is saved: the settings are changed in memory only.
 
@@ -45,6 +46,9 @@ const FARM: Dictionary[String, Array] = {
 var _out: String = "user://bench"
 var _only: PackedStringArray = []
 var _qualities: PackedInt32Array = [Settings.Quality.LOW]
+var _pictures: PackedStringArray = ["pixels"]
+var _picture: String = "pixels"
+var _is_clean: bool = true
 var _strip: PackedStringArray = []
 var _seconds: float = 2.0
 var _has_shots: bool = false
@@ -110,9 +114,14 @@ func _ready() -> void:
 					_qualities.append(int(Settings.Quality[one.to_upper()]))
 			"strip":
 				_strip = value.split(",")
+			"picture":
+				_pictures = value.split(",")
+			"look":
+				_is_clean = value != "default"
 	DirAccess.make_dir_recursive_absolute(_out)
 	get_window().set_flag(Window.FLAG_NO_FOCUS, true)
 	_let_it_run()
+	_picture = _pictures[0]
 	_set_quality(_qualities[0])
 	var last: Last = Last.new()
 	last.bench = self
@@ -152,11 +161,11 @@ func _set_quality(quality: int) -> void:
 	Settings.quality = quality
 	Settings.camera_shake = 0.0
 	Settings.head_bob = false
-	Settings.psx_vignette = false
-	Settings.psx_dither = false
-	Settings.psx_effect = PsxMaterial.Effect.OFF
+	Settings.psx_vignette = not _is_clean
+	Settings.psx_dither = not _is_clean
+	Settings.psx_effect = PsxMaterial.Effect.OFF if _is_clean else PsxMaterial.Effect.DEFAULT
 	# Not in older versions: a missing one would stop this function before `apply`.
-	for pair: Array in [["brightness", 1.0], ["brightness_seen", true]]:
+	for pair: Array in [["brightness", 1.0], ["brightness_seen", true], ["picture", int(_picture == "smooth")]]:
 		if pair[0] in Settings:
 			Settings.set(pair[0], pair[1])
 	Settings.apply()
@@ -422,15 +431,17 @@ func _stand(eye: Vector3, look: Vector3, torch: bool) -> void:
 
 func _in_every_quality(view: String, stand: Callable = Callable()) -> void:
 	for quality: int in _qualities:
-		_set_quality(quality)
-		if stand.is_valid():
-			await _frames(3)
-			stand.call()
-		await _report(view)
-		if _counts_cost:
-			await _cost(view)
-		if _counts_casters:
-			_list_casters(view)
+		for picture: String in _pictures:
+			_picture = picture
+			_set_quality(quality)
+			if stand.is_valid():
+				await _frames(3)
+				stand.call()
+			await _report(view)
+			if _counts_cost:
+				await _cost(view)
+			if _counts_casters:
+				_list_casters(view)
 
 
 func _report(view: String) -> void:
@@ -438,7 +449,7 @@ func _report(view: String) -> void:
 	var name_: String = "%s_%s" % [view, _level_name()]
 	if not _is_show:
 		var numbers: Dictionary = await _measure(_seconds)
-		print("VIEW %-22s %-8s frame %6.2f low %6.2f | gpu %5.2f root %5.2f | draw-cpu %5.2f scripts %5.2f tick %5.2f | calls %4d+%4d ktri %5d+%5d objects %4d | video %4.0f nodes %d" % [
+		print("VIEW %-22s %-15s frame %6.2f low %6.2f | gpu %5.2f root %5.2f | draw-cpu %5.2f scripts %5.2f tick %5.2f | calls %4d+%4d ktri %5d+%5d objects %4d | video %4.0f nodes %d" % [
 			view, _level_name(), numbers["frame"], numbers["low"], numbers["gpu"], numbers["root"], numbers["draw"], numbers["scripts"], numbers["tick"],
 			numbers["calls"], numbers["shadow_calls"], numbers["tris"], numbers["shadow_tris"], numbers["objects"],
 			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
@@ -453,7 +464,7 @@ func _report(view: String) -> void:
 
 ## The word for the graphics level: the numbers mean other levels in versions before there was a Very low.
 func _level_name() -> String:
-	return str(Settings.Quality.keys()[_quality]).to_lower()
+	return str(Settings.Quality.keys()[_quality]).to_lower() + ("_smooth" if _picture == "smooth" else "")
 
 
 ## Until no new shader has been made for a while.
