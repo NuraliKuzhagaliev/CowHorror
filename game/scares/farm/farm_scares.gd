@@ -30,6 +30,10 @@ var _fridge: AselFridge
 var _look_in: float = 0.0
 var _open_for: float = -1.0
 var _wardrobe: AselWardrobe
+var _niche: AselNiche
+## Host: how often somebody has gone by each hollow, and who is before it now.
+var _gone_by: Dictionary[String, int] = {}
+var _before_it: Dictionary[String, bool] = {}
 ## Host: whoever is in a hiding place, and for how long.
 var _hidden_for: Dictionary[int, float] = {}
 ## Host: seconds since somebody was caught or she was there.
@@ -48,6 +52,8 @@ static func create(level: Node3D, farm: Node3D, scares: ScareDirector, story: Fa
 	made.asel = Asel.make()
 	level.add_child(made.asel)
 	made.signs = HouseSigns.create(level, farm, made.asel)
+	made._niche = AselNiche.new()
+	made._niche.furnish(level, farm)
 	level.add_child(made)
 	return made
 
@@ -65,6 +71,8 @@ func _ready() -> void:
 	_wardrobe.furniture = _furniture
 	_wardrobe.hunters = _hunters
 	director.add(_wardrobe)
+	_niche.asel = asel
+	director.add(_niche)
 	_furniture.moved.connect(_on_moved)
 	ScareWarmUp.show_once(_level, asel)
 
@@ -82,6 +90,7 @@ func _physics_process(delta: float) -> void:
 		_look_in = LOOK_EVERY
 		_watch_the_fridge(LOOK_EVERY)
 		_watch_the_wardrobes(LOOK_EVERY)
+		_watch_the_hollows()
 
 
 func _has_been(id: String) -> bool:
@@ -182,10 +191,37 @@ static func _looks_away(player: Player, spot: HideSpot) -> bool:
 	return (-player.view_transform().basis.z).dot(spot.global_basis.x) < 0.4
 
 
+# ---- the hollow in the passage --------------------------------------------------------------------------------------------
+
+func _watch_the_hollows() -> void:
+	for mark: String in _niche.hollows:
+		var hollow: Node3D = _niche.hollows[mark]
+		var team: Array[Player] = director.team()
+		if _before_it.get(mark, false):
+			_before_it[mark] = team.any(func(player: Player) -> bool: return absf(AselNiche.along(hollow, player.global_position)) < AselNiche.GONE_BY)
+			continue
+		for player: Player in team:
+			if _gone_by.get(mark, 0) >= 1 and AselNiche.comes_up(hollow, player) and may_niche(hollow):
+				_niche.next_hollow = hollow
+				director.start(AselNiche.ID, player.get_multiplayer_authority())
+		if team.any(func(player: Player) -> bool: return absf(AselNiche.along(hollow, player.global_position)) < AselNiche.COMES_AT.x):
+			_before_it[mark] = true
+			_gone_by[mark] = _gone_by.get(mark, 0) + 1
+
+
+func may_niche(hollow: Node3D) -> bool:
+	if _has_been(AselNiche.ID) or not director.is_free() or not ScareDirector.rhythm.may(ScareRhythm.Kind.MEDIUM):
+		return false
+	if director.team().any(func(player: Player) -> bool: return player.global_position.distance_to(hollow.global_position) < AselNiche.TAKEN):
+		return false
+	return _story.phase in [FarmsteadStory.Phase.SEARCH, FarmsteadStory.Phase.KEY, FarmsteadStory.Phase.START] \
+		and _hunters.farmer.global_position.distance_to(hollow.global_position) >= FarmScareRules.NUMBERS[&"niche_he_is_off"]
+
+
 # ---- a saved game -------------------------------------------------------------------------------------------------------
 
 func get_state() -> Dictionary:
-	return {"on_farm": on_farm, "signs": signs.get_state(), "hidings": hidings, "hidings_at_fridge": hidings_at_fridge}
+	return {"on_farm": on_farm, "signs": signs.get_state(), "hidings": hidings, "hidings_at_fridge": hidings_at_fridge, "gone_by": _gone_by}
 
 
 func set_state(state: Dictionary) -> void:
@@ -197,6 +233,9 @@ func set_state(state: Dictionary) -> void:
 	_since_hit = 0.0
 	hidings = _whole(state.get("hidings"), 0)
 	hidings_at_fridge = mini(_whole(state.get("hidings_at_fridge"), -1), hidings)
+	var gone_by: Variant = state.get("gone_by")
+	for mark: String in AselNiche.NICHES:
+		_gone_by[mark] = _whole((gone_by as Dictionary).get(mark) if gone_by is Dictionary else 0, 0)
 	signs.set_state(state.get("signs") as Dictionary if state.get("signs") is Dictionary else {})
 
 

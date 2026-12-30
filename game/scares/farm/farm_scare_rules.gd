@@ -14,6 +14,8 @@ const NUMBERS: Dictionary[StringName, float] = {
 	&"wardrobe_he_is_near": 26.0,
 	&"wardrobe_after_hit": 150.0,
 	&"wardrobe_signs": 3.0,
+	# The hollow in the passage: he is this far off, and nobody crawls for his life.
+	&"niche_he_is_off": 16.0,
 }
 
 

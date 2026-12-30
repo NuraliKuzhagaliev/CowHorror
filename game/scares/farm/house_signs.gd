@@ -76,7 +76,7 @@ static func create(level: Node3D, farm: Node3D, asel: Asel) -> HouseSigns:
 
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_send_state)
-	_bowl = _make_bowl()
+	_bowl = make_bowl()
 	add_child(_bowl)
 	_put_bowl(0)
 	var hay: MeshInstance3D = _farm.find_child("ug_cover_haybarn_hay", true, false) as MeshInstance3D
@@ -97,7 +97,7 @@ func _ready() -> void:
 	add_child(_speaker)
 
 
-func _make_bowl() -> Node3D:
+static func make_bowl() -> Node3D:
 	var made: Node3D = Node3D.new()
 	made.name = "Bowl"
 	FarmThings.drum(made, 0.1, 0.075, Vector3.ZERO, FarmThings.ENAMEL, 10, 0.17)

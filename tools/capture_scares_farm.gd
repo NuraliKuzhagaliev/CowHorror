@@ -97,6 +97,7 @@ func _point(from: int) -> Vector3:
 
 func _look() -> void:
 	_torch(true)
+	(_level.get(&"under") as FarmUnderground)._apply_stage(UndergroundRules.Stage.OPEN, true)
 	for index: int in range(2, _args.size(), 7):
 		_stand(_point(index + 1), _point(index + 4))
 		await _frames(45)
@@ -315,3 +316,28 @@ func _measure() -> void:
 	for bone: int in asel._skeleton.get_bone_count():
 		names.append(asel._skeleton.get_bone_name(bone))
 	print("NOTE ", names)
+
+
+func _niche() -> void:
+	await _allow()
+	var spot: Node3D = _scares()._niche.hollows[_args[2] if _args.size() > 2 else "hide_ug_niche_hangar"]
+	(_level.get(&"under") as FarmUnderground)._apply_stage(UndergroundRules.Stage.OPEN, true)
+	(_level.get(&"story") as FarmsteadStory).phase = FarmsteadStory.Phase.KEY
+	await _wait(0.2)
+	ScareDirector.rhythm.advance(1200.0)
+	_torch(true)
+	var way: Callable = func(x: float, y: float) -> Vector3: return spot.global_transform * Vector3(x, y, AselNiche.PASSAGE_AT)
+	Input.action_press(&"crouch")
+	_stand(way.call(1.9, 0.05), way.call(-3.0, 1.2))
+	await _wait(1.2)
+	print("NOTE eyes over the floor ", _player.view_transform().origin.y - _player.global_position.y)
+	await _save("passage")
+	_stand(way.call(0.3, 0.05), spot.global_transform * Vector3(0.0, 0.3, 0.0))
+	await _wait(1.0)
+	await _save("hollow")
+	_stand(way.call(4.5, 0.05), way.call(-3.0, 1.2))
+	await _wait(1.0)
+	_stand(way.call(1.0, 0.05), way.call(-3.0, 1.0))
+	_is_timing = true
+	await _strip("niche", [0.05, 0.15, 0.3, 0.45, 0.7, 1.0, 1.5, 2.1, 2.6, 2.9, 3.2, 3.8] as Array[float], [2, 4, 7])
+	print("NOTE ", _scares()._gone_by, ScareDirector.evening, _scares()._niche.bar.state)
