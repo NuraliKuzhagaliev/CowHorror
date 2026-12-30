@@ -94,8 +94,8 @@ BH_YOUR_HAND,YOUR HAND!,РУКУ!
 BH_OWES_A_LIFE,I owe you my life. And a water.,Я тебе жизнь должен. И воду.
 BH_NO_HURRY_G,"No, no. Take your time.",Не-не. Не торопитесь.
 BH_NO_HURRY_S,"No, no. Take your time.",Не-не. Не торопись.
-PROMPT_GIVE_HAND,Hold his hand,Держать его за руку
-PROMPT_HOLD_JACKET,Hold them by the jacket,Держать за куртку
+PROMPT_GIVE_HAND,His hand,Его рука
+PROMPT_HOLD_JACKET,Their jacket,За куртку
 FL_ANSWERED,It answered.,Он ответил.
 FL_ONE_EACH,One for each of us. Polite.,По одному на каждого. Вежливый.
 FL_HM,...Hm.,...Хм.

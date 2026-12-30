@@ -160,12 +160,12 @@ func _click() -> void:
 
 
 ## As `_over_the_bridge`, without the pictures: over it, a look at the fall, and down to where one may ride again.
-func _pace_over_the_bridge(ride: RiversideStory) -> void:
+func _pace_over_the_bridge(ride: RiversideStory, from: int = 1) -> void:
 	var bike: Vehicle = bot.player().vehicle
 	if bike != null:
-		var way: Vector3 = RiversideKit.to_world(RiversideStory.ROUTE_BACK[1]) - bike.global_position
+		var way: Vector3 = RiversideKit.to_world(RiversideStory.ROUTE_BACK[from]) - bike.global_position
 		bike.rotation.y = atan2(-way.x, -way.z)
-	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(1)), 2.5, false, func() -> bool: return bot.player().vehicle == null)
+	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(from)), 2.5, false, func() -> bool: return bot.player().vehicle == null)
 	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(4)), 2.0)
 	await _move_the_fence(ride)
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CROSSING, 60.0, "CROSSING")
@@ -191,8 +191,13 @@ func _give_him_a_hand(ride: RiversideStory) -> void:
 	var interactor: Interactor = bot.player().get_node(^"%Interactor") as Interactor
 	if not await bot.wait_for(func() -> bool: return interactor.called_to != null, 6.0, "he needs a hand"):
 		return
+	await bot.wait(0.2)
 	bot.log_("PACE prompt '%s' at %.2f s" % [bot._prompt(), ride.hand.seconds()])
+	bot.shot("he_asks")
 	bot.key(&"interact", true)
+	for index: int in 5:
+		await bot.wait(0.7)
+		bot.shot("held_%d" % index)
 	await bot.wait(BridgeHand.climbs_at() - ride.hand.seconds() + 0.6)
 	bot.key(&"interact", false)
 	bot.log_("PACE held him: by %d and %d, helped %s" % [ride.hand.main, ride.hand.second, ride.hand.was_helped])
@@ -536,6 +541,26 @@ func _over_the_bridge(ride: RiversideStory, from: int = 1) -> void:
 	if bot.player().is_pushing():
 		await bot.tap_key(_key_of(&"push_bike"))
 	await bot.mount()
+
+
+## Only the bridge as somebody plays it who gives Arman a hand and blinks at the light, with pictures of it.
+func bridge_hand() -> void:
+	await menu_solo()
+	await bot.wait(5.0)
+	(bot.story() as RiversideStory).intro.end()
+	bot.level().call(&"cut_to_far")
+	await bot.wait(5.0)
+	var ride: RiversideStory = bot.story() as RiversideStory
+	var start: Vector3 = RiversideKit.to_world(RiversideStory.ROUTE_BACK[2]) + Vector3.UP * 0.3
+	var bike: Vehicle = bot.level().get_node(^"Bike0") as Vehicle
+	bike.release_rider(1)
+	bike.return_to(start)
+	bike.rotation.y = PI
+	bike.seat(bot.player())
+	ride.friend.mount()
+	ride._go(RiversideStory.ROUTE_BACK.slice(3), RiversideStory.RIDE_SPEED, RiversideStory.Phase.TO_BRIDGE)
+	await _pace_over_the_bridge(ride, 3)
+	bot.log_("PACE heard %s" % [ride.narrator.heard if is_instance_valid(ride) else []])
 
 
 ## Only the bridge: the station is skipped.

@@ -40,6 +40,8 @@ const QUIET: float = 0.55
 const LEFT_ALONE: float = 1.9
 ## Where the two wrists meet over the edge, and where the hand is let go on the way out.
 const MEET: Vector3 = Vector3(-0.19, 0.12, 0.04)
+## Where the one who holds him leans on the concrete with the other hand.
+const LEANS_AT: Vector3 = Vector3(-0.56, 0.01, 0.34)
 const MEET_UP: Vector3 = Vector3(-0.12, 0.3, 0.3)
 const LETS_GO_AT: float = 0.95
 ## The cloth between the shoulder blades of somebody on all fours is so high (metres).
@@ -457,7 +459,10 @@ func _ask_hands(now: float) -> void:
 			# What was in that hand is not in it now.
 			first.animator.lay_by()
 			var share: float = smoothstep(0.0, 1.0, _closed[0])
-			first.animator.hold_out([WristClasp.hand(clasp(now), true, share, smoothstep(0.5, 1.0, _closed[0]))] as Array[HandHold])
+			first.animator.hold_out([
+				WristClasp.hand(clasp(now), true, share, smoothstep(0.5, 1.0, _closed[0])),
+				HandHold.flat_on(RigMeasure.LEFT, _edge * LEANS_AT, -_edge.basis.z, share),
+			] as Array[HandHold])
 	var behind: Player = _player_of(_shown[1])
 	if behind != null and first != null and _closed[1] > 0.0:
 		behind.animator.lay_by()
