@@ -245,9 +245,9 @@ func test_whoever_is_over_the_bridge_gets_on_as_soon_as_the_feet_are_free() -> v
 	_player.global_position = top + Vector3.UP * 0.3
 	_story.friend.place(top, 0.0)
 	_story._go(RiversideStory.ROUTE_OVER.slice(8), 0.0, RiversideStory.Phase.CROSSING)
-	_story._on_way_back_gone()
+	_story.hand.climbed_out.emit(true)
 	assert_true(WalkBikeZone.covers(get_tree(), top), "not while it falls")
-	_run(RiversideStory.GAP_LOOK + RiversideStory.GAP_SILENCE + 0.2)
+	_run(RiversideStory.GAP_SILENCE + 0.2)
 	for at: Vector3 in RiversideStory.ROUTE_OVER.slice(6):
 		assert_false(WalkBikeZone.covers(get_tree(), RiversideKit.to_world(at) + Vector3.UP * 0.5), "one may ride at %s" % at)
 	assert_eq(_story.phase, RiversideStory.Phase.CROSSING, "he still films")

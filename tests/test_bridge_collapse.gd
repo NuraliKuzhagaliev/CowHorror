@@ -103,13 +103,13 @@ func test_e_one_walks_over_the_fallen_end_without_a_jump() -> void:
 
 func test_f_all_of_it_goes_down_when_all_are_over() -> void:
 	var friend: RoadFriend = _level.story.friend
-	friend.place(RiversideKit.to_world(AT_THE_END), 0.0)
+	friend.place(RiversideKit.to_world(ON_DECK), 0.0)
 	for index: int in _level.BIKE_COUNT:
 		(_level.get_node("Bike%d" % index) as Vehicle).return_to(RiversideKit.to_world(OVER) + Vector3(2.0 + index, 0.4, 2.0))
 	_put(OVER)
 	await wait_seconds(BridgeCollapse.OVER_SECONDS + 0.6)
-	assert_false(_bridge.is_way_back_gone(), "he is still on the fallen side")
-	friend.place(RiversideKit.to_world(OVER + Vector3(0.0, 0.0, 3.0)), 0.0)
+	assert_false(_bridge.is_way_back_gone(), "he is still on the wide part")
+	friend.place(_bridge.edge_at(Vector3(4.1, -2.5, BridgeCollapse.HE_FROM + 1.0)).origin, 0.0)
 	await wait_seconds(BridgeCollapse.OVER_SECONDS + BridgeCollapse.gone_seconds() + 0.8)
 	assert_true(_bridge.is_way_back_gone())
 	assert_gt(_ground(Vector3(1507.0, 10.6, -46.5)), 9.0, "what stands on the near bank stands")
@@ -152,7 +152,7 @@ func test_f2_the_edge_falls_from_the_far_part_and_is_the_same_for_late_comers() 
 func test_f3_when_the_edge_is_gone_the_whole_deck_breaks() -> void:
 	assert_eq(_bridge._strips.size(), BridgeCollapse.STRIPS_IN_ALL)
 	assert_gt(BridgeCollapse.strip_falls_at(0), RiversideStory.GAP_SOFT + 0.4, "the eyes are there first")
-	assert_lt(BridgeCollapse.strikes_at() + 1.0, RiversideStory.GAP_LOOK, "and see it strike the water")
+	assert_gt(BridgeHand.climbs_at() + BridgeCollapse.strip_falls_at(0), BridgeCollapse.strikes_at(), "and it strikes the water before he climbs out")
 	var breaks: float = BridgeCollapse.breaks_at()
 	assert_almost_eq(breaks - BridgeCollapse.strip_falls_at(BridgeCollapse.STRIPS_IN_ALL - 1), BridgeCollapse.BREAK_BREATH, 0.001)
 	_bridge._apply_state(BridgeCollapse.State.GONE, breaks - 0.1)
@@ -258,33 +258,42 @@ func test_f7_nobody_is_held_to_look_at_a_hill() -> void:
 	story._gap = RiversideStory.GapStep.BEFORE
 
 
-## Whoever runs on over the bridge does not leave him behind: it falls only when he is over too, and by then they would be
-## down the hill. Who walks beside him does not make him run.
-func test_f8_he_runs_after_whoever_is_far_ahead() -> void:
+## Whoever runs on over the bridge does not draw him along: he comes behind the last of them, and no nearer to the end than his
+## last stop.
+func test_f8_he_is_the_last() -> void:
+	_stress.set_physics_process(false)
 	var story: RiversideStory = _level.story
 	var before: Dictionary = {"phase": story.phase, "gap": story._gap, "route": story._route, "lead": story._lead, "hold": story._hold_at}
 	var was: BridgeCollapse.State = _bridge.state
 	_bridge.state = BridgeCollapse.State.CREAKING
 	story._gap = RiversideStory.GapStep.BEFORE
+	story._is_edge_seen = true
 	story._route = story.on_ground(RiversideStory.ROUTE_OVER)
 	story._lead = RideLead.new()
-	story.friend.start(story._route, 0.0)
-	for ahead: Array in [[3.0, false], [9.0, true], [3.0, true], [-1.0, false], [3.0, false]]:
-		var way: PackedVector3Array = story._route
-		_player.global_position = PathWalker.point_at(way, story.friend.distance + 20.0 + float(ahead[0]))
-		story.friend.distance += 20.0
-		story._go_over([_player] as Array[Player], 0.0)
-		story.friend.distance -= 20.0
-		assert_eq(story._lead.top == RiversideStory.RUN_AFTER_SPEED, ahead[1], "%s m ahead" % ahead[0])
+	var other: Player = PLAYER.instantiate() as Player
+	other.name = "2"
+	add_child_autofree(other)
+	var way: PackedVector3Array = story._route
+	var lets_by: float = story._place_on_route(RiversideStory.LETS_BY_AT)
+	var stop: float = story._place_on_route(RiversideStory.HIS_LAST_STOP)
+	for case: Array in [[lets_by + 14.0, lets_by - 6.0, lets_by], [lets_by + 20.0, lets_by + 12.0, lets_by + 12.0 - RiversideStory.BEHIND_THEM], [stop + 9.0, stop + 8.0, stop]]:
+		_player.global_position = PathWalker.point_at(way, float(case[0]))
+		other.global_position = PathWalker.point_at(way, float(case[1]))
+		story.friend.start(way, 0.0)
+		story.friend.distance = lets_by - 4.0
+		for tick: int in 1200:
+			story._go_over([_player, other] as Array[Player], 1.0 / 60.0)
+			story.friend.distance += story.friend.speed / 60.0
+		assert_almost_eq(story.friend.distance, float(case[2]), 0.3, "one at %.0f, one at %.0f" % [case[0], case[1]])
 	story.friend.halt()
 	(story.friend as RoadFriend).place(RiversideKit.to_world(OVER), 0.0)
 	_bridge.state = was
-	story._runs_after = false
 	story.phase = before["phase"]
 	story._gap = before["gap"]
 	story._route = before["route"]
 	story._lead = before["lead"]
 	story._hold_at = before["hold"]
+	_stress.set_physics_process(true)
 
 
 ## Two of them ran down the hill far from each other, neither stands on the bridge any more: it comes down all the same.

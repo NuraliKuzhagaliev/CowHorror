@@ -96,7 +96,7 @@ func test_the_falling_bridge_takes_him_down_with_it() -> void:
 	_player.global_position = RiversideKit.to_world(RiversideStory.IN_THE_YARD)
 	friend.walk_bike(true)
 	var way: PackedVector3Array = _story.on_ground(RiversideStory.ROUTE_OVER)
-	var hold: float = PathWalker.project(way, RiversideKit.to_world(RiversideStory.EDGE_STOP))
+	var hold: float = PathWalker.project(way, _level.collapse.edge_at(Vector3(4.1, -1.0, RiversideStory.HIS_LAST_STOP)).origin)
 	for walks_on: bool in [false, true]:
 		_level.collapse._apply_state(BridgeCollapse.State.STANDING, 0.0)
 		await wait_physics_frames(3)
@@ -117,7 +117,7 @@ func test_the_falling_bridge_takes_him_down_with_it() -> void:
 		assert_lt(highest, 0.05, "he does not go up (walks on %s)" % walks_on)
 		assert_lt(worst, 0.6, "he goes down with it (walks on %s)" % walks_on)
 		assert_lt(_off_the_floor(friend), 0.05, "and stands on it")
-		friend.speed = RiversideStory.RUN_OVER_SPEED
+		friend.speed = RiversideStory.FOLLOWS_AT
 		worst = 0.0
 		var in_the_air: float = 0.0
 		while friend.is_moving:

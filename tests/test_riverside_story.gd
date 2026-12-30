@@ -234,11 +234,18 @@ func test_over_the_bridge_and_down_the_road_to_the_time_skip() -> void:
 	_story.set("phase_time", 100.0)
 	var friend: RoadFriend = _story.friend
 	var saw_walking: bool = false
-	for tick: int in 60 * 60:
+	# On the bridge he is the last: they walk before him to the far part.
+	var walked: float = 0.0
+	var over: PackedVector3Array = _story.on_ground(RiversideStory.ROUTE_OVER)
+	var stops: float = PathWalker.project(over, _level.collapse.edge_at(Vector3(2.0, -2.6, 47.0)).origin)
+	for tick: int in 60 * 110:
 		if _story.phase == RiversideStory.Phase.SKIP:
 			break
 		# The team keeps right behind him, and his rides are hurried along.
 		_player.global_position = friend.global_position + Vector3(0.0, 0.2, 0.0) + friend.global_basis.z * 1.5
+		if _story.phase == RiversideStory.Phase.CROSSING:
+			walked = minf(walked + 3.0 / 60.0, stops)
+			_player.global_position = PathWalker.point_at(over, walked) + Vector3.UP * 0.2
 		if friend.is_riding and friend.is_moving and (_story.phase != RiversideStory.Phase.TO_SKIP or _story.talk.is_over()):
 			# Down the hill they have the time to say what they say there.
 			friend.distance += 1.5
@@ -255,8 +262,6 @@ func test_over_the_bridge_and_down_the_road_to_the_time_skip() -> void:
 					var palm: Vector3 = skeleton.global_transform * pose.rig.to_skeleton(pose.hand_position[side])
 					assert_lt(palm.distance_to(Geometry3D.get_closest_point_to_segment(palm, left, right)), 0.07,
 						"his hand %d is on the handlebar" % side)
-			if _level.collapse.is_down() or friend.distance < float(_story.get(&"_hold_at")) - 4.0:
-				friend.distance += 0.2
 		await wait_physics_frames(1)
 	assert_true(saw_walking, "he walked his bike over the bridge")
 	assert_eq(_story.phase, RiversideStory.Phase.SKIP, "they reached the place of the time skip")

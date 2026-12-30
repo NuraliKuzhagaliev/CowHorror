@@ -191,7 +191,7 @@ func test_it_comes_over_the_falling_bridge() -> void:
 	while walked < PathWalker.length(way):
 		# They wait before the end of the deck until it has come down, as the story has them do.
 		if collapse.state != BridgeCollapse.State.FALLING or collapse.is_down():
-			walked += RiversideStory.RUN_OVER_SPEED * DT
+			walked += RiversideStory.FOLLOWS_AT * DT
 		player.global_position = _under(level, PathWalker.point_at(way, walked))
 		await get_tree().physics_frame
 		widest = maxf(widest, dog.global_position.distance_to(player.global_position))

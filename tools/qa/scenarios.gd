@@ -178,10 +178,35 @@ func _pace_over_the_bridge(ride: RiversideStory) -> void:
 	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2, 10)), 1.2)
 	bot.look_at_point(RiversideKit.to_world(Vector3(1503.8, 9.5, -7.0)))
 	await bot.wait_for(func() -> bool: return ride.collapse.is_way_back_gone(), 40.0, "the way back falls")
-	await bot.wait(0.5)
+	await _give_him_a_hand(ride)
+	await bot.wait_for(func() -> bool: return ride.hand.step == BridgeHand.Step.AFTER, 20.0, "he is out")
 	await bot.wait_for(func() -> bool: return not bot.player().feet_locked, 20.0, "feet free after the fall")
+	await _blink_at_the_light(ride.light_talk)
 	bot.log_("PACE the fall is over, feet free")
 	await _down_the_hill()
+
+
+## Arman hangs over the edge: E, as the prompt says, until he is out.
+func _give_him_a_hand(ride: RiversideStory) -> void:
+	var interactor: Interactor = bot.player().get_node(^"%Interactor") as Interactor
+	if not await bot.wait_for(func() -> bool: return interactor.called_to != null, 6.0, "he needs a hand"):
+		return
+	bot.log_("PACE prompt '%s' at %.2f s" % [bot._prompt(), ride.hand.seconds()])
+	bot.key(&"interact", true)
+	await bot.wait(BridgeHand.climbs_at() - ride.hand.seconds() + 0.6)
+	bot.key(&"interact", false)
+	bot.log_("PACE held him: by %d and %d, helped %s" % [ride.hand.main, ride.hand.second, ride.hand.was_helped])
+
+
+## Towards the far light, and the flashlight on and off.
+func _blink_at_the_light(answers: LightTalk) -> void:
+	var way: Vector3 = answers.light.way_from(bot.player().global_position)
+	bot.look_at_point(bot.player().global_position + Vector3.UP * 1.6 + way * 50.0)
+	await bot.wait(0.3)
+	for time: int in 2:
+		await bot.tap(&"flashlight")
+		await bot.wait(0.7)
+	bot.log_("PACE blinked; the light blinks back: %s" % await bot.wait_for(func() -> bool: return answers.light.is_blinking(), 4.0, "it answers"))
 
 
 ## Into the saddle where the feet are free again, and down past the sign (the host alone knows where one may ride: a guest just
