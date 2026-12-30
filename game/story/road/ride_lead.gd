@@ -66,10 +66,11 @@ func reset(at_speed: float = 0.0) -> void:
 
 ## His speed now. `his` is his progress along the way, `riders` that of everybody worth waiting for, `end` where he has to
 ## stop (the end of the way, or a place before it).
-func pace(his: float, riders: Array[float], end: float, delta: float) -> float:
+## `beside`: he rides level with somebody who is there (metres along the way), not before the foremost.
+func pace(his: float, riders: Array[float], end: float, delta: float, beside: float = NAN) -> float:
 	if riders.is_empty() or delta <= 0.0:
 		return speed
-	var front: float = riders.max()
+	var front: float = riders.max() if is_nan(beside) else beside
 	var rear: float = riders.min()
 	_front_rate = _rate(_front_rate, _front, front, delta)
 	_rear_rate = _rate(_rear_rate, _rear, rear, delta)
@@ -110,6 +111,11 @@ static func share(along: float, last: float) -> float:
 	return 1.0 - smoothstep(FREE_AHEAD, STOP_AHEAD, along - last)
 
 
+## The same with more room before anybody holds the foremost.
+static func share_from(free: float, along: float, last: float) -> float:
+	return share(along - free + FREE_AHEAD, last)
+
+
 ## Metres along a way; someone who has not reached its start counts from where they stand.
 static func progress(way: PackedVector3Array, at: Vector3) -> float:
 	var along: float = PathWalker.project(way, at)
@@ -118,7 +124,8 @@ static func progress(way: PackedVector3Array, at: Vector3) -> float:
 
 ## Host, a few times a second: whoever is far ahead of the last of the others (the friend at `his` among them) loses
 ## their speed along `way`, in the saddle only: on foot, sideways and back everybody goes where they like.
-static func hold_back_the_foremost(riders: Array[Player], way: PackedVector3Array, his: float) -> void:
+## `free`: nobody is held who is no further ahead than this (metres).
+static func hold_back_the_foremost(riders: Array[Player], way: PackedVector3Array, his: float, free: float = FREE_AHEAD) -> void:
 	for player: Player in riders:
 		var bike: Vehicle = Vehicle.of_peer(player.get_multiplayer_authority(), player.get_tree())
 		if bike == null:
@@ -128,6 +135,6 @@ static func hold_back_the_foremost(riders: Array[Player], way: PackedVector3Arra
 		for other: Player in riders:
 			if other != player:
 				last = minf(last, progress(way, other.global_position))
-		var left: float = share(along, last)
+		var left: float = share_from(free, along, last)
 		if left < 1.0:
 			bike.hold_back(bike.max_speed * left, PathWalker.heading_at(way, along))

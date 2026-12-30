@@ -63,23 +63,22 @@ func test_his_ways_go_through_no_wall() -> void:
 func test_the_ride_the_station_and_the_scare() -> void:
 	await wait_seconds(4.0)
 	assert_eq(_story.phase, RiversideStory.Phase.GATHER, "nobody is on a bike yet: he waits")
+	assert_false(_story.friend.is_riding, "on his feet beside his bike")
+	assert_true(_story.friend.films, "with the camera up")
+	await wait_seconds(BridgeIntro.LIST_AT + 2.5)
 	var bike: Vehicle = _level.get_node(^"Bike0") as Vehicle
 	bike.seat(_player)
 	await _wait_for(RiversideStory.Phase.RIDE, 3.0)
-	assert_eq(_story.phase, RiversideStory.Phase.GATHER, "he says what he has to say first")
-	assert_false(_story.friend.is_riding, "on his feet beside his bike")
-	assert_true(_story.friend.films, "with the camera up")
-	_story.intro.end()
-	bike.seat(_player)
-	await _wait_for(RiversideStory.Phase.RIDE, 10.0)
+	assert_eq(_story.phase, RiversideStory.Phase.RIDE, "somebody sits in the saddle: he does not hold them up")
 	assert_true(_story.friend.is_riding)
 	assert_has(_story.narrator.heard, "S1_YES")
-	assert_has(_story.narrator.heard, "S1_HOP_S")
 	var from: Vector3 = _story.friend.global_position
 	await wait_seconds(3.0)
-	assert_gt(_story.friend.global_position.distance_to(from), 3.0, "he rides ahead")
+	assert_gt(_story.friend.global_position.distance_to(from), 3.0, "he moves off first")
+	await wait_seconds(6.0)
+	assert_has(_story.narrator.heard, "S1_PLAN_3", "the plan is told on the way")
 	_level.cut_to_far()
-	await wait_seconds(5.5)
+	await wait_seconds(7.5)
 	assert_has(_story.narrator.heard, "S2_CUT", "his sentence is cut off")
 	assert_eq(_story.phase, RiversideStory.Phase.FAR_RIDE)
 	var ridden: Vehicle = Vehicle.of_peer(1, get_tree())
@@ -267,7 +266,7 @@ func test_over_the_bridge_and_down_the_road_to_the_time_skip() -> void:
 		await wait_physics_frames(1)
 	_player.set_physics_process(true)
 	assert_true(_level.collapse.is_way_back_gone(), "the bridge fell and went down behind them")
-	for key: String in ["FR_WALK", "S6_DROP", "S6_MOVE_S", "S6_OKAY_S", "S6_GONE_S", "S6_FILM_S", "S6_GOT_IT", "S7_SIGN_S", "S7_LOOP_S"]:
+	for key: String in ["FR_WALK", "S6_DROP", "S6_MOVE_S", "S6_OKAY_S", "S6_GONE_S", "S6_FILM_S", "S6_GOT_IT", "S7_SIGN_S"]:
 		assert_has(_story.narrator.heard, key)
 
 

@@ -93,7 +93,14 @@ func on_level_ready(level_index: int) -> void:
 		return
 	if Notebook.current != null:
 		Notebook.current.set_objective(String(Chapters.info(chapter)["objective"]))
-	_show_card.rpc(chapter, true)
+	if not bool(Chapters.info(chapter).get("card_later", false)):
+		_show_card.rpc(chapter, true)
+
+
+## Host only, from a level whose picture is black for so long: the title of the chapter that runs (`card_later`).
+func show_title(seconds: float) -> void:
+	if multiplayer.is_server():
+		_show_card.rpc(chapter, false, seconds)
 
 
 ## Host only, from the story of a level the team came into without noticing: now they may know that a chapter has begun.
@@ -262,11 +269,11 @@ func _apply_state(new_chapter: int, new_evidence: Array, new_flags: Dictionary, 
 
 
 @rpc("authority", "call_local", "reliable")
-func _show_card(shown_chapter: int, on_black: bool) -> void:
+func _show_card(shown_chapter: int, on_black: bool, seconds: float = CARD_SECONDS) -> void:
 	if _card != null and is_instance_valid(_card):
 		_card.queue_free()
 	var entry: Dictionary = Chapters.info(shown_chapter)
-	_card = ChapterCard.show_on(_ui(), String(entry["title"]), String(entry["subtitle"]), CARD_SECONDS)
+	_card = ChapterCard.show_on(_ui(), String(entry["title"]), String(entry["subtitle"]), clampf(seconds, 1.0, CARD_SECONDS))
 	if not on_black:
 		# The black sheet is the first thing on the card.
 		(_card.get_child(0) as CanvasItem).visible = false

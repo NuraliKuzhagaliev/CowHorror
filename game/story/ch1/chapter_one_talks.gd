@@ -17,7 +17,12 @@ const MEET: Dictionary[String, Array] = {
 }
 ## Nobody has waved into his lens.
 const WAVE_AT_ME: Array = [["ARM", "C1_WAVE_ME"]]
-const PLAN: Array = [["ARM", "S1_PLAN"]]
+## In three short pieces, while everybody is on the move already.
+const PLAN: Array = [["ARM", "S1_PLAN_1"], ["ARM", "S1_PLAN_2", 0.4], ["ARM", "S1_PLAN_3", 0.4]]
+## By the bikes: half of his bar, and what two rings mean.
+const HALF_A_BAR: Array = [["ARM", "S1_HALF"]]
+const TWO_RINGS: Array = [["ARM", "S1_BELL"]]
+const THEY_RANG: Array = [["ARM", "S1_RANG"]]
 const HOP_ON: Array = [["ARM", "S1_HOP"]]
 # Scene 2: the ride along the river.
 const RIDE_1: Array = [
@@ -28,7 +33,6 @@ const RIDE_2: Array = [
 	["2:ALI>TIM", "S2_SKY"], ["DAN?", "S2_MIDNIGHT"], ["DAN&KIR?", "S2_EAT"], ["2:DAN&TIM?", "S2_SURVIVE"], ["2:~DAN/TIM", "S2_FAR_ASK"],
 	["1:*", "S2_SKY"], ["1:ARM", "S2_WORTH"], ["1:*", "S2_HOW_FAR"],
 ]
-const BEHIND_US: Array = [["ARM", "S2_BEHIND"]]
 ## Cut off in the middle of its last word.
 const CUT_OFF: Array = [["ARM", "S2_CUT"]]
 # Scene 3: the suburb and the station.
@@ -59,9 +63,9 @@ const FALLS: Array = [["ARM", "S6_MOVE"], ["DAN?", "S6_GO"]]
 const NO_WAY_BACK: Array = [["TIM", "S6_OKAY"], ["ALI>TIM", "S6_GONE"], ["ARM", "S6_FILM"]]
 const FILMED: Array = [["ARM", "S6_GOT_IT"]]
 # Scene 7: the fork.
-const SIGN: Array = [["ARM", "S7_SIGN"], ["KIR>TIM", "S7_FORWARD"], ["DAN?", "S7_OTHER_ROAD"], ["ARM", "S7_LOOP"]]
+const SIGN: Array = [["ARM", "S7_SIGN"], ["KIR>TIM", "S7_FORWARD"]]
 # Scene 8: the embankment, the thorns, the repair.
-const MOO: Array = [["TIM", "S8_COW"], ["ALI?", "S8_FLYER"], ["DAN?", "S8_JUST_COW"], ["ARM", "S8_HERD"]]
+const MOO: Array = [["TIM", "S8_COW"], ["ARM", "S8_HERD"]]
 ## The locusts: before, in the middle of it (nobody waits until the other has been heard), and when the last board has fallen.
 const LOCUSTS_COME: Array = [["2:DAN>TIM", "SW_LOUD"], ["1:ARM", "SW_LOUD"]]
 const LOCUSTS_BURST: Array = [["2:KIR>ALI", "SW_STOP"], ["1:ARM", "SW_STOP"]]

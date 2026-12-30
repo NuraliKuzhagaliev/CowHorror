@@ -33,13 +33,16 @@ const BRIDGE_WALK: AABB = AABB(Vector3(-17.3, 3.0, -1107.0), Vector3(81.3, 9.0, 
 ## Outside the windows of the shop (model coordinates), and how steeply their light falls (degrees).
 const SPILLS: PackedVector3Array = [Vector3(1573.6, 11.6, -97.3), Vector3(1577.4, 11.6, -97.3), Vector3(1581.2, 11.6, -97.3)]
 const SPILL_FALLS: float = 35.0
-## The first cut: the clock of the camcorder in the corner of the black picture.
+## The first cut: the clock of the camcorder in the corner of the black picture. The name of the chapter stands on it too,
+## and the black is longer for it: the game itself begins without one.
 const CLOCK_AFTER_CUT: String = "21:40"
 const CLOCK_SECONDS: float = 1.0
 const CUT_BLACK_SECONDS: float = 1.5
-const CUT_BACK_SECONDS: float = 0.12
-## The second cut, after the bridge: the story goes on in the steppe level (Main.LEVELS), at night.
+const TITLE_BLACK_SECONDS: float = 3.4
 const MSG_EVENING: String = "MSG_MAP_CUT"
+const CUT_BACK_SECONDS: float = 0.12
+## The second cut, after the bridge: the story goes on in the steppe level (Main.LEVELS), at night. The camera's clock again.
+const CLOCK_IN_THE_STEPPE: String = "23:26"
 const STEPPE_LEVEL: int = SteppeStory.LEVEL_INDEX
 ## The black screen with its line holds this long before the next level is asked for.
 const STEPPE_CUT_SECONDS: float = 2.2
@@ -82,7 +85,7 @@ var _clock: Label
 ## Host: seconds everybody has been over the line and the last words are still being said.
 var _waits_for_words: float = 0.0
 var _is_cutting: bool = false
-## Along the embankment behind the bridge the bikes are still pushed, until the friend has read the sign.
+## Behind the bridge the bikes are still pushed, until the last of it is down.
 var _hill_walk: WalkBikeZone
 
 
@@ -172,7 +175,7 @@ static func _around(points: PackedVector3Array, room: Vector3) -> AABB:
 	return AABB(box.position - room, box.size + room * 2.0)
 
 
-## Host: they have read the sign and get on their bikes.
+## Host: the bridge is behind them, and whoever wants to gets on.
 func let_them_ride() -> void:
 	_hill_walk.box = AABB()
 
@@ -225,15 +228,20 @@ func cut_to_far() -> void:
 		story.beep()
 		story.narrator.cut_speech()
 	cover.rpc(true, 0.0)
+	# From a ride, not from a save put back on the other side of the cut.
+	var is_titled: bool = words > 0.0 and ChapterDirector.current != null
+	if is_titled:
+		ChapterDirector.current.show_title(TITLE_BLACK_SECONDS)
+	var black: float = TITLE_BLACK_SECONDS if is_titled else CUT_BLACK_SECONDS
 	await get_tree().create_timer(0.1).timeout
 	if not is_inside_tree():
 		return
 	_move_team()
 	if is_instance_valid(story):
 		story.on_time_skip()
-	_come_back_at_night.rpc()
+	_come_back_at_night.rpc(black)
 	# The picture comes back with the team already on the move.
-	await get_tree().create_timer(CUT_BLACK_SECONDS).timeout
+	await get_tree().create_timer(black).timeout
 	if not is_inside_tree():
 		return
 	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
@@ -246,7 +254,7 @@ func cut_to_steppe() -> void:
 	if not multiplayer.is_server():
 		return
 	story.beep()
-	card.rpc(MSG_EVENING, true)
+	card.rpc(CLOCK_IN_THE_STEPPE, true)
 	await get_tree().create_timer(FADE_SECONDS + STEPPE_CUT_SECONDS).timeout
 	if is_inside_tree() and ChapterDirector.current != null:
 		ChapterDirector.current.level_requested.emit(STEPPE_LEVEL)
@@ -292,15 +300,17 @@ func cover(dark: bool, seconds: float) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _come_back_at_night() -> void:
+func _come_back_at_night(black: float) -> void:
 	set_night(true)
 	# Whoever leaves the map from now on is put back on this half of it.
 	spawn_point = far_spot(0)
+	var dark: float = clampf(black, CLOCK_SECONDS, TITLE_BLACK_SECONDS)
+	_clock.text = "%s  %s" % [tr(MSG_EVENING), CLOCK_AFTER_CUT]
 	var tween: Tween = create_tween()
 	tween.tween_property(_clock, "visible", true, 0.0)
-	tween.tween_interval(CLOCK_SECONDS)
+	tween.tween_interval(maxf(CLOCK_SECONDS, dark - 0.5))
 	tween.tween_property(_clock, "visible", false, 0.0)
-	tween.tween_interval(CUT_BLACK_SECONDS - CLOCK_SECONDS)
+	tween.tween_interval(minf(0.5, dark - CLOCK_SECONDS))
 	tween.tween_property(_black, "color:a", 0.0, CUT_BACK_SECONDS)
 
 
@@ -452,6 +462,11 @@ func set_night(night: bool) -> void:
 		story.camcorder.set_light(night)
 	_sky.heading = NIGHT_HEADING if night else DUSK_HEADING
 	_sky.apply(SkyRig.Kind.NIGHT_STARS if night else SkyRig.Kind.SUNSET)
+
+
+## MusicDirector: no drone under the sunset; it comes with the night.
+func is_without_drone() -> bool:
+	return not is_night
 
 
 ## The first crickets of the evening, then the whole loud August night (NightInsects).
