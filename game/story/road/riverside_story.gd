@@ -497,6 +497,11 @@ func tick(delta: float) -> void:
 				_level.call(&"cut_to_steppe")
 
 
+## What ScareDirector asks: nothing of the deck comes while somebody speaks or the story has its own at hand.
+func scares_wait() -> bool:
+	return not talk.is_over() or phase not in [Phase.RIDE, Phase.FAR_RIDE, Phase.SHOPPING, Phase.TO_BRIDGE, Phase.TO_SKIP]
+
+
 ## What DreadDirector asks: the cow is never shown on these maps, nothing is scripted silent, no corn grows near yet.
 func dread_cow_shown() -> bool:
 	return false

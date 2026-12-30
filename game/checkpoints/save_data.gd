@@ -22,7 +22,7 @@ const MAX_CLIPS: int = 24
 const DEVICES: Array[String] = ["cam", "phone"]
 
 
-## The player's files, except in a test: the GUT runner and the bots of `tools/qa` never touch the player's save.
+## The player's files, except in a test: the GUT runner, the bots of `tools/qa` and the bench of the scares never touch the player's save.
 static func resolve(path: String) -> String:
 	if path in [PATH, CheckpointHistory.PATH] and is_test_run(OS.get_cmdline_args()):
 		return TEST_PATH.get_base_dir().path_join(path.get_file())
@@ -31,7 +31,7 @@ static func resolve(path: String) -> String:
 
 static func is_test_run(arguments: PackedStringArray) -> bool:
 	for argument: String in arguments:
-		if argument.contains("gut_cmdln") or argument.contains("tools/qa/"):
+		if argument.contains("gut_cmdln") or argument.contains("tools/qa/") or argument.contains("tools/scare_lab/"):
 			return true
 	return false
 

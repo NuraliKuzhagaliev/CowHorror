@@ -149,6 +149,7 @@ func _ready() -> void:
 	GroundSpots.create(self)
 	AirDust.create(self)
 	DreadDirector.create(self, story)
+	ScareDirector.create(self, story).add(EmptyHush.new())
 	MapBounds.add_to(self, preload("res://levels/riverside_road/bounds.tres"))
 	Papers.create(self, self)
 	ShadowCasters.join(far)
