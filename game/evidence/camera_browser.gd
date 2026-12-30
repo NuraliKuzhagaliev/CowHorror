@@ -8,7 +8,7 @@ enum Press { UP, DOWN, LEFT, RIGHT, OK, BACK }
 ## out of the camera, his last recording.
 enum Did { NOTHING, MOVED, WENT_IN, WENT_BACK, REFUSED, TEAM_TAPE, LEFT_IT, LAST_TAPE }
 
-const SIZE_OF_STATE: int = 4
+const SIZE_OF_STATE: int = 5
 
 var folders: Array[CameraFiles.Folder] = []
 var folder_index: int = 0
@@ -19,6 +19,8 @@ var index: int = 0
 var is_viewing: bool = false
 ## After the folders stands the team's own tape.
 var has_team_tape: bool = true
+## The group picture is on the screen, and there is one more in it than there were (TapeCircle.show_one_more).
+var has_one_more: bool = false
 ## His last recording does not open like any other file: whoever asks decides (they all have to be there).
 var guards_the_last: bool = false
 
@@ -59,6 +61,19 @@ func press(key: Press) -> Did:
 		Press.OK: return go_in()
 		Press.BACK: return go_back()
 	return Did.NOTHING
+
+
+## By itself to this file, open on the screen. False when it is not there.
+func jump_to(id: String) -> bool:
+	for folder: int in folders.size():
+		for file: int in folders[folder].files.size():
+			if folders[folder].files[file].id == id and folders[folder].locked_key == "":
+				folder_index = folder
+				in_folder = true
+				index = file
+				is_viewing = true
+				return true
+	return false
 
 
 ## Up (-1) or down (+1), in a list or from one open file to the next.
@@ -105,7 +120,7 @@ func go_back() -> Did:
 
 
 func state() -> PackedInt32Array:
-	return PackedInt32Array([folder_index, int(in_folder), index, int(is_viewing)])
+	return PackedInt32Array([folder_index, int(in_folder), index, int(is_viewing), int(has_one_more)])
 
 
 ## From the network: whatever it says, one is at a place that exists.
@@ -116,3 +131,4 @@ func restore(from: PackedInt32Array) -> void:
 	in_folder = from[1] != 0 and not files().is_empty()
 	index = clampi(from[2], 0, maxi(files().size() - 1, 0))
 	is_viewing = from[3] != 0 and in_folder and not (guards_the_last and is_on_the_last())
+	has_one_more = from[4] != 0

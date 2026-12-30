@@ -354,14 +354,26 @@ func frame_index(file: CameraFiles.Entry) -> int:
 ## The picture of a file now, and the part of it to show.
 func _picture_of(file: CameraFiles.Entry) -> Texture2D:
 	var number: int = frame_index(file) if file.is_filmed() else 0
-	var wanted: String = "%s/%d/%s" % [file.id, number, file.is_filmed()]
+	var wanted: String = "%s/%d/%s/%s" % [file.id, number, file.is_filmed(), browser.has_one_more]
 	if _frame_of != wanted:
 		_frame_of = wanted
-		if not file.is_video:
+		if file.id == CameraFiles.TEAM_PHOTO:
+			_frame = TeamPhoto.picture(_heroes(), browser.has_one_more)
+		elif not file.is_video:
 			_frame = file.picture()
 		else:
 			_frame = ArmanReel.texture(file.record_key, number) if file.is_filmed() else file.sheet()
 	return _frame
+
+
+## Who is on the group picture: everybody of this game, in the same order on every machine.
+func _heroes() -> Array[int]:
+	var team: Array[Node] = get_tree().get_nodes_in_group(&"players").filter(func(node: Node) -> bool:
+		return node is Player and node.multiplayer == multiplayer)
+	team.sort_custom(func(a: Node, b: Node) -> bool: return a.get_multiplayer_authority() < b.get_multiplayer_authority())
+	var heroes: Array[int] = []
+	heroes.assign(team.map(func(node: Node) -> int: return (node as Player).character))
+	return heroes
 
 
 func _part_of(file: CameraFiles.Entry, picture: Texture2D, box: Vector2) -> Rect2:
@@ -407,6 +419,9 @@ func _draw_screen() -> void:
 
 
 func _hint() -> String:
+	if browser.has_one_more:
+		# It goes by itself: no key does anything now.
+		return ""
 	if _circle != null:
 		if _circle.holds(_player):
 			return tr("CAM_HINT_HOLDER")

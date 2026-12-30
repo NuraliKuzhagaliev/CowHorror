@@ -76,6 +76,10 @@ const GRASS_REACH: float = 6.0
 const REMAINS_REACH: float = 5.5
 ## The frames of the fallen camera that join the team's tape (shares of it).
 const TEAM_TAPE_AT: Array[float] = [0.1, 0.2, 0.3, 0.45]
+## The one more in the group picture (ScareDirector's name for it); so long it is on the screen, and so long nothing comes.
+const PHOTO: String = "photo_at_the_tree"
+const PHOTO_SECONDS: float = 3.4
+const NOTHING_SECONDS: float = 1.8
 ## They gather so near to the camera before the tape plays (TapeCircle).
 const GATHER_REACH: float = 3.0
 const TELL_EVERY: float = 4.0
@@ -910,7 +914,29 @@ func _play_the_tape() -> void:
 	if scene == null:
 		_tape_over()
 	else:
-		scene.finished.connect(func(_id: StringName, _skipped: bool) -> void: _tape_over(), CONNECT_ONE_SHOT)
+		scene.finished.connect(func(_id: StringName, _skipped: bool) -> void: _after_the_tape(), CONNECT_ONE_SHOT)
+
+
+## The camera goes back by itself to the picture from under the bridge, and one more stands in it: they look round, and there is
+## nothing, and no sound either. Once in an evening; far from her own coming, the whole way to the bikes lies between.
+func _after_the_tape() -> void:
+	if not ScareDirector.has_been(PHOTO) and circle.show_one_more():
+		ScareDirector.tell(_level, PHOTO, ScareRhythm.Kind.FALSE)
+		_apply_silence.rpc(PHOTO_SECONDS + NOTHING_SECONDS)
+		await get_tree().create_timer(PHOTO_SECONDS, false).timeout
+		if not is_inside_tree() or phase != Phase.TAPE:
+			return
+		circle.finish()
+		await get_tree().create_timer(NOTHING_SECONDS, false).timeout
+		if not is_inside_tree() or phase != Phase.TAPE:
+			return
+	_tape_over()
+
+
+## Every peer: the night holds its breath.
+@rpc("authority", "call_local", "reliable")
+func _apply_silence(seconds: float) -> void:
+	ScareKit.of(_level).hush(ScareKit.HUSH_DOWN, clampf(seconds, 0.0, 10.0))
 
 
 ## They have heard the whistling. From here on fear is real; somebody thinks of the phones.
