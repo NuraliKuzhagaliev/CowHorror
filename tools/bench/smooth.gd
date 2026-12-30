@@ -5,6 +5,8 @@ extends "res://tools/bench/bench.gd"
 ##   snap=1  the vertices snap in the smooth picture too;  sharp=1.0  another Viewport.fsr_sharpness (0 the sharpest, 2 none)
 ##   vectors=1  lines where the engine believes the things in motion come from (in motion)
 ##   do=lost    with sets=live: what is deleted at the wrong moment, twenty seconds from each checkpoint
+##   do=over    what is laid over the world or drawn with it: rain, the phone, words of a level, a lock, a torn picture
+##   coarse=1   the smooth picture out of 320x180, which the game never does (WorldPicture.SMOOTH_SHRINK_MOST)
 ##   do=motion  pictures of things in motion, frame by frame; needs --fixed-fps 60
 
 const TURNS: int = 4
@@ -13,6 +15,7 @@ const LOST_SECONDS: float = 20.0
 var _do: String = "pairs"
 var _snaps: bool = false
 var _vectors: bool = false
+var _is_coarse: bool = false
 ## What Viewport.fsr_sharpness is set to instead of the game's own (negative: left alone).
 var _sharp: float = -1.0
 
@@ -26,6 +29,7 @@ func _ready() -> void:
 		if arg.begins_with("sharp="):
 			_sharp = arg.get_slice("=", 1).to_float()
 		_vectors = _vectors or arg == "vectors=1"
+		_is_coarse = _is_coarse or arg == "coarse=1"
 	super()
 
 
@@ -33,6 +37,8 @@ func _set_quality(quality: int) -> void:
 	super(quality)
 	if _sharp >= 0.0 and _world != null:
 		_world.fsr_sharpness = _sharp
+	if _is_coarse and _picture == "smooth" and _world != null:
+		WorldPicture.show_on(_main.get_node(^"Screen") as SubViewportContainer, _world, 4, true)
 	if _snaps:
 		for parameter: StringName in PsxMaterial.UNSNAPPED:
 			Settings.set_shader(parameter, PsxMaterial.globals_for(Settings.psx_effect)[parameter])
@@ -41,6 +47,8 @@ func _set_quality(quality: int) -> void:
 func _see_all(which: String) -> void:
 	if _do == "motion":
 		await _motion(which)
+	elif _do == "over":
+		await _over_it(which)
 	else:
 		await super(which)
 
@@ -263,3 +271,44 @@ func _ride() -> void:
 		look.global_position = home + Vector3(0.0, 0.0, (frame - 30) * 7.0 / 60.0))
 	look.global_position = home
 	bike.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+# ---- over the world ----------------------------------------------------------------------------------------
+
+func _over_it(which: String) -> void:
+	for way: String in _pictures:
+		_picture = way
+		_set_quality(_qualities[0])
+		match which:
+			"road":
+				(_level.get(&"_title") as Label).text = "Three hours later"
+				(_level.get(&"_title") as Label).modulate.a = 1.0
+				(_level.get(&"_clock") as Label).visible = true
+				_stand(PARK["park_middle"][0], PARK["park_middle"][1], false)
+				await _settle()
+				await _film("title", 5, [4], func(_frame: int) -> void: pass)
+			"farm":
+				await _rain_and_all()
+
+
+func _rain_and_all() -> void:
+	_stand(FARM["farm_yard_torch"][0], FARM["farm_yard_torch"][1], true)
+	var storm: Storm = Storm.create(_level)
+	storm.begin(0.1)
+	await _frames(90)
+	await _film("storm", 34, [32, 33], func(_frame: int) -> void: _player.rotation.y += 0.4 / 60.0)
+	storm.calm()
+	storm.queue_free()
+	var scream: FaceScream = FaceScream.begin(_level, 3.0)
+	await _film("torn", 34, [30], func(_frame: int) -> void: pass)
+	scream.queue_free()
+	var lock: CodeLockUi = (load("res://game/puzzles/code_lock_ui.tscn") as PackedScene).instantiate() as CodeLockUi
+	lock.setup(null, _player)
+	lock.process_mode = Node.PROCESS_MODE_DISABLED
+	_level.add_child(lock)
+	await _film("lock", 10, [9], func(_frame: int) -> void: pass)
+	lock.free()
+	(_player.find_child("PocketLight", true, false) as PocketLight).read(true)
+	await _frames(90)
+	await _film("phone", 10, [9], func(_frame: int) -> void: pass)
+	(_player.find_child("PocketLight", true, false) as PocketLight).read(false)
