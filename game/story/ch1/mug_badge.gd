@@ -3,7 +3,9 @@ extends CanvasLayer
 ## Arman's mug in the lower left corner while the player on this machine has it: from the saddle one does not see one's own
 ## handlebar. It is drawn into the small picture of the world and swings as the real one does.
 
+## In a picture 360 high; the player may have set a coarser one.
 const AT: Vector2 = Vector2(48.0, 284.0)
+const HEIGHT: float = 360.0
 const STRING: float = 9.0
 const BODY: Vector2 = Vector2(20.0, 21.0)
 const EAR: float = 6.0
@@ -21,7 +23,6 @@ func _ready() -> void:
 	layer = 1
 	visible = false
 	_drawn = Node2D.new()
-	_drawn.position = AT
 	_drawn.draw.connect(_draw_it)
 	add_child(_drawn)
 
@@ -35,7 +36,9 @@ func show_it(is_mine: bool, swing: float, delta: float) -> void:
 		return
 	_pop = maxf(_pop - delta / POP_SECONDS, 0.0)
 	_drawn.rotation = swing * LEAN
-	_drawn.scale = Vector2.ONE * lerpf(SIZE, POP, _pop * _pop)
+	var share: float = get_viewport().get_visible_rect().size.y / HEIGHT
+	_drawn.position = AT * share
+	_drawn.scale = Vector2.ONE * lerpf(SIZE, POP, _pop * _pop) * share
 
 
 ## It hangs by its ear, as the mesh does, only upright: at this size a mug lying on its side is a white patch.
