@@ -3,7 +3,7 @@ LIGHT_FILE,light,light
 L4_UPSTAIRS,He's right above us.,Он прямо над нами.
 L4_UPSTAIRS_S,He's right above me.,Он прямо надо мной.
 SET_BRIGHTNESS,Brightness,Яркость
-SET_QUALITY_VERY_LOW,Very low (weak computer),Очень низкая (слабый компьютер)
+SET_QUALITY_VERY_LOW,Very low,Очень низкая
 SET_QUALITY_LOW,Low,Низкая
 SET_QUALITY_MEDIUM,Medium,Средняя
 SET_QUALITY_HIGH,High,Высокая

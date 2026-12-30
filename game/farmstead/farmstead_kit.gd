@@ -49,9 +49,12 @@ const PINHOLES: Array[Vector2] = [
 	Vector2(-2.0, 20.0), Vector2(140.0, 16.0), Vector2(170.0, -78.0), Vector2(170.0, -116.0), Vector2(144.0, -108.0),
 ]
 
-## The stand-ins that throw the shadows of the houses are made a few in a frame (there are 45).
-const SHADOW_STEPS: int = 12
-const SHADOWS_A_STEP: int = 4
+## The yard and its houses (x, z): there the lamps throw shadows.
+const LAMPS: Rect2 = Rect2(-20.0, -115.0, 185.0, 130.0)
+## The stand-ins that throw the shadows of the houses are made in so many steps of so many microseconds (200 thousand
+## triangles are looked through); a slow computer does what is left in the last one.
+const SHADOW_STEPS: int = 60
+const SHADOW_STEP: int = 5000
 
 ## The model made ready ahead of its level, and the number of the last making (an older one stops).
 static var _ready_made: Node3D
@@ -112,9 +115,12 @@ static func _steps(holder: Node3D) -> Array[Callable]:
 	steps.append(func() -> void: FarmLights.apply_to(holder))
 	steps.append(func() -> void: RiversideKit.build_lights_and_led(holder))
 	steps.append(func() -> void: FarmLights.reach_far(holder))
+	var shadows: ShadowCasters = ShadowCasters.new()
+	# Functions of their own: a bound one would not keep the worker alive.
+	steps.append(func() -> void: shadows.start(holder, LAMPS))
 	for step: int in SHADOW_STEPS:
-		steps.append(ShadowCasters.join.bind(holder, SHADOWS_A_STEP))
-	steps.append(ShadowCasters.join.bind(holder))
+		steps.append(func() -> void: shadows.work(SHADOW_STEP))
+	steps.append(func() -> void: shadows.work(-1))
 	steps.append(func() -> void: pinhole_heights(holder))
 	return steps
 

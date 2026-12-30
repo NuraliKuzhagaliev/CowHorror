@@ -6,7 +6,7 @@ extends Node
 ##   only=TEXT,TEXT  places whose name has one of these in it;  shots=1  a picture of each;  seconds=2  how long each is measured
 ##   cost=1  each part of the picture and of the scripts switched off in turn;  show=1  no measuring, only pictures
 ##   sets=farm,power  the last places again with frame limits: what the processor and the card do meanwhile (sampled by power.sh)
-##   strip=lods,shadow,tangents  the maps without what the import adds to their forms: every place as it is, then without
+##   strip=lods,shadow  the maps without what the import adds to their forms: every place as it is, then without
 ##   nodes=1  how many nodes of each script are asked every frame;  casters=1  what the lamps with shadows have to draw.
 ## Nothing is saved: the settings are changed in memory only.
 
@@ -58,8 +58,6 @@ var _level: Node3D
 var _player: Player
 var _eyes: Camera3D
 var _quality: int = 0
-## Keeps the eyes where they are: the levels turn and move the player a little.
-var _hold: Callable = Callable()
 ## Scripts of one frame: from the first node that is asked to the last (microseconds).
 var _began: int = 0
 var _scripts: int = 0
@@ -128,8 +126,6 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_began = Time.get_ticks_usec()
-	if _hold.is_valid():
-		_hold.call()
 
 
 func _physics_process(_delta: float) -> void:
@@ -159,8 +155,10 @@ func _set_quality(quality: int) -> void:
 	Settings.psx_vignette = false
 	Settings.psx_dither = false
 	Settings.psx_effect = PsxMaterial.Effect.OFF
-	Settings.brightness = 1.0
-	Settings.brightness_seen = true
+	# Not in older versions: a missing one would stop this function before `apply`.
+	for pair: Array in [["brightness", 1.0], ["brightness_seen", true]]:
+		if pair[0] in Settings:
+			Settings.set(pair[0], pair[1])
 	Settings.apply()
 	_let_it_run()
 
@@ -273,11 +271,10 @@ func _bare(form: ArrayMesh) -> ArrayMesh:
 	for surface: int in form.get_surface_count():
 		var data: Dictionary = RenderingServer.mesh_get_surface(form.get_rid(), surface)
 		var arrays: Array = form.surface_get_arrays(surface)
-		if _strip.has("tangents"):
-			arrays[Mesh.ARRAY_TANGENT] = null
 		var lods: Dictionary = {}
 		if not _strip.has("lods"):
-			for lod: Dictionary in data.get("lods", []) as Array:
+			var known: Array = data["lods"] if data.has("lods") else []
+			for lod: Dictionary in known:
 				var raw: PackedByteArray = lod["index_data"]
 				var corners: PackedInt32Array = []
 				if int(data["vertex_count"]) <= 65536:
@@ -424,7 +421,6 @@ func _stand(eye: Vector3, look: Vector3, torch: bool) -> void:
 
 
 func _in_every_quality(view: String, stand: Callable = Callable()) -> void:
-	_hold = stand
 	for quality: int in _qualities:
 		_set_quality(quality)
 		if stand.is_valid():
@@ -435,7 +431,6 @@ func _in_every_quality(view: String, stand: Callable = Callable()) -> void:
 			await _cost(view)
 		if _counts_casters:
 			_list_casters(view)
-	_hold = Callable()
 
 
 func _report(view: String) -> void:
@@ -611,6 +606,8 @@ func _list_casters(view: String) -> void:
 			view, light.get_parent().name, light.get_class(), reach, counts[0], counts[1], counts[2], counts[3], ktri])
 		each.sort_custom(func(one: Array, other: Array) -> bool: return one[0] > other[0])
 		print("   surfaces %d: %s" % [each.reduce(func(sum: int, one: Array) -> int: return sum + int(one[0]), 0), str(each.slice(0, 26))])
+		each.sort_custom(func(one: Array, other: Array) -> bool: return one[1] > other[1])
+		print("   triangles: %s" % str(each.slice(0, 16)))
 
 
 ## Which scripts are asked every frame, and how many times.

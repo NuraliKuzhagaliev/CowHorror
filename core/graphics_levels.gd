@@ -24,7 +24,7 @@ const DETAIL: StringName = &"detail"
 const TABLE: Array[Dictionary] = [
 	{
 		# How many screen pixels (of a picture 1280x720) make one of the world.
-		SHRINK: 3,
+		SHRINK: 4,
 		# The torches of friends throw shadows (one's own always does: it needs them for the picture of its lens).
 		FRIENDS_SHADOWS: false,
 		# How many lamps throw shadows at once, those of the story first; and whether a street lamp may be one of them.
