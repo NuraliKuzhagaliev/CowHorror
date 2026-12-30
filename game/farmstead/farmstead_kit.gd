@@ -53,8 +53,8 @@ const PINHOLES: Array[Vector2] = [
 const LAMPS: Rect2 = Rect2(-20.0, -115.0, 185.0, 130.0)
 ## The stand-ins that throw the shadows of the houses are made in so many steps of so many microseconds (200 thousand
 ## triangles are looked through); a slow computer does what is left in the last one.
-const SHADOW_STEPS: int = 60
-const SHADOW_STEP: int = 5000
+const SHADOW_STEPS: int = 100
+const SHADOW_STEP: int = 3000
 
 ## The model made ready ahead of its level, and the number of the last making (an older one stops).
 static var _ready_made: Node3D
