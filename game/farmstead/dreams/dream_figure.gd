@@ -57,6 +57,7 @@ static func _make(scene: PackedScene) -> DreamFigure:
 		model.rotation.y = HumanRig.MODEL_YAW
 	figure.add_child(model)
 	PsxMaterial.apply_to(model)
+	HeroLook.dress(model)
 	for node: Node in model.find_children("*", "VisualInstance3D", true, false):
 		(node as VisualInstance3D).layers = DreamBuilder.LAYER
 	var players: Array[Node] = model.find_children("*", "AnimationPlayer", true, false)
