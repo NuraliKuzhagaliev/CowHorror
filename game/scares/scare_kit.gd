@@ -8,6 +8,7 @@ extends Node
 ## So far behind a lit face the room turns black, and how black.
 const BLACK_BEHIND: float = 0.75
 const BLACK: float = 0.8
+const BLACK_SIZE: float = 12.0
 ## What a player of a sound is marked with, and how fast one is cut off (seconds).
 const SOUND: StringName = &"scare_sound"
 const CUT_OFF: float = 0.04
@@ -248,7 +249,8 @@ func is_screen_hidden() -> bool:
 
 ## A face stands out of the dark: one hard light from the side and a little below, the other half of it stays black. Say it again every
 ## frame while it is shown (`at` the middle of the face, `from` the eye); `dark()` ends it.
-func light_face(at: Vector3, from: Vector3, energy: float = 1.0, colour: Color = Color(1.0, 0.92, 0.8)) -> void:
+## `shows_nothing`: only drawn ahead, in the dark, so that the card knows it when it is needed.
+func light_face(at: Vector3, from: Vector3, energy: float = 1.0, colour: Color = Color(1.0, 0.92, 0.8), shows_nothing: bool = false) -> void:
 	var way: Vector3 = (from - at).normalized()
 	var side: Vector3 = way.cross(Vector3.UP).normalized()
 	_key.global_position = at + way * 0.32 + Vector3.DOWN * 0.16 - side * 0.5
@@ -264,6 +266,7 @@ func light_face(at: Vector3, from: Vector3, energy: float = 1.0, colour: Color =
 	_black.look_at(from, Vector3.UP if absf(way.y) < 0.95 else side)
 	# Only before the eyes that have it in front of them: from aside it would be a sheet in the room.
 	var own_eye: Camera3D = eye()
+	(_black.mesh as QuadMesh).size = Vector2.ONE * (0.02 if shows_nothing else BLACK_SIZE)
 	_black.visible = own_eye != null and own_eye.global_position.distance_to(from) < 0.3
 
 
@@ -275,7 +278,7 @@ static func _black_sheet() -> MeshInstance3D:
 	look.disable_fog = true
 	look.albedo_color = Color(0.004, 0.004, 0.006, BLACK)
 	var quad: QuadMesh = QuadMesh.new()
-	quad.size = Vector2.ONE * 12.0
+	quad.size = Vector2.ONE * BLACK_SIZE
 	quad.material = look
 	var sheet: MeshInstance3D = MeshInstance3D.new()
 	sheet.name = "BlackBehind"

@@ -45,6 +45,7 @@ const STANDS: float = 3.0
 const DOOR_SHUTS: float = 0.35
 # BEHIND: his face in the glass comes out of the dark, one hears him, and the palm.
 const FACE_COMES: float = 0.45
+const DRAWN_AHEAD: float = 0.06
 const BREATH: float = 0.3
 const GLIMMER_REACH: float = 0.75
 const HAND: float = 1.75
@@ -130,6 +131,7 @@ var _counted: PackedInt32Array = []
 var _glimmer: OmniLight3D
 var _held: Array[Resource] = []
 var _has_feet: bool = false
+var _is_ahead: bool = false
 
 
 static func create(
@@ -625,7 +627,21 @@ func _show_dying() -> void:
 		mirror.switch(true)
 
 
+## In the first moments of the dark, when nothing can be seen yet, all that the hit will show is drawn once: what a card
+## draws for the first time takes it two frames, and those are not to fall on the scream.
+func _draw_it_ahead() -> void:
+	var is_ahead: bool = clock < DRAWN_AHEAD and is_mine() and _kit.eye() != null
+	if is_ahead:
+		_cashier.face.ready_the_scream()
+		_kit.light_face(_cashier.face.middle(), _kit.eye().global_position, 0.001, Color.WHITE, true)
+	elif _is_ahead:
+		_cashier.face.rest()
+		_kit.dark()
+	_is_ahead = is_ahead
+
+
 func _show_behind() -> void:
+	_draw_it_ahead()
 	var whom: Player = _victim()
 	if whom != null:
 		# He keeps behind them as they go, and never comes round with them.

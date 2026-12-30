@@ -78,6 +78,11 @@ func scream() -> void:
 	_opening.tween_method(_put, 0.35, 1.0, OPENS_IN)
 
 
+## Changes to the head that screams, its mouth all but shut.
+func ready_the_scream() -> void:
+	_heads.scream(0.01)
+
+
 func rest() -> void:
 	_stop_opening()
 	open = 0.0
