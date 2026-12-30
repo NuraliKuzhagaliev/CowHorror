@@ -439,6 +439,7 @@ func _apply_state(next: int, seconds: float, whom: int, at: Vector3) -> void:
 			_cut_the_light()
 			mirror.switch(true)
 		State.HIT:
+			_shown = 1 if is_late else 0
 			_put_him(true)
 			_cut_the_light()
 		State.STANDING:
