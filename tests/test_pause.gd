@@ -4,12 +4,11 @@ extends GutTest
 ## in the game nothing stops.
 
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
+const WorldPrint := preload("res://tests/world_print.gd")
 const HUD: PackedScene = preload("res://ui/hud/hud.tscn")
 ## Pictures drawn while the game stands still, and how long each takes (ms): more than a second.
 const PICTURES: int = 40
 const PICTURE_MSEC: int = 30
-## What a drawn picture alone changes, whether anything moves or not: which frame it is.
-const NOT_OF_THE_GAME: Array[String] = ["_frames", "_last_frame", "_drawn_frame", "_seen_frame"]
 
 var _ui: Control
 var _menu: PauseMenu
@@ -59,76 +58,30 @@ func _open() -> void:
 	await get_tree().process_frame
 
 
-## Everything that is a number, a place, a word or a list of them in the scripts under `root`, where everything stands,
-## and where every sound is.
-func _print_of(root: Node) -> Dictionary[String, Variant]:
-	var found: Dictionary[String, Variant] = {}
-	var nodes: Array[Node] = [root]
-	nodes.append_array(root.find_children("*", "", true, false))
-	for node: Node in nodes:
-		var path: String = str(root.get_path_to(node))
-		if node is Node3D:
-			found[path + " stands"] = (node as Node3D).transform
-		if node is AudioStreamPlayer3D and (node as AudioStreamPlayer3D).playing:
-			found[path + " sounds"] = snappedf((node as AudioStreamPlayer3D).get_playback_position(), 0.03)
-		if node is AnimationPlayer and (node as AnimationPlayer).is_playing():
-			found[path + " plays"] = (node as AnimationPlayer).current_animation_position
-		if node.get_script() != null:
-			_add_numbers(found, path, node)
-	return found
-
-
-func _add_numbers(found: Dictionary[String, Variant], path: String, of: Object) -> void:
-	for property: Dictionary in of.get_property_list():
-		var name_: String = property["name"]
-		if not (int(property["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE) or NOT_OF_THE_GAME.has(name_):
-			continue
-		var value: Variant = of.get(name_)
-		if typeof(value) == TYPE_OBJECT:
-			var thing: Object = value as Object
-			if thing is RefCounted and not thing is Resource and thing.get_script() != null and path.count(">") < 2:
-				_add_numbers(found, "%s>%s" % [path, name_], thing)
-		elif typeof(value) < TYPE_RID or typeof(value) >= TYPE_PACKED_BYTE_ARRAY or typeof(value) == TYPE_ARRAY:
-			found["%s:%s" % [path, name_]] = str(value)
-
-
-func _differences(before: Dictionary[String, Variant], after: Dictionary[String, Variant]) -> Array[String]:
-	var out: Array[String] = []
-	for key: String in before:
-		if not after.has(key):
-			out.append("%s is gone" % key)
-		elif before[key] != after[key]:
-			out.append("%s: %s -> %s" % [key, str(before[key]).left(70), str(after[key]).left(70)])
-	for key: String in after:
-		if not before.has(key):
-			out.append("%s is new" % key)
-	return out
-
-
 ## The menu is opened in the middle of it, left open for more than a second and shut.
 func _stands_still(root: Node, what: String) -> void:
-	assert_gt(_differences(_print_of(root), await _later(root)).size(), 0, "%s: something is going on" % what)
+	assert_gt(WorldPrint.differences(WorldPrint.of(root), await _later(root)).size(), 0, "%s: something is going on" % what)
 	await _open()
 	assert_true(GameClock.is_stopped(), what)
-	var before: Dictionary[String, Variant] = _print_of(root)
+	var before: Dictionary[String, Variant] = WorldPrint.of(root)
 	var words: String = _hud._subtitle.text
 	var clock: int = GameClock.msec()
 	for picture: int in PICTURES:
 		OS.delay_msec(PICTURE_MSEC)
 		await get_tree().process_frame
-	var moved: Array[String] = _differences(before, _print_of(root))
+	var moved: Array[String] = WorldPrint.differences(before, WorldPrint.of(root))
 	assert_eq(moved.size(), 0, "%s: %s" % [what, "\n".join(moved.slice(0, 25))])
 	assert_eq(_hud._subtitle.text, words)
 	assert_eq(GameClock.msec(), clock)
 	_go_on()
 	assert_false(get_tree().paused)
 	assert_almost_eq(GameClock.msec(), clock, 20, "its clock goes on from there")
-	assert_gt(_differences(before, await _later(root)).size(), 0, "%s: and it goes on" % what)
+	assert_gt(WorldPrint.differences(before, await _later(root)).size(), 0, "%s: and it goes on" % what)
 
 
 func _later(root: Node) -> Dictionary[String, Variant]:
 	await wait_physics_frames(4)
-	return _print_of(root)
+	return WorldPrint.of(root)
 
 
 # ---- the scenes ------------------------------------------------------------------------------------------------------
@@ -268,6 +221,22 @@ func test_the_settings_work_in_a_stopped_game() -> void:
 	assert_eq(heard[0], 1)
 	Settings.volume_music = before
 	Settings.apply()
+
+
+## He has them over his shoulder, they dream, a scene runs: they cannot walk, but Esc stops the game all the same.
+func test_who_cannot_walk_can_stop_the_game_and_a_panel_with_buttons_keeps_the_mouse() -> void:
+	_player = add_child_autofree(PLAYER.instantiate()) as Player
+	_player.input_locked = true
+	await _open()
+	assert_true(GameClock.is_stopped())
+	_go_on()
+	var panel: Node = add_child_autofree(Node.new())
+	panel.add_to_group(PauseMenu.HAS_THE_MOUSE)
+	await _open()
+	assert_false(_menu.visible)
+	assert_false(GameClock.is_stopped())
+	for path: String in ["res://game/ch2/radio_ui.gd", "res://game/power/fuse_dial_ui.gd", "res://game/puzzles/code_lock_ui.gd", "res://game/shop/shop_menu.gd"]:
+		assert_true(FileAccess.get_file_as_string(path).contains("add_to_group(PauseMenu.HAS_THE_MOUSE)"), path)
 
 
 func test_with_others_nothing_stops_and_the_menu_says_so() -> void:

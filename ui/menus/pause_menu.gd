@@ -4,6 +4,9 @@ extends Control
 ## goes on, and a line says so.
 ## Resume, the checkpoints, "I am stuck", the players (host), Settings, the temporary multiplayer tools, and Quit.
 
+## What takes the mouse for its own buttons (a keypad, the till): no menu appears over it.
+const HAS_THE_MOUSE: StringName = &"has_the_mouse"
+
 signal main_menu_requested
 ## The host picked a checkpoint of this run (its place in CheckpointHistory.saves), or its first chapter's start.
 signal checkpoint_requested(index: int)
@@ -144,12 +147,8 @@ func _wants_to_show() -> bool:
 		var other: Control = get_parent().get_node_or_null(sibling) as Control
 		if other != null and other.visible:
 			return false
-	for node: Node in get_tree().get_nodes_in_group(&"players"):
-		# Sitting on a bike locks the walking, not the menu.
-		var player: Player = node as Player
-		if player.is_multiplayer_authority() and player.input_locked and player.vehicle == null:
-			return false
-	if BackpackPanel.is_open or DevPanel.is_open:
+	# Whoever is carried, dreams, is shoved or watches a scene cannot walk, but Esc is theirs all the same.
+	if get_tree().get_first_node_in_group(HAS_THE_MOUSE) != null or BackpackPanel.is_open or DevPanel.is_open:
 		return false
 	for child: Node in get_parent().get_children():
 		# The last card has the mouse for its own button.

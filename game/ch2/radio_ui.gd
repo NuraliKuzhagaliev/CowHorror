@@ -20,6 +20,7 @@ func _ready() -> void:
 	layer = 20
 	_player.input_locked = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	add_to_group(PauseMenu.HAS_THE_MOUSE)
 	var panel: PanelContainer = PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.custom_minimum_size = Vector2(520.0, 0.0)

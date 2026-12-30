@@ -19,6 +19,7 @@ func _ready() -> void:
 	layer = 20
 	_player.input_locked = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	add_to_group(PauseMenu.HAS_THE_MOUSE)
 	for digit: int in 10:
 		(%Pad.get_node("D%d" % digit) as Button).pressed.connect(_type.bind(str(digit)))
 	(%Erase as Button).pressed.connect(_erase)

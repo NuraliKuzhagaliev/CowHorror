@@ -37,6 +37,7 @@ func _ready() -> void:
 	layer = 20
 	_player.input_locked = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	add_to_group(PauseMenu.HAS_THE_MOUSE)
 	_build()
 	_refresh()
 
