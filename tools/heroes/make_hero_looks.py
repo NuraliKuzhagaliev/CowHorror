@@ -251,9 +251,13 @@ def kira() -> np.ndarray:
 
 # ---- hands: 128 pixels, one layout ------------------------------------------------------------------------------------
 
+WRIST_ROWS = 10
+
+
 def dirty_hand(clean: Path, seed: int) -> np.ndarray:
     """Above the palm (its middle) and the back (its sides), below the ten halves of the fingers, their tips at the bottom."""
     image = px.load(clean)
+    before = image.copy()
     shape = image.shape[:2]
     whole = np.ones(shape, bool)
     skin = np.median(image.reshape(-1, 3), axis=0)
@@ -276,7 +280,9 @@ def dirty_hand(clean: Path, seed: int) -> np.ndarray:
         image[frame] += (MUD * 0.8 - image[frame]) * 0.55
     scratch(image, (109, 22), (117, 30))
     scratch(image, (15, 18), (11, 26), 0.55)
-    return px.reduce(image, 32)
+    # The first rows are the wrist, painted in the colours of the forearm: earth on them would draw a line across the arm.
+    wrist = np.clip((np.arange(128) - WRIST_ROWS) / 12.0, 0.0, 1.0)[:, None, None]
+    return px.reduce(before + (image - before) * wrist, 32)
 
 
 # ---- Timur: two painted views ------------------------------------------------------------------------------------------
