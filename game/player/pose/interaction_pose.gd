@@ -18,8 +18,8 @@ var hip_position: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## Where the hips ended up (canonical).
 var hips_out: Vector3 = Vector3.ZERO
 
-## Share of a hand's turn about the forearm that the forearm takes (a real forearm rolls, the wrist only bends).
-const FOREARM_TWIST_SHARE: float = 0.7
+## The hand and the arm that has to come to it are worked out from each other so many times.
+const WRIST_ROUNDS: int = 2
 ## An arm this straight (share of its length) reaches no further by itself.
 const STRAIGHT_ARM: float = 0.97
 ## The viewer's own shoulder comes out no further than this (metres): its open end would come into the picture. A body that
@@ -88,6 +88,9 @@ func _process_modification_with_delta(delta: float) -> void:
 	else:
 		for side: int in 2:
 			_pose_fingers(skeleton, side, targets.hand_shape[side], 0.0)
+	if rig.has_hands():
+		for side: int in 2:
+			_ease_wrist(skeleton, side)
 	_measure(skeleton)
 	if hands != null:
 		hands.place(rig, skeleton, hand_position)
@@ -121,27 +124,37 @@ func _reach_out(skeleton: Skeleton3D, side: int, goal: Vector3, most: float) -> 
 
 
 ## Turns the hand to `wanted` (skeleton space; blended in by `amount`) and moves the arm so that the palm, not the
-## wrist, stays on `goal`: the wrist goes to the palm point minus the turned hand's own palm offset. The forearm rolls
-## with most of the turn about its length, so the wrist only bends.
+## wrist, stays on `goal`: the wrist goes to the palm point minus the turned hand's own palm offset. Where that would bend
+## the wrist further than one bends the elbow goes round for it, and what is still too much the hand gives up.
 func _turn_hand(
 	skeleton: Skeleton3D, side: int, goal: Vector3, pole: Vector3, weight: float, wanted: Basis, amount: float
 ) -> void:
 	var hand_bone: int = rig.hand[side]
+	var forearm_bone: int = rig.forearm[side]
 	var now: Basis = skeleton.get_bone_global_pose(hand_bone).basis.orthonormalized()
 	var turned: Basis = Basis(now.get_rotation_quaternion().slerp(wanted.get_rotation_quaternion(), amount))
-	var wrist: Vector3 = goal - turned * rig.palm_in_hand[side]
-	solve_limb(skeleton, rig.upper_arm[side], rig.forearm[side], _upper[side], _wrist[side], wrist, pole, weight)
-	var forearm_bone: int = rig.forearm[side]
+	var shoulder: Vector3 = skeleton.get_bone_global_pose(rig.upper_arm[side]).origin
+	for time: int in WRIST_ROUNDS:
+		var wrist: Vector3 = goal - turned * rig.palm_in_hand[side]
+		var way_out: Vector3 = WristJoint.elbow_pole(
+			rig, side, turned, shoulder, wrist, _upper[side].length(), _wrist[side].length(), pole
+		)
+		solve_limb(skeleton, rig.upper_arm[side], forearm_bone, _upper[side], _wrist[side], wrist, way_out, weight)
+		var way: Vector3 = skeleton.get_bone_global_pose(forearm_bone).basis.orthonormalized() * rig.wrist_vec[side].normalized()
+		turned = WristJoint.limit(rig, side, turned, way)
 	var forearm: Basis = skeleton.get_bone_global_pose(forearm_bone).basis.orthonormalized()
-	var axis: Vector3 = rig.wrist_vec[side].normalized()
-	var relative: Quaternion = (forearm.inverse() * turned).get_rotation_quaternion()
-	# Only the change of twist the turn asks for, not the rest's or the clip's own, so nothing jumps at weight 0.
-	var change: float = _twist_about(relative, axis) - _twist_about(skeleton.get_bone_pose_rotation(hand_bone), axis)
-	var roll: float = wrapf(change, -PI, PI) * FOREARM_TWIST_SHARE
-	var rolled: Quaternion = skeleton.get_bone_pose_rotation(forearm_bone) * Quaternion(axis, roll)
-	skeleton.set_bone_pose_rotation(forearm_bone, rolled.normalized())
-	forearm = skeleton.get_bone_global_pose(forearm_bone).basis.orthonormalized()
 	skeleton.set_bone_pose_rotation(hand_bone, (forearm.inverse() * turned).get_rotation_quaternion())
+
+
+## The last word on each wrist, whatever posed it: a hand a clip bends too far comes back to what a wrist can do, and the
+## arm shares its roll.
+func _ease_wrist(skeleton: Skeleton3D, side: int) -> void:
+	var forearm: Basis = skeleton.get_bone_global_pose(rig.forearm[side]).basis.orthonormalized()
+	var turned: Basis = forearm * Basis(skeleton.get_bone_pose_rotation(rig.hand[side]))
+	var allowed: Basis = WristJoint.limit(rig, side, turned, forearm * rig.wrist_vec[side].normalized())
+	if not allowed.is_equal_approx(turned):
+		skeleton.set_bone_pose_rotation(rig.hand[side], (forearm.inverse() * allowed).get_rotation_quaternion())
+	rig.share_roll(skeleton, side)
 
 
 ## Puts the fingers where `shape` has them by `amount`, the rest of the way where the clip leaves a loose hand.
@@ -154,7 +167,7 @@ func _pose_fingers(skeleton: Skeleton3D, side: int, shape: PackedFloat32Array, a
 
 
 ## The angle (radians) of a rotation's twist about a unit axis (swing-twist split).
-static func _twist_about(rotation: Quaternion, axis: Vector3) -> float:
+static func twist_about(rotation: Quaternion, axis: Vector3) -> float:
 	var along: float = Vector3(rotation.x, rotation.y, rotation.z).dot(axis)
 	return wrapf(2.0 * atan2(along, rotation.w), -PI, PI)
 
