@@ -1,7 +1,7 @@
 extends Node
 ## Not shipped. The four heroes clean and dirty, in the light of the places they are seen in, through the whole chain of the
 ## picture (640x360, the PS1 look). First person: one hero's own hands, clean on the left half, dirty on the right.
-##   godot --path . --resolution 1280x720 res://tools/capture_heroes.tscn -- OUT_FOLDER plain|park|steppe|farm|hands|first
+##   godot --path . --resolution 1280x720 res://tools/capture_heroes.tscn -- OUT_FOLDER plain|park|steppe|farm|hands|first|own_park|own_farm
 
 const POST: Shader = preload("res://assets/shaders/psx_post.gdshader")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
@@ -34,11 +34,13 @@ func _ready() -> void:
 		"plain", "hands", "first":
 			_studio()
 		_:
-			await _build_level(args[1])
+			await _build_level(args[1].trim_prefix("own_"))
 	if args[1] == "hands":
 		await _hands()
 	elif args[1] == "first":
 		await _first_person()
+	elif args[1].begins_with("own_"):
+		await _own_eyes(args[1])
 	else:
 		await _rows(args[1])
 	get_tree().quit()
@@ -168,7 +170,7 @@ func _hands() -> void:
 			var arm: Transform3D = skeleton.get_bone_global_rest(upper)
 			var out: Vector3 = Vector3.LEFT if body.human else Vector3.RIGHT
 			skeleton.set_bone_global_pose(upper, Transform3D(Basis(Quaternion(arm.basis.y.normalized(), out)) * arm.basis, arm.origin))
-			for _frame: int in 4:
+			for _frame: int in 12:
 				await get_tree().process_frame
 			# The back of the right hand, then its palm, from as near as the own hands are.
 			for palm_side: float in [-1.0, 1.0]:
@@ -209,6 +211,37 @@ func _first_person() -> void:
 			sheet.blit_rect(await _picture(), Rect2i(0, 0, 640, 360), Vector2i(640 if dirty else 0, 0))
 			player.free()
 		sheet.save_png("%s/first_%d.png" % [_out, hero])
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## The heroes with a bare arm in a real level, with the torch and the bottle: the look ahead and a little down.
+func _own_eyes(called: String) -> void:
+	var spot: Vector3 = _level.get(&"spawn_point") if called == "own_park" else Vector3(76.0, 0.6, -24.0)
+	HeroLook.is_dirty = called == "own_farm"
+	(_world.get_node(^"1") as Player).free()
+	for hero: int in [0, 1]:
+		var player: Player = PLAYER.instantiate() as Player
+		player.name = "1"
+		player.character = hero
+		player.position = spot
+		_world.add_child(player)
+		await get_tree().create_timer(0.6).timeout
+		for kind: StringName in [&"flashlight", &"bottle"]:
+			var thing: WorldItem = StartKit.WORLD_ITEM.instantiate() as WorldItem
+			thing.data = ItemCatalog.data(kind)
+			_world.add_child(thing)
+			await get_tree().physics_frame
+			player.inventory.pick_up(thing)
+			await get_tree().create_timer(0.8).timeout
+		(player.get_node(^"%Flashlight") as Flashlight).set_on(true)
+		for look: float in [0.0, -0.5]:
+			player.set_pitch(look)
+			await get_tree().create_timer(1.5).timeout
+			_camera = player.camera()
+			var image: Image = await _picture()
+			image.resize(1280, 720, Image.INTERPOLATE_NEAREST)
+			image.save_png("%s/%s_%d_%s.png" % [_out, called, hero, "ahead" if look == 0.0 else "down"])
+		player.free()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
