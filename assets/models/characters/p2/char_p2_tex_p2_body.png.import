@@ -3,23 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dfgimet4b4i87"
-path.s3tc="res://.godot/imported/char_p2_tex_p2_body.png-e07a672b6688fa517092017270566fd6.s3tc.ctex"
+path="res://.godot/imported/char_p2_tex_p2_body.png-e07a672b6688fa517092017270566fd6.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
-}
-generator_parameters={
-"md5": "228d7037276b0d24c3bad262378f8ef3"
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/models/characters/p2/char_p2_tex_p2_body.png"
-dest_files=["res://.godot/imported/char_p2_tex_p2_body.png-e07a672b6688fa517092017270566fd6.s3tc.ctex"]
+dest_files=["res://.godot/imported/char_p2_tex_p2_body.png-e07a672b6688fa517092017270566fd6.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -27,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
