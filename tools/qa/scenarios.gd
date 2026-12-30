@@ -93,6 +93,7 @@ func _tag(ride: RiversideStory, way: PackedVector3Array, stop: Callable) -> void
 	var still: float = 0.0
 	var stood: int = 0
 	var rings_in: float = 2.0
+	var had_for: float = 0.0
 	while not stop.call() and bot.player() != null:
 		await bot.get_tree().physics_frame
 		var me: Player = bot.player()
@@ -106,6 +107,11 @@ func _tag(ride: RiversideStory, way: PackedVector3Array, stop: Callable) -> void
 		var his_side: float = (his - PathWalker.point_at(way, his_along)).dot(right)
 		var has_it: bool = ride.mug.holder == bot.multiplayer.get_unique_id()
 		var gap: float = his_along - along
+		had_for = had_for + 1.0 / 60.0 if has_it else 0.0
+		if had_for >= 0.1 and had_for < 0.1 + 1.0 / 60.0 or had_for >= 1.5 and had_for < 1.5 + 1.0 / 60.0:
+			bot.shot("mug_is_mine")
+			var badge: MugBadge = ride.mug.badge
+			bot.log_("BADGE %s in tree %s, %s, view %s, drawn at %s" % [badge.visible, badge.is_inside_tree(), badge.get_viewport().get_path(), badge.get_viewport().get_visible_rect(), badge.get_child(0).get_global_transform_with_canvas()])
 		var side: float = 0.0
 		if has_it and absf(gap) < 12.0:
 			side = clampf(his_side + (-1.1 if his_side > 0.0 else 1.1), -1.4, 1.4)

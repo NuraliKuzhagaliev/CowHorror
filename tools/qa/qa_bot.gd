@@ -405,6 +405,8 @@ func go(points: Array, reach: float = 1.2, sprint: bool = false, stop: Callable 
 				since = 0.0
 			else:
 				since += 1.0 / 60.0
+			if since > 2.0 and since < 2.02 and me.vehicle == null:
+				log_("no nearer to %s for 2 s at %s, against %s" % [goal.snapped(Vector3.ONE * 0.1), _where(), _touching(me)])
 			if since > 3.0 and since < 3.02:
 				await tap(&"jump")
 			if since > give_up:
