@@ -8,6 +8,8 @@ extends Node
 signal line_played(speaker_key: String, line_key: String, colour: Color)
 ## Said beside the way by somebody else, not to the team (the two on the bench).
 signal aside_played(speaker_key: String, line_key: String, colour: Color)
+## This line is on the screen of this player now, for so long (lines wait for each other): its speaker moves to it.
+signal line_began(speaker_key: String, line_key: String, seconds: float)
 ## Everybody falls silent in the middle of a word.
 signal speech_cut
 
@@ -38,6 +40,10 @@ static func resolve(base_id: String, character: int, is_solo: bool) -> String:
 func _enter_tree() -> void:
 	current = self
 	add_to_group(&"dialogue")
+	if get_node_or_null(^"SpeakingBodies") == null:
+		var bodies: SpeakingBodies = SpeakingBodies.new()
+		bodies.name = "SpeakingBodies"
+		add_child(bodies)
 
 
 func _exit_tree() -> void:

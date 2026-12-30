@@ -86,6 +86,8 @@ var mode: Mode = Mode.NONE
 var ride_weight: float = 0.0
 var crank: BikeCrank = BikeCrank.new()
 var gesture_kind: Gesture = Gesture.NONE
+## The body's line is on the screen: what its free hands do to it, or null.
+var speech: SpeechGesture
 
 var _skeleton: Skeleton3D
 var _vehicle: Vehicle
@@ -675,9 +677,17 @@ func _plan_gesture(ctx: InteractionContext, out: PoseTargets, delta: float) -> v
 			gesture_kind = Gesture.NONE
 		else:
 			_shape_gesture(ctx, out)
+	if speech != null and gesture_kind == Gesture.NONE:
+		speech.pose_arms(rig, out, [_may_talk(RigMeasure.LEFT, out), _may_talk(RigMeasure.RIGHT, out)] as Array[bool])
 	if modifier.hands != null and modifier.hands.offer_share > 0.0:
 		_lean_to_offer(out)
 	reach_slide = move_toward(reach_slide, _slide_wanted, SLIDE_SPEED * delta)
+
+
+## Nothing is in this hand and nothing else moves it.
+func _may_talk(side: int, out: PoseTargets) -> bool:
+	var hands: HeldHands = modifier.hands
+	return out.arm_weight[side] <= 0.0 and (hands == null or not hands.is_hugging() and not hands.is_busy(side))
 
 
 ## The body comes along with what its hands bring to a place.

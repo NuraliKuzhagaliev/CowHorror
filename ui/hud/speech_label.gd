@@ -3,6 +3,9 @@ extends RichTextLabel
 ## Shows the lines of a SpeechTyper letter by letter and plays the blips of whoever speaks. The HUD has two: what is said to
 ## the team, and, smaller and quieter, what is said beside the way by somebody else (`make_aside`).
 
+## Another line is on the screen now.
+signal began(speaker_key: String, line_key: String, seconds: float)
+
 const LETTER_SIZE: float = 16.0
 ## Letters of a panicked line tremble this much (times the player's setting for shaking).
 const SHAKE_LEVEL: float = 7.0
@@ -15,6 +18,7 @@ var typer: SpeechTyper = SpeechTyper.new()
 var _size: float = 1.0
 var _most: float = 1.0
 var _blip: AudioStreamPlayer
+var _told: Dictionary = {}
 
 
 static func make_aside() -> SpeechLabel:
@@ -65,6 +69,10 @@ func advance(delta: float) -> void:
 		_play_blip()
 	if not is_same(before, typer.line):
 		write()
+	if not is_same(_told, typer.line):
+		_told = typer.line
+		if not _told.is_empty():
+			began.emit(_told["speaker"], _told["text"], SpeechVoice.seconds(_told["speaker"], _words(), _told["mood"]))
 	visible = not typer.line.is_empty() and Settings.subtitles
 	if visible:
 		# The name and its colon are there at once.

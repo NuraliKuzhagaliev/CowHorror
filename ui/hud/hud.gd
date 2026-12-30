@@ -240,10 +240,17 @@ func _on_fade(to_black: bool, seconds: float) -> void:
 	create_tween().tween_property(_fade, "color:a", 1.0 if to_black else 0.0, seconds)
 
 
+func _on_line_began(speaker_key: String, line_key: String, seconds: float) -> void:
+	if is_instance_valid(_watched):
+		_watched.line_began.emit(speaker_key, line_key, seconds)
+
+
 func _watch_dialogue() -> void:
 	if DialogueDirector.current != _watched and DialogueDirector.current != null:
 		_watched = DialogueDirector.current
 		_watched.line_played.connect(show_subtitle)
+		if not _subtitle.began.is_connected(_on_line_began):
+			_subtitle.began.connect(_on_line_began)
 		_watched.aside_played.connect(show_aside)
 		_watched.speech_cut.connect(cut_speech)
 

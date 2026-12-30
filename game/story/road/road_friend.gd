@@ -33,6 +33,9 @@ const FILM_SWEEP_RATE: float = 0.45
 ## How quickly the camcorder follows (per second), and the fastest his body and the camcorder turn (radians a second).
 const FILM_FOLLOW: float = 5.0
 const FILM_TURN_SPEED: float = 2.2
+## Talking he looks at whoever is nearest within this reach (metres), as far round as his neck goes (radians).
+const TALKS_TO: float = 9.0
+const NECK: float = 0.9
 ## He stays on the one he films until another is nearer by this much (metres).
 const FILM_KEEP: float = 1.5
 ## `film_whom`: nobody, he films what lies before him.
@@ -63,6 +66,8 @@ const PASS_SPEED: float = 1.4
 const PASS_GROUND: float = 1.2
 
 var body: ArmanNpc
+## What he does while his line is typed (`SpeakingBodies`), or null.
+var speech: SpeechGesture
 var is_riding: bool = true
 ## On foot, rolling his bike by the handlebar.
 var is_walking_bike: bool = false
@@ -103,6 +108,10 @@ var _film_clock: float = 0.0
 var _filmed: Player
 var _body_yaw: float = 0.0
 var _head: HeadLook
+## Where the camcorder has his head, and what his talk adds: how far round to whom he talks to, and all of it.
+var _head_at: Vector2 = Vector2.ZERO
+var _to_them: float = 0.0
+var _said: Vector2 = Vector2.ZERO
 var _gait: NpcGait
 var _push_weight: float = 0.0
 var _reach_weight: float = 0.0
@@ -273,6 +282,7 @@ func _process(delta: float) -> void:
 	_gait.on_foot = not is_riding and not is_taken and (_pace > 0.25 or idle_clip == &"idle")
 	_gait.swings_arms = body.current_clip() != ArmanNpc.CLIP_PANIC
 	# Even while a scene poses him the camcorder in his hand keeps turning to the others.
+	_talk(delta)
 	_aim_camera(delta)
 	if is_taken:
 		return
@@ -296,6 +306,9 @@ func _process(delta: float) -> void:
 	else:
 		# Rolling a bike he is not stepped aside: the bike and his hands stay together.
 		_step_around()
+		if speech != null and body.current_clip() != &"talk":
+			var is_full: bool = _pose.hands != null and _pose.hands.is_busy(RigMeasure.RIGHT)
+			speech.pose_arms(_pose.rig, targets, [_pose.hands == null or not _pose.hands.is_busy(RigMeasure.LEFT), not is_full and _reach_weight <= 0.0] as Array[bool])
 	_pose.targets = targets
 	var clip: StringName = idle_clip
 	if _pace > RUN_FROM:
@@ -305,6 +318,32 @@ func _process(delta: float) -> void:
 		clip = &"walk"
 	if body.current_clip() != clip and (clip != idle_clip or body.current_clip() != &"talk"):
 		body.play(clip)
+
+
+## The words move his head: he turns it to whoever is near, nods and tilts it.
+func _talk(delta: float) -> void:
+	var is_filming: bool = films and not is_riding and not is_walking_bike
+	_to_them = lerpf(_to_them, _round_to_nearest() if speech != null and not is_filming else 0.0, 1.0 - exp(-FILM_FOLLOW * delta))
+	_said = Vector2(_to_them, 0.0)
+	if speech == null:
+		return
+	speech.advance(delta, not is_riding and not is_walking_bike and _pace < RUN_FROM)
+	if speech.is_over():
+		speech = null
+		return
+	_said += speech.head()
+
+
+## How far round the nearest of them stands (radians); 0 when nobody is near or they are behind his back.
+func _round_to_nearest() -> float:
+	var nearest: float = TALKS_TO
+	var round_: float = 0.0
+	for player: Player in Graybox.players(get_tree()):
+		var to: Vector3 = player.global_position - global_position
+		if to.length() < nearest:
+			nearest = to.length()
+			round_ = wrapf(PathWalker.yaw_of(to) - global_rotation.y - _body_yaw, -PI, PI)
+	return clampf(round_, -NECK, NECK) if absf(round_) < PI * 0.75 else 0.0
 
 
 ## His right hand on its way to `reach`, there, or on its way back.
@@ -464,8 +503,9 @@ func _aim_camera(delta: float) -> void:
 		_turn_body(body_yaw if may_turn else 0.0, follow, most, may_turn)
 	_film_yaw += clampf((yaw - _film_yaw) * follow, -most, most)
 	_film_pitch += clampf((pitch - _film_pitch) * follow, -most, most)
-	_head.twist = _film_yaw if films and on_foot else lerpf(_head.twist, 0.0, follow)
-	_head.pitch = _film_pitch if films and on_foot else lerpf(_head.pitch, 0.0, follow)
+	_head_at = Vector2(_film_yaw, _film_pitch) if films and on_foot else _head_at.lerp(Vector2.ZERO, follow)
+	_head.twist = _head_at.x + _said.x
+	_head.pitch = _head_at.y + _said.y
 
 
 ## The part of an angle beyond `within`.
