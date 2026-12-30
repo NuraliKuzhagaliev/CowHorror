@@ -145,9 +145,15 @@ def danil() -> np.ndarray:
     face = px.rect(shape, 172, 0, 242, 68)
     image[face] = np.clip(image[face] * 1.09 + 0.008, 0, 1)
     _shoes(image, px.rect(shape, 161, 136, 256, 205), px.hexes("212025 34333a 4b4a52 66656d"))
-    repaint(image, px.rect(shape, 161, 205, 193, 256), px.hexes("5a3b2c 6b4735 7b533c"), flat=0.7, steps=3)
+    _dark_skin(image)
     repaint(image, px.rect(shape, 193, 205, 256, 256) & (light < 0.4), BLACK_DENIM, flat=0.5, steps=4)
     return px.reduce(image, 128)
+
+
+def _dark_skin(image: np.ndarray) -> None:
+    """Danil's forearm fills the lower half of his own view: two near browns in broad patches, no light flakes."""
+    area = px.rect(image.shape[:2], 161, 205, 193, 256)
+    repaint(image, area, px.hexes("583a2b 624131 6a4736"), smooth=(4, 0.2), flat=0.85, steps=3, dither=0.0, span=(0.1, 0.8))
 
 
 def smear(
@@ -372,7 +378,7 @@ def timur_front(is_clean: bool) -> np.ndarray:
     tee |= part(low, "165,40 300,36 400,20 480,0 690,0 700,72 940,50 980,378 830,380 580,277 445,202 410,120 165,74")
     neck = part(top, "448,490 674,490 674,590 712,640 660,655 640,672 520,676 425,632 450,590")
     tee &= ~neck
-    arm = px.polygon(shape, [(238, 742), (262, 728), (292, 768), (240, 802), (168, 852), (145, 910), (120, 932), (85, 932), (90, 885), (125, 848), (170, 815), (205, 772)]) & figure
+    arm = px.polygon(shape, [(238, 742), (262, 728), (292, 768), (240, 802), (168, 852), (145, 910), (120, 932), (70, 932), (75, 880), (110, 830), (155, 790), (205, 742)]) & figure
     hand = px.polygon(shape, [(776, 878), (800, 868), (826, 866), (852, 928), (830, 934), (796, 908)]) & figure
     zips = part(top, "450,815 478,815 478,1000 505,1240 528,1340 516,1600 500,1740 470,1740 490,1500 505,1360 480,1240 455,1000")
     zips |= part(top, "665,820 692,800 692,1000 700,1300 698,1740 676,1740 676,1300 662,1000")
@@ -396,7 +402,7 @@ def timur_front(is_clean: bool) -> np.ndarray:
     _cloth(image, pouch & (light < 0.6), LEATHER, (0.03, 0.2), flat=0.3)
     skin = arm | hand | part(low, "160,1228 334,1250 328,1346 166,1342")
     ink = px.rect(shape, 214, 754, 248, 788) & (light < px.blur(light, 5.0) - 0.05)
-    _cloth(image, skin & ~ink, ARM, (0.12, 0.28), skin & (light < 0.36), flat=0.35, span=(0.1, 1.0))
+    _cloth(image, skin & ~ink, ARM, (0.12, 0.28), skin & (light < 0.36), flat=0.35, span=(0.5, 0.95))
     _cloth(image, part(low, "155,1342 328,1342 326,1470 156,1466"), SOCK, None, flat=0.5, detail=0.8)
     right = part(low, "160,1440 320,1440 366,1560 370,1725 342,1772 34,1770 34,1685 60,1600 92,1480")
     left = part(low, "800,1520 915,1478 1030,1592 1088,1690 1088,1768 795,1768 738,1732 740,1650") & ~trousers
@@ -447,7 +453,7 @@ def timur_back(is_clean: bool) -> np.ndarray:
     tint = image[..., 0] - image[..., 2]
     cap = part(top, "634,268 642,170 676,88 755,34 840,20 925,32 1010,98 1046,180 1046,268 1038,372 980,398 840,406 690,398 648,350")
     hair = part(top, "570,325 640,262 1046,262 1110,320 1100,405 1050,470 1020,525 978,555 952,578 726,578 700,552 645,505 585,402") & ~cap
-    arm = px.polygon(shape, [(655, 757), (690, 733), (702, 745), (757, 790), (792, 830), (852, 928), (830, 934), (793, 908), (770, 852), (698, 807)]) & figure
+    arm = px.polygon(shape, [(655, 757), (690, 733), (708, 734), (780, 780), (815, 825), (870, 928), (830, 934), (793, 908), (770, 852), (698, 807)]) & figure
     hand = px.polygon(shape, [(103, 862), (152, 882), (157, 905), (120, 934), (88, 934)]) & figure
     jacket = figure & px.rect(shape, 0, 574, 941, 888) & ~arm & ~hand & ~hair
     tee = part(low, "455,60 840,56 1232,46 1232,86 590,378 408,376 426,250") & ~jacket
@@ -463,7 +469,7 @@ def timur_back(is_clean: bool) -> np.ndarray:
     _cloth(image, trousers, CARGO, (0.02, 0.1), _spots(shape, (397, 1032, 24, 26)), flat=0.35)
     _cloth(image, cuff, CUFF, None, flat=0.5)
     _cloth(image, pouch & (light < 0.6), LEATHER, (0.03, 0.2), flat=0.3)
-    _cloth(image, arm | hand | part(low, "1056,1218 1250,1210 1240,1350 1066,1350"), ARM, (0.12, 0.28), flat=0.35, span=(0.1, 1.0))
+    _cloth(image, arm | hand | part(low, "1056,1218 1250,1210 1240,1350 1066,1350"), ARM, (0.12, 0.28), flat=0.35, span=(0.5, 0.95))
     heel = part(low, "1034,1590 1062,1515 1112,1466 1192,1462 1240,1510 1268,1460 1300,1520 1290,1585 1180,1545 1085,1562")
     _cloth(image, part(low, "1056,1344 1250,1340 1254,1512 1058,1530") & ~heel, SOCK, None, flat=0.5, detail=0.8)
     right = part(low, "1030,1590 1062,1500 1250,1480 1300,1500 1345,1640 1350,1762 1036,1772 1024,1668") & ~part(low, "1062,1340 1250,1340 1245,1465 1110,1465 1062,1515")
@@ -482,7 +488,9 @@ def main() -> None:
         px.save(HOME / "p2/char_p2_tex_p2_body.png", soiled(HOME / "p2/tex_p2_body.png", [(18, 84, 13, 15), (68, 62, 11, 15), (104, 40, 17, 14), (146, 88, 17, 17)], 60))
     if "danil" in wanted:
         px.save(HOME / "p3/tex_p3_clean.png", danil())
-        px.save(HOME / "p3/char_p3_tex_p3_body.png", soiled(HOME / "p3/tex_p3_body.png", [(52, 92, 16, 14), (14, 44, 11, 13), (106, 74, 17, 16), (150, 36, 14, 13)], 80))
+        dirty = soiled(HOME / "p3/tex_p3_body.png", [(52, 92, 16, 14), (14, 44, 11, 13), (106, 74, 17, 16), (150, 36, 14, 13)], 80)
+        _dark_skin(dirty)
+        px.save(HOME / "p3/char_p3_tex_p3_body.png", dirty)
     if "kira" in wanted:
         px.save(HOME / "p4/tex_p4_dirty.png", kira())
     if "timur" in wanted:

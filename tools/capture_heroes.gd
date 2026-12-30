@@ -168,7 +168,8 @@ func _hands() -> void:
 			var arm: Transform3D = skeleton.get_bone_global_rest(upper)
 			var out: Vector3 = Vector3.LEFT if body.human else Vector3.RIGHT
 			skeleton.set_bone_global_pose(upper, Transform3D(Basis(Quaternion(arm.basis.y.normalized(), out)) * arm.basis, arm.origin))
-			await get_tree().process_frame
+			for _frame: int in 4:
+				await get_tree().process_frame
 			# The back of the right hand, then its palm, from as near as the own hands are.
 			for palm_side: float in [-1.0, 1.0]:
 				var palm: Transform3D = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("palm.R"))
