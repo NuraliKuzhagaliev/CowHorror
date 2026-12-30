@@ -684,4 +684,4 @@ func _apply_bell_follow(peer_id: int) -> void:
 		node.add_child(bell)
 		bell.position = Vector3(-10.0, 1.2, 0.0)
 		bell.play()
-		get_tree().create_timer(6.0).timeout.connect(bell.queue_free)
+		get_tree().create_timer(6.0, false).timeout.connect(bell.queue_free)

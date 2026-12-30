@@ -57,7 +57,7 @@ func bark(base_id: String, near: Player) -> void:
 	if speakers.is_empty():
 		return
 	var speaker: Player = speakers[randi() % speakers.size()]
-	if _limiter.try(speaker.character, Time.get_ticks_msec() / 1000.0):
+	if _limiter.try(speaker.character, GameClock.msec() / 1000.0):
 		var is_solo: bool = get_tree().get_nodes_in_group(&"players").size() == 1
 		var line: String = resolve(base_id, speaker.character, is_solo)
 		if line != "":

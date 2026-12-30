@@ -77,7 +77,7 @@ func deliver(me: Player, frames: PackedVector2Array) -> void:
 func _process(_delta: float) -> void:
 	if not is_on_air or not multiplayer.is_server() or not can_talk():
 		return
-	var now: int = Time.get_ticks_msec()
+	var now: int = GameClock.msec()
 	if now - _crackle_msec >= int(WalkieNet.CRACKLE_EVERY * 1000.0):
 		_crackle_msec = now
 		NoiseSystem.report(_player.global_position, WalkieNet.CRACKLE_RADIUS, NoiseSystem.Kind.ITEM, _player.get_multiplayer_authority())
@@ -88,13 +88,13 @@ func play_voice(frames: PackedVector2Array) -> void:
 	_ensure_speaker()
 	if _playback == null or frames.is_empty():
 		return
-	_heard_msec = Time.get_ticks_msec()
+	_heard_msec = GameClock.msec()
 	var heard: PackedVector2Array = _effect.process(frames, (_speaker.stream as AudioStreamGenerator).mix_rate)
 	_playback.push_buffer(heard.slice(0, _playback.get_frames_available()))
 
 
 func is_receiving() -> bool:
-	return Time.get_ticks_msec() - _heard_msec < 400
+	return GameClock.msec() - _heard_msec < 400
 
 
 func _ensure_speaker() -> void:

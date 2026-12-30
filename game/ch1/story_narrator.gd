@@ -157,7 +157,7 @@ func _apply_cue(source: String, at: Vector3, volume_db: float, pitch: float, rea
 	player.global_position = at
 	player.play()
 	if seconds > 0.0:
-		get_tree().create_timer(seconds).timeout.connect(player.queue_free)
+		get_tree().create_timer(seconds, false).timeout.connect(player.queue_free)
 
 
 ## The host names the file: only a sound of the game is loaded.

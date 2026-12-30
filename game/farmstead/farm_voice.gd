@@ -205,7 +205,7 @@ func _break_off() -> bool:
 	if not _tune.playing:
 		return false
 	create_tween().tween_property(_tune, "volume_db", -60.0, 0.06)
-	get_tree().create_timer(0.08).timeout.connect(_tune.stop)
+	get_tree().create_timer(0.08, false).timeout.connect(_tune.stop)
 	heard.append("silence")
 	return true
 

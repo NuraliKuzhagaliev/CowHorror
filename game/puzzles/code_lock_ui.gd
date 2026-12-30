@@ -61,7 +61,7 @@ func show_result(result: StringName) -> void:
 	match result:
 		&"solved":
 			_note.text = tr("UI_CODE_OK")
-			get_tree().create_timer(0.8).timeout.connect(queue_free)
+			get_tree().create_timer(0.8, false).timeout.connect(queue_free)
 		&"wrong":
 			_note.text = tr("UI_CODE_WRONG")
 			_typed = ""

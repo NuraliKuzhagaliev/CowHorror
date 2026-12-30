@@ -282,7 +282,7 @@ func _apply_raised(up: bool) -> void:
 func _tell_newcomer(peer_id: int) -> void:
 	if not multiplayer.is_server():
 		return
-	await get_tree().create_timer(Flashlight.NEWCOMER_SECONDS).timeout
+	await get_tree().create_timer(Flashlight.NEWCOMER_SECONDS, false).timeout
 	if is_inside_tree() and is_raised and multiplayer.get_peers().has(peer_id):
 		_apply_raised.rpc_id(peer_id, true)
 

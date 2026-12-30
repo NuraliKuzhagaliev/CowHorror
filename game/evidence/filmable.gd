@@ -15,7 +15,7 @@ const WEIGHTS: Array[float] = [1.0, 2.0, 2.5, 1.5, 0.75, 0.5]
 ## Inactive filmables are ignored (a body not yet found, a monster not in the world).
 @export var active: bool = true
 
-## Host clock (`Time.get_ticks_msec() / 1000.0`) until which the subject is "in action": scripts set it during an
+## Host clock (`GameClock.msec() / 1000.0`) until which the subject is "in action": scripts set it during an
 ## attack or a kill, and a clip that overlaps it scores x1.3. 0 = never.
 var action_until: float = 0.0
 
@@ -25,7 +25,7 @@ func _ready() -> void:
 
 
 ## True while a script says something dramatic happens to this subject.
-func in_action(now: float = Time.get_ticks_msec() / 1000.0) -> bool:
+func in_action(now: float = GameClock.msec() / 1000.0) -> bool:
 	return now < action_until
 
 

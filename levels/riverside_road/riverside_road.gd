@@ -216,7 +216,7 @@ func cut_to_far() -> void:
 	_is_cutting = true
 	var words: float = story.begin_last_words() if is_instance_valid(story) else 0.0
 	if words > 0.0:
-		await get_tree().create_timer(words).timeout
+		await get_tree().create_timer(words, false).timeout
 		if not is_inside_tree():
 			return
 	_is_cutting = false
@@ -225,7 +225,7 @@ func cut_to_far() -> void:
 		story.beep()
 		story.narrator.cut_speech()
 	cover.rpc(true, 0.0)
-	await get_tree().create_timer(0.1).timeout
+	await get_tree().create_timer(0.1, false).timeout
 	if not is_inside_tree():
 		return
 	_move_team()
@@ -233,7 +233,7 @@ func cut_to_far() -> void:
 		story.on_time_skip()
 	_come_back_at_night.rpc()
 	# The picture comes back with the team already on the move.
-	await get_tree().create_timer(CUT_BLACK_SECONDS).timeout
+	await get_tree().create_timer(CUT_BLACK_SECONDS, false).timeout
 	if not is_inside_tree():
 		return
 	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
@@ -247,7 +247,7 @@ func cut_to_steppe() -> void:
 		return
 	story.beep()
 	card.rpc(MSG_EVENING, true)
-	await get_tree().create_timer(FADE_SECONDS + STEPPE_CUT_SECONDS).timeout
+	await get_tree().create_timer(FADE_SECONDS + STEPPE_CUT_SECONDS, false).timeout
 	if is_inside_tree() and ChapterDirector.current != null:
 		ChapterDirector.current.level_requested.emit(STEPPE_LEVEL)
 

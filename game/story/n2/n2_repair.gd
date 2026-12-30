@@ -265,5 +265,5 @@ func _apply_all(steps: Array) -> void:
 
 ## A checkpoint on the road restores the engine running (the vehicle restores it off; wait for that first).
 func _run_again() -> void:
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(0.5, false).timeout
 	vehicle.set_engine(Vehicle.EngineState.RUNNING)

@@ -69,7 +69,7 @@ func _on_body_entered(body: Node3D) -> void:
 	var vehicle: Vehicle = body as Vehicle
 	if vehicle == null or vehicle.is_wrecked:
 		return
-	var now: float = Time.get_ticks_msec() / 1000.0
+	var now: float = GameClock.msec() / 1000.0
 	if now < _used_until:
 		return
 	_used_until = now + COOLDOWN

@@ -393,7 +393,7 @@ func _on_look(player: Player) -> void:
 	var peer: int = player.get_multiplayer_authority()
 	var before: int = _looks.get(peer, 0)
 	_looks[peer] = before + 1
-	var now: float = Time.get_ticks_msec() / 1000.0
+	var now: float = GameClock.msec() / 1000.0
 	if now >= _quiet_until:
 		_quiet_until = now + TOUCH_EVERY
 		_apply_touched.rpc()

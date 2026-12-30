@@ -218,7 +218,7 @@ func _flight_for(one: HerdCow) -> RigidBody3D:
 
 ## Host: when the flight is over, every peer puts the cow where the host's came to rest.
 func _settle_later(index: int, dies: bool) -> void:
-	await get_tree().create_timer(FLIGHT_SECONDS).timeout
+	await get_tree().create_timer(FLIGHT_SECONDS, false).timeout
 	var one: HerdCow = _cow(index)
 	if not is_inside_tree() or one == null or not one.has_meta(&"flight"):
 		return

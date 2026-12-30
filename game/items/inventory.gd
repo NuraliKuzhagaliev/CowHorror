@@ -645,7 +645,7 @@ func _request_fire(direction: Vector3) -> void:
 	var gun: WorldItem = held_item()
 	if gun == null or gun.data.tool != ItemData.Tool.FLARE_PISTOL:
 		return
-	var now: float = Time.get_ticks_msec() / 1000.0
+	var now: float = GameClock.msec() / 1000.0
 	if now < _next_shot:
 		return
 	var flare: WorldItem = _find_flare()

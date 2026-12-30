@@ -758,7 +758,7 @@ func _lie(delta: float, body_offset: float) -> void:
 	_limp.active = amount > 0.0
 	_limp.limp = amount
 	_rocked_for -= delta
-	_model.rotation.z = sin(Time.get_ticks_msec() * 0.001 * ROCK_RATE) * ROCK * amount * clampf(_rocked_for / ROCK_LASTS, 0.0, 1.0)
+	_model.rotation.z = sin(GameClock.msec() * 0.001 * ROCK_RATE) * ROCK * amount * clampf(_rocked_for / ROCK_LASTS, 0.0, 1.0)
 	_model.rotation.x = amount * (PI / 2.0 + (carried_by.tip() if carried_by != null else 0.0))
 	_model.position += Vector3.UP * KillBody.LIE_HEIGHT * amount + Basis(Vector3.UP, body_offset) * Vector3.FORWARD * LYING_SHIFT * amount
 	if _feet != null:

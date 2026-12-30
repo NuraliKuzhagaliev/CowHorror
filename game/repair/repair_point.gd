@@ -114,7 +114,7 @@ func check(player: Player) -> bool:
 
 func _tell(player: Player, key: String) -> void:
 	var peer: int = player.get_multiplayer_authority()
-	var now: float = Time.get_ticks_msec() / 1000.0
+	var now: float = GameClock.msec() / 1000.0
 	if now - float(_told.get(peer, -100.0)) >= MESSAGE_COOLDOWN:
 		_told[peer] = now
 		player.show_message(key)

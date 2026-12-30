@@ -181,7 +181,7 @@ func _make_usable(kind: Thing, body: StaticBody3D, node: Node3D) -> Interactable
 # ---- the host ----------------------------------------------------------------------------------------------------------
 
 func _on_used(player: Player, index: int) -> void:
-	var now: float = Time.get_ticks_msec() / 1000.0
+	var now: float = GameClock.msec() / 1000.0
 	if not multiplayer.is_server() or now < _busy_until[index]:
 		return
 	_busy_until[index] = now + LASTS[_kinds[index]]

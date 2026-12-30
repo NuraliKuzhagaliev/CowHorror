@@ -84,7 +84,7 @@ static func is_open() -> bool:
 
 ## The use button belongs to the reader, or did a moment ago.
 static func blocks_interaction() -> bool:
-	return is_open() or Time.get_ticks_msec() - _closed_at < CLOSE_GRACE_MSEC
+	return is_open() or GameClock.msec() - _closed_at < CLOSE_GRACE_MSEC
 
 
 static func close_page() -> void:
@@ -190,7 +190,7 @@ func close() -> void:
 		return
 	mode = Mode.NONE
 	visible = false
-	_closed_at = Time.get_ticks_msec()
+	_closed_at = GameClock.msec()
 	_play("paper_put")
 	closed.emit()
 

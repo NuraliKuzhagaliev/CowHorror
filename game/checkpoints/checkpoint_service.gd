@@ -103,11 +103,11 @@ func keep(level: Node, node: Node, key: String, value: Variant) -> void:
 
 ## Host only: for the next few seconds no checkpoint counts (a level is loading and restoring).
 func quiet_for(seconds: float) -> void:
-	_quiet_until_msec = Time.get_ticks_msec() + int(seconds * 1000.0)
+	_quiet_until_msec = GameClock.msec() + int(seconds * 1000.0)
 
 
 func is_quiet() -> bool:
-	return Time.get_ticks_msec() < _quiet_until_msec
+	return GameClock.msec() < _quiet_until_msec
 
 
 ## Host only: a player reached a checkpoint. Takes the snapshot and writes it to disk.

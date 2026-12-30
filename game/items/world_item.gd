@@ -348,7 +348,7 @@ func release(at: Vector3, velocity: Vector3, turn: Basis = Basis.IDENTITY, spin:
 func _start_alarm() -> void:
 	_fuse_id += 1
 	var id: int = _fuse_id
-	get_tree().create_timer(data.ring_delay).timeout.connect(_ring.bind(id, data.ring_seconds))
+	get_tree().create_timer(data.ring_delay, false).timeout.connect(_ring.bind(id, data.ring_seconds))
 
 
 func _ring(id: int, seconds_left: float) -> void:
@@ -356,7 +356,7 @@ func _ring(id: int, seconds_left: float) -> void:
 		return
 	NoiseSystem.report(global_position, data.ring_radius, NoiseSystem.Kind.ITEM)
 	_apply_ring_sound.rpc()
-	get_tree().create_timer(1.0).timeout.connect(_ring.bind(id, seconds_left - 1.0))
+	get_tree().create_timer(1.0, false).timeout.connect(_ring.bind(id, seconds_left - 1.0))
 
 
 ## STUB sound (see docs/SOUND_TODO.md): a metal tick until a real bell is recorded.
@@ -377,7 +377,7 @@ func throw(at: Vector3, velocity: Vector3, turn: Basis = Basis.IDENTITY, spin: V
 	ignite()
 	if data.fuse_seconds > 0.0:
 		_fuse_id += 1
-		get_tree().create_timer(data.fuse_seconds).timeout.connect(_burst.bind(_fuse_id))
+		get_tree().create_timer(data.fuse_seconds, false).timeout.connect(_burst.bind(_fuse_id))
 
 
 ## An item that falls where the one who dropped it is hiding gives that player away: the noise is

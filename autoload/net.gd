@@ -44,6 +44,8 @@ var handshake: JoinHandshake = JoinHandshake.new()
 
 
 func _ready() -> void:
+	# Whoever plays alone and has stopped the game can still be invited and called.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	steam.name = "Steam"
 	add_child(steam)
 	handshake.name = "Handshake"

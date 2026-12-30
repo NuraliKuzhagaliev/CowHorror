@@ -115,7 +115,7 @@ func _process(_delta: float) -> void:
 	_take_the_keys()
 	if _light.kind != PocketLight.Kind.PHONE:
 		return
-	if Time.get_ticks_msec() >= _look_again:
+	if GameClock.msec() >= _look_again:
 		_look_for_a_network()
 	var radio: PhoneRadio = _light.radio
 	ui.radio_state = PhoneUi.RadioState.TALKS if radio.is_on_air else \
@@ -198,7 +198,7 @@ func _use_the_mouse(event: InputEvent) -> bool:
 
 
 func _look_for_a_network() -> void:
-	_look_again = Time.get_ticks_msec() + LOOK_EVERY_MSEC
+	_look_again = GameClock.msec() + LOOK_EVERY_MSEC
 	ui.bars = 4 if PocketLight.finds_network(_light.player) else 0
 
 

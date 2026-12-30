@@ -636,6 +636,6 @@ func jolt(amount: float) -> void:
 
 
 func _pull_soon(index: int) -> void:
-	await get_tree().create_timer(STAYS_IN).timeout
+	await get_tree().create_timer(STAYS_IN, false).timeout
 	if is_inside_tree() and claws != null and claws.claws[index].mode == FieldClaws.Mode.STAYS:
 		claws.pull(index, OUT_IN)

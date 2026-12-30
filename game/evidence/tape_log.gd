@@ -356,7 +356,7 @@ func _apply_camera(battery_level: float, zoom_index: int, night: bool, recorder:
 	recording_peer = recorder
 	if was != recorder:
 		if recorder != 0:
-			rec_started_msec = Time.get_ticks_msec()
+			rec_started_msec = GameClock.msec()
 		_show_tally()
 		if recorder != 0:
 			TapeSounds.play_flat(self, "beep_start", -10.0)
@@ -368,7 +368,7 @@ func _apply_camera(battery_level: float, zoom_index: int, night: bool, recorder:
 @rpc("authority", "call_local", "reliable")
 func _apply_phone(peer: int, on: bool) -> void:
 	if on:
-		rec_started_msec = Time.get_ticks_msec()
+		rec_started_msec = GameClock.msec()
 		_phone_peers[peer] = true
 	else:
 		_phone_peers.erase(peer)
@@ -626,7 +626,7 @@ func _is_worth_it(peer: int) -> bool:
 	var found: Dictionary[int, Dictionary] = TapeSampler.sample(get_tree(), player.view_transform(), {
 		"hfov": ClipScorer.hfov(ClipScorer.CAMCORDER_HFOV, camera.zoom()), "zoom": camera.zoom(), "night": camera.night_shot,
 		"phone": false, "omega": 0.0, "walking": false, "vehicle": player.vehicle != null, "exclude": [player.get_rid()],
-		"now": Time.get_ticks_msec() / 1000.0,
+		"now": GameClock.msec() / 1000.0,
 	})
 	return found.values().any(func(entry: Dictionary) -> bool: return float(entry["q"]) > 0.0)
 
@@ -835,10 +835,10 @@ func _sample(peer: int) -> void:
 			"hfov": ClipScorer.hfov(base, zoom), "zoom": zoom, "night": camera.night_shot and not recording.is_phone(),
 			"phone": recording.is_phone(), "omega": omega, "walking": speed > 0.8,
 			"vehicle": Vehicle.of_peer(peer, get_tree()) != null, "exclude": [player.get_rid()],
-			"now": Time.get_ticks_msec() / 1000.0,
+			"now": GameClock.msec() / 1000.0,
 		})
 	var events: PackedStringArray = recording.add_sample(found)
-	var now_msec: int = Time.get_ticks_msec()
+	var now_msec: int = GameClock.msec()
 	if recording.captures < MAX_CAPTURES and now_msec - recording.last_stills_msec >= STILL_GAP_MSEC:
 		if events.has("action"):
 			_ask_still(recording, 2)
@@ -848,7 +848,7 @@ func _sample(peer: int) -> void:
 
 func _ask_still(recording: TapeRecording, slot: int) -> void:
 	recording.captures += 1
-	recording.last_stills_msec = Time.get_ticks_msec()
+	recording.last_stills_msec = GameClock.msec()
 	if recording.peer == multiplayer.get_unique_id() or multiplayer.get_peers().has(recording.peer):
 		_capture_still.rpc_id(recording.peer, slot, recording.is_phone())
 

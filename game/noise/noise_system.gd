@@ -62,4 +62,4 @@ func _show_sphere(at: Vector3, radius: float) -> void:
 	sphere.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sphere)
 	sphere.global_position = at
-	get_tree().create_timer(DEBUG_SECONDS).timeout.connect(sphere.queue_free)
+	get_tree().create_timer(DEBUG_SECONDS, false).timeout.connect(sphere.queue_free)

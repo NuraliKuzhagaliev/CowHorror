@@ -134,7 +134,7 @@ static func _beside(player: Player, host: Player, away: float) -> Vector3:
 
 ## Several of these may wait for the same player (the level and its story): the last time is kept with the player.
 static func _hint(player: Player) -> void:
-	var now: int = Time.get_ticks_msec()
+	var now: int = GameClock.msec()
 	if player.has_meta(HINTED_META) and now - int(player.get_meta(HINTED_META)) < int(HINT_SECONDS * 1000.0):
 		return
 	player.set_meta(HINTED_META, now)

@@ -492,7 +492,7 @@ func _start_transform() -> void:
 	if ap != null:
 		ap.animation_finished.connect(_on_transform_done, CONNECT_ONE_SHOT)
 	# A safety net: the clip ends by itself, but a freed player or a paused tree must not leave her frozen.
-	get_tree().create_timer(ZorkaClips.TRANSFORM_SECONDS + 0.5).timeout.connect(_finish_transform)
+	get_tree().create_timer(ZorkaClips.TRANSFORM_SECONDS + 0.5, false).timeout.connect(_finish_transform)
 
 
 func _on_transform_done(_clip: StringName) -> void:

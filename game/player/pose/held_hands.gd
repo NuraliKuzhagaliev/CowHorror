@@ -423,7 +423,7 @@ func _torch_frame(eyes: Transform3D, side: int) -> Transform3D:
 	frame = HandPath.on_the_way(frame, eyes, torch_grip.aims, side, torch_amount, is_own)
 	if shake <= 0.0:
 		return frame
-	var time: float = Time.get_ticks_msec() * 0.001
+	var time: float = GameClock.msec() * 0.001
 	var swing: float = sin(time * 27.0) * shake
 	var turn: Basis = Basis.from_euler(Vector3(0.16 * swing, 0.10 * sin(time * 23.0) * shake, 0.22 * swing))
 	var move: Vector3 = Vector3(0.012 * sin(time * 25.0) * shake, 0.026 * swing, 0.018 * sin(time * 31.0) * shake)

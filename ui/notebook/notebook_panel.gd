@@ -21,7 +21,7 @@ var _open_entry: Dictionary = {}
 
 
 static func blocks_interaction() -> bool:
-	return _reading or Time.get_ticks_msec() - _closed_at < CLOSE_GRACE_MSEC or PaperReader.blocks_interaction()
+	return _reading or GameClock.msec() - _closed_at < CLOSE_GRACE_MSEC or PaperReader.blocks_interaction()
 
 
 ## The page being read closes (the reader was taken away from it).
@@ -56,7 +56,7 @@ func _input(event: InputEvent) -> void:
 	if _reader.visible and (event.is_action_pressed(&"interact") or event.is_action_pressed(&"pause")):
 		_reader.hide()
 		_reading = false
-		_closed_at = Time.get_ticks_msec()
+		_closed_at = GameClock.msec()
 		get_viewport().set_input_as_handled()
 
 

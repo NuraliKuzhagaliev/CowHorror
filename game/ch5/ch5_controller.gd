@@ -239,7 +239,7 @@ func _set_stage(next: Ch5Rules.Stage) -> void:
 
 
 func _set_objective_later() -> void:
-	await get_tree().create_timer(0.8).timeout
+	await get_tree().create_timer(0.8, false).timeout
 	if Notebook.current != null and OBJECTIVES.has(stage):
 		Notebook.current.set_objective(String(OBJECTIVES[stage]))
 

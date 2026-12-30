@@ -68,6 +68,8 @@ UI_MAIN_MENU,Main menu,В главное меню
 MSG_LEVEL_FAILED,The level could not be loaded.,Не удалось загрузить уровень.
 UI_RETURN_TO_CHECKPOINT,Return to a checkpoint,Вернуться к контрольной точке
 UI_STUCK,I am stuck,Я застрял
+UI_GAME_STOPPED,Paused,Пауза
+UI_GAME_GOES_ON,You are not alone here. The game goes on.,Вы здесь не одни: игра не останавливается.
 UI_CHECKPOINTS,Checkpoints,Контрольные точки
 UI_CP_HOST_DECIDES,Only the host can take the team back to a checkpoint.,"Вернуть команду к контрольной точке может только тот, кто создал игру."
 UI_CP_ALL_GO,Everybody goes back together.,Возвращаются все вместе.

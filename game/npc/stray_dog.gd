@@ -613,13 +613,13 @@ func _animate(delta: float) -> void:
 	var eating: bool = state == State.EATING and _speed < 0.1
 	if _parts.has(&"Head"):
 		# Positive turns the nose down: into the food while it eats, a small nod with each step.
-		_parts[&"Head"].rotation.x = 0.6 + sin(Time.get_ticks_msec() / 180.0) * 0.1 if eating else absf(swing) * 0.15
+		_parts[&"Head"].rotation.x = 0.6 + sin(GameClock.msec() / 180.0) * 0.1 if eating else absf(swing) * 0.15
 	var is_glad: bool = _petted_for > 0.0
 	if is_glad and _parts.has(&"Head"):
 		# Into the hand, and up at them.
-		_parts[&"Head"].rotation.x = -0.35 + sin(Time.get_ticks_msec() / 160.0) * 0.12
+		_parts[&"Head"].rotation.x = -0.35 + sin(GameClock.msec() / 160.0) * 0.12
 	if _parts.has(&"Tail"):
-		_parts[&"Tail"].rotation.z = sin(Time.get_ticks_msec() / (55.0 if is_glad else 90.0)) * (0.7 if is_glad else (0.5 if eating or _speed > 0.5 else 0.25))
+		_parts[&"Tail"].rotation.z = sin(GameClock.msec() / (55.0 if is_glad else 90.0)) * (0.7 if is_glad else (0.5 if eating or _speed > 0.5 else 0.25))
 	if _sitting:
 		_turn(&"LegBL", 1.1)
 		_turn(&"LegBR", 1.1)

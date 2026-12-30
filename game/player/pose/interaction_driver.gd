@@ -711,7 +711,7 @@ func _shape_gesture(ctx: InteractionContext, out: PoseTargets) -> void:
 			_plan_handle(to_model, gesture, PosePlanner.work_weight(_gesture_time, WORK_SECONDS))
 		Gesture.WORK:
 			_come_closer(to_model * _gesture_point, PosePlanner.work_weight(_gesture_time, WORK_SECONDS), gesture)
-			PosePlanner.work(rig, to_model * _gesture_point, _gesture_time, WORK_SECONDS, Time.get_ticks_msec() * 0.001, gesture, _gesture_side)
+			PosePlanner.work(rig, to_model * _gesture_point, _gesture_time, WORK_SECONDS, GameClock.msec() * 0.001, gesture, _gesture_side)
 		Gesture.HANDLE:
 			if not is_instance_valid(_gesture_handle) or not _gesture_handle.is_inside_tree():
 				gesture_kind = Gesture.NONE

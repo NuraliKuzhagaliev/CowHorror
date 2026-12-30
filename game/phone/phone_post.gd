@@ -46,7 +46,7 @@ static func clean(words: String) -> String:
 func _ask(character: int, words: String) -> void:
 	if not multiplayer.is_server() or _player.is_dead or not PocketLight.finds_network(_player):
 		return
-	var now: int = Time.get_ticks_msec()
+	var now: int = GameClock.msec()
 	var plain: String = clean(words)
 	if plain == "" or now - _last_msec < EVERY_MSEC:
 		return

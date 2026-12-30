@@ -111,7 +111,7 @@ func is_open() -> bool:
 
 ## The E key belongs to the inspection, or did a moment ago.
 func blocks_interaction() -> bool:
-	return is_open() or Time.get_ticks_msec() - _closed_at < CLOSE_GRACE_MSEC
+	return is_open() or GameClock.msec() - _closed_at < CLOSE_GRACE_MSEC
 
 
 ## The thing in the hand is shown before the eyes instead.
@@ -211,7 +211,7 @@ func close() -> void:
 	_light.visible = false
 	is_reading = false
 	text_key = ""
-	_closed_at = Time.get_ticks_msec()
+	_closed_at = GameClock.msec()
 	changed.emit()
 
 

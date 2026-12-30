@@ -9,7 +9,7 @@ static var _last: String = ""
 
 ## The story of this place comes to `part` now.
 static func note(place: String, part: String, tree: SceneTree) -> void:
-	var now: float = Time.get_ticks_msec() / 1000.0
+	var now: float = GameClock.msec() / 1000.0
 	var players: int = tree.get_nodes_in_group(&"players").size() if tree != null else 0
 	print(line(place, part, now - _since if _last != "" else 0.0, _last, players))
 	_since = now

@@ -835,7 +835,7 @@ func _keep_the_tape(team: Array[Player]) -> bool:
 
 ## Host: a line right after another one. The subtitle shows one at a time, so it waits until the first has been read.
 func _say_next(speaker: String, key: String, colour: Color) -> void:
-	get_tree().create_timer(READ_SECONDS).timeout.connect(narrator.say.bind(speaker, key, colour))
+	get_tree().create_timer(READ_SECONDS, false).timeout.connect(narrator.say.bind(speaker, key, colour))
 
 
 func _nag(delta: float) -> void:
@@ -979,7 +979,7 @@ func _tell_busy(delta: float) -> void:
 		for player: Player in Graybox.players(get_tree()):
 			if is_in_toilet(player.global_position):
 				TeamPatience.bring(player, RiversideKit.to_world(WAY_IN[AT_DOOR_INDEX - 2]), player.global_rotation.y)
-	var now: float = Time.get_ticks_msec() / 1000.0
+	var now: float = GameClock.msec() / 1000.0
 	if now - _busy_clock > 8.0:
 		_busy_clock = now
 		narrator.say(SPEAKER, "FR_BUSY")

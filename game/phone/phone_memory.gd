@@ -62,13 +62,13 @@ static func clear() -> void:
 
 
 static func time_now() -> float:
-	return _set_to + float(Time.get_ticks_msec() - _set_at) / 60000.0
+	return _set_to + float(GameClock.msec() - _set_at) / 60000.0
 
 
 ## Every peer: a place of the story begins, at this time of the day.
 static func it_is(time: float) -> void:
 	_set_to = time
-	_set_at = Time.get_ticks_msec()
+	_set_at = GameClock.msec()
 
 
 ## Every peer: it is at least so late by now.

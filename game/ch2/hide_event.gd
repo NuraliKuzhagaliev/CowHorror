@@ -318,7 +318,7 @@ func _apply_bags(present: bool) -> void:
 func _apply_flicker() -> void:
 	_set_lamps(true)
 	for delay: float in [0.12, 0.3, 0.45]:
-		get_tree().create_timer(delay).timeout.connect(_toggle_lamps)
+		get_tree().create_timer(delay, false).timeout.connect(_toggle_lamps)
 
 
 func _toggle_lamps() -> void:

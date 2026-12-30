@@ -644,7 +644,7 @@ func _apply_shove(peer: int, shove: Vector3) -> void:
 		if camera != null and camera.has_method(&"add_trauma"):
 			camera.call(&"add_trauma", SHOVE_TRAUMA)
 		player.input_locked = true
-		get_tree().create_timer(SHOVE_LOCK_SECONDS).timeout.connect(_unlock_after_shove.bind(player))
+		get_tree().create_timer(SHOVE_LOCK_SECONDS, false).timeout.connect(_unlock_after_shove.bind(player))
 
 
 func _unlock_after_shove(player: Player) -> void:
@@ -1827,13 +1827,13 @@ func snap_to(at: Vector3, yaw: float) -> void:
 	global_position = at
 	rotation.y = yaw
 	_target_pose = global_transform
-	_poses_from = Time.get_ticks_msec() + STALE_POSE_MSEC
+	_poses_from = GameClock.msec() + STALE_POSE_MSEC
 	reset_physics_interpolation()
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _apply_pose(where: Transform3D, new_state: int, bell: bool) -> void:
-	if Time.get_ticks_msec() >= _poses_from:
+	if GameClock.msec() >= _poses_from:
 		_target_pose = where
 		_buffer_pose(where)
 	state = new_state as State

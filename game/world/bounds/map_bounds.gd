@@ -426,10 +426,10 @@ func _request_unstuck() -> void:
 			continue
 		if not may_be_freed(player):
 			player.show_message(MSG_UNSTUCK_NOT_NOW)
-		elif Time.get_ticks_msec() < int(_unstuck_again.get(peer, 0)):
+		elif GameClock.msec() < int(_unstuck_again.get(peer, 0)):
 			player.show_message(MSG_UNSTUCK_WAIT)
 		else:
-			_unstuck_again[peer] = Time.get_ticks_msec() + int(UNSTUCK_EVERY * 1000.0)
+			_unstuck_again[peer] = GameClock.msec() + int(UNSTUCK_EVERY * 1000.0)
 			var ride: Vehicle = Vehicle.of_peer(peer, get_tree())
 			if ride != null:
 				ride.release_rider(peer)

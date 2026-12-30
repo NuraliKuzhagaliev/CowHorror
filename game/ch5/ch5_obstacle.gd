@@ -59,7 +59,7 @@ func _on_body_entered(body: Node3D) -> void:
 	if vehicle == null or _used or vehicle.is_wrecked:
 		return
 	_used = true
-	get_tree().create_timer(3.0).timeout.connect(func() -> void: _used = false)
+	get_tree().create_timer(3.0, false).timeout.connect(func() -> void: _used = false)
 	_show_effect(vehicle)
 	if vehicle.is_multiplayer_authority():
 		_slow(vehicle)

@@ -22,7 +22,7 @@ func _on_interacted(player: Player) -> void:
 	if is_active:
 		return
 	_apply_boost.rpc(true, player.get_multiplayer_authority())
-	_timer = get_tree().create_timer(ACTIVE_SECONDS)
+	_timer = get_tree().create_timer(ACTIVE_SECONDS, false)
 	_timer.timeout.connect(func() -> void: _apply_boost.rpc(false, 0))
 
 

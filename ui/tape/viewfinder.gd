@@ -93,7 +93,7 @@ func _update_preview(log: TapeLog, step: float) -> void:
 		"hfov": ClipScorer.hfov(ClipScorer.PHONE_HFOV if phone else ClipScorer.CAMCORDER_HFOV, zoom), "zoom": zoom,
 		"night": log.camera.night_shot and not phone, "phone": phone, "omega": _omega,
 		"walking": Vector2(player.velocity.x, player.velocity.z).length() > 0.8, "vehicle": player.vehicle != null,
-		"exclude": [player.get_rid()], "now": Time.get_ticks_msec() / 1000.0,
+		"exclude": [player.get_rid()], "now": GameClock.msec() / 1000.0,
 	})
 	_locked = false
 	_dark = false
@@ -129,7 +129,7 @@ func _draw_view() -> void:
 	_draw_zoom(log, frame, margin, size, ink)
 	if not on_phone:
 		_draw_night(log, frame, margin, size)
-	if _dark and int(Time.get_ticks_msec() / 400) % 2 == 0:
+	if _dark and int(GameClock.msec() / 400) % 2 == 0:
 		TapeDraw.text(_view, Vector2(frame.get_center().x, frame.position.y + frame.size.y * 0.78), tr("TAPE_UI_LOW_LIGHT"), size, TapeDraw.AMBER, HORIZONTAL_ALIGNMENT_CENTER, 400.0)
 	_draw_focus(frame)
 
@@ -140,7 +140,7 @@ func _draw_night(log: TapeLog, frame: Rect2, margin: float, size: int) -> void:
 	var camera: CamState = log.camera
 	var at: Vector2 = frame.position + Vector2(margin, margin + size * 2.6)
 	var rests: bool = camera.night_rest > 0.0
-	var blinks: bool = int(Time.get_ticks_msec() / 250) % 2 == 0
+	var blinks: bool = int(GameClock.msec() / 250) % 2 == 0
 	var ink: Color = TapeDraw.DIM
 	if rests or (camera.night_shot and camera.night_charge < NIGHT_LOW and blinks):
 		ink = TapeDraw.REC_RED
@@ -172,8 +172,8 @@ func _draw_rec(log: TapeLog, frame: Rect2, margin: float, size: int) -> void:
 	var phone_rec: bool = log.is_phone_recording(multiplayer.get_unique_id())
 	var base: Vector2 = frame.position + Vector2(margin, margin + size)
 	if local or phone_rec:
-		var seconds: float = (Time.get_ticks_msec() - log.rec_started_msec) / 1000.0
-		if int(Time.get_ticks_msec() / 500) % 2 == 0:
+		var seconds: float = (GameClock.msec() - log.rec_started_msec) / 1000.0
+		if int(GameClock.msec() / 500) % 2 == 0:
 			_view.draw_circle(base + Vector2(size * 0.4, -size * 0.35), size * 0.35, TapeDraw.REC_RED)
 		TapeDraw.text(_view, base + Vector2(size * 1.1, 0.0), "%s %s" % [tr("TAPE_UI_REC"), TapeDraw.clock(seconds)], size, TapeDraw.REC_RED)
 	else:
@@ -184,7 +184,7 @@ func _draw_battery(log: TapeLog, frame: Rect2, margin: float, size: int, ink: Co
 	var level: float = log.camera.battery
 	var width: float = size * 2.4
 	var box: Rect2 = Rect2(frame.end.x - margin - width, frame.position.y + margin + size * 0.1, width, size * 0.9)
-	var colour: Color = TapeDraw.REC_RED if level < 0.15 and int(Time.get_ticks_msec() / 400) % 2 == 0 else ink
+	var colour: Color = TapeDraw.REC_RED if level < 0.15 and int(GameClock.msec() / 400) % 2 == 0 else ink
 	_view.draw_rect(box, colour, false, 2.0)
 	_view.draw_rect(Rect2(box.end.x, box.position.y + box.size.y * 0.3, size * 0.15, box.size.y * 0.4), colour, true)
 	_view.draw_rect(box.grow(-3.0).intersection(Rect2(box.position + Vector2(3, 3), Vector2((box.size.x - 6.0) * level, box.size.y - 6.0))), colour, true)

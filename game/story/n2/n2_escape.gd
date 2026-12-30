@@ -128,7 +128,7 @@ func _appear() -> void:
 	cow.mark_action(N2Rules.KILL_ACTION_SECONDS)
 	cow_appeared.emit()
 	# The planks give way as she starts her charge.
-	get_tree().create_timer(Zorka.SCRIPT_WINDUP_SECONDS).timeout.connect(_on_charge_started)
+	get_tree().create_timer(Zorka.SCRIPT_WINDUP_SECONDS, false).timeout.connect(_on_charge_started)
 
 
 func _on_charge_started() -> void:

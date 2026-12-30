@@ -1155,7 +1155,7 @@ func _on_chase_caught(player: Player) -> void:
 		cow.catch_player(player)
 	else:
 		deaths.kill(player.get_multiplayer_authority())
-	await get_tree().create_timer(CHASE_AFTER_KILL).timeout
+	await get_tree().create_timer(CHASE_AFTER_KILL, false).timeout
 	if is_inside_tree() and not _restarting and phase != Phase.DONE:
 		# The others ride on: so does she.
 		if field.is_on:
@@ -1180,7 +1180,7 @@ func _on_peer_gone(_peer_id: int) -> void:
 	if not multiplayer.is_server() or not phase in [Phase.WALK, Phase.FIELD]:
 		return
 	# What they carried is on the road a moment later.
-	await get_tree().create_timer(0.3).timeout
+	await get_tree().create_timer(0.3, false).timeout
 	if not is_inside_tree() or not is_instance_valid(clues.item):
 		return
 	for player: Player in living(Graybox.players(get_tree())):
@@ -1225,7 +1225,7 @@ func _caught(player: Player) -> void:
 func _give_up_on_the_kill() -> void:
 	_kills += 1
 	var mine: int = _kills
-	await get_tree().create_timer(KILL_LIMIT).timeout
+	await get_tree().create_timer(KILL_LIMIT, false).timeout
 	if is_inside_tree() and _restarting and mine == _kills:
 		_start_over(0, "")
 
@@ -1241,7 +1241,7 @@ func _start_over(victim_peer: int, _kill_id: String) -> void:
 		deaths.fall(victim_peer)
 	if _level.has_method(&"card"):
 		_level.card.rpc(_card_of_the_death(), false)
-	await get_tree().create_timer(RETRY_AFTER).timeout
+	await get_tree().create_timer(RETRY_AFTER, false).timeout
 	if not is_inside_tree() or (deaths != null and deaths.is_going_back()):
 		_restarting = false
 		return

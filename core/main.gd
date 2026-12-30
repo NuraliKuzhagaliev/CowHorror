@@ -67,7 +67,14 @@ func _click_when_pressed(node: Node) -> void:
 	if button == null or button.has_meta(&"clicks"):
 		return
 	button.set_meta(&"clicks", true)
-	button.pressed.connect(Sfx.play_flat.bind(self, "click", -6.0))
+	button.pressed.connect(_click)
+
+
+## The click of the menu is heard in a stopped game too.
+func _click() -> void:
+	var heard: AudioStreamPlayer = Sfx.play_flat(self, "click", -6.0)
+	if heard != null:
+		heard.process_mode = Node.PROCESS_MODE_ALWAYS
 
 
 func _ready() -> void:
@@ -285,6 +292,7 @@ func _on_invite_accepted(lobby_id: int) -> void:
 		return
 	var question: ConfirmationDialog = ConfirmationDialog.new()
 	question.dialog_text = "UI_LEAVE_FOR_INVITE"
+	question.process_mode = Node.PROCESS_MODE_ALWAYS
 	question.confirmed.connect(_join_steam.bind(lobby_id))
 	question.visibility_changed.connect(
 		func() -> void:
@@ -744,7 +752,7 @@ func _enter_saved_game(save: Dictionary) -> void:
 
 
 func _restore_when_bodies_are_there(save: Dictionary) -> void:
-	await get_tree().create_timer(0.6).timeout
+	await get_tree().create_timer(0.6, false).timeout
 	var level: Node = $Screen/SubViewport.get_node_or_null(^"Level")
 	if level != null:
 		_checkpoints.restore(level, save, false)
