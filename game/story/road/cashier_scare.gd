@@ -479,6 +479,7 @@ func _apply_hit(by_hand: bool) -> void:
 	_glimmer.visible = false
 	_cashier.face.glint(0.0)
 	_kit.hide_screen(FACE + BY_HAND + 0.4)
+	_kit.cut_off("breath_behind")
 	if by_hand and is_mine():
 		_kit.hit("hand_on_shoulder", _kit.eye().global_position + _flat(_spot - _kit.eye().global_position) * 0.25)
 	if is_mine():
@@ -643,7 +644,7 @@ func _show_behind() -> void:
 	if _shown == 0 and clock >= BREATH:
 		_shown = 1
 		if is_mine():
-			_kit.hit("breath_behind", _cashier.face.middle(), -4.0, 6.0)
+			_kit.hit("breath_behind", _cashier.face.middle(), 0.0, 6.0)
 	if is_mine() and _has_turned():
 		if multiplayer.is_server():
 			_apply_hit.rpc(false)

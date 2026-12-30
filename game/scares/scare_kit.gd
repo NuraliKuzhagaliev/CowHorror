@@ -8,6 +8,9 @@ extends Node
 ## So far behind a lit face the room turns black, and how black.
 const BLACK_BEHIND: float = 0.75
 const BLACK: float = 0.8
+## What a player of a sound is marked with, and how fast one is cut off (seconds).
+const SOUND: StringName = &"scare_sound"
+const CUT_OFF: float = 0.04
 const NODE_NAME: String = "ScareKit"
 ## The beds are gone so soon, and come back so slowly (seconds).
 const HUSH_DOWN: float = 0.3
@@ -174,13 +177,15 @@ func hit(sound: String, at: Vector3 = Vector3.INF, volume_db: float = 0.0, reach
 			there.volume_db = level + float(layer[1])
 			there.pitch_scale = layer[2]
 			there.unit_size = 5.0
-			there.max_db = 6.0
+			# Right at the ear it is as loud as its row in the table says, and no louder.
+			there.max_db = clampf(there.volume_db, -24.0, 6.0)
 			there.max_distance = reach
 			there.bus = AudioMix.SCARE
 			there.finished.connect(there.queue_free)
+			there.set_meta(SOUND, sound)
 			add_child(there)
 			there.global_position = at
-			there.play()
+			there.play(layer[3])
 		else:
 			var here: AudioStreamPlayer = AudioStreamPlayer.new()
 			here.stream = layer[0]
@@ -188,8 +193,18 @@ func hit(sound: String, at: Vector3 = Vector3.INF, volume_db: float = 0.0, reach
 			here.pitch_scale = layer[2]
 			here.bus = AudioMix.SCARE
 			here.finished.connect(here.queue_free)
+			here.set_meta(SOUND, sound)
 			add_child(here)
-			here.play()
+			here.play(layer[3])
+
+
+## A sound that is still going on stops here (the breath, when he screams).
+func cut_off(sound: String) -> void:
+	for child: Node in get_children():
+		if child.get_meta(SOUND, "") == sound:
+			var tween: Tween = child.create_tween()
+			tween.tween_property(child, ^"volume_db", -60.0, CUT_OFF)
+			tween.tween_callback(child.queue_free)
 
 
 ## After the hit: one's own heart, slower and slower, for so long; then the beds come back.

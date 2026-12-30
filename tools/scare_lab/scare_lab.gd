@@ -4,7 +4,7 @@ extends Node
 ##   godot --path . --resolution 1280x720 --fixed-fps 60 --write-movie OUT/film.avi res://tools/scare_lab/scare_lab.tscn -- s1 out=OUT
 ## Words after the id: `friend` (the victim is somebody else and one looks on), `soft` (the soft setting), `still` (the victim does
 ## not turn round), `wall` (looks into the shop all the time), `quality=0..3`, `pace` (no pictures: the longest frame in real
-## time; run it without --fixed-fps and --write-movie). The film has the sound of the whole mix: tools/scare_lab/loudness.py
+## time; run it without --fixed-fps and --write-movie), `sounds` (names whatever begins to sound). The film has the sound of the whole mix: tools/scare_lab/loudness.py
 ## draws its curve and cuts the frames.
 
 const MAIN: PackedScene = preload("res://core/main.tscn")
@@ -26,6 +26,7 @@ var _longest: float = 0.0
 var _longest_at: float = 0.0
 var _last_usec: int = 0
 var _spikes: PackedStringArray = []
+var _sounding: Dictionary[int, bool] = {}
 
 
 func _ready() -> void:
@@ -80,6 +81,27 @@ func _process(delta: float) -> void:
 		if took > 30.0 and has("pace"):
 			_spikes.append("%.1f ms at %.2f" % [took, clock - (hit_at if is_finite(hit_at) else 0.0)])
 	_last_usec = now
+	if has("sounds") and is_instance_valid(level):
+		_name_the_new_sounds()
+
+
+## What begins to sound, and when: the curve shows that something is loud, this says what it is.
+func _name_the_new_sounds() -> void:
+	var now: Dictionary[int, bool] = {}
+	for kind: String in ["AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D"]:
+		for node: Node in get_tree().root.find_children("*", kind, true, false):
+			if node.get(&"playing") == true:
+				now[node.get_instance_id()] = true
+				if not _sounding.has(node.get_instance_id()):
+					var stream: AudioStream = node.get(&"stream") as AudioStream
+					print("LAB sound %.2f %s %.1f dB %s %s" % [
+						clock, stream.resource_path.get_file() if stream != null else "-", node.get(&"volume_db"), node.get(&"bus"), node.get_path(),
+					])
+	_sounding = now
+	var levels: PackedStringArray = []
+	for bus: int in AudioServer.bus_count:
+		levels.append("%s %.0f" % [AudioServer.get_bus_name(bus), AudioServer.get_bus_peak_volume_left_db(bus, 0)])
+	print("LAB buses %.2f %s" % [clock, ", ".join(levels)])
 
 
 ## From here on the frames count.

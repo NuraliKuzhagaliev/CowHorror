@@ -9,17 +9,19 @@ const TAKES: int = 4
 ## Soft mode: so much quieter (dB).
 const SOFT_DB: float = -9.0
 ## name -> its layers, all started together: [file in FOLDER without its ending, or a sound of the game ("ai:...", "world:..."),
-## dB, pitch].
+## dB, pitch, and how far into the file it begins (seconds; none: from its start)].
+## Measured in a film of the lab (tools/scare_lab/loudness.py): nothing before or after a hit may come near the hit itself.
 const TABLE: Dictionary[String, Array] = {
-	"cashier_scream": [["hit_man", 0.0, 1.0]],
+	"cashier_scream": [["hit_man", 1.5, 1.0]],
 	"fridge_stop_0": [["fridge_stop_1", 0.0, 1.0]],
 	"fridge_stop_1": [["fridge_stop_2", 0.0, 1.0]],
 	"fridge_stop_2": [["fridge_stop_3", 0.0, 1.0]],
 	"fridge_stop_3": [["fridge_stop_4", 0.0, 1.0]],
-	"lights_out": [["main_switch", 0.0, 1.0]],
-	"lights_on": [["ai:lamp_on", -2.0, 0.8]],
+	"lights_out": [["main_switch", -6.0, 1.0]],
+	# Without the two false starts of that lamp.
+	"lights_on": [["ai:lamp_on", -13.0, 0.9, 0.9]],
 	"row_off": [["main_switch", -5.0, 0.86]],
-	"breath_behind": [["breath_ear", 0.0, 1.0]],
+	"breath_behind": [["breath_ear", -5.0, 1.0]],
 	"hand_on_shoulder": [["palm_shoulder", 0.0, 1.0]],
 	"palms_on_glass": [["glass_lean", 0.0, 1.0]],
 	"till_print": [["till_print", -2.0, 1.0]],
@@ -31,7 +33,7 @@ const LOOPS: Dictionary[String, Array] = {
 	"fridge_hum_2": ["fridge_hum_3_loop", 4.0, 1.0],
 	"fridge_hum_3": ["fridge_hum_4_loop", 4.0, 1.0],
 	# What a hush leaves in the ears: no silence is quite empty.
-	"silence": ["silence_pressure_loop", 0.0, 1.0],
+	"silence": ["silence_pressure_loop", -9.0, 1.0],
 }
 const HEART: String = "res://assets/audio/sfx/heart_close.wav"
 
@@ -52,7 +54,7 @@ static func has(sound: String) -> bool:
 	return TABLE.has(sound)
 
 
-## The layers of a sound: [stream, dB, pitch].
+## The layers of a sound: [stream, dB, pitch, seconds into it].
 static func layers(sound: String) -> Array[Array]:
 	var made: Array[Array] = []
 	if not TABLE.has(sound):
@@ -60,7 +62,7 @@ static func layers(sound: String) -> Array[Array]:
 	for layer: Array in TABLE.get(sound, []):
 		var stream: AudioStream = _stream(layer[0])
 		if stream != null:
-			made.append([stream, layer[1], layer[2]])
+			made.append([stream, layer[1], layer[2], layer[3] if layer.size() > 3 else 0.0])
 	return made
 
 
