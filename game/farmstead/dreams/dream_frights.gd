@@ -1,11 +1,12 @@
 class_name DreamFrights
 extends Node3D
-## The two great frights of a dream (DreamFright): each of them once, in the order of chance and of what the sleeper does.
-## Between them it is long enough for one to believe it is over; about every third time it falls silent nothing comes at all.
+## The great fright of a dream (DreamFright). Each dream has two that could come, by chance and by what the sleeper does; when
+## one has struck, the other stays away (more would only make them used to it, docs/SCARES.md) and has its turn when they dream
+## the same dream again. About every third time it falls silent nothing comes at all.
 
 signal struck
 
-## The first one so long after Arman has gone, then so long after each other; and after a silence for nothing.
+## So long after Arman has gone; so long between the parts of one that comes in several; and after a silence for nothing.
 const FIRST_AFTER: float = 7.0
 const REST: Vector2 = Vector2(11.0, 19.0)
 const AFTER_NOTHING: Vector2 = Vector2(5.0, 9.0)
@@ -18,6 +19,9 @@ const REMEMBERS: int = 60
 var is_held: bool = false
 var current: DreamFright
 var trail: PackedVector3Array = PackedVector3Array()
+
+## What struck last in each dream, by theme, as long as the game runs.
+static var _last: Dictionary[StringName, StringName] = {}
 
 var _world: DreamWorld
 var _ears: DreamEars
@@ -35,6 +39,9 @@ static func create(world: DreamWorld, ears: DreamEars, way: DreamWay, characters
 	frights._world = world
 	frights._ears = ears
 	for fright: DreamFright in of(world.scenery.theme):
+		if _kind(fright) == _last.get(world.scenery.theme, &""):
+			fright.free()
+			continue
 		fright.world = world
 		fright.ears = ears
 		fright.way = way
@@ -60,12 +67,20 @@ static func of(theme: StringName) -> Array[DreamFright]:
 	return [DreamFrightFilm.new(), DreamFrightHanging.new()]
 
 
+static func _kind(fright: DreamFright) -> StringName:
+	return (fright.get_script() as Script).get_global_name()
+
+
+static func forget() -> void:
+	_last.clear()
+
+
 ## Nothing small may happen meanwhile.
 func is_busy() -> bool:
 	return current != null
 
 
-## They have not come yet.
+## These could still come.
 func left() -> int:
 	return _waiting.size()
 
@@ -141,7 +156,8 @@ func _end() -> void:
 	_rest = maxf(_rest, randf_range(REST.x, REST.y)) if over.has_struck else maxf(_rest, AFTER_NOTHING.y)
 	# What was broken off before its blow may come another time.
 	if over.has_struck and over.is_done():
-		_waiting.erase(over)
+		_last[_world.scenery.theme] = _kind(over)
+		_waiting.clear()
 
 
 func _on_reached(is_right: bool, _from: Vector3) -> void:

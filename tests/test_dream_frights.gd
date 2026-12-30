@@ -9,6 +9,10 @@ var _dream: Dream
 var _struck: int = 0
 
 
+func before_each() -> void:
+	DreamFrights.forget()
+
+
 func after_each() -> void:
 	Input.action_release(&"move_forward")
 	Engine.time_scale = 1.0
@@ -84,7 +88,7 @@ func _check(kind: String, before: Dictionary, scale: float) -> void:
 	after.erase("tape")
 	assert_eq(after, before, "%s: lamps, camera and air are as before" % kind)
 	assert_almost_eq(_dream.scale_of_it.value, scale, 1.5, "%s costs nothing but the time" % kind)
-	assert_false(_dream.frights._waiting.has(_fright(kind)) if _fright(kind) != null else false, "%s does not come again" % kind)
+	assert_eq(_dream.frights.left(), 0, "%s was the one of this dream" % kind)
 
 
 # ---- each of them -------------------------------------------------------------------------------------------------
@@ -310,6 +314,22 @@ func test_held_back_what_has_not_struck_is_broken_off_and_may_come_later() -> vo
 	assert_eq(_picture(), before, "all as it was")
 	assert_eq(_dream.frights.left(), 2, "it may come another time")
 	assert_eq(_struck, 0)
+
+
+func test_the_next_time_the_same_dream_has_the_other_one() -> void:
+	await _asleep(1)
+	var first: DreamFright = _dream.frights._waiting[0]
+	var kind: StringName = DreamFrights._kind(first)
+	_dream.frights.current = first
+	first.has_struck = false
+	_dream.frights._end()
+	assert_eq(_dream.frights.left(), 2, "broken off: nothing is used up")
+	DreamFrights._last[&"house"] = kind
+	await _asleep(1)
+	assert_eq(_dream.frights.left(), 1)
+	assert_ne(DreamFrights._kind(_dream.frights._waiting[0]), kind)
+	await _asleep(0)
+	assert_eq(_dream.frights.left(), 2, "another dream does not mind")
 
 
 func test_none_comes_into_the_lesson_a_trap_or_the_end() -> void:
