@@ -337,6 +337,7 @@ func _build_body() -> void:
 	_body_shape.position.y = TALL / 2.0
 	add_child(_body_shape)
 	_rig = dress(self)
+	rig().walk_on_ground(self)
 	_upper_shape = CylinderShape3D.new()
 	_upper_shape.radius = CHEST_GIRTH / 2.0
 	var shape: CollisionShape3D = CollisionShape3D.new()
@@ -592,12 +593,12 @@ func _walk_to(goal: Vector3, speed: float, delta: float) -> void:
 	var next: Vector3 = goal
 	if _has_navigation() and not _agent.is_navigation_finished():
 		next = _agent.get_next_path_position()
-	var way: Vector3 = (next - global_position) * Vector3(1.0, 0.0, 1.0)
 	_waits_for_the_map = _has_navigation() and _agent.get_current_navigation_path().is_empty()
 	if _waits_for_the_map:
 		if _clock < _hurry_until:
 			_hurry_until += delta
 		return
+	var way: Vector3 = (next - global_position) * Vector3(1.0, 0.0, 1.0)
 	if way.length() < 0.05:
 		return
 	way = way.normalized()
@@ -623,7 +624,6 @@ func _walk_to(goal: Vector3, speed: float, delta: float) -> void:
 		_step_up(flat.normalized() * STEP_AHEAD)
 
 
-func _step_off_a_corner(delta: float) -> void:
 func _is_stuck(delta: float) -> bool:
 	if _waits_for_the_map:
 		_stuck_timer = 0.0
@@ -632,6 +632,7 @@ func _is_stuck(delta: float) -> bool:
 	return super._is_stuck(delta)
 
 
+func _step_off_a_corner(delta: float) -> void:
 	var got_on: float = Vector2(global_position.x - _held_at.x, global_position.z - _held_at.z).length() if _held_at.is_finite() else INF
 	_held_at = global_position
 	var wanted: float = Vector2(velocity.x, velocity.z).length() * delta
