@@ -34,6 +34,7 @@ const DAMPING: float = 9.5
 const TRAVEL: float = 0.11
 const PROBE_UP: float = 0.6
 const PROBE_DOWN: float = 0.6
+const FEELS_STANDING: int = 10
 ## Wheels drop into a hole and climb out of it no faster than this (metres a second).
 const WHEEL_SPEED: float = 2.5
 ## Leaning back when it pulls away, down on its nose when it brakes, outwards in a bend (radians per m/s²).
@@ -85,6 +86,9 @@ var _pedals: Array[Node3D] = []
 var _parts: Dictionary[StringName, Node3D] = {}
 var _part_rest: Dictionary[StringName, Transform3D] = {}
 var _ground: Array[float] = [0.0, 0.0, 0.0, 0.0]
+## How high the ground was under each wheel when it was felt for last, and how many ticks ago that was.
+var _under: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _felt_ago: int = FEELS_STANDING
 var _corner: float = 0.0
 var _roll_angle: float = 0.0
 ## Height, pitch (nose up positive) and roll (left side up positive) of the sprung body, and their speeds.
@@ -314,7 +318,14 @@ func _corner_wanted() -> float:
 	return lerpf(0.0 if has_wheel else SAG, JACKED, jack_share)
 
 
+## A truck that stands feels for it only now and then.
 func _feel_the_ground(delta: float, exclude: Array[RID]) -> void:
+	_felt_ago += 1
+	if _last_speed == 0.0 and _felt_ago < FEELS_STANDING:
+		for index: int in _ground.size():
+			_ground[index] = move_toward(_ground[index], _under[index], WHEEL_SPEED * delta)
+		return
+	_felt_ago = 0
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	for index: int in HUBS.size():
 		var hub: Vector3 = global_transform * Vector3(HUBS[index].x, 0.0, HUBS[index].z)
@@ -324,6 +335,7 @@ func _feel_the_ground(delta: float, exclude: Array[RID]) -> void:
 		var height: float = 0.0
 		if not hit.is_empty() and (hit["normal"] as Vector3).y > 0.5:
 			height = (hit["position"] as Vector3).y - hub.y
+		_under[index] = height
 		_ground[index] = move_toward(_ground[index], height, WHEEL_SPEED * delta)
 
 

@@ -31,14 +31,23 @@ const CARRIED_ON: Array[StringName] = [
 	FLASHLIGHT_ARMY, KURT,
 ]
 
+## What has been asked for once stays: nobody else may hold it, and then every question would read the file again (the hands
+## ask in every frame).
+static var _known: Dictionary[StringName, ItemData] = {}
+
 
 ## The data of an id, or null when there is no such item (an id from a save or the network is never trusted).
 static func data(id: StringName) -> ItemData:
 	var real: StringName = ALIASES.get(id, id)
+	if _known.has(real):
+		return _known[real]
 	if not String(real).is_valid_ascii_identifier():
 		return null
 	var path: String = DIR + String(real) + ".tres"
-	return load(path) as ItemData if ResourceLoader.exists(path) else null
+	var found: ItemData = load(path) as ItemData if ResourceLoader.exists(path) else null
+	if found != null:
+		_known[real] = found
+	return found
 
 
 ## The id of an item's data (&"" for data that is no file of ours).

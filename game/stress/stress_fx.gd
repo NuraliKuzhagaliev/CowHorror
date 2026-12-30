@@ -266,7 +266,9 @@ func _update_bar(on: bool, throb: float, shielded: bool) -> void:
 	_frame.color = SHIELD_COLOUR if shielded else FRAME_COLOUR
 	_frame.size = BAR_SIZE + (Vector2(4.0, 4.0) if shielded else Vector2(2.0, 2.0))
 	_frame.position = Vector2(-2.0, -2.0) if shielded else Vector2(-1.0, -1.0)
-	_label.add_theme_color_override(&"font_color", SHIELD_COLOUR if shielded else CAPTION_COLOUR)
+	var caption: Color = SHIELD_COLOUR if shielded else CAPTION_COLOUR
+	if _label.get_theme_color(&"font_color") != caption:
+		_label.add_theme_color_override(&"font_color", caption)
 	var colour: Color = bar_colour(shown)
 	# At panic the bar beats with the heart.
 	colour = colour.lightened(throb * panic_of(shown) * 0.35)

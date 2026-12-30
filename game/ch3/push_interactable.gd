@@ -16,6 +16,11 @@ func _init() -> void:
 	kind = Kind.HOLD
 
 
+## It counts its own pushers in every tick.
+func _ready() -> void:
+	set_physics_process(true)
+
+
 func set_holding(player: Player, is_holding: bool) -> void:
 	var peer_id: int = player.get_multiplayer_authority()
 	if is_holding and not is_done:

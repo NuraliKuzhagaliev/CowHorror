@@ -20,6 +20,8 @@ const VOID_Y: float = -50.0
 ## A head-on hit on the invisible map wall throws the vehicle back with this share of its speed.
 const BOUNDS_BOUNCE: float = 0.2
 const SEND_EVERY_TICKS: int = 2
+## One that nobody drives and that stands is moved only every so many ticks.
+const REST_TICKS: int = 8
 const SMOOTHING: float = 12.0
 const EXIT_DISTANCE: float = 1.7
 const NOISE_EVERY: float = 0.5
@@ -522,7 +524,8 @@ func _physics_process(delta: float) -> void:
 		_update_engine_sound()
 		return
 	if is_multiplayer_authority():
-		_simulate(delta)
+		if not is_at_rest() or _ticks % REST_TICKS == 0:
+			_simulate(delta)
 		if _ticks % SEND_EVERY_TICKS == 0:
 			_apply_pose.rpc(global_transform, speed, controls, seat_revision)
 	else:
@@ -542,6 +545,11 @@ func _physics_process(delta: float) -> void:
 		_tick_host(delta)
 		_make_engine_noise(delta)
 		_ram_monsters(delta)
+
+
+## Nobody drives it and it stands on the ground: a parked bike is looked at only now and then.
+func is_at_rest() -> bool:
+	return driver() == 0 and speed == 0.0 and is_zero_approx(controls.x) and is_on_floor()
 
 
 ## Where this seat's feet are in the world.
