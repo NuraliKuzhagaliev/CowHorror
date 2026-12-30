@@ -4,7 +4,8 @@ extends Node
 ##   godot --path . --resolution 1280x720 res://tools/scares/model_stage.tscn -- SHOTS.json OUT_FOLDER [only,these]
 ## A shot: name, model (res:// or a file), eye, look, fov, lamp {at, look, energy, colour, angle}, fill (the light of the
 ## night), turn (degrees), shapes {mouth_open: 1}, clip, at (seconds) or strip (so many pictures over the clip), hide [meshes],
-## show [meshes], walk (metres the body covers in the clip), wall (a wall so far behind it).
+## show [meshes], walk (metres the body covers in the clip), wall (a wall so far behind it),
+## coat (the farmer wears it).
 
 const POST: Shader = preload("res://assets/shaders/psx_post.gdshader")
 const PICTURE: Vector2i = Vector2i(640, 360)
@@ -14,6 +15,7 @@ var _camera: Camera3D
 var _lamp: SpotLight3D
 var _air: Environment
 var _wall: MeshInstance3D
+var _coat: MeshInstance3D
 var _loaded: Dictionary[String, Node3D] = {}
 
 
@@ -95,6 +97,8 @@ func _model(path: String) -> Node3D:
 		reader.append_from_file(path, state)
 		made = reader.generate_scene(state) as Node3D
 	_world.add_child(made)
+	if path.ends_with("char_farmer.glb"):
+		_coat = ScareFace.dress(made)
 	for node: Node in made.find_children("*", "MeshInstance3D", true, false):
 		var mesh: MeshInstance3D = node as MeshInstance3D
 		for surface: int in mesh.mesh.get_surface_count():
@@ -132,6 +136,8 @@ func _take(shot: Dictionary, path: String) -> void:
 		mesh.visible = not hidden.has(String(mesh.name))
 		for index: int in mesh.get_blend_shape_count():
 			mesh.set_blend_shape_value(index, float(shapes.get(String((mesh.mesh as ArrayMesh).get_blend_shape_name(index)), 0.0)))
+	if _coat != null:
+		_coat.visible = shot.has("coat")
 	var players: Array[Node] = model.find_children("*", "AnimationPlayer", true, false)
 	var player: AnimationPlayer = players[0] as AnimationPlayer if not players.is_empty() else null
 	var count: int = int(shot.get("strip", 1))

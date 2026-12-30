@@ -1,11 +1,13 @@
 """The cashier who screams: python tools/scares/build_cashier.py [OUT.glb]
 
 Everything of assets/models/characters/cashier/char_cashier.glb stays as it is (body, clips, his own head `cashier_head`; only
-the end of the body's neck, which both heads hide, is cut off); beside it come `cashier_scream_head` (the same man with a jaw, blend shapes `mouth_open` and `eyes_wide`) and
-`cashier_scream_eyes`. One of the two heads is shown at a time: `ScareFace` sees to it."""
+the end of the body's neck is now a mesh of its own, `cashier_neck`); beside it come `cashier_scream_head` (the same man with a
+jaw, blend shapes `mouth_open`, `eyes_wide`, `eyes_shut`) and `cashier_scream_eyes`. One of the two heads is shown at a time: `ScareFace` sees to it. Two clips are new: `cashier_lunge` (0.6 s,
+the scream) and `cashier_at_glass` (a loop: his brow and both palms against a pane 0.22 m before him)."""
 
 from __future__ import annotations
 
+import math
 import os
 import sys
 
@@ -13,8 +15,11 @@ import numpy as np
 
 import facekit as fk
 import glbkit as gk
+from asel_clips import ease, snap, way_of
+from posekit import SIDES, Pose, Rig, add_clip
 
 CHIN = 1.501
+PANE = 0.22
 SIZE = 256
 SKIN, EYE, BAG, TEETH, EAR = (0, 0, 200, 208), (208, 0, 44, 44), (208, 48, 44, 44), (204, 100, 50, 32), (208, 140, 40, 44)
 
@@ -106,11 +111,69 @@ def paint(face: fk.Face, skin: gk.Mesh, others: list[gk.Mesh]) -> np.ndarray:
 
 
 def cut_neck(glb) -> None:
-    """His body has the upper end of a neck of its own: it would stand in the open mouth. The head brings one."""
+    """The upper end of his body's neck would stand in the open mouth: it becomes a mesh of its own, `cashier_neck`, shown with
+    his calm head only. The screaming head brings its neck."""
+    j = glb.json
     part = glb.json["meshes"][0]["primitives"][0]
     at, order = glb.accessors[part["attributes"]["POSITION"]], glb.accessors[part["indices"]].reshape(-1, 3)
     inside = (at[:, 1] > 1.44) & (np.abs(at[:, 0]) < 0.062) & (np.abs(at[:, 2]) < 0.07)
     part["indices"] = glb.add(order[~inside[order].all(1)].reshape(-1, 1), "SCALAR")
+    neck = {**part, "attributes": dict(part["attributes"]), "indices": glb.add(order[inside[order].all(1)].reshape(-1, 1), "SCALAR")}
+    j["meshes"].append({"name": "cashier_neck", "primitives": [neck]})
+    j["nodes"].append({"name": "cashier_neck", "mesh": len(j["meshes"]) - 1, "skin": 0})
+    j["nodes"][j["scenes"][0]["nodes"][0]]["children"].append(len(j["nodes"]) - 1)
+
+
+def standing(rig: Rig, forward: float, pitch: float) -> Pose:
+    p = Pose(rig)
+    p.body((0, 0.915, forward), pitch)
+    for side in SIDES:
+        k = way_of(side)
+        p.leg(side, (k * 0.13, 0.03, 0.10 + 0.05 * k), (k * 0.1, 0, 1), 24, 8)
+    return p
+
+
+def lunge(rig: Rig):
+    """At the one who has turned round: the head first, the hands a moment later, all of him shaking."""
+    def at(t: float) -> Pose:
+        s, late = snap(0.0, 0.1, t, 0.25), snap(0.03, 0.16, t, 0.1)
+        shake = ease(0.05, 0.1, t) * (1 - ease(0.52, 0.6, t))
+        p = standing(rig, 0.07 * s, 9 * s)
+        p.bend("spine", 9 * s)
+        p.bend("chest", 6 * s)
+        for side in SIDES:
+            k = way_of(side)
+            start, to = np.array([k * 0.27, 0.86, 0.12]), np.array([k * 0.31, 1.27 - 0.05 * k, 0.36])
+            wrist = start + (to - start) * late + np.array([0.008, 0.006, 0.0]) * shake * math.sin(t * 83 + k)
+            p.arm(side, wrist, (k * 1.0, -0.7, -0.4), (-0.15 * k * late, 1.35 * late - 1.0, 0.3 + 0.6 * late), (-k * (1 - 0.55 * late), -0.35 * late, 0.35 * late))
+            bend_by = 18 + 14 * late
+            p.fingers(side, (bend_by * 0.5, bend_by * 1.5, bend_by * 1.2), (0, 16, 26), 10 * late)
+        p.face(-3 * s + 3.0 * shake * math.sin(t * 88), 3.2 * shake * math.sin(t * 71), -9 * s + 4.5 * shake * math.sin(t * 79 + 1), 0.6)
+        return p
+    return at
+
+
+def at_glass(rig: Rig):
+    """Quite still, too near: only the breath moves him, and one finger."""
+    def at(t: float) -> Pose:
+        breath = math.sin(2 * math.pi * t / 4.0)
+        p = standing(rig, 0.05, 3)
+        p.bend("spine", 2 + 0.7 * breath)
+        p.bend("chest", 2 - 0.7 * breath)
+        p.face(5, 0, 0, 0.5)
+        # The brow stays on the pane while he breathes.
+        brow = p.at("head") + p.place("head")[0] @ (0.0, 0.118, 0.098)
+        p.hips = p.hips + (0, 0, PANE - 0.004 - brow[2])
+        p._known.clear()
+        for side in SIDES:
+            p.leg(side, (way_of(side) * 0.13, 0.03, 0.10 + 0.05 * way_of(side)), (way_of(side) * 0.1, 0, 1), 24, 8)
+        for side in SIDES:
+            k = way_of(side)
+            p.arm(side, (k * 0.275, 1.46 + 0.03 * k, 0.198), (k * 0.8, -1.0, -0.2), (0.10 * k, 1.0, 0.02), (0, 0, 1))
+            tap = 9 * max(0.0, math.sin(2 * math.pi * t / 4.0 * 2)) ** 6 if side == "R" else 0.0
+            p.fingers(side, {"index": (-tap, 0, 0), "middle": (0, 0, 0), "ring": (0, 1, 0), "little": (1, 2, 0)}, (-8, 0, 2), 9)
+        return p
+    return at
 
 
 def main() -> None:
@@ -129,6 +192,9 @@ def main() -> None:
     place = lambda p: (p[0] / 100, CHIN + p[1] / 100, p[2] / 100)
     count = gk.add_mesh(glb, "cashier_scream_head", skin.moved(place), gk.add_material(glb, "mat_cashier_scream", picture))
     count += gk.add_mesh(glb, "cashier_scream_eyes", eyes.moved(place), gk.add_material(glb, "mat_cashier_scream_eyes", picture, 0.16))
+    rig = Rig(glb)
+    add_clip(rig, "cashier_lunge", 0.6, lunge(rig), False)
+    add_clip(rig, "cashier_at_glass", 4.0, at_glass(rig), True, 15)
     glb.write(out)
     print(out, "the screaming head:", count, "triangles, picture", len(picture), "bytes")
 

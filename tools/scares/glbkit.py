@@ -6,7 +6,9 @@ face to +Z, as in the glb files of all people of the game."""
 from __future__ import annotations
 
 import io
+import json
 import os
+import struct
 import sys
 
 import numpy as np
@@ -77,6 +79,15 @@ def _flat(points: np.ndarray, faces: np.ndarray) -> tuple[np.ndarray, np.ndarray
     return corners.reshape(-1, 3).astype(np.float32), np.repeat(normals, 3, 0).astype(np.float32)
 
 
+def empty(name: str):
+    """A file with one bare root."""
+    glb = build_hands.Glb(os.path.join(MODELS, "characters", "cashier", "char_cashier.glb"))
+    glb.json = {"asset": {"version": "2.0", "generator": "tools/scares/glbkit.py"}, "scene": 0, "scenes": [{"name": "Scene", "nodes": [0]}],
+                "nodes": [{"name": name, "children": []}], "meshes": [], "skins": [], "accessors": [], "bufferViews": [], "buffers": []}
+    glb.accessors, glb.images, glb.blob = [], [], b""
+    return glb
+
+
 def global_rest(glb) -> dict[str, np.ndarray]:
     """Every node's place at rest, by name."""
     nodes = glb.json["nodes"]
@@ -109,6 +120,25 @@ def png(picture: np.ndarray, colours: int = 64) -> bytes:
     out = io.BytesIO()
     image.quantize(colours, Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(out, "PNG", optimize=True)
     return out.getvalue()
+
+
+def write(glb, path: str) -> None:
+    for key in ("skins", "animations", "textures", "samplers", "images"):
+        if key in glb.json and not glb.json[key]:
+            glb.json.pop(key)
+    skins = glb.json.setdefault("skins", [])
+    glb.write(path)
+    if skins:
+        return
+    # `Glb.write` asks for a list of skins; a file without one must not have it.
+    raw = open(path, "rb").read()
+    size = struct.unpack("<I", raw[12:16])[0]
+    text = json.loads(raw[20:20 + size])
+    text.pop("skins")
+    packed = json.dumps(text, separators=(",", ":")).encode()
+    packed += b" " * (-len(packed) % 4)
+    with open(path, "wb") as out:
+        out.write(struct.pack("<III", 0x46546C67, 2, len(raw) - size + len(packed)) + struct.pack("<II", len(packed), 0x4E4F534A) + packed + raw[20 + size:])
 
 
 def add_material(glb, name: str, picture: bytes, glow: float = 0.0) -> int:
@@ -167,18 +197,3 @@ def add_mesh(glb, name: str, mesh: Mesh, material: int, skinned: bool = True) ->
     j["nodes"].append(node)
     j["nodes"][j["scenes"][0]["nodes"][0]]["children"].append(len(j["nodes"]) - 1)
     return len(faces)
-
-
-def remove_mesh(glb, name: str) -> None:
-    """The node stays in the list, empty names and all: only its mesh goes (the numbers of the others must not change)."""
-    j = glb.json
-    index = next(i for i, n in enumerate(j["nodes"]) if n.get("name") == name and "mesh" in n)
-    gone = j["nodes"][index].pop("mesh")
-    j["nodes"][index].pop("skin", None)
-    j["meshes"].pop(gone)
-    for node in j["nodes"]:
-        if node.get("mesh", -1) > gone:
-            node["mesh"] -= 1
-    for node in j["nodes"]:
-        if index in node.get("children", []):
-            node["children"].remove(index)

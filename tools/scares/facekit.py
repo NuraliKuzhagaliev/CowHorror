@@ -1,7 +1,8 @@
 """One head for every scare: a cage of 19 rows and 11 columns a side, bent to the person by a function, with a mouth and
-eyes that are real openings. Two blend shapes:
+eyes that are real openings. Three blend shapes:
   * `mouth_open`  0..1: the jaw comes down further than a jaw goes, the cheeks are drawn in, the tendons of the neck stand out;
-  * `eyes_wide`   0..1: the lids leave the ball.
+  * `eyes_wide`   0..1: the lids leave the ball;
+  * `eyes_shut`   0..1: the upper lid comes down on the lower one.
 The picture is painted by place in space (centimetres from the chin's foot, x to the person's left, z to the front), so what is
 painted lies where it is modelled, whatever the cage was bent to. Read `cage` as a drawing: each row from the middle to the back."""
 
@@ -72,18 +73,18 @@ class Face:
                 self.base[row, column] = np.array(bend(row, column, np.array(at, float)), float)
 
     # ------------------------------------------------------------ the two shapes
-    def fall(self, at: np.ndarray, share: float) -> np.ndarray:
-        """Where the jaw takes a place."""
+    def fall(self, at: np.ndarray, share: float, side: int = 1) -> np.ndarray:
+        """Where the jaw takes a place. A jaw that is skewed goes to one side: that is undone by the mirror of the other half."""
         angle = math.radians(self.jaw[0]) * share
         way = at - HINGE
         c, s = math.cos(angle), math.sin(angle)
         out = HINGE + np.array([way[0], way[1] * c - way[2] * s, way[2] * c + way[1] * s])
-        return out + np.array([self.skew * share, -self.jaw[1] * share, self.jaw[2] * share])
+        return out + np.array([self.skew * share * side, -self.jaw[1] * share, self.jaw[2] * share])
 
-    def opened(self, row: int, column: int) -> np.ndarray:
+    def opened(self, row: int, column: int, side: int = 1) -> np.ndarray:
         at = self.base[row, column]
         share = FALL[row][column] if row in FALL and column < 8 else 0.0
-        out = self.fall(at, share)
+        out = self.fall(at, share, side)
         if row == LIP_LOW and column < CORNER:
             out += (0.0, -0.55, -0.25)
         if row == CREASE and column < CORNER:
@@ -128,6 +129,16 @@ class Face:
             out += (0.0, 0.3 * self.brow_lift[0], 0.0)
         return out
 
+    def shut(self, row: int, column: int) -> np.ndarray:
+        out = self.base[row, column].copy()
+        if row == LID_UP and column in (3, 4):
+            out = self.base[LID_LOW, column] + (0.0, 0.1, 0.32)
+        elif row == LID_LOW and column in (3, 4):
+            out += (0.0, 0.02, 0.24)
+        elif row == FOLD and 2 <= column <= 5:
+            out += (0.0, -0.45, 0.1)
+        return out
+
     # ------------------------------------------------------------ the mesh
     def skin(self, tile, weights) -> Mesh:
         """`tile` = (left, top, wide, high) on the picture, 0..1; `weights(row, column) -> {bone: share}`."""
@@ -148,9 +159,9 @@ class Face:
                 if row == CROWN:
                     up = 0.004
                 uv = (tile[0] + across * tile[2], tile[1] + up * tile[3])
-                opened = self.opened(row, column) * mirror
-                opened[0] += self.skew * (key[2] < 0) * 0.0
-                known[key] = mesh.point(at * mirror, uv, weights(row, column), {"mouth_open": opened, "eyes_wide": self.wide(row, column) * mirror})
+                opened = self.opened(row, column, key[2]) * mirror
+                known[key] = mesh.point(at * mirror, uv, weights(row, column), {"mouth_open": opened, "eyes_wide": self.wide(row, column) * mirror,
+                                                                                        "eyes_shut": self.shut(row, column) * mirror})
             return known[key]
 
         for row in range(COLLAR, CROWN):
@@ -172,12 +183,12 @@ class Face:
         mesh, rings = Mesh(), []
         lips = [(LIP_UP, c, 1) for c in range(CORNER + 1)] + [(LIP_LOW, c, 1) for c in range(CORNER - 1, -1, -1)]
         lips += [(LIP_LOW, c, -1) for c in range(1, CORNER)] + [(LIP_UP, c, -1) for c in range(CORNER, 0, -1)]
-        for deep, (back, narrow, dark) in enumerate(((0.0, 1.0, 0.08), (2.2, 1.12, 0.5), (7.5, 0.55, 0.95))):
+        for deep, (back, narrow, dark) in enumerate(((0.0, 1.0, 0.08), (2.2, 0.97, 0.5), (7.5, 0.55, 0.95))):
             ring = []
             for row, column, side in lips:
                 mirror = np.array([side, 1.0, 1.0])
                 middle = np.array([0.0, 5.5, 0.0])
-                at, opened = self.base[row, column], self.opened(row, column)
+                at, opened = self.base[row, column], self.opened(row, column, side)
                 wide_middle = (self.opened(LIP_UP, 0) + self.opened(LIP_LOW, 0)) * np.array([0.0, 0.5, 0.0])
                 inside = middle + (at - middle) * (narrow, narrow, 1.0) - (0, 0, back)
                 inside_open = wide_middle + (opened - wide_middle) * (narrow, narrow, 1.0) - (0, 0, back)
