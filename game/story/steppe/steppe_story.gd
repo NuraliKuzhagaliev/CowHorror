@@ -128,6 +128,7 @@ var phase_time: float = 0.0
 var friend: RoadFriend
 ## Two rings: "I'm here", until the thorns.
 var bell: ArmanBell
+var third_bell: ThirdBell
 var narrator: StoryNarrator
 ## Host: what is being said now.
 var talk: Conversation
@@ -231,6 +232,8 @@ static func create(level: Node3D) -> SteppeStory:
 	story.friend.rotation.y = -PI / 2.0
 	level.add_child(story.friend)
 	story.bell = ArmanBell.create(level, story.friend)
+	story.third_bell = ThirdBell.create(level, story.bell, story.friend)
+	story.third_bell.may_come = story.is_followed
 	story.cow = N1Zorka.new()
 	story.cow.name = "Cow"
 	story.cow.visible = false
@@ -1348,11 +1351,17 @@ func _follow(team: Array[Player], delta: float) -> void:
 		_lead.reset()
 		friend.speed = move_toward(friend.speed, 0.0, SKID * delta)
 		return
-	friend.speed = _lead.pace(friend.distance, riders, _he_stops_at(), delta)
+	friend.speed = _lead.pace(friend.distance, riders, _he_stops_at(), delta) * ThirdBell.hurry()
 	_held_clock -= delta
 	if _held_clock <= 0.0:
 		_held_clock = HOLD_EVERY
 		RideLead.hold_back_the_foremost(awake, _route, friend.distance)
+
+
+## Host: she is behind them, on the ride after the locusts, while they are under way.
+func is_followed() -> bool:
+	return phase == Phase.RIDE and swarm != null and swarm.is_over() and friend.is_moving and friend.speed > 1.0 \
+		and events.state in [RoadEvents.State.WAITING, RoadEvents.State.GOING_OUT, RoadEvents.State.PAST]
 
 
 ## How far this player is behind him along the way.

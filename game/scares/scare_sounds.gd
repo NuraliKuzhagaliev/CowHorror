@@ -25,6 +25,9 @@ const TABLE: Dictionary[String, Array] = {
 	"hand_on_shoulder": [["palm_shoulder", 0.0, 1.0]],
 	"palms_on_glass": [["glass_lean", 0.0, 1.0]],
 	"till_print": [["till_print", -2.0, 1.0]],
+	# Two rings out of the dark behind them (ThirdBell).
+	"bell_behind_far": [["bell_cow_far", 4.0, 1.0]],
+	"bell_behind_near": [["bell_cow_near", 2.0, 1.0]],
 }
 ## What is heard until somebody stops it: name -> [file, dB, pitch].
 const LOOPS: Dictionary[String, Array] = {

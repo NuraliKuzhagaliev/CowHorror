@@ -7,6 +7,7 @@ const ALL: Dictionary[String, String] = {
 	"s1_after": "res://tools/scare_lab/lab_s1_after.gd",
 	"hang": "res://tools/scare_lab/lab_hang.gd",
 	"stop": "res://tools/scare_lab/lab_stop.gd",
+	"bell": "res://tools/scare_lab/lab_bell.gd",
 	"shop": "res://tools/scare_lab/lab_shop.gd",
 }
 

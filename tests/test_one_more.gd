@@ -7,6 +7,10 @@ const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 var _peers: TwoPeers
 
 
+func before_each() -> void:
+	ScareDirector.forget_the_evening()
+
+
 func after_each() -> void:
 	ScareDirector.forget_the_evening()
 	if is_instance_valid(_peers):
