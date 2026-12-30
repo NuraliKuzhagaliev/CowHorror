@@ -437,3 +437,61 @@ func _starter() -> void:
 		return
 	await _strip("palm", [0.3, 0.6, 0.66, 0.8, 1.1, 1.4, 1.6, 1.9, 2.4, 3.0, 3.6, 5.0] as Array[float], [2, 4, 6, 8])
 	print("NOTE step ", _scares().glass.step, " at ", farmer.global_position, " playing ", _scares().director.playing())
+
+
+## The count at the gate: count SEAT [others in the truck].
+func _count() -> void:
+	var pickup: FarmPickup = _level.get(&"pickup") as FarmPickup
+	var finale: FarmFinale = _level.get(&"finale") as FarmFinale
+	var truck: PickupTruck = pickup.vehicle as PickupTruck
+	(_level.get(&"story") as FarmsteadStory).phase = FarmsteadStory.Phase.ESCAPE
+	pickup._apply_all(false, FarmsteadRules.Step.values())
+	var seat: int = int(_args[2])
+	truck.seats_at_once = true
+	truck.global_position = SteppeKit.marker(_level.get(&"farm") as Node3D, "marker_exit_stall") + Vector3.UP * 0.4
+	# Along the track, away from where he comes from.
+	var along: Vector3 = truck.global_position - SteppeKit.marker(_level.get(&"farm") as Node3D, "marker_farmer_caught")
+	truck.rotation.y = atan2(-along.x, -along.z)
+	print("NOTE heading ", rad_to_deg(truck.rotation.y))
+	truck.reset_physics_interpolation()
+	var seats: Array[int] = truck.occupants.duplicate()
+	seats[seat] = 1
+	truck._broadcast_seats(seats)
+	for index: int in (int(_args[3]) if _args.size() > 3 else 0):
+		truck.occupants[truck.occupants.find(0)] = 7 + index
+	await _wait(1.0)
+	_torch(false)
+	await _bed_from_above(truck, "bed_before")
+	finale._apply_stage(FarmFinale.Stage.STALL, FarmFinale.HE_COMES_AFTER + FarmFinaleShow.RUN_SECONDS + FarmFinaleShow.COUNTS_FROM - 0.6)
+	get_tree().physics_frame.connect(func() -> void: finale.tick(1.0 / 60.0, true))
+	var until: float = finale.show.counted_until()
+	print("NOTE counted until ", until)
+	var from: float = finale.show.clock
+	var times: Array[float] = []
+	for at: float in [FarmFinaleShow.COUNTS_FROM + 0.4, until - 0.1, until + 0.2, until + 0.4, until + 0.6, until + 0.8, until + 1.1, -0.2, 0.3, 0.9, 1.3, 1.8]:
+		times.append(at - from)
+	times.sort()
+	await _strip("count", times, [4, 5, 6, 7])
+	finale.show.clock = FarmFinaleShow.UPRIGHT_AGAIN
+	finale.show.follow(0.0)
+	finale._apply_stage(FarmFinale.Stage.GO, 0.0)
+	truck.speed = 4.0
+	await _wait(2.0)
+	await _bed_from_above(truck, "bed_after")
+
+
+## Into the bed, over the tail gate, by the light of a torch.
+func _bed_from_above(truck: PickupTruck, called: String) -> void:
+	var before: Camera3D = _player.get_viewport().get_camera_3d()
+	var eye: Camera3D = Camera3D.new()
+	var light: SpotLight3D = SpotLight3D.new()
+	light.spot_range = 5.0
+	light.spot_angle = 40.0
+	eye.add_child(light)
+	truck.body.sprung.add_child(eye)
+	eye.look_at_from_position(truck.body.sprung.to_global(Vector3(0.45, 2.0, 2.95)), BedGuest.of(truck).global_position)
+	eye.make_current()
+	await _wait(0.2)
+	await _save(called)
+	before.make_current()
+	eye.queue_free()

@@ -91,6 +91,7 @@ func _ready() -> void:
 	var palm: StarterPalm = StarterPalm.new()
 	palm.glass = glass
 	director.add(palm)
+	BedGuest.create(_pickup.vehicle as PickupTruck, _level.get(&"finale") as FarmFinale, asel, director.kit, _pickup.cloth())
 	_pickup.vehicle.engine_changed.connect(_on_engine)
 	_furniture.moved.connect(_on_moved)
 	ScareWarmUp.show_once(_level, asel)

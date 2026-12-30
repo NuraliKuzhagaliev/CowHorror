@@ -237,6 +237,8 @@ func _run_and_count(delta: float) -> void:
 	rig.show_light = stands
 	rig.look_at = truck.global_position + Vector3.UP if is_instance_valid(truck) else Vector3.INF
 	var pointed: Vector3 = counted_now()
+	if not pointed.is_finite():
+		pointed = one_more()
 	if pointed.is_finite():
 		rig.one_hand = true
 		rig.look_at = pointed
@@ -256,6 +258,18 @@ func counted_now() -> Vector3:
 	var each: float = COUNT_SECONDS if heads.size() > 1 else COUNT_SECONDS * 2.0
 	var index: int = floori((clock - COUNTS_FROM) / each)
 	return heads[index] if index < heads.size() else Vector3.INF
+
+
+## His clock when he has pointed at the last of them.
+func counted_until() -> float:
+	var heads: int = _heads().size()
+	return COUNTS_FROM + heads * (COUNT_SECONDS if heads > 1 else COUNT_SECONDS * 2.0)
+
+
+## He is not done: he points past them at what rides in the bed (`BedGuest`). INF when he does not.
+func one_more() -> Vector3:
+	var guest: BedGuest = BedGuest.of(truck)
+	return guest.pointed_at(clock, counted_until()) if guest != null else Vector3.INF
 
 
 ## Whoever sits in the truck, seat after seat.

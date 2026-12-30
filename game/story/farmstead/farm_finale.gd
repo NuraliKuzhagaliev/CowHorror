@@ -37,6 +37,9 @@ const EYES: Array[Vector3] = [
 const LEANS_TO: Array[Vector2] = [Vector2(-0.04, 0.5), Vector2(0.04, 0.5), Vector2(-0.2, 0.95), Vector2(0.2, 0.95)]
 const LEANS_IN: float = 1.6
 const EYES_ABOVE: float = 1.9
+## While he points past them at the bed: so far under his feet they look, and so long after she has him they are on him again.
+const EYES_SINK: float = 0.9
+const BACK_ON_HIM: float = 0.1
 ## [this stage's clock (STALL, then GO), the talk].
 const COUNTED_AT: float = HE_COMES_AFTER + FarmFinaleShow.RUN_SECONDS + FarmFinaleShow.COUNTS_FROM + 0.5
 const LIGHT_SEEN_AT: float = 2.4
@@ -141,6 +144,7 @@ func tick(delta: float, all_aboard: bool) -> void:
 				_go(Stage.STALL)
 		Stage.STALL:
 			_look_back()
+			_look_past_them()
 			if _clock >= COUNTED_AT:
 				_say_once(&"counts", FarmTalks.COUNTS)
 			if _clock >= HE_COMES_AFTER + FarmFinaleShow.RUN_SECONDS + FarmFinaleShow.STRIKE + FarmFinaleShow.ENGINE_AFTER:
@@ -164,6 +168,20 @@ func _look_back() -> void:
 		if _clock >= EYES[index].x and _clock < EYES[index].x + EYES[index].y and not _done.has(called):
 			_done[called] = true
 			_eyes.hold_on(_caught + Vector3.UP * EYES_ABOVE, EYES[index].x + EYES[index].y - _clock, EYES[index].z)
+
+
+## Once more past them (`BedGuest`): the eyes sink for a moment, so that both he and what he points at are to be seen; then they are on him again.
+func _look_past_them() -> void:
+	if show == null or BedGuest.of(_truck) == null:
+		return
+	var comes_at: float = HE_COMES_AFTER + FarmFinaleShow.RUN_SECONDS + show.counted_until() + BedGuest.STIRS_AFTER
+	var back_at: float = HE_COMES_AFTER + FarmFinaleShow.RUN_SECONDS + BACK_ON_HIM
+	if _clock >= comes_at and _clock < back_at and not _done.has(&"eyes_past"):
+		_done[&"eyes_past"] = true
+		_eyes.hold_on(_caught + Vector3.DOWN * EYES_SINK, back_at - _clock + 0.2, EYES[1].z)
+	elif _clock >= back_at and _done.has(&"eyes_past") and not _done.has(&"eyes_again"):
+		_done[&"eyes_again"] = true
+		_eyes.hold_on(_caught + Vector3.UP * EYES_ABOVE, maxf(EYES[1].x + EYES[1].y - _clock, 0.1), EYES[1].z)
 
 
 func _say_once(called: StringName, beats: Array) -> void:

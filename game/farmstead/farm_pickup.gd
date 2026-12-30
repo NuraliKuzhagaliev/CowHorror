@@ -319,6 +319,11 @@ func _apply_uncovered() -> void:
 	uncovered.emit()
 
 
+## The tarpaulin's own.
+func cloth() -> Material:
+	return _tarp.material_override
+
+
 func _on_engine(state: int) -> void:
 	if state == Vehicle.EngineState.CRANKING:
 		cranked.emit()

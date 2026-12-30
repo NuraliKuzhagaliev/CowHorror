@@ -18,6 +18,7 @@ const TABLE: Dictionary[String, Array] = {
 	"he_rises": [["hit_farmer", 0.0, 1.0], ["lantern_light", -2.0, 1.0]],
 	"palm_on_glass": [["palm_car_glass", 1.0, 1.0]],
 	"he_is_there": [["lantern_light", 0.0, 1.0], ["breath_ear", -4.0, 0.8]],
+	"tarp_stirs": [["tarp_move", 0.0, 1.0]],
 	"bowl_falls": [["bowl_below", 4.0, 1.0]],
 	"bowl_on_stone": [["bowl_concrete", 0.0, 1.0]],
 }
