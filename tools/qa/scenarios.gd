@@ -202,7 +202,7 @@ func _give_him_a_hand(ride: RiversideStory) -> void:
 func _blink_at_the_light(answers: LightTalk) -> void:
 	var way: Vector3 = answers.light.way_from(bot.player().global_position)
 	bot.look_at_point(bot.player().global_position + Vector3.UP * 1.6 + way * 50.0)
-	await bot.wait(0.3)
+	await bot.wait(1.5)
 	for time: int in 2:
 		await bot.tap(&"flashlight")
 		await bot.wait(0.7)
@@ -1058,6 +1058,7 @@ func _net_pace(plays: bool) -> void:
 	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2, 10)), 1.2)
 	bot.look_at_point(RiversideKit.to_world(Vector3(1503.8, 9.5, -7.0)))
 	await bot.wait_for(func() -> bool: return ride.collapse.is_way_back_gone(), 60.0, "the way back falls")
+	await _give_him_a_hand(ride)
 	await bot.wait_for(func() -> bool: return not bot.player().feet_locked, 20.0, "feet free after the fall")
 	await _down_the_hill()
 	await bot.go(_world(RiversideStory.ROUTE_ROAD), 2.5, false, func() -> bool: return _phase_now() == "R:SKIP", 40.0)
@@ -1393,7 +1394,7 @@ func net_bridge() -> void:
 		bot.log_("host is over: way back gone %s" % collapse.is_way_back_gone())
 	bot.look_at_point(RiversideKit.to_world(Vector3(1503.8, 9.5, -7.0)))
 	await bot.wait_for(func() -> bool: return collapse.is_way_back_gone(), 70.0, "the way back falls")
-	await bot.wait(4.0)
+	await _give_him_a_hand(ride)
 	bot.shot("net_bridge")
 	var near: int = 0
 	for node: Node in bot.get_tree().get_nodes_in_group(&"vehicles"):

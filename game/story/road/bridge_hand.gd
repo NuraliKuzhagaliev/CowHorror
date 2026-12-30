@@ -23,8 +23,8 @@ const PROMPT_HAND: String = "PROMPT_GIVE_HAND"
 const PROMPT_JACKET: String = "PROMPT_HOLD_JACKET"
 ## The edge of the far part where he hangs, in the space of the whole deck (metres; +Z on to the far bank), and how high it is.
 const EDGE_AT: Vector3 = Vector3(3.8, -2.6, 42.0)
-## Whoever is this near to the edge may give him a hand (metres).
-const REACH: float = 7.0
+## Whoever is this near to the edge may give him a hand: they run to him (metres).
+const REACH: float = 14.0
 ## Where they get down for it, and the one who holds them (x aside, z in from the edge).
 const MAIN_AT: Vector3 = Vector3(-0.3, 0.0, 0.52)
 const SECOND_AT: Vector3 = Vector3(-0.72, 0.0, 1.2)
@@ -107,7 +107,7 @@ func _ready() -> void:
 	process_physics_priority = 10
 	process_priority = 10
 	_edge = _collapse.edge_at(EDGE_AT)
-	_hand = _build_call("Hand", _edge * Vector3(0.0, 0.4, 3.5), Vector3(9.0, 3.0, 9.0), PROMPT_HAND)
+	_hand = _build_call("Hand", _edge * Vector3(0.0, 0.0, 7.0), Vector3(18.0, 5.0, 18.0), PROMPT_HAND)
 	_jacket = _build_call("Jacket", _edge * Vector3(-0.3, 0.55, 0.85), Vector3(0.5, 0.6, 0.5), PROMPT_JACKET)
 	_jacket.kneels = true
 	_hook = Node3D.new()
@@ -169,7 +169,7 @@ func edge() -> Transform3D:
 func may_help(player: Player) -> bool:
 	return player.has_free_hands() and not player.is_riding() and player.down_left <= 0.0 \
 		and Vector2(player.global_position.x - _edge.origin.x, player.global_position.z - _edge.origin.z).length() <= REACH \
-		and absf(player.global_position.y - _edge.origin.y) < 2.0
+		and absf(player.global_position.y - _edge.origin.y) < 3.0
 
 
 # ---- the host ---------------------------------------------------------------------------------------------------------
@@ -406,7 +406,12 @@ func _hold_own(now: float, delta: float) -> void:
 	stance.reaches_down = index == 0
 	var goal: Vector3 = _place(index, now)
 	var there: Vector3 = Vector3(goal.x, own.global_position.y, goal.z)
-	own.global_position = own.global_position.move_toward(there, GOES * delta)
+	var next: Vector3 = own.global_position.move_toward(there, GOES * delta)
+	# From further off it goes up the slope to him.
+	var ground: float = RoadFriend.floor_height(own.get_world_3d(), next, 1.0, 2.0)
+	if not is_nan(ground) and ground > next.y:
+		next.y = ground
+	own.global_position = next
 	own.velocity = Vector3(0.0, own.velocity.y, 0.0)
 	if index == 1 and _closed[1] < 1.0 and step == Step.HANGING:
 		# Once, as they get down: then they look where they like.

@@ -162,7 +162,7 @@ func test_a_guest_far_from_him_is_refused() -> void:
 	for side: SubViewport in [_host, _client]:
 		_seat(side, 1, -1.4)
 		_seat(side, peer, -0.2)
-		(side.get_node(NodePath(str(peer))) as Player).global_position = _hand(side).edge() * Vector3(-8.0, 0.1, 9.0)
+		(side.get_node(NodePath(str(peer))) as Player).global_position = _hand(side).edge() * Vector3(-5.0, 0.1, 15.0)
 	await wait_seconds(0.3)
 	_at(0.4)
 	_guest_holds(peer, true, _hand(_host)._hand)

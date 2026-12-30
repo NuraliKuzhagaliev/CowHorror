@@ -220,6 +220,17 @@ func test_the_mug_stays_on_him() -> void:
 	assert_ne(_story.mug.look.anchor, _hand._hook)
 
 
+## Whoever has walked on already runs back to him, up the slope, and is there in time.
+func test_from_further_down_they_run_to_him() -> void:
+	await _begin(Vector3(-0.8, 1.0, 11.0))
+	await _until(0.5)
+	assert_true(_hand.may_help(_player))
+	_hold(_player, true)
+	await _until(3.2)
+	assert_eq(_hand._closed[0], 1.0)
+	assert_almost_eq(_player.global_position.y, _hand.edge().origin.y, 0.3)
+
+
 ## Both hands are one shape turned round, palm to palm: each is on the other's wrist.
 func test_the_two_hands_are_the_same_from_both_sides() -> void:
 	var frame: Transform3D = WristClasp.frame(Vector3(1.0, 2.0, 3.0), Vector3(0.3, 0.8, 0.5), Vector3.RIGHT)
