@@ -657,11 +657,13 @@ func listen(team: Array[Player], way: PackedVector3Array, delta: float) -> bool:
 		return false
 	var end: float = PathWalker.length(way)
 	if _ear == Ear.RIDES:
-		if _friend.distance < end - QUIET_FROM or not _talk.is_over():
+		if _friend.distance < end - QUIET_FROM:
 			return false
 		_note("listens")
 		_to_stage(Stage.LISTENING)
-		_say(ChapterOneTalks.MUG_QUIET)
+		# Whatever they still had to say, he wants to listen: a company of four has more of it than the road is long.
+		_talk.leave_off()
+		_say(ChapterOneTalks.MUG_QUIET, true)
 		_hint_all(HINT_SOFT, &"crouch")
 		_tag.reset(_friend.speed)
 		_stand_at = end - STANDS_AT

@@ -245,6 +245,17 @@ func test_softly_one_comes_up_to_him() -> void:
 	assert_eq(_heard("MUG_HERE"), 1)
 
 
+func test_he_asks_for_quiet_whatever_they_still_have_to_say() -> void:
+	var end: float = _night_road()
+	_story.talk.play([["ARM", "S2_COUSIN"], ["ARM", "S2_TIED"], ["ARM", "S2_WORTH"], ["ARM", "S6_FILM"], ["ARM", "S6_GOT_IT"], ["ARM", "S7_SIGN"]], Vector3.ZERO)
+	_ride(8.0, 5.0, func() -> bool: return _mug.stage == MugGame.Stage.LISTENING)
+	assert_eq(_mug.stage, MugGame.Stage.LISTENING)
+	assert_gt(end - _along, MugGame.STANDS_AT + 10.0, "there is road left to creep up on")
+	_ride(6.0, 1.0)
+	assert_eq(_heard("MUG_QUIET"), 1)
+	assert_eq(_heard("S7_SIGN"), 0)
+
+
 func test_whoever_is_loud_is_heard_and_nobody_is_held_up() -> void:
 	var end: float = _night_road()
 	_ride(20.0, 4.6, func() -> bool: return _mug._ear == MugGame.Ear.HEARD)

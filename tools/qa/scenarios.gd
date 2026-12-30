@@ -1027,7 +1027,9 @@ func _net_pace(plays: bool) -> void:
 	await bot.wait_for(func() -> bool: return ride.collapse.is_way_back_gone(), 60.0, "the way back falls")
 	await bot.wait_for(func() -> bool: return not bot.player().feet_locked, 20.0, "feet free after the fall")
 	await _down_the_hill()
-	await bot.go(_world(RiversideStory.ROUTE_ROAD), 2.5, false, func() -> bool: return bot.story() is SteppeStory, 40.0)
+	await bot.go(_world(RiversideStory.ROUTE_ROAD), 2.5, false, func() -> bool: return _phase_now() == "R:SKIP", 40.0)
+	if is_instance_valid(ride):
+		bot.log_("NET by the river heard %s" % [ride.narrator.heard])
 	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 90.0, "steppe on both")
 	bot.release_all()
 	var s: SteppeStory = bot.story() as SteppeStory

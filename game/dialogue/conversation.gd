@@ -68,6 +68,11 @@ func is_over() -> bool:
 	return _beats.is_empty() and _wait <= 0.0
 
 
+## The line that is being said is the last one.
+func leave_off() -> void:
+	_beats.clear()
+
+
 ## Nothing more is said; what is on the screen is stopped by StoryNarrator.cut_speech().
 func stop() -> void:
 	_beats.clear()
