@@ -20,6 +20,8 @@ const RISES: float = 0.35
 const LEVEL: float = 0.8
 ## A walker's way (the farmer's mesh) ends this near to it.
 const WAY_ENDS: float = 0.35
+## No further off than this it is taken to the nearest of those ways.
+const WAY_WITHIN: float = 7.0
 ## Round a hiding place.
 const BESIDE_A_HIDE: float = 0.2
 ## Several things do not fall on one heap: the next ones lie this far from the first.
@@ -52,13 +54,15 @@ func floor_near(feet: Vector3) -> Vector3:
 			# Out in the corn nobody can fetch it anyway: KeyItemKeeper brings it home.
 			return feet
 		from = Vector3(FarmFence.inside_spot().x, feet.y, FarmFence.inside_spot().z)
-	for tall: float in [STANDS, CREEPS]:
-		var found: Vector3 = _nearest(from, tall)
-		if found.is_finite():
-			return found
-	if _has_ways():
-		var on_the_way: Vector3 = NavigationServer3D.map_get_closest_point(_map, from)
-		if is_walked_to(on_the_way):
+	for from_the_yard: bool in [true, false]:
+		for tall: float in [STANDS, CREEPS]:
+			var found: Vector3 = _nearest(from, tall, from_the_yard)
+			if found.is_finite():
+				return found
+		# Out of the silo, off a roof: where a walker's way passes. Never up through the ground into the yard: nobody would
+		# look for it there. Under the ground, where his ways are not joined to those of the yard, any free floor will do.
+		var on_the_way: Vector3 = _nearest_way(from) if from_the_yard else Vector3.INF
+		if on_the_way.is_finite():
 			return on_the_way
 	return from
 
@@ -74,7 +78,15 @@ func beside(at: Vector3, index: int) -> Vector3:
 	return at
 
 
-func _nearest(feet: Vector3, tall: float) -> Vector3:
+func _nearest_way(from: Vector3) -> Vector3:
+	if not _has_ways():
+		return Vector3.INF
+	var at: Vector3 = NavigationServer3D.map_get_closest_point(_map, from)
+	var is_there: bool = at.y < from.y + CHEST and at.y > from.y - FALLS and Vector2(at.x - from.x, at.z - from.z).length() < WAY_WITHIN
+	return at if is_there and is_walked_to(at) else Vector3.INF
+
+
+func _nearest(feet: Vector3, tall: float, from_the_yard: bool) -> Vector3:
 	var chest: Vector3 = feet + Vector3.UP * CHEST
 	for ring: int in ceili(REACH / RING):
 		for way: int in (WAYS if ring > 0 else 1):
@@ -83,7 +95,7 @@ func _nearest(feet: Vector3, tall: float) -> Vector3:
 			if ring > 0 and not _is_clear(chest, over):
 				continue
 			var at: Vector3 = _floor_under(over)
-			if at.is_finite() and is_good(at, tall):
+			if at.is_finite() and is_good(at, tall, from_the_yard):
 				return at
 	return Vector3.INF
 
@@ -101,8 +113,8 @@ func _is_clear(from: Vector3, to: Vector3) -> bool:
 
 
 ## Somebody `tall` can stand on it, it is no part of a hiding place, and one gets there from the yard.
-func is_good(at: Vector3, tall: float = STANDS) -> bool:
-	return FarmFence.is_inside(at) and _fits(at, tall) and not is_in_a_hide(at) and is_walked_to(at)
+func is_good(at: Vector3, tall: float = STANDS, from_the_yard: bool = true) -> bool:
+	return FarmFence.is_inside(at) and _fits(at, tall) and not is_in_a_hide(at) and (not from_the_yard or is_walked_to(at))
 
 
 func _fits(at: Vector3, tall: float) -> bool:
