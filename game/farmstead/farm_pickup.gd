@@ -259,8 +259,8 @@ static func item_for(step: int) -> ItemData:
 
 
 ## The hint for a team that has been stuck on the truck for long (`FarmsteadRules.stuck_hint`).
-func stuck_hint() -> String:
-	return FarmsteadRules.stuck_hint(done, is_covered)
+func stuck_hint(carried: Array[StringName] = []) -> String:
+	return FarmsteadRules.stuck_hint(done, is_covered, carried)
 
 
 func parts() -> int:

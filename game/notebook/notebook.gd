@@ -7,18 +7,32 @@ signal changed
 ## Someone read a note: only on the peer of the player who did.
 signal reader_requested(entry: Dictionary)
 ## The host gives the team a hint (a translation key): every peer shows it on the HUD.
-signal hint_given(key: String)
+signal hint_given(key: String, codes: Dictionary)
 
 static var current: Notebook
 
 var objective_key: String = ""
-## Each entry: {"title": key, "text": key, "codes": {name: value}}.
+## Each entry: {"title": key, "text": key, "codes": {name: value}}, and perhaps "lines": [{"text": key, "codes": {}}] under it.
 var entries: Array[Dictionary] = []
 
 
 ## The words of an entry in the player's language, with the codes filled in.
 static func render(entry: Dictionary) -> String:
-	return TranslationServer.translate(entry["text"]).format(entry.get("codes", {}))
+	var words: String = fill(str(entry["text"]), entry.get("codes", {}) as Dictionary)
+	var lines: Variant = entry.get("lines", [])
+	if lines is Array:
+		for line: Variant in lines as Array:
+			if line is Dictionary and (line as Dictionary).get("text") is String and (line as Dictionary).get("codes", {}) is Dictionary:
+				words += "\n" + fill(line["text"], (line as Dictionary).get("codes", {}) as Dictionary)
+	return words
+
+
+## A text with its codes; a code that is itself a key (the name of a thing, of a place) is said in the player's language.
+static func fill(key: String, codes: Dictionary) -> String:
+	var said: Dictionary = {}
+	for code: Variant in codes:
+		said[code] = TranslationServer.translate(codes[code]) if codes[code] is String else codes[code]
+	return TranslationServer.translate(key).format(said)
 
 
 func _enter_tree() -> void:
@@ -78,12 +92,16 @@ func read_note(player: Player, title_key: String, text_key: String, codes: Dicti
 
 
 ## Host only: a page that is kept up to date under an `id` (the repair checklist): the first call adds it, every later
-## call replaces its text in place (same position in the notebook). `codes` fill {placeholders} of the text.
-func set_page(id: String, title_key: String, text_key: String, codes: Dictionary = {}) -> void:
+## call replaces its text in place (same position in the notebook). `codes` fill {placeholders} of the text; `lines` come
+## under it.
+func set_page(id: String, title_key: String, text_key: String, codes: Dictionary = {}, lines: Array[Dictionary] = []) -> void:
 	if id == "":
 		push_error("Notebook.set_page: an id is needed")
 		return
-	_apply_page.rpc({"id": id, "title": title_key, "text": text_key, "codes": codes})
+	var entry: Dictionary = {"id": id, "title": title_key, "text": text_key, "codes": codes}
+	if not lines.is_empty():
+		entry["lines"] = lines
+	_apply_page.rpc(entry)
 
 
 ## The page set with `set_page`, or {}.
@@ -108,14 +126,14 @@ func has_note(text_key: String) -> bool:
 
 
 ## Host only: a hint for everybody, shown for a while on the HUD (the team is stuck on a step, see `StepHints`).
-func give_hint(key: String) -> void:
-	_apply_hint.rpc(key)
+func give_hint(key: String, codes: Dictionary = {}) -> void:
+	_apply_hint.rpc(key, codes)
 
 
 @rpc("authority", "call_local", "reliable")
-func _apply_hint(key: String) -> void:
+func _apply_hint(key: String, codes: Dictionary = {}) -> void:
 	if key.length() <= 64:
-		hint_given.emit(key)
+		hint_given.emit(key, codes)
 
 
 @rpc("authority", "call_local", "reliable")

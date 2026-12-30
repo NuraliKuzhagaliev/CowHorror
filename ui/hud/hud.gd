@@ -103,14 +103,18 @@ func _process(delta: float) -> void:
 
 
 ## A card at the top of the screen (`HudNotice`): "objective updated" or a hint. Both are translation keys.
-func show_notice(key: String, is_hint: bool = true) -> void:
-	_notice.push(HudNotice.Kind.HINT if is_hint else HudNotice.Kind.OBJECTIVE, key)
+func show_notice(key: String, is_hint: bool = true, codes: Dictionary = {}) -> void:
+	_notice.push(HudNotice.Kind.HINT if is_hint else HudNotice.Kind.OBJECTIVE, key, codes)
+
+
+func _on_hint_given(key: String, codes: Dictionary) -> void:
+	show_notice(key, true, codes)
 
 
 func _advance_notice(delta: float, objective: String, is_dead: bool) -> void:
 	if Notebook.current != _watched_notebook and Notebook.current != null:
 		_watched_notebook = Notebook.current
-		_watched_notebook.hint_given.connect(show_notice)
+		_watched_notebook.hint_given.connect(_on_hint_given)
 	var chapter: int = ChapterDirector.current.chapter if ChapterDirector.current != null else 0
 	if chapter != _chapter:
 		_chapter = chapter

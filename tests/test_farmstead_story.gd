@@ -241,7 +241,7 @@ func test_ten_minutes_with_the_jack_under_it_bring_the_hint() -> void:
 	_story().tick(StepHints.WAIT - 1.0)
 	assert_signal_not_emitted(Notebook.current, "hint_given")
 	_story().tick(1.5)
-	assert_signal_emitted_with_parameters(Notebook.current, "hint_given", ["F2_HINT_JACK_DOWN"])
+	assert_signal_emitted_with_parameters(Notebook.current, "hint_given", ["F2_HINT_JACK_DOWN", {}])
 	await _install(FarmsteadRules.Step.JACK_DOWN)
 	_story().tick(StepHints.AGAIN + 1.0)
 	assert_signal_emit_count(Notebook.current, "hint_given", 1, "the jack is down: a new step, a new clock")

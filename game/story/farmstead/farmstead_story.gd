@@ -17,6 +17,7 @@ signal all_parts_in
 enum Phase { ARRIVE, LOOK, MEETING, SEARCH, CAPTURE, BASEMENT, KEY, START, ESCAPE, DONE }
 
 const LEVEL_INDEX: int = 14
+const TRUCK_PAGE: String = "f2_truck"
 const OBJECTIVES: Dictionary[Phase, String] = {
 	Phase.ARRIVE: "F2_OBJ_IN", Phase.LOOK: "F2_OBJ_LOOK", Phase.MEETING: "F2_OBJ_TRUCK", Phase.SEARCH: "F2_OBJ_TRUCK",
 	Phase.BASEMENT: "F2_OBJ_OUT", Phase.KEY: "F2_OBJ_KEY", Phase.START: "N2_OBJ_START", Phase.ESCAPE: "F2_OBJ_GATE",
@@ -70,6 +71,8 @@ var body_found: bool = false
 var has_underground: bool = false
 ## Host: a hint for a team stuck on one step of the truck or the gate.
 var hints: StepHints = StepHints.new()
+## What the truck needs and somebody has lost (the level sets it).
+var lost: LostThings
 
 var _level: Node3D
 var _pickup: FarmPickup
@@ -371,7 +374,24 @@ func _on_uncovered() -> void:
 
 func _write_checklist() -> void:
 	if Notebook.current != null:
-		Notebook.current.set_page("f2_truck", "F2_NOTE_TITLE", "F2_NOTE_TEXT", _pickup.checklist())
+		Notebook.current.set_page(TRUCK_PAGE, "F2_NOTE_TITLE", "F2_NOTE_TEXT", _pickup.checklist(), _lost_lines())
+
+
+func _lost_lines() -> Array[Dictionary]:
+	return lost.lines() if lost != null else [] as Array[Dictionary]
+
+
+## Host: under the list of the parts stands where the lost ones lie, as soon as that changes.
+func tell_of_the_lost() -> void:
+	if Notebook.current == null or Notebook.current.page(TRUCK_PAGE).is_empty():
+		return
+	if Notebook.current.page(TRUCK_PAGE).get("lines", []) != _lost_lines():
+		_write_checklist()
+
+
+## The ways of the farmer: whoever walks gets to them too.
+func nav_map() -> RID:
+	return _hunters.farmer_map
 
 
 ## The farmer comes to look at the truck, the more often the more is in it. While they search it is one of the jobs of his
@@ -454,23 +474,40 @@ func _on_garage_open() -> void:
 		narrator.player_line("F2_GRP_GARAGE_OPEN", _pickup.vehicle.global_position)
 
 
-## Host: on the same step of the truck (or before the gate) for too long, the team is told what to do next.
+## Host: on the same step of the truck (or before the gate) for too long, the team is told what to do next. A thing that
+## does not lie any more where the hint would send them is told of as it is.
 func _hint_if_stuck(delta: float) -> void:
 	var key: String = stuck_hint()
 	var step: String = "" if key == "" else "%s:%d" % [key, _pickup.done.size()]
 	if hints.advance(delta, step, CRANK_HINT_AFTER if key == "F2_HINT_CRANK" else StepHints.WAIT) and Notebook.current != null:
-		Notebook.current.give_hint(key)
+		var where: Dictionary = _astray_for_the_hint()
+		if where.is_empty():
+			Notebook.current.give_hint(key)
+		else:
+			Notebook.current.give_hint(where["text"] as String, where["codes"] as Dictionary)
+
+
+## The line about the first of the things the hint of now is about that has been carried off, {} when none has.
+func _astray_for_the_hint() -> Dictionary:
+	if lost == null:
+		return {}
+	var things: Array[String] = FarmsteadRules.hinted_things(_pickup.done, lost.carried_parts()) if phase != Phase.KEY else [LostThings.KEYS] as Array[String]
+	for called: String in things:
+		var line: Dictionary = lost.line_for(called)
+		if not line.is_empty():
+			return line
+	return {}
 
 
 ## The hint for where the team is now, "" when there is nothing to hint at.
 func stuck_hint() -> String:
 	match phase:
 		Phase.LOOK, Phase.SEARCH, Phase.START:
-			return _pickup.stuck_hint()
+			return _pickup.stuck_hint(lost.carried_parts() if lost != null else [] as Array[StringName])
 		Phase.BASEMENT:
 			return "F2_HINT_VENT"
 		Phase.KEY:
-			return "F2_HINT_KEY_BACK"
+			return "F2_HINT_KEY_BACK" if lost == null or not lost.is_carried(LostThings.KEYS) else ""
 		Phase.ESCAPE:
 			if not _garage.is_broken:
 				return "F2_HINT_GATE" if _pickup.vehicle.engine == Vehicle.EngineState.RUNNING else ""

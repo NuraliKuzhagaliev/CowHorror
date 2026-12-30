@@ -82,18 +82,19 @@ func watch_objective(key: String) -> void:
 
 
 ## Asks for a card. False when the same words were shown a moment ago or are already waiting.
-func push(kind: Kind, key: String) -> bool:
-	if key == "" or current.get("text", "") == key:
+func push(kind: Kind, key: String, codes: Dictionary = {}) -> bool:
+	var words: String = _words(key, codes)
+	if key == "" or current.get("text", "") == key and current.get("codes", {}) == codes:
 		return false
-	if _shown_at.has(key) and _clock - _shown_at[key] < REPEAT_AFTER:
+	if _shown_at.has(words) and _clock - _shown_at[words] < REPEAT_AFTER:
 		return false
 	for card: Dictionary in waiting:
-		if card["text"] == key:
+		if card["text"] == key and card.get("codes", {}) == codes:
 			return false
 	if kind == Kind.OBJECTIVE:
 		# An objective that was overtaken before it was shown is old news.
 		waiting = waiting.filter(func(card: Dictionary) -> bool: return card["kind"] != Kind.OBJECTIVE)
-	waiting.append({"kind": kind, "text": key})
+	waiting.append({"kind": kind, "text": key, "codes": codes})
 	while waiting.size() > MAX_WAITING:
 		waiting.pop_front()
 	return true
@@ -115,7 +116,7 @@ func advance(delta: float, may_show: bool, book_open: bool) -> void:
 	if current.is_empty() and may_show and not waiting.is_empty() and modulate.a <= 0.0:
 		current = waiting.pop_front()
 		_left = OBJECTIVE_SECONDS if current["kind"] == Kind.OBJECTIVE else HINT_SECONDS
-		_shown_at[str(current["text"])] = _clock
+		_shown_at[_words(str(current["text"]), current["codes"] as Dictionary)] = _clock
 		_write()
 	var wanted: float = 1.0 if not current.is_empty() and may_show else 0.0
 	modulate.a = move_toward(modulate.a, wanted, delta / FADE)
@@ -145,6 +146,11 @@ func is_showing() -> bool:
 	return not current.is_empty()
 
 
+## What tells one card from another, whatever the language.
+static func _words(key: String, codes: Dictionary) -> String:
+	return key if codes.is_empty() else "%s %s" % [key, codes]
+
+
 func _write() -> void:
 	if current.is_empty():
 		return
@@ -153,4 +159,4 @@ func _write() -> void:
 	else:
 		_title.text = tr("HUD_HINT")
 	# A hint may name a key, whatever it is bound to.
-	_text.text = tr(str(current["text"])).format({"interact": ControlBindings.label_of(&"interact")})
+	_text.text = Notebook.fill(str(current["text"]), current["codes"] as Dictionary).format({"interact": ControlBindings.label_of(&"interact")})

@@ -597,6 +597,33 @@ func test_the_key_stays_when_its_thief_dies() -> void:
 	assert_between(ring.global_position.y, -3.2, -1.5)
 
 
+## Whoever dies or is caught down there loses it down there: beside the hiding place, on a floor one gets to, and never up
+## through the ground in the yard.
+func test_the_key_falls_where_a_friend_gets_to_it_under_the_ground_too() -> void:
+	await _at(FarmsteadStory.Phase.KEY)
+	await wait_seconds(0.5)
+	# His own ways through the crawl: where he gets to on his hands and knees a player does too.
+	var ways: RID = _story.nav_map()
+	var places: Dictionary[String, Vector3] = {"crawl": CRAWL, "by the den": Vector3(70.0, -2.9, -60.05)}
+	for node: Node in get_tree().get_nodes_in_group(&"hide_spots"):
+		var spot: HideSpot = node as HideSpot
+		if spot.global_position.y < -2.2:
+			places[String(spot.name)] = spot.exit_position()
+	while places.size() < 30:
+		var cell: Vector3 = NavigationServer3D.map_get_random_point(ways, 1, true)
+		if cell.y < -2.2 and FarmFence.is_inside(cell):
+			places["way %d" % places.size()] = cell
+	var fall: SoftFall = SoftFall.new(_level.get_world_3d(), get_tree(), ways)
+	for called: String in places:
+		var at: Vector3 = fall.floor_near(places[called])
+		var off: float = NavigationServer3D.map_get_closest_point(ways, at).distance_to(at)
+		gut.p("%s at %s: falls at %s, %.2f m from his ways, %s" % [called, places[called].snappedf(0.1), at.snappedf(0.1), off, FarmPlaces.name_at(at)])
+		assert_between(at.y, places[called].y - 1.0, places[called].y + 0.6, called)
+		assert_lt(at.distance_to(places[called]), 5.0, called)
+		assert_lt(off, 0.8, called)
+		assert_false(fall.is_in_a_hide(at), called)
+
+
 func test_after_a_while_he_leaves_it_in_his_den() -> void:
 	await _at(FarmsteadStory.Phase.KEY)
 	_story.set_physics_process(false)
