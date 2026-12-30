@@ -28,7 +28,13 @@ var lean: float = 0.0
 ## Seconds left with a foot on the ground.
 var foot_left: float = 0.0
 
+## Something took hold of the handlebar: how far it swings (leans), how quickly (radians a second) and for how long (s).
+const SHAKE: float = 0.9
+const SHAKE_RATE: float = 13.0
+const SHAKE_SECONDS: float = 0.9
+
 var _clock: float = 0.0
+var _shake_left: float = 0.0
 
 
 func _init(start: float = 0.0) -> void:
@@ -38,6 +44,10 @@ func _init(start: float = 0.0) -> void:
 ## One tick; `steer` is -1 (left) to 1. Returns true on the tick the rider loses it and puts a foot down.
 func step(one_handed: bool, speed: float, steer: float, delta: float) -> bool:
 	foot_left = maxf(foot_left - delta, 0.0)
+	if _shake_left > 0.0:
+		_shake_left = maxf(_shake_left - delta, 0.0)
+		lean = SHAKE * _shake_left / SHAKE_SECONDS * sin((SHAKE_SECONDS - _shake_left) * SHAKE_RATE)
+		return false
 	if not one_handed or speed < MIN_SPEED or foot_left > 0.0:
 		lean = move_toward(lean, 0.0, RIGHTING * delta)
 		return false
@@ -48,6 +58,14 @@ func step(one_handed: bool, speed: float, steer: float, delta: float) -> bool:
 	lean = signf(lean)
 	foot_left = FOOT_SECONDS
 	return true
+
+
+func shake() -> void:
+	_shake_left = SHAKE_SECONDS
+
+
+func is_shaking() -> bool:
+	return _shake_left > 0.0
 
 
 ## The turn the lean gives the bike (radians a second about Y: positive is left).

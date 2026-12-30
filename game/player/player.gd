@@ -494,8 +494,10 @@ func _ride(delta: float) -> void:
 	rotation.y = vehicle.rotation.y + vehicle.seat_yaw(seat) + _ride_look
 	velocity = Vector3.ZERO
 	is_sprinting = false
-	# In the saddle one gets one's breath back as standing still.
-	_stamina.tick(delta, false)
+	# In the saddle one gets one's breath back as standing still, and spends it standing on the pedals; both only before the
+	# thorns, as the chase and the hunt in the corn are measured without.
+	if vehicle.is_easy():
+		_stamina.tick(delta, vehicle.is_dashing)
 	if _snap_to_seat:
 		_snap_to_seat = false
 		reset_physics_interpolation()
