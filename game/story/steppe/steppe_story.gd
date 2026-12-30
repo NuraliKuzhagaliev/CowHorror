@@ -301,6 +301,7 @@ func _ready() -> void:
 	field = FieldRide.create(_level, cow, stage, FieldRoute.of(_steppe, _level.get_node(^"FarmField") as Node3D))
 	field.caught.connect(_on_chase_caught)
 	field.said.connect(_on_field_line)
+	PhoneInHer.create(_level, field)
 	_retry_at = _marks["marker_group_wait"]
 	PhaseMeter.add_to(_level)
 

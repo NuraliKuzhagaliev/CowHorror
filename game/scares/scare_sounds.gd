@@ -35,6 +35,8 @@ const LOOPS: Dictionary[String, Array] = {
 	"fridge_hum_1": ["fridge_hum_2_loop", 4.0, 1.0],
 	"fridge_hum_2": ["fridge_hum_3_loop", 4.0, 1.0],
 	"fridge_hum_3": ["fridge_hum_4_loop", 4.0, 1.0],
+	# Arman's phone inside her (PhoneInHer).
+	"phone_in_her": ["arman_ring_body_loop", 12.0, 1.0],
 	# What a hush leaves in the ears: no silence is quite empty.
 	"silence": ["silence_pressure_loop", -9.0, 1.0],
 }
