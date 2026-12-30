@@ -118,8 +118,9 @@ const NOTICE_LINE: String = "S3_FLYER"
 ## The toilet room in model coordinates (x and z): the artist's 2.7 x 2.9 m room in the far left corner of the hall.
 const TOILET: Rect2 = Rect2(1570.9, -107.5, 3.0, 3.1)
 ## Back to the bridge, over it on foot, and on down the road to the time skip (model coordinates).
+## The third stretch keeps to the red path: beside it there are lamp posts.
 const ROUTE_BACK: PackedVector3Array = [
-	Vector3(1565.5, 9.2, -97.3), Vector3(1560.0, 9.4, -80.0), Vector3(1553.2, 9.6, -58.2), Vector3(1530.0, 9.6, -59.0),
+	Vector3(1565.5, 9.2, -97.3), Vector3(1560.0, 9.4, -80.0), Vector3(1553.2, 9.6, -58.7), Vector3(1513.0, 9.6, -61.5),
 	Vector3(1505.6, 9.6, -59.0),
 ]
 const ROUTE_OVER: PackedVector3Array = [
