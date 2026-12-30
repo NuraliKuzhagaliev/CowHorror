@@ -3,20 +3,21 @@ extends RefCounted
 ## Cuts a limb out of a character's own skinned mesh (docs/KILL_SCENE.md): the triangles whose corners are carried mostly by
 ## the limb's bones, skinned into the arm's bent pose (`KillPose.bent_arm`: the elbow and wrist bent, the upper arm at
 ## rest), as a plain mesh with the model's own materials. The torn arm that flies and stays is this mesh, so it looks like
-## the victim's sleeve and hand on every rig, and like the arm the body held out just before. Cached per character and side.
+## the victim's sleeve and hand on every rig, and like the arm the body held out just before. Cached per character, side and
+## set of clothes (HeroLook).
 ## Points are in the skeleton's space.
 
 ## A corner belongs to the limb when the limb's bones carry at least this much of it.
 const LIMB_WEIGHT: float = 0.5
 
-## Key "character:side" -> [ArrayMesh, shoulder joint, centre, elbow joint, the far end of the hand].
+## Key "character:side:is dirty" -> [ArrayMesh, shoulder joint, centre, elbow joint, the far end of the hand].
 static var _cache: Dictionary[String, Array] = {}
 
 
 ## The arm of `body`'s character (`side` 0 right, 1 left): [mesh, shoulder, centre, elbow, hand end], the points in the
 ## skeleton's space, or an empty array when the rig has no such arm.
 static func arm_of(body: KillBody, side: int) -> Array:
-	var key: String = "%d:%d" % [body.character, side]
+	var key: String = "%d:%d:%s" % [body.character, side, HeroLook.is_dirty]
 	if _cache.has(key):
 		return _cache[key]
 	var made: Array = _cut_arm(body, side)

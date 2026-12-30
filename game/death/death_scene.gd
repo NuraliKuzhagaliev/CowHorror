@@ -75,6 +75,7 @@ static func fallen(extra: Dictionary) -> Node3D:
 	model.position = Vector3(-0.85, LIE_HEIGHT, 0.0)
 	root.add_child(model)
 	PsxMaterial.apply_to(model)
+	HeroLook.dress(model)
 	var clips: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 	clips.play(&"crouch_idle")
 	clips.seek(0.0, true)

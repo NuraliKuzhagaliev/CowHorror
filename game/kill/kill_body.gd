@@ -76,6 +76,7 @@ func _build() -> void:
 		model.rotation.y = HumanRig.MODEL_YAW
 	pivot.add_child(model)
 	PsxMaterial.apply_to(model)
+	HeroLook.dress(model)
 	var players: Array[Node] = model.find_children("*", "AnimationPlayer", true, false)
 	_animation = players[0] as AnimationPlayer if not players.is_empty() else null
 	if _animation != null and human:

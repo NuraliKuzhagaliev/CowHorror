@@ -3,23 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://f2i8au7kxwvg"
-path.s3tc="res://.godot/imported/char_p3_tex_p3_body.png-0f2c07b1abd9d76c0659204ecf06aa09.s3tc.ctex"
+path="res://.godot/imported/char_p3_tex_p3_body.png-0f2c07b1abd9d76c0659204ecf06aa09.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
-}
-generator_parameters={
-"md5": "9e9aac39d974c7294a962e57a1f7a33c"
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/models/characters/p3/char_p3_tex_p3_body.png"
-dest_files=["res://.godot/imported/char_p3_tex_p3_body.png-0f2c07b1abd9d76c0659204ecf06aa09.s3tc.ctex"]
+dest_files=["res://.godot/imported/char_p3_tex_p3_body.png-0f2c07b1abd9d76c0659204ecf06aa09.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -27,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
