@@ -1,0 +1,148 @@
+class_name FarmScares
+extends Node
+## The scares of the farm that answer to what somebody does there (docs/SCARES.md, section 5, chapter 2): the host watches the fridge, the
+## wardrobes, the coat, the niche, the den and the starter, asks the rules and the evening's rhythm, and lets the director play the card.
+## Every one of them may be refused, and then nothing at all is missing: no way, no thing and no goal hangs on them.
+
+const NODE_NAME: String = "FarmScares"
+const LOOK_EVERY: float = 0.1
+## Whoever has a hand on the fridge stands no further from it than this; turned away, no further than that.
+const AT_FRIDGE: Vector3 = Vector3(65.2, 1.5, -47.2)
+const FRIDGE_NEAR: Vector2 = Vector2(2.6, 3.4)
+## He has looked into it for so long before turning away counts; so far off his view it is then (cosine).
+const LOOKED_IN: float = 1.6
+const TURNED: float = 0.1
+
+var director: ScareDirector
+var asel: Asel
+var signs: HouseSigns
+## Seconds the team has been inside the fence.
+var on_farm: float = 0.0
+
+var _level: Node3D
+var _story: FarmsteadStory
+var _hunters: FarmHunters
+var _furniture: Openables
+var _fridge: AselFridge
+var _look_in: float = 0.0
+var _open_for: float = -1.0
+var _warm: Array[Resource] = []
+
+
+static func create(level: Node3D, farm: Node3D, scares: ScareDirector, story: FarmsteadStory, hunters: FarmHunters, furniture: Openables) -> FarmScares:
+	var made: FarmScares = FarmScares.new()
+	made.name = NODE_NAME
+	made._level = level
+	made.director = scares
+	made._story = story
+	made._hunters = hunters
+	made._furniture = furniture
+	made.asel = Asel.make()
+	level.add_child(made.asel)
+	made.signs = HouseSigns.create(level, farm, made.asel)
+	level.add_child(made)
+	return made
+
+
+func _ready() -> void:
+	add_to_group(&"stateful")
+	_warm = FarmScareSounds.warm()
+	_fridge = AselFridge.new()
+	_fridge.asel = asel
+	_fridge.signs = signs
+	_fridge.furniture = _furniture
+	director.add(_fridge)
+	_furniture.moved.connect(_on_moved)
+	ScareWarmUp.show_once(_level, asel)
+
+
+func _physics_process(delta: float) -> void:
+	if not multiplayer.is_server():
+		return
+	if _story.phase >= FarmsteadStory.Phase.LOOK and _story.phase <= FarmsteadStory.Phase.SEARCH:
+		on_farm += delta
+	var team: Array[Player] = director.team()
+	signs.tick(delta, team, _story.phase in [FarmsteadStory.Phase.LOOK, FarmsteadStory.Phase.SEARCH] and director.is_free() and not _has_been(AselFridge.ID))
+	_look_in -= delta
+	if _look_in <= 0.0:
+		_look_in = LOOK_EVERY
+		_watch_the_fridge(LOOK_EVERY)
+
+
+func _has_been(id: String) -> bool:
+	return ScareDirector.evening.has(id)
+
+
+# ---- the fridge ---------------------------------------------------------------------------------------------------------
+
+func may_fridge() -> bool:
+	var is_before_him: bool = _story.phase == FarmsteadStory.Phase.LOOK
+	if _has_been(AselFridge.ID) or not director.is_free() or not (is_before_him or _story.phase == FarmsteadStory.Phase.SEARCH):
+		return false
+	return FarmScareRules.may_fridge(on_farm, signs.count(), is_before_him, ScareDirector.rhythm.may(ScareRhythm.Kind.BIG),
+		_hunters.farmer.global_position.distance_to(AT_FRIDGE))
+
+
+## Who stands at the fridge: `at` it, or turned away from it.
+func _who_is_at_the_fridge(is_turned: bool) -> Player:
+	var found: Player = null
+	for player: Player in director.team():
+		var eyes: Transform3D = player.view_transform()
+		var to: Vector3 = AT_FRIDGE - eyes.origin
+		if not player.has_free_hands() or to.length() > (FRIDGE_NEAR.y if is_turned else FRIDGE_NEAR.x):
+			continue
+		if ((-eyes.basis.z).dot(to.normalized()) < TURNED) != is_turned:
+			continue
+		if found == null or to.length() < found.view_transform().origin.distance_to(AT_FRIDGE):
+			found = player
+	return found
+
+
+func _on_moved(part: Openables.Part) -> void:
+	if not multiplayer.is_server() or _furniture.furniture_of(part.id) != AselFridge.FURNITURE:
+		return
+	if part.state == Openables.State.OPEN:
+		_open_for = 0.0
+		if may_fridge():
+			_hold_breath.rpc()
+	elif part.state == Openables.State.SHUT:
+		_open_for = -1.0
+		_startle(_who_is_at_the_fridge(false))
+
+
+## Somebody has looked in and turns away without shutting it.
+func _watch_the_fridge(delta: float) -> void:
+	if _open_for < 0.0:
+		return
+	if _who_is_at_the_fridge(false) != null:
+		_open_for += delta
+	elif _open_for >= LOOKED_IN:
+		var turned: Player = _who_is_at_the_fridge(true)
+		_open_for = 0.0
+		_startle(turned)
+
+
+func _startle(victim: Player) -> void:
+	if victim != null and may_fridge():
+		director.start(AselFridge.ID, victim.get_multiplayer_authority())
+
+
+## Every peer: the crickets stop while he looks in.
+@rpc("authority", "call_local", "reliable")
+func _hold_breath() -> void:
+	director.kit.hush(0.8, 7.0)
+
+
+# ---- a saved game -------------------------------------------------------------------------------------------------------
+
+func get_state() -> Dictionary:
+	return {"on_farm": on_farm, "signs": signs.get_state()}
+
+
+func set_state(state: Dictionary) -> void:
+	if not multiplayer.is_server():
+		return
+	var saved: Variant = state.get("on_farm")
+	on_farm = clampf(float(saved), 0.0, 36000.0) if (saved is float or saved is int) and is_finite(float(saved)) else 0.0
+	_open_for = -1.0
+	signs.set_state(state.get("signs") as Dictionary if state.get("signs") is Dictionary else {})

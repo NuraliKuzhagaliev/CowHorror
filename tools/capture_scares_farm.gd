@@ -1,0 +1,242 @@
+extends Node
+## Not shipped. The scares of the farm as a player sees them, in the real game (Main) with its final screen effect.
+## godot --path . --resolution 1280x720 res://tools/capture_scares_farm.tscn -- OUT_FOLDER MODE [args]
+##   look NAME x y z tx ty tz ...      pictures from feet at x y z towards a point, the torch lit
+##   fridge | turn | wardrobe | ...    one scare: a sheet of twelve frames round the hit, and the longest frame of it
+
+const MAIN: PackedScene = preload("res://core/main.tscn")
+const CELL: Vector2i = Vector2i(640, 360)
+
+var _out: String
+var _main: Node
+var _level: Node3D
+var _player: Player
+var _args: PackedStringArray
+var _slowest: float = 0.0
+var _is_timing: bool = false
+
+
+func _ready() -> void:
+	_args = OS.get_cmdline_user_args()
+	_out = _args[0]
+	DirAccess.make_dir_recursive_absolute(_out)
+	Settings.picture = Settings.Picture.PIXELS
+	_main = MAIN.instantiate()
+	add_child(_main)
+	await _frames(20)
+	Settings.apply()
+	for menu: Node in _main.find_children("*", "MainMenu", true, false):
+		(menu as MainMenu).dismiss()
+	CutscenePlayer.enabled = false
+	_main.call(&"_start_chapter", 2)
+	await _until(_find_level)
+	await get_tree().create_timer(6.0).timeout
+	_player = Graybox.players(get_tree())[0]
+	(_level.get(&"story") as Node).set_physics_process(false)
+	(_level.get_node(FarmSupplies.NODE_NAME) as FarmSupplies).items["TorchBarnTable"].take(_player)
+	await _frames(30)
+	var mode: String = _args[1]
+	if mode == "look":
+		await _look()
+	else:
+		await call(StringName("_" + mode))
+	get_tree().quit()
+
+
+func _process(delta: float) -> void:
+	if _is_timing:
+		_slowest = maxf(_slowest, delta)
+
+
+func _find_level() -> bool:
+	for node: Node in _main.find_children("*", "FarmsteadStory", true, false):
+		_level = node.get_parent() as Node3D
+	return _level != null and not Graybox.players(get_tree()).is_empty()
+
+
+func _until(done: Callable, seconds: float = 40.0) -> void:
+	var left: float = seconds
+	while left > 0.0:
+		if done.call():
+			return
+		await get_tree().process_frame
+		left -= get_process_delta_time()
+	push_error("waited in vain")
+
+
+func _frames(count: int) -> void:
+	for _i: int in count:
+		await get_tree().process_frame
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _stand(feet: Vector3, at: Vector3) -> void:
+	_player.global_position = feet
+	_player.velocity = Vector3.ZERO
+	_player.reset_physics_interpolation()
+	_turn_to(at)
+
+
+func _turn_to(at: Vector3) -> void:
+	var to: Vector3 = at - _player.global_position - Vector3.UP * 1.62
+	_player.rotation.y = atan2(-to.x, -to.z)
+	_player.set_pitch(atan2(to.y, Vector2(to.x, to.z).length()))
+
+
+func _torch(on: bool) -> void:
+	if _player.flashlight.is_on != on:
+		_player.flashlight.toggle()
+
+
+func _point(from: int) -> Vector3:
+	return Vector3(float(_args[from]), float(_args[from + 1]), float(_args[from + 2]))
+
+
+func _look() -> void:
+	_torch(true)
+	for index: int in range(2, _args.size(), 7):
+		_stand(_point(index + 1), _point(index + 4))
+		await _frames(45)
+		await _save(_args[index])
+
+
+func _picture() -> Image:
+	await RenderingServer.frame_post_draw
+	return get_viewport().get_texture().get_image()
+
+
+func _save(called: String) -> void:
+	(await _picture()).save_png("%s/%s.png" % [_out, called])
+
+
+## Twelve pictures at these seconds from now, on one sheet, and each of `whole` in full size.
+func _strip(called: String, times: Array[float], whole: Array[int] = []) -> void:
+	var sheet: Image = Image.create_empty(CELL.x * 3, CELL.y * ceili(times.size() / 3.0), false, Image.FORMAT_RGB8)
+	var clock: float = 0.0
+	for index: int in times.size():
+		while clock < times[index]:
+			await get_tree().process_frame
+			clock += get_process_delta_time()
+		var picture: Image = await _picture()
+		if whole.has(index):
+			picture.save_png("%s/%s_%02d.png" % [_out, called, index])
+		picture.convert(Image.FORMAT_RGB8)
+		picture.resize(CELL.x, CELL.y, Image.INTERPOLATE_BILINEAR)
+		sheet.blit_rect(picture, Rect2i(Vector2i.ZERO, CELL), Vector2i(index % 3 * CELL.x, index / 3 * CELL.y))
+	sheet.save_jpg("%s/%s.jpg" % [_out, called], 0.9)
+
+
+# ---- the scares ----------------------------------------------------------------------------------------------------------
+
+func _scares() -> FarmScares:
+	return _level.get(&"scares") as FarmScares
+
+
+## Everything that would refuse a scare is out of the way.
+func _allow() -> void:
+	_scares().on_farm = 1000.0
+	_scares().signs.noticed = {0: true, 1: true}
+	var story: FarmsteadStory = _level.get(&"story") as FarmsteadStory
+	story.phase = FarmsteadStory.Phase.LOOK
+	ScareDirector.rhythm.story_beat()
+	await _wait(0.2)
+	ScareDirector.rhythm.advance(1200.0)
+
+
+func _fridge() -> void:
+	_torch(true)
+	await _allow()
+	_stand(Vector3(64.15, 0.65, -46.75), Vector3(65.3, 1.45, -47.25))
+	await _wait(2.0)
+	var furniture: Openables = _level.get(&"furniture") as Openables
+	var door: Openables.Part = furniture.parts_of("house_fridge")[0]
+	print("MAY ", _scares().may_fridge(), " free ", _scares().director.is_free(), " wait ", _level.story.scares_wait(), " hunted ", _scares().director._is_hunted(), " signs ", _scares().signs.count(), " playing ", _scares().director.is_playing(), " been ", ScareDirector.evening)
+	_is_timing = true
+	furniture._on_used(_player, door)
+	if _args.size() > 2:
+		await _wait(3.0)
+		print("SLOWEST %.1f ms" % (_slowest * 1000.0))
+		return
+	await _strip("fridge", [0.2, 0.42, 0.52, 0.58, 0.68, 0.85, 1.05, 1.2, 1.4, 1.65, 1.95, 2.4] as Array[float], [3, 5, 7, 8] as Array[int])
+	print("SLOWEST %.1f ms" % (_slowest * 1000.0))
+	await _wait(2.0)
+	_turn_to(Vector3(65.3, 1.7, -47.2))
+	await _wait(0.3)
+	await _save("fridge_print")
+
+
+func _turn() -> void:
+	_torch(true)
+	await _allow()
+	_stand(Vector3(64.15, 0.65, -46.75), Vector3(65.3, 1.45, -47.25))
+	await _wait(1.0)
+	var furniture: Openables = _level.get(&"furniture") as Openables
+	var door: Openables.Part = furniture.parts_of("house_fridge")[0]
+	if door.state != Openables.State.OPEN:
+		furniture._on_used(_player, door)
+	else:
+		_scares()._open_for = 0.0
+	await _wait(2.5)
+	_turn_to(Vector3(61.0, 1.6, -44.0))
+	await _strip("turn", [0.05, 0.12, 0.2, 0.26, 0.35, 0.5, 0.7, 0.85, 1.0, 1.3, 1.6, 2.0] as Array[float], [4, 6] as Array[int])
+
+
+func _prints() -> void:
+	_torch(true)
+	await _allow()
+	_scares().signs._apply_trail(0.0)
+	var way: MultiMeshInstance3D = _scares().signs._trail
+	print("NOTE ", way.visible, " ", way.multimesh.instance_count, " ", way.get_aabb(), " ", way.multimesh.get_instance_transform(5))
+	_stand(Vector3(63.6, 0.65, -40.0), Vector3(62.6, 0.6, -42.0))
+	await _wait(1.0)
+	await _save("near")
+	_stand(Vector3(60.0, 0.65, -40.6), Vector3(56.0, 0.6, -39.2))
+	await _wait(1.0)
+	await _save("corridor")
+	_stand(Vector3(56.8, 0.65, -39.4), Vector3(53.9, 0.6, -35.2))
+	await _wait(1.0)
+	await _save("hall")
+	_stand(Vector3(57.3, 0.65, -32.6), HouseSigns.STRAW_AT)
+	await _wait(1.0)
+	await _save("straw")
+
+
+func _signs() -> void:
+	_torch(true)
+	await _allow()
+	var signs: HouseSigns = _scares().signs
+	_stand(Vector3(63.6, 0.65, -44.0 - 1.6), HouseSigns.BOWLS[0])
+	await _wait(1.0)
+	await _save("bowl_0")
+	signs._apply_trail(0.0)
+	_stand(Vector3(61.6, 0.65, -37.6), Vector3(62.9, 0.6, -42.0))
+	await _wait(1.0)
+	await _save("trail_door")
+	_stand(Vector3(60.0, 0.65, -40.0), Vector3(54.0, 0.4, -36.3))
+	await _wait(1.0)
+	await _save("trail_hall")
+	signs._wet_for = 60.0
+	await _wait(0.5)
+	await _save("trail_dry")
+	_stand(Vector3(57.3, 0.65, -32.6), HouseSigns.STRAW_AT)
+	await _wait(1.0)
+	await _save("straw")
+	signs._put_bowl(2)
+	_stand(Vector3(57.6, 0.65, -36.2), HouseSigns.BOWLS[2])
+	await _wait(1.0)
+	await _save("bowl_2")
+	signs._put_bowl(1)
+	_stand(Vector3(68.8, 3.65, -51.2), HouseSigns.BOWLS[1])
+	await _wait(1.0)
+	await _save("bowl_1")
+	signs._put_bowl(3)
+	_stand(Vector3(64.6, -1.75, -44.6), HouseSigns.BOWL_BELOW)
+	await _wait(1.0)
+	await _save("bowl_3")
+	_stand(Vector3(68.4, 3.65, -50.6), HouseSigns.HOLE + Vector3.UP * 0.2)
+	await _wait(1.0)
+	signs._apply_heel()
+	await _strip("heel", [0.05, 0.2, 0.35, 0.45, 0.52, 0.6, 0.68, 0.76, 0.85, 0.95, 1.1, 1.3] as Array[float], [0, 5])
