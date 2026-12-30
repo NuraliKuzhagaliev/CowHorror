@@ -33,6 +33,7 @@ static func create(level: Node3D, friend: RoadFriend) -> HalfBar:
 	half.item.data = BAR
 	half.add_child(half.item)
 	level.add_child(half)
+	BrokenBar.halve(half.item)
 	return half
 
 

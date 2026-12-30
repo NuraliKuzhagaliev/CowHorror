@@ -114,9 +114,9 @@ func test_the_first_ring_is_answered_with_a_word() -> void:
 func test_the_place_beside_somebody() -> void:
 	assert_almost_eq(RoadFriend.beside_of(0.0, 0.0), RoadFriend.BESIDE, 0.001)
 	assert_almost_eq(RoadFriend.beside_of(0.0, -0.8), -RoadFriend.BESIDE, 0.001, "on the side he is on")
-	assert_almost_eq(RoadFriend.beside_of(1.2, 1.4), 1.2 - RoadFriend.BESIDE, 0.001, "no room there: the other one")
+	assert_almost_eq(RoadFriend.beside_of(0.8, 1.0), 0.8 - RoadFriend.BESIDE, 0.001, "no room there: the other one")
 	for theirs: float in [-1.5, -0.7, 0.0, 0.4, 1.5]:
-		assert_gt(absf(RoadFriend.beside_of(theirs, 0.0) - theirs), 1.0, "never on top of them")
+		assert_gt(absf(RoadFriend.beside_of(theirs, 0.0) - theirs), 0.9, "never on top of them")
 
 
 func test_the_river_leaves_room_to_race() -> void:

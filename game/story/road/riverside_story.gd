@@ -74,6 +74,8 @@ const HOP_ON_AFTER: float = 5.0
 ## over to another one who is nearer by this much.
 const BESIDE_AHEAD: float = 0.5
 const CROSSES_AHEAD: float = 3.0
+## With no room beside them he rides behind their shoulder.
+const NO_ROOM_AHEAD: float = -2.6
 const KEEPS_HIS_COMPANION: float = 4.0
 ## By the river nobody is held who is no further ahead than this (metres): there is room to race.
 const FREE_BY_THE_RIVER: float = 25.0
@@ -841,7 +843,7 @@ func _follow(team: Array[Player], delta: float) -> void:
 	friend.companion = _companion_among(awake)
 	var beside: float = NAN
 	if friend.companion != null:
-		var ahead: float = CROSSES_AHEAD if friend.is_crossing_over() else BESIDE_AHEAD
+		var ahead: float = CROSSES_AHEAD if friend.is_crossing_over() else NO_ROOM_AHEAD if friend.has_no_room else BESIDE_AHEAD
 		beside = _along(_route, friend.companion.global_position) + ahead - _lead.gap
 	friend.speed = _lead.pace(friend.distance, riders, minf(total, _hold_at), delta, beside)
 	# At the end of the way the stop itself waits (_ready_here): the clock is counted once, and never reset here.

@@ -61,12 +61,14 @@ const PASS_REACH: float = 5.0
 const PASS_SPEED: float = 1.4
 ## He only moves over where there is ground beside his line (not off the edge of a bridge), this near to its height (metres).
 const PASS_GROUND: float = 1.2
-## Riding beside somebody he keeps this far from them, and no further than this from the middle of his way (metres). He
-## looks for room there so often (ticks), and weaves a little all the while: so far (metres), so quickly (radians a second).
-const BESIDE: float = 1.35
-const BESIDE_MOST: float = 1.5
+## Riding beside somebody he keeps this far from them, and no further than this from the middle of his way (metres): the
+## path by the river is three metres wide, further out his wheels are in the grass. He looks for room there so often
+## (ticks), and weaves a little all the while: so far (metres), so quickly (radians a second).
+const BESIDE: float = 1.0
+const BESIDE_MOST: float = 1.0
+const NARROW: float = 0.3
 const BESIDE_EVERY: int = 6
-const SWAY: float = 0.13
+const SWAY: float = 0.08
 const SWAY_RATE: float = 1.7
 ## His bike leans into a move to the side by this much for each m/s of it (radians).
 const SIDE_LEAN: float = 0.09
@@ -111,6 +113,8 @@ var _aside: float = 0.0
 var companion: Player
 var _beside: float = 0.0
 var _beside_ticks: int = 0
+## Host: there is no room beside his companion now: he drops behind their shoulder.
+var has_no_room: bool = false
 var _sway_clock: float = 0.0
 
 var _bike: HeroBike
@@ -248,6 +252,7 @@ func _side_now() -> float:
 		return 0.0
 	if not is_instance_valid(companion) or companion.is_dead:
 		companion = null
+		has_no_room = false
 		return _side_to_pass()
 	_sway_clock += _step
 	_beside_ticks -= 1
@@ -267,16 +272,17 @@ func _side_beside() -> float:
 		var off: Vector3 = player.global_position - global_position
 		if player != companion and Vector2(off.x, off.z).length() < PASS_SIDE * 1.5:
 			return _side_to_pass()
-	return side if not _is_walled(right * (side - _aside)) and _has_ground_aside(side) else _side_to_pass()
+	has_no_room = _is_walled(right * (side - _aside)) or not _has_ground_aside(side)
+	return _side_to_pass() if has_no_room else side
 
 
 ## Where he rides beside somebody who is `theirs` metres to the right of his line while he is `his`: on the side he is on, as
-## long as there is room for him there.
-static func beside_of(theirs: float, his: float) -> float:
+## long as there is room for him there. A little less room (NARROW) does not send him across their line and back.
+static func beside_of(theirs: float, his: float, apart: float = BESIDE) -> float:
 	var side: float = signf(his - theirs) if absf(his - theirs) > 0.2 else (-1.0 if theirs > 0.0 else 1.0)
-	if absf(theirs + side * BESIDE) > BESIDE_MOST and absf(theirs - side * BESIDE) < absf(theirs + side * BESIDE):
+	if absf(theirs + side * apart) > BESIDE_MOST + NARROW and absf(theirs - side * apart) < absf(theirs + side * apart):
 		side = -side
-	return clampf(theirs + side * BESIDE, -BESIDE_MOST, BESIDE_MOST)
+	return clampf(theirs + side * apart, -BESIDE_MOST, BESIDE_MOST)
 
 
 ## Host: he has yet to get across the line of his companion: a little ahead of them there is room for it.
