@@ -90,7 +90,7 @@ func _process_modification_with_delta(delta: float) -> void:
 			_pose_fingers(skeleton, side, targets.hand_shape[side], 0.0)
 	if rig.has_hands():
 		for side: int in 2:
-			_ease_wrist(skeleton, side)
+			rig.ease_wrist(skeleton, side)
 	_measure(skeleton)
 	if hands != null:
 		hands.place(rig, skeleton, hand_position)
@@ -144,17 +144,6 @@ func _turn_hand(
 		turned = WristJoint.limit(rig, side, turned, way)
 	var forearm: Basis = skeleton.get_bone_global_pose(forearm_bone).basis.orthonormalized()
 	skeleton.set_bone_pose_rotation(hand_bone, (forearm.inverse() * turned).get_rotation_quaternion())
-
-
-## The last word on each wrist, whatever posed it: a hand a clip bends too far comes back to what a wrist can do, and the
-## arm shares its roll.
-func _ease_wrist(skeleton: Skeleton3D, side: int) -> void:
-	var forearm: Basis = skeleton.get_bone_global_pose(rig.forearm[side]).basis.orthonormalized()
-	var turned: Basis = forearm * Basis(skeleton.get_bone_pose_rotation(rig.hand[side]))
-	var allowed: Basis = WristJoint.limit(rig, side, turned, forearm * rig.wrist_vec[side].normalized())
-	if not allowed.is_equal_approx(turned):
-		skeleton.set_bone_pose_rotation(rig.hand[side], (forearm.inverse() * allowed).get_rotation_quaternion())
-	rig.share_roll(skeleton, side)
 
 
 ## Puts the fingers where `shape` has them by `amount`, the rest of the way where the clip leaves a loose hand.

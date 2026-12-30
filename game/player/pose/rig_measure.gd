@@ -199,9 +199,22 @@ func bend_from(side: int, back: Vector3) -> Vector2:
 	)
 
 
+## The last word on a wrist, whatever posed it (a solve, a clip): a hand bent too far comes back to what a wrist can do, and
+## the arm shares its roll. Call it once, when the arm is where it is going to be.
+func ease_wrist(skeleton: Skeleton3D, side: int) -> void:
+	var fore: Basis = skeleton.get_bone_global_pose(forearm[side]).basis.orthonormalized()
+	var turned: Basis = fore * Basis(skeleton.get_bone_pose_rotation(hand[side]))
+	var allowed: Basis = WristJoint.limit(self, side, turned, fore * wrist_vec[side].normalized())
+	if not allowed.is_equal_approx(turned):
+		skeleton.set_bone_pose_rotation(hand[side], (fore.inverse() * allowed).get_rotation_quaternion())
+	share_roll(skeleton, side)
+
+
 ## Shares the roll of a posed hand out over the arm (WristJoint): the upper arm, the elbow and the forearm go along with it,
 ## and the hand stays exactly where it is. Nothing is left that only the wrist would do.
 func share_roll(skeleton: Skeleton3D, side: int) -> void:
+	if forearm_twist[side] >= 0:
+		skeleton.reset_bone_pose(forearm_twist[side])
 	var elbow: Transform3D = skeleton.get_bone_global_pose(forearm[side])
 	var above: Transform3D = skeleton.get_bone_global_pose(upper_arm[side])
 	var fore: Basis = elbow.basis.orthonormalized()

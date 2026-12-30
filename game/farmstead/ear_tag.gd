@@ -184,6 +184,7 @@ func _raise(skeleton: Skeleton3D) -> void:
 	var forearm: Basis = skeleton.get_bone_global_pose(_rig.forearm[side]).basis.orthonormalized()
 	var turned: Quaternion = (forearm.inverse() * wanted).get_rotation_quaternion()
 	skeleton.set_bone_pose_rotation(hand, skeleton.get_bone_pose_rotation(hand).slerp(turned, share))
+	_rig.ease_wrist(skeleton, side)
 
 
 ## The ring sits on the sleeve, the plate hangs from its lower side and swings.
