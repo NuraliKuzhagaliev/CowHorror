@@ -115,6 +115,25 @@ func test_the_host_sees_the_bottle_held_the_way_the_client_holds_it() -> void:
 	assert_between(seen.global_position.distance_to(eyes), 0.25, 0.75, "held up in front, not at the hip")
 
 
+## What a wrist cannot do the hand gives up by the view alone: neither the breathing of the body nor the other place the
+## owner has his shoulder at turns the bottle.
+func test_a_held_bottle_stands_still_and_alike_on_both_screens() -> void:
+	await _hold_and_look_up()
+	for look: float in [0.5, 0.0, -0.5]:
+		_player(_client, _client_id).set_pitch(look)
+		await wait_seconds(1.0)
+		var first: Vector3 = _bottle(_client).global_basis.y
+		var drift: float = 0.0
+		var apart: float = 0.0
+		for frame: int in 120:
+			await wait_process_frames(1)
+			var own: Vector3 = _bottle(_client).global_basis.y
+			drift = maxf(drift, rad_to_deg(first.angle_to(own)))
+			apart = maxf(apart, rad_to_deg(own.angle_to(_bottle(_host).global_basis.y)))
+		assert_lt(drift, 1.5, "look %.1f: it stands still for its owner" % look)
+		assert_lt(apart, 4.0, "look %.1f: the others see it turned the same way" % look)
+
+
 ## A changed game of the client: the backpack and the camera answer it so many times a second and no more, for each is
 ## heard and seen by everybody. Whoever presses now and then is always answered.
 func test_a_flood_from_the_client_is_cut_short() -> void:

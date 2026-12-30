@@ -9,6 +9,8 @@ extends RefCounted
 
 const RIGHT: int = RigMeasure.RIGHT
 const LEFT: int = RigMeasure.LEFT
+## Where the right shoulder is from the eyes, by the heading: between where its owner has it and where the others see it.
+const SHOULDER: Vector3 = Vector3(0.17, -0.25, 0.03)
 ## Elbows bend down, out and a little back.
 const ARM_POLE: Vector3 = Vector3(0.55, -1.0, 0.35)
 ## With the phone before the face the elbow hangs straight down, out of the picture.
@@ -202,10 +204,12 @@ func plan(rig: RigMeasure, skeleton: Skeleton3D) -> void:
 				var frame: Transform3D = _item_frame(eyes, hands)
 				_contact[RIGHT] = _grip_hand(hands, RIGHT, grip, grip.palm, frame.basis, share)
 				_aim_hand(RIGHT, frame.origin, share)
+				_ease_hand(rig, RIGHT, eyes)
 				if grip.style == ItemGrip.Style.TWO_HANDS:
 					var placed: Transform3D = HeldPose.item_from_palm(frame, grip, _contact[RIGHT])
 					_contact[LEFT] = _grip_hand(hands, LEFT, grip, grip.palm_left, frame.basis, share)
 					_aim_hand(LEFT, placed * _contact[LEFT], share)
+					_ease_hand(rig, LEFT, eyes)
 				elif shared > 0.0 and hands and torch_amount <= 0.0:
 					_support(HeldPose.item_from_palm(frame, grip, _held_at(hands)), share * smoothstep(0.0, 1.0, shared * lift))
 			ItemGrip.Style.HANG:
@@ -213,6 +217,8 @@ func plan(rig: RigMeasure, skeleton: Skeleton3D) -> void:
 				var hangs: Transform3D = _hanging(rig, skeleton, eyes)
 				_contact[RIGHT] = _grip_hand(hands, RIGHT, grip, grip.palm, hangs.basis, share)
 				_aim_hand(RIGHT, hangs.origin, share)
+				if is_own:
+					_ease_hand(rig, RIGHT, eyes)
 			ItemGrip.Style.HUG:
 				heft.step(_body_point(rig, skeleton, _hug_origin(rig)), _mass(), delta)
 				var hugged: Transform3D = _hugged(rig, skeleton)
@@ -231,6 +237,7 @@ func plan(rig: RigMeasure, skeleton: Skeleton3D) -> void:
 		var up: float = HandPath.arm_share(torch_amount)
 		_torch_contact = _grip_hand(hands, side, torch_grip, torch_grip.palm, lit.basis, up)
 		_aim_hand(side, lit.origin, up)
+		_ease_hand(rig, side, eyes)
 	_hold_up_for_a_look()
 
 
@@ -510,6 +517,19 @@ func _has_hold() -> bool:
 ## Only an item still held: one thrown or dropped this frame flies on its own and is never pulled back to the palm.
 func _has_item() -> bool:
 	return is_instance_valid(item) and item.state == WorldItem.State.HELD and grip != null and draw > 0.0
+
+
+## What the wrist cannot do for a hold before the eyes the hand gives up here, by the view alone (WristJoint.eased).
+func _ease_hand(rig: RigMeasure, side: int, eyes: Transform3D) -> void:
+	if oriented[side] <= 0.0:
+		return
+	var heading: Basis = HeldPose.heading_basis(eyes)
+	var shoulder: Vector3 = eyes.origin + heading * HeldPose.side_point(SHOULDER, side)
+	var turned: Basis = WristJoint.eased(
+		rig, side, rig.hand_basis(side, normal[side], thumb[side]), shoulder, target[side], heading * HeldPose.side_point(pole(side), side)
+	)
+	normal[side] = turned * rig.palm_normal[side]
+	thumb[side] = turned * rig.thumb_side[side]
 
 
 func _aim_hand(side: int, point: Vector3, amount: float) -> void:

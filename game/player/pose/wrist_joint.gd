@@ -17,6 +17,10 @@ const EASY: float = 0.95
 ## bent so much too far (radians).
 const MOST_SWIVEL: float = deg_to_rad(28.0)
 const MOST_STRAIN: float = deg_to_rad(20.0)
+## The hand and the arm that has to come to it are worked out from each other so many times.
+const ROUNDS: int = 3
+## A hand that holds something is given this share of the limits: the rest is for the body's own movement.
+const HELD: float = 0.8
 ## How a roll of the hand is shared: the upper arm, the elbow, the length of the forearm (its twist bone). The little that
 ## is left the wrist itself takes.
 const UPPER_SHARE: float = 0.36
@@ -43,11 +47,11 @@ static func is_natural(bend: Vector3, slack: float = 0.02) -> bool:
 
 
 ## A hand turned to `hand` (its bone's basis) with the forearm coming along `way` (unit, the same space): the nearest turn
-## that the wrist can do.
-static func limit(rig: RigMeasure, side: int, hand: Basis, way: Vector3) -> Basis:
+## that the wrist can do, `share` of its limits.
+static func limit(rig: RigMeasure, side: int, hand: Basis, way: Vector3, share: float = 1.0) -> Basis:
 	var back: Vector3 = hand.inverse() * way
 	var bend: Vector2 = rig.bend_from(side, back)
-	var kept: Vector2 = Vector2(clampf(bend.x, -TO_BACK, TO_PALM), clampf(bend.y, -TO_LITTLE, TO_THUMB))
+	var kept: Vector2 = Vector2(clampf(bend.x, -TO_BACK * share, TO_PALM * share), clampf(bend.y, -TO_LITTLE * share, TO_THUMB * share))
 	if kept.is_equal_approx(bend):
 		return hand
 	var allowed: Vector3 = (
@@ -87,6 +91,21 @@ static func elbow_pole(
 	if strain <= eased:
 		return pole
 	return from.rotated(about, most * smoothstep(0.0, MOST_STRAIN, strain) * (1.0 - eased / strain))
+
+
+## The turn that a hand asked for `hand` with its palm at `palm` ends up with when the shoulder is at `shoulder` (one space,
+## any). For a hold that is placed from the eyes: what it gives up then hangs on the view alone, not on a shoulder that
+## breathes and that its owner has elsewhere than the others see it, so the thing stands still in the hand and alike for all.
+static func eased(rig: RigMeasure, side: int, hand: Basis, shoulder: Vector3, palm: Vector3, pole: Vector3) -> Basis:
+	var upper: float = rig.upper_arm_vec[side].length()
+	var fore: float = rig.wrist_vec[side].length()
+	var turned: Basis = hand
+	for time: int in ROUNDS:
+		var wrist: Vector3 = palm - turned * rig.palm_in_hand[side]
+		var way_out: Vector3 = elbow_pole(rig, side, hand, shoulder, wrist, upper, fore, pole)
+		var solution: TwoBoneIk.Solution = TwoBoneIk.solve(shoulder, wrist, upper, fore, way_out)
+		turned = limit(rig, side, hand, (solution.end - solution.joint).normalized(), HELD)
+	return turned
 
 
 static func _strain(rig: RigMeasure, side: int, hand: Basis, wrist: Vector3, elbow: Vector3) -> float:

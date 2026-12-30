@@ -18,8 +18,6 @@ var hip_position: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## Where the hips ended up (canonical).
 var hips_out: Vector3 = Vector3.ZERO
 
-## The hand and the arm that has to come to it are worked out from each other so many times.
-const WRIST_ROUNDS: int = 2
 ## An arm this straight (share of its length) reaches no further by itself.
 const STRAIGHT_ARM: float = 0.97
 ## The viewer's own shoulder comes out no further than this (metres): its open end would come into the picture. A body that
@@ -132,16 +130,18 @@ func _turn_hand(
 	var hand_bone: int = rig.hand[side]
 	var forearm_bone: int = rig.forearm[side]
 	var now: Basis = skeleton.get_bone_global_pose(hand_bone).basis.orthonormalized()
-	var turned: Basis = Basis(now.get_rotation_quaternion().slerp(wanted.get_rotation_quaternion(), amount))
+	var asked: Basis = Basis(now.get_rotation_quaternion().slerp(wanted.get_rotation_quaternion(), amount))
+	var turned: Basis = asked
 	var shoulder: Vector3 = skeleton.get_bone_global_pose(rig.upper_arm[side]).origin
-	for time: int in WRIST_ROUNDS:
+	for time: int in WristJoint.ROUNDS:
 		var wrist: Vector3 = goal - turned * rig.palm_in_hand[side]
 		var way_out: Vector3 = WristJoint.elbow_pole(
-			rig, side, turned, shoulder, wrist, _upper[side].length(), _wrist[side].length(), pole
+			rig, side, asked, shoulder, wrist, _upper[side].length(), _wrist[side].length(), pole
 		)
 		solve_limb(skeleton, rig.upper_arm[side], forearm_bone, _upper[side], _wrist[side], wrist, way_out, weight)
 		var way: Vector3 = skeleton.get_bone_global_pose(forearm_bone).basis.orthonormalized() * rig.wrist_vec[side].normalized()
-		turned = WristJoint.limit(rig, side, turned, way)
+		# From what was asked for every time: a hand that gave way once would give way again for nothing.
+		turned = WristJoint.limit(rig, side, asked, way)
 	var forearm: Basis = skeleton.get_bone_global_pose(forearm_bone).basis.orthonormalized()
 	skeleton.set_bone_pose_rotation(hand_bone, (forearm.inverse() * turned).get_rotation_quaternion())
 

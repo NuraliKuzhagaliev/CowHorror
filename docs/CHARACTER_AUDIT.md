@@ -195,6 +195,8 @@ Now:
   the scan) were moved to the hand's material. The hand's small texture (`tex_hand`) goes over into the forearm's colours at the wrist.
 - **Limits.** `WristJoint`: 65 degrees to the palm and the back, 22 to the thumb, 30 to the little finger. `InteractionPose` turns the elbow up to
   28 degrees round for a wrist that needs more; what is still too much the hand gives up, and what it holds goes with it.
+  A hold before the eyes gives it up by the view alone (`WristJoint.eased`, from `HeldHands`): the first try used the living
+  shoulder, and a bottle swayed with the breathing and leaned differently on another player's screen.
 - **Roll.** `RigMeasure.ease_wrist`, the last step for every arm, clips too: the upper arm, the elbow and the forearm share the roll. Whoever
   poses a hand after `InteractionPose` (as `EarTag` does) calls it again.
 - `test_wrist` goes through every item, every light, 200 random palms and every clip on five bodies.
