@@ -173,6 +173,13 @@ func mug() -> void:
 	await _from(eye, bike.global_position, PathWalker.heading_at(way, _rode), 1.5, "mug_3_my_bar_close")
 	await _ride_with(story, bike, way, _rode, 1.4, 6.4)
 	await _shot("mug_4_he_is_off")
+	# He has it again, seen from the saddle behind him.
+	story.set(&"_line", 9)
+	story.mug._apply(MugGame.ARMAN, MugGame.Stage.CARRIED, false)
+	for far: float in [3.0, 7.0]:
+		story.friend.distance = _rode + far
+		await _ride_with(story, bike, way, _rode, 0.4, 6.4)
+		await _shot("mug_9_he_has_it_%d" % int(far))
 	# The night road.
 	story.friend.mount()
 	_level.call(&"begin_at_night")
@@ -229,9 +236,9 @@ func block() -> void:
 		add_child(ball)
 		ball.global_position = PathWalker.point_at(story.on_ground(RiversideStory.ROUTE_BACK), 25.0 + step) + Vector3.UP * 0.2
 	eye.projection = Camera3D.PROJECTION_ORTHOGONAL
-	eye.size = 18.0
-	eye.global_position = at + Vector3.UP * 14.0
-	eye.look_at(at, Vector3.FORWARD)
+	eye.size = 44.0
+	eye.global_position = at + Vector3(-5.0, 30.0, -12.0)
+	eye.look_at(at + Vector3(-5.0, 0.0, -12.0), Vector3.FORWARD)
 	await _wait(3)
 	await _shot("block_top")
 	print("BLOCK model %s, way %s" % [RiversideKit.to_model(at), RiversideStory.ROUTE_BACK])

@@ -56,6 +56,7 @@ func _pace(plays: bool) -> void:
 		await _tag(ride, PackedVector3Array(_world(RiversideStory.ROUTE_FAR)), func() -> bool: return ride.phase >= RiversideStory.Phase.SHOPPING)
 	else:
 		await bot.go(_world(RiversideStory.ROUTE_FAR), 2.5, false, func() -> bool: return ride.phase >= RiversideStory.Phase.SHOPPING, 40.0)
+		bot.log_("PACE at the parking after %.1f s, he is %.1f m from it" % [ride.phase_time, PathWalker.length(ride._route) - ride.friend.distance])
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.SHOPPING, 40.0, "SHOPPING")
 	await bot.tap(&"interact")
 	await bot.go(_world(RiversideStory.WAY_IN.slice(0, 1)) + [ride.notes.notice.global_position + ride.notes.notice.global_basis.z * 1.3], 0.5, false, Callable(), 4.0)
