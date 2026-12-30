@@ -362,6 +362,7 @@ static func create(level: Node3D) -> RiversideStory:
 	if MugGame.MUG_GAME:
 		story.mug = MugGame.create(level, story.friend, story.talk)
 		story.mug.may_begin = story._may_begin_a_game
+		story.mug.may_speak = func() -> bool: return story._may_speak(Graybox.players(story.get_tree()))
 		story.bell.rung.connect(story.mug.on_rung)
 	# A weak lamp over the bike rack: without it the station's yard is black and the bikes cannot be found.
 	var lamp: OmniLight3D = OmniLight3D.new()
@@ -426,8 +427,7 @@ func tick(delta: float) -> void:
 		mug.tick(delta)
 	if couple != null and phase in [Phase.GATHER, Phase.RIDE]:
 		couple.overhear(team, narrator, delta)
-	# While they pass the two on the bench nobody of them begins another line.
-	if couple == null or phase != Phase.RIDE or not couple.is_passed_by(team):
+	if _may_speak(team):
 		talk.tick(delta, friend.global_position)
 	_mind_the_bridge(team, delta)
 	_mind_the_city(team, delta)
@@ -828,6 +828,11 @@ func _cut_at() -> float:
 ## Whether somebody may show the next new key now: nobody speaks, and the last one is a while ago.
 func _may_begin_a_game() -> bool:
 	return talk.is_over() and _key_ago >= KEYS_APART
+
+
+## While they pass the two on the bench nobody of them begins another line.
+func _may_speak(team: Array[Player]) -> bool:
+	return couple == null or phase != Phase.RIDE or not couple.is_passed_by(team)
 
 
 ## Host: a game moved him this tick; the rest of the ride is as ever.

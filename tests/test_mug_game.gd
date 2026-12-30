@@ -256,6 +256,17 @@ func test_he_asks_for_quiet_whatever_they_still_have_to_say() -> void:
 	assert_eq(_heard("S7_SIGN"), 0)
 
 
+func test_he_overtakes_whoever_rode_on_before_him() -> void:
+	var end: float = _night_road()
+	_along = end - MugGame.QUIET_FROM + 6.0
+	_story.friend.distance = _along - 8.0
+	_ride(1.5, 4.0)
+	assert_eq(_mug.stage, MugGame.Stage.LISTENING, "not given up at once")
+	_ride(5.0, 1.5)
+	assert_gt(_story.friend.distance, _along + 3.0, "he stands before them")
+	assert_eq(_mug.holder, 1)
+
+
 func test_whoever_is_loud_is_heard_and_nobody_is_held_up() -> void:
 	var end: float = _night_road()
 	_ride(20.0, 4.6, func() -> bool: return _mug._ear == MugGame.Ear.HEARD)

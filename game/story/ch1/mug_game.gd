@@ -108,6 +108,8 @@ var badge: MugBadge
 
 ## Host: whether the tag may begin now (the story: nobody speaks, no other key is being shown).
 var may_begin: Callable = func() -> bool: return true
+## Whether the team's talk goes on now (it stands still while they pass the two on the bench).
+var may_speak: Callable = func() -> bool: return true
 
 var _talk: Conversation
 var _friend: RoadFriend
@@ -399,6 +401,7 @@ func _take_a_breath() -> void:
 		return
 	_has_breathed = true
 	_is_breathing = true
+	_mood_for = 0.0
 	_note("a breath")
 	if _talk != null:
 		_talk.add(ChapterOneTalks.BREATHER)
@@ -513,6 +516,8 @@ func _without_it(riders: Array[Player], way: PackedVector3Array, delta: float) -
 	if _mood not in [Mood.REST, Mood.HUNT, Mood.TRICK]:
 		_to_mood(Mood.REST)
 	if _is_breathing:
+		if not may_speak.call():
+			_mood_for -= delta
 		_is_breathing = _mood_for < BREATH_AT_MOST and (_talk == null or not _talk.is_over())
 		if not _is_breathing and _talk != null:
 			# What was not said by then is not said: they play again.
@@ -659,6 +664,12 @@ func listen(team: Array[Player], way: PackedVector3Array, delta: float) -> bool:
 	if _ear == Ear.RIDES:
 		if _friend.distance < end - QUIET_FROM:
 			return false
+		var ahead: Player = _player(holder)
+		if ahead != null and _seen(ahead, way).x >= end - STANDS_AT:
+			# They are nearly there already: no use asking for quiet.
+			_note("too late to listen")
+			_give(ARMAN)
+			return false
 		_note("listens")
 		_to_stage(Stage.LISTENING)
 		# Whatever they still had to say, he wants to listen: a company of four has more of it than the road is long.
@@ -674,9 +685,12 @@ func listen(team: Array[Player], way: PackedVector3Array, delta: float) -> bool:
 	_grace = maxf(_grace - delta, 0.0)
 	_listened += delta
 	var riders: Array[Player] = _riders(team)
-	# On foot as well: whoever walks about there does not play.
-	var first: float = team.reduce(func(most: float, player: Player) -> float: return maxf(most, _seen(player, way).x), 0.0)
-	if not riders.has(_player(holder)) and _step_for > TAKES_WITHIN or _listened >= LISTENS_AT_MOST or first >= end - LAST_STAND or first > _friend.distance + REACH:
+	# Only whoever has it plays: the others may be there long before him. Somebody who is ahead of him before he has stopped is
+	# overtaken once more, as long as they are not past his place.
+	var it: Player = _player(holder)
+	var theirs: float = _seen(it, way).x if it != null else 0.0
+	var is_past: bool = theirs > _friend.distance + REACH and (_ear != Ear.GOES_ON or theirs >= _stand_at)
+	if not riders.has(it) and _step_for > TAKES_WITHIN or _listened >= LISTENS_AT_MOST or theirs >= end - LAST_STAND or is_past:
 		_note("gives in after %.1f" % _listened)
 		_give(ARMAN)
 		return false
