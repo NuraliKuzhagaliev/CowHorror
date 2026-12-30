@@ -3,6 +3,7 @@ LIGHT_FILE,light,light
 L4_UPSTAIRS,He's right above us.,Он прямо над нами.
 L4_UPSTAIRS_S,He's right above me.,Он прямо надо мной.
 SET_BRIGHTNESS,Brightness,Яркость
+SET_QUALITY_VERY_LOW,Very low,Очень низкая
 SET_QUALITY_LOW,Low,Низкая
 SET_QUALITY_MEDIUM,Medium,Средняя
 SET_QUALITY_HIGH,High,Высокая
@@ -10,3 +11,12 @@ BRIGHT_TITLE,Turn it until the second one is hardly there. You should not see th
 BRIGHT_OK,Into the dark,В темноту
 BRIGHT_SET,Set it in the dark,Настроить в темноте
 L9_MOTHS,The moths. Where did the moths go?,Мотыльки. Куда делись мотыльки?
+SET_FRAME_LIMIT,Frame limit,Ограничение кадров
+SET_LIMIT_30,30 a second,30 в секунду
+SET_LIMIT_60,60 a second,60 в секунду
+SET_LIMIT_120,120 a second,120 в секунду
+SET_LIMIT_144,144 a second,144 в секунду
+SET_LIMIT_SCREEN,As the screen,Как у экрана
+SET_LIMIT_NONE,No limit,Без ограничения
+SET_VSYNC,Vertical sync (no torn picture),Вертикальная синхронизация
+SET_SHOW_FPS,Show frames per second,Показывать кадры в секунду

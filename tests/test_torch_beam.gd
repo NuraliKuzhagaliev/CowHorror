@@ -71,8 +71,9 @@ func test_ones_own_torch_casts_shadows_on_every_setting_a_friends_does_not_on_lo
 		Settings.apply()
 		assert_true(_light.shadow_enabled, "the picture of the lens needs them (quality %d)" % quality)
 	assert_not_null(_light.light_projector)
-	Settings.quality = Settings.Quality.LOW
-	assert_false(Settings.flashlight_shadows(), "friends are asked by this one")
+	for quality: int in [Settings.Quality.VERY_LOW, Settings.Quality.LOW]:
+		Settings.quality = quality
+		assert_false(Settings.flashlight_shadows(), "friends are asked by this one")
 
 
 func test_the_lamp_stays_within_the_body_however_the_hand_swings() -> void:
@@ -123,10 +124,10 @@ func test_low_quality_has_fewer_specks_and_a_seventh_fall_takes_the_first() -> v
 	Settings.quality = Settings.Quality.LOW
 	Settings.apply()
 	var dust: AirDust = AirDust.create(add_child_autofree(Node3D.new()) as Node3D)
-	assert_eq(dust.multimesh.instance_count, AirDust.FEW + AirDust.FALLS * AirDust.EACH_FALL)
+	assert_eq(dust.multimesh.instance_count, 90 + AirDust.FALLS * AirDust.EACH_FALL)
 	Settings.quality = Settings.Quality.HIGH
 	Settings.apply()
-	assert_eq(dust.multimesh.instance_count, AirDust.MANY + AirDust.FALLS * AirDust.EACH_FALL)
+	assert_eq(dust.multimesh.instance_count, 220 + AirDust.FALLS * AirDust.EACH_FALL)
 	for index: int in 7:
 		dust.fall(Vector3(index, 3.0, 0.0), 1.0)
 	assert_eq(dust.falling(), AirDust.FALLS)

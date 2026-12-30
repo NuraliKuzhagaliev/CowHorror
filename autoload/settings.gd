@@ -6,8 +6,8 @@ enum VoiceMode { PUSH_TO_TALK, OPEN_MIC, OFF }
 ## Whether monsters hear the voice chat (docs/GDD.md section 9.8): not at all, at half the radius
 ## (the default), or at the full radius.
 enum MicDetection { OFF, REDUCED, FULL }
-## Graphics presets: what the picture costs. See the helpers below for what each one changes.
-enum Quality { LOW, MEDIUM, HIGH }
+## The graphics levels: what the picture costs. What each one changes stands in one table, GraphicsLevels.
+enum Quality { VERY_LOW, LOW, MEDIUM, HIGH }
 
 ## Emitted after apply(), so screens can follow the quality preset.
 signal applied
@@ -30,8 +30,9 @@ const BRIGHTNESS: Vector2 = Vector2(0.8, 1.6)
 const PHONE_ARROWS: String = "arrows"
 const PHONE_MOUSE: String = "mouse"
 const PHONE_CONTROLS: Array[String] = [PHONE_ARROWS, PHONE_MOUSE]
-const LAMP_SHADOWS: Array[int] = [1, 1, 3]
-const SHADOW_ATLAS: Array[int] = [1024, 2048, 4096]
+## How the file is to be read. 1 (or no number): `quality` counted from Low, there was no Very low below it.
+const VERSION: int = 2
+const VERSION_KEY: String = "settings_version"
 
 ## The chosen language (a key of LANGUAGES); empty until the player picks one: English.
 var language: String = ""
@@ -72,8 +73,14 @@ var brightness: float = 1.0
 var brightness_seen: bool = false
 ## Subtitle text size: 1.0 is normal.
 var subtitle_size: float = 1.0
-## Graphics preset (a Quality value kept as a number so the menu slider can change it).
+## Graphics level (a Quality value kept as a number, the place in the list of the menu).
 var quality: int = Quality.MEDIUM
+## At most so many pictures a second (one of FramePace.LIMITS).
+var frame_limit: int = 60
+## The screen shows only whole pictures.
+var vsync: bool = true
+## The number of pictures a second in the corner.
+var show_fps: bool = false
 
 var screen_mode: ScreenMode = ScreenMode.new()
 
@@ -85,7 +92,7 @@ var _keys: PackedStringArray = [
 	"language", "screen", "field_of_view", "mouse_sensitivity", "invert_y", "crouch_toggle", "head_bob", "camera_shake",
 	"subtitles", "hints", "voice_mode", "voice_gate", "mic_detection", "volume_master", "volume_sfx",
 	"volume_voice", "volume_music", "psx_effect", "psx_dither", "psx_vignette", "quality", "subtitle_size",
-	"volume_ambience", "brightness", "brightness_seen", "phone_control",
+	"volume_ambience", "brightness", "brightness_seen", "phone_control", "frame_limit", "vsync", "show_fps",
 ]
 
 
@@ -148,7 +155,11 @@ func set_wind(strength: float, direction: Vector2, travel: float) -> void:
 
 func load_from_disk() -> void:
 	var config: ConfigFile = ConfigFile.new()
-	if config.load(path()) != OK:
+	var is_there: bool = config.load(path()) == OK
+	if not is_there or not config.has_section_key(SECTION, "quality"):
+		# Nobody has chosen yet: this computer's card does. From the first change of any setting on it stands in the file.
+		quality = GraphicsLevels.for_card(RenderingServer.get_video_adapter_type())
+	if not is_there:
 		return
 	for key: String in _keys:
 		var value: Variant = config.get_value(SECTION, key, get(key))
@@ -170,10 +181,19 @@ func load_from_disk() -> void:
 	voice_gate = clampf(voice_gate, 0.0, 0.5)
 	brightness = clampf(brightness if is_finite(brightness) else 1.0, BRIGHTNESS.x, BRIGHTNESS.y)
 	voice_mode = clampi(int(voice_mode), 0, VoiceMode.size() - 1) as VoiceMode
-	quality = clampi(quality, Quality.LOW, Quality.HIGH)
+	if config.has_section_key(SECTION, "quality"):
+		quality = migrate_quality(quality, config.get_value(SECTION, VERSION_KEY, 1))
+	if not FramePace.is_choice(frame_limit):
+		frame_limit = 60
 	subtitle_size = clampf(subtitle_size if is_finite(subtitle_size) else 1.0, 0.8, 1.8)
 	for key: String in ["volume_master", "volume_sfx", "volume_voice", "volume_music", "volume_ambience"]:
 		set(key, clampf(float(get(key)), 0.0, 1.0))
+
+
+## The stored number of the graphics level as one of today's. Files from before there was a Very low counted Low as 0.
+static func migrate_quality(stored: int, version: Variant) -> int:
+	var is_old: bool = not version is int or int(version) < 2
+	return clampi(stored + 1 if is_old else stored, Quality.LOW if is_old else Quality.VERY_LOW, Quality.HIGH)
 
 
 ## The stored value of the mic detection setting as an enum. Old files hold a bool: on was the
@@ -211,6 +231,7 @@ func save() -> void:
 	config.load(path())
 	for key: String in _keys:
 		config.set_value(SECTION, key, get(key))
+	config.set_value(SECTION, VERSION_KEY, VERSION)
 	config.save(path())
 
 
@@ -255,14 +276,19 @@ func apply_clean_preset() -> void:
 	save()
 
 
-## How many screen pixels make one picture pixel: the low preset draws fewer.
+## What the chosen level says about one thing (GraphicsLevels).
+func _level(what: StringName) -> Variant:
+	return GraphicsLevels.value(quality, what)
+
+
+## How many screen pixels make one picture pixel: the low levels draw fewer.
 func render_shrink() -> int:
-	return 3 if quality == Quality.LOW else 2
+	return _level(GraphicsLevels.SHRINK)
 
 
 ## Whether the flashlight casts shadows (the most expensive light of the game).
 func flashlight_shadows() -> bool:
-	return quality != Quality.LOW
+	return _level(GraphicsLevels.FRIENDS_SHADOWS)
 
 
 ## One's own torch always casts them: without shadows the renderer leaves out the picture of its lens too (TorchBeam).
@@ -272,23 +298,38 @@ func own_torch_shadow() -> bool:
 
 ## How many lamps of the map cast shadows at once (LampShadows).
 func lamp_shadows() -> int:
-	return LAMP_SHADOWS[clampi(quality, Quality.LOW, Quality.HIGH)]
+	return _level(GraphicsLevels.LAMP_SHADOWS)
 
 
-## Whether a street lamp may be one of them. The low preset pays only for a bulb in a room, whose shade keeps the walls
+## Whether a street lamp may be one of them. The low levels pay only for a bulb in a room, whose shade keeps the walls
 ## dark, and for the lamps of the story: without their shadows nothing frightens indoors.
 func street_lamp_shadows() -> bool:
-	return quality != Quality.LOW
+	return _level(GraphicsLevels.STREET_SHADOWS)
 
 
 ## The side of the picture all the shadows of lamps and torches share (pixels), for the viewport of the world.
 func shadow_atlas() -> int:
-	return SHADOW_ATLAS[clampi(quality, Quality.LOW, Quality.HIGH)]
+	return _level(GraphicsLevels.SHADOW_ATLAS)
+
+
+## The same for the sun or the moon, which have one of their own.
+func sun_atlas() -> int:
+	return _level(GraphicsLevels.SUN_ATLAS)
 
 
 ## Whether the mist is drawn.
 func fog_enabled() -> bool:
-	return quality != Quality.LOW
+	return _level(GraphicsLevels.MIST)
+
+
+## How many specks of dust hang in a light (AirDust).
+func dust_specks() -> int:
+	return _level(GraphicsLevels.SPECKS)
+
+
+## How far small things of the town are drawn (metres, 0: as far as anything; TownDetail).
+func detail_reach() -> float:
+	return _level(GraphicsLevels.DETAIL)
 
 
 ## The value a PS1 shader parameter was last given (the renderer cannot be asked when headless).

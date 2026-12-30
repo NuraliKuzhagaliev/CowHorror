@@ -79,6 +79,8 @@ func _build() -> void:
 	_live.size = PhoneUi.SIZE
 	_live.disable_3d = true
 	_live.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	# In the pocket nobody sees it: nothing is drawn then (_on_shone).
+	ui.visible = false
 	_live.add_child(ui)
 	add_child(_live)
 	_glass = Polygon2D.new()
@@ -100,6 +102,7 @@ func _build() -> void:
 func _on_shone(kind: PocketLight.Kind) -> void:
 	visible = kind == PocketLight.Kind.PHONE
 	ui.is_lamp_on = _light.is_lamp_on
+	ui.visible = visible
 	_live.render_target_update_mode = SubViewport.UPDATE_ALWAYS if visible else SubViewport.UPDATE_DISABLED
 	if visible:
 		ui.memory = PhoneMemory.of(_light.player.character)

@@ -78,6 +78,8 @@ var _model: Node3D
 var _bodies: Dictionary[String, Node3D] = {}
 ## Item -> its mark; whether it lies there now.
 var _stowed: Dictionary[WorldItem, Node3D] = {}
+## The pieces that shut a mark away, by mark: names are compared once, not in every tick.
+var _before: Dictionary[Node3D, Array] = {}
 var _lies: Dictionary[WorldItem, bool] = {}
 var _shelters: Dictionary[HideSpot, String] = {}
 var _sheltering: Dictionary[HideSpot, bool] = {}
@@ -392,11 +394,21 @@ func stow(item: WorldItem, called: String) -> void:
 
 ## Whether what lies at the mark can be reached.
 func is_ready(at: Node3D) -> bool:
+	if not _before.has(at):
+		_before[at] = _shutting(at)
+	for part: Part in _before[at]:
+		if part.share > COUNTS_AS_OPEN:
+			return true
+	return false
+
+
+## The piece the mark lies in, else every piece of its furniture.
+func _shutting(at: Node3D) -> Array[Part]:
 	for part: Part in parts:
 		if part.node == at.get_parent():
-			return part.share > COUNTS_AS_OPEN
+			return [part]
 	var furniture: String = furniture_of(String(at.name).trim_prefix("loot_"))
-	return parts.any(func(part: Part) -> bool: return furniture_of(part.id) == furniture and part.share > COUNTS_AS_OPEN)
+	return parts.filter(func(part: Part) -> bool: return furniture_of(part.id) == furniture)
 
 
 func _physics_process(_delta: float) -> void:
@@ -425,8 +437,11 @@ func _hold(item: WorldItem, at: Node3D) -> void:
 	if not item.global_transform.is_equal_approx(place):
 		item.global_transform = place
 	var ready_now: bool = is_ready(at)
-	item.visible = ready_now
-	item.collision_layer = WorldItem.LAYER if ready_now else 0
+	var layer: int = WorldItem.LAYER if ready_now else 0
+	if item.visible != ready_now:
+		item.visible = ready_now
+	if item.collision_layer != layer:
+		item.collision_layer = layer
 
 
 # ---- checkpoints and late peers --------------------------------------------------------------------------------------

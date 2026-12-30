@@ -76,6 +76,9 @@ func _ready() -> void:
 	# Only the real game: a tool or a test that builds this scene keeps the window it asked for.
 	if get_tree().current_scene == self:
 		Settings.screen_mode.apply(Settings.screen)
+		var pace: FramePace = FramePace.new()
+		pace.world = $Screen
+		add_child(pace)
 	var noises: NoiseSystem = NoiseSystem.new()
 	noises.name = "NoiseSystem"
 	$Screen/SubViewport.add_child(noises)
@@ -425,6 +428,10 @@ func _build_main_menu() -> void:
 	$UI.add_child(menu)
 	$UI.move_child(menu, $UI.get_child_count() - 1)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	# The menu covers everything: the world behind it is not drawn for nothing.
+	menu.visibility_changed.connect(_show_world)
+	menu.tree_exited.connect(_show_world, CONNECT_DEFERRED)
+	_show_world()
 	menu.solo_requested.connect(_start_story)
 	menu.chapter_requested.connect(_start_chapter)
 	menu.continue_requested.connect(_continue)
@@ -439,6 +446,14 @@ func _build_main_menu() -> void:
 func _follow_quality() -> void:
 	($Screen as SubViewportContainer).stretch_shrink = Settings.render_shrink()
 	($Screen/SubViewport as SubViewport).positional_shadow_atlas_size = Settings.shadow_atlas()
+	RenderingServer.directional_shadow_atlas_set_size(Settings.sun_atlas(), true)
+
+
+func _show_world() -> void:
+	if not is_inside_tree():
+		return
+	($Screen as Control).visible = not $UI.get_children().any(
+			func(child: Node) -> bool: return child is MainMenu and (child as MainMenu).visible and not child.is_queued_for_deletion())
 
 
 ## Host or solo: a new run from chapter 1 (the main menu's Play and the lobby's Start).

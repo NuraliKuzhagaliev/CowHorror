@@ -153,7 +153,7 @@ UI_RESET,Reset to defaults,Сбросить
 UI_CLEAN_PRESET,Clean preset (no effects),Чистая картинка (без эффектов)
 SET_SUBTITLE_SIZE,Subtitle size,Размер субтитров
 MENU_CREDITS,Credits,Титры
-SET_QUALITY,Graphics (0 low / 1 medium / 2 high),Графика (0 низ. / 1 сред. / 2 выс.)
+SET_QUALITY,Graphics,Графика
 NOTE_HINT_TITLE,A thought,Мысль
 MSG_HINT_NEW,A new thought in the notebook,Новая мысль в блокноте
 MSG_NO_FLARES,No flares left,Нет ракет

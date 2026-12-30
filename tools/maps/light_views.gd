@@ -3,7 +3,7 @@ extends Node
 ## the game (the world at 640x360, the last step of the PS1 look, twice as large on screen). For each a picture and numbers:
 ## how bright the ground and the sky are, how much is burnt out, what it costs. The same places before and after a change
 ## (`light_compare.py` lays the two side by side).
-## godot --path . --resolution 1280x720 res://tools/maps/light_views.tscn -- OUT_FOLDER road|steppe|farm|wall [only=05,06] [quality=0..2] [clean=1] [dark=SECONDS] [fast=1]
+## godot --path . --resolution 1280x720 res://tools/maps/light_views.tscn -- OUT_FOLDER road|steppe|farm|wall [only=05,06] [quality=0..3] [clean=1] [dark=SECONDS] [fast=1]
 ##   clean=1: the "Clean" preset as well (no PS1 effect, dither, vignette, shake or head bob), as some people play.
 ##   cost=1: what the shadow of the own torch, those of the lamps and the ground spots cost, each switched off in turn.
 ##   spots=1: names every spot on the ground; spots=0: without them; torch_shadow=0: the own torch without its shadows.

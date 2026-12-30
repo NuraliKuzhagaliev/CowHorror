@@ -63,15 +63,23 @@ func test_as_many_lamps_cast_shadows_as_the_setting_pays_for() -> void:
 		_lamp("light_s_%02d" % index, Vector3(index * 5.0, HEIGHT, 0.0))
 	var shadows: LampShadows = LampShadows.create(_level)
 	shadows.set_process(false)
-	for quality: int in [Settings.Quality.LOW, Settings.Quality.MEDIUM, Settings.Quality.HIGH]:
+	var most: Dictionary[int, int] = {Settings.Quality.VERY_LOW: 0, Settings.Quality.LOW: 0, Settings.Quality.MEDIUM: 1, Settings.Quality.HIGH: 3}
+	for quality: int in most:
 		Settings.quality = quality
 		shadows.choose(Vector3.ZERO, Settings.lamp_shadows())
-		assert_eq(shadows.casting.size(), [0, 1, 3][quality], "the low setting pays for no street lamp")
-		assert_eq(_casting(), [0, 1, 3][quality], "and the others do not")
+		assert_eq(shadows.casting.size(), most[quality], "the low settings pay for no street lamp")
+		assert_eq(_casting(), most[quality], "and the others do not")
 
 
-func test_the_low_setting_keeps_the_bulb_of_the_room_and_his_lantern() -> void:
-	Settings.quality = Settings.Quality.LOW
+func test_the_low_settings_keep_the_bulb_of_the_room_and_his_lantern() -> void:
+	for quality: int in [Settings.Quality.VERY_LOW, Settings.Quality.LOW]:
+		_keeps_the_bulb_and_the_lantern(quality)
+
+
+func _keeps_the_bulb_and_the_lantern(quality: int) -> void:
+	for old: Node in _level.get_children():
+		old.free()
+	Settings.quality = quality
 	_lamp("light_s_00", Vector3(1.0, HEIGHT, 0.0))
 	var bulb: OmniLight3D = OmniLight3D.new()
 	bulb.omni_range = 6.0

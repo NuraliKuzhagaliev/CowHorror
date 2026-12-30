@@ -63,6 +63,11 @@ var _holders: Dictionary[int, Player] = {}
 var _sent: float = 0.0
 
 
+func _ready() -> void:
+	# Hundreds of them stand in a map: only one that a hand is on, or whose ring still drains, is asked in every tick.
+	set_physics_process(false)
+
+
 func interact(player: Player) -> void:
 	interacted.emit(player)
 
@@ -84,6 +89,7 @@ func set_holding(player: Player, is_holding: bool) -> void:
 	var peer_id: int = player.get_multiplayer_authority()
 	if is_holding:
 		_holders[peer_id] = player
+		set_physics_process(true)
 	else:
 		_holders.erase(peer_id)
 
@@ -124,6 +130,8 @@ func _physics_process(delta: float) -> void:
 	elif absf(progress - _sent) >= SEND_STEP or (progress == 0.0 and before != 0.0):
 		_sent = progress
 		_apply_progress.rpc(progress)
+	if _holders.is_empty() and (progress <= 0.0 or keeps_progress):
+		set_physics_process(false)
 
 
 ## Every peer: nothing of it is done (a checkpoint, another step on the same place).

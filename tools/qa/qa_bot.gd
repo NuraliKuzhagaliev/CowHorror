@@ -4,7 +4,7 @@ extends Node
 ##   godot --path . res://tools/qa/qa_bot.tscn -- out=<folder> run=<scenario> [speed=3] [host|join]
 ## Two copies: add host or join, and port=<number> so that tests running side by side do not join each other.
 ## size=1920x1080 sets the window. Scenarios: see `_run()`.
-## It plays with the settings of the owner (quality LOW, no camera shake, no head bob); quality=1 or 2 looks at another.
+## It plays with the settings of the owner (quality LOW, no camera shake, no head bob); quality=0 to 3 looks at another (GraphicsLevels).
 ## fps=0 lets the frames run free (for `perf_` runs only: it heats a laptop).
 
 const MAIN: PackedScene = preload("res://core/main.tscn")
