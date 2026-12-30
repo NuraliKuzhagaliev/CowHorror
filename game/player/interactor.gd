@@ -437,7 +437,7 @@ static func _glowing(target: Interactable) -> Node3D:
 	var body: Node3D = target.get_parent() as Node3D if target != null else null
 	var car: Vehicle = body as Vehicle
 	var door: Door = body.get_parent() as Door if body != null else null
-	if (car != null and car.kind == Vehicle.Kind.CAR) or (door != null and door.handles == DoorHandle.Kind.BAR):
+	if (car != null and car.kind == Vehicle.Kind.CAR) or (door != null and (door.handles == DoorHandle.Kind.BAR or not door.glows)):
 		return null
 	return body
 

@@ -6,6 +6,8 @@ extends Node
 ## camera shake. Get it with `ScareKit.of(level)`; it goes with the level and leaves everything as it was.
 
 ## So far behind a lit face the room turns black, and how black.
+## All that a light can fall on.
+const EVERYTHING: int = 0xFFFFFFFF
 const BLACK_BEHIND: float = 0.75
 const BLACK: float = 0.8
 const BLACK_SIZE: float = 12.0
@@ -250,7 +252,8 @@ func is_screen_hidden() -> bool:
 ## A face stands out of the dark: one hard light from the side and a little below, the other half of it stays black. Say it again every
 ## frame while it is shown (`at` the middle of the face, `from` the eye); `dark()` ends it.
 ## `shows_nothing`: only drawn ahead, in the dark, so that the card knows it when it is needed.
-func light_face(at: Vector3, from: Vector3, energy: float = 1.0, colour: Color = Color(1.0, 0.92, 0.8), shows_nothing: bool = false) -> void:
+func light_face(at: Vector3, from: Vector3, energy: float = 1.0, colour: Color = Color(1.0, 0.92, 0.8), shows_nothing: bool = false, layers: int = EVERYTHING) -> void:
+	_key.light_cull_mask = layers
 	var way: Vector3 = (from - at).normalized()
 	var side: Vector3 = way.cross(Vector3.UP).normalized()
 	_key.global_position = at + way * 0.32 + Vector3.DOWN * 0.16 - side * 0.5

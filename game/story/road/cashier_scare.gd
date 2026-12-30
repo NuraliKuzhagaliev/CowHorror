@@ -47,12 +47,14 @@ const DOOR_SHUTS: float = 0.35
 const FACE_COMES: float = 0.45
 const DRAWN_AHEAD: float = 0.06
 const BREATH: float = 0.3
-const GLIMMER_REACH: float = 0.75
+const GLIMMER_REACH: float = 0.5
+const GLIMMER: float = 0.55
 const HAND: float = 1.75
 ## This far off he keeps behind them, and so far round they have to turn to have him before their eyes (radians).
 const NEAR_BEHIND: float = 0.66
 ## Not straight behind: over their shoulder, or the glass would show only themselves (radians).
 const ASIDE: float = 0.5
+const FACE_LIGHT: Color = Color(1.0, 0.92, 0.8)
 const TURNED: float = deg_to_rad(52.0)
 # HIT.
 const FACE: float = 0.62
@@ -127,6 +129,8 @@ var _caught: Array[Player] = []
 var _done: int = 0
 var _shown: int = 0
 var _by_hand: bool = false
+## Nobody turns this player's head for them (the soft mode) and they have not turned it: they see him scream in the glass.
+var _is_in_the_glass: bool = false
 var _counted: PackedInt32Array = []
 var _glimmer: OmniLight3D
 var _held: Array[Resource] = []
@@ -148,7 +152,9 @@ static func create(
 	scare._kit = ScareKit.of(level)
 	scare.power = ShopPower.create(station)
 	scare.monitor = TillMonitor.create(station)
+	scare.monitor.friend = friend
 	scare.mirror = DoorMirror.create(station, _leaf_of(shop_door, station.to_global(INSIDE)))
+	scare.mirror.door = shop_door
 	level.add_child(scare)
 	return scare
 
@@ -176,6 +182,8 @@ func _ready() -> void:
 	_glimmer.omni_range = GLIMMER_REACH
 	_glimmer.light_color = Color(0.72, 0.86, 0.84)
 	_glimmer.light_volumetric_fog_energy = 0.0
+	# Him alone: it hangs between him and the back he stands behind.
+	_glimmer.light_cull_mask = TillMonitor.HIS_LAYER
 	add_child(_glimmer)
 	_held = ScareSounds.warm(SOUNDS)
 	_cashier.leave_counter(false)
@@ -242,6 +250,8 @@ func walk_to_counter() -> void:
 func skip() -> void:
 	if not multiplayer.is_server():
 		return
+	if state not in [State.AWAY, State.AT_COUNTER, State.LEAVING]:
+		_tell_director(false)
 	_shop_door.lock(false)
 	_wc_door.lock(false)
 	_apply_state.rpc(int(State.AT_COUNTER), 0.0, 0, Vector3.ZERO)
@@ -430,6 +440,7 @@ func _apply_state(next: int, seconds: float, whom: int, at: Vector3) -> void:
 	_shown = 0
 	_spot = at
 	_by_hand = false
+	_is_in_the_glass = false
 	_end_of_hit()
 	match state:
 		State.CAUGHT:
@@ -459,6 +470,7 @@ func _apply_state(next: int, seconds: float, whom: int, at: Vector3) -> void:
 		State.COUNTING, State.AT_COUNTER, State.LEAVING:
 			_stand_at_counter()
 			_choke_the_camera(false)
+			monitor.switch(true)
 			power.give_back()
 			if state == State.LEAVING:
 				monitor.show_as(TillMonitor.Shows.DARK)
@@ -487,7 +499,8 @@ func _apply_hit(by_hand: bool) -> void:
 		_kit.hit("hand_on_shoulder", _kit.eye().global_position + _flat(_spot - _kit.eye().global_position) * 0.25)
 	if is_mine():
 		_hold_the_feet()
-		_kit.seize(ID, _face_goal(0.4), FACE + (BY_HAND if by_hand else 0.0))
+		var is_turned: bool = _kit.seize(ID, _face_goal(0.4), FACE + (BY_HAND if by_hand else 0.0))
+		_is_in_the_glass = by_hand and not is_turned
 	if not by_hand:
 		_scream()
 
@@ -499,8 +512,9 @@ func _scream() -> void:
 	var at: Vector3 = _cashier.face.middle()
 	if is_mine():
 		# Nothing is lit but the face: the red of the sign has gone too.
-		mirror.switch(false)
-		power.dim(FACE_NIGHT)
+		if not _is_in_the_glass:
+			mirror.switch(false)
+			power.dim(FACE_NIGHT)
 		_kit.hit("cashier_scream")
 		_kit.tear()
 		_kit.jolt(0.65)
@@ -512,6 +526,7 @@ func _scream() -> void:
 ## The lamps, and the one light of theirs that hangs in the middle of the hall: it would show everything.
 func _cut_the_light() -> void:
 	power.cut()
+	monitor.switch(false)
 	_choke_the_camera(true)
 
 
@@ -522,6 +537,7 @@ func _choke_the_camera(on: bool) -> void:
 
 func _show_light(is_late: bool) -> void:
 	_choke_the_camera(false)
+	monitor.switch(true)
 	if power.is_on:
 		return
 	power.give_back(SOFT_LIGHT if ScareKit.is_soft() else 0.0)
@@ -627,6 +643,15 @@ func _show_dying() -> void:
 		mirror.switch(true)
 
 
+## Before his face; for a friend who looks on, on their side of it, and it comes round to them.
+func _lit_from(facing: Vector3) -> Vector3:
+	var eye: Camera3D = _kit.eye()
+	if is_mine() or eye == null:
+		return facing
+	_cashier.stare.at = eye.global_position
+	return (facing + _flat(eye.global_position - _spot)).normalized() if facing.dot(_flat(eye.global_position - _spot)) > -0.95 else facing
+
+
 ## In the first moments of the dark, when nothing can be seen yet, all that the hit will show is drawn once: what a card
 ## draws for the first time takes it two frames, and those are not to fall on the scream.
 func _draw_it_ahead() -> void:
@@ -655,8 +680,8 @@ func _show_behind() -> void:
 	# Two points and a pale oval: hardly any light, right before his face.
 	var facing: Vector3 = _way_to_victim()
 	_glimmer.visible = true
-	_glimmer.global_position = _cashier.face.middle() + facing * 0.3 + Vector3.DOWN * 0.08
-	_glimmer.light_energy = 1.1 * smoothstep(0.0, FACE_COMES, clock)
+	_glimmer.global_position = _cashier.face.middle() + _lit_from(facing) * 0.26 + Vector3.DOWN * 0.1
+	_glimmer.light_energy = GLIMMER * smoothstep(0.0, FACE_COMES, clock)
 	_cashier.face.glint(smoothstep(0.0, FACE_COMES, clock))
 	if _shown == 0 and clock >= BREATH:
 		_shown = 1
@@ -687,7 +712,7 @@ func _show_hit() -> void:
 	var facing: Vector3 = _way_to_victim()
 	body.global_transform = Transform3D(Basis(facing, TILT) * Basis(Vector3.UP, atan2(facing.x, facing.z)), _spot)
 	var eye: Vector3 = whom.view_transform().origin
-	if is_mine() and _kit.eye() != null:
+	if is_mine() and _kit.eye() != null and not _is_in_the_glass:
 		# In their face, as large as this screen has to have it.
 		var since: float = clampf((clock - (BY_HAND if _by_hand else 0.0)) / LUNGE, 0.0, 1.0)
 		var away: float = _kit.face_distance(CashierFace.HEIGHT) + CashierFace.MIDDLE.z * 0.5 + LUNGE_FROM * (1.0 - since)
@@ -696,12 +721,18 @@ func _show_hit() -> void:
 		eye = _kit.eye().global_position
 		body.global_position += goal - _cashier.face.middle() + body.global_basis * tremble
 		_kit.keep_eyes_on(goal)
+	elif _is_in_the_glass:
+		# At them through the glass, and lit from there.
+		eye = Vector3(mirror.global_position.x, eye.y, mirror.global_position.z)
 	_cashier.stare.at = eye
 	_cashier.stare.settle()
 	if not is_mine():
 		_cashier.grab_at(eye)
 	if _shown > 0:
-		_kit.light_face(_cashier.face.middle(), eye)
+		if _is_in_the_glass:
+			_kit.light_face(_cashier.face.middle(), eye, 1.0, FACE_LIGHT, false, TillMonitor.HIS_LAYER)
+		else:
+			_kit.light_face(_cashier.face.middle(), eye)
 
 
 func _join_the_way() -> void:

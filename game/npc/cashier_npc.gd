@@ -123,6 +123,7 @@ func _ready() -> void:
 	gait = NpcGait.add_to(figure, skeleton, hands)
 	gait.solid = body
 	face = CashierFace.add_to(figure, skeleton)
+	hide_from_monitor(false)
 	stare = CashierStare.add_to(figure, skeleton)
 	_add_board()
 	_add_lamp()
@@ -226,7 +227,7 @@ func rest_arms() -> void:
 ## Every peer: the monitor over the till has him (TillMonitor), or it has everything but him.
 func hide_from_monitor(on: bool) -> void:
 	for node: Node in figure.find_children("*", "MeshInstance3D", true, false):
-		(node as MeshInstance3D).layers = TillMonitor.HIS_LAYER if on else 1
+		(node as MeshInstance3D).layers = TillMonitor.HIS_LAYER if on else TillMonitor.HIS_LAYER | 1
 
 
 ## The floor where he stands at the counter (world).

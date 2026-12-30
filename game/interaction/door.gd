@@ -71,6 +71,8 @@ const GROUP: StringName = &"doors"
 var is_open: bool = false
 ## A hand has left it standing at a crack: too narrow for a body, and the next tap swings it the rest of the way.
 var is_ajar: bool = false
+## Whether it glows under the eyes; not while its glass has something to show.
+var glows: bool = true
 ## Null for what is only swung (glass, a fridge, a cage).
 var easing: DoorEase
 

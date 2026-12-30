@@ -15,6 +15,8 @@ const REACH: float = 9.0
 const FAR: float = 14.0
 
 var is_on: bool = false
+## The door it is in: the glow of what can be opened would lie over the picture.
+var door: Door
 
 var _view: SubViewport
 var _camera: Camera3D
@@ -51,8 +53,8 @@ func _ready() -> void:
 		add_child(glass)
 	# The red of the sign outside falls through the glass on whoever stands at it.
 	_glow = OmniLight3D.new()
-	_glow.light_color = Color(1.0, 0.24, 0.2)
-	_glow.light_energy = 0.55
+	_glow.light_color = Color(1.0, 0.42, 0.34)
+	_glow.light_energy = 0.38
 	_glow.omni_range = 3.2
 	_glow.position = Vector3(0.0, 1.9, 0.25)
 	_glow.light_volumetric_fog_energy = 0.0
@@ -68,6 +70,8 @@ func switch(on: bool) -> void:
 		return
 	is_on = on
 	visible = on
+	if is_instance_valid(door):
+		door.glows = not on
 	if not on:
 		OwnHead.hide(_heads)
 		if is_instance_valid(_view):

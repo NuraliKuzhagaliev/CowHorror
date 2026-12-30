@@ -12,8 +12,8 @@ const EYE: Vector3 = Vector3(0.034, 1.633, 0.096)
 const HEIGHT: float = 0.3
 ## So long the mouth takes to open (seconds).
 const OPENS_IN: float = 0.08
-const GLINT: Color = Color(0.75, 0.9, 0.86)
-const GLINT_SIZE: float = 0.0052
+const GLINT: Color = Color(0.95, 1.0, 0.97)
+const GLINT_SIZE: float = 0.0075
 
 ## 0 shut, 1 as wide as it goes.
 var open: float = 0.0
