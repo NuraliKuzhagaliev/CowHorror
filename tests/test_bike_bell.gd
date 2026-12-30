@@ -95,6 +95,20 @@ func test_a_hill_is_rolled_down_without_pedalling_and_never_as_fast_as_a_crash()
 		world.free()
 
 
+## Who sits on it and waits stays where they are; one push on the pedals and the hill does the rest.
+func test_one_push_is_enough() -> void:
+	var world: Node3D = _world()
+	_ground(world, -0.07)
+	var bike: Vehicle = _rider(world, 1, 0.0)
+	await wait_physics_frames(60)
+	assert_lt(absf(bike.speed), 0.1, "nobody has pushed yet")
+	Input.action_press(&"move_forward")
+	await wait_physics_frames(12)
+	Input.action_release(&"move_forward")
+	await wait_physics_frames(300)
+	assert_gt(bike.speed, 3.0)
+
+
 func test_a_bike_let_go_on_a_hill_stays_there() -> void:
 	var world: Node3D = _world()
 	_ground(world, -0.07)
