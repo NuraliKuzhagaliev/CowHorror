@@ -11,7 +11,7 @@ const MAIN: PackedScene = preload("res://core/main.tscn")
 const KEYS: Dictionary[StringName, Key] = {
 	&"move_forward": KEY_W, &"move_back": KEY_S, &"move_left": KEY_A, &"move_right": KEY_D, &"sprint": KEY_SHIFT,
 	&"jump": KEY_SPACE, &"interact": KEY_E, &"flashlight": KEY_F, &"notebook": KEY_TAB, &"headlights": KEY_L, &"pause": KEY_ESCAPE,
-	&"crouch": KEY_CTRL,
+	&"crouch": KEY_CTRL, &"bike_bell": KEY_R,
 }
 const SPIKE_MS: float = 25.0
 ## What a player feels as a jerk.
@@ -419,7 +419,9 @@ func go(points: Array, reach: float = 1.2, sprint: bool = false, stop: Callable 
 
 func _steer(me: Player, flat: Vector3, sprint: bool, since: float) -> void:
 	if me.vehicle != null:
-		if since > 1.0:
+		# Held back until the others come (`Vehicle.hold_back`), nothing is in the way: it pedals on, as people do.
+		var is_held: bool = float(me.vehicle.get(&"_held_left")) > 0.0 and _touching(me.vehicle).is_empty()
+		if since > 1.0 and not is_held:
 			_dodge(since - 1.0)
 			return
 		var yaw: float = me.vehicle.rotation.y

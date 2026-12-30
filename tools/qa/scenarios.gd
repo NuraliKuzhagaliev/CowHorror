@@ -35,8 +35,7 @@ func pace() -> void:
 	await menu_solo()
 	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside level")
 	var ride: RiversideStory = bot.story() as RiversideStory
-	await bot.wait_for(func() -> bool: return bot.player().feet_locked, 5.0, "the first scene")
-	await bot.wait_for(func() -> bool: return not bot.player().feet_locked, 150.0, "feet free")
+	await bot.wait_for(func() -> bool: return ride.intro.step != BridgeIntro.Step.DARK and not bot.player().feet_locked, 60.0, "feet free")
 	await bot.mount()
 	await bot.go(Array(RiversideKit.ROUTE), 2.5, false, func() -> bool: return ride.phase >= RiversideStory.Phase.FAR_RIDE, 60.0)
 	await bot.wait_for(func() -> bool: return ride.phase >= RiversideStory.Phase.FAR_RIDE, 60.0, "FAR_RIDE (time skip)")
@@ -59,7 +58,8 @@ func pace() -> void:
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.TO_BRIDGE, 50.0, "TO_BRIDGE")
 	await _pace_over_the_bridge(ride)
 	await bot.go(_world(RiversideStory.ROUTE_ROAD), 2.5, false, func() -> bool: return bot.story() is SteppeStory, 40.0)
-	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 30.0, "steppe level")
+	if not await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe level"):
+		return
 	bot.release_all()
 	var s: SteppeStory = bot.story() as SteppeStory
 	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.RIDE, 20.0, "RIDE in the steppe")
@@ -77,6 +77,7 @@ func _pace_over_the_bridge(ride: RiversideStory) -> void:
 		bike.rotation.y = atan2(-way.x, -way.z)
 	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(1)), 2.5, false, func() -> bool: return bot.player().vehicle == null)
 	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(4)), 2.0)
+	await _move_the_fence(ride)
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CROSSING, 60.0, "CROSSING")
 	bike = bot.player().vehicle
 	if bike != null:
@@ -90,11 +91,47 @@ func _pace_over_the_bridge(ride: RiversideStory) -> void:
 	await bot.wait(0.5)
 	await bot.wait_for(func() -> bool: return not bot.player().feet_locked, 20.0, "feet free after the fall")
 	bot.log_("PACE the fall is over, feet free")
-	var may_ride: Callable = func() -> bool: return not WalkBikeZone.covers(bot.get_tree(), bot.player().global_position)
-	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(10)), 1.5, false, may_ride)
+	await _down_the_hill()
+
+
+## Into the saddle where the feet are free again, and down past the sign (the host alone knows where one may ride: a guest just
+## tries).
+func _down_the_hill() -> void:
+	var may_ride: Callable = func() -> bool: return bot.role == "join" or not WalkBikeZone.covers(bot.get_tree(), bot.player().global_position)
 	await bot.wait_for(may_ride, 90.0, "one may ride again")
+	await bot.wait(0.5)
+	bot.log_("PACE over with the bike in hand: %s" % bot.player().is_pushing())
 	if bot.player().is_pushing():
 		await bot.tap_key(_key_of(&"push_bike"))
+	await bot.mount()
+	# Only what lies below: a bike left on the other side waits at the foot of the hill.
+	var way: Array = _world(RiversideStory.ROUTE_OVER.slice(9))
+	var here: float = PathWalker.project(PackedVector3Array(way), bot.player().global_position)
+	way = way.filter(func(at: Vector3) -> bool: return PathWalker.project(PackedVector3Array(way), at) > here + 1.0)
+	await bot.go(way, 2.5, false, func() -> bool: return bot.story() is SteppeStory, 20.0)
+
+
+## Off the bike, up to the fence and E held until it stands aside, as a player does who reads the hint.
+func _move_the_fence(ride: RiversideStory) -> void:
+	if not await bot.wait_for(func() -> bool: return ride.gate.may_be_moved() or ride.gate.is_open, 30.0, "the fence may be moved"):
+		return
+	if bot.player().vehicle != null:
+		await bot.tap(&"interact")
+	var at: Vector3 = ride.gate.point.global_position
+	await bot.go([at], 1.6, false, func() -> bool: return ride.gate.is_open, 6.0)
+	bot.look_at_point(at)
+	await bot.wait(0.2)
+	bot.log_("PACE at the fence, prompt '%s'" % bot._prompt())
+	bot.key(&"interact", true)
+	await bot.wait_for(func() -> bool: return ride.gate.is_open, 10.0, "the fence is moved")
+	bot.key(&"interact", false)
+	# Back to the bike, round the end of the panel that was moved: it goes over the bridge with them.
+	await bot.wait(0.3)
+	var opening: Vector3 = _world([RiversideStory.ROUTE_OVER[0]])[0]
+	var bike: Vehicle = bot.nearest_bike()
+	if bike != null:
+		var road_side: Vector3 = Vector3(bike.global_position.x - 1.2, opening.y, opening.z)
+		await bot.go([opening, road_side, Vector3(road_side.x, opening.y, bike.global_position.z)], 0.8, false, Callable(), 5.0)
 	await bot.mount()
 
 
@@ -837,10 +874,69 @@ func net() -> void:
 	await _steppe().net(bot.story())
 
 
-## Two copies: the talk under the bridge holds the feet of both until it is over.
-func _first_scene() -> void:
-	await bot.wait_for(func() -> bool: return bot.player().feet_locked, 40.0, "the first scene")
+## Two copies the whole way from the opening to the locusts, each at a player's own keys: the host shops and pays, the guest is
+## with him and lays hands on the fence. arg role=host|join.
+func net_pace() -> void:
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside on both")
+	var is_host: bool = bot.role == "host"
+	var ride: RiversideStory = bot.story() as RiversideStory
+	await _first_scene()
+	await bot.mount()
+	await _until("R:RIDE", 30.0)
+	await bot.tap(&"bike_bell")
+	var aside: Vector3 = Vector3(-0.6 if is_host else 0.9, 0.0, 0.0)
+	var is_night: Callable = func() -> bool: return bool(bot.level().get(&"is_night"))
+	await bot.go(Array(RiversideKit.ROUTE).map(func(p: Vector3) -> Vector3: return p + aside), 3.0, false, is_night)
+	await bot.wait_for(is_night, 60.0, "night")
 	await bot.wait(4.0)
+	await bot.go(_world(RiversideStory.ROUTE_FAR).map(func(p: Vector3) -> Vector3: return p + Vector3(0.0, 0.0, aside.x)), 3.0, false,
+		func() -> bool: return _phase_now() == "R:SHOPPING", 40.0)
+	await _until("R:SHOPPING", 60.0)
+	await bot.tap(&"interact")
+	if is_host:
+		await bot.go(_world(RiversideStory.WAY_IN.slice(0, 3)), 0.9)
+		await _shop_and_pay(ride)
+		await bot.go(_world([Vector3(1579.9, 9.2, -103.2), Vector3(1576.8, 9.2, -103.3), Vector3(1573.3, 9.2, -102.7)]), 0.4, false, Callable(), 6.0)
+	await _until("R:LEAVE", 150.0)
+	if is_host:
+		await _back_out()
+	await bot.mount()
+	await _until("R:TO_BRIDGE", 60.0)
+	var bike: Vehicle = bot.player().vehicle
+	if bike != null:
+		var way: Vector3 = RiversideKit.to_world(RiversideStory.ROUTE_BACK[1]) - bike.global_position
+		bike.rotation.y = atan2(-way.x, -way.z)
+	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(1)), 2.5, false, func() -> bool: return bot.player().vehicle == null, 20.0)
+	if is_host:
+		await bot.go(_world(RiversideStory.ROUTE_BACK.slice(4)), 2.0)
+	else:
+		await _move_the_fence(ride)
+	await _until("R:CROSSING", 60.0)
+	if bot.player().vehicle != null:
+		await bot.tap(&"interact")
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(0, 1)), 0.4)
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(1, 2)), 0.6)
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2, 10)), 1.2)
+	bot.look_at_point(RiversideKit.to_world(Vector3(1503.8, 9.5, -7.0)))
+	await bot.wait_for(func() -> bool: return ride.collapse.is_way_back_gone(), 60.0, "the way back falls")
+	await bot.wait_for(func() -> bool: return not bot.player().feet_locked, 20.0, "feet free after the fall")
+	await _down_the_hill()
+	await bot.go(_world(RiversideStory.ROUTE_ROAD), 2.5, false, func() -> bool: return bot.story() is SteppeStory, 40.0)
+	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 90.0, "steppe on both")
+	bot.release_all()
+	var s: SteppeStory = bot.story() as SteppeStory
+	await _until("S:RIDE", 40.0)
+	await bot.go(_steppe().road(s, -1.2 if is_host else 1.2), 3.0, false, func() -> bool: return s.swarm.is_over(), 40.0)
+	await bot.wait_for(func() -> bool: return s.swarm.is_over(), 60.0, "the locusts are gone")
+	bot.log_("NET the locusts are gone; heard %s" % [s.narrator.heard])
+	await bot.wait(6.0)
+
+
+## Two copies: only the list of the camera holds the feet of both.
+func _first_scene() -> void:
+	await bot.wait_for(func() -> bool: return bot.player().feet_locked, 40.0, "the list of the camera")
+	await bot.wait(1.0)
 	bot.shot("intro")
 	await bot.wait_for(func() -> bool: return not bot.player().feet_locked, 150.0, "feet free")
 	await bot.wait(1.0 if bot.role == "host" else 2.0)
