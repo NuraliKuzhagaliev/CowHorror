@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tools/capture_dream_frights.gd" id="1"]
+
+[node name="CaptureDreamFrights" type="Node"]
+script = ExtResource("1")
