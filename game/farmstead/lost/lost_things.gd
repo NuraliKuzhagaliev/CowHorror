@@ -169,6 +169,7 @@ func _physics_process(delta: float) -> void:
 	_look_in = LOOK_EVERY
 	for called: String in _glints:
 		_glints[called].is_wanted = is_astray(called)
+		_glints[called].lamplight = _board.lamplight_on if _parts[called].is_hung else Callable()
 	if multiplayer.is_server():
 		tick(LOOK_EVERY)
 

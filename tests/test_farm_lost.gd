@@ -210,6 +210,38 @@ func test_only_what_is_astray_may_glint() -> void:
 	assert_false(glint.is_wanted)
 
 
+## From the first cage: through its bars in the beam of a torch, and faintly in the light of the bulb without one.
+func test_on_the_board_it_glints_through_the_bars_and_in_the_light_of_the_bulb() -> void:
+	_lost.set_physics_process(true)
+	_lost.lost_by["pickup_keys"] = _player.character
+	_lost._tidy("pickup_keys")
+	await wait_seconds(0.7)
+	var glint: ItemGlint = _item("pickup_keys").get_node(^"Glint") as ItemGlint
+	var at: Vector3 = ItemGlint.top_of(_item("pickup_keys"))
+	assert_true(glint.is_wanted)
+	var bulb: LampFlicker = _level.farm.find_child(HerdBoard.LAMP, true, false).get_node(^"Light") as LampFlicker
+	bulb.set_process(false)
+	bulb.show_lit(false)
+	assert_eq(_level.board.lamplight_on(at), 0.0, "the bulb is dark just now")
+	bulb.show_lit(true)
+	assert_eq(_level.board.lamplight_on(at), HerdBoard.LAMPLIGHT)
+	await wait_seconds(0.3)
+	assert_almost_eq(glint._lit, HerdBoard.LAMPLIGHT, 0.01, "without any torch")
+	bulb.show_lit(false)
+	var torch: Flashlight = _player.flashlight
+	torch.set_process(false)
+	torch.set_physics_process(false)
+	torch.top_level = true
+	torch.visible = true
+	torch.look_at_from_position(_level.cages.bed(0) + Vector3.UP * 1.5, at)
+	assert_gt(ItemGlint.light_on(get_tree(), at), 0.9, "a torch in the first cage")
+	torch.look_at_from_position(at + Vector3(0.0, 0.0, 6.0), at)
+	assert_eq(ItemGlint.light_on(get_tree(), at), 0.0, "not through the wall")
+	_item("pickup_keys").take(_friend)
+	await wait_seconds(0.7)
+	assert_false(glint.lamplight.is_valid(), "in a hand it hangs no more")
+
+
 # ---- after a while ------------------------------------------------------------------------------------------------------------
 
 func test_after_three_minutes_alone_it_hangs_under_the_number_of_whoever_lost_it() -> void:

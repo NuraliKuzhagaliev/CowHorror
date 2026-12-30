@@ -39,6 +39,15 @@ const LEANS: float = 0.16
 const STAND_EVERY: float = 0.2
 const FLOOR_BELOW: float = 2.6
 
+## The bulb of the barn over it, and the cages opposite: what hangs here glints faintly in its light, so that a prisoner
+## without a torch sees where the keys are.
+const LAMP: String = "light_d_barn_flicker"
+const CAGES: String = "farm_barn_cages*"
+const LAMPLIGHT: float = 0.55
+const LAMP_REACH: float = 9.0
+## A bulb that hardly glows lights nothing.
+const LAMP_BURNS: float = 0.2
+
 ## How a plate hangs when nobody touches it (radians).
 const HANGS: StringName = &"hangs"
 
@@ -48,6 +57,8 @@ signal read(player: Player)
 ## Arman, who hangs in the basement (null: no such body).
 var friend: ArmanRemains
 var _cages: FarmCages
+var _farm: Node3D
+var _lamp: Light3D
 var _wood: Material
 var _drawn: String = ""
 var _rows: Node3D
@@ -60,6 +71,9 @@ static func create(level: Node3D, farm: Node3D, cages: FarmCages) -> HerdBoard:
 	var board: HerdBoard = HerdBoard.new()
 	board.name = "HerdBoard"
 	board._cages = cages
+	board._farm = farm
+	for bars: Node in farm.find_children(CAGES, "StaticBody3D", true, false):
+		bars.add_to_group(ItemGlint.BARS)
 	var chests: Array[Node] = farm.find_children(WOOD_LIKE, "MeshInstance3D", true, false)
 	if not chests.is_empty():
 		# Darker than the wall behind it, black with hands: the chalk stands out.
@@ -248,6 +262,18 @@ func _is_room_at(x: float, wide: float, others: Array[WorldItem]) -> bool:
 	return others.all(func(other: WorldItem) -> bool:
 		var there: Vector3 = to_local(other.global_position)
 		return there.y > -SIZE.y or absf(there.x - x) > (other.data.size.x + wide) / 2.0 + 0.04)
+
+
+## How well the bulb of the barn lights this point just now, 0 to 1. It flickers, and so does this.
+func lamplight_on(at: Vector3) -> float:
+	if _lamp == null:
+		var anchor: Node = _farm.find_child(LAMP, true, false)
+		_lamp = anchor.get_node_or_null(^"Light") as Light3D if anchor != null else null
+	if _lamp == null or not _lamp.is_visible_in_tree() or _lamp.light_energy < LAMP_BURNS:
+		return 0.0
+	if _lamp.global_position.distance_to(at) > LAMP_REACH or not ItemGlint.reaches(_lamp, at):
+		return 0.0
+	return LAMPLIGHT
 
 
 ## Every peer: he has just hung something up: the plates knock on the wood, and in the still night that is heard far off.

@@ -1,7 +1,8 @@
 class_name ItemGlint
 extends MeshInstance3D
 ## Something lost that lies on the ground catches the light of a torch: now and then a small cold spark, from as far as nine
-## metres. Without a light on it there is nothing. Pure looks: each peer reckons its own, from the torches it sees.
+## metres. Without a light on it there is nothing. What hangs in the light of a lamp glints faintly by itself (`lamplight`).
+## Pure looks: each peer reckons its own, from the torches it sees.
 
 const SHADER: Shader = preload("res://game/items/item_glint.gdshader")
 ## The beam finds it from so far (at the second it is still bright), at so much of the beam's width.
@@ -17,9 +18,14 @@ const LOOK_EVERY: float = 0.1
 ## Over the thing.
 const ABOVE: float = 0.05
 const WORLD: int = 1
+## Bodies that are solid to walk into but let the light through: the bars of a cage. So many of them behind one another.
+const BARS: StringName = &"lets_light_through"
+const BARS_DEEP: int = 3
 
 ## Whether it may flare at all: it lies there and is somebody's loss.
 var is_wanted: bool = false
+## (at: Vector3) -> how well a lamp of the place lights it, 0 to 1; not set: only torches do.
+var lamplight: Callable
 
 var _item: WorldItem
 var _paint: ShaderMaterial
@@ -76,6 +82,8 @@ func _process(delta: float) -> void:
 func _look() -> void:
 	global_position = top_of(_item)
 	_lit = light_on(get_tree(), global_position)
+	if lamplight.is_valid():
+		_lit = maxf(_lit, lamplight.call(global_position))
 
 
 ## The highest point over the middle of a thing, however it lies.
@@ -107,7 +115,21 @@ static func _share(light: Light3D, at: Vector3, far: float) -> float:
 	var gap: float = light.global_position.distance_to(at)
 	if gap >= far:
 		return 0.0
-	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(light.global_position, at, WORLD)
-	if not light.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+	if not reaches(light, at):
 		return 0.0
 	return 1.0 - 0.45 * smoothstep(far * BRIGHT_WITHIN / FAR, far, gap)
+
+
+## Nothing but bars stands between a light and this point.
+static func reaches(light: Light3D, at: Vector3) -> bool:
+	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(light.global_position, at, WORLD)
+	var passed: Array[RID] = []
+	for bars: int in BARS_DEEP + 1:
+		var hit: Dictionary = light.get_world_3d().direct_space_state.intersect_ray(ray)
+		if hit.is_empty():
+			return true
+		if not (hit["collider"] as Node).is_in_group(BARS):
+			return false
+		passed.append(hit["rid"])
+		ray.exclude = passed
+	return false

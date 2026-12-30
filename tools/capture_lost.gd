@@ -138,7 +138,16 @@ func _board() -> void:
 			var stand: Vector3 = {"cage": _level.cages.bed(0), "near": board.global_position + board.global_basis.z * 2.6, "low": board.global_position + board.global_basis.z * 2.2}[view]
 			_look_from(Vector3(stand.x, 0.1, stand.z), board.global_position + Vector3.DOWN * {"cage": 0.4, "near": 0.4, "low": 1.0}[view])
 			await _frames(50)
+			await _until_it_flares("pickup_keys")
 			await _save("board_%s_%s" % [view, "torch" if lit else "dark"])
+
+
+## The next flare of a thing at its brightest (or four seconds without one).
+func _until_it_flares(called: String) -> void:
+	var glint: ItemGlint = (_level.parts[called] as WorldItem).get_node(^"Glint") as ItemGlint
+	var until: int = Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < until and not (glint.visible and absf(glint._clock / ItemGlint.FLARE_SECONDS - 0.5) < 0.15):
+		await get_tree().process_frame
 
 
 func _book() -> void:
