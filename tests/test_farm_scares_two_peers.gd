@@ -1,0 +1,182 @@
+extends GutTest
+## The scares of the farm as a guest has them: two whole farms in one process, each in its own world, over ENet. What the host begins the guest sees, with
+## the guest as the one it is meant for; whoever comes later finds him on his chair; whoever leaves in the middle leaves no scare behind.
+
+const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
+const PLAYER: PackedScene = preload("res://game/player/player.tscn")
+
+var _sides: Array[SubViewport] = []
+var _apis: Array[SceneMultiplayer] = []
+var _farms: Array[Node3D] = []
+var _scenes_before: bool = false
+
+
+func before_each() -> void:
+	_scenes_before = CutscenePlayer.enabled
+	CutscenePlayer.enabled = false
+	ScareDirector.forget_the_evening()
+
+
+func after_each() -> void:
+	CutscenePlayer.enabled = _scenes_before
+	ScareDirector.forget_the_evening()
+	var paths: Array[NodePath] = []
+	_sides.reverse()
+	for side: SubViewport in _sides:
+		paths.append(side.get_path())
+		side.free()
+	for path: NodePath in paths:
+		get_tree().set_multiplayer(null, path)
+	for api: SceneMultiplayer in _apis:
+		api.multiplayer_peer.close()
+	for list: Array in [_sides, _apis, _farms]:
+		list.clear()
+	await wait_process_frames(2)
+
+
+func _side(called: String, peer: MultiplayerPeer) -> void:
+	var side: SubViewport = SubViewport.new()
+	side.name = called
+	side.own_world_3d = true
+	side.size = Vector2i(64, 64)
+	add_child(side)
+	var api: SceneMultiplayer = SceneMultiplayer.new()
+	api.multiplayer_peer = peer
+	get_tree().set_multiplayer(api, side.get_path())
+	var book: Notebook = Notebook.new()
+	book.name = "Notebook"
+	side.add_child(book)
+	var farm: Node3D = LEVEL.instantiate() as Node3D
+	side.add_child(farm)
+	_sides.append(side)
+	_apis.append(api)
+	_farms.append(farm)
+	farm.story.set_physics_process(false)
+	farm.under.set_physics_process(false)
+	farm.story.phase = FarmsteadStory.Phase.KEY
+
+
+func _open(port: int) -> void:
+	var server: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
+	assert_eq(server.create_server(port, 4), OK)
+	_side("Host", server)
+
+
+func _join(port: int) -> void:
+	var joiner: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
+	assert_eq(joiner.create_client("127.0.0.1", port), OK)
+	_side("Guest", joiner)
+	await wait_until(func() -> bool: return _apis[1].get_peers().has(1) and not _apis[0].get_peers().is_empty(), 8.0)
+	await wait_seconds(0.6)
+
+
+## The guest's body on both sides; the host's view of it.
+func _bodies(at: Vector3) -> Player:
+	var guest: int = _apis[1].get_unique_id()
+	for side: int in 2:
+		var body: Player = PLAYER.instantiate() as Player
+		body.name = str(guest)
+		body.character = 2
+		_sides[side].add_child(body)
+		body.global_position = at
+		body.set_physics_process(false)
+	await wait_seconds(0.3)
+	return _sides[0].get_node(str(guest)) as Player
+
+
+## As in the game: the guest's world is gone first, then the line.
+func _guest_goes() -> void:
+	var path: NodePath = _sides[1].get_path()
+	_sides[1].free()
+	get_tree().set_multiplayer(null, path)
+	_apis[1].multiplayer_peer.close()
+	for list: Array in [_sides, _apis, _farms]:
+		list.remove_at(1)
+
+
+func _scares(side: int) -> FarmsteadScares:
+	return _farms[side].scares as FarmsteadScares
+
+
+func _he_sits() -> void:
+	var farmer: FarmsteadFarmer = _farms[0].hunters.farmer
+	_farms[0].under._apply_stage(UndergroundRules.Stage.OPEN, true)
+	farmer.activate(DenLurk.SEAT + Vector3(-0.4, 0.05, -0.2))
+	_farms[0].under.belt.at = UndergroundRules.KeyAt.DEN
+	_scares(0)._on_left_in_den()
+	await wait_until(func() -> bool: return _scares(0).lurk.step == DenLurk.Step.SITS, 5.0)
+	assert_eq(_scares(0).lurk.step, DenLurk.Step.SITS)
+
+
+func test_the_guest_takes_the_key_and_both_see_the_match() -> void:
+	var port: int = 20000 + randi() % 9000
+	_open(port)
+	await _join(port)
+	var body: Player = await _bodies(DenLurk.SEAT + Vector3(-2.4, 0.05, -1.0))
+	await _he_sits()
+	await wait_until(func() -> bool: return _scares(1).lurk.is_on(), 3.0)
+	assert_eq(_scares(1).lurk.step, DenLurk.Step.SITS, "the guest sees him sit")
+	assert_true((_farms[1].hunters.farmer as FarmsteadFarmer).is_lurking())
+	_scares(0)._since_hit = 500.0
+	_scares(0)._strike(body)
+	await wait_until(func() -> bool: return _scares(1).director.is_playing(), 3.0)
+	assert_eq(_scares(1).director.playing(), DenMatch.ID)
+	await wait_until(func() -> bool: return _scares(1).lurk.step == DenLurk.Step.MATCH, 2.0)
+	assert_eq(_scares(1).lurk.step, DenLurk.Step.MATCH)
+	await wait_until(func() -> bool: return _scares(1).lurk.step == DenLurk.Step.UP, 3.0)
+	assert_eq(_scares(1).lurk.step, DenLurk.Step.UP)
+	await wait_until(func() -> bool: return not _scares(1).lurk.is_on() and not _scares(0).lurk.is_on(), 5.0)
+	for side: int in 2:
+		assert_false(_scares(side).lurk.is_on(), "side %d" % side)
+		assert_false(_scares(side).lurk._flame_light.visible, "side %d" % side)
+		assert_false(_scares(side).director.is_playing(), "side %d" % side)
+
+
+func test_who_comes_later_finds_him_on_his_chair() -> void:
+	var port: int = 20000 + randi() % 9000
+	_open(port)
+	await _he_sits()
+	await _join(port)
+	await wait_until(func() -> bool: return _scares(1).lurk.is_on(), 3.0)
+	assert_eq(_scares(1).lurk.step, DenLurk.Step.SITS)
+	assert_false(_scares(1).lurk._lamp.visible)
+
+
+func test_a_guest_who_leaves_in_the_middle_leaves_no_scare_behind() -> void:
+	var port: int = 20000 + randi() % 9000
+	_open(port)
+	await _join(port)
+	var body: Player = await _bodies(DenLurk.SEAT + Vector3(-2.4, 0.05, -1.0))
+	await _he_sits()
+	_scares(0)._since_hit = 500.0
+	_scares(0)._strike(body)
+	await wait_seconds(0.5)
+	assert_true(_scares(0).director.is_playing())
+	_guest_goes()
+	body.free()
+	await wait_until(func() -> bool: return not _scares(0).director.is_playing(), 3.0)
+	assert_false(_scares(0).director.is_playing())
+	assert_false(_scares(0).lurk.is_on())
+
+
+func test_the_fridge_and_the_light_at_the_gate_are_the_same_for_both() -> void:
+	var port: int = 20000 + randi() % 9000
+	_open(port)
+	await _join(port)
+	var body: Player = await _bodies(FarmsteadScares.AT_FRIDGE + Vector3(-1.4, -0.9, 0.6))
+	var guest: int = body.get_multiplayer_authority()
+	_farms[0].story.phase = FarmsteadStory.Phase.LOOK
+	_scares(0).director.start(AselFridge.ID, guest)
+	await wait_until(func() -> bool: return _scares(1).asel.visible, 3.0)
+	assert_true(_scares(0).asel.visible and _scares(1).asel.visible)
+	assert_almost_eq(_scares(1).asel.global_position, _scares(0).asel.global_position, Vector3.ONE * 0.6)
+	await wait_until(func() -> bool: return not _scares(0).director.is_playing() and not _scares(1).director.is_playing(), 9.0)
+	for side: int in 2:
+		assert_false(_scares(side).asel.visible, "side %d" % side)
+	(_farms[0].hunters.farmer as FarmsteadFarmer).activate(Vector3(60.0, 0.1, -20.0))
+	_scares(0).glass.pass_by()
+	await wait_until(func() -> bool: return _scares(1).glass.is_on(), 2.0)
+	assert_eq(_scares(1).glass.step, FarmerAtGlass.Step.PASSES)
+	_scares(0).glass.stop()
+	await wait_until(func() -> bool: return not _scares(1).glass.is_on(), 2.0)
+	assert_false(_scares(1).glass.is_on())
