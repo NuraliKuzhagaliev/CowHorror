@@ -1514,12 +1514,13 @@ func net_bridge_apart() -> void:
 		await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.TO_SKIP, 90.0, "TO_SKIP")
 	else:
 		await bot.wait_for(func() -> bool: return _phase_now() == "R:TO_SKIP", 90.0, "TO_SKIP of the host")
-	if runs_down:
-		# Up the road again: straight at the bikes is over the parapet and into the river.
-		await bot.go(_world([RiversideStory.ROUTE_OVER[12], RiversideStory.ROUTE_OVER[11], RiversideStory.ROUTE_OVER[10], RiversideStory.ROUTE_OVER[9]]), 1.3)
-	_check("on a bike again", await bot.mount())
+	# Both are at the foot of the hill now. Up the road again: straight at the bikes is over the parapet and into the river.
+	await bot.go(_world([RiversideStory.ROUTE_OVER[12], RiversideStory.ROUTE_OVER[11], RiversideStory.ROUTE_OVER[10], RiversideStory.ROUTE_OVER[9]]), 1.3)
+	await _down_the_hill()
+	_check("on a bike again", bot.player().vehicle != null)
 	bot.shot("on_again")
 	watch.stop()
+	_watch_the_light()
 	await bot.go(_world(RiversideStory.ROUTE_ROAD.slice(1)), 2.5, false, func() -> bool: return bot.story() is SteppeStory)
 	_check("the steppe comes", await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe level"))
 
