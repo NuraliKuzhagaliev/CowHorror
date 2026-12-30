@@ -10,7 +10,7 @@ const YARD: Vector3 = Vector3(60.0, 0.1, -20.0)
 
 var _level: Node3D
 var _player: Player
-var _scares: FarmScares
+var _scares: FarmsteadScares
 var _scenes_before: bool = false
 
 
@@ -108,12 +108,12 @@ func test_whoever_leaves_it_open_has_her_before_him_when_he_turns_away() -> void
 	await _get_ready()
 	_set_door(true)
 	await _look_from(AT_FRIDGE, FRIDGE_LOOK)
-	_scares._watch_the_fridge(FarmScares.LOOK_EVERY)
+	_scares._watch_the_fridge(FarmsteadScares.LOOK_EVERY)
 	await _look_from(AT_FRIDGE, Vector3(61.0, 1.6, -44.0))
-	_scares._watch_the_fridge(FarmScares.LOOK_EVERY)
+	_scares._watch_the_fridge(FarmsteadScares.LOOK_EVERY)
 	assert_false(_scares.director.is_playing(), "a look over the shoulder is not turning away")
-	_scares._open_for = FarmScares.LOOKED_IN
-	_scares._watch_the_fridge(FarmScares.LOOK_EVERY)
+	_scares._open_for = FarmsteadScares.LOOKED_IN
+	_scares._watch_the_fridge(FarmsteadScares.LOOK_EVERY)
 	assert_eq(_scares.director.playing(), AselFridge.ID)
 
 
@@ -195,3 +195,19 @@ func test_a_saved_game_keeps_what_was_seen_and_bad_numbers_do_no_harm() -> void:
 	assert_eq(_scares.on_farm, 200.0)
 	assert_eq(_scares.signs.count(), 2)
 	assert_eq(_scares.signs.bowl_at, 2)
+
+
+func test_his_note_by_the_fridge_is_read_in_both_languages() -> void:
+	var note: Node3D = _scares.signs.get_node(^"FoodNote") as Node3D
+	assert_not_null(note)
+	var uses: Array[Node] = note.find_children("*", "Interactable", true, false)
+	assert_eq(uses.size(), 1)
+	assert_true((uses[0] as Interactable).is_local)
+	var before: String = TranslationServer.get_locale()
+	var words: Dictionary[String, String] = {}
+	for language: String in ["en", "ru"]:
+		TranslationServer.set_locale(language)
+		words[language] = tr("FST_FOOD_NOTE")
+		assert_string_contains(words[language], "0406")
+	TranslationServer.set_locale(before)
+	assert_ne(words["en"], words["ru"])

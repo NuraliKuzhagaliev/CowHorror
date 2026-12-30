@@ -1,10 +1,10 @@
-class_name FarmScares
+class_name FarmsteadScares
 extends Node
 ## The scares of the farm that answer to what somebody does there (docs/SCARES.md, section 5, chapter 2): the host watches the fridge, the
 ## wardrobes, the coat, the niche, the den and the starter, asks the rules and the evening's rhythm, and lets the director play the card.
 ## Every one of them may be refused, and then nothing at all is missing: no way, no thing and no goal hangs on them.
 
-const NODE_NAME: String = "FarmScares"
+const NODE_NAME: String = "FarmsteadScares"
 const LOOK_EVERY: float = 0.1
 ## Whoever has a hand on the fridge stands no further from it than this; turned away, no further than that.
 const AT_FRIDGE: Vector3 = Vector3(65.2, 1.5, -47.2)
@@ -47,8 +47,8 @@ var _since_hit: float = INF
 var _warm: Array[Resource] = []
 
 
-static func create(level: Node3D, farm: Node3D, scares: ScareDirector, story: FarmsteadStory, hunters: FarmHunters, furniture: Openables) -> FarmScares:
-	var made: FarmScares = FarmScares.new()
+static func create(level: Node3D, farm: Node3D, scares: ScareDirector, story: FarmsteadStory, hunters: FarmHunters, furniture: Openables) -> FarmsteadScares:
+	var made: FarmsteadScares = FarmsteadScares.new()
 	made.name = NODE_NAME
 	made._level = level
 	made.director = scares

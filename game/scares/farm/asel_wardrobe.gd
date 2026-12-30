@@ -38,7 +38,7 @@ const WAYS: Dictionary[String, Array] = {
 var asel: Asel
 var furniture: Openables
 var hunters: FarmHunters
-## Host: where it is to be (`FarmScares` sets it before the start).
+## Host: where it is to be (`FarmsteadScares` sets it before the start).
 var next_spot: HideSpot
 
 var _spot: HideSpot

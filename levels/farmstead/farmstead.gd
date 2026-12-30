@@ -146,7 +146,7 @@ var parts: Dictionary[String, WorldItem] = {}
 ## What of it somebody has lost, and how it is found again.
 var lost: LostThings
 ## Whoever lives in the house, and what else waits for them here.
-var scares: FarmScares
+var scares: FarmsteadScares
 
 
 func _ready() -> void:
@@ -221,7 +221,7 @@ func _ready() -> void:
 	GroundSpots.create(self)
 	AirDust.create(self)
 	DreadDirector.create(self, story)
-	scares = FarmScares.create(self, farm, ScareDirector.create(self, story), story, hunters, furniture)
+	scares = FarmsteadScares.create(self, farm, ScareDirector.create(self, story), story, hunters, furniture)
 	add_child(RoomReverb.new())
 	MapBounds.add_to(self, preload("res://levels/farmstead/bounds.tres"))
 	papers = Papers.create(self, farm)

@@ -65,6 +65,13 @@ var _trails: int = 0
 var _steps: int = 0
 
 
+## His note on the wall beside the fridge: who takes the milk and leaves the meat. The cow does not drink milk. Whoever has seen the board knows a name to
+## the number; the others will know it at the gate.
+const NOTE_AT: Vector3 = Vector3(65.83, 1.36, -46.05)
+const NOTE_SIZE: Vector2 = Vector2(0.44, 0.33)
+const NOTE_LINES: Array[String] = ["FST_FOOD_1", "FST_FOOD_2", "FST_FOOD_3", "FST_FOOD_4"]
+
+
 static func create(level: Node3D, farm: Node3D, asel: Asel) -> HouseSigns:
 	var made: HouseSigns = HouseSigns.new()
 	made.name = "HouseSigns"
@@ -86,6 +93,7 @@ func _ready() -> void:
 		_straw.position = STRAW_AT
 		_straw.rotation.y = PI / 2.0
 		add_child(_straw)
+	add_child(_make_note())
 	_trail = WetPalm.trail(hands_along(TRAIL))
 	_trail.visible = false
 	add_child(_trail)
@@ -95,6 +103,31 @@ func _ready() -> void:
 	_speaker.attenuation_filter_cutoff_hz = 900.0
 	_speaker.bus = AudioMix.SCARE
 	add_child(_speaker)
+
+
+static func _make_note() -> Node3D:
+	var note: Node3D = Node3D.new()
+	note.name = "FoodNote"
+	note.position = NOTE_AT
+	note.rotation = Vector3(0.0, -PI / 2.0, 0.045)
+	FarmThings.box(note, Vector3(NOTE_SIZE.x, NOTE_SIZE.y, 0.004), Vector3.ZERO, Color(0.62, 0.57, 0.45))
+	var high: float = NOTE_SIZE.y / (NOTE_LINES.size() + 0.6)
+	for index: int in NOTE_LINES.size():
+		var at: Vector3 = Vector3(0.0, NOTE_SIZE.y / 2.0 - high * (index + 0.8), 0.0035)
+		FarmThings.written(note, NOTE_LINES[index], at, Vector2(NOTE_SIZE.x, high * 0.8), FarmThings.PENCIL)
+	var body: StaticBody3D = StaticBody3D.new()
+	body.collision_mask = 0
+	body.collision_layer = Papers.LAYER
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(NOTE_SIZE.x, NOTE_SIZE.y, 0.06)
+	shape.shape = box
+	body.add_child(shape)
+	note.add_child(body)
+	var use: Interactable = Graybox.add_interactable(body, "PROMPT_READ")
+	use.is_local = true
+	use.interacted.connect(func(player: Player) -> void: player.show_message("FST_FOOD_NOTE"))
+	return note
 
 
 static func make_bowl() -> Node3D:

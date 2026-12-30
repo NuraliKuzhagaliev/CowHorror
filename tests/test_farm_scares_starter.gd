@@ -7,7 +7,7 @@ const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 
 var _level: Node3D
 var _player: Player
-var _scares: FarmScares
+var _scares: FarmsteadScares
 var _farmer: FarmsteadFarmer
 var _truck: Vehicle
 var _scenes_before: bool = false

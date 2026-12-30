@@ -35,7 +35,7 @@ const COLD: Color = Color(0.7, 0.8, 0.86)
 var asel: Asel
 var bar: WorldItem
 var hollows: Dictionary[String, Node3D] = {}
-## Host: the one it is to be (`FarmScares` sets it before the start).
+## Host: the one it is to be (`FarmsteadScares` sets it before the start).
 var next_hollow: Node3D
 
 var _hollow: Node3D

@@ -59,7 +59,7 @@ func _init() -> void:
 	longest = 8.0
 
 
-## The deck never draws it: somebody has to shut that door (`FarmScares`).
+## The deck never draws it: somebody has to shut that door (`FarmsteadScares`).
 func is_ready(_run: ScareRun) -> bool:
 	return false
 

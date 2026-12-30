@@ -134,8 +134,8 @@ func _strip(called: String, times: Array[float], whole: Array[int] = []) -> void
 
 # ---- the scares ----------------------------------------------------------------------------------------------------------
 
-func _scares() -> FarmScares:
-	return _level.get(&"scares") as FarmScares
+func _scares() -> FarmsteadScares:
+	return _level.get(&"scares") as FarmsteadScares
 
 
 ## Everything that would refuse a scare is out of the way.
@@ -289,7 +289,7 @@ func _wardrobe() -> void:
 	await _save("clothes_%s" % called)
 	_player.rotation.y = spot.global_rotation.y
 	await _wait(0.5)
-	var scares: FarmScares = _scares()
+	var scares: FarmsteadScares = _scares()
 	scares._wardrobe.next_spot = spot
 	(_level.get(&"hunters") as FarmHunters).farmer.global_position = spot.exit_position() + Vector3.UP * 40.0
 	_is_timing = true
