@@ -98,7 +98,8 @@ func _wants_to_show() -> bool:
 	if BackpackPanel.is_open or DevPanel.is_open:
 		return false
 	for child: Node in get_parent().get_children():
-		if child is MainMenu and (child as MainMenu).visible:
+		# The last card has the mouse for its own button.
+		if (child is MainMenu or child is EndingScreen) and (child as Control).visible:
 			return false
 	return true
 

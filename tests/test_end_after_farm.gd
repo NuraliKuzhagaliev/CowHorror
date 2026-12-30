@@ -25,6 +25,24 @@ func test_its_summary_counts_no_endings() -> void:
 	assert_true(text.ends_with("END_STAT_SURVIVORS: 3 / 3"))
 
 
+## Its button needs the mouse, and a free mouse is what the pause menu waits for: it stays away as long as the card is up.
+func test_no_pause_menu_opens_under_the_last_card() -> void:
+	var before: Input.MouseMode = Input.mouse_mode
+	var ui: Control = add_child_autofree(Control.new()) as Control
+	var pause: PauseMenu = PauseMenu.new()
+	ui.add_child(pause)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	await wait_process_frames(2)
+	assert_true(pause.visible, "a free mouse in the game")
+	var card: EndingScreen = EndingScreen.show_on(ui, Chapters.PAUSE, {})
+	await wait_process_frames(2)
+	assert_false(pause.visible)
+	card.queue_free()
+	await wait_process_frames(2)
+	assert_true(pause.visible)
+	Input.mouse_mode = before
+
+
 func test_the_list_of_chapters_ends_there_too() -> void:
 	var menu: MainMenu = add_child_autofree(MainMenu.new()) as MainMenu
 	menu.call(&"_toggle_chapters")
