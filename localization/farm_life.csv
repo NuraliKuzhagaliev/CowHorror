@@ -59,3 +59,28 @@ HIM_WINDED,He's done. ...He's just old.,Выдохся. ...Он же прост�
 HIM_ROUND,"Wood, bed, barn, cows, truck. Every time.","Дрова, кровать, сарай, коровы, машина. И опять."
 HIM_DARK,Where's his light? I can't see his light.,Где его фонарь? Я не вижу фонаря.
 HIM_BOTTLE,Was that a bottle?! ...Run. RUN!,"Это что, бутылка была?! ...Беги. БЕГИ!"
+FST_LOST_LINE,{thing}: {place},{thing}: {place}
+FST_HINT_TIDIED,He's been tidying up. Your things are by the board in the barn.,"Он прибрался. Ваши вещи в сарае, у доски."
+FST_BY_BOARD,by the board in the barn,"в сарае, у доски"
+FST_AT_CELLAR,in the cellar of the house,в погребе дома
+FST_AT_DOWNSTAIRS,"in the house, downstairs","в доме, на первом этаже"
+FST_AT_UPSTAIRS,"in the house, upstairs","в доме, на втором этаже"
+FST_AT_BARN,in the barn with the cages,в сарае с клетками
+FST_AT_HAY_BARN,in the hay barn,в сарае с сеном
+FST_AT_COWSHED,in the cowshed,в коровнике
+FST_AT_GARAGE,in the garage,в гараже
+FST_AT_HANGAR,in the hangar,в ангаре
+FST_AT_SLAUGHTER,in the slaughterhouse,в бойне
+FST_AT_BASEMENT,in the slaughterhouse basement,в подвале бойни
+FST_AT_TUNNELS,"underground, in the tunnels","под землёй, в ходах"
+FST_BY_HOUSE,"outside, near the house","во дворе, недалеко от дома"
+FST_BY_BARN,"outside, near the barn with the cages","во дворе, недалеко от сарая с клетками"
+FST_BY_HAY_BARN,"outside, near the hay barn","во дворе, недалеко от сарая с сеном"
+FST_BY_COWSHED,"outside, near the cowshed","во дворе, недалеко от коровника"
+FST_BY_GARAGE,"outside, near the garage","во дворе, недалеко от гаража"
+FST_BY_HANGAR,"outside, near the hangar","во дворе, недалеко от ангара"
+FST_BY_SLAUGHTER,"outside, near the slaughterhouse","во дворе, недалеко от бойни"
+FST_BY_SILO,"outside, near the silo","во дворе, недалеко от силосной башни"
+FST_BY_COMBINE,"outside, near the old combine","во дворе, недалеко от старого комбайна"
+FST_BY_GATE,"outside, near the main gate","во дворе, недалеко от главных ворот"
+FST_BY_FENCE_HOLE,"outside, near the hole in the fence","во дворе, недалеко от дыры в заборе"

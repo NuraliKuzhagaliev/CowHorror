@@ -21,6 +21,8 @@ const THROW_LIFT: float = 0.12
 ## A hand further than this from the eyes at the release is not believed (metres).
 const MAX_RELEASE_REACH: float = 1.2
 const DROP_FORWARD: float = 0.55
+## What falls out of the hands of somebody who is caught or dead falls from here: it is heard to land.
+const DROP_ALL_HIGH: float = 0.5
 ## Something put down leaves the hand this fast, ahead and down (m/s), and turns a little (radians a second).
 const PUT_DOWN_SPEED: Vector2 = Vector2(0.7, -0.4)
 const PUT_DOWN_SPIN: float = 1.6
@@ -43,6 +45,9 @@ const CAMERA_MODE_ACTION: StringName = &"camera_mode"
 @export var player: Player
 
 var model: InventoryModel = InventoryModel.new()
+## Set by a level where things must not get lost (`LostThings`): func(player: Player, count: int) -> Array[Vector3], a floor
+## for each thing that falls when somebody is caught or dies.
+static var falls_to: Callable = Callable()
 
 ## Node path of each carried item, by the same path text the model holds.
 var _items: Dictionary[String, WorldItem] = {}
@@ -523,9 +528,12 @@ func _restore_flashlight(carried: Dictionary) -> void:
 		light.restore_charge(float(saved))
 
 
-## Host only: everything falls where the player stands, but for the camcorder on its strap. `for_good` (dead, gone): that
-## one goes to somebody else of the team, it is never lost.
+## Host only: everything falls where the player stands (or on a better floor beside, `falls_to`), but for the camcorder on
+## its strap. `for_good` (dead, gone): that one goes to somebody else of the team, it is never lost.
 func drop_all(for_good: bool = false) -> void:
+	var lying: Array[Vector3] = []
+	if falls_to.is_valid():
+		lying.assign(falls_to.call(player, _items.size()) as Array)
 	for item: WorldItem in _items.values():
 		if item == strap_item():
 			player.camera_strap.host_lower()
@@ -534,7 +542,8 @@ func drop_all(for_good: bool = false) -> void:
 		elif item.helper_id == player.get_multiplayer_authority():
 			item.let_go_helper()
 		else:
-			item.release(player.global_position + Vector3.UP * 0.5, Vector3.ZERO)
+			var at: Vector3 = lying.pop_front() if not lying.is_empty() else player.global_position
+			item.release(at + Vector3.UP * DROP_ALL_HIGH, Vector3.ZERO)
 
 
 @rpc("any_peer", "call_local", "reliable")

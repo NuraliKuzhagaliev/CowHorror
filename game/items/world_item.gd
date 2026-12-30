@@ -65,6 +65,8 @@ const AT_THE_NAIL: float = 0.05
 ## So much round something small on a nail is as good as the thing itself for whoever looks at it (metres).
 const NAIL_TOUCH: Vector3 = Vector3(0.24, 0.12, 0.2)
 var _nail_touch: CollisionShape3D
+## Somebody has hung or stood it exactly here (`hang_up`): it does not fall and is not moved until it is taken.
+var is_hung: bool = false
 var _speed_before_hit: float = 0.0
 ## Clients: where the host has it now and how fast it goes there, while it is on its way; and how old that word is.
 var _goal: Transform3D = Transform3D.IDENTITY
@@ -241,6 +243,9 @@ func get_state() -> Dictionary:
 	var saved: Dictionary = {"state": state, "pos": [at.x, at.y, at.z]}
 	if data.tool == ItemData.Tool.TORCH:
 		saved["charge"] = charge
+	if is_hung:
+		var turn: Quaternion = global_basis.get_rotation_quaternion()
+		saved["hung"] = [turn.x, turn.y, turn.z, turn.w]
 	return saved
 
 
@@ -250,12 +255,35 @@ func hang(at: Transform3D) -> void:
 	global_transform = at
 	home = at.origin
 	freeze = true
+	_give_nail_touch()
+
+
+func _give_nail_touch() -> void:
+	if _nail_touch != null:
+		return
 	_nail_touch = CollisionShape3D.new()
 	_nail_touch.name = "NailTouch"
 	var room: BoxShape3D = BoxShape3D.new()
 	room.size = NAIL_TOUCH
 	_nail_touch.shape = room
 	add_child(_nail_touch)
+
+
+## Host only: something that lies about is put exactly there (world) and stays until somebody takes it.
+func hang_up(at: Transform3D) -> void:
+	if multiplayer.is_server() and state == State.IN_WORLD and not dormant:
+		_apply_hung.rpc(at.orthonormalized())
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_hung(at: Transform3D) -> void:
+	_apply_released(at.origin, Vector3.ZERO, at.basis)
+	is_hung = true
+	freeze = true
+	_is_following = false
+	if not data.is_heavy:
+		_give_nail_touch()
+		_nail_touch.disabled = false
 
 
 ## Shuts the item away (a search spot that was not searched yet) or lets it out. A snapshot restored while it was
@@ -307,7 +335,25 @@ func set_state(snapshot: Dictionary) -> void:
 	var pos: Variant = snapshot.get("pos")
 	if not pos is Array or (pos as Array).size() != 3:
 		return
-	_apply_released.rpc(Vector3(float(pos[0]), float(pos[1]), float(pos[2])), Vector3.ZERO)
+	var at: Vector3 = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
+	var turn: Variant = _turn_from(snapshot.get("hung"))
+	if turn is Quaternion:
+		_apply_hung.rpc(Transform3D(Basis(turn as Quaternion), at))
+		return
+	_apply_released.rpc(at, Vector3.ZERO)
+
+
+## The turn a hung thing was saved with, or null (it was not hung, or the save is damaged).
+static func _turn_from(saved: Variant) -> Variant:
+	if not saved is Array or (saved as Array).size() != 4:
+		return null
+	var parts: Array[float] = []
+	for part: Variant in saved as Array:
+		if not (part is float or part is int) or not is_finite(float(part)):
+			return null
+		parts.append(float(part))
+	var turn: Quaternion = Quaternion(parts[0], parts[1], parts[2], parts[3])
+	return turn.normalized() if turn.length() > 0.5 else null
 
 
 ## Host only: into somebody's hands or pockets.
@@ -423,6 +469,7 @@ func _apply_held(peer_id: int) -> void:
 	var was_lying: bool = state == State.IN_WORLD and visible and is_visible_in_tree()
 	var lay: Transform3D = global_transform
 	_is_following = false
+	is_hung = false
 	ItemSounds.play_at(self, "take_" + ItemSounds.weight_of(data), lay.origin, -9.0, 10.0)
 	state = State.HELD
 	holder_id = peer_id
@@ -445,6 +492,7 @@ func _apply_held(peer_id: int) -> void:
 func _apply_released(at: Vector3, velocity: Vector3, turn: Basis = Basis.IDENTITY, spin: Vector3 = Vector3.ZERO) -> void:
 	_leave_hands()
 	state = State.IN_WORLD
+	is_hung = false
 	if holder_id != 0:
 		last_holder_id = holder_id
 	holder_id = 0
@@ -556,6 +604,8 @@ func _send_state(peer_id: int) -> void:
 	if data.tool == ItemData.Tool.TORCH:
 		_apply_charge.rpc_id(peer_id, charge)
 	match state:
+		State.IN_WORLD when is_hung:
+			_apply_hung.rpc_id(peer_id, global_transform)
 		State.IN_WORLD:
 			_apply_rest.rpc_id(peer_id, global_transform)
 		State.HELD:

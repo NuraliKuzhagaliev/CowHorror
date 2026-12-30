@@ -143,6 +143,8 @@ var papers: Papers
 ## The two ways in and who is still outside (FarmFence).
 var fence: FarmFence
 var parts: Dictionary[String, WorldItem] = {}
+## What of it somebody has lost, and how it is found again.
+var lost: LostThings
 
 
 func _ready() -> void:
@@ -200,6 +202,10 @@ func _ready() -> void:
 	})
 	StepLines.create(self, narrator, hunters.farmer)
 	under = FarmUnderground.create(self, farm, story, {"pickup": pickup, "hunters": hunters, "cages": cages, "carry": carry})
+	lost = LostThings.create(self, parts, {
+		"story": story, "pickup": pickup, "cages": cages, "carry": carry, "farmer": hunters.farmer, "board": board, "belt": under.belt,
+	})
+	story.lost = lost
 	arman.may_be_seen = func() -> bool: return story.phase != FarmsteadStory.Phase.BASEMENT or under.shown.has_turned_away()
 	_build_first_checkpoint()
 	FarmGapRule.create(self)

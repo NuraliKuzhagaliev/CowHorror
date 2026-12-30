@@ -25,6 +25,19 @@ const ARMAN: int = 412
 const LOOK_EVERY: float = 0.5
 ## He makes the stroke after he has shut the cage (seconds).
 const STROKE_AFTER: float = 2.2
+## How the lost things of a player hang on their nail (`LostThings`): item -> which way of its own (x, y, z) is up. What is
+## not here is heavy and stands on the floor under the board.
+const HANGS_BY: Dictionary[String, Vector3] = {"pickup_keys": Vector3.BACK, "pickup_belt": Vector3.RIGHT, "wrench": Vector3.BACK}
+## Where something hangs already the next thing hangs beside it, tried in such steps.
+const HANG_EVERY: float = 0.03
+## So much of its half length is over the nail, and so far it hangs from the boards.
+const OVER_THE_NAIL: float = 0.92
+const OFF_THE_WOOD: float = 0.035
+## The heavy ones stand so far from the wall; a wheel stands on its tread and leans on it (radians).
+const BEFORE_THE_WALL: float = 0.34
+const LEANS: float = 0.16
+const STAND_EVERY: float = 0.2
+const FLOOR_BELOW: float = 2.6
 
 ## How a plate hangs when nobody touches it (radians).
 const HANGS: StringName = &"hangs"
@@ -100,6 +113,10 @@ func _on_read(player: Player) -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_touched() -> void:
 	WorldSfx.play_at(self, "tag_tick", global_position, -4.0, 0.8)
+	_swing_the_plates()
+
+
+func _swing_the_plates() -> void:
 	for plate: MeshInstance3D in _plates:
 		if is_instance_valid(plate) and plate.is_inside_tree():
 			var hangs: float = plate.get_meta(HANGS, 0.0)
@@ -165,13 +182,87 @@ func entries_now() -> Dictionary[int, Dictionary]:
 	return found
 
 
+static func _cell() -> Vector2:
+	return Vector2(SIZE.x / COLUMNS, SIZE.y / 2.0)
+
+
+## The middle of what is written round a nail, on the face of the board (its own space).
+static func _middle_of(number: int) -> Vector3:
+	var index: int = number - FIRST
+	return Vector3((index % COLUMNS + 0.5) * _cell().x - SIZE.x / 2.0, SIZE.y / 2.0 - (floori(index / float(COLUMNS)) + 0.5) * _cell().y, SIZE.z / 2.0)
+
+
+static func _nail_of(number: int) -> Vector3:
+	return _middle_of(number) + Vector3(0.0, 0.145, 0.0)
+
+
+## Where a lost thing of whoever has this number is put (world): on their nail, or on the floor under it, beside what stands
+## there already.
+func place_for(number: int, called: String, item: ItemData, others: Array[WorldItem]) -> Transform3D:
+	var nail: Vector3 = _nail_of(clampi(number, FIRST, LAST))
+	if HANGS_BY.has(called):
+		return global_transform * _hung_on(nail, item, HANGS_BY[called], others)
+	return global_transform * _stood_under(nail.x, item, others)
+
+
+func _hung_on(nail: Vector3, item: ItemData, up: Vector3, others: Array[WorldItem]) -> Transform3D:
+	# The flat side on the wood, the end with the hole up.
+	var turn: Basis = Basis(up.cross(Vector3.UP), up, Vector3.UP).inverse()
+	var half: float = (item.size * up).length() / 2.0
+	var wide: float = (item.size * up.cross(Vector3.UP)).length()
+	var place: Vector3 = nail + Vector3(0.0, -half * OVER_THE_NAIL, OFF_THE_WOOD + item.size.y / 2.0)
+	for step: int in 2 * ceili(_cell().x / HANG_EVERY):
+		var aside: float = ceilf(step / 2.0) * HANG_EVERY * (1.0 if step % 2 == 0 else -1.0)
+		var at: Vector3 = place + Vector3(aside, 0.0, 0.0)
+		if others.all(func(other: WorldItem) -> bool: return _hangs_clear_of(other, at, wide)):
+			return Transform3D(turn, at)
+	return Transform3D(turn, place)
+
+
+func _hangs_clear_of(other: WorldItem, at: Vector3, wide: float) -> bool:
+	var there: Vector3 = to_local(other.global_position)
+	var turned: Basis = global_basis.inverse() * other.global_basis
+	var its: float = absf(turned.x.x) * other.data.size.x + absf(turned.y.x) * other.data.size.y + absf(turned.z.x) * other.data.size.z
+	return absf(there.y - at.y) > _cell().y / 2.0 or absf(there.x - at.x) >= (its + wide) / 2.0
+
+
+func _stood_under(x: float, item: ItemData, others: Array[WorldItem]) -> Transform3D:
+	# A wheel stands on its tread.
+	var is_round: bool = is_equal_approx(item.size.x, item.size.z)
+	var high: float = item.size.x if is_round else item.size.y
+	var turn: Basis = Basis(Vector3.RIGHT, PI / 2.0 - LEANS) if is_round else Basis.IDENTITY
+	var best: Vector3 = Vector3(x, 0.0, BEFORE_THE_WALL)
+	var best_gap: float = INF
+	for step: int in range(-floori(SIZE.x / 2.0 / STAND_EVERY), floori(SIZE.x / 2.0 / STAND_EVERY) + 1):
+		var at: Vector3 = Vector3(step * STAND_EVERY, 0.0, BEFORE_THE_WALL)
+		if absf(at.x - x) < best_gap and _is_room_at(at.x, item.size.x, others):
+			best_gap = absf(at.x - x)
+			best = at
+	var over: Vector3 = global_transform * best
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(over, over + Vector3.DOWN * FLOOR_BELOW, 1))
+	var ground: float = (hit["position"] as Vector3).y if not hit.is_empty() else 0.0
+	return Transform3D(turn, Vector3(best.x, to_local(Vector3(over.x, ground, over.z)).y + high / 2.0 + 0.004, best.z))
+
+
+func _is_room_at(x: float, wide: float, others: Array[WorldItem]) -> bool:
+	return others.all(func(other: WorldItem) -> bool:
+		var there: Vector3 = to_local(other.global_position)
+		return there.y > -SIZE.y or absf(there.x - x) > (other.data.size.x + wide) / 2.0 + 0.04)
+
+
+## Every peer: he has just hung something up: the plates knock on the wood, and in the still night that is heard far off.
+func knock(reach: float) -> void:
+	_swing_the_plates()
+	WorldSfx.play_at(self, "tag_tick", global_position, 5.0, 0.75, reach)
+
+
 func _draw_nail(number: int, entry: Dictionary) -> void:
 	var index: int = number - FIRST
-	var cell: Vector2 = Vector2(SIZE.x / COLUMNS, SIZE.y / 2.0)
-	var middle: Vector3 = Vector3((index % COLUMNS + 0.5) * cell.x - SIZE.x / 2.0, SIZE.y / 2.0 - (floori(index / float(COLUMNS)) + 0.5) * cell.y, SIZE.z / 2.0)
+	var cell: Vector2 = _cell()
+	var middle: Vector3 = _middle_of(number)
 	var written: String = "%04d" % number
 	FarmThings.written(_rows, written, middle + Vector3(0.0, 0.225, 0.006), Vector2(0.26, 0.085), CHALK)
-	var nail: Vector3 = middle + Vector3(0.0, 0.145, 0.0)
+	var nail: Vector3 = _nail_of(number)
 	if number == LAST:
 		_draw_torn(nail)
 		return

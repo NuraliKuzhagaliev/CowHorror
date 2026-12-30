@@ -80,16 +80,35 @@ static func by_parts(table: Array[float], parts: int) -> float:
 
 
 ## What the team is told when it has been stuck on the truck for a long time (`StepHints`): the step that is next, as a
-## hint key. With everything in, how to start it.
-static func stuck_hint(done: Dictionary, covered: bool) -> String:
+## hint key. With everything in, how to start it. `carried`: the parts somebody has with them, nobody is sent to look for
+## those; "" when there is nothing else to look for.
+static func stuck_hint(done: Dictionary, covered: bool, carried: Array[StringName] = []) -> String:
 	if covered:
 		return "F2_HINT_TARP"
 	if done.has(int(Step.JACK_UP)) and not done.has(int(Step.JACK_DOWN)):
 		if not done.has(int(Step.NUTS)):
-			return "FEEL_HINT_NUTS"
+			return "FEEL_HINT_NUTS" if not carried.has(&"spanner") else ""
 		return "F2_HINT_JACK_DOWN" if done.has(int(Step.WHEEL_ON)) else "F2_HINT_WHEEL_ON"
-	var missing: StringName = first_missing(done)
-	return "F2_HINT_CRANK" if missing == &"" else "F2_HINT_FIND_%s" % String(missing).to_upper()
+	var missing: StringName = first_missing(done, carried)
+	if missing == &"":
+		return "F2_HINT_CRANK" if is_complete(done) else ""
+	return "F2_HINT_FIND_%s" % String(missing).to_upper()
+
+
+## The things (`FarmsteadScene.parts`) that hint is about: one that lies somewhere else by now is told of instead.
+static func hinted_things(done: Dictionary, carried: Array[StringName] = []) -> Array[String]:
+	if done.has(int(Step.JACK_UP)) and not done.has(int(Step.JACK_DOWN)):
+		if not done.has(int(Step.NUTS)):
+			return ["wrench"]
+		if not done.has(int(Step.WHEEL_ON)):
+			return ["pickup_wheel"]
+		return []
+	var missing: StringName = first_missing(done, carried)
+	if missing == &"wheel":
+		return ["pickup_jack", "pickup_wheel"]
+	if missing == &"":
+		return []
+	return ["pickup_%s" % missing]
 
 
 ## Why a crank with not all of it in does not start it, as a message key: the jack left under the truck first.
@@ -100,9 +119,9 @@ static func wont_start(done: Dictionary) -> String:
 	return "VEH_MSG_WONT_START" if missing == &"" else "F2_WONT_%s" % String(missing).to_upper()
 
 
-## The first part that is not in yet, in the order of `PARTS`; &"" when all are.
-static func first_missing(done: Dictionary) -> StringName:
+## The first part that is not in yet, in the order of `PARTS`; &"" when all are. `besides`: parts to leave out.
+static func first_missing(done: Dictionary, besides: Array[StringName] = []) -> StringName:
 	for part: StringName in PARTS:
-		if not done.has(int(PARTS[part])):
+		if not done.has(int(PARTS[part])) and not besides.has(part):
 			return part
 	return &""
