@@ -111,6 +111,9 @@ var _ran: bool = false
 ## Seconds left on the ground after a knock, and of the push sliding off (owner only).
 var down_left: float = 0.0
 var _shove_left: float = 0.0
+## Owner: so long the shock of a fall or of the locusts is still heard in what these hands do (BikeBell), in seconds.
+var shaken_left: float = 0.0
+const SHAKEN_AFTER_FALL: float = 20.0
 var _tumble: float = 0.0
 ## How long the body has pressed into another player, and how long it still passes through other players.
 var _blocked_for: float = 0.0
@@ -236,6 +239,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	# Knocked down: the time on the ground runs out whatever the body does meanwhile.
 	down_left = maxf(down_left - delta, 0.0)
+	shaken_left = maxf(shaken_left - delta, 0.0)
 	_weak_left = maxf(_weak_left - delta, 0.0)
 	_kerb_before = _kerb
 	_kerb *= pow(0.5, delta / KERB_EASE)
@@ -488,6 +492,8 @@ func _ride(delta: float) -> void:
 	rotation.y = vehicle.rotation.y + vehicle.seat_yaw(seat) + _ride_look
 	velocity = Vector3.ZERO
 	is_sprinting = false
+	# In the saddle one gets one's breath back as standing still.
+	_stamina.tick(delta, false)
 	if _snap_to_seat:
 		_snap_to_seat = false
 		reset_physics_interpolation()
@@ -886,6 +892,8 @@ func knock(push: Vector3, down: float) -> void:
 	velocity.y = maxf(velocity.y, push.y)
 	_shove_left = SHOVE_SECONDS
 	down_left = maxf(down_left, down)
+	if down > 0.0:
+		shaken_left = maxf(shaken_left, SHAKEN_AFTER_FALL)
 	is_sprinting = false
 	if is_multiplayer_authority():
 		_camera.add_trauma(KNOCK_TRAUMA if down > 0.0 else KNOCK_TRAUMA * 0.4)

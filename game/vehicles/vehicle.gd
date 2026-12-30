@@ -53,7 +53,6 @@ const OFFROAD_DECEL: float = 6.0
 ## MC section 6: noise radii of the car (engine, horn) and the bike bell.
 const CAR_ENGINE_RADIUS: float = 20.0
 const HORN_RADIUS: float = 60.0
-const BELL_RADIUS: float = 25.0
 const SIGNAL_COOLDOWN: float = 1.0
 ## How often the surface under the vehicle is looked up through `surface_probe`.
 const PROBE_EVERY: float = 0.25
@@ -455,10 +454,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _hold_time < VehicleRules.TAP_MAX:
 			request_exit()
 	elif event.is_action_pressed(&"horn" if kind == Kind.CAR else &"bike_bell") and seat_now == 0 and (kind == Kind.CAR or not rider.flashlight.needs_shaking()):
-		if multiplayer.is_server():
-			_sound_signal(multiplayer.get_unique_id())
-		else:
-			_request_signal.rpc_id(1)
+		ring(rider)
 	elif kind == Kind.CAR and event.is_action_pressed(&"headlights") and seat_now == 0:
 		set_headlights(not lights_on)
 	elif kind == Kind.BIKE and event.is_action_pressed(&"headlights") and seat_now == 0 and lamp != null:
@@ -698,7 +694,10 @@ func _simulate(delta: float) -> void:
 	if is_soft:
 		top = minf(top, SOFT_PEDALS)
 	# The pedals never add speed above the slope's top; what the bike already has the slope takes away (bike_on_slope).
-	speed = next_speed(speed, throttle, brake, delta, acceleration, maxf(top, absf(speed)), reverse_speed, braking, BikeTyres.ROLL_OUT if is_flat else drag)
+	var slows: float = BikeTyres.ROLL_OUT if is_flat else drag
+	if kind == Kind.BIKE and not is_flat and not is_soft and driver() != 0:
+		slows = VehicleRules.coast_drag(slows, rise)
+	speed = next_speed(speed, throttle, brake, delta, acceleration, maxf(top, absf(speed)), reverse_speed, braking, slows)
 	if kind == Kind.BIKE:
 		speed = VehicleRules.bike_on_slope(speed, rise, max_speed, delta)
 		top = maxf(top, max_speed)
@@ -838,8 +837,7 @@ func _held_top(steer: float, throttle: float, rider: Player, delta: float) -> fl
 
 ## True while somebody walks this bike.
 func is_pushed() -> bool:
-	var push: BikePush = get_node_or_null(BikePush.NODE_NAME) as BikePush
-	return push != null and push.pusher != 0
+	return _pusher() != 0
 
 
 ## Host only: this rider gets off and takes the bike by the handlebar, both where the bike was.
@@ -1649,28 +1647,44 @@ func _make_corn_noise(delta: float) -> void:
 	NoiseSystem.report(global_position, VehicleRules.CORN_NOISE_RADIUS, NoiseSystem.Kind.ENGINE, driver())
 
 
-## Host only: the driver honks (car, 60 m) or rings the bell (bike, 25 m).
-func _sound_signal(peer: int) -> void:
-	if not multiplayer.is_server() or _signal_clock > 0.0 or is_wrecked or peer != driver():
+## The peer of whoever has their hands on it: they honk or ring. How the bell sounds only they know (BikeBell.voice_of).
+func ring(rider: Player) -> void:
+	var voice: BikeBell.Voice = BikeBell.voice_of(rider) if kind == Kind.BIKE else BikeBell.Voice.CALM
+	if multiplayer.is_server():
+		_sound_signal(multiplayer.get_unique_id(), voice)
+	else:
+		_request_signal.rpc_id(1, voice)
+
+
+## Host only: the driver honks (car, 60 m) or rings the bell (bike, BikeBell.NOISE), also while they walk it.
+func _sound_signal(peer: int, voice: BikeBell.Voice) -> void:
+	if not multiplayer.is_server() or _signal_clock > 0.0 or is_wrecked or peer not in [driver(), _pusher()] or peer == 0:
 		return
 	_signal_clock = SIGNAL_COOLDOWN
-	var radius: float = HORN_RADIUS if kind == Kind.CAR else BELL_RADIUS
+	var radius: float = HORN_RADIUS if kind == Kind.CAR else BikeBell.NOISE[voice]
 	NoiseSystem.report(global_position, radius, NoiseSystem.Kind.ENGINE, peer)
-	_play_signal.rpc()
+	_play_signal.rpc(voice)
+	if kind == Kind.BIKE:
+		BikeBell.tell(self, peer, voice)
+
+
+func _pusher() -> int:
+	var push: BikePush = get_node_or_null(BikePush.NODE_NAME) as BikePush
+	return push.pusher if push != null else 0
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_signal() -> void:
+func _request_signal(voice: int) -> void:
 	if multiplayer.is_server():
-		_sound_signal(multiplayer.get_remote_sender_id())
+		_sound_signal(multiplayer.get_remote_sender_id(), BikeBell.voice_from(voice))
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _play_signal() -> void:
+func _play_signal(voice: int) -> void:
 	if not _from_host():
 		return
 	if kind == Kind.BIKE:
-		AiSfx.play_at(self, "bike_bell", global_position, 0.0, 40.0)
+		BikeBell.play(self, BikeBell.voice_from(voice))
 	else:
 		Sfx.play_at(self, "hit_metal", global_position, 2.0, 0.6, 70.0)
 

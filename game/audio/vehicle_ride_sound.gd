@@ -27,6 +27,9 @@ const BIKE_TYRES_DB: Vector2 = Vector2(-26.0, -6.0)
 const BIKE_TYRES_PITCH: Vector2 = Vector2(0.85, 1.2)
 const FREEWHEEL_DB: Vector2 = Vector2(-20.0, -9.0)
 const CHAIN_DB: Vector2 = Vector2(-22.0, -12.0)
+## Faster than one can pedal on level ground the wind comes up in the ears (m/s, dB): down a hill.
+const WIND_SPEED: Vector2 = Vector2(6.3, 8.6)
+const WIND_DB: Vector2 = Vector2(-34.0, -12.0)
 ## Freewheel: the generated loop ticks 21.3 times a second at pitch 1 (measured); 20 ticks a second are right at
 ## 5 m/s, so it plays at pitch 1 at this many m/s.
 const FREEWHEEL_SPEED_AT_PITCH_1: float = 4.7
@@ -107,6 +110,13 @@ static func chain(speed: float, top: float, pedalling: bool) -> Vector2:
 	return Vector2(lerpf(CHAIN_DB.x, CHAIN_DB.y, t), pitch)
 
 
+## The wind past the rider (dB): none below WIND_SPEED.x.
+static func wind(speed: float) -> float:
+	if speed <= WIND_SPEED.x:
+		return SILENT_DB
+	return lerpf(WIND_DB.x, WIND_DB.y, clampf(inverse_lerp(WIND_SPEED.x, WIND_SPEED.y, speed), 0.0, 1.0))
+
+
 ## Car engine pitch and level from idle to top speed (the old range 0.75-1.9 made it whine).
 static func car_engine(speed: float, top: float) -> Vector2:
 	var t: float = clampf(absf(speed) / maxf(top, 0.1), 0.0, 1.0)
@@ -132,8 +142,9 @@ func _ready() -> void:
 	max_db = 0.0
 	if kind == Kind.BIKE:
 		unit_size = 3.0
-		_add_layer(&"freewheel", FREEWHEEL_PATH)
-		_add_layer(&"chain", CHAIN_PATH)
+		_add_layer(&"freewheel", load(FREEWHEEL_PATH) as AudioStream)
+		_add_layer(&"chain", load(CHAIN_PATH) as AudioStream)
+		_add_layer(&"wind", AiSfx.loop("amb_wind_gusts"))
 		_one_shot = AudioStreamPlayer3D.new()
 		_one_shot.name = "OneShot"
 		_one_shot.bus = bus
@@ -144,15 +155,15 @@ func _ready() -> void:
 		for index: int in range(1, RATTLES + 1):
 			_rattles.append(load(RATTLE_PATH % index) as AudioStream)
 	else:
-		_add_layer(&"tyres", TYRES_PATH)
+		_add_layer(&"tyres", load(TYRES_PATH) as AudioStream)
 	_levels[&"main"] = SILENT_DB
 	volume_db = SILENT_DB
 
 
-func _add_layer(id: StringName, path: String) -> void:
+func _add_layer(id: StringName, heard: AudioStream) -> void:
 	var layer: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
 	layer.name = String(id).capitalize()
-	layer.stream = load(path) as AudioStream
+	layer.stream = heard
 	layer.bus = bus
 	layer.unit_size = unit_size
 	layer.max_db = 0.0
@@ -222,13 +233,21 @@ static func is_braking_hard(accel: float, speed: float) -> bool:
 
 
 func _mix_bike(delta: float) -> void:
-	var pedalling: bool = _accel > PEDAL_ACCEL
+	var pedalling: bool = _is_pedalling()
 	var tyres: Vector2 = bike_tyres(_speed, top_speed)
 	_set_main(tyres.x, tyres.y, delta)
 	var wheel: Vector2 = freewheel(_speed, top_speed, pedalling)
 	_set_layer(&"freewheel", wheel.x, wheel.y, delta)
 	var drive: Vector2 = chain(_speed, top_speed, pedalling)
 	_set_layer(&"chain", drive.x, drive.y, delta)
+	# The wind is in one's own ears only.
+	_set_layer(&"wind", wind(_speed) if get_parent().is_multiplayer_authority() else SILENT_DB, 1.0, delta)
+
+
+## A bike that somebody rides says so itself: down a hill it gets faster with the feet still. Any other is judged by its pace.
+func _is_pedalling() -> bool:
+	var controls: Variant = get_parent().get(&"controls")
+	return (controls as Vector3).y > 0.05 if controls is Vector3 else _accel > PEDAL_ACCEL
 
 
 func _mix_car(delta: float) -> void:

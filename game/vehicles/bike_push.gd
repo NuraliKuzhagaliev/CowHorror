@@ -88,6 +88,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if pusher != 0 and pusher == multiplayer.get_unique_id() and event.is_action_pressed(ACTION):
 		get_viewport().set_input_as_handled()
 		_request_release.rpc_id(1)
+	elif pusher != 0 and pusher == multiplayer.get_unique_id() and event.is_action_pressed(&"bike_bell"):
+		var holder: Player = _player_of(pusher)
+		if holder != null and not holder.flashlight.needs_shaking():
+			bike.ring(holder)
 
 
 ## Host: `player` takes the bike, on the side they are not standing on.

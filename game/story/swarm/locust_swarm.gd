@@ -10,6 +10,8 @@ extends Node3D
 signal passed
 
 enum State { WAITING, COMING, BURST, GONE }
+## So long after them the hands on the bars are not what they were (Player.shaken_left, seconds).
+const SHAKEN_FOR: float = 40.0
 
 const NODE_NAME: String = "LocustSwarm"
 ## Where along the road (world x): under a lamp that burns, just past the sign of the farm, before the fog is thick.
@@ -222,6 +224,9 @@ func _apply_burst(from: float) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _apply_gone() -> void:
+	var own: Player = _own()
+	if state == State.BURST and own != null:
+		own.shaken_left = maxf(own.shaken_left, SHAKEN_FOR)
 	state = State.GONE
 	clock = OVER_AT
 	fence.finish()
