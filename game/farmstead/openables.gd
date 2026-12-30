@@ -351,6 +351,17 @@ func _apply_flung(index: int) -> void:
 	moved.emit(part)
 
 
+## Host: the leaf on that side of a wardrobe somebody hides in (+1 to the right of whoever stands in it) swings open by itself, or is
+## drawn to again. Whoever hides there stays hidden: that is the hiding place's, not the door's.
+func swing_leaf(spot: HideSpot, side: float, open: bool) -> void:
+	var leaf: Part = null
+	for part: Part in parts_of(str(_shelters.get(spot, ""))):
+		if part.kind == &"door" and (spot.global_transform.affine_inverse() * part.node.global_position).x * side > 0.0:
+			leaf = part
+	if leaf != null:
+		_set_state_of(leaf, State.OPEN if open else State.AJAR)
+
+
 func _is_sheltering(furniture: String) -> bool:
 	return _shelters.keys().any(func(spot: HideSpot) -> bool: return _shelters[spot] == furniture and not spot.occupants.is_empty())
 

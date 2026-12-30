@@ -365,7 +365,10 @@ func _build_hides() -> void:
 		var spot: HideSpot = _hide(mark, SteppeKit.marker(farm, mark), HIDES[mark], UNDER_TABLE if mark == LOW_HIDE else HIDE_HEIGHT)
 		if WARDROBES.has(mark):
 			furniture.shelter(spot, WARDROBES[mark])
-	furniture.shelter(_hide("hide_landing_wardrobe", LANDING_WARDROBE, Vector2(270.0, 0.5)), "house_landing_wardrobe")
+			HideCover.hang_clothes(spot)
+	var landing: HideSpot = _hide("hide_landing_wardrobe", LANDING_WARDROBE, Vector2(270.0, 0.5))
+	furniture.shelter(landing, "house_landing_wardrobe")
+	HideCover.hang_clothes(landing)
 	WoodScratch.in_wardrobe(furniture, WARDROBES["hide_bedroom_wardrobe"], "HIM_SCRATCH_WARDROBE", SCRATCH_HIGH)
 
 

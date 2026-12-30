@@ -240,3 +240,78 @@ func _signs() -> void:
 	await _wait(1.0)
 	signs._apply_heel()
 	await _strip("heel", [0.05, 0.2, 0.35, 0.45, 0.52, 0.6, 0.68, 0.76, 0.85, 0.95, 1.1, 1.3] as Array[float], [0, 5])
+
+
+func _closets() -> void:
+	await _allow()
+	var asel: Asel = _scares().asel
+	for called: String in ["HideBedroomWardrobe", "HideGrandpaWardrobe", "HideNwWardrobe", "HideLandingWardrobe"]:
+		var spot: HideSpot = _level.get_node(called) as HideSpot
+		_stand(spot.exit_position(), spot.global_position + Vector3.UP * 1.5)
+		await _wait(0.5)
+		_torch(false)
+		spot._apply_enter(1)
+		await _wait(1.6)
+		for side: float in [-1.0, 1.0]:
+			var at: Vector3 = spot.global_transform * Vector3(side * 0.6, 0.05, -0.12)
+			asel.appear(Asel.facing(at, spot.global_position), &"asel_hush", 1.0)
+			_player.rotation.y = spot.global_rotation.y - side * 1.04
+			_player.set_pitch(-0.6)
+			await _wait(0.4)
+			_scares().director.kit.light_face(asel.face_point(), _player.view_transform().origin, 0.5)
+			await _wait(0.1)
+			await _save("%s_%s" % [called, "right" if side > 0.0 else "left"])
+			asel.vanish()
+			_scares().director.kit.dark()
+		spot._apply_leave(1)
+		await _wait(1.0)
+
+
+func _hide_in(called: String) -> HideSpot:
+	var spot: HideSpot = _level.get_node(called) as HideSpot
+	_stand(spot.exit_position(), spot.global_position + Vector3.UP * 1.5)
+	await _wait(0.5)
+	spot._apply_enter(1)
+	await _wait(1.6)
+	return spot
+
+
+func _wardrobe() -> void:
+	await _allow()
+	var called: String = _args[2] if _args.size() > 2 else "HideBedroomWardrobe"
+	var spot: HideSpot = await _hide_in(called)
+	await _save("before_%s" % called)
+	_turn_in(spot)
+	await _wait(0.3)
+	await _save("clothes_%s" % called)
+	_player.rotation.y = spot.global_rotation.y
+	await _wait(0.5)
+	var scares: FarmScares = _scares()
+	scares._wardrobe.next_spot = spot
+	(_level.get(&"hunters") as FarmHunters).farmer.global_position = spot.exit_position() + Vector3.UP * 40.0
+	_is_timing = true
+	scares.director.start(AselWardrobe.ID, 1)
+	print("NOTE ", scares.director.playing())
+	await _wait(3.2)
+	_turn_in(spot)
+	await _strip("wardrobe_%s" % called, [0.2, 1.4, 2.2, 2.5, 3.0, 3.5, 4.5, 6.0, 7.6, 8.4, 9.2, 10.2] as Array[float], [1, 3, 5, 9])
+	print("SLOWEST %.1f ms" % (_slowest * 1000.0))
+
+
+func _turn_in(spot: HideSpot) -> void:
+	_player.rotation.y = spot.global_rotation.y - 1.04
+	_player.set_pitch(-0.55)
+
+
+## Where her face is in each clip, in her own space.
+func _measure() -> void:
+	var asel: Asel = _scares().asel
+	for clip: StringName in [&"asel_idle", &"asel_look", &"asel_coats", &"asel_hush", &"asel_reach", &"asel_curled", &"asel_peek_up", &"asel_rear"]:
+		for at: float in [0.0, 0.5, 1.0, 2.0]:
+			asel.appear(Transform3D(Basis.IDENTITY, Vector3(0.0, 60.0, 0.0)), clip, minf(at, asel.clip_length(clip) - 0.01))
+			await _frames(1)
+			print("NOTE %s %.1f of %.2f: %.2v hand %.2v" % [clip, at, asel.clip_length(clip), asel.face_point() - asel.global_position, asel.bone("hand_r") - asel.global_position if asel._skeleton.find_bone("hand_r") >= 0 else Vector3.ZERO])
+	var names: PackedStringArray = []
+	for bone: int in asel._skeleton.get_bone_count():
+		names.append(asel._skeleton.get_bone_name(bone))
+	print("NOTE ", names)

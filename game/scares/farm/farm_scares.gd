@@ -18,6 +18,9 @@ var asel: Asel
 var signs: HouseSigns
 ## Seconds the team has been inside the fence.
 var on_farm: float = 0.0
+## How often somebody has hidden, and how often when the fridge had just been (-1 before it).
+var hidings: int = 0
+var hidings_at_fridge: int = -1
 
 var _level: Node3D
 var _story: FarmsteadStory
@@ -26,6 +29,11 @@ var _furniture: Openables
 var _fridge: AselFridge
 var _look_in: float = 0.0
 var _open_for: float = -1.0
+var _wardrobe: AselWardrobe
+## Host: whoever is in a hiding place, and for how long.
+var _hidden_for: Dictionary[int, float] = {}
+## Host: seconds since somebody was caught or she was there.
+var _since_hit: float = INF
 var _warm: Array[Resource] = []
 
 
@@ -52,6 +60,11 @@ func _ready() -> void:
 	_fridge.signs = signs
 	_fridge.furniture = _furniture
 	director.add(_fridge)
+	_wardrobe = AselWardrobe.new()
+	_wardrobe.asel = asel
+	_wardrobe.furniture = _furniture
+	_wardrobe.hunters = _hunters
+	director.add(_wardrobe)
 	_furniture.moved.connect(_on_moved)
 	ScareWarmUp.show_once(_level, asel)
 
@@ -62,11 +75,13 @@ func _physics_process(delta: float) -> void:
 	if _story.phase >= FarmsteadStory.Phase.LOOK and _story.phase <= FarmsteadStory.Phase.SEARCH:
 		on_farm += delta
 	var team: Array[Player] = director.team()
+	_since_hit = 0.0 if director.is_playing() or team.any(func(player: Player) -> bool: return player.carrier != null) else _since_hit + delta
 	signs.tick(delta, team, _story.phase in [FarmsteadStory.Phase.LOOK, FarmsteadStory.Phase.SEARCH] and director.is_free() and not _has_been(AselFridge.ID))
 	_look_in -= delta
 	if _look_in <= 0.0:
 		_look_in = LOOK_EVERY
 		_watch_the_fridge(LOOK_EVERY)
+		_watch_the_wardrobes(LOOK_EVERY)
 
 
 func _has_been(id: String) -> bool:
@@ -124,6 +139,7 @@ func _watch_the_fridge(delta: float) -> void:
 
 func _startle(victim: Player) -> void:
 	if victim != null and may_fridge():
+		hidings_at_fridge = hidings
 		director.start(AselFridge.ID, victim.get_multiplayer_authority())
 
 
@@ -133,10 +149,43 @@ func _hold_breath() -> void:
 	director.kit.hush(0.8, 7.0)
 
 
+# ---- the wardrobe -------------------------------------------------------------------------------------------------------
+
+func _watch_the_wardrobes(delta: float) -> void:
+	for player: Player in director.team():
+		var peer: int = player.get_multiplayer_authority()
+		if not player.hiding.is_in_spot():
+			_hidden_for.erase(peer)
+			continue
+		if not _hidden_for.has(peer):
+			hidings += 1
+		_hidden_for[peer] = _hidden_for.get(peer, 0.0) + delta
+		if _hidden_for[peer] >= FarmScareRules.NUMBERS[&"wardrobe_hidden"] and may_wardrobe(player):
+			_wardrobe.next_spot = player.hiding.spot
+			director.start(AselWardrobe.ID, peer)
+
+
+func may_wardrobe(player: Player) -> bool:
+	var spot: HideSpot = player.hiding.spot
+	if _has_been(AselWardrobe.ID) or not AselWardrobe.WAYS.has(String(spot.name)) or spot.occupants.size() != 1 or not director.is_free():
+		return false
+	var farmer: FarmsteadFarmer = _hunters.farmer
+	# Whom he saw go in he takes out: there is nobody beside them. And nobody sees her come.
+	if not farmer.is_active or player.hiding.was_seen_by(farmer.get_instance_id()) or not _looks_away(player, spot):
+		return false
+	return FarmScareRules.may_wardrobe(
+		hidings, hidings - hidings_at_fridge if hidings_at_fridge >= 0 else -1, signs.count(), _since_hit, farmer.global_position.distance_to(spot.global_position)
+	)
+
+
+static func _looks_away(player: Player, spot: HideSpot) -> bool:
+	return (-player.view_transform().basis.z).dot(spot.global_basis.x) < 0.4
+
+
 # ---- a saved game -------------------------------------------------------------------------------------------------------
 
 func get_state() -> Dictionary:
-	return {"on_farm": on_farm, "signs": signs.get_state()}
+	return {"on_farm": on_farm, "signs": signs.get_state(), "hidings": hidings, "hidings_at_fridge": hidings_at_fridge}
 
 
 func set_state(state: Dictionary) -> void:
@@ -145,4 +194,11 @@ func set_state(state: Dictionary) -> void:
 	var saved: Variant = state.get("on_farm")
 	on_farm = clampf(float(saved), 0.0, 36000.0) if (saved is float or saved is int) and is_finite(float(saved)) else 0.0
 	_open_for = -1.0
+	_since_hit = 0.0
+	hidings = _whole(state.get("hidings"), 0)
+	hidings_at_fridge = mini(_whole(state.get("hidings_at_fridge"), -1), hidings)
 	signs.set_state(state.get("signs") as Dictionary if state.get("signs") is Dictionary else {})
+
+
+static func _whole(stored: Variant, other: int) -> int:
+	return clampi(int(stored), other, 9999) if (stored is int or stored is float) and is_finite(float(stored)) else other
