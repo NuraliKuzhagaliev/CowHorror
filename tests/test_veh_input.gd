@@ -65,6 +65,23 @@ func test_the_dash_shows_litres_the_reserve_lamp_and_the_engine_state() -> void:
 	assert_eq(VehicleDash.state_key(Vehicle.EngineState.STALLED), "VEH_DASH_STALL")
 
 
+## The last fade of chapter 2 wants the picture alone: from its first picture on there is no gauge, though he still drives.
+func test_a_scene_that_wants_the_picture_alone_takes_the_gauge_away() -> void:
+	var car: Vehicle = make_car(3.0)
+	var player: Player = make_player()
+	await wait_physics_frames(2)
+	seat_driver(car, player)
+	await wait_physics_frames(3)
+	var gauge: Control = car.get_node(^"Dash/Panel") as Control
+	assert_true(gauge.is_visible_in_tree())
+	HudCurtain.lower(self)
+	assert_false(gauge.is_visible_in_tree())
+	await wait_physics_frames(3)
+	assert_false(gauge.is_visible_in_tree(), "it does not come back by itself")
+	HudCurtain.raise(self)
+	assert_true(gauge.is_visible_in_tree())
+
+
 func test_the_dash_is_hidden_for_a_passenger_and_an_old_style_car() -> void:
 	var old: Vehicle = make_car(3.0, false)
 	var player: Player = make_player()

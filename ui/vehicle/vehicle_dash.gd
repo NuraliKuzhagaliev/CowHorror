@@ -29,6 +29,8 @@ func _ready() -> void:
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.draw.connect(_draw_panel)
+	# A scene that wants the picture alone takes the gauge away too; the layer itself answers to the driver only.
+	_panel.add_to_group(CutscenePlayer.HUD_GROUP)
 	add_child(_panel)
 	_text = Label.new()
 	_text.name = "Readout"
