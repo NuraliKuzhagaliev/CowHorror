@@ -1,6 +1,7 @@
 extends Node3D
 ## The far light from the places it is seen from, in the real levels. Not shipped.
 ## godot --path . --resolution 1280x720 res://tools/capture_far_light.tscn -- OUT_DIR ABOVE [picture 0/1] [quality] [only]
+## ABOVE: how high over the horizon (radians); 0 leaves it as the level has it.
 
 const RIVERSIDE: PackedScene = preload("res://levels/riverside_road/riverside_road.tscn")
 const STEPPE: PackedScene = preload("res://levels/steppe_road/steppe_road.tscn")
@@ -74,7 +75,9 @@ func _hill() -> void:
 func _light_of(at: Vector3) -> FarLight:
 	var there: FarLight = _level.get_node_or_null(FarLight.NODE_NAME) as FarLight
 	if there != null:
-		there.above = _above
+		if _above > 0.0:
+			there.above = _above
+		there.is_lit = true
 		return there
 	return FarLight.create(_level, at, _above)
 
@@ -89,7 +92,13 @@ func _steppe() -> void:
 	var way: PackedVector3Array = story.ground_route(story.road_way())
 	await _shot("3_steppe_road", PathWalker.point_at(way, 60.0), light)
 	await _shot("4_bus_stop", PathWalker.point_at(way, story.events.holds_him_at(way)), light)
-	await _shot("5_turn", SteppeKit.marker(_level.get(&"steppe") as Node3D, "marker_bikes_parked") + Vector3(110.0, 0.5, 0.0), light)
+	# As the story leaves the fog after the tape.
+	var parked: Vector3 = SteppeKit.marker(_level.get(&"steppe") as Node3D, "marker_bikes_parked")
+	(_level.get(&"fog") as RoadFog).clear_to(RoadFog.CLEAR_TAPE, 0.0)
+	await _shot("6_after_tape", parked + Vector3(0.0, 0.3, 0.0), light)
+	print("LIGHT covered after the tape %.2f" % light.covered)
+	await _shot("5_turn", parked + Vector3(110.0, 0.5, 0.0), light)
+	print("LIGHT covered at the turn %.2f" % light.covered)
 	_player.free()
 	_level.free()
 	await _wait(2)
