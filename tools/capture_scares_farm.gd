@@ -45,6 +45,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if _is_timing:
+		if delta > 0.03:
+			print("NOTE frame of %.0f ms, card at %.2f" % [delta * 1000.0, _scares().director._run.clock if _scares().director._run != null else -1.0])
 		_slowest = maxf(_slowest, delta)
 
 
@@ -341,3 +343,59 @@ func _niche() -> void:
 	_is_timing = true
 	await _strip("niche", [0.05, 0.15, 0.3, 0.45, 0.7, 1.0, 1.5, 2.1, 2.6, 2.9, 3.2, 3.8] as Array[float], [2, 4, 7])
 	print("NOTE ", _scares()._gone_by, ScareDirector.evening, _scares()._niche.bar.state)
+
+
+func _match() -> void:
+	await _allow()
+	var story: FarmsteadStory = _level.get(&"story") as FarmsteadStory
+	var farmer: FarmsteadFarmer = (_level.get(&"hunters") as FarmHunters).farmer
+	var under: FarmUnderground = _level.get(&"under") as FarmUnderground
+	under._apply_stage(UndergroundRules.Stage.OPEN, true)
+	story.phase = FarmsteadStory.Phase.KEY
+	await _wait(0.3)
+	ScareDirector.rhythm.advance(1200.0)
+	_scares()._since_hit = 500.0
+	farmer.set_gaunt(true)
+	_stand(Vector3(90.0, 0.1, -20.0), Vector3(90.0, 1.0, -10.0))
+	await _wait(0.3)
+	farmer.activate(DenLurk.SEAT + Vector3(-0.3, 0.05, -0.2))
+	under.belt._den = DenLurk.SEAT + Vector3(-2.0, 0.0, -1.5)
+	under.belt.at = UndergroundRules.KeyAt.BELT
+	_scares().lurk.go_there()
+	under.belt.at = UndergroundRules.KeyAt.DEN
+	await _wait(3.0)
+	# The stills first, with nobody watching for a torch on him.
+	_scares().set_physics_process(false)
+	_torch(true)
+	_stand(Vector3(30.4, -2.95, -60.2), Vector3(27.4, -2.0, -56.0))
+	await _wait(1.0)
+	print("NOTE step ", _scares().lurk.step, " at ", farmer.global_position, " sit ", farmer.pose.sit)
+	await _save("dark_from_east")
+	_stand(Vector3(25.2, -2.95, -55.8), Vector3(27.4, -2.2, -56.0))
+	await _wait(0.5)
+	await _save("dark_from_south")
+	_stand(Vector3(27.2, -2.95, -57.0), Vector3(27.4, -2.2, -56.0))
+	await _wait(1.0)
+	await _save("at_the_key")
+	if _args.has("free"):
+		# As when the fridge has had the chapter's one turn of the eyes.
+		ScareKit._seized[ChapterDirector.current.chapter if ChapterDirector.current != null else 0] = "x"
+	_scares().set_physics_process(true)
+	# The picture that was just written is not the scare's.
+	await _wait(0.5)
+	_is_timing = true
+	_scares()._strike(_player)
+	print("NOTE ", _scares().director.playing())
+	if _args.has("time"):
+		if _args.has("runs"):
+			await _wait(2.6)
+			_stand(Vector3(25.1, -2.95, -51.5), Vector3(25.1, -2.0, -45.0))
+			await _wait(0.4)
+			print("NOTE before the chase %.1f ms" % (_slowest * 1000.0))
+		await _wait(3.5 if not _args.has("runs") else 1.2)
+		print("NOTE state ", farmer.state)
+		print("SLOWEST %.1f ms" % (_slowest * 1000.0))
+		return
+	await _strip("match", [0.1, 0.25, 0.4, 0.7, 1.1, 1.4, 1.47, 1.55, 1.7, 2.0, 2.5, 3.2] as Array[float], [4, 6, 7, 8, 10, 11])
+	await _wait(0.6)
+	print("NOTE state ", farmer.state, " gap ", farmer.global_position.distance_to(_player.global_position))

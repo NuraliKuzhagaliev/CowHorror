@@ -14,6 +14,8 @@ const TABLE: Dictionary[String, Array] = {
 	"asel_whisper": [["asel_whisper_moo", 4.0, 1.0]],
 	# A hand out of the dark: skin on stone, then she draws in her breath.
 	"hand_out": [["palm_shoulder", 2.0, 0.85], ["asel_shh", 0.0, 1.25]],
+	"match": [["match_strike", 2.0, 1.0]],
+	"he_rises": [["hit_farmer", 0.0, 1.0], ["lantern_light", -2.0, 1.0]],
 	"bowl_falls": [["bowl_below", 4.0, 1.0]],
 	"bowl_on_stone": [["bowl_concrete", 0.0, 1.0]],
 }

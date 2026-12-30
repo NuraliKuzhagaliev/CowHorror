@@ -31,6 +31,9 @@ var _look_in: float = 0.0
 var _open_for: float = -1.0
 var _wardrobe: AselWardrobe
 var _niche: AselNiche
+var lurk: DenLurk
+var _match: DenMatch
+var _belt: BeltKey
 ## Host: how often somebody has gone by each hollow, and who is before it now.
 var _gone_by: Dictionary[String, int] = {}
 var _before_it: Dictionary[String, bool] = {}
@@ -54,6 +57,7 @@ static func create(level: Node3D, farm: Node3D, scares: ScareDirector, story: Fa
 	made.signs = HouseSigns.create(level, farm, made.asel)
 	made._niche = AselNiche.new()
 	made._niche.furnish(level, farm)
+	made.lurk = DenLurk.create(level, farm, hunters.farmer)
 	level.add_child(made)
 	return made
 
@@ -73,6 +77,12 @@ func _ready() -> void:
 	director.add(_wardrobe)
 	_niche.asel = asel
 	director.add(_niche)
+	_match = DenMatch.new()
+	_match.lurk = lurk
+	director.add(_match)
+	_belt = (_level.get(&"under") as FarmUnderground).belt
+	_belt.left_in_den.connect(_on_left_in_den)
+	_belt.taken.connect(_strike)
 	_furniture.moved.connect(_on_moved)
 	ScareWarmUp.show_once(_level, asel)
 
@@ -91,6 +101,7 @@ func _physics_process(delta: float) -> void:
 		_watch_the_fridge(LOOK_EVERY)
 		_watch_the_wardrobes(LOOK_EVERY)
 		_watch_the_hollows()
+		_watch_the_den(LOOK_EVERY)
 
 
 func _has_been(id: String) -> bool:
@@ -218,6 +229,36 @@ func may_niche(hollow: Node3D) -> bool:
 		and _hunters.farmer.global_position.distance_to(hollow.global_position) >= FarmScareRules.NUMBERS[&"niche_he_is_off"]
 
 
+# ---- his den -------------------------------------------------------------------------------------------------------------
+
+## He has left the key where they will look for it. He has not gone away: he puts out the lamp and sits down.
+func _on_left_in_den() -> void:
+	if multiplayer.is_server() and not _has_been(DenMatch.ID):
+		lurk.go_there()
+
+
+func _watch_the_den(delta: float) -> void:
+	if not lurk.is_wanted():
+		return
+	if _belt.at != UndergroundRules.KeyAt.DEN and not director.is_playing() or _story.phase != FarmsteadStory.Phase.KEY or not lurk.tick(delta):
+		lurk.stop()
+		return
+	var seen_by: Player = lurk.who_sees_him(director.team())
+	if seen_by != null:
+		_strike(seen_by)
+
+
+## The key is off its place, or a torch is on him.
+func _strike(player: Player) -> void:
+	if not multiplayer.is_server() or director.is_playing() or not lurk.is_on():
+		return
+	if _has_been(DenMatch.ID) or _since_hit < FarmScareRules.NUMBERS[&"match_after_hit"] or CutscenePlayer.is_any_running():
+		# Then he is only a man who sits in the dark, and gets up.
+		lurk.stop()
+		return
+	director.start(DenMatch.ID, player.get_multiplayer_authority())
+
+
 # ---- a saved game -------------------------------------------------------------------------------------------------------
 
 func get_state() -> Dictionary:
@@ -231,6 +272,7 @@ func set_state(state: Dictionary) -> void:
 	on_farm = clampf(float(saved), 0.0, 36000.0) if (saved is float or saved is int) and is_finite(float(saved)) else 0.0
 	_open_for = -1.0
 	_since_hit = 0.0
+	lurk.stop()
 	hidings = _whole(state.get("hidings"), 0)
 	hidings_at_fridge = mini(_whole(state.get("hidings_at_fridge"), -1), hidings)
 	var gone_by: Variant = state.get("gone_by")

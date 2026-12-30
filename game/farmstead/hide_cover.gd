@@ -90,6 +90,16 @@ static func hang_clothes(spot: HideSpot) -> HideCover:
 	return clothes
 
 
+## An old blanket on a cord between two points, `drop` long; nothing that stops anybody.
+static func hang_cloth(from: Vector3, to: Vector3, drop: float) -> HideCover:
+	var cloth: HideCover = HideCover.new()
+	cloth.name = "Blanket"
+	cloth._dice.seed = 1406
+	cloth._hang(WOOL, from, to, drop)
+	cloth._finish()
+	return cloth
+
+
 func _build(mark: String) -> void:
 	match mark:
 		"hide_pantry":
