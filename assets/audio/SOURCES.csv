@@ -628,3 +628,57 @@ sfx/ai/bell_one_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https:/
 sfx/ai/bell_hurried_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-30,cut out of sfx/ai/bike_bell_1.ogg by tools/make_bell_sounds.py
 sfx/ai/bell_hurried_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-30,cut out of sfx/ai/bike_bell_1.ogg by tools/make_bell_sounds.py
 sfx/ai/bell_weak_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-30,cut out of sfx/ai/bike_bell_1.ogg by tools/make_bell_sounds.py
+sfx/scares/arman_ring_body_loop.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/arman_ring_loop.ogg,own,CowHorror,,2026-12-31,own synthesis by tools/build_scare_sounds.py
+sfx/scares/asel_breath_loop.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/asel_crawl_stone.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/asel_crawl_straw.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/asel_crawl_wood.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/asel_moo_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/asel_moo_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/asel_shh.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/asel_whisper_moo.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/bell_cow_far.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,made of sfx/ai/bike_bell_1.ogg by tools/build_scare_sounds.py
+sfx/scares/bell_cow_near.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,made of sfx/ai/bike_bell_1.ogg and a breath take by tools/build_scare_sounds.py
+sfx/scares/bowl_below.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/bowl_concrete.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/breath_ear.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/coat_breath_loop.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/cradle_loop.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/fridge_hum_1_loop.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/fridge_hum_2_loop.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/fridge_hum_3_loop.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/fridge_hum_4_loop.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/fridge_stop_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/fridge_stop_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/fridge_stop_3.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/fridge_stop_4.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/glass_lean.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/hit_asel_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/hit_asel_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/hit_cow.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/hit_crash.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/hit_farmer.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/hit_man_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/hit_man_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/hush_crickets.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,"made of sfx/ai/amb_night_field.ogg, amb_insects_night.ogg and cricket_1/2.ogg by tools/build_scare_sounds.py"
+sfx/scares/lantern_light.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/lid_push_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/lid_push_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/main_switch.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/mannequin_turn_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/mannequin_turn_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/match_strike.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/palm_car_glass.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/palm_shoulder_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/palm_shoulder_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/payphone_bell.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,made of sfx/ai/bike_bell_1.ogg by tools/build_scare_sounds.py
+sfx/scares/payphone_breath.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/payphone_ring_loop.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/sack_eyes.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/silence_blood_loop.ogg,own,CowHorror,,2026-12-31,own synthesis by tools/build_scare_sounds.py
+sfx/scares/silence_iron_loop.ogg,own,CowHorror,,2026-12-31,own synthesis by tools/build_scare_sounds.py
+sfx/scares/silence_pressure_loop.ogg,own,CowHorror,,2026-12-31,own synthesis by tools/build_scare_sounds.py
+sfx/scares/tarp_move.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/till_print.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/toy_cow_roll.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
