@@ -1,6 +1,6 @@
 class_name HandRig
 extends RefCounted
-## The fingers of a character: five digits of three joints each (art_source/characters/hands/build_hands.py puts the same
+## The fingers of a character: five digits of three joints each (tools/hands/build_hands.py puts the same
 ## hand on every model). A hand's shape is 16 angles in radians: digit by digit from the thumb to the little finger, each
 ## from the knuckle to the tip (0 is straight, more closes towards the palm), then how far the thumb swings sideways.
 ## In each digit bone +Y runs along the digit and turning about +X closes it, on both hands.

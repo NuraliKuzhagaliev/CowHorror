@@ -23,6 +23,7 @@ const BALL_AHEAD: float = 0.13
 const HAND_ITEM_BONES: Array[StringName] = [&"hand_item.L", &"hand_item.R"]
 const FOOT_BONES: Array[StringName] = [&"foot.L", &"foot.R"]
 const HAND_BONES: Array[StringName] = [&"hand.L", &"hand.R"]
+const TWIST_BONES: Array[StringName] = [&"forearm_twist.L", &"forearm_twist.R"]
 
 var valid: bool = false
 ## True for the shared rig_human (hands, feet, item bones).
@@ -46,6 +47,10 @@ var hand_item: Array[int] = [-1, -1]
 var hand: Array[int] = [-1, -1]
 ## The finger joints of each hand (null on a model without them).
 var digits: Array[HandRig] = [null, null]
+## The axis the elbow bends about, in the upper arm's frame: across the body when the arm hangs, thumb ahead.
+var hinge: Array[Vector3] = [Vector3.RIGHT, Vector3.RIGHT]
+## The bone that rolls the lower end of the forearm with the hand (-1 on a model without it).
+var forearm_twist: Array[int] = [-1, -1]
 ## The hand bone's origin in the forearm's frame (the wrist): a solve that turns the hand aims the forearm here.
 var wrist_vec: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## The middle of the palm's skin in the hand's frame.
@@ -56,6 +61,8 @@ var palm_normal: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var finger_dir: Array[Vector3] = [Vector3.UP, Vector3.UP]
 var thumb_side: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var handed: Array[float] = [1.0, 1.0]
+## The hand bone's rotation in the forearm at rest.
+var hand_rest: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY]
 ## The segment from a bone's origin to its child joint, in the bone's own frame. The forearm's segment ends in the
 ## palm (the item bone on the human rig), so a solve puts the palm on its target; the shin's ends in the ankle.
 var upper_arm_vec: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
@@ -133,16 +140,21 @@ func _measure_hand(skeleton: Skeleton3D, side: int) -> void:
 	if digits[side] == null:
 		return
 	hand[side] = skeleton.find_bone(HAND_BONES[side])
-	var hand_rest: Transform3D = skeleton.get_bone_global_rest(hand[side])
-	var palm: Transform3D = hand_rest.affine_inverse() * skeleton.get_bone_global_rest(hand_item[side])
-	wrist_vec[side] = skeleton.get_bone_global_rest(forearm[side]).affine_inverse() * hand_rest.origin
+	var placed: Transform3D = skeleton.get_bone_global_rest(hand[side])
+	var palm: Transform3D = placed.affine_inverse() * skeleton.get_bone_global_rest(hand_item[side])
+	wrist_vec[side] = skeleton.get_bone_global_rest(forearm[side]).affine_inverse() * placed.origin
 	palm_in_hand[side] = palm.origin
+	forearm_twist[side] = skeleton.find_bone(TWIST_BONES[side])
+	var along: Vector3 = upper_arm_vec[side].normalized()
+	var across_body: Vector3 = skeleton.get_bone_global_rest(upper_arm[side]).basis.orthonormalized().inverse() * to_skeleton(Vector3.RIGHT)
+	hinge[side] = (across_body - along * across_body.dot(along)).normalized()
+	hand_rest[side] = skeleton.get_bone_rest(hand[side]).basis.get_rotation_quaternion()
 	palm_normal[side] = palm.basis.z.normalized()
 	finger_dir[side] = palm.basis.y.normalized()
 	var across: Vector3 = palm.basis.x.normalized()
 	var knuckles: PackedInt32Array = digits[side].bones
-	var to_thumb: Vector3 = hand_rest.affine_inverse() * (
-		skeleton.get_bone_global_rest(knuckles[3]).origin - skeleton.get_bone_global_rest(knuckles[12]).origin + hand_rest.origin
+	var to_thumb: Vector3 = placed.affine_inverse() * (
+		skeleton.get_bone_global_rest(knuckles[3]).origin - skeleton.get_bone_global_rest(knuckles[12]).origin + placed.origin
 	)
 	thumb_side[side] = across if across.dot(to_thumb) > 0.0 else -across
 	handed[side] = signf(thumb_side[side].dot(finger_dir[side].cross(palm_normal[side])))
@@ -160,6 +172,70 @@ func hand_basis(side: int, normal: Vector3, thumb_way: Vector3) -> Basis:
 	var wanted: Basis = Basis(u, f, n)
 	var local: Basis = Basis(thumb_side[side], finger_dir[side], palm_normal[side])
 	return (wanted * local.inverse()).orthonormalized()
+
+
+## How a hand is bent against its forearm in the pose the skeleton has now (radians): x towards the palm, y towards the
+## thumb, z rolled against the forearm's lower end, all from the rest pose. All zero: one straight line from the elbow to the knuckles.
+func wrist_bend(skeleton: Skeleton3D, side: int) -> Vector3:
+	var way: Vector3 = wrist_vec[side].normalized()
+	var bend: Vector3 = bend_of(side, skeleton.get_bone_pose_rotation(hand[side]), way)
+	if forearm_twist[side] >= 0:
+		bend.z = wrapf(bend.z - InteractionPose.twist_about(skeleton.get_bone_pose_rotation(forearm_twist[side]), way), -PI, PI)
+	return bend
+
+
+## The same for a hand bone's local rotation `turned`, the forearm running along `way` (unit, the forearm's frame).
+func bend_of(side: int, turned: Quaternion, way: Vector3) -> Vector3:
+	var bend: Vector2 = bend_from(side, Basis(turned).inverse() * way)
+	var from_rest: Quaternion = hand_rest[side].inverse() * turned
+	return Vector3(bend.x, bend.y, InteractionPose.twist_about(from_rest, hand_rest[side].inverse() * way))
+
+
+## The two bends when the forearm runs along `back` seen from the hand (unit, the hand bone's frame).
+func bend_from(side: int, back: Vector3) -> Vector2:
+	return Vector2(
+		-atan2(back.dot(palm_normal[side]), back.dot(finger_dir[side])),
+		-asin(clampf(back.dot(thumb_side[side]), -1.0, 1.0))
+	)
+
+
+## The last word on a wrist, whatever posed it (a solve, a clip): a hand bent too far comes back to what a wrist can do, and
+## the arm shares its roll. Call it once, when the arm is where it is going to be.
+func ease_wrist(skeleton: Skeleton3D, side: int) -> void:
+	var fore: Basis = skeleton.get_bone_global_pose(forearm[side]).basis.orthonormalized()
+	var turned: Basis = fore * Basis(skeleton.get_bone_pose_rotation(hand[side]))
+	var allowed: Basis = WristJoint.limit(self, side, turned, fore * wrist_vec[side].normalized())
+	if not allowed.is_equal_approx(turned):
+		skeleton.set_bone_pose_rotation(hand[side], (fore.inverse() * allowed).get_rotation_quaternion())
+	share_roll(skeleton, side)
+
+
+## Shares the roll of a posed hand out over the arm (WristJoint): the upper arm, the elbow and the forearm go along with it,
+## and the hand stays exactly where it is. Nothing is left that only the wrist would do.
+func share_roll(skeleton: Skeleton3D, side: int) -> void:
+	if forearm_twist[side] >= 0:
+		skeleton.reset_bone_pose(forearm_twist[side])
+	var elbow: Transform3D = skeleton.get_bone_global_pose(forearm[side])
+	var above: Transform3D = skeleton.get_bone_global_pose(upper_arm[side])
+	var fore: Basis = elbow.basis.orthonormalized()
+	var axis: Vector3 = wrist_vec[side].normalized()
+	var way: Vector3 = (elbow.origin - above.origin).normalized()
+	var shoulder: float = WristJoint.shoulder_roll(above.basis.orthonormalized() * hinge[side], way, fore * axis)
+	var roll: float = WristJoint.shared_roll(wrist_bend(skeleton, side).z, shoulder, side)
+	if absf(roll) < 0.001:
+		return
+	var turned: Basis = skeleton.get_bone_global_pose(hand[side]).basis.orthonormalized()
+	var upper: float = roll * WristJoint.UPPER_SHARE
+	skeleton.set_bone_pose_rotation(
+		upper_arm[side], skeleton.get_bone_pose_rotation(upper_arm[side]) * Quaternion(upper_arm_vec[side].normalized(), upper)
+	)
+	fore *= Basis(axis, upper + roll * WristJoint.ELBOW_SHARE)
+	var rolled: Basis = skeleton.get_bone_global_pose(upper_arm[side]).basis.orthonormalized()
+	skeleton.set_bone_pose_rotation(forearm[side], (rolled.inverse() * fore).get_rotation_quaternion())
+	skeleton.set_bone_pose_rotation(hand[side], (fore.inverse() * turned).get_rotation_quaternion())
+	if forearm_twist[side] >= 0:
+		var rest: Quaternion = skeleton.get_bone_rest(forearm_twist[side]).basis.get_rotation_quaternion()
+		skeleton.set_bone_pose_rotation(forearm_twist[side], Quaternion(axis, roll * WristJoint.FOREARM_SHARE) * rest)
 
 
 ## True for a rig whose hands can turn and close (the five player and cashier models).

@@ -137,7 +137,7 @@ Still not good:
 
 Replaces rows 1 and 2 of the table above and the first three "still not good" points.
 
-- **Model.** `art_source/characters/hands/build_hands.py` puts the same low-poly hand (five digits of three bones, a palm bone)
+- **Model.** `tools/hands/build_hands.py` puts the same low-poly hand (five digits of three bones, a palm bone)
   on all six characters, welded to the old wrist, in that character's skin colour. It can be run again on its own output.
 - **Grips are worked out once, not while playing.** `tools/hands/bake_grips.tscn` lays the hand on the real mesh of every item,
   the bike's bar, a wheel's rim, a level and an upright bar, closes each finger joint until it touches and writes
@@ -175,7 +175,35 @@ Replaces rows 1 and 2 of the table above and the first three "still not good" po
 - **Goal card** (`GoalHint`): 120 s on one objective without opening the notebook, then every 240 s, for 9 s; off with the hints setting.
 - To look at it: `tools/capture_bike_torch`, `capture_friend`; QA bot scenario `one_hand`.
 
-Still not good: the wrist of a hand on a low bar or a pistol bends up to about 55 degrees; the farmer and the cows have no new hands.
+Still not good: the farmer and the cows have no new hands.
+
+### The wrist (2026-12-30, branch feat/wrist)
+
+The owner: "the wrist is stuck to the arm somehow unnaturally". Measured and seen before the fix (`tools/capture_wrist.tscn`):
+
+- **Two separate tubes.** Every point of the forearm hung on `forearm` alone and every point of the hand on `hand` alone. The forearm
+  ended in an open (Timur: capped) pipe that reached 1 to 3 cm over the hand: a square edge at any bend, a hole at a strong one.
+  Timur's left cuff was 7 cm wide in radius round a wrist of 2; Danil's hands had another colour than his forearm.
+- **Angles no wrist has.** Holds and gestures bent it to 153 degrees and 83 sideways, clips to 74 and 72; the skater's hand was rolled up to
+  half a turn against his forearm, because the roll was measured from a bone that is upside down in his rig.
+
+Now:
+
+- **Models.** `tools/hands/build_hands.py` (moved into git from `art_source/`) joins them: the forearm ends in the wrist, or its cuff closes
+  round it; hand and forearm share the joint's weights by one rule; `forearm_twist.L/R` (new bones, not in any clip) roll the
+  forearm's lower end. UVs, materials and textures of the body are unchanged. On a bare arm (Timur right, Alina both, Danil left)
+  the hand begins with the forearm's own last points, with one normal for both skins (`seam_loop`, `weld_light`); a ring of its own,
+  sampled round that edge, cut its corners and left a ledge of 2 to 4 mm.
+- **Tone.** The first rows of the hand's picture have the colours the forearm has at the same place round the wrist: `tex_hand` those of
+  the clean body picture, the dirty hand those of the dirty one. So after a change of a body picture: `make_hero_looks.py <hero>`,
+  `build_hands.py`, import, `make_hero_looks.py hands`; the import turns mipmaps on again in `*_tex_hand.png.import` (put them off).
+- **Limits.** `WristJoint`: 65 degrees to the palm and the back, 22 to the thumb, 30 to the little finger. `InteractionPose` turns the elbow up to
+  28 degrees round for a wrist that needs more; what is still too much the hand gives up, and what it holds goes with it.
+  A hold before the eyes gives it up by the view alone (`WristJoint.eased`, from `HeldHands`): the first try used the living
+  shoulder, and a bottle swayed with the breathing and leaned differently on another player's screen.
+- **Roll.** `RigMeasure.ease_wrist`, the last step for every arm, clips too: the upper arm, the elbow and the forearm share the roll. Whoever
+  poses a hand after `InteractionPose` (as `EarTag` does) calls it again.
+- `test_wrist` goes through every item, every light, 200 random palms and every clip on five bodies.
 
 ## Bodies passing through each other (2026-12-16, branch fix/first-person-hands)
 

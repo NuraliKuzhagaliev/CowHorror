@@ -92,6 +92,7 @@ func show_level(scene: PackedScene) -> void:
 		container.remove_child(old)
 		old.queue_free()
 	serial += 1
+	HeroLook.enter(scene.resource_path, get_tree())
 	var level: Node = scene.instantiate()
 	level.name = "Level"
 	container.add_child(level)

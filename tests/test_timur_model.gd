@@ -1,6 +1,6 @@
 extends GutTest
 ## The skater model of Timur (assets/models/characters/timur_skater/): the scan of the artist rigged on the game's
-## skeleton. It must carry the bones and clips the game calls by name, keep the original textures, face -Z like the
+## skeleton. It must carry the bones and clips the game calls by name, keep the original drawing, face -Z like the
 ## other characters, and be what a `Player` of character 0 wears.
 
 const MODEL: PackedScene = preload("res://assets/models/characters/timur_skater/timur_skater.glb")
@@ -16,7 +16,7 @@ func _skeleton(model: Node) -> Skeleton3D:
 func test_it_has_the_skeleton_the_game_calls_by_name() -> void:
 	var model: Node3D = add_child_autofree(MODEL.instantiate()) as Node3D
 	var skeleton: Skeleton3D = _skeleton(model)
-	assert_eq(skeleton.get_bone_count(), BONES.size() + HandRig.PALM_BONES.size() + 2 * HandRig.DIGITS.size() * HandRig.JOINTS)
+	assert_eq(skeleton.get_bone_count(), BONES.size() + RigMeasure.TWIST_BONES.size() + HandRig.PALM_BONES.size() + 2 * HandRig.DIGITS.size() * HandRig.JOINTS)
 	for bone: String in BONES:
 		assert_gte(skeleton.find_bone(bone), 0, "bone %s" % bone)
 	var rig: RigMeasure = RigMeasure.from_skeleton(skeleton)
@@ -54,16 +54,30 @@ func test_the_body_and_the_head_are_two_skinned_meshes_so_the_head_can_be_hidden
 	assert_between(top, 1.7, 1.8, "a 1.75 m skater")
 
 
-func test_the_original_textures_are_kept_untouched() -> void:
-	var model: Node3D = add_child_autofree(MODEL.instantiate()) as Node3D
-	var source: Node3D = add_child_autofree(SOURCE.instantiate()) as Node3D
-	var wanted: Dictionary = _textures(source)
-	var got: Dictionary = _textures(model)
+## The dirty clothes are the artist's own pictures, only the wall behind him is one flat colour and the colours are fewer
+## (tools/heroes/make_hero_looks.py): inside his outline nothing may move or change to the eye.
+func test_the_artists_drawing_is_kept_in_place() -> void:
+	var wanted: Dictionary = _textures(add_child_autofree(SOURCE.instantiate()) as Node3D)
+	var got: Dictionary = _textures(add_child_autofree(MODEL.instantiate()) as Node3D)
 	assert_eq(wanted.size(), 2, "the scan has a front and a back image")
 	for key: String in wanted:
 		assert_true(got.has(key), "the image %s is in the rigged model" % key)
-		assert_eq((got[key] as Image).get_size(), (wanted[key] as Image).get_size())
-		assert_eq((got[key] as Image).get_data(), (wanted[key] as Image).get_data(), "%s is the same pixels" % key)
+		var before: Image = wanted[key]
+		var after: Image = got[key]
+		var off: float = 0.0
+		var count: int = 0
+		# The chest, the legs and the face: from the shoulders' width in the middle of the picture.
+		for y: int in range(460, 1290, 7):
+			for x: int in range(440, 500, 5):
+				var u: float = (x + 0.5) / before.get_width()
+				var old: Color = before.get_pixel(x, y)
+				if old.s < 0.05 and old.v > 0.65:
+					continue
+				var now: Color = after.get_pixel(int(u * after.get_width()), y)
+				off += absf(old.r - now.r) + absf(old.g - now.g) + absf(old.b - now.b)
+				count += 1
+		assert_gt(count, 300, key)
+		assert_lt(off / count / 3.0, 0.035, "%s: mean difference of a colour" % key)
 
 
 func _textures(root: Node) -> Dictionary:

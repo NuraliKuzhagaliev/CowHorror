@@ -338,10 +338,12 @@ func _add_model(is_own: bool) -> void:
 		holder.add_child(model)
 		%Body.add_child(holder)
 		PsxMaterial.apply_to(holder)
+		HeroLook.dress(holder)
 		(%Animator as CharacterAnimator).setup(holder, is_own)
 	else:
 		%Body.add_child(model)
 		PsxMaterial.apply_to(model)
+		HeroLook.dress(model)
 		(%Animator as CharacterAnimator).setup(model, is_own)
 	(%Body as Node3D).visible = true
 	var name_tag: Label3D = %NameTag
