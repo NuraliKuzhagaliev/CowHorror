@@ -127,6 +127,15 @@ func _rows(which: String) -> void:
 		await _shoot("%s_%s" % [which, side], Vector3(middle.x, ground + 1.35, middle.z + 4.3), Vector3(middle.x, ground + 0.95, middle.z), 62.0)
 	for one: Node in row.get_children():
 		(one as Node3D).rotation.y = PI
+	if which in ["steppe", "farm"]:
+		# At night they are seen by a friend's torch.
+		var torch: SpotLight3D = SpotLight3D.new()
+		torch.light_color = Color(1.0, 0.93, 0.8)
+		torch.light_energy = 2.6
+		torch.spot_angle = 42.0
+		torch.spot_range = 9.0
+		torch.position = Vector3(0.25, -0.2, 0.0)
+		_camera.add_child(torch)
 	for hero: int in 4:
 		var x: float = middle.x + (hero * 2 - 3.0) * APART
 		await _shoot("%s_near_%d" % [which, hero], Vector3(x, ground + 1.3, middle.z + 1.7), Vector3(x, ground + 0.98, middle.z), 62.0)

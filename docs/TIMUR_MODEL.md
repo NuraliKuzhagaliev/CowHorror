@@ -24,7 +24,9 @@ person). Files in the project: `assets/models/characters/timur_skater/`
 - **Meshes:** two skinned meshes, `Body` and `Head` (cap, hair, face, ears, earring). The game hides `Head` in the first-person view.
 - **Clips:** `idle, walk, run, crouch_idle, crouch_walk, jump, sit, carry, throw, interact`, the same lengths and tracks as
   the other characters (`CharacterAnimator` loops them).
-- **Textures:** untouched (test compares the pixels with the original). Materials are set single-sided so `PsxMaterial` can
+- **Textures:** since 2026-12-30 he has a clean and a dirty set (`docs/CHARACTERS_P2_P4.md`). The dirty one is the artist's drawing with a
+  flat wall behind it, 160 colours, 944 px wide instead of 941 (three columns said twice: the graphics card packs blocks of four); the
+  original stays in `skater_*.png`, which is only for the script and the test and is not exported. Materials are set single-sided so `PsxMaterial` can
   swap them for the PS1 shader (nearest filter, vertex snapping, affine warp). The glTF exporter marks materials double-sided
   unless backface culling is on; the scan's cloth shells were checked from all sides in the game after the change.
 - **Game:** `Player.BODY_MODELS[0]` (character 0, Timur) loads it. The collision is the player's capsule, unchanged.
