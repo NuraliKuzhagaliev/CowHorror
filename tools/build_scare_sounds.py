@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy.ndimage import minimum_filter1d, uniform_filter1d
-from scipy.signal import butter, fftconvolve, istft, resample_poly, sosfilt, sosfiltfilt, stft
+from scipy.signal import butter, fftconvolve, istft, resample_poly, sosfilt, stft
 
 sys.path.insert(0, str(Path(__file__).parent))
 from audio_measure import momentary_max  # noqa: E402
