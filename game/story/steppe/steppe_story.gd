@@ -273,6 +273,8 @@ func _ready() -> void:
 	events = RoadEvents.create(_level, lamps, friend, fog)
 	events.says.connect(func(beats: Array) -> void: talk.play(beats, friend.global_position))
 	events.hints.connect(_show_light_hint)
+	events.one_more = OneMore.create(_level, _steppe, lamps)
+	events.counted.connect(func() -> void: ScareDirector.tell(_level, "bus_stop", ScareRhythm.Kind.MEDIUM))
 	thorns = ThornStop.create(_level, _steppe, friend)
 	thorns.spare_given.connect(_on_spare_given)
 	leash = FogLeash.create(_level, _marks["marker_bikes_parked"], TRUNK, _marks["marker_group_wait"])
