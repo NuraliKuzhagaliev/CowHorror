@@ -24,7 +24,21 @@ const HALF_A_BAR: Array = [["ARM", "S1_HALF"]]
 const TWO_RINGS: Array = [["ARM", "S1_BELL"]]
 const THEY_RANG: Array = [["ARM", "S1_RANG"]]
 const HOP_ON: Array = [["ARM", "S1_HOP"]]
+# Arman's mug (MugGame): the rule, his trick, giving in, the night, the old road.
+const MUG_RULE: Array = [["ARM", "MUG_RULE"]]
+const MUG_GIVE: Array = [["ARM", "MUG_GIVE"]]
+const MUG_TRICK: Array = [["ARM", "MUG_TRICK"]]
+const MUG_GOTCHA: Array = [["ARM", "MUG_GOTCHA"]]
+const MUG_GIVES_IN: Array = [["ARM", "MUG_GIVES_IN"]]
+const MUG_CARRY: Array = [["ARM", "MUG_CARRY"]]
+const MUG_QUIET: Array = [["ARM", "MUG_QUIET"]]
+const MUG_HEARD: Array = [["ARM", "MUG_HEARD"]]
+const MUG_HERE: Array = [["ARM", "MUG_HERE"]]
+const MUG_ALWAYS: Array = [["ARM", "MUG_ALWAYS"]]
 # Scene 2: the ride along the river.
+## With the tag the river has room for what `CUT_OFF` answers; where he heard of the village they ask him at night.
+const RIDE_AFTER_THE_TAG: Array = [["DAN>TIM", "S2_FAR_ASK"]]
+const NIGHT_WITH_THE_MUG: Array = [["TIM", "S2_WHERE"], ["ARM", "S2_COUSIN"]]
 const RIDE_1: Array = [
 	["TIM", "S2_WHERE"], ["ARM", "S2_COUSIN"], ["DAN?", "S2_GAME"], ["KIR?", "S2_EYES"], ["2:~KIR/TIM", "S2_EYES_ALONE"],
 	["1:*", "S2_EYES_ALONE"], ["ARM", "S2_TIED"],

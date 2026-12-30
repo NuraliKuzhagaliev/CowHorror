@@ -70,6 +70,8 @@ const NARROW: float = 0.3
 const BESIDE_EVERY: int = 6
 const SWAY: float = 0.08
 const SWAY_RATE: float = 1.7
+## In the saddle his head turns so far to a sound (radians): over his shoulder.
+const HEED_MOST: float = 1.45
 ## His bike leans into a move to the side by this much for each m/s of it (radians).
 const SIDE_LEAN: float = 0.09
 ## Two rings of his bell: the second so long after the first (seconds). His bell is a little lower than theirs.
@@ -109,6 +111,11 @@ var _skeleton: Skeleton3D
 ## The seconds of the step along the path that is being made; 0: he is being placed.
 var _step: float = 0.0
 var _aside: float = 0.0
+## Host: a game steers him (MugGame): so far to the right of his line, and this quickly there (m/s). NAN: he steers himself.
+var steers_to: float = NAN
+var steer_speed: float = PASS_SPEED
+## In the saddle he turns his head to a sound there (the world); INF: he looks where he rides.
+var heeds: Vector3 = Vector3.INF
 ## Host: whom he rides beside; null: he keeps to the middle of his way. Then where he wants to be there, as looked for last.
 var companion: Player
 var _beside: float = 0.0
@@ -213,7 +220,7 @@ func _place_on_path() -> void:
 		return
 	var is_step: bool = _step > 0.0
 	var before: float = _aside
-	_aside = move_toward(_aside, _side_now(), PASS_SPEED * _step) if is_step else 0.0
+	_aside = move_toward(_aside, _side_now(), (PASS_SPEED if is_nan(steers_to) else steer_speed) * _step) if is_step else 0.0
 	var ahead: Vector3 = PathWalker.heading_at(path, distance)
 	position += ahead.cross(Vector3.UP) * _aside
 	var on_path: float = position.y
@@ -250,6 +257,8 @@ func _slope(ahead: Vector3) -> float:
 func _side_now() -> float:
 	if not is_riding:
 		return 0.0
+	if not is_nan(steers_to):
+		return steers_to if _has_ground_aside(steers_to) else 0.0
 	if not is_instance_valid(companion) or companion.is_dead:
 		companion = null
 		has_no_room = false
@@ -283,6 +292,34 @@ static func beside_of(theirs: float, his: float, apart: float = BESIDE) -> float
 	if absf(theirs + side * apart) > BESIDE_MOST + NARROW and absf(theirs - side * apart) < absf(theirs + side * apart):
 		side = -side
 	return clampf(theirs + side * apart, -BESIDE_MOST, BESIDE_MOST)
+
+
+## How far to the right of his line he is (metres).
+func aside() -> float:
+	return _aside
+
+
+## Every peer: how fast he is seen to go (m/s).
+func pace() -> float:
+	return _pace
+
+
+## Every peer: the bike of his that is there now, ridden, walked or parked; null with none.
+func shown_bike() -> HeroBike:
+	if is_riding:
+		return _bike
+	return _walked if is_walking_bike else get_parent().get_node_or_null(PARKED_NODE) as HeroBike
+
+
+## Host: in the saddle he turns his head to a sound there (INF: back to the road).
+func heed(point: Vector3) -> void:
+	if point != heeds:
+		_apply_heed.rpc(point)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_heed(point: Vector3) -> void:
+	heeds = point
 
 
 ## Host: he has yet to get across the line of his companion: a little ahead of them there is room for it.
@@ -558,7 +595,10 @@ func _aim_camera(delta: float) -> void:
 		_turn_body(body_yaw if may_turn else 0.0, follow, most, may_turn)
 	_film_yaw += clampf((yaw - _film_yaw) * follow, -most, most)
 	_film_pitch += clampf((pitch - _film_pitch) * follow, -most, most)
-	_head.twist = _film_yaw if films and on_foot else lerpf(_head.twist, 0.0, follow)
+	var heeded: float = 0.0
+	if is_riding and heeds.is_finite():
+		heeded = clampf(wrapf(PathWalker.yaw_of(heeds - global_position) - global_rotation.y, -PI, PI), -HEED_MOST, HEED_MOST)
+	_head.twist = _film_yaw if films and on_foot else lerpf(_head.twist, heeded, follow)
 	_head.pitch = _film_pitch if films and on_foot else lerpf(_head.pitch, 0.0, follow)
 
 

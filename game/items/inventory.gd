@@ -47,6 +47,7 @@ var model: InventoryModel = InventoryModel.new()
 ## Node path of each carried item, by the same path text the model holds.
 var _items: Dictionary[String, WorldItem] = {}
 var _charge: float = -1.0
+var _is_press_taken: bool = false
 ## Host only: a throw was asked for and the arm is swinging; the item leaves the hand at the release moment.
 var _throw_pending: bool = false
 ## Host only: the hand is on its way down with this item.
@@ -99,6 +100,9 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed(DROP_ACTION):
 		put_down()
 	_tool_keys()
+	if _is_press_taken:
+		_is_press_taken = Input.is_action_pressed(THROW_ACTION)
+		return
 	if ItemTools.handler_of(held_item()) != null:
 		# A camcorder, a walkie: the left button belongs to the tool, not to the throw.
 		_charge = -1.0
@@ -260,6 +264,12 @@ func use_held(charge: float) -> void:
 	elif charge >= MIN_CHARGE and held.data.is_throwable:
 		_request_throw.rpc_id(1, charge, aim)
 		(player.get_node(^"Sync") as PlayerSync).gesture(&"throw")
+
+
+## Owner: this press of the throw button was meant for something else: the hands know nothing of it until it comes up.
+func take_press() -> void:
+	_is_press_taken = true
+	_charge = -1.0
 
 
 ## The throw button is held down with something throwable in the hands (owner's peer): the arm waits cocked back.

@@ -131,6 +131,7 @@ func test_it_rings_as_its_rider_is() -> void:
 	assert_eq(BikeBell.voice_of(player), BikeBell.Voice.HURRIED, "out of breath")
 	player.shaken_left = 5.0
 	assert_eq(BikeBell.voice_of(player), BikeBell.Voice.WEAK, "after a fall, or the locusts")
+	player.vehicle.is_outing = true
 	for number: int in 400:
 		player._physics_process(TICK)
 	assert_eq(BikeBell.voice_of(player), BikeBell.Voice.CALM, "in the saddle one gets one's breath back")

@@ -143,6 +143,86 @@ func beside() -> void:
 	await _close()
 
 
+## Arman's mug: on his handlebar beside one, on one's own, he flees with a look back, he listens at night with his back to one.
+func mug() -> void:
+	_open(RIVERSIDE, RiversideKit.ROUTE[0] + Vector3.UP * 0.3)
+	var story: RiversideStory = _level.get(&"story") as RiversideStory
+	story.set_physics_process(false)
+	story.intro.end()
+	_level.call(&"cover", false, 0.0)
+	await _wait(20)
+	var bike: Vehicle = _level.get_node(^"Bike0") as Vehicle
+	bike.seat(_player)
+	await _wait(4)
+	bike.set_physics_process(false)
+	var eye: Camera3D = Camera3D.new()
+	add_child(eye)
+	var way: PackedVector3Array = story.on_ground(RiversideStory.first_ride(), false)
+	story._is_bell_said = true
+	await _ride_with(story, bike, way, 0.0, 3.0, 6.4)
+	await _from(eye, story.friend.global_position, PathWalker.heading_at(way, story.friend.distance), 2.2, "mug_0_on_his_bike")
+	while story.mug.holder == MugGame.ARMAN and _rode < 120.0:
+		await _ride_with(story, bike, way, _rode, STEP, 6.4)
+	await _wait(2)
+	await _shot("mug_1_hung_on_me")
+	await _ride_with(story, bike, way, _rode, 0.7, 6.4)
+	_player.set_pitch(-0.75)
+	await _wait(2)
+	await _shot("mug_2_down_at_my_bar")
+	_player.set_pitch(-0.05)
+	await _from(eye, bike.global_position, PathWalker.heading_at(way, _rode), 1.5, "mug_3_my_bar_close")
+	await _ride_with(story, bike, way, _rode, 1.4, 6.4)
+	await _shot("mug_4_he_is_off")
+	# The night road.
+	story.friend.mount()
+	_level.call(&"begin_at_night")
+	story.mug._apply(1, MugGame.Stage.CARRIED, false)
+	story.talk.stop()
+	story._go(RiversideStory.ROUTE_FAR, 0.0, RiversideStory.Phase.FAR_RIDE)
+	story._is_bridge_seen = true
+	story.mug.begin_the_night()
+	way = story._route
+	var end: float = PathWalker.length(way)
+	story.friend.distance = end - MugGame.QUIET_FROM - 6.0
+	await _ride_with(story, bike, way, end - MugGame.QUIET_FROM - 14.0, 4.0, 5.0)
+	await _shot("mug_5_he_listens")
+	await _ride_with(story, bike, way, _rode, 3.0, 2.8)
+	await _shot("mug_6_closer")
+	while story.mug.in_reach(_player) != MugGame.ARMAN and story.mug.holder != MugGame.ARMAN:
+		await _ride_with(story, bike, way, _rode, STEP, 2.8)
+	await _shot("mug_7_in_reach")
+	await _from(eye, story.friend.global_position, PathWalker.heading_at(way, story.friend.distance), 2.4, "mug_8_from_before")
+	print("MUG diary %s" % [story.mug.diary])
+	await _close()
+
+
+var _rode: float = 0.0
+
+
+## The player's bike rolls down the middle of the way from this metre for so long.
+func _ride_with(story: RiversideStory, bike: Vehicle, way: PackedVector3Array, from: float, seconds: float, speed: float) -> void:
+	_rode = from
+	for frame: int in ceili(seconds / STEP):
+		_rode += speed * STEP
+		var heading: Vector3 = PathWalker.heading_at(way, _rode)
+		bike.global_position = PathWalker.point_at(way, _rode) + heading.cross(Vector3.UP) * 0.3
+		bike.rotation.y = PathWalker.yaw_of(heading)
+		bike.speed = speed
+		bike.reset_physics_interpolation()
+		story.tick(STEP)
+		await _wait(1)
+
+
+## From before and a little aside, at the handlebar.
+func _from(eye: Camera3D, at: Vector3, heading: Vector3, far: float, called: String) -> void:
+	eye.global_position = at + heading * far + heading.cross(Vector3.UP) * -far * 0.45 + Vector3.UP * 1.25
+	eye.look_at(at + Vector3.UP * 0.85 + heading * 0.3)
+	eye.make_current()
+	await _wait(2)
+	await _shot(called)
+	_player.camera().make_current()
+
+
 ## Down the hill without pedalling, from the saddle: the bikes where they are put after the fall, the old sign, his hand.
 func hill() -> void:
 	_open(RIVERSIDE, RiversideKit.to_world(Vector3(1498.6, 6.6, 10.0)))

@@ -32,15 +32,30 @@ func station() -> void:
 ## Chapter 1 from the black screen to the end of the locusts the way somebody plays it who wants to get on: nothing is waited for
 ## that a player would not wait for. What it was made of is in the lines "STORY ... spent" of the log (PhaseMeter).
 func pace() -> void:
+	await _pace(false)
+
+
+## The same evening of somebody who plays with Arman's mug: chases him, flees from him, creeps up to him at night.
+func mug_play() -> void:
+	await _pace(true)
+
+
+func _pace(plays: bool) -> void:
 	await menu_solo()
 	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside level")
 	var ride: RiversideStory = bot.story() as RiversideStory
 	await bot.wait_for(func() -> bool: return ride.intro.step != BridgeIntro.Step.DARK and not bot.player().feet_locked, 60.0, "feet free")
 	await bot.mount()
-	await bot.go(Array(RiversideKit.ROUTE), 2.5, false, func() -> bool: return ride.phase >= RiversideStory.Phase.FAR_RIDE, 60.0)
+	if plays:
+		await _tag(ride, PackedVector3Array(RiversideKit.ROUTE), func() -> bool: return ride.phase >= RiversideStory.Phase.FAR_RIDE)
+	else:
+		await bot.go(Array(RiversideKit.ROUTE), 2.5, false, func() -> bool: return ride.phase >= RiversideStory.Phase.FAR_RIDE, 60.0)
 	await bot.wait_for(func() -> bool: return ride.phase >= RiversideStory.Phase.FAR_RIDE, 60.0, "FAR_RIDE (time skip)")
 	await bot.wait(1.7)
-	await bot.go(_world(RiversideStory.ROUTE_FAR), 2.5, false, func() -> bool: return ride.phase >= RiversideStory.Phase.SHOPPING, 40.0)
+	if plays:
+		await _tag(ride, PackedVector3Array(_world(RiversideStory.ROUTE_FAR)), func() -> bool: return ride.phase >= RiversideStory.Phase.SHOPPING)
+	else:
+		await bot.go(_world(RiversideStory.ROUTE_FAR), 2.5, false, func() -> bool: return ride.phase >= RiversideStory.Phase.SHOPPING, 40.0)
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.SHOPPING, 40.0, "SHOPPING")
 	await bot.tap(&"interact")
 	await bot.go(_world(RiversideStory.WAY_IN.slice(0, 1)) + [ride.notes.notice.global_position + ride.notes.notice.global_basis.z * 1.3], 0.5, false, Callable(), 4.0)
@@ -67,6 +82,58 @@ func pace() -> void:
 	await bot.wait_for(func() -> bool: return s.swarm.is_over(), 60.0, "the locusts are gone")
 	PhaseLog.note("steppe", "AFTER_THE_LOCUSTS", bot.get_tree())
 	bot.log_("PACE heard %s" % [s.narrator.heard])
+
+
+## Along the way with the mug, until `stop`: whoever has it goes after Arman and hangs it on him a quarter of a second after they
+## could; whoever has not flees from him when he is near. Where he listens they pedal softly.
+func _tag(ride: RiversideStory, way: PackedVector3Array, stop: Callable) -> void:
+	var could: float = 0.0
+	var still: float = 0.0
+	var stood: int = 0
+	while not stop.call() and bot.player() != null:
+		await bot.get_tree().physics_frame
+		var me: Player = bot.player()
+		var bike: Vehicle = me.vehicle if me != null else null
+		if bike == null or ride.mug == null:
+			continue
+		var along: float = PathWalker.project(way, me.global_position)
+		var right: Vector3 = PathWalker.heading_at(way, along).cross(Vector3.UP)
+		var his: Vector3 = ride.friend.global_position
+		var his_along: float = PathWalker.project(way, his)
+		var his_side: float = (his - PathWalker.point_at(way, his_along)).dot(right)
+		var has_it: bool = ride.mug.holder == bot.multiplayer.get_unique_id()
+		var gap: float = his_along - along
+		var side: float = 0.0
+		if has_it and absf(gap) < 12.0:
+			side = clampf(his_side + (-1.1 if his_side > 0.0 else 1.1), -1.4, 1.4)
+		elif not has_it and gap < 0.0 and gap > -5.0:
+			side = -1.2 if his_side > 0.0 else 1.2
+		var quiet: bool = ride.mug.stage == MugGame.Stage.LISTENING
+		var goal: Vector3 = PathWalker.point_at(way, along + 4.5) + right * side
+		bot._steer(me, (goal - me.global_position) * Vector3(1.0, 0.0, 1.0), false, 0.0)
+		bot.key(&"sprint", not quiet and ride.mug.stage == MugGame.Stage.TAG and (has_it and gap > 0.5 or not has_it and gap < 0.0 and gap > -8.0))
+		bot.key(&"crouch", quiet)
+		still = still + 1.0 / 60.0 if bike.speed < 0.8 else 0.0
+		if still > 1.0:
+			stood += 1
+			still = 0.0
+		could = could + 1.0 / 60.0 if has_it and ride.mug.in_reach(me) != MugGame.NOBODY else 0.0
+		if could >= 0.25:
+			could = -0.5
+			await _click()
+	bot.log_("TAG stood still for %d s" % stood)
+	bot.release_all()
+
+
+func _click() -> void:
+	for down: bool in [true, false]:
+		var press: InputEventMouseButton = InputEventMouseButton.new()
+		press.button_index = MOUSE_BUTTON_LEFT
+		press.pressed = down
+		press.position = Vector2(200.0, 200.0)
+		Input.parse_input_event(press)
+		for i: int in 3:
+			await bot.get_tree().physics_frame
 
 
 ## As `_over_the_bridge`, without the pictures: over it, a look at the fall, and down to where one may ride again.

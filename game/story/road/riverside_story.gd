@@ -177,6 +177,13 @@ const ARRIVE_NEAR: float = 25.0
 const WC_DOOR: Vector3 = Vector3(1572.77, 10.2, -104.46)
 ## They are all at the end of the old road: this long until the picture cuts to the evening.
 const SKIP_AFTER_SECONDS: float = 0.2
+## With the mug: this many talks are behind them when the night begins, and so long after it they go on (seconds).
+const NIGHT_LINE: int = 2
+const NIGHT_TALK_AFTER: float = 1.2
+## Somebody behind them with a mug has so long for it (seconds).
+const BEHIND_AT_MOST: float = 18.0
+## Between two keys nobody has needed before (seconds).
+const KEYS_APART: float = 4.0
 const REACH_SECONDS: float = 0.7
 const OPEN_AFTER: float = 1.4
 ## The moment he stands frozen in the doorway before he runs.
@@ -226,6 +233,10 @@ var intro: BridgeIntro
 var bell: ArmanBell
 ## What he shares with them by the bikes.
 var half: HalfBar
+## His mug and the tag with it; null: the chapter without it (MugGame.MUG_GAME).
+var mug: MugGame
+## A new key was shown so long ago (seconds): the next one waits.
+var _key_ago: float = 100.0
 var _wrong_way_in: float = 0.0
 var cashier: CashierNpc
 ## The shop, its door and the cashier's scene (`open_shop`).
@@ -347,6 +358,10 @@ static func create(level: Node3D) -> RiversideStory:
 	story.bell = ArmanBell.create(level, story.friend)
 	story.bell.rung.connect(story._on_rung)
 	story.patience.before_bringing = story._put_in_a_saddle
+	if MugGame.MUG_GAME:
+		story.mug = MugGame.create(level, story.friend, story.talk)
+		story.mug.may_begin = story._may_begin_a_game
+		story.bell.rung.connect(story.mug.on_rung)
 	# A weak lamp over the bike rack: without it the station's yard is black and the bikes cannot be found.
 	var lamp: OmniLight3D = OmniLight3D.new()
 	lamp.name = "ParkingLamp"
@@ -405,6 +420,9 @@ func tick(delta: float) -> void:
 		_is_noted = true
 		PhaseLog.note("riverside", str(Phase.find_key(phase)), get_tree())
 	phase_time += delta
+	_key_ago += delta
+	if mug != null:
+		mug.tick(delta)
 	if couple != null and phase in [Phase.GATHER, Phase.RIDE]:
 		couple.overhear(team, narrator, delta)
 	# While they pass the two on the bench nobody of them begins another line.
@@ -464,9 +482,12 @@ func tick(delta: float) -> void:
 			if collapse == null and not friend.is_moving and _ready_here(team, delta):
 				_roll_down()
 		Phase.TO_SKIP:
-			_ride_on(team, delta)
+			if mug != null and mug.creep_up(team, _route, delta):
+				_he_moved_himself(team, delta)
+			else:
+				_ride_on(team, delta)
 			_pass_the_sign()
-			if _are_at_the_end(team) or (not friend.is_moving and _ready_here(team, delta)):
+			if _are_at_the_end(team) and not _is_he_still_behind() or (not friend.is_moving and _ready_here(team, delta)):
 				_enter(Phase.SKIP)
 		Phase.SKIP:
 			if phase_time >= SKIP_AFTER_SECONDS and _level.has_method(&"cut_to_steppe"):
@@ -507,6 +528,8 @@ func on_time_skip() -> void:
 	friend.mount()
 	talk.stop()
 	_go(ROUTE_FAR, 0.0, Phase.FAR_RIDE)
+	if mug != null:
+		mug.begin_the_night()
 	var service: CheckpointService = CheckpointService.current
 	if service != null:
 		service.reach(_level, CHECKPOINT, RiversideKit.to_world(RiversideKit.FAR_SPAWN_LOCAL) + Vector3.UP * 0.4, LEVEL_INDEX)
@@ -707,6 +730,7 @@ func _say_the_bell() -> void:
 	if _is_bell_said or _has_rung:
 		return
 	_is_bell_said = true
+	_key_ago = 0.0
 	talk.add(ChapterOneTalks.TWO_RINGS)
 	_show_key.rpc("C1_HINT_BELL", &"bike_bell")
 
@@ -776,12 +800,45 @@ static func _nearest(team: Array[Player], to: Vector3) -> Player:
 
 ## The first evening: he rides beside them, and stands for whoever falls behind. They talk on the way.
 func _ride(team: Array[Player], delta: float) -> void:
-	_ride_on(team, delta)
+	if mug != null and mug.play_by_the_river(team, _route, _cut_at(), delta):
+		_he_moved_himself(team, delta)
+	else:
+		_ride_on(team, delta)
 	if phase_time >= BELL_AFTER and talk.is_over():
 		_say_the_bell()
-	if _line < RIDE_TALKS_AT.size() and friend.distance >= RIDE_TALKS_AT[_line] and talk.is_over():
-		talk.play([ChapterOneTalks.RIDE_1, ChapterOneTalks.RIDE_2][_line], friend.global_position)
+	if _line < RIDE_TALKS_AT.size() and friend.distance >= RIDE_TALKS_AT[_line] and talk.is_over() and not (_line == 1 and _is_tag_on()):
+		if mug == null:
+			talk.play([ChapterOneTalks.RIDE_1, ChapterOneTalks.RIDE_2][_line], friend.global_position)
+		elif _line == 1:
+			# Until then the river is the tag's.
+			talk.play(ChapterOneTalks.RIDE_AFTER_THE_TAG, friend.global_position)
 		_line += 1
+
+
+func _is_tag_on() -> bool:
+	return mug != null and mug.stage == MugGame.Stage.TAG
+
+
+## The metre of the first way where the picture is cut to the night.
+func _cut_at() -> float:
+	return PathWalker.length(_route) - maxf(RiversideKit.CUT_Z - _route[_route.size() - 1].z, 0.0)
+
+
+## Whether somebody may show the next new key now: nobody speaks, and the last one is a while ago.
+func _may_begin_a_game() -> bool:
+	return talk.is_over() and _key_ago >= KEYS_APART
+
+
+## Host: a game moved him this tick; the rest of the ride is as ever.
+func _he_moved_himself(team: Array[Player], delta: float) -> void:
+	patience.waited = 0.0
+	_lead.reset(friend.speed)
+	_hold_back_the_foremost(team, _route, friend.distance, delta)
+
+
+## Host, at the cut to the night: his mug is hung on the nearest of them, in the middle of his word. True: it was.
+func hang_the_mug() -> bool:
+	return mug != null and phase == Phase.RIDE and mug.hang_at_the_cut()
 
 
 ## Host: they are at the end of the river path and the picture is to be cut. False while the last words before it are
@@ -803,15 +860,22 @@ func begin_last_words() -> float:
 
 
 func _far_ride(team: Array[Player], delta: float) -> void:
-	_ride_on(team, delta)
-	if not _is_bridge_seen and friend.distance >= PathWalker.project(_route, RiversideKit.to_world(FIRST_VIEW)):
+	if mug != null and mug.listen(team, _route, delta):
+		_he_moved_himself(team, delta)
+	else:
+		_ride_on(team, delta)
+	if mug != null and _line == NIGHT_LINE and phase_time >= NIGHT_TALK_AFTER:
+		_line += 1
+		talk.play(ChapterOneTalks.NIGHT_WITH_THE_MUG, friend.global_position)
+	if not _is_bridge_seen and friend.distance >= PathWalker.project(_route, RiversideKit.to_world(FIRST_VIEW)) and (mug == null or talk.is_over()):
 		_is_bridge_seen = true
-		talk.play(ChapterOneTalks.BRIDGE_SEEN + ChapterOneTalks.TO_THE_STATION + ChapterOneTalks.MONEY, friend.global_position)
+		# With the mug the last of the road is quiet: they speak of the tape and the money when they are there.
+		talk.play(ChapterOneTalks.BRIDGE_SEEN + (ChapterOneTalks.TO_THE_STATION + ChapterOneTalks.MONEY if mug == null else []), friend.global_position)
 	if friend.is_moving:
 		return
 	var spot: Transform3D = Transform3D(Basis(Vector3.UP, friend.rotation.y), on_ground([PARKING])[0])
 	friend.dismount(spot)
-	talk.add(ChapterOneTalks.DOG)
+	talk.add(ChapterOneTalks.DOG if mug == null else ChapterOneTalks.TO_THE_STATION + ChapterOneTalks.MONEY + ChapterOneTalks.DOG)
 	friend.film(true)
 	_shop_step = 0
 	_nag_at = SHOP_NAG_EVERY
@@ -959,12 +1023,13 @@ func _film_the_gap(delta: float) -> void:
 				footage.film_clip(ArmanReel.AFTER_THE_BRIDGE, GAP_SECONDS)
 		return
 	_gap_clock -= delta
-	if _gap_clock > 0.0 or not talk.is_over():
+	# With the mug he does not wait for the last word: he is to come up behind them.
+	if _gap_clock > 0.0 or mug == null and not talk.is_over():
 		return
 	_gap = GapStep.AFTER
 	beep()
 	friend.film_whom(0)
-	talk.play(ChapterOneTalks.FILMED, friend.global_position)
+	talk.add(ChapterOneTalks.FILMED)
 	_roll_down()
 
 
@@ -980,12 +1045,19 @@ func _roll_down() -> void:
 	var way: PackedVector3Array = _rest_of_way if not _rest_of_way.is_empty() else PackedVector3Array([friend.global_position])
 	way.append_array(on_ground(ROUTE_ROAD.slice(1)))
 	_go(way, 0.0, Phase.TO_SKIP, false)
+	if mug != null:
+		mug.begin_behind()
 
 
 func _are_at_the_end(team: Array[Player]) -> bool:
 	var end: float = PathWalker.length(_route) - AT_THE_END
 	return _is_sign_seen and talk.is_over() and team.all(func(player: Player) -> bool:
 		return _is_riding(player) and _along(_route, player.global_position) >= end)
+
+
+## The cut waits a little for whoever is about to hang his mug on them.
+func _is_he_still_behind() -> bool:
+	return mug != null and mug.is_behind() and phase_time < BEHIND_AT_MOST
 
 
 ## The old sign: he points at it as he comes by, and nobody stops for it.
@@ -997,7 +1069,11 @@ func _pass_the_sign() -> void:
 	var is_near: Callable = func(player: Player) -> bool: return sign_at - _along(_route, player.global_position) <= SIGN_FROM
 	if not _is_sign_seen and (left <= SIGN_FROM or Graybox.players(get_tree()).any(is_near)):
 		_is_sign_seen = true
-		talk.play(ChapterOneTalks.SIGN, friend.global_position)
+		if mug == null:
+			talk.play(ChapterOneTalks.SIGN, friend.global_position)
+		else:
+			# He is behind them, they have not talked themselves out at the edge yet.
+			talk.add(ChapterOneTalks.SIGN)
 	friend.reach_for(fork_sign.board() if left <= POINTS_FROM and left >= -POINTS_UNTIL else Vector3.INF)
 
 

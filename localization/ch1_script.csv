@@ -161,3 +161,13 @@ NOTICE_SEEN,LAST SEEN NEAR THE,В ПОСЛЕДНИЙ РАЗ ВИДЕЛИ
 NOTICE_ROAD,OLD STEPPE ROAD,У СТАРОЙ СТЕПНОЙ ДОРОГИ
 NOTICE_KEEP_OFF,DO NOT APPROACH,НЕ ПРИБЛИЖАТЬСЯ
 NOTICE_CALL,CALL DISTRICT OFFICE,ЗВОНИТЬ В РАЙКОНТОРУ
+MUG_RULE,Whoever has the mug is it.,"У кого Кружка, тот и водит."
+MUG_GIVE,Don't want it? Hang it on somebody else!,"Не хочешь водить, повесь на другого!"
+MUG_TRICK,"Hey, your tire's flat!",У тебя колесо спустило!
+MUG_GOTCHA,Gotcha!,Купился!
+MUG_GIVES_IN,"Okay, okay. I give up. Hang it.","Всё, всё. Сдаюсь. Вешай."
+MUG_CARRY,I'll carry it.,Давай понесу.
+MUG_QUIET,Now quiet. I'm listening.,А теперь тихо. Я слушаю.
+MUG_HEARD,Heard you!,Слышу!
+MUG_HERE,Fine. We're here.,"Ладно, доехали."
+MUG_ALWAYS,HA! Always listen!,ХА! Слушай всегда!

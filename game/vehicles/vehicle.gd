@@ -116,6 +116,7 @@ var health: float = 100.0
 var is_wrecked: bool = false
 ## The model under the body.
 var _bike_look: Node3D
+var _handlebar: Node3D
 ## A bike's headlamp, its tyres, and its balance when one hand is off the bars.
 var lamp: BikeLamp
 var tyres: BikeTyres
@@ -1298,6 +1299,13 @@ func _tilt_bike(delta: float) -> void:
 			if player.get_multiplayer_authority() == driver() and holds_torch(player):
 				lean = clampf(-limb.steer / SEEN_STEER, -1.0, 1.0)
 	_bike_look.rotation.z = lerpf(_bike_look.rotation.z, -lean * BIKE_TILT, clampf(delta * TILT_SMOOTHING, 0.0, 1.0))
+
+
+## Every peer: what turns with the handlebar; null for a car.
+func handlebar() -> Node3D:
+	if _handlebar == null and _bike_look is HeroBike:
+		_handlebar = _bike_look.find_child("Front", true, false) as Node3D
+	return _handlebar
 
 
 ## The rider's feet are at this phase of the crank: the bike's own pedals go with them.

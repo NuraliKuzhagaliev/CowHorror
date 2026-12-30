@@ -147,6 +147,8 @@ func _ride_along(way: PackedVector3Array, seconds: float) -> Vector2:
 
 
 func test_by_day_he_rides_beside_them_and_at_night_before_them() -> void:
+	# As he rides when nobody plays with his mug (test_mug_game).
+	_story.mug = null
 	(_level.get_node(^"Bike0") as Vehicle).seat(_player)
 	await wait_physics_frames(2)
 	_run(0.3)

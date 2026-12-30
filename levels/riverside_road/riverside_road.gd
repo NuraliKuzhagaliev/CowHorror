@@ -6,7 +6,9 @@ extends Node3D
 const BIKE_COUNT: int = 4
 ## World z past which location 1 is over. The path goes on for 88 m after it, towards the town that is drawn behind its
 ## end (TownAhead): whoever is over the line rides on until the last one is (RideLead lets nobody get more than 30 m ahead).
-const CUT_Z: float = 90.0
+const CUT_Z: float = RiversideKit.CUT_Z
+## His mug is heard and seen on their handlebar so long before the picture goes (seconds).
+const MUG_SECONDS: float = 0.45
 ## The path is closed for works at its end: a fence one can see stands before the artist's invisible wall (world).
 const END_FENCE: PackedVector3Array = [Vector3(-10.0, 0.0, 1.5), Vector3(40.0, 0.0, 1.5)]
 ## Before it, over the path and the walkway, stand guard rails: the thin mesh alone is not seen from a distance.
@@ -229,6 +231,12 @@ func cut_to_far() -> void:
 	_is_cutting = false
 	_quiet = CUT_COOLDOWN
 	if is_instance_valid(story):
+		if words > 0.0 and story.hang_the_mug():
+			# In the middle of the word it hangs on their handlebar; only then the camera stops.
+			story.narrator.cut_speech()
+			await get_tree().create_timer(MUG_SECONDS).timeout
+			if not is_inside_tree():
+				return
 		story.beep()
 		story.narrator.cut_speech()
 	cover.rpc(true, 0.0)
@@ -424,6 +432,8 @@ func _build_bikes() -> void:
 		bike.rotation.y = RiversideKit.SPAWN_YAW
 		# The group rides together: a bike is only a little faster than the friend they ride with.
 		bike.max_speed = RiversideStory.RIDE_SPEED * VehicleRules.FRIEND_LEAD
+		bike.is_outing = true
+		bike.can_dash = MugGame.MUG_GAME
 		add_child(bike)
 
 
