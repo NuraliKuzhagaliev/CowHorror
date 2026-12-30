@@ -76,7 +76,9 @@ func _ready() -> void:
 	# Only the real game: a tool or a test that builds this scene keeps the window it asked for.
 	if get_tree().current_scene == self:
 		Settings.screen_mode.apply(Settings.screen)
-		add_child(FramePace.new())
+		var pace: FramePace = FramePace.new()
+		pace.world = $Screen
+		add_child(pace)
 	var noises: NoiseSystem = NoiseSystem.new()
 	noises.name = "NoiseSystem"
 	$Screen/SubViewport.add_child(noises)

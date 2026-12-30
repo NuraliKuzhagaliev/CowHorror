@@ -16,6 +16,8 @@ const UNKNOWN_SCREEN: float = 60.0
 ## The screen is asked now and then: the window may be on another one.
 const ASK_EVERY: float = 1.0
 
+## What the world is shown in: hidden behind the main menu.
+var world: Control
 var _set: int = -1
 var _screen: float = UNKNOWN_SCREEN
 var _ask_in: float = 0.0
@@ -39,13 +41,14 @@ func _ready() -> void:
 	_follow_vsync()
 
 
-## The mouse is free in every menu and nowhere else.
+## The mouse is free in every menu over the game; in the main menu there is no world.
 func _process(delta: float) -> void:
 	_ask_in -= delta
 	if _ask_in <= 0.0:
 		_ask_in = ASK_EVERY
 		_screen = DisplayServer.screen_get_refresh_rate(get_window().current_screen)
-	var wanted: int = cap(Settings.frame_limit, Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, _screen)
+	var is_menu: bool = Input.mouse_mode == Input.MOUSE_MODE_VISIBLE or (world != null and not world.visible)
+	var wanted: int = cap(Settings.frame_limit, is_menu, _screen)
 	if wanted != _set:
 		_set = wanted
 		Engine.max_fps = wanted
