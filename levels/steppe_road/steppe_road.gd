@@ -44,6 +44,7 @@ func _ready() -> void:
 	RoomLight.create(self, steppe, [] as Array[RoomLight.Room])
 	LampShadows.create(self)
 	LampHum.create(self)
+	LampMoths.create(self, steppe, [RoadLamps.BUS_STOP_LIGHT])
 	GroundSpots.create(self)
 	AirDust.create(self).open_air = 0.3
 	DreadDirector.create(self, story)

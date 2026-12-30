@@ -138,6 +138,7 @@ func _ready() -> void:
 	RoomLight.create(self, far, RoomPlans.station())
 	LampShadows.create(self)
 	LampHum.create(self)
+	LampMoths.create(self, far, ["light_u_azs_01_canopy", "light_u_azs_02_canopy"])
 	GroundSpots.create(self)
 	AirDust.create(self)
 	DreadDirector.create(self, story)
