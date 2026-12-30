@@ -7,6 +7,9 @@ extends Node3D
 signal died(reason: StringName)
 signal found
 
+## Arman has shown the rule of the marks: whoever has seen it is shown it shorter in their next dream (DreamDirector).
+signal taught
+
 ## Far below everything: the farm's lights and sounds do not reach here.
 const PLACE: Vector3 = Vector3(0.0, -720.0, 0.0)
 const SHELL_HEIGHT: float = 20.0
@@ -39,10 +42,14 @@ const AMBIENT_ENERGY: Dictionary[StringName, float] = {&"bridge": 0.45, &"house"
 const FLOORS: Dictionary[StringName, StringName] = {&"bridge": &"concrete", &"house": &"wood", &"field": &"grass", &"tree": &"grass"}
 ## Woken for real, the world leans this often, this far (radians) and this long (seconds).
 const LEAN_FROM: float = 0.8
+## Shaken harder than this nobody goes on dreaming of friends.
+const WOKEN_FROM: float = 0.25
 const LEAN_EVERY: float = 9.0
 const LEAN: Vector2 = Vector2(0.32, 0.55)
 const LEAN_HOLDS: float = 2.6
 const LEAN_TEASE: float = 0.1
+## With all lamps out (DreamWorld.is_black) so much of the light of the air is gone too.
+const GLOOM: float = 0.93
 ## The living eyes open when so much of the place has rotted: in the third minute.
 const EYES_FROM: float = 0.6
 const EYES_OPEN: float = 1.4
@@ -65,6 +72,12 @@ var ears: DreamEars
 var way: DreamWay
 var follower: DreamFollower
 var trap: DreamTrap
+var lesson: DreamLesson
+var frights: DreamFrights
+## The sleeper's own character: a dream can show them themselves.
+var own_character: int = 0
+## The sleeper has seen the rule shown in a dream before this one.
+var knows_the_rule: bool = false
 var scale_of_it: DreamScale = DreamScale.new()
 
 var _sky: ShaderMaterial
@@ -83,10 +96,12 @@ var _shock: Vector3 = Vector3(0.0, 0.0, 1.0)
 var _out_in: float = -1.0
 var _horizon: DreamHorizon = DreamHorizon.new()
 var _doom_in: float = -1.0
+var _is_trapped: bool = false
 
 
-static func create(theme_index: int, seed_value: int, characters: Array[int]) -> Dream:
+static func create(theme_index: int, seed_value: int, characters: Array[int], knows: bool = false) -> Dream:
 	var dream: Dream = Dream.new()
+	dream.knows_the_rule = knows
 	dream.name = "Dream"
 	dream.theme = DreamRules.THEMES[clampi(theme_index, 0, DreamRules.THEMES.size() - 1)]
 	dream.position = PLACE
@@ -133,8 +148,14 @@ func _people(characters: Array[int]) -> void:
 	follower.caught.connect(func() -> void: die(&"behind"))
 	add_child(follower)
 	_lay_trap()
+	lesson = DreamLesson.create(world, way, knows_the_rule)
+	lesson.over.connect(_on_taught)
+	add_child(lesson)
+	frights = DreamFrights.create(world, ears, way, characters, own_character, _screen)
+	frights.struck.connect(_on_struck)
+	add_child(frights)
 	# While the friends walk ahead all is as in reality. Only now that they are in the tree: `ready` switches it on.
-	for asleep: Node in [scares, way, trap]:
+	for asleep: Node in [scares, way, trap, lesson, frights]:
 		asleep.set_physics_process(false)
 
 
@@ -144,9 +165,13 @@ func _lay_trap() -> void:
 		(trap as DreamTrapRoom).watch(way as DreamWayHouse)
 	trap.entered.connect(func() -> void:
 		way.pause()
+		lesson.stop()
+		frights.stop(false)
+		_is_trapped = true
 		scares.is_quiet = true)
 	trap.left.connect(func() -> void:
 		way.resume()
+		_is_trapped = false
 		scares.is_quiet = way.is_over)
 	trap.leapt.connect(func(from: Vector3) -> void: scares.leap(from))
 	trap.blinked.connect(func() -> void: _blink(1.0, 0.0, 0.5))
@@ -216,8 +241,10 @@ func set_pressure(value: float) -> void:
 	pressure = clampf(value, 0.0, 1.0)
 	world.pressure = pressure
 	# Shaken in earnest nobody goes on dreaming of a walk with friends.
-	if pressure > 0.25 and friends != null and not is_realized:
-		friends.finish()
+	if pressure > WOKEN_FROM and friends != null:
+		if not is_realized:
+			friends.finish()
+		lesson.stop()
 
 
 func _on_realized() -> void:
@@ -229,6 +256,18 @@ func _on_realized() -> void:
 	way.begin()
 	follower.come()
 	trap.set_physics_process(true)
+	lesson.set_physics_process(true)
+	frights.prepare_all()
+	frights.set_physics_process(true)
+	if pressure > WOKEN_FROM:
+		lesson.stop()
+
+
+## Nothing else frightens while he shows it.
+func _on_taught(was_seen: bool) -> void:
+	scares.rest()
+	if was_seen:
+		taught.emit()
 
 
 func _process(delta: float) -> void:
@@ -275,7 +314,7 @@ func _paint_sky() -> void:
 	_sky.set_shader_parameter(&"flash", minf(_flash, 0.85))
 	var changed: float = smoothstep(0.1, 0.9, sky_broken)
 	_environment.ambient_light_color = AMBIENT.lerp(DREAM_AIR[theme], changed)
-	_environment.ambient_light_energy = lerpf(AMBIENT_ENERGY[theme], DREAM_AIR_ENERGY[theme] * (1.0 + 0.7 * noise), changed)
+	_environment.ambient_light_energy = lerpf(AMBIENT_ENERGY[theme], DREAM_AIR_ENERGY[theme] * (1.0 + 0.7 * noise), changed) * (1.0 - GLOOM * world.gloom)
 	if _screen != null:
 		_screen.set_shader_parameter(&"pressure", pressure)
 		_screen.set_shader_parameter(&"calm", 0.25 * minf(sky_broken * 4.0, 1.0))
@@ -308,6 +347,9 @@ func _weigh(delta: float) -> void:
 	follower.hush = ears.hushed()
 	scares.open_eyes = smoothstep(EYES_FROM, 1.0, world.rot)
 	scares.pressure = pressure
+	var is_shown: bool = not lesson.is_over()
+	frights.is_held = is_shown or _is_trapped or way.is_over or pressure > WOKEN_FROM
+	scares.is_waiting = lesson.arman != null or frights.is_busy()
 	scares.dread = dread
 	scares.lethal = is_deadly()
 	world.rot = scale_of_it.rot()
@@ -326,9 +368,11 @@ func _come_to_an_end(delta: float) -> void:
 		_doom_in = randf_range(DreamRules.DOOM_AFTER.x, DreamRules.DOOM_AFTER.y)
 		way.is_over = true
 		scares.is_quiet = true
+		frights.stop()
 	_doom_in -= delta
 	if _doom_in <= 0.0:
 		_doom_in = DreamRules.DOOM_AFTER.y
+		ears.silence(DreamFollower.ROUND_IN)
 		follower.come_round()
 
 
@@ -343,6 +387,7 @@ func _on_mark(is_right: bool, from: Vector3) -> void:
 		# The last mark is the way out.
 		way.is_over = true
 		scares.is_quiet = true
+		frights.stop()
 		_out_in = DreamRules.OUT_AFTER
 
 
@@ -369,6 +414,13 @@ func _on_scare(what: StringName, at: Vector3) -> void:
 			scale_of_it.be_scared()
 			walker.shake(1.0)
 			_flash = 0.6
+
+
+## A great fright: the sky tears and the picture shakes, but it costs nothing.
+func _on_struck() -> void:
+	shock(&"friend")
+	walker.shake(0.7)
+	scares.rest()
 
 
 ## It kills now: they are being woken hard, or the scale is down at its end.
@@ -398,6 +450,8 @@ func fade_out() -> void:
 		return
 	is_over = true
 	walker.frozen = true
+	if frights != null:
+		frights.stop()
 	if scares != null:
 		scares.set_physics_process(false)
 	if ears != null:

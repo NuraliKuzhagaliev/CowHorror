@@ -35,8 +35,9 @@ func test_nobody_sees_him_but_his_shadow_until_the_end() -> void:
 		assert_eq((mesh as MeshInstance3D).cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 		assert_eq((mesh as MeshInstance3D).layers, DreamBuilder.LAYER)
 	dream.scale_of_it.value = DreamScale.DEAD
-	await wait_until(func() -> bool: return dream.follower._end > DreamFollower.ROUND_IN + DreamFollower.LUNGE_IN + 0.1, DreamRules.DOOM_AFTER.y + 2.0)
-	var to: Vector3 = DreamWay.flat(dream.follower.creature.position - dream.walker.position)
+	await wait_until(func() -> bool: return dream.follower._end > DreamFollower.ROUND_IN + 0.3, DreamRules.DOOM_AFTER.y + 2.0)
+	assert_true(dream.world.is_black, "all lamps are out")
+	var to: Vector3 = DreamWay.flat(dream.follower.creature.face() - dream.walker.camera.global_position)
 	assert_gt(to.normalized().dot(dream.walker.forward()), 0.9, "before their face now")
 	assert_almost_eq(dream.follower.creature.face().y, dream.walker.camera.global_position.y, 0.15)
 	assert_eq((meshes[0] as MeshInstance3D).cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "seen")
@@ -44,6 +45,8 @@ func test_nobody_sees_him_but_his_shadow_until_the_end() -> void:
 	assert_signal_emitted_with_parameters(dream, "died", [&"behind"])
 	dream.go_on()
 	assert_lt(dream.follower._end, 0.0, "not believed: behind them again")
+	assert_false(dream.world.is_black)
+	assert_true(dream.follower.creature.visible)
 
 
 func test_he_does_not_stand_in_a_wall() -> void:

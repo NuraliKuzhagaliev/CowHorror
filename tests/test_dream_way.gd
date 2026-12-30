@@ -65,6 +65,10 @@ class Reader:
 			# Round the corner and by the hall into the first corridor.
 			_goals = [Vector3(0.0, 0.0, -22.0), Vector3(-14.0, 0.0, -22.0), Vector3(-14.05, 0.0, -16.0), Vector3(-19.0, 0.0, -16.0)]
 			_for = Vector3.ZERO
+		walk()
+
+	## Along what is found of the way to the first goal; without one they stand.
+	func walk() -> void:
 		if _goals.is_empty():
 			Input.action_release(&"move_forward")
 			return
@@ -175,13 +179,13 @@ func test_a_right_mark_points_to_the_next_right_one_and_the_false_ones_look_at_t
 		for mark: DreamMark in way.marks:
 			var to_sleeper: Vector3 = DreamWay.flat(dream.walker.position - mark.position).normalized()
 			if theme == 0:
-				var lean: Vector3 = mark._flames[0].get_shader_parameter(&"lean_to")
+				var lean: Vector3 = (mark._flames[0].material_override as ShaderMaterial).get_shader_parameter(&"lean_to")
 				assert_almost_eq(lean.length(), DreamMark.FIRST_LEAN if mark.is_right else 0.0, 0.01, "the first fork is plainer")
 				assert_eq(mark._crackle != null, mark.is_right, "a false one does not crackle")
 			elif not mark.is_right:
-				assert_gt((-mark.basis.z).dot(to_sleeper), 0.95, "%s: it looks at them" % dream.theme)
+				assert_gt(mark.looks_to().dot(to_sleeper), 0.95, "%s: it looks at them" % dream.theme)
 			else:
-				assert_gt((-mark.basis.z).dot(mark.onward), 0.99, dream.theme)
+				assert_gt(mark.looks_to().dot(mark.onward), 0.99, dream.theme)
 		var pointed: Vector3 = right[0].onward
 		var at: Vector3 = right[0].position
 		dream.walker.place(at + Vector3.UP * 0.1)
@@ -190,13 +194,14 @@ func test_a_right_mark_points_to_the_next_right_one_and_the_false_ones_look_at_t
 		if theme == 0:
 			for mark: DreamMark in way.marks:
 				if mark.is_right:
-					assert_almost_eq((mark._flames[0].get_shader_parameter(&"lean_to") as Vector3).length(), DreamMark.LEAN, 0.01, "from the second on less plain")
+					assert_almost_eq(mark.looks_to().length(), DreamMark.LEAN, 0.01, "from the second on less plain")
 		dream.free()
 
 
 func test_right_and_false_marks_are_lit_alike() -> void:
 	for theme: int in [0, 2, 3]:
 		var dream: Dream = await _at_a_fork(theme, 5)
+		dream.lesson.stop()
 		var brightest: Dictionary[bool, float] = {true: 0.0, false: 0.0}
 		for tick: int in 130:
 			for mark: DreamMark in (dream.way as DreamWayOpen).marks:

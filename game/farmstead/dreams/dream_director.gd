@@ -29,6 +29,8 @@ var dream: Dream
 var _sleepers: Dictionary[int, Sleeper] = {}
 ## Host: peer -> the world they dreamt of last.
 var _last_theme: Dictionary[int, int] = {}
+## The viewer has seen the rule of the marks shown (Dream.taught): their next dreams show it shorter.
+var _knows_the_rule: bool = false
 var _hidden_hud: Array[CanvasItem] = []
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -132,7 +134,7 @@ func _apply_sleep(peer: int, theme: int, seed_value: int, friends: Array[int]) -
 	player.set_asleep(true)
 	_build_touch(player, sleeper)
 	if player.is_multiplayer_authority():
-		_enter_dream(sleeper)
+		_enter_dream(sleeper, player.character)
 
 
 ## Host: this sleeper wakes up.
@@ -193,9 +195,11 @@ func _apply_reset() -> void:
 
 # ---- the sleeper's own machine ---------------------------------------------------------------------------
 
-func _enter_dream(sleeper: Sleeper) -> void:
+func _enter_dream(sleeper: Sleeper, own_character: int) -> void:
 	_leave_dream()
-	dream = Dream.create(sleeper.theme, sleeper.seed_value, sleeper.friends)
+	dream = Dream.create(sleeper.theme, sleeper.seed_value, sleeper.friends, _knows_the_rule)
+	dream.own_character = own_character
+	dream.taught.connect(func() -> void: _knows_the_rule = true)
 	add_child(dream)
 	dream.died.connect(func(reason: StringName) -> void: _ask_died.rpc_id(1, reason))
 	dream.found.connect(func() -> void: _ask_found.rpc_id(1))

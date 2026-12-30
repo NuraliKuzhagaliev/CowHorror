@@ -22,11 +22,13 @@ const CATCHES_UP: float = 7.0
 const NO_SHADOW_FROM: float = 8.5
 const BREATH_DB: Vector2 = Vector2(-13.0, -1.0)
 const HUSHED_DB: float = -30.0
-## The end: round them in so long, then his face in theirs, and so long until it is over.
-const ROUND_IN: float = 0.42
-const LUNGE_IN: float = 0.16
-const OVER_AFTER: float = 1.45
+## The end: all lamps out and nothing, but his steps round them; after so long his face in theirs, and so long until it is over.
+const ROUND_IN: float = 1.5
+const HURRIES_AT: float = 0.55
+const FACE_HOLDS: float = 0.75
+const OVER_AFTER: float = ROUND_IN + FACE_HOLDS - 0.05
 const SCREAM_DB: float = -8.0
+const LIT_FROM_BELOW: float = 2.0
 const SOUNDS: String = "res://assets/audio/dream/dream_%s.wav"
 
 ## How bad the scale stands (0..1): the worse, the louder he breathes. And 1 while a right mark has hushed everything.
@@ -51,7 +53,7 @@ var _crack_in: float = 9.0
 var _whisper_in: float = 20.0
 var _end: float = -1.0
 var _shadow_lamp: OmniLight3D
-var _face_light: OmniLight3D
+var _lunge: DreamLunge
 var _breath: AudioStreamPlayer3D
 var _feet: AudioStreamPlayer3D
 
@@ -232,9 +234,9 @@ func come_round() -> void:
 	if creature == null:
 		_arrive()
 	_end = 0.0
-	_yaw = _world.walker.rotation.y
-	_show_as(GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-	_once("rush", creature.position + Vector3.UP, -6.0)
+	_breath.stop()
+	_cast_shadow(null)
+	_world.is_black = true
 
 
 ## The dream goes on after all: he is behind them again.
@@ -242,51 +244,45 @@ func go_back() -> void:
 	if _end < 0.0:
 		return
 	_end = -1.0
+	_world.is_black = false
+	if _lunge != null:
+		_lunge.queue_free()
+		_lunge = null
+	creature.visible = true
+	creature.process_mode = Node.PROCESS_MODE_INHERIT
 	creature.jaw = 0.0
 	creature.reach = 0.0
-	if _face_light != null:
-		_face_light.queue_free()
-		_face_light = null
+	creature.rotation = Vector3(0.0, _world.walker.rotation.y, 0.0)
 	_show_as(GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+	_breath.play()
 
 
 func _go_round(delta: float, feet: Vector3) -> void:
 	var before: float = _end
 	_end += delta
-	var look: float = _world.walker.rotation.y
-	# From behind them (0) round to before their face (half a turn).
-	var angle: float = look + PI * smoothstep(0.0, 1.0, minf(_end / ROUND_IN, 1.0))
-	var out: Vector3 = Vector3(sin(angle), 0.0, cos(angle))
-	var lunge: float = smoothstep(ROUND_IN, ROUND_IN + LUNGE_IN, _end)
-	var far: float = lerpf(1.9, 1.12 - 0.08 * absf(sin(_end * 23.0)), lunge)
-	far = maxf(minf(far, _room_behind(feet, out, far)), 1.0 * lunge)
-	creature.position = feet + out * far
-	creature.rotation.y = angle
-	creature.jaw = lunge * (0.85 + 0.15 * sin(_end * 60.0))
-	creature.reach = lunge * 0.9
 	if _end < ROUND_IN:
-		creature.walk(delta * 7.0)
-	elif lunge > 0.0:
-		# His face to theirs, whatever their height.
-		creature.position.y += (_world.walker.camera.global_position.y - creature.face().y) * lunge
-	if before < ROUND_IN and _end >= ROUND_IN:
-		_scream(out)
+		# In the dark: one hears him go round them, slower and slower.
+		var share: float = clampf((_end - HURRIES_AT) / (ROUND_IN - HURRIES_AT), 0.0, 1.0)
+		var angle: float = _world.walker.rotation.y + PI * share
+		creature.position = feet + Vector3(sin(angle), 0.0, cos(angle)) * BEHIND
+		_step_in -= delta
+		if share > 0.0 and share < 0.75 and _step_in <= 0.0:
+			_tread(randf_range(0.8, 0.95), 0.0, lerpf(0.09, 0.26, share))
+		return
+	if before < ROUND_IN:
+		_scream()
 	if before < OVER_AFTER and _end >= OVER_AFTER:
 		caught.emit()
 
 
-func _scream(out: Vector3) -> void:
+func _scream() -> void:
+	if not DreamLunge.has_room(_world):
+		# A wall before their eyes: in the dark nobody notices that they are turned from it.
+		_world.walker.rotation.y += PI
+	_show_as(GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	creature.reach = 0.9
+	_lunge = DreamLunge.create(_world, creature, DreamLunge.CREATURE)
+	add_child(_lunge)
+	_lunge.strike(Vector3.INF, FACE_HOLDS, LIT_FROM_BELOW)
 	_once("scream", creature.position + Vector3.UP * 1.6, SCREAM_DB)
-	_breath.stop()
 	_world.walker.shake(1.0)
-	_face_light = OmniLight3D.new()
-	# Weak, pale and from the side, with a shadow: dirty bone, and half the skull in the dark. The red is the sky's.
-	_face_light.light_color = Color(0.8, 0.78, 0.72)
-	_face_light.light_energy = 0.5
-	_face_light.omni_range = 2.0
-	_face_light.shadow_enabled = true
-	_face_light.light_cull_mask = DreamBuilder.LAYER
-	_face_light.layers = DreamBuilder.LAYER
-	creature.add_child(_face_light)
-	_face_light.position = Vector3(-0.5, 1.7, -1.15)
-	_world.walker.rotation.y = atan2(-out.x, -out.z)

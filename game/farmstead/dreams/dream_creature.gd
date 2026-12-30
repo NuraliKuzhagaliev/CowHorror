@@ -11,6 +11,8 @@ const HOLE: StringName = &"dream_dark"
 const PICTURES_A_SECOND: float = 12.0
 ## Radians of the step for a metre of way.
 const STRIDE: float = 3.4
+## How far the skull hangs when it stares: a little, so that the holes are seen and the open mouth too.
+const STARES: float = -0.72
 
 ## 0 it stands, 1 it runs; 0 the jaw is shut, 1 wide open; 1 the arms are stretched out to the front.
 var pace: float = 0.0
@@ -196,4 +198,7 @@ func _pose() -> void:
 		_elbows[side].rotation.x = lerpf(0.35 + 0.1 * sin(time * 2.1 + side * 2.0), 0.2, reach)
 	_spine.rotation.x = -0.12 - 0.22 * pace - 0.25 * reach + sin(time * 1.9) * 0.03
 	_head.rotation = Vector3(lerpf(0.15, 0.18, reach) + sin(time * 1.9) * 0.06, sin(time * 0.7) * 0.12, sin(time * 0.9) * 0.16 + (0.35 if fmod(time, 5.3) < 0.18 else 0.0))
+	if jaw > 0.3:
+		# The skull straight at them, only tilted: both holes, the teeth and the gap under them.
+		_head.rotation = Vector3(lerpf(_head.rotation.x, STARES, jaw) - _spine.rotation.x, 0.0, 0.16 + sin(time * 0.9) * 0.05)
 	_jaw.rotation.x = -0.12 - jaw * 0.85

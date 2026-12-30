@@ -29,8 +29,9 @@ func _ready() -> void:
 	add_child(DreamMark.flame(0, Vector3.ZERO, 0.0))
 	for is_smoke: bool in [false, true]:
 		add_child(DreamMark.sparks(is_smoke, Vector3.ZERO))
-	for figure: DreamFigure in [DreamFigure.friend(0), DreamFigure.shadow()] as Array[DreamFigure]:
+	for figure: DreamFigure in [DreamFigure.friend(0), DreamFigure.shadow(), DreamFigure.hollow(0)] as Array[DreamFigure]:
 		add_child(figure)
+	_add_portal()
 	_add_screen()
 
 
@@ -57,6 +58,16 @@ func _add_sky() -> void:
 	sky.layers = DreamBuilder.LAYER
 	sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sky)
+
+
+func _add_portal() -> void:
+	var hole: MeshInstance3D = MeshInstance3D.new()
+	hole.mesh = QuadMesh.new()
+	var look: ShaderMaterial = ShaderMaterial.new()
+	look.shader = preload("res://game/farmstead/dreams/dream_portal.gdshader")
+	hole.material_override = look
+	hole.layers = DreamBuilder.LAYER
+	add_child(hole)
 
 
 func _add_screen() -> void:
