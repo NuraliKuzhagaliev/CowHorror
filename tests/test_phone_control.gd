@@ -58,8 +58,9 @@ func test_the_menu_has_a_row_for_it() -> void:
 	Settings.phone_control = Settings.PHONE_ARROWS
 	var menu: SettingsMenu = add_child_autofree(SettingsMenu.new())
 	var words: Array[Node] = menu.find_children("Word*", "OptionButton", true, false)
-	assert_eq(words.size(), 1)
-	var row: OptionButton = words[0] as OptionButton
+	var mine: Array[Node] = words.filter(func(word: Node) -> bool: return (word.get_parent().get_child(0) as Label).text == "SET_PHONE_CONTROL")
+	assert_eq(mine.size(), 1)
+	var row: OptionButton = mine[0] as OptionButton
 	assert_eq(row.selected, 0)
 	row.item_selected.emit(1)
 	assert_eq(Settings.phone_control, Settings.PHONE_MOUSE)

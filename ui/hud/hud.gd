@@ -70,8 +70,9 @@ func _notification(what: int) -> void:
 
 
 func _process(delta: float) -> void:
-	_fps.visible = OS.is_debug_build()
-	_fps.text = "%d FPS" % Engine.get_frames_per_second()
+	_fps.visible = Settings.show_fps or OS.is_debug_build()
+	if _fps.visible:
+		_fps.text = "%d FPS" % Engine.get_frames_per_second()
 	var is_dead: bool = _player != null and _player.is_dead
 	if _was_dead and not is_dead:
 		_on_prompt_changed("")

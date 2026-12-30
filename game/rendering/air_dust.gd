@@ -8,9 +8,6 @@ extends MultiMeshInstance3D
 const GROUP: StringName = &"air_dust"
 const SHADER: Shader = preload("res://assets/shaders/air_dust.gdshader")
 const LIGHTS: int = 6
-## Specks that hang in the air, on the low preset and on the others.
-const FEW: int = 90
-const MANY: int = 220
 const FALLS: int = 6
 const EACH_FALL: int = 44
 const FALL_SECONDS: float = 2.6
@@ -89,8 +86,9 @@ func _follow_quality() -> void:
 	_look.set_shader_parameter(&"each_fall", EACH_FALL)
 
 
+## Specks that hang in the air on the chosen graphics level.
 static func specks() -> int:
-	return FEW if Settings.quality == Settings.Quality.LOW else MANY
+	return Settings.dust_specks()
 
 
 ## Dust falls from this point of a ceiling (world). The oldest fall gives its place to the seventh.

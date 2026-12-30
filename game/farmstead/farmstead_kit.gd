@@ -49,6 +49,10 @@ const PINHOLES: Array[Vector2] = [
 	Vector2(-2.0, 20.0), Vector2(140.0, 16.0), Vector2(170.0, -78.0), Vector2(170.0, -116.0), Vector2(144.0, -108.0),
 ]
 
+## The stand-ins that throw the shadows of the houses are made a few in a frame (there are 45).
+const SHADOW_STEPS: int = 12
+const SHADOWS_A_STEP: int = 4
+
 ## The model made ready ahead of its level, and the number of the last making (an older one stops).
 static var _ready_made: Node3D
 static var _makings: int = 0
@@ -108,6 +112,9 @@ static func _steps(holder: Node3D) -> Array[Callable]:
 	steps.append(func() -> void: FarmLights.apply_to(holder))
 	steps.append(func() -> void: RiversideKit.build_lights_and_led(holder))
 	steps.append(func() -> void: FarmLights.reach_far(holder))
+	for step: int in SHADOW_STEPS:
+		steps.append(ShadowCasters.join.bind(holder, SHADOWS_A_STEP))
+	steps.append(ShadowCasters.join.bind(holder))
 	steps.append(func() -> void: pinhole_heights(holder))
 	return steps
 

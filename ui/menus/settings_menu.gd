@@ -7,8 +7,8 @@ signal closed
 enum Kind { SLIDER, CHECK, CHOICE, WORD, BRIGHTNESS }
 
 ## Each row: translation key, setting name, kind, then minimum, maximum, step (a slider) or the
-## translation keys of the choices in order (a choice: the setting holds the chosen index; a word: it holds the word of
-## the list after the keys).
+## translation keys of the choices in order (a choice: the setting holds the chosen index; a word: it holds the word or
+## the number of the list after the keys).
 ## The brightness is not set here but in the dark: its row opens BrightnessScreen.
 const ROWS: Array[Array] = [
 	["SET_VOLUME_MASTER", "volume_master", Kind.SLIDER, 0.0, 1.0, 0.05],
@@ -28,7 +28,10 @@ const ROWS: Array[Array] = [
 	["SET_SUBTITLE_SIZE", "subtitle_size", Kind.SLIDER, 0.8, 1.8, 0.2],
 	["SET_HINTS", "hints", Kind.CHECK],
 	["SET_MIC_DETECTION", "mic_detection", Kind.CHOICE, ["SET_MIC_OFF", "SET_MIC_REDUCED", "SET_MIC_FULL"]],
-	["SET_QUALITY", "quality", Kind.SLIDER, 0.0, 2.0, 1.0],
+	["SET_QUALITY", "quality", Kind.CHOICE, GraphicsLevels.NAMES],
+	["SET_FRAME_LIMIT", "frame_limit", Kind.WORD, FramePace.NAMES, FramePace.LIMITS],
+	["SET_VSYNC", "vsync", Kind.CHECK],
+	["SET_SHOW_FPS", "show_fps", Kind.CHECK],
 	["SET_PSX_EFFECT", "psx_effect", Kind.CHOICE, ["SET_PSX_OFF", "SET_PSX_WEAK", "SET_PSX_DEFAULT", "SET_PSX_STRONG"]],
 	["SET_PSX_DITHER", "psx_dither", Kind.CHECK],
 	["SET_PSX_VIGNETTE", "psx_vignette", Kind.CHECK],

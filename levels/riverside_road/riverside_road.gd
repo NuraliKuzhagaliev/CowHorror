@@ -143,6 +143,9 @@ func _ready() -> void:
 	DreadDirector.create(self, story)
 	MapBounds.add_to(self, preload("res://levels/riverside_road/bounds.tres"))
 	Papers.create(self, self)
+	ShadowCasters.join(far)
+	TownDetail.create(near)
+	TownDetail.create(far)
 
 
 ## The light of the shop falls out of its windows onto the concrete, one square after another. Named like the lamps of the
@@ -446,6 +449,8 @@ func set_night(night: bool) -> void:
 	_evening_traffic.set_running(not night)
 	_night_traffic.set_running(night)
 	_town_ahead.visible = not night
+	# More than a kilometre away in the haze of the evening: nobody sees it, but it would all be looked through.
+	(get_node(^"RiversideFar") as Node3D).visible = night
 	if couple != null:
 		couple.set_shown(not night)
 	if story != null:

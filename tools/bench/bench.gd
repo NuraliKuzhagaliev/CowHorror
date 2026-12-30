@@ -2,9 +2,11 @@ extends Node
 ## What the game costs (not shipped). The real Main scene, fixed places of the maps seen through the player's own eyes, no
 ## frame cap, no vsync. A line for each place: the frame, the CPU (scripts, drawing), the graphics card, draw calls, memory.
 ## It is written so that it also runs in an older version of the game: copy this folder there to compare two versions.
-##   godot --path . --resolution 1920x1080 res://tools/bench/bench.tscn -- out=FOLDER sets=road,steppe,farm,menu,live [quality=0,1,2]
+##   godot --path . --resolution 1920x1080 res://tools/bench/bench.tscn -- out=FOLDER sets=road,steppe,farm,menu,live [quality=very_low,low,medium,high]
 ##   only=TEXT,TEXT  places whose name has one of these in it;  shots=1  a picture of each;  seconds=2  how long each is measured
 ##   cost=1  each part of the picture and of the scripts switched off in turn;  show=1  no measuring, only pictures
+##   sets=farm,power  the last places again with frame limits: what the processor and the card do meanwhile (sampled by power.sh)
+##   strip=lods,shadow,tangents  the maps without what the import adds to their forms: every place as it is, then without
 ##   nodes=1  how many nodes of each script are asked every frame;  casters=1  what the lamps with shadows have to draw.
 ## Nothing is saved: the settings are changed in memory only.
 
@@ -42,7 +44,8 @@ const FARM: Dictionary[String, Array] = {
 
 var _out: String = "user://bench"
 var _only: PackedStringArray = []
-var _qualities: PackedInt32Array = [0]
+var _qualities: PackedInt32Array = [Settings.Quality.LOW]
+var _strip: PackedStringArray = []
 var _seconds: float = 2.0
 var _has_shots: bool = false
 var _is_show: bool = false
@@ -55,6 +58,8 @@ var _level: Node3D
 var _player: Player
 var _eyes: Camera3D
 var _quality: int = 0
+## Keeps the eyes where they are: the levels turn and move the player a little.
+var _hold: Callable = Callable()
 ## Scripts of one frame: from the first node that is asked to the last (microseconds).
 var _began: int = 0
 var _scripts: int = 0
@@ -104,7 +109,9 @@ func _ready() -> void:
 			"quality":
 				_qualities.clear()
 				for one: String in value.split(","):
-					_qualities.append(one.to_int())
+					_qualities.append(int(Settings.Quality[one.to_upper()]))
+			"strip":
+				_strip = value.split(",")
 	DirAccess.make_dir_recursive_absolute(_out)
 	get_window().set_flag(Window.FLAG_NO_FOCUS, true)
 	_let_it_run()
@@ -121,6 +128,8 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_began = Time.get_ticks_usec()
+	if _hold.is_valid():
+		_hold.call()
 
 
 func _physics_process(_delta: float) -> void:
@@ -173,9 +182,15 @@ func _measure_all(sets: PackedStringArray) -> void:
 				await _in_every_quality("menu")
 			"live":
 				await _live()
+			"power":
+				await _power()
 			_:
 				await _load(which)
 				await _see_all(which)
+				if not _strip.is_empty():
+					await _strip_forms()
+					await _frames(30)
+					await _see_all(which)
 
 
 func _load(which: String) -> void:
@@ -203,6 +218,12 @@ func _load(which: String) -> void:
 	if _level.has_method(&"cover"):
 		_level.call(&"cover", false, 0.0)
 	_level.set_physics_process(false)
+	# In a saddle the seat turns the eyes.
+	if _player.vehicle != null:
+		var ride: Vehicle = _player.vehicle
+		ride.release_rider(_player.get_multiplayer_authority())
+		_player.leave_vehicle(ride.global_position + Vector3.UP * 0.2)
+		await _frames(5)
 	_player.set_physics_process(false)
 	# The eyes may stand in a table: nobody is to be helped out of it.
 	for bounds: Node in _level.find_children("*", "MapBounds", true, false):
@@ -224,6 +245,52 @@ func _wait_for_level(index: int) -> void:
 			return
 		await get_tree().process_frame
 	push_error("the level did not come: " + path)
+
+
+## Every form of the level made anew without the named things; the same forms are shared as before.
+func _strip_forms() -> void:
+	var bare: Dictionary[Mesh, Mesh] = {}
+	var before: float = Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED)
+	for node: Node in _level.find_children("*", "MeshInstance3D", true, false):
+		var form: ArrayMesh = (node as MeshInstance3D).mesh as ArrayMesh
+		if form == null or form.get_blend_shape_count() > 0 or (node as MeshInstance3D).skin != null:
+			continue
+		if not bare.has(form):
+			bare[form] = _bare(form)
+		var looks: Array[Material] = []
+		for surface: int in form.get_surface_count():
+			looks.append((node as MeshInstance3D).get_surface_override_material(surface))
+		(node as MeshInstance3D).mesh = bare[form]
+		for surface: int in looks.size():
+			(node as MeshInstance3D).set_surface_override_material(surface, looks[surface])
+	bare.clear()
+	await _frames(5)
+	print("STRIPPED %s: buffers %.1f MB, before %.1f MB" % [",".join(_strip), Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0, before / 1048576.0])
+
+
+func _bare(form: ArrayMesh) -> ArrayMesh:
+	var made: ArrayMesh = ArrayMesh.new()
+	for surface: int in form.get_surface_count():
+		var data: Dictionary = RenderingServer.mesh_get_surface(form.get_rid(), surface)
+		var arrays: Array = form.surface_get_arrays(surface)
+		if _strip.has("tangents"):
+			arrays[Mesh.ARRAY_TANGENT] = null
+		var lods: Dictionary = {}
+		if not _strip.has("lods"):
+			for lod: Dictionary in data.get("lods", []) as Array:
+				var raw: PackedByteArray = lod["index_data"]
+				var corners: PackedInt32Array = []
+				if int(data["vertex_count"]) <= 65536:
+					for at: int in range(0, raw.size(), 2):
+						corners.append(raw.decode_u16(at))
+				else:
+					corners = raw.to_int32_array()
+				lods[lod["edge_length"]] = corners
+		made.add_surface_from_arrays(form.surface_get_primitive_type(surface), arrays, [], lods, form.surface_get_format(surface) & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
+		made.surface_set_material(surface, form.surface_get_material(surface))
+	if not _strip.has("shadow"):
+		made.shadow_mesh = form.shadow_mesh
+	return made
 
 
 func _find_player() -> void:
@@ -293,6 +360,19 @@ func _see_farmer() -> void:
 	hunters.call(&"rest_farmer")
 
 
+## The same place with every way to limit the frames. PACE lines carry the clock, so that the samples can be laid beside them.
+func _power() -> void:
+	for pace: Array in [["screen", 0, true], ["60", 60, true], ["120", 120, true], ["30", 30, true]]:
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if pace[2] else DisplayServer.VSYNC_DISABLED)
+		Engine.max_fps = pace[1]
+		await get_tree().create_timer(3.0).timeout
+		var from: int = int(Time.get_unix_time_from_system() * 1000.0)
+		var frames: int = Engine.get_process_frames()
+		await get_tree().create_timer(11.0).timeout
+		var till: int = int(Time.get_unix_time_from_system() * 1000.0)
+		print("PACE %s %d %d fps %.0f" % [pace[0], from, till, (Engine.get_process_frames() - frames) * 1000.0 / (till - from)])
+
+
 ## The story itself runs from a checkpoint; the player stands where it puts them.
 func _live() -> void:
 	for child: Node in _main.get_node(^"UI").get_children():
@@ -344,6 +424,7 @@ func _stand(eye: Vector3, look: Vector3, torch: bool) -> void:
 
 
 func _in_every_quality(view: String, stand: Callable = Callable()) -> void:
+	_hold = stand
 	for quality: int in _qualities:
 		_set_quality(quality)
 		if stand.is_valid():
@@ -354,20 +435,30 @@ func _in_every_quality(view: String, stand: Callable = Callable()) -> void:
 			await _cost(view)
 		if _counts_casters:
 			_list_casters(view)
+	_hold = Callable()
 
 
 func _report(view: String) -> void:
 	await _settle()
-	var name_: String = "%s_q%d" % [view, _quality]
+	var name_: String = "%s_%s" % [view, _level_name()]
 	if not _is_show:
 		var numbers: Dictionary = await _measure(_seconds)
-		print("VIEW %-22s q%d frame %6.2f low %6.2f | gpu %5.2f root %5.2f | draw-cpu %5.2f scripts %5.2f tick %5.2f | calls %4d+%4d ktri %5d+%5d objects %4d | video %4.0f nodes %d" % [
-			view, _quality, numbers["frame"], numbers["low"], numbers["gpu"], numbers["root"], numbers["draw"], numbers["scripts"], numbers["tick"],
+		print("VIEW %-22s %-8s frame %6.2f low %6.2f | gpu %5.2f root %5.2f | draw-cpu %5.2f scripts %5.2f tick %5.2f | calls %4d+%4d ktri %5d+%5d objects %4d | video %4.0f nodes %d" % [
+			view, _level_name(), numbers["frame"], numbers["low"], numbers["gpu"], numbers["root"], numbers["draw"], numbers["scripts"], numbers["tick"],
 			numbers["calls"], numbers["shadow_calls"], numbers["tris"], numbers["shadow_tris"], numbers["objects"],
 			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 	if _has_shots:
+		# Without words and cards over it.
+		for layer: Node in _main.find_children("*", "CanvasLayer", true, false):
+			(layer as CanvasLayer).visible = false
+		await _frames(3)
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, name_])
+
+
+## The word for the graphics level: the numbers mean other levels in versions before there was a Very low.
+func _level_name() -> String:
+	return str(Settings.Quality.keys()[_quality]).to_lower()
 
 
 ## Until no new shader has been made for a while.
@@ -446,7 +537,7 @@ func _cost(view: String) -> void:
 				chooser.set_process(not off)
 			for light: Light3D in casting:
 				light.shadow_enabled = not off
-	for part: String in ["AirDust", "GroundSpots", "MapDress", "AfterRain", "TorchBeam", "FogBanks"]:
+	for part: String in ["RiversideFar", "Riverside", "AirDust", "GroundSpots", "MapDress", "AfterRain", "TorchBeam", "FogBanks"]:
 		var node: Node3D = _world.find_child(part, true, false) as Node3D
 		if node != null and node.is_visible_in_tree():
 			parts[part] = func(off: bool) -> void:
@@ -470,7 +561,7 @@ func _cost(view: String) -> void:
 			sums[part][3] = int(numbers["calls"]) + int(numbers["shadow_calls"])
 	var base: Array = sums["all"]
 	for part: String in sums:
-		print("COST %-18s q%d %-24s gpu %5.2f (%+.2f) draw-cpu %5.2f (%+.2f) scripts %5.2f (%+.2f) calls %d" % [view, _quality, part,
+		print("COST %-18s %-8s %-24s gpu %5.2f (%+.2f) draw-cpu %5.2f (%+.2f) scripts %5.2f (%+.2f) calls %d" % [view, _level_name(), part,
 			_mean(sums[part][0]), _mean(base[0]) - _mean(sums[part][0]), _mean(sums[part][1]), _mean(base[1]) - _mean(sums[part][1]),
 			_mean(sums[part][2]), _mean(base[2]) - _mean(sums[part][2]), sums[part][3]])
 
