@@ -32,6 +32,9 @@ func _ready() -> void:
 				cages = node.get(&"cages") as FarmCages
 				break
 	await _seconds(9.0)
+	# The farmer would come for whoever sleeps in the open.
+	cages.get_parent().process_mode = Node.PROCESS_MODE_DISABLED
+	cages.dreams.process_mode = Node.PROCESS_MODE_ALWAYS
 	process_priority = 1000
 	_last = Time.get_ticks_usec()
 	_doing = "awake"
@@ -59,16 +62,17 @@ func _ready() -> void:
 	for dice: float in DICE:
 		_doing = "small %.2f" % dice
 		dream.scares.scare(dice)
-		await _seconds(1.5)
+		await _seconds(3.0)
 	_doing = "leap"
 	dream.scares.leap(Vector3.INF)
 	await _seconds(1.5)
 	_doing = "the end"
 	dream.scale_of_it.value = DreamScale.DEAD
-	while is_instance_valid(dream):
+	var until: int = Time.get_ticks_msec() + 12000
+	while is_instance_valid(dream) and not dream.is_over and Time.get_ticks_msec() < until:
 		await get_tree().process_frame
 	_doing = "awake again"
-	await _seconds(3.0)
+	await _seconds(2.0)
 	for what: String in _worst:
 		print("LONGEST %-24s %.1f ms" % [what, _worst[what]])
 	print("LONGEST of all but awake %.1f ms, %d of %d frames over 40 ms" % [_all(), _over_40, _frames])
@@ -103,8 +107,14 @@ func _process(_delta: float) -> void:
 	_frames += 1
 	_over_40 += int(took > 40.0 and not _doing.begins_with("awake"))
 	if took > LONG:
-		print("FRAME %s %.1f ms" % [_doing, took])
+		print("FRAME %s %.1f ms, %d pipelines made" % [_doing, took, _pipelines()])
 	_worst[_doing] = maxf(_worst.get(_doing, 0.0), took)
+
+
+## Made by the graphics card since the start, whatever for.
+func _pipelines() -> int:
+	return int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH) \
+		+ Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION))
 
 
 func _seconds(seconds: float) -> void:

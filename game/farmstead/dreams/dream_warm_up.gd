@@ -29,8 +29,11 @@ func _ready() -> void:
 	add_child(DreamMark.flame(0, Vector3.ZERO, 0.0))
 	for is_smoke: bool in [false, true]:
 		add_child(DreamMark.sparks(is_smoke, Vector3.ZERO))
-	for figure: DreamFigure in [DreamFigure.friend(0), DreamFigure.shadow(), DreamFigure.hollow(0)] as Array[DreamFigure]:
+	for figure: DreamFigure in [DreamFigure.friend(0), DreamFigure.shadow()] as Array[DreamFigure]:
 		add_child(figure)
+	# Arman and each of the players: none of them is made of the same.
+	for who: int in range(-1, Player.BODY_MODELS.size()):
+		add_child(DreamFigure.hollow(who))
 	_add_portal()
 	_add_screen()
 
