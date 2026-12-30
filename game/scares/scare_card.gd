@@ -79,5 +79,24 @@ static func loneliest(team: Array[Player]) -> Player:
 	return best
 
 
+## Whether the place is before somebody's eyes: whatever is to be found later must not appear there. Walls are not asked.
+static func is_in_view(team: Array[Player], at: Vector3) -> bool:
+	return team.any(func(player: Player) -> bool:
+		var eyes: Transform3D = player.view_transform()
+		return (-eyes.basis.z).dot((at - eyes.origin).normalized()) > 0.45)
+
+
+## Whether a light of theirs falls on it: the torch, the phone, the lamp of the bike they ride.
+static func is_lit_by(team: Array[Player], at: Vector3) -> bool:
+	return team.any(func(player: Player) -> bool:
+		var eyes: Transform3D = player.view_transform()
+		var to: Vector3 = at - eyes.origin
+		var in_hand: float = 22.0 if player.flashlight.is_on else 7.0 if player.pocket_light.is_shining() else 0.0
+		if to.length() < in_hand and (-eyes.basis.z).angle_to(to) < 0.3:
+			return true
+		var bike: Vehicle = Vehicle.of_peer(player.get_multiplayer_authority(), player.get_tree())
+		return bike != null and bike.lamp != null and bike.lamp.is_lit and to.length() < 16.0 and (-bike.global_basis.z).angle_to(to) < 0.3)
+
+
 static func is_alone(player: Player, team: Array[Player]) -> bool:
 	return team.all(func(friend: Player) -> bool: return friend == player or friend.global_position.distance_to(player.global_position) >= ALONE_FROM)

@@ -130,10 +130,10 @@ func story_scare(id: String, victim_peer: int = 0, way: ScareRhythm.Way = ScareR
 
 
 ## Host: a scene of the story that begins in no phase of its own has done this now (`_level` without a director: nothing).
-static func tell(level: Node, id: String, kind: ScareRhythm.Kind, victim_peer: int = 0) -> void:
+static func tell(level: Node, id: String, kind: ScareRhythm.Kind, victim_peer: int = 0, uses_up: bool = true) -> void:
 	var director: ScareDirector = of(level)
 	if director != null and director.multiplayer.is_server():
-		director._note(id, kind, victim_peer)
+		director._note(id, kind, victim_peer, ScareRhythm.Way.NONE, &"", uses_up)
 		director._apply_seen.rpc(id)
 	if not has_been(id):
 		evening.append(id)

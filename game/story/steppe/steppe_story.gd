@@ -389,6 +389,9 @@ func _physics_process(delta: float) -> void:
 
 ## What ScareDirector asks: only on the road and when all is said.
 func scares_wait() -> bool:
+	if phase == Phase.FIELD:
+		# In the corn only while she is out of the world.
+		return field.hunt == null or not field.hunt.is_quiet()
 	return not talk.is_over() or phase not in [Phase.RIDE, Phase.WALK]
 
 

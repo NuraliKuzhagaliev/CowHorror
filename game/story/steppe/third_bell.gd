@@ -66,7 +66,8 @@ func _physics_process(delta: float) -> void:
 	if team.is_empty() or time >= TIMES.size():
 		return
 	_bell.calls_first = false
-	ScareDirector.tell(get_parent(), TIMES[time], ScareRhythm.Kind.ODD)
+	# The two of them are one thing of the evening.
+	ScareDirector.tell(get_parent(), TIMES[time], ScareRhythm.Kind.ODD, 0, time == 0)
 	_apply_ring.rpc(time, place_behind(team, BEHIND[time]))
 
 
