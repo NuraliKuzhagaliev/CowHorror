@@ -55,7 +55,6 @@ const OFFROAD_DECEL: float = 6.0
 ## MC section 6: noise radii of the car (engine, horn) and the bike bell.
 const CAR_ENGINE_RADIUS: float = 20.0
 const HORN_RADIUS: float = 60.0
-const BELL_RADIUS: float = 25.0
 const SIGNAL_COOLDOWN: float = 1.0
 ## How often the surface under the vehicle is looked up through `surface_probe`.
 const PROBE_EVERY: float = 0.25
@@ -94,6 +93,8 @@ const SOFT_BRAKE: float = 0.12
 ## The flashlight key held for so long on a bike takes the torch into the hand.
 const TORCH_AFTER: float = 0.4
 const MSG_WAIT_FOR_TEAM: String = "MSG_WAIT_FOR_TEAM"
+## Playing tag, a head-on hit from this speed on is felt in the handlebar (m/s).
+const PLAY_HIT: float = 4.0
 
 @export var kind: Kind = Kind.BIKE
 @export var max_speed: float = 14.0
@@ -117,11 +118,21 @@ var health: float = 100.0
 var is_wrecked: bool = false
 ## The model under the body.
 var _bike_look: Node3D
+var _handlebar: Node3D
 ## A bike's headlamp, its tyres, and its balance when one hand is off the bars.
 var lamp: BikeLamp
 var tyres: BikeTyres
 var balance: BikeBalance = BikeBalance.new(randf() * 60.0)
 var _one_hand_told: bool = false
+## Every peer: a bike of the easy part of the evening (the level says so): its rider gets their breath back in the saddle and,
+## with `can_dash`, may stand up on the pedals (`BikeDash`). Not after the thorns: the chase and the corn are measured
+## without it.
+var is_outing: bool = false
+var can_dash: bool = false
+## The driver's peer: the rider stands on the pedals now.
+var is_dashing: bool = false
+## Every peer: they play tag (MugGame): a hit only makes the bike wobble, nothing breaks and nobody comes off.
+var is_playing: bool = false
 var _bump_clock: float = 0.0
 ## The driver's peer: the host's limit along a direction (`hold_back`), the time left of it and until it is told again.
 var _held_to: float = INF
@@ -457,10 +468,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _hold_time < VehicleRules.TAP_MAX:
 			request_exit()
 	elif event.is_action_pressed(&"horn" if kind == Kind.CAR else &"bike_bell") and seat_now == 0 and (kind == Kind.CAR or not rider.flashlight.needs_shaking()):
-		if multiplayer.is_server():
-			_sound_signal(multiplayer.get_unique_id())
-		else:
-			_request_signal.rpc_id(1)
+		ring(rider)
 	elif kind == Kind.CAR and event.is_action_pressed(&"headlights") and seat_now == 0:
 		set_headlights(not lights_on)
 	elif kind == Kind.BIKE and event.is_action_pressed(&"headlights") and seat_now == 0 and lamp != null:
@@ -678,7 +686,7 @@ func _simulate(delta: float) -> void:
 			# The solo driver who looks back to shoot steers at half strength (M12.6).
 			steer *= 0.5
 	if kind == Kind.BIKE:
-		_balance(one_handed, steer, delta, rider)
+		_balance(one_handed and not is_playing, steer, delta, rider)
 		if one_handed:
 			steer *= BikeBalance.STEER
 		if balance.foot_left > 0.0:
@@ -691,6 +699,8 @@ func _simulate(delta: float) -> void:
 	if not _may_drive():
 		throttle = 0.0
 		brake = 1.0
+	is_dashing = can_dash and is_easy() and rider != null and not is_soft and BikeDash.is_wanted(rider, throttle)
+	var full: float = BikeDash.top(max_speed) if is_dashing else max_speed
 	var is_flat: bool = tyres != null and tyres.is_flat()
 	if is_flat:
 		throttle = 0.0
@@ -700,16 +710,19 @@ func _simulate(delta: float) -> void:
 	var before: float = speed
 	# A bike feels the slope it is on: slower up a hill, a little faster down one (VehicleRules.bike_slope_top).
 	var rise: float = slope_rise() * signf(speed) if kind == Kind.BIKE else 0.0
-	var top: float = VehicleRules.bike_slope_top(max_speed, rise) if kind == Kind.BIKE else max_speed
+	var top: float = VehicleRules.bike_slope_top(full, rise) if kind == Kind.BIKE else max_speed
 	var held: float = _held_top(steer, throttle, rider, delta)
 	top = minf(top, held)
 	if is_soft:
 		top = minf(top, SOFT_PEDALS)
 	# The pedals never add speed above the slope's top; what the bike already has the slope takes away (bike_on_slope).
-	speed = next_speed(speed, throttle, brake, delta, acceleration, maxf(top, absf(speed)), reverse_speed, braking, BikeTyres.ROLL_OUT if is_flat else drag)
+	var slows: float = BikeTyres.ROLL_OUT if is_flat else drag
+	if kind == Kind.BIKE and not is_flat and not is_soft and driver() != 0:
+		slows = VehicleRules.coast_drag(slows, rise)
+	speed = next_speed(speed, throttle, brake, delta, BikeDash.ACCELERATION if is_dashing else acceleration, maxf(top, absf(speed)), reverse_speed, braking, slows)
 	if kind == Kind.BIKE:
-		speed = VehicleRules.bike_on_slope(speed, rise, max_speed, delta)
-		top = maxf(top, max_speed)
+		speed = VehicleRules.bike_on_slope(speed, rise, full, delta)
+		top = maxf(top, full)
 	speed = cap_speed(speed, surface_speed_cap(kind, surface, top * (BikeBalance.PACE if one_handed else 1.0)), delta)
 	speed = cap_speed(speed, held, delta)
 	if _sputter > 0.0:
@@ -737,6 +750,17 @@ func _simulate(delta: float) -> void:
 	_react_to_hit(before)
 	_update_surface(delta)
 	_recover_from_the_void()
+
+
+## Every peer: the easy part of the evening is not over for this bike: the thorns have not been under it.
+func is_easy() -> bool:
+	return is_outing and kind == Kind.BIKE and tyres != null and tyres.state == BikeTyres.State.WHOLE
+
+
+## Every peer: something took hold of the handlebar for a moment: it wobbles under the rider's hands.
+func wobble() -> void:
+	if is_multiplayer_authority():
+		balance.shake()
 
 
 ## The sine of the slope under the wheels along the way the vehicle faces (+ when the ground rises ahead); 0 in the air.
@@ -846,8 +870,7 @@ func _held_top(steer: float, throttle: float, rider: Player, delta: float) -> fl
 
 ## True while somebody walks this bike.
 func is_pushed() -> bool:
-	var push: BikePush = get_node_or_null(BikePush.NODE_NAME) as BikePush
-	return push != null and push.pusher != 0
+	return _pusher() != 0
 
 
 ## Host only: this rider gets off and takes the bike by the handlebar, both where the bike was.
@@ -940,6 +963,11 @@ func _react_to_hit(speed_before: float) -> void:
 			_on_gate_hit(gate, absf(speed_before))
 			speed = gate.speed_after(speed_before)
 			return
+		if is_playing and kind == Kind.BIKE:
+			if absf(speed_before) >= PLAY_HIT and (-global_basis.z * signf(speed_before)).dot(hit.get_normal()) < -0.7:
+				balance.shake()
+				return
+			continue
 		if absf(speed_before) >= CRASH_SPEED and (-global_basis.z * signf(speed_before)).dot(hit.get_normal()) < -0.7:
 			speed = 0.0
 			crashes += 1
@@ -1083,10 +1111,19 @@ func _throw_off(push: Vector3, change: float) -> void:
 	var peer: int = driver()
 	if peer == 0:
 		return
+	if is_playing:
+		_shake.rpc_id(peer)
+		return
 	_free_seat(0, "MSG_CRASH")
 	var rider: Player = _player_of(peer)
 	if rider != null:
 		rider.knock.rpc_id(peer, push, RideBump.down_for(change, RideBump.THROW_CHANGE))
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _shake() -> void:
+	if _from_host():
+		wobble()
 
 
 func _throw_rider() -> void:
@@ -1270,6 +1307,13 @@ func _tilt_bike(delta: float) -> void:
 			if player.get_multiplayer_authority() == driver() and holds_torch(player):
 				lean = clampf(-limb.steer / SEEN_STEER, -1.0, 1.0)
 	_bike_look.rotation.z = lerpf(_bike_look.rotation.z, -lean * BIKE_TILT, clampf(delta * TILT_SMOOTHING, 0.0, 1.0))
+
+
+## Every peer: what turns with the handlebar; null for a car.
+func handlebar() -> Node3D:
+	if _handlebar == null and _bike_look is HeroBike:
+		_handlebar = _bike_look.find_child("Front", true, false) as Node3D
+	return _handlebar
 
 
 ## The rider's feet are at this phase of the crank: the bike's own pedals go with them.
@@ -1657,28 +1701,44 @@ func _make_corn_noise(delta: float) -> void:
 	NoiseSystem.report(global_position, VehicleRules.CORN_NOISE_RADIUS, NoiseSystem.Kind.ENGINE, driver())
 
 
-## Host only: the driver honks (car, 60 m) or rings the bell (bike, 25 m).
-func _sound_signal(peer: int) -> void:
-	if not multiplayer.is_server() or _signal_clock > 0.0 or is_wrecked or peer != driver():
+## The peer of whoever has their hands on it: they honk or ring. How the bell sounds only they know (BikeBell.voice_of).
+func ring(rider: Player) -> void:
+	var voice: BikeBell.Voice = BikeBell.voice_of(rider) if kind == Kind.BIKE else BikeBell.Voice.CALM
+	if multiplayer.is_server():
+		_sound_signal(multiplayer.get_unique_id(), voice)
+	else:
+		_request_signal.rpc_id(1, voice)
+
+
+## Host only: the driver honks (car, 60 m) or rings the bell (bike, BikeBell.NOISE), also while they walk it.
+func _sound_signal(peer: int, voice: BikeBell.Voice) -> void:
+	if not multiplayer.is_server() or _signal_clock > 0.0 or is_wrecked or peer not in [driver(), _pusher()] or peer == 0:
 		return
 	_signal_clock = SIGNAL_COOLDOWN
-	var radius: float = HORN_RADIUS if kind == Kind.CAR else BELL_RADIUS
+	var radius: float = HORN_RADIUS if kind == Kind.CAR else BikeBell.NOISE[voice]
 	NoiseSystem.report(global_position, radius, NoiseSystem.Kind.ENGINE, peer)
-	_play_signal.rpc()
+	_play_signal.rpc(voice)
+	if kind == Kind.BIKE:
+		BikeBell.tell(self, peer, voice)
+
+
+func _pusher() -> int:
+	var push: BikePush = get_node_or_null(BikePush.NODE_NAME) as BikePush
+	return push.pusher if push != null else 0
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_signal() -> void:
+func _request_signal(voice: int) -> void:
 	if multiplayer.is_server():
-		_sound_signal(multiplayer.get_remote_sender_id())
+		_sound_signal(multiplayer.get_remote_sender_id(), BikeBell.voice_from(voice))
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _play_signal() -> void:
+func _play_signal(voice: int) -> void:
 	if not _from_host():
 		return
 	if kind == Kind.BIKE:
-		AiSfx.play_at(self, "bike_bell", global_position, 0.0, 40.0)
+		BikeBell.play(self, BikeBell.voice_from(voice))
 	else:
 		Sfx.play_at(self, "hit_metal", global_position, 2.0, 0.6, 70.0)
 

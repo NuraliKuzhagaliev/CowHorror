@@ -8,7 +8,12 @@ S1_KIR,Kira — the only one here who actually knows how to fix a bike.,"Кир�
 S1_PUMP,"Yeah, because none of you even know how to use a tire pump.","Ага, потому что никто из вас даже насосом пользоваться не умеет."
 S1_ALI,And Alina — our official lookout.,И Алина — наш официальный смотрящий.
 S1_LOST,Someone has to make sure you guys don't get us lost.,"Кто-то же должен следить, чтобы вы нас не завели непонятно куда."
-S1_PLAN,And here's the plan for tonight. Past the old bridge there's an abandoned village — rumors say something weird happened there years ago and everyone just vanished. Nobody ever goes out there anymore. Tonight we're riding out to see what's actually left.,"А вот наш план на сегодня. За старым мостом есть заброшенная деревня — ходят слухи, что много лет назад там случилось что-то странное, и все просто исчезли. Туда уже никто не суётся. Сегодня мы едем проверить, что там на самом деле."
+S1_PLAN_1,"Okay, the plan. There's an empty village past the bridge.","Короче, план. За мостом пустая деревня."
+S1_PLAN_2,Doors open. Tables set. And nobody.,Двери открыты. Столы накрыты. И никого.
+S1_PLAN_3,We ride out and see what's left.,"Едем глянуть, что там осталось."
+S1_HALF,Here. Half's yours.,На. Половина твоя.
+S1_BELL,Two rings means: I'm here. Go on.,"Два раза дзинь, значит: я здесь. Ну?"
+S1_RANG,There. Now we can't lose each other.,Во. Теперь не потеряемся.
 S1_HOP_G,"Alright, hop on! Before it gets completely dark.","Ладно, залезайте! Пока совсем не стемнело."
 S1_HOP_S,"Alright, hop on, dude! Before it gets completely dark.","Ладно, залезай! Пока совсем не стемнело."
 S1_CREW,"Alright — August 18th, 2006. Meet the crew.","Так — 18 августа 2006-го. Знакомьтесь, команда."
@@ -19,7 +24,7 @@ S1_MEET_S_KIR,"Alright — August 18th, 2006. Just me and Kira tonight — the g
 S1_MEET_S_ALI,"Alright — August 18th, 2006. Just me and Alina tonight — the girl who still doesn't believe a word I say.","Так — 18 августа 2006-го. Сегодня только я и Алина — та самая, которая ни одному моему слову не верит."
 S1_WRONG_WAY,"Wrong way, city's behind us.","Не туда, город позади."
 S2_WHERE,"Okay, seriously, Arman — where'd you even hear about that village? Half the places out here are empty.","Ладно, серьёзно, Арман — ты откуда вообще про эту деревню взял? Тут половина деревень пустые."
-S2_COUSIN,"Not like this one. My older cousin drove past it two summers ago. Said the doors were wide open, tables still set — like everyone left in the middle of the night. And nobody in town likes talking about why.","Не так, как эта. У меня старший двоюродный брат два лета назад там проезжал. Говорит, двери нараспашку, столы накрыты — будто все посреди ночи сорвались и ушли. А в городе никто не хочет говорить почему."
+S2_COUSIN,Not like this one. My cousin drove past it. Nobody in town talks about it.,Не как эта. Брат там проезжал. В городе про неё молчат.
 S2_GAME,"Yeah, your cousin also swore he beat San Andreas in one night without cheats.","Ага, твой брат ещё клялся, что San Andreas за одну ночь без читов прошёл."
 S2_EYES,"Arman, eyes forward! You're gonna hit a lamppost — and your camera's about to bounce off the back of your bike!","Арман, вперёд смотри! Ты щас в столб влетишь — ещё и камера у тебя сзади велика отвалится!"
 S2_EYES_ALONE,"Yeah, sure. Eyes forward, man — you're gonna hit a lamppost and smash your camera.","Ну да, конечно. Вперёд смотри — щас в столб влетишь и камеру разобьёшь."
@@ -33,8 +38,6 @@ S2_WORTH,Told you it'd be worth it! Just promise you won't chicken out when we g
 S2_HOW_FAR,I won't. Just tell me how far past the city we're even going.,"Не сольюсь. Ты лучше скажи, далеко нам ещё за город ехать?"
 S2_CUT,"Not far at all! Once we pass the highway turnoff, it's like ten minutes to the—","Вообще недалеко! Как свернём с трассы, там минут десять до—"
 S2_FAR_ASK,"Hey, Arman, how far past the city are we even going?","Слушай, Арман, мы вообще далеко за город едем?"
-S2_BEHIND,"Hey, come on, don't fall behind!","Эй, давайте, не отставайте!"
-S2_BEHIND_S,"Hey, come on, don't fall behind!","Эй, давай, не отставай!"
 S3_BRIDGE,Hold on. Is that the bridge? Half of it's wrecked.,Стоп. Это тот мост? Он же наполовину развален.
 S3_CARRY,Looks like we're carrying the bikes across. Hey — there's a gas station just ahead.,"Похоже, придётся перетаскивать велики пешком. Эй — вон впереди заправка."
 S3_TIRE,"Good, actually — my back tire's feeling soft. Let's grab some duct tape just in case, and maybe something to drink.","И отлично, кстати — у меня заднее колесо уже мягкое. Возьмём скотч на всякий случай, ну и попить чего-нибудь."
@@ -86,17 +89,12 @@ S6_OKAY_S,Arman?! You okay?!,Арман?! Ты цел?!
 S6_GONE_G,Guys... the whole section behind us is gone. There's just a drop now. And my phone's got no signal.,Ребят... пролёта за нами больше нет. Там просто пустота. И на телефоне связи нет.
 S6_GONE_S,Shit... the whole section behind us is gone. Just a drop now. And my phone's got no signal.,Блин... пролёта за нами больше нет. Просто пустота. И на телефоне связи нет.
 S6_FILM,"Damn, I didn't get the collapse! Hold on — let me at least film the gap... nobody's gonna believe this.","Блин, я само падение не снял! Погодите — хоть этот провал запишу... никто ж не поверит."
-S6_GOT_IT,"Alright, got it. Come on, let's walk down to the road.","Всё, снял. Пойдём, спустимся к дороге."
+S6_GOT_IT,"Alright, got it. Come on, let's go.","Всё, снял. Поехали."
 S6_FILM_S,"Damn, I didn't get the collapse! Hold on — let me at least film the gap... nobody's gonna believe this.","Блин, я само падение не снял! Погоди — хоть этот провал запишу... никто ж не поверит."
-S7_SIGN,"Hey, look — the sign! Village, to the left. That's the one. We're on the right road!","Эй, смотрите — табличка! Деревня, налево. Это та самая. Мы правильно идём!"
-S7_FORWARD,Not like we have a choice anymore. Bridge is gone — we can only go forward.,Как будто у нас теперь есть выбор. Моста нет — только вперёд.
-S7_OTHER_ROAD,"Well, there's probably another road back to town past the village anyway.","Ну, за деревней наверняка есть другая дорога обратно в город."
-S7_LOOP_G,"Yeah, we'll loop around. Hop on — keep the river on our left.","Ага, в объезд вернёмся. Залезайте — держимся вдоль реки слева."
-S7_LOOP_S,We'll loop back around past the village. Hop on — keep the river on our left.,За деревней в объезд вернёмся. Залезай — держимся вдоль реки слева.
-S7_SIGN_S,"Hey, look — the sign! Village, to the left. That's the one. We're on the right road!","Эй, смотри — табличка! Деревня, налево. Это та самая. Мы правильно идём!"
+S7_SIGN,"Look, the sign! Village, to the left.","Смотрите, табличка! Деревня, налево."
+S7_FORWARD,Bridge is gone. Only forward.,"Моста нет, только вперёд."
+S7_SIGN_S,"Look, the sign! Village, to the left.","Смотри, табличка! Деревня, налево."
 S8_COW,Wait... did you hear that? A cow?,Погоди... слышали? Корова?
-S8_FLYER,Out here in the dark? Wait... remember that missing cow flyer on the gas station door?,"Тут, в темноте? Стоп... помните объявление про пропавшую корову на двери заправки?"
-S8_JUST_COW,"Relax, it's just a cow. What's it gonna do, chase us?","Да расслабься, это просто корова. Что она нам сделает, погонится за нами?"
 S8_HERD_G,We're literally in the middle of the steppe — there's farms everywhere. Probably just a stray herd.,Мы буквально посреди степи — вокруг куча ферм. Наверняка просто стадо отбилось.
 S8_HERD_S,"Relax, we're literally in the steppe — there's farms everywhere. Probably just a stray herd.","Да успокойся, мы буквально в степи — вокруг куча ферм. Наверняка просто стадо отбилось."
 S8_QUIET_G,Hey... have you noticed we haven't heard a single car since the bridge? Not even insects.,"Эй... вы заметили, что после моста ни одной машины? Даже сверчков не слышно."
@@ -163,3 +161,13 @@ NOTICE_SEEN,LAST SEEN NEAR THE,В ПОСЛЕДНИЙ РАЗ ВИДЕЛИ
 NOTICE_ROAD,OLD STEPPE ROAD,У СТАРОЙ СТЕПНОЙ ДОРОГИ
 NOTICE_KEEP_OFF,DO NOT APPROACH,НЕ ПРИБЛИЖАТЬСЯ
 NOTICE_CALL,CALL DISTRICT OFFICE,ЗВОНИТЬ В РАЙКОНТОРУ
+MUG_RULE,Whoever has the mug is it.,"У кого Кружка, тот и водит."
+MUG_GIVE,Don't want it? Hang it on somebody else!,"Не хочешь водить, повесь на другого!"
+MUG_TRICK,"Hey, your tire's flat!",У тебя колесо спустило!
+MUG_GOTCHA,Gotcha!,Купился!
+MUG_GIVES_IN,"Okay, okay. I give up. Hang it.","Всё, всё. Сдаюсь. Вешай."
+MUG_CARRY,I'll carry it.,Давай понесу.
+MUG_QUIET,Now quiet. I'm listening.,А теперь тихо. Я слушаю.
+MUG_HEARD,Heard you!,Слышу!
+MUG_HERE,Fine. We're here.,"Ладно, доехали."
+MUG_ALWAYS,HA! Always listen!,ХА! Слушай всегда!

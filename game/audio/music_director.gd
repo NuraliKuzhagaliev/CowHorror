@@ -1,6 +1,6 @@
 class_name MusicDirector
 extends Node
-## The score: a low drone that never stops, a chase layer that fades in as the cow closes in
+## The score: a low drone that never stops (but for an evening that has none: a level with `is_without_drone`), a chase layer that fades in as the cow closes in
 ## or hunts the local player, and the barn's ambience. Every peer works out its own tension
 ## from the cow's replicated state, so clients hear it too.
 
@@ -22,6 +22,9 @@ const QUIET_LEVEL: float = 0.25
 ## One in this group has no music at all, and it is gone at once.
 const SILENCE: StringName = &"scene_without_music"
 const SILENCE_PER_SECOND: float = 2.5
+## The drone comes with the night, slowly, and is gone sooner than it came (a share a second).
+const DRONE_COMES: float = 0.12
+const DRONE_GOES: float = 0.8
 
 var tension: float = 0.0
 
@@ -33,6 +36,8 @@ var _smooth: float = 0.0
 var _hall: float = 0.0
 ## 1 the score as it is, QUIET_LEVEL in a quiet scene.
 var _score: float = 1.0
+## 1 the drone as it is, 0 where the level wants none.
+var _dark: float = 1.0
 
 
 ## 0 calm, 1 being hunted. `chasing` is the cow's hunting states; `distance` is metres to her (or INF).
@@ -61,6 +66,8 @@ func _process(delta: float) -> void:
 	_smooth = move_toward(_smooth, _measure(), FADE_PER_SECOND * delta)
 	tension = _smooth
 	_hall = move_toward(_hall, 1.0 if in_hall() else 0.0, FADE_PER_SECOND * 2.0 * delta)
+	var is_dark: bool = has_drone()
+	_dark = move_toward(_dark, 1.0 if is_dark else 0.0, (DRONE_COMES if is_dark else DRONE_GOES) * delta)
 	if get_tree().get_first_node_in_group(SILENCE) != null:
 		_score = move_toward(_score, 0.0, SILENCE_PER_SECOND * delta)
 	else:
@@ -72,6 +79,12 @@ func _process(delta: float) -> void:
 func in_hall() -> bool:
 	var level: Node = get_node_or_null(^"../Screen/SubViewport/Level")
 	return level != null and level.get(&"ambience_hall") == true
+
+
+## False while the level says that nothing is wrong yet (the sunset by the river: only the river, the tyres, the chain).
+func has_drone() -> bool:
+	var level: Node = get_node_or_null(^"../Screen/SubViewport/Level")
+	return level == null or not level.has_method(&"is_without_drone") or not bool(level.call(&"is_without_drone"))
 
 
 func _measure() -> float:
@@ -98,7 +111,7 @@ func _local_player() -> Player:
 
 func _apply(value: float) -> void:
 	var levels: Dictionary[StringName, float] = layer_levels(value)
-	_drone.volume_db = _to_db(levels[&"drone"] * 0.5 * _score)
+	_drone.volume_db = _to_db(levels[&"drone"] * 0.5 * _score * _dark)
 	_chase.volume_db = _to_db(levels[&"chase"] * 0.7 * _score)
 	_ambience.volume_db = _to_db(levels[&"ambience"] * 0.6 * _hall)
 

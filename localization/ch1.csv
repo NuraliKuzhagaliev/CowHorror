@@ -84,3 +84,9 @@ C1_BARK_WELL_KIR,...It's very deep.,...Там очень глубоко.
 DOG_PROMPT_PET,Pet the dog,Погладить собаку
 DOG_PROMPT_FEED,Feed the dog,Покормить собаку
 DOG_MSG_NEED_FOOD,"It is asleep. Maybe food would wake it: the shop sells dog food.","Спит. Может, проснётся от еды: в магазине есть корм для собак."
+C1_HINT_BELL,[%s] Ring the bell,[%s] Дзинькнуть
+C1_HINT_FENCE,Hold [%s]: move the fence,Держите [%s]: сдвинуть сетку
+PROMPT_MOVE_FENCE,Move the fence,Сдвинуть сетку
+C1_HINT_DASH,Hold [%s]: stand on the pedals,Держите [%s]: рвануть
+C1_HINT_HANG,[%s] beside a rider: hang the mug,[%s] рядом с кем-то: повесить Кружку
+C1_HINT_SOFT,Hold [%s]: pedal softly,Держите [%s]: ехать тихо

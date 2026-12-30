@@ -53,6 +53,12 @@ func put_in(beats: Array) -> void:
 	_skip_the_absent()
 
 
+## Somebody bursts in: what is being said stops in the middle of a word; after them the talk goes on with its next line.
+func burst_in(beats: Array, at: Vector3) -> void:
+	_narrator.cut_speech()
+	play(beats + _beats, at)
+
+
 ## Who this player is in a table of beats.
 static func tag_of(player: Player) -> String:
 	return TAGS[player.character]
@@ -60,6 +66,11 @@ static func tag_of(player: Player) -> String:
 
 func is_over() -> bool:
 	return _beats.is_empty() and _wait <= 0.0
+
+
+## The line that is being said is the last one.
+func leave_off() -> void:
+	_beats.clear()
 
 
 ## Nothing more is said; what is on the screen is stopped by StoryNarrator.cut_speech().

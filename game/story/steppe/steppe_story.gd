@@ -124,6 +124,8 @@ const HERD_YAWS: Array[float] = [0.4, 2.1, -1.3, 3.0, -0.2, 1.1]
 var phase: Phase = Phase.SEAT
 var phase_time: float = 0.0
 var friend: RoadFriend
+## Two rings: "I'm here", until the thorns.
+var bell: ArmanBell
 var narrator: StoryNarrator
 ## Host: what is being said now.
 var talk: Conversation
@@ -224,6 +226,7 @@ static func create(level: Node3D) -> SteppeStory:
 	story.friend.position = start
 	story.friend.rotation.y = -PI / 2.0
 	level.add_child(story.friend)
+	story.bell = ArmanBell.create(level, story.friend)
 	story.cow = N1Zorka.new()
 	story.cow.name = "Cow"
 	story.cow.visible = false
@@ -286,6 +289,7 @@ func _ready() -> void:
 	field.caught.connect(_on_chase_caught)
 	field.said.connect(_on_field_line)
 	_retry_at = _marks["marker_group_wait"]
+	PhaseMeter.add_to(_level)
 
 
 func _build_loss() -> void:
@@ -460,6 +464,7 @@ func _enter(next: Phase) -> void:
 	PhaseLog.note("steppe", str(Phase.find_key(next)), get_tree())
 	phase = next
 	phase_time = 0.0
+	bell.answers = next in [Phase.SEAT, Phase.RIDE]
 	_lead.reset()
 	if OBJECTIVES.has(next):
 		_objective(OBJECTIVES[next])

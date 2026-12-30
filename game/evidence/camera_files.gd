@@ -18,6 +18,9 @@ const MOST_PLAYERS: int = 4
 const FRAMES_PER_SECOND: float = 3.0
 ## Key of what he wrote under a file: this + its id (localization/tape.csv).
 const NOTE_KEY: String = "CAM_NOTE_"
+## What he wrote under the photo of the whole team is another line when only one of them came: the note's key + this.
+const TEAM_PHOTO: String = "IMG_0028"
+const FOR_ONE: String = "_ONE"
 
 
 class Entry:
@@ -32,6 +35,8 @@ class Entry:
 	## The artist's clip: how many frames, how many a second.
 	var sheet_frames: int = 0
 	var sheet_rate: float = 1.0
+	## Only one player is there.
+	var is_for_one: bool = false
 
 	## Whether nothing of it can be shown as it was.
 	func is_damaged() -> bool:
@@ -67,7 +72,7 @@ class Entry:
 		return frames() / rate() if is_video else 0.0
 
 	func note_key() -> String:
-		return NOTE_KEY + id
+		return NOTE_KEY + id + (FOR_ONE if is_for_one and id == TEAM_PHOTO else "")
 
 
 class Folder:
@@ -128,6 +133,7 @@ static func _read(row: Dictionary, players: int) -> Entry:
 	file.is_video = str(row.get("type")) == "video"
 	file.record_key = StringName(str(row.get("record_key", "")))
 	file.image = str(row.get("image", "")).replace("{players}", str(clampi(players, 1, MOST_PLAYERS)))
+	file.is_for_one = players <= 1
 	file.date = str(row.get("date", ""))
 	file.time = str(row.get("time", ""))
 	file.is_broken = not bool(row.get("ok", false))

@@ -17,6 +17,8 @@ const TURN: float = PI / 2.0
 const OFFSET: Vector3 = Vector3(40.5, -0.54, 404.0)
 ## Where the players start: under the bridge, at the left edge of the 3 m bike path (they line up to the right).
 const SPAWN: Vector3 = Vector3(-23.0, 0.1, 423.0)
+## Past this line of the bike path (world z) the picture is cut to the night.
+const CUT_Z: float = 90.0
 ## The middle of the red bike path, from 9 m ahead of the spawn to the steppe road (world coordinates, measured on the
 ## mesh `env_seg01_bikepath` of map set v15; the grey walkway with the benches runs to the right of it).
 const ROUTE: PackedVector3Array = [

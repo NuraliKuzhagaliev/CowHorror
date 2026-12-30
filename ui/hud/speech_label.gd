@@ -32,8 +32,9 @@ static func make_aside() -> SpeechLabel:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.anchor_left = 0.25
 	label.anchor_right = 0.75
-	label.anchor_top = 0.7
-	label.anchor_bottom = 0.76
+	# Above the notices (a key told while somebody talks on a bench).
+	label.anchor_top = 0.65
+	label.anchor_bottom = 0.71
 	return label
 
 

@@ -194,7 +194,8 @@ func test_he_drags_the_fence_aside_and_they_go_over() -> void:
 	_player.global_position = RiversideKit.to_world(Vector3(1510.0, 9.8, -60.0))
 	_story._go(RiversideStory.ROUTE_BACK.slice(4), 0.0, RiversideStory.Phase.TO_BRIDGE)
 	assert_false(_level.gate.is_open)
-	await wait_until(func() -> bool: return _level.gate.is_open, 12.0)
+	# Nobody touches it: after a while he does it himself.
+	await wait_until(func() -> bool: return _level.gate.is_open, BridgeGate.IDLE_LIMIT + 6.0)
 	assert_true(_level.gate.is_open)
 	assert_has(_story.narrator.heard, "FR_GATE")
 	assert_false(friend.is_riding, "he got off for it")

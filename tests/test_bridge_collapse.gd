@@ -316,7 +316,13 @@ func test_g_a_bike_left_behind_comes_along() -> void:
 	bridge._over_for = BridgeCollapse.BIKE_SECONDS - 0.2
 	await wait_seconds(1.6)
 	assert_true(bridge.is_way_back_gone())
-	assert_gt(RiversideKit.to_model((_level.get_node(^"Bike0") as Vehicle).global_position).z, 40.0, "one bike for one rider")
+	var bike: Vehicle = _level.get_node(^"Bike0") as Vehicle
+	assert_between(RiversideKit.to_model(bike.global_position).z, 14.0, 20.0, "one bike for one rider, at the head of the hill")
+	await wait_physics_frames(60)
+	var stands: Vector3 = RiversideKit.to_model(bike.global_position)
+	assert_between(stands.y, 5.0, 6.6, "on the road, %s" % stands)
+	assert_between(stands.z, 14.0, 20.0, "and it does not roll off by itself")
+	assert_gt(-bike.global_basis.z.dot(RiversideKit.to_world(Vector3(1494.0, 3.6, 49.5)) - bike.global_position), 25.0, "it looks downhill")
 
 
 ## The dead are not waited for on the near side. They get up at the first checkpoint of the steppe, where a bike of that

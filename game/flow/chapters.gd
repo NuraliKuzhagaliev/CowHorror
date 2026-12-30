@@ -19,12 +19,13 @@ const LEGACY_EVIDENCE: Array[StringName] = [&"E1", &"E2", &"E3", &"E4", &"E5", &
 
 ## `level` is the index in Main.LEVELS. `kit` lists what the team starts with, one entry per item:
 ## [item file, count, condition flag (optional)]. A count is an int or "flag:<name>" (read from the story flags); a
-## condition names a bool flag that must be true. See `kit_for`. Two flashlights where nobody passed a shop: they burn
+## condition names a bool flag that must be true. See `kit_for`. `card_later`: the level itself shows the title when it is time
+## for it (`ChapterDirector.show_title`), not as the chapter begins. Two flashlights where nobody passed a shop: they burn
 ## for minutes only (Flashlight).
 const TABLE: Array[Dictionary] = [
 	{
 		"id": 1, "level": 12, "title": "N1_TITLE", "subtitle": "N1_SUB", "objective": "N1_OBJ_RIDE",
-		"checkpoint": "cp1_0", "kit": [], "permadeath": false,
+		"checkpoint": "cp1_0", "kit": [], "permadeath": false, "card_later": true,
 	},
 	{
 		"id": 2, "level": 14, "title": "N2_TITLE", "subtitle": "N2_SUB", "objective": "N2_OBJ_HELP",

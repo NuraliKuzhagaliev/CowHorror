@@ -88,6 +88,10 @@ const STRAGGLER_LIMIT: float = 30.0
 ## A bike past this line of the deck is not on what goes down (its own Z).
 const BIKE_OVER_AT: float = 43.5
 const HILL_FOOT: Vector3 = Vector3(1494.0, 3.6, 49.5)
+## A bike left behind stands here afterwards, at the side of the road behind their backs while they look at the bridge: down
+## the hill it is ridden, not walked. The others uphill of it, so far apart (metres).
+const HILL_TOP: Vector3 = Vector3(1499.3, 6.1, 17.0)
+const BIKES_APART: float = 1.3
 const CRUMBS_AT_WARN: int = 2
 const CRUMB_STAGGER: float = 0.12
 const CRUMB_SECONDS: float = 1.7
@@ -360,7 +364,9 @@ func _watch_the_run(team: Array[Player], delta: float) -> void:
 			left.push_front(left.pop_at(index))
 	missing = maxi(missing, left.filter(func(bike: Vehicle) -> bool: return is_over(bike.global_position, 0.0)).size())
 	for number: int in missing:
-		left[number].return_to(RiversideKit.to_world(HILL_FOOT) + Vector3(-1.2 * number, 0.4, 0.0))
+		var down: Vector3 = RiversideKit.to_world(RiversideStory.ROUTE_OVER[10]) - RiversideKit.to_world(RiversideStory.ROUTE_OVER[9])
+		left[number].rotation = Vector3(0.0, PathWalker.yaw_of(down), 0.0)
+		left[number].return_to(RiversideKit.to_world(HILL_TOP - Vector3(0.0, 0.0, BIKES_APART * number)) + Vector3.UP * 0.4)
 	_enter(State.GONE, CREAK_SOUND, _sag.global_position, 5.0)
 
 

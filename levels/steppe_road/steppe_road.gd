@@ -142,4 +142,6 @@ func _build_bikes() -> void:
 		bike.position = (starts[index] if index < starts.size() else spawn_point) + Vector3(0.0, 0.2, 0.0)
 		bike.rotation.y = -PI / 2.0
 		bike.max_speed = SteppeStory.RIDE_SPEED * VehicleRules.FRIEND_LEAD
+		bike.is_outing = true
+		bike.can_dash = MugGame.MUG_GAME
 		add_child(bike)

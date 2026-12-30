@@ -64,6 +64,25 @@ const PASS_REACH: float = 5.0
 const PASS_SPEED: float = 1.4
 ## He only moves over where there is ground beside his line (not off the edge of a bridge), this near to its height (metres).
 const PASS_GROUND: float = 1.2
+## Riding beside somebody he keeps this far from them, and no further than this from the middle of his way (metres): the
+## path by the river is three metres wide, further out his wheels are in the grass. He looks for room there so often
+## (ticks), and weaves a little all the while: so far (metres), so quickly (radians a second).
+const BESIDE: float = 1.0
+const BESIDE_MOST: float = 1.0
+const NARROW: float = 0.3
+const BESIDE_EVERY: int = 6
+const SWAY: float = 0.08
+const SWAY_RATE: float = 1.7
+## In the saddle his head turns so far to a sound (radians): over his shoulder.
+const HEED_MOST: float = 1.45
+## His bike leans into a move to the side by this much for each m/s of it (radians).
+const SIDE_LEAN: float = 0.09
+## Two rings of his bell: the second so long after the first (seconds). His bell is a little lower than theirs.
+const RING_APART: float = 0.32
+const RING_PITCH: float = 0.93
+const RING_REACH: float = 140.0
+## On foot he reaches the bell of his parked bike from this near (metres).
+const BELL_NEAR: float = 4.0
 
 var body: ArmanNpc
 ## What he does while his line is typed (`SpeakingBodies`), or null.
@@ -77,8 +96,9 @@ var is_taken: bool = false
 ## What he does while he stands (a clip of `ArmanNpc`).
 var idle_clip: StringName = &"idle"
 
-## Where his right hand goes (a door's handle), in the world; INF: nowhere.
+## Where his right hand goes (a door's handle), in the world; INF: nowhere. Or his left one, when the right holds something.
 var reach: Vector3 = Vector3.INF
+var reach_side: int = PoseTargets.RIGHT
 ## He films with the camcorder in his hand (every peer turns it the same way from what it sees).
 var films: bool = false
 ## Whom he has to film (a peer), FILMS_THE_WAY, or 0: whoever is nearest.
@@ -96,6 +116,18 @@ var _skeleton: Skeleton3D
 ## The seconds of the step along the path that is being made; 0: he is being placed.
 var _step: float = 0.0
 var _aside: float = 0.0
+## Host: a game steers him (MugGame): so far to the right of his line, and this quickly there (m/s). NAN: he steers himself.
+var steers_to: float = NAN
+var steer_speed: float = PASS_SPEED
+## In the saddle he turns his head to a sound there (the world); INF: he looks where he rides.
+var heeds: Vector3 = Vector3.INF
+## Host: whom he rides beside; null: he keeps to the middle of his way. Then where he wants to be there, as looked for last.
+var companion: Player
+var _beside: float = 0.0
+var _beside_ticks: int = 0
+## Host: there is no room beside his companion now: he drops behind their shoulder.
+var has_no_room: bool = false
+var _sway_clock: float = 0.0
 
 var _bike: HeroBike
 var _solid: CollisionShape3D
@@ -196,7 +228,8 @@ func _place_on_path() -> void:
 	if not is_inside_tree():
 		return
 	var is_step: bool = _step > 0.0
-	_aside = move_toward(_aside, _side_to_pass() if is_riding else 0.0, PASS_SPEED * _step) if is_step else 0.0
+	var before: float = _aside
+	_aside = move_toward(_aside, _side_now(), (PASS_SPEED if is_nan(steers_to) else steer_speed) * _step) if is_step else 0.0
 	var ahead: Vector3 = PathWalker.heading_at(path, distance)
 	position += ahead.cross(Vector3.UP) * _aside
 	var on_path: float = position.y
@@ -212,9 +245,14 @@ func _place_on_path() -> void:
 	var pitch: float = _slope(ahead) if is_riding else 0.0
 	if is_step:
 		rotation.x = lerpf(turned.x, pitch, 1.0 - exp(-10.0 * _step))
-		rotation.y = rotate_toward(turned.y, rotation.y, TURN_RATE * _step)
+		# He steers to where he goes, and leans into it.
+		var sideways: float = (_aside - before) / _step
+		var yaw: float = rotation.y - (atan2(sideways, maxf(speed, 1.0)) if is_riding else 0.0)
+		rotation.y = rotate_toward(turned.y, yaw, TURN_RATE * _step)
+		rotation.z = lerpf(turned.z, sideways * SIDE_LEAN if is_riding else 0.0, 1.0 - exp(-6.0 * _step))
 	else:
 		rotation.x = pitch
+		rotation.z = 0.0
 
 
 ## How his bike stands on the slope under its wheels (radians, + nose up).
@@ -222,6 +260,82 @@ func _slope(ahead: Vector3) -> float:
 	var front: float = floor_height(get_world_3d(), position + ahead * WHEEL_HALF, 0.4, 0.4)
 	var back: float = floor_height(get_world_3d(), position - ahead * WHEEL_HALF, 0.4, 0.4)
 	return 0.0 if is_nan(front) or is_nan(back) else atan2(front - back, WHEEL_HALF * 2.0)
+
+
+## Host: how far to his right of his line he rides now: round somebody who is on it, or beside his companion.
+func _side_now() -> float:
+	if not is_riding:
+		return 0.0
+	if not is_nan(steers_to):
+		return steers_to if _has_ground_aside(steers_to) else 0.0
+	if not is_instance_valid(companion) or companion.is_dead:
+		companion = null
+		has_no_room = false
+		return _side_to_pass()
+	_sway_clock += _step
+	_beside_ticks -= 1
+	if _beside_ticks <= 0:
+		_beside_ticks = BESIDE_EVERY
+		_beside = _side_beside()
+	return _beside + sin(_sway_clock * SWAY_RATE) * SWAY * clampf(speed / 3.0, 0.0, 1.0)
+
+
+## Beside his companion on the side he is on already, on the other one where there is no room. Somebody else on the way there
+## is ridden round first.
+func _side_beside() -> float:
+	var right: Vector3 = PathWalker.heading_at(path, distance).cross(Vector3.UP)
+	var theirs: float = (companion.global_position - PathWalker.point_at(path, distance)).dot(right)
+	var side: float = beside_of(theirs, _aside)
+	for player: Player in Graybox.players(get_tree()):
+		var off: Vector3 = player.global_position - global_position
+		if player != companion and Vector2(off.x, off.z).length() < PASS_SIDE * 1.5:
+			return _side_to_pass()
+	has_no_room = _is_walled(right * (side - _aside)) or not _has_ground_aside(side)
+	return _side_to_pass() if has_no_room else side
+
+
+## Where he rides beside somebody who is `theirs` metres to the right of his line while he is `his`: on the side he is on, as
+## long as there is room for him there. A little less room (NARROW) does not send him across their line and back.
+static func beside_of(theirs: float, his: float, apart: float = BESIDE) -> float:
+	var side: float = signf(his - theirs) if absf(his - theirs) > 0.2 else (-1.0 if theirs > 0.0 else 1.0)
+	if absf(theirs + side * apart) > BESIDE_MOST + NARROW and absf(theirs - side * apart) < absf(theirs + side * apart):
+		side = -side
+	return clampf(theirs + side * apart, -BESIDE_MOST, BESIDE_MOST)
+
+
+## How far to the right of his line he is (metres).
+func aside() -> float:
+	return _aside
+
+
+## Every peer: how fast he is seen to go (m/s).
+func pace() -> float:
+	return _pace
+
+
+## Every peer: the bike of his that is there now, ridden, walked or parked; null with none.
+func shown_bike() -> HeroBike:
+	if is_riding:
+		return _bike
+	return _walked if is_walking_bike else get_parent().get_node_or_null(PARKED_NODE) as HeroBike
+
+
+## Host: in the saddle he turns his head to a sound there (INF: back to the road).
+func heed(point: Vector3) -> void:
+	if point != heeds:
+		_apply_heed.rpc(point)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_heed(point: Vector3) -> void:
+	heeds = point
+
+
+## Host: he has yet to get across the line of his companion: a little ahead of them there is room for it.
+func is_crossing_over() -> bool:
+	if not is_instance_valid(companion):
+		return false
+	return absf(_beside - _aside) > BESIDE
 
 
 ## Host: how far to his right he rides now so as not to go through a player who is on his line.
@@ -297,6 +411,8 @@ func _process(delta: float) -> void:
 		InteractionDriver.hold_handlebar(_pose.rig, _skeleton, _bike, 0, 1.0, targets)
 		targets.lean_pitch = RIDE_LEAN
 		targets.shoulder_shift = [InteractionDriver.REACH_SHOULDER, InteractionDriver.REACH_SHOULDER]
+		# One hand may point at something meanwhile.
+		_pose_reach(delta, targets)
 		_pose.targets = targets
 		return
 	_pose_reach(delta, targets)
@@ -346,16 +462,31 @@ func _round_to_nearest() -> float:
 	return clampf(round_, -NECK, NECK) if absf(round_) < PI * 0.75 else 0.0
 
 
-## His right hand on its way to `reach`, there, or on its way back.
+## His hand on its way to `reach`, there, or on its way back.
 func _pose_reach(delta: float, targets: PoseTargets) -> void:
 	if reach.is_finite():
 		_reach_last = reach
 	_reach_weight = move_toward(_reach_weight, 1.0 if reach.is_finite() else 0.0, delta / ARM_SECONDS)
 	if _reach_weight <= 0.0:
 		return
-	targets.arm_weight[PoseTargets.RIGHT] = smoothstep(0.0, 1.0, _reach_weight)
-	targets.arm_target[PoseTargets.RIGHT] = _pose.rig.world_to_canon(_skeleton) * _reach_last
-	targets.arm_in_spine[PoseTargets.RIGHT] = false
+	targets.hand_weight[reach_side] = 0.0
+	targets.arm_weight[reach_side] = smoothstep(0.0, 1.0, _reach_weight)
+	targets.arm_target[reach_side] = _pose.rig.world_to_canon(_skeleton) * _reach_last
+	targets.arm_in_spine[reach_side] = false
+	if reach_side == PoseTargets.LEFT and not is_riding:
+		# What he holds out lies on the open palm, the fingers towards whoever is to take it.
+		targets.hand_weight[reach_side] = 1.0
+		targets.hand_normal[reach_side] = Vector3.UP
+		targets.hand_thumb[reach_side] = Vector3.LEFT
+		targets.hand_shape[reach_side] = HandRig.cupped()
+
+
+## Every peer: where the palm of his left hand is, as it was drawn last (the bones themselves are back in the animation's
+## pose between two frames); INF before he is built.
+func left_palm() -> Vector3:
+	if _skeleton == null:
+		return Vector3.INF
+	return RigMeasure.shown(_skeleton) * _pose.rig.to_skeleton(_pose.hand_position[RigMeasure.LEFT])
 
 
 ## Every peer, for the players as it sees them: the body swings out round anyone in the way, so it is never
@@ -503,7 +634,10 @@ func _aim_camera(delta: float) -> void:
 		_turn_body(body_yaw if may_turn else 0.0, follow, most, may_turn)
 	_film_yaw += clampf((yaw - _film_yaw) * follow, -most, most)
 	_film_pitch += clampf((pitch - _film_pitch) * follow, -most, most)
-	_head_at = Vector2(_film_yaw, _film_pitch) if films and on_foot else _head_at.lerp(Vector2.ZERO, follow)
+	var heeded: float = 0.0
+	if is_riding and heeds.is_finite():
+		heeded = clampf(wrapf(PathWalker.yaw_of(heeds - global_position) - global_rotation.y, -PI, PI), -HEED_MOST, HEED_MOST)
+	_head_at = Vector2(_film_yaw, _film_pitch) if films and on_foot else _head_at.lerp(Vector2(heeded, 0.0), follow)
 	_head.twist = _head_at.x + _said.x
 	_head.pitch = _head_at.y + _said.y
 
@@ -559,15 +693,40 @@ static func film_target(eye: Vector3, team: Array[Player]) -> Vector3:
 	return best
 
 
-## Host: he stretches his right hand to a point (Vector3.INF lets it fall).
-func reach_for(point: Vector3) -> void:
-	if point != reach:
-		_apply_reach.rpc(point)
+## Whether he can ring: from the saddle, with his bike in his hands or standing by it.
+func has_bell() -> bool:
+	return is_riding or is_walking_bike or parked_at().distance_to(global_position) < BELL_NEAR
+
+
+## Host: "I'm here", two rings from where he is.
+func ring_bell() -> void:
+	_apply_bell.rpc()
 
 
 @rpc("authority", "call_local", "reliable")
-func _apply_reach(point: Vector3) -> void:
+func _apply_bell() -> void:
+	_blow()
+	get_tree().create_timer(RING_APART, false).timeout.connect(_blow)
+
+
+func _blow() -> void:
+	var at: Vector3 = (global_position if is_riding or is_walking_bike else parked_at()) + Vector3.UP
+	var speaker: AudioStreamPlayer3D = AiSfx.play_at(self, BikeBell.ONE_BLOW, at, 2.0, RING_REACH)
+	if speaker != null:
+		speaker.pitch_scale *= RING_PITCH
+
+
+## Host: he stretches his right hand (or the left one) to a point (Vector3.INF lets it fall).
+func reach_for(point: Vector3, with_left: bool = false) -> void:
+	if point != reach:
+		_apply_reach.rpc(point, with_left)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_reach(point: Vector3, with_left: bool) -> void:
 	reach = point
+	if point.is_finite():
+		reach_side = PoseTargets.LEFT if with_left else PoseTargets.RIGHT
 
 
 ## The lamp of the bike he rides.
@@ -704,7 +863,7 @@ func send_state(peer_id: int) -> void:
 	_teleport.rpc_id(peer_id, transform)
 	_apply_idle.rpc_id(peer_id, idle_clip)
 	if reach.is_finite():
-		_apply_reach.rpc_id(peer_id, reach)
+		_apply_reach.rpc_id(peer_id, reach, reach_side == PoseTargets.LEFT)
 	if films:
 		_apply_film.rpc_id(peer_id, true)
 		_apply_filmed.rpc_id(peer_id, filmed_peer)

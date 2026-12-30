@@ -26,6 +26,11 @@ const DOWNHILL_TOP: float = 1.35
 const FAST_DOWN: float = 0.12
 ## Speed above what the slope allows fades this fast when the rider can only coast (m/s²), less than a brake.
 const COAST_FADE: float = 1.5
+## Not pedalling, a bike begins to roll by itself on a slope of this sine and does so fully from the second on; there it
+## loses only so much (m/s per second) against the slope's pull.
+const COASTS_FROM: float = 0.015
+const COASTS_AT: float = 0.045
+const COAST_DRAG: float = 0.2
 
 # ---- M13: fuel -----------------------------------------------------------------------------------
 const BURN_ROAD_PER_KM: float = 0.18
@@ -159,6 +164,12 @@ static func bike_slope_top(top: float, rise: float) -> float:
 	if rise <= 0.0:
 		return top * lerpf(1.0, DOWNHILL_TOP, clampf(-rise / FAST_DOWN, 0.0, 1.0))
 	return clampf(CLIMB_POWER / (SLOPE_GRAVITY * rise), minf(CLIMB_FLOOR, top), top)
+
+
+## What slows a bike whose rider does not pedal: the usual on level ground and uphill, hardly anything going down, so that
+## a hill is rolled down with the feet still. The slope's top speed (`bike_slope_top`) holds as when pedalling.
+static func coast_drag(usual: float, rise: float) -> float:
+	return lerpf(usual, minf(COAST_DRAG, usual), smoothstep(COASTS_FROM, COASTS_AT, -rise))
 
 
 ## One tick of the slope on a moving bike: gravity along it (it carries speed up a short ramp and adds some going down),

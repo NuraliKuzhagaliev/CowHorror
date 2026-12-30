@@ -1,8 +1,9 @@
 class_name BridgeGate
 extends Node3D
 ## The builders' fence across the entrance of the broken bridge: chain-link panels from railing to railing. Nobody gets
-## past it before Arman has come back from the station and drags one panel aside (`work`). The host decides; every peer
-## moves the same panel, and whoever joins later is told how it stands.
+## past it before Arman has come back from the station; then the players heave one panel out of its feet (hold E, two are
+## faster), or he drags it aside himself when nobody has touched it for a while (`work`). The host decides; every peer moves
+## the same panel, and whoever joins later is told how it stands.
 
 const MODEL: PackedScene = preload("res://assets/riverside/models/env_fence_chainlink_2_5m.glb")
 const MODEL_LENGTH: float = 2.5
@@ -22,10 +23,21 @@ const STAND_OFF: float = 0.62
 const HAND_HEIGHT: float = 1.05
 const GRIP_SECONDS: float = 0.8
 const WALK: float = 1.4
+## The players heave at it for so long (alone), it comes so far up and along meanwhile (metres), and then slides away.
+const HEAVE_SECONDS: float = 3.0
+const HEAVE_UP: float = 0.16
+const HEAVE_ALONG: float = 0.14
+const LET_GO_SECONDS: float = 1.1
+const HEAVES: int = 3
+## Nobody has had a hand on it for so long: he does it (seconds).
+const IDLE_LIMIT: float = 8.0
+const PROMPT: String = "PROMPT_MOVE_FENCE"
 
 enum Step { WAITING, WALKING_UP, GRIPPING, DRAGGING, WALKING_BACK, DONE }
 
 var is_open: bool = false
+## The players' work on it.
+var point: RepairPoint
 
 var _panel: AnimatableBody3D
 var _shut_at: Vector3
@@ -34,6 +46,7 @@ var _step: Step = Step.WAITING
 var _clock: float = 0.0
 var _slide: Tween
 var _back_at: Vector3
+var _idle_for: float = 0.0
 
 
 static func create(level: Node) -> BridgeGate:
@@ -56,9 +69,62 @@ func _ready() -> void:
 			_panel = body
 			body.position -= _to_bridge() * GATE_OUT
 			_shut_at = body.position
+			_build_point()
 	multiplayer.peer_connected.connect(func(peer: int) -> void:
 		if multiplayer.is_server() and is_open:
-			_apply_open.rpc_id(peer, true))
+			_apply_open.rpc_id(peer, 0.0))
+
+
+## The whole panel can be taken hold of, by the edge that is nearer to the gap.
+func _build_point() -> void:
+	point = RepairPoint.new()
+	point.name = "Heave"
+	point.size = Vector3(_along.length(), HEIGHT, THICK * 4.0)
+	point.seconds = HEAVE_SECONDS
+	point.assisted = true
+	point.prompt_key = PROMPT
+	point.noise_radius = 8.0
+	point.transform = Transform3D(
+		Basis(_along.normalized(), Vector3.UP, _along.normalized().cross(Vector3.UP)), _along * 0.5 + Vector3.UP * HEIGHT * 0.5)
+	_panel.add_child(point)
+	point.collision_layer = 0
+	point.moves(_heave, JobMotion.rhythm("veh:bike_rattle_1", HEAVES, 0.05, 0.72, 2.0))
+	point.completed.connect(func(_player: Player) -> void:
+		if not is_open:
+			_step = Step.DONE
+			_apply_open.rpc(LET_GO_SECONDS))
+	multiplayer.peer_connected.connect(func(peer: int) -> void:
+		if multiplayer.is_server() and may_be_moved() and not is_open:
+			_apply_free.rpc_id(peer, true))
+
+
+## Every peer: how it hangs in their hands at a share of the work: up in heaves, a little along.
+func _heave(share: float) -> void:
+	if is_open:
+		return
+	var done: float = JobMotion.stroked(share, HEAVES)
+	_panel.position = _shut_at + Vector3.UP * HEAVE_UP * done + _along.normalized() * HEAVE_ALONG * done
+
+
+func may_be_moved() -> bool:
+	return point.collision_layer != 0
+
+
+## Host: from now on the players may move it (Arman is here), or not any more.
+func let_them(on: bool) -> void:
+	if multiplayer.is_server() and on != may_be_moved() and not (on and is_open):
+		_apply_free.rpc(on)
+
+
+@rpc("authority", "call_local", "reliable")
+func _apply_free(on: bool) -> void:
+	point.collision_layer = 1 << 2 if on else 0
+
+
+## Host, every tick while all of them stand before it: true when nobody has had a hand on it for IDLE_LIMIT.
+func is_left_alone(delta: float) -> bool:
+	_idle_for = 0.0 if not point.interactable().holders().is_empty() else _idle_for + delta
+	return _idle_for >= IDLE_LIMIT
 
 
 ## Flat, across the fence: from the road to the bridge.
@@ -87,12 +153,13 @@ static func build_panel(span: Vector3) -> AnimatableBody3D:
 	return body
 
 
-## Host, every tick from when he stands before it on his bike: he gets off, drags the panel aside and goes back to his
+## Host, every tick from when he has to do it himself, still on his bike: he gets off, drags the panel aside and goes back to his
 ## bike. True when the way is free and he is back.
 func work(friend: RoadFriend, delta: float) -> bool:
 	_clock += delta
 	match _step:
 		Step.WAITING:
+			let_them(false)
 			_back_at = friend.global_position
 			friend.dismount(friend.global_transform * Transform3D(Basis.IDENTITY, Vector3(BikePush.SIDE, 0.0, BikePush.ALONG)))
 			_walk(friend, [_back_at, _hand_stand(0.0)], WALK, Step.WALKING_UP)
@@ -102,7 +169,7 @@ func work(friend: RoadFriend, delta: float) -> bool:
 				_next(Step.GRIPPING)
 		Step.GRIPPING:
 			if _clock >= GRIP_SECONDS:
-				_apply_open.rpc(false)
+				_apply_open.rpc(SLIDE_SECONDS)
 				_walk(friend, [_hand_stand(0.0), _hand_stand(1.0)], _along.length() / SLIDE_SECONDS, Step.DRAGGING)
 		Step.DRAGGING:
 			# Ten times a second is enough for the hand to stay on it.
@@ -121,7 +188,7 @@ func work(friend: RoadFriend, delta: float) -> bool:
 func open_at_once() -> void:
 	if multiplayer.is_server() and _step != Step.DONE:
 		_step = Step.DONE
-		_apply_open.rpc(true)
+		_apply_open.rpc(0.0)
 
 
 func _next(step: Step) -> void:
@@ -143,17 +210,19 @@ func _handle(share: float) -> Vector3:
 	return _shut_at + _along * (share + 0.1) + Vector3.UP * HAND_HEIGHT
 
 
+## `seconds`: how long it slides (0: it stands aside at once).
 @rpc("authority", "call_local", "reliable")
-func _apply_open(at_once: bool) -> void:
+func _apply_open(seconds: float) -> void:
 	is_open = true
+	point.collision_layer = 0
 	var goal: Vector3 = _shut_at + _along
 	if _slide != null:
 		_slide.kill()
-	if at_once:
+	if seconds <= 0.0:
 		_panel.position = goal
 		_panel.reset_physics_interpolation()
 		return
 	VehSfx.play_at(self, "bike_rattle_1", _handle(0.0), 4.0, 0.7, 40.0)
 	_slide = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	_slide.tween_property(_panel, "position", goal, SLIDE_SECONDS)
+	_slide.tween_property(_panel, "position", goal, minf(seconds, SLIDE_SECONDS))
 	_slide.tween_callback(func() -> void: Sfx.play_at(self, "hit_metal", _handle(1.0), -4.0, 0.8, 40.0))

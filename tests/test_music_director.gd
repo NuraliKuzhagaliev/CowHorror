@@ -37,3 +37,13 @@ func test_a_quiet_scene_turns_the_score_down() -> void:
 	scene.remove_from_group(MusicDirector.QUIET)
 	await wait_seconds(1.2)
 	assert_almost_eq(music._drone.volume_db, usual, 0.5)
+
+
+## Under the sunset by the river there is no drone: it comes with the night.
+func test_the_drone_comes_with_the_night() -> void:
+	var level: Node3D = add_child_autofree((load("res://levels/riverside_road/riverside_road.tscn") as PackedScene).instantiate()) as Node3D
+	assert_true(bool(level.call(&"is_without_drone")))
+	level.call(&"set_night", true)
+	assert_false(bool(level.call(&"is_without_drone")))
+	var music: MusicDirector = add_child_autofree(MusicDirector.new())
+	assert_true(music.has_drone(), "a level that says nothing has it")

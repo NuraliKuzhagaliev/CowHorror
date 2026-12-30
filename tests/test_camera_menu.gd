@@ -77,6 +77,8 @@ func test_the_photo_under_the_bridge_shows_the_size_of_the_team() -> void:
 		var photo: CameraFiles.Entry = _named(CameraFiles.all(players), "IMG_0028")
 		assert_eq(photo.image, "IMG_0028_p%d.png" % players)
 		assert_not_null(photo.picture())
+		assert_eq(photo.note_key(), "CAM_NOTE_IMG_0028_ONE" if players == 1 else "CAM_NOTE_IMG_0028", "nobody else came: it does not say so")
+		assert_ne(tr(photo.note_key()), photo.note_key())
 	assert_eq(_named(CameraFiles.all(0), "IMG_0028").image, "IMG_0028_p1.png")
 	assert_eq(_named(CameraFiles.all(9), "IMG_0028").image, "IMG_0028_p4.png")
 

@@ -1,17 +1,21 @@
 class_name BridgeIntro
 extends Node
-## The first scene (the owner's script of 2026-12-25, scene 1): the camera clicks on in the dark, two lines, then the
-## picture comes up. The friend turns his camera to everybody who is in the game, one after another, tells it where they
-## ride tonight, and stops it. Until then nobody can walk, but everybody can look round. The host runs it (`tick`).
+## The first scene (the owner's script of 2026-12-25, scene 1; docs/CHAPTER1_ALIVE.md 3.1): the list of files on Arman's
+## camera (`CameraOpening`), the first of them plays, and it is this evening. From then on everybody walks and rides as they
+## like. The friend turns his camera to everybody who is there, one after another; when somebody rides off he lets it be. The
+## host runs it (`tick`).
 
 signal finished
 
-enum Step { DARK, MEET, PLAN, OVER }
+enum Step { DARK, MEET, OVER }
 
 const BEEP: String = "res://assets/audio/map_v15/camera_beep_stop.wav"
-const CAMERA_ON: float = 0.5
-const FIRST_WORD: float = 1.1
-const FADE_IN: float = 2.3
+## The list comes up so long after the host has begun: a saved game is put back before that (Main), and shows none of it.
+## The first word is said as the file opens, and the picture is there when the list is over.
+const LIST_AT: float = 0.8
+const FADE_IN: float = 0.35
+## Somebody this far from him has gone their own way already (metres).
+const GONE_FROM: float = 12.0
 ## The team stands on an arc before him: so far from him, so far apart (radians).
 const ARC: float = 3.1
 const APART: float = 0.42
@@ -33,12 +37,15 @@ var _footage: ArmanFootage
 var _clock: float = 0.0
 var _is_dark: bool = true
 var _is_on: bool = false
+var _is_asked: bool = false
+## Every peer: the list of files, while it is seen.
+var _opening: CameraOpening
 var _placed: Array[int] = []
 var _to_meet: Array[String] = []
 var _met_for: float = 0.0
 var _has_waved: bool = false
 var _asked_for: float = -1.0
-## Every peer: nobody walks while this is so.
+## Every peer: nobody walks while this is so (in the dark, with the list before the eyes).
 var _holds: bool = true
 
 
@@ -56,8 +63,11 @@ static func create(level: Node3D, friend: RoadFriend, narrator: StoryNarrator, f
 
 func _ready() -> void:
 	multiplayer.peer_connected.connect(func(peer_id: int) -> void:
-		if multiplayer.is_server():
-			_apply.rpc_id(peer_id, _holds, _is_dark, 0.0))
+		if not multiplayer.is_server():
+			return
+		_apply.rpc_id(peer_id, _holds, _is_dark, 0.0)
+		if _is_dark and _is_on:
+			_show_the_list.rpc_id(peer_id, _clock - LIST_AT))
 
 
 func _exit_tree() -> void:
@@ -83,23 +93,13 @@ func _hold(on: bool) -> void:
 func tick(team: Array[Player], delta: float) -> void:
 	if step == Step.OVER or team.is_empty():
 		return
-	_place_the_team(team)
-	# Nothing is said under the card with the name of the chapter.
-	if step == Step.DARK and not get_tree().get_nodes_in_group(ChapterCard.GROUP).is_empty():
-		return
 	_clock += delta
 	match step:
 		Step.DARK:
+			_place_the_team(team)
 			_in_the_dark(delta)
 		Step.MEET:
 			_meet(team, delta)
-		Step.PLAN:
-			_friend.turn_to(PathWalker.yaw_of(RiversideKit.ROUTE[1] - RiversideKit.ROUTE[0]), TURN_RATE, delta)
-			talk.tick(delta, _friend.global_position)
-			if talk.is_over():
-				_narrator.cue(BEEP, _friend.global_position + Vector3.UP * 1.4, 2.0, 1.0, 30.0)
-				_footage.end_clip()
-				end()
 
 
 ## Host: it is over, now or because a saved game goes on after it.
@@ -115,24 +115,37 @@ func end() -> void:
 
 
 func _in_the_dark(delta: float) -> void:
-	if not _is_on and _clock >= CAMERA_ON:
+	var seen_for: float = _clock - LIST_AT
+	if not _is_on and seen_for >= 0.0:
 		_is_on = true
-		_narrator.cue(BEEP, _friend.global_position + Vector3.UP * 1.4, 4.0, 1.15, 30.0)
+		_show_the_list.rpc(0.0)
 		_friend.film(true)
+	if not _is_asked and seen_for >= CameraOpening.PLAY_AT:
+		_is_asked = true
 		talk.play(ChapterOneTalks.DARK, _friend.global_position)
-	if _clock < FIRST_WORD:
-		return
 	talk.tick(delta, _friend.global_position)
-	if _is_dark and _narrator.heard.has("S1_YES"):
-		_is_dark = false
-		_apply.rpc(true, false, FADE_IN)
+	if _is_dark and seen_for >= CameraOpening.OVER_AT:
+		_apply.rpc(false, false, FADE_IN)
+		_footage.film_clip(ArmanReel.UNDER_THE_BRIDGE, CLIP_SECONDS)
 	if not _is_dark and talk.is_over():
 		step = Step.MEET
 		_friend.stand_with(&"talk")
-		_footage.film_clip(ArmanReel.UNDER_THE_BRIDGE, CLIP_SECONDS)
 		talk.play(ChapterOneTalks.MEET_ALONE if _narrator.is_solo() else ChapterOneTalks.MEET_CREW, _friend.global_position)
 		if not _narrator.is_solo():
 			_to_meet.assign(ChapterOneTalks.MEET_ORDER)
+
+
+@rpc("authority", "call_local", "reliable")
+func _show_the_list(from: float) -> void:
+	if is_finite(from) and _is_dark and _opening == null:
+		_opening = CameraOpening.show_on(self, clampf(from, 0.0, CameraOpening.OVER_AT))
+
+
+## Somebody sits in the saddle already, or has walked away: he does not hold them up with his camera.
+func _is_somebody_off(team: Array[Player]) -> bool:
+	return team.any(func(player: Player) -> bool:
+		return (Vehicle.of_peer(player.get_multiplayer_authority(), get_tree()) != null
+			or player.global_position.distance_to(_friend.global_position) > GONE_FROM))
 
 
 func _meet(team: Array[Player], delta: float) -> void:
@@ -141,6 +154,9 @@ func _meet(team: Array[Player], delta: float) -> void:
 			_friend.turn_to(PathWalker.yaw_of(player.global_position - _friend.global_position), TURN_RATE, delta)
 	_look_for_a_wave(team, delta)
 	talk.tick(delta, _friend.global_position)
+	if _is_somebody_off(team):
+		_stop_filming()
+		return
 	if not talk.is_over():
 		return
 	while not _to_meet.is_empty():
@@ -158,9 +174,13 @@ func _meet(team: Array[Player], delta: float) -> void:
 			_show_the_key.rpc()
 		_asked_for += delta
 		return
-	step = Step.PLAN
-	_friend.film_whom(RoadFriend.FILMS_THE_WAY)
-	talk.play(ChapterOneTalks.PLAN, _friend.global_position)
+	_stop_filming()
+
+
+func _stop_filming() -> void:
+	_narrator.cue(BEEP, _friend.global_position + Vector3.UP * 1.4, 2.0, 1.0, 30.0)
+	_footage.end_clip()
+	end()
 
 
 func _look_for_a_wave(team: Array[Player], delta: float) -> void:
@@ -178,7 +198,7 @@ func _show_the_key() -> void:
 			player.message_requested.emit(tr("C1_HINT_WAVE") % ControlBindings.label_of(HandSignals.ACTION))
 
 
-## Host: everybody has a place on the arc before him, also somebody who comes in while he talks.
+## Host: everybody has a place on the arc before him, also somebody who comes in while it is still dark.
 func _place_the_team(team: Array[Player]) -> void:
 	for player: Player in team:
 		var peer: int = player.get_multiplayer_authority()
@@ -216,5 +236,7 @@ func _apply(holds: bool, dark: bool, seconds: float) -> void:
 	_holds = holds
 	_is_dark = dark
 	_hold(holds)
+	if not dark and is_instance_valid(_opening):
+		_opening.queue_free()
 	if _level.has_method(&"cover"):
 		_level.call(&"cover", dark, seconds)

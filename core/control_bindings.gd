@@ -29,7 +29,7 @@ const PAD_BUTTONS: Dictionary[StringName, JoyButton] = {
 	&"drop_item": JOY_BUTTON_DPAD_DOWN, &"notebook": JOY_BUTTON_BACK, &"pause": JOY_BUTTON_START,
 	&"phone": JOY_BUTTON_DPAD_UP, &"camcorder": JOY_BUTTON_LEFT_SHOULDER,
 	# D-pad up is the phone, so NightShot and reload take the other two D-pad directions.
-	&"camera_mode": JOY_BUTTON_DPAD_RIGHT, &"reload": JOY_BUTTON_DPAD_LEFT,
+	&"camera_mode": JOY_BUTTON_DPAD_RIGHT, &"reload": JOY_BUTTON_DPAD_LEFT, &"bike_bell": JOY_BUTTON_DPAD_LEFT,
 }
 const PAD_AXES: Dictionary[StringName, Array] = {
 	&"move_left": [JOY_AXIS_LEFT_X, -1.0], &"move_right": [JOY_AXIS_LEFT_X, 1.0],

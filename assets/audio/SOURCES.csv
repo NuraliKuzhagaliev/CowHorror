@@ -624,3 +624,7 @@ sfx/vehicles/bike_creak_2.wav,own,CowHorror,,2026-12-16,synthesised by tools/mak
 sfx/vehicles/bike_creak_3.wav,own,CowHorror,,2026-12-16,synthesised by tools/make_audio_pass.py
 sfx/vehicles/bike_creak_4.wav,own,CowHorror,,2026-12-16,synthesised by tools/make_audio_pass.py
 sfx/whistle.wav,own,CowHorror,,2026-12-16,synthesised for this project (assets/audio/CREDITS.md)
+sfx/ai/bell_one_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-30,cut out of sfx/ai/bike_bell_1.ogg by tools/make_bell_sounds.py
+sfx/ai/bell_hurried_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-30,cut out of sfx/ai/bike_bell_1.ogg by tools/make_bell_sounds.py
+sfx/ai/bell_hurried_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-30,cut out of sfx/ai/bike_bell_1.ogg by tools/make_bell_sounds.py
+sfx/ai/bell_weak_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-30,cut out of sfx/ai/bike_bell_1.ogg by tools/make_bell_sounds.py

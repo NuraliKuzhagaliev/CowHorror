@@ -29,6 +29,202 @@ func station() -> void:
 	await riverside()
 
 
+## Chapter 1 from the black screen to the end of the locusts the way somebody plays it who wants to get on: nothing is waited for
+## that a player would not wait for. What it was made of is in the lines "STORY ... spent" of the log (PhaseMeter).
+func pace() -> void:
+	await _pace(false)
+
+
+## The same evening of somebody who plays with Arman's mug: chases him, flees from him, creeps up to him at night.
+func mug_play() -> void:
+	await _pace(true)
+
+
+func _pace(plays: bool) -> void:
+	await menu_solo()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside level")
+	var ride: RiversideStory = bot.story() as RiversideStory
+	await bot.wait_for(func() -> bool: return ride.intro.step != BridgeIntro.Step.DARK and not bot.player().feet_locked, 60.0, "feet free")
+	await bot.mount()
+	if plays:
+		await _tag(ride, PackedVector3Array(RiversideKit.ROUTE), func() -> bool: return ride.phase >= RiversideStory.Phase.FAR_RIDE)
+	else:
+		await bot.go(Array(RiversideKit.ROUTE), 2.5, false, func() -> bool: return ride.phase >= RiversideStory.Phase.FAR_RIDE, 60.0)
+	await bot.wait_for(func() -> bool: return ride.phase >= RiversideStory.Phase.FAR_RIDE, 60.0, "FAR_RIDE (time skip)")
+	await bot.wait(1.7)
+	if plays:
+		await _tag(ride, PackedVector3Array(_world(RiversideStory.ROUTE_FAR)), func() -> bool: return ride.phase >= RiversideStory.Phase.SHOPPING)
+	else:
+		await bot.go(_world(RiversideStory.ROUTE_FAR), 2.5, false, func() -> bool: return ride.phase >= RiversideStory.Phase.SHOPPING, 40.0)
+		bot.log_("PACE at the parking after %.1f s, he is %.1f m from it" % [ride.phase_time, PathWalker.length(ride._route) - ride.friend.distance])
+	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.SHOPPING, 40.0, "SHOPPING")
+	await bot.tap(&"interact")
+	await bot.go(_world(RiversideStory.WAY_IN.slice(0, 1)) + [ride.notes.notice.global_position + ride.notes.notice.global_basis.z * 1.3], 0.5, false, Callable(), 4.0)
+	bot.look_at_point(ride.notes.notice.global_position)
+	await bot.wait(2.0)
+	await bot.go(_world(RiversideStory.WAY_IN.slice(0, 3)), 0.9)
+	await _shop_and_pay(ride)
+	await bot.go(_world([Vector3(1579.9, 9.2, -103.2), Vector3(1576.8, 9.2, -103.3), Vector3(1573.3, 9.2, -102.7)]), 0.4, false, Callable(), 6.0)
+	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CHECK, 60.0, "CHECK (he ran out)")
+	await bot.go(_world(RiversideStory.WAY_IN.slice(2)), 0.8, false, func() -> bool: return ride.phase >= RiversideStory.Phase.LEAVE, 6.0)
+	bot.look_at_point(RiversideKit.to_world(Vector3(1571.2, 11.0, -107.4)))
+	await bot.wait_for(func() -> bool: return ride.phase >= RiversideStory.Phase.LEAVE, 45.0, "LEAVE")
+	await _back_out()
+	await bot.mount()
+	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.TO_BRIDGE, 50.0, "TO_BRIDGE")
+	await _pace_over_the_bridge(ride)
+	await bot.go(_world(RiversideStory.ROUTE_ROAD), 2.5, false, func() -> bool: return ride.phase == RiversideStory.Phase.SKIP, 40.0)
+	bot.log_("PACE by the river heard %s" % [ride.narrator.heard])
+	if not await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe level"):
+		return
+	bot.release_all()
+	var s: SteppeStory = bot.story() as SteppeStory
+	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.RIDE, 20.0, "RIDE in the steppe")
+	await bot.go(_steppe().road(s), 3.0, false, func() -> bool: return s.swarm.is_over(), 40.0)
+	await bot.wait_for(func() -> bool: return s.swarm.is_over(), 60.0, "the locusts are gone")
+	PhaseLog.note("steppe", "AFTER_THE_LOCUSTS", bot.get_tree())
+	bot.log_("PACE heard %s" % [s.narrator.heard])
+
+
+## Along the way with the mug, until `stop`: whoever has it goes after Arman and hangs it on him a quarter of a second after they
+## could; whoever has not flees from him when he is near. Where he listens they pedal softly.
+func _tag(ride: RiversideStory, way: PackedVector3Array, stop: Callable) -> void:
+	var could: float = 0.0
+	var still: float = 0.0
+	var stood: int = 0
+	var rings_in: float = 2.0
+	var had_for: float = 0.0
+	while not stop.call() and bot.player() != null:
+		await bot.get_tree().physics_frame
+		var me: Player = bot.player()
+		var bike: Vehicle = me.vehicle if me != null else null
+		if bike == null or ride.mug == null:
+			continue
+		var along: float = PathWalker.project(way, me.global_position)
+		var right: Vector3 = PathWalker.heading_at(way, along).cross(Vector3.UP)
+		var his: Vector3 = ride.friend.global_position
+		var his_along: float = PathWalker.project(way, his)
+		var his_side: float = (his - PathWalker.point_at(way, his_along)).dot(right)
+		var has_it: bool = ride.mug.holder == bot.multiplayer.get_unique_id()
+		var gap: float = his_along - along
+		had_for = had_for + 1.0 / 60.0 if has_it else 0.0
+		if had_for >= 0.1 and had_for < 0.1 + 1.0 / 60.0 or had_for >= 1.5 and had_for < 1.5 + 1.0 / 60.0:
+			bot.shot("mug_is_mine")
+			var badge: MugBadge = ride.mug.badge
+			bot.log_("BADGE %s in tree %s, %s, view %s, drawn at %s" % [badge.visible, badge.is_inside_tree(), badge.get_viewport().get_path(), badge.get_viewport().get_visible_rect(), badge.get_child(0).get_global_transform_with_canvas()])
+		var side: float = 0.0
+		if has_it and absf(gap) < 12.0:
+			side = clampf(his_side + (-1.1 if his_side > 0.0 else 1.1), -1.4, 1.4)
+		elif not has_it and gap < 0.0 and gap > -5.0:
+			side = -1.2 if his_side > 0.0 else 1.2
+		var quiet: bool = ride.mug.stage == MugGame.Stage.LISTENING
+		var goal: Vector3 = PathWalker.point_at(way, along + 4.5) + right * side
+		bot._steer(me, (goal - me.global_position) * Vector3(1.0, 0.0, 1.0), false, 0.0)
+		bot.key(&"sprint", not quiet and ride.mug.stage == MugGame.Stage.TAG and (has_it and gap > 0.5 or not has_it and gap < 0.0 and gap > -8.0))
+		bot.key(&"crouch", quiet)
+		rings_in -= 1.0 / 60.0
+		if quiet and not has_it and rings_in <= 0.0:
+			rings_in = 3.0
+			bot.tap(&"bike_bell")
+		still = still + 1.0 / 60.0 if bike.speed < 0.8 else 0.0
+		if still > 1.0:
+			stood += 1
+			still = 0.0
+		could = could + 1.0 / 60.0 if has_it and ride.mug.in_reach(me) != MugGame.NOBODY else 0.0
+		if could >= 0.25:
+			could = -0.5
+			await _click()
+	bot.log_("TAG stood still for %d s" % stood)
+	bot.release_all()
+
+
+## Every change of hands as this copy sees it, and how far from the holder's bike the mug is then drawn: both logs must agree.
+func _watch_the_mug(ride: RiversideStory) -> void:
+	ride.mug.hung.connect(func(from: int, to: int) -> void:
+		await bot.wait(0.3)
+		var bike: Node3D = ride.mug.look.anchor
+		bot.log_("SEEN %d -> %d, stage %d, drawn on %s at %.2f m" % [
+			from, to, ride.mug.stage, bike.get_path() if bike != null else ^"nothing",
+			ride.mug.look.global_position.distance_to(bike.global_position) if bike != null else -1.0]))
+
+
+func _click() -> void:
+	for down: bool in [true, false]:
+		var press: InputEventMouseButton = InputEventMouseButton.new()
+		press.button_index = MOUSE_BUTTON_LEFT
+		press.pressed = down
+		press.position = Vector2(200.0, 200.0)
+		Input.parse_input_event(press)
+		for i: int in 3:
+			await bot.get_tree().physics_frame
+
+
+## As `_over_the_bridge`, without the pictures: over it, a look at the fall, and down to where one may ride again.
+func _pace_over_the_bridge(ride: RiversideStory) -> void:
+	var bike: Vehicle = bot.player().vehicle
+	if bike != null:
+		var way: Vector3 = RiversideKit.to_world(RiversideStory.ROUTE_BACK[1]) - bike.global_position
+		bike.rotation.y = atan2(-way.x, -way.z)
+	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(1)), 2.5, false, func() -> bool: return bot.player().vehicle == null)
+	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(4)), 2.0)
+	await _move_the_fence(ride)
+	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CROSSING, 60.0, "CROSSING")
+	bike = bot.player().vehicle
+	if bike != null:
+		bike.return_to(RiversideKit.to_world(Vector3(1505.4, 9.6, -61.5)) + Vector3.UP * 0.3)
+		bike.rotation.y = PathWalker.yaw_of(Vector3.RIGHT)
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(0, 1)), 0.3)
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(1, 2)), 0.6)
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2, 10)), 1.2)
+	bot.look_at_point(RiversideKit.to_world(Vector3(1503.8, 9.5, -7.0)))
+	await bot.wait_for(func() -> bool: return ride.collapse.is_way_back_gone(), 40.0, "the way back falls")
+	await bot.wait(0.5)
+	await bot.wait_for(func() -> bool: return not bot.player().feet_locked, 20.0, "feet free after the fall")
+	bot.log_("PACE the fall is over, feet free")
+	await _down_the_hill()
+
+
+## Into the saddle where the feet are free again, and down past the sign (the host alone knows where one may ride: a guest just
+## tries).
+func _down_the_hill() -> void:
+	var may_ride: Callable = func() -> bool: return bot.role == "join" or not WalkBikeZone.covers(bot.get_tree(), bot.player().global_position)
+	await bot.wait_for(may_ride, 90.0, "one may ride again")
+	await bot.wait(0.5)
+	bot.log_("PACE over with the bike in hand: %s" % bot.player().is_pushing())
+	if bot.player().is_pushing():
+		await bot.tap_key(_key_of(&"push_bike"))
+	await bot.mount()
+	# Only what lies below: a bike left on the other side waits at the foot of the hill.
+	var way: Array = _world(RiversideStory.ROUTE_OVER.slice(9))
+	var here: float = PathWalker.project(PackedVector3Array(way), bot.player().global_position)
+	way = way.filter(func(at: Vector3) -> bool: return PathWalker.project(PackedVector3Array(way), at) > here + 1.0)
+	await bot.go(way, 2.5, false, func() -> bool: return bot.story() is SteppeStory, 20.0)
+
+
+## Off the bike, up to the fence and E held until it stands aside, as a player does who reads the hint.
+func _move_the_fence(ride: RiversideStory) -> void:
+	if not await bot.wait_for(func() -> bool: return ride.gate.may_be_moved() or ride.gate.is_open, 30.0, "the fence may be moved"):
+		return
+	if bot.player().vehicle != null:
+		await bot.tap(&"interact")
+	var at: Vector3 = ride.gate.point.global_position
+	await bot.go([at], 1.6, false, func() -> bool: return ride.gate.is_open, 6.0)
+	bot.look_at_point(at)
+	await bot.wait(0.2)
+	bot.log_("PACE at the fence, prompt '%s'" % bot._prompt())
+	bot.key(&"interact", true)
+	await bot.wait_for(func() -> bool: return ride.gate.is_open, 10.0, "the fence is moved")
+	bot.key(&"interact", false)
+	# Back to the bike, round the end of the panel that was moved: it goes over the bridge with them.
+	await bot.wait(0.3)
+	var opening: Vector3 = _world([RiversideStory.ROUTE_OVER[0]])[0]
+	var bike: Vehicle = bot.nearest_bike()
+	if bike != null:
+		var road_side: Vector3 = Vector3(bike.global_position.x - 1.2, opening.y, opening.z)
+		await bot.go([opening, road_side, Vector3(road_side.x, opening.y, bike.global_position.z)], 0.8, false, Callable(), 5.0)
+	await bot.mount()
+
+
 func riverside() -> void:
 	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory, 60.0, "riverside level")
 	await bot.wait(2.0)
@@ -776,10 +972,86 @@ func net() -> void:
 	await _steppe().net(bot.story())
 
 
-## Two copies: the talk under the bridge holds the feet of both until it is over.
-func _first_scene() -> void:
-	await bot.wait_for(func() -> bool: return bot.player().feet_locked, 40.0, "the first scene")
+## Two copies the whole way from the opening to the locusts, each at a player's own keys: the host shops and pays, the guest is
+## with him and lays hands on the fence. arg role=host|join.
+func net_pace() -> void:
+	await _net_pace(false)
+
+
+## The same two copies, both of whom play with Arman's mug; at night whoever does not have it rings the bell behind his back.
+func net_mug() -> void:
+	await _net_pace(true)
+
+
+func _net_pace(plays: bool) -> void:
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside on both")
+	var is_host: bool = bot.role == "host"
+	var ride: RiversideStory = bot.story() as RiversideStory
+	await _first_scene()
+	await bot.mount()
+	await _until("R:RIDE", 30.0)
+	await bot.tap(&"bike_bell")
+	var aside: Vector3 = Vector3(-0.6 if is_host else 0.9, 0.0, 0.0)
+	var is_night: Callable = func() -> bool: return bool(bot.level().get(&"is_night"))
+	if plays:
+		_watch_the_mug(ride)
+		await _tag(ride, PackedVector3Array(RiversideKit.ROUTE), is_night)
+	else:
+		await bot.go(Array(RiversideKit.ROUTE).map(func(p: Vector3) -> Vector3: return p + aside), 3.0, false, is_night)
+	await bot.wait_for(is_night, 60.0, "night")
 	await bot.wait(4.0)
+	if plays:
+		await _tag(ride, PackedVector3Array(_world(RiversideStory.ROUTE_FAR)), func() -> bool: return _phase_now() == "R:SHOPPING")
+	await bot.go(_world(RiversideStory.ROUTE_FAR).map(func(p: Vector3) -> Vector3: return p + Vector3(0.0, 0.0, aside.x)), 3.0, false,
+		func() -> bool: return _phase_now() == "R:SHOPPING", 40.0)
+	await _until("R:SHOPPING", 60.0)
+	await bot.tap(&"interact")
+	if is_host:
+		await bot.go(_world(RiversideStory.WAY_IN.slice(0, 3)), 0.9)
+		await _shop_and_pay(ride)
+		await bot.go(_world([Vector3(1579.9, 9.2, -103.2), Vector3(1576.8, 9.2, -103.3), Vector3(1573.3, 9.2, -102.7)]), 0.4, false, Callable(), 6.0)
+	await _until("R:LEAVE", 150.0)
+	if is_host:
+		await _back_out()
+	await bot.mount()
+	await _until("R:TO_BRIDGE", 60.0)
+	var bike: Vehicle = bot.player().vehicle
+	if bike != null:
+		var way: Vector3 = RiversideKit.to_world(RiversideStory.ROUTE_BACK[1]) - bike.global_position
+		bike.rotation.y = atan2(-way.x, -way.z)
+	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(1)), 2.5, false, func() -> bool: return bot.player().vehicle == null, 20.0)
+	if is_host:
+		await bot.go(_world(RiversideStory.ROUTE_BACK.slice(4)), 2.0)
+	else:
+		await _move_the_fence(ride)
+	await _until("R:CROSSING", 60.0)
+	if bot.player().vehicle != null:
+		await bot.tap(&"interact")
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(0, 1)), 0.4)
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(1, 2)), 0.6)
+	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2, 10)), 1.2)
+	bot.look_at_point(RiversideKit.to_world(Vector3(1503.8, 9.5, -7.0)))
+	await bot.wait_for(func() -> bool: return ride.collapse.is_way_back_gone(), 60.0, "the way back falls")
+	await bot.wait_for(func() -> bool: return not bot.player().feet_locked, 20.0, "feet free after the fall")
+	await _down_the_hill()
+	await bot.go(_world(RiversideStory.ROUTE_ROAD), 2.5, false, func() -> bool: return _phase_now() == "R:SKIP", 40.0)
+	if is_instance_valid(ride):
+		bot.log_("NET by the river heard %s" % [ride.narrator.heard])
+	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 90.0, "steppe on both")
+	bot.release_all()
+	var s: SteppeStory = bot.story() as SteppeStory
+	await _until("S:RIDE", 40.0)
+	await bot.go(_steppe().road(s, -1.2 if is_host else 1.2), 3.0, false, func() -> bool: return s.swarm.is_over(), 40.0)
+	await bot.wait_for(func() -> bool: return s.swarm.is_over(), 60.0, "the locusts are gone")
+	bot.log_("NET the locusts are gone; heard %s" % [s.narrator.heard])
+	await bot.wait(6.0)
+
+
+## Two copies: only the list of the camera holds the feet of both.
+func _first_scene() -> void:
+	await bot.wait_for(func() -> bool: return bot.player().feet_locked, 40.0, "the list of the camera")
+	await bot.wait(1.0)
 	bot.shot("intro")
 	await bot.wait_for(func() -> bool: return not bot.player().feet_locked, 150.0, "feet free")
 	await bot.wait(1.0 if bot.role == "host" else 2.0)

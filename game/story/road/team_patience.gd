@@ -24,6 +24,8 @@ const AHEAD_SLACK: float = 2.0
 
 ## Seconds of this wait. Whoever uses this puts it back to 0 when nobody is waited for any more.
 var waited: float = 0.0
+## Is called with whoever is about to be brought (a story may put them in a saddle first).
+var before_bringing: Callable = Callable()
 
 ## Peer -> what they were last seen doing (x, y, z, yaw, pitch), and how far into this wait that was.
 var _seen: Dictionary[int, PackedFloat32Array] = {}
@@ -73,6 +75,8 @@ func wait_for(team: Array[Player], late: Array[Player], delta: float, to: Vector
 				host = player
 	var number: int = 1
 	for player: Player in brought:
+		if before_bringing.is_valid():
+			before_bringing.call(player)
 		var spot: Vector3 = _beside(player, host, APART * number)
 		bring(player, spot, host.global_rotation.y)
 		_carried[player.get_multiplayer_authority()] = spot

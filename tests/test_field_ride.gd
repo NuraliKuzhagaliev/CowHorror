@@ -216,7 +216,7 @@ func test_the_card_says_why() -> void:
 func test_what_is_loud() -> void:
 	assert_eq(FieldRide.loudness_of(NoiseSystem.Kind.VOICE, 2.0), 0.0, "talking is not shouting")
 	assert_gt(FieldRide.loudness_of(NoiseSystem.Kind.VOICE, 6.0), 0.0)
-	assert_gt(FieldRide.loudness_of(NoiseSystem.Kind.ENGINE, Vehicle.BELL_RADIUS), 0.2, "the bell")
+	assert_gt(FieldRide.loudness_of(NoiseSystem.Kind.ENGINE, BikeBell.NOISE[BikeBell.Voice.CALM]), 0.2, "the bell")
 	assert_eq(FieldRide.loudness_of(NoiseSystem.Kind.FOOTSTEP, 12.0), 0.0)
 
 
