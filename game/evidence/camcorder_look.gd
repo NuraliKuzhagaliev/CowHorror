@@ -124,14 +124,6 @@ func light_case(share: float) -> void:
 	_case.visible = share > 0.0
 
 
-## Its own materials are taken off before the meshes go: the renderer asks a mesh that is freed for them once more.
-func _notification(what: int) -> void:
-	if what != NOTIFICATION_PREDELETE:
-		return
-	for node: Node in find_children("*", "MeshInstance3D", true, false):
-		(node as MeshInstance3D).set_surface_override_material(0, null)
-
-
 ## The look inside this node (an item, somebody's hand), or null.
 static func inside(node: Node) -> CamcorderLook:
 	if node == null:
@@ -165,7 +157,7 @@ func _dress() -> void:
 		var own: StandardMaterial3D = source.duplicate() as StandardMaterial3D
 		own.albedo_texture = load(TEXTURES % (picture + suffix)) as Texture2D
 		own.emission_enabled = false
-		mesh.set_surface_override_material(0, own)
+		OwnPaint.give(mesh, 0, own)
 	_glass.set_shader_parameter(&"crack_tex", load(TEXTURES % "tex_cam_crack") as Texture2D)
 	_glass.set_shader_parameter(&"crack", 1.0 if cracked else 0.0)
 

@@ -280,7 +280,7 @@ static func _paint(mesh: MeshInstance3D) -> void:
 			# A copy: PsxMaterial hands out one cached material for every mesh of the same source.
 			var own: ShaderMaterial = material.duplicate() as ShaderMaterial
 			own.set_shader_parameter(&"use_vertex_color", true)
-			mesh.set_surface_override_material(surface, own)
+			OwnPaint.give(mesh, surface, own)
 
 
 ## Host: what is in this player's hands is dog food. Says so when it is not.

@@ -607,7 +607,7 @@ func _light_the_lens(share: float) -> void:
 			_lens.emission = light_color
 			if is_multiplayer_authority():
 				HeldLook.adopt(_lens)
-			glass.set_surface_override_material(0, _lens)
+			OwnPaint.give(glass, 0, _lens)
 	if _lens != null:
 		_lens.emission_energy_multiplier = LENS_GLOW * share
 

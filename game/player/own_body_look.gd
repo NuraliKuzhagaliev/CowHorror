@@ -66,7 +66,7 @@ static func apply(mesh: MeshInstance3D, rig: RigMeasure = null) -> void:
 		var own: ShaderMaterial = material.duplicate() as ShaderMaterial
 		own.shader = shader
 		own.set_shader_parameter(&"arm_bones", arms)
-		mesh.set_surface_override_material(surface, own)
+		OwnPaint.give(mesh, surface, own)
 
 
 ## Which binds of its skin are arms (see ARMS). None without a rig or a skin.

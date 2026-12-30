@@ -479,7 +479,7 @@ func _use_decay_materials(model: Node3D) -> void:
 		material.set_shader_parameter(&"use_texture", true)
 		material.set_shader_parameter(&"alpha_cut", 0.5 if parts else 0.0)
 		for surface: int in mesh.mesh.get_surface_count():
-			mesh.set_surface_override_material(surface, material)
+			OwnPaint.give(mesh, surface, material)
 
 
 # ---- stages and the transformation ---------------------------------------------------------------
@@ -561,7 +561,7 @@ func _build(kind: int) -> void:
 			# and a single-sided body is what lets the PS1 shader take it.
 			if own is StandardMaterial3D and not _is_parts(own):
 				(own as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_BACK
-			mesh.set_surface_override_material(surface, own)
+			OwnPaint.give(mesh, surface, own)
 	PsxMaterial.apply_to(model)
 	_pixelate_the_rest(model)
 	# Before the model enters the tree, so the renderer never holds the PS1 materials these replace.

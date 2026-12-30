@@ -133,7 +133,7 @@ func _put_on_dead_texture() -> void:
 				continue
 			var own: ShaderMaterial = material.duplicate() as ShaderMaterial
 			own.set_shader_parameter(&"albedo_tex", ArmanNpc.DEAD_TEXTURE)
-			mesh.set_surface_override_material(surface, own)
+			OwnPaint.give(mesh, surface, own)
 
 
 ## Each piece was made in the model's own space at rest: under its bone it keeps that place, and the pose moves it.
@@ -148,7 +148,7 @@ func _hang_gore() -> void:
 			if material != null:
 				var own: StandardMaterial3D = material.duplicate() as StandardMaterial3D
 				own.vertex_color_use_as_albedo = true
-				mesh.set_surface_override_material(surface, own)
+				OwnPaint.give(mesh, surface, own)
 	PsxMaterial.apply_to(gore)
 	var skeleton: Skeleton3D = body.skeleton
 	var rig: Transform3D = MapDoors.in_holder(skeleton, body.model)

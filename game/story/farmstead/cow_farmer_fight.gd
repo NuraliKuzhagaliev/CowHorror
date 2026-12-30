@@ -296,7 +296,7 @@ func _cut_at(height: float) -> void:
 				continue
 			for surface: int in mesh.mesh.get_surface_count():
 				var cut: ShaderMaterial = _swallowed(mesh.get_active_material(surface))
-				mesh.set_surface_override_material(surface, cut)
+				OwnPaint.give(mesh, surface, cut)
 				_cut.append(cut)
 	for material: ShaderMaterial in _cut:
 		material.set_shader_parameter(&"cut_height", height)

@@ -83,7 +83,7 @@ static func _dress(mesh: GeometryInstance3D) -> void:
 		material.set_meta(OWN, true)
 		if material is ShaderMaterial:
 			_give_variant(material as ShaderMaterial)
-		solid.set_surface_override_material(surface, material)
+		OwnPaint.give(solid, surface, material)
 
 
 static func _give_variant(material: ShaderMaterial) -> void:
