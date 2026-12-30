@@ -119,6 +119,14 @@ func _clean_preset() -> void:
 	_ready.call_deferred()
 
 
+## Esc: out of the controls, then out of the settings.
+func step_back() -> void:
+	if _controls.visible:
+		_hide_controls()
+	else:
+		closed.emit()
+
+
 func _show_controls() -> void:
 	_box.visible = false
 	_controls.visible = true

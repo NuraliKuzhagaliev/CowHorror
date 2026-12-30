@@ -81,7 +81,7 @@ func _request_lit(lit: bool) -> void:
 	var sender: int = multiplayer.get_remote_sender_id()
 	if not multiplayer.is_server() or bike == null or bike.driver() != sender or lit == is_lit:
 		return
-	var now: int = Time.get_ticks_msec()
+	var now: int = GameClock.msec()
 	if not VehicleRules.takes_switch(lit, is_lit, now - _taken_msec) or lit and (bike.is_wrecked or is_kept_dark()):
 		_apply_lit.rpc_id(sender, is_lit)
 		return

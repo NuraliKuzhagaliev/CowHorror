@@ -74,7 +74,7 @@ func _ready() -> void:
 
 ## True while voice is going out or coming in, for a moment longer than the last packet.
 func is_speaking() -> bool:
-	return is_talking or Time.get_ticks_msec() < _heard_until
+	return is_talking or GameClock.msec() < _heard_until
 
 
 func _exit_tree() -> void:
@@ -212,7 +212,7 @@ func _wants_to_record() -> bool:
 
 
 func _is_flooding() -> bool:
-	var now: int = Time.get_ticks_msec()
+	var now: int = GameClock.msec()
 	if now - _window_start >= 1000:
 		_window_start = now
 		_window_packets = 0
@@ -266,7 +266,7 @@ func _receive(data: PackedByteArray, detection: int) -> void:
 	var me: Player = _local_player()
 	if me != null and not can_hear((get_parent() as Player).is_dead, me.is_dead):
 		return
-	_heard_until = Time.get_ticks_msec() + int(TAIL_SECONDS * 1000.0)
+	_heard_until = GameClock.msec() + int(TAIL_SECONDS * 1000.0)
 	var sound: PackedByteArray = _within_measure(Net.steam.decode_voice(data), Net.steam.voice_rate)
 	var playback: AudioStreamGeneratorPlayback = (
 		_speaker.get_stream_playback() as AudioStreamGeneratorPlayback

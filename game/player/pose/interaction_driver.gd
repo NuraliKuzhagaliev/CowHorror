@@ -86,6 +86,8 @@ var mode: Mode = Mode.NONE
 var ride_weight: float = 0.0
 var crank: BikeCrank = BikeCrank.new()
 var gesture_kind: Gesture = Gesture.NONE
+## The body's line is on the screen: what its free hands do to it, or null.
+var speech: SpeechGesture
 
 var _skeleton: Skeleton3D
 var _vehicle: Vehicle
@@ -675,9 +677,17 @@ func _plan_gesture(ctx: InteractionContext, out: PoseTargets, delta: float) -> v
 			gesture_kind = Gesture.NONE
 		else:
 			_shape_gesture(ctx, out)
+	if speech != null and gesture_kind == Gesture.NONE:
+		speech.pose_arms(rig, out, [_may_talk(RigMeasure.LEFT, out), _may_talk(RigMeasure.RIGHT, out)] as Array[bool])
 	if modifier.hands != null and modifier.hands.offer_share > 0.0:
 		_lean_to_offer(out)
 	reach_slide = move_toward(reach_slide, _slide_wanted, SLIDE_SPEED * delta)
+
+
+## Nothing is in this hand and nothing else moves it.
+func _may_talk(side: int, out: PoseTargets) -> bool:
+	var hands: HeldHands = modifier.hands
+	return out.arm_weight[side] <= 0.0 and (hands == null or not hands.is_hugging() and not hands.is_busy(side))
 
 
 ## The body comes along with what its hands bring to a place.
@@ -711,7 +721,7 @@ func _shape_gesture(ctx: InteractionContext, out: PoseTargets) -> void:
 			_plan_handle(to_model, gesture, PosePlanner.work_weight(_gesture_time, WORK_SECONDS))
 		Gesture.WORK:
 			_come_closer(to_model * _gesture_point, PosePlanner.work_weight(_gesture_time, WORK_SECONDS), gesture)
-			PosePlanner.work(rig, to_model * _gesture_point, _gesture_time, WORK_SECONDS, Time.get_ticks_msec() * 0.001, gesture, _gesture_side)
+			PosePlanner.work(rig, to_model * _gesture_point, _gesture_time, WORK_SECONDS, GameClock.msec() * 0.001, gesture, _gesture_side)
 		Gesture.HANDLE:
 			if not is_instance_valid(_gesture_handle) or not _gesture_handle.is_inside_tree():
 				gesture_kind = Gesture.NONE

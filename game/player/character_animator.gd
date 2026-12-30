@@ -10,6 +10,8 @@ const RUN_SPEED: float = 4.4
 ## Rising or falling faster than this counts as being in the air.
 const AIR_SPEED: float = 1.6
 const BLEND_SECONDS: float = 0.15
+## Faster than this nobody talks with their hands.
+const TALKS_BELOW: float = 2.6
 ## The speed each moving animation was drawn for, in metres per second.
 const DRAWN_SPEED: Dictionary[StringName, float] = {&"walk": 3.74, &"run": 5.2, &"crouch_walk": 1.4}
 const LOOPED: Array[StringName] = [&"idle", &"walk", &"run", &"crouch_idle", &"crouch_walk", &"sit", &"carry"]
@@ -108,6 +110,8 @@ var _feet: FootPlanter
 var gait: GaitPose
 var clock: GaitClock = GaitClock.new()
 var clock_is_turned: bool = false
+## What this body does while its line is typed (`SpeakingBodies`), or null. Its owner sees nothing of it.
+var speech: SpeechGesture
 var _turn: BodyTurn = BodyTurn.new()
 var _is_own: bool = false
 ## Set by the owner of the body before each update: in a vehicle seat, or hugging a heavy thing.
@@ -622,6 +626,7 @@ func update(
 		twist = _turn.step(look_yaw, moving, delta, start)
 		body_offset = -twist
 	_context.grounded = not in_air
+	_talk(delta, is_on_foot() and not in_air and pushed == null and clock.crawl <= 0.0 and _hands.pace < TALKS_BELOW)
 	_update_interaction(velocity, crouched, look_yaw, look_pitch, twist, delta)
 	_model.rotation.y = body_offset
 	if _head_look != null:
@@ -629,6 +634,7 @@ func update(
 		_head_look.twist = twist if riding else twist * (1.0 - InteractionDriver.SPINE_TWIST_SHARE) + _glance(delta)
 		_head_look.pitch = look_pitch + _driver.head_pitch_comp()
 		_rest_the_eyes(look_yaw + body_offset, delta)
+		_move_the_head()
 	if _is_own:
 		var offset: Vector3 = OWN_CROUCHED_OFFSET if crouched else OWN_STANDING_OFFSET
 		if not crouched and (_holds_up() or _driver.is_reaching()):
@@ -659,6 +665,25 @@ func update(
 	if _human:
 		_seat_human(parent, delta, slide)
 	_lie(delta, body_offset)
+
+
+## The words move the head, and the hands that are free.
+func _talk(delta: float, may_use_arms: bool) -> void:
+	_driver.speech = null
+	if speech == null:
+		return
+	speech.advance(delta, may_use_arms)
+	if speech.is_over():
+		speech = null
+	elif not _is_own:
+		_driver.speech = speech
+
+
+func _move_the_head() -> void:
+	if speech != null:
+		var talks: Vector2 = speech.head()
+		_head_look.twist += talks.x
+		_head_look.pitch += talks.y
 
 
 ## Every peer, each frame it lasts: the head bends to this point (world).
@@ -758,7 +783,7 @@ func _lie(delta: float, body_offset: float) -> void:
 	_limp.active = amount > 0.0
 	_limp.limp = amount
 	_rocked_for -= delta
-	_model.rotation.z = sin(Time.get_ticks_msec() * 0.001 * ROCK_RATE) * ROCK * amount * clampf(_rocked_for / ROCK_LASTS, 0.0, 1.0)
+	_model.rotation.z = sin(GameClock.msec() * 0.001 * ROCK_RATE) * ROCK * amount * clampf(_rocked_for / ROCK_LASTS, 0.0, 1.0)
 	_model.rotation.x = amount * (PI / 2.0 + (carried_by.tip() if carried_by != null else 0.0))
 	_model.position += Vector3.UP * KillBody.LIE_HEIGHT * amount + Basis(Vector3.UP, body_offset) * Vector3.FORWARD * LYING_SHIFT * amount
 	if _feet != null:
@@ -791,6 +816,8 @@ func _update_in_truck(truck: PickupTruck, look_yaw: float, look_pitch: float, de
 		_head_look.facing = angle_difference(truck.global_rotation.y, _truck.body_yaw) if not _truck.is_on_foot() else 0.0
 		_head_look.twist = twist
 		_head_look.pitch = look_pitch * maxf(_truck.settled, 1.0 if _truck.is_on_foot() else 0.0)
+		_talk(delta, false)
+		_move_the_head()
 	_offset_now = Vector3.ZERO
 	if _feet != null:
 		_feet.grounded = false

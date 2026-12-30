@@ -263,7 +263,7 @@ func _on_step(at: Vector3, running: float) -> void:
 	sifted.emit(ceiling)
 	if _steps % 2 == 0:
 		AiSfx.play_at(self, "board_groan", ceiling, GROAN_DB, GROAN_REACH)
-	await get_tree().create_timer(DUST_LATE).timeout
+	await get_tree().create_timer(DUST_LATE, false).timeout
 	if is_inside_tree():
 		AiSfx.play_at(self, "dust_sift", ceiling, SIFT_DB, SIFT_REACH)
 

@@ -3,7 +3,8 @@ extends StaticBody3D
 ## The senior man of the station's shift, behind the counter (assets/models/characters/cashier). E on him: he says
 ## his next line with his hands; after the last one he rings the till. The host decides, every peer plays.
 ## The till, the board and the lamp belong to his place at the counter; the man himself (`figure`) can leave it
-## (CashierScare moves him) and come back.
+## (CashierScare moves him) and come back. Away from it he goes on his own feet (NpcGait): the steps are those of the way
+## he really covers.
 
 const MODEL: PackedScene = preload("res://assets/models/characters/cashier/char_cashier.glb")
 const SPEAKER: String = "SPK_CASHIER"
@@ -12,9 +13,11 @@ const HIS_LINES: Array[String] = ["S4_HEY", "S4_COUNTER", "S4_HOME", "S5_NOTHING
 const COLOUR: Color = Color(0.72, 0.78, 0.55)
 const CLIP_IDLE: StringName = &"cashier_idle"
 const CLIP_TALK: StringName = &"cashier_talk"
-const CLIP_WALK: StringName = &"cashier_walk"
 const CLIP_COUNTER: StringName = &"cashier_counter"
 const BLEND: float = 0.2
+## He turns to another way so fast (radians a second), and at once when he was put more than this away (metres).
+const TURN_RATE: float = 5.0
+const PUT_ELSEWHERE: float = 1.0
 ## Seconds into the counter clip when the finger is on the key.
 const PRESS_AT: float = 1.2
 ## Where his right hand presses, from his feet, in his own space (measured on the clip; he faces +Z).
@@ -49,6 +52,9 @@ var register: MeshInstance3D
 ## The money drawer under it.
 var drawer: Node3D
 var _drawer_shut: Vector3
+
+## His legs and his steps away from the counter.
+var gait: NpcGait
 
 var _narrator: StoryNarrator
 var _shape: CollisionShape3D
@@ -98,11 +104,17 @@ func _ready() -> void:
 	PsxMaterial.apply_to(model)
 	animation = model.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 	animation.get_animation(CLIP_IDLE).loop_mode = Animation.LOOP_LINEAR
-	animation.get_animation(CLIP_WALK).loop_mode = Animation.LOOP_LINEAR
 	animation.get_animation(CLIP_TALK).loop_mode = Animation.LOOP_NONE
 	animation.get_animation(CLIP_COUNTER).loop_mode = Animation.LOOP_NONE
 	animation.animation_finished.connect(func(_clip: StringName) -> void: animation.play(CLIP_IDLE, BLEND))
 	animation.play(CLIP_IDLE)
+	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var hands: InteractionPose = InteractionPose.new()
+	hands.name = "InteractionPose"
+	hands.rig = RigMeasure.from_skeleton(skeleton)
+	skeleton.add_child(hands)
+	gait = NpcGait.add_to(figure, skeleton, hands)
+	gait.solid = body
 	_add_board()
 	_add_lamp()
 	_add_talk_zone()
@@ -112,19 +124,26 @@ func _ready() -> void:
 func leave_counter(shown: bool) -> void:
 	is_at_counter = false
 	figure.visible = shown
+	gait.on_foot = false
 	_shape.set_deferred(&"disabled", true)
 	_talk_shape.set_deferred(&"disabled", true)
 	_solid.set_deferred(&"disabled", true)
 
 
-## Every peer: he stands on the floor at a place in the world, his face along `facing`.
-func place_figure(at: Vector3, facing: Vector3, clip: StringName, pace: float) -> void:
-	figure.global_transform = Transform3D(Basis(Vector3.UP, atan2(facing.x, facing.z)), at)
-	if animation.current_animation != clip and not (clip == CLIP_IDLE and animation.current_animation == CLIP_TALK):
-		animation.play(clip, BLEND)
-	animation.speed_scale = pace
+## Every peer, each tick: he is on the floor at a place in the world and turns his face along `facing`.
+func place_figure(at: Vector3, facing: Vector3, is_running: bool) -> void:
+	var yaw: float = atan2(facing.x, facing.z)
+	var now: float = figure.global_rotation.y
+	if gait.on_foot and figure.global_position.distance_to(at) < PUT_ELSEWHERE and not is_running:
+		yaw = rotate_toward(now, yaw, TURN_RATE * get_physics_process_delta_time())
+	gait.on_foot = true
+	figure.global_transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	if animation.current_animation not in [CLIP_IDLE, CLIP_TALK]:
+		animation.play(CLIP_IDLE, BLEND)
+	# He talks with his hands, not with a swing of the arms.
+	gait.swings_arms = animation.current_animation != CLIP_TALK
 	# At a run he would throw whoever stands in his way across the hall.
-	var blocks: bool = pace <= 1.0
+	var blocks: bool = not is_running
 	if _solid.disabled == blocks:
 		_solid.set_deferred(&"disabled", not blocks)
 
@@ -134,7 +153,7 @@ func return_to_counter() -> void:
 	is_at_counter = true
 	figure.visible = true
 	figure.transform = Transform3D.IDENTITY
-	animation.speed_scale = 1.0
+	gait.on_foot = false
 	animation.play(CLIP_IDLE, BLEND)
 	_shape.set_deferred(&"disabled", false)
 	_talk_shape.set_deferred(&"disabled", false)

@@ -641,6 +641,14 @@ func esc() -> void:
 	bot.shot("esc_on_bike")
 
 
+## Alone, the menu open for ten seconds in the middle of the worst (`pause_bot.gd`): until=bridge, corn, farmer.
+func pauses() -> void:
+	var made: RefCounted = (load("res://tools/qa/pause_bot.gd") as GDScript).new() as RefCounted
+	made.set(&"bot", bot)
+	made.set(&"scenarios", self)
+	await made.call(&"run")
+
+
 # ---- the careless player ----------------------------------------------------------------------------------
 
 ## Continue from a saved checkpoint (save=<file>) and see whether the story goes on from there.

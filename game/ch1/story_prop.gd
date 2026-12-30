@@ -28,7 +28,7 @@ func _ready() -> void:
 func _on_interacted(player: Player) -> void:
 	if not multiplayer.is_server():
 		return
-	var now: float = Time.get_ticks_msec() / 1000.0
+	var now: float = GameClock.msec() / 1000.0
 	if found and (cooldown <= 0.0 or now < _ready_at):
 		return
 	_ready_at = now + cooldown

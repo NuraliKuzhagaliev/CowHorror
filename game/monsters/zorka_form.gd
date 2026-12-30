@@ -479,7 +479,7 @@ func _use_decay_materials(model: Node3D) -> void:
 		material.set_shader_parameter(&"use_texture", true)
 		material.set_shader_parameter(&"alpha_cut", 0.5 if parts else 0.0)
 		for surface: int in mesh.mesh.get_surface_count():
-			mesh.set_surface_override_material(surface, material)
+			OwnPaint.give(mesh, surface, material)
 
 
 # ---- stages and the transformation ---------------------------------------------------------------
@@ -492,7 +492,7 @@ func _start_transform() -> void:
 	if ap != null:
 		ap.animation_finished.connect(_on_transform_done, CONNECT_ONE_SHOT)
 	# A safety net: the clip ends by itself, but a freed player or a paused tree must not leave her frozen.
-	get_tree().create_timer(ZorkaClips.TRANSFORM_SECONDS + 0.5).timeout.connect(_finish_transform)
+	get_tree().create_timer(ZorkaClips.TRANSFORM_SECONDS + 0.5, false).timeout.connect(_finish_transform)
 
 
 func _on_transform_done(_clip: StringName) -> void:
@@ -561,7 +561,7 @@ func _build(kind: int) -> void:
 			# and a single-sided body is what lets the PS1 shader take it.
 			if own is StandardMaterial3D and not _is_parts(own):
 				(own as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_BACK
-			mesh.set_surface_override_material(surface, own)
+			OwnPaint.give(mesh, surface, own)
 	PsxMaterial.apply_to(model)
 	_pixelate_the_rest(model)
 	# Before the model enters the tree, so the renderer never holds the PS1 materials these replace.

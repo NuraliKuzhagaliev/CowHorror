@@ -271,7 +271,7 @@ func host_leave(peer: int) -> bool:
 func host_press(peer: int, key: int) -> bool:
 	if not multiplayer.is_server() or not is_on() or peer != holder or is_playing or key < 0 or key >= CameraBrowser.Press.size():
 		return false
-	var now: int = Time.get_ticks_msec()
+	var now: int = GameClock.msec()
 	if now - _keyed_at < KEY_EVERY:
 		return false
 	_keyed_at = now
@@ -295,7 +295,7 @@ func _changed() -> void:
 
 
 func _may_ask(peer: int) -> bool:
-	var now: int = Time.get_ticks_msec()
+	var now: int = GameClock.msec()
 	if now - int(_asked_at.get(peer, -ASK_EVERY)) < ASK_EVERY:
 		return false
 	_asked_at[peer] = now
@@ -371,7 +371,7 @@ func _in_it() -> int:
 
 
 func _second() -> float:
-	return (Time.get_ticks_msec() - _viewing_since) / 1000.0 if browser.is_viewing else 0.0
+	return (GameClock.msec() - _viewing_since) / 1000.0 if browser.is_viewing else 0.0
 
 
 func _send(key: int = -1, did: int = 0) -> void:

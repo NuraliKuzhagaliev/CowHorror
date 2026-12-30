@@ -63,7 +63,7 @@ func _ready() -> void:
 func _tell_newcomer(peer_id: int) -> void:
 	if not is_multiplayer_authority():
 		return
-	await get_tree().create_timer(Flashlight.NEWCOMER_SECONDS).timeout
+	await get_tree().create_timer(Flashlight.NEWCOMER_SECONDS, false).timeout
 	if is_inside_tree() and kind != Kind.NONE and multiplayer.get_peers().has(peer_id):
 		_apply_kind.rpc_id(peer_id, kind, is_reading, is_lamp_on)
 

@@ -79,7 +79,7 @@ func speed_after(speed: float) -> float:
 
 ## Host only: one run of the truck. True when it was the last one.
 func try_break(speed: float) -> bool:
-	var now: float = Time.get_ticks_msec() / 1000.0
+	var now: float = GameClock.msec() / 1000.0
 	if not multiplayer.is_server() or is_broken or speed < min_speed or now - _last_hit < HIT_EVERY:
 		return false
 	_last_hit = now

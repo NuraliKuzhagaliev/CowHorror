@@ -182,7 +182,7 @@ func _impact() -> void:
 	_show_crack()
 	if cow != null:
 		_throw_cow_into_canal()
-	get_tree().create_timer(float(Ch5Rules.FINALE["after_impact_beat"])).timeout.connect(_play_end_beat)
+	get_tree().create_timer(float(Ch5Rules.FINALE["after_impact_beat"]), false).timeout.connect(_play_end_beat)
 
 
 func _throw_cow_into_canal() -> void:

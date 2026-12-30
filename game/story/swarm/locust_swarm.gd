@@ -382,7 +382,7 @@ func _crunch() -> void:
 func _dim_the_lamp(thick: float) -> void:
 	if _lamp == null:
 		return
-	var time: float = Time.get_ticks_msec() * 0.001
+	var time: float = GameClock.msec() * 0.001
 	var flutter: float = 0.5 + 0.5 * sin(time * 23.0) * sin(time * 9.7) * sin(time * 41.0)
 	_lamp.light_energy = _lamp_energy * lerpf(1.0, 0.45 + 0.65 * flutter, thick)
 

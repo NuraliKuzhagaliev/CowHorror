@@ -79,7 +79,7 @@ static func prepare(model: Node) -> void:
 			var own: StandardMaterial3D = source.duplicate() as StandardMaterial3D
 			own.cull_mode = BaseMaterial3D.CULL_BACK
 			own.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-			mesh.set_surface_override_material(surface, own)
+			OwnPaint.give(mesh, surface, own)
 
 
 ## The loops and lengths of the table put on the imported clips (they all arrive as one-shots with one key too many).

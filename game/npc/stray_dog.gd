@@ -72,11 +72,13 @@ const BLOCK_MASK: int = 1
 const CHEST: float = 0.35
 const LOOK_AHEAD: float = 0.6
 const WAY_TURNS: Array[float] = [0.0, 0.6, -0.6, 1.2, -1.2, 1.7, -1.7]
-## Leg swing (radians), steps per metre at a walk, and the most steps a second: a run takes longer strides, not faster legs.
-const SWING: float = 0.55
-const RUN_SWING: float = 0.95
-const STRIDE: float = 1.6
-const MOST_STEPS: float = 3.6
+## Down on its haunches in so long: so much lower, tipped back, the hind legs forward under it, its rump on the ground.
+const SITS_DOWN: float = 0.35
+const SIT_LOW: float = 0.13
+const SIT_TIP: float = 0.5
+const SIT_LEGS: float = 0.75
+## Its chest comes down a little too: the front legs are drawn up by so much.
+const SIT_FRONT: float = 0.085
 ## How far up or down it gets in a second beside its own pace (metres): over a kerb, down with the falling deck.
 const CLIMB: float = 4.0
 
@@ -99,8 +101,11 @@ var _bite_in: float = 0.0
 var _speed: float = 0.0
 var _eat_left: float = 0.0
 var _send: float = 0.0
-var _phase: float = 0.0
+var _gait: DogGait
+var _joints: PackedVector3Array = []
 var _sitting: bool = false
+## 0 on its feet, 1 sitting.
+var _sat: float = 0.0
 var _target: Player
 var _trails: Dictionary[int, FollowTrail] = {}
 var _lost_for: float = 0.0
@@ -167,6 +172,11 @@ func _build() -> void:
 		var mesh: MeshInstance3D = node as MeshInstance3D
 		_parts[StringName(mesh.name)] = mesh
 		_paint(mesh)
+	var stands: PackedFloat32Array = []
+	for leg: StringName in DogGait.LEGS:
+		_joints.append(_parts[leg].position)
+		stands.append(_foot_of(_parts[leg] as MeshInstance3D))
+	_gait = DogGait.new(_joints, stands)
 	_voice = AudioStreamPlayer3D.new()
 	_voice.name = "Voice"
 	_voice.bus = Settings.BUS_SFX
@@ -233,8 +243,8 @@ func _wake(share: float) -> void:
 	_sleeping.visible = share < WAKES_AT
 	_walker.visible = share >= WAKES_AT
 	_walker.position.y = -LIES_LOW * (1.0 - up)
-	for leg: StringName in [&"LegFL", &"LegFR", &"LegBL", &"LegBR"]:
-		_turn(leg, 1.25 * (1.0 - up))
+	for leg: int in 4:
+		_bend(leg, 1.25 * (1.0 - up), 0.0, 0.0)
 	if _parts.has(&"Head"):
 		_parts[&"Head"].rotation.x = lerpf(-0.35, 0.25, up)
 	if _food != null:
@@ -272,6 +282,18 @@ func set_state(saved: Dictionary) -> void:
 		_apply_state.rpc(State.FOLLOWING if is_fed else State.SLEEPING, _home.origin, _home.basis.get_euler().y)
 
 
+## How far ahead of its joint the sole of a leg is, as it was modelled.
+static func _foot_of(leg: MeshInstance3D) -> float:
+	var lowest: float = leg.mesh.get_aabb().position.y + 0.03
+	var sole: PackedFloat32Array = []
+	for surface: int in leg.mesh.get_surface_count():
+		for point: Vector3 in leg.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+			if point.y < lowest:
+				sole.append(point.z)
+	sole.sort()
+	return (sole[0] + sole[-1]) / 2.0
+
+
 ## The colours of our models are in the vertices; the PS1 material is told so.
 static func _paint(mesh: MeshInstance3D) -> void:
 	for surface: int in mesh.mesh.get_surface_count():
@@ -280,7 +302,7 @@ static func _paint(mesh: MeshInstance3D) -> void:
 			# A copy: PsxMaterial hands out one cached material for every mesh of the same source.
 			var own: ShaderMaterial = material.duplicate() as ShaderMaterial
 			own.set_shader_parameter(&"use_vertex_color", true)
-			mesh.set_surface_override_material(surface, own)
+			OwnPaint.give(mesh, surface, own)
 
 
 ## Host: what is in this player's hands is dog food. Says so when it is not.
@@ -332,6 +354,7 @@ func _apply_state(new_state: int, at: Vector3, yaw: float) -> void:
 	if _food != null:
 		_food.visible = state == State.EATING
 	_bite_in = 0.4
+	_gait.stand(global_transform)
 
 
 ## Every peer: the tin of whoever feeds it goes over the bowl (over its nose, where there is no bowl near them).
@@ -602,37 +625,43 @@ func _apply_pose(at: Vector3, yaw: float, speed: float, sitting: bool, in_state:
 	_speed = speed
 
 
-## Legs swing by the distance walked, the head dips while it eats, the tail wags; sitting folds the hind legs.
+## The legs stand on the feet (DogGait), the head dips while it eats, the tail wags; sitting folds the hind legs.
 func _animate(delta: float) -> void:
-	_phase += minf(_speed * STRIDE, MOST_STEPS) * delta * TAU
-	var swing: float = sin(_phase) * minf(SWING * _speed / TROT, RUN_SWING)
-	_turn(&"LegFL", swing)
-	_turn(&"LegBR", swing)
-	_turn(&"LegFR", -swing)
-	_turn(&"LegBL", -swing)
+	_gait.advance(global_transform, delta)
+	var pace: float = _gait.speed
+	_sat = move_toward(_sat, 1.0 if _sitting and pace < STANDS else 0.0, delta / SITS_DOWN)
+	# Running, it bounds: highest when all its feet are off the ground, its chest down as they land.
+	var run: float = _gait.run_share()
+	var beat: float = TAU * _gait.phase
+	_walker.position.y = lerpf(maxf(sin(beat - 0.6), 0.0) * 0.09 * run, -SIT_LOW, _sat)
+	_walker.rotation.x = lerpf(cos(beat - 0.6) * 0.08 * run, -SIT_TIP, _sat)
+	# What the body does above them, the legs take back: a foot that is down stays down.
+	var lifted: float = _walker.position.y * (1.0 - _sat)
+	for leg: int in 4:
+		var ahead: float = _gait.ahead[leg] + _walker.rotation.x * (1.0 - _sat)
+		if leg >= DogGait.BACK_LEFT:
+			ahead = lerpf(ahead, SIT_LEGS, _sat)
+		else:
+			ahead = lerpf(ahead, -SIT_TIP, _sat)
+		_bend(leg, ahead, _gait.aside[leg] * (1.0 - _sat), lerpf(_gait.drawn_up[leg] - lifted, SIT_FRONT if leg < DogGait.BACK_LEFT else 0.0, _sat))
+	var nod: float = sin(beat * (1.0 if pace > DogGait.GALLOPS_FROM else 2.0)) * 0.06 * minf(pace / WALK, 1.0)
 	var eating: bool = state == State.EATING and _speed < 0.1
 	if _parts.has(&"Head"):
 		# Positive turns the nose down: into the food while it eats, a small nod with each step.
-		_parts[&"Head"].rotation.x = 0.6 + sin(Time.get_ticks_msec() / 180.0) * 0.1 if eating else absf(swing) * 0.15
+		_parts[&"Head"].rotation.x = 0.6 + sin(GameClock.msec() / 180.0) * 0.1 if eating else nod
 	var is_glad: bool = _petted_for > 0.0
 	if is_glad and _parts.has(&"Head"):
 		# Into the hand, and up at them.
-		_parts[&"Head"].rotation.x = -0.35 + sin(Time.get_ticks_msec() / 160.0) * 0.12
+		_parts[&"Head"].rotation.x = -0.35 + sin(GameClock.msec() / 160.0) * 0.12
 	if _parts.has(&"Tail"):
-		_parts[&"Tail"].rotation.z = sin(Time.get_ticks_msec() / (55.0 if is_glad else 90.0)) * (0.7 if is_glad else (0.5 if eating or _speed > 0.5 else 0.25))
-	if _sitting:
-		_turn(&"LegBL", 1.1)
-		_turn(&"LegBR", 1.1)
-	# Running, it bounds a little.
-	var bound: float = clampf((_speed - TROT) / TROT, 0.0, 1.0)
-	_walker.position.y = -0.12 if _sitting else absf(sin(_phase)) * 0.07 * bound
-	_walker.rotation.x = -0.35 if _sitting else cos(_phase) * 0.07 * bound
+		_parts[&"Tail"].rotation.z = sin(GameClock.msec() / (55.0 if is_glad else 90.0)) * (0.7 if is_glad else (0.5 if eating or _speed > 0.5 else 0.25))
 
 
-## Forward swing about the part's joint (the model faces +Z: a positive angle moves the foot forward).
-func _turn(part: StringName, angle: float) -> void:
-	if _parts.has(part):
-		_parts[part].rotation.x = -angle
+## A leg about its joint (the model faces +Z): the foot so far ahead and to the left, the leg drawn up by so much.
+func _bend(leg: int, ahead: float, aside: float, up: float) -> void:
+	var part: Node3D = _parts[DogGait.LEGS[leg]]
+	part.rotation = Vector3(-ahead, 0.0, aside)
+	part.position = _joints[leg] + part.basis.y * clampf(up, -0.02, 0.16)
 
 
 func _send_state(peer: int) -> void:

@@ -84,10 +84,10 @@ const CASHIER_AT: Vector3 = Vector3(1582.8, 9.19, -99.98)
 const CASHIER_YAW: float = -1.718
 ## The newspaper on the counter (paper_news_02), with the smeared notice about the cow; read from this near.
 const NOTICE_REACH: float = 2.6
-## So much of its face has to be turned to them (1: straight), and the door waits for them this long at the most: for the
-## others to finish their line, then from the first word of the reading (seconds): it would take the sheet away from their eyes.
+## So much of its face has to be turned to them (1: straight), and the door hangs back for them this long, once (seconds):
+## the big letters are seen, and whoever just walks in does not run against the glass. The words are read out either way.
 const NOTICE_FACES: float = 0.35
-const NOTICE_WAITS: Vector2 = Vector2(4.5, 2.2)
+const NOTICE_WAITS: float = 0.3
 const NOTICE_LINE: String = "S3_FLYER"
 ## The toilet room in model coordinates (x and z): the artist's 2.7 x 2.9 m room in the far left corner of the hall.
 const TOILET: Rect2 = Rect2(1570.9, -107.5, 3.0, 3.1)
@@ -219,7 +219,7 @@ var notes: ShopNotes:
 		notes = value
 		if value != null and value.door != null:
 			value.door.stays_shut_for = _door_waits_for
-var _door_waits: float = NOTICE_WAITS.x
+var _door_waits: float = NOTICE_WAITS
 var _is_notice_next: bool = false
 ## The old sign at the fork; none in a test that has the story alone.
 var fork_sign: VillageSign
@@ -835,7 +835,7 @@ func _keep_the_tape(team: Array[Player]) -> bool:
 
 ## Host: a line right after another one. The subtitle shows one at a time, so it waits until the first has been read.
 func _say_next(speaker: String, key: String, colour: Color) -> void:
-	get_tree().create_timer(READ_SECONDS).timeout.connect(narrator.say.bind(speaker, key, colour))
+	get_tree().create_timer(READ_SECONDS, false).timeout.connect(narrator.say.bind(speaker, key, colour))
 
 
 func _nag(delta: float) -> void:
@@ -979,7 +979,7 @@ func _tell_busy(delta: float) -> void:
 		for player: Player in Graybox.players(get_tree()):
 			if is_in_toilet(player.global_position):
 				TeamPatience.bring(player, RiversideKit.to_world(WAY_IN[AT_DOOR_INDEX - 2]), player.global_rotation.y)
-	var now: float = Time.get_ticks_msec() / 1000.0
+	var now: float = GameClock.msec() / 1000.0
 	if now - _busy_clock > 8.0:
 		_busy_clock = now
 		narrator.say(SPEAKER, "FR_BUSY")
@@ -1099,8 +1099,6 @@ func _mind_the_notice(team: Array[Player], delta: float) -> void:
 	if notes == null:
 		return
 	if narrator.heard.has(NOTICE_LINE):
-		if _is_notice_next and _door_waits > 0.0:
-			_door_waits = NOTICE_WAITS.y
 		_is_notice_next = false
 		_door_waits -= delta
 		return

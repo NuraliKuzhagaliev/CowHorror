@@ -30,6 +30,15 @@ const GLASS_LIT: Color = Color(1.0, 0.72, 0.36)
 const GLASS_DEAD: Color = Color(0.09, 0.08, 0.07)
 ## So far to each side his head turns (radians).
 const HEAD_TURN: float = 1.1
+## His body is lifted onto a step in one tick: what is seen of him goes up and down evenly, this share of the way a second (the
+## second number for each metre a second he goes), never further off than LAGS (metres). Further than PUT he was put somewhere.
+const FOLLOWS: Vector2 = Vector2(5.0, 1.8)
+const LAGS: float = 0.5
+const PUT: float = 0.9
+## The ground is felt this far above and below his floor (metres); stairs are so steep (metres up for each metre on).
+const FEELS_UP: float = 0.75
+const FEELS_DOWN: float = 0.9
+const STAIRS: float = 0.5
 
 var stride: GiantStride
 var carry: float = 0.0
@@ -65,6 +74,11 @@ var _model: Node3D
 ## Part of his body -> its own mesh, while he wears the thin one.
 var _full: Dictionary[MeshInstance3D, Mesh] = {}
 var _stoop: float = 0.0
+## The body whose feet feel the ground, and the height he is shown at (world).
+var _walker: CollisionObject3D
+var _shown_at: float = NAN
+var _was_at: float = NAN
+var _climb: float = 0.0
 var _glass_out: float = 0.0
 
 
@@ -79,6 +93,38 @@ func setup(model: Node3D) -> void:
 	stride.foot_down.connect(_on_foot_down)
 
 
+## He has the world's ground under him: steps and stairs, each foot for itself.
+func walk_on_ground(walker: CollisionObject3D) -> void:
+	_walker = walker
+	stride.ground = _ground_under
+
+
+## The height of what a foot at this point of the world would stand on; his own floor where there is nothing near it.
+func _ground_under(point: Vector3) -> float:
+	var level: float = _walker.global_position.y
+	var from: Vector3 = Vector3(point.x, level + FEELS_UP, point.z)
+	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * (FEELS_UP + FEELS_DOWN), 1, [_walker.get_rid()])
+	ray.hit_from_inside = true
+	var hit: Dictionary = _walker.get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty() or (hit["normal"] as Vector3).y < 0.5:
+		return level
+	return (hit["position"] as Vector3).y
+
+
+func _climb_evenly(delta: float, speed: float) -> void:
+	var now: float = _walker.global_position.y
+	if is_nan(_shown_at) or absf(now - _was_at) > PUT:
+		_shown_at = now
+		_climb = 0.0
+	var before: float = _shown_at
+	_was_at = now
+	_shown_at = clampf(lerpf(_shown_at, now, 1.0 - exp(-(FOLLOWS.x + FOLLOWS.y * speed) * delta)), now - LAGS, now + LAGS)
+	if speed > 0.2:
+		_climb = lerpf(_climb, absf(_shown_at - before) / (speed * delta), 1.0 - exp(-4.0 * delta))
+	stride.steep = smoothstep(0.15, STAIRS, _climb)
+	_model.position.y = _shown_at - now
+
+
 ## For a body without a world of its own (the man with the sack).
 func update(speed: float, _wants_lean: bool) -> void:
 	drive(get_physics_process_delta_time(), speed, INF)
@@ -90,6 +136,8 @@ func drive(delta: float, speed: float, clearance: float) -> void:
 	# Down quickly, up again slowly: he never straightens up into a lintel.
 	_stoop = move_toward(_stoop, wanted, STOOP_RATE * (1.0 if wanted > _stoop else 0.45) * delta)
 	stride.speed = speed / SCALE
+	if _walker != null:
+		_climb_evenly(delta, speed)
 	# Sitting he has room enough over him.
 	stride.stoop = _stoop * (1.0 - sit)
 	stride.sit = sit

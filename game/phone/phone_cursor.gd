@@ -63,7 +63,7 @@ func _stamp(art: PackedStringArray, from: Vector2, pixel: float, is_shadow: bool
 
 
 func _spark(at: Vector2, pixel: float) -> void:
-	var far: float = 1.0 + float(int(Time.get_ticks_msec() / 160.0) % 2)
+	var far: float = 1.0 + float(int(GameClock.msec() / 160.0) % 2)
 	for way: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 		draw_rect(Rect2(at + way * pixel * far, Vector2.ONE * pixel), SPARK)
 	draw_rect(Rect2(at, Vector2.ONE * pixel), Color.WHITE)

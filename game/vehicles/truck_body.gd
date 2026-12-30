@@ -166,7 +166,7 @@ static func _prepare(model: Node) -> void:
 			if source == null:
 				continue
 			var own: StandardMaterial3D = _owned(source)
-			mesh.set_surface_override_material(surface, own)
+			OwnPaint.give(mesh, surface, own)
 
 
 static var _own_materials: Dictionary[int, StandardMaterial3D] = {}

@@ -361,7 +361,7 @@ func _rustle(from: Vector3, to: Vector3) -> void:
 	var steps: int = 12
 	for step: int in steps:
 		var at: Vector3 = from.lerp(to, float(step) / float(steps - 1))
-		get_tree().create_timer(RUSTLE_SECONDS * float(step) / float(steps)).timeout.connect(
+		get_tree().create_timer(RUSTLE_SECONDS * float(step) / float(steps), false).timeout.connect(
 			func() -> void: Sfx.play_at(self, "click", at + Vector3.UP * 0.5, -8.0, 0.6, 25.0)
 		)
 
@@ -373,7 +373,7 @@ func _buzz_phone(delta: float) -> void:
 	if not lying:
 		return
 	_buzz_clock -= delta
-	_phone_light.light_energy = 0.6 + 0.6 * sin(Time.get_ticks_msec() / 90.0)
+	_phone_light.light_energy = 0.6 + 0.6 * sin(GameClock.msec() / 90.0)
 	if _buzz_clock <= 0.0:
 		_buzz_clock = 1.4
 		Sfx.play_at(self, "click", phone.global_position, -2.0, 0.5, 40.0)

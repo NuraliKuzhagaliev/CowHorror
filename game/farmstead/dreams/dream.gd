@@ -16,6 +16,8 @@ const MOON: Color = Color(0.62, 0.72, 1.0)
 const RED_MOON: Color = Color(1.0, 0.16, 0.10)
 const AMBIENT: Color = Color(0.24, 0.29, 0.42)
 const PICTURES: String = "res://assets/sky/textures/%s.png"
+const SKY_SHADER: Shader = preload("res://game/farmstead/dreams/dream_sky.gdshader")
+const SCREEN_SHADER: Shader = preload("res://game/farmstead/dreams/dream_screen.gdshader")
 ## The sky one falls asleep under ("" : blackness) and the one of the nightmare.
 const PLAIN_SKY: Dictionary[StringName, String] = {
 	&"bridge": "", &"house": "sky_2_night_stars", &"field": "sky_2_night_stars", &"tree": "sky_3_night_clouds",
@@ -153,7 +155,7 @@ func _lay_trap() -> void:
 
 func _build_sky() -> void:
 	_sky = ShaderMaterial.new()
-	_sky.shader = preload("res://game/farmstead/dreams/dream_sky.gdshader")
+	_sky.shader = SKY_SHADER
 	_sky.set_shader_parameter(&"void_first", PLAIN_SKY[theme] == "")
 	if PLAIN_SKY[theme] != "":
 		_sky.set_shader_parameter(&"sky_a", load(PICTURES % PLAIN_SKY[theme]))
@@ -186,7 +188,7 @@ func _build_sky() -> void:
 
 func _build_screen() -> void:
 	_screen = ShaderMaterial.new()
-	_screen.shader = preload("res://game/farmstead/dreams/dream_screen.gdshader")
+	_screen.shader = SCREEN_SHADER
 	_screen.set_shader_parameter(&"shut", 1.0)
 	var layer: CanvasLayer = CanvasLayer.new()
 	layer.name = "Screen"

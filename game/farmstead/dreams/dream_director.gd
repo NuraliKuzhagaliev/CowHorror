@@ -65,6 +65,7 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	# What the dreams are made of is read with the level, not when the first one falls asleep: the host's game would stop.
 	DreamKit.materials()
+	DreamWarmUp.create(self)
 	multiplayer.peer_connected.connect(_send_state)
 	multiplayer.peer_disconnected.connect(_on_peer_left)
 

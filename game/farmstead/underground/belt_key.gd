@@ -234,8 +234,8 @@ func _process(delta: float) -> void:
 	if in_hand > 0.0:
 		place = place.lerp(his * _farmer.rig().hand(GiantStride.LEFT) + Vector3.DOWN * 0.08, smoothstep(0.0, 1.0, in_hand))
 	if _pulled > 0.0:
-		place += Vector3(sin(Time.get_ticks_msec() * 0.043), cos(Time.get_ticks_msec() * 0.037), 0.0) * TREMBLE
-	var hang: Basis = Basis(Vector3.UP, his.basis.get_euler().y) * Basis(Vector3.RIGHT, _swing * sin(Time.get_ticks_msec() * 0.012))
+		place += Vector3(sin(GameClock.msec() * 0.043), cos(GameClock.msec() * 0.037), 0.0) * TREMBLE
+	var hang: Basis = Basis(Vector3.UP, his.basis.get_euler().y) * Basis(Vector3.RIGHT, _swing * sin(GameClock.msec() * 0.012))
 	_ring.global_transform = Transform3D(hang.scaled(Vector3.ONE * lerpf(RING_SCALE, SHOWN_SCALE, in_hand)), place)
 
 

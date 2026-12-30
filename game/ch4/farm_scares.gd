@@ -158,12 +158,12 @@ func _on_living_entered(body: Node3D) -> void:
 		return
 	_tv_started = true
 	var gen: int = _generation
-	await get_tree().create_timer(TV_DELAY).timeout
+	await get_tree().create_timer(TV_DELAY, false).timeout
 	if gen != _generation:
 		return
 	_apply_tv.rpc(true)
 	_say_all("C4_TV_AD")
-	await get_tree().create_timer(TV_AD_SECONDS).timeout
+	await get_tree().create_timer(TV_AD_SECONDS, false).timeout
 	if gen != _generation:
 		return
 	_say_all("C4_TV_STATIC")
@@ -188,12 +188,12 @@ func _play_reveal() -> void:
 	var door: Door = _house.cellar_door
 	NoiseSystem.report(door.global_position, 15.0, NoiseSystem.Kind.DOOR)
 	_cue.rpc("hit_wood", door.global_position, 0.6)
-	await get_tree().create_timer(REVEAL_CHAIN_AT).timeout
+	await get_tree().create_timer(REVEAL_CHAIN_AT, false).timeout
 	if gen != _generation:
 		return
 	door.monster_open(STAIR_MID, true)
 	_cue.rpc("slam_metal", door.global_position, 0.8)
-	await get_tree().create_timer(REVEAL_FARMER_AT - REVEAL_CHAIN_AT).timeout
+	await get_tree().create_timer(REVEAL_FARMER_AT - REVEAL_CHAIN_AT, false).timeout
 	if gen != _generation:
 		return
 	_monsters.farmer.activate(STAIR_MID)
@@ -222,7 +222,7 @@ func _play_power_on() -> void:
 	NoiseSystem.report(_barn.grinder.global_position, GRINDER_RADIUS, NoiseSystem.Kind.ENGINE)
 	_siren.rpc()
 	_bark("C4_BARK_POWER")
-	await get_tree().create_timer(SIREN_SECONDS).timeout
+	await get_tree().create_timer(SIREN_SECONDS, false).timeout
 	if gen == _generation:
 		_monsters.update_zones()
 
@@ -232,7 +232,7 @@ func _siren() -> void:
 	# STUB: no siren sample yet; a car engine at low pitch stands in for 5 s.
 	var voice: AudioStreamPlayer3D = Sfx.play_at(self, "engine_car", FarmLayout.FUSE_BOX, 3.0, 0.45, 90.0)
 	if voice != null:
-		get_tree().create_timer(SIREN_SECONDS).timeout.connect(voice.queue_free)
+		get_tree().create_timer(SIREN_SECONDS, false).timeout.connect(voice.queue_free)
 
 
 # ---- helpers ------------------------------------------------------------------------------

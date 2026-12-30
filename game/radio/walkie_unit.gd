@@ -100,14 +100,14 @@ func play_voice(frames: PackedVector2Array) -> void:
 	_ensure_speaker()
 	if _playback == null or frames.is_empty():
 		return
-	_last_rx_msec = Time.get_ticks_msec()
+	_last_rx_msec = GameClock.msec()
 	var heard: PackedVector2Array = _radio_fx.process(frames, (_speaker.stream as AudioStreamGenerator).mix_rate)
 	_playback.push_buffer(heard.slice(0, _playback.get_frames_available()))
 
 
 ## True for a moment after voice came in (the HUD lights "RX").
 func is_receiving() -> bool:
-	return Time.get_ticks_msec() - _last_rx_msec < 400
+	return GameClock.msec() - _last_rx_msec < 400
 
 
 func _ensure_speaker() -> void:

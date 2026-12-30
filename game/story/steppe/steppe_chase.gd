@@ -492,7 +492,7 @@ func _darken_the_herd() -> void:
 ## Her legs grab at the cow she throws, for a moment.
 func _grab(one: HerdCow) -> void:
 	cow.reach_for(one)
-	await get_tree().create_timer(GRAB_SECONDS).timeout
+	await get_tree().create_timer(GRAB_SECONDS, false).timeout
 	if is_inside_tree() and is_instance_valid(cow):
 		cow.retract()
 

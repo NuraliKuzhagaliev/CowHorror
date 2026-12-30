@@ -35,7 +35,7 @@ static func sample(tree: SceneTree, view: Transform3D, ctx: Dictionary) -> Dicti
 		var field: float = float(ctx["hfov"])
 		if not ClipScorer.in_frame(angle, field):
 			continue
-		var now: float = float(ctx.get("now", Time.get_ticks_msec() / 1000.0))
+		var now: float = float(ctx.get("now", GameClock.msec() / 1000.0))
 		var lit: bool = is_lit(tree, centre)
 		var q: float = ClipScorer.sample_quality({
 			"distance": distance, "angle": angle, "hfov": field, "height": subject.height,

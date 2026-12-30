@@ -70,7 +70,7 @@ func _physics_process(delta: float) -> void:
 
 func _process(_delta: float) -> void:
 	# The strips move with the wind of the night.
-	var time: float = Time.get_ticks_msec() * 0.001
+	var time: float = GameClock.msec() * 0.001
 	for index: int in _strips.size():
 		var sway: float = sin(time * 2.1 + index * 1.7) * 0.22 + sin(time * 5.3 + index) * 0.07
 		_strips[index].rotation = Vector3(0.18 + sway * (0.5 + WindField.strength_now()), 0.0, sway * 0.3)
@@ -170,7 +170,7 @@ func _apply_torn(peer: int, character: int) -> void:
 	_hang_strip(peer, character)
 	if peer != multiplayer.get_unique_id():
 		WorldSfx.play_at(self, "jacket_tear", global_position + Vector3.UP * 0.9, 2.0, 1.0, 24.0)
-	get_tree().create_timer(BELL_IN).timeout.connect(_ring)
+	get_tree().create_timer(BELL_IN, false).timeout.connect(_ring)
 
 
 func _ring() -> void:

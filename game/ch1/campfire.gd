@@ -65,7 +65,7 @@ func _build_look() -> void:
 
 func _process(_delta: float) -> void:
 	if is_lit:
-		_flame.light_energy = 2.0 + 0.5 * sin(Time.get_ticks_msec() * 0.021) + 0.3 * sin(Time.get_ticks_msec() * 0.053)
+		_flame.light_energy = 2.0 + 0.5 * sin(GameClock.msec() * 0.021) + 0.3 * sin(GameClock.msec() * 0.053)
 
 
 ## Host: a player uses the pit.

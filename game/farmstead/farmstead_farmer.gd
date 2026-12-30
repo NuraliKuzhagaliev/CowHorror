@@ -176,6 +176,9 @@ var _last_look: Node3D
 var quarry: Player
 ## The low ways under the farm, from the level.
 var crawls: Array[AABB] = []
+## The engine works his map out in the background, on a busy computer for seconds after the farm is there. Until then he has
+## no way to anywhere and stands; that is not being stuck, and what he was sent to do still holds.
+var _waits_for_the_map: bool = false
 ## Since he took them all: thin, bent and jerky, and on all fours in the holes.
 var is_gaunt: bool = false
 ## Host: how long he has come no further though he goes, from where, and which way he steps off what holds him.
@@ -334,6 +337,7 @@ func _build_body() -> void:
 	_body_shape.position.y = TALL / 2.0
 	add_child(_body_shape)
 	_rig = dress(self)
+	rig().walk_on_ground(self)
 	_upper_shape = CylinderShape3D.new()
 	_upper_shape.radius = CHEST_GIRTH / 2.0
 	var shape: CollisionShape3D = CollisionShape3D.new()
@@ -589,6 +593,11 @@ func _walk_to(goal: Vector3, speed: float, delta: float) -> void:
 	var next: Vector3 = goal
 	if _has_navigation() and not _agent.is_navigation_finished():
 		next = _agent.get_next_path_position()
+	_waits_for_the_map = _has_navigation() and _agent.get_current_navigation_path().is_empty()
+	if _waits_for_the_map:
+		if _clock < _hurry_until:
+			_hurry_until += delta
+		return
 	var way: Vector3 = (next - global_position) * Vector3(1.0, 0.0, 1.0)
 	if way.length() < 0.05:
 		return
@@ -613,6 +622,14 @@ func _walk_to(goal: Vector3, speed: float, delta: float) -> void:
 	var flat: Vector3 = Vector3(velocity.x, 0.0, velocity.z)
 	if is_on_floor() and flat.length() > 0.1:
 		_step_up(flat.normalized() * STEP_AHEAD)
+
+
+func _is_stuck(delta: float) -> bool:
+	if _waits_for_the_map:
+		_stuck_timer = 0.0
+		_stuck_at = global_position
+		return false
+	return super._is_stuck(delta)
 
 
 func _step_off_a_corner(delta: float) -> void:

@@ -139,7 +139,7 @@ func take(player: Player, good: int) -> void:
 		problem = "MSG_BACKPACK_FULL"
 	if problem != "":
 		player.show_message(problem)
-		var now: float = Time.get_ticks_msec() / 1000.0
+		var now: float = GameClock.msec() / 1000.0
 		if now >= _put_back_after.get(good, 0.0):
 			_put_back_after[good] = now + PUT_BACK_EVERY
 			_apply_put_back.rpc(good)

@@ -116,9 +116,9 @@ func complete_chapter(expected_chapter: int = 0, seamless: bool = false) -> void
 	if not multiplayer.is_server() or ending != &"":
 		return
 	# Two players in the exit at once, or a re-entry during the load, must not skip a chapter.
-	if (expected_chapter != 0 and expected_chapter != chapter) or Time.get_ticks_msec() < _busy_until_msec:
+	if (expected_chapter != 0 and expected_chapter != chapter) or GameClock.msec() < _busy_until_msec:
 		return
-	_busy_until_msec = Time.get_ticks_msec() + cooldown_msec
+	_busy_until_msec = GameClock.msec() + cooldown_msec
 	if CheckpointService.current != null:
 		CheckpointService.current.last = {}
 	# The finished chapter's checkpoint must not come back with Continue (the real save only, as for an ending). A change

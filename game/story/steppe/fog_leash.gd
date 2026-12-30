@@ -69,12 +69,12 @@ func _lead_back(player: Player) -> void:
 	_led[peer] = true
 	if _is_here(peer):
 		_apply_black.rpc_id(peer)
-	await get_tree().create_timer(FADE_OUT + 0.05).timeout
+	await get_tree().create_timer(FADE_OUT + 0.05, false).timeout
 	if not is_inside_tree():
 		return
 	if is_instance_valid(player) and not player.is_dead:
 		_put_back(player)
-	await get_tree().create_timer(BLACK).timeout
+	await get_tree().create_timer(BLACK, false).timeout
 	_led.erase(peer)
 
 

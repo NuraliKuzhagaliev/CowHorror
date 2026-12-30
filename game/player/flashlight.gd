@@ -327,7 +327,7 @@ func use(torch: WorldItem) -> void:
 func _tell_newcomer(peer_id: int) -> void:
 	if not is_multiplayer_authority():
 		return
-	await get_tree().create_timer(NEWCOMER_SECONDS).timeout
+	await get_tree().create_timer(NEWCOMER_SECONDS, false).timeout
 	if is_inside_tree() and item != null and multiplayer.get_peers().has(peer_id):
 		_apply_item.rpc_id(peer_id, get_path_to(item))
 		if contact.is_sinking:
@@ -549,7 +549,7 @@ func _follow_the_hand() -> void:
 	var turn: Vector3 = HandPath.LAMP_TURN * (PI / 180.0) * (1.0 - up)
 	turn += _player.animator.sway_turn() * BEAM_SWAY
 	if is_shaking:
-		var time: float = Time.get_ticks_msec() * 0.001
+		var time: float = GameClock.msec() * 0.001
 		turn += Vector3(sin(time * 27.0), sin(time * 23.0), 0.0) * 0.07
 	rotation = Vector3(turn.x, turn.y, 0.0)
 	if is_multiplayer_authority():
@@ -607,7 +607,7 @@ func _light_the_lens(share: float) -> void:
 			_lens.emission = light_color
 			if is_multiplayer_authority():
 				HeldLook.adopt(_lens)
-			glass.set_surface_override_material(0, _lens)
+			OwnPaint.give(glass, 0, _lens)
 	if _lens != null:
 		_lens.emission_energy_multiplier = LENS_GLOW * share
 

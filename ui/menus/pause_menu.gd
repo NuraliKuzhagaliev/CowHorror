@@ -1,7 +1,11 @@
 class_name PauseMenu
 extends Control
-## Esc frees the mouse and this appears, over the game (the game keeps running in co-op).
+## Esc frees the mouse and this appears, over the game. Alone the game stands still behind it (`GameClock`); with others it
+## goes on, and a line says so.
 ## Resume, the checkpoints, "I am stuck", the players (host), Settings, the temporary multiplayer tools, and Quit.
+
+## What takes the mouse for its own buttons (a keypad, the till): no menu appears over it.
+const HAS_THE_MOUSE: StringName = &"has_the_mouse"
 
 signal main_menu_requested
 ## The host picked a checkpoint of this run (its place in CheckpointHistory.saves), or its first chapter's start.
@@ -12,6 +16,11 @@ signal beginning_requested
 static var dev_open: bool = false
 
 var _main_panel: PanelContainer
+## Whether the game waits for them or not.
+var _state: Label
+## Without a window the mouse is always free: there nothing stops unless a test asks for it.
+var stops_the_game: bool = DisplayServer.get_name() != "headless"
+var is_mouse_free: Callable = func() -> bool: return Input.mouse_mode == Input.MOUSE_MODE_VISIBLE
 var _settings: SettingsMenu
 var _checkpoints: CheckpointList
 var _players: PlayerList
@@ -22,6 +31,7 @@ var _invite_button: Button
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	anchor_right = 1.0
 	anchor_bottom = 1.0
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -31,6 +41,11 @@ func _ready() -> void:
 	_main_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var box: VBoxContainer = VBoxContainer.new()
 	_main_panel.add_child(box)
+	_state = Label.new()
+	_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_state.custom_minimum_size = Vector2(320.0, 0.0)
+	box.add_child(_state)
 	for entry: Array in [
 		["UI_RESUME", _resume], ["UI_RETURN_TO_CHECKPOINT", _open_checkpoints], ["UI_STUCK", _free_me], ["UI_INVITE", _invite], ["UI_PLAYERS", _open_players], ["UI_SETTINGS", _open_settings], ["UI_MULTIPLAYER", _toggle_dev],
 		["UI_MAIN_MENU", _to_main_menu], ["UI_QUIT", _quit],
@@ -80,35 +95,76 @@ func _process(_delta: float) -> void:
 			_close_players()
 			_close_settings()
 			_close_checkpoints()
+	_stop_the_game(is_open and stops_the_game and stops_for(multiplayer.is_server(), multiplayer.get_peers().size(), SeamlessCut.is_crossing))
+	if is_open:
+		_state.text = "UI_GAME_STOPPED" if GameClock.is_stopped() else "UI_GAME_GOES_ON"
+
+
+func _exit_tree() -> void:
+	GameClock.go(get_tree())
+
+
+## Nobody else is here, and none of them is on the way from one level into the next: that has to come to its end.
+static func stops_for(is_host: bool, others: int, is_crossing: bool) -> bool:
+	return is_host and others == 0 and not is_crossing
+
+
+func _stop_the_game(stop: bool) -> void:
+	if stop:
+		GameClock.stop(get_tree())
+	else:
+		GameClock.go(get_tree())
+
+
+## Behind a stopped game nobody else hears the keys: Esc goes one step back, a click beside the menu goes on.
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event.is_action_pressed(&"pause"):
+		get_viewport().set_input_as_handled()
+		_step_back()
+	elif event is InputEventMouseButton and event.is_pressed() and _main_panel.visible:
+		get_viewport().set_input_as_handled()
+		_resume()
+
+
+func _step_back() -> void:
+	if _main_panel.visible:
+		_resume()
+	elif _settings.visible:
+		_settings.step_back()
+	elif _checkpoints.visible:
+		_close_checkpoints()
+	else:
+		_close_players()
 
 
 ## Whenever the mouse is free and nothing else (lobby, keypad, loading) has it.
 func _wants_to_show() -> bool:
-	if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+	if not bool(is_mouse_free.call()):
 		return false
 	for sibling: String in ["Lobby", "Loading"]:
 		var other: Control = get_parent().get_node_or_null(sibling) as Control
 		if other != null and other.visible:
 			return false
-	for node: Node in get_tree().get_nodes_in_group(&"players"):
-		# Sitting on a bike locks the walking, not the menu.
-		var player: Player = node as Player
-		if player.is_multiplayer_authority() and player.input_locked and player.vehicle == null:
-			return false
-	if BackpackPanel.is_open or DevPanel.is_open:
+	# Whoever is carried, dreams, is shoved or watches a scene cannot walk, but Esc is theirs all the same.
+	if get_tree().get_first_node_in_group(HAS_THE_MOUSE) != null or BackpackPanel.is_open or DevPanel.is_open:
 		return false
 	for child: Node in get_parent().get_children():
-		if child is MainMenu and (child as MainMenu).visible:
+		# The last card has the mouse for its own button.
+		if (child is MainMenu or child is EndingScreen) and (child as Control).visible:
 			return false
 	return true
 
 
 func _to_main_menu() -> void:
+	_stop_the_game(false)
 	main_menu_requested.emit()
 
 
 func _resume() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_stop_the_game(false)
 
 
 func _open_checkpoints() -> void:

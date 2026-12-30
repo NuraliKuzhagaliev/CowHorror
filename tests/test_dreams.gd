@@ -157,6 +157,24 @@ func test_every_material_of_the_worlds_is_in_the_artists_file() -> void:
 	assert_not_null(DreamKit.shell())
 
 
+## A machine that has never drawn a dream needs up to 0.7 s to get ready for one: it does so while the farm is loading.
+func test_all_a_dream_is_drawn_with_is_there_once_while_the_farm_loads() -> void:
+	assert_true(FileAccess.get_file_as_string("res://game/farmstead/dreams/dream_director.gd").contains("DreamWarmUp.create(self)"))
+	var warm: DreamWarmUp = DreamWarmUp.create(_level)
+	var shown: Array[Material] = []
+	for node: Node in warm.find_children("*", "GeometryInstance3D", true, false):
+		var thing: GeometryInstance3D = node as GeometryInstance3D
+		assert_eq(thing.layers, DreamBuilder.LAYER, "%s is seen by nobody on the farm" % thing.name)
+		var mesh: Mesh = (thing as MeshInstance3D).mesh if thing is MeshInstance3D else null
+		if mesh != null and thing.material_override == null:
+			for surface: int in mesh.get_surface_count():
+				shown.append(mesh.surface_get_material(surface))
+	for material: StringName in DreamKit.materials():
+		assert_has(shown, DreamKit.materials()[material], material)
+	await wait_process_frames(DreamWarmUp.FRAMES + 2)
+	assert_false(is_instance_valid(warm), "and then it goes")
+
+
 func test_the_friends_have_a_free_way() -> void:
 	for theme: StringName in DreamRules.THEMES:
 		var world: DreamWorld = _world(theme, 5)

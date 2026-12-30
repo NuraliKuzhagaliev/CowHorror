@@ -19,6 +19,7 @@ func _ready() -> void:
 	layer = 20
 	_player.input_locked = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	add_to_group(PauseMenu.HAS_THE_MOUSE)
 	for digit: int in 10:
 		(%Pad.get_node("D%d" % digit) as Button).pressed.connect(_type.bind(str(digit)))
 	(%Erase as Button).pressed.connect(_erase)
@@ -61,7 +62,7 @@ func show_result(result: StringName) -> void:
 	match result:
 		&"solved":
 			_note.text = tr("UI_CODE_OK")
-			get_tree().create_timer(0.8).timeout.connect(queue_free)
+			get_tree().create_timer(0.8, false).timeout.connect(queue_free)
 		&"wrong":
 			_note.text = tr("UI_CODE_WRONG")
 			_typed = ""

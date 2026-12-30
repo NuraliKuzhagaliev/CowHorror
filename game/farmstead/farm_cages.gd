@@ -145,9 +145,9 @@ func is_held(peer: int) -> bool:
 ## Host: held, or out of it and awake for a moment only: he does not take them again at once.
 func is_spared(peer: int) -> bool:
 	if is_held(peer):
-		_held_at[peer] = Time.get_ticks_msec()
+		_held_at[peer] = GameClock.msec()
 		return true
-	return _held_at.has(peer) and Time.get_ticks_msec() - _held_at[peer] < SPARED_MSEC
+	return _held_at.has(peer) and GameClock.msec() - _held_at[peer] < SPARED_MSEC
 
 
 func tag_of(peer: int) -> EarTag.Colour:
@@ -267,7 +267,7 @@ func _on_woke(player: Player, _how: StringName) -> void:
 
 
 func _lock_up(peer: int, cage: int) -> void:
-	_since[peer] = Time.get_ticks_msec()
+	_since[peer] = GameClock.msec()
 	_held_at[peer] = _since[peer]
 	_apply_shut_in.rpc(peer, cage)
 	_tag(peer, true)
@@ -408,7 +408,7 @@ func _forgive_the_dead() -> void:
 ## A prisoner who is not in the cage any more (pushed through, moved by the story, dead) is nobody's prisoner.
 func _let_go_of_those_outside() -> void:
 	for peer: int in inside.keys():
-		if Time.get_ticks_msec() - int(_since.get(peer, 0)) < SETTLE_MSEC:
+		if GameClock.msec() - int(_since.get(peer, 0)) < SETTLE_MSEC:
 			continue
 		var player: Player = _player_of(peer)
 		if player == null or player.is_dead or is_outside(player.global_position, inside[peer]):

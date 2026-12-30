@@ -118,8 +118,8 @@ func walk_away(point: Vector3) -> void:
 ## The kill is filmable as an attack for a few seconds (docs M2.2).
 func mark_action(seconds: float) -> void:
 	attack_filmable.active = true
-	attack_filmable.action_until = Time.get_ticks_msec() / 1000.0 + seconds
-	get_tree().create_timer(seconds + 0.5).timeout.connect(_end_action)
+	attack_filmable.action_until = GameClock.msec() / 1000.0 + seconds
+	get_tree().create_timer(seconds + 0.5, false).timeout.connect(_end_action)
 
 
 func _end_action() -> void:

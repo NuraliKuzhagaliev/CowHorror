@@ -76,7 +76,7 @@ func _check(code: String) -> void:
 	var player: Player = _player_of(sender)
 	if player == null or player.global_position.distance_to(global_position) > MAX_DISTANCE:
 		return
-	var now: float = Time.get_ticks_msec() / 1000.0
+	var now: float = GameClock.msec() / 1000.0
 	if now < _locked_until:
 		_answer.rpc_id(sender, &"locked")
 		return

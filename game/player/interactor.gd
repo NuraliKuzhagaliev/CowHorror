@@ -324,7 +324,7 @@ func _apply_refused() -> void:
 ## The hand comes back with nothing done: seen, and heard a little by whoever it belongs to.
 func _draw_back() -> void:
 	_is_refused = true
-	var now: float = Time.get_ticks_msec() / 1000.0
+	var now: float = GameClock.msec() / 1000.0
 	if now < _refused_at + REFUSED_EVERY:
 		return
 	_refused_at = now
@@ -364,7 +364,7 @@ func accepts_request_from(sender: int) -> bool:
 
 ## Host: so many requests a second and no more: each may be heard and seen by everybody.
 func _is_flooding() -> bool:
-	var now: float = Time.get_ticks_msec() / 1000.0
+	var now: float = GameClock.msec() / 1000.0
 	_requests_left = minf(_requests_left + (now - _asked_at) * REQUESTS_A_SECOND, REQUESTS_A_SECOND)
 	_asked_at = now
 	if _requests_left < 1.0:

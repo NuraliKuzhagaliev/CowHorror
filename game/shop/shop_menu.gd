@@ -37,6 +37,7 @@ func _ready() -> void:
 	layer = 20
 	_player.input_locked = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	add_to_group(PauseMenu.HAS_THE_MOUSE)
 	_build()
 	refresh()
 	_pay.grab_focus()
@@ -44,9 +45,10 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	# During a scene the scene holds the player; AzsShop gives the lock back when it ends.
-	if is_instance_valid(_player) and _player.is_inside_tree() and not CutscenePlayer.is_any_running():
-		_player.input_locked = false
+	if is_instance_valid(_player) and _player.is_inside_tree():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		if not CutscenePlayer.is_any_running():
+			_player.input_locked = false
 	closed.emit()
 
 

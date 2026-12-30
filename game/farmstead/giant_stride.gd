@@ -33,7 +33,10 @@ const FEET_AHEAD: float = 0.3
 ## On all fours: the knees and the hands on the ground, the back flat under a ceiling of 1.1 m (0.73 of the model).
 const HIPS_CRAWL: float = 0.46
 const CRAWL_BACK: float = -0.34
-const CRAWL_LEAN: float = 1.5
+const CRAWL_LEAN: float = 1.58
+## ... and wherever he looks and however his head is thrown, his nose does not come up further than this: the hat would go
+## through the ceiling (radians down from level).
+const CRAWL_NOSE: float = 0.85
 ## Looking in under something: so much further down goes the chest, and so far over his head lies.
 const PEER_LEAN: float = 0.32
 const PEER_ROLL: float = 0.75
@@ -42,6 +45,16 @@ const CRAWL_SHARE: float = 0.6
 const CRAWL_LIFT: float = 0.07
 const KNEE: float = 0.07
 const PALM: float = 0.05
+## Starved, his head is thrown this far at the most: up or down, round, onto the shoulder (radians).
+const JERKS: Vector3 = Vector3(0.3, 0.6, 0.5)
+## Stairs: his steps get so much shorter on them, and a foot comes so much higher than the edge it goes over.
+const STAIR_STRIDE: float = 0.62
+const STAIR_LIFT: float = 0.1
+## Standing or folding down, a foot finds the ground this fast (metres a second), and the hips come up again so fast.
+const FEELS_FOR: float = 1.6
+const HIPS_COME_UP: float = 1.2
+## A leg is never pulled straighter than this.
+const LEG_REACH: float = 0.985
 const FOOT_APART: float = 0.1
 const ANKLE: float = 0.088
 ## The middle of the shoulder somebody lies on, above the joint.
@@ -90,6 +103,14 @@ var look_pitch: float = 0.0
 var effort: float = 0.0
 ## Where in the cycle he is, 0 to 1; the left foot comes down at 0, the right one at 0.5.
 var phase: float = 0.0
+## The height of the ground (world) under a point of the world: his feet stand on it, each for itself. Without it the
+## ground is as high as the model's own.
+var ground: Callable
+## 0 on the level to 1 on stairs.
+var steep: float = 0.0
+## Where the sole of each foot is (world height), and how far the hips are let down for the lower one.
+var sole: Array[float] = [NAN, NAN]
+var sunk: float = 0.0
 
 ## After the last pose, in the skeleton's space: the hips, the shoulder, the hands, the head.
 var hips_out: Vector3 = Vector3(0.0, 1.1, 0.0)
@@ -102,6 +123,11 @@ var wrist_out: Vector3 = Vector3(0.42, 1.1, 0.02)
 var throat_out: Vector3 = Vector3(0.42, 1.0, 0.1)
 
 var _time: float = 0.0
+## The height each foot left when it was lifted, and whether it is in the air.
+var _left_at: Array[float] = [0.0, 0.0]
+var _is_up: Array[bool] = [false, false]
+## The ground of each foot against the model's (skeleton space).
+var _raised: Array[float] = [0.0, 0.0]
 ## A twitch of the head and shoulders: how it is turned, how long it lasts, when the next one comes.
 var _twitch: Vector3 = Vector3.ZERO
 var _twitch_left: float = 0.0
@@ -123,7 +149,8 @@ func _process_modification_with_delta(delta: float) -> void:
 	_time += delta
 	_advance(delta)
 	_jerk(delta)
-	_pose()
+	_feel_the_ground(skeleton, delta)
+	_pose(delta)
 	for index: int in _rest.size():
 		skeleton.set_bone_global_pose(index, Transform3D(_turn[index] * _rest[index].basis, _at[index]))
 
@@ -143,13 +170,13 @@ func run_share() -> float:
 
 
 func stride_length() -> float:
-	var upright_one: float = minf(STRIDE_BASE + STRIDE_PER_SPEED * speed, STRIDE_MAX) * lerpf(1.0, 0.8, stoop)
+	var upright_one: float = minf(STRIDE_BASE + STRIDE_PER_SPEED * speed, STRIDE_MAX) * lerpf(1.0, 0.8, stoop) * lerpf(1.0, STAIR_STRIDE, steep)
 	return lerpf(upright_one, 2.0 * CRAWL_STEP / CRAWL_SHARE, crawl)
 
 
 ## The share of a cycle a foot is on the ground: over a half he walks, under a half he flies between the steps.
 func contact_share() -> float:
-	var contact: float = lerpf(CONTACT_WALK, CONTACT_RUN, run_share()) * lerpf(1.0, 0.8, stoop)
+	var contact: float = lerpf(CONTACT_WALK, CONTACT_RUN, run_share()) * lerpf(1.0, 0.8, stoop) * lerpf(1.0, STAIR_STRIDE, steep)
 	return clampf(contact / stride_length(), 0.2, 0.68)
 
 
@@ -164,6 +191,62 @@ func _advance(delta: float) -> void:
 		foot_down.emit(RIGHT)
 
 
+## A foot that is down stays at the height it came down at, whatever the body does; one in the air goes to the height of the
+## place it will come down on: up before the edge, down after it.
+func _feel_the_ground(skeleton: Skeleton3D, delta: float) -> void:
+	if not ground.is_valid():
+		return
+	var shown: Transform3D = RigMeasure.shown(skeleton)
+	var share: float = contact_share()
+	var half: float = stride_length() * share / 2.0
+	var going: float = smoothstep(0.05, 0.7, speed)
+	var scale_y: float = shown.basis.y.length()
+	for side: int in 2:
+		var out: float = 1.0 if side == LEFT else -1.0
+		var part: float = fposmod(phase + (0.0 if side == LEFT else 0.5), 1.0)
+		var is_up: bool = going > 0.5 and part >= share
+		var ahead: float = lerpf(0.05 * out, half - part / share * 2.0 * half, going)
+		if is_up:
+			ahead = half + (1.0 - part) * stride_length()
+		var there: float = float(ground.call(shown * Vector3(out * FOOT_APART, 0.0, ahead)))
+		if is_nan(sole[side]) or absf(sole[side] - there) > 2.0:
+			sole[side] = there
+			_left_at[side] = there
+		elif is_up:
+			if not _is_up[side]:
+				_left_at[side] = sole[side]
+			var swing: float = (part - share) / (1.0 - share)
+			var goes_up: bool = there > _left_at[side]
+			var climb: float = smoothstep(0.0, 0.55, swing) if goes_up else smoothstep(0.35, 0.95, swing)
+			var over: float = sin(PI * swing) * STAIR_LIFT * scale_y * clampf(absf(there - _left_at[side]) / 0.15, 0.0, 1.0)
+			sole[side] = lerpf(_left_at[side], there, climb) + over
+		elif _is_up[side]:
+			sole[side] = there
+		elif going < 0.5:
+			sole[side] = move_toward(sole[side], there, FEELS_FOR * delta)
+		_is_up[side] = is_up
+		_raised[side] = (sole[side] - shown.origin.y) / scale_y * (1.0 - crawl) * (1.0 - sit)
+
+
+## The hips go down until the lower foot is reached: at once down, slowly up again.
+func _sink(delta: float, going: float, run: float, share: float) -> void:
+	var most: float = 0.0
+	for side: int in 2:
+		if _is_up[side] or not ground.is_valid() or crawl > 0.5:
+			continue
+		var thigh: int = _bones[StringName("thigh." + SIDES[side])]
+		_follow(thigh)
+		var ankle: Vector3 = _ankle_goal(side, going, run, share)
+		var foot: int = _bones[StringName("foot." + SIDES[side])]
+		var shin: int = _bones[StringName("shin." + SIDES[side])]
+		var reach: float = (_length(thigh, shin) + _length(shin, foot)) * LEG_REACH
+		var flat: float = Vector2(ankle.x - _at[thigh].x, ankle.z - _at[thigh].z).length()
+		most = maxf(most, _at[thigh].y - ankle.y - sqrt(maxf(reach * reach - flat * flat, 0.0)))
+	sunk = maxf(most, move_toward(sunk, 0.0, HIPS_COME_UP * delta)) if ground.is_valid() else 0.0
+	for bone: StringName in [&"hips", &"spine", &"chest", &"neck", &"head"] as Array[StringName]:
+		_at[_bones[bone]].y -= sunk
+
+
 ## Starved, he does not move evenly: the head and the shoulders are thrown aside for a moment and are back at once.
 func _jerk(delta: float) -> void:
 	_twitch_left -= delta
@@ -171,14 +254,14 @@ func _jerk(delta: float) -> void:
 	if _twitch_in <= 0.0:
 		_twitch_in = randf_range(0.25, 1.9)
 		_twitch_left = randf_range(0.05, 0.13)
-		_twitch = Vector3(randf_range(-0.25, 0.35), randf_range(-0.6, 0.6), randf_range(-0.5, 0.5))
+		_twitch = Vector3(randf_range(-JERKS.x, JERKS.x), randf_range(-JERKS.y, JERKS.y), randf_range(-JERKS.z, JERKS.z))
 	elif _twitch_left <= 0.0:
 		_twitch = Vector3.ZERO
 
 
 # ---- the pose ------------------------------------------------------------------------------------------------
 
-func _pose() -> void:
+func _pose(delta: float) -> void:
 	var going: float = smoothstep(0.05, 0.7, speed)
 	var run: float = run_share()
 	var share: float = contact_share()
@@ -188,6 +271,7 @@ func _pose() -> void:
 	_turn[0] = Basis.IDENTITY
 	_at[0] = _rest[0].origin
 	_pose_trunk(going, run, over_left, breath)
+	_sink(delta, going, run, share)
 	for side: int in 2:
 		_pose_leg(side, going, run, share)
 	for side: int in 2:
@@ -222,7 +306,9 @@ func _pose_trunk(going: float, run: float, over_left: float, breath: float) -> v
 	_bend("chest", Basis(Vector3.UP, counter * 0.6 - carry * 0.1) * Basis(Vector3.BACK, -hip_drop * 0.6 - carry * 0.07 + step * 0.14 * crawl + _twitch.z * 0.3) * Basis(Vector3.RIGHT, (hunch + stoop * 0.4) * level + breath * 0.025 * (1.0 + effort)))
 	# The face stays where he goes, whatever the trunk does; a little to one side, as if he listened.
 	var trunk: Basis = _turn[_bones[&"chest"]]
-	var ahead: Basis = Basis(Vector3.UP, look_yaw + _twitch.y) * Basis(Vector3.RIGHT, 0.12 - look_pitch + _twitch.x + 0.8 * crawl * (1.0 - peer))
+	var nose: float = 0.12 - look_pitch + _twitch.x + 0.8 * crawl * (1.0 - peer)
+	nose = lerpf(nose, maxf(nose, CRAWL_NOSE), crawl * (1.0 - peer))
+	var ahead: Basis = Basis(Vector3.UP, look_yaw + _twitch.y) * Basis(Vector3.RIGHT, nose)
 	ahead *= Basis(Vector3.BACK, 0.09 + 0.12 * gaunt + 0.03 * sin(_time * 0.8) + _twitch.z + PEER_ROLL * peer)
 	var neck: Basis = Basis(trunk.get_rotation_quaternion().slerp(ahead.get_rotation_quaternion(), 0.45))
 	_set_turn("neck", neck)
@@ -256,6 +342,15 @@ func foot_path(part: float, share: float, run: float) -> Vector4:
 	return Vector4(0.0, ANKLE + high + left_over, ahead, tip)
 
 
+func _ankle_goal(side: int, going: float, run: float, share: float) -> Vector3:
+	var out: float = 1.0 if side == LEFT else -1.0
+	var path: Vector4 = foot_path(fposmod(phase + (0.0 if side == LEFT else 0.5), 1.0), share, run)
+	var apart: float = lerpf(FOOT_APART + 0.05, lerpf(FOOT_APART, 0.07, run), going) + stoop * 0.09
+	# Standing, one foot a little ahead.
+	var stand: Vector3 = Vector3(out * apart, ANKLE, lerpf(0.05 * out, FEET_AHEAD, sit))
+	return stand.lerp(Vector3(out * apart, path.y, path.z), going) + Vector3.UP * _raised[side]
+
+
 func _pose_leg(side: int, going: float, run: float, share: float) -> void:
 	var out: float = 1.0 if side == LEFT else -1.0
 	var tag: String = SIDES[side]
@@ -263,10 +358,7 @@ func _pose_leg(side: int, going: float, run: float, share: float) -> void:
 	var foot: int = _bones[StringName("foot." + tag)]
 	_follow(thigh)
 	var path: Vector4 = foot_path(fposmod(phase + (0.0 if side == LEFT else 0.5), 1.0), share, run)
-	var apart: float = lerpf(FOOT_APART + 0.05, lerpf(FOOT_APART, 0.07, run), going) + stoop * 0.09
-	# Standing, one foot a little ahead.
-	var stand: Vector3 = Vector3(out * apart, ANKLE, lerpf(0.05 * out, FEET_AHEAD, sit))
-	var ankle: Vector3 = stand.lerp(Vector3(out * apart, path.y, path.z), going)
+	var ankle: Vector3 = _ankle_goal(side, going, run, share)
 	var knees_out: float = 0.12 + stoop * 0.35
 	var knee: Vector3 = solve(_at[thigh], ankle, Vector3(out * knees_out, 0.0, 1.0), _length(thigh, _bones[StringName("shin." + tag)]), _length(_bones[StringName("shin." + tag)], foot))
 	if crawl > 0.0:

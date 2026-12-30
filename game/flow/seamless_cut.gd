@@ -279,8 +279,8 @@ func _place_of_the_dead(level: Node3D, spawn: Vector3) -> Vector3:
 ## when the session ended or another level was asked for meanwhile.
 func open() -> bool:
 	if is_covering:
-		var until: int = Time.get_ticks_msec() + int(PLACED_LIMIT * 1000.0)
-		while not _is_placed and Time.get_ticks_msec() < until:
+		var until: int = GameClock.msec() + int(PLACED_LIMIT * 1000.0)
+		while not _is_placed and GameClock.msec() < until:
 			await get_tree().process_frame
 			if not is_covering:
 				return false

@@ -174,7 +174,7 @@ func _on_peer_left(_peer_id: int) -> void:
 	if not multiplayer.is_server():
 		return
 	var session: int = _session
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(0.5, false).timeout
 	if permanent:
 		_check_wipe()
 	elif session == _session and not is_going_back() and _is_nobody_left():
@@ -277,7 +277,7 @@ func _lose_the_team(victim: Player) -> void:
 	if _players().size() > 1:
 		var session: int = _session
 		DeathScene.play(victim)
-		await get_tree().create_timer(SCENE_SECONDS).timeout
+		await get_tree().create_timer(SCENE_SECONDS, false).timeout
 		# The host went back to the menu, or loaded a save, meanwhile.
 		if session != _session or not is_doomed:
 			return
@@ -294,15 +294,15 @@ func _fail_team() -> void:
 	var session: int = _session
 	_failing = true
 	_apply_fade.rpc(true)
-	await get_tree().create_timer(FADE_SECONDS).timeout
+	await get_tree().create_timer(FADE_SECONDS, false).timeout
 	if session != _session:
 		return
 	_is_restarting = true
 	restart_requested.emit()
-	await get_tree().create_timer(FADE_SECONDS * 2.0).timeout
+	await get_tree().create_timer(FADE_SECONDS * 2.0, false).timeout
 	var waited: float = 0.0
 	while _is_restoring and session == _session and waited < RESTORE_LIMIT:
-		await get_tree().create_timer(RESTORE_LOOK).timeout
+		await get_tree().create_timer(RESTORE_LOOK, false).timeout
 		waited += RESTORE_LOOK
 	if session == _session:
 		_failing = false

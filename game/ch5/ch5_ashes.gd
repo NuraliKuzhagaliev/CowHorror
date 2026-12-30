@@ -141,7 +141,7 @@ func _panic_herd() -> void:
 	var cows: Array[Node] = get_tree().get_nodes_in_group(&"herd_cows")
 	for index: int in cows.size():
 		var delay: float = Ch5Rules.HERD_PANIC_SECONDS * float(index) / float(maxi(cows.size(), 1))
-		get_tree().create_timer(delay).timeout.connect(_moo.bind(cows[index]))
+		get_tree().create_timer(delay, false).timeout.connect(_moo.bind(cows[index]))
 
 
 func _moo(cow: Node) -> void:

@@ -107,15 +107,14 @@ func test_1d_the_notice_hangs_on_the_door_and_the_note_lies_on_the_counter() -> 
 
 
 ## Whoever walks up to it, with somebody else in the middle of a talk: it is the paper that E reads, from near and from as
-## far as the hand reaches; it is read aloud after the line that is being said, and the door leaves it before their eyes
-## that long. Beside it the door is a door.
-func test_1e_the_notice_is_read_before_the_door_takes_it_away() -> void:
+## far as the hand reaches; it is read aloud after the line that is being said. Beside it the door is a door.
+func test_1e_the_notice_is_read_aloud() -> void:
 	_story.narrator.heard.erase("S3_FLYER")
 	# As in the game: the scene under the bridge is long over and nobody is held.
 	_story.intro.end()
 	await wait_physics_frames(2)
 	_story._is_notice_next = false
-	_story._door_waits = RiversideStory.NOTICE_WAITS.x
+	_story._door_waits = RiversideStory.NOTICE_WAITS
 	_story._enter(RiversideStory.Phase.SHOPPING)
 	_stand(1576.7, -90.0)
 	var door: Door = _story.shop_door
@@ -132,12 +131,45 @@ func test_1e_the_notice_is_read_before_the_door_takes_it_away() -> void:
 	_story.set_physics_process(true)
 	_story.talk.play([["ARM", "S4_SMART"], ["ARM", "S4_NOBODY"]], _player.global_position)
 	await _face(notice.global_position, out, 1.2)
-	assert_true(await _until(func() -> bool: return _story.narrator.heard.has("S3_FLYER"), RiversideStory.NOTICE_WAITS.x))
-	assert_false(door.is_open, "the sheet is still before their eyes")
-	await wait_physics_frames(60)
-	assert_false(door.is_open)
-	assert_true(await _until(func() -> bool: return door.is_open, 3.0), "then it gives way as ever")
+	assert_true(await _until(func() -> bool: return _story.narrator.heard.has("S3_FLYER"), 5.0))
 	_story.talk.stop()
+	_story._enter(RiversideStory.Phase.GATHER)
+
+
+## Whoever just holds W does not run against the glass, whatever the others are saying meanwhile: the door hangs back for
+## a blink, and they are in.
+func test_1f_the_door_lets_in_whoever_holds_w() -> void:
+	var door: Door = _story.shop_door
+	for others_talk: bool in [false, true]:
+		_story.narrator.heard.erase("S3_FLYER")
+		_story._is_notice_next = false
+		_story._door_waits = RiversideStory.NOTICE_WAITS
+		_story._enter(RiversideStory.Phase.SHOPPING)
+		_stand(1576.7, -90.0)
+		assert_true(await _until(func() -> bool: return not door.is_open and absf(door.rotation.y - door._closed_angle) < 0.01, 4.0))
+		var notice: Node3D = _story.notes.notice
+		await _face(notice.global_position, (notice.global_basis.z * Vector3(1.0, 0.0, 1.0)).normalized(), 3.2)
+		_story._door_waits = RiversideStory.NOTICE_WAITS
+		if others_talk:
+			_story.talk.play([["ARM", "S4_SMART"], ["ARM", "S4_NOBODY"], ["ARM", "S4_SMART"]], _player.global_position)
+		var glass: ShopDoor = _story.notes.door
+		var out: Vector3 = (notice.global_basis.z * Vector3(1.0, 0.0, 1.0)).normalized()
+		var past_it: Callable = func() -> bool: return (_player.global_position - glass._middle).dot(out) < -0.8
+		var shut_for: int = 0
+		var began: int = Engine.get_physics_frames()
+		var last: int = began
+		Input.action_press(&"move_forward")
+		while last - began < 600 and not past_it.call():
+			await wait_physics_frames(1)
+			var passed: int = Engine.get_physics_frames() - last
+			last += passed
+			if not door.is_open and glass._is_within(_player.global_position, ShopDoor.OPENS_AT):
+				shut_for += passed
+		Input.action_release(&"move_forward")
+		gut.p("shut for %.2f s, inside after %.2f s" % [shut_for / 60.0, (last - began) / 60.0])
+		assert_true(past_it.call(), "they are in")
+		assert_lt(shut_for / 60.0, 0.4, "with others talking: %s" % others_talk)
+		_story.talk.stop()
 	_story._enter(RiversideStory.Phase.GATHER)
 
 

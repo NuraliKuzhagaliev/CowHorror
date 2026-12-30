@@ -354,7 +354,7 @@ func _start_toilet() -> void:
 
 
 func _on_knocked(_player: Player) -> void:
-	var now: float = Time.get_ticks_msec() / 1000.0
+	var now: float = GameClock.msec() / 1000.0
 	if now - _occupied_clock >= N1Rules.OCCUPIED_COOLDOWN:
 		_occupied_clock = now
 		narrator.say("N1_SPK_ARMAN", "N1_ARM_011")

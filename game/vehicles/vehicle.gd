@@ -317,7 +317,7 @@ func set_headlights(on: bool) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _request_lights(on: bool) -> void:
-	var now: int = Time.get_ticks_msec()
+	var now: int = GameClock.msec()
 	if multiplayer.is_server() and multiplayer.get_remote_sender_id() == driver() and VehicleRules.takes_switch(on and not is_wrecked, lights_on, now - _switched_msec):
 		_switched_msec = now
 		_apply_lights.rpc(on and not is_wrecked)
@@ -1031,7 +1031,7 @@ func _on_bump(sender: int, other: Node3D, closing: float) -> void:
 	if is_wrecked or sender != driver() or other_mass <= 0.0 or other.global_position.distance_to(global_position) > BUMP_REACH:
 		return
 	var pair: String = "%d:%d" % [mini(get_instance_id(), other.get_instance_id()), maxi(get_instance_id(), other.get_instance_id())]
-	var now: int = Time.get_ticks_msec()
+	var now: int = GameClock.msec()
 	if _bumped_ms.has(pair) and now - _bumped_ms[pair] < int(BUMP_COOLDOWN * 1000.0):
 		return
 	if _bumped_ms.size() > 64:
@@ -1291,7 +1291,7 @@ func _spare_from_torch(is_own: bool) -> void:
 
 ## Every peer, for its own player: someone on foot who comes up to a broken bike is told the bikes are done for.
 func _tell_broken_if_near() -> void:
-	var now: int = Time.get_ticks_msec()
+	var now: int = GameClock.msec()
 	if _broken_told_ms > 0 and now - _broken_told_ms < BROKEN_TELL_EVERY_MS:
 		return
 	for player: Player in _players():
@@ -1566,7 +1566,7 @@ func _request_seat_state() -> void:
 	if not multiplayer.is_server():
 		return
 	var sender: int = multiplayer.get_remote_sender_id()
-	var now: int = Time.get_ticks_msec()
+	var now: int = GameClock.msec()
 	if now - int(_state_sent_ms.get(sender, -SEAT_STATE_MIN_INTERVAL_MS)) < SEAT_STATE_MIN_INTERVAL_MS:
 		return
 	_state_sent_ms[sender] = now

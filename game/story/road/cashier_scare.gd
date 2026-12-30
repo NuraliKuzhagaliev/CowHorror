@@ -203,7 +203,7 @@ func _show_caught() -> void:
 	var is_running: bool = clock < arrives
 	var at: Vector3 = PathWalker.point_at(_run, minf(clock, arrives) * RUN_SPEED)
 	var facing: Vector3 = PathWalker.heading_at(_run, clock * RUN_SPEED) if is_running else _station.to_global(INSIDE) - at
-	_cashier.place_figure(at, facing, CashierNpc.CLIP_WALK if is_running else CashierNpc.CLIP_IDLE, 3.0 if is_running else 1.0)
+	_cashier.place_figure(at, facing, is_running)
 	# The lamps: down at once, back after he has stopped.
 	var light: float = lerpf(DIM, 1.0, clampf((clock - arrives) / DIM_BACK, 0.0, 1.0))
 	for lamp: Light3D in _lamps:
@@ -251,7 +251,7 @@ func _show_walking() -> void:
 			at_counter.emit()
 		return
 	_swing_gate(gate_share(metres))
-	_cashier.place_figure(PathWalker.point_at(_walk, metres), PathWalker.heading_at(_walk, metres), CashierNpc.CLIP_WALK, 1.0)
+	_cashier.place_figure(PathWalker.point_at(_walk, metres), PathWalker.heading_at(_walk, metres), false)
 
 
 func _prepare_black() -> void:

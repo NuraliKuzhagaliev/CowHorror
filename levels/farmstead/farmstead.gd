@@ -209,6 +209,7 @@ func _ready() -> void:
 	RoomLight.create(self, farm, RoomPlans.farm())
 	LampShadows.create(self)
 	LampHum.create(self)
+	LampMoths.create(self, farm, ["light_s_farm_yard"])
 	GroundSpots.create(self)
 	AirDust.create(self)
 	DreadDirector.create(self, story)

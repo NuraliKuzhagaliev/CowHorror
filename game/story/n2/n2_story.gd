@@ -452,7 +452,7 @@ func set_state(state: Dictionary) -> void:
 
 ## After a reload on the road everybody sits in the car (the spawn is beside it).
 func _seat_everyone() -> void:
-	await get_tree().create_timer(0.8).timeout
+	await get_tree().create_timer(0.8, false).timeout
 	var car: Vehicle = _repair.vehicle
 	var next: Array[int] = []
 	next.resize(car.occupants.size())
