@@ -13,6 +13,8 @@ extends Node
 enum Phase { SEAT, RIDE, STOP, REPAIR, MENDED, SCREAM, SEARCH, TAPE, AFTER = 9, REVEAL, WALK, FIELD, DONE, GATHER, PHONE }
 
 ## This level's index in Main.LEVELS.
+## So long after the locusts it is still to be seen in Arman's face (seconds).
+const HIS_FRIGHT: float = 2.0
 const LEVEL_INDEX: int = 13
 ## Nobody rides off before the tape is seen, the phone is tried and all are back: what whoever tries is told.
 const NOT_YET: Dictionary[Phase, String] = {
@@ -369,6 +371,9 @@ func _on_peer(peer_id: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Every peer: the locusts are in his face as well.
+	if swarm != null and swarm.state in [LocustSwarm.State.COMING, LocustSwarm.State.BURST]:
+		friend.frighten(HIS_FRIGHT)
 	tick(delta)
 
 

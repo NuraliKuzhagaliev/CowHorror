@@ -99,7 +99,9 @@ func _physics_process(delta: float) -> void:
 	# With the hand on a door the eyes are for what is behind it.
 	var is_shown: bool = focus != null and _door_way == DoorEase.Way.LET_GO
 	_highlight(_glowing(focus if is_shown else null))
-	var key: String = focus.prompt_key if is_shown else ""
+	# Somebody whose hand one has already: no words across his face.
+	var has_him: bool = called_to != null and focus == called_to and _holding == focus
+	var key: String = focus.prompt_key if is_shown and not has_him else ""
 	if key != _prompt_key:
 		_prompt_key = key
 		prompt_changed.emit(key)

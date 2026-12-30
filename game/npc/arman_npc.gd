@@ -14,6 +14,18 @@ signal died
 
 const MODEL: PackedScene = preload("res://assets/models/characters/p5/char_p5.glb")
 const DEAD_TEXTURE: Texture2D = preload("res://assets/models/characters/p5/tex_p5_dead.png")
+## His face is a drawing on his head, and there are more of it (tools/scares/build_arman_fear.py): frightened, the same with the eyes
+## cast down, and with the mouth torn open; and so far the jaw comes down for each.
+enum Face { CALM, AFRAID, LOOKS_DOWN, SHOUTS }
+const FACES: Dictionary[Face, Texture2D] = {
+	Face.AFRAID: preload("res://assets/models/characters/p5/tex_p5_afraid.png"),
+	Face.LOOKS_DOWN: preload("res://assets/models/characters/p5/tex_p5_afraid_down.png"),
+	Face.SHOUTS: preload("res://assets/models/characters/p5/tex_p5_shout.png"),
+}
+const JAWS: Dictionary[Face, float] = {Face.CALM: 0.0, Face.AFRAID: 0.25, Face.LOOKS_DOWN: 0.2, Face.SHOUTS: 1.0}
+## The jaw goes from one to the other in about so many seconds.
+const JAW_SECONDS: float = 0.07
+const HEAD_MESH: String = "p5_head"
 
 const CLIP_WALK_AWAY: StringName = &"p5_walk_away"
 const CLIP_AT_TREE: StringName = &"p5_at_tree"
@@ -41,6 +53,8 @@ const MOVING: float = 0.3
 
 var is_dead: bool = false
 var variant: StringName = VARIANT_ALIVE
+## What his face says now; whoever shows him sets it (RoadFriend). Running for his life he is afraid whatever they say.
+var face: Face = Face.CALM
 ## Seconds he keeps talking with his hands (the bike talk, or the standing `talk`).
 var talk_left: float = 0.0
 
@@ -56,6 +70,9 @@ var _last_position: Vector3
 var _bike: Node3D
 var _riding: bool = false
 var _alive_texture: Texture2D
+var _shown_face: Face = Face.CALM
+var _jaw: ScareFace
+var _head: MeshInstance3D
 
 
 func _ready() -> void:
@@ -68,6 +85,8 @@ func _ready() -> void:
 	HumanRig.prepare(_rig)
 	PsxMaterial.apply_to(_model)
 	_alive_texture = _current_texture()
+	_head = _rig.find_child(HEAD_MESH, true, false) as MeshInstance3D
+	_jaw = ScareFace.of(_rig)
 	_skeleton = _rig.find_child("Skeleton3D", true, false) as Skeleton3D
 	_player = _rig.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if _player != null:
@@ -107,14 +126,35 @@ func talk_for(seconds: float) -> void:
 func set_variant(new_variant: StringName) -> void:
 	variant = new_variant
 	var texture: Texture2D = DEAD_TEXTURE if new_variant == VARIANT_DEAD else _alive_texture
+	_shown_face = Face.CALM
 	for node: Node in _model.find_children("*", "MeshInstance3D", true, false):
-		var mesh: MeshInstance3D = node as MeshInstance3D
-		for surface: int in mesh.mesh.get_surface_count():
-			var material: Material = mesh.get_active_material(surface)
-			if material is ShaderMaterial:
-				(material as ShaderMaterial).set_shader_parameter(&"albedo_tex", texture)
-			elif material is StandardMaterial3D:
-				(material as StandardMaterial3D).albedo_texture = texture
+		_paint(node as MeshInstance3D, texture)
+
+
+static func _paint(mesh: MeshInstance3D, texture: Texture2D) -> void:
+	for surface: int in mesh.mesh.get_surface_count():
+		var material: Material = mesh.get_active_material(surface)
+		if material is ShaderMaterial:
+			(material as ShaderMaterial).set_shader_parameter(&"albedo_tex", texture)
+		elif material is StandardMaterial3D:
+			(material as StandardMaterial3D).albedo_texture = texture
+
+
+## The face that is shown: the wanted one, the frightened one while he runs for his life, his own when he is dead.
+func shown_face() -> Face:
+	if variant == VARIANT_DEAD:
+		return Face.CALM
+	return Face.AFRAID if face == Face.CALM and _clip == CLIP_PANIC else face
+
+
+func _show_face(delta: float) -> void:
+	var wanted: Face = shown_face()
+	if wanted != _shown_face and _head != null and variant == VARIANT_ALIVE:
+		_shown_face = wanted
+		_paint(_head, FACES.get(wanted, _alive_texture))
+	var open: float = _jaw.amount_of(ScareFace.MOUTH)
+	if not is_equal_approx(open, JAWS[wanted]):
+		_jaw.put(ScareFace.MOUTH, move_toward(open, JAWS[wanted], delta / JAW_SECONDS))
 
 
 ## The base colour texture on the first surface now (the usual atlas, before any variant is chosen).
@@ -166,6 +206,7 @@ func is_riding() -> bool:
 
 
 func _process(delta: float) -> void:
+	_show_face(delta)
 	if _player == null or is_dead:
 		return
 	if delta > 0.0:

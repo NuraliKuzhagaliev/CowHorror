@@ -55,6 +55,18 @@ const SHAKES_EYES: float = 0.13
 const LOOKS: float = 0.38
 ## So far he turns his face to whoever has his hand (radians).
 const LOOKS_ASIDE: float = -0.4
+## What his face does over the seconds: he shouts for the hand, sees who is there, looks down once, shouts again as the span breaks.
+const FACES: Array[Array] = [
+	[0.0, ArmanNpc.Face.AFRAID], [0.16, ArmanNpc.Face.SHOUTS], [1.05, ArmanNpc.Face.AFRAID],
+	[LOOKS_DOWN.x, ArmanNpc.Face.LOOKS_DOWN], [LOOKS_DOWN.y, ArmanNpc.Face.AFRAID],
+]
+const LOOKS_DOWN: Vector2 = Vector2(1.35, 1.9)
+## His head goes down with it so far (the share of what he looks up), and shivers (radians).
+const HEAD_DOWN: float = 0.45
+const SHIVERS: float = 0.018
+## The span breaks behind him: he shouts again for so long (seconds). Up on the road the fright stays with him.
+const SHOUTS_FOR: float = 0.8
+const SHAKEN_FOR: float = 5.0
 const LOOK_ON: Vector3 = Vector3(0.0, -4.5, -22.0)
 ## A strained sleeve is heard this often (seconds).
 const CREAKS_EVERY: Vector2 = Vector2(0.7, 1.3)
@@ -249,6 +261,8 @@ func _apply_hold(first: int, next: int) -> void:
 
 func _physics_process(delta: float) -> void:
 	var now: float = seconds()
+	if _collapse.state == BridgeCollapse.State.FALLING and _collapse.clock > BridgeCollapse.DREAD:
+		_friend.frighten(1.0)
 	if now >= 0.0 and step == Step.BEFORE and now < over_at():
 		_begin()
 	elif now < 0.0 and step != Step.BEFORE:
@@ -304,6 +318,7 @@ func _end() -> void:
 	_friend.global_transform = Transform3D(Basis(Vector3.UP, root.basis.get_euler().y), root.origin)
 	_friend.mug_hook = null
 	_friend.take_back()
+	_friend.frighten(SHAKEN_FOR)
 	main = 0
 	second = 0
 	if multiplayer.is_server():
@@ -494,9 +509,25 @@ func _show_him(now: float) -> void:
 	_friend.body.play(&"idle")
 	# His face is turned up to whoever is there.
 	var up: float = smoothstep(0.1, 0.5, now) * (1.0 - smoothstep(0.7, 1.6, climbing))
-	_friend.scene_head = Vector2(LOOKS_ASIDE * up * float(_closed[0] > 0.0), up * lerpf(1.0, 0.62, smoothstep(0.6, 1.3, now)))
+	var glance: float = smoothstep(LOOKS_DOWN.x - 0.12, LOOKS_DOWN.x + 0.08, now) * (1.0 - smoothstep(LOOKS_DOWN.y - 0.05, LOOKS_DOWN.y + 0.2, now))
+	_friend.scene_head = Vector2(
+		LOOKS_ASIDE * up * float(_closed[0] > 0.0) * (1.0 - glance) + sin(now * 31.0) * SHIVERS * up,
+		up * (lerpf(1.0, 0.62, smoothstep(0.6, 1.3, now)) - HEAD_DOWN * glance))
+	_friend.scene_face = face_at(now)
 	_hook.global_transform = Transform3D(_edge.basis, _edge * MUG_AT)
 	_throw_the_bike(now)
+
+
+## What his face says so long after the ground went.
+static func face_at(now: float) -> ArmanNpc.Face:
+	var since_break: float = now - (BridgeCollapse.breaks_at() - BridgeCollapse.strip_falls_at(0))
+	if since_break >= 0.0 and since_break < SHOUTS_FOR:
+		return ArmanNpc.Face.SHOUTS
+	var shown: ArmanNpc.Face = ArmanNpc.Face.AFRAID
+	for key: Array in FACES:
+		if now >= float(key[0]):
+			shown = key[1]
+	return shown
 
 
 ## It flies over before him and slides to a stop on its side; the camcorder stays on its rack.

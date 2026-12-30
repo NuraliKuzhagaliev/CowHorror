@@ -81,6 +81,8 @@ const SIDE_LEAN: float = 0.09
 const RING_APART: float = 0.32
 const RING_PITCH: float = 0.93
 const RING_REACH: float = 140.0
+## His mouth opens and shuts so quickly over his words when he is frightened (radians a second).
+const SHOUT_RATE: float = 17.0
 ## On foot he reaches the bell of his parked bike from this near (metres).
 const BELL_NEAR: float = 4.0
 
@@ -95,6 +97,10 @@ var is_walking_bike: bool = false
 var is_taken: bool = false
 ## A scene that has him turns his head so (radians: round, up); INF: it does not.
 var scene_head: Vector2 = Vector2.INF
+## The face a scene gives him while it has him (`give_to_scene`), and for how long he goes on being frightened by himself (seconds).
+var scene_face: ArmanNpc.Face = ArmanNpc.Face.CALM
+var frightened_for: float = 0.0
+var _fear_clock: float = 0.0
 ## What his mug hangs from while no bike of his is near his hands (his wrist, on the bridge); null: his handlebar.
 var mug_hook: Node3D
 ## What he does while he stands (a clip of `ArmanNpc`).
@@ -399,6 +405,7 @@ func _process(delta: float) -> void:
 		return
 	_gait.on_foot = not is_riding and not is_taken and (_pace > 0.25 or idle_clip == &"idle")
 	_gait.swings_arms = body.current_clip() != ArmanNpc.CLIP_PANIC
+	_show_fear(delta)
 	# Even while a scene poses him the camcorder in his hand keeps turning to the others.
 	_talk(delta)
 	_aim_camera(delta)
@@ -438,6 +445,23 @@ func _process(delta: float) -> void:
 		clip = &"walk"
 	if body.current_clip() != clip and (clip != idle_clip or body.current_clip() != &"talk"):
 		body.play(clip)
+
+
+## Every peer: something has frightened him; it is in his face for so long.
+func frighten(seconds: float) -> void:
+	frightened_for = maxf(frightened_for, seconds)
+
+
+## A frightened one shouts what he says.
+func _show_fear(delta: float) -> void:
+	frightened_for = maxf(frightened_for - delta, 0.0)
+	_fear_clock += delta
+	if is_taken:
+		body.face = scene_face
+	elif frightened_for <= 0.0:
+		body.face = ArmanNpc.Face.CALM
+	else:
+		body.face = ArmanNpc.Face.SHOUTS if speech != null and sin(_fear_clock * SHOUT_RATE) > 0.0 else ArmanNpc.Face.AFRAID
 
 
 ## The words move his head: he turns it to whoever is near, nods and tilts it.
@@ -768,6 +792,7 @@ func skeleton() -> Skeleton3D:
 func take_back() -> void:
 	is_taken = false
 	scene_head = Vector2.INF
+	scene_face = ArmanNpc.Face.CALM
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 	rotation = Vector3(0.0, rotation.y, 0.0)
 	_target = transform
