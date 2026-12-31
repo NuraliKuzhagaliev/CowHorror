@@ -8,7 +8,7 @@ const ID: String = "corn_friend"
 const AHEAD: float = 12.0
 ## Beside the track (metres): where it comes from and goes to, and where it stands.
 const DEEP: float = 4.6
-const STANDS: float = 2.0
+const STANDS: float = 1.3
 const COMES_FOR: float = 1.4
 const GOES_FOR: float = 0.7
 const NEAR: float = 6.5
@@ -41,9 +41,9 @@ func pick_victim(run: ScareRun) -> Player:
 
 ## On the ground deep in the stalks, looking at where it will stand.
 func pick_place(run: ScareRun) -> Transform3D:
-	var side: float = 1.0 if randf() < 0.5 else -1.0
-	var deep: Vector3 = CornLane.beside(run, AHEAD, DEEP * side)
-	var stand: Vector3 = CornLane.beside(run, AHEAD, STANDS * side)
+	# To the left: there the track bends away and it stands free; on the right the next stalks hide it.
+	var deep: Vector3 = CornLane.beside(run, AHEAD, -DEEP)
+	var stand: Vector3 = CornLane.beside(run, AHEAD, -STANDS)
 	return Transform3D(Basis.looking_at((stand - deep) * Vector3(1.0, 0.0, 1.0), Vector3.UP), deep)
 
 
