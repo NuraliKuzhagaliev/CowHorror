@@ -63,6 +63,7 @@ func test_light_then_palm_then_it_runs() -> void:
 	await wait_until(func() -> bool: return _scares.glass.step == FarmerAtGlass.Step.WAITS, 5.0)
 	await _try()
 	assert_eq(_scares.director.playing(), StarterPalm.ID)
+	watch_signals(_player)
 	await wait_until(func() -> bool: return _scares.glass.step == FarmerAtGlass.Step.PALM, 2.0)
 	assert_lt(_farmer.global_position.distance_to(_truck.to_global(FarmerAtGlass.AT_WINDOW)), 1.0)
 	await wait_until(func() -> bool: return _scares.glass.step == FarmerAtGlass.Step.ROUND, 5.0)
@@ -70,6 +71,9 @@ func test_light_then_palm_then_it_runs() -> void:
 	assert_null(_player.carrier, "he takes nobody while he looks in")
 	assert_false(_farmer.is_hunting())
 	assert_eq(_truck.coughs_left, 0)
+	assert_signal_not_emitted(_player, "message_requested", "no words over his face")
+	await wait_seconds(FarmerAtGlass.WORDS_AFTER + 0.2)
+	assert_signal_emitted_with_parameters(_player, "message_requested", ["VEH_MSG_COUGH"])
 	await _try()
 	assert_eq(_truck.engine, Vehicle.EngineState.RUNNING, "the third try starts")
 	await wait_physics_frames(3)
@@ -119,3 +123,29 @@ func test_a_loaded_game_lets_go_of_him() -> void:
 	_scares.set_state(_scares.get_state())
 	assert_false(_farmer.is_lurking())
 	assert_eq(_scares._tries, 0)
+
+
+func test_the_drivers_eyes_come_to_his_face_and_the_soft_mode_leaves_them() -> void:
+	var before: Settings.Scares = Settings.scares
+	for mode: Settings.Scares in [Settings.Scares.FULL, Settings.Scares.SOFT] as Array[Settings.Scares]:
+		Settings.scares = mode
+		if _truck.driver() == 0:
+			await _sit()
+		_truck.coughs_left = 1
+		_player.turn_view(0.0, -0.9 - _player.get_pitch())
+		_scares.glass.show_step(FarmerAtGlass.Step.WAITS)
+		_scares.director.start(StarterPalm.ID, 1)
+		await wait_seconds(StarterPalm.FACE_AT + 1.2)
+		var eye: Transform3D = _player.view_transform()
+		var face: Vector3 = _farmer.to_global(_farmer.rig().face())
+		if mode == Settings.Scares.FULL:
+			assert_gt((-eye.basis.z).dot(eye.origin.direction_to(face)), 0.9, "they look at him")
+			assert_lt(eye.origin.distance_to(face), 0.6, "and he fills the glass")
+		else:
+			assert_lt(_player.get_pitch(), -0.8, "nobody takes the eyes")
+			assert_gt(eye.origin.distance_to(face), 0.68, "and he keeps away")
+		await wait_until(func() -> bool: return not _scares.director.is_playing(), 4.0)
+		assert_almost_eq(_farmer.rig()._model.position.x, 0.0, 0.001, "he stands where he stood")
+		_scares.glass.stop()
+		ScareDirector.forget_the_evening()
+	Settings.scares = before

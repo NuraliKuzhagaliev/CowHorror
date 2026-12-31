@@ -73,3 +73,10 @@ func test_the_feet_stand_as_long_as_they_are_asked_to() -> void:
 func _off(player: Player, point: Vector3) -> float:
 	var view: Transform3D = player.view_transform()
 	return (-view.basis.z).angle_to(point - view.origin)
+
+
+## In a seat the head does not go round over the back: from over one shoulder to the other it turns past the front.
+func test_a_rider_turns_past_the_front() -> void:
+	assert_almost_eq(LookLock.way_round(-2.9, -2.8), TAU - 2.8, 0.001, "from the right shoulder to the left")
+	assert_almost_eq(LookLock.way_round(-0.5, 1.2), 1.2, 0.001, "the short way where it is free")
+	assert_almost_eq(LookLock.way_round(2.0, 1.1), 1.1, 0.001, "straight behind there is no other way")
