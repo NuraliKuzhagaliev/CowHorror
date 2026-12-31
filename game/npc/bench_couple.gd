@@ -40,6 +40,10 @@ const SPEAK_SECONDS: float = 2.4
 ## The remark stays on the screen at least this long before anybody hurries the team again.
 const READ_SECONDS: float = 3.5
 ## A weak warm light that reaches only the two and their bench, so that their faces are seen from the path at dusk.
+## Somebody was loud: they turn to them so quickly (a second), she a moment after him (seconds), and look at this height.
+const TURNS: float = 7.0
+const SHE_AFTER: float = 0.22
+const FACE_UP: Vector3 = Vector3(0.0, 1.45, 0.0)
 const LIGHT_AT: Vector3 = Vector3(0.0, 1.7, 2.1)
 const LIGHT_ENERGY: float = 2.2
 const LIGHT_REACH: float = 4.0
@@ -54,6 +58,10 @@ var poses: Dictionary[String, SittingPose] = {}
 var said: int = 0
 
 var _since: float = 0.0
+## Every peer: whom they look after now, and for how long yet; and where each looks otherwise (the other one's face).
+var _after: Node3D
+var _after_left: float = 0.0
+var _faces: Dictionary[String, Vector3] = {}
 var _speak_left: Dictionary[String, float] = {BATARKHAN: 0.0, KARINA: 0.0}
 
 
@@ -119,6 +127,7 @@ func _seat(who: String, speaker: String, body: PackedScene, head: PackedScene, s
 	pose.clasp = to_global(CLASP)
 	pose.face = to_global(EYES + Vector3(-SEAT_APART * side, 0.0, 0.0))
 	poses[speaker] = pose
+	_faces[speaker] = pose.face
 
 
 func _add_light() -> void:
@@ -163,6 +172,22 @@ func _process(delta: float) -> void:
 	for speaker: String in poses:
 		_speak_left[speaker] = maxf(_speak_left[speaker] - delta, 0.0)
 		poses[speaker].speaking = move_toward(poses[speaker].speaking, 1.0 if _speak_left[speaker] > 0.0 else 0.0, delta * 4.0)
+	_look_round(delta)
+
+
+## Every peer: both heads turn after somebody who was loud.
+func look_after(who: Node3D, seconds: float) -> void:
+	_after = who
+	_after_left = seconds
+
+
+func _look_round(delta: float) -> void:
+	_after_left = maxf(_after_left - delta, 0.0)
+	for speaker: String in poses:
+		var goal: Vector3 = _faces[speaker]
+		if _after_left > 0.0 and is_instance_valid(_after) and (speaker == BATARKHAN or _after_left < BenchHush.LOOKS_FOR - SHE_AFTER):
+			goal = _after.global_position + FACE_UP
+		poses[speaker].face = poses[speaker].face.lerp(goal, 1.0 - exp(-TURNS * delta))
 
 
 func _on_said(speaker: String, _text_key: String) -> void:

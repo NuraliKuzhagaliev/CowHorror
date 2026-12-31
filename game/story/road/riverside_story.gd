@@ -85,6 +85,8 @@ const FREE_DOWN_THE_HILL: float = 250.0
 const AT_THE_END: float = 8.0
 ## He is this near to the fence of the bridge: the players may lay hands on it (metres).
 const GATE_NEAR: float = 30.0
+## So many lamps have to come on for somebody before him until he says something about it.
+const LAMPS_IN_A_ROW: int = 2
 ## The talks of the first ride begin at these metres of his route; between them the team passes the bench (BenchCouple).
 const RIDE_TALKS_AT: Array[float] = [12.0, 205.0]
 ## The cut waits this long at most for the last words of the ride (s); then the friend's sentence is cut off.
@@ -252,7 +254,21 @@ var shop_door: Door
 var camcorder: ArmanCamcorder
 var footage: ArmanFootage
 ## The two on the bench by the first ride; none in a test that has the story alone.
-var couple: BenchCouple
+var couple: BenchCouple:
+	set(value):
+		couple = value
+		if value != null:
+			hush = BenchHush.create(_level, value, friend, bell, mug, talk)
+## They pass the two quietly; the lamps by the river that come on before whoever is first.
+var hush: BenchHush
+var lamps: RideLamps:
+	set(value):
+		lamps = value
+		lamps.came_on_for_a_player.connect(_on_lamps_for_them)
+var _is_traitor_said: bool = false
+var _is_grass_said: bool = false
+## Those on the window of the shop; none in a test that has the story alone.
+var locusts: WindowLocusts
 ## The bridge that falls; none in a test that has the story alone.
 var collapse: BridgeCollapse:
 	set(value):
@@ -450,6 +466,8 @@ func tick(delta: float) -> void:
 		mug.tick(delta)
 	if couple != null and phase in [Phase.GATHER, Phase.RIDE]:
 		couple.overhear(team, narrator, delta)
+		if phase == Phase.RIDE:
+			hush.tick(team, delta)
 	if _may_speak(team):
 		talk.tick(delta, friend.global_position)
 	if light_talk != null and (phase == Phase.TO_SKIP or phase == Phase.CROSSING and _gap in [GapStep.FILMING, GapStep.AFTER]):
@@ -560,6 +578,8 @@ func on_time_skip() -> void:
 	friend.mount()
 	talk.stop()
 	_go(ROUTE_FAR, 0.0, Phase.FAR_RIDE)
+	if hush != null:
+		hush.stop()
 	if mug != null:
 		mug.begin_the_night()
 	var service: CheckpointService = CheckpointService.current
@@ -673,6 +693,8 @@ func _enter(next: Phase) -> void:
 	_hurry_clock = 0.0
 	_blocked_for = 0.0
 	patience.waited = 0.0
+	if locusts != null:
+		locusts.reach(WindowLocusts.stage_at(next))
 	if OBJECTIVES.has(next) and Notebook.current != null:
 		Notebook.current.set_objective(OBJECTIVES[next])
 
@@ -774,7 +796,7 @@ func _say_the_bell() -> void:
 
 ## Host: a bell; he answers by himself (ArmanBell). The first time by the river he is content.
 func _on_rung(_peer: int, _voice: BikeBell.Voice) -> void:
-	if _has_rung or phase > Phase.RIDE:
+	if _has_rung or phase > Phase.RIDE or hush != null and hush.is_quiet():
 		return
 	_has_rung = true
 	talk.add(ChapterOneTalks.THEY_RANG)
@@ -850,6 +872,22 @@ func _ride(team: Array[Player], delta: float) -> void:
 			# Until then the river is the tag's.
 			talk.play(ChapterOneTalks.AFTER_THE_TAG, friend.global_position)
 		_line += 1
+
+
+## Host: the lamps come on for them, not for him.
+func _on_lamps_for_them(_player: Player, in_a_row: int) -> void:
+	if _is_traitor_said or in_a_row < LAMPS_IN_A_ROW or phase != Phase.RIDE or not talk.is_over() or hush != null and hush.is_quiet():
+		return
+	_is_traitor_said = true
+	talk.play(ChapterOneTalks.TRAITORS, friend.global_position)
+
+
+## Host: somebody lies in the grass beside their bike, laughing: he has one word for it, once an evening.
+func on_spilled(_peer: int) -> void:
+	if _is_grass_said or not multiplayer.is_server() or not talk.is_over():
+		return
+	_is_grass_said = true
+	talk.play(ChapterOneTalks.IN_THE_GRASS, friend.global_position)
 
 
 func _is_tag_on() -> bool:

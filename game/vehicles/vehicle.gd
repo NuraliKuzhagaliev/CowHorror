@@ -11,6 +11,8 @@ enum Kind { BIKE, CAR }
 
 ## A broken bike lies on its side: the turn of its model (radians).
 const LIE_ANGLE: float = 1.35
+## ... and its front wheel turned aside.
+const LYING_WHEEL: float = 0.9
 const BIKE_MODEL: PackedScene = preload("res://assets/models/vehicles/bicycle.glb")
 const CAR_MODEL: PackedScene = preload("res://assets/models/vehicles/car.glb")
 
@@ -133,6 +135,8 @@ var can_dash: bool = false
 var is_dashing: bool = false
 ## Every peer: they play tag (MugGame): a hit only makes the bike wobble, nothing breaks and nobody comes off.
 var is_playing: bool = false
+## A bike by the river: a reckless rider ends in the grass, and nothing breaks (BikeSpill); null for the others.
+var spill: BikeSpill
 var _bump_clock: float = 0.0
 ## The driver's peer: the host's limit along a direction (`hold_back`), the time left of it and until it is told again.
 var _held_to: float = INF
@@ -701,6 +705,11 @@ func _simulate(delta: float) -> void:
 		if balance.foot_left > 0.0:
 			throttle = 0.0
 			brake = maxf(brake, BikeBalance.FOOT_BRAKE)
+		if spill != null and rider != null:
+			# The wheels slide: a locked brake hardly holds on the grass.
+			spill.slide(steer, brake > 0.0, delta)
+			if spill.slip > 0.0:
+				brake = minf(brake, BikeSpill.LOCKED)
 	var is_soft: bool = kind == Kind.BIKE and rider != null and Input.is_action_pressed(&"crouch")
 	if is_soft and speed > SOFT_PEDALS:
 		throttle = minf(throttle, 0.0)
@@ -737,7 +746,7 @@ func _simulate(delta: float) -> void:
 	if _sputter > 0.0:
 		# The engine coughs its last: the speed fades to nothing.
 		speed = cap_speed(speed, 0.0, delta)
-	var turned: float = _turn_step(steer, delta)
+	var turned: float = _turn_step(steer, delta) * (1.0 + spill.slip * BikeSpill.COMES_ROUND if spill != null else 1.0)
 	rotate_y(turned)
 	var forward: Vector3 = -global_basis.z
 	var along: Vector3 = forward * speed - global_basis.x * (turned / delta * _turns_about())
@@ -971,6 +980,11 @@ func _react_to_hit(speed_before: float) -> void:
 		if gate != null and absf(speed_before) >= gate.min_speed:
 			_on_gate_hit(gate, absf(speed_before))
 			speed = gate.speed_after(speed_before)
+			return
+		if spill != null and hit.get_collider() is StaticBody3D and spill.is_a_fall(absf(speed_before)) \
+				and (-global_basis.z * signf(speed_before)).dot(hit.get_normal()) < -0.7:
+			speed = 0.0
+			spill.go_down()
 			return
 		if is_playing and kind == Kind.BIKE:
 			if absf(speed_before) >= PLAY_HIT and (-global_basis.z * signf(speed_before)).dot(hit.get_normal()) < -0.7:
@@ -1307,10 +1321,12 @@ func _balance(one_handed: bool, steer: float, delta: float, rider: Player) -> vo
 
 ## A bike held with one hand leans as it wobbles: the rider's peer knows the lean, the others read it off its turning.
 func _tilt_bike(delta: float) -> void:
+	if spill != null and spill.lies():
+		return
 	(_bike_look as HeroBike).set_stand(driver() == 0)
 	var lean: float = 0.0
 	if is_multiplayer_authority():
-		lean = balance.lean
+		lean = balance.lean + (spill.lean() if spill != null else 0.0)
 	elif driver() != 0:
 		for player: Player in _players():
 			if player.get_multiplayer_authority() == driver() and holds_torch(player):
@@ -1323,6 +1339,11 @@ func handlebar() -> Node3D:
 	if _handlebar == null and _bike_look is HeroBike:
 		_handlebar = _bike_look.find_child("Front", true, false) as Node3D
 	return _handlebar
+
+
+## Every peer: the model of it (BikeSpill lays it down).
+func look() -> Node3D:
+	return _bike_look
 
 
 ## The rider's feet are at this phase of the crank: the bike's own pedals go with them.
@@ -1360,7 +1381,7 @@ static func lay_down(look: Node3D) -> void:
 	look.transform = look.transform * Transform3D(Basis(Vector3.BACK, LIE_ANGLE), Vector3(0.45, 0.16, 0.0))
 	var wheel: Node3D = look.find_child("WheelF*", true, false) as Node3D
 	if wheel != null:
-		wheel.rotation.y += 0.9
+		wheel.rotation.y += LYING_WHEEL
 
 
 func _local_rider() -> Player:
@@ -1437,6 +1458,15 @@ func request_exit() -> void:
 		_try_exit(multiplayer.get_unique_id())
 	else:
 		_request_exit.rpc_id(1)
+
+
+## Every peer: what the wheels stood on in the last step (StepSurface); only for whoever simulates it.
+func floor_kind() -> StringName:
+	for index: int in get_slide_collision_count():
+		var hit: KinematicCollision3D = get_slide_collision(index)
+		if hit.get_normal().y > 0.7:
+			return StepSurface.at(hit.get_collider() as Node, hit.get_position())
+	return StepSurface.DEFAULT
 
 
 ## Host only: this peer leaves the vehicle (dead, or gone).

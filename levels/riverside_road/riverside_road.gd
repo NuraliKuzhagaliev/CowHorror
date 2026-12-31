@@ -69,6 +69,9 @@ var gate: BridgeGate
 var _evening_traffic: CityTraffic
 var _town_ahead: TownAhead
 var _night_traffic: CityTraffic
+## Who lives by the river and who is out there in the evening.
+var town: TownLife
+var folk: RiverFolk
 
 var spawn_point: Vector3 = RiversideKit.SPAWN + Vector3(0.0, 0.4, 0.0)
 
@@ -101,6 +104,8 @@ func _ready() -> void:
 	YardProps.add_to(far)
 	_light_the_forecourt(far)
 	_town_ahead = TownAhead.create(self, near)
+	town = TownLife.create(self, near)
+	folk = RiverFolk.create(self)
 	_build_safety_floors()
 	_build_plugs()
 	var walk: WalkBikeZone = WalkBikeZone.new()
@@ -124,8 +129,12 @@ func _ready() -> void:
 	story.fork_sign = VillageSign.create(far)
 	dog = StrayDog.create(far, StrayDog.find_sleeper(far))
 	StationThings.create(far)
+	story.locusts = WindowLocusts.create(far)
 	couple = BenchCouple.create(self, near, story.narrator)
 	story.couple = couple
+	story.lamps = RideLamps.create(self, near, story.friend)
+	for index: int in BIKE_COUNT:
+		(get_node("Bike%d" % index) as Vehicle).spill.fell.connect(story.on_spilled)
 	# On every peer from the start: the host's call to play a recording must find it (as M-01 in MECHANICS_REVIEW_2).
 	CutscenePlayer.ensure(self)
 	_build_end_fence()
@@ -452,6 +461,7 @@ func _build_bikes() -> void:
 		bike.is_outing = true
 		bike.can_dash = MugGame.MUG_GAME
 		add_child(bike)
+		BikeSpill.add_to(bike)
 
 
 ## The sky with its light and fog, and the black screen of the time skip.
@@ -487,6 +497,8 @@ func set_night(night: bool) -> void:
 	_evening_traffic.set_running(not night)
 	_night_traffic.set_running(night)
 	_town_ahead.visible = not night
+	town.set_shown(not night)
+	folk.set_shown(not night)
 	# More than a kilometre away in the haze of the evening: nobody sees it, but it would all be looked through.
 	(get_node(^"RiversideFar") as Node3D).visible = night
 	if couple != null:

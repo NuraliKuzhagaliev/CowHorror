@@ -52,6 +52,10 @@ const RIDE_2: Array = [
 ]
 ## Cut off in the middle of its last word.
 const CUT_OFF: Array = [["ARM", "S2_CUT"]]
+## Past the two on the bench; the lamps that come on before whoever is ahead of him; somebody lies in the grass.
+const BENCH_HUSH: Array = [["ARM", "C1_BENCH_HUSH"]]
+const TRAITORS: Array = [["ARM", "C1_TRAITORS"]]
+const IN_THE_GRASS: Array = [["ARM", "C1_IN_THE_GRASS"]]
 # Scene 3: the suburb and the station.
 const BRIDGE_SEEN: Array = [["TIM", "S3_BRIDGE"], ["ARM", "S3_CARRY"]]
 const TO_THE_STATION: Array = [["2:KIR>ARM", "S3_TIRE"], ["1:ARM", "S3_TIRE"]]
@@ -149,7 +153,7 @@ const PANIC: Array[String] = [
 	"S10_JUMPED", "S11_RIGHT", "FIELD_GO", "C1_LIGHTS_ON", "C1_IN_FRONT",
 ]
 const WHISPER: Array[String] = [
-	"S4_HOME", "S5_NOTHING_LEFT", "S10_JUST_COW", "FIELD_SLOW", "FIELD_HEARD", "FIELD_LIGHTS", "FIELD_WHISTLE", "FIELD_RELIEF",
+	"C1_BENCH_HUSH", "S4_HOME", "S5_NOTHING_LEFT", "S10_JUST_COW", "FIELD_SLOW", "FIELD_HEARD", "FIELD_LIGHTS", "FIELD_WHISTLE", "FIELD_RELIEF",
 	"FIELD_WAIT", "FIELD_RIDE_ON",
 	"C1_MISSED", "C1_DARK", "C1_LAMPS", "C1_ONE_BY_ONE", "C1_ASKED", "C1_LAMP_BACK",
 ]
