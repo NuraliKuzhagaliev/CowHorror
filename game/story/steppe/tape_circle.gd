@@ -222,6 +222,17 @@ func play() -> void:
 		_send()
 
 
+## Host: the recording is over, and the camera goes back by itself, to the group picture; behind their backs somebody stands
+## who was not there. Still nobody leaves. False when nobody has the camera.
+func show_one_more() -> bool:
+	if not multiplayer.is_server() or not is_on() or not browser.jump_to(CameraFiles.TEAM_PHOTO):
+		return false
+	browser.has_one_more = true
+	_viewing_since = GameClock.msec()
+	_send(CameraBrowser.Press.LEFT, CameraBrowser.Did.MOVED)
+	return true
+
+
 ## Host: it is over, or never was. Everybody goes their own way.
 func finish() -> void:
 	if not multiplayer.is_server():
@@ -232,6 +243,7 @@ func finish() -> void:
 	is_playing = false
 	_is_asked = false
 	_item = null
+	browser.has_one_more = false
 	_send()
 	if carrier != null:
 		carrier.camera_strap.host_lower()

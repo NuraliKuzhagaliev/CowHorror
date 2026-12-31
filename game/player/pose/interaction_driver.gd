@@ -48,6 +48,8 @@ const REACH_SHOULDER: float = 0.07
 ## arm.
 const OWN_REACH_SLIDE: float = 0.1
 const OWN_REACH_SHOULDER: float = 0.5
+## A hand a scene has out there may go right across the view: its shoulder stays near, the arm behind the picture is longer.
+const OWN_ACROSS: float = 0.06
 ## The shoulder comes out no further than this for something far out of reach (metres).
 const FAR_SHOULDER: float = 0.12
 ## The body goes ahead and comes back no faster than this (metres a second), also when one gesture cuts off another.
@@ -106,6 +108,8 @@ var _ride_hands: float = 0.0
 ## How far the hands are under a thing carried by two, and where it was last.
 var _bears: float = 0.0
 var _borne: Array[Vector3] = []
+## How far a hand is out there for a scene (0 to 1), for how it is drawn.
+var hands_out: float = 0.0
 ## How far the driver's right hand is at the ignition key, and where that is (world).
 const KEY_SECONDS: float = 0.28
 const KEY_SHOULDER: float = 0.16
@@ -351,6 +355,7 @@ func update(ctx: InteractionContext, delta: float) -> void:
 		_plan_push(ctx, planned, delta)
 		_plan_bearing(ctx, planned, delta)
 	_plan_gesture(ctx, planned, delta)
+	_plan_hands_out(ctx, planned)
 	_current = planned
 	modifier.targets = planned
 
@@ -514,6 +519,17 @@ func _plan_bearing(ctx: InteractionContext, out: PoseTargets, delta: float) -> v
 		_gesture_side = hand
 		_come_closer(to_model * _borne[hand], share, out)
 	_gesture_side = side
+
+
+## A scene has a hand of this body on something: over whatever else that arm does.
+func _plan_hands_out(ctx: InteractionContext, out: PoseTargets) -> void:
+	hands_out = 0.0
+	modifier.shoulder_cap = INF if ctx.hands_out.is_empty() else OWN_ACROSS
+	for hold: HandHold in ctx.hands_out:
+		hold.put(out, rig.world_to_canon(_skeleton))
+		if is_own:
+			out.shoulder_shift[hold.side] = maxf(out.shoulder_shift[hold.side], OWN_REACH_SHOULDER * hold.share)
+		hands_out = maxf(hands_out, hold.share)
 
 
 ## The driver's right hand goes from the wheel to the key and turns it.

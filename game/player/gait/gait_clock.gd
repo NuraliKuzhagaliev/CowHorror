@@ -64,6 +64,8 @@ var ducks: float = 0.0
 ## 0 to 1: knocked down, on the chest; whether it still lies there or is pushing itself up already.
 var flat: float = 0.0
 var lies: bool = false
+## A scene has this body on its hands and knees, roof or not, for so long still (seconds): at the edge of a bridge.
+var kneels_for: float = 0.0
 ## How the ground goes along the way, metres up for each metre on (below 0 down): stairs are about 0.6.
 var slope: float = 0.0
 ## The steps a minute of this person against everybody's.
@@ -183,7 +185,8 @@ func rest() -> void:
 func bend_down(delta: float) -> void:
 	flat = move_toward(flat, 1.0 if lies else (ducks if crawls and crouched else 0.0), delta / (FALL_SECONDS if lies else PUSH_UP_SECONDS))
 	_knees_left = KNEES_SECONDS if lies else maxf(_knees_left - delta, 0.0)
-	var is_low: bool = (crawls and crouched) or flat > 0.0 or _knees_left > 0.0
+	kneels_for = maxf(kneels_for - delta, 0.0)
+	var is_low: bool = (crawls and crouched) or flat > 0.0 or _knees_left > 0.0 or kneels_for > 0.0
 	crawl = move_toward(crawl, 1.0 if is_low else 0.0, delta / (FALL_SECONDS if lies else CRAWL_SECONDS))
 
 

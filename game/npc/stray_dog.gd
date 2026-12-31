@@ -251,6 +251,29 @@ func _wake(share: float) -> void:
 		_food.visible = share > 0.55
 
 
+## Every peer: half awake it lifts its head and looks at `at` (world), so far (0 to 1); at 0 it sleeps on. Only while it sleeps and
+## nobody is feeding it (GrowlingDog).
+func lift_head(share: float, at: Vector3) -> void:
+	if state != State.SLEEPING or _sleeping == null:
+		return
+	_sleeping.visible = share <= 0.0
+	_walker.visible = share > 0.0
+	_walker.position.y = -LIES_LOW
+	for leg: int in 4:
+		_bend(leg, 1.25, 0.0, 0.0)
+	if _parts.has(&"Head"):
+		var to: Vector3 = to_local(at)
+		_parts[&"Head"].rotation = Vector3(lerpf(0.45, -0.12, share), clampf(atan2(to.x, to.z), -1.3, 1.3) * share, 0.0)
+	if share <= 0.0:
+		_walker.position.y = 0.0
+		if _parts.has(&"Head"):
+			_parts[&"Head"].rotation = Vector3.ZERO
+
+
+func is_being_fed() -> bool:
+	return [_feed, _bowl_feed].any(func(point: RepairPoint) -> bool: return point != null and (point.interactable().progress > 0.0 or not point.interactable().holders().is_empty()))
+
+
 func _find_bowl(map: Node3D) -> void:
 	var bowl: Node3D = map.find_child(BOWL + "*", true, false) as Node3D
 	_food = map.find_child(BOWL_FOOD + "*", true, false) as Node3D

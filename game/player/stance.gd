@@ -39,6 +39,8 @@ var is_under_table: bool = false
 ## Set while the hands work at something low (Interactable.kneels): the body is down, the eyes stay over the arms.
 var kneels: bool = false
 const KNEEL_EYE: float = 1.12
+## Set by a scene while the body is down at an edge with an arm over it (BridgeHand): the eyes as on all fours.
+var reaches_down: bool = false
 
 
 func _ready() -> void:
@@ -58,7 +60,7 @@ func update(delta: float) -> void:
 		_wants_crouch = Input.is_action_pressed(&"crouch")
 	if stand_only:
 		_wants_crouch = false
-	var wants: bool = _wants_crouch or is_down or (kneels and not stand_only)
+	var wants: bool = _wants_crouch or is_down or reaches_down or (kneels and not stand_only)
 
 	if wants and not is_crouched:
 		_set_crouched(true)
@@ -66,7 +68,7 @@ func update(delta: float) -> void:
 		_set_crouched(false)
 	_go_under_tables()
 	var low_eye: float = KNEEL_EYE if kneels and not _wants_crouch else CROUCH_EYE
-	if is_crawling and is_crouched:
+	if (is_crawling or reaches_down) and is_crouched:
 		low_eye = CRAWL_EYE
 	if is_under_table:
 		low_eye = TABLE_EYE

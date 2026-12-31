@@ -129,37 +129,41 @@ const ROUTE_OVER: PackedVector3Array = [
 	Vector3(1500.0, 6.8, 5.0), Vector3(1498.0, 6.3, 12.0), Vector3(1495.9, 5.3, 24.6), Vector3(1493.6, 4.3, 40.0),
 	Vector3(1492.4, 3.5, 51.0), Vector3(1495.0, 3.4, 53.4), Vector3(1501.0, 3.4, 53.6),
 ]
-## He stops this near the end of the narrow edge (model coordinates) until it has come down on the far part; then
-## everybody runs.
-const EDGE_STOP: Vector3 = Vector3(1504.1, 9.8, -6.6)
-## He says so this far before it (metres).
-const EDGE_SEEN_FROM: float = 1.5
+## Before the first of them is where it falls they see that it ends in the air: so far before (metres).
+const EDGE_SEEN_FROM: float = 7.0
+## He lets them by where the deck is still wide, and comes no nearer to its end than this before it goes (metres of the deck).
+const LETS_BY_AT: float = 15.0
+const HIS_LAST_STOP: float = 37.5
+## So far behind the hindmost of them (metres), at this pace, setting off so quickly (m/s, m/s²).
+const BEHIND_THEM: float = 2.4
+const FOLLOWS_AT: float = 3.4
+const SETS_OFF: float = 7.0
+## The jolt of the bridge going takes his feet from him for so long (seconds).
+const STUMBLES_FOR: float = 0.5
 ## When the last of the bridge is down he films the gap for so long, some steps from its edge.
 const GAP_SECONDS: float = 4.5
 ## Where the gap is (model coordinates).
 const GAP_AT: Vector3 = Vector3(1505.0, 7.0, -22.0)
-## All of them over: the eyes of everybody are drawn round once, gently, and see the edge they ran on let go piece by
-## piece and then the whole span break and go down into the river (seconds; `BridgeCollapse.strikes_at`). Then nobody says
-## a word for a moment.
-const GAP_LOOK: float = 7.6
+## Where they see him run (model coordinates): their eyes are drawn round to him once, gently, as the bridge goes. Whoever
+## holds him sees the rest over his head; the others look where they like, and if nobody has a hand for him all of them see the
+## whole span break and go down into the river. When he is out nobody says a word for a moment.
+const HE_RUNS_TO: Vector3 = Vector3(1503.0, 7.9, -2.0)
 const GAP_SOFT: float = 0.9
 ## Their eyes narrow on it so far meanwhile (degrees).
 const GAP_VIEW: float = 40.0
-const GAP_SILENCE: float = 1.4
-## His bike stands so far to his right meanwhile.
-const GAP_BIKE_ASIDE: float = 0.9
-const RUN_OVER_SPEED: float = 3.4
-## Somebody is this far before him on the bridge (metres), or all are over and he is not: he runs after them so fast until he
-## is with them, for it falls when he is over too, and by then they must not be down the hill. On the far part he waits
-## here for the last of them (model coordinates): from there one still sees it.
+const GAP_SILENCE: float = 0.5
+## Somebody is this far before him on the bridge (metres), or it is down: he may run so fast.
 const RUN_AFTER_FROM: float = 6.0
 const RUN_AFTER_SPEED: float = 5.8
-const WAITS_OVER_AT: Vector3 = Vector3(1498.6, 6.5, 10.0)
 ## From the gap in the parapet of the embankment, where they get on (marker_bike_mount), along the old road past the blue
 ## sign, where the picture cuts to the evening on the river road.
 const ROUTE_ROAD: PackedVector3Array = [
 	Vector3(1501.0, 3.4, 53.6), Vector3(1521.7, 1.5, 55.5), Vector3(1575.0, 0.1, 62.6),
 ]
+## The steppe's map lies on where this road ends; from its end the farm is so far ahead and so far to the right (metres).
+const FARM_FROM_THE_END: Vector2 = Vector2(430.0, 745.0)
+## He comes off his bike so far before the fence (metres): whoever wants to move it is not kept from it.
+const FALLS_BEFORE: float = 4.0
 const PUSH_SPEED: float = 1.5
 ## After the station he sets off this long after the last words, so nobody is left putting their bike away.
 const LEAVE_SECONDS: float = 5.0
@@ -255,6 +259,16 @@ var collapse: BridgeCollapse:
 		collapse = value
 		collapse.collapsed.connect(_on_bridge_falls)
 		collapse.way_back_gone.connect(_on_way_back_gone)
+## He comes off his bike once, before the fence; none in a test that has the story alone.
+var spill: ArmanSpill
+## The light out in the steppe; none in a test that has the story alone.
+var light_talk: LightTalk
+## Whose hand he hangs by at the end of it; none in a test that has the story alone.
+var hand: BridgeHand:
+	set(value):
+		hand = value
+		hand.called.connect(_on_he_calls)
+		hand.climbed_out.connect(_on_climbed_out)
 ## The notice on the glass door and the note on the counter; none in a test that has the story alone.
 var notes: ShopNotes:
 	set(value):
@@ -282,8 +296,8 @@ var _gather_step: GatherStep = GatherStep.INTRO
 ## His pace on the way (one rule for every ride, and for the walk over the bridge).
 var _lead: RideLead = RideLead.new()
 var _held_clock: float = 0.0
-## After the fall: they catch their breath, he films the gap, they go on.
-enum GapStep { BEFORE, TALKING, FILMING, AFTER }
+## After the fall: he hangs over the edge (HANGING), they catch their breath, he films the gap, they go on.
+enum GapStep { BEFORE, TALKING, FILMING, AFTER, HANGING }
 var _gap: GapStep = GapStep.BEFORE
 var _gap_clock: float = 0.0
 var _rest_of_way: PackedVector3Array
@@ -293,8 +307,9 @@ var _is_at_gate: bool = false
 var _way_out: PackedVector3Array
 ## The metres of the way over the bridge where he waits for the fall.
 var _hold_at: float = INF
-## Over the bridge he runs after somebody who is far before him.
-var _runs_after: bool = false
+## Nobody gave him a hand in time, or somebody had him when the span went into the water.
+var _is_left_alone: bool = false
+var _was_helped: bool = false
 var _is_edge_seen: bool = false
 var _is_noted: bool = false
 var _route: PackedVector3Array
@@ -375,6 +390,14 @@ static func create(level: Node3D) -> RiversideStory:
 	return story
 
 
+## Where the farm lies in the world of this level (FarLight).
+static func farm_place() -> Vector3:
+	var end: Vector3 = RiversideKit.to_world(ROUTE_ROAD[2])
+	var on: Vector3 = end - RiversideKit.to_world(ROUTE_ROAD[1])
+	on = Vector3(on.x, 0.0, on.z).normalized()
+	return end + on * FARM_FROM_THE_END.x + on.cross(Vector3.UP) * FARM_FROM_THE_END.y
+
+
 func _ready() -> void:
 	set_physics_process(multiplayer.is_server())
 	add_to_group(&"stateful")
@@ -429,6 +452,8 @@ func tick(delta: float) -> void:
 		couple.overhear(team, narrator, delta)
 	if _may_speak(team):
 		talk.tick(delta, friend.global_position)
+	if light_talk != null and (phase == Phase.TO_SKIP or phase == Phase.CROSSING and _gap in [GapStep.FILMING, GapStep.AFTER]):
+		light_talk.tick(team, team.size() + 1, delta, _until_the_cut(team) if phase == Phase.TO_SKIP else INF)
 	_mind_the_bridge(team, delta)
 	_mind_the_city(team, delta)
 	match phase:
@@ -602,15 +627,20 @@ func _come_to_the_gate(team: Array[Player], delta: float) -> void:
 	var is_shut: bool = gate != null and not gate.is_open
 	if is_shut and PathWalker.length(_route) - friend.distance < GATE_NEAR:
 		gate.let_them(true)
+	if is_shut and spill != null and not spill.has_been and friend.is_riding and PathWalker.length(_route) - friend.distance < FALLS_BEFORE:
+		spill.begin()
 	if friend.is_moving or not _ready_here(team, delta):
 		return
+	# While he lies there he goes nowhere, but the fence waits for nobody: his fall makes nothing longer.
+	var is_down: bool = spill != null and spill.is_on()
 	if not is_shut:
-		_cross()
+		if not is_down:
+			_cross()
 		return
 	if not _is_fence_told:
 		_is_fence_told = true
 		_show_key.rpc("C1_HINT_FENCE", &"interact")
-	if gate.is_left_alone(delta):
+	if gate.is_left_alone(delta) and not is_down:
 		_is_at_gate = true
 		narrator.say(SPEAKER, "FR_GATE")
 
@@ -974,27 +1004,62 @@ static func _along(way: PackedVector3Array, at: Vector3) -> float:
 	return RideLead.progress(way, at)
 
 
-## Over the bridge: a slow walk to the end of the near side, a stop where it hangs over the rest, and a run when it has
-## come down.
+## Over the bridge he is the last. He walks before them as far as the wide part goes, lets everybody by, and comes behind the
+## hindmost: whoever runs on ahead does not draw him along.
 func _go_over(team: Array[Player], delta: float) -> void:
-	if _gap == GapStep.TALKING or _gap == GapStep.FILMING:
+	if _gap != GapStep.BEFORE:
 		_film_the_gap(delta)
 		return
-	var is_open: bool = collapse == null or collapse.is_down()
-	var first: float = team.reduce(func(most: float, player: Player) -> float: return maxf(most, _along(_route, player.global_position)), 0.0)
-	_runs_after = first - friend.distance > (0.0 if _runs_after else RUN_AFTER_FROM)
-	if is_open:
-		var is_gone: bool = collapse == null or collapse.is_way_back_gone()
-		_hold_at = INF if is_gone else PathWalker.project(_route, RiversideKit.to_world(WAITS_OVER_AT))
-		var is_last: bool = not is_gone and not collapse.is_over(friend.global_position) and team.all(
-			func(player: Player) -> bool: return collapse.is_over(player.global_position))
-		_lead.top = RUN_AFTER_SPEED if is_last or _runs_after else RUN_OVER_SPEED
-	else:
-		_lead.top = RUN_AFTER_SPEED if _runs_after else PUSH_SPEED * CATCH_UP
-	if not is_open and not _is_edge_seen and friend.distance >= _hold_at - EDGE_SEEN_FROM:
+	if collapse == null:
+		_follow(team, delta)
+		return
+	var along: Array[float] = []
+	for player: Player in team:
+		along.append(_along(_route, player.global_position))
+	var first: float = along.max()
+	if not collapse.is_down() and not _is_edge_seen and first >= _place_on_route(BridgeCollapse.COLLAPSE_AT) - EDGE_SEEN_FROM:
 		_is_edge_seen = true
 		talk.play(ChapterOneTalks.DROP, friend.global_position)
-	_follow(team, delta)
+	if collapse.is_way_back_gone():
+		_run_to_the_edge(delta)
+		return
+	_wait_on_the_bridge(team, delta)
+	var lets_by: float = _place_on_route(LETS_BY_AT)
+	if friend.distance < lets_by - 0.1 and first - friend.distance < RUN_AFTER_FROM:
+		_hold_at = lets_by
+		_lead.top = PUSH_SPEED * CATCH_UP
+		_follow(team, delta)
+		return
+	# Behind the last of those who are awake, wherever the first is.
+	var last: float = INF
+	for player: Player in patience.awake(team):
+		last = minf(last, _along(_route, player.global_position))
+	var goal: float = minf(maxf(last - BEHIND_THEM, minf(lets_by, first)), _place_on_route(HIS_LAST_STOP))
+	var left: float = goal - friend.distance
+	var top: float = RUN_AFTER_SPEED if collapse.is_down() or left > RUN_AFTER_FROM else FOLLOWS_AT
+	friend.speed = move_toward(friend.speed, clampf(left * 1.8, 0.0, top), SETS_OFF * delta)
+
+
+## Metres of his way at so many metres of the deck.
+func _place_on_route(along_the_deck: float) -> float:
+	return PathWalker.project(_route, collapse.edge_at(Vector3(4.1, -1.0, along_the_deck)).origin)
+
+
+## Host: somebody has let go of the game on the bridge while the others wait before or behind it: they are brought along.
+func _wait_on_the_bridge(team: Array[Player], delta: float) -> void:
+	var lets_by: float = _place_on_route(LETS_BY_AT) - 1.0
+	var is_over: Callable = func(player: Player) -> bool: return collapse.is_over(player.global_position, BridgeCollapse.PAST_EDGE)
+	var late: Array[Player] = team.filter(func(player: Player) -> bool: return not is_over.call(player)) if team.any(is_over) \
+		else team.filter(func(player: Player) -> bool: return _along(_route, player.global_position) < lets_by - NEAR_TEAM)
+	patience.wait_for(team, late, delta, friend.global_position)
+
+
+## The bridge goes: the jolt of it takes his feet from him for a moment, then he runs, and he is at the edge as it falls.
+func _run_to_the_edge(delta: float) -> void:
+	var left: float = _place_on_route(BridgeHand.EDGE_AT.z) - 0.5 - friend.distance
+	var time: float = maxf(BridgeCollapse.strip_falls_at(0) - collapse.clock, 0.05)
+	var wanted: float = 0.4 if collapse.clock < STUMBLES_FOR else clampf(left / time, 0.0, RUN_AFTER_SPEED)
+	friend.speed = move_toward(friend.speed, wanted, SETS_OFF * 1.8 * delta)
 
 
 func _on_bridge_falls() -> void:
@@ -1002,26 +1067,49 @@ func _on_bridge_falls() -> void:
 		talk.play(ChapterOneTalks.FALLS, friend.global_position)
 
 
-## Nobody can go back. They catch their breath, and he did not get it on tape: he films at least the gap.
+## The bridge goes, and he is still on it: their eyes are drawn round to him. What comes then is BridgeHand's.
 func _on_way_back_gone() -> void:
 	if shop != null:
 		shop.move_home(RiversideKit.to_world(BridgeCollapse.HILL_FOOT) + Vector3.UP * 0.5)
 	if not multiplayer.is_server() or phase != Phase.CROSSING:
 		return
+	_look_at_the_bridge(HE_RUNS_TO, BridgeCollapse.strip_falls_at(0) + 0.1, 0.0)
+
+
+## Host: the eyes and the feet of those who see it are held for a while. `but`: this one is busy.
+func _look_at_the_bridge(at: Vector3, for_seconds: float, view: float, but: int = 0) -> void:
+	if look == null or for_seconds <= 0.0:
+		return
+	var see_it: Array[Player] = Graybox.players(get_tree()).filter(func(player: Player) -> bool:
+		return not player.is_dead and player.get_multiplayer_authority() != but and collapse.is_seen_from(player.global_position))
+	look.hold_those(see_it, RiversideKit.to_world(at), for_seconds, view, GAP_SOFT, true)
+
+
+## Host: he lies over the edge and asks for a hand.
+func _on_he_calls() -> void:
+	if not multiplayer.is_server() or phase != Phase.CROSSING:
+		return
+	_gap = GapStep.HANGING
+	talk.play(ChapterOneTalks.YOUR_HAND, friend.global_position)
+
+
+## Host: he is out. They catch their breath, and he did not get it on tape: he films at least the gap.
+func _on_climbed_out(was_helped: bool) -> void:
+	if not multiplayer.is_server() or phase != Phase.CROSSING:
+		return
 	_gap = GapStep.TALKING
-	_rest_of_way = PathWalker.rest_of(friend.path, friend.distance) if friend.is_moving else PackedVector3Array([friend.global_position])
-	friend.halt()
-	var beside: Vector3 = friend.global_position + friend.global_basis.x * GAP_BIKE_ASIDE
-	friend.dismount(Transform3D(Basis(Vector3.UP, friend.rotation.y), beside))
 	_gap_clock = GAP_SILENCE
-	if look != null:
-		var see_it: Array[Player] = Graybox.players(get_tree()).filter(
-			func(player: Player) -> bool: return not player.is_dead and collapse.is_seen_from(player.global_position))
-		look.hold_those(see_it, RiversideKit.to_world(GAP_AT), GAP_LOOK, GAP_VIEW, GAP_SOFT, true)
-		_gap_clock += GAP_LOOK
+	_was_helped = was_helped
+	_rest_of_way = PathWalker.rest_of(_route, PathWalker.project(_route, friend.global_position))
 
 
 func _film_the_gap(delta: float) -> void:
+	if _gap == GapStep.HANGING:
+		# Nobody has a hand for him: all eyes go to the bridge, and he gets out by himself.
+		if not _is_left_alone and hand.main == 0 and hand.seconds() >= BridgeHand.LEFT_ALONE:
+			_is_left_alone = true
+			_look_at_the_bridge(GAP_AT, BridgeHand.climbs_at() - hand.seconds(), GAP_VIEW)
+		return
 	friend.turn_to(PathWalker.yaw_of(RiversideKit.to_world(GAP_AT) - friend.global_position), TURN_TO_TALK, delta)
 	if _gap == GapStep.TALKING:
 		if _gap_clock > 0.0:
@@ -1029,7 +1117,7 @@ func _film_the_gap(delta: float) -> void:
 			if _gap_clock <= 0.0:
 				# Their heads and feet are their own again: whoever wants to gets on and rolls.
 				_let_them_ride()
-				talk.play(ChapterOneTalks.NO_WAY_BACK, friend.global_position)
+				talk.play(ChapterOneTalks.after_the_bridge(_was_helped), friend.global_position)
 				# He films while they talk: whoever rolls already is not to wait for him below.
 				_gap = GapStep.FILMING
 				_gap_clock = GAP_SECONDS
@@ -1068,6 +1156,14 @@ func _are_at_the_end(team: Array[Player]) -> bool:
 	var end: float = PathWalker.length(_route) - AT_THE_END
 	return _is_sign_seen and talk.is_over() and team.all(func(player: Player) -> bool:
 		return _is_riding(player) and _along(_route, player.global_position) >= end)
+
+
+## How long at the least until the last of them is at the end (seconds).
+func _until_the_cut(team: Array[Player]) -> float:
+	var last: float = INF
+	for player: Player in team:
+		last = minf(last, _along(_route, player.global_position))
+	return maxf(PathWalker.length(_route) - AT_THE_END - last, 0.0) / RIDE_SPEED
 
 
 ## The cut waits a little for whoever is about to hang his mug on them.
@@ -1283,8 +1379,6 @@ func _go(route: PackedVector3Array, speed: float, next: Phase, local: bool = tru
 	_route = on_ground(route, local)
 	_hold_at = INF
 	_lead = RideLead.new(PUSH_SPEED * CATCH_UP, WALK_GAP) if next == Phase.CROSSING else RideLead.new()
-	if next == Phase.CROSSING:
-		_hold_at = PathWalker.project(_route, RiversideKit.to_world(EDGE_STOP))
 	friend.start(_route, speed)
 	_enter(next)
 

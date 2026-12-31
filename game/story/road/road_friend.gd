@@ -81,6 +81,8 @@ const SIDE_LEAN: float = 0.09
 const RING_APART: float = 0.32
 const RING_PITCH: float = 0.93
 const RING_REACH: float = 140.0
+## His mouth opens and shuts so quickly over his words when he is frightened (radians a second).
+const SHOUT_RATE: float = 17.0
 ## On foot he reaches the bell of his parked bike from this near (metres).
 const BELL_NEAR: float = 4.0
 
@@ -93,6 +95,14 @@ var is_walking_bike: bool = false
 
 ## A scene moves and poses him now (TreeLoss): he no longer follows his path, his pace or the players around him.
 var is_taken: bool = false
+## A scene that has him turns his head so (radians: round, up); INF: it does not.
+var scene_head: Vector2 = Vector2.INF
+## The face a scene gives him while it has him (`give_to_scene`), and for how long he goes on being frightened by himself (seconds).
+var scene_face: ArmanNpc.Face = ArmanNpc.Face.CALM
+var frightened_for: float = 0.0
+var _fear_clock: float = 0.0
+## What his mug hangs from while no bike of his is near his hands (his wrist, on the bridge); null: his handlebar.
+var mug_hook: Node3D
 ## What he does while he stands (a clip of `ArmanNpc`).
 var idle_clip: StringName = &"idle"
 
@@ -395,6 +405,7 @@ func _process(delta: float) -> void:
 		return
 	_gait.on_foot = not is_riding and not is_taken and (_pace > 0.25 or idle_clip == &"idle")
 	_gait.swings_arms = body.current_clip() != ArmanNpc.CLIP_PANIC
+	_show_fear(delta)
 	# Even while a scene poses him the camcorder in his hand keeps turning to the others.
 	_talk(delta)
 	_aim_camera(delta)
@@ -434,6 +445,23 @@ func _process(delta: float) -> void:
 		clip = &"walk"
 	if body.current_clip() != clip and (clip != idle_clip or body.current_clip() != &"talk"):
 		body.play(clip)
+
+
+## Every peer: something has frightened him; it is in his face for so long.
+func frighten(seconds: float) -> void:
+	frightened_for = maxf(frightened_for, seconds)
+
+
+## A frightened one shouts what he says.
+func _show_fear(delta: float) -> void:
+	frightened_for = maxf(frightened_for - delta, 0.0)
+	_fear_clock += delta
+	if is_taken:
+		body.face = scene_face
+	elif frightened_for <= 0.0:
+		body.face = ArmanNpc.Face.CALM
+	else:
+		body.face = ArmanNpc.Face.SHOUTS if speech != null and sin(_fear_clock * SHOUT_RATE) > 0.0 else ArmanNpc.Face.AFRAID
 
 
 ## The words move his head: he turns it to whoever is near, nods and tilts it.
@@ -640,6 +668,9 @@ func _aim_camera(delta: float) -> void:
 	_head_at = Vector2(_film_yaw, _film_pitch) if films and on_foot else _head_at.lerp(Vector2(heeded, 0.0), follow)
 	_head.twist = _head_at.x + _said.x
 	_head.pitch = _head_at.y + _said.y
+	if is_taken and scene_head.is_finite():
+		_head.twist = scene_head.x + _said.x
+		_head.pitch = scene_head.y + _said.y
 
 
 ## The part of an angle beyond `within`.
@@ -741,6 +772,51 @@ func give_to_scene() -> void:
 	body.position = Vector3.ZERO
 	_solid.disabled = true
 	_pose.targets = PoseTargets.new()
+
+
+## Every peer: a scene poses his limbs so this frame, and has put his root where it is (`give_to_scene`).
+func pose_as(targets: PoseTargets) -> void:
+	_pose.targets = targets
+
+
+## His measures and his bones, for a scene that poses him.
+func rig() -> RigMeasure:
+	return _pose.rig
+
+
+func skeleton() -> Skeleton3D:
+	return _skeleton
+
+
+## Every peer: the scene is over, he stands on his own feet where it left him.
+func take_back() -> void:
+	is_taken = false
+	scene_head = Vector2.INF
+	scene_face = ArmanNpc.Face.CALM
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+	rotation = Vector3(0.0, rotation.y, 0.0)
+	_target = transform
+	_last = global_position
+	_pace = 0.0
+	_push_weight = 0.0
+	_solid.disabled = is_riding
+	_pose.targets = PoseTargets.new()
+	body.play(idle_clip)
+	reset_physics_interpolation()
+
+
+## Every peer, for a scene: his bike has left his hands and is there now.
+func let_go_of_bike(at: Transform3D) -> void:
+	_apply_dismount(at)
+	_set_walking(false)
+	var lamp_: BikeLamp = parked_bike().find_child(String(BikeLamp.NODE_NAME), true, false) as BikeLamp
+	if lamp_ != null:
+		lamp_.set_lit(true)
+
+
+## Every peer: the bike that stands or lies about without him, or null.
+func parked_bike() -> HeroBike:
+	return get_parent().get_node_or_null(PARKED_NODE) as HeroBike
 
 
 ## Host: what he does while he stands.

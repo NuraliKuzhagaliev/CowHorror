@@ -13,6 +13,8 @@ extends Node
 enum Phase { SEAT, RIDE, STOP, REPAIR, MENDED, SCREAM, SEARCH, TAPE, AFTER = 9, REVEAL, WALK, FIELD, DONE, GATHER, PHONE }
 
 ## This level's index in Main.LEVELS.
+## So long after the locusts it is still to be seen in Arman's face (seconds).
+const HIS_FRIGHT: float = 2.0
 const LEVEL_INDEX: int = 13
 ## Nobody rides off before the tape is seen, the phone is tried and all are back: what whoever tries is told.
 const NOT_YET: Dictionary[Phase, String] = {
@@ -74,6 +76,10 @@ const GRASS_REACH: float = 6.0
 const REMAINS_REACH: float = 5.5
 ## The frames of the fallen camera that join the team's tape (shares of it).
 const TEAM_TAPE_AT: Array[float] = [0.1, 0.2, 0.3, 0.45]
+## The one more in the group picture (ScareDirector's name for it); so long it is on the screen, and so long nothing comes.
+const PHOTO: String = "photo_at_the_tree"
+const PHOTO_SECONDS: float = 3.4
+const NOTHING_SECONDS: float = 1.8
 ## They gather so near to the camera before the tape plays (TapeCircle).
 const GATHER_REACH: float = 3.0
 const TELL_EVERY: float = 4.0
@@ -126,9 +132,12 @@ var phase_time: float = 0.0
 var friend: RoadFriend
 ## Two rings: "I'm here", until the thorns.
 var bell: ArmanBell
+var third_bell: ThirdBell
 var narrator: StoryNarrator
 ## Host: what is being said now.
 var talk: Conversation
+## The light out in the steppe (it is made with the level, after the story).
+var light_talk: LightTalk
 var bush: FearBush
 var clues: RoadClues
 ## They look at his camera together.
@@ -227,6 +236,8 @@ static func create(level: Node3D) -> SteppeStory:
 	story.friend.rotation.y = -PI / 2.0
 	level.add_child(story.friend)
 	story.bell = ArmanBell.create(level, story.friend)
+	story.third_bell = ThirdBell.create(level, story.bell, story.friend)
+	story.third_bell.may_come = story.is_followed
 	story.cow = N1Zorka.new()
 	story.cow.name = "Cow"
 	story.cow.visible = false
@@ -269,6 +280,8 @@ func _ready() -> void:
 	events = RoadEvents.create(_level, lamps, friend, fog)
 	events.says.connect(func(beats: Array) -> void: talk.play(beats, friend.global_position))
 	events.hints.connect(_show_light_hint)
+	events.one_more = OneMore.create(_level, _steppe, lamps)
+	events.counted.connect(func() -> void: ScareDirector.tell(_level, "bus_stop", ScareRhythm.Kind.MEDIUM))
 	thorns = ThornStop.create(_level, _steppe, friend)
 	thorns.spare_given.connect(_on_spare_given)
 	leash = FogLeash.create(_level, _marks["marker_bikes_parked"], TRUNK, _marks["marker_group_wait"])
@@ -288,6 +301,7 @@ func _ready() -> void:
 	field = FieldRide.create(_level, cow, stage, FieldRoute.of(_steppe, _level.get_node(^"FarmField") as Node3D))
 	field.caught.connect(_on_chase_caught)
 	field.said.connect(_on_field_line)
+	PhoneInHer.create(_level, field)
 	_retry_at = _marks["marker_group_wait"]
 	PhaseMeter.add_to(_level)
 
@@ -367,11 +381,17 @@ func _on_peer(peer_id: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Every peer: the locusts are in his face as well.
+	if swarm != null and swarm.state in [LocustSwarm.State.COMING, LocustSwarm.State.BURST]:
+		friend.frighten(HIS_FRIGHT)
 	tick(delta)
 
 
 ## What ScareDirector asks: only on the road and when all is said.
 func scares_wait() -> bool:
+	if phase == Phase.FIELD:
+		# In the corn only while she is out of the world.
+		return field.hunt == null or not field.hunt.is_quiet()
 	return not talk.is_over() or phase not in [Phase.RIDE, Phase.WALK]
 
 
@@ -412,6 +432,9 @@ func tick(delta: float) -> void:
 			_follow(team, delta)
 			_ride_into_the_swarm(team, delta)
 			_talk_on_the_ride(delta)
+			# Until the locusts: what they leave behind is to be silent.
+			if light_talk != null and _is_moo_talked and swarm.state == LocustSwarm.State.WAITING:
+				light_talk.tick(team, team.size() + 1, delta)
 			if swarm.is_over():
 				events.tick(delta, team, talk.is_over())
 			if friend.is_moving and _lead.is_waiting:
@@ -895,7 +918,29 @@ func _play_the_tape() -> void:
 	if scene == null:
 		_tape_over()
 	else:
-		scene.finished.connect(func(_id: StringName, _skipped: bool) -> void: _tape_over(), CONNECT_ONE_SHOT)
+		scene.finished.connect(func(_id: StringName, _skipped: bool) -> void: _after_the_tape(), CONNECT_ONE_SHOT)
+
+
+## The camera goes back by itself to the picture from under the bridge, and one more stands in it: they look round, and there is
+## nothing, and no sound either. Once in an evening; far from her own coming, the whole way to the bikes lies between.
+func _after_the_tape() -> void:
+	if not ScareDirector.has_been(PHOTO) and circle.show_one_more():
+		ScareDirector.tell(_level, PHOTO, ScareRhythm.Kind.FALSE)
+		_apply_silence.rpc(PHOTO_SECONDS + NOTHING_SECONDS)
+		await get_tree().create_timer(PHOTO_SECONDS, false).timeout
+		if not is_inside_tree() or phase != Phase.TAPE:
+			return
+		circle.finish()
+		await get_tree().create_timer(NOTHING_SECONDS, false).timeout
+		if not is_inside_tree() or phase != Phase.TAPE:
+			return
+	_tape_over()
+
+
+## Every peer: the night holds its breath.
+@rpc("authority", "call_local", "reliable")
+func _apply_silence(seconds: float) -> void:
+	ScareKit.of(_level).hush(ScareKit.HUSH_DOWN, clampf(seconds, 0.0, 10.0))
 
 
 ## They have heard the whistling. From here on fear is real; somebody thinks of the phones.
@@ -1336,11 +1381,17 @@ func _follow(team: Array[Player], delta: float) -> void:
 		_lead.reset()
 		friend.speed = move_toward(friend.speed, 0.0, SKID * delta)
 		return
-	friend.speed = _lead.pace(friend.distance, riders, _he_stops_at(), delta)
+	friend.speed = _lead.pace(friend.distance, riders, _he_stops_at(), delta) * ThirdBell.hurry()
 	_held_clock -= delta
 	if _held_clock <= 0.0:
 		_held_clock = HOLD_EVERY
 		RideLead.hold_back_the_foremost(awake, _route, friend.distance)
+
+
+## Host: she is behind them, on the ride after the locusts, while they are under way.
+func is_followed() -> bool:
+	return phase == Phase.RIDE and swarm != null and swarm.is_over() and friend.is_moving and friend.speed > 1.0 \
+		and events.state in [RoadEvents.State.WAITING, RoadEvents.State.GOING_OUT, RoadEvents.State.PAST]
 
 
 ## How far this player is behind him along the way.

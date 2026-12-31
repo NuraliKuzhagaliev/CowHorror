@@ -98,6 +98,26 @@ Known limits: windows of the house are solid to the rule, so a cow outside a win
 watched place is in view she waits; at the bikes the wreck then happens without her after 15 s. The older maps
 (`n1_station` with `N1Chase`, `barn_east`, chapters 3-5) keep their own ways of hiding her (`go_away`, `go_backstage`).
 
+## She repeats what she has heard (2026-12-31)
+
+The rule of `docs/SCARES.md`: what she hears she says again, a little lower and out of tune. It never replaces the layers above, and it is
+as honest as they are: whatever is repeated comes from where she is.
+
+| What | Where | When | Honest how |
+|---|---|---|---|
+| Two rings of a bike's bell (`bell_cow_far`, then `bell_cow_near`), after somebody rang and Arman answered with two | the ride after the locusts, `ThirdBell` | 2 s after his answer; at most twice in an evening, 52 m and then 17 m behind the last of them, beside the road where no lamp stands | on this ride she walks behind them: the two steps at the bus stop are hers too. She does not come closer and does not hunt yet, so nothing is announced that then does not happen |
+| Arman's phone (`arman_ring_body_loop`, dull, as through a body) | the corn, `PhoneInHer` | once by itself between metre 44 and 84, only while she just listens (closeness under 0.45), 10.7 s; at once for whoever dials 261806 there (three times at most; that one call gets through although there is no network) | it hangs on her body every frame, on every peer; it breaks off at closeness 0.86, before the claw (1.0) and before she comes for anybody, and with every other act. The hunt does not know of it: one warning more, never less |
+
+The two cards of the corn (`CornLane`, a lane in the stalks that stops a metre away, and `CornFriend`, one too many in a friend's
+clothes) come only in the lull, while the hunt itself says that she is out of the world (`FieldHunt.is_quiet`). They have none of her
+sounds, and no stalk moves by a card while she is in the corn: then every stalk that moves is hers.
+
+**Never her cowbell**: that one is real, it hangs on her neck and means where she is (HUNT is its silence). A repeated sound is always
+a thing of theirs: a bike's bell, a phone.
+
+At the ear, in the dead air after the bus stop (bed -36 dB RMS over half a second): Arman's own rings -20, the far pair -26, the near one is 3 dB
+louder than measured first (-28). The phone at 20 m: 4 to 12 dB over the bed between 250 and 1000 Hz, nothing above. Nobody has heard them yet.
+
 ## New sounds (2026-12-20)
 
 `tools/make_cow_voice.py` holds the prompts and the cutting. 55 s in 7 requests, 550 credits; 2 895 of 40 000 left

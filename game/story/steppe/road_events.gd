@@ -39,7 +39,12 @@ const FOG_CLOSES_AT: float = 11.4
 ## Two steps on the asphalt behind them: when, and how far off (metres).
 const STEPS: Array[Vector2] = [Vector2(13.0, 13.0), Vector2(14.3, 8.5)]
 const STEP_DB: float = -3.0
+## Between the last lamp and the steps that of the bus stop burns once more (OneMore): as soon as somebody has the bench before
+## their eyes, else at the second of the two. With their own lights it burns for good, until the last of them is past it (metres).
+const ONE_MORE: Vector2 = Vector2(11.75, 12.4)
 const LIGHTS_ON_AT: float = 14.9
+const BURNS_AGAIN_AT: float = 15.5
+const LEFT_BEHIND: float = 26.0
 const RIDES_AT: float = 16.2
 ## Lamps die when the last of them is so far past (x of the lamp, metres past it), the last two before the first of them.
 const BEHIND_THEM: Array[Vector2] = [Vector2(10.0, 30.0), Vector2(44.0, 24.0), Vector2(78.0, 14.0), Vector2(112.0, 5.0)]
@@ -53,12 +58,15 @@ const ALL_DARK_TO: float = 181.0
 signal says(beats: Array)
 ## Host: who has a light on is told how to put it out, or, with `on`, how to light it again (a peer).
 signal hints(peer: int, on: bool)
+## Host: they were counted on the bench, and there was one more.
+signal counted
 
 var state: State = State.WAITING
 var clock: float = 0.0
 var lamps: RoadLamps
 ## Every peer: how dead the air is (0 the night as it is, 1 nothing but one's own breath).
 var hush: float = 0.0
+var one_more: OneMore
 
 var _friend: RoadFriend
 var _loss: TreeLoss
@@ -190,6 +198,12 @@ func _let_them_die(team: Array[Player]) -> void:
 		says.emit(ChapterOneTalks.LAMPS_DIE)
 	if _at(&"fog_back", FOG_CLOSES_AT):
 		_fog.clear_to(RoadFog.CLEAR_NONE, 2.5)
+	if one_more != null and clock >= ONE_MORE.x and not _done.has(&"one_more") \
+			and (clock >= ONE_MORE.y or team.any(func(player: Player) -> bool: return one_more.is_seen_by(player))):
+		_done[&"one_more"] = true
+		if one_more.has_room(team):
+			one_more.flash(PackedInt32Array(team.map(func(player: Player) -> int: return player.character)))
+			counted.emit()
 	for one: Vector2 in STEPS:
 		if _at(StringName("step%d" % int(one.y)), one.x):
 			_apply_step.rpc(_behind(team, one.y))
@@ -197,6 +211,8 @@ func _let_them_die(team: Array[Player]) -> void:
 		_apply_waits.rpc(false)
 		says.emit(ChapterOneTalks.LIGHTS_ON)
 		_his_lights(true)
+	if one_more != null and one_more.wet > 0 and _at(&"burns_again", BURNS_AGAIN_AT):
+		one_more.burn()
 	if clock >= RIDES_AT:
 		_enter(State.GOING_OUT)
 		for player: Player in team:
@@ -215,6 +231,8 @@ func _follow_them(delta: float, team: Array[Player], is_silent: bool) -> void:
 	var first: float = -INF
 	for player: Player in team:
 		first = maxf(first, player.global_position.x)
+	if last >= BUS_STOP_X + LEFT_BEHIND and _at(&"left_behind", 0.0):
+		lamps.go_out(RoadLamps.BUS_STOP)
 	for index: int in BEHIND_THEM.size():
 		var one: Vector2 = BEHIND_THEM[index]
 		if last >= one.x + one.y and not _done.has(StringName("past%d" % index)):
@@ -245,6 +263,8 @@ func skip(with_hush: bool) -> void:
 			dark.append(index)
 	lamps.set_dark(dark, true)
 	silence(1.0 if with_hush else 0.0)
+	if one_more != null:
+		one_more.skip(Graybox.players(get_tree()).size())
 
 
 ## Host: the air goes dead (1), or the night comes back (0).
@@ -255,6 +275,8 @@ func silence(share: float) -> void:
 
 func send_state(peer_id: int) -> void:
 	lamps.send_state(peer_id)
+	if one_more != null:
+		one_more.send_state(peer_id)
 	if hush > 0.0:
 		_apply_hush.rpc_id(peer_id, hush)
 	if is_in_group(BikeLamp.KEEPS_DARK):
@@ -292,6 +314,8 @@ static func _last(team: Array[Player]) -> Player:
 func _apply_waits(on: bool) -> void:
 	if on:
 		add_to_group(BikeLamp.KEEPS_DARK)
+		if one_more != null:
+			one_more.prepare(PackedInt32Array(Graybox.players(get_tree()).map(func(player: Player) -> int: return player.character)))
 	elif is_in_group(BikeLamp.KEEPS_DARK):
 		remove_from_group(BikeLamp.KEEPS_DARK)
 

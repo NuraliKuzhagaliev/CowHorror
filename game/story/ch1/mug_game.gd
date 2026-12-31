@@ -94,6 +94,8 @@ const POUNCES_AT_MOST: float = 3.0
 ## The mug on a handlebar (the steering part's own space), on a player's belt, in metres.
 const ON_BAR: Vector3 = Vector3(-0.36, 0.25, 0.07)
 const ON_BELT: Vector3 = Vector3(0.2, 0.95, 0.05)
+## At his wrist over the edge of the bridge it swings as on a bike at this speed (m/s).
+const HANGS_LIKE: float = 3.4
 
 const HINT_DASH: String = "C1_HINT_DASH"
 const HINT_HANG: String = "C1_HINT_HANG"
@@ -218,6 +220,12 @@ func _apply_hint(text_key: String, action: StringName) -> void:
 ## Where it hangs now: on his bike, on their handlebar, on foot at their belt.
 func _place_it() -> void:
 	look.at = ON_BAR
+	if holder == ARMAN and is_instance_valid(_friend.mug_hook):
+		look.at = Vector3.ZERO
+		look.anchor = _friend.mug_hook
+		# It swings over the water and is heard.
+		look.pace = HANGS_LIKE
+		return
 	if holder == ARMAN:
 		var bike: HeroBike = _friend.shown_bike()
 		look.anchor = bike.find_child("Front", true, false) as Node3D if bike != null else null

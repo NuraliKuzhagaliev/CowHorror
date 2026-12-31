@@ -19,8 +19,11 @@ const ASK_AFTER: float = 5.0
 ## so that nothing is put close behind them; a hunt, a catch and the locusts are seen by themselves (`_watch_the_world`).
 const OF_THE_STORY: Dictionary[String, Dictionary] = {
 	"RiversideStory": {"COMING_OUT": ["toilet_limbs", ScareRhythm.Kind.MEDIUM], "CROSSING": ["bridge", ScareRhythm.Kind.MEDIUM]},
-	"SteppeStory": {"STOP": ["bus_stop", ScareRhythm.Kind.MEDIUM], "REVEAL": ["cow_under_the_lamp", ScareRhythm.Kind.BIG]},
+	"SteppeStory": {"REVEAL": ["cow_under_the_lamp", ScareRhythm.Kind.BIG]},
 }
+
+## What the stories tell it with `tell`: a save may name these besides the cards.
+const TOLD: Array[String] = ["bus_stop", "bell_behind_far", "bell_behind_near", "photo_at_the_tree", "phone_in_the_corn"]
 
 ## The evening's, over every level.
 static var rhythm: ScareRhythm = ScareRhythm.new()
@@ -124,6 +127,21 @@ func story_scare(id: String, victim_peer: int = 0, way: ScareRhythm.Way = ScareR
 	_story_has_it = true
 	_note(id, ScareRhythm.Kind.BIG, victim_peer, way, sort)
 	_apply_seen.rpc(id)
+
+
+## Host: a scene of the story that begins in no phase of its own has done this now (`_level` without a director: nothing).
+static func tell(level: Node, id: String, kind: ScareRhythm.Kind, victim_peer: int = 0, uses_up: bool = true) -> void:
+	var director: ScareDirector = of(level)
+	if director != null and director.multiplayer.is_server():
+		director._note(id, kind, victim_peer, ScareRhythm.Way.NONE, &"", uses_up)
+		director._apply_seen.rpc(id)
+	if not has_been(id):
+		evening.append(id)
+
+
+## Whether it has come this evening; after a checkpoint as well.
+static func has_been(id: String) -> bool:
+	return evening.has(id)
 
 
 func story_scare_over() -> void:
@@ -400,7 +418,7 @@ func set_state(state: Dictionary) -> void:
 	var been: Variant = state.get("evening")
 	if been is Array:
 		for id: Variant in been as Array:
-			if id is String and _cards.has(id) and not evening.has(id):
+			if id is String and (_cards.has(id) or TOLD.has(id)) and not evening.has(id):
 				evening.append(id)
 
 

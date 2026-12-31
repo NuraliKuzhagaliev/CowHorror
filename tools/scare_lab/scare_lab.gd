@@ -144,9 +144,9 @@ func _own() -> Player:
 
 
 ## Somebody else in the game: a body whose owner sits at another machine.
-func friend(at: Vector3, character: int = 2) -> Player:
+func friend(at: Vector3, character: int = 2, peer: int = 2) -> Player:
 	other = PLAYER.instantiate() as Player
-	other.name = "2"
+	other.name = str(peer)
 	other.character = character
 	main.get_node(^"Screen/SubViewport/Players").add_child(other)
 	other.global_position = at

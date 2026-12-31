@@ -170,8 +170,9 @@ func hushed() -> float:
 	return _hush
 
 
-## A sound of the table (ScareSounds), at a place or, without one, in the player's own ears. All its layers start together.
-func hit(sound: String, at: Vector3 = Vector3.INF, volume_db: float = 0.0, reach: float = 45.0) -> void:
+## A sound of the table (ScareSounds), at a place or, without one, in the player's own ears. All its layers start together. `unit`: within this
+## distance it is as loud as it was made.
+func hit(sound: String, at: Vector3 = Vector3.INF, volume_db: float = 0.0, reach: float = 45.0, unit: float = 5.0) -> void:
 	var level: float = volume_db + (ScareSounds.SOFT_DB if is_soft() else 0.0)
 	for layer: Array in ScareSounds.layers(sound):
 		if at.is_finite():
@@ -179,7 +180,7 @@ func hit(sound: String, at: Vector3 = Vector3.INF, volume_db: float = 0.0, reach
 			there.stream = layer[0]
 			there.volume_db = level + float(layer[1])
 			there.pitch_scale = layer[2]
-			there.unit_size = 5.0
+			there.unit_size = unit
 			# Right at the ear it is as loud as its row in the table says, and no louder.
 			there.max_db = clampf(there.volume_db, -24.0, 6.0)
 			there.max_distance = reach

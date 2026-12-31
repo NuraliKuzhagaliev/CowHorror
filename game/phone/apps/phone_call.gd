@@ -33,12 +33,18 @@ static func to(wanted: String) -> PhoneCall:
 
 func opened() -> void:
 	_reply = PhoneBook.reply_to(number)
-	if ui.bars > 0:
+	if ui.bars > 0 or _his_phone() != null:
 		ui.looped.emit("phone_dialtone")
 	else:
 		_go(Phase.NO_SERVICE, "")
 		_said = ui.tr("PHONE_NO_SERVICE")
 		ui.beeped.emit("phone_fail")
+
+
+## His phone is quite near, though there is no network: this one call gets through (PhoneInHer). Null anywhere else.
+func _his_phone() -> PhoneInHer:
+	var phone: PhoneInHer = PhoneInHer.near(ui) if number == PhoneBook.ARMAN else null
+	return phone if phone != null and phone.is_reached() else null
 
 
 func closed() -> void:
@@ -85,7 +91,10 @@ func _connect_or_not() -> void:
 	match _reply[0]:
 		PhoneBook.Reply.BUSY: _go(Phase.BUSY, "phone_busy")
 		PhoneBook.Reply.WRONG: _voice("PHONE_NOT_AVAILABLE")
-		_: _go(Phase.RINGING, "phone_ringback")
+		_:
+			_go(Phase.RINGING, "phone_ringback")
+			if _his_phone() != null:
+				_his_phone().dial()
 
 
 func _voice(words_key: String) -> void:

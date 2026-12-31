@@ -25,6 +25,11 @@ const TABLE: Dictionary[String, Array] = {
 	"hand_on_shoulder": [["palm_shoulder", 0.0, 1.0]],
 	"palms_on_glass": [["glass_lean", 0.0, 1.0]],
 	"till_print": [["till_print", -2.0, 1.0]],
+	"dog_growl": [["dog_growl", -2.0, 1.0]],
+	"corn_lane": [["ai:corn_rush", -15.0, 1.25]],
+	# Two rings out of the dark behind them (ThirdBell).
+	"bell_behind_far": [["bell_cow_far", 4.0, 1.0]],
+	"bell_behind_near": [["bell_cow_near", 2.0, 1.0]],
 }
 ## What is heard until somebody stops it: name -> [file, dB, pitch].
 const LOOPS: Dictionary[String, Array] = {
@@ -32,6 +37,8 @@ const LOOPS: Dictionary[String, Array] = {
 	"fridge_hum_1": ["fridge_hum_2_loop", 4.0, 1.0],
 	"fridge_hum_2": ["fridge_hum_3_loop", 4.0, 1.0],
 	"fridge_hum_3": ["fridge_hum_4_loop", 4.0, 1.0],
+	# Arman's phone inside her (PhoneInHer).
+	"phone_in_her": ["arman_ring_body_loop", 12.0, 1.0],
 	# What a hush leaves in the ears: no silence is quite empty.
 	"silence": ["silence_pressure_loop", -9.0, 1.0],
 }

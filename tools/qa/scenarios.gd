@@ -160,12 +160,12 @@ func _click() -> void:
 
 
 ## As `_over_the_bridge`, without the pictures: over it, a look at the fall, and down to where one may ride again.
-func _pace_over_the_bridge(ride: RiversideStory) -> void:
+func _pace_over_the_bridge(ride: RiversideStory, from: int = 1) -> void:
 	var bike: Vehicle = bot.player().vehicle
 	if bike != null:
-		var way: Vector3 = RiversideKit.to_world(RiversideStory.ROUTE_BACK[1]) - bike.global_position
+		var way: Vector3 = RiversideKit.to_world(RiversideStory.ROUTE_BACK[from]) - bike.global_position
 		bike.rotation.y = atan2(-way.x, -way.z)
-	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(1)), 2.5, false, func() -> bool: return bot.player().vehicle == null)
+	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(from)), 2.5, false, func() -> bool: return bot.player().vehicle == null)
 	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(4)), 2.0)
 	await _move_the_fence(ride)
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CROSSING, 60.0, "CROSSING")
@@ -178,10 +178,57 @@ func _pace_over_the_bridge(ride: RiversideStory) -> void:
 	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2, 10)), 1.2)
 	bot.look_at_point(RiversideKit.to_world(Vector3(1503.8, 9.5, -7.0)))
 	await bot.wait_for(func() -> bool: return ride.collapse.is_way_back_gone(), 40.0, "the way back falls")
-	await bot.wait(0.5)
+	await _give_him_a_hand(ride)
+	await bot.wait_for(func() -> bool: return ride.hand.step == BridgeHand.Step.AFTER, 20.0, "he is out")
 	await bot.wait_for(func() -> bool: return not bot.player().feet_locked, 20.0, "feet free after the fall")
+	await _blink_at_the_light(ride.light_talk)
 	bot.log_("PACE the fall is over, feet free")
 	await _down_the_hill()
+
+
+## Arman hangs over the edge: E, as the prompt says, until he is out.
+func _give_him_a_hand(ride: RiversideStory) -> void:
+	var interactor: Interactor = bot.player().get_node(^"%Interactor") as Interactor
+	if not await bot.wait_for(func() -> bool: return interactor.called_to != null, 6.0, "he needs a hand"):
+		return
+	await bot.wait(0.2)
+	bot.log_("PACE prompt '%s' at %.2f s" % [bot._prompt(), ride.hand.seconds()])
+	bot.shot("he_asks")
+	bot.key(&"interact", true)
+	for index: int in 5:
+		await bot.wait(0.7)
+		bot.shot("held_%d" % index)
+		bot.log_("PACE at %.2f s: held by %d and %d" % [ride.hand.seconds(), ride.hand.main, ride.hand.second])
+	await bot.wait(BridgeHand.climbs_at() - ride.hand.seconds() + 0.6)
+	bot.key(&"interact", false)
+	bot.log_("PACE held him: by %d and %d, helped %s" % [ride.hand.main, ride.hand.second, ride.hand.was_helped])
+
+
+## Towards the far light, and the flashlight on and off.
+func _blink_at_the_light(answers: LightTalk) -> void:
+	var way: Vector3 = answers.light.way_from(bot.player().global_position)
+	bot.look_at_point(bot.player().global_position + Vector3.UP * 1.6 + way * 50.0)
+	await bot.wait(1.5)
+	for time: int in 2:
+		await bot.tap(&"flashlight")
+		await bot.wait(0.7)
+	bot.log_("PACE blinked; the light blinks back: %s" % await bot.wait_for(func() -> bool: return answers.light.is_blinking(), 4.0, "it answers"))
+	_watch_the_light()
+
+
+## Through both levels: when the far light blinks from here on, and how often.
+func _watch_the_light() -> void:
+	var was: int = 0
+	var ride: RiversideStory = bot.story() as RiversideStory
+	if ride != null:
+		ride.talk.said.connect(func(line: String) -> void: bot.log_("PACE says %s" % line))
+	for tick: int in 9000:
+		await bot.get_tree().physics_frame
+		var light: FarLight = bot.level().get(&"far_light") as FarLight if is_instance_valid(bot.level()) else null
+		var now: int = light._blinks if light != null else 0
+		if now > 0 and was == 0:
+			bot.log_("PACE the light blinks %d times, covered %.2f, phase %s" % [now, light.covered, _phase_now()])
+		was = now
 
 
 ## Into the saddle where the feet are free again, and down past the sign (the host alone knows where one may ride: a guest just
@@ -511,6 +558,26 @@ func _over_the_bridge(ride: RiversideStory, from: int = 1) -> void:
 	if bot.player().is_pushing():
 		await bot.tap_key(_key_of(&"push_bike"))
 	await bot.mount()
+
+
+## Only the bridge as somebody plays it who gives Arman a hand and blinks at the light, with pictures of it.
+func bridge_hand() -> void:
+	await menu_solo()
+	await bot.wait(5.0)
+	(bot.story() as RiversideStory).intro.end()
+	bot.level().call(&"cut_to_far")
+	await bot.wait(5.0)
+	var ride: RiversideStory = bot.story() as RiversideStory
+	var start: Vector3 = RiversideKit.to_world(RiversideStory.ROUTE_BACK[2]) + Vector3.UP * 0.3
+	var bike: Vehicle = bot.level().get_node(^"Bike0") as Vehicle
+	bike.release_rider(1)
+	bike.return_to(start)
+	bike.rotation.y = PI
+	bike.seat(bot.player())
+	ride.friend.mount()
+	ride._go(RiversideStory.ROUTE_BACK.slice(3), RiversideStory.RIDE_SPEED, RiversideStory.Phase.TO_BRIDGE)
+	await _pace_over_the_bridge(ride, 3)
+	bot.log_("PACE heard %s" % [ride.narrator.heard if is_instance_valid(ride) else []])
 
 
 ## Only the bridge: the station is skipped.
@@ -1038,6 +1105,7 @@ func _net_pace(plays: bool) -> void:
 	await bot.go(_world(RiversideStory.ROUTE_OVER.slice(2, 10)), 1.2)
 	bot.look_at_point(RiversideKit.to_world(Vector3(1503.8, 9.5, -7.0)))
 	await bot.wait_for(func() -> bool: return ride.collapse.is_way_back_gone(), 60.0, "the way back falls")
+	await _give_him_a_hand(ride)
 	await bot.wait_for(func() -> bool: return not bot.player().feet_locked, 20.0, "feet free after the fall")
 	await _down_the_hill()
 	await bot.go(_world(RiversideStory.ROUTE_ROAD), 2.5, false, func() -> bool: return _phase_now() == "R:SKIP", 40.0)
@@ -1373,7 +1441,7 @@ func net_bridge() -> void:
 		bot.log_("host is over: way back gone %s" % collapse.is_way_back_gone())
 	bot.look_at_point(RiversideKit.to_world(Vector3(1503.8, 9.5, -7.0)))
 	await bot.wait_for(func() -> bool: return collapse.is_way_back_gone(), 70.0, "the way back falls")
-	await bot.wait(4.0)
+	await _give_him_a_hand(ride)
 	bot.shot("net_bridge")
 	var near: int = 0
 	for node: Node in bot.get_tree().get_nodes_in_group(&"vehicles"):
@@ -1451,9 +1519,13 @@ func net_bridge_apart() -> void:
 		await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.TO_SKIP, 90.0, "TO_SKIP")
 	else:
 		await bot.wait_for(func() -> bool: return _phase_now() == "R:TO_SKIP", 90.0, "TO_SKIP of the host")
-	_check("on a bike again", await bot.mount())
+	# Both are at the foot of the hill now. Up the road again: straight at the bikes is over the parapet and into the river.
+	await bot.go(_world([RiversideStory.ROUTE_OVER[12], RiversideStory.ROUTE_OVER[11], RiversideStory.ROUTE_OVER[10], RiversideStory.ROUTE_OVER[9]]), 1.3)
+	await _down_the_hill()
+	_check("on a bike again", bot.player().vehicle != null)
 	bot.shot("on_again")
 	watch.stop()
+	_watch_the_light()
 	await bot.go(_world(RiversideStory.ROUTE_ROAD.slice(1)), 2.5, false, func() -> bool: return bot.story() is SteppeStory)
 	_check("the steppe comes", await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe level"))
 

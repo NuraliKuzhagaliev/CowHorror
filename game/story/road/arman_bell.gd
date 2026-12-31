@@ -17,6 +17,8 @@ const EACH_EVERY: float = 1.6
 
 ## False: he is not there to answer.
 var answers: bool = true
+## False: he does not ring first any more (ThirdBell).
+var calls_first: bool = true
 
 var _friend: RoadFriend
 ## Who waits for an answer, in the order they rang, and how long the first of them has to wait yet.
@@ -40,7 +42,7 @@ func _ready() -> void:
 
 ## Host: he rings of his own accord, for whoever stays behind.
 func call_them() -> void:
-	if multiplayer.is_server() and answers:
+	if multiplayer.is_server() and answers and calls_first:
 		_friend.ring_bell()
 
 

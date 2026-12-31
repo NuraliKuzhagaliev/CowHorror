@@ -14,6 +14,7 @@
 [ext_resource type="Script" path="res://game/player/footstep_emitter.gd" id="13_steps"]
 [ext_resource type="Script" path="res://game/player/hide_controller.gd" id="14_hide"]
 [ext_resource type="Script" path="res://game/death/spectator.gd" id="15_spec"]
+[ext_resource type="Script" path="res://game/player/name_tag.gd" id="90_name_tag"]
 
 [sub_resource type="CapsuleShape3D" id="capsule"]
 radius = 0.3
@@ -117,6 +118,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
 billboard = 1
 font_size = 48
 outline_size = 12
+script = ExtResource("90_name_tag")
 
 [node name="Animator" type="Node" parent="."]
 unique_name_in_owner = true

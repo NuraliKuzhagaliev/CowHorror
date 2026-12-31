@@ -155,6 +155,25 @@ func test_the_guest_steps_away_and_the_host_ends_it() -> void:
 		assert_true((tag.get_node(^"%NameTag") as Label3D).visible, "the names are back")
 
 
+func test_after_the_recording_both_see_one_more_and_so_does_whoever_joins_now() -> void:
+	await _begin(1)
+	assert_false(_circle(_client).show_one_more(), "not for a guest to do")
+	_circle(_host).host_look(_here[_guest])
+	_circle(_host).play()
+	assert_true(_circle(_host).show_one_more())
+	await wait_seconds(0.2)
+	assert_eq(_circle(_client).browser.current().id, CameraFiles.TEAM_PHOTO)
+	assert_true(_circle(_client).browser.has_one_more)
+	_circle(_client).browser = TapeCircle._new_browser(1)
+	_circle(_host).send_state(_guest)
+	await wait_seconds(0.2)
+	assert_true(_circle(_client).browser.is_viewing and _circle(_client).browser.has_one_more)
+	_circle(_host).finish()
+	await wait_seconds(0.2)
+	assert_false(_circle(_client).browser.has_one_more)
+	assert_false(_there[_guest].keys_go_elsewhere(), "and nobody is left standing in it")
+
+
 func test_a_peer_that_joins_later_gets_the_whole_state() -> void:
 	await _begin(1)
 	_circle(_host).press(CameraBrowser.Press.OK)

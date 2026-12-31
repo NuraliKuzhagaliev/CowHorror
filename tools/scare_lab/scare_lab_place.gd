@@ -6,6 +6,12 @@ const ALL: Dictionary[String, String] = {
 	"s1": "res://tools/scare_lab/lab_s1.gd",
 	"s1_after": "res://tools/scare_lab/lab_s1_after.gd",
 	"monitor": "res://tools/scare_lab/lab_monitor.gd",
+	"hang": "res://tools/scare_lab/lab_hang.gd",
+	"stop": "res://tools/scare_lab/lab_stop.gd",
+	"photo": "res://tools/scare_lab/lab_photo.gd",
+	"cards": "res://tools/scare_lab/lab_cards.gd",
+	"corn": "res://tools/scare_lab/lab_corn.gd",
+	"bell": "res://tools/scare_lab/lab_bell.gd",
 	"shop": "res://tools/scare_lab/lab_shop.gd",
 }
 

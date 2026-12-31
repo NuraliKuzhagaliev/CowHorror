@@ -396,13 +396,13 @@ func test_the_light_is_steady_for_whoever_wants_no_movement() -> void:
 
 func test_the_browser_stays_among_the_files() -> void:
 	var browser: CameraBrowser = TapeCircle._new_browser(4)
-	browser.restore(PackedInt32Array([99, 1, 99, 1]))
+	browser.restore(PackedInt32Array([99, 1, 99, 1, 0]))
 	assert_lt(browser.folder_index, browser.rows())
-	browser.restore(PackedInt32Array([-5, 1, -7, 0]))
+	browser.restore(PackedInt32Array([-5, 1, -7, 0, 0]))
 	assert_eq([browser.folder_index, browser.index], [0, 0])
 	browser.restore(PackedInt32Array([1, 0]))
 	assert_eq(browser.folder_index, 0, "a broken state changes nothing")
-	browser.restore(PackedInt32Array([0, 1, 0, 1]))
+	browser.restore(PackedInt32Array([0, 1, 0, 1, 0]))
 	assert_true(browser.is_on_the_last())
 	assert_false(browser.is_viewing, "the last one is opened by nobody this way")
 
