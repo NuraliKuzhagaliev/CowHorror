@@ -197,7 +197,7 @@ func _apply_reset() -> void:
 
 func _enter_dream(sleeper: Sleeper, own_character: int) -> void:
 	_leave_dream()
-	dream = Dream.create(sleeper.theme, sleeper.seed_value, sleeper.friends, _knows_the_rule)
+	dream = Dream.create(sleeper.theme, sleeper.seed_value, sleeper.friends, _knows_the_rule, true)
 	dream.own_character = own_character
 	dream.taught.connect(func() -> void: _knows_the_rule = true)
 	add_child(dream)

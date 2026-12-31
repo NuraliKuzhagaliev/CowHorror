@@ -54,6 +54,9 @@ var is_black: bool = false
 var gloom: float = 0.0
 var least_gloom: float = 0.0
 
+## Made while the game goes on: at first only what is under the sleeper's feet, then a piece each tick (`stands`).
+var is_gentle: bool = false
+
 var _materials: Dictionary[StringName, Material] = {}
 var _pieces: Dictionary[Vector2i, Node3D] = {}
 var _grounds: Dictionary[Vector2i, DreamGround] = {}
@@ -96,9 +99,12 @@ func _ready() -> void:
 	rng.seed = scenery.seed_value * 31 + 7
 	scenery.build_intro(build, _intro, rng)
 	show_built(build, _intro)
-	for z: int in range(-1, 2):
-		for x: int in range(-1, 2):
-			_build(Vector2i(x, z))
+	if is_gentle:
+		_build(piece_of(START_AT))
+	else:
+		for z: int in range(-1, 2):
+			for x: int in range(-1, 2):
+				_build(Vector2i(x, z))
 	if scenery.theme == &"house":
 		_end = _build_end()
 		add_child(_end)
@@ -119,6 +125,11 @@ func _build_end() -> Node3D:
 
 static func piece_of(at: Vector3) -> Vector2i:
 	return Vector2i(roundi(at.x / DreamScenery.PIECE), roundi(at.z / DreamScenery.PIECE))
+
+
+## All that is round the sleeper is there.
+func stands() -> bool:
+	return not _lacks_near(piece_of(walker.position))
 
 
 func piece_count() -> int:

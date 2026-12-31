@@ -2,7 +2,7 @@ extends Node
 ## The first dream of a session in the real game (Main, the farm): how long its longest frames are and when they come, while the
 ## sleeper falls asleep, the friends walk ahead, Arman shows the rule, and each great fright and small scare comes once.
 ## With APPDATA set to an empty folder the graphics card has never seen any of it.
-## godot --path . --resolution 1280x720 res://tools/qa/dream_first.tscn -- THEME(0-3)
+## godot --path . --resolution 1280x720 res://tools/qa/dream_first.tscn -- THEME(0-3) [short: only falling asleep]
 
 const MAIN: PackedScene = preload("res://core/main.tscn")
 const LONG: float = 16.0
@@ -47,6 +47,10 @@ func _ready() -> void:
 		await get_tree().process_frame
 	var dream: Dream = cages.dreams.dream
 	await _seconds(2.0)
+	if OS.get_cmdline_user_args().has("short"):
+		print("LONGEST falling asleep %.1f ms" % _worst["falls asleep"])
+		get_tree().quit()
+		return
 	_doing = "the friends walk ahead"
 	await _seconds(4.0)
 	_doing = "the friends are gone"

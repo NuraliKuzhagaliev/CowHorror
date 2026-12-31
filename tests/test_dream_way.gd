@@ -372,6 +372,23 @@ func _asleep() -> DreamDirector:
 	return dreams
 
 
+func test_the_eyes_stay_shut_until_the_dream_is_there() -> void:
+	for theme: int in 4:
+		var dream: Dream = Dream.create(theme, 5, [-1, 0] as Array[int], false, true)
+		add_child(dream)
+		assert_eq(dream._screen.get_shader_parameter(&"shut"), 1.0)
+		assert_eq(dream.world.piece_count(), 1, "only the ground under the feet: no frame is long")
+		await wait_physics_frames(3)
+		assert_eq(dream._screen.get_shader_parameter(&"shut"), 1.0, "%s: still shut" % dream.theme)
+		await wait_physics_frames(12)
+		assert_true(dream.world.stands(), dream.theme)
+		assert_not_null(dream._sky.get_shader_parameter(&"sky_b"))
+		await wait_seconds(Dream.EYES_OPEN + 0.1)
+		assert_almost_eq(float(dream._screen.get_shader_parameter(&"shut")), 0.0, 0.001, "and open")
+		assert_almost_eq(dream.walker.position.y, 0.0, 0.2, "nobody has fallen")
+		dream.free()
+
+
 func test_the_way_out_wakes_the_sleeper() -> void:
 	var dreams: DreamDirector = await _asleep()
 	watch_signals(dreams)
