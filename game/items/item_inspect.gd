@@ -215,8 +215,10 @@ func close() -> void:
 	changed.emit()
 
 
-## Something is there to be seen (`ScareKit`): it is back where it belongs at once.
+## Something is there to be seen (`ScareKit`): it is back where it belongs at once, and what is still on its way to the hand
+## does not open by itself any more (X looks at it later).
 func drop_from_eyes() -> void:
+	_expected = null
 	close()
 	_be_gone()
 

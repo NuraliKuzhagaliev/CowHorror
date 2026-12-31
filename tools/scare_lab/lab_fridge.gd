@@ -13,7 +13,6 @@ func run() -> void:
 	var story: FarmsteadStory = lab.level.get(&"story") as FarmsteadStory
 	story.set_physics_process(false)
 	story.phase = FarmsteadStory.Phase.LOOK
-	lab.level.call(&"cover", false, 0.0)
 	(lab.own.get_node(^"%Flashlight") as Flashlight).is_on = true
 	scares.on_farm = FarmScareRules.NUMBERS[&"fridge_after"] + 1.0
 	scares.signs.noticed = {0: true, 3: true}

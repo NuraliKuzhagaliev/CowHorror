@@ -165,3 +165,16 @@ func test_the_panel_shows_the_words_in_the_language_of_the_game() -> void:
 	assert_eq((panel.find_child("Text", true, false) as Label).text, tr("ITEM_TEXT_NOTE_CASHIER"))
 	_player.inspect.close()
 	assert_false(panel.visible)
+
+
+## A scare while the thing is still on its way to the hand: it must not open before a face a moment later.
+func test_what_a_scare_has_put_down_does_not_open_by_itself() -> void:
+	var tape: WorldItem = _item("tape")
+	_player.inspect.expect(tape)
+	_player.inspect.drop_from_eyes()
+	_player.inventory.pick_up(tape)
+	await wait_seconds(0.4)
+	assert_eq(_player.inventory.held_item(), tape)
+	assert_false(_player.inspect.is_open())
+	_player.inspect.open_item(tape)
+	assert_true(_player.inspect.is_open(), "whoever wants to see it still can")
