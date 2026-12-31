@@ -12,12 +12,30 @@ const ASIDE: Vector2 = Vector2(0.8, 1.25)
 ## At the first fork the right one points so clearly sideways, as one comes to it; found ground may bend that so far.
 const FIRST_TURN: Vector2 = Vector2(1.2, 1.55)
 const SIDEWAYS: Vector2 = Vector2(0.85, 2.1)
+## Directions looked at for that, on each side; and so many first places are tried until one has an open one.
+const LOOKS: int = 24
+const FIRST_PLACES: int = 10
+## Of these the first ones must have one that is open almost square to the side: whoever follows Arman there does not walk over the
+## first fire.
+const PLACES_SQUARE: int = 8
+const SQUARE: float = 1.15
+## A first place that takes the place of one given up lies no further aside of the way ahead (radians).
+const FIRST_ASIDE: float = 0.8
+## The same for the later ones: never straight on, never back.
+const LATER_ASIDE: Vector2 = Vector2(0.45, 2.0)
+## Seconds: one exact place is walked to no longer than this, and the first fork is choosy no longer than that.
+const WALK_FOR: float = 0.35
+const CHOOSY_FOR: float = 2.8
+## A first fork of one mark only teaches nothing: so long another place is looked for that has room for a false one.
+const NOT_ALONE_FOR: float = 6.0
 ## Marks stand so far from each other, and from the sleeper when they appear.
 const APART: float = 6.0
 const NOT_NEARER: float = 6.0
 const TRIES: int = 8
 ## So far to each side of its middle a right one is to be seen from the one before.
 const SEEN_WIDE: float = 0.4
+## Who walks round a fire stands so far behind it.
+const ROUND_IT: float = 1.2
 ## The right one has been out of sight for so long, behind walls: the fork is made anew where they are, and its right one shows
 ## itself. Whoever has seen through the false ones would else look for it in vain.
 const UNSEEN_SECONDS: float = 10.0
@@ -39,9 +57,12 @@ var _ways: Array[PackedVector3Array] = []
 var _false_places: Array[Vector3] = []
 var _wanted: int = 2
 var _tries: int = 0
+## First places given up because nothing beside them could be seen.
+var _given_up: int = 0
 var _from: Vector3 = Vector3.ZERO
 var _heading: Vector3 = Vector3.FORWARD
 var _search: DreamPath
+var _searched_for: float = 0.0
 var _is_for_right: bool = false
 var _wait: float = 0.0
 var _lost_for: float = 0.0
@@ -113,8 +134,11 @@ func _new_fork() -> void:
 func _tick(delta: float) -> void:
 	_wait -= delta
 	_sweep()
+	if looked_for > CHOOSY_FOR or not _is_choosy():
+		_given_up = FIRST_PLACES
 	if _search != null:
-		if _search.advance():
+		_searched_for += delta
+		if _search.advance() or (_is_choosy() and _search.is_for_one_place() and _searched_for > WALK_FOR):
 			_take(_search)
 			_search = null
 	else:
@@ -130,6 +154,7 @@ func _tick(delta: float) -> void:
 # ---- places ----------------------------------------------------------------------------------------------------
 
 func _look_for_more() -> void:
+	_searched_for = 0.0
 	if _ahead.size() < 2 or (_ahead.size() < 3 and flat(_ahead[-1] - world.walker.position).length() < KNOWN_GROUND):
 		_is_for_right = true
 		var from: Vector3 = _ahead[-1] if not _ahead.is_empty() else _from
@@ -150,9 +175,48 @@ func _path_to_right(from: Vector3, heading: Vector3) -> DreamPath:
 	var side: float = 1.0 if _rng.randf() < 0.5 else -1.0
 	var bend: Vector2 = FIRST_TURN if _is_first_leg() else TURN
 	var turn: float = side * _rng.randf_range(bend.x, bend.y) if not _ahead.is_empty() else _rng.randf_range(-0.3, 0.3)
+	if _ahead.is_empty() and _given_up > 0:
+		# Another first place than those before: any that is seen from the feet.
+		var seen: Array[float] = _open_turns(from, from, heading, 0.0, FIRST_ASIDE)
+		if not seen.is_empty():
+			return DreamPath.to(world, from, from + heading.rotated(Vector3.UP, seen[_rng.randi() % seen.size()]) * STEP)
 	if _is_first_leg():
-		return DreamPath.create(world, from, heading.rotated(Vector3.UP, turn - side * 0.3 * floorf(_tries / 2.0)), STEP, DreamPath.CELL)
+		var least: float = SQUARE if _given_up < PLACES_SQUARE else SIDEWAYS.x + 0.05
+		var open: Array[float] = _open_turns(_stand_before(from), from, heading, least, SIDEWAYS.y - 0.05)
+		if open.is_empty() and _given_up < FIRST_PLACES:
+			_tries = _most_tries()
+			return DreamPath.create(world, from, heading.rotated(Vector3.UP, turn), STEP, DreamPath.CELL)
+		if not open.is_empty() and _tries < TRIES:
+			return DreamPath.to(world, from, from + heading.rotated(Vector3.UP, open[_rng.randi() % open.size()]) * STEP)
+	@warning_ignore("integer_division")
+	if _is_choosy() and not _ahead.is_empty() and _tries >= TRIES / 2:
+		# Chance has found nothing that can be seen: now only where nothing is in between.
+		var clear: Array[float] = _open_turns(_stand_before(from), from, heading, LATER_ASIDE.x, LATER_ASIDE.y)
+		if not clear.is_empty():
+			return DreamPath.to(world, from, from + heading.rotated(Vector3.UP, clear[_rng.randi() % clear.size()]) * STEP)
 	return DreamPath.create(world, from, heading.rotated(Vector3.UP, turn + 0.9 * _tries), STEP, DreamPath.CELL)
+
+
+## The turns from `heading`, so far to either side, where a place a step from `from` is seen by who stands at `stand`.
+func _open_turns(stand: Vector3, from: Vector3, heading: Vector3, least: float, most: float) -> Array[float]:
+	var open: Array[float] = []
+	for look: int in LOOKS:
+		var turn: float = lerpf(least, most, look / (LOOKS - 1.0))
+		for side: float in [-1.0, 1.0]:
+			var at: Vector3 = from + heading.rotated(Vector3.UP, side * turn) * STEP
+			if world.is_ground(at, 0.5) and _is_seen_from(stand, at) and _is_pointed_at(from, at):
+				open.append(side * turn)
+	return open
+
+
+## A right mark that nobody can see is the last resort: for those after the first one it is tried longer.
+func _most_tries() -> int:
+	return TRIES * 3 if _is_choosy() and _is_for_right and not _ahead.is_empty() else TRIES
+
+
+## In the open there is a choice of places for the first fork. Where paths lead to them (the corn) the paths decide.
+func _is_choosy() -> bool:
+	return true
 
 
 ## From the first right place to the second: what the first mark of the dream points along.
@@ -176,22 +240,31 @@ func _take(search: DreamPath) -> void:
 		else:
 			_false_places.append(at)
 		_tries = 0
-	elif _tries > TRIES:
+	elif _tries > _most_tries():
 		_tries = 0
-		if _is_for_right:
+		var is_alone: bool = _is_choosy() and not _is_for_right and _false_places.is_empty() and right_marks + false_marks == 0 and looked_for < NOT_ALONE_FOR
+		if is_alone or (_is_for_right and _is_first_leg() and _given_up < FIRST_PLACES):
+			_given_up += 1
+			_ahead.clear()
+			_ways.clear()
+			_false_places.clear()
+		elif _is_for_right:
 			_give_up_right()
 		else:
 			_wanted = _false_places.size()
 
 
-func _is_good(at: Vector3, _search_of_it: DreamPath) -> bool:
+func _is_good(at: Vector3, search: DreamPath) -> bool:
+	if _is_choosy() and not search.is_roomy():
+		return false
 	if world.scenery.is_trap_piece(DreamWorld.piece_of(at)):
 		return false
 	if _is_for_right:
 		var from: Vector3 = _ahead[-1] if not _ahead.is_empty() else _from
-		if _tries < TRIES and not _is_seen_from(_stand_before(from), at):
+		var is_first_choice: bool = _tries < TRIES or (_is_first_leg() and _given_up < FIRST_PLACES)
+		if (is_first_choice or _tries < _most_tries()) and not (_is_seen_from(_stand_before(from), at) and _is_pointed_at(from, at)):
 			return false
-		if _is_first_leg() and _tries < TRIES - 1:
+		if _is_first_leg() and is_first_choice:
 			var bent: float = absf(flat(at - from).signed_angle_to(flat(from - _from), Vector3.UP))
 			if bent < SIDEWAYS.x or bent > SIDEWAYS.y:
 				return false
@@ -199,8 +272,11 @@ func _is_good(at: Vector3, _search_of_it: DreamPath) -> bool:
 		return at.distance_to(from) > STEP * 0.6 and (not before.is_finite() or at.distance_to(before) > APART)
 	if at.distance_to(flat(world.walker.position)) < NOT_NEARER or at.distance_to(_from) < STEP * 0.6:
 		return false
+	# But one false one there must be.
+	@warning_ignore("integer_division")
+	var seen_tries: int = TRIES - 1 if not _is_choosy() or not _false_places.is_empty() else TRIES / 2
 	# The false ones stand in the open too: whoever comes round a pillar upon one has reached it before they could read it.
-	if _is_in_the_way(at) or (_tries < TRIES - 1 and not _is_seen_from(flat(world.walker.position), at)):
+	if _is_in_the_way(at) or (_tries < seen_tries and not _is_seen_from(flat(world.walker.position), at)):
 		return false
 	return not _ahead.slice(0, 2).any(func(other: Vector3) -> bool: return other.distance_to(at) < APART) and not _false_places.any(func(other: Vector3) -> bool: return other.distance_to(at) < APART)
 
@@ -219,6 +295,11 @@ func _is_seen_from(stand: Vector3, at: Vector3) -> bool:
 	var eye: Vector3 = stand + Vector3.UP * DreamWalker.EYE
 	var aside: Vector3 = flat(at - stand).normalized().cross(Vector3.UP) * SEEN_WIDE
 	return world.is_clear(eye, at + aside + Vector3.UP * 1.3) and world.is_clear(eye, at - aside + Vector3.UP * 1.3)
+
+
+## Whoever has walked round the fire and looks along the way it points sees the next one too.
+func _is_pointed_at(from: Vector3, at: Vector3) -> bool:
+	return _ahead.is_empty() or not _is_choosy() or _is_seen_from(from.move_toward(at, -ROUND_IT), at)
 
 
 ## Nobody is to walk into a false one on the way to the right one.

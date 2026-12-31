@@ -94,6 +94,15 @@ func way() -> PackedVector3Array:
 	return _way_to(_end)
 
 
+func is_for_one_place() -> bool:
+	return _target.is_finite()
+
+
+## A certain place was looked for: it was reached, and what is to stand there does not stand in a wall.
+func is_roomy() -> bool:
+	return not _target.is_finite() or (is_there and _has_room(_end, _world.get_world_3d().direct_space_state))
+
+
 ## Whether there is anywhere to go at all.
 func leads_somewhere() -> bool:
 	return _came.size() >= WEDGED
