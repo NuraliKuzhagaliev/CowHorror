@@ -4021,3 +4021,28 @@ func _den_try(way_name: String, late: float) -> void:
 	await bot.wait(3.0)
 	bot.player().inventory.drop_all()
 	await bot.wait(0.5)
+
+
+## The first press of the light key in a game: the lamp of the phone, the phone to read, the flashlight. Each comes alone, so that the list of
+## the slow frames says which of them the graphics card has not met. Run it with the folders `shader_cache` and `vulkan` of the test's own user
+## folder removed: that is a machine which has never run the game.
+func first_light() -> void:
+	await menu_solo()
+	await bot.wait(5.0)
+	(bot.story() as RiversideStory).intro.end()
+	await bot.wait(2.0)
+	var player: Player = bot.player()
+	for named: String in ["lamp", "off", "read", "away", "torch", "dark"]:
+		bot.log_("FIRST %s" % named)
+		match named:
+			"lamp", "off":
+				player.pocket_light.toggle(PocketLight.Kind.PHONE)
+			"read", "away":
+				player.pocket_light.read(named == "read")
+			_:
+				if named == "torch":
+					player.inventory.pick_up(await _give("flashlight"))
+					await bot.wait(1.0)
+					bot.log_("FIRST torch lit")
+				player.flashlight.toggle()
+		await bot.wait(1.5)
