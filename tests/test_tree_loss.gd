@@ -162,6 +162,7 @@ func test_the_humming_stops_before_anybody_notices() -> void:
 		_tick(STEP)
 	assert_eq(_story.phase, SteppeStory.Phase.MENDED, "noticed before the scream")
 	assert_gt(_story.narrator.heard.find("C1_MISSED"), _story.narrator.heard.find("S8_READY_S"))
+	assert_true(_story._is_rung_for, "two rings for him first, and no answer")
 	while _story.phase == SteppeStory.Phase.MENDED:
 		_tick(STEP)
 	assert_eq(_story.phase, SteppeStory.Phase.SCREAM)

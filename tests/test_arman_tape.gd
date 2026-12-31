@@ -60,6 +60,44 @@ func test_with_nothing_filmed_it_still_plays_the_tree_and_the_fall() -> void:
 	assert_gt(length[2], 5.0)
 
 
+func test_their_own_chase_comes_first_and_without_it_nothing_changes() -> void:
+	assert_eq(RoadScenes.clean_chase("junk"), 0)
+	assert_eq(RoadScenes.clean_chase(RoadScenes.CHASE_AT_LEAST - 1), 0, "too short to be seen")
+	assert_eq(RoadScenes.clean_chase(500), RoadScenes.CHASE_AT_MOST)
+	assert_eq(RoadScenes.lead(0), 0.0)
+	assert_eq(RoadScenes.chase_frame_at(1.0, 0), -1)
+	var counts: Array[int] = [10, 16, 40]
+	var without: CutsceneScript = RoadScenes.tape({"counts": counts})
+	assert_eq(without.signature(), RoadScenes.tape({"counts": counts, "chase": 3}).signature(), "the same tape as ever")
+	var with_it: CutsceneScript = RoadScenes.tape({"counts": counts, "chase": 10})
+	assert_eq(RoadScenes.last_chase, 10)
+	assert_almost_eq(with_it.duration() - without.duration(), RoadScenes.lead(10), 0.01)
+	assert_almost_eq(RoadScenes.lead(10), 4.4, 0.01, "four seconds, and a little static")
+	assert_eq(RoadScenes.chase_frame_at(RoadScenes.CHASE_STATIC + 0.1, 10), 0)
+	assert_eq(RoadScenes.chase_frame_at(RoadScenes.lead(10) - 0.1, 10), 9)
+	assert_eq(RoadScenes.chase_frame_at(RoadScenes.lead(10), 10), -1)
+
+
+func test_the_newest_frames_of_the_chase_are_shown() -> void:
+	ArmanReel.clear()
+	var frames: Array = []
+	for index: int in 13:
+		frames.append(_png(Color(index / 13.0, 0.2, 0.2)))
+	ArmanReel.keep(ArmanReel.CHASING_THE_MUG, frames)
+	RoadScenes.tape({"counts": [4, 4, 8], "chase": ArmanReel.count(ArmanReel.CHASING_THE_MUG)})
+	var view: ArmanTapeView = ArmanTapeView.new()
+	add_child_autofree(view)
+	view.set_process(false)
+	view.begin(null, RoadScenes.last_counts.duplicate(), RoadScenes.last_chase)
+	assert_eq(view._chase.size(), 10)
+	assert_not_null(view._chase[0])
+	view.clock = 1.0
+	assert_eq(int(view._at()["part"]), ArmanTapeView.CHASE)
+	view.clock = RoadScenes.lead(10) + RoadScenes.INTRO_SECONDS + 0.1
+	assert_eq(int(view._at()["part"]), ArmanFootage.Part.RIDE)
+	ArmanReel.clear()
+
+
 # ---- the footage ----------------------------------------------------------------------------------------------------
 
 func test_somebody_in_front_of_the_lens_is_in_frame() -> void:

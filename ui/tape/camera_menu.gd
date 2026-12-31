@@ -25,6 +25,9 @@ const CHOSEN: Color = Color(0.20, 0.34, 0.66)
 const FLIP: Shader = preload("res://assets/shaders/flip_screen.gdshader")
 const CRACK: Texture2D = preload("res://assets/items/textures/tex_cam_crack.png")
 const SAID_SECONDS: float = 1.4
+## How far the row under the cursor shakes where nobody dares to open it (pixels of the flip screen).
+const TREMBLE: float = 1.6
+const DATE_LINE: float = 22.0
 ## The end of his last recording: the tune somebody whistles over the fallen camera.
 const WHISTLE: AudioStream = preload("res://assets/audio/sfx/whistle.wav")
 const WHISTLE_BEFORE_END: float = 2.6
@@ -419,7 +422,7 @@ func _draw_screen() -> void:
 
 
 func _hint() -> String:
-	if browser.has_one_more:
+	if browser.has_one_more or browser.by_itself == CameraBrowser.ByItself.SHOWS_THE_LIGHTS:
 		# It goes by itself: no key does anything now.
 		return ""
 	if _circle != null:
@@ -482,9 +485,13 @@ func _draw_list() -> void:
 		_draw_folder_preview(folders[folder_index])
 
 
-## How far the row under the cursor is off its place now (CameraOpening).
+## How far the row under the cursor is off its place now: only where the camera itself has put it on his last recording.
 func _row_shake() -> Vector2:
-	return Vector2.ZERO
+	return tremble(_clock) if browser.by_itself == CameraBrowser.ByItself.TREMBLES else Vector2.ZERO
+
+
+static func tremble(time: float) -> Vector2:
+	return Vector2(roundf(sin(time * 47.0) * TREMBLE), roundf(sin(time * 61.0 + 1.0) * TREMBLE * 0.5))
 
 
 func _draw_folder_row(box: Rect2, number: int) -> void:
@@ -496,7 +503,7 @@ func _draw_folder_row(box: Rect2, number: int) -> void:
 	_paper.draw_rect(Rect2(at + Vector2(0.0, 1.0), Vector2(5.0, 2.0)), TapeDraw.AMBER, true)
 	_paper.draw_rect(Rect2(at + Vector2(0.0, 2.0), Vector2(11.0, 6.0)), TapeDraw.AMBER, true)
 	Pixel.text(_paper, at + Vector2(17.0, 0.0), folder.name, TapeDraw.DIM if folder.locked_key != "" else TapeDraw.INK)
-	var side: String = Pixel.LOCK if folder.locked_key != "" else folder.date.left(5)
+	var side: String = Pixel.LOCK if folder.locked_key != "" else CameraFiles.with_weekday(folder.date).trim_suffix(folder.date.substr(5))
 	Pixel.to_the_right(_paper, Vector2(box.end.x - 5.0, at.y), side, TapeDraw.DIM)
 
 
@@ -519,7 +526,7 @@ func _draw_folder_preview(folder: CameraFiles.Folder) -> void:
 		Pixel.centred(_paper, PREVIEW.get_center() - Vector2(0.0, 12.0), Pixel.LOCK, TapeDraw.DIM, 3)
 	elif not folder.files.is_empty():
 		_draw_picture(PREVIEW, folder.files[0])
-	Pixel.text(_paper, PREVIEW.position + Vector2(0.0, PREVIEW.size.y + 8.0), folder.date, TapeDraw.DIM)
+	Pixel.text(_paper, PREVIEW.position + Vector2(0.0, PREVIEW.size.y + 8.0), CameraFiles.with_weekday(folder.date), TapeDraw.DIM)
 	if folder.locked_key == "":
 		Pixel.to_the_right(_paper, PREVIEW.end + Vector2(0.0, 8.0), str(folder.files.size()), TapeDraw.DIM)
 
@@ -529,7 +536,7 @@ func _draw_preview() -> void:
 	if file == null:
 		return
 	_draw_picture(PREVIEW, file)
-	Pixel.text(_paper, PREVIEW.position + Vector2(0.0, PREVIEW.size.y + 8.0), "%s  %s" % [file.date, file.time], TapeDraw.DIM)
+	Pixel.text(_paper, PREVIEW.position + Vector2(0.0, PREVIEW.size.y + 8.0), "%s  %s" % [CameraFiles.with_weekday(file.date), file.time], TapeDraw.DIM)
 	if is_locked(file):
 		_paper.draw_rect(PREVIEW, Color(0.0, 0.0, 0.0, 0.72), true)
 		Pixel.centred(_paper, PREVIEW.get_center() - Vector2(0.0, 12.0), Pixel.LOCK, TapeDraw.AMBER, 3)
@@ -544,15 +551,21 @@ func _draw_preview() -> void:
 func _draw_file(file: CameraFiles.Entry) -> void:
 	_draw_picture(Rect2(Vector2.ZERO, SCREEN), file)
 	var lines: int = _note_of(file, SCREEN.x - 16.0).size()
-	var strip: float = lines * Pixel.LINE + 10.0
+	# What nobody asked it to show has its day under it, big.
+	var is_dated: bool = browser.by_itself == CameraBrowser.ByItself.SHOWS_THE_LIGHTS
+	var strip: float = lines * Pixel.LINE + 10.0 + (DATE_LINE if is_dated else 0.0)
 	_paper.draw_rect(Rect2(0.0, SCREEN.y - strip, SCREEN.x, strip), Color(0.0, 0.0, 0.0, 0.6), true)
 	_paper.draw_rect(Rect2(0.0, 0.0, SCREEN.x, 16.0), Color(0.0, 0.0, 0.0, 0.5), true)
 	Pixel.text(_paper, Vector2(8.0, 4.0), file.id, TapeDraw.INK)
-	Pixel.to_the_right(_paper, Vector2(312.0, 4.0), "%s  %s" % [file.date, file.time], TapeDraw.INK)
+	if is_dated:
+		Pixel.to_the_right(_paper, Vector2(312.0, 4.0), file.time, TapeDraw.INK)
+		Pixel.text(_paper, Vector2(8.0, SCREEN.y - strip + 6.0), CameraFiles.with_weekday(file.date), TapeDraw.AMBER, 2)
+	else:
+		Pixel.to_the_right(_paper, Vector2(312.0, 4.0), "%s  %s" % [CameraFiles.with_weekday(file.date), file.time], TapeDraw.INK)
 	if file.is_video and not file.is_damaged():
 		var played: float = minf(_clock / maxf(file.seconds(), 0.01), 1.0)
 		_paper.draw_rect(Rect2(0.0, SCREEN.y - strip, SCREEN.x * played, 2.0), TapeDraw.AMBER, true)
-	_draw_note(Vector2(8.0, SCREEN.y - strip + 6.0), SCREEN.x - 16.0, file)
+	_draw_note(Vector2(8.0, SCREEN.y - lines * Pixel.LINE - 4.0), SCREEN.x - 16.0, file)
 
 
 func _note_of(file: CameraFiles.Entry, width: float) -> PackedStringArray:

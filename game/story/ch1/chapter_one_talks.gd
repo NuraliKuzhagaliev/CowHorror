@@ -90,6 +90,11 @@ const ONE_FOR_EACH: Array = [["*", "FL_ONE_EACH"], ["ARM", "FL_HM", 0.6]]
 const SIGN: Array = [["ARM", "S7_SIGN"], ["KIR>TIM", "S7_FORWARD"]]
 # Scene 8: the embankment, the thorns, the repair.
 const MOO: Array = [["TIM", "S8_COW"], ["ARM", "S8_HERD"]]
+## He tells one of them what he has told nobody (TuesdayTalk): what he begins with, by who they are, and how far he gets, by which
+## evening it is. The crickets drown the rest (SpeechVoice.Mood.DROWNED).
+const YOU_ALWAYS_ANSWER: Array = [["ARM", "TUE_ANSWERS"]]
+const YOU_ARE_QUIET: Array = [["ARM", "TUE_QUIET"]]
+const ON_TUESDAY: Array[String] = ["TUE_1", "TUE_2", "TUE_3"]
 ## The locusts: before, in the middle of it (nobody waits until the other has been heard), and when the last board has fallen.
 const LOCUSTS_COME: Array = [["2:DAN>TIM", "SW_LOUD"], ["1:ARM", "SW_LOUD"]]
 const LOCUSTS_BURST: Array = [["2:KIR>ALI", "SW_STOP"], ["1:ARM", "SW_STOP"]]

@@ -139,6 +139,7 @@ func _ready() -> void:
 	story.hand = BridgeHand.create(self, collapse, story.friend, story.look)
 	# Out of the steppe behind the river: nobody sees it before there is no way back.
 	LightTalk.forget()
+	WhoAnswers.forget()
 	far_light = FarLight.create(self, RiversideStory.farm_place(), FarLight.OVER_THE_HILLS)
 	far_light.is_lit = false
 	collapse.way_back_gone.connect(func() -> void: far_light.is_lit = true)

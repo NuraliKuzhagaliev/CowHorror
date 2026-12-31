@@ -690,3 +690,6 @@ sfx/scares/tarp_move.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),http
 sfx/scares/till_print.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
 sfx/scares/toy_cow_roll.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
 sfx/scares/dog_growl.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,"two growls cut out of one take, a tenth lower, with ffmpeg"
+sfx/ai/wc_knock_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_arman_sounds.py; cut, levelled"
+sfx/ai/wc_knock_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_arman_sounds.py; cut, levelled"
+sfx/ai/wc_knock_back_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_arman_sounds.py; cut, levelled"

@@ -23,6 +23,8 @@ const SETS: Dictionary[String, int] = {
 	"arman_hum": 2, "bridge_water": 1, "breath_huge": 1, "lamp_die": 2, "lamp_on": 1,
 	# The locusts (tools/make_swarm_sounds.py).
 	"fence_burst": 1, "fence_groan": 1, "swarm_rise": 1, "swarm_tail": 1, "locust_pass": 4, "locust_hit": 7, "locust_crunch": 6, "board_fall": 1,
+	# They knock at the door of the toilet, and he knocks back (tools/make_arman_sounds.py).
+	"wc_knock": 2, "wc_knock_back": 1,
 	# What the light tells (tools/make_light_sounds.py): he walks overhead, a bulb swings, a moth knocks on the glass.
 	"board_groan": 3, "dust_sift": 3, "bulb_wire": 3, "moth_tick": 4,
 }
