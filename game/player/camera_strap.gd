@@ -154,6 +154,19 @@ func lower() -> void:
 		_request_raise.rpc_id(1, false)
 
 
+## Owner: something is there to be seen (`ScareKit`): it is down at once, whatever it was used for.
+func drop_from_eyes() -> void:
+	_raise_next = false
+	_night_next = false
+	if not is_raised and lift <= 0.0:
+		return
+	is_raised = false
+	lift = 0.0
+	leaf = 0.0
+	_let_go_of_the_view(camera())
+	_request_down.rpc_id(1)
+
+
 func ask_hand_over() -> void:
 	_request_hand_over.rpc_id(1)
 
@@ -177,6 +190,13 @@ func _request_raise(up: bool) -> void:
 		player.show_message(MSG_DRIVING)
 		return
 	_apply_raised.rpc(true)
+
+
+## Always granted, also right after another request: with its owner it is down already.
+@rpc("any_peer", "call_local", "reliable")
+func _request_down() -> void:
+	if _is_from_owner():
+		_apply_raised.rpc(false)
 
 
 ## Host: the story has it before their face (TapeCircle), whatever else was in the hands.

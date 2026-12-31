@@ -119,6 +119,16 @@ func read(on: bool) -> void:
 		_take_phone(true)
 
 
+## Owner: something is there to be seen (`ScareKit`): it is no longer before the face, at once; it stays in the hand and gives its light.
+func drop_from_eyes() -> void:
+	if not is_reading and lift <= 0.0:
+		return
+	_after_camera = false
+	if is_reading:
+		_apply_kind.rpc(kind, false, is_lamp_on)
+	lift = 0.0
+
+
 ## Owner: the lamp of the phone that is out.
 func set_lamp(on: bool) -> void:
 	if kind == Kind.PHONE and on != is_lamp_on:
