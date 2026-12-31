@@ -3858,3 +3858,166 @@ func net_lights() -> void:
 	_check("host_still_lit", (me if is_host else other).flashlight.is_on)
 	_check("client_dark", not (other if is_host else me).flashlight.is_on)
 	await bot.wait(1.0)
+
+
+# ---- the den: whoever runs from the match (docs/SCARES.md, S14) ------------------------------------------------
+
+## The farm with the ways underground open and the farmer about, as after the basement.
+func _den_phase() -> void:
+	await _farm_begin(true)
+	var story: FarmsteadStory = bot.story() as FarmsteadStory
+	var pickup: FarmPickup = bot.level().get(&"pickup") as FarmPickup
+	story._begin_search(FarmHunters.REST_AT)
+	pickup._apply_uncovered.rpc()
+	pickup._apply_all(false, FarmsteadRules.Step.values())
+	story.phase = FarmsteadStory.Phase.BASEMENT
+	pickup.take_key_out()
+	await bot.wait(1.0)
+	story.out_of_basement()
+	await bot.wait(4.0)
+	(bot.level().get(&"under") as FarmUnderground).open_grate()
+	await bot.wait(3.0)
+	_keep_calm()
+
+
+## Where the ways out of the den lead to, and the one hiding place in it.
+const TOP_OF_STAIRS: float = -28.0
+const DEN_WAYS: Dictionary[String, Vector3] = {
+	"truck": FarmsteadStory.SPAWN_BY_TRUCK, "yard": Vector3(50.0, 0.1, -20.0), "barn": Vector3(12.0, 0.2, -60.0), "west": Vector3(5.1, -3.0, -42.2), "bunk": Vector3(79.1, -3.0, -62.0),
+	"stay": Vector3.ZERO, "clothes": Vector3(30.3, -3.0, -57.0),
+}
+
+
+## The way of the map touches the corners; a body goes round them.
+func _round_the_corners(map: RID, way: PackedVector3Array) -> PackedVector3Array:
+	var made: PackedVector3Array = way.duplicate()
+	for index: int in range(1, way.size() - 1):
+		var into: Vector3 = (way[index] - way[index - 1]) * Vector3(1.0, 0.0, 1.0)
+		var on: Vector3 = (way[index + 1] - way[index]) * Vector3(1.0, 0.0, 1.0)
+		if into.length() > 0.3 and on.length() > 0.3:
+			made[index] = NavigationServer3D.map_get_closest_point(map, way[index] + (into.normalized() - on.normalized()).limit_length(1.0) * 0.4)
+	return made
+
+
+## The key is taken, he strikes his match, and the bot runs: until=<way>:<seconds late>,... save=refused (too soon after another hit), torch (its light is on).
+## One line a run: caught or not, when, and how much too late he came to the end of the crawl.
+func den_run() -> void:
+	await _den_phase()
+	# Held, not switched: the key says how it stands.
+	Settings.crouch_toggle = false
+	for run: String in bot.until.split(",", false):
+		await _den_try(run.get_slice(":", 0), run.get_slice(":", 1).to_float())
+	bot.log_("DEN done")
+
+
+func _den_try(way_name: String, late: float) -> void:
+	var scares: FarmsteadScares = bot.level().get(&"scares") as FarmsteadScares
+	var under: FarmUnderground = bot.level().get(&"under") as FarmUnderground
+	var cages: FarmCages = bot.level().get(&"cages") as FarmCages
+	var carry: FarmCarry = bot.level().get(&"carry") as FarmCarry
+	var farmer: FarmsteadFarmer = (bot.level().get(&"hunters") as FarmHunters).farmer
+	ScareDirector.rhythm.advance(1200.0)
+	ScareDirector.evening.clear()
+	bot.teleport(Vector3(90.0, 0.3, -20.0))
+	farmer.activate(DenLurk.SEAT + Vector3(-0.4, 0.05, -0.2))
+	under.belt.item().release(under.belt._den + Vector3.UP * 0.1, Vector3.ZERO)
+	under.belt._set_at(UndergroundRules.KeyAt.DEN)
+	scares._on_left_in_den()
+	if not await bot.wait_for(func() -> bool: return scares.lurk.step == DenLurk.Step.SITS, 30.0, "he sits"):
+		bot.log_("DEN %s: he never sat down, he is in %s at %s" % [way_name, Zorka.State.keys()[farmer.state], farmer.global_position])
+		return
+	bot.teleport(Vector3(27.98, -2.9, -57.1))
+	await bot.wait(0.8)
+	var torch: Flashlight = bot.player().get_node(^"%Flashlight") as Flashlight
+	torch.is_on = bot.torch
+	scares._since_hit = 5.0 if bot.save_from == "refused" else 500.0
+	# By the real key and the real hand.
+	bot.look_at_point(under.belt.item().global_position)
+	await bot.wait(0.4)
+	await bot.tap(&"interact")
+	if not await bot.wait_for(func() -> bool: return scares.lurk.step != DenLurk.Step.SITS or scares.director.is_playing(), 3.0, "the match"):
+		return
+	var began: float = under.belt._farmer._clock
+	var clock: Callable = func() -> float: return farmer._clock - began
+	await bot.wait(late)
+	var map: RID = (bot.level().get(&"hunters") as FarmHunters).farmer_map
+	var way: PackedVector3Array = [bot.player().global_position]
+	if way_name != "stay":
+		# Straight into the middle of the hole: it is no wider than a body.
+		var hole: PackedVector3Array = [Vector3(25.15, -3.0, -56.3), Vector3(25.15, -3.0, -52.5)] if way_name == "west" else [Vector3(29.9, -3.0, -59.95), Vector3(33.0, -3.0, -60.0)]
+		way.append_array(hole)
+		way.append_array(_round_the_corners(map, NavigationServer3D.map_get_path(map, hole[1], DEN_WAYS[way_name], true)))
+	# The map cuts across the last step of the stairs into the cowshed: up to the top first, then round.
+	for index: int in range(way.size() - 1, -1, -1):
+		if absf(way[index].x - 38.2) < 0.7 and absf(way[index].z + 28.8) < 0.5:
+			way[index] = Vector3(38.1, 0.0, TOP_OF_STAIRS)
+	bot.log_("DEN way %s: %s" % [way_name, Array(way).map(func(at: Vector3) -> Vector3: return at.snapped(Vector3.ONE * 0.1))])
+	var seen: Dictionary = {"in": -1.0, "out": -1.0, "he_comes": -1.0, "he_out": -1.0, "caught": -1.0, "gap": -1.0}
+	var space: PhysicsDirectSpaceState3D = bot.level().get_world_3d().direct_space_state
+	# Nobody could stand upright anywhere from here to a metre on (the ray begins over the next step of a stair).
+	var low: Callable = func(at: Vector3) -> bool:
+		return [0.0, 0.35, 0.7, 1.05, 1.4, 1.75].any(func(on: float) -> bool:
+			var here: Vector3 = at - bot.player().global_basis.z * on
+			return not space.intersect_ray(PhysicsRayQueryParameters3D.create(here + Vector3.UP * 0.75, here + Vector3.UP * 1.65, 1)).is_empty())
+	var free_for: Array[int] = [99]
+	var held_for: Array[int] = [0]
+	var out_at: Array[Vector3] = [Vector3.INF]
+	var watch: Callable = func() -> bool:
+		var me: Player = bot.player()
+		if seen["he_comes"] < 0.0 and farmer.is_hunting():
+			seen["he_comes"] = clock.call()
+			bot.log_("DEN he comes at %.1f s, me %s, crawled %.1f s" % [seen["he_comes"], bot._where(), clock.call() - seen["in"]])
+		free_for[0] = 0 if low.call(me.global_position) else free_for[0] + 1
+		# Something holds it that the rays do not see: it ducks, as people do.
+		held_for[0] = held_for[0] + 1 if Vector2(me.velocity.x, me.velocity.z).length() < 0.4 else maxi(held_for[0] - 1, 0)
+		if held_for[0] > 24:
+			held_for[0] = 24
+			free_for[0] = 0
+		var is_low: bool = free_for[0] < 12
+		if way_name != "stay" and (is_low or seen["in"] > 0.0):
+			bot.key(&"crouch", is_low)
+		# The last step of a stair is a jump.
+		bot.key(&"jump", way_name != "stay" and not is_low and seen["in"] > 0.0 and Vector2(me.velocity.x, me.velocity.z).length() < 0.6 and Engine.get_physics_frames() % 20 < 5)
+		if is_low and seen["in"] < 0.0:
+			seen["in"] = clock.call()
+		if is_low and seen["out"] > 0.0 and seen["he_out"] < 0.0:
+			seen["out"] = -1.0
+		if not is_low and seen["in"] > 0.0 and seen["out"] < 0.0:
+			seen["out"] = clock.call()
+			seen["gap"] = me.global_position.distance_to(farmer.global_position)
+			out_at[0] = me.global_position
+		if seen["out"] > 0.0 and seen["he_out"] < 0.0 and farmer.global_position.distance_to(out_at[0]) < 1.6:
+			seen["he_out"] = clock.call()
+		if seen["caught"] < 0.0 and (carry.is_on() or me.is_dead):
+			seen["caught"] = clock.call()
+		return seen["caught"] > 0.0
+	if way_name == "clothes":
+		await bot.go([DEN_WAYS["clothes"] + Vector3(-0.6, 0.0, -0.3)], 0.5, true, watch, 2.0)
+		for spot: Node in bot.level().find_children("HideUgDenClothes*", "", true, false):
+			(spot as HideSpot)._on_interacted(bot.player())
+	elif way_name != "stay":
+		await bot.go(Array(way).slice(1, 3), 0.25, true, watch, 8.0)
+		if seen["caught"] < 0.0:
+			await bot.go(Array(way).slice(3), 0.5, true, watch, 8.0)
+	var limit: float = clock.call() + (9.0 if way_name in ["truck", "yard", "barn"] else 40.0)
+	if way_name in ["west", "bunk"]:
+		for spot: Node in bot.level().find_children("HideUgNicheWest*" if way_name == "west" else "HideUgShelterBunk*", "", true, false):
+			(spot as HideSpot)._on_interacted(bot.player())
+		bot.log_("DEN hides at %.1f s" % clock.call())
+	while clock.call() < limit and not watch.call():
+		await bot.get_tree().physics_frame
+	bot.release_all()
+	var end: String = "CAUGHT at %.1f s, %s" % [seen["caught"], "in the crawl" if seen["out"] < 0.0 else "%.1f s after he was out" % (seen["caught"] - seen["out"])] if seen["caught"] > 0.0 else "FREE after %.1f s" % clock.call()
+	bot.log_("DEN RESULT %-8s late %.1f: %s | in %.1f out %.1f gap then %.1f | he comes %.1f, is out %.1f | me %s hidden %s, he %s %s" % [way_name, late, end, seen["in"], seen["out"], seen["gap"], seen["he_comes"], seen["he_out"],
+		bot._where(), bot.player().hiding.is_hidden(), farmer.global_position.snapped(Vector3.ONE * 0.1), Zorka.State.keys()[farmer.state]])
+	# Everybody is free again for the next one.
+	if carry.is_on():
+		farmer._enter(Zorka.State.PATROL, 0.0)
+	await bot.wait(0.5)
+	cages.reset()
+	farmer.quarry = null
+	if bot.player().hiding.is_in_spot():
+		bot.player().hiding.spot._apply_leave.rpc(1)
+	await bot.wait(3.0)
+	bot.player().inventory.drop_all()
+	await bot.wait(0.5)
