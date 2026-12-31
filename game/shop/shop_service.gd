@@ -239,6 +239,10 @@ func _build(level: Node) -> void:
 		item.charge = clampf(float(row[2]), 0.0, 1.0) if row.size() > 2 else 1.0
 		item.position = at + Vector3(0.3 * index, 0.4, 0.0)
 		holder.add_child(item)
+		# A guest hears of the list in the same moment as of the first thing that falls, and has built none of them yet: until they are handed out
+		# they hang still and nothing is told of them.
+		if _hand_out_left >= 0.0:
+			item.freeze = true
 
 
 ## Host: into the hands of whoever carried each thing out of the last level.
@@ -256,6 +260,11 @@ func _hand_out() -> void:
 			continue
 		item.release(player.global_position + Vector3.UP * 0.6, Vector3.ZERO)
 		player.inventory.pick_up(item)
+	for node: Node in holder.get_children():
+		var left: WorldItem = node as WorldItem
+		if left != null and left.state == WorldItem.State.IN_WORLD:
+			left.freeze = false
+			left.sleeping = false
 	_to_hand = []
 
 

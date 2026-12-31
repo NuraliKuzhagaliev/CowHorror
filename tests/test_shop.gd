@@ -255,3 +255,27 @@ func test_pocket_rows_name_items_and_old_saves_still_read() -> void:
 	assert_null(ShopService.item_of_row([1, 99]))
 	assert_null(ShopService.item_of_row([1, "../../core/main"]))
 	assert_null(ShopService.item_of_row("junk"))
+
+
+## The list and the first motion of what lies there reach a guest in the same moment, before the guest has built any of it: until the host has
+## handed them out nothing of it falls, so nothing is told of it.
+func test_what_comes_along_hangs_still_until_it_is_handed_out() -> void:
+	var before: ChapterDirector = ChapterDirector.current
+	var chapter: ChapterDirector = add_child_autofree(ChapterDirector.new())
+	ChapterDirector.current = chapter
+	var service: ShopService = add_child_autofree(ShopService.new())
+	service.set_process(false)
+	var level: Node3D = add_child_autofree(Node3D.new())
+	level.scene_file_path = "res://levels/steppe_road/steppe_road.tscn"
+	chapter.set_flag(ShopService.FLAG, {level.scene_file_path: [[0, "soda", 1.0], [0, "tape", 1.0]]})
+	service._hand_out_left = 1.0
+	service._level = level
+	service._build(level)
+	var thing: WorldItem = level.get_node(^"ShopPocket/Pocket0") as WorldItem
+	var at: Vector3 = thing.global_position
+	await wait_physics_frames(20)
+	assert_almost_eq(thing.global_position, at, Vector3.ONE * 0.001)
+	service._hand_out()
+	await wait_physics_frames(20)
+	assert_lt(thing.global_position.y, at.y - 0.1, "nobody took it: then it falls")
+	ChapterDirector.current = before
