@@ -215,6 +215,12 @@ func close() -> void:
 	changed.emit()
 
 
+## Something is there to be seen (`ScareKit`): it is back where it belongs at once.
+func drop_from_eyes() -> void:
+	close()
+	_be_gone()
+
+
 ## Where the holder of a model must be for the model to be at `place` in the world.
 func _holder_for(model: Node3D, place: Transform3D) -> Transform3D:
 	return global_transform.affine_inverse() * place * _way_of(model).affine_inverse()

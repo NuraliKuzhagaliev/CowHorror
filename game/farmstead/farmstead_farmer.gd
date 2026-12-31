@@ -155,6 +155,7 @@ var team: int = 0
 var _feels: float = FEELS
 var _feels_running: float = FEELS_RUNNING
 var _lunge_until: float = 0.0
+var _follows_until: float = 0.0
 
 ## Door leaves that stand open and do not stop him.
 var _passing: Dictionary[Door, bool] = {}
@@ -311,6 +312,7 @@ func activate(at: Vector3) -> void:
 	selector.current = 0
 	_hurry_until = 0.0
 	_lunge_until = 0.0
+	_follows_until = 0.0
 	_has_hunted = false
 	_spent_until = 0.0
 	_spared.clear()
@@ -1183,12 +1185,35 @@ func is_lurking() -> bool:
 	return stand.is_on()
 
 
-## Host: this one, now; he has let them come near enough.
-func go_for(player: Player) -> void:
+## Host: this one, now; he has let them come near enough. `follows_for`: he saw which way they went, and for so long he does not lose them out of sight.
+func go_for(player: Player, follows_for: float = 0.0) -> void:
 	drop_errand()
+	_follows_until = _clock + follows_for
 	selector.current = player.get_multiplayer_authority()
 	_last_known = player.global_position
 	_enter(State.CHASE, 0.0)
+
+
+## Host: he saw somebody go in there.
+func go_to_spot(spot: HideSpot) -> void:
+	drop_errand()
+	_begin_visit(spot, true)
+
+
+## Host: whether this one is anybody he could go for.
+func may_take(player: Player) -> bool:
+	return not player.is_dead and player.carrier == null and not _is_left_alone(player.get_multiplayer_authority())
+
+
+## Host: he goes after somebody he does not see. In a hiding place he has lost them: he looks round where he is just now.
+func _follow(target: Player) -> void:
+	if _clock >= _follows_until or target == null:
+		return
+	if target.is_dead or target.hiding.is_hidden():
+		_follows_until = 0.0
+		_last_known = global_position
+	else:
+		_lost_for = 0.0
 
 
 func _run_errand(delta: float) -> void:
@@ -1241,6 +1266,8 @@ func _think(candidates: Array[Dictionary], delta: float) -> void:
 	if _last_stand.is_finite() and state != State.HOLD:
 		_stand_at_the_last(delta)
 		return
+	if state == State.CHASE:
+		_follow(_player_of(selector.current))
 	if state != State.SEARCH:
 		super._think(candidates, delta)
 		if state == State.ALERT:

@@ -382,3 +382,38 @@ func test_the_setting_is_kept_and_a_wrong_value_is_the_full_one() -> void:
 	Settings.save()
 	Settings.load_from_disk()
 	assert_false(Settings.soft_scares())
+
+
+# ---- what the player has before the face --------------------------------------------------------------------------------
+
+func test_at_the_hit_nothing_is_held_before_the_face() -> void:
+	var thing: Node3D = Node3D.new()
+	FarmThings.box(thing, Vector3.ONE * 0.1, Vector3.ZERO, Color.WHITE)
+	assert_true(_player.inspect.open_model(thing, "PROMPT_INSPECT"))
+	var light: PocketLight = _player.pocket_light
+	light._apply_kind(PocketLight.Kind.PHONE, true, true)
+	light.lift = 1.0
+	var strap: CameraStrap = _player.camera_strap
+	strap.is_raised = true
+	strap.lift = CamcorderPose.AT_EYE
+	_player.fov_override = 40.0
+	NotebookPanel._reading = true
+	ScareKit.of(_level).hide_screen(0.2)
+	assert_false(light.is_reading, "the phone is not before the eyes")
+	assert_eq(light.lift, 0.0, "and it takes no time")
+	assert_eq(light.kind, PocketLight.Kind.PHONE, "it is still in the hand and gives light")
+	assert_false(strap.is_raised)
+	assert_eq(strap.lift, 0.0)
+	assert_eq(_player.fov_override, 0.0, "the eye has its own angle of view again")
+	assert_false(_player.inspect.is_open())
+	assert_null(_player.inspect._going, "nor is the thing on its way back")
+	assert_false(NotebookPanel._reading)
+	await wait_seconds(0.4)
+	assert_false(strap.is_raised or light.is_reading, "it does not come up again by itself")
+
+
+func test_in_the_soft_mode_he_keeps_further_off() -> void:
+	assert_eq(ScareKit.stand_off(1.0), 1.0)
+	Settings.scares = Settings.Scares.SOFT
+	assert_gt(ScareKit.stand_off(1.0), 2.0)
+	Settings.scares = Settings.Scares.FULL

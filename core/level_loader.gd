@@ -98,6 +98,7 @@ func show_level(scene: PackedScene) -> void:
 	container.add_child(level)
 	container.move_child(level, 0)
 	PsxMaterial.apply_to(level)
+	LightWarmUp.show_once(container)
 	_forget_ahead()
 
 

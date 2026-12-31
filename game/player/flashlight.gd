@@ -591,6 +591,15 @@ func _shine(on: bool) -> void:
 
 
 ## The glass of the one in the hand glows with the beam.
+## The glass of a flashlight that burns.
+static func glowing(glass: MeshInstance3D) -> StandardMaterial3D:
+	var made: StandardMaterial3D = (glass.mesh.surface_get_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
+	# The artist's glass looks backwards, into the torch.
+	made.cull_mode = BaseMaterial3D.CULL_DISABLED
+	made.emission_enabled = true
+	return made
+
+
 func _light_the_lens(share: float) -> void:
 	var model: Node3D = _player.animator.light_model(kind()) if _player != null else null
 	if model == null:
@@ -600,10 +609,7 @@ func _light_the_lens(share: float) -> void:
 		_lens = null
 		for node: Node in model.find_children("*_lens", "MeshInstance3D", true, false):
 			var glass: MeshInstance3D = node as MeshInstance3D
-			_lens = (glass.mesh.surface_get_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
-			# The artist's glass looks backwards, into the torch.
-			_lens.cull_mode = BaseMaterial3D.CULL_DISABLED
-			_lens.emission_enabled = true
+			_lens = glowing(glass)
 			_lens.emission = light_color
 			if is_multiplayer_authority():
 				HeldLook.adopt(_lens)

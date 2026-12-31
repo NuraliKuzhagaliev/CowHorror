@@ -3,6 +3,8 @@ extends Node
 ## godot --path . --resolution 1280x720 res://tools/capture_scares_farm.tscn -- OUT_FOLDER MODE [args]
 ##   look NAME x y z tx ty tz ...      pictures from feet at x y z towards a point, the torch lit
 ##   fridge | turn | wardrobe | ...    one scare: a sheet of twelve frames round the hit, and the longest frame of it
+##   ... soft    in the soft mode;   fridge x phone | fridge x camera    with that before the eyes
+##   counts [refused]    he counts in his den: from the key, from the hole, and how he comes
 
 const MAIN: PackedScene = preload("res://core/main.tscn")
 const CELL: Vector2i = Vector2i(640, 360)
@@ -35,6 +37,7 @@ func _ready() -> void:
 	(_level.get(&"story") as Node).set_physics_process(false)
 	(_level.get_node(FarmSupplies.NODE_NAME) as FarmSupplies).items["TorchBarnTable"].take(_player)
 	await _frames(30)
+	Settings.scares = Settings.Scares.SOFT if _args.has("soft") else Settings.Scares.FULL
 	var mode: String = _args[1]
 	if mode == "look":
 		await _look()
@@ -168,9 +171,16 @@ func _fridge() -> void:
 	var furniture: Openables = _level.get(&"furniture") as Openables
 	var door: Openables.Part = furniture.parts_of("house_fridge")[0]
 	print("MAY ", _scares().may_fridge(), " free ", _scares().director.is_free(), " wait ", _level.story.scares_wait(), " hunted ", _scares().director._is_hunted(), " signs ", _scares().signs.count(), " playing ", _scares().director.is_playing(), " been ", ScareDirector.evening)
+	if _args.has("phone"):
+		_player.pocket_light._apply_kind(PocketLight.Kind.PHONE, true, true)
+		await _wait(1.0)
+		await _save("phone_before")
+	elif _args.has("camera"):
+		_player.camera_strap.is_raised = true
+		_player.camera_strap.lift = CamcorderPose.AT_EYE
 	_is_timing = true
 	furniture._on_used(_player, door)
-	if _args.size() > 2:
+	if _args.has("time"):
 		await _wait(3.0)
 		print("SLOWEST %.1f ms" % (_slowest * 1000.0))
 		return
@@ -419,6 +429,10 @@ func _match() -> void:
 	_stand(Vector3(27.2, -2.95, -57.0), Vector3(27.4, -2.2, -56.0))
 	await _wait(1.0)
 	await _save("at_the_key")
+	if _args.has("counts"):
+		_scares().set_physics_process(true)
+		await _counts()
+		return
 	if _args.has("free"):
 		# As when the fridge has had the chapter's one turn of the eyes.
 		ScareKit._seized[ChapterDirector.current.chapter if ChapterDirector.current != null else 0] = "x"
@@ -441,6 +455,26 @@ func _match() -> void:
 	await _strip("match", [0.1, 0.25, 0.4, 0.7, 1.1, 1.4, 1.47, 1.55, 1.7, 2.0, 2.5, 3.2] as Array[float], [4, 6, 7, 8, 10, 11])
 	await _wait(0.6)
 	print("NOTE state ", farmer.state, " gap ", farmer.global_position.distance_to(_player.global_position))
+
+
+func _counts() -> void:
+	var lurk: DenLurk = _scares().lurk
+	var farmer: FarmsteadFarmer = (_level.get(&"hunters") as FarmHunters).farmer
+	if _args.has("refused"):
+		_scares()._since_hit = 5.0
+	_scares()._strike(_player)
+	if _args.has("refused"):
+		await _strip("refused", [0.05, 0.2, 0.5, 0.9, 1.3, 1.6, 1.8, 2.0, 2.3, 2.6, 2.8, 3.1] as Array[float], [2, 5, 10])
+		return
+	await _until(func() -> bool: return lurk.is_counting(), 8.0)
+	await _strip("from_the_key", [0.3, 0.8, 0.95, 1.05, 1.2, 1.5, 1.9, 2.2, 2.35, 2.45, 2.6, 3.0] as Array[float], [3, 9])
+	(_player.get_node(^"%Stance") as Stance)._wants_crouch = true
+	_stand(Vector3(33.2, -2.95, -59.95), Vector3(28.0, -2.0, -57.0))
+	await _strip("from_the_hole", [0.4, 0.8, 1.2, 1.6, 2.0, 2.4, 2.8, 3.2, 3.6, 4.0, 4.4, 4.8] as Array[float], [2, 8])
+	_stand(Vector3(41.0, -2.95, -60.0), Vector3(30.0, -2.6, -60.0))
+	await _until(func() -> bool: return not lurk.is_counting(), 20.0)
+	print("NOTE he comes, state ", farmer.state)
+	await _strip("he_comes", [0.2, 0.6, 1.0, 1.4, 1.8, 2.2, 2.6, 3.0, 3.3, 3.6, 3.9, 4.2] as Array[float], [2, 5, 8])
 
 
 ## The starter: [starter SEAT?]: 0 the driver, 1 beside him, 4 in the bed.

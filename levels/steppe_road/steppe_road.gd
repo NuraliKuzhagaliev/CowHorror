@@ -54,9 +54,7 @@ func _ready() -> void:
 	GroundSpots.create(self)
 	AirDust.create(self).open_air = 0.3
 	DreadDirector.create(self, story)
-	var scares: ScareDirector = ScareDirector.create(self, story)
-	for card: ScareCard in [EmptyHush.new(), CornLane.new(), CornFriend.new()] as Array[ScareCard]:
-		scares.add(card)
+	ScareDirector.create(self, story).add(EmptyHush.new())
 	MapBounds.add_to(self, preload("res://levels/steppe_road/bounds.tres"))
 	Papers.create(self, self)
 

@@ -184,6 +184,8 @@ func _monitors() -> Dictionary:
 		"pipe": Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE)
 			+ Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION)
 			+ Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_CANVAS),
+		"canvas": Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_CANVAS),
+		"special": Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION),
 	}
 
 
@@ -198,10 +200,10 @@ func _process(delta: float) -> void:
 	_last_usec = now
 	var m: Dictionary = _monitors()
 	if not _mon.is_empty() and ms > SPIKE_MS and _skip_frames <= 0:
-		_spikes.append("t=%.2f [%s] %.1f ms  process=%.1f physics=%.1f nodes%+d resources%+d pipelines%+d" % [
+		_spikes.append("t=%.2f [%s] %.1f ms  process=%.1f physics=%.1f nodes%+d resources%+d pipelines%+d (canvas %d, specialised %d)" % [
 			(Time.get_ticks_msec() - _t0) / 1000.0, _tag, ms, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, int(m["nodes"] - _mon["nodes"]),
-			int(m["res"] - _mon["res"]), int(m["pipe"] - _mon["pipe"])])
+			int(m["res"] - _mon["res"]), int(m["pipe"] - _mon["pipe"]), int(m["canvas"] - _mon["canvas"]), int(m["special"] - _mon["special"])])
 	_mon = m
 	_watch_phase()
 	_keep_saves()

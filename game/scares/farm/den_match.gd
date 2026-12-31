@@ -2,13 +2,13 @@ class_name DenMatch
 extends ScareCard
 ## The key is in his den, and it is dark in there. Somebody takes it, and in the corner a match is struck: he has been sitting there all the time. A face
 ## painted like a clown's, lit from below; the mouth stays shut. He looks at them. Then the lantern, and he gets up, all three metres of him under
-## a low ceiling. The way out is free, and from then on it is the chase they know.
+## a low ceiling. The way out is free, and he does not go after them yet: he counts (`DenLurk`).
 
 const ID: String = "den_match"
-## Seconds: the flame, his face; he gets up; he runs.
+## Seconds: the flame, his face; he gets up; he begins to count.
 const FLAME_AT: float = 0.22
 const RISES_AT: float = 1.45
-const RUNS_AT: float = 3.4
+const COUNTS_AT: float = DenLurk.HOLDS_FLAME
 const EYES_FOR: float = 1.1
 const NEAR_BY: float = 9.0
 
@@ -16,7 +16,6 @@ var lurk: DenLurk
 
 var _burns: bool = false
 var _is_up: bool = false
-var _runs: bool = false
 
 
 func _init() -> void:
@@ -34,11 +33,10 @@ func is_ready(_run: ScareRun) -> bool:
 func begin(run: ScareRun) -> void:
 	_burns = false
 	_is_up = false
-	_runs = false
 	run.kit.hush(0.05, 6.0, 4.0)
 	FarmScareSounds.hit(run.kit, "match", lurk.seat() + Vector3.UP * 1.4, 0.0, 22.0)
 	if run.is_mine():
-		run.kit.hide_screen(RUNS_AT)
+		run.kit.hide_screen(COUNTS_AT)
 		run.kit.seize(ID, _face(), EYES_FOR)
 
 
@@ -62,11 +60,11 @@ func tick(run: ScareRun, _delta: float) -> bool:
 		_rise(run)
 	if _burns:
 		_light(run)
-	if not _runs and run.clock >= RUNS_AT:
-		_runs = true
-		_let_go(run, victim)
-		return true
-	return false
+	if run.clock < COUNTS_AT:
+		return false
+	if run.level.multiplayer.is_server():
+		lurk.count(run.victim_id)
+	return true
 
 
 ## Hard and from below: by the flame, then by his lantern.
@@ -90,18 +88,13 @@ func _rise(run: ScareRun) -> void:
 		StressDirector.current.add_stress(run.victim_id, 14.0)
 
 
-## The host: from here on he is the farmer again.
-func _let_go(run: ScareRun, victim: Player) -> void:
-	lurk.show_step(DenLurk.Step.OFF)
-	if run.level.is_inside_tree() and run.level.multiplayer.is_server():
-		lurk.stop()
-		if not victim.hiding.is_hidden() and victim.carrier == null:
-			lurk.farmer.go_for(victim)
-
-
+## Cut short (the victim has left, a checkpoint): the host says what becomes of him, and every peer hears it. With others about he counts all the same.
 func end(run: ScareRun) -> void:
 	run.kit.dark()
-	if lurk.is_on():
-		lurk.show_step(DenLurk.Step.OFF)
-	if run.level.is_inside_tree() and run.level.multiplayer.is_server():
+	if not run.level.is_inside_tree() or not run.level.multiplayer.is_server() or not lurk.is_on() or lurk.is_counting():
+		return
+	var others: Array[Player] = run.team().filter(func(player: Player) -> bool: return DenLurk.is_in_room(player.global_position))
+	if others.is_empty():
 		lurk.stop()
+	else:
+		lurk.count(others[0].get_multiplayer_authority())

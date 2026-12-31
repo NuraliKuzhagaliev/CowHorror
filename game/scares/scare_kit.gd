@@ -139,6 +139,11 @@ func face_distance(height: float) -> float:
 	return distance_for(height, SOFT_FACE_SHARE if is_soft() else FACE_SHARE, camera.fov if camera != null else 75.0)
 
 
+## A scare that keeps so far off (metres) by a rule of its own keeps further off in the soft mode: his face is smaller by as much as any other's.
+static func stand_off(metres: float) -> float:
+	return metres * (FACE_SHARE / SOFT_FACE_SHARE if is_soft() else 1.0)
+
+
 ## Where a face has to be to be looked in the eye: `distance` before the camera, `aside` and `up` of its middle.
 func before_the_eyes(distance: float, aside: float = 0.0, up: float = 0.0) -> Vector3:
 	var camera: Camera3D = eye()
@@ -227,11 +232,25 @@ func aftermath(seconds: float = 5.0, volume_db: float = -7.0) -> void:
 
 # ---- the picture ---------------------------------------------------------------------------------------------------
 
-## Nothing is written on the screen for so long: prompts, lines, the hotbar.
+## The hit: nothing is written on the screen for so long (prompts, lines, the hotbar), and nothing is held before the face.
 func hide_screen(seconds: float) -> void:
+	free_the_eyes()
 	_hidden_for = maxf(_hidden_for, seconds)
 	HudCurtain.lower(self)
 	_show_names(false)
+
+
+## Whatever the own player reads or looks through is down at once, without its usual way: the phone (it stays in the hand, lit), the camcorder, a thing that
+## is looked over, a page (the backpack shuts with the screen). For every scare: they all hide the screen when they hit.
+func free_the_eyes() -> void:
+	var player: Player = own()
+	if player == null or player.is_dead:
+		return
+	player.pocket_light.drop_from_eyes()
+	player.camera_strap.drop_from_eyes()
+	if player.inspect != null:
+		player.inspect.drop_from_eyes()
+	NotebookPanel.close_page()
 
 
 func show_screen() -> void:
@@ -378,7 +397,7 @@ func _run_hush(delta: float) -> void:
 		_silence.stop()
 
 
-## Through the player's own `turn_view`, so that a rider's limits hold as with the mouse.
+## Through the player's own `turn_view`, so that a rider's limits hold as with the mouse; from where the eyes are headed, not from the picture.
 func _turn_eyes(delta: float) -> void:
 	var player: Player = own()
 	if player == null or player.is_dead:
@@ -387,7 +406,7 @@ func _turn_eyes(delta: float) -> void:
 	_look_turn = maxf(_look_turn - delta, 0.0)
 	var view: Transform3D = player.view_transform()
 	var to: Vector3 = _look_at - view.origin
-	var yaw: float = wrapf(PathWalker.yaw_of(to) - PathWalker.yaw_of(-view.basis.z), -PI, PI)
+	var yaw: float = wrapf(PathWalker.yaw_of(to) - player.view_heading(), -PI, PI)
 	var pitch: float = atan2(to.y, Vector2(to.x, to.z).length())
 	player.turn_view(yaw * share, (pitch - player.get_pitch()) * share)
 

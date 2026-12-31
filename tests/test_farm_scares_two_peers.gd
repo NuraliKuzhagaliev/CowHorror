@@ -125,6 +125,12 @@ func test_the_guest_takes_the_key_and_both_see_the_match() -> void:
 	assert_eq(_scares(1).lurk.step, DenLurk.Step.MATCH)
 	await wait_until(func() -> bool: return _scares(1).lurk.step == DenLurk.Step.UP, 3.0)
 	assert_eq(_scares(1).lurk.step, DenLurk.Step.UP)
+	await wait_until(func() -> bool: return _scares(1).lurk.step == DenLurk.Step.COUNTS, 4.0)
+	assert_eq(_scares(1).lurk.step, DenLurk.Step.COUNTS, "the guest sees him count too")
+	await wait_until(func() -> bool: return _scares(1).lurk._knocked == 2, 4.0)
+	assert_eq(_scares(1).lurk._knocked, 2)
+	assert_almost_eq(_scares(1).lurk._burns_for, _scares(0).lurk._burns_for, 0.25, "knock for knock")
+	_scares(0).lurk._burns_for = DenLurk.count_seconds()
 	await wait_until(func() -> bool: return not _scares(1).lurk.is_on() and not _scares(0).lurk.is_on(), 5.0)
 	for side: int in 2:
 		assert_false(_scares(side).lurk.is_on(), "side %d" % side)
@@ -140,6 +146,20 @@ func test_who_comes_later_finds_him_on_his_chair() -> void:
 	await wait_until(func() -> bool: return _scares(1).lurk.is_on(), 3.0)
 	assert_eq(_scares(1).lurk.step, DenLurk.Step.SITS)
 	assert_false(_scares(1).lurk._lamp.visible)
+
+
+func test_who_comes_while_he_counts_sees_him_in_the_middle_of_it() -> void:
+	var port: int = 20000 + randi() % 9000
+	_open(port)
+	await _he_sits()
+	_scares(0).set_physics_process(false)
+	_scares(0).lurk.count(0)
+	_scares(0).lurk._burns_for = DenLurk.knock_at(3) + 0.1
+	await _join(port)
+	await wait_until(func() -> bool: return _scares(1).lurk.is_counting(), 3.0)
+	assert_eq(_scares(1).lurk.step, DenLurk.Step.COUNTS)
+	assert_gte(_scares(1).lurk._knocked, 4, "he does not begin anew for them")
+	assert_almost_eq(_scares(1).lurk._burns_for, _scares(0).lurk._burns_for, 0.35)
 
 
 func test_who_comes_later_sees_a_coat_that_breathes() -> void:
@@ -171,7 +191,7 @@ func test_a_guest_who_leaves_in_the_middle_leaves_no_scare_behind() -> void:
 	assert_true(_scares(0).director.is_playing())
 	_guest_goes()
 	body.free()
-	await wait_until(func() -> bool: return not _scares(0).director.is_playing(), 3.0)
+	await wait_until(func() -> bool: return not _scares(0).director.is_playing() and not _scares(0).lurk.is_on(), 3.0)
 	assert_false(_scares(0).director.is_playing())
 	assert_false(_scares(0).lurk.is_on())
 

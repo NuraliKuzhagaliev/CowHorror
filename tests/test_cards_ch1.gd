@@ -120,65 +120,23 @@ func test_a_dog_that_is_fed_meanwhile_is_left_alone() -> void:
 	assert_true(dog._walker.visible, "it eats, and is not put back to sleep")
 
 
-func _in_the_corn(act: FieldHunt.Act) -> SteppeStory:
+## The corn is hers: nothing of the deck comes there, not in the lull either (a few seconds, most often in the calm after the locusts).
+func test_the_deck_leaves_the_corn_alone() -> void:
 	var story: SteppeStory = _open(STEPPE) as SteppeStory
 	await wait_physics_frames(4)
 	story.phase = SteppeStory.Phase.FIELD
 	story.field.begin_in_the_lull()
-	story.field.hunt.act = act
-	story.field.hunt.is_away = act == FieldHunt.Act.LULL
-	await _stand(story.field.ground(Vector2(185.0, 0.0)), story.field.ground(Vector2(200.0, 0.0)))
-	return story
-
-
-func test_the_corn_is_only_used_while_she_is_out_of_the_world() -> void:
-	var story: SteppeStory = await _in_the_corn(FieldHunt.Act.LISTEN)
-	for id: String in [CornLane.ID, CornFriend.ID]:
-		assert_false(_ready_now(id), "she is there: every stalk that moves is hers")
-	assert_true(story.scares_wait())
-	story.field.hunt.act = FieldHunt.Act.LULL
 	story.field.hunt.is_away = true
-	assert_false(story.scares_wait())
-	for id: String in [CornLane.ID, CornFriend.ID]:
-		assert_true(_ready_now(id))
-	await _stand(story.field.ground(Vector2(300.0, 0.0)), Vector3.ZERO)
-	assert_false(_ready_now(CornLane.ID), "no corn there")
-
-
-func test_the_lane_stops_a_metre_away() -> void:
-	await _in_the_corn(FieldHunt.Act.LULL)
-	_director.start(CornLane.ID, 1)
-	var card: CornLane = _director._card as CornLane
-	_run(CornLane.COMES_FOR)
-	var tip: Vector2 = Vector2(card._way[0].x, card._way[0].y)
-	assert_between(tip.distance_to(Vector2(_own.global_position.x, _own.global_position.z)), 0.9, 1.2 + CornLane.STEP)
-	assert_lte(card._way.size(), WindSway.WAKES)
-	_run(20.0)
-	assert_null(_director._card)
-	assert_true(card._way.is_empty())
-
-
-func test_the_one_in_the_stalks_goes_when_it_is_found() -> void:
-	await _in_the_corn(FieldHunt.Act.LULL)
-	_director.start(CornFriend.ID, 1)
-	assert_eq(CornFriend.clothes_of(_director._run), ArmanNpc.MODEL, "alone: his jacket")
-	_run(2.0)
-	var body: Node3D = _level.get_node(^"InTheStalks") as Node3D
-	assert_eq(body.find_children("*", "Label3D", true, false).size(), 0, "no name")
-	assert_eq(body.find_children("*", "CollisionShape3D", true, false).size(), 0, "nothing in the way")
-	_own.global_position = body.global_position + Vector3(4.0, 0.0, 0.0)
-	_run(CornFriend.GOES_FOR + 0.2)
-	assert_null(_director._card)
-	await wait_process_frames(2)
-	assert_false(is_instance_valid(body))
+	assert_true(story.scares_wait())
+	assert_eq(_director._cards.keys(), [EmptyHush.ID])
 
 
 ## All of them are quiet, and none is a hit.
 func test_none_of_them_is_loud() -> void:
-	for card: ScareCard in [FridgeNumber.new(), DogGrowl.new(), CornLane.new(), CornFriend.new()] as Array[ScareCard]:
+	for card: ScareCard in [FridgeNumber.new(), DogGrowl.new()] as Array[ScareCard]:
 		assert_false(ScareRhythm.is_hit(card.kind), card.id)
 		assert_false(card.has_hush)
-	for sound: String in ["dog_growl", "corn_lane"]:
+	for sound: String in ["dog_growl"]:
 		for layer: Array in ScareSounds.TABLE[sound]:
 			assert_lt(float(layer[1]), 0.0)
 
@@ -208,16 +166,3 @@ func test_a_guest_sees_the_same_and_one_who_comes_later_the_number() -> void:
 	await peers.join_late(build)
 	await wait_seconds(0.4)
 	assert_not_null(peers.late.get_node_or_null(^"Level/FridgeNumber"), "the scare is over, the number is there")
-
-
-func test_a_light_finds_only_what_it_falls_on() -> void:
-	await _in_the_corn(FieldHunt.Act.LULL)
-	var eyes: Transform3D = _own.view_transform()
-	var ahead: Vector3 = eyes.origin - eyes.basis.z * 10.0
-	var team: Array[Player] = [_own]
-	_own.flashlight.is_on = false
-	assert_false(ScareCard.is_lit_by(team, ahead), "no light at all")
-	_own.flashlight.is_on = true
-	assert_true(ScareCard.is_lit_by(team, ahead))
-	assert_false(ScareCard.is_lit_by(team, eyes.origin + eyes.basis.x * 10.0), "beside the beam")
-	assert_false(ScareCard.is_lit_by(team, eyes.origin - eyes.basis.z * 40.0), "too far")

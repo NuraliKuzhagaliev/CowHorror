@@ -64,7 +64,7 @@ func _let_go(run: ScareRun) -> void:
 	if not run.level.is_inside_tree() or not run.level.multiplayer.is_server():
 		return
 	hook.step_down()
-	if victim != null and victim.carrier == null and not victim.hiding.is_hidden():
+	if hook.farmer.is_inside_tree() and victim != null and victim.carrier == null and not victim.hiding.is_hidden():
 		hook.farmer.go_for(victim)
 
 
