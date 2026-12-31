@@ -690,3 +690,17 @@ sfx/scares/tarp_move.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),http
 sfx/scares/till_print.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
 sfx/scares/toy_cow_roll.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
 sfx/scares/dog_growl.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,"two growls cut out of one take, a tenth lower, with ffmpeg"
+sfx/ai/laugh_male_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,cut and levelled by tools/make_town_sounds.py
+sfx/ai/laugh_male_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,cut and levelled by tools/make_town_sounds.py
+sfx/ai/laugh_female_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,cut and levelled by tools/make_town_sounds.py
+sfx/ai/laugh_female_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,cut and levelled by tools/make_town_sounds.py
+sfx/ai/car_horn_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,cut and levelled by tools/make_town_sounds.py
+sfx/ai/car_horn_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,cut and levelled by tools/make_town_sounds.py
+sfx/ai/yard_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,cut and levelled by tools/make_town_sounds.py
+sfx/ai/yard_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,cut and levelled by tools/make_town_sounds.py
+sfx/ai/yard_3.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,cut and levelled by tools/make_town_sounds.py
+sfx/ai/yard_4.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,cut and levelled by tools/make_town_sounds.py
+sfx/ai/yard_5.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,cut and levelled by tools/make_town_sounds.py
+sfx/ai/rod_reel_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,cut and levelled by tools/make_town_sounds.py
+sfx/ai/car_road_loop.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,cut and levelled by tools/make_town_sounds.py
+sfx/ai/tv_window_loop.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,cut and levelled by tools/make_town_sounds.py

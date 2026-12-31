@@ -25,6 +25,8 @@ const SETS: Dictionary[String, int] = {
 	"fence_burst": 1, "fence_groan": 1, "swarm_rise": 1, "swarm_tail": 1, "locust_pass": 4, "locust_hit": 7, "locust_crunch": 6, "board_fall": 1,
 	# What the light tells (tools/make_light_sounds.py): he walks overhead, a bulb swings, a moth knocks on the glass.
 	"board_groan": 3, "dust_sift": 3, "bulb_wire": 3, "moth_tick": 4,
+	# The town that answers (tools/make_town_sounds.py).
+	"laugh_male": 2, "laugh_female": 2, "car_horn": 2, "yard": 5, "rod_reel": 1,
 }
 ## Loops (one file each, played with loop on).
 const LOOPS: Array[String] = [
@@ -32,6 +34,7 @@ const LOOPS: Array[String] = [
 	"amb_insects_night", "swarm_roar", "cricket_1", "cricket_2", "cricket_3",
 	"breath_male_heavy", "breath_male_exhausted", "breath_female_heavy", "breath_female_exhausted",
 	"tyre_leak", "amb_dead_air",
+	"car_road_loop", "tv_window_loop",
 ]
 
 static var _last: Dictionary[String, int] = {}
