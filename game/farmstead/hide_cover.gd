@@ -38,6 +38,9 @@ const BETWEEN_BALES: float = 0.12
 ## A bale of the hangar.
 const BALE_SIZE: Vector3 = Vector3(0.62, 0.41, 0.46)
 const SEEN_FROM: float = 45.0
+## The clothes in a wardrobe: cloth, how far to the right, how long; the rail they hang from.
+const OLD_COATS: Array[Array] = [[WOOL, 0.44, 0.5], [SACKING, 0.55, 0.46], [WOOL, 0.66, 0.6], [CLOTHES, 0.76, 0.7]]
+const COATS_FROM: float = 1.84
 ## The hand finds the place on its cover too, this far out of it.
 const REACH: float = 0.03
 
@@ -66,6 +69,35 @@ static func dress(spot: HideSpot, mark: String, farm: Node3D) -> HideCover:
 		farm.add_child(cover._body)
 		StepSurface.mark(cover._body, &"wood")
 	return cover
+
+
+## Old winter clothes on the rail of a wardrobe, to the right of whoever stands in it, and a full sack or two under them.
+## Nobody is any less seen for it.
+static func hang_clothes(spot: HideSpot) -> HideCover:
+	var clothes: HideCover = HideCover.new()
+	clothes.name = "OldClothes"
+	clothes._dice.seed = String(spot.name).hash()
+	for coat: Array in OLD_COATS:
+		var at: float = float(coat[1])
+		clothes._hang(str(coat[0]), Vector3(at, COATS_FROM, -0.2), Vector3(at + 0.03, COATS_FROM, 0.26), float(coat[2]))
+	clothes._sack(Vector3(0.6, 0.0, 0.06), 90.0)
+	clothes._sack(Vector3(0.61, 0.2, 0.04), 84.0)
+	clothes._finish()
+	# Nobody walks there.
+	clothes._body.free()
+	clothes._body = null
+	spot.add_child(clothes)
+	return clothes
+
+
+## An old blanket on a cord between two points, `drop` long; nothing that stops anybody.
+static func hang_cloth(from: Vector3, to: Vector3, drop: float) -> HideCover:
+	var cloth: HideCover = HideCover.new()
+	cloth.name = "Blanket"
+	cloth._dice.seed = 1406
+	cloth._hang(WOOL, from, to, drop)
+	cloth._finish()
+	return cloth
 
 
 func _build(mark: String) -> void:

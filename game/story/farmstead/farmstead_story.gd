@@ -175,6 +175,12 @@ func dread_quiet() -> bool:
 	return _field.is_on or phase == Phase.MEETING or phase == Phase.CAPTURE or phase >= Phase.ESCAPE
 
 
+## What ScareDirector asks: while something is said, on the way in, while he comes home or takes them all, near Arman, and
+## from the running engine on nothing of the deck disturbs.
+func scares_wait() -> bool:
+	return _field.is_on or phase in [Phase.ARRIVE, Phase.MEETING, Phase.CAPTURE, Phase.BASEMENT] or phase >= Phase.ESCAPE or not _talk.is_over()
+
+
 func dread_corn() -> bool:
 	return false
 

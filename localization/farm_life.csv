@@ -84,3 +84,8 @@ FST_BY_SILO,"outside, near the silo","во дворе, недалеко от с�
 FST_BY_COMBINE,"outside, near the old combine","во дворе, недалеко от старого комбайна"
 FST_BY_GATE,"outside, near the main gate","во дворе, недалеко от главных ворот"
 FST_BY_FENCE_HOLE,"outside, near the hole in the fence","во дворе, недалеко от дыры в заборе"
+FST_FOOD_1,MILK GONE AGAIN,МОЛОКА ОПЯТЬ НЕТ
+FST_FOOD_2,MEAT NOT TOUCHED,МЯСО НЕ ТРОНУТО
+FST_FOOD_3,SO IT IS NOT HER,ЗНАЧИТ НЕ ОНА
+FST_FOOD_4,0406?,0406?
+FST_FOOD_NOTE,"""Milk gone again. Meat not touched. So it is not her. 0406?""","«Молока опять нет. Мясо не тронуто. Значит, не она. 0406?»"

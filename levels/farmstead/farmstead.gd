@@ -145,6 +145,8 @@ var fence: FarmFence
 var parts: Dictionary[String, WorldItem] = {}
 ## What of it somebody has lost, and how it is found again.
 var lost: LostThings
+## Whoever lives in the house, and what else waits for them here.
+var scares: FarmsteadScares
 
 
 func _ready() -> void:
@@ -219,8 +221,7 @@ func _ready() -> void:
 	GroundSpots.create(self)
 	AirDust.create(self)
 	DreadDirector.create(self, story)
-	# It has no card yet: it counts the catches and the hunts of the evening.
-	ScareDirector.create(self, story)
+	scares = FarmsteadScares.create(self, farm, ScareDirector.create(self, story), story, hunters, furniture)
 	add_child(RoomReverb.new())
 	MapBounds.add_to(self, preload("res://levels/farmstead/bounds.tres"))
 	papers = Papers.create(self, farm)
@@ -364,7 +365,10 @@ func _build_hides() -> void:
 		var spot: HideSpot = _hide(mark, SteppeKit.marker(farm, mark), HIDES[mark], UNDER_TABLE if mark == LOW_HIDE else HIDE_HEIGHT)
 		if WARDROBES.has(mark):
 			furniture.shelter(spot, WARDROBES[mark])
-	furniture.shelter(_hide("hide_landing_wardrobe", LANDING_WARDROBE, Vector2(270.0, 0.5)), "house_landing_wardrobe")
+			HideCover.hang_clothes(spot)
+	var landing: HideSpot = _hide("hide_landing_wardrobe", LANDING_WARDROBE, Vector2(270.0, 0.5))
+	furniture.shelter(landing, "house_landing_wardrobe")
+	HideCover.hang_clothes(landing)
 	WoodScratch.in_wardrobe(furniture, WARDROBES["hide_bedroom_wardrobe"], "HIM_SCRATCH_WARDROBE", SCRATCH_HIGH)
 
 

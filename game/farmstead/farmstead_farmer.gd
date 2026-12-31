@@ -202,6 +202,8 @@ var wary: FarmerWary = FarmerWary.new()
 var wary_level: int = FarmerWary.CALM
 var wary_peer: int = 0
 var nerves: FarmerNerves
+## A scare may have him for a while.
+var stand: FarmerStand = FarmerStand.new()
 ## What his body does besides walking.
 var pose: FarmerPose = FarmerPose.new()
 ## Host: his day. What all of them see of it is `work`.
@@ -472,7 +474,9 @@ func _pose_body(delta: float) -> void:
 		rig().rest_body()
 		return
 	pose.begin()
-	if visit_show.is_on():
+	if is_lurking():
+		stand.wish(pose)
+	elif visit_show.is_on():
 		visit_show.wish(pose)
 	elif work.is_on():
 		work.wish(pose)
@@ -698,7 +702,7 @@ func sees_player(offset: Vector3, is_lit: bool, is_running: bool) -> bool:
 func _on_noise(at: Vector3, radius: float, kind: int, source_peer: int) -> void:
 	if carry != null and carry.startle(at, radius, kind):
 		return
-	if has_eyes_for_one:
+	if has_eyes_for_one or is_lurking():
 		return
 	if day.is_on:
 		var loud: float = radius
@@ -777,6 +781,8 @@ func _is_lit(player: Player) -> bool:
 
 ## Whoever does not stir in the dark he never quite makes out, and whom he has let be he does not look at again.
 func _update_sight(candidates: Array[Dictionary], delta: float) -> void:
+	if is_lurking():
+		return
 	var shows: Dictionary[int, bool] = {}
 	for one: Dictionary in candidates:
 		var peer: int = int(one["id"])
@@ -1172,6 +1178,19 @@ func is_busy() -> bool:
 	return is_crawling() or is_checking() or (visit != null and visit.is_listening()) or (carry != null and carry.phase in [FarmCarry.Phase.RUN, FarmCarry.Phase.PUT, FarmCarry.Phase.SHUT])
 
 
+## Every peer: a scare has him; he sees and hears nobody.
+func is_lurking() -> bool:
+	return stand.is_on()
+
+
+## Host: this one, now; he has let them come near enough.
+func go_for(player: Player) -> void:
+	drop_errand()
+	selector.current = player.get_multiplayer_authority()
+	_last_known = player.global_position
+	_enter(State.CHASE, 0.0)
+
+
 func _run_errand(delta: float) -> void:
 	velocity.x = 0.0
 	velocity.z = 0.0
@@ -1203,6 +1222,12 @@ func _hunt_quarry(delta: float) -> void:
 
 
 func _think(candidates: Array[Dictionary], delta: float) -> void:
+	if is_lurking():
+		var off: Vector3 = (stand.seat - global_position) * Vector3(1.0, 0.0, 1.0)
+		velocity.x = off.x * SETTLES
+		velocity.z = off.z * SETTLES
+		_face(stand.faces, delta, TURN_WALKING)
+		return
 	if is_instance_valid(quarry) and state not in [State.HOLD, State.STUNNED, State.FLEE]:
 		_hunt_quarry(delta)
 		return
