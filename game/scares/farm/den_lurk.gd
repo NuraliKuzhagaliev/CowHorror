@@ -61,7 +61,7 @@ const WATCHES_WITHIN: float = 14.0
 ## Refused a scare he only lights a match, without a blow, and holds it so long before he gets up and counts.
 const HOLDS_FLAME: float = 1.7
 const QUIET_MATCH_DB: float = -4.0
-const DUST: Color = Color(0.5, 0.44, 0.36)
+const DUST: Color = Color(0.25, 0.2, 0.15)
 ## Come for them he keeps his lantern lit for so long at least, and as long as he hunts.
 const LIGHT_AT_LEAST: float = 2.0
 ## He knows which hole they went into, and follows them through it for so long.
@@ -454,7 +454,7 @@ func _knock(is_last: bool) -> void:
 	if ScareKit.of(get_parent()).own() != null:
 		ScareKit.of(get_parent()).hush(0.6, KNOCK_EVERY + ONE_MORE_AFTER, 5.0)
 	farmer.throat.knock(at, is_last)
-	Vfx.burst(self, at + Vector3.DOWN * 0.04, DUST, 9, 0.5, 0.03, 3.0, 1.1)
+	Vfx.burst(self, at + Vector3.DOWN * 0.04, DUST, 12, 0.5, 0.014, 3.0, 1.1)
 
 
 ## In the soft mode this machine sees him no nearer than any other face of a scare: still by his chair, and only while he counts he is where he stands.
