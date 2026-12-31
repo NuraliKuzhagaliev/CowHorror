@@ -38,6 +38,9 @@ const PAY_NAG_EVERY: float = 18.0
 const PAY_LIMIT: float = 120.0
 ## ... and this long when nobody is left in the shop.
 const OUTSIDE_LIMIT: float = 6.0
+## While they lay their things down he does not ask for the money, and grumbles no oftener than this (seconds).
+const PAY_NAG_AFTER: float = 9.0
+const GRUMBLE_EVERY: float = 6.0
 ## A line is left on the screen this long before the next one takes its place.
 const READ_SECONDS: float = 2.2
 ## He stands this far to the left of his parked bike at the start.
@@ -267,6 +270,13 @@ var lamps: RideLamps:
 		lamps.came_on_for_a_player.connect(_on_lamps_for_them)
 var _is_traitor_said: bool = false
 var _is_grass_said: bool = false
+var _grumbled: PackedInt32Array = []
+var _grumbles_at: float = 0.0
+## What they hold out to him; none in a test that has the story alone.
+var goods_talk: ShownGoods:
+	set(value):
+		goods_talk = value
+		goods_talk.may_show = func() -> bool: return phase < Phase.CAUGHT or phase >= Phase.PAYING
 ## Those on the window of the shop; none in a test that has the story alone.
 var locusts: WindowLocusts
 ## The bridge that falls; none in a test that has the story alone.
@@ -441,6 +451,7 @@ func open_shop(goods: AzsShop, entrance: Door) -> void:
 	scare.revealed.connect(_on_cashier_revealed)
 	scare.at_counter.connect(_on_cashier_at_counter)
 	shop.paid.connect(func(_player: Player) -> void: _on_paid())
+	shop.put_down.connect(func(_player: Player, good: int) -> void: _on_put_down(good))
 
 
 func _on_peer(peer_id: int) -> void:
@@ -1335,6 +1346,16 @@ func _paying(team: Array[Player], delta: float) -> void:
 	elif phase_time >= _nag_at:
 		_nag_at = phase_time + PAY_NAG_EVERY
 		cashier.say("CS_PAY")
+
+
+## He grumbles over what they lay before him: one word for each good, not too fast, and never the same twice.
+func _on_put_down(good: int) -> void:
+	_nag_at = maxf(_nag_at, phase_time + PAY_NAG_AFTER)
+	if phase != Phase.PAYING or _grumbled.has(good) or phase_time < _grumbles_at or not talk.is_over():
+		return
+	_grumbled.append(good)
+	_grumbles_at = phase_time + GRUMBLE_EVERY
+	cashier.say("SHOP_GRUMBLE_%d" % good)
 
 
 func _on_paid() -> void:

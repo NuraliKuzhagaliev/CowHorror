@@ -1,18 +1,18 @@
 class_name CounterShow
 extends Node3D
-## What is seen of a sale (AzsShop keeps the book): when somebody stands at the till with unpaid things, the team's goods
-## are laid out on the counter one by one; paid, the cashier draws them over with a beep each, a note goes to him, the
-## drawer springs open and shuts, and they are packed again. Every peer works it out from the book and from who stands
-## there, so nothing of it is sent, and nobody is held up by it. In the model's own coordinates (as AzsShop).
+## What is seen of a sale (AzsShop keeps the book): what a player lays down goes from their hand onto the counter; paid, the
+## cashier draws it all over with a beep each, a note goes to him, the drawer springs open and shuts, and it is packed
+## again. Every peer works it out from the book, and nobody is held up by it. In the model's own coordinates (as AzsShop).
 
 ## The first thing's place on the counter; the rest follow along it, away from the bell, in rows.
 const FIRST: Vector3 = Vector3(1581.60, 10.18, -100.72)
 const STEP: float = 0.155
 const ROW: int = 6
 const ROW_STEP: float = 0.15
-const LAY_EVERY: float = 0.13
-const LAY_SECONDS: float = 0.16
-const DROP: float = 0.14
+## From the hand onto the counter: so long, so high over the straight line, from there on whoever lays it down (metres).
+const LAY_SECONDS: float = 0.24
+const ARC: float = 0.12
+const HAND: Vector3 = Vector3(0.18, 1.15, -0.35)
 ## Drawn over to him: how far, and how long each takes at most; all of them no longer than MOST_SECONDS.
 const OVER: float = 0.17
 const BEEP_EVERY: float = 0.3
@@ -29,7 +29,6 @@ var shop: AzsShop
 
 var _laid: Array[Node3D] = []
 var _goods: PackedInt32Array = PackedInt32Array()
-var _lay_in: float = 0.0
 var _is_ringing: bool = false
 
 static var _beep: AudioStreamWAV
@@ -43,9 +42,14 @@ static func create(for_shop: AzsShop) -> CounterShow:
 	return show
 
 
-## Every peer, when the whole bill has just been paid: `counts` is what was on it (ShopGoods.ALL order).
+## Every peer, when the whole bill has just been paid: `counts` is what was on it (ShopGoods.ALL order). What nobody had
+## laid down (it was eaten, or somebody pays for all) comes to the rest at once.
 func ring_up(counts: PackedInt32Array) -> void:
-	_lay_out(_list(counts), true)
+	var goods: PackedInt32Array = _goods.duplicate()
+	for slot: int in counts.size():
+		for _one: int in counts[slot] - _goods.count(ShopGoods.ALL[slot]):
+			goods.append(ShopGoods.ALL[slot])
+	_lay_out(goods)
 	if _laid.is_empty() or _is_ringing:
 		return
 	_is_ringing = true
@@ -74,67 +78,58 @@ static func seconds_for(things: int) -> float:
 	return minf(BEEP_EVERY * things, MOST_SECONDS) + NOTE_SECONDS + DRAWER_SECONDS * 2.0 + DRAWER_OPEN
 
 
-func _process(delta: float) -> void:
-	var customers: Array[Player] = _at_the_counter()
-	for player: Player in customers:
+func _process(_delta: float) -> void:
+	for code: int in shop.laid:
 		# What lies on the counter is not in the hand as well.
-		var held: WorldItem = player.inventory.held_item()
-		if held != null and _goods.has(ShopGoods.good_of(held.data)):
-			player.animator.lay_by()
+		var item: WorldItem = shop.item_of(code)
+		var owner_of: Player = _holder(item)
+		if owner_of != null and owner_of.inventory.held_item() == item:
+			owner_of.animator.lay_by()
 	if _is_ringing:
 		return
-	if customers.is_empty() or not shop.is_till_open or shop.ledger.bill() <= 0:
-		if not _laid.is_empty():
-			_clear()
-			_hear("body_cloth", -12.0)
-		return
-	var wanted: PackedInt32Array = _list(shop.ledger.unpaid())
+	var wanted: PackedInt32Array = []
+	for code: int in shop.laid:
+		wanted.append(ShopGoods.ALL[code / AzsShop.CODES])
 	if wanted == _goods:
 		return
-	_lay_in -= delta
-	if _lay_in > 0.0:
+	if wanted.is_empty():
+		_clear()
+		_hear("body_cloth", -12.0)
 		return
-	_lay_in = LAY_EVERY
-	# One more, or, when something was given back, the whole lot anew.
-	if wanted.size() > _goods.size() and wanted.slice(0, _goods.size()) == _goods:
-		_lay_out(wanted.slice(0, _goods.size() + 1), false)
-	else:
-		_lay_out(wanted, true)
+	_lay_out(wanted, _holder(shop.item_of(shop.laid[shop.laid.size() - 1])))
 
 
-func _at_the_counter() -> Array[Player]:
-	return Graybox.players(get_tree()).filter(func(player: Player) -> bool:
-		return not player.is_dead and player.vehicle == null and shop.is_at_counter(player.global_position))
+func _holder(item: WorldItem) -> Player:
+	if item == null or item.state != WorldItem.State.HELD:
+		return null
+	for player: Player in Graybox.players(get_tree()):
+		if player.multiplayer == multiplayer and player.get_multiplayer_authority() == item.holder_id:
+			return player
+	return null
 
 
-## A good for each thing on the bill, in the order of the menu.
-static func _list(counts: PackedInt32Array) -> PackedInt32Array:
-	var goods: PackedInt32Array = PackedInt32Array()
-	for slot: int in counts.size():
-		for _one: int in counts[slot]:
-			goods.append(ShopGoods.ALL[slot])
-	return goods
-
-
-func _lay_out(goods: PackedInt32Array, at_once: bool) -> void:
-	var is_more: bool = goods.size() > _goods.size() and goods.slice(0, _goods.size()) == _goods
-	if not is_more:
-		if goods == _goods:
-			return
+## `from`: whose hand the last one comes out of; null: they simply lie there.
+func _lay_out(goods: PackedInt32Array, from: Player = null) -> void:
+	if goods == _goods:
+		return
+	if not (goods.size() > _goods.size() and goods.slice(0, _goods.size()) == _goods):
 		_clear()
 	for index: int in range(_laid.size(), goods.size()):
 		var data: ItemData = ShopGoods.data(goods[index])
 		var piece: Node3D = PsxMaterial.spawn(data.model)
 		piece.name = "Laid%d" % index
 		add_child(piece)
-		var place: Vector3 = _place(index) + Vector3.UP * data.size.y / 2.0
-		piece.transform = Transform3D(Basis(Vector3.UP, YardProps.SHOP_YAW - PI / 2.0), place)
+		var lies: Transform3D = Transform3D(Basis(Vector3.UP, YardProps.SHOP_YAW - PI / 2.0), _place(index) + Vector3.UP * data.size.y / 2.0)
+		piece.transform = lies
 		_laid.append(piece)
-		if at_once:
+		if from == null or index < goods.size() - 1:
 			continue
-		piece.position.y += DROP
+		var hand: Transform3D = Transform3D(lies.basis.rotated(Vector3.RIGHT, 0.5), to_local(from.to_global(HAND)))
+		piece.transform = hand
 		var tween: Tween = piece.create_tween()
-		tween.tween_property(piece, "position:y", place.y, LAY_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.tween_method(func(share: float) -> void:
+			piece.transform = hand.interpolate_with(lies, share)
+			piece.position.y += sin(share * PI) * ARC, 0.0, 1.0, LAY_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		tween.tween_callback(_hear.bind("goods_down", -6.0))
 	_goods = goods
 

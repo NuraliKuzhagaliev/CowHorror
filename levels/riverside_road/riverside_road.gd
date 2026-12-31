@@ -130,6 +130,7 @@ func _ready() -> void:
 	dog = StrayDog.create(far, StrayDog.find_sleeper(far))
 	StationThings.create(far)
 	story.locusts = WindowLocusts.create(far)
+	story.goods_talk = ShownGoods.add_to(story.friend, story.talk)
 	couple = BenchCouple.create(self, near, story.narrator)
 	story.couple = couple
 	story.lamps = RideLamps.create(self, near, story.friend)

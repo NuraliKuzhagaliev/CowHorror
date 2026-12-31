@@ -244,8 +244,36 @@ func test_5_the_bill_is_paid_and_the_way_is_free() -> void:
 	_shop.request_pay()
 	assert_eq(_shop.ledger.bill(), 200, "not from the other end of the hall")
 	var spot: Vector3 = AzsShop.COUNTER_SPOT
+	_shop.request_lay()
+	assert_eq(_shop.laid.size(), 0, "nor is anything laid down from there")
 	_stand(spot.x, spot.z)
-	assert_true(await _until(func() -> bool: return is_instance_valid(_shop.menu), 1.0), "the till's menu opens")
+	var top: Interactable = _shop.get_node(^"CounterTop/Interactable") as Interactable
+	var eyes: Vector3 = _model(spot.x, spot.z) + Vector3.UP * 1.6
+	var way: Vector3 = _shop.to_global(CounterShow.FIRST) - eyes
+	_player.rotation.y = atan2(-way.x, -way.z)
+	_player.set_pitch(atan2(way.y, Vector2(way.x, way.z).length()))
+	await wait_physics_frames(4)
+	assert_eq((_player.get_node(^"%Interactor") as Interactor).focus, top, "the counter is under their eyes")
+	assert_eq(top.prompt_key, AzsShop.PROMPT_LAY)
+	top.interact(_player)
+	assert_eq(_shop.laid.size(), 1, "one thing for each press")
+	top.interact(_player)
+	assert_eq(_shop.laid.size(), 1, "not two at once")
+	await wait_seconds(AzsShop.LAY_EVERY + 0.05)
+	assert_false(is_instance_valid(_shop.menu), "no menu while something is missing")
+	top.interact(_player)
+	assert_eq(_shop.laid.size(), 2)
+	assert_true(_story.narrator.heard.any(func(key: String) -> bool: return key.begins_with("SHOP_GRUMBLE_")), "he has a word for it")
+	assert_true(await _until(func() -> bool: return is_instance_valid(_shop.menu), 1.0), "the till's menu opens when all of it lies there")
+	_shop.menu.free()
+	_stand(1577.0, -103.0)
+	assert_true(await _until(func() -> bool: return _shop.laid.is_empty(), 1.0), "whoever goes away takes their things along")
+	_stand(spot.x, spot.z)
+	await wait_physics_frames(3)
+	for time: int in 2:
+		top.interact(_player)
+		await wait_seconds(AzsShop.LAY_EVERY + 0.05)
+	assert_true(await _until(func() -> bool: return is_instance_valid(_shop.menu), 1.0), "and may come again")
 	var on_the_bill: int = 0
 	for count: int in _shop.ledger.unpaid():
 		on_the_bill += count

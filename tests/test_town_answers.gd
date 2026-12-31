@@ -256,3 +256,53 @@ func test_when_the_lamp_dies_they_are_gone() -> void:
 	assert_eq(locusts.sitting, 0.0)
 	locusts._lamp.visible = true
 	far.visible = false
+
+
+# ---- a thing held out to Arman --------------------------------------------------------------------------------------
+
+func test_he_says_once_what_a_thing_is_good_for() -> void:
+	var goods: ShownGoods = _story.goods_talk
+	var friend: RoadFriend = _story.friend
+	friend.dismount(Transform3D(Basis.IDENTITY, friend.global_position + Vector3(1.0, 0.0, 0.0)))
+	_story.phase = RiversideStory.Phase.SHOPPING
+	_story.talk.stop()
+	_player.global_position = friend.global_position + Vector3(0.0, 0.1, 1.4)
+	assert_eq(goods.good_in_hand(_player), -1, "empty hands")
+	var water: WorldItem = Graybox.item(_level, "ShownWater", ShopGoods.data(ShopGoods.Good.WATER), _player.global_position)
+	await wait_physics_frames(2)
+	_player.inventory.pick_up(water)
+	await wait_physics_frames(3)
+	assert_eq(goods.good_in_hand(_player), ShopGoods.Good.WATER)
+	assert_false(goods._shape.disabled, "E on him")
+	_story.phase = RiversideStory.Phase.CAUGHT
+	goods._on_shown(_player)
+	assert_eq(goods.shown.size(), 0, "not while the cashier has them")
+	_story.phase = RiversideStory.Phase.SHOPPING
+	goods._on_shown(_player)
+	assert_eq(goods.shown, PackedInt32Array([ShopGoods.Good.WATER]))
+	_story.talk.tick(TICK, friend.global_position)
+	assert_has(_story.narrator.heard, "SHOP_SAYS_%d" % ShopGoods.Good.WATER)
+	await wait_physics_frames(3)
+	assert_true(goods._shape.disabled, "no second time")
+	var saved: Variant = JSON.parse_string(JSON.stringify(goods.get_state()))
+	goods.set_state({"shown": "rubbish"})
+	assert_eq(goods.shown.size(), 0)
+	goods.set_state(saved as Dictionary)
+	assert_eq(goods.shown, PackedInt32Array([ShopGoods.Good.WATER]), "a save remembers it")
+	water.queue_free()
+
+
+func test_each_good_of_the_shop_has_his_word_and_the_cashiers() -> void:
+	for good: int in ShopGoods.ALL:
+		for key: String in ["SHOP_SAYS_%d" % good, "SHOP_GRUMBLE_%d" % good]:
+			for locale: String in ["en", "ru"]:
+				var line: String = _line(key, locale)
+				assert_ne(line, key, "%s in %s" % [key, locale])
+
+
+func _line(key: String, locale: String) -> String:
+	var was: String = TranslationServer.get_locale()
+	TranslationServer.set_locale(locale)
+	var line: String = TranslationServer.translate(key)
+	TranslationServer.set_locale(was)
+	return line
