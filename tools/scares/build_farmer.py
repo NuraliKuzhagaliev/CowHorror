@@ -8,13 +8,14 @@ Reads assets/models/farmer/char_farmer.glb and writes three files beside it:
   * farmer_coat.glb: a long coat on his skeleton, to be hung on him (`ScareFace.dress`);
   * coat_on_hook.glb: the same coat and his hat with nobody in them, on a hook, exactly as he looks in `farmer_as_coat`. The
     origin is on the floor, the wall is at z = -0.22. The blend shape `breathe` lets it breathe.
-Once the mouth is cut the file is not cut again: to begin anew take the file of commit 40afe882."""
+Once the mouth is cut the file is not cut again: to begin anew take the file of commit 40afe882. `--black` only blackens the inside of a mouth that is cut already."""
 
 from __future__ import annotations
 
 import io
 import math
 import os
+import sys
 
 import numpy as np
 
@@ -153,7 +154,35 @@ def cut_mouth(glb) -> int:
     j["meshes"][next(i for i, m in enumerate(j["meshes"]) if m["name"] == "farmer_head")] = made
     assert node["name"] == "farmer_head"
     shorten_neck(glb)
+    blacken_mouth(glb)
     return count + add_eyes(glb, part, front)
+
+
+def blacken_mouth(glb) -> None:
+    """Even black skin shines grey in the hard light of a scare. So the bag behind the teeth is a surface of its own that no light touches."""
+    j = glb.json
+    parts = next(m for m in j["meshes"] if m["name"] == "farmer_head")["primitives"]
+    skin = parts[0]
+    uv = glb.accessors[skin["attributes"]["TEXCOORD_0"]]
+    spots, counts = np.unique(uv, axis=0, return_counts=True)
+    is_bag = np.all(uv == spots[np.argmax(counts)], 1)
+    faces = glb.accessors[skin["indices"]].reshape(-1, 3)
+    inside = is_bag[faces].all(1)
+    j["materials"].append({"name": "mat_farmer_mouth", "doubleSided": True, "extensions": {"KHR_materials_unlit": {}},
+                           "pbrMetallicRoughness": {"baseColorFactor": [0, 0, 0, 1], "metallicFactor": 0, "roughnessFactor": 1}})
+    j["extensionsUsed"] = sorted({*j.get("extensionsUsed", []), "KHR_materials_unlit"})
+    corners = np.unique(faces[inside])
+    place = np.zeros(len(uv), faces.dtype)
+    place[corners] = np.arange(len(corners))
+
+    def own(index: int) -> int:
+        kind = j["accessors"][index]["type"]
+        return glb.add(glb.accessors[index][corners], kind, kind == "VEC3")
+
+    parts.append({"attributes": {key: own(index) for key, index in skin["attributes"].items()}, "indices": glb.add(place[faces[inside]].reshape(-1, 1), "SCALAR"),
+                  "targets": [{key: own(index) for key, index in shape.items()} for shape in skin["targets"]], "material": len(j["materials"]) - 1})
+    skin["indices"] = glb.add(faces[~inside].reshape(-1, 1), "SCALAR")
+    print("black in the mouth:", int(inside.sum()), "triangles")
 
 
 def shorten_neck(glb, top: float = NECK_TOP) -> None:
@@ -403,6 +432,10 @@ def on_the_hook(rig: Rig, hat, worn: gk.Mesh, picture: bytes) -> int:
 def main() -> None:
     path = os.path.join(FOLDER, "char_farmer.glb")
     glb = gk.build_hands.Glb(path)
+    if "--black" in sys.argv:
+        blacken_mouth(glb)
+        glb.write(path)
+        return
     j = glb.json
     head = next(m for m in j["meshes"] if m["name"] == "farmer_head")
     if "targets" in head["primitives"][0]:
