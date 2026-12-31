@@ -397,7 +397,7 @@ func _run_hush(delta: float) -> void:
 		_silence.stop()
 
 
-## Through the player's own `turn_view`, so that a rider's limits hold as with the mouse.
+## Through the player's own `turn_view`, so that a rider's limits hold as with the mouse; from where the eyes are headed, not from the picture.
 func _turn_eyes(delta: float) -> void:
 	var player: Player = own()
 	if player == null or player.is_dead:
@@ -406,7 +406,7 @@ func _turn_eyes(delta: float) -> void:
 	_look_turn = maxf(_look_turn - delta, 0.0)
 	var view: Transform3D = player.view_transform()
 	var to: Vector3 = _look_at - view.origin
-	var yaw: float = wrapf(PathWalker.yaw_of(to) - PathWalker.yaw_of(-view.basis.z), -PI, PI)
+	var yaw: float = wrapf(PathWalker.yaw_of(to) - player.view_heading(), -PI, PI)
 	var pitch: float = atan2(to.y, Vector2(to.x, to.z).length())
 	player.turn_view(yaw * share, (pitch - player.get_pitch()) * share)
 

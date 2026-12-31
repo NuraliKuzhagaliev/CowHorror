@@ -440,6 +440,21 @@ func turn_view(yaw: float, pitch: float, rider_limit: float = RIDE_LOOK_LIMIT) -
 	hiding.limit_look()
 
 
+## Where the eyes are headed (radians, as `rotation.y`), with all that `turn_view` has been told. A seat turns the body in its next physics tick only, so at
+## many frames a second the picture is behind this: whoever turns the eyes to a point every frame measures from here, or turns the same angle twice.
+func view_heading() -> float:
+	var body: float = global_rotation.y
+	if vehicle != null and is_instance_valid(vehicle):
+		body = _seat_heading()
+	elif carrier != null:
+		body += _ride_look
+	return body + view_yaw_offset
+
+
+func _seat_heading() -> float:
+	return vehicle.rotation.y + vehicle.seat_yaw(seat) + _ride_look
+
+
 ## Shows a HUD line to whoever plays this body.
 ## Alive, awake, in nobody's hands and in no hiding place: whoever is not works at nothing.
 func has_free_hands() -> bool:
@@ -491,7 +506,7 @@ func leave_vehicle(at: Vector3) -> void:
 func _ride(delta: float) -> void:
 	_ride_look = vehicle.ease_look(self, _ride_look, delta)
 	global_position = vehicle.place_of(self)
-	rotation.y = vehicle.rotation.y + vehicle.seat_yaw(seat) + _ride_look
+	rotation.y = _seat_heading()
 	velocity = Vector3.ZERO
 	is_sprinting = false
 	# In the saddle one gets one's breath back as standing still, and spends it standing on the pedals; both only before the
