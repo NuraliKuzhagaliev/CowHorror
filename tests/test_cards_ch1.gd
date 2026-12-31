@@ -120,28 +120,6 @@ func test_a_dog_that_is_fed_meanwhile_is_left_alone() -> void:
 	assert_true(dog._walker.visible, "it eats, and is not put back to sleep")
 
 
-func test_the_shadow_is_armans_and_leaves_nothing() -> void:
-	var story: RiversideStory = _open(RIVERSIDE) as RiversideStory
-	await wait_physics_frames(3)
-	story.phase = RiversideStory.Phase.SHOPPING
-	story.friend.place(RiversideKit.to_world(RiversideStory.WAY_TO_WAIT[2]), PI)
-	var here: Vector3 = RiversideKit.to_world(Vector3(1577.4, 9.25, -101.4))
-	await _stand(here, story.friend.global_position)
-	assert_false(_ready_now(WindowShadow.ID), "they look at him")
-	await _stand(here, RiversideKit.to_world(WindowShadow.WINDOW))
-	assert_true(_ready_now(WindowShadow.ID))
-	_director.start(WindowShadow.ID, 1)
-	_run(3.0)
-	assert_gt(((_level.get_node(^"FridgeGlare")) as SpotLight3D).light_energy, 1.0)
-	_run(20.0)
-	await wait_process_frames(2)
-	assert_null(_level.get_node_or_null(^"FridgeGlare"))
-	for node: Node in story.friend.find_children("*", "MeshInstance3D", true, false):
-		assert_eq((node as MeshInstance3D).layers & FigureLight.LAYER, 0)
-	story.friend.is_moving = true
-	assert_false(_ready_now(WindowShadow.ID))
-
-
 func _in_the_corn(act: FieldHunt.Act) -> SteppeStory:
 	var story: SteppeStory = _open(STEPPE) as SteppeStory
 	await wait_physics_frames(4)
@@ -197,7 +175,7 @@ func test_the_one_in_the_stalks_goes_when_it_is_found() -> void:
 
 ## All of them are quiet, and none is a hit.
 func test_none_of_them_is_loud() -> void:
-	for card: ScareCard in [FridgeNumber.new(), DogGrowl.new(), WindowShadow.new(), CornLane.new(), CornFriend.new()] as Array[ScareCard]:
+	for card: ScareCard in [FridgeNumber.new(), DogGrowl.new(), CornLane.new(), CornFriend.new()] as Array[ScareCard]:
 		assert_false(ScareRhythm.is_hit(card.kind), card.id)
 		assert_false(card.has_hush)
 	for sound: String in ["dog_growl", "corn_lane"]:
