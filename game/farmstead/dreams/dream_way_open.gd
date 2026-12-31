@@ -16,6 +16,11 @@ const SIDEWAYS: Vector2 = Vector2(0.85, 2.1)
 const APART: float = 6.0
 const NOT_NEARER: float = 6.0
 const TRIES: int = 8
+## So far to each side of its middle a right one is to be seen from the one before.
+const SEEN_WIDE: float = 0.4
+## The right one has been out of sight for so long, behind walls: the fork is made anew where they are, and its right one shows
+## itself. Whoever has seen through the false ones would else look for it in vain.
+const UNSEEN_SECONDS: float = 10.0
 ## No place is looked for further from the sleeper: the ground is not there yet.
 const KNOWN_GROUND: float = 30.0
 
@@ -40,6 +45,7 @@ var _search: DreamPath
 var _is_for_right: bool = false
 var _wait: float = 0.0
 var _lost_for: float = 0.0
+var _unseen_for: float = 0.0
 var _spent: Array[DreamMark] = []
 ## The coming fork follows a right mark: its right one shows itself.
 var _greets: bool = false
@@ -101,6 +107,7 @@ func _new_fork() -> void:
 	_wanted = 2 if _rng.randf() < 0.6 or right_marks + false_marks == 0 else 1
 	looked_for = 0.0
 	_lost_for = 0.0
+	_unseen_for = 0.0
 
 
 func _tick(delta: float) -> void:
@@ -182,7 +189,7 @@ func _is_good(at: Vector3, _search_of_it: DreamPath) -> bool:
 		return false
 	if _is_for_right:
 		var from: Vector3 = _ahead[-1] if not _ahead.is_empty() else _from
-		if _ahead.is_empty() and right_marks + false_marks == 0 and _tries < TRIES and not _is_seen_from_here(at):
+		if _tries < TRIES and not _is_seen_from(_stand_before(from), at):
 			return false
 		if _is_first_leg() and _tries < TRIES - 1:
 			var bent: float = absf(flat(at - from).signed_angle_to(flat(from - _from), Vector3.UP))
@@ -192,14 +199,26 @@ func _is_good(at: Vector3, _search_of_it: DreamPath) -> bool:
 		return at.distance_to(from) > STEP * 0.6 and (not before.is_finite() or at.distance_to(before) > APART)
 	if at.distance_to(flat(world.walker.position)) < NOT_NEARER or at.distance_to(_from) < STEP * 0.6:
 		return false
-	if _is_in_the_way(at):
+	# The false ones stand in the open too: whoever comes round a pillar upon one has reached it before they could read it.
+	if _is_in_the_way(at) or (_tries < TRIES - 1 and not _is_seen_from(flat(world.walker.position), at)):
 		return false
 	return not _ahead.slice(0, 2).any(func(other: Vector3) -> bool: return other.distance_to(at) < APART) and not _false_places.any(func(other: Vector3) -> bool: return other.distance_to(at) < APART)
 
 
-## The first right one is to be seen from where they stand: not behind a pillar, nor behind the trunk.
-func _is_seen_from_here(at: Vector3) -> bool:
-	return world.is_clear(world.walker.position + Vector3.UP * DreamWalker.EYE, at + Vector3.UP * 1.3)
+## Where they stand when they look for a right one: before the one that comes ahead of it, on the way by which they came.
+func _stand_before(from: Vector3) -> Vector3:
+	if _ahead.is_empty():
+		return flat(world.walker.position)
+	var way: PackedVector3Array = _ways[-1]
+	return from.move_toward(way[-2], REACHED) if way.size() > 1 else from
+
+
+## A right one is to be seen from there, the whole width of its fire: neither behind a pillar nor behind the trunk. An answer
+## that points at a wall tells nobody anything.
+func _is_seen_from(stand: Vector3, at: Vector3) -> bool:
+	var eye: Vector3 = stand + Vector3.UP * DreamWalker.EYE
+	var aside: Vector3 = flat(at - stand).normalized().cross(Vector3.UP) * SEEN_WIDE
+	return world.is_clear(eye, at + aside + Vector3.UP * 1.3) and world.is_clear(eye, at - aside + Vector3.UP * 1.3)
 
 
 ## Nobody is to walk into a false one on the way to the right one.
@@ -281,6 +300,12 @@ func _watch(delta: float) -> void:
 	_lost_for = _lost_for + delta if gap > _too_far() else 0.0
 	if _lost_for > LOST_SECONDS:
 		_start_from(feet, world.walker.forward(), NEXT_AFTER)
+		return
+	var is_to_stay: bool = is_shown or marks.any(func(mark: DreamMark) -> bool: return mark.is_kept)
+	_unseen_for = 0.0 if is_to_stay or _is_seen_from(feet, right_place()) else _unseen_for + delta
+	if _unseen_for > UNSEEN_SECONDS:
+		_start_from(feet, world.walker.forward(), NEXT_AFTER)
+		_greets = true
 
 
 func _too_far() -> float:

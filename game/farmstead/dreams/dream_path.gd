@@ -2,7 +2,7 @@ class_name DreamPath
 extends RefCounted
 ## Finds a place some metres away that the sleeper can walk to, and the way there: from their feet it feels its way over
 ## the ground of the dream towards a heading, a little each tick. Whatever is found has been walked, so it can be reached.
-## With `to` it looks whether one certain place can be walked to (`is_there`).
+## With `to` it looks whether one certain place can be walked to (`is_there`); if not, the way leads as near to it as one comes.
 
 ## The usual grid, and the fine one that finds a doorway of 0.95 m.
 const CELL: float = 0.4
@@ -80,7 +80,7 @@ func advance() -> bool:
 	var since: int = Time.get_ticks_usec()
 	while not is_done and Time.get_ticks_usec() - since < BUDGET:
 		if _open.is_empty() or _came.size() > MOST_CELLS:
-			_end = _farthest()
+			_end = _farthest() if not _target.is_finite() else _nearest()
 			is_done = true
 			break
 		var best: Vector3 = _open[-1]
@@ -130,6 +130,15 @@ func _farthest() -> Vector2i:
 	var best: Vector2i = Vector2i.ZERO
 	for cell: Vector2i in _came:
 		if cell.length_squared() > best.length_squared():
+			best = cell
+	return best
+
+
+## Where a certain place cannot be reached: as near to it as one comes.
+func _nearest() -> Vector2i:
+	var best: Vector2i = Vector2i.ZERO
+	for cell: Vector2i in _came:
+		if _place(cell).distance_squared_to(_target) < _place(best).distance_squared_to(_target):
 			best = cell
 	return best
 

@@ -316,6 +316,47 @@ func test_who_wanders_off_finds_a_fork_there() -> void:
 	assert_lt(way.right_place().distance_to(DreamWay.flat(dream.walker.position)), 22.0)
 
 
+func test_the_next_right_one_is_seen_from_the_one_before() -> void:
+	for number: int in [3, 7, 8, 42]:
+		var dream: Dream = await _at_a_fork(0, number)
+		dream.lesson.stop()
+		var way: DreamWayOpen = dream.way as DreamWayOpen
+		for fork: int in 3:
+			await wait_until(func() -> bool: return way.right_place().is_finite(), 8.0)
+			if not way.right_place().is_finite():
+				break
+			var here: Vector3 = way.right_place().move_toward(DreamWay.flat(dream.walker.position), DreamWayOpen.REACHED - 0.3)
+			dream.walker.place(here + Vector3.UP * 0.1)
+			await wait_until(func() -> bool: return way.right_marks == fork + 1, 2.0)
+			await wait_until(func() -> bool: return way.right_place().is_finite(), 8.0)
+			assert_true(dream.world.is_clear(here + Vector3.UP * DreamWalker.EYE, way.right_place() + Vector3.UP * 1.3), "seed %d, fork %d: no pillar in between" % [number, fork + 2])
+		dream.free()
+
+
+func test_a_right_one_that_stays_hidden_comes_anew_where_it_is_seen() -> void:
+	var dream: Dream = await _at_a_fork(0, 11)
+	dream.lesson.stop()
+	var way: DreamWayOpen = dream.way as DreamWayOpen
+	var hidden: Vector3 = way.right_place()
+	for pillar: Vector2i in (dream.world.scenery as DreamBridge).pillars:
+		var middle: Vector3 = Vector3(pillar.x, 0.0, pillar.y)
+		var behind: Vector3 = middle + (middle - hidden).normalized() * 1.7
+		if behind.distance_to(hidden) < 20.0 and dream.world.is_ground(behind, 0.4) and not way._is_seen_from(behind, hidden) \
+				and way.marks.all(func(mark: DreamMark) -> bool: return mark.position.distance_to(behind) > 4.0):
+			dream.walker.place(behind + Vector3.UP * 0.1)
+			break
+	assert_false(way._is_seen_from(DreamWay.flat(dream.walker.position), hidden), "behind a pillar")
+	way.is_shown = true
+	way._unseen_for = DreamWayOpen.UNSEEN_SECONDS
+	await wait_physics_frames(3)
+	assert_eq(way.right_place(), hidden, "while Arman stands there it waits")
+	way.is_shown = false
+	way._unseen_for = DreamWayOpen.UNSEEN_SECONDS
+	await wait_until(func() -> bool: return way.right_place().is_finite() and way.right_place() != hidden, 8.0)
+	assert_true(way._is_seen_from(DreamWay.flat(dream.walker.position), way.right_place()), "now it is in sight")
+	assert_eq(way.false_marks, 0, "and it costs nothing")
+
+
 # ---- the host ----------------------------------------------------------------------------------------------------
 
 func _asleep() -> DreamDirector:
