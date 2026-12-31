@@ -8,7 +8,7 @@ const ID: String = "den_match"
 ## Seconds: the flame, his face; he gets up; he begins to count.
 const FLAME_AT: float = 0.22
 const RISES_AT: float = 1.45
-const COUNTS_AT: float = 3.4
+const COUNTS_AT: float = DenLurk.HOLDS_FLAME
 const EYES_FOR: float = 1.1
 const NEAR_BY: float = 9.0
 

@@ -58,8 +58,9 @@ const KNOCK_AT: Vector2 = Vector2(0.42, 0.5)
 const ROOM: AABB = AABB(Vector3(24.0, -3.6, -61.0), Vector3(6.9, 3.0, 10.5))
 ## What he sees of them while he counts, no further than this.
 const WATCHES_WITHIN: float = 14.0
-## Refused a scare he only lights a match, without a blow, and holds it so long before he gets up and counts.
-const HOLDS_FLAME: float = 1.7
+## Refused a scare he only lights a match, without a blow, and holds it so long before he gets up and counts: as long as the scare takes (DenMatch), so that
+## a runner has the same start.
+const HOLDS_FLAME: float = 3.4
 const QUIET_MATCH_DB: float = -4.0
 const DUST: Color = Color(0.25, 0.2, 0.15)
 ## Come for them he keeps his lantern lit for so long at least, and as long as he hunts.
