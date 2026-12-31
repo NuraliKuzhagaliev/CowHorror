@@ -125,6 +125,11 @@ func _physics_process(delta: float) -> void:
 		_watch_the_coat(LOOK_EVERY)
 
 
+## Nothing of these beside what the evening has going on, nor while he counts in his den: whoever crawls for his life has enough.
+func _is_free() -> bool:
+	return director.is_free() and not lurk.is_counting()
+
+
 func _has_been(id: String) -> bool:
 	return ScareDirector.evening.has(id)
 
@@ -133,7 +138,7 @@ func _has_been(id: String) -> bool:
 
 func may_fridge() -> bool:
 	var is_before_him: bool = _story.phase == FarmsteadStory.Phase.LOOK
-	if _has_been(AselFridge.ID) or not director.is_free() or not (is_before_him or _story.phase == FarmsteadStory.Phase.SEARCH):
+	if _has_been(AselFridge.ID) or not _is_free() or not (is_before_him or _story.phase == FarmsteadStory.Phase.SEARCH):
 		return false
 	return FarmScareRules.may_fridge(on_farm, signs.count(), is_before_him, ScareDirector.rhythm.may(ScareRhythm.Kind.BIG),
 		_hunters.farmer.global_position.distance_to(AT_FRIDGE))
@@ -208,7 +213,7 @@ func _watch_the_wardrobes(delta: float) -> void:
 
 func may_wardrobe(player: Player) -> bool:
 	var spot: HideSpot = player.hiding.spot
-	if _has_been(AselWardrobe.ID) or not AselWardrobe.WAYS.has(String(spot.name)) or spot.occupants.size() != 1 or not director.is_free():
+	if _has_been(AselWardrobe.ID) or not AselWardrobe.WAYS.has(String(spot.name)) or spot.occupants.size() != 1 or not _is_free():
 		return false
 	var farmer: FarmsteadFarmer = _hunters.farmer
 	# Whom he saw go in he takes out: there is nobody beside them. And nobody sees her come.
@@ -242,7 +247,7 @@ func _watch_the_hollows() -> void:
 
 
 func may_niche(hollow: Node3D) -> bool:
-	if one_of_two != AselNiche.ID or _has_been(AselNiche.ID) or not director.is_free() or not ScareDirector.rhythm.may(ScareRhythm.Kind.MEDIUM):
+	if one_of_two != AselNiche.ID or _has_been(AselNiche.ID) or not _is_free() or not ScareDirector.rhythm.may(ScareRhythm.Kind.MEDIUM):
 		return false
 	if director.team().any(func(player: Player) -> bool: return player.global_position.distance_to(hollow.global_position) < AselNiche.TAKEN):
 		return false
@@ -287,10 +292,18 @@ func _while_he_hangs(team: Array[Player], delta: float) -> void:
 	var is_wanted: bool = _hunters.farmer.is_active and _hunters.farmer.state == Zorka.State.PATROL and not lurk.is_wanted() \
 		and _story.phase in [FarmsteadStory.Phase.SEARCH, FarmsteadStory.Phase.KEY]
 	var victim: Player = hook.who_is_his(team, delta)
-	if victim != null and director.is_free():
+	if victim != null and not _may_come_off():
+		# Too soon after something else: he hangs on, and whoever is by him now is let go by.
+		hook.let_be()
+	elif victim != null:
 		director.start(CoatComesOff.ID, victim.get_multiplayer_authority())
 	elif not is_wanted or hook.has_waited(FarmScareRules.NUMBERS[&"coat_waits"]) and hook.is_unseen(team):
 		hook.stop()
+
+
+## He has hung there for a while: the evening's rhythm is asked once more.
+func _may_come_off() -> bool:
+	return director.is_free() and ScareDirector.rhythm.may(ScareRhythm.Kind.MEDIUM)
 
 
 # ---- his den -------------------------------------------------------------------------------------------------------------
@@ -302,7 +315,15 @@ func _on_left_in_den() -> void:
 
 
 func _watch_the_den(delta: float) -> void:
-	if not lurk.is_wanted():
+	if not lurk.is_wanted() or director.playing() == DenMatch.ID:
+		return
+	if lurk.is_counting() or lurk.step == DenLurk.Step.MATCH:
+		if _story.phase not in [FarmsteadStory.Phase.KEY, FarmsteadStory.Phase.START] or not lurk.count_on():
+			lurk.stop()
+		return
+	if _belt.at == UndergroundRules.KeyAt.TAKEN and lurk.step == DenLurk.Step.SITS and lurk.nearest_in_room() != null:
+		# Something else of the evening was going on when the key was taken.
+		_strike(lurk.nearest_in_room())
 		return
 	if _belt.at != UndergroundRules.KeyAt.DEN and not director.is_playing() or _story.phase != FarmsteadStory.Phase.KEY or not lurk.tick(delta):
 		lurk.stop()
@@ -314,11 +335,11 @@ func _watch_the_den(delta: float) -> void:
 
 ## The key is off its place, or a torch is on him.
 func _strike(player: Player) -> void:
-	if not multiplayer.is_server() or director.is_playing() or not lurk.is_on():
+	if not multiplayer.is_server() or director.is_playing() or lurk.step != DenLurk.Step.SITS:
 		return
 	if _has_been(DenMatch.ID) or _since_hit < FarmScareRules.NUMBERS[&"match_after_hit"] or CutscenePlayer.is_any_running():
-		# Then he is only a man who sits in the dark, and gets up.
-		lurk.stop()
+		# He sits a step away in the dark all the same, and nobody knew: a match, his face, no blow; then he counts as ever, and they have their start.
+		lurk.light_up(player)
 		return
 	director.start(DenMatch.ID, player.get_multiplayer_authority())
 

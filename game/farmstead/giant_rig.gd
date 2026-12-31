@@ -69,6 +69,11 @@ var lantern: Node3D
 var on_all_fours: bool = false
 ## Down there he has set his lantern on the ground; else he goes without a light (the holes).
 var sets_light_down: bool = false
+## He pushes his lantern along through the holes: whoever is ahead of him sees the light come.
+var keeps_light: bool = false
+
+## This machine only: his figure is drawn so far behind where he is (metres; a scare in the soft mode).
+var stands_back: float = 0.0
 
 var _model: Node3D
 ## Part of his body -> its own mesh, while he wears the thin one.
@@ -123,6 +128,7 @@ func _climb_evenly(delta: float, speed: float) -> void:
 		_climb = lerpf(_climb, absf(_shown_at - before) / (speed * delta), 1.0 - exp(-4.0 * delta))
 	stride.steep = smoothstep(0.15, STAIRS, _climb)
 	_model.position.y = _shown_at - now
+	_model.position.z = stands_back
 
 
 ## For a body without a world of its own (the man with the sack).
@@ -269,7 +275,7 @@ func _process(_delta: float) -> void:
 	if lantern == null or stride == null:
 		return
 	# In the holes he goes without a light.
-	lantern.visible = stride.crawl < 0.5 or sets_light_down
+	lantern.visible = stride.crawl < 0.5 or sets_light_down or keeps_light
 	# It hangs from the hand and swings with the steps.
 	var beat: float = TAU * stride.phase
 	var swing: float = clampf(stride.speed / 3.0, 0.0, 1.0) * 0.4
@@ -280,7 +286,7 @@ func _process(_delta: float) -> void:
 	light.omni_range = lerpf(LIGHT_REACH.x, LIGHT_REACH.y, stride.show_light)
 	var hang: Basis = Basis(Vector3.RIGHT, sin(beat * 2.0) * swing) * Basis(Vector3.BACK, cos(beat) * swing * 0.6)
 	lantern.transform = Transform3D(hang, hand(GiantStride.RIGHT) + hang * Vector3.DOWN * LANTERN_DROP)
-	if sets_light_down and stride.crawl > 0.0:
+	if (sets_light_down or keeps_light) and stride.crawl > 0.0:
 		var palm: Vector3 = hand(GiantStride.RIGHT)
 		var ground: Vector3 = Vector3(palm.x + LANTERN_DOWN.x, LANTERN_DOWN.y, palm.z + LANTERN_DOWN.z)
 		lantern.transform = lantern.transform.interpolate_with(Transform3D(Basis.IDENTITY, ground), stride.crawl)

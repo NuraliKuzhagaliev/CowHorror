@@ -56,6 +56,9 @@ const WORK: Dictionary[String, Vector2] = {
 	"chop": Vector2(75.0, 6.0), "bed_springs": Vector2(30.0, 1.0), "chalk": Vector2(26.0, 2.0), "bucket_pour": Vector2(36.0, 2.0),
 	"knock_hood": Vector2(42.0, 2.0),
 }
+## His knuckles on the ceiling of his den, one by one (`DenLurk`): heard through the holes, further than anybody gets while he counts.
+const KNOCK: Vector2 = Vector2(75.0, 5.0)
+const KNOCK_UNIT: float = 11.0
 const GROAN: Vector2 = Vector2(40.0, 2.0)
 
 var farmer: FarmsteadFarmer
@@ -129,7 +132,11 @@ func _process(delta: float) -> void:
 			_throat_in = randf_range(PANT_EVERY.x, PANT_EVERY.y)
 			_say("grunt" if randf() < 0.7 else "chuckle", TALK)
 		return
-	# Standing in the dark he gives nothing away but his breath.
+	# Standing in the dark he gives nothing away but his breath; nor while a scare has him.
+	if farmer.is_lurking():
+		if _tune.volume_db >= WHISTLE.y:
+			_break_off()
+		return
 	if farmer.work.is_lurking() or farmer.work.is_winded():
 		return
 	if _state not in [Zorka.State.PATROL, Zorka.State.SEARCH, Zorka.State.INVESTIGATE] or farmer.wary_level > FarmerWary.CALM:
@@ -237,8 +244,18 @@ func visit(step: HideVisit.Step, spot: HideSpot, has_doors: bool) -> void:
 
 ## Every peer: a beat of his work (`WorkShow`), where it is.
 func work(sound: String, at: Vector3) -> void:
+	_hands.unit_size = 5.0
 	_put(_hands, _take(sound), at, WORK[sound], randf_range(0.95, 1.04))
 	heard.append(sound)
+
+
+## Every peer: one of those he counts; the last of them, the one too many, is lower, and he breathes out after it.
+func knock(at: Vector3, is_last: bool) -> void:
+	_hands.unit_size = KNOCK_UNIT
+	_put(_hands, _take("hand_wood"), at, KNOCK, 0.62 if is_last else 0.78)
+	heard.append("knock")
+	if is_last:
+		_say("breath_out", BREATH_NEAR)
 
 
 ## Every peer: what the work costs him.

@@ -1,6 +1,6 @@
 extends GutTest
-## The match in his den (docs/SCARES.md, S14): he is there only when he has walked there himself, he lets them come, he gets up once an evening
-## and then hunts whoever has the key; refused or waited out he is only the farmer again.
+## The match in his den (docs/SCARES.md, S14): he is there only when he has walked there himself, he lets them come, he gets up once an evening,
+## counts, and only then hunts; refused he does the same without a blow; waited out he is only the farmer again.
 
 const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
@@ -41,6 +41,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	Settings.scares = Settings.Scares.FULL
 	CutscenePlayer.enabled = _scenes_before
 	ScareDirector.forget_the_evening()
 
@@ -72,6 +73,31 @@ func test_he_lets_them_come_and_hears_nothing() -> void:
 	assert_true(_scares.lurk.is_on())
 
 
+## The key is taken, the match burns down, and he has begun to count.
+func _counts() -> void:
+	await _sits()
+	_player.global_position = _belt._den + Vector3(-0.6, -0.9, -0.4)
+	_belt.taken.emit(_player)
+	await wait_until(func() -> bool: return _scares.lurk.step == DenLurk.Step.COUNTS, 6.0)
+	assert_eq(_scares.lurk.step, DenLurk.Step.COUNTS)
+
+
+## So long before he is done with it.
+func _count_nearly_over(left: float = 0.3) -> void:
+	_scares.lurk._burns_for = DenLurk.count_seconds() - left
+	_scares.lurk._knocked = DenLurk.KNOCKS + 1
+
+
+func _friend(at: Vector3) -> Player:
+	var friend: Player = PLAYER.instantiate()
+	friend.name = "7"
+	add_child_autofree(friend)
+	friend.set_multiplayer_authority(7)
+	friend.set_physics_process(false)
+	friend.global_position = at
+	return friend
+
+
 func test_the_key_off_its_place_and_he_gets_up_once_an_evening() -> void:
 	await _sits()
 	_player.global_position = _belt._den + Vector3(-0.6, -0.9, -0.4)
@@ -85,14 +111,114 @@ func test_the_key_off_its_place_and_he_gets_up_once_an_evening() -> void:
 	# They run.
 	_player.global_position = Vector3(25.05, -2.95, -52.0)
 	await wait_until(func() -> bool: return not _scares.director.is_playing(), 4.0)
+	assert_eq(_scares.lurk.step, DenLurk.Step.COUNTS, "and he does not run after them")
+	assert_false(_farmer.is_hunting())
+	assert_true(_scares.director.is_free() and not _scares._is_free(), "nothing else comes meanwhile")
+	_count_nearly_over()
+	await wait_until(func() -> bool: return _farmer.is_hunting(), 2.0)
+	assert_true(_farmer.is_hunting(), "now it is the chase")
 	assert_false(_scares.lurk.is_on())
 	assert_true(_scares.lurk._lamp.visible)
-	assert_true(_farmer.is_hunting(), "and from here on it is the chase")
+	assert_true(_farmer.rig().keeps_light, "he brings his light")
 	assert_null(_player.carrier)
 	_belt.at = UndergroundRules.KeyAt.DEN
 	_farmer._enter(Zorka.State.PATROL, 0.0)
 	_scares._on_left_in_den()
 	assert_false(_scares.lurk.is_wanted(), "once an evening")
+
+
+## A crawl of 45 metres takes them 32 s and him 17: without these seconds nobody gets out (measured with a real player: tools/qa, den_run).
+func test_he_counts_long_enough_for_a_runner_and_one_too_many() -> void:
+	assert_between(DenLurk.count_seconds(), 15.0, 18.0)
+	assert_almost_eq(DenLurk.knock_at(1) - DenLurk.knock_at(0), DenLurk.KNOCK_EVERY, 0.001)
+	assert_almost_eq(DenLurk.knock_at(DenLurk.KNOCKS) - DenLurk.knock_at(DenLurk.KNOCKS - 1), DenLurk.ONE_MORE_AFTER, 0.001, "the last one comes when it seems over")
+	assert_eq(DenLurk._knocks_until(DenLurk.count_seconds()), DenLurk.KNOCKS + 1)
+	await _counts()
+	_player.global_position = Vector3(33.5, -2.95, -59.95)
+	_scares.lurk._burns_for = DenLurk.FIRST_KNOCK - 0.1
+	_scares.lurk._knocked = 0
+	await wait_seconds(0.3)
+	assert_eq(_scares.lurk._knocked, 1)
+	assert_gt(_scares.lurk.knuckles_at().y, _farmer.global_position.y + 1.5, "at the ceiling")
+
+
+func test_whoever_stays_is_his() -> void:
+	await _counts()
+	_count_nearly_over()
+	await wait_until(func() -> bool: return _player.carrier != null, 3.0)
+	assert_not_null(_player.carrier)
+
+
+func test_he_goes_for_the_friend_who_stayed_before_the_one_who_ran() -> void:
+	await _counts()
+	_player.global_position = Vector3(40.0, -2.95, -60.0)
+	_friend(Vector3(26.0, -2.95, -57.0))
+	_count_nearly_over()
+	await wait_until(func() -> bool: return _farmer.is_hunting() or _farmer.state == Zorka.State.HOLD, 2.0)
+	assert_eq(_farmer.selector.current, 7)
+
+
+func test_he_does_not_go_for_somebody_in_a_cage_or_dead() -> void:
+	await _counts()
+	_player.global_position = Vector3(40.0, -2.95, -60.0)
+	_player.is_dead = true
+	_count_nearly_over()
+	await wait_until(func() -> bool: return not _scares.lurk.is_on(), 2.0)
+	assert_false(_scares.lurk.is_on())
+	assert_false(_farmer.is_hunting())
+	_player.is_dead = false
+
+
+func test_hidden_meanwhile_they_are_not_found_at_once() -> void:
+	await _counts()
+	var spot: HideSpot = _level.find_children("HideUgNicheWest*", "", true, false)[0] as HideSpot
+	_player.global_position = spot.global_position
+	spot._on_interacted(_player)
+	await wait_until(func() -> bool: return _player.hiding.is_hidden(), 2.0)
+	assert_true(_player.hiding.is_hidden())
+	_count_nearly_over()
+	await wait_until(func() -> bool: return not _scares.lurk.is_on(), 2.0)
+	await wait_seconds(0.5)
+	assert_false(_farmer.is_hunting())
+	assert_null(_player.carrier)
+
+
+func test_a_checkpoint_or_a_leaver_ends_the_count() -> void:
+	await _counts()
+	_scares.set_state(_scares.get_state())
+	assert_false(_scares.lurk.is_on())
+	assert_false(_farmer.is_lurking())
+	assert_false(_farmer.is_hunting())
+
+
+func test_whoever_leaves_while_he_counts_is_forgotten() -> void:
+	await _counts()
+	_player.free()
+	_count_nearly_over()
+	await wait_until(func() -> bool: return not _scares.lurk.is_on(), 2.0)
+	assert_false(_scares.lurk.is_on())
+	assert_false(_farmer.is_hunting())
+
+
+## Somebody who joins sees him where he is in it, and hears only what is still to come.
+func test_a_late_one_sees_him_in_the_middle_of_it() -> void:
+	await _counts()
+	_scares.lurk._apply_step(DenLurk.Step.COUNTS, 1, DenLurk.knock_at(4) + 0.2)
+	assert_eq(_scares.lurk._knocked, 5)
+	assert_eq(_scares.lurk.step, DenLurk.Step.COUNTS)
+
+
+func test_in_the_soft_mode_he_stays_by_his_chair() -> void:
+	Settings.scares = Settings.Scares.SOFT
+	await _sits()
+	_player.global_position = _belt._den + Vector3(-0.6, -0.9, -0.4)
+	_belt.taken.emit(_player)
+	await wait_until(func() -> bool: return _scares.lurk.step == DenLurk.Step.UP, 3.0)
+	await wait_seconds(0.3)
+	var soft: float = _farmer.to_global(_farmer.rig().face()).distance_to(_player.view_transform().origin)
+	assert_gt(_farmer.rig().stands_back, 0.4, "on this machine only")
+	assert_gt(soft, 1.7)
+	Settings.scares = Settings.Scares.FULL
 
 
 func test_a_torch_on_him_does_it_too() -> void:
@@ -107,12 +233,20 @@ func test_a_torch_on_him_does_it_too() -> void:
 	assert_eq(_scares.director.playing(), DenMatch.ID)
 
 
-func test_refused_he_only_gets_up() -> void:
+## Too soon after another hit: no blow and nobody is seized, but a match burns, and they have the same seconds.
+func test_refused_he_lights_a_match_and_counts_all_the_same() -> void:
 	await _sits()
+	_player.global_position = _belt._den + Vector3(-0.6, -0.9, -0.4)
 	_scares._since_hit = 5.0
 	_belt.taken.emit(_player)
 	assert_false(_scares.director.is_playing())
-	assert_false(_scares.lurk.is_on())
+	assert_eq(_scares.lurk.step, DenLurk.Step.MATCH)
+	assert_true(_scares.lurk._flame.visible)
+	assert_false(_farmer.is_hunting())
+	await wait_until(func() -> bool: return _scares.lurk.step == DenLurk.Step.COUNTS, 4.0)
+	assert_eq(_scares.lurk.step, DenLurk.Step.COUNTS)
+	assert_null(_player.carrier)
+	assert_eq(_scares._since_hit > 5.0, true, "it has not counted as a hit")
 
 
 func test_he_does_not_wait_for_ever_and_a_loaded_game_finds_him_elsewhere() -> void:
