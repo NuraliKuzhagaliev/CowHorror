@@ -142,6 +142,23 @@ func test_who_comes_later_finds_him_on_his_chair() -> void:
 	assert_false(_scares(1).lurk._lamp.visible)
 
 
+func test_who_comes_later_sees_a_coat_that_breathes() -> void:
+	var port: int = 20000 + randi() % 9000
+	_open(port)
+	var farmer: FarmsteadFarmer = _farms[0].hunters.farmer
+	farmer.activate(CoatHook.FLOOR + Vector3(0.5, 0.05, 1.2))
+	_scares(0).set_physics_process(false)
+	_scares(0).hook.walk_up()
+	assert_true(_scares(0).hook.is_on())
+	await _join(port)
+	await wait_until(func() -> bool: return _scares(1).hook.is_on(), 3.0)
+	assert_true(_scares(1).hook._likeness.visible)
+	assert_false((_farms[1].hunters.farmer as FarmsteadFarmer).visible)
+	_scares(0).hook.stop()
+	await wait_until(func() -> bool: return not _scares(1).hook.is_on(), 2.0)
+	assert_true((_farms[1].hunters.farmer as FarmsteadFarmer).visible)
+
+
 func test_a_guest_who_leaves_in_the_middle_leaves_no_scare_behind() -> void:
 	var port: int = 20000 + randi() % 9000
 	_open(port)

@@ -27,6 +27,7 @@ func before_each() -> void:
 	await wait_physics_frames(3)
 	_level.story.set_physics_process(false)
 	_level.story.phase = FarmsteadStory.Phase.KEY
+	_scares.one_of_two = AselNiche.ID
 	_level.hunters.farmer.set_physics_process(false)
 	_level.hunters.farmer.global_position = Vector3(20.0, 0.1, -60.0)
 	_scares.set_physics_process(false)

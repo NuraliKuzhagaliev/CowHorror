@@ -47,6 +47,9 @@ func _process(delta: float) -> void:
 	if _is_timing:
 		if delta > 0.03:
 			print("NOTE frame of %.0f ms, card at %.2f" % [delta * 1000.0, _scares().director._run.clock if _scares().director._run != null else -1.0])
+			var finale: FarmFinale = _level.get(&"finale") as FarmFinale
+			if finale != null and finale.show != null:
+				print("NOTE clock of the finale %.2f" % finale.show.clock)
 		_slowest = maxf(_slowest, delta)
 
 
@@ -117,6 +120,14 @@ func _save(called: String) -> void:
 
 ## Twelve pictures at these seconds from now, on one sheet, and each of `whole` in full size.
 func _strip(called: String, times: Array[float], whole: Array[int] = []) -> void:
+	if _args.has("time"):
+		# The clean number: nothing is read back from the graphics card.
+		_slowest = 0.0
+		_is_timing = true
+		await _wait(times[-1] + 1.0)
+		_is_timing = false
+		print("SLOWEST %s %.1f ms" % [called, _slowest * 1000.0])
+		return
 	var sheet: Image = Image.create_empty(CELL.x * 3, CELL.y * ceili(times.size() / 3.0), false, Image.FORMAT_RGB8)
 	var clock: float = 0.0
 	for index: int in times.size():
@@ -345,6 +356,37 @@ func _niche() -> void:
 	print("NOTE ", _scares()._gone_by, ScareDirector.evening, _scares()._niche.bar.state)
 
 
+func _coat() -> void:
+	await _allow()
+	(_level.get(&"story") as FarmsteadStory).phase = FarmsteadStory.Phase.KEY
+	var scares: FarmsteadScares = _scares()
+	scares.one_of_two = CoatComesOff.ID
+	scares.set_physics_process(false)
+	_torch(true)
+	var at: Vector3 = CoatHook.FLOOR
+	var farmer: FarmsteadFarmer = (_level.get(&"hunters") as FarmHunters).farmer
+	_stand(at + Vector3(-4.0, 0.1, 1.9), at + Vector3(1.0, 1.4, 0.4))
+	await _wait(1.0)
+	await _save("far")
+	_stand(at + Vector3(-1.0, 0.1, 2.0), at + Vector3(0.0, 1.3, 0.0))
+	await _wait(0.6)
+	await _save("coat")
+	farmer.activate(at + Vector3(0.6, 0.05, 1.2))
+	scares.hook._apply_step(CoatHook.Step.HANGS)
+	await _wait(1.2)
+	await _save("him")
+	# By him, with the back to him; the head comes round at the sound.
+	var looks: bool = _args.size() < 3 or _args[2] != "away"
+	_stand(at + Vector3(1.7, 0.1, 1.5), at + Vector3(5.0, 1.5, 1.4))
+	await _wait(0.5)
+	_is_timing = true
+	scares.director.start(CoatComesOff.ID, 1)
+	if looks:
+		get_tree().create_timer(0.3).timeout.connect(func() -> void: _stand(at + Vector3(2.0, 0.1, 1.5), at + Vector3(0.0, 1.75, 0.6)))
+	await _strip("coat", [0.05, 0.2, 0.34, 0.45, 0.6, 0.75, 0.9, 1.05, 1.16, 1.25, 1.4, 1.7] as Array[float], [2, 5, 9])
+	print("NOTE state ", farmer.state, " visible ", farmer.visible)
+
+
 func _match() -> void:
 	await _allow()
 	var story: FarmsteadStory = _level.get(&"story") as FarmsteadStory
@@ -447,6 +489,8 @@ func _count() -> void:
 	(_level.get(&"story") as FarmsteadStory).phase = FarmsteadStory.Phase.ESCAPE
 	pickup._apply_all(false, FarmsteadRules.Step.values())
 	var seat: int = int(_args[2])
+	if _args.has("bare"):
+		BedGuest.of((_level.get(&"pickup") as FarmPickup).vehicle as PickupTruck).set_process(false)
 	truck.seats_at_once = true
 	truck.global_position = SteppeKit.marker(_level.get(&"farm") as Node3D, "marker_exit_stall") + Vector3.UP * 0.4
 	# Along the track, away from where he comes from.

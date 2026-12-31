@@ -16,6 +16,10 @@ const NUMBERS: Dictionary[StringName, float] = {
 	&"wardrobe_signs": 3.0,
 	# The hollow in the passage: he is this far off, and nobody crawls for his life.
 	&"niche_he_is_off": 16.0,
+	# The coat: so often somebody has gone by it; so long after the last hit; so long he hangs there, and nobody comes.
+	&"coat_gone_by": 2.0,
+	&"coat_after_hit": 90.0,
+	&"coat_waits": 150.0,
 	# The match: the end of the chapter, so nearer to what was before; so long he sits there, and nobody comes.
 	&"match_after_hit": 45.0,
 	&"match_waits": 260.0,

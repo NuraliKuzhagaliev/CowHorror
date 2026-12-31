@@ -36,6 +36,11 @@ var _match: DenMatch
 var _belt: BeltKey
 var glass: FarmerAtGlass
 var _pickup: FarmPickup
+var hook: CoatHook
+## One evening has the coat or the hand from the hollow, not both: the id of the one it is.
+var one_of_two: String = ""
+var _by_coat: int = 0
+var _is_by_coat: bool = false
 var _tries: int = 0
 ## Host: how often somebody has gone by each hollow, and who is before it now.
 var _gone_by: Dictionary[String, int] = {}
@@ -61,6 +66,7 @@ static func create(level: Node3D, farm: Node3D, scares: ScareDirector, story: Fa
 	made._niche = AselNiche.new()
 	made._niche.furnish(level, farm)
 	made.lurk = DenLurk.create(level, farm, hunters.farmer)
+	made.hook = CoatHook.create(level, hunters.farmer)
 	level.add_child(made)
 	return made
 
@@ -80,6 +86,10 @@ func _ready() -> void:
 	director.add(_wardrobe)
 	_niche.asel = asel
 	director.add(_niche)
+	var coat: CoatComesOff = CoatComesOff.new()
+	coat.hook = hook
+	director.add(coat)
+	one_of_two = the_older_of_two()
 	_match = DenMatch.new()
 	_match.lurk = lurk
 	director.add(_match)
@@ -112,6 +122,7 @@ func _physics_process(delta: float) -> void:
 		_watch_the_wardrobes(LOOK_EVERY)
 		_watch_the_hollows()
 		_watch_the_den(LOOK_EVERY)
+		_watch_the_coat(LOOK_EVERY)
 
 
 func _has_been(id: String) -> bool:
@@ -231,12 +242,55 @@ func _watch_the_hollows() -> void:
 
 
 func may_niche(hollow: Node3D) -> bool:
-	if _has_been(AselNiche.ID) or not director.is_free() or not ScareDirector.rhythm.may(ScareRhythm.Kind.MEDIUM):
+	if one_of_two != AselNiche.ID or _has_been(AselNiche.ID) or not director.is_free() or not ScareDirector.rhythm.may(ScareRhythm.Kind.MEDIUM):
 		return false
 	if director.team().any(func(player: Player) -> bool: return player.global_position.distance_to(hollow.global_position) < AselNiche.TAKEN):
 		return false
 	return _story.phase in [FarmsteadStory.Phase.SEARCH, FarmsteadStory.Phase.KEY, FarmsteadStory.Phase.START] \
 		and _hunters.farmer.global_position.distance_to(hollow.global_position) >= FarmScareRules.NUMBERS[&"niche_he_is_off"]
+
+
+# ---- the coat upstairs ----------------------------------------------------------------------------------------------------
+
+## The one this table has not had for longer; both new: whichever it is.
+func the_older_of_two() -> String:
+	var coat: int = director.memory.age_of(CoatComesOff.ID)
+	var hand: int = director.memory.age_of(AselNiche.ID)
+	if coat == hand:
+		return CoatComesOff.ID if randi() % 2 == 0 else AselNiche.ID
+	return CoatComesOff.ID if coat < hand else AselNiche.ID
+
+
+func _watch_the_coat(delta: float) -> void:
+	var team: Array[Player] = director.team()
+	if director.playing() == CoatComesOff.ID:
+		return
+	if hook.step == CoatHook.Step.HANGS:
+		_while_he_hangs(team, delta)
+		return
+	if _is_by_coat:
+		_is_by_coat = team.any(func(player: Player) -> bool: return absf(hook.along(player.global_position)) < CoatHook.GONE_BY)
+	elif team.any(func(player: Player) -> bool: return absf(hook.along(player.global_position)) < CoatHook.BEFORE_IT):
+		_is_by_coat = true
+		_by_coat += 1
+	if may_coat() and hook.may_hang(team):
+		hook.walk_up()
+
+
+func may_coat() -> bool:
+	return one_of_two == CoatComesOff.ID and not _has_been(CoatComesOff.ID) and _by_coat >= int(FarmScareRules.NUMBERS[&"coat_gone_by"]) \
+		and _since_hit >= FarmScareRules.NUMBERS[&"coat_after_hit"] and director.is_free() and not lurk.is_wanted() and not glass.is_on() \
+		and _story.phase in [FarmsteadStory.Phase.SEARCH, FarmsteadStory.Phase.KEY] and ScareDirector.rhythm.may(ScareRhythm.Kind.MEDIUM)
+
+
+func _while_he_hangs(team: Array[Player], delta: float) -> void:
+	var is_wanted: bool = _hunters.farmer.is_active and _hunters.farmer.state == Zorka.State.PATROL and not lurk.is_wanted() \
+		and _story.phase in [FarmsteadStory.Phase.SEARCH, FarmsteadStory.Phase.KEY]
+	var victim: Player = hook.who_is_his(team, delta)
+	if victim != null and director.is_free():
+		director.start(CoatComesOff.ID, victim.get_multiplayer_authority())
+	elif not is_wanted or hook.has_waited(FarmScareRules.NUMBERS[&"coat_waits"]) and hook.is_unseen(team):
+		hook.stop()
 
 
 # ---- his den -------------------------------------------------------------------------------------------------------------
@@ -317,7 +371,7 @@ func _to_the_window() -> void:
 # ---- a saved game -------------------------------------------------------------------------------------------------------
 
 func get_state() -> Dictionary:
-	return {"on_farm": on_farm, "signs": signs.get_state(), "hidings": hidings, "hidings_at_fridge": hidings_at_fridge, "gone_by": _gone_by}
+	return {"on_farm": on_farm, "signs": signs.get_state(), "hidings": hidings, "hidings_at_fridge": hidings_at_fridge, "gone_by": _gone_by, "one_of_two": one_of_two, "by_coat": _by_coat}
 
 
 func set_state(state: Dictionary) -> void:
@@ -329,7 +383,11 @@ func set_state(state: Dictionary) -> void:
 	_since_hit = 0.0
 	lurk.stop()
 	glass.stop()
+	hook.stop()
 	_tries = 0
+	_by_coat = _whole(state.get("by_coat"), 0)
+	if str(state.get("one_of_two", "")) in [CoatComesOff.ID, AselNiche.ID]:
+		one_of_two = str(state["one_of_two"])
 	hidings = _whole(state.get("hidings"), 0)
 	hidings_at_fridge = mini(_whole(state.get("hidings_at_fridge"), -1), hidings)
 	var gone_by: Variant = state.get("gone_by")
