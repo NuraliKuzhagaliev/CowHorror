@@ -94,7 +94,8 @@ func _look_at_the_words(use: Interactable, called: String) -> void:
 
 ## Not to be used yet: at least the work of it is drawn and heard.
 func _look_at_the_work(use: Interactable, called: String) -> void:
-	if use.kind == Interactable.Kind.TAP:
+	# His hand and the jacket: both hands are drawn by WristClasp, and only while he hangs there (test_bridge_hand).
+	if use.kind == Interactable.Kind.TAP or use.owner is BridgeHand or use.get_parent().get_parent() is BridgeHand:
 		return
 	if use.get_parent() is BikeTyres:
 		(use.get_parent() as BikeTyres).set_to(BikeTyres.State.FLAT)

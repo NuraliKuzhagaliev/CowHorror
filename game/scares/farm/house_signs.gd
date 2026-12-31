@@ -126,7 +126,15 @@ static func _make_note() -> Node3D:
 	note.add_child(body)
 	var use: Interactable = Graybox.add_interactable(body, "PROMPT_READ")
 	use.is_local = true
-	use.interacted.connect(func(player: Player) -> void: player.show_message("FST_FOOD_NOTE"))
+	use.interacted.connect(func(player: Player) -> void:
+		var rustle: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+		rustle.stream = load(PaperReader.SOUNDS % "paper_take") as AudioStream
+		rustle.unit_size = 3.0
+		rustle.bus = Settings.BUS_SFX
+		rustle.finished.connect(rustle.queue_free)
+		note.add_child(rustle)
+		rustle.play()
+		player.show_message("FST_FOOD_NOTE"))
 	return note
 
 

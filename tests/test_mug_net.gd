@@ -155,8 +155,10 @@ func test_a_guest_who_leaves_gives_it_to_him() -> void:
 	var peer: int = await _join()
 	_mug(_host)._apply.rpc(peer, MugGame.Stage.TAG, false)
 	await wait_seconds(0.2)
-	for side: SubViewport in [_client, _host]:
-		(side.get_node(NodePath(str(peer))) as Player).free()
+	(_client.get_node(NodePath(str(peer))) as Player).free()
+	# What their body has sent is still on its way.
+	await wait_physics_frames(6)
+	(_host.get_node(NodePath(str(peer))) as Player).free()
 	_mug(_host).tick(0.1)
 	await wait_seconds(0.2)
 	assert_eq(_mug(_host).holder, MugGame.ARMAN)

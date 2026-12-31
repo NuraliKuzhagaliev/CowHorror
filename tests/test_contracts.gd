@@ -238,7 +238,7 @@ func test_search_spot_notebook_stamina_player_cutscene_additions() -> void:
 	_check_properties(spot, ["items", "searched", "prompt_key"])
 	_check_signals(spot, {"searched_by": 2})
 	var book: Notebook = autofree(Notebook.new())
-	_check_methods(book, {"set_page": 4})
+	_check_methods(book, {"set_page": 5})
 	var stamina: Stamina = autofree(Stamina.new())
 	_check_methods(stamina, {"add": 1})
 	var player: Player = autofree(preload("res://game/player/player.tscn").instantiate())
