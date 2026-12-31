@@ -1,5 +1,5 @@
 extends ScareLabPlace
-## The quiet cards of chapter 1, one word for each: fridge, dog, shadow, lane, friend; `lamp`: with the torch on it.
+## The quiet cards of chapter 1, one word for each: fridge, dog, shadow.
 
 var director: ScareDirector
 
@@ -9,9 +9,6 @@ func at(x: float, y: float, z: float) -> Vector3:
 
 
 func run() -> void:
-	if lab.has("lane") or lab.has("friend"):
-		await _in_the_corn()
-		return
 	await lab.open(RiversideStory.LEVEL_INDEX)
 	director = ScareDirector.of(lab.level)
 	var story: RiversideStory = lab.level.get(&"story") as RiversideStory
@@ -61,37 +58,3 @@ func _go(id: String) -> void:
 	var run_now: ScareRun = director._new_run(1, Transform3D.IDENTITY, 1)
 	print("LAB hit at %.2f, %s ready %s" % [lab.clock, id, card.is_ready(run_now)])
 	director.start(id, 1)
-
-
-func _in_the_corn() -> void:
-	await lab.open(SteppeStory.LEVEL_INDEX)
-	director = ScareDirector.of(lab.level)
-	var story: SteppeStory = lab.level.get(&"story") as SteppeStory
-	for tick: int in 60:
-		if story.events._loss != null:
-			break
-		await lab.wait(0.1)
-	story.set_physics_process(false)
-	await lab.wait(1.5)
-	var place: Vector2 = Vector2(180.0, 0.3)
-	var stand: Callable = func(metre: float) -> void:
-		var here: Vector3 = story.field.ground(Vector2(metre, 0.3)) + Vector3.UP * 0.05
-		lab.stand(lab.own, here, story.field.ground(Vector2(metre + 14.0, 0.0)) + Vector3.UP * 1.4)
-	stand.call(place.x)
-	story.field.begin_in_the_lull()
-	if lab.has("bike"):
-		var own_lamp: SpotLight3D = SpotLight3D.new()
-		own_lamp.light_energy = 3.0
-		own_lamp.spot_range = 22.0
-		lab.own.camera().add_child(own_lamp)
-	await lab.wait(1.0)
-	await lab.shot("0_before")
-	_go(CornLane.ID if lab.has("lane") else CornFriend.ID)
-	if lab.has("lane"):
-		lab.look(lab.own, director._run.place.origin.lerp(lab.own.global_position, 0.5) + Vector3.UP * 1.2)
-	for index: int in 6:
-		await lab.wait(0.8)
-		if index == 3 and lab.has("lamp"):
-			lab.own.flashlight.follow(true, true)
-			lab.look(lab.own, director._run.place.origin + Vector3.UP * 1.0)
-		await lab.shot("%d_corn" % (index + 1))

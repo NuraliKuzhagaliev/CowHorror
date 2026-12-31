@@ -108,9 +108,8 @@ as honest as they are: whatever is repeated comes from where she is.
 | Two rings of a bike's bell (`bell_cow_far`, then `bell_cow_near`), after somebody rang and Arman answered with two | the ride after the locusts, `ThirdBell` | 2 s after his answer; at most twice in an evening, 52 m and then 17 m behind the last of them, beside the road where no lamp stands | on this ride she walks behind them: the two steps at the bus stop are hers too. She does not come closer and does not hunt yet, so nothing is announced that then does not happen |
 | Arman's phone (`arman_ring_body_loop`, dull, as through a body) | the corn, `PhoneInHer` | once by itself between metre 44 and 84, only while she just listens (closeness under 0.45), 10.7 s; at once for whoever dials 261806 there (three times at most; that one call gets through although there is no network) | it hangs on her body every frame, on every peer; it breaks off at closeness 0.86, before the claw (1.0) and before she comes for anybody, and with every other act. The hunt does not know of it: one warning more, never less |
 
-The two cards of the corn (`CornLane`, a lane in the stalks that stops a metre away, and `CornFriend`, one too many in a friend's
-clothes) come only in the lull, while the hunt itself says that she is out of the world (`FieldHunt.is_quiet`). They have none of her
-sounds, and no stalk moves by a card while she is in the corn: then every stalk that moves is hers.
+Nothing of the deck comes in the corn, not in the lull either: every stalk that moves there is hers. (Two cards that waited for the lull were taken
+out on 2026-12-31: it lasts four seconds on that level and lies in the calm after the locusts, so they hardly ever came.)
 
 **Never her cowbell**: that one is real, it hangs on her neck and means where she is (HUNT is its silence). A repeated sound is always
 a thing of theirs: a bike's bell, a phone.
