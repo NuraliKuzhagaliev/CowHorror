@@ -29,14 +29,14 @@ static func strength_at(seconds: float) -> float:
 	return clampf(BREEZE + (PEAK - BREEZE) * gust + flutter, 0.0, 1.0)
 
 
-## The same on the engine's own clock (the one the shaders' TIME runs on).
+## The same on the clock of the game: in a pause it stands still, as the shaders' TIME does, and the gust goes on where it was.
 static func strength_now() -> float:
-	return strength_at(Time.get_ticks_msec() * 0.001)
+	return strength_at(GameClock.msec() * 0.001)
 
 
 ## How far the waves have run until now. Summed step by step, so a gust speeds them up and never throws them.
 static func travel_now() -> float:
-	var now: float = Time.get_ticks_msec() * 0.001
+	var now: float = GameClock.msec() * 0.001
 	if _summed_to >= 0.0:
 		_travel += clampf(now - _summed_to, 0.0, LONGEST_STEP) * wave_speed(strength_at(now))
 	_summed_to = now

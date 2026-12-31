@@ -26,3 +26,16 @@ func test_the_waves_go_forward_evenly() -> void:
 		var now: float = wind.travel_now()
 		assert_between(now - last, 0.0, 0.08)
 		last = now
+
+
+## Whoever opens the menu in the middle of a gust finds the same gust afterwards.
+func test_a_pause_does_not_move_the_wind() -> void:
+	GameClock.stop(get_tree())
+	var strength: float = WindField.strength_now()
+	var travel: float = WindField.travel_now()
+	OS.delay_msec(400)
+	assert_eq(WindField.strength_now(), strength, "the grass stands as it stood")
+	assert_eq(WindField.travel_now(), travel)
+	GameClock.go(get_tree())
+	assert_almost_eq(WindField.strength_now(), strength, 0.02, "and goes on from there")
+	assert_almost_eq(WindField.travel_now(), travel, 0.08)
