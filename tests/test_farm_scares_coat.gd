@@ -164,3 +164,66 @@ func test_the_way_past_it_is_free() -> void:
 	for x: float in [-1.0, 0.0, 1.0]:
 		query.transform = Transform3D(Basis.IDENTITY, CoatHook.FLOOR + Vector3(x, 0.95, 1.4))
 		assert_eq(space.intersect_shape(query).size(), 0, "at %.1f" % x)
+
+
+## Something else has hit them since he went up there: he hangs on, and what was counted meanwhile does not come due later.
+func test_right_after_another_hit_he_stays_a_coat() -> void:
+	await _twice_by_it()
+	await _he_hangs()
+	_scares.director._note("asel_wardrobe", ScareRhythm.Kind.MEDIUM, 1)
+	await _by_it(-1.2)
+	await _by_it(1.4)
+	assert_false(_scares.director.is_playing(), "not two running")
+	assert_true(_hook.is_on())
+	ScareDirector.rhythm.advance(1200.0)
+	_scares._watch_the_coat(FarmsteadScares.LOOK_EVERY)
+	assert_false(_scares.director.is_playing(), "nor out of nothing, a while later")
+	_far()
+	_scares._watch_the_coat(FarmsteadScares.LOOK_EVERY)
+	await _by_it(-1.2)
+	await _by_it(1.4)
+	assert_eq(_scares.director.playing(), CoatComesOff.ID, "whoever goes by him again has him")
+
+
+func test_he_is_in_one_place() -> void:
+	var lost: LostThings = _level.lost
+	_farmer.activate(CoatHook.FLOOR + Vector3(1.0, 0.05, 1.4))
+	assert_true(lost._is_he_free())
+	await _twice_by_it()
+	await _he_hangs()
+	assert_true(_hook.is_on())
+	assert_false(lost._is_he_free(), "as a coat he tidies nothing up")
+	_hook.stop()
+	assert_true(lost._is_he_free())
+	_scares.lurk.go_there()
+	assert_false(lost._is_he_free(), "on his way to his den neither")
+	_scares.lurk.stop()
+	assert_true(lost._is_he_free())
+
+
+func test_the_level_goes_while_he_hangs_or_comes_off() -> void:
+	await _twice_by_it()
+	await _he_hangs()
+	await _by_it(-1.2)
+	await _by_it(1.4)
+	assert_eq(_scares.director.playing(), CoatComesOff.ID)
+	_level.free()
+	await wait_process_frames(2)
+	assert_almost_eq(AudioMix.hush(), 0.0, 0.01)
+	assert_engine_error_count(0)
+
+
+func test_in_the_soft_mode_his_face_stays_further_off() -> void:
+	var faces: Array[float] = []
+	for mode: int in [Settings.Scares.FULL, Settings.Scares.SOFT]:
+		Settings.scares = mode
+		_hook.show_step(CoatHook.Step.REACHES)
+		var eyes: Vector3 = CoatHook.FLOOR + Vector3(1.4, 1.65, 1.5)
+		for tick: int in 60:
+			_hook.reach_for(eyes, CoatHook.COMES_AFTER + CoatHook.COMES_FOR)
+			await wait_process_frames(1)
+		faces.append(_hook._head().distance_to(eyes))
+		_hook.show_step(CoatHook.Step.COAT)
+	Settings.scares = Settings.Scares.FULL
+	gut.p("his head from the eyes: %.2f m, soft %.2f m" % faces)
+	assert_gt(faces[1], faces[0] * 1.6)

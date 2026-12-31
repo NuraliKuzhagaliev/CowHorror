@@ -205,9 +205,9 @@ func _may_be_his(called: String) -> bool:
 		and item.linear_velocity.length() < RESTS
 
 
-## Not while he hunts or has somebody in his hands.
+## Not while he hunts or has somebody in his hands, nor while he hangs as a coat, sits in his den or is on his way there: he is in one place.
 func _is_he_free() -> bool:
-	return _farmer.is_active and not _farmer.is_hunting() and not _carry.is_on()
+	return _farmer.is_active and not _farmer.is_hunting() and not _carry.is_on() and not _farmer.is_lurking() and not _farmer.stand.is_awaited
 
 
 func _is_somebody_near(at: Vector3) -> bool:

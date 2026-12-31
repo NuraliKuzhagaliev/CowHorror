@@ -7,6 +7,9 @@ extends RefCounted
 var seat: Vector3 = Vector3.ZERO
 var faces: Vector3 = Vector3.FORWARD
 
+## Host: he is on his way to where a scare wants him.
+var is_awaited: bool = false
+
 var _holder: Object
 ## `func(pose: FarmerPose) -> void`, from `FarmsteadFarmer._pose_body`.
 var _wish: Callable

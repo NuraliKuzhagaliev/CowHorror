@@ -58,6 +58,8 @@ var _face: ScareFace
 var _breath: AudioStreamPlayer3D
 var _waited: float = 0.0
 var _stared: float = 0.0
+## Host: somebody was his and it might not be: he is a coat until they have all gone on.
+var _lets_be: bool = false
 
 
 static func create(level: Node3D, who: FarmsteadFarmer) -> CoatHook:
@@ -157,6 +159,7 @@ func walk_up() -> void:
 		farmer.drop_errand()
 		_waited = 0.0
 		_stared = 0.0
+		_lets_be = false
 		_apply_step.rpc(Step.HANGS)
 	else:
 		farmer.check_cage(before, 2.0)
@@ -165,6 +168,9 @@ func walk_up() -> void:
 ## Host, while he hangs there: whoever has passed him with his back to him, or stands and stares.
 func who_is_his(team: Array[Player], delta: float) -> Player:
 	_waited += delta
+	if _lets_be:
+		_lets_be = team.any(func(player: Player) -> bool: return absf(along(player.global_position)) < GONE_BY)
+		return null
 	var stares: bool = false
 	for player: Player in team:
 		var x: float = along(player.global_position)
@@ -184,12 +190,20 @@ func who_is_his(team: Array[Player], delta: float) -> Player:
 	return null
 
 
+## Host: not now. A stare that has been counted, or a back that was turned to him, does not come due later.
+func let_be() -> void:
+	_lets_be = true
+	_stared = 0.0
+
+
 func has_waited(seconds: float) -> bool:
 	return _waited >= seconds
 
 
-## Host: he is down, a step before the wall.
+## Host: he is down, a step before the wall. When the level goes, he may be gone before this is.
 func step_down() -> void:
+	if not is_inside_tree() or not farmer.is_inside_tree():
+		return
 	farmer.global_position = Vector3(global_position.x, farmer.global_position.y, global_position.z + STEPS_OUT)
 	farmer.reset_physics_interpolation()
 
@@ -232,7 +246,7 @@ func show_step(to: Step) -> void:
 			_player.play(&"farmer_off_hook", 0.05)
 
 
-## Every peer, by the card's clock: his mouth opens, and he comes off the wall towards these eyes.
+## Every peer, by the card's clock: his mouth opens, and he comes off the wall towards these eyes, in the soft mode not so near.
 func reach_for(eyes: Vector3, clock: float) -> void:
 	_face.scream(clampf(clock / COMES_AFTER, 0.0, 1.0))
 	var share: float = clampf((clock - COMES_AFTER) / COMES_FOR, 0.0, 1.0)
@@ -240,7 +254,7 @@ func reach_for(eyes: Vector3, clock: float) -> void:
 	var to: Vector3 = to_local(eyes) * Vector3(1.0, 0.0, 1.0)
 	_likeness.rotation = Vector3(BENDS * share, atan2(to.x, to.z) * share, 0.0)
 	# His head is held where it is to be, whatever his back and his neck do in the clip.
-	var out: float = clampf(to.length() - KEEPS_OFF, 0.0, COMES_OUT)
+	var out: float = clampf(to.length() - ScareKit.stand_off(KEEPS_OFF), 0.0, COMES_OUT)
 	var head: Vector3 = _likeness.basis * (_likeness.global_transform.affine_inverse() * _head())
 	var there: Vector3 = to.normalized() * out - head
 	there.y = clampf(to_local(eyes).y + OVER_THEM - head.y, -DOWN_AT_MOST, 0.0)
