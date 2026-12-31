@@ -97,11 +97,15 @@ var _out_in: float = -1.0
 var _horizon: DreamHorizon = DreamHorizon.new()
 var _doom_in: float = -1.0
 var _is_trapped: bool = false
+## Made gently and not all there yet: the eyes stay shut.
+var _is_unseen: bool = false
 
 
-static func create(theme_index: int, seed_value: int, characters: Array[int], knows: bool = false) -> Dream:
+## `gently`: made over several frames while the eyes are still shut; else all of it at once.
+static func create(theme_index: int, seed_value: int, characters: Array[int], knows: bool = false, gently: bool = false) -> Dream:
 	var dream: Dream = Dream.new()
 	dream.knows_the_rule = knows
+	dream._is_unseen = gently
 	dream.name = "Dream"
 	dream.theme = DreamRules.THEMES[clampi(theme_index, 0, DreamRules.THEMES.size() - 1)]
 	dream.position = PLACE
@@ -116,6 +120,7 @@ func _build(seed_value: int, characters: Array[int]) -> void:
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world = DreamWorld.create(theme, seed_value)
+	world.is_gentle = _is_unseen
 	walker = DreamWalker.create(_environment)
 	walker.position = DreamWorld.START_AT
 	walker.surface = FLOORS[theme]
@@ -182,11 +187,8 @@ func _build_sky() -> void:
 	_sky = ShaderMaterial.new()
 	_sky.shader = SKY_SHADER
 	_sky.set_shader_parameter(&"void_first", PLAIN_SKY[theme] == "")
-	if PLAIN_SKY[theme] != "":
-		_sky.set_shader_parameter(&"sky_a", load(PICTURES % PLAIN_SKY[theme]))
-	_sky.set_shader_parameter(&"sky_b", load(PICTURES % DREAM_SKY[theme]))
-	_sky.set_shader_parameter(&"star_tex", load(PICTURES % "sky_stars"))
-	_sky.set_shader_parameter(&"cloud_tex", load(PICTURES % "sky_clouds"))
+	if not _is_unseen:
+		_hang_pictures()
 	_sky.set_shader_parameter(&"mix_a", CLOUDS if theme == &"tree" else STARS)
 	_sky.set_shader_parameter(&"yaw", DUSK_YAW if theme == &"tree" else atan2(MOON_WAY.x, -MOON_WAY.z))
 	_sky.set_shader_parameter(&"pixel", 2.0)
@@ -211,6 +213,15 @@ func _build_sky() -> void:
 	_paint_sky()
 
 
+## The pictures of the sky.
+func _hang_pictures() -> void:
+	if PLAIN_SKY[theme] != "":
+		_sky.set_shader_parameter(&"sky_a", load(PICTURES % PLAIN_SKY[theme]))
+	_sky.set_shader_parameter(&"sky_b", load(PICTURES % DREAM_SKY[theme]))
+	_sky.set_shader_parameter(&"star_tex", load(PICTURES % "sky_stars"))
+	_sky.set_shader_parameter(&"cloud_tex", load(PICTURES % "sky_clouds"))
+
+
 func _build_screen() -> void:
 	_screen = ShaderMaterial.new()
 	_screen.shader = SCREEN_SHADER
@@ -228,7 +239,16 @@ func _build_screen() -> void:
 func _ready() -> void:
 	walker.camera.fov = Settings.field_of_view
 	walker.camera.make_current()
-	_blink(1.0, 0.0, EYES_OPEN)
+	if not _is_unseen:
+		_blink(1.0, 0.0, EYES_OPEN)
+
+
+## Behind the shut eyes a piece of the world is made each tick, then the sky; then they open.
+func _open_when_it_stands() -> void:
+	if world.stands():
+		_is_unseen = false
+		_hang_pictures()
+		_blink(1.0, 0.0, EYES_OPEN)
 
 
 func _blink(from: float, to: float, seconds: float) -> void:
@@ -326,6 +346,8 @@ func _paint_sky() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _is_unseen and not is_over:
+		_open_when_it_stands()
 	if is_realized and not is_over:
 		_weigh(delta)
 	_horizon.advance(delta, world.scenery.is_long(walker.position), world.rot, Settings.camera_shake)

@@ -74,6 +74,8 @@ func path_there() -> PackedVector3Array:
 
 ## So long nothing of it moves on: a trap has them (DreamTrap).
 var is_waiting: bool = false
+## Arman stands at the right mark and shows it (DreamLesson): the fork stays where it is.
+var is_shown: bool = false
 
 
 ## A trap takes the sleeper: the marks go out.

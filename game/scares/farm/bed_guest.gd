@@ -32,6 +32,13 @@ const UNDER: float = 1.0
 ## Kneeling up, and what little light there is on her face.
 const KNEELS: float = 0.36
 const SHOWS: float = 0.55
+## Up she kneels so far behind the middle of the cloth. Whoever leans against the tail gate has her beside them: to their eyes she comes up further in.
+const KNEELS_AT: float = 0.1
+const FURTHER_IN: float = 0.5
+const BY_THE_TAIL: float = 2.0
+## Her face over the place where she kneels, and before it.
+const FACE_HIGH: float = 0.72
+const FACE_AHEAD: float = 0.16
 
 var asel: Asel
 ## 0 under the cloth, 1 up.
@@ -39,6 +46,7 @@ var risen: float = 0.0
 ## 1 with her under it, 0 flat.
 var filled: float = 1.0
 
+var _truck: PickupTruck
 var _finale: FarmFinale
 var _kit: ScareKit
 var _cloth: MeshInstance3D
@@ -54,6 +62,7 @@ static func create(truck: PickupTruck, finale: FarmFinale, girl: Asel, kit: Scar
 	var made: BedGuest = BedGuest.new()
 	made.name = NODE_NAME
 	made.asel = girl
+	made._truck = truck
 	made._finale = finale
 	made._kit = kit
 	made.position = LIES
@@ -147,12 +156,33 @@ func _show_her(share: float) -> void:
 	asel.global_transform = _her_place(share)
 	_light.visible = true
 	_light.light_energy = SHOWS * share
-	_light.global_position = asel.face_point() + global_basis * Vector3(0.12, 0.16, -0.42)
+	_light.global_position = asel.face_point() + asel.global_basis * Vector3(0.12, 0.16, -0.42)
 
 
-## Beside the tail gate, turned to whoever looks out of the cab.
+## Beside the tail gate, turned to whoever looks: every one of them has her eyes on themselves.
 func _her_place(share: float) -> Transform3D:
-	return global_transform.orthonormalized() * Transform3D(Basis.IDENTITY, Vector3(0.0, KNEELS + (share - 1.0) * UNDER, 0.1))
+	var kneels: Transform3D = _kneels_for(_truck.occupants.find(multiplayer.get_unique_id()))
+	return global_transform.orthonormalized() * kneels.translated(Vector3.UP * (share - 1.0) * UNDER)
+
+
+## Where she comes up for whoever sits there (from the cab, or on foot: turned to the cab).
+func _kneels_for(seat: int) -> Transform3D:
+	var at: Vector3 = Vector3(0.0, KNEELS, KNEELS_AT)
+	if not TruckLayout.is_bed(seat):
+		return Transform3D(Basis.IDENTITY, at)
+	var sits: Vector3 = TruckLayout.SEATS[seat] - LIES
+	if is_by_the_tail(seat):
+		at.z -= FURTHER_IN
+	return Transform3D(Basis(Vector3.UP, atan2(at.x - sits.x, at.z - sits.z)), at)
+
+
+static func is_by_the_tail(seat: int) -> bool:
+	return TruckLayout.is_bed(seat) and TruckLayout.SEATS[seat].z > BY_THE_TAIL
+
+
+## Her face as whoever sits there will see it (the world).
+func face_for(seat: int) -> Vector3:
+	return global_transform.orthonormalized() * _kneels_for(seat) * Vector3(0.0, FACE_HIGH, -FACE_AHEAD)
 
 
 func _rustle(volume_db: float) -> void:

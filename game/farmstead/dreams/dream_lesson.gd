@@ -87,6 +87,7 @@ func stop() -> void:
 	if stage == Stage.DONE:
 		return
 	stage = Stage.DONE
+	_way.is_shown = false
 	if arman != null:
 		arman.queue_free()
 		arman = null
@@ -141,6 +142,7 @@ func _wait_for_the_fork() -> void:
 	_onward = _way.right_way()
 	_stops_at = _place_beside()
 	_appear(_stops_at if _is_short else _behind_them())
+	_way.is_shown = true
 	if _is_short:
 		arman.face(_onward)
 		_set_the_door_ajar()

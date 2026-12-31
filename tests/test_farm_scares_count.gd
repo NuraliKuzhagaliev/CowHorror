@@ -93,3 +93,22 @@ func test_their_eyes_come_back_to_him() -> void:
 	_finale._clock = FarmFinale.HE_COMES_AFTER + FarmFinaleShow.RUN_SECONDS + FarmFinale.BACK_ON_HIM + 0.05
 	_finale._look_past_them()
 	assert_true(_finale._done.has(&"eyes_again"))
+
+
+## From wherever they sit her face is before them, and her eyes are on them.
+func test_she_is_to_be_seen_from_every_seat() -> void:
+	for seat: int in TruckLayout.SEAT_COUNT:
+		_truck.occupants.fill(0)
+		_truck.occupants[seat] = 1
+		var show: FarmFinaleShow = _stalled()
+		show.clock = show.counted_until() + BedGuest.UP_AFTER + BedGuest.RISES_FOR + 0.05
+		await wait_process_frames(2)
+		var face: Vector3 = _guest.asel.face_point()
+		assert_lt(face.distance_to(_guest.face_for(seat)), 0.16, "seat %d: there the eyes are brought" % seat)
+		if TruckLayout.is_bed(seat):
+			var sits: Vector3 = _truck.to_global(TruckLayout.SEATS[seat])
+			var gap: Vector3 = (sits - _guest.asel.global_position) * Vector3(1.0, 0.0, 1.0)
+			assert_gt(gap.length(), 0.5, "seat %d: not in their face" % seat)
+			assert_gt((-_guest.asel.global_basis.z).dot(gap.normalized()), 0.95, "seat %d: she looks at them" % seat)
+		_finale.reset()
+		await wait_process_frames(2)

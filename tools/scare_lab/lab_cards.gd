@@ -1,5 +1,5 @@
 extends ScareLabPlace
-## The quiet cards of chapter 1, one word for each: fridge, dog, shadow.
+## The quiet cards of chapter 1, one word for each: fridge, dog.
 
 var director: ScareDirector
 
@@ -39,18 +39,6 @@ func run() -> void:
 			await lab.shot("%d_growls" % (index + 1))
 		await lab.wait(3.0)
 		await lab.shot("5_sleeps")
-	else:
-		story.friend.place(story.on_ground([RiversideStory.WAY_TO_WAIT[2]])[0], PI)
-		lab.stand(lab.own, at(1577.4, 9.25, -101.4), at(1578.9, 10.7, -97.9))
-		await lab.wait(1.0)
-		await lab.shot("0_before")
-		_go(WindowShadow.ID)
-		for index: int in 3:
-			await lab.wait(1.3)
-			await lab.shot("%d_shadow" % (index + 1))
-		lab.look(lab.own, story.friend.global_position + Vector3.UP * 1.4)
-		await lab.wait(0.3)
-		await lab.shot("4_whose")
 
 
 func _go(id: String) -> void:

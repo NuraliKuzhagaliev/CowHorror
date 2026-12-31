@@ -29,6 +29,11 @@ func path_there() -> PackedVector3Array:
 	return PackedVector3Array([fork]) if _arms.has(right_place()) else PackedVector3Array()
 
 
+## The paths decide where a mark can stand.
+func _is_choosy() -> bool:
+	return false
+
+
 ## The first ones are seen from the fork, and that may be far off.
 func _too_far() -> float:
 	return INF if _arms.has(marks[0].position) else TOO_FAR

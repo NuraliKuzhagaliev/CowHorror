@@ -194,6 +194,9 @@ func test_at_the_first_fork_the_right_one_points_clearly_sideways() -> void:
 			assert_between(absf(comes.angle_to(dream.way.right_way())), 0.6, 2.4, "%s, seed %d" % [dream.theme, number])
 			if theme != 2:
 				assert_true(dream.world.is_clear(dream.walker.position + Vector3.UP * DreamWalker.EYE, dream.way.right_place() + Vector3.UP * 1.3), "%s, seed %d: seen from there" % [dream.theme, number])
+			if dream.way is DreamWayOpen and theme != 2:
+				var way: DreamWayOpen = dream.way as DreamWayOpen
+				assert_true(way._is_pointed_at(way.right_place(), way._ahead[1]), "%s, seed %d: nothing hides what it points at" % [dream.theme, number])
 			dream.free()
 
 

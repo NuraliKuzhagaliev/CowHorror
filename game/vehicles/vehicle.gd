@@ -182,6 +182,15 @@ signal parts_changed
 @export var ignition_required: bool = false
 ## Cranks that only cough before the engine runs (the first start after a repair: 1, then the second crank runs).
 var coughs_left: int = 0
+## Host: something has the eyes of the driver (StarterPalm). What the starter has to say waits until it is over.
+var is_hushed: bool = false:
+	set(value):
+		is_hushed = value
+		if not is_hushed and not _unsaid.is_empty():
+			var words: String = _unsaid
+			_unsaid = ""
+			_tell_driver(words)
+var _unsaid: String = ""
 var lights_on: bool = false
 ## Host: when the driver's last request for the headlights was taken.
 var _switched_msec: int = -VehicleRules.SWITCH_MSEC
@@ -1911,6 +1920,7 @@ func _apply_sputter(seconds: float) -> void:
 func _begin_crank() -> void:
 	if not engine_off() or is_wrecked:
 		return
+	_unsaid = ""
 	set_engine(EngineState.CRANKING)
 	_crank_left = VehicleRules.CRANK_SECONDS
 	NoiseSystem.report(global_position, VehicleRules.CRANK_NOISE, NoiseSystem.Kind.ENGINE, driver())
@@ -1921,7 +1931,6 @@ func _finish_crank() -> void:
 	var has_fuel: bool = fuel == null or fuel.litres > 0.0
 	var ok: bool = not can_start.is_valid() or bool(can_start.call())
 	var result: StringName = VehicleRules.crank_result(has_fuel, ok, coughs_left)
-	var who: Player = _player_of(driver())
 	match result:
 		&"run":
 			_sputter_host = 0.0
@@ -1931,12 +1940,18 @@ func _finish_crank() -> void:
 			set_engine(EngineState.OFF)
 			NoiseSystem.report(global_position, VehicleRules.CRANK_NOISE, NoiseSystem.Kind.ENGINE, driver())
 			_apply_crank_sound.rpc("cough")
-			if who != null:
-				who.show_message("VEH_MSG_COUGH")
+			_tell_driver("VEH_MSG_COUGH")
 		_:
 			set_engine(EngineState.OFF)
-			if who != null:
-				who.show_message("VEH_MSG_NO_FUEL" if not has_fuel else _wont_start_key())
+			_tell_driver("VEH_MSG_NO_FUEL" if not has_fuel else _wont_start_key())
+
+
+func _tell_driver(message_key: String) -> void:
+	var who: Player = _player_of(driver())
+	if is_hushed:
+		_unsaid = message_key
+	elif who != null:
+		who.show_message(message_key)
 
 
 func _wont_start_key() -> String:

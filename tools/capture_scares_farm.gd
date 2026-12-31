@@ -504,6 +504,10 @@ func _starter() -> void:
 	print("NOTE step ", _scares().glass.step, " at ", farmer.global_position)
 	if _args.has("aside"):
 		_turn_to(pickup.vehicle.to_global(Vector3(-1.4, 1.6, -0.6)))
+	if _args.has("down"):
+		_turn_to(pickup.vehicle.to_global(Vector3(-0.3, 1.3, -1.0)))
+	if _args.has("soft"):
+		Settings.scares = Settings.Scares.SOFT
 	pickup.vehicle._begin_crank()
 	await _wait(1.2)
 	_is_timing = true

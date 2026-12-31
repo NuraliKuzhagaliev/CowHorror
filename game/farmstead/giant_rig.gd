@@ -267,6 +267,12 @@ func face() -> Vector3:
 	return _model.transform * stride.head_out
 
 
+## What is seen of him stands so far beside his own place (his own space, level); on this machine only.
+func stand_aside(by: Vector3) -> void:
+	_model.position.x = by.x
+	_model.position.z = by.z
+
+
 func _into_model(point: Vector3) -> Vector3:
 	return _skeleton.global_transform.affine_inverse() * point
 

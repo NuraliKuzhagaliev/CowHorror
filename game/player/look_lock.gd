@@ -64,8 +64,8 @@ func hold_those(who: Array[Player], point: Vector3, seconds: float, view: float 
 
 
 ## This peer alone: the own player's eyes go to `point` (somebody has found something small to read).
-func hold_own(point: Vector3, seconds: float, view: float = 0.0) -> void:
-	_apply_hold(point, seconds, view)
+func hold_own(point: Vector3, seconds: float, view: float = 0.0, soft: float = 0.0) -> void:
+	_apply_hold(point, seconds, view, soft)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -155,5 +155,15 @@ func _turn(player: Player, share: float) -> void:
 	var to: Vector3 = _point - view.origin
 	var ahead: Vector3 = -view.basis.z
 	var yaw: float = wrapf(PathWalker.yaw_of(to) - PathWalker.yaw_of(ahead), -PI, PI)
+	if player.vehicle != null:
+		var sits: float = player.vehicle.global_rotation.y + player.vehicle.seat_yaw(player.seat)
+		yaw = way_round(wrapf(PathWalker.yaw_of(ahead) - sits, -PI, PI), yaw)
 	var pitch: float = atan2(to.y, Vector2(to.x, to.z).length())
 	player.turn_view(yaw * share, (pitch - player.get_pitch()) * share, RIDER_LIMIT)
+
+
+## Nobody turns their head round over their own back: when the short way to a point leads there, a rider goes the long way, past the front.
+## `now`: how far the head is turned already; `yaw`: the short way (radians).
+static func way_round(now: float, yaw: float) -> float:
+	var other: float = yaw - signf(yaw) * TAU
+	return other if absf(now + yaw) > RIDER_LIMIT and absf(now + other) <= RIDER_LIMIT else yaw

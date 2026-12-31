@@ -40,6 +40,9 @@ const EYES_ABOVE: float = 1.9
 ## While he points past them at the bed: so far under his feet they look, and so long after she has him they are on him again.
 const EYES_SINK: float = 0.9
 const BACK_ON_HIM: float = 0.1
+## Whoever sits in the bed itself has her an arm's length away: their eyes go so far of the way from him to her face, and do not narrow. By the tail
+## gate he is behind them and she is before them: there they see her alone.
+const TO_HER: float = 0.7
 ## [this stage's clock (STALL, then GO), the talk].
 const COUNTED_AT: float = HE_COMES_AFTER + FarmFinaleShow.RUN_SECONDS + FarmFinaleShow.COUNTS_FROM + 0.5
 const LIGHT_SEEN_AT: float = 2.4
@@ -178,10 +181,23 @@ func _look_past_them() -> void:
 	var back_at: float = HE_COMES_AFTER + FarmFinaleShow.RUN_SECONDS + BACK_ON_HIM
 	if _clock >= comes_at and _clock < back_at and not _done.has(&"eyes_past"):
 		_done[&"eyes_past"] = true
-		_eyes.hold_on(_caught + Vector3.DOWN * EYES_SINK, back_at - _clock + 0.2, EYES[1].z)
+		var point: Vector3 = _caught + Vector3.DOWN * EYES_SINK
+		_eyes.hold_on(point, back_at - _clock + 0.2, EYES[1].z)
+		for player: Player in Graybox.players(get_tree()):
+			var seat: int = _truck.occupants.find(player.get_multiplayer_authority())
+			if TruckLayout.is_bed(seat):
+				var her: Vector3 = BedGuest.of(_truck).face_for(seat)
+				if not BedGuest.is_by_the_tail(seat):
+					her = _between(player.view_transform().origin, point, her)
+				_eyes.hold_those([player], her, back_at - _clock + 0.2)
 	elif _clock >= back_at and _done.has(&"eyes_past") and not _done.has(&"eyes_again"):
 		_done[&"eyes_again"] = true
 		_eyes.hold_on(_caught + Vector3.UP * EYES_ABOVE, maxf(EYES[1].x + EYES[1].y - _clock, 0.1), EYES[1].z)
+
+
+## A point `TO_HER` of the turn from him to her, as these eyes see the two.
+static func _between(eyes: Vector3, him: Vector3, her: Vector3) -> Vector3:
+	return eyes + eyes.direction_to(him).slerp(eyes.direction_to(her), TO_HER) * 4.0
 
 
 func _say_once(called: StringName, beats: Array) -> void:

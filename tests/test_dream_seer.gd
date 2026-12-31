@@ -38,6 +38,7 @@ class Seer:
 	var _goal_now: Vector3 = Vector3.INF
 	var _turned: float = 0.0
 	var _is_in_a_room: bool = false
+	var _stood_for: float = 0.0
 
 	func tick() -> void:
 		if dream.theme == &"house":
@@ -62,6 +63,29 @@ class Seer:
 		Input.action_release(&"move_forward")
 		dream.walker.rotation.y += TURNS * STEP
 		_turned += TURNS * STEP
+
+	## A place nobody can walk to (in the midst of a pillar) is given up, as anybody would do who stands before it; to a fire that was too far off
+	## to find the whole way they look again from there.
+	func walk() -> void:
+		_stood_for = _stood_for + STEP if Input.is_action_pressed(&"move_forward") and dream.walker.velocity.length() < 0.1 else 0.0
+		if dream.theme != &"house" and _stood_for > 2.0:
+			# Up against a wall: nobody goes on pushing at it.
+			_stood_for = 0.0
+			onward = Vector3.INF
+			_goal_now = Vector3.INF
+			_goals.clear()
+			_points.clear()
+			_turned = 0.0
+			dream.walker.rotation.y += PI
+			return
+		if dream.theme != &"house" and not _points.is_empty() and not _goals.is_empty() and _feet().distance_to(_points[-1]) < 0.5 \
+				and _points[-1].distance_to(_goals[0]) > 0.5:
+			if onward.is_finite() and _goals[0].distance_to(onward) < 0.5:
+				onward = Vector3.INF
+			_goals.clear()
+			_points.clear()
+			return
+		super()
 
 	func _go_to(at: Vector3) -> void:
 		if not _goal_now.is_finite() or _goal_now.distance_to(at) > 0.5 or _goals.is_empty():
@@ -114,10 +138,16 @@ class Seer:
 				_go_to(onward)
 			return
 		_look_about()
-		if _turned > TAU * 2.0:
+		if _turned > TAU * 2.0 and not _is_false_one_ahead():
 			# Nothing to be seen from here.
 			_turned = 0.0
 			onward = _feet() + dream.walker.forward() * 6.0
+
+	## Nobody walks on through a fire they have just read as false.
+	func _is_false_one_ahead() -> bool:
+		return known.any(func(one: DreamMark) -> bool:
+			var there: Vector3 = _feet() + dream.walker.forward() * 7.0
+			return Geometry3D.get_closest_point_to_segment(one.position, _feet(), there).distance_to(one.position) < DreamWayOpen.REACHED + 0.5)
 
 	func _is_clear(mark: DreamMark) -> bool:
 		return dream.world.is_clear(dream.walker.position + Vector3.UP * DreamWalker.EYE, mark.position + Vector3.UP * 1.3)
@@ -163,7 +193,8 @@ class Seer:
 
 
 func test_who_only_looks_gets_out_of_the_bridge() -> void:
-	await _see_out(0, [3, 42])
+	# Between the pillars most is hidden: more worlds than elsewhere.
+	await _see_out(0, [3, 8, 17, 42])
 
 
 func test_who_only_looks_gets_out_of_the_house() -> void:

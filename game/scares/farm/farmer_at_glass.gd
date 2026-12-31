@@ -24,6 +24,8 @@ const GLOW: Color = Color(1.0, 0.66, 0.3)
 const AT_WINDOW: Vector3 = Vector3(-1.42, 0.0, -1.65)
 const WAY_ROUND: Array[Vector3] = [Vector3(-1.42, 0.0, -1.65), Vector3(-1.62, 0.0, 3.35), Vector3(1.6, 0.0, 3.35), Vector3(1.6, 0.0, -0.3)]
 const ROUND_PACE: float = 1.55
+## So long after he has turned from the glass the driver is told about the starter.
+const WORDS_AFTER: float = 0.9
 ## On the windscreen before the driver's eyes, and the way out of the glass there. At the side window only his friends would see it.
 const PALM_ON: Vector3 = Vector3(-0.36, 1.66, -0.56)
 const GLASS_OUT: Vector3 = Vector3(0.0, 0.437, -0.899)
@@ -112,6 +114,8 @@ func _physics_process(delta: float) -> void:
 	_place_him()
 	if not multiplayer.is_server():
 		return
+	if step == Step.ROUND and truck.is_hushed and _clock >= WORDS_AFTER:
+		truck.is_hushed = false
 	if truck.engine == Vehicle.EngineState.RUNNING or farmer.state in [Zorka.State.STUNNED, Zorka.State.FLEE]:
 		stop()
 	elif step == Step.PASSES and _clock >= PASSES_FOR:
@@ -135,6 +139,7 @@ func show_step(to: Step) -> void:
 	if step == Step.OFF:
 		farmer.stand.give_back(self)
 		_looks_at = Vector3.INF
+		truck.is_hushed = false
 	else:
 		farmer.stand.take(self, wish)
 		_place_him()
@@ -147,6 +152,12 @@ func show_step(to: Step) -> void:
 
 func look_at_them(at: Vector3) -> void:
 	_looks_at = at
+
+
+## On this machine alone: so far (metres) his whole body is nearer to these eyes than he stands.
+func lean_in(metres: float, to: Vector3) -> void:
+	var way: Vector3 = (to - farmer.to_global(farmer.rig().face())) * Vector3(1.0, 0.0, 1.0)
+	farmer.rig().stand_aside(farmer.global_basis.inverse() * way.normalized() * metres if metres > 0.0 else Vector3.ZERO)
 
 
 ## In one frame he is there: his palm is on the glass, his lantern still low.
