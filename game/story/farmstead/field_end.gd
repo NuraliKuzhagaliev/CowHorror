@@ -100,9 +100,10 @@ func _mind_the_checkpoint(ahead: Vector2) -> void:
 ## Host: these sit on free bikes of the farm on the track, the first at this metre, the others behind, and roll.
 func _mount(team: Array[Player], first: float) -> void:
 	var free: Array[Vehicle] = []
-	for index: int in 4:
-		var bike: Vehicle = _level.get_node_or_null("Bike%d" % index) as Vehicle
-		if bike != null and (bike.driver() == 0 or team.any(func(player: Player) -> bool: return bike.driver() == player.get_multiplayer_authority())):
+	var bikes: TeamBikes = TeamBikes.of(_level)
+	bikes.settle(true)
+	for bike: Vehicle in bikes.used():
+		if bike.driver() == 0 or team.any(func(player: Player) -> bool: return bike.driver() == player.get_multiplayer_authority()):
 			free.append(bike)
 	for index: int in mini(team.size(), free.size()):
 		var at: Vector2 = Vector2(first - RIDES_APART * index, 0.0)

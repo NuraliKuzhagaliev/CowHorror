@@ -3,7 +3,8 @@
 The face of char_p5 is a drawing of 64 by 64 pixels in the corner of his atlas, on a head without a mouth. So the fright is
 drawn too, with the colours that are there (nothing is pasted): `tex_p5_afraid.png` (the brows up and together, white all round
 the pupils, the lips drawn back) and `tex_p5_shout.png` (the mouth torn open), `tex_p5_afraid_down.png` the first with the eyes
-cast down. The head gets one blend shape, `mouth_open`: chin and jaw go down, the cheeks in; the painted mouth is stretched with them.
+cast down, and `tex_p5_rage.png`, which is not fear at all (the tenth fall, ArmanKnock): the brows right down on eyes that are nearly all
+white, the mouth torn to the cheeks. The head gets one blend shape, `mouth_open`: chin and jaw go down, the cheeks in; the painted mouth is stretched with them.
 Run from the root of the project: python tools/scares/build_arman_fear.py"""
 
 from __future__ import annotations
@@ -133,6 +134,53 @@ def shout(atlas: Image.Image) -> Image.Image:
     return half.onto(atlas)
 
 
+def rage(atlas: Image.Image) -> Image.Image:
+    half = Half(atlas)
+    wipe(half)
+    # The sockets are holes, darkest at the nose.
+    half.rows(18, [(5, 17), (4, 19), (3, 20), (3, 20), (2, 20), (2, 20), (2, 20), (2, 20), (2, 20), (2, 20), (3, 20), (3, 19), (4, 19), (5, 18), (6, 17),
+                   (8, 15)], DARK)
+    half.rows(20, [(6, 16), (4, 17), (3, 18), (3, 18), (3, 18), (3, 18), (3, 18), (4, 18), (4, 18), (5, 17), (6, 16), (8, 14)], HAIR)
+    half.rows(21, [(7, 15), (5, 17), (4, 18), (4, 18), (4, 18), (4, 18), (5, 18), (5, 17), (7, 16), (9, 14)], BLACK)
+    # No lids are left: white all round, and the pupils are two pins that look at nobody but you.
+    half.rows(22, [(9, 14), (7, 16), (6, 17), (6, 17), (6, 17), (7, 16), (8, 15)], WHITE)
+    half.line([(9, 22), (14, 22)], GREY)
+    half.line([(6, 24), (6, 26)], GREY)
+    half.line([(17, 24), (17, 26)], RED)
+    half.line([(8, 28), (15, 28)], RED)
+    half.line([(15, 25), (16, 24)], RED)
+    half.rows(25, [(11, 12)], BLACK)
+    half.line([(11, 24), (12, 24)], BLACK)
+    # The brow hardly moves: it has come down a little over the nose, no more than that.
+    half.area([(4, 18), (7, 16), (13, 14), (18, 16), (18, 17), (12, 16), (7, 19), (4, 20)], HAIR)
+    half.line([(1, 14), (1, 21)], DARK)
+    half.line([(3, 16), (2, 19)], DARK)
+    half.line([(0, 29), (3, 31)], SHADE)
+    half.line([(7, 33), (14, 33)], DARK)
+    half.line([(5, 32), (8, 35)], SHADE)
+    # The cheeks have fallen in.
+    half.rows(34, [(15, 20), (14, 20), (13, 20), (12, 20), (12, 20), (12, 20), (12, 20), (12, 20), (12, 20), (12, 20), (13, 20), (13, 20), (14, 20)], SHADE)
+    half.rows(37, [(16, 20), (15, 20), (14, 20), (14, 20), (14, 20), (14, 20), (15, 20), (16, 20)], DARK)
+    half.line([(5, 39), (9, 42)], DARK)
+    half.line([(9, 42), (11, 47)], DARK)
+    half.line([(11, 47), (12, 57)], DARK)
+    # The mouth goes down and down.
+    half.rows(43, [(0, 5), (0, 7), (0, 8), (0, 8), (0, 9), (0, 9), (0, 9), (0, 9), (0, 9), (0, 9), (0, 9), (0, 9), (0, 8), (0, 8), (0, 7), (0, 6), (0, 4)], MOUTH)
+    half.rows(47, [(0, 7), (0, 8), (0, 8), (0, 8), (0, 7), (0, 6), (0, 5)], BLACK)
+    half.rows(43, [(0, 5), (0, 6), (4, 6)], TEETH)
+    half.line([(2, 43), (2, 44)], SHADE)
+    half.line([(5, 43), (5, 45)], SHADE)
+    half.rows(57, [(0, 5), (0, 4)], TEETH)
+    half.line([(2, 57), (2, 58)], SHADE)
+    half.rows(54, [(0, 4), (0, 5), (0, 5)], TONGUE)
+    half.line([(0, 42), (5, 42)], RED)
+    half.line([(5, 42), (9, 46)], RED)
+    half.line([(10, 47), (10, 54)], RED)
+    half.line([(9, 55), (5, 60)], RED)
+    half.line([(0, 60), (5, 60)], RED)
+    return half.onto(atlas)
+
+
 def jaw(at: np.ndarray) -> np.ndarray:
     """Where a point of the head is with the mouth wide open."""
     out = at.copy()
@@ -169,7 +217,7 @@ def open_the_mouth() -> int:
 
 def main() -> None:
     atlas = Image.open(ATLAS).convert("RGB")
-    for name, picture in {"afraid": afraid(atlas), "afraid_down": afraid(atlas, 2), "shout": shout(atlas)}.items():
+    for name, picture in {"afraid": afraid(atlas), "afraid_down": afraid(atlas, 2), "shout": shout(atlas), "rage": rage(atlas)}.items():
         picture.quantize(48, Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(os.path.join(FOLDER, f"tex_p5_{name}.png"), optimize=True)
     print("points that move:", open_the_mouth())
 

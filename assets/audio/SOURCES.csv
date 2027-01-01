@@ -666,6 +666,8 @@ sfx/scares/hit_asel_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),htt
 sfx/scares/hit_cow.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
 sfx/scares/hit_crash.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
 sfx/scares/hit_farmer.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/hit_arman_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,cut and layered with synthesis by tools/build_scare_sounds.py
+sfx/scares/hit_arman_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,cut and layered with synthesis by tools/build_scare_sounds.py
 sfx/scares/hit_man_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
 sfx/scares/hit_man_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,cut and layered with synthesis by tools/build_scare_sounds.py
 sfx/scares/hush_crickets.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2026-12-31,"made of sfx/ai/amb_night_field.ogg, amb_insects_night.ogg and cricket_1/2.ogg by tools/build_scare_sounds.py"

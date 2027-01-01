@@ -20,8 +20,6 @@ const WALK_SPEED: float = 1.5
 const FLEE_SPEED: float = 4.8
 ## How long he is in the toilet before he runs out: what climbs in at the window (ToiletScare) is over him then.
 const INSIDE_SECONDS: float = 4.6
-## He draws the door to behind him, not shut: this share of its swing is left, too little to get in by.
-const WC_AJAR: float = 0.4
 ## He hears it and looks up at the window this long before.
 const LOOKS_UP: float = 1.6
 ## In the shop he goes to the door of the toilet, finds it locked and waits by the coolers (model coordinates).
@@ -88,6 +86,8 @@ const FREE_DOWN_THE_HILL: float = 250.0
 const AT_THE_END: float = 8.0
 ## He is this near to the fence of the bridge: the players may lay hands on it (metres).
 const GATE_NEAR: float = 30.0
+## So near to the end of a way nobody knocks him off his bike any more (metres).
+const SPARED_UNTIL: float = 32.0
 ## So many lamps have to come on for somebody before him until he says something about it.
 const LAMPS_IN_A_ROW: int = 2
 ## The talks of the first ride begin at these metres of his route; between them the team passes the bench (BenchCouple).
@@ -219,8 +219,12 @@ const BRIDGE_CHECKPOINT: String = "cp1_1_b"
 const STATION_CHECKPOINT: String = "cp1_1_c"
 const IN_THE_YARD: Vector3 = Vector3(1561.0, 9.3, -92.0)
 const BEFORE_BRIDGE: Vector3 = Vector3(1508.0, 9.6, -66.0)
-## Somebody who stands in the toilet for this long while he waits for it is put outside its door.
-const BUSY_LIMIT: float = 40.0
+## Somebody who stays in the toilet with him for this long: then they stay, and the door is shut behind both of them.
+const PUTS_UP_AFTER: float = 5.0
+const BUSY_EVERY: float = 8.0
+## The door that flies open sends whoever stands before it back: from so near (metres), so fast (m/s).
+const DOOR_HITS: float = 1.15
+const DOOR_SENDS: float = 2.6
 ## The line of the notebook for each part.
 const OBJECTIVES: Dictionary[Phase, String] = {
 	Phase.RIDE: "N1_OBJ_RIDE", Phase.FAR_RIDE: "N1_OBJ_RIDE", Phase.SHOPPING: "SHOP_OBJ_TAPE",
@@ -243,6 +247,8 @@ var intro: BridgeIntro
 var bell: ArmanBell
 ## What he shares with them by the bikes.
 var half: HalfBar
+## He can be knocked off his bike on every ride (ArmanKnock).
+var rammed: ArmanKnock
 ## His mug and the tag with it; null: the chapter without it (MugGame.MUG_GAME).
 var mug: MugGame
 ## A new key was shown so long ago (seconds): the next one waits.
@@ -348,6 +354,9 @@ var knock: ToiletKnock
 var chase: ChaseFootage
 var _hurry_clock: float = 0.0
 var _blocked_for: float = 0.0
+## Host: somebody will not come out of the toilet, and he has given up asking; who was in there with him when it came.
+var _puts_up_with_them: bool = false
+var _witnesses: PackedInt32Array = []
 ## In the shop: how far he has got (0 on his way in, 1 at the locked door, 2 aside, 3 waiting), and the next reminder.
 var _shop_step: int = 0
 var _step_time: float = 0.0
@@ -408,6 +417,9 @@ static func create(level: Node3D) -> RiversideStory:
 	MarchMemory.listen(story.talk)
 	AbsentFriends.create(level, story)
 	story.patience.before_bringing = story._put_in_a_saddle
+	story.rammed = ArmanKnock.create(level, story.friend, story.narrator)
+	story.rammed.may_fall = story.can_spare_him
+	story.rammed.is_rough = story._is_tag_on
 	if MugGame.MUG_GAME:
 		story.mug = MugGame.create(level, story.friend, story.talk)
 		story.mug.may_begin = story._may_begin_a_game
@@ -444,6 +456,7 @@ func _ready() -> void:
 	cashier.talk = talk
 	claws = ToiletScare.create(_level, station)
 	knock = ToiletKnock.create(_level, _level.get_node(DOOR_PATH) as Door, friend, talk)
+	knock.is_within = is_in_toilet
 	PhaseMeter.add_to(_level)
 
 
@@ -482,6 +495,10 @@ func tick(delta: float) -> void:
 		PhaseLog.note("riverside", str(Phase.find_key(phase)), get_tree())
 	phase_time += delta
 	_key_ago += delta
+	if rammed != null and rammed.is_on():
+		# He lies on the road: seconds, and the story stands still for them.
+		phase_time -= delta
+		return
 	if mug != null:
 		mug.tick(delta)
 	if couple != null and phase in [Phase.GATHER, Phase.RIDE]:
@@ -595,6 +612,7 @@ func beep() -> void:
 func on_time_skip() -> void:
 	if not multiplayer.is_server():
 		return
+	rammed.stop()
 	# They were all over the line before he had done by the bikes.
 	half.put_away()
 	friend.mount()
@@ -612,7 +630,7 @@ func on_time_skip() -> void:
 # ---- a saved game -------------------------------------------------------------------------------------
 
 func get_state() -> Dictionary:
-	return {"phase": int(phase), "met": _gather_step != GatherStep.INTRO, "answers": WhoAnswers.state(), "march": MarchMemory.is_shared()}
+	return {"phase": int(phase), "met": _gather_step != GatherStep.INTRO, "falls": ArmanKnock.state(), "answers": WhoAnswers.state(), "march": MarchMemory.is_shared()}
 
 
 ## Host: a save taken after the first time skip goes on there (the skip is played again); any other starts the level.
@@ -621,6 +639,7 @@ func set_state(state: Dictionary) -> void:
 	if not multiplayer.is_server() or not (saved is int or saved is float):
 		return
 	WhoAnswers.restore(state.get("answers"))
+	ArmanKnock.restore(state.get("falls"))
 	MarchMemory.restore(state.get("march"))
 	if str(state.get("met", false)) == "true" or int(saved) > Phase.GATHER:
 		# Not by way of the end of the first scene: nothing is saved while a save is being put back.
@@ -924,6 +943,16 @@ func on_spilled(_peer: int) -> void:
 		return
 	_is_grass_said = true
 	talk.play(ChapterOneTalks.IN_THE_GRASS, friend.global_position)
+
+
+## Host: on a ride, when nothing of the story is at hand in the next few seconds: then he may be knocked down.
+func can_spare_him() -> bool:
+	if phase not in [Phase.RIDE, Phase.FAR_RIDE, Phase.TO_BRIDGE, Phase.TO_SKIP] or hush != null and hush.is_quiet() or _is_at_gate:
+		return false
+	if mug != null and mug.stage in [MugGame.Stage.LISTENING, MugGame.Stage.BEHIND] or spill != null and spill.is_on() or _level.get(&"_is_cutting") == true:
+		return false
+	var end: float = _cut_at() if phase == Phase.RIDE else PathWalker.length(_route)
+	return end - friend.distance >= SPARED_UNTIL
 
 
 func _is_tag_on() -> bool:
@@ -1406,14 +1435,11 @@ func _go_to_toilet(way: PackedVector3Array) -> void:
 		service.reach(_level, STATION_CHECKPOINT, RiversideKit.to_world(IN_THE_YARD) + Vector3.UP * 0.3, LEVEL_INDEX)
 
 
-## He takes the handle himself. With somebody already in there he waits outside and says so.
+## He takes the handle himself. With somebody already in there he waits outside and says so, but not for long.
 func _at_door(delta: float) -> void:
 	var door: Door = _level.get_node(DOOR_PATH) as Door
-	var occupied: bool = Graybox.players(get_tree()).any(
-		func(player: Player) -> bool: return is_in_toilet(player.global_position))
-	if occupied:
+	if _is_kept_out(delta):
 		phase_time = 0.0
-		_tell_busy(delta)
 		return
 	if not door.is_wide() and phase_time >= REACH_SECONDS:
 		friend.reach_for(RiversideKit.to_world(WC_DOOR))
@@ -1426,44 +1452,60 @@ func _at_door(delta: float) -> void:
 		_go(WAY_IN.slice(AT_DOOR_INDEX), WALK_SPEED, Phase.GOING_IN)
 
 
-func _tell_busy(delta: float) -> void:
+func _who_is_within() -> Array[Player]:
+	return Graybox.players(get_tree()).filter(func(player: Player) -> bool: return is_in_toilet(player.global_position))
+
+
+## Host: somebody is in there and he still wants them out. They do not go: then they may stay, whoever it is.
+func _is_kept_out(delta: float) -> bool:
+	if _puts_up_with_them or _who_is_within().is_empty():
+		return false
 	_blocked_for += delta
-	if _blocked_for >= BUSY_LIMIT:
-		_blocked_for = 0.0
-		for player: Player in Graybox.players(get_tree()):
-			if is_in_toilet(player.global_position):
-				TeamPatience.bring(player, RiversideKit.to_world(WAY_IN[AT_DOOR_INDEX - 2]), player.global_rotation.y)
+	if _blocked_for >= PUTS_UP_AFTER:
+		_puts_up_with_them = true
+		talk.play(ChapterOneTalks.STAY_THEN, friend.global_position)
+		return false
 	var now: float = GameClock.msec() / 1000.0
-	if now - _busy_clock > 8.0:
+	if now - _busy_clock > BUSY_EVERY:
 		_busy_clock = now
 		narrator.say(SPEAKER, "FR_BUSY")
+	return true
 
 
 func _going_in(delta: float) -> void:
-	if friend.is_moving:
-		return
-	if Graybox.players(get_tree()).any(func(player: Player) -> bool: return is_in_toilet(player.global_position)):
-		_tell_busy(delta)
+	if friend.is_moving or _is_kept_out(delta):
 		return
 	knock.begin()
-	if not knock.tick(delta, WC_AJAR, RiversideKit.to_world(WAY_IN[AT_DOOR_INDEX + 1])):
+	if not knock.tick(delta):
 		return
+	_witnesses = PackedInt32Array(_who_is_within().map(func(player: Player) -> int: return player.get_multiplayer_authority()))
 	claws.begin()
 	_enter(Phase.INSIDE)
 
 
-## What he saw stays with him, unless somebody looked in past the door: the others hear him shout and see him burst out.
+## What he saw stays with him and whoever went in with him: the others hear it through the shut door, and see him burst out.
 func _scare() -> void:
 	var door: Door = _level.get_node(DOOR_PATH) as Door
 	narrator.cue(AiSfx.file("scream_toilet"), friend.global_position + Vector3.UP * 1.4, 0.0, 1.0, 60.0)
 	knock.end()
 	door.lock(false)
-	door.hold_at(1.0, Door.SLAM_SECONDS)
+	# Out into the hall, as he opened it.
+	door.swing(true, RiversideKit.to_world(WAY_IN[AT_DOOR_INDEX + 1]), Door.SLAM_SECONDS)
+	_send_them_from(door)
 	claws.pull_back()
 	_way_out = on_ground(WAY_IN)
 	_way_out.reverse()
 	friend.start(_way_out, 0.0)
 	_enter(Phase.COMING_OUT)
+
+
+## Host: whoever had their ear to it gets the door.
+func _send_them_from(door: Door) -> void:
+	var out: Vector3 = (RiversideKit.to_world(WAY_IN[AT_DOOR_INDEX]) - RiversideKit.to_world(WAY_IN[AT_DOOR_INDEX + 1])) * Vector3(1.0, 0.0, 1.0)
+	for player: Player in Graybox.players(get_tree()):
+		var off: Vector3 = (player.global_position - door.middle()) * Vector3(1.0, 0.0, 1.0)
+		if not is_in_toilet(player.global_position) and off.length() < DOOR_HITS:
+			player.knock.rpc_id(player.get_multiplayer_authority(), out.normalized() * DOOR_SENDS, 0.0)
 
 
 func _go(route: PackedVector3Array, speed: float, next: Phase, local: bool = true) -> void:
@@ -1497,6 +1539,11 @@ func _run_out(_team: Array[Player], delta: float) -> void:
 func _tell(team: Array[Player], delta: float) -> void:
 	_turn_to_nearest(team, delta)
 	_at_wc_for += delta
+	# Nobody has to look who has been in there with him: they have it out at once.
+	var witnesses: Array[Player] = team.filter(func(player: Player) -> bool: return _witnesses.has(player.get_multiplayer_authority()))
+	if not witnesses.is_empty():
+		_leave(ChapterOneTalks.BOTH_SAW_IT, witnesses[0].get_multiplayer_authority())
+		return
 	if not _has_told:
 		var nearest: Player = _nearest(team, friend.global_position)
 		if nearest.global_position.distance_to(friend.global_position) <= TELL_REACH or _calls >= CALLS_AT_MOST:
@@ -1519,7 +1566,7 @@ func _tell(team: Array[Player], delta: float) -> void:
 		_leave(ChapterOneTalks.WHATEVER)
 
 
-## Somebody who stands in the toilet, or before its open door with their eyes on it.
+## Somebody who stands in the toilet, or before its open door with their eyes on it (he has run out of it).
 func _who_looks(team: Array[Player]) -> Player:
 	var door: Vector3 = RiversideKit.to_world(WC_DOOR)
 	var middle: Vector3 = RiversideKit.to_world(Vector3(TOILET.get_center().x, WC_DOOR.y, TOILET.get_center().y))

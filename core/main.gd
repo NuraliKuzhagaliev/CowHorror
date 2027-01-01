@@ -494,6 +494,7 @@ func _start_story() -> void:
 func _forget_the_old_run(first_chapter: int = 0) -> void:
 	ShopService.current.start_afresh()
 	ScareDirector.forget_the_evening()
+	ArmanKnock.forget()
 	_checkpoints.history.clear(first_chapter)
 	_start_clean()
 

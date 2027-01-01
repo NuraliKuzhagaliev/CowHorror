@@ -6,6 +6,8 @@ extends Node
 ##  - at the cut to the night it is hung on whoever is nearest to him, in the middle of his sentence;
 ##  - before the station he listens with his back to them, and they come up softly to hang it on him;
 ##  - on the old road he is behind them: tick, tick, silence, and it is on their handlebar.
+## By the river it is counted who hung it how often, and whoever did it most has won: a card says so, and no more comes of it.
+## What it is, what to do with it and who has it is said on cards (HudNotice), in the notebook and by the sign on the HUD (MugSign).
 ## Nobody is ever stopped by it: whoever does not play is left alone, and the ride goes on at the same speed.
 ## The host holds one state and decides; every peer draws the mug where that says it is.
 
@@ -99,9 +101,27 @@ const HAND_OVER: Vector3 = Vector3(0.0, 0.03, 0.0)
 ## At his wrist over the edge of the bridge it swings as on a bike at this speed (m/s).
 const HANGS_LIKE: float = 3.4
 
-const HINT_DASH: String = "C1_HINT_DASH"
-const HINT_HANG: String = "C1_HINT_HANG"
-const HINT_SOFT: String = "C1_HINT_SOFT"
+## What the cards say: when the tag begins; to whoever has got it, and to the others when a player has; at its end; the same at
+## night, where he listens. Each once for each player.
+const CARD_RULE: String = "MUG_CARD_RULE"
+const CARD_MINE: String = "MUG_CARD_MINE"
+const CARD_THEIRS: String = "MUG_CARD_THEIRS"
+const CARD_WON: String = "MUG_CARD_WON"
+const CARD_LOST: String = "MUG_CARD_LOST"
+const CARD_DRAW: String = "MUG_CARD_DRAW"
+const CARD_OVER: String = "MUG_CARD_OVER"
+const CARD_NIGHT: String = "MUG_CARD_NIGHT"
+const CARD_NIGHT_THEIRS: String = "MUG_CARD_NIGHT_THEIRS"
+const CARD_BACK: String = "MUG_CARD_BACK"
+## Its page in the notebook, and the line of each who played under it.
+const PAGE_ID: String = "mug"
+const PAGE_TITLE: String = "MUG_NOTE_TITLE"
+const PAGE_TEXT: String = "MUG_NOTE_TEXT"
+const PAGE_LINE: String = "MUG_NOTE_LINE"
+const ARMAN_NAME: String = "C1_SPK_ARMAN"
+
+## The game of the level that stands, for the HUD; null without one.
+static var current: MugGame
 
 ## Every peer: who has it (a peer id, or ARMAN) and what goes on.
 signal hung(from: int, to: int)
@@ -111,6 +131,9 @@ var holder: int = ARMAN
 var stage: Stage = Stage.CARRIED
 var look: MugLook
 var badge: MugBadge
+## Host: how often each (a peer id, or ARMAN) has hung it on somebody by the river, and how often it was hung on them.
+var gave: Dictionary[int, int] = {}
+var got: Dictionary[int, int] = {}
 
 ## Host: whether the tag may begin now (the story: nobody speaks, no other key is being shown).
 var may_begin: Callable = func() -> bool: return true
@@ -128,6 +151,9 @@ var _step_for: float = 0.0
 ## Host: who gave it last, and for how long they cannot get it back.
 var _giver: int = NOBODY
 var _lock_left: float = 0.0
+## Every peer: from whom it came last, and for how long they cannot be given it back.
+var _came_from: int = NOBODY
+var _back_left: float = 0.0
 var _had_for: float = 0.0
 ## Host: whom he hunts; since when each player has not played, and who is left alone.
 var _hunted: int = NOBODY
@@ -141,7 +167,7 @@ var _has_breathed: bool = false
 var _is_breathing: bool = false
 var _is_covered: bool = false
 var _mood_before: Mood = Mood.REST
-var _hinted: Dictionary[String, bool] = {}
+var _told: Dictionary[String, bool] = {}
 ## Host, at night: when he began to listen, until when nobody is heard, whose sound holds his ear and until when.
 var _listened: float = 0.0
 var _grace: float = 0.0
@@ -173,6 +199,15 @@ static func create(level: Node, friend: RoadFriend, talk: Conversation = null) -
 	return game
 
 
+func _enter_tree() -> void:
+	current = self
+
+
+func _exit_tree() -> void:
+	if current == self:
+		current = null
+
+
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_send_state)
 	if NoiseSystem.current != null:
@@ -182,6 +217,8 @@ func _ready() -> void:
 func _send_state(peer: int) -> void:
 	if multiplayer.is_server():
 		_apply.rpc_id(peer, holder, stage, false)
+		if stage == Stage.TAG:
+			_card(peer, CARD_RULE, {"key": BikeDash.KEY})
 		if look.is_hushed:
 			_apply_hush.rpc_id(peer, true)
 
@@ -204,6 +241,8 @@ func _apply(next: int, now: int, rings: bool) -> void:
 		if bike != null:
 			bike.wobble()
 	if before != holder:
+		_came_from = before
+		_back_left = LOCK
 		hung.emit(before, holder)
 
 
@@ -218,10 +257,23 @@ func _apply_tick() -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _apply_hint(text_key: String, action: StringName) -> void:
-	for player: Player in _team():
-		if player.is_multiplayer_authority() and InputMap.has_action(action):
-			player.message_requested.emit(tr(text_key) % ControlBindings.label_of(action))
+func _apply_card(text_key: String, actions: Dictionary, codes: Dictionary) -> void:
+	if Notebook.current == null or text_key.length() > 64:
+		return
+	# The keys are this player's own.
+	var said: Dictionary = codes.duplicate()
+	for code: String in actions:
+		if InputMap.has_action(actions[code]):
+			said[code] = key_name(actions[code])
+	Notebook.current.hint_given.emit(text_key, said)
+
+
+## The key of an action in words: whoever plays their first game does not know which button "Mouse 1" is.
+static func key_name(action: StringName) -> String:
+	var button: InputEventMouseButton = ControlBindings.key_event(action) as InputEventMouseButton
+	if button != null and button.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		return TranslationServer.translate(&"MUG_KEY_LEFT" if button.button_index == MOUSE_BUTTON_LEFT else &"MUG_KEY_RIGHT")
+	return ControlBindings.label_of(action)
 
 
 ## Where it hangs now: on his bike, on their handlebar, on foot at their belt.
@@ -262,7 +314,8 @@ func _cover_it() -> void:
 
 func _process(delta: float) -> void:
 	_place_it()
-	badge.show_it(holder == multiplayer.get_unique_id() and _bike_of(holder) != null, look.swing(), delta)
+	_back_left = maxf(_back_left - delta, 0.0)
+	badge.show_it(holder == multiplayer.get_unique_id() and _bike_of(holder) != null, look.swing(), delta, stage in [Stage.TAG, Stage.LISTENING])
 
 
 ## Everybody alive in this session.
@@ -324,6 +377,33 @@ func in_reach(me: Player) -> int:
 	return best
 
 
+## For the HUD: who is so near that a press would hang it on them, or NOBODY.
+func offers() -> int:
+	var me: Player = _player(multiplayer.get_unique_id())
+	if me == null or holder != multiplayer.get_unique_id() or stage not in [Stage.TAG, Stage.LISTENING] or _bike_of(holder) == null:
+		return NOBODY
+	return in_reach(me)
+
+
+## For the HUD: whoever has just hung it on them does not get it back yet.
+func is_too_soon(whom: int) -> bool:
+	return whom == _came_from and _back_left > 0.0
+
+
+## For the HUD: whether whoever has it here can be heard now.
+func clinks() -> bool:
+	var bike: Vehicle = _bike_of(holder)
+	return bike != null and absf(bike.speed) > QUIET
+
+
+## The name of whoever has it, as a key.
+func name_key(peer: int) -> String:
+	if peer == ARMAN:
+		return ARMAN_NAME
+	var player: Player = _player(peer)
+	return PlayerRegistry.CHARACTERS[player.character] if player != null else ""
+
+
 static func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
@@ -356,6 +436,8 @@ func _ask(peer: int, whom: int) -> void:
 			return
 		at = other.global_position
 	if _flat(at, me.global_position) <= REACH + (0.1 if peer == multiplayer.get_unique_id() else REACH_LATE):
+		if stage == Stage.TAG:
+			_count(peer, whom)
 		_give(whom)
 
 
@@ -374,6 +456,11 @@ func _give(to: int, rings: bool = true, now: Stage = stage) -> void:
 		_end_of_the_listening()
 
 
+func _count(from: int, to: int) -> void:
+	gave[from] = gave.get(from, 0) + 1
+	got[to] = got.get(to, 0) + 1
+
+
 func _to_stage(next: Stage) -> void:
 	if next != stage:
 		_apply.rpc(holder, next, false)
@@ -390,20 +477,64 @@ func keep_quiet(on: bool) -> void:
 	_hush(on)
 
 
-func _hint(peer: int, text_key: String, action: StringName) -> void:
+## Host: a card on the screen of one player, once. `actions`: the keys it names, each by what it does.
+func _card(peer: int, text_key: String, actions: Dictionary = {}, codes: Dictionary = {}) -> void:
 	var once: String = "%s%d" % [text_key, peer]
-	if _hinted.has(once):
+	if _told.has(once):
 		return
-	_hinted[once] = true
+	_told[once] = true
 	if peer == multiplayer.get_unique_id():
-		_apply_hint(text_key, action)
+		_apply_card(text_key, actions, codes)
 	elif multiplayer.get_peers().has(peer):
-		_apply_hint.rpc_id(peer, text_key, action)
+		_apply_card.rpc_id(peer, text_key, actions, codes)
 
 
-func _hint_all(text_key: String, action: StringName) -> void:
+func _card_for_all(text_key: String, actions: Dictionary = {}, codes: Dictionary = {}) -> void:
 	for player: Player in _team():
-		_hint(player.get_multiplayer_authority(), text_key, action)
+		_card(player.get_multiplayer_authority(), text_key, actions, codes)
+
+
+## Host: whoever has it is told what to do with it, and everybody else who it is.
+func _tell_who_has_it(mine: String, theirs: String) -> void:
+	if holder == ARMAN:
+		return
+	var keys: Dictionary = {"key": Inventory.THROW_ACTION, "soft": &"crouch"}
+	for player: Player in _team():
+		var peer: int = player.get_multiplayer_authority()
+		_card(peer, mine if peer == holder else theirs, keys, {"who": name_key(holder)})
+
+
+## Host: the page of the game in the notebook, with what each has done in it.
+func _write_page() -> void:
+	if Notebook.current == null:
+		return
+	var lines: Array[Dictionary] = []
+	for peer: int in gave:
+		if name_key(peer) != "":
+			lines.append({"text": PAGE_LINE, "codes": {"who": name_key(peer), "count": gave[peer]}})
+	Notebook.current.set_page(PAGE_ID, PAGE_TITLE, PAGE_TEXT, {}, lines)
+
+
+## Host: the tag is over. Whoever hung it most often has won; where no player hung it there was no game to win.
+func _tell_who_won() -> void:
+	_write_page()
+	var is_played: bool = _team().any(func(player: Player) -> bool: return gave.get(player.get_multiplayer_authority(), 0) > 0)
+	if not is_played:
+		_card_for_all(CARD_OVER)
+		return
+	var winner: int = winner_of(gave)
+	for player: Player in _team():
+		var peer: int = player.get_multiplayer_authority()
+		var words: String = CARD_DRAW if winner == NOBODY else CARD_WON if winner == peer else CARD_LOST
+		_card(peer, words, {}, {"who": name_key(winner) if winner != NOBODY else "", "gave": gave.get(peer, 0), "got": got.get(peer, 0)})
+
+
+## Whoever has the most of them; NOBODY when two have as many.
+static func winner_of(counts: Dictionary[int, int]) -> int:
+	var most: int = counts.values().max() if not counts.is_empty() else 0
+	var best: Array[int] = []
+	best.assign(counts.keys().filter(func(peer: int) -> bool: return counts[peer] == most))
+	return best[0] if best.size() == 1 else NOBODY
 
 
 func _note(what: String) -> void:
@@ -501,7 +632,8 @@ func play_by_the_river(team: Array[Player], way: PackedVector3Array, cut_at: flo
 		_to_mood(Mood.REST)
 		_mood_for = RESTS_FOR
 		_say(ChapterOneTalks.MUG_RULE)
-		_hint_all(HINT_DASH, BikeDash.KEY)
+		_card_for_all(CARD_RULE, {"key": BikeDash.KEY})
+		_write_page()
 	if stage != Stage.TAG:
 		_let_go()
 		return false
@@ -518,6 +650,7 @@ func play_by_the_river(team: Array[Player], way: PackedVector3Array, cut_at: flo
 		return false
 	if is_over and holder == ARMAN:
 		_note("ends")
+		_tell_who_won()
 		_to_stage(Stage.CARRIED)
 		_let_go()
 		return false
@@ -583,6 +716,7 @@ func _without_it(riders: Array[Player], way: PackedVector3Array, delta: float) -
 			_tag.hunt(his, there - Vector3(TRICK_BEHIND, 0.0, 0.0), delta)
 		elif _tag.hunt(his, there, delta, true):
 			_note("the trick worked")
+			_count(ARMAN, _hunted)
 			_give(_hunted)
 			_say(ChapterOneTalks.MUG_GOTCHA, true)
 		elif _mood_for > HUNTS_AT_MOST:
@@ -593,6 +727,7 @@ func _without_it(riders: Array[Player], way: PackedVector3Array, delta: float) -
 		return true
 	if _tag.hunt(his, there, delta) and not (_hunted == _giver and _lock_left > 0.0):
 		_note("caught them after %.1f" % _hunted_for)
+		_count(ARMAN, _hunted)
 		_give(_hunted)
 	elif not _has_tricked and _hunted_for >= TRICK_AFTER and _say(ChapterOneTalks.MUG_TRICK):
 		_has_tricked = true
@@ -628,7 +763,7 @@ func _after_a_hang(to: int) -> void:
 	_idle[to] = 0.0
 	if not _is_give_said:
 		_is_give_said = _say(ChapterOneTalks.MUG_GIVE)
-	_hint(to, HINT_HANG, Inventory.THROW_ACTION)
+	_tell_who_has_it(CARD_MINE, CARD_THEIRS)
 
 
 ## A player has it: he keeps away from them, until they do not want to play.
@@ -716,7 +851,7 @@ func listen(team: Array[Player], way: PackedVector3Array, delta: float) -> bool:
 		# Whatever they still had to say, he wants to listen: a company of four has more of it than the road is long.
 		_talk.leave_off()
 		_say(ChapterOneTalks.MUG_QUIET, true)
-		_hint_all(HINT_SOFT, &"crouch")
+		_tell_who_has_it(CARD_NIGHT, CARD_NIGHT_THEIRS)
 		_tag.reset(_friend.speed)
 		_stand_at = end - STANDS_AT
 		_grace = GRACE
@@ -812,6 +947,7 @@ func _end_of_the_listening() -> void:
 	_ear = Ear.RIDES
 	_friend.heed(Vector3.INF)
 	_apply.rpc(ARMAN, Stage.CARRIED, false)
+	_card_for_all(CARD_BACK)
 	_say(ChapterOneTalks.MUG_HERE, true)
 
 

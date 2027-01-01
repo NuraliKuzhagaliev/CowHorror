@@ -1,6 +1,6 @@
 extends GutTest
 ## They knock at the shut door of the toilet: he knocks back to each of them once, says that it is occupied, and then says nothing
-## any more; the door comes open by itself. Nobody has to knock.
+## any more; the door stays shut until he bursts out of it (test_riverside_resume). Nobody has to knock.
 
 const LEVEL: PackedScene = preload("res://levels/riverside_road/riverside_road.tscn")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
@@ -59,7 +59,7 @@ func _run(seconds: float) -> bool:
 	var done: bool = false
 	for step: int in roundi(seconds / STEP):
 		_talk.tick(STEP, Vector3.ZERO)
-		done = _knock.tick(STEP, RiversideStory.WC_AJAR, _inside)
+		done = _knock.tick(STEP)
 	return done
 
 
@@ -82,7 +82,7 @@ func test_the_door_is_shut_and_one_can_only_knock() -> void:
 	assert_eq(_knock._answered.size(), 1)
 
 
-func test_a_knock_back_then_occupied_then_nothing_and_it_comes_open() -> void:
+func test_a_knock_back_then_occupied_then_nothing_and_it_stays_shut() -> void:
 	_knock.host_knock(_team[0])
 	assert_true(_knock._next.is_valid(), "he will knock back")
 	_run(ToiletKnock.BACK_AFTER + 0.1)
@@ -99,12 +99,19 @@ func test_a_knock_back_then_occupied_then_nothing_and_it_comes_open() -> void:
 	_knock.host_knock(_team[0])
 	assert_eq(_knock.stage, ToiletKnock.Stage.SILENT, "they may go on knocking")
 	assert_false(_door.is_open, "it is quiet first")
-	assert_true(_run(0.4 + ToiletKnock.OPENS_FOR))
-	assert_true(_door.is_open)
-	assert_true(_door.is_locked, "too narrow for a player, and it stays so")
-	assert_almost_eq(absf(angle_difference(_door._closed_angle, _door._target_angle)), Door.OPEN_ANGLE * RiversideStory.WC_AJAR, 0.01)
-	assert_eq(_says(), 1)
-	assert_eq(_use().prompt_key, "", "nothing to press while it stands ajar")
+	assert_true(_run(0.4))
+	assert_eq(_knock.stage, ToiletKnock.Stage.TAKEN)
+	assert_eq(_use().prompt_key, ToiletKnock.PROMPT, "they may still knock")
+	var shut: float = _door._closed_angle
+	_run(ToiletKnock.APART + 0.1)
+	_knock.host_knock(_team[0])
+	_run(3.0)
+	assert_false(_door.is_open or _door.is_ajar)
+	assert_true(_door.is_locked)
+	# He shut it behind him a moment ago: nothing swings it again.
+	await wait_seconds(1.0)
+	assert_almost_eq(_door.rotation.y, shut, 0.0001, "shut to the frame")
+	assert_eq(_says(), 1, "and nobody answers")
 	_knock.end()
 	assert_eq(_use().prompt_key, "PROMPT_CLOSE" if _door.is_wide() else "PROMPT_OPEN")
 
@@ -123,7 +130,7 @@ func test_each_of_them_gets_an_answer_once() -> void:
 
 func test_whoever_does_not_knock_waits_no_longer_than_this() -> void:
 	assert_false(_run(ToiletKnock.NOBODY_FOR - 0.2))
-	assert_true(_run(0.4 + ToiletKnock.SILENCE + ToiletKnock.OPENS_FOR))
+	assert_true(_run(0.4 + ToiletKnock.SILENCE))
 
 
 func test_nobody_can_keep_him_in_there() -> void:

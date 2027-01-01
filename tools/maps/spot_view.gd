@@ -26,6 +26,8 @@ func _ready() -> void:
 	camera.add_child(lamp)
 	await get_tree().create_timer(1.0).timeout
 	level.story.set_physics_process(false)
+	# What the evening begins with (his camera's list of files) lies over the picture.
+	level.story.intro.end()
 	level.cover(false, 0.0)
 	for arg: String in args.slice(1):
 		var parts: PackedStringArray = arg.split("|")

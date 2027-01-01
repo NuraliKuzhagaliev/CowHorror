@@ -243,7 +243,7 @@ func test_a_retry_puts_back_the_bikes_the_herd_the_lamps_and_her_own_legs() -> v
 		var bike: Vehicle = node as Vehicle
 		parked += 1 if bike.global_position.distance_to(_mark("marker_bikes_parked")) < 18.0 else 0
 		assert_gt(bike.global_position.distance_to(player.global_position), 2.0, "%s not on top of the player" % bike.name)
-	assert_eq(parked, 4, "the bikes are back at the parking place")
+	assert_eq(parked, 1, "the bike is back at the parking place, one for the one who plays")
 
 
 ## Every second cow she throws is dead: it stays down, for a peer who joins as well, until a retry.
@@ -330,6 +330,7 @@ func test_with_a_wrecked_bike_the_riders_there_are_count() -> void:
 	var rider: Player = _player_at(_mark("marker_bikes_parked") + Vector3(0.0, 0.4, 3.0))
 	var walker: Player = _player_at(_mark("marker_bikes_parked") + Vector3(0.0, 0.4, 6.0), 2)
 	await wait_physics_frames(4)
+	TeamBikes.of(story.get_parent()).settle(true)
 	_bike_near(rider.global_position).seat(rider)
 	await wait_physics_frames(2)
 	assert_false(SteppeChase.all_riding([rider, walker] as Array[Player], get_tree()), "a whole bike stands free")
@@ -358,10 +359,11 @@ func test_a_cow_in_her_way_is_thrown_not_shied() -> void:
 func test_a_bike_left_on_the_road_and_the_rails_do_not_hold_her_up() -> void:
 	var story: SteppeStory = _story()
 	var player: Player = await _riding(story, Vector3(210.0, 7.0, -3.3))
-	var left: Vehicle = null
-	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
-		if node != Vehicle.of_peer(1, get_tree()):
-			left = node as Vehicle
+	# The bike of somebody who has just left the game: nobody has seen to it yet.
+	var bikes: TeamBikes = TeamBikes.of(story.get_parent())
+	bikes.set_physics_process(false)
+	bikes._apply_used(3)
+	var left: Vehicle = story.get_parent().get_node(^"Bike1") as Vehicle
 	assert_not_null(left)
 	left.global_position = Vector3(186.0, 6.9, -3.4)
 	_tick(story, 0.1)

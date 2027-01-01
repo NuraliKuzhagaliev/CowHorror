@@ -43,10 +43,53 @@ func test_a_save_from_the_first_ride_starts_the_level() -> void:
 	assert_eq(_story.phase, RiversideStory.Phase.GATHER)
 
 
-func test_who_stays_in_the_toilet_is_put_outside() -> void:
+## Somebody in there holds nobody up: he asks them out, then puts up with them, and what comes in at the window comes to both.
+func test_who_stays_in_the_toilet_sees_it_with_him() -> void:
 	var room: Vector2 = RiversideStory.TOILET.get_center()
 	_player.set_physics_process(false)
 	_player.global_position = RiversideKit.to_world(Vector3(room.x, 9.3, room.y))
 	assert_true(_story.is_in_toilet(_player.global_position))
-	_story._at_door(RiversideStory.BUSY_LIMIT + 0.1)
-	assert_false(_story.is_in_toilet(_player.global_position))
+	_story.set_physics_process(false)
+	_story._at_door(0.1)
+	assert_has(_story.narrator.heard, "FR_BUSY")
+	assert_true(_story._is_kept_out(0.1))
+	assert_false(_story._is_kept_out(RiversideStory.PUTS_UP_AFTER))
+	_story.scare.skip()
+	var door: Door = _level.get_node(RiversideStory.DOOR_PATH) as Door
+	door.swing(true, _player.global_position, 0.0)
+	_story._way_out = _story.on_ground(RiversideStory.WAY_IN)
+	_story.friend.place(RiversideKit.to_world(RiversideStory.WAY_IN[RiversideStory.AT_DOOR_INDEX + 1]), 0.0)
+	_story.friend.halt()
+	_story._enter(RiversideStory.Phase.GOING_IN)
+	_story._going_in(0.05)
+	assert_true(door.says_nothing, "no key for whoever is in there")
+	for step: int in 400:
+		if _story.phase != RiversideStory.Phase.GOING_IN:
+			break
+		_story._going_in(0.05)
+		_story.talk.tick(0.05, _player.global_position)
+	assert_eq(_story.phase, RiversideStory.Phase.INSIDE)
+	assert_eq(Array(_story._witnesses), [1])
+	assert_true(door.is_locked and not door.is_open)
+	assert_has(_story.narrator.heard, "WC_STAY")
+	assert_true(_story.is_in_toilet(_player.global_position), "nobody is taken out of there")
+	_story._scare()
+	assert_true(door.is_open)
+	assert_false(door.says_nothing)
+	_story._enter(RiversideStory.Phase.CHECK)
+	_story._tell(Graybox.players(get_tree()), 0.05)
+	assert_eq(_story.phase, RiversideStory.Phase.LEAVE, "nobody is sent to look")
+	_story.talk.tick(0.05, _player.global_position)
+	assert_has(_story.narrator.heard, "WC_SAW_ASK")
+
+
+## Whoever listens at the door when it flies open is pushed off it.
+func test_the_door_sends_whoever_stands_before_it() -> void:
+	var door: Door = _level.get_node(RiversideStory.DOOR_PATH) as Door
+	var out: Vector3 = RiversideKit.to_world(RiversideStory.WAY_IN[RiversideStory.AT_DOOR_INDEX])
+	_player.global_position = Vector3(door.middle().x, out.y + 0.1, door.middle().z).move_toward(out, 0.5)
+	await wait_physics_frames(3)
+	_story._send_them_from(door)
+	await wait_physics_frames(1)
+	var away: Vector3 = (out - door.middle()) * Vector3(1.0, 0.0, 1.0)
+	assert_gt(_player.velocity.dot(away.normalized()), 1.0)

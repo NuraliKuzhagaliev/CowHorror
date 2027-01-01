@@ -13,6 +13,8 @@ const SOFT_DB: float = -9.0
 ## Measured in a film of the lab (tools/scare_lab/loudness.py): nothing before or after a hit may come near the hit itself.
 const TABLE: Dictionary[String, Array] = {
 	"cashier_scream": [["hit_man", 1.5, 1.0]],
+	# Arman at the tenth fall (ArmanKnock).
+	"arman_scream": [["hit_arman", 1.5, 1.0]],
 	"fridge_stop_0": [["fridge_stop_1", 0.0, 1.0]],
 	"fridge_stop_1": [["fridge_stop_2", 0.0, 1.0]],
 	"fridge_stop_2": [["fridge_stop_3", 0.0, 1.0]],

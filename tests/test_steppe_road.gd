@@ -15,7 +15,7 @@ func test_the_level_stands_with_its_story_and_herd() -> void:
 	var story: SteppeStory = _level.get(&"story") as SteppeStory
 	assert_eq(story.herd.size(), 18, "eighteen ordinary cows stand about")
 	assert_true(story.cow != null and not story.cow.visible, "the dark cow is not shown yet")
-	assert_eq(get_tree().get_nodes_in_group(&"vehicles").size(), 4, "four bikes")
+	assert_eq(get_tree().get_nodes_in_group(&"vehicles").size(), 1, "as many bikes as players")
 
 
 func test_every_marker_the_story_needs_is_in_the_model() -> void:

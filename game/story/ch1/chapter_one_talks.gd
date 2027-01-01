@@ -74,6 +74,9 @@ const ASK: Array[Array] = [
 	[["*", "S5_ASK_VILLAGE"], ["CSH", "S5_NOTHING_LEFT"]], [["*", "S5_ASK_FLYER"], ["CSH", "S5_OLD_PAPER"]], [["CSH", "S5_GET_OUT"]],
 ]
 const TO_THE_TOILET: Array = [["ARM", "S5_PISS"]]
+## Somebody has gone in with him and stays; then both of them have seen it.
+const STAY_THEN: Array = [["ARM", "WC_STAY"]]
+const BOTH_SAW_IT: Array = [["ARM", "WC_SAW_ASK"], ["*", "WC_SAW"], ["ARM", "WC_SAW_GO", 0.8]]
 const COME_BACK: Array = [["ARM", "S5_COME_BACK"]]
 const GO_LOOK: Array = [["ARM", "S5_THING"]]
 const EMPTY: Array = [["*", "S5_EMPTY"], ["ARM", "S5_SERIOUS"], ["TIM>ALI", "S5_IMAGINED"], ["ARM", "S5_WHATEVER", 1.0]]
@@ -160,13 +163,14 @@ const FIELD: Dictionary[FieldHunt.Line, Array] = {
 
 ## Text keys (without the variant for one or for many) that are said in panic, and those that are whispered.
 const PANIC: Array[String] = [
-	"S4_HEY", "S4_SORRY", "S5_THING", "S6_MOVE", "S6_GO", "BH_YOUR_HAND", "S9_WHAT", "S9_THINGS", "S9_WHISTLE", "S9_NO_SIGNAL", "S10_BIKES", "S10_BEHIND",
-	"S10_JUMPED", "S11_RIGHT", "FIELD_GO", "C1_LIGHTS_ON", "C1_IN_FRONT",
+	"S4_HEY", "S4_SORRY", "S5_THING", "WC_SAW_ASK", "S6_MOVE", "S6_GO", "BH_YOUR_HAND", "S9_WHAT", "S9_THINGS", "S9_WHISTLE", "S9_NO_SIGNAL", "S10_BIKES", "S10_BEHIND",
+	"S10_JUMPED", "S11_RIGHT", "FIELD_GO", "C1_LIGHTS_ON", "C1_IN_FRONT", "KNOCK_1", "KNOCK_SCREAM",
 ]
 const WHISPER: Array[String] = [
 	"C1_BENCH_HUSH", "S4_HOME", "S5_NOTHING_LEFT", "S10_JUST_COW", "FIELD_SLOW", "FIELD_HEARD", "FIELD_LIGHTS", "FIELD_WHISTLE", "FIELD_RELIEF",
 	"FIELD_WAIT", "FIELD_RIDE_ON",
 	"C1_MISSED", "C1_DARK", "C1_LAMPS", "C1_ONE_BY_ONE", "C1_ASKED", "C1_LAMP_BACK",
+	"KNOCK_7", "KNOCK_8", "KNOCK_9", "KNOCK_WARNED",
 ]
 
 

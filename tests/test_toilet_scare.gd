@@ -73,20 +73,3 @@ func test_they_only_come_nearer_and_a_late_one_sees_the_same() -> void:
 	_claws._apply_state(ToiletScare.State.REACHING, 3.2, 0.0)
 	assert_almost_eq(_tip(0), seen, Vector3.ONE * 0.001)
 	_claws._apply_state(ToiletScare.State.AWAY, 0.0, 0.0)
-
-
-## He leaves the door ajar: one can look in and not get in; then it flies open.
-func test_the_door_is_left_ajar_and_thrown_open() -> void:
-	var door: Door = _level.get_node(RiversideStory.DOOR_PATH) as Door
-	var inside: Vector3 = RiversideKit.to_world(RiversideStory.WAY_IN[RiversideStory.WAY_IN.size() - 1])
-	door.hold_at(0.4, 0.0)
-	assert_false(door.is_open, "a shut door stays shut")
-	door.swing(true, inside, 0.0)
-	var wide: float = door.rotation.y
-	door.hold_at(RiversideStory.WC_AJAR, 0.0)
-	var gap: float = 2.0 * 0.8 * sin(Door.OPEN_ANGLE * RiversideStory.WC_AJAR / 2.0)
-	assert_between(gap, 0.3, 0.58, "too narrow for a player")
-	assert_between(absf(angle_difference(door.rotation.y, wide)), 0.9, 1.2)
-	door.hold_at(1.0, 0.0)
-	assert_almost_eq(door.rotation.y, wide, 0.001)
-	door.swing(false, inside, 0.0)

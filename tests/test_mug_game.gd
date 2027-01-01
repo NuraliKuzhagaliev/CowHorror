@@ -46,6 +46,7 @@ func _rider(peer: int, bike_index: int) -> Player:
 	made.position = _level.spawn_point
 	add_child(made)
 	made.set_physics_process(false)
+	TeamBikes.of(_level).settle(true)
 	var bike: Vehicle = _level.get_node("Bike%d" % bike_index) as Vehicle
 	bike.occupants[0] = peer
 	bike.set_physics_process(false)
@@ -359,5 +360,133 @@ func test_whoever_has_it_sees_it_in_the_corner_of_any_picture() -> void:
 		assert_true(badge.visible)
 		var low: Vector2 = badge.get_child(0).get(&"transform") * (Vector2(0.0, MugBadge.STRING) + MugBadge.BODY)
 		assert_true(Rect2(Vector2.ZERO, size).has_point(low), "%s in %s" % [low, size])
+	badge.show_it(false, 0.0, 1.0, true)
+	assert_true(badge.visible, "pale while it is somebody else's")
 	badge.show_it(false, 0.0, 1.0)
 	assert_false(badge.visible)
+
+
+# ---- what it says ---------------------------------------------------------------------------------------------------------
+
+## The cards this machine has been shown, as keys.
+func _cards() -> Array[String]:
+	var shown: Array[String] = []
+	var book: Notebook = Notebook.new()
+	add_child_autofree(book)
+	book.hint_given.connect(func(key: String, codes: Dictionary) -> void:
+		shown.append(key)
+		assert_false(Notebook.fill(key, codes).contains("{"), "nothing left open in %s" % Notebook.fill(key, codes)))
+	return shown
+
+
+func test_the_cards_explain_it_when_it_happens_and_once() -> void:
+	var shown: Array[String] = _cards()
+	_by_the_river()
+	_ride(20.0, PACE, func() -> bool: return _mug.stage == MugGame.Stage.TAG)
+	assert_eq(shown, [MugGame.CARD_RULE] as Array[String])
+	_ride(40.0, PACE, func() -> bool: return _mug.holder == 1)
+	assert_eq(_mug.holder, 1)
+	assert_eq(shown, [MugGame.CARD_RULE, MugGame.CARD_MINE] as Array[String])
+	_mug._give(MugGame.ARMAN)
+	_mug._give(1)
+	assert_eq(shown.size(), 2, "not every time")
+	assert_ne(Notebook.current.page(MugGame.PAGE_ID), {}, "and it can be read again in the notebook")
+
+
+func test_the_others_are_told_who_has_it() -> void:
+	var shown: Array[String] = _cards()
+	var other: Player = _rider(2, 1)
+	_mug._to_stage(MugGame.Stage.TAG)
+	_mug._give(2)
+	assert_eq(shown, [MugGame.CARD_THEIRS] as Array[String])
+	assert_eq(_mug.name_key(2), PlayerRegistry.CHARACTERS[other.character])
+	assert_eq(_mug.name_key(MugGame.ARMAN), "C1_SPK_ARMAN")
+
+
+func test_whoever_hung_it_most_often_has_won() -> void:
+	assert_eq(MugGame.winner_of({}), MugGame.NOBODY)
+	assert_eq(MugGame.winner_of({0: 2, 1: 3}), 1)
+	assert_eq(MugGame.winner_of({0: 2, 1: 2}), MugGame.NOBODY)
+	for case: Array in [[2, 1, MugGame.CARD_WON], [1, 2, MugGame.CARD_LOST], [1, 1, MugGame.CARD_DRAW], [0, 2, MugGame.CARD_OVER]]:
+		var shown: Array[String] = _cards()
+		_mug._told.clear()
+		_mug.gave.assign({1: case[0], MugGame.ARMAN: case[1]})
+		_mug._tell_who_won()
+		assert_eq(shown, [case[2]] as Array[String])
+		assert_eq((Notebook.current.page(MugGame.PAGE_ID)["lines"] as Array).size(), 2)
+
+
+func test_only_what_is_hung_by_the_river_counts() -> void:
+	_put(_player, 20.0, 0.0, PACE)
+	_story.friend.mount()
+	_story.friend.start(_story.friend.path, 20.0)
+	_story.friend.global_position = _player.global_position + Vector3(0.5, 0.0, 0.0)
+	_mug._to_stage(MugGame.Stage.TAG)
+	_mug._give(1)
+	_mug._lock_left = 0.0
+	_mug._ask(1, MugGame.ARMAN)
+	assert_eq(_mug.holder, MugGame.ARMAN)
+	assert_eq(_mug.gave, {1: 1} as Dictionary[int, int])
+	assert_eq(_mug.got, {MugGame.ARMAN: 1} as Dictionary[int, int])
+
+
+func test_the_sign_names_the_key_only_when_it_would_do_something() -> void:
+	var sign_: MugSign = MugSign.new()
+	add_child_autofree(sign_)
+	sign_.show_for(_mug, _player)
+	assert_false(sign_.visible, "it only hangs there")
+	_put(_player, 20.0, 0.0, PACE)
+	_story.friend.mount()
+	_story.friend.global_position = _player.global_position + Vector3(0.5, 0.0, 0.0)
+	_mug._to_stage(MugGame.Stage.TAG)
+	sign_.show_for(_mug, _player)
+	assert_true(sign_.visible and not sign_.press.visible)
+	assert_string_contains(sign_.who.text, tr("C1_SPK_ARMAN"))
+	_mug._give(1)
+	sign_.show_for(_mug, _player)
+	assert_eq(sign_.who.text, tr(MugSign.MINE))
+	assert_eq(sign_.press.text, tr(MugSign.WAIT), "he cannot have it back at once, and the sign says so")
+	_mug._process(MugGame.LOCK + 0.1)
+	sign_.show_for(_mug, _player)
+	assert_true(sign_.press.visible)
+	assert_string_contains(sign_.press.text, tr("C1_SPK_ARMAN"))
+	_story.friend.global_position += Vector3(8.0, 0.0, 0.0)
+	sign_.show_for(_mug, _player)
+	assert_false(sign_.press.visible)
+	sign_.show_for(_mug, null)
+	assert_false(sign_.visible)
+
+
+# ---- knocked off his bike (ArmanKnock), on the real road ------------------------------------------------------------------
+
+func test_the_story_saves_his_falls_and_keeps_him_when_it_needs_him() -> void:
+	_by_the_river()
+	ArmanKnock.falls = 7
+	var saved: Dictionary = _story.get_state()
+	ArmanKnock.forget()
+	_story.set_state(saved)
+	assert_eq(ArmanKnock.falls, 7)
+	ArmanKnock.forget()
+	_by_the_river()
+	_story.hush = null
+	assert_true(_story.can_spare_him())
+	_story.friend.distance = _story._cut_at() - RiversideStory.SPARED_UNTIL + 1.0
+	assert_false(_story.can_spare_him(), "the picture is about to be cut")
+	_story.friend.distance = 20.0
+	_mug._to_stage(MugGame.Stage.LISTENING)
+	assert_false(_story.can_spare_him(), "he is listening")
+	_mug._to_stage(MugGame.Stage.CARRIED)
+	_story.phase = RiversideStory.Phase.CROSSING
+	assert_false(_story.can_spare_him(), "on the bridge")
+
+
+## The host leaves, and the player of this machine is freed before the HUD hears of it.
+func test_the_hud_outlives_its_player() -> void:
+	var hud: Hud = (load("res://ui/hud/hud.tscn") as PackedScene).instantiate() as Hud
+	add_child_autofree(hud)
+	_mug._to_stage(MugGame.Stage.TAG)
+	var gone: Player = PLAYER.instantiate() as Player
+	hud._player = gone
+	gone.free()
+	hud._process(0.016)
+	assert_false(hud._mug_sign.visible)

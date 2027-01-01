@@ -33,6 +33,7 @@ var _watched_notebook: Notebook
 var _backpack: BackpackPanel = BackpackPanel.new()
 var _inspect: InspectPanel = InspectPanel.new()
 var _papers: PaperReader = PaperReader.new()
+var _mug_sign: MugSign = MugSign.new()
 @onready var _notice: HudNotice = %Notice
 
 var _player: Player
@@ -51,6 +52,9 @@ func _ready() -> void:
 	add_child(_backpack)
 	_papers.name = "Papers"
 	add_child(_papers)
+	_mug_sign.name = "MugSign"
+	add_child(_mug_sign)
+	move_child(_mug_sign, _prompt.get_index())
 
 
 func _enter_tree() -> void:
@@ -96,6 +100,7 @@ func _process(delta: float) -> void:
 	_watch_dialogue()
 	_watch_deaths()
 	_advance_notice(delta, objective, is_dead)
+	_mug_sign.show_for(MugGame.current, _player if is_instance_valid(_player) and not is_dead and not NotebookPanel.blocks_interaction() else null)
 	_subtitle.advance(delta)
 	_aside.advance(delta)
 	_message.visible = _message_left > 0.0

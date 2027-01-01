@@ -417,7 +417,7 @@ func _nothing_stops_her() -> void:
 				cow.add_collision_exception_with(piece as PhysicsBody3D)
 			for body: Node in piece.find_children("*", "PhysicsBody3D", true, false):
 				cow.add_collision_exception_with(body as PhysicsBody3D)
-	for vehicle: Node in get_tree().get_nodes_in_group(&"vehicles"):
+	for vehicle: Node in get_tree().get_nodes_in_group(Vehicle.EVERY_ONE):
 		if vehicle is PhysicsBody3D:
 			cow.add_collision_exception_with(vehicle as PhysicsBody3D)
 

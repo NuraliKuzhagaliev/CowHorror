@@ -87,9 +87,6 @@ DOG_MSG_NEED_FOOD,"It is asleep. Maybe food would wake it: the shop sells dog fo
 C1_HINT_BELL,[%s] Ring the bell,[%s] Дзинькнуть
 C1_HINT_FENCE,Hold [%s]: move the fence,Держите [%s]: сдвинуть сетку
 PROMPT_MOVE_FENCE,Move the fence,Сдвинуть сетку
-C1_HINT_DASH,Hold [%s]: stand on the pedals,Держите [%s]: рвануть
-C1_HINT_HANG,[%s] beside a rider: hang the mug,[%s] рядом с кем-то: повесить Кружку
-C1_HINT_SOFT,Hold [%s]: pedal softly,Держите [%s]: ехать тихо
 BH_YOUR_HAND,YOUR HAND!,РУКУ!
 BH_OWES_A_LIFE,I owe you my life. And a water.,Я тебе жизнь должен. И воду.
 BH_NO_HURRY_G,"No, no. Take your time.",Не-не. Не торопитесь.
@@ -102,3 +99,30 @@ FL_HM,...Hm.,...Хм.
 FL_HINT,{torch}: blink at the light,{torch}: мигнуть огоньку
 S9_THE_LIGHT,The light! Someone blinked at us. They'll help!,Огонёк! Нам же кто-то мигал. Там помогут!
 PROMPT_HELP_UP,Help him up,Помочь подняться
+MUG_CARD_RULE,"The mug is a game of tag. Arman has it: he rides up and hangs it on you. Hold [{key}] to get away. Whoever hangs it most often wins. Don't feel like it? Just ride on.","С Кружкой играют в салки. Сейчас она у Армана: он догонит и повесит её на вас. Удрать: держите [{key}]. Кто повесит её больше раз, тот выиграл. Не хочется играть, просто езжайте."
+MUG_CARD_MINE,"The mug is on your handlebar: you are it. Ride right up to Arman or a friend and press [{key}] to hang it on them.","Кружка у вас на руле: водите вы. Подъезжайте вплотную к Арману или к другу и нажмите [{key}], чтобы повесить её."
+MUG_CARD_THEIRS,"The mug is with another player now. Is it: {who}. Keep away, or it will be yours.","Кружка теперь у другого игрока. Водит {who}. Держитесь подальше, а то она станет вашей."
+MUG_CARD_WON,"The tag is over, and you won! Hung by you: {gave}. Hung on you: {got}.","Салки окончены, вы выиграли! Повесили вы: {gave}. Повесили вам: {got}."
+MUG_CARD_LOST,"The tag is over. Winner: {who}. Hung by you: {gave}. Hung on you: {got}.","Салки окончены. Победа: {who}. Повесили вы: {gave}. Повесили вам: {got}."
+MUG_CARD_DRAW,"The tag is over: a draw. Hung by you: {gave}. Hung on you: {got}.","Салки окончены: ничья. Повесили вы: {gave}. Повесили вам: {got}."
+MUG_CARD_OVER,"The tag is over. Arman has his mug back.","Салки окончены. Кружка снова у Армана."
+MUG_CARD_NIGHT,"Arman is listening with his back to you. Hold [{soft}]: pedalled softly, the mug is silent. Get right behind him and press [{key}] to give it back.","Арман слушает, стоя к вам спиной. Держите [{soft}]: если ехать тихо, Кружка не звенит. Подкрадитесь вплотную и нажмите [{key}], чтобы вернуть её."
+MUG_CARD_NIGHT_THEIRS,"{who} is sneaking up on Arman with the mug. Hold [{soft}] to ride softly. Your bell or your voice draws his ear away.","{who} везёт Кружку и подкрадывается к Арману. Держите [{soft}], чтобы ехать тихо. Ваш звонок или голос его отвлечёт."
+MUG_CARD_BACK,"Arman has his mug back. No more tag tonight.","Кружка снова у Армана. Салок сегодня больше не будет."
+MUG_SIGN_MINE,"You are it","Водите вы"
+MUG_SIGN_THEIRS,"Mug: {who}","Кружка: {who}"
+MUG_SIGN_SOFT,"Softly: [{key}]","Тихо: [{key}]"
+MUG_SIGN_LOUD,"It clinks! Hold [{key}]","Звенит! Держите [{key}]"
+MUG_SIGN_HANG,"[{key}] Hang the mug: {who}","[{key}] Повесить Кружку: {who}"
+MUG_NOTE_TITLE,"Arman's mug","Кружка Армана"
+MUG_NOTE_TEXT,"Tag on bikes. Whoever has the mug on their handlebar is it.
+To get rid of it, ride right up to somebody and press the key you throw things with.
+It cannot be given straight back: wait two seconds.
+Whoever hangs it most often wins. Nothing is lost by losing, and nobody has to play.","Салки на великах. У кого Кружка на руле, тот и водит.
+Чтобы отдать её, подъедьте вплотную и нажмите ту же кнопку, что и для броска.
+Сразу вернуть её обратно нельзя: подождите две секунды.
+Кто повесит её больше раз, тот выиграл. За проигрыш ничего не будет, и играть не обязательно."
+MUG_NOTE_LINE,"{who}: {count}","{who}: {count}"
+MUG_KEY_LEFT,left mouse button,левая кнопка мыши
+MUG_KEY_RIGHT,right mouse button,правая кнопка мыши
+MUG_SIGN_WAIT,Not straight back: wait a moment,"Сразу вернуть нельзя, подождите"

@@ -105,7 +105,7 @@ const KEYS_LOOP: Vector3 = Vector3(0.0025, 0.001, 0.0325)
 const DOOR_STEPS: Array[AABB] = [
 	AABB(Vector3(73.2, 0.1, -40.5), Vector3(0.45, 0.3, 1.4)), AABB(Vector3(66.4, 0.1, -59.4), Vector3(1.4, 0.3, 0.55)),
 ]
-## The team's bikes stand at the start of the path through the corn.
+## The team's bikes stand at the start of the path through the corn, as many as there are players (TeamBikes).
 const BIKE_COUNT: int = 4
 
 var farm: Node3D
@@ -144,6 +144,8 @@ var finale: FarmFinale
 var papers: Papers
 ## The two ways in and who is still outside (FarmFence).
 var fence: FarmFence
+## One for each of them: whoever rode here finds no others.
+var bikes: TeamBikes
 var parts: Dictionary[String, WorldItem] = {}
 ## What of it somebody has lost, and how it is found again.
 var lost: LostThings
@@ -164,6 +166,8 @@ func _ready() -> void:
 	_build_door_step()
 	fence = FarmFence.create(self, farm)
 	_build_bikes()
+	bikes = TeamBikes.create(self)
+	bikes.follows_the_team = false
 	SteppeNight.build(self, SteppeNight.HEADING - FieldJoin.HALF_TURN)
 	FieldJoin.add_steppe(self, farm)
 	FarmAhead.create(self, farm, Transform3D.IDENTITY)

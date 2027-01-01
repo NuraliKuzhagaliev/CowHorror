@@ -196,7 +196,7 @@ func begin(team: Array[Player]) -> bool:
 
 ## Host: bikes that were left behind, the guardrails and the lamp posts do not hold her up; the ground still carries her.
 func _nothing_stops_her() -> void:
-	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
+	for node: Node in get_tree().get_nodes_in_group(Vehicle.EVERY_ONE):
 		if node is PhysicsBody3D:
 			cow.add_collision_exception_with(node as PhysicsBody3D)
 	for pattern: String in PASSES_THROUGH:

@@ -23,7 +23,7 @@ const OF_THE_STORY: Dictionary[String, Dictionary] = {
 }
 
 ## What the stories tell it with `tell`: a save may name these besides the cards.
-const TOLD: Array[String] = ["bus_stop", "bell_behind_far", "bell_behind_near", "photo_at_the_tree", "phone_in_the_corn"]
+const TOLD: Array[String] = ["bus_stop", "bell_behind_far", "bell_behind_near", "photo_at_the_tree", "phone_in_the_corn", ArmanKnock.ID]
 
 ## The evening's, over every level.
 static var rhythm: ScareRhythm = ScareRhythm.new()

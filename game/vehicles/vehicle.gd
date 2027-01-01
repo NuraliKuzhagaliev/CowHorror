@@ -137,6 +137,10 @@ var is_dashing: bool = false
 var is_playing: bool = false
 ## A bike by the river: a reckless rider ends in the grass, and nothing breaks (BikeSpill); null for the others.
 var spill: BikeSpill
+## The group of all of them, also of those put away: for what has to hold for a bike that is brought out later.
+const EVERY_ONE: StringName = &"every_vehicle"
+## Every peer: nobody needs this one now (TeamBikes): it is as if it were not there.
+var is_put_away: bool = false
 var _bump_clock: float = 0.0
 ## The driver's peer: the host's limit along a direction (`hold_back`), the time left of it and until it is told again.
 var _held_to: float = INF
@@ -408,6 +412,7 @@ func _ready() -> void:
 	occupants.fill(0)
 	_target_pose = global_transform
 	add_to_group(&"vehicles")
+	add_to_group(EVERY_ONE)
 	# Only vehicles with a fixed name can be found again by a checkpoint restore.
 	if not str(name).begins_with("@"):
 		add_to_group(&"stateful")
@@ -908,6 +913,20 @@ func dismount_to_walk(peer: int) -> void:
 			player.stand_at.rpc_id(peer, at - global_basis.x * BikePush.SIDE)
 			player.global_position = at - global_basis.x * BikePush.SIDE
 			(get_node(BikePush.NODE_NAME) as BikePush).take(player)
+
+
+## Every peer: out of the game, or back in it (TeamBikes, by the host's word). Its node stays, so that it can be spoken to.
+func put_away(away: bool) -> void:
+	if away == is_put_away:
+		return
+	is_put_away = away
+	visible = not away
+	# A body that does not run is not solid either.
+	process_mode = Node.PROCESS_MODE_DISABLED if away else Node.PROCESS_MODE_INHERIT
+	if away:
+		remove_from_group(&"vehicles")
+	else:
+		add_to_group(&"vehicles")
 
 
 ## Host only: brings the vehicle back to `at`, empty (MapBounds).

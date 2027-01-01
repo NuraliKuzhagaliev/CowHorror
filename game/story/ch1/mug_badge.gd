@@ -1,7 +1,7 @@
 class_name MugBadge
 extends CanvasLayer
 ## Arman's mug in the lower left corner while the player on this machine has it: from the saddle one does not see one's own
-## handlebar. It is drawn into the small picture of the world and swings as the real one does.
+## handlebar. While they play for it and somebody else has it, it is there pale (who it is stands over it: MugSign). It is drawn into the small picture of the world and swings as the real one does.
 
 ## In a picture 360 high; the player may have set a coarser one.
 const AT: Vector2 = Vector2(48.0, 284.0)
@@ -14,9 +14,12 @@ const LEAN: float = 0.8
 const SIZE: float = 1.6
 const POP: float = 2.6
 const POP_SECONDS: float = 0.35
+## How much of it is seen while it is somebody else's.
+const PALE: float = 0.4
 
 var _drawn: Node2D
 var _pop: float = 0.0
+var _was_mine: bool = false
 
 
 func _ready() -> void:
@@ -27,15 +30,17 @@ func _ready() -> void:
 	add_child(_drawn)
 
 
-## Each frame: whether it is ours, and how the real one swings (radians).
-func show_it(is_mine: bool, swing: float, delta: float) -> void:
-	if is_mine and not visible:
+## Each frame: whether it is ours, how the real one swings (radians), and whether it is played for.
+func show_it(is_mine: bool, swing: float, delta: float, is_played: bool = false) -> void:
+	if is_mine and not _was_mine:
 		_pop = 1.0
-	visible = is_mine
+	_was_mine = is_mine
+	visible = is_mine or is_played
 	if not visible:
 		return
 	_pop = maxf(_pop - delta / POP_SECONDS, 0.0)
-	_drawn.rotation = swing * LEAN
+	_drawn.modulate.a = 1.0 if is_mine else PALE
+	_drawn.rotation = swing * LEAN if is_mine else 0.0
 	var share: float = get_viewport().get_visible_rect().size.y / HEIGHT
 	_drawn.position = AT * share
 	_drawn.scale = Vector2.ONE * lerpf(SIZE, POP, _pop * _pop) * share

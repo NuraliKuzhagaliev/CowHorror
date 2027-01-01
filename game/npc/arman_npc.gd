@@ -15,14 +15,15 @@ signal died
 const MODEL: PackedScene = preload("res://assets/models/characters/p5/char_p5.glb")
 const DEAD_TEXTURE: Texture2D = preload("res://assets/models/characters/p5/tex_p5_dead.png")
 ## His face is a drawing on his head, and there are more of it (tools/scares/build_arman_fear.py): frightened, the same with the eyes
-## cast down, and with the mouth torn open; and so far the jaw comes down for each.
-enum Face { CALM, AFRAID, LOOKS_DOWN, SHOUTS }
+## cast down, with the mouth torn open, and one that is not his (ArmanKnock); and so far the jaw comes down for each.
+enum Face { CALM, AFRAID, LOOKS_DOWN, SHOUTS, RAGE }
 const FACES: Dictionary[Face, Texture2D] = {
 	Face.AFRAID: preload("res://assets/models/characters/p5/tex_p5_afraid.png"),
 	Face.LOOKS_DOWN: preload("res://assets/models/characters/p5/tex_p5_afraid_down.png"),
 	Face.SHOUTS: preload("res://assets/models/characters/p5/tex_p5_shout.png"),
+	Face.RAGE: preload("res://assets/models/characters/p5/tex_p5_rage.png"),
 }
-const JAWS: Dictionary[Face, float] = {Face.CALM: 0.0, Face.AFRAID: 0.25, Face.LOOKS_DOWN: 0.2, Face.SHOUTS: 1.0}
+const JAWS: Dictionary[Face, float] = {Face.CALM: 0.0, Face.AFRAID: 0.25, Face.LOOKS_DOWN: 0.2, Face.SHOUTS: 1.0, Face.RAGE: 1.45}
 ## The jaw goes from one to the other in about so many seconds.
 const JAW_SECONDS: float = 0.07
 const HEAD_MESH: String = "p5_head"
