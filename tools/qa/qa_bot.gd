@@ -64,6 +64,9 @@ func _ready() -> void:
 			scenario = arg.trim_prefix("run=")
 		elif arg.begins_with("speed="):
 			speed = float(arg.trim_prefix("speed="))
+		elif arg.begins_with("lang="):
+			Settings.language = arg.trim_prefix("lang=")
+			Settings.apply_language()
 		elif arg.begins_with("until="):
 			until = arg.trim_prefix("until=")
 		elif arg.begins_with("save="):

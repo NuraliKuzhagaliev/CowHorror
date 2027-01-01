@@ -88,6 +88,10 @@ func test_he_falls_says_it_gets_up_and_rides_on() -> void:
 	assert_true(_friend.is_riding and not _friend.is_taken)
 	assert_null(_friend.parked_bike())
 	assert_gte(_friend.distance, was, "he loses no ground")
+	was = _friend.distance
+	_friend.speed = 5.0
+	await wait_seconds(0.5)
+	assert_gt(_friend.distance, was + 1.5, "and he does ride on")
 	assert_false(_player.is_dead)
 
 

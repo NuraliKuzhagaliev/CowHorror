@@ -119,6 +119,8 @@ var _rested: float = 0.0
 var _ask_in: float = 0.0
 var _asked_at: Dictionary[int, int] = {}
 var _was_lit: bool = true
+## Host: he was on his way when it happened, and goes on along it afterwards.
+var _was_moving: bool = false
 
 
 static func create(level: Node, friend: RoadFriend, narrator: StoryNarrator) -> ArmanKnock:
@@ -233,6 +235,7 @@ func _ask(peer: int, closing: float) -> void:
 
 func _knock(peer: int) -> void:
 	falls += 1
+	_was_moving = _friend.is_moving
 	_friend.halt()
 	_talk.stop()
 	_narrator.cut_speech()
@@ -325,6 +328,7 @@ func stop() -> void:
 	_friend.distance += maxf((_stood.origin - _pose.from.origin).dot(-_pose.from.basis.z), 0.0)
 	_apply_over.rpc()
 	_friend.mount()
+	_friend.is_moving = _was_moving
 	if is_tenth:
 		var director: ScareDirector = ScareDirector.of(get_parent())
 		if director != null:
@@ -358,7 +362,8 @@ func _apply_fall(from: Transform3D, which: int, whose: int, scares: bool) -> voi
 	WorldSfx.play_at(self, "body_thud", _ground.origin, 0.0, 1.1, 24.0)
 	var ridden: Vehicle = Vehicle.of_peer(multiplayer.get_unique_id(), get_tree())
 	if whose == multiplayer.get_unique_id() and ridden != null and ridden.multiplayer == multiplayer:
-		ridden.speed *= KEEPS
+		# The tenth stops them dead: they stand there and see that he does not get up.
+		ridden.speed *= 0.0 if is_tenth else KEEPS
 		ridden.wobble()
 
 
@@ -554,7 +559,8 @@ func _show_holding() -> void:
 	_reach(whom, 1.0)
 	if is_mine():
 		var face: Vector3 = _face_of(there)
-		_kit.light_face(face, whom.view_transform().origin, FACE_LIT, FACE_LIGHT)
+		# Further off, the sheet behind him would cut the ground in two: then there is none.
+		_kit.light_face(face, whom.view_transform().origin, FACE_LIT, FACE_LIGHT, ScareKit.is_soft())
 		_kit.keep_eyes_on(face)
 
 

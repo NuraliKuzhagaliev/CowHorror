@@ -163,3 +163,18 @@ func test_a_guest_who_leaves_gives_it_to_him() -> void:
 	await wait_seconds(0.2)
 	assert_eq(_mug(_host).holder, MugGame.ARMAN)
 	assert_eq(_mug(_client).holder, MugGame.ARMAN)
+
+
+func test_a_guest_is_told_on_their_own_screen() -> void:
+	var peer: int = await _join()
+	var book: Notebook = Notebook.new()
+	add_child_autofree(book)
+	# Both machines of this test share one notebook: what each was shown comes to it.
+	var shown: Array[String] = []
+	book.hint_given.connect(func(key: String, _codes: Dictionary) -> void: shown.append(key))
+	_mug(_host)._apply.rpc(MugGame.ARMAN, MugGame.Stage.TAG, false)
+	_mug(_host)._give(peer)
+	await wait_seconds(0.3)
+	shown.sort()
+	assert_eq(shown, [MugGame.CARD_MINE, MugGame.CARD_THEIRS] as Array[String])
+	assert_eq(_mug(_client).name_key(1), _mug(_host).name_key(1))

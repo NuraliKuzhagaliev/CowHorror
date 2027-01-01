@@ -42,6 +42,91 @@ func mug_play() -> void:
 	await _pace(true)
 
 
+## The ride by the river and the night road, riding into Arman again and again with the real keys: the first fall of the evening, and
+## then, the count put on to eight, the ninth, the tenth and the one after it.
+func ram_arman() -> void:
+	await menu_solo()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside level")
+	var ride: RiversideStory = bot.story() as RiversideStory
+	await bot.wait_for(func() -> bool: return ride.intro.step != BridgeIntro.Step.DARK and not bot.player().feet_locked, 60.0, "feet free")
+	await bot.mount()
+	_watch_the_falls(ride)
+	await _ram(ride, PackedVector3Array(RiversideKit.ROUTE), func() -> bool: return ride.phase >= RiversideStory.Phase.FAR_RIDE)
+	await bot.wait_for(func() -> bool: return ride.phase >= RiversideStory.Phase.FAR_RIDE, 60.0, "FAR_RIDE (time skip)")
+	await _ram(ride, PackedVector3Array(_world(RiversideStory.ROUTE_FAR)), func() -> bool: return ride.phase >= RiversideStory.Phase.SHOPPING)
+	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.SHOPPING, 40.0, "SHOPPING")
+	bot.log_("RAM falls %d, heard %s" % [ArmanKnock.falls, ride.narrator.heard])
+
+
+func _watch_the_falls(ride: RiversideStory) -> void:
+	var step: int = 0
+	while is_instance_valid(ride) and ride.is_inside_tree():
+		await bot.get_tree().physics_frame
+		if is_instance_valid(ride) and int(ride.rammed.step) != step:
+			step = int(ride.rammed.step)
+			bot.log_("FALL %d %s at %.0f m" % [ArmanKnock.falls, ArmanKnock.Step.find_key(step), ride.friend.distance])
+			if step == ArmanKnock.Step.RIDES and ArmanKnock.falls == 1:
+				ArmanKnock.falls = 8
+			bot.shot("fall_%d_%s" % [ArmanKnock.falls, ArmanKnock.Step.find_key(step)])
+
+
+func _ram(ride: RiversideStory, way: PackedVector3Array, stop: Callable) -> void:
+	var still: float = 0.0
+	while not stop.call() and bot.player() != null:
+		await bot.get_tree().physics_frame
+		var me: Player = bot.player()
+		if me == null or me.vehicle == null:
+			continue
+		var him: Vector3 = ride.friend.global_position
+		var along: float = PathWalker.project(way, me.global_position)
+		var is_ahead: bool = PathWalker.project(way, him) > along + 0.5
+		var goal: Vector3 = him if is_ahead else PathWalker.point_at(way, along + 4.5)
+		bot._steer(me, (goal - me.global_position) * Vector3(1.0, 0.0, 1.0), false, 0.0)
+		bot.key(&"sprint", is_ahead)
+		still = still + 1.0 / 60.0 if absf(me.vehicle.speed) < 0.5 and not ride.rammed.is_on() else 0.0
+		if still >= 3.0:
+			still = -10.0
+			bot.shot("stands")
+			bot.log_("RAM stands: he is %.1f m off at %.0f m, rides %s at %.1f, line %d, talk over %s" % [
+				him.distance_to(me.global_position), ride.friend.distance, ride.friend.is_riding, ride.friend.speed, ride._line, ride.talk.is_over()])
+	bot.release_all()
+
+
+## How far the door of the toilet stands from its frame in each step of what happens behind it, as somebody outside sees it.
+func _watch_the_toilet_door(ride: RiversideStory) -> void:
+	var door: Door = bot.level().get_node(RiversideStory.DOOR_PATH) as Door
+	var shut: float = door.rotation.y
+	var most: float = 0.0
+	var state: int = -1
+	while is_instance_valid(ride) and ride.phase < RiversideStory.Phase.CHECK:
+		# From the moment that there is something in there with him, until he throws it open.
+		if ride.claws.state == ToiletScare.State.AWAY:
+			shut = door.rotation.y
+		elif not door.is_open:
+			most = maxf(most, absf(angle_difference(shut, door.rotation.y)))
+		if int(ride.claws.state) != state:
+			state = int(ride.claws.state)
+			bot.log_("DOOR claws %s, the shut door has moved %.3f at the most, open %s, ajar %s" % [ToiletScare.State.find_key(state), most, door.is_open, door.is_ajar])
+			bot.look_at_point(door.global_position + Vector3.UP * 1.2)
+			await bot.wait(0.5)
+			bot.shot("door_%s" % ToiletScare.State.find_key(state))
+		await bot.get_tree().physics_frame
+	bot.log_("DOOR he is out, shut it had moved %.3f" % most)
+
+
+func _count_the_bikes(where: String) -> void:
+	var bikes: Array[Node] = bot.get_tree().get_nodes_in_group(&"vehicles")
+	bot.log_("BIKES %s: %d for %d players" % [where, bikes.size(), Graybox.players(bot.get_tree()).size()])
+
+
+## Each card about the mug, as it is read.
+func _shoot_the_cards() -> void:
+	Notebook.current.hint_given.connect(func(key: String, _codes: Dictionary) -> void:
+		bot.log_("CARD %s" % key)
+		await bot.wait(1.0)
+		bot.shot("card_%s" % key))
+
+
 func _pace(plays: bool) -> void:
 	await menu_solo()
 	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside level")
@@ -49,6 +134,7 @@ func _pace(plays: bool) -> void:
 	await bot.wait_for(func() -> bool: return ride.intro.step != BridgeIntro.Step.DARK and not bot.player().feet_locked, 60.0, "feet free")
 	await bot.mount()
 	if plays:
+		_shoot_the_cards()
 		await _tag(ride, PackedVector3Array(RiversideKit.ROUTE), func() -> bool: return ride.phase >= RiversideStory.Phase.FAR_RIDE)
 	else:
 		await bot.go(Array(RiversideKit.ROUTE), 2.5, false, func() -> bool: return ride.phase >= RiversideStory.Phase.FAR_RIDE, 60.0)
@@ -71,6 +157,7 @@ func _pace(plays: bool) -> void:
 	await bot.go(_world(RiversideStory.WAY_IN.slice(0, 3)), 0.9)
 	await _shop_and_pay(ride)
 	await bot.go(_world([Vector3(1579.9, 9.2, -103.2), Vector3(1576.8, 9.2, -103.3), Vector3(1573.3, 9.2, -102.7)]), 0.4, false, Callable(), 6.0)
+	_watch_the_toilet_door(ride)
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CHECK, 60.0, "CHECK (he ran out)")
 	await bot.go(_world(RiversideStory.WAY_IN.slice(2)), 0.8, false, func() -> bool: return ride.phase >= RiversideStory.Phase.LEAVE, 6.0)
 	bot.look_at_point(RiversideKit.to_world(Vector3(1571.2, 11.0, -107.4)))
@@ -144,6 +231,7 @@ func _tag(ride: RiversideStory, way: PackedVector3Array, stop: Callable) -> void
 		could = could + 1.0 / 60.0 if has_it and ride.mug.in_reach(me) != MugGame.NOBODY else 0.0
 		if could >= 0.25:
 			could = -0.5
+			bot.shot("mug_key")
 			await _click()
 	bot.log_("TAG stood still for %d s" % stood)
 	bot.release_all()
@@ -1381,13 +1469,16 @@ func _net_pace(plays: bool) -> void:
 	await bot.tap(&"bike_bell")
 	var aside: Vector3 = Vector3(-0.6 if is_host else 0.9, 0.0, 0.0)
 	var is_night: Callable = func() -> bool: return bool(bot.level().get(&"is_night"))
+	_count_the_bikes("by the river")
 	if plays:
+		_shoot_the_cards()
 		_watch_the_mug(ride)
 		await _tag(ride, PackedVector3Array(RiversideKit.ROUTE), is_night)
 	else:
 		await bot.go(Array(RiversideKit.ROUTE).map(func(p: Vector3) -> Vector3: return p + aside), 3.0, false, is_night)
 	await bot.wait_for(is_night, 60.0, "night")
 	await bot.wait(4.0)
+	_count_the_bikes("at night")
 	if plays:
 		await _tag(ride, PackedVector3Array(_world(RiversideStory.ROUTE_FAR)), func() -> bool: return _phase_now() == "R:SHOPPING")
 	await bot.go(_world(RiversideStory.ROUTE_FAR).map(func(p: Vector3) -> Vector3: return p + Vector3(0.0, 0.0, aside.x)), 3.0, false,
