@@ -3,8 +3,8 @@
 Usage (free: no service is asked; needs ffmpeg, NumPy and SciPy):
     python tools/make_score.py RAW_DIR [NAME ...]       writes assets/audio/music/score/*.ogg
 
-RAW_DIR holds four stems made once with ElevenLabs Music (prompts: docs/AUDIO_PASS.md): s_cello, s_choir, s_metal and
-s_hunt (.mp3). All else is made here: an old piano nobody has tuned, a low breath under the floor, drops that fall into a
+RAW_DIR holds three stems made once with ElevenLabs Music (prompts: docs/AUDIO_PASS.md): s_cello, s_choir and s_metal
+(.mp3). The music of being hunted is made by tools/make_hunt.py. All else is made here: an old piano nobody has tuned, a low breath under the floor, drops that fall into a
 pail, the tape it is all recorded on. What the piano plays is the tune the farmer whistles (D E G E D B), too slow and too
 low: whoever has heard him knows it, and whoever has not will.
 
@@ -400,52 +400,6 @@ def _() -> list[tuple[str, Sound, float]]:
     return [("card", song.finished(-52.0), -22.0)]
 
 
-@piece("hunt")
-def _() -> list[tuple[str, Sound, float]]:
-    """Hunted, in three layers that always run together: the heart and the basses, the bows, the shrieks. The nearer, the more of them."""
-    data = stem("s_hunt", 0.0, 58.5, (0.0, 0.0))
-    start, length = _circle(data)
-    over = int(0.35 * RATE)
-    ring = data[:, start:start + length].copy()
-    blend = np.sin(np.linspace(0, np.pi / 2, over))
-    ring[:, :over] = ring[:, :over] * blend + data[:, start + length:start + length + over] * blend[::-1]
-    def part(pass_band: Callable[[Sound], Sound]) -> Sound:
-        return pass_band(np.concatenate([ring] * 3, axis=1))[:, length:2 * length]
-    heart, count = np.zeros_like(ring), round(length / RATE / (60 / 132 * 2))
-    for number in range(count):
-        at = int(number * length / count)
-        blow = beat(44.0) * (1.0 if number % 2 == 0 else 0.75)
-        end = min(at + blow.shape[1], length)
-        heart[:, at:end] += blow[:, :end - at]
-        heart[:, :blow.shape[1] - (end - at)] += blow[:, end - at:]
-    return [
-        ("hunt_far", np.tanh(1.2 * (0.55 * heart + 0.9 * part(lambda x: low(x, 150)))), -21.0),
-        ("hunt_near", part(lambda x: high(low(x, 1100), 150)), -21.0),
-        ("hunt_close", part(lambda x: high(low(x, 7500), 1100)), -23.0),
-    ]
-
-
-def _circle(data: Sound) -> tuple[int, int]:
-    """Where the chase can be cut so that its end runs into its beginning: whole bars, as alike as two places get."""
-    step = RATE // 200
-    mono = np.abs(data).mean(axis=0)
-    shape = mono[:len(mono) // step * step].reshape(-1, step).mean(axis=1)
-    shape = (shape - shape.mean()) / shape.std()
-    bar = 60 / 132 * 4
-    best = (-9.0, 0, 0)
-    window = int(2.5 * 200)
-    for begin in np.arange(14.6, 20.0, 0.05):
-        for bars in (16, 18, 20):
-            for off in np.arange(-0.25, 0.25, 0.005):
-                one, other = int(begin * 200), int((begin + bars * bar + off) * 200)
-                if other + window > len(shape):
-                    continue
-                likeness = float((shape[one:one + window] * shape[other:other + window]).mean())
-                best = max(best, (likeness, one * step, (other - one) * step))
-    print(f"    hunt: cut at {best[1] / RATE:.2f} s, {best[2] / RATE:.2f} s long, likeness {best[0]:.2f}")
-    return best[1], best[2]
-
-
 # --- Out --------------------------------------------------------------------------------------------------------------
 
 def seamless(made: Sound, name: str) -> Sound:
@@ -487,7 +441,7 @@ def main() -> int:
     RAW = Path(sys.argv[1])
     for name in sys.argv[2:] or list(PIECES):
         for called, made, level in PIECES[name]():
-            save(called, made, level, name in ("menu", "hunt"))
+            save(called, made, level, name == "menu")
     return 0
 
 

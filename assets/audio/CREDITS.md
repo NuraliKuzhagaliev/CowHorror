@@ -66,6 +66,11 @@ holds its prompt, in `SOURCES.csv`.
 ## The score, the silences and the menu (2027-01-01)
 
 `music/score/*`, `sfx/quiet/*` and `sfx/menu/*` are own work: composed and synthesised by `tools/make_score.py` and
-`tools/make_quiet_sounds.py`. Four recordings in them (low strings, a choir, bowed metal, the pulse of the hunt) were generated with
+`tools/make_quiet_sounds.py`. Three recordings in them (low strings, a choir, bowed metal) were generated with
 ElevenLabs Music (paid plan) for this game; `SOURCES.csv` says which file has one of them, `docs/AUDIO_PASS.md` section 9 has the prompts
 and the terms as read on that day.
+
+`music/score/hunt_*` (being hunted, three candidates) is arranged by `tools/make_hunt.py` from recorded instruments of two sample
+libraries by Versilian Studios, both CC0 1.0 (licence files read on 2027-01-01): VSCO 2 Community Edition
+(https://github.com/sgossner/VSCO-2-CE) and VCSL (https://github.com/sgossner/VCSL): bass drums, big drum, struck metal, brake drum, anvil,
+gong, bowed cymbal, scraped brick, didgeridoo, double bass, cellos, violas, violins, tuba, trombone. Nothing in it is generated.

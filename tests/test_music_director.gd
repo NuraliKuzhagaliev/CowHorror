@@ -85,6 +85,18 @@ func test_every_piece_is_there_and_only_the_menus_goes_round() -> void:
 		assert_true((together.get_sync_stream(index) as AudioStreamOggVorbis).loop)
 
 
+func test_every_hunt_to_choose_from_has_its_three_layers_in_step() -> void:
+	assert_true(MusicDirector.HUNT_LEVELS.has(MusicDirector.HUNT_IS))
+	for which: StringName in MusicDirector.HUNT_LEVELS:
+		var long: float = 0.0
+		for layer: String in ["far", "near", "close"]:
+			var stream: AudioStream = load(MusicDirector.FOLDER % ("hunt_%s_%s" % [which, layer])) as AudioStream
+			assert_not_null(stream, "%s %s" % [which, layer])
+			long = stream.get_length() if long == 0.0 else long
+			assert_almost_eq(stream.get_length(), long, 0.001, "%s %s" % [which, layer])
+		assert_between(long, 25.0, 35.0, which)
+
+
 func test_most_of_the_evening_has_none() -> void:
 	_run(60.0)
 	for child: Node in _music.get_children():
