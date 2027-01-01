@@ -27,6 +27,8 @@ const FLUNG_SECONDS: float = 0.16
 ## The artist left some of them open: from this share on a piece counts as open.
 const COUNTS_AS_OPEN: float = 0.4
 const SOUND_REACH: float = 16.0
+## Small furniture behind walls is not drawn from further away (metres): through a window nobody makes it out.
+const SEEN_TO: float = 45.0
 const SOUND_DB: float = -6.0
 ## What the furniture is made of, told by a word in its name: the sound when a piece gives, and when it stands (open, shut).
 const MADE_OF: Dictionary[String, Array] = {
@@ -141,11 +143,13 @@ func _cover(chest: MeshInstance3D) -> void:
 func _find_parts(named: String) -> void:
 	for node: Node in _model.find_children("openable_*", "MeshInstance3D", true, false):
 		_bodies[String(node.name).trim_prefix("openable_")] = node as Node3D
+		(node as MeshInstance3D).visibility_range_end = SEEN_TO
 	for node: Node in _model.find_children(named, "MeshInstance3D", true, false):
 		var part: Part = read_part(node as MeshInstance3D)
 		if part == null:
 			continue
 		part.index = parts.size()
+		part.node.visibility_range_end = SEEN_TO
 		_find_rest(part)
 		_make_usable(part)
 		parts.append(part)

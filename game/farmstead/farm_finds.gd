@@ -13,6 +13,8 @@ const SEEN_FROM: float = 0.02
 const LOOK_EVERY: int = 4
 ## A thing as thin as paper is still hit by the eyes.
 const THICK: float = 0.03
+const TOUCH_DB: float = -12.0
+const TOUCH_REACH: float = 8.0
 
 ## What lies there, and the body the hand finds it by.
 var finds: Dictionary[Node3D, StaticBody3D] = {}
@@ -52,15 +54,24 @@ func _lay(find: MeshInstance3D) -> void:
 	find.add_child(body)
 	var use: Interactable = Graybox.add_interactable(body, PROMPT)
 	use.shows = find
-	use.interacted.connect(_on_looked.bind(line_of(find)))
+	use.interacted.connect(_on_looked.bind(line_of(find), finds.size()))
 	find.visible = false
 	finds[find] = body
 
 
 ## Host.
-func _on_looked(player: Player, line: String) -> void:
+func _on_looked(player: Player, line: String, number: int) -> void:
 	if player != null:
 		player.show_message(line)
+	if multiplayer.is_server():
+		_apply_touched.rpc(number)
+
+
+## Every peer: a finger has turned it over.
+@rpc("authority", "call_local", "unreliable")
+func _apply_touched(number: int) -> void:
+	if number >= 0 and number < finds.size():
+		WorldSfx.play_at(self, "set_light", (finds.keys()[number] as Node3D).global_position, TOUCH_DB, 1.0, TOUCH_REACH)
 
 
 func _physics_process(_delta: float) -> void:

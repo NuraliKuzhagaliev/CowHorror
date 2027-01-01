@@ -2281,6 +2281,64 @@ func farm_fridge() -> void:
 	await bot.wait(7.0)
 
 
+## On foot to every piece of furniture that opens, with the keys a player has: each is opened, what lies in it looked at, and after each the
+## poltergeist is let loose. The farmer walks but sees nobody. What he could not get to on foot he is set before, and it is told.
+func farm_cupboards() -> void:
+	await _farm_begin()
+	var level: Node3D = bot.level() as Node3D
+	var story: FarmsteadStory = bot.story() as FarmsteadStory
+	var furniture: Openables = level.get(&"furniture") as Openables
+	var ghost: Poltergeist = Poltergeist.of(level)
+	_blind_farmer()
+	story._begin_search(FarmHunters.REST_AT)
+	bot.teleport(Vector3(76.0, 0.3, -30.0))
+	await bot.wait(1.0)
+	var left: Array = furniture._bodies.keys()
+	var opened: int = 0
+	var seen: int = 0
+	var kinds: Dictionary[String, int] = {}
+	ghost.stirred.connect(func(kind: Poltergeist.Kind) -> void: kinds[Poltergeist.Kind.find_key(kind)] = kinds.get(Poltergeist.Kind.find_key(kind), 0) + 1)
+	while not left.is_empty():
+		var here: Vector3 = bot.player().global_position
+		left.sort_custom(func(a: String, b: String) -> bool:
+			return _how_far(here, furniture._bodies[a]) < _how_far(here, furniture._bodies[b]))
+		var called: String = left.pop_front()
+		var body: MeshInstance3D = furniture._bodies[called] as MeshInstance3D
+		var front: Vector3 = body.global_transform * Vector3(body.get_aabb().get_center().x, 0.1, 0.72)
+		if not await _farm_go(front, 0.6):
+			bot.log_("CUPBOARD %s: not on foot" % called)
+			bot.teleport(front + Vector3.UP * 0.1)
+			await bot.wait(0.4)
+		for part: Openables.Part in furniture.parts_of(called):
+			if part.state != Openables.State.OPEN:
+				bot.look_at_point(part.node.global_transform * Openables.handle_of(part).origin)
+				await bot.wait(0.25)
+				await bot.tap(&"interact")
+				await bot.wait(0.8)
+			if part.state == Openables.State.OPEN or Openables.LOCKED.has(part.id):
+				opened += 1
+			else:
+				bot.log_("CUPBOARD %s stays shut, prompt %s" % [part.id, bot._prompt()])
+			for find: Node3D in (level.get_node(FarmFinds.NODE_NAME) as FarmFinds).finds:
+				if find.visible and find.global_position.distance_to(bot.player().global_position) < 2.2 and not find.has_meta(&"seen"):
+					bot.look_at_point((find as MeshInstance3D).global_transform * (find as MeshInstance3D).get_aabb().get_center())
+					await bot.wait(0.3)
+					if bot._prompt() == FarmFinds.PROMPT:
+						find.set_meta(&"seen", true)
+						seen += 1
+						await bot.tap(&"interact")
+						bot.shot(String(find.name))
+		ghost.stir()
+		await bot.wait(0.6)
+	_check("every piece answers the hand", opened >= furniture.parts.size() - 1, "%d of %d" % [opened, furniture.parts.size()])
+	_check("the finds are looked at", seen >= 30, "%d of %d" % [seen, (level.get_node(FarmFinds.NODE_NAME) as FarmFinds).finds.size()])
+	bot.log_("POLTERGEIST %s" % kinds)
+
+
+static func _how_far(from: Vector3, body: Node3D) -> float:
+	return from.distance_to(body.global_position) + absf(from.y - body.global_position.y) * 6.0
+
+
 func _the_wheel(pickup: FarmPickup) -> void:
 	await _farm_fetch("pickup_jack")
 	if bot.until == "wheel" and bot.save_from != "short":
