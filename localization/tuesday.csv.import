@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dehyihgo355e7"
+
+[deps]
+
+files=["res://localization/tuesday.en.translation", "res://localization/tuesday.ru.translation"]
+
+source_file="res://localization/tuesday.csv"
+dest_files=["res://localization/tuesday.en.translation", "res://localization/tuesday.ru.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

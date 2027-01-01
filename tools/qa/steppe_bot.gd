@@ -105,6 +105,21 @@ func ride(s: SteppeStory) -> void:
 	bot.shot("stopped")
 
 
+## An evening that began by the river goes on from the locusts to the end of his tape.
+func on_to_the_tape(s: SteppeStory) -> void:
+	_kill_the_light(s)
+	await bot.go(road(s).filter(func(at: Vector3) -> bool: return at.x > bot.player().global_position.x + 3.0), 3.0, false,
+		func() -> bool: return s.events.state > RoadEvents.State.WAITING, 60.0)
+	await bot.wait_for(func() -> bool: return not is_instance_valid(s) or s.events.state >= RoadEvents.State.GOING_OUT, 60.0, "lights on again")
+	await bot.go(road(s).filter(func(at: Vector3) -> bool: return at.x > bot.player().global_position.x + 3.0), 3.0, false,
+		func() -> bool: return s.phase > SteppeStory.Phase.RIDE, 40.0)
+	await _phase_is(s, SteppeStory.Phase.STOP, 60.0)
+	await repair(s)
+	await scream(s)
+	await take_camera(s)
+	await tape(s)
+
+
 ## Pictures of the swarm at the fence, close together: it holds them there for some seconds.
 func _watch_the_swarm(s: SteppeStory) -> void:
 	await bot.wait_for(func() -> bool: return is_instance_valid(s) and bot.player().global_position.x > -175.0, 90.0, "the swarm")
@@ -338,6 +353,12 @@ func gather_round(s: SteppeStory) -> void:
 			return
 		var circle: TapeCircle = s.circle
 		if circle.holds(bot.player()):
+			if circle.browser != null and circle.browser.by_itself != CameraBrowser.ByItself.NO:
+				bot.log_("CIRCLE by itself: %s at %s" % [CameraBrowser.ByItself.find_key(circle.browser.by_itself), circle.browser.current().id if circle.browser.current() != null else &""])
+				bot.shot("by_itself_%s" % str(CameraBrowser.ByItself.find_key(circle.browser.by_itself)).to_lower())
+				if circle.browser.by_itself == CameraBrowser.ByItself.SHOWS_THE_LIGHTS:
+					await bot.wait(0.8)
+					continue
 			if circle.is_complete():
 				bot.shot("circle_complete")
 				await bot.tap(&"interact")

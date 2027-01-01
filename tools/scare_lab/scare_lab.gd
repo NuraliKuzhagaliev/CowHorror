@@ -173,6 +173,16 @@ func turn(player: Player, to: Vector3, rate: float, delta: float) -> void:
 	player.set_pitch(move_toward(player.get_pitch(), atan2(way.y, Vector2(way.x, way.z).length()), rate * delta))
 
 
+## A key of the game, down and up again.
+func press(action: StringName) -> void:
+	for is_down: bool in [true, false]:
+		var event: InputEventAction = InputEventAction.new()
+		event.action = action
+		event.pressed = is_down
+		Input.parse_input_event(event)
+		await frames(3)
+
+
 func shot(called: String) -> void:
 	if has("pace"):
 		return

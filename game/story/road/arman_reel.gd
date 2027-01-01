@@ -9,7 +9,9 @@ const UNDER_THE_BRIDGE: StringName = &"under_the_bridge"
 const BY_THE_RIVER: StringName = &"by_the_river"
 const AFTER_THE_BRIDGE: StringName = &"after_the_bridge"
 const BEHIND_THE_TREE: StringName = &"behind_the_tree"
-const KEYS: Array[StringName] = [UNDER_THE_BRIDGE, BY_THE_RIVER, AFTER_THE_BRIDGE, BEHIND_THE_TREE]
+## No file of the menu: what the tape was before he recorded over it (ChaseFootage, RoadScenes).
+const CHASING_THE_MUG: StringName = &"chasing_the_mug"
+const KEYS: Array[StringName] = [UNDER_THE_BRIDGE, BY_THE_RIVER, AFTER_THE_BRIDGE, BEHIND_THE_TREE, CHASING_THE_MUG]
 ## No recording keeps more frames than this (the newest).
 const MAX_FRAMES: int = 70
 

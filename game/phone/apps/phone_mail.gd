@@ -75,7 +75,7 @@ class Read:
 			&"up": first = maxi(first - 1, 0)
 			&"down": first = mini(first + 1, maxi(_lines().size() - LINES, 0))
 			&"call": ui.dial(message.number)
-			&"ok", &"soft_l": ui.open(Write.to(message.number))
+			&"ok", &"soft_l": ui.open(Ready.to(message.number) if message.is_key and PhoneBook.is_friend_sms(message.text) else Write.to(message.number))
 			&"soft_r": ui.back()
 
 	func _lines() -> PackedStringArray:
@@ -88,6 +88,36 @@ class Read:
 		for index: int in mini(LINES, lines.size() - first):
 			Pixel.text(ui, Vector2(6.0, 43.0 + index * Pixel.LINE), lines[first + index], INK)
 		softs("PHONE_REPLY", "PHONE_BACK")
+
+
+## To a friend at home there are two words ready: nobody has to type with a horror story going on.
+class Ready:
+	extends PhoneApp
+
+	const WORDS: Array[String] = ["AF_READY_1", "AF_READY_2", "AF_READY_OWN"]
+
+	var number: String = ""
+
+	static func to(whom: String) -> Ready:
+		var page: Ready = Ready.new()
+		page.number = whom
+		return page
+
+	func key(name: StringName) -> void:
+		if name == &"soft_r":
+			ui.back()
+			return
+		var row: int = pick(name, WORDS.size(), WORDS.size())
+		if row == WORDS.size() - 1:
+			ui.open(Write.to(number))
+		elif row >= 0:
+			ui.send(number, ui.tr(WORDS[row]))
+
+	func draw() -> void:
+		sheet(ui.tr("PHONE_TO") % ui.name_of(number))
+		rows(WORDS.size(), WORDS.size(), 42.0, 22.0, func(row: int, y: float, ink: Color) -> void:
+			Pixel.text(ui, Vector2(8.0, y + 5.0), Pixel.cut(ui.tr(WORDS[row]), 108), ink))
+		softs("PHONE_SEND", "PHONE_BACK")
 
 
 ## A new message, typed on the nine keys as in 2006: a key again and again goes through its letters. * changes between

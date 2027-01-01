@@ -342,6 +342,10 @@ var _route: PackedVector3Array
 var _busy_clock: float = -100.0
 ## What climbs in at the window of the toilet, and is gone when they look.
 var claws: ToiletScare
+## Before that they knock at his door.
+var knock: ToiletKnock
+## Their own chase, for the tape behind the tree.
+var chase: ChaseFootage
 var _hurry_clock: float = 0.0
 var _blocked_for: float = 0.0
 ## In the shop: how far he has got (0 on his way in, 1 at the locked door, 2 aside, 3 waiting), and the next reminder.
@@ -399,6 +403,8 @@ static func create(level: Node3D) -> RiversideStory:
 	story.half = HalfBar.create(level, story.friend)
 	story.bell = ArmanBell.create(level, story.friend)
 	story.bell.rung.connect(story._on_rung)
+	WhoAnswers.create(level, story.bell)
+	AbsentFriends.create(level, story)
 	story.patience.before_bringing = story._put_in_a_saddle
 	if MugGame.MUG_GAME:
 		story.mug = MugGame.create(level, story.friend, story.talk)
@@ -435,6 +441,7 @@ func _ready() -> void:
 	cashier.take_register(station)
 	cashier.talk = talk
 	claws = ToiletScare.create(_level, station)
+	knock = ToiletKnock.create(_level, _level.get_node(DOOR_PATH) as Door, friend, talk)
 	PhaseMeter.add_to(_level)
 
 
@@ -601,7 +608,7 @@ func on_time_skip() -> void:
 # ---- a saved game -------------------------------------------------------------------------------------
 
 func get_state() -> Dictionary:
-	return {"phase": int(phase), "met": _gather_step != GatherStep.INTRO}
+	return {"phase": int(phase), "met": _gather_step != GatherStep.INTRO, "answers": WhoAnswers.state()}
 
 
 ## Host: a save taken after the first time skip goes on there (the skip is played again); any other starts the level.
@@ -609,6 +616,7 @@ func set_state(state: Dictionary) -> void:
 	var saved: Variant = state.get("phase")
 	if not multiplayer.is_server() or not (saved is int or saved is float):
 		return
+	WhoAnswers.restore(state.get("answers"))
 	if str(state.get("met", false)) == "true" or int(saved) > Phase.GATHER:
 		# Not by way of the end of the first scene: nothing is saved while a save is being put back.
 		_gather_step = GatherStep.TO_BIKE
@@ -775,6 +783,11 @@ func _on_intro_over() -> void:
 		service.reach(_level, START_CHECKPOINT, RiversideKit.SPAWN + Vector3.UP * 0.4, LEVEL_INDEX)
 
 
+## The first scene is behind them (AbsentFriends).
+func is_met() -> bool:
+	return _gather_step != GatherStep.INTRO
+
+
 ## The plan is told; whoever stands near gets half of his bar.
 func _share_the_bar(team: Array[Player], delta: float) -> void:
 	_turn_to_nearest(team, delta)
@@ -870,6 +883,10 @@ static func _nearest(team: Array[Player], to: Vector3) -> Player:
 
 ## The first evening: he rides beside them, and stands for whoever falls behind. They talk on the way.
 func _ride(team: Array[Player], delta: float) -> void:
+	if mug != null:
+		if chase == null:
+			chase = ChaseFootage.new(footage, mug)
+		chase.tick(delta, team)
 	if mug != null and mug.play_by_the_river(team, _route, _cut_at(), delta):
 		_he_moved_himself(team, delta)
 	else:
@@ -1415,14 +1432,14 @@ func _tell_busy(delta: float) -> void:
 
 
 func _going_in(delta: float) -> void:
-	var door: Door = _level.get_node(DOOR_PATH) as Door
 	if friend.is_moving:
 		return
 	if Graybox.players(get_tree()).any(func(player: Player) -> bool: return is_in_toilet(player.global_position)):
 		_tell_busy(delta)
 		return
-	door.hold_at(WC_AJAR, Door.OPEN_SECONDS)
-	door.lock(true)
+	knock.begin()
+	if not knock.tick(delta, WC_AJAR, RiversideKit.to_world(WAY_IN[AT_DOOR_INDEX + 1])):
+		return
 	claws.begin()
 	_enter(Phase.INSIDE)
 
@@ -1431,6 +1448,7 @@ func _going_in(delta: float) -> void:
 func _scare() -> void:
 	var door: Door = _level.get_node(DOOR_PATH) as Door
 	narrator.cue(AiSfx.file("scream_toilet"), friend.global_position + Vector3.UP * 1.4, 0.0, 1.0, 60.0)
+	knock.end()
 	door.lock(false)
 	door.hold_at(1.0, Door.SLAM_SECONDS)
 	claws.pull_back()

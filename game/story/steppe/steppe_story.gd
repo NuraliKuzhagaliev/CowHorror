@@ -64,6 +64,12 @@ const BREATH_AFTER: float = 3.0
 const HUMS_AT_LEAST: float = 6.5
 const HUM_ENDS_AT: float = 0.88
 const MISSED_AFTER: float = 1.6
+## "Two rings means: I'm here." The bikes are ready, they have called him, and somebody rings twice for him, as they have learned;
+## whoever has rung already need not. By day and by night he has always answered. Then they say it, so long after the ring. (Whatever
+## answered behind them on the road does not answer here either: ThirdBell comes on the ride alone.)
+const RING_FOR_HIM_AFTER: float = 0.3
+const NO_ANSWER_AFTER: float = 2.2
+const BELL_REACH: float = 2.8
 ## From the scream until it is quiet and they can go and look for him.
 const QUIET_AFTER: float = 6.0
 const FOG_OPENS: float = 6.0
@@ -148,6 +154,8 @@ var loss: TreeLoss
 var leash: FogLeash
 ## On the way there the insects of the whole steppe run over the road.
 var swarm: LocustSwarm
+## Beside one of them he begins to tell it, and they never hear the end.
+var tuesday: TuesdayTalk
 ## The street lamps, and how they die on the way to the tree.
 var lamps: RoadLamps
 var events: RoadEvents
@@ -195,6 +203,8 @@ var _taker: int = 0
 ## He stands behind the trunk (seconds), -1 on the way there.
 var _behind_for: float = -1.0
 var _is_missed: bool = false
+## Host: somebody has rung for him behind the tree.
+var _is_rung_for: bool = false
 var _fog_closed: bool = false
 ## Host: how thick the fog has been made since the stop (RoadFog.clear_to).
 var _fog_to: float = RoadFog.CLEAR_NONE
@@ -236,8 +246,14 @@ static func create(level: Node3D) -> SteppeStory:
 	story.friend.rotation.y = -PI / 2.0
 	level.add_child(story.friend)
 	story.bell = ArmanBell.create(level, story.friend)
+	WhoAnswers.create(level, story.bell)
+	story.tuesday = TuesdayTalk.new(story.friend, story.talk, story.narrator)
 	story.third_bell = ThirdBell.create(level, story.bell, story.friend)
 	story.third_bell.may_come = story.is_followed
+	story.bell.rung.connect(func(_peer: int, _voice: BikeBell.Voice) -> void:
+		if story.phase == Phase.MENDED and story.loss.hum.is_missed() and not story._is_rung_for:
+			story.phase_time = minf(story.phase_time, RING_FOR_HIM_AFTER)
+			story._is_rung_for = true)
 	story.cow = N1Zorka.new()
 	story.cow.name = "Cow"
 	story.cow.visible = false
@@ -460,7 +476,9 @@ func tick(delta: float) -> void:
 			if not talk.is_over() or not loss.hum.is_missed():
 				phase_time = 0.0
 			if loss.hum.is_missed() and not _is_missed:
-				if phase_time >= MISSED_AFTER:
+				if not _is_rung_for and phase_time >= RING_FOR_HIM_AFTER:
+					_ring_for_him(team)
+				if phase_time >= (NO_ANSWER_AFTER if _is_rung_for else MISSED_AFTER):
 					_is_missed = true
 					talk.play(ChapterOneTalks.MISSED, _marks["marker_bikes_parked"])
 			elif phase_time >= SCREAM_AFTER and _behind_for >= SCREAM_AFTER:
@@ -503,7 +521,7 @@ func _objective(key: String) -> void:
 # ---- a saved game -------------------------------------------------------------------------------------
 
 func get_state() -> Dictionary:
-	return {"phase": int(phase)}
+	return {"phase": int(phase), "answers": WhoAnswers.state()}
 
 
 ## Host: the story goes on from the checkpoint (they are taken when the bikes are mended, after the recording and when she has
@@ -517,8 +535,10 @@ func set_state(state: Dictionary) -> void:
 	if not multiplayer.is_server() or not (saved is int or saved is float):
 		return
 	circle.finish()
+	WhoAnswers.restore(state.get("answers"))
 	if int(saved) in [Phase.MENDED, Phase.AFTER, Phase.REVEAL, Phase.FIELD]:
 		thorns.skip()
+		tuesday.skip()
 		swarm.skip()
 		events.skip(int(saved) == Phase.MENDED)
 	if int(saved) == Phase.MENDED:
@@ -596,13 +616,21 @@ func _ride_into_the_swarm(team: Array[Player], delta: float) -> void:
 	if swarm.state == LocustSwarm.State.WAITING and not _is_moo_talked:
 		return
 	var was: LocustSwarm.State = swarm.state
-	swarm.tick(delta, team, ahead)
+	# While he rides beside them the first of them counts: it all begins where it always did.
+	swarm.tick(delta, team, minf(ahead, _swarm_at() - _first_of(team) - _lead.gap) if friend.companion != null else ahead)
 	if was != swarm.state:
 		_swarm_said = 0
 	var words: Array = LOCUST_WORDS.get(swarm.state, [])
 	if _swarm_said < words.size() and swarm.clock >= float(words[_swarm_said][0]) and (swarm.state == LocustSwarm.State.BURST or talk.is_over()):
 		talk.play(words[_swarm_said][1] as Array, friend.global_position)
 		_swarm_said += 1
+	var insects_said: bool = swarm.state == LocustSwarm.State.COMING and _swarm_said > 0
+	tuesday.tick(delta, team, swarm, _is_moo_talked, insects_said, ahead)
+
+
+## How far the first of them is along the way (metres).
+func _first_of(team: Array[Player]) -> float:
+	return team.map(func(player: Player) -> float: return RideLead.progress(_route, player.global_position)).max()
 
 
 ## Far off in the fields a cow, the first of the night; then the insects, the fog and the quiet.
@@ -671,6 +699,16 @@ func _apply_count(key: String, here: int, all: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_phone_hint() -> void:
 	_tell_own(tr("CH1_PHONE_HINT") % ControlBindings.label_of(&"phone"))
+
+
+## Every peer: whoever stayed at home has written, and when the phone comes out now it cannot be answered (PhoneUnsent).
+@rpc("authority", "call_local", "reliable")
+func _apply_nobody_hears() -> void:
+	var team: Array[Player] = Graybox.players(get_tree())
+	for player: Player in team:
+		if player.is_multiplayer_authority():
+			var memory: PhoneMemory = PhoneMemory.of(player.character)
+			memory.unanswered = AbsentFriends.waits_for_an_answer(memory, team)
 
 
 ## Every peer: his lens is on them.
@@ -840,6 +878,38 @@ func _at_the_tree() -> void:
 	_gone_for = maxf(_gone_for, 0.0)
 
 
+## Host: two rings at the bikes, by whoever stands nearest to one, and nobody answers.
+func _ring_for_him(team: Array[Player]) -> void:
+	_is_rung_for = true
+	var bikes: Array[Vehicle] = thorns.bikes_here()
+	if bikes.is_empty():
+		return
+	var who: Player = _nearest_to(team, _marks["marker_bikes_parked"])
+	var bike: Vehicle = bikes[0]
+	for other: Vehicle in bikes:
+		if other.global_position.distance_to(who.global_position) < bike.global_position.distance_to(who.global_position):
+			bike = other
+	_apply_ring_for_him.rpc(bike.get_path(), who.get_multiplayer_authority())
+
+
+## Every peer: a hand on the bell of this bike, twice.
+@rpc("authority", "call_local", "reliable")
+func _apply_ring_for_him(at: NodePath, by: int) -> void:
+	var bike: Vehicle = get_node_or_null(at) as Vehicle
+	if bike == null or not _level.is_ancestor_of(bike):
+		return
+	var bar: Vector3 = bike.handlebar().global_position if bike.handlebar() != null else bike.global_position + Vector3.UP
+	for player: Player in Graybox.players(get_tree()):
+		if player.get_multiplayer_authority() == by and player.is_multiplayer_authority() and player.global_position.distance_to(bike.global_position) <= BELL_REACH:
+			(player.get_node(^"Sync") as PlayerSync).gesture(&"interact", bar)
+	var blow: Callable = func() -> void: AiSfx.play_at(bike, BikeBell.ONE_BLOW, bar, 1.0, BikeBell.REACH[BikeBell.Voice.CALM])
+	blow.call()
+	# The bike's own: it goes with it.
+	var second: Tween = bike.create_tween()
+	second.tween_interval(RoadFriend.RING_APART)
+	second.tween_callback(blow)
+
+
 # ---- the scream and what is left -----------------------------------------------------------------------
 
 func _scream() -> void:
@@ -910,7 +980,8 @@ func _play_the_tape() -> void:
 	circle.play()
 	_apply_phones_away.rpc()
 	loss.set_lamp(false)
-	var args: Dictionary = {"spot": loss.spot, "away": loss.on, "counts": footage.counts()}
+	var args: Dictionary = {"spot": loss.spot, "away": loss.on, "counts": footage.counts(),
+		"chase": ArmanReel.count(ArmanReel.CHASING_THE_MUG)}
 	var scene: CutscenePlayer = CutscenePlayer.play_story_scene(_level, RoadScenes.TAPE, args)
 	if scene == null:
 		_tape_over()
@@ -966,12 +1037,14 @@ func _wait_for_a_phone(team: Array[Player]) -> void:
 	if not _is_phone_hinted:
 		_is_phone_hinted = true
 		_apply_phone_hint.rpc()
+		_apply_nobody_hears.rpc()
 	var looks: Array[Player] = team.filter(func(player: Player) -> bool: return player.pocket_light.kind == PocketLight.Kind.PHONE)
 	if looks.is_empty() and phase_time < PHONE_LIMIT:
 		return
 	var who: Player = looks[0] if not looks.is_empty() else _nearest_to(team, clues.camera_at)
 	talk.play(ChapterOneTalks.NO_SIGNAL, who.global_position, who.get_multiplayer_authority())
 	_enter(Phase.AFTER)
+	EveningCount.count_this_one()
 	_checkpoint("cp1_4", _marks["marker_tree_evidence"])
 
 
@@ -1378,7 +1451,7 @@ func _follow(team: Array[Player], delta: float) -> void:
 		_lead.reset()
 		friend.speed = move_toward(friend.speed, 0.0, SKID * delta)
 		return
-	friend.speed = _lead.pace(friend.distance, riders, _he_stops_at(), delta) * ThirdBell.hurry()
+	friend.speed = _lead.pace(friend.distance, riders, _he_stops_at(), delta, tuesday.beside(_route, _lead.gap)) * ThirdBell.hurry()
 	_held_clock -= delta
 	if _held_clock <= 0.0:
 		_held_clock = HOLD_EVERY

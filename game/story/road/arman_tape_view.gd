@@ -10,12 +10,20 @@ const LAYER_INDEX: int = 8
 const STAMP: String = "JAN 01 1998"
 ## The picture grows out of the flip screen before their eyes until it fills everything (seconds).
 const GROWS: float = 0.45
+const CHAIN_DB: float = -12.0
+## The parts of `_at` besides those of `ArmanFootage`.
+const ENDED: int = 3
+const CHASE: int = 4
 const TINT: Color = Color(0.86, 0.9, 0.84)
 
 var clock: float = 0.0
 var counts: Array[int] = [0, 0, 0]
+## Their own chase before it: its frames on the reel from this one on, as many as are shown.
+var chase: int = 0
 
 var _footage: ArmanFootage
+var _chase: Array[Texture2D] = []
+var _chain: AudioStreamPlayer
 var _view: Control
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _last_part: int = -2
@@ -31,7 +39,7 @@ static func attach(level: Node, footage: ArmanFootage) -> void:
 		var view: ArmanTapeView = ArmanTapeView.new()
 		view.name = "ArmanTapeView"
 		footage.add_child(view)
-		view.begin(footage, RoadScenes.last_counts.duplicate())
+		view.begin(footage, RoadScenes.last_counts.duplicate(), RoadScenes.last_chase)
 		holder.append(view))
 	var stop: Callable = func(_id: StringName, _skipped: bool = false) -> void:
 		for view: ArmanTapeView in holder:
@@ -53,21 +61,58 @@ func _ready() -> void:
 	add_child(_view)
 
 
-func begin(footage: ArmanFootage, part_counts: Array[int]) -> void:
+func begin(footage: ArmanFootage, part_counts: Array[int], chase_frames: int = 0) -> void:
 	_footage = footage
 	counts = part_counts
+	chase = chase_frames
+	_chase.clear()
+	var first: int = maxi(ArmanReel.count(ArmanReel.CHASING_THE_MUG) - chase, 0)
+	for index: int in chase:
+		_chase.append(ArmanReel.texture(ArmanReel.CHASING_THE_MUG, first + index))
 	clock = 0.0
 	TapeSounds.play_flat(self, "click", -8.0)
 
 
 func _process(delta: float) -> void:
 	clock += delta
-	var part: int = int(RoadScenes.frame_at(clock, counts)["part"])
+	var part: int = int(_at()["part"])
 	if part != _last_part:
 		_last_part = part
-		if part >= 0 and part < 3:
+		_sound_the_chase(part == CHASE)
+		if part >= 0 and part != ENDED:
 			TapeSounds.play_flat(self, "static", -14.0)
 	_view.queue_redraw()
+
+
+## Somebody pedals after him, and it breaks off with the picture.
+func _sound_the_chase(on: bool) -> void:
+	if not on:
+		if _chain != null:
+			_chain.stop()
+		return
+	_chain = AudioStreamPlayer.new()
+	_chain.name = "Chain"
+	_chain.stream = load(VehicleRideSound.CHAIN_PATH) as AudioStream
+	_chain.bus = Settings.BUS_SFX
+	_chain.volume_db = CHAIN_DB
+	_chain.pitch_scale = 1.15
+	add_child(_chain)
+	_chain.play()
+
+
+## What is on the tape now: as `RoadScenes.frame_at`, and before that their own chase.
+func _at() -> Dictionary:
+	var late: float = RoadScenes.lead(chase)
+	if clock >= late:
+		return RoadScenes.frame_at(clock - late, counts)
+	var frame: int = RoadScenes.chase_frame_at(clock, chase)
+	return {"part": CHASE if frame >= 0 else -1, "frame": maxi(frame, 0), "into": maxf(clock - RoadScenes.CHASE_STATIC, 0.0)}
+
+
+func _texture(part: int, frame: int) -> Texture2D:
+	if part == CHASE:
+		return _chase[frame] if frame < _chase.size() else null
+	return _footage.texture(part, frame) if part >= 0 and is_instance_valid(_footage) else null
 
 
 func _draw_tape() -> void:
@@ -80,15 +125,15 @@ func _draw_tape() -> void:
 		picture = Rect2(from.position.lerp(picture.position, share), from.size.lerp(picture.size, share))
 	var size: int = maxi(int(picture.size.y * 0.04), 14)
 	_rng.seed = int(clock * 24.0)
-	var at: Dictionary = RoadScenes.frame_at(clock, counts)
+	var at: Dictionary = _at()
 	var part: int = int(at["part"])
-	if part >= 3:
+	if part == ENDED:
 		# The tape has run out: black, then the blue of an empty tape.
 		if float(at["into"]) > 0.6:
 			_view.draw_rect(picture, Color(0.05, 0.08, 0.35), true)
 			TapeDraw.text(_view, picture.position + Vector2(size, size * 2.0), "STOP", size * 2, TapeDraw.INK)
 		return
-	var texture: Texture2D = _footage.texture(part, int(at["frame"])) if part >= 0 and _footage != null else null
+	var texture: Texture2D = _texture(part, int(at["frame"]))
 	if texture == null:
 		TapeDraw.static_noise(_view, picture, _rng, maxf(picture.size.x / 110.0, 4.0), 0.6)
 	else:
@@ -121,6 +166,9 @@ func _draw_overlay(picture: Rect2, part: int, size: int) -> void:
 	TapeDraw.text(_view, picture.position + Vector2(pad + size, pad + size), "REC", size)
 	TapeDraw.text(_view, picture.position + Vector2(pad, picture.size.y - pad), STAMP, size)
 	var time: String = "AM 2:%02d:%02d" % [14 + part * 3 + int(clock) / 60, int(clock) % 60]
+	if part == CHASE:
+		# The same wrong clock, while the sun was still going down.
+		time = "PM 10:41:%02d" % (17 + int(clock))
 	TapeDraw.text(_view, picture.position + Vector2(picture.size.x - pad - size * 7.0, picture.size.y - pad), time, size)
 
 

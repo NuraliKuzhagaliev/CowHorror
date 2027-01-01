@@ -12,6 +12,11 @@ const SHAKE_LEVEL: float = 7.0
 const OUTLINE: int = 6
 const ASIDE_SIZE: float = 0.8
 const ASIDE_OPACITY: float = 0.7
+## What stands there instead of the letters of a drowned line: signs that crawl like the insects that drown it, new ones so often
+## (seconds), and paler than what was said before.
+const CRAWLING: String = "*+=~^:;'\""
+const CRAWLS_EVERY: float = 0.09
+const DROWNED_OPACITY: float = 0.62
 
 var typer: SpeechTyper = SpeechTyper.new()
 
@@ -19,6 +24,7 @@ var _size: float = 1.0
 var _most: float = 1.0
 var _blip: AudioStreamPlayer
 var _told: Dictionary = {}
+var _crawl_in: float = 0.0
 
 
 static func make_aside() -> SpeechLabel:
@@ -68,12 +74,14 @@ func advance(delta: float) -> void:
 	var before: Dictionary = typer.line
 	if typer.advance(delta, _words()) and (get_parent() as Control).is_visible_in_tree():
 		_play_blip()
-	if not is_same(before, typer.line):
+	_crawl_in -= delta
+	if not is_same(before, typer.line) or _is_drowned() and _crawl_in <= 0.0:
+		_crawl_in = CRAWLS_EVERY
 		write()
 	if not is_same(_told, typer.line):
 		_told = typer.line
 		if not _told.is_empty():
-			began.emit(_told["speaker"], _told["text"], SpeechVoice.seconds(_told["speaker"], _words(), _told["mood"]))
+			began.emit(_told["speaker"], _told["text"], SpeechVoice.seconds(_told["speaker"], tr(_told["text"]), _told["mood"]))
 	visible = not typer.line.is_empty() and Settings.subtitles
 	if visible:
 		# The name and its colon are there at once.
@@ -85,7 +93,9 @@ func advance(delta: float) -> void:
 func write() -> void:
 	if typer.line.is_empty():
 		return
-	var words: String = _words().replace("[", "[lb]")
+	var words: String = (tr(typer.line["text"]) if _is_drowned() else _words()).replace("[", "[lb]")
+	if _is_drowned():
+		words += "[color=#%s]%s[/color]" % [Color(1.0, 1.0, 1.0, DROWNED_OPACITY).to_html(), _crawl()]
 	if typer.line["mood"] == SpeechVoice.Mood.PANIC and Settings.camera_shake > 0.0:
 		words = "[shake rate=22 level=%d connected=0]%s[/shake]" % [ceili(SHAKE_LEVEL * Settings.camera_shake), words]
 	text = "[font_size=%d][color=#%s]%s:[/color] %s[/font_size]" % [
@@ -93,7 +103,19 @@ func write() -> void:
 
 
 func _words() -> String:
-	return tr(typer.line["text"]) if not typer.line.is_empty() else ""
+	return SpeechVoice.whole(tr(typer.line["text"]), typer.line["mood"]) if not typer.line.is_empty() else ""
+
+
+func _is_drowned() -> bool:
+	return not typer.line.is_empty() and typer.line["mood"] == SpeechVoice.Mood.DROWNED
+
+
+## As many signs as there are letters, so that the typing goes on; the words stay where they are.
+static func _crawl() -> String:
+	var signs: String = ""
+	for letter: String in SpeechVoice.drowned():
+		signs += letter if letter == " " else CRAWLING[randi() % CRAWLING.length()]
+	return signs
 
 
 func _play_blip() -> void:
@@ -101,6 +123,6 @@ func _play_blip() -> void:
 	var mood: SpeechVoice.Mood = typer.line["mood"]
 	var spread: float = SpeechVoice.spread(speaker, mood)
 	_blip.stream = SpeechVoice.blip(speaker)
-	_blip.volume_db = SpeechVoice.volume_db(speaker, mood) + linear_to_db(maxf(typer.opacity(_words()), 0.05))
+	_blip.volume_db = SpeechVoice.volume_db(speaker, mood) + linear_to_db(maxf(typer.loudness(_words()), 0.05))
 	_blip.pitch_scale = 1.0 + randf_range(-spread, spread)
 	_blip.play()

@@ -84,6 +84,8 @@ func _pace(plays: bool) -> void:
 	await bot.wait_for(func() -> bool: return s.swarm.is_over(), 60.0, "the locusts are gone")
 	PhaseLog.note("steppe", "AFTER_THE_LOCUSTS", bot.get_tree())
 	bot.log_("PACE heard %s" % [s.narrator.heard])
+	if bot.until == "tree":
+		await _steppe().on_to_the_tape(s)
 
 
 ## Along the way with the mug, until `stop`: whoever has it goes after Arman and hangs it on him a quarter of a second after they
@@ -913,7 +915,9 @@ func _save_footage(s: SteppeStory) -> void:
 			var picture: Image = s.footage.image(part, index)
 			if picture != null:
 				picture.save_png("%s/footage_%d_%02d.png" % [bot.out, part, index])
-	bot.log_("footage counts %s" % [s.footage.counts()])
+	for index: int in ArmanReel.count(ArmanReel.CHASING_THE_MUG):
+		ArmanReel.texture(ArmanReel.CHASING_THE_MUG, index).get_image().save_png("%s/footage_chase_%02d.png" % [bot.out, index])
+	bot.log_("footage counts %s, of the chase %d" % [s.footage.counts(), ArmanReel.count(ArmanReel.CHASING_THE_MUG)])
 
 
 # ---- geometry checks ---------------------------------------------------------------------------------------

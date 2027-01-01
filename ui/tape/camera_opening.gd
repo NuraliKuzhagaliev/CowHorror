@@ -11,8 +11,6 @@ const RUNS_AT: float = 2.3
 const RUNS_FOR: float = 0.75
 const PLAY_AT: float = 3.35
 const OVER_AT: float = 4.0
-## How far the row under the cursor shakes (pixels of the flip screen).
-const TREMBLE: float = 1.6
 const CLICK_DB: float = -14.0
 const BEEP_DB: float = -10.0
 const BEEP: AudioStream = preload("res://assets/audio/map_v15/camera_beep_stop.wav")
@@ -116,4 +114,4 @@ func _draw_note(_at: Vector2, _width: float, _file: CameraFiles.Entry) -> void:
 func _row_shake() -> Vector2:
 	if _time < LIST_AT or _time >= RUNS_AT:
 		return Vector2.ZERO
-	return Vector2(roundf(sin(_time * 47.0) * TREMBLE), roundf(sin(_time * 61.0 + 1.0) * TREMBLE * 0.5))
+	return tremble(_time)
