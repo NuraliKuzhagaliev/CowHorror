@@ -45,6 +45,12 @@ func _evening() -> void:
 	await _shot("bench_as_they_sit", from, couple.to_global(Vector3.UP * 0.9), 30)
 	couple.look_after(rider, 30.0)
 	await _shot("bench_after_the_bell", from, couple.to_global(Vector3.UP * 0.9), 90)
+	# What they ride towards at the end, and from where the picture goes at the latest.
+	for metres: float in [130.0, 90.0, 70.0, 45.0, 30.0, 14.0]:
+		var end_of_it: PackedVector3Array = RiversideKit.ROUTE
+		var here: float = PathWalker.project(end_of_it, Vector3(-9.0, 0.0, metres))
+		var eyes: Vector3 = PathWalker.point_at(end_of_it, here) + Vector3.UP * 1.6
+		await _shot("end_%03d" % int(metres), eyes, eyes + PathWalker.heading_at(end_of_it, here) * 20.0)
 	var folk: RiverFolk = _level.get(&"folk") as RiverFolk
 	for index: int in folk.fishermen.size():
 		var man: Node3D = folk.fishermen[index]

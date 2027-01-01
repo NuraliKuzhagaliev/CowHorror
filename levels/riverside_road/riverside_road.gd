@@ -7,14 +7,12 @@ const BIKE_COUNT: int = 4
 ## World z past which location 1 is over. The path goes on for 88 m after it, towards the town that is drawn behind its
 ## end (TownAhead): whoever is over the line rides on until the last one is (RideLead lets nobody get more than 30 m ahead).
 const CUT_Z: float = RiversideKit.CUT_Z
+## Whoever is first is never let further than this (world z): here the last words begin, whoever is still behind and whatever
+## is being said. Standing on the pedals they are 35 to 50 m on when it is black; the path goes on before their eyes for 20 m
+## more at the least, and then only to look at (the artist's invisible wall).
+const LAST_Z: float = 70.0
 ## His mug is heard and seen on their handlebar so long before the picture goes (seconds).
 const MUG_SECONDS: float = 0.45
-## The path is closed for works at its end: a fence one can see stands before the artist's invisible wall (world).
-const END_FENCE: PackedVector3Array = [Vector3(-10.0, 0.0, 1.5), Vector3(40.0, 0.0, 1.5)]
-## Before it, over the path and the walkway, stand guard rails: the thin mesh alone is not seen from a distance.
-const END_RAIL: PackedScene = preload("res://assets/riverside/models/env_guardrail_4m.glb")
-const END_RAILS: int = 5
-const END_RAIL_LENGTH: float = 4.0
 ## The cut only looks at this band of z, so nobody in location 2 (far negative z) sets it off.
 const CUT_BAND: float = 200.0
 const CUT_COOLDOWN: float = 4.0
@@ -138,7 +136,6 @@ func _ready() -> void:
 		(get_node("Bike%d" % index) as Vehicle).spill.fell.connect(story.on_spilled)
 	# On every peer from the start: the host's call to play a recording must find it (as M-01 in MECHANICS_REVIEW_2).
 	CutscenePlayer.ensure(self)
-	_build_end_fence()
 	gate = BridgeGate.create(self)
 	story.gate = gate
 	story.spill = ArmanSpill.create(self, story.friend)
@@ -226,10 +223,18 @@ func _physics_process(delta: float) -> void:
 	_quiet = maxf(_quiet - delta, 0.0)
 	if _quiet > 0.0 or _is_cutting or not multiplayer.is_server():
 		return
-	if _is_everybody_over(delta):
+	if _is_somebody_at_the_last():
+		cut_to_far()
+	elif _is_everybody_over(delta):
 		_waits_for_words += delta
 		if not is_instance_valid(story) or story.may_cut(_waits_for_words):
 			cut_to_far()
+
+
+## Host: the foremost has come as far as anybody may before the night.
+func _is_somebody_at_the_last() -> bool:
+	return Graybox.players(get_tree()).any(func(player: Player) -> bool:
+		return is_past_the_end(player.global_position) and player.global_position.z <= LAST_Z)
 
 
 ## Host: all the living are over the line. Whoever is away from the keyboard is not waited for, and somebody who does not
@@ -420,22 +425,6 @@ func _build_safety_floors() -> void:
 		shape.position = Vector3(area.get_center().x, -12.7, area.get_center().y)
 		body.add_child(shape)
 	add_child(body)
-
-
-func _build_end_fence() -> void:
-	var whole: Vector3 = END_FENCE[1] - END_FENCE[0]
-	var count: int = roundi(whole.length() / BridgeGate.MODEL_LENGTH)
-	for index: int in count:
-		var panel: AnimatableBody3D = BridgeGate.build_panel(whole / count)
-		panel.name = "EndFence%d" % index
-		panel.position = END_FENCE[0] + whole / count * index
-		add_child(panel)
-	for index: int in END_RAILS:
-		var rail: Node3D = END_RAIL.instantiate() as Node3D
-		rail.name = "EndRail%d" % index
-		PsxMaterial.apply_to(rail)
-		rail.position = END_FENCE[0] + Vector3(END_RAIL_LENGTH * index, 0.0, 0.8)
-		add_child(rail)
 
 
 func _build_plugs() -> void:

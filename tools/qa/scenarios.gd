@@ -527,6 +527,66 @@ func river_play() -> void:
 	bot.log_("RIVER heard %s" % [ride.narrator.heard])
 
 
+## Alone, standing on the pedals all along the river: where are they when the picture goes, and what did they ride towards?
+func river_dash() -> void:
+	await menu_solo()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside level")
+	var ride: RiversideStory = bot.story() as RiversideStory
+	await bot.wait_for(func() -> bool: return ride.intro.step != BridgeIntro.Step.DARK and not bot.player().feet_locked, 60.0, "feet free")
+	await _dash_to_the_night(false)
+
+
+## Two copies: the host dashes, the guest comes after at a crawl.
+func net_dash() -> void:
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside on both")
+	await _first_scene()
+	await _dash_to_the_night(bot.role != "host")
+
+
+## Shift all the way, the bell every now and then; or `slow`, pedalling softly.
+func _dash_to_the_night(slow: bool) -> void:
+	var level: Node = bot.level()
+	await bot.mount()
+	var player: Player = bot.player()
+	var stamina: Stamina = player.get_node(^"%Stamina") as Stamina
+	var is_night: Callable = func() -> bool: return bool(level.get(&"is_night"))
+	var told: Dictionary = {"dash": 0.0, "least": INF, "cut": false, "black": false, "said": 0.0}
+	var clock: float = Time.get_ticks_msec() * 0.001
+	var watch: Callable = func() -> bool:
+		if not is_instance_valid(player) or is_night.call():
+			return true
+		var now: float = Time.get_ticks_msec() * 0.001 - clock
+		var z: float = player.global_position.z
+		var is_black: bool = (level.get(&"_black") as ColorRect).color.a > 0.9
+		if not is_black:
+			told["least"] = minf(float(told["least"]), z)
+		if now - float(told["said"]) >= 2.0:
+			told["said"] = now
+			if not slow and int(now) % 6 < 2:
+				bot.tap(&"bike_bell")
+			var bike: Vehicle = player.vehicle
+			bot.log_("DASH %.0f s z %.0f, %.1f m/s, legs %.2f%s, he %.0f" % [
+				now, z, bike.speed if bike != null else 0.0, stamina.legs, " spent" if stamina.are_legs_spent else "",
+				(bot.story() as RiversideStory).friend.global_position.z])
+		if bool(level.get(&"_is_cutting")) and not bool(told["cut"]):
+			told["cut"] = true
+			bot.log_("DASH last words begin at z %.1f after %.1f s" % [z, now])
+		if is_black and not bool(told["black"]):
+			told["black"] = true
+			bot.log_("DASH black at z %.1f after %.1f s" % [z, now])
+		return false
+	_film(0.7, "dash", is_night)
+	bot.key(&"crouch" if slow else &"sprint", true)
+	await bot.go(Array(RiversideKit.ROUTE).slice(0, -1) + [Vector3(-3.3, 0.0, 6.0)], 3.0, false, watch, 90.0)
+	while not bool(watch.call()):
+		bot.key(&"move_forward", true)
+		await bot.wait(0.05)
+	bot.release_all()
+	bot.log_("DASH over: nearest to the old fence %.1f m; heard %s" % [float(told["least"]) - 1.5, (bot.story() as RiversideStory).narrator.heard])
+	await bot.wait(6.0)
+
+
 ## Alone: only the fall, right after the start.
 func river_fall() -> void:
 	await menu_solo()

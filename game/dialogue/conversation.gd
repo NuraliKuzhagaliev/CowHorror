@@ -79,6 +79,11 @@ func stop() -> void:
 	_wait = 0.0
 
 
+## Seconds until the line after this one.
+func until_the_next() -> float:
+	return maxf(_wait, 0.0)
+
+
 func tick(delta: float, at: Vector3) -> void:
 	_at = at
 	if _wait > 0.0:

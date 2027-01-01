@@ -944,10 +944,16 @@ func begin_last_words() -> float:
 		return 0.0
 	# On the back of his bike it films them all the way; what the camera keeps of the river ends in the middle of this word.
 	footage.film_clip(ArmanReel.BY_THE_RIVER, LAST_WORDS_LIMIT)
-	talk.play(ChapterOneTalks.CUT_OFF, friend.global_position)
+	# Somebody raced so far ahead that nobody has asked him yet: then that comes first, what was being said is broken off.
+	var is_asked: bool = _line >= RIDE_TALKS_AT.size()
+	_line = RIDE_TALKS_AT.size()
+	if not talk.is_over():
+		narrator.cut_speech()
+	talk.play((ChapterOneTalks.CUT_OFF if is_asked else ChapterOneTalks.AFTER_THE_TAG + ChapterOneTalks.CUT_OFF), friend.global_position)
 	talk.tick(0.0, friend.global_position)
+	var asks: float = 0.0 if is_asked else talk.until_the_next()
 	var words: String = TranslationServer.translate("S2_CUT")
-	return words.length() / SpeechVoice.letters_per_second(SPEAKER, SpeechVoice.Mood.PLAIN)
+	return asks + words.length() / SpeechVoice.letters_per_second(SPEAKER, SpeechVoice.Mood.PLAIN)
 
 
 func _far_ride(team: Array[Player], delta: float) -> void:
