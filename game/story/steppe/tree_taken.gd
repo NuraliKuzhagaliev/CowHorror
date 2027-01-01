@@ -14,7 +14,9 @@ extends Node3D
 const PEEKS: Vector2 = Vector2(0.5, 2.0)
 const PEEKS_STEP: float = 0.05
 const PEEKS_FROM: float = 1.5
-const PAST_THE_TRUNK: float = 0.62
+const PAST_THE_TRUNK: float = 0.7
+## At the height of his eyes the tree leans so far to the side (TreeLoss.beside).
+const LEANS: float = -0.29
 ## The picture is wide at first, the trunk and the road, and then goes near to them (seconds).
 const WIDE: float = 58.0
 const WIDE_FOR: float = 0.25
@@ -125,7 +127,8 @@ func _clear_side(feet: Array[Vector3]) -> float:
 ## How far from the middle of the trunk his eye goes past it to the one who is nearest to being hidden (metres).
 func _room_at(aside: float, feet: Array[Vector3]) -> float:
 	var eye: Vector3 = _eye_at(aside)
-	var trunk: Vector2 = Vector2(_loss.spot.x - _loss.on.x * SteppeStory.HIDES, _loss.spot.z - _loss.on.z * SteppeStory.HIDES)
+	var middle: Vector3 = _loss.spot - _loss.on * SteppeStory.HIDES + _loss.on.cross(Vector3.UP) * LEANS
+	var trunk: Vector2 = Vector2(middle.x, middle.z)
 	var room: float = INF
 	for at: Vector3 in feet:
 		room = minf(room, Geometry2D.get_closest_point_to_segment(trunk, Vector2(eye.x, eye.z), Vector2(at.x, at.z)).distance_to(trunk))
