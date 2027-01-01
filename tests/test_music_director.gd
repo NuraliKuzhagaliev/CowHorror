@@ -85,7 +85,7 @@ func test_every_piece_is_there_and_only_the_menus_goes_round() -> void:
 		assert_true((together.get_sync_stream(index) as AudioStreamOggVorbis).loop)
 
 
-func test_every_hunt_to_choose_from_has_its_three_layers_in_step() -> void:
+func test_the_hunt_has_its_three_layers_in_step() -> void:
 	assert_true(MusicDirector.HUNT_LEVELS.has(MusicDirector.HUNT_IS))
 	for which: StringName in MusicDirector.HUNT_LEVELS:
 		var long: float = 0.0

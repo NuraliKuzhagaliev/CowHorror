@@ -22,11 +22,11 @@ const PIECES: Dictionary[StringName, Vector3] = {
 const ROUND: Array[StringName] = [&"menu"]
 ## The circle is cut in its quietest moment; here is where it was composed to begin (tools/make_score.py says it).
 const MENU_FROM: float = 77.36
-## Which music of being hunted is heard: a (the heart and the iron), b (the strings) or c (almost silence). The owner has not chosen
-## yet: this is the only place to change, and then the files of the other two can go.
-const HUNT_IS: StringName = &"c"
-## How loud each of them is in the game (dB): c is made very quiet and has to be heard beside her hooves.
-const HUNT_LEVELS: Dictionary[StringName, float] = {&"a": -3.0, &"b": -3.0, &"c": 3.0}
+## Which music of being hunted is heard: b, the strings, chosen by the owner out of three (docs/AUDIO_PASS.md; tools/make_hunt.py makes
+## the others again).
+const HUNT_IS: StringName = &"b"
+## How loud it is in the game (dB).
+const HUNT_LEVELS: Dictionary[StringName, float] = {&"b": -3.0}
 ## The layers of the hunt, always in step; their files are `hunt_<which>_<layer>`.
 const HUNT: Array[StringName] = [&"hunt_far", &"hunt_near", &"hunt_close"]
 ## Story -> its phase -> the piece that begins with it; empty: whatever plays has to go (something needs the silence).

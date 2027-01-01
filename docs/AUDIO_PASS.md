@@ -259,7 +259,7 @@ silence, somebody hunts, the locusts come or a scene wants none. Lines and voice
 | `farm` | the first sight of the farm (`FarmsteadStory.LOOK`) | 60 s |
 | `basement` | when the night goes on after Arman was seen | 90 s |
 | `caught` | carried off on his shoulder; only who is carried hears it | 19 s |
-| `hunt_<a, b or c>_<far, near, close>` | somebody hunts the player at this machine: three layers in step, by distance (45 m to 6 m). Nothing says that she is merely near | 30-34 s, circular |
+| `hunt_b_<far, near, close>` | somebody hunts the player at this machine: three layers in step, by distance (45 m to 6 m). Nothing says that she is merely near | 30-34 s, circular |
 | `card` | a chapter's card: one blow | 11 s |
 | `ending` | the last screen | 112 s |
 
@@ -288,7 +288,7 @@ Against the rejected hunt (`judge`: how regular the blows are, and roughness):
 | Roughness, was | 0.34 | 0.32 | 0.34 | 0.33 | 0.40 | 0.42 | 0.33 | 0.52 | 0.33 |
 | Roughness, now | | 0.61 | 0.49 | 0.43 | 0.51 | 0.45 | 0.42 | 0.58 | 0.47 |
 
-### Being hunted: three to choose from (`tools/make_hunt.py`)
+### Being hunted: b, the strings, chosen by the owner out of three (`tools/make_hunt.py`)
 
 The owner threw the first one away: not frightening, cheap, and a sound that fits neither darkness nor a chase. Measured, it had a blow every
 0.91 s (likeness 0.42 from one to the next: a dance beat), its layers were one recording cut into bass, middle and treble, so nearer was only a
