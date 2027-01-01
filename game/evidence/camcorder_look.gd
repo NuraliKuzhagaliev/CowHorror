@@ -160,6 +160,15 @@ func _dress() -> void:
 		OwnPaint.give(mesh, 0, own)
 	_glass.set_shader_parameter(&"crack_tex", load(TEXTURES % "tex_cam_crack") as Texture2D)
 	_glass.set_shader_parameter(&"crack", 1.0 if cracked else 0.0)
+	crack_in_its_corner(_glass)
+
+
+## The glass of the flip screen is cracked in its lower right corner, beside what it shows and not across it: the same in the hand and
+## in the full picture over it (CameraMenu).
+static func crack_in_its_corner(glass: ShaderMaterial) -> void:
+	glass.set_shader_parameter(&"hit_in_texture", Vector2(0.867, 0.833))
+	glass.set_shader_parameter(&"hit_at", Vector2(0.975, 0.965))
+	glass.set_shader_parameter(&"reach", 0.17)
 
 
 ## 0 the flip screen is shut, 1 it stands open; it lights up on the way.

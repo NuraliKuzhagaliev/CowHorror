@@ -1144,6 +1144,14 @@ func net(s: SteppeStory) -> void:
 	await scenarios._until("S:TAPE", 40.0)
 	await bot.wait(8.0)
 	bot.shot("tape")
+	# The same numbers in both logs: both have the same frames.
+	var seen: Array = []
+	for part: int in ArmanFootage.Part.size():
+		for index: int in s.footage.counts()[part]:
+			seen.append(s.footage.image(part, index).get_data().size() + hash(s.footage.image(part, index).get_data()))
+	bot.log_("FRAMES %s, of the chase %d, all together %d" % [s.footage.counts(), ArmanReel.count(ArmanReel.CHASING_THE_MUG), hash(seen)])
+	if not is_host:
+		scenarios._save_footage(s)
 	await scenarios._until("S:PHONE", 90.0)
 	if not is_host:
 		await bot.wait(9.0)
@@ -1153,6 +1161,8 @@ func net(s: SteppeStory) -> void:
 	await scenarios._until("S:AFTER", 60.0)
 	bot.log_("REEL %d frames" % ArmanReel.count(ArmanReel.BEHIND_THE_TREE))
 	await bot.wait(2.0)
+	if bot.until == "tape":
+		return
 	await bot.go(marks(["marker_friend_path_03", "marker_slide_bottom_04", "marker_climb_up_04", "marker_slide_down_04", "marker_group_wait"]), 1.8, true,
 		func() -> bool: return scenarios._phase_now() == "S:REVEAL")
 	await scenarios._until("S:REVEAL", 70.0)

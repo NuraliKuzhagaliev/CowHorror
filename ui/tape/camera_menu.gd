@@ -129,6 +129,7 @@ func _build_flip_screen() -> void:
 	var look: ShaderMaterial = ShaderMaterial.new()
 	look.shader = FLIP
 	look.set_shader_parameter(&"crack_tex", CRACK)
+	CamcorderLook.crack_in_its_corner(look)
 	_glass = Polygon2D.new()
 	_glass.name = "Glass"
 	_glass.texture = _port.get_texture()

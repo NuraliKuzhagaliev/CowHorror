@@ -14,9 +14,10 @@ const BEFORE_FACE: Vector3 = Vector3(-0.012, -0.022, -0.19)
 const TURNED: Vector3 = Vector3(-5.0, 7.0, 0.0)
 ## Over the files its flip screen is square before the eyes, with the keys beside it, and it is drawn with an angle of view of
 ## its own (HeldLook), as the phone is: near LEAF_ANGLE, chosen so that a pixel of the screen is a whole number of pixels of
-## the window. LEAF_OFF: where the middle of the screen is then, high enough for what is said to stand under it. The flip screen stands this far past square (degrees).
+## the window. LEAF_OFF: where the middle of the screen is then, high enough for what is said to stand under it and low enough
+## for a window 540 high. The flip screen stands this far past square (degrees).
 const LEAF_SECONDS: float = 0.3
-const LEAF_OFF: Vector3 = Vector3(0.008, 0.00295, -0.15)
+const LEAF_OFF: Vector3 = Vector3(0.008, 0.00236, -0.15)
 const LEAF_TURN: float = 3.0
 const LEAF_ANGLE: float = 24.0
 const LEAF_LEAST: float = 16.0

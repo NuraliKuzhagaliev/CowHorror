@@ -1069,6 +1069,17 @@ func net() -> void:
 	await _steppe().net(bot.story())
 
 
+## Two players in the steppe at once, without the ride there: both are on his last recording and both watch it. arg role=host|join.
+func net_tape() -> void:
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside on both")
+	await bot.wait(3.0)
+	if bot.role == "host":
+		bot.main.call(&"_go_to_level", 13)
+	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe on both")
+	await _steppe().net(bot.story())
+
+
 ## Two copies the whole way from the opening to the locusts, each at a player's own keys: the host shops and pays, the guest is
 ## with him and lays hands on the fence. arg role=host|join.
 func net_pace() -> void:

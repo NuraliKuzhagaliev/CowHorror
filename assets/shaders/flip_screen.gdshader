@@ -3,10 +3,10 @@ shader_type canvas_item;
 
 uniform sampler2D crack_tex : source_color, filter_nearest, repeat_disable, hint_default_transparent;
 uniform float crack : hint_range(0.0, 1.0) = 0.55;
-// Where the glass was hit in the texture, where that is here (the corner, beside what is shown), and how far the crack runs from it.
-uniform vec2 hit_in_texture = vec2(0.867, 0.833);
-uniform vec2 hit_at = vec2(0.975, 0.965);
-uniform float reach = 0.17;
+// As in lcd.gdshader (CamcorderLook.crack_in_its_corner).
+uniform vec2 hit_in_texture = vec2(0.0);
+uniform vec2 hit_at = vec2(0.0);
+uniform float reach = 9.0;
 
 void fragment() {
 	vec2 size = 1.0 / TEXTURE_PIXEL_SIZE;
