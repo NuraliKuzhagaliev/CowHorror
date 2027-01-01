@@ -118,6 +118,67 @@ func cashier() -> void:
 	await bot.wait(2.0)
 
 
+## The till with two at it: each lays down their own, and the guest cannot do more than the host lets them.
+func counter() -> void:
+	await _riverside()
+	await bot.wait(5.0)
+	var story: RiversideStory = bot.story() as RiversideStory
+	var shop: AzsShop = story.shop
+	var is_guest: bool = bot.role == "join"
+	bot.teleport(RiversideKit.to_world(Vector3(1577.4 if is_guest else 1577.8, 9.3, -102.8 if is_guest else -103.6)))
+	if not is_guest:
+		story.intro.end()
+	bot.level().call(&"set_night", true)
+	bot.level().call(&"cover", false, 0.0)
+	if not is_guest:
+		story.friend.dismount(Transform3D(Basis.IDENTITY, RiversideKit.to_world(Vector3(1565.5, 9.2, -97.3))))
+		story.friend.place(RiversideKit.to_world(Vector3(1578.6, 9.2, -104.2)), 0.0)
+		await bot.wait(1.0)
+		for player: Player in _players():
+			for good: int in ([ShopGoods.Good.WATER, ShopGoods.Good.KURT] if player.is_multiplayer_authority() else [ShopGoods.Good.TAPE, ShopGoods.Good.DOG_FOOD]):
+				shop.take(player, good)
+				await bot.wait(0.4)
+		story.scare.skip()
+		story._on_cashier_at_counter()
+	await bot.wait_for(func() -> bool: return shop.is_till_open and shop.ledger.bill() == 500, 30.0, "the till is open")
+	await bot.wait(1.0)
+	if is_guest:
+		shop.request_lay.rpc_id(1)
+		shop.request_pay.rpc_id(1)
+		await bot.wait(0.8)
+		_check("counter: nothing from the other end of the hall", shop.laid.is_empty() and shop.ledger.bill() == 500)
+	else:
+		await bot.wait(1.0)
+	bot.teleport(RiversideKit.to_world(AzsShop.COUNTER_SPOT + (Vector3(0.0, 0.1, 0.35) if is_guest else Vector3(0.05, 0.1, -0.4))))
+	bot.look_at_point(shop.to_global(CounterShow.FIRST + Vector3.UP * 0.05))
+	await bot.wait(1.0)
+	bot.shot("counter_before")
+	if is_guest:
+		# Ten at once are one, and never the other one's.
+		for time: int in 10:
+			shop.request_lay.rpc_id(1)
+		await bot.wait(0.5)
+		_check("counter: a flood lays down one thing", shop.laid.size() <= 2, str(shop.laid))
+	await scenarios.call(&"_lay_down_everything", shop)
+	_check("counter: nothing of mine is left in the hands", shop.to_lay(bot.player()).is_empty())
+	await bot.wait_for(func() -> bool: return shop.laid.size() == 4 or shop.ledger.bill() == 0, 15.0, "all four lie there")
+	await bot.wait(0.2)
+	bot.shot("counter_all")
+	await bot.wait(1.2)
+	bot.shot("counter_menu")
+	if is_guest:
+		_check("counter: the menu", is_instance_valid(shop.menu))
+		shop.request_pay.rpc_id(1)
+	for index: int in 7:
+		await bot.wait(0.45)
+		bot.shot("counter_rung_%d" % index)
+	_check("counter: paid", shop.ledger.bill() == 0 and shop.laid.is_empty(), "purse %d" % shop.ledger.purse)
+	_check("counter: and they have it back", bot.player().inventory.backpack_items().size() + (1 if bot.player().inventory.held_item() != null else 0) >= 2)
+	bot.log_("COUNTER heard %s" % [story.narrator.heard])
+	await bot.wait(6.0)
+	bot.shot("window_after")
+
+
 # ---- coming into the running game ------------------------------------------------------------------------------------
 
 const TOGETHER: float = 20.0

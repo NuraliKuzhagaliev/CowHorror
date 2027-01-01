@@ -706,10 +706,12 @@ func _simulate(delta: float) -> void:
 			throttle = 0.0
 			brake = maxf(brake, BikeBalance.FOOT_BRAKE)
 		if spill != null and rider != null:
-			# The wheels slide: a locked brake hardly holds on the grass.
-			spill.slide(steer, brake > 0.0, delta)
+			# The wheels slide: a locked brake hardly holds on the grass, whichever key is the brake.
+			var brakes: bool = brake > 0.0 or throttle < 0.0 and speed > 0.0
+			spill.slide(steer, brakes, delta)
 			if spill.slip > 0.0:
-				brake = minf(brake, BikeSpill.LOCKED)
+				brake = BikeSpill.LOCKED if brakes else 0.0
+				throttle = maxf(throttle, 0.0)
 	var is_soft: bool = kind == Kind.BIKE and rider != null and Input.is_action_pressed(&"crouch")
 	if is_soft and speed > SOFT_PEDALS:
 		throttle = minf(throttle, 0.0)
@@ -1460,13 +1462,13 @@ func request_exit() -> void:
 		_request_exit.rpc_id(1)
 
 
-## Every peer: what the wheels stood on in the last step (StepSurface); only for whoever simulates it.
+## What the wheels stood on in the last step (StepSurface), for whoever simulates it; empty in the air, over a bump.
 func floor_kind() -> StringName:
 	for index: int in get_slide_collision_count():
 		var hit: KinematicCollision3D = get_slide_collision(index)
 		if hit.get_normal().y > 0.7:
 			return StepSurface.at(hit.get_collider() as Node, hit.get_position())
-	return StepSurface.DEFAULT
+	return &""
 
 
 ## Host only: this peer leaves the vehicle (dead, or gone).

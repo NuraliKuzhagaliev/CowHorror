@@ -169,6 +169,10 @@ func _pace_over_the_bridge(ride: RiversideStory, from: int = 1) -> void:
 	await bot.go(_world(RiversideStory.ROUTE_BACK.slice(4)), 2.0)
 	await _move_the_fence(ride)
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.CROSSING, 60.0, "CROSSING")
+	if bot.until == "bridge":
+		bot.log_("PACE up to the bridge heard %s" % [ride.narrator.heard])
+		bot.get_tree().quit()
+		await bot.wait(60.0)
 	bike = bot.player().vehicle
 	if bike != null:
 		bike.return_to(RiversideKit.to_world(Vector3(1505.4, 9.6, -61.5)) + Vector3.UP * 0.3)
@@ -468,10 +472,9 @@ func _shop_and_pay(ride: RiversideStory) -> void:
 	await bot.wait(1.5)
 	bot.shot("cashier_talk")
 	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.PAYING, 40.0, "PAYING")
-	# Once the menu is up the keys are the menu's: a stuck bot's jump would press Pay.
-	await bot.go(_world([Vector3(1576.9, 9.2, -103.3), Vector3(1579.9, 9.2, -103.2), AzsShop.COUNTER_SPOT]), 0.6, false, func() -> bool: return is_instance_valid(shop.menu))
+	await bot.go(_world([Vector3(1576.9, 9.2, -103.3), Vector3(1579.9, 9.2, -103.2), AzsShop.COUNTER_SPOT]), 0.6)
+	await _lay_down_everything(shop)
 	await bot.wait_for(func() -> bool: return is_instance_valid(shop.menu), 5.0, "the till's menu")
-	bot.look_at_point(shop.to_global(CounterShow.FIRST))
 	await bot.wait(0.8)
 	bot.shot("till_menu")
 	if is_instance_valid(shop.menu):
@@ -481,6 +484,92 @@ func _shop_and_pay(ride: RiversideStory) -> void:
 		bot.shot("rung_up_%d" % index)
 	await bot.wait_for(func() -> bool: return ride.phase >= RiversideStory.Phase.PAID, 5.0, "PAID")
 	bot.log_("purse %d, menu open %s" % [shop.ledger.purse, is_instance_valid(shop.menu)])
+
+
+## Each thing with an E of its own, the eyes on the counter; at the pace of somebody who reads the prompt.
+func _lay_down_everything(shop: AzsShop) -> void:
+	for press: int in 12:
+		bot.look_at_point(shop.to_global(CounterShow.FIRST + Vector3.UP * 0.05))
+		await bot.wait(0.25)
+		if shop.to_lay(bot.player()).is_empty():
+			return
+		await bot.tap(&"interact")
+		await bot.wait(0.1)
+		bot.shot("laid_%d" % press)
+		await bot.wait(0.2)
+
+
+## Two copies at the till: each carries two things of their own, the guest first tries what is not theirs to do.
+## arg role=host|join.
+func net_counter() -> void:
+	await _core().counter()
+
+
+## Alone by the river: the lamps before the first, the quiet pass with a ring, and a fall into the grass; many pictures.
+func river_play() -> void:
+	await menu_solo()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside level")
+	var ride: RiversideStory = bot.story() as RiversideStory
+	await bot.wait_for(func() -> bool: return ride.intro.step != BridgeIntro.Step.DARK and not bot.player().feet_locked, 60.0, "feet free")
+	await bot.mount()
+	_film(0.5, "river", func() -> bool: return ride.phase >= RiversideStory.Phase.FAR_RIDE)
+	var before: Array = Array(RiversideKit.ROUTE).filter(func(at: Vector3) -> bool: return at.z > ride.couple.global_position.z + 14.0)
+	await bot.go(before, 2.5, false)
+	bot.log_("RIVER hush %s, lamps %d, heard %s" % [BenchHush.Step.find_key(ride.hush.step), ride.lamps.burning, ride.narrator.heard])
+	_look_at_the_bench(ride)
+	ride.bell.rung.connect(func(peer: int, _voice: BikeBell.Voice) -> void:
+		bot.log_("RIVER ring of %d, %.1f m from them, hush %s" % [peer, bot.player().global_position.distance_to(ride.couple.global_position), BenchHush.Step.find_key(ride.hush.step)]))
+	await bot.tap(&"bike_bell")
+	var after: Array = Array(RiversideKit.ROUTE).filter(func(at: Vector3) -> bool: return at.z <= ride.couple.global_position.z + 14.0 and at.z > ride.couple.global_position.z - 40.0)
+	await bot.go(after, 2.5, false)
+	_check("both looked after the bell", ride.hush.rung == 1, "rung %d" % ride.hush.rung)
+	await _fall_into_the_grass()
+	bot.log_("RIVER heard %s" % [ride.narrator.heard])
+
+
+## Alone: only the fall, right after the start.
+func river_fall() -> void:
+	await menu_solo()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside level")
+	var ride: RiversideStory = bot.story() as RiversideStory
+	await bot.wait_for(func() -> bool: return ride.intro.step != BridgeIntro.Step.DARK and not bot.player().feet_locked, 60.0, "feet free")
+	await bot.mount()
+	await bot.go(Array(RiversideKit.ROUTE).slice(0, 3), 2.5, false, func() -> bool: return bot.player().global_position.z < 380.0)
+	await _fall_into_the_grass()
+
+
+## Off the path, onto the grass towards the road, and the brake with the handlebar over.
+func _fall_into_the_grass() -> void:
+	var bike: Vehicle = bot.player().vehicle
+	var falls: int = bike.spill.falls
+	await bot.go([bike.global_position + Vector3(-7.5, 0.0, -9.0), bike.global_position + Vector3(-9.0, 0.0, -18.0)], 2.5)
+	bot.key(&"move_forward", true)
+	await bot.wait(0.3)
+	bot.log_("RIVER on %s at %.1f m/s" % [bike.floor_kind(), bike.speed])
+	bot.key(&"move_forward", false)
+	bot.key(&"move_back", true)
+	bot.key(&"move_left", true)
+	for frame: int in 14:
+		await bot.wait(0.12)
+		bot.log_("RIVER %s %.1f m/s, slip %.2f, easy %s" % [bike.floor_kind(), bike.speed, bike.spill.slip, bike.is_easy()])
+		bot.shot("fall")
+	bot.release_all()
+	_check("a fall into the grass", bike.spill.falls == falls + 1, "falls %d, %s, slip %.2f" % [bike.spill.falls, bike.floor_kind(), bike.spill.slip])
+	_check("nothing is broken", not bike.is_wrecked and not bot.player().is_dead)
+	await bot.wait(1.5)
+	bot.look_at_point(bike.global_position)
+	await bot.wait(0.3)
+	bot.shot("it_lies")
+	_check("back in the saddle", await bot.mount())
+	await bot.wait(1.0)
+	bot.shot("rides_on")
+
+
+## A picture every so often until `stop` (not awaited).
+func _film(every: float, called: String, stop: Callable) -> void:
+	while is_instance_valid(bot) and is_instance_valid(bot.player()) and not bool(stop.call()):
+		await bot.wait(every)
+		bot.shot(called)
 
 
 func _back_out() -> void:

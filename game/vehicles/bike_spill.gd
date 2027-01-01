@@ -50,6 +50,8 @@ var falls: int = 0
 
 var _bike: Vehicle
 var _way: float = 0.0
+## What the wheels stood on last.
+var _ground: StringName = &""
 var _is_told: bool = false
 var _last_ms: int = -100000
 var _stood: Transform3D
@@ -77,7 +79,10 @@ func _ready() -> void:
 
 ## One step in the saddle.
 func slide(steer: float, brakes: bool, delta: float) -> void:
-	var goes: bool = _bike.is_easy() and skids(_bike.floor_kind(), _bike.speed, steer, brakes, slip > 0.0)
+	var ground: StringName = _bike.floor_kind()
+	if ground != &"":
+		_ground = ground
+	var goes: bool = _bike.is_easy() and skids(_ground, _bike.speed, steer, brakes, slip > 0.0)
 	if goes and slip <= 0.0:
 		_way = signf(steer)
 		_is_told = false

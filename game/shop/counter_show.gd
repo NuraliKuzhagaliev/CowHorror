@@ -30,6 +30,8 @@ var shop: AzsShop
 var _laid: Array[Node3D] = []
 var _goods: PackedInt32Array = PackedInt32Array()
 var _is_ringing: bool = false
+## What lay there when it was rung up (AzsShop.code_of): until he is done it is in nobody's hand.
+var _rung: PackedInt32Array = []
 
 static var _beep: AudioStreamWAV
 
@@ -53,6 +55,7 @@ func ring_up(counts: PackedInt32Array) -> void:
 	if _laid.is_empty() or _is_ringing:
 		return
 	_is_ringing = true
+	_rung = shop.laid.duplicate()
 	var every: float = minf(BEEP_EVERY, MOST_SECONDS / _laid.size())
 	var tween: Tween = create_tween()
 	var over: Vector3 = _along(Vector3.RIGHT) * OVER
@@ -79,7 +82,7 @@ static func seconds_for(things: int) -> float:
 
 
 func _process(_delta: float) -> void:
-	for code: int in shop.laid:
+	for code: int in (_rung if _is_ringing else shop.laid):
 		# What lies on the counter is not in the hand as well.
 		var item: WorldItem = shop.item_of(code)
 		var owner_of: Player = _holder(item)

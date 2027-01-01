@@ -5,14 +5,16 @@ extends Node
 
 enum Step { BEFORE, QUIET, OVER }
 
-## He says it so far before the bench, and it is over when the last of them is so far past it (metres of the way), or after
+## He says it so far before the bench, just before the two are heard (BenchCouple.HEARD_FROM), and it is over when the last of them is so far past it (metres of the way), or after
 ## so long (seconds): nobody who stays behind keeps his hand on the mug.
-const FROM: float = 46.0
+const FROM: float = 92.0
 const PAST: float = 16.0
+## The game with the mug stands still only from here: it is short as it is.
+const MUG_FROM: float = 46.0
 const AT_MOST: float = 30.0
 ## A bell is heard by them this far, and so long they look after whoever rang (metres, seconds).
-const HEARD: float = 32.0
-const LOOKS_FOR: float = 2.8
+const HEARD: float = 45.0
+const LOOKS_FOR: float = 6.0
 
 var step: Step = Step.BEFORE
 ## Host: how often somebody rang there.
@@ -24,6 +26,7 @@ var _bell: ArmanBell
 var _mug: MugGame
 var _talk: Conversation
 var _since: float = 0.0
+var _is_mug_still: bool = false
 
 
 static func create(level: Node, couple: BenchCouple, friend: RoadFriend, bell: ArmanBell, mug: MugGame, talk: Conversation) -> BenchHush:
@@ -64,9 +67,12 @@ func tick(team: Array[Player], delta: float) -> void:
 		step = Step.QUIET
 		_since = 0.0
 		_talk.put_in(ChapterOneTalks.BENCH_HUSH)
-		_be_quiet(true)
+		_bell.answers = false
 		return
 	_since += delta
+	if _mug != null and not _is_mug_still and first - bench <= MUG_FROM:
+		_is_mug_still = true
+		_mug.keep_quiet(true)
 	if bench - last >= PAST or _since >= AT_MOST:
 		stop()
 
@@ -74,14 +80,11 @@ func tick(team: Array[Player], delta: float) -> void:
 ## Host: the evening goes on as before (the picture is cut, or they are past).
 func stop() -> void:
 	if step == Step.QUIET:
-		_be_quiet(false)
+		_bell.answers = true
+		if _is_mug_still:
+			_is_mug_still = false
+			_mug.keep_quiet(false)
 	step = Step.OVER
-
-
-func _be_quiet(on: bool) -> void:
-	_bell.answers = not on
-	if _mug != null:
-		_mug.keep_quiet(on)
 
 
 ## Host: this one was loud: a bell, or the mug that was hung on somebody.

@@ -37,6 +37,14 @@ func _ready() -> void:
 
 
 func _evening() -> void:
+	var couple: BenchCouple = _level.get(&"couple") as BenchCouple
+	var rider: Node3D = Node3D.new()
+	add_child(rider)
+	rider.global_position = couple.to_global(Vector3(-9.0, 0.0, 4.0))
+	var from: Vector3 = couple.to_global(Vector3(-2.2, 1.5, 3.2))
+	await _shot("bench_as_they_sit", from, couple.to_global(Vector3.UP * 0.9), 30)
+	couple.look_after(rider, 30.0)
+	await _shot("bench_after_the_bell", from, couple.to_global(Vector3.UP * 0.9), 90)
 	var folk: RiverFolk = _level.get(&"folk") as RiverFolk
 	for index: int in folk.fishermen.size():
 		var man: Node3D = folk.fishermen[index]
