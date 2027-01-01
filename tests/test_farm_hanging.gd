@@ -55,3 +55,26 @@ func test_every_item_lies_on_something() -> void:
 				break
 		assert_true(is_held_up, "%s at %s lies on nothing" % [item.name, item.global_position])
 	assert_gt(looked_at, 20)
+
+
+## The triangle under the roof at the end of a building has a side for those within too: one stood in the barn and saw the sky.
+func test_the_gables_are_shut_from_within_and_without() -> void:
+	for gable: Array in [
+		["farm_barn-col", Vector3(9.0, 4.2, -68.0)], ["farm_barn-col", Vector3(23.0, 4.2, -68.0)],
+		["farm_house-col", Vector3(46.85, 8.5, -45.0)], ["farm_house-col", Vector3(72.15, 8.5, -45.0)],
+	]:
+		var at: Vector3 = gable[1] as Vector3
+		var looks: Array[float] = _sides_of(str(gable[0]), at)
+		assert_true(looks.has(1.0) and looks.has(-1.0), "%s at %s is seen from %s" % [gable[0], at, looks])
+
+
+## Which way along X the faces look that are here: 1, -1.
+func _sides_of(called: String, at: Vector3) -> Array[float]:
+	var found: Array[float] = []
+	for node: Node in _level.find_children(called.trim_suffix("-col") + "*", "MeshInstance3D", true, false):
+		var mesh: MeshInstance3D = node as MeshInstance3D
+		var faces: PackedVector3Array = mesh.global_transform * mesh.mesh.get_faces()
+		for first: int in range(0, faces.size(), 3):
+			if Geometry3D.segment_intersects_triangle(at - Vector3(0.05, 0.0, 0.0), at + Vector3(0.05, 0.0, 0.0), faces[first], faces[first + 1], faces[first + 2]) != null:
+				found.append(signf((faces[first + 2] - faces[first]).cross(faces[first + 1] - faces[first]).x))
+	return found

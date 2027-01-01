@@ -142,9 +142,22 @@ class Mender:
             self.places[name] = (here, self_place)
 
     def backs(self, name, material, box, count=1):
-        """Faces that were seen from one side only get their back."""
+        """Pieces that were seen from one side only get their back."""
         primitive, place, points, triangles, mine = self.find(name, material, box, count)
-        chosen = triangles[mine[triangles[:, 0]]]
+        self._turn_over(name, material, primitive, place, points, triangles[mine[triangles[:, 0]]])
+
+    def face_backs(self, name, material, box, count=1):
+        """The same for single triangles of a bigger piece (the gable of a house is one with its walls): those whose own middle lies in the box."""
+        primitive, place, points, triangles = self.load(name, material)
+        corners = (points @ place[:3, :3].T + place[:3, 3])[triangles]
+        middle = (corners.min(1) + corners.max(1)) / 2
+        chosen = triangles[((middle >= np.array(box[:3])) & (middle <= np.array(box[3:]))).all(1)]
+        if len(chosen) != count:
+            self.troubles.append(f"{name} {material} {box}: {len(chosen)} faces, not {count}")
+            return
+        self._turn_over(name, material, primitive, place, points, chosen)
+
+    def _turn_over(self, name, material, primitive, place, points, chosen):
         used, where = np.unique(chosen, return_inverse=True)
         there = points[used] @ place[:3, :3].T + place[:3, 3]
         normals = self.glb.read(primitive["attributes"]["NORMAL"]).astype(float)[used] @ np.linalg.inv(place[:3, :3])

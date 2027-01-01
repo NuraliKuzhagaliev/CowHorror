@@ -95,6 +95,12 @@ HOLES = [
     ("box", "farm_house_window_frames", "mat_wood_planks", (46.86, 2.79, -38.0), (46.945, 2.87, -36.2)),
     # The silo had no roof when one stood in it.
     ("backs", "farm_north-col", "mat_fh_steel", (111.9, 14.0, -92.1, 112.1, 14.8, -91.9)),
+    # The gables of the barn with the cages had no inside: the whole triangle under the roof was sky. So had those of the house, which are seen from
+    # the ruined room through its broken ceiling.
+    ("backs", "farm_barn-col", "mat_wood_planks", (8.9, 4.2, -68.2, 9.1, 4.4, -67.8)),
+    ("backs", "farm_barn-col", "mat_wood_planks", (22.9, 4.2, -68.2, 23.1, 4.4, -67.8)),
+    ("face_backs", "farm_house-col", "mat_fh_plaster_ext.001", (46.8, 8.7, -45.1, 46.9, 8.8, -44.9)),
+    ("face_backs", "farm_house-col", "mat_fh_plaster_ext.001", (72.1, 8.7, -45.1, 72.2, 8.8, -44.9)),
     # Hairlines between the plates of the walls beside the stairs of the shelter.
     ("box", "farm_underground_props", "mat_bridge_old_concrete", (79.004, -3.0, -78.1), (79.05, -0.05, -71.1)),
     ("box", "farm_underground_props", "mat_bridge_old_concrete", (76.95, -3.0, -78.1), (76.996, -0.05, -72.15)),
