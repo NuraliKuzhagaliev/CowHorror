@@ -25,9 +25,13 @@ const TURNS: float = 0.45
 ## They look past the hand, to where the arm comes from (metres).
 const LOOKS_PAST: float = 0.1
 const SCRAPES_AT: float = 1.42
+## The light on it falls from over their shoulder (aside, up, back from the hand towards them): from the side it was a white edge and no hand.
+const LIT: float = 1.5
+const LIT_FROM: Vector3 = Vector3(0.12, 0.8, 0.3)
 
 var arm: Struck
 var _tag: Node3D
+var _over: OmniLight3D
 var _has_struck: bool = false
 var _scrapes: bool = false
 ## On their own machine only: whose feet are held.
@@ -57,6 +61,15 @@ func furnish(level: Node3D) -> void:
 	arm.name = "ArmUnderBed"
 	level.add_child(arm)
 	arm.show_only(["arms"])
+	_over = OmniLight3D.new()
+	_over.name = "LightOverArm"
+	FigureLight.mark(arm)
+	FigureLight.limit(_over)
+	_over.light_color = Color(1.0, 0.92, 0.8)
+	_over.omni_range = 1.7
+	_over.light_volumetric_fog_energy = 0.0
+	_over.light_energy = 0.0
+	level.add_child(_over)
 
 
 ## The nearest place of the bed's rim, and the way from it to the feet.
@@ -115,9 +128,8 @@ func tick(run: ScareRun, delta: float) -> bool:
 		if run.clock < TURNS:
 			_look_down(run.victim(), _hand(run) + run.place.basis.z * LOOKS_PAST, 1.0 - exp(-11.0 * delta))
 	if run.clock < 2.4:
-		run.kit.light_face(_hand(run), _hand(run) + Vector3.UP * 0.7 - run.place.basis.z * 0.4, 1.15 * clampf((2.4 - run.clock) * 2.0, 0.0, 1.0))
-	else:
-		run.kit.dark()
+		_over.global_position = _hand(run) + Vector3.UP * LIT_FROM.y - run.place.basis.z * LIT_FROM.z + run.place.basis.x * LIT_FROM.x
+	_over.light_energy = LIT * clampf((2.4 - run.clock) * 2.0, 0.0, 1.0)
 	if not _scrapes and run.clock >= SCRAPES_AT:
 		_scrapes = true
 		StruckSounds.hit(run.kit, "nails_scrape", _hand(run), 0.0, 20.0)
@@ -159,7 +171,7 @@ func end(run: ScareRun) -> void:
 	arm.vanish()
 	if is_left(run):
 		return
-	run.kit.dark()
+	_over.light_energy = 0.0
 	settle(run)
 
 

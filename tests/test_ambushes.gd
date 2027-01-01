@@ -269,3 +269,18 @@ func test_the_lockers_are_thrown_by_themselves_up_to_the_last_one() -> void:
 	assert_gt(Poltergeist.of(_level)._next_in, 0.0)
 	await wait_until(func() -> bool: return not _scares.director.is_playing(), 20.0)
 	assert_eq(order[order.size() - 1].state, Openables.State.OPEN, "and in it lies the letter")
+
+
+func test_the_runner_comes_to_whoever_steals_through_the_yard_as_well() -> void:
+	var card: HeRuns = _card(HeRuns.ID) as HeRuns
+	(_player.get_node(^"%Stance") as Stance).is_crouched = true
+	assert_true(_player.is_low())
+	_player.global_position = Vector3(62.0, 0.1, -70.0)
+	await wait_physics_frames(2)
+	card._comes_in = 0.0
+	for second: int in 10:
+		card._take_his_place(_scares.director.team())
+		if card._stands:
+			break
+	assert_true(card._stands)
+	assert_true(HeRuns.is_in_yard(card.he.global_position))

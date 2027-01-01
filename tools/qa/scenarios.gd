@@ -2286,7 +2286,10 @@ func _ambush(id: String, way: Array[Vector3], look: Vector3, seconds: float = 12
 	await _farm_begin()
 	var story: FarmsteadStory = bot.story() as FarmsteadStory
 	var scares: FarmsteadScares = bot.level().get(&"scares") as FarmsteadScares
-	scares.ambushes.struck.connect(func(hit: String) -> void: bot.log_("AMBUSH %s hits %.1f s after LOOK at %s" % [hit, story.phase_time, bot._where()]))
+	scares.ambushes.struck.connect(func(hit: String) -> void:
+		bot.log_("AMBUSH %s hits %.1f s after LOOK at %s" % [hit, story.phase_time, bot._where()])
+		await bot.wait(0.12)
+		bot.shot("strikes_" + hit))
 	await _farm_crawl_in()
 	await bot.wait_for(func() -> bool: return story.phase == FarmsteadStory.Phase.LOOK, 5.0, "LOOK")
 	for to: Vector3 in way:
@@ -2304,8 +2307,6 @@ func _ambush(id: String, way: Array[Vector3], look: Vector3, seconds: float = 12
 	elif not ScareDirector.has_been(id):
 		bot.look_at_point(look)
 	_check("ambush %s has the player" % id, await bot.wait_for(func() -> bool: return ScareDirector.has_been(id), seconds, id), "evening %s" % [ScareDirector.evening])
-	await bot.wait(0.3)
-	bot.shot("hit_" + id)
 	await bot.wait_for(func() -> bool: return not scares.director.is_playing(), 20.0, "its end")
 	_check("ambush %s leaves the player free" % id, not bot.player().feet_locked and not bot.player().is_dead)
 	bot.shot("after_" + id)

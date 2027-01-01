@@ -108,7 +108,7 @@ func whom(team: Array[Player], delta: float) -> Player:
 ## Host: unseen, in the open, with nothing between him and whoever he is for.
 func _take_his_place(team: Array[Player]) -> void:
 	for player: Player in team:
-		if not is_in_yard(player.global_position) or not player.has_free_hands() or player.is_low():
+		if not is_in_yard(player.global_position) or not player.has_free_hands():
 			continue
 		for attempt: int in TRIES:
 			var ahead: Vector3 = (-player.view_transform().basis.z * Vector3(1.0, 0.0, 1.0)).normalized()
