@@ -325,7 +325,7 @@ func is_aiming() -> bool:
 
 
 func _wheel_zooms() -> bool:
-	return is_aiming() or player.camera_strap.is_viewing()
+	return (is_aiming() or player.camera_strap.is_viewing()) and not NotebookPanel.takes_the_wheel()
 
 
 ## ZOOM_IN, ZOOM_OUT, RELOAD or CAMERA_MODE for the held item's handler. True when a handler took it.
