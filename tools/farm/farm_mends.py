@@ -135,7 +135,51 @@ _EARTH = {"env_farm_ground-col": 0.0, "env_farm_blend_soil": 0.006, "env_farm_bl
 GROUND = [("sink", name, box, floor, over) for box, floor in _FLOORS for name, over in _EARTH.items()]
 
 SETTLED = [("settle", "tools/farm/settled.json")]
-MENDS = KITCHEN + HOUSE + YARD + HOLES + FLICKER + GROUND + LEFTOVERS + SOLID + SETTLED
+
+# Under each of his lids lay a second one, a board across the whole chest: the owner opened one and saw another lid (2026-01-01).
+_CHEST = ("openable_house_trunk-col", COUNTER)
+_CRATE = ("openable_barn_box-col", "mat_wood_planks")
+_ENAMEL = ("openable_house_fridge-col", "mat_fh_enamel")
+INSIDES = [
+    ("mouth", *_CHEST), ("mouth", "openable_house_far_trunk-col", COUNTER), ("mouth", "openable_house_attic_trunk-col", COUNTER),
+    ("mouth", "openable_house_freezer-col", "mat_fh_enamel"), ("mouth", *_CRATE),
+    # Solid blocks that looked as if they opened: a chest in the ruined room and one in the north-west room, two crates, the gas stove.
+    ("drop", FURNITURE, COUNTER, (52.6, 3.85, -46.7, 52.7, 3.95, -46.6)),
+    ("chest", "house_ruin_trunk", COUNTER, (53.1, 3.6, -45.5), 90, (2.3, 0.62, 0.9), _CHEST),
+    ("mark_at", "loot_house_ruin_trunk_01", ((52.65, 3.64, -47.55), 90)),
+    ("drop", "farm_house_ext-col", COUNTER, (47.5, 3.8, -39.2, 47.6, 3.95, -39.1)),
+    ("drop", "farm_house_ext_props", RUST, (47.5, 4.15, -39.2, 47.6, 4.2, -39.1)),
+    ("chest", "house_nw_box", COUNTER, (47.9, 3.6, -38.7), 90, (0.9, 0.6, 0.7), _CHEST, RUST),
+    ("drop", "farm_house_ext-col", "mat_wood_planks", (49.3, 4.25, -32.7, 49.45, 4.35, -32.6)),
+    ("chest", "house_west_crate", "mat_wood_planks", (49.7, 4.1, -32.95), 180, (0.65, 0.4, 0.6), _CRATE),
+    ("drop", "farm_house_ext-col", "mat_wood_planks", (51.1, 4.3, -57.4, 51.3, 4.4, -57.3)),
+    ("chest", "house_attic_crate", "mat_wood_planks", (50.8, 4.15, -57.0), 0, (0.8, 0.4, 0.7), _CRATE),
+    ("drop", FURNITURE, "mat_fh_enamel", (61.25, 1.0, -47.6, 61.35, 1.05, -47.5)),
+    ("drop", PROPS, "mat_fh_enamel", (61.25, 0.75, -47.5, 61.35, 0.85, -47.4)),
+    ("cooker", "house_cooker", "mat_fh_enamel", (61.0, 0.6, -47.25), 0, (0.6, 0.85, 0.6), _ENAMEL),
+    # The old fridge had lost its door, and behind it was a wall.
+    ("drop", "farm_house_ext-col", "mat_fh_enamel", (51.2, 1.3, -46.7, 51.3, 1.4, -46.5)),
+    ("husk", "farm_house_old_fridge", "mat_fh_enamel", (50.93, 0.6, -45.983), 2.86, (0.7, 1.5, 1.2), _ENAMEL, (0.48, 0.86)),
+    ("mark_at", "loot_house_freezer_03", ((68.62, 0.74, -57.4), 0)),
+    ("dark_inside",),
+]
+
+# What lies in them (farm_finds.py), in the space of the piece: from its front left corner, or from the middle of a drawer's front.
+FINDS = [("find_in", *find) for find in (
+    ("barn_box", "boots", (1.15, 0.04, -0.36)), ("cowshed_bench_a2", "chalk", (0.14, 0.03, -0.2)), ("garage_bench", "bells", (0.32, 0.42, -0.22)),
+    ("garage_lockers", "satchel", (0.42, 0.1, -0.27)), ("hangar_bench_a2", "phones", (0.0, 0.03, -0.22)), ("hangar_lockers", "plates", (0.62, 0.1, -0.41)),
+    ("slaughter_locker", "apron", (0.34, 0.1, -0.24)),
+    ("house_bench", "jars", (0.5, 0.44, -0.27)), ("house_buffet", "cups", (0.45, 0.47, -0.26), 12), ("house_hall_a2", "hat", (-0.28, 0.03, -0.22), 18),
+    ("house_hall_a3", "keys", (0.24, 0.03, -0.2)), ("house_sideboard", "milk", (0.55, 0.08, -0.24)), ("house_sink_l", "poison", (0.34, 0.44, -0.22)),
+    ("house_sink_m_a2", "knives", (0.0, 0.03, -0.2)), ("house_sink_r", "bucket", (0.3, 0.08, -0.3)), ("house_trunk", "halter", (1.0, 0.04, -0.24), 196),
+    ("house_cooker", "roast", (0.3, 0.38, -0.3)), ("house_freezer", "parcels", (1.15, 0.12, -0.38)),
+    ("house_altar_a2", "candles", (0.0, 0.03, -0.18)), ("house_altar_a3", "braid", (-0.14, 0.03, -0.2), 70), ("house_altar_b3", "teeth", (0.16, 0.03, -0.18)),
+    ("house_attic_trunk", "clothes", (1.5, 0.04, -0.38)), ("house_desk_a", "buttons", (0.0, 0.025, -0.2)), ("house_far_trunk", "veil", (1.04, 0.04, -0.33)),
+    ("house_kid_wardrobe", "doll", (0.46, 0.37, -0.36)), ("house_nightstand_a1", "pills", (-0.1, 0.03, -0.16)), ("house_vanity_r_a3", "brush", (-0.02, 0.03, -0.16)),
+    ("house_ruin_trunk", "papers", (1.05, 0.03, -0.45)), ("house_nw_box", "watches", (0.44, 0.03, -0.32)), ("house_west_crate", "films", (0.32, 0.03, -0.3)),
+    ("house_attic_crate", "baubles", (0.4, 0.03, -0.35)),
+)]
+MENDS = KITCHEN + HOUSE + YARD + HOLES + FLICKER + GROUND + LEFTOVERS + SOLID + SETTLED + INSIDES + FINDS
 # The file of the gore. The carcass in the barn hung on nothing, and its bones were not joined.
 _SPINE = [(18.6, 3.42), (19.14, 3.17), (19.24, 2.71), (19.31, 2.0), (19.34, 1.5), (19.3, 1.32), (19.1, 1.2), (19.0, 1.13)]
 GORE = [
