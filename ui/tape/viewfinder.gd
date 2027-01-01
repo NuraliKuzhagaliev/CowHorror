@@ -23,6 +23,7 @@ var _last_forward: Vector3 = Vector3.ZERO
 var _omega: float = 0.0
 var _picture: ColorRect
 var _look: ShaderMaterial
+var _has_drawn: bool = false
 
 
 func _ready() -> void:
@@ -52,9 +53,12 @@ func _process(delta: float) -> void:
 	var player: Player = log.local_player() if log != null else null
 	_show_picture(log, player)
 	if log == null or not log.view_is_up():
-		if _view.visible:
+		# Wiped once: an empty finder that is drawn for ever keeps the whole picture of the menu from resting.
+		if _has_drawn:
+			_has_drawn = false
 			_view.queue_redraw()
 		return
+	_has_drawn = true
 	_preview_clock += delta
 	if _preview_clock >= PREVIEW_STEP:
 		_update_preview(log, _preview_clock)

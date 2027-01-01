@@ -70,6 +70,10 @@ func _notification(what: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		# Behind the main menu and in the lobby: nothing is written anew, only a message grows old.
+		_message_left = maxf(_message_left - delta, 0.0)
+		return
 	_fps.visible = Settings.show_fps or OS.is_debug_build()
 	if _fps.visible:
 		_fps.text = "%d FPS" % Engine.get_frames_per_second()
