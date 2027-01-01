@@ -737,7 +737,7 @@ func _bring_the_copy() -> void:
 # ---- the keys ----------------------------------------------------------------------------------------------
 
 ## Before anything else hears of them: nothing is taken out, used or put down meanwhile. Whoever leafs can still pause from
-## the first list, and everybody can talk.
+## the first list, and while the camera shows the lights by itself (no key of it does anything then); everybody can talk.
 func _input(event: InputEvent) -> void:
 	if _me == null or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or CutscenePlayer.is_any_running():
 		return
@@ -746,7 +746,7 @@ func _input(event: InputEvent) -> void:
 	if event.is_action(VoiceChat.ACTION) or event.is_action(VoiceChat.WALKIE_ACTION):
 		return
 	var is_pause: bool = event.is_action_pressed(&"pause") or event.is_action_pressed(&"ui_cancel")
-	if is_pause and holds(_me) and not browser.in_folder:
+	if is_pause and holds(_me) and is_esc_the_pause():
 		return
 	get_viewport().set_input_as_handled()
 	if not event.is_pressed() or event.is_echo() or is_playing:
@@ -757,6 +757,11 @@ func _input(event: InputEvent) -> void:
 			press(key)
 	elif is_pause or key_of(event) == CameraBrowser.Press.BACK:
 		step_away()
+
+
+## For whoever has the camera Esc is its key BACK, but where that key does nothing it is the pause, as everywhere.
+func is_esc_the_pause() -> bool:
+	return not browser.in_folder or browser.by_itself == CameraBrowser.ByItself.SHOWS_THE_LIGHTS
 
 
 ## The key of the camera this event is (CameraBrowser.Press), or -1.
