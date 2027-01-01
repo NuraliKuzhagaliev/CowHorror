@@ -6,6 +6,8 @@ extends Control
 
 ## What takes the mouse for its own buttons (a keypad, the till): no menu appears over it.
 const HAS_THE_MOUSE: StringName = &"has_the_mouse"
+## Over everything else on the screen: the screen of a camera, a scene's black bars (CutsceneOverlay.LAYER_ABOVE_HUD).
+const LAYER: int = CutsceneOverlay.LAYER_ABOVE_HUD + 5
 
 signal main_menu_requested
 ## The host picked a checkpoint of this run (its place in CheckpointHistory.saves), or its first chapter's start.
@@ -15,6 +17,7 @@ signal beginning_requested
 ## The development menu (host, join, debug buttons) shows only after "Multiplayer".
 static var dev_open: bool = false
 
+var _front: CanvasLayer
 var _main_panel: PanelContainer
 ## Whether the game waits for them or not.
 var _state: Label
@@ -35,6 +38,12 @@ func _ready() -> void:
 	anchor_right = 1.0
 	anchor_bottom = 1.0
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_front = CanvasLayer.new()
+	_front.name = "Front"
+	_front.layer = LAYER
+	_front.visible = is_visible_in_tree()
+	visibility_changed.connect(func() -> void: _front.visible = is_visible_in_tree())
+	add_child(_front)
 	_main_panel = PanelContainer.new()
 	_main_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_main_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -59,14 +68,14 @@ func _ready() -> void:
 			_invite_button = button
 		elif entry[0] == "UI_PLAYERS":
 			_players_button = button
-	add_child(_main_panel)
+	_front.add_child(_main_panel)
 	_settings = SettingsMenu.new()
 	_settings.set_anchors_preset(Control.PRESET_CENTER)
 	_settings.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_settings.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_settings.visible = false
 	_settings.closed.connect(_close_settings)
-	add_child(_settings)
+	_front.add_child(_settings)
 	_checkpoints = CheckpointList.new()
 	_checkpoints.visible = false
 	_checkpoints.closed.connect(_close_checkpoints)
@@ -76,12 +85,12 @@ func _ready() -> void:
 	_checkpoints.beginning_chosen.connect(func() -> void:
 		_resume()
 		beginning_requested.emit())
-	add_child(_checkpoints)
+	_front.add_child(_checkpoints)
 	_players = PlayerList.new()
 	_players.visible = false
 	_players.closed.connect(_close_players)
 	_players.removed.connect(Net.remove_player)
-	add_child(_players)
+	_front.add_child(_players)
 	Net.registry_changed.connect(_on_registry_changed)
 
 

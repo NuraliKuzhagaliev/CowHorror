@@ -290,3 +290,21 @@ func _scripts(folder: String) -> PackedStringArray:
 	for name_: String in DirAccess.get_directories_at(folder):
 		found.append_array(_scripts(folder.path_join(name_)))
 	return found
+
+
+# ---- where it is drawn -----------------------------------------------------------------------------------------------
+
+func test_the_menu_is_in_front_of_every_screen() -> void:
+	for other: int in [CameraMenu.LAYER_INDEX, TapeGallery.LAYER_INDEX, TapePlaybackView.LAYER_INDEX, ArmanTapeView.LAYER_INDEX, CutsceneOverlay.LAYER_ABOVE_HUD] as Array[int]:
+		assert_gt(_menu._front.layer, other)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_false(_menu._front.visible, "a layer does not go with its parent by itself")
+	await _open()
+	assert_true(_menu._front.visible)
+	assert_true(_menu._main_panel.is_visible_in_tree())
+	_go_on()
+	_is_mouse_free = false
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_false(_menu._front.visible)
