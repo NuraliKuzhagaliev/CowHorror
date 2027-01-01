@@ -188,3 +188,14 @@ func test_where_bikes_do_not_follow_one_more_stands_at_its_own_place() -> void:
 	_bikes.settle()
 	assert_eq(_bikes.used().size(), 2)
 	assert_eq(_free_near(Vector3.ZERO, 8.0), 2)
+
+
+## Somebody far away pressed E a moment before it went: in the saddle of a bike that is not there they could never get off.
+func test_nobody_gets_onto_a_bike_that_is_put_away() -> void:
+	var player: Player = _add(1, Vector3(4.5, 0.1, 1.0))
+	_bikes.settle()
+	var gone: Vehicle = _bike(3)
+	assert_true(gone.is_put_away)
+	gone._on_interacted(player)
+	assert_eq(gone.driver(), 0)
+	assert_false((gone.get_node(BikePush.NODE_NAME) as BikePush).take(player))

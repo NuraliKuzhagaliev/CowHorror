@@ -250,7 +250,7 @@ func test_taking_a_bike_gets_a_crouching_walker_up() -> void:
 func test_riding_onto_the_bridge_puts_the_rider_on_foot_with_the_bike() -> void:
 	var player: Player = _player(0)
 	await wait_physics_frames(3)
-	var bike: Vehicle = _bike(1)
+	var bike: Vehicle = _bike(0)
 	bike.global_position = RiversideKit.to_world(Vector3(1505.9, 9.7, -50.0))
 	player.global_position = bike.global_position
 	await wait_physics_frames(2)

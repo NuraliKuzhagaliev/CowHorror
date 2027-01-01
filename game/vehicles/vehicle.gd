@@ -1446,7 +1446,8 @@ func _on_interacted(player: Player) -> void:
 		# It cannot be ridden or lifted: the player is told why, not left pressing E.
 		_say_no(player, MSG_BIKES_BROKEN)
 		return
-	if not multiplayer.is_server() or player.is_dead or is_wrecked or is_pushed():
+	# The word of somebody far away may come when it is put away already: in its saddle they could not get off again.
+	if not multiplayer.is_server() or player.is_dead or is_wrecked or is_pushed() or is_put_away:
 		return
 	if not_yet != "":
 		_say_no(player, not_yet)

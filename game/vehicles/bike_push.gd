@@ -96,7 +96,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Host: `player` takes the bike, on the side they are not standing on.
 func take(player: Player) -> bool:
-	if not multiplayer.is_server() or not is_free() or player.is_dead or player.vehicle != null:
+	if not multiplayer.is_server() or not is_free() or bike.is_put_away or player.is_dead or player.vehicle != null:
 		return false
 	if player.global_position.distance_to(bike.global_position) > TAKE_REACH + 1.0:
 		return false

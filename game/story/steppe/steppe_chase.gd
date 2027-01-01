@@ -213,7 +213,7 @@ func _nothing_stops_her() -> void:
 ## do the riders each other. For the rest of this level.
 @rpc("authority", "call_local", "reliable")
 func _apply_free_way() -> void:
-	var bikes: Array[Node] = get_tree().get_nodes_in_group(&"vehicles")
+	var bikes: Array[Node] = get_tree().get_nodes_in_group(Vehicle.EVERY_ONE)
 	for bike: Node in bikes:
 		for other: Node in bikes:
 			if bike != other and bike is Vehicle and other is Vehicle:

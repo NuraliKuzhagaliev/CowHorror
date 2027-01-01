@@ -200,7 +200,15 @@ func _place_for(bike: Vehicle, whom: Player) -> void:
 		if other != bike and _is_free(other) and far < nearest:
 			nearest = far
 			by = other
-	_stand(bike, _free_place(bike, Transform3D(Basis(Vector3.UP, by.global_rotation.y), by.global_position)), by.global_rotation.y)
+	var spot: Vector3 = _free_place(bike, _upright(by))
+	if not spot.is_finite() and by != whom:
+		by = whom
+		spot = _free_place(bike, _upright(whom))
+	_stand(bike, spot if spot.is_finite() else by.global_position, by.global_rotation.y)
+
+
+static func _upright(body: Node3D) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, body.global_rotation.y), body.global_position)
 
 
 static func _stand(bike: Vehicle, at: Vector3, yaw: float) -> void:
@@ -208,7 +216,7 @@ static func _stand(bike: Vehicle, at: Vector3, yaw: float) -> void:
 	bike.return_to(at + Vector3.UP * LIFT)
 
 
-## Ground at about this height beside a place, with room for a bike on it.
+## Ground at about this height beside a place, with room for a bike on it; Vector3.INF where there is none.
 func _free_place(bike: Vehicle, by: Transform3D) -> Vector3:
 	var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
 	var box: BoxShape3D = BoxShape3D.new()
@@ -228,7 +236,7 @@ func _free_place(bike: Vehicle, by: Transform3D) -> Vector3:
 		var wall: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(by.origin + Vector3.UP, ground + Vector3.UP, 1, [bike.get_rid()])
 		if space.intersect_shape(room, 1).is_empty() and not _is_wall(space.intersect_ray(wall)):
 			return ground
-	return by.origin
+	return Vector3.INF
 
 
 static func _is_wall(hit: Dictionary) -> bool:
@@ -254,7 +262,7 @@ func _bring_after(team: Array[Player]) -> void:
 		return
 	var back: Transform3D = Transform3D(Basis(Vector3.UP, whom.global_rotation.y), whom.global_position).translated_local(Vector3(0.0, 0.0, BEHIND_THEM))
 	var spot: Vector3 = _free_place(left, back)
-	if not ScareCard.is_in_view(team, spot):
+	if spot.is_finite() and not ScareCard.is_in_view(team, spot):
 		_stand(left, spot, whom.global_rotation.y)
 
 
