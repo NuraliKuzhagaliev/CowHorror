@@ -8,6 +8,8 @@ extends Node3D
 ##   var furniture: Openables = Openables.create(level, model)   # in _ready(), on every peer
 ##   furniture.stow(item, "loot_house_fridge_02")
 ##   furniture.shelter(spot, "house_nw_wardrobe")                 # its doors close behind whoever hides there
+## What the artist's map has lying in a piece (`find_<piece>_<word>`) is FarmFinds' business; it counts as something inside.
+## For a scare that wants a door, a drawer or a lid to move by itself: `Poltergeist.of(level).move("house_sink_m", true)` (poltergeist.gd).
 
 ## A piece was moved (on every peer).
 signal moved(part: Part)
@@ -41,6 +43,8 @@ const LIMITS: Dictionary[String, float] = {
 }
 ## A piece that has no room while another is open: it stays where it is until that one is shut.
 const WAITS: Dictionary[String, String] = {"house_sink_r_a": "house_fridge_a"}
+## Pieces no hand opens, and what whoever tries is told; what comes of itself (`drift`) opens them.
+const LOCKED: Dictionary[String, String] = {"house_wall_box_a": "MSG_WALL_BOX_LOCKED"}
 const MSG_IN_THE_WAY: String = "MSG_LEAF_IN_THE_WAY"
 ## The artist's handles stand out from the front of a piece by the last so many metres.
 const HANDLE_DEPTH: float = 0.012
@@ -50,6 +54,9 @@ const IN_PLACE: float = 0.75
 const LAYER_SHUT: int = 1
 ## Open, it stops the hand and not the feet.
 const LAYER_OPEN: int = 1 << 2
+## Over the mouth of a chest, for the feet alone: nobody falls in when its lid is up, and nobody is shut in. The hand and things go through.
+const COVER_LAYER: int = CityTraffic.CAR_LAYER
+const COVER_THICK: float = 0.06
 
 
 ## One door, drawer or lid.
@@ -95,6 +102,8 @@ var _lies: Dictionary[WorldItem, bool] = {}
 var _shelters: Dictionary[HideSpot, String] = {}
 var _sheltering: Dictionary[HideSpot, bool] = {}
 var _first: PackedByteArray = []
+## What the map has lying in the furniture for good.
+var _finds: Array[Node3D] = []
 
 
 ## `named`: only the pieces with such names (of a map where others move them).
@@ -112,6 +121,21 @@ func _ready() -> void:
 	multiplayer.peer_connected.connect(_send_state)
 
 
+func _cover(chest: MeshInstance3D) -> void:
+	var around: AABB = chest.get_aabb()
+	var shape: BoxShape3D = BoxShape3D.new()
+	shape.size = Vector3(around.size.x, COVER_THICK, around.size.z)
+	var collision: CollisionShape3D = CollisionShape3D.new()
+	collision.shape = shape
+	collision.position = Vector3(around.get_center().x, around.end.y - COVER_THICK / 2.0, around.get_center().z)
+	var body: StaticBody3D = StaticBody3D.new()
+	body.name = "Cover"
+	body.collision_layer = COVER_LAYER
+	body.collision_mask = 0
+	body.add_child(collision)
+	chest.add_child(body)
+
+
 # ---- the pieces ----------------------------------------------------------------------------------------------------
 
 func _find_parts(named: String) -> void:
@@ -126,6 +150,9 @@ func _find_parts(named: String) -> void:
 		_make_usable(part)
 		parts.append(part)
 		_first.append(part.state)
+	for furniture: String in _bodies:
+		if parts_of(furniture).any(func(part: Part) -> bool: return part.kind == &"lid" and part.reach < 0.0):
+			_cover(_bodies[furniture] as MeshInstance3D)
 
 
 ## What the name says, null when it is no such piece.
@@ -235,11 +262,26 @@ func _on_used(player: Player, part: Part) -> void:
 			player.show_message(MSG_IN_THE_WAY)
 		return
 	var opens: bool = part.state != State.OPEN
+	if opens and LOCKED.has(part.id):
+		if player != null:
+			player.show_message(LOCKED[part.id])
+		_apply_refused.rpc(part.index)
+		return
 	_apply.rpc(part.index, State.OPEN if opens else State.SHUT, true)
 	if opens and player != null and not _holds_anything(part):
 		player.show_message(MSG_EMPTY)
 		_apply_rummaged.rpc(part.index)
 	used.emit(part, player)
+
+
+## Every peer: it is locked, and only gives a little under the hand.
+@rpc("authority", "call_local", "unreliable")
+func _apply_refused(index: int) -> void:
+	if index < 0 or index >= parts.size():
+		return
+	var feels: Tween = create_tween()
+	feels.tween_interval(Door.HAND_SECONDS)
+	feels.tween_callback(func() -> void: WorldSfx.play_at(self, "lib:door_locked", parts[index].node.global_position, SOUND_DB, 1.2, SOUND_REACH))
 
 
 ## Another leaf stands where this one has to go.
@@ -249,6 +291,8 @@ func is_in_the_way(part: Part) -> bool:
 
 ## Whether something lies in the piece, or behind it when it is a door or a lid.
 func _holds_anything(part: Part) -> bool:
+	if _finds.any(func(find: Node3D) -> bool: return _shutting(find).has(part)):
+		return true
 	for item: WorldItem in _stowed:
 		if not is_instance_valid(item) or not _lies.get(item, false):
 			continue
@@ -317,6 +361,33 @@ func _hear(part: Part, which: int) -> void:
 
 static func _share_of(state: State) -> float:
 	return [0.0, 1.0, GAP][state]
+
+
+# ---- by itself ---------------------------------------------------------------------------------------------------------
+
+## Every peer: no hand is on it, and it goes all the same (Poltergeist). Without a sound: that is up to whoever moves it. Under a
+## quarter of a second it is thrown; slower, it comes as an old hinge comes, by fits and starts.
+func drift(part: Part, open: bool, seconds: float) -> void:
+	part.state = State.OPEN if open else State.SHUT
+	_refresh(part)
+	if part.tween != null:
+		part.tween.kill()
+	part.tween = create_tween()
+	var from: float = part.share
+	var to: float = 1.0 if open else 0.0
+	var way: Callable = func(time: float) -> void: part.pose(lerpf(from, to, time * time if seconds < 0.25 else creep(time)))
+	part.tween.tween_method(way, 0.0, 1.0, maxf(seconds, 0.01))
+	moved.emit(part)
+
+
+## How far a hinge nobody pushes has come at a share of its time: it starts late, sticks twice and lets go again.
+static func creep(time: float) -> float:
+	return clampf(smoothstep(0.0, 1.0, time) - 0.028 * sin(time * TAU * 2.0) * sin(time * PI), 0.0, 1.0)
+
+
+## Whether somebody hides in it, or behind its doors.
+func is_hidden_in(furniture: String) -> bool:
+	return _is_sheltering(furniture)
 
 
 # ---- hiding behind the doors -----------------------------------------------------------------------------------------
@@ -426,14 +497,24 @@ func stow(item: WorldItem, called: String) -> void:
 	_hold(item, at)
 
 
-## Whether what lies at the mark can be reached.
-func is_ready(at: Node3D) -> bool:
+## Every peer: something of the map's own lies in a piece, and always will (`find_*`).
+func keeps(find: Node3D) -> void:
+	_finds.append(find)
+
+
+## How far the piece that shuts a mark away has come (the furthest of them, when there are several).
+func gap_before(at: Node3D) -> float:
 	if not _before.has(at):
 		_before[at] = _shutting(at)
+	var widest: float = 0.0
 	for part: Part in _before[at]:
-		if part.share > COUNTS_AS_OPEN:
-			return true
-	return false
+		widest = maxf(widest, part.share)
+	return widest
+
+
+## Whether what lies at the mark can be reached.
+func is_ready(at: Node3D) -> bool:
+	return gap_before(at) > COUNTS_AS_OPEN
 
 
 ## The piece the mark lies in, else every piece of its furniture.
@@ -441,7 +522,7 @@ func _shutting(at: Node3D) -> Array[Part]:
 	for part: Part in parts:
 		if part.node == at.get_parent():
 			return [part]
-	var furniture: String = furniture_of(String(at.name).trim_prefix("loot_"))
+	var furniture: String = furniture_of(String(at.name).trim_prefix("loot_").trim_prefix("find_"))
 	return parts.filter(func(part: Part) -> bool: return furniture_of(part.id) == furniture)
 
 
@@ -487,8 +568,13 @@ func _states() -> PackedByteArray:
 	return states
 
 
+## By name: the map gains pieces, and a number would mean another one in the next version.
 func get_state() -> Dictionary:
-	return {"open": Array(_states())}
+	var open: Array = []
+	for part: Part in parts:
+		if part.state == State.OPEN:
+			open.append(part.id)
+	return {"open": open}
 
 
 ## Host only.
@@ -497,10 +583,11 @@ func set_state(state: Dictionary) -> void:
 		return
 	var saved: Array = state.get("open") if state.get("open") is Array else []
 	var states: PackedByteArray = _first.duplicate()
-	for index: int in mini(saved.size(), states.size()):
-		if saved[index] is int or saved[index] is float:
+	# A save of an older version has numbers here: it gets the furniture as the map has it.
+	if state.has("open") and saved.all(func(id: Variant) -> bool: return id is String):
+		for part: Part in parts:
 			# Nobody hides behind a door after a checkpoint.
-			states[index] = State.OPEN if int(saved[index]) == State.OPEN else State.SHUT
+			states[part.index] = State.OPEN if saved.has(part.id) else State.SHUT
 	_apply_all.rpc(states)
 
 

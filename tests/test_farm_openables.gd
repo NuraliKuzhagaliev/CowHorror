@@ -4,7 +4,7 @@ extends GutTest
 
 const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
-const PIECES: int = 60
+const PIECES: int = 66
 
 var _level: Node3D
 var _furniture: Openables
@@ -37,6 +37,9 @@ func test_every_piece_of_the_map_opens_and_shuts() -> void:
 			assert_true(Openables.WAITS.has(part.id), part.id)
 			continue
 		part.prompt.interact(null)
+		if Openables.LOCKED.has(part.id):
+			assert_eq(part.state, Openables.State.SHUT, "%s is for nobody's hand" % part.id)
+			continue
 		assert_eq(part.state == Openables.State.OPEN, shut, part.id)
 	await wait_seconds(0.8)
 	for part: Openables.Part in _furniture.parts:
