@@ -5,3 +5,4 @@
 [node name="Model" type="Node3D"]
 
 [node name="Part" parent="." instance=ExtResource("1")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.235, 0)

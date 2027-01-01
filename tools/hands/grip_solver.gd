@@ -33,6 +33,12 @@ const RADII: PackedFloat32Array = [
 ]
 const TIP_LENGTHS: PackedFloat32Array = [0.028, 0.022, 0.023, 0.022, 0.020]
 const TOUCH: float = 0.0018
+## Round a can or a bottle the thumb goes across the near side, for its carrier to see that he holds it: so much worth is every metre its end is out
+## before the palm, up to so many. Without it the thumb of a wide thing stood up beside it, and the hand lay behind the can.
+const THUMB_ROUND: float = 45.0
+const ROUND_ENOUGH: float = 0.05
+## No thumb swings farther under the hand than this (degrees).
+const THUMB_DOWN: float = -38.0
 
 var rig: RigMeasure
 var side: int
@@ -46,6 +52,7 @@ var _faces: PackedVector3Array = PackedVector3Array()
 var _whole: PackedVector3Array = PackedVector3Array()
 var _box: AABB = AABB()
 var _limit: Vector3 = LIMIT
+var _goes_round: bool = false
 var _blocks: Array[Array] = []
 
 
@@ -76,6 +83,7 @@ func solve(faces: PackedVector3Array, at: Vector3, normal: Vector3, thumb: Vecto
 	# A handle lies across the roots of the fingers, a flat thing in the middle of the palm.
 	var best_shift: Vector3 = f * 0.02 if way == Way.PALM else Vector3.ZERO
 	_limit = FLAT_LIMIT if way == Way.FLAT else LIMIT
+	_goes_round = way == Way.PALM
 	for shift: Vector3 in shifts:
 		# The thing's point `at` lies at the palm's middle plus the shift.
 		var origin: Vector3 = at - turned * (palm + shift)
@@ -120,6 +128,7 @@ func pinch(faces: PackedVector3Array, at: Vector3, normal: Vector3, thumb: Vecto
 	_faces = PackedVector3Array()
 	_whole = PackedVector3Array()
 	_blocks = []
+	_goes_round = false
 	var shape: PackedFloat32Array = HandRig.shape(Vector3(50.0, 46.0, 24.0), Vector3(10.0, 20.0, 25.0))
 	var best_gap: float = INF
 	# The thumb turned over the palm until its pad faces the pads of the first two fingers, a small thing apart.
@@ -366,6 +375,10 @@ func _thumb_value(shape: PackedFloat32Array, opposite: Vector3, pinching: bool, 
 	# Easy on the joints, and the end near the fingertips it presses against.
 	var value: float = 2.5 - absf(shape[HandRig.THUMB_SWING]) * 0.35 - maxf(shape[0], 0.0) * 0.15 - (shape[1] + shape[2]) * 0.2
 	value -= points[2].lerp(points[3], 0.7).distance_to(opposite) * (30.0 if pinching else 10.0)
+	if _goes_round:
+		if shape[HandRig.THUMB_SWING] < deg_to_rad(THUMB_DOWN):
+			return -INF
+		value += clampf((points[2].lerp(points[3], 0.7) - palm).dot(n), 0.0, ROUND_ENOUGH) * THUMB_ROUND
 	if value <= floor_value:
 		return -INF
 	var apart: float = INF

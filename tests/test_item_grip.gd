@@ -123,6 +123,13 @@ func _closed(kind: String) -> float:
 	return sum / 4.0
 
 
+## The owner's picture: the can beside an open hand, the thumb standing up behind it.
+func test_the_thumb_goes_round_what_is_drunk_and_thrown() -> void:
+	for kind: String in ["soda", "water", "bottle", "dog_food", "energy_drink"]:
+		var shape: PackedFloat32Array = _grip(kind).hand_grip(RigMeasure.RIGHT).shape
+		assert_gt(shape[0], 0.0, "%s: the thumb is over the near side, not open beside it" % kind)
+
+
 func test_a_fist_comes_from_the_hands_own_side() -> void:
 	var grip: ItemGrip = _grip("bottle")
 	var right: Array[Vector3] = grip.hand_axes(RigMeasure.RIGHT)
