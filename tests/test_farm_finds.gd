@@ -120,21 +120,37 @@ func test_6_what_lies_in_the_larder_is_got_by_the_hand() -> void:
 		for part: Openables.Part in _furniture._shutting(_furniture._stowed[item]):
 			_furniture.set_open(part, true)
 	await wait_seconds(0.9)
-	var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
 	for called: String in _larder.items:
 		var item: WorldItem = _larder.items[called]
 		assert_true(item.visible, called)
-		var furniture: String = _furniture.furniture_of(String(_furniture._stowed[item].name).trim_prefix("loot_"))
-		var body: Node3D = (_level.farm as Node3D).find_child("openable_" + furniture, true, false) as Node3D
-		var is_got: bool = false
-		for off: float in [0.45, 0.7, 0.95, 1.2, 1.5]:
-			# Standing and crouched.
-			for eye: float in [0.95, 1.62]:
-				var from: Vector3 = item.global_position + body.global_basis.z * off
-				from.y = (_finds_floor(from) if _finds_floor(from) < item.global_position.y else item.global_position.y) + eye
-				var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, item.global_position, 5))
-				is_got = is_got or (hit.get("collider") == item and from.distance_to(item.global_position) < 2.2)
-		assert_true(is_got, "%s at %s" % [called, item.global_position])
+		assert_true(_is_got(item, item.global_position, _furniture._stowed[item]), "%s at %s" % [called, item.global_position])
+
+
+func test_7_every_find_is_met_by_the_eyes() -> void:
+	for find: Node3D in _finds.finds:
+		await _set_all(false)
+		for part: Openables.Part in _furniture._shutting(find):
+			_furniture.set_open(part, true)
+		await wait_seconds(0.8)
+		var shape: Node3D = _finds.finds[find].get_child(0) as Node3D
+		assert_true(_is_got(_finds.finds[find], shape.global_position, find), find.name)
+
+
+## Whether the ray of the use button hits it, from somewhere before its furniture, standing or crouched.
+func _is_got(body: Node, at: Vector3, mark: Node3D) -> bool:
+	var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
+	var out: Vector3 = mark.global_basis.z
+	for part: Openables.Part in _furniture._shutting(mark):
+		var furniture: Node3D = _furniture._bodies.get(_furniture.furniture_of(part.id)) as Node3D
+		out = furniture.global_basis.z if furniture != null else part.node.global_basis.z
+	for off: float in [0.45, 0.7, 0.95, 1.2, 1.5]:
+		for eye: float in [0.95, 1.62]:
+			for aside: float in [0.0, -0.35, 0.35]:
+				var from: Vector3 = at + out * off + out.cross(Vector3.UP) * aside
+				from.y = minf(_finds_floor(from), at.y) + eye
+				if space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + (at - from).normalized() * 2.2, 5)).get("collider") == body:
+					return true
+	return false
 
 
 func _finds_floor(at: Vector3) -> float:

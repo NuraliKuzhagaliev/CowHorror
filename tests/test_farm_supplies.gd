@@ -89,6 +89,20 @@ func test_a_walker_gets_to_each_and_can_take_it() -> void:
 		gut.p("%s: taken from %d cells" % [place, good])
 
 
+## The chests and cupboards (that a hand then gets at it: test_farm_finds).
+func test_a_walker_stands_before_everything_of_the_larder_and_every_find() -> void:
+	var places: Dictionary[String, Vector3] = {}
+	for called: String in (_level.get_node(FarmLarder.NODE_NAME) as FarmLarder).items:
+		places[called] = (_level.get_node(FarmLarder.NODE_NAME) as FarmLarder).items[called].global_position
+	for find: Node3D in (_level.get_node(FarmFinds.NODE_NAME) as FarmFinds).finds:
+		places[String(find.name)] = (find as MeshInstance3D).global_transform * (find as MeshInstance3D).get_aabb().get_center()
+	for called: String in places:
+		var near: Array = Array(_reached).filter(func(feet: Vector3) -> bool:
+			var eyes: Vector3 = feet + Vector3.UP * EYE
+			return eyes.y > places[called].y and eyes.distance_to(places[called]) < REACH)
+		assert_gt(near.size(), 0, called)
+
+
 func test_what_lies_open_is_seen_from_across_the_room() -> void:
 	for place: String in FarmSupplies.IN_SIGHT:
 		var item: WorldItem = _supplies.items[place]

@@ -2310,11 +2310,18 @@ func farm_cupboards() -> void:
 			bot.teleport(front + Vector3.UP * 0.1)
 			await bot.wait(0.4)
 		for part: Openables.Part in furniture.parts_of(called):
-			if part.state != Openables.State.OPEN:
-				bot.look_at_point(part.node.global_transform * Openables.handle_of(part).origin)
-				await bot.wait(0.25)
+			# As somebody would who missed the handle: a little beside it, then crouched, then in the middle of the piece.
+			for attempt: int in 4:
+				if part.state == Openables.State.OPEN or Openables.LOCKED.has(part.id) and attempt > 0:
+					break
+				var aim: Vector3 = Openables.handle_of(part).origin if attempt < 3 else part.node.get_aabb().get_center()
+				if attempt == 2:
+					Input.action_press(&"crouch")
+				bot.look_at_point(part.node.global_transform * aim + Vector3.UP * (0.0 if attempt != 1 else 0.06))
+				await bot.wait(0.6)
 				await bot.tap(&"interact")
-				await bot.wait(0.8)
+				await bot.wait(0.9)
+				Input.action_release(&"crouch")
 			if part.state == Openables.State.OPEN or Openables.LOCKED.has(part.id):
 				opened += 1
 			else:
@@ -2322,7 +2329,7 @@ func farm_cupboards() -> void:
 			for find: Node3D in (level.get_node(FarmFinds.NODE_NAME) as FarmFinds).finds:
 				if find.visible and find.global_position.distance_to(bot.player().global_position) < 2.2 and not find.has_meta(&"seen"):
 					bot.look_at_point((find as MeshInstance3D).global_transform * (find as MeshInstance3D).get_aabb().get_center())
-					await bot.wait(0.3)
+					await bot.wait(0.5)
 					if bot._prompt() == FarmFinds.PROMPT:
 						find.set_meta(&"seen", true)
 						seen += 1
