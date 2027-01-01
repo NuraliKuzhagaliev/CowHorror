@@ -170,6 +170,12 @@ bar, for the fourth water and soda. The host lays them in while nobody is within
 | soda | the slaughterhouse: the dark corner behind the vats, his own workplace |
 | energy drink | the hangar: the far end of the catwalk, 4 m up, a dead end past the gap |
 
+**In the chests and cupboards** (`FarmLarder`, 2027-01-01), with their own piece shut nothing of it is seen. For one player: a torch in the attic trunk, water in
+the freezer, a bar in the trunk of the far room, an energy drink under the garage bench, empty bottles in the barn's chest and the slaughterhouse locker. The second
+player brings water under the kitchen sink and a bar in the hall's lowest drawer, the third an energy drink in the hangar bench and a soda in the lower buffet, the
+fourth water under the bench of the smoking room and a bar in the chest of the ruined room. What only lies there to be looked at is `FarmFinds`, what moves by
+itself is `Poltergeist` (`docs/FARM_MENDS.md`, story bible 6.8 and 6.13).
+
 Checks: `tests/test_farm_supplies.gd` (each lies on something, a walker gets there, the use ray hits it).
 
 ## The farmer in numbers
