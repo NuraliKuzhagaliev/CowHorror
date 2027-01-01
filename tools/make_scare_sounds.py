@@ -110,6 +110,35 @@ TAKES: dict[str, tuple[float, float, str]] = {
                  "against the metal case, the last rattle of bottles, silence. Close, no music."),
     "belly_a": (6, 0.6, "Inside the stomach of a huge living animal: slow wet gurgles, thick liquid moving, a deep muffled rumble of breath around the "
                 "microphone, continuous, no music."),
+    # The ambushes (docs/SCARES.md, section 8).
+    "vet_a": (4, 0.7, "A man who hangs head down with blood in his throat screams right into your face: one instant full-force scream, gurgling, choking, "
+              f"hoarse, torn vocal cords, cut off after one second. {DRY} Horror."),
+    "vet_b": (4, 0.6, "Instant explosive scream of a drowning man, wet, bubbling, rattling deep throat, extremely loud and close, one second. "
+              f"{DRY} Terrifying."),
+    "chain_a": (4, 0.7, "A heavy iron chain on a meat rail in a slaughterhouse is jerked violently and drags a trolley away at great speed along a rusty "
+                "rail, shrieking steel wheel, links rattling over an edge, one second, then silence. Close, no music, no voice."),
+    "roof_a": (4, 0.7, "Heard from inside a shed: a heavy body is dragged fast over a corrugated iron roof, five heavy uneven thumps of bare feet on sheet "
+               "metal going away, then silence. No voice, no music."),
+    "locker_a": (5, 0.7, "The thin steel door of an old factory locker suddenly flies open and bangs against its neighbour, one hard metal slam with a "
+                 f"rattling sheet, three separate times with silence between them. {DRY}"),
+    "rattle_a": (4, 0.7, "Somebody inside a shut steel locker jerks at its door twice, two short violent rattles of sheet metal and a latch, then "
+                 f"silence. {DRY} No voice."),
+    "grin_a": (4, 0.6, "Extremely close at your ear: wet lips slowly part over clenched teeth, the teeth grind once and snap shut, then one short "
+               f"delighted voiceless inhale through the teeth. {DRY} Menacing."),
+    "bride_a": (5, 0.7, "A woman shrieks at full force behind thick glass, instantly, a muffled, hollow, very long-mouthed shriek that vibrates the pane, "
+                f"both her palms slap the glass once at the start, one and a half seconds. {DRY} Horror."),
+    "crack_a": (4, 0.7, f"An old thick mirror cracks from top to bottom: one sharp loud crack, splinters tick and settle, a few small shards fall. {DRY}"),
+    "nails_a": (4, 0.7, f"A fingernail taps three times on the glass of a mirror, slow, polite, tock, tock, tock. {DRY}"),
+    "ankle_a": (4, 0.7, "A cold bare hand slaps shut round an ankle with full force and a body falls hard on old wooden floor boards: a fleshy clap, then "
+                f"at once a heavy thud. {DRY} No voice."),
+    "scrape_a": (5, 0.7, "Long fingernails are slowly drawn over old dry floor boards, away from you, catching in every gap, two and a half seconds, then a "
+                 f"soft drag of cloth. {DRY} No voice."),
+    "run_a": (6, 0.7, "Somebody very tall sprints barefoot over dry earth straight at you: fast, heavy, perfectly even steps, louder with each one, no breath, no "
+              "voice. Open field at night, no wind, no music."),
+    "torn_a": (4, 0.6, "A mouth that has never been open tears open: wet skin rips, and at once a huge hollow voiceless scream that is only sucked-in air, "
+               f"instant, very loud, one second. {DRY} Inhuman horror."),
+    "rack_a": (4, 0.7, "Somebody heavy sits down slowly on the rack of an old bicycle that is being ridden: the steel rack creaks, the springs of the saddle "
+               f"give. {DRY} No voice."),
 }
 
 
