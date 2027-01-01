@@ -197,7 +197,15 @@ cow being tortured"); tension is silence, and then something sharp that nobody s
 Measured with `tools/audio/sound_curve.tscn` (five minutes of one place through the movie writer, every speaker at the ear four times a
 second) and drawn by `tools/audio/sound_curve.py`. "Quiet" is a half second under -45 LUFS.
 
-@TABLE@
+| Place | Middle level, before / now | Quiet, before / now | Longest quiet, before / now |
+|---|---|---|---|
+| farm, yard, standing | -27 / -39 LUFS | 0 / 22 % | 0 / 28 s |
+| farm, yard, walking | -25 / -33 LUFS | 0 / 0 % | 0 / 0 s |
+| farm, house, walking | -25 / -31 LUFS | 0 / 2 % | 0 / 3 s |
+| station, standing | -25 / -32 LUFS | 4 / 9 % | 3 / 12 s |
+| road by the river, walking | -26 / -34 LUFS | 0 / 8 % | 0 / 8 s |
+| at the tree after the tape | -25 / -31 LUFS | 0 / 0 % | 0 / 0 s |
+| hunted on the road | -10 / -13 LUFS | 0 / 0 % | 0 / 0 s |
 
 Pictures: `docs/audio_pass/quiet_farm.png`, `docs/audio_pass/quiet_road.png`.
 
@@ -219,6 +227,16 @@ wire ends (350 cracks in five minutes), the farmer's presence drone (67-92 %, he
 | Heads in the shed | moo at a noise, every 20 s | every 60 s |
 | Night bed | 0 dB | -6 dB, and -14 dB more under a roof |
 | Broken lamps, shut fridges | -4 dB | -9 dB |
+| Insects at night | bed -2 dB, single ones -9 dB | -8 dB, -13 dB |
+| Thunder of the chase in the steppe | up to +3 dB at the ear: alone it held the whole mix at the limiter | -6 dB at most near her |
+
+What still goes on by itself: the night bed and the wind (lower, ebbing, and sinking in a lull), the insects by the river and in the steppe, a
+lamp's buzz within a few metres. Who walks hears his own steps, so "quiet" stays near 0 % there. At the tree after the tape there is no lull:
+the story has the word in that phase (`QuietDirector.who_has_the_word` says what keeps one away).
+
+Two faults found on the way. `AudioMix.set_hush` compared with `is_equal_approx`, so a crumb of a scare's hush stayed for the rest of the
+evening: with the lulls and the score built on it, neither came again after the first scare. And a piece that had ended began again before the
+engine said that it was over.
 
 ### Lulls: `game/audio/quiet_director.gd`
 

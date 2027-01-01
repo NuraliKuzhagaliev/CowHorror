@@ -91,7 +91,6 @@ func _longest_picture(during: float) -> float:
 
 func _go_there() -> void:
 	if part == "menu":
-		_main.call(&"_build_main_menu")
 		await _wait(2.0)
 		return
 	for menu: Node in _main.get_node(^"UI").get_children():
@@ -107,10 +106,10 @@ func _go_there() -> void:
 			if part != "river":
 				_level().call(&"begin_at_night")
 				await _wait(6.0)
-			if part == "night":
-				ride._enter(RiversideStory.Phase.RIDE)
-			if part == "station":
+			# A phase in which they go about freely; the rides need a way the story has laid.
+			if part in ["night", "station"]:
 				ride._enter(RiversideStory.Phase.SHOPPING)
+			if part == "station":
 				_put(RiversideKit.to_world(RiversideStory.IN_THE_YARD) + Vector3.UP * 0.3)
 		"steppe", "tree", "road":
 			_main.call(&"_go_to_level", SteppeStory.LEVEL_INDEX)
