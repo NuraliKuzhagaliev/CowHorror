@@ -13,6 +13,10 @@ CAM_DAY_5,FRI,ПТ
 CAM_DAY_6,SAT,СБ
 WC_KNOCK,Knock,Постучать
 WC_OCCUPIED,Occupied! Jesus.,Занято! Господи.
+WC_STAY,Fine. Then turn around.,Ладно. Только отвернись.
+WC_SAW_ASK,What WAS that?! I didn't imagine it?!,Что это было?! Мне же не показалось?!
+WC_SAW,No. It went out the window.,Нет. Оно ушло в окно.
+WC_SAW_GO,We're leaving. Right now.,Всё. Уезжаем отсюда.
 AF_TIM_START,My dad needs the car unloaded. Go without me. Be careful.,Отец припахал. Езжайте без меня. Осторожнее там.
 AF_ALI_START,Mom said no. I'm so jealous right now.,Мама не пустила. Завидую вам.
 AF_DAN_START,grounded lol. film it all for me,"меня наказали, ржу. снимите мне всё"

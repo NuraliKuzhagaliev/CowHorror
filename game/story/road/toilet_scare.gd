@@ -2,8 +2,8 @@ class_name ToiletScare
 extends Node
 ## What the friend sees in the toilet of the petrol station (the owner, 2026-12-25): the bulb hardly glows, the small
 ## window over the bowl stands open, and limbs of the cow climb in at it, feel their way along the wall and the ceiling
-## towards him, and are out of the window again a moment after he screams. Whoever looks in past the door sees it too;
-## whoever goes in afterwards finds nothing. The host says when (RiversideStory); every peer plays the same by the
+## towards him, and are out of the window again a moment after he screams. Whoever has gone in with him sees it too; the others
+## only hear it behind the shut door, and whoever goes in afterwards finds nothing. The host says when (RiversideStory); every peer plays the same by the
 ## seconds since then, and whoever joins later is told both.
 
 enum State { AWAY, REACHING, PULLING_BACK }
