@@ -349,10 +349,12 @@ func _team() -> Array[Player]:
 	return Graybox.players(get_tree()).filter(func(player: Player) -> bool: return player.multiplayer == multiplayer)
 
 
-## The player of this peer, or null.
+## The player of this peer, or null. Also a dead one: whoever dies with his hand in theirs is let go like anybody else, or they would come
+## back on their knees.
 func _own() -> Player:
-	for player: Player in _team():
-		if player.is_multiplayer_authority():
+	for node: Node in get_tree().get_nodes_in_group(&"players"):
+		var player: Player = node as Player
+		if player != null and player.multiplayer == multiplayer and player.is_multiplayer_authority():
 			return player
 	return null
 
@@ -485,9 +487,10 @@ func _ask_hands(now: float) -> void:
 			var share: float = smoothstep(0.0, 1.0, _closed[0])
 			first.animator.hold_out([WristClasp.hand(clasp(now), true, share, smoothstep(0.5, 1.0, _closed[0])), _leans(first, share)] as Array[HandHold])
 	var behind: Player = _player_of(_shown[1])
-	if behind != null and first != null and (_closed[1] > 0.0 or second == _shown[1]):
+	if behind != null and (_closed[1] > 0.0 or second == _shown[1]):
 		behind.animator.lay_by()
-		if _closed[1] > 0.0:
+		# The one before them may be dead or gone this very moment.
+		if _closed[1] > 0.0 and first != null:
 			behind.animator.hold_out([_on_the_jacket(first, smoothstep(0.0, 1.0, _closed[1]))] as Array[HandHold])
 
 

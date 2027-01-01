@@ -104,6 +104,28 @@ func test_nobody_helps_and_he_gets_out_by_himself() -> void:
 	assert_has(_story.narrator.heard, "BH_NO_HURRY_S")
 
 
+func test_who_dies_with_his_hand_in_theirs_does_not_come_back_on_their_knees() -> void:
+	await _begin()
+	await _until(0.5)
+	_hold(_player, true)
+	await _until(1.4)
+	var stance: Stance = _player.get_node(^"%Stance") as Stance
+	var interactor: Interactor = _player.get_node(^"%Interactor") as Interactor
+	assert_eq(_hand.main, 1)
+	assert_true(stance.reaches_down)
+	_player.is_dead = true
+	await wait_physics_frames(3)
+	assert_eq(_hand.main, 0)
+	assert_false(stance.reaches_down)
+	assert_false(_player.feet_locked)
+	assert_null(interactor.called_to, "nothing is asked of the dead")
+	await _until(BridgeHand.over_at() + 0.2)
+	_player.is_dead = false
+	await wait_physics_frames(3)
+	assert_false(stance.reaches_down)
+	assert_null(interactor.called_to)
+
+
 func test_who_lets_go_leaves_him_to_his_own_hands_and_may_take_him_again() -> void:
 	await _begin()
 	await _until(0.5)
