@@ -16,7 +16,36 @@ class Glb:
         at = 20 + size
         self.data = bytearray(raw[at + 8:at + 8 + struct.unpack("<I", raw[at:at + 4])[0]])
 
+    def pack(self):
+        """Leaves out the numbers that nothing uses any more: every change of a primitive's size leaves its old ones behind."""
+        primitives = [p for mesh in self.json["meshes"] for p in mesh["primitives"]]
+        uses = [(p["attributes"], key) for p in primitives for key in p["attributes"]] + [(p, "indices") for p in primitives if "indices" in p]
+        uses += [(target, key) for p in primitives for target in p.get("targets", []) for key in target]
+        uses += [(skin, "inverseBindMatrices") for skin in self.json.get("skins", []) if "inverseBindMatrices" in skin]
+        uses += [(sampler, key) for a in self.json.get("animations", []) for sampler in a["samplers"] for key in ("input", "output")]
+        self.json["accessors"] = self._keep(self.json["accessors"], uses)
+        uses = [(a, "bufferView") for a in self.json["accessors"] if "bufferView" in a]
+        uses += [(image, "bufferView") for image in self.json.get("images", []) if "bufferView" in image]
+        self.json["bufferViews"] = self._keep(self.json["bufferViews"], uses)
+        data = bytearray()
+        for view in self.json["bufferViews"]:
+            start = view.get("byteOffset", 0)
+            data += b"\0" * (-len(data) % 4)
+            view["byteOffset"] = len(data)
+            data += self.data[start:start + view["byteLength"]]
+        self.data = data
+
+    @staticmethod
+    def _keep(things, uses):
+        """The things that are used, and every use told the new number."""
+        kept = sorted({holder[key] for holder, key in uses})
+        number = {old: new for new, old in enumerate(kept)}
+        for holder, key in uses:
+            holder[key] = number[holder[key]]
+        return [things[old] for old in kept]
+
     def save(self, path):
+        self.pack()
         text = json.dumps(self.json, separators=(",", ":"), ensure_ascii=False).encode("utf8")
         text += b" " * (-len(text) % 4)
         self.data += b"\0" * (-len(self.data) % 4)
