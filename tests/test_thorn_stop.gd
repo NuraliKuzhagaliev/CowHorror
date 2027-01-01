@@ -19,17 +19,25 @@ func _mark(name_of: String) -> Vector3:
 	return SteppeKit.marker(_level.get(&"steppe") as Node3D, name_of)
 
 
-func _player_at(at: Vector3) -> Player:
+func _player_at(at: Vector3, peer: int = 1) -> Player:
 	var player: Player = (load("res://game/player/player.tscn") as PackedScene).instantiate() as Player
-	player.name = "1"
+	player.name = str(peer)
 	add_child_autofree(player)
 	player.global_position = at
 	return player
 
 
+## Two of them, and a bike for each (TeamBikes).
+func _two_come() -> void:
+	for peer: int in [1, 2]:
+		_player_at(_mark("marker_group_wait") + Vector3(peer, 0.3, 0.0), peer).set_physics_process(false)
+	TeamBikes.of(_level).settle()
+
+
 func test_a_bike_over_the_thorns_is_flat_and_one_before_them_is_whole() -> void:
+	_two_come()
 	var bikes: Array[Vehicle] = _thorns.bikes()
-	assert_eq(bikes.size(), 4)
+	assert_eq(bikes.size(), 2)
 	bikes[0].global_position = _mark("trigger_thorns") + Vector3(4.0, 0.3, 0.0)
 	bikes[1].global_position = _mark("trigger_thorns") + Vector3(-4.0, 0.3, 0.0)
 	_thorns.watch()
@@ -38,6 +46,7 @@ func test_a_bike_over_the_thorns_is_flat_and_one_before_them_is_whole() -> void:
 
 
 func test_a_team_that_left_its_bikes_behind_finds_them_here() -> void:
+	_two_come()
 	_thorns.begin(2)
 	await wait_physics_frames(2)
 	assert_eq(_thorns.bikes_here().size(), 2, "one for each of them")
