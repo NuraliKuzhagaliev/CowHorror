@@ -36,6 +36,8 @@ window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/stretch/scale_mode="integer"
+mouse_cursor/custom_image="res://assets/menu/cursor.png"
+mouse_cursor/custom_image_hotspot=Vector2(1, 1)
 
 [editor_plugins]
 

@@ -49,21 +49,26 @@ func _ready() -> void:
 	backdrop.color = Color.BLACK
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(backdrop)
+	GrimTheme.wear(self)
+	add_child(GrimTheme.stain())
 	var centre: CenterContainer = CenterContainer.new()
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(centre)
 	var column: VBoxContainer = VBoxContainer.new()
 	column.custom_minimum_size = Vector2(900.0, 0.0)
+	column.add_theme_constant_override(&"separation", 32)
 	centre.add_child(column)
 	_label = Label.new()
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label.custom_minimum_size = Vector2(900.0, 0.0)
-	_label.add_theme_font_size_override(&"font_size", 26)
+	_label.add_theme_font_size_override(&"font_size", 24)
 	column.add_child(_label)
 	_button = Button.new()
 	_button.text = "END_TO_MENU"
 	_button.visible = false
+	_button.custom_minimum_size = Vector2(380.0, 44.0)
+	_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_button.pressed.connect(_close)
 	column.add_child(_button)
 	_cards = Chapters.ENDING_CARDS.get(ending, []) as Array

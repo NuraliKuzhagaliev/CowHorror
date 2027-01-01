@@ -1,10 +1,13 @@
 class_name ChapterCard
 extends Control
-## A black card with the chapter title and subtitle that fades in and out ("Chapter 4: The Barn").
+## A black card, blood running down over its edge, with the chapter title and subtitle that fades in and out ("Chapter 4: The Barn").
 ## It never blocks input for long: it ignores the mouse and goes away by itself.
 
 ## In this group for as long as it covers the picture.
 const GROUP: StringName = &"chapter_cards"
+## Whole steps of the camcorder's letters (8 each).
+const TITLE_SIZE: int = 48
+const SUBTITLE_SIZE: int = 24
 
 var _title: Label
 var _subtitle: Label
@@ -26,6 +29,8 @@ func _ready() -> void:
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
+	GrimTheme.wear(self)
+	add_child(GrimTheme.stain())
 	var centre: CenterContainer = CenterContainer.new()
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -33,8 +38,8 @@ func _ready() -> void:
 	var column: VBoxContainer = VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	centre.add_child(column)
-	_title = _make_label(column, 44, Color(0.85, 0.2, 0.15))
-	_subtitle = _make_label(column, 22, Color(0.75, 0.75, 0.75))
+	_title = _make_label(column, TITLE_SIZE, GrimTheme.TITLE)
+	_subtitle = _make_label(column, SUBTITLE_SIZE, GrimTheme.INK)
 	modulate.a = 0.0
 
 
