@@ -162,7 +162,7 @@ func _request_slam() -> void:
 ## Host: whether this player may slam this door now (MA-38): alive, really sprinting (the host copy
 ## of the player carries the replicated flag), on foot and within reach of the door. Pure of RPC.
 func may_slam(player: Player) -> bool:
-	if player.is_dead or not player.is_sprinting or player.vehicle != null or player.hiding.is_in_spot():
+	if player.is_dead or not player.is_sprinting or player.is_riding() or player.hiding.is_in_spot():
 		return false
 	return player.global_position.distance_to(_slam_zone.global_position) <= MAX_SLAM_DISTANCE
 

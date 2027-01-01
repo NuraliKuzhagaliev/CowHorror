@@ -23,7 +23,8 @@ func _rider(peer: int, at: Vector3, speed: float = 5.0) -> Player:
 	_road.add_child(made)
 	made.set_physics_process(false)
 	made.global_position = at
-	made.vehicle = bike
+	# As it is for everybody but the rider's own machine: only the seats of the bike tell who rides (`Player.ride`).
+	assert_null(made.vehicle)
 	return made
 
 
@@ -48,7 +49,7 @@ func test_nobody_who_stands_or_walks() -> void:
 	var slow: Player = _rider(1, Vector3.ZERO, 1.0)
 	assert_null(_ask(GuessWho.new(), [slow], 4.0))
 	assert_null(_ask(RidesBeside.new(), [slow], 4.0))
-	slow.vehicle = null
+	slow.ride().occupants[0] = 0
 	assert_null(_ask(GuessWho.new(), [slow], 4.0))
 
 

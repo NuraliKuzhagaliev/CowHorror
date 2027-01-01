@@ -18,9 +18,14 @@ const ENDS_AFTER: float = 1.8
 ## The rider's eyes as the clip has them (struck_clips.EYES_UP, EYES_ON), in the figure's own space.
 const EYES: Vector3 = Vector3(0.0, 0.72, -0.56)
 const SKIN_LIGHT: float = 0.22
+## They let no light through: as they close (seconds of the clip) everything behind them goes dark, so dark.
+const SHUTS: Vector2 = Vector2(1.2, 2.4)
+const SHUT: float = 0.97
+const DARK_BEHIND: float = 0.5
 
 var he: Struck
 var _lamp: OmniLight3D
+var _dark: MeshInstance3D
 var _pressed: bool = false
 var _is_gone: bool = false
 var _rode: Dictionary[int, float] = {}
@@ -53,12 +58,15 @@ func furnish(level: Node3D) -> void:
 	_lamp.position = EYES + Vector3(0.0, 0.16, 0.06)
 	_lamp.light_energy = SKIN_LIGHT
 	he.add_child(_lamp)
+	_dark = ScareKit.black_sheet()
+	_dark.position = EYES + Vector3.FORWARD * DARK_BEHIND
+	he.add_child(_dark)
 
 
 func whom(team: Array[Player], delta: float) -> Player:
 	for player: Player in team:
 		var peer: int = player.get_multiplayer_authority()
-		var bike: Vehicle = player.vehicle
+		var bike: Vehicle = player.ride()
 		var rides: bool = bike != null and bike.driver() == peer and absf(bike.speed) >= FASTER_THAN and _is_last(player, team)
 		_rode[peer] = _rode.get(peer, 0.0) + delta if rides else 0.0
 		if _rode[peer] >= RIDES_FOR:
@@ -67,7 +75,7 @@ func whom(team: Array[Player], delta: float) -> Player:
 
 
 static func _is_last(player: Player, team: Array[Player]) -> bool:
-	var ahead: Vector3 = -player.vehicle.global_basis.z
+	var ahead: Vector3 = -player.ride().global_basis.z
 	return team.all(func(other: Player) -> bool:
 		var to: Vector3 = other.global_position - player.global_position
 		return other == player or to.length() > LAST_BY or to.dot(ahead) > 0.0)
@@ -86,6 +94,7 @@ func begin(run: ScareRun) -> void:
 		return
 	StruckSounds.hit(run.kit, "rack_creak", victim.global_position + Vector3.UP * 0.8, 0.0, 16.0)
 	he.appear(Transform3D.IDENTITY, &"nobody_covers", 0.0, 0.0)
+	_dark.visible = false
 	_sit(run, victim)
 
 
@@ -96,14 +105,14 @@ func _sit(run: ScareRun, victim: Player) -> void:
 	if run.is_mine():
 		eyes = run.kit.eye().global_transform if run.kit.eye() != null else eyes
 		frame = eyes.basis.orthonormalized()
-	elif victim.vehicle != null:
-		frame = Basis.looking_at((-victim.vehicle.global_basis.z * Vector3(1.0, 0.0, 1.0)).normalized())
+	elif victim.is_riding():
+		frame = Basis.looking_at((-victim.ride().global_basis.z * Vector3(1.0, 0.0, 1.0)).normalized())
 	he.global_transform = Transform3D(frame, eyes.origin - frame * EYES)
 
 
 func tick(run: ScareRun, _delta: float) -> bool:
 	var victim: Player = run.victim()
-	if victim == null or victim.vehicle == null and not _is_gone:
+	if victim == null or not victim.is_riding() and not _is_gone:
 		return true
 	var since: float = run.clock - HANDS_AT
 	if since >= GONE_AT:
@@ -116,6 +125,8 @@ func tick(run: ScareRun, _delta: float) -> bool:
 		return since >= GONE_AT + ENDS_AFTER
 	if since >= 0.0:
 		he.play(&"nobody_covers", since, 0.0)
+		_dark.visible = run.is_mine()
+		((_dark.mesh as QuadMesh).material as StandardMaterial3D).albedo_color.a = SHUT * smoothstep(SHUTS.x, SHUTS.y, since)
 	if since >= PRESS_AT and not _pressed:
 		_pressed = true
 		strike(run, "gasp", he.face_point())

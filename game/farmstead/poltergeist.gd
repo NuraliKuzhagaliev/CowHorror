@@ -199,7 +199,7 @@ func _is_somebody_alone() -> bool:
 ## Whoever it may be meant for: on their feet and out in the open.
 func _targets() -> Array[Player]:
 	return _director.team().filter(func(player: Player) -> bool:
-		return not player.is_dead and not player.is_asleep and player.carrier == null and not player.hiding.is_in_spot() and player.vehicle == null)
+		return not player.is_dead and not player.is_asleep and player.carrier == null and not player.hiding.is_in_spot() and not player.is_riding())
 
 
 func _run_steps(delta: float) -> void:

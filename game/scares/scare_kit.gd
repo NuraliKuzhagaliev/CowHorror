@@ -86,7 +86,7 @@ func _ready() -> void:
 	_fill.omni_range = 1.1
 	_fill.light_volumetric_fog_energy = 0.0
 	add_child(_fill)
-	_black = _black_sheet()
+	_black = black_sheet()
 	add_child(_black)
 	_heart = AudioStreamPlayer.new()
 	_heart.name = EARS
@@ -297,7 +297,7 @@ func light_face(at: Vector3, from: Vector3, energy: float = 1.0, colour: Color =
 	_black.visible = own_eye != null and own_eye.global_position.distance_to(from) < 0.3
 
 
-static func _black_sheet() -> MeshInstance3D:
+static func black_sheet() -> MeshInstance3D:
 	var look: StandardMaterial3D = StandardMaterial3D.new()
 	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -329,8 +329,8 @@ func lamps_out(seconds: float, at: Vector3, reach: float = 14.0) -> void:
 		if player.global_position.distance_to(at) > reach:
 			continue
 		var held: Array[Node] = player.find_children("*", "Light3D", true, false)
-		if player.vehicle != null:
-			held.append_array(player.vehicle.find_children("*", "Light3D", true, false))
+		if player.is_riding():
+			held.append_array(player.ride().find_children("*", "Light3D", true, false))
 		for node: Node in held:
 			var lamp: Light3D = node as Light3D
 			if not _out.has(lamp):

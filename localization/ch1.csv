@@ -101,7 +101,7 @@ S9_THE_LIGHT,The light! Someone blinked at us. They'll help!,Огонёк! На�
 PROMPT_HELP_UP,Help him up,Помочь подняться
 MUG_CARD_RULE,"The mug is a game of tag. Arman has it: he rides up and hangs it on you. Hold [{key}] to get away. Whoever hangs it most often wins. Don't feel like it? Just ride on.","С Кружкой играют в салки. Сейчас она у Армана: он догонит и повесит её на вас. Удрать: держите [{key}]. Кто повесит её больше раз, тот выиграл. Не хочется играть, просто езжайте."
 MUG_CARD_MINE,"The mug is on your handlebar: you are it. Ride right up to Arman or a friend and press [{key}] to hang it on them.","Кружка у вас на руле: водите вы. Подъезжайте вплотную к Арману или к другу и нажмите [{key}], чтобы повесить её."
-MUG_CARD_THEIRS,"The mug is with another player now. Is it: {who}. Keep away, or it will be yours.","Кружка теперь у другого игрока. Водит {who}. Держитесь подальше, а то она станет вашей."
+MUG_CARD_THEIRS,"The mug is with another player now. {who} is it. Keep away, or it will be yours.","Кружка теперь у другого игрока. Водит {who}. Держитесь подальше, а то она станет вашей."
 MUG_CARD_WON,"The tag is over, and you won! Hung by you: {gave}. Hung on you: {got}.","Салки окончены, вы выиграли! Повесили вы: {gave}. Повесили вам: {got}."
 MUG_CARD_LOST,"The tag is over. Winner: {who}. Hung by you: {gave}. Hung on you: {got}.","Салки окончены. Победа: {who}. Повесили вы: {gave}. Повесили вам: {got}."
 MUG_CARD_DRAW,"The tag is over: a draw. Hung by you: {gave}. Hung on you: {got}.","Салки окончены: ничья. Повесили вы: {gave}. Повесили вам: {got}."

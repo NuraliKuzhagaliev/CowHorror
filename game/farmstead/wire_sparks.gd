@@ -87,7 +87,7 @@ func _physics_process(delta: float) -> void:
 	_check_in = CHECK_EVERY
 	for player: Player in Graybox.players(get_tree()):
 		var peer: int = player.get_multiplayer_authority()
-		if player.is_dead or player.vehicle != null or _clock < _again.get(peer, 0.0):
+		if player.is_dead or player.is_riding() or _clock < _again.get(peer, 0.0):
 			continue
 		var touched: int = end_at(player.global_position)
 		if touched >= 0:

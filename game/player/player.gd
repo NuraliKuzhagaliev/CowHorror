@@ -980,7 +980,12 @@ func _step_onto(direction: Vector3) -> bool:
 
 ## True in a vehicle seat; works for remote players too (their seat is found from the vehicles).
 func is_riding() -> bool:
-	return vehicle != null or Vehicle.of_peer(get_multiplayer_authority(), get_tree()) != null
+	return ride() != null
+
+
+## What this player sits in, or null, whoever asks: `vehicle` is known only to its owner.
+func ride() -> Vehicle:
+	return vehicle if is_instance_valid(vehicle) else Vehicle.of_peer(get_multiplayer_authority(), get_tree())
 
 
 ## The owner's word on whether this body is solid to the other players now (see BODY_LAYER); PlayerSync sends it, so

@@ -27,6 +27,7 @@ const ENDS_AFTER: float = 2.2
 const SADDLE: Vector3 = Vector3(0.0, 0.9, 0.2)
 const GLIMMER: float = 0.55
 const TICKS_DB: float = -5.0
+const LIT: Color = Color(1.0, 0.92, 0.8)
 const COLOUR: HeroBike.Colour = HeroBike.Colour.GREEN
 
 var he: Struck
@@ -84,7 +85,7 @@ func furnish(level: Node3D) -> void:
 func whom(team: Array[Player], delta: float) -> Player:
 	for player: Player in team:
 		var peer: int = player.get_multiplayer_authority()
-		var ride: Vehicle = player.vehicle
+		var ride: Vehicle = player.ride()
 		var rides: bool = ride != null and ride.driver() == peer and ride.speed >= FASTER_THAN and free_side(player, team) != 0.0
 		_rode[peer] = _rode.get(peer, 0.0) + delta if rides else 0.0
 		if _rode[peer] >= RIDES_FOR:
@@ -94,7 +95,7 @@ func whom(team: Array[Player], delta: float) -> Player:
 
 ## The side with nobody on it: 1 their right, -1 their left, 0 none.
 static func free_side(player: Player, team: Array[Player]) -> float:
-	var frame: Basis = player.vehicle.global_basis
+	var frame: Basis = player.ride().global_basis
 	for side: float in [-1.0, 1.0]:
 		if team.all(func(other: Player) -> bool:
 			var to: Vector3 = other.global_position - player.global_position
@@ -109,7 +110,7 @@ func forget() -> void:
 
 func pick_place(run: ScareRun) -> Transform3D:
 	var victim: Player = run.victim()
-	return Transform3D(Basis.IDENTITY, Vector3(free_side(victim, run.team()) if victim != null and victim.vehicle != null else -1.0, 0.0, 0.0))
+	return Transform3D(Basis.IDENTITY, Vector3(free_side(victim, run.team()) if victim != null and victim.is_riding() else -1.0, 0.0, 0.0))
 
 
 func begin(run: ScareRun) -> void:
@@ -123,14 +124,14 @@ func begin(run: ScareRun) -> void:
 	he.appear(Transform3D.IDENTITY, &"nobody_rides")
 	_glimmer.position = Vector3(-_side * 1.4, 1.9, -1.2)
 	var victim: Player = run.victim()
-	if victim != null and victim.vehicle != null:
+	if victim != null and victim.is_riding():
 		_at = Vector2(ASIDE, COMES_FROM)
 		follow(run)
 
 
 func tick(run: ScareRun, _delta: float) -> bool:
 	var victim: Player = run.victim()
-	if victim == null or victim.vehicle == null:
+	if victim == null or not victim.is_riding():
 		return true
 	if is_inf(_looks_at):
 		var come: float = smoothstep(0.0, 1.0, run.clock / COMES_IN)
@@ -153,7 +154,8 @@ func _look_back(run: ScareRun, victim: Player, since: float) -> bool:
 			strike(run, "nobody_scream", he.face_point())
 		if _has_hit:
 			he.face.put(ScareFace.MOUTH, 1.0)
-			run.kit.light_face(he.face_point(), victim.view_transform().origin, 0.7)
+			# Out in the open there is no wall behind him for the black card: its edges would be seen against the sky.
+			run.kit.light_face(he.face_point(), victim.view_transform().origin, 0.7, LIT, true)
 		return false
 	var back: float = (since - TURNS_IN - HOLDS) / FALLS_BACK
 	if not _falls_back:
@@ -172,9 +174,9 @@ func _look_back(run: ScareRun, victim: Player, since: float) -> bool:
 ## Beside them on the ground, where `_at` says.
 func follow(run: ScareRun) -> void:
 	var victim: Player = run.victim()
-	if victim == null or victim.vehicle == null or not he.visible:
+	if victim == null or not victim.is_riding() or not he.visible:
 		return
-	var ride: Transform3D = victim.vehicle.get_global_transform_interpolated()
+	var ride: Transform3D = victim.ride().get_global_transform_interpolated()
 	var way: Vector3 = (-ride.basis.z * Vector3(1.0, 0.0, 1.0)).normalized()
 	var right: Vector3 = way.cross(Vector3.UP)
 	var at: Vector3 = ride.origin + way * _at.y + right * _at.x * _side

@@ -340,7 +340,7 @@ func _look_at_the_dark(team: Array[Player]) -> void:
 
 
 func _is_lit(player: Player) -> bool:
-	if player.vehicle != null:
+	if player.is_riding():
 		return true
 	var torch: Flashlight = player.get_node_or_null(^"%Flashlight") as Flashlight
 	if torch != null and torch.is_on:
