@@ -38,7 +38,7 @@ sfx.TAKES.update({
 # File without its number -> (its cuts: take, from, to in seconds, as read off the envelopes; peak in dB, fade out in seconds).
 CUTS = {
     "creak": ([("creak_a", 0.55, 3.7), ("creak_a", 6.5, 8.95), ("creak_b", 0.08, 3.55)], -6.0, 0.35),
-    "slam": ([("slam_a", 3.76, 4.9), ("slam_b", 0.0, 1.3)], -1.5, 0.35),
+    "slam": ([("slam_a", 3.9, 4.9), ("slam_b", 0.0, 1.3)], -1.5, 0.35),
     "bang": ([("bang_a", 0.76, 1.28), ("bang_a", 1.98, 2.9), ("bang_a", 3.66, 4.42), ("bang_a", 4.48, 5.5)], -1.5, 0.2),
     "lock": ([("lock_a", 0.28, 2.6)], -4.0, 0.15),
 }
