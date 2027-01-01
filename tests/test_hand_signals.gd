@@ -82,6 +82,9 @@ func test_the_hand_goes_up_beside_the_head_on_either_side() -> void:
 		assert_gt(pose.arm_target[side].y, rig.shoulder_rest[side].y + 0.2)
 		assert_lt((pose.arm_target[side] - rig.shoulder_rest[side]).length(), rig.arm_length(side), "within the arm's reach")
 		assert_gt(pose.arm_target[side].x * (1.0 if side == RigMeasure.RIGHT else -1.0), 0.0)
+		for tenth: int in range(3, 12):
+			PosePlanner.wave(rig, tenth * 0.1, pose, side)
+			assert_gt(pose.arm_target[side].x * (1.0 if side == RigMeasure.RIGHT else -1.0), 0.16, "never before the face")
 	assert_eq(InteractionDriver.gesture_seconds(InteractionDriver.Gesture.WAVE), HandSignals.SECONDS)
 
 

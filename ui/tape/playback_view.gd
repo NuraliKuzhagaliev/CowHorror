@@ -6,6 +6,11 @@ extends CanvasLayer
 
 const LAYER_INDEX: int = 8
 const WIPE_SECONDS: float = 0.18
+## The colours run a little to both sides (pixels, and how much of it): a tape, and still nobody is seen twice.
+const BLEEDS: float = 2.0
+const BLEED: float = 0.1
+const LINES: Color = Color(0.0, 0.0, 0.0, 0.1)
+const EDGE: Color = Color(0.0, 0.0, 0.0, 0.14)
 
 var uids: Array[String] = []
 var clock: float = 0.0
@@ -77,9 +82,9 @@ func _draw_still(picture: Rect2, frame: Dictionary, clip_index: int, size: int) 
 		TapeDraw.static_noise(_view, picture, _rng, maxf(picture.size.x / 100.0, 4.0), 0.55)
 		TapeDraw.text(_view, picture.get_center(), tr("TAPE_UI_NO_SIGNAL"), size * 2, TapeDraw.INK, HORIZONTAL_ALIGNMENT_CENTER, picture.size.x)
 	else:
-		_view.draw_texture_rect(texture, picture, false, Color(0.82, 0.88, 0.84))
-		_view.draw_texture_rect(texture, Rect2(picture.position + Vector2(5, 0), picture.size), false, Color(1.0, 0.2, 0.2, 0.18))
-		_view.draw_texture_rect(texture, Rect2(picture.position - Vector2(5, 0), picture.size), false, Color(0.2, 0.9, 1.0, 0.18))
+		_view.draw_texture_rect(texture, picture, false, Color(0.94, 0.97, 0.95))
+		_view.draw_texture_rect(texture, Rect2(picture.position + Vector2(BLEEDS, 0), picture.size), false, Color(1.0, 0.2, 0.2, BLEED))
+		_view.draw_texture_rect(texture, Rect2(picture.position - Vector2(BLEEDS, 0), picture.size), false, Color(0.2, 0.9, 1.0, BLEED))
 	if float(frame["into"]) < WIPE_SECONDS:
 		var strength: float = 1.0 - float(frame["into"]) / WIPE_SECONDS
 		TapeDraw.static_noise(_view, picture, _rng, maxf(picture.size.x / 90.0, 4.0), 0.9 * strength)
@@ -95,9 +100,9 @@ func _draw_still(picture: Rect2, frame: Dictionary, clip_index: int, size: int) 
 ## Scanlines, a rolling tracking band and a dark vignette over the picture.
 func _draw_vhs(picture: Rect2) -> void:
 	for row: int in range(0, int(picture.size.y), 3):
-		_view.draw_line(picture.position + Vector2(0, row), picture.position + Vector2(picture.size.x, row), Color(0, 0, 0, 0.25), 1.0)
+		_view.draw_line(picture.position + Vector2(0, row), picture.position + Vector2(picture.size.x, row), LINES, 1.0)
 	var band_y: float = fmod(clock * picture.size.y * 0.35, picture.size.y)
-	_view.draw_rect(Rect2(picture.position + Vector2(0, band_y), Vector2(picture.size.x, picture.size.y * 0.04)), Color(1, 1, 1, 0.07), true)
+	_view.draw_rect(Rect2(picture.position + Vector2(0, band_y), Vector2(picture.size.x, picture.size.y * 0.04)), Color(1, 1, 1, 0.05), true)
 	var edge: float = picture.size.y * 0.12
-	_view.draw_rect(Rect2(picture.position, Vector2(picture.size.x, edge)), Color(0, 0, 0, 0.3), true)
-	_view.draw_rect(Rect2(picture.position + Vector2(0, picture.size.y - edge), Vector2(picture.size.x, edge)), Color(0, 0, 0, 0.3), true)
+	_view.draw_rect(Rect2(picture.position, Vector2(picture.size.x, edge)), EDGE, true)
+	_view.draw_rect(Rect2(picture.position + Vector2(0, picture.size.y - edge), Vector2(picture.size.x, edge)), EDGE, true)

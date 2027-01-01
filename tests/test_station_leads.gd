@@ -230,6 +230,36 @@ func test_the_picture_changes_when_the_last_one_is_over_the_line() -> void:
 	assert_true(_level.is_night)
 
 
+## Standing on the pedals one is far ahead of the others and of what is being said: the night comes all the same, long before
+## the end of the path, and he is asked before he answers.
+func test_nobody_outruns_the_night() -> void:
+	_story.set_physics_process(false)
+	_player.set_physics_process(false)
+	var late: Player = PLAYER.instantiate() as Player
+	late.name = "2"
+	add_child_autofree(late)
+	# Nobody is really connected as peer 2.
+	late.set_multiplayer_authority(1)
+	late.set_physics_process(false)
+	late.global_position = Vector3(-24.0, 0.3, _level.CUT_Z + 30.0)
+	_story.phase = RiversideStory.Phase.RIDE
+	_story._line = 1
+	_level._quiet = 0.0
+	_story.talk.play(ChapterOneTalks.RIDE_2, _player.global_position)
+	var bike: Vehicle = _level.get_node(^"Bike0") as Vehicle
+	bike.set_physics_process(false)
+	bike.occupants[0] = 1
+	_player.global_position = Vector3(-14.0, 0.3, _level.LAST_Z + 2.0)
+	await wait_physics_frames(5)
+	assert_false(_level._is_cutting, "not yet")
+	_player.global_position.z = _level.LAST_Z - 0.5
+	await wait_physics_frames(3)
+	assert_true(_level._is_cutting, "here at the latest")
+	assert_true(_story.narrator.heard.has("S2_FAR_ASK"), "somebody asks")
+	assert_lt(_story.talk.until_the_next() + 3.5, (_level.LAST_Z - 10.0) / BikeDash.SPEED, "asked and answered before the path is over")
+	assert_eq(_level.find_children("EndFence*", "", true, false).size() + _level.find_children("EndRail*", "", true, false).size(), 0)
+
+
 func test_an_idle_one_does_not_hold_the_change_up_for_ever() -> void:
 	_story.set_physics_process(false)
 	_player.set_physics_process(false)

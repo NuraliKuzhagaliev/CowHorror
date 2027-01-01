@@ -24,6 +24,8 @@ const REJECT_GRACE_SECONDS: float = 0.3
 ## A silent connection counts as lost after this long, instead of ENet's default 30 s.
 const TIMEOUT_MIN_MSEC: int = 5000
 const TIMEOUT_MAX_MSEC: int = 10000
+## The host hears no more wishes of one player in the lobby (another hero, ready or not) than this within a second.
+const MOST_WISHES: int = 5
 
 var registry: PlayerRegistry = PlayerRegistry.new()
 var is_started: bool = false
@@ -34,6 +36,8 @@ var steam: SteamService = SteamService.new()
 var _left: Dictionary[int, String] = {}
 ## Host: who the peers are: their Steam account, or over a direct connection the ticket they were given (see `_who_is`).
 var _identities: Dictionary[int, String] = {}
+## Host: when the last wishes of each peer were heard (msec), the oldest first.
+var _wishes: Dictionary[int, PackedInt64Array] = {}
 ## Host: who was removed from this session.
 var _removed: Dictionary[String, bool] = {}
 ## The tickets hosts gave us, by address: shown when we come back.
@@ -186,15 +190,35 @@ func start_game() -> bool:
 
 @rpc("any_peer", "call_local", "reliable")
 func _request_character(character: int) -> void:
-	if multiplayer.is_server() and not is_started and registry.choose(_sender(), character):
+	var peer_id: int = _sender()
+	if _is_news(peer_id, "character", character) and _may_wish(peer_id) and registry.choose(peer_id, character):
 		_publish()
 
 
 @rpc("any_peer", "call_local", "reliable")
 func _request_ready(is_ready: bool) -> void:
-	if multiplayer.is_server() and not is_started:
-		registry.set_ready(_sender(), is_ready)
+	var peer_id: int = _sender()
+	if _is_news(peer_id, "ready", is_ready) and _may_wish(peer_id):
+		registry.set_ready(peer_id, is_ready)
 		_publish()
+
+
+## Host: in the lobby, from somebody who is in it, and something would be different afterwards.
+func _is_news(peer_id: int, what: String, wanted: Variant) -> bool:
+	return multiplayer.is_server() and not is_started and registry.entries.has(peer_id) and registry.entries[peer_id][what] != wanted
+
+
+## Host: each wish is told to everybody, so nobody gets to flood the lobby with them.
+func _may_wish(peer_id: int) -> bool:
+	var now: int = GameClock.msec()
+	var heard: PackedInt64Array = _wishes.get(peer_id, PackedInt64Array())
+	while not heard.is_empty() and now - heard[0] >= 1000:
+		heard.remove_at(0)
+	var may: bool = heard.size() < MOST_WISHES
+	if may:
+		heard.append(now)
+	_wishes[peer_id] = heard
+	return may
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -259,10 +283,20 @@ func _publish() -> void:
 	registry_changed.emit()
 
 
+## Host: the lobby shows everybody whose hero that is.
+func _name_account(peer_id: int) -> void:
+	if not multiplayer.multiplayer_peer is SteamMultiplayerPeer:
+		return
+	var account: String = Steam.getPersonaName() if peer_id == 1 else Steam.getFriendPersonaName(steam_id_of(peer_id))
+	if account != "":
+		registry.entries[peer_id]["account"] = account
+
+
 func _start_hosting(peer: MultiplayerPeer) -> void:
 	_reset()
 	multiplayer.multiplayer_peer = peer
 	registry.add(1)
+	_name_account(1)
 	registry_changed.emit()
 
 
@@ -275,6 +309,7 @@ func _reset() -> void:
 	_address = ""
 	_left.clear()
 	_identities.clear()
+	_wishes.clear()
 	_removed.clear()
 
 
@@ -350,6 +385,7 @@ func _on_peer_connected(peer_id: int) -> void:
 		return
 	_left.erase(int(registry.entries[peer_id]["character"]))
 	_remember(peer_id, who)
+	_name_account(peer_id)
 	_publish()
 	if is_started:
 		joined_late.emit(peer_id)
@@ -365,6 +401,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	if is_started:
 		_left[character] = _identities.get(peer_id, "")
 	_identities.erase(peer_id)
+	_wishes.erase(peer_id)
 	# Later in the frame: others may have left at the same moment and not be gone yet.
 	_announce_left.call_deferred(character)
 

@@ -31,6 +31,8 @@ var sent: Array[PhoneMessage] = []
 ## The calls made, newest first: number, time and how many seconds were talked.
 var calls: Array[PhoneMessage] = []
 var snake_best: int = 0
+## Behind the tree: what a friend at home wrote, and what cannot be answered any more (PhoneUnsent); null: nothing.
+var unanswered: PhoneMessage
 ## They were told which keys drive it.
 var is_explained: bool = false
 ## They were told that there is no network here (the bars on the screen say it from then on).

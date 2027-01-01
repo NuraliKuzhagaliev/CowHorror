@@ -19,7 +19,7 @@ func before_each() -> void:
 func _png(colour: Color) -> PackedByteArray:
 	var image: Image = Image.create(ArmanFootage.SIZE.x, ArmanFootage.SIZE.y, false, Image.FORMAT_RGB8)
 	image.fill(colour)
-	return TapeStills.encode(image, ArmanFootage.SIZE)
+	return TapeFrame.encode(image)
 
 
 # ---- the scene ------------------------------------------------------------------------------------------------------
@@ -31,7 +31,7 @@ func test_the_counts_from_the_network_are_clamped() -> void:
 
 
 func test_each_part_lasts_as_long_as_it_was_filmed() -> void:
-	var counts: Array[int] = [10, 16, 40]
+	var counts: Array[int] = [20, 32, 40]
 	var plan: Dictionary = RoadScenes.layout(counts)
 	var start: Array[float] = plan["start"]
 	var length: Array[float] = plan["length"]
@@ -42,7 +42,7 @@ func test_each_part_lasts_as_long_as_it_was_filmed() -> void:
 	assert_almost_eq(start[2], start[1] + length[1], 0.001, "the fall follows the tree at once")
 	assert_eq(int(RoadScenes.frame_at(0.1, counts)["part"]), -1, "static first")
 	var ride: Dictionary = RoadScenes.frame_at(start[0] + 1.6, counts)
-	assert_eq([int(ride["part"]), int(ride["frame"])], [0, 3])
+	assert_eq([int(ride["part"]), int(ride["frame"])], [0, 6])
 	assert_eq(int(RoadScenes.frame_at(start[0] + length[0] + 0.1, counts)["part"]), -1, "the gap")
 	var taken: Dictionary = RoadScenes.frame_at(start[2] + 9.99, counts)
 	assert_eq([int(taken["part"]), int(taken["frame"])], [2, 39])
@@ -58,6 +58,44 @@ func test_with_nothing_filmed_it_still_plays_the_tree_and_the_fall() -> void:
 	assert_eq(length[0], 0.0, "no ride part")
 	assert_gt(length[1], 3.0)
 	assert_gt(length[2], 5.0)
+
+
+func test_their_own_chase_comes_first_and_without_it_nothing_changes() -> void:
+	assert_eq(RoadScenes.clean_chase("junk"), 0)
+	assert_eq(RoadScenes.clean_chase(RoadScenes.CHASE_AT_LEAST - 1), 0, "too short to be seen")
+	assert_eq(RoadScenes.clean_chase(500), RoadScenes.CHASE_AT_MOST)
+	assert_eq(RoadScenes.lead(0), 0.0)
+	assert_eq(RoadScenes.chase_frame_at(1.0, 0), -1)
+	var counts: Array[int] = [10, 16, 40]
+	var without: CutsceneScript = RoadScenes.tape({"counts": counts})
+	assert_eq(without.signature(), RoadScenes.tape({"counts": counts, "chase": 3}).signature(), "the same tape as ever")
+	var with_it: CutsceneScript = RoadScenes.tape({"counts": counts, "chase": 10})
+	assert_eq(RoadScenes.last_chase, 10)
+	assert_almost_eq(with_it.duration() - without.duration(), RoadScenes.lead(10), 0.01)
+	assert_almost_eq(RoadScenes.lead(10), 4.4, 0.01, "four seconds, and a little static")
+	assert_eq(RoadScenes.chase_frame_at(RoadScenes.CHASE_STATIC + 0.1, 10), 0)
+	assert_eq(RoadScenes.chase_frame_at(RoadScenes.lead(10) - 0.1, 10), 9)
+	assert_eq(RoadScenes.chase_frame_at(RoadScenes.lead(10), 10), -1)
+
+
+func test_the_newest_frames_of_the_chase_are_shown() -> void:
+	ArmanReel.clear()
+	var frames: Array = []
+	for index: int in 13:
+		frames.append(_png(Color(index / 13.0, 0.2, 0.2)))
+	ArmanReel.keep(ArmanReel.CHASING_THE_MUG, frames)
+	RoadScenes.tape({"counts": [4, 4, 8], "chase": ArmanReel.count(ArmanReel.CHASING_THE_MUG)})
+	var view: ArmanTapeView = ArmanTapeView.new()
+	add_child_autofree(view)
+	view.set_process(false)
+	view.begin(null, RoadScenes.last_counts.duplicate(), RoadScenes.last_chase)
+	assert_eq(view._chase.size(), 10)
+	assert_not_null(view._chase[0])
+	view.clock = 1.0
+	assert_eq(int(view._at()["part"]), ArmanTapeView.CHASE)
+	view.clock = RoadScenes.lead(10) + RoadScenes.INTRO_SECONDS + 0.1
+	assert_eq(int(view._at()["part"]), ArmanFootage.Part.RIDE)
+	ArmanReel.clear()
 
 
 # ---- the footage ----------------------------------------------------------------------------------------------------

@@ -192,6 +192,47 @@ func test_2_the_glass_door_opens_by_itself_and_shuts() -> void:
 	assert_true(await _until(func() -> bool: return not door.is_open, 1.5), "shut behind them")
 
 
+## The till shows numbers, not whose thing it is: "minus" gives back one of one's own, and a friend's only when there is no other.
+func test_2b_minus_takes_ones_own_first() -> void:
+	var friend: Player = (load("res://game/player/player.tscn") as PackedScene).instantiate() as Player
+	friend.name = "7"
+	friend.position = _model(1579.0, -102.0)
+	add_child(friend)
+	await wait_physics_frames(3)
+	var good: ShopGoods.Good = ShopGoods.Good.KURT
+	var slot: int = ShopGoods.ALL.find(good)
+	_shop.take(friend, good)
+	await wait_physics_frames(2)
+	_shop.take(_player, good)
+	await wait_physics_frames(2)
+	var order: Array[int] = _shop._own_first(slot, _player)
+	assert_eq(_shop._carrier_of(slot, order[0]), _player, "one's own, though a friend's has the lower number")
+	assert_eq(_shop._carrier_of(slot, order[-1]), friend)
+	assert_eq(_shop._carrier_of(slot, _shop._own_first(slot, friend)[0]), friend)
+	var was_open: bool = _shop.is_till_open
+	_shop.is_till_open = true
+	_player.global_position = _shop.to_global(AzsShop.COUNTER_SPOT)
+	_shop.request_put_back(slot)
+	assert_null(_carried(_player, good), "his own is back on the shelf")
+	assert_not_null(_carried(friend, good), "the friend keeps theirs")
+	_shop.request_put_back(slot)
+	assert_null(_carried(friend, good), "with none of his own it is the friend's")
+	_shop.is_till_open = was_open
+	_shop._publish()
+	_stand(1577.5, -102.0)
+	friend.free()
+	await wait_physics_frames(2)
+
+
+## The unpaid piece of this good that somebody has on them, by the host's book.
+func _carried(player: Player, good: ShopGoods.Good) -> WorldItem:
+	var slot: int = ShopGoods.ALL.find(good)
+	for index: int in (_shop._pools[good] as Array).size():
+		if _shop.ledger.where(slot, index) == ShopLedger.Where.UNPAID and _shop._carrier_of(slot, index) == player:
+			return _shop._pools[good][index] as WorldItem
+	return null
+
+
 func test_3_what_is_not_paid_stays_in_the_shop() -> void:
 	_shop.take(_player, ShopGoods.Good.CHOCOLATE)
 	await wait_physics_frames(2)
@@ -244,8 +285,36 @@ func test_5_the_bill_is_paid_and_the_way_is_free() -> void:
 	_shop.request_pay()
 	assert_eq(_shop.ledger.bill(), 200, "not from the other end of the hall")
 	var spot: Vector3 = AzsShop.COUNTER_SPOT
+	_shop.request_lay()
+	assert_eq(_shop.laid.size(), 0, "nor is anything laid down from there")
 	_stand(spot.x, spot.z)
-	assert_true(await _until(func() -> bool: return is_instance_valid(_shop.menu), 1.0), "the till's menu opens")
+	var top: Interactable = _shop.get_node(^"CounterTop/Interactable") as Interactable
+	var eyes: Vector3 = _model(spot.x, spot.z) + Vector3.UP * 1.6
+	var way: Vector3 = _shop.to_global(CounterShow.FIRST) - eyes
+	_player.rotation.y = atan2(-way.x, -way.z)
+	_player.set_pitch(atan2(way.y, Vector2(way.x, way.z).length()))
+	await wait_physics_frames(4)
+	assert_eq((_player.get_node(^"%Interactor") as Interactor).focus, top, "the counter is under their eyes")
+	assert_eq(top.prompt_key, AzsShop.PROMPT_LAY)
+	top.interact(_player)
+	assert_eq(_shop.laid.size(), 1, "one thing for each press")
+	top.interact(_player)
+	assert_eq(_shop.laid.size(), 1, "not two at once")
+	await wait_seconds(AzsShop.LAY_EVERY + 0.05)
+	assert_false(is_instance_valid(_shop.menu), "no menu while something is missing")
+	top.interact(_player)
+	assert_eq(_shop.laid.size(), 2)
+	assert_true(_story.narrator.heard.any(func(key: String) -> bool: return key.begins_with("SHOP_GRUMBLE_")), "he has a word for it")
+	assert_true(await _until(func() -> bool: return is_instance_valid(_shop.menu), 1.0), "the till's menu opens when all of it lies there")
+	_shop.menu.free()
+	_stand(1577.0, -103.0)
+	assert_true(await _until(func() -> bool: return _shop.laid.is_empty(), 1.0), "whoever goes away takes their things along")
+	_stand(spot.x, spot.z)
+	await wait_physics_frames(3)
+	for time: int in 2:
+		top.interact(_player)
+		await wait_seconds(AzsShop.LAY_EVERY + 0.05)
+	assert_true(await _until(func() -> bool: return is_instance_valid(_shop.menu), 1.0), "and may come again")
 	var on_the_bill: int = 0
 	for count: int in _shop.ledger.unpaid():
 		on_the_bill += count

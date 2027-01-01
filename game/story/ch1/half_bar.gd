@@ -80,9 +80,11 @@ func follow(to: Player) -> void:
 		_reach_to(to)
 
 
-## Host: nobody wants it now.
+## Host: nobody wants it now. (Whoever has taken it in this very moment keeps it.)
 func put_away() -> void:
-	if step == Step.HELD_OUT:
+	if step == Step.HELD_OUT and item.state != WorldItem.State.IN_WORLD:
+		follow(null)
+	elif step == Step.HELD_OUT:
 		_friend.reach_for(Vector3.INF)
 		_apply.rpc(Step.GONE)
 

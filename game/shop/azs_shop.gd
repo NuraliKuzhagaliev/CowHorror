@@ -2,20 +2,33 @@ class_name AzsShop
 extends Node3D
 ## The shop of the petrol station on the riverside map (the owner's script of 2026-12-25). The
 ## goods of ShopGoods stand in their boxes (ShopShelf); E takes one, and it is on the team's bill (ShopLedger). The bill is paid at
-## the till from the team's one purse, once somebody is there to take the money (`open_till`): coming up to the counter
-## opens the till's menu (ShopMenu). What has not been paid for never leaves the shop: outside it is found back on its
-## shelf. The host keeps the book, checks every request and sends the book to everybody. The goods themselves are
+## the till from the team's one purse, once somebody is there to take the money (`open_till`): each lays what they carry on
+## the counter with their own hands (E, one thing at a time); when all of it lies there the till's menu opens (ShopMenu).
+## What has not been paid for never leaves the shop: outside it is found back on its shelf. The host keeps the book, checks every request and sends the book to everybody. The goods themselves are
 ## ordinary WorldItems, built shut away (dormant) on every peer and let out one by one into the hands that take them.
 ## Built under the map's station node, in the model's own coordinates (as CashierNpc).
 
 ## Host: the whole bill has been paid.
 signal paid(player: Player)
+## Host: somebody has put a good on the counter.
+signal put_down(player: Player, good: int)
 
-## Where the customer stands at the counter (model coordinates, flat), and how near opens the menu.
+## Where the customer stands at the counter (model coordinates, flat).
 const COUNTER_SPOT: Vector3 = Vector3(1580.6, 9.2, -100.35)
-const MENU_REACH: float = 1.5
-## A request at the till counts only this near the counter (the host's check).
+## The till deals only with whoever is this near the counter (the host checks it too).
 const PAY_REACH: float = 2.5
+## The top of the counter where the goods go: E there lays the next thing down, or pays (from CounterShow.FIRST, along the
+## counter's own axes: across it, up, along it to the door).
+const TOP: AABB = AABB(Vector3(-0.2, -0.02, -0.12), Vector3(0.38, 0.3, 1.0))
+## More than there are of any good (`code_of`).
+const CODES: int = 32
+const PROMPT_LAY: String = "SHOP_LAY"
+const PROMPT_PAY: String = "SHOP_TO_PAY"
+## Whoever goes this far from the counter has taken their things along again.
+const TAKES_ALONG: float = 4.0
+## Between two things laid down by one player, and from the last one to the menu (seconds).
+const LAY_EVERY: float = 0.12
+const MENU_AFTER: float = 0.45
 ## The artist's word for each good: its box is `item_box_azs_<word>`. Water and energy drinks stand behind the third door
 ## of the fridge (RiversideKit hangs it). His other boxes (candy, chips, juice, noodles, soda) are not for sale.
 const BOXES: Dictionary[int, String] = {
@@ -40,8 +53,18 @@ var _put_back_after: Dictionary[int, float] = {}
 ## Host: the senior man rings the till when the bill is paid (may be null in a test).
 var cashier: CashierNpc
 
+## Every peer: what lies on the counter, in the order it was put there (`code_of`). It is still in the inventory of whoever
+## laid it down: only the hand is empty.
+var laid: PackedInt32Array = []
+
 var _pools: Dictionary[int, Array] = {}
-var _near_counter: bool = false
+var _top: StaticBody3D
+var _top_use: Interactable
+## Host: when each peer may lay the next thing (seconds).
+var _lays_after: Dictionary[int, float] = {}
+## This player has laid something down: the menu opens when nothing is missing any more.
+var _awaits_menu: bool = false
+var _menu_in: float = 0.0
 var _watch_clock: float = 0.0
 ## A scene began while the menu was open: it noted the menu's lock as the player's own and gives it back at its end.
 var _unlock_after_scene: bool = false
@@ -66,6 +89,7 @@ func _ready() -> void:
 	for good: int in ShopGoods.ALL:
 		_build_good(good)
 	counter = CounterShow.create(self)
+	_build_top()
 	multiplayer.peer_connected.connect(_send_book)
 	_show_book.call_deferred()
 
@@ -82,19 +106,41 @@ func _build_good(good: int) -> void:
 	_pools[good] = pool
 
 
+func _build_top() -> void:
+	_top = StaticBody3D.new()
+	_top.name = "CounterTop"
+	_top.collision_layer = 0
+	_top.collision_mask = 0
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = TOP.size
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	shape.shape = box
+	_top.add_child(shape)
+	var turned: Basis = YardProps.shop_frame().basis
+	_top.transform = Transform3D(turned, CounterShow.FIRST + turned * TOP.get_center())
+	add_child(_top)
+	_top_use = Graybox.add_interactable(_top, PROMPT_LAY)
+	_top_use.is_local = true
+	_top_use.hand = &"take"
+	_top_use.interacted.connect(_on_top)
+
+
 func _physics_process(delta: float) -> void:
+	_offer_the_top()
 	if not multiplayer.is_server():
 		return
 	_watch_clock -= delta
 	if _watch_clock <= 0.0:
 		_watch_clock = WATCH_EVERY
 		_watch_the_door()
+		if not laid.is_empty() and _take_up():
+			_publish()
 		# Somebody may still join: the purse is theirs too until something is paid for.
 		if ledger.fit_purse(get_tree().get_nodes_in_group(&"players").size()):
 			_publish()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var player: Player = _own_player()
 	if is_instance_valid(menu) and CutscenePlayer.is_any_running():
 		_unlock_after_scene = true
@@ -102,16 +148,94 @@ func _process(_delta: float) -> void:
 		_unlock_after_scene = false
 		if player != null and player.vehicle == null and not is_instance_valid(menu):
 			player.input_locked = false
-	var near: bool = (is_till_open and ledger.bill() > 0 and player != null and not player.is_dead and player.vehicle == null
+	if not _awaits_menu:
+		return
+	if player == null or not may_deal(player) or is_instance_valid(menu):
+		_awaits_menu = false
+	elif not is_missing_something():
+		_menu_in -= delta
+		if _menu_in <= 0.0:
+			_open_menu(player)
+
+
+## Does the till take something from this player now?
+func may_deal(player: Player) -> bool:
+	return (is_till_open and ledger.bill() > 0 and not player.is_dead and player.vehicle == null
 		and is_at_counter(player.global_position))
-	# Opens on stepping up to the counter; closed by the player, it opens again on the next coming up.
-	if near and not _near_counter and not is_instance_valid(menu) and not player.input_locked and not CutscenePlayer.is_any_running():
+
+
+func _open_menu(player: Player) -> void:
+	_awaits_menu = false
+	if not is_instance_valid(menu) and not player.input_locked and not CutscenePlayer.is_any_running():
 		menu = ShopMenu.create(self, player)
-	_near_counter = near
 
 
-## Is a place in the world near enough the counter for the menu?
-func is_at_counter(world: Vector3, reach: float = MENU_REACH) -> bool:
+## The counter can be used by whoever stands before it with something to lay down or to pay for.
+func _offer_the_top() -> void:
+	var player: Player = _own_player()
+	var is_open: bool = player != null and may_deal(player) and not is_instance_valid(menu)
+	var layer: int = WorldItem.LAYER if is_open else 0
+	if _top.collision_layer != layer:
+		_top.collision_layer = layer
+	if is_open:
+		_top_use.prompt_key = PROMPT_PAY if to_lay(player).is_empty() else PROMPT_LAY
+
+
+## This player's own E on the counter.
+func _on_top(player: Player) -> void:
+	if to_lay(player).is_empty():
+		_open_menu(player)
+		return
+	_awaits_menu = true
+	_menu_in = MENU_AFTER
+	request_lay.rpc_id(1)
+
+
+## One number for one single thing of the shop.
+static func code_of(slot: int, index: int) -> int:
+	return slot * CODES + index
+
+
+func item_of(code: int) -> WorldItem:
+	var slot: int = code / CODES
+	if code < 0 or slot >= ShopGoods.ALL.size() or code % CODES >= _pools[ShopGoods.ALL[slot]].size():
+		return null
+	return _pools[ShopGoods.ALL[slot]][code % CODES] as WorldItem
+
+
+## What this player carries that is on the bill and not on the counter yet; what the hand holds comes first.
+func to_lay(player: Player) -> PackedInt32Array:
+	var found: PackedInt32Array = []
+	for code: int in _unpaid_in_hands():
+		var item: WorldItem = item_of(code)
+		if item.holder_id == player.get_multiplayer_authority():
+			if item == player.inventory.held_item():
+				found.insert(0, code)
+			else:
+				found.append(code)
+	return found
+
+
+## Somebody still carries a thing that is on the bill and not on the counter.
+func is_missing_something() -> bool:
+	return not _unpaid_in_hands().is_empty()
+
+
+func _unpaid_in_hands() -> PackedInt32Array:
+	var found: PackedInt32Array = []
+	for slot: int in ShopGoods.ALL.size():
+		if ledger.count(slot, ShopLedger.Where.UNPAID) == 0:
+			continue
+		var pool: Array = _pools[ShopGoods.ALL[slot]]
+		for index: int in pool.size():
+			if (ledger.where(slot, index) == ShopLedger.Where.UNPAID and not laid.has(code_of(slot, index))
+					and (pool[index] as WorldItem).state == WorldItem.State.HELD):
+				found.append(code_of(slot, index))
+	return found
+
+
+## Is a place in the world near enough the counter?
+func is_at_counter(world: Vector3, reach: float = PAY_REACH) -> bool:
 	var spot: Vector3 = to_global(COUNTER_SPOT)
 	return Vector2(world.x - spot.x, world.z - spot.z).length() <= reach and absf(world.y - spot.y) < 2.0
 
@@ -157,6 +281,39 @@ func take(player: Player, good: int) -> void:
 ## Whether an inventory has room for one more thing (tried on a copy).
 static func has_room(model: InventoryModel, heavy: bool) -> bool:
 	return model.copy().add("trial", heavy)
+
+
+## A peer lays the next of their own things on the counter.
+@rpc("any_peer", "call_local", "reliable")
+func request_lay() -> void:
+	var player: Player = _customer()
+	if player == null:
+		return
+	var now: float = GameClock.msec() / 1000.0
+	if now < _lays_after.get(player.get_multiplayer_authority(), 0.0):
+		return
+	var own: PackedInt32Array = to_lay(player)
+	if own.is_empty():
+		return
+	_lays_after[player.get_multiplayer_authority()] = now + LAY_EVERY
+	laid.append(own[0])
+	_publish()
+	put_down.emit(player, ShopGoods.ALL[own[0] / CODES])
+
+
+## Host: what is no more to be paid for, or went along with whoever had laid it down, lies there no longer.
+func _take_up() -> bool:
+	var left: PackedInt32Array = []
+	for code: int in laid:
+		var item: WorldItem = item_of(code)
+		var owner_of: Player = _player_of(item.holder_id) if item.state == WorldItem.State.HELD else null
+		if (ledger.where(code / CODES, code % CODES) == ShopLedger.Where.UNPAID and owner_of != null and not owner_of.is_dead
+				and is_at_counter(owner_of.global_position, TAKES_ALONG)):
+			left.append(code)
+	if left == laid:
+		return false
+	laid = left
+	return true
 
 
 ## A peer pays the bill.
@@ -251,7 +408,7 @@ func _give(item: WorldItem, team: Array[Player]) -> void:
 	to.inventory.pick_up(item)
 
 
-## A peer at the till gives one of the unpaid goods back.
+## A peer at the till gives one of the unpaid goods back: one of their own first, a friend's only when they have none.
 @rpc("any_peer", "call_local", "reliable")
 func request_put_back(slot: int) -> void:
 	var player: Player = _customer()
@@ -261,12 +418,32 @@ func request_put_back(slot: int) -> void:
 	if tape and ledger.count(slot, ShopLedger.Where.PAID) + ledger.count(slot, ShopLedger.Where.UNPAID) <= 1:
 		player.show_message(ShopLedger.ERR_NO_TAPE)
 		return
-	var pool: Array = _pools[ShopGoods.ALL[slot]]
-	for index: int in pool.size():
+	for index: int in _own_first(slot, player):
+		var carrier: Player = _carrier_of(slot, index)
 		if _put_back(slot, index):
 			_publish()
+			if carrier != null and carrier != player:
+				carrier.show_message("SHOP_PUT_BACK")
 			return
 	player.show_message("SHOP_ERR_USED")
+
+
+## The pieces of one good in the order in which this player gives them back: what they carry or have laid down, what nobody
+## has, what somebody else has.
+func _own_first(slot: int, player: Player) -> Array[int]:
+	var own: Array[int] = []
+	var nobodys: Array[int] = []
+	var others: Array[int] = []
+	for index: int in (_pools[ShopGoods.ALL[slot]] as Array).size():
+		var carrier: Player = _carrier_of(slot, index)
+		(own if carrier == player else nobodys if carrier == null else others).append(index)
+	return own + nobodys + others
+
+
+## Who has this piece on them now, or null. (What lies on the counter still belongs to whoever laid it there.)
+func _carrier_of(slot: int, index: int) -> Player:
+	var item: WorldItem = _pools[ShopGoods.ALL[slot]][index] as WorldItem
+	return _player_of(item.holder_id) if item.state == WorldItem.State.HELD else null
 
 
 ## The living player at the counter who sent this request, when the till takes one now; else null.
@@ -274,7 +451,7 @@ func _customer() -> Player:
 	if not multiplayer.is_server() or not is_till_open:
 		return null
 	var player: Player = _sender()
-	return player if player != null and not player.is_dead and is_at_counter(player.global_position, PAY_REACH) else null
+	return player if player != null and not player.is_dead and is_at_counter(player.global_position) else null
 
 
 ## An unpaid thing that is still whole goes back (what was eaten or burnt stays on the bill).
@@ -304,7 +481,7 @@ func _watch_the_door() -> void:
 				ledger.charge(slot, index)
 				changed = true
 				continue
-			var carrier: Player = _player_of(item.holder_id) if item.state == WorldItem.State.HELD else null
+			var carrier: Player = _carrier_of(slot, index)
 			var at: Vector3 = carrier.global_position if carrier != null else item.global_position
 			if is_inside(at) or not _put_back(slot, index):
 				continue
@@ -317,12 +494,13 @@ func _watch_the_door() -> void:
 
 ## Host: the book goes to everybody.
 func _publish() -> void:
-	_apply_book.rpc(ledger.get_state(), is_till_open)
+	_take_up()
+	_apply_book.rpc(ledger.get_state(), is_till_open, laid)
 
 
 func _send_book(peer_id: int) -> void:
 	if multiplayer.is_server():
-		_apply_book.rpc_id(peer_id, ledger.get_state(), is_till_open)
+		_apply_book.rpc_id(peer_id, ledger.get_state(), is_till_open, laid)
 
 
 # ---- every peer -------------------------------------------------------------------------------------------
@@ -341,9 +519,10 @@ func _apply_rung_up(bill: PackedInt32Array) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _apply_book(state: Dictionary, till_open: bool) -> void:
+func _apply_book(state: Dictionary, till_open: bool, on_counter: PackedInt32Array) -> void:
 	if not multiplayer.is_server():
 		ledger.set_state(state)
+		laid = on_counter
 	is_till_open = till_open
 	_show_book()
 	if is_instance_valid(menu):

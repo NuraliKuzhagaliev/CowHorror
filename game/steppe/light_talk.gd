@@ -6,6 +6,9 @@ extends Node
 ## have said what they think of it and it has been quiet, once more: whoever counts them in this game gets one too many. Nobody says
 ## a word about that, nothing is heard and no head is turned to it.
 ##
+## On a second evening (EveningCount) it is the first to blink: they come within sight of it, nobody has asked it anything, and it
+## counts them.
+##
 ## The host watches the lights and decides; every peer shows the blinks (FarLight). What it has done already goes on into the next
 ## level (`_done`), so it neither answers nor counts twice on one evening.
 
@@ -26,6 +29,8 @@ const COUNTS_AFTER_WORDS: float = 2.0
 const WAITS_FOR_WORDS: float = 4.0
 const ANSWERED_LINE: String = "FL_ANSWERED"
 const COUNTS_ANYWAY: float = 18.0
+## On a second evening it begins so soon after they can see it.
+const BLINKS_FIRST_AFTER: float = 1.6
 ## The one too many comes after so many quiet seconds, if nobody blinks meanwhile: they begin when the words about the count are
 ## over (each line, and how long it is read). When other talk leaves no room for any of them, so long after the count.
 const ONE_TOO_MANY_AFTER: float = 3.0
@@ -47,6 +52,8 @@ static var _seen_for: float = 0.0
 static var _one_too_many_in: float = 0.0
 
 var light: FarLight
+## It has met them on an evening before.
+var blinks_first: bool = false
 
 var _talk: Conversation
 var _next: Next = Next.NOTHING
@@ -65,6 +72,7 @@ static func create(level: Node, of_light: FarLight, talk: Conversation) -> Light
 	made.name = NODE_NAME
 	made.light = of_light
 	made._talk = talk
+	made.blinks_first = EveningCount.number() >= EveningCount.SECOND
 	talk.said.connect(made._on_said)
 	level.add_child(made)
 	return made
@@ -104,8 +112,9 @@ func tick(team: Array[Player], count: int, delta: float, left: float = INF) -> v
 			_blink(1, FarLight.SLOW, Next.NOTHING)
 		return
 	var waits: float = COUNTS_AFTER if not _done.is_empty() else COUNTS_ANYWAY
+	var is_first: bool = blinks_first and _done.is_empty() and _seen_for >= BLINKS_FIRST_AFTER
 	var lasts: float = (FarLight.SLOW.x + FarLight.SLOW.y) * count + WORDS_AFTER
-	if not _has_counted and _quiet >= waits and lasts <= left:
+	if not _has_counted and (_quiet >= waits or is_first) and lasts <= left:
 		_has_counted = true
 		_blink(count, FarLight.SLOW, Next.COUNTED)
 

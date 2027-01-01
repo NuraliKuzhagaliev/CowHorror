@@ -15,6 +15,8 @@ const REACH: Dictionary[Voice, float] = {Voice.CALM: 60.0, Voice.HURRIED: 60.0, 
 const NOISE: Dictionary[Voice, float] = {Voice.CALM: 25.0, Voice.HURRIED: 25.0, Voice.WEAK: 10.0}
 ## With less of their breath left than this somebody rings like one who has run (share of the pool).
 const OUT_OF_BREATH: float = 0.5
+## ... and like one who has stood on the pedals for long (share of the legs).
+const TIRED_LEGS: float = 0.35
 
 
 ## Owner: how this player rings now.
@@ -22,7 +24,8 @@ static func voice_of(rider: Player) -> Voice:
 	if rider.shaken_left > 0.0 or rider.down_left > 0.0:
 		return Voice.WEAK
 	var stamina: Stamina = rider.get_node(^"%Stamina") as Stamina
-	return Voice.HURRIED if stamina.is_winded or stamina.value < Stamina.MAXIMUM * OUT_OF_BREATH else Voice.CALM
+	var is_hurried: bool = stamina.is_winded or stamina.value < Stamina.MAXIMUM * OUT_OF_BREATH or stamina.legs < TIRED_LEGS
+	return Voice.HURRIED if is_hurried else Voice.CALM
 
 
 ## A voice as it came over the network.

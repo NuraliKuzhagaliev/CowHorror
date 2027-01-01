@@ -385,3 +385,14 @@ The barn kit in the same archive was not used (left to the friend's map work).
 - Station, shop, bridge: `docs/story/STATION_V15.md`. Steppe: `docs/chapters/ch1_bike_chase.md`. Farm, tunnels, capture and dreams:
   `docs/chapters/ch2_farmstead.md`. The team arrives in the corn and crawls into the farm through a gap under the fence.
 - Every worktree used for bots has an untracked `override.cfg` (silent audio, its own user folder), so a bot never touches the owner's save.
+
+## Main menu and lobby under the bridge (2027-01-01, `feat/alive-7`)
+
+- No level is loaded for the menu: `ui/stage/menu_stage.gd` shows pictures taken once in the real levels (`assets/menu`, made by
+  `tools/menu/make_menu_pictures.tscn` and then `tools/menu/cut_menu_pictures.py`) through `psx_post`, so the brightness setting is right.
+  `MenuPlace.of_the_save()` picks the place. Change a level or a hero's look and the pictures have to be taken again.
+- The buttons are real Controls on the camcorder's glass (`CameraPanel`, `CameraRow`). Tests and bots still find them by their keys.
+- While the world is covered (menu, lobby) `FramePace` turns on `OS.low_processor_usage_mode`: about 7 pictures a second are drawn instead
+  of 60. Anything that redraws or sets a shader global every frame breaks that; check with `Engine.get_frames_drawn()`.
+- Lobby: `ui/lobby/lobby.gd`, the friends as sprites (`lobby_riders.gd`), voice without bodies (`lobby_voice.gd`, same limits as `VoiceChat`).
+- To look at all states: `tools/menu/shoot_menu.tscn`; two copies by the real buttons: `tools/qa/pair_menu.tscn`.

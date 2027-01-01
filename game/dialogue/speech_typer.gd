@@ -68,6 +68,14 @@ func opacity(text: String) -> float:
 	return 1.0
 
 
+## How much of the voice is heard at this letter (1: as loud as it is): a drowned one goes under in all that is louder.
+func loudness(text: String) -> float:
+	if line.is_empty() or line["mood"] != SpeechVoice.Mood.DROWNED:
+		return opacity(text)
+	var under: int = SpeechVoice.drowned().length()
+	return 1.0 - 0.94 * smoothstep(0.0, 0.7, float(shown - (text.length() - under)) / under)
+
+
 func _next() -> void:
 	line = waiting.pop_front() if not waiting.is_empty() else {}
 	shown = 0

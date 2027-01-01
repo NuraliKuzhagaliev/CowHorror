@@ -16,11 +16,19 @@ const CLIP_SOUND: String = "clip_%s"
 const MOST_PLAYERS: int = 4
 ## The recordings were taken about so many frames a second; they play back so that a clip is not over at once.
 const FRAMES_PER_SECOND: float = 3.0
+## Which frame stands for a recording in the list (a share of it): he has found whom he films by then.
+const PREVIEW_AT: float = 0.45
 ## Key of what he wrote under a file: this + its id (localization/tape.csv).
 const NOTE_KEY: String = "CAM_NOTE_"
 ## What he wrote under the photo of the whole team is another line when only one of them came: the note's key + this.
 const TEAM_PHOTO: String = "IMG_0028"
 const FOR_ONE: String = "_ONE"
+## The lights he photographed on the Tuesday before, when he was here alone, and his last recording (TapeCircle shows the one and
+## goes to the other).
+const LIGHTS: String = "IMG_0025"
+const LAST_TAPE: String = "VID_04_TREE"
+## Key of a day of the week: this + 0 for Sunday to 6 for Saturday.
+const WEEKDAY_KEY: String = "CAM_DAY_%d"
 
 
 class Entry:
@@ -56,7 +64,13 @@ class Entry:
 		return ArmanReel.count(record_key) if is_filmed() else sheet_frames
 
 	func rate() -> float:
-		return FRAMES_PER_SECOND if is_filmed() else sheet_rate
+		if not is_filmed():
+			return sheet_rate
+		return 1.0 / ArmanFootage.EVERY[ArmanFootage.Part.TREE] if record_key == ArmanReel.BEHIND_THE_TREE else FRAMES_PER_SECOND
+
+	## The frame that stands for it in the list.
+	func preview_frame() -> int:
+		return int(frames() * PREVIEW_AT)
 
 	func _sheet_path() -> String:
 		return CLIPS + id + ".jpg"
@@ -82,6 +96,14 @@ class Folder:
 	## Key of what the camera says instead of opening it, or empty.
 	var locked_key: String = ""
 	var files: Array[Entry] = []
+
+	## The file whose picture stands for it: the newest, but not his last recording before they have seen it (there is nothing to
+	## make out on it yet). Null: it is empty.
+	func face() -> Entry:
+		for file: Entry in files:
+			if file.id != LAST_TAPE or file.is_filmed():
+				return file
+		return files[0] if not files.is_empty() else null
 
 
 ## The folders as they stand on the camera, the last day first.
@@ -109,6 +131,16 @@ static func _read_sheet(file: Entry, row: Dictionary) -> void:
 	if file.is_video and not file.is_broken:
 		file.sheet_frames = int(row.get("frames", 0))
 		file.sheet_rate = maxf(float(row.get("fps", 1.0)), 1.0)
+
+
+## "TUE 15.08.2006" for "15.08.2006"; a date the camera has lost stays as it is.
+static func with_weekday(date: String) -> String:
+	var parts: PackedStringArray = date.split(".")
+	if parts.size() != 3 or not (parts[0].is_valid_int() and parts[1].is_valid_int() and parts[2].is_valid_int()):
+		return date
+	var day: Dictionary = {"year": parts[2].to_int(), "month": parts[1].to_int(), "day": parts[0].to_int(), "hour": 12, "minute": 0, "second": 0}
+	var weekday: int = int(Time.get_datetime_dict_from_unix_time(Time.get_unix_time_from_datetime_dict(day))["weekday"])
+	return "%s %s" % [TranslationServer.translate(WEEKDAY_KEY % weekday), date]
 
 
 static func _json(path: String) -> Dictionary:

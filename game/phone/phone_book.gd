@@ -30,6 +30,8 @@ const CALLS: Dictionary[String, Array] = {
 	ARMAN: [Reply.NO_ANSWER, 0.0, []],
 	TAXI: [Reply.BUSY, 0.0, []],
 }
+const FROM_HOME: String = "AF_"
+const HOME_PARTS: Array[String] = ["START", "STATION", "FENCE", "A1", "A2"]
 ## Tenths of MHz -> the name of the station.
 const STATIONS: Dictionary[int, String] = {889: "Retro 88.9", 976: "Steppe FM", 1024: "Radio 102.4", 1066: "? ? ?"}
 const FROM_FM: int = 875
@@ -68,6 +70,19 @@ static func reply_to(number: String) -> Array:
 	if hero_of(number) >= 0:
 		return [Reply.NO_ANSWER, 0.0, []]
 	return CALLS.get(number, [Reply.WRONG, 0.0, []])
+
+
+## The key of what a hero at home writes: "START", "STATION" or "FENCE" (AbsentFriends.Moment), then "A1" and "A2", their answers.
+static func friend_sms(hero: int, part: String) -> String:
+	return "%s%s_%s" % [FROM_HOME, Conversation.TAGS[hero], part] if hero >= 0 and hero < Conversation.TAGS.size() else ""
+
+
+static func is_friend_sms(key: String) -> bool:
+	for hero: int in HERO_NUMBERS.size():
+		for part: String in HOME_PARTS:
+			if key == friend_sms(hero, part):
+				return true
+	return false
 
 
 ## The messages that are in the phone of a hero when the game begins, the newest first.

@@ -7,6 +7,8 @@ extends Node3D
 
 ## Every peer: it has been locked or opened.
 signal locked_changed(locked: bool)
+## Host: somebody has knocked at it (`knocks_with`).
+signal knocked(player: Player)
 
 enum Leaf { WOOD, GLASS, FRIDGE, CAGE }
 
@@ -73,6 +75,20 @@ var is_open: bool = false
 var is_ajar: bool = false
 ## Whether it glows under the eyes; not while its glass has something to show.
 var glows: bool = true
+## Every peer: the prompt for knocking at it, while that is all one can do with it; "": it is a door like any other.
+var knocks_with: String = "":
+	set(value):
+		knocks_with = value
+		if _interactable != null:
+			# With the knuckles where one looks, not by the handle.
+			_interactable.eases = easing != null and value == ""
+			_interactable.hand = &"interact" if value != "" else &""
+		_update_prompt()
+## Every peer: nothing is offered here now, though it can be touched.
+var says_nothing: bool = false:
+	set(value):
+		says_nothing = value
+		_update_prompt()
 ## Null for what is only swung (glass, a fridge, a cage).
 var easing: DoorEase
 
@@ -281,6 +297,9 @@ func unbolt() -> void:
 
 
 func _on_interacted(player: Player) -> void:
+	if knocks_with != "":
+		knocked.emit(player)
+		return
 	if is_locked:
 		refuse(player)
 		return
@@ -382,6 +401,18 @@ func hold_at(share: float, seconds: float) -> void:
 		_apply_state.rpc(true, _closed_angle + side * OPEN_ANGLE * clampf(share, 0.0, 1.0), seconds)
 
 
+## Host only: a shut door comes open by itself, this share (0 to 1) of all the way, away from a place.
+func come_open(share: float, from: Vector3, seconds: float) -> void:
+	if multiplayer.is_server() and not is_open:
+		var side: float = signf(_to_closed_space(from).z)
+		_apply_state.rpc(true, _closed_angle + OPEN_ANGLE * (side if side != 0.0 else 1.0) * clampf(share, 0.0, 1.0), seconds)
+
+
+## The middle of the way through it, at the height of its handle (world).
+func middle() -> Vector3:
+	return _slam_zone.global_position
+
+
 ## Host only: a story locks the door against the players, or lets them in again.
 func lock(on: bool) -> void:
 	if multiplayer.is_server():
@@ -441,4 +472,9 @@ func _make_noise(radius: float) -> void:
 
 
 func _update_prompt() -> void:
-	_interactable.prompt_key = "PROMPT_CLOSE" if is_wide() else "PROMPT_OPEN"
+	if _interactable == null:
+		return
+	if says_nothing:
+		_interactable.prompt_key = ""
+	else:
+		_interactable.prompt_key = knocks_with if knocks_with != "" else "PROMPT_CLOSE" if is_wide() else "PROMPT_OPEN"

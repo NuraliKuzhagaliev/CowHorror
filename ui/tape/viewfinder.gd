@@ -7,6 +7,7 @@ extends CanvasLayer
 ## The video phone of the later chapters keeps its plain 4:3 frame.
 
 const LAYER_INDEX: int = 6
+const LENS_LAYER: int = 0
 const LOCK_QUALITY: float = 0.5
 const PREVIEW_STEP: float = 0.2
 const PICTURE: Shader = preload("res://assets/shaders/viewfinder.gdshader")
@@ -21,8 +22,11 @@ var _locked: bool = false
 var _dark: bool = false
 var _last_forward: Vector3 = Vector3.ZERO
 var _omega: float = 0.0
+## The picture is under the interface: what is said and what is to be done stays as sharp as it was.
+var _lens: CanvasLayer
 var _picture: ColorRect
 var _look: ShaderMaterial
+var _has_drawn: bool = false
 
 
 func _ready() -> void:
@@ -42,9 +46,14 @@ func _ready() -> void:
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_picture.material = _look
 	_picture.visible = false
-	_picture.show_behind_parent = true
 	_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_view.add_child(_picture)
+	_lens = CanvasLayer.new()
+	_lens.name = "Lens"
+	_lens.layer = LENS_LAYER
+	add_child(_lens)
+	_lens.add_child(_picture)
+	# A scene that hides the interface hides it too.
+	_view.visibility_changed.connect(func() -> void: _lens.visible = _view.visible)
 
 
 func _process(delta: float) -> void:
@@ -52,9 +61,12 @@ func _process(delta: float) -> void:
 	var player: Player = log.local_player() if log != null else null
 	_show_picture(log, player)
 	if log == null or not log.view_is_up():
-		if _view.visible:
+		# Wiped once: an empty finder that is drawn for ever keeps the whole picture of the menu from resting.
+		if _has_drawn:
+			_has_drawn = false
 			_view.queue_redraw()
 		return
+	_has_drawn = true
 	_preview_clock += delta
 	if _preview_clock >= PREVIEW_STEP:
 		_update_preview(log, _preview_clock)

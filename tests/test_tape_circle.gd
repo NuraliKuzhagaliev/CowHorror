@@ -40,8 +40,8 @@ func _join(peer: int, at: Vector3) -> Player:
 	return player
 
 
-## So many players near each other, the first with the camera.
-func _begin(count: int) -> Array[Player]:
+## So many players near each other, the first with the camera. What it shows them by itself first is behind them, unless asked for.
+func _begin(count: int, with_the_lights: bool = false) -> Array[Player]:
 	var team: Array[Player] = []
 	for number: int in count:
 		team.append(_join(number + 1, Vector3(number * 0.9, 0.1, 0.0)))
@@ -49,6 +49,7 @@ func _begin(count: int) -> Array[Player]:
 	team[0].inventory.pick_up(_camera)
 	await wait_process_frames(2)
 	_circle.begin(_camera, team[0], team)
+	_circle._lights_are_shown = not with_the_lights
 	return team
 
 
@@ -83,6 +84,58 @@ func test_alone_it_is_open_at_once_but_never_starts_by_itself() -> void:
 	_press(1, CameraBrowser.Press.OK)
 	_tick(team, 0.1)
 	assert_eq(_asked, 1)
+
+
+func test_alone_too_it_shows_what_he_told_nobody_and_then_trembles() -> void:
+	var team: Array[Player] = await _begin(1, true)
+	_tick(team, TapeCircle.LIGHTS_AFTER + 0.2)
+	var browser: CameraBrowser = _circle.browser
+	assert_eq(browser.by_itself, CameraBrowser.ByItself.SHOWS_THE_LIGHTS)
+	assert_true(browser.is_viewing)
+	assert_eq(browser.current().id, CameraFiles.LIGHTS)
+	assert_false(_press(1, CameraBrowser.Press.BACK), "no key does anything now")
+	_tick(team, TapeCircle.LIGHTS_FOR - 0.5)
+	assert_eq(browser.current().id, CameraFiles.LIGHTS)
+	_tick(team, 0.6)
+	assert_true(browser.is_on_the_last())
+	assert_false(browser.is_viewing)
+	assert_eq(browser.by_itself, CameraBrowser.ByItself.TREMBLES)
+	assert_eq(_asked, 0)
+	_press(1, CameraBrowser.Press.OK)
+	_tick(team, 0.1)
+	assert_eq(_asked, 1, "one key from there")
+
+
+func test_the_lights_wait_for_all_come_once_and_reach_who_joins_later() -> void:
+	var team: Array[Player] = await _begin(2, true)
+	_tick(team, TapeCircle.LIGHTS_AFTER * 3.0)
+	assert_eq(_circle.browser.by_itself, CameraBrowser.ByItself.NO)
+	_look(team[1])
+	_tick(team, TapeCircle.LIGHTS_AFTER + 0.2)
+	var late: CameraBrowser = TapeCircle._new_browser(2)
+	late.restore(_circle.browser.state())
+	assert_eq(late.current().id, CameraFiles.LIGHTS)
+	assert_eq(late.by_itself, CameraBrowser.ByItself.SHOWS_THE_LIGHTS)
+	_tick(team, TapeCircle.LIGHTS_FOR + 0.2)
+	_press(1, CameraBrowser.Press.DOWN)
+	assert_eq(_circle.browser.by_itself, CameraBrowser.ByItself.NO, "a key, and it is still")
+	_circle._asked_at.clear()
+	_circle.host_leave(2)
+	_look(team[1])
+	_tick(team, TapeCircle.LIGHTS_AFTER + 0.5)
+	assert_eq(_circle.browser.by_itself, CameraBrowser.ByItself.NO, "once")
+
+
+func test_it_was_a_tuesday() -> void:
+	var before: String = TranslationServer.get_locale()
+	TranslationServer.set_locale("en")
+	assert_eq(CameraFiles.with_weekday("15.08.2006"), "TUE 15.08.2006")
+	assert_eq(CameraFiles.with_weekday("18.08.2006"), "FRI 18.08.2006")
+	TranslationServer.set_locale("ru")
+	assert_eq(CameraFiles.with_weekday("15.08.2006"), "ВТ 15.08.2006")
+	TranslationServer.set_locale(before)
+	for lost: String in ["--.--.----", "", "15.08"]:
+		assert_eq(CameraFiles.with_weekday(lost), lost, "a date the camera has lost")
 
 
 func test_the_last_file_waits_for_everybody() -> void:
@@ -396,13 +449,13 @@ func test_the_light_is_steady_for_whoever_wants_no_movement() -> void:
 
 func test_the_browser_stays_among_the_files() -> void:
 	var browser: CameraBrowser = TapeCircle._new_browser(4)
-	browser.restore(PackedInt32Array([99, 1, 99, 1, 0]))
+	browser.restore(PackedInt32Array([99, 1, 99, 1, 0, 9]))
 	assert_lt(browser.folder_index, browser.rows())
-	browser.restore(PackedInt32Array([-5, 1, -7, 0, 0]))
+	browser.restore(PackedInt32Array([-5, 1, -7, 0, 0, -1]))
 	assert_eq([browser.folder_index, browser.index], [0, 0])
 	browser.restore(PackedInt32Array([1, 0]))
 	assert_eq(browser.folder_index, 0, "a broken state changes nothing")
-	browser.restore(PackedInt32Array([0, 1, 0, 1, 0]))
+	browser.restore(PackedInt32Array([0, 1, 0, 1, 0, 0]))
 	assert_true(browser.is_on_the_last())
 	assert_false(browser.is_viewing, "the last one is opened by nobody this way")
 
@@ -471,3 +524,19 @@ func test_a_flashlight_goes_dark_for_the_tape() -> void:
 	_circle.finish()
 	await wait_process_frames(2)
 	assert_true(team[0].flashlight.is_on)
+
+
+## A friend who steps in and out before they have all stood there for a second puts off his lights of Tuesday, but not for ever.
+func test_who_steps_in_and_out_before_the_lights_keeps_nobody_for_ever() -> void:
+	var team: Array[Player] = await _begin(2, true)
+	for turn: int in int(TapeCircle.STARTS_AT_LAST):
+		_look(team[1])
+		_tick(team, 0.5)
+		_circle._asked_at.clear()
+		_circle.host_leave(2)
+		_tick(team, 0.5)
+		assert_eq(_circle.browser.by_itself, CameraBrowser.ByItself.NO)
+	assert_eq(_asked, 0)
+	_look(team[1])
+	_tick(team, 0.5)
+	assert_gt(_asked, 0, "they have waited long enough: his last recording, without the lights")

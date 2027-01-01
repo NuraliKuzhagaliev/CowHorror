@@ -38,6 +38,8 @@ var _hall: float = 0.0
 var _score: float = 1.0
 ## 1 the drone as it is, 0 where the level wants none.
 var _dark: float = 1.0
+## The room behind the main menu: nobody is in it, and it has no hum, also not in the moment before the first level.
+var _room_behind: int = 0
 
 
 ## 0 calm, 1 being hunted. `chasing` is the cow's hunting states; `distance` is metres to her (or INF).
@@ -59,6 +61,8 @@ func _ready() -> void:
 	_drone = _make_player(DRONE, Settings.BUS_MUSIC)
 	_chase = _make_player(CHASE, Settings.BUS_MUSIC)
 	_ambience = _make_player(AMBIENCE, Settings.BUS_AMBIENCE)
+	if get_tree().get_first_node_in_group(SILENCE) != null:
+		_score = 0.0
 	_apply(0.0)
 
 
@@ -68,6 +72,9 @@ func _process(delta: float) -> void:
 	_hall = move_toward(_hall, 1.0 if in_hall() else 0.0, FADE_PER_SECOND * 2.0 * delta)
 	var is_dark: bool = has_drone()
 	_dark = move_toward(_dark, 1.0 if is_dark else 0.0, (DRONE_COMES if is_dark else DRONE_GOES) * delta)
+	if get_tree().get_first_node_in_group(MenuStage.GROUP) != null:
+		_room_behind = _level_id()
+		_dark = 0.0
 	if get_tree().get_first_node_in_group(SILENCE) != null:
 		_score = move_toward(_score, 0.0, SILENCE_PER_SECOND * delta)
 	else:
@@ -84,7 +91,14 @@ func in_hall() -> bool:
 ## False while the level says that nothing is wrong yet (the sunset by the river: only the river, the tyres, the chain).
 func has_drone() -> bool:
 	var level: Node = get_node_or_null(^"../Screen/SubViewport/Level")
+	if _room_behind != 0 and _room_behind == _level_id():
+		return false
 	return level == null or not level.has_method(&"is_without_drone") or not bool(level.call(&"is_without_drone"))
+
+
+func _level_id() -> int:
+	var level: Node = get_node_or_null(^"../Screen/SubViewport/Level")
+	return level.get_instance_id() if level != null else 0
 
 
 func _measure() -> float:

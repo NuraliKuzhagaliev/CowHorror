@@ -2,7 +2,8 @@ class_name TapeCircle
 extends Node3D
 ## Arman's camera is watched together (the edit sheet of 2026-12-29). Whoever has lifted it stands with it before their
 ## face and leafs through it; the others come up, press [E] and have its screen as near, and see every key the first one
-## presses. His last recording stays locked until everybody living is there; then it is opened, or starts by itself when
+## presses. When all of them are there for the first time the camera goes by itself, for some seconds and for whoever is alone as
+## well, to what he photographed here on the Tuesday before; then it stands on his last recording and trembles. That one stays locked until everybody living is there; then it is opened, or starts by itself when
 ## nobody presses anything for a while. From outside they stand close together, their faces lit by one small screen.
 ##
 ## The host decides: who holds it (whoever has the item), who stands where, what a key does. Everybody gets the whole
@@ -20,6 +21,9 @@ const NOBODY: int = 0
 const STARTS_AFTER: float = 15.0
 ## So long after everybody was there for the first time it starts whatever is pressed: nobody keeps the others there.
 const STARTS_AT_LAST: float = 90.0
+## All are there: so soon after that the camera shows them his lights of Tuesday, for so long (seconds).
+const LIGHTS_AFTER: float = 1.0
+const LIGHTS_FOR: float = 4.0
 ## So near one can look (metres, with some slack for lag); farther from a new holder than this one is not in the circle.
 const REACH: float = 3.4
 const STAYS_WITHIN: float = 3.8
@@ -73,6 +77,10 @@ var _patience: TeamPatience = TeamPatience.new()
 var _idle: float = 0.0
 ## Since everybody was there for the first time (seconds); no key and no step aside puts it back.
 var _since_all: float = 0.0
+## Host: how long all have been there before the lights, and how long these are on the screen yet; they are shown once.
+var _all_there: float = 0.0
+var _lights_left: float = 0.0
+var _lights_are_shown: bool = false
 var _lies: float = 0.0
 var _viewing_since: int = 0
 var _is_asked: bool = false
@@ -171,6 +179,9 @@ func begin(item: WorldItem, player: Player, team: Array[Player]) -> void:
 	_is_asked = false
 	_idle = 0.0
 	_since_all = 0.0
+	_all_there = 0.0
+	_lights_left = 0.0
+	_lights_are_shown = false
 	_lies = 0.0
 	_patience = TeamPatience.new()
 	_follow_the_item(team)
@@ -200,13 +211,45 @@ func tick(delta: float, team: Array[Player], may_start: bool) -> void:
 	if before != [holder, seats, here, needed]:
 		_idle = 0.0
 		_send()
+	if team.size() > 1:
+		# From before his lights of Tuesday on: whoever steps in and out keeps the others no longer for it.
+		_since_all += delta if is_complete() or _since_all > 0.0 else 0.0
+	if not _show_the_lights(delta):
+		return
 	var starts_by_itself: bool = false
 	if team.size() > 1:
 		_idle += delta if is_complete() else 0.0
-		_since_all += delta if is_complete() or _since_all > 0.0 else 0.0
 		starts_by_itself = _idle >= STARTS_AFTER or _since_all >= STARTS_AT_LAST
 	if is_complete() and may_start and (_is_asked or starts_by_itself):
 		_ask_for_the_tape()
+
+
+## Host: what he told nobody. True when it is over.
+func _show_the_lights(delta: float) -> bool:
+	if _lights_are_shown:
+		return true
+	if _lights_left > 0.0:
+		_lights_left -= delta
+		if _lights_left <= 0.0:
+			_lights_are_shown = true
+			_idle = 0.0
+			browser.go_to_the_last()
+			_send(CameraBrowser.Press.BACK, CameraBrowser.Did.WENT_BACK)
+		return false
+	if _since_all >= STARTS_AT_LAST:
+		# They have waited long enough: not that as well.
+		_lights_are_shown = true
+		return true
+	_all_there = _all_there + delta if is_complete() else 0.0
+	if _all_there < LIGHTS_AFTER:
+		return false
+	if not browser.show_the_lights():
+		_lights_are_shown = true
+		return true
+	_lights_left = LIGHTS_FOR
+	_viewing_since = GameClock.msec()
+	_send(CameraBrowser.Press.LEFT, CameraBrowser.Did.MOVED)
+	return false
 
 
 func _ask_for_the_tape() -> void:
@@ -219,6 +262,7 @@ func _ask_for_the_tape() -> void:
 func play() -> void:
 	if multiplayer.is_server():
 		is_playing = true
+		browser.by_itself = CameraBrowser.ByItself.NO
 		_send()
 
 
@@ -244,6 +288,7 @@ func finish() -> void:
 	_is_asked = false
 	_item = null
 	browser.has_one_more = false
+	browser.by_itself = CameraBrowser.ByItself.NO
 	_send()
 	if carrier != null:
 		carrier.camera_strap.host_lower()
@@ -284,7 +329,7 @@ func host_press(peer: int, key: int) -> bool:
 	if not multiplayer.is_server() or not is_on() or peer != holder or is_playing or key < 0 or key >= CameraBrowser.Press.size():
 		return false
 	var now: int = GameClock.msec()
-	if now - _keyed_at < KEY_EVERY:
+	if now - _keyed_at < KEY_EVERY or browser.by_itself == CameraBrowser.ByItself.SHOWS_THE_LIGHTS:
 		return false
 	_keyed_at = now
 	_idle = 0.0

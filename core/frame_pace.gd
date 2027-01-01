@@ -47,11 +47,17 @@ func _process(delta: float) -> void:
 	if _ask_in <= 0.0:
 		_ask_in = ASK_EVERY
 		_screen = DisplayServer.screen_get_refresh_rate(get_window().current_screen)
+	# Behind the main menu and in the lobby there is no world: the picture is made again only when it has changed.
+	OS.low_processor_usage_mode = world != null and not world.visible
 	var is_menu: bool = Input.mouse_mode == Input.MOUSE_MODE_VISIBLE or (world != null and not world.visible)
 	var wanted: int = cap(Settings.frame_limit, is_menu, _screen)
 	if wanted != _set:
 		_set = wanted
 		Engine.max_fps = wanted
+
+
+func _exit_tree() -> void:
+	OS.low_processor_usage_mode = false
 
 
 func _follow_vsync() -> void:

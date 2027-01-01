@@ -39,10 +39,30 @@ func write() -> void:
 
 ## Reads the file that belongs to the run of this save (the same seed); the save itself is always in the list.
 func read_for(save: Dictionary, level_count: int = 1000) -> void:
+	_read(int(save.get("seed", 0)), level_count)
+	if chapter_of(save) <= Chapters.last() and not saves.any(func(one: Dictionary) -> bool: return one.get("checkpoint_id") == save.get("checkpoint_id")):
+		add(save)
+
+
+## The save itself is broken: what is still whole of the run that the file belongs to (that of its last checkpoint).
+func read_alone(level_count: int = 1000) -> void:
+	saves.clear()
+	began = 0
+	var written: Variant = SaveData.read_raw(PATH).get("saves")
+	if not written is Array:
+		return
+	for index: int in range((written as Array).size() - 1, -1, -1):
+		var raw: Variant = (written as Array)[index]
+		if raw is Dictionary and SaveData.is_valid(SaveData.sanitize(raw as Dictionary), level_count):
+			_read(int((raw as Dictionary)["seed"]), level_count)
+			return
+
+
+## The whole checkpoints of the run with this seed.
+func _read(seed_value: int, level_count: int) -> void:
 	saves.clear()
 	began = 0
 	var data: Dictionary = SaveData.read_raw(PATH)
-	var seed_value: int = int(save.get("seed", 0))
 	if data.get("saves") is Array:
 		for raw: Variant in (data["saves"] as Array).slice(0, MOST):
 			if not raw is Dictionary:
@@ -52,8 +72,6 @@ func read_for(save: Dictionary, level_count: int = 1000) -> void:
 				add(one)
 	if not saves.is_empty() and (data.get("began") is float or data.get("began") is int):
 		began = clampi(int(data["began"]), 0, Chapters.count())
-	if chapter_of(save) <= Chapters.last() and not saves.any(func(one: Dictionary) -> bool: return one.get("checkpoint_id") == save.get("checkpoint_id")):
-		add(save)
 
 
 ## The translation key of a checkpoint's name ("cp1_1_c": CP_NAME_1_1_C).

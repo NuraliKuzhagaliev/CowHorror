@@ -12,6 +12,8 @@ const LAST_PICTURE: int = 0xE019
 
 ## The owner of the phone it is for: a message of this hero has come.
 signal came(character: int, words: String)
+## The owner of the phone it is for: a hero who stayed at home has written this text key (AbsentFriends).
+signal came_from_home(character: int, key: String)
 
 var _player: Player
 var _last_msec: int = -EVERY_MSEC
@@ -56,6 +58,20 @@ func _ask(character: int, words: String) -> void:
 		if other != null and other != _player and other.character == character and _is_there(other):
 			other.pocket_light.post._deliver.rpc_id(other.get_multiplayer_authority(), _player.character, plain)
 			return
+	get_tree().call_group(AbsentFriends.GROUP, &"host_written", _player, character)
+
+
+## Host: a hero at home writes to the owner of this phone, while there is a network.
+func bring_from_home(character: int, key: String) -> void:
+	if multiplayer.is_server() and _is_there(_player) and not _player.is_dead and PocketLight.finds_network(_player):
+		_deliver_from_home.rpc_id(_player.get_multiplayer_authority(), character, key)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _deliver_from_home(from_character: int, key: String) -> void:
+	if multiplayer.get_remote_sender_id() == 1 and is_multiplayer_authority() and PhoneBook.is_friend_sms(key) \
+			and PhoneBook.number_of(from_character) != "":
+		came_from_home.emit(from_character, key)
 
 
 func _is_there(other: Player) -> bool:

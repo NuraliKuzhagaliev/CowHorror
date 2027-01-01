@@ -86,9 +86,12 @@ var _is_night: bool = false
 var _is_ending: bool = false
 var _look_clock: float = 0.0
 var _random: RandomNumberGenerator = RandomNumberGenerator.new()
+## Who sits in the cars: dice of their own, so that the cars themselves are what they were.
+var _people: RandomNumberGenerator = RandomNumberGenerator.new()
 var _paint: Dictionary[String, StandardMaterial3D] = {}
 var _lamp_on: Array[StandardMaterial3D] = []
 var _lamp_off: Array[StandardMaterial3D] = []
+var _sound: TrafficSound
 
 
 ## The traffic of one placed model (`holder`): its points are read from it. At night the headlights are on. `own_lanes`
@@ -98,6 +101,7 @@ static func create(holder: Node3D, is_night: bool, cars_per_lane: int, own_lanes
 	traffic.name = "Traffic"
 	traffic._is_night = is_night
 	traffic._random.seed = 2006
+	traffic._people.seed = 412
 	holder.add_child(traffic)
 	for lane_name: String in own_lanes:
 		traffic._add_lane(lane_name, own_lanes[lane_name])
@@ -105,7 +109,12 @@ static func create(holder: Node3D, is_night: bool, cars_per_lane: int, own_lanes
 	for lane: Lane in traffic.lanes.values():
 		for number: int in cars_per_lane:
 			traffic._add_car(lane, (cars_per_lane - 1 - number + traffic._random.randf_range(0.0, 0.5)) / cars_per_lane * lane.length)
+	traffic._sound = TrafficSound.add_to(traffic)
 	return traffic
+
+
+func is_night() -> bool:
+	return _is_night
 
 
 func car_count() -> int:
@@ -282,6 +291,8 @@ func _drive(lane: Lane, delta: float) -> void:
 				step = minf(step, maxf(person - nose - TOUCH_GAP, 0.0))
 		if step < car.speed * delta:
 			car.speed = 0.0
+		if brake == EMERGENCY and not lane.in_front.is_empty() and _sound != null:
+			_sound.hoot(car)
 		car.at += step
 		_place(lane, car, delta)
 		ahead = car
@@ -347,6 +358,7 @@ func _add_car(lane: Lane, at: float) -> void:
 			size = mesh.get_aabb()
 			mesh.set_surface_override_material(0, _painted(mesh, model_name, colours[_random.randi_range(0, colours.size() - 1)]))
 	car.half_length = size.size.x * 0.5
+	CarPeople.add_to(model, model_name, _people)
 	PsxMaterial.apply_to(model)
 	_make_solid(model, size)
 	if _is_night:

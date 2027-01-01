@@ -4,7 +4,9 @@ extends RefCounted
 ## has their own pitch, colour of sound and pace. How a line is felt (`Mood`) changes the pace, the loudness and the
 ## letters. Pure data and one generated sound per speaker; the HUD types and plays (`SpeechTyper`).
 
-enum Mood { PLAIN, WHISPER, PANIC, FADE_OUT }
+## DROWNED: something else is louder than he is. The line can be read to its end, and he talks on: the letters are still typed, but
+## what stands there cannot be read any more.
+enum Mood { PLAIN, WHISPER, PANIC, FADE_OUT, DROWNED }
 
 const RATE: int = 22050
 const BLIP_SECONDS: float = 0.055
@@ -21,11 +23,13 @@ const PROFILES: Dictionary[String, Array] = {
 	"SPK_KARINA": [330.0, 30.0, 0.0, 0.04, -9.0],
 }
 const OTHER: Array = [208.0, 32.0, 0.05, 0.04, 0.0]
-const PACE: Dictionary[Mood, float] = {Mood.PLAIN: 1.0, Mood.WHISPER: 0.55, Mood.PANIC: 1.5, Mood.FADE_OUT: 0.8}
-const LOUDER: Dictionary[Mood, float] = {Mood.PLAIN: 0.0, Mood.WHISPER: -8.0, Mood.PANIC: 2.0, Mood.FADE_OUT: -4.0}
+const PACE: Dictionary[Mood, float] = {Mood.PLAIN: 1.0, Mood.WHISPER: 0.55, Mood.PANIC: 1.5, Mood.FADE_OUT: 0.8, Mood.DROWNED: 0.8}
+const LOUDER: Dictionary[Mood, float] = {Mood.PLAIN: 0.0, Mood.WHISPER: -8.0, Mood.PANIC: 2.0, Mood.FADE_OUT: -4.0, Mood.DROWNED: -1.0}
 ## How long a finished line stays: at least, and more for each letter.
 const HOLD_SECONDS: float = 0.9
 const HOLD_PER_LETTER: float = 0.013
+## What he still says when he is drowned, as letters nobody will read: words of these lengths.
+const DROWNED_WORDS: Array[int] = [3, 5, 2, 7, 4, 1, 6, 3, 8, 2, 5]
 
 ## Text key -> how it is said, besides what ChapterOneTalks lists. Every other line is PLAIN.
 static var moods: Dictionary[String, Mood] = {}
@@ -42,6 +46,8 @@ static func mood_of(text_key: String) -> Mood:
 		return moods[text_key]
 	if ChapterOneTalks.is_one_of(text_key, ChapterOneTalks.PANIC):
 		return Mood.PANIC
+	if ChapterOneTalks.ON_TUESDAY.has(text_key):
+		return Mood.DROWNED
 	return Mood.WHISPER if ChapterOneTalks.is_one_of(text_key, ChapterOneTalks.WHISPER) else Mood.PLAIN
 
 
@@ -55,7 +61,17 @@ static func hold_seconds(letters: int) -> float:
 
 ## How long a line is on the screen, typing and all: the stories time the next one by it.
 static func seconds(speaker_key: String, text: String, mood: Mood = Mood.PLAIN) -> float:
-	return text.length() / letters_per_second(speaker_key, mood) + hold_seconds(text.length())
+	var typed: int = whole(text, mood).length()
+	return typed / letters_per_second(speaker_key, mood) + hold_seconds(typed)
+
+
+## All that is typed of a line: a drowned one goes on after its last word.
+static func whole(text: String, mood: Mood) -> String:
+	return text + drowned() if mood == Mood.DROWNED else text
+
+
+static func drowned() -> String:
+	return " ".join(DROWNED_WORDS.map(func(letters: int) -> String: return "x".repeat(letters)))
 
 
 static func volume_db(speaker_key: String, mood: Mood) -> float:

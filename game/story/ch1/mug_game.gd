@@ -94,6 +94,8 @@ const POUNCES_AT_MOST: float = 3.0
 ## The mug on a handlebar (the steering part's own space), on a player's belt, in metres.
 const ON_BAR: Vector3 = Vector3(-0.36, 0.25, 0.07)
 const ON_BELT: Vector3 = Vector3(0.2, 0.95, 0.05)
+## Where his palm lies over it (metres above the knot).
+const HAND_OVER: Vector3 = Vector3(0.0, 0.03, 0.0)
 ## At his wrist over the edge of the bridge it swings as on a bike at this speed (m/s).
 const HANGS_LIKE: float = 3.4
 
@@ -103,6 +105,8 @@ const HINT_SOFT: String = "C1_HINT_SOFT"
 
 ## Every peer: who has it (a peer id, or ARMAN) and what goes on.
 signal hung(from: int, to: int)
+## Host: it was hung on somebody, and heard; whose doing it was.
+signal rang(peer: int)
 var holder: int = ARMAN
 var stage: Stage = Stage.CARRIED
 var look: MugLook
@@ -135,6 +139,7 @@ var _has_tricked: bool = false
 var _is_give_said: bool = false
 var _has_breathed: bool = false
 var _is_breathing: bool = false
+var _is_covered: bool = false
 var _mood_before: Mood = Mood.REST
 var _hinted: Dictionary[String, bool] = {}
 ## Host, at night: when he began to listen, until when nobody is heard, whose sound holds his ear and until when.
@@ -149,6 +154,8 @@ var _has_pounced: bool = false
 ## Numbers of the evening (the bots read them): what happened, and at which second of its stage.
 var diary: Array[String] = []
 var _clock: float = 0.0
+## Host: past the two on the bench nobody plays (BenchHush).
+var _keeps_quiet: bool = false
 
 
 static func create(level: Node, friend: RoadFriend, talk: Conversation = null) -> MugGame:
@@ -220,6 +227,7 @@ func _apply_hint(text_key: String, action: StringName) -> void:
 ## Where it hangs now: on his bike, on their handlebar, on foot at their belt.
 func _place_it() -> void:
 	look.at = ON_BAR
+	_cover_it()
 	if holder == ARMAN and is_instance_valid(_friend.mug_hook):
 		look.at = Vector3.ZERO
 		look.anchor = _friend.mug_hook
@@ -239,6 +247,17 @@ func _place_it() -> void:
 	look.anchor = _player(holder)
 	look.at = ON_BELT
 	look.pace = 0.0
+
+
+## Every peer: his own hand lies on it while it has to be still.
+func _cover_it() -> void:
+	var covers: bool = look.is_hushed and holder == ARMAN and _friend.is_riding and stage in [Stage.CARRIED, Stage.TAG]
+	if covers:
+		_friend.reach = look.global_position + HAND_OVER
+		_friend.reach_side = PoseTargets.LEFT
+	elif _is_covered:
+		_friend.reach = Vector3.INF
+	_is_covered = covers
 
 
 func _process(delta: float) -> void:
@@ -347,6 +366,8 @@ func _give(to: int, rings: bool = true, now: Stage = stage) -> void:
 	_lock_left = LOCK
 	_had_for = 0.0
 	_apply.rpc(to, now, rings)
+	if rings:
+		rang.emit(_giver)
 	if now == Stage.TAG:
 		_after_a_hang(to)
 	elif now == Stage.LISTENING and to == ARMAN:
@@ -361,6 +382,12 @@ func _to_stage(next: Stage) -> void:
 func _hush(on: bool) -> void:
 	if on != look.is_hushed:
 		_apply_hush.rpc(on)
+
+
+## Host: past the two on the bench he keeps his hand on it, and nobody is hunted. The game stands still, not over.
+func keep_quiet(on: bool) -> void:
+	_keeps_quiet = on
+	_hush(on)
 
 
 func _hint(peer: int, text_key: String, action: StringName) -> void:
@@ -483,6 +510,12 @@ func play_by_the_river(team: Array[Player], way: PackedVector3Array, cut_at: flo
 		if _seen(rider, way).z >= PLAYS_FROM:
 			_played(rider.get_multiplayer_authority())
 	var is_over: bool = _friend.distance >= cut_at - TAG_ENDS_BEFORE
+	if _keeps_quiet and not is_over:
+		_had_for -= delta
+		_idle[holder] = 0.0
+		_tag.speed = _friend.speed
+		_let_go()
+		return false
 	if is_over and holder == ARMAN:
 		_note("ends")
 		_to_stage(Stage.CARRIED)

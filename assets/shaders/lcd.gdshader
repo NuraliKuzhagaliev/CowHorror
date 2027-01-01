@@ -10,6 +10,10 @@ uniform float glitch : hint_range(0.0, 1.0) = 0.0;
 uniform float gamma = 1.0; // under 1: the shadows of a live picture are lifted
 uniform sampler2D crack_tex : source_color, filter_nearest, repeat_disable, hint_default_transparent;
 uniform float crack : hint_range(0.0, 1.0) = 0.0;
+// Where the glass was hit in the texture and where that is here; the crack runs no further from it than `reach` (heights of the screen).
+uniform vec2 hit_in_texture = vec2(0.0);
+uniform vec2 hit_at = vec2(0.0);
+uniform float reach = 9.0;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -31,6 +35,8 @@ void fragment() {
 	float near = clamp(1.0 - fwidth(UV.x * pixels.x) * 2.2, 0.0, 1.0);
 	c *= 1.0 - near * 0.22 * max(step(0.86, f.x), step(0.86, f.y));
 	c *= mix(0.045, 1.0, backlight);
-	vec4 k = texture(crack_tex, UV);
-	ALBEDO = mix(c, k.rgb * mix(0.10, 0.85, backlight), k.a * crack);
+	vec2 from_hit = UV - hit_at;
+	vec4 k = texture(crack_tex, hit_in_texture + from_hit);
+	float close_to_it = 1.0 - smoothstep(reach * 0.55, reach, length(from_hit * vec2(pixels.x / pixels.y, 1.0)));
+	ALBEDO = mix(c, k.rgb * mix(0.10, 0.85, backlight), k.a * crack * close_to_it);
 }

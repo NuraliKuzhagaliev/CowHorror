@@ -8,7 +8,7 @@ extends StaticBody3D
 
 const SPEAKER: String = "SPK_CASHIER"
 ## What he says in the talks of the story: he moves his hands to it.
-const HIS_LINES: Array[String] = ["S4_HEY", "S4_COUNTER", "S4_HOME", "S5_NOTHING_LEFT", "S5_OLD_PAPER", "S5_GET_OUT"]
+const HIS_LINES: Array[String] = ["S4_HEY", "S4_COUNTER", "S4_HOME", "S5_NOTHING_LEFT", "S5_OLD_PAPER", "S5_GET_OUT", "SHOP_GRUMBLE"]
 const COLOUR: Color = Color(0.72, 0.78, 0.55)
 const CLIP_IDLE: StringName = &"cashier_idle"
 const CLIP_LUNGE: StringName = &"cashier_lunge"

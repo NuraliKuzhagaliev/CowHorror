@@ -11,8 +11,6 @@ const RUNS_AT: float = 2.3
 const RUNS_FOR: float = 0.75
 const PLAY_AT: float = 3.35
 const OVER_AT: float = 4.0
-## How far the row under the cursor shakes (pixels of the flip screen).
-const TREMBLE: float = 1.6
 const CLICK_DB: float = -14.0
 const BEEP_DB: float = -10.0
 const BEEP: AudioStream = preload("res://assets/audio/map_v15/camera_beep_stop.wav")
@@ -40,6 +38,7 @@ func _begin(from: float) -> void:
 	_beep.bus = Settings.BUS_SFX
 	add_child(_beep)
 	_beep.play()
+	_view.draw.connect(_draw_round_it)
 	_show()
 	_time = from
 	_glass.visible = true
@@ -97,9 +96,14 @@ func _place_glass() -> void:
 		corner, corner + Vector2(size_px.x, 0.0), corner + size_px, corner + Vector2(0.0, size_px.y)])
 
 
-## Nothing but black round it, and no hint of a key.
-func _draw_screen() -> void:
+## Nothing but black round it.
+func _draw_round_it() -> void:
 	_view.draw_rect(Rect2(Vector2.ZERO, _view.size), Color.BLACK, true)
+
+
+## And no word of a key.
+func _hint() -> String:
+	return ""
 
 
 ## What is in a file one sees only when it plays.
@@ -116,4 +120,4 @@ func _draw_note(_at: Vector2, _width: float, _file: CameraFiles.Entry) -> void:
 func _row_shake() -> Vector2:
 	if _time < LIST_AT or _time >= RUNS_AT:
 		return Vector2.ZERO
-	return Vector2(roundf(sin(_time * 47.0) * TREMBLE), roundf(sin(_time * 61.0 + 1.0) * TREMBLE * 0.5))
+	return tremble(_time)
