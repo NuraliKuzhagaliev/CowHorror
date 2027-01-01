@@ -191,57 +191,78 @@ def runs(rig: Rig):
     return at
 
 
-# The seat of the rack is at the origin's height plus this; the rider's belly is so far before it (metres).
-SEAT_HIGH, BELLY = 0.0, 0.5
+# The rider's eyes, over and before the place on the rack where he sits.
+EYES_UP, EYES_ON = 0.72, 0.56
 
 
-def _on_the_rack(rig: Rig, held: float, squeeze: float, breath: float = 0.0) -> Pose:
-    """Sits on the origin, the knees out, the head laid on the back before it. `held` 0 the arms hang, 1 they are round the rider."""
-    p = Pose(rig)
-    p.body((0, 0.09, -0.02), 6 + 2 * squeeze)
-    p.bend("spine", 12 + 1.0 * breath)
-    p.bend("chest", 9 - 1.0 * breath)
-    for side in SIDES:
-        k = way_of(side)
-        p.leg(side, (k * 0.27, -0.52, 0.2), (k * 0.6, 0.1, 1), 45, 14)
-    for side in SIDES:
-        k = way_of(side)
-        down = p.at("upper_arm." + side) + (k * 0.12, -0.52, 0.06)
-        before = np.array([k * 0.055, 0.33 + 0.045 * k, BELLY + 0.02 - 0.05 * squeeze])
-        aside = np.array([k * 0.27, 0.34, 0.3])
-        wrist = down + (aside - down) * min(held * 2, 1.0) if held < 0.5 else aside + (before - aside) * (held * 2 - 1)
-        fingers = np.array([-k * held, -1.0 + held * 0.9, 0.1 + 0.15 * held])
-        p.arm(side, wrist, (k * 1.0, -0.2, -0.4), fingers, np.array([-k * (1 - held) * 1.0, 0.0, -held]) + (0, 0.001, 0))
-        bend = 8 + 22 * held + 22 * squeeze
-        p.fingers(side, (bend * 0.8, bend, bend * 0.9), (4, 10, 16), 7 * (1 - squeeze))
-    p.face(8, 52, 20, 0.5)
-    return p
-
-
-def clasps(rig: Rig):
-    """3.4 s: the hands come round slowly, lie there, and press."""
+def covers(rig: Rig):
+    """3.6 s, on the rack behind somebody: two hands come from both sides of their head, slowly, and lie over their eyes. They press."""
     def at(t: float) -> Pose:
-        return _on_the_rack(rig, ease(0.1, 1.7, t), snap(3.0, 3.12, t, 0.2), math.sin(t * 2.2))
-    return at
-
-
-def squats(rig: Rig):
-    """On its heels, the arms round its shins, face to face with somebody who kneels. The head goes over to one side, slowly."""
-    def at(t: float) -> Pose:
+        up, shut, press = ease(0.0, 0.9, t), ease(0.9, 2.3, t), snap(3.0, 3.1, t, 0.3)
+        breath = math.sin(t * 2.2)
         p = Pose(rig)
-        p.body((0, 0.27, -0.24), 28)
-        p.bend("spine", 20)
-        p.bend("chest", 16)
+        p.body((0, 0.09, -0.02), 7)
+        p.bend("spine", 13 + breath)
+        p.bend("chest", 11 - breath)
         for side in SIDES:
             k = way_of(side)
-            p.leg(side, (k * 0.15, 0.03, 0.02), (k * 0.35, 0.5, 1), 22, 14)
+            p.leg(side, (k * 0.27, -0.52, 0.2), (k * 0.6, 0.1, 1), 45, 14)
         for side in SIDES:
             k = way_of(side)
-            p.arm(side, (k * 0.13, 0.14, 0.2), (k * 1.0, 0.1, -0.1), (-k * 0.35, -0.9, 0.3), (-k, 0, 0))
-            p.fingers(side, (10, 18, 14), (2, 8, 12), 6)
-        p.face(-4, 0, 46 * ease(1.2, 2.3, t), 0.6)
+            level = EYES_UP + 0.02 * k
+            below = np.array([k * 0.33, 0.42, 0.4])
+            beside = np.array([k * 0.27, level - 0.02, EYES_ON + 0.1])
+            before = np.array([k * (0.135 - 0.012 * press), level - 0.035, EYES_ON + 0.15 - 0.045 * press])
+            wrist = below + (beside - below) * up + (before - beside) * shut
+            out = np.array([-k * 0.15, 0.5, 1.0])
+            over = np.array([-k * 1.0, 0.3, 0.1])
+            p.arm(side, wrist, (k * 1.0, -0.5, -0.2), out + (over - out) * shut, np.array([-k * 1.0, 0.0, 0.05]) * (1 - shut) + np.array([-k * 0.1, 0.0, -1.0]) * shut)
+            bend = 26 - 16 * shut + 10 * press
+            p.fingers(side, {"index": (bend * 0.5, bend, bend * 0.8), "middle": (bend * 0.6, bend, bend * 0.8), "ring": (bend * 0.7, bend * 1.1, bend * 0.9),
+                             "little": (bend * 0.9, bend * 1.3, bend)}, (4, 10, 14), 11 - 8 * shut)
+        p.face(4, 0, 9 * ease(1.2, 2.6, t), 0.5)
         return p
     return at
+
+
+def rides(rig: Rig):
+    """On a saddle, the feet on pedals that turn; his hands lie on the bar. The head is turned by the game, not here."""
+    def at(t: float) -> Pose:
+        turn = 2 * math.pi * t / RIDE_SECONDS
+        p = Pose(rig)
+        p.body((0, 0.02, 0), 17)
+        p.bend("spine", 9)
+        p.bend("chest", 6)
+        for side in SIDES:
+            k = way_of(side)
+            own = turn + (0 if side == "L" else math.pi)
+            p.leg(side, (k * 0.1, CRANK[0] + 0.17 * math.cos(own), CRANK[1] + 0.17 * math.sin(own)), (k * 0.12, 0.2, 1), 32 + 10 * math.sin(own), 2)
+            p.arm(side, (k * 0.25, BAR[0], BAR[1] - 0.05), (k * 1.0, -0.6, -0.2), (-k * 0.1, -0.15, 1.0), (0, -1.0, 0.1))
+            p.fingers(side, (28, 44, 30), (8, 20, 24), 3)
+        p.face(3, 0, 0, 0.5)
+        return p
+    return at
+
+
+def looks(rig: Rig, side: int):
+    """The same, and his head comes round to one side (+1 his left), further than it should, 1.2 s."""
+    ride = rides(rig)
+
+    def at(t: float) -> Pose:
+        p = ride(t % RIDE_SECONDS)
+        share = ease(0.1, 1.0, t)
+        p.bend("chest", 6, 24 * side * share)
+        for hand in SIDES:
+            k = way_of(hand)
+            p.arm(hand, (k * 0.25, BAR[0], BAR[1] - 0.05), (k * 1.0, -0.6, -0.2), (-k * 0.1, -0.15, 1.0), (0, -1.0, 0.1))
+        p.face(3 - 4 * share, 128 * side * share, 12 * side * share, 0.6)
+        return p
+    return at
+
+
+# One turn of the cranks (seconds); from the top of the saddle: the axle of the cranks and the bar (up, forward).
+RIDE_SECONDS = 0.95
+CRANK, BAR = (-0.62, 0.3), (0.12, 0.62)
 
 
 # From the shoulder on the floor to the wrist (metres), by the time of the clip.
@@ -264,8 +285,8 @@ def under(rig: Rig):
         back = ease(1.45, 2.9, t)
         reach = long * (0.45 + 0.53 * out) - drag
         reach = reach + (long * 0.25 - reach) * back
-        high = 0.1 * (1 - ease(1.2, 1.5, t)) + 0.035
-        p.arm("L", np.array([shoulder[0] - 0.02, high, shoulder[2] + reach]), (1.0, 0.35, 0), (-0.12, -0.05 - 0.25 * ease(1.2, 1.5, t), 1.0), np.array([-1.0, -0.15, 0]) * (1 - ease(1.1, 1.5, t)) + np.array([0, -1.0, 0]) * ease(1.1, 1.5, t))
+        high = 0.3 * out * (1 - ease(1.2, 1.55, t)) + 0.035
+        p.arm("L", np.array([shoulder[0] - 0.02, high, shoulder[2] + reach]), (0.5, -0.8 + 1.1 * ease(1.2, 1.55, t), 0), (-0.12, -0.05 - 0.25 * ease(1.2, 1.5, t), 1.0), np.array([-1.0, -0.15, 0]) * (1 - ease(1.1, 1.5, t)) + np.array([0, -1.0, 0]) * ease(1.1, 1.5, t))
         grip = ease(0.03, 0.09, t)
         bends = {}
         for number, digit in enumerate(("little", "ring", "middle", "index")):
@@ -282,8 +303,9 @@ CLIPS = {
     "vet": (("vet_hangs", 4.0, hangs, True), ("vet_grabs", 0.7, grabs, False)),
     "post": (("post_leans", 3.0, leans, True), ("post_greets", 0.7, greets, False)),
     "bride": (("bride_waits", 4.0, waits, True), ("bride_slaps", 0.7, slaps, False)),
-    "nobody": (("nobody_stands", 1.0, stands, True), ("nobody_runs", RUN_SECONDS, runs, True), ("nobody_clasps", 3.5, clasps, False),
-               ("nobody_squats", 2.4, squats, False), ("nobody_under", 3.0, under, False)),
+    "nobody": (("nobody_stands", 1.0, stands, True), ("nobody_runs", RUN_SECONDS, runs, True),
+               ("nobody_covers", 3.6, covers, False), ("nobody_rides", RIDE_SECONDS, rides, True), ("nobody_looks_left", 1.2, lambda rig: looks(rig, 1), False), ("nobody_looks_right", 1.2, lambda rig: looks(rig, -1), False),
+               ("nobody_under", 3.0, under, False)),
 }
 
 

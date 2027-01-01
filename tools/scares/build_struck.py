@@ -115,7 +115,9 @@ def body_of(rest, who: Person) -> tuple[gk.Mesh, gk.Mesh]:
         u, n = frame[:3, 0], frame[:3, 2]
         first = max(0.1, who.sleeve - 0.12)
         bare = [(e + (w - e) * first, u, n, 0.03, 0.03, {low: 1.0}, 0.0, 0), (e + (w - e) * (first + 0.97) / 2, u, n, 0.027, 0.024, {low: 0.6, "forearm_twist." + side: 0.4}, 0.25, 0),
-                (w - (w - e) * 0.03, u, n, 0.0245, 0.0195, {"forearm_twist." + side: 0.6, "hand." + side: 0.4}, 0.45, 0)]
+                (w - (w - e) * 0.03, u, n, 0.0245, 0.0195, {"forearm_twist." + side: 0.6, "hand." + side: 0.4}, 0.45, 0),
+                # Into the hand, or a bent wrist has a gap in it.
+                (w + (w - e) * 0.06, u, n, 0.024, 0.0165, {"hand." + side: 1.0}, 0.5, 0)]
         part = gk.Mesh()
         bk.tube(part, bare, 6, limb)
         bk.outwards(part)
@@ -656,7 +658,7 @@ PEOPLE: dict[str, Person] = {
     "bride": Person(bride_bend, dict(jaw=(27.0, 6.6, 0.7), eye=(2.85, 12.1, 6.2), ball=1.8, lids=(0.7, 0.6), skew=-0.4, brow_lift=(1.6, -0.9), teeth=(9, 1.3, 1.1), gap=0.24), bride_paint, bride_cloth,
                     scale=0.97, arms=1.14, shoulders=0.86, head=0.96, wide=0.9, hem=0.86, flare=2.1, ragged=0.03, sleeve=0.5, trousers=0.5, hand_colour=(182, 182, 174), hand_dirt=(34, 30, 34), glow=0.3),
     "nobody": Person(nobody_bend, dict(jaw=(25.0, 5.4, 0.8), skew=0.0), nobody_paint, nobody_cloth, scale=1.16, arms=1.22, shoulders=0.92, head=1.1, wide=0.94, hem=0.5, flare=0.95, ragged=0.05,
-                     sleeve=0.8, trousers=0.86, hand_colour=(170, 156, 146), hand_dirt=(62, 50, 54), eyes=False),
+                     sleeve=0.2, trousers=0.86, hand_colour=(170, 156, 146), hand_dirt=(62, 50, 54), eyes=False),
 }
 
 

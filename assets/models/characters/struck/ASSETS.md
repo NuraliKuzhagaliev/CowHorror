@@ -7,7 +7,7 @@
 | `char_vet.glb` | 0404, ветеринар. Висит за левую ногу; в файле стоит прямо, вниз головой его ставит игра | `vet_hangs`, `vet_grabs` |
 | `char_post.glb` | 0405, почтальон. `mouth_open` у него растягивает улыбку | `post_leans`, `post_greets` |
 | `char_bride.glb` | жена фермера, видна только в зеркале; фата отдельно (`bride_veil`) | `bride_waits`, `bride_slaps` |
-| `char_nobody.glb` | лишний и 0407 «без имени» (от него видна одна рука, `nobody_arms`) | `nobody_stands`, `nobody_runs`, `nobody_clasps`, `nobody_squats`, `nobody_under` |
+| `char_nobody.glb` | лишний и 0407 «без имени» (от него видна одна рука, `nobody_arms`) | `nobody_stands`, `nobody_runs`, `nobody_covers`, `nobody_rides`, `nobody_looks_left`, `nobody_looks_right`, `nobody_under` |
 
 Формы лица: `mouth_open`, `eyes_wide`, `eyes_shut` (включает `ScareFace`). У `char_nobody` глаз нет, под кожей открывается рот с нитями кожи.
 

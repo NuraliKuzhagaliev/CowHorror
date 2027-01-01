@@ -104,8 +104,23 @@ func is_playing() -> bool:
 	return _card != null or _story_has_it
 
 
+## What stays of it is in the world already.
+func has_left(id: String) -> bool:
+	return _left.has(id)
+
+
+## Host: only what is left of it, for everybody: it came before this level was built, and the save knows nothing of it.
+func leave(id: String, place: Transform3D) -> void:
+	if multiplayer.is_server() and _cards.has(id):
+		_apply_settled.rpc(id, place)
+
+
 func playing() -> String:
 	return _card.id if _card != null else ""
+
+
+func run_now() -> ScareRun:
+	return _run
 
 
 # ---- the story's own ---------------------------------------------------------------------------------------------------
@@ -293,7 +308,7 @@ func start(id: String, victim_peer: int) -> void:
 		card = _cards[EmptyHush.ID]
 	var run: ScareRun = _new_run(victim_peer, Transform3D.IDENTITY, 1)
 	run.place = card.pick_place(run)
-	_note(card.id, card.kind, victim_peer, card.way, card.sort)
+	_note(card.id, card.kind, victim_peer, card.way, card.sort, card.uses_up)
 	if card.id != EmptyHush.ID:
 		evening.append(card.id)
 	_apply_run.rpc(card.id, victim_peer, run.place, _rng.randi())

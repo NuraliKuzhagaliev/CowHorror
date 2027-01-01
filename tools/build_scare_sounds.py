@@ -768,7 +768,7 @@ def _() -> tuple[Sound, float]:
 @sound("hit_grin")
 def _() -> tuple[Sound, float]:
     teeth, air = unit(raw("grin_a", 0.56, 0.72)), even(raw("grin_a", 0.92, 1.7))
-    made = mix(0.85, (0, 1.0, teeth), (0, 0.9, crack(46)), (0.01, 0.75, body(0.5, 74, 40)), (0.03, 1.3, air))
+    made = mix(0.85, (0, 1.0, teeth), (0, 0.9, crack(46)), (0, 0.75, body(0.5, 74, 40)), (0.03, 1.3, air))
     return faded(pressed(faded(made, 0.0006, 0.06), 1.5), 0.0004, 0.1), HIT - 2.0
 
 

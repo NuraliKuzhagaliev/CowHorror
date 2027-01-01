@@ -42,6 +42,10 @@ var _belt: BeltKey
 var glass: FarmerAtGlass
 var _pickup: FarmPickup
 var hook: CoatHook
+## Those that lie in wait at places of their own (docs/SCARES.md, section 8).
+var ambushes: Ambushes
+## Nothing lies in wait for whoever has only just come back (seconds).
+const SETTLES: float = 20.0
 ## One evening has the coat or the hand from the hollow, not both: the id of the one it is.
 var one_of_two: String = ""
 var _by_coat: int = 0
@@ -109,6 +113,10 @@ func _ready() -> void:
 	_pickup.vehicle.engine_changed.connect(_on_engine)
 	_furniture.used.connect(_on_used)
 	ScareWarmUp.show_once(_level, asel)
+	var letter: YourLetter = YourLetter.new()
+	letter.furniture = _furniture
+	ambushes = Ambushes.create(_level, director, [FourthCarcass.new(), letter, TheFitting.new(), UnderTheBed.new(), HeRuns.new()], may_ambush)
+	ambushes.settles = SETTLES
 
 
 func _physics_process(delta: float) -> void:
@@ -129,6 +137,14 @@ func _physics_process(delta: float) -> void:
 ## Nothing of these beside what the evening has going on, nor while he counts in his den: whoever crawls for his life has enough.
 func _is_free() -> bool:
 	return director.is_free() and not lurk.is_counting()
+
+
+## Before the farmer is home, or while he is well away from the place; not while one of them already has somebody in hand.
+func may_ambush(at: Vector3) -> bool:
+	var farmer: FarmsteadFarmer = _hunters.farmer
+	if _story.phase not in [FarmsteadStory.Phase.LOOK, FarmsteadStory.Phase.SEARCH, FarmsteadStory.Phase.KEY, FarmsteadStory.Phase.START] or lurk.is_counting() or glass.is_on():
+		return false
+	return not farmer.is_active or farmer.global_position.distance_to(at) >= Ambushes.HE_IS_OFF
 
 
 func _has_been(id: String) -> bool:
