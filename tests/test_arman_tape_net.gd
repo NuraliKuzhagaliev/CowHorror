@@ -58,7 +58,7 @@ func _footage(side: SubViewport) -> ArmanFootage:
 func _png(colour: Color) -> PackedByteArray:
 	var image: Image = Image.create(ArmanFootage.SIZE.x, ArmanFootage.SIZE.y, false, Image.FORMAT_RGB8)
 	image.fill(colour)
-	return TapeStills.encode(image, ArmanFootage.SIZE)
+	return TapeFrame.encode(image)
 
 
 func test_a_closed_part_reaches_the_client_frame_by_frame() -> void:

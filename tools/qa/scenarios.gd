@@ -52,6 +52,10 @@ func _pace(plays: bool) -> void:
 		await bot.go(Array(RiversideKit.ROUTE), 2.5, false, func() -> bool: return ride.phase >= RiversideStory.Phase.FAR_RIDE, 60.0)
 	await bot.wait_for(func() -> bool: return ride.phase >= RiversideStory.Phase.FAR_RIDE, 60.0, "FAR_RIDE (time skip)")
 	await bot.wait(1.7)
+	if bot.until == "river":
+		ride.footage.end_clip()
+		_save_reels()
+		return
 	if plays:
 		await _tag(ride, PackedVector3Array(_world(RiversideStory.ROUTE_FAR)), func() -> bool: return ride.phase >= RiversideStory.Phase.SHOPPING)
 	else:

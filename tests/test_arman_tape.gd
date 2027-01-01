@@ -19,7 +19,7 @@ func before_each() -> void:
 func _png(colour: Color) -> PackedByteArray:
 	var image: Image = Image.create(ArmanFootage.SIZE.x, ArmanFootage.SIZE.y, false, Image.FORMAT_RGB8)
 	image.fill(colour)
-	return TapeStills.encode(image, ArmanFootage.SIZE)
+	return TapeFrame.encode(image)
 
 
 # ---- the scene ------------------------------------------------------------------------------------------------------
@@ -31,7 +31,7 @@ func test_the_counts_from_the_network_are_clamped() -> void:
 
 
 func test_each_part_lasts_as_long_as_it_was_filmed() -> void:
-	var counts: Array[int] = [10, 16, 40]
+	var counts: Array[int] = [20, 32, 40]
 	var plan: Dictionary = RoadScenes.layout(counts)
 	var start: Array[float] = plan["start"]
 	var length: Array[float] = plan["length"]
@@ -42,7 +42,7 @@ func test_each_part_lasts_as_long_as_it_was_filmed() -> void:
 	assert_almost_eq(start[2], start[1] + length[1], 0.001, "the fall follows the tree at once")
 	assert_eq(int(RoadScenes.frame_at(0.1, counts)["part"]), -1, "static first")
 	var ride: Dictionary = RoadScenes.frame_at(start[0] + 1.6, counts)
-	assert_eq([int(ride["part"]), int(ride["frame"])], [0, 3])
+	assert_eq([int(ride["part"]), int(ride["frame"])], [0, 6])
 	assert_eq(int(RoadScenes.frame_at(start[0] + length[0] + 0.1, counts)["part"]), -1, "the gap")
 	var taken: Dictionary = RoadScenes.frame_at(start[2] + 9.99, counts)
 	assert_eq([int(taken["part"]), int(taken["frame"])], [2, 39])

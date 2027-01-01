@@ -608,6 +608,16 @@ func the_recording() -> void:
 	await bot.go(road(s).filter(func(point: Vector3) -> bool: return point.x > bot.player().global_position.x + 3.0), 3.0, false,
 		func() -> bool: return s.phase > SteppeStory.Phase.RIDE, 20.0)
 	await _phase_is(s, SteppeStory.Phase.STOP, 60.0)
+	# A hand for his last shot first, his face to him; then to work.
+	if bot.until != "busy":
+		while s.goodbye.step < ArmanGoodbye.Step.FILMS and s.phase <= SteppeStory.Phase.REPAIR:
+			bot.look_at_point(s.friend.global_position + Vector3.UP)
+			await bot.wait(0.1)
+		for tick: int in 40:
+			bot.look_at_point(s.friend.global_position + Vector3.UP * 1.4)
+			if tick == 8:
+				bot.player().signals.wave()
+			await bot.wait(0.1)
 	var others: Array[Player] = []
 	if bot.until == "four":
 		others = _three_more()

@@ -26,6 +26,11 @@ const FOV: float = TapeShot.WIDEST
 const REACH: float = 40.0
 ## Whoever is so far round from where the camera points (radians) is found by it and filmed.
 const FINDS: float = 1.25
+## By day he turns the camera to somebody this near, and holds it out to them so far and so high.
+const TURNS_TO: float = 30.0
+const HOLDS_OUT: Vector2 = Vector2(1.3, 0.5)
+## Somebody is beside him when he is nearer than this, and so far off the two of them are filmed (metres).
+const BESIDE: float = 3.2
 ## A hand holds it: how far it sways (radians, at the widest; less the nearer it is zoomed), and how quickly.
 const SWAYS: Vector2 = Vector2(0.022, 0.016)
 const SWAY_RATE: Vector2 = Vector2(1.3, 1.9)
@@ -199,7 +204,7 @@ func _film_clip_on(delta: float) -> void:
 		_clock = 0.0
 		var key: StringName = _clip_key
 		var light: TapeShot.Light = TapeShot.Light.LAMP if key in AFTER_DARK else TapeShot.Light.DAY
-		var bytes: PackedByteArray = await _shoot(_in_his_hand(_shot_of_them(light)))
+		var bytes: PackedByteArray = await _shoot(_in_his_hand(_shot_of_the_day(light)))
 		if key == _clip_key and not bytes.is_empty():
 			_clip.append(bytes)
 			if _clip.size() > ArmanReel.MAX_FRAMES:
@@ -258,6 +263,32 @@ func _shot_of_them(light: TapeShot.Light) -> TapeShot:
 	var before_it: Array[Vector3] = _feet().filter(func(at: Vector3) -> bool:
 		return at.distance_to(lens.origin) <= REACH and absf(wrapf(PathWalker.yaw_of(at - lens.origin) - ahead, -PI, PI)) <= FINDS)
 	return TapeShot.of_people(lens.origin, before_it, light) if not before_it.is_empty() else TapeShot.make(lens, FOV, light)
+
+
+## A recording of the day is never an empty road while somebody is there: with nobody before the lens he turns it to them.
+func _shot_of_the_day(light: TapeShot.Light) -> TapeShot:
+	var lens: Transform3D = camcorder.lens()
+	if in_frame() == 0:
+		var feet: Array[Vector3] = _feet().filter(func(at: Vector3) -> bool: return at.distance_to(lens.origin) <= TURNS_TO)
+		if not feet.is_empty():
+			return turned_to(lens, feet, light)
+	return _shot_of_them(light)
+
+
+## Pure: the camera in his stretched hand, past his own back, at whoever is nearest. With somebody right beside him it is turned round on
+## them both.
+static func turned_to(lens: Transform3D, feet: Array[Vector3], light: TapeShot.Light) -> TapeShot:
+	var nearest: Vector3 = feet[0]
+	for one: Vector3 in feet:
+		if one.distance_squared_to(lens.origin) < nearest.distance_squared_to(lens.origin):
+			nearest = one
+	var way: Vector3 = Vector3(nearest.x - lens.origin.x, 0.0, nearest.z - lens.origin.z)
+	var up: Vector3 = Vector3.UP * HOLDS_OUT.y
+	if way.length() > BESIDE:
+		return TapeShot.of_people(lens.origin + way.normalized() * HOLDS_OUT.x + up, feet, light)
+	var back: Vector3 = Vector3(lens.basis.z.x, 0.0, lens.basis.z.z).normalized()
+	var himself: Vector3 = Vector3(lens.origin.x, nearest.y, lens.origin.z)
+	return TapeShot.of_people(nearest.lerp(himself, 0.5) + back * BESIDE + Vector3.UP * (lens.origin.y - nearest.y) + up, [nearest, himself] as Array[Vector3], light)
 
 
 ## Where the others stand who live.
