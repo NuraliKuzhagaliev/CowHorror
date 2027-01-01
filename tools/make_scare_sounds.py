@@ -108,6 +108,11 @@ TAKES: dict[str, tuple[float, float, str]] = {
                   f"flame, the glass drops back with a clink. {DRY}"),
     "fridge_b": (5, 0.7, "An old refrigerator compressor stops: a relay click, the heavy motor shakes on its springs, clanks four times slower and slower "
                  "against the metal case, the last rattle of bottles, silence. Close, no music."),
+    # Arman at the tenth fall (ArmanKnock).
+    "boy_a": (5, 0.7, "A seventeen year old boy screams in rage right into your face from ten centimetres: two separate long full-force screams, each "
+              f"starting at once at full volume, voice breaking, torn, hoarse, hateful, then silence. {DRY} Horror."),
+    "boy_b": (4, 0.6, "One explosive scream of a teenage boy at arm's length that does not sound human any more: no build-up, a cracked high voice with a "
+              f"deep rattling growl under it, a second and a half long, cut off abruptly. {DRY} Terrifying."),
     "belly_a": (6, 0.6, "Inside the stomach of a huge living animal: slow wet gurgles, thick liquid moving, a deep muffled rumble of breath around the "
                 "microphone, continuous, no music."),
 }

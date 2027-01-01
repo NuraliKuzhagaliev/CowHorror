@@ -86,6 +86,8 @@ const FREE_DOWN_THE_HILL: float = 250.0
 const AT_THE_END: float = 8.0
 ## He is this near to the fence of the bridge: the players may lay hands on it (metres).
 const GATE_NEAR: float = 30.0
+## So near to the end of a way nobody knocks him off his bike any more (metres).
+const SPARED_UNTIL: float = 32.0
 ## So many lamps have to come on for somebody before him until he says something about it.
 const LAMPS_IN_A_ROW: int = 2
 ## The talks of the first ride begin at these metres of his route; between them the team passes the bench (BenchCouple).
@@ -245,6 +247,8 @@ var intro: BridgeIntro
 var bell: ArmanBell
 ## What he shares with them by the bikes.
 var half: HalfBar
+## He can be knocked off his bike on every ride (ArmanKnock).
+var rammed: ArmanKnock
 ## His mug and the tag with it; null: the chapter without it (MugGame.MUG_GAME).
 var mug: MugGame
 ## A new key was shown so long ago (seconds): the next one waits.
@@ -413,6 +417,9 @@ static func create(level: Node3D) -> RiversideStory:
 	MarchMemory.listen(story.talk)
 	AbsentFriends.create(level, story)
 	story.patience.before_bringing = story._put_in_a_saddle
+	story.rammed = ArmanKnock.create(level, story.friend, story.narrator)
+	story.rammed.may_fall = story.can_spare_him
+	story.rammed.is_rough = story._is_tag_on
 	if MugGame.MUG_GAME:
 		story.mug = MugGame.create(level, story.friend, story.talk)
 		story.mug.may_begin = story._may_begin_a_game
@@ -488,6 +495,10 @@ func tick(delta: float) -> void:
 		PhaseLog.note("riverside", str(Phase.find_key(phase)), get_tree())
 	phase_time += delta
 	_key_ago += delta
+	if rammed != null and rammed.is_on():
+		# He lies on the road: seconds, and the story stands still for them.
+		phase_time -= delta
+		return
 	if mug != null:
 		mug.tick(delta)
 	if couple != null and phase in [Phase.GATHER, Phase.RIDE]:
@@ -601,6 +612,7 @@ func beep() -> void:
 func on_time_skip() -> void:
 	if not multiplayer.is_server():
 		return
+	rammed.stop()
 	# They were all over the line before he had done by the bikes.
 	half.put_away()
 	friend.mount()
@@ -618,7 +630,7 @@ func on_time_skip() -> void:
 # ---- a saved game -------------------------------------------------------------------------------------
 
 func get_state() -> Dictionary:
-	return {"phase": int(phase), "met": _gather_step != GatherStep.INTRO, "answers": WhoAnswers.state(), "march": MarchMemory.is_shared()}
+	return {"phase": int(phase), "met": _gather_step != GatherStep.INTRO, "falls": ArmanKnock.state(), "answers": WhoAnswers.state(), "march": MarchMemory.is_shared()}
 
 
 ## Host: a save taken after the first time skip goes on there (the skip is played again); any other starts the level.
@@ -627,6 +639,7 @@ func set_state(state: Dictionary) -> void:
 	if not multiplayer.is_server() or not (saved is int or saved is float):
 		return
 	WhoAnswers.restore(state.get("answers"))
+	ArmanKnock.restore(state.get("falls"))
 	MarchMemory.restore(state.get("march"))
 	if str(state.get("met", false)) == "true" or int(saved) > Phase.GATHER:
 		# Not by way of the end of the first scene: nothing is saved while a save is being put back.
@@ -930,6 +943,16 @@ func on_spilled(_peer: int) -> void:
 		return
 	_is_grass_said = true
 	talk.play(ChapterOneTalks.IN_THE_GRASS, friend.global_position)
+
+
+## Host: on a ride, when nothing of the story is at hand in the next few seconds: then he may be knocked down.
+func can_spare_him() -> bool:
+	if phase not in [Phase.RIDE, Phase.FAR_RIDE, Phase.TO_BRIDGE, Phase.TO_SKIP] or hush != null and hush.is_quiet() or _is_at_gate:
+		return false
+	if mug != null and mug.stage in [MugGame.Stage.LISTENING, MugGame.Stage.BEHIND] or spill != null and spill.is_on() or _level.get(&"_is_cutting") == true:
+		return false
+	var end: float = _cut_at() if phase == Phase.RIDE else PathWalker.length(_route)
+	return end - friend.distance >= SPARED_UNTIL
 
 
 func _is_tag_on() -> bool:

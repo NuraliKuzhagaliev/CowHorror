@@ -164,12 +164,13 @@ const FIELD: Dictionary[FieldHunt.Line, Array] = {
 ## Text keys (without the variant for one or for many) that are said in panic, and those that are whispered.
 const PANIC: Array[String] = [
 	"S4_HEY", "S4_SORRY", "S5_THING", "WC_SAW_ASK", "S6_MOVE", "S6_GO", "BH_YOUR_HAND", "S9_WHAT", "S9_THINGS", "S9_WHISTLE", "S9_NO_SIGNAL", "S10_BIKES", "S10_BEHIND",
-	"S10_JUMPED", "S11_RIGHT", "FIELD_GO", "C1_LIGHTS_ON", "C1_IN_FRONT",
+	"S10_JUMPED", "S11_RIGHT", "FIELD_GO", "C1_LIGHTS_ON", "C1_IN_FRONT", "KNOCK_1", "KNOCK_SCREAM",
 ]
 const WHISPER: Array[String] = [
 	"C1_BENCH_HUSH", "S4_HOME", "S5_NOTHING_LEFT", "S10_JUST_COW", "FIELD_SLOW", "FIELD_HEARD", "FIELD_LIGHTS", "FIELD_WHISTLE", "FIELD_RELIEF",
 	"FIELD_WAIT", "FIELD_RIDE_ON",
 	"C1_MISSED", "C1_DARK", "C1_LAMPS", "C1_ONE_BY_ONE", "C1_ASKED", "C1_LAMP_BACK",
+	"KNOCK_7", "KNOCK_8", "KNOCK_9", "KNOCK_WARNED",
 ]
 
 

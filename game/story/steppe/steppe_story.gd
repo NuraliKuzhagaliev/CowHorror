@@ -29,6 +29,8 @@ const HOLD_EVERY: float = 0.2
 ## repair is over (tests/test_tree_loss.gd measures both).
 const WALK_SPEED: float = 2.55
 const NEAR_TEAM: float = 18.0
+## So near to where he stops nobody knocks him off his bike any more (metres).
+const SPARED_UNTIL: float = 32.0
 const SEAT_DELAY: float = 1.5
 ## Seconds after the stop until those who still sit on a bike are put on their feet.
 const DISMOUNT_AFTER: float = 7.0
@@ -143,6 +145,8 @@ const HERD_YAWS: Array[float] = [0.4, 2.1, -1.3, 3.0, -0.2, 1.1]
 var phase: Phase = Phase.SEAT
 var phase_time: float = 0.0
 var friend: RoadFriend
+## He can be knocked off his bike on the ride.
+var rammed: ArmanKnock
 ## Two rings: "I'm here", until the thorns.
 var bell: ArmanBell
 var third_bell: ThirdBell
@@ -258,6 +262,8 @@ static func create(level: Node3D) -> SteppeStory:
 	level.add_child(story.friend)
 	story.bell = ArmanBell.create(level, story.friend)
 	WhoAnswers.create(level, story.bell)
+	story.rammed = ArmanKnock.create(level, story.friend, story.narrator)
+	story.rammed.may_fall = story.can_spare_him
 	story.tuesday = TuesdayTalk.new(story.friend, story.talk, story.narrator)
 	story.third_bell = ThirdBell.create(level, story.bell, story.friend)
 	story.third_bell.may_come = story.is_followed
@@ -445,6 +451,9 @@ func tick(delta: float) -> void:
 	var team: Array[Player] = living(Graybox.players(get_tree()))
 	if not multiplayer.is_server() or team.is_empty() or loss == null:
 		return
+	if rammed.is_on():
+		# He lies on the road: seconds, and the story stands still for them.
+		return
 	phase_time += delta
 	stage.tick(delta, team)
 	talk.tick(delta, _nearest_to(team, _marks["marker_bikes_parked"]).global_position if phase >= Phase.WALK else friend.global_position)
@@ -537,7 +546,7 @@ func _objective(key: String) -> void:
 # ---- a saved game -------------------------------------------------------------------------------------
 
 func get_state() -> Dictionary:
-	return {"phase": int(phase), "answers": WhoAnswers.state(), "march": MarchMemory.is_shared()}
+	return {"phase": int(phase), "falls": ArmanKnock.state(), "answers": WhoAnswers.state(), "march": MarchMemory.is_shared()}
 
 
 ## Host: the story goes on from the checkpoint (they are taken when the bikes are mended, after the recording and when she has
@@ -552,6 +561,7 @@ func set_state(state: Dictionary) -> void:
 		return
 	circle.finish()
 	WhoAnswers.restore(state.get("answers"))
+	ArmanKnock.restore(state.get("falls"))
 	MarchMemory.restore(state.get("march"))
 	if int(saved) in [Phase.MENDED, Phase.AFTER, Phase.REVEAL, Phase.FIELD]:
 		thorns.skip()
@@ -601,6 +611,7 @@ func _seat(team: Array[Player]) -> void:
 		# Whoever fell with the bridge gets up now and rides with the others.
 		DeathDirector.current.on_checkpoint(_marks["spawn_loc03"] + Vector3.UP * 0.4)
 		team = Graybox.players(get_tree())
+	_one_bike_each()
 	var bikes: Array[Vehicle] = _bikes()
 	var index: int = 0
 	for player: Player in team:
@@ -611,7 +622,6 @@ func _seat(team: Array[Player]) -> void:
 	friend.mount()
 	friend.start(_route, 0.0)
 	# He films the ride, the others behind him.
-	_one_bike_each()
 	friend.film(true)
 	loss.set_lamp(true)
 	_enter(Phase.RIDE)
@@ -625,6 +635,12 @@ func _film_the_ride() -> void:
 
 
 ## Where he comes to a stand: before the swarm until it is over, at the bus stop until he has filmed the dark, at the end.
+## Host: on the ride, with neither the swarm nor the bus stop at hand in the next few seconds: then he may be knocked down.
+func can_spare_him() -> bool:
+	return phase == Phase.RIDE and not swarm.is_blocking() and events.state in [RoadEvents.State.WAITING, RoadEvents.State.PAST] \
+		and _he_stops_at() - friend.distance >= SPARED_UNTIL
+
+
 func _he_stops_at() -> float:
 	return minf(PathWalker.length(_route), events.holds_him_at(_route) if swarm.is_over() else _swarm_at() - LocustSwarm.STANDS_OFF)
 
@@ -1208,6 +1224,7 @@ func _seat_the_risen(risen: Array[Player]) -> void:
 
 ## Host: these sit on free bikes on the track of the field, the first at this metre, the others behind, and roll.
 func _mount(team: Array[Player], first: float) -> void:
+	_one_bike_each()
 	var free: Array[Vehicle] = _bikes().filter(func(bike: Vehicle) -> bool:
 		return bike.driver() == 0 or team.any(func(player: Player) -> bool: return bike.driver() == player.get_multiplayer_authority()))
 	for index: int in mini(team.size(), free.size()):
@@ -1224,7 +1241,6 @@ func _mount(team: Array[Player], first: float) -> void:
 ## Host: the whole team in the saddle at the first of the corn (a retry, or a save from there); they know the silence.
 func _start_in_the_field() -> void:
 	_is_mounting = true
-	_one_bike_each()
 	_is_in_the_field = true
 	_open_the_field(0.5)
 	# A save puts everybody on their feet at its spawn point a moment from now.
@@ -1459,6 +1475,7 @@ func _give_the_camera_back() -> void:
 ## Host: the bikes stand in a file at the parking place again, ahead of where the team stands (a retry of the chase).
 func _park_the_bikes() -> void:
 	var spot: Vector3 = _marks["marker_bikes_parked"]
+	_one_bike_each()
 	var bikes: Array[Vehicle] = _bikes()
 	for index: int in bikes.size():
 		bikes[index].return_to(spot + Vector3(BIKES_AHEAD + index * BIKE_SPACING, 0.4, 0.0))
@@ -1472,10 +1489,16 @@ func _checkpoint(checkpoint_id: String, spawn: Vector3) -> void:
 		service.reach(_level, checkpoint_id, spawn + Vector3.UP * 0.4, LEVEL_INDEX)
 
 
+## Host: whoever has just got up has a bike too, and there is none too many (nobody sees them come: a cut).
+func _one_bike_each() -> void:
+	var bikes: TeamBikes = TeamBikes.of(_level)
+	if bikes != null:
+		bikes.settle(true)
+
+
 func _bikes() -> Array[Vehicle]:
 	var out: Array[Vehicle] = []
 	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
-	_one_bike_each()
 		if _level.is_ancestor_of(node) and node is Vehicle:
 			out.append(node as Vehicle)
 	return out
@@ -1487,13 +1510,6 @@ func _all_within(team: Array[Player], at: Vector3, reach: float) -> bool:
 
 func _any_within(team: Array[Player], at: Vector3, reach: float) -> bool:
 	return at.is_finite() and team.any(func(player: Player) -> bool: return player.global_position.distance_to(at) < reach)
-
-
-## Host: whoever has just got up has a bike too, and there is none too many (nobody sees them come: a cut).
-func _one_bike_each() -> void:
-	var bikes: TeamBikes = TeamBikes.of(_level)
-	if bikes != null:
-		bikes.settle(true)
 
 
 ## Arman leads as on every ride (RideLead): ahead of them, waiting for whoever falls behind; nobody rides far ahead.

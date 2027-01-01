@@ -225,7 +225,7 @@ static func is_past_the_end(at: Vector3) -> bool:
 
 func _physics_process(delta: float) -> void:
 	_quiet = maxf(_quiet - delta, 0.0)
-	if _quiet > 0.0 or _is_cutting or not multiplayer.is_server():
+	if _quiet > 0.0 or _is_cutting or not multiplayer.is_server() or is_instance_valid(story) and story.rammed.is_on():
 		return
 	if _is_somebody_at_the_last():
 		cut_to_far()

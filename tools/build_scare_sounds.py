@@ -216,6 +216,20 @@ def _() -> tuple[Sound, float]:
     return hit(mix(1.0, (0, 1.0, even(voice)), (0, 0.6, even(lower))), (76, 0.75), 0.95, body(0.95, 80, 48), 12)
 
 
+@sound("hit_arman_1")
+def _() -> tuple[Sound, float]:
+    # As long as he holds them; his own voice an octave lower comes up under it.
+    voice = raw("boy_b", 0.33, 1.72)
+    lower = np.interp(times(len(voice)), [0, 0.35, 0.9], [0.15, 0.4, 0.8])
+    return hit(mix(1.36, (0, 1.0, even(voice)), (0, 1.0, even(at_rate(voice, 0.5))[: len(voice)] * lower)), (78, 0.6), 1.36, body(1.36, 84, 46), 13, low_share=0.4)
+
+
+@sound("hit_arman_2")
+def _() -> tuple[Sound, float]:
+    voice = raw("boy_a", 0.78, 2.2)
+    return hit(mix(1.4, (0, 1.0, even(voice)), (0, 0.55, even(at_rate(voice, 0.62))[: len(voice)])), (88, 0.65), 1.4, body(1.4, 90, 50), 14, low_share=0.4)
+
+
 def _scream_to_moo(scream: Sound, moo: Sound, seed: int, turn: float, seconds: float) -> tuple[Sound, float]:
     """The scream sinks two octaves, and what comes out of the bottom of it is a cow."""
     slide = at_rate(scream, bend([(0, 1.02), (turn, 1.0), (turn + 0.16, 0.62), (turn + 0.34, 0.36), (seconds, 0.3)]))
