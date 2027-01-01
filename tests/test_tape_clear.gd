@@ -188,3 +188,11 @@ func test_the_viewfinder_lies_under_what_is_said_and_goes_with_the_interface() -
 	assert_false(finder._lens.visible, "a scene that hides the interface")
 	finder._view.visible = true
 	assert_true(finder._lens.visible)
+
+
+func test_a_folder_shows_something_that_can_be_made_out() -> void:
+	ArmanReel.clear()
+	for folder: CameraFiles.Folder in CameraFiles.folders(2):
+		if folder.files.size() > 1:
+			assert_ne(folder.face().id, CameraFiles.LAST_TAPE, folder.name)
+	assert_null(CameraFiles.Folder.new().face())

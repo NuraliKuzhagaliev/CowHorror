@@ -97,6 +97,14 @@ class Folder:
 	var locked_key: String = ""
 	var files: Array[Entry] = []
 
+	## The file whose picture stands for it: the newest, but not his last recording before they have seen it (there is nothing to
+	## make out on it yet). Null: it is empty.
+	func face() -> Entry:
+		for file: Entry in files:
+			if file.id != LAST_TAPE or file.is_filmed():
+				return file
+		return files[0] if not files.is_empty() else null
+
 
 ## The folders as they stand on the camera, the last day first.
 static func folders(players: int) -> Array[Folder]:

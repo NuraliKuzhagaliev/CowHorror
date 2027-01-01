@@ -522,7 +522,7 @@ func _draw_folder_preview(folder: CameraFiles.Folder) -> void:
 	if folder.locked_key != "":
 		Pixel.centred(_paper, PREVIEW.get_center() - Vector2(0.0, 12.0), Pixel.LOCK, TapeDraw.DIM, 3)
 	elif not folder.files.is_empty():
-		_draw_picture(PREVIEW, folder.files[0])
+		_draw_picture(PREVIEW, folder.face())
 	Pixel.text(_paper, PREVIEW.position + Vector2(0.0, PREVIEW.size.y + 8.0), CameraFiles.with_weekday(folder.date), TapeDraw.DIM)
 	if folder.locked_key == "":
 		Pixel.to_the_right(_paper, PREVIEW.end + Vector2(0.0, 8.0), str(folder.files.size()), TapeDraw.DIM)
@@ -553,7 +553,7 @@ func _draw_file(file: CameraFiles.Entry) -> void:
 	# What nobody asked it to show has its day under it, big.
 	var is_dated: bool = browser.by_itself == CameraBrowser.ByItself.SHOWS_THE_LIGHTS
 	var strip: float = lines * Pixel.LINE + 8.0 + hint + (DATE_LINE if is_dated else 0.0)
-	_paper.draw_rect(Rect2(0.0, SCREEN.y - strip, SCREEN.x, strip), Color(0.0, 0.0, 0.0, 0.96), true)
+	_paper.draw_rect(Rect2(0.0, SCREEN.y - strip, SCREEN.x, strip), Color.BLACK, true)
 	_paper.draw_rect(Rect2(0.0, 0.0, SCREEN.x, 16.0), Color(0.0, 0.0, 0.0, 0.7), true)
 	Pixel.text(_paper, Vector2(8.0, 4.0), file.id, TapeDraw.INK)
 	if is_dated:
