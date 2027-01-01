@@ -192,6 +192,8 @@ func _add_developer_tools() -> void:
 
 
 func _exit_tree() -> void:
+	# The engine does not let go of the project's own pointer by itself, and then complains of it at the end.
+	Input.set_custom_mouse_cursor(null)
 	CutscenePlayer.enabled = false
 	Net.handshake.describe_game = Callable()
 
