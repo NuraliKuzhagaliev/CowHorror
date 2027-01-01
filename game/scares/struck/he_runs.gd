@@ -9,8 +9,8 @@ const ID: String = "he_runs"
 ## The yard: x and z. Whoever is inside it may see him, and he stands inside it.
 const YARD: Rect2 = Rect2(38.0, -95.0, 48.0, 34.0)
 const FAR_OFF: Vector2 = Vector2(19.0, 26.0)
-## Beside the way they look, not in it (radians): nobody sees him come.
-const BESIDE: Vector2 = Vector2(0.75, 1.5)
+## Beside the way they look, not in it (radians), and dark at first: nobody sees him come.
+const BESIDE: Vector2 = Vector2(0.45, 1.2)
 const TRIES: int = 8
 const COMES_AFTER: float = 2.0
 const WAITS: float = 25.0
@@ -117,7 +117,7 @@ func _take_his_place(team: Array[Player]) -> void:
 			if not is_in_yard(at):
 				continue
 			at = StruckMarks.ground(player, at, 2.0, 5.0)
-			if _is_clear(player, at) and not team.any(func(other: Player) -> bool: return InSight.sees(other, at + Vector3.UP * 1.6, 60.0, 0.55)):
+			if _is_clear(player, at) and not team.any(func(other: Player) -> bool: return InSight.sees(other, at + Vector3.UP * 1.6, 60.0, 0.91)):
 				post.prepare(self, Transform3D(Struck.turned_to(at, player.global_position), at), true)
 				return
 

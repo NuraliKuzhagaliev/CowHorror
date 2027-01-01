@@ -23,7 +23,7 @@ const ENDS_AT: float = 3.2
 const HOLDS: float = 1.3
 const TURNS: float = 0.45
 ## They look past the hand, to where the arm comes from (metres).
-const LOOKS_PAST: float = 0.3
+const LOOKS_PAST: float = 0.1
 const SCRAPES_AT: float = 1.42
 
 var arm: Struck
@@ -115,7 +115,7 @@ func tick(run: ScareRun, delta: float) -> bool:
 		if run.clock < TURNS:
 			_look_down(run.victim(), _hand(run) + run.place.basis.z * LOOKS_PAST, 1.0 - exp(-11.0 * delta))
 	if run.clock < 2.4:
-		run.kit.light_face(_hand(run), _hand(run) + Vector3.UP * 0.7 - run.place.basis.z * 0.4, 1.7 * clampf((2.4 - run.clock) * 2.0, 0.0, 1.0))
+		run.kit.light_face(_hand(run), _hand(run) + Vector3.UP * 0.7 - run.place.basis.z * 0.4, 1.15 * clampf((2.4 - run.clock) * 2.0, 0.0, 1.0))
 	else:
 		run.kit.dark()
 	if not _scrapes and run.clock >= SCRAPES_AT:

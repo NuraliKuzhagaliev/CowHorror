@@ -2294,7 +2294,14 @@ func _ambush(id: String, way: Array[Vector3], look: Vector3, seconds: float = 12
 			break
 		var there: bool = await _farm_go(to, 0.5)
 		bot.log_("AMBUSH way to %s: %s, now %s" % [to, there, bot._where()])
-	if not ScareDirector.has_been(id):
+	if id == HeRuns.ID:
+		# Somebody in an open yard at night looks about.
+		for turn: int in 28:
+			if ScareDirector.has_been(id):
+				break
+			bot.look_at_point(bot.player().global_position + Vector3(0.0, 1.5, -9.0).rotated(Vector3.UP, turn * 0.5))
+			await bot.wait(1.3)
+	elif not ScareDirector.has_been(id):
 		bot.look_at_point(look)
 	_check("ambush %s has the player" % id, await bot.wait_for(func() -> bool: return ScareDirector.has_been(id), seconds, id), "evening %s" % [ScareDirector.evening])
 	await bot.wait(0.3)
@@ -2322,6 +2329,36 @@ func farm_bed() -> void:
 
 func farm_yard() -> void:
 	await _ambush(HeRuns.ID, [Vector3(68.0, 0.1, -72.0), Vector3(80.0, 0.1, -86.0), Vector3(66.0, 0.1, -70.0)], Vector3(60.0, 1.5, -88.0), 40.0)
+
+
+## The first road at night, ridden as a player rides it, from the cut: the one of its two ambushes that is asked for (by lot in the game).
+func _night_ambush(id: String) -> void:
+	await menu_solo()
+	await bot.wait(5.0)
+	var ride: RiversideStory = bot.story() as RiversideStory
+	ride.intro.end()
+	bot.level().call(&"cut_to_far")
+	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.FAR_RIDE, 20.0, "FAR_RIDE")
+	var post: Ambushes = Ambushes.of(bot.level())
+	bot.log_("AMBUSH by lot %s, asked for %s" % [post.only, id])
+	post.only = id
+	post.struck.connect(func(hit: String) -> void:
+		bot.log_("AMBUSH %s hits %.1f s into the road at %s" % [hit, ride.phase_time, bot._where()])
+		bot.shot("hit_" + hit))
+	await bot.wait(1.7)
+	if bot.player().vehicle == null:
+		await bot.mount()
+	await bot.go(_world(RiversideStory.ROUTE_FAR), 2.5, false, func() -> bool: return ride.phase >= RiversideStory.Phase.SHOPPING, 40.0)
+	_check("ambush %s has the rider" % id, ScareDirector.has_been(id), "evening %s, phase %s" % [ScareDirector.evening, _phase_now()])
+	_check("the rider is still on the road", bot.player() != null and not bot.player().is_dead)
+
+
+func night_hands() -> void:
+	await _night_ambush(GuessWho.ID)
+
+
+func night_rider() -> void:
+	await _night_ambush(RidesBeside.ID)
 
 
 func _the_wheel(pickup: FarmPickup) -> void:

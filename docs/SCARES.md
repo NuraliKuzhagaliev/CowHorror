@@ -373,6 +373,14 @@
 
 **Не вошло:** «Сквозь спицы» (ремонт у дерева): через 9 секунд после ремонта кричит Арман, два удара подряд съели бы друг друга.
 
+### Как посмотреть
+
+- Стенд: `res://tools/scare_lab/scare_lab.tscn -- <слово>`. Слова: `carcass`, `letter`, `fitting`, `bed`, `runs`, `guess`, `beside`; добавка `friend`
+  показывает то же глазами друга, `soft` мягкий режим.
+- Бот в настоящем уровне, пешком, ничего не запуская руками: `run=farm_carcass`, `farm_letter`, `farm_mirror`, `farm_bed`, `farm_yard`, `night_hands`,
+  `night_rider` (`tools/qa/qa_bot.tscn`).
+- Код: `game/scares/struck/`. Новая засада: класс от `Ambush` и строчка в `Ambushes.create` своего уровня.
+
 ## 7. Порядок
 
 | Волна | Что |
