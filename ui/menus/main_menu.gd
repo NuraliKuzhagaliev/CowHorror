@@ -53,6 +53,7 @@ var _counted: Dictionary[Label, Array] = {}
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	MenuSounds.create(self)
 	_stage = MenuStage.create(MenuPlace.of_the_save())
 	add_child(_stage)
 	_screen = CameraPanel.create(_stage)

@@ -104,6 +104,11 @@ func is_playing() -> bool:
 	return _card != null or _story_has_it
 
 
+## Host: one is chosen and waits for its moment.
+func is_about_to() -> bool:
+	return _chosen != null
+
+
 func playing() -> String:
 	return _card.id if _card != null else ""
 
