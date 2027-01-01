@@ -358,6 +358,9 @@ func test_every_cow_sound_exists_is_mono_and_loads() -> void:
 
 
 func test_cow_one_shots_play_in_the_world_without_repeating() -> void:
+	# What an earlier test left in the air counts against the limit of sounds at once.
+	for ringing: Node in get_tree().get_nodes_in_group(CowSfx.GROUP):
+		ringing.free()
 	var last: String = ""
 	for _call: int in 6:
 		var speaker: AudioStreamPlayer3D = CowSfx.play_roar(Vector3(1.0, 2.0, 3.0))
