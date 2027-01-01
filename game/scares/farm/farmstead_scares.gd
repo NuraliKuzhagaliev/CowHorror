@@ -9,15 +9,19 @@ const LOOK_EVERY: float = 0.1
 ## Whoever has a hand on the fridge stands no further from it than this; turned away, no further than that.
 const AT_FRIDGE: Vector3 = Vector3(65.2, 1.5, -47.2)
 const FRIDGE_NEAR: Vector2 = Vector2(2.6, 3.4)
-## He has looked into it for so long before turning away counts; so far off his view it is then (cosine).
-const LOOKED_IN: float = 1.6
+## Further from it than this he has left the kitchen, and she lets him go.
+const FRIDGE_GONE: float = 6.0
+## It stands open and somebody looks into it: so straight (cosine), for so long, and going away counts. A hand on its door or what
+## lies in it counts at once.
+const LOOKS_IN: float = 0.7
+const LOOKED_IN: float = 0.4
+## Turned away: so far off his view it is (cosine).
 const TURNED: float = 0.1
+const FRIDGE_LOOT: String = "SodaFridge"
 
 var director: ScareDirector
 var asel: Asel
 var signs: HouseSigns
-## Seconds the team has been inside the fence.
-var on_farm: float = 0.0
 ## How often somebody has hidden, and how often when the fridge had just been (-1 before it).
 var hidings: int = 0
 var hidings_at_fridge: int = -1
@@ -28,7 +32,9 @@ var _hunters: FarmHunters
 var _furniture: Openables
 var _fridge: AselFridge
 var _look_in: float = 0.0
-var _open_for: float = -1.0
+## Host: whoever has looked into the open fridge (or had a hand in it), and for how long.
+var _looks: Dictionary[int, float] = {}
+var _is_loot_in: bool = true
 var _wardrobe: AselWardrobe
 var _niche: AselNiche
 var lurk: DenLurk
@@ -103,15 +109,13 @@ func _ready() -> void:
 	director.add(palm)
 	BedGuest.create(_pickup.vehicle as PickupTruck, _level.get(&"finale") as FarmFinale, asel, director.kit, _pickup.cloth())
 	_pickup.vehicle.engine_changed.connect(_on_engine)
-	_furniture.moved.connect(_on_moved)
+	_furniture.used.connect(_on_used)
 	ScareWarmUp.show_once(_level, asel)
 
 
 func _physics_process(delta: float) -> void:
 	if not multiplayer.is_server():
 		return
-	if _story.phase >= FarmsteadStory.Phase.LOOK and _story.phase <= FarmsteadStory.Phase.SEARCH:
-		on_farm += delta
 	var team: Array[Player] = director.team()
 	_since_hit = 0.0 if director.is_playing() or team.any(func(player: Player) -> bool: return player.carrier != null) else _since_hit + delta
 	signs.tick(delta, team, _story.phase in [FarmsteadStory.Phase.LOOK, FarmsteadStory.Phase.SEARCH] and director.is_free() and not _has_been(AselFridge.ID))
@@ -136,55 +140,61 @@ func _has_been(id: String) -> bool:
 
 # ---- the fridge ---------------------------------------------------------------------------------------------------------
 
+## The hand on the door decides, and nothing it would have to wait for: no time, no signs, no rhythm of the evening. What really is in
+## the way (a chase, a scene, another scare, the farmer beside it) leaves it for the next time.
 func may_fridge() -> bool:
 	var is_before_him: bool = _story.phase == FarmsteadStory.Phase.LOOK
-	if _has_been(AselFridge.ID) or not _is_free() or not (is_before_him or _story.phase == FarmsteadStory.Phase.SEARCH):
+	if _has_been(AselFridge.ID) or not director.is_clear() or lurk.is_counting() or not (is_before_him or _story.phase == FarmsteadStory.Phase.SEARCH):
 		return false
-	return FarmScareRules.may_fridge(on_farm, signs.count(), is_before_him, ScareDirector.rhythm.may(ScareRhythm.Kind.BIG),
-		_hunters.farmer.global_position.distance_to(AT_FRIDGE))
+	return FarmScareRules.may_fridge(is_before_him, _hunters.farmer.global_position.distance_to(AT_FRIDGE))
 
 
-## Who stands at the fridge: `at` it, or turned away from it.
-func _who_is_at_the_fridge(is_turned: bool) -> Player:
-	var found: Player = null
-	for player: Player in director.team():
-		var eyes: Transform3D = player.view_transform()
-		var to: Vector3 = AT_FRIDGE - eyes.origin
-		if not player.has_free_hands() or to.length() > (FRIDGE_NEAR.y if is_turned else FRIDGE_NEAR.x):
-			continue
-		if ((-eyes.basis.z).dot(to.normalized()) < TURNED) != is_turned:
-			continue
-		if found == null or to.length() < found.view_transform().origin.distance_to(AT_FRIDGE):
-			found = player
-	return found
-
-
-func _on_moved(part: Openables.Part) -> void:
-	if not multiplayer.is_server() or _furniture.furniture_of(part.id) != AselFridge.FURNITURE:
+## Host: a hand on its door.
+func _on_used(part: Openables.Part, player: Player) -> void:
+	if player == null or _furniture.furniture_of(part.id) != AselFridge.FURNITURE:
 		return
 	if part.state == Openables.State.OPEN:
-		_open_for = 0.0
+		_looks[player.get_multiplayer_authority()] = LOOKED_IN
 		if may_fridge():
 			_hold_breath.rpc()
 	elif part.state == Openables.State.SHUT:
-		_open_for = -1.0
-		_startle(_who_is_at_the_fridge(false))
+		_looks.clear()
+		_startle(player)
 
 
-## Somebody has looked in and turns away without shutting it.
+## Somebody has looked in, or has taken what lay there, and goes away without shutting it.
 func _watch_the_fridge(delta: float) -> void:
-	if _open_for < 0.0:
+	if _has_been(AselFridge.ID):
 		return
-	if _who_is_at_the_fridge(false) != null:
-		_open_for += delta
-	elif _open_for >= LOOKED_IN:
-		var turned: Player = _who_is_at_the_fridge(true)
-		_open_for = 0.0
-		_startle(turned)
+	_watch_its_loot()
+	if not _fridge.is_open():
+		_looks.clear()
+		return
+	for player: Player in director.team():
+		var peer: int = player.get_multiplayer_authority()
+		var eyes: Transform3D = player.view_transform()
+		var to: Vector3 = AT_FRIDGE - eyes.origin
+		var straight: float = (-eyes.basis.z).dot(to.normalized())
+		if not player.has_free_hands() or to.length() > FRIDGE_GONE:
+			_looks.erase(peer)
+		elif to.length() <= FRIDGE_NEAR.x and straight >= LOOKS_IN:
+			_looks[peer] = _looks.get(peer, 0.0) + delta
+		elif _looks.get(peer, 0.0) >= LOOKED_IN and (straight < TURNED or to.length() > FRIDGE_NEAR.y):
+			_looks.erase(peer)
+			_startle(player)
+
+
+func _watch_its_loot() -> void:
+	var loot: WorldItem = (_level.get_node(FarmSupplies.NODE_NAME) as FarmSupplies).items[FRIDGE_LOOT]
+	if not is_instance_valid(loot):
+		return
+	if _is_loot_in and loot.state == WorldItem.State.HELD and loot.global_position.distance_to(AT_FRIDGE) < FRIDGE_GONE:
+		_looks[loot.holder_id] = LOOKED_IN
+	_is_loot_in = loot.state == WorldItem.State.IN_WORLD and loot.freeze
 
 
 func _startle(victim: Player) -> void:
-	if victim != null and may_fridge():
+	if victim.has_free_hands() and may_fridge():
 		hidings_at_fridge = hidings
 		director.start(AselFridge.ID, victim.get_multiplayer_authority())
 
@@ -392,15 +402,13 @@ func _to_the_window() -> void:
 # ---- a saved game -------------------------------------------------------------------------------------------------------
 
 func get_state() -> Dictionary:
-	return {"on_farm": on_farm, "signs": signs.get_state(), "hidings": hidings, "hidings_at_fridge": hidings_at_fridge, "gone_by": _gone_by, "one_of_two": one_of_two, "by_coat": _by_coat}
+	return {"signs": signs.get_state(), "hidings": hidings, "hidings_at_fridge": hidings_at_fridge, "gone_by": _gone_by, "one_of_two": one_of_two, "by_coat": _by_coat}
 
 
 func set_state(state: Dictionary) -> void:
 	if not multiplayer.is_server():
 		return
-	var saved: Variant = state.get("on_farm")
-	on_farm = clampf(float(saved), 0.0, 36000.0) if (saved is float or saved is int) and is_finite(float(saved)) else 0.0
-	_open_for = -1.0
+	_looks.clear()
 	_since_hit = 0.0
 	lurk.stop()
 	glass.stop()

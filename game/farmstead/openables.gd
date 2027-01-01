@@ -11,6 +11,8 @@ extends Node3D
 
 ## A piece was moved (on every peer).
 signal moved(part: Part)
+## Host: somebody's hand has done it (after `moved`).
+signal used(part: Part, player: Player)
 
 enum State { SHUT, OPEN, AJAR }
 
@@ -222,6 +224,7 @@ func _on_used(player: Player, part: Part) -> void:
 	if opens and player != null and not _holds_anything(part):
 		player.show_message(MSG_EMPTY)
 		_apply_rummaged.rpc(part.index)
+	used.emit(part, player)
 
 
 ## Whether something lies in the piece, or behind it when it is a door or a lid.

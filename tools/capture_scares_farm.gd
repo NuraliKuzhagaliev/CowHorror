@@ -154,7 +154,6 @@ func _scares() -> FarmsteadScares:
 
 ## Everything that would refuse a scare is out of the way.
 func _allow() -> void:
-	_scares().on_farm = 1000.0
 	_scares().signs.noticed = {0: true, 1: true}
 	var story: FarmsteadStory = _level.get(&"story") as FarmsteadStory
 	story.phase = FarmsteadStory.Phase.LOOK
@@ -201,8 +200,6 @@ func _turn() -> void:
 	var door: Openables.Part = furniture.parts_of("house_fridge")[0]
 	if door.state != Openables.State.OPEN:
 		furniture._on_used(_player, door)
-	else:
-		_scares()._open_for = 0.0
 	await _wait(2.5)
 	_turn_to(Vector3(61.0, 1.6, -44.0))
 	await _strip("turn", [0.05, 0.12, 0.2, 0.26, 0.35, 0.5, 0.7, 0.85, 1.0, 1.3, 1.6, 2.0] as Array[float], [4, 6] as Array[int])

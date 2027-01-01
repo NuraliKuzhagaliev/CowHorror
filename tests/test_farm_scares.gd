@@ -1,6 +1,6 @@
 extends GutTest
-## Asel in the house (docs/SCARES.md, chapter 2): the quiet signs of her, the fridge that needs two of them and its time, and
-## what is left of it: never twice, never while something else goes on, and nothing at all when it is refused.
+## Asel in the house (docs/SCARES.md, chapter 2): the quiet signs of her, the fridge that strikes the first time anybody opens it, and
+## what is left of it: never twice, never while something else goes on, and not lost when it was refused.
 
 const LEVEL: PackedScene = preload("res://levels/farmstead/farmstead.tscn")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
@@ -52,11 +52,8 @@ func _look_from(feet: Vector3, at: Vector3) -> void:
 	await wait_process_frames(3)
 
 
-## All that has to be true for the fridge.
+## At the fridge in the first second of a new game: nothing else is made true for it.
 func _get_ready() -> void:
-	_scares.on_farm = FarmScareRules.NUMBERS[&"fridge_after"] + 1.0
-	_scares.signs.noticed = {0: true, 3: true}
-	ScareDirector.rhythm.advance(1200.0)
 	await _look_from(AT_FRIDGE, FRIDGE_LOOK)
 
 
@@ -69,14 +66,35 @@ func _set_door(open: bool) -> void:
 		_level.furniture._on_used(_player, _door())
 
 
-func test_the_fridge_needs_its_time_two_signs_and_a_calm_farm() -> void:
-	var late: float = FarmScareRules.NUMBERS[&"fridge_after"]
-	assert_true(FarmScareRules.may_fridge(late, 2, true, false, 0.0), "before he is home the farm's clock is enough")
-	assert_false(FarmScareRules.may_fridge(late - 1.0, 5, true, true, 100.0), "too early")
-	assert_false(FarmScareRules.may_fridge(late, 1, true, true, 100.0), "nobody has seen enough of her")
-	assert_false(FarmScareRules.may_fridge(late, 2, false, false, 100.0), "the last big one is too near")
-	assert_false(FarmScareRules.may_fridge(late, 2, false, true, 10.0), "he is about")
-	assert_true(FarmScareRules.may_fridge(late, 2, false, true, 60.0))
+func test_the_fridge_waits_for_nothing_but_the_farmer_beside_it() -> void:
+	assert_true(FarmScareRules.may_fridge(true, 0.0), "before he is home he is in nobody's way")
+	assert_false(FarmScareRules.may_fridge(false, 3.0), "he stands beside it")
+	assert_true(FarmScareRules.may_fridge(false, 12.0), "he is in another room")
+
+
+func test_in_the_first_second_with_a_big_scare_just_gone_and_while_they_talk() -> void:
+	ScareDirector.rhythm.note(ScareRhythm.Kind.BIG)
+	_story().say([["*", "F2_GRP_BACK", 30.0]], YARD)
+	assert_false(_scares.director.is_free(), "the deck has to wait")
+	await _get_ready()
+	_set_door(true)
+	_set_door(false)
+	assert_eq(_scares.director.playing(), AselFridge.ID)
+
+
+func test_a_farmer_beside_it_puts_it_off_and_the_next_time_has_it() -> void:
+	await _get_ready()
+	_story().phase = FarmsteadStory.Phase.SEARCH
+	var farmer: FarmsteadFarmer = (_level.hunters as FarmHunters).farmer
+	farmer.set_physics_process(false)
+	farmer.global_position = Vector3(63.0, 0.65, -46.0)
+	_set_door(true)
+	_set_door(false)
+	assert_false(_scares.director.is_playing())
+	farmer.global_position = Vector3(90.0, 0.3, -60.0)
+	_set_door(true)
+	_set_door(false)
+	assert_eq(_scares.director.playing(), AselFridge.ID)
 
 
 func test_whoever_shuts_the_fridge_has_her_before_him_and_only_once() -> void:
@@ -103,23 +121,55 @@ func test_whoever_shuts_the_fridge_has_her_before_him_and_only_once() -> void:
 	assert_false(_scares.director.is_playing(), "never twice")
 
 
+func _watch(times: int = 1) -> void:
+	for time: int in times:
+		_scares._watch_the_fridge(FarmsteadScares.LOOK_EVERY)
+
+
 func test_whoever_leaves_it_open_has_her_before_him_when_he_turns_away() -> void:
-	_set_door(false)
+	_level.furniture.set_open(_door(), false)
 	await _get_ready()
 	_set_door(true)
-	await _look_from(AT_FRIDGE, FRIDGE_LOOK)
-	_scares._watch_the_fridge(FarmsteadScares.LOOK_EVERY)
+	_watch()
+	assert_false(_scares.director.is_playing(), "he still looks in")
 	await _look_from(AT_FRIDGE, Vector3(61.0, 1.6, -44.0))
-	_scares._watch_the_fridge(FarmsteadScares.LOOK_EVERY)
-	assert_false(_scares.director.is_playing(), "a look over the shoulder is not turning away")
-	_scares._open_for = FarmsteadScares.LOOKED_IN
-	_scares._watch_the_fridge(FarmsteadScares.LOOK_EVERY)
+	_watch()
+	assert_eq(_scares.director.playing(), AselFridge.ID)
+
+
+## The artist left it open: nobody has to touch the door.
+func test_it_stands_open_and_a_glance_is_not_enough_but_a_look_is() -> void:
+	_level.furniture.set_open(_door(), true)
+	var away: Vector3 = Vector3(61.0, 1.6, -44.0)
+	await _get_ready()
+	_watch()
+	await _look_from(AT_FRIDGE, away)
+	_watch()
+	assert_false(_scares.director.is_playing(), "he only came by")
+	await _get_ready()
+	_watch(ceili(FarmsteadScares.LOOKED_IN / FarmsteadScares.LOOK_EVERY))
+	await _look_from(AT_FRIDGE + Vector3(-3.0, 0.0, 1.8), FRIDGE_LOOK)
+	_watch()
+	assert_eq(_scares.director.playing(), AselFridge.ID, "backwards out of it as well")
+
+
+func test_whoever_takes_the_soda_out_and_goes_has_her_before_him() -> void:
+	_level.furniture.set_open(_door(), true)
+	await _get_ready()
+	await wait_physics_frames(3)
+	_watch()
+	var soda: WorldItem = (_level.get_node(FarmSupplies.NODE_NAME) as FarmSupplies).items[FarmsteadScares.FRIDGE_LOOT]
+	_player.inventory.pick_up(soda)
+	assert_eq(soda.state, WorldItem.State.HELD)
+	_scares._looks.clear()
+	await _look_from(AT_FRIDGE, Vector3(61.0, 1.6, -44.0))
+	_watch()
 	assert_eq(_scares.director.playing(), AselFridge.ID)
 
 
 func test_a_refused_scare_leaves_a_fridge_that_opens_and_shuts() -> void:
 	await _get_ready()
-	_scares.signs.noticed.clear()
+	_story().phase = FarmsteadStory.Phase.MEETING
 	for time: int in 4:
 		_level.furniture._on_used(_player, _door())
 		assert_false(_scares.director.is_playing())
@@ -183,16 +233,14 @@ func test_the_prints_of_her_hands_follow_the_floor_and_dry() -> void:
 
 
 func test_a_saved_game_keeps_what_was_seen_and_bad_numbers_do_no_harm() -> void:
-	_scares.on_farm = 200.0
 	_scares.signs.noticed = {0: true, 2: true}
 	_scares.signs._put_bowl(2)
 	var saved: Dictionary = _scares.get_state()
-	_scares.set_state({"on_farm": NAN, "signs": {"noticed": ["x", 99, -1], "bowl": 77, "steps": -4}})
-	assert_eq(_scares.on_farm, 0.0)
+	_scares.set_state({"hidings": NAN, "signs": {"noticed": ["x", 99, -1], "bowl": 77, "steps": -4}})
+	assert_eq(_scares.hidings, 0)
 	assert_eq(_scares.signs.count(), 0)
 	assert_eq(_scares.signs.bowl_at, HouseSigns.BOWLS.size())
 	_scares.set_state(JSON.parse_string(JSON.stringify(saved)) as Dictionary)
-	assert_eq(_scares.on_farm, 200.0)
 	assert_eq(_scares.signs.count(), 2)
 	assert_eq(_scares.signs.bowl_at, 2)
 

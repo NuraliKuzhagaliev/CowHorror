@@ -177,9 +177,13 @@ func _physics_process(delta: float) -> void:
 
 ## Whether the deck may play at all now: nothing of the story, no chase, no scene, somebody alive.
 func is_free() -> bool:
-	if is_playing() or CutscenePlayer.is_any_running() or _is_hunted() or team().is_empty():
-		return false
-	return not (is_instance_valid(_story) and _story.has_method(&"scares_wait") and bool(_story.call(&"scares_wait")))
+	return is_clear() and not (is_instance_valid(_story) and _story.has_method(&"scares_wait") and bool(_story.call(&"scares_wait")))
+
+
+## Nothing else is going on: no other scare, no scene, no chase, somebody alive. What is said, and how long ago the last one was, does
+## not count: for a scare that answers to somebody's own hand.
+func is_clear() -> bool:
+	return not (is_playing() or CutscenePlayer.is_any_running() or _is_hunted() or team().is_empty())
 
 
 func team() -> Array[Player]:

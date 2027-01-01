@@ -1915,6 +1915,55 @@ func farm() -> void:
 	await _the_wheel(pickup)
 
 
+## A new game on the farm and straight to the kitchen, with the keys a player has: the fridge is opened, looked into and shut (until=shut),
+## left open (until=leave), or the soda is taken out of it and he goes (until=soda). Nothing is set by hand.
+func farm_fridge() -> void:
+	await _farm_begin()
+	var story: FarmsteadStory = bot.story() as FarmsteadStory
+	var scares: FarmsteadScares = bot.level().get(&"scares") as FarmsteadScares
+	var furniture: Openables = bot.level().get(&"furniture") as Openables
+	var door: Openables.Part = furniture.parts_of(AselFridge.FURNITURE)[0]
+	await _farm_crawl_in()
+	await bot.wait_for(func() -> bool: return story.phase == FarmsteadStory.Phase.LOOK, 5.0, "LOOK")
+	bot.log_("FRIDGE inside the fence; the door stands %s" % Openables.State.find_key(door.state))
+	await _farm_go(Vector3(64.1, 0.62, -46.3), 0.5)
+	bot.log_("FRIDGE at it %.1f s after LOOK, phase %s" % [story.phase_time, _phase_now()])
+	var is_shut: Callable = func() -> bool: return door.state == Openables.State.SHUT
+	var handle: Callable = func() -> Vector3: return door.node.global_transform * Openables.handle_of(door).origin
+	if door.state != Openables.State.OPEN:
+		bot.look_at_point(handle.call() as Vector3)
+		await bot.wait(0.4)
+		bot.log_("FRIDGE prompt %s" % bot._prompt())
+		await bot.tap(&"interact")
+		await bot.wait(0.9)
+	bot.shot("fridge_open")
+	if bot.until == "soda":
+		var soda: WorldItem = (bot.level().get_node(FarmSupplies.NODE_NAME) as FarmSupplies).items[FarmsteadScares.FRIDGE_LOOT]
+		bot.look_at_point(soda.global_position)
+		await bot.wait(0.3)
+		await bot.tap(&"interact")
+		await bot.wait(0.6)
+		bot.log_("FRIDGE soda %s" % WorldItem.State.find_key(soda.state))
+	elif bot.until != "leave":
+		for height: float in [0.0, 0.25, -0.25, 0.45, -0.45]:
+			bot.look_at_point((handle.call() as Vector3) + Vector3.UP * height)
+			await bot.wait(0.25)
+			if bot._prompt() == "PROMPT_CLOSE":
+				break
+		bot.log_("FRIDGE prompt %s" % bot._prompt())
+		await bot.tap(&"interact")
+		bot.log_("FRIDGE shut: %s" % is_shut.call())
+	if bot.until in ["soda", "leave"]:
+		bot.look_at_point(Vector3(61.5, 1.9, -43.0))
+		bot.key(&"move_forward", true)
+		await bot.wait(0.35)
+		bot.key(&"move_forward", false)
+	_check("fridge: she is there", await bot.wait_for(func() -> bool: return scares.director.playing() == AselFridge.ID, 1.5, "her"), "%.1f s after LOOK" % story.phase_time)
+	await bot.wait(0.7)
+	bot.shot("fridge_face")
+	await bot.wait(7.0)
+
+
 func _the_wheel(pickup: FarmPickup) -> void:
 	await _farm_fetch("pickup_jack")
 	if bot.until == "wheel" and bot.save_from != "short":

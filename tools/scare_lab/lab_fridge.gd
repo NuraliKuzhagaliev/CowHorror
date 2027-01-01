@@ -14,9 +14,6 @@ func run() -> void:
 	story.set_physics_process(false)
 	story.phase = FarmsteadStory.Phase.LOOK
 	(lab.own.get_node(^"%Flashlight") as Flashlight).is_on = true
-	scares.on_farm = FarmScareRules.NUMBERS[&"fridge_after"] + 1.0
-	scares.signs.noticed = {0: true, 3: true}
-	ScareDirector.rhythm.advance(1200.0)
 	var furniture: Openables = lab.level.get(&"furniture") as Openables
 	var door: Openables.Part = furniture.parts_of(AselFridge.FURNITURE)[0]
 	lab.stand(lab.own, COMES_FROM, INSIDE)
