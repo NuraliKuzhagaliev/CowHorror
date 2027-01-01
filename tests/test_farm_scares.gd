@@ -157,7 +157,7 @@ func test_whoever_takes_the_soda_out_and_goes_has_her_before_him() -> void:
 	await _get_ready()
 	await wait_physics_frames(3)
 	_watch()
-	var soda: WorldItem = (_level.get_node(FarmSupplies.NODE_NAME) as FarmSupplies).items[FarmsteadScares.FRIDGE_LOOT]
+	var soda: WorldItem = _level.fridge.items[FridgeStore.SODA]
 	_player.inventory.pick_up(soda)
 	assert_eq(soda.state, WorldItem.State.HELD)
 	_scares._looks.clear()

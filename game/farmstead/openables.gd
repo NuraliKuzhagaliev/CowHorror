@@ -429,7 +429,7 @@ func _physics_process(_delta: float) -> void:
 	if multiplayer.is_server():
 		_tend_shelters()
 	for item: WorldItem in _stowed:
-		if not is_instance_valid(item) or item.state != WorldItem.State.IN_WORLD:
+		if not is_instance_valid(item) or item.state != WorldItem.State.IN_WORLD or item.dormant:
 			_lies[item] = false
 			continue
 		var at: Node3D = _stowed[item]

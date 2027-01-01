@@ -121,6 +121,8 @@ var cages: FarmCages
 var board: HerdBoard
 ## Wardrobes, drawers, lids and fridges.
 var furniture: Openables
+## The one in the kitchen, where the best food of the house is.
+var fridge: FridgeStore
 var carry: FarmCarry
 var walk: SackWalk
 ## The lamps that go out, part after part.
@@ -186,7 +188,7 @@ func _ready() -> void:
 	heads = CarcassHeads.create(self, farm)
 	crows = FarmCrows.create(self, farm)
 	_build_spare_flashlights()
-	FarmSupplies.create(self, furniture)
+	var supplies: FarmSupplies = FarmSupplies.create(self, furniture)
 	WireSparks.create(self, farm)
 	walk = SackWalk.new()
 	walk.name = "SackWalk"
@@ -194,6 +196,7 @@ func _ready() -> void:
 	walk.load_sack(cloth)
 	sack = FarmSack.create(self, cloth)
 	dusk = FarmDusk.create(self, farm, pickup)
+	fridge = FridgeStore.create(self, farm, furniture, supplies, dusk)
 	finale = FarmFinale.create(self, farm, pickup.vehicle, hunters, narrator)
 	story = FarmsteadStory.new()
 	story.name = "Story"

@@ -17,7 +17,6 @@ const LOOKS_IN: float = 0.7
 const LOOKED_IN: float = 0.4
 ## Turned away: so far off his view it is (cosine).
 const TURNED: float = 0.1
-const FRIDGE_LOOT: String = "SodaFridge"
 
 var director: ScareDirector
 var asel: Asel
@@ -33,7 +32,8 @@ var _fridge: AselFridge
 var _look_in: float = 0.0
 ## Host: whoever has looked into the open fridge (or had a hand in it), and for how long.
 var _looks: Dictionary[int, float] = {}
-var _is_loot_in: bool = true
+## Host: what lay in it a moment ago.
+var _lay_in: Dictionary[WorldItem, bool] = {}
 var _wardrobe: AselWardrobe
 var _niche: AselNiche
 var lurk: DenLurk
@@ -182,12 +182,12 @@ func _watch_the_fridge(delta: float) -> void:
 
 
 func _watch_its_loot() -> void:
-	var loot: WorldItem = (_level.get_node(FarmSupplies.NODE_NAME) as FarmSupplies).items[FRIDGE_LOOT]
-	if not is_instance_valid(loot):
-		return
-	if _is_loot_in and loot.state == WorldItem.State.HELD and loot.global_position.distance_to(AT_FRIDGE) < FRIDGE_GONE:
-		_looks[loot.holder_id] = LOOKED_IN
-	_is_loot_in = loot.state == WorldItem.State.IN_WORLD and loot.freeze
+	for item: WorldItem in (_level.get(&"fridge") as FridgeStore).items.values():
+		if not is_instance_valid(item):
+			continue
+		if _lay_in.get(item, false) and item.state == WorldItem.State.HELD:
+			_looks[item.holder_id] = LOOKED_IN
+		_lay_in[item] = item.state == WorldItem.State.IN_WORLD and not item.dormant and item.global_position.distance_to(AT_FRIDGE) < FRIDGE_NEAR.x
 
 
 func _startle(victim: Player) -> void:

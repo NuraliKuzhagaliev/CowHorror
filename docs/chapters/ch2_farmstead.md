@@ -157,6 +157,12 @@ Fixed places, ordinary items (taken for good, back with a checkpoint). What the 
 | soda | the cowshed: the top drawer of the workbench opposite Arman |
 | energy drink | the house: the glass buffet of the north room |
 
+**The fridge of the kitchen** (`FridgeStore`, the owner, 2027-01-01) is the best place of the house. It stands open, its cold light falls on the
+boards, its compressor hums; with the last lamps of the house it goes dark and still. For one player six things: water, energy drink, kurt, bar,
+an empty milk bottle (thrown, it draws the farmer) and the soda of the table above. For the second one water and kurt more, for the third an energy drink and a
+bar, for the fourth water and soda. The host lays them in while nobody is within 12 m; what was given once stays. Asel's scare takes nothing away
+(`tests/test_fridge_store.gd`).
+
 | Hard to get | Where, and why it is hard |
 |---|---|
 | torch | the silo at the far north-east: on the grain behind the hoops of its opening, one has to reach in between them |

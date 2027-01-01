@@ -1938,7 +1938,7 @@ func farm_fridge() -> void:
 		await bot.wait(0.9)
 	bot.shot("fridge_open")
 	if bot.until == "soda":
-		var soda: WorldItem = (bot.level().get_node(FarmSupplies.NODE_NAME) as FarmSupplies).items[FarmsteadScares.FRIDGE_LOOT]
+		var soda: WorldItem = (bot.level().get(&"fridge") as FridgeStore).items["FridgeEnergy"]
 		bot.look_at_point(soda.global_position)
 		await bot.wait(0.3)
 		await bot.tap(&"interact")
