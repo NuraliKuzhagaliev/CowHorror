@@ -6,15 +6,27 @@ extends CanvasLayer
 ## invented picture.
 
 const LAYER_INDEX: int = 8
-## The date his camcorder was set to (it was never set right).
-const STAMP: String = "JAN 01 1998"
+## The day and the clock of his camera, the same as in the list of its files (CameraFiles) and everywhere else: the last shot by
+## the bikes, and the second in which it falls (VID_04_TREE: 23:39).
+const DAY: String = "18.08.2006"
+const LAST_SHOT_AT: int = (23 * 60 + 36) * 60 + 12
+const FALLS_AT: int = (23 * 60 + 39) * 60 + 7
+const CHASE_AT: int = (20 * 60 + 27) * 60 + 17
 ## The picture grows out of the flip screen before their eyes until it fills everything (seconds).
 const GROWS: float = 0.45
 const CHAIN_DB: float = -12.0
 ## The parts of `_at` besides those of `ArmanFootage`.
 const ENDED: int = 3
 const CHASE: int = 4
-const TINT: Color = Color(0.86, 0.9, 0.84)
+const TINT: Color = Color(0.96, 0.98, 0.95)
+## As much of the tape itself as says "a tape" and hides nothing: the colours apart (shares of the height, and how strong), the lines,
+## and the band that rolls through now and then (every so many seconds, for so long).
+const BLEEDS: float = 0.0025
+const BLEED: float = 0.12
+const LINES: float = 0.09
+const BAND_EVERY: float = 5.0
+const BAND_SECONDS: float = 1.1
+const EDGE: float = 0.14
 
 var clock: float = 0.0
 var counts: Array[int] = [0, 0, 0]
@@ -149,8 +161,12 @@ func _draw_frame(picture: Rect2, texture: Texture2D, part: int, into: float) -> 
 		shake = Vector2(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-1.0, 1.0)) * picture.size.y * 0.04 * (1.0 - into / 0.8)
 	var shown: Rect2 = Rect2(picture.position + shake, picture.size)
 	_view.draw_texture_rect(texture, shown, false, TINT)
-	_view.draw_texture_rect(texture, Rect2(shown.position + Vector2(4, 0), shown.size), false, Color(1.0, 0.2, 0.2, 0.16))
-	_view.draw_texture_rect(texture, Rect2(shown.position - Vector2(4, 0), shown.size), false, Color(0.2, 0.9, 1.0, 0.16))
+	var aside: Vector2 = Vector2(maxf(picture.size.y * BLEEDS, 1.0), 0.0)
+	_view.draw_texture_rect(texture, Rect2(shown.position + aside, shown.size), false, Color(1.0, 0.2, 0.2, BLEED))
+	_view.draw_texture_rect(texture, Rect2(shown.position - aside, shown.size), false, Color(0.2, 0.9, 1.0, BLEED))
+	# What shook out of the picture is the black of the screen.
+	_view.draw_rect(Rect2(Vector2.ZERO, Vector2(picture.position.x, _view.size.y)), Color.BLACK, true)
+	_view.draw_rect(Rect2(Vector2(picture.end.x, 0.0), Vector2(_view.size.x - picture.end.x, _view.size.y)), Color.BLACK, true)
 	# A tear of static at the start of every part (the camera was paused and started again).
 	if into < 0.2:
 		TapeDraw.static_noise(_view, picture, _rng, maxf(picture.size.x / 90.0, 4.0), 0.9 * (1.0 - into / 0.2))
@@ -164,20 +180,32 @@ func _draw_overlay(picture: Rect2, part: int, size: int) -> void:
 	if fmod(clock, 1.0) < 0.6:
 		_view.draw_circle(picture.position + Vector2(pad + size * 0.35, pad + size * 0.6), size * 0.32, TapeDraw.REC_RED)
 	TapeDraw.text(_view, picture.position + Vector2(pad + size, pad + size), "REC", size)
-	TapeDraw.text(_view, picture.position + Vector2(pad, picture.size.y - pad), STAMP, size)
-	var time: String = "AM 2:%02d:%02d" % [14 + part * 3 + int(clock) / 60, int(clock) % 60]
-	if part == CHASE:
-		# The same wrong clock, while the sun was still going down.
-		time = "PM 10:41:%02d" % (17 + int(clock))
-	TapeDraw.text(_view, picture.position + Vector2(picture.size.x - pad - size * 7.0, picture.size.y - pad), time, size)
+	if part == ArmanFootage.Part.TREE:
+		TapeDraw.text(_view, picture.position + Vector2(pad, pad + size * 2.5), tr("TAPE_UI_NIGHTSHOT"), size, TapeDraw.LOCK_GREEN)
+	TapeDraw.text(_view, picture.position + Vector2(pad, picture.size.y - pad), CameraFiles.with_weekday(DAY), size)
+	TapeDraw.text(_view, picture.end - Vector2(pad, pad), time_of(part), size, TapeDraw.INK, HORIZONTAL_ALIGNMENT_RIGHT, size * 8.0)
 
 
-## Scanlines, a rolling tracking band and darker edges.
+## The clock of the camera while this part is shown.
+func time_of(part: int) -> String:
+	var plan: Dictionary = RoadScenes.layout(counts)
+	var starts: Array[float] = plan["start"]
+	var into: float = clock - RoadScenes.lead(chase)
+	var seconds: int = CHASE_AT + int(clock)
+	if part == ArmanFootage.Part.RIDE:
+		seconds = LAST_SHOT_AT + int(into - starts[part])
+	elif part != CHASE:
+		seconds = FALLS_AT + floori(into - starts[ArmanFootage.Part.TAKEN])
+	return "%02d:%02d:%02d" % [seconds / 3600, seconds / 60 % 60, seconds % 60]
+
+
+## The lines of a screen, now and then a band that rolls through, and darker edges behind the writing.
 func _draw_vhs(picture: Rect2) -> void:
 	for row: int in range(0, int(picture.size.y), 3):
-		_view.draw_line(picture.position + Vector2(0, row), picture.position + Vector2(picture.size.x, row), Color(0, 0, 0, 0.22), 1.0)
-	var band_y: float = fmod(clock * picture.size.y * 0.3, picture.size.y)
-	_view.draw_rect(Rect2(picture.position + Vector2(0, band_y), Vector2(picture.size.x, picture.size.y * 0.035)), Color(1, 1, 1, 0.06), true)
+		_view.draw_line(picture.position + Vector2(0, row), picture.position + Vector2(picture.size.x, row), Color(0, 0, 0, LINES), 1.0)
+	var rolls: float = fmod(clock, BAND_EVERY) / BAND_SECONDS
+	if rolls < 1.0:
+		_view.draw_rect(Rect2(picture.position + Vector2(0, rolls * picture.size.y * 0.97), Vector2(picture.size.x, picture.size.y * 0.025)), Color(1, 1, 1, 0.07), true)
 	var edge: float = picture.size.y * 0.1
-	_view.draw_rect(Rect2(picture.position, Vector2(picture.size.x, edge)), Color(0, 0, 0, 0.28), true)
-	_view.draw_rect(Rect2(picture.position + Vector2(0, picture.size.y - edge), Vector2(picture.size.x, edge)), Color(0, 0, 0, 0.28), true)
+	_view.draw_rect(Rect2(picture.position, Vector2(picture.size.x, edge)), Color(0, 0, 0, EDGE), true)
+	_view.draw_rect(Rect2(picture.position + Vector2(0, picture.size.y - edge), Vector2(picture.size.x, edge)), Color(0, 0, 0, EDGE), true)

@@ -233,6 +233,11 @@ func _find_rest() -> Transform3D:
 	return facing
 
 
+## The piece of his jacket that lies there when he is gone.
+func cloth() -> Node3D:
+	return _cloth
+
+
 func _leave_remains() -> void:
 	_cloth.visible = true
 	_cloth.global_position = beside(CLOTH_ASIDE, CLOTH_ON) + Vector3.UP * 0.02

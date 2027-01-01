@@ -42,6 +42,11 @@ static func create(level: Node3D, root: Node3D, camera_world: Vector3) -> RoadCl
 	return made
 
 
+## What lies there besides the camera: his backpack and the blood.
+func pieces() -> Array[Node3D]:
+	return _pieces
+
+
 func _ready() -> void:
 	_camera = StaticBody3D.new()
 	_camera.name = "CameraZone"

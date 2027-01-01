@@ -78,6 +78,9 @@ func _pace(plays: bool) -> void:
 	if not await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe level"):
 		return
 	bot.release_all()
+	_save_reels()
+	if bot.until == "reels":
+		return
 	var s: SteppeStory = bot.story() as SteppeStory
 	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.RIDE, 20.0, "RIDE in the steppe")
 	await bot.go(_steppe().road(s), 3.0, false, func() -> bool: return s.swarm.is_over(), 40.0)
@@ -696,6 +699,11 @@ func steppe_stop() -> void:
 	await _steppe().from_the_stop()
 
 
+## What is on Arman's camera: his last recording as they watch it, then the files (`until=tape`, `until=four`).
+func tape_scene() -> void:
+	await _steppe().the_recording()
+
+
 ## The chase at a part of a bike's full speed: `until=80`, `until=60`, `until=foot`, `until=stop`.
 func chase_pace() -> void:
 	await _steppe().chase_pace()
@@ -766,9 +774,18 @@ func _save_footage(s: SteppeStory) -> void:
 			var picture: Image = s.footage.image(part, index)
 			if picture != null:
 				picture.save_png("%s/footage_%d_%02d.png" % [bot.out, part, index])
-	for index: int in ArmanReel.count(ArmanReel.CHASING_THE_MUG):
-		ArmanReel.texture(ArmanReel.CHASING_THE_MUG, index).get_image().save_png("%s/footage_chase_%02d.png" % [bot.out, index])
+	_save_reels()
 	bot.log_("footage counts %s, of the chase %d" % [s.footage.counts(), ArmanReel.count(ArmanReel.CHASING_THE_MUG)])
+
+
+## The recordings of the day as they are on the camera now.
+func _save_reels() -> void:
+	for key: StringName in ArmanReel.KEYS:
+		if key == ArmanReel.BEHIND_THE_TREE:
+			continue
+		for index: int in ArmanReel.count(key):
+			ArmanReel.texture(key, index).get_image().save_png("%s/reel_%s_%02d.png" % [bot.out, key, index])
+		bot.log_("REEL %s %d" % [key, ArmanReel.count(key)])
 
 
 # ---- geometry checks ---------------------------------------------------------------------------------------

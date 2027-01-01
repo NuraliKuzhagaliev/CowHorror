@@ -38,6 +38,7 @@ func _begin(from: float) -> void:
 	_beep.bus = Settings.BUS_SFX
 	add_child(_beep)
 	_beep.play()
+	_view.draw.connect(_draw_round_it)
 	_show()
 	_time = from
 	_glass.visible = true
@@ -95,9 +96,14 @@ func _place_glass() -> void:
 		corner, corner + Vector2(size_px.x, 0.0), corner + size_px, corner + Vector2(0.0, size_px.y)])
 
 
-## Nothing but black round it, and no hint of a key.
-func _draw_screen() -> void:
+## Nothing but black round it.
+func _draw_round_it() -> void:
 	_view.draw_rect(Rect2(Vector2.ZERO, _view.size), Color.BLACK, true)
+
+
+## And no word of a key.
+func _hint() -> String:
+	return ""
 
 
 ## What is in a file one sees only when it plays.

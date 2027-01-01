@@ -7,6 +7,7 @@ extends CanvasLayer
 ## The video phone of the later chapters keeps its plain 4:3 frame.
 
 const LAYER_INDEX: int = 6
+const LENS_LAYER: int = 0
 const LOCK_QUALITY: float = 0.5
 const PREVIEW_STEP: float = 0.2
 const PICTURE: Shader = preload("res://assets/shaders/viewfinder.gdshader")
@@ -21,6 +22,8 @@ var _locked: bool = false
 var _dark: bool = false
 var _last_forward: Vector3 = Vector3.ZERO
 var _omega: float = 0.0
+## The picture is under the interface: what is said and what is to be done stays as sharp as it was.
+var _lens: CanvasLayer
 var _picture: ColorRect
 var _look: ShaderMaterial
 
@@ -42,9 +45,14 @@ func _ready() -> void:
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_picture.material = _look
 	_picture.visible = false
-	_picture.show_behind_parent = true
 	_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_view.add_child(_picture)
+	_lens = CanvasLayer.new()
+	_lens.name = "Lens"
+	_lens.layer = LENS_LAYER
+	add_child(_lens)
+	_lens.add_child(_picture)
+	# A scene that hides the interface hides it too.
+	_view.visibility_changed.connect(func() -> void: _lens.visible = _view.visible)
 
 
 func _process(delta: float) -> void:

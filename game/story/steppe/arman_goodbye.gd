@@ -13,8 +13,6 @@ const TURN_SECONDS: float = 1.5
 const LEAST: float = 2.8
 const MOST: float = 4.6
 const AFTER_A_WAVE: float = 1.3
-## He zooms in on them (degrees): somebody who waves nine metres off is somebody on the tape.
-const ZOOM: float = 27.0
 
 var step: Step = Step.BEFORE
 var clock: float = 0.0
@@ -64,7 +62,6 @@ func tick(delta: float, team: Array[Player]) -> bool:
 				_go_to(Step.FILMS)
 				_last_wave = 0.0
 				_talk.play(ChapterOneTalks.LAST_SHOT, _friend.global_position)
-				_footage.zoom = ZOOM
 				_footage.start(ArmanFootage.Part.RIDE)
 				return true
 		Step.FILMS:
@@ -84,7 +81,6 @@ func _film(team: Array[Player]) -> void:
 	if clock < LEAST or (clock < MOST and (waved.is_empty() or clock < _last_wave + AFTER_A_WAVE)):
 		return
 	_footage.close(ArmanFootage.Part.RIDE)
-	_footage.zoom = ArmanFootage.FOV
 	_loss.glare(false)
 	_talk.play(ChapterOneTalks.WAVED_BACK if not waved.is_empty() else ChapterOneTalks.TOUGH_CROWD, _friend.global_position)
 	_friend.speed = _speed
