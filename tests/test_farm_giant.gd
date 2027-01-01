@@ -530,3 +530,91 @@ func test_the_last_one_alive_gets_out_of_the_cage(dead: int = use_parameters([1,
 	assert_false(_player.is_dead)
 	_level.cages.open(0)
 	await wait_seconds(0.6)
+
+
+## How near the skin of his body is to a point (metres), as his bones have it now.
+func _skin_to(point: Vector3) -> float:
+	var mesh: MeshInstance3D = _farmer.find_children("farmer_body", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var skeleton: Skeleton3D = mesh.get_node(mesh.skeleton) as Skeleton3D
+	# What moves him is only there while the skeleton is posed.
+	await skeleton.skeleton_updated
+	var binds: Array[Transform3D] = []
+	for bind: int in mesh.skin.get_bind_count():
+		var bone: int = mesh.skin.get_bind_bone(bind)
+		if bone < 0:
+			bone = skeleton.find_bone(mesh.skin.get_bind_name(bind))
+		binds.append(skeleton.global_transform * skeleton.get_bone_global_pose(bone) * mesh.skin.get_bind_pose(bind))
+	var nearest: float = INF
+	for surface: int in mesh.mesh.get_surface_count():
+		var arrays: Array = mesh.mesh.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var each: int = bones.size() / points.size()
+		for index: int in points.size():
+			var at: Vector3 = Vector3.ZERO
+			for slot: int in each:
+				at += binds[bones[index * each + slot]] * points[index] * weights[index * each + slot]
+			points[index] = at
+		for first: int in range(0, order.size(), 3):
+			var a: Vector3 = points[order[first]]
+			var b: Vector3 = points[order[first + 1]]
+			var c: Vector3 = points[order[first + 2]]
+			for spot: Vector3 in [a, b, c, (a + b) / 2.0, (b + c) / 2.0, (c + a) / 2.0, (a + b + c) / 3.0] as Array[Vector3]:
+				nearest = minf(nearest, spot.distance_to(point))
+	# The test goes on outside of the signal: it may free him.
+	await get_tree().process_frame
+	return nearest
+
+
+func test_the_eyes_on_his_shoulder_stay_out_of_his_back_when_he_bends() -> void:
+	_farmer._catch(_player)
+	await wait_until(func() -> bool: return _level.carry.phase == FarmCarry.Phase.RUN, 4.0)
+	_farmer.set_physics_process(false)
+	for ceiling: float in [INF, 2.6, 2.1]:
+		for tick: int in 90:
+			_farmer.rig().drive(1.0 / 60.0, 0.0, ceiling)
+			if tick % 3 == 0:
+				await wait_physics_frames(1)
+		await wait_process_frames(2)
+		var eyes: Vector3 = _level.carry.seat.eye_place()
+		var room: float = await _skin_to(eyes)
+		gut.p("under %.1f m: %.2f m from his skin" % [ceiling, room])
+		assert_gt(room, 0.15, "under %.1f m" % ceiling)
+		assert_lt(eyes.distance_to(_farmer.global_transform * _farmer.rig().shoulder()), 1.0, "still on him under %.1f m" % ceiling)
+
+
+func test_a_wall_behind_him_does_not_cut_through_their_eyes() -> void:
+	_farmer._catch(_player)
+	await wait_until(func() -> bool: return _level.carry.phase == FarmCarry.Phase.RUN, 4.0)
+	_farmer.set_physics_process(false)
+	await wait_seconds(0.5)
+	var seat: CarrySeat = _level.carry.seat
+	var out: Vector3 = _farmer.global_basis.z
+	var wall: StaticBody3D = StaticBody3D.new()
+	wall.name = "TestWall"
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(4.0, 4.0, 0.1)
+	shape.shape = box
+	wall.add_child(shape)
+	_level.add_child(wall)
+	# Its near side is where the eyes are.
+	wall.global_transform = Transform3D(_farmer.global_basis, seat.eye_place() + out * 0.05)
+	await wait_seconds(0.5)
+	assert_lt((seat.eye_place() - wall.global_position).dot(out), -0.05 - 0.1, "on his side of it, with some room")
+	wall.queue_free()
+	await wait_seconds(0.7)
+	assert_almost_eq(seat.eye_place(), seat._wanted_eyes(), Vector3.ONE * 0.03, "and back again")
+
+
+func test_who_falls_does_not_look_through_their_own_chest() -> void:
+	_level.carry.by_leg_chance = 1.0
+	_farmer._catch(_player)
+	await wait_until(func() -> bool: return _level.carry.seat.up > 0.3, 4.0)
+	await wait_process_frames(1)
+	var body: GeometryInstance3D = _player.animator._own_meshes[0]
+	var left_out: Vector4 = body.get_instance_shader_parameter(&"psx_hide_sphere") as Vector4
+	assert_lt(Vector3(left_out.x, left_out.y, left_out.z).distance_to(_player.camera().global_position), 0.15)
+	assert_gt(left_out.w, 0.3)

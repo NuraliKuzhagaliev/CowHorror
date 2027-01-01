@@ -1320,6 +1320,11 @@ func _hide_own_neck() -> void:
 	if camera == null or not get_parent().is_ancestor_of(camera):
 		OwnBodyLook.hide_sphere(_own_meshes, Vector3.ZERO, 0.0)
 		return
+	if carried_by != null and carried_by.pose != CarrySeat.Pose.HELD_UP:
+		# The eyes of somebody who is carried are not on their neck: on the way up or down they pass the own chest and collar.
+		var passing: float = smoothstep(0.0, 0.3, sin(PI * clampf(carried_by.up, 0.0, 1.0)))
+		OwnBodyLook.hide_sphere(_own_meshes, camera.global_position, lerpf(OWN_NECK_HIDE, OWN_NECK_HIDE_BACK, passing))
+		return
 	var head: Vector3 = RigMeasure.shown(_skeleton) * _skeleton.get_bone_global_pose(rig.head).origin
 	var radius: float = OWN_NECK_HIDE_RIDING if _is_riding() or pushed != null else OWN_NECK_HIDE
 	if _is_riding():

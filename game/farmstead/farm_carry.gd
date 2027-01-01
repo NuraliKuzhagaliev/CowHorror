@@ -199,6 +199,8 @@ func _pose() -> void:
 		Phase.STARTLED:
 			seat.up = _slid_from * (1.0 - smoothstep(SLIDES.x, SLIDES.y, _clock))
 	seat.shoulder = rig.shoulder()
+	seat.hips = rig.hips()
+	seat.neck = rig.face()
 	seat.upright = 1.0 - rig.crawl()
 	rig.carry = smoothstep(0.5, 1.0, seat.up) if phase != Phase.SHUT and seat.pose == CarrySeat.Pose.SHOULDER else 0.0
 	rig.reach = hold

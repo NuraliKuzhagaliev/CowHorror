@@ -9,6 +9,15 @@ enum Pose { SHOULDER, HELD_UP, DRAG }
 
 ## The eyes of somebody who hangs down his back, from the middle of their body: behind him and lower (his space, -Z forward).
 const EYES_BEHIND: Vector3 = Vector3(0.0, -0.22, 0.56)
+## However he bends, they stay so far off the line of his back (to the middle of it), and go up round the side of his shoulder:
+## nobody sees his inside.
+const OFF_HIS_BACK: float = 0.46
+const ROUND_THE_SHOULDER: Vector3 = Vector3(-0.45, 0.3, 0.0)
+## So much room round the eyes: what stands nearer moves them aside, that share of the way a second, never further than this.
+const EYE_ROOM: float = 0.15
+const EYE_YIELDS: float = 16.0
+const EYE_ASIDE: float = 0.6
+const WORLD: int = 1
 const EYES_STANDING: float = 1.62
 const HIPS: float = 0.95
 ## How much of his bounding the eyes feel.
@@ -29,6 +38,9 @@ var pose: Pose = Pose.SHOULDER
 var upright: float = 0.0
 ## The middle of the body on the shoulder, in the giant's space.
 var shoulder: Vector3 = Vector3(-0.25, 2.8, 0.0)
+## His back, in his space: from here to there.
+var hips: Vector3 = Vector3(0.0, 1.65, 0.0)
+var neck: Vector3 = Vector3(0.0, 2.75, 0.0)
 ## 0: at `ground` (the world), 1: up on him.
 var up: float = 0.0
 var ground: Transform3D = Transform3D.IDENTITY
@@ -38,6 +50,9 @@ var held: Transform3D = Transform3D.IDENTITY
 var _calm: Vector3 = Vector3.INF
 ## Dragged: where the body has come to, following him round the bends like a sack on a rope.
 var _dragged: Vector3 = Vector3.INF
+## How far the eyes are moved aside by what stands too near.
+var _aside: Vector3 = Vector3.ZERO
+var _room: SphereShape3D
 
 
 ## Where the body's feet would be and which way it faces, in the world. Its model folds over the shoulder from there.
@@ -51,6 +66,10 @@ func body_place() -> Transform3D:
 func eye_place() -> Vector3:
 	if pose == Pose.HELD_UP:
 		return held * (Vector3.UP * EYES_STANDING)
+	return _wanted_eyes() + _aside
+
+
+func _wanted_eyes() -> Vector3:
 	if pose == Pose.DRAG:
 		var lying: Transform3D = _behind_him()
 		var head: Vector3 = lying.basis.z * EYES_BACK + Vector3.DOWN * LEG_UP * 0.6
@@ -58,7 +77,49 @@ func eye_place() -> Vector3:
 	var his: Transform3D = giant.get_global_transform_interpolated() if giant.is_inside_tree() else giant.global_transform
 	var standing: Vector3 = _between(his).origin + Vector3.UP * EYES_STANDING
 	var calm: Vector3 = shoulder if not _calm.is_finite() else _calm + (shoulder - _calm) * EYE_BOB
-	return standing.lerp(his * (calm + EYES_BEHIND), smoothstep(0.35, 1.0, up))
+	var share: float = smoothstep(0.35, 1.0, up)
+	return standing.lerp(his * off_his_back(calm + EYES_BEHIND, hips, neck), share) + his.basis * ROUND_THE_SHOULDER * sin(PI * share)
+
+
+## A point in his space, moved straight off his back when that has come too near to it. Bent over, his back is what is up.
+static func off_his_back(point: Vector3, his_hips: Vector3, his_neck: Vector3) -> Vector3:
+	var out: Vector3 = Vector3.RIGHT.cross(his_neck - his_hips).normalized()
+	return point + out * maxf(OFF_HIS_BACK - (point - his_hips).dot(out), 0.0)
+
+
+## Walls, bars and furniture do not cut through the picture: the eyes give way to what is nearer than EYE_ROOM.
+func _give_way(delta: float) -> void:
+	var wanted: Vector3 = Vector3.ZERO
+	if up > 0.0 and pose != Pose.HELD_UP and giant.is_inside_tree():
+		wanted = (_with_room(_wanted_eyes()) - _wanted_eyes()).limit_length(EYE_ASIDE)
+	_aside = _aside.lerp(wanted, 1.0 - exp(-EYE_YIELDS * delta))
+
+
+func _with_room(eyes: Vector3) -> Vector3:
+	var space: PhysicsDirectSpaceState3D = giant.get_world_3d().direct_space_state
+	var without: Array[RID] = []
+	if giant is CollisionObject3D:
+		without.append((giant as CollisionObject3D).get_rid())
+	# Never behind the wall he walks along.
+	var inside: Vector3 = giant.global_transform * hips if pose == Pose.SHOULDER else body_place().origin + Vector3.UP * EYES_LYING
+	var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(inside, eyes, WORLD, without))
+	if not hit.is_empty():
+		eyes = (hit["position"] as Vector3) + (hit["normal"] as Vector3) * EYE_ROOM
+	if _room == null:
+		_room = SphereShape3D.new()
+		_room.radius = EYE_ROOM
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	query.shape = _room
+	query.collision_mask = WORLD
+	query.exclude = without
+	for _try: int in 3:
+		query.transform = Transform3D(Basis.IDENTITY, eyes)
+		var rest: Dictionary = space.get_rest_info(query)
+		if rest.is_empty():
+			break
+		var off: Vector3 = eyes - (rest["point"] as Vector3)
+		eyes += (rest["normal"] as Vector3) * maxf(EYE_ROOM - off.length(), 0.0)
+	return eyes
 
 
 ## 0 to 1: how far the body is folded over the shoulder.
@@ -95,6 +156,10 @@ func tip() -> float:
 ## 0 to 1: how far the body lies on its back.
 func lies() -> float:
 	return up if pose == Pose.DRAG else 0.0
+
+
+func _process(delta: float) -> void:
+	_give_way(delta)
 
 
 func _physics_process(delta: float) -> void:
