@@ -180,7 +180,7 @@ FINDS = [("find_in", *find) for find in (
     ("slaughter_locker", "apron", (0.34, 0.1, -0.24)),
     ("house_bench", "jars", (0.5, 0.44, -0.27)), ("house_buffet", "cups", (0.45, 0.47, -0.26), 12), ("house_hall_a2", "hat", (-0.28, 0.03, -0.22), 18),
     ("house_hall_a3", "keys", (0.24, 0.03, -0.2)), ("house_sideboard", "milk", (0.55, 0.08, -0.24)), ("house_sink_l", "poison", (0.34, 0.44, -0.22)),
-    ("house_sink_m_a2", "knives", (0.0, 0.03, -0.2)), ("house_sink_r", "bucket", (0.3, 0.08, -0.3)), ("house_trunk", "halter", (1.0, 0.046, -0.24), 196),
+    ("house_sink_m_a2", "knives", (0.0, 0.03, -0.2)), ("house_sink_r", "bucket", (0.3, 0.08, -0.3)), ("house_trunk", "halter", (0.3, 0.046, -0.36), 8),
     ("house_cooker", "roast", (0.3, 0.38, -0.3)), ("house_freezer", "parcels", (1.1, 0.452, -0.38)),
     ("house_altar_a2", "candles", (0.0, 0.03, -0.18)), ("house_altar_a3", "braid", (-0.14, 0.03, -0.2), 70), ("house_altar_b3", "teeth", (0.16, 0.03, -0.18)),
     ("house_attic_trunk", "clothes", (1.5, 0.04, -0.38)), ("house_desk_a", "buttons", (0.0, 0.029, -0.2)), ("house_far_trunk", "veil", (0.55, 0.046, -0.33)),

@@ -240,16 +240,16 @@ def bucket(pile):
 
 
 def halter(pile):
-    """A ring of straps with a rope: as wide as a face."""
+    """A ring of red straps with a rope, for a head as small as a calf's: dark leather was not to be seen in the dark trunk."""
     for y, wide in ((0.0, 0.1), (0.075, 0.088)):
         ring = [(np.sin(a) * wide, np.cos(a) * wide * 0.8) for a in (2 * np.pi * i / 8 for i in range(9))]
-        pile.faces([[(a[0], y, a[1]), (b[0], y, b[1]), (b[0], y + 0.022, b[1]), (a[0], y + 0.022, a[1])] for a, b in zip(ring, ring[1:])], BURNT)
-        pile.faces([[(b[0] * 0.96, y, b[1] * 0.96), (a[0] * 0.96, y, a[1] * 0.96), (a[0] * 0.96, y + 0.022, a[1] * 0.96), (b[0] * 0.96, y + 0.022, b[1] * 0.96)] for a, b in zip(ring, ring[1:])], UMBER)
+        pile.faces([[(a[0], y, a[1]), (b[0], y, b[1]), (b[0], y + 0.022, b[1]), (a[0], y + 0.022, a[1])] for a, b in zip(ring, ring[1:])], RED, tint=0.8)
+        pile.faces([[(b[0] * 0.96, y, b[1] * 0.96), (a[0] * 0.96, y, a[1] * 0.96), (a[0] * 0.96, y + 0.022, a[1] * 0.96), (b[0] * 0.96, y + 0.022, b[1] * 0.96)] for a, b in zip(ring, ring[1:])], MAROON)
     for x in (-0.09, 0.09):
-        pile.box((x - 0.008, 0.01, -0.01), (x + 0.008, 0.09, 0.014), BURNT)
+        pile.box((x - 0.008, 0.01, -0.01), (x + 0.008, 0.09, 0.014), RED, tint=0.8)
         pile.drum((x, 0.032, 0.012), 0.016, 0.01, GREY, 6)
     for i in range(7):
-        rod(pile, 0.13 + 0.05 * i, 0, 0.05 * np.sin(i * 1.3), 0.011, 0.066, TAN, -50 * np.cos(i * 1.3))
+        rod(pile, 0.13 + 0.05 * i, 0, 0.05 * np.sin(i * 1.3), 0.011, 0.066, CREAM, -50 * np.cos(i * 1.3))
     pile.box((-0.03, 0.0, 0.075), (0.03, 0.05, 0.083), MUSTARD)
 
 
