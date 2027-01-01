@@ -1,5 +1,5 @@
 extends GutTest
-## The main menu remembers where the team stopped; a save that is missing or broken shows the evening before it all.
+## The main menu remembers where the team stopped; a save that is missing or broken shows the road where it ends.
 
 const PATH: String = "user://test_menu_place.json"
 
@@ -31,11 +31,11 @@ func test_each_stretch_of_the_story_has_its_picture() -> void:
 		assert_eq(MenuPlace.of_the_save(PATH), pair[2], str(pair[0]))
 
 
-func test_without_a_save_that_can_be_read_it_is_the_sunset() -> void:
-	assert_eq(MenuPlace.of_the_save(PATH), MenuPlace.Place.SUNSET, "no save")
+func test_without_a_save_that_can_be_read_it_is_the_road() -> void:
+	assert_eq(MenuPlace.of_the_save(PATH), MenuPlace.Place.ROAD, "no save")
 	for broken: String in ["", "{\"save_version\": ", "[]", "{\"save_version\": 1}", JSON.stringify({"save_version": SaveData.VERSION, "checkpoint_id": "cp1_5"})]:
 		_write_raw(broken)
-		assert_eq(MenuPlace.of_the_save(PATH), MenuPlace.Place.SUNSET, broken)
+		assert_eq(MenuPlace.of_the_save(PATH), MenuPlace.Place.ROAD, broken)
 
 
 func test_the_checkpoints_after_the_tree_exist() -> void:

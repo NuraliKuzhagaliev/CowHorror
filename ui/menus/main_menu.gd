@@ -19,11 +19,10 @@ signal lobby_code_requested(lobby_id: int)
 const MAIN: String = "main"
 const CHAPTERS: String = "chapters"
 const JOIN: String = "join"
-const TITLE: String = "COWHORROR"
-const TITLE_SCALE: int = 6
+const TITLE: Texture2D = preload("res://assets/menu/title.png")
 ## In the picture: the title and the lines under it, and where a message stands under the camcorder.
-const TITLE_AT: Rect2 = Rect2(126.0, 30.0, 216.0, 32.0)
-const LINES_AT: Rect2 = Rect2(126.0, 60.0, 216.0, 60.0)
+const TITLE_AT: Rect2 = Rect2(122.0, 26.0, 224.0, 64.0)
+const LINES_AT: Rect2 = Rect2(126.0, 92.0, 216.0, 60.0)
 const MESSAGE_AT: Rect2 = Rect2(392.0, 304.0, 352.0, 60.0)
 const EDGE: int = 12
 
@@ -56,6 +55,7 @@ func _ready() -> void:
 	_stage = MenuStage.create(MenuPlace.of_the_save())
 	add_child(_stage)
 	_screen = CameraPanel.create(_stage)
+	_screen.show_the_date()
 	_build_main_page()
 	_build_chapter_page()
 	_build_join_page()
@@ -181,10 +181,7 @@ func _count(key: String, numbers: Array) -> void:
 
 
 func _draw_title() -> void:
-	for x: int in range(-1, 2):
-		for y: int in range(-1, 3):
-			Pixel.text(_title, Vector2(x, y) * 3.0, TITLE, Color(0.05, 0.01, 0.02), TITLE_SCALE)
-	Pixel.text(_title, Vector2.ZERO, TITLE, TapeDraw.INK, TITLE_SCALE)
+	_title.draw_texture_rect(TITLE, Rect2(Vector2.ZERO, TITLE.get_size() * MenuStage.PIXEL), false)
 
 
 func _lay_out_words() -> void:

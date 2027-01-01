@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://vl55h7pkqjqu"
-path="res://.godot/imported/sunset.png-0e7337044cdedd1442a778571d26ae3d.ctex"
+uid="uid://cjq8g8pagsbw2"
+path="res://.godot/imported/tree_near.png-e4b47601ad5a87f317475bbf0045f7e1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/menu/sunset.png"
-dest_files=["res://.godot/imported/sunset.png-0e7337044cdedd1442a778571d26ae3d.ctex"]
+source_file="res://assets/menu/tree_near.png"
+dest_files=["res://.godot/imported/tree_near.png-e4b47601ad5a87f317475bbf0045f7e1.ctex"]
 
 [params]
 
