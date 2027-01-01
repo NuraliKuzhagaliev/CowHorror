@@ -12,7 +12,9 @@ uniform float strength : hint_range(0.0, 2.0) = 0.2;
 // Full strength up to x metres, nothing from y on.
 uniform vec2 reach = vec2(1.5, 7.0);
 // 1 while the crosshair is on it.
-instance uniform float focus : hint_range(0.0, 1.0) = 0.0;
+// A place of its own among the values of one mesh: counted by order it would share the first with whatever the thing under it has there
+// (the angle of view of what was held, HeldLook), and one would be read as the other.
+instance uniform float focus : hint_range(0.0, 1.0), instance_index(12) = 0.0;
 
 void vertex() {
 	vec4 clip = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX + NORMAL * 0.0012, 1.0);
