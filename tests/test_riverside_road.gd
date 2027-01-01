@@ -55,10 +55,9 @@ func test_the_cut_takes_the_bikes_to_location_two() -> void:
 	# Long enough for the bounds watcher to have looked several times: it must leave them there.
 	await wait_seconds(4.0)
 	assert_true(_level.is_night, "evening after the time skip")
-	for index: int in _level.BIKE_COUNT:
-		var bike: Vehicle = _level.get_node("Bike%d" % index) as Vehicle
-		# Nobody rides them here, so they are left on the grass beside the riders' file.
-		assert_lt(bike.global_position.distance_to(_level.far_spot(index) + _level.SPARE_BIKES), 2.0, bike.name)
+	assert_eq(_level.bikes.used().size(), 1, "one for the one who plays")
+	var bike: Vehicle = _level.bikes.used()[0]
+	assert_lt(bike.global_position.distance_to(_level.far_spot(0)), 2.0, bike.name)
 
 
 ## Riding along either road must never count as leaving the map.

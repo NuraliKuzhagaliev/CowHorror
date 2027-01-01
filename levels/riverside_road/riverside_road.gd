@@ -16,7 +16,6 @@ const MUG_SECONDS: float = 0.45
 ## The cut only looks at this band of z, so nobody in location 2 (far negative z) sets it off.
 const CUT_BAND: float = 200.0
 const CUT_COOLDOWN: float = 4.0
-const SPARE_BIKES: Vector3 = Vector3(-2.2, 0.0, 0.0)
 ## Cars on each lane of the road, in the evening town and at night by the petrol station.
 const EVENING_CARS: int = 6
 const NIGHT_CARS: int = 5
@@ -63,6 +62,8 @@ var collapse: BridgeCollapse
 var couple: BenchCouple
 ## The builders' fence before the broken bridge.
 var gate: BridgeGate
+## One for each of them.
+var bikes: TeamBikes
 
 var _evening_traffic: CityTraffic
 var _town_ahead: TownAhead
@@ -116,6 +117,7 @@ func _ready() -> void:
 	_hill_walk.box = _around(RiversideStory.ROUTE_OVER.slice(6), Vector3(16.0, 8.0, 7.0))
 	add_child(_hill_walk)
 	_build_bikes()
+	bikes = TeamBikes.create(self)
 	_build_sky()
 	multiplayer.peer_connected.connect(_send_time)
 	story = RiversideStory.create(self)
@@ -314,27 +316,21 @@ func _move_team() -> void:
 	if DeathDirector.current != null and DeathDirector.current.dead_count() > 0:
 		# Whoever fell, or came into the running game, gets up here and rides with the others.
 		DeathDirector.current.on_checkpoint(far_spot(0))
-	var bikes: Array[Vehicle] = []
-	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
-		var ride: Vehicle = node as Vehicle
-		if ride != null and is_ancestor_of(ride):
-			bikes.append(ride)
-	# Everybody arrives in the saddle, one bike each, in a file; spare bikes are left on the grass beside it, never
-	# in the way of a rider.
-	var riders: int = Graybox.players(get_tree()).size()
-	for number: int in bikes.size():
-		var spot: Vector3 = far_spot(number) if number < riders else far_spot(number - riders) + SPARE_BIKES
+	# Everybody arrives in the saddle, one bike each, in a file.
+	bikes.settle(true)
+	var rides: Array[Vehicle] = bikes.used()
+	for number: int in rides.size():
 		# Turned first: `return_to` tells every peer the way it faces, and the rider's own copy is the one that rolls on.
-		bikes[number].rotation.y = 0.0
-		bikes[number].return_to(spot)
+		rides[number].rotation.y = 0.0
+		rides[number].return_to(far_spot(number))
 	var index: int = 0
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
 		var player: Player = node as Player
 		if player == null or player.is_dead:
 			continue
-		if index < bikes.size():
+		if index < rides.size():
 			Arrivals.send(player, far_spot(index))
-			bikes[index].seat(player)
+			rides[index].seat(player)
 		else:
 			Arrivals.send(player, far_spot(index) + Vector3(1.0, 0.0, 0.0))
 		index += 1
@@ -382,12 +378,11 @@ func card(key: String, stays: bool) -> void:
 func back_to(spot: Vector3) -> void:
 	var at: Vector3 = RiversideKit.to_world(spot) + Vector3.UP * 0.3
 	var index: int = 0
-	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
-		var ride: Vehicle = node as Vehicle
-		if ride != null and is_ancestor_of(ride):
-			ride.rotation.y = -PI / 2.0
-			ride.return_to(at + Vector3(0.0, 0.0, -1.6 * index))
-			index += 1
+	bikes.settle(true)
+	for ride: Vehicle in bikes.used():
+		ride.rotation.y = -PI / 2.0
+		ride.return_to(at + Vector3(0.0, 0.0, -1.6 * index))
+		index += 1
 	index = 0
 	for node: Node in get_tree().get_nodes_in_group(&"players"):
 		var player: Player = node as Player

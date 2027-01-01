@@ -26,6 +26,8 @@ var exit_join: Transform3D = FieldJoin.TO_FARM
 var _black: ColorRect
 var _title: Label
 var far_light: FarLight
+## One for each of them.
+var bikes: TeamBikes
 var _farm_ahead: FarmAhead
 
 
@@ -40,6 +42,7 @@ func _ready() -> void:
 	far_light = FarLight.create(self, FieldJoin.TO_FARM.affine_inverse() * FARM_YARD, FarLight.OVER_THE_CORN)
 	_build_card()
 	_build_bikes()
+	bikes = TeamBikes.create(self)
 	story = SteppeStory.create(self)
 	story.light_talk = LightTalk.create(self, far_light, story.talk)
 	SteppeDog.create(self, steppe, story)

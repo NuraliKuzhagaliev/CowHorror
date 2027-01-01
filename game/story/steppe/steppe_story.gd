@@ -611,6 +611,7 @@ func _seat(team: Array[Player]) -> void:
 	friend.mount()
 	friend.start(_route, 0.0)
 	# He films the ride, the others behind him.
+	_one_bike_each()
 	friend.film(true)
 	loss.set_lamp(true)
 	_enter(Phase.RIDE)
@@ -1223,6 +1224,7 @@ func _mount(team: Array[Player], first: float) -> void:
 ## Host: the whole team in the saddle at the first of the corn (a retry, or a save from there); they know the silence.
 func _start_in_the_field() -> void:
 	_is_mounting = true
+	_one_bike_each()
 	_is_in_the_field = true
 	_open_the_field(0.5)
 	# A save puts everybody on their feet at its spawn point a moment from now.
@@ -1473,6 +1475,7 @@ func _checkpoint(checkpoint_id: String, spawn: Vector3) -> void:
 func _bikes() -> Array[Vehicle]:
 	var out: Array[Vehicle] = []
 	for node: Node in get_tree().get_nodes_in_group(&"vehicles"):
+	_one_bike_each()
 		if _level.is_ancestor_of(node) and node is Vehicle:
 			out.append(node as Vehicle)
 	return out
@@ -1484,6 +1487,13 @@ func _all_within(team: Array[Player], at: Vector3, reach: float) -> bool:
 
 func _any_within(team: Array[Player], at: Vector3, reach: float) -> bool:
 	return at.is_finite() and team.any(func(player: Player) -> bool: return player.global_position.distance_to(at) < reach)
+
+
+## Host: whoever has just got up has a bike too, and there is none too many (nobody sees them come: a cut).
+func _one_bike_each() -> void:
+	var bikes: TeamBikes = TeamBikes.of(_level)
+	if bikes != null:
+		bikes.settle(true)
 
 
 ## Arman leads as on every ride (RideLead): ahead of them, waiting for whoever falls behind; nobody rides far ahead.

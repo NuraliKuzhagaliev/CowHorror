@@ -136,8 +136,9 @@ func test_a_game_saved_at_the_bridge_goes_on_before_it() -> void:
 	assert_false(_player.is_dead)
 	assert_true(_player.is_on_floor())
 	assert_lt(RiversideKit.to_model(_player.global_position).distance_to(RiversideStory.BEFORE_BRIDGE), 4.0)
-	for index: int in _level.BIKE_COUNT:
-		var bike: Vehicle = _level.get_node("Bike%d" % index) as Vehicle
+	var bikes: Array[Vehicle] = TeamBikes.of(_level).used()
+	assert_eq(bikes.size(), 1, "one for the one who plays")
+	for bike: Vehicle in bikes:
 		assert_lt(RiversideKit.to_model(bike.global_position).distance_to(RiversideStory.BEFORE_BRIDGE), 9.0, bike.name)
 
 
