@@ -18,7 +18,7 @@ func run() -> void:
 	lab.level.call(&"cover", false, 0.0)
 	story.phase = RiversideStory.Phase.FAR_RIDE
 	story.talk.stop()
-	story.phase_time = Ambushes.ROAD_IS_QUIET
+	story.set(&"_is_bridge_seen", true)
 	post = Ambushes.of(lab.level)
 	post.only = GuessWho.ID if String(lab.words[0]) == "guess" else RidesBeside.ID
 	post.struck.connect(func(id: String) -> void:

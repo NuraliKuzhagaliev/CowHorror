@@ -6,7 +6,7 @@ extends Ambush
 
 const ID: String = "rides_beside"
 const FASTER_THAN: float = 2.6
-const RIDES_FOR: float = 1.5
+const RIDES_FOR: float = 0.8
 ## From where he comes, and where he rides: behind (-) or ahead of them, and aside (metres).
 const COMES_FROM: float = -8.0
 const LEVEL: float = 1.5
@@ -17,7 +17,7 @@ const LEANS_IN: float = 0.16
 const COMES_IN: float = 3.6
 ## Seen: so near to the middle of their view (cosine); unseen he looks at them all the same after so long.
 const SEEN: float = 0.72
-const LOOKS_AFTER: float = 7.0
+const LOOKS_AFTER: float = 4.5
 const TURNS_IN: float = 0.5
 const HOLDS: float = 0.75
 const FALLS_BACK: float = 0.9

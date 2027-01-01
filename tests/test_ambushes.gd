@@ -96,8 +96,6 @@ func test_whoever_stands_at_the_bed_is_taken_once_for_the_whole_party() -> void:
 	_player.global_position = BY_THE_BED
 	var hits: Array[String] = []
 	_post.struck.connect(func(id: String) -> void: hits.append(id))
-	# Its own floor is under nobody here: the body does not fall, so the ground is asked for.
-	_player.set_physics_process(true)
 	await wait_until(func() -> bool: return ScareDirector.has_been(UnderTheBed.ID), 4.0)
 	await wait_physics_frames(3)
 	assert_eq(hits, [UnderTheBed.ID] as Array[String])
@@ -236,3 +234,10 @@ func test_the_letter_has_the_victims_number() -> void:
 	card.settle(run)
 	var number: Label3D = card._left_here.find_children("*", "Label3D", true, false)[0] as Label3D
 	assert_eq(number.text, EarTag.number_of(2))
+
+
+func test_the_bed_has_a_guest_whose_body_stands_still_on_the_hosts_machine() -> void:
+	# The host never moves a guest's body itself, so it does not know it to be on a floor.
+	var guest: Player = _body(2, BY_THE_BED)
+	assert_false(guest.is_on_floor())
+	assert_eq(_ask(_card(UnderTheBed.ID), 2.0), guest)

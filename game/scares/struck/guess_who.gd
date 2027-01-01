@@ -6,7 +6,7 @@ extends Ambush
 
 const ID: String = "guess_who"
 const FASTER_THAN: float = 2.4
-const RIDES_FOR: float = 2.5
+const RIDES_FOR: float = 1.0
 ## Nobody rides behind them nearer than this (metres).
 const LAST_BY: float = 14.0
 ## The hands set off so long after the rack has given; then the seconds of the clip: they lie over the eyes, they press, they are gone.

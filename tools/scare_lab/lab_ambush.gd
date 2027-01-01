@@ -6,6 +6,8 @@ const EYES: float = 1.62
 
 var scares: FarmsteadScares
 var victim: Player
+## What whoever looks on keeps their eyes on.
+var _watched: Vector3 = Vector3.INF
 
 
 func run() -> void:
@@ -71,6 +73,9 @@ func _film(id: String, seconds: float) -> void:
 func _look_on(from: Vector3, to: Vector3) -> void:
 	if victim != lab.own:
 		lab.stand(lab.own, from, to)
+		if not _watched.is_finite():
+			(lab.get_tree() as SceneTree).process_frame.connect(func() -> void: lab.look(lab.own, _watched))
+		_watched = to
 
 
 func _carcass() -> void:
@@ -88,7 +93,7 @@ func _carcass() -> void:
 func _letter() -> void:
 	var lockers: Vector3 = Vector3(114.5, 1.25, -6.6)
 	lab.stand(victim, Vector3(111.0, 0.1, -12.0), lockers)
-	_look_on(Vector3(111.2, 0.1, -10.6), Vector3(114.5, 1.5, -7.6))
+	_look_on(Vector3(112.3, 0.1, -9.4), Vector3(114.8, 1.5, -8.5))
 	await lab.wait(0.8)
 	await _walk([Vector3(114.9, 0.1, -8.3)], lockers)
 	await _turn(Vector3(114.3, 1.25, -6.6), 2.6, 1.5)
@@ -130,6 +135,6 @@ func _runs() -> void:
 	print("LAB he stands at %s" % card.he.global_position)
 	await lab.wait(1.6)
 	if victim != lab.own:
-		lab.look(lab.own, (victim.global_position + card.he.global_position) * 0.5 + Vector3.UP)
+		_watched = (victim.global_position + card.he.global_position) * 0.5 + Vector3.UP
 	await _turn(card.he.global_position + Vector3.UP * 1.5, 1.4, 1.6)
 	await _film(HeRuns.ID, 9.0)

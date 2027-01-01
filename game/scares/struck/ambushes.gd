@@ -12,8 +12,6 @@ const LOOK_EVERY: float = 0.1
 const AFTER_HIT: float = 60.0
 ## Whoever hunts is no nearer to the place than this (metres).
 const HE_IS_OFF: float = 14.0
-## The first road at night has been quiet for so long (seconds).
-const ROAD_IS_QUIET: float = 7.0
 
 var director: ScareDirector
 var cards: Array[Ambush] = []

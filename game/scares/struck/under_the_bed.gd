@@ -75,7 +75,7 @@ func whom(team: Array[Player], delta: float) -> Player:
 	for player: Player in team:
 		var peer: int = player.get_multiplayer_authority()
 		var was: float = _stood.get(peer, 0.0)
-		_stood[peer] = was + delta if is_by(player.global_position) and player.has_free_hands() and player.is_on_floor() else 0.0
+		_stood[peer] = was + delta if is_by(player.global_position) and player.has_free_hands() else 0.0
 		if was < STANDS * 0.3 and _stood[peer] >= STANDS * 0.3:
 			post.hush(self)
 		if _stood[peer] >= STANDS:
