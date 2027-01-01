@@ -26,6 +26,7 @@ func _rider_at(x: float, peer: int = 1) -> Player:
 	player.name = str(peer)
 	add_child_autofree(player)
 	player.set_physics_process(false)
+	TeamBikes.of(_level).settle()
 	var bike: Vehicle = _story._bikes()[peer - 1]
 	bike.set_physics_process(false)
 	bike.seat(player)

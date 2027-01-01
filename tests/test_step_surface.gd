@@ -80,7 +80,8 @@ func test_some_boards_of_the_house_creak_and_always_the_same() -> void:
 			var z: float = -60.0
 			while z < -35.0:
 				var hit: Dictionary = _hit(Vector3(x, floor_height, z), 1.0)
-				if not hit.is_empty() and StepSurface.under(hit) == &"wood":
+				# A chest is no floor.
+				if not hit.is_empty() and StepSurface.under(hit) == &"wood" and not String((hit["collider"] as Node).get_parent().name).begins_with("openable"):
 					boards += 1
 					var at: Vector3 = hit["position"]
 					var creaks: bool = StepSurface.is_loose_board(&"wood", at)
