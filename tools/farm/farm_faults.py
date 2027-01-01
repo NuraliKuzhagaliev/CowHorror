@@ -319,6 +319,9 @@ def sweep(farm, say):
             to = owners if not back else np.full(len(mine), -1)
             for (p, q), (d, h) in crossings(e, o, tris, to, Grid(tris), 0.004).items():
                 other = q if not back else p
+                # What lies in a drawer goes with it.
+                if farm.names[other][0].startswith(f"find_{name}_"):
+                    continue
                 # At its own hinge a leaf turns in its frame or beside the next one: nobody sees in there.
                 if leaf["kind"] == "door" and np.hypot(h[0] - leaf["origin"][0], h[2] - leaf["origin"][2]) < HINGE:
                     continue

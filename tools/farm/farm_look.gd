@@ -2,6 +2,8 @@ extends Node
 ## Not shipped. Pictures of the farm as a player sees it, in the real game (Main), from a list.
 ## godot --path . --resolution 1280x720 res://tools/farm/farm_look.tscn -- OUT_FOLDER LIST.json
 ## The list: [{"n": name, "f": [feet], "t": [looks at], "open": "all" | "none" | ["house_fridge_a", ...], "day": true, "torch": true, "hold": "soda", "bare": true}, ...]
+## `"film": "ROW"` (a Poltergeist.Kind) lets that come and takes `frames` pictures, one `every` so many seconds, `turn` ones after the eyes went to `then`;
+## `doors` stand open before.
 ## `open`, `day`, `torch` stay as they were until the next that says otherwise. `bare`: no hands, no HUD.
 
 const MAIN: PackedScene = preload("res://core/main.tscn")
@@ -87,8 +89,41 @@ func _take(shot: Dictionary) -> void:
 		var who: Node3D = _level.find_child(str(shot["say"]), true, false) as Node3D
 		print("SAY %s %s frozen %s" % [who.name, who.global_position, who.get("freeze")])
 	await _frames(SETTLES)
+	if shot.has("film"):
+		await _film(shot)
+	else:
+		await _save(str(shot["n"]))
+
+
+func _save(called: String) -> void:
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, str(shot["n"])])
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, called])
+
+
+func _film(shot: Dictionary) -> void:
+	var ghost: Poltergeist = Poltergeist.of(_level)
+	ghost.set_physics_process(false)
+	for called: Variant in shot.get("doors", []) as Array:
+		var door: Door = _level.find_child(str(called), true, false) as Door
+		door.swing(true, door.middle() + door.global_basis.z * float(shot.get("side", 1.0)), 0.05)
+	await get_tree().create_timer(1.0).timeout
+	var kind: Poltergeist.Kind = Poltergeist.Kind[str(shot["film"])]
+	var came: bool = ghost.play(kind, _player)
+	print("FILM %s %s" % [shot["n"], "came" if came else "has nothing that fits"])
+	var every: float = float(shot.get("every", 0.25))
+	for frame: int in int(shot.get("frames", 9)):
+		if frame == int(shot.get("turn", -1)):
+			var to: Vector3 = _point(shot["then"]) - _player.global_position - Vector3.UP * 1.62
+			_player.rotation.y = atan2(-to.x, -to.z)
+			_player.set_pitch(atan2(to.y, Vector2(to.x, to.z).length()))
+		var took: float = Time.get_ticks_msec()
+		await _save("%s_%02d" % [shot["n"], frame])
+		took = (Time.get_ticks_msec() - took) / 1000.0
+		while took < every:
+			var delta: float = get_physics_process_delta_time()
+			await get_tree().physics_frame
+			ghost._run_steps(delta)
+			took += delta
 
 
 ## Even light everywhere: what the night hides is seen. Not a look of the game.

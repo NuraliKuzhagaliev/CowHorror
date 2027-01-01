@@ -1,6 +1,8 @@
 """What is mended by hand in the artist's farm (mend_farm.py does it, docs/FARM_MENDS.md tells it in words), in the order in which it is done:
 (what is done, mesh, material, box of the middle, ...). At the end the many small things that settle.py found."""
 
+import farm_finds
+
 FURNITURE = "farm_house_furniture-col"
 PROPS = "farm_house_props"
 PROPS_25 = "farm_house25_props"
@@ -145,8 +147,10 @@ INSIDES = [
     ("mouth", "openable_house_freezer-col", "mat_fh_enamel"), ("mouth", *_CRATE),
     # Solid blocks that looked as if they opened: a chest in the ruined room and one in the north-west room, two crates, the gas stove.
     ("drop", FURNITURE, COUNTER, (52.6, 3.85, -46.7, 52.7, 3.95, -46.6)),
-    ("chest", "house_ruin_trunk", COUNTER, (53.1, 3.6, -45.5), 90, (2.3, 0.62, 0.9), _CHEST),
-    ("mark_at", "loot_house_ruin_trunk_01", ((52.65, 3.64, -47.55), 90)),
+    # Under the rug one hides beneath stays a solid one; the chest that opens is the half beside it.
+    ("box", FURNITURE, COUNTER, (52.2, 3.6, -47.8), (53.1, 4.2, -46.62)),
+    ("chest", "house_ruin_trunk", COUNTER, (53.1, 3.6, -45.5), 90, (1.1, 0.62, 0.9), _CHEST),
+    ("mark_at", "loot_house_ruin_trunk_01", ((52.45, 3.64, -45.75), 90)),
     ("drop", "farm_house_ext-col", COUNTER, (47.5, 3.8, -39.2, 47.6, 3.95, -39.1)),
     ("drop", "farm_house_ext_props", RUST, (47.5, 4.15, -39.2, 47.6, 4.2, -39.1)),
     ("chest", "house_nw_box", COUNTER, (47.9, 3.6, -38.7), 90, (0.9, 0.6, 0.7), _CHEST, RUST),
@@ -160,24 +164,29 @@ INSIDES = [
     # The old fridge had lost its door, and behind it was a wall.
     ("drop", "farm_house_ext-col", "mat_fh_enamel", (51.2, 1.3, -46.7, 51.3, 1.4, -46.5)),
     ("husk", "farm_house_old_fridge", "mat_fh_enamel", (50.93, 0.6, -45.983), 2.86, (0.7, 1.5, 1.2), _ENAMEL, (0.48, 0.86)),
+    # On the landing hangs a cupboard no hand opens (Openables.LOCKED): one evening it stands open (Poltergeist).
+    ("wall_box", "house_wall_box", PAINTED, (52.312, 4.7, -38.12), 90, (0.54, 0.62, 0.16), ("openable_house_sink_l-col", PAINTED)),
     ("mark_at", "loot_house_freezer_03", ((68.62, 0.74, -57.4), 0)),
     ("dark_inside",),
+    # The two that are as deep as a hip is high: old hay in one, ice in the other.
+    ("fill", "barn_box", "hay", (1.7, 0.73), 0.4, 0.5), ("fill", "house_freezer", farm_finds.WHITE, (1.9, 0.75), 0.46, (0.52, 0.6, 0.66)),
+    *[("shift_node", f"loot_barn_box_0{i}", (0.0, 0.34, 0.0)) for i in (1, 2)], *[("shift_node", f"loot_house_freezer_0{i}", (0.0, 0.32, 0.0)) for i in (1, 2, 3)],
 ]
 
 # What lies in them (farm_finds.py), in the space of the piece: from its front left corner, or from the middle of a drawer's front.
 FINDS = [("find_in", *find) for find in (
-    ("barn_box", "boots", (1.15, 0.04, -0.36)), ("cowshed_bench_a2", "chalk", (0.14, 0.03, -0.2)), ("garage_bench", "bells", (0.32, 0.42, -0.22)),
+    ("barn_box", "boots", (1.0, 0.395, -0.4)), ("cowshed_bench_a2", "chalk", (0.14, 0.03, -0.2)), ("garage_bench", "bells", (0.32, 0.42, -0.22)),
     ("garage_lockers", "satchel", (0.42, 0.1, -0.27)), ("hangar_bench_a2", "phones", (0.0, 0.03, -0.22)), ("hangar_lockers", "plates", (0.62, 0.1, -0.41)),
     ("slaughter_locker", "apron", (0.34, 0.1, -0.24)),
     ("house_bench", "jars", (0.5, 0.44, -0.27)), ("house_buffet", "cups", (0.45, 0.47, -0.26), 12), ("house_hall_a2", "hat", (-0.28, 0.03, -0.22), 18),
     ("house_hall_a3", "keys", (0.24, 0.03, -0.2)), ("house_sideboard", "milk", (0.55, 0.08, -0.24)), ("house_sink_l", "poison", (0.34, 0.44, -0.22)),
-    ("house_sink_m_a2", "knives", (0.0, 0.03, -0.2)), ("house_sink_r", "bucket", (0.3, 0.08, -0.3)), ("house_trunk", "halter", (1.0, 0.04, -0.24), 196),
-    ("house_cooker", "roast", (0.3, 0.38, -0.3)), ("house_freezer", "parcels", (1.15, 0.12, -0.38)),
+    ("house_sink_m_a2", "knives", (0.0, 0.03, -0.2)), ("house_sink_r", "bucket", (0.3, 0.08, -0.3)), ("house_trunk", "halter", (1.0, 0.046, -0.24), 196),
+    ("house_cooker", "roast", (0.3, 0.38, -0.3)), ("house_freezer", "parcels", (1.1, 0.452, -0.38)),
     ("house_altar_a2", "candles", (0.0, 0.03, -0.18)), ("house_altar_a3", "braid", (-0.14, 0.03, -0.2), 70), ("house_altar_b3", "teeth", (0.16, 0.03, -0.18)),
-    ("house_attic_trunk", "clothes", (1.5, 0.04, -0.38)), ("house_desk_a", "buttons", (0.0, 0.025, -0.2)), ("house_far_trunk", "veil", (1.04, 0.04, -0.33)),
+    ("house_attic_trunk", "clothes", (1.5, 0.04, -0.38)), ("house_desk_a", "buttons", (0.0, 0.029, -0.2)), ("house_far_trunk", "veil", (0.55, 0.046, -0.33)),
     ("house_kid_wardrobe", "doll", (0.46, 0.37, -0.36)), ("house_nightstand_a1", "pills", (-0.1, 0.03, -0.16)), ("house_vanity_r_a3", "brush", (-0.02, 0.03, -0.16)),
-    ("house_ruin_trunk", "papers", (1.05, 0.03, -0.45)), ("house_nw_box", "watches", (0.44, 0.03, -0.32)), ("house_west_crate", "films", (0.32, 0.03, -0.3)),
-    ("house_attic_crate", "baubles", (0.4, 0.03, -0.35)),
+    ("house_ruin_trunk", "papers", (0.56, 0.034, -0.4)), ("house_nw_box", "watches", (0.44, 0.034, -0.32)), ("house_west_crate", "films", (0.32, 0.034, -0.3)),
+    ("house_wall_box", "drawing", (0.27, 0.32, -0.148)), ("house_attic_crate", "baubles", (0.4, 0.034, -0.35)),
 )]
 MENDS = KITCHEN + HOUSE + YARD + HOLES + FLICKER + GROUND + LEFTOVERS + SOLID + SETTLED + INSIDES + FINDS
 # The file of the gore. The carcass in the barn hung on nothing, and its bones were not joined.

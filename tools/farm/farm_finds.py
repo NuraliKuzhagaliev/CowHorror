@@ -344,7 +344,7 @@ def brush(pile):
 
 
 def papers(pile):
-    for x, rows, yaw in ((-0.62, 5, 4), (-0.2, 7, -5), (0.25, 4, 3), (0.66, 6, -7)):
+    for x, rows, yaw in ((-0.28, 7, 4), (0.12, 5, -5)):
         for i in range(rows):
             pile.box((x - 0.17, i * 0.03, -0.13), (x + 0.17, i * 0.03 + 0.027, 0.13), LINEN if i % 2 else ASH, ((x, 0, 0), (0, 1, 0), yaw + (i * 53) % 7 - 3), 0.85)
         pile.box((x - 0.012, 0, -0.134), (x + 0.012, rows * 0.03 + 0.002, 0.134), BURNT, ((x, 0, 0), (0, 1, 0), yaw))
@@ -382,3 +382,22 @@ def roast(pile):
     pile.drum((0.0, 0.02, 0.0), 0.1, 0.06, "fh_hide_rot", 7, 0.07, metres=0.3, tint=0.7)
     rod(pile, 0.07, 0.05, 0.03, 0.012, 0.16, CREAM, 30, tint=0.7)
     rod(pile, -0.03, 0.06, -0.02, 0.012, 0.15, CREAM, -50, tint=0.7)
+
+
+def drawing(pile):
+    """Pinned to the back of the cupboard on the wall: it hangs, and its front is towards whoever looks in."""
+    pile.faces([[(-0.15, -0.19, 0.0), (0.15, -0.2, 0.004), (0.155, 0.2, 0.0), (-0.145, 0.19, 0.006)]], WHITE, tint=0.8)
+    for x in (-0.06, 0.055):
+        # Somebody in crayon: two of them, by the hand; the smaller one has horns.
+        small = x > 0
+        size = 0.72 if small else 1.0
+        stroke = MAROON if small else BLUE
+        for low, high, paint in (((-0.006, 0.02, 0.006), (0.006, 0.12, 0.009), stroke), ((-0.03, 0.12, 0.006), (0.03, 0.172, 0.009), TAN), ((-0.045, 0.078, 0.006), (0.045, 0.09, 0.009), stroke),
+                                 ((-0.026, -0.05, 0.006), (-0.014, 0.03, 0.009), BLACK), ((0.014, -0.05, 0.006), (0.026, 0.03, 0.009), BLACK),
+                                 ((-0.016, 0.145, 0.009), (-0.008, 0.155, 0.011), BLACK), ((0.008, 0.145, 0.009), (0.016, 0.155, 0.011), BLACK)):
+            pile.box([x + low[0] * size, low[1] * size - 0.03, low[2]], [x + high[0] * size, high[1] * size - 0.03, high[2]], paint)
+        if small:
+            for side in (-0.018, 0.018):
+                pile.box((x + side - 0.004, 0.09, 0.006), (x + side + 0.004, 0.118, 0.009), BLACK)
+    pile.box((-0.13, -0.15, 0.006), (0.13, -0.135, 0.008), GREEN)
+    pile.drum((0.0, 0.18, 0.008), 0.007, 0.006, RED, 5)

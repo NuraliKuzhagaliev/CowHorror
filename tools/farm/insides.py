@@ -80,17 +80,21 @@ class Insides:
     def new_node(self, name, place, surfaces, parent=None):
         """A mesh of its own at `place` (4x4; in the parent's space when there is one). `surfaces`: material -> (points, normals, uvs, triangles, colours)."""
         primitives = []
-        for material, (points, normals, uvs, triangles, colours) in surfaces.items():
-            primitives.append({
-                "attributes": {
-                    "POSITION": self.glb.store(points, "VEC3", 5126, 34962, True), "NORMAL": self.glb.store(normals, "VEC3", 5126, 34962),
-                    "TEXCOORD_0": self.glb.store(uvs, "VEC2", 5126, 34962), "COLOR_0": self.glb.store(colours, "VEC4", 5121, 34962),
-                },
-                "indices": self.glb.store(triangles.reshape(-1, 1), "SCALAR", 5123, 34963), "material": self.material(material),
-            })
+        for material, surface in surfaces.items():
+            primitives.append(self._primitive(material, surface))
         self.glb.json["meshes"].append({"name": name.replace("-col", ""), "primitives": primitives})
         node = {"name": name, "mesh": len(self.glb.json["meshes"]) - 1, **_set_down(place)}
         self._hang(node, parent)
+
+    def _primitive(self, material, surface):
+        points, normals, uvs, triangles, colours = surface
+        return {
+            "attributes": {
+                "POSITION": self.glb.store(points, "VEC3", 5126, 34962, True), "NORMAL": self.glb.store(normals, "VEC3", 5126, 34962),
+                "TEXCOORD_0": self.glb.store(uvs, "VEC2", 5126, 34962), "COLOR_0": self.glb.store(colours, "VEC4", 5121, 34962),
+            },
+            "indices": self.glb.store(triangles.reshape(-1, 1), "SCALAR", 5123, 34963), "material": self.material(material),
+        }
 
     def _hang(self, node, parent):
         nodes = self.glb.json["nodes"]
@@ -141,7 +145,7 @@ class Insides:
         metres = self.metres_of(*like)
         walls = [((0, 0, -BOARD), (wide, h, 0)), ((0, 0, back), (BOARD, h, -BOARD)), ((wide - BOARD, 0, back), (wide, h, -BOARD)),
                  ((BOARD, 0, back), (wide - BOARD, h, back + BOARD)), ((BOARD, 0.005, back + BOARD), (wide - BOARD, 0.03, -BOARD)),
-                 ((-0.008, h, back), (wide + 0.008, high, back + LID))]
+                 ((BOARD, h - BOARD, back + BOARD), (wide - BOARD, h - 0.002, back + LID))]
         place = frame(origin, yaw)
         self._piece(f"openable_{called}-col", place, {material: [block(*wall, metres) for wall in walls]})
         # A lid that stands up leans back over its hinge: that is as far off the wall as the lid is thick.
@@ -165,6 +169,20 @@ class Insides:
         handle = [block((0.09, top - low - 0.05, 0.05), (wide - 2 * side - 0.07, top - low - 0.03, 0.066), 0.3)]
         handle += [block((x, top - low - 0.05, 0.026), (x + 0.015, top - low - 0.03, 0.05), 0.3) for x in (0.1, wide - 2 * side - 0.095)]
         self._piece(f"open_lid_{called}_a_p84-col", place @ frame((side - 0.01, low - 0.005, 0), 0), {material: door, "fh_iron.001": handle})
+
+    def wall_box(self, called, material, origin, yaw, size, like):
+        """A flat cupboard on a wall with one door, hinged on its left, and no handle: nobody is meant to open it. `origin`: its lower left front corner."""
+        wide, high, deep = size
+        metres = self.metres_of(*like)
+        walls = [((0, 0, -deep), (BOARD, high, 0)), ((wide - BOARD, 0, -deep), (wide, high, 0)), ((BOARD, 0, -deep), (wide - BOARD, BOARD, 0)),
+                 ((BOARD, high - BOARD, -deep), (wide - BOARD, high, 0)), ((BOARD, BOARD, -deep), (wide - BOARD, high - BOARD, -deep + 0.01))]
+        place = frame(origin, yaw)
+        self._piece(f"openable_{called}-col", place, {material: [block(*wall, metres) for wall in walls]})
+        door = [block((0, 0, 0.002), (wide, high, 0.024), metres)]
+        # Two hinges and the plate of a lock with no hole in it.
+        iron = [block((0.02, y, 0.024), (0.15, y + 0.03, 0.03), 0.3) for y in (0.08, high - 0.11)]
+        iron.append(block((wide - 0.09, high / 2 - 0.05, 0.024), (wide - 0.03, high / 2 + 0.05, 0.032), 0.3))
+        self._piece(f"open_door_{called}_a_n98-col", place, {material: door, "fh_iron.001": iron})
 
     def husk(self, called, material, origin, yaw, size, like, shelves):
         """An old fridge that has lost its door: hollow, with its shelves."""
@@ -220,6 +238,18 @@ class Insides:
                 self.shade(name, "top" if name in chests else "front")
             elif name.startswith("open_drawer_"):
                 self.shade(name, "drawer")
+
+    def fill(self, where, paint, size, top, tint):
+        """A deep chest is half full of something (old hay, ice), uneven on top: a torch held at its rim never reaches the bottom of it, and what
+        lies there has to be seen. `size`: its wide and deep; `paint`, `tint`: as `farm_finds.Pile` takes them. After `dark_inside`."""
+        (wide, deep), across, back = size, 7, 4
+        lot = np.random.default_rng(len(where))
+        high = top + lot.uniform(-0.014, 0.0, (across + 1, back + 1))
+        at = [[(BOARD + (wide - 2 * BOARD) * i / across, high[i, k], -BOARD - (deep - 2 * BOARD) * k / back) for k in range(back + 1)] for i in range(across + 1)]
+        pile = farm_finds.Pile()
+        pile.faces([[at[i][k], at[i + 1][k], at[i + 1][k + 1], at[i][k + 1]] for i in range(across) for k in range(back)], paint, tint=tint)
+        mesh = self.glb.json["meshes"][self.glb.json["nodes"][self.places[f"openable_{where}-col"][0]]["mesh"]]
+        mesh["primitives"] += [self._primitive(material, surface) for material, surface in pile.surfaces().items()]
 
     # ---- the finds -------------------------------------------------------------------------------------------------------
 
