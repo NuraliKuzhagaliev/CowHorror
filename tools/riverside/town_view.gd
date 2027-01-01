@@ -32,6 +32,7 @@ func _ready() -> void:
 	_level.call(&"begin_at_night")
 	_level.call(&"cover", false, 0.0)
 	await get_tree().create_timer(0.5).timeout
+	await _cars(_level.get(&"_night_traffic") as CityTraffic, "night_car")
 	await _station(story)
 	get_tree().quit()
 
@@ -45,6 +46,7 @@ func _evening() -> void:
 	await _shot("bench_as_they_sit", from, couple.to_global(Vector3.UP * 0.9), 30)
 	couple.look_after(rider, 30.0)
 	await _shot("bench_after_the_bell", from, couple.to_global(Vector3.UP * 0.9), 90)
+	await _cars(_level.get(&"_evening_traffic") as CityTraffic, "car")
 	# What they ride towards at the end, and from where the picture goes at the latest.
 	for metres: float in [130.0, 90.0, 70.0, 45.0, 30.0, 14.0]:
 		var end_of_it: PackedVector3Array = RiversideKit.ROUTE
@@ -82,6 +84,26 @@ func _evening() -> void:
 	lamps.burning = 0
 	lamps._apply(3, true)
 	await _shot("lamps_lit", before, third)
+
+
+## One of each kind, from the side and from before it, and as it is seen from the bike path.
+func _cars(traffic: CityTraffic, called: String) -> void:
+	var seen: Dictionary[String, bool] = {}
+	traffic.set_physics_process(false)
+	for lane: CityTraffic.Lane in traffic.lanes.values():
+		for car: CityTraffic.Car in lane.cars:
+			var kind: String = car.body.scene_file_path.get_file().trim_prefix("veh_").get_basename()
+			if seen.has(kind):
+				continue
+			seen[kind] = true
+			var driver: Node3D = car.body.get_node(^"Driver") as Node3D
+			var face: Vector3 = driver.to_global(Vector3(-0.4, 0.15, 0.0))
+			await _shot("%s_%s_side" % [called, kind], driver.to_global(Vector3(0.9, 0.5, -2.6)), face, 4)
+			await _shot("%s_%s_front" % [called, kind], driver.to_global(Vector3(3.6, 0.5, -1.2)), face, 4)
+			if kind == "bus":
+				await _shot("%s_bus_rows" % called, car.body.to_global(Vector3(0.5, 2.0, -5.5)), car.body.to_global(Vector3(0.0, 1.5, 0.0)), 4)
+			await _shot("%s_%s_far" % [called, kind], driver.to_global(Vector3(3.5, 0.6, -9.0)), face, 4)
+	traffic.set_physics_process(true)
 
 
 func _station(story: RiversideStory) -> void:

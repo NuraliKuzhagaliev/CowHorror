@@ -41,6 +41,22 @@ func test_only_the_map_being_played_has_moving_cars() -> void:
 	assert_false(_far.visible)
 
 
+func test_somebody_drives_every_car() -> void:
+	for model_name: String in CityTraffic.FLEET:
+		assert_true(CarPeople.WHEELS.has(model_name), model_name)
+	for traffic: CityTraffic in [_near, _far] as Array[CityTraffic]:
+		for lane: CityTraffic.Lane in traffic.lanes.values():
+			for car: CityTraffic.Car in lane.cars:
+				var driver: MeshInstance3D = car.body.get_node_or_null(^"Driver") as MeshInstance3D
+				assert_not_null(driver, String(car.body.name))
+				if driver == null:
+					continue
+				var body: MeshInstance3D = car.body.find_children("*_body", "MeshInstance3D", true, false)[0] as MeshInstance3D
+				var top: float = driver.position.y + driver.mesh.get_aabb().end.y
+				assert_lt(top, body.get_aabb().end.y - 0.02, "%s: the head is under the roof" % body.name)
+				assert_lt(driver.position.z, 0.0, "on the left")
+
+
 func test_cars_keep_apart_and_do_not_run_a_red_light() -> void:
 	_near.set_physics_process(false)
 	var ran: int = 0

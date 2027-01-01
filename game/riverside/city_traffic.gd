@@ -86,6 +86,8 @@ var _is_night: bool = false
 var _is_ending: bool = false
 var _look_clock: float = 0.0
 var _random: RandomNumberGenerator = RandomNumberGenerator.new()
+## Who sits in the cars: dice of their own, so that the cars themselves are what they were.
+var _people: RandomNumberGenerator = RandomNumberGenerator.new()
 var _paint: Dictionary[String, StandardMaterial3D] = {}
 var _lamp_on: Array[StandardMaterial3D] = []
 var _lamp_off: Array[StandardMaterial3D] = []
@@ -99,6 +101,7 @@ static func create(holder: Node3D, is_night: bool, cars_per_lane: int, own_lanes
 	traffic.name = "Traffic"
 	traffic._is_night = is_night
 	traffic._random.seed = 2006
+	traffic._people.seed = 412
 	holder.add_child(traffic)
 	for lane_name: String in own_lanes:
 		traffic._add_lane(lane_name, own_lanes[lane_name])
@@ -355,6 +358,7 @@ func _add_car(lane: Lane, at: float) -> void:
 			size = mesh.get_aabb()
 			mesh.set_surface_override_material(0, _painted(mesh, model_name, colours[_random.randi_range(0, colours.size() - 1)]))
 	car.half_length = size.size.x * 0.5
+	CarPeople.add_to(model, model_name, _people)
 	PsxMaterial.apply_to(model)
 	_make_solid(model, size)
 	if _is_night:
