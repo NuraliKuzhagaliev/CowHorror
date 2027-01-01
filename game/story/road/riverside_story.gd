@@ -372,6 +372,7 @@ static func create(level: Node3D) -> RiversideStory:
 	story.friend.carry_camera(story.camcorder)
 	story.footage = ArmanFootage.create(level)
 	story.footage.camcorder = story.camcorder
+	story.footage.keeper = story.friend
 	story.intro = BridgeIntro.create(level, story.friend, story.narrator, story.footage)
 	story.intro.finished.connect(story._on_intro_over)
 	story.half = HalfBar.create(level, story.friend)

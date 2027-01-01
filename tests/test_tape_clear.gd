@@ -178,3 +178,13 @@ func test_a_recording_is_shown_in_the_list_by_a_frame_of_its_middle() -> void:
 	assert_eq(file.preview_frame(), 9)
 	assert_almost_eq(file.seconds(), 5.0, 0.01, "as quick as it was filmed")
 	ArmanReel.clear()
+
+
+func test_the_viewfinder_lies_under_what_is_said_and_goes_with_the_interface() -> void:
+	var finder: TapeViewfinder = add_child_autofree(TapeViewfinder.new()) as TapeViewfinder
+	var hud: CanvasLayer = autofree(CanvasLayer.new()) as CanvasLayer
+	assert_lt(finder._lens.layer, hud.layer, "the words are not seen through the lens")
+	finder._view.visible = false
+	assert_false(finder._lens.visible, "a scene that hides the interface")
+	finder._view.visible = true
+	assert_true(finder._lens.visible)

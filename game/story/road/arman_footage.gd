@@ -33,6 +33,8 @@ const PAST_HIMSELF: float = 0.8
 const EYES: float = 1.45
 ## Somebody is beside him when he is nearer than this, and so far off the two of them are filmed (metres).
 const BESIDE: float = 3.2
+## On foot he steps back from somebody who is nearer than this (metres).
+const STEPS_BACK: float = 1.9
 ## A hand holds it: how far it sways (radians, at the widest; less the nearer it is zoomed), and how quickly.
 const SWAYS: Vector2 = Vector2(0.022, 0.016)
 const SWAY_RATE: Vector2 = Vector2(1.3, 1.9)
@@ -45,6 +47,8 @@ const AFTER_DARK: Array[StringName] = [ArmanReel.AFTER_THE_BRIDGE]
 
 ## The camcorder that films; null: nothing is filmed.
 var camcorder: ArmanCamcorder
+## Who holds it, where it matters whether he is in the picture; null: nobody is left out.
+var keeper: RoadFriend
 ## What his camera sees of himself behind the tree (host); null: nothing of it is filmed.
 var director: TreeTaken
 ## The part being filmed now (host), -1 for none.
@@ -273,8 +277,23 @@ func _shot_of_the_day(light: TapeShot.Light) -> TapeShot:
 	if in_frame() == 0:
 		var feet: Array[Vector3] = _feet().filter(func(at: Vector3) -> bool: return at.distance_to(lens.origin) <= TURNS_TO)
 		if not feet.is_empty():
+			if keeper != null and not keeper.is_riding:
+				return _from_his_hand(lens.origin, feet, light)
 			return turned_to(lens, feet, light)
 	return _shot_of_them(light)
+
+
+## On foot he turns round with it: he is behind the camera, not in the picture.
+func _from_his_hand(lens: Vector3, feet: Array[Vector3], light: TapeShot.Light) -> TapeShot:
+	var nearest: Vector3 = feet[0]
+	for one: Vector3 in feet:
+		if one.distance_squared_to(lens) < nearest.distance_squared_to(lens):
+			nearest = one
+	var way: Vector3 = Vector3(nearest.x - lens.x, 0.0, nearest.z - lens.z)
+	var back: float = maxf(STEPS_BACK - way.length(), 0.0)
+	var shot: TapeShot = TapeShot.of_people(lens - way.normalized() * back, feet, light)
+	shot.hidden = [keeper, camcorder]
+	return shot
 
 
 ## Pure: the camera in his stretched hand, past his own back, at whoever is nearest. With somebody right beside him it is turned round on
