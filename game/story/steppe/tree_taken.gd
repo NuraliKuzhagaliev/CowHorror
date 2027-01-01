@@ -17,9 +17,9 @@ const PEEKS_FROM: float = 1.5
 const PAST_THE_TRUNK: float = 0.7
 ## At the height of his eyes the tree leans so far to the side (TreeLoss.beside).
 const LEANS: float = -0.29
-## The picture is wide at first, the trunk and the road, and then goes near to them (seconds).
-const WIDE: float = 58.0
-const WIDE_FOR: float = 0.25
+## The picture is wider at first by so much, with the trunk in it, and then goes near to them (seconds).
+const WIDER: float = 2.0
+const WIDEST: float = 58.0
 const ZOOMS_FOR: float = 1.0
 ## Turned on himself: held before his face (metres).
 const ARM: float = 0.62
@@ -36,12 +36,14 @@ const GRASS_FOV: float = 58.0
 const HEAD_OFF: float = 1.15
 const TALL: float = 1.72
 const BELLY: float = 0.13
+## He lies across the picture by so much (radians): behind his shoulders one sees his back and his legs.
+const ACROSS: float = -0.5
 ## From the fall of the camera (seconds): he lifts his head and reaches; a first pull; he holds on; and he is gone.
 const REACHES: Vector2 = Vector2(0.7, 1.5)
 const FIRST_PULL: Vector2 = Vector2(1.8, 2.15)
 const HOLDS_ON_UNTIL: float = 3.5
 const GONE_AT: float = 5.7
-const PULLED: float = 0.75
+const PULLED: float = 0.45
 const DRAGGED: float = 6.0
 ## The ground under him is a slope, measured at his head and so far on: in the bushes the ray would find the bushes.
 const SLOPE: float = 2.5
@@ -104,7 +106,7 @@ func of_the_others(feet: Array[Vector3], seconds: float) -> TapeShot:
 	var eye: Vector3 = _eye_at(_aside)
 	var shot: TapeShot = TapeShot.of_people(eye, feet, TapeShot.Light.NIGHT_SHOT)
 	shot.hidden = [_loss.friend, _loss.camcorder]
-	shot.fov = lerpf(WIDE, shot.fov, smoothstep(WIDE_FOR, WIDE_FOR + ZOOMS_FOR, seconds))
+	shot.fov = lerpf(maxf(minf(shot.fov * WIDER, WIDEST), shot.fov), shot.fov, smoothstep(0.0, ZOOMS_FOR, seconds))
 	return shot
 
 
@@ -195,7 +197,8 @@ func _lie(rest: Vector3, away: Vector3, seconds: float) -> void:
 	var slack: float = smoothstep(FIRST_PULL.x, FIRST_PULL.y, seconds)
 	var dragged: float = PULLED * slack + DRAGGED * pow(clampf((seconds - HOLDS_ON_UNTIL) / (GONE_AT - HOLDS_ON_UNTIL), 0.0, 1.0), 1.7)
 	var near: Vector3 = _loss.grounded(rest + away * HEAD_OFF) + Vector3.UP * BELLY
-	var slope: Vector3 = (_loss.grounded(rest + away * (HEAD_OFF + SLOPE)) + Vector3.UP * BELLY - near) / SLOPE
+	var off: Vector3 = away.rotated(Vector3.UP, ACROSS)
+	var slope: Vector3 = (_loss.grounded(rest + away * HEAD_OFF + off * SLOPE) + Vector3.UP * BELLY - near) / SLOPE
 	var head: Vector3 = near + slope * dragged
 	var feet: Vector3 = head + slope * TALL
 	var up_the_body: Vector3 = (head - feet).normalized()
@@ -205,19 +208,20 @@ func _lie(rest: Vector3, away: Vector3, seconds: float) -> void:
 	global_transform = Transform3D(Basis(aside, up_the_body, aside.cross(up_the_body)).rotated(Vector3.UP, swing), feet)
 	_skeleton.reset_bone_poses()
 	_turn(&"chest", Vector3(0.28, 0.0, 0.0))
-	_turn(&"neck", Vector3(0.5, 0.0, 0.0))
-	_turn(&"head", Vector3(0.45, 0.0, sin(seconds * 7.0) * 0.12))
+	# His face to the lens, whichever way he lies.
+	_turn(&"neck", Vector3(0.5, 0.0, -ACROSS * 0.5))
+	_turn(&"head", Vector3(0.45, 0.0, -ACROSS * 0.6 + sin(seconds * 7.0) * 0.12))
 	var to_lens: Vector3 = -away
-	_point(&"upper_arm.R", &"forearm.R", to_lens + aside * 0.25 + Vector3.UP * lerpf(-0.35, 0.18, reach))
-	_point(&"forearm.R", &"hand.R", to_lens - aside * 0.25 + Vector3.UP * lerpf(-0.1, 0.30, reach))
+	_point(&"upper_arm.R", &"forearm.R", to_lens + aside * 0.55 + Vector3.UP * lerpf(-0.35, 0.0, reach))
+	_point(&"forearm.R", &"hand.R", to_lens + aside * 0.1 + Vector3.UP * lerpf(-0.1, 0.12, reach))
 	_point(&"upper_arm.L", &"forearm.L", to_lens * lerpf(0.5, 1.0, slack) - aside * 0.9 + Vector3.DOWN * 0.1)
 	_point(&"forearm.L", &"hand.L", to_lens + aside * 0.3 + Vector3.DOWN * 0.25)
 	# Somebody has him by the ankles.
 	var feet_up: float = lerpf(0.0, 0.45, slack)
 	for side: String in [".L", ".R"]:
-		_point(StringName("thigh" + side), StringName("shin" + side), away + Vector3.UP * feet_up * 0.5)
-		_point(StringName("shin" + side), StringName("foot" + side), away + Vector3.UP * feet_up)
-	_wear(ArmanNpc.Face.SHOUTS if seconds >= FIRST_PULL.x or seconds < REACHES.x else ArmanNpc.Face.AFRAID)
+		_point(StringName("thigh" + side), StringName("shin" + side), off + Vector3.UP * feet_up * 0.5)
+		_point(StringName("shin" + side), StringName("foot" + side), off + Vector3.UP * feet_up)
+	_wear(ArmanNpc.Face.SHOUTS)
 
 
 # ---- his body ---------------------------------------------------------------------------------------------------------

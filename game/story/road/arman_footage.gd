@@ -28,7 +28,9 @@ const REACH: float = 40.0
 const FINDS: float = 1.25
 ## By day he turns the camera to somebody this near, and holds it out to them so far and so high.
 const TURNS_TO: float = 30.0
-const HOLDS_OUT: Vector2 = Vector2(1.3, 0.5)
+const HOLDS_OUT: Vector2 = Vector2(1.3, 0.65)
+const PAST_HIMSELF: float = 0.8
+const EYES: float = 1.45
 ## Somebody is beside him when he is nearer than this, and so far off the two of them are filmed (metres).
 const BESIDE: float = 3.2
 ## A hand holds it: how far it sways (radians, at the widest; less the nearer it is zoomed), and how quickly.
@@ -283,9 +285,10 @@ static func turned_to(lens: Transform3D, feet: Array[Vector3], light: TapeShot.L
 		if one.distance_squared_to(lens.origin) < nearest.distance_squared_to(lens.origin):
 			nearest = one
 	var way: Vector3 = Vector3(nearest.x - lens.origin.x, 0.0, nearest.z - lens.origin.z)
-	var up: Vector3 = Vector3.UP * HOLDS_OUT.y
+	# At the height of their eyes, not over their heads.
+	var up: Vector3 = Vector3.UP * clampf(nearest.y + EYES - lens.origin.y, 0.0, HOLDS_OUT.y)
 	if way.length() > BESIDE:
-		return TapeShot.of_people(lens.origin + way.normalized() * HOLDS_OUT.x + up, feet, light)
+		return TapeShot.of_people(lens.origin + way.normalized() * clampf(way.length() - BESIDE, PAST_HIMSELF, HOLDS_OUT.x) + up, feet, light)
 	var back: Vector3 = Vector3(lens.basis.z.x, 0.0, lens.basis.z.z).normalized()
 	var himself: Vector3 = Vector3(lens.origin.x, nearest.y, lens.origin.z)
 	return TapeShot.of_people(nearest.lerp(himself, 0.5) + back * BESIDE + Vector3.UP * (lens.origin.y - nearest.y) + up, [nearest, himself] as Array[Vector3], light)

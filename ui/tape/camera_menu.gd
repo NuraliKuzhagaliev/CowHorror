@@ -473,6 +473,8 @@ func _draw_list() -> void:
 			_draw_file_row(box, _files()[number])
 		else:
 			_draw_folder_row(box, number)
+	if first + ROWS < rows:
+		Pixel.centred(_paper, Vector2(4.0 + LIST_WIDTH * 0.5, LIST_TOP + ROWS * ROW_HEIGHT), Pixel.DOWN, TapeDraw.DIM)
 	if in_folder:
 		_draw_preview()
 	elif folder_index < folders.size():
@@ -550,7 +552,7 @@ func _draw_file(file: CameraFiles.Entry) -> void:
 	# What nobody asked it to show has its day under it, big.
 	var is_dated: bool = browser.by_itself == CameraBrowser.ByItself.SHOWS_THE_LIGHTS
 	var strip: float = lines * Pixel.LINE + 8.0 + hint + (DATE_LINE if is_dated else 0.0)
-	_paper.draw_rect(Rect2(0.0, SCREEN.y - strip, SCREEN.x, strip), Color(0.0, 0.0, 0.0, 0.93 if is_dated else 0.85), true)
+	_paper.draw_rect(Rect2(0.0, SCREEN.y - strip, SCREEN.x, strip), Color(0.0, 0.0, 0.0, 0.96), true)
 	_paper.draw_rect(Rect2(0.0, 0.0, SCREEN.x, 16.0), Color(0.0, 0.0, 0.0, 0.7), true)
 	Pixel.text(_paper, Vector2(8.0, 4.0), file.id, TapeDraw.INK)
 	if is_dated:
