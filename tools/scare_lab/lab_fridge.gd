@@ -1,8 +1,8 @@
 extends ScareLabPlace
 ## S8, the fridge: they open it, look in and shut it; Asel is behind the door. Nothing is started by hand: the door does it.
 
-const STANDS: Vector3 = Vector3(64.15, 0.65, -46.75)
-const INSIDE: Vector3 = Vector3(65.3, 1.45, -47.25)
+const STANDS: Vector3 = Vector3(64.1, 0.65, -46.4)
+const INSIDE: Vector3 = Vector3(65.3, 1.45, -46.88)
 const LEVEL: int = FarmsteadStory.LEVEL_INDEX
 const COMES_FROM: Vector3 = Vector3(62.6, 0.65, -44.9)
 

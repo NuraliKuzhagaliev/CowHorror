@@ -33,6 +33,15 @@ const MADE_OF: Dictionary[String, Array] = {
 const WOODEN: Dictionary[StringName, Array] = {
 	&"door": ["cupboard_open", "", "cupboard_shut"], &"lid": ["chest_open", "", "chest_shut"], &"drawer": ["drawer_slide", "drawer_stop", "drawer_stop"],
 }
+## Less than the artist gave them (degrees, metres): farther, they go through a wall, a neighbour or what stands before them.
+const LIMITS: Dictionary[String, float] = {
+	"house_fridge_a": 88.0, "house_sink_l_b": 88.0, "house_wife_wardrobe_b": 88.0, "house_bedroom_wardrobe_b": 86.0, "house_grandpa_wardrobe_b": 96.0,
+	"house_kid_wardrobe_b": 92.0, "house_sideboard_b": 76.0, "house_sideboard_c": 76.0, "garage_lockers_b": 80.0, "garage_lockers_c": 80.0,
+	"hangar_lockers_b": 80.0, "hangar_lockers_c": 80.0, "slaughter_locker_b": 72.0,
+}
+## A piece that has no room while another is open: it stays where it is until that one is shut.
+const WAITS: Dictionary[String, String] = {"house_sink_r_a": "house_fridge_a"}
+const MSG_IN_THE_WAY: String = "MSG_LEAF_IN_THE_WAY"
 ## The artist's handles stand out from the front of a piece by the last so many metres.
 const HANDLE_DEPTH: float = 0.012
 const MSG_EMPTY: String = "MSG_NOTHING_INSIDE"
@@ -130,6 +139,8 @@ static func read_part(node: MeshInstance3D) -> Part:
 	part.kind = StringName(words[1])
 	part.id = "_".join(words.slice(2, words.size() - 1))
 	part.reach = float(last.substr(1)) * (0.01 if part.kind == &"drawer" else 1.0) * (-1.0 if last.begins_with("n") else 1.0)
+	if LIMITS.has(part.id):
+		part.reach = signf(part.reach) * LIMITS[part.id]
 	part.rest = node.transform
 	part.sounds = WOODEN[part.kind]
 	for word: String in MADE_OF:
@@ -219,12 +230,21 @@ func _on_used(player: Player, part: Part) -> void:
 		if player != null:
 			player.show_message("MSG_SPOT_FULL")
 		return
+	if is_in_the_way(part):
+		if player != null:
+			player.show_message(MSG_IN_THE_WAY)
+		return
 	var opens: bool = part.state != State.OPEN
 	_apply.rpc(part.index, State.OPEN if opens else State.SHUT, true)
 	if opens and player != null and not _holds_anything(part):
 		player.show_message(MSG_EMPTY)
 		_apply_rummaged.rpc(part.index)
 	used.emit(part, player)
+
+
+## Another leaf stands where this one has to go.
+func is_in_the_way(part: Part) -> bool:
+	return parts.any(func(other: Part) -> bool: return other.id == WAITS.get(part.id, "") and (other.share > 0.0 or other.state == State.OPEN))
 
 
 ## Whether something lies in the piece, or behind it when it is a door or a lid.

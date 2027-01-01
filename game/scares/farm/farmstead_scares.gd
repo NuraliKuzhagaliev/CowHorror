@@ -7,7 +7,7 @@ extends Node
 const NODE_NAME: String = "FarmsteadScares"
 const LOOK_EVERY: float = 0.1
 ## Whoever has a hand on the fridge stands no further from it than this; turned away, no further than that.
-const AT_FRIDGE: Vector3 = Vector3(65.2, 1.5, -47.2)
+const AT_FRIDGE: Vector3 = Vector3(65.2, 1.5, -46.85)
 const FRIDGE_NEAR: Vector2 = Vector2(2.6, 3.4)
 ## Further from it than this he has left the kitchen, and she lets him go.
 const FRIDGE_GONE: float = 6.0

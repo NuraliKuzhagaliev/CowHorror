@@ -41,6 +41,7 @@ const SEEN_FROM: float = 45.0
 ## The clothes in a wardrobe: cloth, how far to the right, how long; the rail they hang from.
 const OLD_COATS: Array[Array] = [[WOOL, 0.44, 0.5], [SACKING, 0.55, 0.46], [WOOL, 0.66, 0.6], [CLOTHES, 0.76, 0.7]]
 const COATS_FROM: float = 1.84
+const RAIL_HOOK: float = 0.085
 ## The hand finds the place on its cover too, this far out of it.
 const REACH: float = 0.03
 
@@ -80,6 +81,9 @@ static func hang_clothes(spot: HideSpot) -> HideCover:
 	for coat: Array in OLD_COATS:
 		var at: float = float(coat[1])
 		clothes._hang(str(coat[0]), Vector3(at, COATS_FROM, -0.2), Vector3(at + 0.03, COATS_FROM, 0.26), float(coat[2]))
+	# The rail: in the side of the wardrobe, its near end on a hook under the top.
+	clothes._cord(Vector3(0.41, COATS_FROM, 0.03), Vector3(0.9, COATS_FROM, 0.03))
+	clothes._cord(Vector3(0.42, COATS_FROM, 0.03), Vector3(0.42, COATS_FROM + RAIL_HOOK, 0.031))
 	clothes._sack(Vector3(0.6, 0.0, 0.06), 90.0)
 	clothes._sack(Vector3(0.61, 0.2, 0.04), 84.0)
 	clothes._finish()

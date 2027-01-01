@@ -117,7 +117,10 @@ func _build_chest() -> void:
 	chest.add_child(body)
 	# He steps over it.
 	farmer.add_collision_exception_with(body)
-	FarmThings.box(self, Vector3(0.9, 0.12, 0.03), Vector3(0.0, 1.86, -0.24), wood)
+	# The board on the wall with its two pegs.
+	FarmThings.box(self, Vector3(0.9, 0.3, 0.03), Vector3(0.0, 1.95, -0.302), wood)
+	for x: float in [-0.2, 0.2]:
+		FarmThings.box(self, Vector3(0.03, 0.03, 0.12), Vector3(x, 2.07, -0.24), wood)
 
 
 func face_point() -> Vector3:

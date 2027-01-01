@@ -138,6 +138,7 @@ func _build_corner() -> void:
 	FarmThings.box(chair, Vector3(0.62, 0.05, 0.56), Vector3(0.0, 0.66, 0.1), wood)
 	FarmThings.box(chair, Vector3(0.62, 0.62, 0.05), Vector3(0.0, 1.08, 0.38), wood)
 	for x: float in [-0.27, 0.27]:
+		FarmThings.box(chair, Vector3(0.05, 0.16, 0.04), Vector3(x, 0.73, 0.38), wood)
 		for z: float in [-0.13, 0.34]:
 			FarmThings.box(chair, Vector3(0.06, 0.66, 0.06), Vector3(x, 0.33, z), wood)
 	FarmThings.drum(chair, 0.05, 0.08, Vector3(-0.52, 0.0, -0.1), Color(0.32, 0.3, 0.28))

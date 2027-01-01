@@ -1,6 +1,6 @@
 extends Node
 ## Frame time of the farm at the places where most of it is in view. Window of the game's size, no frame cap.
-## godot --path . res://tools/maps/farm_frame_time.tscn -- OUT_FOLDER
+## godot --path . res://tools/maps/farm_frame_time.tscn -- OUT_FOLDER [low]
 
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 const FRAMES: int = 180
@@ -12,6 +12,9 @@ const VIEWS: Dictionary[String, Array] = {
 	"yard": [Vector3(76.0, 1.7, -20.0), Vector3(50.0, 1.5, -70.0)],
 	"yard_to_garage": [Vector3(60.0, 1.7, -30.0), Vector3(94.0, 1.5, -70.0)],
 	"gate_out": [Vector3(120.0, 1.7, -70.0), Vector3(212.0, 1.0, -132.0)],
+	"house_kitchen": [Vector3(57.5, 2.2, -40.5), Vector3(65.0, 1.2, -47.0)],
+	"house_big_room": [Vector3(66.5, 2.2, -41.0), Vector3(50.0, 1.4, -55.0)],
+	"house_upstairs": [Vector3(60.0, 5.2, -45.0), Vector3(50.0, 4.4, -56.0)],
 	"over_the_field": [Vector3(100.0, 9.0, -20.0), Vector3(76.0, 0.0, 90.0)],
 }
 
@@ -19,6 +22,9 @@ const VIEWS: Dictionary[String, Array] = {
 func _ready() -> void:
 	var out: String = OS.get_cmdline_user_args()[0]
 	DirAccess.make_dir_recursive_absolute(out)
+	if OS.get_cmdline_user_args().has("low"):
+		Settings.quality = Settings.Quality.LOW
+		Settings.apply()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	get_window().size = Vector2i(1280, 720)
 	add_child(NoiseSystem.new())

@@ -164,7 +164,7 @@ func _allow() -> void:
 func _fridge() -> void:
 	_torch(true)
 	await _allow()
-	_stand(Vector3(64.15, 0.65, -46.75), Vector3(65.3, 1.45, -47.25))
+	_stand(Vector3(64.1, 0.65, -46.4), Vector3(65.3, 1.45, -46.88))
 	await _wait(2.0)
 	var furniture: Openables = _level.get(&"furniture") as Openables
 	var door: Openables.Part = furniture.parts_of("house_fridge")[0]
@@ -185,7 +185,7 @@ func _fridge() -> void:
 	await _strip("fridge", [0.2, 0.42, 0.52, 0.58, 0.68, 0.85, 1.05, 1.2, 1.4, 1.65, 1.95, 2.4] as Array[float], [3, 5, 7, 8] as Array[int])
 	print("SLOWEST %.1f ms" % (_slowest * 1000.0))
 	await _wait(2.0)
-	_turn_to(Vector3(65.3, 1.7, -47.2))
+	_turn_to(Vector3(65.3, 1.7, -46.85))
 	await _wait(0.3)
 	await _save("fridge_print")
 
@@ -193,7 +193,7 @@ func _fridge() -> void:
 func _turn() -> void:
 	_torch(true)
 	await _allow()
-	_stand(Vector3(64.15, 0.65, -46.75), Vector3(65.3, 1.45, -47.25))
+	_stand(Vector3(64.1, 0.65, -46.4), Vector3(65.3, 1.45, -46.88))
 	await _wait(1.0)
 	var furniture: Openables = _level.get(&"furniture") as Openables
 	var door: Openables.Part = furniture.parts_of("house_fridge")[0]

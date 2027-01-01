@@ -13,6 +13,8 @@ const WAY: float = 0.13
 const FROM_EDGE: float = 0.1
 const HEIGHT: float = 1.12
 const OFF: float = 0.035
+## The bars lie behind the front of the lock: the loops go in to them.
+const TO_THE_BARS: float = 0.05
 const KNOB: float = 0.075
 
 var handle: DoorHandle
@@ -54,8 +56,10 @@ func _build() -> void:
 	loops.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for x: float in [-LENGTH * 0.45, LENGTH * 0.12]:
 		for side: float in [-1.0, 1.0]:
-			DoorHandle.add_bar(loops, Vector3(x, side * RADIUS * 1.8, -OFF), Vector3(x, side * RADIUS * 1.8, RADIUS * 1.6), RADIUS * 0.7)
+			DoorHandle.add_bar(loops, Vector3(x, side * RADIUS * 1.8, -OFF - TO_THE_BARS), Vector3(x, side * RADIUS * 1.8, RADIUS * 1.6), RADIUS * 0.7)
 		DoorHandle.add_bar(loops, Vector3(x, -RADIUS * 2.2, RADIUS * 1.7), Vector3(x, RADIUS * 2.2, RADIUS * 1.7), RADIUS * 0.7)
+	# A strap behind them lies on the bars.
+	DoorHandle.add_bar(loops, Vector3(-LENGTH * 0.62, 0.0, -OFF - TO_THE_BARS), Vector3(LENGTH * 0.26, 0.0, -OFF - TO_THE_BARS), RADIUS)
 	add_child(_mesh(loops, LOOPS))
 	handle = DoorHandle.on(_bar, DoorHandle.Kind.BAR, Transform3D(Basis.IDENTITY, grip + Vector3(0.0, -KNOB * 0.35, KNOB * 0.6)), true)
 

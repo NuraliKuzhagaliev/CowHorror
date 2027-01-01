@@ -3,7 +3,7 @@ extends RefCounted
 ## His note on the wall beside the fridge: who takes the milk and leaves the meat. The cow does not drink milk. Whoever has seen the board knows a name to
 ## the number; the others will know it at the gate.
 
-const AT: Vector3 = Vector3(65.83, 1.36, -46.05)
+const AT: Vector3 = Vector3(65.921, 1.36, -46.05)
 const SIZE: Vector2 = Vector2(0.44, 0.33)
 const LINES: Array[String] = ["FST_FOOD_1", "FST_FOOD_2", "FST_FOOD_3", "FST_FOOD_4"]
 

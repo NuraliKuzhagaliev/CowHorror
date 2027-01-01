@@ -33,6 +33,9 @@ func test_every_piece_of_the_map_opens_and_shuts() -> void:
 		assert_true(_furniture.furniture_of(part.id) != "" or part.id.begins_with("house_desk"), part.id)
 		var shut: bool = part.state != Openables.State.OPEN
 		assert_eq(part.prompt.prompt_key, "PROMPT_OPEN" if shut else "PROMPT_CLOSE", part.id)
+		if _furniture.is_in_the_way(part):
+			assert_true(Openables.WAITS.has(part.id), part.id)
+			continue
 		part.prompt.interact(null)
 		assert_eq(part.state == Openables.State.OPEN, shut, part.id)
 	await wait_seconds(0.8)

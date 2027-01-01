@@ -9,6 +9,7 @@ MSG_LOCKED_BEHIND,Shut from the other side. There is no keyhole.,Заперто 
 MSG_LOCKED_BOLT,The bolt is on the other side.,Засов с другой стороны.
 MSG_NOTHING_INSIDE,Nothing in it.,Пусто.
 MSG_DOOR_IN_THE_WAY,Somebody is in the way.,Кто-то мешает.
+MSG_LEAF_IN_THE_WAY,The other door is in the way.,Мешает соседняя дверца.
 PROMPT_CLIMB,Climb,Залезть
 PROMPT_SWITCH,Switch,Выключатель
 MSG_LOCKED,Locked. Needs a key.,Заперто. Нужен ключ.
