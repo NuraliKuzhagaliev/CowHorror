@@ -2,10 +2,11 @@ extends Node3D
 ## Takes the pictures behind the main menu and the lobby (ui/stage) out of the real levels, at the size of the world's small
 ## picture, before the last step of the look (psx_post). For each place the picture itself and the same a few moments later;
 ## `python tools/menu/cut_menu_pictures.py` keeps what moves. Not shipped.
-##   godot --path . --fixed-fps 30 --resolution 860x400 res://tools/menu/make_menu_pictures.tscn -- OUT_FOLDER sunset night tree farm camera riders
+##   godot --path . --fixed-fps 30 --resolution 860x400 res://tools/menu/make_menu_pictures.tscn -- OUT_FOLDER road night lobby tree farm camera riders passes
 
 ## As MenuStage.PICTURE: wider than 16:9 and higher.
 const SIZE: Vector2i = Vector2i(860, 400)
+const MenuSet: GDScript = preload("res://tools/menu/menu_set.gd")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
 const CAMCORDER: PackedScene = preload("res://game/evidence/camcorder_model.tscn")
 ## Moments of a place, so many frames apart.
@@ -35,12 +36,12 @@ const EVERY: int = 3
 const IN_SIGHT: float = 440.0
 ## The layer a friend is alone on for a moment.
 const ALONE: int = 1 << 12
-const TREE_EYE: Vector3 = Vector3(170.6, 5.45, -7.4)
-const TREE_LOOKS_AT: Vector3 = Vector3(170.4, 5.9, 8.0)
-const TREE_BIKES: Array[Vector3] = [Vector3(174.0, 4.7, -2.8), Vector3(173.7, 4.7, -1.7), Vector3(172.5, 4.7, -2.4), Vector3(172.15, 4.7, -1.2)]
-const FARM_EYE: Vector3 = Vector3(-20.0, 2.6, 20.0)
-const FARM_LOOKS_AT: Vector3 = Vector3(40.0, 3.4, 26.0)
+const TREE: Vector3 = Vector3(178.5, 5.0, 13.9)
 const LEANS: float = 11.0
+## It passes so far from the lens, from so far on one side to so far on the other (metres), in so many pictures.
+const PASS_FAR: float = 0.85
+const PASS_WIDE: float = 1.75
+const PASS_FRAMES: int = 16
 ## The flip screen in the picture (pixels), and the angle the camcorder is drawn with.
 const GLASS: Rect2 = Rect2(484.0, 84.0, 248.0, 186.0)
 const LENS: float = 14.0
@@ -48,6 +49,7 @@ const LENS: float = 14.0
 var _out: String
 var _eye: Camera3D
 var _level: Node3D
+var _set: MenuSet
 var _look: float = 0.0
 var _nothing: Environment = Environment.new()
 
@@ -76,12 +78,6 @@ func _wait(frames: int) -> void:
 func _shot(called: String, view: Viewport = null) -> void:
 	await RenderingServer.frame_post_draw
 	(view if view != null else get_viewport()).get_texture().get_image().save_png("%s/%s.png" % [_out, called])
-
-
-func _moments(called: String) -> void:
-	for moment: int in MOMENTS:
-		await _shot("%s_%d" % [called, moment])
-		await _wait(APART)
 
 
 func _open(path: String) -> void:
@@ -136,6 +132,107 @@ func _bikes_at_the_wall() -> Array[Node3D]:
 
 # ---- the places --------------------------------------------------------------------------------------------------------
 
+## The level without any light of its own, in the air of the set; `hidden`: names of what is not wanted in the picture.
+func _dress(top: Color, edge: Color, ambient: float, mist: float, hidden: Array[String] = []) -> void:
+	if _set != null:
+		_set.free()
+	_set = MenuSet.new()
+	add_child(_set)
+	_eye.environment = MenuSet.air(top, edge, ambient, mist)
+	for light: Node in _level.find_children("*", "Light3D", true, false):
+		# Whatever a level does to its lamps later: they light nothing.
+		(light as Light3D).light_cull_mask = 0
+		(light as Light3D).light_volumetric_fog_energy = 0.0
+		for halo: Node in light.get_children():
+			if halo is Node3D:
+				(halo as Node3D).visible = false
+	# What glows by itself: halos in the air, pools of light on the ground.
+	for node: Node in _level.find_children("*", "MeshInstance3D", true, false):
+		var paint: StandardMaterial3D = (node as MeshInstance3D).get_active_material(0) as StandardMaterial3D if (node as MeshInstance3D).mesh != null else null
+		if paint != null and paint.blend_mode == BaseMaterial3D.BLEND_MODE_ADD:
+			(node as MeshInstance3D).visible = false
+	for cloud: Node in _level.find_children("*", "GPUParticles3D", true, false):
+		(cloud as Node3D).visible = false
+	for called: String in hidden:
+		for node: Node in _level.find_children(called, "Node3D", true, false):
+			(node as Node3D).visible = false
+
+
+## The eye lies on the ground: where, which way (degrees from +X to +Z), how far up or down, and how it is tilted.
+func _lie(at: Vector3, high: float, way: float, pitch: float, roll: float) -> void:
+	_eye.global_position = _set.ground(at) + Vector3.UP * high
+	_eye.rotation = Vector3(deg_to_rad(pitch), deg_to_rad(-90.0 - way), 0.0)
+	_eye.rotate_object_local(Vector3.BACK, deg_to_rad(roll))
+
+
+## The place, the same with its light gone out, and everybody who may stand there: with them and without, in a world that
+## stands still, so that only they differ.
+func _take(called: String, figures: Dictionary[String, Node3D], wanted: Callable = Callable()) -> void:
+	for figure: Node3D in figures.values():
+		figure.visible = false
+	await _wait(30)
+	for moment: int in MOMENTS:
+		if wanted.is_valid():
+			wanted.call(moment)
+		await _wait(2)
+		await _shot("%s_%d" % [called, moment])
+		await _wait(APART)
+	if wanted.is_valid():
+		wanted.call(0)
+	_set.burn(0.0)
+	await _wait(20)
+	await _shot(called + "_dark")
+	_set.burn(1.0)
+	await _wait(20)
+	Engine.time_scale = 0.0
+	get_tree().paused = true
+	for figure: String in figures:
+		await _wait(16)
+		await _shot("%s_%s_without" % [called, figure])
+		figures[figure].visible = true
+		await _wait(16)
+		await _shot("%s_%s_with" % [called, figure])
+		figures[figure].visible = false
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+
+
+## Before anything is saved: a wet road at the edge of the corn, a bike on its side whose lamp still burns, and what was
+## dragged from here into the rows.
+func road() -> void:
+	_open("res://levels/farmstead/farmstead.tscn")
+	_dress(Color(0.006, 0.006, 0.012), Color(0.07, 0.06, 0.09), 0.13, 0.03)
+	await _wait(20)
+	var low: Vector3 = _set.ground(Vector3(-20.0, 0.0, 20.0))
+	_set.road(Vector3(-22.0, low.y + 0.03, 20.0), Vector2(8.6, 30.0))
+	_lie(Vector3(-21.0, 0.0, 20.0), 0.74, 27.5, -3.0, 4.0)
+	var bike: HeroBike = HeroBike.spawn(HeroBike.Colour.ARMAN)
+	bike.set_stand(false)
+	_set.add_child(bike)
+	bike.global_position = Vector3(-17.15, low.y + 0.2, 20.12)
+	bike.rotation = Vector3(0.0, deg_to_rad(228.0), deg_to_rad(64.0))
+	_set.spot(Vector3(-16.45, low.y + 0.5, 20.5), Vector3(-6.0, low.y + 0.3, 20.1), Color(1.0, 0.8, 0.56), 13.0, 24.0, 26.0)
+	_set.clear_corn(_level, Rect2(-40.0, 5.0, 22.6, 30.0))
+	# What of that light falls beside it, on the road and the wheel.
+	var spill: OmniLight3D = _set.bulb(Vector3(-17.0, low.y + 0.8, 20.7), Color(1.0, 0.76, 0.48), 1.3, 4.8)
+	spill.light_specular = MenuSet.DULL
+	spill.shadow_enabled = false
+	# What the small screen throws on the ground before it.
+	var screen: OmniLight3D = _set.bulb(Vector3(-19.9, low.y + 0.9, 20.9), Color(0.85, 0.8, 0.85), 0.5, 3.4, false)
+	screen.light_specular = MenuSet.DULL
+	screen.shadow_enabled = false
+	_set.trail("trail", [Vector3(-20.4, 0.0, 20.9), Vector3(-18.6, 0.0, 20.75), Vector3(-16.6, 0.0, 20.6), Vector3(-14.0, 0.0, 20.15), Vector3(-10.0, 0.0, 20.0), Vector3(4.0, 0.0, 20.0)], 1.05)
+	_set.patch("pool", Vector3(-19.5, 0.0, 20.7), 1.7, 0.4)
+	_set.patch("splash", Vector3(-18.0, 0.0, 20.0), 1.8, 1.0)
+	_set.patch("pool_small", Vector3(-17.5, 0.0, 19.6), 0.9)
+	_set.patch("hand", Vector3(-18.9, 0.0, 19.85), 0.6, 1.9)
+	var wheel: Node3D = bike.find_child("WheelR", true, false) as Node3D
+	await _take("road", {
+		"far": _set.body(MenuSet.Who.HORNED, _set.ground(Vector3(-4.0, 0.0, 20.1)), _eye.global_position),
+		"near": _set.body(MenuSet.Who.HORNED, _set.ground(Vector3(-11.5, 0.0, 20.3)), _eye.global_position),
+	}, func(moment: int) -> void: wheel.rotation.x = moment * 0.05)
+
+
 func _under_the_bridge() -> void:
 	_open("res://levels/riverside_road/riverside_road.tscn")
 	for hidden: String in ["TownAhead", "StrayDog"]:
@@ -147,101 +244,110 @@ func _under_the_bridge() -> void:
 	_eye.look_at(s + LOOKS_AT)
 
 
-func sunset() -> void:
-	_under_the_bridge()
-	await _wait(60)
-	await _moments("empty")
-	var bikes: Array[Node3D] = _bikes_at_the_wall()
-	await _wait(5)
-	await _moments("sunset")
-	for bike: Node3D in bikes.slice(0, 4):
-		bike.visible = false
-	await _wait(3)
-	await _moments("lobby")
-	for bike: Node3D in bikes:
-		bike.free()
-
-
+## By the river, before the tree: one lamp is left, the bikes wait at the wall, and it goes over the wall.
 func night() -> void:
 	_under_the_bridge()
 	_level.call(&"set_night", true)
-	# One lamp is left, over the bikes.
-	for node: Node in _level.find_children("*", "Light3D", true, false):
-		if (node as Light3D).global_position.distance_to(_eye.global_position) < 60.0 and not node is DirectionalLight3D:
-			(node as Light3D).visible = false
-	var lamp: Node3D = PsxMaterial.spawn(preload("res://assets/riverside/models/prop_park_lamp.glb"))
-	add_child(lamp)
-	lamp.global_position = RiversideKit.SPAWN + LAMP
-	var glow: OmniLight3D = OmniLight3D.new()
-	glow.light_color = Color(1.0, 0.7, 0.36)
-	glow.light_energy = 3.2
-	glow.omni_range = 9.0
-	glow.position = Vector3(0.0, LAMP_HIGH, 0.0)
-	glow.shadow_enabled = true
-	lamp.add_child(glow)
+	_river_night(0.07, 2.4)
 	var bikes: Array[Node3D] = _bikes_at_the_wall()
-	await _wait(200)
-	await _moments("night")
+	var s: Vector3 = RiversideKit.SPAWN
+	_set.trail("trail", [s + Vector3(3.1, 0.0, -2.75), s + Vector3(4.4, 0.0, -2.5), s + Vector3(6.2, 0.0, -1.7)], 0.9)
+	_set.patch("pool", s + Vector3(1.2, 0.0, -2.7), 1.5, 0.3)
+	_set.patch("splash", s + Vector3(3.2, 0.0, -2.6), 1.9, 2.0)
+	_set.patch("pool_small", s + Vector3(4.9, 0.0, -2.2), 0.9, 0.6)
+	await _wait(60)
+	await _take("night", {
+		"far": _set.body(MenuSet.Who.HORNED, _set.ground(s + Vector3(13.5, 0.0, -3.0), 3.0), _eye.global_position),
+		"near": _set.body(MenuSet.Who.HORNED, _set.ground(s + Vector3(8.6, 0.0, -2.9), 3.0), _eye.global_position, 0.0),
+	})
 	for bike: Node3D in bikes:
 		bike.free()
 
 
-## More of the night is seen than one sees there while playing: the sky without the fog of that road, and a little more light.
-func _clear_night(energy: float) -> void:
-	var rig: SkyRig = get_tree().get_first_node_in_group(SkyRig.GROUP) as SkyRig
-	for node: Node in get_tree().get_nodes_in_group(SkyRig.GROUP):
-		if _level.is_ancestor_of(node):
-			rig = node as SkyRig
-	rig.apply(SkyRig.Kind.NIGHT_STARS)
-	_eye.environment = rig.environment.duplicate() as Environment
-	_eye.environment.fog_density *= 0.35
-	_eye.environment.ambient_light_energy *= energy
+## The same night for the friends who meet there, with more light on them: four of them, and one more in the dark.
+func lobby() -> void:
+	_under_the_bridge()
+	_level.call(&"set_night", true)
+	_river_night(0.22, 4.2, 1.5)
+	var bikes: Array[Node3D] = _bikes_at_the_wall()
+	for bike: Node3D in bikes.slice(0, 4):
+		bike.visible = false
+	var s: Vector3 = RiversideKit.SPAWN
+	_set.patch("splash", s + Vector3(2.2, 0.0, -2.6), 1.2, 2.0)
+	_set.patch("pool_small", s + Vector3(1.4, 0.0, -2.6), 0.7, 0.6)
+	await _wait(60)
+	await _take("lobby", {
+		"far": _set.body(MenuSet.Who.ARMAN, _set.ground(s + Vector3(13.0, 0.0, -3.2), 3.0), _eye.global_position, MenuSet.DARK, "idle"),
+		"near": _set.body(MenuSet.Who.ARMAN, _set.ground(s + Vector3(8.4, 0.0, -1.2), 3.0), _eye.global_position, 0.06, "idle"),
+	})
+	for bike: Node3D in bikes:
+		bike.free()
 
 
-## By the road at the lone tree: his bike is not among them.
+## `faces`: a light from our side, for whoever is to be known.
+func _river_night(ambient: float, burns: float, faces: float = 0.0) -> void:
+	_dress(Color(0.005, 0.005, 0.012), Color(0.045, 0.04, 0.07), ambient, 0.02)
+	var lamp: Node3D = PsxMaterial.spawn(preload("res://assets/riverside/models/prop_park_lamp.glb"))
+	_set.add_child(lamp)
+	lamp.global_position = RiversideKit.SPAWN + LAMP
+	_set.bulb(lamp.global_position + Vector3.UP * LAMP_HIGH, Color(1.0, 0.68, 0.34), burns, 9.5)
+	if faces > 0.0:
+		var fill: OmniLight3D = _set.bulb(RiversideKit.SPAWN + Vector3(1.4, 2.3, -3.6), Color(0.95, 0.8, 0.7), faces, 8.0)
+		fill.shadow_enabled = false
+		fill.light_volumetric_fog_energy = 0.0
+	for node: Node in _level.find_children("*", "MeshInstance3D", true, false):
+		var water: ShaderMaterial = (node as MeshInstance3D).get_active_material(0) as ShaderMaterial if (node as MeshInstance3D).mesh != null else null
+		if water != null and water.shader.resource_path.ends_with("river_water.gdshader"):
+			water.set_shader_parameter(&"tint", Color(0.16, 0.16, 0.2))
+			water.set_shader_parameter(&"mirror", 0.25)
+
+
+## By the lone tree where Arman was lost: a torch lies in the grass and shows the trunk. Somebody stands at it.
 func tree() -> void:
 	_open("res://levels/steppe_road/steppe_road.tscn")
-	_eye.global_position = TREE_EYE
-	_eye.look_at(TREE_LOOKS_AT)
-	var bikes: Array[Node3D] = []
-	for index: int in 4:
-		bikes.append(_bike([HeroBike.Colour.BLUE, HeroBike.Colour.YELLOW, HeroBike.Colour.RED, HeroBike.Colour.GREEN][index], TREE_BIKES[index], [2.0, 1.75, 2.2, 0.9][index], 0.0))
-		(bikes[index] as HeroBike).set_stand(true)
-	await _wait(40)
-	_clear_night(2.6)
-	# The lamp of the road, over the bikes that are left.
-	var glow: OmniLight3D = OmniLight3D.new()
-	glow.light_color = Color(1.0, 0.72, 0.4)
-	glow.light_energy = 1.4
-	glow.omni_range = 7.0
-	glow.shadow_enabled = true
-	glow.position = TREE_BIKES[1] + Vector3(1.4, 3.4, -1.0)
-	add_child(glow)
-	for index: int in 4:
-		bikes[index].global_position = _ground_at(TREE_BIKES[index])
-	await _wait(20)
-	await _moments("tree")
-	_eye.environment = null
-	glow.free()
-	for bike: Node3D in bikes:
-		bike.free()
+	_dress(Color(0.005, 0.005, 0.012), Color(0.06, 0.05, 0.085), 0.12, 0.022)
+	await _wait(30)
+	var eye: Vector3 = Vector3(174.0, 4.6, 4.6)
+	_lie(eye, 0.62, 91.0, 3.0, -4.0)
+	# No tuft before the very lens.
+	_set.clear_corn(_level, Rect2(eye.x - 1.6, eye.z - 1.5, 3.2, 3.0))
+	# Under its crown no ray comes down: the ground beside it.
+	var trunk: Vector3 = Vector3(TREE.x, _set.ground(TREE + Vector3(-3.0, 0.0, -3.0)).y, TREE.z)
+	_set.spot(_set.ground(eye + Vector3(1.9, 0.0, 2.6)) + Vector3.UP * 0.16, trunk + Vector3(-0.3, 1.5, 0.0), Color(1.0, 0.86, 0.62), 11.0, 16.0, 21.0)
+	var spill: OmniLight3D = _set.bulb(_set.ground(eye + Vector3(1.7, 0.0, 2.2)) + Vector3.UP * 0.5, Color(1.0, 0.8, 0.55), 0.9, 3.6)
+	spill.shadow_enabled = false
+	var screen: OmniLight3D = _set.bulb(_set.ground(eye + Vector3(-0.4, 0.0, 1.0)) + Vector3.UP * 0.8, Color(0.85, 0.8, 0.85), 0.4, 3.0, false)
+	screen.light_specular = MenuSet.DULL
+	screen.shadow_enabled = false
+	_set.trail("trail", [eye + Vector3(-0.5, 0.0, 0.5), eye + Vector3(0.7, 0.0, 2.0), eye + Vector3(2.2, 0.0, 5.0), trunk + Vector3(-0.9, 0.0, -0.9), trunk + Vector3(-1.3, 0.0, 1.5)], 1.0)
+	_set.patch("pool", eye + Vector3(-0.1, 0.0, 1.0), 1.5, 0.4)
+	_set.patch("splash", eye + Vector3(1.2, 0.0, 2.6), 1.7, 1.0)
+	await _take("tree", {
+		"far": _set.body(MenuSet.Who.ARMAN, trunk + Vector3(-1.1, 0.0, -0.5), trunk + Vector3(4.0, 0.0, 4.0), 0.26),
+		"near": _set.body(MenuSet.Who.HORNED, trunk + Vector3(-1.6, 0.0, -1.4), _eye.global_position),
+	})
 
 
-## The end of the field: rows of corn, and far off a light somebody has left on.
+## In the slaughterhouse of the farm: meat on its hooks, one bulb, and the door to the yard that was shut a moment ago.
 func farm() -> void:
 	_open("res://levels/farmstead/farmstead.tscn")
-	await _wait(40)
-	_clear_night(3.0)
-	_eye.global_position = FARM_EYE
-	_eye.look_at(FARM_LOOKS_AT)
-	await _wait(20)
-	await _moments("farm")
-	_eye.environment = null
-
-
-func _ground_at(at: Vector3) -> Vector3:
-	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2.0, at + Vector3.DOWN * 4.0, 1))
-	return hit["position"] as Vector3 if not hit.is_empty() else at
+	_dress(Color(0.01, 0.01, 0.02), Color(0.04, 0.04, 0.07), 0.04, 0.022)
+	await _wait(30)
+	var eye: Vector3 = Vector3(89.0, 0.1, -95.5)
+	_lie(eye, 0.5, 148.0, 3.0, 4.0)
+	# Under the shade of the lamp that swings there.
+	_set.bulb(Vector3(85.6, 2.3, -93.0), Color(0.9, 0.88, 0.58), 1.1, 8.0).light_specular = MenuSet.DULL
+	# The yard is a little less dark than the room.
+	var yard: SpotLight3D = _set.spot(Vector3(83.5, 5.0, -80.0), Vector3(86.4, 0.3, -87.6), Color(0.5, 0.6, 0.9), 5.0, 14.0, 38.0)
+	yard.light_volumetric_fog_energy = 1.1
+	_set.trail("trail", [eye + Vector3(0.2, 0.0, 0.5), eye + Vector3(-0.9, 0.0, 1.6), Vector3(87.0, 0.1, -91.5), Vector3(86.3, 0.1, -88.6), Vector3(86.0, 0.1, -84.0)], 1.0)
+	_set.patch("pool", eye + Vector3(-0.4, 0.0, 0.9), 1.7, 0.4)
+	_set.patch("splash", eye + Vector3(-1.6, 0.0, 2.2), 1.9, 1.0)
+	_set.patch("pool_small", Vector3(85.4, 0.1, -92.2), 1.2)
+	await _take("farm", {
+		"far": _set.body(MenuSet.Who.FARMER, _set.ground(Vector3(84.1, 0.1, -85.4)), _eye.global_position, 0.03),
+		"near": _set.body(MenuSet.Who.FARMER, _set.ground(Vector3(86.5, 0.1, -90.2)), _eye.global_position),
+	})
 
 
 # ---- the friends -------------------------------------------------------------------------------------------------------
@@ -250,6 +356,8 @@ func _ground_at(at: Vector3) -> Vector3:
 ## bare colour (what of it is them), and the place without them (their shadow).
 func riders() -> void:
 	_under_the_bridge()
+	_level.call(&"set_night", true)
+	_river_night(0.22, 4.2, 1.5)
 	await _wait(60)
 	for hero: int in 4:
 		await _rider(hero)
@@ -338,12 +446,13 @@ func _picture_of(bike: Vehicle, player: Player, called: String) -> void:
 		for node: Node in root.find_children("*", "GeometryInstance3D", true, false):
 			were[node as VisualInstance3D] = (node as VisualInstance3D).layers
 			(node as VisualInstance3D).layers = ALONE
+	var air: Environment = _eye.environment
 	_eye.cull_mask = ALONE
 	_eye.environment = _nothing
 	await _wait(1)
 	await _shot(called + "_mask")
 	_eye.cull_mask = 0xFFFFF
-	_eye.environment = null
+	_eye.environment = air
 	for mesh: VisualInstance3D in were:
 		mesh.layers = were[mesh]
 	bike.visible = false
@@ -353,6 +462,34 @@ func _picture_of(bike: Vehicle, player: Player, called: String) -> void:
 	bike.visible = true
 	player.visible = true
 	get_tree().paused = false
+
+
+# ---- what crawls past ------------------------------------------------------------------------------------------------------
+
+## Something low goes by right before the lens, from left to right, in a world of its own: an outline with a little light on its back.
+func passes() -> void:
+	if _level != null:
+		_level.visible = false
+	if _set != null:
+		_set.free()
+	_set = MenuSet.new()
+	add_child(_set)
+	# Far above every level.
+	var here: Vector3 = Vector3(0.0, 900.0, 0.0)
+	_eye.environment = _nothing
+	_eye.global_position = here + Vector3(0.0, 0.34, 0.0)
+	_eye.rotation = Vector3(deg_to_rad(4.0), 0.0, deg_to_rad(-3.0))
+	_eye.make_current()
+	_set.bulb(here + Vector3(-0.6, 1.5, -2.6), Color(1.0, 0.8, 0.6), 1.6, 4.0).shadow_enabled = false
+	var low: Node3D = _set.body(MenuSet.Who.CRAWLS, here + Vector3(0.0, 0.0, -PASS_FAR), here + Vector3(10.0, 0.0, -PASS_FAR), 0.35)
+	for frame: int in PASS_FRAMES:
+		var share: float = float(frame) / (PASS_FRAMES - 1)
+		low.global_position = here + Vector3(lerpf(-PASS_WIDE, PASS_WIDE, share), 0.0, -PASS_FAR + 0.25 * share)
+		MenuSet.pose(low, "asel_scuttle", fmod(frame * 0.1 * 1.3, 1.0))
+		await _wait(3)
+		await _shot("pass_%02d" % frame)
+	_set.free()
+	_set = null
 
 
 # ---- the camcorder -------------------------------------------------------------------------------------------------------
@@ -387,10 +524,11 @@ func camera() -> void:
 	eye.position = CamcorderLook.SCREEN_AT + Vector3(-off.x, off.y, far)
 	eye.make_current()
 	for lit: Array in [
-		["sunset", false, Color(0.62, 0.42, 0.55), 0.7, Color(1.0, 0.72, 0.6), 1.1, Vector3(-0.5, -0.9, 0.0)],
-		["night", false, Color(0.22, 0.24, 0.42), 0.6, Color(1.0, 0.72, 0.36), 0.9, Vector3(-0.7, -0.9, 0.0)],
-		["tree", true, Color(0.2, 0.22, 0.38), 0.6, Color(1.0, 0.66, 0.34), 0.7, Vector3(-0.5, -1.2, 0.0)],
-		["farm", true, Color(0.18, 0.2, 0.34), 0.7, Color(0.5, 0.56, 0.9), 0.5, Vector3(-0.9, 0.4, 0.0)],
+		["road", true, Color(0.3, 0.3, 0.38), 0.42, Color(1.0, 0.74, 0.46), 0.55, Vector3(-0.35, -1.15, 0.0)],
+		["night", true, Color(0.26, 0.26, 0.36), 0.42, Color(1.0, 0.7, 0.36), 0.6, Vector3(-0.8, -0.95, 0.0)],
+		["tree", true, Color(0.26, 0.28, 0.38), 0.42, Color(1.0, 0.8, 0.52), 0.45, Vector3(-0.2, -1.2, 0.0)],
+		["farm", true, Color(0.3, 0.27, 0.28), 0.4, Color(1.0, 0.68, 0.36), 0.6, Vector3(-1.0, -0.7, 0.0)],
+		["whole", false, Color(0.26, 0.28, 0.38), 0.42, Color(1.0, 0.8, 0.52), 0.45, Vector3(-0.2, -1.2, 0.0)],
 	]:
 		look.cracked = lit[1]
 		PsxMaterial.apply_to(look)

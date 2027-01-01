@@ -42,12 +42,11 @@ const ROWS: Array[Array] = [
 
 ## Kept free above and below the panel; the title and the three buttons stay in sight while the rows scroll.
 const SCREEN_MARGIN: float = 24.0
-const BACK: Color = Color(0.05, 0.05, 0.06, 0.94)
-const PADDING: float = 16.0
+const PADDING: float = GrimTheme.ROOM
 ## Wide enough for "Full screen: 2560 × 1600" in Russian.
-const CONTROL_WIDTH: float = 300.0
-const HINT_SIZE: int = 13
-const HINT_COLOUR: Color = Color(0.7, 0.7, 0.68)
+## Wide enough for "Window: 1920 x 1080 (Full HD)".
+const CONTROL_WIDTH: float = 410.0
+const ROW_HEIGHT: float = 30.0
 
 var _scroll: ScrollContainer
 var _rows: VBoxContainer
@@ -56,15 +55,13 @@ var _controls: ControlsMenu
 
 
 func _ready() -> void:
-	var back_style: StyleBoxFlat = StyleBoxFlat.new()
-	back_style.bg_color = BACK
-	back_style.set_content_margin_all(PADDING)
-	add_theme_stylebox_override(&"panel", back_style)
+	GrimTheme.wear(self)
 	var box: VBoxContainer = VBoxContainer.new()
 	add_child(box)
 	var title: Label = Label.new()
 	title.text = "UI_SETTINGS"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	GrimTheme.as_title(title)
 	box.add_child(title)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -141,6 +138,7 @@ func _hide_controls() -> void:
 func _make_line(key: String) -> HBoxContainer:
 	var line: HBoxContainer = HBoxContainer.new()
 	line.add_theme_constant_override(&"separation", 16)
+	line.custom_minimum_size.y = ROW_HEIGHT
 	var label: Label = Label.new()
 	# A key, not words: the label follows a change of the language by itself.
 	label.text = key
@@ -155,8 +153,7 @@ func _make_hint(key: String) -> Control:
 	var line: HBoxContainer = _make_line("")
 	var hint: Label = Label.new()
 	hint.text = key
-	hint.add_theme_font_size_override(&"font_size", HINT_SIZE)
-	hint.add_theme_color_override(&"font_color", HINT_COLOUR)
+	hint.theme_type_variation = GrimTheme.QUIET_LABEL
 	line.add_child(hint)
 	return line
 

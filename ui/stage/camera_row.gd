@@ -1,6 +1,6 @@
 class_name CameraRow
 extends Button
-## A line on the flip screen that can be pressed: an arrow and a blue bar while the keys are on it, and a word at its end.
+## A line on the flip screen that can be pressed: an arrow and a stroke of blood while the keys are on it, and a word at its end.
 
 const HEIGHT: float = 34.0
 const TEXT_AT: float = 24.0

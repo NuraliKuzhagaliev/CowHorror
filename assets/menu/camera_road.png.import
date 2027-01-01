@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c86crvvc8i68d"
-path="res://.godot/imported/camera_sunset.png-cc03686338c801b6df790c5bcf84c3bf.ctex"
+uid="uid://b4pbscr2bldi"
+path="res://.godot/imported/camera_road.png-8dd8e253cc1ec935a151c6a8e943b39a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/menu/camera_sunset.png"
-dest_files=["res://.godot/imported/camera_sunset.png-cc03686338c801b6df790c5bcf84c3bf.ctex"]
+source_file="res://assets/menu/camera_road.png"
+dest_files=["res://.godot/imported/camera_road.png-8dd8e253cc1ec935a151c6a8e943b39a.ctex"]
 
 [params]
 

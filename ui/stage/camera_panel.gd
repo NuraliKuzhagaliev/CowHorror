@@ -1,7 +1,8 @@
 class_name CameraPanel
 extends Control
 ## The menu of Arman's camcorder on its flip screen (`MenuStage.GLASS`): a bar with a title and pages of lines (`CameraRow`).
-## The same screen, letters and colours as his files have in the game (`CameraMenu`), only that every line is a real button.
+## The same screen and letters as his files have in the game (`CameraMenu`), only that every line is a real button, and that
+## the camcorder is ill: blood under the words, snow on the tape, red where it was blue.
 
 ## As large as the glass is in the picture.
 const SIZE: Vector2 = MenuStage.GLASS.size * MenuStage.PIXEL
@@ -9,14 +10,25 @@ const BAR_HEIGHT: float = 32.0
 const FONT_SIZE: int = 16
 ## Less important words; still easy to read on the glass.
 const QUIET: Color = Color(0.62, 0.68, 0.72)
-const OFF: Color = Color(0.52, 0.56, 0.62)
-## Under the chosen line: a shade darker than on his files, so that amber words stand out on it too.
-const CHOSEN: Color = Color(0.17, 0.30, 0.58)
+const OFF: Color = Color(0.54, 0.58, 0.64)
+const GLASS: Color = Color(0.025, 0.02, 0.026)
+const BAR: Color = Color(0.13, 0.03, 0.035)
+## Under the chosen line: a stroke of blood, nowhere lighter than this, so that amber words stand out on it too.
+const CHOSEN: Color = Color(0.42, 0.06, 0.06)
 ## Words on that bar that are quiet elsewhere.
 const QUIET_CHOSEN: Color = Color(0.86, 0.89, 0.92)
-const FIELD: Color = Color(0.07, 0.10, 0.18)
+const FIELD: Color = Color(0.09, 0.045, 0.05)
 const CRACK: String = "res://assets/menu/crack.png"
-const CRACK_LIGHT: float = 0.30
+const CRACK_LIGHT: float = 0.19
+const STROKE: String = "res://assets/menu/stroke.png"
+const ILL: Shader = preload("res://assets/shaders/ill_glass.gdshader")
+## The stripes of a tear in the tape: how many, how high, and how dark.
+const TEARS: int = 5
+const TEAR_HIGH: Vector2 = Vector2(4.0, 22.0)
+const TEAR: Color = Color(0.52, 0.46, 0.45)
+## The date the tape has stopped at; it blinks (seconds seen, seconds gone).
+const DATE: String = "18.08.2006"
+const DATE_BLINKS: Vector2 = Vector2(1.6, 0.6)
 
 var title: Label
 var corner: Label
@@ -25,6 +37,9 @@ var page: String = ""
 var _pages: Dictionary[String, Control] = {}
 ## Which line had the keys when a page was left.
 var _left_at: Dictionary[String, Control] = {}
+var _ill: ShaderMaterial
+var _tear: Control
+var _blink: Tween
 
 
 static func create(stage: MenuStage) -> CameraPanel:
@@ -33,6 +48,9 @@ static func create(stage: MenuStage) -> CameraPanel:
 	stage.add_child(made)
 	stage.laid_out.connect(made._follow.bind(stage))
 	made._follow(stage)
+	made._stain(MenuPlace.glass(stage.place))
+	stage.moved_on.connect(func(moment: int) -> void: made._ill.set_shader_parameter(&"moment", float(moment)))
+	stage.tape_tore.connect(made.tear)
 	if MenuPlace.is_cracked(stage.place):
 		made._crack()
 	return made
@@ -60,18 +78,29 @@ func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	theme = _theme()
 	var glass: ColorRect = ColorRect.new()
-	glass.color = CameraMenu.GLASS
+	glass.color = GLASS
+	_ill = ShaderMaterial.new()
+	_ill.shader = ILL
+	_ill.set_shader_parameter(&"glass", GLASS)
+	glass.material = _ill
 	glass.size = SIZE
 	glass.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(glass)
 	var bar: ColorRect = ColorRect.new()
-	bar.color = CameraMenu.BAR
+	bar.color = BAR
 	bar.size = Vector2(SIZE.x, BAR_HEIGHT)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bar)
 	title = _word(TapeDraw.AMBER, HORIZONTAL_ALIGNMENT_LEFT)
 	corner = _word(TapeDraw.INK, HORIZONTAL_ALIGNMENT_RIGHT)
 	corner.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_tear = Control.new()
+	_tear.size = SIZE
+	_tear.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tear.visible = false
+	_tear.z_index = 1
+	_tear.draw.connect(_draw_tear)
+	add_child(_tear)
 
 
 func _word(colour: Color, side: HorizontalAlignment) -> Label:
@@ -159,24 +188,62 @@ func _follow(stage: MenuStage) -> void:
 
 
 func _crack() -> void:
-	var lines: TextureRect = TextureRect.new()
-	lines.texture = load(CRACK) as Texture2D
-	lines.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	lines.size = SIZE
-	lines.modulate.a = CRACK_LIGHT
-	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(lines)
+	_lay_on_glass(load(CRACK) as Texture2D).modulate.a = CRACK_LIGHT
+
+
+## It lies on the glass, but every word shines through it.
+func _stain(blood: Texture2D) -> void:
+	_lay_on_glass(blood)
+
+
+func _lay_on_glass(picture: Texture2D) -> TextureRect:
+	var made: TextureRect = TextureRect.new()
+	made.texture = picture
+	made.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	made.size = SIZE
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(made)
+	# Over the glass and its bar, under every word.
+	move_child(made, title.get_index())
+	return made
+
+
+## The date of the night the tape stopped, in the corner of the bar.
+func show_the_date() -> void:
+	corner.text = DATE
+	_blink = create_tween().set_loops()
+	_blink.tween_callback(func() -> void: corner.modulate.a = 1.0)
+	_blink.tween_interval(DATE_BLINKS.x)
+	_blink.tween_callback(func() -> void: corner.modulate.a = 1.0 if Settings.soft_scares() else 0.0)
+	_blink.tween_interval(DATE_BLINKS.y)
+
+
+## The tape tears: stripes without a picture, for so long (seconds).
+func tear(seconds: float) -> void:
+	_tear.visible = true
+	_tear.queue_redraw()
+	create_tween().tween_callback(func() -> void: _tear.visible = false).set_delay(seconds)
+
+
+func _draw_tear() -> void:
+	for stripe: int in TEARS:
+		var high: float = snappedf(randf_range(TEAR_HIGH.x, TEAR_HIGH.y), MenuStage.PIXEL)
+		var top: float = snappedf(randf_range(0.0, SIZE.y - high), MenuStage.PIXEL)
+		_tear.draw_rect(Rect2(0.0, top, SIZE.x, high), Color(0.03, 0.028, 0.03))
+		for speck: int in int(high * 5.0):
+			var at: Vector2 = Vector2(randf() * SIZE.x, top + randf() * (high - MenuStage.PIXEL)).snappedf(MenuStage.PIXEL)
+			_tear.draw_rect(Rect2(at, Vector2(randf_range(2.0, 18.0), MenuStage.PIXEL)), Color(TEAR, randf_range(0.3, 1.0)))
 
 
 func _theme() -> Theme:
 	var made: Theme = Theme.new()
 	made.default_font = Pixel.FONT
 	made.default_font_size = FONT_SIZE
-	var plain: StyleBoxFlat = _box(Color(CameraMenu.GLASS, 0.0))
+	var plain: StyleBoxFlat = _box(Color(GLASS, 0.0))
 	for style: StringName in [&"normal", &"disabled", &"hover"] as Array[StringName]:
 		made.set_stylebox(style, &"Button", plain)
-	made.set_stylebox(&"pressed", &"Button", _box(CHOSEN.lightened(0.15)))
-	made.set_stylebox(&"focus", &"Button", _box(CHOSEN))
+	made.set_stylebox(&"pressed", &"Button", _stroke(Color(1.0, 0.72, 0.66)))
+	made.set_stylebox(&"focus", &"Button", _stroke(Color.WHITE))
 	for colour: StringName in [&"font_color", &"font_hover_color", &"font_focus_color", &"font_pressed_color", &"font_hover_pressed_color"] as Array[StringName]:
 		made.set_color(colour, &"Button", TapeDraw.INK)
 	made.set_color(&"font_disabled_color", &"Button", OFF)
@@ -199,11 +266,24 @@ func _theme() -> Theme:
 	return made
 
 
+## A finger has drawn it along the line.
+static func _stroke(tint: Color) -> StyleBoxTexture:
+	var made: StyleBoxTexture = StyleBoxTexture.new()
+	made.texture = load(STROKE) as Texture2D
+	made.modulate_color = tint
+	_keep_room(made)
+	return made
+
+
 static func _box(colour: Color) -> StyleBoxFlat:
 	var made: StyleBoxFlat = StyleBoxFlat.new()
 	made.bg_color = colour
+	_keep_room(made)
+	return made
+
+
+static func _keep_room(made: StyleBox) -> void:
 	made.content_margin_left = CameraRow.TEXT_AT
 	made.content_margin_right = 8.0
 	made.content_margin_top = 4.0
 	made.content_margin_bottom = 2.0
-	return made

@@ -7,6 +7,15 @@ extends Control
 
 ## Everything has moved to a new place on the screen (a window of another shape).
 signal laid_out
+## The picture has been drawn once more: what else is on the tape moves with it.
+signal moved_on(moment: int)
+## For whoever makes the sounds: see `MenuHaunt`, which says the same. Find this node in `GROUP`.
+signal drop_fell
+signal light_failed(seconds: float)
+signal light_returned
+signal figure_moved(to: MenuHaunt.Figure)
+signal something_passed(seconds: float)
+signal tape_tore(seconds: float)
 
 const GROUP: StringName = &"menu_stage"
 ## A window of 16:9 sees the middle 640x360 of it, one of 16:10 or 21:9 more.
@@ -19,16 +28,31 @@ const PIXEL: float = 2.0
 ## The left part of the picture, where something moves, and how often (a second).
 const LIFE_WIDTH: int = 400
 const LIFE_RATE: float = 7.0
+## While a drop runs or something goes by.
+const LIVELY_RATE: float = 15.0
 const POST: Shader = preload("res://assets/shaders/psx_post.gdshader")
 const SOUND_DB: float = -7.0
 const SOUND_COMES: float = 1.6
 const UNHEARD_DB: float = -50.0
+## The light on the camcorder while the lamp of the place is out.
+const CAMERA_IN_THE_DARK: Color = Color(0.5, 0.5, 0.58)
+const PASSES: String = "res://assets/menu/passes.png"
+const PASS_CELL: Vector2 = Vector2(430.0, 200.0)
+const PASSES_IN_A_ROW: int = 4
+## The way of a drop: beside the glass down the frame, off its lower edge, and into what the camcorder lies on.
+const DROP_FROM: Vector2 = Vector2(470.0, 72.0)
+const DROP_EDGE: float = 294.0
+const DROP_GROUND: float = 352.0
+const DROP_WET: Color = Color(0.60, 0.07, 0.07)
+const DROP_LEFT: Color = Color(0.30, 0.025, 0.035)
+const DROP_LIGHT: Color = Color(0.86, 0.5, 0.44)
 ## Behind the settings: a share of the light.
 const DIMMED: float = 0.35
 
 ## Draw more into the picture, behind the camcorder: called with the canvas (the lobby's friends).
 var painter: Callable = Callable()
-var place: MenuPlace.Place = MenuPlace.Place.SUNSET
+var place: MenuPlace.Place = MenuPlace.Place.ROAD
+var haunt: MenuHaunt
 
 var _port: SubViewport
 var _paper: Control
@@ -36,6 +60,10 @@ var _shown: TextureRect
 var _shade: ColorRect
 var _picture: Texture2D
 var _life: Texture2D
+var _dark: Texture2D
+var _far: Texture2D
+var _near: Texture2D
+var _passes: Texture2D
 var _camera: Texture2D
 var _moment: int = 0
 var _clock: float = 0.0
@@ -56,7 +84,12 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_picture = MenuPlace.picture(place)
 	_life = MenuPlace.life(place)
+	_dark = MenuPlace.dark(place)
+	_far = MenuPlace.figure(place, false)
+	_near = MenuPlace.figure(place, true)
+	_passes = load(PASSES) as Texture2D
 	_camera = MenuPlace.camera(place)
+	_haunt_it()
 	var black: ColorRect = ColorRect.new()
 	black.color = Color.BLACK
 	black.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -101,11 +134,38 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_listen()
-	_clock += delta * LIFE_RATE
+	if not _shade.visible:
+		haunt.advance(delta)
+	_clock += delta * (LIVELY_RATE if haunt.is_lively() else LIFE_RATE)
 	if _clock >= 1.0:
 		_clock = fmod(_clock, 1.0)
 		_moment += 1
 		redraw()
+		moved_on.emit(_moment)
+
+
+## What comes and goes there. Where friends meet their own pictures stand in the lamp's light: it does not go out on them.
+func _haunt_it() -> void:
+	haunt = MenuHaunt.new()
+	haunt.drop_fell.connect(drop_fell.emit)
+	haunt.light_failed.connect(func(seconds: float) -> void: _changed(light_failed, seconds))
+	haunt.light_returned.connect(func() -> void:
+		redraw()
+		light_returned.emit())
+	haunt.figure_moved.connect(func(to: MenuHaunt.Figure) -> void: _changed(figure_moved, to))
+	haunt.something_passed.connect(something_passed.emit)
+	haunt.tape_tore.connect(tape_tore.emit)
+	_be_gentle()
+	Settings.applied.connect(_be_gentle)
+
+
+func _changed(what: Signal, value: Variant) -> void:
+	redraw()
+	what.emit(value)
+
+
+func _be_gentle() -> void:
+	haunt.is_gentle = place == MenuPlace.Place.LOBBY or Settings.soft_scares()
 
 
 ## The picture is drawn once more.
@@ -147,16 +207,36 @@ func _lay_out() -> void:
 
 
 func _paint() -> void:
-	_paper.draw_texture(_picture, Vector2.ZERO)
+	_paper.draw_texture(_dark if haunt.is_dark else _picture, Vector2.ZERO)
 	var kept: int = _life.get_width() / LIFE_WIDTH
 	var moment: int = moment_of(_moment, kept)
-	if moment > 0:
+	if moment > 0 and not haunt.is_dark:
 		var tall: int = _life.get_height()
 		_paper.draw_texture_rect_region(_life, Rect2(0.0, MenuPlace.LIVES_FROM[place], LIFE_WIDTH, tall),
 				Rect2((moment - 1) * LIFE_WIDTH, 0.0, LIFE_WIDTH, tall))
+	if haunt.figure != MenuHaunt.Figure.AWAY and not haunt.is_dark:
+		_paper.draw_texture(_near if haunt.figure == MenuHaunt.Figure.NEAR else _far, Vector2.ZERO)
 	if painter.is_valid():
 		painter.call(_paper)
-	_paper.draw_texture(_camera, CAMERA_AT)
+	var passing: int = haunt.passing()
+	if passing >= 0:
+		_paper.draw_texture_rect_region(_passes, Rect2(Vector2.ZERO, PASS_CELL * 2.0),
+				Rect2(Vector2(passing % PASSES_IN_A_ROW, passing / PASSES_IN_A_ROW) * PASS_CELL, PASS_CELL))
+	_paper.draw_texture(_camera, CAMERA_AT, CAMERA_IN_THE_DARK if haunt.is_dark else Color.WHITE)
+	_paint_drop()
+
+
+## It leaves a wet line behind, and falls off the edge.
+func _paint_drop() -> void:
+	var share: float = haunt.drop()
+	if share < 0.0:
+		return
+	var at: Vector2 = DROP_FROM
+	at.y = roundf(lerpf(DROP_FROM.y, DROP_EDGE, share) if share <= 1.0 else lerpf(DROP_EDGE, DROP_GROUND, (share - 1.0) * (share - 1.0)))
+	_paper.draw_rect(Rect2(DROP_FROM, Vector2(1.0, minf(at.y, DROP_EDGE) - DROP_FROM.y)), DROP_LEFT)
+	_paper.draw_rect(Rect2(at - Vector2(1.0, 3.0), Vector2(3.0, 4.0)), DROP_WET)
+	_paper.draw_rect(Rect2(at - Vector2(0.0, 5.0), Vector2(1.0, 2.0)), DROP_WET)
+	_paper.draw_rect(Rect2(at - Vector2(1.0, 2.0), Vector2.ONE), DROP_LIGHT)
 
 
 # ---- what is heard there -----------------------------------------------------------------------------------------------

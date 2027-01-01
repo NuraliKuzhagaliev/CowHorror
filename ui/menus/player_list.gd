@@ -20,13 +20,14 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	GrimTheme.wear(self)
 	var box: VBoxContainer = VBoxContainer.new()
 	box.add_theme_constant_override(&"separation", 10)
 	add_child(box)
 	var title: Label = Label.new()
 	title.text = "UI_PLAYERS"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override(&"font_size", 24)
+	GrimTheme.as_title(title)
 	box.add_child(title)
 	var note: Label = Label.new()
 	note.text = "UI_REMOVE_NOTE"
