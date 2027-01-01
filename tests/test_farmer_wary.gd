@@ -54,7 +54,7 @@ func test_who_does_not_stir_is_let_be_and_who_moves_is_not() -> void:
 			meters.erase(peer))
 		for tick: int in int((FarmerWary.STARES + 0.2) * 60.0):
 			wary.tick(TICK, meters, func(_peer: int) -> bool: return stirs)
-		assert_eq(missed, [] as Array[int] if stirs else [5] as Array[int])
+		assert_eq(missed, [] as Array[int] if stirs else ([5] as Array[int]))
 		assert_eq(wary.level, FarmerWary.NOTICED if stirs else FarmerWary.CALM)
 
 

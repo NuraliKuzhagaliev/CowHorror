@@ -380,7 +380,7 @@ static func checked(state: Dictionary) -> Dictionary:
 				known.append(written)
 	return {
 		"laid": str(state.get("laid", false)) == "true", "empty": str(state.get("empty", false)) == "true" or str(state.get("open", false)) == "true",
-		"read": str(state.get("read", false)) == "true", "at": at if at.size() == 3 else [PLACE.x, PLACE.y, PLACE.z] as Array[float],
+		"read": str(state.get("read", false)) == "true", "at": at if at.size() == 3 else ([PLACE.x, PLACE.y, PLACE.z] as Array[float]),
 		"yaw": float(yaw) if _is_number(yaw) else PLACE_YAW, "names": known,
 	}
 

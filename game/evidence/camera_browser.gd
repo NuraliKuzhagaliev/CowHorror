@@ -43,7 +43,7 @@ func rows() -> int:
 
 ## The files of the chosen folder; none on the row of the team's tape.
 func files() -> Array[CameraFiles.Entry]:
-	return folders[folder_index].files if folder_index >= 0 and folder_index < folders.size() else [] as Array[CameraFiles.Entry]
+	return folders[folder_index].files if folder_index >= 0 and folder_index < folders.size() else ([] as Array[CameraFiles.Entry])
 
 
 ## The chosen file, or null among the folders.

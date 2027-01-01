@@ -62,7 +62,7 @@ func _ready() -> void:
 
 ## The node that has his phone, in the level of this one, or null.
 static func near(node: Node) -> PhoneInHer:
-	for found: Node in node.get_tree().get_nodes_in_group(GROUP) if node.is_inside_tree() else [] as Array[Node]:
+	for found: Node in node.get_tree().get_nodes_in_group(GROUP) if node.is_inside_tree() else ([] as Array[Node]):
 		if found is PhoneInHer and found.multiplayer == node.multiplayer:
 			return found as PhoneInHer
 	return null

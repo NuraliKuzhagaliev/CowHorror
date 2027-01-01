@@ -421,3 +421,14 @@ func test_a_damaged_save_harms_nothing() -> void:
 	assert_false(_item("pickup_belt").is_hung)
 	Notebook.current.restore({"entries": [{"title": "F2_NOTE_TITLE", "text": "F2_NOTE_TEXT", "codes": {}, "lines": [3, {"text": 4}, "x"]}]})
 	assert_string_contains(Notebook.render(Notebook.current.entries[0]), tr("F2_NOTE_TEXT").get_slice("\n", 1).right(4))
+
+
+## Ten minutes without the key: on 2 January 2027 the game of four friends closed itself at this very second.
+func test_the_hint_about_the_key_comes_and_nothing_breaks() -> void:
+	_story().phase = FarmsteadStory.Phase.KEY
+	assert_eq(_story().stuck_hint(), "F2_HINT_KEY_BACK")
+	assert_eq(typeof(_story().call(&"_astray_for_the_hint")), TYPE_DICTIONARY)
+	watch_signals(Notebook.current)
+	_story()._hint_if_stuck(1.0)
+	_story()._hint_if_stuck(StepHints.WAIT)
+	assert_signal_emitted_with_parameters(Notebook.current, "hint_given", ["F2_HINT_KEY_BACK", {}])

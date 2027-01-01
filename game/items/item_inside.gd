@@ -121,7 +121,7 @@ static func left_after(gulps: int, of_all: int) -> float:
 
 ## The water one sees in a thing, if there is any (Liquid).
 static func liquid_in(thing: Node) -> Liquid:
-	var found: Array[Node] = thing.find_children("*", "Liquid", true, false) if is_instance_valid(thing) else [] as Array[Node]
+	var found: Array[Node] = thing.find_children("*", "Liquid", true, false) if is_instance_valid(thing) else ([] as Array[Node])
 	return found[0] as Liquid if not found.is_empty() else null
 
 

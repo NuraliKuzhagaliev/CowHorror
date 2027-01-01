@@ -384,7 +384,7 @@ func _write_checklist() -> void:
 
 
 func _lost_lines() -> Array[Dictionary]:
-	return lost.lines() if lost != null else [] as Array[Dictionary]
+	return lost.lines() if lost != null else ([] as Array[Dictionary])
 
 
 ## Host: under the list of the parts stands where the lost ones lie, as soon as that changes.
@@ -497,7 +497,7 @@ func _hint_if_stuck(delta: float) -> void:
 func _astray_for_the_hint() -> Dictionary:
 	if lost == null:
 		return {}
-	var things: Array[String] = FarmsteadRules.hinted_things(_pickup.done, lost.carried_parts()) if phase != Phase.KEY else [LostThings.KEYS] as Array[String]
+	var things: Array[String] = FarmsteadRules.hinted_things(_pickup.done, lost.carried_parts()) if phase != Phase.KEY else ([LostThings.KEYS] as Array[String])
 	for called: String in things:
 		var line: Dictionary = lost.line_for(called)
 		if not line.is_empty():
@@ -509,7 +509,7 @@ func _astray_for_the_hint() -> Dictionary:
 func stuck_hint() -> String:
 	match phase:
 		Phase.LOOK, Phase.SEARCH, Phase.START:
-			return _pickup.stuck_hint(lost.carried_parts() if lost != null else [] as Array[StringName])
+			return _pickup.stuck_hint(lost.carried_parts() if lost != null else ([] as Array[StringName]))
 		Phase.BASEMENT:
 			return "F2_HINT_VENT"
 		Phase.KEY:
