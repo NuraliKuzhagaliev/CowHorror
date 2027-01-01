@@ -107,6 +107,8 @@ func _go_there() -> void:
 			if part != "river":
 				_level().call(&"begin_at_night")
 				await _wait(6.0)
+			if part == "night":
+				ride._enter(RiversideStory.Phase.RIDE)
 			if part == "station":
 				ride._enter(RiversideStory.Phase.SHOPPING)
 				_put(RiversideKit.to_world(RiversideStory.IN_THE_YARD) + Vector3.UP * 0.3)

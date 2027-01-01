@@ -93,7 +93,8 @@ static func set_volume(bus_name: StringName, linear: float) -> void:
 
 ## How far the beds are down (0 to 1), on top of the sliders.
 static func set_hush(share: float) -> void:
-	if is_equal_approx(share, _hush):
+	# Exactly: "about the same" would leave a crumb of a hush that is over, for the rest of the evening.
+	if share == _hush:
 		return
 	_hush = clampf(share, 0.0, 1.0)
 	_lower(HUSHED)
@@ -105,7 +106,7 @@ static func hush() -> float:
 
 ## How far a lull has taken the beds down (0 to 1).
 static func set_lull(share: float) -> void:
-	if is_equal_approx(share, _lull):
+	if share == _lull:
 		return
 	_lull = clampf(share, 0.0, 1.0)
 	_lower(LULLED)

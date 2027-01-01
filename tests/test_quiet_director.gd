@@ -87,6 +87,17 @@ func test_a_lull_and_the_hush_of_a_scare_do_not_undo_each_other() -> void:
 	assert_almost_eq(_bed_db(), usual, 0.1)
 
 
+## A crumb of it was left for ever, and neither a lull nor a piece of music came again that evening.
+func test_a_hush_that_is_over_is_over_to_the_last_crumb() -> void:
+	AudioMix.set_hush(1.0)
+	AudioMix.set_hush(0.000009)
+	AudioMix.set_hush(0.0)
+	assert_eq(AudioMix.hush(), 0.0)
+	AudioMix.set_lull(0.000009)
+	AudioMix.set_lull(0.0)
+	assert_eq(AudioMix.lull(), 0.0)
+
+
 func test_a_slider_moved_in_a_lull_keeps_it_and_zero_is_silent() -> void:
 	AudioMix.set_lull(1.0)
 	AudioMix.set_volume(AudioMix.AMBIENCE, 0.5)
