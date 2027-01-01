@@ -56,7 +56,17 @@ func test_an_old_save_hides_continue_and_says_why() -> void:
 	assert_has(_labels(), tr("MSG_SAVE_OLD"))
 
 
-func test_no_save_leaves_continue_as_before() -> void:
+func test_nothing_saved_nothing_to_continue() -> void:
 	_menu = add_child_autofree(MainMenu.new())
-	assert_true(_button("MENU_CONTINUE").visible)
+	assert_false(_button("MENU_CONTINUE").visible)
 	assert_does_not_have(_labels(), tr("MSG_SAVE_OLD"))
+
+
+func test_a_saved_evening_is_the_first_line_and_has_the_keys() -> void:
+	DirAccess.make_dir_recursive_absolute(SaveData.resolve(SaveData.PATH).get_base_dir())
+	var file: FileAccess = FileAccess.open(SaveData.resolve(SaveData.PATH), FileAccess.WRITE)
+	file.store_string(JSON.stringify({"save_version": SaveData.VERSION, "level_index": 12}))
+	file.close()
+	_menu = add_child_autofree(MainMenu.new())
+	await wait_process_frames(1)
+	assert_eq((get_viewport().gui_get_focus_owner() as Button).text, "MENU_CONTINUE")

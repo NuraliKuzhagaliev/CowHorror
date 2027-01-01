@@ -2,6 +2,10 @@ extends GutTest
 ## The first screen only reports the player's choice.
 
 
+func before_each() -> void:
+	SaveData.remove(SaveData.PATH)
+
+
 func test_buttons_report_choices_and_dismiss() -> void:
 	var menu: MainMenu = add_child_autofree(MainMenu.new())
 	watch_signals(menu)

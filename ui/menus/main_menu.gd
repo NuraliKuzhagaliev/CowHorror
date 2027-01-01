@@ -202,6 +202,11 @@ func _say_what_the_save_is() -> void:
 	elif _is_saved_in_a_draft():
 		# Saved in chapter 3 or 4 before the released game ended after the farm: "Checkpoints" still goes back to the farm.
 		_hide_button("MENU_CONTINUE")
+	elif SaveData.exists():
+		# An evening goes on: that is what somebody comes back for, so it is the first line and has the keys.
+		_buttons.move_child(_find_button("MENU_CONTINUE"), 0)
+	else:
+		_hide_button("MENU_CONTINUE")
 
 
 func _add_message(key: String) -> Label:
@@ -228,9 +233,14 @@ func _is_saved_in_a_draft() -> bool:
 
 
 func _hide_button(key: String) -> void:
+	_find_button(key).visible = false
+
+
+func _find_button(key: String) -> Button:
 	for child: Node in _buttons.get_children():
 		if (child as Button).text == key:
-			(child as Button).visible = false
+			return child as Button
+	return null
 
 
 ## Which build this is, small in the bottom left corner: friends compare it before they play together.
