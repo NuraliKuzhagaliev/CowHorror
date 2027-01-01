@@ -61,6 +61,9 @@ func _go_through(path: String, least: int) -> void:
 		if use == null:
 			continue
 		var body: CollisionObject3D = use.get_parent() as CollisionObject3D
+		# One nobody needs (TeamBikes) is not there for anybody.
+		if body is Vehicle and (body as Vehicle).is_put_away:
+			continue
 		var called: String = "%s (%s)" % [_level.get_path_to(body), use.prompt_key]
 		_look_at_the_words(use, called)
 		assert_has(PlayerSync.GESTURES, Interactor.gesture_of(use), called + ": a hand knows what to do")
