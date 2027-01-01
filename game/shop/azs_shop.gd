@@ -3,8 +3,8 @@ extends Node3D
 ## The shop of the petrol station on the riverside map (the owner's script of 2026-12-25). The
 ## goods of ShopGoods stand in their boxes (ShopShelf); E takes one, and it is on the team's bill (ShopLedger). The bill is paid at
 ## the till from the team's one purse, once somebody is there to take the money (`open_till`): each lays what they carry on
-## the counter with their own hands (E, one thing at a time); when all of it lies there the till's menu opens (ShopMenu). What has not been paid for never leaves the shop: outside it is found back on its
-## shelf. The host keeps the book, checks every request and sends the book to everybody. The goods themselves are
+## the counter with their own hands (E, one thing at a time); when all of it lies there the till's menu opens (ShopMenu).
+## What has not been paid for never leaves the shop: outside it is found back on its shelf. The host keeps the book, checks every request and sends the book to everybody. The goods themselves are
 ## ordinary WorldItems, built shut away (dormant) on every peer and let out one by one into the hands that take them.
 ## Built under the map's station node, in the model's own coordinates (as CashierNpc).
 
@@ -59,7 +59,6 @@ var laid: PackedInt32Array = []
 
 var _pools: Dictionary[int, Array] = {}
 var _top: StaticBody3D
-var _top_shape: CollisionShape3D
 var _top_use: Interactable
 ## Host: when each peer may lay the next thing (seconds).
 var _lays_after: Dictionary[int, float] = {}
@@ -110,14 +109,13 @@ func _build_good(good: int) -> void:
 func _build_top() -> void:
 	_top = StaticBody3D.new()
 	_top.name = "CounterTop"
-	_top.collision_layer = WorldItem.LAYER
+	_top.collision_layer = 0
 	_top.collision_mask = 0
 	var box: BoxShape3D = BoxShape3D.new()
 	box.size = TOP.size
-	_top_shape = CollisionShape3D.new()
-	_top_shape.shape = box
-	_top_shape.disabled = true
-	_top.add_child(_top_shape)
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	shape.shape = box
+	_top.add_child(shape)
 	var turned: Basis = YardProps.shop_frame().basis
 	_top.transform = Transform3D(turned, CounterShow.FIRST + turned * TOP.get_center())
 	add_child(_top)
@@ -176,8 +174,9 @@ func _open_menu(player: Player) -> void:
 func _offer_the_top() -> void:
 	var player: Player = _own_player()
 	var is_open: bool = player != null and may_deal(player) and not is_instance_valid(menu)
-	if _top_shape.disabled == is_open:
-		_top_shape.disabled = not is_open
+	var layer: int = WorldItem.LAYER if is_open else 0
+	if _top.collision_layer != layer:
+		_top.collision_layer = layer
 	if is_open:
 		_top_use.prompt_key = PROMPT_PAY if to_lay(player).is_empty() else PROMPT_LAY
 

@@ -20,7 +20,6 @@ var may_show: Callable = func() -> bool: return true
 
 var _friend: RoadFriend
 var _talk: Conversation
-var _shape: CollisionShape3D
 var _asks: Player
 var _looks_left: float = 0.0
 
@@ -37,16 +36,15 @@ static func add_to(friend: RoadFriend, talk: Conversation) -> ShownGoods:
 
 func _ready() -> void:
 	add_to_group(&"stateful")
-	collision_layer = WorldItem.LAYER
+	collision_layer = 0
 	collision_mask = 0
 	var capsule: CapsuleShape3D = CapsuleShape3D.new()
 	capsule.radius = THICK
 	capsule.height = TALL
-	_shape = CollisionShape3D.new()
-	_shape.shape = capsule
-	_shape.position.y = TALL / 2.0
-	_shape.disabled = true
-	add_child(_shape)
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	shape.shape = capsule
+	shape.position.y = TALL / 2.0
+	add_child(shape)
 	var use: Interactable = Graybox.add_interactable(self, PROMPT)
 	use.hand = &"interact"
 	use.interacted.connect(_on_shown)
@@ -58,8 +56,9 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	var own: Player = _own_player()
 	var has_news: bool = own != null and not _friend.is_riding and not _friend.is_walking_bike and good_in_hand(own) >= 0
-	if _shape.disabled == has_news:
-		_shape.disabled = not has_news
+	var layer: int = WorldItem.LAYER if has_news else 0
+	if collision_layer != layer:
+		collision_layer = layer
 	if _looks_left <= 0.0 or not multiplayer.is_server():
 		return
 	_looks_left -= delta

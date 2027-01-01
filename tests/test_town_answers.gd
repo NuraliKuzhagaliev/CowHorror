@@ -273,7 +273,7 @@ func test_he_says_once_what_a_thing_is_good_for() -> void:
 	_player.inventory.pick_up(water)
 	await wait_physics_frames(3)
 	assert_eq(goods.good_in_hand(_player), ShopGoods.Good.WATER)
-	assert_false(goods._shape.disabled, "E on him")
+	assert_ne(goods.collision_layer, 0, "E on him")
 	_story.phase = RiversideStory.Phase.CAUGHT
 	goods._on_shown(_player)
 	assert_eq(goods.shown.size(), 0, "not while the cashier has them")
@@ -283,7 +283,7 @@ func test_he_says_once_what_a_thing_is_good_for() -> void:
 	_story.talk.tick(TICK, friend.global_position)
 	assert_has(_story.narrator.heard, "SHOP_SAYS_%d" % ShopGoods.Good.WATER)
 	await wait_physics_frames(3)
-	assert_true(goods._shape.disabled, "no second time")
+	assert_eq(goods.collision_layer, 0, "no second time")
 	var saved: Variant = JSON.parse_string(JSON.stringify(goods.get_state()))
 	goods.set_state({"shown": "rubbish"})
 	assert_eq(goods.shown.size(), 0)

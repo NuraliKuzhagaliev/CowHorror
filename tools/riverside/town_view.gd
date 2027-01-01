@@ -95,6 +95,11 @@ func _station(story: RiversideStory) -> void:
 	var lamp: Vector3 = locusts._round.global_position
 	await _shot("cloud", lamp + Vector3(0.0, -2.0, -7.5), lamp)
 	await _shot("cloud_near", lamp + Vector3(1.0, -1.8, -3.0), lamp)
+	# They have ridden away: the hall goes dark row by row, he stands at the last glass, and the locusts are still on it.
+	story.scare._apply_state(int(CashierScare.State.LEAVING), 0.0, 0, Vector3.ZERO)
+	for index: int in 6:
+		await _shot("leaving_%d" % index, locusts.to_global(Vector3(1577.8, 10.9, -90.0)), glass, 1)
+		await get_tree().create_timer(2.0).timeout
 	locusts._lamp.visible = false
 	for index: int in 4:
 		await get_tree().create_timer(0.3).timeout
