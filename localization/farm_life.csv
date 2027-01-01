@@ -89,3 +89,37 @@ FST_FOOD_2,MEAT NOT TOUCHED,МЯСО НЕ ТРОНУТО
 FST_FOOD_3,SO IT IS NOT HER,ЗНАЧИТ НЕ ОНА
 FST_FOOD_4,0406?,0406?
 FST_FOOD_NOTE,"""Milk gone again. Meat not touched. So it is not her. 0406?""","«Молока опять нет. Мясо не тронуто. Значит, не она. 0406?»"
+PROMPT_LOOK_CLOSER,Look closer,Присмотреться
+MSG_WALL_BOX_LOCKED,Locked. There's no keyhole on this side.,Заперто. Замочной скважины снаружи нет.
+FIND_BOOTS,Boots. Every size. Even children's.,Сапоги. Все размеры. Даже детские.
+FIND_CHALK,Worn down to stubs. What was he counting?,Исписаны до огрызков. Что он тут считал?
+FIND_BELLS,Bicycle bells. Five. And where are the bikes?,Звонки от великов. Пять штук. А сами велики где?
+FIND_SATCHEL,A school bag. The homework is for the 4th of September.,Школьный рюкзак. Домашка на четвёртое сентября.
+FIND_PHONES,Somebody took out all the batteries.,Из всех вынуты батарейки.
+FIND_PLATES,Number plates. None from around here.,Номера с машин. Ни одного местного.
+FIND_APRON,Still wet.,Ещё мокрый.
+FIND_JARS,Pickles. ...Those aren't pickles.,Огурцы. ...Это не огурцы.
+FIND_CUPS,Laid for three. He lives alone.,Накрыто на троих. А живёт он один.
+FIND_HAT,The vet's hat. Why would he leave without it?,Шапка ветеринара. С чего бы ему уходить без неё?
+FIND_KEYS,Keys to other people's houses.,Ключи. От чужих домов.
+FIND_MILK,It went red a long time ago.,Давно уже красное.
+FIND_POISON,"Rat poison. And a saucer, as if for a cat.","Крысиный яд. И блюдце, как для кошки."
+FIND_KNIVES,One is missing.,Одного не хватает.
+FIND_BUCKET,Don't look. ...You looked.,Не смотри. ...Посмотрел.
+FIND_HALTER,"A calf's halter. Kept like a baby's first shoes.","Недоуздок телёнка. Хранит, как первые пинетки."
+FIND_ROAST,"Whatever it was, he never took it out.","Что бы это ни было, он это так и не достал."
+FIND_PARCELS,Each one has a date. The last one is today's.,На каждом дата. На последнем сегодняшняя.
+FIND_CANDLES,Fourteen candles. Five never lit.,Четырнадцать свечей. Пять ещё не зажигали.
+FIND_BRAID,"A braid with a ribbon. The one from the wedding photo.","Коса с лентой. Та самая, со свадебного фото."
+FIND_TEETH,Milk teeth. And some that aren't.,Молочные зубы. И не только молочные.
+FIND_CLOTHES,"Washed, ironed, sorted by size. None of it is his.","Выстирано, выглажено, разложено по размерам. И всё не его."
+FIND_BUTTONS,Buttons. Each with a scrap of somebody's shirt.,Пуговицы. На каждой клочок чьей-то рубашки.
+FIND_VEIL,Her wedding veil. He tried to wash it.,Её фата. Он пытался её отстирать.
+FIND_DOLL,Somebody cut the mouth wider.,Кто-то прорезал ей рот пошире.
+FIND_PILLS,Sleeping pills. Not one taken.,Снотворное. Ни одной не выпито.
+FIND_BRUSH,"His wife's brush. He dusts everything here but this.","Расчёска жены. Пыль он вытирает везде, кроме неё."
+FIND_PAPERS,The same newspaper. A dozen copies.,Одна и та же газета. Двенадцать штук.
+FIND_WATCHES,All stopped. Each at its own time.,Все стоят. Каждые на своём времени.
+FIND_FILMS,Camera films. He never had them developed.,Плёнки. Проявить он их так и не отдал.
+FIND_BAUBLES,New Year toys. So somebody was happy here once.,Ёлочные игрушки. Кому-то тут было весело.
+FIND_DRAWING,A child drew you. In what you're wearing now.,"Детский рисунок. На нём ты. В том, что на тебе сейчас."

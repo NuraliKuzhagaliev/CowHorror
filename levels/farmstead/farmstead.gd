@@ -189,6 +189,8 @@ func _ready() -> void:
 	crows = FarmCrows.create(self, farm)
 	_build_spare_flashlights()
 	var supplies: FarmSupplies = FarmSupplies.create(self, furniture)
+	FarmLarder.create(self, furniture)
+	FarmFinds.create(self, farm, furniture)
 	WireSparks.create(self, farm)
 	walk = SackWalk.new()
 	walk.name = "SackWalk"
@@ -226,6 +228,7 @@ func _ready() -> void:
 	AirDust.create(self)
 	DreadDirector.create(self, story)
 	scares = FarmsteadScares.create(self, farm, ScareDirector.create(self, story), story, hunters, furniture)
+	Poltergeist.create(self, furniture, scares.director, hunters.farmer)
 	add_child(RoomReverb.new())
 	MapBounds.add_to(self, preload("res://levels/farmstead/bounds.tres"))
 	papers = Papers.create(self, farm)

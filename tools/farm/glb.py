@@ -106,3 +106,21 @@ class Glb:
             made["min"], made["max"] = numbers.min(0).tolist(), numbers.max(0).tolist()
         self.json["accessors"].append(made)
         return len(self.json["accessors"]) - 1
+
+    def store(self, numbers, wide, kind, target, bounds=False):
+        """A new accessor of any kind ("VEC3", 5126, 34962); returns its number. Shares from 0 to 1 may be kept as bytes (5121)."""
+        numbers = np.asarray(numbers)
+        shares = kind == 5121
+        if shares:
+            numbers = np.round(numbers * 255)
+        self.data += b"\0" * (-len(self.data) % 4)
+        raw = numbers.astype(KIND[kind]).tobytes()
+        self.json["bufferViews"].append({"buffer": 0, "byteOffset": len(self.data), "byteLength": len(raw), "target": target})
+        self.data += raw
+        made = {"bufferView": len(self.json["bufferViews"]) - 1, "componentType": kind, "count": len(numbers), "type": wide}
+        if shares:
+            made["normalized"] = True
+        if bounds:
+            made["min"], made["max"] = numbers.astype(np.float32).min(0).tolist(), numbers.astype(np.float32).max(0).tolist()
+        self.json["accessors"].append(made)
+        return len(self.json["accessors"]) - 1

@@ -11,17 +11,24 @@ import numpy as np
 
 from farm_mends import GORE, MENDS
 from glb import Glb
+from insides import Insides
 from islands import pieces, worlds
 
 # The ground is a net of two metres.
 ROUND = 2.1
 
 
-class Mender:
+class Mender(Insides):
     def __init__(self, glb):
         self.glb = glb
-        self.places = {glb.json["nodes"][number]["name"]: (number, place) for number, place in worlds(glb).items() if "name" in glb.json["nodes"][number]}
+        self.places = {}
+        self._count_again()
         self.troubles = []
+
+    def _count_again(self):
+        """Where every node is, after one came or moved."""
+        nodes = self.glb.json["nodes"]
+        self.places = {nodes[number]["name"]: (number, place) for number, place in worlds(self.glb).items() if "name" in nodes[number]}
 
     def primitive(self, name, material):
         number, place = self.places[name]
@@ -206,7 +213,7 @@ class Mender:
             x, y, z, w = node.get("rotation", [0, 0, 0, 1])
             s, c = np.sin(np.radians(degrees) / 2), np.cos(np.radians(degrees) / 2)
             node["rotation"] = [x * c - z * s, y * c + w * s, z * c + x * s, w * c - y * s]
-        self.places = {self.glb.json["nodes"][n]["name"]: (n, p) for n, p in worlds(self.glb).items() if "name" in self.glb.json["nodes"][n]}
+        self._count_again()
 
     def solids(self, like, name, boxes):
         """Unseen blocks that stop whoever walks, in a node of their own beside `like` (one of his -colonly nodes)."""
