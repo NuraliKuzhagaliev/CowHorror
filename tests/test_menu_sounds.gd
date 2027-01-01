@@ -102,3 +102,24 @@ func test_such_a_menu_has_no_click_of_its_own() -> void:
 	assert_true(MenuSounds.has(_line("MENU_SOLO")))
 	var other: Button = add_child_autofree(Button.new()) as Button
 	assert_false(MenuSounds.has(other))
+
+
+func test_what_goes_wrong_in_the_picture_is_heard_and_the_figure_never() -> void:
+	var stage: MenuStage = get_tree().get_first_node_in_group(MenuStage.GROUP) as MenuStage
+	stage.set_process(false)
+	var sounds: MenuHauntSounds = stage.get_node(^"HauntSounds") as MenuHauntSounds
+	for sound: StringName in MenuHauntSounds.SOUNDS:
+		var takes: int = int(MenuHauntSounds.SOUNDS[sound].x)
+		for take: int in range(1, takes + 1):
+			assert_true(ResourceLoader.exists(MenuHauntSounds.FOLDER % (String(sound) if takes == 1 else "%s_%d" % [sound, take])), sound)
+	sounds.played.clear()
+	stage.drop_fell.emit()
+	stage.light_failed.emit(2.0)
+	stage.figure_moved.emit(MenuHaunt.Figure.NEAR)
+	stage.light_returned.emit()
+	stage.something_passed.emit(1.3)
+	stage.tape_tore.emit(0.3)
+	assert_eq(sounds.played, [&"drip", &"bulb_dies", &"bulb_returns", &"passes", &"tear"] as Array[StringName])
+	_menu.dismiss()
+	stage.drop_fell.emit()
+	assert_eq(sounds.played.size(), 5, "gone with the picture")

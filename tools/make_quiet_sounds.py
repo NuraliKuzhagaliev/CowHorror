@@ -306,20 +306,77 @@ def _groan(seconds: float, seed: int) -> Sound:
     return low(throat * (1 + 0.5 * low(noise(seconds, seed), 30)), 620) * np.sin(np.pi * time / seconds)
 
 
+# What goes wrong in the picture behind it (`MenuHauntSounds`).
+
+for _number, (_seed, _deep) in enumerate(((171, 0.62), (176, 0.72), (183, 0.56)), 1):
+    @sound(f"menu/drip_{_number}")
+    def _(seed: int = _seed, deep: float = _deep) -> tuple[Sound, float]:
+        """It has run down the camcorder, and falls."""
+        return far(mono(score.drop(seed, deep)), 6, 1.1, 1500), -35.0
+
+
+@sound("menu/bulb_dies")
+def _() -> tuple[Sound, float]:
+    """The thread gives way: it spits twice, the hum sags and is gone, and the glass ticks as it cools."""
+    time = times(0.55)
+    sag = np.cumsum(100 - 46 * (time / 0.55) ** 2) / RATE
+    hum = (np.sin(2 * np.pi * sag) + 0.6 * np.sin(4 * np.pi * sag) + 0.4 * np.tanh(4 * np.sin(6 * np.pi * sag))) * (1 - time / 0.55) ** 1.5
+    spit = _pass(noise(0.07, 191), (1800, 8000), "bandpass") * np.exp(-times(0.07) * 70)
+    return faded(mixed(1.9, (0.0, -2.0, hum), (0.0, -4.0, spit), (0.13, -7.0, spit[::-1]), (0.21, -5.0, spit), (0.9, -22.0, tick(2900, 192)), (1.32, -26.0, tick(2600, 193))), 0.0, 0.3), -29.0
+
+
+@sound("menu/bulb_returns")
+def _() -> tuple[Sound, float]:
+    """It catches, hums too loud for a moment, and settles until nobody hears it."""
+    time = times(2.6)
+    turn = np.cumsum(100 - 9 * np.exp(-time * 9)) / RATE
+    hum = (np.sin(2 * np.pi * turn) + 0.7 * np.sin(4 * np.pi * turn) + 0.45 * np.tanh(4 * np.sin(6 * np.pi * turn))) * np.minimum(time * 30, 1) * np.exp(-time * 1.9)
+    return faded(mixed(2.7, (0.0, -3.0, tick(1500, 196)), (0.03, 0.0, hum), (0.0, -9.0, _pass(noise(0.05, 197), (2000, 9000), "bandpass"))), 0.0, 0.5), -31.0
+
+
+@sound("menu/passes")
+def _() -> tuple[Sound, float]:
+    """It goes by right before the lens, from the left to the right: three wet palms, the cloth after them, and it does not breathe until it is past."""
+    long = 2.3
+    time = times(long)
+    def palm(seed: int) -> Sound:
+        near = times(0.22)
+        return low(noise(0.22, seed), 420) * np.exp(-near * 34) + 0.5 * _pass(noise(0.22, seed + 1), (700, 3600), "bandpass") * np.exp(-((near - 0.05) / 0.028) ** 2)
+    grip = np.abs(low(noise(long, 203), 17))
+    cloth = _pass(noise(long, 204), (160, 1900), "bandpass") * grip / grip.max() * np.exp(-((time - 0.72) / 0.42) ** 2)
+    made = mixed(long, (0.16, -1.0, palm(205)), (0.56, 0.0, palm(208)), (0.98, -2.0, palm(211)), (0.0, -3.0, cloth), (0.1, -10.0, _groan(1.1, 214)), (1.42, -13.0, _gasp(0.7, (430, 1120), False, 215)))
+    way = np.clip(time / 1.3, 0, 1) * np.pi / 2
+    near = 0.35 + 0.65 * np.exp(-((time - 0.66) / 0.5) ** 2)
+    return np.stack([faded(made * near * (0.12 + 0.88 * np.cos(way)), 0.02, 0.4), faded(made * near * (0.12 + 0.88 * np.sin(way)), 0.02, 0.4)]), -25.0
+
+
+for _number, _seed in enumerate((221, 226, 232), 1):
+    @sound(f"menu/tear_{_number}")
+    def _(seed: int = _seed) -> tuple[Sound, float]:
+        """The tape slips from its heads for a third of a second."""
+        time = times(0.34)
+        rng = luck(seed)
+        slips = np.repeat(rng.uniform(0.15, 1.0, 17), len(time) // 17 + 1)[:len(time)]
+        whistle = np.sin(2 * np.pi * np.cumsum(1900 + 900 * slips) / RATE)
+        return faded(_pass(noise(0.34, seed), (700, 6800), "bandpass") * low(slips, 400) + 0.06 * whistle * slips, 0.004, 0.05), -33.0
+
+
 # --- Out --------------------------------------------------------------------------------------------------------------
 
 def save(name: str, made: Sound, level: float) -> None:
-    made = high(np.concatenate([made, np.zeros(int(0.02 * RATE))]), 30)
-    made = made * 10 ** ((level - momentary_max(made)) / 20)
+    """One channel, or two when it goes by."""
+    made = np.atleast_2d(made)
+    made = high(np.concatenate([made, np.zeros((len(made), int(0.02 * RATE)))], axis=1), 30)
+    made = made * 10 ** ((level - momentary_max(made.mean(axis=0))) / 20)
     peak, ceiling = np.abs(made).max(), 10 ** (CEILING_DB / 20)
     if peak > ceiling:
         # Only the first crack goes over: bent, not turned down.
         made = np.tanh(made / ceiling) * ceiling * 0.98
     path = ROOT / f"{name}.ogg"
     path.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-", "-c:a", "libvorbis", "-q:a", "5", str(path)],
-                   input=made.astype(np.float32).tobytes(), check=True)
-    print(f"{name:20} {len(made) / RATE:5.2f} s  M.max {momentary_max(made):6.1f}  peak {20 * np.log10(np.abs(made).max()):6.1f}")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", str(len(made)), "-i", "-", "-c:a", "libvorbis", "-q:a", "5", str(path)],
+                   input=made.T.astype(np.float32).tobytes(), check=True)
+    print(f"{name:20} {made.shape[1] / RATE:5.2f} s  M.max {momentary_max(made.mean(axis=0)):6.1f}  peak {20 * np.log10(np.abs(made).max()):6.1f}")
 
 
 def main() -> int:

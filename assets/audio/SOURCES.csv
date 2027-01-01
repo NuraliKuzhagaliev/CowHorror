@@ -745,3 +745,12 @@ sfx/menu/move_4.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_
 sfx/menu/open.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
 sfx/menu/refuse.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
 sfx/menu/start.ogg,ai-elevenlabs,"CowHorror, with a stem by ElevenLabs (generated for CowHorror)",https://api.elevenlabs.io/v1/music,2027-01-01,"cut, slowed and placed by tools/make_quiet_sounds.py from the ElevenLabs Music stem s_metal (docs/AUDIO_PASS.md section 9)"
+sfx/menu/bulb_dies.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/menu/bulb_returns.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/menu/drip_1.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/menu/drip_2.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/menu/drip_3.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/menu/passes.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/menu/tear_1.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/menu/tear_2.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/menu/tear_3.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py

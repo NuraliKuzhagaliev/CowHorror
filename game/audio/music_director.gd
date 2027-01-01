@@ -33,6 +33,10 @@ const MOMENTS: Dictionary[String, Dictionary] = {
 }
 ## In the lobby the piece of the menu stays behind the voices (dB).
 const LOBBY_DB: float = -9.0
+## While the light is out behind the menu its piece holds its breath (dB, and dB a second down and up).
+const DARK_DB: float = -14.0
+const DARK_FALLS: float = 60.0
+const DARK_RETURNS: float = 7.0
 
 ## Nobody further away than this is heard in the score (metres); inside NEAR all of it is there.
 const FAR: float = 45.0
@@ -80,6 +84,7 @@ var _hall: float = 0.0
 var _score: float = 1.0
 var _duck: float = 0.0
 var _said_left: float = 0.0
+var _dark: float = 0.0
 var _listen_in: float = 0.0
 var _is_voice_heard: bool = false
 var _asked: Dictionary[StringName, bool] = {}
@@ -345,6 +350,7 @@ func _start(piece: StringName) -> void:
 func _play_the_pieces(delta: float, stage: MenuStage) -> void:
 	if stage != null:
 		_piece = &"menu"
+		_dark = move_toward(_dark, DARK_DB if stage.haunt.is_dark else 0.0, (DARK_FALLS if stage.haunt.is_dark else DARK_RETURNS) * delta)
 	elif _piece == &"menu":
 		_piece = &""
 	for piece: StringName in _players:
@@ -358,8 +364,8 @@ func _play_the_pieces(delta: float, stage: MenuStage) -> void:
 		var how: Vector3 = PIECES[piece]
 		_shares[piece] = move_toward(_shares[piece], 1.0 if is_wanted else 0.0, delta / maxf(how.y if is_wanted else how.z, 0.01))
 		player.volume_db = _level_of(piece)
-		if piece == &"menu" and stage != null and stage.place == MenuPlace.Place.LOBBY:
-			player.volume_db = maxf(player.volume_db + LOBBY_DB, SILENT_DB)
+		if piece == &"menu" and stage != null:
+			player.volume_db = maxf(player.volume_db + _dark + (LOBBY_DB if stage.place == MenuPlace.Place.LOBBY else 0.0), SILENT_DB)
 		if _shares[piece] <= 0.0:
 			player.stop()
 

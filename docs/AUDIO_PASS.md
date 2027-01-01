@@ -267,6 +267,10 @@ One sound for what happened on the camcorder's screen, whatever it was done with
 `refuse` (a line that cannot be had, an empty address), `start` (the tape is pulled in, and behind the glass a hook swings on its chain).
 Main's click stays for every other button.
 
+`game/audio/menu_haunt_sounds.gd` answers to what goes wrong in the picture behind it (`MenuHaunt`): a drop, the bulb that gives way and
+catches again, something wet that goes by before the lens from the left to the right, a tear in the tape. While the light is out the piece of
+the menu is 14 dB lower. The figure makes no sound.
+
 ### Nobody has heard any of this
 
 Measured: loudness, peaks (all under -1 dBTP), seams, spectra, the longest picture as a piece begins (under 21 ms, no longer than before it).

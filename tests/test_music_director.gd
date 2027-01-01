@@ -203,12 +203,18 @@ func test_a_hunt_brings_its_layers_and_ends_the_piece() -> void:
 
 func test_behind_the_menu_its_piece_goes_round_and_the_lobby_has_it_quieter() -> void:
 	MusicDirector.evening.append(&"ride")
-	var stage: MenuStage = MenuStage.create(MenuPlace.Place.SUNSET)
+	var stage: MenuStage = MenuStage.create(MenuPlace.Place.ROAD)
 	add_child(stage)
+	stage.set_process(false)
 	_run(8.0)
 	assert_eq(_music.playing(), &"menu")
 	assert_almost_eq(_music._players[&"menu"].volume_db, MusicDirector.PIECES[&"menu"].x, 0.1)
 	assert_eq(MusicDirector.evening.size(), 0, "a new evening")
+	stage.haunt.is_dark = true
+	_run(0.5)
+	assert_almost_eq(_music._players[&"menu"].volume_db, MusicDirector.PIECES[&"menu"].x + MusicDirector.DARK_DB, 0.1, "the light is out")
+	stage.haunt.is_dark = false
+	_run(3.0)
 	stage.place = MenuPlace.Place.LOBBY
 	_run(0.1)
 	assert_almost_eq(_music._players[&"menu"].volume_db, MusicDirector.PIECES[&"menu"].x + MusicDirector.LOBBY_DB, 0.1)

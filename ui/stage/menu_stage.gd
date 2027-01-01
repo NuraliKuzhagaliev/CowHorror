@@ -90,6 +90,7 @@ func _ready() -> void:
 	_passes = load(PASSES) as Texture2D
 	_camera = MenuPlace.camera(place)
 	_haunt_it()
+	MenuHauntSounds.create(self)
 	var black: ColorRect = ColorRect.new()
 	black.color = Color.BLACK
 	black.set_anchors_preset(Control.PRESET_FULL_RECT)
