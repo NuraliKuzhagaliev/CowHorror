@@ -42,10 +42,11 @@ peer plays a cue).
 - The host picks the moment, take and pitch and sends one call; every peer plays it from her mouth. Steps are each
   peer's own, from how she moves there. No take twice running.
 - Unseen on the farm: `FarmHunters` walks a point (`CowVoice.ghost`) to and fro in the corn along the side the team is
-  on; the bell, seldom a moo (2.5 times the silence), come from there. When somebody goes too far the bell
+  on; the bell (two to five clanks, then 75-190 s of nothing; at the edge of her corn 12-26 s), seldom a moo (7 times the
+  silence; both rarer since 2027-01-01, docs/AUDIO_PASS.md section 9) come from there. When somebody goes too far the bell
   stops. While the story keeps a quiet (`dread_quiet`: the meeting, the escape) the unseen cow is silent.
-- With no cow on the map or in sight `DreadDirector` plays every 35-80 s (was 45-110); at least every second sound is
-  her call, from the side where she walks.
+- With no cow on the map or in sight `DreadDirector` plays every 80-210 s; at least every third sound is her call. Where
+  she walks unseen she calls for herself and it plays only the wind: there is one cow.
 - The change into the combat form now has its sound (`CowSfx.play_transform`).
 - Superseded and left unused: `sfx/cow/cow_idle_*` (28 LUFS, too quiet to carry) and `sfx/cow/cow_alert_*`.
 

@@ -52,8 +52,6 @@ for index, number in enumerate((1, 3, 5, 6, 8, 10), start=1):
 # Music and long ambience: kept at their own length, looped by the engine.
 MUSIC = {
     "ambience_hall": ("abandoned-passages-horror-ambience-loop", "freezer.ogg", 0.5),
-    "drone_cavern": ("dark-cavern-ambient", "dark_cavern_ambient_001.ogg", 0.5),
-    "chase_infestation": ("ambience-pack-1-sci-fi-horror", "Infestation%20in%20the%20Control%20Room.mp3", 0.6),
 }
 
 

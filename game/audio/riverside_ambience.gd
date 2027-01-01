@@ -13,6 +13,11 @@ const CORN: String = "amb_corn_ride"
 const WIND: String = "amb_wind_gusts"
 ## Bed levels (dB on the player; the files sit near -26 LUFS and the Ambience bus is 3 dB down).
 const BED_DB: float = 0.0
+## The night is further down: a step, a door and one's own breath have to stand out of it.
+const NIGHT_DB: float = -6.0
+## It is never level: over minutes it ebbs by as much as this and comes back, in no rhythm anybody could follow (seconds of its two waves).
+const EBB_DB: float = -11.0
+const EBB_WAVES: Vector2 = Vector2(97.0, 41.0)
 ## The corn rustle at a walk and at a full ride (m/s of the local player), and its pitch range.
 const CORN_DB: Vector2 = Vector2(-14.0, -2.0)
 const CORN_PITCH: Vector2 = Vector2(0.9, 1.1)
@@ -28,6 +33,10 @@ const BED_FADE_DB: float = 15.0
 ## The night holds its breath: with the cow this near to the local player the beds sink by so much.
 const HUSH_FROM: float = 30.0
 const HUSH_DB: float = -7.0
+## Under a roof the night is outside: the beds sink by so much, and one hears the house. Looked for so often (seconds), so far up (metres).
+const ROOF_DB: float = -14.0
+const ROOF_EVERY: float = 0.4
+const ROOF_WITHIN: float = 7.0
 ## A moment in this group stops the whole night: the beds are gone within a second, for as long as it is there (Arman is
 ## seen on the farm; the farmer lifts his lantern at the truck).
 const STILL: StringName = &"night_stands_still"
@@ -53,6 +62,9 @@ const DIES_DB: float = 38.0
 var hush: float = -1.0
 
 var _level: Node
+var _clock: float = randf() * 600.0
+var _is_under_a_roof: bool = false
+var _roof_in: float = 0.0
 var _players: Dictionary[String, AudioStreamPlayer] = {}
 
 
@@ -74,13 +86,19 @@ static func targets(night: bool, in_corn: bool, speed: float) -> Dictionary[Stri
 	var corn: float = SILENT_DB
 	if in_corn and speed > CORN_MIN_SPEED:
 		corn = lerpf(CORN_DB.x, CORN_DB.y, clampf(speed / CORN_FULL_SPEED, 0.0, 1.0))
-	return {DUSK: SILENT_DB if night else BED_DB, NIGHT: BED_DB if night else SILENT_DB, CORN: corn}
+	return {DUSK: SILENT_DB if night else BED_DB, NIGHT: NIGHT_DB if night else SILENT_DB, CORN: corn}
 
 
 ## The level of a layer (dB) at this much of the hush: it sinks evenly to HUSH_MOST and is out at the end.
 static func hushed(level: float, amount: float, over: Vector2) -> float:
 	var share: float = clampf(inverse_lerp(over.x, over.y, amount), 0.0, 1.0)
 	return SILENT_DB if share >= 1.0 else maxf(level + HUSH_MOST * share, SILENT_DB)
+
+
+## How far the night has ebbed (dB) at this moment.
+static func ebb_db(clock: float) -> float:
+	var wave: float = 0.5 + 0.3 * sin(TAU * clock / EBB_WAVES.x) + 0.2 * sin(TAU * clock / EBB_WAVES.y + 1.3)
+	return EBB_DB * wave
 
 
 func _ready() -> void:
@@ -104,6 +122,9 @@ func _process(delta: float) -> void:
 		if bike != null:
 			speed = absf(bike.speed)
 	var wanted: Dictionary[String, float] = targets(night, _in_corn(), speed)
+	_clock += delta
+	if night:
+		wanted[NIGHT] += ebb_db(_clock)
 	wanted[WIND] = wind_db(WindField.strength_now())
 	if hush >= 0.0:
 		wanted[NIGHT] = hushed(wanted[NIGHT], hush, HUSH_NIGHT)
@@ -112,6 +133,13 @@ func _process(delta: float) -> void:
 	elif rider != null and _cow_is_near(rider.global_position):
 		for bed: String in [DUSK, NIGHT, WIND]:
 			wanted[bed] = maxf(wanted[bed] + HUSH_DB, SILENT_DB)
+	_roof_in -= delta
+	if _roof_in <= 0.0:
+		_roof_in = ROOF_EVERY
+		_is_under_a_roof = rider != null and is_under_a_roof(rider)
+	if _is_under_a_roof:
+		for bed: String in [DUSK, NIGHT, WIND]:
+			wanted[bed] = maxf(wanted[bed] + ROOF_DB, SILENT_DB)
 	# The dead air of the road, before the scream.
 	var dead: float = clampf(float(_level.call(&"hush_share")), 0.0, 1.0) if _level.has_method(&"hush_share") else 0.0
 	wanted[DEAD] = lerpf(SILENT_DB, DEAD_DB, sqrt(dead))
@@ -136,6 +164,13 @@ func _process(delta: float) -> void:
 			player.play()
 		elif not audible and player.playing:
 			player.stop()
+
+
+## Something solid over the head of this player.
+static func is_under_a_roof(player: Player) -> bool:
+	var head: Vector3 = player.global_position + Vector3.UP * 1.8
+	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(head, head + Vector3.UP * ROOF_WITHIN, 1, [player.get_rid()])
+	return not player.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
 func _in_corn() -> bool:

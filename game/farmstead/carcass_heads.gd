@@ -13,7 +13,7 @@ const QUIET_SECONDS: Vector2 = Vector2(9.0, 18.0)
 const FIRST_AFTER: float = 1.2
 ## Noise at least this wide, made in the shed, wakes them; then they are silent for a while.
 const MOO_FROM: float = 8.0
-const MOO_EVERY: float = 20.0
+const MOO_EVERY: float = 60.0
 
 var _heads: Array[Node3D] = []
 var _rest: Array[Quaternion] = []

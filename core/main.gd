@@ -64,7 +64,7 @@ var play_scenes: bool = true
 ## Every button in the game clicks, whichever menu made it.
 func _click_when_pressed(node: Node) -> void:
 	var button: BaseButton = node as BaseButton
-	if button == null or button.has_meta(&"clicks"):
+	if button == null or button.has_meta(&"clicks") or MenuSounds.has(button):
 		return
 	button.set_meta(&"clicks", true)
 	button.pressed.connect(_click)
@@ -108,6 +108,7 @@ func _ready() -> void:
 	_monsters = MonsterDirector.new()
 	_add_system(_monsters, "MonsterDirector")
 	_add_system(MusicDirector.new(), "MusicDirector")
+	_add_system(QuietDirector.new(), "QuietDirector")
 	_hints = HintDirector.new()
 	_add_system(_hints, "HintDirector")
 	_deaths = DeathDirector.new()

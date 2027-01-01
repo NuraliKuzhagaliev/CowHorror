@@ -7,8 +7,8 @@ extends Node3D
 
 const BED: String = "amb_insects_night"
 const SINGERS: Array[String] = ["cricket_1", "cricket_2", "cricket_3", "cricket_1", "cricket_2"]
-const BED_DB: float = -2.0
-const SINGER_DB: float = -9.0
+const BED_DB: float = -8.0
+const SINGER_DB: float = -13.0
 const SILENT_DB: float = -60.0
 ## How fast the chorus dies and how slowly it comes back (dB a second).
 const DIES_DB: float = 48.0

@@ -152,7 +152,7 @@ transform at the S-stage changes; kill hit from the death director at the victim
 Master  (hard limiter -1 dB)
 ├─ SFX        base 0 dB     world and objects; RoomReverb adds its reverb here in the barn
 ├─ Ambience   base -3 dB    beds and room tone (MusicDirector's ambience loop moved here from SFX)
-├─ Music      base -5 dB    drone and chase layers
+├─ Music      base -5 dB    the score: pieces for moments, and the hunt (section 9)
 └─ Voice      base 0 dB     HP 90 Hz, compressor, limiter -2 dB
    └─ Radio   base 0 dB     HP 300, LP 3200, overdrive, compressor 6:1
 ```
@@ -187,6 +187,114 @@ to base level + slider (`linear_to_db`, 0 = muted). A new **Ambience volume** sl
    roar's distortion and the transform's length are the first things to tune.
 6. **The mix** in a chase: music under the cow, steps under everything, voices on top.
 
+## 9. Silence, the score and the menu (2027-01-01, branch `feat/jan-sound`)
+
+The owner after playing: very dark music at the most fitting moments; nothing may sound all the time ("on the farm you constantly hear the
+cow being tortured"); tension is silence, and then something sharp that nobody saw coming.
+
+### What never stopped
+
+Measured with `tools/audio/sound_curve.tscn` (five minutes of one place through the movie writer, every speaker at the ear four times a
+second) and drawn by `tools/audio/sound_curve.py`. "Quiet" is a half second under -45 LUFS.
+
+| Place | Middle level, before / now | Quiet, before / now | Longest quiet, before / now |
+|---|---|---|---|
+| farm, yard, standing | -27 / -39 LUFS | 0 / 22 % | 0 / 28 s |
+| farm, yard, walking | -25 / -33 LUFS | 0 / 0 % | 0 / 0 s |
+| farm, house, walking | -25 / -31 LUFS | 0 / 2 % | 0 / 3 s |
+| station, standing | -25 / -32 LUFS | 4 / 9 % | 3 / 12 s |
+| road by the river, walking | -26 / -34 LUFS | 0 / 8 % | 0 / 8 s |
+| at the tree after the tape | -25 / -31 LUFS | 0 / 0 % | 0 / 0 s |
+| hunted on the road | -10 / -13 LUFS | 0 / 0 % | 0 / 0 s |
+
+Pictures: `docs/audio_pass/quiet_farm.png`, `docs/audio_pass/quiet_road.png`.
+
+On the farm these went on by themselves, in this order: the drone of the score (100 % of the time), the night bed and the wind (100 %), the
+wire ends (350 cracks in five minutes), the farmer's presence drone (67-92 %, heard over 30 m), her bell (80 to 130 clanks), his whistle
+(15 to 19 times), her far call from two sources at once. And one fault: **fully changed, she changed again at every physics step of a hunt**
+(`Zorka._update_combat`): `cow_transform`, 4.5 s of bones and groans, was started anew for as long as she ran.
+
+### What changed
+
+| Sound | Before | Now |
+|---|---|---|
+| The change into the tentacle form | started at every step of a hunt | once |
+| Her bell, unseen | 4-9 clanks, 4-10 s of nothing | 2-5 clanks, 75-190 s of nothing; 12-26 s only for somebody at the edge of her corn: a warning |
+| Her calls, unseen | silence x2.5, and `DreadDirector` called as well | silence x7, and she alone calls |
+| `DreadDirector` | every 35-80 s | every 80-210 s, first after 45 s |
+| Wire ends | each every 1.6-7 s, heard over 45 m | each every 45-220 s, sometimes twice at once, 26 m |
+| Farmer: presence drone / murmurs / whistle | 30 m / 11-24 s / 9-40 s | 13 m / 28-75 s / 24-62 s (by the parts in the truck, as before) |
+| Heads in the shed | moo at a noise, every 20 s | every 60 s |
+| Night bed | 0 dB | -6 dB, and -14 dB more under a roof |
+| Broken lamps, shut fridges | -4 dB | -9 dB |
+| Insects at night | bed -2 dB, single ones -9 dB | -8 dB, -13 dB |
+| Thunder of the chase in the steppe | up to +3 dB at the ear: alone it held the whole mix at the limiter | -6 dB at most near her |
+
+What still goes on by itself: the night bed and the wind (lower, ebbing, and sinking in a lull), the insects by the river and in the steppe, a
+lamp's buzz within a few metres. Who walks hears his own steps, so "quiet" stays near 0 % there. At the tree after the tape there is no lull:
+the story has the word in that phase (`QuietDirector.who_has_the_word` says what keeps one away).
+
+Two faults found on the way. `AudioMix.set_hush` compared with `is_equal_approx`, so a crumb of a scare's hush stayed for the rest of the
+evening: with the lulls and the score built on it, neither came again after the first scare. And a piece that had ended began again before the
+engine said that it was over.
+
+### Lulls: `game/audio/quiet_director.gd`
+
+The host picks the moment, every peer plays it: the Ambience and Hum buses sink by 30 dB (`AudioMix.set_lull`, separate from a scare's
+hush), within about five seconds, for 10-40 s; on the farm every fourth lasts 60-85 s. 55-200 s lie between two. In four of ten, and never in
+two running, there is one single sound, after 45 to 80 % of it, from behind or beside somebody: iron, a chain, a knock, a bell, a breath, a dry
+stalk, water, wings, something dragged, a drop, a board (`SOUNDS`, by place in `OF_PLACE`). No lull within 20 s of a scare, a hunt, a scene, a
+line or a piece of music, and any of these ends one that is on. Who joins in the middle has the rest of it.
+
+### The score: `game/audio/music_director.gd`
+
+There is no drone any more. Each piece comes once an evening; the host tells it, every peer plays it, and it goes as soon as a scare has its
+silence, somebody hunts, the locusts come or a scene wants none. Lines and voices push it down by 7 dB.
+
+| Piece | When | Length |
+|---|---|---|
+| `menu` | behind the main menu, round and round; 9 dB lower in the lobby | 126 s, circular |
+| `ride` | the ride after the bridge (`RiversideStory.TO_SKIP`) | 80 s |
+| `tape` | after the tape at the tree (`SteppeStory.PHONE`), gone before she is seen | 65 s |
+| `farm` | the first sight of the farm (`FarmsteadStory.LOOK`) | 60 s |
+| `basement` | when the night goes on after Arman was seen | 90 s |
+| `caught` | carried off on his shoulder; only who is carried hears it | 19 s |
+| `hunt_far`, `hunt_near`, `hunt_close` | somebody hunts the player at this machine: three layers in step, by distance (45 m to 6 m). Nothing says that she is merely near | 29 s, circular |
+| `card` | a chapter's card: one blow | 11 s |
+| `ending` | the last screen | 112 s |
+
+`tools/make_score.py` composes them: a detuned piano, a sub under the floor, drops, a heart, a hall and a worn cassette with its hiss are own
+synthesis; the low strings, the people under the floor, the bowed iron and the pulse of the hunt are cut from four recordings of ElevenLabs
+Music. His whistle (D6 E6 G6 E6 D6 B5) is the motif, lower and slower. The recordings are not in the repository.
+
+Prompts (`music_v1`, 2027-01-01, 480 s with two that were not used, 6000 credits):
+
+- `s_cello`: "Solo low strings stem for a horror film, nothing else playing: one cello and one double bass, bowed extremely slowly and with too much pressure, groaning and scraping near the bridge, sliding microtonally between two notes a semitone apart. Each long stroke swells out of silence and dies back into silence, with several seconds of nothing between the strokes. No melody, no reverb pad, no drums, no piano."
+- `s_choir`: "Solo vocal stem for a horror film, nothing else playing: a handful of low male and female voices breathing and humming with closed mouths, one dissonant cluster that slowly drifts out of tune, more breath than tone, close and wrong, like people under a floor. Swells and fades to silence between the breaths. No words, no melody, no instruments, no drums."
+- `s_metal`: "Solo sound stem for a horror film score, nothing else playing: bowed rusty metal, a waterphone, a bowed cymbal and a heavy chain scraped with a bow. Long thin shrieking and groaning tones with long silences between them, cold, real, acoustic. No drums, no beat, no synthesizer, no melody."
+- `s_hunt`: "Horror film chase score, instrumental, savage and close. Double basses chopping irregular low accents, a huge dull skin drum like a heart that beats too fast, violins sliding in shrieking clusters, scraped metal. Constant high intensity from the first second to the last, no intro, no ending, no melody, no electronic sounds, 132 BPM."
+
+Terms, read on https://elevenlabs.io/music-terms that day: the Starter plan allows commercial use online and offline except film, TV, radio and
+"Studio Games". A game is an "Indie Game" and not a Studio Game while it has earned under $500,000 since its release and its developer under
+$1,000,000 with games in the last financial year. **Whoever owns the game has to watch that**; above it, 60 days to change the plan or take the
+music out. Steam wants the generated parts named in the content survey.
+
+### The menu: `game/audio/menu_sounds.gd`
+
+One sound for what happened on the camcorder's screen, whatever it was done with: `move` (the wheel, four takes), `open`, `back`, `choose`,
+`refuse` (a line that cannot be had, an empty address), `start` (the tape is pulled in, and behind the glass a hook swings on its chain).
+Main's click stays for every other button.
+
+`game/audio/menu_haunt_sounds.gd` answers to what goes wrong in the picture behind it (`MenuHaunt`): a drop, the bulb that gives way and
+catches again, something wet that goes by before the lens from the left to the right, a tear in the tape. While the light is out the piece of
+the menu is 14 dB lower. The figure makes no sound.
+
+### Nobody has heard any of this
+
+Measured: loudness, peaks (all under -1 dBTP), seams, spectra, the longest picture as a piece begins (under 21 ms, no longer than before it).
+To be judged by ear: whether the menu piece tires, whether the strings sound like strings, whether the hunt is savage or silly, whether a
+breath behind somebody is understood as one, and whether the farm is too quiet now.
+
 ## Кратко (RU)
 
 Аудит всех источников звука (таблица в разделе 1). Шаги: настоящие CC0-записи (Kenney, TinyWorlds), 6 вариантов на
@@ -199,3 +307,8 @@ to base level + slider (`linear_to_db`, 0 = muted). A new **Ambience volume** sl
 (рёв, тревога, превращение, погоня, убийство, покой) из синтеза и CC0-слоёв, в код коровы не подключён. Шины: Master
 (лимитер), SFX, Ambience (новый слайдер), Music, Voice, Radio. Ничего не прослушано: список того, что нужно послушать,
 в разделе 8.
+
+**1 января 2027 (раздел 9).** Постоянный гул убран, музыка теперь событие: девять пьес на девять моментов. На ферме ничего не звучит без
+причины: колокольчик, зов коровы, искры проводов, бормотание и свист фермера в несколько раз реже; найдена ошибка, из-за которой звук
+превращения коровы запускался заново на каждом шаге погони. Раз в одну-три минуты мир сам затихает на 10-40 секунд (на ферме иногда дольше
+минуты), чаще всего без продолжения, иногда с одним звуком. У меню свои звуки видеокамеры и своя мрачная пьеса. На слух не проверено ничего.

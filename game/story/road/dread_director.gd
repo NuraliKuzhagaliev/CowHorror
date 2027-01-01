@@ -13,12 +13,12 @@ extends Node
 enum Kind { FAR_CALL, WIND, STALKER }
 
 ## Seconds between two sounds (random in this range) and before the first one once night has fallen.
-const GAP: Vector2 = Vector2(35.0, 80.0)
-const FIRST_GAP: float = 20.0
-## So many sounds that are not her call in a row at the most: the far call is what the night is about.
-const OTHERS_IN_A_ROW: int = 1
+const GAP: Vector2 = Vector2(80.0, 210.0)
+const FIRST_GAP: float = 45.0
+## So many sounds that are not her call in a row at the most: the far call is what the night is about, and heard too often it is a cow.
+const OTHERS_IN_A_ROW: int = 2
 ## How likely each sound is (the stalker only where corn grows, past the bridge; its share then goes to the call).
-const WEIGHTS: Dictionary[Kind, float] = {Kind.FAR_CALL: 0.5, Kind.WIND: 0.25, Kind.STALKER: 0.25}
+const WEIGHTS: Dictionary[Kind, float] = {Kind.FAR_CALL: 0.4, Kind.WIND: 0.3, Kind.STALKER: 0.3}
 ## Distance from the team (metres), level (dB on the speaker), reach (m) and the set to play. The narrator's speakers are at
 ## full level at 4 m only, hence the high levels: at the ear each of these stands over the night bed (docs/COW_VOICE.md).
 const SPECS: Dictionary[Kind, Dictionary] = {
@@ -102,14 +102,11 @@ func _physics_process(delta: float) -> void:
 	for player: Player in team:
 		centre += player.global_position
 	centre /= float(team.size())
-	var unheard: bool = _story.has_method(&"dread_cow_unheard") and bool(_story.call(&"dread_cow_unheard"))
+	# One who walks unseen in the corn here calls for herself (`CowVoice.ghost`): there is one cow, not two.
+	var unheard: bool = _unseen_cow().is_finite() or _story.has_method(&"dread_cow_unheard") and bool(_story.call(&"dread_cow_unheard"))
 	var kind: Kind = Kind.WIND if unheard else next_kind(_rng.randf(), bool(_story.call(&"dread_corn")))
 	var spec: Dictionary = SPECS[kind]
 	var angle: float = _rng.randf_range(0.0, TAU)
-	var cow_at: Vector3 = _unseen_cow()
-	if kind == Kind.FAR_CALL and cow_at.is_finite():
-		# There is one cow: the call comes from the side she walks on.
-		angle = atan2(cow_at.z - centre.z, cow_at.x - centre.x)
 	var at: Vector3 = centre + offset(kind, angle, _rng.randf())
 	played.append(kind)
 	(_story.get(&"narrator") as StoryNarrator).cue(String(spec["set"]), at, float(spec["db"]), 1.0, float(spec["reach"]))

@@ -17,8 +17,6 @@ downloaded on 2026-12-12. Credit is not required; it is given anyway. The files 
 | bang | 25-cc0-bang-firework-sfx | rubberduck |
 | click, switch | 51-ui-sound-effects-buttons-switches-and-clicks | Kenney |
 | music/lib/ambience_hall | abandoned-passages-horror-ambience-loop | congusbongus |
-| music/lib/drone_cavern | dark-cavern-ambient | Paul Wortmann |
-| music/lib/chase_infestation | ambience-pack-1-sci-fi-horror ("Infestation in the Control Room") | Joth |
 
 Where the table says "see page", the page lists the uploader; the licence line there read CC0.
 
@@ -64,3 +62,10 @@ but no licence: their rows say `unknown` and the ship gate says BLOCKED until th
 
 Every other sound generated with ElevenLabs (things, steps, the farmer, the corn, Arman's cries) has its row, with the script that
 holds its prompt, in `SOURCES.csv`.
+
+## The score, the silences and the menu (2027-01-01)
+
+`music/score/*`, `sfx/quiet/*` and `sfx/menu/*` are own work: composed and synthesised by `tools/make_score.py` and
+`tools/make_quiet_sounds.py`. Four recordings in them (low strings, a choir, bowed metal, the pulse of the hunt) were generated with
+ElevenLabs Music (paid plan) for this game; `SOURCES.csv` says which file has one of them, `docs/AUDIO_PASS.md` section 9 has the prompts
+and the terms as read on that day.

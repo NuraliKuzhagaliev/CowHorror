@@ -26,7 +26,7 @@ const COUGHS: int = 2
 const PETROL_LITRES: float = 0.55
 ## By installed parts: seconds between two looks of the farmer at the truck, and between two of his whistles.
 const LOOK_EVERY: Array[float] = [100.0, 75.0, 55.0, 40.0, 30.0]
-const WHISTLE_EVERY: Array[float] = [9.0, 13.0, 18.0, 26.0, 40.0]
+const WHISTLE_EVERY: Array[float] = [24.0, 30.0, 38.0, 48.0, 62.0]
 
 ## The yard with the strip of corn round it, and the strip she takes people from (the map's zones: x, z).
 const SAFE: Rect2 = Rect2(-12.0, -122.0, 164.0, 137.0)

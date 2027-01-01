@@ -57,6 +57,7 @@ var _bell_clock: float = 0.0
 
 func _ready() -> void:
 	Net.registry_changed.connect(_refresh)
+	MenuSounds.create(self, "Leave")
 	Net.started.connect(_on_started)
 	visibility_changed.connect(_on_visibility_changed)
 	set_process(false)

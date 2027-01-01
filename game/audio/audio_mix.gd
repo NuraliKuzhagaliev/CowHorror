@@ -7,7 +7,7 @@ extends RefCounted
 ##       Hum     what never stops by itself: lamps, fridges
 ##     Scare     the hits of the scares (ScareKit), past everything that is hushed for them
 ##     Ambience  beds and room tone (MusicDirector's ambience loop)
-##     Music     drone and chase layers
+##     Music     the score: pieces for moments, and the hunt
 ##     Voice     voice chat and dialogue: rumble cut, gentle compressor, limiter (an even, unclipped level)
 ##       Radio   walkie-talkie speakers: band-limited 300-3200 Hz, a little overdrive, hard radio compression
 ##
@@ -34,6 +34,9 @@ const BASE_DB: Dictionary[StringName, float] = {
 ## The beds: a hush (ScareKit) takes these down and leaves the steps and the voices.
 const HUSHED: Array[StringName] = [AMBIENCE, MUSIC, HUM]
 const HUSH_DB: float = -60.0
+## A lull (QuietDirector) takes what goes on by itself down by so much, and leaves the score alone: some air stays.
+const LULLED: Array[StringName] = [AMBIENCE, HUM]
+const LULL_DB: float = -30.0
 ## Master limiter: the mix never goes over this. It counts the samples: what the converter draws between them may be up to
 ## half a decibel more, and that has to stay under -1 dBTP.
 const MASTER_CEILING_DB: float = -1.6
@@ -53,6 +56,8 @@ const RADIO_MAKEUP_DB: float = 4.0
 
 ## 0: the beds as the sliders have them; 1: gone.
 static var _hush: float = 0.0
+## The same for a lull; both may be at work at once.
+static var _lull: float = 0.0
 ## What the sliders gave each bus (dB).
 static var _levels: Dictionary[StringName, float] = {}
 
@@ -82,23 +87,46 @@ static func set_volume(bus_name: StringName, linear: float) -> void:
 	if index < 0:
 		return
 	_levels[bus_name] = volume_db_for(bus_name, linear)
-	AudioServer.set_bus_volume_db(index, _levels[bus_name] + (hush_db(_hush) if HUSHED.has(bus_name) else 0.0))
+	AudioServer.set_bus_volume_db(index, _levels[bus_name] + lowered_db(bus_name))
 	AudioServer.set_bus_mute(index, linear <= 0.0)
 
 
 ## How far the beds are down (0 to 1), on top of the sliders.
 static func set_hush(share: float) -> void:
-	if is_equal_approx(share, _hush):
+	# Exactly: "about the same" would leave a crumb of a hush that is over, for the rest of the evening.
+	if share == _hush:
 		return
 	_hush = clampf(share, 0.0, 1.0)
-	for bus_name: StringName in HUSHED:
-		var index: int = AudioServer.get_bus_index(bus_name)
-		if index >= 0:
-			AudioServer.set_bus_volume_db(index, _levels.get(bus_name, BASE_DB[bus_name]) + hush_db(_hush))
+	_lower(HUSHED)
 
 
 static func hush() -> float:
 	return _hush
+
+
+## How far a lull has taken the beds down (0 to 1).
+static func set_lull(share: float) -> void:
+	if share == _lull:
+		return
+	_lull = clampf(share, 0.0, 1.0)
+	_lower(LULLED)
+
+
+static func lull() -> float:
+	return _lull
+
+
+## What the hush and the lull take off a bus now (dB).
+static func lowered_db(bus_name: StringName) -> float:
+	var down: float = hush_db(_hush) if HUSHED.has(bus_name) else 0.0
+	return maxf(down + (LULL_DB * _lull if LULLED.has(bus_name) else 0.0), HUSH_DB)
+
+
+static func _lower(buses: Array[StringName]) -> void:
+	for bus_name: StringName in buses:
+		var index: int = AudioServer.get_bus_index(bus_name)
+		if index >= 0:
+			AudioServer.set_bus_volume_db(index, _levels.get(bus_name, BASE_DB[bus_name]) + lowered_db(bus_name))
 
 
 ## Even to the ear on the way down and up.
