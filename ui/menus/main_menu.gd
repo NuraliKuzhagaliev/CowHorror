@@ -27,6 +27,9 @@ const LINES_AT: Rect2 = Rect2(126.0, 60.0, 216.0, 60.0)
 const MESSAGE_AT: Rect2 = Rect2(392.0, 304.0, 352.0, 60.0)
 const EDGE: int = 12
 
+## How many levels the game has (Main says it): a save that leads to none of them cannot be continued.
+var level_count: int = 1000
+
 var _stage: MenuStage
 var _screen: CameraPanel
 var _buttons: VBoxContainer
@@ -192,21 +195,33 @@ func _lay_out_words() -> void:
 		words.size = there.size
 
 
-## A save of the retired story cannot be continued: the line is hidden and another says why.
+## Only a save that really loads can be continued. One of the retired story or a broken one cannot: the line is hidden and
+## another says why.
 func _say_what_the_save_is() -> void:
-	if not SaveData.exists() or SaveData.is_old_version():
+	var loaded: Dictionary = SaveData.load_save(SaveData.PATH, level_count)
+	if loaded["ok"]:
+		if CheckpointHistory.chapter_of(loaded["save"] as Dictionary) <= Chapters.last():
+			# An evening goes on: that is what somebody comes back for, so it is the first line and has the keys.
+			_buttons.move_child(_find_button("MENU_CONTINUE"), 0)
+		else:
+			# Saved in chapter 3 or 4 before the released game ended after the farm: "Checkpoints" still goes back to the farm.
+			_hide_button("MENU_CONTINUE")
+		return
+	_hide_button("MENU_CONTINUE")
+	if _whole_checkpoints(loaded).saves.is_empty():
 		_hide_button("UI_CHECKPOINTS")
-	if SaveData.is_old_version():
-		_hide_button("MENU_CONTINUE")
-		_add_message("MSG_SAVE_OLD")
-	elif _is_saved_in_a_draft():
-		# Saved in chapter 3 or 4 before the released game ended after the farm: "Checkpoints" still goes back to the farm.
-		_hide_button("MENU_CONTINUE")
-	elif SaveData.exists():
-		# An evening goes on: that is what somebody comes back for, so it is the first line and has the keys.
-		_buttons.move_child(_find_button("MENU_CONTINUE"), 0)
-	else:
-		_hide_button("MENU_CONTINUE")
+	if loaded["error"] != SaveData.NO_SAVE:
+		_add_message(loaded["error"])
+
+
+## The checkpoints of the saved run, or what is left of them when only the save itself is broken.
+func _whole_checkpoints(loaded: Dictionary) -> CheckpointHistory:
+	var history: CheckpointHistory = CheckpointHistory.new()
+	if loaded["ok"]:
+		history.read_for(loaded["save"] as Dictionary, level_count)
+	elif loaded["error"] == SaveData.DAMAGED:
+		history.read_alone(level_count)
+	return history
 
 
 func _add_message(key: String) -> Label:
@@ -223,13 +238,6 @@ func show_status(key: String) -> void:
 		_status = _add_message(key)
 		_message.move_child(_status, 0)
 	_status.text = key
-
-
-func _is_saved_in_a_draft() -> bool:
-	if not SaveData.exists():
-		return false
-	var loaded: Dictionary = SaveData.load_save()
-	return bool(loaded["ok"]) and CheckpointHistory.chapter_of(loaded["save"] as Dictionary) > Chapters.last()
 
 
 func _hide_button(key: String) -> void:
@@ -323,12 +331,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _open_checkpoints() -> void:
-	var history: CheckpointHistory = CheckpointHistory.new()
-	var loaded: Dictionary = SaveData.load_save()
-	if loaded["ok"]:
-		history.read_for(loaded["save"] as Dictionary)
 	_cover(_checkpoints, true)
-	_checkpoints.open(history, true)
+	_checkpoints.open(_whole_checkpoints(SaveData.load_save(SaveData.PATH, level_count)), true)
 
 
 func _close_checkpoints() -> void:

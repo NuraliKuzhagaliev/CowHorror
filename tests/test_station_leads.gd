@@ -246,6 +246,9 @@ func test_nobody_outruns_the_night() -> void:
 	_story._line = 1
 	_level._quiet = 0.0
 	_story.talk.play(ChapterOneTalks.RIDE_2, _player.global_position)
+	var bike: Vehicle = _level.get_node(^"Bike0") as Vehicle
+	bike.set_physics_process(false)
+	bike.occupants[0] = 1
 	_player.global_position = Vector3(-14.0, 0.3, _level.LAST_Z + 2.0)
 	await wait_physics_frames(5)
 	assert_false(_level._is_cutting, "not yet")

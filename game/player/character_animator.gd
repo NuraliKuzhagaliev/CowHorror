@@ -1025,8 +1025,10 @@ func _draw_as_own() -> void:
 	phone_angle = PhonePose.angle_at(_hands.phone_lift, _view_angle(), PhonePose.angle_for(height)) if _hands.phone_lift > 0.0 else 0.0
 	var leaf: float = camera_leaf * minf(camera_lift, 1.0)
 	camera_angle = PhonePose.angle_at(leaf, _view_angle(), CamcorderPose.leaf_angle(height)) if leaf > 0.0 else 0.0
+	# Put down or eaten this very frame: it may be gone already.
+	var held: Node3D = _hands.item if is_instance_valid(_hands.item) else null
 	# At its real depth while it goes out there, and under what is looked over, which is drawn at its own.
-	var near: float = lerpf(HeldLook.near_for(_hands.item), 1.0, maxf(maxf(_driver.hand_weight(), _driver.hands_out), _hands.study_share()))
+	var near: float = lerpf(HeldLook.near_for(held), 1.0, maxf(maxf(_driver.hand_weight(), _driver.hands_out), _hands.study_share()))
 	_drawn_for += 1
 	if _drawn.is_equal_approx(Vector3(phone_angle, near, camera_angle)) and _drawn_for < LOOK_AGAIN:
 		return

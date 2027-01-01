@@ -109,15 +109,66 @@ func test_changing_the_hero_brings_the_other_bike() -> void:
 	assert_eq(_lobby.riders.states[2], LobbyRiders.State.ROLLS)
 
 
-func test_a_friends_line_mutes_them() -> void:
+func _press(action: StringName) -> void:
+	for is_down: bool in [true, false] as Array[bool]:
+		var event: InputEventAction = InputEventAction.new()
+		event.action = action
+		event.pressed = is_down
+		get_viewport().push_input(event)
+
+
+func test_a_friends_line_lets_the_host_mute_them() -> void:
 	_come(1, 0)
 	_open()
 	_come(7, 1)
-	_row("Hero1").pressed.emit()
+	await wait_process_frames(1)
+	_row("Hero1").grab_focus()
+	_press(&"ui_accept")
+	assert_true(_row("Mute").has_focus(), "the harmless one has the keys")
+	_press(&"ui_accept")
 	assert_true(_lobby.voice.muted.has(7))
 	assert_eq(_row("Hero1").side, tr("LOBBY_MUTED"))
-	_row("Hero1").pressed.emit()
+	assert_eq(_row("Mute").text, "LOBBY_UNMUTE")
+	_press(&"ui_accept")
 	assert_false(_lobby.voice.muted.has(7))
+	_press(&"ui_cancel")
+	assert_true(_row("Hero1").has_focus(), "back where they were")
+
+
+## Somebody who never gets ready would keep everybody here: the host can send them away, by the keys alone.
+func test_the_host_sends_a_friend_away_with_a_second_press() -> void:
+	_come(1, 0)
+	_open()
+	_come(7, 1)
+	await wait_process_frames(1)
+	assert_string_contains((_lobby.get(&"_message") as Label).text, tr("LOBBY_FRIEND_HINT"))
+	_row("Hero1").grab_focus()
+	_press(&"ui_accept")
+	await wait_process_frames(2)
+	_press(&"ui_down")
+	assert_true(_row("Remove").has_focus())
+	_press(&"ui_accept")
+	assert_eq(_row("Remove").text, "UI_REMOVE_SURE")
+	assert_true(Net.get(&"_removed").is_empty())
+	_press(&"ui_down")
+	assert_eq(_row("Remove").text, "UI_REMOVE_PLAYER", "gone on: thought better of it")
+	_press(&"ui_up")
+	_press(&"ui_accept")
+	_press(&"ui_accept")
+	assert_true(_row("Hero1").is_visible_in_tree(), "done: back on the first page")
+
+
+func test_the_page_of_a_friend_goes_when_they_leave() -> void:
+	_come(1, 0)
+	_open()
+	_come(7, 1)
+	await wait_process_frames(1)
+	_row("Hero1").pressed.emit()
+	assert_true(_row("Remove").is_visible_in_tree())
+	Net.registry.entries.erase(7)
+	Net.registry_changed.emit()
+	assert_false(_row("Remove").is_visible_in_tree())
+	assert_true(_row("Hero1").is_visible_in_tree())
 
 
 func test_the_first_esc_only_goes_to_the_way_out() -> void:

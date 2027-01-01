@@ -232,10 +232,14 @@ func _physics_process(delta: float) -> void:
 			cut_to_far()
 
 
-## Host: the foremost has come as far as anybody may before the night.
+## Host: the foremost has ridden as far as anybody may before the night. Somebody who has run ahead on foot takes nobody with
+## them: then, and as long as the ride has not begun, the picture goes when all of them are over the line.
 func _is_somebody_at_the_last() -> bool:
+	if is_instance_valid(story) and story.phase != RiversideStory.Phase.RIDE:
+		return false
 	return Graybox.players(get_tree()).any(func(player: Player) -> bool:
-		return is_past_the_end(player.global_position) and player.global_position.z <= LAST_Z)
+		return (is_past_the_end(player.global_position) and player.global_position.z <= LAST_Z
+			and Vehicle.of_peer(player.get_multiplayer_authority(), get_tree()) != null))
 
 
 ## Host: all the living are over the line. Whoever is away from the keyboard is not waited for, and somebody who does not

@@ -444,6 +444,7 @@ func _leave_to_main_menu() -> void:
 
 func _build_main_menu() -> void:
 	var menu: MainMenu = MainMenu.new()
+	menu.level_count = LEVELS.size()
 	$UI.add_child(menu)
 	$UI.move_child(menu, $UI.get_child_count() - 1)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -707,11 +708,16 @@ func _continue() -> void:
 ## The main menu: the saved run, but from an earlier checkpoint of it (-1: from its beginning).
 func _continue_from(index: int) -> void:
 	var loaded: Dictionary = SaveData.load_save(SaveData.PATH, LEVELS.size())
-	if not loaded["ok"]:
+	var history: CheckpointHistory = _checkpoints.history
+	if loaded["ok"]:
+		history.read_for(loaded["save"] as Dictionary, LEVELS.size())
+	elif loaded["error"] == SaveData.DAMAGED:
+		# The save is broken, but the checkpoints before it are a file of their own.
+		history.read_alone(LEVELS.size())
+	if not loaded["ok"] and (loaded["error"] != SaveData.DAMAGED or history.saves.is_empty()):
 		_continue()
 		return
-	_checkpoints.history.read_for(loaded["save"] as Dictionary, LEVELS.size())
-	SeedService.seed_value = CheckpointService.saved_seed(loaded["save"] as Dictionary)
+	SeedService.seed_value = CheckpointService.saved_seed(loaded["save"] as Dictionary if loaded["ok"] else history.saves[-1])
 	if index < 0:
 		_return_to_the_beginning()
 	else:

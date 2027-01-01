@@ -216,3 +216,44 @@ func _new_end() -> Node:
 	add_child(end)
 	_ends.append(end)
 	return end
+
+
+## Every wish is told to everybody: one that changes nothing is not, and nobody floods the lobby with them.
+func test_wishes_in_the_lobby_that_change_nothing_or_come_too_often_are_not_told() -> void:
+	var host: Node = _new_end()
+	host.call("host", PORT)
+	var client: Node = _new_end()
+	client.call("join", "127.0.0.1", PORT)
+	await wait_until(func() -> bool: return client.get("registry").entries.size() == 2, TIMEOUT_SECONDS)
+	var me: int = client.multiplayer.get_unique_id()
+	await wait_seconds(0.2)
+	watch_signals(host)
+	for again: int in 4:
+		client.call("set_ready", false)
+		client.call("choose_character", int(client.get("registry").entries[me]["character"]))
+	await wait_seconds(0.3)
+	assert_signal_emit_count(host, "registry_changed", 0, "nothing new")
+	for again: int in 20:
+		client.call("set_ready", again % 2 == 0)
+	await wait_seconds(0.3)
+	assert_signal_emit_count(host, "registry_changed", int(host.get("MOST_WISHES")), "no more than these in a second")
+	await wait_seconds(1.0)
+	client.call("set_ready", not bool(host.get("registry").entries[me]["ready"]))
+	client.call("choose_character", 3)
+	await wait_until(func() -> bool: return host.get("registry").owner_of(3) == me, TIMEOUT_SECONDS)
+	assert_eq(host.get("registry").owner_of(3), me, "heard again a second later")
+
+
+func test_whoever_is_removed_in_the_lobby_reads_why_and_the_others_can_start() -> void:
+	var host: Node = _new_end()
+	host.call("host", PORT)
+	var client: Node = _new_end()
+	client.call("join", "127.0.0.1", PORT)
+	await wait_until(func() -> bool: return client.get("registry").entries.size() == 2, TIMEOUT_SECONDS)
+	assert_false(host.get("registry").can_start(), "never ready")
+	watch_signals(client)
+	host.call("remove_player", client.multiplayer.get_unique_id())
+	await wait_for_signal(client.rejected, TIMEOUT_SECONDS)
+	assert_signal_emitted_with_parameters(client, "rejected", ["MSG_REMOVED"])
+	await wait_until(func() -> bool: return host.get("registry").entries.size() == 1, TIMEOUT_SECONDS)
+	assert_true(host.get("registry").can_start())

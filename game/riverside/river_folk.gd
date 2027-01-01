@@ -2,8 +2,8 @@ class_name RiverFolk
 extends Node3D
 ## People by the river in the evening: two fishermen down at the water, and a man who comes towards them on the walkway and
 ## looks after whoever tears past him. Nobody of them speaks and nobody has to be spoken to. Each is
-## Arman's body in other clothes under a cap and behind a beard. When the walker sets off is the host's word; the rest every
-## peer does by itself.
+## Arman's body in other clothes under a cap and behind a beard. The host says when the walker sets off, where he is and whom he
+## stands still for; every peer walks him there by itself between two of its words.
 
 const COAT: Array[Color] = [Color(0.3, 0.33, 0.28), Color(0.26, 0.28, 0.36), Color(0.4, 0.35, 0.3)]
 const CAP: Color = Color(0.13, 0.13, 0.14)
@@ -34,15 +34,25 @@ const NEAR: float = 6.5
 const FAST: float = 5.0
 const LOOKS_FOR: float = 2.2
 const TURNS: float = 5.0
+## The host says where he is this often (seconds). Somebody else's copy of him goes faster or slower by so much for each metre
+## it is off (1/s), never faster than this (m/s); this far off it is put there at once (metres).
+const TELLS_EVERY: float = 1.5
+const PULL: float = 0.8
+const HURRIES_AT: float = 2.6
+const LOST: float = 8.0
 
 var walker: Node3D
 var fishermen: Array[Node3D] = []
-## Every peer: his metre of the way; host: he is under way.
+## Every peer: his metre of the way, he is under way, he stands and looks after somebody.
 var along: float = FROM
 var is_walking: bool = false
+var is_standing: bool = false
 
 var _way: PackedVector3Array
 var _legs: AnimationPlayer
+## Everybody but the host: where the host has him by now.
+var _told: float = FROM
+var _tells_in: float = TELLS_EVERY
 var _looks_left: float = 0.0
 var _looks_at: Node3D
 var _floats: Array[Node3D] = []
@@ -78,7 +88,8 @@ func _ready() -> void:
 	_put_the_walker(0.0)
 	multiplayer.peer_connected.connect(func(peer: int) -> void:
 		if multiplayer.is_server() and is_walking:
-			_apply_walk.rpc_id(peer, along))
+			_apply_walk.rpc_id(peer, along)
+			_apply_place.rpc_id(peer, along, is_standing, _looked_at()))
 
 
 func set_shown(on: bool) -> void:
@@ -286,18 +297,56 @@ func _physics_process(delta: float) -> void:
 @rpc("authority", "call_local", "reliable")
 func _apply_walk(from: float) -> void:
 	along = clampf(from, TO, FROM) if is_finite(from) else FROM
+	_told = along
 	is_walking = true
 
 
+## Where the host has him, whether he stands there, and for which driver (0: they are off their bike by now).
+@rpc("authority", "call_remote", "reliable")
+func _apply_place(at: float, stands: bool, looks_at: int) -> void:
+	if not is_finite(at):
+		return
+	_told = clampf(at, TO, FROM)
+	if absf(along - _told) > LOST:
+		along = _told
+	is_walking = along > TO
+	is_standing = stands
+	if looks_at != 0:
+		_looks_at = Vehicle.of_peer(looks_at, get_tree())
+
+
+## Host: the driver he stands still for.
+func _looked_at() -> int:
+	return (_looks_at as Vehicle).driver() if is_standing and is_instance_valid(_looks_at) else 0
+
+
 func _walk(delta: float) -> void:
+	var pace: float = _lead_him(delta) if multiplayer.is_server() else _follow_the_host(delta)
+	along = maxf(along - pace * delta, TO)
+	is_walking = along > TO
+	_legs.speed_scale = move_toward(_legs.speed_scale, HumanRig.pace(&"walk", pace) if is_walking and pace > 0.05 else 0.0, delta * 4.0)
+	_put_the_walker(delta)
+
+
+## Host: how fast he goes now; the others are told now and then, and at once when he stops or goes on.
+func _lead_him(delta: float) -> float:
+	var stood: bool = is_standing
 	_looks_left = maxf(_looks_left - delta, 0.0)
 	if _looks_left <= 0.0:
 		_look_for_riders()
-		along = maxf(along - PACE * delta, TO)
-	is_walking = along > TO
-	var goes: bool = is_walking and _looks_left <= 0.0
-	_legs.speed_scale = move_toward(_legs.speed_scale, HumanRig.pace(&"walk", PACE) if goes else 0.0, delta * 4.0)
-	_put_the_walker(delta)
+	is_standing = _looks_left > 0.0
+	_tells_in -= delta
+	if is_standing != stood or _tells_in <= 0.0:
+		_tells_in = TELLS_EVERY
+		_apply_place.rpc(along, is_standing, _looked_at())
+	return 0.0 if is_standing else PACE
+
+
+## Everybody else: a little faster or slower than he goes there, until he is where the host has him. He never walks back.
+func _follow_the_host(delta: float) -> float:
+	var there: float = 0.0 if is_standing else PACE
+	_told = maxf(_told - there * delta, TO)
+	return clampf(there + (along - _told) * PULL, 0.0, HURRIES_AT)
 
 
 func _look_for_riders() -> void:
@@ -319,7 +368,7 @@ func _put_the_walker(delta: float) -> void:
 		ground = at.y if is_nan(found) else found
 	walker.global_position = Vector3(at.x, move_toward(walker.global_position.y, ground, maxf(delta, 0.0) * 2.0) if delta > 0.0 else at.y, at.z)
 	var facing: Vector3 = -heading
-	if _looks_left > 0.0 and is_instance_valid(_looks_at):
+	if is_standing and is_instance_valid(_looks_at):
 		facing = _looks_at.global_position - walker.global_position
 	var yaw: float = atan2(facing.x, facing.z)
 	walker.rotation.y = yaw if delta <= 0.0 else rotate_toward(walker.rotation.y, yaw, TURNS * delta)

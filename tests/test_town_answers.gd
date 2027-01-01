@@ -175,6 +175,56 @@ func test_nobody_falls_who_does_not_ride_that_bike() -> void:
 	assert_signal_not_emitted(bike.spill, "fell")
 
 
+## The host tells everybody of a skid: no oftener than a wheel can lock again, and only of one that can be.
+func test_a_skid_is_told_only_when_it_can_be_one_and_not_all_the_time() -> void:
+	var bike: Vehicle = _level.get_node(^"Bike2") as Vehicle
+	bike.return_to(_level.spawn_point + Vector3(0.0, 0.2, 0.0))
+	bike.seat(_player)
+	await wait_physics_frames(3)
+	var spill: BikeSpill = bike.spill
+	bike.recent_speed = 6.0
+	spill._skid(7)
+	assert_lt(spill._skid_ms, 0, "not the one who rides it")
+	bike.recent_speed = BikeSpill.LEAST - 0.5
+	spill._skid(1)
+	assert_lt(spill._skid_ms, 0, "as good as standing")
+	bike.recent_speed = 6.0
+	bike.is_outing = false
+	spill._skid(1)
+	assert_lt(spill._skid_ms, 0, "the easy evening is over")
+	bike.is_outing = true
+	spill._skid(1)
+	var first: int = spill._skid_ms
+	assert_gt(first, 0)
+	await wait_seconds(0.1)
+	bike.recent_speed = 6.0
+	spill._skid(1)
+	assert_eq(spill._skid_ms, first, "not again at once")
+	await wait_seconds(BikeSpill.SKIDS_AGAIN_AFTER)
+	bike.recent_speed = 6.0
+	spill._skid(1)
+	assert_gt(spill._skid_ms, first)
+	bike.release_rider(1)
+
+
+func test_he_has_a_word_for_a_fall_only_on_a_ride_and_not_by_the_bench() -> void:
+	_story._is_grass_said = false
+	_story.talk.stop()
+	_story.phase = RiversideStory.Phase.RIDE
+	_story.hush.step = BenchHush.Step.QUIET
+	_story.on_spilled(1)
+	assert_false(_story._is_grass_said, "he has asked them to be quiet")
+	_story.hush.step = BenchHush.Step.OVER
+	for phase: RiversideStory.Phase in [RiversideStory.Phase.GATHER, RiversideStory.Phase.SHOPPING, RiversideStory.Phase.INSIDE, RiversideStory.Phase.TO_SKIP] as Array[RiversideStory.Phase]:
+		_story.phase = phase
+		_story.on_spilled(1)
+		assert_false(_story._is_grass_said, str(RiversideStory.Phase.find_key(phase)))
+	_story.phase = RiversideStory.Phase.TO_BRIDGE
+	_story.on_spilled(1)
+	assert_true(_story._is_grass_said)
+	_story.talk.stop()
+
+
 # ---- the town -------------------------------------------------------------------------------------------------------
 
 func test_somebody_is_at_home_behind_some_windows() -> void:

@@ -524,3 +524,19 @@ func test_a_flashlight_goes_dark_for_the_tape() -> void:
 	_circle.finish()
 	await wait_process_frames(2)
 	assert_true(team[0].flashlight.is_on)
+
+
+## A friend who steps in and out before they have all stood there for a second puts off his lights of Tuesday, but not for ever.
+func test_who_steps_in_and_out_before_the_lights_keeps_nobody_for_ever() -> void:
+	var team: Array[Player] = await _begin(2, true)
+	for turn: int in int(TapeCircle.STARTS_AT_LAST):
+		_look(team[1])
+		_tick(team, 0.5)
+		_circle._asked_at.clear()
+		_circle.host_leave(2)
+		_tick(team, 0.5)
+		assert_eq(_circle.browser.by_itself, CameraBrowser.ByItself.NO)
+	assert_eq(_asked, 0)
+	_look(team[1])
+	_tick(team, 0.5)
+	assert_gt(_asked, 0, "they have waited long enough: his last recording, without the lights")

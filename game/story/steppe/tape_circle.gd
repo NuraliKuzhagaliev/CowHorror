@@ -211,12 +211,14 @@ func tick(delta: float, team: Array[Player], may_start: bool) -> void:
 	if before != [holder, seats, here, needed]:
 		_idle = 0.0
 		_send()
+	if team.size() > 1:
+		# From before his lights of Tuesday on: whoever steps in and out keeps the others no longer for it.
+		_since_all += delta if is_complete() or _since_all > 0.0 else 0.0
 	if not _show_the_lights(delta):
 		return
 	var starts_by_itself: bool = false
 	if team.size() > 1:
 		_idle += delta if is_complete() else 0.0
-		_since_all += delta if is_complete() or _since_all > 0.0 else 0.0
 		starts_by_itself = _idle >= STARTS_AFTER or _since_all >= STARTS_AT_LAST
 	if is_complete() and may_start and (_is_asked or starts_by_itself):
 		_ask_for_the_tape()
@@ -234,6 +236,10 @@ func _show_the_lights(delta: float) -> bool:
 			browser.go_to_the_last()
 			_send(CameraBrowser.Press.BACK, CameraBrowser.Did.WENT_BACK)
 		return false
+	if _since_all >= STARTS_AT_LAST:
+		# They have waited long enough: not that as well.
+		_lights_are_shown = true
+		return true
 	_all_there = _all_there + delta if is_complete() else 0.0
 	if _all_there < LIGHTS_AFTER:
 		return false

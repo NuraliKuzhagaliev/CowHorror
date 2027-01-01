@@ -30,6 +30,8 @@ const INTO_A_WALL: float = 7.0
 ## The host: the slowest it believes, and not twice within so long (m/s, seconds).
 const LEAST: float = 3.0
 const AGAIN_AFTER: float = 1.5
+## Nor is the same bike heard to skid again so soon after the last time.
+const SKIDS_AGAIN_AFTER: float = 0.45
 ## The body goes on with this share of the speed, no faster than this, a little up, and lies so long.
 const ON: float = 0.5
 const ON_MOST: float = 4.0
@@ -54,6 +56,7 @@ var _way: float = 0.0
 var _ground: StringName = &""
 var _is_told: bool = false
 var _last_ms: int = -100000
+var _skid_ms: int = -100000
 var _stood: Transform3D
 var _lies: bool = false
 var _going_down: Tween
@@ -124,7 +127,7 @@ func go_down() -> void:
 
 func _tell_skid() -> void:
 	if multiplayer.is_server():
-		_apply_skid.rpc()
+		_skid(_bike.driver())
 	else:
 		_request_skid.rpc_id(1)
 
@@ -133,14 +136,22 @@ func _tell_skid() -> void:
 
 @rpc("any_peer", "call_remote", "unreliable")
 func _request_skid() -> void:
-	if multiplayer.is_server() and multiplayer.get_remote_sender_id() == _bike.driver() and _rests(AGAIN_AFTER * 0.3):
-		_apply_skid.rpc()
+	if multiplayer.is_server():
+		_skid(multiplayer.get_remote_sender_id())
 
 
 @rpc("any_peer", "call_remote", "reliable")
 func _request_fall() -> void:
 	if multiplayer.is_server():
 		_fall(multiplayer.get_remote_sender_id())
+
+
+func _skid(peer: int) -> void:
+	if peer == 0 or peer != _bike.driver() or not _bike.is_easy() or _bike.recent_speed < LEAST or not _rests(SKIDS_AGAIN_AFTER) \
+			or GameClock.msec() - _skid_ms < int(SKIDS_AGAIN_AFTER * 1000.0):
+		return
+	_skid_ms = GameClock.msec()
+	_apply_skid.rpc()
 
 
 ## Off the saddle and into the grass, the way the bike went.

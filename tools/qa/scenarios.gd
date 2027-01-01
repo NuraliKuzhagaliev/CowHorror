@@ -1109,6 +1109,31 @@ func continue_from() -> void:
 			bot.shot("continued")
 
 
+## The save is cut short, the checkpoint before it (save=<file>, chapter 1) is whole: the menu says so, and they go on from there.
+func broken_save() -> void:
+	var history: CheckpointHistory = CheckpointHistory.new()
+	history.clear(1)
+	history.add(JSON.parse_string(FileAccess.get_file_as_string(bot.save_from)) as Dictionary)
+	history.write()
+	FileAccess.open(SaveData.resolve(SaveData.PATH), FileAccess.WRITE).store_string("{\"save_version\": 2, \"chap")
+	for menu: Node in _menus():
+		menu.free()
+	bot.main.call(&"_build_main_menu")
+	await bot.wait(0.6)
+	bot.shot("damaged")
+	_check("the menu says so", _reads(tr("MSG_SAVE_DAMAGED")))
+	_check("nothing to continue", not await bot.click("MENU_CONTINUE"))
+	await bot.click("UI_CHECKPOINTS")
+	await bot.wait(0.4)
+	bot.shot("checkpoints")
+	bot.raw_key(KEY_ENTER, true)
+	bot.raw_key(KEY_ENTER, false)
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "the river")
+	await bot.wait(3.0)
+	_check("the evening goes on", (bot.story() as RiversideStory).is_met(), bot._phase_seen)
+	bot.shot("goes_on")
+
+
 # ---- two processes (host and client) ---------------------------------------------------------------------
 
 const BOARD: String = "/../net_board.json"
@@ -1227,6 +1252,109 @@ func net_tape() -> void:
 		bot.main.call(&"_go_to_level", 13)
 	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe on both")
 	await _steppe().net(bot.story())
+
+
+## Two copies: the guest runs to the end of the river path on foot while the host still stands with Arman. Nobody is taken into
+## the night by it; the host rides after, and then it comes for both. arg role=host|join.
+func net_ahead() -> void:
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside on both")
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	await _first_scene()
+	var l: Node = bot.level()
+	var is_night: Callable = func() -> bool: return bool(l.get(&"is_night"))
+	var last: float = float(l.get(&"LAST_Z"))
+	var way: Array = Array(RiversideKit.ROUTE).filter(func(p: Vector3) -> bool: return p.z > last) + [Vector3(-9.0, 0.0, last - 4.0)]
+	if bot.role == "join":
+		await bot.go(way, 2.5, true, is_night, 20.0)
+		bot.log_("AHEAD the runner is at %s, over the line: %s" % [bot.player().global_position.snapped(Vector3.ONE * 0.1), l.call(&"is_past_the_end", bot.player().global_position)])
+		await bot.wait(8.0)
+		_check("the runner waits there, it is still evening", not is_night.call(), _phase_now())
+		bot.shot("runner_waits")
+		await bot.wait_for(is_night, 200.0, "night for the runner")
+	else:
+		var runner: Callable = func() -> Player:
+			for node: Node in bot.get_tree().get_nodes_in_group(&"players"):
+				if not node.is_multiplayer_authority():
+					return node as Player
+			return null
+		# Awake all the while: whoever moves is not brought.
+		var is_there: Callable = func() -> bool: return runner.call() != null and (runner.call() as Player).global_position.z <= last
+		while not is_there.call() and not is_night.call():
+			await bot.tap(&"move_left")
+			await bot.tap(&"move_right")
+			await bot.wait(3.0)
+		_check("the ride has not begun", bot._phase_seen == "R:GATHER", bot._phase_seen)
+		await bot.wait(5.0)
+		_check("no night while the host is by the bikes", not is_night.call())
+		await bot.mount()
+		await _until("R:RIDE", 30.0)
+		_check("no night as the ride begins", not is_night.call())
+		await bot.go(way, 3.0, false, is_night, 30.0)
+		await bot.wait_for(is_night, 60.0, "night for the rider")
+	await bot.wait(6.0)
+	_check("both are in the night", is_night.call() and bot.player().global_position.distance_to(l.call(&"far_spot", 0)) < 60.0, str(bot.player().global_position))
+	bot.shot("night")
+
+
+## Two copies: the guest never gets ready, and the host sends them away with the keys alone. They read why, cannot come back, and
+## the host can start. arg role=host|join.
+func net_remove() -> void:
+	if bot.role == "join":
+		if not await bot.wait_for(func() -> bool: return Net.registry.entries.has(bot.multiplayer.get_unique_id()), 60.0, "listed"):
+			await _alone()
+		await bot.wait_for(func() -> bool: return not _menus().is_empty(), 120.0, "back in the menu")
+		await bot.wait(1.0)
+		_check("the guest reads why", _reads(tr("MSG_REMOVED")))
+		bot.shot("removed")
+		bot._connect()
+		await bot.wait(1.0)
+		await bot.wait_for(func() -> bool: return not _menus().is_empty(), 20.0, "refused")
+		await bot.wait(0.5)
+		_check("and cannot come back", _reads(tr("MSG_REMOVED")))
+		return
+	if not await bot.wait_for(func() -> bool: return Net.registry.entries.size() == 2, 500.0, "a guest"):
+		await _alone()
+	await bot.wait(5.0)
+	_check("nobody can start", not Net.registry.can_start())
+	bot.shot("waits")
+	(bot.main.find_child("Hero%d" % int(Net.registry.entries.values()[1]["character"]), true, false) as Control).grab_focus()
+	await bot.tap_key(KEY_ENTER)
+	await bot.wait(0.4)
+	bot.shot("friend_en")
+	await bot.tap_key(KEY_DOWN)
+	await bot.tap_key(KEY_ENTER)
+	await bot.wait(0.4)
+	bot.shot("sure_en")
+	var was: String = TranslationServer.get_locale()
+	TranslationServer.set_locale("ru")
+	await bot.wait(0.4)
+	bot.shot("sure_ru")
+	await bot.tap_key(KEY_ESCAPE)
+	await bot.wait(0.4)
+	bot.shot("waits_ru")
+	TranslationServer.set_locale(was)
+	_check("Esc removes nobody", Net.registry.entries.size() == 2)
+	await bot.tap_key(KEY_ENTER)
+	await bot.wait(0.2)
+	await bot.tap_key(KEY_DOWN)
+	await bot.tap_key(KEY_ENTER)
+	await bot.wait(0.2)
+	await bot.tap_key(KEY_ENTER)
+	await bot.wait_for(func() -> bool: return Net.registry.entries.size() == 1, 5.0, "they are gone")
+	await bot.wait(0.5)
+	bot.shot("alone_again")
+	_check("the host can start", Net.registry.can_start())
+	await bot.wait(8.0)
+	_check("nobody has come back", Net.registry.entries.size() == 1)
+
+
+func _menus() -> Array[Node]:
+	return bot.main.find_children("*", "MainMenu", true, false).filter(func(menu: Node) -> bool: return (menu as Control).visible)
+
+
+func _reads(words: String) -> bool:
+	return bot.main.find_children("*", "Label", true, false).any(func(node: Node) -> bool: return (node as Label).is_visible_in_tree() and tr((node as Label).text) == words)
 
 
 ## Two copies the whole way from the opening to the locusts, each at a player's own keys: the host shops and pays, the guest is
