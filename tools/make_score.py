@@ -448,10 +448,27 @@ def _circle(data: Sound) -> tuple[int, int]:
 
 # --- Out --------------------------------------------------------------------------------------------------------------
 
+def seamless(made: Sound, name: str) -> Sound:
+    """Vorbis does not know that the end runs into the beginning: the two do not meet and it clicks. The menu's circle is cut in its
+    quietest tenth of a second (the game begins it where it was composed to begin), and both ends come down to nothing for milliseconds."""
+    edge = int(0.004 * RATE)
+    if name == "menu":
+        edge = int(0.02 * RATE)
+        window = RATE // 10
+        power = np.convolve(np.concatenate([made, made[:, :window]], axis=1).mean(axis=0) ** 2, np.ones(window), "valid")[:made.shape[1]]
+        cut = int(power.argmin()) + window // 2
+        made = np.roll(made, -cut, axis=1)
+        print(f"    menu: begins at {(made.shape[1] - cut) / RATE:.2f} s (MusicDirector.MENU_FROM)")
+    made = made.copy()
+    way = np.sin(np.linspace(0, np.pi / 2, edge)) ** 2
+    made[:, :edge] *= way
+    made[:, -edge:] *= way[::-1]
+    return made
+
+
 def save(name: str, made: Sound, level: float, repeats: bool) -> None:
     """Levelled by its loudest 400 ms, held under the ceiling, as Ogg."""
-    if not repeats:
-        made = faded(made, 0.01, 4.0)
+    made = seamless(made, name) if repeats else faded(made, 0.01, 4.0)
     made = made * 10 ** ((level + 6.0 - momentary_max(made.mean(axis=0))) / 20)
     peak = np.abs(made).max()
     ceiling = 10 ** (CEILING_DB / 20)

@@ -30,6 +30,10 @@ const BED_FADE_DB: float = 15.0
 ## The night holds its breath: with the cow this near to the local player the beds sink by so much.
 const HUSH_FROM: float = 30.0
 const HUSH_DB: float = -7.0
+## Under a roof the night is outside: the beds sink by so much, and one hears the house. Looked for so often (seconds), so far up (metres).
+const ROOF_DB: float = -14.0
+const ROOF_EVERY: float = 0.4
+const ROOF_WITHIN: float = 7.0
 ## A moment in this group stops the whole night: the beds are gone within a second, for as long as it is there (Arman is
 ## seen on the farm; the farmer lifts his lantern at the truck).
 const STILL: StringName = &"night_stands_still"
@@ -55,6 +59,8 @@ const DIES_DB: float = 38.0
 var hush: float = -1.0
 
 var _level: Node
+var _is_under_a_roof: bool = false
+var _roof_in: float = 0.0
 var _players: Dictionary[String, AudioStreamPlayer] = {}
 
 
@@ -114,6 +120,13 @@ func _process(delta: float) -> void:
 	elif rider != null and _cow_is_near(rider.global_position):
 		for bed: String in [DUSK, NIGHT, WIND]:
 			wanted[bed] = maxf(wanted[bed] + HUSH_DB, SILENT_DB)
+	_roof_in -= delta
+	if _roof_in <= 0.0:
+		_roof_in = ROOF_EVERY
+		_is_under_a_roof = rider != null and is_under_a_roof(rider)
+	if _is_under_a_roof:
+		for bed: String in [DUSK, NIGHT, WIND]:
+			wanted[bed] = maxf(wanted[bed] + ROOF_DB, SILENT_DB)
 	# The dead air of the road, before the scream.
 	var dead: float = clampf(float(_level.call(&"hush_share")), 0.0, 1.0) if _level.has_method(&"hush_share") else 0.0
 	wanted[DEAD] = lerpf(SILENT_DB, DEAD_DB, sqrt(dead))
@@ -138,6 +151,13 @@ func _process(delta: float) -> void:
 			player.play()
 		elif not audible and player.playing:
 			player.stop()
+
+
+## Something solid over the head of this player.
+static func is_under_a_roof(player: Player) -> bool:
+	var head: Vector3 = player.global_position + Vector3.UP * 1.8
+	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(head, head + Vector3.UP * ROOF_WITHIN, 1, [player.get_rid()])
+	return not player.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
 func _in_corn() -> bool:

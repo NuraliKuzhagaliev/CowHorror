@@ -13,6 +13,9 @@ enum Place { FIELD, YARD, HOUSE, CELLAR }
 const GAP: Vector2 = Vector2(55.0, 200.0)
 const FIRST_GAP: Vector2 = Vector2(40.0, 120.0)
 const LASTS: Vector2 = Vector2(10.0, 40.0)
+## On the farm every fourth is longer than a minute: nothing at all, and nobody knows why.
+const LONG_SHARE: float = 0.25
+const LONG: Vector2 = Vector2(60.0, 85.0)
 ## Something else had the word: nothing for so long afterwards.
 const AFTER_ANYTHING: float = 20.0
 ## So many lulls have a sound in them, and never two running; when it comes, as a share of the lull. After it there is at least REST left.
@@ -25,7 +28,7 @@ const RETURNS: float = 0.14
 const BREAKS_OFF: float = 0.6
 const LOOK_EVERY: float = 0.5
 ## Nobody is given more than this by the network.
-const LONGEST: float = 60.0
+const LONGEST: float = 90.0
 
 const FOLDER: String = "res://assets/audio/sfx/quiet/%s.ogg"
 ## Sound -> how many takes there are of it, its level (dB), the distance it comes from (metres, from and to) and its height over the feet.
@@ -55,9 +58,8 @@ const RIVERSIDE: String = "RiversideStory"
 const FARM: String = "FarmsteadStory"
 ## Phases in which scares wait and a silence is welcome all the same.
 const QUIET_TOO: Dictionary[String, Array] = {FARM: ["BASEMENT"]}
-## Lower than this on the farm is under the ground; a roof is looked for so far up (metres).
+## Lower than this on the farm is under the ground (metres).
 const CELLAR_BELOW: float = -1.2
-const ROOF_WITHIN: float = 7.0
 
 ## What has been heard of it here: an empty name for a lull in which nothing came (tests and the debug view).
 var played: Array[StringName] = []
@@ -134,10 +136,11 @@ func _decide(delta: float, level: Node) -> void:
 func begin(seconds: float = 0.0, sound: Variant = null) -> void:
 	if not multiplayer.is_server():
 		return
-	var lasts: float = seconds if seconds > 0.0 else _rng.randf_range(LASTS.x, LASTS.y)
-	_next_in = lasts + _rng.randf_range(GAP.x, GAP.y)
 	var player: Player = _somebody()
 	var level: Node = _level()
+	var how_long: Vector2 = LONG if level != null and _is(level, FARM) and _rng.randf() < LONG_SHARE else LASTS
+	var lasts: float = seconds if seconds > 0.0 else _rng.randf_range(how_long.x, how_long.y)
+	_next_in = lasts + _rng.randf_range(GAP.x, GAP.y)
 	_sound = &""
 	if sound is StringName:
 		_sound = sound
@@ -192,9 +195,7 @@ func place_of(level: Node, player: Player) -> Place:
 		return Place.FIELD
 	if player.global_position.y < CELLAR_BELOW:
 		return Place.CELLAR
-	var head: Vector3 = player.global_position + Vector3.UP * 1.8
-	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(head, head + Vector3.UP * ROOF_WITHIN, 1, [player.get_rid()])
-	return Place.YARD if player.get_world_3d().direct_space_state.intersect_ray(ray).is_empty() else Place.HOUSE
+	return Place.HOUSE if RiversideAmbience.is_under_a_roof(player) else Place.YARD
 
 
 ## Where it comes from: behind somebody, or beside them, never from where they look.

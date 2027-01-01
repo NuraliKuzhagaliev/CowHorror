@@ -4,7 +4,7 @@ extends Light3D
 ## its mesh, emissive) goes dark with the light, and its buzz (a generated loop, AiSfx) drops out with it.
 
 ## The buzz: level while lit (dB), how near it is full and how far it carries (m).
-const BUZZ_DB: float = -4.0
+const BUZZ_DB: float = -9.0
 const BUZZ_UNIT: float = 2.0
 const BUZZ_REACH: float = 16.0
 const SILENT_DB: float = -60.0

@@ -51,7 +51,7 @@ const LIT_FROM: float = 0.06
 const HUM: String = "res://assets/audio/sfx/scares/fridge_hum_2_loop.ogg"
 const STOPS: String = "res://assets/audio/sfx/scares/fridge_stop_2.ogg"
 const HUM_DB: float = 3.0
-const HUM_SHUT_DB: float = -4.0
+const HUM_SHUT_DB: float = -9.0
 const HUM_NEAR: float = 2.2
 const HUM_REACH: float = 14.0
 

@@ -1,7 +1,8 @@
 extends Node
 ## Five minutes of one place of the game, standing or walking, for tools/audio/sound_curve.py (which runs this scene with the
 ## movie writer, so that minutes of sound take one): besides the sound itself it writes down who sounded, how loud at the ear and how often.
-## Not shipped. Arguments after "--": out=FILE.csv part=NAME move=stand|walk seconds=300
+## Not shipped. Arguments after "--": out=FILE.csv part=NAME move=stand|walk|pieces seconds=300
+## `move=pieces` (without the movie writer): every piece of music and every lull begins once, and the longest picture round it is printed.
 
 const MAIN: PackedScene = preload("res://core/main.tscn")
 const LOOK_EVERY: float = 0.25
@@ -52,8 +53,38 @@ func _ready() -> void:
 	_home = _player().global_position
 	print("sound_curve: %s %s begins at %s" % [part, move, _home])
 	# The film begins with the boot: the script cuts here.
+	if move == "pieces":
+		await _time_the_pieces()
+		get_tree().quit()
+		return
 	_events.append("frame,%d" % Engine.get_process_frames())
 	_is_on = true
+
+
+func _time_the_pieces() -> void:
+	var music: MusicDirector = MusicDirector.current
+	var quiet: QuietDirector = _main.get_node(^"QuietDirector") as QuietDirector
+	await _wait(6.0)
+	for piece: StringName in MusicDirector.PIECES:
+		var before: float = await _longest_picture(1.5)
+		music._start(piece)
+		print("piece %s: %.1f ms before, %.1f ms as it begins" % [piece, before, await _longest_picture(1.5)])
+		music._players[piece].stop()
+	for sound: StringName in QuietDirector.SOUNDS:
+		quiet._apply_sound(sound, 1, _home, 1.0)
+		print("sound %s: %.1f ms" % [sound, await _longest_picture(0.7)])
+
+
+func _longest_picture(during: float) -> float:
+	var longest: int = 0
+	var last: int = Time.get_ticks_usec()
+	var until: int = last + int(during * 1000000.0)
+	while last < until:
+		await get_tree().process_frame
+		var now: int = Time.get_ticks_usec()
+		longest = maxi(longest, now - last)
+		last = now
+	return longest / 1000.0
 
 
 func _go_there() -> void:

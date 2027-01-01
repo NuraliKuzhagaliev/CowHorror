@@ -204,6 +204,20 @@ func test_without_a_level_nothing_is_lowered() -> void:
 	_level.name = "Level"
 
 
+func test_under_a_roof_it_is_a_house() -> void:
+	assert_false(RiversideAmbience.is_under_a_roof(_player))
+	var roof: StaticBody3D = StaticBody3D.new()
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(10.0, 0.2, 10.0)
+	shape.shape = box
+	roof.add_child(shape)
+	roof.position.y = 3.5
+	_level.add_child(roof)
+	await wait_physics_frames(3)
+	assert_true(RiversideAmbience.is_under_a_roof(_player))
+
+
 # ---- two machines ---------------------------------------------------------------------------------------
 
 func test_the_guest_has_the_same_lull_and_hears_the_same_sound() -> void:

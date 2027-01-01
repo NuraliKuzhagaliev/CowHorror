@@ -20,6 +20,8 @@ const PIECES: Dictionary[StringName, Vector3] = {
 	&"card": Vector3(-3.0, 0.0, 1.5),
 }
 const ROUND: Array[StringName] = [&"menu"]
+## The circle is cut in its quietest moment; here is where it was composed to begin (tools/make_score.py says it).
+const MENU_FROM: float = 87.53
 ## The layers of the hunt, always in step.
 const HUNT: Array[StringName] = [&"hunt_far", &"hunt_near", &"hunt_close"]
 const HUNT_DB: float = -3.0
@@ -337,7 +339,7 @@ func _start(piece: StringName) -> void:
 	_shares[piece] = 1.0 if PIECES[piece].y <= 0.0 else 0.0
 	played.append(piece)
 	player.volume_db = _level_of(piece)
-	player.play()
+	player.play(MENU_FROM if piece == &"menu" else 0.0)
 
 
 func _play_the_pieces(delta: float, stage: MenuStage) -> void:
