@@ -53,7 +53,9 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	_push()
+	# Behind the main menu and in the lobby (FramePace) no grass is seen, and each push would have the picture drawn again.
+	if not OS.low_processor_usage_mode:
+		_push()
 
 
 func _push() -> void:

@@ -103,8 +103,19 @@ func _add_field(page: VBoxContainer, key: String, done: Callable) -> LineEdit:
 	var field: LineEdit = LineEdit.new()
 	field.custom_minimum_size = Vector2(0.0, CameraRow.HEIGHT)
 	field.text_submitted.connect(func(_text: String) -> void: done.call())
+	field.gui_input.connect(_leave_field.bind(field))
 	page.add_child(field)
 	return field
+
+
+## A field that is being written in keeps the arrows for itself: up and down lead out of it all the same.
+func _leave_field(event: InputEvent, field: LineEdit) -> void:
+	for way: Array in [[&"ui_down", SIDE_BOTTOM], [&"ui_up", SIDE_TOP]]:
+		if event.is_action_pressed(way[0] as StringName):
+			var next: Control = field.find_valid_focus_neighbor(way[1] as Side)
+			if next != null:
+				next.grab_focus()
+			field.accept_event()
 
 
 func _back_to_the_main_page() -> void:

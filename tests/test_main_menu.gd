@@ -110,3 +110,14 @@ func test_the_glass_stays_on_the_screen_in_windows_of_every_shape() -> void:
 		assert_true(Rect2(Vector2.ZERO, area).encloses(stage.on_screen(MenuStage.GLASS)), str(area))
 		if area.y <= 800.0 and area.x <= 1720.0:
 			assert_true(stage.on_screen(Rect2(Vector2.ZERO, MenuStage.PICTURE)).grow(1.0).encloses(Rect2(Vector2.ZERO, area)), "no bare edge at %s" % area)
+
+
+func test_the_arrows_lead_out_of_a_field() -> void:
+	var menu: MainMenu = _menu()
+	await wait_process_frames(1)
+	menu.call(&"_show_join")
+	await wait_process_frames(2)
+	_press(&"ui_down")
+	assert_eq((_focus() as Button).text, "MENU_JOIN_GO")
+	_press(&"ui_up")
+	assert_true(_focus() is LineEdit)

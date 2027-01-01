@@ -153,3 +153,22 @@ func test_start_closes_the_voice_and_the_view_goes_with_the_lobby() -> void:
 	await wait_process_frames(2)
 	assert_null(_lobby.get_node_or_null(^"View"), "its pictures are given back")
 	assert_null(get_tree().get_first_node_in_group(MenuStage.GROUP))
+
+
+## Behind the lobby (and the main menu) nothing of the game may move: each move has the still picture drawn again.
+func test_the_world_rests_while_it_is_covered() -> void:
+	var main: Node = add_child_autofree((load("res://core/main.tscn") as PackedScene).instantiate())
+	await wait_process_frames(2)
+	var players: Node = main.get_node(^"%Players")
+	main.call(&"_build_main_menu")
+	var menu: Control = main.get_node(^"UI").get_child(-1) as Control
+	assert_true(menu is MainMenu and menu.visible)
+	main.call(&"_enter_lobby", "NET_CONNECTING")
+	assert_false((main.get_node(^"Screen") as Control).visible)
+	assert_false((main.get_node(^"%Hud") as Control).visible)
+	assert_false(menu.visible, "an accepted invitation takes the menu away")
+	assert_eq(players.process_mode, Node.PROCESS_MODE_DISABLED)
+	(main.get_node(^"%Lobby") as Control).visible = false
+	assert_true((main.get_node(^"Screen") as Control).visible)
+	assert_true((main.get_node(^"%Hud") as Control).visible)
+	assert_eq(players.process_mode, Node.PROCESS_MODE_INHERIT)

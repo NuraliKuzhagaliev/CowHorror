@@ -370,6 +370,10 @@ func _return_to_solo(status: String) -> void:
 ## `waiting`: what the player reads until the host has let them in.
 func _enter_lobby(waiting: String = "NET_CONNECTING") -> void:
 	_remove_players()
+	# An invitation is accepted outside the game: then the menu is still up, over the lobby.
+	for child: Node in $UI.get_children():
+		if child is MainMenu and (child as MainMenu).visible:
+			(child as MainMenu).dismiss()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_lobby.open(waiting)
 
@@ -469,6 +473,9 @@ func _show_world() -> void:
 		return
 	($Screen as Control).visible = not _lobby.visible and not $UI.get_children().any(
 			func(child: Node) -> bool: return child is MainMenu and (child as MainMenu).visible and not child.is_queued_for_deletion())
+	_hud.visible = ($Screen as Control).visible
+	# Nor does anybody breathe in it: every move there would have the still picture drawn again.
+	_players.process_mode = Node.PROCESS_MODE_INHERIT if ($Screen as Control).visible and not _loading.visible else Node.PROCESS_MODE_DISABLED
 
 
 ## Host or solo: a new run from chapter 1 (the main menu's Play and the lobby's Start).
