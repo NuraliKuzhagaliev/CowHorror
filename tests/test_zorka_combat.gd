@@ -338,6 +338,25 @@ func test_a_hunt_within_ten_metres_starts_the_decay_and_she_keeps_coming() -> vo
 	assert_almost_eq(sprint.max(), zorka.difficulty.combat_chase_speed, 0.15)
 
 
+## She stood at the end of the clock and began to change anew at every step of a hunt: bones and groans without an end.
+func test_once_changed_she_does_not_change_again_at_every_step() -> void:
+	var pair: Array = await _arena()
+	var zorka: Zorka = pair[0]
+	var player: Player = pair[1]
+	zorka.caught_player.connect(func(_p: Player, _d: Vector3) -> void: pass)
+	zorka.rotation.y = PI
+	zorka.set_combat(true, false)
+	watch_signals(zorka.form)
+	var hunted: int = 0
+	for tick: int in 120:
+		player.global_position = zorka.global_position + (-zorka.global_basis.z) * 4.0 + Vector3.UP * 0.05
+		await wait_physics_frames(1)
+		hunted += int(zorka.is_hunting())
+	assert_gt(hunted, 30, "she was after them")
+	assert_true(zorka.is_in_tentacle_form())
+	assert_signal_not_emitted(zorka.form, "combat_finished", "she is what she is")
+
+
 func test_the_face_falls_off_and_stays_on_the_ground() -> void:
 	var pair: Array = await _arena()
 	var zorka: Zorka = pair[0]

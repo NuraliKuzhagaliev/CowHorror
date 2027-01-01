@@ -1543,7 +1543,8 @@ func _update_combat(delta: float) -> void:
 	_alone_for = _alone_for + delta if nearest > ZorkaCombat.REGEN_RADIUS else 0.0
 	# A charge runs to its end first (the decay would turn it into a sprint).
 	var charging: bool = state in [State.WINDUP, State.CHARGE]
-	if form.decay_direction() <= 0 and ZorkaCombat.should_transform(hunting, _prey_gap()) and _script_phase == ScriptPhase.NONE and not charging:
+	# In the tentacle form already: the clock stands at its end, and without this she would change again at every step.
+	if form.decay_direction() <= 0 and not form.is_in_tentacle_form() and ZorkaCombat.should_transform(hunting, _prey_gap()) and _script_phase == ScriptPhase.NONE and not charging:
 		set_combat(true, true)
 	elif combat and form.decay_direction() >= 0 and ZorkaCombat.should_regenerate(hunting, _alone_for):
 		set_combat(false, true)
