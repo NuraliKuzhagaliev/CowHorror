@@ -31,6 +31,11 @@ var port: int = 0
 var main: Node
 var _t0: int = 0
 var _last_usec: int = 0
+## Since when the loading picture is up (0: it is not).
+var _loading_since: int = 0
+## How long the last picture took to be drawn (the renderer with its shaders, pipelines and uploads, not the game's own work).
+var _drawing_ms: float = 0.0
+var _draw_began: int = 0
 var _mon: Dictionary = {}
 var _phase_seen: String = ""
 var _down: Dictionary[StringName, bool] = {}
@@ -80,6 +85,8 @@ func _ready() -> void:
 	_csv = FileAccess.open(out + "/timeline%s.csv" % role, FileAccess.WRITE)
 	_csv.store_line("t,tag,fps,process_ms,physics_ms,draws,prims,objects_drawn,nodes,objects,orphans,resources,vram_mb,tex_mb,static_mb,pipes,x,y,z")
 	_t0 = Time.get_ticks_msec()
+	RenderingServer.frame_pre_draw.connect(func() -> void: _draw_began = Time.get_ticks_usec())
+	RenderingServer.frame_post_draw.connect(func() -> void: _drawing_ms = (Time.get_ticks_usec() - _draw_began) / 1000.0)
 	get_window().set_flag(Window.FLAG_NO_FOCUS, true)
 	get_window().position = Vector2i(40 if role != "join" else 700, 60)
 	_play_like_the_owner()
@@ -185,6 +192,9 @@ func _monitors() -> Dictionary:
 			+ Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION)
 			+ Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_CANVAS),
 		"canvas": Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_CANVAS),
+		"mesh": Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH),
+		"surface": Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE),
+		"draw": Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW),
 		"special": Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION),
 	}
 
@@ -200,11 +210,13 @@ func _process(delta: float) -> void:
 	_last_usec = now
 	var m: Dictionary = _monitors()
 	if not _mon.is_empty() and ms > SPIKE_MS and _skip_frames <= 0:
-		_spikes.append("t=%.2f [%s] %.1f ms  process=%.1f physics=%.1f nodes%+d resources%+d pipelines%+d (canvas %d, specialised %d)" % [
-			(Time.get_ticks_msec() - _t0) / 1000.0, _tag, ms, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+		_spikes.append("t=%.2f [%s] %.1f ms  drawing=%.1f process=%.1f physics=%.1f nodes%+d resources%+d pipelines%+d (canvas %d, mesh %d, surface %d, draw %d, specialised %d)" % [
+			(Time.get_ticks_msec() - _t0) / 1000.0, _tag, ms, _drawing_ms, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, int(m["nodes"] - _mon["nodes"]),
-			int(m["res"] - _mon["res"]), int(m["pipe"] - _mon["pipe"]), int(m["canvas"] - _mon["canvas"]), int(m["special"] - _mon["special"])])
+			int(m["res"] - _mon["res"]), int(m["pipe"] - _mon["pipe"]), int(m["canvas"] - _mon["canvas"]), int(m["mesh"] - _mon["mesh"]),
+			int(m["surface"] - _mon["surface"]), int(m["draw"] - _mon["draw"]), int(m["special"] - _mon["special"])])
 	_mon = m
+	_time_the_loading(now)
 	_watch_phase()
 	_keep_saves()
 	_second += delta / maxf(Engine.time_scale, 0.01)
@@ -233,6 +245,17 @@ func _keep_saves() -> void:
 		if id != "":
 			DirAccess.copy_absolute(ProjectSettings.globalize_path(SaveData.resolve(SaveData.PATH)), out + "/save_%s.json" % id)
 			log_("checkpoint %s" % id)
+
+
+## How long the loading picture is up, each time.
+func _time_the_loading(now: int) -> void:
+	var picture: CanvasItem = main.get_node_or_null(^"UI/Loading") as CanvasItem if main != null else null
+	var is_up: bool = picture != null and picture.is_visible_in_tree()
+	if is_up and _loading_since == 0:
+		_loading_since = now
+	elif not is_up and _loading_since != 0:
+		log_("LOADING picture was up for %.0f ms" % ((now - _loading_since) / 1000.0))
+		_loading_since = 0
 
 
 func _watch_phase() -> void:
