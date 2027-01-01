@@ -52,6 +52,10 @@ func _pace(plays: bool) -> void:
 		await bot.go(Array(RiversideKit.ROUTE), 2.5, false, func() -> bool: return ride.phase >= RiversideStory.Phase.FAR_RIDE, 60.0)
 	await bot.wait_for(func() -> bool: return ride.phase >= RiversideStory.Phase.FAR_RIDE, 60.0, "FAR_RIDE (time skip)")
 	await bot.wait(1.7)
+	if bot.until == "river":
+		ride.footage.end_clip()
+		_save_reels()
+		return
 	if plays:
 		await _tag(ride, PackedVector3Array(_world(RiversideStory.ROUTE_FAR)), func() -> bool: return ride.phase >= RiversideStory.Phase.SHOPPING)
 	else:
@@ -78,6 +82,9 @@ func _pace(plays: bool) -> void:
 	if not await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe level"):
 		return
 	bot.release_all()
+	_save_reels()
+	if bot.until == "reels":
+		return
 	var s: SteppeStory = bot.story() as SteppeStory
 	await bot.wait_for(func() -> bool: return s.phase == SteppeStory.Phase.RIDE, 20.0, "RIDE in the steppe")
 	await bot.go(_steppe().road(s), 3.0, false, func() -> bool: return s.swarm.is_over(), 40.0)
@@ -845,6 +852,11 @@ func steppe_stop() -> void:
 	await _steppe().from_the_stop()
 
 
+## What is on Arman's camera: his last recording as they watch it, then the files (`until=tape`, `until=four`).
+func tape_scene() -> void:
+	await _steppe().the_recording()
+
+
 ## The chase at a part of a bike's full speed: `until=80`, `until=60`, `until=foot`, `until=stop`.
 func chase_pace() -> void:
 	await _steppe().chase_pace()
@@ -915,9 +927,18 @@ func _save_footage(s: SteppeStory) -> void:
 			var picture: Image = s.footage.image(part, index)
 			if picture != null:
 				picture.save_png("%s/footage_%d_%02d.png" % [bot.out, part, index])
-	for index: int in ArmanReel.count(ArmanReel.CHASING_THE_MUG):
-		ArmanReel.texture(ArmanReel.CHASING_THE_MUG, index).get_image().save_png("%s/footage_chase_%02d.png" % [bot.out, index])
+	_save_reels()
 	bot.log_("footage counts %s, of the chase %d" % [s.footage.counts(), ArmanReel.count(ArmanReel.CHASING_THE_MUG)])
+
+
+## The recordings of the day as they are on the camera now.
+func _save_reels() -> void:
+	for key: StringName in ArmanReel.KEYS:
+		if key == ArmanReel.BEHIND_THE_TREE:
+			continue
+		for index: int in ArmanReel.count(key):
+			ArmanReel.texture(key, index).get_image().save_png("%s/reel_%s_%02d.png" % [bot.out, key, index])
+		bot.log_("REEL %s %d" % [key, ArmanReel.count(key)])
 
 
 # ---- geometry checks ---------------------------------------------------------------------------------------
@@ -1191,6 +1212,17 @@ func net() -> void:
 	await bot.wait_for(func() -> bool: return bool(l.get(&"is_night")), 20.0, "night")
 	await bot.wait(6.0)
 	bot.shot("far_start")
+	if bot.role == "host":
+		bot.main.call(&"_go_to_level", 13)
+	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe on both")
+	await _steppe().net(bot.story())
+
+
+## Two players in the steppe at once, without the ride there: both are on his last recording and both watch it. arg role=host|join.
+func net_tape() -> void:
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside on both")
+	await bot.wait(3.0)
 	if bot.role == "host":
 		bot.main.call(&"_go_to_level", 13)
 	await bot.wait_for(func() -> bool: return bot.story() is SteppeStory, 60.0, "steppe on both")

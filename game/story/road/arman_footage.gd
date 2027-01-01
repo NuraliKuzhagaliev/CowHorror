@@ -1,50 +1,63 @@
 class_name ArmanFootage
 extends Node
 ## Arman's own recording (the owner's request of 2026-12-22): what his camcorder really saw, filmed as it happened, not
-## a replay. The host renders a small picture from the lens of `ArmanCamcorder` every so often into a hidden SubViewport
-## and keeps it as a PNG; whoever was in front of the lens then is on the tape later. Three parts: the ride (the last
-## frames that show somebody), the tree (he films round himself while he stands there, up to the blow) and the taking
-## (the camera lies in the grass where it fell, still recording). A part is sent to every peer when it is closed; a
-## peer that joins later gets the closed parts. Every frame from the network is checked (`TapeStills.decode`).
+## a replay. The host renders a small picture from `ArmanCamcorder` every so often through a lens of its own (`TapeLens`)
+## and keeps it (`TapeFrame`); whoever was there then is on the tape later. He knows how to film: whoever is before the lens is
+## large and in the middle (`TapeShot.of_people`). Three parts: the ride (the last frames that show somebody), the tree (the others
+## mending, then how they stand there, up to his own face and the blow) and the taking (the camera lies in the grass where it fell,
+## still recording). What the camera sees of himself is the director's (`TreeTaken`). A part is sent to every peer when it is closed; a
+## peer that joins later gets the closed parts. Every frame from the network is checked (`TapeFrame.decode`).
 ## Besides the parts it films single recordings of the day for the camera's menu (`film_clip`, kept in `ArmanReel`).
 
 enum Part { RIDE, TREE, TAKEN }
 
 const NODE_NAME: String = "ArmanFootage"
-const SIZE: Vector2i = Vector2i(160, 120)
+const SIZE: Vector2i = TapeLens.SIZE
 ## How many frames each part keeps (the newest), and the seconds between two frames (also how long one is shown).
-const KEEP: Array[int] = [14, 16, 40]
-const EVERY: Array[float] = [0.5, 0.5, 0.25]
+const KEEP: Array[int] = [28, 32, 40]
+const EVERY: Array[float] = [0.25, 0.25, 0.25]
 ## A ride frame that shows nobody is kept only while the part has fewer than this.
 const EMPTY_KEPT: int = 4
 ## Frames go on a channel of their own: a megabyte of pictures never holds up the story's own messages.
 const FRAME_CHANNEL: int = 3
 ## A wide lens, as camcorders of the time had at their widest.
-const FOV: float = 70.0
-## Nearer than this is his own hand, or the arm it lies in: never in the picture.
-const NEAR: float = 0.15
-const FAR: float = 120.0
+const FOV: float = TapeShot.WIDEST
 ## Somebody this near and inside the picture is "in frame".
 const REACH: float = 40.0
-## Seen only by the tape camera: the host's own head for the moment of a frame (the owner's view never draws it).
-## (The own-body shader draws the whole body, neck included, for a camera that sees this layer.)
-const TAPE_LAYER: int = OwnBodyLook.WHOLE_BODY_LAYER
+## Whoever is so far round from where the camera points (radians) is found by it and filmed.
+const FINDS: float = 1.25
+## By day he turns the camera to somebody this near, and holds it out to them so far and so high.
+const TURNS_TO: float = 30.0
+const HOLDS_OUT: Vector2 = Vector2(1.3, 0.65)
+const PAST_HIMSELF: float = 0.8
+const EYES: float = 1.45
+## Somebody is beside him when he is nearer than this, and so far off the two of them are filmed (metres).
+const BESIDE: float = 3.2
+## On foot he steps back from somebody who is nearer than this (metres).
+const STEPS_BACK: float = 1.9
+## A hand holds it: how far it sways (radians, at the widest; less the nearer it is zoomed), and how quickly.
+const SWAYS: Vector2 = Vector2(0.022, 0.016)
+const SWAY_RATE: Vector2 = Vector2(1.3, 1.9)
+## A layer that no camera of the game draws.
+const NOBODY_SEES: int = 1 << 25
 ## A recording of the day (`film_clip`): the seconds between two frames.
 const CLIP_EVERY: float = 0.4
-## The camcorder's gain: night footage is brighter and paler than the eye sees it.
-const GAIN: float = 1.3
-const CONTRAST: float = 1.15
-const SATURATION: float = 0.65
+## The recordings of the day that were made when the sun was down: his lamp is on.
+const AFTER_DARK: Array[StringName] = [ArmanReel.AFTER_THE_BRIDGE]
 
 ## The camcorder that films; null: nothing is filmed.
 var camcorder: ArmanCamcorder
-## How near the lens brings them (its field of view now, degrees).
-var zoom: float = FOV
+## Who holds it, where it matters whether he is in the picture; null: nobody is left out.
+var keeper: RoadFriend
+## What his camera sees of himself behind the tree (host); null: nothing of it is filmed.
+var director: TreeTaken
 ## The part being filmed now (host), -1 for none.
 var recording: int = -1
 
 var _frames: Array[Array] = [[], [], []]
 var _closed: Array[bool] = [false, false, false]
+## How many of the first frames of a part stay, however many come after them (`hold`).
+var _held: Array[int] = [0, 0, 0]
 var _textures: Dictionary[int, Texture2D] = {}
 var _clock: float = 0.0
 ## Host: the recording of the day being filmed (empty: none), its frames so far and the seconds left.
@@ -52,10 +65,10 @@ var _clip_key: StringName = &""
 var _clip: Array[PackedByteArray] = []
 var _clip_left: float = 0.0
 var _busy: bool = false
-var _viewport: SubViewport
-var _camera: Camera3D
-## The host's head meshes while a frame is being taken (put back however the frame ends).
-var _heads_out: Dictionary[MeshInstance3D, Array] = {}
+var _sway_clock: float = 0.0
+var _lens: TapeLens
+## The meshes drawn otherwise while a frame is being taken, the host's head first of all (put back however the frame ends).
+var _heads_out: Dictionary[GeometryInstance3D, Array] = {}
 
 
 static func create(parent: Node) -> ArmanFootage:
@@ -85,7 +98,7 @@ func _on_peer(peer_id: int) -> void:
 
 ## Host: films `part` from now on (the part before it goes on being kept as it is).
 func start(part: Part) -> void:
-	if multiplayer.is_server() and not _closed[part]:
+	if multiplayer.is_server() and not _closed[part] and recording != part:
 		recording = part
 		_clock = EVERY[part]
 
@@ -93,6 +106,16 @@ func start(part: Part) -> void:
 ## Host: nothing is filmed for a while; the part goes on with `start`.
 func pause() -> void:
 	recording = -1
+
+
+## Host: what this part shows so far stays on it; only what comes after gives way to what is newer.
+func hold(part: Part) -> void:
+	_held[part] = mini(_frames[part].size(), KEEP[part] - 1)
+
+
+## The fall of the camera is never pushed off the tape by the grass that comes after it: this part keeps its first frames.
+func is_full(part: Part) -> bool:
+	return part == Part.TAKEN and _frames[part].size() >= KEEP[part]
 
 
 ## Host: that part is over; its frames go to everybody.
@@ -163,11 +186,12 @@ func _send_clip(peer_id: int, key: StringName) -> void:
 func _process(delta: float) -> void:
 	if camcorder == null or not is_instance_valid(camcorder):
 		return
+	_sway_clock += delta
 	if recording < 0:
 		_film_clip_on(delta)
 		return
 	_clock += delta
-	if _clock < EVERY[recording] or _busy:
+	if _clock < EVERY[recording] or _busy or is_full(recording as Part):
 		return
 	_clock = 0.0
 	if recording == Part.RIDE and in_frame() == 0 and _frames[Part.RIDE].size() >= EMPTY_KEPT:
@@ -185,7 +209,8 @@ func _film_clip_on(delta: float) -> void:
 	elif _clock >= CLIP_EVERY and not _busy:
 		_clock = 0.0
 		var key: StringName = _clip_key
-		var bytes: PackedByteArray = await _shoot()
+		var light: TapeShot.Light = TapeShot.Light.LAMP if key in AFTER_DARK else TapeShot.Light.DAY
+		var bytes: PackedByteArray = await _shoot(_in_his_hand(_shot_of_the_day(light)))
 		if key == _clip_key and not bytes.is_empty():
 			_clip.append(bytes)
 			if _clip.size() > ArmanReel.MAX_FRAMES:
@@ -207,7 +232,7 @@ static func count_in_frame(lens: Transform3D, team: Array[Player]) -> int:
 	for player: Player in team:
 		var local: Vector3 = lens.affine_inverse() * (player.global_position + Vector3.UP * 1.1)
 		var ahead: float = -local.z
-		if ahead <= NEAR or local.length() > REACH:
+		if ahead <= TapeLens.NEAR or local.length() > REACH:
 			continue
 		if absf(atan2(local.x, ahead)) <= half_w and absf(atan2(local.y, ahead)) <= half_h:
 			found += 1
@@ -216,75 +241,149 @@ static func count_in_frame(lens: Transform3D, team: Array[Player]) -> int:
 
 ## Host: one frame for a part.
 func _film(part: int) -> void:
-	var bytes: PackedByteArray = await _shoot()
+	var bytes: PackedByteArray = await _shoot(_shot_for(part))
 	if is_inside_tree():
 		put(part, bytes)
 
 
-## Host: one frame, rendered from the lens now (empty where nothing renders: a headless server, a test).
-func _shoot() -> PackedByteArray:
+## Host: how the next frame of this part is taken.
+func _shot_for(part: int) -> TapeShot:
+	if director == null or part == Part.RIDE:
+		return _in_his_hand(_shot_of_them(TapeShot.Light.LAMP))
+	var near: Array[Vector3] = _feet().filter(func(at: Vector3) -> bool: return at.distance_to(camcorder.global_position) <= REACH)
+	var shot: TapeShot = director.shot(part, _frames[part].size() * EVERY[part], near)
+	return shot if part == Part.TAKEN else _in_his_hand(shot)
+
+
+## The same picture with the sway of a hand.
+func _in_his_hand(shot: TapeShot) -> TapeShot:
+	var share: float = shot.fov / FOV
+	shot.from.basis = shot.from.basis * Basis.from_euler(Vector3(sin(_sway_clock * SWAY_RATE.y) * SWAYS.y, sin(_sway_clock * SWAY_RATE.x) * SWAYS.x, 0.0) * share)
+	return shot
+
+
+## Whoever stands before the camera, large; nobody there: what it looks at.
+func _shot_of_them(light: TapeShot.Light) -> TapeShot:
+	var lens: Transform3D = camcorder.lens()
+	var ahead: float = PathWalker.yaw_of(-lens.basis.z)
+	var before_it: Array[Vector3] = _feet().filter(func(at: Vector3) -> bool:
+		return at.distance_to(lens.origin) <= REACH and absf(wrapf(PathWalker.yaw_of(at - lens.origin) - ahead, -PI, PI)) <= FINDS)
+	return TapeShot.of_people(lens.origin, before_it, light) if not before_it.is_empty() else TapeShot.make(lens, FOV, light)
+
+
+## A recording of the day is never an empty road while somebody is there: with nobody before the lens he turns it to them.
+func _shot_of_the_day(light: TapeShot.Light) -> TapeShot:
+	var lens: Transform3D = camcorder.lens()
+	if in_frame() == 0:
+		var feet: Array[Vector3] = _feet().filter(func(at: Vector3) -> bool: return at.distance_to(lens.origin) <= TURNS_TO)
+		if not feet.is_empty():
+			if keeper != null and not keeper.is_riding:
+				return _from_his_hand(lens.origin, feet, light)
+			return turned_to(lens, feet, light)
+	return _shot_of_them(light)
+
+
+## On foot he turns round with it: he is behind the camera, not in the picture.
+func _from_his_hand(lens: Vector3, feet: Array[Vector3], light: TapeShot.Light) -> TapeShot:
+	var nearest: Vector3 = feet[0]
+	for one: Vector3 in feet:
+		if one.distance_squared_to(lens) < nearest.distance_squared_to(lens):
+			nearest = one
+	var way: Vector3 = Vector3(nearest.x - lens.x, 0.0, nearest.z - lens.z)
+	var back: float = maxf(STEPS_BACK - way.length(), 0.0)
+	var shot: TapeShot = TapeShot.of_people(lens - way.normalized() * back, feet, light)
+	shot.hidden = [keeper, camcorder]
+	return shot
+
+
+## Pure: the camera in his stretched hand, past his own back, at whoever is nearest. With somebody right beside him it is turned round on
+## them both.
+static func turned_to(lens: Transform3D, feet: Array[Vector3], light: TapeShot.Light) -> TapeShot:
+	var nearest: Vector3 = feet[0]
+	for one: Vector3 in feet:
+		if one.distance_squared_to(lens.origin) < nearest.distance_squared_to(lens.origin):
+			nearest = one
+	var way: Vector3 = Vector3(nearest.x - lens.origin.x, 0.0, nearest.z - lens.origin.z)
+	# At the height of their eyes, not over their heads.
+	var up: Vector3 = Vector3.UP * clampf(nearest.y + EYES - lens.origin.y, 0.0, HOLDS_OUT.y)
+	if way.length() > BESIDE:
+		return TapeShot.of_people(lens.origin + way.normalized() * clampf(way.length() - BESIDE, PAST_HIMSELF, HOLDS_OUT.x) + up, feet, light)
+	var back: Vector3 = Vector3(lens.basis.z.x, 0.0, lens.basis.z.z).normalized()
+	var himself: Vector3 = Vector3(lens.origin.x, nearest.y, lens.origin.z)
+	return TapeShot.of_people(nearest.lerp(himself, 0.5) + back * BESIDE + Vector3.UP * (lens.origin.y - nearest.y) + up, [nearest, himself] as Array[Vector3], light)
+
+
+## Where the others stand who live.
+func _feet() -> Array[Vector3]:
+	var feet: Array[Vector3] = []
+	for player: Player in Graybox.players(get_tree()):
+		if not player.is_dead:
+			feet.append(player.global_position)
+	return feet
+
+
+## Host: one frame (empty where nothing renders: a headless server, a test).
+func _shoot(shot: TapeShot) -> PackedByteArray:
 	if DisplayServer.get_name() == "headless":
 		return PackedByteArray()
 	_busy = true
-	_build_view()
-	_camera.global_transform = camcorder.lens()
-	_camera.fov = zoom
+	if _lens == null:
+		_lens = TapeLens.create(self)
 	_heads_out = _show_own_head()
-	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-	await RenderingServer.frame_post_draw
+	_leave_out(_not_for_a_camera())
+	_leave_out(shot.hidden)
+	var image: Image = await _lens.take(shot, _how_far(shot))
 	_hide_own_head(_heads_out)
 	_heads_out.clear()
 	_busy = false
-	if not is_inside_tree():
-		return PackedByteArray()
-	var image: Image = _viewport.get_texture().get_image()
-	if image == null or image.is_empty():
-		return PackedByteArray()
-	return TapeStills.encode(develop(image), SIZE)
+	return TapeFrame.encode(image) if is_inside_tree() else PackedByteArray()
 
 
-## The picture as the camcorder makes it: brighter, flatter, paler.
-static func develop(image: Image) -> Image:
-	var made: Image = image.duplicate() as Image
-	made.convert(Image.FORMAT_RGB8)
-	made.adjust_bcs(GAIN, CONTRAST, SATURATION)
-	return made
+## They are not in the frame that is being taken (put back with the heads: whoever hides or shows them meanwhile is not disturbed).
+## On a layer no camera sees, not on none: the lamps that shine on them lose count of them otherwise (an error of the engine).
+func _leave_out(nodes: Array[Node]) -> void:
+	for node: Node in nodes:
+		if not is_instance_valid(node):
+			continue
+		for part: Node in [node] + node.find_children("*", "GeometryInstance3D", true, false):
+			var drawn: GeometryInstance3D = part as GeometryInstance3D
+			if drawn != null and not _heads_out.has(drawn):
+				_heads_out[drawn] = [drawn.layers, int(drawn.cast_shadow)]
+				drawn.layers = NOBODY_SEES
 
 
-## Host: keeps a frame of `part` (the oldest goes when there are too many). Also what a test feeds in.
+## What is there for the eyes of the players and not for a camera: the names over their heads, the sheets of mist over the ground.
+func _not_for_a_camera() -> Array[Node]:
+	var found: Array[Node] = get_tree().get_nodes_in_group(MapDress.MIST_GROUP)
+	for player: Player in Graybox.players(get_tree()):
+		found.append(player.get_node_or_null(^"%NameTag"))
+	return found.filter(func(node: Node) -> bool: return node != null)
+
+
+## How far off they are whom it shows (metres).
+func _how_far(shot: TapeShot) -> float:
+	if shot.far > 0.0:
+		return shot.far
+	var nearest: float = REACH
+	for at: Vector3 in _feet():
+		nearest = minf(nearest, at.distance_to(shot.from.origin))
+	return nearest
+
+
+## Host: keeps a frame of `part` (the oldest that is not held goes when there are too many). Also what a test feeds in.
 func put(part: int, bytes: PackedByteArray) -> void:
-	if bytes.is_empty() or _closed[part]:
+	if bytes.is_empty() or _closed[part] or is_full(part as Part):
 		return
 	var list: Array = _frames[part]
 	list.append(bytes)
 	while list.size() > KEEP[part]:
-		list.pop_front()
+		list.remove_at(_held[part])
 	_forget_textures(part)
 
 
-func _build_view() -> void:
-	if _viewport != null:
-		return
-	_viewport = SubViewport.new()
-	_viewport.name = "Lens"
-	_viewport.size = SIZE
-	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	_viewport.msaa_3d = Viewport.MSAA_DISABLED
-	add_child(_viewport)
-	_camera = Camera3D.new()
-	_camera.name = "Camera"
-	_camera.fov = FOV
-	_camera.near = NEAR
-	_camera.far = FAR
-	_camera.cull_mask = 1048575 | TAPE_LAYER
-	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_viewport.add_child(_camera)
-	_camera.make_current()
-
-
 ## The host's own player is filmed with a head: the owner's view draws it only as a shadow.
-func _show_own_head() -> Dictionary[MeshInstance3D, Array]:
-	var saved: Dictionary[MeshInstance3D, Array] = {}
+func _show_own_head() -> Dictionary[GeometryInstance3D, Array]:
+	var saved: Dictionary[GeometryInstance3D, Array] = {}
 	for player: Player in Graybox.players(get_tree()):
 		if not player.is_multiplayer_authority():
 			continue
@@ -295,13 +394,13 @@ func _show_own_head() -> Dictionary[MeshInstance3D, Array]:
 			var mesh: MeshInstance3D = node as MeshInstance3D
 			if HumanRig.is_head_mesh(String(mesh.name)) and mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
 				saved[mesh] = [mesh.layers, int(mesh.cast_shadow)]
-				mesh.layers = TAPE_LAYER
+				mesh.layers = TapeLens.LAYER
 				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	return saved
 
 
-static func _hide_own_head(saved: Dictionary[MeshInstance3D, Array]) -> void:
-	for mesh: MeshInstance3D in saved:
+static func _hide_own_head(saved: Dictionary[GeometryInstance3D, Array]) -> void:
+	for mesh: GeometryInstance3D in saved:
 		if is_instance_valid(mesh):
 			mesh.layers = int(saved[mesh][0])
 			mesh.cast_shadow = int(saved[mesh][1]) as GeometryInstance3D.ShadowCastingSetting
@@ -323,7 +422,7 @@ func _apply_frame(part: int, index: int, bytes: PackedByteArray) -> void:
 	if multiplayer.get_remote_sender_id() != 1 or part < 0 or part >= Part.size():
 		return
 	var list: Array = _frames[part]
-	if index != list.size() or index >= KEEP[part] or TapeStills.decode(bytes) == null:
+	if index != list.size() or index >= KEEP[part] or TapeFrame.decode(bytes) == null:
 		return
 	list.append(bytes)
 	_forget_textures(part)
@@ -373,7 +472,7 @@ func texture(part: int, index: int) -> Texture2D:
 		return null
 	var key: int = part * 1000 + index
 	if not _textures.has(key):
-		var image: Image = TapeStills.decode(_frames[part][index] as PackedByteArray)
+		var image: Image = TapeFrame.decode(_frames[part][index] as PackedByteArray)
 		_textures[key] = ImageTexture.create_from_image(image) if image != null else null
 	return _textures[key]
 
@@ -382,7 +481,7 @@ func texture(part: int, index: int) -> Texture2D:
 func image(part: int, index: int) -> Image:
 	if part < 0 or part >= Part.size() or index < 0 or index >= _frames[part].size():
 		return null
-	return TapeStills.decode(_frames[part][index] as PackedByteArray)
+	return TapeFrame.decode(_frames[part][index] as PackedByteArray)
 
 
 func _forget_textures(part: int) -> void:

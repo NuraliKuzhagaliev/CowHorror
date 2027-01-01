@@ -28,6 +28,10 @@ const SAID_SECONDS: float = 1.4
 ## How far the row under the cursor shakes where nobody dares to open it (pixels of the flip screen).
 const TREMBLE: float = 1.6
 const DATE_LINE: float = 22.0
+## The last line of the screen says what its keys do.
+const HINT_LINE: float = 12.0
+## Words keep so far from the right edge at the bottom: the glass is cracked in that corner.
+const CRACKED_CORNER: float = 34.0
 ## The end of his last recording: the tune somebody whistles over the fallen camera.
 const WHISTLE: AudioStream = preload("res://assets/audio/sfx/whistle.wav")
 const WHISTLE_BEFORE_END: float = 2.6
@@ -96,7 +100,6 @@ func _ready() -> void:
 	_view.name = "Screen"
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_view.add_to_group(CutscenePlayer.HUD_GROUP)
-	_view.draw.connect(_draw_screen)
 	_view.visible = false
 	add_child(_view)
 	_build_flip_screen()
@@ -126,6 +129,7 @@ func _build_flip_screen() -> void:
 	var look: ShaderMaterial = ShaderMaterial.new()
 	look.shader = FLIP
 	look.set_shader_parameter(&"crack_tex", CRACK)
+	CamcorderLook.crack_in_its_corner(look)
 	_glass = Polygon2D.new()
 	_glass.name = "Glass"
 	_glass.texture = _port.get_texture()
@@ -336,7 +340,6 @@ func _process(delta: float) -> void:
 	_whistle_at_the_end(before)
 	_view.size = get_tree().root.get_visible_rect().size
 	_place_glass()
-	_view.queue_redraw()
 	_paper.queue_redraw()
 
 
@@ -351,7 +354,7 @@ func _whistle_at_the_end(before: float) -> void:
 
 ## Which frame of a recording is on now: it stops at its last one.
 func frame_index(file: CameraFiles.Entry) -> int:
-	return mini(int(_clock * file.rate()), file.frames() - 1) if is_viewing else 0
+	return mini(int(_clock * file.rate()), file.frames() - 1) if is_viewing else file.preview_frame()
 
 
 ## The picture of a file now, and the part of it to show.
@@ -412,18 +415,6 @@ func _place_glass() -> void:
 	last_glass = Rect2(_glass.polygon[0] / _view.size, (_glass.polygon[2] - _glass.polygon[0]) / _view.size)
 
 
-func _draw_screen() -> void:
-	if not _open:
-		return
-	var area: Vector2 = _view.size
-	var size: int = maxi(int(area.y * 0.028), 12)
-	var at: Vector2 = Vector2(area.x * 0.5, area.y - size * 1.4)
-	if _circle != null:
-		# The belt with his camcorder in it is under the camera then: between the two.
-		at.y = area.y * 0.895
-	TapeDraw.text(_view, at, _hint(), size, TapeDraw.INK, HORIZONTAL_ALIGNMENT_CENTER, area.x * 0.95)
-
-
 func _hint() -> String:
 	if browser.has_one_more or browser.by_itself == CameraBrowser.ByItself.SHOWS_THE_LIGHTS:
 		# It goes by itself: no key does anything now.
@@ -447,6 +438,7 @@ func _draw_paper() -> void:
 		_draw_file(current())
 	else:
 		_draw_list()
+	Pixel.text(_paper, Vector2(8.0, SCREEN.y - HINT_LINE + 1.0), _hint(), TapeDraw.DIM)
 	if _said_left > 0.0:
 		_draw_said()
 
@@ -482,6 +474,8 @@ func _draw_list() -> void:
 			_draw_file_row(box, _files()[number])
 		else:
 			_draw_folder_row(box, number)
+	if first + ROWS < rows:
+		Pixel.centred(_paper, Vector2(4.0 + LIST_WIDTH * 0.5, LIST_TOP + ROWS * ROW_HEIGHT), Pixel.DOWN, TapeDraw.DIM)
 	if in_folder:
 		_draw_preview()
 	elif folder_index < folders.size():
@@ -528,7 +522,7 @@ func _draw_folder_preview(folder: CameraFiles.Folder) -> void:
 	if folder.locked_key != "":
 		Pixel.centred(_paper, PREVIEW.get_center() - Vector2(0.0, 12.0), Pixel.LOCK, TapeDraw.DIM, 3)
 	elif not folder.files.is_empty():
-		_draw_picture(PREVIEW, folder.files[0])
+		_draw_picture(PREVIEW, folder.face())
 	Pixel.text(_paper, PREVIEW.position + Vector2(0.0, PREVIEW.size.y + 8.0), CameraFiles.with_weekday(folder.date), TapeDraw.DIM)
 	if folder.locked_key == "":
 		Pixel.to_the_right(_paper, PREVIEW.end + Vector2(0.0, 8.0), str(folder.files.size()), TapeDraw.DIM)
@@ -553,12 +547,14 @@ func _draw_preview() -> void:
 
 func _draw_file(file: CameraFiles.Entry) -> void:
 	_draw_picture(Rect2(Vector2.ZERO, SCREEN), file)
-	var lines: int = _note_of(file, SCREEN.x - 16.0).size()
+	var width: float = SCREEN.x - 8.0 - CRACKED_CORNER
+	var lines: int = _note_of(file, width).size()
+	var hint: float = HINT_LINE if _hint() != "" else 0.0
 	# What nobody asked it to show has its day under it, big.
 	var is_dated: bool = browser.by_itself == CameraBrowser.ByItself.SHOWS_THE_LIGHTS
-	var strip: float = lines * Pixel.LINE + 10.0 + (DATE_LINE if is_dated else 0.0)
-	_paper.draw_rect(Rect2(0.0, SCREEN.y - strip, SCREEN.x, strip), Color(0.0, 0.0, 0.0, 0.93 if is_dated else 0.6), true)
-	_paper.draw_rect(Rect2(0.0, 0.0, SCREEN.x, 16.0), Color(0.0, 0.0, 0.0, 0.5), true)
+	var strip: float = lines * Pixel.LINE + 8.0 + hint + (DATE_LINE if is_dated else 0.0)
+	_paper.draw_rect(Rect2(0.0, SCREEN.y - strip, SCREEN.x, strip), Color.BLACK, true)
+	_paper.draw_rect(Rect2(0.0, 0.0, SCREEN.x, 16.0), Color(0.0, 0.0, 0.0, 0.7), true)
 	Pixel.text(_paper, Vector2(8.0, 4.0), file.id, TapeDraw.INK)
 	if is_dated:
 		Pixel.to_the_right(_paper, Vector2(312.0, 4.0), file.time, TapeDraw.INK)
@@ -568,7 +564,7 @@ func _draw_file(file: CameraFiles.Entry) -> void:
 	if file.is_video and not file.is_damaged():
 		var played: float = minf(_clock / maxf(file.seconds(), 0.01), 1.0)
 		_paper.draw_rect(Rect2(0.0, SCREEN.y - strip, SCREEN.x * played, 2.0), TapeDraw.AMBER, true)
-	_draw_note(Vector2(8.0, SCREEN.y - lines * Pixel.LINE - 4.0), SCREEN.x - 16.0, file)
+	_draw_note(Vector2(8.0, SCREEN.y - hint - lines * Pixel.LINE - 2.0), width, file)
 
 
 func _note_of(file: CameraFiles.Entry, width: float) -> PackedStringArray:

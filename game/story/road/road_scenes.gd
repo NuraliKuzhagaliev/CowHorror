@@ -3,7 +3,7 @@ extends RefCounted
 ## The friend's last recording (the owner's request of 2026-12-22): what his camcorder really filmed (`ArmanFootage`),
 ## played on every screen as a camcorder tape (`ArmanTapeView`). The ride with the others in it, the field round the
 ## tree while he stands there and hums, somebody's whistling right behind him, his scream, and then the grass and the fog
-## where the camera fell, still recording: quick steps, something is dragged off, nobody is to be seen.
+## where the camera fell, still recording: he is dragged off by his feet, quick steps, and by whom is not to be seen.
 ## Before it, when he has it on tape, a few seconds of their own chase after his mug that same evening (ChaseFootage).
 ## The scene's length follows from how many frames each part has, which the host passes
 ## (`counts`); the same numbers build the same scene on every peer.

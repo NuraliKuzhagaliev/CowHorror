@@ -27,7 +27,7 @@ func _ready() -> void:
 	add_child(_player)
 	_camera = Camera3D.new()
 	_camera.fov = 60.0
-	_camera.cull_mask = 1048575 | ArmanFootage.TAPE_LAYER
+	_camera.cull_mask = 1048575 | TapeLens.LAYER
 	add_child(_camera)
 	_camera.make_current()
 	await get_tree().create_timer(1.5).timeout

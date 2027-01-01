@@ -249,13 +249,16 @@ static func throw_arm(rig: RigMeasure, look: Vector3, seconds: float, out: PoseT
 const WAVE_SECONDS: float = 1.6
 const WAVE_SWINGS: float = 2.6
 const WAVE_WIDE: float = 0.11
+## From the shoulder outwards (arm lengths).
+const WAVE_OUT: float = 0.26
 
 
-## The open hand up beside the head, swinging: its owner sees it too, at the edge of the view.
+## The open hand up beside the head, swinging: its owner sees it too, at the edge of the view. So far out that it never passes before
+## the face for whoever stands opposite: there it looks like somebody who does not want to be filmed.
 static func wave(rig: RigMeasure, seconds: float, out: PoseTargets, side: int = RIGHT) -> void:
 	var away: float = _side_sign(side)
 	var swing: float = sin(seconds * TAU * WAVE_SWINGS)
-	var up: Vector3 = Vector3(away * 0.06, 0.5, -0.68) * rig.arm_length(side) + Vector3(swing * WAVE_WIDE, -0.02 * absf(swing), 0.0)
+	var up: Vector3 = Vector3(away * WAVE_OUT, 0.5, -0.6) * rig.arm_length(side) + Vector3(swing * WAVE_WIDE, -0.02 * absf(swing), 0.0)
 	_arm_to(out, side, rig.shoulder_rest[side] + up, _smooth(seconds / 0.2) * (1.0 - _smooth((seconds - WAVE_SECONDS + 0.3) / 0.3)))
 	out.arm_pole[side] = Vector3(away * 0.9, -0.8, 0.2)
 	turn_palm(out, side, Vector3(0.0, 0.05, -1.0), Vector3(swing * 0.45, 1.0, 0.0), HandRig.open_palm())

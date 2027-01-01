@@ -13,7 +13,7 @@ func after_all() -> void:
 func _frame(shade: float) -> PackedByteArray:
 	var image: Image = Image.create_empty(ArmanFootage.SIZE.x, ArmanFootage.SIZE.y, false, Image.FORMAT_RGB8)
 	image.fill(Color(shade, shade, shade))
-	return TapeStills.encode(image, ArmanFootage.SIZE)
+	return TapeFrame.encode(image)
 
 
 func test_a_recording_outlives_the_level_it_was_filmed_in() -> void:

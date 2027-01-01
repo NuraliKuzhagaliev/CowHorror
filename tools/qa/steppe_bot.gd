@@ -10,6 +10,8 @@ const DOWN_TO_THE_CORN: Array[String] = ["path_swath_01", "path_swath_02", "path
 const DOWN_TO_THE_TREE: Array[String] = ["marker_slide_down_04", "marker_slide_bottom_04", "marker_friend_path_03"]
 ## Seconds between two pictures of a long part.
 const EVERY: float = 8.0
+## Where `the_recording` begins: so far before the thorns (metres).
+const LAST_METRES: float = 75.0
 
 var bot: Node
 var scenarios: RefCounted
@@ -463,6 +465,8 @@ func look_at_the_files() -> void:
 	await bot.wait(0.2)
 	await bot.tap_key(KEY_ESCAPE)
 	bot.log_("after the files: locked %s" % bot.player().input_locked)
+	if bot.until == "tape":
+		await _through_the_lens()
 	# The camera away, the flashlight out: nobody walks in the pitch dark.
 	bot.player().inventory.ask_put_away()
 	await bot.wait(0.4)
@@ -578,6 +582,91 @@ func from_the_stop() -> void:
 	await take_camera(s)
 	if bot.until == "tape":
 		await tape(s)
+
+
+## His last recording and everything else on his camera, quickly: the last metres of the ride with him, the wave, the repair, the
+## scream, and the tape they watch (`until=tape`: no files after it; `until=four`: three more heroes stand about).
+func the_recording() -> void:
+	var s: SteppeStory = await jump()
+	await _phase_is(s, SteppeStory.Phase.RIDE, 20.0)
+	await bot.wait(2.0)
+	# From here on the bot says where everybody is.
+	Arrivals.current.forget()
+	s.swarm.skip()
+	s.events.skip(true)
+	s.fog.level = 1.0
+	var way: PackedVector3Array = s.ground_route(s.road_way())
+	var at: float = PathWalker.length(way) - LAST_METRES
+	s.friend.start(way, 0.0)
+	s.friend.distance = at
+	# He looks for the ground near where he was last.
+	s.friend.position = PathWalker.point_at(way, at)
+	var ride: Vehicle = bot.player().vehicle
+	ride.rotation.y = -PI / 2.0
+	ride.return_to(PathWalker.point_at(way, at - 6.0) + Vector3.UP * 0.3)
+	ride.seat(bot.player())
+	await bot.go(road(s).filter(func(point: Vector3) -> bool: return point.x > bot.player().global_position.x + 3.0), 3.0, false,
+		func() -> bool: return s.phase > SteppeStory.Phase.RIDE, 20.0)
+	await _phase_is(s, SteppeStory.Phase.STOP, 60.0)
+	# A hand for his last shot first, his face to him; then to work.
+	if bot.until != "busy":
+		while s.goodbye.step < ArmanGoodbye.Step.FILMS and s.phase <= SteppeStory.Phase.REPAIR:
+			bot.look_at_point(s.friend.global_position + Vector3.UP)
+			await bot.wait(0.1)
+		for tick: int in 40:
+			bot.look_at_point(s.friend.global_position + Vector3.UP * 1.4)
+			if tick == 8:
+				bot.player().signals.wave()
+			await bot.wait(0.1)
+	var others: Array[Player] = []
+	if bot.until == "four":
+		others = _three_more()
+	await repair(s)
+	await _phase_is(s, SteppeStory.Phase.SEARCH, 60.0)
+	for other: Player in others:
+		other.queue_free()
+	await scream(s)
+	await take_camera(s)
+	await tape(s)
+
+
+## Himself behind the camera: a friend before the lens at night, without NightShot and with it.
+func _through_the_lens() -> void:
+	var me: Player = bot.player()
+	var friend: Player = _three_more()[0]
+	for other: Node in friend.get_parent().get_children():
+		if other.name.to_int() > 2:
+			other.queue_free()
+	friend.global_position = me.global_position + Vector3(0.0, 0.1, 3.2)
+	friend.rotation.y = 0.0
+	# Out of the folders first.
+	await bot.tap_key(KEY_ESCAPE)
+	await bot.wait(0.6)
+	me.camera_strap.raise()
+	for night: bool in [false, true]:
+		if night:
+			TapeLog.current.ask_night()
+		bot.look_at_point(friend.global_position + Vector3.UP * 1.2)
+		await bot.wait(2.0)
+		bot.log_("LENS raised %s, night %.1f" % [me.camera_strap.is_raised, me.camera_strap.night_amount()])
+		bot.shot("lens_night" if night else "lens_dark")
+	me.camera_strap.lower()
+	await bot.wait(0.6)
+	friend.queue_free()
+
+
+## Three bodies of other heroes by the bikes: their owners would sit at other machines.
+func _three_more() -> Array[Player]:
+	var made: Array[Player] = []
+	for index: int in 3:
+		var other: Player = (load("res://game/player/player.tscn") as PackedScene).instantiate() as Player
+		other.name = str(index + 2)
+		other.character = index + 1
+		bot.main.get_node(^"Screen/SubViewport/Players").add_child(other)
+		other.global_position = bot.marker("marker_bikes_parked") + Vector3(-1.6 + index * 1.7, 0.1, 1.4)
+		other.rotation.y = PI + 0.4 * (index - 1)
+		made.append(other)
+	return made
 
 
 ## Straight after him: the fog leads back to the bikes.
@@ -1055,6 +1144,14 @@ func net(s: SteppeStory) -> void:
 	await scenarios._until("S:TAPE", 40.0)
 	await bot.wait(8.0)
 	bot.shot("tape")
+	# The same numbers in both logs: both have the same frames.
+	var seen: Array = []
+	for part: int in ArmanFootage.Part.size():
+		for index: int in s.footage.counts()[part]:
+			seen.append(s.footage.image(part, index).get_data().size() + hash(s.footage.image(part, index).get_data()))
+	bot.log_("FRAMES %s, of the chase %d, all together %d" % [s.footage.counts(), ArmanReel.count(ArmanReel.CHASING_THE_MUG), hash(seen)])
+	if not is_host:
+		scenarios._save_footage(s)
 	await scenarios._until("S:PHONE", 90.0)
 	if not is_host:
 		await bot.wait(9.0)
@@ -1064,6 +1161,8 @@ func net(s: SteppeStory) -> void:
 	await scenarios._until("S:AFTER", 60.0)
 	bot.log_("REEL %d frames" % ArmanReel.count(ArmanReel.BEHIND_THE_TREE))
 	await bot.wait(2.0)
+	if bot.until == "tape":
+		return
 	await bot.go(marks(["marker_friend_path_03", "marker_slide_bottom_04", "marker_climb_up_04", "marker_slide_down_04", "marker_group_wait"]), 1.8, true,
 		func() -> bool: return scenarios._phase_now() == "S:REVEAL")
 	await scenarios._until("S:REVEAL", 70.0)

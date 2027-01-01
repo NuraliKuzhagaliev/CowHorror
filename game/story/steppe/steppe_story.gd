@@ -82,6 +82,13 @@ const GRASS_REACH: float = 6.0
 const REMAINS_REACH: float = 5.5
 ## The frames of the fallen camera that join the team's tape (shares of it).
 const TEAM_TAPE_AT: Array[float] = [0.1, 0.2, 0.3, 0.45]
+## The last metres of the ride are on his tape.
+const FILMS_FROM: float = 45.0
+## Of the repair so many frames are on it; he lowers the camera when nobody has worked for so long (seconds).
+const REPAIR_FRAMES: int = 16
+## The first ones are always on it: past the trunk, and then near to them.
+const WHERE_FRAMES: int = 8
+const WORK_PAUSE: float = 0.6
 ## The one more in the group picture (ScareDirector's name for it); so long it is on the screen, and so long nothing comes.
 const PHOTO: String = "photo_at_the_tree"
 const PHOTO_SECONDS: float = 3.4
@@ -202,6 +209,10 @@ var _tell_clock: float = 0.0
 var _taker: int = 0
 ## He stands behind the trunk (seconds), -1 on the way there.
 var _behind_for: float = -1.0
+## Host: how far the repair was when last looked at, for how long nobody has worked, and whether he films them waiting.
+var _share_seen: float = 0.0
+var _idle_for: float = INF
+var _is_wait_filmed: bool = false
 var _is_missed: bool = false
 ## Host: somebody has rung for him behind the tree.
 var _is_rung_for: bool = false
@@ -332,6 +343,9 @@ func _build_loss() -> void:
 	narrator.said.connect(loss.hum.on_said)
 	events.film_with(loss)
 	footage.camcorder = loss.camcorder
+	if multiplayer.is_server():
+		footage.director = TreeTaken.create(loss)
+		footage.director.remains.assign(clues.pieces() + [loss.cloth()])
 	goodbye = ArmanGoodbye.new(friend, talk, footage, loss, WALK_SPEED)
 	clues.place_camera(loss.camera_rest().origin, loss.camcorder)
 	bush = FearBush.create(_level, loss.beside(0.0, TreeLoss.BUSHES_ON), loss.on, loss.grounded)
@@ -443,6 +457,7 @@ func tick(delta: float) -> void:
 		Phase.RIDE:
 			thorns.watch()
 			_follow(team, delta)
+			_film_the_ride()
 			_ride_into_the_swarm(team, delta)
 			_talk_on_the_ride(delta)
 			# Until the locusts: what they leave behind is to be silent.
@@ -472,6 +487,7 @@ func tick(delta: float) -> void:
 		Phase.MENDED:
 			_see_him_off(delta)
 			leash.tick(team)
+			_film_the_wait()
 			_hum(1.0)
 			if not talk.is_over() or not loss.hum.is_missed():
 				phase_time = 0.0
@@ -596,9 +612,14 @@ func _seat(team: Array[Player]) -> void:
 	# He films the ride, the others behind him.
 	friend.film(true)
 	loss.set_lamp(true)
-	footage.start(ArmanFootage.Part.RIDE)
 	_enter(Phase.RIDE)
 	_checkpoint("cp1_2", _marks["spawn_loc03"])
+
+
+## Host: of the whole ride only its end is on the tape: the rest of it need not be filmed.
+func _film_the_ride() -> void:
+	if footage.recording < 0 and PathWalker.length(_route) - friend.distance <= FILMS_FROM:
+		footage.start(ArmanFootage.Part.RIDE)
 
 
 ## Where he comes to a stand: before the swarm until it is over, at the bus stop until he has filmed the dark, at the end.
@@ -847,12 +868,38 @@ func _repair(team: Array[Player], delta: float) -> void:
 	if share > 0.0:
 		_close_fog(RoadFog.closed_by_repair(share), RoadFog.REPAIR_SECONDS)
 	_hum(share)
+	_film_the_repair(share, delta)
 	if not thorns.is_mended(team.size()):
 		return
 	thorns.finish(team)
 	_enter(Phase.MENDED)
 	talk.play(ChapterOneTalks.READY, _marks["marker_bikes_parked"])
 	_checkpoint("cp1_3", _marks["marker_group_wait"])
+
+
+## Host: from behind the tree he films them on their knees by the bikes, while somebody works, for so many frames.
+func _film_the_repair(share: float, delta: float) -> void:
+	_idle_for = 0.0 if share > _share_seen else _idle_for + delta
+	_share_seen = share
+	if _behind_for < 0.0:
+		return
+	var taken: int = footage.counts()[ArmanFootage.Part.TREE]
+	var at_work: bool = (_idle_for <= WORK_PAUSE or taken < WHERE_FRAMES) and taken < REPAIR_FRAMES
+	if at_work and footage.recording < 0:
+		footage.start(ArmanFootage.Part.TREE)
+	elif not at_work and footage.recording == ArmanFootage.Part.TREE:
+		footage.hold(ArmanFootage.Part.TREE)
+		footage.pause()
+
+
+## Host: they are done with it, and he still films them: this goes on up to his scream.
+func _film_the_wait() -> void:
+	if _behind_for < 0.0:
+		return
+	footage.start(ArmanFootage.Part.TREE)
+	if not _is_wait_filmed and footage.counts()[ArmanFootage.Part.TREE] >= WHERE_FRAMES:
+		_is_wait_filmed = true
+		footage.hold(ArmanFootage.Part.TREE)
 
 
 ## Host: how far they are with the bikes (0 to 1) tells what is heard from behind the tree. However quick they were, he is
@@ -873,7 +920,6 @@ func _at_the_tree() -> void:
 	friend.place(at, PathWalker.yaw_of(TRUNK - at))
 	friend.stand_with(ArmanNpc.CLIP_AT_TREE)
 	footage.close(ArmanFootage.Part.RIDE)
-	footage.start(ArmanFootage.Part.TREE)
 	_behind_for = 0.0
 	_gone_for = maxf(_gone_for, 0.0)
 

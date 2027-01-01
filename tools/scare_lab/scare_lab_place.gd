@@ -16,6 +16,7 @@ const ALL: Dictionary[String, String] = {
 	"fridge": "res://tools/scare_lab/lab_fridge.gd",
 	"knock": "res://tools/scare_lab/lab_knock.gd",
 	"sms": "res://tools/scare_lab/lab_sms.gd",
+	"tape": "res://tools/scare_lab/lab_tape.gd",
 }
 
 var lab: Node
