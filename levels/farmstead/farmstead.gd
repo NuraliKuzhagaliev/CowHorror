@@ -218,6 +218,7 @@ func _ready() -> void:
 	CutscenePlayer.ensure(self)
 	RiversideAmbience.create(self)
 	RoomLight.create(self, farm, RoomPlans.farm())
+	BloodMarks.create(self, BloodPlaces.farm())
 	LampShadows.create(self)
 	LampHum.create(self)
 	LampMoths.create(self, farm, ["light_s_farm_yard"])

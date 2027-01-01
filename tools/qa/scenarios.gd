@@ -1042,13 +1042,34 @@ func station_light() -> void:
 		"door": [Vector3(1576.0, 9.3, -98.6), Vector3(1577.0, 10.3, -106.0)], "till": [Vector3(1578.2, 9.3, -101.6), Vector3(1583.0, 10.4, -100.4)],
 		"back": [Vector3(1578.5, 9.3, -105.4), Vector3(1572.5, 10.2, -101.0)], "shelf": [Vector3(1574.6, 9.3, -102.4), Vector3(1572.0, 10.2, -105.5)],
 		"yard": [Vector3(1575.5, 9.3, -78.0), Vector3(1576.5, 10.8, -96.0)], "road": [Vector3(1575.5, 9.3, -84.0), Vector3(1560.0, 10.3, -60.0)],
+		"smear": [Vector3(1574.6, 9.3, -100.6), Vector3(1572.6, 9.3, -103.3)], "truck": [Vector3(1526.0, 9.3, -81.0), Vector3(1516.0, 9.0, -81.0)],
+		"edge": [Vector3(1503.6, 9.5, -5.6), Vector3(1503.4, 9.4, -2.5)],
 	}
 	for called: String in views:
 		bot.teleport(far.to_global(views[called][0]))
 		var toward: Vector3 = far.to_global(views[called][1]) - far.to_global(views[called][0])
 		bot.player().rotation.y = atan2(-toward.x, -toward.z)
-		await bot.wait(1.2)
+		await bot.wait(1.0)
+		bot.look_at_point(far.to_global(views[called][1]))
+		await bot.frames_(3)
 		bot.shot("light_" + called)
+
+
+## The dragged blood on the steppe road, from the saddle's height.
+func steppe_blood() -> void:
+	var ride: SteppeStory = await _jump_to_steppe()
+	await bot.wait(4.0)
+	ride.set_physics_process(false)
+	for node: Node in bot.get_tree().get_nodes_in_group(&"vehicles"):
+		(node as Vehicle).release_rider(1)
+	var road: PackedVector3Array = SteppeKit.markers(bot.level().get(&"steppe") as Node3D, "path_road_")
+	for share: float in [0.16, 0.42, 0.8]:
+		var far: float = PathWalker.length(road) * share
+		bot.teleport(PathWalker.point_at(road, far - 5.0) + Vector3.UP * 0.5)
+		await bot.wait(1.5)
+		bot.look_at_point(PathWalker.point_at(road, far + 1.0))
+		await bot.frames_(3)
+		bot.shot("blood_%d" % roundi(share * 100.0))
 
 
 ## Two copies: the time skip of chapter 1 four times over.

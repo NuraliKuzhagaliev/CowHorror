@@ -48,6 +48,7 @@ func _ready() -> void:
 	RiversideAmbience.create(self)
 	NightInsects.create(self)
 	RoomLight.create(self, steppe, [] as Array[RoomLight.Room])
+	BloodMarks.create(self, BloodPlaces.steppe(SteppeKit.markers(steppe, "path_road_")))
 	LampShadows.create(self)
 	LampHum.create(self)
 	LampMoths.create(self, steppe, [RoadLamps.BUS_STOP_LIGHT])

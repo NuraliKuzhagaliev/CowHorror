@@ -162,6 +162,7 @@ func _ready() -> void:
 	RiversideAmbience.create(self)
 	NightInsects.create(self)
 	RoomLight.create(self, far, RoomPlans.station())
+	BloodMarks.create(far, BloodPlaces.station())
 	LampShadows.create(self)
 	LampHum.create(self)
 	LampMoths.create(self, far, ["light_u_azs_01_canopy", "light_u_azs_02_canopy"])
