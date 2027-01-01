@@ -525,6 +525,8 @@ func stuck_hint() -> String:
 
 ## Host: the first of them who woke has Arman before their eyes, opposite the cages. Now they know whom he carried past them.
 func _on_arman_seen(player: Player) -> void:
+	# It waits by itself until the night goes on after the moment he is seen in.
+	MusicDirector.tell(&"basement")
 	# The words about the key come to their end first.
 	say(FarmTalks.ARMAN_SEEN if _talk.is_over() else [["*", "FST_ARMAN_SEE", 1.6]] + FarmTalks.ARMAN_SEEN.slice(1), player.global_position,
 		player.get_multiplayer_authority())

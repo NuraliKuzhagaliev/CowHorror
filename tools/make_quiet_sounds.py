@@ -1,0 +1,335 @@
+"""The single sounds a silence is broken with (`QuietDirector`) and what the menu's camcorder sounds like (`MenuSounds`).
+
+Usage (free: no service is asked; needs ffmpeg, NumPy and SciPy):
+    python tools/make_quiet_sounds.py RAW_DIR [NAME ...]
+
+Writes assets/audio/sfx/quiet/*.ogg (mono: they have a place in the world) and assets/audio/sfx/menu/*.ogg. RAW_DIR: the stems of
+tools/make_score.py (the chain and the bowl are cut from s_metal). The far ones already have the field or the wall between them and
+the ear in them: the speaker in the game only says from where.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from collections.abc import Callable
+from pathlib import Path
+
+import numpy as np
+from scipy.signal import fftconvolve
+
+sys.path.insert(0, str(Path(__file__).parent))
+import make_score as score  # noqa: E402
+from audio_measure import momentary_max  # noqa: E402
+from make_score import RATE, _pass, faded, hall, high, low, luck, slower, stem, times  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent / "assets/audio/sfx"
+CEILING_DB = -3.0
+
+Sound = np.ndarray
+SOUNDS: dict[str, Callable[[], tuple[Sound, float]]] = {}
+
+
+def sound(name: str) -> Callable[[Callable], Callable]:
+    def keep(build: Callable) -> Callable:
+        SOUNDS[name] = build
+        return build
+    return keep
+
+
+# --- Tools -----------------------------------------------------------------------------------------------------------
+
+def mono(made: Sound) -> Sound:
+    return made.mean(axis=0) if made.ndim == 2 else made
+
+
+def noise(seconds: float, seed: int) -> Sound:
+    return luck(seed).normal(size=int(seconds * RATE))
+
+
+def mixed(seconds: float, *parts: tuple[float, float, Sound]) -> Sound:
+    """(when, dB, what), each part with its loudest sample at 1 before."""
+    out = np.zeros(int(seconds * RATE))
+    for at, level, part in parts:
+        begin = int(at * RATE)
+        part = part[:len(out) - begin]
+        out[begin:begin + len(part)] += part / (np.abs(part).max() + 1e-9) * 10 ** (level / 20)
+    return out
+
+
+def rings(tones: list[tuple[float, float, float]], seconds: float, seed: int = 0) -> Sound:
+    """Something struck: (Hz, seconds it rings, how much of it)."""
+    time, rng = times(seconds), luck(seed)
+    return sum(size * np.sin(2 * np.pi * tone * time + rng.uniform(0, 0.4)) * np.exp(-time * 6.9 / fall) for tone, fall, size in tones)
+
+
+def knock(hertz: float, seed: int, dry: float = 1.0) -> Sound:
+    """Knuckles, a heel, a post: a body of wood that stops at once."""
+    time = times(0.4)
+    body = rings([(hertz, 0.16, 1.0), (hertz * 1.62, 0.11, 0.6), (hertz * 2.43, 0.08, 0.4), (hertz * 4.1, 0.05, 0.22)], 0.4, seed)
+    return body + 0.5 * dry * _pass(noise(0.4, seed), (300, 2600), "bandpass") * np.exp(-time * 90) / 2
+
+
+def tick(hertz: float, seed: int, fall: float = 380.0) -> Sound:
+    time = times(0.06)
+    return (0.7 * high(noise(0.06, seed), 900) / 3 + np.sin(2 * np.pi * hertz * time)) * np.exp(-time * fall)
+
+
+def motor(seconds: float, begin: float, end: float, seed: int) -> Sound:
+    """The little motor of a camcorder: gears over a whirr, off its speed a little."""
+    time = times(seconds)
+    speed = np.linspace(begin, end, len(time)) * (1 + 0.012 * np.sin(2 * np.pi * 9 * time))
+    turn = 2 * np.pi * np.cumsum(speed) / RATE
+    gears = np.sin(turn) + 0.5 * np.sin(2.01 * turn) + 0.35 * np.sin(5.03 * turn) * (0.6 + 0.4 * np.sin(turn / 11))
+    rub = _pass(noise(seconds, seed), (1400, 5200), "bandpass")
+    return faded(gears * 0.5 + rub * (0.7 + 0.3 * np.sin(turn / 11)), 0.03, 0.07)
+
+
+def far(made: Sound, metres: float, room: float = 2.6, dark: float = 900.0, seed: int = 4) -> Sound:
+    """Over a field or through walls: the top is gone, and more of it comes back than comes."""
+    tail = hall(room, dark, seed)[0]
+    made = np.concatenate([made, np.zeros(len(tail))])
+    near = low(made, max(5200 - metres * 32, 700))
+    echo = fftconvolve(near, tail)[:len(made)]
+    share = min(metres / 110, 0.8)
+    return faded(near * (1 - share) + echo * share * 2.2, 0.0, room * 0.5)
+
+
+# --- What breaks a silence -----------------------------------------------------------------------------------------------
+
+@sound("quiet/iron_far_1")
+def _() -> tuple[Sound, float]:
+    """A sheet of iron somewhere gives way to nobody."""
+    return far(mono(slower(score.iron(3), 74)), 90), -22.0
+
+
+@sound("quiet/iron_far_2")
+def _() -> tuple[Sound, float]:
+    return far(mono(slower(score.iron(0), 62)), 80), -22.0
+
+
+@sound("quiet/iron_far_3")
+def _() -> tuple[Sound, float]:
+    return far(mono(slower(score.iron(8)[:, :int(4 * RATE)], 70)), 100), -23.0
+
+
+@sound("quiet/chain_1")
+def _() -> tuple[Sound, float]:
+    """A chain that hangs still moves by one link."""
+    links = [(0.0, 0.0), (0.09, -7.0), (0.15, -4.0), (0.31, -12.0), (0.62, -15.0)]
+    return far(mixed(1.0, *((at, level, rings([(1310 + 190 * n, 0.3, 1.0), (2270 + 90 * n, 0.22, 0.7), (3880, 0.12, 0.5), (510, 0.1, 0.5)], 0.4, n))
+                            for n, (at, level) in enumerate(links))), 18, 1.4), -24.0
+
+
+@sound("quiet/chain_2")
+def _() -> tuple[Sound, float]:
+    links = [(0.0, -3.0), (0.06, 0.0), (0.21, -9.0), (0.27, -11.0)]
+    return far(mixed(0.9, *((at, level, rings([(1120 + 240 * n, 0.34, 1.0), (1990 + 70 * n, 0.2, 0.7), (3410, 0.12, 0.4), (430, 0.1, 0.6)], 0.4, 20 + n))
+                            for n, (at, level) in enumerate(links))), 22, 1.6), -24.0
+
+
+@sound("quiet/knock_1")
+def _() -> tuple[Sound, float]:
+    """One knock. Whoever knocks once does not want to be let in."""
+    return far(knock(118, 1), 24, 1.2), -21.0
+
+
+@sound("quiet/knock_2")
+def _() -> tuple[Sound, float]:
+    return far(mixed(1.2, (0.0, 0.0, knock(104, 2)), (0.52, -2.0, knock(104, 3))), 24, 1.2), -21.0
+
+
+@sound("quiet/knock_3")
+def _() -> tuple[Sound, float]:
+    return far(mixed(0.7, (0.0, 0.0, knock(86, 4)), (0.045, -9.0, knock(140, 5))), 30, 1.5), -21.0
+
+
+@sound("quiet/bell_1")
+def _() -> tuple[Sound, float]:
+    """A cracked bell a long way off, struck once, and not for the hour."""
+    return far(rings([(196, 5.0, 0.6), (392.5, 4.0, 1.0), (466, 3.2, 0.8), (588, 2.4, 0.5), (791, 1.6, 0.4), (1180, 0.8, 0.25)], 5.5, 8), 120, 4.0), -24.0
+
+
+@sound("quiet/bell_2")
+def _() -> tuple[Sound, float]:
+    return far(rings([(185, 5.0, 0.6), (371, 4.0, 1.0), (440, 3.4, 0.9), (556, 2.2, 0.5), (1102, 0.9, 0.25)], 5.5, 9), 130, 4.0), -25.0
+
+
+def _gasp(seconds: float, vowel: tuple[float, float], drawn_in: bool, seed: int) -> Sound:
+    time = times(seconds)
+    share = time / seconds
+    air = noise(seconds, seed)
+    made = sum(size * _pass(air, (tone * 0.82, tone * 1.2), "bandpass") for tone, size in ((vowel[0], 1.0), (vowel[1], 0.8), (3100, 0.35), (5200, 0.15)))
+    shape = share ** 1.6 * (1 - share ** 9) if drawn_in else (1 - share) ** 1.5 * np.minimum(share * 18, 1)
+    return made * shape
+
+
+@sound("quiet/breath_1")
+def _() -> tuple[Sound, float]:
+    """Somebody draws a breath, and keeps it."""
+    return faded(_gasp(0.85, (620, 1480), True, 11), 0.05, 0.03), -24.0
+
+
+@sound("quiet/breath_2")
+def _() -> tuple[Sound, float]:
+    """Somebody lets one go who has held it for a long time."""
+    return faded(mixed(2.0, (0.0, 0.0, _gasp(1.9, (480, 1180), False, 12)), (0.0, -14.0, np.sin(2 * np.pi * 92 * times(0.9)) * np.exp(-times(0.9) * 4))), 0.02, 0.5), -25.0
+
+
+@sound("quiet/stick_1")
+def _() -> tuple[Sound, float]:
+    """A dry stalk breaks under one foot."""
+    return _stick(21), -22.0
+
+
+@sound("quiet/stick_2")
+def _() -> tuple[Sound, float]:
+    return _stick(27), -22.0
+
+
+def _stick(seed: int) -> Sound:
+    rng, parts = luck(seed), []
+    for number in range(5):
+        at = 0.0 if number == 0 else float(rng.uniform(0.01, 0.13))
+        time = times(0.08)
+        snap = high(noise(0.08, seed + number), 700) * np.exp(-time * rng.uniform(140, 300))
+        parts.append((at, -2.5 * number, snap + 1.5 * np.sin(2 * np.pi * rng.uniform(420, 900) * time) * np.exp(-time * 130)))
+    return far(mixed(0.4, *parts), 14, 0.9, 1800)
+
+
+@sound("quiet/water_1")
+def _() -> tuple[Sound, float]:
+    """Something has gone into the river, and it was not small."""
+    time = times(1.6)
+    fall = _pass(noise(1.6, 31), (180, 2400), "bandpass") * np.minimum(time * 40, 1) * np.exp(-time * 4.2)
+    gulp = np.sin(2 * np.pi * np.cumsum(70 + 190 * np.exp(-((time - 0.34) / 0.13) ** 2)) / RATE) * np.exp(-((time - 0.34) / 0.16) ** 2)
+    return far(mixed(1.8, (0.0, 0.0, fall), (0.0, -1.0, gulp)), 45, 1.8), -23.0
+
+
+@sound("quiet/wing_1")
+def _() -> tuple[Sound, float]:
+    """One beat of wings that are too big, over the head."""
+    time = times(0.5)
+    beat = low(noise(0.5, 41), 620) * np.exp(-((time - 0.15) / 0.075) ** 2)
+    return faded(mixed(1.1, (0.0, 0.0, beat), (0.42, -5.0, beat), (0.0, -10.0, _pass(noise(0.5, 42), (900, 3600), "bandpass") * np.exp(-((time - 0.16) / 0.05) ** 2))), 0.01, 0.2), -23.0
+
+
+@sound("quiet/drag_1")
+def _() -> tuple[Sound, float]:
+    """A heavy thing is pulled by a hand's breadth overhead."""
+    time = times(0.9)
+    grip = np.abs(low(noise(0.9, 51), 26))
+    rub = _pass(noise(0.9, 52), (110, 1300), "bandpass") * grip / grip.max() * np.minimum(time * 14, 1)
+    rub *= np.where(time < 0.72, 1.0, np.exp(-(time - 0.72) * 60))
+    return far(mixed(1.2, (0.0, 0.0, rub), (0.72, -4.0, knock(74, 53))), 26, 1.2, 700), -22.0
+
+
+@sound("quiet/drop_1")
+def _() -> tuple[Sound, float]:
+    """One drop, into something deep."""
+    return far(mono(score.drop(61, 0.8)), 12, 2.4, 1900), -24.0
+
+
+@sound("quiet/drop_2")
+def _() -> tuple[Sound, float]:
+    return far(mono(score.drop(67, 0.62)), 12, 2.6, 1700), -24.0
+
+
+@sound("quiet/boards_1")
+def _() -> tuple[Sound, float]:
+    """A weight that was on one foot is on the other."""
+    time = times(1.3)
+    hertz = 128 + 46 * np.sin(np.pi * np.clip(time / 1.1, 0, 1)) + 9 * np.sin(2 * np.pi * 2.3 * time)
+    turn = np.cumsum(hertz) / RATE
+    slip = (turn % 1.0) < 0.10 + 0.05 * np.sin(2 * np.pi * 3.1 * time)
+    squeal = sum(size * _pass(slip.astype(float) - 0.1, (tone * 0.9, tone * 1.1), "bandpass") for tone, size in ((340, 1.0), (810, 0.8), (1460, 0.5), (2380, 0.25)))
+    return far(faded(squeal * np.sin(np.pi * np.clip(time / 1.15, 0, 1)) ** 0.6, 0.03, 0.15), 18, 1.0), -22.0
+
+
+# --- The menu: a camcorder that has lain in blood ---------------------------------------------------------------------------
+
+def _stuck(seed: int, size: float = 1.0) -> Sound:
+    """The wheel sticks a little and comes loose: wet."""
+    time = times(0.09)
+    return size * _pass(noise(0.09, seed), (420, 2100), "bandpass") * np.sin(np.pi * time / 0.09) ** 2 * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 61 * time)))
+
+
+for _number, (_hertz, _seed) in enumerate(((610, 101), (560, 102), (655, 103), (585, 104)), 1):
+    @sound(f"menu/move_{_number}")
+    def _(hertz: float = _hertz, seed: int = _seed) -> tuple[Sound, float]:
+        """The wheel, one notch."""
+        return faded(mixed(0.16, (0.0, 0.0, tick(hertz, seed)), (0.0, -9.0, knock(170, seed)), (0.018, -13.0, _stuck(seed))), 0.0, 0.05), -29.0
+
+
+@sound("menu/open")
+def _() -> tuple[Sound, float]:
+    """Into the checkpoints and the chapters: a relay, the zoom goes in, and it holds on something."""
+    return faded(mixed(1.1, (0.0, 0.0, tick(430, 111, 200)), (0.012, -5.0, knock(120, 112)), (0.05, -11.0, motor(0.52, 210, 330, 113)), (0.58, -6.0, tick(380, 114, 220)),
+                       (0.58, -9.0, low(rings([(61, 0.5, 1.0), (122, 0.3, 0.5)], 0.5), 300)), (0.05, -25.0, _groan(0.9, 115))), 0.0, 0.25), -25.0
+
+
+@sound("menu/back")
+def _() -> tuple[Sound, float]:
+    """Out again: the zoom lets go, shorter and lower."""
+    return faded(mixed(0.75, (0.0, -2.0, tick(390, 121, 220)), (0.03, -11.0, motor(0.34, 300, 190, 122)), (0.38, 0.0, tick(330, 123, 200)), (0.385, -7.0, knock(105, 124))), 0.0, 0.2), -26.0
+
+
+@sound("menu/choose")
+def _() -> tuple[Sound, float]:
+    """A key that goes down all the way."""
+    return faded(mixed(0.5, (0.0, 0.0, tick(300, 131, 160)), (0.0, -2.0, knock(92, 132)), (0.05, -9.0, tick(520, 133)), (0.02, -11.0, _stuck(134))), 0.0, 0.2), -24.0
+
+
+@sound("menu/refuse")
+def _() -> tuple[Sound, float]:
+    """It does not want to: the relay falls back twice, and something under it grinds."""
+    time = times(0.24)
+    grind = np.tanh(3 * np.sin(2 * np.pi * 58 * time)) * np.sin(np.pi * time / 0.24)
+    return faded(mixed(0.55, (0.0, 0.0, knock(132, 141)), (0.11, -1.0, knock(112, 142)), (0.02, -8.0, low(grind, 900)), (0.0, -6.0, tick(240, 143))), 0.0, 0.15), -25.0
+
+
+@sound("menu/start")
+def _() -> tuple[Sound, float]:
+    """The tape is pulled in, the heads take hold of it, and behind the glass a hook swings on its chain."""
+    hook = mono(slower(score.iron(1), 66))[:int(3.6 * RATE)]
+    time = times(1.3)
+    spin = motor(1.3, 60, 420, 153) * np.minimum(time, 1)
+    static = _pass(noise(2.2, 154), (900, 7000), "bandpass") * np.exp(-times(2.2) * 1.6)
+    return faded(mixed(4.2, (0.0, 0.0, tick(300, 151, 150)), (0.0, -1.0, knock(84, 152)), (0.12, -13.0, spin), (1.32, -3.0, knock(66, 155)), (1.33, -12.0, static),
+                       (1.33, -7.0, hook), (1.33, -4.0, low(rings([(46, 1.6, 1.0), (92, 0.9, 0.5)], 1.8), 260))), 0.0, 1.6), -21.0
+
+
+def _groan(seconds: float, seed: int) -> Sound:
+    time = times(seconds)
+    hertz = 74 - 12 * time / seconds + 2 * np.sin(2 * np.pi * 4.7 * time)
+    throat = (np.cumsum(hertz) / RATE % 1.0) - 0.5
+    return low(throat * (1 + 0.5 * low(noise(seconds, seed), 30)), 620) * np.sin(np.pi * time / seconds)
+
+
+# --- Out --------------------------------------------------------------------------------------------------------------
+
+def save(name: str, made: Sound, level: float) -> None:
+    made = high(np.concatenate([made, np.zeros(int(0.02 * RATE))]), 30)
+    made = made * 10 ** ((level - momentary_max(made)) / 20)
+    peak, ceiling = np.abs(made).max(), 10 ** (CEILING_DB / 20)
+    if peak > ceiling:
+        # Only the first crack goes over: bent, not turned down.
+        made = np.tanh(made / ceiling) * ceiling * 0.98
+    path = ROOT / f"{name}.ogg"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-", "-c:a", "libvorbis", "-q:a", "5", str(path)],
+                   input=made.astype(np.float32).tobytes(), check=True)
+    print(f"{name:20} {len(made) / RATE:5.2f} s  M.max {momentary_max(made):6.1f}  peak {20 * np.log10(np.abs(made).max()):6.1f}")
+
+
+def main() -> int:
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    score.RAW = Path(sys.argv[1])
+    for name in sys.argv[2:] or list(SOUNDS):
+        save(name, *SOUNDS[name]())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

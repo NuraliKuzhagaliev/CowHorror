@@ -20,7 +20,7 @@ const PIXEL: float = 2.0
 const LIFE_WIDTH: int = 400
 const LIFE_RATE: float = 7.0
 const POST: Shader = preload("res://assets/shaders/psx_post.gdshader")
-const SOUND_DB: float = -7.0
+const SOUND_DB: float = -14.0
 const SOUND_COMES: float = 1.6
 const UNHEARD_DB: float = -50.0
 ## Behind the settings: a share of the light.
@@ -163,15 +163,13 @@ func _paint() -> void:
 
 func _follow_visibility() -> void:
 	if is_visible_in_tree():
-		# No music and no hum: only the place.
+		# The place, and over it the piece of the menu (MusicDirector).
 		add_to_group(GROUP)
-		add_to_group(MusicDirector.SILENCE)
 		_wanted_sound = MenuPlace.SOUNDS[place]
 		redraw()
 	else:
-		for group: StringName in [GROUP, MusicDirector.SILENCE] as Array[StringName]:
-			if is_in_group(group):
-				remove_from_group(group)
+		if is_in_group(GROUP):
+			remove_from_group(GROUP)
 		_wanted_sound = ""
 		_sound.stop()
 

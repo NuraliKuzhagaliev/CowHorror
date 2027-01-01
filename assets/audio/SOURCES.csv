@@ -1,7 +1,5 @@
 file,licence,author,source_url,retrieved,notes
 music/lib/ambience_hall.ogg,cc0,congusbongus,https://opengameart.org/content/abandoned-passages-horror-ambience-loop,2026-12-12,converted by tools/import_sfx.py
-music/lib/chase_infestation.ogg,cc0,Joth,https://opengameart.org/content/ambience-pack-1-sci-fi-horror,2026-12-12,converted by tools/import_sfx.py
-music/lib/drone_cavern.ogg,cc0,Paul Wortmann,https://opengameart.org/content/dark-cavern-ambient,2026-12-12,converted by tools/import_sfx.py
 sfx/cow/cow_alert_1.wav,cc0,own; Ogrebane; Kenney,https://opengameart.org/content/monster-sound-effects-pack ; https://kenney.nl/assets/impact-sounds,2026-12-16,own growl and snort + monster_snarl pitched down (Ogrebane) + impact_punch_heavy (Kenney) + own cow_moo
 sfx/cow/cow_alert_2.wav,cc0,own; Ogrebane; Kenney,https://opengameart.org/content/monster-sound-effects-pack ; https://kenney.nl/assets/impact-sounds,2026-12-16,own growl and snort + monster_snarl pitched down (Ogrebane) + impact_punch_heavy (Kenney) + own cow_moo
 sfx/cow/cow_alert_3.wav,cc0,own; Ogrebane; Kenney,https://opengameart.org/content/monster-sound-effects-pack ; https://kenney.nl/assets/impact-sounds,2026-12-16,own growl and snort + monster_snarl pitched down (Ogrebane) + impact_punch_heavy (Kenney) + own cow_moo
@@ -707,3 +705,43 @@ sfx/ai/tv_window_loop.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),htt
 sfx/ai/wc_knock_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_arman_sounds.py; cut, levelled"
 sfx/ai/wc_knock_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_arman_sounds.py; cut, levelled"
 sfx/ai/wc_knock_back_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-01,"ElevenLabs eleven_text_to_sound_v3, prompt in tools/make_arman_sounds.py; cut, levelled"
+music/score/basement.ogg,ai-elevenlabs,"CowHorror, with stems by ElevenLabs (generated for CowHorror)",https://api.elevenlabs.io/v1/music,2027-01-01,"composed by tools/make_score.py from own synthesis and the ElevenLabs Music stems s_cello, s_choir (prompts and terms: docs/AUDIO_PASS.md section 9)"
+music/score/card.ogg,ai-elevenlabs,"CowHorror, with stems by ElevenLabs (generated for CowHorror)",https://api.elevenlabs.io/v1/music,2027-01-01,"composed by tools/make_score.py from own synthesis and the ElevenLabs Music stems s_cello, s_metal (prompts and terms: docs/AUDIO_PASS.md section 9)"
+music/score/caught.ogg,ai-elevenlabs,"CowHorror, with stems by ElevenLabs (generated for CowHorror)",https://api.elevenlabs.io/v1/music,2027-01-01,"composed by tools/make_score.py from own synthesis and the ElevenLabs Music stems s_cello, s_choir, s_metal (prompts and terms: docs/AUDIO_PASS.md section 9)"
+music/score/ending.ogg,ai-elevenlabs,"CowHorror, with stems by ElevenLabs (generated for CowHorror)",https://api.elevenlabs.io/v1/music,2027-01-01,"composed by tools/make_score.py from own synthesis and the ElevenLabs Music stems s_cello, s_choir (prompts and terms: docs/AUDIO_PASS.md section 9)"
+music/score/farm.ogg,ai-elevenlabs,"CowHorror, with stems by ElevenLabs (generated for CowHorror)",https://api.elevenlabs.io/v1/music,2027-01-01,"composed by tools/make_score.py from own synthesis and the ElevenLabs Music stems s_cello, s_choir, s_metal (prompts and terms: docs/AUDIO_PASS.md section 9)"
+music/score/hunt_close.ogg,ai-elevenlabs,"CowHorror, with stems by ElevenLabs (generated for CowHorror)",https://api.elevenlabs.io/v1/music,2027-01-01,"composed by tools/make_score.py from own synthesis and the ElevenLabs Music stems s_hunt (prompts and terms: docs/AUDIO_PASS.md section 9)"
+music/score/hunt_far.ogg,ai-elevenlabs,"CowHorror, with stems by ElevenLabs (generated for CowHorror)",https://api.elevenlabs.io/v1/music,2027-01-01,"composed by tools/make_score.py from own synthesis and the ElevenLabs Music stems s_hunt (prompts and terms: docs/AUDIO_PASS.md section 9)"
+music/score/hunt_near.ogg,ai-elevenlabs,"CowHorror, with stems by ElevenLabs (generated for CowHorror)",https://api.elevenlabs.io/v1/music,2027-01-01,"composed by tools/make_score.py from own synthesis and the ElevenLabs Music stems s_hunt (prompts and terms: docs/AUDIO_PASS.md section 9)"
+music/score/menu.ogg,ai-elevenlabs,"CowHorror, with stems by ElevenLabs (generated for CowHorror)",https://api.elevenlabs.io/v1/music,2027-01-01,"composed by tools/make_score.py from own synthesis and the ElevenLabs Music stems s_cello, s_choir, s_metal (prompts and terms: docs/AUDIO_PASS.md section 9)"
+music/score/ride.ogg,ai-elevenlabs,"CowHorror, with stems by ElevenLabs (generated for CowHorror)",https://api.elevenlabs.io/v1/music,2027-01-01,"composed by tools/make_score.py from own synthesis and the ElevenLabs Music stems s_cello, s_choir, s_metal (prompts and terms: docs/AUDIO_PASS.md section 9)"
+music/score/tape.ogg,ai-elevenlabs,"CowHorror, with stems by ElevenLabs (generated for CowHorror)",https://api.elevenlabs.io/v1/music,2027-01-01,"composed by tools/make_score.py from own synthesis and the ElevenLabs Music stems s_cello, s_choir, s_metal (prompts and terms: docs/AUDIO_PASS.md section 9)"
+sfx/quiet/bell_1.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/quiet/bell_2.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/quiet/boards_1.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/quiet/breath_1.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/quiet/breath_2.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/quiet/chain_1.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/quiet/chain_2.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/quiet/drag_1.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/quiet/drop_1.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/quiet/drop_2.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/quiet/iron_far_1.ogg,ai-elevenlabs,"CowHorror, with a stem by ElevenLabs (generated for CowHorror)",https://api.elevenlabs.io/v1/music,2027-01-01,"cut, slowed and placed by tools/make_quiet_sounds.py from the ElevenLabs Music stem s_metal (docs/AUDIO_PASS.md section 9)"
+sfx/quiet/iron_far_2.ogg,ai-elevenlabs,"CowHorror, with a stem by ElevenLabs (generated for CowHorror)",https://api.elevenlabs.io/v1/music,2027-01-01,"cut, slowed and placed by tools/make_quiet_sounds.py from the ElevenLabs Music stem s_metal (docs/AUDIO_PASS.md section 9)"
+sfx/quiet/iron_far_3.ogg,ai-elevenlabs,"CowHorror, with a stem by ElevenLabs (generated for CowHorror)",https://api.elevenlabs.io/v1/music,2027-01-01,"cut, slowed and placed by tools/make_quiet_sounds.py from the ElevenLabs Music stem s_metal (docs/AUDIO_PASS.md section 9)"
+sfx/quiet/knock_1.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/quiet/knock_2.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/quiet/knock_3.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/quiet/stick_1.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/quiet/stick_2.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/quiet/water_1.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/quiet/wing_1.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/menu/back.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/menu/choose.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/menu/move_1.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/menu/move_2.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/menu/move_3.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/menu/move_4.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/menu/open.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/menu/refuse.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_sounds.py
+sfx/menu/start.ogg,ai-elevenlabs,"CowHorror, with a stem by ElevenLabs (generated for CowHorror)",https://api.elevenlabs.io/v1/music,2027-01-01,"cut, slowed and placed by tools/make_quiet_sounds.py from the ElevenLabs Music stem s_metal (docs/AUDIO_PASS.md section 9)"

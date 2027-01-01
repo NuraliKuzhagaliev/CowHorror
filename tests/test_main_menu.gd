@@ -74,15 +74,14 @@ func _line(menu: MainMenu, key: String) -> Button:
 	return null
 
 
-func test_behind_the_menu_there_is_no_music() -> void:
+func test_behind_the_menu_there_is_its_own_piece() -> void:
 	var menu: MainMenu = _menu()
-	assert_not_null(get_tree().get_first_node_in_group(MusicDirector.SILENCE))
+	assert_not_null(get_tree().get_first_node_in_group(MenuStage.GROUP))
 	var music: MusicDirector = add_child_autofree(MusicDirector.new()) as MusicDirector
-	assert_eq(float(music.get(&"_score")), 0.0, "not even for the first moment")
-	await wait_process_frames(2)
-	assert_eq(float(music.get(&"_dark")), 0.0, "and the drone does not wait behind it")
+	await wait_until(func() -> bool: return music.played.has(&"menu"), 10.0)
+	assert_eq(music.playing(), &"menu")
 	menu.dismiss()
-	assert_null(get_tree().get_first_node_in_group(MusicDirector.SILENCE))
+	assert_null(get_tree().get_first_node_in_group(MenuStage.GROUP))
 
 
 ## The words and what they stand on, as WCAG counts it.

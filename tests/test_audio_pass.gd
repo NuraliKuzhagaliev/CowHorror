@@ -334,7 +334,7 @@ func test_the_ambience_bed_plays_on_the_ambience_bus() -> void:
 		var bus: StringName = (child as AudioStreamPlayer).bus
 		on_bus[bus] = (on_bus[bus] if on_bus.has(bus) else 0) + 1
 	assert_eq(on_bus.get(Settings.BUS_AMBIENCE), 1, "the hall bed")
-	assert_eq(on_bus.get(Settings.BUS_MUSIC), 2, "drone and chase")
+	assert_eq(on_bus.get(Settings.BUS_MUSIC), MusicDirector.PIECES.size() + 1, "the pieces and the hunt")
 	assert_false(on_bus.has(Settings.BUS_SFX), "nothing of the score on the effects bus")
 
 
