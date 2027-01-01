@@ -2,7 +2,8 @@ class_name Lobby
 extends Control
 ## The meeting under the bridge before the game: each friend rolls up on their own bike and rings, they hear each other
 ## (`LobbyVoice`), and ready is a bell. On the flip screen of Arman's camcorder stand the four heroes (a free one can be
-## taken, a friend can be muted), the bell for a guest and Start for the host, the invitation, the microphone and the way out.
+## taken, a friend can be muted, and by the host sent away), the bell for a guest and Start for the host, the invitation, the
+## microphone and the way out.
 ## The host decides everything (`Net`); this only shows it and asks.
 
 ## The player wants back to the first screen.
@@ -10,6 +11,8 @@ signal leave_requested
 
 const MAIN: String = "main"
 const FRIENDS: String = "friends"
+## The host's page about one friend: no sound of them, or out of the game with them.
+const FRIEND: String = "friend"
 const COLOURS: Array[Color] = [Color(0.86, 0.2, 0.18), Color(0.25, 0.45, 0.95), Color(0.25, 0.7, 0.35), Color(0.95, 0.75, 0.2)]
 const MESSAGE_AT: Rect2 = Rect2(392.0, 304.0, 352.0, 60.0)
 ## How long the lobby stays after Start when no loading screen comes (seconds).
@@ -35,6 +38,11 @@ var _voice_button: CameraRow
 var _leave_button: CameraRow
 var _code_label: Label
 var _friends: VBoxContainer
+var _friend_name: Label
+var _mute_button: CameraRow
+var _remove_button: CameraRow
+## Whom that page is about (0: nobody).
+var _friend: int = 0
 var _message: Label
 ## What is said while the host has not let us in yet (a translation key).
 var _waiting: String = ""
@@ -83,6 +91,7 @@ func _on_visibility_changed() -> void:
 	voice.close()
 	_view.queue_free()
 	_view = null
+	_friend = 0
 	riders = null
 	_heroes.clear()
 	_plates.clear()
@@ -109,6 +118,7 @@ func _build() -> void:
 	_screen = CameraPanel.create(_stage)
 	_build_main_page()
 	_friends = _screen.add_page(FRIENDS, "LOBBY_FRIENDS")
+	_build_friend_page()
 	_message = CameraPanel.make_strip(TapeDraw.AMBER)
 	_message.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -135,6 +145,22 @@ func _build_main_page() -> void:
 	_code_label = CameraPanel.make_note()
 	_code_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	page.add_child(_code_label)
+
+
+func _build_friend_page() -> void:
+	var page: VBoxContainer = _screen.add_page(FRIEND, "")
+	_friend_name = CameraPanel.make_note()
+	# Somebody else's name: shown as it is, never looked up as a key.
+	_friend_name.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	page.add_child(_friend_name)
+	_mute_button = _add_row(page, "Mute", "LOBBY_MUTE", _on_mute_pressed)
+	_remove_button = _add_row(page, "Remove", "UI_REMOVE_PLAYER", _on_remove_pressed)
+	# Whoever goes on to another line has thought better of it.
+	_remove_button.focus_exited.connect(func() -> void: _remove_button.text = "UI_REMOVE_PLAYER")
+	_add_row(page, "Back", "UI_BACK", func() -> void: _screen.turn_to(MAIN))
+	var note: Label = CameraPanel.make_note("UI_REMOVE_NOTE")
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	page.add_child(note)
 
 
 func _add_row(page: VBoxContainer, called: String, key: String, action: Callable) -> CameraRow:
@@ -184,6 +210,7 @@ func _refresh() -> void:
 	_code_label.visible = Net.steam.lobby_id != 0
 	_code_label.text = tr("UI_LOBBY_CODE") % Net.steam.lobby_id
 	_write_voice_mode()
+	_write_friend_page()
 	if is_in and not _was_in:
 		# Let in: the keys go from the way out to the bell.
 		(_start_button if _start_button.visible else _ready_button).grab_focus()
@@ -236,6 +263,22 @@ func _write_hero(hero: int, peer_id: int, is_in: bool) -> void:
 	_plates[hero].text = hero_name
 
 
+## Whoever has left takes their page along.
+func _write_friend_page() -> void:
+	if _friend == 0:
+		return
+	if not Net.registry.entries.has(_friend):
+		_friend = 0
+		if _screen.page == FRIEND:
+			_screen.turn_to(MAIN)
+		return
+	var entry: Dictionary = Net.registry.entries[_friend]
+	_screen.retitle(FRIEND, PlayerRegistry.CHARACTERS[int(entry["character"])])
+	_friend_name.text = readable(PlayerRegistry.account_of(entry))
+	_friend_name.visible = _friend_name.text != ""
+	_mute_button.text = "LOBBY_UNMUTE" if voice.muted.has(_friend) else "LOBBY_MUTE"
+
+
 ## "you", or what their account is called.
 func _who(peer_id: int) -> String:
 	if peer_id == multiplayer.get_unique_id():
@@ -261,8 +304,10 @@ func _how(peer_id: int) -> String:
 
 
 func _message_text() -> String:
-	var can_mute: bool = Net.steam.is_available and Net.registry.entries.size() > 1 and not _is_starting
-	return _what_is_going_on() + ("\n" + tr("LOBBY_MUTE_HINT") if can_mute else "")
+	var hint: String = ""
+	if Net.registry.entries.size() > 1 and not _is_starting:
+		hint = "LOBBY_FRIEND_HINT" if multiplayer.is_server() else "LOBBY_MUTE_HINT" if Net.steam.is_available else ""
+	return _what_is_going_on() + ("\n" + tr(hint) if hint != "" else "")
 
 
 ## One line about what everybody is waiting for.
@@ -285,14 +330,40 @@ func _what_is_going_on() -> String:
 
 # ---- what is pressed --------------------------------------------------------------------------------------------------------
 
-## A free hero is taken; a friend is heard or not.
+## A free hero is taken; a friend is heard or not. The host may also send them away: a page of its own asks which.
 func _on_hero_pressed(hero: int) -> void:
 	var holder: int = Net.registry.owner_of(hero)
 	if holder == 0:
 		Net.choose_character(hero)
 	elif holder != multiplayer.get_unique_id():
-		voice.toggle_mute(holder)
-		_refresh()
+		if multiplayer.is_server():
+			_open_friend_page(holder)
+		else:
+			voice.toggle_mute(holder)
+			_refresh()
+
+
+func _open_friend_page(peer_id: int) -> void:
+	_friend = peer_id
+	_remove_button.text = "UI_REMOVE_PLAYER"
+	_write_friend_page()
+	_screen.turn_to(FRIEND)
+	# Always on the harmless one first, wherever the keys were the last time.
+	_mute_button.grab_focus()
+
+
+func _on_mute_pressed() -> void:
+	voice.toggle_mute(_friend)
+	_refresh()
+
+
+## It asks once more: whoever is removed cannot come back into this game.
+func _on_remove_pressed() -> void:
+	if _remove_button.text != "UI_REMOVE_SURE":
+		_remove_button.text = "UI_REMOVE_SURE"
+		return
+	Net.remove_player(_friend)
+	_screen.turn_to(MAIN)
 
 
 func _toggle_ready() -> void:

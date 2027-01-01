@@ -112,6 +112,13 @@ func add_page(called: String, head: String) -> VBoxContainer:
 	return lines
 
 
+## A page that is about something else every time it is turned to; `head` is the key of its title.
+func retitle(called: String, head: String) -> void:
+	_pages[called].set_meta(&"head", head)
+	if page == called:
+		title.text = head
+
+
 ## Turns to a page. The keys go to the line that had them there last, or to the first that can be pressed.
 func turn_to(called: String) -> void:
 	var held: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
