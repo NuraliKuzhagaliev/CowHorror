@@ -15,162 +15,18 @@ instruments in every layer; all of it in one large dark room; and the silence be
 
 from __future__ import annotations
 
-import subprocess
 import sys
-from functools import lru_cache
 from pathlib import Path
 
-import numpy as np
-
 sys.path.insert(0, str(Path(__file__).parent))
-from make_score import OUT, RATE, Song, Sound, backwards, faded, high, low, luck, seamless, times  # noqa: E402
-from scipy.signal import fftconvolve  # noqa: E402
+from score_kit import (  # noqa: E402
+    ANVIL, BASSES, BASSES_HELD, BASS_DRUM, BIG_DRUM, BRAKE, CELLOS, GONG, OUT, RATE, RUBBED, STRUCK, Song, TORN_OFF, TROMBONE, TUBA,
+    VIOLAS, VIOLINS, backwards, bent, bowed, breath, climbing, cut, driven, faded, held_under, loudness, low, luck, sample,
+    seamless, swelling, times, torn, use, write,
+)
+import numpy as np  # noqa: E402
 
 LAYERS = ("far", "near", "close")
-# The sum of the three stays under this.
-CEILING = 10 ** (-2.5 / 20)
-SAMPLES = Path()
-# Above this there is nothing: no bright sound in the dark.
-TOP = 5200.0
-
-# Where the samples lie, and their lowest and highest notes that are used.
-NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
-BASS_DRUM = "VSCO-2-CE/VSCO 1 Percussion/drums/bass/bdrum"
-BIG_DRUM = "VSCO-2-CE/VSCO 1 Percussion/drums/other/ethnic/giant/mallet/EthnicLargeMallet_hit_ff"
-RUBBED = "VCSL/Membranophones/Struck Membranophones/Bass Drum 2/bassdrum_rub"
-BRAKE = "VCSL/Idiophones/Struck Idiophones/Brake Drum/BrakeDrum"
-BASSES = "VSCO-2-CE/Strings/Solo Contrabass/Trem/BKCtbss_Trem_{}_v2_rr1.wav"
-BASSES_HELD = "VSCO-2-CE/Strings/Solo Contrabass/SusNV/BKCtbss_SusNV_{}_v3_rr1.wav"
-CELLOS = "VSCO-2-CE/Strings/Cello Section/trem/trem_{}_v2_1.wav"
-VIOLAS = "VSCO-2-CE/Strings/Viola Section/trem/Violas_trem_{}_v2_rr1.wav"
-VIOLINS = "VSCO-2-CE/Strings/Violin Section/Trem/VlnEns_Trem_{}_v2.wav"
-TUBA = "VSCO-2-CE/Brass/Tuba/sus/Tuba3_sus_{}_v3_rr1_Mid.wav"
-TROMBONE = "VSCO-2-CE/Brass/Tenor Trombone/sus/tenortbn_sus_{}_v3_1.wav"
-TORN_OFF = "VSCO-2-CE/Brass/OldTrombone/Fall/Trombone_Fall_{}.wav"
-VIOLIN = "VSCO-2-CE/Strings/Solo Violin/Trem/LLVln_trem_{}_v2_rr1.wav"
-STRUCK = "VSCO-2-CE/Miscellania Raw/Misc 1/metal_hit{}.wav"
-BRICK = "VSCO-2-CE/Miscellania Raw/Misc 1/brick_scrape{}.wav"
-GONG = "VSCO-2-CE/VSCO 1 Percussion/varMetal/Gong/gong_{}.wav"
-ANVIL = "VCSL/Idiophones/Struck Idiophones/Anvil/Anvil_Hit{}_v3_rr1_Mid.wav"
-BOWED_METAL = "VCSL/Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_bow_{}.wav"
-THROAT = "VCSL/Aerophones/Lip Aerophones/Didgeridoo/Didgeridoo1_{}_Main.wav"
-
-
-# --- Tools -----------------------------------------------------------------------------------------------------------
-
-@lru_cache(maxsize=None)
-def _read(path: Path) -> Sound:
-    data = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "2", "-ar", str(RATE), "-f", "f32le", "-"], capture_output=True, check=True).stdout
-    sound = np.frombuffer(data, np.float32).reshape(-1, 2).T
-    return sound / np.abs(sound).max()
-
-
-def sample(name: str) -> Sound:
-    return _read(SAMPLES / name)
-
-
-def bent(sound: Sound, steps: float, to: float | None = None) -> Sound:
-    """Played so many semitones higher (lower: slower and heavier), on the way to `to` when that is given."""
-    path = np.linspace(steps, steps if to is None else to, 64)
-    length = int(sound.shape[1] / np.mean(2 ** (path / 12)))
-    at = np.cumsum(2 ** (np.interp(np.linspace(0, 63, length), np.arange(64), path) / 12))
-    return np.stack([np.interp(at, np.arange(sound.shape[1]), side, right=0.0) for side in sound])
-
-
-def cut(sound: Sound, seconds: float, fade: float = 0.2) -> Sound:
-    return faded(sound[:, :int(seconds * RATE)], 0.002, fade)
-
-
-def driven(sound: Sound, by: float) -> Sound:
-    """Hit so hard that the recording gives way: a low blow is then heard on small speakers too."""
-    return np.tanh(sound * by) / np.tanh(by)
-
-
-def note_of(name: str) -> int:
-    return (int(name[-1]) + 2) * 12 + NAMES.index(name[:-1])
-
-
-def notes_of(pattern: str) -> dict[int, Sound]:
-    folder, file = (SAMPLES / pattern).parent, Path(pattern).name
-    before, after = file.split("{}")
-    found = {one.name[len(before):len(one.name) - len(after)]: one for one in folder.iterdir() if one.name.startswith(before) and one.name.endswith(after)}
-    return {note_of(name): _read(path) for name, path in found.items()}
-
-
-def bowed(pattern: str, seconds: float, notes: Sound, seed: int) -> Sound:
-    """A section that never stops bowing: `notes` is where its fingers are at every moment (semitones, one for each sample).
-    Short pieces of the nearest recorded note are laid over each other, each one sliding as the fingers do."""
-    have, rng, count = notes_of(pattern), luck(seed), int(seconds * RATE)
-    size = int(1.5 * RATE)
-    hop, window = size // 3, np.hanning(size) / 1.5
-    out = np.zeros((2, count + size), np.float32)
-    for start in range(-size + hop, count, hop):
-        begin = max(start, 0)
-        way = notes[np.clip(np.arange(start, start + size), 0, count - 1)]
-        near = min(have, key=lambda one: abs(one - way.mean()))
-        source, rate = have[near], 2 ** ((way - near) / 12)
-        reach = int(rate.sum()) + 2
-        room = max(int(source.shape[1] * 0.62) - reach, int(0.3 * RATE) + 1)
-        at = rng.integers(int(0.3 * RATE), room + 1) + np.cumsum(rate)
-        piece = np.stack([np.interp(at, np.arange(source.shape[1]), side, right=0.0) for side in source]) * window
-        out[:, begin:start + size] += piece[:, begin - start:]
-    return out[:, :count] / np.sqrt((out[:, :count] ** 2).mean()) * 0.18
-
-
-def climbing(pattern: str, low_note: float, high_note: float, turns: int, seconds: float, seed: int) -> Sound:
-    """Climbs from one note to the other while the piece goes round `turns` times, comes out of nothing and is lost in nothing. Laid
-    on the circle there is always one of it further down and one further up: it climbs for ever and arrives nowhere."""
-    whole = turns * seconds
-    time = times(whole)
-    share = time / whole
-    shake = 0.35 * np.sin(2 * np.pi * time / 3.7 + seed) * np.sin(2 * np.pi * time / 11.3 + 2 * seed)
-    return bowed(pattern, whole, low_note + (high_note - low_note) * share + shake, seed) * np.sin(np.pi * share) ** 1.5
-
-
-def swelling(seconds: float, turns: tuple[int, int, int], depth_db: float, seed: int) -> Sound:
-    """Surges that belong to no bar; whole turns in the length, so the circle holds."""
-    turn, rng = 2 * np.pi * times(seconds) / seconds, luck(seed)
-    wave = sum(np.sin(one * turn + rng.uniform(0, 6.28)) for one in turns) / 3
-    return 10 ** (depth_db * (wave - 1) / 2 / 20)
-
-
-class Chase(Song):
-    """A song in a large dark room: a barn as big as a hangar, wet stone, nothing soft in it. The voice of the walls stays for seconds, the high dies at once,
-    and under a hundred hertz there is next to nothing of it: feet that melt into each other are only a rumble."""
-
-    def finished(self, *_: object) -> Sound:
-        echo = _dark_room()
-        wet = np.stack([fftconvolve(self.wet[side], echo[side]) for side in range(2)])
-        made = self.dry.copy()
-        self._add(made, 0, wet)
-        # Filtered three times round, the middle kept: no edge.
-        return high(low(np.concatenate([made] * 3, axis=1), TOP), 28)[:, self.count:2 * self.count]
-
-
-@lru_cache(maxsize=None)
-def _dark_room() -> Sound:
-    """Its walls first, one by one, then all of it. Each band dies at its own pace."""
-    seconds, rng = 5.0, luck(77)
-    time, room = times(seconds), np.zeros((2, int(seconds * RATE)))
-    for under, over, dies, much in ((70, 170, 1.1, 0.35), (170, 500, 2.3, 0.9), (500, 1400, 1.8, 0.55), (1400, 4200, 0.9, 0.22)):
-        band = high(low(rng.normal(size=room.shape), over), under)
-        room += much * band / np.abs(band).std() * np.exp(-time * 6.9 / dies)
-    room *= 1 - np.exp(-time / 0.05)
-    room /= np.sqrt((room ** 2).sum(axis=1, keepdims=True))
-    for wall in range(9):
-        for side in range(2):
-            room[side, int((0.017 + 0.013 * wall + rng.uniform(0, 0.009)) * RATE)] += 0.3 * 0.8 ** wall * rng.choice((-1, 1))
-    return high(high(low(room, 3200), 105), 105)
-
-
-def breath(steps: float, seconds: float, seed: int) -> Sound:
-    """What is behind them has lungs: brick dragged over brick, slowed until it is air through something wet, and a throat under it."""
-    air = bent(sample(BRICK.format("2" if seed % 2 else "")), steps, steps - 3)
-    throat = bent(sample(THROAT.format(("BarkDown2", "Sus3", "Phrase1")[seed % 3])), steps + 1, steps - 4)
-    count = int(seconds * RATE)
-    shape = np.interp(np.linspace(0, 1, count), (0, 0.18, 0.6, 1), (0, 1, 0.7, 0))
-    size = lambda sound: np.pad(sound, ((0, 0), (0, max(0, count - sound.shape[1]))))[:, :count] * shape  # noqa: E731
-    return driven(high(1.0 * size(air) + 0.75 * size(throat), 55), 2.2)
 
 
 # --- A: the heart and the iron -----------------------------------------------------------------------------------------
@@ -187,7 +43,7 @@ RUNS = (
 def heart_and_iron() -> tuple[float, list[Song]]:
     """No note in it. Something very heavy runs, stumbles, stands still and listens; iron it runs into; its breath. And it gains."""
     seconds, rng = 31.0, luck(4)
-    far, near, close = (Chase(seconds, True) for _ in LAYERS)
+    far, near, close = (Song(seconds, True) for _ in LAYERS)
     feet = [sample(f"{BASS_DRUM}{one}.wav") for one in ("_muted_fff_1", "_muted_fff_2", "3_fff_1", "_muted_ff_1")]
     hard = [sample(f"{BIG_DRUM}_{one}.wav") for one in (1, 2)]
     struck = [sample(STRUCK.format(one)) for one in (9, 8, 6, 7)] + [sample(f"{BRAKE}1_Hammer_v3_rr1_Mid.wav")]
@@ -222,20 +78,10 @@ def heart_and_iron() -> tuple[float, list[Song]]:
 
 # --- B: the strings ----------------------------------------------------------------------------------------------------
 
-def torn(low_note: float, up: float, seconds: float, seed: int) -> Sound:
-    """Three violins bowed until they break: a few quarter tones apart, sliding up, and the metal of a bowed cymbal in the same scream."""
-    count = int(seconds * RATE)
-    way = np.linspace(0, 1, count) ** 1.8 * up
-    bows = sum(bowed(VIOLIN, seconds, low_note + shift + way * pull, seed + index) for index, (shift, pull) in enumerate(((0.0, 1.0), (1.4, 0.8), (2.7, 1.25))))
-    metal = bent(sample(BOWED_METAL.format(13))[:, int(1.1 * RATE):], -9, -4)
-    metal = np.pad(metal, ((0, 0), (0, max(0, count - metal.shape[1]))))[:, :count]
-    return driven(high(1.6 * bows + 0.8 * metal, 260), 3.5)
-
-
 def strings_that_climb() -> tuple[float, list[Song]]:
     """A wall of bows that climbs and climbs. Every section at its own pace, so no chord ever stands still long enough to be one."""
     seconds = 34.0
-    far, near, close = (Chase(seconds, True) for _ in LAYERS)
+    far, near, close = (Song(seconds, True) for _ in LAYERS)
     for voice, (shift, gain) in enumerate(((0.0, -2), (1.1, -3), (6.4, -6))):
         far.lay(voice * 9.3, low(driven(climbing(BASSES, 26 + shift, 43 + shift, 3, seconds, 11 + voice), 2.6), 900), gain, far=0.2, side=(-0.4, 0.4, 0.0)[voice])
     # Low brass pushes from below, each time a little higher, never twice after the same wait.
@@ -270,7 +116,7 @@ def almost_silence() -> tuple[float, list[Song]]:
     """One low bowed note under the floor and a heart. Every layer puts beats between the beats that are there, so the heart is twice
     and then four times as fast the nearer she is; and once in the round, when she is right there, the strings tear."""
     seconds, count, rng = 30.0, 19, luck(8)
-    far, near, close = (Chase(seconds, True) for _ in LAYERS)
+    far, near, close = (Song(seconds, True) for _ in LAYERS)
     lub, dub = (sample(f"{BASS_DRUM}_muted_{one}_1.wav") for one in ("mf", "mp"))
 
     def beat(song: Song, at: float, gain: float) -> None:
@@ -310,23 +156,6 @@ def almost_silence() -> tuple[float, list[Song]]:
 
 # --- Out --------------------------------------------------------------------------------------------------------------
 
-def loudness(sound: Sound) -> float:
-    data = sound.T.astype(np.float32).tobytes()
-    said = subprocess.run(["ffmpeg", "-hide_banner", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-", "-af", "ebur128", "-f", "null", "-"], input=data, capture_output=True, check=True).stderr.decode()
-    return float(said.rsplit("I:", 1)[1].split("LUFS")[0])
-
-
-def held_under(layers: list[Sound]) -> list[Sound]:
-    """The sum of them kept under the ceiling by one hand on all three: what is heard together was mixed together."""
-    over = np.abs(sum(layers)).max(axis=0)
-    wide = int(0.004 * RATE)
-    around = np.concatenate([over[-4 * wide:], over, over[:4 * wide]])
-    blocks = np.lib.stride_tricks.sliding_window_view(around, 2 * wide + 1).max(axis=1)
-    hand = np.minimum(1.0, CEILING / np.maximum(blocks, 1e-9))
-    hand = np.convolve(hand, np.hanning(2 * wide + 1) / np.hanning(2 * wide + 1).sum(), "same")
-    return [one * hand[3 * wide:3 * wide + over.size] for one in layers]
-
-
 # Who it is, how loud the three together are (LUFS), and how each layer stands in it (dB).
 CANDIDATES = {
     "a": (heart_and_iron, -15.0, (0.0, 0.0, 0.0)),
@@ -336,10 +165,10 @@ CANDIDATES = {
 
 
 def main() -> int:
-    global SAMPLES
     if len(sys.argv) < 3:
         sys.exit(__doc__)
-    SAMPLES, demo = (Path(one) for one in sys.argv[1:3])
+    use(Path(sys.argv[1]))
+    demo = Path(sys.argv[2])
     for name in sys.argv[3:] or list(CANDIDATES):
         build, level, stand = CANDIDATES[name]
         seconds, songs = build()
@@ -348,15 +177,10 @@ def main() -> int:
             gain = 10 ** ((level - loudness(sum(layers))) / 20)
             layers = held_under([one * gain for one in layers])
         for called, made in zip(LAYERS, layers, strict=True):
-            _write(OUT / f"hunt_{name}_{called}.ogg", made, ["-c:a", "libvorbis", "-q:a", "4"])
-        _write(demo / f"hunt_{name}.wav", sum(layers), [])
+            write(OUT / f"hunt_{name}_{called}.ogg", made, ["-c:a", "libvorbis", "-q:a", "4"])
+        write(demo / f"hunt_{name}.wav", sum(layers), [])
         print(f"hunt_{name}  {seconds:.0f} s  {loudness(sum(layers)):.1f} LUFS  layers {[round(loudness(one), 1) for one in layers]}  peak {20 * np.log10(np.abs(sum(layers)).max()):.1f} dB")
     return 0
-
-
-def _write(path: Path, made: Sound, how: list[str]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-", *how, str(path)], input=made.T.astype(np.float32).tobytes(), check=True)
 
 
 if __name__ == "__main__":

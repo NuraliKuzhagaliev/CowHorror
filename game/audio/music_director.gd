@@ -21,7 +21,7 @@ const PIECES: Dictionary[StringName, Vector3] = {
 }
 const ROUND: Array[StringName] = [&"menu"]
 ## The circle is cut in its quietest moment; here is where it was composed to begin (tools/make_score.py says it).
-const MENU_FROM: float = 87.53
+const MENU_FROM: float = 77.36
 ## Which music of being hunted is heard: a (the heart and the iron), b (the strings) or c (almost silence). The owner has not chosen
 ## yet: this is the only place to change, and then the files of the other two can go.
 const HUNT_IS: StringName = &"c"

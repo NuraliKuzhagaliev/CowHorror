@@ -3,8 +3,8 @@
 Usage (free: no service is asked; needs ffmpeg, NumPy and SciPy):
     python tools/make_quiet_sounds.py RAW_DIR [NAME ...]
 
-Writes assets/audio/sfx/quiet/*.ogg (mono: they have a place in the world) and assets/audio/sfx/menu/*.ogg. RAW_DIR: the stems of
-tools/make_score.py (the chain and the bowl are cut from s_metal). The far ones already have the field or the wall between them and
+Writes assets/audio/sfx/quiet/*.ogg (mono: they have a place in the world) and assets/audio/sfx/menu/*.ogg. RAW_DIR: the stem
+s_metal (.mp3), made once with ElevenLabs Music (docs/AUDIO_PASS.md; the chain and the bowl are cut from it). The far ones already have the field or the wall between them and
 the ear in them: the speaker in the game only says from where.
 """
 
@@ -16,17 +16,18 @@ from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
-from scipy.signal import fftconvolve
+from scipy.signal import fftconvolve, resample_poly
 
 sys.path.insert(0, str(Path(__file__).parent))
-import make_score as score  # noqa: E402
 from audio_measure import momentary_max  # noqa: E402
-from make_score import RATE, _pass, faded, hall, high, low, luck, slower, stem, times  # noqa: E402
+from score_kit import RATE, _pass, faded, high, low, luck, times  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent / "assets/audio/sfx"
 CEILING_DB = -3.0
 
 Sound = np.ndarray
+RAW = Path()
+_stems: dict[str, Sound] = {}
 SOUNDS: dict[str, Callable[[], tuple[Sound, float]]] = {}
 
 
@@ -38,6 +39,50 @@ def sound(name: str) -> Callable[[Callable], Callable]:
 
 
 # --- Tools -----------------------------------------------------------------------------------------------------------
+
+def stem(name: str, start: float, end: float, fade: tuple[float, float] = (0.05, 0.4)) -> Sound:
+    """Seconds `start` to `end` of a stem, stereo (2, n), its loudest sample at 1."""
+    if name not in _stems:
+        data = subprocess.run(["ffmpeg", "-v", "error", "-i", str(RAW / f"{name}.mp3"), "-ac", "2", "-ar", str(RATE), "-f", "f32le", "-"],
+                              capture_output=True, check=True).stdout
+        _stems[name] = np.frombuffer(data, np.float32).astype(np.float64).reshape(-1, 2).T
+    cut = _stems[name][:, int(start * RATE):int(end * RATE)]
+    return faded(cut / np.abs(cut).max(), *fade)
+
+
+def slower(sound: Sound, percent: int) -> Sound:
+    """As a tape that runs at so many percent of its speed: longer and deeper."""
+    return resample_poly(sound, 100, percent, axis=-1)
+
+
+def hall(seconds: float, dark: float, seed: int) -> Sound:
+    """The echo of a big wet room without a ceiling lamp."""
+    time, rng = times(seconds), luck(seed)
+    tail = rng.normal(size=(2, len(time))) * np.exp(-time * 6.9 / seconds)
+    bright = low(tail, dark * 3) * np.exp(-time * 3.0)
+    made = low(tail, dark) + 0.5 * bright
+    made[:, :int(0.018 * RATE)] = 0
+    return made / np.sqrt((made ** 2).sum(axis=1, keepdims=True))
+
+
+def drop(seed: int, deep: float = 1.0) -> Sound:
+    """Something thicker than water falls into a pail that is not empty."""
+    rng, time = luck(seed), times(0.5)
+    start = rng.uniform(330, 560) * deep
+    rise = start * (1 + 1.1 * (1 - np.exp(-time * 26)))
+    plop = np.sin(2 * np.pi * np.cumsum(rise) / RATE) * np.exp(-time * 21) * (1 - np.exp(-time * 420))
+    tap = high(rng.normal(size=len(time)), 1500) * np.exp(-time * 240)
+    tin = sum(np.sin(2 * np.pi * tone * time) * np.exp(-time * fall) for tone, fall in ((1180 * deep, 24), (1907 * deep, 30), (2873, 41)))
+    made = plop + 0.10 * tap + 0.05 * tin
+    side = rng.uniform(0.25, 0.75)
+    return np.stack([made * (1 - side), made * side]) * 1.4
+
+
+def iron(which: int) -> Sound:
+    """Chain, hook, bowl and bow: 0 and 1 struck, 2 short, 3 a heavy one, 4 a thin shriek, 5 a heavy one, 6 a shriek, 7 a scrape, 8 a struck one."""
+    return stem("s_metal", *((0.3, 2.7), (2.7, 9.8), (15.7, 20.5), (23.6, 30.4), (30.4, 37.5), (45.5, 54.5), (56.6, 63.4), (64.0, 68.8), (70.0, 79.5))[which],
+                fade=(0.01, 1.5))
+
 
 def mono(made: Sound) -> Sound:
     return made.mean(axis=0) if made.ndim == 2 else made
@@ -100,17 +145,17 @@ def far(made: Sound, metres: float, room: float = 2.6, dark: float = 900.0, seed
 @sound("quiet/iron_far_1")
 def _() -> tuple[Sound, float]:
     """A sheet of iron somewhere gives way to nobody."""
-    return far(mono(slower(score.iron(3), 74)), 90), -22.0
+    return far(mono(slower(iron(3), 74)), 90), -22.0
 
 
 @sound("quiet/iron_far_2")
 def _() -> tuple[Sound, float]:
-    return far(mono(slower(score.iron(0), 62)), 80), -22.0
+    return far(mono(slower(iron(0), 62)), 80), -22.0
 
 
 @sound("quiet/iron_far_3")
 def _() -> tuple[Sound, float]:
-    return far(mono(slower(score.iron(8)[:, :int(4 * RATE)], 70)), 100), -23.0
+    return far(mono(slower(iron(8)[:, :int(4 * RATE)], 70)), 100), -23.0
 
 
 @sound("quiet/chain_1")
@@ -227,12 +272,12 @@ def _() -> tuple[Sound, float]:
 @sound("quiet/drop_1")
 def _() -> tuple[Sound, float]:
     """One drop, into something deep."""
-    return far(mono(score.drop(61, 0.8)), 12, 2.4, 1900), -24.0
+    return far(mono(drop(61, 0.8)), 12, 2.4, 1900), -24.0
 
 
 @sound("quiet/drop_2")
 def _() -> tuple[Sound, float]:
-    return far(mono(score.drop(67, 0.62)), 12, 2.6, 1700), -24.0
+    return far(mono(drop(67, 0.62)), 12, 2.6, 1700), -24.0
 
 
 @sound("quiet/boards_1")
@@ -291,7 +336,7 @@ def _() -> tuple[Sound, float]:
 @sound("menu/start")
 def _() -> tuple[Sound, float]:
     """The tape is pulled in, the heads take hold of it, and behind the glass a hook swings on its chain."""
-    hook = mono(slower(score.iron(1), 66))[:int(3.6 * RATE)]
+    hook = mono(slower(iron(1), 66))[:int(3.6 * RATE)]
     time = times(1.3)
     spin = motor(1.3, 60, 420, 153) * np.minimum(time, 1)
     static = _pass(noise(2.2, 154), (900, 7000), "bandpass") * np.exp(-times(2.2) * 1.6)
@@ -312,7 +357,7 @@ for _number, (_seed, _deep) in enumerate(((171, 0.62), (176, 0.72), (183, 0.56))
     @sound(f"menu/drip_{_number}")
     def _(seed: int = _seed, deep: float = _deep) -> tuple[Sound, float]:
         """It has run down the camcorder, and falls."""
-        return far(mono(score.drop(seed, deep)), 6, 1.1, 1500), -35.0
+        return far(mono(drop(seed, deep)), 6, 1.1, 1500), -35.0
 
 
 @sound("menu/bulb_dies")
@@ -380,9 +425,10 @@ def save(name: str, made: Sound, level: float) -> None:
 
 
 def main() -> int:
+    global RAW
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    score.RAW = Path(sys.argv[1])
+    RAW = Path(sys.argv[1])
     for name in sys.argv[2:] or list(SOUNDS):
         save(name, *SOUNDS[name]())
     return 0

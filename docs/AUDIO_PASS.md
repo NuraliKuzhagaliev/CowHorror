@@ -263,20 +263,30 @@ silence, somebody hunts, the locusts come or a scene wants none. Lines and voice
 | `card` | a chapter's card: one blow | 11 s |
 | `ending` | the last screen | 112 s |
 
-`tools/make_score.py` composes them: a detuned piano, a sub under the floor, drops, a heart, a hall and a worn cassette with its hiss are own
-synthesis; the low strings, the people under the floor and the bowed iron are cut from three recordings of ElevenLabs
-Music. His whistle (D6 E6 G6 E6 D6 B5) is the motif, lower and slower. The recordings are not in the repository.
+`tools/make_score.py` composes them from recorded instruments only (VSCO 2 CE and VCSL, CC0; tools and room: `tools/score_kit.py`). The first
+score had a piano, a low tone, a heart, drops and a whistle made of sine waves, stems by ElevenLabs Music, and a tune one could hum; the owner
+called that sound cheap, and all of it is gone. Lengths, moments and levels are as they were. There is no tune any more. An old upright is
+struck a few times in a piece, a little too low; the rest is basses and soft cellos that lean on each other, a big drum rolled until it is no
+drum, a gong slowed to the wall of a barn, bells too far off to be sure of, bowed metal, a chain, and the room. The menu is at its loudest for a
+few seconds at a time, and the faint room under it never stops. Nothing generated is left in `music/score`, so no terms but CC0 bind it.
 
-Prompts (`music_v1`, 2027-01-01, 480 s with three that are not used any more, 6000 credits):
+One recording by ElevenLabs Music (`music_v1`, 2027-01-01) is still in four single sounds (`sfx/quiet/iron_far_1` to `_3`, `sfx/menu/start`):
 
-- `s_cello`: "Solo low strings stem for a horror film, nothing else playing: one cello and one double bass, bowed extremely slowly and with too much pressure, groaning and scraping near the bridge, sliding microtonally between two notes a semitone apart. Each long stroke swells out of silence and dies back into silence, with several seconds of nothing between the strokes. No melody, no reverb pad, no drums, no piano."
-- `s_choir`: "Solo vocal stem for a horror film, nothing else playing: a handful of low male and female voices breathing and humming with closed mouths, one dissonant cluster that slowly drifts out of tune, more breath than tone, close and wrong, like people under a floor. Swells and fades to silence between the breaths. No words, no melody, no instruments, no drums."
 - `s_metal`: "Solo sound stem for a horror film score, nothing else playing: bowed rusty metal, a waterphone, a bowed cymbal and a heavy chain scraped with a bow. Long thin shrieking and groaning tones with long silences between them, cold, real, acoustic. No drums, no beat, no synthesizer, no melody."
 
 Terms, read on https://elevenlabs.io/music-terms that day: the Starter plan allows commercial use online and offline except film, TV, radio and
 "Studio Games". A game is an "Indie Game" and not a Studio Game while it has earned under $500,000 since its release and its developer under
 $1,000,000 with games in the last financial year. **Whoever owns the game has to watch that**; above it, 60 days to change the plan or take the
 music out. Steam wants the generated parts named in the content survey.
+
+Against the rejected hunt (`judge`: how regular the blows are, and roughness):
+
+| | rejected | caught | menu | basement | farm | ride | tape | card | ending |
+|---|---|---|---|---|---|---|---|---|---|
+| Beat, was | 0.42 | 0.29 | 0.09 | 0.16 | 0.19 | 0.31 | 0.18 | 0.37 | 0.18 |
+| Beat, now | | 0.11 | 0.04 | 0.09 | 0.14 | 0.16 | 0.11 | 0.15 | 0.09 |
+| Roughness, was | 0.34 | 0.32 | 0.34 | 0.33 | 0.40 | 0.42 | 0.33 | 0.52 | 0.33 |
+| Roughness, now | | 0.61 | 0.49 | 0.43 | 0.51 | 0.45 | 0.42 | 0.58 | 0.47 |
 
 ### Being hunted: three to choose from (`tools/make_hunt.py`)
 
@@ -293,9 +303,6 @@ nothing generated: recorded skins, strings, brass, stone and metal (VSCO 2 CE an
 | c, almost silence | one bowed low note, a heart of 38 beats a minute | as many beats between: 76 | twice as many again: 152, a breath, and one scream of strings in half a minute |
 
 The heart of `c` gets faster in these three steps, not smoothly.
-
-The other pieces still have made instruments in them: the piano in all of them, the low tone under the floor in all but `caught` and `card`, the
-drops of `menu`, and in `caught` the very heart of the rejected hunt.
 
 ### The menu: `game/audio/menu_sounds.gd`
 
