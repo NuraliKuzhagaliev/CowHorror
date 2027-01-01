@@ -5,7 +5,7 @@ extends RefCounted
 ## make pools with real dark between them: a pool is where one is safe to stand, the dark is what has to be ridden through.
 
 enum Form { SPOT, OMNI }
-enum Kind { STREET, PARK, CANOPY, HALL, BULB, YARD, NEON, COLD_BULB, GREEN_BULB, UNDERPASS, SPILL, NIGHTLIGHT }
+enum Kind { STREET, PARK, CANOPY, HALL, BULB, YARD, NEON, COLD_BULB, GREEN_BULB, UNDERPASS, SPILL, NIGHTLIGHT, DIM_BULB }
 
 const SODIUM: Color = Color("d9893a")
 const PARK: Color = Color("e8b070")
@@ -30,6 +30,8 @@ const TABLE: Dictionary[Kind, Dictionary] = {
 	Kind.UNDERPASS: {"form": Form.OMNI, "energy": 1.8, "range": 9.0, "falloff": 1.0, "colour": TUBE, "halo": 0.0, "pool": 0.0, "casts": false},
 	Kind.SPILL: {"form": Form.SPOT, "energy": 2.4, "range": 7.5, "angle": 45.0, "falloff": 0.6, "edge": 0.8, "colour": WINDOW, "halo": 0.0, "pool": 0.0, "casts": false},
 	Kind.NIGHTLIGHT: {"form": Form.OMNI, "energy": 0.55, "range": 4.0, "falloff": 1.2, "colour": BULB, "halo": 0.35, "pool": 0.0, "casts": false},
+	# It hardly reaches the corners of the room: what stands there has to be looked for.
+	Kind.DIM_BULB: {"form": Form.OMNI, "energy": 0.7, "range": 5.2, "falloff": 1.1, "colour": BULB, "halo": 0.6, "pool": 0.0, "casts": true},
 	Kind.NEON: {"form": Form.OMNI, "energy": 0.7, "range": 3.5, "falloff": 1.0, "colour": Color.WHITE, "halo": 0.0, "pool": 0.0, "casts": false},
 }
 ## The colour of a sign is the third part of its light's name (`light_n_red_10`).
@@ -41,7 +43,7 @@ const NEON: Dictionary[String, Color] = {
 const NAMED: Dictionary[String, Kind] = {
 	"light_s_farm": Kind.YARD, "light_u_azs_00": Kind.CANOPY, "light_u_azs_01": Kind.CANOPY, "light_u_azs_02": Kind.CANOPY,
 	"light_u_azs_03": Kind.CANOPY, "light_u_azs_spill": Kind.SPILL, "light_u_azs": Kind.HALL, "light_d_garage": Kind.COLD_BULB, "light_d_slaughter": Kind.GREEN_BULB,
-	"light_d_house_nursery": Kind.NIGHTLIGHT,
+	"light_d_house_nursery": Kind.NIGHTLIGHT, "light_d_house_kitchen": Kind.DIM_BULB,
 }
 ## A lamp's own shade must not swallow its light: what hangs round it is drawn on this layer, which no lamp takes for its
 ## shadows.
