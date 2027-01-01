@@ -13,7 +13,8 @@ const OCCUPIED: Array = [["ARM", "WC_OCCUPIED"]]
 ## He knocks back so long after them (seconds), and one at a time.
 const BACK_AFTER: float = 1.15
 const SAYS_AFTER: float = 0.75
-const APART: float = 0.55
+## Their own knocks are no closer together than this.
+const APART: float = 0.7
 ## Nobody knocks for so long: he is not answering any more. And this is the longest it takes, whoever knocks.
 const NOBODY_FOR: float = 4.0
 const AT_MOST: float = 10.0
@@ -33,6 +34,7 @@ var stage: Stage = Stage.BEFORE
 var _door: Door
 var _talk: Conversation
 var _friend: RoadFriend
+var _knocked_for: float = APART
 ## Whom he has knocked back to.
 var _answered: Dictionary[int, bool] = {}
 var _has_said: bool = false
@@ -57,8 +59,8 @@ static func create(level: Node, door: Door, friend: RoadFriend, talk: Conversati
 
 func _ready() -> void:
 	multiplayer.peer_connected.connect(func(peer: int) -> void:
-		if multiplayer.is_server() and stage == Stage.SHUT:
-			_apply_knocker.rpc_id(peer, true))
+		if multiplayer.is_server() and stage != Stage.BEFORE and stage != Stage.OVER:
+			_apply_prompt.rpc_id(peer, stage < Stage.OPENS, stage == Stage.OPENS))
 
 
 ## Host: he is in there, and draws the door to behind him.
@@ -68,12 +70,19 @@ func begin() -> void:
 	stage = Stage.SHUT
 	_door.swing(false, _door.global_position)
 	_door.lock(true)
-	_apply_knocker.rpc(true)
+	_apply_prompt.rpc(true, false)
+
+
+## Host: the door is one like any other again.
+func end() -> void:
+	stage = Stage.OVER
+	_apply_prompt.rpc(false, false)
 
 
 ## Host: until the door stands ajar (then true). `share`: how far it comes open; `out_from`: a place inside, it opens away from it.
 func tick(delta: float, share: float, out_from: Vector3) -> bool:
 	_clock += delta
+	_knocked_for += delta
 	match stage:
 		Stage.SHUT:
 			_quiet_for += delta
@@ -91,27 +100,30 @@ func tick(delta: float, share: float, out_from: Vector3) -> bool:
 			if _clock >= SILENCE:
 				stage = Stage.OPENS
 				_clock = 0.0
+				_apply_prompt.rpc(false, true)
 				_door.come_open(share, out_from, OPENS_FOR)
 		Stage.OPENS:
-			if _clock >= OPENS_FOR * 0.6:
-				stage = Stage.OVER
-	return stage == Stage.OVER
+			return _clock >= OPENS_FOR * 0.6
+	return false
 
 
-## Host: this player knocks.
+## Host: this player knocks. Nothing answers any more in the silence.
 func host_knock(player: Player) -> void:
-	if stage != Stage.SHUT or _next.is_valid():
+	if stage not in [Stage.SHUT, Stage.SILENT] or _next.is_valid() or _knocked_for < APART:
 		return
 	_quiet_for = 0.0
+	_knocked_for = 0.0
 	_apply_sound.rpc(KNOCK, 0.0)
 	var peer: int = player.get_multiplayer_authority()
+	if stage == Stage.SILENT:
+		return
 	if not _answered.has(peer):
 		_answered[peer] = true
 		_then(BACK_AFTER, func() -> void: _apply_sound.rpc(BACK, 0.0))
 	elif not _has_said:
 		_has_said = true
 		_then(SAYS_AFTER, func() -> void: _talk.play(OCCUPIED, _friend.global_position))
-	else:
+	elif _talk.is_over():
 		_be_silent()
 
 
@@ -124,15 +136,15 @@ func _be_silent() -> void:
 	stage = Stage.SILENT
 	_clock = 0.0
 	_next = Callable()
-	_apply_knocker.rpc(false)
 	_apply_hush.rpc()
 
 
 # ---- every peer -------------------------------------------------------------------------------------------------------
 
 @rpc("authority", "call_local", "reliable")
-func _apply_knocker(on: bool) -> void:
-	_door.knocks_with = PROMPT if on else ""
+func _apply_prompt(knocks: bool, nothing: bool) -> void:
+	_door.knocks_with = PROMPT if knocks else ""
+	_door.says_nothing = nothing
 
 
 @rpc("authority", "call_local", "reliable")

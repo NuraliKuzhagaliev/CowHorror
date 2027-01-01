@@ -418,6 +418,9 @@ func _draw_screen() -> void:
 	var area: Vector2 = _view.size
 	var size: int = maxi(int(area.y * 0.028), 12)
 	var at: Vector2 = Vector2(area.x * 0.5, area.y - size * 1.4)
+	if _circle != null:
+		# The belt with his camcorder in it is under the camera then: between the two.
+		at.y = area.y * 0.895
 	TapeDraw.text(_view, at, _hint(), size, TapeDraw.INK, HORIZONTAL_ALIGNMENT_CENTER, area.x * 0.95)
 
 
@@ -554,7 +557,7 @@ func _draw_file(file: CameraFiles.Entry) -> void:
 	# What nobody asked it to show has its day under it, big.
 	var is_dated: bool = browser.by_itself == CameraBrowser.ByItself.SHOWS_THE_LIGHTS
 	var strip: float = lines * Pixel.LINE + 10.0 + (DATE_LINE if is_dated else 0.0)
-	_paper.draw_rect(Rect2(0.0, SCREEN.y - strip, SCREEN.x, strip), Color(0.0, 0.0, 0.0, 0.6), true)
+	_paper.draw_rect(Rect2(0.0, SCREEN.y - strip, SCREEN.x, strip), Color(0.0, 0.0, 0.0, 0.93 if is_dated else 0.6), true)
 	_paper.draw_rect(Rect2(0.0, 0.0, SCREEN.x, 16.0), Color(0.0, 0.0, 0.0, 0.5), true)
 	Pixel.text(_paper, Vector2(8.0, 4.0), file.id, TapeDraw.INK)
 	if is_dated:

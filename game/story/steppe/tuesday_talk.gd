@@ -9,8 +9,11 @@ extends RefCounted
 
 ## He is beside them from so long after the talk about the cow on (seconds).
 const COMES_AFTER: float = 0.6
-## So little ahead of them, a little more to get across their line, and behind their shoulder where there is no room (metres).
-const AHEAD: float = 0.4
+## Beside them he rides in silence for so long, then says what he thinks of them, and is silent again until the crickets are loud.
+## Whoever rides so fast that there is no time for it hears only the sentence itself.
+const OPENS_AFTER: float = 2.2
+## So little ahead of them that they have him in the corner of their eye, a little more to get across their line, and behind their shoulder where there is no room (metres).
+const AHEAD: float = 1.8
 const CROSSES_AHEAD: float = 3.0
 const NO_ROOM_AHEAD: float = -2.6
 ## He changes over to another one who is nearer by this much (metres).
@@ -28,6 +31,8 @@ var _friend: RoadFriend
 var _talk: Conversation
 var _narrator: StoryNarrator
 var _quiet_for: float = 0.0
+var _beside_for: float = 0.0
+var _has_opened: bool = false
 
 
 func _init(friend: RoadFriend, talk: Conversation, narrator: StoryNarrator) -> void:
@@ -49,13 +54,25 @@ func tick(delta: float, team: Array[Player], swarm: LocustSwarm, is_time: bool, 
 				step = Step.BESIDE
 		Step.BESIDE:
 			whom = _nearest_rider(team)
-			if whom != null and _talk.is_over() and (insects_said or ahead <= BEGINS_AT_LAST):
-				step = Step.TELLS
-				_talk.play(words_for(whom.character), _friend.global_position, whom.get_multiplayer_authority())
+			_beside_for += delta
+			if whom != null and _talk.is_over():
+				_say_to(whom, swarm, insects_said or ahead <= BEGINS_AT_LAST)
 		Step.TELLS:
 			if not is_instance_valid(whom) or whom.is_dead:
 				whom = _nearest_rider(team)
 	_friend.companion = whom if step in [Step.BESIDE, Step.TELLS] else null
+
+
+func _say_to(rider: Player, swarm: LocustSwarm, is_now: bool) -> void:
+	var words: Array = []
+	if is_now:
+		step = Step.TELLS
+		words = [["ARM", sentence()]]
+	elif not _has_opened and _beside_for >= OPENS_AFTER and swarm.state == LocustSwarm.State.WAITING:
+		_has_opened = true
+		words = opening_for(rider.character)
+	if not words.is_empty():
+		_talk.play(words, _friend.global_position, rider.get_multiplayer_authority())
 
 
 ## The fence cracks, in the middle of his word.
@@ -83,10 +100,14 @@ func beside(route: PackedVector3Array, gap: float) -> float:
 	return RideLead.progress(route, _friend.companion.global_position) + off - gap
 
 
-## What he says to this hero this evening.
-static func words_for(hero: int) -> Array:
-	return (ChapterOneTalks.YOU_ALWAYS_ANSWER if WhoAnswers.answers_always(hero) else ChapterOneTalks.YOU_ARE_QUIET) \
-		+ [["ARM", ChapterOneTalks.ON_TUESDAY[EveningCount.telling() - 1]]]
+## What he thinks of this hero.
+static func opening_for(hero: int) -> Array:
+	return ChapterOneTalks.YOU_ALWAYS_ANSWER if WhoAnswers.answers_always(hero) else ChapterOneTalks.YOU_ARE_QUIET
+
+
+## How far he gets this evening.
+static func sentence() -> String:
+	return ChapterOneTalks.ON_TUESDAY[EveningCount.telling() - 1]
 
 
 func _nearest_rider(team: Array[Player]) -> Player:

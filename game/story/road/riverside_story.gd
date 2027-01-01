@@ -378,6 +378,7 @@ static func create(level: Node3D) -> RiversideStory:
 	story.bell = ArmanBell.create(level, story.friend)
 	story.bell.rung.connect(story._on_rung)
 	WhoAnswers.create(level, story.bell)
+	AbsentFriends.create(level, story)
 	story.patience.before_bringing = story._put_in_a_saddle
 	if MugGame.MUG_GAME:
 		story.mug = MugGame.create(level, story.friend, story.talk)
@@ -747,6 +748,11 @@ func _on_intro_over() -> void:
 	var service: CheckpointService = CheckpointService.current
 	if service != null:
 		service.reach(_level, START_CHECKPOINT, RiversideKit.SPAWN + Vector3.UP * 0.4, LEVEL_INDEX)
+
+
+## The first scene is behind them (AbsentFriends).
+func is_met() -> bool:
+	return _gather_step != GatherStep.INTRO
 
 
 ## The plan is told; whoever stands near gets half of his bar.
@@ -1377,6 +1383,7 @@ func _going_in(delta: float) -> void:
 func _scare() -> void:
 	var door: Door = _level.get_node(DOOR_PATH) as Door
 	narrator.cue(AiSfx.file("scream_toilet"), friend.global_position + Vector3.UP * 1.4, 0.0, 1.0, 60.0)
+	knock.end()
 	door.lock(false)
 	door.hold_at(1.0, Door.SLAM_SECONDS)
 	claws.pull_back()

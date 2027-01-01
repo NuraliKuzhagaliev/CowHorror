@@ -131,14 +131,15 @@ static func _tone_of(name: StringName) -> String:
 
 
 ## Somebody's message arrives, wherever one is in the phone.
-func receive(character: int, words: String) -> void:
-	var number: String = PhoneBook.number_of(character)
-	PhoneMemory.remember(memory.inbox, PhoneMessage.make(number, words, date(), clock(), false))
+func receive(character: int, words: String, is_key: bool = false) -> void:
+	var message: PhoneMessage = PhoneMessage.make(PhoneBook.number_of(character), words, date(), clock(), false)
+	message.is_key = is_key
+	PhoneMemory.remember(memory.inbox, message)
 	say(tr("PHONE_NEW_MESSAGE"))
 
 
 func send(number: String, words: String) -> void:
-	while stack.size() > 1 and (top() is PhoneMail.Write or top() is PhoneMail.Pick):
+	while stack.size() > 1 and (top() is PhoneMail.Write or top() is PhoneMail.Pick or top() is PhoneMail.Ready):
 		(stack.pop_back() as PhoneApp).closed()
 	if bars <= 0:
 		beeped.emit("phone_fail")

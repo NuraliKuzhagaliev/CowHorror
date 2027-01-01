@@ -79,6 +79,15 @@ var glows: bool = true
 var knocks_with: String = "":
 	set(value):
 		knocks_with = value
+		if _interactable != null:
+			# With the knuckles where one looks, not by the handle.
+			_interactable.eases = easing != null and value == ""
+			_interactable.hand = &"interact" if value != "" else &""
+		_update_prompt()
+## Every peer: nothing is offered here now, though it can be touched.
+var says_nothing: bool = false:
+	set(value):
+		says_nothing = value
 		_update_prompt()
 ## Null for what is only swung (glass, a fridge, a cage).
 var easing: DoorEase
@@ -463,5 +472,9 @@ func _make_noise(radius: float) -> void:
 
 
 func _update_prompt() -> void:
-	if _interactable != null:
+	if _interactable == null:
+		return
+	if says_nothing:
+		_interactable.prompt_key = ""
+	else:
 		_interactable.prompt_key = knocks_with if knocks_with != "" else "PROMPT_CLOSE" if is_wide() else "PROMPT_OPEN"

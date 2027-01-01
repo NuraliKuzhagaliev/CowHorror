@@ -14,7 +14,7 @@ const ASIDE_SIZE: float = 0.8
 const ASIDE_OPACITY: float = 0.7
 ## What stands there instead of the letters of a drowned line: signs that crawl like the insects that drown it, new ones so often
 ## (seconds), and paler than what was said before.
-const CRAWLING: String = ",.'`;:-\"~^"
+const CRAWLING: String = "*+=~^:;'\""
 const CRAWLS_EVERY: float = 0.09
 const DROWNED_OPACITY: float = 0.62
 

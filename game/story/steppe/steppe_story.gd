@@ -701,6 +701,16 @@ func _apply_phone_hint() -> void:
 	_tell_own(tr("CH1_PHONE_HINT") % ControlBindings.label_of(&"phone"))
 
 
+## Every peer: whoever stayed at home has written, and when the phone comes out now it cannot be answered (PhoneUnsent).
+@rpc("authority", "call_local", "reliable")
+func _apply_nobody_hears() -> void:
+	var team: Array[Player] = Graybox.players(get_tree())
+	for player: Player in team:
+		if player.is_multiplayer_authority():
+			var memory: PhoneMemory = PhoneMemory.of(player.character)
+			memory.unanswered = AbsentFriends.waits_for_an_answer(memory, team)
+
+
 ## Every peer: his lens is on them.
 @rpc("authority", "call_local", "reliable")
 func _apply_wave_hint() -> void:
@@ -1027,6 +1037,7 @@ func _wait_for_a_phone(team: Array[Player]) -> void:
 	if not _is_phone_hinted:
 		_is_phone_hinted = true
 		_apply_phone_hint.rpc()
+		_apply_nobody_hears.rpc()
 	var looks: Array[Player] = team.filter(func(player: Player) -> bool: return player.pocket_light.kind == PocketLight.Kind.PHONE)
 	if looks.is_empty() and phase_time < PHONE_LIMIT:
 		return

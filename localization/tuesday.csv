@@ -13,3 +13,36 @@ CAM_DAY_5,FRI,ПТ
 CAM_DAY_6,SAT,СБ
 WC_KNOCK,Knock,Постучать
 WC_OCCUPIED,Occupied! Jesus.,Занято! Господи.
+AF_TIM_START,My dad needs the car unloaded. Go without me. Be careful.,Отец припахал. Езжайте без меня. Осторожнее там.
+AF_ALI_START,Mom said no. I'm so jealous right now.,Мама не пустила. Завидую вам.
+AF_DAN_START,grounded lol. film it all for me,"меня наказали, ржу. снимите мне всё"
+AF_KIR_START,They wouldn't let me go. Film EVERYTHING.,Меня не отпустили. Снимите ВСЁ.
+AF_TIM_STATION,Are you at the station yet? Buy water.,Вы уже на заправке? Воды возьмите.
+AF_ALI_STATION,Is it dark there already?,У вас там уже темно?
+AF_DAN_STATION,"so, scared yet?","ну че, страшно?"
+AF_KIR_STATION,Did you buy tape? Tell me you bought tape.,"Скотч взяли? Скажи, что взяли."
+AF_TIM_FENCE,Don't stay the night there. I mean it.,Только не ночуйте там. Серьёзно.
+AF_ALI_FENCE,Text me when you get there.,"Напиши, как доедете."
+AF_DAN_FENCE,if you see a ghost say hi from me,"увидите призрака, передавайте привет"
+AF_KIR_FENCE,My phone's dying. Write me in the morning.,Телефон садится. Утром напиши.
+AF_TIM_A1,OK. Stay together.,Ок. Держитесь вместе.
+AF_TIM_A2,My dad's asking where you are.,"Отец спрашивает, где вы."
+AF_ALI_A1,Okay. I'm not sleeping till you're back.,"Ладно. Я не лягу, пока не вернётесь."
+AF_ALI_A2,The dogs here won't stop barking.,У нас собаки все лают.
+AF_DAN_A1,hahaha ok. bring me something from there,ахахах ок. привезите мне оттуда что-нибудь
+AF_DAN_A2,you're all weird. night,"странные вы. всё, я спать"
+AF_KIR_A1,Good. Now put the phone away and FILM.,Хорошо. Убери телефон и СНИМАЙ.
+AF_KIR_A2,Is Arman being an idiot? Thought so.,Арман опять дурачится? Так и думала.
+AF_READY_1,All good here.,У нас всё хорошо.
+AF_READY_2,Wish you were here.,"Жаль, тебя тут нет."
+AF_READY_OWN,Write your own,Свой ответ
+AF_CAME,"SMS, %s: %s","СМС, %s: %s"
+AF_HELP,We need help. Call the police.,Нам нужна помощь. Звони в милицию.
+AF_SENDING,Sending,Отправка
+AF_NOT_SENT,NOT SENT,НЕ ОТПРАВЛЕНО
+MARCH_SUN_G,"In March the sun went out, remember?","В марте солнце погасло, помните?"
+MARCH_SUN_S,"In March the sun went out, remember?","В марте солнце погасло, помнишь?"
+MARCH_BIRDS,The birds just stopped.,Птицы сразу замолчали.
+MARCH_AGAIN,...Like in March.,...Как в марте.
+SW_SLEEP,They sleep at night.,Они же ночью спят.
+SW_WOKE,Then who woke them up?,Тогда кто их разбудил?

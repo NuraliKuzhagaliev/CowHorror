@@ -66,6 +66,7 @@ func _ready() -> void:
 	_build()
 	_light.shone.connect(_on_shone)
 	_light.post.came.connect(_on_message)
+	_light.post.came_from_home.connect(_on_message_from_home)
 	ui.lamp_wanted.connect(_light.set_lamp)
 	ui.sms_wanted.connect(_light.post.send)
 	ui.pocket_wanted.connect(_light.shine.bind(PocketLight.Kind.NONE))
@@ -113,6 +114,10 @@ func _on_shone(kind: PocketLight.Kind) -> void:
 	if not _light.is_reading:
 		ui.rest()
 		_let_go()
+	elif ui.memory.unanswered != null:
+		# Their friend at home: it was all still there an hour ago.
+		ui.open(PhoneUnsent.to(ui.memory.unanswered))
+		ui.memory.unanswered = null
 
 
 func _process(_delta: float) -> void:
@@ -311,6 +316,16 @@ func _on_message(character: int, words: String) -> void:
 	_beep("phone_sms")
 	if not _light.is_reading:
 		_light.player.show_message("PHONE_NEW_MESSAGE")
+
+
+## From somebody who is not here: who it is and what they write is on the screen at once, the phone need not come out.
+func _on_message_from_home(character: int, key: String) -> void:
+	ui.memory = PhoneMemory.of(_light.player.character)
+	ui.receive(character, key, true)
+	_beep("gsm_buzz")
+	_beep("phone_sms")
+	if not _light.is_reading:
+		_light.player.show_message(tr("AF_CAME") % [tr(PlayerRegistry.CHARACTERS[character]), tr(key)])
 
 
 func _beep(sound: String) -> void:

@@ -63,8 +63,9 @@ func test_he_stops_before_it_and_nobody_rides_through_until_it_is_over() -> void
 	_tick(FenceBreak.GROANS + 1.0)
 	assert_true(swarm.is_blocking())
 	assert_true(swarm.fence.is_broken)
+	# He was telling them something, beside them: now he stands with them, a little ahead, and not alone farther on.
 	var friend_x: float = swarm.to_local(_story().friend.global_position).x
-	assert_between(friend_x, -LocustSwarm.STANDS_OFF - 6.0, -LocustSwarm.HALF_WIDE, "he stands before it")
+	assert_between(friend_x, -LocustSwarm.BREAKS_FROM, -LocustSwarm.HALF_WIDE, "he stands before it")
 	var bike: Vehicle = Vehicle.of_peer(1, get_tree())
 	assert_almost_eq(bike._held_to, 0.0, 0.01, "the bike is braked")
 	assert_false(bike._held_tells, "and nobody is told that they are far ahead")

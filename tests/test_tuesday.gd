@@ -74,11 +74,28 @@ func test_he_drops_back_beside_them_and_says_it() -> void:
 	var heard: Array[String] = _story().narrator.heard
 	assert_has(heard, "TUE_QUIET", str(heard))
 	assert_has(heard, "TUE_1")
+	assert_gt(heard.find("SW_LOUD"), heard.find("TUE_QUIET"), "first he is kind to them")
 	assert_gt(heard.find("TUE_1"), heard.find("SW_LOUD"), "somebody has said how loud the crickets are")
 	_tick(0.1)
 	assert_eq(tuesday.step, TuesdayTalk.Step.OVER, "the fence cracks")
 	assert_null(_story().friend.companion)
 	assert_true(_story().talk.is_over(), "in the middle of it")
+
+
+## The words of the evening are typed to their end before the fence cracks, also the longest of them, and at the fastest pace.
+func test_there_is_time_for_the_words() -> void:
+	for evening: int in 2:
+		EveningCount.count_this_one()
+	await _open_the_steppe()
+	_tick(SteppeStory.SEAT_DELAY + 0.2)
+	var said_at: Array[float] = [-1.0]
+	_story().narrator.said.connect(func(_who: String, key: String) -> void:
+		if key == "TUE_3":
+			said_at[0] = _story().phase_time)
+	_ride_until(func() -> bool: return _story().swarm.state == LocustSwarm.State.BURST, 6.4)
+	assert_gt(said_at[0], 0.0, "said")
+	var words: float = tr("TUE_3").length() / SpeechVoice.letters_per_second(ARMAN, SpeechVoice.Mood.DROWNED)
+	assert_gt(_story().phase_time - said_at[0], words, "to the end of what can be read")
 
 
 func test_the_locusts_begin_where_they_always_did() -> void:
@@ -91,9 +108,9 @@ func test_the_locusts_begin_where_they_always_did() -> void:
 
 func test_who_rings_and_talks_always_answers() -> void:
 	WhoAnswers.restore({"0": 1})
-	assert_eq(TuesdayTalk.words_for(0)[0][1], "TUE_QUIET")
+	assert_eq(TuesdayTalk.opening_for(0)[0][1], "TUE_QUIET")
 	WhoAnswers.restore({"0": 2, "9": 5, "1": "many", "2": NAN})
-	assert_eq(TuesdayTalk.words_for(0)[0][1], "TUE_ANSWERS")
+	assert_eq(TuesdayTalk.opening_for(0)[0][1], "TUE_ANSWERS")
 	assert_eq(WhoAnswers.state(), {"0": 2}, "nothing else out of a save")
 	WhoAnswers.restore("broken")
 	assert_eq(WhoAnswers.state(), {})
@@ -132,7 +149,7 @@ func test_every_evening_it_is_longer_and_then_it_is_clear() -> void:
 			last = tr(key).length()
 		TranslationServer.set_locale(before)
 	for evening: int in 4:
-		assert_eq(TuesdayTalk.words_for(0)[-1][1], ChapterOneTalks.ON_TUESDAY[mini(evening, 2)])
+		assert_eq(TuesdayTalk.sentence(), ChapterOneTalks.ON_TUESDAY[mini(evening, 2)])
 		EveningCount.count_this_one()
 
 

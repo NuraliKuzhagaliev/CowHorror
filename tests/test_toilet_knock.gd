@@ -50,7 +50,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
-	_door.knocks_with = ""
+	_knock.end()
 	_door.halt()
 	_knock.free()
 
@@ -63,6 +63,10 @@ func _run(seconds: float) -> bool:
 	return done
 
 
+func _use() -> Interactable:
+	return _door.find_child("Interactable", true, false) as Interactable
+
+
 func _says() -> int:
 	return _narrator.heard.count("WC_OCCUPIED")
 
@@ -70,8 +74,7 @@ func _says() -> int:
 func test_the_door_is_shut_and_one_can_only_knock() -> void:
 	assert_false(_door.is_open)
 	assert_true(_door.is_locked)
-	var use: Interactable = _door.find_child("Interactable", true, false) as Interactable
-	assert_eq(use.prompt_key, ToiletKnock.PROMPT)
+	assert_eq(_use().prompt_key, ToiletKnock.PROMPT)
 	assert_ne(tr(ToiletKnock.PROMPT), ToiletKnock.PROMPT)
 	watch_signals(_team[0])
 	_door._on_interacted(_team[0])
@@ -87,17 +90,23 @@ func test_a_knock_back_then_occupied_then_nothing_and_it_comes_open() -> void:
 	_knock.host_knock(_team[0])
 	_run(ToiletKnock.SAYS_AFTER + 0.2)
 	assert_eq(_says(), 1)
-	_run(1.0)
+	_knock.host_knock(_team[0])
+	assert_eq(_knock.stage, ToiletKnock.Stage.SHUT, "not in the middle of his word")
+	_run(2.6)
 	_knock.host_knock(_team[0])
 	assert_eq(_knock.stage, ToiletKnock.Stage.SILENT)
-	assert_eq(_door.knocks_with, "")
 	_run(ToiletKnock.SILENCE - 0.2)
+	_knock.host_knock(_team[0])
+	assert_eq(_knock.stage, ToiletKnock.Stage.SILENT, "they may go on knocking")
 	assert_false(_door.is_open, "it is quiet first")
 	assert_true(_run(0.4 + ToiletKnock.OPENS_FOR))
 	assert_true(_door.is_open)
 	assert_true(_door.is_locked, "too narrow for a player, and it stays so")
 	assert_almost_eq(absf(angle_difference(_door._closed_angle, _door._target_angle)), Door.OPEN_ANGLE * RiversideStory.WC_AJAR, 0.01)
 	assert_eq(_says(), 1)
+	assert_eq(_use().prompt_key, "", "nothing to press while it stands ajar")
+	_knock.end()
+	assert_eq(_use().prompt_key, "PROMPT_CLOSE" if _door.is_wide() else "PROMPT_OPEN")
 
 
 func test_each_of_them_gets_an_answer_once() -> void:
@@ -115,7 +124,6 @@ func test_each_of_them_gets_an_answer_once() -> void:
 func test_whoever_does_not_knock_waits_no_longer_than_this() -> void:
 	assert_false(_run(ToiletKnock.NOBODY_FOR - 0.2))
 	assert_true(_run(0.4 + ToiletKnock.SILENCE + ToiletKnock.OPENS_FOR))
-	_door.knocks_with = ""
 
 
 func test_nobody_can_keep_him_in_there() -> void:
