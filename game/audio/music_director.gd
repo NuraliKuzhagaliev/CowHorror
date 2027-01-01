@@ -358,6 +358,10 @@ func _play_the_pieces(delta: float, stage: MenuStage) -> void:
 		# The card's blow rings on over whatever begins with it.
 		var is_wanted: bool = piece == _piece or piece == &"card" and player.playing and AudioMix.hush() <= 0.5
 		if is_wanted and not player.playing:
+			if _shares[piece] > 0.0:
+				# It has come to its end, and its `finished` is only on its way: not once more.
+				_on_finished(piece)
+				continue
 			_start(piece)
 		if not player.playing:
 			continue

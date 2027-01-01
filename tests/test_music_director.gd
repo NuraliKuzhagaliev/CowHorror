@@ -104,6 +104,19 @@ func test_a_piece_comes_once_an_evening_and_goes_when_its_moment_is_over() -> vo
 	assert_eq(_music.played, [&"ride"] as Array[StringName], "not after a checkpoint either")
 
 
+## The engine says a frame later that a piece is over: until then it looked as if it had never begun, and began again for ever.
+func test_a_piece_that_has_come_to_its_end_does_not_begin_again() -> void:
+	_music.set_process(true)
+	MusicDirector.tell(&"caught")
+	await wait_until(func() -> bool: return _music._players[&"caught"].playing, 2.0)
+	_music._players[&"caught"].seek((_music._players[&"caught"].stream as AudioStream).get_length() - 0.3)
+	await wait_seconds(1.5)
+	assert_eq(_music.played, [&"caught"] as Array[StringName])
+	assert_eq(_music.playing(), &"")
+	assert_false(_music._players[&"caught"].playing)
+	_music.set_process(false)
+
+
 func test_the_phases_of_the_stories_that_have_music_exist() -> void:
 	for pair: Array in [["res://game/story/road/riverside_story.gd", "RiversideStory"], ["res://game/story/steppe/steppe_story.gd", "SteppeStory"],
 			["res://game/story/farmstead/farmstead_story.gd", "FarmsteadStory"]]:
@@ -239,3 +252,45 @@ func test_an_echoing_level_has_its_hall() -> void:
 	assert_false(_music.in_hall())
 	_run(1.0)
 	assert_false(_music._hall_player.playing)
+
+
+# ---- two machines ---------------------------------------------------------------------------------------
+
+func test_the_host_tells_the_piece_and_the_guest_plays_it() -> void:
+	var sides: Array[Node] = []
+	for called: String in ["Host", "Guest"]:
+		var side: Node = Node.new()
+		side.name = called
+		var music: MusicDirector = MusicDirector.new()
+		music.name = "MusicDirector"
+		side.add_child(music)
+		add_child(side)
+		sides.append(side)
+	var port: int = 20000 + randi() % 9000
+	var server: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
+	assert_eq(server.create_server(port, 4), OK)
+	var joiner: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
+	assert_eq(joiner.create_client("127.0.0.1", port), OK)
+	var apis: Array[SceneMultiplayer] = [SceneMultiplayer.new(), SceneMultiplayer.new()]
+	apis[0].multiplayer_peer = server
+	apis[1].multiplayer_peer = joiner
+	for index: int in 2:
+		get_tree().set_multiplayer(apis[index], sides[index].get_path())
+	await wait_until(func() -> bool: return apis[1].multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED, 5.0)
+	var on_host: MusicDirector = sides[0].get_node(^"MusicDirector") as MusicDirector
+	var on_guest: MusicDirector = sides[1].get_node(^"MusicDirector") as MusicDirector
+	await wait_until(func() -> bool: return on_host._hunt_is_ready and on_guest._hunt_is_ready, 10.0)
+	on_host.begin(&"farm")
+	await wait_until(func() -> bool: return on_guest.played.has(&"farm"), 3.0)
+	assert_eq(on_guest.playing(), &"farm")
+	assert_eq(on_host.playing(), &"farm")
+	on_host.begin(&"")
+	await wait_seconds(0.4)
+	assert_eq(on_guest.playing(), &"", "and it goes for both")
+	var paths: Array[NodePath] = [sides[0].get_path(), sides[1].get_path()]
+	for side: Node in sides:
+		side.free()
+	for path: NodePath in paths:
+		get_tree().set_multiplayer(null, path)
+	for api: SceneMultiplayer in apis:
+		api.multiplayer_peer.close()
