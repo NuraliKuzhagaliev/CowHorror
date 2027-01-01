@@ -537,7 +537,7 @@ func _objective(key: String) -> void:
 # ---- a saved game -------------------------------------------------------------------------------------
 
 func get_state() -> Dictionary:
-	return {"phase": int(phase), "answers": WhoAnswers.state()}
+	return {"phase": int(phase), "answers": WhoAnswers.state(), "march": MarchMemory.is_shared()}
 
 
 ## Host: the story goes on from the checkpoint (they are taken when the bikes are mended, after the recording and when she has
@@ -552,6 +552,7 @@ func set_state(state: Dictionary) -> void:
 		return
 	circle.finish()
 	WhoAnswers.restore(state.get("answers"))
+	MarchMemory.restore(state.get("march"))
 	if int(saved) in [Phase.MENDED, Phase.AFTER, Phase.REVEAL, Phase.FIELD]:
 		thorns.skip()
 		tuesday.skip()
@@ -666,7 +667,7 @@ func _talk_on_the_ride(delta: float) -> void:
 		_silence += delta
 	if not _is_quiet_said and talk.is_over() and _silence >= QUIET_AFTER_SWARM:
 		_is_quiet_said = true
-		talk.play(ChapterOneTalks.QUIET, friend.global_position)
+		talk.play(ChapterOneTalks.in_the_quiet(MarchMemory.is_shared()), friend.global_position)
 
 
 ## He says that he goes; he goes when he has said it.

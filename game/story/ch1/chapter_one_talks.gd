@@ -38,7 +38,7 @@ const MUG_ALWAYS: Array = [["ARM", "MUG_ALWAYS"]]
 # Scene 2: the ride along the river.
 ## With the tag they talk of the sky when he takes a breath, and ask what `CUT_OFF` answers when it is over; RIDE_1 is said at
 ## night. Not said then: S2_SURVIVE and S2_HOW_FAR, which answer a line that is long over by that time.
-## The eclipse of 29 March 2006 (total in Astana): what they remember in the sun comes back in the silence after the locusts (QUIET).
+## The eclipse of 29 March 2006 (total in Astana): what they remember in the sun comes back in the silence after the locusts (LIKE_IN_MARCH).
 const BREATHER: Array = [
 	["2:ALI>TIM", "S2_SKY"], ["1:*", "S2_SKY"], ["1:ARM", "S2_WORTH"], ["ARM", "MARCH_SUN"], ["2:TIM>KIR", "MARCH_BIRDS"], ["1:*", "MARCH_BIRDS"], ["DAN?", "S2_MIDNIGHT"], ["DAN&KIR?", "S2_EAT"],
 ]
@@ -111,8 +111,9 @@ const LOCUSTS_GONE: Array = [
 ## Nothing at all is heard afterwards. (Not said any more: S8_FOG and S8_NOT_FAR, which explained it away.)
 const QUIET: Array = [
 	["ALI>TIM", "S8_QUIET"], ["2:DAN>TIM", "SW_SLEEP"], ["1:ARM", "SW_SLEEP"], ["2:KIR>ALI", "SW_WOKE"], ["1:*", "SW_WOKE"],
-	["ARM", "MARCH_AGAIN", 1.2],
 ]
+## The last word of it, when they have spoken of that day this evening (MarchMemory).
+const LIKE_IN_MARCH: Array = [["ARM", "MARCH_AGAIN", 1.2]]
 # The bus stop, the dark, and the lamps that go out (RoadEvents).
 const KILL_LIGHTS: Array = [["ARM", "C1_KILL"]]
 const CHICKEN: Array = [["ARM", "C1_CHICKEN"]]
@@ -177,6 +178,11 @@ static func about_the_light(beats: Array, tag: String) -> Array:
 ## When he is out: somebody asks, he answers, and they see what is left.
 static func after_the_bridge(was_helped: bool) -> Array:
 	return NO_WAY_BACK.slice(0, 1) + (OWES_A_LIFE if was_helped else NO_HURRY) + NO_WAY_BACK.slice(1)
+
+
+## The silence after the locusts.
+static func in_the_quiet(spoke_of_march: bool) -> Array:
+	return QUIET + (LIKE_IN_MARCH if spoke_of_march else [])
 
 
 static func is_one_of(text_key: String, bases: Array[String]) -> bool:

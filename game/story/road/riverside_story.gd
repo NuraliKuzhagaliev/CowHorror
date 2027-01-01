@@ -405,6 +405,7 @@ static func create(level: Node3D) -> RiversideStory:
 	story.bell = ArmanBell.create(level, story.friend)
 	story.bell.rung.connect(story._on_rung)
 	WhoAnswers.create(level, story.bell)
+	MarchMemory.listen(story.talk)
 	AbsentFriends.create(level, story)
 	story.patience.before_bringing = story._put_in_a_saddle
 	if MugGame.MUG_GAME:
@@ -611,7 +612,7 @@ func on_time_skip() -> void:
 # ---- a saved game -------------------------------------------------------------------------------------
 
 func get_state() -> Dictionary:
-	return {"phase": int(phase), "met": _gather_step != GatherStep.INTRO, "answers": WhoAnswers.state()}
+	return {"phase": int(phase), "met": _gather_step != GatherStep.INTRO, "answers": WhoAnswers.state(), "march": MarchMemory.is_shared()}
 
 
 ## Host: a save taken after the first time skip goes on there (the skip is played again); any other starts the level.
@@ -620,6 +621,7 @@ func set_state(state: Dictionary) -> void:
 	if not multiplayer.is_server() or not (saved is int or saved is float):
 		return
 	WhoAnswers.restore(state.get("answers"))
+	MarchMemory.restore(state.get("march"))
 	if str(state.get("met", false)) == "true" or int(saved) > Phase.GATHER:
 		# Not by way of the end of the first scene: nothing is saved while a save is being put back.
 		_gather_step = GatherStep.TO_BIKE
