@@ -100,7 +100,7 @@ func _process(delta: float) -> void:
 	_watch_dialogue()
 	_watch_deaths()
 	_advance_notice(delta, objective, is_dead)
-	_mug_sign.show_for(MugGame.current, _player if not is_dead and not NotebookPanel.blocks_interaction() else null)
+	_mug_sign.show_for(MugGame.current, _player if is_instance_valid(_player) and not is_dead and not NotebookPanel.blocks_interaction() else null)
 	_subtitle.advance(delta)
 	_aside.advance(delta)
 	_message.visible = _message_left > 0.0

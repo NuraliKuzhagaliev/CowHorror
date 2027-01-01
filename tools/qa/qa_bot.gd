@@ -273,7 +273,8 @@ func _watch_phase() -> void:
 	if name_ != _phase_seen:
 		_phase_seen = name_
 		_tag = name_
-		log_("PHASE %s  at %s" % [name_, _where()])
+		var bikes: int = get_tree().get_nodes_in_group(&"vehicles").filter(func(node: Node) -> bool: return (node as Vehicle).kind == Vehicle.Kind.BIKE).size()
+		log_("PHASE %s  at %s, team bikes %d" % [name_, _where(), bikes])
 		_auto_shot.call_deferred(name_)
 
 

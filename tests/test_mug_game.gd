@@ -478,3 +478,15 @@ func test_the_story_saves_his_falls_and_keeps_him_when_it_needs_him() -> void:
 	_mug._to_stage(MugGame.Stage.CARRIED)
 	_story.phase = RiversideStory.Phase.CROSSING
 	assert_false(_story.can_spare_him(), "on the bridge")
+
+
+## The host leaves, and the player of this machine is freed before the HUD hears of it.
+func test_the_hud_outlives_its_player() -> void:
+	var hud: Hud = (load("res://ui/hud/hud.tscn") as PackedScene).instantiate() as Hud
+	add_child_autofree(hud)
+	_mug._to_stage(MugGame.Stage.TAG)
+	var gone: Player = PLAYER.instantiate() as Player
+	hud._player = gone
+	gone.free()
+	hud._process(0.016)
+	assert_false(hud._mug_sign.visible)
