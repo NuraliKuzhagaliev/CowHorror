@@ -1,56 +1,17 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://ui/lobby/lobby.gd" id="1_lobby"]
-[ext_resource type="FontFile" path="res://assets/fonts/pt_sans/PT_Sans-Web-Regular.ttf" id="2_font"]
+[ext_resource type="Script" path="res://ui/lobby/lobby_voice.gd" id="2_voice"]
 
-[sub_resource type="Theme" id="theme"]
-default_font = ExtResource("2_font")
-default_font_size = 24
-
-[node name="Lobby" type="PanelContainer"]
+[node name="Lobby" type="Control"]
 visible = false
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -300.0
-offset_top = -140.0
-offset_right = 300.0
-offset_bottom = 140.0
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme = SubResource("theme")
 script = ExtResource("1_lobby")
 
-[node name="Rows" type="VBoxContainer" parent="."]
-theme_override_constants/separation = 16
-
-[node name="Slots" type="VBoxContainer" parent="Rows"]
-unique_name_in_owner = true
-
-[node name="Characters" type="HBoxContainer" parent="Rows"]
-unique_name_in_owner = true
-alignment = 1
-
-[node name="Ready" type="Button" parent="Rows"]
-unique_name_in_owner = true
-toggle_mode = true
-text = "UI_READY_BUTTON"
-
-[node name="Start" type="Button" parent="Rows"]
-unique_name_in_owner = true
-text = "UI_START"
-
-[node name="Invite" type="Button" parent="Rows"]
-unique_name_in_owner = true
-visible = false
-text = "UI_INVITE"
-
-[node name="FriendsScroll" type="ScrollContainer" parent="Rows"]
-unique_name_in_owner = true
-visible = false
-custom_minimum_size = Vector2(0, 150)
-
-[node name="Friends" type="VBoxContainer" parent="Rows/FriendsScroll"]
-unique_name_in_owner = true
-size_flags_horizontal = 3
+[node name="Voice" type="Node" parent="."]
+script = ExtResource("2_voice")

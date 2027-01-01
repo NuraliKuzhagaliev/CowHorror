@@ -6,7 +6,10 @@ const MAX_PLAYERS: int = 4
 ## Translation keys of the playable characters, in slot order.
 const CHARACTERS: Array[String] = ["CHAR_TIMUR", "CHAR_ALINA", "CHAR_DANIL", "CHAR_KIRA"]
 
-## peer id -> {"character": int, "ready": bool}
+## Longer than any name on a screen here.
+const MAX_ACCOUNT: int = 32
+
+## peer id -> {"character": int, "ready": bool}, in a Steam game also "account": String
 var entries: Dictionary[int, Dictionary] = {}
 
 
@@ -42,6 +45,11 @@ func choose(peer_id: int, character: int) -> bool:
 func set_ready(peer_id: int, is_ready: bool) -> void:
 	if entries.has(peer_id):
 		entries[peer_id]["ready"] = is_ready
+
+
+## What this player's Steam account is called, as the host knows it; "" over a direct connection.
+static func account_of(entry: Dictionary) -> String:
+	return str(entry.get("account", "")).strip_escapes().left(MAX_ACCOUNT)
 
 
 ## The peer holding a character, or 0 if it is free.

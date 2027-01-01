@@ -259,10 +259,20 @@ func _publish() -> void:
 	registry_changed.emit()
 
 
+## Host: the lobby shows everybody whose hero that is.
+func _name_account(peer_id: int) -> void:
+	if not multiplayer.multiplayer_peer is SteamMultiplayerPeer:
+		return
+	var account: String = Steam.getPersonaName() if peer_id == 1 else Steam.getFriendPersonaName(steam_id_of(peer_id))
+	if account != "":
+		registry.entries[peer_id]["account"] = account
+
+
 func _start_hosting(peer: MultiplayerPeer) -> void:
 	_reset()
 	multiplayer.multiplayer_peer = peer
 	registry.add(1)
+	_name_account(1)
 	registry_changed.emit()
 
 
@@ -350,6 +360,7 @@ func _on_peer_connected(peer_id: int) -> void:
 		return
 	_left.erase(int(registry.entries[peer_id]["character"]))
 	_remember(peer_id, who)
+	_name_account(peer_id)
 	_publish()
 	if is_started:
 		joined_late.emit(peer_id)

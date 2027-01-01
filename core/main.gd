@@ -35,7 +35,7 @@ const LOAD_QUIET_SECONDS: float = 6.0
 @onready var _spawner: MultiplayerSpawner = %PlayerSpawner
 @onready var _hud: Hud = %Hud
 @onready var _menu: PanelContainer = %DevMenu
-@onready var _lobby: PanelContainer = %Lobby
+@onready var _lobby: Lobby = %Lobby
 @onready var _loader: LevelLoader = %LevelLoader
 @onready var _loading: Control = %Loading
 
@@ -135,6 +135,9 @@ func _ready() -> void:
 	_menu.connect(&"barn_requested", _go_to_level.bind(BARN_LEVEL))
 	_menu.connect(&"continue_requested", _continue)
 	_menu.connect(&"reload_requested", _reload_checkpoint)
+	_lobby.leave_requested.connect(_leave_to_main_menu)
+	# The meeting under the bridge covers everything too.
+	_lobby.visibility_changed.connect(_show_world)
 	_spawner.spawn_function = _create_player
 	_players.child_entered_tree.connect(_on_player_added)
 	_menu.connect(&"host_requested", _host)
@@ -275,6 +278,7 @@ func _host_steam() -> void:
 		return
 	_return_to_solo("DEV_SOLO")
 	_menu.call(&"show_status", "NET_STEAM_LOBBY")
+	_enter_lobby("NET_STEAM_LOBBY")
 	Net.steam.create_lobby()
 
 
@@ -312,6 +316,7 @@ func _on_invite_accepted(lobby_id: int) -> void:
 func _join_steam(lobby_id: int) -> void:
 	_return_to_solo("DEV_SOLO")
 	_menu.call(&"show_status", "NET_STEAM_JOINING")
+	_enter_lobby("NET_STEAM_JOINING")
 	Net.steam.join_lobby(lobby_id)
 
 
@@ -362,14 +367,15 @@ func _return_to_solo(status: String) -> void:
 	_menu.call(&"show_status", status)
 
 
-func _enter_lobby() -> void:
+## `waiting`: what the player reads until the host has let them in.
+func _enter_lobby(waiting: String = "NET_CONNECTING") -> void:
 	_remove_players()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_lobby.call(&"open")
+	_lobby.open(waiting)
 
 
 func _on_game_started() -> void:
-	_lobby.visible = false
+	# (The lobby rings once more and goes when the loading screen is there.)
 	if not multiplayer.is_server():
 		return
 	if _restore_pending.is_empty():
@@ -461,7 +467,7 @@ func _follow_quality() -> void:
 func _show_world() -> void:
 	if not is_inside_tree():
 		return
-	($Screen as Control).visible = not $UI.get_children().any(
+	($Screen as Control).visible = not _lobby.visible and not $UI.get_children().any(
 			func(child: Node) -> bool: return child is MainMenu and (child as MainMenu).visible and not child.is_queued_for_deletion())
 
 
@@ -784,6 +790,7 @@ func _on_loading_changed(is_loading: bool) -> void:
 		_change_level.call_deferred(next)
 	_loading.visible = is_loading
 	if is_loading:
+		_lobby.visible = false
 		_arrivals.forget()
 		_cut.abandon()
 	elif not await _cut.open():
