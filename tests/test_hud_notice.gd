@@ -74,10 +74,32 @@ func test_an_open_notebook_takes_the_objective_card_but_not_a_hint() -> void:
 	card.watch_objective("F2_OBJ_TRUCK")
 	card.push(HudNotice.Kind.HINT, "F2_HINT_JACK_DOWN")
 	card.advance(0.1, true, true)
+	assert_false(card.visible, "nothing under the open notebook")
+	card.advance(0.1, true, false)
 	assert_eq(card.current.get("text", ""), "F2_HINT_JACK_DOWN")
 	assert_eq(card.current["kind"], HudNotice.Kind.HINT)
 	card.advance(HudNotice.HINT_SECONDS - 1.0, true, false)
 	assert_true(card.is_showing(), "a hint stays longer than an objective")
+
+
+## The notebook lies over the same place: its text and the card's ran through each other.
+func test_a_hint_makes_room_for_the_notebook_and_comes_back_for_the_rest_of_its_time() -> void:
+	var card: HudNotice = _card()
+	card.push(HudNotice.Kind.HINT, "F2_HINT_JACK_DOWN")
+	card.advance(HudNotice.FADE, true, false)
+	card.advance(3.0, true, false)
+	assert_true(card.visible)
+	card.advance(0.01, true, true)
+	assert_false(card.visible, "in the very frame the book opens")
+	card.advance(60.0, true, true)
+	assert_false(card.visible)
+	assert_true(card.is_showing(), "it has not been read yet")
+	card.advance(HudNotice.FADE, true, false)
+	assert_true(card.visible, "the book is shut")
+	card.advance(HudNotice.HINT_SECONDS - 3.0 - HudNotice.FADE - 0.1, true, false)
+	assert_true(card.is_showing(), "all the time it had left")
+	card.advance(0.5, true, false)
+	assert_false(card.is_showing(), "and no more than that")
 
 
 func test_the_hud_shows_the_notebook_objective_and_the_host_hints() -> void:

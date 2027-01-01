@@ -3,7 +3,8 @@ extends PanelContainer
 ## A short card at the top of the screen, clear of the subtitles and messages at the bottom: "Objective updated" with the
 ## new objective when the notebook's objective changes, and the hints the host gives a stuck team (`Notebook.give_hint`).
 ## One card at a time, the rest wait; the same words do not come again within `REPEAT_AFTER` seconds, and of several
-## objectives in a row only the last is shown. While the player cannot read it (a scene, dead) the cards wait.
+## objectives in a row only the last is shown. While the player cannot read it (a scene, dead) the cards wait, and so they do
+## under the open notebook, which lies over the same place: the card comes back with the time it had left.
 
 const OBJECTIVE_SECONDS: float = 5.0
 const HINT_SECONDS: float = 9.0
@@ -100,25 +101,28 @@ func push(kind: Kind, key: String, codes: Dictionary = {}) -> bool:
 	return true
 
 
-## `may_show` false while the player cannot read it; `book_open` while the notebook is held open (it says the same).
+## `may_show` false while the player cannot read it; `book_open` while the notebook is held open (it says what an objective says).
 func advance(delta: float, may_show: bool, book_open: bool) -> void:
 	_clock += delta
 	if book_open:
 		waiting = waiting.filter(func(card: Dictionary) -> bool: return card["kind"] != Kind.OBJECTIVE)
 		if current.get("kind", -1) == Kind.OBJECTIVE:
 			_left = 0.0
+		# Not one frame of the one text over the other.
+		modulate.a = 0.0
+	var is_read: bool = may_show and not book_open
 	if not current.is_empty():
-		if may_show:
+		if is_read:
 			_left -= delta
 		if _left <= 0.0:
 			current = {}
 	# The next card comes when the last one has faded out.
-	if current.is_empty() and may_show and not waiting.is_empty() and modulate.a <= 0.0:
+	if current.is_empty() and is_read and not waiting.is_empty() and modulate.a <= 0.0:
 		current = waiting.pop_front()
 		_left = OBJECTIVE_SECONDS if current["kind"] == Kind.OBJECTIVE else HINT_SECONDS
 		_shown_at[_words(str(current["text"]), current["codes"] as Dictionary)] = _clock
 		_write()
-	var wanted: float = 1.0 if not current.is_empty() and may_show else 0.0
+	var wanted: float = 1.0 if not current.is_empty() and is_read else 0.0
 	modulate.a = move_toward(modulate.a, wanted, delta / FADE)
 	visible = modulate.a > 0.0
 

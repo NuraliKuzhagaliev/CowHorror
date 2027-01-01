@@ -64,6 +64,8 @@ func advance(delta: float, objective: String, may_show: bool, book_open: bool) -
 		_rest(WAIT)
 	if book_open:
 		_rest(AGAIN)
+		# The book lies over its edge: it goes at once.
+		_out = 0.0
 	if not Settings.hints or objective == "":
 		_rest(WAIT)
 	elif _left > 0.0:

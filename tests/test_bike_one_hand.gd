@@ -149,6 +149,7 @@ func test_the_goal_card_starts_over_with_a_new_goal_or_an_open_notebook() -> voi
 	assert_true(card.is_called())
 	card.advance(0.1, "B", true, true)
 	assert_false(card.is_called(), "they looked")
+	assert_false(card.visible, "and it is not under the book")
 	card.advance(GoalHint.WAIT + 1.0, "B", true, false)
 	assert_false(card.is_called(), "the second time waits longer")
 
