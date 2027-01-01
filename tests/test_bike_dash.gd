@@ -1,5 +1,5 @@
 extends GutTest
-## Shift in the saddle: standing on the pedals, as long as the breath lasts, on the evening's bikes until the thorns; and what
+## Shift in the saddle: standing on the pedals, as long as the legs last, on the evening's bikes until the thorns; and what
 ## a hit does while they play tag.
 
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
@@ -57,17 +57,28 @@ func test_the_bike_shoots_forward_at_once() -> void:
 	assert_lt(_bike.speed, Vehicle.CRASH_SPEED, "never a crash by itself")
 
 
-func test_the_breath_runs_out_and_comes_back() -> void:
+func test_the_legs_last_long_and_rest_soon() -> void:
 	Input.action_press(&"sprint")
 	var from: int = Engine.get_physics_frames()
-	while not _breath().is_exhausted and Engine.get_physics_frames() - from < 900:
+	while not _breath().are_legs_spent and Engine.get_physics_frames() - from < 1800:
 		await wait_physics_frames(1)
-	assert_between((Engine.get_physics_frames() - from) / 60.0, 5.0, 9.0, "some seconds")
-	await wait_physics_frames(90)
-	assert_almost_eq(_bike.speed, PACE, 0.2, "and the usual pace goes on")
+	assert_between((Engine.get_physics_frames() - from) / 60.0, 20.0, 25.0, "the length of a game, not of a breath")
+	assert_false(_breath().is_winded, "nobody pants in the saddle")
+	assert_eq(_breath().value, Stamina.MAXIMUM, "and whoever gets off can run")
+	from = Engine.get_physics_frames()
+	await wait_physics_frames(3)
+	while not _bike.is_dashing and Engine.get_physics_frames() - from < 600:
+		await wait_physics_frames(1)
+	assert_lt((Engine.get_physics_frames() - from) / 60.0, 2.5, "the key held down: soon they stand up again")
 	Input.action_release(&"sprint")
-	await wait_physics_frames(150)
-	assert_false(_breath().is_exhausted, "they can again soon")
+	await wait_physics_frames(360)
+	assert_eq(_breath().legs, 1.0, "six seconds later they are as good as new")
+
+
+func test_tired_legs_are_heard_in_the_bell() -> void:
+	assert_eq(BikeBell.voice_of(_player), BikeBell.Voice.CALM)
+	_breath().legs = 0.1
+	assert_eq(BikeBell.voice_of(_player), BikeBell.Voice.HURRIED)
 
 
 func test_not_with_the_key_alone_nor_softly() -> void:

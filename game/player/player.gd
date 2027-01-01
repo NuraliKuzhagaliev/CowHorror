@@ -509,10 +509,12 @@ func _ride(delta: float) -> void:
 	rotation.y = _seat_heading()
 	velocity = Vector3.ZERO
 	is_sprinting = false
-	# In the saddle one gets one's breath back as standing still, and spends it standing on the pedals; both only before the
-	# thorns, as the chase and the hunt in the corn are measured without.
+	# In the saddle one gets one's breath back as standing still, and tires one's legs standing on the pedals; both only before
+	# the thorns, as the chase and the hunt in the corn are measured without.
 	if vehicle.is_easy():
-		_stamina.tick(delta, vehicle.is_dashing)
+		_stamina.tick(delta, false)
+		# Whoever is held back for the others (`Vehicle.hold_back`) gets nothing for it, and pays nothing.
+		_stamina.tick_legs(delta, vehicle.is_dashing and vehicle.speed > vehicle.max_speed)
 	if _snap_to_seat:
 		_snap_to_seat = false
 		reset_physics_interpolation()

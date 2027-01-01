@@ -39,6 +39,7 @@ Version 1.0 · 2026-12-10 · All values are starting values: we tune them in pla
 |---|---|
 | Maximum | 100 |
 | Sprint drain | 14/s (about 7 s of sprint) |
+| In the saddle (Shift, 2027-01-01) | The legs pay, not the breath: 22 s, rested in 5.5 s, no panting (`Stamina.tick_legs`) |
 | Jump | −10 |
 | Hold breath (while hiding) | 12/s (about 8 s) |
 | Regeneration | 20/s, starting 1.2 s after the last use |
