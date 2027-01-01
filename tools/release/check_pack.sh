@@ -3,6 +3,7 @@
 # Anything printed under "not as in the project" means the build holds old scenes. Before every export for a release:
 #   rm -rf PROJECT/.godot/exported
 HERE="$(cd "$(dirname "$0")" && pwd)"; GODOT="$1"; PACK="$(cygpath -m "$(realpath "$2")")"; PROJECT="${3:-$HERE/../..}"
+[ -s "$2" ] || { echo "No such build: $2"; exit 2; }
 mkdir -p "$PROJECT/.godot"; TMP="$(mktemp -d -p "$PROJECT/.godot")"; trap 'rm -rf "$TMP"' EXIT
 OUT="$(cygpath -m "$TMP")"; SCRIPT="$(cygpath -m "$HERE/scene_state.gd")"
 # The Steam library is looked for beside the engine: without it some scripts of the build cannot be read.
