@@ -155,20 +155,31 @@ func begin(seconds: float = 0.0, sound: Variant = null) -> void:
 
 ## Host: whether nothing else has the word just now.
 func may_be_quiet(level: Node) -> bool:
-	if get_tree().get_first_node_in_group(MenuStage.GROUP) != null or AudioMix.hush() > 0.0 or _is_said_for > 0.0:
-		return false
+	return who_has_the_word(level) == ""
+
+
+## What keeps a lull away now, for the debug view and the recorder; empty: nothing.
+func who_has_the_word(level: Node) -> String:
+	if get_tree().get_first_node_in_group(MenuStage.GROUP) != null:
+		return "menu"
+	if AudioMix.hush() > 0.0:
+		return "hush"
+	if _is_said_for > 0.0:
+		return "line"
 	for group: StringName in [MusicDirector.QUIET, MusicDirector.SILENCE, RiversideAmbience.STILL]:
 		if get_tree().get_first_node_in_group(group) != null:
-			return false
+			return String(group)
 	var music: MusicDirector = MusicDirector.current
 	if music != null and (music.playing() != &"" or music.tension > 0.0):
-		return false
+		return "music"
+	if CutscenePlayer.is_any_running() or Graybox.players(get_tree()).is_empty():
+		return "scene"
 	var scares: ScareDirector = ScareDirector.of(level)
 	if scares == null:
-		return not CutscenePlayer.is_any_running() and not Graybox.players(get_tree()).is_empty()
+		return ""
 	if not scares.is_clear() or scares.is_about_to():
-		return false
-	return scares.is_free() or _is_quiet_phase(level)
+		return "scare or hunt"
+	return "" if scares.is_free() or _is_quiet_phase(level) else "story"
 
 
 ## A phase in which scares wait and nobody is talking.

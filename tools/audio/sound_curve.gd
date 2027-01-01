@@ -28,6 +28,8 @@ var _was: Vector3 = Vector3.INF
 var _heard: Dictionary[String, Array] = {}
 var _sounding: Dictionary[int, bool] = {}
 var _events: PackedStringArray = []
+## What kept the lulls away -> how many looks; "" is a free one, "lull" one that was on.
+var _words: Dictionary[String, int] = {}
 
 
 func _ready() -> void:
@@ -115,8 +117,9 @@ func _go_there() -> void:
 			var steppe: SteppeStory = _story() as SteppeStory
 			var map: Node3D = _level().get(&"steppe") as Node3D
 			if part == "tree":
-				_put(SteppeKit.marker(map, "marker_group_wait") + Vector3.UP * 0.3)
-				steppe._enter(SteppeStory.Phase.AFTER)
+				# Not at the bikes: there she comes and the minutes are spent dying. The tape is over, and they stay where it was played.
+				_put(SteppeKit.marker(map, "marker_tree_evidence") + Vector3.UP * 0.3)
+				steppe._enter(SteppeStory.Phase.PHONE)
 			elif part == "road":
 				_put(SteppeKit.marker(map, "marker_bikes_parked") + Vector3.UP * 0.3)
 				steppe._enter(SteppeStory.Phase.WALK)
@@ -164,6 +167,10 @@ func _process(delta: float) -> void:
 
 func _listen() -> void:
 	_looks += 1
+	var quiet: QuietDirector = _main.get_node(^"QuietDirector") as QuietDirector
+	if _level() != null:
+		var word: String = "lull" if quiet.is_on() else quiet.who_has_the_word(_level())
+		_words[word] = _words.get(word, 0) + 1
 	var camera: Camera3D = (_main.get_node(^"Screen/SubViewport") as SubViewport).get_camera_3d()
 	var ear: Vector3 = camera.global_position if camera != null else Vector3.ZERO
 	var now: Dictionary[int, bool] = {}
@@ -252,6 +259,7 @@ func _next_way(from: Vector3) -> PackedVector3Array:
 
 
 func _write() -> void:
+	print("sound_curve: lulls %s, who had the word %s, music %s" % [(_main.get_node(^"QuietDirector") as QuietDirector).played, _words, MusicDirector.current.played])
 	var file: FileAccess = FileAccess.open(out, FileAccess.WRITE)
 	file.store_line("name,bus,share_heard,starts,loudest_db,mean_db,nearest_m")
 	for called: String in _heard:

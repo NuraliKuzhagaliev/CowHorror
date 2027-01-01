@@ -84,6 +84,8 @@ const PASSES_THROUGH: Array[String] = ["*guardrail*", "*_lamps*"]
 const LAMP_POP: AudioStream = preload("res://assets/audio/map_v15/lamp_pop.wav")
 const THUNDER: AudioStream = preload("res://assets/audio/map_v15/cow_thunder_chase.wav")
 const THUNDER_DB: float = 7.0
+## Near her it is no louder than this: at full level it alone filled the whole mix, and neither her roars nor the music of the hunt came through.
+const THUNDER_NEAR_DB: float = -6.0
 const THUNDER_REACH: float = 160.0
 const HINT: String = "FR_HINT_TURN_RIGHT"
 
@@ -560,6 +562,7 @@ func _apply_thunder(on: bool) -> void:
 		_thunder.name = "Thunder"
 		_thunder.stream = THUNDER
 		_thunder.volume_db = THUNDER_DB
+		_thunder.max_db = THUNDER_NEAR_DB
 		_thunder.unit_size = 10.0
 		_thunder.max_distance = THUNDER_REACH
 		_thunder.bus = Settings.BUS_SFX
