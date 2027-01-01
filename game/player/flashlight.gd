@@ -1,7 +1,7 @@
 class_name Flashlight
 extends SpotLight3D
 ## The beam of the flashlight a player carries (the scripts of 2026-12-22 and 2026-12-25). A flashlight is bought or found
-## (an item with Tool.TORCH and one charge of its own, WorldItem.charge); it burns for four and a half minutes. Its contact
+## (an item with Tool.TORCH and one charge of its own, WorldItem.charge); it burns for five and a half minutes. Its contact
 ## is bad: the beam sinks now and then until it is shaken (TorchContact; hold the reload key). Quite empty it is thrown away
 ## by the hero; there are no batteries on the maps. With no working flashlight the key lights the lamp of the phone
 ## (PocketLight), which never runs out.
@@ -14,7 +14,7 @@ extends SpotLight3D
 ## A newcomer has this body and what it carries after this long.
 const NEWCOMER_SECONDS: float = 2.0
 ## Seconds of light from a full charge.
-const BATTERY_SECONDS: float = 270.0
+const BATTERY_SECONDS: float = 330.0
 const MSG_DEAD: String = "MSG_TORCH_DEAD"
 const MSG_BOTH_HANDS: String = "MSG_LIGHT_BOTH_HANDS"
 const MSG_SHAKE: String = "MSG_TORCH_SHAKE"

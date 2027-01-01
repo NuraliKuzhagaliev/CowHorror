@@ -146,9 +146,10 @@ static func state() -> int:
 	return falls
 
 
+## Ten in the whole game: a death and the checkpoint after it take none of them back. Only a new game does (`forget`).
 static func restore(saved: Variant) -> void:
 	if saved is int or saved is float:
-		falls = clampi(int(saved), 0, 9999)
+		falls = maxi(falls, clampi(int(saved), 0, 9999))
 
 
 func _ready() -> void:

@@ -168,7 +168,7 @@ func _ready() -> void:
 	_build_bikes()
 	bikes = TeamBikes.create(self)
 	bikes.follows_the_team = false
-	SteppeNight.build(self, SteppeNight.HEADING - FieldJoin.HALF_TURN)
+	SteppeNight.build_farm(self, SteppeNight.HEADING - FieldJoin.HALF_TURN)
 	FieldJoin.add_steppe(self, farm)
 	FarmAhead.create(self, farm, Transform3D.IDENTITY)
 	narrator = StoryNarrator.new()

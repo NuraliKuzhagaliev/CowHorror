@@ -21,10 +21,10 @@ func before_each() -> void:
 	await wait_physics_frames(2)
 
 
-func test_the_beam_is_18_m_and_34_degrees_and_a_charge_lasts_four_and_a_half_minutes() -> void:
+func test_the_beam_is_18_m_and_34_degrees_and_a_charge_lasts_five_and_a_half_minutes() -> void:
 	assert_eq(_light.spot_range, 18.0)
 	assert_eq(_light.spot_angle, 34.0)
-	assert_eq(Flashlight.BATTERY_SECONDS, 270.0)
+	assert_eq(Flashlight.BATTERY_SECONDS, 330.0)
 	assert_true(_light.shadow_enabled or not Settings.flashlight_shadows(), "it casts shadows when the quality allows")
 
 
