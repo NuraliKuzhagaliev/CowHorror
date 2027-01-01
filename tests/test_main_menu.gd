@@ -88,9 +88,12 @@ func test_behind_the_menu_there_is_its_own_piece() -> void:
 func test_all_words_can_be_read() -> void:
 	var strip: Color = Color(0.16, 0.16, 0.175)
 	for pair: Array in [
-		[TapeDraw.INK, CameraMenu.GLASS], [CameraPanel.QUIET, CameraMenu.GLASS], [CameraPanel.OFF, CameraMenu.GLASS], [TapeDraw.AMBER, CameraMenu.GLASS],
+		[TapeDraw.INK, CameraPanel.GLASS], [CameraPanel.QUIET, CameraPanel.GLASS], [CameraPanel.OFF, CameraPanel.GLASS], [TapeDraw.AMBER, CameraPanel.GLASS],
 		[TapeDraw.INK, CameraPanel.CHOSEN], [TapeDraw.AMBER, CameraPanel.CHOSEN], [CameraPanel.QUIET_CHOSEN, CameraPanel.CHOSEN],
-		[TapeDraw.AMBER, CameraMenu.BAR], [TapeDraw.INK, CameraMenu.BAR], [TapeDraw.INK, CameraPanel.FIELD], [CameraPanel.QUIET, CameraPanel.FIELD],
+		[TapeDraw.AMBER, CameraPanel.BAR], [TapeDraw.INK, CameraPanel.BAR], [TapeDraw.INK, CameraPanel.FIELD], [CameraPanel.QUIET, CameraPanel.FIELD],
+		# The other menus.
+		[GrimTheme.INK, GrimTheme.SOOT], [GrimTheme.QUIET, GrimTheme.SOOT], [GrimTheme.TITLE, GrimTheme.SOOT], [GrimTheme.OFF, GrimTheme.SOOT],
+		[GrimTheme.INK, GrimTheme.PLATE], [GrimTheme.INK, GrimTheme.HOVER], [GrimTheme.INK, GrimTheme.CHOSEN],
 		# A strip over the brightest thing a picture can have.
 		[TapeDraw.INK, strip], [TapeDraw.AMBER, strip], [CameraPanel.QUIET, strip],
 	]:
@@ -105,7 +108,7 @@ func _contrast(a: Color, b: Color) -> float:
 
 func test_the_glass_stays_on_the_screen_in_windows_of_every_shape() -> void:
 	for area: Vector2 in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1706, 720), Vector2(1280, 960), Vector2(2560, 720)]:
-		var stage: MenuStage = autofree(MenuStage.create(MenuPlace.Place.SUNSET)) as MenuStage
+		var stage: MenuStage = autofree(MenuStage.create(MenuPlace.Place.ROAD)) as MenuStage
 		var frame: Control = add_child_autofree(Control.new()) as Control
 		frame.size = area
 		frame.add_child(stage)

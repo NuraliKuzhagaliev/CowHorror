@@ -8,6 +8,7 @@ extends Control
 const HAS_THE_MOUSE: StringName = &"has_the_mouse"
 ## Over everything else on the screen: the screen of a camera, a scene's black bars (CutsceneOverlay.LAYER_ABOVE_HUD).
 const LAYER: int = CutsceneOverlay.LAYER_ABOVE_HUD + 5
+const WIDTH: float = 380.0
 
 signal main_menu_requested
 ## The host picked a checkpoint of this run (its place in CheckpointHistory.saves), or its first chapter's start.
@@ -44,7 +45,9 @@ func _ready() -> void:
 	_front.visible = is_visible_in_tree()
 	visibility_changed.connect(func() -> void: _front.visible = is_visible_in_tree())
 	add_child(_front)
+	_front.add_child(GrimTheme.shade())
 	_main_panel = PanelContainer.new()
+	GrimTheme.wear(_main_panel)
 	_main_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_main_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_main_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -53,7 +56,8 @@ func _ready() -> void:
 	_state = Label.new()
 	_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_state.custom_minimum_size = Vector2(320.0, 0.0)
+	_state.custom_minimum_size = Vector2(WIDTH, 0.0)
+	_state.theme_type_variation = GrimTheme.QUIET_LABEL
 	box.add_child(_state)
 	for entry: Array in [
 		["UI_RESUME", _resume], ["UI_RETURN_TO_CHECKPOINT", _open_checkpoints], ["UI_STUCK", _free_me], ["UI_INVITE", _invite], ["UI_PLAYERS", _open_players], ["UI_SETTINGS", _open_settings], ["UI_MULTIPLAYER", _toggle_dev],
@@ -61,7 +65,7 @@ func _ready() -> void:
 	]:
 		var button: Button = Button.new()
 		button.text = entry[0]
-		button.custom_minimum_size = Vector2(320.0, 44.0)
+		button.custom_minimum_size = Vector2(WIDTH, 44.0)
 		button.pressed.connect(entry[1])
 		box.add_child(button)
 		if entry[0] == "UI_INVITE":

@@ -3,6 +3,9 @@ extends ColorRect
 ## word "loading" comes only when it takes longer than a moment, so that nobody thinks the game has stopped.
 
 const WORD_AFTER: float = 4.0
+## It wells up out of the black only when somebody has to wait.
+const STAIN_FROM: float = 1.5
+const STAIN_TO: float = 6.0
 const LOUD_DB: float = -8.0
 const SILENT_DB: float = -50.0
 const FADE_SECONDS: float = 0.8
@@ -11,6 +14,7 @@ const SOUNDS: Array[String] = ["breath_male_heavy", "amb_corn_ride"]
 var _players: Array[AudioStreamPlayer] = []
 var _shown: float = 0.0
 var _fade: Tween
+var _stain: TextureRect
 
 @onready var _word: Label = $Text
 
@@ -23,6 +27,10 @@ func _ready() -> void:
 		player.volume_db = SILENT_DB
 		add_child(player)
 		_players.append(player)
+	GrimTheme.wear(self)
+	_stain = GrimTheme.stain(0.0)
+	add_child(_stain)
+	move_child(_stain, 0)
 	visibility_changed.connect(_on_visibility_changed)
 	_on_visibility_changed()
 
@@ -31,11 +39,13 @@ func _process(delta: float) -> void:
 	if visible:
 		_shown += delta
 		_word.visible = _shown >= WORD_AFTER
+		_stain.modulate.a = smoothstep(STAIN_FROM, STAIN_TO, _shown)
 
 
 func _on_visibility_changed() -> void:
 	_shown = 0.0
 	_word.visible = false
+	_stain.modulate.a = 0.0
 	if _fade != null:
 		_fade.kill()
 	_fade = create_tween().set_parallel(true)
