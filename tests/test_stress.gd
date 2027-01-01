@@ -166,6 +166,8 @@ func test_a_fright_is_felt_less_far_away_and_not_past_its_reach() -> void:
 
 func test_the_screen_is_clear_below_30_hazy_between_and_panics_above_70() -> void:
 	assert_eq(StressFx.haze_of(10.0), 0.0)
+	assert_eq(StressFx.haze_of(32.0), 0.0, "a little fear clouds nothing")
+	assert_eq(StressFx.haze_of(100.0), 1.0, "the top is as strong as ever")
 	assert_eq(StressFx.shake_of(29.0), 0.0)
 	assert_eq(StressFx.panic_of(29.0), 0.0)
 	assert_gt(StressFx.haze_of(50.0), 0.0)

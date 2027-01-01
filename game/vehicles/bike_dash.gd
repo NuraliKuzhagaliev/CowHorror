@@ -1,7 +1,7 @@
 class_name BikeDash
 extends RefCounted
-## Standing up on the pedals: Shift in the saddle, for as long as the legs last (`Stamina.tick_legs`: over twenty seconds,
-## and two until one can again; it costs no breath). `Vehicle.is_easy` says on which bikes and until when.
+## Standing up on the pedals: Shift in the saddle, for as long as the legs last (`Stamina.tick_legs`: as long as one
+## can run, and it costs no breath). `Vehicle.is_easy` says on which bikes and until when.
 
 ## The speed on level ground (m/s), and how quickly it is there (m/s²): felt at once.
 const SPEED: float = 8.0

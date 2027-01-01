@@ -998,12 +998,57 @@ func menus() -> void:
 	bot.shot("continue_no_save")
 
 
+## Whether the pointer is there in the main menu: at the start, and after coming back to it out of a game.
+func cursor() -> void:
+	await _watch_the_pointer("at start")
+	await bot.click("MENU_SOLO")
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "river")
+	await bot.wait(3.0)
+	_state("in the game")
+	(bot.main.get_node(^"%PauseMenu") as PauseMenu).main_menu_requested.emit()
+	await _watch_the_pointer("back in the menu")
+
+
+func _watch_the_pointer(when: String) -> void:
+	var without: int = 0
+	for frame: int in 360:
+		await bot.get_tree().process_frame
+		without += int(Input.mouse_mode != Input.MOUSE_MODE_VISIBLE)
+	_state(when)
+	bot.log_("CHECK pointer %s: gone in %d of 360 frames" % [when, without])
+
+
 ## The game's frame: see tools/qa/core_bot.gd.
 func _core() -> RefCounted:
 	var core: RefCounted = (load("res://tools/qa/core_bot.gd") as GDScript).new() as RefCounted
 	core.set(&"bot", bot)
 	core.set(&"scenarios", self)
 	return core
+
+
+## The light of the station as a player sees it: the shop, its back, the till, the forecourt (model coordinates: stand, look at).
+func station_light() -> void:
+	await menu_solo()
+	await bot.wait(4.0)
+	var ride: RiversideStory = bot.story() as RiversideStory
+	ride.intro.end()
+	bot.level().call(&"cut_to_far")
+	await bot.wait(8.0)
+	ride.set_physics_process(false)
+	for node: Node in bot.get_tree().get_nodes_in_group(&"vehicles"):
+		(node as Vehicle).release_rider(1)
+	var far: Node3D = bot.level().get_node(^"RiversideFar") as Node3D
+	var views: Dictionary[String, Array] = {
+		"door": [Vector3(1576.0, 9.3, -98.6), Vector3(1577.0, 10.3, -106.0)], "till": [Vector3(1578.2, 9.3, -101.6), Vector3(1583.0, 10.4, -100.4)],
+		"back": [Vector3(1578.5, 9.3, -105.4), Vector3(1572.5, 10.2, -101.0)], "shelf": [Vector3(1574.6, 9.3, -102.4), Vector3(1572.0, 10.2, -105.5)],
+		"yard": [Vector3(1575.5, 9.3, -78.0), Vector3(1576.5, 10.8, -96.0)], "road": [Vector3(1575.5, 9.3, -84.0), Vector3(1560.0, 10.3, -60.0)],
+	}
+	for called: String in views:
+		bot.teleport(far.to_global(views[called][0]))
+		var toward: Vector3 = far.to_global(views[called][1]) - far.to_global(views[called][0])
+		bot.player().rotation.y = atan2(-toward.x, -toward.z)
+		await bot.wait(1.2)
+		bot.shot("light_" + called)
 
 
 ## Two copies: the time skip of chapter 1 four times over.

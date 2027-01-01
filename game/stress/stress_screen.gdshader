@@ -22,8 +22,8 @@ vec3 picture(vec2 uv, float blur) {
 
 void fragment() {
 	vec2 uv = SCREEN_UV;
-	// A soft haze at once, deeper with panic; never so deep that the room cannot be read.
-	float blur = min(haze * 6.0, 1.0) * 0.45 + haze * 0.75;
+	// It comes on slowly (at the first third of the bar nothing, then a veil); never so deep that the room cannot be read.
+	float blur = haze * 0.75 + smoothstep(0.0, 0.3, haze) * 0.45;
 	blur = max(blur + log2(1.0 / (SCREEN_PIXEL_SIZE.x * MADE_FOR_WIDTH)), 0.0);
 	vec3 colour = picture(uv, blur);
 	if (double_vision > 0.001) {

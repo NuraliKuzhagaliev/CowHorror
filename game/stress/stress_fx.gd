@@ -18,6 +18,9 @@ const CLEARING: float = 2.0
 ## After CameraFeel (priority 0) has placed the camera this frame.
 const LATE: int = 100
 const SHAKE_METRES: float = 0.012
+## From here on the eyes cloud over, and so much of the haze is there when panic begins.
+const HAZE_FROM: float = 33.0
+const HAZE_BEFORE_PANIC: float = 0.54
 ## Panic shivers through the view, it does not rock it like a boat: small and quick (a slow sway makes one sick, a quick
 ## one is one's own heart), in waves with quiet between them.
 const SWAY_ROLL: float = deg_to_rad(1.2)
@@ -106,9 +109,10 @@ func on_heart_attack() -> void:
 		player.show_message("MSG_HEART_ATTACK")
 
 
-## Haze (0..1) at a stress value: from 30 % up.
+## Haze (0..1) at a stress value: from a third of the bar up. All of it a tenth weaker than it was, only the very top is the
+## same (the owner, 2027-01-01).
 static func haze_of(value: float) -> float:
-	return smoothstep(StressMeter.UNEASY_FROM, StressMeter.PANIC_FROM, value) * 0.6 + panic_of(value) * 0.4
+	return smoothstep(HAZE_FROM, StressMeter.PANIC_FROM, value) * HAZE_BEFORE_PANIC + panic_of(value) * (1.0 - HAZE_BEFORE_PANIC)
 
 
 ## Panic (0..1): above 70 %.

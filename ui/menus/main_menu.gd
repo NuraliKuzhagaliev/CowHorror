@@ -315,6 +315,13 @@ func _cover(panel: Control, is_open: bool) -> void:
 		_screen.take_the_keys()
 
 
+## As long as it is there the mouse is a pointer. The body of the room behind it takes the mouse for itself when it comes into the
+## world, and that is now and then later than the menu.
+func _process(_delta: float) -> void:
+	if is_visible_in_tree() and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
 ## Esc, or B on a gamepad: one step back.
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or not (event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"pause")):

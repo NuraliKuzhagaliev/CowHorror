@@ -18,7 +18,7 @@ func test_the_first_location_is_after_sunset_and_the_night_has_stars() -> void:
 	var evening: float = sun.light_energy
 	level.call(&"set_night", true)
 	assert_eq(sky.kind, SkyRig.Kind.NIGHT_STARS)
-	assert_eq(sky.look.layers.x, 1.0, "stars")
+	assert_gt(sky.look.layers.x, 0.2, "stars, though faint")
 	assert_lt(sun.light_energy, MOON_LIMIT)
 	assert_lt(sun.light_energy, evening)
 

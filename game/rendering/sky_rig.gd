@@ -16,7 +16,7 @@ const SHADER: Shader = preload("res://assets/shaders/sky_psx.gdshader")
 const PICTURES: String = "res://assets/sky/textures/%s.png"
 ## What the sky and the water that mirrors it share.
 const SHARED: Array[StringName] = [
-	&"sky_a", &"sky_b", &"cloud_tex", &"blend", &"mix_a", &"mix_b", &"yaw", &"storm", &"flash", &"dissolve",
+	&"sky_a", &"sky_b", &"cloud_tex", &"blend", &"mix_a", &"mix_b", &"yaw", &"storm", &"flash", &"dissolve", &"sky_tint",
 ]
 const SHADOW_REACH: float = 60.0
 ## The moon is seen, but it does not light the land (the owner, 2026-12-19): the artist's 0.34 made a flashlight useless.
@@ -44,8 +44,10 @@ class Look:
 	var fog_sky: Vector2
 	## How much sky the water shows, and the path of the moon on it.
 	var water: Vector2
+	## The painted sky is multiplied by this: how much of its light is left, and how red that is.
+	var tint: Color
 
-	func _init(name_of: String, layers_of: Vector3, sun: Array, light: Array, mist: Array, mirror: Vector2) -> void:
+	func _init(name_of: String, layers_of: Vector3, sun: Array, light: Array, mist: Array, mirror: Vector2, paint: Color = Color.WHITE) -> void:
 		picture = name_of
 		layers = layers_of
 		sun_colour = sun[0]
@@ -58,6 +60,7 @@ class Look:
 		fog_depth = mist[1]
 		fog_sky = mist[2]
 		water = mirror
+		tint = paint
 
 	## The numbers between this one and another.
 	func toward(other: Look, share: float) -> Look:
@@ -65,7 +68,7 @@ class Look:
 			[sun_colour.lerp(other.sun_colour, share), lerpf(sun_energy, other.sun_energy, share), lerpf(sun_height, other.sun_height, share)],
 			[ambient.lerp(other.ambient, share), lerpf(ambient_energy, other.ambient_energy, share), lerpf(ambient_sky, other.ambient_sky, share)],
 			[fog.lerp(other.fog, share), fog_depth.lerp(other.fog_depth, share), fog_sky.lerp(other.fog_sky, share)],
-			water.lerp(other.water, share))
+			water.lerp(other.water, share), tint.lerp(other.tint, share))
 
 
 ## Where the glow of the dusk or the moon stands: 0 is -Z, 90 is +X (degrees).
@@ -95,11 +98,12 @@ var _water: Array[ShaderMaterial] = []
 static func looks(which: Kind) -> Look:
 	match which:
 		Kind.SUNSET:
-			return Look.new("sky_1_sunset", Vector3.ZERO, [Color("ffb08c"), 0.7, 15.0], [Color("d0a090"), 1.3, 0.72],
-				[Color("c98a88"), Vector4(20.0, 620.0, 0.9, 0.86), Vector2(0.85, 0.0)], Vector2(0.95, 0.0))
+			# The last of a blood red evening (the owner, 2027-01-01: everything darker, from the first minute on).
+			return Look.new("sky_1_sunset", Vector3.ZERO, [Color("ff6a48"), 0.34, 9.0], [Color("a06464"), 1.05, 0.7],
+				[Color("4a2024"), Vector4(14.0, 420.0, 0.8, 0.92), Vector2(0.85, 0.0)], Vector2(0.95, 0.0), Color(0.56, 0.27, 0.27))
 		Kind.NIGHT_STARS:
-			return Look.new("sky_2_night_stars", Vector3(1.0, 0.0, 0.0), [Color("a9b4ff"), MOON_ENERGY, 34.0], [Color("3c4488"), 1.15, 0.65],
-				[Color("121128"), Vector4(14.0, 330.0, 0.85, 0.94), Vector2(0.8, 0.0)], Vector2(0.95, 1.0))
+			return Look.new("sky_2_night_stars", Vector3(0.4, 0.0, 0.0), [Color("a9b4ff"), MOON_ENERGY, 34.0], [Color("343a66"), 0.8, 0.65],
+				[Color("0a0a16"), Vector4(10.0, 260.0, 0.8, 0.96), Vector2(0.8, 0.0)], Vector2(0.95, 1.0), Color(0.5, 0.48, 0.56))
 		Kind.DAWN:
 			return Look.new("sky_4_dawn", Vector3(0.9, 0.0, 0.0), [Color("ffc79a"), 0.7, 11.0], [Color("8f8fc0"), 0.85, 0.75],
 				[Color("c9a2a4"), Vector4(10.0, 420.0, 0.75, 0.92), Vector2(0.85, 0.0)], Vector2(0.95, 0.0))
@@ -109,7 +113,7 @@ static func looks(which: Kind) -> Look:
 		Kind.ECLIPSE:
 			return Look.new("sky_6_dream_eclipse", Vector3.ZERO, [Color("ff5a48"), 0.16, 30.0], [Color("401820"), 0.8, 0.55],
 				[Color("0c0205"), Vector4(6.0, 180.0, 0.7, 0.97), Vector2(0.35, 0.0)], Vector2(0.95, 0.4))
-	return Look.new("sky_3_night_clouds", Vector3(0.0, 1.0, 0.4), [Color("8f9ac8"), MOON_ENERGY * 0.6, 36.0], [Color("30365a"), 1.7, 0.55],
+	return Look.new("sky_3_night_clouds", Vector3(0.0, 1.0, 0.4), [Color("8f9ac8"), MOON_ENERGY * 0.6, 36.0], [Color("2c3252"), 1.45, 0.55],
 		[Color("0a0b16"), Vector4(6.0, 170.0, 0.7, 0.97), Vector2(0.48, 0.12)], Vector2(0.9, 0.5))
 
 
@@ -268,6 +272,7 @@ func _step(share: float) -> void:
 	environment.fog_density = look.fog_depth.w
 	environment.fog_aerial_perspective = look.fog_sky.x
 	environment.fog_sky_affect = look.fog_sky.y
+	material.set_shader_parameter(&"sky_tint", Vector3(look.tint.r, look.tint.g, look.tint.b))
 	_push_water()
 
 

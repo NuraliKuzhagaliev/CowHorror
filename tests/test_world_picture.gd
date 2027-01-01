@@ -171,14 +171,19 @@ func test_the_rain_is_as_thick_in_both_pictures() -> void:
 func test_bursts_and_flashes_go_in_the_physics_step() -> void:
 	var at_the_wrong_time: Array[String] = []
 	var gone: Array[int] = [0]
+	# Only what is made here: the tests before this one are still clearing up.
+	var made: Dictionary[int, bool] = {}
+	var note: Callable = func(node: Node) -> void: made[node.get_instance_id()] = true
 	var watch: Callable = func(node: Node) -> void:
-		if node is VisualInstance3D:
+		if node is VisualInstance3D and made.has(node.get_instance_id()):
 			gone[0] += 1
 			if not Engine.is_in_physics_frame():
 				at_the_wrong_time.append(str(node))
 	get_tree().node_removed.connect(watch)
+	get_tree().node_added.connect(note)
 	Vfx.burst(self, Vector3.ZERO, Color.WHITE, 4, 1.0, 0.1, 9.0, 0.1)
 	Vfx.flash(self, Vector3.ZERO, Color.WHITE, 1.0, 1.0, 0.1)
+	get_tree().node_added.disconnect(note)
 	await wait_seconds(0.4)
 	get_tree().node_removed.disconnect(watch)
 	assert_eq(gone[0], 5)

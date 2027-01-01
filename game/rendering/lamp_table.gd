@@ -19,16 +19,17 @@ const GREENISH: Color = Color("c8e0b8")
 ## metres; `pool` the half width of the light on the ground that is seen from afar; `casts` whether it may throw shadows
 ## (LampShadows chooses).
 const TABLE: Dictionary[Kind, Dictionary] = {
-	Kind.STREET: {"form": Form.SPOT, "energy": 7.5, "range": 18.0, "angle": 42.0, "falloff": 0.6, "edge": 0.9, "colour": SODIUM, "halo": 3.4, "pool": 7.5, "casts": true},
-	Kind.PARK: {"form": Form.OMNI, "energy": 3.0, "range": 9.0, "falloff": 0.8, "colour": PARK, "halo": 1.9, "pool": 0.0, "casts": false},
-	Kind.CANOPY: {"form": Form.SPOT, "energy": 5.5, "range": 10.0, "angle": 62.0, "falloff": 0.5, "edge": 0.8, "colour": FLUORESCENT, "halo": 0.0, "pool": 0.0, "casts": true},
-	Kind.HALL: {"form": Form.OMNI, "energy": 1.5, "range": 6.0, "falloff": 1.0, "colour": FLUORESCENT, "halo": 0.0, "pool": 0.0, "casts": false},
-	Kind.BULB: {"form": Form.OMNI, "energy": 1.5, "range": 7.0, "falloff": 1.0, "colour": BULB, "halo": 0.8, "pool": 0.0, "casts": true},
-	Kind.COLD_BULB: {"form": Form.OMNI, "energy": 1.5, "range": 7.0, "falloff": 1.0, "colour": COLD, "halo": 0.8, "pool": 0.0, "casts": true},
-	Kind.GREEN_BULB: {"form": Form.OMNI, "energy": 1.5, "range": 7.0, "falloff": 1.0, "colour": GREENISH, "halo": 0.8, "pool": 0.0, "casts": true},
-	Kind.YARD: {"form": Form.SPOT, "energy": 6.5, "range": 18.0, "angle": 48.0, "falloff": 0.6, "edge": 0.9, "colour": SODIUM, "halo": 3.4, "pool": 7.5, "casts": true},
-	Kind.UNDERPASS: {"form": Form.OMNI, "energy": 1.8, "range": 9.0, "falloff": 1.0, "colour": TUBE, "halo": 0.0, "pool": 0.0, "casts": false},
-	Kind.SPILL: {"form": Form.SPOT, "energy": 2.4, "range": 7.5, "angle": 45.0, "falloff": 0.6, "edge": 0.8, "colour": WINDOW, "halo": 0.0, "pool": 0.0, "casts": false},
+	Kind.STREET: {"form": Form.SPOT, "energy": 6.3, "range": 18.0, "angle": 42.0, "falloff": 0.6, "edge": 0.9, "colour": SODIUM, "halo": 3.4, "pool": 7.5, "casts": true},
+	Kind.PARK: {"form": Form.OMNI, "energy": 2.2, "range": 7.5, "falloff": 0.8, "colour": PARK, "halo": 1.9, "pool": 0.0, "casts": false},
+	Kind.CANOPY: {"form": Form.SPOT, "energy": 3.0, "range": 10.0, "angle": 62.0, "falloff": 0.5, "edge": 0.8, "colour": FLUORESCENT, "halo": 0.0, "pool": 0.0, "casts": true},
+	# Old tubes over the shelves: between two of them it is dim, and at the back of the shop dark.
+	Kind.HALL: {"form": Form.OMNI, "energy": 0.28, "range": 4.2, "falloff": 1.0, "colour": FLUORESCENT, "halo": 0.0, "pool": 0.0, "casts": false},
+	Kind.BULB: {"form": Form.OMNI, "energy": 1.1, "range": 7.0, "falloff": 1.0, "colour": BULB, "halo": 0.8, "pool": 0.0, "casts": true},
+	Kind.COLD_BULB: {"form": Form.OMNI, "energy": 1.1, "range": 7.0, "falloff": 1.0, "colour": COLD, "halo": 0.8, "pool": 0.0, "casts": true},
+	Kind.GREEN_BULB: {"form": Form.OMNI, "energy": 1.1, "range": 7.0, "falloff": 1.0, "colour": GREENISH, "halo": 0.8, "pool": 0.0, "casts": true},
+	Kind.YARD: {"form": Form.SPOT, "energy": 5.0, "range": 18.0, "angle": 48.0, "falloff": 0.6, "edge": 0.9, "colour": SODIUM, "halo": 3.4, "pool": 7.5, "casts": true},
+	Kind.UNDERPASS: {"form": Form.OMNI, "energy": 1.0, "range": 9.0, "falloff": 1.0, "colour": TUBE, "halo": 0.0, "pool": 0.0, "casts": false},
+	Kind.SPILL: {"form": Form.SPOT, "energy": 1.3, "range": 7.5, "angle": 45.0, "falloff": 0.6, "edge": 0.8, "colour": WINDOW, "halo": 0.0, "pool": 0.0, "casts": false},
 	Kind.NIGHTLIGHT: {"form": Form.OMNI, "energy": 0.55, "range": 4.0, "falloff": 1.2, "colour": BULB, "halo": 0.35, "pool": 0.0, "casts": false},
 	# It hardly reaches the corners of the room: what stands there has to be looked for.
 	Kind.DIM_BULB: {"form": Form.OMNI, "energy": 0.7, "range": 5.2, "falloff": 1.1, "colour": BULB, "halo": 0.6, "pool": 0.0, "casts": true},
@@ -43,7 +44,7 @@ const NEON: Dictionary[String, Color] = {
 const NAMED: Dictionary[String, Kind] = {
 	"light_s_farm": Kind.YARD, "light_u_azs_00": Kind.CANOPY, "light_u_azs_01": Kind.CANOPY, "light_u_azs_02": Kind.CANOPY,
 	"light_u_azs_03": Kind.CANOPY, "light_u_azs_spill": Kind.SPILL, "light_u_azs": Kind.HALL, "light_d_garage": Kind.COLD_BULB, "light_d_slaughter": Kind.GREEN_BULB,
-	"light_d_house_nursery": Kind.NIGHTLIGHT, "light_d_house_kitchen": Kind.DIM_BULB,
+	"light_d_azs_wc": Kind.DIM_BULB, "light_d_house_nursery": Kind.NIGHTLIGHT, "light_d_house_kitchen": Kind.DIM_BULB,
 }
 ## A lamp's own shade must not swallow its light: what hangs round it is drawn on this layer, which no lamp takes for its
 ## shadows.

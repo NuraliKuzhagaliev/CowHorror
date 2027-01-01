@@ -7,13 +7,8 @@ signal exhausted
 
 const MAXIMUM: float = 100.0
 ## Standing on the pedals (BikeDash) is paid for by the legs, not by the breath: nobody pants for it, and whoever gets off has
-## all their breath for running. So many seconds of it from rested legs, so many until they are rested again, and after how
-## long without it they begin to. Spent legs stand up again with this share of it back (the owner, 2027-01-01: seven seconds
-## were far too few).
-const LEGS_LAST: float = 22.0
-const LEGS_REST: float = 5.0
-const LEGS_DELAY: float = 0.5
-const LEGS_AGAIN: float = 0.3
+## all their breath for running. It lasts as long as a run on foot does, and comes back as the breath does (`legs_last`; the
+## owner, 2027-01-01: 22 seconds were too long, "the same as when you run").
 
 @export var drain_per_second: float = 14.0
 @export var regeneration_per_second: float = 20.0
@@ -81,14 +76,19 @@ func tick(delta: float, is_draining: bool) -> void:
 func tick_legs(delta: float, is_dashing: bool) -> void:
 	if is_dashing:
 		_legs_idle = 0.0
-		legs = maxf(legs - delta * thrift_factor() / LEGS_LAST, 0.0)
+		legs = maxf(legs - delta * thrift_factor() / legs_last(), 0.0)
 		are_legs_spent = are_legs_spent or legs <= 0.0
 		return
 	_legs_idle += delta
-	if _legs_idle >= LEGS_DELAY:
-		legs = minf(legs + delta / LEGS_REST, 1.0)
-	if legs >= LEGS_AGAIN:
+	if _legs_idle >= regeneration_delay:
+		legs = minf(legs + delta * regeneration_per_second / MAXIMUM, 1.0)
+	if legs >= recovery_threshold / MAXIMUM:
 		are_legs_spent = false
+
+
+## How long rested legs stand on the pedals: the seconds of a run from a full breath.
+func legs_last() -> float:
+	return MAXIMUM / drain_per_second
 
 
 ## Gives stamina back at once (a hot coffee). Lifts the exhausted state when the pool is above the recovery bar.

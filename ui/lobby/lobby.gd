@@ -439,6 +439,9 @@ func _invite(friend_id: int, row: CameraRow) -> void:
 # ---- while it is open -------------------------------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	# As in the main menu: whatever comes into the world behind it does not take the pointer away.
+	if is_visible_in_tree() and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if _view == null:
 		return
 	_bell_clock -= delta

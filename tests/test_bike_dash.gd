@@ -57,22 +57,23 @@ func test_the_bike_shoots_forward_at_once() -> void:
 	assert_lt(_bike.speed, Vehicle.CRASH_SPEED, "never a crash by itself")
 
 
-func test_the_legs_last_long_and_rest_soon() -> void:
+func test_the_legs_last_as_long_as_a_run_and_rest_as_the_breath_does() -> void:
 	Input.action_press(&"sprint")
 	var from: int = Engine.get_physics_frames()
 	while not _breath().are_legs_spent and Engine.get_physics_frames() - from < 1800:
 		await wait_physics_frames(1)
-	assert_between((Engine.get_physics_frames() - from) / 60.0, 20.0, 25.0, "the length of a game, not of a breath")
+	var run: float = Stamina.MAXIMUM / _breath().drain_per_second
+	assert_between((Engine.get_physics_frames() - from) / 60.0, run - 0.2, run + 1.2, "a run on foot (and the moment until the bike is fast)")
 	assert_false(_breath().is_winded, "nobody pants in the saddle")
 	assert_eq(_breath().value, Stamina.MAXIMUM, "and whoever gets off can run")
 	from = Engine.get_physics_frames()
 	await wait_physics_frames(3)
 	while not _bike.is_dashing and Engine.get_physics_frames() - from < 600:
 		await wait_physics_frames(1)
-	assert_lt((Engine.get_physics_frames() - from) / 60.0, 2.5, "the key held down: soon they stand up again")
+	assert_lt((Engine.get_physics_frames() - from) / 60.0, 3.5, "the key held down: soon they stand up again")
 	Input.action_release(&"sprint")
-	await wait_physics_frames(360)
-	assert_eq(_breath().legs, 1.0, "six seconds later they are as good as new")
+	await wait_physics_frames(400)
+	assert_eq(_breath().legs, 1.0, "six and a half seconds later they are as good as new")
 
 
 func test_tired_legs_are_heard_in_the_bell() -> void:

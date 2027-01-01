@@ -39,7 +39,7 @@ func test_every_lamp_of_the_maps_has_a_kind_and_gives_light() -> void:
 				continue
 			count += 1
 			var light: Light3D = autofree(LampTable.make(called)) as Light3D
-			assert_gt(light.light_energy, 0.5, called)
+			assert_gt(light.light_energy, 0.2, called)
 			assert_true(LampTable.TABLE.has(LampTable.kind_of(called)), called)
 		assert_gt(count, 10, scene)
 	assert_eq(LampTable.kind_of("light_u_azs_02"), LampTable.Kind.CANOPY)

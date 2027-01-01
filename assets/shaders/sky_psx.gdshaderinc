@@ -16,6 +16,8 @@ uniform float moon_el = 0.436;
 uniform float storm : hint_range(0.0, 1.0) = 0.0;
 uniform float flash : hint_range(0.0, 1.0) = 0.0;
 uniform float dissolve : hint_range(0.0, 1.0) = 0.0;
+// What is left of the painted light (SkyRig.Look.tint): the pictures are far lighter than this game is.
+uniform vec3 sky_tint = vec3(1.0);
 
 float bayer4(vec2 p) {
 	int x = int(p.x) & 3; int y = int(p.y) & 3;
@@ -118,6 +120,7 @@ vec3 sky_paint_k(vec3 d, float star_k, float t, float bl) {
 	}
 	vec3 ka = mix_a, kb = mix_b;
 	vec3 c = mix(layer(a, ka, star, night), layer(b, kb, star, night), bl);
+	c *= sky_tint;
 	c *= 1.0 - 0.42 * storm * (1.0 - 0.8 * flash);
 	c += flash * vec3(0.62, 0.68, 0.86) * 0.74 * (1.0 - mix(ka.y, kb.y, bl));
 	return floor(clamp(c, 0.0, 1.0) * levels + 0.5 + bayer4(px) * 0.86) / levels;
