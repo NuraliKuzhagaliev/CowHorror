@@ -222,7 +222,7 @@ wire ends (350 cracks in five minutes), the farmer's presence drone (67-92 %, he
 | Her bell, unseen | 4-9 clanks, 4-10 s of nothing | 2-5 clanks, 75-190 s of nothing; 12-26 s only for somebody at the edge of her corn: a warning |
 | Her calls, unseen | silence x2.5, and `DreadDirector` called as well | silence x7, and she alone calls |
 | `DreadDirector` | every 35-80 s | every 80-210 s, first after 45 s |
-| Wire ends | each every 1.6-7 s, heard over 45 m | each every 45-220 s, sometimes twice at once, 26 m |
+| Wire ends | each cracks every 1.6-7 s, heard over 45 m | each **flashes** as often as before; one flash in 45-220 s cracks, heard over 26 m |
 | Farmer: presence drone / murmurs / whistle | 30 m / 11-24 s / 9-40 s | 13 m / 28-75 s / 24-62 s (by the parts in the truck, as before) |
 | Heads in the shed | moo at a noise, every 20 s | every 60 s |
 | Night bed | 0 dB | -6 dB, and -14 dB more under a roof |
@@ -259,25 +259,50 @@ silence, somebody hunts, the locusts come or a scene wants none. Lines and voice
 | `farm` | the first sight of the farm (`FarmsteadStory.LOOK`) | 60 s |
 | `basement` | when the night goes on after Arman was seen | 90 s |
 | `caught` | carried off on his shoulder; only who is carried hears it | 19 s |
-| `hunt_far`, `hunt_near`, `hunt_close` | somebody hunts the player at this machine: three layers in step, by distance (45 m to 6 m). Nothing says that she is merely near | 29 s, circular |
+| `hunt_<a, b or c>_<far, near, close>` | somebody hunts the player at this machine: three layers in step, by distance (45 m to 6 m). Nothing says that she is merely near | 30-34 s, circular |
 | `card` | a chapter's card: one blow | 11 s |
 | `ending` | the last screen | 112 s |
 
-`tools/make_score.py` composes them: a detuned piano, a sub under the floor, drops, a heart, a hall and a worn cassette with its hiss are own
-synthesis; the low strings, the people under the floor, the bowed iron and the pulse of the hunt are cut from four recordings of ElevenLabs
-Music. His whistle (D6 E6 G6 E6 D6 B5) is the motif, lower and slower. The recordings are not in the repository.
+`tools/make_score.py` composes them from recorded instruments only (VSCO 2 CE and VCSL, CC0; tools and room: `tools/score_kit.py`). The first
+score had a piano, a low tone, a heart, drops and a whistle made of sine waves, stems by ElevenLabs Music, and a tune one could hum; the owner
+called that sound cheap, and all of it is gone. Lengths, moments and levels are as they were. There is no tune any more. An old upright is
+struck a few times in a piece, a little too low; the rest is basses and soft cellos that lean on each other, a big drum rolled until it is no
+drum, a gong slowed to the wall of a barn, bells too far off to be sure of, bowed metal, a chain, and the room. The menu is at its loudest for a
+few seconds at a time, and the faint room under it never stops. Nothing generated is left in `music/score`, so no terms but CC0 bind it.
 
-Prompts (`music_v1`, 2027-01-01, 480 s with two that were not used, 6000 credits):
+One recording by ElevenLabs Music (`music_v1`, 2027-01-01) is still in four single sounds (`sfx/quiet/iron_far_1` to `_3`, `sfx/menu/start`):
 
-- `s_cello`: "Solo low strings stem for a horror film, nothing else playing: one cello and one double bass, bowed extremely slowly and with too much pressure, groaning and scraping near the bridge, sliding microtonally between two notes a semitone apart. Each long stroke swells out of silence and dies back into silence, with several seconds of nothing between the strokes. No melody, no reverb pad, no drums, no piano."
-- `s_choir`: "Solo vocal stem for a horror film, nothing else playing: a handful of low male and female voices breathing and humming with closed mouths, one dissonant cluster that slowly drifts out of tune, more breath than tone, close and wrong, like people under a floor. Swells and fades to silence between the breaths. No words, no melody, no instruments, no drums."
 - `s_metal`: "Solo sound stem for a horror film score, nothing else playing: bowed rusty metal, a waterphone, a bowed cymbal and a heavy chain scraped with a bow. Long thin shrieking and groaning tones with long silences between them, cold, real, acoustic. No drums, no beat, no synthesizer, no melody."
-- `s_hunt`: "Horror film chase score, instrumental, savage and close. Double basses chopping irregular low accents, a huge dull skin drum like a heart that beats too fast, violins sliding in shrieking clusters, scraped metal. Constant high intensity from the first second to the last, no intro, no ending, no melody, no electronic sounds, 132 BPM."
 
 Terms, read on https://elevenlabs.io/music-terms that day: the Starter plan allows commercial use online and offline except film, TV, radio and
 "Studio Games". A game is an "Indie Game" and not a Studio Game while it has earned under $500,000 since its release and its developer under
 $1,000,000 with games in the last financial year. **Whoever owns the game has to watch that**; above it, 60 days to change the plan or take the
 music out. Steam wants the generated parts named in the content survey.
+
+Against the rejected hunt (`judge`: how regular the blows are, and roughness):
+
+| | rejected | caught | menu | basement | farm | ride | tape | card | ending |
+|---|---|---|---|---|---|---|---|---|---|
+| Beat, was | 0.42 | 0.29 | 0.09 | 0.16 | 0.19 | 0.31 | 0.18 | 0.37 | 0.18 |
+| Beat, now | | 0.11 | 0.04 | 0.09 | 0.14 | 0.16 | 0.11 | 0.15 | 0.09 |
+| Roughness, was | 0.34 | 0.32 | 0.34 | 0.33 | 0.40 | 0.42 | 0.33 | 0.52 | 0.33 |
+| Roughness, now | | 0.61 | 0.49 | 0.43 | 0.51 | 0.45 | 0.42 | 0.58 | 0.47 |
+
+### Being hunted: three to choose from (`tools/make_hunt.py`)
+
+The owner threw the first one away: not frightening, cheap, and a sound that fits neither darkness nor a chase. Measured, it had a blow every
+0.91 s (likeness 0.42 from one to the next: a dance beat), its layers were one recording cut into bass, middle and treble, so nearer was only a
+filter that opens, a line of notes ran through it, it had no hole, and its heart was a sine wave. In the new ones nothing is synthesised and
+nothing generated: recorded skins, strings, brass, stone and metal (VSCO 2 CE and VCSL, CC0), slowed down until they are too big, without a grid
+(likeness 0.05-0.11), nothing above 5 kHz, all in one large dark room. Only that room is computed. `MusicDirector.HUNT_IS` chooses.
+
+| | Far | Near | Close |
+|---|---|---|---|
+| a, the heart and the iron | bass drums like a heavy, stumbling run that gains on them | big drum, gong and anvil slowed until they are walls and doors, a rubbed skin | hind feet, more iron, her breath (brick on brick and a didgeridoo) |
+| b, the strings | basses, falling weights, tuba and trombone that push from below | cellos and violas that climb for ever, a gong that swells | violins, bows that break, brass torn upwards |
+| c, almost silence | one bowed low note, a heart of 38 beats a minute | as many beats between: 76 | twice as many again: 152, a breath, and one scream of strings in half a minute |
+
+The heart of `c` gets faster in these three steps, not smoothly.
 
 ### The menu: `game/audio/menu_sounds.gd`
 
@@ -292,7 +317,7 @@ the menu is 14 dB lower. The figure makes no sound.
 ### Nobody has heard any of this
 
 Measured: loudness, peaks (all under -1 dBTP), seams, spectra, the longest picture as a piece begins (under 21 ms, no longer than before it).
-To be judged by ear: whether the menu piece tires, whether the strings sound like strings, whether the hunt is savage or silly, whether a
+To be judged by ear: whether the menu piece tires, whether the strings sound like strings, which hunt it shall be, whether a
 breath behind somebody is understood as one, and whether the farm is too quiet now.
 
 ## Кратко (RU)

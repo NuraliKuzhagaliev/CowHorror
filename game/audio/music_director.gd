@@ -21,10 +21,14 @@ const PIECES: Dictionary[StringName, Vector3] = {
 }
 const ROUND: Array[StringName] = [&"menu"]
 ## The circle is cut in its quietest moment; here is where it was composed to begin (tools/make_score.py says it).
-const MENU_FROM: float = 87.53
-## The layers of the hunt, always in step.
+const MENU_FROM: float = 77.36
+## Which music of being hunted is heard: a (the heart and the iron), b (the strings) or c (almost silence). The owner has not chosen
+## yet: this is the only place to change, and then the files of the other two can go.
+const HUNT_IS: StringName = &"c"
+## How loud each of them is in the game (dB): c is made very quiet and has to be heard beside her hooves.
+const HUNT_LEVELS: Dictionary[StringName, float] = {&"a": -3.0, &"b": -3.0, &"c": 3.0}
+## The layers of the hunt, always in step; their files are `hunt_<which>_<layer>`.
 const HUNT: Array[StringName] = [&"hunt_far", &"hunt_near", &"hunt_close"]
-const HUNT_DB: float = -3.0
 ## Story -> its phase -> the piece that begins with it; empty: whatever plays has to go (something needs the silence).
 const MOMENTS: Dictionary[String, Dictionary] = {
 	"RiversideStory": {"TO_SKIP": &"ride"},
@@ -102,6 +106,11 @@ static func tension_for(distance: float, hunting: bool) -> float:
 	if not hunting or distance >= FAR:
 		return 0.0
 	return lerpf(1.0, 0.3, clampf((distance - NEAR) / (FAR - NEAR), 0.0, 1.0))
+
+
+## The file of a piece or of a layer of the hunt that was chosen.
+static func path_of(piece: StringName) -> String:
+	return FOLDER % (String(piece).replace("hunt_", "hunt_%s_" % HUNT_IS) if HUNT.has(piece) else String(piece))
 
 
 ## How loud each layer of the hunt is (linear 0..1) at this tension.
@@ -251,7 +260,7 @@ func _read_ahead() -> void:
 		for piece: StringName in PIECES.keys() + HUNT:
 			if not _asked.has(piece):
 				_asked[piece] = false
-				ResourceLoader.load_threaded_request(FOLDER % piece)
+				ResourceLoader.load_threaded_request(path_of(piece))
 		return
 	if _hunt_is_ready:
 		return
@@ -261,11 +270,11 @@ func _read_ahead() -> void:
 			var stream: AudioStreamOggVorbis = ResourceLoader.load_threaded_get(FOLDER % piece) as AudioStreamOggVorbis
 			stream.loop = ROUND.has(piece)
 			_players[piece].stream = stream
-	if HUNT.all(func(layer: StringName) -> bool: return ResourceLoader.load_threaded_get_status(FOLDER % layer) == ResourceLoader.THREAD_LOAD_LOADED):
+	if HUNT.all(func(layer: StringName) -> bool: return ResourceLoader.load_threaded_get_status(path_of(layer)) == ResourceLoader.THREAD_LOAD_LOADED):
 		var together: AudioStreamSynchronized = AudioStreamSynchronized.new()
 		together.stream_count = HUNT.size()
 		for index: int in HUNT.size():
-			var layer: AudioStreamOggVorbis = ResourceLoader.load_threaded_get(FOLDER % HUNT[index]) as AudioStreamOggVorbis
+			var layer: AudioStreamOggVorbis = ResourceLoader.load_threaded_get(path_of(HUNT[index])) as AudioStreamOggVorbis
 			layer.loop = true
 			together.set_sync_stream(index, layer)
 			together.set_sync_stream_volume(index, SILENT_DB)
@@ -396,7 +405,7 @@ func _play_the_hunt(delta: float) -> void:
 		return
 	if not _hunt.playing:
 		_hunt.play()
-	_hunt.volume_db = maxf(HUNT_DB + _to_db(_score) + _duck, SILENT_DB)
+	_hunt.volume_db = maxf(HUNT_LEVELS[HUNT_IS] + _to_db(_score) + _duck, SILENT_DB)
 	var levels: Dictionary[StringName, float] = layer_levels(tension)
 	for index: int in HUNT.size():
 		(_hunt.stream as AudioStreamSynchronized).set_sync_stream_volume(index, _to_db(levels[HUNT[index]]))

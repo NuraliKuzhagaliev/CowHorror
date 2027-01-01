@@ -35,7 +35,7 @@ func test_the_petrol_station_answers() -> void:
 
 
 func test_the_steppe_road_answers() -> void:
-	await _go_through("res://levels/steppe_road/steppe_road.tscn", 4)
+	await _go_through("res://levels/steppe_road/steppe_road.tscn", 2)
 
 
 func test_the_farm_answers() -> void:

@@ -1,16 +1,16 @@
 class_name WireSparks
 extends Node3D
-## The torn power line of the farm: at every mark `fx_spark_*` of the map a wire end flashes, throws sparks and cracks now
-## and then (after the artist's `wire_sparks.gd`). Each peer has its own flashes and only those near its camera cost
+## The torn power line of the farm: at every mark `fx_spark_*` of the map a wire end flashes and throws sparks all
+## the time, and cracks now and then (after the artist's `wire_sparks.gd`). Each peer has its own flashes and only those near its camera cost
 ## anything. Whoever touches a live end is startled (the host decides): a jolt, a push away, a little fear; no harm.
 
 const PATTERN: String = "fx_spark_*"
-## There are many ends: together they crack every few seconds over the whole farm, and only who is near hears one.
-const GAP_MIN: float = 45.0
-const GAP_MAX: float = 220.0
-## Now and then an end cracks once more at once.
-const AGAIN_SHARE: float = 0.35
-const AGAIN_IN: Vector2 = Vector2(0.12, 0.7)
+## The flashes go on all the time: they make the yard alive.
+const GAP_MIN: float = 1.6
+const GAP_MAX: float = 7.0
+## The crack does not: only a flash after so many seconds without one is heard, each end by itself.
+const CRACK_MIN: float = 45.0
+const CRACK_MAX: float = 220.0
 ## Further away nothing flashes; the crack is not heard as far.
 const SEEN: float = 110.0
 const HEARD: float = 26.0
@@ -28,6 +28,8 @@ const CHECK_EVERY: float = 0.1
 var ends: Array[Node3D] = []
 
 var _next: PackedFloat32Array = []
+## Until the next flash of this end that is heard.
+var _next_crack: PackedFloat32Array = []
 ## Host, by peer: when a wire may startle them again (seconds of `_clock`).
 var _again: Dictionary[int, float] = {}
 var _clock: float = 0.0
@@ -39,7 +41,8 @@ static func create(level: Node3D, model: Node3D) -> WireSparks:
 	sparks.name = "WireSparks"
 	for node: Node in model.find_children(PATTERN, "Node3D", true, false):
 		sparks.ends.append(node as Node3D)
-		sparks._next.append(randf_range(2.0, GAP_MAX))
+		sparks._next.append(randf_range(0.5, GAP_MAX))
+		sparks._next_crack.append(randf_range(2.0, CRACK_MAX))
 	level.add_child(sparks)
 	return sparks
 
@@ -48,20 +51,30 @@ func _process(delta: float) -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	for index: int in ends.size():
 		_next[index] -= delta
+		_next_crack[index] -= delta
 		if _next[index] > 0.0:
 			continue
-		_next[index] = randf_range(AGAIN_IN.x, AGAIN_IN.y) if randf() < AGAIN_SHARE else randf_range(GAP_MIN, GAP_MAX)
+		_next[index] = randf_range(GAP_MIN, GAP_MAX)
 		if camera != null and camera.global_position.distance_to(ends[index].global_position) < SEEN:
+			if _next_crack[index] > 0.0:
+				flash(index)
+				continue
+			_next_crack[index] = randf_range(CRACK_MIN, CRACK_MAX)
 			crack(index)
 
 
 ## The flash, the sparks and the sound of one end.
 func crack(index: int) -> void:
+	flash(index)
+	AiSfx.play_at(self, "wire_spark", ends[index].global_position, -3.0, HEARD)
+
+
+## The flash and the sparks alone.
+func flash(index: int) -> void:
 	var at: Vector3 = ends[index].global_position
 	Vfx.burst(self, at, COLOUR, 16, 3.6, 0.028, 9.0, 0.8)
 	Vfx.burst(self, at, EMBERS, 10, 2.2, 0.024, 9.0, 1.1)
 	Vfx.flash(self, at + Vector3.UP * 0.2, COLOUR, randf_range(1.8, 3.2), 10.0, randf_range(0.12, 0.3))
-	AiSfx.play_at(self, "wire_spark", at, -3.0, HEARD)
 
 
 func _physics_process(delta: float) -> void:
