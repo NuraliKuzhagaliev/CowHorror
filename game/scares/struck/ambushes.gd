@@ -12,6 +12,9 @@ const LOOK_EVERY: float = 0.1
 const AFTER_HIT: float = 60.0
 ## Whoever hunts is no nearer to the place than this (metres).
 const HE_IS_OFF: float = 14.0
+## Nothing comes so soon after a door or a drawer has moved by itself, and nothing moves by itself so soon after one of these (seconds).
+const AFTER_STIR: float = 20.0
+const STILL_AFTER: float = 75.0
 
 var director: ScareDirector
 var cards: Array[Ambush] = []
@@ -26,6 +29,9 @@ var only: String = ""
 var _level: Node3D
 var _look_in: float = LOOK_EVERY
 var _age: float = 0.0
+## Host: when the poltergeist stirred last, in `_age`.
+var _stirred_at: float = -INF
+var _ghost: Poltergeist
 var _warm: Array[Resource] = []
 
 
@@ -81,6 +87,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_look_in = LOOK_EVERY
 	var team: Array[Player] = director.team()
+	_keep_still(team)
 	for card: Ambush in cards:
 		if ScareDirector.has_been(card.id):
 			if card.leaves_something() and not director.has_left(card.id) and director.playing() != card.id:
@@ -92,11 +99,27 @@ func _physics_process(delta: float) -> void:
 		var victim: Player = card.whom(team, LOOK_EVERY)
 		if victim != null:
 			director.start(card.id, victim.get_multiplayer_authority())
+			if _ghost != null:
+				_ghost.hold_off(STILL_AFTER)
 			return
 
 
 func may(card: Ambush) -> bool:
-	return (only.is_empty() or only == card.id) and _age >= settles and director.is_free() and ScareDirector.rhythm.since_hit() >= AFTER_HIT and (not allows.is_valid() or bool(allows.call(card.lies_at())))
+	return ((only.is_empty() or only == card.id) and _age >= settles and _age - _stirred_at >= AFTER_STIR and director.is_free()
+			and ScareDirector.rhythm.since_hit() >= AFTER_HIT and (not allows.is_valid() or bool(allows.call(card.lies_at()))))
+
+
+## Host: the furniture that moves by itself (a farm has it, a road has not) never falls together with one of these.
+func _keep_still(team: Array[Player]) -> void:
+	if _ghost == null:
+		_ghost = Poltergeist.of(_level)
+		if _ghost == null:
+			return
+		_ghost.stirred.connect(func(_kind: Poltergeist.Kind) -> void: _stirred_at = _age)
+	for card: Ambush in cards:
+		if not ScareDirector.has_been(card.id) and team.any(func(player: Player) -> bool:
+				return player.global_position.distance_to(card.lies_at()) < card.stills):
+			_ghost.hold_off(LOOK_EVERY * 5.0)
 
 
 ## Host: this one gets ready, or goes back to where it was, before everybody.

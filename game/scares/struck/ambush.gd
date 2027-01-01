@@ -12,6 +12,8 @@ const NEAREST: float = 0.27
 var post: Ambushes
 ## The sounds it will want, read ahead.
 var sounds: PackedStringArray = []
+## While it waits and somebody is this near to it, no door and no drawer moves by itself (metres).
+var stills: float = 4.0
 
 
 func _init() -> void:

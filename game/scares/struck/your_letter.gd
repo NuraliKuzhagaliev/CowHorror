@@ -26,6 +26,7 @@ const COMES: float = 0.2
 const HOLDS: float = 0.72
 const LAMPS: float = 0.5
 const OPENS_AFTER: float = 1.7
+const OPENS_IN: float = 2.2
 const ENDS_AFTER: float = 3.0
 
 var furniture: Openables
@@ -47,6 +48,8 @@ func _init() -> void:
 	way = ScareRhythm.Way.BEHIND
 	sort = &"smile"
 	longest = 15.0
+	# As far as the poltergeist's own row of these lockers is seen from: that one is for an evening on which they have been shut again.
+	stills = 11.0
 	sounds = ["locker", "locker_rattle", "breath_behind", "grin", "tag_falls"]
 
 
@@ -141,11 +144,20 @@ func tick(run: ScareRun, _delta: float) -> bool:
 	return _meet(run, victim, run.clock - _met_at)
 
 
-## One of the doors goes, shut or open, whatever it was not: the one place where furniture is moved.
+## One of the doors is thrown, shut or open, whatever it was not.
 func _go(run: ScareRun, part: Openables.Part, number: int) -> void:
 	if run.level.multiplayer.is_server():
-		furniture.set_open(part, part.state != Openables.State.OPEN)
+		_move(run, part, part.state != Openables.State.OPEN, Poltergeist.THROWN, Poltergeist.Voice.SILENT)
 	StruckSounds.hit(run.kit, "locker", _middle_of(part), -3.0 + 1.5 * number, 50.0)
+
+
+## Host. By the hand that moves everything here by itself; where there is none (a bench), as the furniture moves.
+func _move(run: ScareRun, part: Openables.Part, open: bool, seconds: float, voice: Poltergeist.Voice) -> void:
+	var ghost: Poltergeist = Poltergeist.of(run.level)
+	if ghost != null:
+		ghost.move(part.id, open, seconds, voice)
+	else:
+		furniture.set_open(part, open)
 
 
 ## Two jerks from inside.
@@ -201,7 +213,7 @@ func _meet(run: ScareRun, victim: Player, since: float) -> bool:
 	if not _has_opened and since >= HOLDS + OPENS_AFTER:
 		_has_opened = true
 		if run.level.multiplayer.is_server():
-			furniture.set_open(_order[_order.size() - 1], true)
+			_move(run, _order[_order.size() - 1], true, OPENS_IN, Poltergeist.Voice.CREAK)
 		_lay(run)
 	return since >= HOLDS + ENDS_AFTER
 

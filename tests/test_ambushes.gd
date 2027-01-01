@@ -241,3 +241,31 @@ func test_the_bed_has_a_guest_whose_body_stands_still_on_the_hosts_machine() -> 
 	var guest: Player = _body(2, BY_THE_BED)
 	assert_false(guest.is_on_floor())
 	assert_eq(_ask(_card(UnderTheBed.ID), 2.0), guest)
+
+
+func test_no_door_moves_by_itself_beside_one_of_them_and_none_comes_right_after() -> void:
+	var ghost: Poltergeist = Poltergeist.of(_level)
+	_player.global_position = YourLetter.BEFORE + Vector3(0.0, 0.0, -7.0)
+	await wait_physics_frames(2)
+	ghost._next_in = 0.0
+	await wait_seconds(0.3)
+	assert_gt(ghost._next_in, 0.0, "the lockers keep still for whoever comes to them")
+	assert_true(_post.may(_card(YourLetter.ID)))
+	ghost.stirred.emit(Poltergeist.Kind.SLAM)
+	assert_false(_post.may(_card(YourLetter.ID)))
+	_post._age += Ambushes.AFTER_STIR + 0.1
+	assert_true(_post.may(_card(YourLetter.ID)))
+
+
+func test_the_lockers_are_thrown_by_themselves_up_to_the_last_one() -> void:
+	var card: YourLetter = _card(YourLetter.ID) as YourLetter
+	_player.global_position = YourLetter.BEFORE
+	await wait_physics_frames(2)
+	var order: Array[Openables.Part] = card.order_for(_player)
+	var stood: Array = order.map(func(part: Openables.Part) -> int: return part.state)
+	_scares.director.start(YourLetter.ID, 1)
+	await wait_seconds(YourLetter.STEPS[1] + 0.3)
+	assert_ne(order[0].state, stood[0] as int)
+	assert_gt(Poltergeist.of(_level)._next_in, 0.0)
+	await wait_until(func() -> bool: return not _scares.director.is_playing(), 20.0)
+	assert_eq(order[order.size() - 1].state, Openables.State.OPEN, "and in it lies the letter")
