@@ -13,6 +13,9 @@ var _team: Array[Player] = []
 
 func before_each() -> void:
 	LightTalk.forget()
+	# The first evening, whatever a test before this one has watched to its end.
+	if FileAccess.file_exists(EveningCount.TEST_PATH):
+		DirAccess.remove_absolute(EveningCount.TEST_PATH)
 	_narrator = StoryNarrator.new()
 	add_child_autofree(_narrator)
 	_talk = Conversation.new(_narrator)
