@@ -725,6 +725,132 @@ def write(made: Sound, target: Path) -> None:
                     "-c:a", "libvorbis", "-q:a", "6", str(target)], input=frames.tobytes(), check=True)
 
 
+# --- The ambushes (docs/SCARES.md, section 8) ------------------------------------------------------------------------------
+
+
+@sound("hit_vet")
+def _() -> tuple[Sound, float]:
+    voice = mix(1.0, (0, 1.0, even(raw("vet_b", 0.06, 1.0))), (0, 0.75, even(at_rate(raw("vet_a", 0.0, 1.2), 0.88))))
+    return hit(voice, (72, 0.7), 0.72, body(0.72, 92, 46), 41)
+
+
+@sound("chain_jerk")
+def _() -> tuple[Sound, float]:
+    return faded(raw("chain_a", 0.76, 1.14), 0.002, 0.15), -25.0
+
+
+@sound("chain_drag")
+def _() -> tuple[Sound, float]:
+    return faded(room(raw("chain_a", 1.33, 2.3), 0.5, 2600, 0.12, 42), 0.002, 0.25), -18.0
+
+
+@sound("roof_run")
+def _() -> tuple[Sound, float]:
+    step = raw("roof_a", 2.5, 3.1)
+    made = mix(2.2, *[(0.05 + i * 0.27 + 0.02 * (i % 2), 1.0 - 0.17 * i, unit(low(at_rate(step, 0.9 + 0.06 * (i % 3)), 2600 - 380 * i))) for i in range(5)])
+    return faded(made, 0.001, 0.4), -21.0
+
+
+@sound("tag_falls")
+def _() -> tuple[Sound, float]:
+    """A tin tag on concrete: it rings, hops and lies still."""
+    def ring(seconds: float, seed: int) -> Sound:
+        time = times(int(seconds * RATE))
+        tones = [(2310, 1.0, 9), (3720, 0.8, 13), (5480, 0.55, 18), (7930, 0.3, 30)]
+        return unit(sum(loud * np.sin(2 * np.pi * hertz * time * (1 + 0.004 * seed)) * np.exp(-time * fall) for hertz, loud, fall in tones)) + 0.3 * mix(seconds, (0, 1, crack(seed, 9000)))
+    hops = [(0.0, 1.0), (0.24, 0.6), (0.4, 0.42), (0.51, 0.3), (0.585, 0.22), (0.64, 0.17), (0.68, 0.13), (0.71, 0.1)]
+    made = mix(1.5, *[(when, loud, ring(0.5, i + 1)) for i, (when, loud) in enumerate(hops)])
+    return faded(room(made, 0.8, 3200, 0.16, 43), 0.0005, 0.4), -26.0
+
+
+@sound("locker_1")
+def _() -> tuple[Sound, float]:
+    return faded(room(raw("locker_a", 2.34, 3.3), 0.7, 1800, 0.12, 44), 0.001, 0.4), -17.0
+
+
+@sound("locker_2")
+def _() -> tuple[Sound, float]:
+    return faded(room(at_rate(raw("locker_a", 2.34, 3.3), 1.12), 0.7, 1800, 0.12, 45), 0.001, 0.4), -17.0
+
+
+@sound("locker_rattle")
+def _() -> tuple[Sound, float]:
+    jerk = unit(raw("rattle_a", 2.07, 2.5))
+    return faded(mix(1.0, (0, 1.0, jerk), (0.19, 0.8, at_rate(jerk, 1.1)), (0.47, 1.0, at_rate(jerk, 0.94))), 0.001, 0.2), -18.0
+
+
+@sound("hit_grin")
+def _() -> tuple[Sound, float]:
+    teeth, air = unit(raw("grin_a", 0.56, 0.72)), even(raw("grin_a", 0.92, 1.7))
+    made = mix(0.85, (0, 1.0, teeth), (0, 0.9, crack(46)), (0, 0.75, body(0.5, 74, 40)), (0.03, 1.3, air))
+    return faded(pressed(faded(made, 0.0006, 0.06), 1.5), 0.0004, 0.1), HIT - 2.0
+
+
+@sound("hit_glass")
+def _() -> tuple[Sound, float]:
+    voice = low(raw("bride_a", 0.28, 1.3), 3800)
+    palms = unit(_decode(OUT / "palm_car_glass.ogg"))[: int(0.35 * RATE)]
+    made, level = hit(voice, (88, 0.55), 0.68, body(0.68, 120, 70), 47, 1.0, 0.45)
+    return mix(len(made) / RATE, (0, 1.0, unit(made)), (0, 0.9, palms), (0.035, 0.7, at_rate(palms, 1.08))), level
+
+
+@sound("mirror_crack")
+def _() -> tuple[Sound, float]:
+    return faded(mix(1.9, (0, 1.0, unit(raw("crack_a", 0.99, 1.24))), (0.09, 0.6, unit(raw("crack_a", 1.26, 2.0))), (0.8, 0.2, unit(raw("crack_a", 2.78, 3.6)))), 0.0005, 0.3), -18.0
+
+
+@sound("nail_taps")
+def _() -> tuple[Sound, float]:
+    return faded(raw("nails_a", 0.91, 2.35), 0.001, 0.2), -22.0
+
+
+@sound("hit_ankle")
+def _() -> tuple[Sound, float]:
+    clap, fall = unit(raw("ankle_a", 0.69, 0.95)), unit(low(at_rate(raw("ankle_a", 1.24, 1.5), 0.55), 900))
+    made = mix(0.9, (0, 1.0, clap), (0, 0.8, crack(48)), (0, 0.7, body(0.4, 110, 58)), (0.17, 1.0, fall), (0.17, 0.9, body(0.5, 74, 44)))
+    return faded(pressed(made, 1.6), 0.0005, 0.25), HIT - 1.0
+
+
+@sound("nails_scrape")
+def _() -> tuple[Sound, float]:
+    rub = high(cleaned(raw("scrape_a", 0.0, 4.7), 0.0, 0.1), 180)[int(0.7 * RATE):int(2.7 * RATE)]
+    ticks = mix(2.0, *[(0.08 + i * 0.21 + 0.03 * (i % 3), 0.5 + 0.15 * (i % 2), crack(60 + i, 3600)) for i in range(9)])
+    return faded(mix(2.0, (0, 1.0, unit(rub)), (0, 0.5, ticks)), 0.05, 0.5), -25.0
+
+
+@sound("run_steps_loop")
+def _() -> tuple[Sound, float]:
+    """Two turns of his run: four steps, as even as a machine (struck_clips.RUN_SECONDS)."""
+    made = np.zeros(int(0.88 * RATE))
+    for i, start in enumerate((1.34, 1.6, 2.1, 3.1)):
+        step = mix(0.22, (0, 1.0, unit(raw("run_a", start, start + 0.2))), (0.012, 0.9, body(0.16, 96, 52, 30)))
+        at = int((i * 0.22) * RATE)
+        made[at:at + len(step)] += unit(faded(step, 0.001, 0.05))[: len(made) - at]
+    return made, -19.0
+
+
+@sound("hit_nobody")
+def _() -> tuple[Sound, float]:
+    """A scream with no voice in it: a mouth that only takes in air."""
+    air = whispered(raw("vet_a", 0.0, 1.3), 49)
+    rip = unit(high(raw("torn_a", 1.9, 2.5), 900))
+    made = mix(0.95, (0, 1.0, even(air)), (0, 0.5, even(at_rate(air, 0.5))))
+    made, level = hit(made, (38, 0.6), 0.74, body(0.74, 70, 34), 50, 1.0, 0.7)
+    return mix(len(made) / RATE, (0, 1.0, unit(made)), (0, 0.5, rip)), level
+
+
+@sound("rack_creak")
+def _() -> tuple[Sound, float]:
+    return faded(mix(0.9, (0, 1.0, unit(low(at_rate(raw("rack_a", 2.44, 3.1), 0.8), 3000))), (0, 0.4, body(0.3, 80, 50, 20))), 0.002, 0.3), -24.0
+
+
+@sound("gasp_ear")
+def _() -> tuple[Sound, float]:
+    air = raw("grin_a", 0.93, 1.9)
+    made = mix(0.9, (0, 1.0, even(at_rate(air, 1.15))), (0, 0.4, even(at_rate(air, 0.6))), (0, 0.3, unit(body(0.5, 66, 42))))
+    return faded(pressed(made, 1.3), 0.004, 0.18), HIT - 3.5
+
+
 def as_heard(made: Sound) -> Sound:
     """One channel at the rate the loudness is measured with."""
     return resample_poly(np.atleast_2d(made).mean(axis=0), 160, 147)

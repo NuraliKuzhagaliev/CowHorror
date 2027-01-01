@@ -17,6 +17,13 @@ const ALL: Dictionary[String, String] = {
 	"knock": "res://tools/scare_lab/lab_knock.gd",
 	"sms": "res://tools/scare_lab/lab_sms.gd",
 	"tape": "res://tools/scare_lab/lab_tape.gd",
+	"carcass": "res://tools/scare_lab/lab_ambush.gd",
+	"letter": "res://tools/scare_lab/lab_ambush.gd",
+	"fitting": "res://tools/scare_lab/lab_ambush.gd",
+	"bed": "res://tools/scare_lab/lab_ambush.gd",
+	"runs": "res://tools/scare_lab/lab_ambush.gd",
+	"guess": "res://tools/scare_lab/lab_ride.gd",
+	"beside": "res://tools/scare_lab/lab_ride.gd",
 }
 
 var lab: Node

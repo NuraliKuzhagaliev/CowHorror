@@ -174,6 +174,9 @@ func _ready() -> void:
 	var scares: ScareDirector = ScareDirector.create(self, story)
 	for card: ScareCard in [EmptyHush.new(), FridgeNumber.new(), DogGrowl.new()] as Array[ScareCard]:
 		scares.add(card)
+	# The only quiet minute of the chapter has room for one of them; which, nobody knows.
+	var lying: Ambushes = Ambushes.create(self, scares, [GuessWho.new(), RidesBeside.new()], func(_at: Vector3) -> bool: return story.is_road_empty())
+	lying.draw_one()
 	MapBounds.add_to(self, preload("res://levels/riverside_road/bounds.tres"))
 	Papers.create(self, self)
 	ShadowCasters.join(far)

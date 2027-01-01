@@ -114,6 +114,11 @@ func next_hush_is_empty() -> bool:
 	return true
 
 
+## Seconds since the last hit of any kind, the story's and a hunt too.
+func since_hit() -> float:
+	return now - _last_hit
+
+
 func calm_left() -> float:
 	return maxf(maxf(_calm_until, _story_until) - now, 0.0)
 

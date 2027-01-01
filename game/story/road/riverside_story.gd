@@ -1010,6 +1010,11 @@ func begin_last_words() -> float:
 	return asks + words.length() / SpeechVoice.letters_per_second(SPEAKER, SpeechVoice.Mood.PLAIN)
 
 
+## Host: on the road at night, and the last of the words on it are said; till they stop, or he begins to listen, nothing is left to do but ride.
+func is_road_empty() -> bool:
+	return phase == Phase.FAR_RIDE and _is_bridge_seen and talk.is_over() and (mug == null or mug.stage != MugGame.Stage.LISTENING)
+
+
 func _far_ride(team: Array[Player], delta: float) -> void:
 	if mug != null and mug.listen(team, _route, delta):
 		_he_moved_himself(team, delta)

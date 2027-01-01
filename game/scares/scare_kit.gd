@@ -49,6 +49,9 @@ var _key: SpotLight3D
 var _fill: OmniLight3D
 ## The black behind a face: whatever else is in the room must not be read beside it.
 var _black: MeshInstance3D
+## The lamps that are out for a moment, and what each of them falls on otherwise.
+var _out: Dictionary[Light3D, int] = {}
+var _out_for: float = 0.0
 var _heart: AudioStreamPlayer
 ## What is left in the ears while everything else is hushed.
 var _silence: AudioStreamPlayer
@@ -101,6 +104,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	AudioMix.set_hush(0.0)
+	_lamps_back()
 	if _hidden_for > 0.0:
 		show_screen()
 	if is_instance_valid(_tear):
@@ -317,6 +321,30 @@ func dark() -> void:
 	_fill.visible = false
 
 
+## Whatever anybody near a place shines with goes out for so long, and comes back by itself: hands, phones, the lamps of bikes. Nobody's
+## switch is touched and nothing is sent.
+func lamps_out(seconds: float, at: Vector3, reach: float = 14.0) -> void:
+	_out_for = maxf(_out_for, seconds)
+	for player: Player in Graybox.players(get_tree()):
+		if player.global_position.distance_to(at) > reach:
+			continue
+		var held: Array[Node] = player.find_children("*", "Light3D", true, false)
+		if player.vehicle != null:
+			held.append_array(player.vehicle.find_children("*", "Light3D", true, false))
+		for node: Node in held:
+			var lamp: Light3D = node as Light3D
+			if not _out.has(lamp):
+				_out[lamp] = lamp.light_cull_mask
+				lamp.light_cull_mask = 0
+
+
+func _lamps_back() -> void:
+	for lamp: Variant in _out:
+		if is_instance_valid(lamp):
+			(lamp as Light3D).light_cull_mask = _out[lamp]
+	_out.clear()
+
+
 ## The picture is torn once, for a moment. Never in the soft mode.
 func tear(seconds: float = 0.12) -> void:
 	if _tear == null or is_soft():
@@ -373,6 +401,10 @@ func _process(delta: float) -> void:
 		_hidden_for -= delta
 		if _hidden_for <= 0.0:
 			show_screen()
+	if _out_for > 0.0:
+		_out_for -= delta
+		if _out_for <= 0.0:
+			_lamps_back()
 	if _tear_left > 0.0:
 		_tear_left -= delta
 		_tear.visible = _tear_left > 0.0

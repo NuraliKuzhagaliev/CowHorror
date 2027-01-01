@@ -217,3 +217,43 @@ func test_the_fridge_and_the_light_at_the_gate_are_the_same_for_both() -> void:
 	_scares(0).glass.stop()
 	await wait_until(func() -> bool: return not _scares(1).glass.is_on(), 2.0)
 	assert_false(_scares(1).glass.is_on())
+
+
+func _ambush(side: int, id: String) -> Ambush:
+	for card: Ambush in _scares(side).ambushes.cards:
+		if card.id == id:
+			return card
+	return null
+
+
+func test_what_lies_in_wait_has_the_guest_as_well() -> void:
+	var port: int = 20000 + randi() % 9000
+	_open(port)
+	await _join(port)
+	_scares(0).ambushes.allows = func(_at: Vector3) -> bool: return true
+	var body: Player = await _bodies(YourLetter.BEFORE)
+	# Turned to the lockers: on both sides, as the net would have it.
+	for side: int in 2:
+		(_sides[side].get_node(NodePath(body.name)) as Player).rotation.y = PI
+	_scares(0).ambushes._age = _scares(0).ambushes.settles
+	ScareDirector.rhythm._last_hit = -INF
+	var struck: Array[int] = []
+	for side: int in 2:
+		_scares(side).ambushes.struck.connect(func(_id: String) -> void: struck.append(side))
+	await wait_until(func() -> bool: return _scares(1).director.playing() == YourLetter.ID, 5.0)
+	assert_eq(_scares(1).director.playing(), YourLetter.ID)
+	assert_eq(_scares(1).director.run_now().victim_id, int(String(body.name)))
+	await wait_until(func() -> bool: return struck.size() == 2, 12.0)
+	assert_has(struck, 0)
+	assert_has(struck, 1, "both see it")
+
+
+func test_who_comes_later_finds_the_hook_empty() -> void:
+	var port: int = 20000 + randi() % 9000
+	_open(port)
+	_scares(0).director.leave(FourthCarcass.ID, Transform3D.IDENTITY)
+	assert_false((_ambush(0, FourthCarcass.ID) as FourthCarcass).vet.visible)
+	await _join(port)
+	await wait_until(func() -> bool: return _scares(1).director.has_left(FourthCarcass.ID), 3.0)
+	assert_false((_ambush(1, FourthCarcass.ID) as FourthCarcass).vet.visible)
+	assert_true(is_instance_valid((_ambush(1, FourthCarcass.ID) as FourthCarcass)._tag))

@@ -2479,6 +2479,87 @@ func farm_fridge() -> void:
 	await bot.wait(7.0)
 
 
+## One ambush of docs/SCARES.md, section 8, met as a player meets it: in through the bars, on foot to where things lie, nothing started by hand.
+func _ambush(id: String, way: Array[Vector3], look: Vector3, seconds: float = 12.0) -> void:
+	await _farm_begin()
+	var story: FarmsteadStory = bot.story() as FarmsteadStory
+	var scares: FarmsteadScares = bot.level().get(&"scares") as FarmsteadScares
+	scares.ambushes.struck.connect(func(hit: String) -> void:
+		bot.log_("AMBUSH %s hits %.1f s after LOOK at %s" % [hit, story.phase_time, bot._where()])
+		await bot.wait(0.12)
+		bot.shot("strikes_" + hit))
+	await _farm_crawl_in()
+	await bot.wait_for(func() -> bool: return story.phase == FarmsteadStory.Phase.LOOK, 5.0, "LOOK")
+	for to: Vector3 in way:
+		if ScareDirector.has_been(id):
+			break
+		var there: bool = await _farm_go(to, 0.5)
+		bot.log_("AMBUSH way to %s: %s, now %s" % [to, there, bot._where()])
+	if id == HeRuns.ID:
+		# Somebody in an open yard at night looks about.
+		for turn: int in 28:
+			if ScareDirector.has_been(id):
+				break
+			bot.look_at_point(bot.player().global_position + Vector3(0.0, 1.5, -9.0).rotated(Vector3.UP, turn * 0.5))
+			await bot.wait(1.3)
+	elif not ScareDirector.has_been(id):
+		bot.look_at_point(look)
+	_check("ambush %s has the player" % id, await bot.wait_for(func() -> bool: return ScareDirector.has_been(id), seconds, id), "evening %s" % [ScareDirector.evening])
+	await bot.wait_for(func() -> bool: return not scares.director.is_playing(), 20.0, "its end")
+	_check("ambush %s leaves the player free" % id, not bot.player().feet_locked and not bot.player().is_dead)
+	bot.shot("after_" + id)
+
+
+func farm_carcass() -> void:
+	await _ambush(FourthCarcass.ID, [Vector3(87.1, 0.1, -89.5), Vector3(88.2, 0.1, -95.2), Vector3(87.6, 0.1, -92.9), Vector3(87.1, 0.1, -89.5)], FourthCarcass.RAIL)
+
+
+func farm_letter() -> void:
+	await _ambush(YourLetter.ID, [Vector3(114.6, 0.1, -8.0)], Vector3(114.6, 1.3, -6.7))
+
+
+func farm_mirror() -> void:
+	await _ambush(TheFitting.ID, [Vector3(70.9, 3.62, -36.75)], TheFitting.GLASS)
+
+
+func farm_bed() -> void:
+	await _ambush(UnderTheBed.ID, [Vector3(63.2, 3.62, -43.5)], Vector3(62.4, 4.1, -43.6))
+
+
+func farm_yard() -> void:
+	await _ambush(HeRuns.ID, [Vector3(68.0, 0.1, -72.0), Vector3(80.0, 0.1, -86.0), Vector3(66.0, 0.1, -70.0)], Vector3(60.0, 1.5, -88.0), 40.0)
+
+
+## The first road at night, ridden as a player rides it, from the cut: the one of its two ambushes that is asked for (by lot in the game).
+func _night_ambush(id: String) -> void:
+	await menu_solo()
+	await bot.wait(5.0)
+	var ride: RiversideStory = bot.story() as RiversideStory
+	ride.intro.end()
+	bot.level().call(&"cut_to_far")
+	await bot.wait_for(func() -> bool: return ride.phase == RiversideStory.Phase.FAR_RIDE, 20.0, "FAR_RIDE")
+	var post: Ambushes = Ambushes.of(bot.level())
+	bot.log_("AMBUSH by lot %s, asked for %s" % [post.only, id])
+	post.only = id
+	post.struck.connect(func(hit: String) -> void:
+		bot.log_("AMBUSH %s hits %.1f s into the road at %s" % [hit, ride.phase_time, bot._where()])
+		bot.shot("hit_" + hit))
+	await bot.wait(1.7)
+	if bot.player().vehicle == null:
+		await bot.mount()
+	await bot.go(_world(RiversideStory.ROUTE_FAR), 2.5, false, func() -> bool: return ride.phase >= RiversideStory.Phase.SHOPPING, 40.0)
+	_check("ambush %s has the rider" % id, ScareDirector.has_been(id), "evening %s, phase %s" % [ScareDirector.evening, _phase_now()])
+	_check("the rider is still on the road", bot.player() != null and not bot.player().is_dead)
+
+
+func night_hands() -> void:
+	await _night_ambush(GuessWho.ID)
+
+
+func night_rider() -> void:
+	await _night_ambush(RidesBeside.ID)
+
+
 ## On foot to every piece of furniture that opens, with the keys a player has: each is opened, what lies in it looked at, and after each the
 ## poltergeist is let loose. The farmer walks but sees nobody. What he could not get to on foot he is set before, and it is told.
 func farm_cupboards() -> void:

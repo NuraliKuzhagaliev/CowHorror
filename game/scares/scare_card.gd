@@ -21,6 +21,8 @@ var delay: Vector2 = Vector2(0.0, 20.0)
 var longest: float = 12.0
 ## It begins with a hush (every third of those is let pass empty).
 var has_hush: bool = false
+## It is one of the evening's number (ScareRhythm.AN_EVENING). An ambush is not: it has its own place, and its own gap.
+var uses_up: bool = true
 
 
 ## Host: may it come now? Place, condition, what they carry. Asked twice a second, and once more when the delay is over.
