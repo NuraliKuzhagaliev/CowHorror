@@ -154,6 +154,11 @@ func is_filming_clip() -> bool:
 	return _clip_key != &""
 
 
+## Host: which recording of the day is being filmed now; empty: none.
+func clip_running() -> StringName:
+	return _clip_key
+
+
 func _send_clip(peer_id: int, key: StringName) -> void:
 	_apply_clip_clear.rpc_id(peer_id, key)
 	for index: int in ArmanReel.count(key):

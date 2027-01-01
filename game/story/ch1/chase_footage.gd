@@ -35,10 +35,12 @@ func tick(delta: float, team: Array[Player]) -> void:
 			_footage.film_clip(ArmanReel.CHASING_THE_MUG, SECONDS)
 		return
 	_out_for = 0.0 if is_chased else _out_for + delta
-	if _footage.is_filming_clip() and _out_for < LOST_FOR:
+	# Another recording may have taken its place (his last words by the river): that one is not ours to end.
+	var is_ours: bool = _footage.clip_running() == ArmanReel.CHASING_THE_MUG
+	if is_ours and _out_for < LOST_FOR:
 		return
 	_is_filming = false
-	if _footage.is_filming_clip():
+	if is_ours:
 		_footage.end_clip()
 	# Too short to be shown: the next time, then.
 	_is_done = ArmanReel.count(ArmanReel.CHASING_THE_MUG) >= RoadScenes.CHASE_AT_LEAST

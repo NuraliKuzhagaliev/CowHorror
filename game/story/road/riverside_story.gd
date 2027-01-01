@@ -593,6 +593,8 @@ func beep() -> void:
 func on_time_skip() -> void:
 	if not multiplayer.is_server():
 		return
+	# They were all over the line before he had done by the bikes.
+	half.put_away()
 	friend.mount()
 	talk.stop()
 	_go(ROUTE_FAR, 0.0, Phase.FAR_RIDE)
@@ -910,9 +912,12 @@ func _on_lamps_for_them(_player: Player, in_a_row: int) -> void:
 	talk.play(ChapterOneTalks.TRAITORS, friend.global_position)
 
 
-## Host: somebody lies in the grass beside their bike, laughing: he has one word for it, once an evening.
+## Host: somebody lies in the grass beside their bike, laughing: he has one word for it, once an evening. Only on a ride with
+## him, and not where he has asked them to be quiet.
 func on_spilled(_peer: int) -> void:
 	if _is_grass_said or not multiplayer.is_server() or not talk.is_over():
+		return
+	if phase not in [Phase.RIDE, Phase.FAR_RIDE, Phase.TO_BRIDGE] or hush != null and hush.is_quiet():
 		return
 	_is_grass_said = true
 	talk.play(ChapterOneTalks.IN_THE_GRASS, friend.global_position)

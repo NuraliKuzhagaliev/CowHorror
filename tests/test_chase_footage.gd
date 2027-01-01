@@ -92,3 +92,14 @@ func test_another_recording_is_never_broken_off_for_it() -> void:
 	_footage.film_clip(ArmanReel.BY_THE_RIVER, 60.0)
 	_run(3.0)
 	assert_eq(_footage._clip_key, ArmanReel.BY_THE_RIVER, "his last words end the chase, not the other way round")
+
+
+func test_the_chase_ends_only_its_own_recording() -> void:
+	_mug.stage = MugGame.Stage.TAG
+	_mug.holder = 1
+	_run(0.3)
+	assert_eq(_footage.clip_running(), ArmanReel.CHASING_THE_MUG)
+	_footage.film_clip(ArmanReel.BY_THE_RIVER, 60.0)
+	_player.global_position = Vector3(9.0, 0.0, 6.0)
+	_run(ChaseFootage.LOST_FOR + 1.0)
+	assert_eq(_footage.clip_running(), ArmanReel.BY_THE_RIVER, "nobody chases him any more, and the river is filmed on")

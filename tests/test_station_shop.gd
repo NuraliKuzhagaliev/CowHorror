@@ -192,6 +192,47 @@ func test_2_the_glass_door_opens_by_itself_and_shuts() -> void:
 	assert_true(await _until(func() -> bool: return not door.is_open, 1.5), "shut behind them")
 
 
+## The till shows numbers, not whose thing it is: "minus" gives back one of one's own, and a friend's only when there is no other.
+func test_2b_minus_takes_ones_own_first() -> void:
+	var friend: Player = (load("res://game/player/player.tscn") as PackedScene).instantiate() as Player
+	friend.name = "7"
+	friend.position = _model(1579.0, -102.0)
+	add_child(friend)
+	await wait_physics_frames(3)
+	var good: ShopGoods.Good = ShopGoods.Good.KURT
+	var slot: int = ShopGoods.ALL.find(good)
+	_shop.take(friend, good)
+	await wait_physics_frames(2)
+	_shop.take(_player, good)
+	await wait_physics_frames(2)
+	var order: Array[int] = _shop._own_first(slot, _player)
+	assert_eq(_shop._carrier_of(slot, order[0]), _player, "one's own, though a friend's has the lower number")
+	assert_eq(_shop._carrier_of(slot, order[-1]), friend)
+	assert_eq(_shop._carrier_of(slot, _shop._own_first(slot, friend)[0]), friend)
+	var was_open: bool = _shop.is_till_open
+	_shop.is_till_open = true
+	_player.global_position = _shop.to_global(AzsShop.COUNTER_SPOT)
+	_shop.request_put_back(slot)
+	assert_null(_carried(_player, good), "his own is back on the shelf")
+	assert_not_null(_carried(friend, good), "the friend keeps theirs")
+	_shop.request_put_back(slot)
+	assert_null(_carried(friend, good), "with none of his own it is the friend's")
+	_shop.is_till_open = was_open
+	_shop._publish()
+	_stand(1577.5, -102.0)
+	friend.free()
+	await wait_physics_frames(2)
+
+
+## The unpaid piece of this good that somebody has on them, by the host's book.
+func _carried(player: Player, good: ShopGoods.Good) -> WorldItem:
+	var slot: int = ShopGoods.ALL.find(good)
+	for index: int in (_shop._pools[good] as Array).size():
+		if _shop.ledger.where(slot, index) == ShopLedger.Where.UNPAID and _shop._carrier_of(slot, index) == player:
+			return _shop._pools[good][index] as WorldItem
+	return null
+
+
 func test_3_what_is_not_paid_stays_in_the_shop() -> void:
 	_shop.take(_player, ShopGoods.Good.CHOCOLATE)
 	await wait_physics_frames(2)

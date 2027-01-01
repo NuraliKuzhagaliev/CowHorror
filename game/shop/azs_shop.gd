@@ -408,7 +408,7 @@ func _give(item: WorldItem, team: Array[Player]) -> void:
 	to.inventory.pick_up(item)
 
 
-## A peer at the till gives one of the unpaid goods back.
+## A peer at the till gives one of the unpaid goods back: one of their own first, a friend's only when they have none.
 @rpc("any_peer", "call_local", "reliable")
 func request_put_back(slot: int) -> void:
 	var player: Player = _customer()
@@ -418,12 +418,32 @@ func request_put_back(slot: int) -> void:
 	if tape and ledger.count(slot, ShopLedger.Where.PAID) + ledger.count(slot, ShopLedger.Where.UNPAID) <= 1:
 		player.show_message(ShopLedger.ERR_NO_TAPE)
 		return
-	var pool: Array = _pools[ShopGoods.ALL[slot]]
-	for index: int in pool.size():
+	for index: int in _own_first(slot, player):
+		var carrier: Player = _carrier_of(slot, index)
 		if _put_back(slot, index):
 			_publish()
+			if carrier != null and carrier != player:
+				carrier.show_message("SHOP_PUT_BACK")
 			return
 	player.show_message("SHOP_ERR_USED")
+
+
+## The pieces of one good in the order in which this player gives them back: what they carry or have laid down, what nobody
+## has, what somebody else has.
+func _own_first(slot: int, player: Player) -> Array[int]:
+	var own: Array[int] = []
+	var nobodys: Array[int] = []
+	var others: Array[int] = []
+	for index: int in (_pools[ShopGoods.ALL[slot]] as Array).size():
+		var carrier: Player = _carrier_of(slot, index)
+		(own if carrier == player else nobodys if carrier == null else others).append(index)
+	return own + nobodys + others
+
+
+## Who has this piece on them now, or null. (What lies on the counter still belongs to whoever laid it there.)
+func _carrier_of(slot: int, index: int) -> Player:
+	var item: WorldItem = _pools[ShopGoods.ALL[slot]][index] as WorldItem
+	return _player_of(item.holder_id) if item.state == WorldItem.State.HELD else null
 
 
 ## The living player at the counter who sent this request, when the till takes one now; else null.
@@ -461,7 +481,7 @@ func _watch_the_door() -> void:
 				ledger.charge(slot, index)
 				changed = true
 				continue
-			var carrier: Player = _player_of(item.holder_id) if item.state == WorldItem.State.HELD else null
+			var carrier: Player = _carrier_of(slot, index)
 			var at: Vector3 = carrier.global_position if carrier != null else item.global_position
 			if is_inside(at) or not _put_back(slot, index):
 				continue
