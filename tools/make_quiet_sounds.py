@@ -173,7 +173,7 @@ def _() -> tuple[Sound, float]:
 @sound("quiet/breath_2")
 def _() -> tuple[Sound, float]:
     """Somebody lets one go who has held it for a long time."""
-    return faded(mixed(2.0, (0.0, 0.0, _gasp(1.9, (480, 1180), False, 12)), (0.0, -14.0, np.sin(2 * np.pi * 92 * times(0.9)) * np.exp(-times(0.9) * 4))), 0.02, 0.5), -25.0
+    return faded(mixed(2.0, (0.0, 0.0, _gasp(1.9, (480, 1180), False, 12)), (0.0, -14.0, np.sin(2 * np.pi * 92 * times(1.5)) * np.exp(-times(1.5) * 6))), 0.02, 0.5), -25.0
 
 
 @sound("quiet/stick_1")

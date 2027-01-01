@@ -90,6 +90,11 @@ func test_the_bed_follows_the_time_of_day_and_the_corn_follows_the_rider() -> vo
 	var night: Dictionary[String, float] = RiversideAmbience.targets(true, false, 5.0)
 	assert_eq(night[RiversideAmbience.NIGHT], RiversideAmbience.NIGHT_DB)
 	assert_eq(night[RiversideAmbience.CORN], RiversideAmbience.SILENT_DB, "no corn on the road")
+	var ebb: Array[float] = []
+	for second: int in 600:
+		ebb.append(RiversideAmbience.ebb_db(float(second)))
+	assert_gt(float(ebb.max()), -1.5, "now it is all there")
+	assert_lt(float(ebb.min()), RiversideAmbience.EBB_DB + 1.5, "and now hardly")
 	var slow: float = RiversideAmbience.targets(true, true, 1.0)[RiversideAmbience.CORN]
 	var fast: float = RiversideAmbience.targets(true, true, 6.0)[RiversideAmbience.CORN]
 	assert_gt(fast, slow)

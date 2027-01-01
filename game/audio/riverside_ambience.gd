@@ -15,6 +15,9 @@ const WIND: String = "amb_wind_gusts"
 const BED_DB: float = 0.0
 ## The night is further down: a step, a door and one's own breath have to stand out of it.
 const NIGHT_DB: float = -6.0
+## It is never level: over minutes it ebbs by as much as this and comes back, in no rhythm anybody could follow (seconds of its two waves).
+const EBB_DB: float = -11.0
+const EBB_WAVES: Vector2 = Vector2(97.0, 41.0)
 ## The corn rustle at a walk and at a full ride (m/s of the local player), and its pitch range.
 const CORN_DB: Vector2 = Vector2(-14.0, -2.0)
 const CORN_PITCH: Vector2 = Vector2(0.9, 1.1)
@@ -59,6 +62,7 @@ const DIES_DB: float = 38.0
 var hush: float = -1.0
 
 var _level: Node
+var _clock: float = randf() * 600.0
 var _is_under_a_roof: bool = false
 var _roof_in: float = 0.0
 var _players: Dictionary[String, AudioStreamPlayer] = {}
@@ -91,6 +95,12 @@ static func hushed(level: float, amount: float, over: Vector2) -> float:
 	return SILENT_DB if share >= 1.0 else maxf(level + HUSH_MOST * share, SILENT_DB)
 
 
+## How far the night has ebbed (dB) at this moment.
+static func ebb_db(clock: float) -> float:
+	var wave: float = 0.5 + 0.3 * sin(TAU * clock / EBB_WAVES.x) + 0.2 * sin(TAU * clock / EBB_WAVES.y + 1.3)
+	return EBB_DB * wave
+
+
 func _ready() -> void:
 	for loop_name: String in [DUSK, NIGHT, CORN, WIND, DEAD]:
 		var player: AudioStreamPlayer = AudioStreamPlayer.new()
@@ -112,6 +122,9 @@ func _process(delta: float) -> void:
 		if bike != null:
 			speed = absf(bike.speed)
 	var wanted: Dictionary[String, float] = targets(night, _in_corn(), speed)
+	_clock += delta
+	if night:
+		wanted[NIGHT] += ebb_db(_clock)
 	wanted[WIND] = wind_db(WindField.strength_now())
 	if hush >= 0.0:
 		wanted[NIGHT] = hushed(wanted[NIGHT], hush, HUSH_NIGHT)
