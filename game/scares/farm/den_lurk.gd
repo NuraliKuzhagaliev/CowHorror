@@ -213,7 +213,7 @@ func who_sees_him(team: Array[Player], delta: float) -> Player:
 		var gap: float = player.global_position.distance_to(SEAT)
 		if gap < TOUCHES:
 			return player
-		if (player.get_node(^"%Flashlight") as Flashlight).is_on and HouseSigns.sees(player, at, SEEN_WITHIN, SEEN_AHEAD):
+		if (player.get_node(^"%Flashlight") as Flashlight).is_on and InSight.sees(player, at, SEEN_WITHIN, SEEN_AHEAD):
 			_seen_for += delta
 			return player if _seen_for >= SEEN_FOR else null
 	_seen_for = 0.0

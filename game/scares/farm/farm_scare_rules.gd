@@ -6,11 +6,12 @@ extends RefCounted
 const NUMBERS: Dictionary[StringName, float] = {
 	# The fridge: only the farmer beside it (metres) makes her stay away.
 	&"fridge_he_is_off": 6.0,
-	# The wardrobe: hidden there for so long; he is this near; so long after a catch or a scare of hers. Without the fridge she needs so many signs.
+	# The wardrobe: hidden there for so long; he is this near; so long after a catch or a scare of hers. So often somebody has hidden, or so often since the fridge.
 	&"wardrobe_hidden": 3.0,
 	&"wardrobe_he_is_near": 26.0,
 	&"wardrobe_after_hit": 150.0,
-	&"wardrobe_signs": 3.0,
+	&"wardrobe_hidings": 3.0,
+	&"wardrobe_since_fridge": 2.0,
 	# The hollow in the passage: he is this far off, and nobody crawls for his life.
 	&"niche_he_is_off": 16.0,
 	# The coat: so often somebody has gone by it; so long after the last hit; so long he hangs there, and nobody comes.
@@ -30,8 +31,9 @@ static func may_fridge(is_before_him: bool, his_distance: float) -> bool:
 	return is_before_him or his_distance >= NUMBERS[&"fridge_he_is_off"]
 
 
-## The wardrobe. `hidings`: how often somebody has hidden so far, this time too; `since_fridge`: how often since the fridge, -1 when that has not been.
-static func may_wardrobe(hidings: int, since_fridge: int, signs: int, since_hit: float, his_distance: float) -> bool:
-	if hidings < 2 or since_hit < NUMBERS[&"wardrobe_after_hit"] or his_distance > NUMBERS[&"wardrobe_he_is_near"]:
+## The wardrobe. `hidings`: how often somebody has hidden so far, this time too; `since_fridge`: how often since the fridge, -1 when that has
+## not been. Never the first time; with the fridge behind them, whom they know by now, one time sooner.
+static func may_wardrobe(hidings: int, since_fridge: int, since_hit: float, his_distance: float) -> bool:
+	if since_hit < NUMBERS[&"wardrobe_after_hit"] or his_distance > NUMBERS[&"wardrobe_he_is_near"]:
 		return false
-	return since_fridge >= 2 or (since_fridge < 0 and signs >= int(NUMBERS[&"wardrobe_signs"]))
+	return hidings >= int(NUMBERS[&"wardrobe_hidings"]) or since_fridge >= int(NUMBERS[&"wardrobe_since_fridge"])

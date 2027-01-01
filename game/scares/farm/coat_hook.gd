@@ -149,7 +149,7 @@ func may_hang(team: Array[Player]) -> bool:
 func is_unseen(team: Array[Player]) -> bool:
 	return not team.any(func(player: Player) -> bool:
 		return player.global_position.distance_to(global_position) < NOBODY_WITHIN \
-			or HouseSigns.sees(player, farmer.global_position + Vector3.UP * 1.6, 40.0, 0.2) or HouseSigns.sees(player, face_point(), 40.0, 0.2))
+			or InSight.sees(player, farmer.global_position + Vector3.UP * 1.6, 40.0, 0.2) or InSight.sees(player, face_point(), 40.0, 0.2))
 
 
 ## The last steps he walks up to it himself.

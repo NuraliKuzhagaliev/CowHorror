@@ -1,11 +1,9 @@
 class_name WetPalm
 extends RefCounted
-## The print of a wet hand: on the boards, on a door. Drawn here, dark and shining, and it dries (`dry`, 0 to 1).
+## The print of a wet hand on a door. Drawn here, dark and shining; it stays.
 
 const PIXELS: Vector2i = Vector2i(22, 26)
 const SIZE: Vector2 = Vector2(0.17, 0.2)
-## On dark boards a wet print is seen by the light it throws back.
-const ON_BOARDS: Color = Color(0.46, 0.46, 0.43)
 const SHADER: Shader = preload("res://game/scares/farm/wet_palm.gdshader")
 ## The middle of the palm and its radii; each finger from its root to its tip, and how thick it is (pixels).
 const PALM: Rect2 = Rect2(10.5, 18.0, 5.6, 5.8)
@@ -61,24 +59,3 @@ static func on(parent: Node3D, at: Transform3D, is_left: bool = false) -> MeshIn
 	mark.transform = at.scaled_local(Vector3(-1.0 if is_left else 1.0, 1.0, 1.0))
 	parent.add_child(mark)
 	return mark
-
-
-## A trail of them on a floor: [place, direction of the fingers] in turns left and right. Each instance keeps its place in the order: the first
-## ones dry first.
-static func trail(places: Array[Transform3D]) -> MultiMeshInstance3D:
-	var many: MultiMesh = MultiMesh.new()
-	many.transform_format = MultiMesh.TRANSFORM_3D
-	many.use_custom_data = true
-	many.mesh = quad()
-	many.instance_count = places.size()
-	for index: int in places.size():
-		many.set_instance_transform(index, places[index].scaled_local(Vector3(-1.0 if index % 2 == 0 else 1.0, 1.0, 1.0)))
-		many.set_instance_custom_data(index, Color(float(index) / places.size(), 0.0, 0.0))
-	var shown: MultiMeshInstance3D = MultiMeshInstance3D.new()
-	shown.multimesh = many
-	var look: ShaderMaterial = paint()
-	look.set_shader_parameter(&"colour", ON_BOARDS)
-	look.set_shader_parameter(&"strength", 0.72)
-	shown.material_override = look
-	shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return shown

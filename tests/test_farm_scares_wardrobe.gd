@@ -59,13 +59,14 @@ func _watch(seconds: float) -> void:
 
 
 func test_when_she_may_be_there() -> void:
-	assert_true(FarmScareRules.may_wardrobe(3, 2, 2, 200.0, 12.0))
-	assert_false(FarmScareRules.may_wardrobe(1, -1, 5, 200.0, 12.0), "not the first time anybody hides")
-	assert_false(FarmScareRules.may_wardrobe(4, 1, 5, 200.0, 12.0), "nor the first time after the fridge")
-	assert_false(FarmScareRules.may_wardrobe(4, -1, 1, 200.0, 12.0), "a stranger to them without the fridge or her signs")
-	assert_true(FarmScareRules.may_wardrobe(4, -1, 3, 200.0, 12.0))
-	assert_false(FarmScareRules.may_wardrobe(4, 3, 3, 60.0, 12.0), "too soon after a catch")
-	assert_false(FarmScareRules.may_wardrobe(4, 3, 3, 200.0, 60.0), "he is nowhere near: nobody hides from him")
+	assert_true(FarmScareRules.may_wardrobe(2, 2, 200.0, 12.0), "the second time after the fridge")
+	assert_false(FarmScareRules.may_wardrobe(1, -1, 200.0, 12.0), "not the first time anybody hides")
+	assert_false(FarmScareRules.may_wardrobe(1, 1, 200.0, 12.0), "nor with the fridge before it")
+	assert_false(FarmScareRules.may_wardrobe(2, -1, 200.0, 12.0), "without the fridge they hide once more")
+	assert_true(FarmScareRules.may_wardrobe(3, -1, 200.0, 12.0), "but the fridge is not needed")
+	assert_true(FarmScareRules.may_wardrobe(5, 1, 200.0, 12.0), "nor does it put her off")
+	assert_false(FarmScareRules.may_wardrobe(4, 3, 60.0, 12.0), "too soon after a catch")
+	assert_false(FarmScareRules.may_wardrobe(4, 3, 200.0, 60.0), "he is nowhere near: nobody hides from him")
 
 
 func test_she_comes_the_second_time_after_the_fridge_and_goes_when_he_is_gone() -> void:

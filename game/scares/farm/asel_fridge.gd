@@ -2,7 +2,7 @@ class_name AselFridge
 extends ScareCard
 ## The first time anybody sees Asel. The door of the fridge falls shut, and behind it, on the kitchen counter, a woman crouches with her face
 ## before his eyes. She is more afraid than he is: a scream that becomes a moo, and she is gone over the counter, along the wall and
-## down into the cellar, where she runs into her own bowl. Her wet hand stays on the door. Whoever leaves the fridge open has her
+## down into the cellar, where she is heard to run into a bowl. Her wet hand stays on the door. Whoever leaves the fridge open has her
 ## before him when he turns away. Nobody is touched.
 
 const ID: String = "asel_fridge"
@@ -15,7 +15,8 @@ const TURNED_AFTER: float = 0.12
 const LUNGE: float = 0.09
 const HOLDS: float = 0.62
 const FLEES_AT: float = 7.2
-## The bowl in the cellar, so long after she has gone down; the picture is quiet again at the end.
+## She is heard to run into a bowl in the cellar, so long after she has gone down; the picture is quiet again at the end.
+const BOWL_BELOW: Vector3 = Vector3(63.05, -1.7, -43.3)
 const BOWL_AFTER: float = 0.2
 const TAIL: float = 1.6
 ## Her face in the clip `asel_rear` (her own space), and how far under his eyes it comes to rest.
@@ -39,7 +40,6 @@ const SHORT_FROM: int = 3
 const NEAR_BY: float = 9.0
 
 var asel: Asel
-var signs: HouseSigns
 var furniture: Openables
 var print_on: MeshInstance3D
 
@@ -110,8 +110,7 @@ func tick(run: ScareRun, delta: float) -> bool:
 		_has_fallen = true
 		_starts += since - HOLDS
 		asel.vanish()
-		if run.level.multiplayer.is_server():
-			run.level.get_tree().create_timer(BOWL_AFTER, false).timeout.connect(signs.knock_the_bowl_over)
+		run.level.get_tree().create_timer(BOWL_AFTER, false).timeout.connect(FarmScareSounds.hit.bind(run.kit, "bowl_falls", BOWL_BELOW, 6.0, 15.0))
 		return false
 	return _has_fallen and since > HOLDS + TAIL
 

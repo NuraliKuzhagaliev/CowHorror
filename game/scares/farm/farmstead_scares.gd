@@ -21,7 +21,6 @@ const FRIDGE_LOOT: String = "SodaFridge"
 
 var director: ScareDirector
 var asel: Asel
-var signs: HouseSigns
 ## How often somebody has hidden, and how often when the fridge had just been (-1 before it).
 var hidings: int = 0
 var hidings_at_fridge: int = -1
@@ -68,7 +67,7 @@ static func create(level: Node3D, farm: Node3D, scares: ScareDirector, story: Fa
 	made._furniture = furniture
 	made.asel = Asel.make()
 	level.add_child(made.asel)
-	made.signs = HouseSigns.create(level, farm, made.asel)
+	level.add_child(FoodNote.make())
 	made._niche = AselNiche.new()
 	made._niche.furnish(level, farm)
 	made.lurk = DenLurk.create(level, farm, hunters.farmer)
@@ -82,7 +81,6 @@ func _ready() -> void:
 	_warm = FarmScareSounds.warm()
 	_fridge = AselFridge.new()
 	_fridge.asel = asel
-	_fridge.signs = signs
 	_fridge.furniture = _furniture
 	director.add(_fridge)
 	_wardrobe = AselWardrobe.new()
@@ -118,7 +116,6 @@ func _physics_process(delta: float) -> void:
 		return
 	var team: Array[Player] = director.team()
 	_since_hit = 0.0 if director.is_playing() or team.any(func(player: Player) -> bool: return player.carrier != null) else _since_hit + delta
-	signs.tick(delta, team, _story.phase in [FarmsteadStory.Phase.LOOK, FarmsteadStory.Phase.SEARCH] and director.is_free() and not _has_been(AselFridge.ID))
 	_look_in -= delta
 	if _look_in <= 0.0:
 		_look_in = LOOK_EVERY
@@ -140,7 +137,7 @@ func _has_been(id: String) -> bool:
 
 # ---- the fridge ---------------------------------------------------------------------------------------------------------
 
-## The hand on the door decides, and nothing it would have to wait for: no time, no signs, no rhythm of the evening. What really is in
+## The hand on the door decides, and nothing it would have to wait for: no time, no rhythm of the evening. What really is in
 ## the way (a chase, a scene, another scare, the farmer beside it) leaves it for the next time.
 func may_fridge() -> bool:
 	var is_before_him: bool = _story.phase == FarmsteadStory.Phase.LOOK
@@ -230,7 +227,7 @@ func may_wardrobe(player: Player) -> bool:
 	if not farmer.is_active or player.hiding.was_seen_by(farmer.get_instance_id()) or not _looks_away(player, spot):
 		return false
 	return FarmScareRules.may_wardrobe(
-		hidings, hidings - hidings_at_fridge if hidings_at_fridge >= 0 else -1, signs.count(), _since_hit, farmer.global_position.distance_to(spot.global_position)
+		hidings, hidings - hidings_at_fridge if hidings_at_fridge >= 0 else -1, _since_hit, farmer.global_position.distance_to(spot.global_position)
 	)
 
 
@@ -384,7 +381,7 @@ func may_starter() -> bool:
 
 func _is_unseen(feet: Vector3) -> bool:
 	return not director.team().any(func(player: Player) -> bool:
-		return HouseSigns.sees(player, feet + Vector3.UP * 1.6, 60.0, 0.3) or player.global_position.distance_to(feet) < 5.0)
+		return InSight.sees(player, feet + Vector3.UP * 1.6, 60.0, 0.3) or player.global_position.distance_to(feet) < 5.0)
 
 
 ## Whoever stands beside the truck and looks that way would see him come out of nothing: then he does not come.
@@ -392,7 +389,7 @@ func _to_the_window() -> void:
 	var driver: int = _pickup.vehicle.driver()
 	var at: Vector3 = _pickup.vehicle.to_global(FarmerAtGlass.AT_WINDOW)
 	var is_in_the_way: bool = director.team().any(func(player: Player) -> bool:
-		return not _pickup.vehicle.occupants.has(player.get_multiplayer_authority()) and (player.global_position.distance_to(at) < 1.6 or HouseSigns.sees(player, at + Vector3.UP * 1.6, 12.0, 0.4)))
+		return not _pickup.vehicle.occupants.has(player.get_multiplayer_authority()) and (player.global_position.distance_to(at) < 1.6 or InSight.sees(player, at + Vector3.UP * 1.6, 12.0, 0.4)))
 	if driver == 0 or is_in_the_way or not director.is_free() or _has_been(StarterPalm.ID):
 		glass.stop()
 		return
@@ -402,7 +399,7 @@ func _to_the_window() -> void:
 # ---- a saved game -------------------------------------------------------------------------------------------------------
 
 func get_state() -> Dictionary:
-	return {"signs": signs.get_state(), "hidings": hidings, "hidings_at_fridge": hidings_at_fridge, "gone_by": _gone_by, "one_of_two": one_of_two, "by_coat": _by_coat}
+	return {"hidings": hidings, "hidings_at_fridge": hidings_at_fridge, "gone_by": _gone_by, "one_of_two": one_of_two, "by_coat": _by_coat}
 
 
 func set_state(state: Dictionary) -> void:
@@ -422,7 +419,6 @@ func set_state(state: Dictionary) -> void:
 	var gone_by: Variant = state.get("gone_by")
 	for mark: String in AselNiche.NICHES:
 		_gone_by[mark] = _whole((gone_by as Dictionary).get(mark) if gone_by is Dictionary else 0, 0)
-	signs.set_state(state.get("signs") as Dictionary if state.get("signs") is Dictionary else {})
 
 
 static func _whole(stored: Variant, other: int) -> int:

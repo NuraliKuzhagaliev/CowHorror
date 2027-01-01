@@ -154,7 +154,6 @@ func _scares() -> FarmsteadScares:
 
 ## Everything that would refuse a scare is out of the way.
 func _allow() -> void:
-	_scares().signs.noticed = {0: true, 1: true}
 	var story: FarmsteadStory = _level.get(&"story") as FarmsteadStory
 	story.phase = FarmsteadStory.Phase.LOOK
 	ScareDirector.rhythm.story_beat()
@@ -169,7 +168,7 @@ func _fridge() -> void:
 	await _wait(2.0)
 	var furniture: Openables = _level.get(&"furniture") as Openables
 	var door: Openables.Part = furniture.parts_of("house_fridge")[0]
-	print("MAY ", _scares().may_fridge(), " free ", _scares().director.is_free(), " wait ", _level.story.scares_wait(), " hunted ", _scares().director._is_hunted(), " signs ", _scares().signs.count(), " playing ", _scares().director.is_playing(), " been ", ScareDirector.evening)
+	print("MAY ", _scares().may_fridge(), " free ", _scares().director.is_free(), " wait ", _level.story.scares_wait(), " hunted ", _scares().director._is_hunted(), " playing ", _scares().director.is_playing(), " been ", ScareDirector.evening)
 	if _args.has("phone"):
 		_player.pocket_light._apply_kind(PocketLight.Kind.PHONE, true, true)
 		await _wait(1.0)
@@ -203,64 +202,6 @@ func _turn() -> void:
 	await _wait(2.5)
 	_turn_to(Vector3(61.0, 1.6, -44.0))
 	await _strip("turn", [0.05, 0.12, 0.2, 0.26, 0.35, 0.5, 0.7, 0.85, 1.0, 1.3, 1.6, 2.0] as Array[float], [4, 6] as Array[int])
-
-
-func _prints() -> void:
-	_torch(true)
-	await _allow()
-	_scares().signs._apply_trail(0.0)
-	var way: MultiMeshInstance3D = _scares().signs._trail
-	print("NOTE ", way.visible, " ", way.multimesh.instance_count, " ", way.get_aabb(), " ", way.multimesh.get_instance_transform(5))
-	_stand(Vector3(63.6, 0.65, -40.0), Vector3(62.6, 0.6, -42.0))
-	await _wait(1.0)
-	await _save("near")
-	_stand(Vector3(60.0, 0.65, -40.6), Vector3(56.0, 0.6, -39.2))
-	await _wait(1.0)
-	await _save("corridor")
-	_stand(Vector3(56.8, 0.65, -39.4), Vector3(53.9, 0.6, -35.2))
-	await _wait(1.0)
-	await _save("hall")
-	_stand(Vector3(57.3, 0.65, -32.6), HouseSigns.STRAW_AT)
-	await _wait(1.0)
-	await _save("straw")
-
-
-func _signs() -> void:
-	_torch(true)
-	await _allow()
-	var signs: HouseSigns = _scares().signs
-	_stand(Vector3(63.6, 0.65, -44.0 - 1.6), HouseSigns.BOWLS[0])
-	await _wait(1.0)
-	await _save("bowl_0")
-	signs._apply_trail(0.0)
-	_stand(Vector3(61.6, 0.65, -37.6), Vector3(62.9, 0.6, -42.0))
-	await _wait(1.0)
-	await _save("trail_door")
-	_stand(Vector3(60.0, 0.65, -40.0), Vector3(54.0, 0.4, -36.3))
-	await _wait(1.0)
-	await _save("trail_hall")
-	signs._wet_for = 60.0
-	await _wait(0.5)
-	await _save("trail_dry")
-	_stand(Vector3(57.3, 0.65, -32.6), HouseSigns.STRAW_AT)
-	await _wait(1.0)
-	await _save("straw")
-	signs._put_bowl(2)
-	_stand(Vector3(57.6, 0.65, -36.2), HouseSigns.BOWLS[2])
-	await _wait(1.0)
-	await _save("bowl_2")
-	signs._put_bowl(1)
-	_stand(Vector3(68.8, 3.65, -51.2), HouseSigns.BOWLS[1])
-	await _wait(1.0)
-	await _save("bowl_1")
-	signs._put_bowl(3)
-	_stand(Vector3(64.6, -1.75, -44.6), HouseSigns.BOWL_BELOW)
-	await _wait(1.0)
-	await _save("bowl_3")
-	_stand(Vector3(68.4, 3.65, -50.6), HouseSigns.HOLE + Vector3.UP * 0.2)
-	await _wait(1.0)
-	signs._apply_heel()
-	await _strip("heel", [0.05, 0.2, 0.35, 0.45, 0.52, 0.6, 0.68, 0.76, 0.85, 0.95, 1.1, 1.3] as Array[float], [0, 5])
 
 
 func _closets() -> void:

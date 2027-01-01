@@ -64,7 +64,7 @@ func furnish(level: Node3D, farm: Node3D) -> void:
 		hollow.rotation_degrees.y = FarmUnderground.HIDES[mark][0]
 		level.add_child(hollow)
 		hollows[mark] = hollow
-		var bowl: Node3D = HouseSigns.make_bowl()
+		var bowl: Node3D = _make_bowl()
 		bowl.position = Vector3(-0.36, 0.01, -0.62)
 		hollow.add_child(bowl)
 		var hole: MeshInstance3D = FarmThings.box(hollow, Vector3(HOLE.x, HOLE.y, 0.02), Vector3(0.0, HOLE.y / 2.0, BACK - 0.02), Color.BLACK)
@@ -206,3 +206,14 @@ static func comes_up(hollow: Node3D, player: Player) -> bool:
 		return false
 	var to: Vector3 = -hollow.global_basis.x * signf(x)
 	return (-player.view_transform().basis.z).dot(to) > 0.6
+
+
+## Her bowl of water.
+static func _make_bowl() -> Node3D:
+	var made: Node3D = Node3D.new()
+	made.name = "Bowl"
+	FarmThings.drum(made, 0.1, 0.075, Vector3.ZERO, FarmThings.ENAMEL, 10, 0.17)
+	var water: MeshInstance3D = FarmThings.drum(made, 0.118, 0.003, Vector3.UP * 0.073, FarmThings.WET, 10)
+	water.name = "Water"
+	water.material_override = FarmThings.paint(Color(0.12, 0.15, 0.16), 0.05)
+	return made
