@@ -456,6 +456,12 @@ func item_amount(item: WorldItem) -> float:
 	return right.amount if is_instance_valid(right.thing) and right.thing == item else 0.0
 
 
+## Nothing is to be seen in the right hand any more: what was in it is put away (`lay_by`).
+func right_hand_is_empty() -> bool:
+	var right: HandSlot = _slots[RigMeasure.RIGHT]
+	return right.thing == null or right.amount <= SEEN
+
+
 ## Whether this carried item is seen: in the hand, still where it lies while the hand comes for it, or on its way past the
 ## hands into the backpack.
 func shows_item(item: WorldItem) -> bool:

@@ -263,3 +263,95 @@ func test_the_two_hands_are_the_same_from_both_sides() -> void:
 func test_it_takes_the_time_of_the_look_back() -> void:
 	assert_lte(BridgeCollapse.strip_falls_at(0) + BridgeHand.over_at() + RiversideStory.GAP_SILENCE, 9.3)
 	assert_gt(BridgeHand.climbs_at(), HangPose.FALL_SECONDS + 1.0)
+
+
+func _give(player: Player, id: StringName) -> WorldItem:
+	var item: WorldItem = StartKit.WORLD_ITEM.instantiate() as WorldItem
+	item.data = ItemCatalog.data(id)
+	item.name = "Held%s" % String(id).to_pascal_case()
+	_level.add_child(item)
+	item.global_position = player.global_position + Vector3.UP
+	item.take(player)
+	await wait_seconds(0.8)
+	if player.inspect.is_open():
+		player.inspect.close()
+	await wait_until(func() -> bool: return item.visible and player.animator.item_amount(item) > 0.9, 4.0)
+	return item
+
+
+## The roll of tape was drawn round his wrist: the hand that closes on it is an empty one.
+func test_what_was_in_the_hand_is_out_of_sight_while_it_holds_him_and_comes_back() -> void:
+	var tape: WorldItem = await _give(_player, &"tape")
+	assert_true(tape.visible, "in the hand before")
+	await _begin()
+	# Already beside him: there is no way on which it could be put away.
+	_put(_player, BridgeHand.MAIN_AT + Vector3.UP * 0.1)
+	await _until(0.5)
+	_hold(_player, true)
+	var seen: int = 0
+	var held: int = 0
+	var was_closed: float = 0.0
+	while _hand.is_on():
+		await get_tree().process_frame
+		# What is read here was drawn in the frame before.
+		if was_closed > 0.0:
+			held += 1
+			seen += int(tape.visible)
+		was_closed = _hand._closed[0]
+	assert_gt(held, 20)
+	assert_eq(seen, 0, "not for one frame")
+	assert_eq(_player.inventory.held_item(), tape, "it is still theirs")
+	await wait_until(func() -> bool: return tape.visible, 2.0)
+	assert_true(tape.visible, "and in the hand again")
+
+
+## The one behind has the jacket with the same hand.
+func test_nor_is_it_seen_in_the_hand_on_the_jacket() -> void:
+	var tape: WorldItem = await _give(_player, &"tape")
+	await _begin()
+	_hand.set_meta(&"capture", true)
+	var other: Player = PLAYER.instantiate() as Player
+	other.name = "2"
+	add_child(other)
+	other.global_position = _hand._place(0, 0.5)
+	_put(_player, BridgeHand.SECOND_AT + Vector3.UP * 0.1)
+	await _until(0.5)
+	_hand._apply_hold(2, 1)
+	var seen: int = 0
+	var was_closed: float = 0.0
+	while _hand.seconds() < 1.8:
+		await get_tree().process_frame
+		if was_closed > 0.0:
+			seen += int(tape.visible)
+		was_closed = _hand._closed[1]
+	assert_eq(_hand._closed[1], 1.0)
+	assert_eq(seen, 0)
+	other.free()
+
+
+## One of every way to hold a thing (ItemGrip): small, hanging from the hand, hugged, on the shoulder, alight.
+func test_whatever_a_hand_holds_can_be_laid_by() -> void:
+	for id: StringName in [&"chocolate", &"canister", &"car_battery", &"ladder", &"hand_flare"] as Array[StringName]:
+		var item: WorldItem = await _give(_player, id)
+		assert_true(item.visible, "%s in the hand" % id)
+		for tick: int in 30:
+			_player.animator.lay_by()
+			await get_tree().physics_frame
+		await wait_process_frames(2)
+		assert_true(_player.animator.right_hand_is_empty(), id)
+		assert_false(item.visible, "%s is out of sight" % id)
+		await wait_seconds(0.7)
+		assert_true(item.visible, "%s is back" % id)
+		item.use_up()
+		await wait_physics_frames(3)
+
+
+## A burning flashlight is in the other hand, and that one leans on the concrete: it lies under the fist, not in the slab.
+func test_a_light_lies_on_the_concrete_under_the_hand_that_leans() -> void:
+	await _begin()
+	assert_eq(_hand._leans(_player, 1.0).at, _hand.edge() * BridgeHand.LEANS_AT)
+	_player.pocket_light.shine(PocketLight.Kind.PHONE)
+	await wait_until(func() -> bool: return _player.animator.torch_in_hand(), 2.0)
+	var fist: HandHold = _hand._leans(_player, 1.0)
+	assert_almost_eq((_hand.edge().affine_inverse() * fist.at).y, BridgeHand.LEANS_AT.y + BridgeHand.LIGHT_THICK, 0.001)
+	assert_ne(fist.shape, HandRig.open_palm(), "closed round it")

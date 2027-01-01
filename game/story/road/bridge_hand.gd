@@ -44,6 +44,9 @@ const LEFT_ALONE: float = 1.9
 const MEET: Vector3 = Vector3(-0.19, 0.12, 0.04)
 ## Where the one who holds him leans on the concrete with the other hand.
 const LEANS_AT: Vector3 = Vector3(-0.56, 0.01, 0.34)
+## With a light in that hand it lies under the fist: so thick it is (metres), and there it points.
+const LIGHT_THICK: float = 0.045
+const LIGHT_POINTS: Vector3 = Vector3(0.6, 0.0, -0.8)
 const MEET_UP: Vector3 = Vector3(-0.12, 0.3, 0.3)
 const LETS_GO_AT: float = 0.95
 ## The cloth between the shoulder blades of somebody on all fours is so high (metres).
@@ -372,6 +375,8 @@ func _close_the_hands(now: float, delta: float) -> void:
 			_shown[index] = wanted
 		var player: Player = _player_of(_shown[index])
 		var is_there: bool = player != null and wanted == _shown[index] and wanted != 0 and _flat_far(player, _place(index, now)) < 0.35
+		# The hand that closes is an empty one: a roll of tape would be drawn round his wrist.
+		is_there = is_there and (_closed[index] > 0.0 or player.animator.right_hand_is_empty())
 		_closed[index] = move_toward(_closed[index], 1.0 if is_there else 0.0, delta / (CLOSES if is_there else OPENS))
 	_asks = move_toward(_asks, 1.0 if step == Step.HANGING and (now < LEFT_ALONE or main != 0) else 0.0, delta / 0.3)
 
@@ -474,18 +479,24 @@ func _ask_hands(now: float) -> void:
 	var first: Player = _player_of(_shown[0])
 	if first != null and (_closed[0] > 0.0 or main == _shown[0]):
 		first.gait.kneels_for = 0.2
+		# What was in that hand goes into the pocket on the way to him, and comes out again when he is let go.
+		first.animator.lay_by()
 		if _closed[0] > 0.0:
-			# What was in that hand is not in it now.
-			first.animator.lay_by()
 			var share: float = smoothstep(0.0, 1.0, _closed[0])
-			first.animator.hold_out([
-				WristClasp.hand(clasp(now), true, share, smoothstep(0.5, 1.0, _closed[0])),
-				HandHold.flat_on(RigMeasure.LEFT, _edge * LEANS_AT, -_edge.basis.z, share),
-			] as Array[HandHold])
+			first.animator.hold_out([WristClasp.hand(clasp(now), true, share, smoothstep(0.5, 1.0, _closed[0])), _leans(first, share)] as Array[HandHold])
 	var behind: Player = _player_of(_shown[1])
-	if behind != null and first != null and _closed[1] > 0.0:
+	if behind != null and first != null and (_closed[1] > 0.0 or second == _shown[1]):
 		behind.animator.lay_by()
-		behind.animator.hold_out([_on_the_jacket(first, smoothstep(0.0, 1.0, _closed[1]))] as Array[HandHold])
+		if _closed[1] > 0.0:
+			behind.animator.hold_out([_on_the_jacket(first, smoothstep(0.0, 1.0, _closed[1]))] as Array[HandHold])
+
+
+## The other hand on the concrete: flat, or closed round the light it holds, which goes on shining on him.
+func _leans(who: Player, share: float) -> HandHold:
+	if not who.animator.torch_in_hand():
+		return HandHold.flat_on(RigMeasure.LEFT, _edge * LEANS_AT, -_edge.basis.z, share)
+	var fist: PackedFloat32Array = HandRig.shape(WristClasp.FINGERS, WristClasp.THUMB)
+	return HandHold.make(RigMeasure.LEFT, _edge * (LEANS_AT + Vector3.UP * LIGHT_THICK), Vector3.DOWN, _edge.basis * LIGHT_POINTS.normalized(), fist, share)
 
 
 ## A fist in the cloth between the shoulder blades of the one who kneels before them.
