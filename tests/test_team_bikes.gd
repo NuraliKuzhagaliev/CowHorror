@@ -177,3 +177,14 @@ func test_whoever_left_theirs_behind_finds_it_at_their_back() -> void:
 	assert_eq(_bikes.used().size(), 1)
 	assert_eq(_free_near(one.global_position, 9.0), 1)
 	assert_gt(one.to_local(_bikes.used()[0].global_position).z, 1.0, "behind them")
+
+
+## On the farm nobody finds a bike in the room they are in: it barred the farmer's way to a wardrobe.
+func test_where_bikes_do_not_follow_one_more_stands_at_its_own_place() -> void:
+	_bikes.follows_the_team = false
+	_add(1, Vector3(200.0, 0.1, 0.0))
+	_bikes.settle()
+	_add(2, Vector3(200.0, 0.1, 3.0))
+	_bikes.settle()
+	assert_eq(_bikes.used().size(), 2)
+	assert_eq(_free_near(Vector3.ZERO, 8.0), 2)

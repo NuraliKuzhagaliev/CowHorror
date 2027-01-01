@@ -37,6 +37,8 @@ var follows_the_team: bool = true
 
 var _level: Node3D
 var _bikes: Array[Vehicle] = []
+## Where the level has put them.
+var _homes: Array[Transform3D] = []
 var _look_in: float = SETTLES_FOR
 var _say_in: float = SAY_EVERY
 var _fetch_in: float = 0.0
@@ -50,6 +52,8 @@ static func create(level: Node3D) -> TeamBikes:
 	made._level = level
 	while level.has_node(NAME % made._bikes.size()):
 		made._bikes.append(level.get_node(NAME % made._bikes.size()) as Vehicle)
+	for bike: Vehicle in made._bikes:
+		made._homes.append(bike.global_transform if bike.is_inside_tree() else bike.transform)
 	level.add_child(made)
 	return made
 
@@ -164,7 +168,11 @@ func _bring_out(team: Array[Player]) -> void:
 	_say()
 	if bike.tyres != null and bike.tyres.is_flat() and not used().any(func(other: Vehicle) -> bool: return other != bike and other.tyres.is_flat()):
 		bike.tyres.set_to(BikeTyres.State.MENDED)
-	_place_for(bike, _neediest(team))
+	if follows_the_team:
+		_place_for(bike, _neediest(team))
+	else:
+		# On the farm people are in rooms: a bike beside one of them would stand in the house and bar the farmer's way.
+		_stand(bike, _homes[index].origin, _homes[index].basis.get_euler().y)
 
 
 func _neediest(team: Array[Player]) -> Player:

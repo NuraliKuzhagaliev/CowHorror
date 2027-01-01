@@ -867,8 +867,10 @@ func _pass_the_others() -> void:
 ## again a few times a second for as long as it holds.
 ## `tells`: what they are told is that they are far ahead; a story that holds them for a reason they see says nothing.
 func hold_back(limit: float, way: Vector3, tells: bool = true) -> void:
-	if multiplayer.is_server() and driver() != 0:
-		_set_held.rpc_id(driver(), limit, way, tells)
+	var rider: int = driver()
+	# Somebody who has just left may still be written down in the saddle.
+	if multiplayer.is_server() and rider != 0 and (rider == multiplayer.get_unique_id() or multiplayer.get_peers().has(rider)):
+		_set_held.rpc_id(rider, limit, way, tells)
 
 
 @rpc("any_peer", "call_local", "unreliable_ordered")
