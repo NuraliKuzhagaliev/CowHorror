@@ -125,7 +125,7 @@ func _bed() -> void:
 
 func _runs() -> void:
 	lab.stand(victim, Vector3(66.0, 0.2, -64.0), Vector3(84.0, 1.5, -90.0))
-	_look_on(Vector3(62.0, 0.2, -70.0), Vector3(55.0, 1.5, -85.0))
+	_look_on(Vector3(60.0, 0.2, -66.0), Vector3(69.0, 1.5, -66.0))
 	var card: HeRuns = scares.ambushes.cards[4] as HeRuns
 	await _walk([Vector3(69.0, 0.2, -70.0)], Vector3(84.0, 1.5, -90.0))
 	for tick: int in 900:
@@ -134,7 +134,9 @@ func _runs() -> void:
 		await lab.get_tree().process_frame
 	print("LAB he stands at %s" % card.he.global_position)
 	await lab.wait(1.6)
-	if victim != lab.own:
-		_watched = (victim.global_position + card.he.global_position) * 0.5 + Vector3.UP
 	await _turn(card.he.global_position + Vector3.UP * 1.5, 1.4, 1.6)
+	while not _begun(HeRuns.ID):
+		await lab.get_tree().process_frame
+	# Whoever looks at him first is the one he runs to: whoever looks on does so only now.
+	_watched = (victim.global_position + card.he.global_position) * 0.5 + Vector3.UP
 	await _film(HeRuns.ID, 9.0)
