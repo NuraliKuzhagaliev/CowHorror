@@ -30,6 +30,17 @@ func test_the_clouds_darken_and_lightning_lights_them() -> void:
 	assert_almost_eq(_clouds(&"flash"), 1.0, 0.001)
 
 
+## What the graphics card has to learn for it is learned while the level loads: the truck stood still in the gate for it.
+func test_the_rain_is_ready_before_it_falls() -> void:
+	var rain: GPUParticles3D = _storm._rain
+	assert_not_null(rain)
+	assert_not_null(_storm._splash)
+	assert_false(rain.emitting)
+	_storm.begin(0.1)
+	assert_eq(_storm._rain, rain)
+	assert_eq(_storm.find_children("*", "GPUParticles3D", true, false).size(), 2)
+
+
 ## A drop before the nose was a grey stripe over half the picture.
 func test_no_drop_is_wide_or_near() -> void:
 	_storm.begin(0.1)

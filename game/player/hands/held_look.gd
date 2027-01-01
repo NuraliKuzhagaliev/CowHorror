@@ -50,7 +50,7 @@ static func show(node: Node3D, angle: float, near: float) -> void:
 		mesh.set_instance_shader_parameter(&"held_angle", angle)
 		mesh.set_instance_shader_parameter(&"held_near", near)
 		for plain: BaseMaterial3D in _plain_ones(mesh):
-			plain.use_z_clip_scale = near < 1.0
+			_make_common(plain)
 			plain.z_clip_scale = near
 			plain.use_fov_override = angle > 0.0
 			if angle > 0.0:
@@ -84,6 +84,19 @@ static func _dress(mesh: GeometryInstance3D) -> void:
 		if material is ShaderMaterial:
 			_give_variant(material as ShaderMaterial)
 		OwnPaint.give(solid, surface, material)
+
+
+## The engine builds another shader for every switch of a plain material, and on a machine that never ran the game each one is a tenth of
+## a second or more in which the picture stands still. So what is held has as few kinds as can be, the ones of the phone in the pocket,
+## which are drawn behind the first loading picture (LightWarmUp): its depth is always shared out (1 leaves it as it is), and what
+## does not glow glows black.
+static func _make_common(plain: BaseMaterial3D) -> void:
+	plain.use_z_clip_scale = true
+	if not plain.emission_enabled and plain.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
+		plain.emission = Color.BLACK
+		plain.emission_texture = null
+		plain.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
+		plain.emission_enabled = true
 
 
 static func _give_variant(material: ShaderMaterial) -> void:

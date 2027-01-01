@@ -2,6 +2,8 @@ extends RefCounted
 ## What the QA bot does (not shipped): every public function is a scenario for `run=<name>`.
 
 const R: Dictionary = {}
+## Read at the start: read in the middle of a run it stood still for a tenth of a second, and that was taken for a fault of the game.
+const STEPPE_BOT: GDScript = preload("res://tools/qa/steppe_bot.gd")
 var bot: Node
 
 
@@ -826,7 +828,7 @@ func steppe_only() -> void:
 
 ## The steppe is its own file (`steppe_bot.gd`).
 func _steppe() -> RefCounted:
-	var made: RefCounted = (load("res://tools/qa/steppe_bot.gd") as GDScript).new() as RefCounted
+	var made: RefCounted = STEPPE_BOT.new() as RefCounted
 	made.set(&"bot", bot)
 	made.set(&"scenarios", self)
 	return made
@@ -4410,3 +4412,27 @@ func first_light() -> void:
 					bot.log_("FIRST torch lit")
 				player.flashlight.toggle()
 		await bot.wait(1.5)
+
+
+## The moments that used to stand still on a machine which had never run the game are their own file (`first_play.gd`).
+func _first_play() -> RefCounted:
+	var made: RefCounted = (load("res://tools/qa/first_play.gd") as GDScript).new() as RefCounted
+	made.set(&"bot", bot)
+	made.set(&"scenarios", self)
+	return made
+
+
+func first_tape() -> void:
+	await _first_play().tape()
+
+
+func first_fridge() -> void:
+	await _first_play().fridge()
+
+
+func first_storm() -> void:
+	await _first_play().storm()
+
+
+func first_ride() -> void:
+	await _first_play().ride()

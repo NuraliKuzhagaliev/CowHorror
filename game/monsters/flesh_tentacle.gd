@@ -31,8 +31,25 @@ var clock: float = 0.0
 ## How thick it is against the cow's own leg.
 var girth: float = 1.0
 
+## The flesh of a limb by the length that was asked for: every limb of that length wears the same.
+static var _cut_to: Dictionary[float, Cut] = {}
+
 var _skeleton: Skeleton3D
 var _mesh: MeshInstance3D
+
+
+## A limb as it was cut and sewn: how long it came out, its mesh, and what its bones carry.
+class Cut:
+	extends RefCounted
+	var length: float
+	var mesh: ArrayMesh
+	var skin: Skin
+
+
+## Cuts a limb of this length now, so that one is there at once when it is needed (a dozen milliseconds each otherwise).
+static func prepare(wanted: float) -> void:
+	if not _cut_to.has(wanted):
+		_cut_to[wanted] = _cut_limb(wanted)
 
 
 ## A limb at least `wanted` metres long, not yet laid (hidden).
@@ -106,28 +123,43 @@ func _walk_back(points: PackedVector3Array, count: int) -> PackedVector3Array:
 
 
 func _build(wanted: float) -> void:
-	var pieces: Array[Dictionary] = _cut_pieces()
-	var middle: float = float(pieces[1]["length"])
-	var copies: int = maxi(ceili((wanted - float(pieces[0]["length"]) - CLAW_LENGTH) / middle), 1)
-	length = float(pieces[0]["length"]) + middle * copies + CLAW_LENGTH
-	var vertices: PackedVector3Array = []
-	var normals: PackedVector3Array = []
-	var uvs: PackedVector2Array = []
-	_append(pieces[0], 0.0, 0.0, vertices, normals, uvs)
-	var at: float = float(pieces[0]["length"])
-	for copy: int in copies:
-		_append(pieces[1], at, TURN_PER_PIECE * float(copy + 1), vertices, normals, uvs)
-		at += middle
-	# The claw is the part that bends round a leg: more corners, the same surface.
-	_append(_split(_split(pieces[2])), at, 0.0, vertices, normals, uvs)
+	prepare(wanted)
+	var cut: Cut = _cut_to[wanted]
+	length = cut.length
 	_skeleton = Skeleton3D.new()
 	_skeleton.name = "Skeleton3D"
 	add_child(_skeleton)
-	var skin: Skin = Skin.new()
-	var bones: int = floori(length / STEP) + 1
-	for index: int in bones:
+	for index: int in cut.skin.get_bind_count():
 		_skeleton.add_bone("limb_%d" % index)
-		skin.add_bind(index, Transform3D(Basis.IDENTITY, Vector3(0.0, -float(index) * STEP, 0.0)))
+	_mesh = MeshInstance3D.new()
+	_mesh.name = "Flesh"
+	_mesh.mesh = cut.mesh
+	_mesh.skin = cut.skin
+	OwnPaint.give(_mesh, 0, _material())
+	_skeleton.add_child(_mesh)
+	_mesh.skeleton = NodePath("..")
+
+
+static func _cut_limb(wanted: float) -> Cut:
+	var pieces: Array[Dictionary] = _cut_pieces()
+	var middle: float = float(pieces[1]["length"])
+	var copies: int = maxi(ceili((wanted - float(pieces[0]["length"]) - CLAW_LENGTH) / middle), 1)
+	var made: Cut = Cut.new()
+	made.length = float(pieces[0]["length"]) + middle * copies + CLAW_LENGTH
+	var vertices: PackedVector3Array = []
+	var normals: PackedVector3Array = []
+	var uvs: PackedVector2Array = []
+	_append(pieces[0], 0.0, 0.0, made.length, vertices, normals, uvs)
+	var at: float = float(pieces[0]["length"])
+	for copy: int in copies:
+		_append(pieces[1], at, TURN_PER_PIECE * float(copy + 1), made.length, vertices, normals, uvs)
+		at += middle
+	# The claw is the part that bends round a leg: more corners, the same surface.
+	_append(_split(_split(pieces[2])), at, 0.0, made.length, vertices, normals, uvs)
+	made.skin = Skin.new()
+	var bones: int = floori(made.length / STEP) + 1
+	for index: int in bones:
+		made.skin.add_bind(index, Transform3D(Basis.IDENTITY, Vector3(0.0, -float(index) * STEP, 0.0)))
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -136,15 +168,9 @@ func _build(wanted: float) -> void:
 	var carried: Array = _weigh(vertices, bones)
 	arrays[Mesh.ARRAY_BONES] = carried[0]
 	arrays[Mesh.ARRAY_WEIGHTS] = carried[1]
-	var mesh: ArrayMesh = ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_mesh = MeshInstance3D.new()
-	_mesh.name = "Flesh"
-	_mesh.mesh = mesh
-	_mesh.skin = skin
-	_mesh.set_surface_override_material(0, _material())
-	_skeleton.add_child(_mesh)
-	_mesh.skeleton = NodePath("..")
+	made.mesh = ArrayMesh.new()
+	made.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return made
 
 
 ## The surface of the cow's own legs in her combat form (`ZorkaForm`), whole.
@@ -171,15 +197,15 @@ static func _weigh(vertices: PackedVector3Array, bones: int) -> Array:
 	return [indexes, weights]
 
 
-func _append(piece: Dictionary, from: float, turn: float, vertices: PackedVector3Array, normals: PackedVector3Array, uvs: PackedVector2Array) -> void:
+static func _append(piece: Dictionary, from: float, turn: float, whole: float, vertices: PackedVector3Array, normals: PackedVector3Array, uvs: PackedVector2Array) -> void:
 	var spin: Basis = Basis(Vector3.UP, turn)
 	var corners: PackedVector3Array = piece["vertices"]
 	var lit: PackedVector3Array = piece["normals"]
 	for index: int in corners.size():
 		var corner: Vector3 = spin * corners[index]
 		var along: float = from + corner.y
-		var girth: float = lerpf(ROOT_GIRTH, 1.0, clampf(along / maxf(length - THIN_LENGTH, 0.1), 0.0, 1.0))
-		vertices.append(Vector3(corner.x * girth, along, corner.z * girth))
+		var thick: float = lerpf(ROOT_GIRTH, 1.0, clampf(along / maxf(whole - THIN_LENGTH, 0.1), 0.0, 1.0))
+		vertices.append(Vector3(corner.x * thick, along, corner.z * thick))
 		normals.append(spin * lit[index])
 	uvs.append_array(piece["uvs"] as PackedVector2Array)
 
