@@ -1,13 +1,15 @@
 class_name MugSign
 extends Control
 ## The words to Arman's mug (MugGame): over the small mug in the lower left corner (MugBadge) who has it while it is played for,
-## and, over the prompts, the key that hangs it on somebody the moment there is somebody in reach. The HUD drives it.
+## and, over the prompts, the key that hangs it on somebody the moment there is somebody in reach (or that it is
+## too soon to hang it back). The HUD drives it.
 
 const MINE: String = "MUG_SIGN_MINE"
 const THEIRS: String = "MUG_SIGN_THEIRS"
 const SOFT: String = "MUG_SIGN_SOFT"
 const LOUD: String = "MUG_SIGN_LOUD"
 const HANG: String = "MUG_SIGN_HANG"
+const WAIT: String = "MUG_SIGN_WAIT"
 const ACCENT: Color = Color(0.96, 0.78, 0.42)
 const CALM: Color = Color(0.9, 0.89, 0.85)
 const WARNING: Color = Color(0.96, 0.5, 0.4)
@@ -50,7 +52,11 @@ func show_for(game: MugGame, player: Player) -> void:
 	var is_mine: bool = game.holder == player.get_multiplayer_authority()
 	var whom: int = game.offers() if is_mine else MugGame.NOBODY
 	press.visible = whom != MugGame.NOBODY
-	if press.visible:
+	if press.visible and game.is_too_soon(whom):
+		press.modulate = Color(1.0, 1.0, 1.0, 0.6)
+		_write(press, tr(WAIT))
+	elif press.visible:
+		press.modulate = Color.WHITE
 		_write(press, tr(HANG).format({"key": MugGame.key_name(Inventory.THROW_ACTION), "who": tr(game.name_key(whom))}))
 	if not is_mine:
 		who.modulate = CALM

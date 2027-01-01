@@ -61,10 +61,13 @@ const SAYS_AFTER: float = 1.15
 ## So far he runs to them; whoever has ridden on further finds him before them all the same (metres).
 const RUNS: float = 7.0
 ## Where his face is before their eyes, and how far off he stands when he has let go.
-const FACE: float = 0.38
+const FACE: float = 0.47
 ## As big as a face: it fills the picture when he has pulled them up to it (ScareKit.face_distance).
 const FACE_HIGH: float = 0.2
-const PULLS_FOR: float = 0.9
+const PULLS_FROM: float = 0.3
+const PULLS_FOR: float = 0.95
+## From outside he keeps them at the length of his arms: face against face would look like something else.
+const FACE_ASIDE: float = 0.6
 ## His head is on one side, as no one's is who talks to you (radians).
 const TILT: float = 0.2
 ## Somebody in the saddle has him beside the handlebar, not in the front wheel (radians from where the bike points).
@@ -504,7 +507,7 @@ func _before_them(whom: Player, pulled: float = 0.0) -> Transform3D:
 	var eyes: Transform3D = whom.view_transform()
 	var way: Vector3 = _flat(-eyes.basis.z) if _follows_eyes else _way
 	var near: float = _kit.face_distance(FACE_HIGH)
-	var far: float = maxf(lerpf(maxf(FACE, near), near, pulled), near) + FACE_AHEAD
+	var far: float = (maxf(lerpf(maxf(FACE, near), near, pulled), near) if is_mine() else FACE_ASIDE) + FACE_AHEAD
 	var tall: float = _friend.rig().scale
 	return Transform3D(Basis.looking_at(-way), eyes.origin + way * far - Vector3.UP * (EYES - FACE_LOW) * tall)
 
@@ -546,7 +549,7 @@ func _show_holding() -> void:
 		return
 	_friend.visible = true
 	var shakes: float = 0.0 if ScareKit.is_soft() else SHAKES
-	var there: Transform3D = _before_them(whom, smoothstep(0.0, PULLS_FOR, clock))
+	var there: Transform3D = _before_them(whom, smoothstep(PULLS_FROM, PULLS_FOR, clock))
 	# With the whole of him behind it: he pulls them nearer while he screams.
 	there.origin += Vector3(sin(clock * 61.0), sin(clock * 47.0) * 0.6, cos(clock * 53.0)) * shakes
 	# Round the middle of his face: it stays before their eyes.

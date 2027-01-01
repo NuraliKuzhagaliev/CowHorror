@@ -1,7 +1,7 @@
 extends Node3D
 ## Arman knocked off his bike (ArmanKnock) on the night road: an ordinary fall, or the tenth, from the eyes of the one who did it, or from a
-## friend's who stands beside them. Not shipped.
-## godot --path . --fixed-fps 30 --resolution 960x540 res://tools/capture_arman_knock.tscn -- OUT_DIR own|friend FALLS_BEFORE [foot] [far] [soft] [every=6]
+## friend's who stands beside them; `other`: it is somebody else who did it, so that their head is seen too. Not shipped.
+## godot --path . --fixed-fps 30 --resolution 960x540 res://tools/capture_arman_knock.tscn -- OUT_DIR own|friend|other FALLS_BEFORE [foot] [far] [soft] [every=6]
 
 const RIVERSIDE: PackedScene = preload("res://levels/riverside_road/riverside_road.tscn")
 const PLAYER: PackedScene = preload("res://game/player/player.tscn")
@@ -46,17 +46,33 @@ func _ready() -> void:
 		bike.seat(_player)
 	_look(friend)
 	var camera: Camera3D
-	if args[1] == "friend":
+	var whose: int = 1
+	if args[1] == "other":
+		whose = 2
+		var other: Player = PLAYER.instantiate() as Player
+		other.name = "2"
+		add_child(other)
+		other.global_position = _player.global_position
+		other.rotation.y = friend.global_rotation.y
+		bike.return_to(friend.global_position + ahead * 30.0)
+		_player.stand_at.rpc_id(1, friend.global_position + ahead * 30.0)
+	if args[1] != "own":
 		camera = Camera3D.new()
 		camera.fov = 70.0
 		add_child(camera)
-		camera.global_position = friend.global_position + friend.global_basis.x * 2.6 - ahead * 1.2 + Vector3.UP * 1.55
-		camera.look_at(friend.global_position - ahead * 0.4 + Vector3.UP * 1.1)
+		var near: float = 1.5 if "close" in args else 2.6
+		camera.global_position = friend.global_position + friend.global_basis.x * near - ahead * 1.2 + Vector3.UP * 1.55
+		camera.look_at(friend.global_position - ahead * (1.1 if "close" in args else 0.4) + Vector3.UP * (1.4 if "close" in args else 1.1))
 		camera.make_current()
 	await get_tree().create_timer(0.5).timeout
 	ArmanKnock.falls = int(args[2])
 	var knock: ArmanKnock = story.rammed
-	knock._knock(1)
+	if camera != null and whose == 2:
+		var them: Vector3 = (_level.get_parent().get_node(^"2") as Node3D).global_position
+		camera.global_position = them + friend.global_basis.x * 1.5 + ahead * 0.2 + Vector3.UP * 1.6
+		camera.look_at(them + ahead * 0.35 + Vector3.UP * 1.3)
+		(_level.get_parent().get_node(^"2") as Player).show_name(false)
+	knock._knock(whose)
 	var frame: int = 0
 	while knock.is_on() and frame < int(SECONDS * 30.0):
 		await get_tree().process_frame

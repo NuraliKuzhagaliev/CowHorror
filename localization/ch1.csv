@@ -125,3 +125,4 @@ Whoever hangs it most often wins. Nothing is lost by losing, and nobody has to p
 MUG_NOTE_LINE,"{who}: {count}","{who}: {count}"
 MUG_KEY_LEFT,left mouse button,левая кнопка мыши
 MUG_KEY_RIGHT,right mouse button,правая кнопка мыши
+MUG_SIGN_WAIT,Not straight back: wait a moment,"Сразу вернуть нельзя, подождите"

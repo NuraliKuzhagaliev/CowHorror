@@ -58,14 +58,55 @@ func ram_arman() -> void:
 	bot.log_("RAM falls %d, heard %s" % [ArmanKnock.falls, ride.narrator.heard])
 
 
-func _watch_the_falls(ride: RiversideStory) -> void:
+## Two of them: the guest rides into him by the river, and at night, the host's count put on to nine, for the tenth time. The host
+## stops behind and watches.
+func net_ram() -> void:
+	await _lobby()
+	await bot.wait_for(func() -> bool: return bot.story() is RiversideStory and bot.player() != null, 60.0, "riverside on both")
+	var ride: RiversideStory = bot.story() as RiversideStory
+	await _first_scene()
+	await bot.mount()
+	await _until("R:RIDE", 30.0)
+	_watch_the_falls(ride, false)
+	var is_night: Callable = func() -> bool: return bool(bot.level().get(&"is_night"))
+	await _ram_or_watch(ride, PackedVector3Array(RiversideKit.ROUTE), is_night)
+	await bot.wait_for(is_night, 60.0, "night")
+	await bot.wait(4.0)
+	if bot.role == "host":
+		ArmanKnock.falls = 9
+	await _ram_or_watch(ride, PackedVector3Array(_world(RiversideStory.ROUTE_FAR)), func() -> bool: return _phase_now() == "R:SHOPPING")
+	bot.log_("RAM falls %d, heard %s" % [ArmanKnock.falls, ride.narrator.heard])
+
+
+func _ram_or_watch(ride: RiversideStory, way: PackedVector3Array, stop: Callable) -> void:
+	if bot.role != "host":
+		await _ram(ride, way, stop)
+		return
+	while not stop.call() and bot.player() != null:
+		await bot.get_tree().physics_frame
+		var me: Player = bot.player()
+		if me == null or me.vehicle == null:
+			continue
+		var along: float = PathWalker.project(way, me.global_position)
+		if not ride.rammed.is_on():
+			bot._steer(me, (PathWalker.point_at(way, along + 4.5) - me.global_position) * Vector3(1.0, 0.0, 1.0), false, 0.0)
+		else:
+			bot.release_all()
+			bot.key(&"move_back", absf(me.vehicle.speed) > 0.5)
+			bot.look_at_point(ride.friend.global_position + Vector3.UP * 1.3)
+			if ride.rammed.step == ArmanKnock.Step.HOLDS and Engine.get_physics_frames() % 20 == 0:
+				bot.shot("the_host_sees")
+	bot.release_all()
+
+
+func _watch_the_falls(ride: RiversideStory, is_hurried: bool = true) -> void:
 	var step: int = 0
 	while is_instance_valid(ride) and ride.is_inside_tree():
 		await bot.get_tree().physics_frame
 		if is_instance_valid(ride) and int(ride.rammed.step) != step:
 			step = int(ride.rammed.step)
 			bot.log_("FALL %d %s at %.0f m" % [ArmanKnock.falls, ArmanKnock.Step.find_key(step), ride.friend.distance])
-			if step == ArmanKnock.Step.RIDES and ArmanKnock.falls == 1:
+			if step == ArmanKnock.Step.RIDES and ArmanKnock.falls == 1 and is_hurried:
 				ArmanKnock.falls = 8
 			bot.shot("fall_%d_%s" % [ArmanKnock.falls, ArmanKnock.Step.find_key(step)])
 

@@ -445,7 +445,7 @@ func test_the_sign_names_the_key_only_when_it_would_do_something() -> void:
 	_mug._give(1)
 	sign_.show_for(_mug, _player)
 	assert_eq(sign_.who.text, tr(MugSign.MINE))
-	assert_false(sign_.press.visible, "he cannot have it back at once")
+	assert_eq(sign_.press.text, tr(MugSign.WAIT), "he cannot have it back at once, and the sign says so")
 	_mug._process(MugGame.LOCK + 0.1)
 	sign_.show_for(_mug, _player)
 	assert_true(sign_.press.visible)
@@ -455,3 +455,26 @@ func test_the_sign_names_the_key_only_when_it_would_do_something() -> void:
 	assert_false(sign_.press.visible)
 	sign_.show_for(_mug, null)
 	assert_false(sign_.visible)
+
+
+# ---- knocked off his bike (ArmanKnock), on the real road ------------------------------------------------------------------
+
+func test_the_story_saves_his_falls_and_keeps_him_when_it_needs_him() -> void:
+	_by_the_river()
+	ArmanKnock.falls = 7
+	var saved: Dictionary = _story.get_state()
+	ArmanKnock.forget()
+	_story.set_state(saved)
+	assert_eq(ArmanKnock.falls, 7)
+	ArmanKnock.forget()
+	_by_the_river()
+	_story.hush = null
+	assert_true(_story.can_spare_him())
+	_story.friend.distance = _story._cut_at() - RiversideStory.SPARED_UNTIL + 1.0
+	assert_false(_story.can_spare_him(), "the picture is about to be cut")
+	_story.friend.distance = 20.0
+	_mug._to_stage(MugGame.Stage.LISTENING)
+	assert_false(_story.can_spare_him(), "he is listening")
+	_mug._to_stage(MugGame.Stage.CARRIED)
+	_story.phase = RiversideStory.Phase.CROSSING
+	assert_false(_story.can_spare_him(), "on the bridge")

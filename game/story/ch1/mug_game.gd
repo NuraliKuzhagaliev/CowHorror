@@ -377,13 +377,17 @@ func in_reach(me: Player) -> int:
 	return best
 
 
-## For the HUD: whom a press would hang it on this moment, or NOBODY.
+## For the HUD: who is so near that a press would hang it on them, or NOBODY.
 func offers() -> int:
 	var me: Player = _player(multiplayer.get_unique_id())
 	if me == null or holder != multiplayer.get_unique_id() or stage not in [Stage.TAG, Stage.LISTENING] or _bike_of(holder) == null:
 		return NOBODY
-	var whom: int = in_reach(me)
-	return NOBODY if whom == _came_from and _back_left > 0.0 else whom
+	return in_reach(me)
+
+
+## For the HUD: whoever has just hung it on them does not get it back yet.
+func is_too_soon(whom: int) -> bool:
+	return whom == _came_from and _back_left > 0.0
 
 
 ## For the HUD: whether whoever has it here can be heard now.
