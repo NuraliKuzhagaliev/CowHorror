@@ -470,12 +470,14 @@ func _light(body: Node3D, on: bool) -> void:
 		(mesh as MeshInstance3D).material_overlay = _glow if on else null
 
 
+## Lit like the thing under it: it only answers to the light that falls there. An unshaded one turned a door or an apron in the dark into one
+## flat yellow shape.
 static func _make_glow() -> StandardMaterial3D:
 	var glow: StandardMaterial3D = StandardMaterial3D.new()
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glow.albedo_color = Color(1.0, 0.85, 0.5, 0.1)
+	glow.albedo_color = Color(1.0, 0.85, 0.5, 0.05)
 	return glow
 
 
