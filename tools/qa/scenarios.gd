@@ -1916,7 +1916,7 @@ func farm() -> void:
 
 
 ## A new game on the farm and straight to the kitchen, with the keys a player has: the fridge is opened, looked into and shut (until=shut),
-## left open (until=leave), or the soda is taken out of it and he goes (until=soda). Nothing is set by hand.
+## left open (until=leave), or a drink is taken out of it and he goes (until=soda). Nothing is set by hand.
 func farm_fridge() -> void:
 	await _farm_begin()
 	var story: FarmsteadStory = bot.story() as FarmsteadStory
@@ -1938,12 +1938,14 @@ func farm_fridge() -> void:
 		await bot.wait(0.9)
 	bot.shot("fridge_open")
 	if bot.until == "soda":
-		var soda: WorldItem = (bot.level().get(&"fridge") as FridgeStore).items["FridgeEnergy"]
-		bot.look_at_point(soda.global_position)
-		await bot.wait(0.3)
+		var store: FridgeStore = bot.level().get(&"fridge") as FridgeStore
+		bot.look_at_point(store.items["FridgeEnergy"].global_position)
+		await bot.wait(0.7)
+		bot.log_("FRIDGE prompt %s" % bot._prompt())
 		await bot.tap(&"interact")
 		await bot.wait(0.6)
-		bot.log_("FRIDGE soda %s" % WorldItem.State.find_key(soda.state))
+		var taken: Array = store.items.keys().filter(func(called: String) -> bool: return store.items[called].state == WorldItem.State.HELD)
+		_check("fridge: something is taken out", taken.size() == 1, str(taken))
 	elif bot.until != "leave":
 		for height: float in [0.0, 0.25, -0.25, 0.45, -0.45]:
 			bot.look_at_point((handle.call() as Vector3) + Vector3.UP * height)
