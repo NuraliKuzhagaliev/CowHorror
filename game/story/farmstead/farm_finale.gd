@@ -92,6 +92,9 @@ static func create(level: Node3D, farm: Node3D, truck: Vehicle, hunters: FarmHun
 	finale._caught += (finale._stall - finale._caught).cross(Vector3.UP).normalized() * ASIDE
 	finale._end = SteppeKit.marker(farm, "marker_exit_end")
 	finale.storm = Storm.create(level)
+	# Her limbs are sewn while the level is loading, not in the frame in which the farmer runs out after the truck.
+	for length: float in [CowFarmerBeats.LEG_LENGTH, CowFarmerBeats.ARM_LENGTH]:
+		FleshTentacle.prepare(length)
 	finale._eyes = LookLock.create(finale)
 	level.add_child(finale)
 	return finale

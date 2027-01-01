@@ -50,3 +50,20 @@ func test_the_figures_end_with_her_in_her_last_body_and_him_gone() -> void:
 	for limb: FleshTentacle in fight.legs + fight.arms:
 		assert_false(limb.visible, "the flesh limbs went back into her")
 
+
+
+## Cut once, worn by all of that length: six of them were sewn in one frame, just as he ran out after the truck.
+func test_limbs_of_one_length_share_their_flesh() -> void:
+	var limbs: Array[FleshTentacle] = []
+	for length: float in [CowFarmerBeats.LEG_LENGTH, CowFarmerBeats.LEG_LENGTH, CowFarmerBeats.ARM_LENGTH]:
+		limbs.append(add_child_autofree(FleshTentacle.create(length)) as FleshTentacle)
+		limbs[-1].name = "Limb%d" % limbs.size()
+	assert_eq(limbs[0]._mesh.mesh, limbs[1]._mesh.mesh)
+	assert_ne(limbs[0]._mesh.mesh, limbs[2]._mesh.mesh)
+	assert_gt(limbs[2].length, limbs[0].length)
+	# Each lies where it is laid.
+	limbs[0].lay([Vector3.ZERO, Vector3(0.0, 0.0, 20.0)])
+	limbs[1].lay([Vector3.ZERO, Vector3(20.0, 0.0, 0.0)])
+	assert_almost_eq(limbs[0].bone_at(limbs[0].bone_count() - 1).x, 0.0, 0.01)
+	assert_gt(limbs[1].bone_at(limbs[1].bone_count() - 1).x, 19.0)
+	assert_gte(limbs[0].length, CowFarmerBeats.LEG_LENGTH)

@@ -83,6 +83,10 @@ static func create(level: Node3D) -> Storm:
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	set_process(false)
+	# Now, behind the loading picture, and not with the first drop: on a machine that never ran the game the graphics card learns here how
+	# rain falls, and the truck would stand still for it in the gate.
+	_build_rain()
+	_build_splash()
 
 
 ## The weather turns in `seconds`; `how_bad` is its `strength`.
@@ -137,7 +141,7 @@ func calm() -> void:
 
 
 func _build() -> void:
-	if _rain != null:
+	if _sound != null:
 		_sound.play()
 		return
 	var sky: WorldEnvironment = get_parent().get_node_or_null(^"Sky") as WorldEnvironment
@@ -146,8 +150,6 @@ func _build() -> void:
 		_fog = _environment.fog_light_color
 		_ambient = _environment.ambient_light_energy
 	_clouds = get_parent().get_node_or_null(^"SkyRig") as SkyRig
-	_build_rain()
-	_build_splash()
 	_sun = DirectionalLight3D.new()
 	_sun.name = "Lightning"
 	_sun.light_color = FLASH_LIGHT
