@@ -2,7 +2,9 @@ class_name LightWarmUp
 extends Node3D
 ## What a player takes out of the pocket in the dark (the phone with its lamp, the flashlight and its beam) is drawn once behind the first
 ## loading picture. Without it the first press of the light key in a game stood still for up to half a second on a machine that had never run it:
-## at the end of the broken bridge, or wherever that press was (measured: tools/qa, `first_light`).
+## at the end of the broken bridge, or wherever that press was (measured: tools/qa, `first_light`). With them goes one of every other kind of
+## thing a hand can hold (HeldLook: Arman's camcorder has none of its own) and the wet hand on a door, whose shader is met only in the
+## middle of a scare: `first_tape`, `first_fridge`.
 
 ## As long as the loading picture is sure to be there (LevelLoader.COVERED_FRAMES).
 const FRAMES: int = 3
@@ -12,6 +14,8 @@ const SMALL: float = 0.05
 ## Whatever is lit by a light that burns so low looks as it did; the card draws it like any other.
 const ENERGY: float = 0.01
 const KINDS: Array[StringName] = [ItemCatalog.PHONE, ItemCatalog.FLASHLIGHT, ItemCatalog.FLASHLIGHT_YELLOW, ItemCatalog.FLASHLIGHT_ARMY]
+## Bottles and tins of thin glass and sheet metal (seen from both sides), the parts of the pickup (their pictures do not repeat), clear water.
+const ONLY_HELD: Array[StringName] = [&"bottle", &"pickup_battery", ItemCatalog.WATER]
 
 static var _is_done: bool = false
 
@@ -35,6 +39,9 @@ func _ready() -> void:
 		HeldLook.show(_add_model(kind), 0.0, HeldLook.NEAR)
 		if kind == ItemCatalog.PHONE:
 			HeldLook.show(_add_model(kind), PhonePose.angle_for(float(get_window().size.y)), HeldLook.NEAR)
+	for kind: StringName in ONLY_HELD:
+		HeldLook.show(_add_model(kind), 0.0, HeldLook.NEAR)
+	WetPalm.on(self, Transform3D(Basis(Vector3.RIGHT, PI / 2.0).scaled(Vector3.ONE * SMALL), Vector3.FORWARD * AHEAD))
 	var lamp: OmniLight3D = OmniLight3D.new()
 	lamp.light_energy = ENERGY
 	lamp.omni_range = PocketLight.RANGES[PocketLight.Kind.PHONE]
