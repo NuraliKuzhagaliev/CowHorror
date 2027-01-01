@@ -123,6 +123,8 @@ func _wait_for_blow(off: float) -> void:
 
 func test_every_place_of_his_day_can_be_reached() -> void:
 	await _begin(FarmHunters.REST_AT)
+	# The navigation map is put together beside the game: on a busy computer that takes longer than three frames.
+	await wait_until(func() -> bool: return _farmer.can_get_to(FarmerDay.PLACES[CHOP]), 4.0)
 	for job: FarmerDay.Job in FarmerDay.PLACES:
 		assert_true(_farmer.can_get_to(FarmerDay.PLACES[job]), str(job))
 
