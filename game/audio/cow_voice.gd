@@ -40,14 +40,16 @@ const LAYERS: Dictionary[Layer, Dictionary] = {
 }
 ## After a change of layer the next sound comes no later than this (a hunt starts with a roar, not with a pause).
 const SOON: Dictionary[Layer, float] = {Layer.FAR: 8.0, Layer.ROAM: 2.5, Layer.NEAR: 1.0, Layer.HUNT: 0.1}
-## Unseen she may go round for a whole chapter: her calls are this much rarer (the bell tells where she is).
-const GHOST_PATIENCE: float = 2.5
+## Unseen she may go round for a whole chapter: her calls are this much rarer. What is heard all the time frightens nobody.
+const GHOST_PATIENCE: float = 7.0
 const PITCH_SPREAD: float = 0.06
 ## The bell of a cow who stands (a toss of the head), and of one who walks unseen: a few clanks, then a pause.
 const STANDING_BELL: Vector2 = Vector2(6.0, 14.0)
 const WALKING_BELL: Vector2 = Vector2(0.7, 1.5)
-const BELL_PAUSE: Vector2 = Vector2(4.0, 10.0)
-const BELL_CLANKS: Vector2i = Vector2i(4, 9)
+const BELL_CLANKS: Vector2i = Vector2i(2, 5)
+## Between two walks of hers nothing for minutes; only for somebody at the edge of her corn (`NEAR`) it comes sooner: a warning.
+const BELL_PAUSE: Vector2 = Vector2(75.0, 190.0)
+const BELL_PAUSE_NEAR: Vector2 = Vector2(12.0, 26.0)
 ## One hoof step for so many metres of her way; faster than this she gallops (the hooves loop of `Zorka`).
 const STEP_METRES: float = 0.85
 const GALLOP: float = 4.5
@@ -140,8 +142,10 @@ func advance(delta: float) -> void:
 	if next != layer:
 		layer = next
 		if layer != Layer.SILENT:
-			_clock = minf(_clock, SOON[layer])
-			_bell_clock = minf(_bell_clock, 1.0)
+			_clock = minf(_clock, SOON[layer]) if _cow.visible else maxf(_clock, SOON[layer] * GHOST_PATIENCE)
+			# She is heard at once by whoever comes near; that she goes about far away is no news.
+			if _cow.visible or layer == Layer.NEAR:
+				_bell_clock = minf(_bell_clock, 1.0)
 	if layer == Layer.SILENT:
 		return
 	_bell(delta)
@@ -199,7 +203,7 @@ func _bell(delta: float) -> void:
 		var pause: Vector2 = WALKING_BELL
 		if _clanks_left <= 0:
 			_clanks_left = _rng.randi_range(BELL_CLANKS.x, BELL_CLANKS.y)
-			pause = BELL_PAUSE
+			pause = BELL_PAUSE_NEAR if layer == Layer.NEAR else BELL_PAUSE
 		_bell_clock = _rng.randf_range(pause.x, pause.y)
 	speak(&"cow_bell")
 

@@ -16,7 +16,7 @@ const ROAR: Vector2 = Vector2(110.0, 6.0)
 const SCREAM: Vector2 = Vector2(110.0, 11.0)
 const BREATH_CALM: Vector2 = Vector2(14.0, -4.0)
 const BREATH_RUN: Vector2 = Vector2(34.0, 3.0)
-const PRESENCE: Vector2 = Vector2(30.0, -2.0)
+const PRESENCE: Vector2 = Vector2(13.0, -2.0)
 ## While he kills the drone goes down by this much (dB) under the choking.
 const PRESENCE_HUSH: float = -14.0
 const HUSH_PER_SECOND: float = 20.0
@@ -28,7 +28,7 @@ const STEP_RUN: Vector2 = Vector2(60.0, 4.0)
 const SQUEAK: Vector2 = Vector2(16.0, -6.0)
 ## Between two sounds of his throat: hunting, and walking about.
 const PANT_EVERY: Vector2 = Vector2(3.5, 6.5)
-const MURMUR_EVERY: Vector2 = Vector2(11.0, 24.0)
+const MURMUR_EVERY: Vector2 = Vector2(28.0, 75.0)
 const SQUEAK_EVERY: int = 3
 const DRAG_EVERY: int = 5
 const LAMP_REACH: float = 13.0

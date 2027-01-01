@@ -5,11 +5,15 @@ extends Node3D
 ## anything. Whoever touches a live end is startled (the host decides): a jolt, a push away, a little fear; no harm.
 
 const PATTERN: String = "fx_spark_*"
-const GAP_MIN: float = 1.6
-const GAP_MAX: float = 7.0
+## There are many ends: together they crack every few seconds over the whole farm, and only who is near hears one.
+const GAP_MIN: float = 45.0
+const GAP_MAX: float = 220.0
+## Now and then an end cracks once more at once.
+const AGAIN_SHARE: float = 0.35
+const AGAIN_IN: Vector2 = Vector2(0.12, 0.7)
 ## Further away nothing flashes; the crack is not heard as far.
 const SEEN: float = 110.0
-const HEARD: float = 45.0
+const HEARD: float = 26.0
 const COLOUR: Color = Color(0.72, 0.86, 1.0)
 const EMBERS: Color = Color(1.0, 0.62, 0.2)
 ## From the wire end to the body, from the feet to the head.
@@ -35,7 +39,7 @@ static func create(level: Node3D, model: Node3D) -> WireSparks:
 	sparks.name = "WireSparks"
 	for node: Node in model.find_children(PATTERN, "Node3D", true, false):
 		sparks.ends.append(node as Node3D)
-		sparks._next.append(randf_range(0.5, GAP_MAX))
+		sparks._next.append(randf_range(2.0, GAP_MAX))
 	level.add_child(sparks)
 	return sparks
 
@@ -46,7 +50,7 @@ func _process(delta: float) -> void:
 		_next[index] -= delta
 		if _next[index] > 0.0:
 			continue
-		_next[index] = randf_range(GAP_MIN, GAP_MAX)
+		_next[index] = randf_range(AGAIN_IN.x, AGAIN_IN.y) if randf() < AGAIN_SHARE else randf_range(GAP_MIN, GAP_MAX)
 		if camera != null and camera.global_position.distance_to(ends[index].global_position) < SEEN:
 			crack(index)
 

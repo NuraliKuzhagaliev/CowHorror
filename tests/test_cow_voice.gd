@@ -129,9 +129,20 @@ func test_hidden_she_is_silent_unless_the_story_walks_her_unseen() -> void:
 	_cow.go_away()
 	assert_eq(_talk(60.0).size(), 0)
 	_cow.voice.ghost = Vector3(0.0, 0.3, -50.0)
-	var heard: Array[StringName] = _talk(120.0)
-	assert_gt(heard.count(&"cow_bell"), 15, "the bell goes along the fence")
-	assert_between(heard.count(&"cow_moo"), 1, 5)
+	var heard: Array[StringName] = _talk(1200.0)
+	assert_between(heard.count(&"cow_bell"), 12, 90, "the bell goes along the fence now and then, in twenty minutes")
+	assert_between(heard.count(&"cow_moo"), 4, 18)
+	var longest: float = 0.0
+	var silent_for: float = 0.0
+	for step: int in 6000:
+		var before: int = _cow.voice.said.size()
+		_cow.voice.advance(0.1)
+		silent_for = silent_for + 0.1 if _cow.voice.said.size() == before else 0.0
+		longest = maxf(longest, silent_for)
+	assert_gt(longest, 60.0, "a minute and more with nothing of her at all")
+	_cow.voice.ghost = Vector3(0.0, 0.3, -20.0)
+	assert_gt(_talk(60.0).count(&"cow_bell"), 3, "at the edge of her corn it is a warning")
+	_cow.voice.ghost = Vector3(0.0, 0.3, -50.0)
 	_cow.voice.is_hushed = true
 	assert_eq(_talk(60.0).size(), 0, "not while the story keeps a quiet")
 	_cow.voice.is_hushed = false
@@ -193,4 +204,4 @@ func test_her_call_is_never_missing_for_long() -> void:
 	var director: DreadDirector = autofree(DreadDirector.new())
 	for _i: int in range(40):
 		director.played.append(director.next_kind(0.99, true))
-	assert_eq(director.played.count(DreadDirector.Kind.FAR_CALL), 20, "every other sound at the least")
+	assert_eq(director.played.count(DreadDirector.Kind.FAR_CALL), 13, "every third sound at the least")

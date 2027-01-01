@@ -13,6 +13,8 @@ const CORN: String = "amb_corn_ride"
 const WIND: String = "amb_wind_gusts"
 ## Bed levels (dB on the player; the files sit near -26 LUFS and the Ambience bus is 3 dB down).
 const BED_DB: float = 0.0
+## The night is further down: a step, a door and one's own breath have to stand out of it.
+const NIGHT_DB: float = -6.0
 ## The corn rustle at a walk and at a full ride (m/s of the local player), and its pitch range.
 const CORN_DB: Vector2 = Vector2(-14.0, -2.0)
 const CORN_PITCH: Vector2 = Vector2(0.9, 1.1)
@@ -74,7 +76,7 @@ static func targets(night: bool, in_corn: bool, speed: float) -> Dictionary[Stri
 	var corn: float = SILENT_DB
 	if in_corn and speed > CORN_MIN_SPEED:
 		corn = lerpf(CORN_DB.x, CORN_DB.y, clampf(speed / CORN_FULL_SPEED, 0.0, 1.0))
-	return {DUSK: SILENT_DB if night else BED_DB, NIGHT: BED_DB if night else SILENT_DB, CORN: corn}
+	return {DUSK: SILENT_DB if night else BED_DB, NIGHT: NIGHT_DB if night else SILENT_DB, CORN: corn}
 
 
 ## The level of a layer (dB) at this much of the hush: it sinks evenly to HUSH_MOST and is out at the end.
