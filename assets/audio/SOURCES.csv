@@ -784,3 +784,16 @@ sfx/menu/tear_3.ogg,own,CowHorror,,2027-01-01,own synthesis by tools/make_quiet_
 music/score/hunt_b_close.ogg,cc0,"Versilian Studios, arranged for CowHorror",https://github.com/sgossner/VSCO-2-CE ; https://github.com/sgossner/VCSL,2027-01-01,"made by tools/make_hunt.py from recorded instruments of VSCO 2 CE and VCSL (CC0 1.0), nothing generated"
 music/score/hunt_b_far.ogg,cc0,"Versilian Studios, arranged for CowHorror",https://github.com/sgossner/VSCO-2-CE ; https://github.com/sgossner/VCSL,2027-01-01,"made by tools/make_hunt.py from recorded instruments of VSCO 2 CE and VCSL (CC0 1.0), nothing generated"
 music/score/hunt_b_near.ogg,cc0,"Versilian Studios, arranged for CowHorror",https://github.com/sgossner/VSCO-2-CE ; https://github.com/sgossner/VCSL,2027-01-01,"made by tools/make_hunt.py from recorded instruments of VSCO 2 CE and VCSL (CC0 1.0), nothing generated"
+sfx/dread/goal_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-03,cut and layered with synthesis by tools/make_dread_sounds.py
+sfx/dread/goal_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-03,cut and layered with synthesis by tools/make_dread_sounds.py
+sfx/dread/goal_3.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-03,cut and layered with synthesis by tools/make_dread_sounds.py
+sfx/dread/hint_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-03,cut and layered with synthesis by tools/make_dread_sounds.py
+sfx/dread/hint_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-03,cut and layered with synthesis by tools/make_dread_sounds.py
+sfx/dread/hint_3.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-03,cut and layered with synthesis by tools/make_dread_sounds.py
+sfx/dread/nudge_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-03,cut and layered with synthesis by tools/make_dread_sounds.py
+sfx/dread/nudge_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-03,cut and layered with synthesis by tools/make_dread_sounds.py
+sfx/dread/open_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-03,cut and layered with synthesis by tools/make_dread_sounds.py
+sfx/dread/open_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-03,cut and layered with synthesis by tools/make_dread_sounds.py
+sfx/dread/shut_1.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-03,cut and layered with synthesis by tools/make_dread_sounds.py
+sfx/dread/shut_2.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-03,cut and layered with synthesis by tools/make_dread_sounds.py
+sfx/dread/under_loop.ogg,ai-elevenlabs,ElevenLabs (generated for CowHorror),https://api.elevenlabs.io/v1/sound-generation,2027-01-03,cut and layered with synthesis by tools/make_dread_sounds.py

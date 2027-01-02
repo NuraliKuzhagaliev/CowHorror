@@ -95,7 +95,7 @@ func test_the_hud_follows() -> void:
 		assert_eq((hud.get_node(^"%Message") as Label).text, tr("MSG_PLAYER_LEFT") % tr(PlayerRegistry.CHARACTERS[0]))
 		assert_string_contains((hud.get_node(^"%Subtitle") as RichTextLabel).text, tr("HINT_LOCK_1"))
 		assert_eq((hud.get_node(^"%Prompt") as Label).text, "[E] " + tr("PROMPT_OPEN"))
-		assert_eq((card.get_child(0) as Label).text, tr("HINT_GOALS") % ControlBindings.label_of(&"notebook"))
+		assert_eq((card.get_child(1) as Label).text, tr("HINT_GOALS") % ControlBindings.label_of(&"notebook"))
 	assert_string_contains((hud.get_node(^"%Prompt") as Label).text, "Открыть")
 
 

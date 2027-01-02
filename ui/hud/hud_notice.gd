@@ -5,16 +5,19 @@ extends PanelContainer
 ## One card at a time, the rest wait; the same words do not come again within `REPEAT_AFTER` seconds, and of several
 ## objectives in a row only the last is shown. While the player cannot read it (a scene, dead) the cards wait, and so they do
 ## under the open notebook, which lies over the same place: the card comes back with the time it had left.
+## It is a dark thing that happens to the player (`DreadCard`, `DreadSounds`): a nail writes an objective, a hint is whispered.
 
 const OBJECTIVE_SECONDS: float = 5.0
 const HINT_SECONDS: float = 9.0
 const REPEAT_AFTER: float = 60.0
 const MAX_WAITING: int = 3
 const FADE: float = 0.25
-const WIDTH: float = 520.0
+const WIDTH: float = 664.0
 const TOP: float = 0.06
-const BACK: Color = Color(0.05, 0.05, 0.06, 0.86)
-const ACCENT: Color = Color(0.86, 0.68, 0.36)
+## The words are there, all of them, after this; what runs over the card needs longer.
+const WRITTEN_IN: float = 0.9
+const RUNS_FOR: float = 6.0
+const SOUND: Dictionary[Kind, StringName] = {Kind.OBJECTIVE: &"goal", Kind.HINT: &"hint"}
 
 enum Kind { OBJECTIVE, HINT }
 
@@ -27,23 +30,24 @@ var _objective: String = ""
 var _left: float = 0.0
 var _clock: float = 0.0
 var _shown_at: Dictionary[String, float] = {}
+## Seconds the card on screen has been read.
+var _age: float = 0.0
 var _title: Label
 var _text: Label
+var _runs: TextureRect
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = BACK
-	box.border_color = ACCENT
-	box.border_width_top = 3
-	box.set_content_margin_all(12.0)
-	add_theme_stylebox_override(&"panel", box)
+	_runs = DreadCard.dress(self)
 	var column: VBoxContainer = VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(column)
-	_title = _line(column, 20, ACCENT)
-	_text = _line(column, 22, Color(0.93, 0.92, 0.88))
+	_title = DreadCard.line(DreadCard.TITLE_SIZE, GrimTheme.TITLE)
+	_text = DreadCard.line(DreadCard.TEXT_SIZE, GrimTheme.INK)
+	for label: Label in [_title, _text] as Array[Label]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(label)
 	anchor_left = 0.5
 	anchor_right = 0.5
 	anchor_top = TOP
@@ -53,19 +57,6 @@ func _ready() -> void:
 	grow_vertical = Control.GROW_DIRECTION_END
 	modulate.a = 0.0
 	visible = false
-
-
-static func _line(column: VBoxContainer, size: int, colour: Color) -> Label:
-	var label: Label = Label.new()
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override(&"font_size", size)
-	label.add_theme_color_override(&"font_color", colour)
-	label.add_theme_color_override(&"font_outline_color", Color.BLACK)
-	label.add_theme_constant_override(&"outline_size", 4)
-	column.add_child(label)
-	return label
 
 
 func _notification(what: int) -> void:
@@ -114,6 +105,7 @@ func advance(delta: float, may_show: bool, book_open: bool) -> void:
 	if not current.is_empty():
 		if is_read:
 			_left -= delta
+			_age += delta
 		if _left <= 0.0:
 			current = {}
 	# The next card comes when the last one has faded out.
@@ -121,7 +113,13 @@ func advance(delta: float, may_show: bool, book_open: bool) -> void:
 		current = waiting.pop_front()
 		_left = OBJECTIVE_SECONDS if current["kind"] == Kind.OBJECTIVE else HINT_SECONDS
 		_shown_at[_words(str(current["text"]), current["codes"] as Dictionary)] = _clock
+		_age = 0.0
 		_write()
+		DreadSounds.play(self, SOUND[current["kind"] as Kind])
+	if not current.is_empty():
+		_text.visible_ratio = clampf(_age / WRITTEN_IN, 0.0, 1.0)
+		DreadCard.run(_runs, _age / RUNS_FOR)
+		_title.self_modulate.a = DreadCard.light(_age)
 	var wanted: float = 1.0 if not current.is_empty() and is_read else 0.0
 	modulate.a = move_toward(modulate.a, wanted, delta / FADE)
 	visible = modulate.a > 0.0
@@ -163,4 +161,8 @@ func _write() -> void:
 	else:
 		_title.text = tr("HUD_HINT")
 	# A hint may name a key, whatever it is bound to.
+	# An objective is a few words, a hint is often three lines: those are in letters one can read at a glance.
+	var is_hint: bool = current["kind"] == Kind.HINT
+	_text.add_theme_font_override(&"font", GrimTheme.PLAIN if is_hint else _title.get_theme_font(&"font"))
+	_text.add_theme_font_size_override(&"font_size", DreadCard.HINT_SIZE if is_hint else DreadCard.TEXT_SIZE)
 	_text.text = Notebook.fill(str(current["text"]), current["codes"] as Dictionary).format({"interact": ControlBindings.label_of(&"interact")})

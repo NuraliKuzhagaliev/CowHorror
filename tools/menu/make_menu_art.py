@@ -148,6 +148,53 @@ def card():
     save(picture, f"{OUT}/card.png")
 
 
+def page():
+    """The notebook: an old page gone black with damp, torn at its edges, its lines nearly lost (half the size it is seen at)."""
+    dice = np.random.default_rng(91)
+    high, wide = 290, 400
+    grain = blood.noise(high, wide, (60, 70), dice, 5)
+    damp = blood.noise(high, wide, (130, 150), dice, 3)
+    fibre = blood.noise(high, wide, (2, 26), dice, 2)
+    y, x = np.mgrid[0:high, 0:wide]
+    rim = np.minimum(np.minimum(x, wide - 1 - x), np.minimum(y, high - 1 - y))
+    light = 0.62 + 0.42 * grain + 0.16 * (fibre - 0.5) - 0.45 * np.clip(damp - 0.52, 0, 1) * 2.0
+    light *= 0.45 + 0.55 * np.clip(rim / 46.0, 0, 1) ** 0.6
+    picture = np.dstack([np.array((45, 35, 30)) * light[..., None], np.full((high, wide), 255.0)])
+    for line in range(34, high - 14, 13):
+        faint = blood.noise(1, wide, (1, 40), dice, 3)[0] > 0.45
+        picture[line, faint, :3] = picture[line, faint, :3] * 0.72 + np.array((40, 16, 16)) * 0.28
+    # Torn: the edge is where the paper still is.
+    gone = rim < 1.5 + 6.5 * blood.noise(high, wide, (14, 14), dice, 4) ** 2.0
+    burnt = (rim < 11 + 9 * grain) & ~gone
+    picture[burnt, :3] *= 0.55
+    picture[gone, 3] = 0
+    blood.over(picture, blood.splash(high, wide, dice, 60, (0.08, 0.9), 0.35, 4.0), only=~gone * 1.0, strength=0.8)
+    save(picture, f"{OUT}/page.png")
+
+
+def seeps():
+    """What comes through the page while it is held open, and over a card: how late a place is reached is not here but in seep.gdshader."""
+    dice = np.random.default_rng(92)
+    high, wide = 290, 400
+    picture = np.zeros((high, wide, 4), "uint8")
+    edge = (blood.noise(1, wide, (1, 60), dice, 4)[0] ** 2.2 * 30).astype(int)
+    soaked = np.arange(high)[:, None] < edge[None, :]
+    picture[soaked, :3] = blood.tint(0.16 + 0.34 * blood.noise(high, wide, (30, 50), dice, 4))[soaked].astype("uint8")
+    picture[soaked, 3] = 255
+    blood.over(picture, blood.runs(high, wide, dice, 46, 0.80, np.maximum(edge - 2, 0)))
+    save(picture, f"{OUT}/page_runs.png")
+    save(blood.hand(74, dice, 0.95, (1.0, 0.10)), f"{OUT}/page_hand.png")
+    # Longer than a card is high: the last of it hangs under the edge.
+    high, wide = 92, 332
+    picture = np.zeros((high, wide, 4), "uint8")
+    edge = (2 + blood.noise(1, wide, (1, 44), dice, 4)[0] ** 2.0 * 13).astype(int)
+    soaked = np.arange(high)[:, None] < edge[None, :]
+    picture[soaked, :3] = blood.tint(0.20 + 0.36 * blood.noise(high, wide, (14, 30), dice, 3))[soaked].astype("uint8")
+    picture[soaked, 3] = 255
+    blood.over(picture, blood.runs(high, wide, dice, 34, 0.95, np.maximum(edge - 2, 0)))
+    save(picture, f"{OUT}/card_runs.png")
+
+
 def grip():
     """What is pushed along a slider: a tooth."""
     picture = np.zeros((20, 12, 4), "uint8")
@@ -186,5 +233,7 @@ if __name__ == "__main__":
     stroke()
     panel()
     card()
+    page()
+    seeps()
     grip()
     cursor()

@@ -25,12 +25,38 @@ func test_a_new_objective_shows_a_card_that_goes_away() -> void:
 	card.advance(0.1, true, false)
 	assert_true(card.is_showing())
 	assert_eq(card.current["text"], "F2_OBJ_TRUCK")
-	assert_eq((card.get_child(0).get_child(0) as Label).text, tr("HUD_OBJ_UPDATED") % ControlBindings.label_of(&"notebook"))
-	assert_eq((card.get_child(0).get_child(1) as Label).text, tr("F2_OBJ_TRUCK"))
+	assert_eq((card.get_child(1).get_child(0) as Label).text, tr("HUD_OBJ_UPDATED") % ControlBindings.label_of(&"notebook"))
+	assert_eq((card.get_child(1).get_child(1) as Label).text, tr("F2_OBJ_TRUCK"))
 	card.advance(HudNotice.OBJECTIVE_SECONDS, true, false)
 	assert_false(card.is_showing())
 	card.advance(HudNotice.FADE, true, false)
 	assert_false(card.visible, "faded out")
+
+
+func test_a_nail_writes_the_objective_and_a_hint_is_whispered() -> void:
+	var card: HudNotice = _card()
+	DreadSounds.played.clear()
+	card.watch_objective("F2_OBJ_TRUCK")
+	card.advance(1.0, false, false)
+	assert_eq(DreadSounds.played.size(), 0, "nothing is heard of a card that waits")
+	card.advance(0.02, true, false)
+	var text: Label = card.get_child(1).get_child(1) as Label
+	assert_lt(text.visible_ratio, 0.5, "being written")
+	card.advance(HudNotice.WRITTEN_IN, true, false)
+	assert_eq(text.visible_ratio, 1.0)
+	assert_eq(DreadSounds.played, [&"goal"] as Array[StringName], "once")
+	card.push(HudNotice.Kind.HINT, "F2_HINT_KEY_BACK")
+	card.advance(HudNotice.OBJECTIVE_SECONDS, true, false)
+	card.advance(HudNotice.FADE, true, false)
+	card.advance(0.02, true, false)
+	assert_eq(DreadSounds.played, [&"goal", &"hint"] as Array[StringName])
+
+
+func test_every_sound_of_the_dark_cards_has_its_files() -> void:
+	for sound: StringName in DreadSounds.TAKES:
+		for take: int in range(1, DreadSounds.TAKES[sound] + 1):
+			assert_true(ResourceLoader.exists(DreadSounds.FOLDER % ("%s_%d" % [sound, take])), sound)
+	assert_true(ResourceLoader.exists(DreadSounds.FOLDER % DreadSounds.UNDER))
 
 
 func test_the_same_objective_is_not_shown_again_and_again() -> void:
@@ -114,8 +140,8 @@ func test_the_hud_shows_the_notebook_objective_and_the_host_hints() -> void:
 	assert_eq(card.waiting.map(func(entry: Dictionary) -> String: return entry["text"]), ["F2_OBJ_TRUCK", "F2_HINT_JACK_DOWN"])
 	card.advance(0.1, true, false)
 	Settings.choose_language("ru")
-	assert_eq((card.get_child(0).get_child(1) as Label).text, "Почините пикап фермера")
-	assert_string_contains((card.get_child(0).get_child(0) as Label).text, "Задание обновлено")
+	assert_eq((card.get_child(1).get_child(1) as Label).text, "Почините пикап фермера")
+	assert_string_contains((card.get_child(1).get_child(0) as Label).text, "Задание обновлено")
 
 
 func test_the_card_is_clear_of_the_subtitles() -> void:
@@ -151,7 +177,7 @@ func test_a_hint_names_the_key_it_is_bound_to() -> void:
 	var card: HudNotice = _card()
 	card.push(HudNotice.Kind.HINT, "F2_HINT_CRANK")
 	card.advance(0.1, true, false)
-	var text: String = (card.get_child(0).get_child(1) as Label).text
+	var text: String = (card.get_child(1).get_child(1) as Label).text
 	assert_string_contains(text, "[%s]" % ControlBindings.label_of(&"interact"))
 	assert_false(text.contains("{"))
 

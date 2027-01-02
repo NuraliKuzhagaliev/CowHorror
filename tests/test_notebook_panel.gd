@@ -80,3 +80,42 @@ func test_a_long_note_turns_too() -> void:
 	var bar: VScrollBar = (_panel.get_node(^"%ReaderText") as RichTextLabel).get_v_scroll_bar()
 	_wheel(MOUSE_BUTTON_WHEEL_DOWN)
 	assert_gt(bar.value, 0.0)
+
+
+func _under() -> AudioStreamPlayer:
+	return _panel.get_node(^"Under") as AudioStreamPlayer
+
+
+func test_something_breathes_while_the_book_is_open() -> void:
+	DreadSounds.played.clear()
+	assert_false(_under().playing)
+	await _open_it()
+	assert_true(_under().playing)
+	await wait_seconds(0.3)
+	assert_gt(_under().volume_linear, 0.0)
+	Input.action_release(&"notebook")
+	await wait_seconds(0.5)
+	assert_false(_under().playing, "and not a moment longer")
+	assert_eq(DreadSounds.played, [&"open", &"shut"] as Array[StringName])
+
+
+func test_nothing_is_heard_of_a_book_that_is_not_on_the_screen() -> void:
+	DreadSounds.played.clear()
+	var hud: Control = _panel.get_parent() as Control
+	hud.visible = false
+	await _open_it()
+	assert_eq(DreadSounds.played.size(), 0, "behind the main menu, in a scene")
+	hud.visible = true
+	_panel.visibility_layer = 0
+	await wait_process_frames(2)
+	assert_eq(DreadSounds.played.size(), 0, "only speech")
+	assert_false(_under().playing)
+	_panel.visibility_layer = 1
+	await wait_process_frames(2)
+	assert_eq(DreadSounds.played, [&"open"] as Array[StringName])
+
+
+func test_the_words_lie_over_what_comes_through_the_page() -> void:
+	for page: String in ["Book", "Reader"]:
+		var panel: PanelContainer = _panel.get_node(NodePath(page)) as PanelContainer
+		assert_eq(panel.get_node(^"Seeping").get_index(), 0, page)

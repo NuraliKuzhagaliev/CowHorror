@@ -10,8 +10,7 @@ const SHOWN: float = 9.0
 const SLIDE: float = 0.45
 const WIDTH: float = 330.0
 const MARGIN: float = 16.0
-const BACK: Color = Color(0.05, 0.05, 0.06, 0.86)
-const ACCENT: Color = Color(0.86, 0.68, 0.36)
+const RUNS_FOR: float = 7.0
 
 ## Seconds spent on the objective since it changed, the card left or the notebook was opened.
 var waited: float = 0.0
@@ -21,20 +20,13 @@ var _next: float = WAIT
 var _left: float = 0.0
 var _out: float = 0.0
 var _label: Label
+var _runs: TextureRect
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = BACK
-	box.border_color = ACCENT
-	box.border_width_left = 4
-	box.set_content_margin_all(14.0)
-	add_theme_stylebox_override(&"panel", box)
-	_label = Label.new()
-	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_label.add_theme_font_size_override(&"font_size", 20)
-	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_runs = DreadCard.dress(self)
+	_label = DreadCard.line(DreadCard.TITLE_SIZE, GrimTheme.INK)
 	add_child(_label)
 	anchor_left = 1.0
 	anchor_right = 1.0
@@ -76,7 +68,10 @@ func advance(delta: float, objective: String, may_show: bool, book_open: bool) -
 			_rest(AGAIN)
 			_left = SHOWN
 			_write()
+			DreadSounds.play(self, &"nudge")
 	_out = move_toward(_out, 1.0 if _left > 0.0 else 0.0, delta / SLIDE)
+	if _left > 0.0:
+		DreadCard.run(_runs, (SHOWN - _left) / RUNS_FOR)
 	_place()
 
 

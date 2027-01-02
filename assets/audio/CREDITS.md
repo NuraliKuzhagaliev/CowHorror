@@ -73,3 +73,8 @@ chain and scraped brick. Nothing in it is synthesised or generated.
 
 `sfx/quiet/*` and `sfx/menu/*` are own synthesis by `tools/make_quiet_sounds.py`, but for `quiet/iron_far_1` to `_3` and `menu/start`: they are cut
 from a recording of bowed metal generated with ElevenLabs Music (paid plan); its prompt and terms are in `docs/AUDIO_PASS.md` section 9.
+
+## The cards and the notebook (2027-01-03)
+
+`sfx/dread/*` (a new objective, a hint, the book and what breathes in it) are cut from takes generated with ElevenLabs sound effects (paid
+plan) and layered with own synthesis by `tools/make_dread_sounds.py`, which holds the prompts.
