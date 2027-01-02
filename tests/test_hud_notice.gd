@@ -52,6 +52,34 @@ func test_a_nail_writes_the_objective_and_a_hint_is_whispered() -> void:
 	assert_eq(DreadSounds.played, [&"goal", &"hint"] as Array[StringName])
 
 
+func test_a_card_that_is_put_away_falls_silent() -> void:
+	var card: HudNotice = _card()
+	var speaking: Callable = func() -> int:
+		return card.get_children().filter(func(node: Node) -> bool: return node is AudioStreamPlayer and not node.is_queued_for_deletion()).size()
+	card.push(HudNotice.Kind.HINT, "F2_HINT_KEY_BACK")
+	card.advance(0.1, true, false)
+	assert_eq(speaking.call(), 1)
+	card.clear()
+	assert_eq(speaking.call(), 0)
+	# One that has ended by itself a while ago is nothing to cut.
+	await wait_process_frames(2)
+	DreadSounds.cut(card._voice)
+	card.push(HudNotice.Kind.HINT, "F2_HINT_MAIN_GATE")
+	card.advance(0.1, true, false)
+	card.clear()
+	assert_eq(speaking.call(), 0)
+
+
+func test_where_only_speech_is_left_the_cards_wait() -> void:
+	var hud: Hud = add_child_autofree(HUD.instantiate()) as Hud
+	var notice: HudNotice = hud.get_node(^"%Notice") as HudNotice
+	assert_true(hud._is_seen(notice))
+	hud.only_speech(true)
+	assert_false(hud._is_seen(notice))
+	hud.only_speech(false)
+	assert_true(hud._is_seen(notice))
+
+
 func test_every_sound_of_the_dark_cards_has_its_files() -> void:
 	for sound: StringName in DreadSounds.TAKES:
 		for take: int in range(1, DreadSounds.TAKES[sound] + 1):

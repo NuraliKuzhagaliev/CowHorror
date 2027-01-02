@@ -21,6 +21,7 @@ var _left: float = 0.0
 var _out: float = 0.0
 var _label: Label
 var _runs: TextureRect
+var _voice: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -38,6 +39,8 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and _label != null:
 		_write()
+	elif what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
+		DreadSounds.cut(_voice)
 
 
 func _write() -> void:
@@ -68,7 +71,7 @@ func advance(delta: float, objective: String, may_show: bool, book_open: bool) -
 			_rest(AGAIN)
 			_left = SHOWN
 			_write()
-			DreadSounds.play(self, &"nudge")
+			_voice = DreadSounds.play(self, &"nudge")
 	_out = move_toward(_out, 1.0 if _left > 0.0 else 0.0, delta / SLIDE)
 	if _left > 0.0:
 		DreadCard.run(_runs, (SHOWN - _left) / RUNS_FOR)

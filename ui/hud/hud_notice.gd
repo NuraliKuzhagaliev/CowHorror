@@ -35,6 +35,7 @@ var _age: float = 0.0
 var _title: Label
 var _text: Label
 var _runs: TextureRect
+var _voice: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -62,6 +63,8 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and _text != null:
 		_write()
+	elif what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
+		DreadSounds.cut(_voice)
 
 
 ## The notebook's objective, every frame: a change (to something) is a card.
@@ -115,7 +118,8 @@ func advance(delta: float, may_show: bool, book_open: bool) -> void:
 		_shown_at[_words(str(current["text"]), current["codes"] as Dictionary)] = _clock
 		_age = 0.0
 		_write()
-		DreadSounds.play(self, SOUND[current["kind"] as Kind])
+		DreadSounds.cut(_voice)
+		_voice = DreadSounds.play(self, SOUND[current["kind"] as Kind])
 	if not current.is_empty():
 		_text.visible_ratio = clampf(_age / WRITTEN_IN, 0.0, 1.0)
 		DreadCard.run(_runs, _age / RUNS_FOR)

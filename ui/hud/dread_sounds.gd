@@ -31,6 +31,13 @@ static func play(anchor: Node, sound: StringName) -> AudioStreamPlayer:
 	return speaker
 
 
+## What belongs to something that is no longer on the screen is not heard to its end.
+## A Variant, because one that has come to its end by itself is freed, and a freed thing has no type any more.
+static func cut(speaker: Variant) -> void:
+	if is_instance_valid(speaker):
+		(speaker as AudioStreamPlayer).queue_free()
+
+
 ## Breathes as long as somebody lets it; silent at first.
 static func under() -> AudioStreamPlayer:
 	var speaker: AudioStreamPlayer = AudioStreamPlayer.new()

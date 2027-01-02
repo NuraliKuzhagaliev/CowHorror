@@ -82,6 +82,8 @@ func _process(delta: float) -> void:
 	if _fps.visible:
 		_fps.text = "%d FPS" % Engine.get_frames_per_second()
 	var is_dead: bool = _player != null and _player.is_dead
+	if is_dead and not _was_dead:
+		NotebookPanel.close_page()
 	if _was_dead and not is_dead:
 		_on_prompt_changed("")
 	_was_dead = is_dead
@@ -95,7 +97,7 @@ func _process(delta: float) -> void:
 	_slots.visible = (TapeLog.current == null or not TapeLog.current.view_is_up()) and get_tree().get_node_count_in_group(ChapterCard.GROUP) == 0
 	_message_left = maxf(_message_left - delta, 0.0)
 	var objective: String = Notebook.current.objective_key if Notebook.current != null else ""
-	_goal_hint.advance(delta, objective, _player != null and not is_dead and is_visible_in_tree() and not NotebookPanel.blocks_interaction(),
+	_goal_hint.advance(delta, objective, _player != null and not is_dead and _is_seen(_goal_hint) and not NotebookPanel.blocks_interaction(),
 		Input.is_action_pressed(&"notebook"))
 	_watch_dialogue()
 	_watch_deaths()
@@ -129,7 +131,7 @@ func _advance_notice(delta: float, objective: String, is_dead: bool) -> void:
 		_chapter = chapter
 		_notice.forget_hints()
 	_notice.watch_objective(objective)
-	_notice.advance(delta, _player != null and not is_dead and is_visible_in_tree() and not NotebookPanel.blocks_interaction(),
+	_notice.advance(delta, _player != null and not is_dead and _is_seen(_notice) and not NotebookPanel.blocks_interaction(),
 		Input.is_action_pressed(&"notebook"))
 
 
@@ -141,6 +143,11 @@ func only_speech(on: bool) -> void:
 		var part: CanvasItem = node as CanvasItem
 		if part != null and not stays.has(part):
 			part.visibility_layer = 0 if on else 1
+
+
+## Not while a scene has taken the screen for the speech alone: a card that cannot be seen waits.
+func _is_seen(part: CanvasItem) -> bool:
+	return is_visible_in_tree() and part.visibility_layer != 0
 
 
 ## The line under the FPS counter that says whether anyone is connected.
@@ -170,6 +177,7 @@ func unbind() -> void:
 	_inspect.unbind()
 	_player = null
 	_notice.clear()
+	NotebookPanel.close_page()
 	_ring.visible = false
 	(_darkness.material as ShaderMaterial).set_shader_parameter(&"strength", 0.0)
 

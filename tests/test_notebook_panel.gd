@@ -119,3 +119,36 @@ func test_the_words_lie_over_what_comes_through_the_page() -> void:
 	for page: String in ["Book", "Reader"]:
 		var panel: PanelContainer = _panel.get_node(NodePath(page)) as PanelContainer
 		assert_eq(panel.get_node(^"Seeping").get_index(), 0, page)
+
+
+func _speaking() -> int:
+	return _panel.get_children().filter(func(node: Node) -> bool: return node is AudioStreamPlayer and node.name != &"Under" and not node.is_queued_for_deletion()).size()
+
+
+func test_a_scene_cuts_the_book_short() -> void:
+	DreadSounds.played.clear()
+	await _open_it()
+	assert_eq(_speaking(), 1)
+	_panel.visibility_layer = 0
+	await wait_process_frames(2)
+	assert_eq(_speaking(), 0)
+	assert_eq(DreadSounds.played, [&"open"] as Array[StringName], "it is not shut: it is gone")
+
+
+func test_from_a_note_to_the_book_the_hand_finds_its_place() -> void:
+	_panel._open_reader({"title": "C2_DOC_VET_TITLE", "text": "F2_HINT_KEY_BACK", "codes": {}})
+	await wait_process_frames(3)
+	assert_almost_eq((_panel.get_node(^"Reader") as Control).size.x, 760.0, 1.0, "a long title does not widen the page")
+	await _open_it()
+	NotebookPanel.close_page()
+	await wait_process_frames(3)
+	assert_true((_panel.get_node(^"Book") as Control).visible)
+	var hand: TextureRect = _panel.get_node(^"Book/Seeping").get_child(1) as TextureRect
+	assert_gt(hand.position.y, 100.0)
+
+
+func test_the_end_of_a_session_closes_the_note() -> void:
+	_panel._open_reader({"title": "F2_NOTE_TITLE", "text": "F2_HINT_KEY_BACK", "codes": {}})
+	(_panel.get_parent() as Hud).unbind()
+	assert_false((_panel.get_node(^"Reader") as Control).visible)
+	assert_false(NotebookPanel.takes_the_wheel())

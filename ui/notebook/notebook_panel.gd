@@ -49,6 +49,8 @@ var _under: AudioStreamPlayer
 var _voice: AudioStreamPlayer
 ## Seconds the book or a page of it has been looked at; under 0 nothing is open.
 var _age: float = -1.0
+## The page of the two that was looked at a moment ago.
+var _haunted: PanelContainer
 var _seeping: Dictionary[PanelContainer, Array] = {}
 
 
@@ -85,6 +87,7 @@ func _ready() -> void:
 	for panel: PanelContainer in [_book, _reader] as Array[PanelContainer]:
 		_dress(panel)
 	GrimTheme.as_title(_reader_title)
+	_reader_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for text: RichTextLabel in [_book_text, _reader_text] as Array[RichTextLabel]:
 		text.add_theme_font_override(&"normal_font", GrimTheme.PLAIN)
 		text.add_theme_font_size_override(&"normal_font_size", TEXT_SIZE)
@@ -136,21 +139,26 @@ func _process(delta: float) -> void:
 func _haunt(delta: float) -> void:
 	var panel: PanelContainer = _reader if _reader.visible else _book if _book.visible else null
 	# In the menu and in a scene the screen belongs to others: what is not seen is not heard.
-	if not is_visible_in_tree() or visibility_layer == 0:
+	var is_seen: bool = is_visible_in_tree() and visibility_layer != 0
+	if not is_seen:
 		panel = null
+		DreadSounds.cut(_voice)
 	if panel != null and _age < 0.0:
 		_age = 0.0
-		_place_hand(panel)
 		_say(&"open")
 		if not _under.playing:
 			_under.play(randf() * _under.stream.get_length())
 	elif panel == null and _age >= 0.0:
 		_age = -1.0
-		_say(&"shut")
+		if is_seen:
+			_say(&"shut")
 	_under.volume_linear = move_toward(_under.volume_linear, 1.0 if panel != null else 0.0, delta * (BREATH_COMES if panel != null else BREATH_GOES))
 	if panel == null and _under.playing and _under.volume_linear <= 0.0:
 		_under.stop()
 	_shade.visible = panel != null
+	if panel != _haunted and panel != null:
+		_place_hand(panel)
+	_haunted = panel
 	if panel == null:
 		return
 	_age += delta
@@ -161,8 +169,7 @@ func _haunt(delta: float) -> void:
 
 
 func _say(sound: StringName) -> void:
-	if is_instance_valid(_voice):
-		_voice.queue_free()
+	DreadSounds.cut(_voice)
 	_voice = DreadSounds.play(self, sound)
 
 
